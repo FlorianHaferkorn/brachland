@@ -8,4 +8,6 @@ for (const fehler of [{ p95: 36 }, { fps: 40 }, { max: 100 }, { spitzen: [51, 52
   assert.equal(hofBefund([{ ...langsam, ...fehler }, schnell]).length, 1);
 }
 assert.ok(hofBefund([schnell]).length);
-console.log('Hofwertung: Referenz und sechs Fehlerfälle geprüft.');
+assert.deepEqual(hofBefund([{ ...schnell, fps: 49.99 }, { ...schnell, fps: 55 }]), ['Ein Lauf unter 50 B/s']);
+assert.deepEqual(hofBefund([{ ...schnell, fps: 50 }, schnell]), []);
+console.log('Hofwertung: Grenzwerte je Lauf und für beide Fahrten geprüft.');

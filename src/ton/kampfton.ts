@@ -16,6 +16,7 @@
  * Der Lagerton hängt weiter direkt am Ausgang (ihn an den Gesamtregler zu hängen, machte ihn 20 % leiser als
  * heute — Menü-Dokument §8 Phase 0.1); der Kampfton ist neu und hat kein „heute“.
  */
+import { audiogeraet } from './audiogeraet.js';
 import { ORTS_BILDTAKT_AN } from '../world/echt.js';
 import ROH from '../../content/kampfton.json';
 import type { Kampfton as KampftonDaten } from '../data/schema.js';
@@ -134,11 +135,9 @@ function stellBus(): void {
 
 function kontext(): AudioContext | null {
   if (ctx) return ctx;
-  if (typeof window === 'undefined') return null;
-  const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!C) return null;
+  ctx = audiogeraet();
+  if (!ctx) return null;
   try {
-    ctx = new C();
     bus = ctx.createGain(); bus.gain.value = 0; bus.connect(ctx.destination);
     stellBus();
   } catch { ctx = null; bus = null; }

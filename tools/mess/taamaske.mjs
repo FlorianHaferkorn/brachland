@@ -26,7 +26,7 @@ try {
       void main(){ float m = uUmfeld
         ? taaKantenUmfeld(uZ, uNachbarn.x, uNachbarn.y, uNachbarn.z, uNachbarn.w, uEcken.x, uEcken.y, uEcken.z, uEcken.w)
         : taaFeinTiefe(uZ, uNachbarn.x, uNachbarn.y, uNachbarn.z, uNachbarn.w);
-        farbe = vec4(m, 0.0, 0.0, 1.0); }`);
+        farbe = vec4(m, max(0.0, taaGrat(uZ, uNachbarn.x, uNachbarn.y)), 0.0, 1.0); }`);
     const programm = gl.createProgram(); gl.attachShader(programm, vs); gl.attachShader(programm, fs); gl.linkProgram(programm);
     if (!gl.getProgramParameter(programm, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(programm));
     gl.useProgram(programm);
@@ -52,9 +52,9 @@ try {
       { name: 'Nulltiefe', z: 0, nachbarn: [0, 0, 0, 0], soll: 0 },
       { name: 'Umfeld: konstant', z: 10, nachbarn: [10, 10, 10, 10], ecken: [10, 10, 10, 10], umfeld: true, soll: 0 },
       { name: 'Umfeld: geneigte lineare Tiefe', z: 10, nachbarn: [9, 11, 8, 12], ecken: [7, 9, 11, 13], umfeld: true, soll: 0 },
-      { name: 'Umfeld: gerade Kante', z: 10, nachbarn: [10, 100, 10, 10], ecken: [10, 100, 10, 100], umfeld: true, soll: 1 },
-      { name: 'Umfeld: isoliertes Nahpixel', z: 10, nachbarn: [100, 100, 100, 100], ecken: [100, 100, 100, 100], umfeld: true, soll: 1 },
-      { name: 'Umfeld: Tiefenloch', z: 100, nachbarn: [10, 10, 10, 10], ecken: [10, 10, 10, 10], umfeld: true, soll: 1 },
+      { name: 'Umfeld: gerade Kante', z: 10, nachbarn: [10, 100, 10, 10], ecken: [10, 100, 10, 100], umfeld: true, soll: 1, grat: 0 },
+      { name: 'Umfeld: isoliertes Nahpixel', z: 10, nachbarn: [100, 100, 100, 100], ecken: [100, 100, 100, 100], umfeld: true, soll: 1, grat: 90 },
+      { name: 'Umfeld: Tiefenloch', z: 100, nachbarn: [10, 10, 10, 10], ecken: [10, 10, 10, 10], umfeld: true, soll: 1, grat: 90 },
       { name: 'Umfeld: Mitte linear, Nachbarreihe gekrümmt', z: 10, nachbarn: [9, 11, 8, 12], ecken: [100, 100, 11, 13], umfeld: true, soll: 1 },
       { name: 'Umfeld: Nulltiefe', z: 0, nachbarn: [0, 0, 0, 0], ecken: [0, 0, 0, 0], umfeld: true, soll: 0 },
     ];
@@ -64,7 +64,7 @@ try {
       gl.uniform1i(umfeldOrt, fall.umfeld ? 1 : 0); gl.uniform4fv(eckenOrt, new Float32Array(fall.ecken ?? [0, 0, 0, 0]));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       const pixel = new Float32Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, pixel);
-      ergebnisse.push({ name: fall.name, soll: fall.soll, maske: pixel[0], endlich: Array.from(pixel).every(Number.isFinite), fehler: gl.getError() });
+      ergebnisse.push({ name: fall.name, soll: fall.soll, gratSoll: fall.grat, grat: pixel[1], maske: pixel[0], endlich: Array.from(pixel).every(Number.isFinite), fehler: gl.getError() });
     }
     gl.deleteTexture(textur); gl.deleteFramebuffer(framebuffer); gl.deleteBuffer(puffer); gl.deleteVertexArray(vao);
     gl.deleteProgram(programm); gl.deleteShader(vs); gl.deleteShader(fs);
@@ -73,6 +73,7 @@ try {
   console.log(JSON.stringify({ gpuPruefungen: ergebnisse.length, ergebnisse }, null, 2));
   for (const fall of ergebnisse) {
     assert.equal(fall.fehler, 0, `${fall.name}: WebGL-Fehler`); assert.ok(fall.endlich, `${fall.name}: nicht endliche GPU-Ausgabe`);
+    if (fall.gratSoll !== undefined) assert.equal(fall.grat, fall.gratSoll, fall.name + ': Gratbreite');
     if (fall.soll === 'zwischen') assert.ok(fall.maske > 0 && fall.maske < 1, `${fall.name}: stetiger Übergang erwartet`);
     else assert.ok(Math.abs(fall.maske - fall.soll) < 1e-5, `${fall.name}: Maske ${fall.maske} statt ${fall.soll}`);
   }

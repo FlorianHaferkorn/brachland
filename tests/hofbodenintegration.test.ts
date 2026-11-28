@@ -14,7 +14,7 @@ const kind = `
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import * as THREE from 'three';
-Object.defineProperty(globalThis,'location',{value:{search:'?hofgruen=1&hofhaeuser=1&hoflauben=1&bau=1&lod2=1'+process.env.D307_BODEN_QUERY},configurable:true});
+Object.defineProperty(globalThis,'location',{value:{search:'?ortshaus=0&hofgruen=1&hofhaeuser=1&hoflauben=1&bau=1&lod2=1'+process.env.D307_BODEN_QUERY},configurable:true});
 const {entpackeWelt,imPolygon}=await import('./src/world/osm.ts');
 const {baueGebaeude,orientierteHuelle}=await import('./src/world/terrain.ts');
 const {baueLoD2Dach}=await import('./src/world/lod2dach.ts');

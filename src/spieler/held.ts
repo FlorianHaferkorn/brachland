@@ -240,15 +240,69 @@ export function begrenzeBewohner(obj: THREE.Object3D): () => void {
   };
 }
 
+/** Meshopt legt jeden Körperteil in einen eigenen lokalen Zahlenbereich. Ein
+ * gemeinsamer rechter Faktor aller Bindematrizen kann in die Bindung des Meshs:
+ * Knochenwelt × Inverse(i) × Bindung liefert dann dieselbe Hautposition. */
+function teileKnochenpalette(mesh: THREE.SkinnedMesh, skelette: THREE.Skeleton[]): void {
+  const eigen = mesh.skeleton;
+  if (skelette.includes(eigen) || mesh.bindMode !== THREE.AttachedBindMode || !eigen.bones.length) return;
+  for (const s of skelette) {
+    if (s.bones.length !== eigen.bones.length || !s.bones.every((b,i) => b === eigen.bones[i])) continue;
+    const faktor = s.boneInverses[0].clone().invert().multiply(eigen.boneInverses[0]);
+    const produkt = new THREE.Matrix4();
+    // Float32-Inversen aus dem GLB. Jede Komponente jedes Knochens muss passen.
+    if (!s.boneInverses.every((inv,i) => produkt.multiplyMatrices(inv, faktor).elements.every(
+      (v,j) => Math.abs(v - eigen.boneInverses[i].elements[j]) <= 1e-6))) continue;
+    mesh.bindMatrix.premultiply(faktor);
+    mesh.skeleton = s;
+    return;
+  }
+  skelette.push(eigen);
+}
+
+/** Unbewegte Hautteile liegen direkt im Raum ihres Elternknotens. Dessen Weltinverse
+ * gilt für jedes solche Blatt, einschließlich der Frisuren im Charaktereditor. */
+function teileBinderaum(mesh: THREE.SkinnedMesh, raeume: Map<THREE.Object3D, { welt: THREE.Matrix4; invers: THREE.Matrix4 }>): void {
+  const eltern = mesh.parent;
+  if (!eltern || mesh.children.length || mesh.updateMatrixWorld !== THREE.SkinnedMesh.prototype.updateMatrixWorld) return;
+  let raum = raeume.get(eltern);
+  if (!raum) {
+    raum = { welt: eltern.matrixWorld.clone(), invers: eltern.matrixWorld.clone().invert() };
+    raeume.set(eltern, raum);
+  }
+  const gemeinsam = raum, normal = mesh.updateMatrixWorld;
+  mesh.updateMatrixWorld = function (force) {
+    const p = this.position, q = this.quaternion, s = this.scale;
+    if (this.parent !== eltern || this.children.length || !this.matrixAutoUpdate || !this.matrixWorldAutoUpdate ||
+        this.bindMode !== THREE.AttachedBindMode || p.x !== 0 || p.y !== 0 || p.z !== 0 ||
+        q.x !== 0 || q.y !== 0 || q.z !== 0 || q.w !== 1 ||
+        s.x !== 1 || s.y !== 1 || s.z !== 1) {
+      normal.call(this, force);
+      return;
+    }
+    if (!gemeinsam.welt.equals(eltern.matrixWorld)) {
+      gemeinsam.welt.copy(eltern.matrixWorld);
+      gemeinsam.invers.copy(gemeinsam.welt).invert();
+    }
+    this.matrix.identity();
+    this.matrixWorld.copy(gemeinsam.welt);
+    this.bindMatrixInverse.copy(gemeinsam.invers);
+    this.matrixWorldNeedsUpdate = false;
+  };
+}
+
 /**
  * Wahl auf ein geladenes Gestalt-Modell legen: Frisur/Bart sichtbar, Haut und Haar getönt. Klont
  * die Materialien beim ersten Mal — mehrere Figuren aus derselben Datei teilen sonst die Farbe.
  */
 export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail = false): void {
   const haut = hautFarbe(w.haut), haar = new THREE.Color(w.haarfarbe);
+  const skelette: THREE.Skeleton[] = [];
+  const raeume = new Map<THREE.Object3D, { welt: THREE.Matrix4; invers: THREE.Matrix4 }>();
   obj.traverse(o => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
+    if (m instanceof THREE.SkinnedMesh) { teileKnochenpalette(m, skelette); teileBinderaum(m, raeume); }
     if (!m.userData.heldEigen) {
       m.material = Array.isArray(m.material) ? m.material.map(x => x.clone()) : m.material.clone();
       m.userData.heldEigen = true;

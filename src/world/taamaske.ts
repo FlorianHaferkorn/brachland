@@ -5,6 +5,9 @@
  * Nenner bleiben auch bei leerer Tiefe endlich.
  */
 export const TAA_MASKE_GLSL = /* glsl */ `
+  float taaGrat(float z, float a, float b) {
+    return max(min(a - z, b - z), min(z - a, z - b));
+  }
   float taaFeinTiefe(float z, float zl, float zr, float zu, float zo) {
     float x = abs(zl + zr - 2.0 * z);
     float y = abs(zu + zo - 2.0 * z);

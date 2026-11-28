@@ -339,13 +339,36 @@ export function baueLaubkarten(
   gruppe.name = `Laubkarten:${artName}`;
   const geometrien: THREE.BufferGeometry[] = [];
   const mitteW = new THREE.Vector3();
+  // Die vier Kartenecken liegen auf z = 0. Die Einheitsachse der Instanzmatrix
+  // senkrecht zur Karte bläht Threes Standard-Hüllkugel bei quantisierten
+  // Kronennetzen um bis zu Hunderte Weltmeter auf.
+  const sicht = new THREE.Frustum(), projektion = new THREE.Matrix4(), blick = new THREE.Matrix4();
+  const vp = new THREE.Matrix4(), weltbox = new THREE.Box3();
+  let letzteKamera: THREE.Camera | undefined;
+  function imBild(kamera: THREE.Camera, box: THREE.Box3, welt: THREE.Matrix4): boolean {
+    if (kamera instanceof THREE.ArrayCamera) return true;
+    if (letzteKamera !== kamera || !projektion.equals(kamera.projectionMatrix) || !blick.equals(kamera.matrixWorldInverse)) {
+      letzteKamera = kamera;
+      projektion.copy(kamera.projectionMatrix);
+      blick.copy(kamera.matrixWorldInverse);
+      sicht.setFromProjectionMatrix(vp.multiplyMatrices(projektion, blick), kamera.coordinateSystem, kamera.reversedDepth);
+    }
+    return sicht.intersectsBox(weltbox.copy(box).applyMatrix4(welt));
+  }
   for (const liste of eimer.values()) {
     const geo = KARTE.clone();
+    const box = new THREE.Box3();
     const h = new Float32Array(liste.length * 3);
     const kl = new Float32Array(liste.length);
     const feld = new THREE.InstancedMesh(geo, material, liste.length);
     liste.forEach((i, j) => {
       m.fromArray(matrizen, i * 16); feld.setMatrixAt(j, m);
+      // Halbe Ausdehnung der gedrehten Einheitskarte je Achse.
+      const e = m.elements;
+      s.set((Math.abs(e[0]) + Math.abs(e[4])) * 0.5,
+        (Math.abs(e[1]) + Math.abs(e[5])) * 0.5, (Math.abs(e[2]) + Math.abs(e[6])) * 0.5);
+      box.expandByPoint(p.setFromMatrixPosition(m).sub(s));
+      box.expandByPoint(p.setFromMatrixPosition(m).add(s));
       farbe.fromArray(farben, i * 3); feld.setColorAt(j, farbe);
       h[j * 3] = huelle[i * 3]; h[j * 3 + 1] = huelle[i * 3 + 1]; h[j * 3 + 2] = huelle[i * 3 + 2];
       kl[j] = kachel[i];
@@ -360,10 +383,23 @@ export function baueLaubkarten(
     feld.computeBoundingSphere();
     const voll = liste.length;
     const mitte = feld.boundingSphere!.center.clone();
+    box.expandByScalar(0.01 / skala);   // Rundungsreserve in Weltmetern
+    feld.boundingBox = box;
+    // Die bestehende LOD-Kugel löst die Aktualisierung auch dann aus, wenn
+    // die enge Box gerade außerhalb liegt. So erbt der Schattenpass denselben
+    // Kartenbestand aus dem letzten Farb- oder Spiegelpass wie zuvor.
+    let passAnzahl = voll;
+    const begrenze = (kamera: THREE.Camera) => {
+      passAnzahl = feld.count;
+      if (!imBild(kamera, box, feld.matrixWorld)) feld.count = 0;
+    };
     feld.onBeforeRender = (_r, _s, kamera) => {
       mitteW.copy(mitte).applyMatrix4(feld.matrixWorld);
       feld.count = Math.max(1, Math.round(voll * anteilFuer(mitteW.distanceTo(kamera.position))));
+      begrenze(kamera);
     };
+    feld.onBeforeShadow = (_gl, _objekt, _kamera, sonne) => begrenze(sonne);
+    feld.onAfterRender = feld.onAfterShadow = () => { feld.count = passAnzahl; };
     geometrien.push(geo);
     gruppe.add(feld);
   }
@@ -386,6 +422,8 @@ export function schrumpfeHuelle(geo: THREE.BufferGeometry, meter = 0.4, skala = 
   for (let i = 0; i < pos.count; i++)
     pos.setXYZ(i, pos.getX(i) - nor.getX(i) * weg, pos.getY(i) - nor.getY(i) * weg, pos.getZ(i) - nor.getZ(i) * weg);
   pos.needsUpdate = true;
+  // Die GLB-Hüllbox gehört zur unverschobenen Oberfläche. Bei Bedarf neu bestimmen.
+  kern.boundingBox = null;
   kern.computeBoundingSphere();
   return kern;
 }

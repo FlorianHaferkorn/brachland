@@ -1,11 +1,12 @@
 /** D300: gleiche Subpixelbewegung im echten Renderer, ohne Wind-/TAA-Phasen als Störgrösse.
- * node tools/mess/blattlauf.mjs <neuer-name> <0|1>
+ * node tools/mess/blattlauf.mjs <neuer-name> <0|1> [subpixel|taa|fahrt] [URL-Zusatz] [krone|hof708] [Port]
  * 48 TAA-Bilder erfassen drei AO-Zyklen; die Bildfolgen sind keine FPS-Messung.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { playwright } from './pw.mjs';
-const [name, probe, modus = 'subpixel', extra = '', ausschnitt = 'krone'] = process.argv.slice(2);
+const [name, probe, modus = 'subpixel', extra = '', ausschnitt = 'krone', port = '4173'] = process.argv.slice(2);
+if (!/^\d+$/.test(port) || +port < 1 || +port > 65535) throw Error('Gültigen Preview-Port angeben.');
 if (!name || !/^[a-z0-9_-]+$/i.test(name) || !['0', '1'].includes(probe)) throw Error('Neuen Namen und 0|1 angeben.');
 if (!['subpixel', 'taa', 'fahrt'].includes(modus)) throw Error('Modus subpixel, taa oder fahrt angeben.');
 const hof = ausschnitt === 'hof708';
@@ -38,7 +39,7 @@ try {
     ? `absetzen=189,231,-94&zeit=.26&hofbau=1&echt=1&blattruhe=${probe}&taa=${modus === 'taa' ? 1 : 0}`
     : `absetzen=1441,418,0&zeit=0.26&kontur=0&stimmung=zielbild&hofgruen=1&blattruhe=${probe}&taa=${modus !== 'subpixel' ? 1 : 0}&kamera=1441,35.66,418,1441,39,462&fov=42.6`);
   for (const [k, v] of new URLSearchParams(extra)) parameter.set(k, v);
-  await seite.goto(`http://127.0.0.1:4173/?${parameter}`);
+  await seite.goto(`http://127.0.0.1:${port}/?${parameter}`);
   await seite.waitForFunction(hof => document.body.textContent.includes('Ladezeit') && (hof ? window.__szene : window.__szene?.userData.ezKamera), hof, { timeout: 180000 });
   await seite.waitForTimeout(15000);
   // Diagnose nur im Messbrowser: Geometrie, Spielcode und gespeicherte Materialien bleiben erhalten.
@@ -52,6 +53,20 @@ try {
       vorher.call(this, gl, szene, kamera, ziel);
       const d = window.__blatt;
       d.samples = ziel?.samples ?? 0;
+      d.versatzX = kamera.view?.offsetX ?? null;
+      if (modus === 'taa' && !d.phasenprobe) {
+        const render = gl.render.bind(gl);
+        gl.render = (sz, kam) => {
+          const u = sz.children[0]?.material?.uniforms;
+          if (u?.uFrame && u.tTiefe) d.aoPhase = u.uFrame.value;
+          if (d.verlauf && u?.uErste && u.tAktuell) {
+            d.verlauf.bilder++;
+            if (u.uErste.value > 0.5) d.verlauf.neustarts.push(d.index);
+          }
+          render(sz, kam);
+        };
+        d.phasenprobe = true;
+      }
       if (modus === 'fahrt') {
         const fortschritt = d.index / 95;
         kamera.position.set(1441 + Math.sin(fortschritt * Math.PI) * 1.2, 35.66, 418 + fortschritt * 4);
@@ -80,6 +95,13 @@ try {
   await seite.evaluate(() => window.__blattPause());
   await seite.waitForTimeout(200);
   await seite.evaluate(() => { for (let i = 0; i < 96; i++) window.__blattSchritt(); });
+  if (modus === 'taa') await seite.evaluate(() => {
+    const d = window.__blatt;
+    for (let i = 0; i < 16 && (d.aoPhase ?? d.versatzX) !== 0; i++) window.__blattSchritt();
+    if ((d.aoPhase ?? d.versatzX) !== 0) throw Error('TAA-Anfangsphase fehlt.');
+    d.startphase = { ao: d.aoPhase, versatzX: d.versatzX };
+    d.verlauf = { bilder: 0, neustarts: [] };
+  });
   for (let i = 0; i < anzahl; i++) {
     const versatz = modus !== 'subpixel' ? 0 : i < 12 ? i / 12 : (24 - i) / 12;
     await seite.evaluate(({ v, i }) => {
@@ -112,12 +134,16 @@ try {
   const bericht = { probe, ausschnitt, methode: modus === 'fahrt' ? '96 TAA-Bilder mit gleicher Kamerafahrt und Windphase; 24 Schritte/s Spielzeit, keine FPS-Messung'
     : modus === 'taa' ? '48 aufeinanderfolgende TAA-Bilder, drei vollständige 16er-AO-Zyklen nach 96 Aufwärmbildern; Kamera und Winduniformen fest; kein FPS-Lauf'
     : '24 Subpixelstellungen 0…1…0 Pixel; Winduniformen fest, TAA aus; kein FPS-Lauf',
-    modus, extra, parameter: parameter.toString(),
+    modus, extra, startphase: lauf.startphase, verlauf: lauf.verlauf, parameter: parameter.toString(),
     programme: await seite.evaluate(() => [...document.scripts].map(s => s.src).filter(Boolean)),
     roi, bilinearRestfehler: modus === 'fahrt' ? null : fehlerSumme / proben,
     mittlereSchwankung: modus === 'fahrt' ? null : schwankung / (roi.b * roi.h * 3), samples: lauf.samples, deckung: lauf.deckung,
     bilder: bilder.length, fehler };
   writeFileSync(`${ziel}/bericht.json`, JSON.stringify(bericht, null, 2));
   console.log(JSON.stringify({ ...bericht, deckung: [...new Set(lauf.deckung)] }));
+  if (modus === 'taa' && (lauf.verlauf.bilder !== anzahl || lauf.verlauf.neustarts.length)) {
+    console.error('TAA-Verlauf nach dem Aufwärmen unterbrochen', lauf.verlauf);
+    process.exitCode = 1;
+  }
   if (fehler.length || lauf.samples !== 4) process.exitCode = 1;
 } finally { await browser.close(); }

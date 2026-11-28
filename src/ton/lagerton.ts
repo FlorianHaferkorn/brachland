@@ -10,6 +10,8 @@
  */
 import { FELS_BILDTAKT_AN, HOF_BILDRUHE_AN } from '../world/echt.js';
 
+import { audiogeraet } from './audiogeraet.js';
+
 const VOLL = 8, STILL = 45;
 
 let ctx: AudioContext | null = null;
@@ -24,10 +26,7 @@ let lagerHoerbar = false;
 
 /** Nur den Kontext vorbereiten; ohne verbundene Quellen kann kein Ton entstehen. */
 function bereiteVor(): AudioContext | null {
-  if (ctx) return ctx;
-  const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!C) return null;
-  try { ctx = new C(); } catch { /* Manche Browser erlauben die Anlage erst in einer Geste. */ }
+  ctx ??= audiogeraet();
   return ctx;
 }
 

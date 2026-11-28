@@ -10,6 +10,8 @@ import { waehleZielort } from '../spiel/zielort.js';
 
 const { parameter: suche, ort: zielort } = waehleZielort(typeof location === 'undefined' ? '' : location.search);
 const an = (name: string) => suche.get(name) === '1';
+/** D494: Ortsprofil im Spiel, abschaltbar für die historischen Bauvergleiche. */
+export const ORTSHAUS_AN = suche.get('ortshaus') !== '0';
 
 /**
  * Malerischer Look (D269): `?malerei=1` = `?echt=1` plus Pinsel und Malfilter. Anlass: Reel

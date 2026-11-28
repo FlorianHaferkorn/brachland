@@ -56,6 +56,33 @@ try {
           return { ...gruppe, hash: Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('') };
         }));
       });
+      // Eine neue Layoutmeldung bei gleichen Pixelmaßen darf die laufende
+      // Kantenglättung nicht zurücksetzen. Geprüft wird ihr echter GPU-Pass.
+      if (ort === soll[0].ort) {
+        const verlauf = await seite.evaluate(async () => {
+          let zustand;
+          window.__szene.traverse(o => { zustand ??= o.__r3f?.root.getState(); });
+          const gl = zustand.gl, render = gl.render;
+          let bilder = 0, neustarts = 0;
+          gl.render = function (szene, kamera) {
+            const u = szene.children[0]?.material?.uniforms;
+            if (u?.tAktuell && u.uErste) {
+              bilder++;
+              if (u.uErste.value > 0.5) neustarts++;
+            }
+            return render.call(this, szene, kamera);
+          };
+          try {
+            const { width, height, top, left } = zustand.size;
+            zustand.setSize(width, height, top, left);
+            for (let i = 0; i < 12; i++) await new Promise(ok => requestAnimationFrame(ok));
+            return { bilder, neustarts };
+          } finally { gl.render = render; }
+        });
+        writeFileSync(ausgabe + '/taa-verlauf.json', JSON.stringify(verlauf, null, 2));
+        assert.ok(verlauf.bilder > 0, 'TAA-Pass fehlt in der Hof-Sichtprobe');
+        assert.equal(verlauf.neustarts, 0, 'TAA-Neustart trotz unveränderter Pixelmaße');
+      }
       await seite.screenshot({ path: ausgabe + '/detail-' + ort + '.png' });
       assert.deepEqual(ist.sort((a, b) => a.hash.localeCompare(b.hash)), gruppen, 'Streukarten abweichend bei ' + ort);
       await seite.close();
@@ -75,6 +102,8 @@ try {
     laeufe.push({ lauf, fps: d.fps, p95: d.p95Ms, max: d.maxMs, spitzen });
   }
   const befund = hofBefund(laeufe);
+  // Ein abgebrochener zusätzlicher Profillauf darf die beiden fertigen Fahrten nicht verbergen.
+  writeFileSync(ausgabe + '/ergebnis.json', JSON.stringify({ laeufe, befund }, null, 2));
   if (laeufe.some(l => l.spitzen.length)) {
     await messe(['tools/mess/cpuprofil.mjs', name + '-profil', '&ziel=milbinger', port, bau, 'hofwest', '50']);
     const profil = JSON.parse(readFileSync('.cache/mess/' + name + '-profil/bericht.json'));

@@ -24,13 +24,16 @@ try {
   await seite.waitForTimeout(6500);
   await seite.evaluate(halbformat => {
     const szene = window.__szene;
-    const spur = window.__hofblitz = { aktiv: false, bilder: 0, spitze: 0, ausreisser: 0, start: null, ende: null, gras: {}, lesekontrolle: false };
+    const spur = window.__hofblitz = { aktiv: false, bilder: 0, spitze: 0, ausreisser: 0, fundorte: [], start: null, ende: null, gras: {}, lesekontrolle: false };
     szene.traverse(objekt => {
-      if (!objekt.isMesh || !objekt.name.startsWith('Grasteppich')) return;
+      if (!objekt.isMesh) return;
+      // Gekachelte Teppiche tragen ihren Namen auf der gemeinsamen Gruppe.
+      const teppich = [objekt, objekt.parent].find(o => o?.name.startsWith('Grasteppich'));
+      if (!teppich) return;
       const vorher = objekt.onBeforeRender;
       objekt.onBeforeRender = function (...args) {
         vorher.apply(this, args);
-        if (spur.aktiv) spur.gras[objekt.name] = (spur.gras[objekt.name] ?? 0) + 1;
+        if (spur.aktiv && objekt.geometry.instanceCount > 0) spur.gras[teppich.name] = (spur.gras[teppich.name] ?? 0) + 1;
       };
     });
     const vorher = szene.onBeforeRender;
@@ -64,10 +67,19 @@ try {
         // Bei positiven IEEE-Halbzahlen folgt die Bitfolge der Wertreihenfolge.
         let spitze = 0;
         for (let i = 0; i < daten.length; i += 4) {
-          for (let k = i; k < i + 3; k++) if (!(daten[k] & 0x8000)) spitze = Math.max(spitze, daten[k]);
+          for (let k = i; k < i + 3; k++) {
+            const kanal = daten[k];
+            if (!(kanal & 0x8000) || (kanal & 0x7c00) === 0x7c00) spitze = Math.max(spitze, kanal);
+          }
         }
         spur.spitze = Math.max(spur.spitze, spitze);
-        if (spitze > 0x4800) spur.ausreisser++; // linear 8 nach der Schwelle 1,2
+        if (spitze > 0x4800) { // linear 8 nach der Schwelle 1,2
+          spur.ausreisser++;
+          if (spur.fundorte.length < 12) {
+            const pixel = Math.floor(daten.indexOf(spitze) / 4);
+            spur.fundorte.push({ bild: spur.bilder, kamera: spur.ende, x: pixel % ziel.width, y: Math.floor(pixel / ziel.width), halbzahl: spitze });
+          }
+        }
         spur.bilder++;
       };
       function pruefeQuellformat(ziel) {

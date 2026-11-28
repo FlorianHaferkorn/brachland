@@ -10,6 +10,13 @@ import { ergaenzeEzLaublicht, ergaenzeEzRinde, bewahreEzBlattschatten, beruhigeE
 import { getLeafTexture, warteEzBlattkarten } from '../world/eztexturen.js';
 import { HOF_BILDSPITZEN_AN, HOF_GRUEN_AN, HOF_SILHOUETTE_AN, BLATTRUHE_AN, BLATTVERLAUF_AN, MSAA } from '../world/echt.js';
 
+/** Stamm und Krone stehen immer paarweise an denselben Orten und werden zusammen freigegeben. */
+function teileBauminstanzen(stamm: THREE.InstancedMesh, laub: THREE.InstancedMesh): void {
+  laub.instanceMatrix = stamm.instanceMatrix;
+  stamm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(stamm.instanceMatrix.count * 3).fill(1), 3);
+  laub.instanceColor = stamm.instanceColor;
+}
+
 type Stufe = 'nah' | 'mittel' | 'fern';
 type BaumArt = 'nadelbaum' | 'laubbaum';
 type GeometriePaar = { stamm: THREE.BufferGeometry; laub: THREE.BufferGeometry };
@@ -388,7 +395,8 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
         laubGeo.geo.setAttribute('aEzBlende', stammGeo.blende);
         laubGeo.geo.setAttribute('aEzIntervall', stammGeo.intervall);
         const stamm = new THREE.InstancedMesh(stammGeo.geo, satz.baum.branchesMesh.material, kapazitaet);
-        const laub = new THREE.InstancedMesh(laubGeo.geo, satz.baum.leavesMesh.material, kapazitaet);
+        const laub = new THREE.InstancedMesh(laubGeo.geo, satz.baum.leavesMesh.material, 0);
+        teileBauminstanzen(stamm, laub);
         // Ortslagen stecken in instanceMatrix. Die lokalen Objektmatrizen bleiben Identitäten.
         stamm.matrixAutoUpdate = false; laub.matrixAutoUpdate = false;
         stamm.count = 0; laub.count = 0;
@@ -416,17 +424,16 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
         p.eintraege = []; geaendert = true; geaendertePaare.add(p);
         for (let i = 0; i < o.count; i++) {
           o.getMatrixAt(i, matrix); matrix.premultiply(o.matrixWorld).multiply(skalierung);
-          p.stamm.setMatrixAt(i, matrix); p.laub.setMatrixAt(i, matrix);
-          if (o.instanceColor) { o.getColorAt(i, farbe); p.stamm.setColorAt(i, farbe); p.laub.setColorAt(i, farbe); }
+          p.stamm.setMatrixAt(i, matrix);
+          if (o.instanceColor) { o.getColorAt(i, farbe); p.stamm.setColorAt(i, farbe); }
           const e = matrix.elements, mm = (v: number) => Math.round(v * 1000);
           const id = `${art}:${variante}:${mm(e[12])},${mm(e[13])},${mm(e[14])}`;
           p.eintraege.push({ id, art, variante, stufe, satz, matrix: matrix.clone(), farbe: farbe.clone(), blendenbeginn: 0, blendIntervall: [0, 1, 0, 1],
             schatten: o.castShadow, empfaengt: o.receiveShadow, index: i, paar: p });
         }
         p.stamm.count = o.count; p.laub.count = o.count;
-        p.stamm.instanceMatrix.needsUpdate = true; p.laub.instanceMatrix.needsUpdate = true;
+        p.stamm.instanceMatrix.needsUpdate = true;
         if (p.stamm.instanceColor) p.stamm.instanceColor.needsUpdate = true;
-        if (p.laub.instanceColor) p.laub.instanceColor.needsUpdate = true;
         if (p.stamm.frustumCulled) { p.stamm.computeBoundingSphere(); p.laub.computeBoundingSphere(); }
         p.version = o.instanceMatrix.version; p.farbversion = o.instanceColor?.version ?? -1;
         p.anzahl = o.count; p.welt.copy(o.matrixWorld);
@@ -549,7 +556,8 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
           if (!laubGeo.geo.boundingSphere) laubGeo.geo.computeBoundingSphere();
           if (laubGeo.geo.boundingSphere) laubGeo.geo.boundingSphere.radius += 0.2;
           const stamm = new THREE.InstancedMesh(stammGeo.geo, e.satz.baum.branchesMesh.material, kapazitaet);
-          const laub = new THREE.InstancedMesh(laubGeo.geo, e.satz.baum.leavesMesh.material, kapazitaet);
+          const laub = new THREE.InstancedMesh(laubGeo.geo, e.satz.baum.leavesMesh.material, 0);
+          teileBauminstanzen(stamm, laub);
           // Ortslagen stecken in instanceMatrix. Die lokalen Objektmatrizen bleiben Identitäten.
           stamm.matrixAutoUpdate = false; laub.matrixAutoUpdate = false;
           stamm.name = `ezwarten:${id}`; laub.name = `ezwartenlaub:${id}`;
@@ -564,15 +572,14 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
           wartendeMeshes.current.set(id, p); scene.add(stamm, laub);
         }
         gruppe.forEach((e, i) => {
-          p!.stamm.setMatrixAt(i, e.matrix); p!.laub.setMatrixAt(i, e.matrix);
-          p!.stamm.setColorAt(i, e.farbe); p!.laub.setColorAt(i, e.farbe);
+          p!.stamm.setMatrixAt(i, e.matrix);
+          p!.stamm.setColorAt(i, e.farbe);
           p!.stammBlende.setX(i, e.blendenbeginn); p!.laubBlende.setX(i, e.blendenbeginn);
           p!.stammIntervall.setXYZW(i, ...e.blendIntervall); p!.laubIntervall.setXYZW(i, ...e.blendIntervall);
         });
         p.stamm.count = gruppe.length; p.laub.count = gruppe.length;
-        p.stamm.instanceMatrix.needsUpdate = true; p.laub.instanceMatrix.needsUpdate = true;
+        p.stamm.instanceMatrix.needsUpdate = true;
         if (p.stamm.instanceColor) p.stamm.instanceColor.needsUpdate = true;
-        if (p.laub.instanceColor) p.laub.instanceColor.needsUpdate = true;
         p.stammBlende.needsUpdate = true; p.laubBlende.needsUpdate = true;
         p.stammIntervall.needsUpdate = true; p.laubIntervall.needsUpdate = true;
         p.stamm.computeBoundingSphere(); p.laub.computeBoundingSphere();
@@ -604,7 +611,8 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
         const kapazitaet = Math.max(16, Math.ceil(gruppe.length * 1.5));
         const stammGeo = mitBlende(e.satz.stufen[e.stufe].stamm, kapazitaet), laubGeo = mitBlende(e.satz.stufen[e.stufe].laub, kapazitaet);
         const stamm = new THREE.InstancedMesh(stammGeo.geo, e.satz.baum.branchesMesh.material, kapazitaet);
-        const laub = new THREE.InstancedMesh(laubGeo.geo, e.satz.baum.leavesMesh.material, kapazitaet);
+        const laub = new THREE.InstancedMesh(laubGeo.geo, e.satz.baum.leavesMesh.material, 0);
+        teileBauminstanzen(stamm, laub);
         // Ortslagen stecken in instanceMatrix. Die lokalen Objektmatrizen bleiben Identitäten.
         stamm.matrixAutoUpdate = false; laub.matrixAutoUpdate = false;
         stamm.name = `ezblend:${id}`; laub.name = `ezblendlaub:${id}`;
@@ -619,15 +627,14 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
         uebergaenge.current.set(id, p); scene.add(stamm, laub);
       }
       gruppe.forEach((a, i) => {
-        p!.stamm.setMatrixAt(i, a.eintrag.matrix); p!.laub.setMatrixAt(i, a.eintrag.matrix);
-        p!.stamm.setColorAt(i, a.eintrag.farbe); p!.laub.setColorAt(i, a.eintrag.farbe);
+        p!.stamm.setMatrixAt(i, a.eintrag.matrix);
+        p!.stamm.setColorAt(i, a.eintrag.farbe);
         p!.stammBlende.setX(i, -a.beginn); p!.laubBlende.setX(i, -a.beginn);
         p!.stammIntervall.setXYZW(i, ...a.intervall); p!.laubIntervall.setXYZW(i, ...a.intervall);
       });
       p.stamm.count = gruppe.length; p.laub.count = gruppe.length;
-      p.stamm.instanceMatrix.needsUpdate = true; p.laub.instanceMatrix.needsUpdate = true;
+      p.stamm.instanceMatrix.needsUpdate = true;
       if (p.stamm.instanceColor) p.stamm.instanceColor.needsUpdate = true;
-      if (p.laub.instanceColor) p.laub.instanceColor.needsUpdate = true;
       p.stammBlende.needsUpdate = true; p.laubBlende.needsUpdate = true;
       p.stammIntervall.needsUpdate = true; p.laubIntervall.needsUpdate = true;
     }

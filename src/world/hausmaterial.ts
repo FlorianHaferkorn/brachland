@@ -14,6 +14,7 @@
  * hell, aber nicht ausgebrannt, und der Rahmen daneben bleibt, was er ist.
  */
 import * as THREE from 'three';
+import { ABFLUSS_KORN, ABFLUSS_WAND, ABFLUSS_WAND_VERTEX } from './hausabfluss.js';
 import { BAUWELT_AN, HAUS_ECHT, HAUSFRONT_AN, HOF_AN, HAUS_SHADER_SPAR_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN } from './echt.js';
 import { bueschelTextur } from './laubkarten.js';
 import { HAUSFRONT_PARS, HAUSFRONT_FARBE } from './hausfront.js';
@@ -658,7 +659,7 @@ const MILBINGER_NORMAL = /* glsl */ `
 /** Strahldichte einer brennenden Scheibe bei Glut 1, linear. Warmes Lampenlicht. */
 const GLUT_FARBE = new THREE.Vector3(0.30, 0.21, 0.11);
 
-export function baueHausMaterial(wiesenbereich?: Wiesenbereich): THREE.MeshStandardMaterial {
+export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false): THREE.MeshStandardMaterial {
   const milbinger = MILBINGERDETAIL_AN && wiesenbereich;
   const substrat = MILBINGERSUBSTANZ_AN && !!milbinger;
   const material = new THREE.MeshStandardMaterial({
@@ -813,6 +814,15 @@ ${HOF_ZIELTREUE_AN ? /* glsl */ `
   ` : ''}
   #include <lights_fragment_end>`);
     }
+    if (abfluss) {
+      const attribute = (SCAN_TEXTUREN ? '' : 'attribute float rolle;\n') + (SCAN_TEXTUREN && BAUWELT_AN ? '' : 'attribute vec2 zustand;\n');
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\n' + attribute + 'varying vec4 vRohr;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + ABFLUSS_WAND_VERTEX);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec4 vRohr;\n' + ABFLUSS_KORN)
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + ABFLUSS_WAND);
+    }
     shader.uniforms.uGlutFarbe = { value: GLUT_FARBE };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float glut;\nvarying float vGlut;')
@@ -823,7 +833,7 @@ ${HOF_ZIELTREUE_AN ? /* glsl */ `
   totalEmissiveRadiance += uGlutFarbe * (vGlut * uGlut);
 `);
   };
-  material.customProgramCacheKey = () => 'brachland-haus-glut-v2' + (SCAN_TEXTUREN ? '-scans' : '') + (POM_AN && SCAN_TEXTUREN ? '-pom' : '') + (BAUWELT_AN ? '-verfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
+  material.customProgramCacheKey = () => 'brachland-haus-glut-v2' + (abfluss ? '-rohr' : '') + (SCAN_TEXTUREN ? '-scans' : '') + (POM_AN && SCAN_TEXTUREN ? '-pom' : '') + (BAUWELT_AN ? '-verfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
   if (milbinger) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + '-milbingerdetail' + (substrat ? '-substrat' : '');

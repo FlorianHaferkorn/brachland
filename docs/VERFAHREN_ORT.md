@@ -235,3 +235,36 @@ Schritte 4, 6, 7, 8 sind in dieser Form (ein Aufruf über die Akte) am M1 noch n
 
 Reihenfolge nach dem Grundsatz: zuerst dort, wo ein freigegebenes Zielbild liegt und die wenigsten Lücken offen
 sind. Orte ohne Zielbild sind kein Fall für dieses Verfahren.
+
+### Hausweise Übertragung (D494)
+
+Die vorhandene Ortsakte und die Indizes der gewünschten Häuser genügen für eine kompakte Quellenübersicht. Der Befehl liest den gleichen regionalen Grundriss- und LoD2-Bestand wie das Spiel. Ein fehlender Dachdatensatz ergibt eine leere Körperliste. Eine fehlende Fassadenakte erscheint als `null`.
+
+```sh
+npx tsx tools/ortverfahren.ts milbinger hausdaten 506 509
+```
+
+1. **Skript:** Grundriss und jeden Dachkörper aus den Quellen übernehmen. Eine Freigabe am Einfirsthof liefert den Materialmaßstab. Höhen und Firstachsen gehören immer dem konkreten Gebäude.
+2. **Günstiges Modell bei Bedarf:** Nur die kurze Quellenausgabe, das Profil eines Hauses desselben Typs und die Bilder dieses Abschnitts übergeben. Türseite, Fensterachsen und Fallrohr als Annahmen oder als belegte Merkmale kennzeichnen. Das Modell darf keine fehlenden Ortsbelege ergänzen.
+3. **Spielgenerator:** Ein Profil führt Eingang, Giebel und Firstdeckung zusammen. Für den Wasserweg Traufe und Auslass wählen, das Gefälle bis zum tatsächlichen Straßenrand prüfen. An Haus 506 ist dieser Weg einzeln angepasst. Für eine Serienübertragung fehlen noch die automatische Wahl eines durchgängig fallenden Pfades und die Behandlung konkurrierender Abflüsse, etwa an Innenhöfen.
+4. **Abnahme je Haustyp:** Dieselbe Übersicht auf Spielhöhe, Fassadenfahrt und Bildzeitmessung wie beim Referenzabschnitt durchführen. Bei unbekannter Dachform, mangelndem Gefälle oder deutlicher visueller Abweichung den Einzelfall vorlegen. Erfolgreiche Prüfungen als Zahlen und Bilder übergeben. Ein neuer Haustyp oder ein ungeklärter Bildbefund braucht gestalterische Prüfung.
+
+Die Quellenausgabe erzeugt keine Modellaufrufe. Die Gleichwertigkeit weiterer Straßen und ein möglicher Kostenvorteil eines anderen Modells sind erst durch einen getrennten Vergleich belegbar.
+
+### Pilot Kufsteiner Straße (D495)
+
+`npx tsx tools/ortverfahren.ts milbinger strassenprobe 8100620 30 5` wählt im Öntal höchstens fünf Gebäude mit einem Abstand von bis zu 30 m zwischen Grundriss-Mitte (Mitte des umschließenden Rechtecks) und dem genannten OSM-Weg. Das ergibt drei Kandidaten, nach Abstand sortiert, 627 Byte JSON inklusive Zeilenende. Der Straßenname allein wäre für getrennte OSM-Abschnitte mehrdeutig. Für eine Folgestrecke den jeweiligen Weg angeben. Der Abstand belegt Nachbarschaft. Anschrift und Zuordnung einer Einfahrt brauchen andere Belege.
+
+Die Kameraakte ist `tools/mess/kufsteiner-garage.json`. Aufnahme mit `node tools/mess/ortsblick.mjs tools/mess/kufsteiner-garage.json .cache/bilder/D495/kufsteiner-wiederholung 4173`. Garage 1847 hat einen LoD2-Körper mit 3,58 m Traufe und 4,92 m First. Für eine konkrete Tor- oder Fensterteilung fehlt ein Fassadenfoto. Im Bild liegen die Garage und Haus 548. Haus 634 liegt hinter der Kamera.
+
+Der erste getrennte Sichtauftrag an GPT-5.6-Luna (niedriger Aufwand) enthielt die kompakte Hausakte für die drei Kandidaten und die Start-, Mittel- und Endansicht des bestehenden Spielstands. Ein Auftrag je Ausschnitt: Bis zu drei Auffälligkeiten mit Bildstelle melden, unbeurteilbare Merkmale kennzeichnen und keine Adresse aus dem Bild ableiten. Die eigene Bildkontrolle bestätigt dunkle Öffnungen und unruhigen Bodenbewuchs; an Haus 548 ist auch ein helles Fenster zu sehen. Das niedrigere Modell eignet sich hier für die Vorauswahl. Gleichwertige Endabnahme oder ein bezifferter Kostenvorteil lassen sich aus einem Durchlauf ohne Abrechnungsdaten nicht ableiten.
+
+Für Wiederholungen erzeugt das Aufnahmeskript zusätzlich `sichtprobe.jpg` mit den drei Ansichten nebeneinander. Ein zweiter, unabhängiger Luna-Auftrag bekam diese eine Tafel und bat um Bildstelle und Ausnahme. Er erkannte die dunklen Öffnungen und die hellen Seitenfenster. Seine Aussage zum weichen Straßenrand ist als Prüffrage brauchbar. Die Überprüfung kleiner Schäden erfordert bei Bedarf den Ausschnitt in voller Auflösung.
+
+| Aufwand im Pilot (Codex-Sitzungszähler) | Eingabe gesamt | davon Cache | Eingabe ohne Cache | Ausgabe |
+|---|---:|---:|---:|---:|
+| Ersteinrichtung mit 6.2-Sol, Ortswahl und Kamera | 1.539.431 | 1.465.472 | 73.959 | 5.464 |
+| 5.6-Luna, drei Einzelbilder mit Hausakte | 143.325 | 119.552 | 23.773 | 1.104 |
+| 5.6-Luna, eine Bildtafel mit kurzem Auftrag | 51.982 | 47.872 | 4.110 | 470 |
+
+Die Zahlen umfassen den Werkzeug- und Sitzungskontext des jeweiligen Unterauftrags. Beide Sichtprüfungen betreffen dieselbe Szene. Neben der Bildanordnung änderten sich Auftragslänge und Werkzeugaufrufe. Die Tafelprobe nutzte in diesem Versuch 83 % weniger ungecachte Eingabetokens. Für wiederholte Aufnahmen desselben Abschnitts die gespeicherte Kamera und die Skripte wiederverwenden. Für einen neuen Haustyp Blickrichtung und Verdeckung einmal im Spiel kontrollieren. Bildzeiten bleiben eine eigene Prüfung auf dem M1.

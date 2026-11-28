@@ -112,6 +112,52 @@ pruefe('Pflegezone: 1,59 m neben Kante innerhalb', pflege(198.41, 204));
 pruefe('Pflegezone: 1,61 m neben Kante außerhalb', !pflege(198.39, 204));
 const waldPflege = hausfrontPflegeTest({ ...pflegeWelt, biome: [['wald', 'wald'], ['wald', 'wald']] }, boden);
 pruefe('Pflegezone: gleicher Abstand im Wald bleibt unberührt', !waldPflege(199, 204));
+// Ohne Milbinger-Ortsparameter baut der normale Häuserlader alle drei Quellkörper.
+const { readFileSync } = await import('node:fs');
+const { entpackeWelt } = await import('../src/world/osm.js');
+const oental = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt);
+const lod = JSON.parse(readFileSync('public/world/oental-lod2.json', 'utf8'))[506];
+const [sued, west, nord, ost] = oental.bbox;
+const profilBoden: Aufsatzboden = { ...boden, breiteMeter: (ost-west)*111320*Math.cos((nord+sued)*Math.PI/360), tiefeMeter: (nord-sued)*111320 };
+const profil = baueGebaeude(oental, profilBoden, [{ ...oental.gebaeude[506], lod2: lod }]);
+if (!profil) throw new Error('Haus 506 lieferte keine Geometrie');
+profil.computeBoundingBox();
+pruefe('Haus 506: Nebendach reicht bis zur vermessenen Grundstücksseite', profil.boundingBox!.min.z < 377);
+pruefe('Haus 506: Firstdeckel sitzt höchstens 10 cm über dem LoD2-First', Math.abs(profil.boundingBox!.max.y - lod.koerper[0].f) <= .10);
+const profilMesh = new THREE.Mesh(profil, material);
+const norm = new THREE.Vector3(-.882, 0, .472).normalize();
+const abstand = (y: number) => {
+  strahl.set(new THREE.Vector3(1364.78, y, 407.28).addScaledVector(norm, 3), norm.clone().negate());
+  return strahl.intersectObject(profilMesh)[0]?.distance ?? Infinity;
+};
+pruefe('Haus 506: zurückliegende Eingangstür über der Schwelle', abstand(1.2) > 3.09 && abstand(1.2) < 3.20);
+pruefe('Haus 506: Vordach schützt den Eingang über Kopfhöhe', abstand(2.48) < 2.12);
+const { baueHausabfluss, abflussGrasmaske } = await import('../src/world/hausabfluss.js');
+const { baueLoD2Dach } = await import('../src/world/lod2dach.js');
+const vec = (p: [number, number, number]) => new THREE.Vector3(...p);
+const ring: THREE.Vector3[] = [];
+let kiesBeruehrtBoden = true, kiesflaechen = 0;
+baueHausabfluss((a,b,c,d) => {
+  if (Math.max(a[1], b[1], c[1], d[1]) < .1) {
+    kiesflaechen++;
+    kiesBeruehrtBoden &&= a[1] > 0 && b[1] < 0 && c[1] < 0 && d[1] < 0;
+  } else if (ring.length < 6) {
+    ring.push(vec(a[1] > c[1] ? a : c));
+  }
+}, 0, () => 0);
+const muendung = ring.reduce((summe,p) => summe.add(p), new THREE.Vector3()).multiplyScalar(1 / ring.length);
+let spalt = Infinity;
+baueLoD2Dach(lod.koerper[0], (lat,lon) => [((lon-west)/(ost-west)-.5)*profilBoden.breiteMeter,
+  ((nord-lat)/(nord-sued)-.5)*profilBoden.tiefeMeter], 0, lod.koerper[0].t, (a,b,c,rolle) => {
+    if (rolle === 'rinne') spalt = Math.min(spalt, new THREE.Triangle(vec(a),vec(b),vec(c))
+      .closestPointToPoint(muendung, new THREE.Vector3()).distanceTo(muendung));
+  }, lod.koerper.slice(1).map((k: { grundriss: [number,number][] }) => k.grundriss));
+pruefe('Haus 506: Regenrohr mündet in die amtlich abgeleitete Dachrinne', spalt < .025, spalt.toFixed(3) + ' m');
+pruefe('Haus 506: Kies der Ausspülung sitzt im Boden', kiesflaechen > 0 && kiesBeruehrtBoden);
+const grasmaske = abflussGrasmaske();
+pruefe('Haus 506: freier Abfluss am Straßenrand, Bewuchs daneben', grasmaske.enthaelt(1360.05,419.17)
+  && !grasmaske.enthaelt(1362.05,419.17));
+profil.dispose();
 material.dispose();
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 if (fehler) process.exitCode = 1;

@@ -175,6 +175,24 @@ export function baueWasserfeld(
     }
   }
 
+  // Höhenfeld, Gras und Fußkontakt fragen dieselbe Rasterzelle oft unmittelbar
+  // nacheinander ab. Bei Gleichstand zählt die bisherige Nachbarreihenfolge.
+  let letztesX = NaN, letztesZ = NaN;
+  const umfeld: Segment[] = [];
+  const gesehen = new Set<Segment>();
+  function segmenteBei(cx: number, cz: number): readonly Segment[] {
+    if (cx === letztesX && cz === letztesZ) return umfeld;
+    letztesX = cx; letztesZ = cz;
+    umfeld.length = 0;
+    gesehen.clear();
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const liste = eimer.get(schluessel(cx + a, cz + b));
+      if (!liste) continue;
+      for (const s of liste) if (!gesehen.has(s)) { gesehen.add(s); umfeld.push(s); }
+    }
+    return umfeld;
+  }
+
   return {
     segmente: anzahl,
     teiche,
@@ -193,35 +211,22 @@ export function baueWasserfeld(
         const rand = randAbstand(x, z, t.punkte);
         beste = Math.max(beste, t.tiefe * Math.sqrt(Math.min(1, rand / UFER)));
       }
-      for (let a = -1; a <= 1; a++) {
-        for (let b = -1; b <= 1; b++) {
-          const liste = eimer.get(schluessel(cx + a, cz + b));
-          if (!liste) continue;
-          for (const s of liste) {
-            const dq = abstandQ(x, z, s);
-            if (dq >= s.halbe * s.halbe) continue;
-            // Querverlauf: 1 in der Mitte, 0 am Ufer. Wurzel, damit die flache
-            // Zone am Ufer schmal bleibt — sonst watet man drei Meter im Nichts.
-            const t = 1 - Math.sqrt(dq) / s.halbe;
-            beste = Math.max(beste, s.tiefe * Math.sqrt(t));
-          }
-        }
+      for (const s of segmenteBei(cx, cz)) {
+        const dq = abstandQ(x, z, s);
+        if (dq >= s.halbe * s.halbe) continue;
+        const t = 1 - Math.sqrt(dq) / s.halbe;
+        beste = Math.max(beste, s.tiefe * Math.sqrt(t));
       }
       return beste;
     },
     querAn(x: number, z: number, rand: number) {
       const cx = Math.floor(x / BUCKET), cz = Math.floor(z / BUCKET);
       let best: Segment | null = null, bestQ = Infinity;
-      for (let a = -1; a <= 1; a++)
-        for (let b = -1; b <= 1; b++) {
-          const liste = eimer.get(schluessel(cx + a, cz + b));
-          if (!liste) continue;
-          for (const s of liste) {
-            const dq = abstandQ(x, z, s);
-            const grenze = s.halbe + rand;
-            if (dq < grenze * grenze && dq < bestQ) { best = s; bestQ = dq; }
-          }
-        }
+      for (const s of segmenteBei(cx, cz)) {
+        const dq = abstandQ(x, z, s);
+        const grenze = s.halbe + rand;
+        if (dq < grenze * grenze && dq < bestQ) { best = s; bestQ = dq; }
+      }
       if (!best) return null;
       const dx = best.bx - best.ax, dz = best.bz - best.az;
       const lq = dx * dx + dz * dz;
@@ -240,12 +245,8 @@ export function baueWasserfeld(
         abstand = Math.min(abstand, imPolygon(x, z, p) ? 0 : randAbstand(x, z, p));
       }
       const cx = Math.floor(x / BUCKET), cz = Math.floor(z / BUCKET);
-      for (let a = -1; a <= 1 && abstand > 0; a++) {
-        for (let b = -1; b <= 1; b++) {
-          const liste = eimer.get(schluessel(cx + a, cz + b));
-          if (!liste) continue;
-          for (const s of liste) abstand = Math.min(abstand, Math.sqrt(abstandQ(x, z, s)) - s.halbe);
-        }
+      if (abstand > 0) for (const s of segmenteBei(cx, cz)) {
+        abstand = Math.min(abstand, Math.sqrt(abstandQ(x, z, s)) - s.halbe);
       }
       if (abstand >= NASS_BAND) return 0;
       const t = 1 - Math.max(0, abstand) / NASS_BAND;

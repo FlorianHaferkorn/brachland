@@ -13,8 +13,10 @@ import { imPolygon } from './osm.js';
 import { PALETTE } from './palette.js';
 import { BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
 import type { HausReferenz, HausQuad } from './hausbauteil.js';
+import { baueHausabfluss } from './hausabfluss.js';
+import { baueProfilfirst, baueProfilgiebel } from './hausprofil.js';
 import { baueLoD2Dach } from './lod2dach.js';
-import { istMilbingerRegion, milbingerHausverfall, milbingerQuerabstand, milbingerStrassennormale } from './milbingersubstanz.js';
+import { istMilbingerRegion, milbingerAbflusshaus, milbingerProfilhaeuser, milbingerHausverfall, milbingerQuerabstand, milbingerStrassennormale } from './milbingersubstanz.js';
 import { MILBINGERSUBSTANZ_AN } from './echt.js';
 import { baueFeldsteinsockel, baueHofsockel } from './hofsockel.js';
 import { baueHoftrittplatten } from './hoftrittplatten.js';
@@ -421,12 +423,16 @@ export function baueGebaeude(
   // Die letzten acht exakten Höhen bleiben für diesen Bauaufruf verfügbar.
   const bodenX = new Float64Array(8).fill(NaN), bodenZ = new Float64Array(8), bodenH = new Float64Array(8);
   let naechsteHoehe = 0;
+  const grundrissHoehen = new Map<number, Map<number, number>>();
   const kontaktBoden = (v: readonly number[]) => {
     if (!lokalerBodenkontakt) return aoBoden;
     const x = v[0], z = v[2];
     for (let i = 0; i < bodenX.length; i++)
       if (bodenX[i] === x && bodenZ[i] === z) return bodenH[i];
-    const h = terrain.hoeheAn(x, z);
+    let spalte = grundrissHoehen.get(x);
+    if (!spalte) grundrissHoehen.set(x, spalte = new Map());
+    let h = spalte.get(z);
+    if (h === undefined) { h = terrain.hoeheAn(x, z); spalte.set(z, h); }
     bodenX[naechsteHoehe] = x; bodenZ[naechsteHoehe] = z; bodenH[naechsteHoehe] = h;
     naechsteHoehe = (naechsteHoehe + 1) % bodenX.length;
     return h;
@@ -443,19 +449,23 @@ export function baueGebaeude(
   const ladenOeffnung = (saat: number, stufe: number) =>
     .08 + .19 * saat + stufe * 1.05 * Math.pow(saat, 3);
 
+  const eckfarbe = (v: readonly number[], f: THREE.Color, toenung: number, bauzustand: number) => {
+    const abstand = v[1] - kontaktBoden(v), k = ao(v[1], abstand) * toenung;
+    farben.push(f.r * k, f.g * k, f.b * k);
+    zustand.push(bauzustand, abstand);
+  };
+
   /** Ein Dreieck mit Farbe. */
   const tri = (
     a: [number, number, number], b: [number, number, number], c: [number, number, number],
     f: THREE.Color, blatt?: BlattKoordinaten,
   ) => {
-    positionen.push(...a, ...b, ...c);
+    positionen.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
     const toenung = zielHausJetzt ? (f === RAHMEN ? .69 : f === LADEN ? .80 : 1) : 1;
     const bauzustand = alterungJetzt + stufeJetzt + (zielHausJetzt ? 4 : 0) + (bewuchsWandJetzt ? 32 : 0);
-    for (const v of [a, b, c]) {
-      const abstand = v[1] - kontaktBoden(v), k = ao(v[1], abstand) * toenung;
-      farben.push(f.r * k, f.g * k, f.b * k);
-      zustand.push(bauzustand, abstand);
-    }
+    eckfarbe(a, f, toenung, bauzustand);
+    eckfarbe(b, f, toenung, bauzustand);
+    eckfarbe(c, f, toenung, bauzustand);
     glut.push(glutWert, glutWert, glutWert);
     const detailRolle = zielHausJetzt || westDetailJetzt;
     const r = blatt ? 7 : detailRolle && (f === RAHMEN || f === LADEN || f === TUERLACK || f === FASSADEN_ERSATZHOLZ) ? 6
@@ -564,16 +574,18 @@ export function baueGebaeude(
   const bodenUmrisse = MILBINGERBODEN_AN && auswahl.some(g => g.lod2?.koerper?.length)
     ? auswahl.flatMap(g => (g.lod2?.koerper?.map(k => k.grundriss) ?? [g.punkte])
       .map(quelle => ({ quelle, ring: quelle.map(([lat, lon]) => zuWelt(lat, lon)) }))) : [];
+  const profile = istMilbingerRegion(welt) ? milbingerProfilhaeuser : [];
   const milbingerInhalt = MILBINGERSUBSTANZ_AN && istMilbingerRegion(welt);
   function* hausKoerper(): Generator<{ haus: Haus; amtlich?: LoD2Koerper;
     hausverfall?: ReturnType<typeof milbingerHausverfall>; hauptkoerper?: boolean }> {
     for (const haus of auswahl) {
-      const koerper = MILBINGERMASSE_AN && LOD2_AN && !haus.hausnutzung ? haus.lod2?.koerper : undefined;
+      const profil = profile.find(e => welt.gebaeude[e.index]?.punkte === haus.punkte);
+      const koerper = profil || (MILBINGERMASSE_AN && LOD2_AN && !haus.hausnutzung) ? haus.lod2?.koerper : undefined;
       if (!koerper?.length) {
         yield { haus };
         continue;
       }
-      const hausverfall = milbingerInhalt ? milbingerHausverfall(welt.gebaeude.findIndex(g => g.punkte === haus.punkte)) : undefined;
+      const hausverfall = profil ?? (milbingerInhalt ? milbingerHausverfall(welt.gebaeude.findIndex(g => g.punkte === haus.punkte)) : undefined);
       for (const amtlich of koerper) {
         // OSM-Zuordnung bleibt erhalten, nur die Hülle dieses Teilbaus kommt
         // aus LoD2. Weststraßenhäuser mit eigener Alterung behalten ihr Profil.
@@ -586,8 +598,10 @@ export function baueGebaeude(
 
   const referenzen: readonly HausReferenz[] = !referenz ? [] : Array.isArray(referenz) ? referenz : [referenz as HausReferenz];
   for (const { haus: g, amtlich, hausverfall, hauptkoerper } of hausKoerper()) {
-    const milbingerHaus = MILBINGERDETAIL_AN && !!amtlich;
-    const milbingerBoden = MILBINGERBODEN_AN && !!amtlich;
+    grundrissHoehen.clear();
+    const profil = hauptkoerper ? hausverfall?.profil : undefined;
+    const milbingerHaus = (MILBINGERDETAIL_AN || !!hausverfall?.profil) && !!amtlich;
+    const milbingerBoden = (MILBINGERBODEN_AN || !!hausverfall?.profil) && !!amtlich;
     /** D291: erste Ecke dieses Hauses — für die Umfärbung nach dem Fassaden-Steckbrief am Ende. */
     const ersteEcke = farben.length / 3;
     let p = g.punkte.map(([lat, lon]) => zuWelt(lat, lon));
@@ -624,8 +638,8 @@ export function baueGebaeude(
      * D290: Mit LoD2 kommen Traufhöhe, Firsthöhe, Dachform und Firstrichtung aus den amtlichen 3D-Gebäudemodellen
      * (echte Silhouette); die Geschosszahl folgt aus der Traufe (≈ 2,9 m je Geschoss). Ohne LoD2 wie bisher aus OSM.
      */
-    const echt2 = LOD2_AN && g.lod2 ? g.lod2 : null;
-    const nachbargrundrisse = amtlich && MILBINGERDETAIL_AN
+    const echt2 = (LOD2_AN || amtlich) && g.lod2 ? g.lod2 : null;
+    const nachbargrundrisse = amtlich && milbingerHaus
       ? echt2?.koerper?.filter(k => k !== amtlich).map(k => k.grundriss) : undefined;
     const sockelNachbarn = milbingerBoden ? (nachbargrundrisse ?? []).map(r => r.map(([lat, lon]) => zuWelt(lat, lon))) : [];
     const tuerUmfeld = milbingerBoden ? bodenUmrisse.filter(u => u.quelle !== amtlich?.grundriss).map(u => u.ring) : [];
@@ -782,6 +796,10 @@ export function baueGebaeude(
       const aufWand = e === undefined || (e !== null && Math.abs(((e[0]-p[k][0])*(p[k+1][1]-p[k][1])-(e[1]-p[k][1])*(p[k+1][0]-p[k][0]))/l)<.03);
       const eignung = reparatur && l > 2.5
         ? l + 28 * strassenSeite((p[k+1][1]-p[k][1])/l, -(p[k+1][0]-p[k][0])/l) : l;
+      if (profil && l > 2.4 && Math.hypot((p[k][0]+p[k+1][0])*.5-profil.zugang[0],(p[k][1]+p[k+1][1])*.5-profil.zugang[1]) < .65) {
+        tuerWand = k;
+        break;
+      }
       if (aufWand && front > 0.9 && eignung > tuerEignung) { tuerEignung = eignung; tuerWand = k; }
     }
     const garage = g.art === 'garage' || g.art === 'carport';
@@ -951,7 +969,8 @@ export function baueGebaeude(
       const oben = boden + h;
       const einsturz = ruinenHaus && k === 1;
       const stallWand = imStall((x1 + x2) / 2, (z1 + z2) / 2);
-      const breiteF = 0.9, hoeheF = 1.15;
+      const giebelProfil = profil && ((z2-z1)*profil.giebelseite[0]-(x2-x1)*profil.giebelseite[1]) > .95*Math.hypot(x2-x1,z2-z1);
+      const breiteF = giebelProfil ? 1.08 : .9, hoeheF = giebelProfil ? 1.37 : 1.15;
       wandLoch = [];
       const lochLaenge = Math.hypot(x2-x1,z2-z1);
       const wx = (z2-z1)/Math.max(lochLaenge,1e-6), wz = -(x2-x1)/Math.max(lochLaenge,1e-6);
@@ -972,9 +991,9 @@ export function baueGebaeude(
         if ((bis-von)*lochLaenge < 2.0) return undefined;
         return { von, bis, saat: Math.floor(glutHash(x1,oben,z1)*0x7fffffff) };
       })();
-      const anzahl = g.fassade ? (traufseitig ? g.fassade.fensterachsen.traufe : g.fassade.fensterachsen.giebel)
+      const anzahl = giebelProfil && lochLaenge >= 4.5 ? 2 : g.fassade ? (traufseitig ? g.fassade.fensterachsen.traufe : g.fassade.fensterachsen.giebel)
         : Math.max(1, Math.floor(lochLaenge / 3.2));
-      const eingangU = hausReferenz?.eingang
+      const eingangU = profil && k === tuerWand ? Math.max(.85, Math.min(lochLaenge-.85, ((profil.zugang[0]-x1)*(x2-x1)+(profil.zugang[1]-z1)*(z2-z1))/lochLaenge)) : hausReferenz?.eingang
         ? ((hausReferenz.eingang[0]-x1)*(x2-x1)+(hausReferenz.eingang[1]-z1)*(z2-z1))/lochLaenge : lochLaenge/2;
       const eingangX=x1+(x2-x1)*eingangU/lochLaenge, eingangZ=z1+(z2-z1)*eingangU/lochLaenge;
       const lokaleSchwelle = (() => {
@@ -997,7 +1016,7 @@ export function baueGebaeude(
         || (einsturz && ebene > 0 && u / lochLaenge > .13 && u / lochLaenge < .83)
         || (spalt !== undefined && ebene > 0 && u+breiteF*.82 > spalt.von*lochLaenge
           && u-breiteF*.82 < spalt.bis*lochLaenge);
-      const fensterUnterkante = (ebene: number) => boden + ebene * geschoss + 1.05;
+      const fensterUnterkante = (ebene: number) => boden + ebene * geschoss + (giebelProfil ? .92 : 1.05);
       // Unpassende Fotoachsen erzeugen keine überlappenden Löcher oder offene Hausecken.
       const fensterVertieft = (FENSTERTIEFE_AN || referenzHaus || fassadenWand || milbingerWand)
         && !stallWand && lochLaenge >= 2.2 && anzahl > 0 && lochLaenge / anzahl >= 1.2;
@@ -1398,7 +1417,7 @@ export function baueGebaeude(
           const cx = x1 + (x2 - x1) * t, cz = z1 + (z2 - z1) * t;
           const zerbrochen = (einsturz && !zielHaus && ebene === 0 && t < .4)
             || (dachruine && strassenWand > .36 && fensterVertieft && glutHash(cx,yUnten,cz) < .64)
-            || (milbingerWand && stufeJetzt === 2 && fensterVertieft && glutHash(cx+4.8,yUnten,cz)
+            || (milbingerWand && !(giebelProfil && (ebene === 1 || k === tuerWand)) && stufeJetzt === 2 && fensterVertieft && glutHash(cx+4.8,yUnten,cz)
               < (hausverfall ? k === verfallWand ? .77 : .41 : .23));
           const ex = (x2 - x1) / laenge * breiteF / 2, ez = (z2 - z1) / laenge * breiteF / 2;
           const o = fensterVertieft ? (fassadenWand ? -.23 : -.18) : .04;
@@ -1633,6 +1652,15 @@ export function baueGebaeude(
       baueLoD2Dach(amtlich, zuWelt, boden, traufe, (a, b, c, rolle, farbe) => {
         tri(a, b, c, farbe ?? materialrollen[rolle]);
       }, nachbargrundrisse, hauptkoerper && stufeJetzt >= 2 ? hausverfall?.dach : undefined);
+      if (hausverfall?.profil) {
+        baueProfilfirst(amtlich, zuWelt, boden, quadNach, dachFarbe);
+        if (profil) {
+          const bretter = ['#655647','#776958','#6d6556','#817461','#695b4d'].map(hex => new THREE.Color(hex));
+          for (const brett of bretter) ROLLE.set(brett, 1);
+          baueProfilgiebel(amtlich, zuWelt, boden, profil.giebelseite, quadNach, bretter, SPARREN, RINNE);
+          if (hausverfall.index === milbingerAbflusshaus) baueHausabfluss(quadNach, boden, terrain.hoeheAn);
+        }
+      }
       faerbeFassade(g.fassade, ersteEcke);
       continue;
     }

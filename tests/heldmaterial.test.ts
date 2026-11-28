@@ -1,6 +1,10 @@
 /** D343: Die Materialprobe bleibt beim Spieler opt-in und am animierten Kleidungsstück befestigt. */
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { trittflaeche } from '../src/world/trittflaeche.js';
+import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
+import { Koerperfein } from '../src/figur/laufzeit.js';
+import { RIG_MENSCH } from '../src/figur/ebenen.js';
 import { neuerFussZustand, setzeFuesse } from '../src/spieler/fussik.js';
 import { begrenzeBewohner, HELD_KNOCHEN, legeWahlAn, STANDARD_HELD } from '../src/spieler/held.js';
 
@@ -86,6 +90,35 @@ for (const winkel of [0, 0.7, -2, Math.PI]) {
 loese();
 assert.equal(rock.boundingSphere, altKugel);
 
+// Ein abweichender zweiter Knochen ist kein konstanter lokaler Faktor.
+const andereBindung = new THREE.Skeleton([links, rechts], [new THREE.Matrix4(), new THREE.Matrix4().makeTranslation(0, .25, 0)]);
+const fremdeHaut = new THREE.SkinnedMesh(g, original);
+fremdeHaut.bind(andereBindung, new THREE.Matrix4());
+bewohner.add(fremdeHaut);
+legeWahlAn(bewohner, STANDARD_HELD);
+assert.equal(fremdeHaut.skeleton, andereBindung);
+assert.notEqual(rock.skeleton, fremdeHaut.skeleton);
+
+// Gemeinsamer Binderaum muss auch beim Umhängen und beim Wechsel von lokaler
+// Animation zurück zur Identität denselben Zustand wie der Three-Pfad liefern.
+const zweiteGruppe = new THREE.Group();
+const probeBinderaum = () => {
+  fremdeHaut.parent!.updateMatrixWorld(true);
+  const welt = fremdeHaut.matrixWorld.clone(), invers = fremdeHaut.bindMatrixInverse.clone();
+  const lokal = fremdeHaut.matrix.clone();
+  THREE.SkinnedMesh.prototype.updateMatrixWorld.call(fremdeHaut, true);
+  assert(welt.equals(fremdeHaut.matrixWorld) && invers.equals(fremdeHaut.bindMatrixInverse) && lokal.equals(fremdeHaut.matrix));
+};
+bewohner.rotation.set(.2, .9, -.17);
+bewohner.scale.set(1.4, .8, 1.05);
+probeBinderaum();
+fremdeHaut.position.y = .37;
+probeBinderaum();
+fremdeHaut.position.y = 0;
+probeBinderaum();
+zweiteGruppe.add(fremdeHaut);
+probeBinderaum();
+
 // Die wirklichen exportierten Eckpunkte einschließlich WebP-/Meshopt-GLBs verformen. Nur das
 // Dekodieren der Pixel entfällt im CPU-Test. Skinning, Namen und Bindematrizen kommen vom Loader.
 const { readFileSync } = await import('node:fs');
@@ -103,6 +136,25 @@ for (const koerper of ['m', 'w']) for (const kleid of ['bauer', 'waldlaeufer']) 
   const { scene } = await lader.parseAsync(Uint8Array.from(bytes).buffer, '');
   const rock = scene.getObjectByName((koerper === 'm' ? 'Male' : 'Female') + (kleid === 'bauer' ? '_Peasant_Body' : '_Ranger_Body')) as THREE.SkinnedMesh;
   assert(rock?.isSkinnedMesh, datei);
+  const knie = scene.getObjectByName('calf_r')!;
+  const ruhe = knie.quaternion.clone();
+  knie.rotateX(.4);
+  scene.updateMatrixWorld(true);
+  const hautteile = new Map<THREE.SkinnedMesh, THREE.Vector3[]>();
+  scene.traverse(o => {
+    if (!(o instanceof THREE.SkinnedMesh)) return;
+    hautteile.set(o, Array.from({ length: o.geometry.attributes.position.count }, (_,i) => o.getVertexPosition(i, new THREE.Vector3())));
+  });
+  legeWahlAn(scene, STANDARD_HELD);
+  assert.equal(new Set([...hautteile.keys()].map(o => o.skeleton)).size, 1, datei + ': eine Knochenpalette für alle Körperteile');
+  let maxFehler = 0;
+  for (const [o, vorher] of hautteile) {
+    const p = new THREE.Vector3();
+    for (let i = 0; i < vorher.length; i++) maxFehler = Math.max(maxFehler, o.getVertexPosition(i,p).distanceTo(vorher[i]));
+  }
+  assert.ok(maxFehler < .000002, datei + ': Abweichung der Haut nach gemeinsamer Palette ' + maxFehler);
+  console.log('✓ ' + datei + ': ' + hautteile.size + ' Hautteile teilen eine Palette, maximale Abweichung ' + (maxFehler*1e6).toFixed(3) + ' µm');
+  knie.quaternion.copy(ruhe);
   const original = rock.geometry;
   scene.updateMatrixWorld(true);
   const p = new THREE.Vector3(), ort = new THREE.Vector3();
@@ -208,4 +260,82 @@ for (const koerper of ['m', 'w']) for (const kleid of ['bauer', 'waldlaeufer']) 
   Object.values(beine).forEach((b, i) => assert(b.getWorldPosition(new THREE.Vector3())
     .distanceTo(new THREE.Vector3().fromArray(soll[i])) < 1e-6, b.name + ': Referenzpose auf dem Hang'));
   loese();
+}
+
+// D494: Der Knöchel allein kann den Stand korrekt melden, während Ferse oder Spitze
+// im erhöhten Belag stecken. Die unabhängige Prüfung misst jeden Vertex beider Schuhe.
+{
+  const grund = (x: number, z: number) => 180 + .23 * (x - 1450) - .12 * (z - 395);
+  const belag = (x: number, z: number) => grund(x,z) + .055 + (x >= 1450 ? .11 : 0);
+  const feld = { hoehe: grund, breiteMeter: 4000, tiefeMeter: 4000, wasserTiefe: () => 0, nass: () => 0,
+    teiche: [], bodenfarbe: () => new THREE.Color(), biom: () => 'wiese' as const };
+  const tritt = trittflaeche(feld);
+  const bau = (von: number, bis: number) => {
+    const y = von === 1450 ? .165 : .055;
+    const a = [von,grund(von,380)+y,380], b = [von,grund(von,400)+y,400];
+    const c = [bis,grund(bis,400)+y,400], d = [bis,grund(bis,380)+y,380];
+    return new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([...a,...b,...c,...a,...c,...d],3));
+  };
+  const gehweg = [bau(1448,1450),bau(1450,1452)];
+  const entferne = tritt.anmelden(gehweg, true);
+  const vergleich = trittflaeche({ ...feld });
+  const abmelden = vergleich.anmelden([bau(1448,1450), bau(1450,1452)]);
+  for (let i = 0; i <= 64; i++) for (let j = 0; j <= 80; j++) {
+    const x = 1448 + i / 16, z = 380 + j / 4;
+    assert.equal(tritt.hoehe(x,z), vergleich.hoehe(x,z));
+  }
+  abmelden();
+  assert(Math.abs(tritt.hoehe(1449,390)-belag(1449,390)) < .00002);
+  assert(Math.abs(tritt.hoehe(1451,390)-belag(1451,390)) < .00002);
+  const lade = (n: string) => lader.parseAsync(Uint8Array.from(readFileSync('public/figuren/held/' + n + '.glb')).buffer,'');
+  const { animations } = await lade('held-clips');
+  const v = new THREE.Vector3(), boden = tritt.hoehe;
+  for (const modell of ['w-waldlaeufer','w-bauer-leicht','m-waldlaeufer-leicht']) {
+    const { scene } = await lade(modell);
+    const mixer = new THREE.AnimationMixer(scene);
+    mixer.clipAction(animations.find(c => c.name === 'Koerper_Gang')!).play();
+    const wurzel = new THREE.Group().add(scene);
+    const sohle = baueSohlenkontakt(scene)!;
+    assert(sohle, modell);
+    const knoten = (name: keyof typeof HELD_KNOCHEN) => scene.getObjectByName(HELD_KNOCHEN[name])!;
+    const k = { ol:knoten('ol'), ul:knoten('ul'), fl:knoten('fl'), or:knoten('or'), ur:knoten('ur'), fr:knoten('fr') };
+    const zustand = neuerFussZustand(), fein = new Koerperfein(scene,RIG_MENSCH);
+    const schuhe = scene.getObjectByProperty('name', modell === 'w-waldlaeufer' ? 'Female_Ranger_Feet'
+      : modell === 'm-waldlaeufer-leicht' ? 'Male_Ranger_Feet_Boots' : 'Female_Peasant_Feet') as THREE.SkinnedMesh;
+    const pos = schuhe.geometry.getAttribute('position'), ind = schuhe.geometry.getAttribute('skinIndex');
+    const miss = (hoehe: (x:number,z:number)=>number) => {
+      const tief = [Infinity,Infinity];
+      for (let i=0; i<pos.count; i++) {
+        schuhe.getVertexPosition(i,v).applyMatrix4(schuhe.matrixWorld);
+        const fuss = schuhe.skeleton.bones[ind.getX(i)].name.endsWith('_l') ? 0 : 1;
+        tief[fuss] = Math.min(tief[fuss],v.y-hoehe(v.x,v.z));
+      }
+      return tief;
+    };
+    let niedrig = 0, hoch = 0, schwung = 0, doppelt = 0;
+    const e = { gier:0, tempo:3, rennen:5, straff:0, fokus:null, steht:false, hoeheAn:boden, fuesse:true, halten:true, staerke:1, weite:1 };
+    for (let i=0; i<120; i++) {
+      const x = 1449.995, z = 395-i/20;
+      wurzel.position.set(x,boden(x,z),z);
+      mixer.setTime(i/60); wurzel.updateMatrixWorld(true);
+      const figury = scene.getWorldPosition(v).y;
+      const clip = miss(()=>figury), tief = Math.min(...clip);
+      sohle.liesSchritt();
+      if (modell === 'w-waldlaeufer') {
+        fein.schritt(1/60,e); fein.knochen(1/60,e);
+      } else setzeFuesse(k,scene,boden,zustand,1/60,true);
+      sohle.setze(boden); wurzel.updateMatrixWorld(true);
+      const abstand = miss(belag);
+      niedrig = Math.min(niedrig,...abstand);
+      for (let j=0; j<2; j++) if (clip[j] < tief + .006 && tief < .038) hoch = Math.max(hoch,abstand[j]);
+      if (Math.abs(clip[0] - clip[1]) < .006 && tief < .038) doppelt++;
+      schwung = Math.max(schwung,...abstand);
+    }
+    assert(niedrig > -.003 && hoch < .003 && schwung > .025 && doppelt > 0,
+      modell + ': Durchdringung, Stützspalt, Schwung, Doppelstand ' + [niedrig,hoch,schwung,doppelt].join(', '));
+    console.log('✓ ' + modell + ': ganzer Stiefel am 11-cm-Bord, maximal ' + (-1000*niedrig).toFixed(2)
+      + ' mm Einsinken, ' + (1000*hoch).toFixed(2) + ' mm Standspalt, ' + (schwung*1000).toFixed(1) + ' mm Schwung');
+  }
+  entferne();
+  assert(Math.abs(tritt.hoehe(1451,390)-grund(1451,390)) < 1e-9, 'Abgemeldeter Gehweg trägt keine Figur mehr');
 }

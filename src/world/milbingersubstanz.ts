@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ORTSHAUS_AN } from './echt.js';
 import inhalt from '../../content/milbinger-substanz.json';
 import { baueBruchholz } from './bruchholz.js';
 import type { LoD2Dachbruch } from './lod2dach.js';
@@ -10,11 +11,13 @@ import type { PropInstanz } from './props.js';
 
 type Lage = [x: number, z: number];
 type Punkt = [x: number, y: number, z: number];
-type Hausverfall = { stufe: number; dach?: LoD2Dachbruch };
+type Hausverfall = { index: number; stufe: number; dach?: LoD2Dachbruch; profil?: { zugang: number[]; giebelseite: number[] } };
 
 const [ax, az, tx, tz] = inhalt.achse;
-const verfall = new Map<number, Hausverfall>(inhalt.haeuser.map(h => [h.index, h]));
+const verfall = new Map<number, Hausverfall>(inhalt.haeuser.map(h => [h.index, ORTSHAUS_AN ? h : { ...h, profil: undefined }]));
 export const istMilbingerRegion = (welt: Weltdaten) => welt.bbox.every((wert, i) => wert === inhalt.bbox[i]);
+export const milbingerAbflusshaus = inhalt.hausabfluss.haus;
+export const milbingerProfilhaeuser = ORTSHAUS_AN ? inhalt.haeuser.filter(haus => haus.profil) : [];
 export const milbingerHausverfall = (index: number) => verfall.get(index);
 export const milbingerQuerabstand = (x: number, z: number) => (x - ax) * -tz + (z - az) * tx;
 export const milbingerStrassennormale: Lage = [-tz, tx];

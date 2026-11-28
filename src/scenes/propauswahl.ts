@@ -104,8 +104,19 @@ interface PropAnkerstand {
 /** Nahkandidaten und Fernzuordnung bleiben zwischen zwei Fernankern gleich. */
 export interface PropAnkerCache {
   stand?: PropAnkerstand;
+  nahgruppen?: Map<string, PropChunk>;
   /** Die Szene fragt die letzte Zuordnung aus dem Anker ab. Die vollständige Schlüsselliste bleibt abrufbar. */
   fernschluesselBeiBedarf?: boolean;
+}
+
+/** Wechselnde Instanzzahlen einer Nah-/Mittelgruppe passen bis zur nächsten Zweierpotenz ins gleiche Mesh. */
+export function propPufferKapazitaet(bisher: number, anzahl: number): number {
+  return Math.max(bisher, 2 ** Math.ceil(Math.log2(Math.max(1, anzahl))));
+}
+
+/** Die Reihenfolge entspricht den Matrix- und Farbattributen im Instanzpuffer. */
+export function gleicheInstanzen(a: readonly PropInstanz[], b: readonly PropInstanz[]): boolean {
+  return a === b || (a.length === b.length && a.every((instanz, i) => instanz === b[i]));
 }
 
 function fernschluessel(stand: PropAnkerstand): Set<string> {
@@ -282,8 +293,22 @@ export function waehleProps(
   }
   const neu = bekannt ? stand : { quelle: chunks, x: anker[0], z: anker[1], weite, kandidaten: kandidaten ?? [], buendelKacheln };
   if (cache && kandidaten) cache.stand = neu;
+  const gruppen = legeMittelZusammen(nah);
+  if (cache) {
+    const vorher = stand?.quelle === chunks ? cache.nahgruppen : undefined;
+    const aktuell = new Map<string, PropChunk>();
+    for (const gruppe of gruppen) {
+      const c = gruppe.c;
+      const id = `${gruppe.stufe}|${c.art}|${c.variante}|${c.mitte[0]}|${c.mitte[1]}`;
+      const alt = vorher?.get(id);
+      if (alt && alt !== c && alt.radius === c.radius && alt.sichtweite === c.sichtweite
+          && gleicheInstanzen(alt.instanzen, c.instanzen)) gruppe.c = alt;
+      aktuell.set(id, gruppe.c);
+    }
+    cache.nahgruppen = aktuell;
+  }
   return {
-    nah: legeMittelZusammen(nah), buendel,
+    nah: gruppen, buendel,
     get buendelKacheln() { return fernschluessel(neu); },
   };
 }

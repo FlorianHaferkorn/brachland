@@ -2,6 +2,9 @@
  * D348: Werkspuren und Schäden im vermessenen Querschnitt. Brocken am Rand
  * entstehen im Bewuchs-Batch, der Straßenkörper trägt die Alterung im Material.
  */
+import { ORTSHAUS_AN } from './echt.js';
+import { auswaschungGlsl } from './hausabfluss.js';
+
 export const STRASSENALTERUNG_GLSL = /* glsl */ `
   float fahrbahnRelief = 0.0;
   float stehendesWasser = 0.0;
@@ -118,6 +121,8 @@ export const STRASSENALTERUNG_GLSL = /* glsl */ `
       fahrbahnRelief += (.003*rauten - .008*ringkante)*deckelUmriss;
     }
     #endif
+    ${ORTSHAUS_AN ? auswaschungGlsl('welt', 'verwaschen') : 'const float auswaschungRohr = 0.0;'}
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.14,.107,.078)*(.58+.80*gerollt),auswaschungRohr*.57);
     diffuseColor.rgb *= 1.0 - stehendesWasser*.37;
   }
 `;

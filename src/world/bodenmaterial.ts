@@ -17,6 +17,7 @@
  *   Kachelgrenzen optisch übertönen
  */
 import * as THREE from 'three';
+import { auswaschungGlsl } from './hausabfluss.js';
 import { HIMMEL_UNIFORM } from './windmaterial.js';
 import { hofTextur, hofUniforms, HOF_BODEN_PARS, HOF_BODEN_FARBE, HOF_BODEN_NORMAL } from './hofmaterial.js';
 import { HOF_UNIFORM } from './hofplatz.js';
@@ -204,20 +205,29 @@ const mat2 SCAN_DREH = mat2(0.6, -0.8, 0.8, 0.6);
 vec2 scanZweit(vec2 uv) { return SCAN_DREH * uv + vec2(0.37, 0.71); }
 
 vec4 scanLesen(sampler2D t, vec2 uv, float wechsel) {
-  return mix(texture2D(t, uv), texture2D(t, scanZweit(uv)), wechsel);
-}
-
-// Tangentennormale in uv-Lage; die gedrehte Lage wird zurückgedreht.
-vec3 scanNormale(sampler2D t, vec2 uv, float wechsel) {
-  vec3 a = texture2D(t, uv).xyz * 2.0 - 1.0;
-  vec3 b = texture2D(t, scanZweit(uv)).xyz * 2.0 - 1.0;
-  b.xy = transpose(SCAN_DREH) * b.xy;
-  return normalize(mix(a, b, wechsel));
+  vec2 zweit = scanZweit(uv);
+  vec2 ax = dFdx(uv), ay = dFdy(uv), bx = dFdx(zweit), by = dFdy(zweit);
+  if (wechsel == 1.0) return textureGrad(t, zweit, bx, by);
+  vec4 a = textureGrad(t, uv, ax, ay);
+  if (wechsel == 0.0) return a;
+  return mix(a, textureGrad(t, zweit, bx, by), wechsel);
 }
 
 // Planare Draufsicht: Tangentennormale (u = x, v = z) auf die Weltnormale (Whiteout).
 vec3 scanAufWelt(vec3 t, vec3 basisW) {
   return normalize(vec3(t.x + basisW.x, abs(t.z) * basisW.y, t.y + basisW.z));
+}
+
+// Ableitungen vor der Materialwahl: Auch an einer Biomgrenze bleibt der
+// Filterfußabdruck beider gedrehten Lagen derselbe wie bei voller Abtastung.
+vec3 scanNormalenbeitrag(sampler2D t, vec2 uv, float wechsel, vec3 basis, float gewicht, float nah) {
+  vec2 zweit = scanZweit(uv);
+  vec2 ax = dFdx(uv), ay = dFdy(uv), bx = dFdx(zweit), by = dFdy(zweit);
+  if (gewicht == 0.0 || nah == 0.0) return vec3(0.0);
+  vec3 a = textureGrad(t, uv, ax, ay).xyz * 2.0 - 1.0;
+  vec3 b = textureGrad(t, zweit, bx, by).xyz * 2.0 - 1.0;
+  b.xy = transpose(SCAN_DREH) * b.xy;
+  return scanAufWelt(normalize(mix(a, b, wechsel)), basis) * gewicht;
 }
 `;
 
@@ -236,16 +246,23 @@ const SCAN_GLSL = /* glsl */ `
   vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel);
   vec4 sWald = scanLesen(uWaldbodenFarbe, uvWald, scanWechsel);
   vec4 sSchutt = scanLesen(uSchuttFarbe, uvSchutt, scanWechsel);
-  vec4 sFels = texture2D(uFelsFarbe, vWeltPos.zy * felsSkala) * felsAchse.x
-             + texture2D(uFelsFarbe, vWeltPos.xz * felsSkala) * felsAchse.y
-             + texture2D(uFelsFarbe, vWeltPos.xy * felsSkala) * felsAchse.z;
-
   // Grundgewichte aus Biom und Hang (HANG_GLSL), dann Höhenmischung: Wer höher steht, deckt.
   vec4 scanGewicht;
   scanGewicht.w = steil;
   scanGewicht.z = schutt * (1.0 - steil);
   scanGewicht.y = imWald * (1.0 - scanGewicht.z - scanGewicht.w);
   scanGewicht.x = max(0.0, 1.0 - scanGewicht.y - scanGewicht.z - scanGewicht.w);
+  // Auch eine ungewichtete Felshöhe kann das Maximum der Höhenmischung
+  // anheben. Nur überspringen, wenn eine andere Höhe sicher über 0,6 liegt
+  // (maximale Scan-Höhe bei Gewicht null, mit Reserve für die Achsenmischung).
+  vec3 hoehen = scanGewicht.xyz + vec3(sWiese.a, sWald.a, sSchutt.a) * 0.6;
+  vec3 felsUv = vWeltPos * felsSkala, felsDx = dFdx(felsUv), felsDy = dFdy(felsUv);
+  vec4 sFels = vec4(0.0);
+  if (scanGewicht.w > 0.0 || max(max(hoehen.x, hoehen.y), hoehen.z) <= 0.61) {
+    sFels = textureGrad(uFelsFarbe, felsUv.zy, felsDx.zy, felsDy.zy) * felsAchse.x
+          + textureGrad(uFelsFarbe, felsUv.xz, felsDx.xz, felsDy.xz) * felsAchse.y
+          + textureGrad(uFelsFarbe, felsUv.xy, felsDx.xy, felsDy.xy) * felsAchse.z;
+  }
   vec4 scanHoehe = scanGewicht + vec4(sWiese.a, sWald.a, sSchutt.a, sFels.a) * 0.6;
   float scanOben = max(max(scanHoehe.x, scanHoehe.y), max(scanHoehe.z, scanHoehe.w)) - 0.25;
   scanGewicht = max(scanHoehe - scanOben, 0.0) * step(0.001, scanGewicht);
@@ -345,22 +362,21 @@ const SUBSTRAT_BODEN = /* glsl */ `
 `;
 
 const DETAIL_GLSL = /* glsl */ `
-  vec3 tX = texture2D(uFelsNormal, vWeltPos.zy * felsSkala).xyz * 2.0 - 1.0;
-  vec3 tY = texture2D(uFelsNormal, vWeltPos.xz * felsSkala).xyz * 2.0 - 1.0;
-  vec3 tZ = texture2D(uFelsNormal, vWeltPos.xy * felsSkala).xyz * 2.0 - 1.0;
-  tX = vec3(tX.xy + scanBasis.zy, abs(tX.z) * scanBasis.x);
-  tY = vec3(tY.xy + scanBasis.xz, abs(tY.z) * scanBasis.y);
-  tZ = vec3(tZ.xy + scanBasis.xy, abs(tZ.z) * scanBasis.z);
-  vec3 felsW = normalize(tX.zyx * felsAchse.x + tY.xzy * felsAchse.y + tZ.xyz * felsAchse.z);
-  vec3 detailW = scanAufWelt(scanNormale(uWieseNormal, uvWiese, scanWechsel), scanBasis) * scanGewicht.x
-               + scanAufWelt(scanNormale(uWaldbodenNormal, uvWald, scanWechsel), scanBasis) * scanGewicht.y
-               + scanAufWelt(scanNormale(uSchuttNormal, uvSchutt, scanWechsel), scanBasis) * scanGewicht.z
-               + felsW * scanGewicht.w;
-  detailW = normalize(detailW);
-  // Ferne: Mipmaps glätten ohnehin; ab ~180 m ganz aus, damit nichts flimmert.
   float detailNah = 1.0 - smoothstep(80.0, 180.0, length(vViewPosition));
-  vec3 versatz = mat3(viewMatrix) * (detailW - scanBasis);
-  normal = normalize(normal + versatz * detailNah);
+  vec3 detailW = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, scanGewicht.x, detailNah)
+               + scanNormalenbeitrag(uWaldbodenNormal, uvWald, scanWechsel, scanBasis, scanGewicht.y, detailNah)
+               + scanNormalenbeitrag(uSchuttNormal, uvSchutt, scanWechsel, scanBasis, scanGewicht.z, detailNah);
+  if (detailNah > 0.0 && scanGewicht.w > 0.0) {
+    vec3 tX = textureGrad(uFelsNormal, felsUv.zy, felsDx.zy, felsDy.zy).xyz * 2.0 - 1.0;
+    vec3 tY = textureGrad(uFelsNormal, felsUv.xz, felsDx.xz, felsDy.xz).xyz * 2.0 - 1.0;
+    vec3 tZ = textureGrad(uFelsNormal, felsUv.xy, felsDx.xy, felsDy.xy).xyz * 2.0 - 1.0;
+    tX = vec3(tX.xy + scanBasis.zy, abs(tX.z) * scanBasis.x);
+    tY = vec3(tY.xy + scanBasis.xz, abs(tY.z) * scanBasis.y);
+    tZ = vec3(tZ.xy + scanBasis.xy, abs(tZ.z) * scanBasis.z);
+    detailW += normalize(tX.zyx * felsAchse.x + tY.xzy * felsAchse.y + tZ.xyz * felsAchse.z) * scanGewicht.w;
+  }
+  if (detailNah > 0.0) normal += mat3(viewMatrix) * (normalize(detailW) - scanBasis) * detailNah;
+  normal = normalize(normal);
 `;
 
 /**
@@ -440,7 +456,7 @@ const MIT_UFER: boolean = typeof location === 'undefined'
  */
 export const BODEN_LOCH = { value: new THREE.Vector4(0, 0, 0, 0) };
 
-export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg): THREE.MeshStandardMaterial {
+export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg, abfluss = false): THREE.MeshStandardMaterial {
   const milbinger = MILBINGERDETAIL_AN && wiesenbereich;
   const substrat = MILBINGERSUBSTANZ_AN && !!milbinger;
   const kontakt = wiesenbereich?.kontakt;
@@ -507,6 +523,13 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
         normal = substratNormale(normal, vViewPosition,
           substratHoehe * (1.0 - smoothstep(11.0,38.0,length(vViewPosition))), faceDirection);`);
+    if (abfluss) shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      ${auswaschungGlsl('vWeltPos.xz', 'bodenRauschen(vWeltPos.xz*3.8)')}
+      if (auswaschungRohr > .001) {
+        float kies = bodenRauschen(vWeltPos.xz*11.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.14,.107,.078)*(.58 + kies*.80),auswaschungRohr*.83);
+        roughnessFactor = mix(roughnessFactor,.71,auswaschungRohr);
+      }`);
     shader.uniforms.uBodenHimmel = BODEN_HIMMEL.karte;
     shader.uniforms.uBodenRahmen = BODEN_HIMMEL.rahmen;
     shader.uniforms.uHimmel = HIMMEL_UNIFORM;
@@ -530,7 +553,7 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
   if (GRAS_ECHT) material.defines = { ...material.defines, GRAS_ECHT: '' };
   if (GRAS_VIEL) material.defines = { ...material.defines, GRAS_VIEL: '' };
   if (wiesenbereich) material.defines = { ...material.defines, WIESENBEREICH: '' };
-  material.customProgramCacheKey = () => 'brachland-boden-v8' + (trittweg ? '-trittweg' + trittweg.anzahl : '') + (GRAS_ECHT ? '-gras' : '') + (GRAS_VIEL ? '-viel' : '') + (GEWAESSER_ECHT ? '-gewaesser' : '') + (BODEN_KANTIG ? '-kantig' : '') + (MIT_UFER ? '' : '-trocken') + (HOF_AN ? '-scanhof' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? (HOF_GRAS_AN ? '-ortsalterung-pfad' : '-ortsalterung') : '') + (wiesenbereich ? '-wiesenbereich' : '');
+  material.customProgramCacheKey = () => 'brachland-boden-v8' + (abfluss ? '-rohr' : '') + (trittweg ? '-trittweg' + trittweg.anzahl : '') + (GRAS_ECHT ? '-gras' : '') + (GRAS_VIEL ? '-viel' : '') + (GEWAESSER_ECHT ? '-gewaesser' : '') + (BODEN_KANTIG ? '-kantig' : '') + (MIT_UFER ? '' : '-trocken') + (HOF_AN ? '-scanhof' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? (HOF_GRAS_AN ? '-ortsalterung-pfad' : '-ortsalterung') : '') + (wiesenbereich ? '-wiesenbereich' : '');
 
   if (milbinger) {
     const basis = material.customProgramCacheKey;

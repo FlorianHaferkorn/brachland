@@ -4,6 +4,8 @@
  *   npx tsx tools/ortverfahren.ts <ort> plan [Dxxx] [kamera]     alle Schritte mit ausgefüllten Befehlen
  *   npx tsx tools/ortverfahren.ts <ort> schritt <n> [Dxxx]       ein Schritt
  *   npx tsx tools/ortverfahren.ts <ort> pruefe                   Akte gegen das Schema, Bauteile, Quellen
+ *   npx tsx tools/ortverfahren.ts <ort> hausdaten <Index> […]    kurze Quellenübersicht für ein oder mehrere Häuser
+ *   npx tsx tools/ortverfahren.ts <ort> strassenprobe <OSM-Weg> <Radius-m> <Anzahl>
  *   npx tsx tools/ortverfahren.ts <ort> zielwerte                Messwerte des Zielbilds, Regelbereich
  *   npx tsx tools/ortverfahren.ts <ort> adresse [kamera]         Kamera, Bildwinkel, Absetzpunkt, Sonnenstand, Stimmung
  *   npx tsx tools/ortverfahren.ts <ort> abnahme <spielbild>      Spielbild gegen Zielbild, Toleranzen der Akte
@@ -20,6 +22,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { hausdaten, strassenprobe } from './hausdaten.js';
 import { z } from 'zod';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT } from '../src/world/milbingerlicht.js';
 import {
@@ -49,11 +52,15 @@ function drucke(s: Schritt) {
 }
 
 const [ort, befehl = 'plan', ...rest] = process.argv.slice(2);
-if (!ort) { console.error('Aufruf: npx tsx tools/ortverfahren.ts <ort> plan|schritt|pruefe|zielwerte|adresse|abnahme|bildrate|budget …'); process.exit(2); }
+if (!ort) { console.error('Aufruf: npx tsx tools/ortverfahren.ts <ort> plan|schritt|pruefe|hausdaten|strassenprobe|zielwerte|adresse|abnahme|bildrate|budget …'); process.exit(2); }
 const a = ladeAkte(ort);
 let ok = true;
 
-if (befehl === 'plan') {
+if (befehl === 'hausdaten') {
+  console.log(JSON.stringify(hausdaten(a.region, rest)));
+} else if (befehl === 'strassenprobe') {
+  console.log(JSON.stringify(strassenprobe(a.region, rest[0], rest[1], rest[2])));
+} else if (befehl === 'plan') {
   console.log(`# Verfahren Ort für Ort — ${a.name} (${a.id}), Zielbild ${a.zielbild.freigabe ?? '(Studie, Freigabe offen)'}, Runde ${rest[0] ?? 'Dxxx'}`);
   schritte(a, rest[0], rest[1]).forEach(drucke);
 } else if (befehl === 'schritt') {

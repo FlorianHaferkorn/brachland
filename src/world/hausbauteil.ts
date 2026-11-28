@@ -58,15 +58,15 @@ export function baueFassadenbank(
 /** Durchgehender sechsseitiger Rohrquerschnitt auch über den Knien. */
 export function baueFassadenFallrohr(
   quad: HausQuad, welt: (u: number, y: number, v: number) => Punkt, u: number,
-  verlauf: readonly (readonly [y: number, v: number])[], farbe: Color,
+  verlauf: readonly (readonly [y: number, v: number])[], farbe: Color, radius = .053,
 ) {
   const mittelpunkte = verlauf.map(([y, v]) => welt(u, y, v));
   const ringe = verlauf.map(([y, v], i) => {
     const [y0, v0] = verlauf[Math.max(0, i - 1)], [y1, v1] = verlauf[Math.min(verlauf.length - 1, i + 1)];
     const laenge = Math.hypot(y1 - y0, v1 - v0);
     return Array.from({ length: 6 }, (_, ecke) => {
-      const winkel = ecke * Math.PI / 3, quer = Math.sin(winkel) * .053;
-      return welt(u + Math.cos(winkel) * .053, y - quer * (v1 - v0) / laenge, v + quer * (y1 - y0) / laenge);
+      const winkel = ecke * Math.PI / 3, quer = Math.sin(winkel) * radius;
+      return welt(u + Math.cos(winkel) * radius, y - quer * (v1 - v0) / laenge, v + quer * (y1 - y0) / laenge);
     });
   });
   for (let i = 1; i < ringe.length; i++) for (let k = 0; k < 6; k++) {

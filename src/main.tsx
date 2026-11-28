@@ -1,5 +1,5 @@
 import { ORTSPARAMETER } from './spiel/zielort.js';
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { entpackeWelt, type Weltdaten } from './world/osm.js';
@@ -168,6 +168,40 @@ const WEGELAGER: {
     meldung: 'Eine Klinge, eine Axt am Steig, und ein Wolf dazwischen. Das ist kein Zufall.', beute: { kraeutersud: 2, herzfunke: 1 }, stufe: 16 },
 ];
 
+/** Nur die Anzeige abgleichen, wenn der Renderer neue Zählwerte meldet. */
+function neueMessquelle() {
+  let letzter: Messwerte | null = null;
+  const hoerer = new Set<() => void>();
+  return {
+    lies: () => letzter,
+    melde: (m: Messwerte) => { letzter = m; for (const h of hoerer) h(); },
+    abonniere: (h: () => void) => { hoerer.add(h); return () => { hoerer.delete(h); }; },
+  };
+}
+
+function Messanzeige({ quelle, umschalten }: { quelle: ReturnType<typeof neueMessquelle>; umschalten: () => void }) {
+  const messung = useSyncExternalStore(quelle.abonniere, quelle.lies);
+  if (!messung) return null;
+  return <div onClick={umschalten} style={{
+    position: 'fixed', top: 'env(safe-area-inset-top, 8px)', right: 8, zIndex: 10,
+    fontFamily: 'ui-monospace, monospace', fontSize: 11, lineHeight: 1.5,
+    color: messung.bps < 30 ? '#d98b6b' : '#5c8f76', textAlign: 'right',
+    background: '#0d121099', padding: '4px 7px', borderRadius: 6,
+  }}>
+    {messung.bps.toFixed(0)} B/s<br />
+    {Math.round(messung.dreiecke).toLocaleString('de')} Dreiecke<br />
+    {messung.aufrufe} Aufrufe<br />
+    {messung.objekte.toLocaleString('de')} Objekte<br />
+    {messung.ladezeit === null ? 'lädt …' : `Ladezeit ${messung.ladezeit.toFixed(1)} s`}
+    {/* Was fehlt, muss im Bildschirmfoto stehen: Safari zeigt nur den
+        Hostnamen, nicht die Abfrage — eine Messung ohne die Angabe,
+        was abgeschaltet war, ist keine Messung. */}
+    {abgeschaltet().length > 0 && (
+      <><br /><span style={{ color: '#d98b6b' }}>ohne {abgeschaltet().join(' ')}</span></>
+    )}
+  </div>;
+}
+
 function App() {
   const [welt, setWelt] = useState<Weltdaten | null>(null);
   /** Kulisse jenseits der Region. `null` heisst „nicht da" und ist kein Fehler. */
@@ -198,7 +232,7 @@ function App() {
     const id = setInterval(() => setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1), 2000);
     return () => clearInterval(id);
   }, [tageslauf]);
-  const [messung, setMessung] = useState<Messwerte | null>(null);
+  const [messquelle] = useState(neueMessquelle);
   // `?weite=1|1.6|2` (D247): Sichtweite für den Vergleich am M1 vorwählen, ohne das Messmenü.
   const [qualitaet, setQualitaet] = useState<Qualitaet>(() => {
     const w = Number(new URLSearchParams(location.search).get('weite'));
@@ -1026,7 +1060,7 @@ function App() {
   return (
     <>
       <RegionsSzene
-        welt={welt} tageszeit={tageszeit} onMessung={setMessung}
+        welt={welt} tageszeit={tageszeit} onMessung={messquelle.melde}
         lagerstellen={lagerstellenOffen}
         qualitaet={qualitaet}
         spielerRef={spielerRef}
@@ -1382,26 +1416,7 @@ function App() {
             </div>
           )}
 
-          {messung && (
-            <div onClick={() => setSchalterOffen(o => !o)} style={{
-              position: 'fixed', top: 'env(safe-area-inset-top, 8px)', right: 8, zIndex: 10,
-              fontFamily: 'ui-monospace, monospace', fontSize: 11, lineHeight: 1.5,
-              color: messung.bps < 30 ? '#d98b6b' : '#5c8f76', textAlign: 'right',
-              background: '#0d121099', padding: '4px 7px', borderRadius: 6,
-            }}>
-              {messung.bps.toFixed(0)} B/s<br />
-              {Math.round(messung.dreiecke).toLocaleString('de')} Dreiecke<br />
-              {messung.aufrufe} Aufrufe<br />
-              {messung.objekte.toLocaleString('de')} Objekte<br />
-              {messung.ladezeit === null ? 'lädt …' : `Ladezeit ${messung.ladezeit.toFixed(1)} s`}
-              {/* Was fehlt, muss im Bildschirmfoto stehen: Safari zeigt nur den
-                  Hostnamen, nicht die Abfrage — eine Messung ohne die Angabe,
-                  was abgeschaltet war, ist keine Messung. */}
-              {abgeschaltet().length > 0 && (
-                <><br /><span style={{ color: '#d98b6b' }}>ohne {abgeschaltet().join(' ')}</span></>
-              )}
-            </div>
-          )}
+          <Messanzeige quelle={messquelle} umschalten={() => setSchalterOffen(o => !o)} />
 
           {/* Qualitätsschalter liegen jetzt hinter der Messanzeige: Sie sind ein
               Diagnosewerkzeug, kein Teil des Spiels — siehe Ledger G-20. */}

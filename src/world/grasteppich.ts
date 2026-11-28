@@ -17,6 +17,7 @@
  *   Streuschicht und Grasbüschel-Props.
  */
 import * as THREE from 'three';
+import { FesteNetzgruppe } from './kachelgruppen.js';
 import type { QuerschnittGrasmaske } from './strassenquerschnitt.js';
 import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenbereich } from './wiesenbereich.js';
 import { gesperrt } from './bauwerke.js';
@@ -158,7 +159,9 @@ export function baueGrasteppich(
   // D255: gezielte Vergleichsprobe; ohne Parameter bleibt der bestehende Look.
   // Alle Ringe verwenden denselben ortsfesten Faktor, ohne neue Geometrie.
   // D310: Vergleichsschalter am Hof. Halme ohne Fläche brauchen keine weitere Shaderarbeit.
-  const sparsam = (HOF_GRAS_AN || ORTS_BILDTAKT_AN) && new URLSearchParams(location.search).get('teppichspar') !== '0';
+  const teppichspar = typeof location === 'undefined' || new URLSearchParams(location.search).get('teppichspar') !== '0';
+  const freieHalmwiese = !foto && !ORTS_BILDTAKT_AN && !HOF_GRAS_AN && teppichspar;
+  const sparsam = (HOF_GRAS_AN || ORTS_BILDTAKT_AN || freieHalmwiese) && teppichspar;
   const schneideAb = (bedingung: string) => sparsam
     ? `if (${bedingung}) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }` : '';
   const strukturAn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('grasstruktur') === '1';
@@ -170,19 +173,22 @@ export function baueGrasteppich(
   // Foto-Büschel haben eigene, vom Atlas abhängige Ausdehnungen.
   // D464: auch an der Zielbild-Felsmulde in Kacheln — dort ist der ganze 30-m-Teppich freigehalten (Dichte 0), und
   // ohne Kacheln liefen trotzdem 1,9 Mio. Dreiecke durch den Vertex-Shader (8 ms je Bild am M1, nichts davon sichtbar).
-  const kachelnAn = (HOF_BILDTAKT_AN && HOF_GRAS_AN && !foto) || nurWiesenbereich || LOOK_FELS_AN;
+  const kachelnAn = (HOF_BILDTAKT_AN && HOF_GRAS_AN && !foto) || nurWiesenbereich || LOOK_FELS_AN || freieHalmwiese;
   const kachelZellen = kachelnAn ? Math.ceil(8 / zelle) : n;
 
-  const daten = new Float32Array(FELD_TEXEL * FELD_TEXEL * 4);
+  let daten = new Float32Array(FELD_TEXEL * FELD_TEXEL * 4);
   const feldTextur = new THREE.DataTexture(daten, FELD_TEXEL, FELD_TEXEL, THREE.RGBAFormat, THREE.FloatType);
   feldTextur.magFilter = feldTextur.minFilter = THREE.NearestFilter;
   feldTextur.needsUpdate = true;
   // Bodenfarbe am selben Ort (linear): Der Halm wächst aus ihr heraus und geht zum Rand des Rings
   // ganz in sie über — sonst endet der Teppich als Kante (erster Render, Wiese 08.10.2026).
-  const ton = new Float32Array(FELD_TEXEL * FELD_TEXEL * 4);
-  const tonTextur = new THREE.DataTexture(ton, FELD_TEXEL, FELD_TEXEL, THREE.RGBAFormat, THREE.FloatType);
-  tonTextur.magFilter = tonTextur.minFilter = THREE.NearestFilter;
-  tonTextur.needsUpdate = true;
+  // Foto-Horste beziehen ihre Farbe vollständig aus dem Atlas.
+  let ton = new Float32Array(foto ? 0 : daten.length);
+  const tonTextur = foto ? null : new THREE.DataTexture(ton, FELD_TEXEL, FELD_TEXEL, THREE.RGBAFormat, THREE.FloatType);
+  if (tonTextur) {
+    tonTextur.magFilter = tonTextur.minFilter = THREE.NearestFilter;
+    tonTextur.needsUpdate = true;
+  }
   const farbe = new THREE.Color();
 
   const uniforms = {
@@ -275,6 +281,11 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
   float h1 = halmHash(zelleW), h2 = halmHash(zelleW + 17.3), h3 = halmHash(zelleW + 41.9);
   float h4 = halmHash(zelleW + 73.1), h5 = halmHash(zelleW + 97.7);
   vec2 ort = (zelleW + vec2(h1, h2)) * uRaster.z;
+  float abst = distance(ort, uMitte);
+  ${foto && innen === 0 ? `// D272: Die unveränderte Fernmaske zuerst prüfen, vor Boden-, Weg- und Wuchstexturen.
+  float spreiz = smoothstep(7.0, 14.0, abst);
+  float fernmaske = step(halmHash(zelleW + 23.1), mix(1.0, ${nurWiesenbereich ? '0.45' : '0.25'}, spreiz));
+  ${schneideAb('fernmaske == 0.0')}` : ''}
   ${wiesenbereich ? `
   float ortsgewicht = wiesenbereichGewicht(ort);
   if (${nurWiesenbereich ? 'ortsgewicht <= 0.0' : 'ortsgewicht >= 1.0'}) {
@@ -291,7 +302,6 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }` : ''}
-  float abst = distance(ort, uMitte);
   float rand = ${innen > 0
     // Fernring: blendet ein, wo der innere Teppich ausblendet (dieselbe Kurve), und läuft spät aus.
     ? `smoothstep(${(innen * 0.45).toFixed(1)}, ${(innen * 0.98).toFixed(1)}, abst)
@@ -342,10 +352,8 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
   // Dichte als Schwelle: stabil am Ort, kein Flackern beim Nachziehen.
   float da = step(h3, dicht) * rand;
   ${wiesenbereich ? `da *= step(halmHash(zelleW + 66.1), ${nurWiesenbereich ? 'ortsgewicht' : '1.0 - ortsgewicht'});` : ''}
-  ${foto && innen === 0 ? `// D272: Ab 7 m bleibt nur jede vierte Zelle, dafür doppelt so breit und hoch (Ghost of Tsushima: 3 von 4 Halmen
-  // fallen weg) — ein Büschel hat dann mehr Pixel, die Mip-Stufe sinkt, der Rand bleibt scharf.
-  float spreiz = smoothstep(7.0, 14.0, abst);
-  da *= step(halmHash(zelleW + 23.1), mix(1.0, ${nurWiesenbereich ? '0.45' : '0.25'}, spreiz));` : ''}
+
+  ${foto && innen === 0 && !sparsam ? 'da *= fernmaske;' : ''}
   ${schneideAb('da == 0.0')}
   float hoehe = boden.b * (0.55 + h4 * 0.9) * da;
   ${strukturAn ? 'hoehe *= mix(1.0, mix(0.78, 1.05, wiesenStruktur), wiesenAnteil);' : ''}
@@ -380,7 +388,7 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
   }
   ` : ''}
   ${schneideAb('hoehe == 0.0')}
-  vec3 bodenTon = bilinear(uTon, ort).rgb;
+  vec3 bodenTon = ${foto ? 'vec3(0.0)' : 'bilinear(uTon, ort).rgb'};
   float winkel = h1 * 6.2832;
   vec2 quer = vec2(cos(winkel), sin(winkel));
   vec2 vor = vec2(-quer.y, quer.x);
@@ -470,7 +478,7 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
     material.customProgramCacheKey = () => basis() + (kontakt ? '-wildwiese-kontakt' : '-wildwiese');
   }
   const teile: { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; x: number; z: number; breite: number; tiefe: number; bewachsen: boolean }[] = [];
-  const gruppe = new THREE.Group();
+  const gruppe = new FesteNetzgruppe();
   for (let z = 0; z < n; z += kachelZellen) {
     for (let x = 0; x < n; x += kachelZellen) {
       const breite = Math.min(kachelZellen, n - x);
@@ -492,6 +500,12 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
       if (kachelnAn) geo.boundingSphere = new THREE.Sphere();
       const teil = new THREE.Mesh(geo, material);
       teil.frustumCulled = kachelnAn;
+      if (kachelnAn && (ORTS_BILDTAKT_AN || freieHalmwiese)) {
+        // Die Kachelgrenzen berücksichtigen bereits den maximalen Wind- und Halmüberstand.
+        const lokal = geo.boundingBox = new THREE.Box3(), welt = new THREE.Box3();
+        teil.intersectsFrustum = sicht => sicht.intersectsObject(teil)
+          && sicht.intersectsBox(welt.copy(lokal).applyMatrix4(teil.matrixWorld));
+      }
       teil.receiveShadow = true;
       gruppe.add(teil);
       teile.push({ mesh: teil, x: x - n / 2, z: z - n / 2, breite, tiefe, bewachsen: false });
@@ -511,7 +525,7 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
   // Größtmöglicher Überstand in x/z inklusive Wind, Biegung und breitem Fernhalm.
   const ueberstand = echt || viel ? 5 : 1.3;
 
-  const ringtest = ORTS_BILDTAKT_AN && sparsam && kachelnAn;
+  const ringtest = (ORTS_BILDTAKT_AN || freieHalmwiese) && sparsam && kachelnAn;
   // Dieselben gerundeten Grenzen wie im GLSL; Spielraum für Float32 am Weltort.
   const aussen2 = (Number((halb * 0.98).toFixed(1)) + 0.01) ** 2;
   const innen2 = Math.max(0, Number((innen * 0.45).toFixed(1)) - 0.01) ** 2;
@@ -562,6 +576,7 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
       box.min.set(x0 - ueberstand, tief - 0.01, z0 - ueberstand);
       box.max.set(x1 + ueberstand, hoch + ueberstand, z1 + ueberstand);
       box.getBoundingSphere(mesh.geometry.boundingSphere!);
+      mesh.geometry.boundingBox?.copy(box);
     }
   }
   // Der Fernring füllt (2·halb+8)² Texel — bei 72 m rund 23.000 statt 4.600. Seltener nachziehen;
@@ -571,7 +586,7 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
   // G-141: Das Füllen kostete gemessen 49–59 ms in einem Bild, alle 4 m Lauf. Jetzt läuft es
   // zeilenweise über mehrere Bilder in diese Hinterpuffer; die Texturen tauschen erst, wenn alles
   // steht. Der Rand von 4 m über das Halmfeld hinaus trägt die Bilder dazwischen.
-  const datenNeu = new Float32Array(daten.length), tonNeu = new Float32Array(ton.length);
+  let datenNeu = new Float32Array(daten.length), tonNeu = new Float32Array(ton.length);
   const letzte = new THREE.Vector2(NaN, NaN);
   /** Laufende Füllung: Ursprung, Mitte und nächste Zeile; `zeile < 0` heisst keine. */
   const lauf = { x0: 0, z0: 0, mx: 0, mz: 0, zeile: -1 };
@@ -587,7 +602,8 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
     if (gemeinsam) {
       const von = 4 * (altI * FELD_TEXEL + start + versatzX), bis = von + 4 * (ende - start);
       const ziel = 4 * (i * FELD_TEXEL + start);
-      datenNeu.set(daten.subarray(von, bis), ziel); tonNeu.set(ton.subarray(von, bis), ziel);
+      datenNeu.set(daten.subarray(von, bis), ziel);
+      if (!foto) tonNeu.set(ton.subarray(von, bis), ziel);
     }
     for (let j = 0; j < FELD_TEXEL; j++) {
       if (gemeinsam && j === start) { j = ende - 1; continue; }
@@ -612,6 +628,7 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
           || feld.wasserTiefe(x, z + 2) > 0.02 || feld.wasserTiefe(x, z - 2) > 0.02) hf = 0.7;
       }
       datenNeu[k] = h; datenNeu[k + 1] = d; datenNeu[k + 2] = HOEHE[biom] ?? 0; datenNeu[k + 3] = hf;
+      if (foto) continue;
       feld.bodenfarbe(x, z, farbe);
       tonNeu[k] = farbe.r; tonNeu[k + 1] = farbe.g; tonNeu[k + 2] = farbe.b; tonNeu[k + 3] = 1;
     }
@@ -633,13 +650,19 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
     while (lauf.zeile < FELD_TEXEL && performance.now() < frist);
     if (lauf.zeile < FELD_TEXEL) return true;
     lauf.zeile = -1;
-    daten.set(datenNeu); ton.set(tonNeu); hatVorderfeld = true;
+    [daten, datenNeu] = [datenNeu, daten];
+    feldTextur.image.data = daten;
+    if (tonTextur) {
+      [ton, tonNeu] = [tonNeu, ton];
+      tonTextur.image.data = ton;
+      tonTextur.needsUpdate = true;
+    }
+    hatVorderfeld = true;
     uniforms.uFeldUrsprung.value.set(lauf.x0, lauf.z0, 1 / FELD_TEXEL);
     uniforms.uRaster.value.set(Math.round(lauf.mx / zelle), Math.round(lauf.mz / zelle), zelle);
     if (kachelnAn) setzeKachelgrenzen();
     if (ringtest) pruefeRing(mx, mz);
     feldTextur.needsUpdate = true;
-    tonTextur.needsUpdate = true;
     return true;
   }
 
@@ -651,7 +674,7 @@ vec4 bilinear(sampler2D tex, vec2 welt) {
     dispose: () => {
       for (const teil of teile) teil.mesh.geometry.dispose();
       vorlauf?.geometry.dispose();
-      halm.dispose(); material.dispose(); feldTextur.dispose(); tonTextur.dispose();
+      halm.dispose(); material.dispose(); feldTextur.dispose(); tonTextur?.dispose();
     },
   };
 }

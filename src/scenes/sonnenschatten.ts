@@ -39,3 +39,50 @@ export function legePcfKarteAn(licht: THREE.DirectionalLight, gl: THREE.WebGLRen
   schatten.map = new THREE.WebGLRenderTarget(breite, hoehe, { format: THREE.RedFormat, depthTexture: tiefe });
   schatten.camera.updateProjectionMatrix();
 }
+
+/** Liegt ein Werfer ganz jenseits einer Bildebene und läuft sein Sonnenstrahl von
+ * dieser Ebene weg, kann sein Schatten keinen sichtbaren Empfänger erreichen.
+ * Die sechs Ebenen der Sonnenkarte begrenzen weiterhin alle übrigen Werfer. */
+export function begrenzeSonnenwerfer(licht: THREE.DirectionalLight): () => void {
+  const schatten = licht.shadow, sicht = schatten.getFrustum();
+  const aktualisiere = schatten.updateMatrices, kugel = sicht.intersectsSphere, box = sicht.intersectsBox;
+  const bild = new THREE.Frustum(), matrix = new THREE.Matrix4(), strahl = new THREE.Vector3(), ecke = new THREE.Vector3();
+  const grenzen: THREE.Plane[] = [];
+  schatten.updateMatrices = function (quelle, kamera?: THREE.Camera) {
+    aktualisiere.call(this, quelle);
+    grenzen.length = 0;
+    if (!kamera || kamera instanceof THREE.ArrayCamera) return;
+    bild.setFromProjectionMatrix(matrix.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse),
+      kamera.coordinateSystem, kamera.reversedDepth);
+    this.camera.getWorldDirection(strahl);
+    // PCF tastet auch benachbarte Texel ab. Die Reserve deckt den Filter in beiden
+    // Achsen, den Versatz der Empfängernormalen und Rundung an der Bildschirmkante.
+    const k = this.camera;
+    const texel = Math.max((k.right - k.left) / this.mapSize.x, (k.top - k.bottom) / this.mapSize.y) / k.zoom;
+    const rand = 1 + Math.abs(this.normalBias) + 2 * (2 + this.radius) * texel;
+    for (const ebene of bild.planes) {
+      if (ebene.normal.dot(strahl) >= -1e-6) continue;
+      ebene.constant += rand;
+      grenzen.push(ebene);
+    }
+  };
+  sicht.intersectsSphere = function (h) {
+    if (!kugel.call(this, h)) return false;
+    for (const p of grenzen) if (p.distanceToPoint(h.center) < -h.radius) return false;
+    return true;
+  };
+  sicht.intersectsBox = function (h) {
+    if (!box.call(this, h)) return false;
+    for (const p of grenzen) {
+      ecke.set(p.normal.x > 0 ? h.max.x : h.min.x, p.normal.y > 0 ? h.max.y : h.min.y,
+        p.normal.z > 0 ? h.max.z : h.min.z);
+      if (p.distanceToPoint(ecke) < 0) return false;
+    }
+    return true;
+  };
+  return () => {
+    schatten.updateMatrices = aktualisiere;
+    sicht.intersectsSphere = kugel;
+    sicht.intersectsBox = box;
+  };
+}

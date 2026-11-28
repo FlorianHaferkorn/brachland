@@ -315,6 +315,7 @@ const FRAGMENT = /* glsl */`
   void main() {
     float z = meter(vUv);
     vec4 farbe = texture2D(tFarbe, vUv);
+    #if defined(MALFILTER)
     if (uAFrame > 0.0) {
       // D433 (ADR-0018, Zielbild D371): Pinselflächen nur im Grossen. „Nebel“ wie im Blender-Pass linear
       // 0 bei 3 m, 1 bei 150 m; Strichradius 0 bis 9 px (bei 1280 Breite) zwischen 0,10 und 0,65, darunter
@@ -326,6 +327,7 @@ const FRAGMENT = /* glsl */`
         farbe.rgb = mix(farbe.rgb, kuwahara(vUv, uTexel * max(radius / 3.0, 0.5)), gewicht);
       }
     } else if (uKuwahara > 0.0) farbe = vec4(kuwahara(vUv, uTexel * uKuwahara), 1.0);
+    #endif
     float zl = meter(vUv - vec2(uTexel.x, 0.0));
     float zr = meter(vUv + vec2(uTexel.x, 0.0));
     float zu = meter(vUv - vec2(0.0, uTexel.y));
@@ -340,7 +342,14 @@ const FRAGMENT = /* glsl */`
     // AO: vier Proben um den Pixel weichgezeichnet — das Rauschen des Passes verschwindet,
     // die Verdeckung bleibt. Potenz statt Faktor, damit 0,5 sichtbar dunkler ist als 0,8.
     float ao = 1.0;
-    if (uAO > 0.0) {
+    // D215: Feinstruktur (Halme, Laub) springt in der Tiefe in **beide** Richtungen; eine echte
+    // Kante (Mauerfuss, Stamm vor Boden) nur in eine. Wo beide Achsen springen, verdeckt jeder Halm
+    // seinen Nachbarn, und die Verdeckung wurde zu schwarzen Stoppeln (Wiese, 08.10.2026).
+    float rauh = min(abs(zl - z) + abs(zr - z), abs(zu - z) + abs(zo - z)) / z;
+    // Bei gemischten Tiefen gibt es keine belastbare Fläche für Bildschirm-Verdeckung.
+    // Der Scan behält seine gebackene Verdeckung; nur der falsche Bildschirmanteil entfällt.
+    float fein = smoothstep(0.004, 0.03, rauh) * __AO_FEINANTEIL__;
+    if (uAO > 0.0 && fein < 1.0) {
       if (uRuhig > 0.0) {
         // D263: 4×4 AO-Texel (= 8×8 Bildpixel), tiefengewichtet — das Bayer-Muster verschwindet,
         // Kanten bleiben, weil Proben auf anderer Tiefe (Stamm vor Wiese) kaum zählen.
@@ -357,13 +366,7 @@ const FRAGMENT = /* glsl */`
                  + texture2D(tAO, vUv + vec2(uTexelAO.x, -uTexelAO.y) * 0.5).r
                  + texture2D(tAO, vUv + vec2(-uTexelAO.x, -uTexelAO.y) * 0.5).r);
       ao = pow(clamp(ao, 0.0, 1.0), uAO);
-      // D215: Feinstruktur (Halme, Laub) springt in der Tiefe in **beide** Richtungen; eine echte
-      // Kante (Mauerfuss, Stamm vor Boden) nur in eine. Wo beide Achsen springen, verdeckt jeder Halm
-      // seinen Nachbarn, und die Verdeckung wurde zu schwarzen Stoppeln (Wiese, 08.10.2026).
-      float rauh = min(abs(zl - z) + abs(zr - z), abs(zu - z) + abs(zo - z)) / z;
-      // Bei gemischten Tiefen gibt es keine belastbare Fläche für Bildschirm-Verdeckung.
-      // Der Scan behält seine gebackene Verdeckung; nur der falsche Bildschirmanteil entfällt.
-      ao = mix(ao, 1.0, smoothstep(0.004, 0.03, rauh) * __AO_FEINANTEIL__);
+      ao = mix(ao, 1.0, fein);
     }
     vec3 rgb = farbe.rgb * ao * (1.0 - uStaerke * kante);
     if (uBloom > 0.0) rgb += texture2D(tBloom, vUv).rgb * uBloom;
@@ -405,23 +408,46 @@ const TAA_FRAGMENT = /* glsl */`
     vec3 mitte = stauche(texture2D(tAktuell, vUv).rgb);
     vec3 lo = mitte, hi = mitte;
     vec3 integriert = mitte * 4.0;
+    const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    vec2 kantenrichtung = vec2(0.0);
+    float kontrastsumme = 0.0;
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
       if (i == 0 && j == 0) continue;
       vec3 c = stauche(texture2D(tAktuell, vUv + vec2(float(i), float(j)) * uTexel).rgb);
       lo = min(lo, c); hi = max(hi, c);
+      float unterschied = dot(c - mitte, luma);
+      kantenrichtung += vec2(float(i), float(j)) * unterschied;
+      kontrastsumme += abs(unterschied);
       integriert += c * ((i == 0 || j == 0) ? 2.0 : 1.0);
     }
     float z = meter(vUv);
+    float kantenzone = 0.0;
+    float langeKante = 0.0;
     __TAA_FEIN__
     vec4 welt = uKameraWelt * vec4((vUv * 2.0 - 1.0) * uTanHalb * z, -z, 1.0);
     vec4 vor = uVorherVP * welt;
     vec2 vorUv = vor.xy / max(vor.w, 1e-4) * 0.5 + 0.5;
     bool innen = vor.w > 0.0 && vorUv.x > 0.0 && vorUv.y > 0.0 && vorUv.x < 1.0 && vorUv.y < 1.0;
-    vec3 verlauf = clamp(stauche(texture2D(tVerlauf, vorUv).rgb), lo, hi);
+    vec4 alt = texture2D(tVerlauf, vorUv);
+    vec3 verlauf = clamp(stauche(alt.rgb), lo, hi);
+    // Die W-Komponente ist die erwartete Tiefe im vorherigen Kameraraum.
+    float tiefenfehler = abs(alt.a - vor.w) / max(vor.w, 0.001);
     float bewegung = length((vorUv - vUv) / uTexel);
-    float a = mix(uMischung, 0.5, clamp(bewegung / 8.0, 0.0, 1.0));
+    // An gemischten Silhouetten kann schon die nächste Subpixelprobe auf den
+    // Hintergrund fallen. Dort stabilisiert der begrenzte Verlauf die Deckung.
+    float feinzone = kantenzone * (1.0 - langeKante);
+    float a = mix(mix(uMischung, 0.085, feinzone), mix(0.5, 0.18, feinzone), clamp(bewegung / 8.0, 0.0, 1.0));
+    float frei = (1.0 - feinzone) * smoothstep(0.015, 0.06, tiefenfehler) * smoothstep(0.25, 1.0, bewegung);
+    a = mix(a, 1.0, frei);
+    // Ein dunkler Ausreißer braucht zwei unabhängige Belege: hellere Nachbarn
+    // und einen helleren, zur Fläche passenden Verlauf. Dauerhafte dunkle Details bleiben.
+    vec3 gestuetzt = min(integriert / 16.0, verlauf);
+    float beleg = dot(gestuetzt - mitte, luma) / max(dot(gestuetzt, luma), 0.0001);
+    if (uErste < 0.5 && innen) {
+      mitte = mix(mitte, max(mitte, gestuetzt), (1.0 - langeKante) * (1.0 - frei) * smoothstep(0.15, 0.50, beleg));
+    }
     if (uErste > 0.5 || !innen) a = 1.0;
-    gl_FragColor = vec4(entstauche(mix(verlauf, mitte, a)), 1.0);
+    gl_FragColor = vec4(entstauche(mix(verlauf, mitte, a)), z);
   }
 `;
 
@@ -454,7 +480,26 @@ const TAA_AUSGABE = /* glsl */`
   uniform sampler2D tQuelle;
   varying vec2 vUv;
   void main() {
-    gl_FragColor = vec4(texture2D(tQuelle, vUv).rgb, 1.0);
+    vec3 mitte = texture2D(tQuelle, vUv).rgb;
+    // Leichter Mikrokontrast im fertigen Verlaufsbild. Die Begrenzung auf
+    // vorhandene Nachbarwerte verhindert neue helle oder dunkle Säume.
+    vec2 px = 1.0 / vec2(textureSize(tQuelle, 0));
+    vec3 links = texture2D(tQuelle, vUv - vec2(px.x, 0.0)).rgb;
+    vec3 rechts = texture2D(tQuelle, vUv + vec2(px.x, 0.0)).rgb;
+    vec3 unten = texture2D(tQuelle, vUv - vec2(0.0, px.y)).rgb;
+    vec3 oben = texture2D(tQuelle, vUv + vec2(0.0, px.y)).rgb;
+    vec3 minimum = min(min(links, rechts), min(unten, oben));
+    vec3 maximum = max(max(links, rechts), max(unten, oben));
+    vec3 korrektur = 0.18 * (mitte - 0.25 * (links + rechts + unten + oben));
+    // Eine durchgehende Kante hat ein gerichtetes Helligkeitsgefälle.
+    // Verstreute dunkle Grashalme und Laubzwischenräume erhalten wenig Zusatzkontrast.
+    const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    float l = dot(mitte, luma), ll = dot(links, luma), lr = dot(rechts, luma);
+    float lu = dot(unten, luma), lo = dot(oben, luma);
+    float summe = abs(l - ll) + abs(l - lr) + abs(l - lu) + abs(l - lo);
+    float gerichtet = length(vec2(lr - ll, lo - lu)) / max(summe, 0.00001);
+    korrektur *= smoothstep(0.68, 0.94, gerichtet) * smoothstep(0.045, 0.16, l);
+    gl_FragColor = vec4(clamp(mitte + korrektur, min(mitte, minimum), max(mitte, maximum)), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     __AUSGABETON__
@@ -497,14 +542,16 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
   const hellAn = bloom > 0 || schacht > 0;
   const passAn = an || aoAn || hellAn;
 
+  // HUD-Aktualisierungen können ein neues Größenobjekt mit denselben Maßen liefern.
+  // Nur eine Änderung der Pixelmaße macht die Verlaufsbilder ungültig.
+  const b = Math.max(1, Math.round(size.width * dpr)), h = Math.max(1, Math.round(size.height * dpr));
   const ziel = useMemo(() => {
-    const b = Math.max(1, Math.round(size.width * dpr)), h = Math.max(1, Math.round(size.height * dpr));
     const rt = new THREE.WebGLRenderTarget(b, h, {
       type: THREE.HalfFloatType,
       depthTexture: new THREE.DepthTexture(b, h, THREE.UnsignedIntType),
       samples: MSAA,
     });
-    const aoZiel = new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 2)), Math.max(1, Math.round(h / 2)), { depthBuffer: false });
+    const aoZiel = new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 2)), Math.max(1, Math.round(h / 2)), { format: THREE.RedFormat, depthBuffer: false });
     const viertel = () => new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 4)), Math.max(1, Math.round(h / 4)),
       { depthBuffer: false, type: THREE.HalfFloatType });
     const voll = () => new THREE.WebGLRenderTarget(b, h, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -513,7 +560,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       // D268: TAA — Komposition und zwei Verlaufsbilder (Ping-Pong); sonst gar nicht angelegt.
       komp: TAA_AN ? voll() : null, verlauf: TAA_AN ? [voll(), voll()] as const : null,
     };
-  }, [size, dpr]);
+  }, [b, h]);
   useEffect(() => () => {
     ziel.rt.depthTexture?.dispose(); ziel.rt.dispose(); ziel.aoZiel.dispose();
     ziel.hell.dispose(); ziel.weich.dispose(); ziel.schacht.dispose();
@@ -528,6 +575,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
   const quad = useMemo(() => {
     const ausgabeton = felsAtmosphaere ? FELS_TON : AFRAME_AN ? AFRAME_TON : '';
     const material = new THREE.ShaderMaterial({
+      defines: AFRAME_AN || KUWAHARA_AN ? { MALFILTER: 1 } : {},
       vertexShader: SCHEITEL, fragmentShader: FRAGMENT.replace('__TIEFE__', TIEFE_GLSL)
         .replace('__AO_FEINANTEIL__', BLATTVERLAUF_AN ? '1.0' : '0.85')
         .replace('__AUSGABETON__', TAA_AN ? '' : ausgabeton),
@@ -576,12 +624,18 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       uniforms: { tQuelle: { value: null }, uRichtung: { value: new THREE.Vector2() } },
       depthTest: false, depthWrite: false,
     });
-    const vollbild = (m: THREE.Material) => {
-      const sz = new THREE.Scene(); const me = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
-      me.frustumCulled = false; sz.add(me); return sz;
+    // Ein Dreieck überdeckt den gesamten Bildausschnitt ohne innere Diagonale.
+    const dreieck = new THREE.BufferGeometry();
+    dreieck.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    dreieck.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+    const vollbild = (material: THREE.Material) => {
+      const szene = new THREE.Scene();
+      const netz = new THREE.Mesh(dreieck, material);
+      netz.frustumCulled = false;
+      szene.add(netz);
+      return szene;
     };
-    const bild = new THREE.Scene(); const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material); mesh.frustumCulled = false; bild.add(mesh);
-    const aoBild = new THREE.Scene(); const aoMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), aoMaterial); aoMesh.frustumCulled = false; aoBild.add(aoMesh);
+    const bild = vollbild(material), aoBild = vollbild(aoMaterial);
     const kam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const taaMaterial = TAA_AN ? new THREE.ShaderMaterial({
       vertexShader: SCHEITEL, fragmentShader: TAA_FRAGMENT.replace('__TIEFE__', TIEFE_GLSL)
@@ -593,7 +647,29 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
           float zlo = meter(vUv + uTexel * vec2(-1.0, 1.0)), zro = meter(vUv + uTexel * vec2(1.0, 1.0));
           // Das Umfeld hält die Kante auch bei wechselnder MSAA-Tiefenprobe fest.
           // Gleichmässige Tiefenneigungen lösen keine zusätzliche Filterung aus.
-          mitte = mix(mitte, integriert / 16.0, taaKantenUmfeld(z, zl, zr, zu, zo, zlu, zru, zlo, zro));
+          kantenzone = taaKantenUmfeld(z, zl, zr, zu, zo, zlu, zru, zlo, zro);
+          // Beidseitiger Sprung: dünne Blatt-/Aststruktur. Eine breite Dachkante bleibt scharf.
+          float fein = max(max(taaGrat(z, zl, zr), taaGrat(z, zu, zo)),
+                           max(taaGrat(z, zlu, zro), taaGrat(z, zru, zlo)));
+          // Eine durchgehende Materialgrenze zeigt auf derselben Seite höheren
+          // Kontrast. Bei verstreuten Halmen, Zweigen und Punkten heben sich die Richtungen auf.
+          float richtung = length(kantenrichtung);
+          float gerichtet = richtung / max(kontrastsumme, 0.00001);
+          float duenn = smoothstep(0.004, 0.03, fein / max(z, 0.001));
+          // Nur an gerichteten Tiefenkanten: bestätigen, dass auf BEIDEN Seiten
+          // noch sechs Pixel auseinander dieselbe Vorder-/Hinterfläche liegt.
+          if (kantenzone > 0.75 && duenn < 0.1 && gerichtet > 0.55 && richtung > 0.008) {
+            vec2 normale = kantenrichtung / richtung;
+            vec2 entlang = vec2(-normale.y, normale.x) * 3.0 * uTexel;
+            vec2 quer = normale * 2.0 * uTexel;
+            float a1 = meter(vUv + entlang + quer), b1 = meter(vUv + entlang - quer);
+            float a2 = meter(vUv - entlang + quer), b2 = meter(vUv - entlang - quer);
+            float trennung = min(abs(a1-b1), abs(a2-b2)) / max(min(min(a1,b1), min(a2,b2)), 0.001);
+            float ebenenfehler = max(abs(a1-a2) / max(min(a1,a2), 0.001), abs(b1-b2) / max(min(b1,b2), 0.001));
+            langeKante = smoothstep(0.12, 0.30, trennung) * (1.0 - smoothstep(0.012, 0.04, ebenenfehler));
+          }
+          float anteil = 1.0 - 0.95 * langeKante;
+          mitte = mix(mitte, integriert / 16.0, kantenzone * anteil);
         ` : ''),
       uniforms: {
         tAktuell: { value: null }, tVerlauf: { value: null }, tTiefe: { value: null },
@@ -607,12 +683,13 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       vertexShader: SCHEITEL, fragmentShader: TAA_AUSGABE.replace('__AUSGABETON__', ausgabeton), uniforms: { tQuelle: { value: null } },
       depthTest: false, depthWrite: false,
     }) : null;
-    return { material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, bild, aoBild,
+    return { dreieck, material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, bild, aoBild,
       hellBild: vollbild(hellMaterial), schachtBild: vollbild(schachtMaterial), weichBild: vollbild(weichMaterial), kam,
       taaMaterial, ausgabeMaterial,
       taaBild: taaMaterial ? vollbild(taaMaterial) : null, ausgabeBild: ausgabeMaterial ? vollbild(ausgabeMaterial) : null };
   }, [an, felsAtmosphaere, staerke, schwelle, ao, aoRadius, dpr]);
   useEffect(() => () => {
+    quad.dreieck.dispose();
     quad.material.dispose(); quad.aoMaterial.dispose();
     quad.hellMaterial.dispose(); quad.schachtMaterial.dispose(); quad.weichMaterial.dispose();
     quad.taaMaterial?.dispose(); quad.ausgabeMaterial?.dispose();

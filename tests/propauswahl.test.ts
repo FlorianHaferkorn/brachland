@@ -12,7 +12,7 @@
  * nach jedem Schritt muss jeder Chunk, der überhaupt in Reichweite ist, in genau
  * einer Liste stehen.
  */
-import { buendleFernProps, propListenNeu, waehleProps, type PropAnkerCache } from '../src/scenes/propauswahl.js';
+import { buendleFernProps, propListenNeu, propPufferKapazitaet, waehleProps, type PropAnkerCache } from '../src/scenes/propauswahl.js';
 import { ATTRAPPE_AB, FERN_NEUBEWERTUNG, MITTEL_AB, PROP_NEUBEWERTUNG } from '../src/scenes/sichtweiten.js';
 import type { PropArt, PropChunk } from '../src/world/props.js';
 
@@ -30,6 +30,16 @@ function raster(art: PropArt, sichtweite: number, halb = 700): PropChunk[] {
     for (let z = -halb; z <= halb; z += 70)
       raus.push({ art, variante: 0, mitte: [x, z], radius: 52.5, sichtweite, instanzen: [] });
   return raus;
+}
+
+// Die gleiche Kachel wächst an der Stufengrenze, fällt zurück und füllt die Reserve erneut.
+{
+  let kapazitaet = 0;
+  const kapazitaeten = [3, 4, 2, 5, 3, 8, 0, 1].map(anzahl => {
+    kapazitaet = propPufferKapazitaet(kapazitaet, anzahl);
+    return kapazitaet;
+  });
+  pruefe('Instanzpuffer bleibt bei Rückgang und erneutem Füllen erhalten', kapazitaeten.join() === '4,4,4,8,8,8,8,8');
 }
 
 const chunks = raster('nadelbaum', 420);
@@ -224,6 +234,25 @@ const kachel = (c: PropChunk) => `${c.art}|${c.mitte[0]}|${c.mitte[1]}`;
   const summe = (a: typeof nah) => a.reduce((s, n) => s + n.c.instanzen.length, 0);
   pruefe('zweiter Aufruf liefert dieselbe Zahl Instanzen',
     summe(zweite.nah) === summe(nah), `${summe(nah)} → ${summe(zweite.nah)}`);
+}
+
+// Beim nächsten 8-m-Schritt bleiben die GPU-Puffer unveränderter Gruppen gültig.
+{
+  const wald: PropChunk = { art: 'laubbaum', variante: 0, mitte: [45, 0], radius: 30, sichtweite: 400,
+    instanzen: [22, 50, 67].map(x => ({ art: 'laubbaum', variante: 0, position: [x, 0, 0], drehung: 0, skalierung: 1 })) };
+  const farne: PropChunk[] = [0, 1].map(variante => ({ art: 'farn', variante, mitte: [70, 0], radius: 10, sichtweite: 150,
+    instanzen: [{ art: 'farn', variante, position: [70, 0, 0], drehung: 0, skalierung: 1 }] }));
+  const quelle = [wald, ...farne];
+  const cache: PropAnkerCache = {};
+  const lauf = (x: number) => waehleProps(quelle, [x, 0], [0, 0], x === 0, undefined, 1, cache).nah;
+  const start = lauf(0), gleich = lauf(-1);
+  pruefe('Gleiche Baumhälften und zusammengelegte Farnvarianten behalten ihre Chunkobjekte',
+    start.length === 3 && gleich.every((eintrag, i) => eintrag.c === start[i].c));
+  const wechsel = lauf(8);
+  const referenz = waehleProps(quelle, [8, 0], [0, 0], false).nah;
+  pruefe('Ein Baum über der Nahschwelle erneuert beide betroffenen Gruppen',
+    wechsel[0].c !== start[0].c && wechsel[1].c !== start[1].c && wechsel[2].c === start[2].c
+    && JSON.stringify(wechsel) === JSON.stringify(referenz));
 }
 
 // Baumformen duerfen bei keinem LOD-Wechsel auf Variante 0 springen (D157).

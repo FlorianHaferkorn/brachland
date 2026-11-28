@@ -33,16 +33,29 @@ export function baueKachelupload(gl: THREE.WebGLRenderer) {
     }
   }
 
+  const webgl = gl.getContext();
+  const kontext = 'fenceSync' in webgl ? webgl : null;
+  let ausstehend: WebGLSync | null = null;
   lade(platzhalter);
   return {
+    bereit(): boolean {
+      if (!kontext || !ausstehend) return true;
+      if (kontext.clientWaitSync(ausstehend, 0, 0) === kontext.TIMEOUT_EXPIRED) return false;
+      kontext.deleteSync(ausstehend);
+      ausstehend = null;
+      return true;
+    },
     ladeGrossenPuffer(geometrie: THREE.BufferGeometry): boolean {
       const byte = Object.values(geometrie.attributes).reduce((summe, a) => summe + a.array.byteLength,
         geometrie.index?.array.byteLength ?? 0);
       if (byte < MINDEST_BYTES) return false;
       lade(geometrie);
+      // Die reguläre Bildausgabe übermittelt auch diese Marke an den Treiber.
+      if (kontext) ausstehend = kontext.fenceSync(kontext.SYNC_GPU_COMMANDS_COMPLETE, 0);
       return true;
     },
     dispose() {
+      if (ausstehend) kontext?.deleteSync(ausstehend);
       platzhalter.dispose();
       ziel.dispose();
       material.dispose();
