@@ -477,9 +477,9 @@ function KampfplatzMitModellen(props: PlatzProps) {
   const wolf = useGLTF('/creatures/k7-wolf.glb').scene;
   // Die Kampfvarianten mit Rig (D172). Die statischen bleiben geladen: Sie tragen den Anbau.
   const wolfRig = useGLTF('/creatures/kampf/k7-wolf.glb');
-  const grathornRig = useGLTF('/creatures/kampf/grathorn.glb');
+  const grathornRig = useGLTF(tierDatei('grathorn'));
   const fuchs = useGLTF('/creatures/spuerfuchs.glb').scene, gams = useGLTF('/creatures/nebelgams.glb').scene;
-  const fuchsRig = useGLTF('/creatures/kampf/spuerfuchs.glb'), gamsRig = useGLTF('/creatures/kampf/nebelgams.glb');
+  const fuchsRig = useGLTF(tierDatei('spuerfuchs')), gamsRig = useGLTF('/creatures/kampf/nebelgams.glb');
   // D174: der Wegelagerer; seit D175 eine Gestalt aus `heldbau.py` (Waldläufer, Bart) mit den
   // Clips der Hauptfigur — gleiches Skelett, keine Übertragung zur Laufzeit.
   const wanderer = useGLTF(gestaltPfad(WEGELAGERER_WAHL));
@@ -559,6 +559,33 @@ function steilsteStelle(feld: HoehenFeld, x: number, z: number, blick: number): 
   return beste;
 }
 
+/**
+ * D576: `?tiere=zielbild` — Grathorn und Spürfuchs als Zielbild-Körper (`tools/tierspiel.py`, `tierspiel_pack.ts`):
+ * dasselbe Skelett und dieselben Clips, Gelenke an der Anatomie des neuen Körpers, Karten für Farbe, Normale und Rauheit,
+ * ein Signalpunkt. Ohne den Schalter bleibt alles wie vor D576.
+ */
+const TIERE_ZIELBILD = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tiere') === 'zielbild';
+const ZIELBILD_DA: readonly string[] = ['grathorn', 'spuerfuchs'];
+function tierDatei(kreatur: string): string {
+  return TIERE_ZIELBILD && ZIELBILD_DA.includes(kreatur) ? `/creatures/kampf/${kreatur}-zb.glb` : `/creatures/kampf/${kreatur}.glb`;
+}
+
+/** D576: Zielbild-Tier — jedes Netz behält sein Material (geklont fürs Aufblitzen), LOD1 bleibt aus, kein Anbau. */
+function baueZielbildLeib(obj: THREE.Object3D, kreatur: string) {
+  let koerper: THREE.SkinnedMesh | null = null;
+  obj.traverse(o => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh) return;
+    let lod1 = false;
+    for (let p: THREE.Object3D | null = m; p; p = p.parent) if (p.name.endsWith('_LOD1')) lod1 = true;
+    if (lod1) { m.visible = false; return; }
+    m.material = (m.material as THREE.Material).clone();
+    m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+    if ((m.material as THREE.Material).name === `zielbild_${kreatur}`) koerper = m;
+  });
+  return { koerper: koerper as THREE.SkinnedMesh | null, material: (koerper as THREE.SkinnedMesh | null)?.material as THREE.MeshStandardMaterial };
+}
+
 /** `?rig=0`: Tiere wie bis D171 als bewegte Körper — zum Vergleich. */
 const RIG_AUS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('rig') === '0';
 
@@ -603,9 +630,10 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     return { obj, koerper: koerper as THREE.SkinnedMesh | null, material: material!, rig, setzeZeit: (_t: number) => {} };
   }
   const w = baueWindMaterial({ amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6 });
-  const material = w.material as THREE.MeshStandardMaterial;
-  let koerper: THREE.SkinnedMesh | null = null;
-  obj.traverse(o => {
+  const zb = TIERE_ZIELBILD && ZIELBILD_DA.includes(kreatur) ? baueZielbildLeib(obj, kreatur) : null;
+  const material = zb?.material ?? w.material as THREE.MeshStandardMaterial;
+  let koerper: THREE.SkinnedMesh | null = zb?.koerper ?? null;
+  if (!zb) obj.traverse(o => {
     if ((o as THREE.SkinnedMesh).isSkinnedMesh) {
       const m = o as THREE.SkinnedMesh;
       m.material = material; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
@@ -614,7 +642,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
   });
   // Anbau (Rückenmodul, Gehörn …): dieselbe Geometrie wie in der Welt, an den Knochen gehängt,
   // dessen Kopf ihm am nächsten liegt — in der Ruhelage, bevor der Mixer läuft.
-  const anbau = statisch ? baueAnbau(kreatur, statisch, 1, saatAusId(kreatur)) : null;
+  const anbau = statisch && !zb ? baueAnbau(kreatur, statisch, 1, saatAusId(kreatur)) : null;
   if (anbau && koerper) {
     obj.updateMatrixWorld(true);
     anbau.computeBoundingBox();

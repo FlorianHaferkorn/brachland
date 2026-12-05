@@ -91,7 +91,9 @@ export default defineConfig({
           // D298: verworfener Erdboden und redundante Prop-Normalen sind Quellenbelege,
           // werden von keinem Material verwendet und gehören deshalb nicht in den Offline-Download.
           '**/material/hof-boden-*.webp', '**/material/hof-farn-normal.webp',
-          '**/material/hof-fels-moos-*-normal.webp'],
+          '**/material/hof-fels-moos-*-normal.webp',
+          // D576: Zielbild-Tiere (1,9 MB) nur mit `?tiere=zielbild` — nicht im Offline-Download, bis sie die Vorgabe sind.
+          '**/creatures/kampf/*-zb.glb'],
         runtimeCaching: [{
           urlPattern: ({ url }) => url.pathname.startsWith('/bauten/') || url.pathname.startsWith('/bauten-ziel/'),
           handler: 'CacheFirst',

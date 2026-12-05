@@ -359,7 +359,10 @@ if (existsSync('public/creatures/kampf')) {
     const pfad = join('public/creatures/kampf', f);
     const kb = statSync(pfad).size / 1024;
     if (!herkunft.includes(`kampf/${f}`)) stop('Kampftiere', `${f} ohne Herkunftsangabe`);
-    if (kb > 300) stop('Kampftiere', `${f}: ${kb.toFixed(0)} KB über Budget 300 KB`);
+    // D576: Zielbild-Tiere (`<tier>-zb.glb`, nur mit `?tiere=zielbild`) tragen drei Karten 1024² WebP (450–590 KB) und
+    // zwei LOD — eigenes Budget 1100 KB; die Obergrenzen je Tier prüft `tests/tierspiel.test.ts`.
+    const budget = f.endsWith('-zb.glb') ? 1100 : 300;
+    if (kb > budget) stop('Kampftiere', `${f}: ${kb.toFixed(0)} KB über Budget ${budget} KB`);
     const buf = readFileSync(pfad);
     const g = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
     if (!g.skins?.length || !g.animations?.length) stop('Kampftiere', `${f} ohne Skin oder Clips`);

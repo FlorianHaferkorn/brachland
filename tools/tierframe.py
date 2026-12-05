@@ -1572,6 +1572,7 @@ def tier(name, befall, ort=(0, 0, 0), kurs=None, saat=384):
     zahl['befall_dreiecke'] = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in wurz.children if o.type == 'MESH' and o is not ko)
     wurz.location = ort; wurz.rotation_euler = (0, 0, KURS if kurs is None else kurs)
     print('TIERFRAME', wurz.name, H.speicher())
+    T['W'] = W   # D576: Fellwerte je Körperpunkt für die Übertragung ins Spiel (`tools/tierspiel.py` backt daraus die Farbe)
     return wurz, zahl, T
 
 
