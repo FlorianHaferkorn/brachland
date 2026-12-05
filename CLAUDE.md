@@ -144,6 +144,12 @@ Flo, 22.11.2026 (D398): Gemalt ist die Darstellung, nicht das Verhalten. Licht, 
 Anatomie und Bewegung sowie Spielwerte (Tempo, Reichweite, Fallhöhe, Gleiten, Schwimmen, Tauchen) folgen der
 Wirklichkeit. Abweichungen zugunsten des Spiels sind erlaubt, aber benannt und begründet — nie still.
 
+### Alles muss zur Story und zum Setting passen
+Flo, 05.12.2026 (D578): Jedes Ding im Spiel — Waffe, Figur, Tier, Kleidung, Gebäude, Gegenstand, Menü, Text — muss sich
+aus der Welt erklären: Inntal/Oberbayern, Jahrzehnte nach dem Kollaps (`docs/design/BRACHLAND_Story-Bibel_v2.md`).
+Woher stammt es, wer hat es gemacht, benutzt, repariert? Keine Fantasy-Formen, nichts ohne Herkunft. Wo die Story
+keine Antwort gibt: Vorschlag machen und als offene Frage ins Ledger, nicht still erfinden.
+
 ### Performance-Invarianten
 Props **immer** als `InstancedMesh` (40.000 Einzelobjekte erledigen jedes Handy).
 Positionen aus einem **Seed** erzeugen, nie speichern. Das Precache-Budget von 60 MB
