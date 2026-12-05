@@ -24,7 +24,8 @@
  * das könnte ein langsames Bild (100 ms) das aktive Fenster eines Schlags (120 ms) überspringen,
  * und ob ein Treffer zählt, hinge an der Bildrate statt am Spiel.
  */
-import { schadensfaktor, GegnerDaten, WaffenDaten, ReinigenDaten, type Element as ElementName, type SchlagDaten } from '../data/schema.js';
+import { schadensfaktor, GegnerDaten, WaffenDaten, ReinigenDaten, Kampfgewicht, type Element as ElementName, type SchlagDaten } from '../data/schema.js';
+import KAMPFGEWICHT_ROH from '../../content/kampfgewicht.json';
 import REINIGEN_ROH from '../../content/reinigen.json';
 import KLINGE_ROH from '../../content/waffen/klinge.json';
 import AXT_ROH from '../../content/waffen/axt.json';
@@ -42,7 +43,7 @@ import AUFGABE_ROH from '../../content/aufgabe.json';
 import { AufgabeDaten } from '../data/schema.js';
 import { neueAusdauer, reicht, schritt as ausdauerSchritt, verbrauche, type Ausdauer } from '../spieler/ausdauer.js';
 // D427: Trefferstopp nach Wucht. `gewicht.ts` nimmt aus diesem Modul nur Typen — kein Kreis zur Laufzeit.
-import { schlagWucht, trefferImpuls, trefferstopp } from './gewicht.js';
+import { schlagWucht, schwung as gewichtSchwung, trefferImpuls, trefferstopp, waffenkoerper } from './gewicht.js';
 
 export type Phase = 'bereit' | 'vorlauf' | 'aktiv' | 'erholung' | 'rolle' | 'block' | 'betaeubt' | 'zucken' | 'gefallen'
   /** D376: Die Spielerin kanalisiert die Marke auf einen gebundenen Gegner — nur mit `Kampfwelt.marke`. */
@@ -98,6 +99,18 @@ export interface Schlag {
   linie?: Linie;
   /** Geht durch jeden Block (ADR-0009 Stufe 1, D173) — der Rammstoss des Keilers. Nur ausweichen hilft. */
   durch?: boolean;
+  /**
+   * D570: Felder der Gewichtsregeln (`content/kampfgewicht.json`). Nie in `content/waffen/` — sie setzt nur
+   * `waffenwerk`, wenn ein Schalter an ist; fehlen sie, gilt die Regel von heute.
+   *   `abbruchAb`   Anteil der Erholung, ab dem Kette, Block, Marke abbrechen dürfen (sonst `KOMBO_AB`)
+   *   `rolleAb`     Sekunden der Erholung, vor denen keine Rolle geht (Bremszeit der Waffe; sonst 0)
+   *   `finteBis`    Anteil des Vorlaufs, bis zu dem eine Rolle den Schlag abbricht (sonst nie)
+   *   `standfestAb` Anteil des Vorlaufs, ab dem `standfest` gilt (sonst 0 — ganzer Vorlauf)
+   */
+  abbruchAb?: number;
+  rolleAb?: number;
+  finteBis?: number;
+  standfestAb?: number;
 }
 
 /** Die Ausweichrolle. */
@@ -269,7 +282,7 @@ export interface Waffe {
   haltung: string;
 }
 
-function waffeAusDaten(d: WaffenDaten): Waffe {
+function waffeAusDaten(d: Pick<WaffenDaten, 'name' | 'haltung' | 'leicht' | 'schwer' | 'lauf'>): Waffe {
   const leicht = d.leicht.map(schlagAusDaten);
   return { name: d.name, haltung: d.haltung, schlag: leicht[0], leicht,
     schwer: schlagAusDaten(d.schwer), lauf: schlagAusDaten(d.lauf) };
@@ -298,6 +311,110 @@ export const WAFFEN: Record<WaffenArt, Waffe> = {
   axt: waffeAusDaten(WAFFEN_DATEN.axt),
   speer: waffeAusDaten(WAFFEN_DATEN.speer),
 };
+
+// ------------------------------------------------------------------ Gewicht im Regelwerk (D570)
+
+/**
+ * D570 (D423, A-40 Nr. 4): Das Gewicht der Waffe in der Regel — vier Schalter, Werte in `content/kampfgewicht.json`
+ * (Schema `Kampfgewicht`). (a) `abbruch`: Kette/Block/Marke erst ab dem Abbruchpunkt der Waffe, die Rolle erst nach
+ * ihrer Bremszeit; (b) `ausdauer`: Kosten der Axtschläge nach Masse; (c) `finte`: leichte Waffen brechen den Vorlauf
+ * in die Rolle ab; (d) `ruestung`: der schwere Messerhieb ist ab dem Scheitel standfest.
+ *
+ * **Alle aus ist die Regel von heute:** `waffenwerk` gibt dann genau die Objekte aus `WAFFEN` zurück, kein Feld der
+ * Gewichtsregeln ist gesetzt, jede Prüfung fällt auf den alten Zweig (Fingerabdruck `tests/kampfprotokoll.test.ts`).
+ * Eingeschaltet wird über die Daten (`an`), im Browser über `?gewichtregel=abbruch,finte` bzw. `?gewichtregel=alle`,
+ * in Werkzeugen und Tests über `schalteGewicht`.
+ */
+export const KAMPFGEWICHT: Kampfgewicht = Kampfgewicht.parse(KAMPFGEWICHT_ROH);
+export type GewichtsRegel = keyof Kampfgewicht['an'];
+export const GEWICHTSREGELN: readonly GewichtsRegel[] = ['abbruch', 'ausdauer', 'finte', 'ruestung'];
+export type GewichtsSchalter = Record<GewichtsRegel, boolean>;
+
+/** Die Adresse (`?gewichtregel=`) über die Vorgabe aus den Daten legen — ausserhalb des Browsers nur die Daten. */
+export function leseGewichtsAdresse(suche: string | null, vorgabe: GewichtsSchalter = KAMPFGEWICHT.an): GewichtsSchalter {
+  const s = { ...vorgabe };
+  const roh = suche === null ? null : new URLSearchParams(suche).get('gewichtregel');
+  if (roh) for (const t of roh.split(',').map(x => x.trim())) {
+    if (t === 'alle') for (const r of GEWICHTSREGELN) s[r] = true;
+    else if (t === 'aus') for (const r of GEWICHTSREGELN) s[r] = false;
+    else if ((GEWICHTSREGELN as readonly string[]).includes(t)) s[t as GewichtsRegel] = true;
+  }
+  return s;
+}
+let schalter: GewichtsSchalter = leseGewichtsAdresse(typeof location !== 'undefined' ? location.search : null);
+const gewogen = new Map<string, Waffe>();
+/** Welche Gewichtsregeln gerade gelten. */
+export function gewichtsSchalter(): Readonly<GewichtsSchalter> { return schalter; }
+/** Gewichtsregeln umschalten (Werkzeuge, Tests). Gibt die vorige Stellung zurück, zum Zurücksetzen. */
+export function schalteGewicht(neu: Partial<GewichtsSchalter>): GewichtsSchalter {
+  const alt = schalter;
+  schalter = { ...schalter, ...neu };
+  gewogen.clear();
+  return alt;
+}
+
+/** Waffen nur für die Messung (`content/kampfgewicht.json` `messwaffen`) — das Spiel bietet sie nicht an. */
+export const MESSWAFFEN: Readonly<Record<string, Waffe>> = Object.fromEntries(
+  Object.entries(KAMPFGEWICHT.messwaffen).map(([id, d]) => [id, waffeAusDaten(d)]));
+/** `?messwaffe=kriegsmesser` (Übungsplatz, D570): die Spielerin führt eine Messwaffe statt der gewählten. */
+export const MESSWAFFE: string | undefined = (() => {
+  const m = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('messwaffe') : null;
+  return m && m in MESSWAFFEN ? m : undefined;
+})();
+
+/** Kennung der Waffe für `content/gewicht.json` (Masse, Trägheit) und die Gewichtsregeln. */
+export function gewichtId(k: { waffe?: WaffenArt; messwaffe?: string }): string {
+  return k.messwaffe ?? k.waffe ?? 'klinge';
+}
+
+/**
+ * Was `k` führt — die Messwaffe vor dem Waffenwerk —, mit den eingeschalteten Gewichtsregeln als Felder auf Kopien
+ * der Schläge. Alle Schalter aus: das Objekt aus `WAFFEN` selbst.
+ */
+export function waffenwerk(k: { waffe?: WaffenArt; messwaffe?: string }): Waffe {
+  const grund = k.messwaffe ? MESSWAFFEN[k.messwaffe] : WAFFEN[k.waffe ?? 'klinge'];
+  if (!GEWICHTSREGELN.some(r => schalter[r])) return grund;
+  const id = gewichtId(k);
+  let w = gewogen.get(id);
+  if (!w) { w = wiege(grund, id); gewogen.set(id, w); }
+  return w;
+}
+
+function wiege(w: Waffe, id: string): Waffe {
+  const g = KAMPFGEWICHT;
+  // Bremszeit bei Wucht 1: Drehimpuls (bzw. Impuls) durch das Bremsmoment des Arms (`gewicht.ts`).
+  const brems = schalter.abbruch && g.abbruch.rolleNachBremszeit ? gewichtSchwung(waffenkoerper(id)).bremszeit : 0;
+  const erster = w.leicht[0];
+  const s = (x: Schlag): Schlag => {
+    const y: Schlag = { ...x };
+    if (schalter.abbruch) {
+      const a = g.abbruch.je[id];
+      if (a !== undefined) y.abbruchAb = a;
+      if (brems > 0) y.rolleAb = brems * schlagWucht(x, erster);
+    }
+    if (schalter.ausdauer && x.name && g.ausdauer.je[x.name] !== undefined) y.kosten = g.ausdauer.je[x.name];
+    if (schalter.finte && g.finte.waffen.includes(id)) y.finteBis = g.finte.bisAnteil;
+    if (schalter.ruestung && x.name && g.ruestung.je[x.name] !== undefined) { y.standfest = true; y.standfestAb = g.ruestung.je[x.name]; }
+    return y;
+  };
+  const leicht = w.leicht.map(s);
+  return { ...w, leicht, schlag: leicht[0], schwer: s(w.schwer), lauf: s(w.lauf) };
+}
+
+/** Anteil der Erholung, ab dem dieser Schlag abgebrochen werden darf (Kette, Block, Marke) — die Figur folgt ihm (`figur/kette.ts`). */
+export function abbruchAnteil(s: Schlag): number {
+  return s.abbruchAb ?? KOMBO_AB;
+}
+/** Ist `k` in der Erholung schon über den Abbruchpunkt? */
+function abbrechbar(k: Kaempfer): boolean {
+  return k.phase === 'erholung' && k.zeit >= k.schlag.erholung * abbruchAnteil(k.schlag);
+}
+/** Trägt der laufende Schlag gerade durch (standfest, D181; seit D570 auf Wunsch erst ab `standfestAb` des Vorlaufs)? */
+function standfestJetzt(k: Kaempfer): boolean {
+  if (!k.schlag.standfest) return false;
+  if (k.phase === 'aktiv') return true;
+  return k.phase === 'vorlauf' && k.zeit >= (k.schlag.standfestAb ?? 0) * k.schlag.vorlauf - 1e-9;
+}
 
 /**
  * Eingaben bleiben so lange gültig (D171) — wer im Schlag schon den nächsten drückt, wird bedient.
@@ -340,6 +457,7 @@ export function ruesteAus(k: Kaempfer, art: WaffenArt): boolean {
   k.schlag = WAFFEN[art].schlag;
   k.kombo = 0; k.komboOffen = 0;
   k.waffe = art;
+  delete k.messwaffe;
   return true;
 }
 
@@ -489,6 +607,8 @@ export interface Kaempfer {
   seitSchlag: number;
   /** Geführte Waffe (ADR-0008); Gegner führen keine. */
   waffe?: WaffenArt;
+  /** D570: Messwaffe (`MESSWAFFEN`) statt `waffe` — nur Kampfbot und `?messwaffe=`. */
+  messwaffe?: string;
   /** D188: Kernfunke in der Waffe (Element des besiegten Regenten). */
   element?: Element;
   /** 0…1 — füllt sich mit Treffern und Paraden; voll entlädt der nächste schwere Schlag das Element. */
@@ -629,7 +749,7 @@ export function puffere(k: Kaempfer, art: 'leicht' | 'schwer' | 'rolle', rx = 0,
 
 /** Welcher Schlag käme jetzt bei `art`? Kette, Laufangriff, schwer — aus der Waffe. */
 export function naechsterSchlag(k: Kaempfer, art: 'leicht' | 'schwer'): { schlag: Schlag; kombo: number } {
-  const waffe = WAFFEN[k.waffe ?? 'klinge'];
+  const waffe = waffenwerk(k);
   if (art === 'schwer') return { schlag: waffe.schwer, kombo: 0 };
   const inKette = k.phase === 'erholung' || k.komboOffen > 0;
   if (!inKette && k.rennt) return { schlag: waffe.lauf, kombo: 0 };
@@ -646,8 +766,7 @@ export function verarbeitePuffer(k: Kaempfer): boolean {
     k.puffer = null; k.kombo = 0; k.komboOffen = 0;
     return true;
   }
-  const abbrechbar = k.phase === 'erholung' && k.zeit >= k.schlag.erholung * KOMBO_AB;
-  if (k.phase !== 'bereit' && !abbrechbar) return false;
+  if (k.phase !== 'bereit' && !abbrechbar(k)) return false;
   const { schlag, kombo } = naechsterSchlag(k, p.art);
   if (schlag.kosten > 0 && !reicht(k.ausdauer, schlag.kosten)) return false;
   beginneSchlag(k, schlag);
@@ -661,9 +780,17 @@ export function verarbeitePuffer(k: Kaempfer): boolean {
  * Darf eine Rolle beginnen? Aus dem Stand und aus der **Erholung** — die Erholung abbrechen zu
  * dürfen ist das, was einen verfehlten Schlag überlebbar macht. Aus dem Vorlauf nicht: Wer
  * ausholt, hat sich festgelegt.
+ *
+ * D570 (Schalter, Vorgabe aus): aus der Erholung erst nach `rolleAb` (die Waffe muss abgefangen sein), aus dem
+ * Vorlauf bis `finteBis` (Finte, nur leichte Waffen).
  */
 export function kannRollen(k: Kaempfer): boolean {
-  if (k.phase !== 'bereit' && k.phase !== 'erholung') return false;
+  if (k.phase === 'vorlauf') {
+    const f = k.schlag.finteBis;
+    if (f === undefined || k.zeit > f * k.schlag.vorlauf + 1e-9) return false;
+  } else if (k.phase === 'erholung') {
+    if (k.schlag.rolleAb !== undefined && k.zeit < k.schlag.rolleAb - 1e-9) return false;
+  } else if (k.phase !== 'bereit') return false;
   if (k.werte.rolle.dauer <= 0) return false;
   return reicht(k.ausdauer, k.werte.rolle.kosten);
 }
@@ -681,8 +808,7 @@ export function setzeRolleAn(k: Kaempfer, richtX: number, richtZ: number): boole
 /** Block heben (D173): aus dem Stand oder der abbrechbaren Erholung, mit etwas Ausdauer. */
 export function kannBlocken(k: Kaempfer): boolean {
   if (k.werte.rolle.dauer <= 0) return false; // Gegner blocken nicht — wer nicht rollt, blockt nicht.
-  const abbrechbar = k.phase === 'erholung' && k.zeit >= k.schlag.erholung * KOMBO_AB;
-  return (k.phase === 'bereit' || abbrechbar) && reicht(k.ausdauer, 0);
+  return (k.phase === 'bereit' || abbrechbar(k)) && reicht(k.ausdauer, 0);
 }
 export function setzeBlockAn(k: Kaempfer): boolean {
   if (!kannBlocken(k)) return false;
@@ -768,12 +894,14 @@ export interface Treffer {
   linie?: Linie;
   /** D427: Waffe der Spielerin, die getroffen hat (Gegner führen keine). */
   waffe?: WaffenArt;
+  /** D570: Messwaffe, die getroffen hat — ihre Masse zählt für den Trefferstopp statt der von `waffe`. */
+  gewicht?: string;
   /** D427: Wucht des Schlags gegen den ersten leichten derselben Waffe (`gewicht.ts` `schlagWucht`). */
   wucht?: number;
 }
 
 /** Impuls je Waffe beim ersten leichten Schlag, einmal gerechnet (`gewicht.ts`). */
-const IMPULS: Partial<Record<WaffenArt, number>> = {};
+const IMPULS: Record<string, number> = {};
 
 /**
  * D427 (D423): Trefferstopp nach Wucht — der stärkste Treffer mit Schaden in diesem Teilschritt zählt
@@ -785,7 +913,8 @@ export function trefferstoppVon(neu: readonly Treffer[]): number {
   for (const e of neu) {
     if (e.schaden <= 0) continue;
     if (!e.waffe) { s = Math.max(s, TREFFERSTOPP); continue; }
-    const j = (IMPULS[e.waffe] ??= trefferImpuls(e.waffe)) * (e.wucht ?? 1);
+    const id = e.gewicht ?? e.waffe;
+    const j = (IMPULS[id] ??= trefferImpuls(id)) * (e.wucht ?? 1);
     s = Math.max(s, trefferstopp(j, e));
   }
   return s;
@@ -866,7 +995,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
       // D181: Ein wuchtiger Treffer wirft aus der Handlung — auch Gegner, die sonst nicht zucken.
       // D182: aber nicht zweimal kurz hintereinander, sonst hält die Axt einen Einzelnen fest.
       betaeube(z, s.wirft); z.seitWurf = 0;
-    } else if ((z.werte.zucken ?? 0) > 0 && !((z.phase === 'vorlauf' || z.phase === 'aktiv') && z.schlag.standfest)) {
+    } else if ((z.werte.zucken ?? 0) > 0 && !standfestJetzt(z)) {
       // D170: Der Treffer reisst aus der Handlung — ein Schlag im Vorlauf ist verloren.
       z.phase = 'zucken'; z.zeit = 0; z.folge = []; z.puffer = null;
     }
@@ -878,7 +1007,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
       if (wasser && !gebrochen) betaeube(z, (z.werte.mensch ? FLUT.betaeubtMensch : FLUT.betaeubt) * ef);
     }
     raus.push({ von: a.id, auf: z.id, schaden, gebrochen, toedlich, ausgewichen: false,
-      ...(a.waffe ? { waffe: a.waffe, wucht: schlagWucht(s, WAFFEN[a.waffe].leicht[0]) } : {}),
+      ...(a.waffe ? { waffe: a.waffe, wucht: schlagWucht(s, waffenwerk(a).leicht[0]), ...(a.messwaffe ? { gewicht: a.messwaffe } : {}) } : {}),
       ...(f < 1 ? { falscheLinie: true } : {}), ...(flut ? { element: a.element, wirkung: ef > 1.05 ? 'stark' as const : ef < 0.95 ? 'schwach' as const : undefined } : {}), linie });
   }
   return raus;
@@ -915,7 +1044,7 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   // Die Uhr des Puffers steht, solange der eigene Schwung läuft und noch nicht abbrechbar ist (D171,
   // im Bild gefunden): Bei der Axt lagen 0,77 s zwischen Druck und Abbruchpunkt — ein Druck im
   // Durchzug verfiel, bevor er dran war. Wer beim Ausholen hämmert, verliert ihn weiter.
-  const haelt = k.phase === 'aktiv' || (k.phase === 'erholung' && k.zeit < k.schlag.erholung * KOMBO_AB);
+  const haelt = k.phase === 'aktiv' || (k.phase === 'erholung' && !abbrechbar(k));
   if (k.puffer && !haelt) { k.puffer.rest -= dt; if (k.puffer.rest <= 0) k.puffer = null; }
   if (k.komboOffen > 0) k.komboOffen = Math.max(0, k.komboOffen - dt);
   if (!k.ausdauerFremd) k.ausdauer = ausdauerSchritt(k.ausdauer, dt, 0);
@@ -1303,8 +1432,7 @@ export function meuteAtmet(w: Kampfwelt): boolean {
 export function kannReinigen(w: Kampfwelt, z: Kaempfer): boolean {
   const m = w.marke, s = w.spielerin;
   if (!m || !istBefallen(z)) return false;
-  const abbrechbar = s.phase === 'erholung' && s.zeit >= s.schlag.erholung * KOMBO_AB;
-  if (s.phase !== 'bereit' && !abbrechbar) return false;
+  if (s.phase !== 'bereit' && !abbrechbar(s)) return false;
   if (z.zustand === 'verhaertet' && !m.reinkultur) return false;
   if (m.ladung < reinigungsLadung(m.werte, z) - 1e-9) return false;
   if (m.werte.ausdauer > 0 && !reicht(s.ausdauer, m.werte.ausdauer)) return false;

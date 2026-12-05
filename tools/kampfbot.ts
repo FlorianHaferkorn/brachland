@@ -19,7 +19,7 @@ import { RENNEN } from '../src/spieler/tempo.js';
 import {
   SPIELERIN, KEILER, GRATHORN, WOLF, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
   neuerKaempfer, blickAuf, puffere, setzeBlockAn, loeseBlock, ruesteAus, simuliere, frei, naechsterSchlag,
-  neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
+  neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI, waffenwerk,
   type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte,
 } from '../src/kampf/echtzeit.js';
 
@@ -137,6 +137,17 @@ export interface BotOptionen {
   aufgabe?: boolean;
   /** D426, nur mit `aufgabe`: Der Bot tötet auch den, der aufgab — der Kampf endet erst, wenn alle gefallen sind. */
   gnadenlos?: boolean;
+  /**
+   * D570: führt eine Messwaffe (`MESSWAFFEN` aus `content/kampfgewicht.json`, z. B. das Lange Messer) statt `waffe`.
+   * Ohne die Option spielt der Bot wie zuvor. Die Gewichtsregeln selbst schaltet `schalteGewicht` (echtzeit.ts).
+   */
+  messwaffe?: string;
+  /**
+   * D570, nur für die Gegenprobe: Der Bot wartet nicht auf ein offenes Fenster — steht ein Gegner in Reichweite und
+   * reicht die Ausdauer für Schlag und Rolle, schlägt er (sonst geht er heran). So spielt, wer in den Ansatz des Gegners
+   * hineinschlägt; nur dann kommen Finte (Rolle aus dem eigenen Vorlauf) und Hyperrüstung überhaupt vor.
+   */
+  gierig?: boolean;
 }
 
 /** Der Bot von D171/D376 ohne die Zusätze aus D407 — für Vergleiche davor/danach. */
@@ -155,6 +166,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   const z = zufall(saat);
   const s = neuerKaempfer('s', SPIELERIN, 0, 0, 0);
   ruesteAus(s, waffe);
+  if (opt.messwaffe) s.messwaffe = opt.messwaffe;
   s.schadenFaktor = schadenFaktor;
   if (element) { s.element = element; s.ladung = 0; }
   const alle = aufstellung.map((werte, i) => {
@@ -338,12 +350,12 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
         const neu = s.puffer?.art !== art;      // er hält die Taste, bis der Schlag beginnt — ein Hieb, nicht zwanzig
         puffere(s, art);
         if (opt.ereignis && neu) {
-          opt.ereignis({ t, art: 'hieb', schlag: (lauf ? WAFFEN[waffe].lauf : naechster).name ?? '', schwer: art === 'schwer', rand, rest: restD, zielPhase: g.phase, lauf });
+          opt.ereignis({ t, art: 'hieb', schlag: (lauf ? waffenwerk(s).lauf : naechster).name ?? '', schwer: art === 'schwer', rand, rest: restD, zielPhase: g.phase, lauf });
           const f = fenster.get(g.id); if (f) f.hiebe++;
         }
       };
       // D407 `nachsetzen: 'lauf'`: Der Hieb aus dem Stand kommt zu spät — rennen und den Laufangriff setzen.
-      const lauf = WAFFEN[waffe].lauf;
+      const lauf = waffenwerk(s).lauf;   // D570: Messwaffe und Gewichtsregeln; alles aus = WAFFEN[waffe].lauf
       // Nur, wenn der Weg das Hindernis ist (`rand > reich`) — nicht als Ersatz für einen schweren Schlag, der nicht passt.
       const laufPasst = opt.nachsetzen === 'lauf' && offen && !reicht && rand > reich && !schont && !wartet && frei(s) && s.komboOffen <= 0
         && s.ausdauer.wert - lauf.kosten >= s.werte.rolle.kosten
@@ -351,7 +363,9 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
         && rest > Math.max(0, rand - lauf.reichweite * 0.9) / RENNEN + lauf.vorlauf;
       if (schont || wartet) { /* warten, bis es sich verausgabt hat — dann greift der Zweig oben */ }
       else if ((offen || durch) && reicht && rand <= reich) hieb(false);
+      else if (opt.gierig && reserve && rand <= reich && g.aufgegeben === undefined) hieb(false);
       else if (!frei(s)) { /* in der Erholung: nicht nachsetzen, sie läuft aus */ }
+      else if (opt.gierig && reserve && rand > reich) { const v = 4.5 * SCHRITT; s.x += dx / d * v; s.z += dz / d * v; }
       // Nachsetzen, wenn er offen steht; sonst stehen und auf das Telegraf warten. (Zurückweichen
       // gab es in der ersten Fassung — der Gegner rückte nach, schlug nie, 90 s Patt.)
       else if (offen && reicht && frei(s)) { const v = 4.5 * SCHRITT; s.x += dx / d * v; s.z += dz / d * v; }

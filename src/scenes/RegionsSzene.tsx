@@ -5415,7 +5415,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         m.scheitel = hScheitel; m.durchzug = hDurchzug; m.dauer = ziel.getClip().duration;
         m.einstieg = marke?.einstieg; m.kettenpose = marke?.kettenpose;
         ziel.timeScale = 0;
-        ziel.time = hiebClipzeit(k.phase, k.zeit, k, m, L.ausKette, KOMBO_AB);
+        ziel.time = hiebClipzeit(k.phase, k.zeit, k, m, L.ausKette, k.komboAb ?? KOMBO_AB); // D570: Abbruchpunkt der Waffe
       }
       clips.aktiv = ziel;
       if (art === 'bremsen') { ziel.timeScale = 0; ziel.time = bremsZeit; }

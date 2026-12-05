@@ -35,7 +35,7 @@ import * as THREE from 'three';
 import {
   SPIELERIN, UEBUNGSGEGNER, KEILER, GRATHORN, WOLF, FUCHS, GAMS, WEGELAGERER, SPEERMANN, AXTMANN, PARADE, naechtlich, ZIELEN, vorwaerts, type Linie, type KampfWerte, type Schlag,
   neuerKaempfer, puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
-  WAFFEN, ruesteAus, wechsleZiel, type WaffenArt, istSchwer, KOMBO_AB,
+  WAFFEN, ruesteAus, wechsleZiel, type WaffenArt, istSchwer, KOMBO_AB, MESSWAFFE, abbruchAnteil,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke,
 } from './echtzeit.js';
 import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
@@ -273,6 +273,8 @@ export interface KampfFigur {
   /** Sekunden in der aktuellen Phase und die Phasen des laufenden Schlags — die Figur legt den Clip darauf (D168). */
   zeit: number;
   vorlauf: number; aktiv: number; erholung: number;
+  /** D570: Anteil der Erholung, an dem die Regel den Abbruch erlaubt — dort steht die Figur in der Kettenpose (`figur/kette.ts`). */
+  komboAb: number;
   waffe: WaffenArt;
   /** Clip des laufenden Schlags und wo darin Scheitel und Durchzug liegen, Clipsekunden (D171). */
   clip: string;
@@ -913,6 +915,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       // D427: auch die Klinge ausrüsten (wie beim Neustart) — sonst trägt `waffe` nichts, und der Trefferstopp
       // der Klinge bliebe bei den 60 ms der Gegner.
       ruesteAus(welt.current.spielerin, waffeWahl.current);
+      // D570: `?messwaffe=kriegsmesser` — die Messwaffe (nur Regel und Clips; Modell und Ton bleiben die der Klinge).
+      if (MESSWAFFE) welt.current.spielerin.messwaffe = MESSWAFFE;
       if (REINIG_PROBE && !onEnde && welt.current.gegner[0]) {
         const sp = welt.current.spielerin, g = welt.current.gegner[0], [fx, fz] = vorwaerts(sp.blick);
         welt.current.friedlich = true; los.current = true;
@@ -1137,6 +1141,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
       setzeMarke(welt.current);
       ruesteAus(welt.current.spielerin, waffeWahl.current);
+      if (MESSWAFFE) welt.current.spielerin.messwaffe = MESSWAFFE;
       ende.current = null;
       melde('neue Runde');
     }
@@ -1195,7 +1200,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         // Gefallen gibt es nichts mehr zu rahmen — die Kamera geht zurück hinter die Figur.
         fokus: zk && s.phase !== 'gefallen' ? { x: zk.x, y: zk.y + zk.werte.hoehe * 0.7, z: zk.z } : null,
         zeit: s.zeit,
-        vorlauf: sl.vorlauf, aktiv: sl.aktiv, erholung: sl.erholung,
+        vorlauf: sl.vorlauf, aktiv: sl.aktiv, erholung: sl.erholung, komboAb: abbruchAnteil(sl),
         waffe: s.waffe ?? 'klinge',
         clip: sl.clip ?? 'Sword_Slash', hieb: sl.hieb ?? null, haltung: waffe.haltung, gesetzt: z.gesetzt,
         stossGesetzt, stossErlitten, trefferVon,

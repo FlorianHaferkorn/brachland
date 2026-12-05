@@ -1787,6 +1787,45 @@ export const WaffenDaten = z.object({
 export type WaffenDaten = z.infer<typeof WaffenDaten>;
 
 /**
+ * D570 (D423, A-40 Nr. 4): Gewicht im Kampfregelwerk — vier Regeln als **Datenschalter**. Alle aus (`an`) heisst:
+ * die Regel von heute, Kampf für Kampf (Fingerabdruck `tests/kampfprotokoll.test.ts`). Eingeschaltet setzt
+ * `src/kampf/echtzeit.ts` die Werte als Felder auf Kopien der Schläge; `content/waffen/` bleibt unberührt.
+ * Jeder Block nennt `real`, `warum`, `quelle` (D398) — Abweichungen zugunsten des Spiels stehen in `warum`.
+ */
+const KampfgewichtBenannt = { real: z.string().min(1), warum: z.string().min(1), quelle: z.string().min(1) };
+/** Eine Waffe nur für die Messung (Langes Messer hat keine Kampfwerte) — Format wie `content/waffen/`, beliebige Kennung. */
+export const Messwaffe = WaffenDaten.omit({ id: true }).extend({
+  id: Kennung, messannahme: z.string().min(1).describe('woher die Werte kommen — keine entschiedenen Kampfwerte'),
+}).strict();
+export type Messwaffe = z.infer<typeof Messwaffe>;
+export const Kampfgewicht = z.object({
+  stand: z.string(),
+  /** Vorgabe beim Laden; im Browser überschreibt `?gewichtregel=` (Liste oder `alle`). */
+  an: z.object({ abbruch: z.boolean(), ausdauer: z.boolean(), finte: z.boolean(), ruestung: z.boolean() }).strict(),
+  /** (a) Ab welchem Anteil der Erholung Kette, Block, Marke und Puffer abbrechen dürfen (heute `KOMBO_AB` 0,35 für alle). */
+  abbruch: z.object({
+    je: z.record(Kennung, z.number().min(0).max(1)),
+    /** Die Rolle aus der Erholung erst, wenn der Arm die Waffe abgefangen hat (Bremszeit aus `gewicht.ts` × Wucht). */
+    rolleNachBremszeit: z.boolean(),
+    ...KampfgewichtBenannt,
+  }).strict(),
+  /** (b) Ausdauerkosten je Schlag (Name) statt des Werts aus `content/waffen/`. */
+  ausdauer: z.object({ je: z.record(z.string().min(1), z.number().nonnegative().max(100)), ...KampfgewichtBenannt }).strict(),
+  /** (c) Finte: Rolle aus dem Vorlauf bis zu diesem Anteil — nur für die genannten (leichten) Waffen. */
+  finte: z.object({
+    bisAnteil: z.number().min(0).max(1),
+    traegheitBis: z.number().positive().describe('kg·m² um die Hand — darunter gilt eine Waffe als leicht'),
+    waffen: z.array(Kennung),
+    ...KampfgewichtBenannt,
+  }).strict(),
+  /** (d) Hyperrüstung: standfest ab diesem Anteil des Vorlaufs (1 = ab Scheitel), je Schlag (Name). */
+  ruestung: z.object({ je: z.record(z.string().min(1), z.number().min(0).max(1)), ...KampfgewichtBenannt }).strict(),
+  /** Waffen nur für die Messung (Kampfbot, `?messwaffe=`), nie im Spiel angeboten. */
+  messwaffen: z.record(Kennung, Messwaffe),
+}).strict();
+export type Kampfgewicht = z.infer<typeof Kampfgewicht>;
+
+/**
  * Reinigungswerte je Gegner (D389) — abgeleitet aus Angriffsmuster, Tempo und Gefährlichkeit, gemessen
  * mit `tools/reinigensim.ts` (Tabelle in `docs/design/BRACHLAND_Reinigen_v1.md` §6). Die Griffzahl
  * folgt aus beiden Werten: `ceil(dauer / halten)`; `npm run validate` hält sie im Band `griffe` aus
