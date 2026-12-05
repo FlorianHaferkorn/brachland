@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-04
+last-reviewed: 2026-12-05
 shelf-life-days: 30
 ---
 # Übergabe M1-Sitzung → Codex (25.11.2026)
@@ -85,6 +85,7 @@ Der folgende Sitzungsstand und die ursprüngliche Reihenfolge dokumentieren Clau
 | **Tiere** | geparkt nach Runde 9; Grenze der Methode erreicht; Vorlagen-Liste und Bild-zu-3D-Wege geprüft | D470, D463, D473, A-56 |
 | **Menschen** | geparkt; Zähler aus Einar (Blender Studio, CC-BY) als echtes Altersgesicht; Scans für Brachgänger/Schmiedin brauchen Flos Download | D467, D468, D469, D471, A-58 |
 | **Bewegung** | Cloud-Sitzung D455–D461: Clips der Spielfigur gerechnet (Waffen, Gang, Laufschritt, Sprint, Rolle, Sprung), Laufzeit mit Inertialisierung und Fuss-IK, Tiere und Gegner an der Laufzeit, alles hinter `figurfein` (`?figurfein=0` = alt). Nichts davon in Bewegung gesehen; nicht der Fokus, aber am M1 einmal ansehen | `UEBERGABE.md` Abschnitt 0 Punkt 6 (Prüfliste), A-54, A-55, `design/BRACHLAND_Waffenbewegungen_v1.md` §8–§10 |
+| **Cloud-Runde 05.12.2026** | Alles hinter Schaltern, ohne GPU gebaut, nichts am M1 gesehen. Je Zeile die Prüfanleitung „am M1 so ansehen“: Kampfgewicht `?gewichtregel=` (D570) · Pause (D571) · Heft mit Figurenlinien `?heft=probe` (D572) · **ein Menü** Heft/Karte/Beutel/System, Welt dahinter `?menuewelt=0` (D573) · **Waffen** nach Formliste mit gebackenem Stoff, alt per `?waffen=d421` (D575) · **Tiere** Grathorn/Spürfuchs `?tiere=zielbild`, Keiler ohne Skelett (D576) · **Wirt** als Musterbewohner `?bewohner=neu` (D577) · **Bodenerkennung** Schritt/Rolle/Landung nach Untergrund mit Ton und Effekt, aus per `?bodenwirkung=0` (D579). Regel D578: alles muss zur Story passen | D570–D579, A-60 bis A-65 |
 | **Befallgrade** | entschieden: stufenloser Regler mit vier lesbaren Graden, Narben nach dem Reinigen | A-57 |
 
 ## 2. Was im Repo liegt und was nur auf dem M1 (D479)
