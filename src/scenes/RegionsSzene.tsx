@@ -6030,6 +6030,8 @@ export interface RegionsSzeneProps {
   spielerSprung?: React.RefObject<[number, number, number?] | null>;
   /** Stand für die Kampfanzeige im DOM, wie `ausdauer` als Ref. */
   kampfStand?: React.RefObject<KampfStand | null>;
+  /** D573: Zusätze im Canvas von aussen (die Menükamera `ui/Menuewelt.tsx`). */
+  kinder?: React.ReactNode;
 }
 
 export function RegionsSzene({
@@ -6037,7 +6039,7 @@ export function RegionsSzene({
   qualitaet = QUALITAET_STANDARD, kreaturen, befallen, verbraucht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   startPosition, startBlick = 0, ausdauer, reittier = null, angehalten = false,
-  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, wildtierOrt, kampfEnde, kampfMarke, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, lagerstellen,
+  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, wildtierOrt, kampfEnde, kampfMarke, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, lagerstellen, kinder,
 }: RegionsSzeneProps) {
   const eigenerRef = useRef<THREE.Object3D>(null);
   /** Führt der Kampf gerade die Figur? `Kampfplatz` schreibt, `Spieler` liest. */
@@ -6375,6 +6377,7 @@ export function RegionsSzene({
               bloom={0.12} schacht={0.45} sonne={s.sonnenstand} sonnenFarbe={s.sonne} />
       <Messung melde={onMessung} feld={feld} />
       </WasserUmgebung>
+      {kinder}
     </Canvas>
   );
 }

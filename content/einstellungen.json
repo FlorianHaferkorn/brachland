@@ -60,6 +60,12 @@
       "stufen": { "niedrig": "nah", "mittel": "weit", "hoch": "weit", "ultra": "sehr-weit" }
     },
     {
+      "id": "menuewelt", "gruppe": "grafik", "art": "schalter", "prioritaet": "S", "wirkt": "geraet", "url": "menuewelt",
+      "name": "Welt hinter dem Menü",
+      "hilfe": "Hinter Pause und Menü steht die Zeit, aber das Bild lebt: Die Kamera geht langsam an die Figur heran. Kostet so viel wie das Spiel selbst. Aus: Das letzte Bild bleibt stehen.",
+      "standard": true
+    },
+    {
       "id": "vollbild", "gruppe": "anzeige", "art": "schalter", "prioritaet": "M", "wirkt": "geraet",
       "name": "Vollbild",
       "hilfe": "Der Browser verlangt dafür einen Klick oder Tastendruck; Esc verlässt das Vollbild und öffnet die Pause.",
@@ -76,6 +82,120 @@
       "name": "Größe der Anzeigen",
       "hilfe": "Skaliert Leben, Ausdauer, Marke, Zielanzeige und Hinweise gemeinsam.",
       "min": 80, "max": 150, "schritt": 10, "standard": 100, "einheit": "%"
+    },
+    {
+      "id": "anzeige-leben", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Eigenes Leben",
+      "hilfe": "Der Balken unten in der Mitte, im Kampf. Aus: Man zählt die Treffer selbst.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-leben-warnung", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Warnung bei wenig Leben",
+      "hilfe": "Unter einem Drittel wird der Lebensbalken dunkelrot. Aus: Er bleibt, wie er ist, bis er leer ist.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-trefferrand", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Rand bei Treffern",
+      "hilfe": "Ein kurzer roter Rand ums Bild, wenn dich etwas erwischt.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-gegner", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Leben und Haltung des Gegners",
+      "hilfe": "Zwei Balken oben, solange ein Gegner aufgeschaltet ist.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-zielmarke", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Zeichen über dem Ziel",
+      "hilfe": "Der kleine Stein, der über dem aufgeschalteten Gegner kreist.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-linien", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Linienraute",
+      "hilfe": "Die vier Felder unter dem Gegner: wo er deckt, woher sein Schlag kommt, wo deiner liegt.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-kampfmeldung", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Worte im Kampf",
+      "hilfe": "Ein Wort in der Bildmitte — ausgewichen, Haltung gebrochen.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-marke", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Ladungen der Marke",
+      "hilfe": "Die Rauten neben dem Lebensbalken. Der Hinweis zum Greifen bleibt — ohne ihn findet man den Griff nicht.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-funke", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Kernfunke",
+      "hilfe": "Der dünne Balken unter dem Leben, solange ein Funke geführt wird.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-tastenhilfe", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Tastenhinweise",
+      "hilfe": "Die Tastenzeile im Kampf und die Bedienzeile am unteren Rand.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-ausdauer", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Ausdauer",
+      "hilfe": "Der Balken, der erscheint, sobald der Atem knapp wird.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-witterung", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Witterung",
+      "hilfe": "Richtung und Abstand zum nächsten Tier, wenn eines nah ist.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-hinweise", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Hinweise",
+      "hilfe": "Die Zeile oben, wenn etwas geschieht. Steht dort ein Weg in die Nachbarregion, bleibt sie.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-beutel", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Beutel am Rand",
+      "hilfe": "Was du trägst, klein unten links.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-gleitflug", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Gleitflug",
+      "hilfe": "Die Zeile oben, solange du gleitest, mit dem Gleitverhältnis.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-daumen", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Daumenknüppel",
+      "hilfe": "Die Kreise unter den Daumen auf einem Tastbildschirm.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-tageszeit", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Tageszeit-Regler",
+      "hilfe": "Regler und Knöpfe oben links. Ein Werkzeug zum Ansehen, kein Teil des Spiels.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-bildrate", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Bildrate",
+      "hilfe": "Bilder je Sekunde und Bildzeit oben in der Mitte. Werkzeug.",
+      "standard": true
+    },
+    {
+      "id": "anzeige-messung", "gruppe": "anzeige", "art": "schalter", "prioritaet": "S", "wirkt": "geraet",
+      "name": "Messanzeige",
+      "hilfe": "Dreiecke, Aufrufe, Ladezeit oben rechts; ein Klick öffnet das Messmenü. Werkzeug.",
+      "standard": true
     },
     {
       "id": "lautstaerke-gesamt", "gruppe": "ton", "art": "regler", "prioritaet": "M", "wirkt": "geraet",

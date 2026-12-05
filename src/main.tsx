@@ -51,8 +51,10 @@ import { setzeHeldWahl, STANDARD_HELD } from './spieler/held.js';
 import { ladeStand, speichereStand, LEERER_STAND, letzteMeldungen,
          type Spielstand, type TeamEintrag } from './spiel/spielstand.js';
 import { MELDUNG_KONTEXT, MELDUNG_KONTEXT_ZURUECK, START as PHASE_START, naechste as naechstePhase, pausenTaste,
-  pausenbildschirmOffen, simulationLaeuft, sollSichern, tageszeitName, tageszeitWeiter } from './spiel/spielphase.js';
-import { Pausenbildschirm } from './ui/Pausenbildschirm.js';
+  pausenbildschirmOffen, fortsetzbar, simulationLaeuft, sollSichern, tageszeitName, tageszeitWeiter } from './spiel/spielphase.js';
+import { Menuewelt } from './ui/Menuewelt.js';
+import { benutzeAnzeigen, type Anzeigen } from './spiel/anzeigen.js';
+import { einstellungen } from './spiel/einstellungen.js';
 import { aktionenVon } from './spieler/eingabe.js';
 import { benutzeBildrate } from './spiel/bildrate.js';
 import { AKTIVE_REGION, adresseFuer, ankunft, inRegion, nachbarAn, type Seite } from './spiel/region.js';
@@ -246,6 +248,11 @@ function App() {
    */
   const [phase, meldePhase] = useReducer(naechstePhase, PHASE_START);
   const weltLaeuft = simulationLaeuft(phase);
+  /** D573: jede Anzeige im Spiel einzeln abschaltbar (System → Anzeigen, `spiel/anzeigen.ts`). */
+  const anzeigenEingestellt = benutzeAnzeigen();
+  /** D573: Welt hinter dem Menü weiter zeichnen (Menükamera, Spielzeit steht) — Rückfall `?menuewelt=0`. */
+  const menuewelt = useSyncExternalStore(
+    fn => einstellungen().abonniere('menuewelt', fn), () => einstellungen().wert('menuewelt') !== false);
   const weltLaeuftRef = useRef(weltLaeuft); weltLaeuftRef.current = weltLaeuft;
   useEffect(() => {
     if (!tageslauf) return;
@@ -575,6 +582,10 @@ function App() {
   const geladen = !!welt && !!stand;
   const heldEditorOffen = !!stand && (editorOffen || (!stand.held && !MESSADRESSE) || HELD_EDITOR);
   const einMenueOffen = menueOffen || !!ortOffen || heldEditorOffen;
+  /** D573: Das Menü steht offen, wenn es geöffnet wurde oder die Pause läuft (Pause = Reiter System). */
+  const menueSichtbar = menueOffen || pausenbildschirmOffen(phase);
+  // Unter dem offenen Menü steht keine Anzeige im Bild — die Welt dahinter soll Welt sein, nicht HUD.
+  const anzeigen = menueSichtbar ? KEINE_ANZEIGEN : anzeigenEingestellt;
   useEffect(() => {
     if (!geladen) return;
     meldePhase({ art: 'geladen' });
@@ -1186,8 +1197,10 @@ function App() {
         startBlick={ABSETZEN?.blick}
         ausdauer={ausdauer}
         reittier={reittier}
-        // D571: auch in Pause und Menü — die Bildschleife steht, das letzte Bild bleibt.
+        // D571: auch in Pause und Menü — die Bildschleife steht. D573: Hinter dem Menü schiebt `Menuewelt` sie von
+        // Hand weiter (Kamera an die Figur, Spielzeit steht), sonst bleibt das letzte Bild.
         angehalten={imKampf || drinnen || !weltLaeuft}
+        kinder={<Menuewelt aktiv={menueSichtbar && menuewelt && !imKampf && !drinnen && !heldEditorOffen && !ortOffen} spieler={spielerRef} />}
         fernland={fernland}
         meldeRand={meldeRand}
         stoecke={stoecke}
@@ -1202,9 +1215,9 @@ function App() {
         spielerSprung={spielerSprung}
         waffenStufen={kampfWaffenStufen}
       />
-      {!imKampf && !menueOffen && <Stockanzeige stoecke={stoecke} />}
+      {!imKampf && !menueSichtbar && anzeigen.daumen && <Stockanzeige stoecke={stoecke} />}
 
-      {seite && (
+      {seite && anzeigen.bildrate && (
         <div style={{
           position: 'fixed', left: '50%', transform: 'translateX(-50%)',
           // Im Kampf ganz oben ueber der Gegnerkarte statt unten: Unten liegen die
@@ -1244,7 +1257,7 @@ function App() {
               liegen zwischen den Schlüsselbildern, nicht auf ihnen. Die Marken
               darunter springen zu den Schlüsseln — zum Wiederfinden, nicht als
               einzige Auswahl. */}
-          <div style={{
+          {anzeigen.tageszeit && <div style={{
             position: 'fixed', top: 'env(safe-area-inset-top, 8px)', left: 8,
             display: 'flex', flexDirection: 'column', gap: 4, zIndex: 10,
             background: '#0d1210aa', border: '1px solid #2a3632',
@@ -1270,17 +1283,17 @@ function App() {
                 }}>{k.name.slice(0, 5)}</button>
               ))}
             </div>
-          </div>
+          </div>}
 
-          <Witterung naehe={naehe} />
-          <Ausdaueranzeige ausdauer={ausdauer} />
-          {(KAMPFPLATZ || weltKampf) && <Kampfanzeige stand={kampfStand} />}
+          {anzeigen.witterung && <Witterung naehe={naehe} />}
+          {anzeigen.ausdauer && <Ausdaueranzeige ausdauer={ausdauer} />}
+          {(KAMPFPLATZ || weltKampf) && !menueSichtbar && <Kampfanzeige stand={kampfStand} />}
 
           {/* Gleitflug. Nur sichtbar, solange er läuft — eine Anzeige, die immer
               da ist, erklärt nichts über einen Zustand, den man ohnehin spürt.
               Das Verhältnis steht dabei, weil es die einzige Zahl ist, aus der
               sich abschätzen lässt, ob der nächste Grat noch zu erreichen ist. */}
-          {gleitet && (
+          {gleitet && anzeigen.gleitflug && (
             <div style={{
               position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)',
               background: '#131c19cc', border: '1px solid #3fd9a0', borderRadius: 4,
@@ -1331,7 +1344,7 @@ function App() {
               linke Bildhälfte ist der virtuelle Stick (`steuerung.ts`), und ein
               Knopf, den man beim Loslaufen trifft, wäre schlimmer als keiner.
               Oben wischt der Daumen nicht. */}
-          {!menueOffen && (
+          {!menueSichtbar && (
             <button onClick={() => setMenueOffen(true)} aria-label="Menü" style={{
               position: 'fixed', top: 'calc(env(safe-area-inset-top, 8px) + 4px)', left: 8,
               zIndex: 20, width: 44, height: 44, borderRadius: 10,
@@ -1362,27 +1375,8 @@ function App() {
             }} />
           )}
 
-          {menueOffen && (
-            <Menue
-              onFigur={() => { setMenueOffen(false); setEditorOffen(true); }}
-              richtung={stand.richtungskampf !== false}
-              onRichtung={an => { const neu = { ...stand, richtungskampf: an }; setStand(neu); void speichereStand(neu); }}
-              welt={welt}
-              beutel={stand.beutel}
-              fragmente={HEFT_PROBE ? heftProbe.fragmente : stand.fragmente}
-              besuchteOrte={HEFT_PROBE ? heftProbe.orte : stand.orte}
-              auftraege={HEFT_PROBE ? heftProbe.auftraege : stand.auftraege}
-              linien={HEFT_PROBE ? heftProbe.linien : stand.linien}
-              heftGesehen={HEFT_PROBE ? undefined : stand.heftGesehen}
-              onHeftGesehen={HEFT_PROBE ? undefined : merkeHeftGesehen}
-              spieler={[spielerRef.current?.position.x ?? 0, spielerRef.current?.position.z ?? 0]}
-              ziel={auftragsziel}
-              onSchliessen={() => setMenueOffen(false)}
-            />
-          )}
-
           {/* Ort in Reichweite. Ein Knopf, kein Automatismus — siehe `Orte` in der Szene. */}
-          {ortNah && !ortOffen && ortVon(ortNah) && (
+          {ortNah && !ortOffen && !menueSichtbar && ortVon(ortNah) && (
             <button onClick={() => oeffneOrt(ortNah)} style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
@@ -1494,7 +1488,7 @@ function App() {
             display: 'flex', flexDirection: 'column', gap: 3, zIndex: 10, pointerEvents: 'none',
           }}>
             {/* Beutel draussen: Was drin ist, und ob es sich lohnt stehenzubleiben. */}
-            {Object.entries(stand.beutel).filter(([, n]) => n > 0).length > 0 && (
+            {anzeigen.beutel && Object.entries(stand.beutel).filter(([, n]) => n > 0).length > 0 && (
               <div style={{
                 fontFamily: 'ui-monospace, monospace', fontSize: 10, color: '#6f8079',
                 background: '#0d121099', padding: '2px 6px', borderRadius: 5, marginTop: 2,
@@ -1505,7 +1499,7 @@ function App() {
             )}
           </div>
 
-          {hinweis && (
+          {hinweis && !menueSichtbar && (anzeigen.hinweise || uebergang?.text === hinweis) && (
             <div onClick={() => setHinweis(null)} style={{
               position: 'fixed', top: 'calc(env(safe-area-inset-top, 8px) + 44px)',
               left: '50%', transform: 'translateX(-50%)', zIndex: 20,
@@ -1521,7 +1515,7 @@ function App() {
             </div>
           )}
 
-          <Messanzeige quelle={messquelle} umschalten={() => setSchalterOffen(o => !o)} />
+          {anzeigen.messung && <Messanzeige quelle={messquelle} umschalten={() => setSchalterOffen(o => !o)} />}
 
           {/* Qualitätsschalter liegen jetzt hinter der Messanzeige: Sie sind ein
               Diagnosewerkzeug, kein Teil des Spiels — siehe Ledger G-20. */}
@@ -1548,29 +1542,52 @@ function App() {
             </div>
           )}
 
-          <div style={{
+          {anzeigen.tastenhilfe && <div style={{
             position: 'fixed', bottom: 'calc(env(safe-area-inset-bottom, 8px) + 8px)', left: 0, right: 0,
             textAlign: 'center', pointerEvents: 'none', zIndex: 10,
             color: '#5c6b64', fontSize: 11, letterSpacing: 0.2,
           }}>
             links halten = gehen · rechts halten = umsehen · rechts tippen = springen · dem Pfeil folgen
-          </div>
+          </div>}
         </>
       )}
 
-      {/* D571: Pausenbildschirm (Doc §4 Bildschirm 5) — über allem, auch über dem Kampf. */}
-      {pausenbildschirmOffen(phase) && (
-        <Pausenbildschirm
+      {/* D573: ein Menü (Heft · Karte · Beutel · System) — Esc/Start öffnet es auf System (die Pause aus D571),
+          der Menüknopf auf der Karte. Über allem, auch über dem Kampf. Neu aufgebaut, wenn aus dem offenen Menü
+          eine Pause wird (z. B. Kontextverlust im Menü), damit es nicht in der Schliess-Blende hängen bleibt. */}
+      {menueSichtbar && (
+        <Menue
+          key={menueOffen ? 'menue' : 'pause'}
+          start={menueOffen ? (HEFT_PROBE ? 'heft' : 'karte') : 'system'}
           zustand={phase}
+          kann={phase.phase !== 'pausiert' || fortsetzbar(phase)}
           ort={[REGION.name, ortNah ? ortVon(ortNah)?.name : undefined].filter(Boolean).join(' · ')}
+          region={REGION.name}
           tageszeit={tageszeitName(tageszeit, TAGESZEITEN)}
           imKampf={imKampf || !!weltKampf}
-          onFortsetzen={() => meldePhase({ art: 'fortsetzen' })}
+          onFigur={imKampf ? undefined : () => { setMenueOffen(false); if (phase.phase === 'pausiert') meldePhase({ art: 'fortsetzen' }); setEditorOffen(true); }}
+          richtung={stand.richtungskampf !== false}
+          onRichtung={an => { const neu = { ...stand, richtungskampf: an }; setStand(neu); void speichereStand(neu); }}
+          welt={welt}
+          beutel={stand.beutel}
+          fragmente={HEFT_PROBE ? heftProbe.fragmente : stand.fragmente}
+          besuchteOrte={HEFT_PROBE ? heftProbe.orte : stand.orte}
+          auftraege={HEFT_PROBE ? heftProbe.auftraege : stand.auftraege}
+          linien={HEFT_PROBE ? heftProbe.linien : stand.linien}
+          heftGesehen={HEFT_PROBE ? undefined : stand.heftGesehen}
+          onHeftGesehen={HEFT_PROBE ? undefined : merkeHeftGesehen}
+          spieler={[spielerRef.current?.position.x ?? 0, spielerRef.current?.position.z ?? 0]}
+          ziel={auftragsziel}
+          onSchliessen={() => { setMenueOffen(false); if (phase.phase === 'pausiert') meldePhase({ art: 'fortsetzen' }); }}
         />
       )}
     </>
   );
 }
+
+/** D573: alle Anzeigen aus, solange das Menü offen ist. */
+const KEINE_ANZEIGEN: Anzeigen = { ausdauer: false, witterung: false, hinweise: false, beutel: false, gleitflug: false,
+  daumen: false, tageszeit: false, bildrate: false, messung: false, tastenhilfe: false };
 
 const Hinweis = ({ text }: { text: string }) => (
   <div style={{ display: 'grid', placeItems: 'center', height: '100%', padding: 24,

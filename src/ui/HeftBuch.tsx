@@ -4,17 +4,19 @@
  * **Aufbau** (D574 erlaubt die Anlehnung an ein Vorbild in Aufbau, Anordnung, Hierarchie, Bedienung und Ton): links
  * die Liste nach Kategorien (Unterreiter Personen · Orte · Gesehenes · Gelesenes), rechts der gewählte Eintrag gross,
  * mit Bildfeld. Neues ist mit einem Punkt markiert — keine Zahl, kein Ziel, kein Fortschritt (A-27). Unterreiter mit
- * **Z / C**, Liste mit **↑ / ↓** (oder W / S); Q / E bleiben den Reitern des ganzen Menüs (D573). Das Gamepad
- * bedient das Heft noch nicht — das kommt mit der Menü-Runde D573.
+ * **Z / C** (Gamepad LT / RT), Liste mit **↑ / ↓** (W / S, Steuerkreuz); Q / E (LB / RB) gehören den Reitern des
+ * ganzen Menüs. Seit D573 ist das Heft ein Reiter von `Menue.tsx`: Die Tasten nimmt das Menü an einer Stelle an
+ * (`menueTaste`), das Heft meldet nur, wie die Unterreiter weiterblättern (`unter`).
  *
- * **Aussehen aus eigenen Mitteln** (ADR-0018, D574): Rahmen aus rostigem Blech mit Nieten (ambientCG Metal Plates 013,
- * CC0; Nieten gemalt), dunkel, viel Leerraum; die Seite ist Papier mit Knitter (Paper 003, CC0) mit gemalten
+ * **Aussehen aus eigenen Mitteln** (ADR-0018, D574): Liste und Blechkante aus `menueStil.tsx` (rostiges Blech,
+ * ambientCG Metal Plates 013, CC0; Nieten gemalt); die Seite ist Papier mit Knitter (Paper 003, CC0) mit gemalten
  * Wasserrändern und Eselsohr. Namen in Bleistift-Handschrift (Caveat), Wortlaut in EB Garamond (beide OFL, lokal unter
  * `public/schrift/`). **Eine** Akzentfarbe: Messing — nie die Signalfarbe des Befalls.
  *
  * Inhalt kommt fertig aus `spiel/notizbuch.ts` (`notizbuch` → `heftSeiten`), „schon gesehen“ aus `stand.heftGesehen`.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Liste } from './menueStil.js';
 import { HEFT_KATEGORIEN, notizSchluessel, seiteNeu, type Heftkategorie, type Heftseite, type Notiz } from '../spiel/notizbuch.js';
 
 const BASIS = import.meta.env.BASE_URL ?? '/';
@@ -44,34 +46,7 @@ const LEER: Record<Heftkategorie, string> = {
 };
 
 const STIL = `
-@font-face { font-family: "EB Garamond"; font-style: normal; font-weight: 400; font-display: swap;
-  src: url("${BASIS}schrift/eb-garamond-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "EB Garamond"; font-style: italic; font-weight: 400; font-display: swap;
-  src: url("${BASIS}schrift/eb-garamond-latin-400-italic.woff2") format("woff2"); }
-@font-face { font-family: "Heft Hand"; font-style: normal; font-weight: 500; font-display: swap;
-  src: url("${BASIS}schrift/caveat-latin-500-normal.woff2") format("woff2"); }
-.heft { position: relative; max-width: 1080px; margin: 6px auto 0; padding: 16px; border-radius: 3px;
-  background: ${TON.blech} url(${BASIS}material/heft-blech.webp); background-size: 288px; background-blend-mode: multiply;
-  box-shadow: 0 12px 32px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,230,200,.10), inset 0 0 26px rgba(0,0,0,.55);
-  font-family: "EB Garamond", Garamond, Georgia, serif; }
-.heft-niete { position: absolute; width: 9px; height: 9px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #8a7a66 0, #4d4136 45%, #241d17 75%, rgba(0,0,0,0) 78%);
-  box-shadow: 0 1px 1px rgba(0,0,0,.6); }
-.heft-innen { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: 16px; min-height: 420px; }
-.heft-liste { background: ${TON.grund}; border-radius: 2px; padding: 12px 0 14px; box-shadow: inset 0 0 16px rgba(0,0,0,.6); }
-.heft-reiter { display: flex; align-items: center; gap: 2px; padding: 0 8px 10px; border-bottom: 1px solid rgba(194,154,82,.18); flex-wrap: wrap; }
-.heft-taste { font-size: 11px; color: ${TON.listeMatt}; border: 1px solid rgba(183,171,150,.28); border-radius: 3px; padding: 0 5px; line-height: 17px; }
-.heft-reiter button { background: none; border: none; cursor: pointer; padding: 4px 5px; font: inherit; font-size: 14px; color: ${TON.listeMatt}; position: relative; }
-.heft-reiter button[aria-selected="true"] { color: ${TON.listeText}; }
-.heft-reiter button[aria-selected="true"]::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 0; height: 1px; background: ${TON.messing}; }
-.heft-eintrag { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; background: none; border: none; cursor: pointer;
-  padding: 8px 14px 8px 16px; font: inherit; font-size: 16px; color: ${TON.listeText}; border-left: 2px solid transparent; }
-.heft-eintrag[aria-selected="true"] { background: rgba(194,154,82,.08); border-left-color: ${TON.messing}; color: #e4d8c0; }
-.heft-eintrag:focus-visible { outline: 1px solid ${TON.messing}; outline-offset: -1px; }
-.heft-neu { width: 6px; height: 6px; border-radius: 50%; background: ${TON.messing}; flex: none; box-shadow: 0 0 4px rgba(194,154,82,.45); }
-.heft-neu-platz { width: 6px; flex: none; }
-.heft-leerzeile { padding: 10px 16px; font-style: italic; font-size: 15px; color: ${TON.listeMatt}; }
-.heft-seite { position: relative; box-sizing: border-box; height: 100%; padding: 24px 30px 30px 54px; border-radius: 1px; color: ${TON.text}; font-size: 17px; line-height: 1.5;
+.heft-seite { position: relative; box-sizing: border-box; min-height: 100%; padding: 24px 30px 30px 54px; border-radius: 1px; color: ${TON.text}; font-size: 18px; line-height: 1.5;
   background-color: ${TON.papier};
   background-image:
     radial-gradient(ellipse 130px 100px at 84% 22%, rgba(255,255,255,0) 62%, rgba(118,82,40,.20) 70%, rgba(118,82,40,.07) 76%, rgba(255,255,255,0) 82%),
@@ -82,36 +57,26 @@ const STIL = `
     url(${BASIS}material/heft-papier.webp);
   background-size: auto, auto, auto, auto, auto, 512px;
   background-blend-mode: normal, normal, normal, normal, normal, multiply;
-  box-shadow: inset 0 0 40px rgba(96, 66, 30, .38), 0 2px 6px rgba(0,0,0,.5);
+  box-shadow: inset 0 0 40px rgba(96, 66, 30, .38), 0 8px 26px rgba(0,0,0,.5);
   clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%); }
-.heft-ohr { position: absolute; top: 16px; right: 16px; width: 28px; height: 28px; pointer-events: none;
+.heft-ohr { position: absolute; top: 0; right: 0; width: 28px; height: 28px; pointer-events: none;
   background: linear-gradient(225deg, rgba(0,0,0,0) 50%, #b8a57d 50%, #a8936a 72%, #8f7a52 100%);
   filter: drop-shadow(-2px 2px 2px rgba(20,12,4,.55)); }
 .heft-bild { float: right; width: 38%; max-width: 260px; aspect-ratio: 4 / 3; margin: 2px 0 12px 22px; position: relative;
   border: 1px solid rgba(60,52,44,.45); box-shadow: 1px 1px 0 rgba(60,52,44,.18);
   background: repeating-linear-gradient(135deg, rgba(70,62,52,.10) 0 1px, rgba(0,0,0,0) 1px 7px); }
-.heft-bild span { position: absolute; left: 8px; bottom: 5px; font-family: "Heft Hand", cursive; font-size: 17px; color: ${TON.graphit}; }
-.heft-name { font-family: "Heft Hand", "Caveat", cursive; font-weight: 500; font-size: 34px; line-height: 1.05; color: ${TON.tinte}; margin: 0 0 4px; }
-.heft-art { font-size: 13px; letter-spacing: .6px; text-transform: uppercase; color: ${TON.blass}; margin-bottom: 14px; }
-.heft-wo { font-style: italic; font-size: 15px; color: ${TON.blass}; margin-top: 12px; }
+.heft-bild span { position: absolute; left: 8px; bottom: 5px; font-family: "Heft Hand", cursive; font-size: 18px; color: ${TON.graphit}; }
+.heft-name { font-family: "Heft Hand", "Caveat", cursive; font-weight: 500; font-size: 36px; line-height: 1.05; color: ${TON.tinte}; margin: 0 0 4px; }
+.heft-art { font-size: 14px; letter-spacing: .6px; text-transform: uppercase; color: ${TON.blass}; margin-bottom: 14px; }
+.heft-wo { font-style: italic; font-size: 16px; color: ${TON.blass}; margin-top: 12px; }
 .heft-satz { margin: 2px 0 0; }
-@media (max-width: 640px) {
-  .heft { padding: 12px; }
-  .heft-innen { grid-template-columns: 1fr; }
-  .heft-seite { padding: 20px 18px 24px 44px; font-size: 16px; }
+@media (max-width: 720px) {
+  .heft-seite { padding: 20px 18px 24px 44px; font-size: 17px; }
   .heft-bild { float: none; width: 100%; max-width: none; margin: 0 0 12px; aspect-ratio: 16 / 7; }
 }
 `;
 
 const ART: Record<Heftkategorie, string> = { personen: 'gesagt', orte: 'gesehen, an einem Ort', gesehenes: 'gesehen', gelesenes: 'gelesen' };
-
-/** Nieten am Rahmen — gemalt, gleichmässig gesetzt wie an einem Blechkasten der Alt-Tech. */
-function Nieten() {
-  const p: [string, string][] = [];
-  for (const x of ['5px', 'calc(50% - 4px)', 'calc(100% - 14px)']) { p.push([x, '4px']); p.push([x, 'calc(100% - 13px)']); }
-  for (const y of ['calc(33% - 4px)', 'calc(66% - 4px)']) { p.push(['4px', y]); p.push(['calc(100% - 13px)', y]); }
-  return <>{p.map(([left, top], i) => <span key={i} className="heft-niete" style={{ left, top }} />)}</>;
-}
 
 /** Der gewählte Eintrag: Bildfeld, Name in Bleistift, darunter jede Notiz mit Ort in Worten oder Auftragstitel. */
 function Eintrag({ seite, kategorie }: { seite: Heftseite; kategorie: Heftkategorie }) {
@@ -141,20 +106,22 @@ export interface HeftBuchProps {
   gesehen?: readonly string[];
   /** Neue Schlüssel, sobald ein Eintrag aufgeschlagen ist. Ohne Rückruf merkt sich das Heft es nur bis zum Schliessen. */
   onGesehen?: (schluessel: string[]) => void;
+  /** D573: Hier meldet das Heft, wie Z/C (LT/RT) die Unterreiter weiterblättern — das Menü nimmt die Tasten an. */
+  unter?: React.MutableRefObject<((schritt: 1 | -1) => void) | null>;
 }
 
 const NICHTS: readonly string[] = [];
 
-export function HeftBuch({ seiten, gesehen = NICHTS, onGesehen }: HeftBuchProps) {
+export function HeftBuch({ seiten, gesehen = NICHTS, onGesehen, unter }: HeftBuchProps) {
   const [kat, setKat] = useState<Heftkategorie>(() => HEFT_KATEGORIEN.find(k => seiten[k.id].length)?.id ?? 'personen');
-  const [wahl, setWahl] = useState(0);
+  const [wahl, setWahl] = useState<string | null>(null);
   const [lokal, setLokal] = useState<string[]>([]);
   const schonGesehen = useMemo(() => new Set([...gesehen, ...lokal]), [gesehen, lokal]);
   // Die Neu-Punkte zeigen den Stand beim Aufschlagen; was jetzt gelesen wird, verliert seinen Punkt erst beim nächsten Wechsel.
   const liste = seiten[kat];
-  const seite = liste[Math.min(wahl, liste.length - 1)];
+  const seite = liste.find(s => s.quelle === wahl) ?? liste[0];
 
-  // Als Zeichenkette, damit ein neues Render (das Spiel läuft unter dem Menü weiter) den Zeitgeber nicht neu startet.
+  // Als Zeichenkette, damit ein neues Render den Zeitgeber nicht neu startet.
   const ungesehen = seite ? seite.eintraege.map(notizSchluessel).filter(k => !schonGesehen.has(k)).join('\n') : '';
   const rufe = useRef(onGesehen);
   rufe.current = onGesehen;
@@ -165,52 +132,41 @@ export function HeftBuch({ seiten, gesehen = NICHTS, onGesehen }: HeftBuchProps)
     return () => clearTimeout(t);
   }, [ungesehen]);
 
+  const wechsle = (k: Heftkategorie) => { setKat(k); setWahl(null); };
   useEffect(() => {
-    const taste = (e: KeyboardEvent) => {
-      const i = HEFT_KATEGORIEN.findIndex(k => k.id === kat);
+    if (!unter) return;
+    unter.current = schritt => {
       const n = HEFT_KATEGORIEN.length;
-      if (e.code === 'KeyZ' || e.code === 'KeyC') {
-        setKat(HEFT_KATEGORIEN[(i + (e.code === 'KeyC' ? 1 : n - 1)) % n].id); setWahl(0); e.preventDefault();
-      } else if ((e.code === 'ArrowDown' || e.code === 'KeyS') && liste.length) { setWahl(w => Math.min(w + 1, liste.length - 1)); e.preventDefault(); }
-      else if ((e.code === 'ArrowUp' || e.code === 'KeyW') && liste.length) { setWahl(w => Math.max(w - 1, 0)); e.preventDefault(); }
+      const i = HEFT_KATEGORIEN.findIndex(k => k.id === kat);
+      wechsle(HEFT_KATEGORIEN[(i + schritt + n) % n].id);
     };
-    window.addEventListener('keydown', taste);
-    return () => window.removeEventListener('keydown', taste);
-  }, [kat, liste.length]);
+    return () => { unter.current = null; };
+  }, [kat, unter]);
 
   const stil = useMemo(() => <style>{STIL}</style>, []);
+  const kopf = (
+    <div className="mn-unter" role="tablist">
+      <span className="mn-taste" title="Taste Z, Gamepad LT">Z</span>
+      {HEFT_KATEGORIEN.map(k => (
+        <button key={k.id} role="tab" aria-selected={k.id === kat} tabIndex={-1} onClick={() => wechsle(k.id)}>
+          {k.name}{seiten[k.id].some(s => seiteNeu(s, schonGesehen)) && <span className="mn-neu" style={{ display: 'inline-block', marginLeft: 3, verticalAlign: 'super', width: 5, height: 5 }} />}
+        </button>
+      ))}
+      <span className="mn-taste" title="Taste C, Gamepad RT">C</span>
+    </div>
+  );
   return (
-    <div className="heft">
+    <div className="mn-koerper">
       {stil}
-      <Nieten />
-      <div className="heft-innen">
-        <nav className="heft-liste" aria-label="Heft">
-          <div className="heft-reiter" role="tablist">
-            <span className="heft-taste" title="Taste Z">Z</span>
-            {HEFT_KATEGORIEN.map(k => (
-              <button key={k.id} role="tab" aria-selected={k.id === kat} onClick={() => { setKat(k.id); setWahl(0); }}>
-                {k.name}{seiten[k.id].some(s => seiteNeu(s, schonGesehen)) && <span className="heft-neu" style={{ display: 'inline-block', marginLeft: 3, verticalAlign: 'super', width: 5, height: 5 }} />}
-              </button>
-            ))}
-            <span className="heft-taste" title="Taste C">C</span>
-          </div>
-          <div role="listbox" aria-label={HEFT_KATEGORIEN.find(k => k.id === kat)?.name} style={{ paddingTop: 6 }}>
-            {liste.length === 0 && <div className="heft-leerzeile">{LEER[kat]}</div>}
-            {liste.map((s, i) => (
-              <button key={s.quelle} role="option" className="heft-eintrag" aria-selected={s === seite} onClick={() => setWahl(i)}>
-                {seiteNeu(s, schonGesehen) ? <span className="heft-neu" title="neu" /> : <span className="heft-neu-platz" />}
-                {s.quelle}
-              </button>
-            ))}
-          </div>
-        </nav>
-        <div style={{ position: 'relative' }}>
-          <div className="heft-seite">
-            {seite ? <Eintrag seite={seite} kategorie={kat} />
-              : <p style={{ fontStyle: 'italic', color: TON.blass }}>Leere Seiten. Der Bleistift ist noch lang.</p>}
-          </div>
-          <div className="heft-ohr" style={{ top: 0, right: 0 }} />
+      <Liste name={HEFT_KATEGORIEN.find(k => k.id === kat)?.name ?? 'Heft'} kopf={kopf} leer={LEER[kat]}
+        eintraege={liste.map(s => ({ id: s.quelle, text: s.quelle, neu: seiteNeu(s, schonGesehen) }))}
+        wahl={seite?.quelle ?? null} onWahl={setWahl} />
+      <div className="mn-seite" data-zone="seite" tabIndex={-1}>
+        <div className="heft-seite">
+          {seite ? <Eintrag seite={seite} kategorie={kat} />
+            : <p style={{ fontStyle: 'italic', color: TON.blass }}>Leere Seiten. Der Bleistift ist noch lang.</p>}
         </div>
+        <div className="heft-ohr" />
       </div>
     </div>
   );

@@ -181,5 +181,55 @@ export const PAUSEN_EINSTELLUNGEN = [
   'lautstaerke-gesamt', 'stumm-im-hintergrund', 'lautstaerke-effekte',
   'mausempfindlichkeit', 'blick-y-umkehren', 'rennen-modus', 'blocken-modus',
   'gamepad-totzone-links', 'gamepad-totzone-rechts',
-  'kamerawackeln', 'figurfein',
+  'kamerawackeln', 'figurfein', 'menuewelt',
 ] as const;
+
+// ---- Menü in einem Guss (D573, D574) -------------------------------------------------------------------
+
+/** Reiter des Menüs in ihrer Reihenfolge; Q/E bzw. LB/RB blättern, am Ende geht es vorn weiter. */
+export const MENUE_REITER = ['heft', 'karte', 'beutel', 'system'] as const;
+export type MenueReiter = typeof MENUE_REITER[number];
+
+/** Nachbarreiter: `schritt` +1 = E/RB, −1 = Q/LB. */
+export function naechsterReiter(r: MenueReiter, schritt: 1 | -1): MenueReiter {
+  const n = MENUE_REITER.length;
+  return MENUE_REITER[(MENUE_REITER.indexOf(r) + schritt + n) % n];
+}
+
+export type MenueTaste = 'umschalten' | 'zurueck' | 'bestaetigen' | 'hoch' | 'runter' | 'links' | 'rechts'
+  | 'reiterVor' | 'reiterZurueck' | 'unterVor' | 'unterZurueck';
+
+/**
+ * Was eine Taste im offenen Menü bedeutet (D573). Esc/Start (Aktion `menue`) schliesst — aus einer Seite erst
+ * zurück zur Liste; B/Rücktaste zurück; A bestätigt; Pfeile, WASD und Steuerkreuz wählen; **Q/E und LB/RB** die
+ * Reiter, **Z/C und LT/RT** die Unterreiter (Heft). Enter und Leertaste bleiben beim Browser (gewählter Knopf).
+ * Vor den Belegungsaktionen gefragt, weil im Menü W/S/Q/E keine Spielaktionen sind.
+ */
+export function menueTaste(code: string, key: string, aktionen: readonly string[]): MenueTaste | null {
+  if (key === 'Escape' || aktionen.includes('menue')) return 'umschalten';
+  switch (code) {
+    case 'Pad:B:tippen': case 'Pad:B': case 'Backspace': return 'zurueck';
+    case 'Pad:A': return 'bestaetigen';
+    case 'Pad:Hoch': case 'ArrowUp': case 'KeyW': return 'hoch';
+    case 'Pad:Runter': case 'ArrowDown': case 'KeyS': return 'runter';
+    case 'Pad:Links': case 'ArrowLeft': case 'KeyA': return 'links';
+    case 'Pad:Rechts': case 'ArrowRight': case 'KeyD': return 'rechts';
+    case 'KeyE': case 'Pad:RB': return 'reiterVor';
+    case 'KeyQ': case 'Pad:LB': return 'reiterZurueck';
+    case 'KeyC': case 'Pad:RT': return 'unterVor';
+    case 'KeyZ': case 'Pad:LT': return 'unterZurueck';
+  }
+  return null;
+}
+
+/**
+ * Menüwelt (D573, Zusatz Flo 05.12.2026): Hinter Pause und Menü wird weiter **gezeichnet** — die Kamera fährt
+ * langsam an die Figur —, aber die **Spielzeit steht**. Die Bildschleife der Szene bleibt `frameloop: 'never'`
+ * (D571); `ui/Menuewelt.tsx` schiebt sie je Bild von Hand weiter (`advance`) und gibt dabei nur
+ * `MENUE_SCHRITT` Sekunden Spielzeit (eine Nanosekunde) statt der vergangenen Zeit. Nicht genau null, weil
+ * einige Aufrufer durch die Schrittweite teilen (`figur/inertial.ts`, `spieler/kleiderfall.ts`) — bei null
+ * stünden dort `NaN`, die bleiben. Eine Stunde Menü bei 240 Bildern je Sekunde rückt die Welt um 0,9 ms vor.
+ */
+export const MENUE_SCHRITT = 1e-9;
+/** Zeitstempel für den nächsten Menü-Takt nach `uhr` (Sekunden der Szenenuhr). */
+export const menueTakt = (uhr: number) => uhr + MENUE_SCHRITT;

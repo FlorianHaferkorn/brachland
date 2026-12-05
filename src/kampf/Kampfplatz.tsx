@@ -1165,7 +1165,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     const mk = zeichnung.marke;
     const zk = w.ziel ? w.gegner.find(g => g.id === w.ziel) : undefined;
     // D189: In Vorder-/Seiten-/Gegneransicht und in der Galerie stünde die Marke gross vor der Kamera.
-    mk.visible = !!zk && !kameraZustand.vorn && !GALERIE;
+    // D573: abschaltbar unter System → Anzeigen („Zeichen über dem Ziel“).
+    mk.visible = !!zk && !kameraZustand.vorn && !GALERIE && einstellungen().wert('anzeige-zielmarke') !== false;
     if (zk) {
       mk.position.set(zk.x, zk.y + zk.werte.hoehe + 0.45, zk.z);
       mk.rotation.y += dt * 2.5;
