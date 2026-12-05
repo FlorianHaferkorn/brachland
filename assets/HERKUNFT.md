@@ -317,6 +317,91 @@ mono 48 kHz, Opus 48 kbit/s in Ogg. Zusammen 63 KB. Zuordnung zu Ereignis und Ob
 | `schritt-1.ogg`, `schritt-2.ogg`, `schritt-3.ogg` | Fussaufsatz nach der Rolle | Kenney | dieselbe Seite → `footstep00`, `05`, `06` |
 | `griff-1.ogg`, `griff-2.ogg` | Reinigen-Griff (leise) | Kenney | dieselbe Seite → `cloth4`, `handleSmallLeather` |
 
+## Bodenton (D579)
+
+Alle Dateien unter `public/ton/boden/`, **CC0 1.0** (ADR-0013), geladen am 05.12.2026 von OpenGameArt; Lizenz je Seite
+geprüft (einzige Lizenz „CC0“; bei Corsica_S zusätzlich `readme.txt` im Paket: Freigabe als CC0 durch die Urheberin). Bearbeitung je Datei mit `tools/bodentonbau.py`: Stille vorn weg, Ende nach der
+Hüllkurve (höchstens 0,25–1,2 s), 25 ms Abblende, Spitze auf −1 dBFS, mono 48 kHz, Opus 32 kbit/s in Ogg. Zusammen
+rund 114 KB, 73 Dateien. Zuordnung zu Untergrund und Ereignis: `content/bodenwirkung.json` `ton.baender`.
+**Ausgewählt nach Paketbeschreibung, Hüllkurve und Klangmitte, nicht nach Gehör** — am M1 anhören. Einige Bänder teilen
+eine Quelle mit anderem Schnitt (Holz-Landung = Holz-Schritt tiefer gespielt; Kies-Landung aus Schnee auf Kies).
+
+| Datei | Untergrund, Ereignis | Urheber | Quelle (Seite → Datei im Paket) |
+|---|---|---|---|
+| `gras-schritt-1.ogg` | gras, schritt | Kenney (Kenney Vleugels) | [50 RPG sound effects (RPG Audio)](https://opengameart.org/content/50-rpg-sound-effects) → `footstep00.ogg` |
+| `gras-schritt-2.ogg` | gras, schritt | Kenney (Kenney Vleugels) | [50 RPG sound effects (RPG Audio)](https://opengameart.org/content/50-rpg-sound-effects) → `footstep03.ogg` |
+| `gras-schritt-3.ogg` | gras, schritt | Kenney (Kenney Vleugels) | [50 RPG sound effects (RPG Audio)](https://opengameart.org/content/50-rpg-sound-effects) → `footstep06.ogg` |
+| `gras-rolle-1.ogg` | gras, rolle | Kenney (Kenney Vleugels) | [50 RPG sound effects (RPG Audio)](https://opengameart.org/content/50-rpg-sound-effects) → `footstep04.ogg` |
+| `gras-rolle-2.ogg` | gras, rolle | Kenney (Kenney Vleugels) | [50 RPG sound effects (RPG Audio)](https://opengameart.org/content/50-rpg-sound-effects) → `footstep09.ogg` |
+| `gras-landung-1.ogg` | gras, landung | Kenney (Kenney Vleugels) | [50 RPG sound effects (RPG Audio)](https://opengameart.org/content/50-rpg-sound-effects) → `footstep01.ogg` |
+| `gras-landung-2.ogg` | gras, landung | Kenney (Kenney Vleugels) | [50 RPG sound effects (RPG Audio)](https://opengameart.org/content/50-rpg-sound-effects) → `footstep07.ogg` |
+| `laub-schritt-1.ogg` | laub, schritt | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `leaves01.ogg` |
+| `laub-schritt-2.ogg` | laub, schritt | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `leaves02.ogg` |
+| `laub-schritt-3.ogg` | laub, schritt | qubodup (Iwan Gabovitch) | [20 Rustles of dry leaves](https://opengameart.org/content/20-rustles-dry-leaves) → `rustle09.flac` |
+| `laub-rolle-1.ogg` | laub, rolle | qubodup (Iwan Gabovitch) | [20 Rustles of dry leaves](https://opengameart.org/content/20-rustles-dry-leaves) → `rustle05.flac` |
+| `laub-rolle-2.ogg` | laub, rolle | qubodup (Iwan Gabovitch) | [20 Rustles of dry leaves](https://opengameart.org/content/20-rustles-dry-leaves) → `rustle02.flac` |
+| `laub-landung-1.ogg` | laub, landung | qubodup (Iwan Gabovitch) | [20 Rustles of dry leaves](https://opengameart.org/content/20-rustles-dry-leaves) → `rustle01.flac` |
+| `laub-landung-2.ogg` | laub, landung | qubodup (Iwan Gabovitch) | [20 Rustles of dry leaves](https://opengameart.org/content/20-rustles-dry-leaves) → `rustle08.flac` |
+| `erde-schritt-1.ogg` | erde, schritt | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-SandL1.flac` |
+| `erde-schritt-2.ogg` | erde, schritt | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-SandR1.flac` |
+| `erde-schritt-3.ogg` | erde, schritt | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-SandL2.flac` |
+| `erde-rolle-1.ogg` | erde, rolle | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-SandR2.flac` |
+| `erde-rolle-2.ogg` | erde, rolle | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-SandL3.flac` |
+| `erde-landung-1.ogg` | erde, landung | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-SandR3.flac` |
+| `erde-landung-2.ogg` | erde, landung | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-SandR1.flac` |
+| `schlamm-schritt-1.ogg` | schlamm, schritt | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `mud02.ogg` |
+| `schlamm-schritt-2.ogg` | schlamm, schritt | rubberduck | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) → `mud_06.ogg` |
+| `schlamm-schritt-3.ogg` | schlamm, schritt | rubberduck | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) → `mud_08.ogg` |
+| `schlamm-rolle-1.ogg` | schlamm, rolle | rubberduck | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) → `mud_03.ogg` |
+| `schlamm-rolle-2.ogg` | schlamm, rolle | rubberduck | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) → `mud_07.ogg` |
+| `schlamm-landung-1.ogg` | schlamm, landung | rubberduck | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) → `mud_05.ogg` |
+| `schlamm-landung-2.ogg` | schlamm, landung | rubberduck | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) → `mud_09.ogg` |
+| `kies-schritt-1.ogg` | kies, schritt | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `gravel.ogg` |
+| `kies-schritt-2.ogg` | kies, schritt | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `gravel.ogg ab 0.34 s` |
+| `kies-rolle-1.ogg` | kies, rolle | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `gravel.ogg` |
+| `kies-landung-1.ogg` | kies, landung | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `gravel.ogg ab 0.34 s` |
+| `kies-landung-2.ogg` | kies, landung | Corsica_S (geschnitten von qubodup) | [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) → `Corsica_S-Walking_on_snow_covered_gravel_and_ice_04.flac` |
+| `asphalt-schritt-1.ogg` | asphalt, schritt | HaelDB | [Footsteps Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor) → `step_lth1.ogg` |
+| `asphalt-schritt-2.ogg` | asphalt, schritt | HaelDB | [Footsteps Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor) → `step_lth2.ogg` |
+| `asphalt-schritt-3.ogg` | asphalt, schritt | HaelDB | [Footsteps Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor) → `step_lth4.ogg` |
+| `asphalt-rolle-1.ogg` | asphalt, rolle | HaelDB | [Footsteps Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor) → `step_cloth1.ogg` |
+| `asphalt-rolle-2.ogg` | asphalt, rolle | HaelDB | [Footsteps Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor) → `step_cloth3.ogg` |
+| `asphalt-landung-1.ogg` | asphalt, landung | HaelDB | [Footsteps Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor) → `step_lth33.ogg` |
+| `asphalt-landung-2.ogg` | asphalt, landung | HaelDB | [Footsteps Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor) → `step_lth4.ogg` |
+| `holz-schritt-1.ogg` | holz, schritt | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `wood01.ogg` |
+| `holz-schritt-2.ogg` | holz, schritt | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `wood02.ogg` |
+| `holz-schritt-3.ogg` | holz, schritt | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `wood03.ogg` |
+| `holz-rolle-1.ogg` | holz, rolle | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `wood03.ogg` |
+| `holz-rolle-2.ogg` | holz, rolle | Kenney (Kenney Vleugels) | [50 RPG sound effects (RPG Audio)](https://opengameart.org/content/50-rpg-sound-effects) → `cloth2.ogg` |
+| `holz-landung-1.ogg` | holz, landung | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `wood01.ogg` |
+| `holz-landung-2.ogg` | holz, landung | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `wood02.ogg` |
+| `stein-schritt-1.ogg` | stein, schritt | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-StoneL1.flac` |
+| `stein-schritt-2.ogg` | stein, schritt | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-StoneR2.flac` |
+| `stein-schritt-3.ogg` | stein, schritt | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-StoneL3.flac` |
+| `stein-rolle-1.ogg` | stein, rolle | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-StoneR1.flac` |
+| `stein-rolle-2.ogg` | stein, rolle | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `stone01.ogg` |
+| `stein-landung-1.ogg` | stein, landung | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-StoneR3.flac` |
+| `stein-landung-2.ogg` | stein, landung | Fantozzi | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-StoneL2.flac` |
+| `wasser-flach-schritt-1.ogg` | wasser-flach, schritt | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_09.ogg` |
+| `wasser-flach-schritt-2.ogg` | wasser-flach, schritt | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_10.ogg` |
+| `wasser-flach-schritt-3.ogg` | wasser-flach, schritt | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_06.ogg` |
+| `wasser-flach-rolle-1.ogg` | wasser-flach, rolle | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_14.ogg` |
+| `wasser-flach-rolle-2.ogg` | wasser-flach, rolle | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_06.ogg` |
+| `wasser-flach-landung-1.ogg` | wasser-flach, landung | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_03.ogg` |
+| `wasser-flach-landung-2.ogg` | wasser-flach, landung | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_12.ogg` |
+| `wasser-tief-schritt-1.ogg` | wasser-tief, schritt | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_13.ogg` |
+| `wasser-tief-schritt-2.ogg` | wasser-tief, schritt | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_12.ogg` |
+| `wasser-tief-schritt-3.ogg` | wasser-tief, schritt | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_14.ogg` |
+| `wasser-tief-rolle-1.ogg` | wasser-tief, rolle | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_04.ogg` |
+| `wasser-tief-landung-1.ogg` | wasser-tief, landung | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_01.ogg` |
+| `wasser-tief-landung-2.ogg` | wasser-tief, landung | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) → `splash_04.ogg` |
+| `schnee-schritt-1.ogg` | schnee, schritt | Corsica_S (geschnitten von qubodup) | [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) → `Corsica_S-Walking_on_snow_covered_gravel_04.flac` |
+| `schnee-schritt-2.ogg` | schnee, schritt | Corsica_S (geschnitten von qubodup) | [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) → `Corsica_S-Walking_on_snow_covered_gravel_07.flac` |
+| `schnee-schritt-3.ogg` | schnee, schritt | Corsica_S (geschnitten von qubodup) | [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) → `Corsica_S-Walking_on_snow_covered_gravel_08.flac` |
+| `schnee-rolle-1.ogg` | schnee, rolle | Corsica_S (geschnitten von qubodup) | [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) → `Corsica_S-Walking_on_snow_covered_gravel_02.flac` |
+| `schnee-landung-1.ogg` | schnee, landung | Corsica_S (geschnitten von qubodup) | [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) → `Corsica_S-Walking_on_snow_covered_gravel_09.flac` |
+| `schnee-landung-2.ogg` | schnee, landung | Corsica_S (geschnitten von qubodup) | [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) → `Corsica_S-Walking_on_snow_covered_gravel_05.flac` |
+
 ## Was im Spiel stehen muss
 
 Für CC BY reicht die Nennung in einer mitgelieferten Datei; ein Impressum im

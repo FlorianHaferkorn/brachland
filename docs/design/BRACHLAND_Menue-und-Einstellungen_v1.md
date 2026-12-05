@@ -310,6 +310,7 @@ mitten im Kampf eine Stufe wechseln. Die Automatik sagt in einer Meldung, was si
 | ✦ `schatten` | Aus / Mittel (2048) / Hoch (4096) | nach Stufe | `?schatten=`, `?schattenkarte=`; Messmenü | M |
 | ✦ `vegetationsdichte` | Aus / Normal / Dicht | nach Stufe | `?gras=2\|3`; Messmenü „Gras aus“ | M |
 | ✦ `sichtweite` | Nah (1,0) / Weit (1,6) / Sehr weit (2,0) | nach Stufe | `?weite=` (`main.tsx:197`) | M |
+| `bodenwirkung` | an/aus | an | seit D579 im Speicher, `?bodenwirkung=0`; Schritte, Rolle, Landung und Abbremsen nach Untergrund — Klang je Boden, Staub, Spritzer, Ringe, Laub, Abdrücke (`src/scenes/Bodenwirkung.tsx`, `content/bodenwirkung.json`) | S |
 | `renderpfad` | Automatisch / WebGL / WebGPU (Neustart) | Automatisch | nur Probe (`src/probe/webgpuStauwehr.ts`) | S |
 | `kantenglaettung` | Aus / MSAA / TAA | nach Stufe | `?msaa=`, `?taa=1` | S |
 | `nachbearbeitung` | Aus / Einfach / Voll (Bloom, Lichtschächte, Verdeckung) | nach Stufe | `?bloom=`, `?schacht=`, `?ao=` | S |

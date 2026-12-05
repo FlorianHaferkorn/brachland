@@ -30,8 +30,9 @@ pruefe('Neu (D415): blocken-modus, Totzonen links/rechts', ['blocken-modus', 'ga
 // D427: `?wackeln=` meint genau die Einstellung `kamerawackeln` (0/50/100) — für Messläufe am M1.
 // D457: `?figurfein=0` schaltet die feine Körperbewegung ab (Vergleich am M1, Bewegungsempfindliche).
 // D573: `?menuewelt=0` ist der Rückfall der Menüwelt (das letzte Bild bleibt stehen wie D571).
-pruefe('URL-Schalter nur, wo sie dasselbe meinen (sichtweite → weite, menuewelt, kamerawackeln → wackeln, figurfein)',
-  EINSTELLUNGS_DATEN.einstellungen.filter(e => e.url).map(e => e.id).join() === 'sichtweite,menuewelt,kamerawackeln,figurfein');
+// D579: `?bodenwirkung=0` schaltet Bodenklang und Bodeneffekte ab (Vergleich am M1, schwache Geräte).
+pruefe('URL-Schalter nur, wo sie dasselbe meinen (sichtweite → weite, menuewelt, bodenwirkung, kamerawackeln → wackeln, figurfein)',
+  EINSTELLUNGS_DATEN.einstellungen.filter(e => e.url).map(e => e.id).join() === 'sichtweite,menuewelt,bodenwirkung,kamerawackeln,figurfein');
 
 // ---- Standard, ohne Speicher
 const leer = erzeugeSpeicher();

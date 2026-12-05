@@ -66,6 +66,12 @@
       "standard": true
     },
     {
+      "id": "bodenwirkung", "gruppe": "grafik", "art": "schalter", "prioritaet": "S", "wirkt": "geraet", "url": "bodenwirkung",
+      "name": "Bodenwirkung",
+      "hilfe": "Schritte, Rolle und Landung nach Untergrund: Klang je Boden, Staub, Spritzer, Ringe, Laub, Abdrücke (D579). Aus: still und ohne Effekt — für schwache Geräte und den Vergleich.",
+      "standard": true
+    },
+    {
       "id": "vollbild", "gruppe": "anzeige", "art": "schalter", "prioritaet": "M", "wirkt": "geraet",
       "name": "Vollbild",
       "hilfe": "Der Browser verlangt dafür einen Klick oder Tastendruck; Esc verlässt das Vollbild und öffnet die Pause.",
