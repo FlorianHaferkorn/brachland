@@ -48,6 +48,10 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { MSAA, ABGLEICH_AN, AO_RUHIG, TAA_AN, KUWAHARA_AN, BLATTVERLAUF_AN, AFRAME_AN } from '../world/echt.js';
 import { AO_NORMAL_GLSL } from '../world/aonormale.js';
 import { TAA_MASKE_GLSL } from '../world/taamaske.js';
+import { VOLUMENNEBEL_FRAGMENT } from '../world/volumennebel.js';
+
+/** D560: Kasten des Volumennebels in Weltmetern (Mitte x/z, halbe Kante, Unter- und Oberkante y). */
+export interface NebelKasten { x: number; z: number; halb: number; unten: number; oben: number; farbe: readonly [number, number, number] }
 
 const KONTUR_ADRESSE: boolean | null = (() => {
   if (typeof location === 'undefined') return null;
@@ -295,6 +299,8 @@ const FRAGMENT = /* glsl */`
   uniform float uAO;
   uniform sampler2D tBloom;
   uniform sampler2D tSchacht;
+  uniform sampler2D tNebel;
+  uniform vec3 uNebel;
   uniform float uBloom;
   uniform vec3 uSchacht;
   uniform float uAbgleich;
@@ -401,6 +407,11 @@ const FRAGMENT = /* glsl */`
     vec3 rgb = farbe.rgb * ao * (1.0 - uStaerke * kante);
     if (uBloom > 0.0) rgb += texture2D(tBloom, vUv).rgb * uBloom;
     rgb += texture2D(tSchacht, vUv).r * uSchacht;
+    // D560: Sonnenlicht, das der Dunst zur Kamera streut (halbe Auflösung, linear hochgezogen)
+    vec4 dunst = texture2D(tNebel, vUv);
+    // D561: Zusatzdichte dämpft auch; ohne Nebel ist tNebel ungebunden (liest Alpha 1), daher an uNebel gekoppelt
+    float dunstAn = step(1e-6, uNebel.r + uNebel.g + uNebel.b);
+    rgb = rgb * (1.0 - dunst.a * dunstAn) + dunst.rgb * uNebel;
     if (uAbgleich > 0.0) rgb = abgleich(rgb);
     // Überschreitet die Farbentwicklung das Half-Float-Format, bleibt das Licht weiß/hell.
     gl_FragColor = vec4(min(rgb, vec3(65504.0)), 1.0);
@@ -572,13 +583,15 @@ export function meldeGruenVorlauf(szene: THREE.Scene, name: string, teil: THREE.
 }
 
 export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius = 8,
-  bloom = 0, schacht = 0, sonne, sonnenFarbe = '#ffffff' }: {
+  bloom = 0, schacht = 0, sonne, sonnenFarbe = '#ffffff', nebel }: {
   an: boolean; felsAtmosphaere?: boolean; staerke?: number; schwelle?: number;
   /** Verdeckungsstaerke als Exponent; 0 = aus. */
   ao?: number; aoRadius?: number;
   /** D210: Bloom-Staerke (0 = aus) und Lichtschaechte (0 = aus); `sonne` ist die Richtung zur Sonne. */
   bloom?: number; schacht?: number;
   sonne?: readonly [number, number, number]; sonnenFarbe?: THREE.ColorRepresentation;
+  /** D560: Volumennebel mit Lichtbahnen; ohne Kasten aus. */
+  nebel?: NebelKasten | null;
 }) {
   const { gl, scene, camera, size } = useThree();
   const dpr = gl.getPixelRatio();
@@ -586,7 +599,8 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
   bloom = BLOOM_ADRESSE ?? bloom;
   schacht = sonne ? (SCHACHT_ADRESSE ?? schacht) : 0;
   const hellAn = bloom > 0 || schacht > 0;
-  const passAn = an || aoAn || hellAn;
+  const nebelAn = !!nebel;
+  const passAn = an || aoAn || hellAn || nebelAn;
 
   // HUD-Aktualisierungen können ein neues Größenobjekt mit denselben Maßen liefern.
   // Nur eine Änderung der Pixelmaße macht die Verlaufsbilder ungültig.
@@ -603,13 +617,14 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     const voll = () => new THREE.WebGLRenderTarget(b, h, { type: THREE.HalfFloatType, depthBuffer: false });
     return {
       rt, aoZiel, hell: viertel(), weich: viertel(), schacht: viertel(),
+      nebel: new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 2)), Math.max(1, Math.round(h / 2)), { depthBuffer: false, type: THREE.HalfFloatType }),
       // D268: TAA — Komposition und zwei Verlaufsbilder (Ping-Pong); sonst gar nicht angelegt.
       komp: TAA_AN ? voll() : null, verlauf: TAA_AN ? [voll(), voll()] as const : null,
     };
   }, [b, h]);
   useEffect(() => () => {
     ziel.rt.depthTexture?.dispose(); ziel.rt.dispose(); ziel.aoZiel.dispose();
-    ziel.hell.dispose(); ziel.weich.dispose(); ziel.schacht.dispose();
+    ziel.hell.dispose(); ziel.weich.dispose(); ziel.schacht.dispose(); ziel.nebel.dispose();
     ziel.komp?.dispose(); ziel.verlauf?.forEach(v => v.dispose());
   }, [ziel]);
   // Zustand der Zeitauflösung; neues Ziel (Grössenwechsel) = neuer Zustand = erstes Bild ohne Verlauf.
@@ -630,7 +645,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
         uTexel: { value: new THREE.Vector2() }, uTexelAO: { value: new THREE.Vector2() },
         uNah: { value: 0.2 }, uFern: { value: 1000 },
         uStaerke: { value: an ? staerke : 0 }, uFernWeich: { value: felsAtmosphaere ? 1 : 0 }, uSchwelle: { value: schwelle }, uAO: { value: ao },
-        tBloom: { value: null }, tSchacht: { value: null },
+        tBloom: { value: null }, tSchacht: { value: null }, tNebel: { value: null }, uNebel: { value: new THREE.Color(0, 0, 0) },
         uBloom: { value: 0 }, uSchacht: { value: new THREE.Color(0, 0, 0) },
         uAbgleich: { value: ABGLEICH_AN ? 1 : 0 }, uRuhig: { value: AO_RUHIG ? 1 : 0 },
         uKuwahara: { value: KUWAHARA_AN ? Math.max(1, dpr) : 0 }, uAFrame: { value: 0 },
@@ -663,6 +678,17 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     const schachtMaterial = new THREE.ShaderMaterial({
       vertexShader: SCHEITEL, fragmentShader: SCHACHT_FRAGMENT,
       uniforms: { tHell: { value: null }, uSonneUv: { value: new THREE.Vector2(0.5, 0.5) } },
+      depthTest: false, depthWrite: false,
+    });
+    const nebelMaterial = new THREE.ShaderMaterial({
+      vertexShader: SCHEITEL, fragmentShader: VOLUMENNEBEL_FRAGMENT.replace('__TIEFE__', TIEFE_GLSL),
+      uniforms: {
+        tTiefe: { value: null }, uNah: { value: 0.2 }, uFern: { value: 1000 },
+        uTanHalb: { value: new THREE.Vector2(1, 1) }, uKameraWelt: { value: new THREE.Matrix4() },
+        tSchatten: { value: null }, uSchattenMatrix: { value: new THREE.Matrix4() }, uSchattenAn: { value: 0 },
+        uZurSonne: { value: new THREE.Vector3(0, 1, 0) }, uKasten: { value: new THREE.Vector3() },
+        uHoehe: { value: new THREE.Vector2() }, uFrame: { value: 0 },
+      },
       depthTest: false, depthWrite: false,
     });
     const weichMaterial = new THREE.ShaderMaterial({
@@ -729,19 +755,19 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       vertexShader: SCHEITEL, fragmentShader: TAA_AUSGABE.replace('__AUSGABETON__', ausgabeton), uniforms: { tQuelle: { value: null } },
       depthTest: false, depthWrite: false,
     }) : null;
-    return { dreieck, material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, bild, aoBild,
-      hellBild: vollbild(hellMaterial), schachtBild: vollbild(schachtMaterial), weichBild: vollbild(weichMaterial), kam,
+    return { dreieck, material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, nebelMaterial, bild, aoBild,
+      hellBild: vollbild(hellMaterial), nebelBild: vollbild(nebelMaterial), schachtBild: vollbild(schachtMaterial), weichBild: vollbild(weichMaterial), kam,
       taaMaterial, ausgabeMaterial,
       taaBild: taaMaterial ? vollbild(taaMaterial) : null, ausgabeBild: ausgabeMaterial ? vollbild(ausgabeMaterial) : null };
   }, [an, felsAtmosphaere, staerke, schwelle, ao, aoRadius, dpr]);
   useEffect(() => () => {
     quad.dreieck.dispose();
     quad.material.dispose(); quad.aoMaterial.dispose();
-    quad.hellMaterial.dispose(); quad.schachtMaterial.dispose(); quad.weichMaterial.dispose();
+    quad.hellMaterial.dispose(); quad.schachtMaterial.dispose(); quad.weichMaterial.dispose(); quad.nebelMaterial.dispose();
     quad.taaMaterial?.dispose(); quad.ausgabeMaterial?.dispose();
   }, [quad]);
   const sonnenFarbeLinear = useMemo(() => new THREE.Color(sonnenFarbe), [sonnenFarbe]);
-  const hilf = useMemo(() => ({ v: new THREE.Vector3(), vor: new THREE.Vector3() }), []);
+  const hilf = useMemo(() => ({ v: new THREE.Vector3(), vor: new THREE.Vector3(), licht: null as THREE.DirectionalLight | null, nebelBild: 0, farbe: new THREE.Color() }), []);
 
   // Nach dem Geländeaufbau auch die seitlichen Startansichten einmal mit dem echten
   // Licht und dem Farbraum des Hauptpasses zeichnen. Ein Pixel genügt für Programme,
@@ -863,8 +889,36 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
         gl.setRenderTarget(ziel.hell); gl.render(quad.weichBild, quad.kam);
       }
     }
+    // D560: Volumennebel — Strahl je Pixel (halbe Auflösung) mit der Schattenkarte der Sonne
+    let nebelFarbe: THREE.Color | null = null;
+    if (nebel) {
+      if (!hilf.licht || !hilf.licht.parent) {
+        hilf.licht = null;
+        scene.traverse(o => { if (!hilf.licht && o instanceof THREE.DirectionalLight && o.castShadow) hilf.licht = o; });
+      }
+      const licht = hilf.licht, un = quad.nebelMaterial.uniforms;
+      if (licht) {
+        const karte = licht.shadow.map?.depthTexture ?? null;
+        un.tSchatten.value = karte; un.uSchattenAn.value = karte && karte.compareFunction ? 1 : 0;
+        un.uSchattenMatrix.value.copy(licht.shadow.matrix);
+        un.uZurSonne.value.copy(licht.position).sub(licht.target.position).normalize();
+        nebelFarbe = quad.material.uniforms.uNebel.value.copy(licht.color).multiplyScalar(licht.intensity)
+          .multiply(hilf.farbe.setRGB(nebel.farbe[0], nebel.farbe[1], nebel.farbe[2]));
+        un.tTiefe.value = ziel.rt.depthTexture; un.uNah.value = k.near; un.uFern.value = k.far;
+        const th = Math.tan(k.fov * Math.PI / 360);
+        un.uTanHalb.value.set(th * k.aspect, th);
+        un.uKameraWelt.value.copy(k.matrixWorld);
+        un.uKasten.value.set(nebel.x, nebel.z, nebel.halb);
+        un.uHoehe.value.set(nebel.unten, nebel.oben);
+        un.uFrame.value = taaAn ? taa.bild % 64 : (hilf.nebelBild++ % 64);
+        gl.setRenderTarget(ziel.nebel);
+        gl.render(quad.nebelBild, quad.kam);
+      }
+    }
     gl.setRenderTarget(taaAn ? ziel.komp : null);
     const u = quad.material.uniforms;
+    u.tNebel.value = nebelFarbe ? ziel.nebel.texture : null;
+    if (!nebelFarbe) u.uNebel.value.setRGB(0, 0, 0);
     u.tBloom.value = bloom > 0 ? ziel.hell.texture : null;
     u.uBloom.value = bloom;
     const schachtWert = schacht * schachtSichtbar;

@@ -2613,3 +2613,36 @@ Am Waldboden bei (363,9, −381,0) blieb die Bildhelligkeit fast gleich (34,0 vo
 | Stauwehr-Hang (drei Läufe) | 35 / 35 / 34 B/s | 32 / 34 / 34 B/s | etwa +1 ms, im Rauschen |
 
 Die erste Fassung mit 6–16 Lagen bis 13 m kostete am Waldboden +1,8 ms. Am Stauwehr, wo das 50-FPS-Ziel ohnehin offen ist (D542), lief sie unter 30 B/s. Die Werte oben gelten für die verkleinerte Fassung. `D558` bleibt frei: Unter `.cache/bilder/D558/vorher/` liegt ein angefangener, nicht eingetragener Messlauf von Codex am Moorweg.
+
+## D560 — Volumennebel über der Felsmulde
+
+Flo hat am 05.12.2026 den Volumennebel freigegeben („ja mach den Nebel“), nach einem Beitrag zu Volumennebel in Blender. Das Zielbild der Felsmulde (`tools/stilframes.py`, Runde 4) hat über der Terrasse den Hofdunst als echtes Volumen: einen Kasten von 100 m, Dichte 0,0009/m an der Unterkante 8 m unter der Terrasse, nach oben mit exp(−h/12 m) abnehmend, Farbe (1,0; 0,88; 0,70) und Vorwärtsstreuung g = 0,5. Das Spiel hatte bisher nur Höhennebel in den Materialien und radial verwischte Lichtschächte (D210). Keines von beiden weiß, wo im Raum Schatten liegt.
+
+`src/world/volumennebel.ts` rechnet je Pixel in halber Auflösung einen Strahl von der Kamera bis zur Oberfläche, höchstens 90 m und nur im Kasten. Er hat 24 Proben mit je Bild verschobenem Startpunkt, die TAA mittelt das Rauschen weg. Die Dichte folgt derselben Formel wie im Render. Die Sichtbarkeit der Sonne kommt aus der Schattenkarte der Spielsonne, und die Henyey-Greenstein-Phase verwendet g aus dem Render. Gerechnet wird nur die Einfachstreuung des Sonnenlichts. Den Himmelsanteil und die Abschwächung trägt weiter der Materialnebel. Im Render ist `volume_bounces = 0`, Mehrfachstreuung fehlt also hier wie dort. Der Pass hängt in `scenes/Kontur.tsx`, der Kasten wird in `RegionsSzene.tsx` aus der Spielterrasse gesetzt. Schalter `?volnebel=0` zeigt den Stand davor.
+
+Die Spielsonne steht wie im Render bei Azimut 194° und 24,5° Höhe. Aus der Abnahmekamera fällt sie seitlich ein. Dort streut der dünne Dunst wenig zurück, die Bildhelligkeit steigt von 72,6 auf 73,4 (0–255), am meisten im Bogen und in der Ferne rechts. Gegen die Sonne (Kamera `-811,455.01,597.8 → -816,457.5,620`, fov 55) steigt sie von 70,5 auf 73,9. Hinter dem Baum stehen dort Lichtbahnen zwischen den Stammschatten. Bilder unter `.cache/bilder/D560/` (`fels-vergleich.jpg`, `gegenlicht-vergleich.jpg`, verstärkte Differenz `gegenlicht-diff.jpg`), Gangvideo `gang-vergleich.mp4` (links vorher, rechts nachher, unbeschriftet). Ob die Bahnen in Bewegung ruhig stehen, ist nicht beurteilt.
+
+| M1, 1440 × 900, ungedeckelt, Median 10 s, Abnahmekamera | ohne | mit |
+| --- | ---: | ---: |
+| Lauf 1 | 93 B/s | 92 B/s |
+| Lauf 2 | 97 B/s | 93 B/s |
+
+Der Nebel kostet etwa 0,3 ms. Die Gangmessung (`MESS_GANG=1`) brach ab, weil am Felsmulden-Start keine eindeutige Spielfigur gefunden wurde. Die HUD-Werte in den beiden Gangfilmen (45 bzw. 50 B/s, Einzelablesung mit Videoaufnahme) sind keine Messung.
+
+## D561 — Dichterer Dunst über der Felsmulde
+
+Flo hat am 05.12.2026 nach D560 „dunst dichter“ entschieden. Mit der Dichte des Zielbilds war der Dunst im Spiel kaum zu sehen. Das Spiel rechnet ihn jetzt 4× so dicht (`DUNST_SPIEL.faktor` in `src/world/volumennebel.ts`). Das ist eine benannte Abweichung vom Render (D398). Physikalisch bleibt es Dunst: 0,0009/m entspricht etwa 4,3 km Normsicht, 0,0036/m etwa 1,1 km, Nebel beginnt unter 1 km. Weil die Abschwächung bisher allein der Materialnebel trug, dämpft der Volumenpass jetzt den Anteil, den die Zusatzdichte schluckt (Transmission hoch (Faktor−1)/Faktor), selbst. Sonst würde mehr Dichte das Bild nur aufhellen. `?dunst=<faktor>` stellt den Faktor zum Vergleich um, `?dunst=1` zeigt die Zielbild-Dichte wie in D560.
+
+| Mittlere Helligkeit (0–255), 1440 × 900 | ×1 (D560) | ×4 (D561) | ×7 (Probe) |
+| --- | ---: | ---: | ---: |
+| Abnahmekamera (Sonne seitlich) | 79,6 | 80,7 | 81,8 |
+| Gegenlicht (`-811,455.01,597.8 → -816,457.5,620`, fov 55) | 79,3 | 88,1 | 95,6 |
+
+Aus der Abnahmekamera ändert auch ×7 wenig: Die Sonne fällt seitlich ein, und die Vorwärtsstreuung (g = 0,5) wirft das Licht vor allem in Sonnenrichtung. Sichtbar wird der Bogenhintergrund etwas dunstiger. Im Gegenlicht stehen bei ×4 deutliche Bahnen zwischen den Stammschatten, bei ×7 wäscht der Dunst den Hang hinter dem Baum aus. Bilder beschriftet unter `.cache/bilder/D561/` (`fels-vergleich.jpg`, `gegen-vergleich.jpg`, je ×1/×4/×7 bei gleicher Kamera). Das Messbild-Werkzeug hat die Ladezeit nicht vereinheitlicht, gemessen wurde nach 11–15 s.
+
+| M1, 1440 × 900, ungedeckelt, Gegenlicht | ohne Volumennebel | ×1 | ×4 |
+| --- | ---: | ---: | ---: |
+| Median 10 s | 130 B/s | 125 B/s | 123 B/s |
+
+Der Faktor kostet nichts Messbares, der Pass selbst etwa 0,3 ms wie in D560. Ob die Bahnen beim Gehen ruhig stehen, ist nicht beurteilt.
+

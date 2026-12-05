@@ -168,6 +168,10 @@ export const HOF_AN = an('scanhof') || HOF_GRUEN_AN;
 export const AFRAME_AN = an('aframe');
 /** D446: Look-Durchgang Felsmulde nach dem Messbild D445 — Rahmenkronen (`scenes/Rahmenkronen.tsx`); mit `?stimmung=zielbildfels`. */
 export const LOOK_FELS_AN = an('lookfels');
+/** D560: Volumennebel mit Lichtbahnen über der Felsmulde (`volumennebel.ts`); `volnebel=0` zeigt den Stand davor. */
+export const VOLUMENNEBEL_AN = suche.get('volnebel') !== '0';
+/** D561: Dichtefaktor des Spiel-Dunsts gegenüber dem Zielbild (Vorgabe in `volumennebel.ts`); `dunst=1` zeigt Zielbild-Dichte. */
+export const DUNST_FAKTOR_URL = Number(suche.get('dunst')) > 0 ? Number(suche.get('dunst')) : null;
 /** D481: gestaffelte Geländewechsel und Vorbereitung für den Gang aus der Felsmulde. */
 export const FELS_BILDTAKT_AN = LOOK_FELS_AN && suche.get('felstakt') !== '0';
 /** Gemeinsame Arbeit für ortsfeste Pflanzen und ihre Sichtprüfung auf begehbaren Ortsrouten. */
