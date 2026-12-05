@@ -8,9 +8,11 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { MELDUNG_KONTEXT, PAUSEN_EINSTELLUNGEN, START, eingabeGilt, fortsetzbar, gesichertText, naechste,
+         MENUE_REITER, MENUE_SCHRITT, menueTaste, menueTakt, naechsterReiter,
          pausenTaste, pausenbildschirmOffen, simulationLaeuft, sollSichern, tageszeitName, tageszeitWeiter,
          tonStumm, type Ereignis, type PhasenZustand } from '../src/spiel/spielphase.js';
 import { tastenName } from '../src/spieler/eingabe.js';
+import { ANZEIGE_EINSTELLUNGEN } from '../src/spiel/anzeigen.js';
 import EINSTELLUNGEN from '../content/einstellungen.json';
 import BELEGUNG from '../content/belegung.json';
 
@@ -116,10 +118,43 @@ const lies = (ordner: string) => {
   }
 };
 lies(new URL('../src', import.meta.url).pathname);
-const fehlt = [...gelesen].filter(id => datenIds.has(id) && !(PAUSEN_EINSTELLUNGEN as readonly string[]).includes(id));
+// D573: Im Menü erreichbar heisst System → Einstellungen (`PAUSEN_EINSTELLUNGEN`) oder System → Anzeigen
+// (`ANZEIGE_EINSTELLUNGEN`, eigener Test `anzeigen.test.ts`).
+const imMenueErreichbar = new Set<string>([...PAUSEN_EINSTELLUNGEN, ...ANZEIGE_EINSTELLUNGEN]);
+const fehlt = [...gelesen].filter(id => datenIds.has(id) && !imMenueErreichbar.has(id));
 const ohneLeser = PAUSEN_EINSTELLUNGEN.filter(id => !gelesen.has(id));
-pruefe('Jede im Code gelesene Einstellung ist in der Pause erreichbar', fehlt.length === 0, fehlt.join(' '));
+pruefe('Jede im Code gelesene Einstellung ist im Menü erreichbar', fehlt.length === 0, fehlt.join(' '));
 pruefe('Keine Einstellung in der Pause ohne Leser im Code', ohneLeser.length === 0, ohneLeser.join(' '));
+
+console.log('\nMenü in einem Guss und Menüwelt (D573)\n');
+
+pruefe('Reiter Heft · Karte · Beutel · System', MENUE_REITER.join(' ') === 'heft karte beutel system');
+pruefe('E/RB blättert vor, am Ende wieder vorn', naechsterReiter('beutel', 1) === 'system' && naechsterReiter('system', 1) === 'heft');
+pruefe('Q/LB blättert zurück, vorn wieder hinten', naechsterReiter('heft', -1) === 'system' && naechsterReiter('karte', -1) === 'heft');
+pruefe('Q/E und LB/RB: Reiter', menueTaste('KeyQ', 'q', []) === 'reiterZurueck' && menueTaste('KeyE', 'e', []) === 'reiterVor'
+  && menueTaste('Pad:LB', '', []) === 'reiterZurueck' && menueTaste('Pad:RB', '', []) === 'reiterVor');
+pruefe('Z/C und LT/RT: Unterreiter', menueTaste('KeyZ', 'z', []) === 'unterZurueck' && menueTaste('KeyC', 'c', []) === 'unterVor'
+  && menueTaste('Pad:LT', '', []) === 'unterZurueck' && menueTaste('Pad:RT', '', []) === 'unterVor');
+pruefe('Esc und Start schliessen, B zurück, A bestätigt', menueTaste('Escape', 'Escape', menueTasten('Escape')) === 'umschalten'
+  && menueTaste('Pad:Start', '', menueTasten('Pad:Start')) === 'umschalten' && menueTaste('Pad:B:tippen', '', []) === 'zurueck'
+  && menueTaste('Pad:A', '', []) === 'bestaetigen');
+pruefe('Pfeile, WASD, Steuerkreuz in alle vier Richtungen', menueTaste('ArrowLeft', '', []) === 'links' && menueTaste('KeyD', 'd', []) === 'rechts'
+  && menueTaste('Pad:Hoch', '', []) === 'hoch' && menueTaste('KeyS', 's', []) === 'runter');
+// Q/E/C sind im Spiel Aktionen (Belegung); im Menü gelten sie als Reiter — die Menütaste fragt die Lage zuerst.
+pruefe('Spieltaste Q ist im Menü ein Reiter, nicht ihre Aktion', menueTaste('KeyQ', 'q', menueTasten('KeyQ')) === 'reiterZurueck');
+pruefe('Angriffstaste tut im Menü nichts, Enter bleibt beim Browser', menueTaste('KeyJ', 'j', menueTasten('KeyJ')) === null && menueTaste('Enter', 'Enter', []) === null);
+
+// Spielzeit steht hinter dem Menü: Jedes gezeichnete Bild bekommt `MENUE_SCHRITT` Sekunden.
+let uhr = 812.5;
+const bilder = 60 * 60 * 240; // eine Stunde Menü bei 240 Bildern je Sekunde
+for (let i = 0; i < bilder; i++) uhr = menueTakt(uhr);
+pruefe('Menüwelt: eine Stunde Menü bei 240 B/s rückt die Spielzeit < 1 ms vor', uhr - 812.5 < 1e-3 && uhr - 812.5 > 0, `${((uhr - 812.5) * 1000).toFixed(3)} ms`);
+pruefe('Menüwelt: Schritt nie null (Teiler in Figur und Kleidung)', MENUE_SCHRITT > 0 && menueTakt(0) > 0);
+pruefe('Menüwelt: Simulation, Tageslauf und Eingabe stehen trotzdem', !simulationLaeuft(pause) && !eingabeGilt(pause)
+  && tageszeitWeiter(0.4, 2, TAG, simulationLaeuft(pause)) === 0.4 && tageszeitWeiter(0.4, 2, TAG, simulationLaeuft(menue)) === 0.4);
+pruefe('Menüwelt: Rückfallschalter `menuewelt` in den Daten, mit Adresse, im Menü', datenIds.has('menuewelt')
+  && EINSTELLUNGEN.einstellungen.find((e: { id: string }) => e.id === 'menuewelt')?.url === 'menuewelt'
+  && (PAUSEN_EINSTELLUNGEN as readonly string[]).includes('menuewelt'));
 
 console.log(`\n${bestanden} bestanden, ${fehlgeschlagen} fehlgeschlagen`);
 if (fehlgeschlagen > 0) process.exit(1);
