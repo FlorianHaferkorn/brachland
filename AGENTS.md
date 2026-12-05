@@ -39,6 +39,8 @@ ist veraltet. Bestehende Gate-Befunde nicht durch angehobene Budgets verdecken.
   (in `make check` und CI) lässt doppelte IDs nicht durch.
 - **Vorher/Nachher-Bilder** zu jeder sichtbaren Änderung an Flo (seit 21.11.2026): gleiche Kamera und
   Ladezeit, beschriftet, unter `.cache/bilder/<Dxxx>/`.
+- **Alles muss zur Story und zum Setting passen** (D578): jedes Ding erklärt sich aus der Welt (Story-Bibel v2,
+  Inntal Jahrzehnte nach dem Kollaps) — Herkunft, Hersteller, Gebrauch, Reparatur; Lücken als Frage ins Ledger.
 - **Physik muss stimmen** (D398): Abweichungen zugunsten des Spiels benennen und begründen, nie still. Getestete
   Kampfwerte (Fenster, Schaden, Tempo) ändern sich nur mit Bot-Messung (`tools/kampfbot.ts`) und ausdrücklich benannt;
   nie einen Test abschwächen, um grün zu werden.
