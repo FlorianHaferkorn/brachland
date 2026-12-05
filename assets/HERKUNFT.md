@@ -5,6 +5,10 @@ owns: []
 
 # Herkunft der Fremdmodelle
 
+## Das Heft (D572)
+
+Papier und Rahmen des Hefts im Menü (`src/ui/HeftBuch.tsx`). `public/material/heft-papier.webp` ist [Paper 003](https://ambientcg.com/view?id=Paper003) von ambientCG (CC0), als Graustufe auf 512 px verkleinert, Kontrast gestreckt und in einen hellen Bereich gelegt, damit der Knitter trägt und die Schrift lesbar bleibt; die Farbe kommt im Spiel aus der Palette (Multiplikation). `public/material/heft-blech.webp` ist [Metal Plates 013](https://ambientcg.com/view?id=MetalPlates013) von ambientCG (CC0), auf 384 px verkleinert — das rostige Blech des Rahmens, im Spiel mit einem dunklen Ton multipliziert. Nieten, Wasserränder, Eselsohr und Linierung sind gemalt (CSS-Verläufe), kein Bild. Schriften lokal, kein CDN: EB Garamond aus `public/schrift/` (D571, siehe dort) und `public/schrift/caveat-latin-500-normal.woff2` — Caveat (Impallari Type), SIL Open Font License 1.1, Lateinisch-Teilmenge aus `@fontsource/caveat` 5.2.5, Lizenztext `public/schrift/OFL-caveat.txt`.
+
 ## Pausenbildschirm: Leder, Papier, Schrift (D571)
 
 | Datei unter `public/` | Rolle | Urheber | Lizenz | Quelle |
@@ -14,6 +18,8 @@ owns: []
 | `schrift/eb-garamond-latin-400-normal.woff2`, `schrift/eb-garamond-latin-500-normal.woff2`, `schrift/eb-garamond-latin-400-italic.woff2` | Schrift des Pausenbildschirms, lateinischer Teilsatz | Georg Duffner, Octavio Pardo (EB Garamond) | SIL OFL 1.1 | npm-Paket `@fontsource/eb-garamond` 5.2.5, unverändert; Lizenztext daneben in `schrift/OFL-eb-garamond.txt`. |
 
 
+
+## Œntaler Nagelfluh und Gletscherschliff (D544)
 
 `public/material/biberstein-farbe.webp` und `biberstein-normal.webp` verwenden ausschließlich einen unbeschrifteten Felsstreifen aus dem Ortsfoto von Edelmauswaldgeist (CC0). `tools/nagelfluh.py` entfernt großflächige Lichtunterschiede und schätzt aus lokalen Helligkeitsunterschieden die Oberflächenneigung. Die Ortslage ist belegt. Grundriss und lichte Höhe der spielbaren Kammer sind modelliert. Die flachen, abgerundeten Felsrücken folgen den Fotos des Gletscherschliffs bei Fischbach. [Originalfoto und Lizenz](https://commons.wikimedia.org/wiki/File:Biberklause_Brannenburg_2.jpg) · [Gemeinde Brannenburg](https://www.brannenburg.de/orte/kirchen/wallfahrtskirche-st-magdalena/) · [Bayerisches Landesamt für Umwelt, Gletscherschliff bei Fischbach](https://www.lfu.bayern.de/geologie/bayerns_schoenste_geotope/2/index.htm)
 
@@ -127,6 +133,8 @@ und der ist auf beiden Rechnern nicht lauffähig (G-119).
 
 | Datei | Rolle | Autor | Lizenz | Quelle |
 |---|---|---|---|---|
+| `material/heft-papier.webp`, `material/heft-blech.webp` | Papier und Blechrahmen des Hefts | ambientCG (Paper 003, Metal Plates 013), Bearbeitung BRACHLAND | CC0 | [ambientCG](https://ambientcg.com/view?id=Paper003) |
+| `schrift/caveat-latin-500-normal.woff2` | Handschrift im Heft (Namen, Überschriften) | Impallari Type | OFL 1.1 | [Fontsource Caveat](https://fontsource.org/fonts/caveat) |
 | `material/biberstein-farbe.webp`, `material/biberstein-normal.webp` | Gestein der Biberklause, Farbe und geschätzte Normale | Edelmauswaldgeist, Bearbeitung BRACHLAND | CC0 | [Biberklause Brannenburg 2](https://commons.wikimedia.org/wiki/File:Biberklause_Brannenburg_2.jpg), Ortsfoto der Nagelfluh |
 | `spuerfuchs.glb` | Spürfuchs | Quaternius | CC0 | poly.pizza, Animated Animal Pack |
 | `k7-wolf.glb` | K7-Wolf | Quaternius | CC0 | poly.pizza, Animated Animal Pack |

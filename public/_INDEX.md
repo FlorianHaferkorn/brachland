@@ -14,8 +14,10 @@ shelf-life-days: 90
 | Pfad | Inhalt |
 |---|---|
 | `material/biberstein-farbe.webp`, `material/biberstein-normal.webp` | Nagelfluh der Biberklause, zwei 512-Pixel-Karten aus einem CC0-Foto. |
+| `material/heft-papier.webp`, `material/heft-blech.webp` | D572: Papier (512 px, Graustufe, Knitter) und rostiges Blech des Rahmens (384 px) im Heft des Menüs, ambientCG CC0, zusammen 22 KB. [Herkunft](../assets/HERKUNFT.md#das-heft-d572). |
 | `material/pause-leder-farbe.webp`, `material/pause-papier-farbe.webp` | D571: Lederdeckel und Blatt des Pausenbildschirms, je 512² aus ambientCG-CC0 (Leather 030, Paper 003), zusammen 19 KB. [Herkunft](../assets/HERKUNFT.md#pausenbildschirm-leder-papier-schrift-d571). |
 | `schrift/eb-garamond-latin-400-normal.woff2`, `schrift/eb-garamond-latin-500-normal.woff2`, `schrift/eb-garamond-latin-400-italic.woff2`, `schrift/OFL-eb-garamond.txt` | D571: EB Garamond (SIL OFL 1.1), lateinischer Teilsatz, lokal statt CDN; Lizenztext daneben. Im Precache (`woff2` in `vite.config.ts`). [Herkunft](../assets/HERKUNFT.md#pausenbildschirm-leder-papier-schrift-d571). |
+| `schrift/caveat-latin-500-normal.woff2`, `schrift/OFL-caveat.txt` | D572: Caveat (SIL OFL 1.1, Lateinisch, 51 KB), die Handschrift im Heft — nur Namen und Überschriften. [Herkunft](../assets/HERKUNFT.md#das-heft-d572). |
 | `material/strauchzweige.webp` | Eigene Zweige mit Blattspreiten und Rippen für drei heimische Laubstraucharten, mit Deckung je Mipstufe. [Herkunft](../assets/HERKUNFT.md#regionale-laubsträucher-d543). |
 | `vergleich/triposr-fels-d250.glb` | Experiment D250: TripoSR-Fels aus eigenem Render des CC0-Scans `findling_scan_e`; 31.948 Dreiecke, Herkunft und Erzeugung in `../assets/HERKUNFT.md`. Nur per `?felsprobe=ki` geladen. |
 | `world/oental.json` | Weltdaten für Œntal. Höhenraster, Biome und OSM-Geometrie. D333 erhält am Weg die OSM-ID und vorhandene Angaben zu Name, Oberfläche, Breite und Beleuchtung. Erzeugt mit `npm run world oental 96`. |

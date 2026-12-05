@@ -1,5 +1,19 @@
 [
  {
+  "datei": "material/heft-papier.webp, material/heft-blech.webp",
+  "rolle": "Papier und Blechrahmen des Hefts",
+  "autor": "ambientCG (Paper 003, Metal Plates 013), Bearbeitung BRACHLAND",
+  "lizenz": "CC0",
+  "quelle": "[ambientCG](https://ambientcg.com/view?id=Paper003)"
+ },
+ {
+  "datei": "schrift/caveat-latin-500-normal.woff2",
+  "rolle": "Handschrift im Heft (Namen, Überschriften)",
+  "autor": "Impallari Type",
+  "lizenz": "OFL 1.1",
+  "quelle": "[Fontsource Caveat](https://fontsource.org/fonts/caveat)"
+ },
+ {
   "datei": "material/biberstein-farbe.webp, material/biberstein-normal.webp",
   "rolle": "Gestein der Biberklause, Farbe und geschätzte Normale",
   "autor": "Edelmauswaldgeist, Bearbeitung BRACHLAND",

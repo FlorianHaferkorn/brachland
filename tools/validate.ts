@@ -1,9 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
+import { pruefeLinien } from '../src/spiel/figurenlinien.js';
+import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Figurenlinie, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -80,6 +82,8 @@ console.log('\nRegionen:');
 const regionen = pruefe<any>('content/regions', Region);
 console.log('\nWanderfiguren:');
 const wanderfiguren = pruefe<any>('content/wanderfiguren', Wanderfigur);
+console.log('\nFigurenlinien:');
+const figurenlinien = pruefe<any>('content/figurenlinien', Figurenlinie);
 console.log('\nWaffen:');
 const waffen = pruefe<any>('content/waffen', WaffenDaten);
 {
@@ -825,6 +829,39 @@ console.log(auftragsfehler === 0
   ? `  ✓ ${auftraege.length} Aufträge und ${orte.length} Orte hängen zusammen (${zufluchten} Zufluchten)`
   : `  ${auftragsfehler} Fehler in Aufträgen und Orten`);
 fehler += auftragsfehler;
+
+// D572: Figurenlinien — Verweise, tote Zweige (verlangt, was er ausschliesst; von einem früheren Zweig immer verdeckt),
+// Sperren nur an haltenden Zweigen und nie die einzige Quelle einer Komponente oder eines Werkzeugs (Quests v1 §2.4
+// Regel 5). Die Wegelager stehen noch im Code (`src/main.tsx` `WEGELAGER`, D175) und nicht in `content/` — gelesen wird
+// deshalb der Quelltext, als Notbehelf, bis sie Daten sind. Die Aufstellung nennt Gegnerarten; im Spielstand steht die
+// Kreatur (`KREATUR_DER_ART`, wie `kampf/kampfende.ts` sie schreibt).
+{
+  console.log('\nFigurenlinien hängen zusammen:');
+  const quelle = readFileSync('src/main.tsx', 'utf8');
+  const lager = new Map<string, string[]>();
+  for (const m of quelle.matchAll(/id: '(lager-[a-z0-9-]+)'[^\n]*?aufstellung: \[([^\]]*)\]/g))
+    lager.set(m[1], [...m[2].matchAll(/'([a-z0-9-]+)'/g)].map(x => KREATUR_DER_ART[x[1]] ?? x[1]));
+  if (lager.size === 0) { console.log('  ✗ keine Wegelager in src/main.tsx gefunden — Muster veraltet?'); fehler++; }
+  const befunde = pruefeLinien(figurenlinien, {
+    auftraege, fragmente: fragmentIds, regenten: regentIds,
+    wanderfiguren: new Set(wanderfiguren.map((f: any) => f.id)),
+    kreaturen: new Set([...kreaturIds, ...gegnerDaten.map((g: any) => g.id)]),
+    menschen: new Set(gegnerDaten.filter((g: any) => g.mensch).map((g: any) => g.id)),
+    lager,
+    notwendig: new Set(gegenstaende.filter((g: any) => g.wirkung.art === 'komponente' || g.wirkung.art === 'werkzeug').map((g: any) => g.id)),
+  });
+  for (const l of figurenlinien) if (!regionen.some((r: any) => r.id === l.region)) befunde.push(`Linie '${l.id}' nennt eine Region, die es nicht gibt`);
+  const doppelt = figurenlinien.map((l: any) => l.wanderfigur).filter((w: any, i: number, a: any[]) => w && a.indexOf(w) !== i);
+  for (const w of doppelt) befunde.push(`Wanderfigur '${w}' gehört zu zwei Linien`);
+  for (const b of befunde) console.log(`  ✗ ${b}`);
+  if (befunde.length === 0) {
+    const n = figurenlinien.reduce((a: number, l: any) => a + l.zweige.length, 0);
+    const fehlt = figurenlinien.reduce((a: number, l: any) => a + (l.fehlt?.length ?? 0), 0);
+    console.log(`  ✓ ${figurenlinien.length} Linien, ${n} Zweige, keiner tot; ${lager.size} Wegelager gelesen; ${fehlt} Ausgänge noch Entwurf (\`fehlt\`)`);
+    ok++;
+  }
+  fehler += befunde.length;
+}
 
 // D416: Reviere — Raster lückenlos (jede Zelle genau ein bekanntes Revier, also auch keine Überlappung), jedes Revier
 // zusammenhängend, Nachbarschaft symmetrisch und gleich der Zellkante, jede Zuflucht in genau einem Revier.

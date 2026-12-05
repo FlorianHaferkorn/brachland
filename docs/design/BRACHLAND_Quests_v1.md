@@ -573,12 +573,12 @@ Netzschlinge (Fanghilfe) sind Altbestand aus dem Creature-Collector und sollten 
 | 1 | Zielart `bringe` (Gegenstand abgeben) und Abgeben von Komponenten | F7, F6 Ausgang b, F4 Ausgang b | Schema + `auftraege.ts`, klein; die Regel „Komponente weggeben“ ist eine Entscheidung |
 | 2 | Stationsbedingungen `anteil-gereinigt` (Enklave) und `staerke` (Erbe); UND-Verknüpfung | F1, F3, §6 | klein; `eingriffe` ist das Muster |
 | 3 | Wanderfiguren mit Gabe und mit Auftrag; mehr als eine Figur je Fraktion (`validate` verlangt genau eine); Nebenfiguren ohne Fraktion (Bruder, Vorarbeiter, Verkeilter) | F2–F4, F8, F9 | mittel |
-| 4 | Verzweigte Ausgänge: Eine Linie endet je nach Tat anders; Bewohner ziehen um oder ändern den Satz nach einem Auftrag | alle Linien | mittel; als Zustandsliste je Ort (`textNach: { bedingung, text }[]`), kein Skript |
+| 4 | Verzweigte Ausgänge: Eine Linie endet je nach Tat anders; Bewohner ziehen um oder ändern den Satz nach einem Auftrag | alle Linien | mittel; als Zustandsliste je Ort (`textNach: { bedingung, text }[]`), kein Skript. **D572: Ausgänge und Zerstören als Daten gebaut** (`content/figurenlinien/`, `src/spiel/figurenlinien.ts`, `validate` prüft tote Zweige); Bewohner, die umziehen oder ihren Satz ändern, fehlen weiter |
 | 5 | Menschen als Gegner mit Aufgabe/Flucht; töten/vertreiben/verschonen als Eintrag im Spielstand | F3, F9 | **Aufgabe, töten/verschonen gebaut (D426**, `echtzeit.ts`, Begegnung `verschont`); Flucht/vertreiben fehlt |
 | 6 | Beobachtungen: Tiere, die eine Spur laufen; Spuren an verlassenen Stationen | F4, §2.4 Regel 4 | mittel; Spur als Dekal an der Station mit `bis` |
 | 7 | `validate`: Auftragstext nennt eine Richtung oder einen Anblick; jede Linie hat eine zweite Quelle | §2.1, §2.2 | klein |
 | 8 | Reviere als Datum (Fläche, Bilanz gereinigt/getötet) und ihre Darstellung | §2.5, W2 | groß; Entwurf Reinigen v1 |
-| 9 | Das Heft als Anzeige (Seite im Menü, nach Person und Ort) | §2.3 | klein; Logik steht |
+| 9 | Das Heft als Anzeige (Seite im Menü, nach Person und Ort) | §2.3 | **D572 gebaut** (`src/ui/HeftBuch.tsx`, `?heft=probe`) |
 | 10 | Kieselreihe als Bild (Länge aus `eingriffe`) | §2.6 | klein |
 | 11 | Rätsel (Zahlenschloss), optionaler Boss, Verhärtete an den verborgenen Orten | N4, N5, F8 | Traversal v2 §8 Punkte 11–14 |
 | 12 | Weltzustand „Regent besiegt, nicht geheilt“ durchgängig (Wasser, Texte) | H6 | D380 |

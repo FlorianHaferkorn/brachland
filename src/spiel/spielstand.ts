@@ -136,6 +136,19 @@ export interface Spielstand {
   begegnungen: Begegnung[];
   /** D416 (Version 3): was Rasten an den Revieren entschieden haben (Verhärtung, Nachwachsen, Zahl der Rasten). */
   reviere: Revierstand;
+  /**
+   * D572: festgehaltene Zweige der Figurenlinien, Linien-ID → Zweig-ID (`spiel/figurenlinien.ts` `entscheideLinien`).
+   * Nur, was sich später nicht mehr ableiten lässt — die Reihenfolge („besiegt, bevor er im Stadel war“) und das Ende
+   * durch eine Tat. **Ohne Versionssprung** (siehe `orte`): Der Standard ist leer, und die erste Auswertung nach dem
+   * Laden hält fest, was der alte Stand schon hergibt; die Reihenfolge stand auch in v4 nirgends, eine Migration
+   * könnte sie nicht zurückholen.
+   */
+  linien: Record<string, string>;
+  /**
+   * D572: Notizen, die im Heft schon aufgeschlagen waren (`spiel/notizbuch.ts` `notizSchluessel`) — nur dafür, dass
+   * Neues einen Punkt trägt. Ohne Versionssprung: fehlt das Feld, ist alles neu, und das ist richtig.
+   */
+  heftGesehen: string[];
 }
 
 export const LEERER_STAND: Spielstand = {
@@ -162,6 +175,8 @@ export const LEERER_STAND: Spielstand = {
   richtungskampf: true,
   begegnungen: [],
   reviere: LEERER_REVIERSTAND,
+  linien: {},
+  heftGesehen: [],
 };
 
 /**
@@ -181,6 +196,8 @@ export function ergaenzeStand(roh: Record<string, unknown>): Spielstand {
     auftraege: roh.auftraege ?? {},
     begegnungen: roh.begegnungen ?? [],
     reviere: roh.reviere ?? LEERER_REVIERSTAND,
+    linien: roh.linien && typeof roh.linien === 'object' ? roh.linien : {},
+    heftGesehen: Array.isArray(roh.heftGesehen) ? roh.heftGesehen.filter((k: unknown) => typeof k === 'string') : [],
   } as Spielstand;
 }
 

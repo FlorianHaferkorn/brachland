@@ -1,0 +1,56 @@
+{
+  "id": "alte",
+  "region": "oental",
+  "entwurf": "F5",
+  "name": "Die Alte am Zaun",
+  "fraktion": "moenche",
+  "auftraege": [
+    "die-zahl-am-morgen",
+    "was-im-heft-steht"
+  ],
+  "fragmente": [
+    "opferstock"
+  ],
+  "zweige": [
+    {
+      "id": "zahl-stimmt-nie",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "angenommen",
+          "auftrag": "die-zahl-am-morgen"
+        },
+        {
+          "art": "getoetet",
+          "kreatur": "firnhase",
+          "anzahl": 2
+        }
+      ],
+      "ohne": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-zahl-am-morgen"
+        }
+      ],
+      "endgueltig": true,
+      "sperrt": [
+        "was-im-heft-steht"
+      ],
+      "bedeutet": "Ausgang c: Firnhasen getötet statt gereinigt. Ihre Zahl stimmt nie wieder; die zweite Bitte stellt sie nicht. Das Heft liegt trotzdem in der Kirche."
+    },
+    {
+      "id": "bestaetigt",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-im-heft-steht"
+        }
+      ],
+      "bedeutet": "Ausgang a: Ihre Zahl steht im Heft im Opferstock. Bis b (dem Wirt gesagt) gebaut ist, bleibt es dabei."
+    }
+  ],
+  "fehlt": [
+    "Ausgang b (dem Wirt gesagt): ein Bewohner, der einen Satz weitergibt, ist nicht gebaut (Quests v1 §9.4)."
+  ]
+}

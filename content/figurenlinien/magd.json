@@ -1,0 +1,30 @@
+{
+  "id": "magd",
+  "region": "oental",
+  "entwurf": "F7",
+  "name": "Die Magd vom Unterhof",
+  "fraktion": "enklave",
+  "auftraege": [
+    "nach-vorher-schmecken"
+  ],
+  "fragmente": [
+    "saatkammer"
+  ],
+  "zweige": [
+    {
+      "id": "beutel-behalten",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "heile",
+          "regent": "flussvater"
+        }
+      ],
+      "endgueltig": true,
+      "bedeutet": "Ausgang b: Der Beutel ging ins Wehr. Sie sagt nichts und trägt weiter Wasser."
+    }
+  ],
+  "fehlt": [
+    "Ausgang a/c: Beutel geben, zweiter Beutel vom Dachboden — Zielart bringe und der Unterhof als Ort fehlen (Quests v1 §9.1, A-27 (6))."
+  ]
+}

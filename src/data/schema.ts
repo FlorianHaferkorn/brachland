@@ -555,6 +555,82 @@ export const Wanderfigur = z.object({
   'Jede Station ausser der letzten braucht `bis` — sonst zieht die Figur nie weiter.');
 export type Wanderfigur = z.infer<typeof Wanderfigur>;
 
+// ------------------------------------------------------- Figurenlinien (D572)
+
+/**
+ * Wann ein Zweig einer Figurenlinie gilt (D572, A-27 (8), Quests v1 §5, §9.4). Die geschlossene Liste der
+ * Stationsbedingungen plus drei Prüfungen, die eine Linie braucht und eine Station nicht:
+ *
+ * - `angenommen`: Auftrag angenommen oder abgeholt.
+ * - `getoetet` / `gereinigt`: so viele Tiere dieser Kreatur stehen in `besiegt` / `gereinigt` (Präfix `kreatur:` wie
+ *   bei den Aufträgen) — Menschen stehen dort nie (`spiel/begegnungen.ts`).
+ * - `begegnung`: am Wegelager `lager` ging ein Gegner der Kreatur `kreatur` so aus (`stand.begegnungen`, gegnerId
+ *   `<kreatur>:<lager>:…`). Damit hängt eine Linie an einem bestimmten Menschen: der Vorarbeiter am Bruchweg.
+ *
+ * **Alle wachsen nur in eine Richtung** (einmal wahr, immer wahr). Darauf ruht die Auswertung in
+ * `spiel/figurenlinien.ts`: Eine Bedingung unter `ohne`, die einmal gilt, macht den Zweig für immer unmöglich.
+ */
+const AUSGANG_BEGEGNUNG = z.enum(['getoetet', 'gereinigt', 'verschont']);
+export const Linienbedingung = z.discriminatedUnion('art', [
+  ...Stationsbedingung.options,
+  z.object({ art: z.literal('angenommen'), auftrag: z.string() }),
+  z.object({ art: z.literal('getoetet'), kreatur: z.string(), anzahl: z.number().int().min(1).max(50) }),
+  z.object({ art: z.literal('gereinigt'), kreatur: z.string(), anzahl: z.number().int().min(1).max(50) }),
+  z.object({ art: z.literal('begegnung'), ausgang: AUSGANG_BEGEGNUNG, kreatur: z.string(),
+    lager: z.string().regex(/^lager-[a-z0-9-]+$/) }),
+]);
+export type Linienbedingung = z.infer<typeof Linienbedingung>;
+
+/**
+ * Ein Zweig: ein Ausgang der Linie oder ihr Ende durch eine Tat. Die Reihenfolge in `zweige` ist der Vorrang.
+ *
+ * - `wenn` (alle) und `ohne` (keine) — so lässt sich „vorher“ ausdrücken: `wenn regent, ohne finde mulde-im-heu`
+ *   heisst „den Flussvater besiegt, bevor er im Stadel war“.
+ * - `endgueltig`: Sobald der Zweig gilt, wird er im Spielstand festgehalten (`linien`) und gilt weiter, auch wenn
+ *   später eine `ohne`-Bedingung eintritt. Ohne das Feld ist er ein Zwischenstand, der kippen kann (Zähler: geheilt,
+ *   dann über die Schwelle).
+ * - `art: 'zerstoert'`: Die Linie ist durch eine Tat zu Ende (Quests v1 §2.4 Regel 6) — immer endgültig.
+ * - `sperrt`: Aufträge, die danach niemand mehr anbietet. `validate` lässt keinen Auftrag sperren, der die einzige
+ *   Quelle einer Komponente oder eines Werkzeugs ist (§2.4 Regel 5: nie Notwendiges hinter einer verpassbaren Figur).
+ * - `heft`: was der Brachgänger dabei **gesehen** hat, wörtlich ins Heft — nur, wo es in der Welt auch so ist.
+ */
+export const Linienzweig = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  art: z.enum(['ausgang', 'zerstoert']),
+  wenn: z.array(Linienbedingung).min(1).max(4),
+  ohne: z.array(Linienbedingung).max(4).optional(),
+  endgueltig: z.boolean().optional(),
+  /** Der Ausgang in einem Satz, für Autoren und die Prüfausgabe — nicht für den Spieler. */
+  bedeutet: z.string().max(200),
+  sperrt: z.array(z.string()).max(4).optional(),
+  heft: z.object({ quelle: z.string().max(40), wo: z.string().max(40).optional(), text: z.string().max(240) }).strict().optional(),
+}).strict();
+export type Linienzweig = z.infer<typeof Linienzweig>;
+
+/**
+ * Eine Figurenlinie (Quests v1 §5): wem sie gehört, welche Aufträge, Fundstücke und Wanderfiguren sie trägt
+ * (die bleiben in ihren eigenen Ordnern — die Linie verweist, sie kopiert nicht) und wie sie ausgehen kann.
+ * Kein Skript, kein Dialogbaum: eine Zustandsliste, aus dem Spielstand abgeleitet.
+ */
+export const Figurenlinie = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  region: z.string(),
+  /** Kennung im Entwurf (`F1` … `F9`). */
+  entwurf: z.string().regex(/^F\d+$/),
+  name: z.string().max(60),
+  /** Für welche Fraktion die Linie einen Faden hält (§6); `keine` bei Wart und Vorarbeiter. */
+  fraktion: z.enum(['enklave', 'moenche', 'erbe', 'keine']),
+  wanderfigur: z.string().optional(),
+  auftraege: z.array(z.string()).max(6),
+  fragmente: z.array(z.string()).max(8),
+  zweige: z.array(Linienzweig).min(1).max(8),
+  /** Ausgänge aus dem Entwurf, die noch keine Daten sein können, mit dem Grund (§9). */
+  fehlt: z.array(z.string().max(200)).max(6).optional(),
+}).strict()
+  .refine(l => new Set(l.zweige.map(z => z.id)).size === l.zweige.length, 'Zweig-IDs doppelt')
+  .refine(l => l.zweige.some(z => z.art === 'ausgang'), 'Eine Linie braucht mindestens einen Ausgang, der nicht Zerstören ist');
+export type Figurenlinie = z.infer<typeof Figurenlinie>;
+
 // ------------------------------------------------------------- Strecken
 
 /**
@@ -2103,6 +2179,10 @@ export const SpielstandDaten = z.object({
     /** D426: Mensch statt Tier — zählt in keinem Revier, getötet beim Zähler der Mönche voll. */
     mensch: z.literal(true).optional(),
   }).passthrough()),
+  /** D572: festgehaltene Zweige der Figurenlinien, Linien-ID → Zweig-ID. Ohne Versionssprung (Standard leer). */
+  linien: z.record(kennung, kennung).optional(),
+  /** D572: im Heft schon aufgeschlagene Notizen (Schlüssel aus `notizSchluessel`). Ohne Versionssprung. */
+  heftGesehen: z.array(z.string().max(400)).max(5000).optional(),
   /** D416 (v3): was Rasten an den Revieren entschieden haben. */
   reviere: z.object({
     rasten: z.number().int().min(0),

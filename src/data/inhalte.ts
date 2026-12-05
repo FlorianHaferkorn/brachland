@@ -9,7 +9,7 @@
  * Solange beides dasselbe ist, kostet die zweite Prüfung nur Millisekunden; sobald es
  * auseinanderläuft, fällt es beim Start auf statt mitten im Kampf.
  */
-import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, NARBE, Fassade, Wanderfigur, Revierkarte, Oekonomie } from './schema.js';
+import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, NARBE, Fassade, Wanderfigur, Figurenlinie, Revierkarte, Oekonomie } from './schema.js';
 import { baueRevierwelt, regelnAus } from '../spiel/reviere.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import { erstelle, type Kaempfer, type MoveDef, type Band } from '../engine/battle.js';
@@ -27,6 +27,7 @@ const fassadeRoh = import.meta.glob('../../content/fassaden/*.json', { eager: tr
 const auftragRoh = import.meta.glob('../../content/auftraege/*.json', { eager: true, import: 'default' }) as Roh;
 const regionRoh = import.meta.glob('../../content/regions/*.json', { eager: true, import: 'default' }) as Roh;
 const wanderfigurRoh = import.meta.glob('../../content/wanderfiguren/*.json', { eager: true, import: 'default' }) as Roh;
+const linienRoh = import.meta.glob('../../content/figurenlinien/*.json', { eager: true, import: 'default' }) as Roh;
 const revierRoh = import.meta.glob('../../content/reviere/*.json', { eager: true, import: 'default' }) as Roh;
 
 function lade<T>(roh: Roh, schema: { parse: (x: unknown) => T }, was: string): Map<string, T> {
@@ -54,6 +55,8 @@ export const AUFTRAEGE = [...lade(auftragRoh, Auftrag, 'Auftrag').values()];
 export const REGIONEN = lade(regionRoh, Region, 'Region');
 /** D375: Fraktionsfiguren mit Stationen (Story-Bibel v2 §5). Wo sie steht, sagt `spiel/wanderfiguren.ts`. */
 export const WANDERFIGUREN = [...lade(wanderfigurRoh, Wanderfigur, 'Wanderfigur').values()];
+/** D572: Figurenlinien mit Zweigen (Quests v1 §5). Wo eine steht, sagt `spiel/figurenlinien.ts`. */
+export const FIGURENLINIEN = [...lade(linienRoh, Figurenlinie, 'Figurenlinie').values()];
 
 /**
  * D416: Reviere aller Regionen und die Regeln daran (`spiel/reviere.ts`). Die Karten tragen keine `id`, sondern eine

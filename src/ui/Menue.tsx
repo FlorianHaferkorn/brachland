@@ -4,8 +4,10 @@ import type { Weltdaten } from '../world/osm.js';
 // Im Bündel, nicht per fetch: Die Nennung muss auch im Flugmodus da sein, und
 // `herkunft.json` liegt nicht im Precache (nur js/css/html/glb, D82).
 import HERKUNFT from '../../public/herkunft.json';
-import { GEGENSTAENDE, FRAGMENTE, ORTE, nachMetern }
+import { GEGENSTAENDE, FRAGMENTE, ORTE, AUFTRAEGE, WANDERFIGUREN, FIGURENLINIEN, nachMetern }
   from '../data/inhalte.js';
+import { heftSeiten, notizbuch } from '../spiel/notizbuch.js';
+import { HeftBuch } from './HeftBuch.js';
 import { zeichneKarte, zeichneMarken, type Kartenmarke } from './karte.js';
 import { aktionenVon } from '../spieler/eingabe.js';
 
@@ -17,6 +19,13 @@ export interface MenueProps {
   /** Gelesene Fundstücke — die Leseliste. */
   fragmente: string[];
   besuchteOrte: string[];
+  /** D572 (Heft): Aufträge mit Stand — ein angenommener steht unter seinem Geber. */
+  auftraege?: Readonly<Record<string, string>>;
+  /** D572 (Heft): festgehaltene Zweige der Figurenlinien (`stand.linien`). */
+  linien?: Readonly<Record<string, string>>;
+  /** D572 (Heft): schon aufgeschlagene Notizen (`stand.heftGesehen`) und der Rückruf, der neue dazuschreibt. */
+  heftGesehen?: readonly string[];
+  onHeftGesehen?: (schluessel: string[]) => void;
   /** Weltposition des Spielers. */
   spieler: [number, number];
   /** Verfolgtes Auftragsziel, falls eines gesetzt ist. */
@@ -204,29 +213,19 @@ function BeutelReiter(p: MenueProps) {
   );
 }
 
+/**
+ * Das Heft (D572, Quests v1 §2.3, A-27 (1)): wörtlich, was gesagt, gesehen und gelesen wurde — nach Person, Ort und
+ * Fundstück (`spiel/notizbuch.ts` `heftSeiten`), gezeigt als Notizbuch der Welt (`HeftBuch.tsx`). Kein Ziel, keine
+ * Zählung, keine Marke. Die Herkunft der Modelle bleibt darunter erreichbar.
+ */
 function Heft(p: MenueProps) {
+  const seiten = useMemo(() => heftSeiten(notizbuch(
+    { fragmente: p.fragmente, orte: p.besuchteOrte, auftraege: p.auftraege ?? {}, linien: p.linien ?? {} },
+    { fragmente: [...FRAGMENTE.values()], orte: [...ORTE.values()], auftraege: AUFTRAEGE, figuren: WANDERFIGUREN, linien: FIGURENLINIEN },
+  )), [p.fragmente, p.besuchteOrte, p.auftraege, p.linien]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <Abschnitt titel={`Fundstücke — ${p.fragmente.length} von ${FRAGMENTE.size}`}>
-        {p.fragmente.length === 0 && <Leer text="Noch nichts gefunden." />}
-        {p.fragmente.map(id => {
-          const f = FRAGMENTE.get(id);
-          if (!f) return null;
-          return (
-            <details key={id} style={{
-              border: `1px solid ${FARBE.rand}`, borderRadius: 8,
-              padding: '7px 9px', background: FARBE.feld,
-            }}>
-              <summary style={{ fontSize: 12, color: FARBE.text, cursor: 'pointer', minHeight: 24 }}>
-                {f.titel}
-              </summary>
-              <div style={{ fontSize: 12, color: FARBE.matt, marginTop: 6, lineHeight: 1.5 }}>
-                {f.text}
-              </div>
-            </details>
-          );
-        })}
-      </Abschnitt>
+      <HeftBuch seiten={seiten} gesehen={p.heftGesehen} onGesehen={p.onHeftGesehen} />
       <Herkunft />
     </div>
   );

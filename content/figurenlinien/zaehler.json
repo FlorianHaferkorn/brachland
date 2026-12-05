@@ -1,0 +1,60 @@
+{
+  "id": "zaehler",
+  "region": "oental",
+  "entwurf": "F2",
+  "name": "Der Zähler",
+  "fraktion": "moenche",
+  "wanderfigur": "zaehler",
+  "auftraege": [],
+  "fragmente": [
+    "opferstock",
+    "stauwehr",
+    "absetzbecken"
+  ],
+  "zweige": [
+    {
+      "id": "abgewandt",
+      "art": "zerstoert",
+      "wenn": [
+        {
+          "art": "misstraut",
+          "anzahl": 40,
+          "gewichte": {
+            "getoetet": 1,
+            "gereinigt": 0.25
+          },
+          "unberuehrtMindestens": 0.5
+        }
+      ],
+      "bedeutet": "Ausgang b, zerstört durch die Schwelle: Er sitzt auf der Kirchenstufe und hat das Heft zugeklappt — gleich, ob getötet oder gereinigt."
+    },
+    {
+      "id": "vollenden",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "heile",
+          "regent": "flussvater"
+        }
+      ],
+      "bedeutet": "Ausgang a: geheilt, unter der Schwelle. Er steht auf der Wehrkrone; Vollenden steht offen."
+    },
+    {
+      "id": "nirgends",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "regent",
+          "regent": "flussvater"
+        }
+      ],
+      "ohne": [
+        {
+          "art": "heile",
+          "regent": "flussvater"
+        }
+      ],
+      "bedeutet": "Ausgang c: getötet, nicht geheilt, zurückhaltend. Er ist nirgends, bis geheilt wird."
+    }
+  ]
+}

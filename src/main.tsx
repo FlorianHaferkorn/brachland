@@ -18,13 +18,15 @@ import type { Stoecke } from './spieler/steuerung.js';
 import { neueAusdauer, type Ausdauer } from './spieler/ausdauer.js';
 import type { Vorkommen } from './world/vorkommen.js';
 import { KREATUREN, REGENTEN, GEGENSTAENDE, FRAGMENTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN,
-         REVIERWELT, REVIERREGELN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
+         REVIERWELT, REVIERREGELN, FIGURENLINIEN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
 import { NARBE, type Ort } from './data/schema.js';
 import { stationVon } from './spiel/wanderfiguren.js';
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, werteRastAus, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import { Stube } from './ui/Stube.js';
 import { beiGeber, type Taten } from './spiel/auftraege.js';
+import { entscheideLinien, gesperrteAuftraege } from './spiel/figurenlinien.js';
+import { HEFT_PROBE, heftProbe } from './spiel/heftprobe.js';
 import { fehlende, heile, heillage, wildZustand } from './spiel/heilung.js';
 import { Menue } from './ui/Menue.js';
 import { besteReittier, REITPROBE, type Reitkandidat } from './spiel/reiten.js';
@@ -77,6 +79,7 @@ const HIESIGE_FRAGMENTE = inRegion(FRAGMENTE.values(), AKTIVE_REGION);
 const HIESIGE_ORTE = inRegion(ORTE.values(), AKTIVE_REGION);
 const HIESIGE_AUFTRAEGE = inRegion(AUFTRAEGE, AKTIVE_REGION);
 const HIESIGE_WANDERFIGUREN = inRegion(WANDERFIGUREN, AKTIVE_REGION);
+const HIESIGE_LINIEN = inRegion(FIGURENLINIEN, AKTIVE_REGION);
 /**
  * Kampf Stufe 1 (ADR-0007): `?kampf=1` stellt zwei Übungsgegner vor den
  * Startpunkt. Hinter einem Schalter, bis Fassade und Gegnerbestand stehen.
@@ -277,7 +280,8 @@ function App() {
   const [regentenvorbereitung, setRegentenvorbereitung] = useState(false);
   const [imSattel, setImSattel] = useState(false);
   /** Menü offen? Nicht im Spielstand — ein Spiel startet nie im Menü. */
-  const [menueOffen, setMenueOffen] = useState(false);
+  // D572: `?heft=probe` öffnet das Menü gleich (Bildprüfung des Hefts, Beispieleinträge aus `spiel/heftprobe.ts`).
+  const [menueOffen, setMenueOffen] = useState(HEFT_PROBE);
   /** Charakter-Editor aus dem Menü heraus geöffnet (D175). */
   const [editorOffen, setEditorOffen] = useState(false);
   const [fragment, setFragment] = useState<string | null>(null);
@@ -1040,6 +1044,41 @@ function App() {
   }), [stand]);
 
   /**
+   * D572: Figurenlinien. Ein Zweig, der hält (`endgueltig`, `zerstoert`), wird im Augenblick festgehalten, in dem er
+   * gilt — sonst wäre später nicht mehr zu lesen, was zuerst geschah (`spiel/figurenlinien.ts`). Unter `?heft=probe`
+   * wird nichts geschrieben.
+   */
+  useEffect(() => {
+    if (!stand || HEFT_PROBE) return;
+    const bisher = stand.linien ?? {};
+    if (entscheideLinien(HIESIGE_LINIEN, { ...stand, unberuehrtAnteil: unberuehrtAnteilVon(REVIERWELT, stand) }, bisher) === bisher) return;
+    setStand(alt => {
+      if (!alt) return alt;
+      const vorher = alt.linien ?? {};
+      const neu = entscheideLinien(HIESIGE_LINIEN, { ...alt, unberuehrtAnteil: unberuehrtAnteilVon(REVIERWELT, alt) }, vorher);
+      if (neu === vorher) return alt;
+      const st = { ...alt, linien: { ...neu } };
+      void speichereStand(st);
+      return st;
+    });
+  }, [stand]);
+  /** D572: Im Heft aufgeschlagene Notizen merken — nur für den Punkt an Neuem. Unter `?heft=probe` nicht gespeichert. */
+  const merkeHeftGesehen = useCallback((neu: string[]) => setStand(alt => {
+    if (!alt) return alt;
+    const bisher = alt.heftGesehen ?? [];
+    const dazu = neu.filter(k => !bisher.includes(k));
+    if (!dazu.length) return alt;
+    const st = { ...alt, heftGesehen: [...bisher, ...dazu] };
+    void speichereStand(st);
+    return st;
+  }), []);
+  /** D572: Aufträge, die nach einem festgehaltenen Zweig niemand mehr anbietet; schon angenommene bleiben. */
+  const angeboten = useMemo(() => {
+    const zu = gesperrteAuftraege(HIESIGE_LINIEN, stand?.linien ?? {});
+    return zu.size === 0 ? AUFTRAEGE : AUFTRAEGE.filter(a => !zu.has(a.id) || stand?.auftraege[a.id] !== undefined);
+  }, [stand?.linien, stand?.auftraege]);
+
+  /**
    * Gleiter frei? Abgeleitet aus dem Weltzustand, nicht gespeichert (D56).
    *
    * Das Traversal-Dokument setzt Gleiten auf „Kapitel 2". Im Spielverlauf ist das
@@ -1330,8 +1369,12 @@ function App() {
               onRichtung={an => { const neu = { ...stand, richtungskampf: an }; setStand(neu); void speichereStand(neu); }}
               welt={welt}
               beutel={stand.beutel}
-              fragmente={stand.fragmente}
-              besuchteOrte={stand.orte}
+              fragmente={HEFT_PROBE ? heftProbe.fragmente : stand.fragmente}
+              besuchteOrte={HEFT_PROBE ? heftProbe.orte : stand.orte}
+              auftraege={HEFT_PROBE ? heftProbe.auftraege : stand.auftraege}
+              linien={HEFT_PROBE ? heftProbe.linien : stand.linien}
+              heftGesehen={HEFT_PROBE ? undefined : stand.heftGesehen}
+              onHeftGesehen={HEFT_PROBE ? undefined : merkeHeftGesehen}
               spieler={[spielerRef.current?.position.x ?? 0, spielerRef.current?.position.z ?? 0]}
               ziel={auftragsziel}
               onSchliessen={() => setMenueOffen(false)}
@@ -1355,7 +1398,7 @@ function App() {
             <Ortsfenster
               ort={ortVon(ortOffen)!}
               innen={drinnen}
-              auftraege={beiGeber(AUFTRAEGE, ortOffen, stand.auftraege, taten)}
+              auftraege={beiGeber(angeboten, ortOffen, stand.auftraege, taten)}
               onRasten={raste}
               onAnnehmen={nimmAuftrag}
               onAbholen={holeAuftrag}
