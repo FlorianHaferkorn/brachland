@@ -115,6 +115,7 @@ import { istAus } from './abschalter.js';
 import { Kampfplatz, type KampfFigur, type GegnerArt } from '../kampf/Kampfplatz.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429 } from '../kampf/waffenhand.js';
+import { kleideWaffen, toeneWaffenstahl, waffenmodellPfad } from '../kampf/waffenstoff.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeWahlAn, begrenzeBewohner, bewohnerWahl } from '../spieler/held.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
@@ -4648,7 +4649,8 @@ const HIEB_AXT_S = { scheitel: 12 / 24, durchzug: 16 / 24 };
  * Geladen ohne Suspense: Fehlt die Datei, spielt die Figur weiter `Sword_Slash`/`Axe_Overhead`.
  */
 const WAFFENCLIPS = '/figuren/kampf/wanderin-waffen.glb';
-const WAFFENMODELLE = '/figuren/kampf/waffen.glb';
+// D575: `?waffen=d421` lädt die Modelle vor D575 (`src/kampf/waffenstoff.ts`).
+const WAFFENMODELLE = waffenmodellPfad();
 function useWaffenClips(): THREE.AnimationClip[] {
   const [clips, setzeClips] = useState<THREE.AnimationClip[]>([]);
   useEffect(() => {
@@ -4988,6 +4990,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     let lebt = true;
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(WAFFENMODELLE).then(g => {
       if (!lebt) return;
+      kleideWaffen(g.scene);   // D575: gebackener Stoff (Farbe, Normal, Rauheit/Metall) vor dem Klonen der Materialien
       for (const [name, gruppe] of [['Klinge', waffen.klinge], ['Axt', waffen.axt], ['Speer', waffen.speer]] as const) {
         const m = g.scene.getObjectByName(name);
         if (!m) continue;
@@ -5055,10 +5058,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         if (!(o instanceof THREE.Mesh)) return;
         const mat = o.material as THREE.MeshStandardMaterial;
         if (!/Steel/.test(mat.name)) return;
-        mat.userData.grund ??= mat.color.clone();
-        mat.color.copy(mat.userData.grund as THREE.Color).multiplyScalar(1 + 0.35 * Math.min(2, stufe));
-        mat.metalness = Math.min(1, 0.5 + 0.2 * stufe);
-        mat.roughness = Math.max(0.2, 0.6 - 0.15 * stufe);
+        toeneWaffenstahl(mat, stufe);   // D575: mit Karte bleibt Metall bei der Karte
       });
     }
   }, [waffen, waffenStufen, waffenGeladen]);

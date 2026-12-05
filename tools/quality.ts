@@ -373,9 +373,12 @@ if (existsSync('public/figuren/kampf')) {
     const kb = statSync(pfad).size / 1024;
     if (!herkunft.includes(f)) stop('Kampfclips', `${f} ohne Herkunftsangabe`);
     // D173: Die Waffenmodelle sind Netze ohne Animation — eigenes, kleines Budget.
-    if (f === 'waffen.glb') {
-      // D178: 60 → 100 KB — die meisterlichen Modelle (Stufe 3) liegen mit drin.
-      if (kb > 100) stop('Waffenmodelle', `${f}: ${kb.toFixed(0)} KB über Budget 100 KB`);
+    // D575: `waffen-d421.glb` ist der Stand vor D575, nur mit `?waffen=d421` geladen (Vergleich am M1).
+    if (f === 'waffen.glb' || f === 'waffen-d421.glb') {
+      // D178: 60 → 100 KB — die meisterlichen Modelle (Stufe 3) liegen mit drin. D575: 100 → 130 KB — feinere Rundungen
+      // (1300–1700 statt 200–540 Dreiecke je Waffe) und dazu Normalen und UV für die gebackenen Karten (117 KB gemessen;
+      // die Karten selbst liegen unter `public/material/waffen-*.webp`).
+      if (kb > 130) stop('Waffenmodelle', `${f}: ${kb.toFixed(0)} KB über Budget 130 KB`);
       console.log(`  · [Waffenmodelle] ${f}: ${kb.toFixed(0)} KB`);
       continue;
     }

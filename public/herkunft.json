@@ -67,7 +67,14 @@
   "rolle": "Waffenmodelle der Hauptfigur und der Gegner (D414, D421)",
   "autor": "eigene Arbeit (BRACHLAND)",
   "lizenz": "CC0",
-  "quelle": "aus Grundformen gebaut mit tools/waffenmodelle.py, in die Datei gelegt mit tools/waffenmodelle_pack.mjs; keine fremde Vorlage, keine Textur; D429: Axt als Zweihand-Fällaxt neu (Kopf 1,41 kg, Hickorystiel 0,68 kg, zwei Griffpunkte)"
+  "quelle": "aus Grundformen gebaut mit tools/waffenmodelle.py, in die Datei gelegt mit tools/waffenmodelle_pack.mjs; keine fremde Vorlage, keine Textur; D429: Axt als Zweihand-Fällaxt neu (Kopf 1,41 kg, Hickorystiel 0,68 kg, zwei Griffpunkte); D575: Formen nach dem Zielbild tools/waffenframe.py (bau_*, eigene Arbeit), mit Normalen und UV, Stoff aus den Karten material/waffen-*.webp (siehe dort)"
+ },
+ {
+  "datei": "kampf/waffen-d421.glb",
+  "rolle": "D575: Stand der Waffenmodelle vor D575 (D421/D429, flach, ohne Karten) — nur mit ?waffen=d421 geladen, zum Vergleich",
+  "autor": "eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC0",
+  "quelle": "unveränderte Kopie der waffen.glb vor D575"
  },
  {
   "datei": "held/m-waldlaeufer.glb, held/m-bauer.glb, held/w-waldlaeufer.glb, held/w-bauer.glb",

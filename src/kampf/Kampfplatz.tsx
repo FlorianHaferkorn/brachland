@@ -69,6 +69,7 @@ import { leseClipmarken } from '../figur/clipmarken.js';
 import type { Gang } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
 import CLIPMARKEN_ROH from '../../content/clipmarken.json';
+import { kleideWaffen, waffenmodellPfad } from './waffenstoff.js';
 
 /**
  * D415: Pfeile, die im Kampf die Linie wählen (Bestand D174), zählen nicht als Richtung für Rolle und
@@ -485,7 +486,8 @@ function KampfplatzMitModellen(props: PlatzProps) {
   const bauerW = useGLTF(gestaltPfad(SPEERMANN_WAHL)), bauerM = useGLTF(gestaltPfad(AXTMANN_WAHL));
   const speer = useMemo(() => baueSpeer(), []);
   const waffenClips = useGLTF(HELD_CLIPS);
-  const waffenModelle = useGLTF('/figuren/kampf/waffen.glb');
+  const waffenModelle = useGLTF(waffenmodellPfad());
+  useMemo(() => kleideWaffen(waffenModelle.scene), [waffenModelle]);   // D575: gebackener Stoff, `?waffen=d421` ohne
   const leiber = useMemo<Partial<Record<GegnerArt, Leib | null>>>(() => ({
     keiler: leibAus(keiler, 'wurzelkeiler'), grathorn: leibAus(grathorn, 'grathorn'), wolf: leibAus(wolf, 'k7-wolf'),
     fuchs: leibAus(fuchs, 'spuerfuchs'), gams: leibAus(gams, 'nebelgams'),
