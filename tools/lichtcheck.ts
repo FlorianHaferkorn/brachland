@@ -20,9 +20,10 @@
  *   < 0,10   erkennbar, aber ohne Binnenzeichnung — „eine dunkle Wand"
  *   0,10…0,45 der brauchbare Bereich
  *
- * `npm run licht`
+ * `npm run licht` · für Œntal und Fahlmoos `npm run licht -- --tallicht`
  */
 import { STIMMUNG, HEMI_BODEN } from '../src/world/stimmung.js';
+import { mitTallicht } from '../src/world/milbingerlicht.js';
 import { agxMitLook } from '../src/scenes/tonwert.js';
 import { BIOM_FARBE } from '../src/world/terrain.js';
 import { BAUM } from '../src/world/baum.js';
@@ -71,14 +72,6 @@ function aces(x: number, belichtung: number): number {
 // ---- Beleuchtungsmodell ----------------------------------------------------
 
 const OBEN: [number, number, number] = [0, 1, 0];
-/**
- * Zweite Farbe der Hemisphere-Lichtquelle.
- *
- * Aus der Szene importiert, nicht abgeschrieben: Eine Kopie hier hätte genau die
- * Drift erzeugt, gegen die dieses Werkzeug messen soll.
- */
-const BODENFARBE = HEMI_BODEN;
-
 function normiere(v: [number, number, number]): [number, number, number] {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
@@ -98,17 +91,16 @@ function punkt(a: [number, number, number], b: [number, number, number]): number
 function bestrahlung(
   s: typeof STIMMUNG[string], n: [number, number, number], imSchatten: boolean,
 ): [number, number, number] {
-  const himmel = linear(s.umgebung), boden = linear(BODENFARBE);
+  const himmel = linear(s.umgebung), boden = linear(s.hemiBoden ?? HEMI_BODEN);
   const gewicht = 0.5 * punkt(n, OBEN) + 0.5;
   const hemi: [number, number, number] = [
     (boden[0] + (himmel[0] - boden[0]) * gewicht) * s.umgebungStaerke,
     (boden[1] + (himmel[1] - boden[1]) * gewicht) * s.umgebungStaerke,
     (boden[2] + (himmel[2] - boden[2]) * gewicht) * s.umgebungStaerke,
   ];
-  if (imSchatten) return hemi;
 
   const richtung = normiere(s.sonnenstand as unknown as [number, number, number]);
-  const dotNL = Math.max(0, punkt(n, richtung));
+  const dotNL = Math.max(0, punkt(n, richtung)) * (imSchatten ? 1 - (s.schatten ?? 1) : 1);
   const sonne = linear(s.sonne);
   return [
     hemi[0] + sonne[0] * s.sonneStaerke * dotNL,
@@ -198,13 +190,13 @@ function urteil(y: number): string {
 
 console.log('Bildschirmhelligkeit — relative Leuchtdichte Y nach sRGB\n');
 console.log(`  Grenzen: < ${DUNKEL} nicht von Schwarz zu trennen · < ${FLACH} ohne Binnenzeichnung`);
-console.log('  „Schatten" heißt: Sonne verdeckt, Hemisphere bleibt (so rechnet three.js)\n');
+console.log('  „Schatten“ berücksichtigt die Schattenstärke der Sonne und das hemisphärische Fülllicht\n');
 
 const namen = Object.keys(STIMMUNG);
 let dunkelZaehler = 0, flachZaehler = 0;
 
 for (const name of namen) {
-  const s = STIMMUNG[name];
+  const s = process.argv.includes('--tallicht') ? mitTallicht(STIMMUNG[name]) : STIMMUNG[name];
   console.log(`── ${name}  (Belichtung ${s.belichtung.toFixed(2)}, Sonne ${s.sonneStaerke}, Umgebung ${s.umgebungStaerke})`);
   console.log('   Material            besonnt          im Schatten      Verhältnis');
   for (const p of PROBEN) {

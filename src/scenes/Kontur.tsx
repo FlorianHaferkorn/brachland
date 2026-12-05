@@ -1,3 +1,5 @@
+import { ORTSPARAMETER } from '../spiel/zielort.js';
+import { PROGRAMMVORLAUF_AN, WEHR_PROGRAMMVORLAUF_AN, gelaendeGeladen, meldeFertig } from './ladezeit.js';
 /**
  * BRACHLAND — Nachbearbeitung: Kontur (dunkle Linie an jeder Tiefenkante) und AO (Stufe 2)
  *
@@ -43,11 +45,17 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { MSAA, ABGLEICH_AN, AO_RUHIG, TAA_AN } from '../world/echt.js';
+import { MSAA, ABGLEICH_AN, AO_RUHIG, TAA_AN, KUWAHARA_AN, BLATTVERLAUF_AN, AFRAME_AN } from '../world/echt.js';
+import { AO_NORMAL_GLSL } from '../world/aonormale.js';
+import { TAA_MASKE_GLSL } from '../world/taamaske.js';
+import { VOLUMENNEBEL_FRAGMENT } from '../world/volumennebel.js';
+
+/** D560: Kasten des Volumennebels in Weltmetern (Mitte x/z, halbe Kante, Unter- und Oberkante y). */
+export interface NebelKasten { x: number; z: number; halb: number; unten: number; oben: number; farbe: readonly [number, number, number] }
 
 const KONTUR_ADRESSE: boolean | null = (() => {
   if (typeof location === 'undefined') return null;
-  const roh = new URLSearchParams(location.search).get('kontur');
+  const roh = ORTSPARAMETER.get('kontur');
   return roh === null ? null : roh !== '0';
 })();
 
@@ -119,6 +127,32 @@ const TIEFE_GLSL = /* glsl */`
   }
 `;
 
+// Gültige HDR-Werte einschließlich sehr heller Quellen passieren unverändert.
+// Die Bitprüfung bleibt bei NaN auch unter Metal-Compileroptimierungen eindeutig.
+const HDR_GLSL = /* glsl */`
+  bool hdrEndlich(vec3 c) {
+    return all(lessThan(floatBitsToUint(abs(c)), uvec3(0x7f800000u)));
+  }
+  vec3 hdrNachbarn(sampler2D bild, vec2 uv) {
+    ivec2 groesse = textureSize(bild, 0), grenze = groesse - 1;
+    ivec2 ort = clamp(ivec2(floor(uv * vec2(groesse))), ivec2(0), grenze);
+    // Ungefiltert lesen: Eine lineare Probe neben einem NaN kann selbst NaN sein.
+    for (int radius = 1; radius <= 8; radius *= 2) {
+      vec3 summe = vec3(0.0);
+      float anzahl = 0.0;
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        if (x == 0 && y == 0) continue;
+        ivec2 p = ort + ivec2(x,y) * radius;
+        if (any(lessThan(p, ivec2(0))) || any(greaterThan(p, grenze))) continue;
+        vec3 c = texelFetch(bild, p, 0).rgb;
+        if (hdrEndlich(c)) { summe += c; anzahl += 1.0; }
+      }
+      if (anzahl > 0.0) return summe / anzahl;
+    }
+    return vec3(0.0);
+  }
+`;
+
 /** Verdeckung aus der Tiefe, in ein halb so grosses Ziel. */
 const AO_FRAGMENT = /* glsl */`
   #include <common>
@@ -126,6 +160,8 @@ const AO_FRAGMENT = /* glsl */`
   uniform vec2 uTanHalb;
   uniform float uRadius;
   uniform float uRuhig;
+  uniform float uFrame;   // D275: 0…15, mit TAA je Bild weitergedreht (sonst 0)
+  uniform vec2 uAOTexel;
   varying vec2 vUv;
 
   // Sichtraumposition: uv → Sichtstrahl mal Tiefe. z zeigt nach hinten (negativ).
@@ -134,10 +170,15 @@ const AO_FRAGMENT = /* glsl */`
     return vec3((uv * 2.0 - 1.0) * uTanHalb * z, -z);
   }
 
+  __AO_FLAECHE__
+
   void main() {
     vec3 P = sicht(vUv);
     if (-P.z > uFern * 0.95) { gl_FragColor = vec4(1.0); return; }   // Himmel
-    vec3 N = normalize(cross(dFdx(P), dFdy(P)));
+    __AO_NORMALE__
+    // Ab dieser Tiefe läuft die unten verwendete Ausblendung vollständig auf Weiß.
+    // Die Normale bleibt vor dem Abbruch, damit Ableitungen an Silhouetten gültig sind.
+    if (-P.z >= 350.0) { gl_FragColor = vec4(1.0); return; }
     // Halbkugel um N: Basis aus einem je Pixel gedrehten Zufallsvektor
     float w = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
     // D263 (\`?echt=1\`): statt weissem Rauschen ein 4×4-Bayer-Muster. Jede Drehung kommt in jedem
@@ -148,6 +189,10 @@ const AO_FRAGMENT = /* glsl */`
       vec2 fein = mod(q, 2.0), grob = floor(q / 2.0);
       // 2×2-Bayer (0 2 / 3 1) zweimal geschachtelt: 16 verschiedene Werte je 4×4-Block.
       float b = 4.0 * mod(2.0 * fein.x + 3.0 * fein.y, 4.0) + mod(2.0 * grob.x + 3.0 * grob.y, 4.0);
+      // D275: Das Muster rotiert je Bild durch alle 16 Werte. Ohne das blieb im Zielbild ein regelmässiges
+      // Punktraster (Periode 8 px) auf Laub und Gras stehen: Dort springt die Tiefe so stark, dass die
+      // tiefengewichtete Weichzeichnung kaum Nachbarn zählt, und die TAA mittelte ein festes Muster nie weg.
+      b = mod(b + uFrame, 16.0);
       w = (b + 0.5) / 16.0;
     }
     vec3 zufall = vec3(cos(w * 6.2832), sin(w * 6.2832), 0.37);
@@ -169,6 +214,7 @@ const AO_FRAGMENT = /* glsl */`
       verdeckt += (dz > 0.03 ? 1.0 : 0.0) * reichweite;
     }
     float ao = 1.0 - verdeckt / 12.0;
+    __AO_GUELTIGKEIT__
     // In der Ferne ausblenden: Dort ist die Tiefe zu grob, und die Verdeckung wird zu Streifen
     // (gesehen an der Kulisse, D155). Verdeckung ist ohnehin ein Nahfeld-Mass.
     ao = mix(ao, 1.0, smoothstep(120.0, 350.0, -P.z));
@@ -182,6 +228,7 @@ const AO_FRAGMENT = /* glsl */`
  * nur dort, wo die Tiefe leer ist. Was davor steht (Stamm, Krone, Mauer), schneidet den Schacht.
  */
 const HELL_FRAGMENT = /* glsl */`
+  ${HDR_GLSL}
   #include <common>
   __TIEFE__
   uniform sampler2D tFarbe;
@@ -195,6 +242,7 @@ const HELL_FRAGMENT = /* glsl */`
                    + texture2D(tFarbe, vUv + uTexel * vec2(-1.0, 1.0)).rgb
                    + texture2D(tFarbe, vUv + uTexel * vec2(1.0, -1.0)).rgb
                    + texture2D(tFarbe, vUv + uTexel * vec2(-1.0, -1.0)).rgb);
+    if (!hdrEndlich(c)) c = hdrNachbarn(tFarbe, vUv);
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     vec3 hell = c * max(l - uSchwelleHell, 0.0) / max(l, 1e-4);
     float himmel = step(uFern * 0.95, meter(vUv));
@@ -238,6 +286,7 @@ const WEICH_FRAGMENT = /* glsl */`
 `;
 
 const FRAGMENT = /* glsl */`
+  ${HDR_GLSL}
   #include <common>
   __TIEFE__
   uniform sampler2D tFarbe;
@@ -245,15 +294,44 @@ const FRAGMENT = /* glsl */`
   uniform vec2 uTexel;
   uniform vec2 uTexelAO;
   uniform float uStaerke;
+  uniform float uFernWeich;
   uniform float uSchwelle;
   uniform float uAO;
   uniform sampler2D tBloom;
   uniform sampler2D tSchacht;
+  uniform sampler2D tNebel;
+  uniform vec3 uNebel;
   uniform float uBloom;
   uniform vec3 uSchacht;
   uniform float uAbgleich;
   uniform float uRuhig;
+  uniform float uKuwahara;
+  uniform float uAFrame;   // D433: 0 = aus, sonst Bildbreite / 1280 (Strichgrösse folgt der Auflösung)
   varying vec2 vUv;
+
+  /* Malfilter (D269): Kuwahara mit vier Sektoren. Gemittelt wird in Karis-Stauchung (c / (1 + c)),
+   * damit helle Pixel die Varianz nicht dominieren; Schrittweite = Pixelverhältnis, sonst wäre der
+   * Strich auf einem 2×-Schirm halb so gross. 4 × 16 Proben je Pixel. */
+  vec3 kuwahara(vec2 uv, vec2 schritt) {
+    vec3 mittel[4]; float var[4];
+    for (int q = 0; q < 4; q++) { mittel[q] = vec3(0.0); var[q] = 0.0; }
+    for (int q = 0; q < 4; q++) {
+      vec2 richtung = vec2((q == 1 || q == 2) ? -1.0 : 1.0, (q >= 2) ? -1.0 : 1.0);
+      vec3 summe = vec3(0.0); float lSumme = 0.0, l2 = 0.0;
+      for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+        vec3 c = texture2D(tFarbe, uv + vec2(float(i), float(j)) * richtung * schritt).rgb;
+        c = c / (1.0 + c);
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        summe += c; lSumme += l; l2 += l * l;
+      }
+      mittel[q] = summe / 16.0;
+      float lm = lSumme / 16.0;
+      var[q] = l2 / 16.0 - lm * lm;
+    }
+    vec3 best = mittel[0]; float vMin = var[0];
+    for (int q = 1; q < 4; q++) if (var[q] < vMin) { vMin = var[q]; best = mittel[q]; }
+    return best / max(1.0 - best, vec3(1e-3));
+  }
 
   /* Farbabgleich (D262, \`?abgleich=1\` / \`?echt=1\`): linear, vor dem Tonemapping.
    * 1. Weissabgleich: ein Teil des Sepiastichs raus, Helligkeit bleibt (Luminanz wieder hergestellt).
@@ -270,8 +348,22 @@ const FRAGMENT = /* glsl */`
   }
 
   void main() {
-    vec4 farbe = texture2D(tFarbe, vUv);
     float z = meter(vUv);
+    vec4 farbe = texture2D(tFarbe, vUv);
+    #if defined(MALFILTER)
+    if (uAFrame > 0.0) {
+      // D433 (ADR-0018, Zielbild D371): Pinselflächen nur im Grossen. „Nebel“ wie im Blender-Pass linear
+      // 0 bei 3 m, 1 bei 150 m; Strichradius 0 bis 9 px (bei 1280 Breite) zwischen 0,10 und 0,65, darunter
+      // exakt das Original — die Substanz im Nahbereich bleibt lesbar, Kronen, Ferne und Himmel laufen zu.
+      float nebel = clamp((z - 3.0) / 147.0, 0.0, 1.0);
+      float gewicht = smoothstep(0.06, 0.16, nebel);
+      if (gewicht > 0.0) {
+        float radius = 9.0 * uAFrame * clamp((nebel - 0.10) / 0.55, 0.0, 1.0);
+        farbe.rgb = mix(farbe.rgb, kuwahara(vUv, uTexel * max(radius / 3.0, 0.5)), gewicht);
+      }
+    } else if (uKuwahara > 0.0) farbe = vec4(kuwahara(vUv, uTexel * uKuwahara), 1.0);
+    #endif
+    if (!hdrEndlich(farbe.rgb)) farbe.rgb = hdrNachbarn(tFarbe, vUv);
     float zl = meter(vUv - vec2(uTexel.x, 0.0));
     float zr = meter(vUv + vec2(uTexel.x, 0.0));
     float zu = meter(vUv - vec2(0.0, uTexel.y));
@@ -281,10 +373,19 @@ const FRAGMENT = /* glsl */`
     // bekommt sie an der Hangkante.
     float sprung = max(max(zl - z, zr - z), max(zu - z, zo - z)) / z;
     float kante = smoothstep(uSchwelle, uSchwelle * 3.0, sprung);
+    // Luftperspektive des Blender-Zielbilds: die Fernkämme tragen keine schwarze Konturlinie.
+    kante *= 1.0 - uFernWeich * smoothstep(120.0, 550.0, z);
     // AO: vier Proben um den Pixel weichgezeichnet — das Rauschen des Passes verschwindet,
     // die Verdeckung bleibt. Potenz statt Faktor, damit 0,5 sichtbar dunkler ist als 0,8.
     float ao = 1.0;
-    if (uAO > 0.0) {
+    // D215: Feinstruktur (Halme, Laub) springt in der Tiefe in **beide** Richtungen; eine echte
+    // Kante (Mauerfuss, Stamm vor Boden) nur in eine. Wo beide Achsen springen, verdeckt jeder Halm
+    // seinen Nachbarn, und die Verdeckung wurde zu schwarzen Stoppeln (Wiese, 08.10.2026).
+    float rauh = min(abs(zl - z) + abs(zr - z), abs(zu - z) + abs(zo - z)) / z;
+    // Bei gemischten Tiefen gibt es keine belastbare Fläche für Bildschirm-Verdeckung.
+    // Der Scan behält seine gebackene Verdeckung; nur der falsche Bildschirmanteil entfällt.
+    float fein = smoothstep(0.004, 0.03, rauh) * __AO_FEINANTEIL__;
+    if (uAO > 0.0 && fein < 1.0) {
       if (uRuhig > 0.0) {
         // D263: 4×4 AO-Texel (= 8×8 Bildpixel), tiefengewichtet — das Bayer-Muster verschwindet,
         // Kanten bleiben, weil Proben auf anderer Tiefe (Stamm vor Wiese) kaum zählen.
@@ -301,19 +402,22 @@ const FRAGMENT = /* glsl */`
                  + texture2D(tAO, vUv + vec2(uTexelAO.x, -uTexelAO.y) * 0.5).r
                  + texture2D(tAO, vUv + vec2(-uTexelAO.x, -uTexelAO.y) * 0.5).r);
       ao = pow(clamp(ao, 0.0, 1.0), uAO);
-      // D215: Feinstruktur (Halme, Laub) springt in der Tiefe in **beide** Richtungen; eine echte
-      // Kante (Mauerfuss, Stamm vor Boden) nur in eine. Wo beide Achsen springen, verdeckt jeder Halm
-      // seinen Nachbarn, und die Verdeckung wurde zu schwarzen Stoppeln (Wiese, 08.10.2026).
-      float rauh = min(abs(zl - z) + abs(zr - z), abs(zu - z) + abs(zo - z)) / z;
-      ao = mix(ao, 1.0, smoothstep(0.004, 0.03, rauh) * 0.85);
+      ao = mix(ao, 1.0, fein);
     }
     vec3 rgb = farbe.rgb * ao * (1.0 - uStaerke * kante);
     if (uBloom > 0.0) rgb += texture2D(tBloom, vUv).rgb * uBloom;
     rgb += texture2D(tSchacht, vUv).r * uSchacht;
+    // D560: Sonnenlicht, das der Dunst zur Kamera streut (halbe Auflösung, linear hochgezogen)
+    vec4 dunst = texture2D(tNebel, vUv);
+    // D561: Zusatzdichte dämpft auch; ohne Nebel ist tNebel ungebunden (liest Alpha 1), daher an uNebel gekoppelt
+    float dunstAn = step(1e-6, uNebel.r + uNebel.g + uNebel.b);
+    rgb = rgb * (1.0 - dunst.a * dunstAn) + dunst.rgb * uNebel;
     if (uAbgleich > 0.0) rgb = abgleich(rgb);
-    gl_FragColor = vec4(rgb, 1.0);
+    // Überschreitet die Farbentwicklung das Half-Float-Format, bleibt das Licht weiß/hell.
+    gl_FragColor = vec4(min(rgb, vec3(65504.0)), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+    __AUSGABETON__
   }
 `;
 
@@ -325,6 +429,7 @@ const FRAGMENT = /* glsl */`
  * (Tiere, Figuren) bekommen den Verlauf an der falschen Stelle; die Begrenzung hält den Geist klein.
  */
 const TAA_FRAGMENT = /* glsl */`
+  ${HDR_GLSL}
   #include <common>
   __TIEFE__
   uniform sampler2D tAktuell;
@@ -337,28 +442,89 @@ const TAA_FRAGMENT = /* glsl */`
   uniform float uMischung;
   varying vec2 vUv;
 
+  __TAA_MASKE__
+
   vec3 stauche(vec3 c) { return c / (1.0 + max(max(c.r, c.g), c.b)); }
   vec3 entstauche(vec3 c) { return c / max(1.0 - max(max(c.r, c.g), c.b), 1e-3); }
 
   void main() {
     vec3 mitte = stauche(texture2D(tAktuell, vUv).rgb);
     vec3 lo = mitte, hi = mitte;
+    vec3 integriert = mitte * 4.0;
+    const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    vec2 kantenrichtung = vec2(0.0);
+    float kontrastsumme = 0.0;
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
       if (i == 0 && j == 0) continue;
       vec3 c = stauche(texture2D(tAktuell, vUv + vec2(float(i), float(j)) * uTexel).rgb);
       lo = min(lo, c); hi = max(hi, c);
+      float unterschied = dot(c - mitte, luma);
+      kantenrichtung += vec2(float(i), float(j)) * unterschied;
+      kontrastsumme += abs(unterschied);
+      integriert += c * ((i == 0 || j == 0) ? 2.0 : 1.0);
     }
     float z = meter(vUv);
+    // Falls eine Kompositionsprobe ungültig war, keine Nachbarminima oder
+    // Verlaufsmischung aus dieser Rechnung übernehmen.
+    if (!hdrEndlich(integriert)) {
+      vec3 aktuell = texture2D(tAktuell, vUv).rgb;
+      if (!hdrEndlich(aktuell)) aktuell = hdrNachbarn(tAktuell, vUv);
+      gl_FragColor = vec4(aktuell, z); return;
+    }
+    float kantenzone = 0.0;
+    float langeKante = 0.0;
+    __TAA_FEIN__
     vec4 welt = uKameraWelt * vec4((vUv * 2.0 - 1.0) * uTanHalb * z, -z, 1.0);
     vec4 vor = uVorherVP * welt;
     vec2 vorUv = vor.xy / max(vor.w, 1e-4) * 0.5 + 0.5;
     bool innen = vor.w > 0.0 && vorUv.x > 0.0 && vorUv.y > 0.0 && vorUv.x < 1.0 && vorUv.y < 1.0;
-    vec3 verlauf = clamp(stauche(texture2D(tVerlauf, vorUv).rgb), lo, hi);
+    vec4 alt = texture2D(tVerlauf, vorUv);
+    if (!hdrEndlich(alt.rgb) || !(alt.a > 0.0 && alt.a <= 65504.0)) {
+      gl_FragColor = vec4(entstauche(mitte), z); return;
+    }
+    vec3 verlauf = clamp(stauche(alt.rgb), lo, hi);
+    // Die W-Komponente ist die erwartete Tiefe im vorherigen Kameraraum.
+    float tiefenfehler = abs(alt.a - vor.w) / max(vor.w, 0.001);
     float bewegung = length((vorUv - vUv) / uTexel);
-    float a = mix(uMischung, 0.5, clamp(bewegung / 8.0, 0.0, 1.0));
+    // An gemischten Silhouetten kann schon die nächste Subpixelprobe auf den
+    // Hintergrund fallen. Dort stabilisiert der begrenzte Verlauf die Deckung.
+    float feinzone = kantenzone * (1.0 - langeKante);
+    float a = mix(mix(uMischung, 0.085, feinzone), mix(0.5, 0.18, feinzone), clamp(bewegung / 8.0, 0.0, 1.0));
+    float frei = (1.0 - feinzone) * smoothstep(0.015, 0.06, tiefenfehler) * smoothstep(0.25, 1.0, bewegung);
+    a = mix(a, 1.0, frei);
+    // Ein dunkler Ausreißer braucht zwei unabhängige Belege: hellere Nachbarn
+    // und einen helleren, zur Fläche passenden Verlauf. Dauerhafte dunkle Details bleiben.
+    vec3 gestuetzt = min(integriert / 16.0, verlauf);
+    float beleg = dot(gestuetzt - mitte, luma) / max(dot(gestuetzt, luma), 0.0001);
+    if (uErste < 0.5 && innen) {
+      mitte = mix(mitte, max(mitte, gestuetzt), (1.0 - langeKante) * (1.0 - frei) * smoothstep(0.15, 0.50, beleg));
+    }
     if (uErste > 0.5 || !innen) a = 1.0;
-    gl_FragColor = vec4(entstauche(mix(verlauf, mitte, a)), 1.0);
+    gl_FragColor = vec4(entstauche(mix(verlauf, mitte, a)), z);
   }
+`;
+
+
+/** D433: Temperaturtrennung des A-Frames im Anzeigeraum (Blender-Farbbalance Lift/Gain, dann Sättigung 1,08):
+ * Schatten kühl-violett, Licht warm. Nur im letzten Pass, der auf den Bildschirm schreibt. */
+const AFRAME_TON = /* glsl */`
+    {
+      vec3 t = (gl_FragColor.rgb - 1.0) * vec3(1.03, 1.025, 0.95) + 1.0;
+      t *= vec3(1.04, 1.0, 0.94);
+      float tl = dot(t, vec3(0.2126, 0.7152, 0.0722));
+      gl_FragColor.rgb = clamp(mix(vec3(tl), t, 1.08), 0.0, 1.0);
+    }
+`;
+
+/** Farbentwicklung der Zielbild-Felsmulde im Anzeigeraum. Der Helligkeitswert bleibt
+ * beim Entsättigen erhalten. Nur die Lichter erhalten den warmen Ton des Blender-Renders. */
+const FELS_TON = /* glsl */`
+    {
+      float helligkeit = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+      vec3 farbe = mix(vec3(helligkeit), gl_FragColor.rgb, 0.84);
+      farbe += vec3(0.042, -0.006, -0.052) * smoothstep(0.34, 0.68, helligkeit);
+      gl_FragColor.rgb = clamp(farbe, 0.0, 1.0);
+    }
 `;
 
 /** Letzter Pass mit TAA: Verlauf auf den Bildschirm, mit Tone Mapping und Ausgabefarbraum. */
@@ -367,11 +533,35 @@ const TAA_AUSGABE = /* glsl */`
   uniform sampler2D tQuelle;
   varying vec2 vUv;
   void main() {
-    gl_FragColor = vec4(texture2D(tQuelle, vUv).rgb, 1.0);
+    vec3 mitte = texture2D(tQuelle, vUv).rgb;
+    // Leichter Mikrokontrast im fertigen Verlaufsbild. Die Begrenzung auf
+    // vorhandene Nachbarwerte verhindert neue helle oder dunkle Säume.
+    vec2 px = 1.0 / vec2(textureSize(tQuelle, 0));
+    vec3 links = texture2D(tQuelle, vUv - vec2(px.x, 0.0)).rgb;
+    vec3 rechts = texture2D(tQuelle, vUv + vec2(px.x, 0.0)).rgb;
+    vec3 unten = texture2D(tQuelle, vUv - vec2(0.0, px.y)).rgb;
+    vec3 oben = texture2D(tQuelle, vUv + vec2(0.0, px.y)).rgb;
+    vec3 minimum = min(min(links, rechts), min(unten, oben));
+    vec3 maximum = max(max(links, rechts), max(unten, oben));
+    vec3 korrektur = 0.18 * (mitte - 0.25 * (links + rechts + unten + oben));
+    // Eine durchgehende Kante hat ein gerichtetes Helligkeitsgefälle.
+    // Verstreute dunkle Grashalme und Laubzwischenräume erhalten wenig Zusatzkontrast.
+    const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    float l = dot(mitte, luma), ll = dot(links, luma), lr = dot(rechts, luma);
+    float lu = dot(unten, luma), lo = dot(oben, luma);
+    float summe = abs(l - ll) + abs(l - lr) + abs(l - lu) + abs(l - lo);
+    float gerichtet = length(vec2(lr - ll, lo - lu)) / max(summe, 0.00001);
+    korrektur *= smoothstep(0.68, 0.94, gerichtet) * smoothstep(0.045, 0.16, l);
+    gl_FragColor = vec4(clamp(mitte + korrektur, min(mitte, minimum), max(mitte, maximum)), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+    __AUSGABETON__
   }
 `;
+
+/** Produktionspässe für die kleine WebGL-Regression mit künstlichen HDR-Fehlwerten. */
+export const HDR_PRUEFPFADE = { scheitel: SCHEITEL, tiefe: TIEFE_GLSL, hell: HELL_FRAGMENT,
+  schacht: SCHACHT_FRAGMENT, weich: WEICH_FRAGMENT, komposition: FRAGMENT, verlauf: TAA_FRAGMENT };
 
 /** Halton-Folge (Basis 2 und 3), Teilbildpunkt-Versatz in −0,5…0,5. */
 function halton(i: number, basis: number): number {
@@ -380,14 +570,28 @@ function halton(i: number, basis: number): number {
   return r - 0.5;
 }
 
-export function Kontur({ an, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius = 8,
-  bloom = 0, schacht = 0, sonne, sonnenFarbe = '#ffffff' }: {
-  an: boolean; staerke?: number; schwelle?: number;
+// Nur Grünteile aus dem ersten Ladeumkreis nehmen am Materialvorlauf teil.
+const startGruen = new WeakMap<THREE.Scene, Map<string, THREE.Object3D | null>>();
+
+export function erwarteStartgruen(szene: THREE.Scene, namen: readonly string[]): void {
+  if (!startGruen.has(szene)) startGruen.set(szene, new Map(namen.map(name => [name, null])));
+}
+
+export function meldeGruenVorlauf(szene: THREE.Scene, name: string, teil: THREE.Object3D): void {
+  const offen = startGruen.get(szene);
+  if (offen?.has(name)) offen.set(name, teil);
+}
+
+export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius = 8,
+  bloom = 0, schacht = 0, sonne, sonnenFarbe = '#ffffff', nebel }: {
+  an: boolean; felsAtmosphaere?: boolean; staerke?: number; schwelle?: number;
   /** Verdeckungsstaerke als Exponent; 0 = aus. */
   ao?: number; aoRadius?: number;
   /** D210: Bloom-Staerke (0 = aus) und Lichtschaechte (0 = aus); `sonne` ist die Richtung zur Sonne. */
   bloom?: number; schacht?: number;
   sonne?: readonly [number, number, number]; sonnenFarbe?: THREE.ColorRepresentation;
+  /** D560: Volumennebel mit Lichtbahnen; ohne Kasten aus. */
+  nebel?: NebelKasten | null;
 }) {
   const { gl, scene, camera, size } = useThree();
   const dpr = gl.getPixelRatio();
@@ -395,28 +599,32 @@ export function Kontur({ an, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius 
   bloom = BLOOM_ADRESSE ?? bloom;
   schacht = sonne ? (SCHACHT_ADRESSE ?? schacht) : 0;
   const hellAn = bloom > 0 || schacht > 0;
-  const passAn = an || aoAn || hellAn;
+  const nebelAn = !!nebel;
+  const passAn = an || aoAn || hellAn || nebelAn;
 
+  // HUD-Aktualisierungen können ein neues Größenobjekt mit denselben Maßen liefern.
+  // Nur eine Änderung der Pixelmaße macht die Verlaufsbilder ungültig.
+  const b = Math.max(1, Math.round(size.width * dpr)), h = Math.max(1, Math.round(size.height * dpr));
   const ziel = useMemo(() => {
-    const b = Math.max(1, Math.round(size.width * dpr)), h = Math.max(1, Math.round(size.height * dpr));
     const rt = new THREE.WebGLRenderTarget(b, h, {
       type: THREE.HalfFloatType,
       depthTexture: new THREE.DepthTexture(b, h, THREE.UnsignedIntType),
       samples: MSAA,
     });
-    const aoZiel = new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 2)), Math.max(1, Math.round(h / 2)), { depthBuffer: false });
+    const aoZiel = new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 2)), Math.max(1, Math.round(h / 2)), { format: THREE.RedFormat, depthBuffer: false });
     const viertel = () => new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 4)), Math.max(1, Math.round(h / 4)),
       { depthBuffer: false, type: THREE.HalfFloatType });
     const voll = () => new THREE.WebGLRenderTarget(b, h, { type: THREE.HalfFloatType, depthBuffer: false });
     return {
       rt, aoZiel, hell: viertel(), weich: viertel(), schacht: viertel(),
+      nebel: new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 2)), Math.max(1, Math.round(h / 2)), { depthBuffer: false, type: THREE.HalfFloatType }),
       // D268: TAA — Komposition und zwei Verlaufsbilder (Ping-Pong); sonst gar nicht angelegt.
       komp: TAA_AN ? voll() : null, verlauf: TAA_AN ? [voll(), voll()] as const : null,
     };
-  }, [size, dpr]);
+  }, [b, h]);
   useEffect(() => () => {
     ziel.rt.depthTexture?.dispose(); ziel.rt.dispose(); ziel.aoZiel.dispose();
-    ziel.hell.dispose(); ziel.weich.dispose(); ziel.schacht.dispose();
+    ziel.hell.dispose(); ziel.weich.dispose(); ziel.schacht.dispose(); ziel.nebel.dispose();
     ziel.komp?.dispose(); ziel.verlauf?.forEach(v => v.dispose());
   }, [ziel]);
   // Zustand der Zeitauflösung; neues Ziel (Grössenwechsel) = neuer Zustand = erstes Bild ohne Verlauf.
@@ -426,25 +634,35 @@ export function Kontur({ an, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius 
   }), [ziel]);
 
   const quad = useMemo(() => {
+    const ausgabeton = felsAtmosphaere ? FELS_TON : AFRAME_AN ? AFRAME_TON : '';
     const material = new THREE.ShaderMaterial({
-      vertexShader: SCHEITEL, fragmentShader: FRAGMENT.replace('__TIEFE__', TIEFE_GLSL),
+      defines: AFRAME_AN || KUWAHARA_AN ? { MALFILTER: 1 } : {},
+      vertexShader: SCHEITEL, fragmentShader: FRAGMENT.replace('__TIEFE__', TIEFE_GLSL)
+        .replace('__AO_FEINANTEIL__', BLATTVERLAUF_AN ? '1.0' : '0.85')
+        .replace('__AUSGABETON__', TAA_AN ? '' : ausgabeton),
       uniforms: {
         tFarbe: { value: null }, tTiefe: { value: null }, tAO: { value: null },
         uTexel: { value: new THREE.Vector2() }, uTexelAO: { value: new THREE.Vector2() },
         uNah: { value: 0.2 }, uFern: { value: 1000 },
-        uStaerke: { value: an ? staerke : 0 }, uSchwelle: { value: schwelle }, uAO: { value: ao },
-        tBloom: { value: null }, tSchacht: { value: null },
+        uStaerke: { value: an ? staerke : 0 }, uFernWeich: { value: felsAtmosphaere ? 1 : 0 }, uSchwelle: { value: schwelle }, uAO: { value: ao },
+        tBloom: { value: null }, tSchacht: { value: null }, tNebel: { value: null }, uNebel: { value: new THREE.Color(0, 0, 0) },
         uBloom: { value: 0 }, uSchacht: { value: new THREE.Color(0, 0, 0) },
         uAbgleich: { value: ABGLEICH_AN ? 1 : 0 }, uRuhig: { value: AO_RUHIG ? 1 : 0 },
+        uKuwahara: { value: KUWAHARA_AN ? Math.max(1, dpr) : 0 }, uAFrame: { value: 0 },
       },
       depthTest: false, depthWrite: false,
     });
     const aoMaterial = new THREE.ShaderMaterial({
-      vertexShader: SCHEITEL, fragmentShader: AO_FRAGMENT.replace('__TIEFE__', TIEFE_GLSL),
+      vertexShader: SCHEITEL, fragmentShader: AO_FRAGMENT.replace('__TIEFE__', TIEFE_GLSL)
+        .replace('__AO_FLAECHE__', BLATTVERLAUF_AN ? AO_NORMAL_GLSL : '')
+        .replace('__AO_NORMALE__', BLATTVERLAUF_AN
+          ? 'vec4 flaeche = aoFlaeche(vUv, P, uAOTexel); if (flaeche.a == 0.0) { gl_FragColor = vec4(1.0); return; } vec3 N = flaeche.xyz;'
+          : 'vec3 N = normalize(cross(dFdx(P), dFdy(P)));')
+        .replace('__AO_GUELTIGKEIT__', BLATTVERLAUF_AN ? 'ao = mix(1.0, ao, flaeche.a);' : ''),
       uniforms: {
         tTiefe: { value: null }, uNah: { value: 0.2 }, uFern: { value: 1000 },
         uTanHalb: { value: new THREE.Vector2(1, 1) }, uRadius: { value: aoRadius },
-        uRuhig: { value: AO_RUHIG ? 1 : 0 },
+        uRuhig: { value: AO_RUHIG ? 1 : 0 }, uFrame: { value: 0 }, uAOTexel: { value: new THREE.Vector2(1, 1) },
       },
       depthTest: false, depthWrite: false,
     });
@@ -462,20 +680,69 @@ export function Kontur({ an, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius 
       uniforms: { tHell: { value: null }, uSonneUv: { value: new THREE.Vector2(0.5, 0.5) } },
       depthTest: false, depthWrite: false,
     });
+    const nebelMaterial = new THREE.ShaderMaterial({
+      vertexShader: SCHEITEL, fragmentShader: VOLUMENNEBEL_FRAGMENT.replace('__TIEFE__', TIEFE_GLSL),
+      uniforms: {
+        tTiefe: { value: null }, uNah: { value: 0.2 }, uFern: { value: 1000 },
+        uTanHalb: { value: new THREE.Vector2(1, 1) }, uKameraWelt: { value: new THREE.Matrix4() },
+        tSchatten: { value: null }, uSchattenMatrix: { value: new THREE.Matrix4() }, uSchattenAn: { value: 0 },
+        uZurSonne: { value: new THREE.Vector3(0, 1, 0) }, uKasten: { value: new THREE.Vector3() },
+        uHoehe: { value: new THREE.Vector2() }, uFrame: { value: 0 },
+      },
+      depthTest: false, depthWrite: false,
+    });
     const weichMaterial = new THREE.ShaderMaterial({
       vertexShader: SCHEITEL, fragmentShader: WEICH_FRAGMENT,
       uniforms: { tQuelle: { value: null }, uRichtung: { value: new THREE.Vector2() } },
       depthTest: false, depthWrite: false,
     });
-    const vollbild = (m: THREE.Material) => {
-      const sz = new THREE.Scene(); const me = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
-      me.frustumCulled = false; sz.add(me); return sz;
+    // Ein Dreieck überdeckt den gesamten Bildausschnitt ohne innere Diagonale.
+    const dreieck = new THREE.BufferGeometry();
+    dreieck.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    dreieck.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+    const vollbild = (material: THREE.Material) => {
+      const szene = new THREE.Scene();
+      const netz = new THREE.Mesh(dreieck, material);
+      netz.frustumCulled = false;
+      szene.add(netz);
+      return szene;
     };
-    const bild = new THREE.Scene(); const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material); mesh.frustumCulled = false; bild.add(mesh);
-    const aoBild = new THREE.Scene(); const aoMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), aoMaterial); aoMesh.frustumCulled = false; aoBild.add(aoMesh);
+    const bild = vollbild(material), aoBild = vollbild(aoMaterial);
     const kam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const taaMaterial = TAA_AN ? new THREE.ShaderMaterial({
-      vertexShader: SCHEITEL, fragmentShader: TAA_FRAGMENT.replace('__TIEFE__', TIEFE_GLSL),
+      vertexShader: SCHEITEL, fragmentShader: TAA_FRAGMENT.replace('__TIEFE__', TIEFE_GLSL)
+        .replace('__TAA_MASKE__', BLATTVERLAUF_AN ? TAA_MASKE_GLSL : '')
+        .replace('__TAA_FEIN__', BLATTVERLAUF_AN ? /* glsl */ `
+          float zl = meter(vUv - vec2(uTexel.x, 0.0)), zr = meter(vUv + vec2(uTexel.x, 0.0));
+          float zu = meter(vUv - vec2(0.0, uTexel.y)), zo = meter(vUv + vec2(0.0, uTexel.y));
+          float zlu = meter(vUv + uTexel * vec2(-1.0, -1.0)), zru = meter(vUv + uTexel * vec2(1.0, -1.0));
+          float zlo = meter(vUv + uTexel * vec2(-1.0, 1.0)), zro = meter(vUv + uTexel * vec2(1.0, 1.0));
+          // Das Umfeld hält die Kante auch bei wechselnder MSAA-Tiefenprobe fest.
+          // Gleichmässige Tiefenneigungen lösen keine zusätzliche Filterung aus.
+          kantenzone = taaKantenUmfeld(z, zl, zr, zu, zo, zlu, zru, zlo, zro);
+          // Beidseitiger Sprung: dünne Blatt-/Aststruktur. Eine breite Dachkante bleibt scharf.
+          float fein = max(max(taaGrat(z, zl, zr), taaGrat(z, zu, zo)),
+                           max(taaGrat(z, zlu, zro), taaGrat(z, zru, zlo)));
+          // Eine durchgehende Materialgrenze zeigt auf derselben Seite höheren
+          // Kontrast. Bei verstreuten Halmen, Zweigen und Punkten heben sich die Richtungen auf.
+          float richtung = length(kantenrichtung);
+          float gerichtet = richtung / max(kontrastsumme, 0.00001);
+          float duenn = smoothstep(0.004, 0.03, fein / max(z, 0.001));
+          // Nur an gerichteten Tiefenkanten: bestätigen, dass auf BEIDEN Seiten
+          // noch sechs Pixel auseinander dieselbe Vorder-/Hinterfläche liegt.
+          if (kantenzone > 0.75 && duenn < 0.1 && gerichtet > 0.55 && richtung > 0.008) {
+            vec2 normale = kantenrichtung / richtung;
+            vec2 entlang = vec2(-normale.y, normale.x) * 3.0 * uTexel;
+            vec2 quer = normale * 2.0 * uTexel;
+            float a1 = meter(vUv + entlang + quer), b1 = meter(vUv + entlang - quer);
+            float a2 = meter(vUv - entlang + quer), b2 = meter(vUv - entlang - quer);
+            float trennung = min(abs(a1-b1), abs(a2-b2)) / max(min(min(a1,b1), min(a2,b2)), 0.001);
+            float ebenenfehler = max(abs(a1-a2) / max(min(a1,a2), 0.001), abs(b1-b2) / max(min(b1,b2), 0.001));
+            langeKante = smoothstep(0.12, 0.30, trennung) * (1.0 - smoothstep(0.012, 0.04, ebenenfehler));
+          }
+          float anteil = 1.0 - 0.95 * langeKante;
+          mitte = mix(mitte, integriert / 16.0, kantenzone * anteil);
+        ` : ''),
       uniforms: {
         tAktuell: { value: null }, tVerlauf: { value: null }, tTiefe: { value: null },
         uNah: { value: 0.2 }, uFern: { value: 1000 }, uTexel: { value: new THREE.Vector2() },
@@ -485,28 +752,88 @@ export function Kontur({ an, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius 
       depthTest: false, depthWrite: false,
     }) : null;
     const ausgabeMaterial = TAA_AN ? new THREE.ShaderMaterial({
-      vertexShader: SCHEITEL, fragmentShader: TAA_AUSGABE, uniforms: { tQuelle: { value: null } },
+      vertexShader: SCHEITEL, fragmentShader: TAA_AUSGABE.replace('__AUSGABETON__', ausgabeton), uniforms: { tQuelle: { value: null } },
       depthTest: false, depthWrite: false,
     }) : null;
-    return { material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, bild, aoBild,
-      hellBild: vollbild(hellMaterial), schachtBild: vollbild(schachtMaterial), weichBild: vollbild(weichMaterial), kam,
+    return { dreieck, material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, nebelMaterial, bild, aoBild,
+      hellBild: vollbild(hellMaterial), nebelBild: vollbild(nebelMaterial), schachtBild: vollbild(schachtMaterial), weichBild: vollbild(weichMaterial), kam,
       taaMaterial, ausgabeMaterial,
       taaBild: taaMaterial ? vollbild(taaMaterial) : null, ausgabeBild: ausgabeMaterial ? vollbild(ausgabeMaterial) : null };
-  }, [an, staerke, schwelle, ao, aoRadius]);
+  }, [an, felsAtmosphaere, staerke, schwelle, ao, aoRadius, dpr]);
   useEffect(() => () => {
+    quad.dreieck.dispose();
     quad.material.dispose(); quad.aoMaterial.dispose();
-    quad.hellMaterial.dispose(); quad.schachtMaterial.dispose(); quad.weichMaterial.dispose();
+    quad.hellMaterial.dispose(); quad.schachtMaterial.dispose(); quad.weichMaterial.dispose(); quad.nebelMaterial.dispose();
     quad.taaMaterial?.dispose(); quad.ausgabeMaterial?.dispose();
   }, [quad]);
   const sonnenFarbeLinear = useMemo(() => new THREE.Color(sonnenFarbe), [sonnenFarbe]);
-  const hilf = useMemo(() => ({ v: new THREE.Vector3(), vor: new THREE.Vector3() }), []);
+  const hilf = useMemo(() => ({ v: new THREE.Vector3(), vor: new THREE.Vector3(), licht: null as THREE.DirectionalLight | null, nebelBild: 0, farbe: new THREE.Color() }), []);
 
+  // Nach dem Geländeaufbau auch die seitlichen Startansichten einmal mit dem echten
+  // Licht und dem Farbraum des Hauptpasses zeichnen. Ein Pixel genügt für Programme,
+  // Materialtexturen und Vertexpuffer. Je Ansicht ein Ladebild.
+  const vorlauf = useMemo(() => PROGRAMMVORLAUF_AN ? {
+    kamera: new THREE.PerspectiveCamera(), ausschnitt: new THREE.Vector4(), mitte: new THREE.Vector3(), start: new THREE.Vector3(),
+    richtung: 0, frist: 0, bereitGemeldet: false, fertig: false,
+    marke: `ortsvorlauf-${ORTSPARAMETER.get('ziel') ?? 'start'}`,
+  } : null, [gl, scene]);
   // Prioritaet 1 uebernimmt das Zeichnen von fiber — auch wenn der Pass aus ist,
   // damit der Vergleich A/B denselben Weg nimmt und nur der Pass fehlt.
   // fiber setzt `gl.info` je `render()` zurueck — nach dem Quad staende im HUD
   // „2 Dreiecke, 1 Aufruf". Deshalb von Hand: einmal je Bild, vor der Szene.
   useEffect(() => { gl.info.autoReset = false; return () => { gl.info.autoReset = true; }; }, [gl]);
   useFrame(() => {
+    if (vorlauf && !vorlauf.fertig && camera instanceof THREE.PerspectiveCamera && gelaendeGeladen()) {
+      const offen = startGruen.get(scene);
+      if (vorlauf.richtung === 0) {
+        performance.mark(vorlauf.marke + '-beginn');
+        vorlauf.start.copy(camera.position);
+        vorlauf.frist = performance.now() + 5000;
+      }
+      // Das HUD hat ein eigenes Zeitlimit. Solange die Kamera am Start steht,
+      // können danach eintreffende Grünteile ihre Puffer noch in Ruhe laden.
+      if (vorlauf.richtung >= 3 && camera.position.distanceToSquared(vorlauf.start) > 0.25) offen?.clear();
+      let gruppe: [string, THREE.Object3D | null] | undefined;
+      if (vorlauf.richtung >= 3 && offen) {
+        for (const eintrag of offen) if (eintrag[1]) { gruppe = eintrag; break; }
+      }
+      if (vorlauf.richtung < 3 || gruppe) {
+        gl.setRenderTarget(passAn ? ziel.rt : null);
+        const scissorTest = gl.getScissorTest(), schatten = gl.shadowMap.autoUpdate;
+        gl.getScissor(vorlauf.ausschnitt);
+        try {
+          gl.shadowMap.autoUpdate = false;
+          gl.setScissor(0, 0, 1, 1);
+          gl.setScissorTest(true);
+          const k = vorlauf.kamera;
+          k.copy(camera, false);
+          k.fov = 115;
+          k.aspect = 1.5;
+          k.zoom = 1;
+          if (gruppe?.[1]) k.lookAt(gruppe[1].getWorldPosition(vorlauf.mitte));
+          else if (WEHR_PROGRAMMVORLAUF_AN) k.rotateY(vorlauf.richtung === 0 ? Math.PI : (vorlauf.richtung === 1 ? -1 : 1) * Math.PI / 2);
+          else k.rotation.set(0, vorlauf.richtung * 2 * Math.PI / 3, 0);
+          k.updateProjectionMatrix();
+          gl.render(scene, k);
+        } finally {
+          gl.setScissor(vorlauf.ausschnitt);
+          gl.setScissorTest(scissorTest);
+          gl.shadowMap.autoUpdate = schatten;
+        }
+        if (gruppe) {
+          offen?.delete(gruppe[0]);
+          performance.mark(vorlauf.marke + '-gruen-' + gruppe[0]);
+        }
+        else vorlauf.richtung++;
+      }
+      if (vorlauf.richtung === 3 && !vorlauf.bereitGemeldet && (!offen?.size || performance.now() >= vorlauf.frist)) {
+        vorlauf.bereitGemeldet = true;
+        performance.mark(vorlauf.marke + '-bereit');
+        performance.measure(vorlauf.marke, vorlauf.marke + '-beginn', vorlauf.marke + '-bereit');
+        meldeFertig('ortsvorlauf');
+      }
+      vorlauf.fertig = vorlauf.bereitGemeldet && !offen?.size;
+    }
     gl.info.reset();
     if (!passAn) { gl.setRenderTarget(null); gl.render(scene, camera); return; }
     const k = camera as THREE.PerspectiveCamera;
@@ -524,6 +851,8 @@ export function Kontur({ an, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius 
       const ua = quad.aoMaterial.uniforms;
       ua.tTiefe.value = ziel.rt.depthTexture;
       ua.uNah.value = k.near; ua.uFern.value = k.far;
+      ua.uFrame.value = taaAn ? taa.bild % 16 : 0;
+      ua.uAOTexel.value.set(1 / ziel.aoZiel.width, 1 / ziel.aoZiel.height);
       const th = Math.tan(k.fov * Math.PI / 360);
       ua.uTanHalb.value.set(th * k.aspect, th);
       gl.setRenderTarget(ziel.aoZiel);
@@ -560,8 +889,36 @@ export function Kontur({ an, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius 
         gl.setRenderTarget(ziel.hell); gl.render(quad.weichBild, quad.kam);
       }
     }
+    // D560: Volumennebel — Strahl je Pixel (halbe Auflösung) mit der Schattenkarte der Sonne
+    let nebelFarbe: THREE.Color | null = null;
+    if (nebel) {
+      if (!hilf.licht || !hilf.licht.parent) {
+        hilf.licht = null;
+        scene.traverse(o => { if (!hilf.licht && o instanceof THREE.DirectionalLight && o.castShadow) hilf.licht = o; });
+      }
+      const licht = hilf.licht, un = quad.nebelMaterial.uniforms;
+      if (licht) {
+        const karte = licht.shadow.map?.depthTexture ?? null;
+        un.tSchatten.value = karte; un.uSchattenAn.value = karte && karte.compareFunction ? 1 : 0;
+        un.uSchattenMatrix.value.copy(licht.shadow.matrix);
+        un.uZurSonne.value.copy(licht.position).sub(licht.target.position).normalize();
+        nebelFarbe = quad.material.uniforms.uNebel.value.copy(licht.color).multiplyScalar(licht.intensity)
+          .multiply(hilf.farbe.setRGB(nebel.farbe[0], nebel.farbe[1], nebel.farbe[2]));
+        un.tTiefe.value = ziel.rt.depthTexture; un.uNah.value = k.near; un.uFern.value = k.far;
+        const th = Math.tan(k.fov * Math.PI / 360);
+        un.uTanHalb.value.set(th * k.aspect, th);
+        un.uKameraWelt.value.copy(k.matrixWorld);
+        un.uKasten.value.set(nebel.x, nebel.z, nebel.halb);
+        un.uHoehe.value.set(nebel.unten, nebel.oben);
+        un.uFrame.value = taaAn ? taa.bild % 64 : (hilf.nebelBild++ % 64);
+        gl.setRenderTarget(ziel.nebel);
+        gl.render(quad.nebelBild, quad.kam);
+      }
+    }
     gl.setRenderTarget(taaAn ? ziel.komp : null);
     const u = quad.material.uniforms;
+    u.tNebel.value = nebelFarbe ? ziel.nebel.texture : null;
+    if (!nebelFarbe) u.uNebel.value.setRGB(0, 0, 0);
     u.tBloom.value = bloom > 0 ? ziel.hell.texture : null;
     u.uBloom.value = bloom;
     const schachtWert = schacht * schachtSichtbar;
@@ -572,6 +929,7 @@ export function Kontur({ an, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius 
     u.tAO.value = aoAn ? ziel.aoZiel.texture : null;
     u.uAO.value = aoAn ? ao : 0;
     u.uTexel.value.set(1 / ziel.rt.width, 1 / ziel.rt.height);
+    u.uAFrame.value = AFRAME_AN ? ziel.rt.width / 1280 : 0;
     u.uTexelAO.value.set(1 / ziel.aoZiel.width, 1 / ziel.aoZiel.height);
     u.uNah.value = k.near; u.uFern.value = k.far;
     gl.render(quad.bild, quad.kam);

@@ -11,16 +11,16 @@
  * - Himmelsfoto (HDRI, CC0) als Umgebungslicht und Hintergrund,
  * - GTAO (Umgebungsverdeckung), SSR (Spiegelung im Wasser), TRAA (zeitliche Kantenglättung).
  *
- * Was fehlt und das Bild vom Spiel unterscheidet: der Grasteppich (GLSL, hier ein einfacher
- * Halmersatz), Wind, Nebelshader, Kontur, die gerechnete Dämmerung. Die Probe zeigt die Plattform,
- * nicht ein fertiges Spiel. Schalter: `?ssr=0`, `?ao=0`, `?traa=0`, `?hdri=0`, `?schatten=0`, `?karten=0`,
+ * Der Spiel-Grasteppich, Nebelshader, Kontur und die gerechnete Dämmerung fehlen hier.
+ * D532: `?fahrt=wehrwald&uferhalme=1` zeigt instanzierte Uferhalme mit TSL-Wind
+ * auf der Vergleichskamera. Schalter: `?ssr=0`, `?ssr=alle`, `?ao=0`, `?traa=0`, `?hdri=0`, `?schatten=0`, `?karten=0`,
  * `?halme=0`, `?bauten=0` (Fehlersuche), `?echt=1` (Querbett,
  * grünes Ufer, Laubkarten wie im Spiel).
  */
 import * as THREE from 'three/webgpu';
 import {
   pass, mrt, output, normalView, packNormalToRGB, unpackRGBToNormal, metalness, roughness,
-  velocity, vec2, vec4, sample, blendColor, texture, positionWorld, vertexColor, uv, mix, color,
+  velocity, vec2, vec4, sample, blendColor, texture, positionWorld, vertexColor, uv, mix, color, smoothstep,
 } from 'three/tsl';
 import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js';
 import { ssr } from 'three/examples/jsm/tsl/display/SSRNode.js';
@@ -34,11 +34,32 @@ import { zerlegeBaender, baueWasserKachel } from '../world/baender.js';
 import { BAUWERKE, bauwerkPfad, gesperrt } from '../world/bauwerke.js';
 import { baueLaubkarten, schrumpfeHuelle, kartenArtFuer } from '../world/laubkarten.js';
 import { STIMMUNG } from '../world/stimmung.js';
+import blicke from '../../tools/mess/wasser-blicke.json';
+import { baueUferhalme } from './uferhalme.js';
 
 const suche = new URLSearchParams(location.search);
 const aus = (n: string) => suche.get(n) === '0';
 const hud = document.getElementById('hud')!;
 const start = performance.now();
+if (aus('hud')) hud.hidden = true;
+
+interface Ufermessung {
+  intervalle: number[];
+  gpuZeiten: number[];
+  dreiecke: number;
+  aufrufe: number;
+  halme: number;
+  backend: 'WebGPU' | 'WebGL2';
+}
+
+declare global {
+  interface Window {
+    __uferblick?: {
+      setzePhase(phase: number): void;
+      messe(dauerMs: number): Promise<Ufermessung>;
+    };
+  }
+}
 
 /** Kamera des Bildtors am Stauwehr (D255): Augpunkt, Ziel, Brennweite. */
 const KAMERA = { auge: new THREE.Vector3(1068, 48.25, 867), ziel: new THREE.Vector3(1105, 44.19, 842), fov: 42.6 };
@@ -53,7 +74,9 @@ async function main() {
   // `?webgl=1`: dasselbe Node-System auf dem WebGL2-Backend. Für Bilder ohne GPU (SwiftShader): Dort
   // verliert das WebGPU-Gerät schon bei der einfachsten Nachbearbeitung den Kontakt (12.11.2026,
   // ein Würfel ohne Nachbearbeitung läuft). Auf dem M1 ohne Schalter mit echtem WebGPU.
-  const renderer = new THREE.WebGPURenderer({ antialias: false, forceWebGL: suche.get('webgl') === '1' });
+  const renderer = new THREE.WebGPURenderer({
+    antialias: false, forceWebGL: suche.get('webgl') === '1', trackTimestamp: suche.get('gpuzeit') === '1',
+  });
   renderer.setPixelRatio(devicePixelRatio);
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -76,6 +99,21 @@ async function main() {
   const camera = new THREE.PerspectiveCamera(KAMERA.fov, innerWidth / innerHeight, 0.2, 3000);
   camera.position.copy(KAMERA.auge);
   camera.lookAt(KAMERA.ziel);
+  const fahrt = suche.get('fahrt') === 'wehrwald' ? blicke.wehrwald : undefined;
+  const setzePhase = (phase: number) => {
+    if (!fahrt) return;
+    const t = THREE.MathUtils.clamp(phase, 0, 1) * (fahrt.punkte.length - 1);
+    const i = Math.min(fahrt.punkte.length - 2, Math.floor(t));
+    const von = fahrt.punkte[i], nach = fahrt.punkte[i + 1], anteil = t - i;
+    const wert = (j: number) => THREE.MathUtils.lerp(von[j], nach[j], anteil);
+    camera.position.set(wert(0), wert(1), wert(2));
+    camera.lookAt(wert(3), wert(4), wert(5));
+  };
+  if (fahrt) {
+    camera.fov = fahrt.fov;
+    camera.updateProjectionMatrix();
+    setzePhase(0);
+  }
 
   // Himmelsfoto: Licht und Hintergrund. SSR braucht die äquirektanguläre Karte mit CPU-Daten.
   let himmel: THREE.DataTexture | null = null;
@@ -115,10 +153,11 @@ async function main() {
   hud.textContent = 'Gelände …';
   const mitte = new THREE.Vector2((KAMERA.auge.x + KAMERA.ziel.x) / 2, (KAMERA.auge.z + KAMERA.ziel.z) / 2);
   const n = Math.round(2 * GELAENDE_HALB / GELAENDE_RASTER) + 1;
+  const x0 = mitte.x - GELAENDE_HALB, z0 = mitte.y - GELAENDE_HALB;
   const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3);
   const c = new THREE.Color();
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    const x = mitte.x - GELAENDE_HALB + j * GELAENDE_RASTER, z = mitte.y - GELAENDE_HALB + i * GELAENDE_RASTER;
+    const x = x0 + j * GELAENDE_RASTER, z = z0 + i * GELAENDE_RASTER;
     const k = (i * n + j) * 3;
     pos[k] = x; pos[k + 1] = feld.hoehe(x, z); pos[k + 2] = z;
     feld.bodenfarbe(x, z, c);
@@ -192,41 +231,55 @@ async function main() {
   // Halmersatz: ein Halm, instanziert, Positionen aus einem Seed. Normale nach oben wie im
   // Spiel (D121), damit die Wiese als Fläche schattiert und nicht als Stoppeln.
   hud.textContent = 'Halme …';
-  const halm = new THREE.BufferGeometry();
-  const hp = [-0.5, 0, 0, 0.5, 0, 0, -0.35, 0.45, 0, 0.35, 0.45, 0, -0.15, 0.8, 0, 0.15, 0.8, 0, 0, 1, 0];
-  halm.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3));
-  halm.setAttribute('normal', new THREE.Float32BufferAttribute(hp.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  halm.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 0.45, 1, 0.45, 0, 0.8, 1, 0.8, 0.5, 1], 2));
-  halm.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]);
-  const halmMat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.85 });
-  halmMat.colorNode = mix(color('#3d4d1e'), color('#a8b85e'), uv().y);
-  const halme = new THREE.InstancedMesh(halm, halmMat, HALM_ZAHL);
-  const blick = new THREE.Vector2(KAMERA.auge.x + (KAMERA.ziel.x - KAMERA.auge.x) * 0.4, KAMERA.auge.z + (KAMERA.ziel.z - KAMERA.auge.z) * 0.4);
-  let a = 12345;
-  const zuf = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sk = new THREE.Vector3(), p = new THREE.Vector3(), achse = new THREE.Vector3();
-  let gesetzt = 0;
-  for (let i = 0; i < HALM_ZAHL * 3 && gesetzt < HALM_ZAHL; i++) {
-    const r = HALM_RADIUS * Math.sqrt(zuf()), w = zuf() * Math.PI * 2;
-    const x = blick.x + Math.cos(w) * r, z = blick.y + Math.sin(w) * r;
-    const biom = feld.biom(x, z);
-    if ((biom !== 'wiese' && biom !== 'gebuesch' && !(biom === 'wald' && zuf() < 0.25)) || feld.wasserTiefe(x, z) > 0.02 || gesperrt(x, z, 'streu') && zuf() < 0.5) continue;
-    p.set(x, feld.hoehe(x, z), z);
-    q.setFromAxisAngle(achse.set(0, 1, 0), zuf() * Math.PI * 2)
-      .multiply(new THREE.Quaternion().setFromAxisAngle(achse.set(1, 0, 0), (zuf() - 0.5) * 0.6));
-    const h = 0.25 + zuf() * 0.45;
-    sk.set(0.035 + zuf() * 0.03, h, 1);
-    m.compose(p, q, sk);
-    halme.setMatrixAt(gesetzt, m);
-    c.setHSL(0.2 + zuf() * 0.06, 0.45, 0.35 + zuf() * 0.2);
-    halme.setColorAt(gesetzt, c);
-    gesetzt++;
+  const ufer = suche.get('uferhalme') === '1' && !aus('halme') ? baueUferhalme(welt, feld, (x, z) => {
+    // Auf dem tatsächlich gezeichneten Dreieck wurzeln, auch an steilen Uferkanten.
+    const gx = (x - x0) / GELAENDE_RASTER, gz = (z - z0) / GELAENDE_RASTER;
+    const ix = Math.floor(gx), iz = Math.floor(gz), u = gx - ix, v = gz - iz;
+    const k = (iz * n + ix) * 3 + 1;
+    const a = pos[k], b = pos[k + 3], d = pos[k + n * 3], e = pos[k + n * 3 + 3];
+    return u + v <= 1 ? a + u * (b - a) + v * (d - a) : e + (1 - u) * (d - e) + (1 - v) * (b - e);
+  }) : null;
+  const gesetzt = ufer?.anzahl ?? (aus('halme') ? 0 : setzeHalmersatz());
+  if (ufer) scene.add(ufer.mesh);
+
+  function setzeHalmersatz() {
+    const halm = new THREE.BufferGeometry();
+    const hp = [-0.5, 0, 0, 0.5, 0, 0, -0.35, 0.45, 0, 0.35, 0.45, 0, -0.15, 0.8, 0, 0.15, 0.8, 0, 0, 1, 0];
+    halm.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3));
+    halm.setAttribute('normal', new THREE.Float32BufferAttribute(hp.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    halm.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 0.45, 1, 0.45, 0, 0.8, 1, 0.8, 0.5, 1], 2));
+    halm.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]);
+    const halmMat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.85 });
+    halmMat.colorNode = mix(color('#3d4d1e'), color('#a8b85e'), uv().y);
+    const halme = new THREE.InstancedMesh(halm, halmMat, HALM_ZAHL);
+    const blick = new THREE.Vector2(KAMERA.auge.x + (KAMERA.ziel.x - KAMERA.auge.x) * 0.4, KAMERA.auge.z + (KAMERA.ziel.z - KAMERA.auge.z) * 0.4);
+    let a = 12345;
+    const zuf = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sk = new THREE.Vector3(), p = new THREE.Vector3(), achse = new THREE.Vector3();
+    let gesetzt = 0;
+    for (let i = 0; i < HALM_ZAHL * 3 && gesetzt < HALM_ZAHL; i++) {
+      const r = HALM_RADIUS * Math.sqrt(zuf()), w = zuf() * Math.PI * 2;
+      const x = blick.x + Math.cos(w) * r, z = blick.y + Math.sin(w) * r;
+      const biom = feld.biom(x, z);
+      if ((biom !== 'wiese' && biom !== 'gebuesch' && !(biom === 'wald' && zuf() < 0.25)) || feld.wasserTiefe(x, z) > 0.02 || gesperrt(x, z, 'streu') && zuf() < 0.5) continue;
+      p.set(x, feld.hoehe(x, z), z);
+      q.setFromAxisAngle(achse.set(0, 1, 0), zuf() * Math.PI * 2)
+        .multiply(new THREE.Quaternion().setFromAxisAngle(achse.set(1, 0, 0), (zuf() - 0.5) * 0.6));
+      const h = 0.25 + zuf() * 0.45;
+      sk.set(0.035 + zuf() * 0.03, h, 1);
+      m.compose(p, q, sk);
+      halme.setMatrixAt(gesetzt, m);
+      c.setHSL(0.2 + zuf() * 0.06, 0.45, 0.35 + zuf() * 0.2);
+      halme.setColorAt(gesetzt, c);
+      gesetzt++;
+    }
+    halme.count = gesetzt;
+    halme.receiveShadow = true;
+    halme.castShadow = false;
+    halme.frustumCulled = false;
+    scene.add(halme);
+    return gesetzt;
   }
-  halme.count = gesetzt;
-  halme.receiveShadow = true;
-  halme.castShadow = false;
-  halme.frustumCulled = false;
-  if (!aus('halme')) scene.add(halme);
 
   // Nachbearbeitung, nur fertige Bausteine.
   const pipeline = new THREE.RenderPipeline(renderer);
@@ -252,7 +305,10 @@ async function main() {
       metalnessNode: mr.r, roughnessNode: mr.g, camera, reflectNonMetals: true,
       ...(himmel ? { environmentNode: himmel } : {}),
     });
-    bild = blendColor(farbe, r) as unknown as THREE.Node<'vec4'>;
+    // Glattes Wasser behält SSR. Auf mattem Gras und Gelände erzeugten die
+    // verschwommenen Treffer dunkle Flecken jenseits der Wasserlinie.
+    const gewicht = suche.get('ssr') === 'alle' ? r.a : r.a.mul(smoothstep(0.10, 0.24, mr.g).oneMinus());
+    bild = blendColor(farbe, vec4(r.rgb, gewicht)) as unknown as THREE.Node<'vec4'>;
   }
   if (!aus('ao')) {
     const v = ao(tiefe, normale, camera);
@@ -262,18 +318,61 @@ async function main() {
   }
   pipeline.outputNode = suche.get('mrt') !== null ? farbe : aus('traa') ? bild : traa(bild, tiefe, geschw, camera);
 
+  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
+  const gpuZeit = backend === 'WebGPU' && suche.get('gpuzeit') === '1' && renderer.hasFeature('timestamp-query');
+  let lauf: {
+    start: number;
+    dauer: number;
+    ergebnis: Ufermessung;
+    einloesen: (ergebnis: Ufermessung) => void;
+  } | undefined;
+  let gpuProbe: Promise<void> | undefined;
+  if (fahrt) window.__uferblick = {
+    setzePhase,
+    messe(dauer) {
+      if (lauf || !Number.isFinite(dauer) || dauer <= 0) throw new Error('Messdauer oder laufende Ufermessung prüfen.');
+      return new Promise(einloesen => {
+        lauf = { start: 0, dauer, einloesen, ergebnis: {
+          intervalle: [], gpuZeiten: [], dreiecke: 0, aufrufe: 0, halme: gesetzt, backend,
+        } };
+      });
+    },
+  };
+
   let bilder = 0, letzte = performance.now();
   const zeiten: number[] = [];
   renderer.setAnimationLoop(() => {
     const t = performance.now();
-    zeiten.push(t - letzte); letzte = t;
+    const dt = t - letzte;
+    zeiten.push(dt); letzte = t;
     if (zeiten.length > 30) zeiten.shift();
+    const messung = lauf;
+    if (messung) {
+      if (messung.start === 0) messung.start = t;
+      else messung.ergebnis.intervalle.push(dt);
+      setzePhase((t - messung.start) / messung.dauer);
+    }
+    if (ufer) ufer.setzeZeit((t - start) / 1000);
     if (aus('pipeline')) renderer.render(scene, camera); else pipeline.render();
     bilder++;
-    const ms = zeiten.reduce((s, x) => s + x, 0) / zeiten.length;
     const info = renderer.info.render;
+    if (gpuZeit && !gpuProbe && bilder % 12 === 0) {
+      gpuProbe = renderer.resolveTimestampsAsync().then(ms => {
+        if (ms !== undefined && Number.isFinite(ms) && ms > 0) messung?.ergebnis.gpuZeiten.push(ms);
+      }).finally(() => { gpuProbe = undefined; });
+    }
+    if (messung && t - messung.start >= messung.dauer) {
+      lauf = undefined;
+      messung.ergebnis.dreiecke = info.triangles;
+      messung.ergebnis.aufrufe = info.drawCalls;
+      if (gpuProbe) void gpuProbe.then(() => messung.einloesen(messung.ergebnis));
+      else messung.einloesen(messung.ergebnis);
+    }
+    // Die Anzeige muss nicht je Animationstakt neu gesetzt werden.
+    if (bilder % 10 !== 0 && bilder !== BILDER_BIS_FERTIG + 1) return;
+    const ms = zeiten.reduce((s, x) => s + x, 0) / zeiten.length;
     // „Ladezeit … s" erst nach 40 Bildern: TRAA braucht Verlauf, sonst misst man das erste, rohe Bild.
-    hud.textContent = `WebGPU-Probe Stauwehr (${(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2'})\n${info.triangles.toLocaleString('de-DE')} Dreiecke\n${info.drawCalls} Aufrufe\n${kartenZahl.toLocaleString('de-DE')} Karten, ${gesetzt.toLocaleString('de-DE')} Halme\n${ms.toFixed(1)} ms je Bild`
+    hud.textContent = `WebGPU-Probe Stauwehr (${backend})\n${info.triangles.toLocaleString('de-DE')} Dreiecke\n${info.drawCalls} Aufrufe\n${kartenZahl.toLocaleString('de-DE')} Karten, ${gesetzt.toLocaleString('de-DE')} Halme\n${ms.toFixed(1)} ms je Bild`
       + (bilder > BILDER_BIS_FERTIG ? `\nLadezeit ${((t - start) / 1000).toFixed(1)} s` : '');
   });
 }
