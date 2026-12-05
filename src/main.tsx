@@ -1,5 +1,5 @@
 import { ORTSPARAMETER } from './spiel/zielort.js';
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { StrictMode, useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { entpackeWelt, type Weltdaten } from './world/osm.js';
@@ -48,7 +48,10 @@ import { markenFassung, markenLadung } from './spiel/marke.js';
 import { setzeHeldWahl, STANDARD_HELD } from './spieler/held.js';
 import { ladeStand, speichereStand, LEERER_STAND, letzteMeldungen,
          type Spielstand, type TeamEintrag } from './spiel/spielstand.js';
-import { MELDUNG_KONTEXT, MELDUNG_KONTEXT_ZURUECK, sollSichern } from './spiel/spielphase.js';
+import { MELDUNG_KONTEXT, MELDUNG_KONTEXT_ZURUECK, START as PHASE_START, naechste as naechstePhase, pausenTaste,
+  pausenbildschirmOffen, simulationLaeuft, sollSichern, tageszeitName, tageszeitWeiter } from './spiel/spielphase.js';
+import { Pausenbildschirm } from './ui/Pausenbildschirm.js';
+import { aktionenVon } from './spieler/eingabe.js';
 import { benutzeBildrate } from './spiel/bildrate.js';
 import { AKTIVE_REGION, adresseFuer, ankunft, inRegion, nachbarAn, type Seite } from './spiel/region.js';
 
@@ -149,6 +152,13 @@ const LAGER_PROBE = new URLSearchParams(location.search).has('lager');
 /** D181: Messadresse `?zuflucht=<ort>` — gilt als letzte Zuflucht, damit das Aufwachen prüfbar ist. */
 const ZUFLUCHT_PROBE = LAGER_PROBE ? new URLSearchParams(location.search).get('zuflucht') : null;
 const HELD_EDITOR = new URLSearchParams(location.search).get('held') === 'editor';
+/**
+ * `?pause=<s>` (D571): öffnet den Pausenbildschirm `s` Sekunden nach dem Laden (`?pause=1` eine Sekunde) —
+ * zum Ansehen am M1 ohne Esc. Die Verzögerung ist nötig: Öffnet die Pause, bevor die Welt ein Bild
+ * gezeichnet hat, steht dahinter ein schwarzes Bild (die Bildschleife steht ja). Messadressen pausieren
+ * sonst nie von selbst (Tab, Fokus), siehe `App`.
+ */
+const PAUSE_PROBE = (() => { const s = Number(new URLSearchParams(location.search).get('pause')); return Number.isFinite(s) && s > 0 ? s : 0; })();
 
 /** Wegelager in der Welt (D175): an einem Ort festgemacht, Versatz in Metern (x, z). */
 /** Nach so langer Spielzeit (echte Minuten) sitzt am geschlagenen Lager wieder jemand (D178). */
@@ -227,9 +237,17 @@ function App() {
    * sieht niemand, aber ein Rerender je Bild der ganzen App wäre teuer.
    */
   const [tageslauf, setTageslauf] = useState(!MESSADRESSE);
+  /**
+   * Spielphase (D571, `spiel/spielphase.ts`): **eine** Stelle entscheidet, ob die Welt läuft. Pause
+   * (Esc/Start, Tab, Fokus, Gamepad, Kontext) und jedes Menü halten sie an — echte Pause, A-29 (1).
+   */
+  const [phase, meldePhase] = useReducer(naechstePhase, PHASE_START);
+  const weltLaeuft = simulationLaeuft(phase);
+  const weltLaeuftRef = useRef(weltLaeuft); weltLaeuftRef.current = weltLaeuft;
   useEffect(() => {
     if (!tageslauf) return;
-    const id = setInterval(() => setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1), 2000);
+    // D571: In Pause und Menü zählt der Tag nicht weiter (`tageszeitWeiter`).
+    const id = setInterval(() => setTageszeit(t => tageszeitWeiter(t, 2, TAG_SEKUNDEN, weltLaeuftRef.current)), 2000);
     return () => clearInterval(id);
   }, [tageslauf]);
   const [messquelle] = useState(neueMessquelle);
@@ -474,7 +492,7 @@ function App() {
     if (KAMPFPLATZ || (MESSADRESSE && !LAGER_PROBE) || !stand || begegnung || regentKampf || regentenvorbereitung) return;
     const id = setInterval(() => {
       const p = spielerRef.current?.position;
-      if (!p || weltKampf) return;
+      if (!p || weltKampf || !weltLaeuftRef.current) return;
       for (const l of lager) {
         const d = Math.hypot(p.x - l.x, p.z - l.z);
         // Nach einer Niederlage erst wieder, wenn man weg war (40 m) — sonst ginge es endlos weiter.
@@ -506,9 +524,7 @@ function App() {
 
   // D415: Sichern bei `visibilitychange → hidden` und `pagehide` (letzte Gelegenheit vor dem Schliessen)
   // und alle 60 s die Position — nie im Kampf, nie bei Messadressen (die setzen die Figur von Hand ab).
-  // Die echte Pause beim Verbergen ist entschieden (A-29 (1)), aber nicht verdrahtet: Ohne
-  // Pausenbildschirm mit „Fortsetzen“ stünde das Spiel danach still (`spiel/spielphase.ts`). Die
-  // Bildschleife hält der Browser in einem verborgenen Tab ohnehin an.
+  // Die Pause beim Verbergen steht seit D571 im Effekt darunter.
   useEffect(() => {
     if (MESSADRESSE) return;
     const jetztSichern = (anlass: 'verborgen' | 'pagehide' | 'zeit') => {
@@ -522,15 +538,60 @@ function App() {
     window.addEventListener('pagehide', weg);
     return () => { clearInterval(takt); document.removeEventListener('visibilitychange', sicht); window.removeEventListener('pagehide', weg); };
   }, []);
+  // D571: Automatische Pause (Doc §3.1, §8.6) — Tab verborgen, Fenster ohne Fokus, Gamepad getrennt. Wer
+  // zurückkommt, findet die Pause vor und setzt selbst fort. Nicht bei Messadressen und in der Galerie:
+  // Die laufen unbeaufsichtigt, ein Fokuswechsel am Messrechner darf sie nicht anhalten.
+  useEffect(() => {
+    if (MESSADRESSE || GALERIE) return;
+    const sicht = () => meldePhase({ art: document.visibilityState === 'hidden' ? 'verborgen' : 'sichtbar' });
+    const fokus = () => meldePhase({ art: 'pause' });
+    const pad = () => { if (![...(navigator.getGamepads?.() ?? [])].some(p => p?.connected)) meldePhase({ art: 'gamepadGetrennt' }); };
+    document.addEventListener('visibilitychange', sicht);
+    window.addEventListener('blur', fokus);
+    window.addEventListener('gamepaddisconnected', pad);
+    return () => {
+      document.removeEventListener('visibilitychange', sicht);
+      window.removeEventListener('blur', fokus);
+      window.removeEventListener('gamepaddisconnected', pad);
+    };
+  }, []);
   // D415: Verlorener WebGL-Kontext wird gemeldet statt still zu sterben. three.js ruft selbst
   // `preventDefault()` und baut nach `webglcontextrestored` wieder auf; hier nur die Meldung. Die
   // Ereignisse steigen nicht auf — die Erfassungsphase am `window` sieht sie trotzdem.
   useEffect(() => {
-    const verloren = () => setHinweis(MELDUNG_KONTEXT);
-    const zurueck = () => setHinweis(MELDUNG_KONTEXT_ZURUECK);
+    // D571: zugleich Pause, die sich nicht wegklicken lässt, bis das Bild zurück ist.
+    const verloren = () => { setHinweis(MELDUNG_KONTEXT); meldePhase({ art: 'kontextVerloren' }); };
+    const zurueck = () => { setHinweis(MELDUNG_KONTEXT_ZURUECK); meldePhase({ art: 'kontextZurueck' }); };
     window.addEventListener('webglcontextlost', verloren, true);
     window.addEventListener('webglcontextrestored', zurueck, true);
     return () => { window.removeEventListener('webglcontextlost', verloren, true); window.removeEventListener('webglcontextrestored', zurueck, true); };
+  }, []);
+  // D571: Phase nachführen. Geladen, sobald Welt und Stand da sind; ein offenes Menü (Buch, Ortsfenster,
+  // Figur) ist Phase `menue` und hält die Welt an wie die Pause (A-29 (1)), zeigt aber seine eigene Oberfläche.
+  const geladen = !!welt && !!stand;
+  const heldEditorOffen = !!stand && (editorOffen || (!stand.held && !MESSADRESSE) || HELD_EDITOR);
+  const einMenueOffen = menueOffen || !!ortOffen || heldEditorOffen;
+  useEffect(() => {
+    if (!geladen) return;
+    meldePhase({ art: 'geladen' });
+    if (!PAUSE_PROBE) return;
+    const id = setTimeout(() => meldePhase({ art: 'pause' }), PAUSE_PROBE * 1000);
+    return () => clearTimeout(id);
+  }, [geladen]);
+  useEffect(() => { meldePhase({ art: 'menue', offen: einMenueOffen }); }, [einMenueOffen, geladen]);
+  // D571: Esc / Gamepad Start (Aktion `menue`, `content/belegung.json`) öffnet die Pause. Ist ein Menü
+  // offen, schliesst Esc dieses (das Buch tut es selbst, das Ortsfenster hier); im offenen Pausenbildschirm
+  // fängt der die Taste ab, bevor sie hier ankommt.
+  const phaseRef = useRef(phase); phaseRef.current = phase;
+  const ortOffenRef = useRef(ortOffen); ortOffenRef.current = ortOffen;
+  useEffect(() => {
+    const taste = (e: KeyboardEvent) => {
+      if (e.repeat || pausenTaste(e.code, e.key, aktionenVon(e.code)) !== 'umschalten') return;
+      if (phaseRef.current.phase === 'spielt') { meldePhase({ art: 'pause' }); e.preventDefault(); }
+      else if (phaseRef.current.phase === 'menue' && ortOffenRef.current) setOrtOffen(null);
+    };
+    window.addEventListener('keydown', taste);
+    return () => window.removeEventListener('keydown', taste);
   }, []);
   /**
    * D179: Aufwachen in der letzten Zuflucht — mit vollem Leben, ohne Beute. Seit D412 auch nach
@@ -1086,7 +1147,8 @@ function App() {
         startBlick={ABSETZEN?.blick}
         ausdauer={ausdauer}
         reittier={reittier}
-        angehalten={imKampf || drinnen}
+        // D571: auch in Pause und Menü — die Bildschleife steht, das letzte Bild bleibt.
+        angehalten={imKampf || drinnen || !weltLaeuft}
         fernland={fernland}
         meldeRand={meldeRand}
         stoecke={stoecke}
@@ -1451,6 +1513,17 @@ function App() {
             links halten = gehen · rechts halten = umsehen · rechts tippen = springen · dem Pfeil folgen
           </div>
         </>
+      )}
+
+      {/* D571: Pausenbildschirm (Doc §4 Bildschirm 5) — über allem, auch über dem Kampf. */}
+      {pausenbildschirmOffen(phase) && (
+        <Pausenbildschirm
+          zustand={phase}
+          ort={[REGION.name, ortNah ? ortVon(ortNah)?.name : undefined].filter(Boolean).join(' · ')}
+          tageszeit={tageszeitName(tageszeit, TAGESZEITEN)}
+          imKampf={imKampf || !!weltKampf}
+          onFortsetzen={() => meldePhase({ art: 'fortsetzen' })}
+        />
       )}
     </>
   );

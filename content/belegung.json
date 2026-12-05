@@ -31,7 +31,7 @@
     { "id": "geraet", "name": "Gerät einsetzen", "kontext": "immer", "tasten": ["KeyR"], "pad": ["Pad:LT"], "verdrahtet": false },
     { "id": "umschau", "name": "Kamera: Umschau", "kontext": "immer", "tasten": ["KeyC"], "pad": [], "verdrahtet": true },
     { "id": "ansicht", "name": "Kamera: Abstand", "kontext": "immer", "tasten": ["KeyV"], "pad": [], "verdrahtet": true },
-    { "id": "menue", "name": "Menü schliessen", "kontext": "immer", "tasten": ["Escape"], "pad": ["Pad:Start"], "fest": true, "verdrahtet": true }
+    { "id": "menue", "name": "Pause, Menü schliessen", "kontext": "immer", "tasten": ["Escape"], "pad": ["Pad:Start"], "fest": true, "verdrahtet": true }
   ],
   "geteilt": [
     { "aktionen": ["vor", "linie_oben"], "taste": "ArrowUp", "warum": "Bestand seit D174: Im Kampf wählt der Pfeil die Linie und geht zugleich — wer mit WASD geht, merkt nichts. Auflösen erst mit der Mausvorlage (Doc §6.4.1), sonst ändert sich das Spielgefühl für Pfeil-Geher." },

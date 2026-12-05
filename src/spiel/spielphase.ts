@@ -11,10 +11,12 @@
  * **und** der Spieler fortsetzt — wer in den Tab zurückkommt, findet das Spiel angehalten vor, nicht
  * mitten in einem Schlag (Doc §8.6). Ein offenes Menü pausiert ebenso (A-29 (1)).
  *
- * Verdrahtet ist bisher nur, was ohne Pausenbildschirm sicher ist (siehe `main.tsx`): Sichern bei
- * `visibilitychange → hidden`/`pagehide` (`sollSichern`) und die Meldung beim Kontextverlust. Die Pause
- * selbst braucht einen Bildschirm mit „Fortsetzen“ — sonst stünde das Spiel nach jedem Tab-Wechsel still,
- * ohne dass man es weiterlaufen lassen könnte. Umsetzungsliste im Doc §9.1.
+ * Verdrahtet seit D571 (`main.tsx`, `ui/Pausenbildschirm.tsx`): Esc/Start pausiert und setzt fort, Tab
+ * verborgen, Fokusverlust, Gamepad getrennt und Kontextverlust pausieren; jedes Menü (Buch, Ortsfenster,
+ * Figur) ist Phase `menue`. Solange `simulationLaeuft` falsch ist, steht die Bildschleife der Welt
+ * (`frameloop: 'never'` — Figur, Echtzeitkampf mit seiner Regel-Uhr, Kreaturen, Wind, Wasser, Kälte), der
+ * Tageslauf zählt nicht weiter (`tageszeitWeiter`) und kein Wegelager stellt. Nur HUD-Teile ausserhalb der
+ * Welt laufen weiter (Doc §3.1). Gesichert wird wie vorher (`sollSichern`), nie im Kampf.
  */
 
 export type Phase = 'laedt' | 'spielt' | 'pausiert' | 'menue';
@@ -111,3 +113,73 @@ export function sollSichern(ereignis: 'verborgen' | 'pagehide' | 'rast' | 'zeit'
   if (ereignis === 'rast') return true;
   return !imKampf;
 }
+
+// ---- Pausenbildschirm (D571, Doc §4 Bildschirm 5) ------------------------------------------------------
+
+/** Ist der Pausenbildschirm zu zeigen? Nur in `pausiert` — Menüs haben ihre eigene Oberfläche. */
+export const pausenbildschirmOffen = (z: PhasenZustand) => z.phase === 'pausiert';
+/** Kann „Fortsetzen“ wirken? Nicht, solange der Grafikkontext fehlt. */
+export const fortsetzbar = (z: PhasenZustand) => z.phase === 'pausiert' && !z.gruende.includes('kontext');
+
+/**
+ * Tageslauf (D178) unter der Pause: Die Zeit rückt nur vor, solange die Simulation läuft. `schrittS` ist
+ * der Takt in Sekunden, `tagSekunden` die Länge eines Spieltags. Zyklisch: 1 ist wieder 0.
+ */
+export function tageszeitWeiter(t: number, schrittS: number, tagSekunden: number, laeuft: boolean): number {
+  if (!laeuft || !(tagSekunden > 0)) return t;
+  return (t + schrittS / tagSekunden) % 1;
+}
+
+export type PausenTaste = 'umschalten' | 'zurueck' | 'bestaetigen' | 'hoch' | 'runter';
+
+/**
+ * Was eine Taste im Pausenbildschirm bedeutet (Doc §4: Esc/Start öffnet und schliesst, B zurück, A
+ * bestätigt, Steuerkreuz und Pfeile/WASD wählen). `aktionen` sind die Aktionen der Taste aus der Belegung
+ * (`aktionenVon(code)`), damit eine freie Belegung der Aktion `menue` mitgilt; Esc ist fest (Belegung `fest`).
+ * Enter und Leertaste sind nicht dabei — die löst der Browser auf dem gewählten Knopf selbst aus.
+ */
+export function pausenTaste(code: string, key: string, aktionen: readonly string[]): PausenTaste | null {
+  if (key === 'Escape' || aktionen.includes('menue')) return 'umschalten';
+  if (code === 'Pad:B:tippen' || code === 'Pad:B' || code === 'Backspace') return 'zurueck';
+  if (code === 'Pad:A') return 'bestaetigen';
+  if (code === 'Pad:Hoch' || code === 'ArrowUp' || code === 'KeyW') return 'hoch';
+  if (code === 'Pad:Runter' || code === 'ArrowDown' || code === 'KeyS') return 'runter';
+  return null;
+}
+
+/** „zuletzt gesichert vor …“ (Doc §4 Bildschirm 5, §7.1). `zuletzt`/`jetzt` in ms seit 1970. */
+export function gesichertText(zuletzt: number | null, jetzt: number): string {
+  if (zuletzt === null) return 'in dieser Sitzung noch nicht gesichert';
+  const s = Math.max(0, (jetzt - zuletzt) / 1000);
+  if (s < 60) return 'zuletzt gesichert gerade eben';
+  const min = Math.floor(s / 60);
+  if (min < 60) return `zuletzt gesichert vor ${min} ${min === 1 ? 'Minute' : 'Minuten'}`;
+  const h = Math.floor(min / 60);
+  return `zuletzt gesichert vor ${h} ${h === 1 ? 'Stunde' : 'Stunden'}`;
+}
+
+/** Anzeigenamen der Schlüssel des Tageslaufs (`TAGESLAUF` in `scenes/RegionsSzene.tsx`). */
+const TAGESZEIT_NAMEN: Record<string, string> = {
+  nacht: 'Nacht', daemmerung: 'Dämmerung', tag: 'Tag', nebelmorgen: 'Nebelmorgen', abendrot: 'Abendrot',
+};
+/** Name der Tageszeit `t` (0…1): der letzte Schlüssel davor. Unbekannte Namen bleiben, wie sie sind. */
+export function tageszeitName(t: number, schluessel: readonly { name: string; zeit: number }[]): string {
+  const x = ((t % 1) + 1) % 1;
+  let name = schluessel[0]?.name ?? '';
+  for (const k of schluessel) if (x >= k.zeit) name = k.name;
+  return TAGESZEIT_NAMEN[name] ?? name;
+}
+
+/**
+ * Einstellungen, die der Pausenbildschirm anbietet (Auftrag D571, Phase 0 des Docs §9.1): **nur die, die der
+ * Code schon liest** — eine Zeile ohne Wirkung wäre eine Lüge im Menü. Die Liste ist Code-Wissen, nicht
+ * Inhalt; `tests/spielphase.test.ts` prüft sie gegen `content/einstellungen.json` und gegen jedes
+ * `wert('…')` unter `src/`, damit sie nicht driftet, wenn eine Einstellung neu verdrahtet wird.
+ * Reihenfolge wie in den Daten.
+ */
+export const PAUSEN_EINSTELLUNGEN = [
+  'lautstaerke-gesamt', 'stumm-im-hintergrund', 'lautstaerke-effekte',
+  'mausempfindlichkeit', 'blick-y-umkehren', 'rennen-modus', 'blocken-modus',
+  'gamepad-totzone-links', 'gamepad-totzone-rechts',
+  'kamerawackeln', 'figurfein',
+] as const;

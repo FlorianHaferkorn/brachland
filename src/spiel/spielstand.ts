@@ -244,10 +244,14 @@ export async function ladeStand(): Promise<Spielstand | null> {
  * Den gewählten Platz schreiben. `rast` (D415, A-29 (7)) schreibt zusätzlich die Fassung der letzten
  * Rast, auf die das Laden zurückfällt. Ein ungültiger Stand wird nicht geschrieben (`schreibePlatz`).
  */
+/** Wann zuletzt erfolgreich geschrieben wurde (ms seit 1970), `null` = in dieser Sitzung noch nie (D571, Pause). */
+export let zuletztGesichert: number | null = null;
+
 export async function speichereStand(stand: Spielstand, opt: { rast?: boolean } = {}): Promise<void> {
   try {
     const r = await schreibePlatz(ablage, aktiverPlatz(), stand, opt);
-    if (!r.ok) console.warn(`Spielstand nicht geschrieben, der letzte gute bleibt: ${r.grund}`);
+    if (r.ok) zuletztGesichert = Date.now();
+    else console.warn(`Spielstand nicht geschrieben, der letzte gute bleibt: ${r.grund}`);
   } catch {
     /* siehe ladeStand */
   }

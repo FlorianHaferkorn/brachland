@@ -5,8 +5,14 @@
  * fortsetzt; ein verlorener Grafikkontext lässt sich nicht wegklicken und wird gemeldet; was beim Laden
  * passiert, wirkt danach; gesichert wird beim Verbergen, aber nie im Kampf.
  */
-import { MELDUNG_KONTEXT, START, eingabeGilt, naechste, simulationLaeuft, sollSichern, tonStumm,
-         type Ereignis, type PhasenZustand } from '../src/spiel/spielphase.js';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { MELDUNG_KONTEXT, PAUSEN_EINSTELLUNGEN, START, eingabeGilt, fortsetzbar, gesichertText, naechste,
+         pausenTaste, pausenbildschirmOffen, simulationLaeuft, sollSichern, tageszeitName, tageszeitWeiter,
+         tonStumm, type Ereignis, type PhasenZustand } from '../src/spiel/spielphase.js';
+import { tastenName } from '../src/spieler/eingabe.js';
+import EINSTELLUNGEN from '../content/einstellungen.json';
+import BELEGUNG from '../content/belegung.json';
 
 let bestanden = 0, fehlgeschlagen = 0;
 function pruefe(name: string, bedingung: boolean, zusatz = '') {
@@ -43,6 +49,77 @@ pruefe('Ton: verborgen + Einstellung an = stumm, aus = nicht', tonStumm(weg, tru
 pruefe('Sichern beim Verbergen ausserhalb des Kampfs', sollSichern('verborgen', false) && sollSichern('pagehide', false));
 pruefe('Nie im Kampf sichern (ausser Rast, die es dort nicht gibt)', !sollSichern('verborgen', true) && !sollSichern('zeit', true));
 pruefe('Nicht während des Ladens sichern', !sollSichern('verborgen', false, true));
+
+console.log('\nPausenbildschirm und echte Pause (D571)\n');
+
+// Esc/Start pausiert, Fortsetzen läuft weiter; ein Menü ist keine Pause mit Bildschirm.
+const pause = naechste(spielt, { art: 'pause' });
+pruefe('Esc im Spiel: Pausenbildschirm, Welt steht', pausenbildschirmOffen(pause) && !simulationLaeuft(pause) && fortsetzbar(pause));
+pruefe('Menü offen: Welt steht, aber kein Pausenbildschirm', !pausenbildschirmOffen(menue) && !simulationLaeuft(menue));
+pruefe('Kein Pausenbildschirm während des Ladens', !pausenbildschirmOffen(START));
+pruefe('Kontext verloren: Bildschirm offen, Fortsetzen gesperrt', pausenbildschirmOffen(kontext) && !fortsetzbar(kontext));
+pruefe('Pause aus dem Menü heraus wirkt nicht (Esc schliesst dort das Menü)', naechste(menue, { art: 'pause' }).phase === 'menue');
+// Kampf: Der Entwurf pausiert auch im Kampf (Doc §3.1, Bildschirm 5); nur gesichert wird dort nie.
+pruefe('Pause im Kampf erlaubt, Sichern im Kampf nicht', pausenbildschirmOffen(pause) && !sollSichern('zeit', true));
+
+// Tageslauf steht, solange pausiert.
+const TAG = 24 * 60;
+pruefe('Tageslauf läuft im Spiel: 2 s = 2/1440 Tag', Math.abs(tageszeitWeiter(0.26, 2, TAG, true) - (0.26 + 2 / TAG)) < 1e-12);
+pruefe('Tageslauf steht in der Pause', tageszeitWeiter(0.26, 2, TAG, simulationLaeuft(pause)) === 0.26);
+pruefe('Tageslauf steht im Menü', tageszeitWeiter(0.5, 2, TAG, simulationLaeuft(menue)) === 0.5);
+pruefe('Tageslauf zyklisch über Mitternacht', Math.abs(tageszeitWeiter(0.9995, 2, TAG, true) - ((0.9995 + 2 / TAG) % 1)) < 1e-12 && tageszeitWeiter(0.9995, 2, TAG, true) < 0.01);
+let t = 0.26;
+for (let i = 0; i < 100; i++) t = tageszeitWeiter(t, 2, TAG, i % 2 === 0);
+pruefe('100 Takte, jeder zweite pausiert: genau 50 zählen', Math.abs(t - (0.26 + 100 / TAG)) < 1e-9);
+
+// Tasten
+const menueTasten = (code: string) => BELEGUNG.aktionen.filter(a => (a.tasten as string[]).includes(code) || (a.pad as string[]).includes(code)).map(a => a.id);
+pruefe('Esc schaltet die Pause (fest)', pausenTaste('Escape', 'Escape', menueTasten('Escape')) === 'umschalten');
+pruefe('Gamepad Start schaltet die Pause (Belegung)', pausenTaste('Pad:Start', '', menueTasten('Pad:Start')) === 'umschalten');
+pruefe('B tippen geht zurück, A bestätigt', pausenTaste('Pad:B:tippen', '', []) === 'zurueck' && pausenTaste('Pad:A', '', []) === 'bestaetigen');
+pruefe('Pfeile, WASD und Steuerkreuz wählen', pausenTaste('ArrowUp', 'ArrowUp', ['vor']) === 'hoch' && pausenTaste('KeyS', 's', ['zurueck']) === 'runter' && pausenTaste('Pad:Runter', '', []) === 'runter');
+pruefe('Angriffstaste tut in der Pause nichts', pausenTaste('KeyJ', 'j', menueTasten('KeyJ')) === null);
+pruefe('Enter bleibt beim Browser (löst den gewählten Knopf aus)', pausenTaste('Enter', 'Enter', []) === null);
+
+// Tastennamen für „Steuerung“: jede Taste der Belegung bekommt einen lesbaren Namen, keinen rohen Code.
+const alleCodes = BELEGUNG.aktionen.flatMap(a => [...(a.tasten as string[]), ...(a.pad as string[])]);
+const roh = alleCodes.filter(c => /^(Key|Digit|Arrow|Shift|Pad:)/.test(tastenName(c)));
+pruefe('Tastennamen: W, 1, ↑, Leertaste, Pad B halten', tastenName('KeyW') === 'W' && tastenName('Digit1') === '1' && tastenName('ArrowUp') === '↑'
+  && tastenName('Space') === 'Leertaste' && tastenName('Pad:B:halten') === 'Pad B halten');
+pruefe('Jede Taste der Belegung hat einen lesbaren Namen', roh.length === 0, roh.join(' '));
+
+// „zuletzt gesichert vor …“
+const jetzt = 1_800_000_000_000;
+pruefe('Gesichert: noch nie', gesichertText(null, jetzt).includes('noch nicht'));
+pruefe('Gesichert: gerade eben (< 60 s)', gesichertText(jetzt - 59_000, jetzt) === 'zuletzt gesichert gerade eben');
+pruefe('Gesichert: Einzahl und Mehrzahl', gesichertText(jetzt - 60_000, jetzt).endsWith('1 Minute') && gesichertText(jetzt - 5 * 60_000, jetzt).endsWith('5 Minuten'));
+pruefe('Gesichert: Stunden', gesichertText(jetzt - 2 * 3_600_000, jetzt).endsWith('2 Stunden'));
+
+// Tageszeit-Namen nach den Schlüsseln des Tageslaufs
+const SCHLUESSEL = [{ zeit: 0, name: 'nacht' }, { zeit: 0.26, name: 'daemmerung' }, { zeit: 0.39, name: 'tag' }, { zeit: 0.52, name: 'nebelmorgen' }, { zeit: 0.78, name: 'abendrot' }];
+pruefe('Tageszeit 0,26 = Dämmerung, 0,9 = Abendrot, 0,1 = Nacht', tageszeitName(0.26, SCHLUESSEL) === 'Dämmerung' && tageszeitName(0.9, SCHLUESSEL) === 'Abendrot' && tageszeitName(0.1, SCHLUESSEL) === 'Nacht');
+const szene = readFileSync(new URL('../src/scenes/RegionsSzene.tsx', import.meta.url), 'utf8');
+const szenenSchluessel = [...szene.matchAll(/\{ zeit: ([\d.]+), name: '([a-z]+)' \}/g)].map(m => ({ zeit: Number(m[1]), name: m[2] }));
+const ohneName = szenenSchluessel.filter(k => tageszeitName(k.zeit, szenenSchluessel) === k.name);
+pruefe('Jeder Schlüssel des Tageslaufs hat einen Anzeigenamen', szenenSchluessel.length >= 5 && ohneName.length === 0,
+  szenenSchluessel.map(k => k.name).join(' '));
+
+// Einstellungen im Pausenbildschirm: genau die, die der Code liest — gegen Drift in beide Richtungen.
+const datenIds = new Set(EINSTELLUNGEN.einstellungen.map((e: { id: string }) => e.id));
+pruefe('Jede Einstellung der Pause steht in content/einstellungen.json', PAUSEN_EINSTELLUNGEN.every(id => datenIds.has(id)));
+const gelesen = new Set<string>();
+const lies = (ordner: string) => {
+  for (const n of readdirSync(ordner)) {
+    const p = join(ordner, n);
+    if (statSync(p).isDirectory()) lies(p);
+    else if (/\.tsx?$/.test(n)) for (const m of readFileSync(p, 'utf8').matchAll(/wert\('([a-z0-9-]+)'\)/g)) gelesen.add(m[1]);
+  }
+};
+lies(new URL('../src', import.meta.url).pathname);
+const fehlt = [...gelesen].filter(id => datenIds.has(id) && !(PAUSEN_EINSTELLUNGEN as readonly string[]).includes(id));
+const ohneLeser = PAUSEN_EINSTELLUNGEN.filter(id => !gelesen.has(id));
+pruefe('Jede im Code gelesene Einstellung ist in der Pause erreichbar', fehlt.length === 0, fehlt.join(' '));
+pruefe('Keine Einstellung in der Pause ohne Leser im Code', ohneLeser.length === 0, ohneLeser.join(' '));
 
 console.log(`\n${bestanden} bestanden, ${fehlgeschlagen} fehlgeschlagen`);
 if (fehlgeschlagen > 0) process.exit(1);

@@ -185,6 +185,29 @@ export function sichereFreieBelegung(speicher: Speicher | null, frei: FreieBeleg
   try { speicher?.setItem(BELEGUNG_SCHLUESSEL, JSON.stringify({ version: BELEGUNG_DATEN.version, frei })); } catch { /* privater Modus */ }
 }
 
+/**
+ * Lesbarer Name eines Tastencodes für die Anzeige der Belegung (D571, Pausenbildschirm „Steuerung“). Nach
+ * Lage (`KeyboardEvent.code`), deutsch beschriftet; die Beschriftung nach dem echten Layout
+ * (`navigator.keyboard.getLayoutMap`, Doc §8.4) ist noch offen.
+ */
+export function tastenName(code: string): string {
+  const fest: Record<string, string> = {
+    Space: 'Leertaste', Escape: 'Esc', Tab: 'Tab', Enter: 'Enter', Backspace: 'Rücktaste',
+    ShiftLeft: 'Umschalt', ShiftRight: 'Umschalt rechts', ControlLeft: 'Strg', AltLeft: 'Alt',
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+    Maus0: 'linke Maustaste', Maus1: 'mittlere Maustaste', Maus2: 'rechte Maustaste',
+  };
+  if (fest[code]) return fest[code];
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  if (code.startsWith('Pad:')) {
+    const [, knopf, art] = code.split(':');
+    const name = knopf.replace('RS-Links', 'rechter Stick links').replace('RS-Rechts', 'rechter Stick rechts');
+    return `Pad ${name}${art === 'halten' ? ' halten' : art === 'tippen' ? ' tippen' : ''}`;
+  }
+  return code;
+}
+
 // Beim Laden des Moduls im Browser die gesicherte Belegung übernehmen.
 if (typeof localStorage !== 'undefined') {
   try { setzeBelegung(ladeFreieBelegung(localStorage)); } catch { /* gesperrt: Standard */ }

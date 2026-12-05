@@ -5,7 +5,15 @@ owns: []
 
 # Herkunft der Fremdmodelle
 
-## Œntaler Nagelfluh und Gletscherschliff (D544)
+## Pausenbildschirm: Leder, Papier, Schrift (D571)
+
+| Datei unter `public/` | Rolle | Urheber | Lizenz | Quelle |
+|---|---|---|---|---|
+| `material/pause-leder-farbe.webp` | Lederdeckel des Pausenbildschirms, 512², 15 KB | ambientCG | CC0 1.0 | ambientCG [Leather 030](https://ambientcg.com/view?id=Leather030), Farbkarte 1K auf 512² verkleinert, WebP q72. |
+| `material/pause-papier-farbe.webp` | Blatt des Pausenbildschirms, 512², 4 KB | ambientCG | CC0 1.0 | ambientCG [Paper 003](https://ambientcg.com/view?id=Paper003), Farbkarte 1K auf 512² verkleinert, Knitterkontrast ×2,2, warm getönt (×0,93/0,87/0,76), WebP q78. |
+| `schrift/eb-garamond-latin-400-normal.woff2`, `schrift/eb-garamond-latin-500-normal.woff2`, `schrift/eb-garamond-latin-400-italic.woff2` | Schrift des Pausenbildschirms, lateinischer Teilsatz | Georg Duffner, Octavio Pardo (EB Garamond) | SIL OFL 1.1 | npm-Paket `@fontsource/eb-garamond` 5.2.5, unverändert; Lizenztext daneben in `schrift/OFL-eb-garamond.txt`. |
+
+
 
 `public/material/biberstein-farbe.webp` und `biberstein-normal.webp` verwenden ausschließlich einen unbeschrifteten Felsstreifen aus dem Ortsfoto von Edelmauswaldgeist (CC0). `tools/nagelfluh.py` entfernt großflächige Lichtunterschiede und schätzt aus lokalen Helligkeitsunterschieden die Oberflächenneigung. Die Ortslage ist belegt. Grundriss und lichte Höhe der spielbaren Kammer sind modelliert. Die flachen, abgerundeten Felsrücken folgen den Fotos des Gletscherschliffs bei Fischbach. [Originalfoto und Lizenz](https://commons.wikimedia.org/wiki/File:Biberklause_Brannenburg_2.jpg) · [Gemeinde Brannenburg](https://www.brannenburg.de/orte/kirchen/wallfahrtskirche-st-magdalena/) · [Bayerisches Landesamt für Umwelt, Gletscherschliff bei Fischbach](https://www.lfu.bayern.de/geologie/bayerns_schoenste_geotope/2/index.htm)
 

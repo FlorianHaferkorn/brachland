@@ -76,7 +76,8 @@ export default defineConfig({
         // `src/world/weltladen.ts`, das die Cache-API direkt bedient.
         // D206/D223: `webp` für die Bodenscans unter `material/` (5,1 MB) — ohne sie offline flacher Boden.
         // D427: `ogg` für den Kampfton unter `ton/kampf/` (31 Dateien, 63 KB) — ohne sie offline stumm.
-        globPatterns: ['**/*.{js,css,html,glb,webp,ogg}'],
+        // D571: `woff2` für die Schrift des Pausenbildschirms unter `schrift/` (3 Dateien, 66 KB).
+        globPatterns: ['**/*.{js,css,html,glb,webp,ogg,woff2}'],
         // **Bauwerke (Blender-Szenen) stehen nicht im Precache** (D155): zwei Szenen wiegen
         // schon 40 MB, und mit Stufe 3 werden es Dutzende. Sie werden geladen, wenn der
         // Spieler in ihre Nähe kommt, und dann von der Laufzeitregel unten behalten —
