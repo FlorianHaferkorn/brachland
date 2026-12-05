@@ -1,8 +1,17 @@
 ---
-last-reviewed: 2026-11-26
+last-reviewed: 2026-11-28
 shelf-life-days: 60
 ---
 # Verfahren „Ort für Ort“ — vom freigegebenen Zielbild ins Spiel (D459)
+
+## Einstieg für die gesamte Spielkarte
+
+`npx tsx tools/ortverfahren.ts inventar` listet Orte und Reviere beider Regionen mit ihrer Herkunft, zugeordneter Ortsakte, Zielbild, Kamera und belegter Zielbildfreigabe. Für die Verarbeitung per Skript gibt es `inventar --json`. Mit `--pruefe` liefert der Befehl bei offenen Grundlagen Exitcode 1. Ein Revier ist eine Fläche und kann mehrere Schauplätze enthalten. Die Zahl der Einträge ist deshalb keine Anzahl fertiger Häuser oder Städte.
+
+Für einen neuen Ort zuerst seine Quellzeilen im Inventar und die Geometrie vor Ort prüfen. Einen eigenen Blick aus der Blender-Szene und den Einstieg auf begehbarem Boden in der Ortsakte hinterlegen. Das Spiel lädt die Akte über `?ziel=<id>`. Anschließend liefert `npx tsx tools/ortverfahren.ts <id> plan` die zur Akte passenden Aufträge. Gebackene Bauten folgen einer gemeinsamen Exportkette. Bei Orten mit vorhandenen Spielbauten bleibt deren eigener Modellbestand erhalten.
+
+Nach dem Produktionsbuild fährt `node tools/mess/ortsrunde.mjs <neuer-name> <port> 2 --zielorte` alle spielbaren Akten nacheinander ab. Jede Akte bestimmt Start, Weg, Testauflösung, Pixeldichte und Bildratenziel. Gibt es keinen vermessenen Weg, läuft die Figur zwölf Sekunden ab dem dokumentierten Start geradeaus. Die Übersicht enthält Einzelwerte pro Wiederholung. Unterschreitet ein Lauf sein FPS-Ziel, endet der gesamte Auftrag nach den übrigen Orten mit Exitcode 1. Für einen gezielten Wiederholungstest die Ortskennung hinter `--zielorte` anhängen. Der Befehl ohne `--zielorte` behält die bisherigen fünf Vergleichsstrecken bei 960 × 540 bei. Für die Sichtprüfung dieselbe Strecke getrennt filmen; ein Bildratenlauf belegt weder Stimmigkeit noch Flimmerfreiheit.
+
 
 > Flo, 23.11.2026: „Ort für Ort nach der selben Methode soll dann mit billigeren Modellen funktionieren.“
 > Dieses Dokument ist die Methode, mit der die Felsmulde vom Zielbild ins Spiel kam (D445 → D446 → D448 → D450),
@@ -34,7 +43,8 @@ node tools/mess/messbild.mjs .cache/bilder/hof708-pruefung '189,231,-94' '&hofba
 - Die Abnahme des Looks ist und bleibt Flo am M1, in Bewegung (ADR-0005). Messwerte aus einem Standbild sind eine
   Vorprüfung, keine Look-Aussage.
 - Der Ortslader liest die Akte unter `tools/ort/`. Mit `?ziel=milbinger` beginnt das Spiel an der Hofzufahrt, mit
-  `?ziel=felsmulde` vor dem Tor. `&zielkamera=1` wählt die erste Vergleichskamera, ein Kameraname eine weitere.
+  `?ziel=felsmulde` vor dem Tor, mit `?ziel=stauwehr` am Südufer und mit `?ziel=hof708` am Wohngiebel. `&zielkamera=1` wählt die erste Vergleichskamera, ein Kameraname eine weitere.
+  `?ziel=hof708&zielkamera=haus` verwendet die Sonnenrichtung des Hausrenders (195°/14°). Der frei begehbare Messlauf startet mit der bisherigen Tagesstimmung bei `zeit=.26`. `?ziel=stauwehr&zielkamera=steg` verwendet das Uferbild D162 mit dessen gespeicherter Kamera.
   Vorhandene Kartenbauten können wie in Milbinger verwendet werden. Für neue Blender-Modellfamilien gelten die offenen Exportaufgaben in A-53.
 - Die unabhängige Milbinger Maßstabsstudie wird direkt aus ihrer gespeicherten Blender-Szene gerendert.
   Beispiel mit neuer Ausgabe: `blender -b .cache/d348-milbinger/blender-strassenfinale.blend --python-exit-code 1 -P tools/ortkamera.py -- tools/ort/milbinger.json kies .cache/bilder/D482/kies-neu.jpg`.
@@ -53,11 +63,11 @@ keine Spielwerte enthält (gleiche Begründung wie bei den Rahmenkronen, D446).
 | `ursprung`, `h0` | Weltpunkt des Blender-Ursprungs und Geländehöhe dort | `terrain.json` des Terrain-Exports (`../tools/terrainexport.ts`) |
 | `hoehenversatz` | Höhenzuschlag der Kamera zwischen Render und Spiel | Ledgerzeile des Messbilds (Felsmulde D445: 0,2 m) |
 | `zielbild.freigabe` | Ledgerzeile, in der Flo das Zielbild freigegeben hat | Ledger. **Ohne Freigabe kein Lauf.** |
-| `zielbild.werkzeug`, `modus`, `bild`, `blend`, `terrain` | Blender-Skript und Modus, fertiges Bild, gespeicherte Szene, Terrain-Ordner | Ledgerzeile des Zielbilds |
+| `zielbild.werkzeug`, `modus`, `bild`, `blend`, `terrain` | Blender-Skript und Modus, fertiges Bild, gespeicherte Szene bei Blender-Exporten, Terrain-Ordner | Ledgerzeile des Zielbilds |
 | `kameras[]` | Standort, Blickpunkt (Blender-Meter über der Terrasse), Brennweite, Sensorbreite | aus dem Skript ablesen, nicht schätzen |
 | `sonne` | Azimut (von Nord im Uhrzeigersinn) und Höhe in Grad | aus dem Skript |
 | `spiel.stimmung`, `schalterVorher`, `schalterNachher`, `ordner` | Messstimmung, Schalter ohne/mit übertragener Szene, Exportordner unter `public/` | Engine |
-| `bauteile[]` | Wand, Fels, Boden, Wasser, Pflanzen, Kronen … mit `weg`: `szenenexport`, `bodenexport`, `pflanzenexport`, `engine` (wird nicht übertragen), `hand` (kein Werkzeug → Rückgabe) | Zielbild-Szene |
+| `bauteile[]` | Wand, Fels, Boden, Wasser, Pflanzen, Kronen … mit `weg`: `szenenexport`, `bodenexport`, `pflanzenexport`, `spielbestand` (vorhandene Spieldatei aus dem Budget prüfen), `engine` (wird nicht übertragen), `hand` (kein Werkzeug → Rückgabe) | Zielbild-Szene |
 | `quellen[]` | Asset-Quellen mit Lizenz und `imSpiel` | Ledgerzeile des Zielbilds, ADR-0013/0021 |
 | `abnahme.toleranz`, `bildrate`, `budget` | Schwellen für Schritt 6–8 | Vorgabe unten; nur Flo oder ein starkes Modell ändert sie |
 | `protokoll[]` | bisher gemessene Werte je Ledgerzeile | wird in Schritt 10 fortgeschrieben |
@@ -228,9 +238,9 @@ Schritte 4, 6, 7, 8 sind in dieser Form (ein Aufruf über die Akte) am M1 noch n
 | Rang | Ort | Zielbild | Warum hier | Was fehlt |
 |---|---|---|---|---|
 | 1 | **Felsmulde, zweite Kamera und Runde 5** (`boden`, `ufer`) | freigegeben (D397), Runde 5 gerendert (D441/D442) | einziger Ort, an dem Engine und Export schon passen: der erste echte Probelauf des Verfahrens mit Sonnet, ohne L1–L3 | Tümpel der Runde 5 ist noch nicht exportiert; A-46 bleibt offen |
-| 2 | **Hof 708** (Einfirsthof) | freigegeben (D378, `../tools/hausframe.py`, D373/D436–D439) | einziges weiteres freigegebenes Zielbild; ein Haus prüft Wand, Dach, Holz, Glas — andere Bauteile als die Mulde; `public/bauten/hof-708.glb` und der Hof-Baukasten sind als Vorher da | L1–L4; Objektnamen von `hausframe.py`; Akte (Ursprung, Kamera `haus`, Sonne) aus dem Skript |
+| 2 | **Hof 708** (Einfirsthof) | freigegeben (D378, `../tools/hausframe.py`, D373/D436–D439) | einziges weiteres freigegebenes Zielbild; ein Haus prüft Wand, Dach, Holz, Glas — andere Bauteile als die Mulde; `public/bauten/hof-708.glb` und der Hof-Baukasten sind als Vorher da | Akte `hof708` prüft die vorhandenen Spielmodelle. Übertragung der weiteren Substanz aus dem Blender-Rohbau und Abnahme in Bewegung sind offen |
 | 3 | **Milbinger Straße** | erster Frame D435, **nicht abgenommen** (A-44) | die Netze kommen schon aus dem Spiel (`ortframe`), Schritt 6 schrumpft auf Materialien | Freigabe; der Abstand liegt dort bei Material, Verfall und Mobiliar, nicht bei der Übertragung |
-| 4 | **Stauwehr** (1110/871) | nur Szenenbau D155, kein Zielbild nach ADR-0018 | Wasser, Steg, Auwald — und Slice-Standpunkt | Zielbild von Grund auf, mit Flo |
+| 4 | **Stauwehr** (1110/871) | Uferstudie D162, Schieberhausstudie D503, Freigabe des Orts offen | Wasser, Steg, Auwald; Akte `stauwehr` prüft den Stegblick | Zielbild nach ADR-0018 mit Flo festlegen |
 | 5 | **Brannburg-Terrasse** (um 696/−657) | keines | Spielmitte nach Story v2 (D375) | Zielbild; rund 80 Häuser im Nahbereich — erst sinnvoll, wenn Hof 708 und Milbinger gezeigt haben, dass Häuser nach Verfahren tragen |
 
 Reihenfolge nach dem Grundsatz: zuerst dort, wo ein freigegebenes Zielbild liegt und die wenigsten Lücken offen

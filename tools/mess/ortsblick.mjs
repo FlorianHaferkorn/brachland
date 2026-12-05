@@ -1,19 +1,20 @@
 /** Reproduzierbarer Gang für die Sichtprüfung. Die Kamera folgt den Punkten einer
  * Ortsprobe oder begleitet die Füße der tatsächlich laufenden Spielerin.
- * node tools/mess/ortsblick.mjs <Probe.json> <Ausgabe> <Port>
+ * node tools/mess/ortsblick.mjs <Probe.json[#Blick]> <Ausgabe> <Port> [URL-Parameter]
  */
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
-import { playwright } from './pw.mjs';
+import { playwright, messSpeicher } from './pw.mjs';
 
-const [quelle, ausgabe, port = '4173'] = process.argv.slice(2);
+const [quelle, ausgabe, port = '4173', schalter = ''] = process.argv.slice(2);
 if (!quelle || !ausgabe) throw Error('Kameraakte und Ausgabeordner angeben.');
 const [datei, schluessel] = quelle.split('#');
 const akte = JSON.parse(readFileSync(datei, 'utf8'));
-const probe = schluessel ? akte[schluessel] : akte;
-if (!probe) throw Error('Bildprobe fehlt: ' + quelle);
+const blick = schluessel ? akte[schluessel] : akte;
+if (!blick) throw Error('Bildprobe fehlt: ' + quelle);
+const probe = { ...blick, schalter: { ...blick.schalter, ...Object.fromEntries(new URLSearchParams(schalter)) } };
 if (!ausgabe || !/^\d+$/.test(port) || !Array.isArray(probe.start) || probe.start.length !== 3) throw Error('Probe, Start und Ausgabe prüfen.');
 const { punkte, fuss, bilder = 100 } = probe;
 if (!fuss && (!punkte || punkte.length < 2 || punkte.some(p => p.length !== 6 || !p.every(Number.isFinite)))) throw Error('Je Kamerastelle Auge und Blickpunkt in Spielkoordinaten angeben.');
@@ -22,7 +23,7 @@ mkdirSync(ausgabe, { recursive: true });
 const roh = mkdtempSync(join(tmpdir(), 'brachland-ortsblick-'));
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist'] });
 try {
-  const seite = await browser.newPage({ viewport: { width: 1120, height: 630 } });
+  const seite = await browser.newPage({ viewport: { width: 1120, height: 630 }, storageState: await messSpeicher(port, probe.gelesen) });
   const fehler = [];
   seite.on('pageerror', e => fehler.push(e.message));
   seite.on('console', m => { if (m.type() === 'error' && /WebGL|Shader Error/i.test(m.text())) fehler.push(m.text()); });

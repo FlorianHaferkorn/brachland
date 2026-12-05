@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
-import { Clipmarken } from '../src/data/schema.js';
+import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
 import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
@@ -38,6 +38,16 @@ console.log('\nOrte:');
 const orte = pruefe<any>('content/orte', Ort);
 console.log('\nFassaden:');
 pruefe<any>('content/fassaden', Fassade);
+{
+  const r = Haltestellen.safeParse(JSON.parse(readFileSync('content/haltestellen.json', 'utf8')));
+  if (!r.success) { console.log('  ✗ content/haltestellen.json', JSON.stringify(r.error.issues)); fehler++; }
+  else ok++;
+}
+{
+  const r = Strassenpunkte.safeParse(JSON.parse(readFileSync('content/strassenpunkte.json', 'utf8')));
+  if (!r.success) { console.log('  ✗ content/strassenpunkte.json', JSON.stringify(r.error.issues)); fehler++; }
+  else ok++;
+}
 {
   const h = Hofbauten.safeParse(JSON.parse(readFileSync('content/hofbauten.json', 'utf8')));
   if (!h.success) { console.log('  ✗ content/hofbauten.json', JSON.stringify(h.error.issues)); fehler++; }

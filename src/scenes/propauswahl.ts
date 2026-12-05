@@ -26,9 +26,10 @@
  * fällt niemand rechtzeitig herein.
  */
 import { HOF_GRUEN_AN, HOF_STRAUCH_WEIT } from '../world/echt.js';
+import { STRAUCH_BEGINN } from '../world/straucharten.js';
 import { HOF_UNIFORM } from '../world/hofplatz.js';
 import { istHofBusch } from '../world/hofgruenwahl.js';
-import type { PropArt, PropChunk, PropInstanz } from '../world/props.js';
+import { VARIANTEN, type PropArt, type PropChunk, type PropInstanz } from '../world/props.js';
 import { ATTRAPPE_AB, MITTEL_AB, FERN_NEUBEWERTUNG, PROP_NEUBEWERTUNG, TERRAIN_SICHT } from './sichtweiten.js';
 
 export type PropStufe = 'nah' | 'mittel' | 'fern';
@@ -109,6 +110,46 @@ export interface PropAnkerCache {
   fernschluesselBeiBedarf?: boolean;
 }
 
+/** Die Findlingsprobe benutzt die modellierte Höhe und die vorhandene Instanzskalierung. */
+export interface Findlingsbild {
+  pixelProMeter: number;
+  mittel: WeakMap<PropInstanz, boolean>;
+}
+
+/** Weiträumige Auswahl über stationäre Chunkmitten. Die Listen enthalten Quellindizes,
+ * damit sich auch bei Kachelwechseln die Instanzreihenfolge im GPU-Puffer erhält. */
+const RASTER_METER = 256;
+const propRaster = new WeakMap<readonly PropChunk[], {
+  zellen: Map<string, number[]>; radius: number; sicht: number;
+}>();
+
+function ankerUmfeld(chunks: readonly PropChunk[], anker: readonly [number, number], nah: number, fern: boolean): readonly PropChunk[] {
+  let raster = propRaster.get(chunks);
+  if (!raster) {
+    raster = { zellen: new Map(), radius: 0, sicht: TERRAIN_SICHT };
+    for (let i = 0; i < chunks.length; i++) {
+      const c = chunks[i];
+      const zelle = `${Math.floor(c.mitte[0] / RASTER_METER)}:${Math.floor(c.mitte[1] / RASTER_METER)}`;
+      const liste = raster.zellen.get(zelle);
+      if (liste) liste.push(i); else raster.zellen.set(zelle, [i]);
+      raster.radius = Math.max(raster.radius, c.radius);
+      if (KLEINKRAM.has(c.art)) raster.sicht = Math.max(raster.sicht, c.sichtweite);
+    }
+    propRaster.set(chunks, raster);
+  }
+  const reichweite = fern ? Math.max(nah, raster.sicht + raster.radius + FERN_NEUBEWERTUNG) : nah;
+  const x0 = Math.floor((anker[0] - reichweite) / RASTER_METER), x1 = Math.floor((anker[0] + reichweite) / RASTER_METER);
+  const z0 = Math.floor((anker[1] - reichweite) / RASTER_METER), z1 = Math.floor((anker[1] + reichweite) / RASTER_METER);
+  // Für kleine Karten oder sehr große Reichweiten ist die Quellliste bereits günstiger.
+  if (!Number.isFinite(reichweite + anker[0] + anker[1]) || (x1 - x0 + 1) * (z1 - z0 + 1) >= raster.zellen.size) return chunks;
+  const indizes: number[] = [];
+  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+    const zelle = raster.zellen.get(`${x}:${z}`);
+    if (zelle) for (const i of zelle) indizes.push(i);
+  }
+  return indizes.sort((a, b) => a - b).map(i => chunks[i]);
+}
+
 /** Wechselnde Instanzzahlen einer Nah-/Mittelgruppe passen bis zur nächsten Zweierpotenz ins gleiche Mesh. */
 export function propPufferKapazitaet(bisher: number, anzahl: number): number {
   return Math.max(bisher, 2 ** Math.ceil(Math.log2(Math.max(1, anzahl))));
@@ -155,7 +196,7 @@ export function propListenNeu(nahAbstand: number, fernAbstand: number): { nah: b
 export function waehleProps(
   chunks: readonly PropChunk[], p: readonly [number, number],
   anker: readonly [number, number], bauBuendel: boolean,
-  warGebuendelt?: ReadonlySet<string>, weite = 1, cache?: PropAnkerCache,
+  warGebuendelt?: ReadonlySet<string>, weite = 1, cache?: PropAnkerCache, findlingsbild?: Findlingsbild,
 ): Auswahl {
   const attrappeAb = ATTRAPPE_AB * weite, mittelAb = MITTEL_AB * weite;
   const sicht = (c: PropChunk) => KLEINKRAM.has(c.art) ? c.sichtweite : Math.min(TERRAIN_SICHT, c.sichtweite * weite);
@@ -170,7 +211,8 @@ export function waehleProps(
   const alteSchluessel = warGebuendelt ?? (alterAnker && alterAnker.quelle !== chunks ? fernschluessel(alterAnker) : undefined);
   const kandidaten: PropChunk[] | null = cache && !bekannt ? [] : null;
 
-  for (const c of bekannt ? stand.kandidaten : chunks) {
+  const umfeld = bekannt ? stand.kandidaten : fernBeiBedarf ? ankerUmfeld(chunks, anker, attrappeAb, bauBuendel) : chunks;
+  for (const c of umfeld) {
     if (!bekannt) {
       const dx = anker[0] - c.mitte[0], dz = anker[1] - c.mitte[1];
       if (fernBeiBedarf) {
@@ -269,6 +311,20 @@ export function waehleProps(
       ?? (alterAnker !== undefined
         && Math.hypot(alterAnker.x - c.mitte[0], alterAnker.z - c.mitte[1]) > ATTRAPPE_AB * alterAnker.weite);
     if (kamAusDemBuendel) { nah.push({ c, stufe: 'mittel' }); continue; }
+    if (findlingsbild && c.art === 'findling' && c.instanzen.length > 0) {
+      const hoehe = VARIANTEN.findling[c.variante]?.hoehe ?? VARIANTEN.findling[0].hoehe;
+      const nahe: PropInstanz[] = [], mittlere: PropInstanz[] = [];
+      for (const i of c.instanzen) {
+        const abstand = Math.hypot(p[0] - i.position[0], p[1] - i.position[2]);
+        const pixel = hoehe * i.skalierung * findlingsbild.pixelProMeter / Math.max(abstand, 0.01);
+        const mittel = pixel < (findlingsbild.mittel.get(i) ? 24 : 18);
+        findlingsbild.mittel.set(i, mittel);
+        (mittel ? mittlere : nahe).push(i);
+      }
+      if (nahe.length) nah.push({ c: mittlere.length ? { ...c, instanzen: nahe } : c, stufe: 'nah' });
+      if (mittlere.length) nah.push({ c: nahe.length ? { ...c, instanzen: mittlere } : c, stufe: 'mittel' });
+      continue;
+    }
     if (BAUM.has(c.art) && Math.abs(mitte - mittelAb) < c.radius && c.instanzen.length > 0) {
       const nahe: PropInstanz[] = [], mittlere: PropInstanz[] = [];
       for (const i of c.instanzen) {
@@ -330,7 +386,7 @@ function legeMittelZusammen(
   const zusammen = new Map<string, PropChunk>();
   for (const e of eintraege) {
     // Baumvarianten behalten dieselbe Silhouette auf jeder Stufe (D157).
-    if (e.stufe !== 'mittel' || FORM_BEHALTEN.has(e.c.art) || (HOF_GRUEN_AN && e.c.art === 'busch' && istHofBusch(e.c.mitte, e.c.radius))) { heraus.push(e); continue; }
+    if (e.stufe !== 'mittel' || FORM_BEHALTEN.has(e.c.art) || (e.c.art === 'totholz' && e.c.variante >= 9) || (e.c.art === 'busch' && (e.c.variante >= STRAUCH_BEGINN || (HOF_GRUEN_AN && istHofBusch(e.c.mitte, e.c.radius))))) { heraus.push(e); continue; }
     const c = e.c;
     const schluessel = `${c.art}|${c.mitte[0]}|${c.mitte[1]}`;
     const da = zusammen.get(schluessel);
@@ -358,18 +414,23 @@ export function buendleFernProps(chunks: ReadonlyMap<PropArt, PropChunk[]>): {
   for (const [art, teile] of chunks) {
     const baum = art === 'nadelbaum' || art === 'laubbaum';
     for (const c of teile) {
-      const hofStrauch = HOF_STRAUCH_WEIT && art === 'busch' && istHofBusch(c.mitte, c.radius);
+      const hofStrauch = HOF_STRAUCH_WEIT && art === 'busch' && c.variante < STRAUCH_BEGINN && istHofBusch(c.mitte, c.radius);
       const hofSchatten = hofStrauch && HOF_UNIFORM.bereit.value > 0
         && Math.hypot(c.mitte[0] - HOF_UNIFORM.mitte.value.x, c.mitte[1] - HOF_UNIFORM.mitte.value.y) < 60;
+      // chunkeProps ordnet jede Kachel nach Variante. Auch gemischte Eingaben
+      // behalten ihre Reihenfolge und wechseln die Gruppe erst bei einer neuen Variante.
+      let gruppe: ReturnType<typeof gruppen.get>;
       for (const p of c.instanzen) {
-        const variante = baum || hofStrauch ? p.variante : 0;
-        const id = `${art}:${variante}${hofStrauch ? `:hof:${hofSchatten ? 1 : 0}` : ''}`;
-        let gruppe = gruppen.get(id);
-        if (!gruppe) {
-          gruppe = { art, variante, instanzen: [] };
-          if (hofStrauch) gruppe.hofStrauch = true;
-          if (hofSchatten) gruppe.hofSchatten = true;
-          gruppen.set(id, gruppe);
+        const variante = baum || hofStrauch || (art === 'totholz' && p.variante >= 9) || (art === 'busch' && p.variante >= STRAUCH_BEGINN) ? p.variante : 0;
+        if (!gruppe || gruppe.variante !== variante) {
+          const id = `${art}:${variante}${hofStrauch ? `:hof:${hofSchatten ? 1 : 0}` : ''}`;
+          gruppe = gruppen.get(id);
+          if (!gruppe) {
+            gruppe = { art, variante, instanzen: [] };
+            if (hofStrauch) gruppe.hofStrauch = true;
+            if (hofSchatten) gruppe.hofSchatten = true;
+            gruppen.set(id, gruppe);
+          }
         }
         gruppe.instanzen.push(p);
       }

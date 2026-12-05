@@ -10,12 +10,40 @@ type Lage = [x: number, z: number];
 type Dreieck = [Punkt, Punkt, Punkt];
 type Dachrolle = 'deckung' | 'untersicht' | 'stirn' | 'wand' | 'rinne' | 'sparren' | 'hohlraum';
 type Zeichner = (a: Punkt, b: Punkt, c: Punkt, rolle: Dachrolle, farbe?: Color) => void;
+/** Eine beschädigte Traufe ersetzt genau das dort vorhandene Rinnenprofil. */
+type Rinnenersatz = (a: Punkt, b: Punkt, aussen: Lage, ausladung: number, absenkung: number) => boolean;
 type Dachkante = { a: Punkt; b: Punkt; gefaelle: Lage };
 type Ueberstand = { kante: Dachkante; aussen: Lage; tiefe: number; laenge: number; rinne: boolean };
-export type LoD2Dachbruch = { flaeche: number; radius: number; saat: number };
+export type LoD2Dachbruch = { flaeche: number; radius: number; saat: number; kollaps?: boolean };
+
+/** Wählt eine tragende geneigte Dachfläche. First, Traufe und Nachbarteile bleiben erhalten. */
+export function waehleLoD2Dachbruch(koerper: LoD2Koerper, nachWelt: (lat: number, lon: number) => Lage,
+  staerke: number, saat: number, kollaps = false): LoD2Dachbruch | undefined {
+  const zufall = mulberry(saat);
+  let beste = 0, ergebnis: LoD2Dachbruch | undefined;
+  for (const [flaeche, ring] of koerper.dachflaechen.entries()) {
+    if (ring.length < 3) continue;
+    const [x0, z0] = nachWelt(ring[0][0], ring[0][1]);
+    const punkte = ring.map(([lat, lon, y]) => {
+      const [x, z] = nachWelt(lat, lon);
+      return { p: new Vector2(x - x0, z - z0), y };
+    });
+    const hoehen = punkte.map(p => p.y);
+    const flaechenmass = Math.abs(ShapeUtils.area(punkte.map(p => p.p)));
+    if (flaechenmass < 14 || (!kollaps && Math.max(...hoehen) - Math.min(...hoehen) < .30)) continue;
+    const wert = Math.sqrt(flaechenmass) * (.57 + zufall() * .43);
+    if (wert <= beste) continue;
+    beste = wert;
+    ergebnis = kollaps
+      ? { flaeche, radius: Math.min(5.1, Math.sqrt(flaechenmass) * (.34 + staerke * .21)), saat, kollaps }
+      : { flaeche, radius: Math.min(2.85, Math.sqrt(flaechenmass) * (.22 + staerke * .17)), saat };
+  }
+  return ergebnis;
+}
 
 /** Dachhaut und Überstand teilen sich die Stärke und Materialrollen. */
-const tiefer = ([x, y, z]: Punkt): Punkt => [x, y - .14, z];
+const DACHSTAERKE = .14;
+const tiefer = ([x, y, z]: Punkt): Punkt => [x, y - DACHSTAERKE, z];
 const grund = ([x, , z]: Punkt): Lage => [x, z];
 
 function dachgefaelle(dreiecke: Dreieck[]): Lage {
@@ -58,10 +86,13 @@ function schneideDachbruch(ring: Punkt[], dreiecke: Dreieck[], gefaelle: Lage, b
   const dachgrund = ring.map(grund);
   const flaeche = ([p, q, r]: Dreieck) => Math.abs((q[0] - p[0]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[0] - p[0]));
   const gross = dreiecke.reduce((bestes, dreieck) => flaeche(dreieck) > flaeche(bestes) ? dreieck : bestes);
-  const mitte = gross[0].map((_, i) => (gross[0][i] + gross[1][i] + gross[2][i]) / 3) as Punkt;
+  const dreiecksmitte = gross[0].map((_, i) => (gross[0][i] + gross[1][i] + gross[2][i]) / 3) as Punkt;
+  const ringmitte = ring[0].map((_, i) => ring.reduce((summe,p) => summe + p[i],0) / ring.length) as Punkt;
+  const mitte = bruch.kollaps && imPolygon(grund(ringmitte), dachgrund) ? ringmitte : dreiecksmitte;
   const l = Math.hypot(...gefaelle);
-  if (l < .06) return;
-  const a: Lage = [-gefaelle[1] / l, gefaelle[0] / l], b: Lage = [gefaelle[0] / l, gefaelle[1] / l];
+  if (l < .06 && !bruch.kollaps) return;
+  const a: Lage = l < .06 ? [1,0] : [-gefaelle[1] / l, gefaelle[0] / l];
+  const b: Lage = l < .06 ? [0,1] : [gefaelle[0] / l, gefaelle[1] / l];
   const zufall = mulberry(bruch.saat);
   const formen = Array.from({ length: 9 }, (_, i) => {
     const phi = 2 * Math.PI * (i + zufall() * .27) / 9;
@@ -127,7 +158,7 @@ function zeichneDachbruch(schnitt: NonNullable<ReturnType<typeof schneideDachbru
 }
 
 /** Nur Wandfluchten dürfen überstehen. First, Kehle und angeschlossene Teile bleiben geometrisch unangetastet. */
-function baueTraufe(kanten: Iterable<Dachkante>, ring: Lage[], nachbarn: Lage[][], zeichne: Zeichner): void {
+function baueTraufe(kanten: Iterable<Dachkante>, ring: Lage[], nachbarn: Lage[][], zeichne: Zeichner, ersetzeRinne?: Rinnenersatz): void {
   const ueberstaende: Ueberstand[] = [];
   const anschluesse = new Map<string, Ueberstand[]>();
   const belegt = (p: Lage) => nachbarn.some(n => imPolygon(p, n) || anWand(p, n));
@@ -200,16 +231,20 @@ function baueTraufe(kanten: Iterable<Dachkante>, ring: Lage[], nachbarn: Lage[][
     if (!anfang) { haut(a, lippeA, wandA); schliesseDachkante(a, lippeA, zeichne); }
     if (!ende) { haut(wandB, lippeB, b); schliesseDachkante(lippeB, b, zeichne); }
     if (rinne && laenge >= 1.55) {
+      const absenkung = -(gefaelle[0] * nx + gefaelle[1] * nz) * tiefe;
+      if (ersetzeRinne?.(wandA, wandB, [nx, nz], tiefe, absenkung)) continue;
       const punkt = ([x, y, z]: Punkt, [abstand, hoehe]: readonly [number, number]): Punkt =>
         [x + nx * abstand, y + hoehe, z + nz * abstand];
       const profil = [[-.024, -.065], [.012, -.132], [.097, -.146], [.157, -.113], [.171, -.065]] as const;
-      for (let i = 1; i < profil.length; i++) {
-        const p = punkt(lippeA, profil[i - 1]), q = punkt(lippeB, profil[i - 1]);
-        const r = punkt(lippeB, profil[i]), s = punkt(lippeA, profil[i]);
+      // Äußere Schale und Innenwand verbinden sich an den Lippen. Zwei identische
+      // gegenläufige Oberflächen hätten dieselben Kanten und dieselbe Tiefe.
+      const innen = profil.map(([u, h]): Lage => [u, h + .002]);
+      const schale = [...profil, ...innen.reverse(), profil[0]];
+      for (let i = 1; i < schale.length; i++) {
+        const p = punkt(lippeA, schale[i - 1]), q = punkt(lippeB, schale[i - 1]);
+        const r = punkt(lippeB, schale[i]), s = punkt(lippeA, schale[i]);
         zeichne(p, q, r, 'rinne');
         zeichne(p, r, s, 'rinne');
-        zeichne(p, r, q, 'rinne');
-        zeichne(p, s, r, 'rinne');
       }
     }
   }
@@ -224,7 +259,7 @@ export function baueLoD2Dach(
   sockel: number, traufe: number,
   zeichne: Zeichner,
   nachbargrundrisse?: readonly LoD2Koerper['grundriss'][],
-  bruch?: LoD2Dachbruch,
+  bruch?: LoD2Dachbruch, ersetzeRinne?: Rinnenersatz,
 ): void {
   const punkt = ([lat, lon, y]: Punkt): Punkt => {
     const [x, z] = nachWelt(lat, lon);
@@ -271,13 +306,15 @@ export function baueLoD2Dach(
     }
   }
   const ringWelt = (ring: LoD2Koerper['grundriss']) => ring.map(([lat, lon]) => nachWelt(lat, lon));
-  if (nachbargrundrisse) baueTraufe(dachkanten.values(), ringWelt(koerper.grundriss), nachbargrundrisse.map(ringWelt), zeichne);
+  if (nachbargrundrisse) baueTraufe(dachkanten.values(), ringWelt(koerper.grundriss), nachbargrundrisse.map(ringWelt), zeichne, ersetzeRinne);
   else for (const { a, b } of dachkanten.values()) schliesseDachkante(a, b, zeichne);
 
   // Jedes Dreieck separat auf Traufhöhe abschneiden. Auch ein Giebel
   // mit zwei getrennten Spitzen bleibt dabei eine geschlossene Fläche.
   for (const roh of koerper.wandabschluesse) {
-    const wand = flaeche(roh, false);
+    // Der Wandkopf greift bis zur Mitte der 14 cm starken Dachhaut. Dadurch
+    // endet die Giebelwand unter der Eindeckung, auch an bündigen Ortgängen.
+    const wand = flaeche(roh.map(([lat, lon, h]): Punkt => [lat, lon, h - DACHSTAERKE / 2]), false);
     for (const dreieck of wand?.dreiecke ?? []) {
       const oberhalb: Punkt[] = [];
       for (const [i, a] of dreieck.entries()) {

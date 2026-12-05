@@ -3,12 +3,12 @@
 import { ortsakten } from '#ortsakten';
 
 interface Kamera {
-  name: string; ort: readonly number[]; blick: readonly number[]; brennweite: number; sensor: number;
+  name: string; bildstart?: readonly number[]; ort: readonly number[]; blick: readonly number[]; brennweite: number; sensor: number;
 }
 export interface Ortsprobe {
   id: string; region: string; ursprung: { x: number; z: number }; h0: number; hoehenversatz?: number;
   kameras: readonly Kamera[];
-  spiel: { stimmung: string; schalterNachher: readonly string[] };
+  spiel: { stimmung: string; schalterNachher: readonly string[]; bildschalter?: readonly string[]; messstimmungNurKamera?: boolean };
   laufzeit: {
     start: readonly number[]; bildstart?: readonly number[]; modellgruppe?: string;
     bodenrand?: number; pixeldichte?: number; kamerastellen?: number;
@@ -32,16 +32,17 @@ export function waehleZielort(suche: string) {
   if (!ort || (parameter.has('region') && parameter.get('region') !== ort.region)) return { parameter, ort: undefined };
   const setze = (name: string, wert: string) => { if (!parameter.has(name)) parameter.set(name, wert); };
   setze('region', ort.region);
-  setze('stimmung', ort.spiel.stimmung);
   for (const [name, wert] of new URLSearchParams(ort.spiel.schalterNachher.join('&'))) setze(name, wert);
   const ansicht = parameter.get('zielkamera');
   const kamera = ansicht === '1' ? ort.kameras[0] : ort.kameras.find(k => k.name === ansicht);
+  if (kamera || !ort.spiel.messstimmungNurKamera) setze('stimmung', ort.spiel.stimmung);
   if (kamera) {
+    for (const [name, wert] of new URLSearchParams(ort.spiel.bildschalter?.join('&'))) setze(name, wert);
     const werte = [...weltpunkt(ort, kamera.ort), ...weltpunkt(ort, kamera.blick)];
     setze('kamera', werte.map(v => Number(v.toFixed(ort.laufzeit.kamerastellen ?? 2))).join(','));
     setze('fov', String(Number(bildwinkel(kamera.brennweite, kamera.sensor).toFixed(2))));
   }
-  setze('absetzen', ((kamera && ort.laufzeit.bildstart) || ort.laufzeit.start).join(','));
+  setze('absetzen', (kamera?.bildstart ?? (kamera && ort.laufzeit.bildstart) ?? ort.laufzeit.start).join(','));
   return { ort, parameter };
 }
 

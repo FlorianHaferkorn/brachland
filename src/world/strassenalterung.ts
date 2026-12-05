@@ -121,8 +121,9 @@ export const STRASSENALTERUNG_GLSL = /* glsl */ `
       fahrbahnRelief += (.003*rauten - .008*ringkante)*deckelUmriss;
     }
     #endif
-    ${ORTSHAUS_AN ? auswaschungGlsl('welt', 'verwaschen') : 'const float auswaschungRohr = 0.0;'}
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.14,.107,.078)*(.58+.80*gerollt),auswaschungRohr*.57);
+    ${ORTSHAUS_AN ? auswaschungGlsl('welt', 'verwaschen') : 'const float auswaschungRohr = 0.0, sedimentRohr = 0.0;'}
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105,.081,.052)*(.58+.80*gerollt),auswaschungRohr*.68);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.205,.163,.104)*(.65+.75*gerollt),sedimentRohr*.87);
     diffuseColor.rgb *= 1.0 - stehendesWasser*.37;
   }
 `;

@@ -5,31 +5,31 @@
    "variante": 0,
    "stufe": "nah",
    "datei": "baum-buche-0-nah",
-   "hoehe": 29.33,
-   "dreiecke": 5632,
-   "bhd": 0.748
+   "hoehe": 31.91,
+   "dreiecke": 3840,
+   "bhd": 0.674
   },
   {
    "art": "buche",
    "variante": 0,
    "stufe": "mittel",
    "datei": "baum-buche-0-mittel",
-   "hoehe": 29.33,
-   "dreiecke": 3097,
-   "bhd": 0.748
+   "hoehe": 31.91,
+   "dreiecke": 2763,
+   "bhd": 0.674
   },
   {
    "art": "buche",
    "variante": 0,
    "stufe": "fern",
    "datei": "baum-buche-0-fern",
-   "hoehe": 29.33,
+   "hoehe": 31.91,
    "dreiecke": 2,
-   "bhd": 0.748,
+   "bhd": 0.674,
    "impostor": {
-    "breite": 15.933,
-    "hoehe": 31.866,
-    "unten": -0.737,
+    "breite": 25.74,
+    "hoehe": 51.481,
+    "unten": -0.774,
     "ansichten": 8,
     "zelle": [
      256,
@@ -42,31 +42,31 @@
    "variante": 1,
    "stufe": "nah",
    "datei": "baum-buche-1-nah",
-   "hoehe": 25.78,
-   "dreiecke": 5206,
-   "bhd": 0.647
+   "hoehe": 29.42,
+   "dreiecke": 3654,
+   "bhd": 0.61
   },
   {
    "art": "buche",
    "variante": 1,
    "stufe": "mittel",
    "datei": "baum-buche-1-mittel",
-   "hoehe": 25.78,
-   "dreiecke": 2862,
-   "bhd": 0.647
+   "hoehe": 29.42,
+   "dreiecke": 2630,
+   "bhd": 0.61
   },
   {
    "art": "buche",
    "variante": 1,
    "stufe": "fern",
    "datei": "baum-buche-1-fern",
-   "hoehe": 25.78,
+   "hoehe": 29.42,
    "dreiecke": 2,
-   "bhd": 0.647,
+   "bhd": 0.61,
    "impostor": {
-    "breite": 14.021,
-    "hoehe": 28.042,
-    "unten": -0.688,
+    "breite": 21.451,
+    "hoehe": 42.901,
+    "unten": -0.749,
     "ansichten": 8,
     "zelle": [
      256,
@@ -79,31 +79,31 @@
    "variante": 2,
    "stufe": "nah",
    "datei": "baum-buche-2-nah",
-   "hoehe": 29.88,
-   "dreiecke": 5566,
-   "bhd": 0.774
+   "hoehe": 31.55,
+   "dreiecke": 4014,
+   "bhd": 0.707
   },
   {
    "art": "buche",
    "variante": 2,
    "stufe": "mittel",
    "datei": "baum-buche-2-mittel",
-   "hoehe": 29.88,
-   "dreiecke": 3061,
-   "bhd": 0.774
+   "hoehe": 31.55,
+   "dreiecke": 2889,
+   "bhd": 0.707
   },
   {
    "art": "buche",
    "variante": 2,
    "stufe": "fern",
    "datei": "baum-buche-2-fern",
-   "hoehe": 29.88,
+   "hoehe": 31.55,
    "dreiecke": 2,
-   "bhd": 0.774,
+   "bhd": 0.707,
    "impostor": {
-    "breite": 13.912,
-    "hoehe": 27.824,
-    "unten": -0.723,
+    "breite": 29.302,
+    "hoehe": 58.604,
+    "unten": -0.77,
     "ansichten": 8,
     "zelle": [
      256,
@@ -116,31 +116,31 @@
    "variante": 3,
    "stufe": "nah",
    "datei": "baum-buche-3-nah",
-   "hoehe": 20.56,
-   "dreiecke": 5242,
-   "bhd": 0.559
+   "hoehe": 23.34,
+   "dreiecke": 3690,
+   "bhd": 0.541
   },
   {
    "art": "buche",
    "variante": 3,
    "stufe": "mittel",
    "datei": "baum-buche-3-mittel",
-   "hoehe": 20.56,
-   "dreiecke": 2883,
-   "bhd": 0.559
+   "hoehe": 23.34,
+   "dreiecke": 2655,
+   "bhd": 0.541
   },
   {
    "art": "buche",
    "variante": 3,
    "stufe": "fern",
    "datei": "baum-buche-3-fern",
-   "hoehe": 20.56,
+   "hoehe": 23.34,
    "dreiecke": 2,
-   "bhd": 0.559,
+   "bhd": 0.541,
    "impostor": {
-    "breite": 13.277,
-    "hoehe": 26.553,
-    "unten": -0.651,
+    "breite": 21.078,
+    "hoehe": 42.157,
+    "unten": -0.688,
     "ansichten": 8,
     "zelle": [
      256,
@@ -153,31 +153,31 @@
    "variante": 0,
    "stufe": "nah",
    "datei": "baum-fichte-0-nah",
-   "hoehe": 21.1,
-   "dreiecke": 2002,
-   "bhd": 0.47
+   "hoehe": 20.41,
+   "dreiecke": 4142,
+   "bhd": 0.455
   },
   {
    "art": "fichte",
    "variante": 0,
    "stufe": "mittel",
    "datei": "baum-fichte-0-mittel",
-   "hoehe": 21.1,
-   "dreiecke": 1601,
-   "bhd": 0.47
+   "hoehe": 20.41,
+   "dreiecke": 2982,
+   "bhd": 0.455
   },
   {
    "art": "fichte",
    "variante": 0,
    "stufe": "fern",
    "datei": "baum-fichte-0-fern",
-   "hoehe": 21.1,
+   "hoehe": 20.41,
    "dreiecke": 2,
-   "bhd": 0.47,
+   "bhd": 0.455,
    "impostor": {
-    "breite": 11.132,
-    "hoehe": 22.265,
-    "unten": -0.668,
+    "breite": 10.637,
+    "hoehe": 21.274,
+    "unten": -0.659,
     "ansichten": 8,
     "zelle": [
      256,
@@ -190,31 +190,31 @@
    "variante": 1,
    "stufe": "nah",
    "datei": "baum-fichte-1-nah",
-   "hoehe": 21.97,
-   "dreiecke": 2174,
-   "bhd": 0.484
+   "hoehe": 21.24,
+   "dreiecke": 4682,
+   "bhd": 0.468
   },
   {
    "art": "fichte",
    "variante": 1,
    "stufe": "mittel",
    "datei": "baum-fichte-1-mittel",
-   "hoehe": 21.97,
-   "dreiecke": 1738,
-   "bhd": 0.484
+   "hoehe": 21.24,
+   "dreiecke": 3371,
+   "bhd": 0.468
   },
   {
    "art": "fichte",
    "variante": 1,
    "stufe": "fern",
    "datei": "baum-fichte-1-fern",
-   "hoehe": 21.97,
+   "hoehe": 21.24,
    "dreiecke": 2,
-   "bhd": 0.484,
+   "bhd": 0.468,
    "impostor": {
-    "breite": 11.658,
-    "hoehe": 23.316,
-    "unten": -0.679,
+    "breite": 11.063,
+    "hoehe": 22.125,
+    "unten": -0.667,
     "ansichten": 8,
     "zelle": [
      256,
@@ -227,31 +227,31 @@
    "variante": 2,
    "stufe": "nah",
    "datei": "baum-fichte-2-nah",
-   "hoehe": 21.45,
-   "dreiecke": 2146,
-   "bhd": 0.483
+   "hoehe": 20.74,
+   "dreiecke": 4022,
+   "bhd": 0.463
   },
   {
    "art": "fichte",
    "variante": 2,
    "stufe": "mittel",
    "datei": "baum-fichte-2-mittel",
-   "hoehe": 21.45,
-   "dreiecke": 1715,
-   "bhd": 0.483
+   "hoehe": 20.74,
+   "dreiecke": 2895,
+   "bhd": 0.463
   },
   {
    "art": "fichte",
    "variante": 2,
    "stufe": "fern",
    "datei": "baum-fichte-2-fern",
-   "hoehe": 21.45,
+   "hoehe": 20.74,
    "dreiecke": 2,
-   "bhd": 0.483,
+   "bhd": 0.463,
    "impostor": {
-    "breite": 11.283,
-    "hoehe": 22.565,
-    "unten": -0.671,
+    "breite": 10.807,
+    "hoehe": 21.614,
+    "unten": -0.662,
     "ansichten": 8,
     "zelle": [
      256,
@@ -264,31 +264,253 @@
    "variante": 3,
    "stufe": "nah",
    "datei": "baum-fichte-3-nah",
-   "hoehe": 25.69,
-   "dreiecke": 2058,
-   "bhd": 0.543
+   "hoehe": 24.84,
+   "dreiecke": 4742,
+   "bhd": 0.527
   },
   {
    "art": "fichte",
    "variante": 3,
    "stufe": "mittel",
    "datei": "baum-fichte-3-mittel",
-   "hoehe": 25.69,
-   "dreiecke": 1645,
-   "bhd": 0.543
+   "hoehe": 24.84,
+   "dreiecke": 3414,
+   "bhd": 0.527
   },
   {
    "art": "fichte",
    "variante": 3,
    "stufe": "fern",
    "datei": "baum-fichte-3-fern",
-   "hoehe": 25.69,
+   "hoehe": 24.84,
    "dreiecke": 2,
-   "bhd": 0.543,
+   "bhd": 0.527,
    "impostor": {
-    "breite": 13.469,
-    "hoehe": 26.937,
-    "unten": -0.714,
+    "breite": 12.898,
+    "hoehe": 25.796,
+    "unten": -0.703,
+    "ansichten": 8,
+    "zelle": [
+     256,
+     512
+    ]
+   }
+  },
+  {
+   "art": "jungfichte",
+   "variante": 0,
+   "stufe": "nah",
+   "datei": "baum-jungfichte-0-nah",
+   "hoehe": 7.16,
+   "dreiecke": 2674,
+   "bhd": 0.151
+  },
+  {
+   "art": "jungfichte",
+   "variante": 0,
+   "stufe": "mittel",
+   "datei": "baum-jungfichte-0-mittel",
+   "hoehe": 7.16,
+   "dreiecke": 1925,
+   "bhd": 0.151
+  },
+  {
+   "art": "jungfichte",
+   "variante": 0,
+   "stufe": "fern",
+   "datei": "baum-jungfichte-0-fern",
+   "hoehe": 7.16,
+   "dreiecke": 2,
+   "bhd": 0.151,
+   "impostor": {
+    "breite": 3.93,
+    "hoehe": 7.859,
+    "unten": -0.526,
+    "ansichten": 8,
+    "zelle": [
+     256,
+     512
+    ]
+   }
+  },
+  {
+   "art": "jungbuche",
+   "variante": 0,
+   "stufe": "nah",
+   "datei": "baum-jungbuche-0-nah",
+   "hoehe": 7.33,
+   "dreiecke": 2040,
+   "bhd": 0.157
+  },
+  {
+   "art": "jungbuche",
+   "variante": 0,
+   "stufe": "mittel",
+   "datei": "baum-jungbuche-0-mittel",
+   "hoehe": 7.33,
+   "dreiecke": 1467,
+   "bhd": 0.157
+  },
+  {
+   "art": "jungbuche",
+   "variante": 0,
+   "stufe": "fern",
+   "datei": "baum-jungbuche-0-fern",
+   "hoehe": 7.33,
+   "dreiecke": 2,
+   "bhd": 0.157,
+   "impostor": {
+    "breite": 5.64,
+    "hoehe": 11.28,
+    "unten": -0.528,
+    "ansichten": 8,
+    "zelle": [
+     256,
+     512
+    ]
+   }
+  },
+  {
+   "art": "moorbirke",
+   "variante": 0,
+   "stufe": "nah",
+   "datei": "baum-moorbirke-0-nah",
+   "hoehe": 15.7,
+   "dreiecke": 3234,
+   "bhd": 0.342
+  },
+  {
+   "art": "moorbirke",
+   "variante": 0,
+   "stufe": "mittel",
+   "datei": "baum-moorbirke-0-mittel",
+   "hoehe": 15.7,
+   "dreiecke": 2327,
+   "bhd": 0.342
+  },
+  {
+   "art": "moorbirke",
+   "variante": 0,
+   "stufe": "fern",
+   "datei": "baum-moorbirke-0-fern",
+   "hoehe": 15.7,
+   "dreiecke": 2,
+   "bhd": 0.342,
+   "impostor": {
+    "breite": 8.236,
+    "hoehe": 16.472,
+    "unten": -0.611,
+    "ansichten": 8,
+    "zelle": [
+     256,
+     512
+    ]
+   }
+  },
+  {
+   "art": "jungmoorbirke",
+   "variante": 0,
+   "stufe": "nah",
+   "datei": "baum-jungmoorbirke-0-nah",
+   "hoehe": 4.51,
+   "dreiecke": 1710,
+   "bhd": 0.101
+  },
+  {
+   "art": "jungmoorbirke",
+   "variante": 0,
+   "stufe": "mittel",
+   "datei": "baum-jungmoorbirke-0-mittel",
+   "hoehe": 4.51,
+   "dreiecke": 1230,
+   "bhd": 0.101
+  },
+  {
+   "art": "jungmoorbirke",
+   "variante": 0,
+   "stufe": "fern",
+   "datei": "baum-jungmoorbirke-0-fern",
+   "hoehe": 4.51,
+   "dreiecke": 2,
+   "bhd": 0.101,
+   "impostor": {
+    "breite": 2.53,
+    "hoehe": 5.061,
+    "unten": -0.5,
+    "ansichten": 8,
+    "zelle": [
+     256,
+     512
+    ]
+   }
+  },
+  {
+   "art": "weisstanne",
+   "variante": 0,
+   "stufe": "nah",
+   "datei": "baum-weisstanne-0-nah",
+   "hoehe": 30.3,
+   "dreiecke": 4038,
+   "bhd": 0.612
+  },
+  {
+   "art": "weisstanne",
+   "variante": 0,
+   "stufe": "mittel",
+   "datei": "baum-weisstanne-0-mittel",
+   "hoehe": 30.3,
+   "dreiecke": 2907,
+   "bhd": 0.612
+  },
+  {
+   "art": "weisstanne",
+   "variante": 0,
+   "stufe": "fern",
+   "datei": "baum-weisstanne-0-fern",
+   "hoehe": 30.3,
+   "dreiecke": 2,
+   "bhd": 0.612,
+   "impostor": {
+    "breite": 16.883,
+    "hoehe": 33.766,
+    "unten": -0.757,
+    "ansichten": 8,
+    "zelle": [
+     256,
+     512
+    ]
+   }
+  },
+  {
+   "art": "jungweisstanne",
+   "variante": 0,
+   "stufe": "nah",
+   "datei": "baum-jungweisstanne-0-nah",
+   "hoehe": 8.32,
+   "dreiecke": 4666,
+   "bhd": 0.178
+  },
+  {
+   "art": "jungweisstanne",
+   "variante": 0,
+   "stufe": "mittel",
+   "datei": "baum-jungweisstanne-0-mittel",
+   "hoehe": 8.32,
+   "dreiecke": 3359,
+   "bhd": 0.178
+  },
+  {
+   "art": "jungweisstanne",
+   "variante": 0,
+   "stufe": "fern",
+   "datei": "baum-jungweisstanne-0-fern",
+   "hoehe": 8.32,
+   "dreiecke": 2,
+   "bhd": 0.178,
+   "impostor": {
+    "breite": 5.797,
+    "hoehe": 11.594,
+    "unten": -0.538,
     "ansichten": 8,
     "zelle": [
      256,

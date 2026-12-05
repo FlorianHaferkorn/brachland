@@ -32,6 +32,7 @@ try {
   // Der eigene Port schließt überlappende GPU-Läufe aus. Die normale Spielvorschau
   // verwendet weiterhin ihren eigenen Build; die Testdateien gehören nur diesem Lauf.
   server = await preview({ build: { outDir: bau }, preview: { host: '127.0.0.1', port: 4269, strictPort: true, open: false } });
+  await messe(['tools/mess/hdrfolge.mjs']);
   const port = String(server.httpServer.address().port);
   const adresse = 'http://127.0.0.1:' + port;
   execFileSync('npm', ['run', 'build', '--', '--outDir', bau], { stdio: 'inherit' });
@@ -110,6 +111,10 @@ try {
     const spaet = profil.programme.filter(e => e.name === 'texSubImage2D'
       && /\/(?:stumpf-2|rinde-fichte)-(?:farbe|normal)\.webp$/.test(e.bild ?? ''));
     if (spaet.length) befund.push('Verspätete Holztextur-Uploads ab 2 ms: ' + spaet.map(e => e.bild).join(', '));
+    const fichtenprogramm = profil.programme.filter(e => e.name === 'getProgramInfoLog' && e.dauerMs >= 2
+      && e.schluessel?.includes('rinde-fichte-ueberblend-trieb') && e.objekt?.name === 'baum:nadelbaum:2:mittel');
+    if (fichtenprogramm.length) befund.push('Fichtenprogramm beim Hoflauf nachgebunden: '
+      + fichtenprogramm.map(e => e.dauerMs.toFixed(1) + ' ms').join(', '));
   }
   console.table(laeufe.map(({ spitzen, ...rest }) => ({ ...rest, ueber50ms: spitzen.length })));
   console.log('Messbericht:', ausgabe, befund);
@@ -117,6 +122,9 @@ try {
   assert.equal(befund.length, 0, befund.join(', '));
   // Der synchrone Pixelabruf gehört ausserhalb der beiden Bildzeitmessungen.
   await messe(['tools/mess/hofblitz.mjs', port, join(ausgabe, 'hofblitz')]);
+  await messe(['tools/mess/hdrquelle.mjs', join(ausgabe, 'stauwehr-hdr'), port]);
+  if (process.argv.includes('--referenzgeraet'))
+    await messe(['tools/mess/cpuprofil.mjs', name + '-feldweg', '', port, bau, 'feldweg', '40']);
 } catch (e) {
   writeFileSync(ausgabe + '/fehler.txt', String(e) + '\n');
   throw e;

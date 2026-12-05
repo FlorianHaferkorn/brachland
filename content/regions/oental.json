@@ -295,7 +295,8 @@
               }
             ]
           }
-        }
+        },
+        { "osmWeg": 61498242, "verfall": 0, "bodensaum": true }
       ],
       "objekte": [],
       "geschichte": [

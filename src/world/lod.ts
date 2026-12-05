@@ -14,6 +14,7 @@
  * Großform nicht verändert (Amplitude < 1,2 m) — der Wiedererkennungseffekt hängt
  * an Flusslauf, Kamm und Terrasse, nicht an Bodenwellen.
  */
+import { boeschungsmaske } from './boeschung.js';
 import * as THREE from 'three';
 import type { Weltdaten, Biom } from './osm.js';
 import type { Nahhoehen } from '../data/schema.js';
@@ -21,6 +22,7 @@ import { MASSSTAB, BIOM_FARBE } from './terrain.js';
 import type { Aufsatzboden } from './terrain.js';
 import { TERRASSEN, terrassiere, gesperrt, type Terrasse } from './bauwerke.js';
 import { baueWasserfeld } from './wasserfeld.js';
+import { baueWiesenrelief } from './wiesenrelief.js';
 import { UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
 
 /** Kachelkantenlänge in Metern. */
@@ -67,7 +69,21 @@ export function mikrorelief(x: number, z: number): number {
 
 // -------------------------------------------------- Höhe mit Zwischenwerten
 
+/** Lokaler Bodenabtrag in Metern. Das Feinraster teilt eine 2-m-Nahzelle achtfach. */
+export interface Feinrelief {
+  umfasst(x: number, z: number, rand: number): boolean;
+  versatz(x: number, z: number): number;
+}
+const RELIEF_TEILE = 8;
+export const FELDWEG_TEILE = 4;
 export interface HoehenFeld {
+  /** Historische Standortneigung der regionalen Aussaat. Lokale Bodenarbeit
+   * darf den gemeinsamen Zufallsstrom späterer Vegetationszellen nicht verschieben. */
+  bestandshoehe?: (x: number, z: number) => number;
+  /** Zusatzhöhe an den Geländeecken, für den flächengenauen Halmkontakt der Wiese. */
+  wiesenrelief?: (x: number, z: number) => number;
+  feinrelief?: Feinrelief;
+  feldwegrelief?: Feinrelief;
   trittweg?: import('./hoftrittweg.js').Hoftrittweg;
   /**
    * Höhe der **Geländeoberfläche** an beliebiger Weltposition, inkl. Interpolation,
@@ -92,7 +108,7 @@ export interface HoehenFeld {
   /** Nässe des Uferbodens 0–1 (D239), als Vertex-Attribut `nass` an den Kacheln. */
   nass: (x: number, z: number) => number;
   /** Stehende Gewässer als Polygone in Weltkoordinaten — für die Wasserfläche. */
-  teiche: { punkte: [number, number][]; tiefe: number }[];
+  teiche: ReturnType<typeof baueWasserfeld>['teiche'];
   biom: (x: number, z: number) => Biom;
   /**
    * Bodenfarbe an beliebiger Stelle — die vier Nachbarzellen des Biomrasters
@@ -133,7 +149,7 @@ const METER_JE_GRAD = 111_320;
  * Terrasse, einmal gerechnet — so hat es auch der Szenenbau gemacht (`bodenhoehe` vor `terrasse`).
  */
 export function baueHoehenfeld(
-  welt: Weltdaten, mikroStaerke = 1.1, terrassen: readonly Terrasse[] = TERRASSEN, nahhoehen?: Nahhoehen,
+  welt: Weltdaten, mikroStaerke = 1.1, terrassen: readonly Terrasse[] = TERRASSEN, nahhoehen?: Nahhoehen, mitWiesenrelief = true,
 ): HoehenFeld {
   const [sued, west, nord, ost] = welt.bbox;
   const n = welt.aufloesung;
@@ -155,10 +171,14 @@ export function baueHoehenfeld(
   // von Doppelung, an der schon die Höhenquellen einmal auseinandergelaufen sind.
   const wasser = baueWasserfeld(welt, breiteMeter, tiefeMeter);
 
+  const wiesenrelief = mikroStaerke !== 0 && mitWiesenrelief
+    ? baueWiesenrelief(welt, breiteMeter, tiefeMeter, LOD_STUFEN[0].schritt, wasser, terrassen, wertrauschen)
+    : undefined;
+
   /** Anstieg der abgestochenen Böschung je Meter vom Ufer weg (D263). */
   const BOESCHUNG = 0.6;
   /** Gelände vor dem Bachbett: DEM bilinear plus Mikrorelief. */
-  const flaeche = (x: number, z: number): number => {
+  const flaeche = (x: number, z: number, mitWiese: boolean): number => {
     // Rasterkoordinate mit Nachkommaanteil
     const fj = (x / breiteMeter + 0.5) * (n - 1);
     const fi = (z / tiefeMeter + 0.5) * (n - 1);
@@ -199,19 +219,19 @@ export function baueHoehenfeld(
     const h01 = roh(i0 + 1, j0), h11 = roh(i0 + 1, j0 + 1);
     const basis = (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
 
-    // Mikrorelief stärker auf Hängen, schwächer in der Ebene — auf einer Wiese
-    // wären Buckel unnatürlich, an einem Steilhang sind sie es nicht.
+    // Grobe Hangunruhe richtet sich nach der DEM-Neigung. Auf offenem Grasland
+    // kommen die kleineren modellierten Rücken und Senken auf demselben Bodennetz hinzu.
     const neigung = Math.min(1, (Math.abs(h10 - h00) + Math.abs(h01 - h00)) / 12);
     const staerke = mikroStaerke * (0.45 + 0.85 * neigung);
-    const grob = basis + mikrorelief(x, z) * staerke;
+    const grob = basis + mikrorelief(x, z) * staerke + (mitWiese && wiesenrelief ? wiesenrelief(x, z) * (mikroStaerke / 1.1) : 0);
     return nah ? nah(x, z, grob) : grob;
   };
-  const rohHoehe = (x: number, z: number): number => {
+  const rohHoehe = (x: number, z: number, mitWiese: boolean): number => {
     // Das Bett wird abgezogen, nicht dazugerechnet: Der Wasserspiegel bleibt dort,
     // wo das Gelände vorher war, und die Sohle geht darunter. Andersherum stünde
     // das Wasser als Wall in der Landschaft.
     const t = wasser.tiefeAn(x, z);
-    const oben = flaeche(x, z);
+    const oben = flaeche(x, z, mitWiese);
     if (!BETT_QUER) return oben - t;
     /**
      * D263 (`?bett=1` / `?echt=1`): Querbett — die hohe Böschung wird abgestochen.
@@ -230,18 +250,20 @@ export function baueHoehenfeld(
     const q = wasser.querAn(x, z, BETT_QUER);
     if (!q) return oben - t;
     const spiegel = Math.min(
-      flaeche(q.mx + q.nx * q.halbe, q.mz + q.nz * q.halbe),
-      flaeche(q.mx - q.nx * q.halbe, q.mz - q.nz * q.halbe));
+      flaeche(q.mx + q.nx * q.halbe, q.mz + q.nz * q.halbe, mitWiese),
+      flaeche(q.mx - q.nx * q.halbe, q.mz - q.nz * q.halbe, mitWiese));
     const draussen = Math.max(0, q.abstand - q.halbe);
     return Math.min(oben, spiegel + draussen * BOESCHUNG) - t;
   };
   // Terrassen: erst hier, damit `roh` die Zielhoehe liefert, bevor sie selbst terrassiert wuerde.
-  const zielhoehen = terrassen.map(t => rohHoehe(t.x, t.z));
-  const hoehe = terrassen.length === 0 ? rohHoehe : (x: number, z: number): number => {
-    let h = rohHoehe(x, z);
+  const zielhoehen = terrassen.map(t => rohHoehe(t.x, t.z, false));
+  const mitTerrassen = (x: number, z: number, mitWiese: boolean): number => {
+    let h = rohHoehe(x, z, mitWiese);
     for (let i = 0; i < terrassen.length; i++) h = terrassiere(h, x, z, terrassen[i], zielhoehen[i]);
     return h;
   };
+  const hoehe = (x: number, z: number) => mitTerrassen(x, z, true);
+  const bestandshoehe = wiesenrelief ? (x: number, z: number) => mitTerrassen(x, z, false) : undefined;
 
   const biom = (x: number, z: number): Biom => {
     const j = Math.max(0, Math.min(n - 1, Math.round((x / breiteMeter + 0.5) * (n - 1))));
@@ -278,10 +300,15 @@ export function baueHoehenfeld(
     );
   };
 
-  return {
-    hoehe, biom, bodenfarbe, breiteMeter, tiefeMeter,
+  const feld: HoehenFeld = {
+    hoehe, biom, bodenfarbe, breiteMeter, tiefeMeter, wiesenrelief, bestandshoehe,
     wasserTiefe: wasser.tiefeAn, nass: wasser.nasseAn, teiche: wasser.teiche,
   };
+  for (const teich of feld.teiche) {
+    teich.spiegel = Math.min(...teich.punkte.map(([x,z]) => spiegelAufFlaeche(feld,x,z)));
+  }
+  feld.wasserTiefe = (x,z) => wasser.tiefeAn(x,z,hoehe);
+  return feld;
 }
 
 function liesNahhoehen(raster: Nahhoehen, weltNull: number) {
@@ -326,7 +353,12 @@ function liesNahhoehen(raster: Nahhoehen, weltNull: number) {
 export function hoeheAufFlaeche(
   feld: HoehenFeld, x: number, z: number, schritt: number = LOD_STUFEN[0].schritt,
 ): number {
-  return aufNetz(feld.hoehe, feld, x, z, schritt);
+  const grund = aufNetz(feld.hoehe, feld, x, z, schritt);
+  if (schritt !== LOD_STUFEN[0].schritt) return grund;
+  const ort = feld.feinrelief;
+  if (ort?.umfasst(x,z,schritt / RELIEF_TEILE)) return grund + aufNetz(ort.versatz,feld,x,z,schritt / RELIEF_TEILE);
+  const weg = feld.feldwegrelief;
+  return weg?.umfasst(x,z,Math.SQRT2 * schritt / FELDWEG_TEILE) ? grund + aufNetz(weg.versatz,feld,x,z,schritt / FELDWEG_TEILE) : grund;
 }
 
 /**
@@ -467,19 +499,34 @@ export function lodFuerAbstand(abstand: number): number {
  * genau der Fehler, der als G-8 zwei Fehldiagnosen überstanden hat.
  */
 export function baueKachelGeometrie(
-  feld: HoehenFeld, kachel: Kachel, lod: number, schuerzeTiefeFest?: number, indexiert = false,
+  feld: HoehenFeld, kachel: Kachel, lod: number, schuerzeTiefeFest?: number, indexiert = false, boeschung = false,
 ): THREE.BufferGeometry {
   const schritt = LOD_STUFEN[Math.min(lod, LOD_STUFEN.length - 1)].schritt;
   // 0,45 × Schritt deckt den gemessenen Maximalriss jeder Stufe mit Reserve.
   const schuerzeTiefe = schuerzeTiefeFest ?? schritt * 0.45;
+  const relief = lod === 0 && feld.feinrelief?.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL)
+    ? feld.feinrelief : undefined;
+  const feldweg = lod === 0 && feld.feldwegrelief?.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL)
+    ? feld.feldwegrelief : undefined;
+  if ((relief || feldweg) && !indexiert) {
+    const netz = baueKachelGeometrie(feld, kachel, lod, schuerzeTiefeFest, true, boeschung);
+    const flach = netz.toNonIndexed();
+    netz.dispose();
+    flach.computeBoundingSphere();
+    return flach;
+  }
   const teile = Math.max(1, Math.round(KACHEL / schritt));
   const x0 = kachel.mitte[0] - KACHEL / 2;
   const z0 = kachel.mitte[1] - KACHEL / 2;
 
+  // Der sichtbare Rand verwendet dieselben Zwischenpunkte wie der verfeinerte Boden.
+  const reliefRand = new Map<number, number[]>();
+  const feldwegHub: number[] = [];
   const positionen: number[] = [];
   const farben: number[] = [];
   const normalen: number[] = [];
   const nass: number[] = [];
+  const hang: number[] = [];
   const indizes: number[] = [];
   const farbe = new THREE.Color();
   /**
@@ -523,6 +570,7 @@ export function baueKachelGeometrie(
     farben.push(farbe.r, farbe.g, farbe.b);
     normale(x, z);
     nass.push(feld.nass(x, z));
+    if (boeschung) hang.push(...boeschungsmaske(feld, x, z));
   };
 
   // Schürze rundherum
@@ -540,21 +588,78 @@ export function baueKachelGeometrie(
     for (let b = 0; b <= teile; b++) {
       for (let a = 0; a <= teile; a++) ecke(...punkt(a, b));
     }
+    // Die Radspuren treffen viele benachbarte Zellen. Ein halber Meter dient
+    // dort sowohl der Form als auch der Normalen. Jeden Höhenwert nur einmal abfragen.
+    const reiheFein = teile * FELDWEG_TEILE + 3;
+    const hoehenFein = feldweg && new Float32Array(reiheFein**2).fill(NaN);
+    const feldwegHoehe = (px: number, pz: number) => {
+      const meter = schritt/FELDWEG_TEILE;
+      const i = (Math.round((pz-z0)/meter)+1)*reiheFein + Math.round((px-x0)/meter)+1;
+      const h = hoehenFein![i];
+      return Number.isNaN(h) ? (hoehenFein![i] = feldweg!.versatz(px,pz)) : h;
+    };
     for (let b = 0; b < teile; b++) {
       for (let a = 0; a < teile; a++) {
         const p00 = b * reihe + a;
         const p10 = p00 + 1, p01 = p00 + reihe, p11 = p01 + 1;
-        indizes.push(p00, p01, p10, p10, p01, p11);
+        const x = positionen[p00*3], z = positionen[p00*3+2];
+        const ortsrelief = relief?.umfasst(x+schritt/2, z+schritt/2, schritt*.71);
+        const feldrelief = !ortsrelief && feldweg?.umfasst(x+schritt/2, z+schritt/2, schritt*.71);
+        if (ortsrelief || feldrelief) {
+          const unterteilung = ortsrelief ? RELIEF_TEILE : FELDWEG_TEILE;
+          const versatz = ortsrelief ? relief!.versatz : feldwegHoehe;
+          // Innerhalb der beiden ursprünglichen Dreiecke linear interpolieren. Die
+          // zusätzlichen Randpunkte bleiben auf der gemeinsamen Kante der Nachbarzelle.
+          const start = positionen.length / 3, fein = schritt / unterteilung;
+          for (let iz=0; iz<=unterteilung; iz++) for (let ix=0; ix<=unterteilung; ix++) {
+            const px=x+ix*fein, pz=z+iz*fein;
+            const u=ix/unterteilung, v=iz/unterteilung, oben=u+v<=1;
+            const i0=oben?p00:p11, i1=oben?p10:p01, i2=oben?p01:p10;
+            const w1=oben?u:1-u, w2=oben?v:1-v;
+            const wert=(daten: number[], n: number, k: number) =>
+              (1-w1-w2)*daten[i0*n+k]+w1*daten[i1*n+k]+w2*daten[i2*n+k];
+            const hub = versatz(px,pz);
+            if (feldrelief) feldwegHub[positionen.length/3] = Math.round(hub*1000);
+            positionen.push(px,wert(positionen,3,1)+hub,pz);
+            farben.push(wert(farben,3,0),wert(farben,3,1),wert(farben,3,2));
+            nass.push(wert(nass,1,0));
+            if (boeschung) {
+              if (ortsrelief) hang.push(...boeschungsmaske(feld, px, pz));
+              else hang.push(wert(hang,4,0),wert(hang,4,1),wert(hang,4,2),wert(hang,4,3));
+            }
+            const ny=wert(normalen,3,1);
+            const nx=wert(normalen,3,0)-ny*(versatz(px+fein,pz)-versatz(px-fein,pz))/(2*fein);
+            const nz=wert(normalen,3,2)-ny*(versatz(px,pz+fein)-versatz(px,pz-fein))/(2*fein);
+            const l=Math.hypot(nx,ny,nz);
+            normalen.push(nx/l,ny/l,nz/l);
+          }
+          const streifen = (oben: number, erster: number, richtung: number) => {
+            reliefRand.set(oben, Array.from({length:unterteilung}, (_, i) => start+erster+i*richtung));
+          };
+          const letzte = unterteilung*(unterteilung+2);
+          if (b === 0) streifen(p00,0,1);
+          if (a === teile-1) streifen(p10,unterteilung,unterteilung+1);
+          if (b === teile-1) streifen(p11,letzte,-1);
+          if (a === 0) streifen(p01,letzte-unterteilung,-unterteilung-1);
+          for (let iz=0; iz<unterteilung; iz++) for (let ix=0; ix<unterteilung; ix++) {
+            const links=start+iz*(unterteilung+1)+ix, unten=links+unterteilung+1;
+            indizes.push(links,unten,links+1,links+1,unten,unten+1);
+          }
+        } else indizes.push(p00, p01, p10, p10, p01, p11);
       }
     }
-    const schuerzenStart = reihe * reihe;
-    const obererRand = rand.map(([a, b]) => b * reihe + a);
+    const schuerzenStart = positionen.length / 3;
+    const obererRand = rand.flatMap(([a,b]) => {
+      const i = b*reihe + a;
+      return reliefRand.get(i) ?? [i];
+    });
     for (const oben of obererRand) {
       const i = oben * 3;
+      if (feldwegHub[oben]) feldwegHub[positionen.length/3] = feldwegHub[oben];
       ecke(positionen[i], positionen[i + 1] - schuerzeTiefe, positionen[i + 2]);
     }
-    for (let k = 0; k < rand.length; k++) {
-      const naechster = (k + 1) % rand.length;
+    for (let k = 0; k < obererRand.length; k++) {
+      const naechster = (k + 1) % obererRand.length;
       const p1 = obererRand[k], p2 = obererRand[naechster];
       const u1 = schuerzenStart + k, u2 = schuerzenStart + naechster;
       indizes.push(p1, p2, u1, p2, u2, u1);
@@ -579,10 +684,15 @@ export function baueKachelGeometrie(
   }
 
   const g = new THREE.BufferGeometry();
+  if (feld.feldwegrelief) {
+    feldwegHub.length = positionen.length/3;
+    g.setAttribute('aFeldwegHub', new THREE.Int16BufferAttribute(feldwegHub,1));
+  }
   g.setAttribute('position', new THREE.Float32BufferAttribute(positionen, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normalen, 3));
   g.setAttribute('nass', new THREE.Float32BufferAttribute(nass, 1));
+  if (boeschung) g.setAttribute('aBoeschung', new THREE.Float32BufferAttribute(hang, 4));
   if (indexiert) g.setIndex(indizes);
   g.computeBoundingSphere();
   return g;

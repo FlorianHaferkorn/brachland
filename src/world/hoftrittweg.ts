@@ -24,7 +24,7 @@ export function baueHoftrittweg(lagen: readonly HofwegLage[]) {
     }
   }
   if (!segmente.length) return undefined;
-  const rahmen = new Vector4(minX - 2, minZ - 2, maxX + 2, maxZ + 2);
+  const rahmen = new Vector4(minX - 4, minZ - 4, maxX + 4, maxZ + 4);
   const deckung = (x: number, z: number) => {
     if (x < rahmen.x || z < rahmen.y || x > rahmen.z || z > rahmen.w) return 0;
     let d2 = Infinity;
@@ -40,8 +40,9 @@ export function baueHoftrittweg(lagen: readonly HofwegLage[]) {
   const glsl = /* glsl */ `
 uniform vec4 uTrittwegRahmen;
 uniform vec4 uTrittwegSegmente[${segmente.length}];
-float hofTritt(vec2 p) {
-  if (any(lessThan(p,uTrittwegRahmen.xy)) || any(greaterThan(p,uTrittwegRahmen.zw))) return 0.0;
+// Negativer Bereich: locker bewachsener Saum neben der eingetretenen Rinne.
+float hofTrittProfil(vec2 p) {
+  if (any(lessThan(p,uTrittwegRahmen.xy)) || any(greaterThan(p,uTrittwegRahmen.zw))) return -2.0;
   float d2 = 100.0;
   for (int i=0; i<${segmente.length}; ++i) {
     vec4 k = uTrittwegSegmente[i];
@@ -50,7 +51,10 @@ float hofTritt(vec2 p) {
     d2 = min(d2,dot(delta,delta));
   }
   float breite = 1.3 + .2*sin(.77*p.x + .41*p.y) + .1*sin(2.1*p.y - .8*p.x);
-  return clamp(1.15-sqrt(d2)/breite,0.0,1.0);
+  return 1.15 - sqrt(d2) / breite;
+}
+float hofTritt(vec2 p) {
+  return clamp(hofTrittProfil(p),0.0,1.0);
 }`;
   return { deckung, glsl, uniforms, anzahl: segmente.length };
 }

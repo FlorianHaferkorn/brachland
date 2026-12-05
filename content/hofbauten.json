@@ -7,6 +7,20 @@
       "saat": 708,
       "firstrichtungGrad": -29.96,
       "querSpiegeln": true,
+      "zielbaeume": [
+        { "ort": [4, 16.5], "hoehe": 17, "drehung": 0.6 },
+        { "ort": [-11, 13], "hoehe": 12.5, "drehung": 1.1 },
+        { "ort": [-8.4, -19], "hoehe": 7.5, "drehung": 4.2 },
+        { "ort": [2.5, -8.65], "hoehe": 3.2, "wuchs": "gebuesch" },
+        { "ort": [9, -9.55], "hoehe": 4.6 },
+        { "ort": [-2.2, -9.95], "hoehe": 2.6, "wuchs": "gebuesch" },
+        { "ort": [-2.8, 3.2], "hoehe": 2, "wuchs": "gebuesch" },
+        { "ort": [14, -13.85], "hoehe": 5.5 },
+        { "ort": [-13.5, -3], "hoehe": 3.4, "wuchs": "gebuesch" },
+        { "ort": [20, -9.35], "hoehe": 3, "wuchs": "gebuesch" },
+        { "ort": [5.5, -11.85], "hoehe": 2.3, "wuchs": "jungfichte" },
+        { "ort": [-6, -4.5], "hoehe": 1.2, "wuchs": "jungfichte" }
+      ],
       "trittwege": [
         [[-23,-22],[-16.5,-18],[-11.5,-11.5],[-5.5,-4],[-1.2,0],[-0.12,0]],
         [[-8.5,-7.5],[-4,-10.85],[6,-10.35],[26.15,-8.35]]

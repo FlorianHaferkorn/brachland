@@ -94,7 +94,7 @@ export interface Sohlenmass { ferseVor: number; ferseHoch: number; ballenVor: nu
 export interface Sohlenbahn { ferse: Bahnpunkt[]; ballen: Bahnpunkt[] }
 
 /** Fersenkante und Ballen aus Knöchel und Ballenknochen (ein Bild). */
-export function sohlenpunkte(knoechel: Bahnpunkt, ballen: Bahnpunkt, m: Sohlenmass): { ferse: Bahnpunkt; ballen: Bahnpunkt } {
+export function sohlenpunkte(knoechel: Bahnpunkt, ballen: Bahnpunkt, m: Sohlenmass, aus = { ferse: { ...knoechel }, ballen: { ...ballen } }): { ferse: Bahnpunkt; ballen: Bahnpunkt } {
   let ex = ballen.x - knoechel.x, ey = ballen.y - knoechel.y, ez = ballen.z - knoechel.z;
   const l = Math.hypot(ex, ey, ez) || 1;
   ex /= l; ey /= l; ez /= l;
@@ -102,9 +102,14 @@ export function sohlenpunkte(knoechel: Bahnpunkt, ballen: Bahnpunkt, m: Sohlenma
   let hx = -ey * ex, hy = 1 - ey * ey, hz = -ey * ez;
   const h = Math.hypot(hx, hy, hz) || 1;
   hx /= h; hy /= h; hz /= h;
-  const punkt = (p: Bahnpunkt, vor: number, hoch: number): Bahnpunkt =>
-    ({ t: knoechel.t, x: p.x + ex * vor + hx * hoch, y: p.y + ey * vor + hy * hoch, z: p.z + ez * vor + hz * hoch });
-  return { ferse: punkt(knoechel, m.ferseVor, m.ferseHoch), ballen: punkt(ballen, m.ballenVor, m.ballenHoch) };
+  aus.ferse.t = aus.ballen.t = knoechel.t;
+  aus.ferse.x = knoechel.x + ex * m.ferseVor + hx * m.ferseHoch;
+  aus.ferse.y = knoechel.y + ey * m.ferseVor + hy * m.ferseHoch;
+  aus.ferse.z = knoechel.z + ez * m.ferseVor + hz * m.ferseHoch;
+  aus.ballen.x = ballen.x + ex * m.ballenVor + hx * m.ballenHoch;
+  aus.ballen.y = ballen.y + ey * m.ballenVor + hy * m.ballenHoch;
+  aus.ballen.z = ballen.z + ez * m.ballenVor + hz * m.ballenHoch;
+  return aus;
 }
 
 /**

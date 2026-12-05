@@ -26,6 +26,7 @@ export interface HofbauLage {
   /** Drehung um y (Bogenmass). */
   drehung: number;
   querSpiegeln: boolean;
+  zielbaeume?: readonly { ort: readonly number[]; hoehe: number; drehung?: number; wuchs?: string }[];
   efeuecke?: Hofbau['efeuecke'];
   trittwege?: readonly (readonly (readonly number[])[])[];
   saat: number;
@@ -62,7 +63,7 @@ export function hofbauLagen(region: string, welt: Weltdaten, boden: Aufsatzboden
     const terrasse = THREE.MathUtils.lerp(boden.hoeheAn(mx, mz), boden.hoeheAn(x, z), .35);
     // Blender +x → three +x, Blender +y → three −z; u liegt in (cos, sin) der xz-Ebene → Drehung −achse um y.
     lagen.push({ modell: h.modell, ort: [x, terrasse, z], drehung: -hl.achse, querSpiegeln: h.querSpiegeln === true,
-      efeuecke: h.efeuecke, trittwege: h.trittwege, saat: h.saat, laenge: hl.maxU - hl.minU, breite: hl.maxV - hl.minV });
+      zielbaeume: h.zielbaeume, efeuecke: h.efeuecke, trittwege: h.trittwege, saat: h.saat, laenge: hl.maxU - hl.minU, breite: hl.maxV - hl.minV });
   }
   return lagen;
 }
@@ -78,9 +79,8 @@ export function mitHofterrassen(feld: HoehenFeld, lagen: readonly HofbauLage[]):
       randX: l * Math.abs(c) + b * Math.abs(s) + 9, randZ: l * Math.abs(s) + b * Math.abs(c) + 9 };
   });
   const trittweg = baueHoftrittweg(lagen);
-  return { ...feld, trittweg, hoehe: (x, z) => {
+  const hofanpassung = (x: number, z: number, grund: number) => {
     const abrieb = trittweg ? .07 * THREE.MathUtils.smoothstep(trittweg.deckung(x, z), .2, 1) : 0;
-    const grund = feld.hoehe(x, z);
     for (const t of terrassen) {
       const dx = x - t.x, dz = z - t.z;
       if (Math.abs(dx) >= t.randX || Math.abs(dz) >= t.randZ) continue;
@@ -90,7 +90,12 @@ export function mitHofterrassen(feld: HoehenFeld, lagen: readonly HofbauLage[]):
       if (abstand < 9) return THREE.MathUtils.lerp(t.y, grund, THREE.MathUtils.smoothstep(abstand, .8, 9)) - abrieb;
     }
     return grund - abrieb;
-  } };
+  };
+  const bestand = feld.bestandshoehe;
+  return { ...feld, trittweg,
+    hoehe: (x,z) => hofanpassung(x,z,feld.hoehe(x,z)),
+    bestandshoehe: bestand && ((x,z) => hofanpassung(x,z,bestand(x,z))),
+  };
 }
 
 /** Lokale Meter im exportierten Hof. Der Efeu wurzelt an beiden Wänden,
@@ -180,7 +185,7 @@ export function ladeHofbauten(lagen: readonly HofbauLage[], ziel: THREE.Group, s
         o.castShadow = true; o.receiveShadow = true;
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) materialien.add(m);
       });
-      for (const m of materialien) if (m instanceof THREE.MeshStandardMaterial) verfeinereHofbaumaterial(m);
+      for (const m of materialien) if (m instanceof THREE.MeshStandardMaterial) verfeinereHofbaumaterial(m, l.ort[1]);
       if (EFEUKARTEN_AN && l.efeuecke) {
         const lagen = kartenMatrizen(hofEfeukarten(l.efeuecke, l.saat));
         lagen.forEach((matrizen, i) => {

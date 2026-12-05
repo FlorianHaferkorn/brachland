@@ -126,3 +126,19 @@ herausziehen — **nicht** kopieren:
 - **Darf nicht ohne Rückfrage:** Zielbilder neu gestalten, erarbeitete Werte ausserhalb des Ort-Schalters ändern,
   committen, pushen, mergen, Nummern im Ledger verschieben, sich irgendwo einloggen.
 - **Immer:** bei rotem Prüfpunkt anhalten und die Ausgabe wörtlich melden; nie „fertig“ ohne Bild und Messwert.
+
+## Böschungsmaterial aus Geländedaten
+
+`tools/terrainexport.ts … --boeschung` erzeugt neben dem OBJ ein Raster für Fels, Hangschutt, Moos und Ufersaum. Die Regeln stehen in `src/world/boeschung.ts` und verwenden Gefälle, Mulden, Feuchte, Biom und Wassertiefe. Aus demselben Raster setzt `tools/szenenbau.py` die Materialgewichte, reduziert Gras auf Fels und streut sichtbare Geröllsteine sowie gegebenenfalls Schilfgruppen. `bodenexport.py` übernimmt die Gewichte beim Abtasten auf das Backnetz. Die gebackenen Texturen enthalten Grundfarbe, Normale und Rauheit. Im Spiel aktiviert `boeschung=1` die direkte Materialprobe. Am Stauwehr und an der Felsmulde wurde dieselbe Klassifikation geprüft.
+
+Für eine kleine Backprobe reichen dieselben drei Schritte an jedem Ort. Der Beispielausschnitt deckt die Böschung am Stauwehr ab.
+
+```sh
+npx tsx tools/terrainexport.ts 1085 860 100 1 .cache/boeschungsprobe --boeschung
+blender --background --python-exit-code 1 --python tools/szenenbau.py -- .cache/boeschungsprobe .cache/boeschungsprobe/hang.blend .cache/boeschungsprobe/hang.png schnell stauwehr --boeschungsprobe
+SZENE_TERRAIN=.cache/boeschungsprobe/terrain.json blender --background .cache/boeschungsprobe/hang.blend --python-exit-code 1 --python tools/bodenexport.py -- .cache/boeschungsprobe hang 25 512
+```
+
+Die Kanten eines Backrasters sind reine Speicherränder. Die sichtbaren Übergänge folgen Gelände und Feuchte, mit einer weltfesten Variation entlang des Saums. Bei einem überblendeten Zielboden bleibt der Kern über dem Loch im Spielboden geschlossen. Der Saum blendet vollständig in das bestehende Gelände zurück. In bewegten Ufer- und Hangblicken auf Rasterlinien, parallele Materialgrenzen und offene Ränder prüfen.
+
+Der Böschungsexport schreibt außerdem `bodenmerkmale.rg`: ein getrenntes Signal für das Felsbiom und eines für die tatsächliche Wassertiefe. Beim Mischen der alten Biomfarben nahm der Blaukanal zwischen Wald und Wasser vorübergehend den Felswert an. So erschienen helle Rasterlinien im Farbbake. Der Blender-Boden liest jetzt beide Merkmale direkt; Schlamm folgt damit dem Bachbett. Bestehende Exporte mit `--boeschung` für die nächste Materialprobe neu erzeugen.

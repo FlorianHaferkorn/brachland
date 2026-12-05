@@ -31,6 +31,12 @@ export interface Wegquelle {
   beleuchtung?: 'yes' | 'no';
 }
 
+/** Breite zwischen den Belagskanten in Metern. Ältere Karten enthalten nur den Klassenwert. */
+export function fahrbahnbreite(weg: Weltdaten['wege'][number]): number {
+  const meter = weg.quelle?.gemesseneBreite;
+  return meter !== undefined && Number.isFinite(meter) && meter > 0 ? meter : weg.breite;
+}
+
 /** Amtliche Dachflächen und Wandabschlüsse in WGS84, Höhe relativ zum LoD2-Gebäudesockel. */
 export interface LoD2Koerper {
   t: number; f: number; d: number; w: number | null;

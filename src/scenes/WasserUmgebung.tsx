@@ -63,9 +63,10 @@ export function WasserUmgebung({ werte, children }: { werte: HimmelWerte; childr
 }
 
 /** Auch spaeter geladene Wasserflaechen bekommen die aktuelle Aufnahme. */
-export function useWasserUmgebung(material: THREE.MeshStandardMaterial): void {
+export function useWasserUmgebung(material: THREE.MeshStandardMaterial, aktiv = true): void {
   const textur = useContext(WasserHimmel);
   useEffect(() => {
+    if (!aktiv) return;
     const vorher = material.envMap;
     material.envMap = textur;
     material.needsUpdate = true;
@@ -75,7 +76,7 @@ export function useWasserUmgebung(material: THREE.MeshStandardMaterial): void {
         material.needsUpdate = true;
       }
     };
-  }, [material, textur]);
+  }, [material, textur, aktiv]);
 }
 
 /**

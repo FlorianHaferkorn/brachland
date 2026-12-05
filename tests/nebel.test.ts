@@ -7,7 +7,8 @@
  */
 import { nebelAnteil, NEBEL_MAX, OBEN_REST } from '../src/scenes/nebel.js';
 import { Vector4 } from 'three';
-import { milbingerLichtanteil } from '../src/world/milbingerlicht.js';
+import { STIMMUNG } from '../src/world/stimmung.js';
+import { mitTallicht, mitTalOrtslicht, MILBINGER_WOLKENLICHT, milbingerLichtanteil } from '../src/world/milbingerlicht.js';
 
 let ok = 0, fehler = 0;
 const pruefe = (name: string, wahr: boolean, info = '') => {
@@ -32,6 +33,19 @@ pruefe('Milbinger Ortslicht bleibt nachts und außerhalb aus',
 pruefe('Milbinger Ortslicht blendet stetig über die rechteckige Begrenzung',
   milbingerLichtanteil(straße,40,50,2.5) === 1 && milbingerLichtanteil(straße,90,50,2.5) === 1
   && milbingerLichtanteil(straße,112,50,2.5) > .4 && milbingerLichtanteil(straße,112,50,2.5) < .7);
+
+const tag = mitTallicht(STIMMUNG.zielbild), dunst = mitTallicht(STIMMUNG.nebelmorgen);
+pruefe('Mondlicht bleibt am Nacht-Schlüsselbild identisch', mitTallicht(STIMMUNG.nacht) === STIMMUNG.nacht);
+pruefe('Die offene Wiese erhält gerichtetes Licht und Bodenreflexion',
+  tag.hemiBoden !== STIMMUNG.zielbild.hemiBoden && tag.nebelFern > STIMMUNG.zielbild.nebelFern
+  && tag.sonnenstand === STIMMUNG.zielbild.sonnenstand && tag.belichtung === STIMMUNG.zielbild.belichtung);
+pruefe('Im dichten Morgendunst bleibt die ursprüngliche Sichtweite erhalten', dunst.nebelFern === STIMMUNG.nebelmorgen.nebelFern);
+const ort = mitTalOrtslicht(MILBINGER_WOLKENLICHT);
+const y = (f: typeof ort.himmel) => .2126 * f.r + .7152 * f.g + .0722 * f.b;
+pruefe('Bedeckter Straßenraum bekommt farbiges Streulicht bei gleicher Leuchtdichte',
+  !ort.himmel.equals(MILBINGER_WOLKENLICHT.himmel)
+  && Math.abs(y(ort.himmel) - y(MILBINGER_WOLKENLICHT.himmel)) < 1e-5
+  && ort.schatten < 1 && ort.schatten > MILBINGER_WOLKENLICHT.schatten);
 
 console.log(`\n${ok} bestanden, ${fehler} fehlgeschlagen`);
 if (fehler) process.exit(1);

@@ -1,0 +1,15 @@
+{
+  "gebaeudeIndex": 70,
+  "osmEcke": [
+    47.7254653,
+    12.0959036
+  ],
+  "saat": 70211,
+  "fassade": {
+    "fensterbreite": 1.84,
+    "fensterhoehe": 1.34,
+    "torbreite": 2.7,
+    "torhoehe": 3.1,
+    "ablaufanteil": 0.315
+  }
+}

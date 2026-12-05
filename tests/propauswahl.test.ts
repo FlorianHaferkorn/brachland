@@ -112,6 +112,25 @@ const kachel = (c: PropChunk) => `${c.art}|${c.mitte[0]}|${c.mitte[1]}`;
     JSON.stringify([...neu.buendelKacheln]) === JSON.stringify([...vorher!]));
 }
 
+// Weiträumige, absichtlich unsortierte Quellen: Die Rasterreihenfolge darf nie
+// die Matrixreihenfolge der Instanzen ändern. Ein sehr großer Randchunk und ein
+// weit sichtbarer Pilz testen auch die beiden Ausnahmen der Sichtweiten.
+{
+  const quelle = raster('laubbaum', 400, 2100).reverse();
+  quelle.splice(20, 0,
+    { art: 'pilz', variante: 0, mitte: [-1000, -250], radius: 45, sichtweite: 760, instanzen: [] },
+    { art: 'busch', variante: 1, mitte: [-920, -250], radius: 310, sichtweite: 400, instanzen: [] });
+  const cache: PropAnkerCache = { fernschluesselBeiBedarf: true };
+  let vorher: ReadonlySet<string> | undefined;
+  for (const p of [[-260, -250], [-190, -251], [260, 260]] as const) {
+    const alt = waehleProps(quelle, p, p, true, vorher);
+    const neu = waehleProps(quelle, p, p, true, undefined, 1, cache);
+    pruefe('Räumliche Auswahl erhält Nahstufen, Fernkacheln und Reihenfolge bei Zellwechsel',
+      JSON.stringify([neu.nah, [...neu.buendel]]) === JSON.stringify([alt.nah, [...alt.buendel]]));
+    vorher = alt.buendelKacheln;
+  }
+}
+
 // ---------------------------------------------------- 1. Keine Doppelung
 {
   const { nah, buendel } = waehleProps(chunks, [0, 0], [0, 0], true);
@@ -271,6 +290,18 @@ for (const art of ['laubbaum', 'nadelbaum'] as const) {
     fern.flatMap(e => e.instanzen).length === 4 && new Set(fern.flatMap(e => e.instanzen)).size === 4);
 }
 
+// Externe Quellen dürfen innerhalb einer Kachel gemischte Baumvarianten enthalten.
+{
+  const instanzen = [1, 2, 1, 0, 2].map((variante, i) => ({
+    art: 'laubbaum' as const, variante, position: [i, 0, i] as [number, number, number], drehung: 0, skalierung: 1,
+  }));
+  const chunk: PropChunk = { art: 'laubbaum', variante: 1, mitte: [0, 0], radius: 50, sichtweite: 500, instanzen };
+  const gruppen = buendleFernProps(new Map([['laubbaum', [chunk]]]));
+  pruefe('Gemischte Fernvarianten behalten erste Gruppenposition und Reihenfolge ihrer Instanzen',
+    JSON.stringify(gruppen.map(g => [g.variante, g.instanzen.map(p => p.position[0])]))
+    === JSON.stringify([[1, [0, 2]], [2, [1, 4]], [0, [3]]]));
+}
+
 // Findlinge tragen ihre Höhe in der Datei (0,45–3 m): Die Mittelstufe darf sie nicht auf Variante 0
 // zusammenlegen (D231).
 {
@@ -375,6 +406,21 @@ for (const art of ['laubbaum', 'nadelbaum'] as const) {
   pruefe('weit: Busch reicht weiter', stufe(ein('busch', 110, 90), 1).nah.length === 0
     && stufe(ein('busch', 110, 90), 1.6).nah.length === 1);
   pruefe('weit: Blume bleibt bei ihrer Sichtweite', stufe(ein('blume', 80, 55), 1.6).nah.length === 0);
+}
+
+{
+  const klein = { art: 'findling' as const, variante: 2, position: [50, 0, 0] as [number, number, number], drehung: 0, skalierung: .5 };
+  const gross = { ...klein, skalierung: 2 };
+  const steine: PropChunk[] = [{ art: 'findling', variante: 2, mitte: [50, 0], radius: 2, sichtweite: 300, instanzen: [klein, gross] }];
+  const bild = { pixelProMeter: 900, mittel: new WeakMap<typeof klein, boolean>() };
+  const stufe = (x: number) => waehleProps(steine, [x, 0], [0, 0], true, undefined, 1, undefined, bild).nah;
+  const erste = stufe(0);
+  pruefe('gleiche Entfernung: kleiner Findling mittel, großer Findling nah',
+    erste.length === 2 && erste[0].c.instanzen[0] === gross && erste[1].c.instanzen[0] === klein &&
+    erste[0].stufe === 'nah' && erste[1].stufe === 'mittel');
+  pruefe('Findling bleibt bei 20 px in der bisherigen Mittelstufe', stufe(30).length === 2);
+  pruefe('Findling wird ab 24 px fein und bleibt im Hystereseband fein', stufe(35).length === 1 && stufe(30)[0].stufe === 'nah');
+  pruefe('Auswahl ohne Bildprobe enthält den unveränderten Chunk', waehleProps(steine, [0, 0], [0, 0], true).nah[0].c === steine[0]);
 }
 
 console.log(`\n${bestanden} bestanden, ${gefallen} fehlgeschlagen`);

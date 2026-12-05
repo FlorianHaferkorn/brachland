@@ -14,6 +14,7 @@ owns: *.json
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
+| Lage und Abmessungen der modellierten Biberklause bearbeiten | `biberklause.json` |
 | Eine Kreatur anlegen | `../docs/design/BRACHLAND_Roster_Kapitel1.md` → `creatures/grathorn.json` als Muster |
 | Einen Regenten anlegen | `../docs/design/BRACHLAND_Kampfsystem_v2.md` (Phasen) → `regenten/flussvater.json` |
 | Einen Move anlegen | `../docs/design/BRACHLAND_Move-System_v1.md` → `moves/_INDEX.md` |
@@ -43,6 +44,12 @@ owns: *.json
 | `regenten/flussvater.json` | Der Flussvater — Regent von Œntal, Riesenwels mit Kläranlagen-Organik. **Drei Phasen** (wasser → faeulnis → alt-tech/stein), 480 KP. Der Grund, warum Wechseln Pflicht ist |
 | `regenten/brutmutter.json` | Die Brutmutter — Regent von Fahlmoos, Kreuzotter mit Inkubator. Drei Phasen (faeulnis → sporen → faeulnis/wasser), 500 KP, Frost als Engpass (D246). **Noch nicht im Spiel:** Region `fahlmoos` fehlt (G-140) |
 | `regions/oental.json` | Œntal = Inntal-Süd (Brannenburg/Wendelstein-Fuß). BBox, Regent, Traversal „Klettern", Zielspielzeit 6 Std. D329: Nutzungszustände der drei Referenzhäuser an der Weststraße. D333: Straßenverfall anhand der OSM-Weg-ID sowie Ortstafel und Laternen anhand der OSM-Knoten-ID. **D375:** `flutlinie` 499 m (nur Datum, ADR-0017), `enklave` (Name vorläufig „Die Terrasse“, Bezugspunkt der Abstandsprüfung in `validate`), `verborgeneOrte` (drei, je mit Verhärtetem — nur Datum; Lage und Wege in `../docs/design/BRACHLAND_Enklave_Lage_v2.md`) |
+| `haltestellen.json` | OSM-Haltestellen für beide Regionen als ID, Breite, Länge. Reproduzierbar mit `tools/strassenpunkte.py --haltestellen` aus denselben OSM-0.6-Auszügen wie die Straßenpunkte. |
+| `strassenpunkte.json` | D539: OSM-Knoten für Lampen, Ortstafeln und Tempo sowie aus Wegnamen und `lit=yes` abgeleitete Ausstattung beider Regionen. Erzeugt mit `../tools/strassenpunkte.py`, Herkunft in `../assets/HERKUNFT.md`. |
+| `hochrunsthuette.json` | OSM-Anker und entworfene Bauhöhen der Diensthütte Hochrunstfilze. |
+| `schieberhaus.json` | OSM-Anker und Maße der gestalteten Wartungsöffnungen am Wehr. |
+| `stauwehr-stroemung.json` | Lage und Ausdehnung der beiden angeströmten Wasserblöcke, Bachrichtungen am Stauwehr. |
+| `stauwehr-wald.json` | D531: Gruppen aus Findlingen, Totholz und Farn am Stauwehr, jeweils mit Spielkoordinate, Modellvariante, Drehung und Maßstab. |
 | `milbinger-substanz.json` | D347: Gartensäume entlang der im DOP20 erkennbaren Pflanzstreifen und örtliche Verfallsstufen der LoD2-Häuser. Dachschäden und Relikte gehören zur Spielwelt. |
 | `massstab.json` | D352: reale Referenzmaße mit Quelle (Efeublatt, Figur, Bordhöhe, Baumhöhen), Schema `MassReferenz`; `../tools/massstab.ts` prüft die gebaute Geometrie dagegen, `../src/world/hausbewuchs.ts` liest die Efeugrösse daraus. Neue Zeile: Spanne, Quelle, `belegt`. |
 | `aufgabe.json` | D426: Menschen geben beim ersten Haltungsbruch auf — Rückzug 0,8 m/s (Rückwärtsgehen), bis 5 m vom Rand der Spielerin, nach 6 s ab dem Bruch gehen sie (verschont); bis dahin kann sie ihn noch töten. Schema `AufgabeDaten`, gelesen von `../src/kampf/echtzeit.ts`. Wer nicht aufgibt, trägt `mensch.gibtAuf: false` in `gegner/*.json` (Standard: Menschen geben auf, Tiere nie). Arbeitswerte, nicht am M1 gespielt |

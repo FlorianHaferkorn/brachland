@@ -58,7 +58,7 @@ export function querschnittKanten(profil: WohnwegQuerschnitt, breiteAlt: number)
 const gehoertZu = (s: number, seite: number, bereich: { von: number; bis: number; seite: number }) =>
   bereich.seite === seite && s >= bereich.von && s <= bereich.bis;
 
-function randbreite(s: number, seite: number, profil: WohnwegQuerschnitt) {
+export function querschnittRandbreite(s: number, seite: number, profil: WohnwegQuerschnitt) {
   const gehweg = profil.gehwege.find(g => gehoertZu(s, seite, g));
   const zufahrt = profil.zufahrten.find(z => gehoertZu(s, seite, z));
   return Math.max(gehweg?.breite ?? 0, zufahrt?.tiefe ?? 0);
@@ -92,7 +92,7 @@ export function querschnittSaum(punkte: readonly Ort[], profil: WohnwegQuerschni
     const achse = abschnitte.find(a => s >= a.von && s <= a.bis);
     if (!achse) return undefined;
     const kant = kantenAn(s)[seite < 0 ? 0 : 1];
-    const rand = abFahrbahn ? 0 : randbreite(s, seite, profil);
+    const rand = abFahrbahn ? 0 : querschnittRandbreite(s, seite, profil);
     return ortAnAchse(achse, s, kant + seite * (rand + abstand));
   };
 }
@@ -106,7 +106,7 @@ function bordhoehe(s: number, seite: number, profil: WohnwegQuerschnitt) {
 const grautoene = ['#565654', '#a6a59e', '#c4c0b6', '#85847f'].map(ton => new THREE.Color(ton));
 
 /** Behält Farbe und Materialkoordinaten beim Schneiden einer Fläche am Höhenraster. */
-function schneideEcke(umriss: readonly number[][], abstand: (ecke: number[]) => number) {
+export function schneideEcke(umriss: readonly number[][], abstand: (ecke: number[]) => number) {
   const ergebnis: number[][] = [];
   for (let i = 0; i < umriss.length; i++) {
     const a = umriss[i], b = umriss[(i + 1) % umriss.length];
@@ -115,6 +115,26 @@ function schneideEcke(umriss: readonly number[][], abstand: (ecke: number[]) => 
     if (da * db < 0) ergebnis.push(a.map((wert, j) => THREE.MathUtils.lerp(wert, b[j], da / (da - db))));
   }
   return ergebnis;
+}
+
+/** Schneidet eine Fläche an den drei Kantenrichtungen des gezeichneten Geländes.
+ * Die ersten beiden Koordinaten sind x und z; weitere Werte werden mitinterpoliert. */
+export function teileAmBodenraster(dreieck: number[][], raster: Bodenraster, sammle: (umriss: number[][]) => void): void {
+  const [ursprungX, ursprungZ] = raster.ursprung, meter = raster.schritt;
+  const kachelX = (x: number) => Math.floor((x - ursprungX) / meter);
+  const kachelZ = (z: number) => Math.floor((z - ursprungZ) / meter);
+  const x = dreieck.map(e => e[0]), z = dreieck.map(e => e[1]);
+  for (let ix = kachelX(Math.min(...x)); ix <= kachelX(Math.max(...x)); ix++) {
+    const links = ursprungX + ix * meter;
+    const spalte = schneideEcke(schneideEcke(dreieck, e => e[0] - links), e => links + meter - e[0]);
+    for (let iz = kachelZ(Math.min(...z)); iz <= kachelZ(Math.max(...z)); iz++) {
+      const oben = ursprungZ + iz * meter;
+      const zelle = schneideEcke(schneideEcke(spalte, e => e[1] - oben), e => oben + meter - e[1]);
+      const diagonale = ([px, pz]: readonly number[]) => meter - ((px - links) + (pz - oben));
+      sammle(schneideEcke(zelle, diagonale));
+      if (!zelle.every(e => Math.abs(diagonale(e)) < 1e-8)) sammle(schneideEcke(zelle, e => -diagonale(e)));
+    }
+  }
 }
 
 /** Das Wegnetz teilt die Rasterkanten und Nebendiagonalen der jeweiligen LOD0-Bodenfläche. */
@@ -131,7 +151,6 @@ function aufBodenraster(
     return [x, z, y - hoehe(x, z), y, stationen[i], ...attribute.flatMap(([, attr]) =>
       Array.from({ length: attr.itemSize }, (_, j) => attr.array[i * attr.itemSize + j]))];
   });
-  const [ursprungX, ursprungZ] = raster.ursprung, meter = raster.schritt;
   const index = netz.index!;
   const sammle = (umriss: number[][]) => {
     if (umriss.length < 3) return;
@@ -154,22 +173,8 @@ function aufBodenraster(
       if (flaeche2 > 1e-16) indizes.push(i, i + k, i + k + 1);
     }
   };
-  const kachelX = (x: number) => Math.floor((x - ursprungX) / meter);
-  const kachelZ = (z: number) => Math.floor((z - ursprungZ) / meter);
   for (let i = 0; i < index.count; i += 3) {
-    const dreieck = [ecken[index.getX(i)], ecken[index.getX(i + 1)], ecken[index.getX(i + 2)]];
-    const x = dreieck.map(e => e[0]), z = dreieck.map(e => e[1]);
-    for (let ix = kachelX(Math.min(...x)); ix <= kachelX(Math.max(...x)); ix++) {
-      const links = ursprungX + ix * meter;
-      const spalte = schneideEcke(schneideEcke(dreieck, e => e[0] - links), e => links + meter - e[0]);
-      for (let iz = kachelZ(Math.min(...z)); iz <= kachelZ(Math.max(...z)); iz++) {
-        const oben = ursprungZ + iz * meter;
-        const zelle = schneideEcke(schneideEcke(spalte, e => e[1] - oben), e => oben + meter - e[1]);
-        const diagonale = ([px, pz]: readonly number[]) => meter - ((px - links) + (pz - oben));
-        sammle(schneideEcke(zelle, diagonale));
-        if (!zelle.every(e => Math.abs(diagonale(e)) < 1e-8)) sammle(schneideEcke(zelle, e => -diagonale(e)));
-      }
-    }
+    teileAmBodenraster([ecken[index.getX(i)], ecken[index.getX(i + 1)], ecken[index.getX(i + 2)]], raster, sammle);
   }
   const ergebnis = new THREE.BufferGeometry();
   ergebnis.setAttribute('position', new THREE.Float32BufferAttribute(positionsDaten, 3));
@@ -362,10 +367,11 @@ export function baueStrassenquerschnitt(
         if (z && ende > gehwegbreite) {
           viereck(punkt(s,qa+seite*gehwegbreite,ha),punkt(s,qa+seite*ende,0,true),
             punkt(t,qb+seite*ende,0,true),punkt(t,qb+seite*gehwegbreite,hb),3,seite < 0);
-          if (mitSchotterspuren && z.schotterspuren) {
+          if (mitSchotterspuren && (z.schotterspuren || mitHofzufahrt)) {
             // Quer zur Einfahrt läuft die OSM-Station. Die Spuren beginnen hinter dem Gehweg.
             const mitte = (z.von + z.bis) / 2, halb = (z.bis - z.von) / 2;
-            const spur = z.schotterspuren.spurabstand / 2;
+            // Negative Kennung gibt der unbestimmten Oberfläche nur Verwitterung am Rand.
+            const spur = z.schotterspuren ? z.schotterspuren.spurabstand / 2 : -1;
             spurdaten.splice(spurdaten.length - 16, 16,
               s - mitte, 0, spur, halb, s - mitte, 1, spur, halb,
               t - mitte, 1, spur, halb, t - mitte, 0, spur, halb);
@@ -431,7 +437,7 @@ export function querschnittFreihaltung(punkte: readonly Ort[], profil: WohnwegQu
     if (s < Math.max(von,a.von) || s > Math.min(bis,a.bis) || Math.abs(q) > ausladung) return false;
     const [minus, plus] = kantenAn(s);
     const seite = q < (minus+plus)/2 ? -1 : 1;
-    const aussen = randbreite(s, seite, profil) + .23;
+    const aussen = querschnittRandbreite(s, seite, profil) + .23;
     return seite < 0 ? q >= minus-aussen : q <= plus+aussen;
   });
   return { rahmen, enthaelt };

@@ -339,3 +339,63 @@ for (const koerper of ['m', 'w']) for (const kleid of ['bauer', 'waldlaeufer']) 
   entferne();
   assert(Math.abs(tritt.hoehe(1451,390)-grund(1451,390)) < 1e-9, 'Abgemeldeter Gehweg trägt keine Figur mehr');
 }
+
+// Im selben Gangbild liegt ein Stiefel auf und der andere schwingt frei.
+// Die reine Verschiebung der Figur um 4 cm macht beide Wege direkt vergleichbar.
+{
+  const lade = (name: string) => lader.parseAsync(Uint8Array.from(readFileSync('public/figuren/held/' + name + '.glb')).buffer, '');
+  const { scene } = await lade('w-waldlaeufer'), { animations } = await lade('held-clips');
+  const gruppe = new THREE.Group().add(scene), mixer = new THREE.AnimationMixer(scene);
+  mixer.clipAction(animations.find(c => c.name === 'Koerper_Sprint')!).play();
+  const schuhe = scene.getObjectByName('Female_Ranger_Feet') as THREE.SkinnedMesh;
+  const sohle = baueSohlenkontakt(scene)!;
+  const knochen = schuhe.skeleton.bones, ind = schuhe.geometry.getAttribute('skinIndex');
+  const punkt = new THREE.Vector3(), pose = knochen.map(k => k.quaternion.clone());
+  const tiefe = [0, 0], ecken = [-1, -1];
+  function sprintphase(gewuenscht: (tief: number, hoch: number) => boolean) {
+    scene.position.y = 0;
+    for (let i = 0; i < 80; i++) {
+      mixer.setTime(i / 120); gruppe.updateMatrixWorld(true);
+      tiefe.fill(Infinity);
+      for (let j = 0; j < ind.count; j++) {
+        const seite = knochen[ind.getX(j)].name.endsWith('_l') ? 0 : 1;
+        schuhe.getVertexPosition(j, punkt).applyMatrix4(schuhe.matrixWorld);
+        if (punkt.y < tiefe[seite]) { tiefe[seite] = punkt.y; ecken[seite] = j; }
+      }
+      if (gewuenscht(Math.min(...tiefe), Math.max(...tiefe))) {
+        knochen.forEach((k,j) => pose[j].copy(k.quaternion));
+        return true;
+      }
+    }
+    return false;
+  }
+  assert(sprintphase((tief, hoch) => tief < .015 && hoch > .08), 'Sprintclip mit einem aufliegenden und einem schwingenden Stiefel');
+  const stand = tiefe[0] < tiefe[1] ? 0 : 1;
+  const bild = (x: number, steht = true, kurve = false) => {
+    gruppe.position.x = x; scene.position.y = 0;
+    knochen.forEach((k, i) => k.quaternion.copy(pose[i]));
+    sohle.liesSchritt(); sohle.setze(() => 0, 1/60, steht, kurve);
+    gruppe.updateMatrixWorld(true);
+    return ecken.map(i => schuhe.getVertexPosition(i, punkt).applyMatrix4(schuhe.matrixWorld).x);
+  };
+  const start = bild(0), gestoert = bild(.04);
+  assert(Math.abs(gestoert[stand] - start[stand]) < .015, 'Standsohle fängt die 4-cm-Störung ab');
+  assert(Math.abs(gestoert[1-stand] - start[1-stand] - .04) < .001, 'Schwungsohle folgt der Figur frei');
+  sohle.loeseStand();
+  const neu = bild(.08);
+  assert(Math.abs(neu[stand] - start[stand] - .08) < .001, 'Nach Freigabe wirkt keine alte Standbindung');
+
+  sohle.loeseStand();
+  const kurvenstart = bild(0, false, true), kurvenbild = bild(.04, false, true);
+  assert(Math.abs(kurvenbild[stand] - kurvenstart[stand]) < .015, 'Kurvenstütze hält den belasteten Stiefel: ' + [tiefe, kurvenstart, kurvenbild]);
+  assert(Math.abs(kurvenbild[1-stand] - kurvenstart[1-stand] - .04) < .001, 'Im Kurvensprint bleibt der Schwungstiefel frei');
+  const bremse = bild(.06, true);
+  assert(Math.abs(bremse[stand] - kurvenbild[stand]) < .015, 'Beim Bremsen bleibt die belastete Sohle am Aufstand');
+
+  // Flugbild aus demselben Sprintclip suchen. Beide Schuhe müssen gleichzeitig
+  // Abstand zum Boden haben, damit eine unbedingte beidseitige Bindung auffällt.
+  sohle.loeseStand();
+  assert(sprintphase(tief => tief > .05), 'Der Sprintclip enthält eine beidseitig freie Flugphase');
+  const frei = bild(0, false, true), weiter = bild(.04, false, true);
+  for (let i = 0; i < 2; i++) assert(Math.abs(weiter[i] - frei[i] - .04) < .001, 'Im Flug wird keine Sohle neu gebunden');
+}

@@ -60,7 +60,7 @@ export function baueSchalungsriss(
 export function baueDachschindeln(
   dreieck: Dreieck, quad: HausQuad, P: Dachpunkt, rand: readonly Dachkante[],
   zurTraufe: -1 | 1, aussen: Punkt, holztoene: readonly Color[], verlauf = false, bruchhaut = false,
-  saat = 320308,
+  saat = 320308, reihen = bruchhaut ? 8 : 6,
 ): void {
   const zufall = mulberry(saat);
   const start = rand[0].u, ende = rand[rand.length - 1].u;
@@ -70,7 +70,7 @@ export function baueDachschindeln(
     const a = rand[i - 1], b = rand[i];
     return a.v + (b.v - a.v) * (u - a.u) / (b.u - a.u);
   };
-  for (let reihe = 0; reihe < (bruchhaut ? 8 : 6); reihe++) {
+  for (let reihe = 0; reihe < reihen; reihe++) {
     // Die Deckung folgt den Latten. Nur die unteren Reihen sind an der Abrisskante ausgerissen.
     for (let u0 = start + (reihe % 2) * .14; u0 < ende - .105;) {
       const breit = .18 + zufall() * .24;

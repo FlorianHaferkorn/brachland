@@ -10,15 +10,14 @@
  * dunklen Säume). `public/material/gras-horste.json` hält je Kachel das Rechteck im Atlas und die Kantenlänge
  * der Kachel in Metern; Herkunft in `assets/HERKUNFT.md`.
  *
- * Laufzeit: Atlas laden, Mip-Kette von Hand mit Deckungserhalt (`alphamips.ts`, D273) — dünne Halme verschwinden beim Verkleinern
- * sonst im Alpha-Test (ein Büschel auf 8 m ~25 Pixel gegen 384 Texel). Jede Stufe wird so skaliert, dass
- * dieselbe Fläche den Schwellwert übersteigt wie bei voller Auflösung. Nur 6 Stufen, damit Nachbarkacheln
- * nicht ineinander laufen.
+ * Laufzeit: Sechs Mip-Stufen mitteln die gescannte Farbe in linearem Licht mit der
+ * Deckung. Der Atlas bleibt auf Stufe fünf bei zwölf Texeln je Kachel, damit
+ * benachbarte Arten nicht ineinander laufen.
  */
 import * as THREE from 'three';
-import { ladeRgba, leereKarte, setzeAlphaMips } from './alphamips.js';
+import { ladeRgba, leereKarte, setzeHorstMips } from './alphamips.js';
 
-/** Alpha-Schwelle, die der Material-Alpha-Test benutzt (und die Mip-Kette erhält). */
+/** Alpha-Schwelle des Grasteppichs bei ausgeschnittenen Halmen. */
 export const HORST_SCHWELLE = 0.3;
 /** Kacheln je Art im Atlas (Reihenfolge: grün, trocken, Kraut, Blume, Halm); wird beim Laden gegen die JSON geprüft. */
 export const HORST_GRUEN = 7;
@@ -41,8 +40,30 @@ export interface HorstAtlas {
   kacheln: HorstKachel[];
 }
 
+/** Karten-UV (v=0 an der Wurzel) in Bildzeilen der unverkehrt geladenen DataTexture. */
+export function horstRechteckAbWurzel(kachel: HorstKachel): HorstKachel['rect'] {
+  const [x, y, breite, hoehe] = kachel.rect;
+  return [x, 1 - y, breite, -hoehe];
+}
+
 /** Durchsichtiger 1×1-Platzhalter, bis der Atlas da ist: der Teppich bleibt kurz leer, statt zu brechen. */
 export const leereHorstTextur = leereKarte;
+
+// Alle Wiesenringe teilen die linearen, nach Blattdeckung gewichteten Mipstufen.
+let wiesentextur: THREE.DataTexture | undefined;
+export function wiesengrasTextur(): THREE.DataTexture {
+  if (wiesentextur) return wiesentextur;
+  const textur = leereKarte();
+  wiesentextur = textur;
+  if (typeof document !== 'undefined') {
+    void ladeRgba('/material/wiesengras.webp', false).then(({ data, b, h }) => {
+      setzeHorstMips(textur, data, b, h, 7);
+      textur.colorSpace = THREE.SRGBColorSpace;
+      textur.anisotropy = 4;
+    });
+  }
+  return textur;
+}
 
 let atlas: Promise<HorstAtlas> | null = null;
 
@@ -53,13 +74,13 @@ export function ladeHorstAtlas(): Promise<HorstAtlas> {
   atlas = (async () => {
     const [daten, bild] = await Promise.all([
       fetch('/material/gras-horste.json').then((r) => r.json()) as Promise<{ kacheln: HorstKachel[] }>,
-      ladeRgba('/material/gras-horste.webp'),
+      ladeRgba('/material/gras-horste.webp', false),
     ]);
     const zahl = (a: string) => daten.kacheln.filter((k) => k.art === a).length;
     if (zahl('gruen') !== HORST_GRUEN || zahl('stroh') !== HORST_STROH || zahl('kraut') !== HORST_KRAUT || zahl('blume') !== HORST_BLUME || zahl('halm') !== HORST_HALM)
       console.warn(`[grashorst] Atlas hat ${zahl('gruen')}/${zahl('stroh')}/${zahl('kraut')}/${zahl('blume')}/${zahl('halm')} Kacheln, erwartet ${HORST_GRUEN}/${HORST_STROH}/${HORST_KRAUT}/${HORST_BLUME}/${HORST_HALM}`);
     const t = leereKarte();
-    setzeAlphaMips(t, bild.data, bild.b, bild.h, { schwelle: HORST_SCHWELLE, stufen: MIP_STUFEN });
+    setzeHorstMips(t, bild.data, bild.b, bild.h, MIP_STUFEN);
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     t.anisotropy = 4;

@@ -1,6 +1,7 @@
 /**
  * BRACHLAND — Verfahren „Ort für Ort“ (D459): ein Aufruf je Schritt, Abnahme als bestanden / nicht bestanden.
  *
+ *   npx tsx tools/ortverfahren.ts inventar [--json] [--pruefe]  belegte und offene Orte nach Region
  *   npx tsx tools/ortverfahren.ts <ort> plan [Dxxx] [kamera]     alle Schritte mit ausgefüllten Befehlen
  *   npx tsx tools/ortverfahren.ts <ort> schritt <n> [Dxxx]       ein Schritt
  *   npx tsx tools/ortverfahren.ts <ort> pruefe                   Akte gegen das Schema, Bauteile, Quellen
@@ -22,6 +23,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { ortinventar } from './ortinventar.js';
 import { hausdaten, strassenprobe } from './hausdaten.js';
 import { z } from 'zod';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT } from '../src/world/milbingerlicht.js';
@@ -53,6 +55,26 @@ function drucke(s: Schritt) {
 
 const [ort, befehl = 'plan', ...rest] = process.argv.slice(2);
 if (!ort) { console.error('Aufruf: npx tsx tools/ortverfahren.ts <ort> plan|schritt|pruefe|hausdaten|strassenprobe|zielwerte|adresse|abnahme|bildrate|budget …'); process.exit(2); }
+if (ort === 'inventar') {
+  const schalter = process.argv.slice(3);
+  if (schalter.some(s => !['--json', '--pruefe'].includes(s))) throw new Error('inventar [--json] [--pruefe]');
+  const inventar = ortinventar();
+  let ausgabe: string;
+  if (schalter.includes('--json')) ausgabe = JSON.stringify(inventar, null, 2);
+  else {
+    const zeilen: string[] = [];
+    for (const region of inventar) {
+      zeilen.push(`\n${region.name} (${region.region}), ${region.orte.length} Orts- und Flächenziele`);
+      for (const o of region.orte) {
+        const kamera = o.kameras.join(', ') || '—';
+        zeilen.push(`${o.id} · ${o.name} | Akte ${o.akte ?? '—'} | Bild ${o.zielbild ?? '—'} | Kamera ${kamera} | Freigabe ${o.freigabe ?? '—'} | ${o.offen.join(', ') || 'Grundlagen belegt'}`);
+      }
+    }
+    ausgabe = zeilen.join('\n');
+  }
+  await new Promise<void>(fertig => process.stdout.write(ausgabe + '\n', () => fertig()));
+  process.exit(schalter.includes('--pruefe') && inventar.some(r => !r.orte.length || r.orte.some(o => o.offen.length)) ? 1 : 0);
+}
 const a = ladeAkte(ort);
 let ok = true;
 

@@ -7,12 +7,19 @@
  * auseinander — `dichtecheck`, `propcheck` und Messkameras rechneten mit einer anderen Welt als der,
  * die man spielt (gefunden an der Findling-Kamera, D231).
  */
+import type { HofbauLage } from './hofbau.js';
 import type { Weltdaten } from './osm.js';
 import type { TerrainErgebnis } from './terrain.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { gesperrt } from './bauwerke.js';
-import { verteileProps, type PropInstanz } from './props.js';
-import { HOF_SILHOUETTE_AN, MILBINGERSUBSTANZ_AN } from './echt.js';
+import { VARIANTEN, verteileProps, wegTest, type PropInstanz } from './props.js';
+import { HOF_SILHOUETTE_AN, MILBINGERSUBSTANZ_AN, WEHRWALD_AN, WEHRUFER_AN, WELTVERFALL_AN } from './echt.js';
+import { passeWaldholzAn } from './waldholz.js';
+import { strassenGehoelzorte } from './strassengehoelz.js';
+import type { Strassenwuchsfeld } from './strassenwuchs.js';
+import { standortStrauch } from './straucharten.js';
+import { AKTIVE_REGION } from '../spiel/region.js';
+import wehrwald from '../../content/stauwehr-wald.json';
 import { bestimmeHof } from './hofplatz.js';
 import { staffeleHofBaeume } from './hofgruenwahl.js';
 import { milbingerGartenprops } from './milbingersubstanz.js';
@@ -21,17 +28,93 @@ import { milbingerGartenprops } from './milbingersubstanz.js';
 export function propsWieSzene(
   welt: Weltdaten, terrain: TerrainErgebnis, feld: HoehenFeld, freihalten?: (x: number, z: number) => boolean,
   lod2?: readonly (Weltdaten['gebaeude'][number]['lod2'] | null)[],
+  hoefe?: readonly HofbauLage[], strassenfeld?: Strassenwuchsfeld,
 ): PropInstanz[] {
-  const props = verteileProps(welt, { ...terrain, hoeheAn: feld.hoehe }, 1)
+  let randorte: ReturnType<typeof strassenGehoelzorte> | undefined;
+  const saumboden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
+  // Der Strom zählt standortabhängig Würfe. Eine neue Bodensenke in einer
+  // Talwiese darf deshalb die spätere Baumliste und Streudecke am Hof nicht umwürfeln.
+  // Aufgestellt werden die gewählten Pflanzen unten auf der aktuellen Geländeform.
+  const props = verteileProps(welt, { ...terrain, hoeheAn: feld.bestandshoehe ?? feld.hoehe }, 1, hoefe, strassenfeld ? (wild, frei) => {
+    randorte = strassenGehoelzorte(wild, strassenfeld, (x, z) => Math.abs(x) < terrain.breiteMeter / 2
+      && Math.abs(z) < terrain.tiefeMeter / 2 && frei(x, z) && !freihalten?.(x, z)
+      && !gesperrt(x, z, 'props') && (feld.trittweg?.deckung(x, z) ?? 0) <= .25
+      && feld.wasserTiefe(x, z) <= .02, saumboden, feld.biom, !!feld.feldwegrelief);
+  } : undefined)
     // Freihaltung der Bauwerke (ADR-0006): Die Blender-Szene bringt ihren eigenen Wald mit.
-    .filter(p => !freihalten?.(p.position[0], p.position[2]) && !(feld.trittweg && feld.trittweg.deckung(p.position[0], p.position[2]) > .25) && !gesperrt(p.position[0], p.position[2], 'props'))
-    .map(p => ({ ...p, position: [p.position[0], feld.hoehe(p.position[0], p.position[2]), p.position[2]] }) as PropInstanz);
+    .filter(p => {
+      const [x, , z] = p.position;
+      if (WELTVERFALL_AN && (p.art === 'laubbaum' || p.art === 'nadelbaum') && feld.wasserTiefe(x, z) > .10) return false;
+      return !freihalten?.(x, z) && !(feld.trittweg && feld.trittweg.deckung(x, z) > .25)
+        && !gesperrt(x, z, 'props') && !((WELTVERFALL_AN || WEHRUFER_AN) && p.art === 'busch' && feld.wasserTiefe(x, z) > .02);
+    })
+    .map(p => {
+      p.position[1] = feld.hoehe(p.position[0], p.position[2]);
+      return p;
+    });
+  const waehleStrauch = (p: PropInstanz) => {
+    const [x, , z] = p.position;
+    const umdrehungen = p.drehung / (2 * Math.PI);
+    p.variante = standortStrauch(feld, x, z, p.skalierung, umdrehungen - Math.floor(umdrehungen));
+    // Alter steckt in der Holzform. Innerhalb der Altersklasse bleibt die Höhe ortsfest verschieden.
+    p.skalierung = Math.max(.60, Math.min(1.20, .48 + p.skalierung * .57));
+  };
+  if (WELTVERFALL_AN || WEHRUFER_AN) {
+    for (const p of props) if (p.art === 'busch') waehleStrauch(p);
+  }
   if (HOF_SILHOUETTE_AN) {
     const hof = bestimmeHof(welt, terrain);
     if (hof) staffeleHofBaeume(props, hof.mitte);
   }
+  // Art, Alter und Hofstaffelung stammen vom ursprünglichen Bestand. Auch die Kollision liest den neuen Fußpunkt.
+  if (randorte) for (const [p, ort] of randorte) p.position = ort;
   if (MILBINGERSUBSTANZ_AN && freihalten) {
     props.push(...milbingerGartenprops(welt, (x, z) => hoeheAufFlaeche(feld, x, z), freihalten, lod2));
+  }
+  if ((WEHRUFER_AN || WELTVERFALL_AN) && AKTIVE_REGION === 'oental') {
+    // Die Freihaltung des Blender-Ausschnitts enthält den ganzen Uferhang.
+    // Verholzte Säume wachsen bei den bereits vermessenen Farnstandorten.
+    const belag = wegTest(welt, terrain, true);
+    for (const [i, [x, z, variante, winkel]] of wehrwald.farn.entries()) {
+      if (i % 3 === 1) continue;
+      // Am schmalen Ufer liegen die ersten Triebe oft noch im Bachbett.
+      // Höchstens einen trockenen, trittfesten Platz je Farnhorst verwenden.
+      for (let trieb = 0; trieb < 5; trieb++) {
+        const a = winkel + trieb * 2.4, r = .63 + trieb * 1.12;
+        const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        if (belag(px, pz) || freihalten?.(px, pz) || feld.wasserTiefe(px, pz) > .02
+          || (feld.trittweg?.deckung(px, pz) ?? 0) > .25) continue;
+        const y = hoeheAufFlaeche(feld, px, pz);
+        if (Math.abs(y - hoeheAufFlaeche(feld, x, z)) > r * .86) continue;
+        const strauch: PropInstanz = { art: 'busch', variante: variante % VARIANTEN.busch.length,
+          drehung: winkel, skalierung: .48 + (i % 4) * .16, position: [px, y, pz] };
+        waehleStrauch(strauch);
+        props.push(strauch);
+        break;
+      }
+    }
+  }
+  if (WEHRWALD_AN) {
+    for (const art of ['findling', 'totholz', 'farn'] as const) {
+      for (const [x, z, variante, drehung, skalierung] of wehrwald[art]) {
+        if (feld.wasserTiefe(x, z) > .02 || freihalten?.(x, z)) continue;
+        let y = hoeheAufFlaeche(feld, x, z);
+        if (art === 'findling') {
+          // Am Hang die talseitige Luft unter dem Scan durch Einbetten schließen.
+          const hoehe = VARIANTEN.findling[variante].hoehe * skalierung;
+          const r = hoehe * .55;
+          const tief = Math.min(hoeheAufFlaeche(feld, x - r, z), hoeheAufFlaeche(feld, x + r, z),
+            hoeheAufFlaeche(feld, x, z - r), hoeheAufFlaeche(feld, x, z + r));
+          y -= Math.min(hoehe * .27, .025 + (y - Math.min(y, tief)) * .85);
+        }
+        props.push({ art, variante, drehung, skalierung, position: [x, y, z] });
+      }
+    }
+  }
+  if (WELTVERFALL_AN) {
+    // Die Auflage längerer Stämme tastet die tatsächlich gezeichneten Dreiecke ab.
+    const boden = { ...feld, hoehe: (x: number, z: number) => hoeheAufFlaeche(feld, x, z) };
+    passeWaldholzAn(props, boden, wegTest(welt, terrain, true), freihalten);
   }
   return props;
 }

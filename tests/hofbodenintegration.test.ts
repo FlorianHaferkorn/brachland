@@ -66,11 +66,11 @@ if(process.env.D307_BODEN_QUERY.includes('&milbingerdetail=1')) {
   result.dachdetails=check;
 }
 if(process.env.D307_BODEN_QUERY.includes('&milbingersubstanz=1')) {
-  const {milbingerGartenprops,baueMilbingerSandkasten,milbingerQuerabstand}=await import('./src/world/milbingersubstanz.ts');
+  const {milbingerGartenprops,baueMilbingerSandkasten,baueMilbingerBeete,milbingerQuerabstand}=await import('./src/world/milbingersubstanz.ts');
   const inhalt=JSON.parse(fs.readFileSync('content/milbinger-substanz.json','utf8'));
   const frei=(x,z)=>Math.abs(milbingerQuerabstand(x,z))<5.3;
   const garten=milbingerGartenprops(welt,hoehe,frei,lod);
-  const gaerten=garten.every(p=>!frei(p.position[0],p.position[2]) && hoehe(p.position[0],p.position[2])===p.position[1]);
+
   const sandkasten=baueMilbingerSandkasten(welt,hoehe,frei);
   const sand=sandkasten?.gruppe.children[0].geometry;
   const sandposition=sand?.getAttribute('position'), sandnormal=sand?.getAttribute('normal');
@@ -79,6 +79,46 @@ if(process.env.D307_BODEN_QUERY.includes('&milbingersubstanz=1')) {
     return !frei(x,z)&&sandnormal.getY(i)>0&&y>hoehe(x,z)&&y-hoehe(x,z)<.14;
   });
   sandkasten?.entsorge();
+  const beete=baueMilbingerBeete(welt,hoehe,frei,lod);
+  const {trittflaeche}=await import('./src/world/trittflaeche.ts');
+  const tritt=trittflaeche({...mass,hoehe}), abmelden=tritt.anmelden([beete.trittboden],true);
+  const gaerten=garten.every(({position:[x,y,z]})=>!frei(x,z) && Math.abs(tritt.hoehe(x,z)-y)<.0001);
+  const gp=beete?.mesh.geometry.getAttribute('position'), bodenart=beete?.mesh.geometry.getAttribute('erde');
+  const gartenfarben=beete.mesh.geometry.getAttribute('color');
+  const [ax,az,tx,tz]=inhalt.achse, befund=new Map(inhalt.gaerten.map(g=>[g.haus,{unten:Infinity,oben:-Infinity,geruest:0,blatthoehe:0,randblaetter:0,streudreiecke:0}]));
+  let beetGut=!!gp && !!bodenart && gp.count===bodenart.count;
+  for(let i=0;i<(gp?.count??0);i++) {
+    const x=gp.getX(i),z=gp.getZ(i),abstand=gp.getY(i)-hoehe(x,z), station=(x-ax)*tx+(z-az)*tz;
+    const haus=inhalt.gaerten.find(g=>Math.abs(g.beet.station-station)<g.beet.breite/2+.5);
+    if(!haus || frei(x,z) || !Number.isFinite(abstand)){beetGut=false;continue;}
+    const v=befund.get(haus.haus);
+    if(bodenart.getX(i)===1) {v.unten=Math.min(v.unten,abstand); v.oben=Math.max(v.oben,abstand);}
+    else if(bodenart.getX(i)<0) {
+      v.blatthoehe=Math.max(v.blatthoehe,abstand);
+      // Nur trockene, tatsächlich auf der gezeichneten Erde liegende Blattflächen zählen.
+      if(i%3===0 && gartenfarben.getX(i)>1.5*gartenfarben.getY(i)
+          && [i,i+1,i+2].every(j=>{
+            const h=gp.getY(j)-tritt.hoehe(gp.getX(j),gp.getZ(j));
+            return h>.004 && h<.034;
+          })) v.streudreiecke++;
+      if(Math.abs(haus.beet.station-station)>haus.beet.breite/2) v.randblaetter++;
+    } else v.geruest=Math.max(v.geruest,abstand);
+  }
+  for(const g of inhalt.gaerten) {
+    const b=befund.get(g.haus);
+    beetGut &&= b.blatthoehe>.48 && b.randblaetter>10 && b.streudreiecke>=100;
+    beetGut &&= b.unten<0 && b.unten>-.04 && b.oben>.13 && b.oben<.23;
+    beetGut &&= g.beet.rankform==='spalier'||g.beet.rankform==='bohnenzelt' ? b.geruest>1.0 : b.geruest<.38;
+  }
+  beetGut &&= baueMilbingerBeete(welt,hoehe,()=>true,lod)===undefined;
+  const mitte=inhalt.gaerten[0].beet;
+  const x=ax+tx*mitte.station-tz*mitte.quer, z=az+tz*mitte.station+tx*mitte.quer;
+  const strahl=new THREE.Raycaster(new THREE.Vector3(x,hoehe(x,z)+3,z),new THREE.Vector3(0,-1,0));
+  const erdTreffer=strahl.intersectObject(beete.mesh).find(t=>bodenart.getX(t.face.a)===1);
+  beetGut &&= !!erdTreffer && tritt.hoehe(x,z)>hoehe(x,z)+.1 && Math.abs(tritt.hoehe(x,z)-erdTreffer.point.y)<.0001;
+  abmelden();
+  beetGut &&= Math.abs(tritt.hoehe(x,z)-hoehe(x,z))<.0001;
+  beete?.entsorge();
   const brueche=inhalt.haeuser.filter(h=>h.dach).map(h=>{
     const [haupt,...neben]=lod[h.index].koerper;
     const dach=(schaden)=>{
@@ -93,7 +133,7 @@ if(process.env.D307_BODEN_QUERY.includes('&milbingersubstanz=1')) {
     const ganz=dach(), gebrochen=dach(h.dach);
     return {offen:ganz.deckung-gebrochen.deckung,sparren:gebrochen.sparren,innen:gebrochen.innen};
   });
-  result.substanz={brueche,gaerten:gaerten?garten.length:0,sandGut};
+  result.substanz={brueche,gaerten:gaerten?garten.length:0,sandGut,beetGut};
 }
 const material=new THREE.MeshBasicMaterial({side:THREE.FrontSide}),strahl=new THREE.Raycaster();
 for(const i of [...haeuser.map(h=>h.gebaeudeIndex),316,343,352,353,354,355,506,508,509,510,512,693]) {
@@ -242,7 +282,7 @@ interface Hausbefund {
 interface Stand {
   haeuser: Record<number, Hausbefund>; eingabeErhalten: boolean; bewohntHash: string;
   dachdetails?: { dachkern: boolean; richtung: boolean; neueDeckung: number; rinnen: number; ueberschneidungen: number };
-  substanz?: { brueche: { offen: number; sparren: number; innen: number }[]; gaerten: number; sandGut: boolean };
+  substanz?: { brueche: { offen: number; sparren: number; innen: number }[]; gaerten: number; sandGut: boolean; beetGut: boolean };
   uniforms: { zahl: number; werte: number[][] }; zuordnung: number[][];
   auswahl: { gebaeudeIndex: number; eingang: [number, number] | null; vorne: [number, number] }[];
 }
@@ -475,6 +515,7 @@ pruefe('D347: Beide LoD2-Dachöffnungen haben fehlende Haut, Sparren und Innenfl
   !!substanz && substanz.brueche.length === 2 && substanz.brueche.every(b => b.offen > 3 && b.offen < 6 && b.sparren > 100 && b.innen === 27));
 pruefe('D347: Gartensaum und Sandfläche sitzen über dem Boden jenseits der Straßenmaske',
   !!substanz && substanz.gaerten > 100 && substanz.sandGut);
+pruefe('Verwilderte Nutzbeete: eingesunkene Erdränder, abgestufte Rankreste und freie Wege auf vier Parzellen', !!substanz?.beetGut);
 pruefe('D347: Häuser mit Dachbruch bleiben indexierbar, Hof und Westfassaden bytegleich',
   [506,509].every(i => milbingerSubstanz.haeuser[i].hash !== milbingerBoden.haeuser[i].hash
     && milbingerSubstanz.haeuser[i].endlich && milbingerSubstanz.haeuser[i].indexGleich)

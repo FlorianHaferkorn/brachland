@@ -17,6 +17,7 @@
  */
 import * as THREE from 'three';
 import { UEBERBLEND_GLSL } from './windmaterial.js';
+import { kronenHoehe, type Kronenform } from './baum.js';
 
 /** D367: Breite des Übergabebandes Mittelstufe → Impostor in Metern, vor `ATTRAPPE_AB · weite`. */
 export const UEBERBLEND_BAND = 24;
@@ -52,9 +53,15 @@ export function impostorAnsicht(dx: number, dz: number, drehung: number, ansicht
 }
 
 /** Ein Quad, Ursprung unten Mitte, x = rechts (Kamera), y = oben; uv 0…1. */
-export function impostorGeometrie(r: ImpostorRahmen): THREE.BufferGeometry {
-  const g = new THREE.PlaneGeometry(r.breite, r.hoehe);
-  g.translate(0, r.unten + r.hoehe / 2, 0);
+function rahmenbreite(r: ImpostorRahmen, form: Kronenform) {
+  return r.breite * form.breite + 2.6 * form.hoehe * Math.hypot(...form.licht);
+}
+
+export function impostorGeometrie(r: ImpostorRahmen, form?: Kronenform): THREE.BufferGeometry {
+  const unten = form ? kronenHoehe(r.unten, form) : r.unten;
+  const oben = form ? kronenHoehe(r.unten + r.hoehe, form) : r.unten + r.hoehe;
+  const g = new THREE.PlaneGeometry(form ? rahmenbreite(r, form) : r.breite, oben - unten);
+  g.translate(0, (unten + oben) / 2, 0);
   return g;
 }
 
@@ -67,6 +74,10 @@ varying float vMisch;
 varying mat3 vImpZuSicht;
 varying float vImpBand;
 varying float vImpD;
+#ifdef KRONENFORM
+varying vec2 vImpUV;
+varying vec2 vImpRechts;
+#endif
 `;
 
 /** Ersetzt `project_vertex`: Quad um die Hochachse zur Kamera drehen, Ansicht wählen. */
@@ -75,10 +86,12 @@ const IMPOSTOR_PROJEKTION = /* glsl */ `
   vec3 impMitte = impM[3].xyz;
   float impSkala = length(instanceMatrix[0].xyz);
   mat3 impR = mat3(instanceMatrix) / impSkala;
+  float impHoehe = length(instanceMatrix[1].xyz);
+  impR[1] = vec3(0.,1.,0.);
   vec3 zuKam = cameraPosition - impMitte;
   vec2 d = normalize(zuKam.xz + vec2(1e-5, 0.0));
   vec3 rechts = vec3(d.y, 0.0, -d.x);
-  vec3 welt = impMitte + rechts * (transformed.x * impSkala) + vec3(0.0, transformed.y * impSkala, 0.0);
+  vec3 welt = impMitte + rechts * (transformed.x * impSkala) + vec3(0.0, transformed.y * impHoehe, 0.0);
   vec4 mvPosition = viewMatrix * vec4(welt, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   // Kamera in Modellrichtung: R^T · d (Instanzdrehung ist reine Drehung um y)
@@ -91,8 +104,13 @@ const IMPOSTOR_PROJEKTION = /* glsl */ `
   vUvA = vec2((ia + uv.x) / uAnsichten, uv.y);
   vUvB = vec2((ib + uv.x) / uAnsichten, uv.y);
   vImpZuSicht = mat3(viewMatrix) * mat3(modelMatrix) * impR;
+  vImpZuSicht[1] *= impSkala / impHoehe;
   vImpBand = aUeberblend;
   vImpD = length(zuKam);
+  #ifdef KRONENFORM
+  vImpUV = uv;
+  vImpRechts = (transpose(impR) * rechts).xz;
+  #endif
 `;
 
 const IMPOSTOR_PARS_FRAGMENT = /* glsl */ `
@@ -105,18 +123,83 @@ varying float vMisch;
 varying mat3 vImpZuSicht;
 varying float vImpBand;
 varying float vImpD;
+#ifdef KRONENFORM
+uniform float uAnsichten;
+uniform vec4 uKroneForm;
+uniform vec2 uKroneEtage;
+uniform vec3 uWuchsetagen;
+uniform vec4 uWuchslicht;
+uniform float uBreitenfaktor;
+uniform vec4 uKroneRahmen;
+varying vec2 vImpUV;
+varying vec2 vImpRechts;
+#endif
 ` + UEBERBLEND_GLSL;
 
 /** Farbe und Deckung: zwei Ansichten gemischt; Alpha-Test wie das Laubloch; im Übergabeband das Gegenraster. */
 const IMPOSTOR_FARBE = /* glsl */ `
-  vec4 impA = texture2D(uImpFarbe, vUvA), impB = texture2D(uImpFarbe, vUvB);
+  vec2 impUvA = vUvA, impUvB = vUvB;
+  #ifdef KRONENFORM
+  // Inverse der Kronenverformung des Netzes. Derselbe Atlas, weiter zwei Dreiecke pro Baum.
+  float impAltY = (vImpUV.y * uKroneRahmen.z + uKroneRahmen.w) / uKroneForm.x;
+  float wa = uWuchsetagen.x, wb = uWuchsetagen.y, wc = uWuchsetagen.z;
+  float stufenMass = 1.0;
+  if (impAltY > .14 && impAltY < 1.) {
+    if (impAltY < wa) { stufenMass = (wa-.14)/.21; impAltY = .14 + (impAltY-.14)/stufenMass; }
+    else if (impAltY < wb) { stufenMass = (wb-wa)/.21; impAltY = .35 + (impAltY-wa)/stufenMass; }
+    else if (impAltY < wc) { stufenMass = (wc-wb)/.22; impAltY = .56 + (impAltY-wb)/stufenMass; }
+    else { stufenMass = (1.-wc)/.22; impAltY = .78 + (impAltY-wc)/stufenMass; }
+  }
+  float impAstMass = 1.0;
+  if (impAltY > uKroneForm.z && impAltY < uKroneEtage.x) {
+    float phase = fract((impAltY - uKroneForm.z) / uKroneForm.w) - 0.5;
+    float abstand = abs(phase);
+    float fuelle = uKroneEtage.y;
+    bool innen = abstand <= fuelle;
+    float ursprung = innen ? abstand * 0.22 / fuelle : 0.22 + (abstand - fuelle) * 0.28 / (0.5 - fuelle);
+    impAltY += (sign(phase) * ursprung - phase) * uKroneForm.w;
+    impAstMass = innen ? fuelle / 0.22 : (0.5 - fuelle) / 0.28;
+  }
+  float impKronenbreite = 1.0 + (uKroneForm.y - 1.0)
+    * smoothstep(uKroneForm.z - 0.06, uKroneForm.z + 0.13, impAltY)
+    * (1.0 - 0.30 * smoothstep(0.67, 1.0, impAltY));
+  impAstMass *= stufenMass;
+  float lichtung = max(0., 1.-abs(impAltY-(.59+.14*uWuchslicht.z))/.23);
+  impKronenbreite = 1. + (impKronenbreite - 1.) * (1.-.48*lichtung);
+  float gabel = max(0.,1.-abs(impAltY-.53)/.33);
+  float trieb = smoothstep(.52,.75,impAltY) * (smoothstep(.14,.94,impAltY) - gabel*gabel*uWuchslicht.z*.82);
+  float drift = dot(vImpRechts, uWuchslicht.xy) * trieb * uWuchslicht.w;
+  float kronenU = 0.5 + ((vImpUV.x - 0.5) * uBreitenfaktor - drift) / impKronenbreite;
+  float kronenV = (impAltY * uKroneForm.x - uKroneRahmen.y) / uKroneRahmen.x;
+  float uvVersatz = (kronenU - vImpUV.x) / uAnsichten;
+  impUvA = vec2(vUvA.x + uvVersatz, kronenV);
+  impUvB = vec2(vUvB.x + uvVersatz, kronenV);
+  // Ableitungen vor dem Verwerfen der freien Ränder bestimmen. So lesen
+  // die transparenten Seiten des aufgeweiteten Rahmens keine Atlasdaten.
+  vec2 impDx = dFdx(impUvA), impDy = dFdy(impUvA);
+  if (kronenU < 0.0 || kronenU > 1.0) discard;
+  vec4 impA = textureGrad(uImpFarbe, impUvA, impDx, impDy);
+  vec4 impB = textureGrad(uImpFarbe, impUvB, impDx, impDy);
+  #else
+  vec4 impA = texture2D(uImpFarbe, impUvA), impB = texture2D(uImpFarbe, impUvB);
+  #endif
   vec4 impF = mix(impA, impB, vMisch);
   // Mip-Erosion ausgleichen: In der Ferne mittelt das Mip-Level dünne Stämme und Klumpen unter 0,5, der Wald
   // wurde licht (Bildpaar D367, erster Lauf). Deckung je Mip-Stufe um 25 % anheben (Golus, „Anti-aliased Alpha Test").
-  vec2 impTexel = vUvA * vec2(textureSize(uImpFarbe, 0));
-  float impLod = max(0.0, 0.5 * log2(max(dot(dFdx(impTexel), dFdx(impTexel)), dot(dFdy(impTexel), dFdy(impTexel)))));
+  vec2 impGroesse = vec2(textureSize(uImpFarbe, 0));
+  #ifdef KRONENFORM
+  vec2 impTexelDx = impDx * impGroesse, impTexelDy = impDy * impGroesse;
+  #else
+  vec2 impTexel = impUvA * impGroesse;
+  vec2 impTexelDx = dFdx(impTexel), impTexelDy = dFdy(impTexel);
+  #endif
+  float impLod = max(0.0, 0.5 * log2(max(dot(impTexelDx, impTexelDx), dot(impTexelDy, impTexelDy))));
   impF.a *= 1.0 + impLod * 0.25;
+  #ifdef KRONENFORM
+  if (impF.a < 0.43) discard;
+  #else
   if (impF.a < 0.5) discard;
+  #endif
   if (vImpBand > 0.5) {
     float uf = smoothstep(uUeberblend.x - uUeberblend.y, uUeberblend.x, vImpD);
     if (ueberblendRaster() >= uf) discard;
@@ -127,7 +210,14 @@ const IMPOSTOR_FARBE = /* glsl */ `
 /** Gebackene Blender-Objektnormale (z oben) → three-Modell (y oben) → Sicht. */
 const IMPOSTOR_NORMALE = /* glsl */ `
   {
-    vec3 nb = mix(texture2D(uImpNormal, vUvA).xyz, texture2D(uImpNormal, vUvB).xyz, vMisch) * 2.0 - 1.0;
+    #ifdef KRONENFORM
+    vec3 impA = textureGrad(uImpNormal, impUvA, impDx, impDy).xyz;
+    vec3 impB = textureGrad(uImpNormal, impUvB, impDx, impDy).xyz;
+    vec3 nb = mix(impA, impB, vMisch) * 2.0 - 1.0;
+    nb /= vec3(impKronenbreite, impKronenbreite, impAstMass);
+    #else
+    vec3 nb = mix(texture2D(uImpNormal, impUvA).xyz, texture2D(uImpNormal, impUvB).xyz, vMisch) * 2.0 - 1.0;
+    #endif
     normal = normalize(vImpZuSicht * vec3(nb.x, nb.z, -nb.y));
   }
 `;
@@ -149,17 +239,29 @@ function karte(datei: string, farbe: boolean): THREE.Texture {
  * Geteilt wird je Datei (Cache), `ueberblend` ist das Uniform der Szene (dasselbe Objekt wie im Netzmaterial).
  */
 const MATERIALIEN = new Map<string, THREE.MeshStandardMaterial>();
-export function impostorMaterial(datei: string, rahmen: ImpostorRahmen, ueberblend: { value: THREE.Vector2 }): THREE.MeshStandardMaterial {
-  const schluessel = datei;
+export function impostorMaterial(
+  datei: string, rahmen: ImpostorRahmen, ueberblend: { value: THREE.Vector2 }, form?: Kronenform,
+): THREE.MeshStandardMaterial {
+  const schluessel = form ? `${datei}:weltkrone` : datei;
   let m = MATERIALIEN.get(schluessel);
   if (m) return m;
   m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+  if (form) m.defines = { ...m.defines, KRONENFORM: 1 };
   const farbe = karte(`${datei}-farbe`, true), normal = karte(`${datei}-normal`, false);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uImpFarbe = { value: farbe };
     shader.uniforms.uImpNormal = { value: normal };
     shader.uniforms.uAnsichten = { value: rahmen.ansichten };
     shader.uniforms.uUeberblend = ueberblend;
+    if (form) {
+      const unten = kronenHoehe(rahmen.unten, form), oben = kronenHoehe(rahmen.unten + rahmen.hoehe, form);
+      shader.uniforms.uKroneRahmen = { value: new THREE.Vector4(rahmen.hoehe, rahmen.unten, oben - unten, unten) };
+      shader.uniforms.uKroneForm = { value: new THREE.Vector4(form.hoehe, form.breite, form.astAnsatz, form.astAbstand) };
+      shader.uniforms.uWuchsetagen = { value: new THREE.Vector3(...form.etagen) };
+      shader.uniforms.uWuchslicht = { value: new THREE.Vector4(...form.licht, form.gegenast, form.hoehe / rahmen.breite) };
+      shader.uniforms.uBreitenfaktor = { value: rahmenbreite(rahmen, form) / rahmen.breite };
+      shader.uniforms.uKroneEtage = { value: new THREE.Vector2(form.astEnde, form.fuelle) };
+    }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + IMPOSTOR_PARS_VERTEX)
       .replace('#include <project_vertex>', '#ifdef USE_INSTANCING\n' + IMPOSTOR_PROJEKTION + '\n#else\n#include <project_vertex>\n#endif')
@@ -170,7 +272,7 @@ export function impostorMaterial(datei: string, rahmen: ImpostorRahmen, ueberble
       .replace('#include <map_fragment>', '#include <map_fragment>' + IMPOSTOR_FARBE)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + IMPOSTOR_NORMALE);
   };
-  m.customProgramCacheKey = () => 'brachland-impostor-v1';
+  m.customProgramCacheKey = () => form ? 'brachland-impostor-weltkrone' : 'brachland-impostor-v1';
   MATERIALIEN.set(schluessel, m);
   return m;
 }

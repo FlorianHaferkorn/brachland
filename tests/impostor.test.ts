@@ -4,7 +4,10 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { impostorAnsicht } from '../src/world/impostor.js';
+import { BoxGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, PerspectiveCamera, Vector2 } from 'three';
+import { begrenzeBaumgruppe, kronenHoehe, verdichteBaumkrone, weltKronenform, type BaumArt } from '../src/world/baum.js';
+import { baumAmStandort, blenderBaum } from '../src/world/props.js';
+import { impostorAnsicht, impostorGeometrie, type ImpostorRahmen } from '../src/world/impostor.js';
 
 const N = 8;
 // Bake: Ansicht i aus Blender-Richtung (cos a, sin a, 0) → three (cos a, 0, −sin a).
@@ -23,14 +26,137 @@ const h = impostorAnsicht(Math.cos(-Math.PI / N), -Math.sin(-Math.PI / N), 0, N)
 assert.equal(h.a, N - 1); assert.equal(h.b, 0); assert.ok(Math.abs(h.misch - 0.5) < 1e-9);
 
 const register = JSON.parse(readFileSync('public/props/baeume.json', 'utf8')) as {
-  baeume: { art: string; variante: number; stufe: string; datei: string; impostor?: { breite: number; hoehe: number; ansichten: number } }[] };
-for (const art of ['buche', 'fichte']) {
+  baeume: { art: BaumArt; variante: number; stufe: string; datei: string; hoehe: number; impostor?: ImpostorRahmen }[] };
+for (const art of ['buche', 'fichte'] as const) {
   const fern = register.baeume.filter(b => b.art === art && b.stufe === 'fern');
   assert.equal(fern.length, 4, `${art}: vier Fernbäume`);
   for (const b of fern) {
     assert.ok(b.impostor && b.impostor.ansichten === N, `${b.datei}: Impostor mit ${N} Ansichten`);
     assert.ok(b.impostor.hoehe > 15 && b.impostor.breite > 5, `${b.datei}: Rahmen in Metern`);
     for (const k of ['farbe', 'normal']) readFileSync(`public/material/${b.datei}-${k}.webp`);
+    const form = weltKronenform(art, b.hoehe, b.variante);
+    assert.equal(kronenHoehe(1.3, form), 1.3, 'Stammfuß und Brusthöhe bleiben am Platz');
+    for (let i = 1; i < 500; i++) {
+      assert.ok(kronenHoehe(b.hoehe * i / 480, form) > kronenHoehe(b.hoehe * (i - 1) / 480, form),
+        'Astetagen bleiben geordnet');
+    }
+    const fernnetz = impostorGeometrie(b.impostor, form);
+    assert.equal(fernnetz.index?.count, 6, 'Der Fernbaum bleibt bei zwei Dreiecken');
+    fernnetz.computeBoundingBox();
+    assert.ok(fernnetz.boundingBox!.max.x > b.impostor.breite / 2, 'Rahmen nimmt die verbreiterte Krone auf');
+    fernnetz.dispose();
+    const nahnetz = new BoxGeometry(1, b.hoehe, 1, 1, 20, 1).translate(0, b.hoehe / 2, 0);
+    nahnetz.computeBoundingBox();
+    const boden = nahnetz.boundingBox!.min.y;
+    const dreiecke = nahnetz.index!.count;
+    verdichteBaumkrone(nahnetz, form);
+    assert.equal(nahnetz.index!.count, dreiecke);
+    // Der Lichttrieb kann nach links wachsen. Die gesamte Breite misst echten Zuwachs unabhängig von seiner Richtung.
+    assert.ok(nahnetz.boundingBox!.max.x - nahnetz.boundingBox!.min.x > 1.10, 'Kronenbereich wird sichtbar breiter');
+    assert.equal(nahnetz.boundingBox!.min.y, boden);
+    assert.ok(nahnetz.getAttribute('normal').array.every(Number.isFinite));
+    nahnetz.dispose();
   }
 }
-console.log('✓ impostor: Ansichten passen zum Bake, Register trägt Rahmen und Atlanten');
+console.log('✓ impostor: Ansichten, Atlanten und verformte Kronen in allen acht Varianten geprüft');
+
+for (const [art, variante, dateiname, unten, oben, bhdMin, bhdMax] of [
+  ['fichte',4,'jungfichte',5,9,.10,.21], ['buche',4,'jungbuche',5,9,.10,.21],
+  ['buche',5,'moorbirke',12,20,.22,.46], ['buche',6,'jungmoorbirke',3,6,.05,.14], ['fichte',5,'weisstanne',24,36,.40,.80],
+  ['fichte',6,'jungweisstanne',6,11,.12,.26],
+] as const) {
+  for (const stufe of ['nah','mittel','fern'] as const) {
+    const b = blenderBaum(art, variante, stufe)!;
+    assert.equal(b.datei, `baum-${dateiname}-0-${stufe}`);
+    assert.ok(b.hoehe >= unten && b.hoehe <= oben && b.bhd! > bhdMin && b.bhd! < bhdMax);
+    if (stufe === 'fern') {
+      assert.equal(b.impostor?.ansichten, 8);
+      for (const kanal of ['farbe','normal']) readFileSync(`public/material/${b.datei}-${kanal}.webp`);
+    } else {
+      const datei = readFileSync(`public/props/${b.datei}.glb`);
+      const json = JSON.parse(datei.toString('utf8', 20, 20 + datei.readUInt32LE(12)));
+      const attr = json.meshes[0].primitives[0].attributes;
+      for (const name of ['POSITION','NORMAL','TEXCOORD_0','COLOR_0']) assert.ok(Number.isInteger(attr[name]));
+    }
+  }
+}
+// Große Karten fielen vom Weg aus als gezackte Flächen auf. Am tatsächlichen GLB
+// messen, da die Dezimierung oder ein neuer Bake den Endtrieb wieder aufziehen könnte.
+for (const [art, variante] of [['buche',0],['fichte',3],['fichte',5],['fichte',6]] as const) {
+  const b = blenderBaum(art, variante, 'nah')!;
+  const datei = readFileSync(`public/props/${b.datei}.glb`);
+  const jsonEnde = 20 + datei.readUInt32LE(12);
+  const json = JSON.parse(datei.toString('utf8', 20, jsonEnde));
+  const roh = datei.subarray(jsonEnde + 8);
+  const teil = json.meshes[0].primitives[0];
+  const kanal = (nr: number) => {
+    const a = json.accessors[nr], d = json.bufferViews[a.bufferView];
+    return { ...a, start: (d.byteOffset ?? 0) + (a.byteOffset ?? 0) };
+  };
+  const ind = kanal(teil.indices), pos = kanal(teil.attributes.POSITION), farbe = kanal(teil.attributes.COLOR_0);
+  assert.equal(pos.componentType,5126, 'Position aus Float32');
+  assert.ok([5121,5123].includes(farbe.componentType) && farbe.normalized);
+  const blatt = (v: number) => farbe.componentType === 5123 ? roh.readUInt16LE(farbe.start + v*8 + 6) > 32767
+    : roh[farbe.start + v*4 + 3] > 127;
+  const index = (i: number) => ind.componentType === 5123 ? roh.readUInt16LE(ind.start + i*2) : roh.readUInt32LE(ind.start + i*4);
+  const ecke = (v: number, achse: number) => roh.readFloatLE(pos.start + v*12 + achse*4);
+  let max = 0, messungen = 0, tiefsteNadeln = 1, zweigeUnten = 0, zweigeOben = 0;
+  for (let i=0; i<ind.count; i+=3) {
+    const v = [index(i),index(i+1),index(i+2)];
+    if (!v.every(blatt)) continue;
+    for (let k=0; k<3; k++) {
+      const a=v[k], z=v[(k+1)%3];
+      const hoehenanteil = ecke(a,1) / b.hoehe;
+      tiefsteNadeln = Math.min(tiefsteNadeln, hoehenanteil);
+      if (hoehenanteil < .28) zweigeUnten++;
+      if (hoehenanteil > .84) zweigeOben++;
+      max = Math.max(max,Math.hypot(ecke(a,0)-ecke(z,0),ecke(a,1)-ecke(z,1),ecke(a,2)-ecke(z,2)));
+      messungen++;
+    }
+  }
+  if (art === 'fichte' && variante === 6) {
+    assert.ok(tiefsteNadeln < .13 && zweigeUnten > zweigeOben,
+      'Jungtanne trägt die dichten unteren Quirle und einen schmal auslaufenden Wipfel');
+  }
+  if (art === 'fichte' && variante === 5) assert.ok(tiefsteNadeln > .31, 'Alttanne mit ausreichend freiem Schaft');
+  assert.ok(messungen > 100 && max < 3.1, `${b.datei}: längste Kante einer Zweiggruppe ${max.toFixed(2)} m`);
+}
+let jungeMoorbirken = 0, alteMoorbirken = 0, tannen = 0, jungtannen = 0;
+for (let i=0; i<2000; i++) {
+  const x = i%60*6.3, z = Math.floor(i/60)*8.7;
+  assert.equal(baumAmStandort('nadelbaum', i%4, 'moor', x,z,.3,false), null);
+  const baum = baumAmStandort('laubbaum',i%4,'moor',x,z,.3,true)!;
+  if (baum.variante === 5) alteMoorbirken++;
+  if (baum.variante === 6) jungeMoorbirken++;
+  const nadel = baumAmStandort('nadelbaum',i%4,'wald',x,z,.4,false,true);
+  if (nadel?.variante === 5) tannen++;
+  if (nadel?.variante === 6) jungtannen++;
+  assert.ok((baumAmStandort('nadelbaum',i%4,'wald',x,z,.4,false,false)?.variante ?? 0) < 5);
+}
+assert.ok(jungeMoorbirken > 100 && alteMoorbirken > 100 && tannen > 20 && jungtannen > 10);
+console.log('✓ Jungbäume, Moorbirkenalter, Tannenstandort und registrierte GLBs in allen drei Stufen geprüft');
+
+// Am Bildrand und im Schattenpass müssen verschiedene Instanzbereiche desselben Puffers funktionieren.
+const instanzen = new InstancedMesh(new BoxGeometry(2, 8, 2), new MeshStandardMaterial(), 3);
+instanzen.setMatrixAt(0, new Matrix4().makeTranslation(0, 0, -12));
+instanzen.setMatrixAt(1, new Matrix4().makeTranslation(0, 0, -100));
+instanzen.setMatrixAt(2, new Matrix4().makeTranslation(12, 0, 0));
+const spielblick = new PerspectiveCamera(55, 1, .1, 150);
+const sonnenblick = spielblick.clone(); sonnenblick.rotation.y = -Math.PI / 2;
+spielblick.updateMatrixWorld(); sonnenblick.updateMatrixWorld();
+const aufheben = begrenzeBaumgruppe(instanzen, new Vector2(50, 24));
+const vorFarbe = instanzen.onBeforeRender as (...werte: unknown[]) => void;
+const nachFarbe = instanzen.onAfterRender as (...werte: unknown[]) => void;
+const vorTiefe = instanzen.onBeforeShadow as (...werte: unknown[]) => void;
+const nachTiefe = instanzen.onAfterShadow as (...werte: unknown[]) => void;
+vorFarbe(null, null, spielblick);
+assert.equal(instanzen.count, 1, 'Verdeckte und bereits abgegebene hintere Einträge sparen');
+nachFarbe();
+vorTiefe(null, null, spielblick, spielblick);
+assert.equal(instanzen.count, 2, 'Eine bereits abgegebene Krone wirft weiter Schatten');
+nachTiefe();
+vorTiefe(null, null, spielblick, sonnenblick);
+assert.equal(instanzen.count, 3, 'Seitlicher Baum bleibt für die Sonnenkamera erhalten');
+nachTiefe();
+assert.equal(instanzen.count, 3, 'Instanzbestand nach dem letzten Pass ungekürzt');
+aufheben();

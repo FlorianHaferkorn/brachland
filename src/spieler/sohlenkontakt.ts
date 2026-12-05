@@ -65,12 +65,83 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
   for (const k of knochen) einordnen(k);
   const beteiligte = [...kette], clip = [0,0], spalt = [0,0], hub = [0,0], last = [0,0];
   const ziel = new THREE.Vector3(), vorne = new THREE.Vector3(), drehung = new THREE.Quaternion();
-  const messen = (werte: number[], hoehe?: (x: number, z: number) => number) => {
+  const standorte = beine.map(() => new THREE.Vector3());
+  const versatz = beine.map(() => new THREE.Vector2());
+  const tiefsteProbe = [0, 0];
+  const aufstand = new THREE.Vector3();
+  function liesPunkt(i: number) {
+    aufstand.set(0, 0, 0);
+    for (const p of proben[i][tiefsteProbe[i]]) {
+      p.knochen.updateWorldMatrix(true, false);
+      const e = p.knochen.matrixWorld.elements;
+      aufstand.x += p.gewicht*(e[0]*p.x + e[4]*p.y + e[8]*p.z + e[12]);
+      aufstand.z += p.gewicht*(e[2]*p.x + e[6]*p.y + e[10]*p.z + e[14]);
+    }
+  }
+  const letzterPunkt = [-1,-1];
+  // Je Stützpunkt Welt-X, Bodenabstand und Welt-Z. Nur in der Kurve vermessen.
+  const zuvor = proben.map(p => new Float64Array(3 * p.length));
+  const aktuell = proben.map(p => new Float64Array(3 * p.length));
+  const trug = [false, false];
+  let imStand = false;
+  function loeseStand() {
+    imStand = false;
+    letzterPunkt.fill(-1);
+    trug.fill(false);
+    for (const v of versatz) v.set(0, 0);
+  }
+  // Im Standwechsel kippt die Sohle von der Ferse auf den Ballen. Das Bein darf
+  // sich setzen, doch der Knöchel sollte nicht mit voller Clipgeschwindigkeit
+  // quer über den Boden schnellen. Der Schwungfuss bleibt frei.
+  function beruhigeStand(dt: number, steht: boolean, kurve: boolean) {
+    const nachgeben = -Math.expm1(-dt / .25);
+    for (let i = 0; i < 2; i++) {
+      const [ober, unter, fuss] = beine[i], v = versatz[i], ort = standorte[i];
+      const traegt = kurve && clip[i] <= (trug[i] ? .075 : .038) && clip[i] <= clip[1-i] + .012;
+      const gebunden = steht || traegt;
+      const warGebunden = imStand || trug[i];
+      trug[i] = traegt;
+      if (!ober || !unter || !fuss || (!gebunden && v.lengthSq() === 0)) continue;
+      fuss.getWorldPosition(ziel);
+      liesPunkt(i);
+      if (traegt && warGebunden && !imStand) {
+        let dx = 0, dz = 0, gewicht = 0;
+        const alt = zuvor[i], neu = aktuell[i];
+        for (let j = 0; j < neu.length; j += 3) {
+          // Die gemeinsame Auflage trägt weiter, auch wenn die tiefste Ecke
+          // zwischen Ferse, Sohlenrand und Ballen wechselt.
+          const rand = Math.max(Math.abs(alt[j+1]), neu[j+1] - spalt[i]);
+          const w = 1 - THREE.MathUtils.smoothstep(rand, .003, .012);
+          dx += w * (alt[j] - neu[j]);
+          dz += w * (alt[j+2] - neu[j+2]);
+          gewicht += w;
+        }
+        if (gewicht > 0) v.set(dx / gewicht, dz / gewicht).multiplyScalar(1 - nachgeben).clampLength(0,.18);
+        else v.multiplyScalar(1 - nachgeben);
+      } else if (steht && warGebunden) {
+        if (tiefsteProbe[i] !== letzterPunkt[i]) ort.set(aufstand.x + v.x, 0, aufstand.z + v.y);
+        const kontakt = 1 - THREE.MathUtils.smoothstep(clip[i] - Math.min(clip[0], clip[1]), .012, .05);
+        v.set(ort.x - aufstand.x, ort.z - aufstand.z).multiplyScalar(kontakt * (1 - nachgeben)).clampLength(0, .18);
+      } else v.multiplyScalar(1 - nachgeben);
+      if (v.lengthSq() > .000001) {
+        ziel.x += v.x; ziel.z += v.y;
+        zweiKnochen(ober, unter, fuss, ziel, vorne);
+        liesPunkt(i);
+      } else {
+        v.set(0, 0);
+      }
+      ort.copy(aufstand);
+      letzterPunkt[i] = tiefsteProbe[i];
+    }
+    imStand = steht;
+  }
+  const messen = (werte: number[], hoehe?: (x: number, z: number) => number, orte?: Float64Array[]) => {
     figur.updateWorldMatrix(true, false);
     for (const k of beteiligte) k.updateWorldMatrix(false, false);
     for (let i = 0; i < 2; i++) {
       let tief = Infinity;
-      for (const probe of proben[i]) {
+      for (let j = 0; j < proben[i].length; j++) {
+        const probe = proben[i][j];
         let x = 0, y = 0, z = 0;
         for (const p of probe) {
           const e = p.knochen.matrixWorld.elements, w = p.gewicht;
@@ -80,7 +151,15 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
             z += w*(e[2]*p.x + e[6]*p.y + e[10]*p.z + e[14]);
           }
         }
-        tief = Math.min(tief, hoehe ? y - hoehe(x,z) : y - figur.matrixWorld.elements[13]);
+        const abstand = hoehe ? y - hoehe(x,z) : y - figur.matrixWorld.elements[13];
+        if (orte) {
+          const o = orte[i];
+          o[j*3] = x; o[j*3+1] = abstand; o[j*3+2] = z;
+        }
+        if (abstand < tief) {
+          tief = abstand;
+          if (!hoehe) tiefsteProbe[i] = j;
+        }
       }
       werte[i] = tief;
     }
@@ -88,7 +167,11 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
   return {
     /** Vor der Gelände-IK lesen. So kann eine hohe Bordkante den Schwungfuß nicht zum Standbein erklären. */
     liesSchritt() { messen(clip); },
-    setze(hoehe: (x: number, z: number) => number) {
+    loeseStand,
+    setze(hoehe: (x: number, z: number) => number, dt = 0, steht = false, kurve = false) {
+      vorne.set(0,0,1).applyQuaternion(figur.getWorldQuaternion(drehung));
+      if (kurve) messen(spalt, hoehe, aktuell);
+      if (dt > 0) beruhigeStand(dt, steht, kurve);
       messen(spalt, hoehe);
       const tiefer = Math.min(clip[0], clip[1]);
       const kontakt = 1 - THREE.MathUtils.smoothstep(tiefer, .038, .075);
@@ -101,7 +184,6 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
       const stand = clip[0] < clip[1] ? 0 : 1, anderer = 1-stand;
       const becken = last[anderer] > .01 ? Math.min(hub[stand], hub[anderer]) : hub[stand];
       figur.position.y += becken;
-      vorne.set(0,0,1).applyQuaternion(figur.getWorldQuaternion(drehung));
       for (let i = 0; i < 2; i++) {
         const anheben = hub[i] - becken;
         if (anheben <= .0005 || (last[i] < .01 && spalt[i] + becken >= 0)) continue;
@@ -110,6 +192,7 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
         fuss.getWorldPosition(ziel); ziel.y += anheben;
         zweiKnochen(ober, unter, fuss, ziel, vorne);
       }
+      if (kurve) messen(spalt, hoehe, zuvor);
     },
   };
 }

@@ -21,7 +21,7 @@
  * je Hülle. Renderfrei gilt hier nicht: Das ist Welt-Code und kennt three.js.
  */
 import * as THREE from 'three';
-import { LAUB_FEIN, MIPS_ERHALT, MSAA, PINSEL_AN } from './echt.js';
+import { LAUB_FEIN, MIPS_ERHALT, MSAA, PINSEL_AN, WALDWUCHS_AN } from './echt.js';
 import { ladeRgba, leereKarte, setzeAlphaMips } from './alphamips.js';
 import { pinselTextur, PINSEL_BAND_GLSL } from './pinsel.js';
 
@@ -136,18 +136,52 @@ export function kartenArtFuer(name: string): KartenArt | null {
 /** Alpha-Schwelle der Blattkarten (Material) — die Mip-Kette erhält die Deckung für genau sie. */
 const KARTEN_SCHWELLE = 0.45;
 const texturen = new Map<string, THREE.Texture>();
-function textur(pfad: string, kacheln: [number, number]): THREE.Texture {
-  const schluessel = pfad + '×' + kacheln.join('×');
+const KRONENVERGLEICH = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kronenvergleich') === '1';
+const KRONENFARBE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kronenfarbe') === '1';
+const SCHATTENALPHA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kronenalpha') === '1';
+const schattenmasken = new WeakMap<THREE.Texture, THREE.DataTexture>();
+
+/** PCF benötigt von der Farbkarte nur Alpha. Die handgebauten Mips dürfen dabei
+ * weder neu gefiltert noch in einen anderen Farbraum umgerechnet werden. */
+export function uebertrageKronenAlpha(quelle: THREE.DataTexture, ziel: THREE.DataTexture): void {
+  const stufen = quelle.mipmaps as {data: Uint8Array; width: number; height: number}[];
+  const kette = stufen.map(({data, width, height}) => {
+    const alpha = new Uint8Array(width * height);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
+    return { data: alpha, width, height };
+  });
+  ziel.dispose();
+  ziel.image = kette[0];
+  ziel.mipmaps = kette;
+  ziel.flipY = quelle.flipY;
+  ziel.generateMipmaps = false;
+  ziel.minFilter = quelle.minFilter; ziel.magFilter = quelle.magFilter;
+  ziel.wrapS = quelle.wrapS; ziel.wrapT = quelle.wrapT;
+  ziel.anisotropy = quelle.anisotropy;
+  ziel.needsUpdate = true;
+}
+
+function textur(pfad: string, kacheln: [number, number], atlas?: [number, number], schwelle = KARTEN_SCHWELLE): THREE.Texture {
+  const atlasDeckung = WALDWUCHS_AN ? atlas : undefined;
+  const schluessel = pfad + '×' + kacheln.join('×') + '×' + schwelle;
   let t = texturen.get(schluessel);
   if (!t) {
-    if (MIPS_ERHALT || LAUB_FEIN) {
+    if (MIPS_ERHALT || LAUB_FEIN || atlasDeckung) {
       // D273: Mip-Kette mit Deckungserhalt (`alphamips.ts`); bis das Bild da ist, durchsichtig.
       const d = leereKarte();
       t = d;
+      const maske = SCHATTENALPHA ? new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat) : undefined;
+      if (maske) {
+        maske.needsUpdate = true;
+        schattenmasken.set(d, maske);
+      }
       void ladeRgba(pfad).then((b) => {
-        setzeAlphaMips(d, b.data, b.b, b.h, { schwelle: KARTEN_SCHWELLE, spiegelY: true, ...(LAUB_FEIN ? { stufen: 6 } : {}) });
+        setzeAlphaMips(d, b.data, b.b, b.h, {
+          schwelle, spiegelY: true, stufen: LAUB_FEIN || atlasDeckung ? 6 : undefined, atlas: atlasDeckung,
+        });
         d.colorSpace = THREE.SRGBColorSpace;
         d.flipY = false;
+        if (maske) uebertrageKronenAlpha(d, maske);
       });
     } else {
       t = new THREE.TextureLoader().load(pfad);
@@ -162,12 +196,19 @@ function textur(pfad: string, kacheln: [number, number]): THREE.Texture {
 
 /** D283: Büschelatlas für die Kronen der Blender-Bäume (`windmaterial.ts` `bueschel`), geteilt mit den Karten. */
 export function bueschelTextur(art: 'laub' | 'nadel'): THREE.Texture {
-  return textur(ARTEN_FEIN[art].textur, [1, 1]);
+  return textur(ARTEN_FEIN[art].textur, [1, 1], ARTEN_FEIN[art].atlas);
 }
 
-function baueKartenMaterial(art: ArtWerte): THREE.MeshStandardMaterial {
+/** Zweig-UV der Wald-GLBs. Die Fichte nutzt den geschlossenen Nadeltrieb mit 16 Ausprägungen. */
+export function waldtriebTextur(art: 'buche' | 'fichte' | 'weisstanne'): THREE.Texture {
+  const pfad = art === 'fichte' ? '/material/wald-fichtentrieb.webp' : ARTEN_FEIN[art === 'weisstanne' ? 'nadel' : 'laub'].textur;
+  // Farb- und Schattenpass verwerfen Alpha < .30, die gezeichnete Fläche bleibt auch in den Mips erhalten.
+  return textur(pfad, [1, 1], [4, 4], .30);
+}
+
+function baueKartenMaterial(art: ArtWerte, vorausrechnen: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
-    map: PINSEL_AN ? pinselTextur() : textur(art.textur, art.kacheln), alphaTest: KARTEN_SCHWELLE, side: THREE.DoubleSide,
+    map: PINSEL_AN ? pinselTextur() : textur(art.textur, art.kacheln, art.atlas), alphaTest: KARTEN_SCHWELLE, side: THREE.DoubleSide,
     ...(PINSEL_AN && art.grundfarbe ? { color: art.grundfarbe } : {}),
     // D282: Blätter matt — mit Hüllnormale glänzte jede Karte am Kronenrand im flachen Winkel weiss (Fresnel).
     roughness: LAUB_FEIN ? 0.95 : 0.75, metalness: 0,
@@ -186,6 +227,13 @@ function baueKartenMaterial(art: ArtWerte): THREE.MeshStandardMaterial {
       // Hüllnormale, schon in den Kartenraum zurückgedreht (CPU), damit `instanceMatrix` sie wieder
       // auf die Hülle bringt.
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = aHuelle;\n#ifdef USE_TANGENT\n  vec3 objectTangent = vec3(1.0, 0.0, 0.0);\n#endif');
+
+    if (vorausrechnen) {
+      // Nur die Beleuchtungsnormale vorberechnen. Die GPU-Projektion bleibt
+      // identisch, einschließlich der Rundung an subpixelgroßen Blattkanten.
+      shader.vertexShader = shader.vertexShader.replace('#include <defaultnormal_vertex>',
+        'vec3 transformedNormal = normalMatrix * objectNormal;');
+    }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uDurchlass;')
       // Beide Kartenseiten schattieren wie die Hülle: three dreht die Normale der Rückseite um.
@@ -207,7 +255,7 @@ function baueKartenMaterial(art: ArtWerte): THREE.MeshStandardMaterial {
   }
 #endif${LAUB_FEIN ? '\n  reflectedLight.directSpecular *= 0.15;\n  reflectedLight.indirectSpecular *= 0.15;' : ''}`);
   };
-  m.customProgramCacheKey = () => 'brachland-laubkarten-v1' + (PINSEL_AN ? '-pinsel' : '') + (LAUB_FEIN ? '-fein' + (art.atlas ?? []).join('x') : '');
+  m.customProgramCacheKey = () => 'brachland-laubkarten-v1' + (vorausrechnen ? '-feldnormale' : '') + (PINSEL_AN ? '-pinsel' : '') + (LAUB_FEIN ? '-fein' + (art.atlas ?? []).join('x') : '');
   return m;
 }
 
@@ -236,6 +284,7 @@ export function baueLaubkarten(
    * zehntausender Karten. Dichte, Kartengrösse und Versatz rechnen in Metern.
    */
   skala = 1,
+  vorausrechnen = KRONENFARBE,
 ): Laubkarten {
   const art = (PINSEL_AN ? ARTEN_PINSEL : LAUB_FEIN ? ARTEN_FEIN : ARTEN)[artName];
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
@@ -334,10 +383,31 @@ export function baueLaubkarten(
     const l = eimer.get(k);
     if (l) l.push(i); else eimer.set(k, [i]);
   }
-  const material = baueKartenMaterial(art);
+  const material = baueKartenMaterial(art, vorausrechnen);
+  const gegenmaterial = KRONENVERGLEICH ? baueKartenMaterial(art, !vorausrechnen) : undefined;
+  const maske = material.map && schattenmasken.get(material.map);
+  const tiefe = maske ? new THREE.MeshDepthMaterial() : undefined;
+  if (tiefe) {
+    tiefe.onBeforeCompile = shader => {
+      shader.uniforms.uKronenAlpha = { value: maske };
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <map_pars_fragment>', 'uniform highp sampler2D uKronenAlpha;')
+        .replace('#include <map_fragment>', 'diffuseColor.a *= texture2D(uKronenAlpha, vMapUv).r;');
+    };
+    tiefe.customProgramCacheKey = () => 'brachland-kronenalpha-r8';
+  }
   const gruppe = new THREE.Group();
   gruppe.name = `Laubkarten:${artName}`;
   const geometrien: THREE.BufferGeometry[] = [];
+  const gewechselt = gegenmaterial ? new Map<THREE.InstancedMesh, [THREE.BufferGeometry, THREE.BufferGeometry]>() : undefined;
+  if (gewechselt && gegenmaterial) {
+    gruppe.userData.setzeKronenfarbe = (an: boolean) => {
+      for (const [feld, [basis, gegenprobe]] of gewechselt) {
+        feld.geometry = an === vorausrechnen ? basis : gegenprobe;
+        feld.material = an === vorausrechnen ? material : gegenmaterial;
+      }
+    };
+  }
   const mitteW = new THREE.Vector3();
   // Die vier Kartenecken liegen auf z = 0. Die Einheitsachse der Instanzmatrix
   // senkrecht zur Karte bläht Threes Standard-Hüllkugel bei quantisierten
@@ -347,6 +417,10 @@ export function baueLaubkarten(
   let letzteKamera: THREE.Camera | undefined;
   function imBild(kamera: THREE.Camera, box: THREE.Box3, welt: THREE.Matrix4): boolean {
     if (kamera instanceof THREE.ArrayCamera) return true;
+    // Nur die Wasserpixel lesen diesen Teil der Spiegelaufnahme. Die normale
+    // LOD-Auswahl und das Wiederherstellen der Instanzzahl laufen weiterhin.
+    const spiegel = kamera.userData.laubSpiegelsicht;
+    if (spiegel instanceof THREE.Frustum) return spiegel.intersectsBox(weltbox.copy(box).applyMatrix4(welt));
     if (letzteKamera !== kamera || !projektion.equals(kamera.projectionMatrix) || !blick.equals(kamera.matrixWorldInverse)) {
       letzteKamera = kamera;
       projektion.copy(kamera.projectionMatrix);
@@ -359,6 +433,7 @@ export function baueLaubkarten(
     const geo = KARTE.clone();
     const box = new THREE.Box3();
     const h = new Float32Array(liste.length * 3);
+    const feldnormalen = gegenmaterial ? new Float32Array(h.length) : h;
     const kl = new Float32Array(liste.length);
     const feld = new THREE.InstancedMesh(geo, material, liste.length);
     liste.forEach((i, j) => {
@@ -371,13 +446,31 @@ export function baueLaubkarten(
       box.expandByPoint(p.setFromMatrixPosition(m).add(s));
       farbe.fromArray(farben, i * 3); feld.setColorAt(j, farbe);
       h[j * 3] = huelle[i * 3]; h[j * 3 + 1] = huelle[i * 3 + 1]; h[j * 3 + 2] = huelle[i * 3 + 2];
+      if (vorausrechnen || gegenmaterial) {
+        // Dieselbe inverse Skalierung wie three/defaultnormal_vertex, mit den
+        // bereits auf Float32 gerundeten Upload-Matrizen und Kartennormalen.
+        const x = h[j * 3] / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]);
+        const y = h[j * 3 + 1] / (e[4] * e[4] + e[5] * e[5] + e[6] * e[6]);
+        const z = h[j * 3 + 2] / (e[8] * e[8] + e[9] * e[9] + e[10] * e[10]);
+        feldnormalen[j * 3] = e[0] * x + e[4] * y + e[8] * z;
+        feldnormalen[j * 3 + 1] = e[1] * x + e[5] * y + e[9] * z;
+        feldnormalen[j * 3 + 2] = e[2] * x + e[6] * y + e[10] * z;
+      }
       kl[j] = kachel[i];
     });
     if (art.atlas) geo.setAttribute('aKachel', new THREE.InstancedBufferAttribute(kl, 1));
     // Eigene Geometrie je Netz: `aHuelle` ist je Instanz verschieden.
-    geo.setAttribute('aHuelle', new THREE.InstancedBufferAttribute(h, 3));
+    geo.setAttribute('aHuelle', new THREE.InstancedBufferAttribute(vorausrechnen ? feldnormalen : h, 3));
+    if (gewechselt) {
+      const gegenprobe = KARTE.clone();
+      if (art.atlas) gegenprobe.setAttribute('aKachel', geo.getAttribute('aKachel'));
+      gegenprobe.setAttribute('aHuelle', new THREE.InstancedBufferAttribute(vorausrechnen ? h : feldnormalen, 3));
+      gewechselt.set(feld, [geo, gegenprobe]);
+      geometrien.push(gegenprobe);
+    }
     feld.instanceMatrix.needsUpdate = true;
     if (feld.instanceColor) feld.instanceColor.needsUpdate = true;
+    feld.customDepthMaterial = tiefe;
     feld.castShadow = true;
     feld.receiveShadow = true;
     feld.computeBoundingSphere();
@@ -405,7 +498,7 @@ export function baueLaubkarten(
   }
   return {
     mesh: gruppe, anzahl, flaeche,
-    dispose: () => { geometrien.forEach(g => g.dispose()); material.dispose(); },
+    dispose: () => { geometrien.forEach(g => g.dispose()); tiefe?.dispose(); gegenmaterial?.dispose(); material.dispose(); },
   };
 }
 

@@ -13,10 +13,17 @@
  *
  * Gemessen ab `performance.timeOrigin` (Beginn der Navigation), in Sekunden.
  */
-import { ORTSPARAMETER } from '../spiel/zielort.js';
+import { ORTSPARAMETER, ZIELORT } from '../spiel/zielort.js';
+import { STREU_AN, WELTLOOK_AN, WELTMOBILIAR_AN } from '../world/echt.js';
 
+export const WELTMATERIAL_VORLAUF_AN = WELTLOOK_AN && ORTSPARAMETER.get('ortsvorlauf') !== '0';
 export const ORTSVORLAUF_AN = ORTSPARAMETER.get('ortstakt') === '1' && ORTSPARAMETER.get('ortsvorlauf') !== '0';
-const fertig: Record<'terrain' | 'baender' | 'ortsvorlauf', number | null> = { terrain: null, baender: null, ortsvorlauf: null };
+export const HOF_FICHTENVORLAUF_AN = ORTSVORLAUF_AN && ZIELORT?.id === 'milbinger';
+/** D526: Erstaufnahme der Materialprogramme in der Rückansicht. */
+export const WEHR_PROGRAMMVORLAUF_AN = ZIELORT?.id === 'stauwehr' && ORTSPARAMETER.get('shaderwarm') !== '0';
+export const PROGRAMMVORLAUF_AN = ORTSVORLAUF_AN || WEHR_PROGRAMMVORLAUF_AN;
+export const WEHR_RINDENVORLAUF_AN = ZIELORT?.id === 'stauwehr' && ORTSPARAMETER.get('rindenvorlauf') !== '0';
+const fertig: Record<'terrain' | 'baender' | 'ortsvorlauf' | 'hoffichte' | 'wehrrinde' | 'weltholz' | 'weltstreu' | 'weltmobiliar', number | null> = { terrain: null, baender: null, ortsvorlauf: null, hoffichte: null, wehrrinde: null, weltholz: null, weltstreu: null, weltmobiliar: null };
 
 /** Ein Teil der Szene ist zum ersten Mal vollständig gebaut. Spätere Meldungen ändern nichts. */
 export function meldeFertig(teil: keyof typeof fertig): void {
@@ -30,7 +37,11 @@ export function gelaendeGeladen(): boolean {
 
 /** Sekunden bis zum vollständigen Aufbau einschließlich des örtlichen Materialvorlaufs. */
 export function ladezeit(): number | null {
-  const { terrain, baender, ortsvorlauf } = fertig;
-  if (terrain === null || baender === null || (ORTSVORLAUF_AN && ortsvorlauf === null)) return null;
-  return Math.max(terrain, baender, ortsvorlauf ?? 0) / 1000;
+  const { terrain, baender, ortsvorlauf, hoffichte, wehrrinde, weltholz, weltstreu, weltmobiliar } = fertig;
+  if (terrain === null || baender === null) return null;
+  if (HOF_FICHTENVORLAUF_AN && hoffichte === null) return null;
+  if (WELTMATERIAL_VORLAUF_AN && (weltholz === null || (STREU_AN && weltstreu === null)
+    || (WELTMOBILIAR_AN && weltmobiliar === null))) return null;
+  if ((PROGRAMMVORLAUF_AN && ortsvorlauf === null) || (WEHR_RINDENVORLAUF_AN && wehrrinde === null)) return null;
+  return Math.max(terrain, baender, ortsvorlauf ?? 0, hoffichte ?? 0, wehrrinde ?? 0, weltholz ?? 0, weltstreu ?? 0, weltmobiliar ?? 0) / 1000;
 }

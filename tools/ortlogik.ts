@@ -46,12 +46,12 @@ export const Akte = z.object({
     /** Das fertige Bild (mit Stil), relativ zum Repo. */
     bild: z.string().min(1),
     /** Gespeicherte Blender-Szene des Zielbilds (lokal am M1, nicht im Repo) und der Terrain-Ordner des Renders. */
-    blend: z.string().min(1),
+    blend: z.string().min(1).optional(),
     terrain: z.string().min(1),
     hinweis: z.string().optional(),
   }),
   kameras: z.array(z.object({
-    name: z.string().regex(/^[a-z0-9]+$/),
+    name: z.string().regex(/^[a-z0-9]+$/), bildstart: Punkt3.optional(),
     /** Standort und Blickpunkt in Blender-Metern (X, Y, Z über der Terrasse), Brennweite auf `sensor` mm Breite. */
     ort: Punkt3, blick: Punkt3, brennweite: z.number().positive(), sensor: z.number().positive().default(36),
   })).min(1),
@@ -68,13 +68,15 @@ export const Akte = z.object({
     /** Schalter für das Messbild ohne die übertragene Szene (vorher) und mit ihr (nachher), ohne führendes `&`. */
     schalterVorher: z.array(z.string()),
     schalterNachher: z.array(z.string()),
+    bildschalter: z.array(z.string()).optional(),
+    messstimmungNurKamera: z.boolean().optional(),
     /** Ordner unter `public/`, in den die Szene exportiert wird. */
     ordner: z.string().min(1),
   }),
   bauteile: z.array(z.object({
     id: z.string().min(1), art: z.enum(['wand', 'fels', 'boden', 'wasser', 'pflanzen', 'kronen', 'streu', 'himmel', 'ferne']),
     /** Womit das Bauteil ins Spiel kommt; `hand` heisst: kein Werkzeug, Eskalation. */
-    weg: z.enum(['szenenexport', 'bodenexport', 'pflanzenexport', 'bergrueckenexport', 'bueschelexport', 'engine', 'hand']),
+    weg: z.enum(['szenenexport', 'bodenexport', 'pflanzenexport', 'bergrueckenexport', 'bueschelexport', 'spielbestand', 'engine', 'hand']),
     datei: z.string().optional(), hinweis: z.string().optional(),
   })).min(1),
   quellen: z.array(z.object({ name: z.string().min(1), lizenz: z.string().min(1), imSpiel: z.boolean() })).min(1),
@@ -85,7 +87,8 @@ export const Akte = z.object({
   }),
   /** Was bisher gemessen wurde (Ledger-Nummer, Stand, Werte) — Beleg, nicht Eingabe. */
   protokoll: z.array(z.object({ ledger: z.string(), stand: z.string(), werte: Werte.partial(), bildrate: z.number().optional() })).default([]),
-});
+}).refine(a => a.zielbild.blend || a.bauteile.every(b => ['engine', 'spielbestand', 'hand'].includes(b.weg)),
+  { message: 'Blender-Exporte benötigen den Pfad zur gespeicherten Szene.', path: ['zielbild', 'blend'] });
 export type Akte = z.infer<typeof Akte>;
 export type Kamera = Akte['kameras'][number];
 
@@ -114,8 +117,8 @@ export function adresse(a: Akte, k: Kamera, abstand = 3): Adresse {
   const grad = Math.atan2(-dx / l, -dz / l) * 180 / Math.PI;
   const kamera = [...o, ...t].map(n => kurz(n, a.laufzeit?.kamerastellen ?? 2)).join(',');
   const fov = kurz(bildwinkel(k.brennweite, k.sensor));
-  const absetzen = [kurz(o[0] - dx / l * abstand, 1), kurz(o[2] - dz / l * abstand, 1), kurz(grad, 0)].join(',');
-  return { kamera, fov, absetzen, zusatz: schalter => `&stimmung=${a.spiel.stimmung}${schalter.map(s => '&' + s).join('')}&kamera=${kamera}&fov=${fov}` };
+  const absetzen = (k.bildstart ?? a.laufzeit?.bildstart)?.join(',') ?? [kurz(o[0] - dx / l * abstand, 1), kurz(o[2] - dz / l * abstand, 1), kurz(grad, 0)].join(',');
+  return { kamera, fov, absetzen, zusatz: schalter => `&stimmung=${a.spiel.stimmung}${[...(a.spiel.bildschalter ?? []), ...schalter].map(s => '&' + s).join('')}&kamera=${kamera}&fov=${fov}` };
 }
 
 /** Liest `sonnenstand: [x, y, z]` der Stimmung `name` aus dem Quelltext von `src/world/stimmung.ts`; null, wenn nicht da. */
@@ -257,8 +260,6 @@ export interface Schritt {
   befehle: string[]; ausgabe: string; abnahme: string; beiVerfehlen: string[];
 }
 
-const BLENDER = '$BLENDER';   // am M1: /Applications/Blender.app/Contents/MacOS/Blender, Cloud: /opt/blender/blender-5.3.0-linux-x64/blender
-
 /** Die Schrittfolge für einen Ort mit ausgefüllten Befehlen. `d` ist die Ledger-Nummer der Runde (Bildordner). */
 export function schritte(a: Akte, d = 'Dxxx', kamera?: string): Schritt[] {
   const k = a.kameras.find(x => x.name === kamera) ?? a.kameras[0];
@@ -267,16 +268,14 @@ export function schritte(a: Akte, d = 'Dxxx', kamera?: string): Schritt[] {
   const aus = `.cache/bilder/${d}`;
   const ziel = `public/${a.spiel.ordner}`;
   const hat = (weg: string) => a.bauteile.some(b => b.weg === weg);
-  const export_: string[] = [];
-  if (hat('szenenexport')) export_.push(`SZENE_ZIEL=1 SZENE_TERRAIN=${a.zielbild.terrain}/terrain.json ${BLENDER} --background ${a.zielbild.blend} --python tools/szenenexport.py -- ${ziel} ${a.id} 1024`);   // Mauern werden doppelt so gross gebacken: 2048 (D448)
-  if (hat('bodenexport')) export_.push(`SZENE_TERRAIN=${a.zielbild.terrain}/terrain.json ${BLENDER} --background ${a.zielbild.blend} --python tools/bodenexport.py -- ${ziel} ${a.id}`);
-  if (hat('pflanzenexport')) export_.push(`${BLENDER} --background ${a.zielbild.blend} --python tools/pflanzenexport.py -- ${ziel} ${a.id}`);
-  if (hat('bergrueckenexport')) export_.push(`tools/ortkette.sh ${a.zielbild.blend} ${a.id} ${a.zielbild.terrain}/terrain.json bergruecken`);
-  if (hat('bueschelexport')) export_.push(`tools/ortkette.sh ${a.zielbild.blend} ${a.id} ${a.zielbild.terrain}/terrain.json bueschel`);
-  if (hat('szenenexport')) export_.push(`npx tsx tools/bautenpack.ts --kante 2048 ${ziel}/${a.id}-bauten.glb`);
-  if (hat('bodenexport')) export_.push(`npx tsx tools/bautenpack.ts --kante 2048 ${ziel}/${a.id}-boden.glb`);
-  if (hat('pflanzenexport')) export_.push(`npx tsx tools/bautenpack.ts --kante 1024 --instanz ${ziel}/${a.id}-pflanzen.glb`);
-  if (hat('pflanzenexport') && a.id === 'felsmulde') export_.push(`tools/ortkette.sh ${a.zielbild.blend} ${a.id} ${a.zielbild.terrain}/terrain.json uferfelder`);
+  const teile = [
+    ['szenenexport', 'bauten'], ['bodenexport', 'boden'], ['pflanzenexport', 'pflanzen'],
+    ['bergrueckenexport', 'bergruecken'], ['bueschelexport', 'bueschel'],
+  ].filter(([weg]) => hat(weg)).map(([, teil]) => teil);
+  if (a.bauteile.some(b => b.datei === a.id + '-bauten.glb' && b.weg === 'szenenexport')) teile.push('schatten');
+  const export_ = teile.length ? [
+    `tools/ortkette.sh ${a.zielbild.blend} ${a.id} ${a.zielbild.terrain}/terrain.json pruefen,${teile.join(',')} ${ziel}`,
+  ] : [];
   const messbild = (stand: 'vorher' | 'nachher', schalter: readonly string[]) =>
     `node tools/mess/messbild.mjs ${aus}/${stand} "${adr.absetzen}" "${adr.zusatz(schalter)}" 1920x1080`;
   return [
@@ -302,16 +301,22 @@ export function schritte(a: Akte, d = 'Dxxx', kamera?: string): Schritt[] {
       ausgabe: 'Rückmeldung nach Vorlage (Abschnitt 6 des Verfahrens)',
       abnahme: 'Kein Messwert, den das günstige Modell selbst einstellt: Sonnenfarbe, Fülllicht, Belichtung, Nebel und Kronen sind Art-Direction-Werte (D446).',
       beiVerfehlen: ['Nicht nachstellen. Tabelle und Hebel melden, mit Schritt 6 weitermachen.'] },
-    { nr: 6, titel: 'Szene des Zielbilds exportieren', zweck: 'Wand, Fels, Boden, Wasser und Pflanzen kommen aus der Blender-Szene selbst, nicht als Nachbau.', wo: 'm1', wer: 'guenstig',
+    export_.length ? { nr: 6, titel: 'Szene des Zielbilds exportieren', zweck: 'Wand, Fels, Boden, Wasser und Pflanzen kommen aus der Blender-Szene selbst, nicht als Nachbau.', wo: 'm1', wer: 'guenstig',
       befehle: [...export_, `${ort} budget`],
       ausgabe: `GLB-Dateien \`${ziel}/${a.id}-*.glb\` und \`${ziel}/register.json\` mit dem Eintrag \`${a.id}\``,
       abnahme: `\`BUDGET BESTANDEN\`: alle erwarteten Dateien da, zusammen ≤ ${a.abnahme.budget.dateienMB} MB.`,
-      beiVerfehlen: ['Exit 137 (Speicher) oder Abbruch: prüfen, dass kein zweiter Blender läuft; denselben Befehl einmal wiederholen.', `Zu gross: \`szenenexport.py\` mit \`SZENE_NIEDRIG=0.12\` und \`pflanzenexport.py\` mit \`PFLANZE_MAX=600\` neu laufen lassen, neu packen. Danach stoppen und melden.`] },
+      beiVerfehlen: ['Exit 137 (Speicher) oder Abbruch: prüfen, dass kein zweiter Blender läuft; denselben Befehl einmal wiederholen.', `Zu gross: \`szenenexport.py\` mit \`SZENE_NIEDRIG=0.12\` und \`pflanzenexport.py\` mit \`PFLANZE_MAX=600\` neu laufen lassen, neu packen. Danach stoppen und melden.`] } : {
+      nr: 6, titel: 'Vorhandene Spieldateien prüfen', zweck: 'Die bereits übertragenen Modelle und ihre Hilfsdaten auf Vollständigkeit und Größe prüfen.',
+      wo: 'cloud', wer: 'guenstig', befehle: [`${ort} budget`],
+      ausgabe: 'Dateinamen und Gesamtgröße der exklusiven Dateien des Orts.',
+      abnahme: `BUDGET BESTANDEN: vollständiger Bestand innerhalb von ${a.abnahme.budget.dateienMB} MB.`,
+      beiVerfehlen: ['Fehlende Datei mit dem Eintrag der Ortsakte und der Modellquelle abgleichen.', 'Bei Überschreitung die Größen je Datei melden.'],
+    },
     { nr: 7, titel: 'Messbild nachher und Abnahme', zweck: 'Prüfen, ob das Spielbild mit der übertragenen Szene innerhalb der Toleranz am Zielbild liegt.', wo: 'm1', wer: 'guenstig',
       befehle: ['npx vite build   # Vorschau-Server neu starten', messbild('nachher', a.spiel.schalterNachher), `${ort} abnahme ${aus}/nachher/spiel-standbild.png`],
       ausgabe: `\`${aus}/nachher/spiel-standbild.png\`, \`spiel-bewegung.webm\`, Abnahmetabelle`,
       abnahme: '`ABNAHME: BESTANDEN` — jede der sieben Grössen innerhalb der Toleranz der Akte, kein Magenta, Bild nicht schwarz.',
-      beiVerfehlen: ['Magenta oder gleiche Dreieckszahl wie vorher: Die Szene ist nicht geladen — Dateien, Register und Schalter prüfen, Messbild einmal wiederholen.', 'Grössen ausserhalb der Toleranz: nicht an Licht, Material oder Belichtung drehen. Tabelle mit Hebeln melden (Eskalation), mit Schritt 8 weitermachen.'] },
+      beiVerfehlen: ['Bei Magenta oder fehlenden Modellen Dateien, Register und Schalter prüfen und das Messbild wiederholen.', 'Grössen ausserhalb der Toleranz: nicht an Licht, Material oder Belichtung drehen. Tabelle mit Hebeln melden (Eskalation), mit Schritt 8 weitermachen.'] },
     { nr: 8, titel: 'Bildrate', zweck: 'Prüfen, dass der Ort am M1 die Zielbildrate hält, und bei Verfehlen den Engpass benennen.', wo: 'm1', wer: 'guenstig',
       befehle: [`MESS_FORMAT=${a.abnahme.bildrate.format} MESS_DPR=${a.abnahme.bildrate.dpr} node tools/mess/bildrate.mjs "absetzen=${adr.absetzen}${adr.zusatz(a.spiel.schalterNachher)}" ${ratenVarianten().map(v => `"${v}"`).join(' ')} | tee ${aus}/bildrate.txt`,
         `MESS_FORMAT=${a.abnahme.bildrate.format.split('x').map(n => Math.round(Number(n) / 2)).join('x')} MESS_DPR=${a.abnahme.bildrate.dpr} node tools/mess/bildrate.mjs "absetzen=${adr.absetzen}${adr.zusatz(a.spiel.schalterNachher)}" "halb=" | tee -a ${aus}/bildrate.txt`,

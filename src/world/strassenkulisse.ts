@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
-import { nachMetern, REGIONEN } from '../data/inhalte.js';
+import { nachMetern, ORTE, REGIONEN } from '../data/inhalte.js';
 import type { Strassenalterung, Strassenkulisse } from '../data/schema.js';
+import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import { baueStrassenbewuchs } from './strassenbewuchs.js';
 import { baueQuerschnittMaterial } from './bandmaterial.js';
 import { baueStrassenmobiliar } from './strassenmobiliar.js';
 import type { Strassenmobiliar } from './strassenmobiliar.js';
 import { hoeheAufFlaeche, LOD_STUFEN } from './lod.js';
 import type { HoehenFeld } from './lod.js';
-import { imPolygon } from './osm.js';
+import { fahrbahnbreite, imPolygon } from './osm.js';
 import type { Weltdaten } from './osm.js';
 import {
   MILBINGERBELAG_AN, MILBINGERDETAIL_AN, MILBINGERFINALE_AN, MILBINGEROBEN_AN, MILBINGERMASSE_AN, MILBINGERRAND_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN,
-  WESTANSCHLUSS_AN, WOHNWEGQUERSCHNITT_AN,
+  KOLLAPS_AN, WESTANSCHLUSS_AN, WOHNWEGQUERSCHNITT_AN, WELTMOBILIAR_AN,
 } from './echt.js';
 import { baueStrassenquerschnitt, querschnittGrenzen } from './strassenquerschnitt.js';
 
@@ -32,15 +33,22 @@ function zumWeg([x, z]: Ort, punkte: readonly Ort[]): Ort {
   return [dx, dz];
 }
 
-export function baueStrassenkulissen(welt: Weltdaten, feld: HoehenFeld, abschnitte: readonly Strassenkulisse[]) {
+export function baueStrassenkulissen(
+  welt: Weltdaten, feld: HoehenFeld, abschnitte: readonly Strassenkulisse[], wuchs?: Strassenwuchsfeld,
+) {
   const zuWelt = (ort: Ort): Ort => nachMetern(ort, welt.bbox);
+  const region = WESTANSCHLUSS_AN || KOLLAPS_AN
+    ? [...REGIONEN.values()].find(r => r.bbox.every((wert, i) => wert === welt.bbox[i])) : undefined;
+  const bewohnt = KOLLAPS_AN && region ? [...ORTE.values()]
+    .filter(o => o.region === region.id && (o.art === 'bewohner' || o.art === 'zuflucht'))
+    .map(o => zuWelt(o.ort)) : [];
   const wegNachId = new Map(welt.wege.flatMap(weg => weg.quelle ? [[weg.quelle.osmId, weg] as const] : []));
   const boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
   const bodenraster = MILBINGERMASSE_AN ? {
     ursprung: [-feld.breiteMeter / 2, -feld.tiefeMeter / 2] as const, schritt: LOD_STUFEN[0].schritt,
   } : undefined;
   const wohnwegZugaenge = WESTANSCHLUSS_AN
-    ? [...REGIONEN.values()].find(r => r.bbox.every((wert, i) => wert === welt.bbox[i]))?.hausnutzung
+    ? region?.hausnutzung
       ?.filter(nutzung => nutzung.zustand === 'instandgesetzt').map(nutzung => zuWelt(nutzung.strasse))
     : undefined;
   const grundrisse = welt.gebaeude.map(g => {
@@ -48,6 +56,7 @@ export function baueStrassenkulissen(welt: Weltdaten, feld: HoehenFeld, abschnit
     const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
     return { ring, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
   });
+  const hofzufahrtAktiv = ORTSPARAMETER.get('hofzufahrt') === '1';
   return abschnitte.map(abschnitt => {
     const querschnitte: { geometrie: THREE.BufferGeometry; verwittert: boolean; alterung?: Strassenalterung }[] = [];
     const wege = abschnitt.wege.flatMap(({ osmWeg, verfall, profil, wohnwegrand, querschnitt }) => {
@@ -60,17 +69,21 @@ export function baueStrassenkulissen(welt: Weltdaten, feld: HoehenFeld, abschnit
       const schotterspuren = MILBINGEROBEN_AN && !!verwitterung;
       const randverfall = MILBINGERRAND_AN && !!verwitterung;
       const alt = MILBINGERFINALE_AN && randverfall ? vermessen?.alterung : undefined;
-      const hofzufahrt = !!alt && ORTSPARAMETER.get('hofzufahrt') === '1';
+      const hofzufahrt = !!alt && hofzufahrtAktiv;
       // Die fünf früher gestalteten Baustellenstreifen haben keinen Luftbildbeleg.
       const alterung = hofzufahrt && alt ? { ...alt, farbreste: [] } : alt;
-      if (vermessen) querschnitte.push({
-        geometrie: baueStrassenquerschnitt(punkte, boden, vermessen, weg.breite, verwitterung, schotterspuren, bodenraster, randverfall, !!alterung, hofzufahrt),
-        verwittert: !!verwitterung,
-        alterung,
-      });
+      if (vermessen) {
+        const geometrie = baueStrassenquerschnitt(punkte, boden, vermessen, fahrbahnbreite(weg), verwitterung, schotterspuren, bodenraster, randverfall, !!alterung, hofzufahrt);
+        if (wuchs && verwitterung && KOLLAPS_AN) {
+          const ort = geometrie.getAttribute('position');
+          const aufgabe = Float32Array.from({ length: ort.count }, (_, i) => wuchs.aufgabeFuer(osmWeg, ort.getX(i), ort.getZ(i)));
+          geometrie.setAttribute('aufgabe', new THREE.BufferAttribute(aufgabe, 1));
+        }
+        querschnitte.push({ geometrie, verwittert: !!verwitterung, alterung });
+      }
       return [{
         punkte,
-        breite: (STRASSENPROFIL_AN ? profil?.breite : undefined) ?? weg.breite,
+        breite: (STRASSENPROFIL_AN ? profil?.breite : undefined) ?? fahrbahnbreite(weg),
         versatz: STRASSENPROFIL_AN ? profil?.versatz : undefined,
         saat: osmWeg, verfall,
         wohnwegrand: WESTANSCHLUSS_AN && wohnwegrand,
@@ -97,7 +110,7 @@ export function baueStrassenkulissen(welt: Weltdaten, feld: HoehenFeld, abschnit
       }
       const winkel = THREE.MathUtils.degToRad(eintrag.richtung);
       const profil = STRASSENPROFIL_AN ? abschnitt.wege.find(w => w.osmWeg === eintrag.osmWeg)?.profil : undefined;
-      const rand = eintrag.achsenpunkt ? (profil?.breite ?? weg.breite) / 2 + (profil?.versatz ?? 0) + .65 : 0;
+      const rand = eintrag.achsenpunkt ? (profil?.breite ?? fahrbahnbreite(weg)) / 2 + (profil?.versatz ?? 0) + .65 : 0;
       return [{
         art: 'ortstafel', x: x - Math.cos(winkel) * rand, z: z - Math.sin(winkel) * rand,
         richtung: eintrag.richtung, text: eintrag.text, verfall: eintrag.verfall,
@@ -124,20 +137,26 @@ export function baueStrassenkulissen(welt: Weltdaten, feld: HoehenFeld, abschnit
       feld.wasserTiefe(x, z) < .04 && !lokal.some(g =>
         x >= g.minX && x <= g.maxX && z >= g.minZ && z <= g.maxZ && imPolygon([x, z], g.ring));
     const bewuchs = baueStrassenbewuchs(wege, boden, frei);
-    const mobiliar = baueStrassenmobiliar(objekte, boden);
+    const strassenRelikte = KOLLAPS_AN ? objekte.map(o => ({
+      ...o, gepflegt: bewohnt.some(([x, z]) => (x - o.x) ** 2 + (z - o.z) ** 2 < 55 ** 2),
+    })) : objekte;
+    const mobiliar = baueStrassenmobiliar(strassenRelikte, boden, WELTMOBILIAR_AN, KOLLAPS_AN);
     gruppe.add(bewuchs.gruppe, mobiliar.gruppe);
     const materialien = new Map<Strassenalterung | undefined | null, THREE.MeshStandardMaterial>();
     for (const { geometrie, verwittert, alterung } of querschnitte) {
       const schluessel = verwittert ? alterung : null;
       let material = materialien.get(schluessel);
       if (!material) {
-        material = verwittert ? baueQuerschnittMaterial(MILBINGEROBEN_AN, MILBINGERDETAIL_AN, MILBINGERRAND_AN, alterung)
+        material = verwittert ? baueQuerschnittMaterial(MILBINGEROBEN_AN, MILBINGERDETAIL_AN, MILBINGERRAND_AN, alterung, hofzufahrtAktiv, !!wuchs && KOLLAPS_AN)
           : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
         materialien.set(schluessel, material);
       }
       const mesh = new THREE.Mesh(geometrie, material);
       mesh.name = 'Vermessener Straßenkörper';
       mesh.receiveShadow = true;
+      // Saumpixel mischen sich mit der Wiese. Ihr Farbwert muss bereits im
+      // Ziel stehen; spätere transparente Objekte brauchen die Tiefe der Straße.
+      if (alterung) mesh.renderOrder = 1;
       gruppe.add(mesh);
     }
     gruppe.userData.strassen = { wege: wege.length, objekte: objekte.length, querschnitte: querschnitte.length };

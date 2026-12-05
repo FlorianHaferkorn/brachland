@@ -1,7 +1,10 @@
 """
 BRACHLAND — Baumbau (ADR-0006, Stufe 3, D155, D364, D367): die Blender-Baeume als Prop-Dateien.
 
-    blender --background --python tools/baumbau.py -- public/props [varianten] [public/material]
+    blender --background --python tools/baumbau.py -- public/props [varianten] [public/material] [baumform ...]
+
+Ohne Auswahl baut der Lauf alle Alters- und Standortformen in familien. Bei der Auswahl bleiben die
+anderen Formen im vorhandenen Register erhalten.
 
 Je Art und Variante entsteht **ein Netz je Stufe**: Stamm, Wurzelanlauf, Aeste und Blattmassen
 zusammengefuegt, Laubfarbe als Vertexfarbe gebacken, in `COLOR_0.a` die Laubmaske (1 = Blatt,
@@ -171,14 +174,15 @@ def wurzel(bm, start, richtung, laenge, breite, kamm, flach, tauchen, rnd, segme
         vorher = ring
 
 
-def baue_stamm(name, art, hoehe, rnd, mat):
+def baue_stamm(name, art, hoehe, rnd, mat, schlank=False):
     """Hauptstamm mit Anlauf und Wurzeln, bei der Buche ggf. Zwiesel. Gibt die Achsen zurueck (Aeste haengen daran)."""
     w = WUCHS[art]
     bm = bmesh.new()
     achse = Achse(rnd, w, hoehe)
     r0 = (0.08 + hoehe * 0.0065) if art == 'buche' else (0.05 + hoehe * 0.0075)
-    spitze = hoehe * (0.80 if art == 'buche' else 0.97)
-    radius = lambda h: r0 * (1.0 - 0.82 * max(0.0, h) / hoehe) + 0.03
+    if schlank: r0 = hoehe * .011
+    spitze = hoehe * (.92 if schlank or art == 'fichte' else .80)
+    radius = lambda h: r0 * (1.0 - 0.82 * max(0.0, h) / hoehe) + (.006 if schlank else .03)
     # Wuelste: je Wurzel ein Lappen im Querschnitt, nach oben abklingend; Drehwuchs dreht sie mit
     n_wurzeln = rnd.randint(*w['wurzeln'])
     lappen = []
@@ -203,7 +207,9 @@ def baue_stamm(name, art, hoehe, rnd, mat):
         rr = radius(0.0) * 0.85
         start = Vector((m0.x + math.cos(lt) * rr, m0.y + math.sin(lt) * rr, 0.0))
         laenge = rnd.uniform(*w['wurzel_laenge']) * (0.7 + 0.3 * staerke)
-        kamm = w['wurzel_start'] * staerke * rnd.uniform(0.8, 1.2)
+        wurzelmass = min(1., hoehe/26.) if schlank else 1.
+        laenge *= wurzelmass
+        kamm = w['wurzel_start'] * staerke * rnd.uniform(0.8, 1.2) * wurzelmass
         wurzel(bm, start, lt, laenge, r0 * w['wurzel_breite'] * (0.75 + 0.25 * staerke), kamm, w['wurzel_flach'], w['wurzel_tauchen'], rnd,
                wellig=w['wellig'], verjuengung=w['verjuengung'])
     achsen = [(achse, 0.0, spitze, radius)]
@@ -231,59 +237,158 @@ def auf_achse(achsen, h_welt):
     return achse.punkt(h), radius(h)
 
 
-def buche(name, hoehe, m_rinde, m_laub, saat):
-    """Buche nach `szenenbau.laubbaum2` (Krone unveraendert), aber Stamm/Anlauf/Zwiesel aus D364."""
-    rnd = random.Random(saat)
-    achsen = baue_stamm(name + '_Stamm', 'buche', hoehe, rnd, m_rinde)
-    krone = bmesh.new(); enden = []
-    for k in range(11):   # wie bisher (`aeste=11`, D155)
-        a_ = achsen[k % len(achsen)] if len(achsen) > 1 and rnd.random() < 0.55 else achsen[0]
-        achse, basis, oben, radius = a_
-        t = 0.48 + rnd.random() * 0.48
-        hw = max(basis + 0.5, t * hoehe)
-        p, r = auf_achse(a_, hw)
-        a = rnd.random() * 6.283; l = (1.5 + rnd.random() * 3.5) * (1.3 - t) + 0.8
-        mitte = p + Vector((math.cos(a) * l * 0.5, math.sin(a) * l * 0.5, l * 0.15))
-        ende = p + Vector((math.cos(a) * l, math.sin(a) * l, l * (0.25 + rnd.random() * 0.45)))
-        sb.stamm(name + '_Ast%d' % k, [p, mitte, ende], [r * 0.55, r * 0.3, 0.02], m_rinde, 3)
-        enden.append((ende, l))
-    for a_ in achsen:
-        enden.append((a_[0].punkt(a_[2]), 2.0))
-    for k, (e, l) in enumerate(enden):
-        for j in range(3):   # `je=3` wie bisher
-            s = (0.45 + rnd.random() * 0.65) * (0.7 + hoehe / 50)
-            sb.klumpen_bm(krone, (e.x + (rnd.random() - 0.5) * (1.2 + l * 0.5), e.y + (rnd.random() - 0.5) * (1.2 + l * 0.5), e.z - 0.4 + rnd.random() * 1.4),
-                          (s * 1.4, s, s * 0.5), saat * 31 + k * 9 + j, 0.7, 2)
-    sb.fertig(name + '_Krone', krone, (0, 0, 0), m_laub, True)
+def holztrieb(bm, punkte, dicke):
+    """Verjüngte Astachse; der letzte Ring endet als Holzspitze im Blatttrieb."""
+    vor = None
+    for i, punkt in enumerate(punkte):
+        achse = (punkte[min(i + 1, len(punkte)-1)] - punkte[max(i - 1, 0)]).normalized()
+        quer = achse.cross(Vector((0, 0, 1)))
+        if quer.length < .02: quer = achse.cross(Vector((1, 0, 0)))
+        quer.normalize()
+        hoch = achse.cross(quer).normalized()
+        r = dicke * (1.-.86 * i/(len(punkte)-1))
+        ring = [bm.verts.new(punkt + r*(quer*math.cos(j*math.tau/3) + hoch*math.sin(j*math.tau/3))) for j in range(3)]
+        if vor:
+            for j in range(3):
+                bm.faces.new([vor[j], vor[(j+1)%3], ring[(j+1)%3], ring[j]])
+        vor = ring
 
 
-def fichte(name, hoehe, m_rinde, m_nadel, saat):
-    """Fichte nach `szenenbau.fichte` (Astquirle unveraendert), Stamm und Wurzelteller aus D364, Quirle folgen der Achse."""
+def triebfaecher(bm, uv, start, ende, quer, breite, knick, feld, rnd):
+    """Ein gebogener, am Holz verankerter Trieb mit eigenem Deckungsbild. UV über die Biegung stetig."""
+    kante = quer.normalized() * breite
+    spiegel = rnd.random() < .5
+
+    def flaeche(punkte, anteil):
+        f = bm.faces.new([bm.verts.new(p) for p in punkte])
+        for loop,(u,v) in zip(f.loops,[(0,anteil[0]),(1,anteil[0]),(1,anteil[1]),(0,anteil[1])]):
+            if spiegel: u = 1-u
+            # 2,5 % Reserve um jede der 16 Bildkacheln lässt die Nachbarkachel auch bei Mipfilterung außen.
+            loop[uv].uv = ((feld%4 + .025+.95*u)/4, (feld//4+.025+.95*v)/4)
+
+    vor = ende-start
+    if max(vor.length,2*breite) > 2.15:
+        # Vergrößerte Fotos machten aus einer 1-m-Zweiggruppe 6 m breite Blattflächen.
+        # Zwei getrennte, aufgefächerte Endtriebe tragen jeweils das komplette Foto.
+        # Vier Dreiecke pro Gruppe wie vorher, je Trieb höchstens 1,70 m Länge und Breite.
+        for seite in (-1,1):
+            ansatz = start + vor*(.10 if seite < 0 else .31) + knick*.45
+            ziel = ende + kante*seite*.63 + knick*(-.28 if seite < 0 else .17)
+            richtung = ziel-ansatz
+            ziel = ansatz + richtung.normalized()*min(1.70,richtung.length)
+            halb = quer.normalized()*min(.85,breite*.69)
+            flaeche([ansatz-halb*.61,ansatz+halb*.61,ziel+halb,ziel-halb],(0.,1.))
+        return
+    mitten = (start, start.lerp(ende,.46) + knick, ende)
+    links = [.66,1.,.75]
+    reihen = [[bm.verts.new(p - kante * w), bm.verts.new(p + kante * w)] for p,w in zip(mitten,links)]
+    for k in range(2):
+        vs = [reihen[k][0], reihen[k][1], reihen[k+1][1], reihen[k+1][0]]
+        f = bm.faces.new(vs)
+        for loop,(u,v) in zip(f.loops,[(0,k*.5),(1,k*.5),(1,(k+1)*.5),(0,(k+1)*.5)]):
+            if spiegel: u = 1-u
+            loop[uv].uv = ((feld%4 + .025+.95*u)/4, (feld//4+.025+.95*v)/4)
+
+
+
+def baumkrone(name, hoehe, m_rinde, m_blatt, saat, art, stadium, variante):
+    """Standort- und altersgetrennte Architektur von Fichte, Rotbuche und Moorbirke."""
     rnd = random.Random(saat)
-    achsen = baue_stamm(name + '_Stamm', 'fichte', hoehe, rnd, m_rinde)
-    achse = achsen[0][0]
-    nadeln = bmesh.new(); k = 0
-    quirle = 10           # wie bisher (`quirle=10, je=4`, grob), D155
-    for i in range(quirle):
-        t = 0.22 + 0.76 * i / (quirle - 1)
-        m = achse.punkt(hoehe * t)
-        L = ((1.0 - t) * (1.1 + hoehe * 0.055) + 0.35) * (0.85 + rnd.random() * 0.3)
-        for j in range(4):
-            a = rnd.random() * 6.283
-            haeng = -0.08 - rnd.random() * 0.28
-            Lj = L * (0.7 + rnd.random() * 0.6)
-            for s in (0.7,):
-                d = Lj * s
-                pos = Vector((m.x + math.cos(a) * d, m.y + math.sin(a) * d, m.z + haeng * d))
-                rot = (Matrix.Rotation(a, 4, 'Z') @ Matrix.Rotation(-haeng, 4, 'Y'))
-                sb.klumpen_bm(nadeln, pos, (Lj * (0.30 if s < 0.9 else 0.24), 0.30 + Lj * 0.10, 0.10 + Lj * 0.05), saat * 53 + k, 0.55, 1, rot); k += 1
-        if i == quirle - 1:
-            sb.klumpen_bm(nadeln, achse.punkt(hoehe * 0.985), (0.3, 0.3, 0.6), saat * 53 + k + 1, 0.4, 1, Matrix.Identity(4))
-    sb.fertig(name + '_Nadeln', nadeln, (0, 0, 0), m_nadel, True)
+    fichte = art == 'fichte'
+    birke = 'moorbirke' in stadium
+    tanne = 'weisstanne' in stadium
+    jungtanne = stadium == 'jungweisstanne'
+    jung = stadium.startswith('jung')
+    achsen = baue_stamm(name + '_Stamm', art, hoehe, rnd, m_rinde, jung or birke)
+    holz, laub = bmesh.new(), bmesh.new()
+    uv = laub.loops.layers.uv.new('Zweig')
+    if fichte:
+        # Am Einzelbaum reicht die lebende Krone tief. Unter Konkurrenz ist der untere Schaft astrein.
+        beginn = .10 if jungtanne else .43 if tanne else .075 if jung else [.22,.30,.40,.16][variante%4]
+        etagen = 12 if jungtanne else 13 if tanne else 9 if jung else [14,15,13,16][variante%4]
+        leitwinkel = rnd.random()*math.tau
+        for e in range(etagen):
+            t = beginn + (.99-beginn)*(e+rnd.uniform(-.24,.24))/etagen
+            zahl = rnd.randint(5,7) if jungtanne and t < .58 else rnd.randint(4,6)
+            leitwinkel += rnd.uniform(1.7,3.8)
+            for j in range(zahl):
+                a = leitwinkel + math.tau*(j+rnd.uniform(-.28,.28))/zahl
+                vor = Vector((math.cos(a),math.sin(a),0)); quer=Vector((-vor.y,vor.x,0))
+                t_ast = max(.08, min(.985, t+rnd.uniform(-.033,.033)*(1.-.55*t)))
+                m,_ = auf_achse(achsen[0], hoehe*t_ast)
+                laenge = hoehe*(.016+(.19 if jung else .17)*(1.-t)**.85)*rnd.uniform(.76,1.27)
+                if jungtanne:
+                    # Flach ausladende, lange Schattenäste unten; der jährliche Leittrieb
+                    # wächst weiter und verengt die oberen Quirle zur deutlichen Spitze.
+                    laenge = hoehe*(.005+.25*(1.-t)**1.17)*rnd.uniform(.82,1.20)
+                elif tanne:
+                    # Eine alte Weißtanne beendet den Höhenzuwachs. Seitliche Holzachsen
+                    # wachsen in die Breite und überragen den abgeflachten Wipfel.
+                    laenge = hoehe*(.066+.21*(1.-t)**.65)*rnd.uniform(.81,1.21)
+                fall = laenge * (rnd.uniform(.01,.12) if jung or tanne else rnd.uniform(.12,.38))
+                def stelle(u):
+                    return m + vor*(u*laenge) + Vector((0,0,-fall*math.sin(1.9*u)+laenge*(.27 if tanne else .18 if jung else .12)*u**4))
+                holztrieb(holz,[m,stelle(.52),stelle(.99)], .012+.013*laenge)
+                zweige = (9 if t < .61 else 6) if jungtanne else 5 if jung else 7
+                schritt = .77/(zweige-1) if jungtanne else .16 if jung else .12
+                for k in range(zweige):
+                    u = .055 + k*schritt + rnd.uniform(-.035,.035)
+                    seite = 1 if k%2 else -1
+                    breite = laenge*(.20+.17*(1.-u))*rnd.uniform(.75,1.20)
+                    spur = stelle(u)
+                    ende = stelle(min(1.19,u+rnd.uniform(.27,.42))) + quer*breite*seite
+                    haengen = (.045 if tanne else .13 if jung else .36)*laenge*(1.-u*.35)*rnd.uniform(.68,1.45)
+                    ende.z -= haengen
+                    falt = quer*.65 + Vector((0,0,-seite*(rnd.uniform(.09,.28) if tanne else rnd.uniform(.25,.91))))
+                    triebfaecher(laub,uv,spur,ende,falt,breite,Vector((0,0,haengen*.21)),rnd.randrange(4) if tanne else rnd.randrange(16),rnd)
+                triebfaecher(laub,uv,stelle(.67),stelle(1.16),quer+Vector((0,0,rnd.uniform(-.55,.55))),
+                              laenge*.17,Vector((0,0,.03*laenge)),rnd.randrange(4) if tanne else rnd.randrange(16),rnd)
+        p,_ = auf_achse(achsen[0],hoehe*.965)
+        for j in range(0 if tanne and not jung else 3):
+            a=j*math.tau/3
+            triebfaecher(laub,uv,p,p+Vector((0,0,hoehe*.047)),Vector((math.cos(a),math.sin(a),0)),hoehe*.012,
+                          Vector((0,0,0)),rnd.randrange(4) if tanne else rnd.randrange(16),rnd)
+    else:
+        a0=rnd.random()*math.tau
+        zahl = 7 if jung and birke else 10 if jung else 15 if birke else 18
+        for j in range(zahl):
+            stamm=achsen[j%len(achsen)]
+            t0=.23 if jung else .30 if birke else [.40,.48,.35,.32][variante%4]
+            t = t0+(.91-t0)*(j+rnd.random()*.55)/zahl
+            m,_=auf_achse(stamm,t*hoehe)
+            a=a0+j*2.39+rnd.uniform(-.39,.39)
+            vor=Vector((math.cos(a),math.sin(a),0)); quer=Vector((-vor.y,vor.x,0))
+            laenge=hoehe*(.13 if birke else .23)*(.39+1.-t)*rnd.uniform(.69,1.27)
+            hub=hoehe*(.19 if birke else .16)*(.59+rnd.random()*.62)
+            mitte=m+vor*(laenge*.45)+Vector((0,0,hub*.30))
+            gabel=m+vor*(laenge*.75)+quer*laenge*rnd.uniform(-.16,.16)+Vector((0,0,hub*.66))
+            ende=m+vor*laenge+Vector((0,0,hub))
+            holztrieb(holz,[m,mitte,gabel,ende],hoehe*(.0075 if birke else .0095)*(1.-t*.62))
+            # Seitengabeln verzweigen sich selbst erneut. Junge Buchen tragen tiefer und weniger Holzachsen.
+            for k in range(2 if jung and birke else 3 if jung else 4):
+                seite=1 if k%2 else -1
+                u=.33+.16*k
+                p=mitte.lerp(ende,u)
+                l=laenge*(.42+.59*rnd.random())
+                richtung=(vor*rnd.uniform(.12,.62)+quer*seite*rnd.uniform(.54,1.)).normalized()
+                ziel=p+richtung*l+Vector((0,0,hub*rnd.uniform(.20,.68)))
+                bieg=p.lerp(ziel,.5)+Vector((0,0,hub*.06))
+                holztrieb(holz,[p,bieg,ziel],hoehe*.0026)
+                for n in range(3 if jung else 4):
+                    w=.11+.22*n
+                    ansatz=p.lerp(ziel,w)
+                    rot=a+seite*(.28+1.6*rnd.random()) + (-.68 if n%2 else .65)
+                    r=Vector((math.cos(rot),math.sin(rot),0)); q=Vector((-r.y,r.x,rnd.uniform(-1.3,1.3)))
+                    l2=hoehe*(.082 if birke else .104)*rnd.uniform(.78,1.43)
+                    spitze=ansatz+r*l2+Vector((0,0,l2*rnd.uniform(-.21,.57)))
+                    triebfaecher(laub,uv,ansatz,spitze,q,l2*(.53 if birke else .65),Vector((0,0,l2*.20)),
+                                  rnd.randrange(4,16) if birke else rnd.randrange(16),rnd)
+    sb.fertig(name+'_Astholz',holz,(0,0,0),m_rinde,True)
+    sb.fertig(name+'_Triebe',laub,(0,0,0),m_blatt,True)
 
 
 # ------------------------------------------------------------------ Backen
-def backe_und_maskiere(o, laub_material_namen, laub_faktor=1.0):
+def backe_und_maskiere(o, laub_material_namen, laub_faktor=1.0, birke=False):
     """Laubfarbe in Vertexfarben backen (Cycles, 16 spp), dann Alpha = Laubmaske, WIND = Hoehe der Krone.
     Holz (D364): RGB ist ein Faktor auf den Rinden-Scan — 1 am Stamm, dunkler im Erdkontakt."""
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 16
@@ -306,6 +411,7 @@ def backe_und_maskiere(o, laub_material_namen, laub_faktor=1.0):
             if laub:
                 c = farbe.data[li].color; farbe.data[li].color = (c[0] * laub_faktor, c[1] * laub_faktor, c[2] * laub_faktor, 1.0)
             else:
+                if birke: me.uv_layers['Zweig'].data[li].uv = (-1., 0.)
                 z = me.vertices[me.loops[li].vertex_index].co.z
                 f = 0.55 + 0.45 * min(1.0, max(0.0, (z + 0.05) / 0.35))   # Erdkontakt: Feuchte und Schmutz
                 farbe.data[li].color = (f, f, f, 0.0)
@@ -330,7 +436,7 @@ def stufe_aus_quelle(quelle, anteil):
 def exportiere(o, pfad):
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.export_scene.gltf(filepath=pfad, export_format='GLB', use_selection=True, export_apply=True, export_attributes=True,
-                              export_texcoords=False, export_normals=True, export_materials='EXPORT', export_animations=False, export_yup=True)
+                              export_texcoords=True, export_normals=True, export_materials='EXPORT', export_animations=False, export_yup=True)
 
 
 # ------------------------------------------------------------------ Impostor (D367)
@@ -338,7 +444,7 @@ IMP_ANSICHTEN = 8
 IMP_ZELLE = (256, 512)   # Pixel je Ansicht (Breite, Hoehe)
 
 
-def impostor_material(o, art):
+def impostor_material(o, art, birke=False, tanne=False):
     """Renderzweig fuer den Impostor: Holz = Rinden-Scan (Box-Projektion, Weltmass) × Vertexfaktor, Laub = Vertexfarbe
     mit denselben Loechern wie zur Laufzeit (Rauschen, Schwelle 0,42), aber groeber, damit sie auf 8 cm/px lesbar bleiben.
     `modus` am Wertknoten: 0 = Farbe, 1 = Normale (Objektraum, 0,5 + 0,5·n)."""
@@ -354,12 +460,27 @@ def impostor_material(o, art):
     L(tc.outputs['Object'], mp.inputs['Vector'])
     bild = N('ShaderNodeTexImage'); bild.projection = 'BOX'; bild.projection_blend = 0.3
     pfad = os.path.abspath(os.path.join(SCANS, f'{datei}_diff_2k.jpg'))
+    if not os.path.isfile(pfad):
+        # Dieselbe Kiefernrinde liegt bereits in der PWA; für neue Fichtenbakes
+        # genügt deren Albedo. Ihr gepackter Höhenkanal hat hier keine Bedeutung.
+        pfad = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'public', 'material', f'rinde-{art}-farbe.webp'))
     bild.image = bpy.data.images.load(pfad, check_existing=True)
+    bild.image.alpha_mode = 'CHANNEL_PACKED'
     L(mp.outputs['Vector'], bild.inputs['Vector'])
     holz = N('ShaderNodeMix'); holz.data_type = 'RGBA'; holz.blend_type = 'MULTIPLY'; holz.inputs['Factor'].default_value = 1.0
     L(bild.outputs['Color'], holz.inputs[6]); L(vc.outputs['Color'], holz.inputs[7])
+    triebbild = N('ShaderNodeTexImage')
+    atlas = 'nadel-bueschel.webp' if tanne else 'wald-fichtentrieb.webp' if art == 'fichte' else 'laub-bueschel.webp'
+    triebbild.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'material', atlas), check_existing=True)
+    uvk = N('ShaderNodeUVMap'); uvk.uv_map = 'Zweig'
+    L(uvk.outputs['UV'], triebbild.inputs['Vector'])
+    rinde = holz.outputs[2]
+    if birke:
+        silber = N('ShaderNodeMixRGB'); silber.blend_type = 'SCREEN'
+        silber.inputs[0].default_value = .68; silber.inputs[2].default_value = (.61,.58,.52,1)
+        L(rinde,silber.inputs[1]); rinde=silber.outputs[0]
     farbe = N('ShaderNodeMix'); farbe.data_type = 'RGBA'
-    L(vc.outputs['Alpha'], farbe.inputs['Factor']); L(holz.outputs[2], farbe.inputs[6]); L(vc.outputs['Color'], farbe.inputs[7])
+    L(vc.outputs['Alpha'], farbe.inputs['Factor']); L(rinde, farbe.inputs[6]); L(triebbild.outputs['Color'], farbe.inputs[7])
     geo = N('ShaderNodeNewGeometry')
     nrm = N('ShaderNodeVectorMath'); nrm.operation = 'MULTIPLY_ADD'
     nrm.inputs[1].default_value = (0.5, 0.5, 0.5); nrm.inputs[2].default_value = (0.5, 0.5, 0.5)
@@ -369,10 +490,8 @@ def impostor_material(o, art):
     L(modus.outputs[0], wahl.inputs['Factor']); L(farbe.outputs[2], wahl.inputs[6]); L(nrm.outputs['Vector'], wahl.inputs[7])
     em = N('ShaderNodeEmission'); L(wahl.outputs[2], em.inputs['Color'])
     # Loecher nur im Laub
-    rausch = N('ShaderNodeTexNoise'); rausch.inputs['Scale'].default_value = 3.0; rausch.inputs['Detail'].default_value = 4
-    L(tc.outputs['Object'], rausch.inputs['Vector'])
-    loch = N('ShaderNodeMath'); loch.operation = 'LESS_THAN'; loch.inputs[1].default_value = 0.40
-    L(rausch.outputs['Fac'], loch.inputs[0])
+    loch = N('ShaderNodeMath'); loch.operation = 'LESS_THAN'; loch.inputs[1].default_value = .30
+    L(triebbild.outputs['Alpha'], loch.inputs[0])
     loch_laub = N('ShaderNodeMath'); loch_laub.operation = 'MULTIPLY'
     L(loch.outputs[0], loch_laub.inputs[0]); L(vc.outputs['Alpha'], loch_laub.inputs[1])
     tr = N('ShaderNodeBsdfTransparent')
@@ -387,7 +506,7 @@ def backe_impostor(quelle, art, name):
     import numpy as np
     o = quelle.copy(); o.data = quelle.data.copy(); bpy.context.collection.objects.link(o)
     quelle.hide_render = True
-    modus = impostor_material(o, art)
+    modus = impostor_material(o, art, 'moorbirke' in name, 'weisstanne' in name)
     vs = [o.matrix_world @ v.co for v in o.data.vertices]
     zmin = min(v.z for v in vs); zmax = max(v.z for v in vs)
     rmax = max(math.hypot(v.x, v.y) for v in vs)
@@ -403,7 +522,7 @@ def backe_impostor(quelle, art, name):
     sc.render.resolution_x, sc.render.resolution_y = zw, zh; sc.render.resolution_percentage = 100
     sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
     sc.render.image_settings.color_depth = '8'
-    sc.cycles.max_bounces = 0
+    sc.cycles.max_bounces = 3; sc.cycles.transparent_max_bounces = 64
     cam_d = bpy.data.cameras.new('ImpKam'); cam_d.type = 'ORTHO'; cam_d.ortho_scale = hoehe; cam_d.clip_end = 400
     sc.render.pixel_aspect_x = 1; sc.render.pixel_aspect_y = 1
     cam = bpy.data.objects.new('ImpKam', cam_d); bpy.context.collection.objects.link(cam); sc.camera = cam
@@ -453,37 +572,55 @@ def backe_impostor(quelle, art, name):
 
 # ------------------------------------------------------------------ Lauf
 os.makedirs(ZIEL, exist_ok=True); os.makedirs(MATERIAL_ZIEL, exist_ok=True)
+familien = {'buche':'buche', 'fichte':'fichte', 'jungfichte':'fichte', 'jungbuche':'buche', 'moorbirke':'buche', 'jungmoorbirke':'buche', 'weisstanne':'fichte', 'jungweisstanne':'fichte'}
+arten = ARGS[3:] or list(familien)
+if not set(arten) <= set(familien):
+    raise ValueError(f'Unbekannte Baumart: {arten}')
+pfad_register = os.path.join(ZIEL, 'baeume.json')
 register = {'baeume': []}
-for art in ('buche', 'fichte'):
-    for v in range(VARIANTEN):
+if os.path.isfile(pfad_register) and set(arten) != set(familien):
+    with open(pfad_register, encoding='utf-8') as datei:
+        register['baeume'] = [b for b in json.load(datei)['baeume'] if b['art'] not in arten]
+for stadium in arten:
+    art = familien[stadium]
+    for v in range(VARIANTEN if art == stadium else 1):
         leer()
         m_rinde = sb.mat_rinde()
         m_laub = sb.mat_laub(durchlass=0.0, loecher=0.0)
         m_nadel = sb.mat_laub('Nadel', sb.NADEL, (0.22, 0.30, 0.10), 0.0, 0.0)
         rnd = random.Random(1000 + v * 17 + (0 if art == 'buche' else 500))
         hoehe = (20 + rnd.random() * 12) if art == 'buche' else (18 + rnd.random() * 10)
-        if art == 'buche':
-            buche('Baum', hoehe, m_rinde, m_laub, 700 + v)
-        else:
-            fichte('Baum', hoehe, m_rinde, m_nadel, 800 + v)
+        hoehe = {'jungfichte': 7.4, 'jungbuche': 6.6, 'moorbirke': 13.8, 'jungmoorbirke': 4.3, 'weisstanne': 31.3, 'jungweisstanne': 8.6}.get(stadium, hoehe)
+        baumkrone('Baum', hoehe, m_rinde, m_nadel if art == 'fichte' else m_laub,
+                  (800 if art == 'fichte' else 700) + v + (53 if stadium == 'jungweisstanne' else 39 if stadium == 'weisstanne' else 17 if stadium == 'jungmoorbirke' else 0), art, stadium, v)
+        # Nur den Schaft bei exakt 1,30 m schneiden. Bei Jungfichten beginnen Nadeln und
+        # untere Äste unter Brusthöhe, ihr Radius zählt nicht zum Stammdurchmesser.
+        stamm = bpy.data.objects['Baum_Stamm'].data
+        schnitt = []
+        for kante in stamm.edges:
+            a, b = [stamm.vertices[i].co for i in kante.vertices]
+            if min(a.z,b.z) <= 1.3 < max(a.z,b.z):
+                schnitt.append(a.lerp(b,(1.3-a.z)/(b.z-a.z)))
+        mitte = sum(schnitt,Vector()) / len(schnitt)
+        schnitt.sort(key=lambda q: math.atan2(q.y-mitte.y,q.x-mitte.x))
+        flaeche = .5*abs(sum(a.x*b.y-b.x*a.y for a,b in zip(schnitt,schnitt[1:]+schnitt[:1])))
+        bhd = 2*math.sqrt(flaeche/math.pi)
         quelle = sammeln('Baum')
-        backe_und_maskiere(quelle, {'Laub', 'Nadel'}, 0.85)
-        # Brusthoehendurchmesser (1,3 m) am gebauten Netz, fuer das Massstab-Tor
-        ring = [v_.co for v_ in quelle.data.vertices if abs(v_.co.z - 1.3) < 0.31 and math.hypot(v_.co.x, v_.co.y) < 1.5]
-        bhd = 2 * (sum(math.hypot(p.x, p.y) for p in ring) / max(1, len(ring))) if ring else 0.0
-        stufen = (('nah', 1.0), ('mittel', 0.8)) if art == 'fichte' else (('nah', 1.0), ('mittel', 0.55))
+        backe_und_maskiere(quelle, {'Laub', 'Nadel'}, 0.85, 'moorbirke' in stadium)
+        netzhoehe = max(v.co.z for v in quelle.data.vertices)
+        stufen = (('nah', 1.0), ('mittel', .72))
         for stufe, anteil in stufen:
             o = stufe_aus_quelle(quelle, anteil)
-            name = f'baum-{art}-{v}-{stufe}'
+            name = f'baum-{stadium}-{v}-{stufe}'
             exportiere(o, os.path.abspath(os.path.join(ZIEL, name + '.glb')))
             tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
-            register['baeume'].append({'art': art, 'variante': v, 'stufe': stufe, 'datei': name, 'hoehe': round(hoehe, 2), 'dreiecke': tris,
+            register['baeume'].append({'art': stadium, 'variante': v, 'stufe': stufe, 'datei': name, 'hoehe': round(netzhoehe, 2), 'dreiecke': tris,
                                        'bhd': round(bhd, 3)})
             print('gebaut', name, round(hoehe, 1), 'm', tris, 'Dreiecke', 'BHD', round(bhd, 2), flush=True)
             bpy.data.objects.remove(o, do_unlink=True)
-        name = f'baum-{art}-{v}-fern'
+        name = f'baum-{stadium}-{v}-fern'
         imp = backe_impostor(quelle, art, name)
-        register['baeume'].append({'art': art, 'variante': v, 'stufe': 'fern', 'datei': name, 'hoehe': round(hoehe, 2), 'dreiecke': 2,
+        register['baeume'].append({'art': stadium, 'variante': v, 'stufe': 'fern', 'datei': name, 'hoehe': round(netzhoehe, 2), 'dreiecke': 2,
                                    'bhd': round(bhd, 3), 'impostor': imp})
         print('impostor', name, imp, flush=True)
 json.dump(register, open(os.path.join(ZIEL, 'baeume.json'), 'w'), indent=1)

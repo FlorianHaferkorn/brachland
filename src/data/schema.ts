@@ -209,6 +209,8 @@ export const Fragment = z.object({
   region: z.string(),
   /** Fundort in der Welt (lat, lon). */
   ort: z.tuple([z.number(), z.number()]),
+  /** Bei einem modellierten Fundstück ersetzt das Bauteil den Steinsetzer. Abstand in Spielmetern. */
+  leseabstandAmBauwerk: z.number().positive().optional(),
   titel: z.string().max(60),
   text: z.string().max(400),
   /**
@@ -329,6 +331,11 @@ export const Hofbau = z.object({
   modell: z.string().regex(/^[a-z0-9-]+$/),
   firstrichtungGrad: z.number().min(-180).max(180).optional(),
   querSpiegeln: z.boolean().optional(),
+  // Gestaltete Bäume aus der Ortsvorlage, in lokalen Blender-Metern.
+  zielbaeume: z.array(z.object({
+    ort: z.tuple([z.number(), z.number()]), hoehe: z.number().positive(), drehung: z.number().optional(),
+    wuchs: z.enum(['gebuesch', 'jungfichte']).optional(),
+  })).optional(),
   trittwege: z.array(z.array(z.tuple([z.number(), z.number()])).min(2)).optional(),
   efeuecke: z.object({
     halbeBreite: z.number().positive(), laubentiefe: z.number().positive(), laubenboden: z.number().positive(),
@@ -1581,6 +1588,7 @@ const Strassenkulisse = z.object({
     osmWeg: z.number().int().positive(),
     verfall: z.number().min(0).max(1),
     wohnwegrand: z.boolean().optional(),
+    bodensaum: z.boolean().optional(),
     querschnitt: WohnwegQuerschnitt.optional(),
     profil: z.object({
       breite: z.number().positive().optional(),
@@ -1617,6 +1625,24 @@ const Strassenkulisse = z.object({
   ])).optional(),
 });
 export type Strassenkulisse = z.infer<typeof Strassenkulisse>;
+
+const Strassenpunkt = z.object({
+  quelle: z.enum(['knoten', 'weg']),
+  osmId: z.number().int().positive(),
+  ort: z.tuple([z.number(), z.number()]),
+  richtung: z.number().min(0).lt(360).optional(),
+});
+/** OSM-Knoten, geographische Breite und Länge je Spielregion. */
+export const Haltestellen = z.record(z.string(), z.array(z.tuple([
+  z.number().int().positive(), z.number().min(-90).max(90), z.number().min(-180).max(180),
+])));
+
+export const Strassenpunkte = z.record(z.string(), z.array(z.discriminatedUnion('art', [
+  Strassenpunkt.extend({ art: z.literal('laterne') }),
+  Strassenpunkt.extend({ art: z.literal('ortstafel'), text: z.string().min(1) }),
+  Strassenpunkt.extend({ art: z.literal('strassenname'), text: z.string().min(1) }),
+  Strassenpunkt.extend({ art: z.literal('tempo'), tempo: z.number().int().min(10).max(130) }),
+])));
 
 export const Nahhoehen = z.object({
   /** Nordwestlicher Stützpunkt im Meter-Koordinatensystem der Region. */
@@ -2120,6 +2146,8 @@ export const Bewegung = z.object({
   laufen: z.object({
     gehen: Tempo,
     rennen: Tempo,
+    sprintAntritt: Tempo,
+    sprintBremsen: Tempo,
     /** Werte, die `?renntempo=` am M1 zulässt; der Standard muss darunter sein. */
     rennenProbe: z.array(Tempo).min(1),
     ...Benannt,

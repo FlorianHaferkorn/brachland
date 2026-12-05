@@ -1,6 +1,6 @@
 /** D298: Originale Scan-Albedo und Materialkanäle der begrenzten Hofprobe. */
 import * as THREE from 'three';
-import { HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_VERFALLVERLAUF_AN, HOF_ZIELTREUE_AN } from './echt.js';
+import { BODENVERBUND_AN, HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_VERFALLVERLAUF_AN, HOF_ZIELTREUE_AN } from './echt.js';
 import { HOF_ZUGANG_PARS } from './hofboden.js';
 import { HOF_UNIFORM, HOF_PARS, HOF_VORFELD_PFAD_GLSL } from './hofplatz.js';
 
@@ -103,7 +103,7 @@ export const HOF_BODEN_FARBE = /* glsl */ `
     // Die Kontaktkarte hat keine Mips: ihr Abtasten braucht keine Fragmentableitungen.
     float kontakt = texture2D(uHofKontakt, kontaktUv).r;
     float kontaktStreu = kontakt * mix(0.5, 0.9, streu);
-    float erdRand = hofBodenAnteil * (1.0 - hofBodenAnteil) * 2.5;
+    float erdRand = hofBodenAnteil * (1.0 - hofBodenAnteil) * ${BODENVERBUND_AN ? 'streu * (0.65 + sWiese.a)' : '2.5'};
     vec3 erde = vec3(0.095, 0.065, 0.035) * (sWiese.rgb * 1.4 + 0.3);
     diffuseColor.rgb = mix(diffuseColor.rgb, erde, hofLokal * clamp(erdRand + kontaktStreu + zugang * 0.9, 0.0, 0.95));
     hofBodenAnteil *= mix(0.30, 0.92, streu) * (1.0 - max(zugang * 0.88, kontaktStreu));

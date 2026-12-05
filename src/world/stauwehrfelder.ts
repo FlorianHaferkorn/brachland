@@ -85,7 +85,9 @@ export function teileNetzfelder(netz: Mesh, plan: Feldplan, rand: number, bereit
   }
   // Three prüft ein Mesh vor seinen Kindern, auch im Schattenpass. Die Maske wird für jede Kamera neu bestimmt.
   const voll = (1 << teile.length) - 1;
+  if (!bereitsSortiert) netz.userData.starreSpiegelfelder = true;
   netz.intersectsFrustum = function (sicht: Frustum | FrustumArray) {
+    sicht = netz.userData.spiegelfeldSicht ?? sicht;
     maske = 0;
     if (!pruefeGanz.call(netz, sicht)) return false;
     for (let i = 0; i < huellen.length; i++) {
@@ -97,6 +99,7 @@ export function teileNetzfelder(netz: Mesh, plan: Feldplan, rand: number, bereit
   };
   return () => {
     netz.intersectsFrustum = pruefeGanz;
+    delete netz.userData.starreSpiegelfelder;
     for (const teil of teile) {
       netz.remove(teil);
       // Gemeinsame GLB-Attribute gehören dem Elternnetz. Das freigegebene Feld

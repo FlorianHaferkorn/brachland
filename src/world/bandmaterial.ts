@@ -12,15 +12,18 @@
  *   die weiche Kante: außen durchsichtig, innen deckend.
  * - `uv.y` ist die Strecke in Metern flussabwärts. Daraus laufen die Wellen.
  */
-import { BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT } from './echt.js';
+import { FELDWEG_FERNE_GLSL, FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
+import { WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
+import STAUWEHR_STROEMUNG from '../../content/stauwehr-stroemung.json';
 import WEG_SCANS from '../../public/material/weg-scans.json';
 import * as THREE from 'three';
 import { BODEN_HIMMEL } from './bodenmaterial.js';
 import { OBERFLAECHEN_GLSL } from './oberflaechen.js';
 import { STRASSENALTERUNG_GLSL } from './strassenalterung.js';
+import { STRASSENBRACHE_GLSL } from './strassenbrache.js';
 import type { Strassenalterung } from '../data/schema.js';
 import { PALETTE } from './palette.js';
-import { SPIEGELBILD } from './spiegelbild.js';
+import { SPIEGELBILD, WEHR_SPIEGEL } from './spiegelbild.js';
 
 /** Optionale lokale Echtzeitprobe; ohne sie bleibt der bisherige Shader unveraendert. */
 export interface WasserReflexProbe {
@@ -87,6 +90,79 @@ const VERDECKT_GLSL = /* glsl */ `
   }
 `;
 
+/** X/Z-Gefälle der Wellen und Luftanteil an einem überströmten Block.
+ * Am Kopf steht die Bugwelle; hinter den Schultern wandern zwei schwankende
+ * Scherbänder auseinander. Der Zwischenraum bleibt deutlich ruhiger. */
+const FELSWASSER_GLSL = /* glsl */ `
+vec3 felswasser(vec3 welt, vec4 block, vec3 lauf, float uhr) {
+  vec2 relativ = welt.xz - block.xy;
+  float radius = block.z;
+  vec2 quer = vec2(-lauf.y, lauf.x);
+  float s = dot(relativ, lauf.xy), q = dot(relativ, quer);
+  if (s < -1.8*radius || s > 7.0*radius || abs(q) > 3.4*radius ||
+      welt.y < block.w || welt.y > lauf.z + 0.22) return vec3(0.0);
+  float kontakt = smoothstep(block.w, block.w + .18, welt.y)
+      * (1.0 - smoothstep(lauf.z - .08, lauf.z + .22, welt.y));
+  float abstand = length(relativ);
+  float bug = (1.0 - smoothstep(.03,.41,abs(abstand - radius*1.09)))
+      * (1.0-smoothstep(-radius*.24,radius*.44,s));
+  float strom = max(0.0,s);
+  float phase = strom*5.6 - uhr*3.8 + sin(uhr*.95-strom*.91)*.63 + q*.72;
+  float breite = .23 + strom*.105;
+  float linie = radius*.76 + strom*.21 + .16*sin(strom*1.35 - uhr*1.18 + sign(q)*1.7);
+  float schulter = (1.0 - smoothstep(breite*.22, breite, abs(abs(q)-linie)))
+      * smoothstep(-radius*.62, radius*.12,s) * (1.0-smoothstep(2.5*radius,7.0*radius,s));
+  float kamm = sin(phase);
+  vec2 neigung = relativ/max(abstand,.01)*bug*.16
+      + (lauf.xy + quer*sign(q)*.52)*schulter*kamm*.15;
+  float luft = .20*bug + .30*schulter*smoothstep(.18,.95,kamm);
+  return vec3(neigung, luft)*kontakt;
+}
+`;
+
+/**
+ * Neigung der windbewegten Oberfläche in Weltkoordinaten. Wellenpakete
+ * wechseln mit dem Windfeld zwischen glatten Spiegeln und gekräuseltem Wasser.
+ * Bei Bächen folgen die kurzen Wellen den Stationen der kartierten Lauflinie.
+ * Die Pixelgrundfläche blendet zu feine Wellen vor der Nyquist-Grenze aus.
+ */
+const GEWAESSER_WELLEN = /* glsl */ `
+  vec2 wp = vWasserPos.xz;
+  float pixel = max(length(dFdx(wp)),length(dFdy(wp)));
+  vec2 wind = vec2(.8944,.4472), querwind = vec2(-wind.y,wind.x);
+  float paket = bandRauschen(wp * .16 - wind * zeit * .055);
+  float gross = 1.0-smoothstep(.15,.43,pixel);
+  float fein = 1.0-smoothstep(.025,.095,pixel);
+  vec2 neigung;
+  if (tempoWasser > .01) {
+    // Mittlere Wassernormale unterhalb der Brecher. Der Wechsel zwischen zwei
+    // dreieckigen DEM-Facetten darf kein scharfes Himmelsband spiegeln.
+    vec3 lot = mat3(viewMatrix) * vec3(0.0, gl_FrontFacing ? 1.0 : -1.0, 0.0);
+    normal = normalize(mix(lot,normal,.22));
+    vec2 strom = gewaesser.xy / tempoWasser;
+    vec2 quer = vec2(-strom.y,strom.x);
+    float rinne = .58+.42*(1.0-vBand.x*vBand.x);
+    float riffle = smoothstep(.40,.81,paket+.22*(tempoWasser-.44));
+    // Station in Spielmetern. Gleichbleibende Zeitphase hält die Oberfläche
+    // an jedem Segmentende zusammen, auch wenn dort das Gefälle wechselt.
+    float querlauf = dot(wp,querwind)*.28;
+    float w = cos(vBand.y*4.4 + querlauf + paket*4.3 - zeit*2.7);
+    float k = cos(vBand.y*15.3 - querlauf*2.1 + paket*5.7 - zeit*9.4);
+    neigung = strom * rinne * (w*(.024+.060*riffle)*gross + k*.055*riffle*fein)
+      + quer * sin(vBand.y*2.7 + vBand.x*3.4 - zeit*1.6)*.024*riffle*gross;
+    neigung *= clamp(tempoWasser*1.7,.32,1.5);
+  } else {
+    float windfeld = smoothstep(.27,.75,paket)*(.25+.75*smoothstep(.03,.93,ufer));
+    float l = dot(wp,wind), q = dot(wp,querwind);
+    float bogen = sin(q*1.63 + l*.32 - zeit*.34);
+    neigung = wind * (cos(l*6.8 + bogen*1.85 - zeit*2.9)*.055*gross
+      + cos(l*19.0 - q*.74 + bogen*2.6 - zeit*6.5)*.032*fein)
+      + querwind * cos(q*3.1 + l*.93 + paket*2.8 - zeit*1.2)*.018*gross;
+    neigung *= .12+.88*windfeld;
+  }
+  vec3 wellenNormale = vec3(neigung.x,0.0,neigung.y);
+`;
+
 /**
  * Wasser nach der Blender-Quelle `szenenbau.py:mat_wasser` (ADR-0006).
  *
@@ -106,8 +182,15 @@ export function baueWasserMaterial(
   physikalisch = false,
   form: 'band' | 'becken' | 'weiher' = 'band',
   probe?: WasserReflexProbe | null,
+  stauwehr = false,
 ): THREE.MeshStandardMaterial {
-  const material = fallend ? new THREE.MeshStandardMaterial({
+  const wehrUfer = WEHRUFER_AN && stauwehr && form === 'band' && !fallend && !physikalisch;
+  const wehrFall = WEHRUFER_AN && stauwehr && fallend;
+  const standort = WELTLOOK_AN && GEWAESSER_ECHT && !physikalisch && !wehrFall;
+  const stromschnelle = standort && fallend;
+  const mitSpiegel = GEWAESSER_ECHT && (!fallend || stromschnelle);
+  const mitFlussachse = standort && form === 'band';
+  const material = fallend && !wehrFall && !stromschnelle ? new THREE.MeshStandardMaterial({
     color: PALETTE.wasser.fallend,
     // D131: Das Weiss kommt aus Gischt statt einem harten Sonnenfleck.
     roughness: 0.85, metalness: 0.05,
@@ -133,7 +216,7 @@ export function baueWasserMaterial(
     // der Farbton kommt vom sichtbaren Gewaesserbett, nicht von Selbstleuchten.
     // D280 (`?gewaesser=1`): dunkler, olivgrüner Wasserkörper (Streulicht im Wasser) statt schwarz.
     color: physikalisch ? new THREE.Color(PALETTE.wasser.durchsicht) : GEWAESSER_ECHT ? new THREE.Color(0.018, 0.03, 0.024) : new THREE.Color(0, 0, 0),
-    roughness: 0.03, metalness: 0, transmission: physikalisch ? 1 : 0, ior: 1.333,
+    roughness: wehrFall ? 0.17 : wehrUfer ? 0.075 : 0.03, metalness: 0, transmission: physikalisch ? 1 : 0, ior: 1.333,
     thickness: 0.4,
     attenuationColor: PALETTE.wasser.absorption,
     attenuationDistance: 1 / 0.6,
@@ -144,11 +227,27 @@ export function baueWasserMaterial(
     forceSinglePass: true,
   });
 
+  const felsbloecke = stauwehr && form === 'band' && !fallend ? STAUWEHR_STROEMUNG.bloecke : [];
+  const felsaufrufe = felsbloecke.map(b => {
+    const block = [...b.mitte, b.halbbreite, b.unterkante].map(n => n.toFixed(3)).join(',');
+    const lauf = [...b.richtung, b.oberkante].map(n => n.toFixed(5)).join(',');
+    return `felswasser(vWasserPos, vec4(${block}), vec3(${lauf}), zeit)`;
+  }).join(' + ');
+  // Der Wasser-Batch enthält die gesamte sichtbare Region. Außerhalb des
+  // Einflussbereichs entfallen auch die Projektionen in die beiden Flussachsen.
+  const wasserfenster = (achse: number) => {
+    const min = Math.min(...felsbloecke.map(b => b.mitte[achse]-8*b.halbbreite));
+    const max = Math.max(...felsbloecke.map(b => b.mitte[achse]+8*b.halbbreite));
+    return [((min+max)*.5).toFixed(3), ((max-min)*.5+.01).toFixed(3)];
+  };
+  const [mitteX, halbX] = felsbloecke.length ? wasserfenster(0) : [];
+  const [mitteZ, halbZ] = felsbloecke.length ? wasserfenster(1) : [];
   const zeit = { value: 0 };
   material.userData.zeit = zeit;
   // Alle Wasserflaechen einschliesslich Becken/Faelle waehrend einer
   // Szenenaufnahme ausblenden: sonst Selbstreflexion und Target-Feedback.
   material.userData.istWasser = true;
+  material.userData.spiegelEmpfang = mitSpiegel;
 
   /**
    * Uferfaktor 0…1 je Fläche. Band: Quer (`vBand.x` −1…1). Becken: Abstand zum Rechteckrand.
@@ -166,7 +265,7 @@ export function baueWasserMaterial(
     shader.uniforms.uTempo = { value: fallend ? 4.5 : 1 };
     shader.uniforms.uBodenHimmel = BODEN_HIMMEL.karte;
     shader.uniforms.uBodenRahmen = BODEN_HIMMEL.rahmen;
-    if (GEWAESSER_ECHT && !fallend) {
+    if (mitSpiegel) {
       shader.uniforms.uSpiegelKarte = SPIEGELBILD.karte; shader.uniforms.uSpiegelMatrix = SPIEGELBILD.matrix;
       shader.uniforms.uSpiegelHoehe = SPIEGELBILD.hoehe; shader.uniforms.uSpiegelAn = SPIEGELBILD.an;
     }
@@ -176,11 +275,15 @@ export function baueWasserMaterial(
       shader.uniforms.uWehrBereit = probe.bereit;
     }
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vBand;\nvarying vec3 vWasserPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vBand = uv;\n  vWasserPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec2 vBand;\nvarying vec3 vWasserPos;'
+        + (mitFlussachse ? '\nattribute vec4 wasserlauf; varying vec4 vWasserlauf;' : '')
+        + (stromschnelle ? '\nattribute float fallsaum; varying float vFallsaum;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vBand = uv;\n  vWasserPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+        + (mitFlussachse ? '\n vWasserlauf = wasserlauf;' : '')
+        + (stromschnelle ? '\n vFallsaum = fallsaum;' : ''));
 
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + BAND_RAUSCHEN_GLSL + (probe && !fallend ? /* glsl */ `
+      .replace('#include <common>', '#include <common>\nuniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (felsaufrufe ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
 uniform samplerCube uWehrReflex;
 uniform vec3 uWehrMitte;
 uniform float uWehrBereit;
@@ -196,7 +299,15 @@ float wehrAnteil(vec3 p) {
         ? VERDECKT_GLSL.replace('reflectedLight.indirectSpecular *= mix(1.0, texture2D(uBodenHimmel, uvH).r, kante);',
           'reflectedLight.indirectSpecular *= mix(mix(1.0, texture2D(uBodenHimmel, uvH).r, kante), 1.0, wehrAnteil(vWasserPos));')
         : VERDECKT_GLSL))
-      .replace('#include <color_fragment>', fallend ? /* glsl */ `#include <color_fragment>
+      .replace('#include <color_fragment>', wehrFall ? /* glsl */ `#include <color_fragment>
+  float ufer = ${UFER_AUSDRUCK};
+  float dicke = mix(0.025, 0.42, smoothstep(0.12, 0.78, ufer));
+  float strich = bandRauschen(vec2(vBand.x * 9.0, vBand.y * 2.8 - zeit * 1.8));
+  float klein = bandRauschen(vec2(vBand.x * 21.0, vBand.y * 5.3 - zeit * 2.7));
+  float gischt = smoothstep(0.52, 0.86, strich * 0.72 + klein * 0.28) * smoothstep(0.08, 0.48, ufer);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.47, 0.46), gischt);
+  diffuseColor.a *= smoothstep(0.0, 0.30, ufer);
+` : fallend && !stromschnelle ? /* glsl */ `#include <color_fragment>
   float ufer = ${UFER_AUSDRUCK};
 
   /* Tiefe.
@@ -219,12 +330,27 @@ float wehrAnteil(vec3 p) {
   diffuseColor.a = deckung * smoothstep(0.0, 0.28, ufer);
 ` + GISCHT_GLSL : /* glsl */ `#include <color_fragment>
   float ufer = ${UFER_AUSDRUCK};
+  ${standort ? `vec4 gewaesser = ${mitFlussachse ? 'vWasserlauf' : 'vec4(0.0,0.0,2.4,0.0)'};
+  float torfgraben = step(1.5,gewaesser.w);
+  gewaesser.w = min(gewaesser.w,1.0);
+  float tempoWasser = length(gewaesser.xy);` : ''}
   // Dichte .6 aus der Blender-Quelle; die Bandmitte ist nur eine Tiefennaeherung.
-  float dicke = mix(0.08, ${GEWAESSER_ECHT ? (form === 'band' ? '1.6' : '3.0') : '0.8'}, smoothstep(0.0, ${GEWAESSER_ECHT ? '0.6' : '0.75'}, ufer));
+  ${felsaufrufe ? `vec3 nachlauf = vec3(0.0);
+  if (all(lessThan(abs(vWasserPos.xz-vec2(${mitteX},${mitteZ})),vec2(${halbX},${halbZ})))) {
+    nachlauf = (${felsaufrufe}) * smoothstep(.02,.38,ufer);
+  }` : ''}
+  ${standort ? `float dicke = max(.018,gewaesser.z*sqrt(clamp(ufer,0.0,1.0)));
+  diffuseColor.rgb *= mix(vec3(1.0),vec3(1.65,.83,.50),gewaesser.w);
+  // Huminsäuren tönen den unteren Durchblick. Am flachen Rand scheint der Torf durch.
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.043,.026,.014),torfgraben);` : `float dicke = mix(${wehrUfer ? '0.035' : '0.08'}, ${GEWAESSER_ECHT ? (form === 'band' ? (wehrUfer ? '1.18' : '1.6') : '3.0') : '0.8'}, smoothstep(${wehrUfer ? '0.18, 0.84' : GEWAESSER_ECHT ? '0.0, 0.6' : '0.0, 0.75'}, ufer)); `}
+  ${stromschnelle ? `// Luft dringt in Strähnen zwischen den schnellen Rinnen ein. Der Grund bleibt dazwischen sichtbar.
+  float wirbel = bandRauschen(vec2(vBand.x*3.1 + vWasserPos.x*.09, vBand.y*.74 - zeit*.98));
+  float schaum = smoothstep(.51,.81,wirbel) * smoothstep(.08,.58,ufer) * smoothstep(0.0,1.0,vFallsaum);
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.39,.43,.42),schaum*.63);` : ''}
   diffuseColor.a *= smoothstep(0.0, 0.28, ufer);
 `)
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
-  // Zwei Wellenzüge unterschiedlicher Länge und Geschwindigkeit. Der zweite läuft
+  ${standort ? GEWAESSER_WELLEN : `  // Zwei Wellenzüge unterschiedlicher Länge und Geschwindigkeit. Der zweite läuft
   // schräg, sonst entsteht ein sichtbares Streifenmuster.
   float w1 = sin(${WELLE_Y} * 2.3 - zeit * uTempo * 1.7 + ${WELLE_X} * 1.1);
   float w2 = sin(${WELLE_Y} * 5.9 - zeit * uTempo * 2.9 - ${WELLE_X} * 2.7);
@@ -240,7 +366,7 @@ float wehrAnteil(vec3 p) {
     vec2 wind = vec2(0.35, 0.22) * zeit * uTempo;
     float e = 0.12;
     #define WH0(p) (bandRauschen((p) * 0.2 + wind * 0.25) * 0.55 + bandRauschen((p) * 0.6 - wind * 0.6) * 0.3 + bandRauschen((p) * 2.0 + wind * 1.4) * 0.15)
-    ${WELLEN_ECHT ? `
+    ${wehrUfer ? `#define WH(p) (bandRauschen((p) * vec2(0.75, 1.45) - wind * .75) * .74 + bandRauschen((p) * 4.0 + wind * .4) * .26)` : WELLEN_ECHT ? `
     // D293 (Blender-Aufbau): Ringwelle um einen fernen Mittelpunkt, Phase mit Rauschen verzerrt (Distortion ~4,8),
     // Wellenlänge 1,3 m, läuft mit der Zeit nach aussen; dazu eine feine Lage (0,15 m) für das Glitzern. Mischung
     // 1:1 mit dem Rauschen wie im Mix-Knoten (Faktor 0,5).
@@ -252,9 +378,11 @@ float wehrAnteil(vec3 p) {
     #undef WH
     wellenNormale = vec3(h0 - hx, 0.0, h0 - hz) / e;
   }` : ''}
-  normal = normalize(normal + mat3(viewMatrix) * wellenNormale * ${fallend ? '1.0' : GEWAESSER_ECHT ? (form === 'band' ? '0.18' : WELLEN_ECHT ? '0.10' : '0.04') : '0.15'});
+`}
+  ${felsaufrufe ? 'normal += mat3(viewMatrix) * vec3(nachlauf.x,0.0,nachlauf.y);' : ''}
+  normal = normalize(normal + mat3(viewMatrix) * wellenNormale * ${standort ? '1.0' : wehrFall ? '0.42' : fallend ? '1.0' : GEWAESSER_ECHT ? (form === 'band' ? (wehrUfer ? '0.095' : '0.18') : WELLEN_ECHT ? '0.10' : '0.04') : '0.15'});
 `);
-    if (BACH_ECHT && !fallend) {
+    if (BACH_ECHT && (!fallend || stromschnelle)) {
       // D267: Waldkante in der Spiegelung. Unter ihr liegt das gegenüberliegende Ufer mit Bäumen,
       // dunkel und grünbraun; darüber der Himmel. Weiche Kante, und die Wellennormale verzieht sie.
       shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', /* glsl */ `#include <lights_fragment_maps>
@@ -262,12 +390,12 @@ float wehrAnteil(vec3 p) {
   {
     vec3 spiegelWelt = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);
     float ueberKante = smoothstep(0.12, 0.45, spiegelWelt.y);
-    radiance *= mix(vec3(0.09, 0.115, 0.07), vec3(1.0), ueberKante);
+    radiance *= mix(${wehrUfer ? 'vec3(0.30, 0.36, 0.32)' : standort ? 'mix(vec3(.09,.115,.07),vec3(.55,.57,.53),torfgraben)' : 'vec3(.09,.115,.07)'}, vec3(1.0), ueberKante);
   }
   #endif
 `);
     }
-    if (GEWAESSER_ECHT && !fallend) {
+    if (mitSpiegel) {
       // D280: Spiegelbild der Szene (`spiegelbild.ts`) statt Himmelskarte, wo die Fläche auf der Spiegelhöhe
       // des nächsten Stillgewässers liegt. Die Wellennormale verzieht das Bild; am Bildrand weich zurück
       // zur Himmelskarte. Fresnel und BRDF macht three.js danach wie bisher.
@@ -275,10 +403,11 @@ float wehrAnteil(vec3 p) {
         .replace('#include <common>', '#include <common>\nuniform sampler2D uSpiegelKarte;\nuniform mat4 uSpiegelMatrix;\nuniform float uSpiegelHoehe;\nuniform float uSpiegelAn;')
         .replace('#include <lights_fragment_end>', /* glsl */ `
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-  if (uSpiegelAn > 0.5 && gl_FrontFacing && abs(vWasserPos.y - uSpiegelHoehe) < 0.6) {
+  if (uSpiegelAn > 0.5 && gl_FrontFacing && abs(vWasserPos.y - uSpiegelHoehe) < ${wehrUfer ? WEHR_SPIEGEL.hoehenband : '0.6'}) {
     vec4 sp = uSpiegelMatrix * vec4(vWasserPos, 1.0);
-    vec2 suv = sp.xy / sp.w + normal.xy * 0.03;
-    float imBild = smoothstep(0.0, 0.04, suv.x) * smoothstep(1.0, 0.96, suv.x) * smoothstep(0.0, 0.04, suv.y) * smoothstep(1.0, 0.96, suv.y);
+    vec2 suv = sp.xy / sp.w + ${wehrUfer || standort ? `(normal.xy - nonPerturbedNormal.xy) * ${WEHR_SPIEGEL.normalenversatz}` : 'normal.xy * 0.03'};
+    float imBild = smoothstep(0.0, 0.04, suv.x) * (1.0 - smoothstep(.96, 1.0, suv.x)) * smoothstep(0.0, 0.04, suv.y) * (1.0 - smoothstep(.96, 1.0, suv.y));
+    ${wehrUfer || standort ? `imBild *= 1.0 - smoothstep(0.30, ${wehrUfer ? WEHR_SPIEGEL.hoehenband : '0.6'}, abs(vWasserPos.y - uSpiegelHoehe));` : ''}
     radiance = mix(radiance, texture2D(uSpiegelKarte, suv).rgb, imBild);
   }
   #endif
@@ -299,7 +428,7 @@ float wehrAnteil(vec3 p) {
   #endif
 `);
     }
-    if (!fallend && !physikalisch) {
+    if (wehrFall || ((!fallend || stromschnelle) && !physikalisch)) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
   // Klarwasser hat keine diffuse Albedo: outgoingLight enthaelt nur Reflexion.
   // Sie darf beim Alpha-Blenden nicht nochmals mit der Absorption skaliert werden.
@@ -307,18 +436,24 @@ float wehrAnteil(vec3 p) {
   float cosBlick = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
   float f0 = pow((1.333 - 1.0) / (1.333 + 1.0), 2.0);
   float reflexion = f0 + (1.0 - f0) * pow(1.0 - cosBlick, 5.0);
-  float deckung = 1.0 - (1.0 - reflexion) * exp(-0.6 * dicke);
+  float deckung = 1.0 - (1.0 - reflexion) * exp(-${standort ? 'mix(mix(.56,1.35,gewaesser.w),4.8,torfgraben)' : '0.6'} * dicke);
 ${BACH_ECHT ? `  // D274: Spitzen der Spiegelung weich begrenzen (Reinhard auf die Reflexion). Sonne und heller Himmel
   // spiegelten als harte weisse Platte mit Streifenmuster; die Spiegelung bleibt, brennt aber nicht aus.
   outgoingLight = outgoingLight / (1.0 + 0.6 * outgoingLight);
-` : ''}  outgoingLight /= max(deckung, 0.0001);
-  diffuseColor.a *= deckung;
+` : ''}  ${wehrUfer ? `// Lichtstreuung im Wasserkörper wächst mit dem optischen Weg.
+  outgoingLight += reflectedLight.indirectDiffuse * (1.0 - exp(-0.6 * dicke)) * 0.48;` : ''}
+  outgoingLight /= max(deckung, 0.0001);
+  diffuseColor.a *= ${wehrFall ? 'mix(deckung, 0.79, gischt)' : 'deckung'};
   #include <opaque_fragment>
 `);
     }
+    if (felsaufrufe) {
+      // Eingemischte Luft streut das vorhandene Licht auch im Baumschatten.
+      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>',
+        'material.diffuseColor = mix(material.diffuseColor, vec3(.48,.54,.49), nachlauf.z);\n#include <lights_fragment_begin>');
+    }
   };
-
-  material.customProgramCacheKey = () => `brachland-wasser-v8${GEWAESSER_ECHT ? '-gewaesser' : ''}${WELLEN_ECHT ? '-wellen' : ''}-${form}-${fallend ? 'fall' : physikalisch ? 'physikalisch' : 'lauf'}${probe && !fallend ? '-wehrprobe-v1' : ''}${BACH_ECHT && !fallend ? '-bach' : ''}`;
+  material.customProgramCacheKey = () => `${standort ? 'standort-' : ''}brachland-wasser-v8${wehrFall ? '-wehrfall' : ''}${wehrUfer ? '-wehrufer' : ''}${felsaufrufe ? '-felsnachlauf' : ''}${GEWAESSER_ECHT ? '-gewaesser' : ''}${WELLEN_ECHT ? '-wellen' : ''}-${form}-${fallend ? 'fall' : physikalisch ? 'physikalisch' : 'lauf'}${probe && !fallend ? '-wehrprobe-v1' : ''}${BACH_ECHT && !fallend ? '-bach' : ''}`;
   return material;
 }
 
@@ -335,15 +470,16 @@ ${BACH_ECHT ? `  // D274: Spitzen der Spiegelung weich begrenzen (Reinhard auf d
  * (`vBelag.y`) unter 0,3 Asphalt, bis 0,8 Schotter, darüber Erdpfad; Feldwege mit Spurrinnen (`vBelag.x` > 0,4)
  * tragen zwischen den Spuren den Graspfad. Projektion von oben in Weltmetern.
  */
-const WEG_TEXTUREN = (() => {
-  if ((!BELAG_ECHT && !MILBINGERBELAG_AN) || typeof document === 'undefined') return null;
+function ladeWegScans() {
+  if (typeof document === 'undefined') return null;
   const lade = (pfad: string) => {
     const t = new THREE.TextureLoader().load(pfad);
     t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 8;
     return t;
   };
   return { farbe: lade('/material/weg-scans.webp'), normal: lade('/material/weg-scans-nor.webp') };
-})();
+}
+let wegScans = BELAG_ECHT || MILBINGERBELAG_AN ? ladeWegScans() : null;
 const WEG_METER = new THREE.Vector4(...(WEG_SCANS as { rollen: { meter: number }[] }).rollen.map(r => r.meter) as [number, number, number, number]);
 const WEG_SCAN_GLSL = /* glsl */ `
 uniform sampler2D uWegFarbe;
@@ -454,14 +590,22 @@ const querschnittSubstrat = (mitSchotterspuren: boolean) => /* glsl */ `
 /** Asphalt, Bord und Zufahrt liegen im selben Mesh und verwenden den vorhandenen Wegatlas. */
 export function baueQuerschnittMaterial(
   mitSchotterspuren = false, mitStrassendetail = false, mitRandverfall = false,
-  alterung?: Strassenalterung,
+  alterung?: Strassenalterung, mitHofzufahrt = false, mitWuchs = false,
 ): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
-  const scans = WEG_TEXTUREN;
+  const scans = BELAG_ECHT || MILBINGERBELAG_AN ? wegScans : null;
   const substrat = mitRandverfall && MILBINGERSUBSTANZ_AN;
   const endzustand = mitRandverfall ? alterung : undefined;
-  // Derselbe Boden bleibt unter dem teilweise erodierten Material sichtbar.
-  material.alphaToCoverage = !!endzustand;
+  // Das Saumband liegt wenige Millimeter über der bereits gezeichneten Wiese.
+  // Die stetige Materialdeckung erhält im HDR-Ziel auch Zwischenwerte zwischen
+  // den MSAA-Stufen. Bei voller Deckung liefert die Mischung exakt die Straßenfarbe.
+  if (endzustand) {
+    material.blending = THREE.CustomBlending;
+    material.blendSrc = THREE.SrcAlphaFactor;
+    material.blendDst = THREE.OneMinusSrcAlphaFactor;
+    material.blendSrcAlpha = THREE.OneFactor;
+    material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+  }
   if (endzustand) material.defines = {
     ...material.defines,
     FARBRESTE: endzustand.farbreste.length,
@@ -486,6 +630,7 @@ export function baueQuerschnittMaterial(
       .replace('#include <common>', `#include <common>
 attribute vec4 querprofil;
 attribute float rolle;
+${mitWuchs ? 'attribute float aufgabe; varying float vAufgabe;' : ''}
 varying vec4 vQuerprofil;
 varying float vRolle;
 varying vec3 vWeltPos;
@@ -495,6 +640,7 @@ ${mitRandverfall ? 'attribute vec2 abriebkante; varying vec2 vAbriebkante;' : ''
 ${mitSchotterspuren ? 'attribute vec4 schotterspur; varying vec4 vSchotterspur;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vQuerprofil = querprofil;
+${mitWuchs ? 'vAufgabe = aufgabe;' : ''}
 vRolle = rolle;
 vWeltPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
 ${mitStrassendetail ? 'vProfilNormalY = normal.y;' : ''}
@@ -503,6 +649,7 @@ ${mitRandverfall ? 'vAbriebkante = abriebkante;' : ''}
 ${mitSchotterspuren ? 'vSchotterspur = schotterspur;' : ''}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
+${mitWuchs ? 'varying float vAufgabe;' : ''}
 varying vec4 vQuerprofil;
 varying float vRolle;
 varying vec3 vWeltPos;
@@ -524,7 +671,7 @@ uniform vec3 uSchachtdeckel;
 ` : ''}
 ${mitRandverfall ? 'varying vec2 vAbriebkante;' : ''}
 ${mitSchotterspuren ? 'varying vec4 vSchotterspur;' : ''}` + BAND_RAUSCHEN_GLSL + (scans ? WEG_SCAN_GLSL : '')
-        + (substrat || endzustand ? OBERFLAECHEN_GLSL : ''))
+        + (substrat || endzustand || KOLLAPS_AN ? OBERFLAECHEN_GLSL : '') + (KOLLAPS_AN ? STRASSENBRACHE_GLSL : ''))
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
   float asphalt = 1.0 - step(.5, vRolle);
   float bord = step(1.5, vRolle) * (1.0 - step(2.5, vRolle));
@@ -586,6 +733,37 @@ ${mitSchotterspuren ? /* glsl */ `
 ${mitStrassendetail ? QUERSCHNITT_DETAIL_GLSL : ''}
 ${mitRandverfall ? QUERSCHNITT_RANDVERFALL_GLSL : ''}
 ${substrat ? querschnittSubstrat(mitSchotterspuren) : ''}
+${endzustand && mitHofzufahrt && mitSchotterspuren ? /* glsl */ `
+  if (vSchotterspur.w > 0.0) {
+    // Humus sammelt sich seitlich und zwischen den verdichteten Radspuren.
+    // Der hintere Rand verliert die Deckung, bis das örtliche Gelände durchkommt.
+    float x = vSchotterspur.x, t = vSchotterspur.y;
+    float phase = (station - x) * .27;
+    float tasche = smoothstep(.25,.76,.72 * fleck + .28 * korn);
+    float spurmitte = vSchotterspur.z > 0.0 ? vSchotterspur.z : .77;
+    float radabstand = abs(abs(x - .09*sin(t*4.3+phase)) - spurmitte);
+    float rad = (1.0 - smoothstep(.11,.32,radabstand + .07*(korn-.5))) * smoothstep(.015,.19,t);
+    float seitensaum = 1.0-smoothstep(.07,.49+.53*tasche, vSchotterspur.w-abs(x));
+    float zunge = (1.0-smoothstep(.06,.31+.16*tasche,abs(x-.10*sin(t*5.2+phase))))
+      * smoothstep(.26+.16*sin(phase),.74,t);
+    float hinterrand = smoothstep(.66+.11*sin(2.1*x+phase)+.09*rad,.98,
+      t+.13*(fleck-.5)+.052*(korn-.5));
+    float substratAnteil = max(max(seitensaum*smoothstep(.02,.22,t),zunge),hinterrand);
+    float bruchOrt = x*.73 + t*2.21 + .55*fleck + .15*korn + phase;
+    float spalt = abs(fract(bruchOrt)-.5);
+    float bruch = (1.0-smoothstep(.006,.023+min(.035,fwidth(bruchOrt)),spalt))
+      * smoothstep(.22,.65,fleck)*smoothstep(.17,.48,t)*(1.0-rad*.86);
+    vec3 humus = mix(vec3(.064,.041,.022),vec3(.083,.10,.032),tasche);
+    diffuseColor.rgb *= (vec3(.85,.77,.63)+.19*fleck) * (1.0-rad*(.22+.21*tasche));
+    diffuseColor.rgb = mix(diffuseColor.rgb,humus*(.62+.69*korn),
+      clamp(.12*tasche + .85*substratAnteil*(1.0-rad*.55)+.68*bruch,0.0,.96));
+    float aufsiedlung = smoothstep(.69,.96,t+.16*(fleck-.5)+.085*sin(x*2.31+phase)
+      +.06*(korn-.5)-.14*rad);
+    // Die bereits gezeichnete Wiese bleibt unter der dünnen Streu sichtbar.
+    diffuseColor.a *= 1.0 - max(aufsiedlung, .50*seitensaum*tasche*smoothstep(.24,.7,t));
+    if (diffuseColor.a < .025) discard;
+  }
+` : ''}
 ${endzustand ? STRASSENALTERUNG_GLSL + /* glsl */ `
   // Im Raster folgt dieselbe auslaufende Schicht der Geländeoberfläche.
   float auslaufOrt = vAuslauf + (randKorn-.5)*.31 + (randBoden-.5)*.38;
@@ -597,11 +775,16 @@ ${endzustand ? STRASSENALTERUNG_GLSL + /* glsl */ `
   diffuseColor.a *= auslaufDeckung;
   if (auslaufDeckung < .025) discard;
 ` : ''}
+${KOLLAPS_AN ? `float aufgegebeneDecke = asphalt * ${mitWuchs ? 'vAufgabe' : 'clamp(alter, 0.0, 1.0)'};
+  vec3 schotterScan = vec3(.5);
+  ${scans ? 'if (aufgegebeneDecke > .005) schotterScan = wegLiesAn(uWegFarbe, 1., welt).rgb;' : ''}
+  vec3 strassenbruch = altereStrassenbelag(diffuseColor, vWeltPos, abs(2.0 * quer - 1.0), aufgegebeneDecke, .25, schotterScan, false);` : ''}
 `)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
 ${mitStrassendetail ? 'roughnessFactor = clamp(mix(.98, .78, dunkel * 1.6 + spur * asphalt * .35) + .04 * (korn - .5), .76, .99);' : ''}
 ${mitRandverfall ? 'roughnessFactor = mix(roughnessFactor, .71, nasseKante * .65);' : ''}
 ${substrat ? 'roughnessFactor = mix(mix(roughnessFactor,.94,schotter*.77),.86,feinteil);' : ''}
+${KOLLAPS_AN ? 'roughnessFactor = mix(roughnessFactor, .71, strassenbruch.z);' : ''}
 ${endzustand ? 'roughnessFactor = mix(mix(roughnessFactor,.88,farbRest),.42,stehendesWasser*.72);' : ''}`)
       .replace('#include <normal_fragment_maps>', scans ? /* glsl */ `#include <normal_fragment_maps>
   vec3 belagNormal = inverseTransformDirection(normal, viewMatrix);
@@ -625,15 +808,27 @@ ${mitStrassendetail ? /* glsl */ `
       .replace('#include <normal_fragment_begin>', /* glsl */ `#include <normal_fragment_begin>
         normal = substratNormale(normal, vViewPosition,
           fahrbahnRelief * (1.0 - smoothstep(13.0,38.0,length(vViewPosition))), faceDirection);`);
+    if (KOLLAPS_AN) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>',
+      '#include <normal_fragment_maps>\nnormal = substratNormale(normal, vViewPosition, strassenbruch.y, faceDirection);');
   };
-  material.customProgramCacheKey = () => 'brachland-querschnitt' + (scans ? '-scans' : '')
+  material.customProgramCacheKey = () => 'brachland-querschnitt' + (mitWuchs ? '-wuchs' : '') + (scans ? '-scans' : '')
     + (mitSchotterspuren ? '-schotterspuren' : '') + (mitStrassendetail ? '-strassendetail' : '')
     + (mitRandverfall ? '-randverfall' : '') + (substrat ? '-substrat' : '')
-    + (endzustand ? '-strassenalterung' : '');
+    + (endzustand ? '-strassenalterung' : '') + (mitHofzufahrt ? '-einfahrtsaum' : '') + (KOLLAPS_AN ? '-kollaps' : '');
   return material;
 }
 
-export function baueWegMaterial(): THREE.MeshStandardMaterial {
+let asphaltKorn: THREE.Texture | undefined;
+function ladeAsphaltKorn() {
+  if (asphaltKorn) return asphaltKorn;
+  const karte = new THREE.TextureLoader().load('/material/asphalt-korn.webp');
+  karte.wrapS = karte.wrapT = THREE.RepeatWrapping;
+  karte.anisotropy = 8;
+  asphaltKorn = karte;
+  return karte;
+}
+
+export function baueWegMaterial(moor = false, talwege = false, feldweghub = false): THREE.MeshStandardMaterial {
   // `vertexColors` statt einer festen Farbe: In den Weltdaten stehen neun
   // OSM-Klassen über 170,5 km, von 8 m Asphalt bis 1,6 m Trampelpfad. Sie
   // unterschieden sich bis jetzt nur in der Breite. Farbe, Spurrinne und
@@ -642,10 +837,15 @@ export function baueWegMaterial(): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
     color: '#ffffff', vertexColors: true, roughness: 1, metalness: 0, transparent: true,
   });
+  const pfadsaum = moor || talwege;
+  const feldwegwuchs = talwege || feldweghub;
   const belagTyp = STRASSENVERFALL_AN ? 'vec3' : 'vec2';
-  const scans = BELAG_ECHT && WEG_TEXTUREN;
+  const scans = BELAG_ECHT || pfadsaum ? (wegScans ??= ladeWegScans()) : null;
+  const kornkarte = scans && WEGBRACHE_AN ? ladeAsphaltKorn() : null;
+  const erdsaum = pfadsaum || WELTLOOK_AN;
 
   material.onBeforeCompile = (shader) => {
+    if (kornkarte) shader.uniforms.uAsphaltKorn = { value: kornkarte };
     if (scans) {
       shader.uniforms.uWegFarbe = { value: scans.farbe };
       shader.uniforms.uWegNormal = { value: scans.normal };
@@ -653,13 +853,24 @@ export function baueWegMaterial(): THREE.MeshStandardMaterial {
     }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>',
-        `#include <common>\nattribute ${belagTyp} belag;\nvarying vec2 vBand;\nvarying ${belagTyp} vBelag;\nvarying vec3 vWeltPos;`)
+        `#include <common>\nattribute ${belagTyp} belag;\nvarying vec2 vBand;\nvarying ${belagTyp} vBelag;\nvarying vec3 vWeltPos;`
+        + (pfadsaum ? '\nattribute vec3 pfadprofil; varying vec3 vPfadprofil;' : '')
+        + (WEGBRACHE_AN ? '\nattribute float aufgabe; attribute float bruchschicht; varying float vAufgabe; varying float vBruchschicht;' : ''))
       .replace('#include <begin_vertex>',
-        '#include <begin_vertex>\n  vBand = uv;\n  vBelag = belag;\n  vWeltPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        '#include <begin_vertex>\n  vBand = uv;\n  vBelag = belag;\n  vWeltPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+        + (pfadsaum ? '\nvPfadprofil = pfadprofil;' : '')
+        + (WEGBRACHE_AN ? '\nvAufgabe = aufgabe; vBruchschicht = bruchschicht;' : ''));
+
+    if (feldweghub) shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aFeldwegHub;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n'+FELDWEG_FERNE_GLSL);
 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vBand;\nvarying ${belagTyp} vBelag;\nvarying vec3 vWeltPos;\n`
-        + BAND_RAUSCHEN_GLSL + (STRASSENPROFIL_AN ? ASPHALTRAND_GLSL : '') + (scans ? WEG_SCAN_GLSL : ''))
+        + (pfadsaum ? 'varying vec3 vPfadprofil;\n' : '')
+        + BAND_RAUSCHEN_GLSL + (WEGBRACHE_AN ? 'varying float vAufgabe; varying float vBruchschicht;\n' + OBERFLAECHEN_GLSL + STRASSENBRACHE_GLSL : '')
+        + (kornkarte ? 'uniform sampler2D uAsphaltKorn;\n' : '')
+        + (STRASSENPROFIL_AN ? ASPHALTRAND_GLSL : '') + (scans ? WEG_SCAN_GLSL : ''))
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
   float quer = abs(vBand.x);
   float rand = 1.0 - quer;
@@ -685,14 +896,115 @@ ${STRASSENPROFIL_AN ? `
   if (vBelag.z > 0.0 && vBelag.y < .30) randbreite = asphaltRandbreite(fleck);
 ` : ''}
   diffuseColor.a *= smoothstep(0.0, randbreite, rand);
+${erdsaum ? `
+  // Feuchte Mulden und nach innen verzahnte Erdkrümel am nicht befestigten Rand.
+  float schlick = smoothstep(.33, .77, fleck * .62 + bandRauschen(vWeltPos.xz * 3.2) * .38);
+  float unbefestigt = smoothstep(.70, .98, vBelag.y);
+  float einwuchs = unbefestigt * smoothstep(.43, .95, quer + .16 * (fleck - .5));
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(.83,.78,.64), vec3(.54,.51,.43), schlick), unbefestigt);
+  diffuseColor.a *= 1.0 - einwuchs * (.14 + .42 * schlick);
+  ${WELTLOOK_AN ? `
+  // Abtrag auf gebundener Decke sammelt sich am Rand und in breiten Rissen.
+  float deckeAlt = 1.0 - smoothstep(.22,.45,vBelag.y);
+  float randboden = deckeAlt * smoothstep(.57,.98,quer + .21*(fleck-.5)) * (.19 + .52*schlick);
+  vec3 ablagerung = mix(vec3(.095,.076,.054),vec3(.075,.087,.051),schlick);
+  diffuseColor.rgb = mix(diffuseColor.rgb,ablagerung,randboden);
+  diffuseColor.a *= 1.0 - randboden*.40;
+  ` : ''}
+` : ''}
 ${scans ? `
   // D285: Scan nach Belag; Feldweg zwischen den Spuren Graspfad.
   float wegR = vBelag.y < 0.3 ? 0.0 : vBelag.y < 0.8 ? 1.0 : 2.0;
   float wegGras = step(0.4, vBelag.x) * (1.0 - smoothstep(0.22, 0.38, quer));
-  vec3 wegScan = mix(wegLies(uWegFarbe, wegR).rgb, wegLies(uWegFarbe, 3.0).rgb, wegGras) * 2.0;
+  ${pfadsaum ? `float pfadSpurtiefe = 0.0;
+  if (vPfadprofil.x > 0.0) {
+    // Abgetragene Radläufe oder eine einzelne Fußspur zwischen Streu und Altgras.
+    // In der Mitte und am Saum wird der echte, ortsfeste Untergrund sichtbar.
+    vec2 ort = vWeltPos.xz;
+    float lage = bandRauschen(ort * .32);
+    float pixel = length(fwidth(ort));
+    float kleinteil = (fleck - .5) * (1.0 - smoothstep(.16, .55, pixel));
+    float versatz = .22 * (lage - .5) + .09 * kleinteil;
+    ${feldwegwuchs ? `if (vBelag.x > .53) versatz = ${FELDWEG_SPURVERSATZ_GLSL};` : ''}
+    float seite = vBand.x * vPfadprofil.x;
+    float radabstand = min(.73, .52 * vPfadprofil.x);
+    float rad = abs(abs(seite + versatz) - radabstand);
+    float brei = .13 + .15 * lage + .065 * schlick;
+    float radlauf = 1.0 - smoothstep(brei, brei + .17 + min(.24, pixel), rad);
+    float fuss = 1.0 - smoothstep(.15, max(.35,.91*vPfadprofil.x), abs(seite + versatz));
+    float spur = vBelag.x >= .4 ? radlauf : fuss;
+    float torf = smoothstep(.19,.76,.62*lage + .38*schlick);
+    float offen = mix(.055 * torf, .73 + .24*torf, spur);
+    ${talwege ? `
+    // Tragfähiger Kies bleibt auch zwischen benutzten Radläufen liegen.
+    // Auf Erde und aufgegebenen Wegen kommt die örtliche Bodenauflage weiter hinein.
+    float kies = 1.0 - smoothstep(.72, .82, vBelag.y);
+    float nutzung = ${WEGBRACHE_AN ? '1.0 - vAufgabe' : '.5'};
+    float zwischen = mix(.06 + .14 * nutzung, .38 + .47 * nutzung, kies);
+    offen = mix(zwischen * (.84 + .16 * lage), .80 + .16 * nutzung, spur);
+    ` : ''}
+    ${feldwegwuchs ? `
+    if (vBelag.x > .53) {
+      // Zum selben ortsfesten Grasnest wie in feldwegNarbe gehören der
+      // durchwurzelte Mittelrücken und die abschnittsweise zugewachsene Radspur.
+      float narbe = smoothstep(.29, .71, .72 * bandRauschen(ort * .11) + .28 * lage);
+      float insel = smoothstep(.17, .71, narbe);
+      float einwuchs = ${WEGBRACHE_AN ? 'vAufgabe' : '1.0'} * mix(.71, 1.0, smoothstep(.72, .82, vBelag.y));
+      offen *= 1.0 - .88 * insel * einwuchs;
+      spur *= 1.0 - insel * einwuchs;
+    }
+    ` : ''}
+    float auslauf = .86 + .78*lage + .35*quer;
+    if (vPfadprofil.y >= 0.0) offen *= smoothstep(0.0, auslauf, vBand.y);
+    if (vPfadprofil.z >= 0.0) offen *= smoothstep(0.0, auslauf, vPfadprofil.z - vBand.y);
+    diffuseColor.a *= offen;
+    ${talwege ? `
+    diffuseColor.rgb *= mix(vec3(.89,.82,.72), vec3(.71,.64,.54), spur*schlick*(1.0-kies));
+    pfadSpurtiefe = -mix(.022,.007,kies) * spur * (.52 + .48*schlick);
+    ` : `
+    diffuseColor.rgb *= mix(vec3(.79,.71,.64), vec3(.55,.46,.39), spur*torf);
+    pfadSpurtiefe = -.024 * spur * (.45 + .55*torf);
+    `}
+    // Unter der transparenten Spur liefert das Terrain den lokalen Wald- oder
+    // Wiesenboden. Ein gesonderter Graspfadscan würde beide wieder grün tönen.
+    wegGras = 0.0;
+  }` : ''}
+  // Auf Asphalt dient der zweite bestehende Atlaszugriff der freigelegten Tragschicht.
+  float nebenRolle = ${WEGBRACHE_AN ? 'wegR < .5 ? 1.0 : 3.0' : '3.0'};
+  vec3 nebenFarbe = wegLies(uWegFarbe, nebenRolle).rgb;
+  vec2 scanOrt = vWeltPos.xz;
+  ${kornkarte ? `float kornRauheit = 1.0;
+  float asphaltAnteil = step(-.5, vBruchschicht) * (1.0 - step(.5, vBruchschicht));
+  vec4 kornPbr = vec4(.5, .65, .88, .32);
+  if (asphaltAnteil > .5) {
+    // Farbe, Porenschatten, Rauheit und Höhe stammen aus derselben 2-m-Aufnahme.
+    // In der Nähe verschiebt sich der Blick in die Poren beim Vorbeigehen.
+    vec2 kornUv = scanOrt / uWegMeter.x;
+    vec2 kornDx = dFdx(kornUv), kornDy = dFdy(kornUv);
+    kornPbr = textureGrad(uAsphaltKorn, kornUv, kornDx, kornDy);
+    vec3 oben = normalize(cross(dFdx(vWeltPos), dFdy(vWeltPos)));
+    float nah = 1.0 - smoothstep(.015, .07, max(length(kornDx), length(kornDy)) * uWegMeter.x);
+    // Bei gleichem Abtastort enthält die erste Probe bereits alle vier Kanäle.
+    if (nah > 0.0) {
+      vec3 sicht = normalize(cameraPosition - vWeltPos);
+      oben *= sign(oben.y);
+      float winkel = dot(oben, sicht);
+      vec2 entlang = (sicht - winkel * oben).xz / max(.24, winkel);
+      scanOrt += entlang * ((kornPbr.a - .32) * .028 * nah);
+      kornPbr = textureGrad(uAsphaltKorn, scanOrt / uWegMeter.x, kornDx, kornDy);
+    }
+    kornRauheit = kornPbr.b;
+  }` : ''}
+  vec3 wegScan = mix(wegLiesAn(uWegFarbe, wegR, scanOrt).rgb, nebenFarbe, wegGras) * 2.0;
+  ${kornkarte ? `if (asphaltAnteil > .5) {
+    // Offene Poren schlucken Licht, die hellen Splittkanten ragen aus dem Bindemittel.
+    float splitt = clamp(1.0 + 2.9 * (kornPbr.r - .50), .45, 2.15);
+    wegScan = vec3(splitt * (.57 + .62 * kornPbr.g)) * mix(vec3(1.), wegScan, .17);
+  }` : ''}
   // Alter Asphalt ist grau, nicht schwarz: die Palette bleibt der Ton, der Belag hellt um 30 % auf.
   diffuseColor.rgb *= wegScan * (wegR < 0.5 ? 1.3 : 1.0);
-  vec3 wegNt = mix(wegLies(uWegNormal, wegR).xyz, wegLies(uWegNormal, 3.0).xyz, wegGras) * 2.0 - 1.0;` : ''}
+  vec3 nebenNt = wegLies(uWegNormal, nebenRolle).xyz * 2.0 - 1.0;
+  vec3 wegNt = mix(wegLiesAn(uWegNormal, wegR, scanOrt).xyz * 2.0 - 1.0, nebenNt, wegGras);` : ''}
 ${STRASSENVERFALL_AN ? /* glsl */ `
   if (vBelag.z > 0.0) {
     // Meterfeste, versetzte Frostaufbrüche am Rand. Hohe Verfallswerte lassen
@@ -720,6 +1032,29 @@ ${STRASSENPROFIL_AN ? /* glsl */ `
     diffuseColor.a *= 1.0 - aufbruch * .92;
   }
 ` : ''}
+${WEGBRACHE_AN ? /* glsl */ `
+  // Nach Jahrzehnten stehen Deckenreste zwischen freigelegtem Untergrund.
+  // Ein schmaler durchgehender Kern bleibt als begehbare Spur erkennbar.
+  float aufgabe = vAufgabe * (1.0 - smoothstep(.49, .85, vBelag.y));
+  vec3 strassenbruch = altereStrassenbelag(diffuseColor, vWeltPos, quer, aufgabe, .96, ${scans ? 'nebenFarbe' : 'vec3(.5)'}, true);
+  // Heller gebrochener Splitt steckt auch in der Flanke. Der lockere Grund
+  // enthält kantige Körner mit Feinmaterial in den Zwischenräumen.
+  if (vBruchschicht > .5) {
+    vec2 kiesOrt = vWeltPos.xz;
+    float kiesPixel = max(length(dFdx(kiesOrt)), length(dFdy(kiesOrt)));
+    float brocken = substratKiesel(kiesOrt, kiesPixel, 12.5);
+    ${scans ? `float kiesTon = dot(nebenFarbe, vec3(.299, .587, .114));
+    float scanKorn = clamp((kiesTon - .5) * 8.0, -.54, .74);` : 'float scanKorn = 0.0;'}
+    vec3 feinboden = mix(vec3(.109, .098, .081), vec3(.064, .059, .050), strassenbruch.z);
+    vec3 mineral = vec3(.169, .171, .163);
+    vec3 bett = mix(feinboden, mineral, clamp(.30 + scanKorn * .5 + .95 * brocken, 0.0, 1.0));
+    vec3 flanke = mix(vec3(.085, .083, .077), mineral, smoothstep(-.3, .46, scanKorn));
+    diffuseColor.rgb = (vBruchschicht < 1.5 ? flanke : bett) * (1.0 + .62 * scanKorn);
+    diffuseColor.a = 1.0;
+    strassenbruch = vec3(1.0, .009 * brocken, strassenbruch.z);
+  }
+  ${scans ? 'if (wegR < .5) wegNt = mix(wegNt, nebenNt, strassenbruch.x);' : ''}
+` : ''}
 `)
       .replace('#include <normal_fragment_maps>', scans ? `#include <normal_fragment_maps>
   {
@@ -727,9 +1062,12 @@ ${STRASSENPROFIL_AN ? /* glsl */ `
     wn = normalize(wn + vec3(wegNt.x, 0.0, wegNt.y) * 0.8);
     normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
   }` : '#include <normal_fragment_maps>');
+    if (WEGBRACHE_AN) shader.fragmentShader = shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(' + (kornkarte ? 'mix(roughnessFactor, kornRauheit, asphaltAnteil * (1.0 - strassenbruch.x))' : 'roughnessFactor') + ', .71, strassenbruch.z);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = substratNormale(normal, vViewPosition, strassenbruch.y' + (pfadsaum ? ' + pfadSpurtiefe' : '') + ', faceDirection);');
   };
 
-  material.customProgramCacheKey = () => 'brachland-weg-v2' + (scans ? '-scans' : '')
-    + (STRASSENVERFALL_AN ? '-verfall' : '') + (STRASSENPROFIL_AN ? '-profil' : '');
+  material.customProgramCacheKey = () => 'brachland-weg-v3' + (feldweghub ? '-radrelief' : '') + (talwege ? '-talpfade' : moor ? '-moorpfade' : '') + (feldwegwuchs ? '-narbe' : '') + (scans ? '-scans' : '') + (erdsaum ? '-erdsaum' : '') + (WELTLOOK_AN ? '-deckschicht' : '')
+    + (STRASSENVERFALL_AN ? '-verfall' : '') + (STRASSENPROFIL_AN ? '-profil' : '') + (WEGBRACHE_AN ? '-kollaps' : '');
   return material;
 }

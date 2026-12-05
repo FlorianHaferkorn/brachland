@@ -3,6 +3,8 @@ LoD2-Import (D290): echte Trauf- und Firsthöhen, Dachform und Firstrichtung je 
 3D-Gebäudemodellen der Bayerischen Vermessungsverwaltung (LoD2, CityGML 1.0, UTM 32N / DHHN2016).
 
   python3 tools/lod2import.py            # lädt fehlende Kacheln nach .cache/lod2/, schreibt public/world/oental-lod2.json
+  python3 tools/lod2import.py --region fahlmoos --ohne-dop
+                                       # kompakte Dachmaße und -formen, ohne Luftbilder oder Zusatzpakete
   python3 tools/lod2import.py --dachmasse 508 510 512 --kachelordner .cache/d331-massprobe
                                        # ergänzt die Dachkörperprobe ohne Abruf neuer Luftbilder
   python3 tools/lod2import.py --dachmasse 410 413 444 506 507 509 511 513 --koerper --kachelordner .cache/d331-massprobe
@@ -15,7 +17,7 @@ Luftbild-Kacheln 256 m mit 0,25 m/Pixel, zwischengespeichert in .cache/lod2/dop/
 Lizenz: CC BY 4.0 (Nutzungsbedingungen geodaten.bayern.de: „Die kostenfreien Datensätze … stehen unter CC BY 4.0“),
 Namensnennung „Bayerische Vermessungsverwaltung – www.geodaten.bayern.de“, Änderungen angeben (assets/HERKUNFT.md).
 
-Ausgabe: eine Liste in der Reihenfolge von `welt.gebaeude` (oental.json), je OSM-Gebäude `null` oder
+Ausgabe: eine Liste in der Reihenfolge von `welt.gebaeude` der Region, je OSM-Gebäude `null` oder
 {"t": Traufhöhe, "f": Firsthöhe über Grund in m, "d": Dachform (AdV-Schlüssel 1000 Flach, 2100 Pult, 3100 Sattel,
 3200 Walm, 3300 Krüppelwalm, …), "w": Firstrichtung als Winkel in der Weltebene (atan2(dz, dx), Grad)}.
 Feld "c": Dachfarbe aus DOP20 (siehe oben), sonnige Hälfte ohne Bewuchs und Module (D292). Zuordnung: der Grundriss-Schwerpunkt des LoD2-Gebäudes liegt im OSM-Grundriss; bei mehreren das grösste.
@@ -28,12 +30,14 @@ import json
 import math
 import os
 from argparse import ArgumentParser
+from pathlib import Path
+import subprocess
+from tempfile import NamedTemporaryFile
 import urllib.request
 import xml.etree.ElementTree as ET
 
 ROH = '.cache/lod2'
-WELT = 'public/world/oental.json'
-AUS = 'public/world/oental-lod2.json'
+WELTORDNER = Path('public/world')
 NS = {'bldg': 'http://www.opengis.net/citygml/building/1.0', 'gml': 'http://www.opengis.net/gml'}
 A_WGS, F_WGS, K0, L0 = 6378137.0, 1 / 298.257223563, 0.9996, math.radians(9)
 E2 = F_WGS * (2 - F_WGS)
@@ -125,7 +129,44 @@ def umgrenzung(poly):
     return min(la), min(lo), max(la), max(lo)
 
 
+def lade_citygml(kachel, pfad):
+    """Der System-Download verwendet den Zertifikatsspeicher des Macs."""
+    url = f'https://download1.bayernwolke.de/a/lod2/citygml/{kachel}.gml'
+    with NamedTemporaryFile(dir=pfad.parent, prefix=f'{kachel}.', suffix='.tmp', delete=False) as datei:
+        zwischen = Path(datei.name)
+    try:
+        subprocess.run(
+            ['curl', '--fail', '--location', '--silent', '--show-error', '--connect-timeout', '10',
+             '--max-time', '180', '--retry', '2', '--user-agent', 'brachland-werkzeug/1.0',
+             '--output', str(zwischen), url],
+            check=True,
+        )
+        zwischen.replace(pfad)
+    finally:
+        zwischen.unlink(missing_ok=True)
+
+
+def schreibe_datensatz(pfad, daten):
+    """Erst eine vollständige Ausgabe ersetzt den bisherigen Datensatz."""
+    with NamedTemporaryFile(dir=pfad.parent, prefix=f'{pfad.stem}.', suffix='.tmp',
+                            mode='w', encoding='utf-8', delete=False) as datei:
+        zwischen = Path(datei.name)
+        try:
+            json.dump(daten, datei, separators=(',', ':'), allow_nan=False)
+            datei.close()
+            zwischen.chmod(0o644)
+            zwischen.replace(pfad)
+        finally:
+            zwischen.unlink(missing_ok=True)
+
+
 parser = ArgumentParser(description='Amtliche LoD2-Daten den OSM-Grundrissen zuordnen')
+parser.add_argument('--region', default='oental', choices=sorted(pfad.stem for pfad in Path('content/regions').glob('*.json')),
+                    help='Region aus content/regions (Vorgabe: oental).')
+parser.add_argument('--ohne-dop', action='store_true',
+                    help='Vollimport der Dachmaße ohne Luftbilder und Dachfarben.')
+parser.add_argument('--ausgabe', type=Path,
+                    help='Abweichender Dateipfad, etwa für einen Vergleichslauf.')
 parser.add_argument('--dachmasse', type=int, nargs='+', metavar='INDEX',
                     help='Nur die Dachmaße ausgewählter Gebäude ergänzen.')
 parser.add_argument('--koerper', action='store_true',
@@ -133,7 +174,9 @@ parser.add_argument('--koerper', action='store_true',
 parser.add_argument('--kachelordner', default=ROH, help='Ordner für die CityGML- und DOP20-Kacheln.')
 argumente = parser.parse_args()
 ROH = argumente.kachelordner
-welt = json.load(open(WELT))['welt']
+WELT = WELTORDNER / f'{argumente.region}.json'
+AUS = argumente.ausgabe or WELTORDNER / f'{argumente.region}-lod2.json'
+welt = json.loads(WELT.read_text(encoding='utf-8'))['welt']
 bbox = welt['bbox']
 mittel_lat = (bbox[0] + bbox[2]) / 2
 indexe = argumente.dachmasse
@@ -141,7 +184,8 @@ if indexe and any(not 0 <= i < len(welt['gebaeude']) for i in indexe):
     parser.error('Gebäudeindex außerhalb der Weltdaten.')
 if argumente.koerper and not indexe:
     parser.error('--koerper braucht die Gebäudeauswahl aus --dachmasse.')
-if not indexe:
+mit_dop = not indexe and not argumente.ohne_dop
+if mit_dop:
     import numpy as np
     from PIL import Image, ImageDraw
 kachelauswahl = sorted({
@@ -150,11 +194,12 @@ kachelauswahl = sorted({
 os.makedirs(ROH, exist_ok=True)
 gebaeude = []
 for k in kachelauswahl:
-    pfad = f'{ROH}/{k}.gml'
-    if not os.path.exists(pfad):
-        req = urllib.request.Request(f'https://download1.bayernwolke.de/a/lod2/citygml/{k}.gml', headers={'User-Agent': 'brachland-werkzeug/1.0'})
-        with urllib.request.urlopen(req) as r, open(pfad, 'wb') as f:
-            f.write(r.read())
+    pfad = Path(ROH) / f'{k}.gml'
+    if not pfad.exists():
+        try:
+            lade_citygml(k, pfad)
+        except (OSError, subprocess.CalledProcessError) as fehler:
+            parser.exit(1, f'Konnte LoD2-Kachel {k} nicht laden ({fehler}).\n')
     for _, el in ET.iterparse(pfad):
         if el.tag != '{http://www.opengis.net/citygml/building/1.0}Building':
             continue
@@ -203,7 +248,7 @@ for k in kachelauswahl:
         gebaeude.append({'lat': lat, 'lon': lon, 't': round(traufe, 2), 'f': round(first, 2), 'd': int(dach), 'w': w, 'a': flaeche,
                          'cx': cx, 'cy': cy, 'firstkante': firstkante,
                          'koerper': koerper,
-                         'dach': [[(p[0], p[1]) for p in poly] for poly in dach_poly]})
+                         'dach': [[(p[0], p[1]) for p in poly] for poly in dach_poly] if indexe or mit_dop else []})
 
 
 def zuordnung(poly):
@@ -258,14 +303,14 @@ if indexe:
             if any(k is None for k in koerper):
                 parser.error(f'Kein geschlossener amtlicher Grundriss und Dachkörper für Gebäude {i}.')
             ergebnis[i]['koerper'] = koerper
-    with open(AUS, 'w') as datei:
-        json.dump(ergebnis, datei, separators=(',', ':'))
+    schreibe_datensatz(AUS, ergebnis)
     print(f'LoD2: Dachmaße für {len(indexe)} Gebäude ergänzt → {AUS}')
     raise SystemExit(0)
 
 # Dachfarbe aus DOP20: Kacheln zu 256 m, 1024 Pixel (0,25 m/Pixel).
 KANTE, PX = 256, 1024
-os.makedirs(f'{ROH}/dop', exist_ok=True)
+if mit_dop:
+    os.makedirs(f'{ROH}/dop', exist_ok=True)
 kachel_bilder = {}
 def dop_kachel(kx, ky):
     if (kx, ky) not in kachel_bilder:
@@ -312,6 +357,11 @@ for g in welt['gebaeude']:
         continue
     b = max(kand, key=lambda b: b['a'])
     treffer += 1
-    ergebnis.append({'t': b['t'], 'f': b['f'], 'd': b['d'], 'w': b['w'], 'c': dachfarbe(b)})
-json.dump(ergebnis, open(AUS, 'w'), separators=(',', ':'))
-print(f'LoD2: {len(gebaeude)} Gebäude in {len(kachelauswahl)} Kacheln, {treffer} von {len(welt["gebaeude"])} OSM-Gebäuden zugeordnet → {AUS} ({os.path.getsize(AUS) // 1024} KB)')
+    daten = {feld: b[feld] for feld in ('t', 'f', 'd', 'w')}
+    if mit_dop:
+        daten['c'] = dachfarbe(b)
+    ergebnis.append(daten)
+schreibe_datensatz(AUS, ergebnis)
+print(f'LoD2: {len(gebaeude)} amtliche Gebäude in {len(kachelauswahl)} Kacheln, '
+      f'{treffer} von {len(welt["gebaeude"])} OSM-Gebäuden zugeordnet '
+      f'({len(welt["gebaeude"]) - treffer} ohne Treffer) → {AUS} ({AUS.stat().st_size} Byte)')

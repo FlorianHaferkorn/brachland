@@ -1,8 +1,61 @@
 /** D361/D366: Bodenstreu — deterministisch, Dichte nach Biom, Wasser frei, auf dem Gelände; unter der Krone geschlossen. */
 import assert from 'node:assert/strict';
-import { baumRaster, KRONE_UEBERGANG, kronenDeckung, naechsteKrone, streuMatrizen } from '../src/world/streukarten.js';
+import { baumRaster, KRONE_UEBERGANG, kronenDeckung, wegstreuStandort, naechsteKrone, streuMatrizen, streuMatrizenSchritte, type StreuCache } from '../src/world/streukarten.js';
 import type { Biom } from '../src/world/osm.js';
-import { Vector3, Quaternion } from 'three';
+import { Vector3, Vector4, Quaternion } from 'three';
+
+import { NodeIO } from '@gltf-transform/core';
+import { baueWaldzweig } from '../src/world/streuung.js';
+import { passeWaldholzAn } from '../src/world/waldholz.js';
+import { attrappeGeometrie, type PropInstanz } from '../src/world/props.js';
+import { baueKollision } from '../src/spieler/kollision.js';
+
+// Auf der geneigten Waldparzelle liegt der Stamm in beiden Geländeachsen.
+// Sein Rand blockiert die Figur, eine flach am Baum verwurzelte Wurzel nicht.
+const hang = (x: number,z: number) => .21 * (x-4000) - .08 * (z-4000);
+const waldholz: PropInstanz[] = [
+  { art:'totholz', variante:0, position:[4000,0,4000], skalierung:1, drehung:0 },
+  { art:'laubbaum', variante:1, position:[4010,0,4000], skalierung:1, drehung:0 },
+  { art:'totholz', variante:4, position:[4012,0,4000], skalierung:1, drehung:0 },
+  { art:'totholz', variante:2, position:[4020,0,4000], skalierung:1, drehung:0 },
+];
+passeWaldholzAn(waldholz,{ hoehe: hang, biom: ()=>'wald', wasserTiefe: ()=>0 },(x)=>x>4019);
+assert.equal(waldholz[0].variante,9);
+assert.ok(Math.abs(Math.tan(waldholz[0].bodenwinkel![0])-.21)<1e-8);
+assert.ok(Math.abs(Math.tan(waldholz[0].bodenwinkel![1])+.08)<1e-8);
+assert.ok(Math.abs(waldholz[2].position[0]-4010-.68)<1e-6);
+assert.equal(waldholz[3].variante,2,'Weg bleibt frei');
+const stammfeld = baueKollision([waldholz[0],waldholz[2]],undefined,0,0,[]);
+assert.equal(stammfeld.anzahl,1);
+assert.ok(stammfeld.schiebeRaus(4001.6,4000.03)[1]>4000.5,'Körper deckt auch das Stammende');
+assert.deepEqual(stammfeld.schiebeRaus(4000,4000.70),[4000,4000.70]);
+for (const [variante,laenge] of [[9,4.13],[10,3.14]]) {
+  const geo=attrappeGeometrie('totholz',variante);
+  geo.computeBoundingBox();
+  assert.ok(Math.abs(geo.boundingBox!.max.x-geo.boundingBox!.min.x-laenge)<.02, 'Schaftlänge bleibt auch im Fern-LOD erhalten');
+  assert.ok(geo.index!.count/3 < 50);
+  geo.dispose();
+}
+// Eine Astspitze kann einen Scan formal auf y=0 stellen, während seine Enden
+// in der Luft hängen. Deshalb die Unterseite der Rinde an beiden Enden prüfen.
+const glb = await new NodeIO().read('public/props/totholz_bruchstamm.glb');
+const ecken = glb.getRoot().listMeshes()[0].listPrimitives()[0].getAttribute('POSITION')!;
+const ecke: [number, number, number] = [0, 0, 0];
+for (const ende of [ecken.getMin(ecke)[0], ecken.getMax(ecke)[0]]) {
+  const rand: number[] = [];
+  for (let i = 0; i < ecken.getCount(); i++) {
+    const [x,y] = ecken.getElement(i, ecke);
+    if (Math.abs(x-ende) < .27) rand.push(y);
+  }
+  rand.sort((a,b)=>a-b);
+  const unterseite = rand[Math.floor(rand.length * .05)];
+  assert.ok(unterseite < .02 && unterseite > -.11, 'untere Rinde des Stammendes sitzt auf dem Boden');
+}
+const zweig=baueWaldzweig();
+zweig.computeBoundingBox();
+assert.equal(zweig.getAttribute('position').count/3,64);
+assert.ok(zweig.boundingBox!.max.x-zweig.boundingBox!.min.x < .56 && zweig.boundingBox!.max.x > .2);
+zweig.dispose();
 
 const hoehe = (x: number, z: number) => 0.2 * x + 0.05 * z;
 const zaehle = (biom: Biom) => streuMatrizen(0, 0, 30, hoehe, () => biom).reduce((n, l) => n + l.length, 0);
@@ -80,6 +133,33 @@ for (const [x, z] of [[0, 0], [15.2, -.7], [-.3, 1], [440, -200], [0, 0]]) {
   assert.deepEqual(streuMatrizen(x, z, 18, hoehe, () => 'wald', raster, cache), normal);
 }
 
+// Auch während der zweiten, feineren Kronenschicht darf ein Teleport die Arbeit
+// verwerfen. Ein halbfertiges Fenster darf die letzte fertige Lage nicht ersetzen.
+const laufCache: StreuCache = {};
+streuMatrizen(0, 0, 18, hoehe, () => 'wald', raster, laufCache);
+const startInseln = laufCache.inseln, startKronen = laufCache.kronen;
+let biomproben = 0;
+const probebiom = (): Biom => { biomproben++; return 'wald'; };
+const abgebrochen = streuMatrizenSchritte(16, 2, 18, hoehe, probebiom, raster, laufCache);
+for (let schritt = 0; schritt < 28; schritt++) {
+  biomproben = 0;
+  assert.equal(abgebrochen.next().done, false);
+  assert.ok(biomproben <= 64, 'Ein Teilschritt bearbeitet zu viele Saatzellen');
+  assert.equal(laufCache.inseln, startInseln);
+  assert.equal(laufCache.kronen, startKronen);
+}
+abgebrochen.return([[], [], [], []]);
+const neustart = streuMatrizenSchritte(-21, 4, 18, hoehe, probebiom, raster, laufCache);
+let ergebnis;
+do {
+  biomproben = 0;
+  ergebnis = neustart.next();
+  assert.ok(biomproben <= 64);
+} while (!ergebnis.done);
+assert.deepEqual(ergebnis.value, streuMatrizen(-21, 4, 18, hoehe, () => 'wald', raster));
+assert.notEqual(laufCache.inseln, startInseln);
+assert.notEqual(laufCache.kronen, startKronen);
+
 // Randzellen und unmittelbar benachbarte, gleich weit entfernte Bäume:
 // Die Reihenfolge der alten 3 × 3-Suche entscheidet über Laub oder Nadeln.
 const baumliste = [
@@ -98,3 +178,23 @@ for (const x of [-24, -16.01, -8, -0.01, 0, 1.25, 8, 24]) for (const z of [-16, 
   assert.deepEqual(naechsteKrone(nachbarn, x, z), soll);
   assert.deepEqual(naechsteKrone(nachbarn, x, z, true), soll && soll.rand < KRONE_UEBERGANG / 2 ? soll : null);
 }
+
+// Der kartierte Weg schneidet beide Streuschichten auch unter einer geschlossenen Krone.
+const randstreu = wegstreuStandort(x => Math.abs(x) - 1.75, (_x, z) => z > 7 ? .3 : 0);
+const streuprobe = (x: number, cache?: Parameters<typeof streuMatrizen>[6]) =>
+  streuMatrizen(x, 0, 15, hoehe, () => 'wald', raster, cache, randstreu);
+const muster = streuprobe(0).flat();
+assert.ok(muster.length > 10);
+assert.ok(muster.every(m => Math.abs(m.elements[12]) >= 1.93 && m.elements[14] <= 7));
+const fern = (m: import('three').Matrix4) => Math.abs(m.elements[12]) > 4.35 && m.elements[14] <= 7;
+assert.deepEqual(muster.filter(fern), streuMatrizen(0, 0, 15, hoehe, () => 'wald', raster).flat().filter(fern));
+const moorCache = {};
+for (const x of [0, 5, -2]) assert.deepEqual(streuprobe(x, moorCache), streuprobe(x));
+
+// Die von Hand ausgestattete Hofstreu bleibt im ganzen sichtbaren 45-m-Ring
+// bitgleich. Dahinter gelten die Regeln wieder, auch wenn Wasser den Weg kreuzt.
+const hofstreu = wegstreuStandort(() => -2, () => .8, new Vector4(-5, -5, 5, 5));
+const ohneMaske = streuMatrizen(0, 0, 45, hoehe, () => 'wald', raster);
+assert.deepEqual(streuMatrizen(0, 0, 45, hoehe, () => 'wald', raster, undefined, hofstreu), ohneMaske);
+assert.equal(hofstreu(58, 0), false);
+assert.equal(hofstreu(0, -58), false);

@@ -43,8 +43,11 @@ export async function bereiteHofwestroute(seite, weg = messroute('hofwest')) {
     const leinwand = document.querySelector('canvas');
     if (!leinwand) throw new Error('Leinwand fehlt.');
     const id = 325;
-    let mausX = 700;
-    const mausY = 280;
+    const rahmen = leinwand.getBoundingClientRect();
+    // Die rechte Leinwandhälfte dreht den Blick. Ein fester Pixelwert
+    // landet ab 1400 px Breite im Bewegungsstock und überschreibt W.
+    let mausX = rahmen.left + rahmen.width * .75;
+    const mausY = rahmen.top + rahmen.height * .45;
     const maus = (ziel, typ, x) => ziel.dispatchEvent(new PointerEvent(typ, {
       pointerId: id, pointerType: 'mouse', clientX: x, clientY: mausY,
     }));
@@ -55,7 +58,7 @@ export async function bereiteHofwestroute(seite, weg = messroute('hofwest')) {
       if (ereignis.code !== 'KeyW' || zustand.startMs !== null) return;
       zustand.startMs = performance.timeOrigin + performance.now();
       let ziel = 1, gier = blick;
-      let letzterFortschritt = null;
+      let letzterFortschritt = null, gehzeit = 0;
       maus(leinwand, 'pointerdown', mausX);
 
       const ende = (fehler, zeit) => {
@@ -67,6 +70,10 @@ export async function bereiteHofwestroute(seite, weg = messroute('hofwest')) {
       };
       const schritt = zeit => {
         const jetzt = performance.timeOrigin + zeit;
+        const vorher = zustand.bilder.at(-1)?.[0] ?? zustand.startMs;
+        // Spieler begrenzt einen Simulationsschritt auf 100 ms. Eine Pause der
+        // Bildausgabe verlängert die gemessene Bildzeit, aber nicht den Fußweg.
+        gehzeit += Math.max(0, Math.min(100, jetzt - vorher));
         const { x, z } = position;
         zustand.bilder.push([jetzt, x, z]);
         if (Math.hypot(x - punkte[ziel][0], z - punkte[ziel][1]) < 0.9) {
@@ -74,13 +81,13 @@ export async function bereiteHofwestroute(seite, weg = messroute('hofwest')) {
           if (ziel === weststrasse) zustand.westMs = jetzt;
           if (++ziel === punkte.length) { ende(null, jetzt); return; }
         }
-        letzterFortschritt ??= { x, z, zeit: jetzt };
-        if (jetzt - letzterFortschritt.zeit > 900) {
+        letzterFortschritt ??= { x, z, zeit: gehzeit };
+        if (gehzeit - letzterFortschritt.zeit > 900) {
           if (Math.hypot(x - letzterFortschritt.x, z - letzterFortschritt.z) < 1.35) {
             ende(`Zu wenig Bewegung vor Wegpunkt ${ziel} bei ${x.toFixed(2)}, ${z.toFixed(2)}.`, jetzt);
             return;
           }
-          letzterFortschritt = { x, z, zeit: jetzt };
+          letzterFortschritt = { x, z, zeit: gehzeit };
         }
         if (jetzt - zustand.startMs > 65000) { ende('Route nach 65 s unvollständig.', jetzt); return; }
         const [tx, tz] = punkte[ziel];
@@ -88,7 +95,6 @@ export async function bereiteHofwestroute(seite, weg = messroute('hofwest')) {
         const delta = Math.atan2(Math.sin(soll - gier), Math.cos(soll - gier));
         // 320 px/rad wie in spieler/steuerung.ts. Begrenzen, damit Kurven in mehreren
         // Spielbildern ausgelenkt werden und in beiden Aufnahmen lesbar bleiben.
-        const vorher = zustand.bilder.at(-2)?.[0] ?? zustand.startMs;
         const grenze = Math.max(1, Math.min(32, Math.round((jetzt - vorher) * 0.64)));
         const dx = Math.max(-grenze, Math.min(grenze, Math.round(-delta * 320)));
         if (dx) { mausX += dx; maus(window, 'pointermove', mausX); gier -= dx / 320; }

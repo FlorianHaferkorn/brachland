@@ -12,6 +12,94 @@ export interface HausReferenz {
 type Punkt = [number, number, number];
 export type HausQuad = (a: Punkt, b: Punkt, c: Punkt, d: Punkt, farbe: Color, normal: readonly [number, number, number]) => void;
 
+/** Die Wandscheibe ist im ganzen Rechteck ausgespart. Die abgesprengte Lippe
+ * geht vorne in die Außenwand über, hinten in die nachweisbare Laibungstiefe. */
+export function baueBetontor(quad: HausQuad, start: readonly number[], richtung: readonly number[],
+  mitte: number, halb: number, fuss: number, sturz: number, rand: number, saat: number,
+  haut: Color, bruch: Color, blech: Color) {
+  const [tx,tz]=richtung, nx=tz, nz=-tx;
+  const P=(u:number,y:number,d:number):Punkt=>[start[0]+tx*(mitte+u)+nx*d,y,start[1]+tz*(mitte+u)+nz*d];
+  const aussen:Punkt=[nx,0,nz], hoehe=sturz-fuss;
+  const keil=[.85,.64,.76,.32,.49,.21,.03,.17,.50,.40];
+  for(const s of [-1,1]){
+    const innenseite:Punkt=[-s*tx,0,-s*tz];
+    const stark=(saat>.5)===(s>0);
+    const profil=keil.map((wert,j)=>{
+      const t=j/(keil.length-1), y=fuss+t*hoehe;
+      const tiefe=rand*wert*(stark ? 1 : .24);
+      return {y,lippe:P(s*(halb+tiefe),y,0),kern:P(s*(halb+.18*tiefe),y,-.095-.18*tiefe)};
+    });
+    for(let i=1;i<profil.length;i++){
+      const a=profil[i-1], b=profil[i], ende=s*(halb+rand);
+      quad(P(ende,a.y,0),P(ende,b.y,0),b.lippe,a.lippe,haut,aussen);
+      quad(a.lippe,b.lippe,b.kern,a.kern,bruch,aussen);
+      quad(a.kern,b.kern,P(s*halb,b.y,-.23),P(s*halb,a.y,-.23),bruch,innenseite);
+    }
+  }
+  // Abgescherte Ecke des Sturzes und zurückliegende, geneigte Stahlsektionen.
+  const teile=[-halb-rand,-halb,-.64*halb,-.46*halb,-.30*halb,.03*halb,.19*halb,.51*halb,halb,halb+rand];
+  const verlust=[0,.03,.019,.09,.135,.06,.025,.052,.025,0];
+  for(let i=1;i<teile.length;i++){
+    const a=teile[i-1], b=teile[i], ya=sturz+verlust[i-1], yb=sturz+verlust[i];
+    quad(P(a,sturz+.15,0),P(b,sturz+.15,0),P(b,yb,0),P(a,ya,0),haut,aussen);
+    quad(P(a,ya,0),P(b,yb,0),P(b,sturz,-.23),P(a,sturz,-.23),bruch,[0,-1,0]);
+  }
+  for(let i=0;i<5;i++){
+    const lo=fuss+hoehe*i/5, hi=fuss+hoehe*(i+1)/5;
+    quad(P(-halb,lo,-.237),P(halb,lo,-.237),P(halb,hi-.032,-.258),P(-halb,hi-.032,-.258),blech,aussen);
+    quad(P(-halb,hi-.032,-.258),P(halb,hi-.032,-.258),P(halb,hi,-.237),P(-halb,hi,-.237),blech,aussen);
+  }
+}
+
+/** Behauene, liegende Blocklage. Fenster- und Türlaibungen behalten ihre freien Maße.
+ * Das Profil läuft an beiden Wandenden aus. Dadurch bleiben auch schräge Hauskanten geschlossen. */
+export function baueBlockwand(quad: HausQuad, start: readonly number[], richtung: readonly number[],
+  laenge: number, unten: number, oben: number, loecher: readonly { u0: number; u1: number; y0: number; y1: number }[],
+  holz: Color, saat: number): void {
+  const [tx,tz]=richtung, nx=tz, nz=-tx;
+  const normal:Punkt=[nx,0,nz];
+  for (let j=Math.floor(unten/.22);j<Math.ceil(oben/.22);j++) {
+    const fuss=j*.22, y0=Math.max(unten,fuss), y1=Math.min(oben,fuss+.22);
+    if (y1-y0<.0005) continue;
+    const wurf=.5+.5*Math.sin(j*24.321+saat);
+    const rinde=.019+.024*wurf, bruch=.13+.12*wurf;
+    const schnitte=loecher.filter(o=>o.y1>y0 && o.y0<y1);
+    const schulter=fuss+.22*(j%3===0 ? 1-bruch : bruch);
+    const ys=[y0,y1,...[schulter,...schnitte.flatMap(o=>[o.y0,o.y1])]
+      .filter(y=>y>y0+.0001 && y<y1-.0001)];
+    ys.sort((a,b)=>a-b);
+    const punkt=(u:number,y:number):Punkt=>{
+      const h=(y-fuss)/.22;
+      const grat=(schulter-fuss)/.22;
+      const flanke=Math.min(h/grat,(1-h)/(1-grat));
+      const anschluss=Math.min(1,Math.max(0,u),Math.max(0,laenge-u));
+      const tiefe=anschluss*rinde*flanke*(.73+.27*Math.sin(saat+j+u*.44));
+      return [start[0]+u*tx+nx*tiefe,y,start[1]+u*tz+nz*tiefe];
+    };
+    for(let i=0;i<ys.length-1;i++){
+      const lo=ys[i], hi=ys[i+1];
+      if(hi-lo<.0001)continue;
+      const hoehe=(lo+hi)*.5;
+      const frei=(a:number,b:number)=>{
+        if(b-a<.0001)return;
+        // Im Blick sind die Durchbiegung und die seitlichen Fasen selbst dann
+        // räumlich sichtbar, wenn in diesem Streifen kein Fenster liegt.
+        const grenzen=a<.60 && b>laenge-.60 && b-a>1.4 ? [a,a+(b-a)*(.35+.30*wurf),b] : [a,b];
+        for(let k=0;k<grenzen.length-1;k++){
+          const u=grenzen[k],v=grenzen[k+1];
+          quad(punkt(u,lo),punkt(v,lo),punkt(v,hi),punkt(u,hi),holz,normal);
+        }
+      };
+      let rand=0;
+      for (const o of schnitte.filter(o=>o.y0<hoehe&&o.y1>hoehe).sort((a,b)=>a.u0-b.u0)) {
+        frei(rand,Math.max(0,Math.min(laenge,o.u0)));
+        rand=Math.max(rand,o.u1);
+      }
+      frei(rand,laenge);
+    }
+  }
+}
+
 /** Keine Einzelmeshes: sechs Flächen je Bauteil mit korrekten Aussennormalen. */
 export function fassadenKasten(quad: HausQuad, ursprung: readonly number[], richtung: readonly number[], normal: readonly number[]) {
   return (u0: number, u1: number, y0: number, y1: number, v0: number, v1: number, farbe: Color) => {

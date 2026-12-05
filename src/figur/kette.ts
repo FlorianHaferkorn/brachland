@@ -21,7 +21,7 @@
 import type { Figurlaufzeit } from '../data/schema.js';
 
 /** Was die Figur gerade zeigt — bestimmt die Dauer des Übergangs. */
-export type Bewegungsart = 'stand' | 'gang' | 'hut' | 'hieb' | 'block' | 'rolle' | 'treffer' | 'fall' | 'landung' | 'luft' | 'wende';
+export type Bewegungsart = 'stand' | 'gang' | 'hut' | 'hieb' | 'block' | 'rolle' | 'treffer' | 'fall' | 'landung' | 'luft' | 'wende' | 'bremsen';
 
 /**
  * Dauer, über die der Versatz beim Wechsel `von` → `nach` abklingt, aus den Daten. `gleicheArt` meint einen

@@ -206,6 +206,7 @@ export function messeGang(wurzel: THREE.Object3D, clip: THREE.AnimationClip, fue
 // ---- Körper über den Clips -------------------------------------------------------------------------------------
 
 interface Bein {
+  ballen: THREE.Object3D | null; aufBallen: boolean;
   ober: THREE.Object3D; unter: THREE.Object3D; fuss: THREE.Object3D; ruhe: number; halt: Standfuss; versatz: number; wx: number; wz: number;
   /** D458: Gürtel des Beins und die Sohle aus dem Clip in diesem Bild (Welt). */
   paar?: 'vorn' | 'hinten'; spitze: boolean; cx: number; cy: number; cz: number;
@@ -248,6 +249,8 @@ export interface FeinOptionen {
 const KEIN_ZUSATZ: Zusatz = { rumpfX: 0, rumpfY: 0, rumpfZ: 0, rumpfNick: 0, rumpfRoll: 0, rumpfGier: 0, kopfNick: 0, kopfGier: 0, kopfRoll: 0 };
 
 export interface FeinEingabe {
+  /** Die Sprintbahn liefert bereits die träge, tatsächlich gelaufene Richtung. */
+  huefteAufBahn?: boolean;
   /** Blickrichtung der Regel (rad, 0 = −Z, positiv links). */
   gier: number;
   /** Tempo über Grund in m/s und das Renntempo (für die Anstrengung). */
@@ -287,8 +290,10 @@ export interface FeinAusgabe {
 }
 
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _a = new THREE.Vector3();
-const _v = new THREE.Vector3(), _ziel = new THREE.Vector3(), _vor = new THREE.Vector3();
+const _v = Object.assign(new THREE.Vector3(), { t: 0 }), _ziel = new THREE.Vector3(), _vor = new THREE.Vector3();
 const _auf = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3();
+const _ballen = Object.assign(new THREE.Vector3(), { t: 0 });
+const _sohle = { ferse: { t: 0, x: 0, y: 0, z: 0 }, ballen: { t: 0, x: 0, y: 0, z: 0 } };
 const _eu = new THREE.Euler();
 
 /** Knochen um eine **Weltachse** drehen (Einheitsvektor), ohne seine Kinder vorher anzufassen. */
@@ -348,7 +353,7 @@ export class Koerperfein {
       if (!ober || !unter || !fuss) return;
       const ruhe = ruheHoehen?.[i] ?? fuss.getWorldPosition(new THREE.Vector3()).y - grund;
       const po = ober.getWorldPosition(new THREE.Vector3()), pu = unter.getWorldPosition(new THREE.Vector3()), pf = fuss.getWorldPosition(new THREE.Vector3());
-      this.beine.push({ ober, unter, fuss, ruhe, halt: neuerStandfuss(), versatz: 0, wx: 0, wz: 0, paar: b.paar, spitze: !!b.spitze, cx: 0, cy: 0, cz: 0,
+      this.beine.push({ ober, unter, fuss, ballen: b.ballen ? k(b.ballen) : null, aufBallen: false, ruhe, halt: neuerStandfuss(), versatz: 0, wx: 0, wz: 0, paar: b.paar, spitze: !!b.spitze, cx: 0, cy: 0, cz: 0,
         lang: po.distanceTo(pu) + pu.distanceTo(pf), zx: 0, zy: 0, zz: 0 });
     });
     this.versaetze = this.beine.map(() => 0);
@@ -424,6 +429,13 @@ export class Koerperfein {
     }
     this.standVor = !!stand;
     const k = drehSchritt(this.kette, e.gier, d, this.drehen, straff, stand);
+    if (e.huefteAufBahn && !stand) {
+      // Die Stützphase folgt der Bahnrichtung. Ein zweites Nachfedern der
+      // Hüfte ließe das belastete Bein quer über den Boden laufen.
+      k.schulter += k.huefte - this.kette.ziel;
+      k.huefte = this.kette.huefte.x = this.kette.ziel;
+      this.kette.huefte.v = 0;
+    }
     if (stand) this.koerperVor = k.huefte + stand.koerper;
     // Drehrate und Beschleunigung aus dem, was die Regel tut; geglättet, weil beides von Bild zu Bild springt.
     let dg = e.gier - this.gierVor;
@@ -586,7 +598,22 @@ export class Koerperfein {
         const lang = ((_v.x - _ziel.x) * vx + (_v.z - _ziel.z) * vz) * mehr;
         b.wx = vx * lang; b.wz = vz * lang;
       } else { b.wx = 0; b.wz = 0; }
-      fuehreStandfuss(b.halt, _v.x + b.wx, _v.z + b.wz, _v.y - grundY - b.ruhe, dt, fw, amBoden && e.halten);
+      let x = _v.x + b.wx, z = _v.z + b.wz, hub = _v.y - grundY - b.ruhe;
+      if (b.ballen) {
+        b.ballen.getWorldPosition(_ballen);
+        const mass = FIGUR.gang.sohle;
+        const { ferse, ballen } = sohlenpunkte(_v, _ballen, mass, _sohle);
+        // Beim Abrollen bewegt sich der Knöchel auch über einer ruhenden Ferse.
+        // Innerhalb des Kontaktbandes den bisherigen Aufstandspunkt beibehalten.
+        const aufBallen = ballen.y < ferse.y + (b.aufBallen ? mass.toleranz : -mass.toleranz);
+        const punkt = aufBallen ? ballen : ferse;
+        x = punkt.x + b.wx; z = punkt.z + b.wz; hub = punkt.y - grundY;
+        if (b.halt.fest && aufBallen !== b.aufBallen) {
+          b.halt.hx = x + b.halt.ox; b.halt.hz = z + b.halt.oz;
+        }
+        b.aufBallen = aufBallen;
+      }
+      fuehreStandfuss(b.halt, x, z, hub, dt, fw, amBoden && e.halten);
       const zielV = klemme(hoeheAn(_v.x + b.wx + b.halt.ox, _v.z + b.wz + b.halt.oz) - mitte, -0.6, 0.6);
       b.versatz += (zielV - b.versatz) * glatt;
       this.versaetze[i] = b.versatz;

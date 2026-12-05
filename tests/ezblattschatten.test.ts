@@ -1,7 +1,8 @@
 /** D300: Die Schattenvorbereitung darf die Nadel-Deckung nicht auf 0,5 abschneiden. */
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { anteilFuer, baueLaubkarten } from '../src/world/laubkarten.js';
+import { anteilFuer, baueLaubkarten, uebertrageKronenAlpha } from '../src/world/laubkarten.js';
+import { setzeAlphaMips } from '../src/world/alphamips.js';
 import { begrenzeSonnenwerfer } from '../src/scenes/sonnenschatten.js';
 import { bewahreEzBlattschatten, ergaenzeEzLaublicht, ergaenzeEzRinde } from '../src/world/ezlaubmaterial.js';
 
@@ -141,4 +142,84 @@ for (const f of karten.mesh.children) {
 assert.equal(geprueft, karten.anzahl);
 assert(geprueft > 0);
 console.log(`${geprueft} Blattkarten: Eckgrenzen, Farb- und Schattenpass geprüft.`);
+
+// Der Farbpass faltet die Instanzmatrix einmal in die Hüllnormale. Die
+// Einzelkarten, Deckung und Lage aller vier Projektionspunkte bleiben erhalten.
+THREE.TextureLoader.prototype.load = () => textur;
+try {
+  const neu = baueLaubkarten(huelle, 'laub', 17, 0.01, 100, true);
+  const normalmatrix = new THREE.Matrix3(), normal = new THREE.Vector3(), feldnormal = new THREE.Vector3();
+  let fehler = 0;
+  for (let i = 0; i < neu.mesh.children.length; i++) {
+    const aktuell = neu.mesh.children[i] as THREE.InstancedMesh;
+    const alt = karten.mesh.children[i] as THREE.InstancedMesh;
+    assert.deepEqual(aktuell.geometry.getAttribute('position').array, alt.geometry.getAttribute('position').array);
+    assert.deepEqual(aktuell.geometry.index?.array, alt.geometry.index?.array);
+    assert.deepEqual(aktuell.instanceMatrix.array, alt.instanceMatrix.array);
+    assert.deepEqual(aktuell.instanceColor?.array, alt.instanceColor?.array);
+    for (let j = 0; j < alt.instanceMatrix.count; j++) {
+      alt.getMatrixAt(j, m);
+      normalmatrix.getNormalMatrix(m);
+      normal.fromBufferAttribute(alt.geometry.getAttribute('aHuelle'), j).applyNormalMatrix(normalmatrix);
+      feldnormal.fromBufferAttribute(aktuell.geometry.getAttribute('aHuelle'), j).normalize();
+      fehler = Math.max(fehler, normal.distanceTo(feldnormal));
+
+    }
+  }
+  assert.ok(fehler < 2e-7, `Abweichung der Einheitsnormalen: ${fehler}`);
+  console.log(`Kronenfarbe: ${geprueft * 4} gleiche Ecken; maximale Normalenabweichung ${fehler}.`);
+  neu.dispose();
+} finally {
+  THREE.TextureLoader.prototype.load = laden;
+}
 karten.dispose(); huelle.dispose(); tiefe.dispose(); textur.dispose();
+
+// Jede Stufe behält ihren ursprünglichen Alpha-Testwert. Die Farbkanäle
+// variieren unabhängig, damit versehentlich kopiertes Rot ebenfalls auffällt.
+const farbatlas = new THREE.DataTexture();
+farbatlas.mipmaps = [
+  { width: 2, height: 2, data: Uint8Array.from([7,1,9,0, 8,1,9,114, 9,1,9,128, 10,1,9,255]) },
+  { width: 1, height: 1, data: Uint8Array.from([18,5,19,131]) },
+];
+farbatlas.flipY = false;
+farbatlas.wrapT = THREE.RepeatWrapping;
+farbatlas.minFilter = THREE.LinearMipmapLinearFilter;
+farbatlas.magFilter = THREE.LinearFilter;
+farbatlas.anisotropy = 4;
+const schattenatlas = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat);
+uebertrageKronenAlpha(farbatlas, schattenatlas);
+const mips = schattenatlas.mipmaps as { width: number; height: number; data: Uint8Array }[];
+assert.deepEqual(mips.map(s => [s.width, s.height, ...s.data]), [[2,2,0,114,128,255], [1,1,131]]);
+assert.equal(schattenatlas.image, mips[0]);
+assert.equal(schattenatlas.anisotropy, farbatlas.anisotropy);
+assert.equal(schattenatlas.wrapT, farbatlas.wrapT);
+assert.equal(schattenatlas.minFilter, farbatlas.minFilter);
+assert.equal(schattenatlas.magFilter, farbatlas.magFilter);
+assert.equal(schattenatlas.generateMipmaps, false);
+assert.equal(schattenatlas.colorSpace, THREE.NoColorSpace);
+farbatlas.dispose(); schattenatlas.dispose();
+console.log('Kronenschatten: Alpha und Filter auf beiden Mipstufen geprüft.');
+
+// Bei globaler Skalierung verschwindet hier der lichte Zweig vollständig.
+// Die Nachbarkachel mit dichterem Laub hat in jeder Gruppe ein höheres Alpha-Mittel.
+const roheKacheln = [
+  [[255, 30, 30, 30], [220, 24, 24, 24], [200, 20, 20, 20], [180, 16, 16, 16]],
+  [[210, 210, 210, 10], [198, 198, 198, 6], [176, 176, 176, 0], [134, 134, 134, 0]],
+];
+const roh = new Uint8Array(8 * 4 * 4);
+for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) {
+  const kachel = roheKacheln[Math.floor(x / 4)];
+  roh[(y * 8 + x) * 4 + 3] = kachel[Math.floor(y / 2) * 2 + Math.floor(x % 4 / 2)][y % 2 * 2 + x % 2];
+}
+const deckungJeKachel = (atlas?: [number, number]) => {
+  const t = new THREE.DataTexture();
+  setzeAlphaMips(t, roh, 8, 4, { schwelle: 0.45, stufen: 2, atlas });
+  const mip = t.mipmaps[1] as { data: Uint8Array };
+  const anzahl = [0, 0];
+  for (let i = 0; i < 8; i++) if (mip.data[4 * i + 3] >= 115) anzahl[Math.floor(i % 4 / 2)]++;
+  t.dispose();
+  return anzahl;
+};
+assert.deepEqual(deckungJeKachel(), [0, 3]);
+assert.deepEqual(deckungJeKachel([2, 1]), [1, 3]);
+console.log('Kronenatlas: Lichter Zweig und dichtes Laub behalten ihre eigene Deckung.');

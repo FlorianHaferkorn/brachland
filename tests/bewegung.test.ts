@@ -15,7 +15,7 @@ import {
   FALL_MAX, begrenzeFall, fallhoeheAus, fallschaden, gerolltBeiLandung, kaelteLeben, kaelteSchritt, koerperFolge,
   neueKaelte, type Kaelte,
 } from '../src/spieler/bewegung.js';
-import { ABSPRUNG, BEWEGUNG, GEHEN, KLETTERN_TEMPO, RENNEN, SCHWERKRAFT, SPRUNGHOEHE, renntempoAusAdresse } from '../src/spieler/tempo.js';
+import { ABSPRUNG, BEWEGUNG, GEHEN, KLETTERN_TEMPO, RENNEN, SCHWERKRAFT, SPRUNGHOEHE, lenkeSprint, renntempoAusAdresse } from '../src/spieler/tempo.js';
 import { GLEIT_SINKEN, GLEIT_TEMPO } from '../src/spieler/gleiten.js';
 import { REITEN_GEHEN, REITEN_RENNEN } from '../src/spiel/reiten.js';
 import { Bewegung } from '../src/data/schema.js';
@@ -153,6 +153,19 @@ console.log('Bewegung — Fall, Kälte, Tempi (D412)\n');
   pruefe('Ohne Schalter der Standard', renntempoAusAdresse('?echt=1') === 8.5);
   pruefe('Ein anderer Wert erfindet kein drittes Tempo', renntempoAusAdresse('?renntempo=11') === 8.5);
   pruefe('Unsinn gibt den Standard', renntempoAusAdresse('?renntempo=schnell') === 8.5);
+}
+
+// Ein rechtwinkliger Zielwechsel erhält zuerst Vortrieb und bremst bis auf exakt null.
+for (const hz of [30, 60, 120]) {
+  const v = { x: RENNEN, z: 0 };
+  lenkeSprint(v, 0, RENNEN, 1 / hz, false);
+  pruefe(`Sprintbogen bei ${hz} Hz behält Vortrieb`, v.x > 0 && v.z > 0);
+  pruefe(`Beide Achsen teilen das Antrittslimit bei ${hz} Hz`,
+    Math.abs(Math.hypot(v.x - RENNEN, v.z) * hz - BEWEGUNG.laufen.sprintAntritt) < 1e-8);
+  for (let i = 0; i < hz; i++) lenkeSprint(v, 0, RENNEN, 1 / hz, false);
+  pruefe(`Sprint erreicht Zieltempo bei ${hz} Hz`, v.x === 0 && v.z === RENNEN);
+  for (let i = 0; i < hz; i++) lenkeSprint(v, 0, 0, 1 / hz, true);
+  pruefe(`Halt ohne Rücklauf bei ${hz} Hz`, v.x === 0 && v.z === 0);
 }
 
 console.log(`\n${ok} bestanden, ${fehler} fehlgeschlagen`);

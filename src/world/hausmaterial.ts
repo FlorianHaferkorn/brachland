@@ -15,11 +15,11 @@
  */
 import * as THREE from 'three';
 import { ABFLUSS_KORN, ABFLUSS_WAND, ABFLUSS_WAND_VERTEX } from './hausabfluss.js';
-import { BAUWELT_AN, HAUS_ECHT, HAUSFRONT_AN, HOF_AN, HAUS_SHADER_SPAR_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN } from './echt.js';
+import { BAUWELT_AN, WELTVERFALL_AN, WELTLOOK_AN, HAUS_ECHT, HAUSFRONT_AN, HOF_AN, HAUS_SHADER_SPAR_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN } from './echt.js';
 import { bueschelTextur } from './laubkarten.js';
 import { HAUSFRONT_PARS, HAUSFRONT_FARBE } from './hausfront.js';
 import { hofTextur, hofUniforms, HOF_HAUS_PARS, HOF_HAUS_FARBE, HOF_HAUS_NORMAL } from './hofmaterial.js';
-import { MILBINGERDETAIL_AN, MILBINGERSUBSTANZ_AN, POM_AN } from './echt.js';
+import { MILBINGERDETAIL_AN, MILBINGERSUBSTANZ_AN, HAUS_POM_AN } from './echt.js';
 import { pomPars, pomWahl, POM_FUGE } from './hauspom.js';
 import { OBERFLAECHEN_GLSL } from './oberflaechen.js';
 import type { Wiesenbereich } from './wiesenbereich.js';
@@ -30,8 +30,8 @@ import SCANS from '../../public/material/haus-scans.json';
  * D284: Hausscans als 2 × 2-Atlas (`tools/hausscans.py`): Putz, Schalung, Dach, Sockel. Farbe ist Modulation
  * (Mittel 0,5 → ×2), der Ton bleibt die Palette. Normale OpenGL. Kantenlänge je Kachel in Metern aus der JSON.
  */
-const SCAN_TEXTUREN = (() => {
-  if (!HAUS_ECHT || typeof document === 'undefined') return null;
+function ladeHausScans(pom: boolean) {
+  if (typeof document === 'undefined') return null;
   const lade = (pfad: string) => {
     const t = new THREE.TextureLoader().load(pfad);
     t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 8;
@@ -39,8 +39,17 @@ const SCAN_TEXTUREN = (() => {
   };
   return { farbe: lade('/material/haus-scans.webp'), normal: lade('/material/haus-scans-nor.webp'),
     // D365: Höhe für POM (`hauspom.ts`, `tools/hoehenkarten.py`), dasselbe Atlaslayout in halber Auflösung.
-    hoehe: POM_AN ? lade('/material/haus-scans-hoehe.webp') : null };
-})();
+    hoehe: pom ? lade('/material/haus-scans-hoehe.webp') : null };
+}
+const SCAN_TEXTUREN = HAUS_ECHT ? ladeHausScans(HAUS_POM_AN || WELTLOOK_AN) : null;
+const WERKSTOFFE = WELTLOOK_AN && BAUWELT_AN && typeof document !== 'undefined'
+  ? new THREE.TextureLoader().load('/material/haus-werkstoff.webp') : null;
+if (WERKSTOFFE) {
+  WERKSTOFFE.colorSpace = THREE.NoColorSpace;
+  WERKSTOFFE.anisotropy = 8;
+}
+
+let moorScans: ReturnType<typeof ladeHausScans> = null;
 const SCAN_METER = new THREE.Vector4(...(SCANS as { rollen: { meter: number }[] }).rollen.map(r => r.meter) as [number, number, number, number]);
 
 /**
@@ -70,8 +79,35 @@ float verfallFein(vec2 p, float dichte) {
   return mix(verfallRauschen(p), 0.5, smoothstep(0.26, 0.78, verfallPixel * dichte));
 }
 `;
+const MOOR_HUETTEN_FARBE = /* glsl */ `
+  float moorMoos = 0.0;
+  if (scanR > .5 && scanR < 3.5) {
+    float dach = step(1.5,scanR) * (1.0-step(2.5,scanR));
+    vec2 lage = mix(vec2(dot(vHausPos,scanT),vHausPos.y),vHausPos.xz,dach);
+    float fleck = verfallRauschen(lage * vec2(.63,.39));
+    float faser = verfallRauschen(lage * vec2(3.2,1.3) + fleck * 1.8);
+    float bodennaheFeuchte = 1.0 - smoothstep(.10,.84,vZustand.y - faser*.27);
+    moorMoos = smoothstep(.37,.73,fleck*.63 + faser*.37)
+      * mix(bodennaheFeuchte,.54 + .46*fleck,dach);
+    float holzGrau = dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+    float abgewaschen = (1.0-dach) * smoothstep(.41,.89,.73*fleck+.27*faser);
+    diffuseColor.rgb = mix(diffuseColor.rgb,holzGrau*vec3(1.10,1.08,1.02),.72*abgewaschen);
+    diffuseColor.rgb *= 1.0 - .28*bodennaheFeuchte*(1.0-dach);
+    vec3 polster = vec3(.103,.111,.048)*(.70+.71*faser);
+    diffuseColor.rgb = mix(diffuseColor.rgb,polster,moorMoos*.83);
+  }
+`;
+
 const VERFALL_FARBE = /* glsl */ `
   float vStufe = ${HOF_ORTSALTERUNG_AN ? 'floor(mod(vZustand.x,4.0))' : HOF_ZIEL_AN ? 'vZustand.x - 4.0 * zielHaus' : 'vZustand.x'}, vHoehe = vZustand.y;
+  ${WELTVERFALL_AN ? /* glsl */ `
+  bool weltAlt = vZustand.x > 1.0 && vZustand.x < 3.0 && abs(fract(vZustand.x) - .5) < .001;
+  if (weltAlt) vStufe = floor(vStufe);
+  float wandAusbruch = 0.0, weltNass = 0.0;
+  float schwer = step(1.5,vStufe);
+  vec2 mauerUv = scanP * (uScanMeter.x / uScanMeter.w);
+  vec2 mauerDx = dFdx(mauerUv), mauerDy = dFdy(mauerUv);
+  ` : ''}
   // Bauwelt D287: Das Erdgeschoss ist weiss gekalkt (Denkmalliste: verputztes Nagelfluh-/Feldsteinmauerwerk). Der Paletten-
   // putz las mit dem Scan als grauer Granit — aufhellen; verlassene Häuser vergrauen etwas.
   if (scanR < 0.5) diffuseColor.rgb *= mix(vec3(1.5, 1.48, 1.42), vec3(1.25, 1.24, 1.2), vStufe * 0.5);
@@ -92,6 +128,23 @@ const VERFALL_FARBE = /* glsl */ `
       // Moos und Gras auf der Dachhaut: Flecken, an der Traufe und in Kehlen dichter; bewohnt nur ein Hauch.
       float moos = smoothstep(0.55 - vStufe * 0.22, 0.85 - vStufe * 0.2, n1 * 0.7 + n2 * 0.3);
       vec3 moosFarbe = mix(vec3(0.16, 0.19, 0.07), vec3(0.30, 0.31, 0.12), n2);
+      ${WELTVERFALL_AN ? /* glsl */ `
+      if (weltAlt) {
+        // Auswaschung und feuchtes Moos auf waagerechten oder schattigen Flächen.
+        float lage = .80 + .20 * scanN.y - .15 * scanN.z;
+        weltNass = smoothstep(.45,.87,n1*.53 + n2*.32 + lage*.27) * (.44 + .40 * schwer);
+        diffuseColor.rgb *= mix(vec3(1),vec3(.59,.57,.53),weltNass);
+        ${WELTLOOK_AN && BAUWELT_AN ? `if (ziegelScan > .5) {
+          // Auf freien, geneigten Pfannen läuft Wasser ab. Polster überdauern
+          // an den Überlappungen und in zusammenhängenden schattigen Nestern.
+          float feuchte = .66*n1 + .34*n2 - .075*scanN.z;
+          float polster = smoothstep(.49,.70,feuchte + .065*schwer);
+          float saum = smoothstep(.32,.54,feuchte) * ziegelTasche;
+          moos = max(polster, .64*saum);
+        } else` : ''} moos = max(moos * .76, weltNass);
+        moosFarbe *= vec3(.70,.80,.69);
+      }
+      ` : ''}
       diffuseColor.rgb = mix(diffuseColor.rgb, moosFarbe, moos * (0.25 + vStufe * 0.35));
     } else {
       // Feuchte und Algen am Sockel, Schmutzläufer von oben — mit der Stufe stärker.
@@ -100,6 +153,33 @@ const VERFALL_FARBE = /* glsl */ `
       // Efeu: von unten nach oben, verlassen bis ~3 m, verfallen bis unters Dach; bewohnte Häuser frei.
       float reicht = vStufe < 0.5 ? -1.0 : vStufe < 1.5 ? 3.2 : 7.5;
       float mass = smoothstep(reicht, reicht - 1.8, vHoehe + (n1 - 0.5) * 3.0) * smoothstep(0.35, 0.6, n1 + n2 * 0.25);
+      ${WELTVERFALL_AN ? /* glsl */ `
+      if (weltAlt) {
+        // Wasser läuft längs von Mauer und Holz. Schattenseite und Bodenkontakt
+        // lassen dieselben Spuren feucht bleiben und den Kalk darunter abspringen.
+        float laeufer = verfallFein(wp * vec2(4.12,.24), 4.12);
+        float schattenseite = .79 - .19 * scanN.z;
+        float kapillar = 1.0 - smoothstep(.04,1.05+schwer*.98,vHoehe + (n2-.5)*.8);
+        weltNass = max(kapillar * (.44 + .50*n2), laeufer * (.22 + .49*schwer) * (.38 + .62*n1)) * schattenseite;
+        if (scanR < .5) {
+          float scholle = n1 * .46 + n2 * .31 + laeufer * .14 + weltNass * .43;
+          float abtrag = smoothstep(.54 - .095*schwer,.76 - .09*schwer,scholle);
+          ${WELTLOOK_AN ? `// Der Kalk bricht in Schollen aus. Die Kante legt knapp zwei Zentimeter tieferes Mauerwerk frei.
+          float korn = verfallFein(wp*10.4,10.4) - .5;
+          float bruch = smoothstep(.56-.095*schwer,.66-.095*schwer,scholle+.14*korn);
+          abtrag = mix(abtrag,bruch,1.0-smoothstep(.03,.085,verfallPixel));` : ''}
+          vec3 stein = vec3(.139,.128,.107) * (.75 + .43*n2);
+          if (abtrag > .035) stein *= scanLiesGrad(uScanFarbe,mauerUv,3.0,mauerDx,mauerDy).rgb * 2.0;
+          wandAusbruch = abtrag * (.84 + .15*schwer);
+          diffuseColor.rgb = mix(diffuseColor.rgb,stein,wandAusbruch);
+        }
+        diffuseColor.rgb *= mix(vec3(1.0),vec3(.57,.61,.49),weltNass);
+        reicht = (1.4 + 5.4*schwer) * (.45 + .62*schattenseite);
+        float wurzel = 1.0 - smoothstep(reicht*.22,reicht,vHoehe + (n2-.5)*.76);
+        float trieb = smoothstep(.34 - .11*schwer,.69,n1*.68 + laeufer*.24 + n2*.25);
+        mass = wurzel * trieb;
+      }
+      ` : ''}
       ${WESTVERFALL_AN ? /* glsl */ `
       bool westRanken = vZustand.x >= 56.0 && scanR < 1.5;
       if (westRanken) {
@@ -107,19 +187,137 @@ const VERFALL_FARBE = /* glsl */ `
         mass = wurzel * smoothstep(.29,.70,n1*.89 + n2*.34);
       }
       ` : ''}
+      ${WELTVERFALL_AN ? 'vec2 ep = wp / .9; vec2 ex = dFdx(ep) * .25, ey = dFdy(ep) * .25;' : ''}
       if (mass > 0.01${HOF_ZIEL_AN ? ' && zielHaus < .5' : ''}${HOF_ORTSALTERUNG_AN
         ? WESTVERFALL_AN ? ' && (vZustand.x < 8.0 || westRanken)' : ' && vZustand.x < 8.0' : ''}) {
-        vec2 ep = wp / 0.9;
+        ${WELTVERFALL_AN ? '' : 'vec2 ep = wp / 0.9;'}
         vec2 ez = floor(ep);
         float ek = floor(verfallHash(ez) * 16.0);
         vec2 euv = (fract(ep) + vec2(mod(ek, 4.0), floor(ek / 4.0))) * 0.25;
-        vec4 blatt = textureGrad(uEfeu, euv, dFdx(ep) * 0.25, dFdy(ep) * 0.25);
+        vec4 blatt = textureGrad(uEfeu, euv, ${WELTVERFALL_AN ? 'ex, ey' : 'dFdx(ep) * 0.25, dFdy(ep) * 0.25'});
         efeuDeckung = mass * smoothstep(0.2, 0.5, blatt.a + mass * 0.35);
         efeuFarbe = blatt.rgb * 0.9;
         diffuseColor.rgb = mix(diffuseColor.rgb, efeuFarbe, efeuDeckung);
       }
     }
   }
+  ${WELTVERFALL_AN ? /* glsl */ `
+  if (weltAlt && scanR > 3.5 && scanR < 5.5) {
+    float grau = dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+    diffuseColor.rgb = mix(diffuseColor.rgb,grau * vec3(1.02,1.0,.90),.36 + .38 * schwer);
+    diffuseColor.rgb *= .89 - .17 * schwer;
+  }
+  ` : ''}
+`;
+
+// Im Hangmaß gemessene Deckbreite und sichtbare Länge einer Tonpfanne. Die untere Kante
+// jeder zweiten Reihe liegt um eine halbe Deckbreite versetzt. Mulde und Nase reagieren auf das Szenenlicht.
+const DACH_DECKUNG = /* glsl */ `
+  if (scanR > 1.5 && scanR < 2.5 && scanN.y > .18 && scanN.y < .985) {
+    vec2 meter = vec2(dot(vHausPos,scanT),dot(vHausPos,scanB));
+    vec2 deckung = meter / vec2(.236,.312);
+    float reihe = floor(deckung.y);
+    float quer = deckung.x + .5*mod(reihe,2.0);
+    float u = fract(quer);
+    float v = fract(deckung.y);
+    float ton = verfallHash(vec2(floor(quer),reihe));
+    float pixel = verfallPixel;
+    ziegelScan = 1.0;
+    ziegelSicht = (1.0-smoothstep(.048,.139,pixel))*(1.0-smoothstep(36.,70.,length(vViewPosition)));
+    // Dachlatten halten die Reihen waagerecht. Die leicht gerundete Unterkante
+    // schwingt nur innerhalb der Reihe, beidseits mit derselben Höhe an der Fuge.
+    float rund = 4.0*u*(1.0-u);
+    float nase = (.102-.073*rund) + .026*(ton-.5);
+    float y = (v-nase)*.312;
+    float breite = .005 + min(.028,pixel*.38);
+    float spalt = 1.0-smoothstep(.003,.011+breite,abs(y+.008));
+    float stirn = 1.0-smoothstep(.002,.012+breite,abs(y-.004));
+    float laengs = min(u,1.0-u)*.236;
+    float seite = (1.0-smoothstep(.002,.007+breite,laengs))*smoothstep(.0,.018,y);
+    ziegelTasche = ziegelSicht * max(spalt,seite);
+    ziegelLicht = 1.0 + ziegelSicht*(.21*(ton-.5)-.49*spalt-.24*seite);
+    ziegelFlanke = ziegelSicht*vec2(.16*(2.0*u-1.0) + sign(u-.5)*seite*.26,
+      .074 - .77*stirn);
+  }
+`;
+
+// Das Spiel bündelt Holzfaser und Schalbeton in einem Datenatlas. Nur ein
+// Abruf liefert Helligkeit, beide Normalenkomponenten und lokale Rauheit.
+// Stirnholz erhält eigene lokale Meterkoordinaten relativ zur Markröhre.
+const WERKSTOFF_FARBE = /* glsl */ `
+  bool bruchbeton = abs(vRolle-3.59)<.012;
+  bool beton = bruchbeton || abs(vRolle-3.65)<.012;
+  bool stirnholz = abs(vRolle-3.80)<.012;
+  float stoffSicht = 1.0-smoothstep(29.,52.,length(vViewPosition));
+  float stoffAnteil = (beton ? 1.0 : scanR==1.0 ? 1.0-efeuDeckung : 0.0)*stoffSicht;
+  vec3 stoffRelief = vec3(0.);
+  float stoffRauheit = .9;
+  if (stoffAnteil > .003) {
+    vec3 n = normalize(vHausNormal);
+    vec3 t = abs(n.y)>.97 ? vec3(1.,0.,0.) : normalize(cross(vec3(0.,1.,0.),n));
+    vec3 b = cross(n,t);
+    vec2 meter = vec2(dot(vHausPos,t),dot(vHausPos,b));
+    vec2 uv = meter/(beton ? 1.50 : 2.0);
+    if (blockwand) uv = vec2(-uv.y,uv.x);
+    if (bruchbeton) uv = vec2(uv.y,-uv.x)*2.65 + vec2(.37,.21);
+    vec2 atlasSkala=vec2(.5,1.0)*.994;
+    vec4 probe=textureGrad(uWerkstoff, (fract(uv)*.994+.003)*vec2(.5,1.)+vec2(beton ? .5 : 0.,0.),
+      dFdx(uv)*atlasSkala,dFdy(uv)*atlasSkala);
+    vec2 flanke = probe.gb*2.0-1.0;
+    if (blockwand) flanke=vec2(flanke.y,-flanke.x);
+    stoffRelief = mat3(viewMatrix)*(t*flanke.x+b*flanke.y)*stoffAnteil*(bruchbeton ? .68 : beton ? .98 : .82);
+    stoffRauheit = clamp(.31+.69*probe.a,.48,.99);
+    float reliefTon = clamp(.23+probe.r*1.54,.35,1.58);
+    diffuseColor.rgb *= mix(1.0,reliefTon,stoffAnteil);
+    if (beton) {
+      // Feuchte findet sich unten und unter Läufern; ausgetrocknete Bereiche
+      // werden heller und zeigen den freigelegten Zuschlag.
+      float wolke = verfallRauschen(meter*.57);
+      float spur = verfallFein(meter*vec2(3.9,.46)+wolke*.6,3.9);
+      float spritzsaum = 1.0-smoothstep(.12,1.35,vHoehe-(wolke-.5)*.8);
+      float feuchte = smoothstep(.40,.73,spur)*(.32+.68*spritzsaum);
+      // Freier Kalk tritt unter den örtlichen Sickerbahnen aus. Trockene
+      // Schalungsfelder bleichen hell aus, Wasser und Algensaum bleiben dunkel.
+      float kalk = smoothstep(.52,.79,spur*.46+wolke*.54) * (.40+.60*probe.r);
+      diffuseColor.rgb *= mix(vec3(1.),vec3(1.37,1.31,1.19),stoffAnteil);
+      diffuseColor.rgb *= mix(vec3(1.),vec3(.43,.50,.40),feuchte*stoffAnteil);
+      diffuseColor.rgb += vec3(.14,.13,.105)*kalk*stoffAnteil;
+      float korn = verfallFein(meter*13.4,13.4);
+      float feuchtefeld = .43*wolke+.27*spur+.30*probe.r+.20*spritzsaum;
+      float algen = smoothstep(.49,.69,feuchtefeld+.09*korn);
+      float kalkrest = smoothstep(.50,.68,.60*wolke+.40*probe.r+.12*korn);
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.048,.059,.034),.56*algen*stoffAnteil);
+      diffuseColor.rgb += vec3(.25,.22,.17)*kalkrest*(1.-.6*algen)*stoffAnteil;
+      stoffRauheit -= .16*feuchte;
+      if (bruchbeton) {
+        // Grober Zuschlag tritt erst im abgebrochenen Kern hervor. Der
+        // Meterbezug ergibt einzelne Körner bis rund 32 mm.
+        float kies = verfallFein(meter*32.,32.);
+        float hell = smoothstep(.57,.74,kies), dunkel = 1.-smoothstep(.26,.46,kies);
+        diffuseColor.rgb *= mix(1.,.83+.48*hell-.13*dunkel,stoffAnteil);
+        diffuseColor.rgb += (vec3(.063,.050,.037)+vec3(.074,.062,.047)*hell)*stoffAnteil;
+      }
+    }
+  }
+  if (abs(vRolle-3.72)<.012 && stoffSicht>.003) {
+    vec3 n=normalize(vHausNormal);
+    vec2 p=vec2(dot(vHausPos.xz,vec2(n.z,-n.x)),vHausPos.y);
+    float wasser=verfallFein(p*vec2(4.5,.51),4.5);
+    float korn=verfallFein(p*vec2(13.2,4.1),13.2);
+    float fuss=1.-smoothstep(.06,.68,vHoehe);
+    float rost=smoothstep(.57,.76,.76*wasser+.24*korn+.18*fuss);
+    vec3 zink=vec3(.179,.170,.138)*(.69+.72*wasser);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(zink,vec3(.112,.051,.023),rost),.85*stoffSicht);
+  }
+  ${HAUSFRONT_AN ? `if (stirnholz) {
+    vec2 p = vRaumUv.xy;
+    float r = length(p*vec2(1.03,.96));
+    float phase = r*147.0 + .22*sin(p.x*45.+p.y*18.);
+    float ring = (.5+.5*cos(6.28318*phase))*(1.0-smoothstep(.16,.62,fwidth(phase)));
+    float quer = abs(p.y + .41*p.x + .002*sin(p.x*72.));
+    float spalt = (1.0-smoothstep(.0008,.003+verfallPixel*.4,quer))*smoothstep(.004,.038,p.x);
+    diffuseColor.rgb *= 1.08 - stoffSicht*(.24*ring+.60*spalt);
+  }` : ''}
 `;
 
 const SCAN_PARS = /* glsl */ `
@@ -187,7 +385,7 @@ export function bereiteHofholzVor(szene: THREE.Object3D) {
 
 /** Dieselben metrischen Scans für den Blender-Baukasten. Die gebackene
  * Farbkarte enthält Holzton, Anstrich und Verschleiß des individuellen Hofs. */
-export function verfeinereHofbaumaterial(material: THREE.MeshStandardMaterial) {
+export function verfeinereHofbaumaterial(material: THREE.MeshStandardMaterial, bodenY: number) {
   const atlas = SCAN_TEXTUREN;
   const rollen: Record<string, number> = { putz_gltf: 0, holz_block_gltf: 1, holz_brett_gltf: 1, ziegel_gltf: 2, stein_gltf: 3 };
   const rolle = rollen[material.name];
@@ -197,27 +395,36 @@ export function verfeinereHofbaumaterial(material: THREE.MeshStandardMaterial) {
   material.customProgramCacheKey = () => `hofbau-scan-${rolle}-${querholz}`;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { uScanFarbe: { value: atlas.farbe }, uScanNormal: { value: atlas.normal },
-      uScanMeter: { value: SCAN_METER } });
+      uScanMeter: { value: SCAN_METER }, uHofBodenY: { value: bodenY } });
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vHausPos, vHausNormal;
         ${holz ? 'attribute float hofRegen; varying float vHofRegen;' : ''}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
         ${holz ? 'vHofRegen = hofRegen;' : ''}
         vHausPos = (modelMatrix * vec4(transformed,1.0)).xyz;
         vHausNormal = normalize(mat3(modelMatrix) * objectNormal);`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + SCAN_PARS.replace('varying float vRolle;', holz ? 'varying float vHofRegen;' : ''))
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHofBodenY;\n' + SCAN_PARS.replace('varying float vRolle;', holz ? 'varying float vHofRegen;' : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 p = scanUv(${rolle}.0);
         ${querholz ? 'p = vec2(p.y,-p.x); vec3 t = scanT; scanT = scanB; scanB = -t;' : ''}
         vec3 probe = scanLies(uScanFarbe,p,${rolle}.0).rgb;
         ${rolle === 2 ? `// Die verwitterte Deckung behält die Helligkeitsunterschiede der gebackenen Ziegel.
         float grund = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
-        diffuseColor.rgb = mix(diffuseColor.rgb, probe * (.18 + .42 * grund), .88);` :
+        float patina = smoothstep(.32,.78, .50 + .22*sin(vHausPos.x*.71 + vHausPos.z*.44
+          + 1.8*sin(vHausPos.z*.63)) + .16*sin(vHausPos.z*1.47 - vHausPos.x*.31) + .65*(probe.g-.5));
+        vec3 mineral = probe * (.26 + .48 * grund);
+        vec3 bewuchs = vec3(.23,.25,.14) * (.52 + probe.g);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(mineral, bewuchs, patina*.64), .81);` :
         holz ? `// Der Scan moduliert um 0,5. Frei bewittertes Holz verliert den braunen Oberflächenton.
         float faser = dot(2.0 * probe, vec3(.2126,.7152,.0722));
         float grund = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
-        vec3 silber = vec3(.18,.167,.148) * faser * clamp(grund / .065, .32, 1.65);
-        diffuseColor.rgb = mix(diffuseColor.rgb * (.65 + .35 * faser), silber, .22 + .78 * vHofRegen);` :
-        'diffuseColor.rgb *= mix(vec3(1.0), 2.0 * probe,.42);'}`)
+        vec3 silber = vec3(.20,.181,.148) * faser * clamp(grund / .065, .52, 1.65);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (.65 + .35 * faser), silber, .40 + .60 * vHofRegen);` :
+        `// Spritzwasser und aufsteigende Feuchte verlieren nach oben an Einfluss.
+        float hoehe = vHausPos.y - uHofBodenY;
+        float saum = .43 + .18*sin(vHausPos.x*.83 + vHausPos.z*1.13) + .32*(probe.g-.5);
+        float feuchte = 1.0 - smoothstep(.02, saum + .39, hoehe);
+        diffuseColor.rgb *= mix(vec3(1.0), 2.0 * probe,.42)
+          * mix(vec3(.82,.72,.59), vec3(.29,.31,.20), feuchte);`}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec3 relief = scanLies(uScanNormal,p,${rolle}.0).xyz * 2.0 - 1.0;
         normal = normalize(normal + mat3(viewMatrix) * (scanT * relief.x + scanB * relief.y) * .60 * faceDirection);`);
@@ -497,7 +704,7 @@ const WESTDETAIL_FARBE = /* glsl */ `
     detailNass = feuchte * (.64 + .32*max(0.0,-detailN.z))
       * max(sockel*.92, schaden*lauf*wolke*.76);
     ${WESTFASSADE_AN ? /* glsl */ `
-    if (scanR < .5 && ${WESTANSCHLUSS_AN ? 'mod(raumArt, 2.0)' : 'raumArt'} > .5) {
+    if (scanR < .5 && (raumArt == 1.0${WESTANSCHLUSS_AN ? ' || raumArt == 3.0' : ''})) {
       // Aus dem Bruchrand läuft Wasser über die erhaltene Mauer.
       float spur = 1.0 - smoothstep(.05, .43, abs(vRaumUv.x + .21*(lauf-.5)));
       float ablauf = 1.0 - smoothstep(.14, 2.45, max(0.0, -vRaumUv.y + wolke*.39));
@@ -506,7 +713,7 @@ const WESTDETAIL_FARBE = /* glsl */ `
     ` : ''}
     ${WESTANSCHLUSS_AN ? /* glsl */ `
     float spritzwasser = 0.0;
-    if (raumArt >= 2.0) {
+    if (raumArt == 2.0 || raumArt == 3.0) {
       float randhoehe = .17 + schaden*.30 + wolke*.24 + lauf*.29;
       float flecken = smoothstep(.30,.70,wolke*.50 + lauf*.29 + rand*.21);
       spritzwasser = (1.0 - smoothstep(.04,randhoehe,vHoehe)) * flecken;
@@ -532,7 +739,7 @@ const WESTDETAIL_FARBE = /* glsl */ `
     } else if (scanR < 2.5) {
       float moos = smoothstep(.46,.84,wolke*.56 + lauf*.28 + .31*feuchte);
       farbe = mix(farbe*.81,farbe*vec3(.65,.74,.42),moos*feuchte);
-    }${WESTANSCHLUSS_AN ? ' else if (raumArt >= 2.0) { farbe *= mix(vec3(1.0), vec3(.76,.77,.63), spritzwasser); }' : ''}
+    }${WESTANSCHLUSS_AN ? ' else if (raumArt == 2.0 || raumArt == 3.0) { farbe *= mix(vec3(1.0), vec3(.76,.77,.63), spritzwasser); }' : ''}
     farbe *= mix(vec3(1.0),vec3(.56,.63,.45),detailNass);
     if (scanR < 1.5) farbe = mix(farbe,efeuFarbe,efeuDeckung*.78);
     diffuseColor.rgb = mix(diffuseColor.rgb,farbe,.93);
@@ -659,8 +866,14 @@ const MILBINGER_NORMAL = /* glsl */ `
 /** Strahldichte einer brennenden Scheibe bei Glut 1, linear. Warmes Lampenlicht. */
 const GLUT_FARBE = new THREE.Vector3(0.30, 0.21, 0.11);
 
-export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false): THREE.MeshStandardMaterial {
-  const milbinger = MILBINGERDETAIL_AN && wiesenbereich;
+export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false, moor = false): THREE.MeshStandardMaterial {
+  const scans = SCAN_TEXTUREN ?? (moor ? (moorScans ??= ladeHausScans(false)) : null);
+  const pom = HAUS_POM_AN && !!scans?.hoehe;
+  const deckziegel = WELTLOOK_AN && BAUWELT_AN;
+  const putzbruch = deckziegel && WELTVERFALL_AN;
+  const nahrelief = WELTLOOK_AN && !pom && !!scans?.hoehe;
+  const zustand = BAUWELT_AN || moor;
+  const milbinger = HOF_ZIEL_AN && MILBINGERDETAIL_AN && wiesenbereich;
   const substrat = MILBINGERSUBSTANZ_AN && !!milbinger;
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.88, flatShading: true,
@@ -687,13 +900,15 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false)
       if (mass > 0.01`) : VERFALL_FARBE;
   // D365: POM verschiebt die Weltlage in der Wandebene. D387: Die Wandnormale kommt aus dem Eckenattribut und
   // hängt damit nicht mehr an der (verschobenen oder unverschobenen) Lage.
-  const scanPars = POM_AN ? SCAN_PARS.replace('varying vec3 vHausPos;', 'varying vec3 vHausPos;' + pomPars(HOF_AN, HOF_ZIEL_AN))
+  const scanPars = pom ? SCAN_PARS.replace('varying vec3 vHausPos;', 'varying vec3 vHausPos;' + pomPars(HOF_AN, HOF_ZIEL_AN))
     : SCAN_PARS;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uGlut = glut;
-    if (SCAN_TEXTUREN) {
-      shader.uniforms.uScanFarbe = { value: SCAN_TEXTUREN.farbe };
-      shader.uniforms.uScanNormal = { value: SCAN_TEXTUREN.normal };
+    if (scans) {
+      shader.uniforms.uScanFarbe = { value: scans.farbe };
+      if (deckziegel) shader.uniforms.uWerkstoff = { value: WERKSTOFFE };
+      shader.uniforms.uScanNormal = { value: scans.normal };
+      if (nahrelief) shader.uniforms.uBaustoffHoehe = { value: scans.hoehe };
       shader.uniforms.uScanMeter = { value: SCAN_METER };
       if (milbinger) shader.uniforms.uWiesenbereich = { value: milbinger.rahmen };
       if (HOF_AN) Object.assign(shader.uniforms, hofUniforms(), {
@@ -703,40 +918,76 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false)
         uHofMeter: { value: new THREE.Vector4(...HOF_SCANS.rollen.map(r => r.meter) as [number, number, number, number]) },
       });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float rolle;\nvarying float vRolle;\nvarying vec3 vHausPos;' + (BAUWELT_AN ? '\nattribute vec2 zustand;\nvarying vec2 vZustand;' : '') + '\nvarying vec3 vHausNormal;' + (HAUSFRONT_AN ? '\nattribute vec3 raumUv;\nvarying vec3 vRaumUv;' : ''))
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vRolle = rolle;\n  vHausPos = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (BAUWELT_AN ? '\n  vZustand = zustand;' : '') + '\n  vHausNormal = normalize(mat3(modelMatrix) * objectNormal);' + (HAUSFRONT_AN ? '\n  vRaumUv = raumUv;' : ''));
+        .replace('#include <common>', '#include <common>\nattribute float rolle;\nvarying float vRolle;\nvarying vec3 vHausPos;' + (zustand ? '\nattribute vec2 zustand;\nvarying vec2 vZustand;' : '') + '\nvarying vec3 vHausNormal;' + (HAUSFRONT_AN ? '\nattribute vec3 raumUv;\nvarying vec3 vRaumUv;' : ''))
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vRolle = rolle;\n  vHausPos = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (zustand ? '\n  vZustand = zustand;' : '') + '\n  vHausNormal = normalize(mat3(modelMatrix) * objectNormal);' + (HAUSFRONT_AN ? '\n  vRaumUv = raumUv;' : ''));
       if (BAUWELT_AN) shader.uniforms.uEfeu = { value: bueschelTextur('laub') };
       if (HOF_ZIEL_AN) Object.assign(shader.uniforms, {
         uHofZielFarbe: { value: hofTextur('ziel-farbe', true) },
         uHofZielNormal: { value: hofTextur('ziel-normal') },
       });
       if (HOF_ZIELTREUE_AN) shader.uniforms.uHofEfeuFarbe = { value: hofTextur('efeu-farbe', true) };
-      if (POM_AN) {
-        shader.uniforms.uPomHaus = { value: SCAN_TEXTUREN.hoehe };
+      if (pom) {
+        shader.uniforms.uPomHaus = { value: scans.hoehe };
         if (HOF_AN) shader.uniforms.uPomHof = { value: hofTextur('scans-hoehe') };
         if (HOF_ZIEL_AN) shader.uniforms.uPomZiel = { value: hofTextur('ziel-hoehe') };
       }
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + scanPars + (BAUWELT_AN ? VERFALL_PARS : '') + (HAUSFRONT_AN ? HAUSFRONT_PARS : '') + (HOF_AN ? HOF_HAUS_PARS : '')
+        .replace('#include <common>', '#include <common>\n' + scanPars + (deckziegel ? '\nuniform sampler2D uWerkstoff;\n' : '') + (nahrelief ? '\nuniform sampler2D uBaustoffHoehe;\n' : '') + (zustand ? VERFALL_PARS : '') + (HAUSFRONT_AN ? HAUSFRONT_PARS : '') + (HOF_AN ? HOF_HAUS_PARS : '')
           + (HOF_ZIEL_AN ? /* glsl */ `
 uniform sampler2D uHofZielFarbe, uHofZielNormal;
 float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.18 : .82; }
 ` : '') + (HOF_ZIELTREUE_AN ? '\nuniform sampler2D uHofEfeuFarbe;\n' : '') + (milbinger ? MILBINGER_HAUS_PARS : '')
-          + (substrat ? OBERFLAECHEN_GLSL : ''))
+          + (substrat || putzbruch ? OBERFLAECHEN_GLSL : ''))
         .replace('#include <color_fragment>', `#include <color_fragment>
   float scanR = floor(vRolle + 0.5);
   ${BAUWELT_AN ? 'verfallPixel = max(length(dFdx(vViewPosition)), length(dFdy(vViewPosition)));' : ''}
   ${HOF_ZIEL_AN ? `float zielHaus = step(4.0, ${HOF_ORTSALTERUNG_AN ? 'mod(vZustand.x,8.0)' : 'vZustand.x'}); if (scanR >= 6.0) scanR = 4.0;` : ''}
-  ${POM_AN ? pomWahl({ hof: HOF_AN, ziel: HOF_ZIEL_AN, west: WESTDETAIL_AN, milbinger: !!milbinger, normale: HAUSFRONT_AN }) : ''}
+  ${pom ? pomWahl({ hof: HOF_AN, ziel: HOF_ZIEL_AN, west: WESTDETAIL_AN, milbinger: !!milbinger, normale: HAUSFRONT_AN }) : ''}
   vec2 scanP = vec2(0.0);
+  ${WELTLOOK_AN && BAUWELT_AN ? 'bool blockwand = abs(vRolle-1.25) < .02; float blockFlanke = 0.0;' : ''}
+  ${deckziegel ? 'float ziegelLicht = 1.0, ziegelSicht = 0.0, ziegelScan = 0.0, ziegelTasche = 0.0; vec2 ziegelFlanke = vec2(0.0);' : ''}
+  ${nahrelief ? 'float fugenschatten = 0.0;' : ''}
   ${HAUS_SHADER_SPAR_AN ? `${anteilZeile}\n  bool hofVoll = scanR < 3.5 && hofHausAnteil == 1.0;` : ''}
   if (scanR < 3.5) {
     scanP = scanUv(scanR);
-    ${HAUS_SHADER_SPAR_AN ? '' : 'diffuseColor.rgb *= scanLies(uScanFarbe, scanP, scanR).rgb * 2.0;'}
+    ${WELTLOOK_AN && BAUWELT_AN ? 'if (blockwand) scanP = vec2(-scanP.y,scanP.x);' : ''}
+    ${deckziegel ? DACH_DECKUNG : ''}
+    ${BAUWELT_AN ? `if (scanR < .5 && abs(vZustand.x-.25)<.001) {
+      vec2 wand = vec2(dot(vHausPos,scanT),vHausPos.y);
+      // Kontinuierliche Verschiebung statt eines harten Zellwechsels. Der Grundputz
+      // behält seine Korngröße, der wiederholte helle Fleck bildet keine Reihen.
+      vec2 versatz = vec2(verfallRauschen(wand*.39), verfallRauschen(wand*.41+17.0));
+      scanP += (versatz-.5)*1.25;
+      diffuseColor.rgb *= vec3(1.06,1.09,1.08)*(.93+.11*verfallRauschen(wand*.27));
+    }` : ''}
+    ${nahrelief ? /* glsl */ `
+    // Derselbe Scan liefert Lage, Normalen und Höhe von Putzkörnern, Feldsteinen und Ziegelnasen.
+    vec2 dx = dFdx(scanP), dy = dFdy(scanP);
+    float meter = scanR < .5 ? uScanMeter.x : scanR < 1.5 ? uScanMeter.y : scanR < 2.5 ? uScanMeter.z : uScanMeter.w;
+    float sicht = (1.0-smoothstep(12.,32.,length(vViewPosition))) *
+      (1.0-smoothstep(.018,.064,max(length(dx),length(dy))*meter));
+    if (sicht > 0.0) {
+      vec3 blick = normalize(cameraPosition - vHausPos);
+      float frontal = dot(blick,scanN);
+      float tiefe = scanR < .5 ? .012 : scanR < 1.5 ? .015 : scanR < 2.5 ? .043 : .055;
+      vec2 strahl = vec2(dot(blick,scanT),dot(blick,scanB)) * (tiefe/meter) *
+        (sicht * smoothstep(.08,.30,frontal) / max(.30,frontal));
+      ${deckziegel ? 'if (blockwand) strahl = vec2(-strahl.y,strahl.x);' : ''}
+      float erste = 1.0-scanLiesGrad(uBaustoffHoehe,scanP,scanR,dx,dy).r;
+      float zweite = 1.0-scanLiesGrad(uBaustoffHoehe,scanP-strahl*erste,scanR,dx,dy).r;
+      float tal = .5*(erste+zweite);
+      scanP -= strahl*tal;
+      fugenschatten = smoothstep(.45,.90,tal)*sicht;
+    }` : ''}
+    ${HAUS_SHADER_SPAR_AN ? '' : `vec3 scanFarbe = scanLies(uScanFarbe, scanP, scanR).rgb * 2.0;
+    diffuseColor.rgb *= ${deckziegel ? 'mix(scanFarbe,vec3(.76)+.24*scanFarbe,ziegelScan*.80)' : 'scanFarbe'};`}
   }
   ${HAUS_SHADER_SPAR_AN ? `vec2 scanGradX = dFdx(scanP), scanGradY = dFdy(scanP);
   if (scanR < 3.5 && !hofVoll) diffuseColor.rgb *= scanLiesGrad(uScanFarbe, scanP, scanR, scanGradX, scanGradY).rgb * 2.0;` : ''}
+${nahrelief ? 'diffuseColor.rgb *= 1.0 - fugenschatten*.39;' : ''}
 ${BAUWELT_AN ? verfall : ''}
+${moor ? MOOR_HUETTEN_FARBE : ''}
+${deckziegel ? 'diffuseColor.rgb *= ziegelLicht;' : ''}
 ${HAUSFRONT_AN ? frontPass : ''}
 ${HOF_AN ? hofPass.replace('vZustand.y', BAUWELT_AN ? 'vZustand.y' : '1.0') : ''}
 ${HOF_VERFALL_AN ? HOF_VERFALL_FARBE : ''}
@@ -749,7 +1000,7 @@ ${milbinger ? milbingerFarbe(substrat) : ''}
   // hofbaukasten.json. Kanten verschwinden vor der Unterpixelgrenze.
   ${BAUWELT_AN ? /* glsl */ `
   float brettFlanke = 0.0;
-  if (vRolle > .5 && vRolle < 1.5 && abs(vHausNormal.y) < .35) {
+  if (vRolle > .5 && vRolle < 1.5 && abs(vHausNormal.y) < .35${WELTLOOK_AN ? ' && !blockwand' : ''}) {
     vec3 quer = normalize(vec3(-vHausNormal.z, 0.0, vHausNormal.x));
     float achse = dot(vHausPos, quer) / .22;
     float ort = fract(achse);
@@ -765,11 +1016,34 @@ ${milbinger ? milbingerFarbe(substrat) : ''}
     diffuseColor.rgb *= 1.0 - .38 * rinne * nah;
   }
   ` : ''}
-${POM_AN ? POM_FUGE : ''}`)
+${WELTLOOK_AN && BAUWELT_AN ? /* glsl */ `
+  if (blockwand) {
+    // Handbehauene 22-cm-Lagen. Die durchlaufende Faser folgt den Balken
+    // bis zur Ecke, die flachen Schrägeflächen fangen gerichtetes Licht.
+    float quer = dot(vHausPos,scanT);
+    float h = vHausPos.y/.22 + .042*sin(quer*1.72) + .038*sin(quer*.49);
+    float stamm = floor(h), lage = fract(h);
+    float breite = min(.16,verfallPixel/.22);
+    float nah = (1.0-smoothstep(.03,.095,verfallPixel))*(1.0-efeuDeckung);
+    float kerbe = 1.0-smoothstep(.018,.075+breite,min(lage,1.0-lage));
+    float ton = verfallHash(vec2(stamm, floor(dot(vHausPos.xz,normalize(vHausNormal.xz))+.5)));
+    diffuseColor.rgb *= mix(vec3(1),vec3(.90,.77,.64)*(.98+.25*ton-.52*kerbe),nah);
+    blockFlanke = (.58*smoothstep(.72,.93,lage) - .55*(1.0-smoothstep(.04,.25,lage)))*nah;
+  }` : ''}
+${deckziegel ? WERKSTOFF_FARBE : ''}
+${pom ? POM_FUGE : ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   if (scanR < 3.5${HAUS_SHADER_SPAR_AN ? ' && !hofVoll' : ''}${WESTDETAIL_AN ? ' && !westMaterial' : ''}) {
     vec3 sn = ${HAUS_SHADER_SPAR_AN ? 'scanLiesGrad(uScanNormal, scanP, scanR, scanGradX, scanGradY)' : 'scanLies(uScanNormal, scanP, scanR)'}.xyz * 2.0 - 1.0;
-    sn.xy *= 0.8${BAUWELT_AN ? ' * (1.0 - efeuDeckung)' : ''};
+    ${WELTVERFALL_AN && BAUWELT_AN ? /* glsl */ `
+    if (wandAusbruch > .08 && verfallPixel < .090) {
+      vec3 mauer = scanLiesGrad(uScanNormal,mauerUv,3.0,mauerDx,mauerDy).xyz * 2.0 - 1.0;
+      sn = normalize(mix(sn,mauer,wandAusbruch * (1.0-smoothstep(.04,.09,verfallPixel))));
+    }
+    ` : ''}
+    sn.xy *= ${nahrelief ? '(0.8 + .46*(1.0-smoothstep(12.,32.,length(vViewPosition))))' : '0.8'}${BAUWELT_AN ? ' * (1.0 - efeuDeckung)' : ''};
+    ${deckziegel ? 'sn.xy = sn.xy * (1.0-.76*ziegelScan) + ziegelFlanke * max(.5,sn.z);' : ''}
+    ${WELTLOOK_AN && BAUWELT_AN ? 'if (blockwand) sn.xy = vec2(sn.y,-sn.x+blockFlanke*sn.z);' : ''}
     vec3 nw = normalize(scanT * sn.x + scanB * sn.y + scanN * sn.z);
     normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
   }
@@ -777,13 +1051,23 @@ ${HOF_AN ? hofNormal : ''}
 ${WESTDETAIL_AN ? WESTDETAIL_NORMAL : ''}
 ${milbinger ? MILBINGER_NORMAL : ''}
 ${BAUWELT_AN ? 'if (brettFlanke != 0.0) normal = normalize(normal + brettFlanke * mat3(viewMatrix) * normalize(vec3(-vHausNormal.z,0.0,vHausNormal.x)));' : ''}
+${deckziegel ? 'if (stoffAnteil > .003) normal = normalize(normal + stoffRelief);' : ''}
+${putzbruch ? 'normal = substratNormale(normal, vViewPosition, -.019*wandAusbruch*(1.0-efeuDeckung)*(1.0-smoothstep(.025,.075,verfallPixel)), faceDirection);' : ''}
 ${substrat ? 'normal = substratNormale(normal, vViewPosition, fassadenRelief * (1.0 - smoothstep(9.0,32.0,length(vViewPosition))), faceDirection);' : ''}`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  if (scanR > 1.5 && scanR < 2.5) roughnessFactor = 0.72;
+  if (scanR > 1.5 && scanR < 2.5) roughnessFactor = ${nahrelief ? '.80 + .16*fugenschatten' : '0.72'};
+${moor ? 'if (scanR > 1.5 && scanR < 2.5) roughnessFactor = mix(.87,.98,moorMoos);' : ''}
 ${HOF_AN ? 'if (scanR < 3.5) roughnessFactor = mix(roughnessFactor, clamp(hofArm.g, 0.5, 1.0), hofHausAnteil);' : ''}${BAUWELT_AN ? '\n  roughnessFactor = mix(roughnessFactor, 0.65, efeuDeckung);' : ''}
+  ${deckziegel ? 'roughnessFactor = mix(roughnessFactor,stoffRauheit,stoffAnteil);' : ''}
   // D285: Glas — glatt, spiegelt die Umgebungskarte (Himmelslicht \`?umlicht=1\`); dahinter dunkler Raum.
   // Leichte Welligkeit je Scheibe (alte Fenster), damit nicht jede Scheibe ein perfekter Spiegel ist.
   if (scanR > 4.5) roughnessFactor = 0.05 + 0.08 * fract(sin(dot(floor(vHausPos.xz * 1.3), vec2(12.9898, 78.233))) * 43758.5453);
+  ${WELTVERFALL_AN && BAUWELT_AN ? /* glsl */ `
+  if (weltAlt) {
+    if (scanR > 4.5 && scanR < 5.5) roughnessFactor = .46 + .35 * schwer;
+    if (scanR < 2.5) roughnessFactor = mix(roughnessFactor, .96 - .17 * weltNass,wandAusbruch);
+  }
+  ` : ''}
   ${HOF_VERFALL_AN ? 'if (scanR > 4.5) roughnessFactor = mix(roughnessFactor, 0.9, hofSchaden);' : ''}
   ${WESTVERFALL_AN ? 'if (vZustand.x >= 24.0 && vStufe > 1.5 && scanR > 4.5) roughnessFactor = .78;' : ''}
   ${WESTDETAIL_AN ? 'if (westMaterial) roughnessFactor = mix(.91,.60,detailNass);' : ''}
@@ -815,13 +1099,32 @@ ${HOF_ZIELTREUE_AN ? /* glsl */ `
   #include <lights_fragment_end>`);
     }
     if (abfluss) {
-      const attribute = (SCAN_TEXTUREN ? '' : 'attribute float rolle;\n') + (SCAN_TEXTUREN && BAUWELT_AN ? '' : 'attribute vec2 zustand;\n');
+      const attribute = (scans ? '' : 'attribute float rolle;\n') + (scans && zustand ? '' : 'attribute vec2 zustand;\n');
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\n' + attribute + 'varying vec4 vRohr;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + ABFLUSS_WAND_VERTEX);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec4 vRohr;\n' + ABFLUSS_KORN)
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + ABFLUSS_WAND);
+    }
+    if (abfluss && HAUSFRONT_AN) {
+      if (!scans) {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute vec3 raumUv; varying vec3 vRaumUv;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRaumUv = raumUv;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRaumUv;');
+      }
+      shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', /* glsl */ `#include <metalnessmap_fragment>
+        if (abs(vRaumUv.z - 4.0) < .1 && abs(vRaumUv.x) < 1.0) {
+          vec2 p = vRaumUv.xy;
+          float korn = rohrKorn(p * vec2(9.0,2.4));
+          float d = abs(p.x + .11*(korn-.5));
+          float fuss = 1.0-smoothstep(.12,.95,vRohr.z);
+          float nass = (1.0-smoothstep(.035,.26+.34*fuss,d)) * (.55+.45*korn)
+            * (1.0-smoothstep(-.19,.04,p.y));
+          diffuseColor.rgb *= mix(vec3(1.0),vec3(.77,.81,.74),nass);
+          roughnessFactor = mix(roughnessFactor,.71,nass*.65);
+        }`);
     }
     shader.uniforms.uGlutFarbe = { value: GLUT_FARBE };
     shader.vertexShader = shader.vertexShader
@@ -833,7 +1136,7 @@ ${HOF_ZIELTREUE_AN ? /* glsl */ `
   totalEmissiveRadiance += uGlutFarbe * (vGlut * uGlut);
 `);
   };
-  material.customProgramCacheKey = () => 'brachland-haus-glut-v2' + (abfluss ? '-rohr' : '') + (SCAN_TEXTUREN ? '-scans' : '') + (POM_AN && SCAN_TEXTUREN ? '-pom' : '') + (BAUWELT_AN ? '-verfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
+  material.customProgramCacheKey = () => 'brachland-haus-glut-v2' + (moor ? '-moor' : '') + (abfluss ? '-rohr' : '') + (scans ? '-scans' : '') + (pom && scans ? '-pom' : nahrelief ? '-nahrelief' : '') + (BAUWELT_AN ? '-verfall' : '') + (WELTVERFALL_AN ? '-weltverfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
   if (milbinger) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + '-milbingerdetail' + (substrat ? '-substrat' : '');

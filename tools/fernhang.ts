@@ -8,7 +8,7 @@ import { NodeIO, type TypedArray } from '@gltf-transform/core';
 import sharp from 'sharp';
 import { entpackeWelt, type GepackteWelt } from '../src/world/osm.js';
 
-const ordner = 'public/bauten-ziel';
+const ordner = process.env.SZENE_ZIELORDNER ?? 'public/bauten-ziel';
 const eingang = `${ordner}/felsmulde-bergruecken.glb`;
 const ausgang = process.argv[3] ?? `${ordner}/felsmulde-fernhang.glb`;
 const welt = entpackeWelt((JSON.parse(await readFile('public/world/oental.json', 'utf8')) as { welt: GepackteWelt }).welt);

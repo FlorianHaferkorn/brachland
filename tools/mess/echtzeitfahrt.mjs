@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { playwright } from './pw.mjs';
+import { playwright, messSpeicher } from './pw.mjs';
 import { messroute, bereiteHofwestroute, laufeHofwestroute } from './hofwestroute.mjs';
 
 const [name, extra = '', strecke = '1436,398,171', format = '960x540', port = '4173'] = process.argv.slice(2);
@@ -41,7 +41,7 @@ const bilder = [];
 const fehler = [];
 let marken, route;
 try {
-  const seite = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  const seite = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, storageState: await messSpeicher(port, weg?.gelesen) });
   seite.on('pageerror', fehlerobjekt => fehler.push(String(fehlerobjekt)));
   seite.on('console', meldung => { if (meldung.type() === 'error') fehler.push(meldung.text()); });
   await seite.goto(url, { waitUntil: 'domcontentloaded' });

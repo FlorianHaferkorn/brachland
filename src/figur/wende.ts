@@ -17,8 +17,8 @@
  *    bleibt im freien Stand die Standmitte in der Welt liegen (`standVersatz`): Die Figur wird gegen den Ort der
  *    Regel um höchstens den doppelten Abstand versetzt gezeichnet; beim Losgehen klingt das ab.
  *
- * **Nicht aus dem Lauf:** Die Figur schaut immer in Blickrichtung und geht seitwärts und rückwärts, ohne sich zu
- * drehen — ihre Richtung springt im Lauf nie. Und die Clips enden im Stand, während die Regel das Tempo hält: Bei
+ * **Nicht aus dem Lauf:** Im freien Sprint folgt die Hüfte dem Bogen der tatsächlichen Bewegung. Im normalen Laufschritt kann die Figur
+ * bei gleicher Blickrichtung seitwärts und rückwärts gehen. Und die Clips enden im Stand, während die Regel das Tempo hält: Bei
  * 4,2 m/s glitten die Füsse über 0,5–0,75 s rund 2–3 m. Darum gibt es hier keinen Weg aus dem Lauf.
  *
  * **Kein Spielwert:** Wohin die Regel schaut, schlägt und geht, bleibt die Blickrichtung. Hier steht nur, wohin der

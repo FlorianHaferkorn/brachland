@@ -1,0 +1,48 @@
+{
+  "id": "stauwehr",
+  "name": "Am Stauwehr – Blick vom Südufer zum Steg",
+  "region": "oental",
+  "ursprung": { "x": 1110, "z": 871 },
+  "h0": 46.45571904533966,
+  "zielbild": {
+    "freigabe": null,
+    "werkzeug": "tools/szenenbau.py",
+    "modus": "voll stauwehr",
+    "bild": "docs/bilder/zielbild/d162-stauwehr-steg.png",
+    "blend": ".cache/d162-neubau/stauwehr.blend",
+    "terrain": ".cache/d162-neubau/stauwehr",
+    "hinweis": "Uferstudie D162 nach der Geländekorrektur, Originalrender 1920 × 1080. Die Kamera stammt aus der gespeicherten Szene. Vergleich der Landschaft; die spätere Fassadenstudie für das Schieberhaus (D503) hat eine eigene Kamerafahrt. Keine dokumentierte Freigabe des Gesamtorts."
+  },
+  "kameras": [
+    { "name": "steg", "ort": [-42, 4, 1.761787415], "blick": [-5, 29, -2.291587353], "brennweite": 26, "sensor": 36 }
+  ],
+  "sonne": { "azimut": 42, "hoehe": 13 },
+  "laufzeit": { "start": [1045, 885, 304], "bildstart": [1045, 885, 304], "modellgruppe": "stauwehr", "kamerastellen": 5 },
+  "spiel": {
+    "stimmung": "zielbild",
+    "schalterVorher": ["echt=1"],
+    "schalterNachher": ["echt=1", "bodenkacheln=1"],
+    "bildschalter": ["kontur=0"],
+    "ordner": "bauten"
+  },
+  "bauteile": [
+    { "id": "wehr", "art": "wand", "weg": "spielbestand", "datei": "stauwehr-bauten.glb", "hinweis": "Gepackter Blender-Export mit Steg, Wehrmauer und Wasserblöcken." },
+    { "id": "auwald", "art": "pflanzen", "weg": "spielbestand", "datei": "stauwehr-gruen.glb", "hinweis": "Gebackener Uferbewuchs mit Sichtfeldern und der Freistellung des Schieberhauses aus D503." },
+    { "id": "sichtfelder", "art": "kronen", "weg": "spielbestand", "datei": "stauwehr-sicht.json" },
+    { "id": "schattenfelder", "art": "kronen", "weg": "spielbestand", "datei": "stauwehr-schattenindex.bin" },
+    { "id": "himmelsanteil", "art": "himmel", "weg": "spielbestand", "datei": "stauwehr-himmel.bin" },
+    { "id": "himmelsraster", "art": "himmel", "weg": "spielbestand", "datei": "stauwehr-himmel.json" },
+    { "id": "ufer", "art": "boden", "weg": "engine" },
+    { "id": "stau", "art": "wasser", "weg": "engine" }
+  ],
+  "quellen": [
+    { "name": "Bayerische Vermessungsverwaltung, Geländemodell", "lizenz": "CC BY 4.0", "imSpiel": true },
+    { "name": "OpenStreetMap-Mitwirkende, regionale Gewässer und Wege", "lizenz": "ODbL", "imSpiel": true }
+  ],
+  "abnahme": {
+    "toleranz": { "mittel": 0.05, "unter02": 0.10, "ueber07": 0.05, "rb_licht": 0.08, "rb_schatten": 0.05, "saett": 0.08, "himmel": 0.05 },
+    "bildrate": { "min": 60, "format": "1440x900", "dpr": 1 },
+    "budget": { "dateienMB": 60, "dreieckeMio": 1.3, "aufrufe": 2000 }
+  },
+  "protokoll": []
+}

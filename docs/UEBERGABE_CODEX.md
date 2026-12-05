@@ -1,8 +1,52 @@
 ---
-last-reviewed: 2026-11-26
+last-reviewed: 2026-12-04
 shelf-life-days: 30
 ---
 # Übergabe M1-Sitzung → Codex (25.11.2026)
+
+**Wiesenrelief D557.** [Standkontakt, Spielvergleich und Bildzeiten](MESSLAUF.md#d557--mulden-und-rücken-auf-wiesen).
+
+**Blattmaterial D556.** [Gras und Boden im Vergleich an Wiesen- und Moorweg](MESSLAUF.md#d556--blattmaterial-der-wiesen).
+
+**Grasnarbe D555.** [Wurzelkontakt auf lückenhaften Wiesen und Vergleichsfahrten](MESSLAUF.md#d555--grasfüße-auf-lückiger-narbe).
+
+**Feldwege D554.** [Höhenprofile, Bewuchs und Spielvergleiche](MESSLAUF.md#d554--ausgefahrene-und-verwachsene-feldwege).
+
+**Feldweg D553.** Streu- und Straßenmaterialien werden vor Sichtkontakt vorbereitet. Beim Sprint berechnet das Spiel die nächste Bodenstreu in Teilstücken. Das M1-Profil und ein Zelltest sichern beide Änderungen ab. [Profil, Bildvergleich und Messwerte](MESSLAUF.md#d553--materialvorlauf-am-feldweg).
+
+**Œntal D552.** Die offene Region und ihre Ortseinstiege teilen sich die Naturregeln. [Standorte, Kameras und Messung](MESSLAUF.md#d552--natur-und-tageslicht-in-œntal).
+
+**Wiesen und Wegränder D551.** Die beiden Fahlmoos-Ortslinks verwenden den Weltstandard. Die Bodenfahrt an der Hütte, der Grabengang und ihre Prüfbilder sind wiederholbar. [Bewegungsvergleich und Messung](MESSLAUF.md#d551--wiesen-und-bodenübergänge-in-fahlmoos).
+
+**Hochrunst D550.** In Fahlmoos führt der kartierte Grasweg zur Diensthütte mit der Karte hinter Glas. `?ziel=hochrunst` startet auf dem Zuweg, die festen Ansichten sind `?ziel=hochrunst&zielkamera=giebel` und `?ziel=hochrunst&zielkamera=graben`. [Vergleich und Bildzeiten](MESSLAUF.md#d550--diensthütte-hochrunst-und-moorgräben).
+
+**Sulzbergstraße D549.** Die aufgegebene Fahrbahn hat begehbare Asphaltbrüche mit abgesackten Schollen. An der Referenzstelle erreicht der Bruch 6,2 cm Tiefe. [Spielvergleich und Messung](MESSLAUF.md#d549--begehbare-asphaltbrüche).
+
+**Straßenbankette D548.** Auf aufgegebenen Wegen greift das Material des höher liegenden Straßenrands in den beschädigten Asphalt. [Kamerafahrt und Messaufbau](MESSLAUF.md#d548--hangschutt-am-offenen-bankett). Die MoCap-Referenz für den späteren Figuren-Durchgang steht bei D474 im Ledger.
+
+**Sulzbergstraße D547.** Die zeitweise verschwindende Baumreihe im Kameragang hat eine eigene Bewegungsprobe. Im Radlauf und an den Rändern aufgegebener Straßen treten Deckschicht, Tragschicht und feuchte Feinanteile getrennt hervor. [Vergleich und Bildzeiten](MESSLAUF.md#d547--waldwechsel-und-verwitterte-fahrbahn).
+
+**Sulzbergstraße D546.** Der Fahrbahnkörper übernimmt die kartierten drei Meter. Die reguläre Sulzbergfahrt hatte ein Bild über 50 ms in zwei Läufen. Das 152-m-Bildzeittor am Hof bleibt rot, die stärkste Spitze lag bei (1394 m, 409 m). [Bildvergleich und Bildzeiten](MESSLAUF.md#d546--quellenbreite-frostbruch-und-materialvorlauf).
+
+**Straßenwuchs D545.** Der Fahrbahnrand folgt dem Nutzungszustand. Die Sulzbergstraße im Œntal zeigt beide Zustände aus derselben Spielkamera. [Messlauf und Kamera](MESSLAUF.md#d545--straßenwuchs-nach-nutzung).
+
+**Waldstoffe, Gewässer und Bausubstanz D544.** Die Kameras für Wiesen, stehendes und fließendes Wasser, Waldholz, die Biberklause und Wohnbauten liegen in `tools/mess/waldstoffe-blicke.json`. [Messlauf und Grenzen](MESSLAUF.md#d544--waldstoffe-gewässer-und-bausubstanz).
+
+**Regionale Gehölze und Häuser D543.** Gehölze werden am Standort nach Wuchsform, Entwicklungsstufe und Meterhöhe gesetzt. Haus 103 in Œntal und Haus 276 in Fahlmoos zeigen die Änderungen aus Spielhöhe. Quellen, Kameraakte und Grenzen stehen im [Messlauf D543](MESSLAUF.md#d543--regionale-gehölze-und-hausverfall-nach-fotovorlagen).
+
+**Gelände und Siedlungen D542.** Die wiederholbaren Kameras für Wegböschung, Einzelbaum, Gehölzsaum, Hausoberflächen und Relikte stehen in `tools/mess/weltzustand-blicke.json`. In Fahlmoos erreichte der Siedlungssprint 59,7 FPS. Am Waldanker (46–48 FPS) und am Stauwehr (24–33 FPS) ist das 50-FPS-Ziel offen. Spielbilder und Messungen sind im [Messlauf D542](MESSLAUF.md#d542--hangwiesen-gehölze-und-verfallene-siedlungen) verknüpft.
+
+**Wiesen D541.** Der reguläre Grasteppich beider Regionen und der Weg am Stauwehr verwenden den eigenen Halm-/Rispenatlas. Die Kameras `offenwiese` und `wehrweg` sowie die M1-Messungen stehen im [Messlauf D541](MESSLAUF.md#d541--grashalme-der-ungemähten-wiese).
+
+**Kollapszustand D540.** Dachlose ehemalige Häuser, aufgegebene Gärten, aufgerissene Straßen und beschädigte Masten sind im Weltstandard beider Regionen aktiv. Bilder, Bildzeiten und der Gegenlauf stehen im [Messlauf D540](MESSLAUF.md#d540--welt-jahrzehnte-nach-dem-kollaps).
+
+**Waldausbau und Verfall D539.** Beide regulären Weltprofile verwenden vollere Baumkronen, stärker beschädigte Fassaden und Gärten sowie OSM-gestützte, verwitterte Straßenobjekte. Abnahme und umschaltbarer Gegenlauf stehen im [Messlauf D539](MESSLAUF.md#d539--wald-gebäudeverfall-und-straßenmobiliar).
+
+**Weltstandard D538.** Die regulären Regionseinstiege laden den gemeinsamen Weltstandard. Alle Weltdateien und Story-Anker werden aus der Quelle in ein reproduzierbares Prüfmanifest übernommen. Einstieg in Bau und Prüfung ist [Messlauf D538](MESSLAUF.md#d538--weltstandard-in-beiden-regionen).
+
+**Weltausbau am 02.12.2026 (D537).** Der erste zusammenhängende Abschnitt in Fahlmoos führt vom Wirtschaftsweg über Hinterauers Torfhütte an den Moorrand. Der Einstieg `?ziel=fahlmoos` und der 190-m-Messweg stehen in `../tools/ort/fahlmoos.json`. Referenzdaten, Bildpaare und Bildzeiten stehen im [Messlauf D537](MESSLAUF.md#d537--hinterauers-torfhütte-und-moorrand). Die Fortsetzung an der Diensthütte Hochrunst steht in D550.
+
+**Fortsetzung am 28.11.2026 (D508).** Einstieg für die Fläche ist `npx tsx tools/ortverfahren.ts inventar`. Vier spielbare Profile stehen zur Verfügung: Felsmulde, Hof 708, Milbinger Zufahrt und Stauwehr. Der [Messlauf D508](MESSLAUF.md#d508--zielprozess-für-die-spielkarte) enthält die Ergebnisse bei 1440 × 900. Zum Wiederholen auf einem Produktionsbuild alle vier Akten mit `node tools/mess/ortsrunde.mjs <neuer-name> <port> 2 --zielorte` prüfen. In Abschnitt 3 sind die damaligen Schritte der M1-Übergabe erhalten.
 
 > Flo, 25.11.2026: „Committe alles, so dass Codex weitermachen kann.“ Diese Datei ist der Einstieg für die nächste
 > Sitzung. Offen/erledigt steht im Ledger (`_INDEX.md`), nicht hier. Wenn alles übernommen ist: Datei löschen und im

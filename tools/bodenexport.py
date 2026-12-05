@@ -2,7 +2,7 @@
 BRACHLAND — Zielboden (D448): das Gelände des Zielbilds als eigenes Stück fürs Spiel.
 
     SZENE_TERRAIN=.cache/blender/felsmulde/terrain.json \\
-    blender --background <zielbild.blend> --python tools/bodenexport.py -- public/bauten-ziel felsmulde [radius] [groesse]
+    blender --background <zielbild.blend> --python tools/bodenexport.py -- public/bauten-ziel felsmulde [radius] [farbePx] [normalPx] [rauheitPx]
 
 Anlass: Flo 22.11.2026, „die Wand, der Teich, der Boden … das muss 1:1 dem Zielbild entsprechen“. Der Spielboden
 ist ein Shader auf dem 1-m-Raster, der Boden im Zielbild ein Scan-Mischmaterial (Poly Haven, CC0: forest_leaves,
@@ -25,6 +25,8 @@ ZIEL = ARGS[0] if ARGS else 'public/bauten-ziel'
 NAME = ARGS[1] if len(ARGS) > 1 else 'felsmulde'
 RADIUS = float(ARGS[2]) if len(ARGS) > 2 else 30.0
 GROESSE = int(ARGS[3]) if len(ARGS) > 3 else 4096
+NORMAL_GROESSE = int(ARGS[4]) if len(ARGS) > 4 else GROESSE // 2
+RAU_GROESSE = int(ARGS[5]) if len(ARGS) > 5 else GROESSE // 4
 MITTE = (-2.0, -1.0)          # Terrassenmitte im Render (`szenenbau.py`: zt = bodenhoehe(-2, -1))
 SCHRITT = 0.25
 os.makedirs(ZIEL, exist_ok=True)
@@ -93,12 +95,24 @@ werte = []
 for v in netz.vertices:
     werte += [bilinear(farbe, v.co.x, v.co.y, 4, k) for k in range(4)]
 fa.data.foreach_set('color', werte)
+for name in ('Felsband', 'Hangschutt', 'Hangmoos', 'Ufersaum', 'Felsbiom', 'Nassbett'):
+    quelle = me.attributes.get(name)
+    if quelle is None: continue
+    raster = [0.0] * n
+    quelle.data.foreach_get('value', raster)
+    sortiert = [raster[v] for v in ordnung]
+    ziel = netz.attributes.new(name, 'FLOAT', 'POINT')
+    ziel.data.foreach_set('value', [bilinear(sortiert, v.co.x, v.co.y) for v in netz.vertices])
 boden = bpy.data.objects.new('Zielboden', netz); sc.collection.objects.link(boden)
 mat = ter.data.materials[0]; netz.materials.append(mat)
 zt = bilinear(hoehe, *MITTE)
 print('ZIELBODEN', len(netz.vertices), 'Ecken', len(netz.polygons), 'Flächen, zt', round(zt, 3))
 
 # ---- Backen
+# Das Quellgelände wird durch das feinere Backnetz ersetzt. Seine fast
+# deckungsgleichen Dreiecke würden sonst die AO der Materialmischung entlang
+# des alten Meterrasters abschatten. Das Backnetz selbst bleibt für AO sichtbar.
+ter.hide_render = True
 try:
     prefs = bpy.context.preferences.addons['cycles'].preferences
     prefs.compute_device_type = 'METAL'; prefs.get_devices()
@@ -128,8 +142,8 @@ def backe(art, groesse, farbraum, **kw):
     return img
 
 grund = backe('DIFFUSE', GROESSE, 'sRGB', pass_filter={'COLOR'})
-normale = backe('NORMAL', GROESSE // 2, 'Non-Color', normal_space='TANGENT')
-rau = backe('ROUGHNESS', GROESSE // 4, 'Non-Color')
+normale = backe('NORMAL', NORMAL_GROESSE, 'Non-Color', normal_space='TANGENT')
+rau = backe('ROUGHNESS', RAU_GROESSE, 'Non-Color')
 
 # ---- Exportmaterial: drei Bilder, sonst nichts
 aus = bpy.data.materials.new('Zielboden'); aus.use_nodes = True

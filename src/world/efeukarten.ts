@@ -75,7 +75,8 @@ export function kachelGeometrie(kachel: number): THREE.PlaneGeometry {
  */
 export function kartenMaterial(art: string, tief: number, dämpfen = false): THREE.MeshStandardMaterial {
   const lade = (name: string, farbe: boolean) => {
-    const t = new THREE.TextureLoader().load(`/material/${art}-karten-${name}.webp`);
+    const t = new THREE.TextureLoader().load(`/material/${art}-karten-${name}.webp`, undefined, undefined,
+      () => { t.userData.ladenFehlgeschlagen = true; });
     t.colorSpace = farbe ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.anisotropy = 8;
     return t;

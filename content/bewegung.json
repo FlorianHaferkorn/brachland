@@ -4,6 +4,8 @@
     "gehen": 4.2,
     "rennen": 8.5,
     "rennenProbe": [7.0, 8.5],
+    "sprintAntritt": 18,
+    "sprintBremsen": 18,
     "real": "Gehen 1,2-1,4 m/s; 100-m-Weltrekord im Mittel 10,44 m/s",
     "warum": "Laufschritt mit Faktor 3 (G-27, D18). Rennen 11 -> 8,5 (D411): unter dem Weltrekord, Faktor 2 zum Laufschritt, zehrt weiter nicht (D55). ?renntempo=7 schaltet zum Vergleich am M1 auf 7,0",
     "quelle": "Physik-Prüfung v1 Q1, Q3, §4.7"

@@ -417,7 +417,7 @@ function App() {
    * hängt an der Ausdehnung der Region, nicht am Inhalt.
    */
   const fundstellen = useMemo(
-    () => (welt ? HIESIGE_FRAGMENTE.map(f => ({ id: f.id, ort: nachMetern(f.ort, welt.bbox) })) : []),
+    () => (welt ? HIESIGE_FRAGMENTE.map(f => ({ id: f.id, ort: nachMetern(f.ort, welt.bbox), leseabstandAmBauwerk: f.leseabstandAmBauwerk })) : []),
     [welt],
   );
 

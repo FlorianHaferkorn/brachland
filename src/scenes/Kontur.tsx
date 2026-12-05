@@ -1,5 +1,5 @@
 import { ORTSPARAMETER } from '../spiel/zielort.js';
-import { ORTSVORLAUF_AN, gelaendeGeladen, meldeFertig } from './ladezeit.js';
+import { PROGRAMMVORLAUF_AN, WEHR_PROGRAMMVORLAUF_AN, gelaendeGeladen, meldeFertig } from './ladezeit.js';
 /**
  * BRACHLAND — Nachbearbeitung: Kontur (dunkle Linie an jeder Tiefenkante) und AO (Stufe 2)
  *
@@ -123,6 +123,32 @@ const TIEFE_GLSL = /* glsl */`
   }
 `;
 
+// Gültige HDR-Werte einschließlich sehr heller Quellen passieren unverändert.
+// Die Bitprüfung bleibt bei NaN auch unter Metal-Compileroptimierungen eindeutig.
+const HDR_GLSL = /* glsl */`
+  bool hdrEndlich(vec3 c) {
+    return all(lessThan(floatBitsToUint(abs(c)), uvec3(0x7f800000u)));
+  }
+  vec3 hdrNachbarn(sampler2D bild, vec2 uv) {
+    ivec2 groesse = textureSize(bild, 0), grenze = groesse - 1;
+    ivec2 ort = clamp(ivec2(floor(uv * vec2(groesse))), ivec2(0), grenze);
+    // Ungefiltert lesen: Eine lineare Probe neben einem NaN kann selbst NaN sein.
+    for (int radius = 1; radius <= 8; radius *= 2) {
+      vec3 summe = vec3(0.0);
+      float anzahl = 0.0;
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        if (x == 0 && y == 0) continue;
+        ivec2 p = ort + ivec2(x,y) * radius;
+        if (any(lessThan(p, ivec2(0))) || any(greaterThan(p, grenze))) continue;
+        vec3 c = texelFetch(bild, p, 0).rgb;
+        if (hdrEndlich(c)) { summe += c; anzahl += 1.0; }
+      }
+      if (anzahl > 0.0) return summe / anzahl;
+    }
+    return vec3(0.0);
+  }
+`;
+
 /** Verdeckung aus der Tiefe, in ein halb so grosses Ziel. */
 const AO_FRAGMENT = /* glsl */`
   #include <common>
@@ -198,6 +224,7 @@ const AO_FRAGMENT = /* glsl */`
  * nur dort, wo die Tiefe leer ist. Was davor steht (Stamm, Krone, Mauer), schneidet den Schacht.
  */
 const HELL_FRAGMENT = /* glsl */`
+  ${HDR_GLSL}
   #include <common>
   __TIEFE__
   uniform sampler2D tFarbe;
@@ -211,6 +238,7 @@ const HELL_FRAGMENT = /* glsl */`
                    + texture2D(tFarbe, vUv + uTexel * vec2(-1.0, 1.0)).rgb
                    + texture2D(tFarbe, vUv + uTexel * vec2(1.0, -1.0)).rgb
                    + texture2D(tFarbe, vUv + uTexel * vec2(-1.0, -1.0)).rgb);
+    if (!hdrEndlich(c)) c = hdrNachbarn(tFarbe, vUv);
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     vec3 hell = c * max(l - uSchwelleHell, 0.0) / max(l, 1e-4);
     float himmel = step(uFern * 0.95, meter(vUv));
@@ -254,6 +282,7 @@ const WEICH_FRAGMENT = /* glsl */`
 `;
 
 const FRAGMENT = /* glsl */`
+  ${HDR_GLSL}
   #include <common>
   __TIEFE__
   uniform sampler2D tFarbe;
@@ -328,6 +357,7 @@ const FRAGMENT = /* glsl */`
       }
     } else if (uKuwahara > 0.0) farbe = vec4(kuwahara(vUv, uTexel * uKuwahara), 1.0);
     #endif
+    if (!hdrEndlich(farbe.rgb)) farbe.rgb = hdrNachbarn(tFarbe, vUv);
     float zl = meter(vUv - vec2(uTexel.x, 0.0));
     float zr = meter(vUv + vec2(uTexel.x, 0.0));
     float zu = meter(vUv - vec2(0.0, uTexel.y));
@@ -372,7 +402,8 @@ const FRAGMENT = /* glsl */`
     if (uBloom > 0.0) rgb += texture2D(tBloom, vUv).rgb * uBloom;
     rgb += texture2D(tSchacht, vUv).r * uSchacht;
     if (uAbgleich > 0.0) rgb = abgleich(rgb);
-    gl_FragColor = vec4(rgb, 1.0);
+    // Überschreitet die Farbentwicklung das Half-Float-Format, bleibt das Licht weiß/hell.
+    gl_FragColor = vec4(min(rgb, vec3(65504.0)), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     __AUSGABETON__
@@ -387,6 +418,7 @@ const FRAGMENT = /* glsl */`
  * (Tiere, Figuren) bekommen den Verlauf an der falschen Stelle; die Begrenzung hält den Geist klein.
  */
 const TAA_FRAGMENT = /* glsl */`
+  ${HDR_GLSL}
   #include <common>
   __TIEFE__
   uniform sampler2D tAktuell;
@@ -421,6 +453,13 @@ const TAA_FRAGMENT = /* glsl */`
       integriert += c * ((i == 0 || j == 0) ? 2.0 : 1.0);
     }
     float z = meter(vUv);
+    // Falls eine Kompositionsprobe ungültig war, keine Nachbarminima oder
+    // Verlaufsmischung aus dieser Rechnung übernehmen.
+    if (!hdrEndlich(integriert)) {
+      vec3 aktuell = texture2D(tAktuell, vUv).rgb;
+      if (!hdrEndlich(aktuell)) aktuell = hdrNachbarn(tAktuell, vUv);
+      gl_FragColor = vec4(aktuell, z); return;
+    }
     float kantenzone = 0.0;
     float langeKante = 0.0;
     __TAA_FEIN__
@@ -429,6 +468,9 @@ const TAA_FRAGMENT = /* glsl */`
     vec2 vorUv = vor.xy / max(vor.w, 1e-4) * 0.5 + 0.5;
     bool innen = vor.w > 0.0 && vorUv.x > 0.0 && vorUv.y > 0.0 && vorUv.x < 1.0 && vorUv.y < 1.0;
     vec4 alt = texture2D(tVerlauf, vorUv);
+    if (!hdrEndlich(alt.rgb) || !(alt.a > 0.0 && alt.a <= 65504.0)) {
+      gl_FragColor = vec4(entstauche(mitte), z); return;
+    }
     vec3 verlauf = clamp(stauche(alt.rgb), lo, hi);
     // Die W-Komponente ist die erwartete Tiefe im vorherigen Kameraraum.
     float tiefenfehler = abs(alt.a - vor.w) / max(vor.w, 0.001);
@@ -505,6 +547,10 @@ const TAA_AUSGABE = /* glsl */`
     __AUSGABETON__
   }
 `;
+
+/** Produktionspässe für die kleine WebGL-Regression mit künstlichen HDR-Fehlwerten. */
+export const HDR_PRUEFPFADE = { scheitel: SCHEITEL, tiefe: TIEFE_GLSL, hell: HELL_FRAGMENT,
+  schacht: SCHACHT_FRAGMENT, weich: WEICH_FRAGMENT, komposition: FRAGMENT, verlauf: TAA_FRAGMENT };
 
 /** Halton-Folge (Basis 2 und 3), Teilbildpunkt-Versatz in −0,5…0,5. */
 function halton(i: number, basis: number): number {
@@ -700,7 +746,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
   // Nach dem Geländeaufbau auch die seitlichen Startansichten einmal mit dem echten
   // Licht und dem Farbraum des Hauptpasses zeichnen. Ein Pixel genügt für Programme,
   // Materialtexturen und Vertexpuffer. Je Ansicht ein Ladebild.
-  const vorlauf = useMemo(() => ORTSVORLAUF_AN ? {
+  const vorlauf = useMemo(() => PROGRAMMVORLAUF_AN ? {
     kamera: new THREE.PerspectiveCamera(), ausschnitt: new THREE.Vector4(), mitte: new THREE.Vector3(), start: new THREE.Vector3(),
     richtung: 0, frist: 0, bereitGemeldet: false, fertig: false,
     marke: `ortsvorlauf-${ORTSPARAMETER.get('ziel') ?? 'start'}`,
@@ -739,6 +785,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
           k.aspect = 1.5;
           k.zoom = 1;
           if (gruppe?.[1]) k.lookAt(gruppe[1].getWorldPosition(vorlauf.mitte));
+          else if (WEHR_PROGRAMMVORLAUF_AN) k.rotateY(vorlauf.richtung === 0 ? Math.PI : (vorlauf.richtung === 1 ? -1 : 1) * Math.PI / 2);
           else k.rotation.set(0, vorlauf.richtung * 2 * Math.PI / 3, 0);
           k.updateProjectionMatrix();
           gl.render(scene, k);

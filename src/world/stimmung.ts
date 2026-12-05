@@ -378,6 +378,11 @@ STIMMUNG.zielbild = {
   // Azimut 42° von Nord im Uhrzeigersinn, Hoehe 13°: (sin·cos, sin, −cos·cos)
   sonnenstand: [65.2, 22.5, -72.4] as const,
 };
+/** Vergleichskamera des Einfirsthofs: Streiflicht der Blender-Studie, 195° / 14°. */
+STIMMUNG.zielbildhof = {
+  ...STIMMUNG.zielbild,
+  sonnenstand: [-25.1, 24.2, 93.7] as const,
+};
 /**
  * D445: `zielbildfels` — Messstimmung für das Messbild Spiel │ Zielbild Felsmulde (UEBERGABE 2d, D425). Wie `zielbild`,
  * aber mit der Sonne des freigegebenen Felsmulde-Renders (`tools/stilframes.py` Runde 3/4: Azimut 194°, Höhe 24,5°;

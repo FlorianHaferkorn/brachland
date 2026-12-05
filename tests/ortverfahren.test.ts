@@ -5,7 +5,11 @@
  * (Helligkeit und Sättigung treffen, die Schatten nicht).
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ortinventar } from '../tools/ortinventar.js';
 import {
   Akte, abnahme, abnahmeTabelle, adresse, bildratenUrteil, bildwinkel, budgetUrteil, kurz, leseBildrate, regelpruefung,
   schritte, sonnenstand, sonnenstandImQuelltext, stimmungsVorlage, weltpunkt, type Messwerte,
@@ -86,8 +90,57 @@ assert.deepEqual(liste.filter(x => x.wer === 'stark').map(x => x.nr), [5]);
 assert.deepEqual(liste.filter(x => x.wo === 'm1').map(x => x.nr), [4, 5, 6, 7, 8]);
 assert.ok(liste.every(x => x.beiVerfehlen.length <= 2 && x.befehle.length > 0 && x.abnahme.length > 0));
 assert.ok(liste[3].befehle.some(x => x.includes('messbild.mjs .cache/bilder/D999/vorher "-813.9,597.2,-101" "&stimmung=zielbildfels&echt=1&kamera=')));
-assert.ok(liste[5].befehle.some(x => x.startsWith('SZENE_ZIEL=1')) && liste[5].befehle.some(x => x.includes('pflanzenexport.py')) && liste[5].befehle.some(x => x.includes('--instanz')));
+assert.deepEqual(liste[5].befehle, [
+  'tools/ortkette.sh .cache/blender/felsmulde/szene4.blend felsmulde .cache/blender/felsmulde/terrain.json pruefen,bauten,boden,pflanzen,bergruecken,bueschel,schatten public/bauten-ziel',
+  'npx tsx tools/ortverfahren.ts felsmulde budget',
+]);
 assert.ok(liste.every(x => x.befehle.every(c => !c.includes('/home/'))), 'Befehle nur mit relativen Pfaden');
+// Der Trocken-Ort hat Grün, aber kein Wasser. Bei Packfehler muss das laufende Spiel
+// weiter die vorherigen Dateien lesen. Die zwei externen Werkzeuge sind hier Testdoubles.
+const probe = mkdtempSync(join(tmpdir(), 'brachland-ortkette-'));
+try {
+  for (const ordner of ['tools', 'bin', 'public']) mkdirSync(join(probe, ordner));
+  copyFileSync('tools/ortkette.sh', join(probe, 'tools/ortkette.sh'));
+  const schreibe = (pfad: string, inhalt: string) => writeFileSync(join(probe, pfad), inhalt, { mode: 0o755 });
+  const lies = (pfad: string) => readFileSync(join(probe, pfad), 'utf8');
+  schreibe('szene.blend', '');
+  schreibe('terrain.json', '{}');
+  schreibe('bin/sleep', '#!/bin/sh\nexit 0');
+  schreibe('bin/blender', `#!/bin/bash
+while [[ $1 != -- ]]; do shift; done
+printf roh > "$2/$3-bauten.glb"
+printf gruen > "$2/$3-gruen.glb"
+printf '{"bauwerke":[{"name":"dorf","dateien":["bauten","gruen"]}]}' > "$2/register.json"`);
+  schreibe('bin/npx', `#!/bin/bash
+for f in "$@"; do
+  if [[ $f == *.glb ]]; then
+    [[ -f $f ]] || exit 3
+    printf gepackt >> "$f"
+  fi
+done
+exit "$PACKFEHLER"`);
+  const nachbar = { name: 'nachbar', dateien: [] };
+  const boden = { radius: 10 };
+  const alt = { bauwerke: [nachbar, { name: 'dorf', dateien: ['bauten', 'wasser', 'boden'], boden }] };
+  schreibe('public/register.json', JSON.stringify(alt));
+  for (const teil of ['bauten', 'wasser', 'boden']) schreibe(`public/dorf-${teil}.glb`, 'alt');
+  for (const fehler of [1, 0, 0]) {
+    const lauf = spawnSync('bash', ['tools/ortkette.sh', 'szene.blend', 'dorf', 'terrain.json', 'bauten', 'public'], {
+      cwd: probe, encoding: 'utf8',
+      env: { ...process.env, BLENDER: 'blender', PATH: join(probe, 'bin') + ':' + process.env.PATH, PACKFEHLER: String(fehler) },
+    });
+    assert.equal(lauf.status, fehler, lauf.stderr + lauf.stdout);
+    assert.deepEqual(JSON.parse(lies('public/register.json')), fehler ? alt : {
+      bauwerke: [nachbar, { name: 'dorf', dateien: ['bauten', 'gruen', 'boden'], boden }],
+    });
+    assert.equal(lies('public/dorf-bauten.glb'), fehler ? 'alt' : 'rohgepackt');
+    if (!fehler) assert.equal(lies('public/dorf-gruen.glb'), 'gruengepackt');
+    assert.equal(lies('public/dorf-wasser.glb'), 'alt');
+  }
+} finally {
+  rmSync(probe, { recursive: true, force: true });
+}
+
 // Akte: ohne Freigabe oder Kamera ungültig
 assert.throws(() => Akte.parse({ ...fels, zielbild: { ...fels.zielbild, freigabe: 'offen' } }));
 assert.throws(() => Akte.parse({ ...fels, kameras: [] }));
@@ -111,6 +164,86 @@ assert.equal(kies.parameter.get('hofzufahrt'), '0');
 assert.equal(kies.parameter.get('kamera'), '1354.2,37.478584,420.47,1350.03,35.917412,418.87');
 assert.equal(kies.parameter.get('fov'), '58');
 assert.equal(waehleZielort('?ziel=felsmulde&absetzen=4,5,6').parameter.get('absetzen'), '4,5,6');
+// D550: Die Grabenkamera lädt die Welt dort, auch wenn der Spielstart an der Hütte liegt.
+const hochrunst = waehleZielort('?ziel=hochrunst');
+const graben = waehleZielort('?ziel=hochrunst&zielkamera=graben');
+assert.equal(hochrunst.parameter.get('region'), 'fahlmoos');
+assert.equal(hochrunst.parameter.has('kamera'), false);
+// Beide Ortslinks verwenden im freien Spiel und in der Vergleichskamera den regionalen Weltstandard.
+for (const ort of ['hochrunst', 'fahlmoos']) {
+  for (const kamera of ['', '&zielkamera=1']) {
+    assert.equal(waehleZielort(`?ziel=${ort}${kamera}`).parameter.get('weltlook'), '1');
+  }
+  assert.equal(waehleZielort(`?ziel=${ort}&weltlook=0`).parameter.get('weltlook'), '0');
+}
+assert.equal(graben.parameter.get('absetzen'), '70,-971,120');
+assert.equal(graben.parameter.get('kamera'), '74.4,10.15,-976.5,79.8,8.35,-966.4');
+const grabenAkte = Akte.parse(JSON.parse(readFileSync('tools/ort/hochrunst.json', 'utf8')));
+assert.equal(adresse(grabenAkte, grabenAkte.kameras.find(k => k.name === 'graben')!).absetzen,
+  graben.parameter.get('absetzen'));
 for (const suche of ['', '?lookfels=1', '?ziel=unbekannt', '?region=fahlmoos&ziel=milbinger']) {
   assert.deepEqual([...waehleZielort(suche).parameter], [...new URLSearchParams(suche)]);
 }
+
+// Der D162-Neubau enthält eine andere Stegkamera als die historisch gerundete D164-Spieladresse.
+const wehr = Akte.parse(JSON.parse(readFileSync('tools/ort/stauwehr.json', 'utf8')));
+const steg = waehleZielort('?ziel=stauwehr&zielkamera=steg');
+const stegAdresse = adresse(wehr, wehr.kameras[0]);
+assert.equal(stegAdresse.kamera, '1068,48.21751,867,1105,44.16413,842');
+assert.equal(stegAdresse.fov, '42.55');
+assert.equal(steg.parameter.get('kamera'), stegAdresse.kamera);
+assert.equal(steg.parameter.get('fov'), stegAdresse.fov);
+assert.equal(steg.parameter.get('absetzen'), stegAdresse.absetzen);
+assert.equal(steg.parameter.get('kontur'), '0');
+assert.equal(waehleZielort('?ziel=stauwehr&zielkamera=steg&kontur=1').parameter.get('kontur'), '1');
+const ufergang = waehleZielort('?ziel=stauwehr').parameter;
+assert.equal(ufergang.get('absetzen'), '1045,885,304');
+assert.equal(ufergang.get('kontur'), null);
+assert.equal(ufergang.get('stimmung'), 'zielbild');
+assert.equal(ufergang.get('echt'), '1');
+assert.ok(schritte(wehr)[5].befehle.every(s => !s.includes('szenenexport.py')), 'Vorhandene, freigestellte Wehrnetze beibehalten');
+
+
+// Das Inventar folgt den Datenverzeichnissen und verbindet nur ausdrücklich zugeordnete Orte.
+const inventar = ortinventar();
+const ids = (ordner: string) => readdirSync(ordner).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
+assert.deepEqual(inventar.map(r => r.region).sort(), ids('content/regions'));
+const orte = inventar.flatMap(r => r.orte);
+assert.equal(new Set(orte.map(o => o.region + '/' + o.id)).size, orte.length);
+for (const id of ids('content/orte')) {
+  const pfad = `content/orte/${id}.json`;
+  const ort = JSON.parse(readFileSync(pfad, 'utf8'));
+  assert.ok(orte.some(o => o.id === ort.id && o.region === ort.region && o.quellen.includes(pfad)), pfad);
+}
+const remise = orte.find(o => o.region === 'oental' && o.id === 'remise-am-steig');
+assert.ok(remise?.quellen.includes('content/strecken/weg-nach-brannburg.json#stationen/remise'));
+assert.ok(orte.some(o => o.region === 'oental' && o.id === 'oental-terrasse'));
+assert.deepEqual(orte.filter(o => o.akte).map(o => o.id).sort(), ids('tools/ort'));
+for (const o of orte) {
+  if (o.akte) {
+    const akte = Akte.parse(JSON.parse(readFileSync(o.akte, 'utf8')));
+    assert.equal(o.freigabe, akte.zielbild.freigabe);
+    assert.equal(o.zielbild, akte.zielbild.bild);
+    assert.deepEqual(o.kameras, akte.kameras.map(k => k.name));
+  } else {
+    assert.ok(o.offen.includes('Freigabe unbelegt'));
+    assert.equal(o.zielbild, null);
+    assert.deepEqual(o.kameras, []);
+  }
+}
+
+// Gebäude 708 nutzt das freigegebene Zielbild und das separat gestreamte Einzelmodell.
+const hof = Akte.parse(JSON.parse(readFileSync('tools/ort/hof708.json', 'utf8')));
+const haus = waehleZielort('?ziel=hof708&zielkamera=haus');
+const hofgang = waehleZielort('?ziel=hof708').parameter;
+assert.equal(hof.zielbild.freigabe, 'D378');
+assert.equal(hofgang.get('hofbau'), '1');
+assert.equal(hofgang.get('zeit'), '.26');
+assert.equal(hofgang.get('stimmung'), null);
+assert.equal(haus.parameter.get('kamera'), '200.17886,180.29976,233.00289,230.51142,177.95026,234.56349');
+assert.equal(haus.parameter.get('fov'), '37.3');
+assert.equal(haus.parameter.get('absetzen'), '189,231,-94');
+assert.equal(haus.parameter.get('stimmung'), 'zielbildhof');
+assert.equal(waehleZielort('?ziel=hof708&zielkamera=haus&hofbau=0').parameter.get('hofbau'), '0');
+assert.ok(schritte(hof).every(s => s.befehle.every(befehl => !befehl.includes('undefined'))));
+assert.throws(() => Akte.parse({ ...fels, zielbild: { ...fels.zielbild, blend: undefined } }));

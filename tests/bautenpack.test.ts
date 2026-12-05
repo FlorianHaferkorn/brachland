@@ -9,17 +9,19 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GLTFLoader, MeshoptDecoder } from 'three-stdlib';
-import { Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { Box3, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { entpackeSchattenindizes, nutzeStauwehrSchatten, passendeStauwehrfelder, teileStauwehrnetz } from '../src/world/stauwehrfelder.js';
+import STROEMUNG from '../content/stauwehr-stroemung.json';
+import REGISTER from '../public/bauten/register.json';
 import { packeBauwerk } from '../tools/bautenpack.js';
 
 const ziel = mkdtempSync(join(tmpdir(), 'brachland-bautenpack-'));
 const decoder = typeof MeshoptDecoder === 'function' ? MeshoptDecoder() : MeshoptDecoder;
 const loader = new GLTFLoader().setMeshoptDecoder(decoder);
 
-async function lade(pfad: string, felderPruefen = false) {
+async function lade(pfad: string, felderPruefen = false, leser = loader) {
   const daten = readFileSync(pfad);
-  const gltf = await loader.parseAsync(daten.buffer.slice(daten.byteOffset, daten.byteOffset + daten.byteLength), '');
+  const gltf = await leser.parseAsync(daten.buffer.slice(daten.byteOffset, daten.byteOffset + daten.byteLength), '');
   gltf.scene.updateMatrixWorld(true);
   const netze: Mesh[] = [];
   gltf.scene.traverse(o => { if (o instanceof Mesh) netze.push(o); });
@@ -28,8 +30,14 @@ async function lade(pfad: string, felderPruefen = false) {
     const bin = Uint8Array.from(readFileSync('public/bauten/stauwehr-schattenindex.bin')).buffer;
     const indizes = await entpackeSchattenindizes(bin);
     assert.deepEqual([...(indizes?.keys() ?? [])].sort(), ['Schilf', 'WaldHolz']);
+    // Historische D500-Netze abzüglich der exakt vermessenen Freistellung von D503.
+    const dreiecke = { Schilf: 83200-1897, WaldHolz: 253584-2024, WaldLaub: 242000-8640, WaldNadeln: 163880-3000 };
+    for(const [name,anzahl] of Object.entries(dreiecke)){
+      assert.equal(netze.find(n=>n.name===name)?.geometry.index?.count,anzahl*3,
+        name+' muss alle außerhalb von Gebäude und Zufahrt erhaltenen Dreiecke enthalten.');
+    }
     const bytes = [...indizes!.values()].reduce((n, idx) => n + idx.byteLength, 0);
-    assert.equal(bytes, 4 * 3 * (253584 + 83200), 'Ein zusätzlicher 32-Bit-Index je Ecke aller Schattenfelder.');
+    assert.equal(bytes, 4 * 3 * (dreiecke.WaldHolz + dreiecke.Schilf), 'Ein zusätzlicher 32-Bit-Index je Ecke aller Schattenfelder.');
     assert(bin.byteLength <= bytes * 0.30, 'Gebündelter Download unter 30 % der entpackten Indexbytes.');
     const ecke = new Vector3();
     let gesamt = 0;
@@ -85,7 +93,7 @@ async function lade(pfad: string, felderPruefen = false) {
       aufheben();
       assert.equal(netz.children.length, 0);
     }
-    assert.equal(gesamt, 742664);
+    assert.equal(gesamt, Object.values(dreiecke).reduce((sum,n)=>sum+n,0));
   }
   return netze;
 }
@@ -102,6 +110,34 @@ function materialwerte(material: Mesh['material']) {
 }
 
 try {
+  // Die Bugwellen sind im Weltraster verankert. Verschiebt ein neuer Export
+  // einen der umströmten Blöcke, müssen seine Wasserkoordinaten mitwandern.
+  const wehr = REGISTER.bauwerke.find(b => b.name === 'stauwehr')!;
+  const geometrieLeser = new GLTFLoader().setMeshoptDecoder(decoder).register(parser => ({
+    name: 'NurGeometrie',
+    beforeRoot: async () => {
+      // Der Strömungstest braucht die originalen Netze und Matrizen, der Node-Prozess
+      // hat keinen WebP-Bilddecoder für die Fassadenmaterialien im selben GLB.
+      for (const netz of parser.json.meshes) for (const teil of netz.primitives) delete teil.material;
+    },
+  }));
+  const felsnetze = (await lade('public/bauten/stauwehr-bauten.glb', false, geometrieLeser)).filter(n => n.name.startsWith('Wasserbloecke') || n.parent?.name === 'Wasserbloecke');
+  const punkt = new Vector3();
+  for (const block of STROEMUNG.bloecke) {
+    const [x,z] = block.mitte, grenzen = new Box3();
+    for (const netz of felsnetze) {
+      const pos = netz.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        punkt.fromBufferAttribute(pos,i).applyMatrix4(netz.matrixWorld);
+        punkt.x += wehr.ursprung.x; punkt.y += wehr.h0; punkt.z += wehr.ursprung.z;
+        if (Math.hypot(punkt.x-x,punkt.z-z) < 2.8) grenzen.expandByPoint(punkt);
+      }
+    }
+    assert.ok(!grenzen.isEmpty(), 'Strömungsanker liegt an einem Wasserblock');
+    assert.ok(Math.abs((grenzen.min.x+grenzen.max.x)/2-x)<.03 && Math.abs((grenzen.min.z+grenzen.max.z)/2-z)<.03);
+    assert.ok(Math.abs(grenzen.min.y-block.unterkante)<.03 && Math.abs(grenzen.max.y-block.oberkante)<.03);
+    assert.ok(Math.abs(Math.hypot(...block.richtung)-1)<.001);
+  }
   for (const name of ['stauwehr-gruen', 'felsmulde-gruen']) {
     const quelle = `public/bauten/${name}.glb`;
     const ausgabe = join(ziel, name + '.glb');

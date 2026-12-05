@@ -60,6 +60,7 @@
  * erster Bericht führte deshalb einen „Ausreißer von 19 m", den es nicht gibt.
  */
 import * as THREE from 'three';
+import { GELAENDEBILD_AN } from './echt.js';
 import type { BBox, Weltdaten } from './osm.js';
 import { MASSSTAB } from './terrain.js';
 
@@ -116,6 +117,17 @@ function fernAchse(
  * Nordalpen gesetzt (Baumgrenze rund 1.700 m), nicht geraten.
  */
 function bergfarbe(h: number, ziel: THREE.Color): THREE.Color {
+  if (GELAENDEBILD_AN) {
+    // Breite Übergänge erhalten die Geländeform am Kamm und an der Waldgrenze.
+    const bergwald = THREE.MathUtils.smoothstep(h, 840, 1220);
+    const fels = THREE.MathUtils.smoothstep(h, 1460, 1810);
+    const firn = THREE.MathUtils.smoothstep(h, 2030, 2330);
+    return ziel.setRGB(
+      .13 + .03 * bergwald + .13 * fels + .23 * firn,
+      .17 + .01 * bergwald + .10 * fels + .25 * firn,
+      .13 + .02 * bergwald + .11 * fels + .29 * firn,
+    );
+  }
   if (h < 1000) return ziel.setRGB(0.13, 0.17, 0.13);
   if (h < 1700) return ziel.setRGB(0.16, 0.18, 0.15);
   if (h < 2100) return ziel.setRGB(0.29, 0.28, 0.26);
@@ -493,6 +505,17 @@ void main() {
   float steil = 1.0 - smoothstep(.56, .86, normale.y + .10*(flecken-.5));
   vec3 bewuchs = vFarbe * mix(vec3(.57,.70,.58), vec3(1.18,1.16,.97), offen);
   vec3 boden = mix(bewuchs, vec3(.23,.22,.19) * (.83 + .36*flecken), steil * .64);
+  ${GELAENDEBILD_AN ? `
+  // Bänke im Maßstab der Bergflanke; in kleinen Bildflächen weich ausfiltern.
+  float bankLage = dot(vLand, vec3(-.0042,.0123,.0061)) + flecken * .85;
+  float bankBreite = fwidth(bankLage);
+  float bank = (1.0 - smoothstep(.08,.27 + min(bankBreite,.18),abs(fract(bankLage)-.5)))
+    * (1.0 - smoothstep(.12,.48,bankBreite));
+  float felswand = smoothstep(.16,.85,steil);
+  vec3 kalk = mix(vec3(.21,.205,.185), vec3(.34,.32,.282), offen);
+  kalk *= 1.0 - bank * .26;
+  boden = mix(boden, kalk, felswand * .67);
+  ` : ''}
   float direkt = max(0.0, dot(normale, uFernSonne));
   vec3 farbe = boden * (uFernUmfeld * (.73 + .27*normale.y) + uFernDirekt * direkt);
   gl_FragColor = vec4(mix(farbe, uFernDunst, dunst), 1.0);

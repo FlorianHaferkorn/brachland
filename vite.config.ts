@@ -29,6 +29,11 @@ function weltstand(): string {
   }
 }
 
+function dateistaende(ordner: string, auswahl: (name: string) => boolean): Record<string, string> {
+  return Object.fromEntries(readdirSync(ordner).filter(auswahl).map(name =>
+    [name, createHash('sha256').update(readFileSync(`${ordner}/${name}`)).digest('hex').slice(0, 16)]));
+}
+
 export default defineConfig({
   // Das npm-Bundle enthaelt Blattbilder ungeklaerter Herkunft als Base64. Nur den
   // Generator aus dessen Quelldateien bauen und seine Texturen gezielt ersetzen.
@@ -103,9 +108,8 @@ export default defineConfig({
   define: {
     __WELTSTAND__: JSON.stringify(weltstand()),
     // Jede geänderte Hofdatei bekommt ihren eigenen Schlüssel im Bauwerke-Cache.
-    __HOFDATEIEN__: JSON.stringify(Object.fromEntries(readdirSync('public/bauten')
-      .filter(name => name.startsWith('hof-') && name.endsWith('.glb'))
-      .map(name => [name, createHash('sha256').update(readFileSync(`public/bauten/${name}`)).digest('hex').slice(0, 16)]))),
+    __HOFDATEIEN__: JSON.stringify(dateistaende('public/bauten', name => name.startsWith('hof-') && name.endsWith('.glb'))),
+    __ZIELBODENDATEIEN__: JSON.stringify(dateistaende('public/bauten-ziel', name => name.endsWith('-boden.glb'))),
   },
   server: { host: true },   // vom Handy im selben WLAN erreichbar
 });

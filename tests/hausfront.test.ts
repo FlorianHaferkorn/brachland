@@ -7,7 +7,7 @@ import type { Aufsatzboden } from '../src/world/terrain.js';
 Object.defineProperty(globalThis, 'location', { value: { search: '?hausfront=1&bau=1' }, configurable: true });
 const { baueGebaeude } = await import('../src/world/terrain.js');
 const { baueGartenKachel } = await import('../src/world/baender.js');
-const { baueHoehenfeld } = await import('../src/world/lod.js');
+const { baueHoehenfeld, baueKachelraster, baueKachelGeometrie, hoeheAufFlaeche } = await import('../src/world/lod.js');
 const { hausfrontPflegeTest } = await import('../src/world/props.js');
 let ok = 0, fehler = 0;
 function pruefe(name: string, gut: boolean, info = '') {
@@ -132,7 +132,7 @@ const abstand = (y: number) => {
 };
 pruefe('Haus 506: zurückliegende Eingangstür über der Schwelle', abstand(1.2) > 3.09 && abstand(1.2) < 3.20);
 pruefe('Haus 506: Vordach schützt den Eingang über Kopfhöhe', abstand(2.48) < 2.12);
-const { baueHausabfluss, abflussGrasmaske } = await import('../src/world/hausabfluss.js');
+const { baueHausabfluss, abflussGrasmaske, abflussRelief, baueRohrkolk } = await import('../src/world/hausabfluss.js');
 const { baueLoD2Dach } = await import('../src/world/lod2dach.js');
 const vec = (p: [number, number, number]) => new THREE.Vector3(...p);
 const ring: THREE.Vector3[] = [];
@@ -152,11 +152,169 @@ baueLoD2Dach(lod.koerper[0], (lat,lon) => [((lon-west)/(ost-west)-.5)*profilBode
     if (rolle === 'rinne') spalt = Math.min(spalt, new THREE.Triangle(vec(a),vec(b),vec(c))
       .closestPointToPoint(muendung, new THREE.Vector3()).distanceTo(muendung));
   }, lod.koerper.slice(1).map((k: { grundriss: [number,number][] }) => k.grundriss));
+// Der Nebenbau muss den Rinnenabriss auch im normalen Hausmesh behalten.
+const { baueTraufspur } = await import('../src/world/traufspur.js');
+const { milbingerNebenbauTraufspur } = await import('../src/world/milbingersubstanz.js');
+const eckenschluessel = (x: number, y: number, z: number) => [x,y,z].map(Math.fround).join(',');
+const pos = profil.getAttribute('position');
+const gebaut = new Set(Array.from({ length: pos.count }, (_, i) => eckenschluessel(pos.getX(i), pos.getY(i), pos.getZ(i))));
+let ersetzteRinnen = 0, spurecken = 0, fehlendeEcken = 0;
+const koerper = lod.koerper[1];
+baueLoD2Dach(koerper, (lat,lon) => [((lon-west)/(ost-west)-.5)*profilBoden.breiteMeter,
+  ((nord-lat)/(nord-sued)-.5)*profilBoden.tiefeMeter], 0, koerper.t, () => {},
+  [lod.koerper[0].grundriss, lod.koerper[2].grundriss], undefined, (a,b,n,tiefe,absenkung) => {
+    const [x,z] = milbingerNebenbauTraufspur.kantenmitte;
+    if (Math.hypot((a[0]+b[0])/2-x, (a[2]+b[2])/2-z) > .75) return false;
+    ersetzteRinnen++;
+    baueTraufspur((p,q,r,s) => {
+      for (const ecke of [p,q,r,s]) {
+        spurecken++;
+        if (!gebaut.has(eckenschluessel(...ecke))) fehlendeEcken++;
+      }
+    }, a,b,n,milbingerNebenbauTraufspur.saat,profilBoden.hoeheAn,tiefe,absenkung);
+    return true;
+  });
+pruefe('Haus 506: beschädigte Nebenbau-Traufe an genau einer vermessenen Dachkante im Spielmesh',
+  ersetzteRinnen === 1 && spurecken > 0 && fehlendeEcken === 0, `${fehlendeEcken}/${spurecken} Ecken fehlen`);
+const spurUv = profil.getAttribute('raumUv');
+let markierteWaende = 0, falscheRollen = 0;
+for (let i = 0; i < spurUv.count; i++) {
+  if (spurUv.getZ(i) !== 4) continue;
+  markierteWaende++;
+  if (profil.getAttribute('rolle').getX(i) !== 0) falscheRollen++;
+}
+pruefe('Nebenbau: Feuchte sitzt auf vorhandenem Putz', markierteWaende > 0 && falscheRollen === 0,
+  markierteWaende/3 + ' Putzdreiecke');
 pruefe('Haus 506: Regenrohr mündet in die amtlich abgeleitete Dachrinne', spalt < .025, spalt.toFixed(3) + ' m');
 pruefe('Haus 506: Kies der Ausspülung sitzt im Boden', kiesflaechen > 0 && kiesBeruehrtBoden);
+// Unabhängige Strahlen gegen das tatsächliche Kachelnetz: Mulde, Gerinne,
+// Schwemmfächer und unberührter Rand liefern genau die Höhe der Sohle.
+const grundfeld = baueHoehenfeld(oental, undefined, undefined,
+  JSON.parse(readFileSync('content/regions/oental.json', 'utf8')).nahhoehen);
+const gerinnefeld = { ...grundfeld, feinrelief: abflussRelief };
+const testorte = [[1366.64,409.11], [1365.10,411.07], [1363.24,414.31],
+  [1360.98,418.03], [1360.28,419.15], [1359.84,419.51], [1364.7,417.6]];
+const kacheln = baueKachelraster(gerinnefeld).filter(k=>testorte.some(([x,z])=>
+  Math.abs(k.mitte[0]-x)<32 && Math.abs(k.mitte[1]-z)<32));
+for (const indexiert of [false,true]) {
+  const netze = kacheln.map(k => new THREE.Mesh(baueKachelGeometrie(gerinnefeld,k,0,undefined,indexiert),material));
+  const spalte = testorte.map(([x,z])=>{
+    strahl.set(new THREE.Vector3(x,100,z),new THREE.Vector3(0,-1,0));
+    const bodenpunkt=strahl.intersectObjects(netze)[0];
+    return bodenpunkt ? Math.abs(bodenpunkt.point.y-hoeheAufFlaeche(gerinnefeld,x,z)) : Infinity;
+  });
+  pruefe('Gerinne 506: Sohle am gezeichneten Boden ('+(indexiert?'indiziert':'flach')+')',
+    Math.max(...spalte)<.0001, (Math.max(...spalte)*1000).toFixed(3)+' mm');
+  netze.forEach(n=>n.geometry.dispose());
+}
+const bodenDelta = testorte.map(([x,z])=>hoeheAufFlaeche(gerinnefeld,x,z)-hoeheAufFlaeche(grundfeld,x,z));
+pruefe('Gerinne 506: Auskolkung, Erosion und Ablagerung im Auslauf, trockener Rand unberührt',
+  bodenDelta[0]<-.10 && bodenDelta[1]<-.05 && bodenDelta[2]<-.05 && bodenDelta[5]>.005 && bodenDelta[6]===0,
+  bodenDelta.map(v=>Math.round(1000*v)).join('/')+' mm');
+const kolk=baueRohrkolk((x,z)=>hoeheAufFlaeche(gerinnefeld,x,z));
+pruefe('Gerinne 506: geneigte Fläche ohne Senke sammelt kein Wasser', baueRohrkolk((x,z)=>.05*x-.04*z)===undefined);
+if (!kolk) throw new Error('Realer Rohrkolk ist trocken');
+const kolkPos=kolk.mesh.geometry.getAttribute('position'), kolkTiefe=kolk.mesh.geometry.getAttribute('tiefe');
+const istTropfen=kolk.mesh.geometry.getAttribute('tropfen');
+let waagerecht=true, tiefsteStelle=0;
+for (let i=0;i<kolkPos.count;i++) if (!istTropfen.getX(i)) {
+  waagerecht &&= Math.abs(kolkPos.getY(i)-kolk.pegel)<.00001;
+  tiefsteStelle=Math.max(tiefsteStelle,kolkTiefe.getX(i));
+}
+pruefe('Gerinne 506: waagerechter Kolk unter dem Überlauf',waagerecht && tiefsteStelle>.025 && tiefsteStelle<.12,
+  'Wassertiefe '+(tiefsteStelle*100).toFixed(1)+' cm');
+kolk.entsorge();
 const grasmaske = abflussGrasmaske();
 pruefe('Haus 506: freier Abfluss am Straßenrand, Bewuchs daneben', grasmaske.enthaelt(1360.05,419.17)
   && !grasmaske.enthaelt(1362.05,419.17));
+// Die Freihaltung des gestalterischen Wehrs darf das einzelne Betriebsgebäude weder
+// wegfiltern noch die benachbarten OSM-Häuser zurückbringen. Prüfe die Ablauflinie im Spielmesh.
+const { schieberhausKoerper } = await import('../src/world/schieberhaus.js');
+const { baueKollision } = await import('../src/spieler/kollision.js');
+const wehrHaus = oental.gebaeude[70], wehrDach = schieberhausKoerper(wehrHaus.punkte);
+pruefe('Stauwehr: genau ein echter Grundriss wird durch die Freihaltung übernommen',
+  oental.gebaeude.filter(g => schieberhausKoerper(g.punkte)).length === 1 && wehrDach?.dachflaechen.length === 4);
+if (!wehrDach) throw new Error('Amtlicher Dachkörper des Schieberhauses fehlt');
+const wehr = baueGebaeude(oental, profilBoden, [wehrHaus]);
+const leer = baueGebaeude(oental, profilBoden, [oental.gebaeude[69]]);
+pruefe('Stauwehr: Gebäude 70 im normalen Kachelmesh, direktes Nachbarhaus weiter frei', !!wehr && !leer);
+if (!wehr) throw new Error('Stauwehr-Geometrie fehlt');
+const wehrEcken = wehr.getAttribute('position');
+const wehrSatz = new Set(Array.from({length:wehrEcken.count}, (_,i)=>
+  eckenschluessel(wehrEcken.getX(i),wehrEcken.getY(i),wehrEcken.getZ(i))));
+const standort = JSON.parse(readFileSync('content/schieberhaus.json','utf8'));
+let wehrKanten = 0, wehrFehlt = 0, wehrTreffer = 0, pfeilerBreite = -Infinity;
+baueLoD2Dach(wehrDach,(lat,lon)=>[((lon-west)/(ost-west)-.5)*profilBoden.breiteMeter,
+  ((nord-lat)/(nord-sued)-.5)*profilBoden.tiefeMeter],0,wehrDach.t,()=>{},[],undefined,
+  (a,b,n,tiefe,absenkung)=>{
+    if(n[1]<.6 || Math.hypot(b[0]-a[0],b[2]-a[2])<12) return false;
+    wehrKanten++;
+    const weltRing=wehrDach.grundriss.slice(2,4).map(([lat,lon])=>[((lon-west)/(ost-west)-.5)*profilBoden.breiteMeter,
+      ((nord-lat)/(nord-sued)-.5)*profilBoden.tiefeMeter]);
+    const [v,w]=weltRing,wandL=Math.hypot(w[0]-v[0],w[1]-v[1]);
+    const f=standort.fassade.ablaufanteil, dx=b[0]-a[0], dz=b[2]-a[2];
+    const station=((v[0]+f*(w[0]-v[0])-a[0])*dx+(v[1]+f*(w[1]-v[1])-a[2])*dz)/(dx*dx+dz*dz);
+    pfeilerBreite=Math.min(Math.abs(f-.47)*wandL-standort.fassade.torbreite/2,
+      Math.min(Math.abs(f-.17),Math.abs(f-.76))*wandL-standort.fassade.fensterbreite/2);
+    return baueTraufspur((p,q,r,s)=>{
+      for(const e of [p,q,r,s]){
+        if(wehrSatz.has(eckenschluessel(...e))) wehrTreffer++;
+        else wehrFehlt++;
+      }
+    },a,b,n,standort.saat,profilBoden.hoeheAn,tiefe,absenkung,undefined,station);
+  });
+pruefe('Stauwehr: genau eine beschädigte Traufe samt aller Kies- und Feuchteecken im Spielmesh',
+  wehrKanten===1 && wehrTreffer>100 && wehrFehlt===0, `${wehrKanten} Kante, ${wehrTreffer} Treffer, ${wehrFehlt} fehlen`);
+const wehrKollision = baueKollision([], {...oental,gebaeude:[wehrHaus,oental.gebaeude[69]]},
+  profilBoden.breiteMeter,profilBoden.tiefeMeter,[]);
+const amtlicherAnbau = [1094.9,855.7] as const;
+const [rausX,rausZ]=wehrKollision.schiebeRaus(...amtlicherAnbau);
+pruefe('Stauwehr: Kollision verwendet auch die amtliche Auskragung jenseits des OSM-Rings',
+  wehrKollision.gebaeude===1 && Math.hypot(rausX-amtlicherAnbau[0],rausZ-amtlicherAnbau[1])>.35);
+pruefe('Stauwehr: das im Spielmesh gefundene Regenrohr hat mind. 70 cm Abstand zu Tor und Fenster',
+  pfeilerBreite>.7,pfeilerBreite.toFixed(2)+' m');
+const wehrUv=wehr.getAttribute('raumUv');
+const wehrMarkiert=Array.from({length:wehrUv.count},(_,i)=>i).filter(i=>wehrUv.getZ(i)===4);
+pruefe('Stauwehr: die Wand unter dem gebrochenen Einlauf trägt den örtlichen Feuchteverlauf',
+  wehrMarkiert.length>0 && wehrMarkiert.every(i=>wehr.getAttribute('rolle').getX(i)===0));
+const { wegTest } = await import('../src/world/props.js');
+const freiAmTor=wegTest({...oental,wege:[],gebaeude:[wehrHaus]},profilBoden,false);
+pruefe('Stauwehr: Tor und Zufahrt bleiben frei von Hochgras, Saum daneben bleibt grün',
+  freiAmTor(1088.75,853.41) && freiAmTor(1086.25,857.7) && !freiAmTor(1094.2,856.0));
+const { imPolygon }=await import('../src/world/osm.js');
+const wehrRing=wehrDach.grundriss.map(([lat,lon]):[number,number]=>[((lon-west)/(ost-west)-.5)*profilBoden.breiteMeter,
+  ((nord-lat)/(nord-sued)-.5)*profilBoden.tiefeMeter]);
+const staemme=JSON.parse(readFileSync('public/bauten/staemme.json','utf8')).stauwehr as [number,number,number][];
+pruefe('Stauwehr: kein Uferstamm durchstößt das Betriebsgebäude',
+  !staemme.some(([x,z])=>imPolygon([x,z],wehrRing)));
+const { baueBlockwand, baueBetontor } = await import('../src/world/hausbauteil.js');
+const holzProbe:number[][] = [];
+const fensterprobe = {u0:1.04,u1:1.98,y0:.58,y1:1.52};
+let fensterFrei=true;
+baueBlockwand((a,b,c,d)=>{
+  holzProbe.push(a,b,c,d);
+  const x=(a[0]+b[0]+c[0]+d[0])*.25,y=(a[1]+b[1]+c[1]+d[1])*.25;
+  if (x>fensterprobe.u0 && x<fensterprobe.u1 && y>fensterprobe.y0 && y<fensterprobe.y1) fensterFrei=false;
+},[0,0],[1,0],4.6,.12,2.1,[fensterprobe],new THREE.Color(.4,.3,.2),17);
+const ausladung=holzProbe.map(p=>-p[2]);
+pruefe('Blockbau: echte wetterseitige Flanken bleiben innerhalb 45 mm und führen bis zur Wandebene zurück',
+  Math.max(...ausladung)>.016 && Math.max(...ausladung)<.045 && Math.min(...ausladung)>-.00001 &&
+  holzProbe.filter(p=>p[0]===0 || p[0]===4.6).every(p=>Math.abs(p[2])<.00001));
+pruefe('Blockbau: jede Balkenlage spart Fenster bis an die gemessene Laibung aus',
+  fensterFrei && holzProbe.some(p=>Math.abs(p[0]-fensterprobe.u0)<1e-8 && Math.abs(p[1]-fensterprobe.y1)<1e-8));
+const schale=new THREE.Color('#999488'), bruch=new THREE.Color('#978471'), blech=new THREE.Color('#616157');
+const torprobe:number[][]=[], lippen:number[]=[], sektionsfront:number[]=[];
+baueBetontor((a,b,c,d,farbe)=>{
+  for (const p of [a,b,c,d]) {
+    torprobe.push(p);
+    if (farbe===bruch && p[2]===0 && p[1]<2.3) lippen.push(Math.abs(p[0])-1.3);
+    if (farbe===blech) sektionsfront.push(p[2]);
+  }
+},[0,0],[1,0],0,1.30,0,2.3,.49,.79,schale,bruch,blech);
+pruefe('Fertiggarage: ausgebrochene Stirnkante und zurückliegendes Stahltor innerhalb der Wandöffnung',
+  Math.max(...lippen)>.39 && new Set(lippen).size>10 && Math.min(...sektionsfront)>.23 &&
+  torprobe.every(p=>Math.abs(p[0])<=1.80 && p[1]<=2.45 && p[2]>=0 && p[2]<.27));
+wehr.dispose();
 profil.dispose();
 material.dispose();
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');

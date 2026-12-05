@@ -5,6 +5,9 @@ import { baueKollision, SPIELER_RADIUS } from '../src/spieler/kollision.js';
 import * as THREE from 'three';
 import { bereiteHofholzVor } from '../src/world/hausmaterial.js';
 import { hofbauLagen, ersetzteGebaeude, mitHofterrassen, hofEfeukarten } from '../src/world/hofbau.js';
+import { baueTerrain } from '../src/world/terrain.js';
+import { blenderBaum } from '../src/world/props.js';
+import { propsWieSzene } from '../src/world/szenenprops.js';
 import daten from '../content/hofbauten.json';
 import { entpackeWelt, type Weltdaten } from '../src/world/osm.js';
 import { baueHoehenfeld, hoeheAufFlaeche, type HoehenFeld } from '../src/world/lod.js';
@@ -123,3 +126,25 @@ for (let i = 0; i < 675; i++) {
 }
 assert.ok(kontakte > 0, 'Prüflauf muss die Eckfassade tatsächlich treffen');
 console.log('Hofkollision: echte Aufnahmelinie über 67,5 m Eingabe, Wandabstand, freie Wege und rasterunabhängige Sicht geprüft.');
+
+// Die drei Bäume des Zielbilds stehen in gespiegelten Hausmetern und benutzen die Höhe ihres tatsächlichen Netzes.
+const feldMitHof = mitHofterrassen(grund, [hof]);
+const hofprops = propsWieSzene(oental, baueTerrain(oental), feldMitHof, undefined, undefined, [hof]);
+const baeume = hofprops.filter(p => p.art === 'laubbaum');
+for (const [x, z, hoehe] of [[234.49, 252.47, 17], [219.75, 256.92, 12.5], [206.02, 227.90, 7.5]]) {
+  const nah = baeume.filter(p => Math.hypot(p.position[0] - x, p.position[2] - z) < .02);
+  assert.equal(nah.length, 1, 'Genau ein Vorlagenbaum am Hofstandort');
+  const p = nah[0];
+  assert.ok(Math.abs(blenderBaum('buche', p.variante, 'nah')!.hoehe * p.skalierung - hoehe) < .001);
+  assert.equal(p.position[1], feldMitHof.hoehe(p.position[0], p.position[2]));
+}
+
+// Der Trittweg räumt auch den in der Vorlage ausdrücklich gesetzten Jungwuchs frei.
+for (const [i, pflanze] of hof.zielbaeume!.entries()) {
+  const [u, v] = pflanze.ort;
+  const x = hof.ort[0] + Math.cos(hof.drehung) * u + Math.sin(hof.drehung) * v;
+  const z = hof.ort[2] - Math.sin(hof.drehung) * u + Math.cos(hof.drehung) * v;
+  const gesetzt = hofprops.some(p => Math.hypot(p.position[0] - x, p.position[2] - z) < .001);
+  if (feldMitHof.trittweg!.deckung(x, z) > .25) assert.ok(!gesetzt, 'Trittweg frei, Vorlagenpflanze ' + i);
+  else if (pflanze.wuchs === 'gebuesch' && i === 8) assert.ok(gesetzt, 'Mehrstämmiger Jungwuchs vor dem Haus fehlt');
+}

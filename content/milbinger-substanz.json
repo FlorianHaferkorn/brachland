@@ -12,6 +12,10 @@
     "laufende": [1359.84, 419.51],
     "grundlage": "Traufkante aus LoD2-Hauptkörper, rechter Belagrand aus DOP20-Profil des OSM-Weges 198749032 bei Station 135. Rohrlage, Abriss und Ausspülung sind Verfallsannahmen."
   },
+  "nebenbauTraufspur": {
+    "haus": 506, "kantenmitte": [1362.42, 388.64], "saat": 503506,
+    "grundlage": "Westtraufe des niedrigen Satteldach-Nebenbaus aus LoD2. Rinnenabriss, Feuchtelauf und Bewuchs sind Verfallsannahmen."
+  },
   "sandkasten": { "garten": 506, "station": 133.8, "quer": 12.1, "breite": 1.92, "tiefe": 1.69 },
   "haeuser": [
     { "index": 410, "stufe": 1 },
@@ -23,10 +27,11 @@
     { "index": 511, "stufe": 2 },
     { "index": 513, "stufe": 1 }
   ],
+  "beetgrundlage": "DOP20 belegt die Gartensäume. Lage der Beete innerhalb der Grünflächen, Rankhilfen, Holzreste und Sukzession sind gestaltet.",
   "gaerten": [
-    { "haus": 509, "saum": [[122, -21], [123, -16], [121, -10], [119, -9]], "tiefe": 1.55 },
-    { "haus": 506, "saum": [[137, 7], [137, 15], [137, 24]], "tiefe": 2.15 },
-    { "haus": 511, "saum": [[109, -21], [108, -15], [106, -9]], "tiefe": 1.85 },
-    { "haus": 513, "saum": [[92, -29], [94, -22], [94, -14], [93, -7.5]], "tiefe": 2.35 }
+    { "haus": 509, "saum": [[122, -21], [123, -16], [121, -10], [119, -9]], "tiefe": 1.55, "beet": { "station": 119.7, "quer": -15, "laenge": 5.3, "breite": 1.68, "rankhoehe": 1.57, "rankform": "spalier" } },
+    { "haus": 506, "saum": [[137, 7], [137, 15], [137, 24]], "tiefe": 2.15, "beet": { "station": 135.0, "quer": 16.3, "laenge": 5.6, "breite": 1.82, "rankhoehe": 1.36, "rankform": "bohnenzelt" } },
+    { "haus": 511, "saum": [[109, -21], [108, -15], [106, -9]], "tiefe": 1.85, "beet": { "station": 111.5, "quer": -14.2, "laenge": 3.8, "breite": 1.48, "rankhoehe": 0.78, "rankform": "stumpf" } },
+    { "haus": 513, "saum": [[92, -29], [94, -22], [94, -14], [93, -7.5]], "tiefe": 2.35, "beet": { "station": 91.0, "quer": -19, "laenge": 6.2, "breite": 1.94, "rankhoehe": 1.12, "rankform": "umgestuerzt" } }
   ]
 }

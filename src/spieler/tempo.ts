@@ -85,6 +85,16 @@ export const SPRUNGHOEHE = (ABSPRUNG * ABSPRUNG) / (2 * SCHWERKRAFT);
  */
 export const UMWEGFAKTOR = 1.4;
 
+/** Im freien Sprint ändert sich die Geschwindigkeit in m/s entlang des
+ * Differenzvektors. Beide Achsen teilen sich den Beschleunigungsbetrag. */
+export function lenkeSprint(lauf: { x: number; z: number }, vx: number, vz: number, dt: number, bremsen: boolean): void {
+  const ax = vx - lauf.x, az = vz - lauf.z;
+  const grenze = bremsen ? BEWEGUNG.laufen.sprintBremsen : BEWEGUNG.laufen.sprintAntritt;
+  const anteil = Math.min(1, grenze * dt / (Math.hypot(ax, az) || 1));
+  lauf.x += ax * anteil;
+  lauf.z += az * anteil;
+}
+
 export function fussweg(meter: number, rennend = true): number {
   return (meter * UMWEGFAKTOR) / (rennend ? RENNEN : GEHEN);
 }

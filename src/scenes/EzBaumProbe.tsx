@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Tree } from '@dgreenheck/ez-tree';
 import { blenderBaum } from '../world/props.js';
-import { EZ_BLEND_DAUER, EZ_STUFEN, ezIntervall, ezWechsel } from './ezlod.js';
+import { EZ_BLEND_DAUER, EZ_STUFEN, EzPufferlager, ezIntervall, ezWechsel, setzeEzBelegung, teileEzIndizes } from './ezlod.js';
 import type { EzIntervall, EzVerlauf } from './ezlod.js';
 import { ergaenzeEzLaublicht, ergaenzeEzRinde, bewahreEzBlattschatten, beruhigeEzBlattkante } from '../world/ezlaubmaterial.js';
 import { getLeafTexture, warteEzBlattkarten } from '../world/eztexturen.js';
@@ -20,12 +20,14 @@ function teileBauminstanzen(stamm: THREE.InstancedMesh, laub: THREE.InstancedMes
 type Stufe = 'nah' | 'mittel' | 'fern';
 type BaumArt = 'nadelbaum' | 'laubbaum';
 type GeometriePaar = { stamm: THREE.BufferGeometry; laub: THREE.BufferGeometry };
-type BaumSatz = { baum: Tree; hoehe: number; milbinger: boolean; tiefe: THREE.MeshDepthMaterial; stammTiefe: THREE.MeshDepthMaterial; stufen: Record<Stufe, GeometriePaar> };
+type BaumSatz = { stammMaterial: THREE.Material; laubMaterial: THREE.MeshPhongMaterial; hoehe: number; milbinger: boolean; tiefe: THREE.MeshDepthMaterial; stammTiefe: THREE.MeshDepthMaterial; stufen: Record<Stufe, GeometriePaar> };
 type Baumgruppe = { original: THREE.InstancedMesh; art: BaumArt; variante: number; stufe: Stufe; satz: BaumSatz };
-type Ersatz = {
-  original: THREE.InstancedMesh; stamm: THREE.InstancedMesh; laub: THREE.InstancedMesh;
+type Baumpuffer = Pick<UebergangsMesh, 'stamm' | 'laub'> & { blende: THREE.InstancedBufferAttribute; intervall: THREE.InstancedBufferAttribute };
+type Ersatz = Baumpuffer & {
+  quelle: GeometriePaar; puffer: Baumpuffer;
+  original: THREE.InstancedMesh;
   version: number; farbversion: number; anzahl: number; welt: THREE.Matrix4;
-  blende: THREE.InstancedBufferAttribute; intervall: THREE.InstancedBufferAttribute; eintraege: Eintrag[];
+  eintraege: Eintrag[];
 };
 type Historie = { id: string; art: BaumArt; variante: number; stufe: Stufe; satz: BaumSatz;
   matrix: THREE.Matrix4; farbe: THREE.Color; blendenbeginn: number; blendIntervall: EzIntervall; schatten: boolean; empfaengt: boolean };
@@ -131,6 +133,36 @@ function entsorgeInstanzGeo(geo: THREE.BufferGeometry): void {
   geo.dispose();
 }
 
+function erzeugeBaumpuffer(satz: BaumSatz, art: BaumArt, variante: number, stufe: Stufe, kapazitaet: number): Baumpuffer {
+  const geo = satz.stufen[stufe];
+  const stammGeo = mitBlende(geo.stamm, kapazitaet), laubGeo = mitBlende(geo.laub, kapazitaet);
+  // Wind verschiebt Blattvertices lokal um maximal ca. 0,13 Einheiten;
+  // diese Reserve wird mit jeder Instanz mitskaliert und verhindert, dass
+  // eine bewegte Krone am Frustum- oder Schattenrand abgeschnitten wird.
+  if (!laubGeo.geo.boundingSphere) laubGeo.geo.computeBoundingSphere();
+  if (laubGeo.geo.boundingSphere) laubGeo.geo.boundingSphere.radius += 0.2;
+  // Beide Geometrien teilen denselben Instanzpuffer.
+  laubGeo.geo.setAttribute('aEzBlende', stammGeo.blende);
+  laubGeo.geo.setAttribute('aEzIntervall', stammGeo.intervall);
+  const stamm = new THREE.InstancedMesh(stammGeo.geo, satz.stammMaterial, kapazitaet);
+  const laub = new THREE.InstancedMesh(laubGeo.geo, satz.laubMaterial, 0);
+  teileBauminstanzen(stamm, laub);
+  // Ortslagen stecken in instanceMatrix. Die lokalen Objektmatrizen bleiben Identitäten.
+  stamm.matrixAutoUpdate = false; laub.matrixAutoUpdate = false;
+  stamm.count = 0; laub.count = 0;
+  stamm.name = `ezbaum:${art}:${variante}:${stufe}`;
+  laub.name = `ezlaub:${art}:${variante}:${stufe}`;
+  if (satz.milbinger) { stamm.userData.ezMilbinger = true; laub.userData.ezMilbinger = true; }
+  laub.customDepthMaterial = satz.tiefe; stamm.customDepthMaterial = satz.stammTiefe;
+  bewahreEzBlattschatten(laub as THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>);
+  return { stamm, laub, blende: stammGeo.blende, intervall: stammGeo.intervall };
+}
+
+function entsorgeBaumpuffer(p: Baumpuffer): void {
+  entsorgeInstanzGeo(p.stamm.geometry); entsorgeInstanzGeo(p.laub.geometry);
+  p.stamm.dispose(); p.laub.dispose();
+}
+
 /** Dieselbe zeitliche Ueberblendung fuer Farbe und Schattentiefe. */
 function blendeEinbauen(material: THREE.Material, zeit: { value: number }): void {
   const vorher = material.onBeforeCompile;
@@ -209,6 +241,7 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
 }) {
   const { scene, camera } = useThree();
   const saetze = useRef<Map<string, BaumSatz> | null>(null);
+  const lager = useMemo(() => new EzPufferlager<GeometriePaar, Baumpuffer>(128, 16384, entsorgeBaumpuffer), []);
   const paare = useRef(new Map<THREE.InstancedMesh, Ersatz>());
   const vorherige = useRef(new Map<string, Eintrag>());
   const wartende = useRef(new Map<string, WartenderBaum>());
@@ -309,8 +342,12 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
         const mittel = { stamm: stammStufe(nah.stamm, 0.30, meshopt.MeshoptSimplifier), laub: laubStufe(nah.laub, 0.50) };
         const fern = { stamm: stammStufe(nah.stamm, 0.025, meshopt.MeshoptSimplifier), laub: laubStufe(nah.laub, 0.05) };
         const schluessel = `${ortsVariante ? 'milbinger:' : ''}${art}:${variante}`;
-        alle.set(schluessel, { baum, hoehe: box.max.y - box.min.y, milbinger: ortsVariante, tiefe, stammTiefe, stufen: { nah, mittel, fern } });
+        // Der Generator hält seine JS-Arbeitslisten zusätzlich zu den fertigen Attributen.
+        // Für alle weiteren Stufen reichen die Geometrien und die beiden Materialien.
+        alle.set(schluessel, { stammMaterial, laubMaterial: laub, hoehe: box.max.y - box.min.y, milbinger: ortsVariante, tiefe, stammTiefe, stufen: { nah, mittel, fern } });
       }
+      teileEzIndizes([...alle.values()].flatMap(satz => Object.values(satz.stufen)
+        .flatMap(stufe => [stufe.stamm, stufe.laub])));
       if (!beendet) { saetze.current = alle; ezNurHof = nurHof; ezBereit = true; }
     }).catch(fehler => console.error('EZ-Baumprobe:', fehler));
     return () => {
@@ -326,18 +363,17 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
       wartendeMeshes.current.clear();
       uebergaenge.current.clear(); vorherige.current.clear(); wartende.current.clear(); ausblendungen.current.clear();
       paare.current.clear();
-      if (saetze.current) for (const { baum, tiefe, stammTiefe, stufen } of saetze.current.values()) {
+      lager.leere();
+      if (saetze.current) for (const { stammMaterial, laubMaterial, tiefe, stammTiefe, stufen } of saetze.current.values()) {
         for (const stufe of Object.values(stufen)) { stufe.stamm.dispose(); stufe.laub.dispose(); }
         tiefe.dispose(); stammTiefe.dispose();
-        for (const m of [baum.branchesMesh.material, baum.leavesMesh.material]) {
-          if (Array.isArray(m)) m.forEach(x => x.dispose()); else m.dispose();
-        }
+        stammMaterial.dispose(); laubMaterial.dispose();
       }
       saetze.current = null;
       const bestand = originalgruppen.current;
       bestand.saetze = null; bestand.szene = null; bestand.gruppen.length = 0; bestand.meshes.clear();
     };
-  }, [aktiv, nurHof, ortsKulisse, camera, diagnose, scene, windZeit]);
+  }, [aktiv, nurHof, ortsKulisse, camera, diagnose, scene, windZeit, lager]);
 
   useFrame((_, dt) => {
     if (!aktiv || !saetze.current || !ziel.current) return;
@@ -375,7 +411,9 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
       const o = p.original;
       if (bestand.meshes.has(o) && o.count && o.instanceColor) continue;
       for (const e of p.eintraege) { entfernteIds.add(e.id); diagnoseGrund?.set(e.id, 'gruppe-entfernt'); }
-      zeigeOriginal(o); scene.remove(p.stamm, p.laub); entsorgeInstanzGeo(p.stamm.geometry); entsorgeInstanzGeo(p.laub.geometry); p.stamm.dispose(); p.laub.dispose(); paare.current.delete(o); geaendert = true;
+      zeigeOriginal(o); scene.remove(p.stamm, p.laub);
+      lager.lagere(p.quelle, p.stamm.instanceMatrix.count, p.puffer);
+      paare.current.delete(o); geaendert = true;
     }
     for (const { original: o, art, variante, stufe, satz } of bestand.gruppen) {
       if (!o.count || !o.instanceColor) continue;
@@ -383,33 +421,13 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
       const kapazitaet = o.instanceMatrix.count;
       if (!p) {
         const geo = satz.stufen[stufe];
-        const stammGeo = mitBlende(geo.stamm, kapazitaet), laubGeo = mitBlende(geo.laub, kapazitaet);
-        // Wind verschiebt Blattvertices lokal um maximal ca. 0,13 Einheiten;
-        // diese Reserve wird mit jeder Instanz mitskaliert und verhindert, dass
-        // eine bewegte Krone am Frustum- oder Schattenrand abgeschnitten wird.
-        if (o.frustumCulled) {
-          if (!laubGeo.geo.boundingSphere) laubGeo.geo.computeBoundingSphere();
-          if (laubGeo.geo.boundingSphere) laubGeo.geo.boundingSphere.radius += 0.2;
-        }
-        // Beide Geometrien teilen denselben Instanzpuffer.
-        laubGeo.geo.setAttribute('aEzBlende', stammGeo.blende);
-        laubGeo.geo.setAttribute('aEzIntervall', stammGeo.intervall);
-        const stamm = new THREE.InstancedMesh(stammGeo.geo, satz.baum.branchesMesh.material, kapazitaet);
-        const laub = new THREE.InstancedMesh(laubGeo.geo, satz.baum.leavesMesh.material, 0);
-        teileBauminstanzen(stamm, laub);
-        // Ortslagen stecken in instanceMatrix. Die lokalen Objektmatrizen bleiben Identitäten.
-        stamm.matrixAutoUpdate = false; laub.matrixAutoUpdate = false;
-        stamm.count = 0; laub.count = 0;
-        stamm.name = `ezbaum:${art}:${variante}:${stufe}`;
-        laub.name = `ezlaub:${art}:${variante}:${stufe}`;
+        const puffer = lager.hole(geo, kapazitaet) ?? erzeugeBaumpuffer(satz, art, variante, stufe, kapazitaet);
+        const { stamm, laub } = puffer;
         stamm.userData.ezQuelle = o.name;
-        if (satz.milbinger) { stamm.userData.ezMilbinger = true; laub.userData.ezMilbinger = true; }
-        laub.customDepthMaterial = satz.tiefe; stamm.customDepthMaterial = satz.stammTiefe;
-        bewahreEzBlattschatten(laub as THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>);
         stamm.castShadow = o.castShadow; laub.castShadow = o.castShadow;
         stamm.receiveShadow = o.receiveShadow; laub.receiveShadow = o.receiveShadow;
         stamm.frustumCulled = o.frustumCulled; laub.frustumCulled = o.frustumCulled;
-        p = { original: o, stamm, laub, version: -1, farbversion: -1, anzahl: -1, welt: new THREE.Matrix4(), blende: stammGeo.blende, intervall: stammGeo.intervall, eintraege: [] };
+        p = { ...puffer, puffer, quelle: geo, original: o, version: -1, farbversion: -1, anzahl: -1, welt: new THREE.Matrix4(), eintraege: [] };
         paare.current.set(o, p);
       }
       o.updateWorldMatrix(true, false);
@@ -545,7 +563,7 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
         const e = w.eintrag, id = `${e.art}:${e.variante}:${e.stufe}:${+e.schatten}:${+e.empfaengt}`;
         const gruppe = gruppen.get(id) ?? []; gruppe.push(e); gruppen.set(id, gruppe);
       }
-      for (const [id, p] of wartendeMeshes.current) if (!gruppen.has(id)) { p.stamm.count = 0; p.laub.count = 0; }
+      for (const [id, p] of wartendeMeshes.current) if (!gruppen.has(id)) setzeEzBelegung(p, 0);
       for (const [id, gruppe] of gruppen) {
         const e = gruppe[0];
         let p = wartendeMeshes.current.get(id);
@@ -555,8 +573,8 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
           const stammGeo = mitBlende(e.satz.stufen[e.stufe].stamm, kapazitaet), laubGeo = mitBlende(e.satz.stufen[e.stufe].laub, kapazitaet);
           if (!laubGeo.geo.boundingSphere) laubGeo.geo.computeBoundingSphere();
           if (laubGeo.geo.boundingSphere) laubGeo.geo.boundingSphere.radius += 0.2;
-          const stamm = new THREE.InstancedMesh(stammGeo.geo, e.satz.baum.branchesMesh.material, kapazitaet);
-          const laub = new THREE.InstancedMesh(laubGeo.geo, e.satz.baum.leavesMesh.material, 0);
+          const stamm = new THREE.InstancedMesh(stammGeo.geo, e.satz.stammMaterial, kapazitaet);
+          const laub = new THREE.InstancedMesh(laubGeo.geo, e.satz.laubMaterial, 0);
           teileBauminstanzen(stamm, laub);
           // Ortslagen stecken in instanceMatrix. Die lokalen Objektmatrizen bleiben Identitäten.
           stamm.matrixAutoUpdate = false; laub.matrixAutoUpdate = false;
@@ -577,7 +595,7 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
           p!.stammBlende.setX(i, e.blendenbeginn); p!.laubBlende.setX(i, e.blendenbeginn);
           p!.stammIntervall.setXYZW(i, ...e.blendIntervall); p!.laubIntervall.setXYZW(i, ...e.blendIntervall);
         });
-        p.stamm.count = gruppe.length; p.laub.count = gruppe.length;
+        setzeEzBelegung(p, gruppe.length);
         p.stamm.instanceMatrix.needsUpdate = true;
         if (p.stamm.instanceColor) p.stamm.instanceColor.needsUpdate = true;
         p.stammBlende.needsUpdate = true; p.laubBlende.needsUpdate = true;
@@ -602,7 +620,7 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
         gruppen.set(idGruppe, gruppe);
       }
     }
-    for (const [id, p] of uebergaenge.current) if (!gruppen.has(id)) { p.stamm.count = 0; p.laub.count = 0; }
+    for (const [id, p] of uebergaenge.current) if (!gruppen.has(id)) setzeEzBelegung(p, 0);
     for (const [id, gruppe] of gruppen) {
       const e = gruppe[0].eintrag;
       let p = uebergaenge.current.get(id);
@@ -610,8 +628,8 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
         if (p) { scene.remove(p.stamm, p.laub); entsorgeInstanzGeo(p.stamm.geometry); entsorgeInstanzGeo(p.laub.geometry); p.stamm.dispose(); p.laub.dispose(); }
         const kapazitaet = Math.max(16, Math.ceil(gruppe.length * 1.5));
         const stammGeo = mitBlende(e.satz.stufen[e.stufe].stamm, kapazitaet), laubGeo = mitBlende(e.satz.stufen[e.stufe].laub, kapazitaet);
-        const stamm = new THREE.InstancedMesh(stammGeo.geo, e.satz.baum.branchesMesh.material, kapazitaet);
-        const laub = new THREE.InstancedMesh(laubGeo.geo, e.satz.baum.leavesMesh.material, 0);
+        const stamm = new THREE.InstancedMesh(stammGeo.geo, e.satz.stammMaterial, kapazitaet);
+        const laub = new THREE.InstancedMesh(laubGeo.geo, e.satz.laubMaterial, 0);
         teileBauminstanzen(stamm, laub);
         // Ortslagen stecken in instanceMatrix. Die lokalen Objektmatrizen bleiben Identitäten.
         stamm.matrixAutoUpdate = false; laub.matrixAutoUpdate = false;
@@ -632,7 +650,7 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
         p!.stammBlende.setX(i, -a.beginn); p!.laubBlende.setX(i, -a.beginn);
         p!.stammIntervall.setXYZW(i, ...a.intervall); p!.laubIntervall.setXYZW(i, ...a.intervall);
       });
-      p.stamm.count = gruppe.length; p.laub.count = gruppe.length;
+      setzeEzBelegung(p, gruppe.length);
       p.stamm.instanceMatrix.needsUpdate = true;
       if (p.stamm.instanceColor) p.stamm.instanceColor.needsUpdate = true;
       p.stammBlende.needsUpdate = true; p.laubBlende.needsUpdate = true;

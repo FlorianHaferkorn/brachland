@@ -116,28 +116,49 @@ type StreuKarte = { art: number; matrix: THREE.Matrix4 };
 type StreuFeld = { x0: number; x1: number; z0: number; z1: number; zellen: (StreuKarte | null | undefined)[] };
 export interface StreuCache { inseln?: StreuFeld; kronen?: StreuFeld }
 
-/** Nur die Schnittmenge beider Suchfenster übernehmen. null = geprüft und leer,
- * undefined = außerhalb des alten Kreises oder erstmals erreicht. */
-function streuFenster(alt: StreuFeld | undefined, x0: number, x1: number, z0: number, z1: number): StreuFeld {
-  const tiefe = z1 - z0 + 1;
-  const zellen = new Array<StreuKarte | null | undefined>((x1 - x0 + 1) * tiefe);
-  if (alt) {
-    for (let ix = Math.max(x0, alt.x0); ix <= Math.min(x1, alt.x1); ix++) {
-      const neu = (ix - x0) * tiefe - z0;
-      const vorher = (ix - alt.x0) * (alt.z1 - alt.z0 + 1) - alt.z0;
-      for (let iz = Math.max(z0, alt.z0); iz <= Math.min(z1, alt.z1); iz++) zellen[neu + iz] = alt.zellen[vorher + iz];
-    }
-  }
-  return { x0, x1, z0, z1, zellen };
+function neuesStreufeld(x0: number, x1: number, z0: number, z1: number): StreuFeld {
+  return { x0, x1, z0, z1, zellen: new Array((x1 - x0 + 1) * (z1 - z0 + 1)) };
 }
 
-/** Instanzmatrizen je Atlas-Kachel im Quadrat um (mx, mz). */
-export function streuMatrizen(
+/** Beim Abgehen der Zelle gleich den Treffer des Vorfensters übernehmen.
+ * null = geprüft und leer, undefined = erstmals erreicht. */
+function alteStreuzelle(feld: StreuFeld | undefined, x: number, z: number) {
+  if (!feld || x < feld.x0 || x > feld.x1 || z < feld.z0 || z > feld.z1) return undefined;
+  return feld.zellen[(x - feld.x0) * (feld.z1 - feld.z0 + 1) + z - feld.z0];
+}
+
+/** Unter Kronen neben dem Weg bleibt Streu liegen, am betretenen Rand vereinzelt sie.
+ * Die Karten reichen bis 0,85 m über ihren Mittelpunkt hinaus. Zentrum, Wegende
+ * und Lage der Büschel beziehen sich auf denselben Streckenindex wie das Gras. */
+export function wegstreuStandort(
+  wegkante: (x: number, z: number) => number, wassertiefe: (x: number, z: number) => number,
+  hofrahmen?: THREE.Vector4,
+) {
+  return (x: number, z: number): boolean => {
+    // Der von Hand ausgestattete Hof behält seine Streu im gesamten sichtbaren Ring.
+    // In den äußeren fünf Metern mischen sich die Saaten ohne eine neue gerade Kante.
+    if (hofrahmen) {
+      const rand = Math.max(hofrahmen.x - x, x - hofrahmen.z, hofrahmen.y - z, z - hofrahmen.w);
+      if (rand < 45 || (rand < 50 && haeufung(x, z, 2.4) > (rand - 45) / 5)) return true;
+    }
+    if (wassertiefe(x, z) > .02) return false;
+    const rand = wegkante(x, z);
+    if (rand >= 2.6) return true;
+    if (rand < .18) return false;
+    const nest = haeufung(x, z, 1.9);
+    const deckung = THREE.MathUtils.smoothstep(rand + (nest - .5) * .68, .18, 2.25);
+    return zellHash(Math.floor(x * 31), Math.floor(z * 31), 551) / 0x100000000 < deckung;
+  };
+}
+
+/** Wanderndes Streufeld. Zwischen zwei Rückgaben werden höchstens 64 Zellen
+ * besucht. Alte Anzeige und gemeinsamer Cache bleiben bis zum Abschluss gültig. */
+export function* streuMatrizenSchritte(
   mx: number, mz: number, radius: number,
   hoeheAn: (x: number, z: number) => number, biomAn: (x: number, z: number) => Biom,
   /** D362/D366: Bäume legen unter ihrer Krone eine geschlossene Decke ihrer Art (Laub oder Nadel). */
-  baeume?: BaumRaster, cache?: StreuCache,
-): THREE.Matrix4[][] {
+  baeume?: BaumRaster, cache?: StreuCache, standort?: (x: number, z: number) => boolean,
+): Generator<void, THREE.Matrix4[][]> {
   const kacheln: THREE.Matrix4[][] = [[], [], [], []];
   const z = new THREE.Vector3(0, 0, 1), n = new THREE.Vector3(), q = new THREE.Quaternion(), dreh = new THREE.Quaternion();
   const p = new THREE.Vector3(), s = new THREE.Vector3();
@@ -158,11 +179,14 @@ export function streuMatrizen(
   const imKreis = (x: number, zz: number) => (x - mx) ** 2 + (zz - mz) ** 2 <= radius * radius;
 
   // 1. Inseln (D361) — nur ausserhalb der Kronen; auf Wiese und Acker dort gar nichts (D363/D366).
-  const inseln = cache && (cache.inseln = streuFenster(cache.inseln, x0, x1, z0, z1));
+  const alteInseln = cache?.inseln, alteKronen = cache?.kronen;
+  const inseln = cache && neuesStreufeld(x0, x1, z0, z1);
   for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
     const index = (ix - x0) * (z1 - z0 + 1) + iz - z0;
-    const alt = inseln?.zellen[index];
-    if (alt !== undefined) {
+    if (index && index % 64 === 0) yield;
+    const alt = alteStreuzelle(alteInseln, ix, iz);
+    if (inseln && alt !== undefined) {
+      inseln.zellen[index] = alt;
       if (alt && imKreis(alt.matrix.elements[12], alt.matrix.elements[14])) kacheln[alt.art].push(alt.matrix);
       continue;
     }
@@ -179,19 +203,24 @@ export function streuMatrizen(
     const insel = 0.65 * haeufung(x, zz, 9) + 0.35 * haeufung(x, zz, 3);
     const inselAnteil = Math.min(1, Math.max(0, (insel - 0.32) * 2.6));
     if (wurf() > Math.min(0.95, regel.p * (baeume ? 0.6 : 1)) * inselAnteil * frei) continue;
+    if (standort && !standort(x, zz)) continue;
     const karte = lege(x, zz, regel.arten[Math.floor(wurf() * regel.arten.length) % regel.arten.length], wurf);
     if (inseln) inseln.zellen[index] = karte;
   }
 
   // 2. Geschlossene Decke unter den Kronen (D366): Laub unter Laubbäumen, Nadeln unter Nadelbäumen, wenige Zweige.
+  let kronen: StreuFeld | undefined;
   if (baeume) {
+    yield;
     const g0x = Math.floor((mx - radius) / DECKE_RASTER), g1x = Math.ceil((mx + radius) / DECKE_RASTER);
     const g0z = Math.floor((mz - radius) / DECKE_RASTER), g1z = Math.ceil((mz + radius) / DECKE_RASTER);
-    const kronen = cache && (cache.kronen = streuFenster(cache.kronen, g0x, g1x, g0z, g1z));
+    kronen = cache && neuesStreufeld(g0x, g1x, g0z, g1z);
     for (let gx = g0x; gx <= g1x; gx++) for (let gz = g0z; gz <= g1z; gz++) {
       const index = (gx - g0x) * (g1z - g0z + 1) + gz - g0z;
-      const alt = kronen?.zellen[index];
-      if (alt !== undefined) {
+      if (index && index % 64 === 0) yield;
+      const alt = alteStreuzelle(alteKronen, gx, gz);
+      if (kronen && alt !== undefined) {
+        kronen.zellen[index] = alt;
         if (alt && imKreis(alt.matrix.elements[12], alt.matrix.elements[14])) kacheln[alt.art].push(alt.matrix);
         continue;
       }
@@ -204,9 +233,22 @@ export function streuMatrizen(
       const krone = naechsteKrone(baeume, x, zz, true);
       if (!krone || wurf() >= kronenDeckung(krone.rand)) continue;
       if (!STREU[biomAn(x, zz)]) continue;
+      if (standort && !standort(x, zz)) continue;
       const karte = lege(x, zz, wurf() < 0.08 ? ZWEIGE : krone.nadel ? NADEL : LAUB, wurf);
       if (kronen) kronen.zellen[index] = karte;
     }
   }
+  if (cache) {
+    cache.inseln = inseln;
+    if (kronen) cache.kronen = kronen;
+  }
   return kacheln;
+}
+
+/** Sofortige Auswertung für den Aufbau am Start und die deterministischen Weltprüfungen. */
+export function streuMatrizen(...eingabe: Parameters<typeof streuMatrizenSchritte>): THREE.Matrix4[][] {
+  const lauf = streuMatrizenSchritte(...eingabe);
+  let stand = lauf.next();
+  while (!stand.done) stand = lauf.next();
+  return stand.value;
 }

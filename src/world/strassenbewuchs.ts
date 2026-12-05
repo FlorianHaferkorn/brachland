@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ASPHALTRAND_GLSL, BAND_RAUSCHEN_GLSL } from './bandmaterial.js';
 import { WEG_UEBER_GRUND } from './baender.js';
-import { ladeHorstAtlas, leereHorstTextur, HORST_SCHWELLE, type HorstKachel } from './grashorst.js';
+import { horstRechteckAbWurzel, ladeHorstAtlas, leereHorstTextur, HORST_SCHWELLE, type HorstKachel } from './grashorst.js';
 import { mulberry } from './props.js';
 import { WEG_TEILUNG } from './terrain.js';
 import { MILBINGERSUBSTANZ_AN } from './echt.js';
@@ -105,6 +105,10 @@ function atlasKarten(): THREE.BufferGeometry {
     0, 0, -.5, 0, 0, .5, 0, 1, -.5, 0, 1, .5,
   ], 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1, 0,0,1,0,0,1,1,1], 2));
+  // Im dichten Büschelfuß überdecken sich die Halme. Der Grasteppich
+  // verwendet für denselben Scan am Boden ebenfalls 55 % Helligkeit.
+  const wurzelfarben = [0.55, 0.55, 1, 1, 0.55, 0.55, 1, 1];
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(wurzelfarben.flatMap(wert => [wert, wert, wert]), 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0,1,0]).flat(), 3));
   geo.setIndex([0,1,2, 2,1,3, 4,5,6, 6,5,7]);
   return geo;
@@ -344,6 +348,60 @@ export function baueStrassenbewuchs(
     if (!weg.schotterspuren) return;
     for (const zufahrt of profil.zufahrten) {
       const belag = zufahrt.schotterspuren;
+      if (weg.hofzufahrt && weg.bodenpassend) {
+        // Verstreute Stauden wachsen von den beiden Flanken in alte Einfahrten.
+        // Die vordere Aufweitung am Gehweg und beide Radspuren bleiben befahrbar.
+        const saat = mulberry(weg.saat ^ Math.imul(Math.round(zufahrt.von * 100), 73973));
+        const mitte = (zufahrt.von + zufahrt.bis) * .5, halb = mitte - zufahrt.von;
+        const gehweg = profil.gehwege.find(g => g.seite === zufahrt.seite && g.von <= mitte && g.bis >= mitte)?.breite ?? 0;
+        const laenge = zufahrt.tiefe - gehweg;
+        for (const flanke of [-1, 1]) {
+          const phase = saat() * TAU, breite = Math.max(0, Math.min(.62, halb - (belag?.spurabstand ?? 1.54) * .5 - .36));
+          for (let quer = .62 + .36 * saat(); quer < laenge - .12; quer += .46) {
+            const gruppe = .5 + .5 * Math.sin(phase + quer * 1.41);
+            if (saat() > .22 + .75 * gruppe) continue;
+            for (let i = 0; i < 3 + Math.floor(gruppe * 3); i++) {
+              const einwuchs = breite * gruppe * saat() ** 2;
+              const s = mitte + flanke * (halb - einwuchs);
+              const t = Math.min(laenge, quer + (saat() - .5) * .34) / laenge;
+              const ort = aussen(s, zufahrt.seite, gehweg + t * laenge, true);
+              if (!ort || !freierBoden(...ort)) continue;
+              const [x, z] = ort;
+              const hub = THREE.MathUtils.lerp(DECKE_UEBER_GRUND + (gehweg ? BORD_ABSENKUNG : 0), ZUFAHRT_UEBER_GRUND, t);
+              const rand = 1 - einwuchs / Math.max(.01, breite);
+              const wuchs = .11 + rand * (.17 + .27 * saat());
+              wildkraut.push({ ort: [x, boden(x, z) + hub - .022, z], groesse: wuchs,
+                breite: .13 + wuchs * .60, drehung: saat() * TAU, ton: .72 + saat() * .29,
+                auswahl: saat(), sorte: einwuchs > .25 ? 'kraut' : saat() < .32 ? 'stroh' : 'gruen' });
+              zufahrtshorste++;
+            }
+          }
+        }
+        // Die ehemalige Fahrgasse bleibt erkennbar. Vom Gartenende her wandern
+        // einzelne Horste zwischen die Räder und bilden dort eine geschlossene Zunge.
+        const spur = (belag?.spurabstand ?? 1.54) / 2;
+        const phase = mitte * .27;
+        const kleinsterAbstand = .40;
+        for (let i = 0; i < Math.ceil(laenge * halb * 15); i++) {
+          const t = .34 + .76 * saat(), offset = (saat() * 2 - 1) * halb;
+          if (Math.abs(Math.abs(offset) - spur) < kleinsterAbstand && t < 1.02) continue;
+          const mitteBreite = .12 + .21 * THREE.MathUtils.smoothstep(t, .36, .92);
+          const zunge = Math.abs(offset - .10 * Math.sin(t * 5.2 + phase)) < mitteBreite
+            && t > .48 + .12 * Math.sin(phase);
+          const saum = t > .80 + .11 * Math.sin(2.1 * offset + phase);
+          if (!zunge && !saum) continue;
+          const ort = aussen(mitte + offset, zufahrt.seite, gehweg + t * laenge, true);
+          if (!ort || !freierBoden(...ort)) continue;
+          const [x, z] = ort;
+          const hub = t < 1 ? THREE.MathUtils.lerp(DECKE_UEBER_GRUND + (gehweg ? BORD_ABSENKUNG : 0), ZUFAHRT_UEBER_GRUND, t) : 0;
+          const wurzel = belag && t < 1 ? .045 * wurzelinsel(offset,t,spur) : 0;
+          const wuchs = .10 + (.14 + .22 * THREE.MathUtils.smoothstep(t,.48,1)) * saat();
+          wildkraut.push({ ort: [x, boden(x,z) + hub + wurzel - .016, z], groesse: wuchs,
+            breite: .13 + .75 * wuchs, drehung: saat()*TAU, ton: .72 + .28*saat(), auswahl: saat(),
+            sorte: wuchs < .17 ? 'kraut' : saat() < .30 ? 'stroh' : 'gruen' });
+          zufahrtshorste++;
+        }
+      }
       if (!belag) continue;
       const zufall = mulberry(weg.saat ^ Math.imul(Math.round(zufahrt.von * 100) + zufahrt.seite, 19013));
       if (MILBINGERSUBSTANZ_AN && weg.randverfall && weg.bodenpassend) {
@@ -749,16 +807,26 @@ ${hatMarkierungen ? /* glsl */ `
     platzhalter = leereHorstTextur();
     geo.setAttribute('kartenfeld', kacheln);
     const mat = new THREE.MeshStandardMaterial({
-      map: platzhalter, alphaTest: HORST_SCHWELLE, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .9,
+      map: platzhalter, vertexColors: true, alphaTest: HORST_SCHWELLE, transparent: true, forceSinglePass: true,
+      depthWrite: false, side: THREE.DoubleSide, roughness: .9,
     });
     mat.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec4 kartenfeld;')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = kartenfeld.xy + uv * kartenfeld.zw;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb /= max(diffuseColor.a, 1e-5);')
+        .replace('#include <alphatest_fragment>', `
+        // Gemittelte Scan-Deckung bleibt bei subpixelbreiten Halmen erhalten.
+        // RGB und Deckung stammen aus derselben gefilterten Fläche.
+        if (diffuseColor.a < 1.0 / 255.0) discard;
+      `).replace('#include <normal_fragment_begin>',
         '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
     };
-    instanzen(geo, mat, wildkraut, false);
+    // Beide gekreuzten Karten mischen sich mit dem gezeichneten Straßenboden.
+    // Durchsichtige Halmpixel dürfen die Tiefe des Untergrunds nicht verdecken.
+    const halme = instanzen(geo, mat, wildkraut, false);
+    halme.renderOrder = 2;
     if (typeof document !== 'undefined') {
       void ladeHorstAtlas().then(({ textur, kacheln: felder }) => {
         if (entsorgt) return;
@@ -771,7 +839,7 @@ ${hatMarkierungen ? /* glsl */ `
           const x = eintrag.auswahl;
           const art = eintrag.sorte ? sorten[eintrag.sorte] : x < .62 ? gruen : x < .81 ? kraut : x < .96 ? trocken : blume;
           const kachel = art[Math.floor((x * 37 % 1) * art.length)];
-          if (kachel) kacheln.setXYZW(i, ...kachel.rect);
+          if (kachel) kacheln.setXYZW(i, ...horstRechteckAbWurzel(kachel));
         });
         kacheln.needsUpdate = true;
         mat.map = textur;

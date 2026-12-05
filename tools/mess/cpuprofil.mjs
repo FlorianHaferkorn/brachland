@@ -1,7 +1,9 @@
 /** CPU-Profil desselben spielbaren Laufs wie vergleich.mjs, ohne Video.
- * node tools/mess/cpuprofil.mjs <neuer-name> [url-zusatz] [port] [build-verzeichnis] [x,z,grad|hofwest|ort:kennung] [ausreisser-ms]
+ * node tools/mess/cpuprofil.mjs <neuer-name> [url-zusatz] [port] [build-verzeichnis] [x,z,grad|feldweg|hofwest|ort:kennung] [ausreisser-ms]
  * MESS_GANG=1 misst denselben zehnsekündigen W-Gang wie bildrate.mjs, ohne zusätzliche Lookparameter.
- * MESS_FORMAT=1440x900 überschreibt die Auflösung (Vorgabe 960x540).
+ * node tools/mess/cpuprofil.mjs --pruefe-feldweg .cache/mess/<name>/bericht.json
+ * feldweg wiederholt den 12-s-Sprint in Œntal aus D552, 1440×900, Dämmerung. Tageslicht mit zeit=.39.
+ * MESS_FORMAT überschreibt die Auflösung (sonst 960×540 für die anderen Routen).
  * Fuer Zuordnung: Vite-Produktionsbuild mit Sourcemaps und passenden Preview-Port starten.
  * CPU-Profiling kostet selbst Zeit; Bildraten separat mit vergleich.mjs messen.
  */
@@ -11,11 +13,47 @@ import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping';
 import { playwright } from './pw.mjs';
 import { messroute, bereiteHofwestroute, laufeHofwestroute } from './hofwestroute.mjs';
 
+const FELDSTART = [732.33, -1494.15, -27.09];
+const STREUATLAS = /(?:^|\/)streu-karten-(farbe|normal)\.webp(?:[?#]|$)/;
+
+function feldwegBefund(bericht) {
+  const fehler = [...bericht.fehler];
+  const beginn = bericht.audio.tasten.find(e => e.code === 'KeyW')?.zeitMs;
+  const sprint = bericht.feldsprint;
+  if (!sprint || !Number.isFinite(sprint.dauerMs) || sprint.dauerMs < 12000 || !sprint.rennt)
+    fehler.push('Vollständiger zwölfsekündiger Shift+W-Sprint nicht nachgewiesen.');
+  // 12 s bei 8,5 m/s, knapp 2 m Antritt. Vier Meter Toleranz für Simulationsschritte.
+  const gier = FELDSTART[2] * Math.PI / 180;
+  const soll = [FELDSTART[0] - 100 * Math.sin(gier), FELDSTART[1] - 100 * Math.cos(gier)];
+  if (sprint?.ende?.length !== 2 || !sprint.ende.every(Number.isFinite) || Math.hypot(sprint.ende[0] - soll[0], sprint.ende[1] - soll[1]) > 4)
+    fehler.push('Die Figur hat den Feldweg-Endpunkt nicht erreicht.');
+  if (!Number.isFinite(beginn) || !Array.isArray(bericht.programme) || !Number.isFinite(bericht.samples) || bericht.samples < 10)
+    fehler.push('Unvollständige Profildaten.');
+  for (const e of bericht.programme ?? []) {
+    if (e.beginnMs < beginn || e.beginnMs > beginn + (sprint?.dauerMs ?? 12000)) continue;
+    if (e.name === 'texSubImage2D') {
+      if (STREUATLAS.test(e.bild ?? '')) fehler.push(`Später Streuatlas-Upload: ${e.bild} (${e.dauerMs.toFixed(1)} ms).`);
+    } else if (e.dauerMs >= 2 && (/karten-streu-|brachland-weltmobiliar/.test(e.schluessel)
+      || /Straßenmobiliar|Schildflächen/.test(e.objekt?.name))) {
+      fehler.push(`Programmwartezeit: ${e.objekt?.name || 'Streu'} ${e.name} (${e.dauerMs.toFixed(1)} ms).`);
+    }
+  }
+  return fehler;
+}
+
+if (process.argv[2] === '--pruefe-feldweg') {
+  const bericht = JSON.parse(readFileSync(process.argv[3], 'utf8'));
+  const fehler = feldwegBefund(bericht);
+  console.log(JSON.stringify({ fehler }, null, 2));
+  process.exit(fehler.length ? 1 : 0);
+}
+
 const [name, extra = '', port = '4174', build = '.cache/cpuprofil-build', strecke = '0,0,310', schwellenText = '100'] = process.argv.slice(2);
 const weg = messroute(strecke);
-const gang = !weg && process.env.MESS_GANG === '1';
-const [width, height] = (process.env.MESS_FORMAT ?? '960x540').split('x').map(Number);
-const ort = weg?.start ?? strecke;
+const feldweg = strecke === 'feldweg';
+const gang = !feldweg && !weg && process.env.MESS_GANG === '1';
+const [width, height] = (process.env.MESS_FORMAT ?? (feldweg ? '1440x900' : '960x540')).split('x').map(Number);
+const ort = weg?.start ?? (feldweg ? FELDSTART.join(',') : strecke);
 const ausreisserMs = Number(schwellenText);
 if (!name || !/^[a-z0-9_-]+$/i.test(name)) throw new Error('Neuen einfachen Namen angeben.');
 if (!/^\d+$/.test(port)) throw new Error('Numerischen lokalen Preview-Port angeben.');
@@ -52,7 +90,7 @@ if (gruenVerzug !== null) {
   });
 }
 let messen = false;
-await seite.addInitScript(() => {
+await seite.addInitScript(feldweg => {
   const messung = { aufrufe: {}, tasten: [] };
   window.__cpuAudio = messung;
   window.__cpuUploads = [];
@@ -66,14 +104,15 @@ await seite.addInitScript(() => {
       try { return original.apply(this, args); }
       finally {
         const dauerMs = performance.now() - beginnMs;
-        if (dauerMs >= 2) {
-          const programm = name === 'getProgramInfoLog'
+        const bild = name === 'texSubImage2D' ? args.at(-1) : null;
+        const quelle = bild?.currentSrc || bild?.src;
+        if (dauerMs >= 2 || (feldweg && /\/streu-karten-(farbe|normal)\.webp(?:[?#]|$)/.test(quelle))) {
+          const programm = name === 'getProgramInfoLog' || (feldweg && name !== 'texSubImage2D')
             ? window.__cpuRenderer?.info.programs?.find(p => p.program === args[0])
             : undefined;
           const objekt = window.__cpuZeichnen;
-          const bild = name === 'texSubImage2D' ? args.at(-1) : null;
           window.__cpuProgramm.push({ name, beginnMs, dauerMs,
-            bild: bild?.currentSrc || bild?.src, breite: bild?.width, hoehe: bild?.height,
+            bild: quelle, breite: bild?.width, hoehe: bild?.height,
             material: programm?.name, schluessel: programm?.cacheKey,
             objekt: objekt && { name: objekt.name, typ: objekt.type, instanzen: objekt.count,
               instanzfarbe: !!objekt.instanceColor, eltern: objekt.parent?.name } });
@@ -89,10 +128,11 @@ await seite.addInitScript(() => {
       const offset = args[3] ?? 0;
       const anzahl = args[4] || (quelle?.length ?? 0) - offset;
       const byte = anzahl * (quelle?.BYTES_PER_ELEMENT ?? 0) || quelle?.byteLength || (typeof quelle === 'number' ? quelle : 0);
-      if (byte < 256 * 1024) return original.apply(this, args);
+      // Auch ein kleiner Puffer kann bei ausgelasteter GPU auf die Freigabe warten.
       const beginn = performance.now();
       const ergebnis = original.apply(this, args);
-      window.__cpuUploads.push({ beginnMs: beginn, name, byte, quelle, cpuMs: performance.now() - beginn });
+      const cpuMs = performance.now() - beginn;
+      if (byte >= 256 * 1024 || cpuMs >= 2) window.__cpuUploads.push({ beginnMs: beginn, name, byte, quelle, cpuMs });
       return ergebnis;
     };
   }
@@ -123,14 +163,42 @@ await seite.addInitScript(() => {
     } });
   }
   window.addEventListener('keydown', e => { messung.tasten.push({ code: e.code, zeitMs: performance.now() }); }, { capture: true });
-});
+}, feldweg);
 seite.on('pageerror', e => fehler.push(String(e)));
 seite.on('console', m => { if (m.type() === 'error') fehler.push(m.text()); });
 seite.on('request', r => { if (messen && r.url().endsWith('.glb')) anfragen.push({ zeit: Date.now(), url: r.url() }); });
 try {
-  await seite.goto(`http://127.0.0.1:${port}/?absetzen=${ort}${gang ? '' : '&zeit=0.26&kontur=0'}${extra}`, { waitUntil: 'domcontentloaded' });
+  const adresse = new URL(`http://127.0.0.1:${port}/?absetzen=${ort}${gang ? '' : '&zeit=0.26&kontur=0'}${extra}`);
+  if (feldweg) {
+    const parameter = new URLSearchParams(extra.replace(/^[?&]/, ''));
+    parameter.set('region', 'oental');
+    parameter.set('absetzen', ort);
+    if (!parameter.has('zeit')) parameter.set('zeit', '0.26');
+    if (!parameter.has('kontur')) parameter.set('kontur', '0');
+    adresse.search = parameter;
+  }
+  await seite.goto(adresse.href, { waitUntil: 'domcontentloaded' });
   await seite.waitForSelector('button[aria-label="Menü"]', { timeout: 240000 });
   await seite.waitForFunction(() => document.body.textContent.includes('Ladezeit'), undefined, { timeout: 120000 });
+  if (feldweg) await seite.evaluate(([x, z]) => {
+    const figuren = window.__szene.children.filter(o => o.type === 'Object3D'
+      && Math.hypot(o.position.x - x, o.position.z - z) < .8);
+    if (figuren.length !== 1) throw Error('Spielfigur am Feldwegstart nicht eindeutig.');
+    const position = figuren[0].position;
+    const ladezeit = /Ladezeit\s*([\d.,]+)\s*s/.exec(document.body.textContent);
+    const messung = window.__feldsprint = { start: [position.x, position.z],
+      ladezeitSek: ladezeit ? Number(ladezeit[1].replace(',', '.')) : null };
+    window.addEventListener('keydown', e => {
+      if (e.code !== 'KeyW' || messung.beginnMs !== undefined) return;
+      messung.beginnMs = performance.now();
+      messung.rennt = e.shiftKey;
+    }, true);
+    window.addEventListener('keyup', e => {
+      if (e.code !== 'KeyW' || messung.dauerMs !== undefined) return;
+      messung.dauerMs = performance.now() - messung.beginnMs;
+      messung.ende = [position.x, position.z];
+    }, true);
+  }, FELDSTART);
   await seite.waitForTimeout(15000);
   if (weg) await bereiteHofwestroute(seite, weg);
   await seite.evaluate(() => {
@@ -241,6 +309,7 @@ try {
     }
   }
   const rang = [...summen.values()].map(x => ({ ...x, selbstMs: +x.selbstMs.toFixed(1), inklusiveMs: +x.inklusiveMs.toFixed(1) }));
+  const bewegungsbeginn = audio.tasten.find(e => e.code === 'KeyW')?.zeitMs;
   const langeBilder = [];
   for (let i = 1; i < bildzeitpunkte.length; i++) {
     const anfang = bildzeitpunkte[i - 1] + zeitVersatz, ende = bildzeitpunkte[i] + zeitVersatz;
@@ -253,16 +322,22 @@ try {
       anteile.set(key, (anteile.get(key) ?? 0) + ueberlapp);
     }
     langeBilder.push({ abMs: +(bildzeitpunkte[i - 1] - bildzeitpunkte[0]).toFixed(1), dauerMs: +(ende - anfang).toFixed(1),
+      abBewegungMs: bewegungsbeginn === undefined ? undefined : +(bildzeitpunkte[i - 1] - bewegungsbeginn).toFixed(1),
       ort: route?.bilder[i].slice(1),
       hauptthread: langzeit.filter(e => e.startMs + zeitVersatz < ende && e.startMs + e.dauerMs + zeitVersatz > anfang),
-      uploads: uploads.filter(u => u.beginnMs + zeitVersatz >= anfang && u.beginnMs + zeitVersatz < ende),
+      uploads: uploads.filter(u => u.beginnMs + u.cpuMs + zeitVersatz > anfang && u.beginnMs + zeitVersatz < ende),
       programme: programme.filter(u => u.beginnMs + zeitVersatz < ende && u.beginnMs + u.dauerMs + zeitVersatz > anfang),
       top: [...anteile].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([funktion, ms]) => ({ funktion, ms: +ms.toFixed(1) })) });
   }
-  const bericht = { gruenVerzug, gruenFreigegebenMs, ort, extra, port, build, ausreisserMs, dauerMs: (profile.endTime - profile.startTime) / 1000,
+  const feldsprint = feldweg ? await seite.evaluate(() => window.__feldsprint) : undefined;
+  const bericht = { feldsprint, strecke, format: [width, height], zeit: adresse.searchParams.get('zeit'), gruenVerzug, gruenFreigegebenMs, ort, extra, port, build, ausreisserMs, dauerMs: (profile.endTime - profile.startTime) / 1000,
     samples: profile.samples?.length ?? 0, topSelbst: [...rang].sort((a, b) => b.selbstMs - a.selbstMs).slice(0, 60),
     topInklusive: [...rang].sort((a, b) => b.inklusiveMs - a.inklusiveMs).slice(0, 60), langeBilder, audio, uploads, programme, vorlauf, route, hud, anfragen, fehler,
     hinweis: 'Sampling-Hauptthread, weder GPU-Zeit noch kausaler Beweis fuer Bildausreisser; Profiler erzeugt Eigenlast.' };
+  if (feldweg) {
+    bericht.feldwegBefund = feldwegBefund(bericht);
+    if (bericht.feldwegBefund.length) { console.error(bericht.feldwegBefund.join('\n')); process.exitCode = 1; }
+  }
   writeFileSync(`${ziel}/profil.cpuprofile`, JSON.stringify(profile));
   writeFileSync(`${ziel}/bericht.json`, JSON.stringify(bericht, null, 2));
   console.log(JSON.stringify({ ziel, samples: bericht.samples, dauerMs: bericht.dauerMs, topSelbst: bericht.topSelbst.slice(0, 15), fehler }, null, 2));

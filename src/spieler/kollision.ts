@@ -11,6 +11,8 @@
  */
 import type { PropArt, PropInstanz } from '../world/props.js';
 import { imPolygon, type Weltdaten } from '../world/osm.js';
+import { schieberhausKoerper } from '../world/schieberhaus.js';
+import { hochrunstWandteile, istHochrunst } from '../world/hochrunst.js';
 import { gesperrt, SZENEN_STAEMME } from '../world/bauwerke.js';
 
 /** Stammradius je Art in Metern, wird mit der Instanzskalierung multipliziert. */
@@ -27,7 +29,11 @@ const ZELLE = 8;
 /** Halbe Schulterbreite der Figur. */
 export const SPIELER_RADIUS = 0.35;
 
-interface Hindernis { x: number; z: number; r: number }
+interface Hindernis {
+  x: number; z: number; r: number;
+  /** Liegender Stamm: seine horizontale Längsachse und halbe Schaftlänge. */
+  schaft?: { dx: number; dz: number; halb: number };
+}
 
 interface Grundriss {
   ring: [number, number][];
@@ -44,28 +50,41 @@ export interface Kollisionsfeld {
 
 const schluessel = (ix: number, iz: number) => ix * 100003 + iz;
 
+function wandgrenzen(ring: [number,number][]): Grundriss | undefined {
+  let x0=Infinity, x1=-Infinity, z0=Infinity, z1=-Infinity, flaeche=0;
+  for (let i=0, j=ring.length-1;i<ring.length;j=i++) {
+    const [x,z]=ring[i];
+    x0=Math.min(x0,x); x1=Math.max(x1,x); z0=Math.min(z0,z); z1=Math.max(z1,z);
+    flaeche+=ring[j][0]*z-x*ring[j][1];
+  }
+  if (!flaeche) return;
+  return {ring, umlauf:Math.sign(flaeche),x0:x0-SPIELER_RADIUS,x1:x1+SPIELER_RADIUS,
+    z0:z0-SPIELER_RADIUS,z1:z1+SPIELER_RADIUS};
+}
+
 /** Grundrisse in Weltmetern. Die Rastergrenzen schließen die Schulterbreite ein. */
-function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number): Grundriss[] {
+function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number, hochrunstOffen: boolean) {
   const [sued, west, nord, ost] = welt.bbox;
   const aus: Grundriss[] = [];
+  let anzahl=0;
   for (const g of welt.gebaeude ?? []) {
     if (g.punkte.length < 3) continue;
-    const ring: [number, number][] = g.punkte.map(([lat, lon]) => [
+    const schieberhaus = schieberhausKoerper(g.punkte);
+    const ring: [number, number][] = (schieberhaus?.grundriss ?? g.punkte).map(([lat, lon]) => [
       ((lon - west) / (ost - west) - .5) * breiteMeter,
       ((nord - lat) / (nord - sued) - .5) * tiefeMeter,
     ]);
-    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, flaeche = 0;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [x, z] = ring[i];
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x);
-      z0 = Math.min(z0, z); z1 = Math.max(z1, z);
-      flaeche += ring[j][0] * z - x * ring[j][1];
-    }
-    if (!flaeche || gesperrt((x0 + x1) / 2, (z0 + z1) / 2, 'haeuser')) continue;
-    aus.push({ ring, umlauf: Math.sign(flaeche), x0: x0 - SPIELER_RADIUS, x1: x1 + SPIELER_RADIUS,
-      z0: z0 - SPIELER_RADIUS, z1: z1 + SPIELER_RADIUS });
+    const ganz = wandgrenzen(ring);
+    if (!ganz || !schieberhaus && gesperrt((ganz.x0+ganz.x1)/2,(ganz.z0+ganz.z1)/2,'haeuser')) continue;
+    if (hochrunstOffen && istHochrunst(g.art,g.punkte)) {
+      for (const wand of hochrunstWandteile(ring)) {
+        const teil = wandgrenzen(wand);
+        if (teil) aus.push(teil);
+      }
+    } else aus.push(ganz);
+    anzahl++;
   }
-  return aus;
+  return {ringe:aus,anzahl};
 }
 
 /** Kürzester Weg zur Fassade, einschließlich konkaver Grundrisse und gedrehter Giebel. */
@@ -100,13 +119,14 @@ export function baueKollision(
    * im Freihalte-Radius einer Szene stehen keine Engine-Bäume, sondern ihre.
    */
   szenenStaemme: readonly (readonly [number, number, number])[] = SZENEN_STAEMME,
-): Kollisionsfeld {
+  hochrunstOffen = false,
+): Kollisionsfeld & { ergaenze(koerper: readonly (readonly [number, number, number])[]): void } {
   const raster = new Map<number, Hindernis[]>();
   const bauten = new Map<number, Grundriss[]>();
   let anzahl = 0;
 
-  const grundrisse = welt ? baueGrundrisse(welt, breiteMeter, tiefeMeter) : [];
-  for (const r of grundrisse) {
+  const grundrisse = welt ? baueGrundrisse(welt, breiteMeter, tiefeMeter, hochrunstOffen) : {ringe:[],anzahl:0};
+  for (const r of grundrisse.ringe) {
     // In jede berührte Zelle eintragen — Gebäude sind größer als eine Zelle.
     for (let iz = Math.floor(r.z0 / ZELLE); iz <= Math.floor(r.z1 / ZELLE); iz++)
       for (let ix = Math.floor(r.x0 / ZELLE); ix <= Math.floor(r.x1 / ZELLE); ix++) {
@@ -119,27 +139,37 @@ export function baueKollision(
   for (const p of props) {
     const basis = RADIUS[p.art];
     if (basis === undefined) continue;
-    const h: Hindernis = {
-      x: p.position[0],
-      z: p.position[2],
-      r: basis * (p.skalierung ?? 1),
-    };
+    const h: Hindernis = { x: p.position[0], z: p.position[2], r: basis * p.skalierung };
+    if (p.art === 'totholz' && p.bodenwinkel) {
+      // Flach anliegende Wurzeln bleiben passierbar. Der lebende Stamm hat
+      // seinen eigenen Körper. Beim liegenden Starkholz umfasst eine Kapsel
+      // den ganzen Schaft mit einem einzigen Eintrag im vorhandenen Raster.
+      if (p.variante < 9) continue;
+      const bruch = p.variante === 9;
+      h.r = (bruch ? .24 : .13) * p.skalierung;
+      h.schaft = { dx: Math.cos(p.drehung), dz: -Math.sin(p.drehung),
+        halb: (bruch ? 1.84 : 1.46) * p.skalierung * Math.cos(p.bodenwinkel[0]) };
+    }
     const k = schluessel(Math.floor(h.x / ZELLE), Math.floor(h.z / ZELLE));
     const liste = raster.get(k);
     if (liste) liste.push(h); else raster.set(k, [h]);
     anzahl++;
   }
 
-  for (const [x, z, r] of szenenStaemme) {
-    const k = schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE));
-    const liste = raster.get(k);
-    if (liste) liste.push({ x, z, r }); else raster.set(k, [{ x, z, r }]);
-    anzahl++;
+  function ergaenze(koerper: readonly (readonly [number, number, number])[]) {
+    for (const [x, z, r] of koerper) {
+      const k = schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE));
+      const liste = raster.get(k);
+      if (liste) liste.push({ x, z, r }); else raster.set(k, [{ x, z, r }]);
+      anzahl++;
+    }
   }
+  ergaenze(szenenStaemme);
 
   return {
-    anzahl,
-    gebaeude: grundrisse.length,
+    ergaenze,
+    get anzahl() { return anzahl; },
+    gebaeude: grundrisse.anzahl,
     schiebeRaus(x, z) {
       const ix = Math.floor(x / ZELLE), iz = Math.floor(z / ZELLE);
       // Zwei Durchgänge: Wer zwischen zwei Stämmen steckt, wird sonst in den
@@ -151,13 +181,27 @@ export function baueKollision(
             const liste = raster.get(schluessel(ix + dx, iz + dz));
             if (!liste) continue;
             for (const h of liste) {
-              const ex = x - h.x, ez = z - h.z;
+              let hx = h.x, hz = h.z;
+              if (h.schaft) {
+                const { dx: sx, dz: sz, halb } = h.schaft;
+                const t = Math.max(-halb, Math.min(halb, (x-hx)*sx + (z-hz)*sz));
+                hx += sx*t;
+                hz += sz*t;
+              }
+              const ex = x - hx, ez = z - hz;
               const mindest = h.r + SPIELER_RADIUS;
               const d2 = ex * ex + ez * ez;
-              if (d2 >= mindest * mindest || d2 === 0) continue;
+              if (d2 >= mindest * mindest) continue;
+              if (d2 < 1e-14) {
+                if (!h.schaft) continue;
+                x = hx - h.schaft.dz*mindest;
+                z = hz + h.schaft.dx*mindest;
+                bewegt = true;
+                continue;
+              }
               const d = Math.sqrt(d2);
-              x = h.x + (ex / d) * mindest;
-              z = h.z + (ez / d) * mindest;
+              x = hx + (ex / d) * mindest;
+              z = hz + (ez / d) * mindest;
               bewegt = true;
             }
           }

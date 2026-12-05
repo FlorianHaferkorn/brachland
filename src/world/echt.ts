@@ -10,8 +10,32 @@ import { waehleZielort } from '../spiel/zielort.js';
 
 const { parameter: suche, ort: zielort } = waehleZielort(typeof location === 'undefined' ? '' : location.search);
 const an = (name: string) => suche.get(name) === '1';
+/** D538: Gemeinsamer Weltstandard im regulären Spiel. Node-Werkzeuge wählen ihn ausdrücklich. */
+export const WELTLOOK_AN = an('weltlook') ||
+  (typeof window !== 'undefined' && window.location === globalThis.location && !zielort && suche.get('weltlook') !== '0');
+const weltteil = (name: string) => WELTLOOK_AN && suche.get(name) !== '0';
+export const WELTVERFALL_AN = weltteil('weltverfall');
+/** D540: Der reguläre Weltstandard zeigt den Zustand Jahrzehnte nach dem Kollaps. */
+export const KOLLAPS_AN = WELTVERFALL_AN && suche.get('kollaps') !== '0';
+export const GARTENVERFALL_AN = (WELTVERFALL_AN && suche.get('gartenverfall') !== '0') || an('gartenverfall');
+export const WELTMOBILIAR_AN = (WELTVERFALL_AN && suche.get('weltmobiliar') !== '0') || an('weltmobiliar');
+export const WELTKACHELN_AN = weltteil('kachelnachlauf');
+export const WELTERDWEGE_AN = weltteil('erdwege');
+export const WELTZIELBAU_AN = weltteil('lookfels');
 /** D494: Ortsprofil im Spiel, abschaltbar für die historischen Bauvergleiche. */
 export const ORTSHAUS_AN = suche.get('ortshaus') !== '0';
+export const BOESCHUNG_AN = an('boeschung');
+/** Gesteinslagen am Nahhang und Felsflanken im Fernrelief. */
+export const GELAENDEBILD_AN = weltteil('gelaendebild') || an('gelaendebild');
+/** Scans auslassen, wenn die Gewichte sie sicher verdecken. */
+export const BODENSCAN_AN = weltteil('bodenscan') || an('bodenscan');
+export const BODENVERBUND_AN = suche.get('bodenverbund') !== '0';
+export const WEHRUFER_AN = zielort?.id === 'stauwehr' && suche.get('wehrufer') !== '0';
+/** Lichte Wegböschungen der regulären Welt sowie im Stauwehrprofil. */
+export const HANGWIESE_AN = (WELTLOOK_AN || WEHRUFER_AN) && suche.get('hangwiese') !== '0';
+export const WEGBRACHE_AN = KOLLAPS_AN || (WEHRUFER_AN && HANGWIESE_AN && suche.get('kollaps') !== '0');
+export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');
+export const WALDWUCHS_AN = weltteil('waldwuchs') || an('waldwuchs');
 
 /**
  * Malerischer Look (D269): `?malerei=1` = `?echt=1` plus Pinsel und Malfilter. Anlass: Reel
@@ -27,7 +51,7 @@ export const HOF_STRAUCH_WEIT = HOF_GRUEN_AN && suche.get('strauchweit') !== '0'
 /** D300: abgestufte Blattkanten im MSAA-Ziel; `blattruhe=0` erhält den D299-Gegenlauf. */
 export const BLATTRUHE_AN = HOF_GRUEN_AN && suche.get('blattruhe') !== '0';
 /** D301: kontinuierliche AO-Flächen statt Normalen über Blatt-/Himmel-Tiefensprünge. */
-export const BLATTVERLAUF_AN = (BLATTRUHE_AN || (an('hofbau') && suche.get('blattruhe') !== '0')) && suche.get('blattverlauf') !== '0';
+export const BLATTVERLAUF_AN = (BLATTRUHE_AN || ((an('hofbau') || weltteil('hofbau')) && suche.get('blattruhe') !== '0')) && suche.get('blattverlauf') !== '0';
 /** D304: Bauteile auf den örtlichen Hofverbund übertragen; D303 bleibt separat abrufbar. */
 export const HOF_HAEUSER_AN = HOF_GRUEN_AN && an('hofhaeuser');
 /** D307: örtliche Bodenmischung, Zugänge und Geländekontakt; Rückfall hofboden=0. */
@@ -53,7 +77,7 @@ export const HOF_VERFALLVERLAUF_AN = HOF_ZIELTREUE_AN && an('verfallverlauf');
 /** D322: Alterung aus Bauform, Exposition und Nutzung im spielbaren Ausschnitt. */
 export const HOF_ORTSALTERUNG_AN = HOF_VERFALLVERLAUF_AN && an('ortsalterung');
 /** D329: drei Nutzungszustände der Satteldachhäuser an der Weststraße. */
-export const WESTVERFALL_AN = HOF_ORTSALTERUNG_AN && an('westverfall');
+export const WESTVERFALL_AN = weltteil('westverfall') || (HOF_ORTSALTERUNG_AN && an('westverfall'));
 /** D330: Detailmaterialien und konstruktive Tiefe für die Häuser der Weststraße. */
 export const WESTDETAIL_AN = WESTVERFALL_AN && an('westdetail');
 /** D331: maßstäbliche Dachkörper im Weststraßen-Ausschnitt. */
@@ -63,17 +87,17 @@ export const WESTFASSADE_AN = WESTDACH_AN && an('westfassade');
 /** D336: Bauwerks- und Vegetationsanschlüsse am westlichen Wohnweg. */
 export const WESTANSCHLUSS_AN = WESTFASSADE_AN && an('westanschluss');
 /** D337: untexturierte Geometrieprobe des vermessenen Straßenzugs. */
-export const WOHNWEGQUERSCHNITT_AN = WESTANSCHLUSS_AN && an('wohnwegquerschnitt');
+export const WOHNWEGQUERSCHNITT_AN = weltteil('wohnwegquerschnitt') || (WESTANSCHLUSS_AN && an('wohnwegquerschnitt'));
 /** D338: Material- und Saumprobe am vermessenen Wohnweg. */
-export const MILBINGERBELAG_AN = WOHNWEGQUERSCHNITT_AN && an('milbingerbelag');
+export const MILBINGERBELAG_AN = WOHNWEGQUERSCHNITT_AN && (weltteil('milbingerbelag') || an('milbingerbelag'));
 /** D339: eigenständiger Schotterbelag und Flankenbewuchs für ausgewählte Zufahrten. */
-export const MILBINGEROBEN_AN = MILBINGERBELAG_AN && an('milbingeroben');
+export const MILBINGEROBEN_AN = MILBINGERBELAG_AN && (weltteil('milbingeroben') || an('milbingeroben'));
 /** D340: vermessene Proportionen und die Scan-Wiese im Milbinger Straßenraum. */
-export const MILBINGERMASSE_AN = MILBINGEROBEN_AN && an('milbingermasse');
+export const MILBINGERMASSE_AN = MILBINGEROBEN_AN && (weltteil('milbingermasse') || an('milbingermasse'));
 /** D341: räumliche Dachkanten, örtliche Materialalterung und Straßenrand. */
-export const MILBINGERDETAIL_AN = MILBINGERMASSE_AN && an('milbingerdetail');
+export const MILBINGERDETAIL_AN = MILBINGERMASSE_AN && (weltteil('milbingerdetail') || an('milbingerdetail'));
 /** D342: hangfolgende Sockel und durchgehender Bodenanschluss am Milbinger Wohnweg. */
-export const MILBINGERBODEN_AN = MILBINGERDETAIL_AN && an('milbingerboden');
+export const MILBINGERBODEN_AN = MILBINGERDETAIL_AN && (weltteil('milbingerboden') || an('milbingerboden'));
 /** D343: örtliches Tageslicht, Baumkulisse und Materialprobe der Spielfigur. */
 export const MILBINGERLICHT_AN = MILBINGERBODEN_AN && an('milbingerlicht');
 /** D344: D343-Tageslicht für den direkten Vergleich zur Wolkendecke. */
@@ -84,7 +108,7 @@ export const MILBINGERFERN_AN = MILBINGERLICHT_AN && suche.get('milbingerfern') 
  * D349: DGM1-Ring um die ganze Region statt nur des Südhangs. `fernring=0` zeigt D345.
  * D351: `fernring=1` schaltet den Ring auch ohne Milbinger Kette zu (Fahlmoos, übriges Œntal).
  */
-export const FERNRING_AN = (MILBINGERFERN_AN && suche.get('fernring') !== '0') || an('fernring');
+export const FERNRING_AN = (MILBINGERFERN_AN && suche.get('fernring') !== '0') || weltteil('fernring') || an('fernring');
 /** D350: Ring jenseits 1 km Ringtiefe mit halber Linienzahl. `fernhalb=0` zeigt den vollen Ring. */
 export const FERNHALB_AN = FERNRING_AN && suche.get('fernhalb') !== '0';
 /** D358: Efeu als gebackene Karten in echter Blattgrösse; Einzelblätter nur noch am Rand. D359: Vorgabe, `efeukarten=0` zeigt D354. */
@@ -96,21 +120,21 @@ export const EFEUKARTEN_AN = suche.get('efeukarten') !== '0';
  */
 export const POM_AN = suche.get('pom') !== '0';
 /** D363: Gebäude aus `content/hofbauten.json` als Hof-Baukasten-Modell (Blender, D360) statt des erzeugten Hauses. */
-export const HOFBAU_AN = an('hofbau');
+export const HOFBAU_AN = weltteil('hofbau') || an('hofbau');
 /** D361: Bodenstreu als gebackene Karten (Laub, Nadeln, Kies, Zweige) um die Spielfigur; `streu=0` schaltet ab. */
 export const STREU_AN = suche.get('streu') !== '0';
 /** D366: Bodenpflanzen (Sauerklee, Waldmeister, Moos, Brombeere, Jungwuchs) als gebackene Karten; `boden=0` schaltet ab. */
 export const BODEN_AN = suche.get('boden') !== '0';
 /** D346: ausgebrochener Gehwegrand und zusammenhängende Verwitterung am Milbinger Weg. */
-export const MILBINGERRAND_AN = MILBINGERBODEN_AN && an('milbingerrand');
+export const MILBINGERRAND_AN = MILBINGERBODEN_AN && (weltteil('milbingerrand') || an('milbingerrand'));
 /** D347: Materialtiefe und fortgeschrittene Übernahme an der Milbinger Straße. */
-export const MILBINGERSUBSTANZ_AN = MILBINGERRAND_AN && an('milbingersubstanz');
+export const MILBINGERSUBSTANZ_AN = MILBINGERRAND_AN && (weltteil('milbingersubstanz') || an('milbingersubstanz'));
 /** D348: zusammenhängender Belag, Farbreste und Straßenrand in Milbinger. */
-export const MILBINGERFINALE_AN = MILBINGERSUBSTANZ_AN && an('milbingerfinale');
+export const MILBINGERFINALE_AN = MILBINGERSUBSTANZ_AN && (weltteil('milbingerfinale') || an('milbingerfinale'));
 /** D333: quellenbasierte Straßenausstattung und begehbarer Verfall. */
-export const STRASSENVERFALL_AN = an('strassenverfall');
+export const STRASSENVERFALL_AN = weltteil('strassenverfall') || an('strassenverfall');
 /** D334: am Luftbild gemessene Breiten und Markierungen. */
-export const STRASSENPROFIL_AN = STRASSENVERFALL_AN && an('strassenprofil');
+export const STRASSENPROFIL_AN = STRASSENVERFALL_AN && (weltteil('strassenprofil') || an('strassenprofil'));
 /** D323: Dachkontur und Baumgruppen für das Zielbild am Hof. */
 export const HOF_SILHOUETTE_AN = HOF_ORTSALTERUNG_AN && an('hofsilhouette');
 /** D323: unveränderte Prop-Fernanker wiederverwenden und Klanggraph bei Bedarf aufbauen. */
@@ -148,18 +172,20 @@ export const FELS_BILDTAKT_AN = LOOK_FELS_AN && suche.get('felstakt') !== '0';
 export const ORTS_BILDTAKT_AN = FELS_BILDTAKT_AN || an('ortstakt');
 /** Scan-Kronen nur in der Zielbild-Felsmulde. 0 zeigt D475 (Rahmenkarten), 1 D478, 2 die Büschel D480. */
 const scanStufe = suche.get('scanbaeume') ?? '2';
-export const SCAN_BUESCHEL_AN = LOOK_FELS_AN && scanStufe === '2';
-export const SCAN_BAEUME_AN = LOOK_FELS_AN && (scanStufe === '1' || SCAN_BUESCHEL_AN);
+const gebackeneKronen = LOOK_FELS_AN || WELTZIELBAU_AN;
+export const SCAN_BUESCHEL_AN = gebackeneKronen && scanStufe === '2';
+export const SCAN_BAEUME_AN = gebackeneKronen && (scanStufe === '1' || SCAN_BUESCHEL_AN);
 export const ECHT = an('echt') || MALEREI || HOF_AN || AFRAME_AN;
 /** Einzelschalter: `?x=1` schaltet ein, `?x=0` nimmt ihn aus `?echt=1` heraus. */
 const teil = (name: string) => (suche.get(name) === '0' ? false : ECHT || an(name));
+const weltbild = (name: string) => weltteil(name) || teil(name);
 /** Foto-Blattkarten auf den Kronen der Blender-Szenen (`laubkarten.ts`). */
 export const LAUBKARTEN_AN = teil('laubkarten');
 /**
  * Bachufer grün statt Schlamm: Bäche werden mit einer ganzen Rasterzelle (~10 m bei 384) als Biom
  * `wasser` gestempelt. Wo dort trocken ist, zählt die Zelle als Wiese — Farbe, Gras, Streu.
  */
-export const UFER_GRUEN = teil('ufer');
+export const UFER_GRUEN = weltbild('ufer');
 /**
  * Rinde und Stammfuss an den Waldstämmen der Blender-Szenen (D262): `WaldHolz` bekommt den
  * Rinden-Scan, den die Engine-Bäume seit D224 tragen, und jedes Holz der Szene die Verdeckung am
@@ -193,7 +219,7 @@ export const AO_RUHIG = teil('aoruhig');
  * Mip-Ketten mit Deckungserhalt für die Laub- und Nadelkarten (D273, `alphamips.ts`): dünne Blattränder
  * zerfallen beim Verkleinern sonst im Alpha-Test zu ausgefransten Flecken. `?mips=1` oder in `?echt=1`.
  */
-export const MIPS_ERHALT = teil('mips');
+export const MIPS_ERHALT = weltbild('mips');
 
 /**
  * Gras aus feinen Horsten (D272, `?gras=3`): echte Halmbreite (3–8 mm) und Dichte über Karten mit je ~44
@@ -205,25 +231,26 @@ export const MIPS_ERHALT = teil('mips');
  * Gegen weisse Säume und Krisseln (Flo 14.11.2026).
  */
 // D283: Teil von `?echt=1` (Flo 14.11.2026 „mach alles davon“); `?laub=0` nimmt es heraus, `?laub=2` schaltet es einzeln ein.
-export const LAUB_FEIN = suche.get('laub') === '2' || (ECHT && suche.get('laub') !== '0');
+export const LAUB_FEIN = suche.get('laub') === '2' || ((ECHT || WELTLOOK_AN) && suche.get('laub') !== '0');
 /**
  * D284 (`?haus=1` / `?echt=1`): Hausscans — Putz, Schalung, Dachziegel, Sockel aus Poly-Haven-Texturen (CC0) auf
  * den prozeduralen Häusern (`hausmaterial.ts`), Farbe bleibt die Palette, die Textur bringt Struktur und Relief.
  */
-export const HAUS_ECHT = teil('haus');
+export const HAUS_ECHT = weltbild('haus');
+export const HAUS_POM_AN = POM_AN && (teil('haus') || an('pom'));
 /** D285 (`?belag=1` / `?echt=1`): Wegbeläge aus Scans — Asphalt, Schotter, Erdpfad, Graspfad (`bandmaterial.ts`). */
-export const BELAG_ECHT = teil('belag');
+export const BELAG_ECHT = weltbild('belag');
 /**
  * D289 (`?bau=1` / `?echt=1`): Bauwelt (D287, `docs/design/BRACHLAND_Bauwelt_v1.md`) im Hausgenerator — Flachsatteldach
  * (~22° statt 40°), Giebelüberstand grösser als Traufüberstand, Einfirsthof (Wohnteil + Tenne unter einem First, Tennentor)
  * für grosse, längliche Grundrisse, Fensterkreuz und Vorhänge statt schwarzer Scheibe.
  */
-export const BAUWELT_AN = teil('bau');
+export const BAUWELT_AN = weltbild('bau');
 /**
  * D290 (`?lod2=1` / `?echt=1`): echte Silhouetten aus den amtlichen 3D-Gebäudemodellen (LoD2, LDBV, CC BY 4.0) —
  * Trauf- und Firsthöhe, Dachform, Firstrichtung je Gebäude (`public/world/oental-lod2.json`, `tools/lod2import.py`).
  */
-export const LOD2_AN = teil('lod2');
+export const LOD2_AN = weltbild('lod2');
 export const GRAS_FEIN = suche.get('gras') === '3';
 export const GRAS_VIEL = suche.get('gras') === '2' || GRAS_FEIN;
 export const GRAS_ECHT = teil('gras') || GRAS_VIEL;
@@ -232,20 +259,20 @@ export const GRAS_ECHT = teil('gras') || GRAS_VIEL;
  * dem Wasser) das dunkle Ufer statt Himmel. Ohne Szenenspiegelung reflektierte das Wasser gerade dort,
  * wo Fresnel am stärksten ist (flacher Blick), den hellen Himmel — es lag weiss im Wald.
  */
-export const BACH_ECHT = teil('bach');
+export const BACH_ECHT = weltbild('bach');
 /**
  * Gewässer wie echt (D280, `bandmaterial.ts`): Wasser hat einen eigenen, dunklen Körper (Streulicht statt
  * schwarzer Albedo), Tiefe nach Uferabstand bis 3 m statt 0,8 m (Teiche und Weiher decken in der Mitte
  * statt Wiese durchscheinen zu lassen), kräftigere Himmelsspiegelung mit Waldkante, und Wellen aus
  * mehrlagigem Rauschen statt zweier Sinuszüge (kein Streifenmuster). Teiche/Weiher ruhig, Bäche bewegter.
  */
-export const GEWAESSER_ECHT = teil('gewaesser');
+export const GEWAESSER_ECHT = weltbild('gewaesser');
 /**
  * Wellenbild nach einem Blender-Wasser-Aufbau (D293, Quelle: Node-Bild von Flo, 15.11.2026): zur Rauschhöhe von
  * D280 eine verzerrte Ringwelle (Wave/Rings/Sine, Distortion ~4,8) zu gleichen Teilen — gebogene, unregelmässige
  * Kämme statt Beulen — und eine feine Lage für das Glitzern. Wirkt nur mit `gewaesser`.
  */
-export const WELLEN_ECHT = teil('wellen') && GEWAESSER_ECHT;
+export const WELLEN_ECHT = weltbild('wellen') && GEWAESSER_ECHT;
 /** Stauweiher hinter dem Wehr, aus dem GLB abgeleitet (D268, `weiher.ts`). */
 export const WEIHER_AN = teil('weiher');
 /**
@@ -261,7 +288,7 @@ export const TAA_AN = teil('taa');
  * eines Bauwerks (`frei.haeuser`) als Wiese. Die Häuser sind dort seit D155 weg, ihre Bodenfarbe blieb —
  * am Stauwehr eine flache, betongraue Ebene im Wald, die wie ein zugefrorener See las.
  */
-export const FLUR_GRUEN = teil('flur');
+export const FLUR_GRUEN = weltbild('flur');
 /**
  * Weg B der Gegenüberstellung (D265): ein Himmelsfoto (HDRI, Poly Haven `alps_field`, CC0) als
  * Umgebungslicht für alle Standardmaterialien statt nur der gerechneten Hemisphäre. **Nicht** Teil

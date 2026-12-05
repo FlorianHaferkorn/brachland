@@ -2,6 +2,7 @@
  "bauwerke": [
   {
    "name": "felsmulde",
+   "weltStandard": true,
    "ursprung": {
     "x": -800,
     "z": 600

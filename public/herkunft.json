@@ -1,5 +1,12 @@
 [
  {
+  "datei": "material/biberstein-farbe.webp, material/biberstein-normal.webp",
+  "rolle": "Gestein der Biberklause, Farbe und geschätzte Normale",
+  "autor": "Edelmauswaldgeist, Bearbeitung BRACHLAND",
+  "lizenz": "CC0",
+  "quelle": "[Biberklause Brannenburg 2](https://commons.wikimedia.org/wiki/File:Biberklause_Brannenburg_2.jpg), Ortsfoto der Nagelfluh"
+ },
+ {
   "datei": "spuerfuchs.glb",
   "rolle": "Spürfuchs",
   "autor": "Quaternius",
@@ -253,7 +260,7 @@
  },
  {
   "datei": "oental-lod2.json",
-  "rolle": "Gebäudedachmaße aus CityGML, auf Trauf- und Firsthöhe, Dachform und Firstrichtung verdichtet und den OSM-Grundrissen zugeordnet. D331 ergänzt die aus Firstendpunkten berechnete Richtung für 508, 510 und 512 sowie die Dachkörpermaße für 512. D340 übernimmt die Dachflächen und Teilbauten für 410, 413, 444, 506, 507, 509, 511 und 513 aus Kachel 732_5290. Die Dachfarben stammen aus Dachpixeln der Orthophotos (D291). tools/lod2import.py erzeugt die Daten.",
+  "rolle": "Gebäudedachmaße aus CityGML, auf Trauf- und Firsthöhe, Dachform und Firstrichtung verdichtet und den OSM-Grundrissen zugeordnet. D331 ergänzt die aus Firstendpunkten berechnete Richtung für 508, 510 und 512 sowie die Dachkörpermaße für 512. D340 übernimmt die Dachflächen und Teilbauten für 410, 413, 444, 506, 507, 509, 511 und 513 aus Kachel 732_5290. D503 ergänzt die vier Dachpolygone, Wandabschlüsse und den Grundriss für Gebäude 70 aus derselben Kachel. Die Dachfarben stammen aus Dachpixeln der Orthophotos (D291). tools/lod2import.py erzeugt die Daten.",
   "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
   "lizenz": "CC BY 4.0",
   "quelle": "3D-Gebäudemodelle LoD2 (OpenData), Kacheln 728–732 / 5288–5292 (UTM 32), abgerufen 15.11.2026, für D331 Kachel 732_5290 am 19.11.2026. Digitale Orthophotos DOP20 (WMS by_dop20c, OpenData), 121 Kacheln à 256 m, abgerufen 15.11.2026"
@@ -287,6 +294,20 @@
   "quelle": "[DGM1 OpenData](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1)"
  },
  {
+  "datei": "fahlmoos-torfhuetten-lod2.json",
+  "rolle": "D537. Zwei LoD2-Gebäude der Moorstation. Grundrisse und Dachflächen nach WGS84 umgerechnet, Höhen relativ zum jeweiligen Gebäudesockel. Zuordnung über die OSM-Hütten im Spielbestand.",
+  "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
+  "lizenz": "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · bearbeitet",
+  "quelle": "[LoD2-Kachel 728_5296](https://download1.bayernwolke.de/a/lod2/citygml/728_5296.gml), abgerufen 02.12.2026"
+ },
+ {
+  "datei": "fahlmoos-lod2.json",
+  "rolle": "D538. LoD2-Dachmaße und -formen von 514 Gebäuden in Reihenfolge der OSM-Grundrisse. UTM 32 in WGS84 umgerechnet. Erzeugt mit python3 tools/lod2import.py --region fahlmoos --ohne-dop.",
+  "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
+  "lizenz": "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · bearbeitet",
+  "quelle": "[LoD2 OpenData](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2), Kacheln 726/728/730 × 5294/5296/5298, abgerufen 02.12.2026"
+ },
+ {
   "datei": "bauten/milbinger-kleinwagen.glb",
   "rolle": "Verlassener Kompaktwagen",
   "autor": "tevy",
@@ -313,5 +334,47 @@
   "autor": "BRACHLAND",
   "lizenz": "Eigene Gestaltung",
   "quelle": "Eigene Blender-Szene aus tools/stilframes.py (Runde 4), aufbereitet mit tools/bergrueckenexport.py."
+ },
+ {
+  "datei": "props/totholz_bruchstamm.glb",
+  "rolle": "Liegender Bruchstamm in Originalgröße, 760 Dreiecke",
+  "autor": "Jenelle van Heerden und Rico Cilliers",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit tools/phprops.ts."
+ },
+ {
+  "datei": "material/bruchstamm-farbe.webp",
+  "rolle": "Bruchstamm, Farbkarte",
+  "autor": "Jenelle van Heerden und Rico Cilliers",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit tools/phprops.ts."
+ },
+ {
+  "datei": "material/bruchstamm-normal.webp",
+  "rolle": "Bruchstamm, Normalenkarte",
+  "autor": "Jenelle van Heerden und Rico Cilliers",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit tools/phprops.ts."
+ },
+ {
+  "datei": "props/totholz_moderstamm.glb",
+  "rolle": "Liegender Moderstamm in Originalgröße, 758 Dreiecke",
+  "autor": "Rob Tuytel",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), Spielaufbereitung mit tools/phprops.ts."
+ },
+ {
+  "datei": "material/moderholz-farbe.webp",
+  "rolle": "Moderstamm, Farbkarte",
+  "autor": "Rob Tuytel",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), Spielaufbereitung mit tools/phprops.ts."
+ },
+ {
+  "datei": "material/moderholz-normal.webp",
+  "rolle": "Moderstamm, Normalenkarte",
+  "autor": "Rob Tuytel",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), Spielaufbereitung mit tools/phprops.ts."
  }
 ]
