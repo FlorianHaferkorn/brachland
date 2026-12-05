@@ -1024,6 +1024,9 @@ Kampftor (`tests/kampfbot.test.ts`, 60 Kämpfe je Zeile) bleibt grün.
 | 6 | **Nachdrehen nach Trägheit** | Physik: Drehrate ∝ 1 / Schlagzeit → Axt 0,9× Klinge; heute 0,5× (3 gegen 6 rad/s). Vorschlag: nichts senken; Messer 4 rad/s (zweihändig, weiter Bogen) | mit 4 messen |
 | 7 | **Trefferstopp für Gegnertreffer** nach ihrem Schaden statt fest 60 ms | linear wie der eigene, mit `schaden / 3` als Ersatzimpuls (Keiler-Ramme 30 → 10 N·s → 65 ms) | nur Kampfdauer, keine Siegquote |
 
+**D570 (05.12.2026):** Nr. 1, 2, 3 und 5 als Schalter gebaut und gemessen (`content/kampfgewicht.json`, Vorgabe aus) —
+Ergebnis und Empfehlung in `BRACHLAND_Waffenbewegungen_v1.md` §11, Frage A-60.
+
 Alle sieben ändern geprüfte Werte oder Regeln und brauchen die Messung **nach** D407 (Kampf-Nachmessung), weil D407
 den Bot und die Baukasten-Messung gerade nachzieht.
 

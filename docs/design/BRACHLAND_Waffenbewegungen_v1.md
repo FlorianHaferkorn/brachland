@@ -1,11 +1,14 @@
 ---
-last-reviewed: 2026-11-23
+last-reviewed: 2026-12-05
 shelf-life-days: 180
 ---
-<!-- BRACHLAND — Waffenbewegungen aus freien Quellen (D428, D430, D452, D456). Stand 23.11.2026. -->
+<!-- BRACHLAND — Waffenbewegungen aus freien Quellen (D428, D430, D452, D456, D570). Stand 05.12.2026. -->
 
 # BRACHLAND — Waffenbewegungen aus freien Quellen v1 (D428)
 
+> **D570 (05.12.2026):** Gewicht im Kampfregelwerk als vier Datenschalter (Abbruchpunkt + Rolle nach Bremszeit, Ausdauer
+> nach Masse, Finte, Hyperrüstung), mit dem Kampfbot gemessen, Vorgabe aus — §11; Frage an Flo: **A-60**.
+>
 > **D456 (23.11.2026):** Alle Waffenclips der Spielfigur neu gebaut (jedes Bild gerechnet: Bögen, Überlappung, stehende Füsse,
 > Blick, eine Hut je Waffe mit dem linken Fuss vor), Klinge mit eigenen Hieben statt der UAL2-Drehungen, Saufeder nach Meyer,
 > Hirschfänger mit eigenen Clips, vier Körperclips, Marken für Ketten — §9; Widersprüche 5, 6, 7 aus §5 behoben. Fragen: **A-51**.
@@ -1413,3 +1416,135 @@ im Stand (auf der Stelle) stört.
 
 Prüfbilder (SwiftShader 640×360, Formprüfung, keine Look-Abnahme; gleiche Kamera, „vorher“ derselbe Build mit
 `?figurfein=0`): `.cache/bilder/D461/rennen_vorher_nachher.png` (Rennen 8,5 m/s, je drei Bilder), `.cache/bilder/D461/sprung_vorher_nachher.png` (Sprung aus Rennen und Stand: Abdruck und Flughaltung statt Gang/Stand in der Luft), `.cache/bilder/D461/wenden_vorher_nachher.png` (Q gehalten im Stand: Füsse bleiben stehen und treten um, drei Wenden in der Folge). Die Bilder sind nicht bildgenau synchron (rund 1 Bild/s, Phase des Schritts zufällig).
+
+## 11. D570: Gewicht im Kampfregelwerk gemessen (A-40 Nr. 3 und 4, D423)
+
+Flo 22.11.2026 (D423): erst messen, dann verdrahten — (a) Abbruchpunkt je Waffe, (b) Ausdauer nach Masse, (c) keine Finte
+mit schweren Waffen, (d) Hyperrüstung beim schweren Messerhieb; (3) die alten Clips bekommen ihren Abbruchpunkt mit dieser
+Messung. Gebaut als **vier Datenschalter, Vorgabe aus** (`content/kampfgewicht.json`, Schema `Kampfgewicht`); kein Wert in
+`content/waffen/` geändert, Fingerabdruck (`tests/kampfprotokoll.test.ts`) unverändert. Frage an Flo: Ledger **A-60**.
+
+### 11.1 Bestand vor D570 (Datei:Zeile, Stand `993cfda`)
+
+| Punkt | Was die Regel kannte | Was fehlte |
+|---|---|---|
+| (a) Abbruchpunkt | `KOMBO_AB = 0.35` für jede Waffe (`src/kampf/echtzeit.ts:314`), gelesen in `verarbeitePuffer` (`:649`), `kannBlocken` (`:684`), Pufferuhr (`:918`), `kannReinigen` (`:1306`), `markengriff.ts:81`; die Figur steht dort in der Kettenpose (`src/figur/kette.ts:85`, `RegionsSzene.tsx:5418`) | je Waffe; **die Rolle aus der Erholung war nie gebunden** (`kannRollen` `:665–666`: Erholung jederzeit, auch im ersten Teilschritt nach dem Axthieb) |
+| (b) Ausdauer | Kosten je Schlag aus `content/waffen/*.json`, abgezogen in `beginneSchlag` (`:615`); Axt 30/28/42/30 gegen Klinge 18/16/20/30/22 | Bezug zur Masse (Physik 0,7·E + 0,3·M: Axt 4,1-fach Klinge, gesetzt 1,67-fach) |
+| (c) Finte | keine — Rolle aus dem Vorlauf verboten (`:666`), für jede Waffe | Finte für leichte Waffen |
+| (d) Hyperrüstung | `standfest` gilt im ganzen Vorlauf und im Aktiven (`:869`), nur Axthieb, Querhieb, Spalthieb | Einsatz ab Anteil des Vorlaufs; **das Lange Messer hat keine Kampfwerte** (`WaffenArt` `:230`, Schema `id` `src/data/schema.ts:1778`) |
+| (3) Clips | Clipmarken `kette` je Hieb (`content/clipmarken.json`, D456): das Bild, auf dem die Figur steht, wenn die Regel den Abbruch erlaubt | nichts (die Marke ist schon der Abbruchpunkt im Bild, §11.5) |
+
+### 11.2 Die vier Regeln (Werte und Rechnung in `content/kampfgewicht.json`, je `real`/`warum`/`quelle`)
+
+Physik aus `src/kampf/gewicht.ts` (Massen und Trägheit aus Baukasten bzw. Modell D414/D421; Leistung und Bremsmoment nicht belegt):
+
+| Waffe | Masse kg | I um Hand kg·m² | L = I·ω N·m·s | Energie J | Bremszeit ms | 0,35·(L/L_Klinge)^¼ | gesetzt | Finte (I < 0,15) |
+|---|---|---|---|---|---|---|---|---|
+| Hirschfänger | 0,59 | 0,046 | 0,88 | 8,3 | 15 | 0,285 | 0,28 | ja (keine Kampfwerte) |
+| Klinge | 1,10 | 0,109 | 2,00 | 18,4 | 33 | 0,35 | 0,35 | ja |
+| Saufeder (Stoss) | 1,57 | 1,685 | Impuls 9,2 N·s | 26,8 | 23 | — (kein Drehimpuls) | 0,35 | nein |
+| Langes Messer | 1,39 | 0,231 | 4,46 | 43,1 | 37 | 0,428 | 0,43 | nein |
+| Axt | 2,10 | 0,684 | 11,26 | 92,6 | 94 | 0,539 | 0,53 (D423) | nein |
+
+- **(a) `abbruch`:** Kette, Block und Marke erst ab `je` der Erholung; **die Rolle erst nach der Bremszeit × Wucht des Schlags**
+  (Axthieb 94 ms, Spalthieb 144 ms, Klinge 29–59 ms). Die Rolle ist Physik (der Arm muss die Waffe abfangen, bevor der Körper
+  mit ihr rollt); der spätere Kettenpunkt ist **Setzung** (D420: die reine Bremszeit liegt bei jeder Waffe unter 35 %) —
+  Abweichung zugunsten des Spiels, benannt.
+- **(b) `ausdauer`:** Axthieb 30 → 36, Spalthieb 42 → 48 (D423), Querhieb 28 → 34, Laufhieb 30 → 36. Axthieb dann 2,0-fach Klinge
+  statt 4,1-fach der Physik — die volle Physik (74 Ausdauer je Hieb) wäre unspielbar; benannt. Saufeder nicht berührt.
+- **(c) `finte`:** Rolle aus dem Vorlauf bis 50 % für Waffen unter 0,15 kg·m² (Klinge, Hirschfänger); keine Rückgabe der Ausdauer,
+  kein Block. Grenze und Anteil sind Setzungen (D420 §28 Nr. 2).
+- **(d) `ruestung`:** Der „Schwere Messerhieb“ ist standfest ab dem Scheitel (Anteil 1 des Vorlaufs = nur im Aktiven); die Axt
+  bleibt im ganzen Vorlauf standfest. Gemessen mit der **Messwaffe Langes Messer** (`messwaffen.kriegsmesser`): Fenster aus den
+  Clips (Baukasten §28 Nr. 4), Schaden und Kosten zwischen Klinge und Axt nach Energie, Haltung nach Impuls — Messannahme, kein
+  Vorschlag für Messer-Kampfwerte.
+
+Technik: `waffenwerk` (`echtzeit.ts`) setzt `abbruchAb`, `rolleAb`, `finteBis`, `standfestAb` und Kosten auf **Kopien** der
+Schläge, sobald ein Schalter an ist; alle aus gibt die Objekte aus `WAFFEN` zurück. Gegner bleiben unberührt.
+
+### 11.3 Messung (Bot D407, wie D452)
+
+`npx tsx tools/waffenmessung.ts 1000 <waffe> <schalter>` — je Waffe 90 Zellen × **1.000 Kämpfe** (elf Tieraufstellungen ×
+töten/immer reinigen × drei Profile; Wegelagerer, Speermann, Axtmann, Wegelagerer+Wolf × bis zum Tod/Aufgabe × drei Profile),
+Saat 5000…, 15 Läufe = 1,35 Mio. Kämpfe. Rohdaten `.cache/d570/<waffe>_<schalter>.json`. Mittel über die Zellen, Zeit nur
+Siege; „Zellen“ = verschoben um ≥ 3 Punkte Siege oder ≥ 5 % Zeit. Abweichungen in Punkten bzw. Prozent gegen „aus“.
+
+| Waffe | Schalter | Siege Tiere | Siege Menschen | Zeit Tiere | Zeit Menschen | erlitten | gereinigt | Zellen |
+|---|---|---|---|---|---|---|---|---|
+| Klinge | aus | 83,6 % | 86,1 % | 21,9 s | 18,0 s | 43,2 | 71,6 % | — |
+| Klinge | abbruch (nur Rolle 29–59 ms) | ±0,0 | ±0,0 | ±0 % | ±0 % | ±0,0 | ±0,0 | 0/90 |
+| Klinge | finte | ±0,0 | ±0,0 | +0,0 % | +0,1 % | ±0,0 | ±0,0 | 0/90 |
+| Axt | aus | 85,7 % | 92,4 % | 18,7 s | 9,7 s | 27,9 | 56,2 % | — |
+| Axt | abbruch nur Kette (0,53) | +0,4 | ±0,0 | −0,8 % | +0,3 % | −0,8 | +0,1 | 7/90 |
+| Axt | abbruch (Kette + Rolle 94 ms) | +0,3 | −0,2 | −0,8 % | +1,3 % | ±0,0 | ±0,0 | 22/90 |
+| Axt | ausdauer (+6) | **−1,7** | **−2,1** | **+9,8 %** | **+21,9 %** | **+5,6** | −1,3 | **67/90** |
+| Axt | alle | −1,2 | −2,8 | +7,7 % | +19,6 % | +6,4 | −0,8 | 66/90 |
+| Saufeder | aus | 78,7 % | 66,4 % | 25,2 s | 24,0 s | 52,5 | 71,2 % | — |
+| Saufeder | abbruch (nur Rolle 21–57 ms) | ±0,0 | ±0,0 | ±0 % | ±0 % | ±0,0 | ±0,0 | 0/90 |
+| Messer (Messannahme) | aus | 81,0 % | 76,8 % | 22,5 s | 21,6 s | 47,1 | 62,3 % | — |
+| Messer | abbruch (0,43 + Rolle) | −0,1 | −0,7 | +0,2 % | +1,8 % | +0,3 | −0,2 | 8/90 |
+| Messer | ruestung | ±0,0 | ±0,0 | ±0 % | ±0 % | ±0,0 | ±0,0 | 0/90 |
+| Messer | alle | −0,1 | −0,7 | +0,2 % | +1,8 % | +0,3 | −0,2 | 8/90 |
+
+Müde (Grenze aus Baukasten §28 Nr. 3: Siege müde ≥ 80 %): Axt aus 79,4 % Tiere / 78,1 % Menschen, 11 von 30 Zellen unter 80 % —
+mit `ausdauer` **74,6 % / 72,2 %, 15 von 30**; Klinge zum Vergleich 70,3 / 65,4 %, Messer 64,6 / 59,3 %. Grösste Einbussen:
+zwei Wölfe töten müde 82 → 65 %, drei Wölfe 46 → 29 %, Wolf+Fuchs+Fuchs 85 → 71 %, Grathorn reinigen 93 → 80 %,
+Wegelagerer+Wolf 65 → 52 %. Grösste Verschiebung durch `abbruch` (Axt): Wolf+Fuchs+Fuchs reinigen parierend 12 → 33 % (Bot-
+Eigenheit mit dem späteren Blockpunkt vermutet, nicht untersucht), zwei Wölfe reinigen parierend 73 → 66 %; gegen den Speermann
+verliert das Messer mit `abbruch` 1–6 Punkte.
+
+**Befund (c), (d): Der Bot D407 löst Finte und Rüstung nie aus** — er schlägt nur in ein offenes Fenster (Erholung, Betäubung),
+steht also nie im eigenen Vorlauf, wenn ein Angriff kommt, und den schweren Hieb setzt er nur auf Betäubte. Gegenprobe mit einem
+**gierigen Bot** (`BotOptionen.gierig`: schlägt, sobald einer in Reichweite steht und die Ausdauer für Schlag und Rolle reicht;
+300 Kämpfe je Zelle, `.cache/d570/gierig/`):
+
+| Waffe | Schalter (gierig) | Siege Tiere | Siege Menschen | Zeit Tiere | Zeit Menschen | erlitten | gereinigt | Zellen |
+|---|---|---|---|---|---|---|---|---|
+| Klinge | aus 91,6 / 87,6 % → finte | −1,2 | +0,5 | +9,5 % | +10,1 % | +0,4 | +2,1 | 47/90 |
+| Axt | aus 90,9 / 90,8 % → abbruch | +0,8 | +0,1 | −4,2 % | −3,9 % | −0,6 | −0,3 | 40/90 |
+| Messer | aus 79,2 / 84,4 % → ruestung | ±0,0 | ±0,0 | ±0 % | ±0 % | ±0,0 | ±0,0 | 0/90 |
+
+Die Finte kostet den gierigen Bot Zeit: Er bricht jeden Hieb ab, sobald er rollen will, und trifft seltener (müde gegen zwei Wölfe
+reinigen 65 → 45 %). Die Rüstung bleibt auch gierig ohne Wirkung — der schwere Hieb kommt dort nie in einen Angriff. **(d) ist mit
+dem Bot nicht messbar**; dafür bräuchte er einen schweren Hieb in den Ansatz des Gegners (nicht gebaut).
+
+### 11.4 Empfehlung
+
+| Punkt | Empfehlung | Begründung |
+|---|---|---|
+| (a) Abbruchpunkt + Rolle nach Bremszeit | **übernehmen** | Balance hält (Mittel ±0,4 Punkte, ±1,3 % Zeit, gierig nicht schlechter); die Rolle nach der Bremszeit ist Physik (D398), heute rollt man im ersten Teilschritt nach dem Axthieb. Ob „schwer bindet“ sich anfühlt, zeigt nur der M1 (Nachschwung der Axt läuft 0,52–0,94-fach statt 0,79–1,42-fach, §11.5). |
+| (b) Ausdauer +6 je Axtschlag | **anpassen**: erst nur Spalthieb 42 → 48 (ein Messlauf), Axthieb/Querhieb/Laufhieb bleiben — oder ganz übernehmen, wenn die Axt für Müde bewusst teurer sein soll | Die Axt bleibt mit +6 vorn (müde 75/72 % gegen Klinge 70/65 %), aber 67 von 90 Zellen verschieben sich, gegen Menschen +22 % Zeit, müde im Rudel bis −17 Punkte — mehr als „Gewicht spüren“. „Nur Spalthieb“ ist **nicht gemessen**. |
+| (c) Finte nur leichte Waffen | **verwerfen** (vorerst) | Mit dem Bot D407 ohne Wirkung (0/90), gierig ein Nachteil (+10 % Zeit) — sie nützt nur dem, der sie bewusst als Täuschung setzt, und kein Gegner liest Ansätze (D174 liest Treffer). A-40 riet schon davon ab. Der Schalter bleibt für einen M1-Versuch. |
+| (d) Hyperrüstung schwerer Messerhieb ab Scheitel | **übernehmen, sobald das Messer Kampfwerte bekommt** | Bot-neutral (0/90, auch gierig): ändert keine Balance, nur was eine Spielerin erlebt, die den schweren Hieb in einen Angriff setzt. Regel und Feld liegen bereit; prüfbar nur am M1 mit `?messwaffe=kriegsmesser`. |
+
+### 11.5 Abbruchpunkte der Clips (3)
+
+Die Clips tragen ihren Abbruchpunkt schon: die Marke `kette` (D456) ist das Bild, auf dem die Figur steht, wenn die Regel abbrechen
+lässt (`figur/kette.ts` legt den Abbruchpunkt der Regel genau auf die Kettenpose). **Neue Marken braucht es nicht**, sie gehören
+nicht zur Regel; mit `abbruch` reicht die Figur den Abbruchpunkt der Waffe weiter (`KampfFigur.komboAb`, `abbruchAnteil`), und der
+Weg Durchzug → Kettenpose läuft langsamer:
+
+| Clip (Schlag) | Durchzug → Kette (Bild) | Erholung | Kettenpose erreicht aus → an | Abspielrate Durchzug→Kette aus → an |
+|---|---|---|---|---|
+| `Klinge_Hieb_A` / `_B` / `Klinge_Stich` / `Klinge_Schwer` / `Klinge_Lauf` | 9→12 / 9→12 / 13→16 / 18→22 / 11→15 | 0,32–0,50 s | unverändert (0,35) | 1,12 / 1,05 / 0,79 / 0,95 / 0,95 |
+| `Axt_Hieb` (Axthieb) | 16 → 21 | 0,55 s | 192 → 292 ms | 1,08 → 0,71 |
+| `Axt_Quer` (Querhieb) | 15 → 20 | 0,42 s | 147 → 223 ms | 1,42 → 0,94 |
+| `Axt_Schwer` (Spalthieb) | 25 → 31 | 0,70 s | 245 → 371 ms | 1,02 → 0,67 |
+| `Axt_Lauf` (Laufhieb) | 11 → 15 | 0,60 s | 210 → 318 ms | 0,79 → 0,52 |
+| `Speer_Stoss` / `Speer_Weit` / `Speer_Lauf` | 13→16 / 18→22 / 11→15 | 0,45–0,55 s | unverändert (0,35) | 0,79 / 0,87 / 0,95 |
+| `Messer_Quer_A` / `_B` / `Messer_Schwer` / `Messer_Lauf` | 13→17 / 12→16 / 17→21 / 11→15 | 0,45–0,60 s | 168→206 / 158→194 / 210→258 / 192→237 ms | 0,99→0,81 / 1,06→0,86 / 0,79→0,65 / 0,87→0,70 |
+
+Am M1 zu sehen: ob der Axt-Nachschwung mit 0,5–0,7-facher Rate wie Gewicht wirkt oder wie Zeitlupe (`Axt_Lauf` am stärksten).
+
+### 11.6 Unklar und ungeprüft (D570)
+
+- Nichts am M1 gespielt, nichts gesehen; die Rate des Nachschwungs ist nur gerechnet. Kein Bildpaar (keine sichtbare Änderung bei
+  Vorgabe).
+- (d) mit dem Bot nicht messbar; die Werte des Messers sind eine Messannahme (Schaden/Kosten interpoliert, Bögen und Schritt
+  gesetzt), keine Kampfwerte.
+- Die Saufeder ist nach Masse zu billig (Physik 1,45-fach Klinge, Regel 0,89-fach) — von D423 nicht genannt, nicht gemessen.
+- Axt `abbruch` macht den Bot in einzelnen Rudelzellen besser (Wolf+Fuchs+Fuchs parierend +21 Punkte; gierig im Mittel +0,8) —
+  Ursache nicht untersucht.
+- (b) „nur Spalthieb“ nicht gemessen. Bremsmoment 60 N·m (Rolle nach Bremszeit) nicht belegt.
+- `?messwaffe=` zeigt Modell und Ton der Klinge, nur Regel und Clips sind die des Messers; ein Waffenwechsel im Übungsplatz wirft
+  die Messwaffe ab.

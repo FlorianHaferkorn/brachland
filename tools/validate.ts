@@ -5,7 +5,7 @@ import { pruefeLinien } from '../src/spiel/figurenlinien.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Figurenlinie, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Figurenlinie, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Kampfgewicht,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -256,6 +256,34 @@ console.log('\nGewicht (D420, nur Darstellung):');
     if (fehlt.length) { for (const f of fehlt) console.log(`  ✗ gewicht.json: ${f}`); fehler += fehlt.length; }
     else {
       console.log(`  ✓ gewicht.json: ${Object.keys(g.waffen).length} Waffen, ${Object.keys(g.ziele.je).length} Ziele, Trefferstopp ${g.trefferstopp.min * 1000}–${g.trefferstopp.max * 1000} ms`);
+      ok++;
+    }
+  }
+}
+
+console.log('\nKampfgewicht (D570, Schalter der Gewichtsregeln):');
+{
+  // Schema; jede Waffe des Abbruchpunkts und der Finte hat Masse in gewicht.json; jeder benannte Schlag steht in
+  // content/waffen/ oder in einer Messwaffe; jeder Clip einer Messwaffe steht in den Clipmarken.
+  const r = Kampfgewicht.safeParse(JSON.parse(readFileSync('content/kampfgewicht.json', 'utf8')));
+  if (!r.success) {
+    console.log(`  ✗ kampfgewicht.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++;
+  } else {
+    const k = r.data, fehlt: string[] = [];
+    const massen = Object.keys(JSON.parse(readFileSync('content/gewicht.json', 'utf8')).waffen as Record<string, unknown>);
+    for (const id of [...Object.keys(k.abbruch.je), ...k.finte.waffen]) if (!massen.includes(id)) fehlt.push(`'${id}' hat keine Masse in gewicht.json`);
+    const schlaege = (w: { leicht: { name: string; clip: string }[]; schwer: { name: string; clip: string }; lauf: { name: string; clip: string } }) => [...w.leicht, w.schwer, w.lauf];
+    const namen = new Set([
+      ...['klinge', 'axt', 'speer'].flatMap(a => schlaege(JSON.parse(readFileSync(`content/waffen/${a}.json`, 'utf8'))).map(s => s.name)),
+      ...Object.values(k.messwaffen).flatMap(w => schlaege(w).map(s => s.name)),
+    ]);
+    for (const n of [...Object.keys(k.ausdauer.je), ...Object.keys(k.ruestung.je)]) if (!namen.has(n)) fehlt.push(`Schlag '${n}' gibt es nicht`);
+    const marken = JSON.parse(readFileSync('content/clipmarken.json', 'utf8')).clips as Record<string, unknown>;
+    for (const w of Object.values(k.messwaffen)) for (const s of schlaege(w)) if (!(s.clip in marken)) fehlt.push(`Clip '${s.clip}' fehlt in clipmarken.json`);
+    if (fehlt.length) { for (const f of fehlt) console.log(`  ✗ kampfgewicht.json: ${f}`); fehler += fehlt.length; }
+    else {
+      const an = Object.entries(k.an).filter(([, v]) => v).map(([n]) => n);
+      console.log(`  ✓ kampfgewicht.json: vier Regeln (an: ${an.join(', ') || 'keine'}), ${Object.keys(k.messwaffen).length} Messwaffe`);
       ok++;
     }
   }

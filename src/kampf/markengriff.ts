@@ -16,7 +16,7 @@
  * Renderfrei (kein three.js, kein React, kein DOM): `tests/markengriff.test.ts`.
  */
 import {
-  KOMBO_AB, istBefallen, kannReinigen, loeseReinigen, puffere, randAbstand, reinigungsLadung, setzeReinigenAn,
+  abbruchAnteil, istBefallen, kannReinigen, loeseReinigen, puffere, randAbstand, reinigungsLadung, setzeReinigenAn,
   type Kampfwelt, type Kaempfer,
 } from './echtzeit.js';
 
@@ -78,7 +78,7 @@ export function warumNicht(w: Kampfwelt, z: Kaempfer | undefined): Exclude<Griff
   if (m.ladung < reinigungsLadung(m.werte, z) - 1e-9) return 'leer';
   if (z.leben > m.werte.schwelle * z.werte.lebenMax + 1e-9) return 'nicht-wund';
   if (randAbstand(s, z) > m.werte.reichweite) return 'zu-weit';
-  const abbrechbar = s.phase === 'erholung' && s.zeit >= s.schlag.erholung * KOMBO_AB;
+  const abbrechbar = s.phase === 'erholung' && s.zeit >= s.schlag.erholung * abbruchAnteil(s.schlag); // D570
   if (s.phase !== 'bereit' && !abbrechbar) return 'beschaeftigt';
   return 'kein-fenster';
 }
