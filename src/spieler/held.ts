@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { saumRadius } from './kleiderfall.js';
 import { useSyncExternalStore } from 'react';
+import BEWOHNER_REGISTER from '../../public/figuren/bewohner/register.json';
 
 export type Geschlecht = 'm' | 'w' | 'n';
 export type Koerper = 'm' | 'w';
@@ -64,6 +65,31 @@ export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Reco
     // D177: die Jackenfarbe aus dem Inhalt tönt die Kleidung — jeder Bewohner bleibt erkennbar.
     kleidfarbe: farben?.oberteil,
   };
+}
+
+/**
+ * Bewohner auf dem Niveau des Zielbilds (D577): eine eigene Datei je Figur (`tools/bewohnerbau.py`), gebunden an das
+ * Spielskelett — dieselben Clips (`HELD_CLIPS`), dieselbe Fußsetzung. Ein: `"an": true` im Register oder
+ * `?bewohner=neu`; `?bewohner=alt` zeigt weiter die ältesten Figuren. Figuren ohne eigene Datei bleiben leichte Gestalten.
+ */
+const BEWOHNER_SCHALTER = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('bewohner');
+const BEWOHNER_NEU = BEWOHNER_SCHALTER === 'neu' || (BEWOHNER_REGISTER.an && BEWOHNER_SCHALTER !== 'alt');
+export function bewohnerDatei(figur: string): string | null {
+  return BEWOHNER_NEU && figur in BEWOHNER_REGISTER.figuren ? `/figuren/bewohner/${figur}.glb` : null;
+}
+/** Ab dieser Entfernung (m) zeigt eine Bewohnerdatei ihr LOD1 (Register `lod1_ab`). */
+export const BEWOHNER_LOD1_AB: number = BEWOHNER_REGISTER.lod1_ab;
+/**
+ * LOD einer Bewohnerdatei wählen: Netze mit `userData.lod === 1` (aus `extras`, `tools/bewohnerpack.ts`) nur ab
+ * `BEWOHNER_LOD1_AB`, alle anderen nur davor. Gibt die Stufe zurück; schaltet nur beim Wechsel.
+ */
+export function stelleBewohnerLod(obj: THREE.Object3D, abstand: number, bisher: number): number {
+  const stufe = abstand > BEWOHNER_LOD1_AB ? 1 : 0;
+  if (stufe === bisher) return stufe;
+  obj.traverse(o => {
+    if ((o as THREE.Mesh).isMesh) o.visible = ((o.userData.lod ?? 0) === 1) === (stufe === 1);
+  });
+  return stufe;
 }
 
 export const STANDARD_HELD: HeldWahl = {

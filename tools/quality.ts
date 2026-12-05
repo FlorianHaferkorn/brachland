@@ -265,6 +265,7 @@ if (existsSync('public/creatures')) {
     const figuren = [
       ...(existsSync('public/figuren') ? readdirSync('public/figuren') : []),
       ...(existsSync('public/figuren/kampf') ? readdirSync('public/figuren/kampf') : []),
+      ...(existsSync('public/figuren/bewohner') ? readdirSync('public/figuren/bewohner') : []),
       ...(existsSync('public/creatures/kampf') ? readdirSync('public/creatures/kampf').map(f => `kampf/${f}`) : []),
     ];
     const tot = genannt.filter(n => !dateien.includes(n) && !figuren.includes(n));
@@ -418,6 +419,25 @@ if (existsSync('public/figuren/held')) {
     const grenze = f === 'held-clips.glb' ? 1400 : f.includes('-leicht') ? 650 : 1300;
     if (kb > grenze) stop('Held', `${f}: ${kb.toFixed(0)} KB über Budget ${grenze} KB`);
     console.log(`  · [Held] ${f}: ${kb.toFixed(0)} KB`);
+  }
+}
+
+/**
+ * Bewohner auf Zielbild-Niveau (D577, `tools/bewohnerbau.py`): eine Datei je Figur am Spielskelett, gelistet in
+ * `public/figuren/bewohner/register.json` mit Budget (Grösse, Dreiecke je LOD). Jede Datei braucht Herkunft und
+ * einen Registereintrag; die Skelettgleichheit prüft `tests/bewohnerfigur.test.ts`.
+ */
+if (existsSync('public/figuren/bewohner')) {
+  const herkunft = readFileSync('assets/HERKUNFT.md', 'utf8');
+  const reg = JSON.parse(readFileSync('public/figuren/bewohner/register.json', 'utf8')) as
+    { budget: { kb: number; lod0: number; lod1: number }; figuren: Record<string, { lod0: number; lod1: number }> };
+  for (const f of readdirSync('public/figuren/bewohner').filter(f => f.endsWith('.glb'))) {
+    const kb = statSync(join('public/figuren/bewohner', f)).size / 1024, e = reg.figuren[f.replace('.glb', '')];
+    if (!herkunft.includes(`bewohner/${f}`)) stop('Bewohner', `${f} ohne Herkunftsangabe`);
+    if (!e) { stop('Bewohner', `${f} fehlt in register.json`); continue; }
+    if (kb > reg.budget.kb) stop('Bewohner', `${f}: ${kb.toFixed(0)} KB über Budget ${reg.budget.kb} KB`);
+    if (e.lod0 > reg.budget.lod0 || e.lod1 > reg.budget.lod1) stop('Bewohner', `${f}: ${e.lod0}/${e.lod1} Dreiecke über Budget ${reg.budget.lod0}/${reg.budget.lod1}`);
+    console.log(`  · [Bewohner] ${f}: ${kb.toFixed(0)} KB, LOD0 ${e.lod0} △, LOD1 ${e.lod1} △`);
   }
 }
 

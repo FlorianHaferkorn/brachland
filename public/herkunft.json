@@ -280,6 +280,13 @@
   "quelle": "Teile aus poly.pizza qJ2gsTUBHL (Rumpf, Beine, Füße) und ZwF0K7WBmu (Kopf, „Adventurer“), Ultimate Modular Women"
  },
  {
+  "datei": "bewohner/wirt.glb",
+  "rolle": "Der Wirt, Zielbild-Niveau (D577, hinter ?bewohner=neu bzw. \"an\" in public/figuren/bewohner/register.json)",
+  "autor": "MakeHuman-Team (Grundnetz, Ziele, Rig-Gewichte, Hautkarte, Augen, Brauen, Wimpern über MPFB 2.0.18); Stoffscans Poly Haven: colormass, Rico Cilliers (rough_linen, caban, poly_wool_herringbone), Rob Tuytel (brown_leather); Skelett Quaternius (UE-Mannequin der Hauptfigur); Zusammenbau, Kleidung, Haar- und Bartkarten eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC0",
+  "quelle": "MakeHuman System Assets (static.makehumancommunity.org, CC0) und MPFB-Grundnetz (CC0; das Add-on selbst GPL-3, liegt nicht im Repo); polyhaven.com/a/rough_linen, /caban, /poly_wool_herringbone, /brown_leather; gebaut mit tools/bewohnerbau.py, gepackt mit tools/bewohnerpack.ts. Keine Person gescannt oder nachgebaut, kein Einar, kein MetaHuman"
+ },
+ {
   "datei": "oental-lod2.json",
   "rolle": "Gebäudedachmaße aus CityGML, auf Trauf- und Firsthöhe, Dachform und Firstrichtung verdichtet und den OSM-Grundrissen zugeordnet. D331 ergänzt die aus Firstendpunkten berechnete Richtung für 508, 510 und 512 sowie die Dachkörpermaße für 512. D340 übernimmt die Dachflächen und Teilbauten für 410, 413, 444, 506, 507, 509, 511 und 513 aus Kachel 732_5290. D503 ergänzt die vier Dachpolygone, Wandabschlüsse und den Grundriss für Gebäude 70 aus derselben Kachel. Die Dachfarben stammen aus Dachpixeln der Orthophotos (D291). tools/lod2import.py erzeugt die Daten.",
   "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",

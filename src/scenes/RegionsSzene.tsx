@@ -117,7 +117,7 @@ import type { Kampfbericht } from '../kampf/kampfende.js';
 import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429 } from '../kampf/waffenhand.js';
 import { kleideWaffen, toeneWaffenstahl, waffenmodellPfad } from '../kampf/waffenstoff.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
-import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeWahlAn, begrenzeBewohner, bewohnerWahl } from '../spieler/held.js';
+import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeWahlAn, begrenzeBewohner, bewohnerWahl, bewohnerDatei, stelleBewohnerLod } from '../spieler/held.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
 import { trittflaeche } from '../world/trittflaeche.js';
 import { setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
@@ -2481,11 +2481,15 @@ function Mensch({ figur, blick, gang = 0, farben, ziel, hoeheAn, marke, ausflug,
 }) {
   // D176: Bewohner als leichte Gestalten der neuen Figuren (`*-leicht.glb`), geklont — mehrere
   // Bewohner teilen eine Datei. `?bewohner=alt` zeigt die alten Figuren.
-  const hg = BEWOHNER_ALT ? null : bewohnerWahl(figur, blick, farben);
-  const g1 = useGLTF(hg ? `/figuren/held/${hg.koerper}-${hg.kleid}-leicht.glb` : `/figuren/${figur}.glb`);
-  const g2 = useGLTF(hg ? HELD_CLIPS : `/figuren/${figur}.glb`);
-  const scene = useMemo(() => (hg ? klonSkelett(g1.scene) : g1.scene), [g1.scene, !!hg]);
-  const animations = hg ? g2.animations : g1.animations;
+  // D577: Bewohner mit eigener Datei (Zielbild-Niveau, `bewohnerDatei`) — dasselbe Skelett, dieselben Clips.
+  const eigen = BEWOHNER_ALT ? null : bewohnerDatei(figur);
+  const hg = BEWOHNER_ALT || eigen ? null : bewohnerWahl(figur, blick, farben);
+  const skelett = !!(hg || eigen);
+  const g1 = useGLTF(eigen ?? (hg ? `/figuren/held/${hg.koerper}-${hg.kleid}-leicht.glb` : `/figuren/${figur}.glb`));
+  const g2 = useGLTF(skelett ? HELD_CLIPS : `/figuren/${figur}.glb`);
+  const scene = useMemo(() => (skelett ? klonSkelett(g1.scene) : g1.scene), [g1.scene, skelett]);
+  const animations = skelett ? g2.animations : g1.animations;
+  const lodStufe = useRef(-1);
   const { material, setzeRollen } = useMemo(() => baueWindMaterial({
     amplitude: 0, randFarbe: new THREE.Color(0), randStaerke: 0,
   }), []);
@@ -2498,6 +2502,16 @@ function Mensch({ figur, blick, gang = 0, farben, ziel, hoeheAn, marke, ausflug,
       const loeseGrenze = ORTS_BILDTAKT_AN ? begrenzeBewohner(scene) : undefined;
       return () => { loeseGrenze?.(); stoff.current?.loese(); stoff.current = null; };
     }
+    if (eigen) {
+      // Eigene Materialien aus der Datei (gebackene Karten); nur Schatten und Grenzen setzen. LOD wählt `useFrame`.
+      scene.traverse(o => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
+      });
+      lodStufe.current = stelleBewohnerLod(scene, 0, -1);
+      const loeseGrenze = ORTS_BILDTAKT_AN ? begrenzeBewohner(scene) : undefined;
+      return () => { loeseGrenze?.(); };
+    }
     scene.traverse(o => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.material = material; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
@@ -2507,8 +2521,8 @@ function Mensch({ figur, blick, gang = 0, farben, ziel, hoeheAn, marke, ausflug,
   const clips = useMemo(() => {
     const finde = (n: string) => animations.find(c => c.name === n) ?? animations[0];
     // Neue Figuren: Arme verschränkt statt Idle_Neutral, ein Nicken statt Winken (UAL2).
-    const idle = mixer.clipAction(finde('Idle')), ruhig = mixer.clipAction(finde(hg ? 'Idle_Ruhig' : 'Idle_Neutral'));
-    const wink = mixer.clipAction(finde(hg ? 'Gruss' : 'Wave')), walk = mixer.clipAction(finde('Walk'));
+    const idle = mixer.clipAction(finde('Idle')), ruhig = mixer.clipAction(finde(skelett ? 'Idle_Ruhig' : 'Idle_Neutral'));
+    const wink = mixer.clipAction(finde(skelett ? 'Gruss' : 'Wave')), walk = mixer.clipAction(finde('Walk'));
     wink.setLoop(THREE.LoopOnce, 1); wink.clampWhenFinished = false;
     walk.timeScale = MENSCH_WALK_RATE;
     return { idle, ruhig, wink, walk, aktiv: idle as THREE.AnimationAction };
@@ -2538,18 +2552,19 @@ function Mensch({ figur, blick, gang = 0, farben, ziel, hoeheAn, marke, ausflug,
   const ausflugRef = useRef({ t: 0 });
   // D217: Füsse auf den Boden auch für Bewohner — nur in der Nähe (Kosten je Figur und Bild).
   const fuss = useRef<FussZustand>(neuerFussZustand());
-  const sohle = useMemo(() => hg && baueSohlenkontakt(scene), [scene, !!hg]);
+  const sohle = useMemo(() => (skelett ? baueSohlenkontakt(scene) : null), [scene, skelett]);
   const fussBeine = useMemo(() => {
-    if (!hg) return null;
+    if (!skelett) return null;
     const h = (n: keyof typeof HELD_KNOCHEN) => scene.getObjectByName(HELD_KNOCHEN[n]) ?? null;
     return { ol: h('ol'), ul: h('ul'), fl: h('fl'), or: h('or'), ur: h('ur'), fr: h('fr') };
-  }, [scene, !!hg]);
+  }, [scene, skelett]);
   useFrame((_, dt) => {
     const g = gruppe.current, p = ziel.current?.position;
     const w = weg.current;
     if (g && p) {
       const wp = g.getWorldPosition(new THREE.Vector3());
       const d = Math.hypot(p.x - wp.x, p.z - wp.z);
+      if (eigen) lodStufe.current = stelleBewohnerLod(scene, d, lodStufe.current);
       if (d < WINK_AB && !gewinkt.current) {
         gewinkt.current = true; w.winkt = true;
         clips.wink.reset().play();
