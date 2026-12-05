@@ -1436,6 +1436,128 @@ export const Kampfton = z.object({
 export type Kampfton = z.infer<typeof Kampfton>;
 
 /**
+ * D579: Bodenwirkung — Schritte, Rolle, Landung und Abbremsen nach Untergrund. Welche Klasse an einer Stelle gilt
+ * (aus Biom, Weg, Wasser, Nässe, Hausgrundriss), wie stark ein Ereignis ist (Tempo, Masse, Fallhöhe nach D398),
+ * welcher Ton (`public/ton/boden/`, CC0) und welcher Effekt (Staub, Spritzer, Ring, Laub, Schneestaub, Abdruck).
+ * Gelesen von `src/spiel/untergrund.ts`, `src/spiel/bodenereignis.ts`, `src/ton/bodenton.ts` und
+ * `src/scenes/Bodenwirkung.tsx`; `npm run validate` prüft Dateien und Herkunft.
+ */
+export const UNTERGRUND_KLASSEN = ['gras', 'laub', 'erde', 'schlamm', 'kies', 'asphalt', 'holz', 'stein',
+  'wasser-flach', 'wasser-tief', 'schnee'] as const;
+export const BODEN_EREIGNISSE = ['schritt', 'rolle', 'landung', 'bremsen'] as const;
+export const BODEN_EFFEKTE = ['staub', 'spritzer', 'matsch', 'ring', 'laub', 'schneestaub'] as const;
+const Untergrundklasse = z.enum(UNTERGRUND_KLASSEN);
+const Farbe = z.string().regex(/^#[0-9a-f]{6}$/);
+const Tonband = z.object({
+  dateien: z.array(z.string().regex(/^[a-z0-9-]+\.ogg$/)).min(1),
+  pegel: z.number().min(0).max(1),
+  streuPegel: z.number().min(0).max(0.5),
+  streuHalbton: z.number().min(0).max(4),
+}).strict();
+const Partikelart = z.object({
+  /** Teilchen je Ereignis bei Stärke 1. */
+  anzahl: z.number().min(0).max(24),
+  /** Anfangsgrösse (m) und Wachstum (m/s). */
+  groesse: z.number().positive().max(2), wachsen: z.number().min(0).max(4),
+  /** Abflug: senkrecht und waagrecht (m/s bei Stärke 1). */
+  hoch: z.number().min(0).max(8), weit: z.number().min(0).max(8),
+  /** Anteil der Erdbeschleunigung (1 = freier Fall; Staub schwebt, < 0,2). */
+  schwere: z.number().min(0).max(1.5),
+  /** Luftwiderstand, Abklingrate der Geschwindigkeit in 1/s. */
+  bremse: z.number().min(0).max(20),
+  leben: z.number().positive().max(10),
+  deckkraft: z.number().min(0).max(1),
+  /** Farbe: `boden` = Stofffarbe der Klasse (`je.<klasse>.farbe`, aufgehellt um `hell`), sonst die feste Farbe. */
+  farbe: z.union([z.literal('boden'), Farbe]),
+  hell: z.number().min(0).max(1),
+  /** Flach auf dem Boden/Wasserspiegel liegend (Ring) statt zur Kamera gedreht. */
+  flach: z.boolean().default(false),
+}).strict();
+export const Bodenwirkung = z.object({
+  stand: z.string(),
+  ordner: z.string().regex(/^[a-z0-9/-]+$/),
+  /** Woher die Klasse an einer Stelle kommt — Reihenfolge in `untergrund.ts`: Wasser, Haus, Weg, Schnee, Biom, Nässe. */
+  untergrund: z.object({
+    /** Wassertiefe (m): ab `flachAb` flaches Wasser, ab `tiefAb` tiefes (Waten, wie `WATEN_AB`). */
+    wasser: z.object({ flachAb: z.number().min(0).max(0.2), tiefAb: z.number().min(0.1).max(1.5) }).strict(),
+    /** Biom (`world/osm.ts` `BIOME`) → Klasse abseits der Wege. */
+    biom: z.record(z.string(), Untergrundklasse),
+    /** OSM `surface` des Wegs → Klasse; sonst nach `highway` (`wegart`), sonst `wegStandard`. */
+    wegOberflaeche: z.record(z.string(), Untergrundklasse),
+    wegart: z.record(z.string(), Untergrundklasse),
+    wegStandard: Untergrundklasse,
+    /** Aufgebrochener Asphalt (D540/D549, `strassenaufbruch`) ab dieser Stärke: freiliegendes Schotterbett. */
+    aufbruchAb: z.number().min(0).max(1),
+    aufbruchKlasse: Untergrundklasse,
+    /** Lose Feldwege: Grasnarbe (`feldwegNarbe`) ab dieser Stärke zwischen den Fahrspuren. */
+    narbeAb: z.number().min(0).max(1),
+    /** Hausgrundriss nach Zustand (`Hausnutzung.zustand`), `ohne` für Gebäude ohne Nutzungseintrag. */
+    haus: z.object({ ruine: Untergrundklasse, verwachsen: Untergrundklasse, instandgesetzt: Untergrundklasse, ohne: Untergrundklasse }).strict(),
+    /** Nässe des Uferbodens (`wasserfeld.ts` `nasseAn`): ab `schlammAb` wird weicher Boden zu Schlamm, ab `nassAb` gilt er als nass (Abdruck). */
+    nass: z.object({ nassAb: z.number().min(0).max(1), schlammAb: z.number().min(0).max(1), weich: z.array(Untergrundklasse) }).strict(),
+    /** Zwischenspeicher: Zellgrösse (m) und höchstens so viele Zellen. */
+    zelle: z.number().positive().max(4), zellenMax: z.number().int().min(64).max(65536),
+  }).strict(),
+  /** Stärke eines Ereignisses (D398): √(Masse/Bezug) · v/v_Bezug, v je Ereignis aus Tempo bzw. Fallhöhe. */
+  staerke: z.object({
+    masseBezug: z.number().positive().max(2000),
+    spielfigurMasse: z.number().positive().max(200),
+    /** Aufsetzgeschwindigkeit des Fusses: grund + jeTempo · Tempo (m/s); Bezug ist ein ruhiger Gang. */
+    fuss: z.object({ grund: z.number().min(0).max(2), jeTempo: z.number().min(0).max(1), bezug: z.number().positive() }).strict(),
+    /** Landung: Aufprall √(2 g h); Bezug in m/s. */
+    landungBezug: z.number().positive(),
+    rolleBezug: z.number().positive(),
+    bremsenBezug: z.number().positive(),
+    min: z.number().min(0).max(1), max: z.number().min(1).max(6),
+  }).strict(),
+  /** Ereignisse aus der Bewegung. */
+  ereignis: z.object({
+    /** Schrittlänge (m) über Tempo (m/s) — nur wenn die Fuss-IK (`figurfein`) keine Aufsätze meldet. */
+    schrittlaenge: z.array(z.tuple([z.number().min(0), z.number().positive()])).min(2),
+    /** So lange (s) nach dem letzten Fuss-IK-Aufsatz gilt die IK als Quelle. */
+    ikGilt: z.number().positive().max(5),
+    /** Unter diesem Tempo (m/s) kein Schritt aus der Strecke. */
+    tempoMin: z.number().min(0).max(2),
+    /** Abbremsen: von mindestens `ab` m/s auf unter `auf` m/s in höchstens `binnen` s. */
+    bremsen: z.object({ ab: z.number().positive(), auf: z.number().min(0), binnen: z.number().positive().max(3) }).strict(),
+    /** Mindestfallhöhe (m) für eine Landewirkung; darunter ist es ein Schritt. */
+    landungAb: z.number().min(0).max(2),
+    /** Höchstens so weit (m) von der Kamera: weiter weg kein Effekt und kein Ton. */
+    reichweite: z.number().positive().max(200),
+  }).strict(),
+  /** Ton je Klasse und Ereignis (`bremsen` nutzt das Schrittband, lauter). */
+  ton: z.object({
+    baender: z.record(z.string().regex(/^[a-z-]+-(schritt|rolle|landung)$/), Tonband),
+    /** Pegel nach Stärke: Pegel · Stärke^exponent; Rate: Stärke^−tonExponent · (Masse/Bezug)^−masseExponent. */
+    exponent: z.number().min(0).max(2), tonExponent: z.number().min(0).max(0.5), masseExponent: z.number().min(0).max(0.5),
+    rate: z.object({ min: z.number().positive().max(1), max: z.number().min(1).max(4) }).strict(),
+    /** Unter dieser Stärke ist ein Schritt still (Schleichen). */
+    stillUnter: z.number().min(0).max(1),
+  }).strict(),
+  /** Effekte je Klasse: welche Partikelarten, ob ein Abdruck bleibt. */
+  effekte: z.object({
+    arten: z.record(z.enum(BODEN_EFFEKTE), Partikelart),
+    je: z.record(Untergrundklasse, z.object({
+      teilchen: z.array(z.enum(BODEN_EFFEKTE)),
+      abdruck: z.boolean(),
+      /** Farbe des Stoffs (Staub, Matsch, Abdruck), gedeckt — die Bodenfarbe der Welt ist die des Bioms, nicht die des Wegs. */
+      farbe: Farbe,
+    }).strict()),
+    /** Fussabdruck: Grösse (m), Lebensdauer (s), Deckkraft, wie viele höchstens. */
+    abdruck: z.object({ laenge: z.number().positive().max(1), breite: z.number().positive().max(0.5),
+      leben: z.number().positive().max(600), deckkraft: z.number().min(0).max(1), max: z.number().int().min(0).max(512),
+      dunkel: z.number().min(0).max(1) }).strict(),
+    /** Teilchen-Pool: höchstens so viele gleichzeitig. */
+    poolMax: z.number().int().min(16).max(2048),
+  }).strict(),
+  real: z.string().min(1),
+  warum: z.string().min(1),
+  quelle: z.string().min(1),
+}).strict();
+export type Bodenwirkung = z.infer<typeof Bodenwirkung>;
+export type Untergrundklasse = z.infer<typeof Untergrundklasse>;
+
+/**
  * Wirken der Marke (D405, Entwurf): keine Zauber, sondern Funktionen der Armklammer. Jedes Wirken kostet
  * Ladungen — dieselben, die das Reinigen braucht. Freigeschaltet über Markenstufe und Einsicht.
  */

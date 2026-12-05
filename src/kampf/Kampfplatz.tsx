@@ -40,6 +40,7 @@ import {
 } from './echtzeit.js';
 import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
 import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
+import { Bodenmelder, bodenwirkungAn } from '../spiel/bodenereignis.js';
 import { drueckeReinigen, rolleImGriff, reinigenLage, GRIFF_MELDUNG } from './markengriff.js';
 import { kampfbericht, KREATUR_DER_ART, type Kampfbericht } from './kampfende.js';
 import { PALETTE } from '../world/palette.js';
@@ -683,6 +684,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   useEffect(() => () => { if (figur) figur.current = null; }, [figur]);
   /** D427: zuletzt vertonter Schwung und Phase der Spielerin (Rolle beginnt, Schwung wird aktiv). */
   const tonZustand = useRef({ schwung: -1, phase: 'bereit' as Kaempfer['phase'] });
+  /** D579: je Gegner ein Bodenmelder (Masse nach Bauplan) und die letzte Lage für das Tempo. */
+  const bodenGegner = useRef(new Map<string, { m: Bodenmelder; x: number; z: number }>());
   useEffect(() => { ladeKampfton(); }, []);
   const ende = useRef<number | null>(null);
   /** D458: Standorte der Posenprobe (`?posenprobe=1`). */
@@ -1155,6 +1158,16 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       spieleKampfton({ art: 'schritt' }, s.werte.rolle.dauer * KAMPFTON.schrittNachRolle);
     }
     tz.phase = s.phase;
+
+    // D579: Bodenwirkung der Gegner — Hufe, Pfoten und Stiefel nach Masse (`gewicht.json` `ziele`), Schritte aus der
+    // Strecke (Schrittlänge des Menschen auch für Vierbeiner: Setzung, im Trab setzen zwei Läufe zugleich auf).
+    if (bodenwirkungAn()) w.gegner.forEach((g, i) => {
+      let b = bodenGegner.current.get(g.id);
+      if (!b) bodenGegner.current.set(g.id, b = { m: new Bodenmelder(zielMasse(bauplan(zeichnung.puppen[i]?.art ?? ''))), x: g.x, z: g.z });
+      const tempo = dt > 0 ? Math.hypot(g.x - b.x, g.z - b.z) / dt : 0;
+      b.x = g.x; b.z = g.z;
+      b.m.bewegung(g.x, g.z, Math.min(tempo, 14), g.blick, g.phase !== 'gefallen' && g.phase !== 'rolle', dt);
+    });
 
     // ---- Übungsplatz neu aufstellen
     // D187: In der Galerie fällt niemand — Leben zurück, bevor das Ende zählt.

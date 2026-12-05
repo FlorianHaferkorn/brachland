@@ -129,6 +129,8 @@ import { leseClipmarken } from '../figur/clipmarken.js';
 import { FIGUR } from '../figur/werte.js';
 import { figurfeinAn } from '../figur/schalter.js';
 import { landeClip, landungLaeuft, meldeLandung, neueLandung, type Landeart, type Landung } from '../figur/landung.js';
+import { SPIELER_BODEN } from '../spiel/bodenereignis.js';
+import { Bodenwirkung } from './Bodenwirkung.js';
 import { luftBild, luftClip, meldeLuft, neueLuft, type Luft } from '../figur/sprung.js';
 import { neueWende, standVersatz, wendeSchritt } from '../figur/wende.js';
 import { wegVomAngreifer } from '../kampf/gewicht.js';
@@ -4435,6 +4437,7 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, reit
         // D458: Landezustand aus demselben Aufprall — weich unter der schadlosen Höhe, hart darüber, Rolle mit der
         // Rolltaste (D413). Die Figur liest ihn (`SpielerFigur`); ins Wasser landet niemand hart.
         if (landung?.current && !watet) meldeLandung(landung.current, fallhoeheAus(-steigen.current), BEWEGUNG.fall.schadlosBis, gerollt, FIGUR.landung);
+        SPIELER_BODEN.landung(p.x, p.z, fallhoeheAus(-steigen.current), gier.current); // D579: Bodenwirkung, auch ins Wasser
         p.y = boden; steigen.current = 0;
       } else inLuft = !gleitet && !reitet.current;
     }
@@ -4476,6 +4479,9 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, reit
     // Die Phase folgt der zurückgelegten STRECKE, nicht der Zeit. Nur so bleibt der
     // Fuß am Boden statt zu rutschen, egal bei welcher Bildrate.
     sw.phase += (strecke / SCHRITTLAENGE) * Math.PI;
+    // D579: Bodenwirkung — Tempo, Strecke, Abbremsen. Die Schritte setzt die Fuss-IK (`SpielerFigur`), sonst die Strecke.
+    SPIELER_BODEN.bewegung(p.x, p.z, sw.tempo, sw.tempo > 0.1 ? Math.atan2(-lauf.x, -lauf.z) : gier.current,
+      !inLuft && !gleitet && !schwimmt && !klettert.current && !reitet.current, dt);
   }, -1); // Erst die neue Weltposition, anschließend die Fußsetzung für genau dieses Bild.
 
   return null;
@@ -5129,6 +5135,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   const sitz = useRef(0);
 
   const gruppe = useRef<THREE.Group>(null);
+  // D579: Bodenwirkung — Rollbeginn erkennen, Aufsätze der Fuss-IK melden.
+  const rolltVor = useRef(false);
+  const bodenAufsatz = useMemo(() => (x: number, z: number, bein: number) =>
+    SPIELER_BODEN.aufsatz(x, z, gruppe.current?.rotation.y ?? 0, bein), []);
   const reiter = useRef<THREE.Group>(null);
   const tier = useRef<THREE.Group>(null);
 
@@ -5454,6 +5464,12 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       }
       sitzpose(beine, scene, sitz.current, breite ?? 0.2);
     }
+    // D579: Beginn einer Rolle (Kampf oder Lande-Rolle) → Bodenwirkung am Standort.
+    if (art === 'rolle' && !rolltVor.current && gruppe.current) {
+      const p = gruppe.current.getWorldPosition(_feinV);
+      SPIELER_BODEN.rolle(p.x, p.z, tempo, gruppe.current.rotation.y);
+    }
+    rolltVor.current = art === 'rolle';
     // D214: Füsse auf den Boden, nach Clip und Sitzpose. `?fuesse=0` zum Vergleich.
     const bodenkontakt = FUESSE_AN && hoeheAn && !reittier && sitz.current < .01 && !luft?.current.inLuft
       && (!k || k.phase === 'bereit');
@@ -5489,6 +5505,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
           const [wx, wz] = wegVomAngreifer(p.x - k.trefferVon.x, p.z - k.trefferVon.z, gruppe.current.rotation.y);
           L.fein.stoss(wx, wz, k.trefferVon.schaden);
         }
+        e.aufsatz = bodenAufsatz; // D579: Sohle setzt auf → Schritt nach Untergrund
         const dtK = Math.min(dt, 0.1) * ZEITLUPE;
         const lage = L.fein.schritt(dtK, e);
         if (gruppe.current) gruppe.current.rotation.y = lage.huefte;
@@ -6351,6 +6368,7 @@ export function RegionsSzene({
                anzug={anzugRef} onKoerper={onKoerper} landung={landung} luft={luft}
                meldeRand={meldeRand} stoecke={stoecke} kampfSperre={kampfSperre} kampfZielt={kampfZielt} imKampf={!!kampfplatz}
                sprung={spielerSprung} />
+      <Bodenwirkung feld={feld} welt={welt} aufbruch={!!strassenwuchs} />
       {kampfplatz && (
         // Unter `Suspense`: Der Keiler lädt sein Modell. Ohne Grenze hielte das die ganze Szene an.
         <Suspense fallback={null}>

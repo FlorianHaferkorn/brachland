@@ -1,11 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
+import { BIOME } from '../src/world/osm.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { pruefeLinien } from '../src/spiel/figurenlinien.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Figurenlinie, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Kampfgewicht,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Bodenwirkung, UNTERGRUND_KLASSEN, BODEN_EFFEKTE, Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Figurenlinie, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Kampfgewicht,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -286,6 +287,39 @@ console.log('\nKampfgewicht (D570, Schalter der Gewichtsregeln):');
       console.log(`  ✓ kampfgewicht.json: vier Regeln (an: ${an.join(', ') || 'keine'}), ${Object.keys(k.messwaffen).length} Messwaffe`);
       ok++;
     }
+  }
+}
+
+console.log('\nBodenwirkung (D579):');
+{
+  // Jede Klasse hat Schritt-, Roll- und Landeband und einen Effekteintrag; jede Datei liegt und hat Herkunft (ADR-0013);
+  // jedes Biom der Welt (`world/osm.ts` BIOME) hat eine Klasse; Schrittlängen steigen mit dem Tempo.
+  const r = Bodenwirkung.safeParse(JSON.parse(readFileSync('content/bodenwirkung.json', 'utf8')));
+  if (!r.success) {
+    console.log(`  ✗ bodenwirkung.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++;
+  } else {
+    const b = r.data, fehlt: string[] = [];
+    const herkunft = existsSync('assets/HERKUNFT.md') ? readFileSync('assets/HERKUNFT.md', 'utf8') : '';
+    let dateien = 0;
+    for (const k of UNTERGRUND_KLASSEN) {
+      for (const e of ['schritt', 'rolle', 'landung']) if (!b.ton.baender[`${k}-${e}`]) fehlt.push(`Band ${k}-${e} fehlt`);
+      if (!b.effekte.je[k]) fehlt.push(`effekte.je.${k} fehlt`);
+    }
+    for (const a of BODEN_EFFEKTE) if (!b.effekte.arten[a]) fehlt.push(`effekte.arten.${a} fehlt`);
+    for (const [band, t] of Object.entries(b.ton.baender)) {
+      if (!UNTERGRUND_KLASSEN.some(k => band.startsWith(`${k}-`))) fehlt.push(`Band ${band}: keine Klasse`);
+      for (const f of t.dateien) {
+        dateien++;
+        if (!existsSync(join('public', b.ordner, f))) fehlt.push(`${band}: public/${b.ordner}/${f} fehlt`);
+        if (!herkunft.includes(f)) fehlt.push(`${band}: ${f} ohne Herkunft in assets/HERKUNFT.md`);
+      }
+    }
+    for (const x of BIOME) if (!b.untergrund.biom[x]) fehlt.push(`untergrund.biom.${x} fehlt`);
+    const sl = b.ereignis.schrittlaenge;
+    if (sl.some((p, i) => i > 0 && (p[0] <= sl[i - 1][0] || p[1] < sl[i - 1][1]))) fehlt.push('ereignis.schrittlaenge muss mit dem Tempo steigen');
+    if (b.untergrund.wasser.flachAb >= b.untergrund.wasser.tiefAb) fehlt.push('wasser.flachAb über tiefAb');
+    if (fehlt.length) { for (const f of fehlt) console.log(`  ✗ bodenwirkung.json: ${f}`); fehler += fehlt.length; }
+    else { console.log(`  ✓ bodenwirkung.json: ${UNTERGRUND_KLASSEN.length} Klassen, ${Object.keys(b.ton.baender).length} Bänder, ${dateien} Dateien mit Herkunft`); ok++; }
   }
 }
 

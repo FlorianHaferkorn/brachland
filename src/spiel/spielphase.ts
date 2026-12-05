@@ -181,7 +181,7 @@ export const PAUSEN_EINSTELLUNGEN = [
   'lautstaerke-gesamt', 'stumm-im-hintergrund', 'lautstaerke-effekte',
   'mausempfindlichkeit', 'blick-y-umkehren', 'rennen-modus', 'blocken-modus',
   'gamepad-totzone-links', 'gamepad-totzone-rechts',
-  'kamerawackeln', 'figurfein', 'menuewelt',
+  'kamerawackeln', 'figurfein', 'menuewelt', 'bodenwirkung',
 ] as const;
 
 // ---- Menü in einem Guss (D573, D574) -------------------------------------------------------------------

@@ -144,17 +144,41 @@ function kontext(): AudioContext | null {
   return ctx;
 }
 
-function lade(datei: string): void {
+function lade(datei: string, ordner: string = KAMPFTON.ordner): void {
   const c = kontext();
-  if (!c || puffer.has(datei)) return;
-  puffer.set(datei, 'laedt');
+  const pfad = `${ordner}/${datei}`;
+  if (!c || puffer.has(pfad)) return;
+  puffer.set(pfad, 'laedt');
   const basis = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-  fetch(`${basis}${KAMPFTON.ordner}/${datei}`)
+  fetch(`${basis}${pfad}`)
     .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
     .then(b => c.decodeAudioData(b))
-    .then(p => { puffer.set(datei, p); })
+    .then(p => { puffer.set(pfad, p); })
     // Ohne Ogg-Opus (älteres Safari) oder ohne Netz bleibt der Kampf stumm, nicht kaputt.
-    .catch(() => { puffer.set(datei, 'fehlt'); });
+    .catch(() => { puffer.set(pfad, 'fehlt'); });
+}
+
+/**
+ * D579: eine Datei über denselben Effekte-Bus spielen (Bodenton, `bodenton.ts`) — dieselben Regler, dasselbe
+ * Entsperren, derselbe Pufferspeicher (Schlüssel `ordner/datei`). Noch nicht geladen: laden und dieses Mal schweigen.
+ */
+export function spieleDatei(ordner: string, datei: string, pegel: number, rate: number, verzoegerung = 0): boolean {
+  const c = kontext();
+  if (!c || !bus || c.state !== 'running') return false;
+  const p = puffer.get(`${ordner}/${datei}`);
+  if (!(p instanceof AudioBuffer)) { lade(datei, ordner); return false; }
+  const q = c.createBufferSource(); q.buffer = p; q.playbackRate.value = rate;
+  const v = c.createGain(); v.gain.value = pegel;
+  q.connect(v).connect(bus);
+  q.onended = () => { q.disconnect(); v.disconnect(); };
+  q.start(c.currentTime + Math.max(0, verzoegerung));
+  return true;
+}
+
+/** D579: Dateien eines Ordners vorladen (Bodenton beim Betreten der Welt). */
+export function ladeDateien(ordner: string, dateien: readonly string[]): void {
+  if (!kontext()) return;
+  for (const f of dateien) lade(f, ordner);
 }
 
 /** Alle Dateien vorladen — beim Betreten des Kampfplatzes, damit der erste Hieb nicht stumm bleibt. */
@@ -168,13 +192,7 @@ export function spieleKampfton(e: KampfEreignis, verzoegerung = 0): void {
   const c = kontext();
   if (!c || !bus || c.state !== 'running') return;
   const plan = planeKlang(e, Math.random, zuletzt);
-  const p = puffer.get(plan.datei);
-  if (!(p instanceof AudioBuffer)) { lade(plan.datei); return; }
-  const q = c.createBufferSource(); q.buffer = p; q.playbackRate.value = plan.rate;
-  const v = c.createGain(); v.gain.value = plan.pegel;
-  q.connect(v).connect(bus);
-  q.onended = () => { q.disconnect(); v.disconnect(); };
-  q.start(c.currentTime + Math.max(0, verzoegerung));
+  spieleDatei(KAMPFTON.ordner, plan.datei, plan.pegel, plan.rate, verzoegerung);
 }
 
 if (typeof window !== 'undefined') {

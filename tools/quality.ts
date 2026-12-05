@@ -344,6 +344,17 @@ if (existsSync('public/ton/kampf')) {
   if (!ohne.length) console.log(`  · [Kampfton] ${dateien.length} Aufnahmen mit Herkunft, zusammen ${gesamt.toFixed(0)} KB`);
 }
 
+/** Bodenton (`public/ton/boden`, D579): dieselbe Herkunftspflicht, Budget 250 KB (73 kurze Opus-Aufnahmen, Precache). */
+if (existsSync('public/ton/boden')) {
+  const dateien = readdirSync('public/ton/boden').filter(f => f.endsWith('.ogg'));
+  const herkunft = existsSync('assets/HERKUNFT.md') ? readFileSync('assets/HERKUNFT.md', 'utf8') : '';
+  const ohne = dateien.filter(f => !herkunft.includes(f));
+  if (ohne.length) stop('Bodenton', `ohne Herkunftsangabe: ${ohne.join(', ')}`);
+  const gesamt = dateien.reduce((s, f) => s + statSync(join('public/ton/boden', f)).size, 0) / 1024;
+  if (gesamt > 250) budget('Bodenton', `${gesamt.toFixed(0)} KB über Budget 250 KB`);
+  if (!ohne.length) console.log(`  · [Bodenton] ${dateien.length} Aufnahmen mit Herkunft, zusammen ${gesamt.toFixed(0)} KB`);
+}
+
 /**
  * Kampfclips (`public/figuren/kampf`, D171): nur Knochen und Animation, kein Netz. Eigene Datei,
  * weil die Wanderin mit ihnen über 250 KB läge — geladen wird sie nur mit Kampfplatz. Dasselbe

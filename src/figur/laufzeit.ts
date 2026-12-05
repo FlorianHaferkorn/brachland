@@ -212,6 +212,8 @@ interface Bein {
   paar?: 'vorn' | 'hinten'; spitze: boolean; cx: number; cy: number; cz: number;
   /** D458: gestreckte Länge des Beins (Ruhelage) und das Ziel der Sohle in diesem Bild. */
   lang: number; zx: number; zy: number; zz: number;
+  /** D579: Sohle in diesem Bild am Boden (mit Schwelle gegen Flattern) — der Wechsel nach unten ist ein Aufsatz. */
+  unten?: boolean;
 }
 
 /**
@@ -279,6 +281,11 @@ export interface FeinEingabe {
    * Standrichtung, Rumpf und Kopf drehen zum Blick; `undefined` = die Hüfte folgt dem Blick wie bisher.
    */
   standAbstand?: number;
+  /**
+   * D579: Die Sohle eines Beins hat aufgesetzt (Welt x/z des Aufstandspunkts, Bein 0 = erstes im Rigplan). Nur am
+   * Boden; ausgelöst beim Wechsel unter `standHoehe`, gelöst erst über dem Doppelten (gegen Flattern am Hang).
+   */
+  aufsatz?: (x: number, z: number, bein: number) => void;
 }
 
 export interface FeinAusgabe {
@@ -614,6 +621,11 @@ export class Koerperfein {
         b.aufBallen = aufBallen;
       }
       fuehreStandfuss(b.halt, x, z, hub, dt, fw, amBoden && e.halten);
+      if (e.aufsatz) {
+        const unten = hub < (b.unten ? fw.standHoehe * 2 : fw.standHoehe);
+        if (unten && b.unten === false && amBoden) e.aufsatz(x, z, i);
+        b.unten = unten;
+      }
       const zielV = klemme(hoeheAn(_v.x + b.wx + b.halt.ox, _v.z + b.wz + b.halt.oz) - mitte, -0.6, 0.6);
       b.versatz += (zielV - b.versatz) * glatt;
       this.versaetze[i] = b.versatz;
