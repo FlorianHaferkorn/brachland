@@ -29,6 +29,7 @@ import { PALETTE } from './palette.js';
 import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenbereich } from './wiesenbereich.js';
 import { MILBINGERDETAIL_AN, MILBINGERSUBSTANZ_AN, WEHRUFER_AN, WELTLOOK_AN } from './echt.js';
 import { OBERFLAECHEN_GLSL } from './oberflaechen.js';
+import { BODEN_POM_AN, BODEN_POM_GLSL, BODEN_POM_PARS } from './bodenpom.js';
 import { GEWAESSER_ECHT, GRAS_ECHT, GRAS_VIEL, HOF_AN, HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN } from './echt.js';
 
 /**
@@ -280,6 +281,7 @@ vec3 scanNormalenbeitrag(sampler2D t, vec2 uv, float wechsel, vec3 basis, float 
   b.xy = transpose(SCAN_DREH) * b.xy;
   return scanAufWelt(normalize(mix(a, b, wechsel)), basis) * gewicht;
 }
+${BODEN_POM_PARS}
 `;
 
 /** Weltmasse der Scans in Metern (Poly Haven `dimensions`), Fels zweifach gestreckt: Hänge sind gross. */
@@ -305,6 +307,7 @@ const SCAN_GLSL = /* glsl */ `
   float torfAnteil = scanGewicht.x * moorAnteil * mix(.82, .22, moorBult);
   scanGewicht.xy += vec2(-torfAnteil, torfAnteil);
 #endif
+${BODEN_POM_GLSL}
 #ifdef BODENSCAN_FARBE
   float gesicherteHoehe = max(max(scanGewicht.x, scanGewicht.y), max(scanGewicht.z, scanGewicht.w));
   vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, scanKannDecken(scanGewicht.x, gesicherteHoehe));
@@ -748,13 +751,15 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
     if (!BOESCHUNG_AN && !HOF_AN && !trittweg && !wiesenbereich)
       material.defines.BODENSCAN_FARBE = '';
   }
+  // D559: Parallax am Boden braucht die Scan-Höhen im Alpha; ohne Scans (DETAIL_AUS) bleibt der Boden flach.
+  if (BODEN_POM_AN && !DETAIL_AUS) material.defines = { ...material.defines, BODENPOM: '' };
   material.customProgramCacheKey = () => 'brachland-boden-v8' + (feldweghub ? '-radrelief' : '') + (BOESCHUNG_AN ? '-boeschung' : '') + (abfluss ? '-rohr' : '') + (trittweg ? '-trittweg' + trittweg.anzahl : '') + (GRAS_ECHT ? '-gras' : '') + (GRAS_VIEL ? '-viel' : '') + (GEWAESSER_ECHT ? '-gewaesser' : '') + (BODEN_KANTIG ? '-kantig' : '') + (MIT_UFER ? '' : '-trocken') + (HOF_AN ? '-scanhof' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? (HOF_GRAS_AN ? '-ortsalterung-pfad' : '-ortsalterung') : '') + (wiesenbereich ? '-wiesenbereich' : '');
 
   if (moor) material.defines = { ...material.defines, MOORBODEN: '' };
   if (GELAENDEBILD_AN || BODENSCAN_AN || moor) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + (GELAENDEBILD_AN ? '-gestein' : '')
-      + (BODENSCAN_AN ? '-scanbudget' : '') + (moor ? '-moor' : '');
+      + (BODENSCAN_AN ? '-scanbudget' : '') + (moor ? '-moor' : '') + (BODEN_POM_AN && !DETAIL_AUS ? '-bodenpom' : '');
   }
   if (milbinger) {
     const basis = material.customProgramCacheKey;

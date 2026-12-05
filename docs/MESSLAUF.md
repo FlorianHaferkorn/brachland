@@ -2598,3 +2598,18 @@ Die beiden 152-m-Fahrten im finalen Build durch Hof und Weststraße erreichten a
 | Moorweg D557 | 59,93 | 18,3 | 33,7 | 0 |
 
 Rohberichte unter `.cache/mess/d557-vorher-{wiese,moor}-1/` und `.cache/mess/d557-final-{wiese,moor,wiese2}-1/`. Das vollständige `make check` war grün.
+
+## D559 — Tiefe im Bodenscan
+
+Anlass war ein Reel, das Flo am 05.12.2026 geschickt hat: „Fake Displacement“ per Parallax Occlusion Mapping als Grundlage fotorealer Spielwelten. Die Hauswände haben das seit D365, der Boden hatte es nicht. Schutt, Laubstreu und offene Erde lagen als flach aufgedruckte Scans unter der Figur.
+
+Die drei planaren Bodenscans (`forrest_ground_01` bzw. Sparse Grass, `forest_leaves_02`, `rocks_ground_01`, alle Poly Haven CC0) tragen ihre Höhe schon im Alphakanal, die Höhenmischung liest sie. Der Strahl in `src/world/bodenpom.ts` tastet deshalb dieselben Farbkarten ab, eine neue Textur gibt es nicht. Danach folgen Farbe, Höhenmischung und Detailnormale demselben Versatz. Es gelten 4–12 Lagen und 3 Verfeinerungen, voll bis 6 m, aus ab 10 m, nur auf Gelände bis etwa 37° Neigung. Fels ist triplanar und bleibt aussen vor. Schichten unter 20 % Anteil fallen aus dem Strahl. Die Relieftiefen von 2,5 cm (Erde mit Halmresten), 2 cm (Laub) und 6 cm (Hangschutt) sind aus den Scans geschätzt, nicht gemessen (D398). Tiefe Stellen dunkeln ab einer Scantiefe von 0,6 um höchstens 15 % ab, damit die Fläche ihre mittlere Helligkeit behält. Die erste Fassung dunkelte alles ab und lag 10 % unter dem Vorher-Bild. Der Schalter `?bodenpom=0` zeigt den Stand von D557.
+
+Am Waldboden bei (363,9, −381,0) blieb die Bildhelligkeit fast gleich (34,0 vorher, 33,3 nachher auf 0–255). Der Unterschied liegt in der Verdeckung von Zweigen und Laub, Standbilder belegen davon wenig. Das Gangvideo nebeneinander (links vorher, rechts nachher, unbeschriftet) liegt unter `.cache/bilder/D559/gang-vergleich.mp4`, die Standbilder als `waldboden-vergleich.jpg` und `waldboden-ausschnitt.jpg`. Auf der Straße in `fichte-vergleich.jpg` wirkt der Effekt nur am Wiesenrand, denn Asphalt gehört zum Bandmaterial und hat seit Codex' Korn-Versatz eine eigene einstufige Parallaxe.
+
+| M1, 1440 × 900, ungedeckelt, Median 10 s | ohne | mit | Kosten |
+| --- | ---: | ---: | ---: |
+| Waldboden bildfüllend (zwei Läufe) | 134 / 134 B/s | 113 / 115 B/s | +1,3 ms |
+| Stauwehr-Hang (drei Läufe) | 35 / 35 / 34 B/s | 32 / 34 / 34 B/s | etwa +1 ms, im Rauschen |
+
+Die erste Fassung mit 6–16 Lagen bis 13 m kostete am Waldboden +1,8 ms. Am Stauwehr, wo das 50-FPS-Ziel ohnehin offen ist (D542), lief sie unter 30 B/s. Die Werte oben gelten für die verkleinerte Fassung. `D558` bleibt frei: Unter `.cache/bilder/D558/vorher/` liegt ein angefangener, nicht eingetragener Messlauf von Codex am Moorweg.

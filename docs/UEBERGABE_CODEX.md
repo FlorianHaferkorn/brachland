@@ -4,6 +4,8 @@ shelf-life-days: 30
 ---
 # Übergabe M1-Sitzung → Codex (25.11.2026)
 
+**Bodenrelief D559.** Laub, Erde und Hangschutt mit Parallax Occlusion Mapping. [Bildpaar, Gangvideo und Kosten](MESSLAUF.md#d559--tiefe-im-bodenscan). D558 ist für den angefangenen Moorweg-Lauf unter `.cache/bilder/D558/vorher/` frei gehalten.
+
 **Wiesenrelief D557.** [Standkontakt, Spielvergleich und Bildzeiten](MESSLAUF.md#d557--mulden-und-rücken-auf-wiesen).
 
 **Blattmaterial D556.** [Gras und Boden im Vergleich an Wiesen- und Moorweg](MESSLAUF.md#d556--blattmaterial-der-wiesen).

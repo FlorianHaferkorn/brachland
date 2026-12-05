@@ -119,6 +119,8 @@ export const EFEUKARTEN_AN = suche.get('efeukarten') !== '0';
  * Vorgabe an; `pom=0` zeigt den Stand davor.
  */
 export const POM_AN = suche.get('pom') !== '0';
+/** D559: Parallax Occlusion Mapping am Boden (`bodenpom.ts`), Schutt/Laub/Erde im Nahbereich; `bodenpom=0` zeigt den Stand davor. */
+export const BODEN_POM_AN = POM_AN && suche.get('bodenpom') !== '0';
 /** D363: Gebäude aus `content/hofbauten.json` als Hof-Baukasten-Modell (Blender, D360) statt des erzeugten Hauses. */
 export const HOFBAU_AN = weltteil('hofbau') || an('hofbau');
 /** D361: Bodenstreu als gebackene Karten (Laub, Nadeln, Kies, Zweige) um die Spielfigur; `streu=0` schaltet ab. */
