@@ -1,0 +1,53 @@
+{
+  "stand": "D570, 05.12.2026 — Gewicht im Kampfregelwerk (A-40 Nr. 4, D423): vier Regeln als Schalter, Vorgabe aus. Gemessen mit dem Kampfbot D407 (Waffenbewegungen v1 §11), nicht am M1 gespielt. Kein Wert aus content/waffen/ ist geändert. D592, 06.12.2026 (A-60, Flo: „wie Soulframe“): Vorgabe `abbruch` an — Empfehlung D570, Soulframe nennt kein Abbruchfenster je Waffe; `ausdauer` aus (Soulframe ohne Ausdauerbalken, Massively OP 01.12.2026), `finte` aus (keine Quelle, Empfehlung verwerfen), `ruestung` aus (Soulframe: Unterbrechungsschutz nur beim Zaubern, Patchnotes Preludes 12; das Messer hat keine Kampfwerte). Gemessen vorher/nachher in D592 (Ledger). `?gewichtregel=aus` zeigt die Regel bis D592.",
+  "an": { "abbruch": true, "ausdauer": false, "finte": false, "ruestung": false },
+  "abbruch": {
+    "je": { "hirschfaenger": 0.28, "klinge": 0.35, "speer": 0.35, "kriegsmesser": 0.43, "axt": 0.53 },
+    "rolleNachBremszeit": true,
+    "real": "Nach dem Treffer läuft die Waffe weiter, bis der Arm sie abgefangen hat: Bremszeit = Drehimpuls / Bremsmoment (gewicht.ts `schwung().bremszeit`): Hirschfänger 15 ms, Speer 23, Klinge 33, Messer 37, Axt 94 ms (bei Wucht 1; der Spalthieb trägt 1,54-fach). Erst danach kann der Körper mit der Waffe rollen — heute rollt er aus dem ersten Teilschritt der Erholung. Bremsmoment 60 N·m je Hand ist nicht belegt (gewicht.json physik).",
+    "warum": "Zwei Teile. (1) Rolle erst nach der Bremszeit: Physik (D398), keine Setzung. (2) Kette, Block, Marke erst ab Anteil `je` der Erholung statt 0,35 für alle: Setzung aus D420 §28 Nr. 1, 0,35 · (L / L_Klinge)^¼ mit L = I·ω (Hirschfänger 0,88, Klinge 2,00, Messer 4,46, Axt 11,26 N·m·s → 0,28 / 0,35 / 0,43 / 0,54; gesetzt 0,53 wie in D423 entschieden, Massen vor D421). Der Speer stösst (kein Drehimpuls, der bindet) und bleibt 0,35. Die reine Bremszeit wäre für jede Waffe kürzer als 35 % — die Physik verlangt (2) nicht: Abweichung zugunsten des Spiels, benannt („schwer bindet“).",
+    "quelle": "docs/design/BRACHLAND_Waffen-Baukasten_v1.md §28 Nr. 1; src/kampf/gewicht.ts `schwung`; Ledger D420, D423"
+  },
+  "ausdauer": {
+    "je": { "Axthieb": 36, "Querhieb": 34, "Spalthieb": 48, "Laufhieb": 36 },
+    "real": "Ausdauer nach Arbeit: Baukasten-Formel 0,7·E + 0,3·M (§3.2) gegen die Klinge — Axt 4,1-fach (E 92,6 J gegen 18,4 J, Masse 2,10 gegen 1,10 kg), Messer 2,0-fach, Saufeder 1,45-fach. Heute zahlt die Axt 1,67-fach (30 gegen 18).",
+    "warum": "Die volle Physik (Axthieb 74 Ausdauer, zwei Hiebe leeren den Balken) ist unspielbar. D423 entschied +6 auf Axthieb und Spalthieb (30 → 36, 42 → 48); Querhieb und Laufhieb hier ebenfalls +6, damit kein Axtschlag billig bleibt. Ergebnis: Axthieb 2,0-fach die Klinge, ungefähr die Wurzel der Physik — Abweichung zugunsten des Spiels, benannt. Saufeder (Physik 1,45-fach, heute 0,89-fach) bleibt unberührt: nicht entschieden, nicht gemessen (UNKLAR in D570).",
+    "quelle": "docs/design/BRACHLAND_Waffen-Baukasten_v1.md §28 Nr. 3; src/kampf/gewicht.ts `schwung().energie`; Ledger D423"
+  },
+  "finte": {
+    "bisAnteil": 0.5,
+    "traegheitBis": 0.15,
+    "waffen": ["hirschfaenger", "klinge"],
+    "real": "Ein Ausholen abbrechen heisst, die Waffe vor dem Treffer abzufangen. Je kleiner das Trägheitsmoment, desto später geht das noch: Hirschfänger 0,046 kg·m², Klinge 0,109, Messer 0,231, Axt 0,684, Saufeder 1,685 (um die Griffhand, gewicht.ts `waffenkoerper`). Fechtbücher kennen den Abbruch des Hiebs mit leichten Waffen (Fehler, Verführen).",
+    "warum": "Grenze 0,15 kg·m² und 50 % des Vorlaufs sind Setzungen (D420 §28 Nr. 2, For Honor), keine Messwerte. Nur in die Rolle, kein Block, keine Rückgabe der Ausdauer. Gegen Menschen untergräbt eine Finte das Lesen (D174) — die Gegner lesen aber nur Treffer, keine Ansätze; der Bot fintet nie absichtlich, er bricht nur ab, wenn er einen Angriff kommen sieht.",
+    "quelle": "docs/design/BRACHLAND_Waffen-Baukasten_v1.md §28 Nr. 2; content/gewicht.json waffen; docs/design/BRACHLAND_Waffenbewegungen_v1.md §4.1"
+  },
+  "ruestung": {
+    "je": { "Schwerer Messerhieb": 1 },
+    "real": "Wer eine schwere Klinge im Schwung hat, wird von einem Treffer nicht aus der Bahn gerissen — der Drehimpuls (Messer 4,46 N·m·s) trägt den Hieb durch. Im Ausholen davor steht die Waffe noch langsam, ein Treffer reisst sie aus der Handlung.",
+    "warum": "Standfest erst ab dem Scheitel (Anteil 1 des Vorlaufs = nur im Aktiven), statt in Vorlauf und Aktiv wie die Axt (D181). For Honor setzt die Rüstung mitten im Clip ein (D420 §24). Schaden nimmt er trotzdem. Setzung, gemessen in D570.",
+    "quelle": "docs/design/BRACHLAND_Waffen-Baukasten_v1.md §28 Nr. 5; Ledger D181, D420, D423"
+  },
+  "messwaffen": {
+    "kriegsmesser": {
+      "id": "kriegsmesser",
+      "name": "Langes Messer",
+      "haltung": "Messer_Stand",
+      "messannahme": "Nur für die Messung D570 (das Messer hat keine Kampfwerte, waffenfamilien.json `entwurf`). Fenster aus den Clips (Baukasten §28 Nr. 4). Schaden, Kosten: Klinge · (Axt / Klinge)^0,53 — Exponent = ln(E_Messer/E_Klinge) / ln(E_Axt/E_Klinge) = ln 2,34 / ln 5,03; Haltungsschaden, Rückstoss mit dem Impuls-Exponenten 0,61 = ln 1,82 / ln 2,69. Paare: Quer A ↔ Hieb/Querhieb, Quer B ↔ Rückhand/Querhieb, Schwer ↔ Zweihandhieb/Spalthieb, Lauf ↔ Laufstich/Laufhieb. Reichweite Klinge + 0,17 m (Spitze 0,92 gegen 0,75 m). Bögen, Schritt, Nachdrehen gesetzt (zweihändig, weiter Bogen: Nachdrehen 4 nach §28 Nr. 6).",
+      "leicht": [
+        { "name": "Messer Quer A", "linie": "rechts", "vorlauf": 0.26, "aktiv": 0.17, "erholung": 0.48, "reichweite": 2.6, "halbwinkelGrad": 75,
+          "schaden": 28, "haltungsschaden": 41, "kosten": 23, "nachdrehen": 4, "clip": "Messer_Quer_A", "hieb": { "scheitel": 9, "durchzug": 13 },
+          "schritt": 0.35, "rueckstoss": 0.25 },
+        { "name": "Messer Quer B", "linie": "links", "vorlauf": 0.23, "aktiv": 0.17, "erholung": 0.45, "reichweite": 2.6, "halbwinkelGrad": 75,
+          "schaden": 30, "haltungsschaden": 39, "kosten": 21, "nachdrehen": 4, "clip": "Messer_Quer_B", "hieb": { "scheitel": 8, "durchzug": 12 },
+          "schritt": 0.35, "rueckstoss": 0.25 }
+      ],
+      "schwer": { "name": "Schwerer Messerhieb", "linie": "oben", "vorlauf": 0.5, "aktiv": 0.21, "erholung": 0.6, "reichweite": 2.8, "halbwinkelGrad": 45,
+        "schaden": 54, "haltungsschaden": 71, "kosten": 36, "nachdrehen": 3, "clip": "Messer_Schwer", "hieb": { "scheitel": 12, "durchzug": 17 },
+        "schritt": 0.45, "rueckstoss": 0.54 },
+      "lauf": { "name": "Messer Lauf", "linie": "rechts", "vorlauf": 0.2, "aktiv": 0.17, "erholung": 0.55, "reichweite": 3, "halbwinkelGrad": 55,
+        "schaden": 35, "haltungsschaden": 49, "kosten": 26, "nachdrehen": 3, "clip": "Messer_Lauf", "hieb": { "scheitel": 7, "durchzug": 11 },
+        "schritt": 1.5, "rueckstoss": 0.46 }
+    }
+  }
+}

@@ -17,7 +17,8 @@ import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Ort } from '../data/schema.js';
 import { baueStube, type InnenArt } from '../world/stube.js';
 import { PALETTE } from '../world/palette.js';
-import { bewohnerWahl, HELD_CLIPS, legeWahlAn } from '../spieler/held.js';
+import { bewohnerDatei, bewohnerWahl, HELD_CLIPS, legeWahlAn, stelleBewohnerLod } from '../spieler/held.js';
+import { veredleBewohner } from '../spieler/hautmaterial.js';
 
 const S = PALETTE.stube;
 
@@ -94,25 +95,28 @@ function Bewohner({ figur, blick, farben, ort, drehung }: {
   figur: string; blick: number; farben?: Ort['farben'];
   ort: [number, number, number]; drehung: number;
 }) {
-  const wahl = useMemo(() => bewohnerWahl(figur, blick, farben), [figur, blick, farben]);
+  // D577: wer eine eigene Datei hat, steht auch drinnen mit ihr (LOD0, die Stube ist nah).
+  const eigen = bewohnerDatei(figur);
+  const wahl = useMemo(() => (eigen ? null : bewohnerWahl(figur, blick, farben)), [eigen, figur, blick, farben]);
   // Dieselbe leichte Gestalt wie draussen (D176) — wer drinnen steht, ist der von der Strasse.
-  const g1 = useGLTF(wahl ? `/figuren/held/${wahl.koerper}-${wahl.kleid}-leicht.glb` : `/figuren/${figur}.glb`);
-  const g2 = useGLTF(wahl ? HELD_CLIPS : `/figuren/${figur}.glb`);
+  const g1 = useGLTF(eigen ?? (wahl ? `/figuren/held/${wahl.koerper}-${wahl.kleid}-leicht.glb` : `/figuren/${figur}.glb`));
+  const g2 = useGLTF(eigen || wahl ? HELD_CLIPS : `/figuren/${figur}.glb`);
   const scene = useMemo(() => klonSkelett(g1.scene), [g1.scene]);
   useEffect(() => {
     if (wahl) legeWahlAn(scene, wahl);
+    if (eigen) { stelleBewohnerLod(scene, 0, -1); veredleBewohner(scene); }   // D590: Haut, Augen, Haar
     scene.traverse(o => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
     });
-  }, [scene, wahl]);
+  }, [scene, wahl, eigen]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   useEffect(() => {
-    const clips = wahl ? g2.animations : g1.animations;
-    const c = clips.find(a => a.name === (wahl ? 'Idle_Ruhig' : 'Idle_Neutral')) ?? clips.find(a => a.name === 'Idle') ?? clips[0];
+    const clips = eigen || wahl ? g2.animations : g1.animations;
+    const c = clips.find(a => a.name === (eigen || wahl ? 'Idle_Ruhig' : 'Idle_Neutral')) ?? clips.find(a => a.name === 'Idle') ?? clips[0];
     if (c) mixer.clipAction(c).play();
     return () => { mixer.stopAllAction(); };
-  }, [mixer, g1.animations, g2.animations, wahl]);
+  }, [mixer, g1.animations, g2.animations, wahl, eigen]);
   useFrame((_, dt) => mixer.update(dt));
   // Die Gestalten schauen nach −z; `drehung` 0 heisst im Raum: zur Tür, also +π.
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;

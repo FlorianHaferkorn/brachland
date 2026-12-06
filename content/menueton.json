@@ -1,0 +1,13 @@
+{
+  "stand": "D592, 06.12.2026 — Töne im Menü (A-62 (3)). Soulframe spielt Töne in der Oberfläche (Patchnotes Preludes 10/11: „new sound effects for … UI“), welche genau, ist nicht öffentlich belegt. Die Klänge kommen aus dem, was das Menü in der Welt ist: Papier (Heft, Flurkarte), Leder (Liste), Blech (Kante, Bestätigen). Ausgewählt nach Paketbeschreibung, nicht nach Gehör — am M1 anhören.",
+  "an": true,
+  "ordner": "ton/menue",
+  "baender": {
+    "oeffnen": { "dateien": ["oeffnen-1.ogg"], "pegel": 0.35, "streuHalbton": 0.5 },
+    "schliessen": { "dateien": ["schliessen-1.ogg"], "pegel": 0.3, "streuHalbton": 0.5 },
+    "reiter": { "dateien": ["blaettern-1.ogg", "blaettern-2.ogg", "blaettern-3.ogg"], "pegel": 0.3, "streuHalbton": 1 },
+    "wandern": { "dateien": ["wandern-1.ogg", "wandern-2.ogg"], "pegel": 0.12, "streuHalbton": 1.5 },
+    "bestaetigen": { "dateien": ["bestaetigen-1.ogg"], "pegel": 0.25, "streuHalbton": 0.5 }
+  },
+  "quelle": "assets/HERKUNFT.md „Menüton (D592)“: Kenney RPG Audio (CC0) bookOpen, bookClose, bookFlip1–3, handleSmallLeather 1–2, metalLatch; geschnitten mit tools/menuetonbau.sh (Opus 32 kbit/s, mono)."
+}

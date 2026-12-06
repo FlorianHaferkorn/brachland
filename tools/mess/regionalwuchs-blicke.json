@@ -1,0 +1,130 @@
+{
+  "regionen": [
+    {
+      "region": "oental",
+      "proben": [
+        {
+          "id": "oental-gebuesch",
+          "art": "wald",
+          "ort": "-1241.87,-1151.66,160",
+          "bildExtra": "&region=oental&kamera=-1242.96,717.13,-1148.77,-1244.95,716.40,-1143.43&fov=53&zeit=.26&kontur=0"
+        },
+        {
+          "id": "oental-fichte",
+          "art": "wald",
+          "ort": "409.89,247.50,0",
+          "bildExtra": "&region=oental&kamera=409.89,151.96,244.50,409.89,165.29,206.15&fov=51&zeit=.26&kontur=0"
+        },
+        {
+          "id": "oental-8",
+          "art": "wald",
+          "ort": "431.54,-440.11,85.94",
+          "bildExtra": "&region=oental&kamera=429.55,101.94,-440.25,421.44,103.91,-440.83&fov=47&zeit=.26&kontur=0"
+        },
+        {
+          "id": "oental-11",
+          "art": "wald",
+          "ort": "383.81,-501.29,85.94",
+          "bildExtra": "&region=oental&kamera=381.82,97.47,-501.44,375.50,97.25,-501.88&fov=47&zeit=.26&kontur=0"
+        },
+        {
+          "id": "oental-eckbruch103",
+          "art": "haus",
+          "ort": "-485.65,-742.21,0",
+          "bildExtra": "&region=oental&kamera=-482.55,249.91,-742.16,-470.05,248.63,-741.97&fov=44&zeit=0.26&kontur=0"
+        },
+        {
+          "id": "oental-eckbruch295",
+          "art": "haus",
+          "ort": "1860.09,670.25,0",
+          "bildExtra": "&region=oental&kamera=1857.29,67.52,671.57,1845.98,66.31,676.9&fov=44&zeit=0.39&kontur=0"
+        },
+        {
+          "id": "oental-weisstanne",
+          "art": "wald",
+          "ort": "203.18,-249.39,0",
+          "bildExtra": "&region=oental&kamera=203.76,136.58,-252.34,210.98,150.23,-289.26&fov=51&zeit=.26&kontur=0"
+        },
+        {
+          "id": "oental-jungtanne",
+          "art": "wald",
+          "ort": "-1818.35,-1928.17,0",
+          "bildExtra": "&region=oental&kamera=-1819.99,509.78,-1930.68,-1825.63,513.10,-1939.28&fov=51&zeit=.26&kontur=0"
+        }
+      ]
+    },
+    {
+      "region": "fahlmoos",
+      "proben": [
+        {
+          "id": "fahlmoos-typ-wald",
+          "art": "wald",
+          "ort": "1462.94,-1483.76,135",
+          "bildExtra": "&region=fahlmoos&kamera=1462.52,7.47,-1483.34,1424.76,6.42,-1445.58&fov=48&zeit=0.26&kontur=0"
+        },
+        {
+          "id": "fahlmoos-17",
+          "art": "wald",
+          "ort": "411.47,-715.76,0.00",
+          "bildExtra": "&region=fahlmoos&kamera=411.47,9.98,-717.76,411.47,9.57,-722.91&fov=47&zeit=.26&kontur=0"
+        },
+        {
+          "id": "fahlmoos-14",
+          "art": "wald",
+          "ort": "384.66,-600.51,0.00",
+          "bildExtra": "&region=fahlmoos&kamera=384.66,11.11,-602.51,384.66,11.53,-609.80&fov=47&zeit=.26&kontur=0"
+        },
+        {
+          "id": "fahlmoos-eckbruch276",
+          "art": "haus",
+          "ort": "1570.79,-550.5,0",
+          "bildExtra": "&region=fahlmoos&kamera=1568.29,7.7,-548.68,1558.19,10.43,-541.31&fov=44&zeit=0.39&kontur=0"
+        },
+        {
+          "id": "fahlmoos-eckbruch288",
+          "art": "haus",
+          "ort": "1574.24,-553.81,0",
+          "bildExtra": "&region=fahlmoos&kamera=1577.31,7.35,-554.24,1595.63,9.46,-556.82&fov=44&zeit=0.26&kontur=0"
+        },
+        {
+          "id": "fahlmoos-moorbirke",
+          "art": "wald",
+          "ort": "1300.84,-1896.74,0",
+          "bildExtra": "&region=fahlmoos&kamera=1300.84,6.86,-1899.74,1300.84,10.85,-1914.29&fov=51&zeit=.26&kontur=0"
+        }
+      ]
+    }
+  ],
+  "hausfahrt": {
+    "start": [
+      1570.79,
+      -550.5,
+      0
+    ],
+    "bilder": 64,
+    "fov": 44,
+    "schalter": {
+      "region": "fahlmoos",
+      "zeit": ".39",
+      "kontur": "0"
+    },
+    "punkte": [
+      [
+        1568.29,
+        7.7,
+        -548.68,
+        1558.19,
+        10.43,
+        -541.31
+      ],
+      [
+        1566.75,
+        7.7,
+        -550.68,
+        1558.19,
+        10.43,
+        -541.31
+      ]
+    ]
+  }
+}

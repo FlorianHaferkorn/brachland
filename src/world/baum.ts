@@ -27,6 +27,146 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 export type BaumArt = 'fichte' | 'buche';
 
+/**
+ * Ein 70-m-Chunk bleibt ein Draw Call. Je Kamera muss der Instanzpuffer aber nur bis
+ * zum letzten sichtbaren Baum reichen. Der Schattenpass verwendet seine eigene Sicht.
+ */
+export function begrenzeBaumgruppe(mesh: THREE.InstancedMesh, uebergabe: THREE.Vector2): () => void {
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+  // WIND_GLSL bewegt in Modellmetern maximal 0,55 auf X und 0,275 auf Z.
+  const grund = mesh.geometry.boundingBox!.clone().expandByVector(new THREE.Vector3(.56, .01, .29));
+  const boxen: THREE.Box3[] = [], wurzeln: THREE.Vector3[] = [];
+  const matrix = new THREE.Matrix4(), sicht = new THREE.Frustum(), wurzel = new THREE.Vector3(), auge = new THREE.Vector3();
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix);
+    boxen.push(grund.clone().applyMatrix4(matrix));
+    wurzeln.push(new THREE.Vector3().setFromMatrixPosition(matrix));
+  }
+  let vorher = mesh.count;
+  const begrenze = (kamera: THREE.Camera, farbpass: boolean) => {
+    vorher = mesh.count;
+    if (kamera instanceof THREE.ArrayCamera || vorher > boxen.length) return;
+    matrix.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse).multiply(mesh.matrixWorld);
+    sicht.setFromProjectionMatrix(matrix, kamera.coordinateSystem, kamera.reversedDepth);
+    auge.setFromMatrixPosition(kamera.matrixWorld);
+    const ende2 = (uebergabe.x + .02) ** 2;  // Reserve für die Float32-Distanz im Shader
+    while (mesh.count > 0) {
+      const i = mesh.count - 1;
+      if (sicht.intersectsBox(boxen[i]) && (!farbpass ||
+        wurzel.copy(wurzeln[i]).applyMatrix4(mesh.matrixWorld).distanceToSquared(auge) < ende2)) break;
+      mesh.count--;
+    }
+  };
+  const vorherFarbe = mesh.onBeforeRender, nachherFarbe = mesh.onAfterRender;
+  const vorherTiefe = mesh.onBeforeShadow, nachherTiefe = mesh.onAfterShadow;
+  mesh.onBeforeRender = (_gl, _szene, kamera) => begrenze(kamera, true);
+  mesh.onBeforeShadow = (_gl, _netz, _kamera, sonne) => begrenze(sonne, false);
+  mesh.onAfterRender = mesh.onAfterShadow = () => { mesh.count = vorher; };
+  return () => {
+    mesh.onBeforeRender = vorherFarbe; mesh.onAfterRender = nachherFarbe;
+    mesh.onBeforeShadow = vorherTiefe; mesh.onAfterShadow = nachherTiefe;
+  };
+}
+
+/** Die Geometrie und der Impostor verformen dieselbe gebackene Kronenform. */
+export interface Kronenform {
+  hoehe: number;
+  breite: number;
+  astAnsatz: number;
+  astAbstand: number;
+  astEnde: number;
+  fuelle: number;
+  /** Höhenmarken der gewachsenen Krone; dieselben Marken entzerren den Fernatlas. */
+  etagen: [number, number, number];
+  licht: [number, number];
+  gegenast: number;
+}
+
+export function weltKronenform(art: BaumArt, hoehe: number, variante: number): Kronenform {
+  const fichte = art === 'fichte';
+  const astAnsatz = fichte ? .16 : .42;
+  const astAbstand = fichte ? .0845 : .62;
+  const v = variante % 4;
+  const richtung = v * 2.4 + (fichte ? .35 : 1.8);
+  const verlagerung = (fichte ? .069 : .11) * [1.12, .65, .88, 1][v];
+  return {
+    hoehe,
+    etagen: [[.31,.60,.81], [.39,.53,.74], [.29,.50,.82], [.37,.62,.75]][v] as [number, number, number],
+    licht: [Math.cos(richtung)*verlagerung, Math.sin(richtung)*verlagerung],
+    gegenast: [1, -.62, .70, -.90][v],
+    breite: (fichte ? 1.23 : 1.22) + [.06, 0, .10, -.04][v],
+    astAnsatz, astAbstand, astEnde: astAnsatz + astAbstand * (fichte ? 10 : 1),
+    // Die Triebe bringen ihre tatsächliche Dicke und gestaffelte Höhe aus Blender mit.
+    fuelle: .22,
+  };
+}
+
+/** Interpolierte Astetagen. Die Nadelzweige gewinnen Tiefe, die Luft zwischen den Quirlen bleibt. */
+export function kronenHoehe(y: number, form: Kronenform): number {
+  const t = y / form.hoehe;
+  if (t <= .14 || t >= Math.max(1, form.astEnde)) return y;
+  const etage = (t - form.astAnsatz) / form.astAbstand;
+  const phase = etage - Math.floor(etage) - .5;
+  const abstand = Math.abs(phase);
+  const abgebildet = abstand <= .22 ? abstand * form.fuelle / .22
+    : form.fuelle + (abstand - .22) * (.5 - form.fuelle) / .28;
+  const u = t > form.astAnsatz && t < form.astEnde
+    ? t + (Math.sign(phase) * abgebildet - phase) * form.astAbstand : t;
+  if (u >= 1) return u * form.hoehe;
+  const [a, b, c] = form.etagen;
+  const neu = u < .35 ? .14 + (u - .14) * (a - .14) / .21
+    : u < .56 ? a + (u - .35) * (b - a) / .21
+    : u < .78 ? b + (u - .56) * (c - b) / .22 : c + (u - .78) * (1 - c) / .22;
+  return neu * form.hoehe;
+}
+
+// Der Schaft strebt nach oben zum Licht, ein tieferer Seitenast füllt die Gegenrichtung.
+function kronenVersatz(y: number, form: Kronenform): number {
+  const t = y / form.hoehe;
+  const gabel = Math.max(0, 1 - Math.abs(t - .53) / .33);
+  return form.hoehe * THREE.MathUtils.smoothstep(t, .52, .75)
+    * (THREE.MathUtils.smoothstep(t, .14, .94) - gabel * gabel * form.gegenast * .82);
+}
+
+function kronenBreite(y: number, form: Kronenform): number {
+  const t = y / form.hoehe;
+  const ansatz = THREE.MathUtils.smoothstep(t, form.astAnsatz - .06, form.astAnsatz + .13);
+  const auslauf = 1 - .30 * THREE.MathUtils.smoothstep(t, .67, 1);
+  const lichtung = Math.max(0, 1 - Math.abs(t - (.59 + .14 * form.gegenast)) / .23);
+  return 1 + (form.breite - 1) * ansatz * auslauf * (1 - .48 * lichtung);
+}
+
+/** Modelliert das Netz einmal nach dem GLB-Import. Erdanschluss und Dreieckszahl bleiben erhalten. */
+export function verdichteBaumkrone(geometrie: THREE.BufferGeometry, form: Kronenform): void {
+  const position = geometrie.getAttribute('position');
+  const normale = geometrie.getAttribute('normal');
+  const richtung = new THREE.Vector3();
+  const abstand = form.hoehe * .0001;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+    const breite = kronenBreite(y, form);
+    const neuY = kronenHoehe(y, form);
+    const versatz = kronenVersatz(y, form);
+    position.setXYZ(i, x * breite + form.licht[0] * versatz, neuY, z * breite + form.licht[1] * versatz);
+    if (!normale) continue;
+    // Inverse transponierte Jacobi-Matrix. Die Kanten der Etagen bleiben weich beleuchtet.
+    const b = (kronenBreite(y + abstand, form) - kronenBreite(y - abstand, form)) / (2 * abstand);
+    const h = (kronenHoehe(y + abstand, form) - kronenHoehe(y - abstand, form)) / (2 * abstand);
+    richtung.fromBufferAttribute(normale, i);
+    richtung.x /= breite;
+    richtung.z /= breite;
+    const drift = (kronenVersatz(y + abstand, form) - kronenVersatz(y - abstand, form)) / (2 * abstand);
+    richtung.y = (richtung.y - b * (x * richtung.x + z * richtung.z)
+      - drift * (form.licht[0] * richtung.x + form.licht[1] * richtung.z)) / h;
+    richtung.normalize();
+    normale.setXYZ(i, richtung.x, richtung.y, richtung.z);
+  }
+  position.needsUpdate = true;
+  if (normale) normale.needsUpdate = true;
+  geometrie.computeBoundingBox();
+  geometrie.computeBoundingSphere();
+}
+
 export interface BaumWerte {
   /** Gesamthöhe in Metern. */
   hoehe: number;

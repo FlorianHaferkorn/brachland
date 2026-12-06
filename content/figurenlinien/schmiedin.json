@@ -1,0 +1,49 @@
+{
+  "id": "schmiedin",
+  "region": "oental",
+  "entwurf": "F6",
+  "name": "Die Schmiedin",
+  "fraktion": "erbe",
+  "auftraege": [
+    "harz-fuer-die-esse",
+    "was-am-werkstor-haengt",
+    "der-kern-im-stau"
+  ],
+  "fragmente": [
+    "werkstor-aushang"
+  ],
+  "zweige": [
+    {
+      "id": "ohne-aushang",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-kern-im-stau"
+        }
+      ],
+      "ohne": [
+        {
+          "art": "finde",
+          "fragment": "werkstor-aushang"
+        }
+      ],
+      "endgueltig": true,
+      "bedeutet": "Ausgang c: Sie fasst den Kern, ohne zu wissen, was sie vollendet. Der Bote sagt es ihr nach dem Wandel."
+    },
+    {
+      "id": "kern-gefasst",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-kern-im-stau"
+        }
+      ],
+      "bedeutet": "Kern gefasst, Aushang gelesen. Wem sie ihn gibt (a: Marke, b: Bote), ist noch nicht gebaut."
+    }
+  ],
+  "fehlt": [
+    "Ausgang a/b: den Kern an die Marke oder an den Boten — Zielart bringe und Gabe an Wanderfiguren fehlen (Quests v1 §9.1, §9.3)."
+  ]
+}

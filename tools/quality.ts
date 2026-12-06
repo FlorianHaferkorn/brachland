@@ -22,6 +22,14 @@ type Befund = { schwere: 'stop' | 'warnung'; bereich: string; text: string };
 const befunde: Befund[] = [];
 const stop = (bereich: string, text: string) => befunde.push({ schwere: 'stop', bereich, text });
 const warn = (bereich: string, text: string) => befunde.push({ schwere: 'warnung', bereich, text });
+/**
+ * D286: Budgetgrenzen aufgehoben (Flo 15.11.2026: „Budgetgrenzen sind erstmal aufgehoben“, ADR-0016: Zielgerät
+ * ist der neue Laptop, nicht mehr M1/Handy). Grössen-Budgets (Kreatur-GLB, Gesamtpaket, Materialien, Dreiecke je
+ * Kreatur) melden nur noch als Warnung, damit die Zahl sichtbar bleibt; Herkunft und Lizenz bleiben hart.
+ * Zurück: `BUDGET_HART = true`.
+ */
+const BUDGET_HART = false;
+const budget = (bereich: string, text: string) => (BUDGET_HART ? stop : warn)(bereich, text);
 
 // ---------------------------------------------------------------- Schwellen
 const BUDGET = {
@@ -121,7 +129,7 @@ for (const { f, k } of kreaturen) {
   if (/TODO|TBD|xxx|placeholder/i.test(JSON.stringify(k)))
     stop('Inhalt', `${f}: enthält Platzhalter-Marker`);
   if ((k.zielTris ?? 4000) > BUDGET.trisMax)
-    stop('Assets', `${f}: zielTris ${k.zielTris} über Budget ${BUDGET.trisMax}`);
+    budget('Assets', `${f}: zielTris ${k.zielTris} über Budget ${BUDGET.trisMax}`);
 
   // Werteprogression: Zuwachs je Stufe muss im Korridor liegen
   for (let i = 1; i < k.stufen.length; i++) {
@@ -216,10 +224,10 @@ if (existsSync('public/creatures')) {
   for (const f of readdirSync('public/creatures').filter(f => f.endsWith('.glb'))) {
     const kb = statSync(join('public/creatures', f)).size / 1024;
     gesamt += kb;
-    if (kb > BUDGET.glbKB) stop('Assets', `${f}: ${kb.toFixed(0)} KB über Budget ${BUDGET.glbKB} KB`);
+    if (kb > BUDGET.glbKB) budget('Assets', `${f}: ${kb.toFixed(0)} KB über Budget ${BUDGET.glbKB} KB`);
   }
   if (gesamt / 1024 > BUDGET.paketMB)
-    stop('Assets', `Gesamtpaket ${(gesamt / 1024).toFixed(1)} MB über ${BUDGET.paketMB} MB — Offline-Cache gefährdet`);
+    budget('Assets', `Gesamtpaket ${(gesamt / 1024).toFixed(1)} MB über ${BUDGET.paketMB} MB — Offline-Cache gefährdet`);
 } else warn('Assets', 'kein Kreaturenmodell — offener Posten, nicht mehr Absicht: ADR-0002 ist seit dem '
   + '16.08.2026 erfüllt und die Stilreferenz steht. Es fehlen Rohmodelle (G-119, G-120)');
 
@@ -257,6 +265,7 @@ if (existsSync('public/creatures')) {
     const figuren = [
       ...(existsSync('public/figuren') ? readdirSync('public/figuren') : []),
       ...(existsSync('public/figuren/kampf') ? readdirSync('public/figuren/kampf') : []),
+      ...(existsSync('public/figuren/bewohner') ? readdirSync('public/figuren/bewohner') : []),
       ...(existsSync('public/creatures/kampf') ? readdirSync('public/creatures/kampf').map(f => `kampf/${f}`) : []),
     ];
     const tot = genannt.filter(n => !dateien.includes(n) && !figuren.includes(n));
@@ -316,9 +325,45 @@ if (existsSync('public/material')) {
   const ohne = dateien.filter(f => !herkunft.includes(f));
   if (ohne.length) stop('Materialien', `ohne Herkunftsangabe: ${ohne.join(', ')}`);
   const gesamt = dateien.reduce((s, f) => s + statSync(join('public/material', f)).size, 0) / 1024;
-  if (gesamt > 12 * 1024) stop('Materialien', `${(gesamt / 1024).toFixed(1)} MB über Budget 12 MB`);
+  if (gesamt > 12 * 1024) budget('Materialien', `${(gesamt / 1024).toFixed(1)} MB über Budget 12 MB`);
   if (!ohne.length)
     console.log(`  · [Materialien] ${dateien.length} Bilder mit Herkunft, zusammen ${(gesamt / 1024).toFixed(1)} MB`);
+}
+
+/**
+ * Kampfton (`public/ton`, D427, ADR-0013): Herkunft je Datei wie bei den Materialien, Budget 400 KB — kurze
+ * Opus-Aufnahmen, die im Precache stehen (`vite.config.ts`).
+ */
+if (existsSync('public/ton/kampf')) {
+  const dateien = readdirSync('public/ton/kampf').filter(f => f.endsWith('.ogg'));
+  const herkunft = existsSync('assets/HERKUNFT.md') ? readFileSync('assets/HERKUNFT.md', 'utf8') : '';
+  const ohne = dateien.filter(f => !herkunft.includes(f));
+  if (ohne.length) stop('Kampfton', `ohne Herkunftsangabe: ${ohne.join(', ')}`);
+  const gesamt = dateien.reduce((s, f) => s + statSync(join('public/ton/kampf', f)).size, 0) / 1024;
+  if (gesamt > 400) budget('Kampfton', `${gesamt.toFixed(0)} KB über Budget 400 KB`);
+  if (!ohne.length) console.log(`  · [Kampfton] ${dateien.length} Aufnahmen mit Herkunft, zusammen ${gesamt.toFixed(0)} KB`);
+}
+
+/** Bodenton (`public/ton/boden`, D579): dieselbe Herkunftspflicht, Budget 250 KB (73 kurze Opus-Aufnahmen, Precache). */
+if (existsSync('public/ton/boden')) {
+  const dateien = readdirSync('public/ton/boden').filter(f => f.endsWith('.ogg'));
+  const herkunft = existsSync('assets/HERKUNFT.md') ? readFileSync('assets/HERKUNFT.md', 'utf8') : '';
+  const ohne = dateien.filter(f => !herkunft.includes(f));
+  if (ohne.length) stop('Bodenton', `ohne Herkunftsangabe: ${ohne.join(', ')}`);
+  const gesamt = dateien.reduce((s, f) => s + statSync(join('public/ton/boden', f)).size, 0) / 1024;
+  if (gesamt > 250) budget('Bodenton', `${gesamt.toFixed(0)} KB über Budget 250 KB`);
+  if (!ohne.length) console.log(`  · [Bodenton] ${dateien.length} Aufnahmen mit Herkunft, zusammen ${gesamt.toFixed(0)} KB`);
+}
+
+/** Menüton (`public/ton/menue`, D592): dieselbe Herkunftspflicht, Budget 30 KB (acht kurze Opus-Aufnahmen, Precache). */
+if (existsSync('public/ton/menue')) {
+  const dateien = readdirSync('public/ton/menue').filter(f => f.endsWith('.ogg'));
+  const herkunft = existsSync('assets/HERKUNFT.md') ? readFileSync('assets/HERKUNFT.md', 'utf8') : '';
+  const ohne = dateien.filter(f => !herkunft.includes(`ton/menue/${f}`));
+  if (ohne.length) stop('Menüton', `ohne Herkunftsangabe: ${ohne.join(', ')}`);
+  const gesamt = dateien.reduce((s, f) => s + statSync(join('public/ton/menue', f)).size, 0) / 1024;
+  if (gesamt > 30) budget('Menüton', `${gesamt.toFixed(0)} KB über Budget 30 KB`);
+  if (!ohne.length) console.log(`  · [Menüton] ${dateien.length} Aufnahmen mit Herkunft, zusammen ${gesamt.toFixed(0)} KB`);
 }
 
 /**
@@ -336,7 +381,10 @@ if (existsSync('public/creatures/kampf')) {
     const pfad = join('public/creatures/kampf', f);
     const kb = statSync(pfad).size / 1024;
     if (!herkunft.includes(`kampf/${f}`)) stop('Kampftiere', `${f} ohne Herkunftsangabe`);
-    if (kb > 300) stop('Kampftiere', `${f}: ${kb.toFixed(0)} KB über Budget 300 KB`);
+    // D576: Zielbild-Tiere (`<tier>-zb.glb`, nur mit `?tiere=zielbild`) tragen drei Karten 1024² WebP (450–590 KB) und
+    // zwei LOD — eigenes Budget 1100 KB; die Obergrenzen je Tier prüft `tests/tierspiel.test.ts`.
+    const budget = f.endsWith('-zb.glb') ? 1100 : 300;
+    if (kb > budget) stop('Kampftiere', `${f}: ${kb.toFixed(0)} KB über Budget ${budget} KB`);
     const buf = readFileSync(pfad);
     const g = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
     if (!g.skins?.length || !g.animations?.length) stop('Kampftiere', `${f} ohne Skin oder Clips`);
@@ -351,10 +399,31 @@ if (existsSync('public/figuren/kampf')) {
     const kb = statSync(pfad).size / 1024;
     if (!herkunft.includes(f)) stop('Kampfclips', `${f} ohne Herkunftsangabe`);
     // D173: Die Waffenmodelle sind Netze ohne Animation — eigenes, kleines Budget.
-    if (f === 'waffen.glb') {
-      // D178: 60 → 100 KB — die meisterlichen Modelle (Stufe 3) liegen mit drin.
-      if (kb > 100) stop('Waffenmodelle', `${f}: ${kb.toFixed(0)} KB über Budget 100 KB`);
+    // D575: `waffen-d421.glb` ist der Stand vor D575, nur mit `?waffen=d421` geladen (Vergleich am M1).
+    if (f === 'waffen.glb' || f === 'waffen-d421.glb') {
+      // D178: 60 → 100 KB — die meisterlichen Modelle (Stufe 3) liegen mit drin. D575: 100 → 130 KB — feinere Rundungen
+      // (1300–1700 statt 200–540 Dreiecke je Waffe) und dazu Normalen und UV für die gebackenen Karten (117 KB gemessen;
+      // die Karten selbst liegen unter `public/material/waffen-*.webp`). D595: 130 → 260 KB — Schliff, Axtkopf und Fasen als
+      // Geometrie, Lederwicklungen und Riemen als überlappendes Band statt Hülse (Dreiecke gesamt 12.504 → 21.632, je
+      // Waffe 544–3.944), und erstmals wirklich mit UV: Bis D595 warf das Packen TEXCOORD_0 weg (`prune` ohne
+      // `keepAttributes`), die 117 KB von D575 waren ohne UV. 250 KB gemessen (ohne UV wären es 172). Die Datei lädt nur
+      // mit Kampf; Obergrenze je Waffe in `tests/waffenform.test.ts`.
+      if (kb > 260) stop('Waffenmodelle', `${f}: ${kb.toFixed(0)} KB über Budget 260 KB`);
       console.log(`  · [Waffenmodelle] ${f}: ${kb.toFixed(0)} KB`);
+      continue;
+    }
+    // D596: Teilebibliothek — ein Modell je Teil (A-72), vier Axtköpfe und zwei Stiele (876–1476 Dreiecke je Teil,
+    // `tests/teilbau.test.ts` deckelt bei 2500) plus 42 Gestalt-Netze (Wicklung, Brand, Kerben, Zeichen). 162 KB gemessen;
+    // Budget 220 KB, damit Klinge, Saufeder und Zeug nach demselben Muster dazukommen können, ohne das Tor zu heben,
+    // bevor man ihre Grösse kennt. Ein Atlas (`public/material/waffenteile-axt-*.webp`, ~400 KB) zählt im Materialbudget.
+    // Die Datei lädt nur mit `?axtbau=` (bis die Schmiede Teile wählen kann).
+    if (f === 'waffenteile.glb') {
+      if (kb > 220) stop('Waffenteile', `${f}: ${kb.toFixed(0)} KB über Budget 220 KB`);
+      const buf = readFileSync(pfad);
+      const g = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+      const teile = (g.nodes ?? []).filter((k: { name?: string }) => k.name?.startsWith('Teil_')).length;
+      if (!teile) stop('Waffenteile', `${f} ohne Knoten Teil_*`);
+      console.log(`  · [Waffenteile] ${f}: ${teile} Teile, ${kb.toFixed(0)} KB`);
       continue;
     }
     // D173: 300 KB statt 250 — die UAL2-Clips (Kombos, Block, Treffer) sind je Bild geschlüsselt,
@@ -371,7 +440,7 @@ if (existsSync('public/figuren/kampf')) {
 
 /**
  * Hauptfigur (D175, `tools/heldbau.py`): eine Datei je Gestalt, texturiert, plus gemeinsame Clips.
- * Budget 1,3 MB je Gestalt (lädt einmal, nur die gewählte) und 700 KB für die Clips (seit D184).
+ * Budget 1,3 MB je Gestalt (lädt einmal, nur die gewählte) und 800 KB für die Clips (seit D414, vorher 700).
  */
 if (existsSync('public/figuren/held')) {
   const herkunft = readFileSync('assets/HERKUNFT.md', 'utf8');
@@ -379,9 +448,39 @@ if (existsSync('public/figuren/held')) {
     const kb = statSync(join('public/figuren/held', f)).size / 1024;
     if (!herkunft.includes(f)) stop('Held', `${f} ohne Herkunftsangabe`);
     // D184: Clips 600 → 700 KB für die fünf Speerclips (+89 KB).
-    const grenze = f === 'held-clips.glb' ? 700 : f.includes('-leicht') ? 650 : 1300;
+    // D414: 700 → 800 KB für sechs Messerclips und Geraet_Blasebalg (+128 KB, 657 → 785). Lädt einmal, mit der Figur.
+    // D456: 800 → 1100 KB (789 → 1024). 33 Clips sind neu aus Schlüsselbildern gebaut, davon 17 zusätzlich (fünf Klinge,
+    // vier Hirschfänger, vier Körper; die vier UAL2-Klingenhiebe bleiben für den Wegelagerer), und jeder trägt jetzt
+    // jedes Bild statt nur der Schlüssel (Bögen, Überlappung, stehende Füsse — `tests/clipguete.test.ts`). Das
+    // Gesamtbudget ist seit D286 nur Warnung; sparen liesse sich mit den UAL2-Hieben (rund 60 KB), sobald der
+    // Wegelagerer die eigenen Clips spielt.
+    // D460: 1100 → 1400 KB (1024 → 1339). Siebzehn Clips dazu: die Fortbewegung als gerechnete Zyklen (Gang, Laufschritt,
+    // Sprint, Anlauf, Abstoppen, Wenden ×4, Rolle, Sprung ×2, Klettern, Schwimmen — jedes Bild steht in der Datei, Lauf
+    // und Sprint mit 48 Bildern/s, weil der Fuss dort nur 0,10–0,21 s steht) und drei Trage-Huten. `Run_Paket` und
+    // `Roll_Paket` (die abgelösten Paketclips, rund 30 KB) bleiben für den Vergleich am M1 und als Rückweg; die fünf
+    // UAL2-Klingenclips bleiben, bis D458 die Gegner umgestellt hat. Das Gesamtbudget ist seit D286 nur Warnung.
+    const grenze = f === 'held-clips.glb' ? 1400 : f.includes('-leicht') ? 650 : 1300;
     if (kb > grenze) stop('Held', `${f}: ${kb.toFixed(0)} KB über Budget ${grenze} KB`);
     console.log(`  · [Held] ${f}: ${kb.toFixed(0)} KB`);
+  }
+}
+
+/**
+ * Bewohner auf Zielbild-Niveau (D577, `tools/bewohnerbau.py`): eine Datei je Figur am Spielskelett, gelistet in
+ * `public/figuren/bewohner/register.json` mit Budget (Grösse, Dreiecke je LOD). Jede Datei braucht Herkunft und
+ * einen Registereintrag; die Skelettgleichheit prüft `tests/bewohnerfigur.test.ts`.
+ */
+if (existsSync('public/figuren/bewohner')) {
+  const herkunft = readFileSync('assets/HERKUNFT.md', 'utf8');
+  const reg = JSON.parse(readFileSync('public/figuren/bewohner/register.json', 'utf8')) as
+    { budget: { kb: number; lod0: number; lod1: number }; figuren: Record<string, { lod0: number; lod1: number }> };
+  for (const f of readdirSync('public/figuren/bewohner').filter(f => f.endsWith('.glb'))) {
+    const kb = statSync(join('public/figuren/bewohner', f)).size / 1024, e = reg.figuren[f.replace('.glb', '')];
+    if (!herkunft.includes(`bewohner/${f}`)) stop('Bewohner', `${f} ohne Herkunftsangabe`);
+    if (!e) { stop('Bewohner', `${f} fehlt in register.json`); continue; }
+    if (kb > reg.budget.kb) stop('Bewohner', `${f}: ${kb.toFixed(0)} KB über Budget ${reg.budget.kb} KB`);
+    if (e.lod0 > reg.budget.lod0 || e.lod1 > reg.budget.lod1) stop('Bewohner', `${f}: ${e.lod0}/${e.lod1} Dreiecke über Budget ${reg.budget.lod0}/${reg.budget.lod1}`);
+    console.log(`  · [Bewohner] ${f}: ${kb.toFixed(0)} KB, LOD0 ${e.lod0} △, LOD1 ${e.lod1} △`);
   }
 }
 

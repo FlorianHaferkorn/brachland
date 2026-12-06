@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-09-17
+last-reviewed: 2026-12-05
 shelf-life-days: 365
 ---
 # ADR-0007 — Echtzeitkampf statt Runden: Soulframe als Vorlage für die Mechanik, nicht für die Gestalt
@@ -35,6 +35,45 @@ ADR-0004 sagt „fremdes IP tabu — eigene Kreaturen, Namen, Welt". Das gilt we
   nicht.
 - Die Wanderin (D126, Quaternius CC0) bleibt die Spielfigur und wird in diese Richtung
   **eigenständig** weiterentwickelt.
+
+**Nachtrag D431 (23.11.2026, Flo: „formuliere sie so, dass du keine falschen Begründungen abgibst“) — die
+Regel im genauen Wortlaut.** Sie heisst **„keine fremde Gestaltung übernehmen“** und betrifft das, was am
+Spiel als Werk geschützt sein kann oder es unverwechselbar macht:
+
+- *Nicht übernommen werden:* Figuren, Gegner- und Kreaturendesigns, Rüstungen, Waffenentwürfe, Wappen,
+  Namen und Begriffe, Texte, Oberflächen, Musik und Ton, die Gestaltung bestimmter Orte und Level, und
+  **unverwechselbare Bewegungsfolgen einer bestimmten Spielfigur** (eine markante Kombo, eine Signatur-
+  Animation).
+- *Begründung, genau:* (1) **Recht** — solche Gestaltung kann urheber-, marken- oder wettbewerbsrechtlich
+  geschützt sein; Spielregeln und Mechaniken grundsätzlich nicht (Ausnahme: einzelne Mechaniken können in
+  manchen Ländern patentiert sein — bei sehr spezifischen Mechaniken prüfen). (2) **Eigene Identität** — ein
+  Spiel mit fremden Gestalten wird als Nachahmung gelesen.
+- *Ausdrücklich erlaubt:* Regelwerk und Mechaniken; Handwerk (wie ein Spiel Gewicht, Licht, Quests löst);
+  fremde Spiele als Messlatte und Stimmungsreferenz; **reale Bewegungen und Techniken** (Fechtbücher, HEMA,
+  Holzfällerei, Jagd) — sie gehören niemandem.
+- *Nicht von dieser Regel erfasst:* ob ein bestimmtes **Bild, Video oder Modell** benutzt werden darf. Das
+  regeln die Rechte am Material und die Nutzungsbedingungen der Quelle (ADR-0013 Punkt 5), nicht diese
+  Regel. Wer Material ablehnt, nennt den richtigen Grund.
+
+**Nachtrag D574 (05.12.2026, Flo: „orientiere dich bei den Menüs an Phantom Blade Zero … auch das Aussehen bitte
+und die Sprache“; gewählt: „näher ran, ADR lockern“) — engere Anlehnung bei Menüs und Anzeigen.** Für Menüs,
+Pausenbildschirm, Heft, Karte und die Anzeigen im Spiel darf sich BRACHLAND enger an ein Vorbild anlehnen als
+sonst:
+
+- *Erlaubt:* der **Aufbau** (Reiter und Unterreiter, welche Seite was enthält, wie tief man klickt), die
+  **Anordnung** auf dem Bildschirm (wo Liste, Beschreibung, Bild stehen), die **Informationshierarchie** (was
+  gross, was klein, was verborgen ist), **Bedienmuster** (Tasten, Wechsel, Bestätigen) und der **Tonfall** der
+  Texte (knapp, geerdet, düster, persönlich, ohne Heldenpathos).
+- *Weiter nicht erlaubt:* fremde **Schriften**, **Grafiken**, Symbole und Ornamente, Logos, ein übernommenes
+  Farbschema als Ganzes, und **Texte oder Formulierungen**. Aussehen und Wortlaut entstehen aus den eigenen
+  Mitteln der Welt (Papier, Tinte, Leder, rostiges Blech der Alt-Tech; Deutsch, Oberbayern/Inntal).
+- *Begründung:* Aufbau, Bedienung und Tonfall sind Handwerk und nicht als Werk geschützt; Schrift, Grafik
+  und Text können es sein (Punkt 1 oben). Die Lockerung erhöht die Ähnlichkeit und damit das Restrisiko,
+  dass ein Menü als Nachahmung gelesen wird — darum gilt sie nur für Menüs und Anzeigen und nur für Aufbau,
+  Anordnung, Bedienung und Ton.
+- *Unverändert:* Welche Bilder als Vorlage dienen dürfen, regelt ADR-0013 Punkt 5. Fremde Spielbilder werden
+  nicht ins Repo oder in Werkzeuge geladen; die Anlehnung stützt sich auf Beschreibungen (Rezensionen,
+  Anleitungen) und auf das, was Flo selbst am Spiel beschreibt.
 
 ### 2. Was fällt, was bleibt, was fehlt
 
