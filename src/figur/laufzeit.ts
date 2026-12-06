@@ -286,6 +286,8 @@ export interface FeinEingabe {
    * Boden; ausgelöst beim Wechsel unter `standHoehe`, gelöst erst über dem Doppelten (gegen Flattern am Hang).
    */
   aufsatz?: (x: number, z: number, bein: number) => void;
+  /** D591: Atem kommt aus dem Formschlüssel am Netz (`tierleben.ts`) — dann hier kein Atemnicken der Wirbel. */
+  atemAus?: boolean;
 }
 
 export interface FeinAusgabe {
@@ -471,7 +473,7 @@ export class Koerperfein {
     const rx = Math.cos(g), rz = -Math.sin(g), hx = Math.sin(g), hz = Math.cos(g);
     const w = this.wirbel, nw = w.length;
     const [seit, rueck] = trefferSchritt(this.treffer, d, FIGUR.treffer);
-    const hub = atemSchritt(this.atem, e.rennen > 0 ? e.tempo / e.rennen : 0, d, FIGUR.atem) * this.stehen.x * e.staerke;
+    const hub = atemSchritt(this.atem, e.rennen > 0 ? e.tempo / e.rennen : 0, d, FIGUR.atem) * this.stehen.x * e.staerke * (e.atemAus ? 0 : 1);
     // Blick: gegen die Richtung der Schultern (Hüfte + Verdrehung), geglättet; ohne Ziel zurück auf 0.
     const b = FIGUR.blick;
     let zg = 0, zn = 0;

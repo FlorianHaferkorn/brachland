@@ -12,6 +12,11 @@
  * (die Bewegung im Clip bleibt dieselbe, nur um das neue Gelenk) und die inversen Bindematrizen neu gerechnet. Das Netz
  * kommt neu, mit UV, Normalen und drei Karten (Farbe, Normale, Rauheit im Grünkanal); der Signalpunkt ist ein zweites
  * Material. Das alte Netz und seine Vertexfarbe fallen weg.
+ *
+ * D591: je Netz ein Formschlüssel `atmen` (Verschiebung beim Einatmen, 1 = 1 cm; die Laufzeit setzt den Einfluss), die
+ * Fellkarten als drittes Material `zielbild_fell_<tier>` (Haaratlas mit Alpha, `MASK`, Vorder- und Rückseite als eigene Flächen, Farbe je Ecke
+ * `COLOR_0`). Der Wurzelkeiler hat kein eigenes Kampfmodell: Skelett und Clips kommen aus `k7-wolf.glb` (A-64 (1)),
+ * die Datei heisst `wurzelkeiler-zb.glb`.
  */
 import { Accessor, Document, NodeIO, type Node, type Texture } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -42,11 +47,13 @@ const punkt = (m: M4, p: number[]) => [0, 1, 2].map(r => m[r] * p[0] + m[4 + r] 
 /** Blender (z oben) → glTF (y oben). */
 const gl = (p: number[]) => [p[0], p[2], -p[1]];
 
-interface Teil { material: string; P: number[][]; N: number[][]; UV: number[][]; J: string[][]; W: number[][]; I: number[] }
+interface Teil { material: string; P: number[][]; N: number[][]; UV: number[][]; J: string[][]; W: number[][]; I: number[]; A?: number[][]; C?: number[][] }
+/** D591: Kampfmodell, dessen Skelett und Clips das Tier trägt (Keiler: der Wolf). */
+const SKELETT: Record<string, string> = { grathorn: 'grathorn', spuerfuchs: 'spuerfuchs', wurzelkeiler: 'k7-wolf' };
 const SIGNAL = [0.62, 0.81, 0.89];
 
 async function baue(tier: string, ordner: string, io: NodeIO) {
-  const quelle = `public/creatures/kampf/${tier}.glb`;
+  const quelle = `public/creatures/kampf/${SKELETT[tier] ?? tier}.glb`;
   const ziel = `public/creatures/kampf/${tier}-zb.glb`;
   const doc = await io.read(quelle);
   await doc.transform(dequantize());
@@ -81,7 +88,9 @@ async function baue(tier: string, ordner: string, io: NodeIO) {
   // Verschiebungskanäle um denselben Betrag: die Bewegung im Clip bleibt, nur um das neue Gelenk.
   for (const a of root.listAnimations()) for (const c of a.listChannels()) {
     const d = versatz.get(c.getTargetNode()!); if (!d || c.getTargetPath() !== 'translation') continue;
-    const out = c.getSampler()!.getOutput()!; const arr = out.getArray()!.slice();
+    // D591: Jeder Kanal bekommt seine eigene Kopie — Clips teilen gleiche Schlüssel (z. B. stehende Verschiebung in `Idle`)
+    // über einen gemeinsamen Accessor; ohne Kopie wurde der Versatz mehrfach addiert (Fuchs `Idle`: Hals 60 cm verschoben).
+    const out = c.getSampler()!.getOutput()!.clone(); c.getSampler()!.setOutput(out); const arr = out.getArray()!.slice();
     const n = c.getSampler()!.getInterpolation() === 'CUBICSPLINE' ? 3 : 1;
     for (let i = 0; i < arr.length / 3; i++) if (n === 1 || i % 3 === 1) for (let k = 0; k < 3; k++) arr[i * 3 + k] += d[k];
     out.setArray(arr);
@@ -99,6 +108,9 @@ async function baue(tier: string, ordner: string, io: NodeIO) {
   };
   const koerper = doc.createMaterial(`zielbild_${tier}`).setMetallicFactor(0).setRoughnessFactor(1)
     .setBaseColorTexture(karte('farbe', 'srgb')).setNormalTexture(karte('normale', 'linear')).setMetallicRoughnessTexture(karte('rau', 'linear'));
+  const fell = doc.createMaterial(`zielbild_fell_${tier}`).setMetallicFactor(0).setRoughnessFactor(0.85)
+    .setBaseColorTexture(doc.createTexture(`${tier}_haar`).setImage(readFileSync(`${ordner}/${tier}_haar.png`)).setMimeType('image/png').setURI(`${tier}_haar.png`))
+    .setAlphaMode('MASK').setAlphaCutoff(0.35).setDoubleSided(false);   // Rückseite als eigene Fläche (Hautnormale)
   const signal = doc.createMaterial('zielbild_signal').setBaseColorFactor([...SIGNAL, 1] as [number, number, number, number])
     .setEmissiveFactor(SIGNAL as [number, number, number]).setRoughnessFactor(0.4).setMetallicFactor(0);
   let dreiecke = 0, ohne = 0;
@@ -108,11 +120,15 @@ async function baue(tier: string, ordner: string, io: NodeIO) {
     for (const t of netz.teile) {
       const n = t.P.length;
       const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), J = new Uint16Array(n * 4), W = new Float32Array(n * 4);
+      const A = new Float32Array(n * 3), C = t.C ? new Float32Array(n * 3) : null;
       for (let i = 0; i < n; i++) {
         P.set(punkt(Binv, gl(t.P[i])), i * 3);
         // Normale: inverse Transponierte des linearen Teils von B⁻¹ — B ist eine Ähnlichkeit, also genügt L, dann normieren.
         const g = gl(t.N[i]); const q = [0, 1, 2].map(r => L[0][r] * g[0] + L[1][r] * g[1] + L[2][r] * g[2]); const l = Math.hypot(...q) || 1;
         N.set(q.map(v => v / l), i * 3); UV.set(t.UV[i], i * 2);
+        // Atmung: Verschiebung mit dem linearen Teil von B⁻¹ (wie die Lage, ohne Verschiebung).
+        const a = gl(t.A?.[i] ?? [0, 0, 0]); A.set([0, 1, 2].map(r => L[0][r] * a[0] + L[1][r] * a[1] + L[2][r] * a[2]), i * 3);
+        if (C && t.C) C.set(t.C[i], i * 3);
         let summe = 0;
         t.J[i].forEach((name, k) => { const x = index.get(name); if (x === undefined) return; J[i * 4 + k] = x; W[i * 4 + k] = t.W[i][k]; summe += t.W[i][k]; });
         if (summe <= 0) { ohne++; J[i * 4] = 0; W[i * 4] = 1; } else for (let k = 0; k < 4; k++) W[i * 4 + k] /= summe;
@@ -122,9 +138,12 @@ async function baue(tier: string, ordner: string, io: NodeIO) {
         .setAttribute('POSITION', acc('P', 'VEC3', P)).setAttribute('NORMAL', acc('N', 'VEC3', N)).setAttribute('TEXCOORD_0', acc('UV', 'VEC2', UV))
         .setAttribute('JOINTS_0', acc('J', 'VEC4', J)).setAttribute('WEIGHTS_0', acc('W', 'VEC4', W))
         .setIndices(acc('I', 'SCALAR', n > 65535 ? new Uint32Array(t.I) : new Uint16Array(t.I)))
-        .setMaterial(t.material === 'tier_signal' ? signal : koerper);
+        .setMaterial(t.material === 'tier_signal' ? signal : t.material === 'tier_fell' ? fell : koerper);
+      if (C) prim.setAttribute('COLOR_0', acc('C', 'VEC3', C));
+      prim.addTarget(doc.createPrimitiveTarget('atmen').setAttribute('POSITION', acc('A', 'VEC3', A)));
       mesh.addPrimitive(prim); if (lod === 0) dreiecke += t.I.length / 3;
     }
+    mesh.setWeights([0]).setExtras({ targetNames: ['atmen'] });
     return mesh;
   };
   if (ohne) console.warn(`  ${ohne} Ecken ohne Gewicht → am ersten Gelenk`);
@@ -132,10 +151,12 @@ async function baue(tier: string, ordner: string, io: NodeIO) {
   const alt = knoten.getMesh()!; knoten.setMesh(baueNetz(0)); alt.dispose();
   const lod1 = doc.createNode(`${knoten.getName()}_LOD1`).setMesh(baueNetz(1)).setSkin(skin);
   (knoten.getParentNode() ?? root.listScenes()[0]).addChild(lod1);
-  for (const m of root.listMaterials()) if (m !== koerper && m !== signal && !root.listMeshes().some(me => me.listPrimitives().some(p => p.getMaterial() === m))) m.dispose();
+  for (const m of root.listMaterials()) if (m !== koerper && m !== signal && m !== fell && !root.listMeshes().some(me => me.listPrimitives().some(p => p.getMaterial() === m))) m.dispose();
   const kante = 1024;
   await doc.transform(
     prune(),
+    // D591: Die Rauheit ist flächig (gemalt, ohne Mikrorauschen) — 512² reichen; so bleibt der Keiler unter 1,1 MB.
+    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /metallicRoughness/, resize: [kante / 2, kante / 2], quality: 80 }),
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [kante, kante], quality: 85 }),
     quantize({ pattern: /^(JOINTS_|WEIGHTS_)/, quantizeWeight: 8 }),
     meshopt({ encoder: MeshoptEncoder, level: 'medium' }),

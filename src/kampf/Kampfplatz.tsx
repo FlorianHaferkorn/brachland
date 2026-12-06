@@ -69,6 +69,7 @@ import { hiebClipzeit, type Hiebmarken } from '../figur/kette.js';
 import { leseClipmarken } from '../figur/clipmarken.js';
 import type { Gang } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
+import { lodStufe, Tierschicht, TIERLEBEN, type TierAusgabe } from '../figur/tierleben.js';
 import CLIPMARKEN_ROH from '../../content/clipmarken.json';
 import { kleideWaffen, waffenmodellPfad } from './waffenstoff.js';
 
@@ -132,6 +133,19 @@ const hiebAus = (clip: string, scheitel: number, durchzug: number) => {
   const m = MARKEN_ROH.clips[clip], r = MARKEN_ROH.bildrate || 24;
   return { clip, scheitel: (m?.scheitel ?? scheitel) / r, durchzug: (m?.durchzug ?? durchzug) / r };
 };
+/**
+ * D576: `?tiere=zielbild` — Grathorn und Spürfuchs als Zielbild-Körper (`tools/tierspiel.py`, `tierspiel_pack.ts`):
+ * dasselbe Skelett und dieselben Clips, Gelenke an der Anatomie des neuen Körpers, Karten für Farbe, Normale und Rauheit,
+ * ein Signalpunkt. Ohne den Schalter bleibt alles wie vor D576. D591: auch der Wurzelkeiler — er bekommt damit ein
+ * Skelett (das des Wolfs, A-64 (1)) und die Clips `Walk`/`Gallop`/`Attack`; ohne Schalter bleibt er der starre Leib.
+ */
+const TIERE_ZIELBILD = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tiere') === 'zielbild';
+const ZIELBILD_DA: readonly string[] = ['grathorn', 'spuerfuchs', 'wurzelkeiler'];
+/**
+ * D591: Tierleben (`figur/tierleben.ts`) über den Clips der Zielbild-Tiere — Atmung am Netz, Schwanz als Federkette,
+ * Ohren, Leerlauf, LOD nach Bildgrösse. `?tierleben=0` schaltet es zum Vergleich ab. Nur Darstellung.
+ */
+const TIERLEBEN_AN = TIERE_ZIELBILD && (typeof location === 'undefined' || new URLSearchParams(location.search).get('tierleben') !== '0');
 /** D458: Kettenmarken (Einstieg, Kettenpose) wie bei der Spielfigur (`figur/kette.ts`). */
 const KETTENMARKEN = leseClipmarken(CLIPMARKEN_ROH);
 const RIG: Partial<Record<GegnerArt, RigCfg>> = {
@@ -163,6 +177,8 @@ const RIG: Partial<Record<GegnerArt, RigCfg>> = {
   // D173: Fuchs zieht den Kopf bis Bild 4 zurück und ist bei 8 vorn; das Reh stösst von 1 bis 4.
   fuchs: { datei: 'spuerfuchs', angriff: 'Attack', scheitel: 4 / 24, durchzug: 8 / 24 },
   gams: { datei: 'nebelgams', angriff: 'Attack_Headbutt', scheitel: 1 / 24, durchzug: 4 / 24 },
+  // D591: Der Wurzelkeiler am Skelett des Wolfs (nur `?tiere=zielbild`) — Angriff wie der Wolf, Bild 6 und 10.
+  ...(TIERE_ZIELBILD ? { keiler: { datei: 'wurzelkeiler', angriff: 'Attack', scheitel: 6 / 24, durchzug: 10 / 24 } } : {}),
 };
 interface RigVorlage {
   scene: THREE.Object3D; clips: THREE.AnimationClip[];
@@ -382,6 +398,114 @@ interface Puppe {
   gedeckt: number;
   stossSeit: number;
   fokus: { x: number; y: number; z: number };
+  /** D591: Tierleben der Zielbild-Tiere (`figur/tierleben.ts`). */
+  leben?: Leben;
+}
+
+/** D591: was das Tierleben am Modell bewegt — einmal beim Bau gesucht, im Bild ohne neue Objekte. */
+interface Leben {
+  schicht: Tierschicht;
+  aus: TierAusgabe | null;
+  schwanz: THREE.Bone[];
+  ohrL: THREE.Bone | null; ohrR: THREE.Bone | null;
+  /** Netze mit dem Formschlüssel `atmen` und dessen Platz. */
+  atmen: { netz: THREE.Mesh; platz: number }[];
+  lod0: THREE.Object3D[]; lod1: THREE.Object3D[]; stufe: 0 | 1; hoehe: number;
+  /** Letztes Tempo, geglättete Querbeschleunigung und letzter Blick — für die Beschleunigung im Körperrahmen. */
+  vl: number; vq: number; blick: number;
+}
+
+/** D591: Kamera fürs LOD — der Platz setzt sie je Bild, das Zeichnen liest sie. */
+const lodSicht = { x: 0, y: 0, z: 0, fov: 50, hoehePx: 1080, da: false };
+
+function baueLeben(obj: THREE.Object3D, kreatur: string, saat: number, zb: { lod0: THREE.SkinnedMesh[]; lod1: THREE.SkinnedMesh[] }, hoehe: number): Leben | undefined {
+  const art = TIERLEBEN.arten[kreatur];
+  if (!art) return undefined;
+  const knochen = (n: string) => { const b = obj.getObjectByName(n); return b && (b as THREE.Bone).isBone ? b as THREE.Bone : null; };
+  const schwanz = art.schwanz.glieder.map(knochen);
+  if (schwanz.some(b => !b)) return undefined;
+  const atmen: Leben['atmen'] = [];
+  for (const m of [...zb.lod0, ...zb.lod1]) {
+    const platz = m.morphTargetDictionary?.atmen;
+    if (platz !== undefined && m.morphTargetInfluences) atmen.push({ netz: m, platz });
+  }
+  return {
+    schicht: new Tierschicht(TIERLEBEN, kreatur, saat), aus: null, schwanz: schwanz as THREE.Bone[],
+    ohrL: art.ohren ? knochen(art.ohren.links[0]) : null, ohrR: art.ohren ? knochen(art.ohren.rechts[0]) : null,
+    atmen, lod0: zb.lod0, lod1: zb.lod1, stufe: 0, hoehe, vl: 0, vq: 0, blick: NaN,
+  };
+}
+
+const _lq = new THREE.Quaternion(), _lp = new THREE.Quaternion(), _la = new THREE.Vector3(), _lb = new THREE.Vector3(), _lc = new THREE.Vector3();
+const _lf = new THREE.Vector3(), _lr = new THREE.Vector3(), _lu = new THREE.Vector3(), _lm = new THREE.Matrix4();
+/** Knochen um eine Weltachse drehen (rad), Kinder mitnehmen. */
+function dreheKnochen(k: THREE.Object3D, achse: THREE.Vector3, winkel: number): void {
+  if (Math.abs(winkel) < 1e-5) return;
+  k.parent!.getWorldQuaternion(_lp);
+  _lq.setFromAxisAngle(_la.copy(achse).applyQuaternion(_lp.invert()), winkel);
+  k.quaternion.premultiply(_lq);
+  k.updateMatrixWorld(true);
+}
+
+/**
+ * D591: Ein Bild Tierleben — liest Tempo, Drehrate und Phase (nur lesen: Regel, Kapsel und Tempo bleiben),
+ * legt Kopf und Gewicht in den Zusatz (vor der Laufzeit) und merkt die Ausgabe für `wendeLebenAn`.
+ */
+function lebeSchritt(pu: Puppe, g: Kaempfer, v: number, dt: number, zu: Zusatz): void {
+  const L = pu.leben!;
+  if (dt <= 0) return;
+  // Beschleunigung im Körperrahmen: längs aus dem Tempo, quer aus der Drehrate (Zentripetal v·ω).
+  const w = Number.isNaN(L.blick) ? 0 : Math.atan2(Math.sin(g.blick - L.blick), Math.cos(g.blick - L.blick)) / dt;
+  L.blick = g.blick;
+  const laengs = (v - L.vl) / dt;
+  L.vl = v;
+  L.vq += (v * w - L.vq) * Math.min(1, dt * 10);
+  const F = pu.fein, aktiv = pu.rig?.aktiv, clip = aktiv?.getClip().name;
+  const gangPhase = aktiv && (clip === 'Walk' || clip === 'Gallop') && v > 0.15 ? (aktiv.time / aktiv.getClip().duration) % 1 : null;
+  const kampf = g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'erholung';
+  const erregung = g.phase === 'gefallen' ? 0 : kampf || g.phase === 'betaeubt' || (F?.imGalopp ?? false) ? 1 : 0.4;
+  const klemm = (x: number) => Math.max(-15, Math.min(15, x));
+  L.aus = L.schicht.schritt({ dt, tempo: v, laengs: klemm(laengs), quer: klemm(L.vq), kampf, erregung, gangPhase });
+  if (g.phase !== 'gefallen') {
+    zu.kopfNick += L.aus.kopfNick * GRAD; zu.kopfGier += L.aus.kopfGier * GRAD; zu.rumpfRoll += L.aus.rumpfRoll * GRAD;
+  }
+  // LOD nach Bildhöhe (A-64 (4)), mit Hysterese.
+  if (lodSicht.da && L.lod1.length) {
+    const d = Math.hypot(pu.gruppe.position.x - lodSicht.x, pu.gruppe.position.y - lodSicht.y, pu.gruppe.position.z - lodSicht.z);
+    const neu = lodStufe(L.stufe, L.hoehe, d, lodSicht.fov, lodSicht.hoehePx, TIERLEBEN.lod.pixel, TIERLEBEN.lod.hysterese);
+    if (neu !== L.stufe) {
+      L.stufe = neu;
+      for (const m of L.lod0) m.visible = neu === 0;
+      for (const m of L.lod1) m.visible = neu === 1;
+    }
+  }
+}
+
+/** D591: nach der Laufzeit — Schwanz auf den Winkel der Federkette, Ohren, Atem am Formschlüssel. */
+function wendeLebenAn(pu: Puppe, g: Kaempfer): void {
+  const L = pu.leben!, a = L.aus;
+  if (!a) return;
+  for (const n of L.atmen) n.netz.morphTargetInfluences![n.platz] = a.atemHub / 0.01;
+  if (g.phase === 'gefallen' && !g.ausgang) return;   // im Sturz führt der Clip
+  // Körperrahmen aus dem Leib: vorn −Z, oben +Y, rechts +X.
+  _lm.extractRotation(pu.leib.matrixWorld);
+  _lf.set(0, 0, -1).applyMatrix4(_lm); _lu.set(0, 1, 0).applyMatrix4(_lm); _lr.set(1, 0, 0).applyMatrix4(_lm);
+  const n = L.schwanz.length;
+  for (let i = 0; i < n; i++) {
+    const k = L.schwanz[i];
+    // Richtung des Glieds: zum nächsten Glied, das letzte entlang seiner Achse (+Y, Blender-Knochen).
+    k.getWorldPosition(_lb);
+    if (i + 1 < n) L.schwanz[i + 1].getWorldPosition(_lc).sub(_lb);
+    else { k.getWorldQuaternion(_lq); _lc.set(0, 1, 0).applyQuaternion(_lq); }
+    const hinten = -_lc.dot(_lf), unten = -_lc.dot(_lu), links = -_lc.dot(_lr);
+    const nick = Math.atan2(unten, Math.hypot(hinten, links)), gier = Math.atan2(links, hinten);
+    // Nicken um die Rechtsachse (positiv senkt nach hinten), Gier um die Hochachse (Spitze nach links = negativ um +Y).
+    dreheKnochen(k, _lr, a.schwanzNick[i] * GRAD - nick);
+    dreheKnochen(k, _lu, -(a.schwanzGier[i] * GRAD - gier));
+  }
+  // Ohren: um die Rechtsachse nach vorn.
+  if (L.ohrL) dreheKnochen(L.ohrL, _lr, -a.ohrL * GRAD);
+  if (L.ohrR) dreheKnochen(L.ohrR, _lr, -a.ohrR * GRAD);
 }
 
 /** Bauplan des Gegners (`content/gegner/<id>.json`) zur Art des Platzes — Masse und Oberfläche hängen daran. */
@@ -481,6 +605,8 @@ function KampfplatzMitModellen(props: PlatzProps) {
   const grathornRig = useGLTF(tierDatei('grathorn'));
   const fuchs = useGLTF('/creatures/spuerfuchs.glb').scene, gams = useGLTF('/creatures/nebelgams.glb').scene;
   const fuchsRig = useGLTF(tierDatei('spuerfuchs')), gamsRig = useGLTF('/creatures/kampf/nebelgams.glb');
+  // D591: ohne `?tiere=zielbild` derselbe Pfad wie `wolfRig` (aus dem Zwischenspeicher, nichts geladen).
+  const keilerRig = useGLTF(TIERE_ZIELBILD ? tierDatei('wurzelkeiler') : '/creatures/kampf/k7-wolf.glb');
   // D174: der Wegelagerer; seit D175 eine Gestalt aus `heldbau.py` (Waldläufer, Bart) mit den
   // Clips der Hauptfigur — gleiches Skelett, keine Übertragung zur Laufzeit.
   const wanderer = useGLTF(gestaltPfad(WEGELAGERER_WAHL));
@@ -498,13 +624,14 @@ function KampfplatzMitModellen(props: PlatzProps) {
     grathorn: { scene: grathornRig.scene, clips: grathornRig.animations },
     fuchs: { scene: fuchsRig.scene, clips: fuchsRig.animations },
     gams: { scene: gamsRig.scene, clips: gamsRig.animations },
+    ...(TIERE_ZIELBILD ? { keiler: { scene: keilerRig.scene, clips: keilerRig.animations } } : {}),
     wegelagerer: { scene: wanderer.scene, clips: waffenClips.animations,
                    waffe: waffenModelle.scene.getObjectByName('Klinge') ?? undefined, wahl: WEGELAGERER_WAHL },
     // D421/D417: Die Speerfrau trägt den Speer aus `waffen.glb` (Saufeder) wie die Spielerin; `baueSpeer` bleibt Rückfall.
     speermann: { scene: bauerW.scene, clips: waffenClips.animations, waffe: waffenModelle.scene.getObjectByName('Speer') ?? speer, wahl: SPEERMANN_WAHL },
     axtmann: { scene: bauerM.scene, clips: waffenClips.animations,
                waffe: waffenModelle.scene.getObjectByName('Axt') ?? undefined, wahl: AXTMANN_WAHL },
-  }), [wolfRig, grathornRig, fuchsRig, gamsRig, wanderer, bauerW, bauerM, speer, waffenClips, waffenModelle]);
+  }), [wolfRig, grathornRig, fuchsRig, gamsRig, keilerRig, wanderer, bauerW, bauerM, speer, waffenClips, waffenModelle]);
   return <KampfplatzKern {...props} leiber={leiber} rigs={rigs} />;
 }
 
@@ -560,13 +687,6 @@ function steilsteStelle(feld: HoehenFeld, x: number, z: number, blick: number): 
   return beste;
 }
 
-/**
- * D576: `?tiere=zielbild` — Grathorn und Spürfuchs als Zielbild-Körper (`tools/tierspiel.py`, `tierspiel_pack.ts`):
- * dasselbe Skelett und dieselben Clips, Gelenke an der Anatomie des neuen Körpers, Karten für Farbe, Normale und Rauheit,
- * ein Signalpunkt. Ohne den Schalter bleibt alles wie vor D576.
- */
-const TIERE_ZIELBILD = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tiere') === 'zielbild';
-const ZIELBILD_DA: readonly string[] = ['grathorn', 'spuerfuchs'];
 function tierDatei(kreatur: string): string {
   return TIERE_ZIELBILD && ZIELBILD_DA.includes(kreatur) ? `/creatures/kampf/${kreatur}-zb.glb` : `/creatures/kampf/${kreatur}.glb`;
 }
@@ -574,17 +694,23 @@ function tierDatei(kreatur: string): string {
 /** D576: Zielbild-Tier — jedes Netz behält sein Material (geklont fürs Aufblitzen), LOD1 bleibt aus, kein Anbau. */
 function baueZielbildLeib(obj: THREE.Object3D, kreatur: string) {
   let koerper: THREE.SkinnedMesh | null = null;
+  const lod0: THREE.SkinnedMesh[] = [], lod1: THREE.SkinnedMesh[] = [];
   obj.traverse(o => {
     const m = o as THREE.SkinnedMesh;
     if (!m.isSkinnedMesh) return;
-    let lod1 = false;
-    for (let p: THREE.Object3D | null = m; p; p = p.parent) if (p.name.endsWith('_LOD1')) lod1 = true;
-    if (lod1) { m.visible = false; return; }
+    let istLod1 = false;
+    for (let p: THREE.Object3D | null = m; p; p = p.parent) if (p.name.endsWith('_LOD1')) istLod1 = true;
+    // D591: LOD1 bleibt im Baum, bis das Tierleben nach Bildgrösse umschaltet (ohne Tierleben aus wie in D576).
+    if (istLod1) { m.visible = false; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; lod1.push(m); return; }
+    lod0.push(m);
     m.material = (m.material as THREE.Material).clone();
     m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
     if ((m.material as THREE.Material).name === `zielbild_${kreatur}`) koerper = m;
   });
-  return { koerper: koerper as THREE.SkinnedMesh | null, material: (koerper as THREE.SkinnedMesh | null)?.material as THREE.MeshStandardMaterial };
+  // Das LOD1-Körpernetz blitzt mit demselben Material auf wie LOD0.
+  const k = koerper as THREE.SkinnedMesh | null;
+  if (k) for (const m of lod1) if ((m.material as THREE.Material).name === `zielbild_${kreatur}`) m.material = k.material;
+  return { koerper: k, material: k?.material as THREE.MeshStandardMaterial, lod0, lod1 };
 }
 
 /** `?rig=0`: Tiere wie bis D171 als bewegte Körper — zum Vergleich. */
@@ -673,7 +799,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
       return cache.get(name)!;
     },
   };
-  return { obj, koerper: koerper as THREE.SkinnedMesh | null, material, rig, setzeZeit: w.setzeZeit };
+  return { obj, koerper: koerper as THREE.SkinnedMesh | null, material, rig, setzeZeit: w.setzeZeit, zb };
 }
 
 function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, leiber, rigs, onEnde, waffenStufen, nacht, richtung, marke }:
@@ -837,13 +963,14 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const leibGruppe = new THREE.Group();
       let koerper: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
       let gang: ((g: number) => void) | undefined, zeit: ((t: number) => void) | undefined;
-      let rig: Rig | undefined, fein: PuppeFein | undefined;
+      let rig: Rig | undefined, fein: PuppeFein | undefined, leben: Leben | undefined;
       const rl = vorlage && RIG[art] ? baueRigLeib(vorlage, RIG[art]!.datei, leib?.geometrie) : null;
       if (rl && rl.koerper) {
         koerper = rl.koerper as unknown as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
         leibGruppe.add(rl.obj);
         rig = rl.rig; zeit = rl.setzeZeit;
         fein = baueFein(rl.obj, rl.rig, vorlage!.clips, !!RIG[art]!.linien);
+        if (TIERLEBEN_AN && rl.zb) leben = baueLeben(rl.obj, RIG[art]!.datei, 1009 * (i + 1), rl.zb, werte.hoehe);
       } else if (leib) {
         const m = leib.baue();
         koerper = new THREE.Mesh(leib.geometrie, m.material);
@@ -877,7 +1004,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       wurzel.add(gruppe);
       puppen.push({ gruppe, leib: leibGruppe, koerper, bogen, kranz, blitz: -1, seite: 'Right', art, rig, gang, zeit, vorher: { x: NaN, z: NaN }, abgang: 0,
         fein, zusatz: neuerZusatz(), ansage: { ...neuerZusatz(), spannung: 0 }, hang: { nick: 0, roll: 0, hub: 0 }, wende: null, weg: { x: 0, z: 0, v: 0 },
-        gedeckt: -1e9, stossSeit: -1, fokus: { x: 0, y: 0, z: 0 } });
+        gedeckt: -1e9, stossSeit: -1, fokus: { x: 0, y: 0, z: 0 }, leben });
     }
     // Der Fächer der Spielerin: sichtbar im Vorlauf blass, im Aktiven hell.
     const schwung = new THREE.Mesh(
@@ -924,7 +1051,13 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   /** D458: Geländehöhe als eine Funktion je Platz — die Laufzeit der Gegner fragt sie je Fuss. */
   const hoeheAn = useMemo(() => (x: number, z: number) => hoeheAufFlaeche(feld, x, z), [feld]);
 
-  useFrame((_, rohDt) => {
+  useFrame((zustand, rohDt) => {
+    // D591: Kamera fürs LOD der Zielbild-Tiere.
+    if (TIERLEBEN_AN) {
+      const k = zustand.camera as THREE.PerspectiveCamera;
+      lodSicht.x = k.position.x; lodSicht.y = k.position.y; lodSicht.z = k.position.z;
+      lodSicht.fov = k.fov ?? 50; lodSicht.hoehePx = zustand.size.height * zustand.viewport.dpr; lodSicht.da = true;
+    }
     const p = ziel.current?.position;
     if (!p) return;
     const dt = Math.min(rohDt, 0.1) * ZEITLUPE;
@@ -1532,6 +1665,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   }
   // Aufblitzen beim Treffer — 120 ms, über allem anderen.
   if (jetzt - pu.blitz < 120) m.emissive.copy(FARBE.treffer).multiplyScalar(0.9);
+  if (pu.leben && mitRig) lebeSchritt(pu, g, v, dt, zu);
   if (pu.rig) {
     if (mitRig) spieleRigFein(pu, g, v, jetzt, dt, hoeheAn, sp);
     else {
@@ -1769,7 +1903,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
   // ---- Körper über den Clips
   const e = F.eingabe;
   e.gier = gier; e.tempo = tempo; e.rennen = g.werte.tempo ?? 4; e.straff = straff; e.steht = steht;
-  e.hoeheAn = hoeheAn; e.fuesse = fuesse; e.halten = halten; e.weite = 1; e.zusatz = pu.zusatz;
+  e.hoeheAn = hoeheAn; e.fuesse = fuesse; e.halten = halten; e.weite = 1; e.zusatz = pu.zusatz; e.atemAus = !!pu.leben;
   // Blick zur Spielfigur (Brusthöhe), solange er kämpft oder aufgibt; im Taumeln, im Tod und im Abgang nicht.
   if (blick && sp.phase !== 'gefallen') { pu.fokus.x = sp.x; pu.fokus.y = sp.y + sp.werte.hoehe * 0.8; pu.fokus.z = sp.z; e.fokus = pu.fokus; }
   else e.fokus = null;
@@ -1779,6 +1913,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
   l.rotation.y = lage.huefte - pu.gruppe.rotation.y;
   l.rotation.x += lage.nicken; l.rotation.z += lage.rollen;
   F.koerper.knochen(dtK, e);
+  if (pu.leben) { pu.leib.updateMatrixWorld(true); wendeLebenAn(pu, g); }
   F.traegheit.ende();
   if (!r.waffe?.liegt) r.gleite?.();
 }
