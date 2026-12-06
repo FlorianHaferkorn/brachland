@@ -18,6 +18,7 @@ import type { Ort } from '../data/schema.js';
 import { baueStube, type InnenArt } from '../world/stube.js';
 import { PALETTE } from '../world/palette.js';
 import { bewohnerDatei, bewohnerWahl, HELD_CLIPS, legeWahlAn, stelleBewohnerLod } from '../spieler/held.js';
+import { veredleBewohner } from '../spieler/hautmaterial.js';
 
 const S = PALETTE.stube;
 
@@ -103,7 +104,7 @@ function Bewohner({ figur, blick, farben, ort, drehung }: {
   const scene = useMemo(() => klonSkelett(g1.scene), [g1.scene]);
   useEffect(() => {
     if (wahl) legeWahlAn(scene, wahl);
-    if (eigen) stelleBewohnerLod(scene, 0, -1);
+    if (eigen) { stelleBewohnerLod(scene, 0, -1); veredleBewohner(scene); }   // D590: Haut, Augen, Haar
     scene.traverse(o => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
