@@ -33,7 +33,7 @@ const namen = new Set(neu.getRoot().listNodes().map(n => n.getName()));
 for (const n of ziel.getRoot().listNodes()) if (namen.has(n.getName())) { n.getMesh()?.dispose(); n.dispose(); }
 // D421: Erst aufräumen, was die ersetzten Knoten trugen — sonst gewönnen beim Zusammenlegen nach Namen die alten
 // Materialien (gleicher Name `Steel`, andere Farbe).
-await ziel.transform(prune());
+await ziel.transform(prune({ keepAttributes: true }));
 const szene = ziel.getRoot().getDefaultScene() ?? ziel.getRoot().listScenes()[0];
 const karte = mergeDocuments(ziel, neu);
 for (const s of neu.getRoot().listScenes()) {
@@ -48,7 +48,9 @@ for (const m of ziel.getRoot().listMaterials()) {
   for (const mesh of ziel.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) if (p.getMaterial() === m) p.setMaterial(erstes.get(n));
   m.dispose();
 }
-await ziel.transform(unpartition(), weld(), dedup(), prune(), quantize({ quantizeNormal: 8, quantizeTexcoord: 12 }), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
+// D595: `prune` ohne `keepAttributes` wirft TEXCOORD_0 weg, weil kein Material der Datei eine Textur trägt (die Karten hängt
+// erst `waffenstoff.ts` an) — seit D575 kam so kein UV im Spiel an und die Karten griffen nie. `tests/waffenform.test.ts` prüft es.
+await ziel.transform(unpartition(), weld(), dedup(), prune({ keepAttributes: true }), quantize({ quantizeNormal: 8, quantizeTexcoord: 12 }), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
 await io.write(zielPfad, ziel);
 const liste = ziel.getRoot().listNodes().map(n => {
   const m = n.getMesh();

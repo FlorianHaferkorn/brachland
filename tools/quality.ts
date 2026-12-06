@@ -403,8 +403,12 @@ if (existsSync('public/figuren/kampf')) {
     if (f === 'waffen.glb' || f === 'waffen-d421.glb') {
       // D178: 60 → 100 KB — die meisterlichen Modelle (Stufe 3) liegen mit drin. D575: 100 → 130 KB — feinere Rundungen
       // (1300–1700 statt 200–540 Dreiecke je Waffe) und dazu Normalen und UV für die gebackenen Karten (117 KB gemessen;
-      // die Karten selbst liegen unter `public/material/waffen-*.webp`).
-      if (kb > 130) stop('Waffenmodelle', `${f}: ${kb.toFixed(0)} KB über Budget 130 KB`);
+      // die Karten selbst liegen unter `public/material/waffen-*.webp`). D595: 130 → 260 KB — Schliff, Axtkopf und Fasen als
+      // Geometrie, Lederwicklungen und Riemen als überlappendes Band statt Hülse (Dreiecke gesamt 12.504 → 21.632, je
+      // Waffe 544–3.944), und erstmals wirklich mit UV: Bis D595 warf das Packen TEXCOORD_0 weg (`prune` ohne
+      // `keepAttributes`), die 117 KB von D575 waren ohne UV. 250 KB gemessen (ohne UV wären es 172). Die Datei lädt nur
+      // mit Kampf; Obergrenze je Waffe in `tests/waffenform.test.ts`.
+      if (kb > 260) stop('Waffenmodelle', `${f}: ${kb.toFixed(0)} KB über Budget 260 KB`);
       console.log(`  · [Waffenmodelle] ${f}: ${kb.toFixed(0)} KB`);
       continue;
     }
