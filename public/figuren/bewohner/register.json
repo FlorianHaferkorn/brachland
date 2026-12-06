@@ -8,44 +8,76 @@
  },
  "figuren": {
   "wirt": {
-   "kb": 1127,
-   "lod0": 14288,
-   "lod1": 3624
+   "kb": 1332,
+   "lod0": 15878,
+   "lod1": 3799,
+   "stoff_im_koerper": 0.0016,
+   "stoff_im_koerper_alle": 0.0151,
+   "stoff_im_koerper_max_clip": 0.0039,
+   "koerper_in_sich_max_clip": 0.0648
   },
   "bursche": {
-   "kb": 1007,
-   "lod0": 13146,
-   "lod1": 3512
+   "kb": 1239,
+   "lod0": 14909,
+   "lod1": 3670,
+   "stoff_im_koerper": 0.0022,
+   "stoff_im_koerper_alle": 0.0158,
+   "stoff_im_koerper_max_clip": 0.0057,
+   "koerper_in_sich_max_clip": 0.0379
   },
   "magd": {
-   "kb": 1060,
-   "lod0": 13304,
-   "lod1": 3542
+   "kb": 1273,
+   "lod0": 14784,
+   "lod1": 3711,
+   "stoff_im_koerper": 0.003,
+   "stoff_im_koerper_alle": 0.0247,
+   "stoff_im_koerper_max_clip": 0.0088,
+   "koerper_in_sich_max_clip": 0.1258
   },
   "werkfrau": {
-   "kb": 1010,
-   "lod0": 13565,
-   "lod1": 3479
+   "kb": 1255,
+   "lod0": 15413,
+   "lod1": 3664,
+   "stoff_im_koerper": 0.0022,
+   "stoff_im_koerper_alle": 0.0146,
+   "stoff_im_koerper_max_clip": 0.0058,
+   "koerper_in_sich_max_clip": 0.0578
   },
   "alte": {
-   "kb": 1037,
-   "lod0": 11187,
-   "lod1": 3464
+   "kb": 1252,
+   "lod0": 12946,
+   "lod1": 3637,
+   "stoff_im_koerper": 0.0037,
+   "stoff_im_koerper_alle": 0.0304,
+   "stoff_im_koerper_max_clip": 0.0053,
+   "koerper_in_sich_max_clip": 0.0847
   },
   "foerster": {
-   "kb": 993,
-   "lod0": 14453,
-   "lod1": 3386
+   "kb": 1269,
+   "lod0": 15877,
+   "lod1": 3821,
+   "stoff_im_koerper": 0.0013,
+   "stoff_im_koerper_alle": 0.0168,
+   "stoff_im_koerper_max_clip": 0.0037,
+   "koerper_in_sich_max_clip": 0.0296
   },
   "baeuerin": {
-   "kb": 1073,
-   "lod0": 11111,
-   "lod1": 3426
+   "kb": 1276,
+   "lod0": 12927,
+   "lod1": 3628,
+   "stoff_im_koerper": 0.0026,
+   "stoff_im_koerper_alle": 0.0211,
+   "stoff_im_koerper_max_clip": 0.0061,
+   "koerper_in_sich_max_clip": 0.0898
   },
   "arbeiter": {
-   "kb": 1007,
-   "lod0": 13151,
-   "lod1": 3159
+   "kb": 1292,
+   "lod0": 14915,
+   "lod1": 3647,
+   "stoff_im_koerper": 0.0015,
+   "stoff_im_koerper_alle": 0.0159,
+   "stoff_im_koerper_max_clip": 0.0032,
+   "koerper_in_sich_max_clip": 0.0432
   }
  }
 }

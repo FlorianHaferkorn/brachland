@@ -1,6 +1,7 @@
 /**
  * BRACHLAND — Bewohner aus `bewohnerbau.py` packen (D577, D590). Wie `heldpack.ts`, dazu:
- *  * Karten je Rolle: Körperkarte (Haut und Kleidung) 1024², Kopfkarte 1024² (D590), Hüllen 512², Haar 1024 × 512,
+ *  * Karten je Rolle: Körperkarte 512² (D594: nur noch sichtbare Haut, neu gepackt), Kopfkarte 1024² (D590),
+ *    Kleid 1024² (D594: simulierter Stoff, Falten gebacken; Normale 768², Rauheit 256²), Haar 1024 × 512,
  *    Augen/Brauen/Wimpern 256², Rauheit je halbe Kante; die Farbkarten von Körper und Kopf behalten ihr Alpha (Hautmaske);
  *  * Hautmaske (D590): WebP verwirft die Farbe unter Alpha 0 (libwebp ohne `exact`) — die Kleidung im Körperatlas würde
  *    schwarz. Darum Alpha der Hautkarten auf mindestens `MASKE_BODEN` (8/255) heben; `src/spieler/hautmaterial.ts` rechnet
@@ -28,8 +29,11 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 
 /** Kantenlänge der Karten je Material (Name aus `bewohnerbau.py` `mat_spiel`). */
 const KARTE: Record<string, [number, number]> = {
-  Haut_Kleid: [1024, 1024], Haut_Kopf: [1024, 1024], Huelle: [512, 512], Haar: [1024, 512], Auge: [256, 256], Braue: [256, 256], Wimper: [256, 256],
+  Haut_Kleid: [512, 512], Haut_Kopf: [1024, 1024], Huelle: [1024, 1024], Haar: [1024, 512], Auge: [256, 256], Braue: [256, 256], Wimper: [256, 256],
 };
+/** D594: Die Kleidkarten passen sonst nicht ins Dateibudget (1 400 KB): Normale 768² (Falten im cm-Bereich bleiben),
+ *  Rauheit 256² (gebackenes Gewebe trägt dort keine Zeichnung). */
+const KLEID_NORMAL: [number, number] = [768, 768], KLEID_RAU: [number, number] = [256, 256];
 const MASKE = /^(Haar|Braue|Wimper)/;
 /** Kleinstes Alpha der Hautkarten (8/255), siehe Kopf. Gleicher Wert in `src/spieler/hautmaterial.ts`. */
 export const MASKE_BODEN = 8;
@@ -82,10 +86,13 @@ for (const pfad of process.argv.slice(2)) {
     if (/^(Haut_|Huelle)/.test(name)) m.setAlphaMode('OPAQUE');      // Alpha der Farbkarte = Hautmaske, keine Deckung
     const groesse = KARTE[name];
     if (!groesse) continue;
-    for (const t of [m.getBaseColorTexture(), m.getNormalTexture()]) if (t) t.setExtras({ ...t.getExtras(), ziel: groesse });
+    const kleid = name === 'Huelle';
+    const f = m.getBaseColorTexture(), nt = m.getNormalTexture();
+    if (f) f.setExtras({ ...f.getExtras(), ziel: groesse });
+    if (nt) nt.setExtras({ ...nt.getExtras(), ziel: kleid ? KLEID_NORMAL : groesse });
     // Rauheit trägt keine Zeichnung: halbe Kante
     const r = m.getMetallicRoughnessTexture();
-    if (r) r.setExtras({ ...r.getExtras(), ziel: [groesse[0] / 2, groesse[1] / 2] });
+    if (r) r.setExtras({ ...r.getExtras(), ziel: kleid ? KLEID_RAU : [groesse[0] / 2, groesse[1] / 2] });
   }
   // Je Zielgrösse verkleinern (textureCompress kennt nur eine Grösse je Aufruf)
   const gruppen = new Map<string, [number, number]>();
@@ -116,6 +123,20 @@ for (const pfad of process.argv.slice(2)) {
   console.log(`${pfad}: ${vorher.toFixed(0)} → ${kb.toFixed(0)} KB · LOD0 ${zahl.lod0} △, LOD1 ${zahl.lod1} △ · ${tex}`);
   const reg = join(dirname(pfad), 'register.json');
   const r = existsSync(reg) ? JSON.parse(readFileSync(reg, 'utf8')) : { figuren: {} };
-  r.figuren[basename(pfad, '.glb')] = { kb: Math.round(kb), lod0: zahl.lod0, lod1: zahl.lod1 };
+  const eintrag: Record<string, unknown> = { kb: Math.round(kb), lod0: zahl.lod0, lod1: zahl.lod1 };
+  // D594: Anteil Stoffvertices im Körper in den Spielclips (aus dem Bau, `bewohnerstoff.py` `durchdringung`):
+  // `stoff_im_koerper` Stoff im eigenen Glied (Oberarmärmel im Oberarm — Fehler von Stoff und Gewichten), `stoff_im_koerper_alle`
+  // auch dort, wo der Clip selbst Arm und Rumpf ineinanderschiebt (`koerper_in_sich` = Armvertices des nackten Körpers im Rumpf)
+  const dd = cc0 ? join(cc0, 'menschen', 'bewohner', figur, 'durchdringung.json') : null;
+  if (dd && existsSync(dd)) {
+    const d = JSON.parse(readFileSync(dd, 'utf8')) as Record<string, number | { anteil: number; anteil_eigen: number; koerper_in_sich: number }>;
+    const r4 = (x: number) => Math.round(x * 10000) / 10000;
+    const clips = Object.values(d).filter(v => typeof v === 'object') as { anteil: number; anteil_eigen: number; koerper_in_sich: number }[];
+    eintrag.stoff_im_koerper = r4(d.gesamt_eigen as number);
+    eintrag.stoff_im_koerper_alle = r4(d.gesamt as number);
+    eintrag.stoff_im_koerper_max_clip = r4(Math.max(...clips.map(c => c.anteil_eigen)));
+    eintrag.koerper_in_sich_max_clip = r4(Math.max(...clips.map(c => c.koerper_in_sich)));
+  }
+  r.figuren[figur] = eintrag;
   writeFileSync(reg, JSON.stringify(r, null, 1) + '\n');
 }

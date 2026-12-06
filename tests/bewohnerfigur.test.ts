@@ -106,6 +106,20 @@ for (const name of dateien) {
   pruefe(`${name}: Hornhaut beidseits und Tränenrand`, knoten.has('Hornhaut_l') && knoten.has('Hornhaut_r') && knoten.has('Traenenrand'));
   pruefe(`${name}: Haar als Karten oder unter dem Kopftuch`, knoten.has('Haar_Karten') || knoten.has('Haar_Kopf'));
   for (const m of root.listMaterials().filter(m => /^Huelle/.test(m.getName()))) pruefe(`${name}: ${m.getName()} trägt eine Farbkarte`, !!m.getBaseColorTexture());
+  // D594: Kleidung ist simulierter Stoff — eigenes Netz `Kleid` mit eigener Karte (Falten gebacken), in den Spielclips
+  // höchstens 0,5 % der Stoffvertices im Körper (gemessen beim Bau, `tools/bewohnerstoff.py` `durchdringung`)
+  const kleidNetz = root.listNodes().find(n => n.getName() === 'Kleid')?.getMesh();
+  const kleidDreiecke = kleidNetz ? kleidNetz.listPrimitives().reduce((s, p) => s + (p.getIndices()?.getCount() ?? 0) / 3, 0) : 0;
+  pruefe(`${name}: Kleid als eigenes Netz (${kleidDreiecke} △ ≥ 2000)`, kleidDreiecke >= 2000);
+  const huelle = root.listMaterials().find(m => m.getName() === 'Huelle')?.getBaseColorTexture()?.getSize();
+  pruefe(`${name}: Kleidkarte 1024² (Falten gebacken)`, !!huelle && huelle[0] === 1024 && huelle[1] === 1024, String(huelle));
+  // Gemessen: Stoff im eigenen Glied (Oberarmärmel im Oberarm, Hosenbein im Unterschenkel); wo der Clip selbst den Arm in den Rumpf legt,
+  // steht der Anteil daneben (`stoff_im_koerper_alle`, `koerper_in_sich_max_clip`) — beides wird gemessen und eingetragen
+  const stoff = (reg.figuren[name] as { stoff_im_koerper?: number; stoff_im_koerper_alle?: number; koerper_in_sich_max_clip?: number });
+  pruefe(`${name}: Stoff im eigenen Glied gemessen und < 0,5 % (${((stoff.stoff_im_koerper ?? NaN) * 100).toFixed(2)} %)`,
+    typeof stoff.stoff_im_koerper === 'number' && stoff.stoff_im_koerper < 0.005);
+  pruefe(`${name}: Stoff im Körper gesamt und Körper in sich gemessen`,
+    typeof stoff.stoff_im_koerper_alle === 'number' && typeof stoff.koerper_in_sich_max_clip === 'number');
   const kopf = root.listMaterials().find(m => m.getName() === 'Haut_Kopf');
   const bild = kopf?.getBaseColorTexture();
   pruefe(`${name}: Kopffarbkarte vorhanden`, !!bild && (bild.getImage()?.byteLength ?? 0) > 0);

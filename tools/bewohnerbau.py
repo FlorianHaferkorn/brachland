@@ -43,6 +43,9 @@ import bpy, bmesh, sys, os, math, json, time
 import numpy as np
 from mathutils import Vector, Matrix, Quaternion
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bewohnerstoff as bs      # D594: Kleidung als simulierter Stoff
+
 HIER = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HIER)
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -71,10 +74,13 @@ def SCAN(name, karte):
     return os.path.join(o, next(f for f in fs if karte in f or (karte == 'diff' and 'albedo' in f)))
 
 # ───────────────────────────── Budget ─────────────────────────────
-# Je Bewohner (D577, D590): LOD0 bis 16 000 Dreiecke, LOD1 bis 5 000 ab `lod1_ab` m. Gebacken wird Körper 2048², Kopf
-# 2048², Hüllen 1024², Haaratlas 1024×512; in der Datei (`bewohnerpack.ts`) Körper und Kopf je 1024² Farbe/Normale,
-# Rauheit 512², Hüllen 512², Haar 1024×512. Datei gepackt bis 1,9 MB (Begründung in D590).
-BUDGET = dict(lod0=16000, lod1=5000, koerper_px=2048, kopf_px=2048, huelle_px=1024, haar_px=512)
+# Je Bewohner (D577, D590, D594): LOD0 bis 16 000 Dreiecke, LOD1 bis 5 000 ab `lod1_ab` m. D594: Der Körper trägt nur
+# noch, was sichtbar ist (Kopf, Hals, Hände, Unterarme/Waden je nach Kleid; bis `koerper` Dreiecke), die Kleidung ist
+# eigenes Netz (bis `kleid_max`, sonst was übrig bleibt). Gebacken wird Körper 1024² (neu gepackt, nur Sichtbares),
+# Kopf 2048², Kleid 2048² (aus dem feinen Stoff), Haaratlas 1024×512; in der Datei (`bewohnerpack.ts`) Körper 512²,
+# Kopf 1024², Kleid 1024² Farbe/Normale, Rauheit je halbe Kante, Haar 1024×512 — Grafikspeicher wie D590 (A-67).
+BUDGET = dict(lod0=16000, lod1=5000, koerper_px=1024, kopf_px=2048, huelle_px=2048, haar_px=512,
+              koerper=5200, kleid_max=6500, lod1_koerper=1500, lod1_kleid=1900)
 
 # ───────────────────────────── Figuren ─────────────────────────────
 # Story-Bibel v2 beschreibt die Bewohner nicht; Alter, Arbeit und Kleidung sind Vorschlag (A-63 (2), D590) aus ihrer
@@ -92,11 +98,13 @@ FIGUREN = {
     'wirt': dict(
         koerper='m', race={'caucasian': 0.8, 'asian': 0.1, 'african': 0.1},
         makro={'gender': 1.0, 'age': 0.72, 'muscle': 0.5, 'weight': 0.92, 'proportions': 0.5, 'height': 0.5},
-        ziele={'head-round': 0.45, 'head-age-incr': 0.55, 'nose-width1-incr': 0.45, 'nose-scale-horiz-incr': 0.25, 'nose-hump-incr': 0.25,
-               'nose-point-down': 0.3, '*cheek-volume-incr': 0.45, 'chin-width-incr': 0.45, '*eye-bag-incr': 0.6, 'neck-double-incr': 0.45,
+        ziele={'head-round': 0.45, 'head-age-incr': 0.55, 'chin-bones-incr': 0.3, 'forehead-nubian-incr': 0.3, 'nose-width1-incr': 0.45,
+               'nose-scale-horiz-incr': 0.25, 'nose-hump-incr': 0.25, 'nose-volume-incr': 0.3, 'nose-point-down': 0.3,
+               '*cheek-volume-incr': 0.45, 'chin-width-incr': 0.45, '*eye-bag-incr': 0.6, 'neck-double-incr': 0.45,
                'mouth-angles-down': 0.25, 'eyebrows-trans-down': 0.35, 'eyebrows-left-down': 0.25, 'eyebrows-right-down': 0.45,
-               'eye-left-slit': 0.15, 'eye-right-slit': 0.3, 'mouth-scale-horiz-incr': 0.15, 'mouth-lowerlip-volume-incr': 0.2},
-        mischung=(590, 10, 0.3),
+               'eye-left-slit': 0.15, 'eye-right-slit': 0.3, 'mouth-scale-horiz-incr': 0.15, 'mouth-lowerlip-volume-incr': 0.2,
+               'chin-height-incr': 0.35, 'nose-scale-vert-incr': 0.3},
+        mischung=(590, 12, 0.4),
         haut=[('middleage_caucasian_male', 0.55), ('old_caucasian_male', 0.3), ('middleage_asian_male', 0.15)], hautton=(0.95, 0.82, 0.76),
         lps=1.0, falten=0.6, wetter=0.35, adern=0.5, schmutz=None, stoppeln=0.0,
         augen='brownlight', braue='eyebrow001',
@@ -114,10 +122,12 @@ FIGUREN = {
     'alte': dict(
         koerper='w', race={'caucasian': 0.75, 'asian': 0.05, 'african': 0.2},
         makro={'gender': 0.0, 'age': 0.95, 'muscle': 0.3, 'weight': 0.35, 'proportions': 0.45, 'height': 0.3},
-        ziele={'head-age-incr': 0.9, 'head-oval': 0.4, 'nose-hump-incr': 0.35, 'nose-point-down': 0.4, 'nose-scale-vert-incr': 0.25,
-               '*cheek-volume-decr': 0.6, '*cheek-bones-incr': 0.4, 'mouth-angles-down': 0.45, 'mouth-lowerlip-volume-decr': 0.4,
-               'mouth-upperlip-volume-decr': 0.4, '*eye-bag-incr': 0.5, 'chin-prominent-incr': 0.3, 'neck-scale-horiz-decr': 0.3},
-        mischung=(5901, 10, 0.3),
+        ziele={'head-age-incr': 0.9, 'head-oval': 0.5, 'head-scale-horiz-decr': 0.5, 'chin-width-decr': 0.55, 'chin-bones-decr': 0.4,
+               'forehead-nubian-decr': 0.3, 'nose-hump-incr': 0.35, 'nose-point-down': 0.4, 'nose-scale-vert-incr': 0.25,
+               'nose-scale-horiz-decr': 0.3, '*cheek-volume-decr': 0.6, '*cheek-bones-incr': 0.4, 'mouth-angles-down': 0.45,
+               'mouth-scale-horiz-decr': 0.35, 'mouth-lowerlip-volume-decr': 0.4, 'mouth-upperlip-volume-decr': 0.4, '*eye-bag-incr': 0.5,
+               'chin-prominent-incr': 0.3, 'neck-scale-horiz-decr': 0.3, 'chin-height-decr': 0.3},
+        mischung=(5901, 12, 0.4),
         haut=[('old_caucasian_female', 0.6), ('old_african_female', 0.15), ('middleage_caucasian_female', 0.25)], hautton=(0.97, 0.86, 0.80),
         lps=1.0, falten=1.0, wetter=0.45, adern=0.8, schmutz=None, stoppeln=0.0,
         augen='lightblue', braue='eyebrow011',
@@ -133,9 +143,11 @@ FIGUREN = {
     'bursche': dict(
         koerper='m', race={'caucasian': 0.7, 'asian': 0.2, 'african': 0.1},
         makro={'gender': 1.0, 'age': 0.42, 'muscle': 0.62, 'weight': 0.4, 'proportions': 0.55, 'height': 0.6},
-        ziele={'head-oval': 0.4, 'nose-scale-vert-incr': 0.2, 'nose-point-up': 0.25, 'chin-prominent-incr': 0.25, '*cheek-bones-incr': 0.3,
-               'mouth-upperlip-volume-incr': 0.2, 'eyebrows-trans-up': 0.15, '*ear-flap-incr': 0.35},
-        mischung=(5902, 10, 0.35),
+        ziele={'head-invertedtriangular': 0.6, 'head-scale-vert-incr': 0.3, 'chin-prominent-incr': 0.35, 'chin-width-decr': 0.0,
+               'nose-scale-vert-incr': 0.35, 'nose-point-up': 0.45, '*cheek-bones-incr': 0.4, 'mouth-upperlip-volume-incr': 0.2,
+               'mouth-scale-horiz-decr': 0.2, 'eyebrows-trans-up': 0.15, '*ear-flap-incr': 0.4, 'mouth-scale-vert-incr': 0.25,
+               'chin-height-incr': 0.25, 'head-scale-horiz-incr': 0.25, 'chin-width-incr': 0.3, '*eye-trans-out': 0.4},
+        mischung=(5902, 12, 0.4),
         haut=[('young_caucasian_male', 0.5), ('young_asian_male', 0.25), ('young_caucasian_male2', 0.25)], hautton=(0.96, 0.84, 0.76),
         lps=0.55, falten=0.0, wetter=0.6, sommersprossen=0.6, adern=0.15, schmutz=('erde', 0.3), stoppeln=0.15,
         augen='bluegreen', braue='eyebrow006',
@@ -149,9 +161,12 @@ FIGUREN = {
     'foerster': dict(
         koerper='m', race={'caucasian': 0.85, 'asian': 0.0, 'african': 0.15},
         makro={'gender': 1.0, 'age': 0.6, 'muscle': 0.65, 'weight': 0.55, 'proportions': 0.5, 'height': 0.65},
-        ziele={'head-rectangular': 0.45, 'nose-hump-incr': 0.45, 'nose-scale-vert-incr': 0.3, 'nose-width2-decr': 0.2, 'chin-width-incr': 0.3,
-               'forehead-scale-vert-incr': 0.2, 'eyebrows-trans-down': 0.3, '*cheek-bones-incr': 0.35, 'mouth-scale-horiz-decr': 0.15},
-        mischung=(5903, 10, 0.3),
+        ziele={'head-rectangular': 0.4, 'head-scale-vert-incr': 0.6, 'nose-hump-incr': 0.7, 'nose-scale-vert-incr': 0.6,
+               'chin-prominent-incr': 0.5, 'chin-width-incr': 0.7, 'forehead-nubian-incr': 0.45, 'eyebrows-trans-down': 0.4,
+               '*cheek-volume-decr': 0.4, '*cheek-bones-incr': 0.45, 'mouth-scale-horiz-decr': 0.3, 'chin-bones-incr': 0.5,
+               'head-scale-horiz-incr': 0.4, 'chin-height-incr': 0.9, 'nose-scale-horiz-incr': 0.3, '*eye-trans-in': 0.5,
+               'nose-volume-incr': 0.3},
+        mischung=(5903, 12, 0.4),
         haut=[('middleage_caucasian_male', 0.5), ('middleage_african_male', 0.12), ('young_caucasian_male2', 0.38)], hautton=(0.92, 0.78, 0.68),
         lps=1.0, falten=0.55, wetter=0.85, adern=0.35, schmutz=('erde', 0.25), stoppeln=0.0,
         augen='brown', braue='eyebrow010',
@@ -165,9 +180,12 @@ FIGUREN = {
     'magd': dict(
         koerper='w', race={'caucasian': 0.65, 'asian': 0.15, 'african': 0.2},
         makro={'gender': 0.0, 'age': 0.48, 'muscle': 0.6, 'weight': 0.6, 'proportions': 0.5, 'height': 0.5},
-        ziele={'head-round': 0.35, 'nose-point-up': 0.2, 'nose-width1-incr': 0.25, '*cheek-volume-incr': 0.35, 'chin-width-incr': 0.2,
-               'mouth-lowerlip-volume-incr': 0.25, 'eyebrows-trans-up': 0.1, 'forehead-scale-vert-decr': 0.2},
-        mischung=(5904, 10, 0.35),
+        ziele={'head-round': 0.2, 'chin-width-decr': 0.45, 'chin-height-decr': 0.6, 'nose-scale-horiz-decr': 0.4,
+               'nose-scale-vert-decr': 0.45, 'nose-point-up': 0.5, '*cheek-volume-incr': 0.25, 'mouth-scale-horiz-decr': 0.55,
+               'mouth-upperlip-volume-incr': 0.45, 'mouth-lowerlip-volume-incr': 0.35, 'eyebrows-trans-up': 0.25,
+               'forehead-nubian-decr': 0.4, '*eye-scale-incr': 0.25, 'neck-scale-horiz-decr': 0.3, 'head-scale-horiz-decr': 0.35,
+               '*eye-trans-in': 0.35},
+        mischung=(5904, 12, 0.4),
         haut=[('young_caucasian_female', 0.45), ('young_african_female', 0.2), ('young_caucasian_female2', 0.35)], hautton=(0.95, 0.82, 0.74),
         lps=0.6, falten=0.1, wetter=0.5, sommersprossen=0.25, adern=0.2, schmutz=('erde', 0.35), stoppeln=0.0,
         augen='brownlight', braue='eyebrow007',
@@ -181,10 +199,13 @@ FIGUREN = {
     # Lederschurz mit Latz, Russ im Gesicht und an den Händen, Brandnarben als Rötung an den Unterarmen.
     'werkfrau': dict(
         koerper='w', race={'caucasian': 0.6, 'asian': 0.25, 'african': 0.15},
-        makro={'gender': 0.05, 'age': 0.6, 'muscle': 0.85, 'weight': 0.55, 'proportions': 0.5, 'height': 0.6},
-        ziele={'head-square': 0.35, 'chin-width-incr': 0.3, 'nose-hump-incr': 0.2, 'nose-width1-incr': 0.2, '*cheek-bones-incr': 0.35,
-               'mouth-angles-down': 0.1, 'eyebrows-trans-down': 0.25, 'neck-scale-horiz-incr': 0.3},
-        mischung=(5905, 10, 0.3),
+        makro={'gender': 0.0, 'age': 0.6, 'muscle': 0.75, 'weight': 0.55, 'proportions': 0.5, 'height': 0.6},
+        ziele={'head-diamond': 0.3, 'head-scale-vert-incr': 0.45, 'chin-width-decr': 0.25, 'chin-prominent-incr': 0.25,
+               'nose-hump-incr': 0.5, 'nose-scale-horiz-decr': 0.35, 'nose-scale-vert-incr': 0.5, '*cheek-bones-incr': 0.5,
+               '*cheek-volume-decr': 0.3, 'mouth-scale-horiz-decr': 0.1, 'mouth-upperlip-volume-incr': 0.2, 'eyebrows-trans-up': 0.2,
+               'forehead-nubian-decr': 0.35, 'neck-scale-horiz-decr': 0.15, 'chin-height-decr': 0.0, 'head-oval': 0.35,
+               '*eye-trans-in': 0.25},
+        mischung=(5905, 12, 0.4),
         haut=[('middleage_caucasian_female', 0.5), ('middleage_asian_female', 0.3), ('middleage_african_female', 0.2)], hautton=(0.93, 0.80, 0.71),
         lps=0.85, falten=0.4, wetter=0.4, adern=0.4, schmutz=('russ', 0.6), stoppeln=0.0,
         augen='brown', braue='eyebrow009',
@@ -199,9 +220,12 @@ FIGUREN = {
     'baeuerin': dict(
         koerper='w', race={'caucasian': 0.85, 'asian': 0.1, 'african': 0.05},
         makro={'gender': 0.0, 'age': 0.8, 'muscle': 0.5, 'weight': 0.6, 'proportions': 0.5, 'height': 0.45},
-        ziele={'head-age-incr': 0.6, 'head-square': 0.3, 'nose-scale-horiz-incr': 0.2, 'nose-point-down': 0.25, 'mouth-angles-down': 0.3,
-               'mouth-scale-horiz-decr': 0.2, '*eye-bag-incr': 0.35, 'chin-height-incr': 0.2, 'eyebrows-trans-down': 0.2},
-        mischung=(5906, 10, 0.3),
+        ziele={'head-age-incr': 0.6, 'head-rectangular': 0.3, 'head-scale-horiz-decr': 0.3, 'chin-width-decr': 0.3, 'nose-point-down': 0.0,
+               'nose-scale-horiz-decr': 0.3, 'mouth-scale-horiz-decr': 0.35, 'mouth-angles-down': 0.3, '*eye-bag-incr': 0.35,
+               'forehead-nubian-decr': 0.3, 'eyebrows-trans-down': 0.2, 'chin-height-decr': 0.2, 'nose-scale-vert-decr': 0.35,
+               'mouth-upperlip-volume-incr': 0.3, 'head-scale-vert-decr': 0.3, 'nose-point-up': 0.25, '*cheek-bones-incr': 0.3,
+               '*eye-trans-out': 0.5},
+        mischung=(5906, 12, 0.4),
         haut=[('old_caucasian_female', 0.4), ('middleage_caucasian_female', 0.4), ('old_asian_female', 0.2)], hautton=(0.93, 0.80, 0.72),
         lps=1.0, falten=0.8, wetter=0.75, adern=0.55, schmutz=('erde', 0.3), stoppeln=0.0,
         augen='lightblue', braue='eyebrow012',
@@ -217,9 +241,11 @@ FIGUREN = {
     'arbeiter': dict(
         koerper='m', race={'caucasian': 0.7, 'asian': 0.05, 'african': 0.25},
         makro={'gender': 1.0, 'age': 0.68, 'muscle': 0.75, 'weight': 0.65, 'proportions': 0.5, 'height': 0.55},
-        ziele={'head-square': 0.4, 'nose-width2-incr': 0.35, 'nose-flaring-incr': 0.3, 'nose-greek-decr': 0.2, 'chin-prognathism-incr': 0.2,
-               'mouth-scale-horiz-incr': 0.2, 'eyebrows-trans-down': 0.4, '*eye-bag-incr': 0.4, 'neck-scale-horiz-incr': 0.4, '*ear-lobe-incr': 0.3},
-        mischung=(5907, 10, 0.3),
+        ziele={'head-square': 0.55, 'head-scale-vert-decr': 0.45, 'chin-width-incr': 0.45, 'chin-bones-incr': 0.45,
+               'chin-prognathism-incr': 0.25, 'nose-width2-incr': 0.4, 'nose-flaring-incr': 0.35, 'nose-scale-vert-decr': 0.4,
+               'forehead-nubian-incr': 0.5, 'eyebrows-trans-down': 0.45, '*eye-bag-incr': 0.4, 'neck-scale-horiz-incr': 0.45,
+               'mouth-scale-horiz-incr': 0.35, '*ear-lobe-incr': 0.3, 'chin-height-incr': 0.45},
+        mischung=(5907, 12, 0.4),
         haut=[('middleage_caucasian_male', 0.45), ('old_african_male', 0.2), ('old_caucasian_male', 0.35)], hautton=(0.92, 0.80, 0.72),
         lps=1.0, falten=0.75, wetter=0.6, adern=0.6, schmutz=('staub', 0.55), stoppeln=0.75,
         augen='grey', braue='eyebrow004',
@@ -624,16 +650,14 @@ def zonen(F, b, teile, G):
 
 
 def kleiden(F, b, z, G):
-    """Kleidung als Fläche des Körpers: Zonen entlang der Normalen aufgeblasen, Übergänge weich, die Anatomie unter dem
-    Stoff geglättet. Strümpfe (unter dem Rock) liegen eng an."""
+    """Am Körper bleibt nur, was eng anliegt (D594): Schuhe (Leder um den Fuss) und unter dem Rock Wollstrümpfe (2 mm).
+    Hemd, Hose, Jacke, Rock, Schurz, Weste und Kopftuch sind eigene, simulierte Schnittteile (`bewohnerstoff.py`); die
+    Körperflächen unter geschlossenen Teilen fallen nach dem Drapieren weg (`verdeckt_loeschen`)."""
     nb = nachbarn(b); co = koord(b); nor = normalen(b); K = F['kleid']
-    dick_oben = 0.013 if K['oben'][0] in ('strick', 'loden') else 0.010
-    dick_unten = 0.002 if K['unten'] == 'rock' else 0.007
-    ab = np.where(z['hemd'], dick_oben, 0.0) + np.where(z['hose'], dick_unten, 0.0) + np.where(z['schuh'], 0.006, 0.0)
+    ab = np.where(z['hose'], 0.002 if K['unten'] == 'rock' else 0.0, 0.0) + np.where(z['schuh'], 0.006, 0.0)
     ab = glaette_feld(ab, nb, 4)
     co = co + nor * ab[:, None]
-    stoff = ab > 0.0015
-    co = glaette_ort(co, nb, 10, 0.5, stoff & ~z['schuh'])
+    co = glaette_ort(co, nb, 10, 0.5, (ab > 0.0015) & ~z['schuh'])
     co = schuhe(co, nb, z['schuh'], G)
     setze_koord(b, co)
     for k in ('m_hemd', 'm_hose', 'm_schuh'):
@@ -696,6 +720,7 @@ def ring(name, b, maske, mitte, achse, t0, breite, dicke, n=28):
         for k in range(4):
             fs.append((i * 4 + k, j * 4 + k, j * 4 + (k + 1) % 4, i * 4 + (k + 1) % 4))
     o = netz(name, vs, fs)
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
     gewichte_uebertragen(o, b, maske)
     return o
 
@@ -707,7 +732,7 @@ def saum_hoehe(bis, G):
     return float(bis)
 
 
-def schurz(F, b, z, M, G):
+def schurz(F, b, z, M, G, fein=False):
     """Schurz (D590 neu): eine Bahn vor dem Körper vom Bund (oder mit Latz von der Brust) bis knapp unters Knie.
 
     Was ihn bis D577 zum Rock machte (gemessen am Wirt): 47 cm breit, also über beide Beine bis an die Seiten, unten 8 %
@@ -718,7 +743,7 @@ def schurz(F, b, z, M, G):
     S = F['kleid']['schurz']; co = koord(b)
     z0 = M['taille'] + 0.01; z1 = saum_hoehe(S['bis'], G)
     if S.get('latz'): z0 = float(G['spine_03'][2]) + 0.04
-    nu, nv = 13, 16; halb = S['breite'] / 2
+    nu, nv = (25, max(16, int((z0 - z1) / 0.014))) if fein else (13, 16); halb = S['breite'] / 2
     xs = np.linspace(-halb, halb, nu); zs = np.linspace(z0, z1, nv)
     rumpf = ~z['armv'] & (co[:, 2] < z0 + 0.03) & (co[:, 2] > z1 - 0.05)
     vs = []; lauf = np.full(nu, -1.0)
@@ -755,84 +780,6 @@ def schurz(F, b, z, M, G):
         if bein * sl > 0.001: o.vertex_groups['thigh_l'].add([v.index], bein * sl, 'REPLACE')
         if bein * sr > 0.001: o.vertex_groups['thigh_r'].add([v.index], bein * sr, 'REPLACE')
     log('Schurz: %.2f m breit, %.2f … %.2f m hoch' % (S['breite'], z1, z0))
-    return o
-
-
-def rock(F, b, z, M, G):
-    """Rock: Röhre vom Bund bis zur Wade. Je Winkel der grösste Körperradius von oben her (er fällt senkrecht über Gesäss und
-    Oberschenkel) plus Luft, unten etwas weiter (`weite`); Längsfalten. Gewichte: Becken oben, nach unten je Seite der
-    Oberschenkel — vorn und hinten in der Mitte je zur Hälfte (der Rock spannt beim Schritt zwischen den Beinen)."""
-    R = F['kleid']['rock']; co = koord(b)
-    z0 = M['taille'] + 0.005; z1 = saum_hoehe(R['bis'], G)
-    mitte = np.array([G['pelvis'][0], G['pelvis'][1], 0.0])
-    nu, nv = 36, 14
-    beine = ~z['armv'] & (co[:, 2] < z0 + 0.02) & (co[:, 2] > z1 - 0.03)
-    d = co - mitte; ph = np.arctan2(d[:, 1], d[:, 0]); r = np.hypot(d[:, 0], d[:, 1])
-    lauf = np.zeros(nu); vs = []
-    for j in range(nv):
-        t = j / (nv - 1); zz = z0 + (z1 - z0) * t
-        for i in range(nu):
-            wi = -math.pi + 2 * math.pi * i / nu
-            dw = np.abs((ph - wi + math.pi) % (2 * math.pi) - math.pi)
-            s = beine & (dw < 2 * math.pi / nu) & (np.abs(co[:, 2] - zz) < 0.03)
-            rr = r[s].max() if s.any() else lauf[i]
-            lauf[i] = max(lauf[i], rr + 0.012) if j else rr + 0.008
-            rad = lauf[i] + R['weite'] * t ** 1.5 + 0.006 * t * math.sin(wi * 9)
-            vs.append((mitte[0] + rad * math.cos(wi), mitte[1] + rad * math.sin(wi), zz))
-    fs = [(j * nu + i, j * nu + (i + 1) % nu, (j + 1) * nu + (i + 1) % nu, (j + 1) * nu + i) for j in range(nv - 1) for i in range(nu)]
-    o = netz('Rock', vs, fs)
-    for g in ('pelvis', 'thigh_l', 'thigh_r'): o.vertex_groups.new(name=g)
-    for v in o.data.vertices:
-        t = np.clip((z0 - v.co.z) / (z0 - z1), 0, 1); bein = 0.75 * t ** 1.3
-        sl = np.clip(0.5 - (v.co.x - mitte[0]) / 0.1, 0, 1); sr = 1 - sl
-        o.vertex_groups['pelvis'].add([v.index], 1 - bein, 'REPLACE')
-        if bein * sl > 0.001: o.vertex_groups['thigh_l'].add([v.index], bein * sl, 'REPLACE')
-        if bein * sr > 0.001: o.vertex_groups['thigh_r'].add([v.index], bein * sr, 'REPLACE')
-    log('Rock: %.2f … %.2f m' % (z1, z0))
-    return o
-
-
-def huelle_aus(b, m, abstand, name, glatt=0.5, rand_glatt=8):
-    """Hülle aus einem Bereich des Körpers (Weste, Kopftuch): `abstand` entlang der Normalen, Ränder geglättet."""
-    nor = normalen(b)
-    o = b.copy(); o.data = b.data.copy(); o.name = name; bpy.context.scene.collection.objects.link(o)
-    o.modifiers.clear()
-    bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table()
-    for v in bm.verts:
-        if m[v.index]: v.co += Vector(nor[v.index]) * abstand
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not m[v.index]], context='VERTS')
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=glatt, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    rand = [v for v in bm.verts if v.is_boundary]
-    for _ in range(rand_glatt):
-        neu = {v: sum((e.other_vert(v).co for e in v.link_edges if e.is_boundary), Vector()) / max(1, sum(1 for e in v.link_edges if e.is_boundary)) for v in rand}
-        for v in rand: v.co = v.co * 0.5 + neu[v] * 0.5
-    bm.to_mesh(o.data); bm.free()
-    for a in list(o.data.attributes):
-        if a.name.startswith(('m_', 'roet', 'lid', 'haar', 'bart', 'knie', 'ell', 'stirn', 'tzone', 'wangen', 'lippe', 'schlaefe', 'sonne', 'hand')):
-            o.data.attributes.remove(a)
-    while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
-    while o.data.materials: o.data.materials.pop()
-    return o
-
-
-def weste(F, b, z, M, G):
-    """Weste/Mieder: Hülle aus dem Rumpf, Armlöcher frei, vorn ein V bis unters Brustbein, unten auf Taillenhöhe."""
-    co = koord(b)
-    sch = abs(G['upperarm_l'][0])
-    m = z['hemd'] & ~z['armv'] & (co[:, 2] > M['taille'] - 0.07) & (np.abs(co[:, 0]) < sch - 0.035)
-    m &= ~((co[:, 1] > G['spine_03'][1]) & (np.abs(co[:, 0]) < 0.012 + np.maximum(0, co[:, 2] - (M['hals'] - 0.21)) * 0.45))
-    m &= co[:, 2] < M['hals'] - 0.005
-    return huelle_aus(b, m, 0.011, 'Weste')
-
-
-def kopftuch(F, b, z):
-    """Kopftuch über Haar und Nacken (im Nacken gebunden). D590: 16 mm über der Kopfhaut statt 9 — darunter liegt
-    aufgestecktes Haar (Haarmasse 1–2 cm), sonst sitzt das Tuch wie eine Badekappe; zwei Ringe über die Zone hinaus."""
-    nb = nachbarn(b); m = z['tuch'].copy()
-    for _ in range(2): m = m | np.array([m[x].any() if len(x) else False for x in nb])
-    m &= z['kopf']
-    o = huelle_aus(b, m, 0.016, 'Kopftuch', glatt=0.8, rand_glatt=12)
     return o
 
 
@@ -1450,7 +1397,7 @@ def _addiere(k, a, b_):
     v = k.n('ShaderNodeVectorMath', operation='ADD'); k.setze(v.inputs[0], a); k.setze(v.inputs[1], b_); return v.outputs[0]
 
 
-ZONEN_KLEID = ('k_weste', 'k_schurz', 'k_hemd', 'k_rock', 'k_tuch', 'k_bund')
+ZONEN_KLEID = ('k_weste', 'k_schurz', 'k_hemd', 'k_rock', 'k_tuch', 'k_bund', 'k_hose')
 
 
 def mat_kleid(F, M):
@@ -1477,7 +1424,20 @@ def mat_kleid(F, M):
     if K.get('tuch'):
         T = K['tuch']; s = stoff(k, T['stoff'], 0.22, T['farbe'])
         teile.append(('k_tuch', s, 0.9, T['stoff']))
-    teile.append(('k_hemd', stoff(k, K['oben'][0], 0.27, K['oben'][1]), 0.92, K['oben'][0]))
+    # D594: Hemd/Jacke und Hose sind eigene Schnittteile — Schweiss, Dunst, Flicken und abgewetzte Knie wie bis D590 am Körper
+    oben = stoff(k, K['oben'][0], 0.27, K['oben'][1])
+    oben = k.mix(k.bereich(k.rauschen(9.0, 3.0, 0.6), 0.55, 0.8, 0.0, 0.25), oben, tuple(np.array(K['oben'][1]) * 0.65))
+    if K.get('flicken_aermel'):
+        mx, my, mz = M['oberarm_l']; b_, h_ = K['flicken_aermel']
+        oben, _ = k.flicken(oben, K['flicken_aermel_farbe'], mx - b_ / 2, mx + b_ / 2, mz - h_ / 2, mz + h_ / 2, 'rough_linen', my - 0.03)
+    hose = stoff(k, K['hose'][0], 0.30, K['hose'][1])
+    hose = k.mix(k.math('MULTIPLY', k.attr('knie'), 0.35), hose, k.mix(1.0, hose, (1.35, 1.30, 1.25), 'MULTIPLY'))
+    if F.get('schmutz'):
+        art, st = F['schmutz']; fb = dict(russ=(0.2, 0.19, 0.18), staub=(0.75, 0.73, 0.69), erde=(0.35, 0.29, 0.22))[art]
+        dreck = k.bereich(k.rauschen(5.0, 3.0, 0.6), 0.45, 0.8, 0.0, 0.5 * st)
+        oben = k.mix(dreck, oben, fb); hose = k.mix(k.math('MULTIPLY', dreck, 1.3), hose, fb)
+    teile.append(('k_hemd', oben, 0.92, K['oben'][0]))
+    teile.append(('k_hose', hose, 0.95, K['hose'][0]))
     teile.append(('k_bund', stoff(k, K['hose'][0], 0.30, tuple(np.array(K['hose'][1]) * 0.8)), 0.9, K['hose'][0]))
     hoehe = None
     for zone, farbe, rau, scan in teile:
@@ -1570,6 +1530,20 @@ def dreiecke(o):
 # ───────────────────────────── Ablauf ─────────────────────────────
 
 
+def koerper_uv(b, kopf_mi):
+    """D594: Nach dem Entfernen der verdeckten Flächen trägt die Körperkarte nur noch Hals, Arme/Hände, Beine und Füsse —
+    die Inseln werden neu auf 0…1 gepackt (die MakeHuman-UV bleibt als `UV_MH` zum Lesen der Häute). So reicht eine halb
+    so grosse Körperkarte für ähnliche Texeldichte (Grafikspeicher, A-67)."""
+    me = b.data; me.uv_layers.active = me.uv_layers[0]
+    aktiv(b); bpy.ops.object.mode_set(mode='EDIT')
+    bm = bmesh.from_edit_mesh(me); bm.faces.ensure_lookup_table()
+    for f in bm.faces: f.select_set(not bool(kopf_mi[f.index]))
+    bmesh.update_edit_mesh(me)
+    bpy.context.scene.tool_settings.use_uv_select_sync = True
+    bpy.ops.uv.pack_islands(udim_source='CLOSEST_UDIM', rotate=True, scale=True, margin=0.004)
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
 def bauen(name, ordner):
     F = FIGUREN[name]; K = F['kleid']
     leeren()
@@ -1582,41 +1556,54 @@ def bauen(name, ordner):
     z, M = zonen(F, b, teile, G)
     nb = kleiden(F, b, z, G)
     for o in [b] + list(teile.values()): binde(o, arm)
-    kopf_mi = kopf_uv(b)
-    # Hüllen
-    huellen = []
-    if K.get('weste'): we = weste(F, b, z, M, G); zone_kleid(we, 'k_weste'); huellen.append(we)
-    if K.get('schurz'): sz = schurz(F, b, z, M, G); zone_kleid(sz, 'k_schurz'); huellen.append(sz)
-    if K.get('rock'): rk = rock(F, b, z, M, G); zone_kleid(rk, 'k_rock'); huellen.append(rk)
-    if K.get('tuch'): tu = kopftuch(F, b, z); zone_kleid(tu, 'k_tuch'); gewichte_uebertragen(tu, b, z['kopf']); huellen.append(tu)
+    M['oberarm_l'] = tuple((G['upperarm_l'] + G['lowerarm_l']) / 2)
+    # D594: Kleidung als Schnittteile, in der Pose `Idle` drapiert (bewohnerstoff.py)
+    stoffe, geschlossen, acts = bs.drapieren(sys.modules[__name__], F, b, z, M, G, arm)
+    # Ärmelaufschlag (aufgekrempelt) und Hosenbund als Wulst auf dem drapierten Stoff
+    oben_o = next(o for o in stoffe if o.name.startswith('Oben'))
     if K['aermel'] < 0.9:
         for seite in ('l', 'r'):
             a0 = np.array(G['lowerarm_' + seite]); a1 = np.array(G['hand_' + seite])
-            t0 = M['aermel_ende'] - abs(a0[0])
-            r = ring('Aermel_' + seite, b, z['armv'], a0, a1 - a0, t0, 0.045, 0.012); zone_kleid(r, 'k_hemd'); huellen.append(r)
-    if K['unten'] == 'hose':
-        bund = ring('Bund', b, ~z['armv'] & ~z['kopf'], np.array([G['pelvis'][0], G['pelvis'][1], 0.0]), (0, 0, 1), M['taille'] + 0.005, 0.02, 0.006, n=36)
-        zone_kleid(bund, 'k_bund'); huellen.append(bund)
-    for o in huellen:
-        if o.name.startswith(('Weste', 'Kopftuch')):
-            for g in list(o.vertex_groups):
-                if g.name not in arm.data.bones: o.vertex_groups.remove(g)
-        for mo in list(o.modifiers): o.modifiers.remove(mo)
-        haenge(o, arm)
+            t0 = M['aermel_ende'] - abs(a0[0]) - 0.012
+            co_o = koord(oben_o); mk = (np.sign(co_o[:, 0]) == np.sign(a0[0])) & (np.abs(co_o[:, 0]) > abs(a0[0]) - 0.02)
+            r = ring('Aermel_' + seite, oben_o, mk, a0, a1 - a0, t0, 0.045, 0.012); zone_kleid(r, 'k_hemd'); haenge(r, arm); stoffe.append(r)
+    hose_o = next((o for o in stoffe if o.name.startswith('Hose')), None)
+    if hose_o is not None:
+        co_h = koord(hose_o)
+        bund = ring('Bund', hose_o, co_h[:, 2] > M['taille'] - 0.06, np.array([G['pelvis'][0], G['pelvis'][1], 0.0]), (0, 0, 1), M['taille'] - 0.012, 0.03, 0.006, n=40)
+        zone_kleid(bund, 'k_bund'); haenge(bund, arm); stoffe.append(bund)
+    # voller Körper bleibt für die Messung (Durchdringung) bis zur Ausgabe
+    voll = b.copy(); voll.data = b.data.copy(); voll.name = 'Koerper_voll'; bpy.context.scene.collection.objects.link(voll); voll.hide_render = True
+    schutz = z['kopf'] | z['hand']
+    bs.verdeckt_loeschen(sys.modules[__name__], b, geschlossen, schutz)
+    kopf_mi = kopf_uv(b)
+    koerper_uv(b, kopf_mi)
+    # feiner Stoff (Backquelle) und dünnes Kleid (Spiel)
     bpy.ops.object.select_all(action='DESELECT')
-    for o in huellen: o.select_set(True)
-    bpy.context.view_layer.objects.active = huellen[0]; bpy.ops.object.join(); kl = huellen[0]; kl.name = 'Kleid'
+    for o in stoffe: o.select_set(True)
+    bpy.context.view_layer.objects.active = stoffe[0]; bpy.ops.object.join(); kh = stoffe[0]; kh.name = 'Kleid_hoch'
+    for g in list(kh.vertex_groups):
+        if g.name == 'pin': kh.vertex_groups.remove(g)
+    kl = kh.copy(); kl.data = kh.data.copy(); kl.name = 'Kleid'; bpy.context.scene.collection.objects.link(kl)
     while kl.data.uv_layers: kl.data.uv_layers.remove(kl.data.uv_layers[0])
-    kl.data.uv_layers.new(name='UVMap')
-    aktiv(kl); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.01); bpy.ops.object.mode_set(mode='OBJECT')
-    erg = dict(F=F, arm=arm, b=b, teile=teile, kleid=kl, z=z, M=M, G=G, kopf_mi=kopf_mi)
+    erg = dict(F=F, arm=arm, b=b, teile=teile, kleid=kl, kleid_hoch=kh, voll=voll, acts=acts, z=z, M=M, G=G, kopf_mi=kopf_mi)
     karten_backen(erg, ordner)
     nass = augen_nass(b, teile, M)
-    # Körper ins Budget (nach dem Backen), dann Haar und Bart auf dem dünnen Netz
-    ziel = BUDGET['lod0'] - dreiecke(kl) - sum(dreiecke(o) for o in teile.values()) - sum(dreiecke(o) for o in nass) - 5000
-    if dreiecke(b) > ziel: ausduennen(b, ziel / dreiecke(b))
+    # Budget (D594): Körper zuerst (nur noch Sichtbares), dann Haar, der Rest gehört dem Kleid
+    if dreiecke(b) > BUDGET['koerper']: ausduennen(b, BUDGET['koerper'] / dreiecke(b))
     haar = haar_und_bart(F, b, G, M)
+    rest = BUDGET['lod0'] - 120 - dreiecke(b) - sum(dreiecke(o) for o in teile.values()) - sum(dreiecke(o) for o in nass) - sum(dreiecke(o) for o in haar)
+    rest = min(rest, BUDGET['kleid_max'])
+    log('Kleid: %d Dreiecke fein, Budget %d' % (dreiecke(kl), rest))
+    if dreiecke(kl) > rest: ausduennen(kl, rest / dreiecke(kl))
+    kl.data.uv_layers.new(name='UVMap')
+    aktiv(kl); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004); bpy.ops.object.mode_set(mode='OBJECT')
+    gewichte_uebertragen(kl, kh)
+    for mo in list(kl.modifiers): kl.modifiers.remove(mo)
+    haenge(kl, arm)
+    kk = bs.kleid_backen(sys.modules[__name__], kh, kl, F, M, ordner, BUDGET['huelle_px'], arm, acts['Idle'])
+    kl.data.materials.clear(); kl.data.materials.append(mat_spiel('Huelle', kk, doppelt=True))
     hm = mat_spiel('Haar', farbe=erg['haaratlas'], alpha=True, doppelt=True, rau=0.62)
     for o in haar:
         haenge(o, arm); o.data.materials.clear(); o.data.materials.append(hm)
@@ -1625,22 +1612,24 @@ def bauen(name, ordner):
     for o in nass:
         haenge(o, arm); o.data.materials.clear(); o.data.materials.append(tr if o.name.startswith('Traene') else hh)
     erg.update(haar=haar, nass=nass)
+    # Messung: Stoff im Körper in den Spielclips (am dünnen Kleid, gegen den vollen Körper)
+    erg['durchdringung'] = bs.durchdringung(arm, voll, [kl], acts)
+    log('Durchdringung', json.dumps(erg['durchdringung']))
+    with open(os.path.join(ordner, 'durchdringung.json'), 'w') as f_: json.dump(erg['durchdringung'], f_, indent=1)
+    bpy.data.objects.remove(kh, do_unlink=True)
     return erg
 
 
 def karten_backen(e, ordner):
-    F, b, kl = e['F'], e['b'], e['kleid']
+    F, b = e['F'], e['b']
     os.makedirs(ordner, exist_ok=True)
-    G = e['G']; e['M']['oberarm_l'] = tuple((G['upperarm_l'] + G['lowerarm_l']) / 2)
     lps = lps_uebertragen(F, b, e['kopf_mi'], e['M'], ordner) if F.get('lps') else None
     mk, ak = mat_koerper(F, e['M'], None, 'Koerper')
     mh, ah = mat_koerper(F, e['M'], lps, 'Kopf')
     kb, kk_ = backen(b, [(mk, ak, BUDGET['koerper_px'], os.path.join(ordner, 'koerper')), (mh, ah, BUDGET['kopf_px'], os.path.join(ordner, 'kopf'))], e['kopf_mi'])
-    m, aus = mat_kleid(F, e['M']); kk = backen(kl, [(m, aus, BUDGET['huelle_px'], os.path.join(ordner, 'kleid'))])[0]
     e['haaratlas'] = haaratlas(os.path.join(ordner, 'haar.png'), F, BUDGET['haar_px'] * 2, BUDGET['haar_px'])
     b.data.materials.clear(); b.data.materials.append(mat_spiel('Haut_Kleid', kb)); b.data.materials.append(mat_spiel('Haut_Kopf', kk_))
     b.data.polygons.foreach_set('material_index', e['kopf_mi']); b.data.update()
-    kl.data.materials.clear(); kl.data.materials.append(mat_spiel('Huelle', kk, doppelt=True))
     # Die MakeHuman-UV wird nach dem Backen nicht mehr gebraucht
     if 'UV_MH' in b.data.uv_layers: b.data.uv_layers.remove(b.data.uv_layers['UV_MH'])
     T = e['teile']
@@ -1659,7 +1648,7 @@ def lods(e):
     l1 = []
     for o in quellen:
         c = o.copy(); c.data = o.data.copy(); c.name = o.name + '_LOD1'; bpy.context.scene.collection.objects.link(c); l1.append(c)
-    ausduennen(l1[0], 2600 / dreiecke(l1[0])); ausduennen(l1[1], 600 / max(dreiecke(l1[1]), 1))
+    ausduennen(l1[0], BUDGET['lod1_koerper'] / dreiecke(l1[0])); ausduennen(l1[1], BUDGET['lod1_kleid'] / max(dreiecke(l1[1]), 1))
     for h in l1[3:]: ausduennen(h, 0.5)
     for o in l1: o['lod'] = 1
     e['lod1'] = l1
@@ -1695,7 +1684,10 @@ def pruefbild(praefix, nur_lod=0):
     so = bpy.data.objects.new('sonne', sd); sc.collection.objects.link(so); so.rotation_euler = (math.radians(50), 0, math.radians(200))
     kd = bpy.data.cameras.new('kam'); ko = bpy.data.objects.new('kam', kd); sc.collection.objects.link(ko); sc.camera = ko
     ansichten = (('ganz', (0.9, 4.2, 1.05), (0, 0, 0.92), 50), ('gesicht', (0.18, 0.75, 1.70), (0, 0, 1.66), 85),
-                 ('hinterkopf', (-0.55, -0.45, 1.78), (0, 0, 1.66), 85), ('fuss', (0.35, 0.9, 0.3), (0.1, 0.05, 0.05), 50))
+                 ('hinterkopf', (-0.55, -0.45, 1.78), (0, 0, 1.66), 85), ('fuss', (0.35, 0.9, 0.3), (0.1, 0.05, 0.05), 50),
+                 # D594: Rock/Schurz von der Seite, Kopftuch von hinten nah, Gangpose schräg
+                 ('seite', (4.3, 0.25, 1.0), (0, 0, 0.88), 50), ('nacken', (-0.10, -0.72, 1.64), (0, -0.03, 1.60), 75),
+                 ('gang', (2.9, 3.1, 1.05), (0, 0, 0.92), 50))
     # Kopfhöhe der Figur (Frauen kleiner): Gesichtskamera folgt dem Kopfknochen
     arm = next((o for o in sc.objects if o.type == 'ARMATURE'), None)
     dz = 0.0
@@ -1711,9 +1703,19 @@ def pruefbild(praefix, nur_lod=0):
 
 
 if __name__ == '__main__' and ARGS and ARGS[0] == '--glb':
-    # Vorher/Nachher aus fertigen Dateien: dieselbe Kamera, dasselbe Licht (D590)
+    # Vorher/Nachher aus fertigen Dateien: dieselbe Kamera, dasselbe Licht (D590). D594: `BEWOHNER_POSE=Clip:Bild`
+    # stellt die Figur in eine Pose aus den Spielclips (z. B. `Idle:1`, `Walk:12`) — so wie das Spiel sie zeigt.
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=ARGS[1])
+    pose = os.environ.get('BEWOHNER_POSE')
+    if pose:
+        clip, bild = pose.split(':')
+        q = os.path.abspath(ARGS[1]); z_ = os.path.join(cache(), 'menschen', 'bewohner', '_pose-' + os.path.basename(q))
+        if os.path.exists(z_): os.remove(z_)
+        bpy.ops.import_scene.gltf(filepath=bs.clips_datei(q, z_))
+        arm = next(o for o in bpy.context.scene.objects if o.type == 'ARMATURE')
+        bs.spiele(arm, bpy.data.actions[clip]); bpy.context.scene.frame_set(int(bild))
+    else:
+        bpy.ops.import_scene.gltf(filepath=ARGS[1])
     pruefbild(ARGS[2], int(os.environ.get('BEWOHNER_LOD', '0')))
 elif __name__ == '__main__' and ARGS:
     name = ARGS[0]
