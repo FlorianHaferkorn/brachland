@@ -72,6 +72,7 @@ import { FIGUR, GRAD } from '../figur/werte.js';
 import { lodStufe, Tierschicht, TIERLEBEN, type TierAusgabe } from '../figur/tierleben.js';
 import CLIPMARKEN_ROH from '../../content/clipmarken.json';
 import { kleideWaffen, waffenmodellPfad } from './waffenstoff.js';
+import { AXTBAU, TEILE_PFAD, baueTeilwaffe } from './teilwaffe.js';
 
 /**
  * D415: Pfeile, die im Kampf die Linie wählen (Bestand D174), zählen nicht als Richtung für Rolle und
@@ -615,6 +616,9 @@ function KampfplatzMitModellen(props: PlatzProps) {
   const waffenClips = useGLTF(HELD_CLIPS);
   const waffenModelle = useGLTF(waffenmodellPfad());
   useMemo(() => kleideWaffen(waffenModelle.scene), [waffenModelle]);   // D575: gebackener Stoff, `?waffen=d421` ohne
+  // D596: `?axtbau=` — der Axtmann trägt die aus Teilen gesetzte Axt; ohne Schalter derselbe Pfad (aus dem Zwischenspeicher).
+  const waffenTeile = useGLTF(AXTBAU ? TEILE_PFAD : waffenmodellPfad());
+  const teilAxt = useMemo(() => (AXTBAU ? baueTeilwaffe(waffenTeile.scene, AXTBAU) : null), [waffenTeile]);
   const leiber = useMemo<Partial<Record<GegnerArt, Leib | null>>>(() => ({
     keiler: leibAus(keiler, 'wurzelkeiler'), grathorn: leibAus(grathorn, 'grathorn'), wolf: leibAus(wolf, 'k7-wolf'),
     fuchs: leibAus(fuchs, 'spuerfuchs'), gams: leibAus(gams, 'nebelgams'),
@@ -630,8 +634,8 @@ function KampfplatzMitModellen(props: PlatzProps) {
     // D421/D417: Die Speerfrau trägt den Speer aus `waffen.glb` (Saufeder) wie die Spielerin; `baueSpeer` bleibt Rückfall.
     speermann: { scene: bauerW.scene, clips: waffenClips.animations, waffe: waffenModelle.scene.getObjectByName('Speer') ?? speer, wahl: SPEERMANN_WAHL },
     axtmann: { scene: bauerM.scene, clips: waffenClips.animations,
-               waffe: waffenModelle.scene.getObjectByName('Axt') ?? undefined, wahl: AXTMANN_WAHL },
-  }), [wolfRig, grathornRig, fuchsRig, gamsRig, keilerRig, wanderer, bauerW, bauerM, speer, waffenClips, waffenModelle]);
+               waffe: teilAxt ?? waffenModelle.scene.getObjectByName('Axt') ?? undefined, wahl: AXTMANN_WAHL },
+  }), [wolfRig, grathornRig, fuchsRig, gamsRig, keilerRig, wanderer, bauerW, bauerM, speer, waffenClips, waffenModelle, teilAxt]);
   return <KampfplatzKern {...props} leiber={leiber} rigs={rigs} />;
 }
 

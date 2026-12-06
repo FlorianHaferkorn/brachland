@@ -412,6 +412,20 @@ if (existsSync('public/figuren/kampf')) {
       console.log(`  · [Waffenmodelle] ${f}: ${kb.toFixed(0)} KB`);
       continue;
     }
+    // D596: Teilebibliothek — ein Modell je Teil (A-72), vier Axtköpfe und zwei Stiele (876–1476 Dreiecke je Teil,
+    // `tests/teilbau.test.ts` deckelt bei 2500) plus 42 Gestalt-Netze (Wicklung, Brand, Kerben, Zeichen). 162 KB gemessen;
+    // Budget 220 KB, damit Klinge, Saufeder und Zeug nach demselben Muster dazukommen können, ohne das Tor zu heben,
+    // bevor man ihre Grösse kennt. Ein Atlas (`public/material/waffenteile-axt-*.webp`, ~400 KB) zählt im Materialbudget.
+    // Die Datei lädt nur mit `?axtbau=` (bis die Schmiede Teile wählen kann).
+    if (f === 'waffenteile.glb') {
+      if (kb > 220) stop('Waffenteile', `${f}: ${kb.toFixed(0)} KB über Budget 220 KB`);
+      const buf = readFileSync(pfad);
+      const g = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+      const teile = (g.nodes ?? []).filter((k: { name?: string }) => k.name?.startsWith('Teil_')).length;
+      if (!teile) stop('Waffenteile', `${f} ohne Knoten Teil_*`);
+      console.log(`  · [Waffenteile] ${f}: ${teile} Teile, ${kb.toFixed(0)} KB`);
+      continue;
+    }
     // D173: 300 KB statt 250 — die UAL2-Clips (Kombos, Block, Treffer) sind je Bild geschlüsselt,
     // und die Datei lädt nur mit Kampf, nicht beim Start.
     // D184: 300 → 350 KB für die fünf Speerclips (+70 KB).

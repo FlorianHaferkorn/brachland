@@ -116,6 +116,7 @@ import { Kampfplatz, type KampfFigur, type GegnerArt } from '../kampf/Kampfplatz
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429 } from '../kampf/waffenhand.js';
 import { kleideWaffen, toeneWaffenstahl, waffenmodellPfad } from '../kampf/waffenstoff.js';
+import { AXTBAU, TEILE_PFAD, baueTeilwaffe } from '../kampf/teilwaffe.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeWahlAn, begrenzeBewohner, bewohnerWahl, bewohnerDatei, stelleBewohnerLod } from '../spieler/held.js';
 import { veredleBewohner } from '../spieler/hautmaterial.js';
@@ -5014,16 +5015,20 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   // Speer kommt jetzt auch aus der Datei (Saufeder, `Speer`/`Speer3`) statt aus `baueSpeer` — Länge und Griff gleich.
   useEffect(() => {
     let lebt = true;
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(WAFFENMODELLE).then(g => {
+    const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    // D596: `?axtbau=` setzt die Axt aus der Teilebibliothek zusammen (`src/kampf/teilwaffe.ts`); ohne Schalter wie bisher.
+    Promise.all([lader.loadAsync(WAFFENMODELLE), AXTBAU ? lader.loadAsync(TEILE_PFAD) : Promise.resolve(null)]).then(([g, teile]) => {
       if (!lebt) return;
       kleideWaffen(g.scene);   // D575: gebackener Stoff (Farbe, Normal, Rauheit/Metall) vor dem Klonen der Materialien
+      const teilAxt = teile && AXTBAU ? baueTeilwaffe(teile.scene, AXTBAU) : null;
       for (const [name, gruppe] of [['Klinge', waffen.klinge], ['Axt', waffen.axt], ['Speer', waffen.speer]] as const) {
-        const m = g.scene.getObjectByName(name);
+        const m = name === 'Axt' && teilAxt ? teilAxt : g.scene.getObjectByName(name);
         if (!m) continue;
         gruppe.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
         gruppe.clear();
-        // D178: Stufe 3 („meisterlich“) ist ein eigenes Modell — beide hängen in der Gruppe, eins sichtbar.
-        for (const teil of [m, g.scene.getObjectByName(name + '3')]) {
+        // D178: Stufe 3 („meisterlich“) ist ein eigenes Modell — beide hängen in der Gruppe, eins sichtbar. D596: Die
+        // Teilaxt hat keins; ihre Güte zeigt das Material aus `?axtbau=`.
+        for (const teil of [m, m === teilAxt ? null : g.scene.getObjectByName(name + '3')]) {
           if (!teil) continue;
           // D188: Die Lage aus der Datei bleibt — `waffenbau.py` legt den Griff in den Ursprung (Klinge −0,315,
           // Axt −0,42). Das frühere Nullsetzen schob die Modelle um diese Strecke: Die Hand hielt die Klinge
@@ -5031,7 +5036,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
           teil.traverse(o => {
             if (!(o instanceof THREE.Mesh)) return;
             o.castShadow = true; o.receiveShadow = true;
-            o.material = (o.material as THREE.Material).clone();
+            if (teil !== teilAxt) o.material = (o.material as THREE.Material).clone();
           });
           gruppe.add(teil);
         }
