@@ -2534,3 +2534,58 @@ export const Tierleben = z.object({
 }).strict();
 export type Tierleben = z.infer<typeof Tierleben>;
 export type TierlebenArt = z.infer<typeof TierArt>;
+
+// --- Tierkörper (D593): Bauplan „Skelett zuerst“ für den Feldkörper (`tools/tierkoerper.py`) — nur Werkzeug/Darstellung ---
+const Punkt3 = z.tuple([z.number(), z.number(), z.number()]);
+/** Kettenpunkt: x, y, z, Halbmesser quer, Halbmesser hoch (Meter, Tierrahmen: x vorn, z oben, Boden 0). */
+const Kettenpunkt = z.tuple([z.number(), z.number(), z.number(), z.number().positive().max(0.2), z.number().positive().max(0.2)]);
+const KoerperForm = z.object({
+  name: z.string().min(1),
+  gruppe: z.string().min(1),
+  art: z.enum(['ellipsoid', 'kegel', 'kette', 'kugel', 'spindel']),
+  /** Radius des glatten Minimums (Meter): wie weich die Form in den Körper übergeht. */
+  k: z.number().min(0).max(0.1),
+  m: Punkt3.optional(), a: Punkt3.optional(), b: Punkt3.optional(),
+  r: z.union([z.number().positive().max(0.3), Punkt3]).optional(),
+  ra: z.number().positive().max(0.2).optional(), rb: z.number().positive().max(0.2).optional(),
+  breit: z.number().positive().max(0.2).optional(), quer: z.number().positive().max(0.2).optional(),
+  punkte: z.union([z.string().min(1), z.array(Kettenpunkt).min(2)]).optional(),
+  ref: Punkt3.optional(), laengs: z.number().positive().max(2).optional(),
+  seite: z.boolean().optional(), teil: z.string().min(1).optional(), anschluss: z.number().min(0).max(0.1).optional(),
+}).strict();
+const FellZone = z.object({
+  name: z.string().min(1), m: Punkt3, r: z.number().positive().max(0.5),
+  /** Fellmasse = Abstand Umriss–Haut (Meter); Fuchs real 2–6 cm Haar, anliegend ≈ 0,6 davon. */
+  dicke: z.number().min(0).max(0.06), seite: z.boolean().optional(), warum: z.string().min(1).optional(),
+}).strict();
+const TierkoerperArt = z.object({
+  name: z.string().min(1),
+  widerrist: z.number().min(0.2).max(1.5), widerristWarum: z.string().min(1),
+  voxel: z.number().min(0.0008).max(0.01),
+  skelett: z.object({
+    quelle: z.string().min(1),
+    punkte: z.record(z.string(), Punkt3),
+    knochen: z.record(z.string(), z.tuple([z.string(), z.string()])),
+    praeparatPixel: z.record(z.string(), z.number().positive()),
+    praeparatWarum: z.string().min(1),
+    pruefung: z.object({ toleranz: z.number().positive().max(0.5), ausgenommen: z.array(z.string()) }).strict(),
+  }).strict(),
+  ketten: z.object({ warum: z.string().min(1) }).catchall(z.union([z.string(), z.array(Kettenpunkt).min(2)])),
+  formen: z.array(KoerperForm).min(1),
+  zehen: z.object({ warum: z.string().min(1), versatz: z.array(Punkt3).min(1), r: Punkt3, ballen: z.object({ versatz: Punkt3, r: Punkt3 }).strict(), k: z.number().min(0).max(0.05) }).strict(),
+  fell: z.object({
+    quelle: z.string().min(1), warum: z.string().min(1), grund: z.number().min(0).max(0.06),
+    zonen: z.array(FellZone).min(1),
+    teile: z.record(z.string(), z.object({ grund: z.number().min(0).max(0.08), wurzel: z.number().min(0).max(0.08), mitte: z.number().min(0).max(0.08), spitze: z.number().min(0).max(0.08) }).strict()),
+    strich: z.object({ tiefe: z.number().min(0).max(0.005), quer: z.number().positive(), laengs: z.number().positive(), warum: z.string().min(1) }).strict().optional(),
+  }).strict(),
+  naht: z.object({ warum: z.string().min(1), stellen: z.record(z.string(), z.object({ m: Punkt3, r: z.number().positive().max(0.2) }).strict()) }).strict(),
+}).strict();
+export const Tierkoerper = z.object({
+  stand: z.string().min(1),
+  lies: z.string().min(1),
+  quellen: z.record(z.string(), z.string().min(1)),
+  arten: z.record(z.string(), TierkoerperArt),
+}).strict();
+export type Tierkoerper = z.infer<typeof Tierkoerper>;
+export type TierkoerperArt = z.infer<typeof TierkoerperArt>;

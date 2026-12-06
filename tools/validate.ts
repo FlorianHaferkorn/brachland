@@ -6,7 +6,7 @@ import { pruefeLinien } from '../src/spiel/figurenlinien.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Tierleben, Kampfton, Bodenwirkung, Menueton, UNTERGRUND_KLASSEN, BODEN_EFFEKTE, Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Figurenlinie, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Kampfgewicht,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Tierleben, Tierkoerper, Kampfton, Bodenwirkung, Menueton, UNTERGRUND_KLASSEN, BODEN_EFFEKTE, Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Figurenlinie, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Kampfgewicht,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -245,6 +245,21 @@ console.log('\nTierleben (D591, nur Darstellung):');
   } else {
     const arten = Object.keys(r.data.arten);
     console.log(`  ✓ tierleben.json: ${arten.join(', ')} (Atmung, Schwanz, Leerlauf), LOD ab ${r.data.lod.pixel} px`);
+  }
+}
+
+console.log('\nTierkörper (D593, Bauplan Feldkörper, nur Werkzeug):');
+{
+  const r = Tierkoerper.safeParse(JSON.parse(readFileSync('content/tierkoerper.json', 'utf8')));
+  if (!r.success) {
+    console.log(`  ✗ tierkoerper.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++;
+  } else {
+    for (const [art, A] of Object.entries(r.data.arten)) {
+      const fehlt = Object.values(A.skelett.knochen).flat().filter(p => !(p in A.skelett.punkte));
+      const kette = A.formen.filter(f => typeof f.punkte === 'string' && !(f.punkte in A.ketten)).map(f => f.name);
+      if (fehlt.length || kette.length) { console.log(`  ✗ ${art}: Knochen ohne Punkt [${fehlt.join(', ')}], Formen ohne Kette [${kette.join(', ')}]`); fehler++; }
+      else console.log(`  ✓ ${art}: ${Object.keys(A.skelett.knochen).length} Knochen, ${A.formen.length} Formen, ${A.fell.zonen.length} Fellzonen`);
+    }
   }
 }
 

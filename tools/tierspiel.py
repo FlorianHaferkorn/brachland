@@ -161,8 +161,10 @@ def hochnetz():
     rau = np.clip(0.55 - 0.35 * W['nass'] + 0.30 * deck, 0.15, 0.95)
     # Fellvolumen: die Haut wandert um die getragene Felllänge nach aussen (anliegend 55 %, aufgestellt bis 100 %) — der
     # Umriss eines Tiers ist sein Fell (Fuchslunte 5–6 cm, Krause, Steinbockbart), nicht die Haut darunter.
-    uebergaenge(T, me)
-    hub = W['laenge'] * deck * (0.55 + 0.45 * np.clip(W['heben'], 0, 1)) * float(os.environ.get('TIER_SPIEL_FELLVOLUMEN', BUDGET[TIER].get('fellvolumen', 1.0)))
+    # D593: Kommt der Körper aus dem Abstandsfeld (`T['sdf']`), ist er eine Haut ohne Naht und trägt die Fellmasse schon
+    # (Versatz des Felds je Zone) — kein Füllen, kein zweites Fellvolumen.
+    if not T.get('sdf'): uebergaenge(T, me)
+    hub = W['laenge'] * deck * (0.55 + 0.45 * np.clip(W['heben'], 0, 1)) * float(os.environ.get('TIER_SPIEL_FELLVOLUMEN', 0.0 if T.get('sdf') else BUDGET[TIER].get('fellvolumen', 1.0)))
     E_ = kanten(me)
     # D591: Felllänge trägt Rauschen je Haar — als Fläche geglättet. D576 glättete 30 Schritte (≈ 1 cm); zwischen Rumpffell
     # (3–6 cm) und Laufhaar (< 1 cm) blieb am Ansatz der Läufe eine Stufe, die Läufe sahen angesetzt aus. Jetzt über einen
@@ -463,7 +465,7 @@ def signalpunkte(lo, T, M):
 
 
 # ───────────────────────────── 4. Gewichte ─────────────────────────────
-def gewichte(lo, alt, V, neu_k=None):
+def gewichte(lo, alt, V, neu_k=None, naehte=False):
     """Altes Netz mit derselben Verformung auf die neuen Gelenke legen, dann die Gewichte übertragen. D591: danach weich
     verblenden (`verblende`) und lose Teile an die Haut hängen."""
     dg = bpy.context.evaluated_depsgraph_get()
@@ -482,6 +484,58 @@ def gewichte(lo, alt, V, neu_k=None):
     bpy.ops.object.datalayout_transfer(modifier=dt.name); bpy.ops.object.modifier_apply(modifier=dt.name)
     bpy.data.objects.remove(quelle, do_unlink=True)
     verblende(lo, neu_k or {})
+    # D593: nur am Körper aus dem Abstandsfeld (durchgehende Haut); Grathorn und Keiler (Loft) bleiben wie D591
+    if neu_k and naehte and os.environ.get('TIER_SPIEL_NAEHTE', '1') != '0': schwanz_gewichte(lo, neu_k); mittelnaht_gewichte(lo, neu_k)
+
+
+def mittelnaht_gewichte(lo, neu_k):
+    """D593: Der SDF-Körper ist eine durchgehende Haut — zwischen den Keulen (Damm, Schenkelinnenseite) und zwischen den
+    Vorderläufen (Brustbein) läuft sie über die Mittellinie. Die Übertragung gab jedem Punkt dort den Lauf seiner Seite;
+    im Gang schwingen die Läufe gegenläufig und die Dreiecke über der Mitte rissen (Riss-Messung D593: Dreiecke mit Ecken
+    an BackUpperLeg.L und .R). Wie an der echten Haut, die dort am Becken und Brustbein hängt, werden die Gewichte zur
+    Mitte hin mit ihrem Spiegelbild gemittelt: Anteil 1 auf der Mittellinie, 0 ab 40 % des halben Laufabstands."""
+    def partner(n):
+        for a, b in (('.L', '.R'), ('.R', '.L')):
+            if n.endswith(a): return n[:-2] + b
+        return n
+    if 'BackUpperLeg.L' not in neu_k or 'BackUpperLeg.R' not in neu_k: return
+    me = lo.data; n = len(me.vertices); P = np.zeros(n * 3); me.vertices.foreach_get('co', P); P = P.reshape(-1, 3)
+    namen, Wm = gewichtsmatrix(lo); idx = {k: i for i, k in enumerate(namen)}
+    spiegel = [idx.get(partner(k), i) for i, k in enumerate(namen)]
+    L, R = np.asarray(neu_k['BackUpperLeg.L']), np.asarray(neu_k['BackUpperLeg.R'])
+    e = (L - R) / np.linalg.norm(L - R); c = (L + R) / 2; halb = np.linalg.norm(L - R) / 2
+    if 'FrontUpperLeg.L' in neu_k: halb = min(halb, abs(np.dot(np.asarray(neu_k['FrontUpperLeg.L']) - np.asarray(neu_k['FrontUpperLeg.R']), e)) / 2)
+    m = (1 - stufe(np.abs((P - c) @ e), 0.0, 0.4 * halb)) * koerpermaske(lo)
+    Wm = Wm * (1 - m[:, None] / 2) + Wm[:, spiegel] * (m[:, None] / 2)
+    schreibe_gewichte(lo, namen, Wm)
+    log('Mittelnaht: %d Hautpunkte mit gespiegelten Gewichten gemittelt (Band %.1f cm)' % (int((m > 0.5).sum()), 40 * halb))
+
+
+def schwanz_gewichte(lo, neu_k):
+    """D593: Die Lunte hängt im Stand dicht hinter den Hinterläufen; das alte Netz hatte sie waagrecht. Beim Übertragen
+    erbte die hängende Lunte darum die Gewichte des Hinterlaufs (Riss-Messung D593: ≈ 90 Dreiecke der Lunte rissen im
+    Gang mit dem Oberschenkel). Hautpunkte, die näher an der Schwanzkette (Tail1 → Spitze) liegen als an Hüfte, Knie und
+    Sprunggelenk, bekommen Gewichte nur der Schwanzglieder (Gauss um jedes Glied, 0,6 × Gliedlänge), über 2 % der Skeletthöhe
+    eingeblendet; läuft nach `verblende`, damit dessen Laplace die Lunte nicht wieder an die Keule zieht. Die Lunte ist mit Fell
+    gut doppelt so dick wie der Lauf, darum zählt ihr Abstand nur zu 60 %."""
+    kette = [k for k in sorted((k for k in neu_k if k.startswith('Tail') and k[4:].isdigit()), key=lambda k: int(k[4:]))]
+    if len(kette) < 3: return
+    me = lo.data; n = len(me.vertices); P = np.zeros(n * 3); me.vertices.foreach_get('co', P); P = P.reshape(-1, 3)
+    haut = koerpermaske(lo); namen, Wm = gewichtsmatrix(lo)
+    if not all(k in namen for k in kette[:-1]): return
+    hoehe = max(v[2] for v in neu_k.values()) - min(v[2] for v in neu_k.values())
+    K = [np.asarray(neu_k[k]) for k in kette]
+    d_s = np.min([strecke_abstand(P, K[i], K[i + 1]) for i in range(len(K) - 1)], 0)
+    bein = [(neu_k['BackLeg.%s' % s], neu_k['BackUpperLeg.%s' % s], neu_k['BackLowerLeg.%s' % s], neu_k['FFB.%s' % s]) for s in ('L', 'R') if 'BackLeg.%s' % s in neu_k]
+    d_b = np.min([strecke_abstand(P, a, b) for q in bein for a, b in zip(q[:-1], q[1:])], 0)
+    m = stufe(d_b - 0.6 * d_s, 0.0, 0.02 * hoehe)   # die Lunte ist mit Fell gut doppelt so dick wie der Lauf * haut * (np.linalg.norm(P - K[0], axis=1) > 0.03 * hoehe)
+    Wt = np.zeros_like(Wm)
+    for i in range(len(K) - 1):
+        lg = np.linalg.norm(K[i + 1] - K[i]); Wt[:, namen.index(kette[i])] = np.exp(-(strecke_abstand(P, K[i], K[i + 1]) / (0.6 * lg)) ** 2)
+    Wt /= Wt.sum(1)[:, None] + 1e-12
+    Wm = Wm * (1 - m[:, None]) + Wt * m[:, None]
+    schreibe_gewichte(lo, namen, Wm)
+    log('Schwanzgewichte: %d Hautpunkte der Lunte an die Schwanzglieder (%s … %s)' % (int((m > 0.5).sum()), kette[0], kette[-2]))
 
 
 def gewichtsmatrix(o):
@@ -538,12 +592,12 @@ def verblende(lo, neu_k):
     zone = np.zeros(n)
     if neu_k:
         hoehe = max(v[2] for v in neu_k.values()) - min(v[2] for v in neu_k.values())
-        for name, r in VERBLENDEN.items():
+        for name, r in {**VERBLENDEN, **BUDGET[TIER].get('verblenden_je', {}), **json.loads(os.environ.get('TIER_SPIEL_VERBLENDEN_JE', '{}'))}.items():
             for s_ in (('L', 'R') if '{s}' in name else ('',)):
                 k = neu_k.get(name.format(s=s_))
                 # Halbmesser je Tier (`BUDGET[...]['verblenden']`): Der Grathorn schwingt die langen Läufe im Galopp weit —
                 # bei vollem Halbmesser zog die Brusthaut mit dem Oberarm (Riss-Anteil Galopp 6,5 %, `tierspiel.test.ts`).
-                if k is not None: zone = np.maximum(zone, np.exp(-(np.linalg.norm(P - np.asarray(k), axis=1) / (r * hoehe * BUDGET[TIER].get('verblenden', 1.0))) ** 2))
+                if k is not None: zone = np.maximum(zone, np.exp(-(np.linalg.norm(P - np.asarray(k), axis=1) / (r * hoehe * float(os.environ.get('TIER_SPIEL_VERBLENDEN', BUDGET[TIER].get('verblenden', 1.0))))) ** 2))
     vorher = Wm.max(1)[haut].mean()
     for i in range(16):
         f = 0.5 * (zone if i >= 2 else np.ones(n)) * haut
@@ -625,6 +679,15 @@ def fellwurzeln(hoch, T, M, anzahl, saat=591):
     N = np.zeros(n * 3); me.vertices.foreach_get('normal', N); N = N.reshape(-1, 3)
     deck = np.clip(W['dichte'] * stufe(W['laenge'], 0.0005, 0.003), 0, 1); lg = W['laenge'] * deck
     schwelle = np.quantile(lg, 0.80); kand = np.where(lg >= max(schwelle, 1e-4))[0]
+    if T.get('sdf'):
+        # D593: Die Fellmasse trägt Halskrause und Brustlatz schon im Umriss (Feld). Karten nur noch als Saum, wo das Haar
+        # vom Körper weg ins Licht steht: Rücken, Nacken, Flanke oben und Lunte — nicht an Brust und Kehle, wo sie im
+        # Gegenlicht als schwarze Stacheln vor dem Körper standen (D591, Flo 06.12.2026).
+        Mi = np.linalg.inv(np.array(M)); Pm = (np.column_stack([P, np.ones(n)]) @ Mi.T)[:, :3]
+        Nm = N @ np.array(M.to_3x3().normalized())   # Normale ins Tiermodell (Drehung zurück)
+        lunte = Pm[:, 0] < T['sdf']['skelett']['punkte']['sitzbein'][0] - 0.02
+        oben = Nm[:, 2] > 0.20
+        kand = kand[(oben | lunte)[kand]]
     if not len(kand): return None
     rng = np.random.default_rng(saat); p = lg[kand] ** 1.5; p /= p.sum()
     wahl = rng.choice(kand, size=min(anzahl, len(kand)), replace=False, p=p)
@@ -632,7 +695,7 @@ def fellwurzeln(hoch, T, M, anzahl, saat=591):
     fl = W['fluss'][wahl] @ R.T; nn = N[wahl]
     fl = fl - (fl * nn).sum(1)[:, None] * nn; fl /= np.linalg.norm(fl, axis=1)[:, None] + 1e-9
     farbe = np.clip(0.4 * W['farbe'][wahl] + 0.6 * W['spitze'][wahl], 0, 1)
-    return dict(P=P[wahl], N=nn, F=fl, L=lg[wahl] * s_, heben=np.clip(W['heben'][wahl], 0, 1), farbe=farbe)
+    return dict(P=P[wahl], N=nn, F=fl, L=lg[wahl] * s_, heben=np.clip(W['heben'][wahl], 0, 1), farbe=farbe, saum=bool(T.get('sdf')))
 
 
 def fellkarten(lo, wurzeln, saat=591):
@@ -657,11 +720,14 @@ def fellkarten(lo, wurzeln, saat=591):
         p, nrm, f, lg, hb, col = (wurzeln[x][k] for x in ('P', 'N', 'F', 'L', 'heben', 'farbe'))
         Lc = 0.9 * float(lg); w = float(np.clip(0.6 * Lc, 0.012, 0.05))
         a = math.radians(8 + 20 * float(hb))
+        if wurzeln.get('saum'):   # D593: Büschel statt Stift — kürzer, breiter, flach anliegend (3–13°), tiefer in der Fellmasse
+            Lc = 0.75 * float(lg); w = float(np.clip(0.8 * Lc, 0.015, 0.05)); a = math.radians(3 + 10 * float(hb))
         d = math.cos(a) * f + math.sin(a) * nrm; d = d / np.linalg.norm(d)
         quer = np.cross(nrm, d); quer = quer / (np.linalg.norm(quer) + 1e-9)
         wink = math.radians(rng.uniform(15, 40)) * (1 if rng.random() < 0.5 else -1)
         quer = quer * math.cos(wink) + np.cross(d, quer) * math.sin(wink)
-        fuss = p - nrm * 0.35 * Lc - d * 0.1 * Lc; spitze = p + d * Lc + np.array([0, 0, -0.12 * Lc])
+        tief = 0.50 if wurzeln.get('saum') else 0.35
+        fuss = p - nrm * tief * Lc - d * 0.1 * Lc; spitze = p + d * Lc + np.array([0, 0, -0.12 * Lc])
         b = len(V)
         V += [fuss - quer * w / 2, fuss + quer * w / 2, spitze + quer * w * 0.35, spitze - quer * w * 0.35]
         F.append((b, b + 1, b + 2, b + 3)); F.append((b + 3, b + 2, b + 1, b))   # Vorder- und Rückseite, beide mit der Hautnormale
@@ -783,7 +849,12 @@ def modus_bau():
     wurzeln = fellwurzeln(hoch, T, M, karten)
     lo = spielnetz(hoch, ziel0 - sig - 4 * karten, '%s_zielbild' % TIER)
     uv_und_backen(lo, hoch, kante)
-    haaratlas(os.path.join(ORDNER, '%s_haar.png' % TIER))
+    # D593: Haaratlas aus Blender-Haarkurven (Büschel, `tools/haarkarten.py`) mit dem Feldkörper (`TIER_KOERPER=sdf`) oder
+    # `TIER_SPIEL_HAAR=kurven`; sonst die gemalten Strähnen D591 — der Bau ohne Schalter gibt den D591-Fuchs wieder
+    if os.environ.get('TIER_SPIEL_HAAR', 'kurven' if os.environ.get('TIER_KOERPER') == 'sdf' else 'alt') == 'kurven':
+        sys.path.insert(0, HIER); import haarkarten
+        haarkarten.atlas(os.path.join(ORDNER, '%s_haar.png' % TIER), **haarkarten.HAAR['fuchs'])
+    else: haaratlas(os.path.join(ORDNER, '%s_haar.png' % TIER))
     # LOD1 aus dem Körper vor den Signalpunkten: zusammen dezimiert fielen die Kugeln und dünnen Konsolen zu großen Fehlflächen
     lo1 = lo.copy(); lo1.data = lo.data.copy(); bpy.context.scene.collection.objects.link(lo1); lo1.name = '%s_zielbild_lod1' % TIER
     lo1 = lod1_teilweise(lo1, b['lod1'] - sig); lo1.name = '%s_zielbild_lod1' % TIER
@@ -791,7 +862,7 @@ def modus_bau():
     for o in hoch: bpy.data.objects.remove(o, do_unlink=True)
     n_karten = 0
     if arm:
-        gewichte(lo, alt, V, neu_k); gewichte(lo1, alt, V, neu_k)
+        gewichte(lo, alt, V, neu_k, bool(T.get("sdf"))); gewichte(lo1, alt, V, neu_k, bool(T.get("sdf")))
         atem_feld(lo, neu_k); atem_feld(lo1, neu_k)
         n_karten = fellkarten(lo, wurzeln)
     n0 = schreibe_netz(lo, os.path.join(ORDNER, '%s-lod0.json' % TIER))

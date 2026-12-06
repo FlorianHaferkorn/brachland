@@ -344,7 +344,8 @@ def bau_spuerfuchs():
         T['klumpen'] = [((*d(m[0], m[1]), m[2]), r) if m[0] > 0.32 else (m, r) for m, r in T['klumpen']]
         a = T['augen']; ax, ay = d(a['ort'][0], a['ort'][1]); a['ort'] = (ax, abs(ay), a['ort'][2])
     T['kamera'] = dict(abstand=8.0, hoehe=0.36, paar=0.50, staffel=0.28, fokus=0.34)
-    if os.environ.get('TIER_ANATOMIE', '1') == '1':
+    sdf = sdf_bauplan(T)   # D593: Skelett, Muskeln und Fell aus `content/tierkoerper.json` — nur mit `TIER_KOERPER=sdf` (A-69)
+    if os.environ.get('TIER_ANATOMIE', '1') == '1' and not sdf:
         anatomie(T, dict(yv=0.055, yh=0.058, widerrist=(0.20, 0.37), schulter=(0.27, 0.29), ellbogen=(0.165, 0.21), karpus=(0.162, 0.075), fessel_v=(0.17, 0.028),
                          huefte=(-0.06, 0.33), sitzbein=(-0.16, 0.30), knie=(-0.09, 0.22), sprung=(-0.175, 0.125), fessel_h=(-0.168, 0.035), nacken=(0.30, 0.40),
                          schinken=(0.020, -0.06), leiste=-0.018))   # Runde 4: Keule las sich als Kugel mit Falte davor
@@ -353,6 +354,31 @@ def bau_spuerfuchs():
     T['fell'].update(anzahl=240000, streu=0.14, wirbel=0.25, buesche=0.10, hebklump=0.05, tonklump=0.16, grannen=0.25, laengestreu=0.25, schwarzspitzen=0.14,
                      zufallrau=0.4, furche=(0.0004, 0.002, 0.40), wolle=(0.35, 0.45, 0.8, 0.010))
     return T
+
+
+def sdf_bauplan(T):
+    """D593: Bauweg „Skelett zuerst“ — steht die Art in `content/tierkoerper.json`, kommen Mittellinien (für Strich, Zonen,
+    Landmarken des Kampfskeletts) aus deren `ketten`; der Körper entsteht in `koerper` als Abstandsfeld
+    (`tools/tierkoerper.py`) statt als Loft. Rechte Läufe und Gehör gespiegelt, Läufe gerade (Ruhelage).
+    Nur mit `TIER_KOERPER=sdf`: Ohne den Schalter läuft der Bauweg bis D591 (Loft, Remesh, Muskelwölbung, Naht) unverändert —
+    der Feldkörper ist im Gang an der Hinterhand noch schlechter als D591 (Messung D593, Ledger A-69) und geht darum nicht
+    ins Spiel."""
+    if os.environ.get('TIER_KOERPER', 'loft') != 'sdf': return False
+    sys.path.insert(0, HIER)
+    import tierkoerper as TK
+    try: A = TK.lade(T['name'])
+    except KeyError: return False
+    K = A['ketten']
+    def sp(p): return [(x, -y, z, a, b) for x, y, z, a, b in p]
+    teile = [('rumpf', [tuple(p) for p in K['rumpf']], (0, 1, 0), -1), ('kopf', [tuple(p) for p in K['kopf']], (0, 1, 0), -1)]
+    for n in ('vl', 'hl'):
+        teile.append((n, [tuple(p) for p in K[n]], (0, 1, 0), 1)); teile.append((n[0] + 'r', sp(K[n]), (0, 1, 0), 1))
+    teile.append(('schwanz', [tuple(p) for p in K['schwanz']], (0, 1, 0), 1))
+    for s_ in (1, -1):
+        teile.append(('ohr', [(x, s_ * y, z, a, b) for x, y, z, a, b in K['ohr']], (1, 0, 0), 1))
+    T['teile'] = teile; T['klumpen'] = []; T['sdf'] = A; T['widerrist'] = A['widerrist']; T['muskelfeld'] = None
+    print('TIERFRAME Bauweg D593: Abstandsfeld aus content/tierkoerper.json (%d Formen)' % len(A['formen']))
+    return True
 
 
 def anatomie(T, A):
@@ -630,6 +656,17 @@ def koerper(T, eltern):
         M, Tn, _, _, R = bahn(p, 6, ref)
         t = np.linspace(0, 1, len(M))
         stuetz.append(np.column_stack([M, Tn * richtung, R.max(1), np.full(len(M), i), t]))
+    if T.get('sdf'):   # D593: eine Haut aus dem Abstandsfeld — keine Naht, kein Remesh, keine nachträgliche Wölbung
+        import tierkoerper as TK
+        G, lo, vx = TK.feld(T['name'], A=T['sdf']); V, Q = TK.isoflaeche(G, lo, vx); del G
+        me = bpy.data.meshes.new(T['name'] + '_koerper'); me.from_pydata([tuple(v) for v in V], [], [tuple(int(i) for i in q) for q in Q]); me.update()
+        me.validate(); T['voxel'] = vx; T['k2'] = (0.0018 / vx) ** 2 * 1.35 ** 2 / 1.0; T['stuetz'] = np.vstack(stuetz)
+        if os.environ.get('TIER_AUGENHOEHLE', '1') == '1': augenhoehle(T, me)
+        for p in me.polygons: p.use_smooth = True
+        o = bpy.data.objects.new(T['name'] + '_koerper', me); bpy.context.scene.collection.objects.link(o); o.parent = eltern
+        T['teilnamen'] = [e[0] for e in T['teile']]
+        print('TIERFRAME Körper aus dem Feld: %d Ecken, %d Vierecke' % (len(V), len(Q)))
+        return o
     for m, r in T['klumpen']: teile.append(kugel(m, r))
     V, F = sammle(teile)
     roh = netz('roh', V, F)
@@ -1503,6 +1540,11 @@ def tier(name, befall, ort=(0, 0, 0), kurs=None, saat=384):
     rng = np.random.default_rng(saat + (1 if befall else 0)); T = BAU[name]()
     wurz = bpy.data.objects.new('%s_%s' % (name, 'befallen' if befall else 'rein'), None); bpy.context.scene.collection.objects.link(wurz)
     ko = koerper(T, wurz); me = ko.data; F = Feld(T, me)
+    if T.get('sdf') and T['sdf']['fell'].get('strich') and os.environ.get('TIER_STRICH', '1') != '0':   # D593: Feinform — Strähnenrillen längs des Strichs als Verschiebung
+        import tierkoerper as TK
+        d_ = TK.strich(name, F.P, F.N, F.fluss + np.array([0, 0, -0.38]), A=T['sdf'])
+        me.vertices.foreach_set('co', (F.P + F.N * d_[:, None]).ravel()); me.update()
+        print('TIERFRAME Strich: Tiefe ±%.2f mm' % (np.abs(d_).max() * 1000))
     W = FELL[name](F, befall)
     fe = T['fell']
     if fe.get('furche'):   # Runde 4: Verdeckung in Furchen, Licht auf Wölbungen (Mass `furchen`)

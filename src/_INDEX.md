@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-05
+last-reviewed: 2026-12-06
 shelf-life-days: 90
 owns: *.ts, *.tsx
 ---
