@@ -77,11 +77,20 @@ interface Teilchen {
 }
 interface Abdruck { x: number; y: number; z: number; richtung: number; links: boolean; alter: number; farbe: THREE.Color; nx: number; nz: number }
 
+/**
+ * D592 (A-65 (b)): Soulframe bringt Schnee als Wetter der Jahreszeit (Devstream 19, Preludes 17.5 „procedural snow
+ * weather“ auf dem dynamischen Wetter), nicht als feste Höhengrenze. BRACHLAND hat noch kein Wetter und keine Jahreszeit —
+ * bis dahin bleibt die Schneeklasse ohne Quelle. `?schneedecke=1` legt zur Probe überall Schnee (Ton, Schneestaub,
+ * Abdrücke; das Gelände bleibt grün — das Bild ist Sache der Welt).
+ */
+const SCHNEE_PROBE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('schneedecke') === '1';
+
 export function Bodenwirkung({ feld, welt, aufbruch }: { feld: HoehenFeld; welt: Weltdaten; aufbruch: boolean }) {
   const camera = useThree(s => s.camera);
   const untergrund = useMemo(() => baueUntergrund({
     biom: feld.biom, wasserTiefe: feld.wasserTiefe, nass: feld.nass,
     welt, breiteMeter: feld.breiteMeter, tiefeMeter: feld.tiefeMeter, aufbruch,
+    ...(SCHNEE_PROBE ? { schnee: () => 1 } : {}),
   }, W.untergrund), [feld, welt, aufbruch]);
   const boden = useMemo(() => trittflaeche(feld), [feld]);
 

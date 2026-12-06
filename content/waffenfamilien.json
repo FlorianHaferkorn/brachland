@@ -29,6 +29,7 @@
       },
       "messung": "gemessen (Kampfbot D171, Baukasten D403)",
       "erwerb": "Startwaffe",
+      "herkunft": "Seitschwert aus einer Sammlung von vor dem Kollaps, lange im Spind gelegen — daher die Rostnarben. In der Enklave nachgeschliffen und neu mit Leder gewickelt.",
       "aufwand": "S"
     },
     {
@@ -59,6 +60,7 @@
       },
       "messung": "gemessen (Kampfbot D171, Baukasten D403)",
       "erwerb": "Fundwaffe „Spaltaxt vom Bruch“ (D393)",
+      "herkunft": "Forstaxt aus dem Altbestand: alter Kopf unter Zunder, frisch angeschliffen, neu verkeilt, Draht am Hals gegen Fehlschläge. Der Hickorystiel ist ein Ersatzstiel aus dem Lager eines Baumarkts.",
       "aufwand": "S"
     },
     {
@@ -88,6 +90,7 @@
       },
       "messung": "gemessen (Kampfbot D171, Baukasten D403)",
       "erwerb": "Fundwaffe „Saufeder“ aus dem Forsthaus (D393)",
+      "herkunft": "Saufeder vom Försterhof, für die Sauhatz geschmiedet. Hornknebel am Riemen, das Brandzeichen des Hofs im Eschenschaft.",
       "aufwand": "S"
     },
     {
@@ -119,6 +122,7 @@
       },
       "messung": "Kampfbot wie D403 mit eigenen Fenstern; als Näherung liegt „kurzes Blatt“ vor (+11 % Kampfdauer, 97 % Siege)",
       "erwerb": "Förster, nach `bis-zur-kante` — oder von Beginn an als Zweitwaffe am Gürtel (zu entscheiden)",
+      "herkunft": "Erbstück eines Jägers. Das Messing ist blank gegriffen, die Klinge so oft nachgeschliffen, dass sie schmaler geworden ist.",
       "aufwand": "S"
     },
     {
@@ -213,6 +217,7 @@
       },
       "messung": "Kampfbot gegen Rudel (zwei und drei Tiere) — dort liegt ihr Zweck",
       "erwerb": "Region 2, Linie des Erbes",
+      "herkunft": "Von der Schmiedin aus einer Blattfeder geschlagen. Am Ansatz sitzt noch die Bohrung des Federbolzens, ein Niet ist ein Eisennagel.",
       "aufwand": "L"
     },
     {

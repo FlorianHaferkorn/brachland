@@ -233,3 +233,26 @@ export function menueTaste(code: string, key: string, aktionen: readonly string[
 export const MENUE_SCHRITT = 1e-9;
 /** Zeitstempel für den nächsten Menü-Takt nach `uhr` (Sekunden der Szenenuhr). */
 export const menueTakt = (uhr: number) => uhr + MENUE_SCHRITT;
+
+/**
+ * D592 (A-62 (1)): **Ruhehaltung im Menü.** Bis D592 fror die Figur in der Pose ein, in der das Menü aufging (mitten
+ * im Schritt). Jetzt läuft für die Figur allein eine eigene Uhr weiter: `ui/Menuewelt.tsx` schreibt je Menübild die
+ * echte vergangene Zeit nach `dt`, die Spielerfigur (`RegionsSzene` `SpielerFigur`) nimmt sie statt der Nanosekunde
+ * und behandelt ihr Tempo als null — sie blendet in den Stand und atmet im Stand-Clip weiter. Bewegung, Kampf, Welt
+ * und Spielzeit stehen wie seit D573. Abschalten: `?menueruhe=0` (dann wie D573).
+ * Soulframe: keine öffentliche Quelle zur Haltung im Menü — Empfehlung aus A-62 (1), nicht Soulframe.
+ */
+export const MENUE_RUHE: { an: boolean; dt: number } = { an: false, dt: 0 };
+
+/** D592 (A-62 (6)): Merker für den Titel nach dem Neuladen (`sessionStorage`), von „Zum Titel“ gesetzt, einmal gelesen. */
+export const TITEL_MERKER = 'brachland-titel';
+
+/** Kommt das Spiel im Titel an (`ui/Titel.tsx`)? `?titel=1` oder ein Merker aus „Zum Titel“ (wird dabei gelöscht). */
+export function titelBeimStart(suche: string, speicher: Pick<Storage, 'getItem' | 'removeItem'> | null): boolean {
+  if (new URLSearchParams(suche).get('titel') === '1') return true;
+  try {
+    if (speicher?.getItem(TITEL_MERKER) !== '1') return false;
+    speicher.removeItem(TITEL_MERKER);
+    return true;
+  } catch { return false; }
+}

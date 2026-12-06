@@ -1,8 +1,10 @@
 /**
  * BRACHLAND — Gewicht im Kampfregelwerk (D570, D423, A-40 Nr. 4): vier Regeln hinter Datenschaltern, renderfrei.
  *
- *  * **Vorgabe aus = heute:** `content/kampfgewicht.json` `an` ist ganz aus, `waffenwerk` gibt die Objekte aus `WAFFEN`
- *    zurück, kein Schlag trägt ein Feld der Gewichtsregeln (der Fingerabdruck in `kampfprotokoll.test.ts` hält den Rest).
+ *  * **Vorgabe seit D592:** `abbruch` an (A-60 (a), Flo 06.12.2026 „wie Soulframe“, Messung in D592), die anderen drei aus.
+ *  * **Alle aus = die Regel bis D592:** `waffenwerk` gibt die Objekte aus `WAFFEN` zurück, kein Schlag trägt ein Feld der
+ *    Gewichtsregeln (der Fingerabdruck in `kampfprotokoll.test.ts` hält den Rest). Ab Abschnitt 1 läuft der Test mit
+ *    allen Schaltern aus und schaltet jede Regel selbst — wie bis D592.
  *  * **Werte aus der Physik nachgerechnet:** Abbruchpunkt 0,35 · (L / L_Klinge)^¼, Rolle nach der Bremszeit aus
  *    `gewicht.ts`, Finte nur unter der Trägheitsgrenze, Namen und Clips der Messwaffe gegen Waffen und Clipmarken.
  *  * **Jede Regel einzeln:** (a) Kette der Axt erst ab 53 % der Erholung, Rolle erst nach 94 ms; (b) Axthieb kostet 36;
@@ -30,9 +32,18 @@ const NEUE: (keyof Schlag)[] = ['abbruchAb', 'rolleAb', 'finteBis', 'standfestAb
 const alleSchlaege = (w: typeof WAFFEN[WaffenArt]) => [...w.leicht, w.schwer, w.lauf];
 const aus = Object.fromEntries(GEWICHTSREGELN.map(r => [r, false])) as Record<typeof GEWICHTSREGELN[number], boolean>;
 
-// ---- 1. Vorgabe aus = die Regel von heute
-pruefe('Daten: alle Schalter aus', GEWICHTSREGELN.every(r => KAMPFGEWICHT.an[r] === false));
-pruefe('ausserhalb des Browsers gelten die Daten', GEWICHTSREGELN.every(r => gewichtsSchalter()[r] === false));
+// ---- 0. Vorgabe (D592): nur der Abbruchpunkt je Waffe mit Rolle nach der Bremszeit
+pruefe('Daten: abbruch an, ausdauer/finte/ruestung aus', KAMPFGEWICHT.an.abbruch && !KAMPFGEWICHT.an.ausdauer
+  && !KAMPFGEWICHT.an.finte && !KAMPFGEWICHT.an.ruestung);
+pruefe('ausserhalb des Browsers gelten die Daten', GEWICHTSREGELN.every(r => gewichtsSchalter()[r] === KAMPFGEWICHT.an[r]));
+pruefe('Vorgabe: Axt kettet ab 0,53 der Erholung', waffenwerk({ waffe: 'axt' }).leicht.every(s => s.abbruchAb === 0.53 && (s.rolleAb ?? 0) > 0.05));
+pruefe('Vorgabe: Axt kostet wie bisher', waffenwerk({ waffe: 'axt' }).leicht.every((s, i) => s.kosten === WAFFEN.axt.leicht[i].kosten));
+pruefe('Vorgabe: Messer ohne Hyperrüstung', waffenwerk({ waffe: 'klinge', messwaffe: 'kriegsmesser' }).schwer.standfestAb === undefined);
+pruefe('Vorgabe: Klinge ohne Finte', waffenwerk({ waffe: 'klinge' }).leicht.every(s => s.finteBis === undefined));
+schalteGewicht(Object.fromEntries(GEWICHTSREGELN.map(r => [r, false])));
+
+// ---- 1. Alle aus = die Regel bis D592
+pruefe('alle aus geschaltet', GEWICHTSREGELN.every(r => gewichtsSchalter()[r] === false));
 for (const art of ARTEN) {
   pruefe(`${art}: waffenwerk ist WAFFEN selbst`, waffenwerk({ waffe: art }) === WAFFEN[art]);
   pruefe(`${art}: kein Feld der Gewichtsregeln im Bestand`, alleSchlaege(WAFFEN[art]).every(s => NEUE.every(f => s[f] === undefined)));
@@ -45,8 +56,9 @@ const alle = leseGewichtsAdresse('?gewichtregel=alle');
 pruefe('?gewichtregel=alle schaltet alle vier', GEWICHTSREGELN.every(r => alle[r]));
 const zwei = leseGewichtsAdresse('?kampf=wolf&gewichtregel=abbruch,finte');
 pruefe('?gewichtregel=abbruch,finte genau zwei', zwei.abbruch && zwei.finte && !zwei.ausdauer && !zwei.ruestung);
-pruefe('unbekannte Regel schaltet nichts', GEWICHTSREGELN.every(r => !leseGewichtsAdresse('?gewichtregel=quatsch')[r]));
-pruefe('ohne Adresse die Vorgabe', GEWICHTSREGELN.every(r => !leseGewichtsAdresse(null)[r]));
+pruefe('unbekannte Regel schaltet nichts', GEWICHTSREGELN.every(r => leseGewichtsAdresse('?gewichtregel=quatsch')[r] === KAMPFGEWICHT.an[r]));
+pruefe('ohne Adresse die Vorgabe', GEWICHTSREGELN.every(r => leseGewichtsAdresse(null)[r] === KAMPFGEWICHT.an[r]));
+pruefe('?gewichtregel=aus: alle aus (Vergleich mit der Regel bis D592)', GEWICHTSREGELN.every(r => !leseGewichtsAdresse('?gewichtregel=aus')[r]));
 
 // ---- 3. Werte gegen die Physik (D398)
 const drehimpuls = (id: string) => { const w = waffenkoerper(id); return w.traegheit * schwung(w).tempo; };

@@ -1424,6 +1424,10 @@ mit schweren Waffen, (d) Hyperrüstung beim schweren Messerhieb; (3) die alten C
 Messung. Gebaut als **vier Datenschalter, Vorgabe aus** (`content/kampfgewicht.json`, Schema `Kampfgewicht`); kein Wert in
 `content/waffen/` geändert, Fingerabdruck (`tests/kampfprotokoll.test.ts`) unverändert. Frage an Flo: Ledger **A-60**.
 
+**Nachtrag D592 (06.12.2026, A-60 entschieden, Flo: „wie Soulframe“):** Vorgabe jetzt `abbruch` an (Abbruchpunkt je Waffe,
+Rolle nach der Bremszeit); `ausdauer`, `finte`, `ruestung` bleiben aus. Belege, Messung vorher/nachher und der neu gesetzte
+Fingerabdruck stehen in der Ledgerzeile **D592**; `?gewichtregel=aus` zeigt die Regel bis D592.
+
 ### 11.1 Bestand vor D570 (Datei:Zeile, Stand `993cfda`)
 
 | Punkt | Was die Regel kannte | Was fehlte |

@@ -1,6 +1,6 @@
 {
-  "stand": "D570, 05.12.2026 — Gewicht im Kampfregelwerk (A-40 Nr. 4, D423): vier Regeln als Schalter, Vorgabe aus. Gemessen mit dem Kampfbot D407 (Waffenbewegungen v1 §11), nicht am M1 gespielt. Kein Wert aus content/waffen/ ist geändert.",
-  "an": { "abbruch": false, "ausdauer": false, "finte": false, "ruestung": false },
+  "stand": "D570, 05.12.2026 — Gewicht im Kampfregelwerk (A-40 Nr. 4, D423): vier Regeln als Schalter, Vorgabe aus. Gemessen mit dem Kampfbot D407 (Waffenbewegungen v1 §11), nicht am M1 gespielt. Kein Wert aus content/waffen/ ist geändert. D592, 06.12.2026 (A-60, Flo: „wie Soulframe“): Vorgabe `abbruch` an — Empfehlung D570, Soulframe nennt kein Abbruchfenster je Waffe; `ausdauer` aus (Soulframe ohne Ausdauerbalken, Massively OP 01.12.2026), `finte` aus (keine Quelle, Empfehlung verwerfen), `ruestung` aus (Soulframe: Unterbrechungsschutz nur beim Zaubern, Patchnotes Preludes 12; das Messer hat keine Kampfwerte). Gemessen vorher/nachher in D592 (Ledger). `?gewichtregel=aus` zeigt die Regel bis D592.",
+  "an": { "abbruch": true, "ausdauer": false, "finte": false, "ruestung": false },
   "abbruch": {
     "je": { "hirschfaenger": 0.28, "klinge": 0.35, "speer": 0.35, "kriegsmesser": 0.43, "axt": 0.53 },
     "rolleNachBremszeit": true,

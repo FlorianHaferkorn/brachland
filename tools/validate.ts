@@ -6,7 +6,7 @@ import { pruefeLinien } from '../src/spiel/figurenlinien.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Bodenwirkung, UNTERGRUND_KLASSEN, BODEN_EFFEKTE, Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Figurenlinie, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Kampfgewicht,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Bodenwirkung, Menueton, UNTERGRUND_KLASSEN, BODEN_EFFEKTE, Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Figurenlinie, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Kampfgewicht,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -320,6 +320,25 @@ console.log('\nBodenwirkung (D579):');
     if (b.untergrund.wasser.flachAb >= b.untergrund.wasser.tiefAb) fehlt.push('wasser.flachAb über tiefAb');
     if (fehlt.length) { for (const f of fehlt) console.log(`  ✗ bodenwirkung.json: ${f}`); fehler += fehlt.length; }
     else { console.log(`  ✓ bodenwirkung.json: ${UNTERGRUND_KLASSEN.length} Klassen, ${Object.keys(b.ton.baender).length} Bänder, ${dateien} Dateien mit Herkunft`); ok++; }
+  }
+}
+
+console.log('\nMenüton (D592):');
+{
+  // Jede Datei liegt unter public/<ordner>/ und steht mit Namen in assets/HERKUNFT.md (ADR-0013).
+  const r = Menueton.safeParse(JSON.parse(readFileSync('content/menueton.json', 'utf8')));
+  if (!r.success) {
+    console.log(`  ✗ menueton.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++;
+  } else {
+    const herkunft = existsSync('assets/HERKUNFT.md') ? readFileSync('assets/HERKUNFT.md', 'utf8') : '';
+    const fehlt: string[] = [];
+    const dateien = Object.values(r.data.baender).flatMap(b => b.dateien);
+    for (const f of dateien) {
+      if (!existsSync(join('public', r.data.ordner, f))) fehlt.push(`public/${r.data.ordner}/${f} fehlt`);
+      if (!herkunft.includes(`${r.data.ordner}/${f}`)) fehlt.push(`${f} ohne Herkunft in assets/HERKUNFT.md`);
+    }
+    if (fehlt.length) { for (const f of fehlt) console.log(`  ✗ menueton.json: ${f}`); fehler += fehlt.length; }
+    else { console.log(`  ✓ menueton.json: ${Object.keys(r.data.baender).length} Ereignisse, ${dateien.length} Dateien mit Herkunft`); ok++; }
   }
 }
 

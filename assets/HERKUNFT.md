@@ -404,6 +404,25 @@ eine Quelle mit anderem Schnitt (Holz-Landung = Holz-Schritt tiefer gespielt; Ki
 | `schnee-landung-1.ogg` | schnee, landung | Corsica_S (geschnitten von qubodup) | [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) → `Corsica_S-Walking_on_snow_covered_gravel_09.flac` |
 | `schnee-landung-2.ogg` | schnee, landung | Corsica_S (geschnitten von qubodup) | [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) → `Corsica_S-Walking_on_snow_covered_gravel_05.flac` |
 
+## Menüton (D592)
+
+Alle Dateien unter `public/ton/menue/`, **CC0 1.0** (ADR-0013): Kenney (Kenney Vleugels), [50 RPG sound effects (RPG
+Audio)](https://opengameart.org/content/50-rpg-sound-effects), dasselbe Paket wie beim Kampf- und Bodenton (`license.txt`
+im Paket: CC0). Geschnitten am 06.12.2026 mit `tools/menuetonbau.sh`: Stille vorn weg, gekürzt, 50 ms Abblende, mono
+48 kHz, Opus 32 kbit/s. Zusammen rund 11 KB. Zuordnung: `content/menueton.json`. Ausgewählt nach Dateiname und Länge,
+nicht nach Gehör — am M1 anhören.
+
+| Datei | Ereignis | Urheber | Quelle (Seite → Datei im Paket) |
+|---|---|---|---|
+| `ton/menue/oeffnen-1.ogg` | Menü öffnen (Heft aufschlagen) | Kenney | 50 RPG sound effects → `bookOpen.ogg` |
+| `ton/menue/schliessen-1.ogg` | Menü schliessen | Kenney | dieselbe Seite → `bookClose.ogg` |
+| `ton/menue/blaettern-1.ogg` | Reiter/Unterreiter blättern | Kenney | dieselbe Seite → `bookFlip1.ogg` |
+| `ton/menue/blaettern-2.ogg` | Reiter/Unterreiter blättern | Kenney | dieselbe Seite → `bookFlip2.ogg` |
+| `ton/menue/blaettern-3.ogg` | Reiter/Unterreiter blättern | Kenney | dieselbe Seite → `bookFlip3.ogg` |
+| `ton/menue/wandern-1.ogg` | in der Liste wandern (Leder) | Kenney | dieselbe Seite → `handleSmallLeather.ogg` |
+| `ton/menue/wandern-2.ogg` | in der Liste wandern (Leder) | Kenney | dieselbe Seite → `handleSmallLeather2.ogg` |
+| `ton/menue/bestaetigen-1.ogg` | Bestätigen (Blech) | Kenney | dieselbe Seite → `metalLatch.ogg` |
+
 ## Was im Spiel stehen muss
 
 Für CC BY reicht die Nennung in einer mitgelieferten Datei; ein Impressum im

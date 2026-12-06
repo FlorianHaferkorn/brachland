@@ -13,7 +13,7 @@
  * Mitte, neu unten. Wer vor jemandem steht, will zuerst wissen, was fertig ist.
  */
 import type { Ort, Auftrag } from '../data/schema.js';
-import { angebot, bezahlbar, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
+import { angebot, bezahlbar, type WaffenStufen, WAFFENNAME, WAFFEN_HERKUNFT } from '../spiel/schmiede.js';
 import { GEGENSTAENDE } from '../data/inhalte.js';
 import { zielText, type Fortschritt, type Lage } from '../spiel/auftraege.js';
 
@@ -86,6 +86,8 @@ export function Ortsfenster({ ort, innen, auftraege, onRasten, onAnnehmen, onAbh
                 }}>
                   {a ? <>{a.name}<div style={{ fontSize: 11, opacity: 0.8 }}>{preis}</div></>
                      : `${WAFFENNAME[w]}: meisterlich — mehr geht nicht`}
+                  {/* D592 (A-61): woher die Waffe stammt, ein Satz aus der Welt. */}
+                  {WAFFEN_HERKUNFT[w] && <div style={{ fontSize: 11, opacity: 0.65, fontStyle: 'italic', marginTop: 2 }}>{WAFFEN_HERKUNFT[w]}</div>}
                 </button>
               );
             })}

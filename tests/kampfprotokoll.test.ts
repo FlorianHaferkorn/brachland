@@ -9,7 +9,7 @@
  *     schlägt aus grösserem Abstand.
  *   * Das Protokoll zählt richtig: jeder Griff hat genau eine Quelle, jeder Fortschritt liegt in 0…1.
  */
-import { REINIGEN, WEGELAGERER, GAMS, WOLF, FUCHS, type KampfWerte } from '../src/kampf/echtzeit.js';
+import { REINIGEN, WEGELAGERER, GAMS, WOLF, FUCHS, GEWICHTSREGELN, schalteGewicht, type KampfWerte } from '../src/kampf/echtzeit.js';
 import { kampf, GEGNER, PROFILE, BOT_D171, BOT_D407, HEILER, type BotEreignis } from '../tools/kampfbot.js';
 import { zaehleGriffe, zaehleWolf, zaehleFenster, leseSchalter } from '../tools/kampfprotokoll.js';
 
@@ -27,7 +27,10 @@ function pruefe(name: string, ok: boolean, hinweis = '') {
 // D429: Axtkopf 1,65 → 1,40 kg, Stiel 0,45 → 0,70 kg (wie das Modell) — der Axthieb hält 90 statt 96 ms an, die Zeit
 // 4800,475 → 4799,392 s (−3 ms je Kampf); sonst gleich.
 // D454: Axt-Fenster nach Variante B (Flo 23.11.2026) — ein Kampfwert ist bewusst geändert, der Abdruck neu gesetzt.
+// D592: Seit der Vorgabe `abbruch` (A-60) gilt dieser Abdruck mit **allen Gewichtsregeln aus** — die Regel bis D592,
+// Kampf für Kampf unverändert. Der Abdruck der neuen Vorgabe steht darunter (`FINGERABDRUCK_D592`).
 const FINGERABDRUCK_D171 = { treffer: 1238, zeit: 4709.633, erlitten: 10363.5, siege: 268, rein: 97 };
+const VORGABE = schalteGewicht(Object.fromEntries(GEWICHTSREGELN.map(r => [r, false])));
 const GAMS_D407: KampfWerte = { ...GAMS, schlag: { ...GAMS.schlag, erholung: 0.7 } };
 const WOLF_D407: KampfWerte = { ...WOLF, reinigen: { dauer: 4.25 } };
 const ALT: Record<string, KampfWerte[]> = { wolf: [WOLF_D407], gams: [GAMS_D407], wegelagerer: GEGNER.wegelagerer, 'wolf+fuchs': [WOLF_D407, FUCHS] };
@@ -36,6 +39,9 @@ const ALT: Record<string, KampfWerte[]> = { wolf: [WOLF_D407], gams: [GAMS_D407]
   pruefe('ohne die Zeit derselbe Fingerabdruck wie D454', JSON.stringify(ohneZeit)
     === JSON.stringify({ treffer: 1238, erlitten: 10363.5, siege: 268, rein: 97 }), JSON.stringify(ohneZeit));
 }
+// Gegen D171 (alle aus): Treffer 1238 → 1236, Zeit 4709,633 → 4737,833 s (+0,6 %), erlitten 10363,5 → 10539,5 (+1,7 %),
+// Siege 268 → 268, Reinigungen 97 → 99 — die Axt kettet erst ab 53 % der Erholung, jede Waffe rollt erst nach ihrer Bremszeit.
+const FINGERABDRUCK_D592 = { treffer: 1236, zeit: 4737.833, erlitten: 10539.5, siege: 268, rein: 99 };
 type K = typeof kampf;
 function abdruck(k: (...a: Parameters<K>) => ReturnType<K>) {
   let treffer = 0, zeit = 0, erlitten = 0, siege = 0, rein = 0;
@@ -52,6 +58,12 @@ pruefe('BOT_D171: wie ohne Optionen', JSON.stringify(abdruck((...a) => kampf(a[0
 let gehoert = 0;
 pruefe('Zuhören ändert nichts', JSON.stringify(abdruck((...a) => kampf(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], { ereignis: () => { gehoert++; } }))) === soll);
 pruefe('… und es gibt etwas zu hören', gehoert > 1000, `${gehoert}`);
+
+// --- D592: Fingerabdruck der Vorgabe (`content/kampfgewicht.json` `an`: nur `abbruch`) — derselbe Bot, dieselben Würfe.
+// Neu gesetzt mit Messung und Begründung im Ledger D592 (A-60, Flo 06.12.2026): Kette, Block und Marke erst ab dem
+// Abbruchpunkt der Waffe, Rolle erst nach der Bremszeit. Ändert sich dieser Abdruck, hat sich ein Kampfwert verschoben.
+schalteGewicht(VORGABE);
+pruefe('Vorgabe D592 (abbruch an): Fingerabdruck', JSON.stringify(abdruck(kampf)) === JSON.stringify(FINGERABDRUCK_D592), JSON.stringify(abdruck(kampf)));
 
 // --- reichweite 'schritt': schlägt aus grösserem Abstand (der erste Hieb gegen die Gams)
 const ersterHieb = (opt: typeof BOT_D407) => {

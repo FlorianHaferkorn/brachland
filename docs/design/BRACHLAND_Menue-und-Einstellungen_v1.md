@@ -181,6 +181,10 @@ Automatische Pause: Tab im Hintergrund, Fenster ohne Fokus, Pointer Lock verlore
 
 ## 4. Bildschirm-Landkarte
 
+> **Nachtrag D592 (06.12.2026, A-62):** Titel (nur „Fortsetzen“, Welt mit Menükamera dahinter, `src/ui/Titel.tsx`),
+> System → **Zum Titel** und **Beenden** (Schlussbild, da ein Tab sich nicht selbst schliessen kann), Menütöne
+> (`content/menueton.json`), Ruhehaltung und Boden-/Wandprüfung der Menükamera — Belege und Prüfanleitung: Ledger D592.
+
 ```mermaid
 flowchart TD
   Start[Erster Start: Helligkeit, Ton, Zugänglichkeit] --> Titel

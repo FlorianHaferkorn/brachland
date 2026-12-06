@@ -53,6 +53,8 @@ import { ladeStand, speichereStand, LEERER_STAND, letzteMeldungen,
 import { MELDUNG_KONTEXT, MELDUNG_KONTEXT_ZURUECK, START as PHASE_START, naechste as naechstePhase, pausenTaste,
   pausenbildschirmOffen, fortsetzbar, simulationLaeuft, sollSichern, tageszeitName, tageszeitWeiter } from './spiel/spielphase.js';
 import { Menuewelt } from './ui/Menuewelt.js';
+import { Titel, Schluss } from './ui/Titel.js';
+import { titelBeimStart, TITEL_MERKER } from './spiel/spielphase.js';
 import { benutzeAnzeigen, type Anzeigen } from './spiel/anzeigen.js';
 import { einstellungen } from './spiel/einstellungen.js';
 import { aktionenVon } from './spieler/eingabe.js';
@@ -289,6 +291,9 @@ function App() {
   /** Menü offen? Nicht im Spielstand — ein Spiel startet nie im Menü. */
   // D572: `?heft=probe` öffnet das Menü gleich (Bildprüfung des Hefts, Beispieleinträge aus `spiel/heftprobe.ts`).
   const [menueOffen, setMenueOffen] = useState(HEFT_PROBE);
+  /** D592 (A-62 (6)): Titel nach „Zum Titel“ (Merker) oder `?titel=1`; Schlussbild nach „Beenden“. */
+  const [titelOffen, setTitelOffen] = useState(() => titelBeimStart(location.search, (() => { try { return sessionStorage; } catch { return null; } })()));
+  const [schluss, setSchluss] = useState<null | { gesichert: boolean }>(null);
   /** Charakter-Editor aus dem Menü heraus geöffnet (D175). */
   const [editorOffen, setEditorOffen] = useState(false);
   const [fragment, setFragment] = useState<string | null>(null);
@@ -581,11 +586,13 @@ function App() {
   // Figur) ist Phase `menue` und hält die Welt an wie die Pause (A-29 (1)), zeigt aber seine eigene Oberfläche.
   const geladen = !!welt && !!stand;
   const heldEditorOffen = !!stand && (editorOffen || (!stand.held && !MESSADRESSE) || HELD_EDITOR);
-  const einMenueOffen = menueOffen || !!ortOffen || heldEditorOffen;
+  const einMenueOffen = menueOffen || !!ortOffen || heldEditorOffen || titelOffen;
   /** D573: Das Menü steht offen, wenn es geöffnet wurde oder die Pause läuft (Pause = Reiter System). */
   const menueSichtbar = menueOffen || pausenbildschirmOffen(phase);
   // Unter dem offenen Menü steht keine Anzeige im Bild — die Welt dahinter soll Welt sein, nicht HUD.
-  const anzeigen = menueSichtbar ? KEINE_ANZEIGEN : anzeigenEingestellt;
+  /** D592: Auch über dem Titel kein HUD. */
+  const ohneHud = menueSichtbar || titelOffen;
+  const anzeigen = ohneHud ? KEINE_ANZEIGEN : anzeigenEingestellt;
   useEffect(() => {
     if (!geladen) return;
     meldePhase({ art: 'geladen' });
@@ -1200,7 +1207,7 @@ function App() {
         // D571: auch in Pause und Menü — die Bildschleife steht. D573: Hinter dem Menü schiebt `Menuewelt` sie von
         // Hand weiter (Kamera an die Figur, Spielzeit steht), sonst bleibt das letzte Bild.
         angehalten={imKampf || drinnen || !weltLaeuft}
-        kinder={<Menuewelt aktiv={menueSichtbar && menuewelt && !imKampf && !drinnen && !heldEditorOffen && !ortOffen} spieler={spielerRef} />}
+        kinder={<Menuewelt aktiv={ohneHud && menuewelt && !imKampf && !drinnen && !heldEditorOffen && !ortOffen} spieler={spielerRef} />}
         fernland={fernland}
         meldeRand={meldeRand}
         stoecke={stoecke}
@@ -1215,7 +1222,7 @@ function App() {
         spielerSprung={spielerSprung}
         waffenStufen={kampfWaffenStufen}
       />
-      {!imKampf && !menueSichtbar && anzeigen.daumen && <Stockanzeige stoecke={stoecke} />}
+      {!imKampf && !ohneHud && anzeigen.daumen && <Stockanzeige stoecke={stoecke} />}
 
       {seite && anzeigen.bildrate && (
         <div style={{
@@ -1287,7 +1294,7 @@ function App() {
 
           {anzeigen.witterung && <Witterung naehe={naehe} />}
           {anzeigen.ausdauer && <Ausdaueranzeige ausdauer={ausdauer} />}
-          {(KAMPFPLATZ || weltKampf) && !menueSichtbar && <Kampfanzeige stand={kampfStand} />}
+          {(KAMPFPLATZ || weltKampf) && !ohneHud && <Kampfanzeige stand={kampfStand} />}
 
           {/* Gleitflug. Nur sichtbar, solange er läuft — eine Anzeige, die immer
               da ist, erklärt nichts über einen Zustand, den man ohnehin spürt.
@@ -1344,7 +1351,7 @@ function App() {
               linke Bildhälfte ist der virtuelle Stick (`steuerung.ts`), und ein
               Knopf, den man beim Loslaufen trifft, wäre schlimmer als keiner.
               Oben wischt der Daumen nicht. */}
-          {!menueSichtbar && (
+          {!ohneHud && (
             <button onClick={() => setMenueOffen(true)} aria-label="Menü" style={{
               position: 'fixed', top: 'calc(env(safe-area-inset-top, 8px) + 4px)', left: 8,
               zIndex: 20, width: 44, height: 44, borderRadius: 10,
@@ -1376,7 +1383,7 @@ function App() {
           )}
 
           {/* Ort in Reichweite. Ein Knopf, kein Automatismus — siehe `Orte` in der Szene. */}
-          {ortNah && !ortOffen && !menueSichtbar && ortVon(ortNah) && (
+          {ortNah && !ortOffen && !ohneHud && ortVon(ortNah) && (
             <button onClick={() => oeffneOrt(ortNah)} style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
@@ -1499,7 +1506,7 @@ function App() {
             )}
           </div>
 
-          {hinweis && !menueSichtbar && (anzeigen.hinweise || uebergang?.text === hinweis) && (
+          {hinweis && !ohneHud && (anzeigen.hinweise || uebergang?.text === hinweis) && (
             <div onClick={() => setHinweis(null)} style={{
               position: 'fixed', top: 'calc(env(safe-area-inset-top, 8px) + 44px)',
               left: '50%', transform: 'translateX(-50%)', zIndex: 20,
@@ -1579,8 +1586,21 @@ function App() {
           spieler={[spielerRef.current?.position.x ?? 0, spielerRef.current?.position.z ?? 0]}
           ziel={auftragsziel}
           onSchliessen={() => { setMenueOffen(false); if (phase.phase === 'pausiert') meldePhase({ art: 'fortsetzen' }); }}
+          onZumTitel={() => {
+            // Nie im Kampf, nie bei Messadressen (die setzen die Figur von Hand ab, D415).
+            if (!kampfLaeuftRef.current && !MESSADRESSE) sichereStillRef.current?.();
+            try { sessionStorage.setItem(TITEL_MERKER, '1'); } catch { /* ohne Speicher: neu laden ohne Titel */ }
+            // Kurz warten, damit das Schreiben des Stands (IndexedDB) vor dem Neuladen fertig ist.
+            setTimeout(() => location.reload(), 300);
+          }}
+          onBeenden={() => { const g = !kampfLaeuftRef.current && !MESSADRESSE; if (g) sichereStillRef.current?.(); setSchluss({ gesichert: g }); }}
         />
       )}
+      {titelOffen && (
+        <Titel ort={[REGION.name, ortNah ? ortVon(ortNah)?.name : undefined].filter(Boolean).join(' · ')}
+          stand={tageszeitName(tageszeit, TAGESZEITEN)} laedt={!geladen} onFortsetzen={() => setTitelOffen(false)} />
+      )}
+      {schluss && <Schluss gesichert={schluss.gesichert} onWeiter={() => setSchluss(null)} />}
     </>
   );
 }

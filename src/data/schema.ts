@@ -1080,6 +1080,11 @@ export const Waffenfamilienplan = z.object({
     clips: z.object({ vorhanden: z.array(z.string()), fehlen: z.array(z.string()) }),
     messung: z.string().max(200),
     erwerb: z.string().max(200),
+    /**
+     * D592 (A-61 (1)): Herkunft in einem Satz aus der Welt — wer sie gemacht, benutzt, repariert hat (D578). Ansatz wie
+     * Soulframe (jede Waffe trägt eine kurze Zeile zu Macher und Gebrauch, Patchnotes Preludes 10/11), Wortlaut eigen.
+     */
+    herkunft: z.string().max(260).optional(),
     aufwand: z.enum(['S', 'M', 'L']),
     /** Baukasten-Familie, deren Formel und Teile sie teilt (`content/waffenteile.json`), falls es eine gibt. */
     baukasten: z.enum(['klinge', 'axt', 'speer']).optional(),
@@ -2448,3 +2453,24 @@ export const Bewegung = z.object({
     .refine(t => t.masse.min * t.traglastAnteil >= t.reiterLast - 1e-9, 'das leichteste Tier trägt den Reiter nicht'),
 }).strict();
 export type Bewegung = z.infer<typeof Bewegung>;
+
+/**
+ * D592: Menüton (A-62 (3)) — welcher Klang zu welchem Menüereignis gehört (`content/menueton.json`, `src/ton/menueton.ts`).
+ * Über denselben Effekte-Bus wie Kampf- und Bodenton; `an: false` oder `?menueton=0` schweigt.
+ */
+export const MENUE_TON_EREIGNISSE = ['oeffnen', 'schliessen', 'reiter', 'wandern', 'bestaetigen'] as const;
+const MenuetonBand = z.object({
+  dateien: z.array(z.string().regex(/^[a-z0-9-]+\.ogg$/)).min(1),
+  pegel: z.number().min(0).max(1),
+  streuHalbton: z.number().min(0).max(3),
+}).strict();
+export const Menueton = z.object({
+  stand: z.string(),
+  an: z.boolean(),
+  ordner: z.string().regex(/^[a-z0-9/-]+$/),
+  baender: z.object({
+    oeffnen: MenuetonBand, schliessen: MenuetonBand, reiter: MenuetonBand, wandern: MenuetonBand, bestaetigen: MenuetonBand,
+  }).strict(),
+  quelle: z.string(),
+}).strict();
+export type Menueton = z.infer<typeof Menueton>;

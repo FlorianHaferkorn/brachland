@@ -130,6 +130,8 @@ import { FIGUR } from '../figur/werte.js';
 import { figurfeinAn } from '../figur/schalter.js';
 import { landeClip, landungLaeuft, meldeLandung, neueLandung, type Landeart, type Landung } from '../figur/landung.js';
 import { SPIELER_BODEN } from '../spiel/bodenereignis.js';
+import { meldeKameraPruefung } from '../spiel/menuekamera.js';
+import { MENUE_RUHE } from '../spiel/spielphase.js';
 import { Bodenwirkung } from './Bodenwirkung.js';
 import { luftBild, luftClip, meldeLuft, neueLuft, type Luft } from '../figur/sprung.js';
 import { neueWende, standVersatz, wendeSchritt } from '../figur/wende.js';
@@ -5143,6 +5145,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   const tier = useRef<THREE.Group>(null);
 
   useFrame((_, dt) => {
+    // D592: Ruhehaltung im Menü — die Figur allein bekommt die echte Zeit und steht (`MENUE_RUHE`, `spiel/spielphase.ts`).
+    if (MENUE_RUHE.an) dt = MENUE_RUHE.dt;
     if (POSE_PROBE) {
       // D188: Standbild eines Clips mit Waffe — zum Prüfen von Griff und Klingenlage.
       const [clip, anteil, waffe] = POSE_PROBE;
@@ -5194,7 +5198,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       const r = waffen.ruecken[art];
       if (r) r.visible = !reittier && !(k && k.waffe === art);
     }
-    const { phase, tempo } = schritt.current;
+    const { phase } = schritt.current, tempo = MENUE_RUHE.an ? 0 : schritt.current.tempo;
     const stark = Math.min(1, tempo / RENNEN);
     // Clip nach Tempo, weich ueberblendet; im Sattel immer Idle.
     // D217: Schwelle mit Abstand — bei 5,5 m/s flackerte die Figur zwischen Gehen und Laufen,
@@ -5727,6 +5731,7 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
       const [kx, kz] = kollision.schiebeRaus(x, z);
       return kx !== x || kz !== z || y < hoeheAufFlaeche(feld, x, z) + 0.45;
     };
+    meldeKameraPruefung(versperrt); // D592: dieselbe Prüfung für die Menükamera (`spiel/menuekamera.ts`)
     for (let i = 1; i <= SICHT_PROBEN; i++) {
       const d = (weit * i) / SICHT_PROBEN;
       if (versperrt(p.x + rx * d, blickY + ry * d, p.z + rz * d)) { frei = d - SICHT_PUFFER; break; }

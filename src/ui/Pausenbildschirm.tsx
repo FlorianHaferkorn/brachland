@@ -16,8 +16,8 @@
  * - **Figur** — der Charakter-Editor (bis D573 der Knopf „Figur“ in der Kopfleiste).
  * - **Herkunft** — Lizenznachweise der Modelle (bis D573 unten im Heft).
  *
- * Nicht gebaut: **Zum Titel** (es gibt keinen Titelbildschirm, Doc §9.2 1.1), **Beenden** (im Browser schliesst man
- * den Tab), **Fotomodus**. Tasten nimmt `Menue.tsx` an (`menueTaste`).
+ * - **Zum Titel** / **Beenden** (D592, A-62 (6)) — mit Ja/Nein; sichern (nie im Kampf), dann Titel (`Titel.tsx`, lädt neu)
+ *   bzw. Schlussbild. Nicht gebaut: **Fotomodus**. Tasten nimmt `Menue.tsx` an (`menueTaste`).
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { gesichertText, PAUSEN_EINSTELLUNGEN, type PhasenZustand } from '../spiel/spielphase.js';
@@ -38,7 +38,7 @@ const GRUPPEN: Record<string, string> = {
   zugaenglichkeit: 'Zugänglichkeit', daten: 'Daten',
 };
 
-type Seite = 'fortsetzen' | 'laden' | 'einstellungen' | 'anzeigen' | 'steuerung' | 'figur' | 'herkunft';
+type Seite = 'fortsetzen' | 'laden' | 'einstellungen' | 'anzeigen' | 'steuerung' | 'figur' | 'herkunft' | 'titel' | 'beenden';
 
 export interface SystemProps {
   zustand: PhasenZustand;
@@ -54,6 +54,10 @@ export interface SystemProps {
   richtung?: boolean;
   onRichtung?: (an: boolean) => void;
   onFigur?: () => void;
+  /** D592: sichern und zum Titel (lädt neu). */
+  onZumTitel?: () => void;
+  /** D592: sichern und Schlussbild. */
+  onBeenden?: () => void;
 }
 
 export function SystemReiter(p: SystemProps) {
@@ -69,6 +73,8 @@ export function SystemReiter(p: SystemProps) {
     { id: 'steuerung', text: 'Steuerung' },
     ...(p.onFigur ? [{ id: 'figur', text: 'Figur' }] : []),
     { id: 'herkunft', text: 'Herkunft' },
+    ...(p.onZumTitel ? [{ id: 'titel', text: 'Zum Titel' }] : []),
+    ...(p.onBeenden ? [{ id: 'beenden', text: 'Beenden' }] : []),
   ];
   // „Fortsetzen“ löst aus; die anderen öffnen nur ihre Seite (die steht schon, sobald der Eintrag gewählt ist).
   const aktiv = (id: string) => { if (id === 'fortsetzen' && p.kann) p.onFortsetzen(); };
@@ -86,6 +92,10 @@ export function SystemReiter(p: SystemProps) {
         {seite === 'steuerung' && <Steuerung />}
         {seite === 'figur' && <Figur onFigur={p.onFigur} />}
         {seite === 'herkunft' && <Herkunft />}
+        {seite === 'titel' && p.onZumTitel && <Gehen titel="Zum Titel" imKampf={p.imKampf} ja="Ja, zum Titel" onJa={p.onZumTitel}
+          vorwort="Zurück an den Anfang. Der Stand bleibt, von dort geht es weiter." />}
+        {seite === 'beenden' && p.onBeenden && <Gehen titel="Beenden" imKampf={p.imKampf} ja="Ja, beenden" onJa={p.onBeenden}
+          vorwort="Für heute Schluss. Gesichert wird vorher." />}
       </div>
     </div>
   );
@@ -105,6 +115,25 @@ function Fortsetzen({ zustand, kann, ort, tageszeit, imKampf, onFortsetzen }: Sy
         Hintergrund geht. Im Kampf nie.
       </p>
       <p style={{ color: TON.matt }}>Solange das Menü offen ist, steht die Welt. Nur du siehst dich um.</p>
+    </>
+  );
+}
+
+/** D592: Zum Titel / Beenden — einmal nachfragen; im Kampf steht dabei, dass nichts gesichert wird. */
+function Gehen({ titel, vorwort, ja, imKampf, onJa }: { titel: string; vorwort: string; ja: string; imKampf: boolean; onJa: () => void }) {
+  const [frage, setFrage] = useState(false);
+  return (
+    <>
+      <h2 className="mn-titel">{titel}</h2>
+      <p className="mn-vorwort">{imKampf ? 'Mitten im Kampf wird nicht gesichert — was seit dem letzten Stand war, ist dann nicht gewesen.' : vorwort}</p>
+      <div className="mn-wahl">
+        {frage
+          ? <>
+              <button className="mn-wert" aria-pressed="true" onClick={onJa}>{ja}</button>
+              <button className="mn-wert" onClick={() => setFrage(false)}>Nein</button>
+            </>
+          : <button className="mn-wert" onClick={() => setFrage(true)}>{titel}</button>}
+      </div>
     </>
   );
 }

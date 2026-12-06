@@ -22,6 +22,7 @@ import { GEGENSTAENDE, FRAGMENTE, ORTE, AUFTRAEGE, WANDERFIGUREN, FIGURENLINIEN,
 import { heftSeiten, notizbuch } from '../spiel/notizbuch.js';
 import { menueTaste, naechsterReiter, MENUE_REITER, type MenueReiter, type PhasenZustand } from '../spiel/spielphase.js';
 import { aktionenVon } from '../spieler/eingabe.js';
+import { ladeMenueton, spieleMenueton } from '../ton/menueton.js';
 import { HeftBuch } from './HeftBuch.js';
 import { SystemReiter } from './Pausenbildschirm.js';
 import { zeichneFlurkarte, zeichneFlurmarken } from './flurkarte.js';
@@ -62,6 +63,9 @@ export interface MenueProps {
   onSchliessen: () => void;
   /** Charakter-Editor öffnen (D175) — System → Figur. */
   onFigur?: () => void;
+  /** D592: System → Zum Titel / Beenden. */
+  onZumTitel?: () => void;
+  onBeenden?: () => void;
   /** D355: Richtungskampf an oder aus — System → Einstellungen. */
   richtung?: boolean;
   onRichtung?: (an: boolean) => void;
@@ -85,8 +89,13 @@ export function Menue(p: MenueProps) {
   }, [p.kann, p.zustand.phase]);
   // Blende zu Ende, dann wirklich zu (Fortsetzen); ohne Bewegung (reduzierte Bewegung) sofort.
   const zu = useRef(p.onSchliessen); zu.current = p.onSchliessen;
+  // D592: Töne (A-62 (3), `ton/menueton.ts`) — Öffnen beim Aufbau, Schliessen mit der Blende, Blättern je Reiterwechsel.
+  useEffect(() => { ladeMenueton(); spieleMenueton('oeffnen'); }, []);
+  const ersterReiter = useRef(true);
+  useEffect(() => { if (ersterReiter.current) { ersterReiter.current = false; return; } spieleMenueton('reiter'); }, [reiter]);
   useEffect(() => {
     if (!schliesst) return;
+    spieleMenueton('schliessen');
     const ruhig = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const t = setTimeout(() => zu.current(), ruhig ? 0 : 200);
     return () => clearTimeout(t);
@@ -124,12 +133,12 @@ export function Menue(p: MenueProps) {
       const fertig = () => e.preventDefault();
 
       if (t === 'reiterVor' || t === 'reiterZurueck') { blaettere(t === 'reiterVor' ? 1 : -1); fertig(); return; }
-      if (t === 'unterVor' || t === 'unterZurueck') { unter.current?.(t === 'unterVor' ? 1 : -1); fertig(); return; }
+      if (t === 'unterVor' || t === 'unterZurueck') { unter.current?.(t === 'unterVor' ? 1 : -1); spieleMenueton('reiter'); fertig(); return; }
       if (t === 'umschalten' || t === 'zurueck') {
         if (inSeite) gewaehlt()?.focus(); else lage.current.schliesse();
         fertig(); return;
       }
-      if (t === 'bestaetigen') { (a ?? gewaehlt())?.click(); fertig(); return; }
+      if (t === 'bestaetigen') { (a ?? gewaehlt())?.click(); spieleMenueton('bestaetigen'); fertig(); return; }
       if (regler && (t === 'links' || t === 'rechts')) {
         // Tastaturpfeile ändert der Regler selbst; das Steuerkreuz schiebt ihn hier um einen Schritt.
         if (!pad) return;
@@ -143,6 +152,7 @@ export function Menue(p: MenueProps) {
       if (t === 'hoch' || t === 'runter') {
         if (regler && !pad) return;
         const schritt = t === 'runter' ? 1 : -1;
+        spieleMenueton('wandern');
         if (inSeite && seite) {
           const bedienbar = [...seite.querySelectorAll<HTMLElement>(BEDIENBAR)];
           // Eine Zeile mit mehreren Knöpfen (An/Aus) zählt als ein Halt: zur nächsten Zeile springen.
@@ -206,7 +216,8 @@ export function Menue(p: MenueProps) {
           {reiter === 'karte' && <KartenReiter {...p} />}
           {reiter === 'beutel' && <BeutelReiter {...p} />}
           {reiter === 'system' && <SystemReiter zustand={p.zustand} kann={p.kann} ort={p.ort} tageszeit={p.tageszeit}
-            imKampf={p.imKampf} onFortsetzen={schliesse} richtung={p.richtung} onRichtung={p.onRichtung} onFigur={p.onFigur} />}
+            imKampf={p.imKampf} onFortsetzen={schliesse} richtung={p.richtung} onRichtung={p.onRichtung} onFigur={p.onFigur}
+            onZumTitel={p.onZumTitel} onBeenden={p.onBeenden} />}
         </div>
         <div className="mn-fuss">
           <span><span className="mn-taste">↑</span><span className="mn-taste">↓</span> wählen</span>
