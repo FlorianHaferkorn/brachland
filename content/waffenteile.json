@@ -118,7 +118,8 @@
             "federstahl": 1
           },
           "anker": "Seit D429 wie Modell und Vorbild: Kopf 1,41 kg im Modell (tools/waffenmodelle.py, schlanker, Schneide 9,5 cm hoch), Vorbild Fällaxt mit Kopf um 1,4 kg (Gränsfors American Felling Axe, Händlerangabe). Bis D429 1,65 kg bei einem Modellkopf von 1,71 kg — der Widerspruch D429 (3)",
-          "text": "Keilförmig, schwer, zum Holzmachen geschmiedet. Der Kopf der heutigen Axt."
+          "text": "Keilförmig, schwer, zum Holzmachen geschmiedet. Der Kopf der heutigen Axt.",
+          "herkunft": "Fällaxtkopf aus dem Altbestand, im Gesenk geschmiedet, der Herstellerstempel halb ausgeschliffen; die Schmiedin hat die Schneide neu angeschliffen und ihn mit Holz- und Eisenkeil neu verkeilt."
         },
         {
           "id": "bartaxt",
@@ -132,7 +133,8 @@
             "federstahl": 1
           },
           "anker": "Bartaxt, Kopf 0,6–0,9 kg — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Dünnes Blatt mit langem Bart. Leicht am Stiel, lang an der Schneide."
+          "text": "Dünnes Blatt mit langem Bart. Leicht am Stiel, lang an der Schneide.",
+          "herkunft": "Ein neu geschmiedetes Auge aus Altstahl und ein Blatt aus der Kreissägescheibe eines Sägewerks, im Feuer verschweisst — die Naht bleibt sichtbar, der Kreisschliff des Herstellers auch."
         },
         {
           "id": "hammerkopf",
@@ -147,7 +149,8 @@
             "federstahl": 2
           },
           "anker": "Vorschlaghammer klein, Kopf 1,5–2 kg — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Keine Schneide. Bricht, was eine Schneide nur ritzt."
+          "text": "Keine Schneide. Bricht, was eine Schneide nur ritzt.",
+          "herkunft": "Ein Fäustel aus dem Baumarktbestand, schwerer überschmiedet und die Bahnen frisch gerichtet; in den Ecken hält sich der schwarze Fabriklack."
         },
         {
           "id": "breitbeil",
@@ -161,7 +164,8 @@
             "chitinspan": 2
           },
           "anker": "Zimmermanns-Breitbeil, Kopf 1,5–2 kg — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Breite Schneide, viel Eisen. Wer es schwingt, hat sich festgelegt."
+          "text": "Breite Schneide, viel Eisen. Wer es schwingt, hat sich festgelegt.",
+          "herkunft": "Zimmermanns-Breitbeil aus einer Hofwerkstatt, einseitig geschliffen, mit altem Stempel; das Auge auf den Baumarktstiel aufgeweitet, die Schneide neu aufgezogen."
         }
       ],
       "schaft": [
@@ -174,7 +178,8 @@
             "chitinspan": 1
           },
           "anker": "Seit D429 wie das Modell: Hickorystiel 0,68 kg; Ersatzstiele 36 Zoll 0,61–0,68 kg (Händlerangaben Link Handles, Garant). 0,8 m ist die Rechenlänge des Baukastens, das Modell misst 0,9 m. Bis D429 0,45 kg (Esche, Überschlag)",
-          "text": "Der Stiel der heutigen Axt, zäher Hickory mit Knauf am Ende — dort hält die linke Hand."
+          "text": "Der Stiel der heutigen Axt, zäher Hickory mit Knauf am Ende — dort hält die linke Hand.",
+          "herkunft": "Hickory-Ersatzstiel 36 Zoll aus dem Lager eines Baumarkts: Rest des Lageraufklebers, Brandstempel des Herstellers am Ende; am Hals mit Eisendraht gegen Fehlschläge gewickelt."
         },
         {
           "id": "lang",
@@ -185,8 +190,9 @@
           "preis": {
             "chitinspan": 2
           },
-          "anker": "Seit D429 derselbe Querschnitt wie der Stiel (0,70 kg auf 0,8 m, also 0,87 kg auf 1,0 m) — Überschlag, nicht belegt. Bis D429 0,56 kg",
-          "text": "Ein Meter Hebel. Der Kopf ist lange unterwegs und kommt hart an."
+          "anker": "Seit D429 derselbe Querschnitt wie der Stiel (0,70 kg auf 0,8 m, also 0,87 kg auf 1,0 m) — Überschlag, nicht belegt. Bis D429 0,56 kg. D596: Modell aus Esche (0,69 statt 0,81 g/cm³), Querschnitt ×1,12 bei gleicher Masse",
+          "text": "Ein Meter Hebel. Der Kopf ist lange unterwegs und kommt hart an.",
+          "herkunft": "Selbst gemacht: Esche vom Försterhof, gespalten und mit dem Zugmesser gezogen, die Facetten stehen; ein Lederkragen gegen Fehlschläge, gehalten von einer Schlauchschelle aus dem Altbestand."
         }
       ],
       "referenz": {
@@ -290,7 +296,14 @@
       "preis": {
         "chitinspan": 2
       },
-      "text": "Was die Esse aus dem macht, was herumliegt. Der Stahl der heutigen Waffen."
+      "text": "Was die Esse aus dem macht, was herumliegt. Der Stahl der heutigen Waffen.",
+      "aussehen": {
+        "ueberholt": 0,
+        "bunt": 0,
+        "naht": 0,
+        "haertling": 0,
+        "quelle": "Fundzustand, wie gebacken: Zunder, Patina, Rost in Tiefen, Schneide neu angeschliffen (tools/waffenstoffe.py stahl_teil)"
+      }
     },
     {
       "id": "einsatzgehaertet",
@@ -300,7 +313,14 @@
       "preis": {
         "chitinspan": 8
       },
-      "text": "Die Schneide im Chitinkohle-Kasten geglüht. Aussen hart, innen zäh."
+      "text": "Die Schneide im Chitinkohle-Kasten geglüht. Aussen hart, innen zäh.",
+      "aussehen": {
+        "ueberholt": 0.35,
+        "bunt": 0.55,
+        "naht": 0,
+        "haertling": 0,
+        "quelle": "Einsatzhärten im Kohlekasten gibt fleckige Anlauffarben strohgelb bis blau (Bunthärten, engl. color case hardening); Chitin trägt Stickstoff, also Carbonitrieren — Überschlag"
+      }
     },
     {
       "id": "federstahl",
@@ -311,7 +331,14 @@
         "chitinspan": 14,
         "federstahl": 3
       },
-      "text": "Schneide aus Blattfeder angeschweisst. Besseren Stahl macht hier keiner mehr."
+      "text": "Schneide aus Blattfeder angeschweisst. Besseren Stahl macht hier keiner mehr.",
+      "aussehen": {
+        "ueberholt": 0.7,
+        "bunt": 0,
+        "naht": 1,
+        "haertling": 0,
+        "quelle": "Schneide aus einer Blattfeder im Feuer angeschweisst; die Naht zeigt sich nach dem Schliff als feine dunkle Linie (Schmiedepraxis, Überschlag); Körper überschliffen und geölt"
+      }
     },
     {
       "id": "haertlingsschneide",
@@ -323,7 +350,14 @@
         "federstahl": 4,
         "haertling": 3
       },
-      "text": "Ein Härtling in die Schneide gesetzt. Drei Verhärtete haben dafür ihr Leben gelassen."
+      "text": "Ein Härtling in die Schneide gesetzt. Drei Verhärtete haben dafür ihr Leben gelassen.",
+      "aussehen": {
+        "ueberholt": 1,
+        "bunt": 0,
+        "naht": 1,
+        "haertling": 1,
+        "quelle": "Aussehen des Härtlings ist in der Story offen (A-73); Vorschlag wie Feuerstein: dunkelgrau-braun, wachsglänzend, Muschelbruch. Körper geschwärzt-geölt statt blank (A-71)"
+      }
     }
   ],
   "haertung": [
@@ -332,21 +366,48 @@
       "name": "Zäh angelassen",
       "schneide": 1,
       "wucht": 1,
-      "text": "Die übliche Härtung. Verzeiht einen schlechten Treffer."
+      "text": "Die übliche Härtung. Verzeiht einen schlechten Treffer.",
+      "anlass": {
+        "grad": 270,
+        "ton": [
+          0.95,
+          0.62,
+          0.9
+        ],
+        "quelle": "Anlassfarben nach Temperatur (Tabelle Anlassfarben, z. B. Wikipedia „Anlassen“): strohgelb um 220 °C, purpur um 270 °C, blau um 300 °C; Ton als Faktor auf den Stahl — Überschlag"
+      }
     },
     {
       "id": "hart",
       "name": "Hart",
       "schneide": 1.04,
       "wucht": 0.96,
-      "text": "Schneidet länger, federt weniger. Am Knochen bricht eher die Schneide als die Haltung."
+      "text": "Schneidet länger, federt weniger. Am Knochen bricht eher die Schneide als die Haltung.",
+      "anlass": {
+        "grad": 220,
+        "ton": [
+          1.25,
+          1.05,
+          0.62
+        ],
+        "quelle": "Anlassfarben nach Temperatur (Tabelle Anlassfarben, z. B. Wikipedia „Anlassen“): strohgelb um 220 °C, purpur um 270 °C, blau um 300 °C; Ton als Faktor auf den Stahl — Überschlag"
+      }
     },
     {
       "id": "federnd",
       "name": "Federnd",
       "schneide": 0.96,
       "wucht": 1.04,
-      "text": "Weicher angelassen. Die Waffe gibt den Schlag weiter, statt ihn zu schneiden."
+      "text": "Weicher angelassen. Die Waffe gibt den Schlag weiter, statt ihn zu schneiden.",
+      "anlass": {
+        "grad": 300,
+        "ton": [
+          0.55,
+          0.72,
+          1.25
+        ],
+        "quelle": "Anlassfarben nach Temperatur (Tabelle Anlassfarben, z. B. Wikipedia „Anlassen“): strohgelb um 220 °C, purpur um 270 °C, blau um 300 °C; Ton als Faktor auf den Stahl — Überschlag"
+      }
     }
   ],
   "zeug": {
@@ -435,19 +496,70 @@
       "preis": {
         "zunder": 1
       },
-      "text": "Leder, Schnur oder Kabel. Ändert, wie die Waffe aussieht und klingt, nicht, wie sie trifft."
+      "text": "Leder, Schnur oder Kabel. Ändert, wie die Waffe aussieht und klingt, nicht, wie sie trifft.",
+      "varianten": [
+        {
+          "id": "leder",
+          "name": "Treibriemen",
+          "herkunft": "Leder aus dem Treibriemen einer stillgelegten Mühle, in Streifen geschnitten, an den Enden mit Schnur abgebunden."
+        },
+        {
+          "id": "schnur",
+          "name": "Hanfschnur",
+          "herkunft": "Hanfschnur vom Seiler im Tal, mit Pech gestrichen und Windung an Windung gelegt."
+        },
+        {
+          "id": "kabel",
+          "name": "Kabeladern",
+          "herkunft": "Drei Adern aus einer Leitung, die jemand aus einer Kellerwand gezogen hat — braun, schwarz, grau, die Isolierung noch ganz."
+        }
+      ]
     },
     {
       "id": "gravur",
       "name": "Kerbe und Zeichen",
       "ort": "kopf",
-      "text": "Was man in den Stahl schlägt: ein Hofzeichen, eine Zahl, eine Kerbe je Regent."
+      "text": "Was man in den Stahl schlägt: ein Hofzeichen, eine Zahl, eine Kerbe je Regent.",
+      "varianten": [
+        {
+          "id": "kerbe",
+          "name": "Kerbe je Regent",
+          "herkunft": "Eine Kerbe je Regent, mit dem Meissel hinter dem Auge in die Wange geschlagen — die Zählung der Trägerin, nicht der Schmiedin."
+        },
+        {
+          "id": "hofzeichen",
+          "name": "Hofzeichen",
+          "herkunft": "Ring mit Querstrich, das Zeichen des Försterhofs (wie der Brand an der Saufeder) — wer es trägt, gehört dorthin."
+        },
+        {
+          "id": "schmiedmarke",
+          "name": "Schmiedmarke",
+          "herkunft": "Ein Dreieck, die Marke der Schmiedin — Vorschlag, die Story nennt keine Marke (A-73)."
+        }
+      ]
     },
     {
       "id": "brennen",
       "name": "Brandmuster",
       "ort": "schaft",
-      "text": "Der Schaft über der Flamme gezeichnet. Ringe, Bänder, eine Spirale."
+      "text": "Der Schaft über der Flamme gezeichnet. Ringe, Bänder, eine Spirale.",
+      "varianten": [
+        {
+          "id": "ringe",
+          "name": "Ringe",
+          "herkunft": "Mit dem glühenden Eisen um den Stiel gezogen: drei Ringe und ein vierter für den Hof."
+        },
+        {
+          "id": "baender",
+          "name": "Bänder",
+          "herkunft": "Breite Bänder über der Flamme verkohlt und mit Sand abgerieben."
+        },
+        {
+          "id": "spirale",
+          "name": "Spirale",
+          "herkunft": "Eine Schnur mit Öl um den Stiel gewickelt und angezündet — so läuft der Brand als Spirale."
+        }
+      ]
     },
     {
       "id": "faerbung",

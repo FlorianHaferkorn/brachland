@@ -1015,6 +1015,11 @@ export const Waffenteil = z.object({
   text: z.string().max(200),
   /** Braucht eine eigene Pose oder einen eigenen Clip (z. B. zweite Hand am Griff). */
   brauchtPose: z.boolean().default(false),
+  /**
+   * D596 (A-72): Woher das Teil in der Welt stammt — ein Satz (D578: Herkunft, Hersteller, Gebrauch, Reparatur). Hat das
+   * Teil ein Modell in `public/figuren/kampf/waffenteile.glb` (`Teil_<familie>_<kopf|schaft>_<id>`), steht es hier.
+   */
+  herkunft: z.string().max(260).optional(),
 }).strict();
 export type Waffenteil = z.infer<typeof Waffenteil>;
 
@@ -1031,6 +1036,16 @@ const Waffenfamilie = z.object({
   .refine(f => f.kopf.every(t => t.id !== f.referenz.kopf || t.ausgleich === 1) && f.schaft.every(t => t.id !== f.referenz.schaft || t.ausgleich === 1),
     'Referenzteile tragen den Ausgleich 1');
 
+/**
+ * D596: Aussehen eines Materials am Stahl der Teilmodelle — Anteile 0…1, rein optisch (kein Spielwert): `ueberholt`
+ * (Rost und Zunder weggeschliffen, Körper geschwärzt-geölt), `bunt` (Bunthärte-Flecken aus dem Kohlekasten), `naht`
+ * (Feuerschweissnaht der angesetzten Schneide), `haertling` (eingesetzter Härtling an der Schneide). Quelle je Material.
+ */
+const TeilAussehen = z.object({
+  ueberholt: z.number().min(0).max(1), bunt: z.number().min(0).max(1), naht: z.number().min(0).max(1), haertling: z.number().min(0).max(1),
+  quelle: z.string().max(260),
+}).strict();
+
 export const Waffenbaukasten = z.object({
   physik: z.object({
     armTraegheit: z.number().positive().describe('kg·m², Arm um die Schulter'),
@@ -1042,10 +1057,14 @@ export const Waffenbaukasten = z.object({
   material: z.array(z.object({
     id: Kennung, name: z.string().max(40), stufe: z.number().int().min(0).max(4),
     guete: z.number().min(1).max(1.6), preis: z.record(Kennung, z.number().int().min(1).max(40)), text: z.string().max(200),
+    /** D596: wie das Material am Stahl der Teilmodelle aussieht (rein optisch, `src/kampf/teilwaffe.ts`). */
+    aussehen: TeilAussehen.optional(),
   })).min(2).refine(a => a.filter(m => m.guete === 1).length === 1, 'genau ein Material der Güte 1 (der heutige Stahl)'),
   /** Härtung: verschiebt zwischen Schneide und Wucht, ohne Summe zu heben. */
   haertung: z.array(z.object({
     id: Kennung, name: z.string().max(40), schneide: z.number().min(0.9).max(1.1), wucht: z.number().min(0.9).max(1.1), text: z.string().max(200),
+    /** D596: Anlassfarbe, die hinter dem Anschliff stehen bleibt (rein optisch): Temperatur und Ton linear. */
+    anlass: z.object({ grad: z.number().int().min(150).max(400), ton: z.tuple([z.number().min(0).max(2), z.number().min(0).max(2), z.number().min(0).max(2)]), quelle: z.string().max(200) }).optional(),
   })).min(1).refine(a => a.filter(h => h.schneide === 1 && h.wucht === 1).length === 1, 'genau eine neutrale Härtung'),
   /** Zeug nach demselben Aufbau: Grundstück × Material × Futter. Nur Entwurf, keine Ableitung. */
   zeug: z.object({
@@ -1054,7 +1073,10 @@ export const Waffenbaukasten = z.object({
     futter: z.array(z.object({ id: Kennung, name: z.string().max(40), masse: z.number().min(0).max(3), vorteil: z.string().max(120), nachteil: z.string().max(120) })).min(1),
   }),
   /** Stufe 1, Gestalten: rein kosmetisch, ändert keinen Wert. */
-  gestalten: z.array(z.object({ id: Kennung, name: z.string().max(40), ort: z.enum(['griff', 'schaft', 'kopf', 'zeug']), preis: z.record(Kennung, z.number().int().min(1).max(9)).optional(), text: z.string().max(160) })).min(1),
+  gestalten: z.array(z.object({ id: Kennung, name: z.string().max(40), ort: z.enum(['griff', 'schaft', 'kopf', 'zeug']), preis: z.record(Kennung, z.number().int().min(1).max(9)).optional(), text: z.string().max(160),
+    /** D596: Varianten mit Modell (`Gestalt_<familie>_<gestalt>_<variante>_<teil>` in `waffenteile.glb`), je mit Herkunft. */
+    varianten: z.array(z.object({ id: Kennung, name: z.string().max(40), herkunft: z.string().max(220) })).optional(),
+  })).min(1),
 }).strict();
 export type Waffenbaukasten = z.infer<typeof Waffenbaukasten>;
 

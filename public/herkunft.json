@@ -98,6 +98,13 @@
   "quelle": "unveränderte Kopie der waffen.glb vor D575"
  },
  {
+  "datei": "kampf/waffenteile.glb (Knoten Teil_axt_kopf_*, Teil_axt_schaft_*, Gestalt_axt_*)",
+  "rolle": "D596: Teilebibliothek — ein Modell je Waffenteil (vier Axtköpfe, zwei Stiele) und die Gestalten (Wicklung, Brand, Kerben, Hofzeichen, Schmiedmarke), zur Laufzeit zusammengesetzt (src/kampf/teilwaffe.ts)",
+  "autor": "eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC0",
+  "quelle": "aus Grundformen gebaut mit tools/teilmodelle.py (Hilfen aus tools/waffenmodelle.py, Stoffe aus tools/waffenstoffe.py), gepackt mit tools/teilmodelle_pack.mjs; keine fremde Vorlage. Masse und Schwerpunkt je Teil gegen content/waffenteile.json; Dichten wie D595 (Stahl 7,85, Hickory 0,81, Esche 0,69 g/cm³ — Wood Handbook FPL-GTR-282, gemeinfrei, nur Zahlen); Kabelfarben braun/schwarz/grau nach DIN EN 60446 (nur die Farbfolge)"
+ },
+ {
   "datei": "held/m-waldlaeufer.glb, held/m-bauer.glb, held/w-waldlaeufer.glb, held/w-bauer.glb",
   "rolle": "Hauptfigur-Gestalten (D175)",
   "autor": "Quaternius",
