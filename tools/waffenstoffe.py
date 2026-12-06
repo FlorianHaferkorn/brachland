@@ -79,6 +79,38 @@ def _voronoi(k, skala, art='F1'):
     v = k.k('ShaderNodeTexVoronoi', feature=art); k.nt.links.new(k.ort(skala), v.inputs['Vector']); return v.outputs['Distance']
 
 
+# ---------------------------------------------------------------- D598: gescannte Oberflächen statt Rauschen
+# Ordner der abgeleiteten Graukarten aus `tools/waffenscans.py` (1 mm/px, Mittel 0,5, z-Wert × 0,18). Gesetzt nur von
+# `tools/teilmodelle.py` (die Teil-Axt); `waffenmodelle.py` (D595) läuft ohne und bleibt beim Rauschen.
+SCANS = None
+
+
+def _scan(k, name, streck=(1.0, 1.0, 1.0), versatz=(0.0, 0.0, 0.0), mischung=0.2):
+    """Graukarte `name` als Würfelprojektion in **realer Grösse** (Objektkoordinaten in m; Kachel aus `karten.json`).
+    `streck` dehnt die Struktur je Achse (Schleifriefen: längs gezogene Kratzer), `versatz` holt eine andere Stelle des
+    Scans für ein zweites, unabhängiges Feld. Würfelprojektion: Fläche mit Normale x liest (y, z), mit y (x, z), mit z
+    (x, y) — die Holzfaser liegt in den abgeleiteten Karten senkrecht (v), also entlang z. Ausgabe 0…1, Mittel 0,5."""
+    import bpy, os, json
+    info = json.load(open(os.path.join(SCANS, 'karten.json')))[name]
+    img = bpy.data.images.get('scan-' + name)
+    if img is None:
+        img = bpy.data.images.load(os.path.join(SCANS, name + '.png')); img.name = 'scan-' + name
+        img.colorspace_settings.name = 'Non-Color'
+    t = k.k('ShaderNodeTexImage', projection='BOX', interpolation='Cubic', extension='REPEAT')
+    t.projection_blend = mischung; t.image = img
+    tc = k.k('ShaderNodeTexCoord'); mp = k.k('ShaderNodeMapping')
+    kachel = info['kachel_m']
+    mp.inputs['Scale'].default_value = tuple(1.0 / (kachel * s) for s in streck)
+    mp.inputs['Location'].default_value = versatz
+    k.nt.links.new(tc.outputs['Object'], mp.inputs['Vector']); k.nt.links.new(mp.outputs['Vector'], t.inputs['Vector'])
+    return t.outputs['Color']
+
+
+def _z(k, s):
+    """z-Wert einer Scan-Graukarte (Mittel 0, Streuung 1)."""
+    return k.math('DIVIDE', k.math('SUBTRACT', s, 0.5), 0.18)
+
+
 def stahl(name, art='klinge', stufe=1, schneide=0.0, fase_x=None, ansatz=None, narben=0.0, rost=0.5, haut_x=None, blau=False):
     """Kohlenstoffstahl. `klinge`: geschliffen, Stufe 1 mit grauer Patina und Anlaufflecken, Stufe 3 satiniert;
     `schmiede`: Zunder auf den Flächen, an Kanten und Höhen abgegriffen, in den Hammerdellen gehalten. `schneide` =
@@ -173,14 +205,19 @@ def holz(name, art='esche', stufe=1, stellen=(0.0,), mark=(0.004, 0.011), brand=
     h = HOLZ[art]; plus = (6 if stufe == 3 else 0) + hell   # `hell`: L* dazu (D596: Teilstiele, D597 R10)
     grund = lab(h['grund'][0] + plus, *h['grund'][1:]); griffc = lab(h['griff'][0] + plus * 0.5, *h['griff'][1:])
     frueh_c = lab(h['grund'][0] + plus - (16 if h['poren'] else 7), h['grund'][1] + 1, h['grund'][2] - 2)
-    welle = k.rauschen((10, 10, 1.0), 1.0, 2.0, 0.5)
+    # D598: mit Scans die Faser aus `ash_veneer` (Esche; Hickory ringporig wie Esche, Überschlag) und das Altholz aus
+    # `fine_grained_wood` statt Rauschen — Faser entlang der Stielachse z (Würfelprojektion, Karte senkrecht)
+    faser = _scan(k, 'esche', versatz=(0.0, 0.0, 0.37)) if SCANS else None
+    welle = faser if SCANS else k.rauschen((10, 10, 1.0), 1.0, 2.0, 0.5)
     dx = k.math('SUBTRACT', x, mark[0]); dy = k.math('SUBTRACT', y, mark[1])
     r = k.math('SQRT', k.math('ADD', k.math('MULTIPLY', dx, dx), k.math('MULTIPLY', dy, dy)))
     r = k.math('ADD', r, k.math('ADD', k.math('MULTIPLY', k.math('SUBTRACT', welle, 0.5), 0.005), k.math('MULTIPLY', z, 0.003)))
     band = k.math('FRACT', k.math('MULTIPLY', r, 1.0 / h['ring']))
     frueh = k.math('SUBTRACT', 1.0, k.bereich(band, 0.12, 0.34))
-    ton = k.rauschen((5, 5, 0.8), 1.0, 2.0, 0.5)
+    ton = _scan(k, 'altholz', versatz=(0.21, 0.5, 0.0)) if SCANS else k.rauschen((5, 5, 0.8), 1.0, 2.0, 0.5)
     farbe = k.mix(k.bereich(ton, 0.3, 0.7), grund, mal(grund, 0.84))
+    if SCANS:   # Faserbild: Spätholz hell, Porenzeilen dunkel (Esche L* ±6, Überschlag nach dem Scan)
+        farbe = _mal_s(k, farbe, k.math('ADD', 1.0, k.math('MULTIPLY', _z(k, faser), 0.10)))
     farbe = k.mix(k.math('MULTIPLY', frueh, 0.85 if h['poren'] else 0.35), farbe, frueh_c)
     if not h['poren']:   # Buche: Markstrahlen als kurze dunkle Spiegel längs
         strahl = k.bereich(k.rauschen((45, 900, 18), 1.0, 1.0, 0.5), 0.66, 0.72)
@@ -195,7 +232,11 @@ def holz(name, art='esche', stufe=1, stellen=(0.0,), mark=(0.004, 0.011), brand=
     farbe = k.mix(k.math('MULTIPLY', delle, 0.6), farbe, mal(griffc, 0.6))
     kante = _kante(k)
     farbe = k.mix(k.math('MULTIPLY', kante, 0.35), farbe, mal(grund, 1.15))       # Kanten blank gerieben
-    rau = k.mixf(hand, 0.62 if stufe == 1 else 0.50, 0.30 if stufe == 1 else 0.36)
+    if SCANS:   # D598: geölt; Griffzonen mit Öl und Handfett glänzend 0,30, sonst 0,58 ± 0,06 aus der Rauheit des Scans
+        rau = k.mixf(hand, k.math('ADD', 0.58 if stufe == 1 else 0.50, k.math('MULTIPLY', _z(k, _scan(k, 'esche_rau', versatz=(0.0, 0.0, 0.37))), 0.06)),
+                     k.math('ADD', 0.30, k.math('MULTIPLY', _z(k, _scan(k, 'altholz_rau')), 0.04)))
+    else:
+        rau = k.mixf(hand, 0.62 if stufe == 1 else 0.50, 0.30 if stufe == 1 else 0.36)
     rau = k.mixf(dreck, rau, 0.75)
     hoehe = k.math('SUBTRACT', k.math('MULTIPLY', frueh, -0.6 if h['poren'] else -0.2), k.math('MULTIPLY', delle, 1.5))
     if risse_z:
@@ -228,6 +269,8 @@ def holz(name, art='esche', stufe=1, stellen=(0.0,), mark=(0.004, 0.011), brand=
         kante_z = k.math('MULTIPLY', _kante(k, 0.0015), zug)
         farbe = k.mix(k.math('MULTIPLY', kante_z, 0.5), farbe, mal(grund, 1.12))
     k.setze(b.inputs['Base Color'], farbe); k.setze(b.inputs['Roughness'], rau)
+    if SCANS:   # Faser als Relief (offene Poren der Esche ≈ 0,2–0,3 mm, gemittelt auf 1 mm)
+        hoehe = k.math('ADD', hoehe, k.math('MULTIPLY', k.math('SUBTRACT', faser, 0.5), 0.6))
     k.relief(b, hoehe, 0.35, 0.0006)
     return m
 
@@ -239,13 +282,17 @@ def leder(name, stufe=1, farbe=None):
     c = farbe or ((0.075, 0.036, 0.018) if stufe == 1 else (0.15, 0.068, 0.030))
     tief = _tiefe(k, 0.003); kante = _kante(k)
     fleck = k.rauschen((25, 25, 25), 1.0, 3.0, 0.55)
-    narbe = _voronoi(k, (380, 380, 380))
+    narbe = _scan(k, 'leder_rau') if SCANS else _voronoi(k, (380, 380, 380))   # D598: Narbung aus `brown_leather`
     f = k.mix(k.math('MULTIPLY', k.bereich(fleck, 0.55, 0.75), 0.6 if stufe == 1 else 0.2), c, mal(c, 0.6))
     f = k.mix(k.math('MULTIPLY', kante, 0.75 if stufe == 1 else 0.3), f, tuple(min(1.0, v * 2.0) for v in c))
     f = k.mix(k.math('MULTIPLY', tief, 0.85), f, mal(c, 0.35))
     k.setze(b.inputs['Base Color'], f)
-    k.setze(b.inputs['Roughness'], k.mixf(k.math('MULTIPLY', kante, 0.8), 0.62 if stufe == 1 else 0.55, 0.36))
-    k.relief(b, k.math('MULTIPLY', k.bereich(narbe, 0.0, 0.5), 0.25), 0.25, 0.0004)
+    if SCANS:   # D598: Leder halbmatt 0,52 ± 0,05 nach dem Scan, abgegriffene Kanten 0,34; Narbung und Falten als Relief
+        k.setze(b.inputs['Roughness'], k.mixf(k.math('MULTIPLY', kante, 0.8), k.math('ADD', 0.52, k.math('MULTIPLY', _z(k, narbe), 0.05)), 0.34))
+        k.relief(b, k.math('ADD', k.math('MULTIPLY', narbe, 0.25), k.math('MULTIPLY', _scan(k, 'leder'), 0.3)), 0.25, 0.0004)
+    else:
+        k.setze(b.inputs['Roughness'], k.mixf(k.math('MULTIPLY', kante, 0.8), 0.62 if stufe == 1 else 0.55, 0.36))
+        k.relief(b, k.math('MULTIPLY', k.bereich(narbe, 0.0, 0.5), 0.25), 0.25, 0.0004)
     return m
 
 
@@ -336,6 +383,12 @@ def _maske(k, nt, r, g, b):
     return em
 
 
+def _mal_s(k, c, f):
+    """Farbe (Sockel) × Zahl (Sockel)."""
+    n = k.k('ShaderNodeVectorMath', operation='SCALE'); k.setze(n.inputs[0], c); k.setze(n.inputs['Scale'], f)
+    return n.outputs[0]
+
+
 def stahl_teil(name, zone=('y', 0.0006, 0.0075), rost=0.4, stempel=None, walz_x=None, lack=0.0, eingeschliffen=1.0, auge_x=None):
     """Altbestand mit neuem Anschliff. `zone`: ('sichel', x0, zm, hh, bauch) — D597 R1: Schliffband als Sichel entlang
     der Schneide (Schneide bei x0 − bauch·(1 − u²), u = (z − zm)/hh); ('y', a, b) — Schneide, wo die halbe Dicke unter
@@ -344,66 +397,75 @@ def stahl_teil(name, zone=('y', 0.0006, 0.0075), rost=0.4, stempel=None, walz_x=
     gealtert, Kreisschliff des Herstellers) mit Feuerschweissnaht zum Auge. `lack`: Reste des schwarzen Fabriklacks in
     Ecken (Fäustel). `auge_x`: Augenbereich ab hier (R11: Zunder über dem Auge dunkler, Wangenkuppen heller).
 
-    Regeln aus `docs/referenz/REFERENZ_WAFFEN.md` (D597): R1 Sichel 12,5 mm Mitte / 6 mm Ecken, Innenrand unruhig ±5 mm,
-    Feilzone bis 60 mm dahinter nur als Rauheit; R2 Band Eisen × 0,85–0,95, Rauheit 0,30–0,40 in Streifen, Abzug 0,22;
-    R4 Patina/Zunder ≤ lin 0,25, Rauheit fleckig (± 0,14 in 2–4 cm); R6 Narben als Sprenkel in Feldern, keine Löcher;
-    R7 orangebrauner Rost nur in den Tiefen (Augenecken, Keilfuge, Lackecken); R9 Kante als Rauheit −0,15, Albedo
-    höchstens +15 %; R11 Auge dunkler und rauer (× 0,8), Wangenkuppen × 1,15; R13 nichts unter 3,5 mm als Relief.
-    Maske R = Nähe zur Schneide (Sichel: 1 an der Kante, 0,5 am Innenrand des Bands, 0 am Ende der Feilzone)."""
+    Regeln aus `docs/referenz/REFERENZ_WAFFEN.md` (D597): R1 Sichel 12,5 mm Mitte / 6 mm Ecken, Innenrand unruhig,
+    Feilzone bis 60 mm dahinter nur als Rauheit; R4 Patina/Zunder ≤ lin 0,25, Rauheit fleckig; R6 Narben als Sprenkel in
+    Feldern, keine Löcher; R7 orangebrauner Rost nur in den Tiefen; R11 Auge dunkler und rauer, Wangenkuppen heller;
+    R13 nichts unter 2 Texel als Relief (Hammerfacetten sind seit D598 Geometrie im Hochnetz, kein Rauschen).
+
+    **D598 (Flo 06.12.2026: „zu matt und knetig“):** Felder und Feinstruktur aus Scans (`_scan`, `tools/waffenscans.py`)
+    statt Rauschen — Schollen und Flecken aus `metal_plate_02`, grosse Felder aus `rust_coarse_01`, Korn und Sprenkel aus
+    `Metal063`, Rauheitsflecken und Rostverteilung aus `rusty_metal_04`, Schleifriefen aus den Kratzern von
+    `blue_metal_plate`, entlang x gestreckt (quer zur Schneide, die entlang z läuft). **Glanz nach realen Werten**
+    (Quellen in `assets/HERKUNFT.md`): Schliffband 0,18–0,28 in Riefen, Abzug 0,15 (Schleifbild Körnung 120–400; TennoGen-
+    Leitfaden 0,2 für glänzendes Metall, D597); Patina 0,42 ± 0,08, Zunder halbmatt 0,50 ± 0,08 (Walzzunder satiniert, nicht
+    kreidig); Kanten −0,20, Wangenkuppen −0,12 (abgegriffen); Rost 0,88 matt. Ersetzt D597 R2 „Band 0,30–0,40“ (Flo
+    06.12.2026: blank 0,15–0,30). Maske R = Nähe zur Schneide (1 an der Kante, 0,5 am Innenrand des Bands)."""
     m, nt, b = _nt(name); k = N(nt)
     x, y, z = _xyz(k)
     tief = _tiefe(k); kante = _kante(k)
-    wolke = k.rauschen((6, 6, 4), 1.0, 3.0, 0.5); fleck = k.rauschen((30, 30, 18), 1.0, 3.0, 0.55)
-    gross = k.rauschen((55, 55, 55), 1.0, 1.0, 0.5)                                 # 1–2 cm Flecken (Maske G)
-    rflecken = k.rauschen((28, 28, 28), 1.0, 2.0, 0.5)                              # R4: Rauheitsflecken 2–4 cm
-    delle = k.bereich(_voronoi(k, (28, 28, 28), 'SMOOTH_F1'), 0.0, 0.55)
-    # Zunder: Schollen aus zwei Rauschfeldern (ohne runde Dellen — A-71 Käselöcher), an Kanten abgegriffen; Patina darunter
-    scholle = k.math('ADD', k.math('MULTIPLY', wolke, 0.55), k.math('MULTIPLY', fleck, 0.45))
-    zunder = k.math('MULTIPLY', k.math('SUBTRACT', 1.0, k.math('MULTIPLY', kante, 0.9)), k.bereich(scholle, 0.44, 0.56), clamp=True)
-    # Patina warm (R ≥ G ≥ B), ≤ lin 0,25 (R4); D597 R3: Kopf : Schliffband 0,40–0,60 → Patina etwas heller als D595
+    wolke = _scan(k, 'narben', versatz=(0.31, 0.17, 0.0))           # grosse weiche Felder 5–20 cm (rust_coarse_01)
+    fleck = _scan(k, 'schollen')                                     # Schollen und Flecken 1–5 cm (metal_plate_02)
+    gross = _scan(k, 'schollen', versatz=(0.47, 0.11, 0.23))        # Maske G (Bunthärten, Härtling): andere Stelle
+    rflecken = _scan(k, 'rost_rau', versatz=(0.2, 0.6, 0.1))         # Rauheitsflecken 1–4 cm (rusty_metal_04)
+    korn = _scan(k, 'zunder')                                        # Korn 1–3 mm (Metal063)
+    zrau = _scan(k, 'zunder_rau'); zh = _scan(k, 'zunder_hoehe')
+    rostfeld = _scan(k, 'rost', versatz=(0.05, 0.4, 0.7))           # Rotanteil (rusty_metal_04)
+    # Zunder: Schollen, an Kanten abgegriffen; Patina darunter
+    scholle = k.math('ADD', k.math('MULTIPLY', wolke, 0.45), k.math('MULTIPLY', fleck, 0.55))
+    zunder = k.math('MULTIPLY', k.math('SUBTRACT', 1.0, k.math('MULTIPLY', kante, 0.9)), k.bereich(scholle, 0.45, 0.55), clamp=True)
     patina = k.mix(k.bereich(fleck, 0.3, 0.7), (0.095, 0.086, 0.076), (0.064, 0.058, 0.051))
     farbe = k.mix(zunder, patina, ZUNDER)
-    rau = k.math('ADD', k.mixf(zunder, 0.52, 0.66), k.mixf(k.bereich(rflecken, 0.3, 0.7), -0.14, 0.14))
-    metall = k.mixf(zunder, 0.85, 0.35)
-    hoehe = k.math('ADD', k.math('MULTIPLY', delle, 0.4), k.math('MULTIPLY', zunder, 0.3))   # Hammerschläge flach
-    if auge_x is not None:   # R11: über dem Auge Zunder dunkler und rauer, auf den Wangenkuppen abgegriffen heller
+    farbe = _mal_s(k, farbe, k.math('ADD', 1.0, k.math('MULTIPLY', _z(k, korn), 0.09)))   # Korn ±9 % (R4: ≤ lin 0,25)
+    rau = k.math('ADD', k.mixf(zunder, 0.42, 0.50), k.math('ADD', k.math('MULTIPLY', _z(k, zrau), 0.055), k.math('MULTIPLY', _z(k, rflecken), 0.05)))
+    metall = k.mixf(zunder, 0.85, 0.40)
+    hoehe = k.math('ADD', k.math('MULTIPLY', zunder, 0.3), k.math('MULTIPLY', k.math('SUBTRACT', zh, 0.5), 0.35))
+    if auge_x is not None:   # R11: über dem Auge Zunder dunkler und rauer, auf den Wangenkuppen abgegriffen heller und glatter
         auge = k.bereich(x, auge_x - 0.025, auge_x + 0.005)
         wange = k.math('MULTIPLY', k.bereich(x, auge_x - 0.09, auge_x - 0.07), k.math('SUBTRACT', 1.0, k.bereich(x, auge_x - 0.035, auge_x - 0.015)))
         farbe = k.mix(k.math('MULTIPLY', auge, 0.2), farbe, (0.0, 0.0, 0.0))
         farbe = k.mix(k.math('MULTIPLY', wange, 0.15), farbe, (0.30, 0.29, 0.28))
-        rau = k.math('ADD', rau, k.math('SUBTRACT', k.math('MULTIPLY', auge, 0.08), k.math('MULTIPLY', wange, 0.06)))
+        rau = k.math('ADD', rau, k.math('SUBTRACT', k.math('MULTIPLY', auge, 0.06), k.math('MULTIPLY', wange, 0.12)))
     if walz_x is not None:   # Sägeblatt: glatter Walzstahl, Kreisschliff (Bögen um eine ferne Mitte, 3 mm), gealtert
         blatt = k.math('SUBTRACT', 1.0, k.bereich(x, walz_x - 0.004, walz_x + 0.004))
         dxm = k.math('SUBTRACT', x, 0.16); dzm = k.math('SUBTRACT', z, -0.25)
         rr = k.math('SQRT', k.math('ADD', k.math('MULTIPLY', dxm, dxm), k.math('MULTIPLY', dzm, dzm)))
         kreis = k.math('SUBTRACT', 1.0, k.math('ABSOLUTE', k.math('SUBTRACT', k.math('FRACT', k.math('DIVIDE', rr, 0.003)), 0.5)))
-        # R4: Walzhaut gealtert ≤ lin 0,25, R ≥ G ≥ B
         sage = k.mix(k.bereich(kreis, 0.4, 0.9), (0.105, 0.100, 0.095), (0.135, 0.130, 0.124))
-        farbe = k.mix(blatt, farbe, sage); rau = k.mixf(blatt, rau, k.mixf(k.bereich(rflecken, 0.3, 0.7), 0.38, 0.56)); metall = k.mixf(blatt, metall, 0.9)
+        farbe = k.mix(blatt, farbe, sage); rau = k.mixf(blatt, rau, k.mixf(k.bereich(rflecken, 0.3, 0.7), 0.28, 0.44)); metall = k.mixf(blatt, metall, 0.9)
         hoehe = k.mixf(blatt, hoehe, k.math('MULTIPLY', kreis, 0.05))
-        naht = k.math('SUBTRACT', 1.0, k.bereich(k.math('ABSOLUTE', k.math('SUBTRACT', k.math('ADD', x, k.math('MULTIPLY', k.math('SUBTRACT', wolke, 0.5), 0.004)), walz_x)), 0.0012, 0.0024))
-        farbe = k.mix(k.math('MULTIPLY', naht, 0.8), farbe, (0.025, 0.022, 0.020)); hoehe = k.math('SUBTRACT', hoehe, k.math('MULTIPLY', naht, 0.6))
+        naht = k.math('SUBTRACT', 1.0, k.bereich(k.math('ABSOLUTE', k.math('SUBTRACT', k.math('ADD', x, k.math('MULTIPLY', k.math('SUBTRACT', wolke, 0.5), 0.004)), walz_x)), 0.0007, 0.0014))
+        farbe = k.mix(k.math('MULTIPLY', naht, 0.85), farbe, (0.022, 0.020, 0.018)); hoehe = k.math('SUBTRACT', hoehe, k.math('MULTIPLY', naht, 0.8))
     if lack:   # Fabriklack schwarz, in Ecken und Vertiefungen gehalten
-        l = k.math('MULTIPLY', k.math('MAXIMUM', tief, k.bereich(wolke, 0.55, 0.62)), lack, clamp=True)
+        l = k.math('MULTIPLY', k.math('MAXIMUM', tief, k.bereich(wolke, 0.62, 0.70)), lack, clamp=True)
         l = k.math('MULTIPLY', l, k.math('SUBTRACT', 1.0, kante))
-        farbe = k.mix(l, farbe, (0.022, 0.022, 0.024)); rau = k.mixf(l, rau, 0.55); metall = k.mixf(l, metall, 0.0)
-    # R9: Kantenabrieb nur als Rauheit −0,15 und Albedo höchstens +15 % (hier +12 % Richtung Eisen × 0,3)
+        farbe = k.mix(l, farbe, (0.022, 0.022, 0.024)); rau = k.mixf(l, rau, 0.45); metall = k.mixf(l, metall, 0.0)
+    # R9 + D598: Kantenabrieb — Albedo +12 % Richtung Eisen × 0,3, Rauheit −0,20 (abgegriffen glänzt)
     abrieb = k.math('MULTIPLY', kante, 0.7)
     farbe = k.mix(k.math('MULTIPLY', abrieb, 0.12), farbe, mal(EISEN, 0.3))
-    rau = k.math('SUBTRACT', rau, k.math('MULTIPLY', abrieb, 0.15))
+    rau = k.math('SUBTRACT', rau, k.math('MULTIPLY', abrieb, 0.20))
     # Anschliff
+    zunge = _scan(k, 'schollen', versatz=(0.13, 0.71, 0.4))
     if zone[0] == 'sichel':   # R1: Abstand zur Schneide, Band 12,5 mm Mitte → 6 mm Ecken, Innenrand unruhig
         x0, zm, hh, bauch = zone[1:]
         u = k.math('MINIMUM', k.math('ABSOLUTE', k.math('DIVIDE', k.math('SUBTRACT', z, zm), hh)), 1.0)
         u2 = k.math('MULTIPLY', u, u)
         xe = k.math('SUBTRACT', x0, k.math('MULTIPLY', bauch, k.math('SUBTRACT', 1.0, u2)))
-        zunge = k.rauschen((120, 120, 120), 1.0, 2.0, 0.5)
         d = k.math('ADD', k.math('SUBTRACT', x, xe), k.math('MULTIPLY', k.math('SUBTRACT', zunge, 0.5), 0.010))
         w = k.math('ADD', 0.006, k.math('MULTIPLY', 0.0065, k.math('SUBTRACT', 1.0, u2)))
         innen = k.math('SUBTRACT', 1.0, k.math('MULTIPLY', 0.5, k.math('DIVIDE', d, w)))
         aussen = k.math('MAXIMUM', k.math('SUBTRACT', 0.5, k.math('DIVIDE', k.math('SUBTRACT', d, w), 0.12)), 0.0)
         naehe = k.math('MINIMUM', k.mixf(k.math('LESS_THAN', d, w), aussen, innen), 1.0, clamp=True)
-        blank = k.math('MULTIPLY', k.bereich(naehe, 0.45, 0.55), eingeschliffen, clamp=True)
+        blank = k.math('MULTIPLY', k.bereich(naehe, 0.47, 0.53), eingeschliffen, clamp=True)
         feil = k.math('MULTIPLY', k.bereich(naehe, 0.02, 0.40), k.math('SUBTRACT', 1.0, blank))
         abzug = k.bereich(naehe, 0.90, 0.94)
     else:
@@ -412,17 +474,17 @@ def stahl_teil(name, zone=('y', 0.0006, 0.0075), rost=0.4, stempel=None, walz_x=
         else:
             naehe = k.bereich(k.math('ABSOLUTE', x), zone[1], zone[2])
         rand = k.math('ADD', naehe, k.math('MULTIPLY', k.math('SUBTRACT', fleck, 0.5), 0.12))
-        blank = k.math('MULTIPLY', k.bereich(rand, 0.55, 0.66), eingeschliffen, clamp=True)
+        blank = k.math('MULTIPLY', k.bereich(rand, 0.57, 0.64), eingeschliffen, clamp=True)
         feil = k.math('MULTIPLY', k.bereich(rand, 0.30, 0.55), k.math('SUBTRACT', 1.0, blank))
         abzug = None
-    quer = k.rauschen((5, 160, 160), 1.0, 1.0, 0.5)                                 # Schleifspuren quer zur Schneide (≥ 2 Texel)
-    # R2: Eisen × 0,85–0,95, Rauheit 0,30–0,40 in Streifen; Feilzone nur rauer gekratzt, kaum heller (R1)
+    # Schleifriefen: Kratzer des Scans `blue_metal_plate`, entlang x × 4 gestreckt — quer zur Schneide, Abstand 1–3 mm
+    quer = _scan(k, 'kratzer', streck=(4.0, 1.0, 1.0), mischung=0.05)
     farbe = k.mix(blank, farbe, k.mix(k.bereich(quer, 0.3, 0.7), mal(EISEN, 0.85), mal(EISEN, 0.95)))
-    rau = k.mixf(blank, rau, k.mixf(k.bereich(quer, 0.25, 0.75), 0.40, 0.30)); metall = k.mixf(blank, metall, 1.0)
-    rau = k.math('SUBTRACT', rau, k.math('MULTIPLY', feil, 0.08))
+    rau = k.mixf(blank, rau, k.mixf(k.bereich(quer, 0.25, 0.75), 0.28, 0.18)); metall = k.mixf(blank, metall, 1.0)
+    rau = k.math('SUBTRACT', rau, k.math('MULTIPLY', feil, 0.07))
     if abzug is not None:
-        rau = k.mixf(abzug, rau, 0.22)
-    hoehe = k.mixf(blank, hoehe, k.math('MULTIPLY', quer, 0.08))
+        rau = k.mixf(abzug, rau, 0.15)
+    hoehe = k.mixf(blank, hoehe, k.math('MULTIPLY', quer, 0.12))
     if stempel is not None:   # alter Herstellerstempel: Oval mit drei Balken, eingeschlagen, halb ausgeschliffen
         u_ = k.math('DIVIDE', k.math('SUBTRACT', x, stempel[0]), 0.010); v_ = k.math('DIVIDE', k.math('SUBTRACT', z, stempel[1]), 0.0055)
         rr = k.math('SQRT', k.math('ADD', k.math('MULTIPLY', u_, u_), k.math('MULTIPLY', v_, v_)))
@@ -431,22 +493,23 @@ def stahl_teil(name, zone=('y', 0.0006, 0.0075), rost=0.4, stempel=None, walz_x=
                       k.math('SUBTRACT', 1.0, k.bereich(rr, 0.55, 0.65)))
         st = k.math('MULTIPLY', k.math('MAXIMUM', oval, bal), k.math('MULTIPLY', k.bereich(y, 0.0, 0.003), k.bereich(wolke, 0.3, 0.6)), clamp=True)
         farbe = k.mix(k.math('MULTIPLY', st, 0.8), farbe, mal(ZUNDER, 0.8)); hoehe = k.math('SUBTRACT', hoehe, k.math('MULTIPLY', st, 1.5))
-    # R6: Narbenfelder (weicher Rand über 1–4 cm), darin Sprenkel 1–2 mm, Grund dunkel (lin 0,02–0,04), Deckung 20–50 %,
-    # nur Farbe und Rauheit — kein Relief (R13); im Schliffband bleiben die tiefen als dunkle Punkte stehen (R7)
-    feld = k.math('MULTIPLY', k.bereich(fleck, 0.60, 0.80), rost * 1.6, clamp=True)
-    sprenkel = k.math('SUBTRACT', 1.0, k.bereich(_voronoi(k, (600, 600, 600)), 0.10, 0.32))
+    # R6: Narbenfelder (weicher Rand), darin Sprenkel aus dem Korn des Scans (dunkle Körner von Metal063, 1–3 mm),
+    # Grund dunkel (lin 0,02–0,04); nur Farbe und Rauheit, kein Relief (R13); im Schliffband bleiben die tiefen stehen (R7)
+    feld = k.math('MULTIPLY', k.bereich(fleck, 0.62, 0.82), rost * 1.6, clamp=True)
+    sprenkel = k.math('SUBTRACT', 1.0, k.bereich(korn, 0.30, 0.42))
     narbe = k.math('MULTIPLY', sprenkel, k.math('MULTIPLY', feld, k.math('SUBTRACT', 1.0, k.math('MULTIPLY', blank, 0.6))), clamp=True)
-    farbe = k.mix(k.math('MULTIPLY', narbe, 0.85), farbe, k.mix(k.bereich(fleck, 0.6, 0.9), (0.030, 0.024, 0.020), ROST_DUNKEL))
-    rau = k.mixf(k.math('MULTIPLY', narbe, 0.8), rau, 0.82)
-    # R7: orangebrauner Rost nur in den Tiefen (Augenecken, Keilfuge, Lackecken), nie auf Band und Kanten, metallic 0
+    farbe = k.mix(k.math('MULTIPLY', narbe, 0.85), farbe, k.mix(k.bereich(rostfeld, 0.4, 0.8), (0.030, 0.024, 0.020), ROST_DUNKEL))
+    rau = k.mixf(k.math('MULTIPLY', narbe, 0.8), rau, 0.75)
+    # R7: orangebrauner Rost nur in den Tiefen, dort fleckig nach dem Scan; nie auf Band und Kanten, metallic 0
     rmaske = k.math('MULTIPLY', k.math('MULTIPLY', k.bereich(tief, 0.45, 0.75), rost * 1.4), k.math('SUBTRACT', 1.0, k.math('MAXIMUM', abrieb, blank)), clamp=True)
-    farbe = k.mix(rmaske, farbe, k.mix(k.bereich(fleck, 0.3, 0.7), ROST_HELL, ROST_DUNKEL))
-    rau = k.mixf(rmaske, rau, 0.85)
+    rmaske = k.math('MULTIPLY', rmaske, k.math('ADD', 0.35, k.math('MULTIPLY', k.bereich(rostfeld, 0.40, 0.70), 0.9)), clamp=True)
+    farbe = k.mix(rmaske, farbe, k.mix(k.bereich(rostfeld, 0.4, 0.75), ROST_DUNKEL, ROST_HELL))
+    rau = k.mixf(rmaske, rau, 0.88)
     k.setze(b.inputs['Base Color'], farbe)
     k.setze(b.inputs['Metallic'], k.math('MULTIPLY', metall, k.math('SUBTRACT', 1.0, k.math('MAXIMUM', rmaske, k.math('MULTIPLY', narbe, 0.5)))))
-    k.setze(b.inputs['Roughness'], k.math('MAXIMUM', rau, 0.15))
+    k.setze(b.inputs['Roughness'], k.math('MINIMUM', k.math('MAXIMUM', rau, 0.14), 0.95))
     k.relief(b, hoehe, 0.3, 0.0008)
-    _maske(k, nt, naehe, k.math('ADD', 0.5, k.math('MULTIPLY', gross, 0.5)), k.math('MAXIMUM', rmaske, k.math('MULTIPLY', feld, 0.6)))
+    _maske(k, nt, naehe, k.math('ADD', 0.5, k.math('MULTIPLY', k.bereich(gross, 0.2, 0.8), 0.5)), k.math('MAXIMUM', rmaske, k.math('MULTIPLY', feld, 0.6)))
     return m
 
 

@@ -34,7 +34,7 @@ console.log(`${zielPfad}: ${(statSync(zielPfad).size / 1024).toFixed(0)} KB · $
 
 if (karten) {
   const px = Number(pxArg ?? 1024);
-  for (const [name, gute, groesse] of [['farbe', 85, px], ['normal', 90, px], ['orm', 85, px], ['maske', 85, Math.min(px, 512)]]) {
+  for (const [name, gute, groesse] of [['farbe', 85, px], ['normal', 90, px], ['orm', 85, px], ['maske', 85, Math.min(px, 1024)]]) {
     const aus = join('public/material', `waffenteile-axt-${name}.webp`);
     await sharp(join(karten, `teile-${name}.png`)).resize(groesse, groesse, { kernel: 'lanczos3' }).webp({ quality: gute }).toFile(aus);
     console.log(`${aus}: ${groesse} px, ${(statSync(aus).size / 1024).toFixed(0)} KB`);

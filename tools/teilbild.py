@@ -3,6 +3,11 @@
 #
 #   blender --background --factory-startup --python tools/teilbild.py -- <teile-roh.glb> <kartenordner> <bildordner> <modus> [spp]
 #
+# D598: `himmel` als weiteres Argument nimmt das Himmelsfoto des Spiels (`public/himmel/alps_field_1k.hdr`, Poly Haven
+# CC0, D265) als Welt statt des grauen Einheitshimmels — Metall spiegelt dann eine echte Umgebung (Flo 06.12.2026: am
+# grauen Himmel liest jedes Metall matt). Standard der Bilder seit D598; für ein Vorher-Bild bekommt dasselbe Skript die
+# Rohdatei und den Kartenordner des alten Stands (gleiche Kamera, gleiches Licht).
+#
 # Modi: `kombis` (alle Kopf × Stiel nebeneinander), `material` (Spaltkopf, Material × Härtung), `gestalt` (Wicklung,
 # Brand, Zeichen), `nah` (Axtkopf Stufe 1 und 3, Kamera wie die D595-Nahbilder `axtkopf-*`).
 # Setzt die Teile wie `src/kampf/teilwaffe.ts` zusammen (`baulage`: Kopf am Anker des Stiels, Säge bei tiefem Sitz) und
@@ -12,7 +17,10 @@ import numpy as np
 
 a = sys.argv[sys.argv.index('--') + 1:]
 glb, karten, ordner, modus = a[:4]
-spp = int(a[4]) if len(a) > 4 else 32
+zahlen = [x for x in a[4:] if x.isdigit()]
+spp = int(zahlen[0]) if zahlen else 32
+HIMMEL = 'himmel' in a[4:]
+HDR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'himmel', 'alps_field_1k.hdr')
 os.makedirs(ordner, exist_ok=True)
 DATEN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'content', 'waffenteile.json')))
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -50,14 +58,16 @@ def schicht(material, haertung):
     c = mische(c, tb, bunt * stahl * koerper * (1 - rost) * 0.6)
     band = glatt(0.50, 0.56, nah) * (1 - glatt(0.64, 0.72, nah))
     c = c * mische(np.ones(3, np.float32), anl, band * 0.6 * stahl)
-    tn = (1 - glatt(0.012, 0.030, np.abs(nah - 0.74 - (fleck - 0.5) * 0.05))) * naht * stahl
+    tn = (1 - glatt(0.006, 0.014, np.abs(nah - 0.74 - (fleck - 0.5) * 0.05))) * naht * stahl
     c = mische(c, np.array([0.022, 0.020, 0.019]), tn * 0.9)
     th = glatt(0.75, 0.78, nah + (fleck - 0.5) * 0.03) * hl * stahl
     fs = mische(np.array([0.045, 0.039, 0.034]), np.array([0.075, 0.066, 0.056]), glatt(0.3, 0.7, fleck))
     fs = mische(fs, np.array([0.16, 0.14, 0.115]), glatt(0.95, 1.0, nah) * 0.6)
     c = mische(c, fs, th)
     rau = ORM[..., 1].copy(); met = ORM[..., 2].copy()
-    rau = rau + (0.52 - rau) * tueb * 0.9; rau = rau + (0.30 - rau) * th
+    rau = rau + (np.clip(0.43 + (rau - 0.45) * 0.9, 0.32, 0.55) - rau) * tueb * 0.9   # wie TEILSTOFF_RAUHEIT (D598)
+    rau = rau + (np.clip(rau * 0.62, 0.22, 0.40) - rau) * bunt * stahl * koerper * (1 - rost)
+    rau = rau + (0.30 - rau) * th
     met = met + (0.35 - met) * tueb * 0.9; met = met * (1 - th)
     return c, rau, met
 
@@ -129,7 +139,13 @@ sc = bpy.context.scene
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = spp; sc.cycles.use_denoising = True
 sc.view_settings.view_transform = 'AgX'
 w = bpy.data.worlds.new('W'); sc.world = w; w.use_nodes = True
-w.node_tree.nodes['Background'].inputs[0].default_value = (0.42, 0.42, 0.42, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.8
+if HIMMEL:   # Himmelsfoto wie `?hdri=1` im Spiel (D265), Stärke 1
+    _env = w.node_tree.nodes.new('ShaderNodeTexEnvironment'); _env.image = bpy.data.images.load(HDR)
+    w.node_tree.links.new(_env.outputs['Color'], w.node_tree.nodes['Background'].inputs[0]); w.node_tree.nodes['Background'].inputs[1].default_value = 1.0
+else:
+    w.node_tree.nodes['Background'].inputs[0].default_value = (0.42, 0.42, 0.42, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.8
+vl = sc.view_layers[0]
+vl.use_pass_glossy_direct = vl.use_pass_glossy_indirect = vl.use_pass_glossy_color = vl.use_pass_normal = True
 sonne = bpy.data.objects.new('Sonne', bpy.data.lights.new('Sonne', 'SUN')); sc.collection.objects.link(sonne)
 sonne.data.energy = 3.0; sonne.rotation_euler = (math.radians(55), math.radians(-25), math.radians(20))
 bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0.25, -1.0), rotation=(math.radians(90), 0, 0))
@@ -144,8 +160,18 @@ def bild(datei, x, z, breite, hoehe, px=1000, z_kamera=None):
     cam.location = (x, -3.0, z) if z_kamera is None else (x, z, z_kamera); cam.data.ortho_scale = max(breite, hoehe)
     if breite >= hoehe: sc.render.resolution_x, sc.render.resolution_y = px, round(px * hoehe / breite)
     else: sc.render.resolution_x, sc.render.resolution_y = round(px * breite / hoehe), px
-    sc.render.filepath = os.path.join(ordner, datei)
-    bpy.ops.render.render(write_still=True)
+    pruef = datei.endswith('.png') and not datei.startswith('_')
+    if pruef:   # D598: Pässe (Glanz, Normale) für die Messung — Mehrschicht-EXR rendern, die PNG daraus speichern
+        st = sc.render.image_settings; alt = (st.media_type, st.file_format, st.color_depth)
+        st.media_type = 'MULTI_LAYER_IMAGE'; st.file_format = 'OPEN_EXR_MULTILAYER'; st.color_depth = '32'   # Blender 5: Mehrschicht über media_type
+        sc.render.filepath = os.path.join(ordner, '_' + datei[:-4] + '.exr')
+        bpy.ops.render.render(write_still=True)
+        st.media_type, st.file_format, st.color_depth = alt
+        sc.render.filepath = os.path.join(ordner, datei)
+        bpy.data.images['Render Result'].save_render(sc.render.filepath)
+    else:
+        sc.render.filepath = os.path.join(ordner, datei)
+        bpy.ops.render.render(write_still=True)
     print('TEILBILD', sc.render.filepath)
 
 def miss(datei, x, z, breite, hoehe, px):
@@ -172,6 +198,22 @@ def miss(datei, x, z, breite, hoehe, px):
     sc.view_settings.view_transform = 'Standard'; sc.cycles.samples = 1; sc.cycles.use_denoising = False; sc.cycles.filter_width = 0.01
     sonne.hide_render = True
     bild('_kenn.png', x, z, breite, hoehe, px)
+    # D598: Rauheit als Kennbild (Emission = G der Rauheits-/Metallkarte des Teilstoffs, linear)
+    rau_img = next((n.image for sl in alt_stoffe.values() for m_ in sl if m_ and m_.name.startswith('Teilstoff-')
+                    for n in m_.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and n.image.name.startswith('orm-')), None)
+    if rau_img is not None:
+        rk = bpy.data.materials.new('Rauheitsbild'); rk.use_nodes = True; nr = rk.node_tree
+        for n in list(nr.nodes):
+            if n.type != 'OUTPUT_MATERIAL': nr.nodes.remove(n)
+        tr = nr.nodes.new('ShaderNodeTexImage'); tr.image = rau_img; tr.interpolation = 'Closest'
+        sr = nr.nodes.new('ShaderNodeSeparateColor'); nr.links.new(tr.outputs['Color'], sr.inputs[0])
+        er = nr.nodes.new('ShaderNodeEmission'); nr.links.new(sr.outputs[1], er.inputs[0]); nr.links.new(er.outputs[0], nr.nodes['Material Output'].inputs[0])
+        for n in alt_stoffe:
+            for sl in bpy.data.objects[n].material_slots: sl.material = rk
+        st_ = sc.render.image_settings; alt_ = (st_.file_format, st_.color_depth)
+        st_.file_format = 'OPEN_EXR'; st_.color_depth = '32'
+        bild('_rau.exr', x, z, breite, hoehe, px)
+        st_.file_format, st_.color_depth = alt_
     sonne.hide_render = False; sc.cycles.filter_width = 1.5
     sc.view_settings.view_transform, sc.cycles.samples, sc.cycles.use_denoising = vt, sp_, dn
     w.node_tree.nodes['Background'].inputs[1].default_value = wf
@@ -192,8 +234,81 @@ def miss(datei, x, z, breite, hoehe, px):
     mb, mk, mh = med(band), med(kopf), med(holz)
     flaeche = stahl.sum()
     hell = float(((L > 0.8 * mb) & stahl).sum() / flaeche) if mb and flaeche else None
-    return dict(L_kopf=mk, L_band=mb, L_holz=mh, kopf_band=(mk / mb) if mk and mb else None, kopf_holz=(mk / mh) if mk and mh else None,
-                hell_anteil=hell, px_kopf=int(kopf.sum()), px_band=int(band.sum()), px_holz=int(holz.sum()))
+    erg = dict(L_kopf=mk, L_band=mb, L_holz=mh, kopf_band=(mk / mb) if mk and mb else None, kopf_holz=(mk / mh) if mk and mh else None,
+               hell_anteil=hell, px_kopf=int(kopf.sum()), px_band=int(band.sum()), px_holz=int(holz.sum()))
+    erg.update(miss_glanz(datei, waffe, stahl, kopf, band, holz))
+    return erg
+
+
+def _exr(datei):
+    """Mehrschicht-EXR → {Pass: Feld (h, b, Kanäle)} (OpenImageIO aus Blender), oben = Zeile 0 wie die PNG-Messung.
+    Blender 5 schreibt je Pass einen Teil (multipart): alle Teile lesen; Passnamen kurz wie in Python (`GlossDir`)."""
+    import OpenImageIO as oiio
+    kurz = {'Glossy Direct': 'GlossDir', 'Glossy Indirect': 'GlossInd', 'Glossy Color': 'GlossCol'}
+    i = oiio.ImageInput.open(datei); aus = {}; teil = 0
+    while i.seek_subimage(teil, 0):
+        spec = i.spec(); a = i.read_image(format='float')
+        for c, name in enumerate(spec.channelnames):
+            teile = name.split('.'); pas = '.'.join(teile[-2:-1]) or 'Combined'
+            aus.setdefault(kurz.get(pas, pas), []).append(a[..., c])
+        teil += 1
+    i.close()
+    return {k: np.stack(v, -1) for k, v in aus.items()}
+
+
+def _gauss(g, sigma):
+    h, b = g.shape
+    fy = np.fft.fftfreq(h)[:, None]; fx = np.fft.rfftfreq(b)[None, :]
+    return np.fft.irfft2(np.fft.rfft2(g) * np.exp(-2 * (np.pi * sigma) ** 2 * (fx ** 2 + fy ** 2)), s=g.shape)
+
+
+def miss_glanz(datei, waffe, stahl, kopf, band, holz):
+    """D598 — mehr als Helligkeit (Flo: „matt und knetig“):
+      * **Glanzlicht-Anteil**: Anteil der Stahlpixel, deren Glanzbeitrag (Cycles-Pässe GlossDir + GlossInd, × GlossCol) über
+        dem 1,5-Fachen des Stahl-Medians der Gesamthelligkeit liegt — so viel Fläche blitzt; dazu der mittlere Glanzanteil
+        (Glanz / gesamt) je Zone;
+      * **Rauheit im Bild**: Median, Streuung σ und Anteil < 0,30 der Rauheit, wie sie im Bild liegt (Kennbild `_rau.exr`);
+      * **Kantenschärfe**: Normalenknick je Pixel (Grad) aus dem Normal-Pass — p95 und Anteil Pixel > 8° auf der Waffe ohne
+        die Silhouette (2 px eingerückt); an der Silhouette die mittlere Gradientenstärke der Helligkeit (L/px)."""
+    erg = {}
+    pfad = os.path.join(ordner, '_' + datei[:-4] + '.exr')
+    if not os.path.exists(pfad): return erg
+    p = _exr(pfad)
+    lum = lambda c: 0.2126 * c[..., 0] + 0.7152 * c[..., 1] + 0.0722 * c[..., 2]
+    if all(k in p for k in ('GlossDir', 'GlossInd', 'GlossCol', 'Combined')):
+        glanz = lum((p['GlossDir'][..., :3] + p['GlossInd'][..., :3]) * p['GlossCol'][..., :3]); ges = lum(p['Combined'][..., :3])
+        ref = float(np.median(ges[stahl])) if stahl.any() else 1.0
+        erg['glanz_anteil_stahl'] = float((glanz[stahl] > 1.5 * ref).mean()) if stahl.any() else None
+        erg['glanz_anteil_kopf'] = float((glanz[kopf] > 1.5 * ref).mean()) if kopf.any() else None
+        for zn, m_ in (('kopf', kopf), ('band', band), ('holz', holz)):
+            erg[f'glanzquote_{zn}'] = float(np.median(glanz[m_] / np.maximum(ges[m_], 1e-4))) if m_.any() else None
+    if 'Normal' in p:
+        n = p['Normal'][..., :3]
+        innen = waffe.copy()
+        for _ in range(2):
+            innen = innen & np.roll(innen, 1, 0) & np.roll(innen, -1, 0) & np.roll(innen, 1, 1) & np.roll(innen, -1, 1)
+        knick = np.degrees(np.arccos(np.clip(np.minimum(np.einsum('hwc,hwc->hw', n, np.roll(n, 1, 1)), np.einsum('hwc,hwc->hw', n, np.roll(n, 1, 0))), -1, 1)))
+        innen = innen & np.roll(innen, 1, 1) & np.roll(innen, 1, 0)
+        if innen.any():
+            erg['knick_p95_grad'] = float(np.percentile(knick[innen], 95))
+            erg['knick_anteil_8grad'] = float((knick[innen] > 8).mean())
+            ks = innen & stahl
+            if ks.any():
+                erg['knick_p95_stahl'] = float(np.percentile(knick[ks], 95)); erg['knick_anteil_8grad_stahl'] = float((knick[ks] > 8).mean())
+        ges = lum(p['Combined'][..., :3]) if 'Combined' in p else None
+        if ges is not None:
+            g = np.hypot(ges - np.roll(ges, 1, 1), ges - np.roll(ges, 1, 0))
+            rand_ = waffe & ~(waffe & np.roll(waffe, 1, 0) & np.roll(waffe, -1, 0) & np.roll(waffe, 1, 1) & np.roll(waffe, -1, 1))
+            erg['silhouette_gradient'] = float(g[rand_].mean() / max(float(np.median(ges[waffe])), 1e-4)) if rand_.any() else None
+    rp = os.path.join(ordner, '_rau.exr')
+    if os.path.exists(rp):
+        r = _exr(rp)
+        rr = next(iter(r.values()))[..., 0]
+        for zn, m_ in (('stahl', stahl), ('kopf', kopf), ('band', band), ('holz', holz)):
+            if m_.any():
+                erg[f'rau_median_{zn}'] = float(np.median(rr[m_])); erg[f'rau_sigma_{zn}'] = float(rr[m_].std())
+                erg[f'rau_unter030_{zn}'] = float((rr[m_] < 0.30).mean())
+    return erg
 
 
 def weg(w_):
@@ -254,3 +369,27 @@ elif modus == 'nah':
         weg(w_)
     json.dump(messung, open(os.path.join(ordner, 'messung.json'), 'w'), indent=1)
     print('MESSUNG', json.dumps(messung))
+elif modus == 'karte':
+    # D598: Feinstruktur-Energie der Karte je Zone (ohne Render): Hochpass (Karte − Gauss σ 4 px ≈ 1,8 mm bei 2048²) als
+    # Effektivwert — Albedo in L* (CIELAB, 0–100), Normalkarte als Neigung in Grad; dazu Rauheit (Median, σ) je Zone.
+    # Zonen aus der Maske: Band (Stahl, R ≥ 0,5), Kopf (Stahl, R < 0,45), Holz (kein Stahl, Albedo R > G > B, Metall < 0,1).
+    R_ = FARBE.shape[0]
+    alb = FARBE_LIN @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    Lstern = np.where(alb > 0.008856, 116 * np.cbrt(alb) - 16, 903.3 * alb)
+    nk = lade('normal')[0][..., :3] * 2 - 1
+    neig = np.degrees(np.arctan2(np.hypot(nk[..., 0], nk[..., 1]), np.maximum(nk[..., 2], 1e-3)))
+    rau = ORM[..., 1]; met = ORM[..., 2]
+    st = MASKE[..., 1] >= 0.25
+    zonen = {'band': st & (MASKE[..., 0] >= 0.5), 'kopf': st & (MASKE[..., 0] < 0.45),
+             'holz': ~st & (FARBE_LIN[..., 0] > FARBE_LIN[..., 1]) & (FARBE_LIN[..., 1] > FARBE_LIN[..., 2]) & (met < 0.1) & (FARBE_LIN[..., 0] > 0.03)}
+    sig = 4 * R_ / 2048
+    hp_L = Lstern - _gauss(Lstern, sig); hp_n = nk - np.stack([_gauss(nk[..., c], sig) for c in range(3)], -1)
+    hp_nw = np.degrees(np.hypot(hp_n[..., 0], hp_n[..., 1]))
+    erg = {}
+    for zn, m_ in zonen.items():
+        if not m_.any(): continue
+        erg[zn] = dict(px=int(m_.sum()), hochpass_L=float(np.sqrt((hp_L[m_] ** 2).mean())), hochpass_normal_grad=float(np.sqrt((hp_nw[m_] ** 2).mean())),
+                       neigung_p95_grad=float(np.percentile(neig[m_], 95)), rau_median=float(np.median(rau[m_])), rau_sigma=float(rau[m_].std()),
+                       rau_p05=float(np.percentile(rau[m_], 5)), rau_p95=float(np.percentile(rau[m_], 95)))
+    json.dump(erg, open(os.path.join(ordner, 'karte.json'), 'w'), indent=1)
+    print('KARTE', json.dumps(erg))

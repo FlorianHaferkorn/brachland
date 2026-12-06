@@ -11,7 +11,7 @@
  *  - die Referenz Spaltkopf + Stiel trifft die Axt aus `waffen.glb`: Masse ±0,5 %, Spitze und Ende ±1 mm, `griff_links`
  *    gleich, die rechte Hand (Ursprung) im Stiel;
  *  - jede Gestalt-Variante aus den Daten hat ihren Knoten an jedem Teil; der Probe-Schalter `?axtbau=` liest sich richtig;
- *  - Dreiecke je Teil im Budget, Karten im Format (1024² bzw. Maske 512²).
+ *  - Dreiecke je Teil im Budget, Karten im Format (D598: 2048² bzw. Maske 1024²; D596 1024²/512²).
  */
 import { readFileSync } from 'node:fs';
 import type { Waffenbaukasten } from '../src/data/schema.js';
@@ -159,7 +159,7 @@ function webpMass(pfad: string): [number, number] {
   if (a === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
   return [0, 0];
 }
-for (const [karte, px] of [['farbe', 1024], ['normal', 1024], ['orm', 1024], ['maske', 512]] as const) {
+for (const [karte, px] of [['farbe', 2048], ['normal', 2048], ['orm', 2048], ['maske', 1024]] as const) {   // D598: 2048² (R13)
   const [b, h] = webpMass(`public/material/waffenteile-axt-${karte}.webp`);
   pruefe(`waffenteile-axt-${karte}.webp ${px}² (${b}×${h})`, b === px && h === px);
 }

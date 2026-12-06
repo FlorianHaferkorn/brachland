@@ -328,6 +328,12 @@ if (existsSync('public/material')) {
   if (gesamt > 12 * 1024) budget('Materialien', `${(gesamt / 1024).toFixed(1)} MB über Budget 12 MB`);
   if (!ohne.length)
     console.log(`  · [Materialien] ${dateien.length} Bilder mit Herkunft, zusammen ${(gesamt / 1024).toFixed(1)} MB`);
+  // D598: Atlas der Teil-Axt (eine Karte je Familie, A-74 (6)) 1024² → 2048², Maske 512² → 1024² (R13: 1,7 → 0,9 mm je
+  // Texel im Spiel; der Atlas trägt sechs Teile und die Gestalten, 58 % belegt — ≈ 0,4 Mpx je Teil). Gemessen 1.400 KB WebP
+  // (Farbe 332, Normal 624, Rauheit 372, Maske 72); Budget 1,6 MB je Familienatlas, hart (lädt nur mit `?axtbau=`).
+  const axt = dateien.filter(f => f.startsWith('waffenteile-axt-')).reduce((s, f) => s + statSync(join('public/material', f)).size, 0) / 1024;
+  if (axt > 1600) stop('Materialien', `Atlas waffenteile-axt ${axt.toFixed(0)} KB über Budget 1600 KB (D598)`);
+  else if (axt) console.log(`  · [Materialien] Atlas waffenteile-axt ${axt.toFixed(0)} KB (Budget 1600 KB, D598)`);
 }
 
 /**
@@ -415,7 +421,7 @@ if (existsSync('public/figuren/kampf')) {
     // D596: Teilebibliothek — ein Modell je Teil (A-72), vier Axtköpfe und zwei Stiele (876–1476 Dreiecke je Teil,
     // `tests/teilbau.test.ts` deckelt bei 2500) plus 42 Gestalt-Netze (Wicklung, Brand, Kerben, Zeichen). 162 KB gemessen;
     // Budget 220 KB, damit Klinge, Saufeder und Zeug nach demselben Muster dazukommen können, ohne das Tor zu heben,
-    // bevor man ihre Grösse kennt. Ein Atlas (`public/material/waffenteile-axt-*.webp`, ~400 KB) zählt im Materialbudget.
+    // bevor man ihre Grösse kennt. Ein Atlas (`public/material/waffenteile-axt-*.webp`, seit D598 ≈ 1,4 MB) zählt im Materialbudget.
     // Die Datei lädt nur mit `?axtbau=` (bis die Schmiede Teile wählen kann).
     if (f === 'waffenteile.glb') {
       if (kb > 220) stop('Waffenteile', `${f}: ${kb.toFixed(0)} KB über Budget 220 KB`);

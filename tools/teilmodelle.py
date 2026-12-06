@@ -133,6 +133,65 @@ KOEPFE = {
 }
 
 
+def _kopfringe(d, n_glatt, n_um):
+    """Querschnitte des Kopfs (D595/D596) in beliebiger Auflösung: Spielnetz (3, 10) und Hochnetz (12, 40, D598)."""
+    ringe, dys = [], []
+    for x, dy, oben, unten, e in _glatt(d['profil'], n_glatt):
+        zt = 0.0005 + oben; hh = (unten - oben) / 2; zm = zt + hh
+        bauch = min(1.0, max(0.0, (-x - d['bauch']) / 0.05))
+        w = min(1.0, max(0.0, (-x - 0.02) / 0.02)) if d.get('einseitig') else 0.0
+        ringe.append([(x - 0.005 * bauch * (1 - ((qz - zm) / hh) ** 2), qy + w * (0.0176 - dy), qz) for qy, qz in profil_ellipse(max(dy, 0.0002), hh, n_um, dy=zm, e=e)])
+        dys.append(dy)
+    return ringe, dys
+
+
+# D598: Hammerfacetten als Geometrie (Flo: „Formen weich geglättet“). Beim Überschmieden setzt die Schmiedin Schlag an
+# Schlag mit einer leicht balligen Bahn (Radius ≈ 120 mm): jede Delle ist fast eben, 0,20–0,35 mm tief, um 2–4° geneigt;
+# wo zwei Dellen aneinanderstossen, bleibt ein Grat. Fläche = tiefste aller Dellen (Minimum), nur nach innen, nur auf den
+# Wangen (|Normale y| > 0,6) und nicht im Schliff (halbe Dicke < 3,5 mm). Abstand der Schläge ≈ 11 mm (Bahn eines
+# 1-kg-Handhammers ≈ 30 mm, davon trifft beim Glätten etwa ein Drittel) — Überschlag nach Schmiedepraxis, benannt (D398).
+FACETTE = dict(abstand=0.011, tiefe=(0.00020, 0.00035), neigung=0.035, radius=0.12, staerke={'hammerkopf': 0.6})
+
+
+def hammerfacetten(bm, d, kid):
+    import random
+    rnd = random.Random(598 + sum(map(ord, kid)))
+    a = FACETTE['abstand']
+    zellen = {}
+    xs = [v.co.x for v in bm.verts]; zs = [v.co.z for v in bm.verts]
+    for seite in (-1, 1):
+        for i in range(int(min(xs) / a) - 2, int(max(xs) / a) + 3):
+            for j in range(int(min(zs) / a) - 2, int(max(zs) / a) + 3):
+                c = ((i + 0.5 + rnd.uniform(-0.4, 0.4)) * a, (j + 0.5 + rnd.uniform(-0.4, 0.4)) * a)
+                zellen.setdefault((seite, i, j), (c, rnd.uniform(*FACETTE['tiefe']), rnd.uniform(-1, 1) * FACETTE['neigung'], rnd.uniform(-1, 1) * FACETTE['neigung']))
+    stark = FACETTE['staerke'].get(kid, 1.0)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)   # ≈ 0,7 × 1,2 mm Raster: Grate scharf
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+    dick = _interp([(x, dy) for x, dy, *_ in d['profil']][::-1]) if d['profil'][0][0] > d['profil'][-1][0] else _interp([(x, dy) for x, dy, *_ in d['profil']])
+    n_verschoben = 0
+    for v in bm.verts:
+        ny = v.normal.y
+        if abs(ny) < 0.6: continue
+        w = min(1.0, (abs(ny) - 0.6) / 0.2) * min(1.0, max(0.0, (dick(v.co.x) - 0.0035) / 0.002)) * stark
+        if w <= 0: continue
+        seite = 1 if ny > 0 else -1
+        i0, j0 = int(math.floor(v.co.x / a)), int(math.floor(v.co.z / a))
+        tief = 0.0
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                z_ = zellen.get((seite, i0 + di, j0 + dj))
+                if not z_: continue
+                (cx, cz), t, gx, gz = z_
+                px, pz = v.co.x - cx, v.co.z - cz
+                h = -t + (px * px + pz * pz) / (2 * FACETTE['radius']) + gx * px + gz * pz
+                tief = min(tief, h)
+        if tief < 0:
+            v.co.y += seite * tief * w      # nach innen (gegen die Normale der Wange)
+            n_verschoben += 1
+    print(f'FACETTEN {kid}: {n_verschoben} Punkte verschoben')
+
+
 def kopf(kid, d):
     name = f'Teil_axt_kopf_{kid}'
     j = _teil(AXT['kopf'], kid)
@@ -146,16 +205,18 @@ def kopf(kid, d):
     h_auge, z_auge = d['auge']
     abzug = 0.034 * 0.022 * math.pi / 4 * h_auge * 7850
     ziel = d.get('ziel_fest') or (j['masse'] - keile + abzug)
-    ringe = []
-    pr = d['profil']
-    dmax = max(p[1] for p in pr)
-    for x, dy, oben, unten, e in _glatt(pr, 3):
-        zt = 0.0005 + oben; hh = (unten - oben) / 2; zm = zt + hh
-        bauch = min(1.0, max(0.0, (-x - d['bauch']) / 0.05))
-        w = min(1.0, max(0.0, (-x - 0.02) / 0.02)) if d.get('einseitig') else 0.0
-        ringe.append([(x - 0.005 * bauch * (1 - ((qz - zm) / hh) ** 2), qy + w * (0.0176 - dy), qz) for qy, qz in profil_ellipse(max(dy, 0.0002), hh, 10, dy=zm, e=e)])
+    ringe, _ = _kopfringe(d, 3, 10)
     scharf = (3 * d['anschliff'],) if d['anschliff'] else ()
-    netz(name, 'Kopf', 'Steel', loft(ringe, naht=(0, 10), scharf_ringe=scharf), ziel=ziel, uv=UV_KLINGE, stoff=('stahl_teil', d['stoff']))
+    spiel = loft(ringe, naht=(0, 10), scharf_ringe=scharf)
+    # D598: eigenes Hochnetz — feiner (12 Schritte je Stützstelle, 40 Punkte je Halbschnitt, dazu 2 Teilungen) und mit
+    # Hammerfacetten als Geometrie; in der Dicke wie das Spielnetz auf die Masse abgeglichen (`netz(ziel=…)` skaliert nur
+    # das Spielnetz). Die Masse rechnet weiter das Spielnetz.
+    s_ = ziel / (abs(spiel.calc_volume()) * DICHTE['Steel'] * 1000)
+    hringe, hdy = _kopfringe(d, 12, 40)
+    hoch = loft(hringe, naht=(0, 40), scharf_ringe=(12 * d['anschliff'],) if d['anschliff'] else ())
+    for v in hoch.verts: v.co.y *= s_
+    hammerfacetten(hoch, d, kid)
+    netz(name, 'Kopf', 'Steel', spiel, hoch=hoch, ziel=ziel, uv=UV_KLINGE, stoff=('stahl_teil', d['stoff']))
     zusatz(name, 'Auge (Abzug)', 'Steel', -abzug, z_auge)
     kg, sp = summe(name)
     o = bpy.data.objects[name]
@@ -489,7 +550,7 @@ for m in TEILMODELLE:
     if 'hoch' in j.keys(): del j['hoch']
     bm = bmesh.new(); bm.from_mesh(j.data)
     for e in bm.edges:
-        if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(50): e.smooth = False
+        if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(40): e.smooth = False   # D598: 50° → 40°, härtere Kanten
         if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(60): e.seam = True
     bm.to_mesh(j.data); bm.free()
     MODELLE.append(j)
@@ -531,6 +592,10 @@ print(f'UV: Oberfläche {flaeche:.4f} m², Karte zu {uvf * 100:.0f} % gefüllt, 
 def backe_teile(ordner):
     import numpy as np, time
     import waffenstoffe as ws
+    # D598: gescannte Oberflächen (`tools/waffenscans.py`) statt Rauschen — ohne die abgeleiteten Karten kein Back
+    ws.SCANS = os.environ.get('WAFFE_SCANS') or os.path.join(HIER, '..', '.cache', 'scans', 'abgeleitet')
+    if not os.path.exists(os.path.join(ws.SCANS, 'karten.json')):
+        raise SystemExit(f'Scans fehlen: {ws.SCANS} — zuerst python3 tools/waffenscans.py')
     # Hochnetze je Teil vereinen und fasen
     hoch = {}
     for m in TEILMODELLE:
@@ -540,7 +605,8 @@ def backe_teile(ordner):
         bpy.context.view_layer.objects.active = teile[0]
         bpy.ops.object.join()
         h = bpy.context.view_layer.objects.active; h.name = m + '_hoch'
-        md = h.modifiers.new('Fase', 'BEVEL'); md.width = 0.0006; md.segments = 2; md.limit_method = 'ANGLE'; md.angle_limit = math.radians(35)
+        # D598: schmale, ebene Fase 0,5 mm (ein Segment) statt der runden 0,6-mm-Kante aus zwei Segmenten (Flo: „knetig“)
+        md = h.modifiers.new('Fase', 'BEVEL'); md.width = 0.0005; md.segments = 1; md.limit_method = 'ANGLE'; md.angle_limit = math.radians(35)
         with bpy.context.temp_override(object=h, active_object=h):
             bpy.ops.object.modifier_apply(modifier=md.name)
         hoch[m] = h

@@ -116,7 +116,7 @@ import { Kampfplatz, type KampfFigur, type GegnerArt } from '../kampf/Kampfplatz
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429 } from '../kampf/waffenhand.js';
 import { kleideWaffen, toeneWaffenstahl, waffenmodellPfad } from '../kampf/waffenstoff.js';
-import { AXTBAU, TEILE_PFAD, baueTeilwaffe } from '../kampf/teilwaffe.js';
+import { AXTBAU, TEILE_PFAD, baueTeilwaffe, setzeWaffenUmgebung, setzeWaffenGlanz } from '../kampf/teilwaffe.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeWahlAn, begrenzeBewohner, bewohnerWahl, bewohnerDatei, stelleBewohnerLod } from '../spieler/held.js';
 import { veredleBewohner } from '../spieler/hautmaterial.js';
@@ -2714,6 +2714,41 @@ function HimmelLicht({ s }: { s: Stimmung }) {
 }
 
 /**
+ * D598: Spiegelung für die Teilwaffen (`?axtbau=`), wenn die Szene keine `scene.environment` hat (Vorgabe ohne
+ * `?echt=1`/`?umlicht=1`/`?hdri=1`). Dieselbe PMREM-Karte wie `HimmelLicht` (Himmel der Stimmung + Bodenscheibe), aber
+ * **nur an den Waffen** und dort nur als Glanz (`teilwaffe.ts` nimmt den diffusen Anteil weg) — Licht und Look der Szene
+ * (ADR-0018) bleiben unberührt. Ohne Umgebung spiegelt Metall in three.js nichts ausser der Sonne und liest matt (Flo
+ * 06.12.2026: „zu matt und knetig“). Stärke folgt `scene.environmentIntensity` unter `?umlicht=1` (Tageslicht im Bild).
+ */
+function WaffenUmgebung({ s }: { s: Stimmung }) {
+  const { gl } = useThree();
+  useEffect(() => {
+    const werte = {
+      zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
+      sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken,
+      atmosphaere: s.atmosphaere,
+    };
+    const himmel = baueHimmel(werte);
+    setzeHimmel(himmel, werte);
+    const boden = new THREE.Mesh(new THREE.CircleGeometry(400, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(HEMIBODEN_MESSLAUF ?? s.hemiBoden ?? HEMI_BODEN).multiplyScalar(0.6), fog: false }));
+    boden.position.y = -2;
+    const fang = new THREE.Scene();
+    fang.add(himmel, boden);
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const karte = pmrem.fromScene(fang, 0.02, 0.1, 2000).texture;
+    setzeWaffenUmgebung(karte, UMLICHT_STAERKE);
+    return () => {
+      setzeWaffenUmgebung(null);
+      karte.dispose(); pmrem.dispose();
+      himmel.geometry.dispose(); (himmel.material as THREE.Material).dispose();
+      boden.geometry.dispose(); (boden.material as THREE.Material).dispose();
+    };
+  }, [gl, s]);
+  return null;
+}
+
+/**
  * Weg B (D265, `?hdri=1`): Himmelsfoto als Umgebungslicht. PMREM gefiltert, als `scene.environment`
  * für jedes Standardmaterial; die Hemisphäre bleibt mit einem Viertel als Grundlicht für die
  * eigenen Shader, die keine Umgebungskarte lesen. Sonne und Schatten bleiben, wie sie sind.
@@ -3821,6 +3856,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       }
       gl.toneMappingExposure = misch(belichtung, tageslicht.belichtung, ort);
       if (HDRI_AN || UMLICHT_AN) scene.environmentIntensity = misch(umfeldlicht, tageslicht.umfeld, ort);
+      else if (AXTBAU) setzeWaffenGlanz(misch(UMLICHT_STAERKE, tageslicht.umfeld, ort));   // D598: Waffenspiegelung
       if (scene.fog instanceof THREE.Fog) {
         scene.fog.color.lerpColors(lichtbasis.nebel, tageslicht.dunst, ort);
         scene.fog.near = misch(s.nebelNah, tageslicht.nebelNah, ort);
@@ -3856,6 +3892,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       <hemisphereLight ref={halbkugel} args={[s.umgebung, bodenfarbe, fuelllicht]} />
       {HDRI_AN && <HdriLicht />}
       {UMLICHT_AN && <HimmelLicht s={s} />}
+      {!HDRI_AN && !UMLICHT_AN && AXTBAU && <WaffenUmgebung s={s} />}
       <directionalLight
         ref={sonne}
         position={s.sonnenstand as unknown as [number, number, number]}

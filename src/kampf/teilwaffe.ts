@@ -9,6 +9,14 @@
  * Feuerschweissnaht (Federstahl), Härtling an der Schneide (Vorschlag wie Feuerstein, A-73), Anlassfarbe hinter dem
  * Anschliff (Härtung). Die Signalfarbe des Befalls kommt nicht vor (A-72 (2)). Werte und Quellen: `content/waffenteile.json`
  * (`aussehen`, `anlass`), Farbtöne linear hier unten. Brand und Kerben sind dünne Netze über der Fläche mit eigener Farbe.
+ *
+ * **D598 — Glanz:** Atlas 2048² (Maske 1024²), Oberflächen aus Scans gebacken (`tools/waffenscans.py`), Rauheit nach
+ * realen Werten (Schliff 0,15–0,28, Zunder halbmatt, Rost matt). Metall glänzt in three.js nur, wenn es etwas spiegelt:
+ * ohne `scene.environment` (Vorgabe ohne `?echt=1`/`?umlicht=1`/`?hdri=1`) bekam der Stahl nur das Sonnenlicht als
+ * Glanzpunkt und las matt. `setzeWaffenUmgebung` gibt den Teilwaffen eine eigene Umgebungskarte aus dem Spielhimmel
+ * (`RegionsSzene` `WaffenUmgebung`, gleiche PMREM wie D285) — **nur als Spiegelung**: der Anteil diffusen Umgebungslichts
+ * wird im Shader weggenommen (`uNurGlanz`), die Halbkugel der Szene liefert das Grundlicht wie bisher; so ändert sich an der
+ * Lichtstimmung der Szene (ADR-0018, `RegionsSzene`) nichts, und die Waffe wird nicht heller als ihre Umgebung.
  */
 import * as THREE from 'three';
 import type { Waffenbaukasten } from '../data/schema.js';
@@ -27,6 +35,41 @@ export const AXTBAU: Teilwahl | null = typeof location === 'undefined' ? null : 
 if (AXTBAU?.fehler.length) console.warn('axtbau:', AXTBAU.fehler.join('; '));
 
 let karten: Record<keyof typeof KARTEN, THREE.Texture> | null = null;
+
+/** D598: Umgebung für die Spiegelung des Stahls (nur ohne `scene.environment`); alle Teilstoffe hören darauf. */
+const umgebung: { karte: THREE.Texture | null; staerke: number } = { karte: null, staerke: 1 };
+const teilstoffe = new Set<THREE.MeshStandardMaterial>();
+
+function kleideUmgebung(m: THREE.MeshStandardMaterial) {
+  const vorher = m.envMap !== null;
+  m.envMap = umgebung.karte;
+  m.envMapIntensity = umgebung.staerke;
+  (m.userData.teilstoff as { uNurGlanz: { value: number } }).uNurGlanz.value = umgebung.karte ? 1 : 0;
+  if (vorher !== (umgebung.karte !== null)) m.needsUpdate = true;
+}
+
+/**
+ * Setzt (oder nimmt mit `null`) die Umgebungskarte der Teilwaffen. `staerke` = Spiegelung relativ zur Himmelsstrahlung
+ * (1 = physikalisch; die Szene nimmt `UMLICHT_STAERKE` × Tageslicht wie `scene.environmentIntensity` unter `?umlicht=1`).
+ */
+export function setzeWaffenUmgebung(karte: THREE.Texture | null, staerke = 1): void {
+  const neu = umgebung.karte !== karte;
+  umgebung.karte = karte; umgebung.staerke = staerke;
+  for (const m of teilstoffe) {
+    if (neu) kleideUmgebung(m);
+    else m.envMapIntensity = staerke;
+  }
+}
+
+/** Stärke der Waffenspiegelung je Bild (Tageslicht) — ohne Neuaufbau des Shaders. */
+export function setzeWaffenGlanz(staerke: number): void {
+  if (umgebung.staerke === staerke) return;
+  umgebung.staerke = staerke;
+  for (const m of teilstoffe) m.envMapIntensity = staerke;
+}
+
+/** Für Tests und Messung: welche Karte und Stärke die Teilwaffen gerade spiegeln. */
+export function waffenUmgebung(): Readonly<{ karte: THREE.Texture | null; staerke: number }> { return umgebung; }
 function ladeKarten() {
   if (karten) return karten;
   const lader = new THREE.TextureLoader();
@@ -50,25 +93,42 @@ export function teilstoff(wahl: Pick<Teilwahl, 'material' | 'haertung'>): THREE.
     teilMaske: { value: k.maske },
     uUeberholt: { value: b.ueberholt }, uBunt: { value: b.bunt }, uNaht: { value: b.naht }, uHaertling: { value: b.haertling },
     uAnlass: { value: new THREE.Vector3(...b.anlass) },
+    uNurGlanz: { value: 0 },
   };
   m.userData.teilstoff = u;
-  m.customProgramCacheKey = () => 'teilstoff-d596';
+  m.customProgramCacheKey = () => 'teilstoff-d598';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D teilMaske; uniform float uUeberholt, uBunt, uNaht, uHaertling; uniform vec3 uAnlass;`)
+uniform sampler2D teilMaske; uniform float uUeberholt, uBunt, uNaht, uHaertling, uNurGlanz; uniform vec3 uAnlass;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 ${TEILSTOFF_FARBE}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, 0.52, tUeb * 0.9);
-roughnessFactor = mix(roughnessFactor, 0.30, tH);`)
+${TEILSTOFF_RAUHEIT}`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+iblIrradiance *= 1.0 - uNurGlanz;   // D598: eigene Waffenumgebung nur als Spiegelung, das Grundlicht gibt die Halbkugel`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
 metalnessFactor = mix(metalnessFactor, 0.35, tUeb * 0.9);
 metalnessFactor = mix(metalnessFactor, 0.0, tH);`);
   };
+  teilstoffe.add(m);
+  kleideUmgebung(m);
+  m.addEventListener('dispose', () => teilstoffe.delete(m));
   return m;
 }
+
+/**
+ * Rauheit der Schicht (GLSL, nach `roughnessmap_fragment`; `tools/teilbild.py` rechnet sie nach). D598: überholt
+ * (schwarz geschmiedet und geölt) halbmatt **mit der Streuung der Karte** statt flächig 0,52 — Öl auf Oxidhaut glänzt
+ * satiniert, 0,32–0,55; Bunthärten glatter (die Stücke werden vor dem Einsetzen blank geschliffen; Farbschicht ist eine
+ * dünne Oxidhaut auf poliertem Grund, 0,22–0,40); Härtling wachsig 0,30.
+ */
+export const TEILSTOFF_RAUHEIT = `
+roughnessFactor = mix(roughnessFactor, clamp(0.43 + (roughnessFactor - 0.45) * 0.9, 0.32, 0.55), tUeb * 0.9);
+roughnessFactor = mix(roughnessFactor, clamp(roughnessFactor * 0.62, 0.22, 0.40), uBunt * tStahl * tKoerper * (1.0 - tRost));
+roughnessFactor = mix(roughnessFactor, 0.30, tH);
+`;
 
 /**
  * Die Farbschicht (GLSL, nach `map_fragment`) — Werte linear; dieselbe Rechnung baut `tools/teilbild.py` für die
@@ -94,7 +154,7 @@ float tBand = smoothstep(0.50, 0.56, tNah) * (1.0 - smoothstep(0.64, 0.72, tNah)
 diffuseColor.rgb *= mix(vec3(1.0), uAnlass, tBand * 0.6 * tStahl);
 // Neue Stahlschneide auf altem Kopf (A-74 (3), Hauptmerkmal Stufe 3): Feuerschweisslinie ≈ 1 mm, unruhig, davor die
 // Schneide — Streifen ≈ 6 mm in der Mitte, 3 mm an den Ecken (Maske ≥ 0,76)
-float tNaht = (1.0 - smoothstep(0.012, 0.030, abs(tNah - 0.74 - (tFleck - 0.5) * 0.05))) * uNaht * tStahl;
+float tNaht = (1.0 - smoothstep(0.006, 0.014, abs(tNah - 0.74 - (tFleck - 0.5) * 0.05))) * uNaht * tStahl;   // D598: schärfer (Maske 1024²)
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.020, 0.019), tNaht * 0.9);
 // Härtling in der Schneide: wie Feuerstein dunkel graubraun, wachsig, wolkig (kein Linienmuster); an der dünnsten
 // Stelle durchscheinend heller (Vorschlag, A-73 (1))
