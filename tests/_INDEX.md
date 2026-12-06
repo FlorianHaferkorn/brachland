@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-05
+last-reviewed: 2026-12-06
 shelf-life-days: 90
 owns: *.test.ts
 ---
@@ -79,7 +79,8 @@ owns: *.test.ts
 | Datei | Was festgehalten wird |
 |---|---|
 | `heldmaterial.test.ts` | D343: Kleiderprobe vor dem Skinning, ursprüngliche Farb- und Normalenkarten, getrennter Hautshader und Materialrückfall. |
-| `bewohnerfigur.test.ts` | D577: Register ↔ Dateien unter `public/figuren/bewohner/`; je Figur 65 Knochen mit den Ruhedrehungen der leichten Gestalt (≤ 0,1°) und Wurzel/Becken ≤ 1 mm (sonst greifen `held-clips.glb` nicht), jedes Netz gehäutet, LOD0/LOD1 im Budget und gleich dem Register, Haar/Brauen/Wimpern als Alpha-Maske. D590: Kopfmaterial `Haut_Kopf`, Hornhaut/Tränenrand als BLEND, Haarkarten; die Ersetzungsstellen des Hautshaders (`src/spieler/hautmaterial.ts` `HAKEN`) existieren in three, Wrap-Licht normiert und monoton. |
+| `bewohnerfigur.test.ts` | D577: Register ↔ Dateien unter `public/figuren/bewohner/`; je Figur 65 Knochen mit den Ruhedrehungen der leichten Gestalt (≤ 0,1°) und Wurzel/Becken ≤ 1 mm (sonst greifen `held-clips.glb` nicht), jedes Netz gehäutet, LOD0/LOD1 im Budget und gleich dem Register, Haar/Brauen/Wimpern als Alpha-Maske. D590: Kopfmaterial `Haut_Kopf`, Hornhaut/Tränenrand als BLEND, Haarkarten; die Ersetzungsstellen des Hautshaders (`src/spieler/hautmaterial.ts` `HAKEN`) existieren in three, Wrap-Licht normiert und monoton. D594: Netz `Kleid` (simulierter Stoff) ≥ 2000 △, Kleidkarte 1024², Register `stoff_im_koerper` (Stoff im eigenen Glied in den Clips) < 0,5 %, Gesamtanteil und Körper-in-sich eingetragen. |
+| `stoffwerte.test.ts` | D594: Stoffwerte der Bewohnerkleidung (`tools/stoffwerte.json`) sind Daten mit Quelle und real: Flächengewicht (Gewebe 100–700, Leder 900–2500 g/m²), Dicke, Reibung zur Haut, Reihenfolge (Leinen < Loden, Leder am schwersten und steifsten, Gestrick am dehnbarsten); jeder getragene Stoff aus `bewohnerbau.py` `FIGUREN` steht drin; Mehrweite 5–35 mm. |
 | `lagerton.test.ts` | Vorbereitung ohne Klangquellen und synchrones Resume bei Eingabegeste; eine Kontextinstanz bei mehreren Gesten sowie Fallback nach verweigerter Vorbereitung. |
 | `bautenpack.test.ts` | Tatsächlicher Runtime-Decoder: Attribute, Weltmatrizen, Materialwerte/-gruppen, Namen und orientierte Dreiecke bleiben beim verlustfreien Meshopt-Roundtrip erhalten; Quellschutz und Größenstabilität bei Wiederkompression. Sichtfelder schließen jede GLB-Dreiecksecke ein. Schattenindex, Felder und Farbgeometrie ergeben eckengleiche Dreiecke, auch die Speichergröße wird geprüft. |
 | `echtzeit.test.ts` | 188 Prüfungen (Stand D355; D355: Richtungskampf aus), das Kampftor (D166–D170): Reichweite ±5 cm, Winkel, ein Treffer je Schwung, Rollenfenster in 5-ms-Schritten (≥ 200 ms, nach Reaktionszeit erreichbar), Ausdauer 5 Schläge/4 Rollen, Haltung bricht beim 2. Treffer, Zielwahl, KI aus 12 Anlaufrichtungen, Angriffsrecht: zwei Gegner nie zugleich im Schlag, im Wechsel, der Wartende ausser Reichweite (D167), Waffenklassen als Werkzeuge statt Stufen und Zielwahl/Zielwechsel (D168), der Keiler als erster echter Gegner (D169), Zucken, Pille statt Kreis und der Grathorn (D170), Moveset/Puffer/Kette/Vorschritt/Rückstoss/Trefferstopp und der Wolf mit Doppelbiss (D171), das Rudel umzingelt (D172, 130 Prüfungen), gleiches Ergebnis bei 10/30/144 B/s. Druckt die Messtabelle |
