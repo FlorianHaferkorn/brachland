@@ -16,7 +16,7 @@
  *
  * Probe-Schalter (bis die Schmiede Teile waehlen kann): `?axtbau=<kopf>,<stiel>[,<material>[,<härtung>]]`, dazu
  * `&gestalt=<…>` mit Wicklung (`leder|schnur|kabel`), Kerben (`kerben<n>`, 1–7), `hofzeichen`, `schmiedmarke`,
- * Brand (`ringe|baender|spirale`).
+ * Brand (`ringe|baender|spirale`), seit D599 Ziernägel (`messing|kupfer`) und `meisterstueck`.
  */
 import type { Waffenbaukasten } from '../data/schema.js';
 import { koerper, type Familie } from './baukasten.js';
@@ -31,6 +31,10 @@ export interface Gestaltwahl {
   hofzeichen: boolean;
   schmiedmarke: boolean;
   brand?: string;
+  /** D599: Ziernägel am Stiel (`messing|kupfer`). */
+  beschlag?: string;
+  /** D599: Meisterstück — nur Stoff (polierte Fasen, sauberer Schliff, Anlauffarben in Bändern), kein Knoten. */
+  meister: boolean;
 }
 
 export interface Teilwahl {
@@ -94,6 +98,7 @@ export function gestaltKnoten(w: Teilwahl): { schaft: string[]; kopf: string[] }
   const schaft: string[] = [], kopf: string[] = [];
   if (g.wicklung) schaft.push(`Gestalt_${f}_wicklung_${g.wicklung}_${w.schaft}`);
   if (g.brand) schaft.push(`Gestalt_${f}_brand_${g.brand}_${w.schaft}`);
+  if (g.beschlag) schaft.push(`Gestalt_${f}_beschlag_${g.beschlag}_${w.schaft}`);
   for (let i = 1; i <= g.kerben; i++) kopf.push(`Gestalt_${f}_kerbe${i}_${w.kopf}`);
   if (g.hofzeichen) kopf.push(`Gestalt_${f}_hofzeichen_${w.kopf}`);
   if (g.schmiedmarke) kopf.push(`Gestalt_${f}_schmiedmarke_${w.kopf}`);
@@ -119,7 +124,7 @@ export function liesTeilwahl(k: Waffenbaukasten, suche: string, familie: Familie
   };
   const neutralMaterial = k.material.find(m => m.guete === 1)!.id;
   const neutralHaertung = k.haertung.find(h => h.schneide === 1 && h.wucht === 1)!.id;
-  const gestalt: Gestaltwahl = { kerben: 0, hofzeichen: false, schmiedmarke: false };
+  const gestalt: Gestaltwahl = { kerben: 0, hofzeichen: false, schmiedmarke: false, meister: false };
   const varianten = (id: string) => k.gestalten.find(g => g.id === id)?.varianten?.map(v => v.id) ?? [];
   for (const t of (p.get('gestalt') ?? '').split(',').map(s => s.trim()).filter(Boolean)) {
     const kerben = /^kerben?(\d*)$/.exec(t);
@@ -128,6 +133,8 @@ export function liesTeilwahl(k: Waffenbaukasten, suche: string, familie: Familie
     else if (t === 'schmiedmarke') gestalt.schmiedmarke = true;
     else if (varianten('wicklung').includes(t)) gestalt.wicklung = t;
     else if (varianten('brennen').includes(t)) gestalt.brand = t;
+    else if (varianten('beschlag').includes(t)) gestalt.beschlag = t;
+    else if (t === 'meisterstueck' && k.gestalten.some(g => g.id === 'meisterstueck')) gestalt.meister = true;
     else fehler.push(`Gestalt '${t}' gibt es nicht`);
   }
   return {

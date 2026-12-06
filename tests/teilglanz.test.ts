@@ -97,7 +97,15 @@ pruefe('Feinstruktur Albedo im Kopf (Hochpass L*) ≥ 1,0', hpL4 >= 1.0, hpL4.to
 pruefe('Feinstruktur Normalkarte im Kopf (Hochpass) ≥ 1,5°', hpN4 >= 1.5, `${hpN4.toFixed(2)}°`);
 pruefe('kein Mikrorauschen: Hochpass r 1 ≤ 85 % von r 2 (weisses Rauschen 97 %, D596 72 %)', hpL1 <= 0.85 * hpL4, `${hpL1.toFixed(2)} / ${hpL4.toFixed(2)}`);
 
+// D599: ORM-Rot trägt die Kante (gebacken, `KanteMaske`) — am Stahl nur an Kanten hoch, sonst nahe 0
+{
+  const kanten: number[] = [];
+  for (let i = 0; i < N * N; i++) if (maske.data[i * 3 + 1] / 255 >= 0.25) kanten.push(orm.data[i * 3] / 255);
+  const s = kanten.sort((x, y) => x - y), p = (q: number) => s[Math.floor(s.length * q)];
+  pruefe('Kantenkarte (ORM-Rot): Stahl im Median < 0,25, p99 > 0,4', p(0.5) < 0.25 && p(0.99) > 0.4, `Median ${p(0.5).toFixed(2)}, p99 ${p(0.99).toFixed(2)}`);
+}
 const quelle = readFileSync('src/kampf/teilwaffe.ts', 'utf8');
+pruefe('Shader: Kante aus ORM-Rot, Meisterstück, Federstahl und Härtling getrennt (D599)', quelle.includes('texture2D(roughnessMap, vRoughnessMapUv).r') && quelle.includes('uMeister') && quelle.includes('tFeder') && quelle.includes('tMuschel'));
 pruefe('Shader: Rauheitsschicht D598', quelle.includes('TEILSTOFF_RAUHEIT') && quelle.includes('clamp(0.43 + (roughnessFactor - 0.45) * 0.9, 0.32, 0.55)'));
 pruefe('Shader: Waffenumgebung nur als Spiegelung', quelle.includes('iblIrradiance *= 1.0 - uNurGlanz'));
 pruefe('Szene setzt die Waffenumgebung ohne scene.environment', readFileSync('src/scenes/RegionsSzene.tsx', 'utf8').includes('<WaffenUmgebung s={s} />'));

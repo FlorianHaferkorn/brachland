@@ -102,7 +102,7 @@
   "rolle": "D596: Teilebibliothek — ein Modell je Waffenteil (vier Axtköpfe, zwei Stiele) und die Gestalten (Wicklung, Brand, Kerben, Hofzeichen, Schmiedmarke), zur Laufzeit zusammengesetzt (src/kampf/teilwaffe.ts)",
   "autor": "eigene Arbeit (BRACHLAND)",
   "lizenz": "CC0",
-  "quelle": "aus Grundformen gebaut mit tools/teilmodelle.py (Hilfen aus tools/waffenmodelle.py, Stoffe aus tools/waffenstoffe.py), gepackt mit tools/teilmodelle_pack.mjs; keine fremde Vorlage. Masse und Schwerpunkt je Teil gegen content/waffenteile.json; Dichten wie D595 (Stahl 7,85, Hickory 0,81, Esche 0,69 g/cm³ — Wood Handbook FPL-GTR-282, gemeinfrei, nur Zahlen); Kabelfarben braun/schwarz/grau nach DIN EN 60446 (nur die Farbfolge)"
+  "quelle": "aus Grundformen gebaut mit tools/teilmodelle.py (Hilfen aus tools/waffenmodelle.py, Stoffe aus tools/waffenstoffe.py), gepackt mit tools/teilmodelle_pack.mjs; keine fremde Vorlage. Masse und Schwerpunkt je Teil gegen content/waffenteile.json; Dichten wie D595 (Stahl 7,85, Hickory 0,81, Esche 0,69 g/cm³ — Wood Handbook FPL-GTR-282, gemeinfrei, nur Zahlen); Kabelfarben braun/schwarz/grau nach DIN EN 60446 (nur die Farbfolge) D599: Bartaxt mit langem, geschwungenem Bart (Schneide 18 cm), Hammerfacetten 0,5–0,8 mm, neue Gestalt beschlag (Ziernägel Messing/Kupfer, Knoten Gestalt_axt_beschlag_*); Messing F0 (0,910 0,778 0,423) und Kupfer F0 (0,955 0,638 0,538) nach physicallybased.info, gealtert × 0,7."
  },
  {
   "datei": "held/m-waldlaeufer.glb, held/m-bauer.glb, held/w-waldlaeufer.glb, held/w-bauer.glb",

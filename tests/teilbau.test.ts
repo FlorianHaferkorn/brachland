@@ -129,6 +129,12 @@ pruefe('?axtbau liest Kopf, Stiel, Material, Härtung', !!w && w.kopf === 'barta
 pruefe('?gestalt liest Wicklung, Kerben, Zeichen, Brand', !!w && w.gestalt.wicklung === 'kabel' && w.gestalt.kerben === 3 && w.gestalt.hofzeichen && !w.gestalt.schmiedmarke && w.gestalt.brand === 'spirale');
 const gk = w ? gestaltKnoten(w) : { schaft: [], kopf: [] };
 pruefe('Gestaltknoten des Schalters gibt es alle', [...gk.schaft, ...gk.kopf].every(n => knoten.has(n)) && gk.kopf.length === 4 && gk.schaft.length === 2, JSON.stringify(gk));
+// D599: Ziernägel (Gestalt `beschlag`) und Meisterstück (nur Stoff, kein Knoten)
+const wm = liesTeilwahl(K, '?axtbau=bartaxt,lang,federstahl,hart&gestalt=messing,meisterstueck,leder');
+pruefe('?gestalt liest Ziernägel und Meisterstück', !!wm && wm.gestalt.beschlag === 'messing' && wm.gestalt.meister && wm.gestalt.wicklung === 'leder' && wm.fehler.length === 0, JSON.stringify(wm?.gestalt));
+const gm = wm ? gestaltKnoten(wm) : { schaft: [], kopf: [] };
+pruefe('Ziernägel als Knoten am Schaft, Meisterstück ohne Knoten', gm.schaft.includes('Gestalt_axt_beschlag_messing_lang') && gm.kopf.length === 0 && gm.schaft.every(n => knoten.has(n)), JSON.stringify(gm));
+pruefe('ohne meisterstueck kein Meisterstück', !!w && !w.gestalt.meister);
 const r = liesTeilwahl(K, '?axtbau=');
 pruefe('?axtbau= leer → Referenz, Altstahl, zäh', !!r && r.kopf === 'spaltkopf' && r.schaft === 'mittel' && r.material === 'altstahl' && r.haertung === 'zaeh');
 const f = liesTeilwahl(K, '?axtbau=keule,mittel,gold&gestalt=glitzer');

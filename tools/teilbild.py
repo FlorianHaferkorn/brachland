@@ -42,50 +42,74 @@ def glatt(e0, e1, x):
 def mische(a_, b_, t):
     return a_ + (b_ - a_) * t[..., None] if np.ndim(t) else a_ + (b_ - a_) * t
 
-def schicht(material, haertung):
+def schicht(material, haertung, meister=False):
+    """Wie `TEILSTOFF_FARBE`/`TEILSTOFF_RAUHEIT` in `src/kampf/teilwaffe.ts` (D599), Zeile für Zeile."""
     m = next(x for x in DATEN['material'] if x['id'] == material).get('aussehen', {})
     h = next(x for x in DATEN['haertung'] if x['id'] == haertung).get('anlass')
     ueb, bunt, naht, hl = (m.get(k, 0) for k in ('ueberholt', 'bunt', 'naht', 'haertling'))
+    mst = 1.0 if meister else 0.0
     anl = np.array(h['ton'] if h else [1, 1, 1], dtype=np.float32)
     r, g, bb = MASKE[..., 0], MASKE[..., 1], MASKE[..., 2]
     stahl = (g >= 0.25).astype(np.float32); fleck = np.clip((g - 0.5) * 2, 0, 1)
     nah = r * stahl; rost = bb * stahl
-    koerper = 1 - glatt(0.45, 0.55, nah); tueb = ueb * stahl * koerper
+    koerper = 1 - glatt(0.45, 0.55, nah); tueb = max(ueb, mst) * stahl * koerper
+    kante = ORM[..., 0] * stahl
     c = FARBE_LIN.copy()
-    schwarz = mische(np.array([0.046, 0.044, 0.041]), np.array([0.060, 0.057, 0.053]), glatt(0.75, 0.95, fleck))
-    c = mische(c, schwarz, tueb * 0.92)
+    struktur = np.clip((c @ np.array([0.2126, 0.7152, 0.0722], np.float32)) / 0.08, 0.5, 1.6)
+    schwarz = mische(np.array([0.034, 0.032, 0.030]), np.array([0.048, 0.045, 0.042]), glatt(0.75, 0.95, fleck) * (1 - mst))
+    schwarz = schwarz * ((0.75 + 0.25 * struktur) * (1 - mst) + (0.9 + 0.1 * struktur) * mst)[..., None]
+    c = c + (schwarz - c) * tueb[..., None]
+    gk = glatt(0.25, 0.7, kante) * tueb * (0.55 + 0.45 * mst)
+    c = mische(c, mische(np.array([0.31, 0.30, 0.29]), np.array([0.477, 0.462, 0.445]), mst), gk)
     tb = mische(mische(np.array([0.30, 0.22, 0.09]), np.array([0.15, 0.065, 0.13]), glatt(0.30, 0.50, fleck)), np.array([0.060, 0.045, 0.065]), glatt(0.55, 0.80, fleck))
     c = mische(c, tb, bunt * stahl * koerper * (1 - rost) * 0.6)
     band = glatt(0.50, 0.56, nah) * (1 - glatt(0.64, 0.72, nah))
-    c = c * mische(np.ones(3, np.float32), anl, band * 0.6 * stahl)
+    c = c * mische(np.ones(3, np.float32), anl, band * 0.6 * stahl * (1 - naht))
+    lauf = np.clip((0.74 - nah) / 0.22 + (fleck - 0.5) * 0.12 * (1 - mst), 0, 1)
+    an = mische(mische(np.array([1.22, 1.02, 0.56]), np.array([1.02, 0.68, 0.42]), glatt(0.15, 0.45, lauf)), np.array([0.82, 0.44, 0.74]), glatt(0.50, 0.85, lauf))
+    an = an + (anl - an) * 0.25
+    zone = glatt(0.50, 0.54, nah) * (1 - glatt(0.725, 0.735, nah)) * naht * stahl
+    c = c * (1 + (an - 1) * (zone * (0.8 + 0.15 * mst))[..., None])
+    sauber = np.array([0.477, 0.462, 0.445]) * (1 + (an - 1) * (zone * 0.95)[..., None])
+    c = c + (sauber - c) * ((1 - koerper) * stahl * mst * 0.7)[..., None]
     tn = (1 - glatt(0.006, 0.014, np.abs(nah - 0.74 - (fleck - 0.5) * 0.05))) * naht * stahl
     c = mische(c, np.array([0.022, 0.020, 0.019]), tn * 0.9)
     th = glatt(0.75, 0.78, nah + (fleck - 0.5) * 0.03) * hl * stahl
-    fs = mische(np.array([0.045, 0.039, 0.034]), np.array([0.075, 0.066, 0.056]), glatt(0.3, 0.7, fleck))
-    fs = mische(fs, np.array([0.16, 0.14, 0.115]), glatt(0.95, 1.0, nah) * 0.6)
+    mu = 0.5 + 0.5 * np.sin((nah + (fleck - 0.5) * 0.06) * 60.0)
+    fs = np.array([0.030, 0.026, 0.023]) + (np.array([0.105, 0.092, 0.078]) - np.array([0.030, 0.026, 0.023])) * (glatt(0.35, 0.9, mu) * (0.6 + 0.4 * fleck))[..., None]
+    fs = mische(fs, np.array([0.18, 0.155, 0.125]), glatt(0.95, 1.0, nah) * 0.7)
     c = mische(c, fs, th)
+    fe = glatt(0.75, 0.78, nah) * naht * (1 - hl) * stahl
+    c = mische(c, np.array([0.488, 0.472, 0.455]), fe * 0.85)
     rau = ORM[..., 1].copy(); met = ORM[..., 2].copy()
     rau = rau + (np.clip(0.43 + (rau - 0.45) * 0.9, 0.32, 0.55) - rau) * tueb * 0.9   # wie TEILSTOFF_RAUHEIT (D598)
     rau = rau + (np.clip(rau * 0.62, 0.22, 0.40) - rau) * bunt * stahl * koerper * (1 - rost)
-    rau = rau + (0.30 - rau) * th
-    met = met + (0.35 - met) * tueb * 0.9; met = met * (1 - th)
+    rau = rau + (np.clip(0.50 + (rau - 0.43) * 0.8, 0.40, 0.62) - rau) * tueb * (1 - mst)
+    rau = rau + (0.24 - rau) * gk * (1 - mst)
+    rau = rau + (np.clip(0.50 + (rau - 0.43) * 0.5, 0.42, 0.58) - rau) * tueb * mst
+    rau = rau + (0.12 - rau) * gk * mst
+    rau = rau + (0.15 - rau) * (1 - koerper) * stahl * mst
+    rau = rau + (0.17 - rau) * fe
+    rau = rau + (0.20 - rau) * th
+    met = met + (0.35 - met) * tueb * 0.9; met = met + (1 - met) * gk; met = met * (1 - th)
     return c, rau, met
 
 STOFFE = {}
-def teilstoff(material, haertung):
-    key = (material, haertung)
+def teilstoff(material, haertung, meister=False):
+    key = (material, haertung, meister)
     if key in STOFFE: return STOFFE[key]
-    c, rau, met = schicht(material, haertung)
+    c, rau, met = schicht(material, haertung, meister)
     b, h = GR
     def bild(name, rgb):
         i = bpy.data.images.new(name, b, h, float_buffer=True)
         i.colorspace_settings.name = 'Linear Rec.709' if 'farbe' in name else 'Non-Color'
         px = np.ones((h, b, 4), np.float32); px[..., :3] = rgb
         i.pixels.foreach_set(px.ravel()); return i
-    bf = bild(f'farbe-{material}-{haertung}', c)
-    bo = bild(f'orm-{material}-{haertung}', np.stack([np.ones_like(rau), rau, met], -1))
+    sx = '-meister' if meister else ''
+    bf = bild(f'farbe-{material}-{haertung}{sx}', c)
+    bo = bild(f'orm-{material}-{haertung}{sx}', np.stack([np.ones_like(rau), rau, met], -1))
     bn = bpy.data.images.load(os.path.join(karten, 'teile-normal.png')); bn.colorspace_settings.name = 'Non-Color'
-    m = bpy.data.materials.new(f'Teilstoff-{material}-{haertung}'); m.use_nodes = True
+    m = bpy.data.materials.new(f'Teilstoff-{material}-{haertung}{sx}'); m.use_nodes = True
     nt = m.node_tree; p = nt.nodes['Principled BSDF']
     tf, to, tn = (nt.nodes.new('ShaderNodeTexImage') for _ in range(3))
     tf.image, to.image, tn.image = bf, bo, bn
@@ -100,7 +124,8 @@ def abziehstoff(name):
     m = bpy.data.materials.get(name + '-bild')
     if m: return m
     m = bpy.data.materials.new(name + '-bild'); m.use_nodes = True; p = m.node_tree.nodes['Principled BSDF']
-    farbe, rau, met = ((0.02, 0.019, 0.018), 0.9, 0.0) if name == 'Kohle' else ((0.33, 0.32, 0.31), 0.42, 1.0)
+    farbe, rau, met = {'Kohle': ((0.02, 0.019, 0.018), 0.9, 0.0), 'Messing': ((0.64, 0.54, 0.29), 0.32, 1.0),
+                       'Kupfer': ((0.62, 0.40, 0.32), 0.36, 1.0)}.get(name, ((0.33, 0.32, 0.31), 0.42, 1.0))   # wie ABZIEHBILD (teilwaffe.ts)
     p.inputs['Base Color'].default_value = (*farbe, 1); p.inputs['Roughness'].default_value = rau; p.inputs['Metallic'].default_value = met
     return m
 
@@ -115,23 +140,23 @@ def kopie(name, eltern, z=0.0, saege=None):
             if p.co.z + v.location.z < saege: p.co.z = saege - v.location.z
     return o
 
-def baue(kopf, schaft, material='altstahl', haertung='zaeh', wicklung=None, brand=None, kerben=0, hofzeichen=False, schmiedmarke=False):
+def baue(kopf, schaft, material='altstahl', haertung='zaeh', wicklung=None, brand=None, kerben=0, hofzeichen=False, schmiedmarke=False, beschlag=None, meister=False):
     wurzel = bpy.data.objects.new(f'Bau-{kopf}-{schaft}', None); bpy.context.scene.collection.objects.link(wurzel)
     k, s = VORLAGE[f'Teil_axt_kopf_{kopf}'], VORLAGE[f'Teil_axt_schaft_{schaft}']
     kopfY = s['anker_kopf_m'] + k['sitz_m']
     saege = kopfY + 0.0012 if k['sitz_m'] > 0 else None
     teile = [kopie(s.name, wurzel, saege=saege), kopie(k.name, wurzel, kopfY)]
-    for n in ([f'Gestalt_axt_wicklung_{wicklung}_{schaft}'] if wicklung else []) + ([f'Gestalt_axt_brand_{brand}_{schaft}'] if brand else []):
+    for n in ([f'Gestalt_axt_wicklung_{wicklung}_{schaft}'] if wicklung else []) + ([f'Gestalt_axt_brand_{brand}_{schaft}'] if brand else []) + ([f'Gestalt_axt_beschlag_{beschlag}_{schaft}'] if beschlag else []):
         teile.append(kopie(n, wurzel))
     kz = [f'Gestalt_axt_kerbe{i}_{kopf}' for i in range(1, kerben + 1)]
     if hofzeichen: kz.append(f'Gestalt_axt_hofzeichen_{kopf}')
     if schmiedmarke: kz.append(f'Gestalt_axt_schmiedmarke_{kopf}')
     teile += [kopie(n, wurzel, kopfY) for n in kz]
-    stoff = teilstoff(material, haertung)
+    stoff = teilstoff(material, haertung, meister)
     for o in teile:
         for i, sl in enumerate(o.material_slots):
             n = sl.material.name if sl.material else ''
-            o.material_slots[i].material = abziehstoff(n.split('.')[0]) if n.startswith(('Kohle', 'Kerbe')) else stoff
+            o.material_slots[i].material = abziehstoff(n.split('.')[0]) if n.startswith(('Kohle', 'Kerbe', 'Messing', 'Kupfer')) else stoff
     return wurzel, kopfY + min(k['oben_m'], 0.0), s['ende_m']
 
 # ---- Szene wie nahbild.py (D595) ----
@@ -369,6 +394,42 @@ elif modus == 'nah':
         weg(w_)
     json.dump(messung, open(os.path.join(ordner, 'messung.json'), 'w'), indent=1)
     print('MESSUNG', json.dumps(messung))
+elif modus == 'spektakel':
+    # D599: (1) Varianten-Übersicht stehend — vom Fundstück bis zum Meisterstück; (2) dieselben Bauten klein, im Massstab
+    # 10 m Abstand (Kamera 50° senkrecht, 1080 px hoch: 116 px je Meter) — liest die Silhouette?; (3) Nahbilder
+    # Meisterstück, Härtling, Federstahl, Bartaxt; (4) Schneide ganz nah (6 × 4 cm): Federstahl gegen Härtling.
+    neu = any(n.startswith('Gestalt_axt_beschlag_') for n in VORLAGE)   # Vorher-Stand (D598) ohne Ziernägel
+    reihe = [dict(kopf='spaltkopf', schaft='mittel'),
+             dict(kopf='spaltkopf', schaft='mittel', material='federstahl', haertung='hart'),
+             dict(kopf='spaltkopf', schaft='mittel', material='haertlingsschneide', haertung='hart', wicklung='leder'),
+             dict(kopf='bartaxt', schaft='lang', material='federstahl', haertung='hart', meister=True, beschlag='messing', wicklung='leder', kerben=3, schmiedmarke=True),
+             dict(kopf='bartaxt', schaft='mittel', wicklung='kabel', brand='spirale'),
+             dict(kopf='breitbeil', schaft='lang', material='einsatzgehaertet', beschlag='kupfer', wicklung='schnur'),
+             dict(kopf='hammerkopf', schaft='mittel', material='federstahl', haertung='federnd', brand='ringe')]
+    abst = 0.40; ausmass = []
+    for i, g in enumerate(reihe):
+        if not neu: g = {k: v for k, v in g.items() if k not in ('beschlag', 'meister')}
+        w_, spitze, ende = baue(**g)
+        w_.rotation_euler = STEHEND; w_.location = (i * abst, 0, 0)
+        ausmass.append((spitze, ende))
+    lo = min(-e for s, e in ausmass); hi = max(-s for s, e in ausmass)
+    mx = (len(reihe) - 1) * abst / 2 + 0.1; mz = (lo + hi) / 2; br = len(reihe) * abst + 0.2; ho = hi - lo + 0.08
+    bild('uebersicht.png', mx, mz, br, ho, 2800)
+    sc.cycles.samples = 16
+    bild('distanz10m.png', mx, mz, br, ho, round(116 * br))   # 116 px je Meter = 10 m Abstand bei 50° und 1080 px
+    sc.cycles.samples = spp
+    for o in [o for o in bpy.data.objects if o.name.startswith('Bau-')]: weg(o)
+    for name, g in (('meister', dict(material='federstahl', haertung='hart', **({'meister': True} if neu else {}))),
+                    ('haertling', dict(material='haertlingsschneide', haertung='hart')),
+                    ('federstahl', dict(material='federstahl', haertung='hart'))):
+        w_, *_ = baue('spaltkopf', 'mittel', **g); w_.rotation_euler = LIEGEND
+        bild(f'nah-{name}.png', -0.29, 0.07, 0.30, 0.20, 1000)
+        bild(f'schneide-{name}.png', -0.30, 0.142, 0.06, 0.04, 800)   # Sichelmitte: Modell z 0,05, Schneide oben im Bild (x −0,156)
+        weg(w_)
+    w_, *_ = baue('bartaxt', 'lang', 'federstahl', 'hart', kerben=3, schmiedmarke=True, **({'meister': True, 'beschlag': 'messing'} if neu else {}))
+    w_.rotation_euler = LIEGEND
+    bild('nah-bartaxt.png', -0.46, 0.07, 0.34, 0.24, 1000)
+    weg(w_)
 elif modus == 'karte':
     # D598: Feinstruktur-Energie der Karte je Zone (ohne Render): Hochpass (Karte − Gauss σ 4 px ≈ 1,8 mm bei 2048²) als
     # Effektivwert — Albedo in L* (CIELAB, 0–100), Normalkarte als Neigung in Grad; dazu Rauheit (Median, σ) je Zone.

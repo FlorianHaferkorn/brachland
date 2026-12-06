@@ -106,13 +106,17 @@ KOEPFE = {
         stoff=dict(zone=('sichel', -0.156, 0.0495, 0.0488, 0.005), rost=0.45, stempel=(-0.052, 0.040), auge_x=-0.030)),
     # Bartaxt: dünnes Blatt aus einer Kreissägescheibe an ein neu geschmiedetes Auge feuergeschweisst (Naht bei x = −0,034);
     # Auge kurz (4,8 cm), schmaler Hals, Bart als hohle Kurve nach unten, Bart oben 3 cm über das Auge gezogen (Δ Spitze).
+    # D599 (Flo: „spektakulärer“): Bart lang und geschwungen wie die Bartäxte Mittel- und Nordeuropas (Schneide 18 statt
+    # 13,9 cm, Bartspitze 10 cm unter dem Auge, tiefe Kehle hinter dem Bart) — die Silhouette liest auf 10 m als Haken. Das
+    # Sägeblatt gibt die Fläche her (Scheibe Ø 60–80 cm). Masse wie in den Daten (Dicke abgeglichen); den Schwerpunkt hält
+    # das dünner ausgezogene Blatt in der Toleranz (Ausgabe `KOPF bartaxt`).
     'bartaxt': dict(
         profil=[(0.024, 0.0105, 0.0060, 0.0400, 5.0), (0.021, 0.0120, 0.0035, 0.0425, 5.0), (0.012, 0.0132, 0.0020, 0.0440, 4.0),
                 (0.0, 0.0138, 0.0010, 0.0445, 3.5), (-0.017, 0.0132, 0.0010, 0.0442, 3.0), (-0.026, 0.0090, 0.0018, 0.0435, 2.6),
-                (-0.040, 0.0064, -0.0005, 0.0465, 2.3), (-0.065, 0.0052, -0.0090, 0.0580, 2.2), (-0.095, 0.0042, -0.0190, 0.0780, 2.2),
-                (-0.125, 0.0030, -0.0272, 0.0970, 2.1), (-0.150, 0.0009, -0.0305, 0.1080, 2.1), (-0.156, 0.00025, -0.0300, 0.1060, 2.1)],
+                (-0.040, 0.0060, -0.0005, 0.0455, 2.3), (-0.065, 0.0044, -0.0090, 0.0500, 2.2), (-0.095, 0.0034, -0.0190, 0.0680, 2.2),
+                (-0.125, 0.0024, -0.0272, 0.1050, 2.1), (-0.150, 0.0008, -0.0305, 0.1500, 2.1), (-0.156, 0.00025, -0.0300, 0.1470, 2.1)],
         anschliff=9, auge=(0.0435, 0.0225), bauch=0.10, keil=(0.0145, 0.0075),
-        stoff=dict(zone=('sichel', -0.156, 0.0385, 0.068, 0.005), rost=0.35, walz_x=-0.034, auge_x=-0.026)),
+        stoff=dict(zone=('sichel', -0.156, 0.0598, 0.090, 0.005), rost=0.35, walz_x=-0.034, auge_x=-0.026)),
     # Hammerkopf: Fäustel aus dem Baumarktbestand, Bahnen neu überschmiedet; flach (3,6 cm in Stielrichtung), sitzt 2 cm
     # tiefer am Stiel (kürzeres Auge, Stiel bündig abgesägt) — so liegt die Spitze 2 cm näher an der Hand (Δ Spitze −0,02).
     'hammerkopf': dict(
@@ -150,7 +154,10 @@ def _kopfringe(d, n_glatt, n_um):
 # wo zwei Dellen aneinanderstossen, bleibt ein Grat. Fläche = tiefste aller Dellen (Minimum), nur nach innen, nur auf den
 # Wangen (|Normale y| > 0,6) und nicht im Schliff (halbe Dicke < 3,5 mm). Abstand der Schläge ≈ 11 mm (Bahn eines
 # 1-kg-Handhammers ≈ 30 mm, davon trifft beim Glätten etwa ein Drittel) — Überschlag nach Schmiedepraxis, benannt (D398).
-FACETTE = dict(abstand=0.011, tiefe=(0.00020, 0.00035), neigung=0.035, radius=0.12, staerke={'hammerkopf': 0.6})
+# D599 (Flo: Facetten „unsichtbar“, A-75 (4)): 0,5–0,8 mm tief, flacher gewölbt (Radius 350 mm) und stärker geneigt
+# (± 3,4°) — die Dellen werden fast ebene Flächen, an den Graten knickt die Normale um 3–7°: im Licht eine Lichtkante je
+# Schlag. Reale Hammerdellen an handgeschmiedeten Köpfen 0,2–1 mm (Überschlag nach Fotos, benannt).
+FACETTE = dict(abstand=0.012, tiefe=(0.00050, 0.00080), neigung=0.060, radius=0.35, staerke={'hammerkopf': 0.6})
 
 
 def hammerfacetten(bm, d, kid):
@@ -162,7 +169,8 @@ def hammerfacetten(bm, d, kid):
     for seite in (-1, 1):
         for i in range(int(min(xs) / a) - 2, int(max(xs) / a) + 3):
             for j in range(int(min(zs) / a) - 2, int(max(zs) / a) + 3):
-                c = ((i + 0.5 + rnd.uniform(-0.4, 0.4)) * a, (j + 0.5 + rnd.uniform(-0.4, 0.4)) * a)
+                # D599: Reihen um eine halbe Zelle versetzt (Schlag neben Schlag, nicht im Raster — sonst lesen die Grate als Streifen)
+                c = ((i + 0.5 * (j % 2) + 0.5 + rnd.uniform(-0.4, 0.4)) * a, (j + 0.5 + rnd.uniform(-0.4, 0.4)) * a)
                 zellen.setdefault((seite, i, j), (c, rnd.uniform(*FACETTE['tiefe']), rnd.uniform(-1, 1) * FACETTE['neigung'], rnd.uniform(-1, 1) * FACETTE['neigung']))
     stark = FACETTE['staerke'].get(kid, 1.0)
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)   # ≈ 0,7 × 1,2 mm Raster: Grate scharf
@@ -251,8 +259,8 @@ def stiel(sid):
         f = ABGLEICH['Axt']['stiel_r']
         schn = [(z, profil_ellipse(rx * f, ry * f, 7, dx=dx, e=2.3)) for z, rx, ry, dx in _glatt(zs, 2)]
         o = netz(name, 'Stiel', 'Hickory', stab(schn, fase=0.002),
-                 stoff=holz(art='hickory', stufe=1, stellen=GRIFFE['axt'], mark=(0.006, 0.019), risse_z=(o_z + 0.08, o_z + 0.19),
-                            aufkleber=(0.20, 0.27), stempel=0.53, hell=12))   # R10: Stiel hell gegen den Kopf (Hickory-Splint ist hell)
+                 stoff=holz(art='hickory_geoelt', stufe=1, stellen=GRIFFE['axt'], mark=(0.006, 0.019), risse_z=(o_z + 0.08, o_z + 0.19),
+                            aufkleber=(0.20, 0.27), stempel=0.53))   # D599: geölt, dunkler und gesättigter statt `hell=12` (blassrosa)
         # Draht unter dem Kopf wie D595 (Reparatur gegen Fehlschläge)
         z0, z1 = o_z + 0.100, o_z + 0.140
         rx, ry = 0.0218 * f, 0.0146 * f
@@ -276,7 +284,7 @@ def stiel(sid):
         schelle = 0.009 * 0.0006 * math.pi * (rk(z_k) + rky(z_k) + 0.004) * 7900 + 0.010 * 0.008 * 0.007 * 0.45 * 7900
         f = math.sqrt((j['masse'] - led - schelle) / m1)
         o = netz(name, 'Stiel', 'Esche', stab(facetten(f), fase=0.002, scharf=tuple(range(12))),
-                 stoff=holz(art='esche', stufe=3, stellen=GRIFFE['axt'], mark=(0.004, 0.016), zug=1.0, hell=10))
+                 stoff=holz(art='esche_geoelt', stufe=3, stellen=GRIFFE['axt'], mark=(0.004, 0.016), zug=1.0))   # D599: geölt statt `hell=10`
         rx_ = lambda z: rk(z) * f; ry_ = lambda z: rky(z) * f
         schn = [(z, profil_ellipse(rx_(z) + 0.0018, ry_(z) + 0.0018, 8, e=2.0)) for z in (kragen[0], kragen[0] + 0.01, kragen[1] - 0.01, kragen[1])]
         netz(name, 'Kragen', 'Leder', stab(schn, fase=0.0008), masse=(led, *kragen), stoff=leder(stufe=3), uv=UV_WICKLUNG)
@@ -408,6 +416,32 @@ def brand(sid):
         _abziehbild(f'Gestalt_axt_brand_{var}_{sid}', streifen, 'Kohle', dict(familie='axt', art='gestalt', gestalt='brennen', variante=var, fuer=sid))
 
 
+def beschlag(sid):
+    """D599: Ziernägel am Stiel, je Seite eine Reihe von sechs zwischen den Händen (z 0,08…0,38), Kopf Ø 7 mm, 1,6 mm hoch
+    — Messing (aus alten Wasserhahn-Armaturen gegossen und gestaucht) oder Kupfer (aus Kupferrohr der Heizungen
+    geschnitten und angestaucht). Rein optisch (Gestalt), Masse ≈ 6 × 2 × 1,5 g, nicht gezählt wie die Wicklung (A-66 (3))."""
+    obj = STIELOBJ[sid]; bvh = _bvh(obj); kern = STIELKERN[sid]
+    for var, farbe in (('messing', 'Messing'), ('kupfer', 'Kupfer')):
+        bm = bmesh.new()
+        for seite in (1, -1):
+            for i in range(6):
+                z = 0.08 + 0.06 * i
+                p = _auf_stiel(bvh, kern, z, seite * math.pi / 2, 0.0)
+                if p is None: continue
+                kugel = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=0.0035)
+                vs = kugel['verts']
+                for v in vs:
+                    v.co.y = max(v.co.y * seite, -0.0002) * 0.46 * seite   # flache Kuppe 1,6 mm, Rest im Holz
+                    v.co += p
+        me = bpy.data.meshes.new(f'Gestalt_axt_beschlag_{var}_{sid}'); bm.to_mesh(me); bm.free()
+        for pl in me.polygons: pl.use_smooth = True
+        mat = bpy.data.materials.get(farbe) or bpy.data.materials.new(farbe)
+        me.materials.append(mat)
+        o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o)
+        EXTRAS[me.name] = dict(familie='axt', art='gestalt', gestalt='beschlag', variante=var, fuer=sid, masse_kg=0.018)
+        ABZIEHBILDER.append(me.name)
+
+
 def _auf_wange(bvh, x, z, hoehe=0.0002):
     start = Vector((x, 0.08, z))
     hit, n, i, dist = bvh.ray_cast(start, Vector((0, -1, 0)), 0.2)
@@ -483,6 +517,8 @@ for kid in [t['id'] for t in AXT['kopf']]:
     zeichen(kid)
 for sid in [t['id'] for t in AXT['schaft']]:
     brand(sid)
+for sid in [t['id'] for t in AXT['schaft']]:
+    beschlag(sid)
 
 # ---------------------------------------------------------------- prüfen
 schlecht = []
@@ -625,12 +661,12 @@ def backe_teile(ordner):
             j.data.materials[i] = stoffe[platz.name]
     R = AUFLOESUNG
     bilder = {}
-    for art in ('farbe', 'rau', 'metall', 'normal', 'maske'):
+    for art in ('farbe', 'rau', 'metall', 'normal', 'maske', 'kante'):
         img = bpy.data.images.new('teile-' + art, R, R, alpha=True, float_buffer=True)
         img.colorspace_settings.name = 'Non-Color'
         img.pixels.foreach_set(np.zeros(R * R * 4, dtype=np.float32))
         bilder[art] = img
-    for art in ('farbe', 'rau', 'metall', 'normal', 'maske'):
+    for art in ('farbe', 'rau', 'metall', 'normal', 'maske', 'kante'):
         for m in stoffe.values():
             nt = m.node_tree; b = nt.nodes['Principled BSDF']; aus = nt.nodes['Material Output']
             tex = nt.nodes.get('Backbild') or nt.nodes.new('ShaderNodeTexImage'); tex.name = 'Backbild'
@@ -639,8 +675,8 @@ def backe_teile(ordner):
                 nt.links.new(b.outputs[0], aus.inputs['Surface']); continue
             em = nt.nodes.get('Backlicht') or nt.nodes.new('ShaderNodeEmission'); em.name = 'Backlicht'
             for l in list(em.inputs['Color'].links): nt.links.remove(l)
-            if art == 'maske':
-                mk = nt.nodes.get('Maske')
+            if art in ('maske', 'kante'):
+                mk = nt.nodes.get('Maske' if art == 'maske' else 'KanteMaske')
                 if mk and mk.inputs['Color'].is_linked:
                     nt.links.new(mk.inputs['Color'].links[0].from_socket, em.inputs['Color'])
                 else:
@@ -689,7 +725,9 @@ def backe_teile(ordner):
     schreibe('teile-farbe', np.where(lin <= 0.0031308, 12.92 * lin, 1.055 * np.power(np.clip(lin, 0, None), 1 / 2.4) - 0.055))
     schreibe('teile-normal', rand(roh['normal'][..., :3], roh['normal'][..., 3] > 0.5))
     rau = rand(roh['rau'][..., :1], roh['rau'][..., 3] > 0.5)[..., 0]; met = rand(roh['metall'][..., :1], roh['metall'][..., 3] > 0.5)[..., 0]
-    schreibe('teile-orm', np.stack([np.ones((R, R)), rau, met], axis=-1))
+    # D599: Rot = Kante (Stahl, `KanteMaske`) statt 1 — three.js liest Rot nur als aoMap, die der Teilstoff nicht setzt
+    kan = rand(roh['kante'][..., :1], roh['kante'][..., 3] > 0.5)[..., 0]
+    schreibe('teile-orm', np.stack([kan, rau, met], axis=-1))
     schreibe('teile-maske', rand(roh['maske'][..., :3], roh['maske'][..., 3] > 0.5))
     print('KARTEN geschrieben', ordner)
     for h in hoch.values(): bpy.data.objects.remove(h, do_unlink=True)

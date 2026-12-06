@@ -134,7 +134,7 @@
           },
           "anker": "Bartaxt, Kopf 0,6–0,9 kg — Überschlag aus Dichte × Volumen, nicht belegt",
           "text": "Dünnes Blatt mit langem Bart. Leicht am Stiel, lang an der Schneide.",
-          "herkunft": "Ein neu geschmiedetes Auge aus Altstahl und ein Blatt aus der Kreissägescheibe eines Sägewerks, im Feuer verschweisst — die Naht bleibt sichtbar, der Kreisschliff des Herstellers auch."
+          "herkunft": "Neu geschmiedetes Auge aus Altstahl, das Blatt aus der Kreissägescheibe eines Sägewerks im Feuer angeschweisst; der Bart lang und geschwungen ausgeschnitten, Naht und Kreisschliff bleiben sichtbar."
         },
         {
           "id": "hammerkopf",
@@ -333,11 +333,11 @@
       },
       "text": "Schneide aus Blattfeder angeschweisst. Besseren Stahl macht hier keiner mehr.",
       "aussehen": {
-        "ueberholt": 0.7,
+        "ueberholt": 1,
         "bunt": 0,
         "naht": 1,
         "haertling": 0,
-        "quelle": "Neue Stahlschneide aus einer Blattfeder auf den alten Kopf feuergeschweisst (Eisen-Stahl-Verbund, A-74 (3)): die Schweisslinie ≈ 1 mm dunkel vor der Schneide; Körper schwarz geschmiedet und geölt (D597 R5) — Schmiedepraxis, Überschlag"
+        "quelle": "Neue Stahlschneide aus einer Blattfeder auf den alten Kopf feuergeschweisst (A-74 (3)): Schweisslinie ≈ 1 mm, dahinter Anlauffarben strohgelb bis purpur (D599); Körper schwarz geschmiedet und geölt (D597 R5) — Schmiedepraxis, Überschlag"
       }
     },
     {
@@ -560,6 +560,33 @@
           "herkunft": "Eine Schnur mit Öl um den Stiel gewickelt und angezündet — so läuft der Brand als Spirale."
         }
       ]
+    },
+    {
+      "id": "beschlag",
+      "name": "Ziernägel",
+      "ort": "schaft",
+      "preis": {
+        "zunder": 1
+      },
+      "text": "Eine Reihe Nägel mit runder Kuppe zwischen den Händen. Zeigt, was einer übrig hatte, nicht wie er trifft.",
+      "varianten": [
+        {
+          "id": "messing",
+          "name": "Messingnägel",
+          "herkunft": "Aus den Armaturen verlassener Häuser: Wasserhähne und Ventile im Tiegel umgeschmolzen, zu Stiften gegossen, die Köpfe auf dem Amboss angestaucht."
+        },
+        {
+          "id": "kupfer",
+          "name": "Kupfernieten",
+          "herkunft": "Aus dem Kupferrohr alter Heizungen geschnitten, flachgeklopft, gerollt und mit dem Döpper zur Kuppe geschlagen."
+        }
+      ]
+    },
+    {
+      "id": "meisterstueck",
+      "name": "Meisterstück",
+      "ort": "kopf",
+      "text": "Die Schmiedin hat sich Zeit genommen: Körper gleichmässig geschwärzt, Fasen poliert, Schliff sauber, Anlauffarben in Bändern."
     },
     {
       "id": "faerbung",
