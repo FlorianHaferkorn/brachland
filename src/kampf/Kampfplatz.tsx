@@ -72,6 +72,7 @@ import { FIGUR, GRAD } from '../figur/werte.js';
 import { lodStufe, Tierschicht, TIERLEBEN, type TierAusgabe } from '../figur/tierleben.js';
 import CLIPMARKEN_ROH from '../../content/clipmarken.json';
 import { kleideWaffen, waffenmodellPfad } from './waffenstoff.js';
+import { glaenzeWaffen } from './waffenglanz.js';
 import { AXTBAU, TEILE_PFAD, baueTeilwaffe } from './teilwaffe.js';
 
 /**
@@ -615,7 +616,8 @@ function KampfplatzMitModellen(props: PlatzProps) {
   const speer = useMemo(() => baueSpeer(), []);
   const waffenClips = useGLTF(HELD_CLIPS);
   const waffenModelle = useGLTF(waffenmodellPfad());
-  useMemo(() => kleideWaffen(waffenModelle.scene), [waffenModelle]);   // D575: gebackener Stoff, `?waffen=d421` ohne
+  // D575: gebackener Stoff, `?waffen=d421` ohne; D600: Metall und Glanzstoffe spiegeln die Waffenumgebung der Szene
+  useMemo(() => { kleideWaffen(waffenModelle.scene); glaenzeWaffen(waffenModelle.scene); }, [waffenModelle]);
   // D596: `?axtbau=` — der Axtmann trägt die aus Teilen gesetzte Axt; ohne Schalter derselbe Pfad (aus dem Zwischenspeicher).
   const waffenTeile = useGLTF(AXTBAU ? TEILE_PFAD : waffenmodellPfad());
   const teilAxt = useMemo(() => (AXTBAU ? baueTeilwaffe(waffenTeile.scene, AXTBAU) : null), [waffenTeile]);

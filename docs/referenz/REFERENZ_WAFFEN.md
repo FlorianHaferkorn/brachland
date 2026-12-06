@@ -164,7 +164,7 @@ M1. Luminanz L = sRGB-Luminanz des Renders, Werte auf der Karte linear. „Kopf�
 |---|---|---|---|
 | R1 | **Schliffband als Sichel**, der Schneide folgend | Breite Mitte **12–14 %** der Schneidenhöhe (Axt: 12–13 mm), Ecken **6 %** (≈ 6 mm); Innenrand unruhig (Zungen ±2–4 mm, Übergang weich über 2–4 mm); dahinter die **Feilzone** als Fächer bis **50–75 mm** in der Mitte, nur Rauheit/Kratzer, kaum heller | Fotos F; U S. 28 |
 | R2 | **Schliffband nicht weiß** | Basisfarbe Eisen × 0,85–0,95 (lin ≈ 0,45–0,50), Rauheit **0,30–0,40** mit Streifen quer zur Schneide (Abstand 1–3 mm → in der Karte als Rauheitsstreifen ≥ 2 Texel); nur der Abzug **1–3 mm** an der Kante auf 0,20–0,25 | F0 Eisen; DE-Leitfaden; F |
-| R3 | **Tonverhältnis Kopf : Schliffband** | Median L Kopf / Median L Schliffband = **0,40–0,60**; Pixel mit L > 0,8 × Band-Median höchstens **15 %** der Kopffläche | F (0,50); D595 Stufe 1 = 0,41 ✓, Stufe 3 = 0,76 ✗ |
+| R3 | **Tonverhältnis Kopf : Schliffband** (D600: gemessen im Spiellicht mit Himmel, `teilbild.py … himmel`) | Median L Kopf / Median L Schliffband: **Stufe 3** (schwarz geschmiedet) **0,39–0,60**, **Stufe 1** (Altstahl, von Zunder bis abgegriffen-blank) **0,39–0,76**; Kopfpixel (ohne Band) mit L > 0,8 × Band-Median: Stufe 3 **≤ 6 %**, Stufe 1 **≤ 42 %**. *Bis D598:* 0,40–0,60 und ≤ 15 % für alle Stufen, kalibriert im grauen Einheitslicht ohne Spiegelung, der Anteil gezählt über den ganzen Stahl samt Band | F, neu vermessen D600 (`../../tools/r3foto.json`, `../../tools/r3foto.py`): Takunawan neu-geschwärzt 0,60 / 5,4 % und 0,40 / 5,0 %, abgegriffen 0,71 / 32 %, Gross-CC0 abgegriffen 0,75 / 42 %; Modell D598 unter Himmel Stufe 1 0,58 / 11,7 % ✓, Stufe 3 0,61 / 7,2 % ✗ (A-77); D595 Stufe 3 = 0,76 ✗ |
 | R4 | **Kein Aluminium** | Metallflächen nie neutral-kühl und nie hell-gleichmäßig: Basisfarbe auf Patina/Zunder ≤ lin 0,25 und R ≥ G ≥ B; Rauheit auf den Flächen streut in 2–5-cm-Flecken um **σ ≥ 0,08**; kein Rauheitswert < 0,15 außer am Abzug | physicallybased.info; DE-Leitfaden |
 | R5 | **Stufe 3 („überholt“) = schwarz geschmiedet, nicht blank poliert** | ≥ **60 %** der Wangen in Schmiedeschwarz/geölter Oxidhaut (metallic ≤ 0,4, Basis lin 0,03–0,06, Rauheit 0,45–0,60); blank nur Schliff-Sichel, Kuppen der Hammerdellen, Kanten am Nacken | Takunawan-Foto (neue Köpfe schwarz mit heller Sichel); R3 |
 | R6 | **Rostnarben als Felder** | Einzelnarbe Ø 0,5–3 mm, viele kleine, wenige zusammengewachsen bis 6 mm; Felddeckung 20–50 % innerhalb eines Feldes, Feldrand weich über 1–4 cm. **Bei 1,7 mm je Texel (1024²) sind Narben < 3,5 mm keine Löcher**: unter 2 Texel nur als Sprenkel in Albedo/Rauheit; die Kuppen im gereinigten Feld heller, der Narbengrund dunkel (lin 0,02–0,04) | NPS-Foto; Texeldichte A-71 (3) |
@@ -197,7 +197,7 @@ GPU, keine Look-Abnahme).
 | Abbindungen lesen als Metallring (A-71 (5)) | Wulst ohne Knoten, gleicher Ton wie Beschlag | R9 (Kante nur an Reibstellen), Teil 5 (d) |
 
 Erwartung (abgeleitet): Mit R1–R5 sinkt der Anteil heller Pixel (L > 142 = 0,8 × Band) am Kopf von gemessen 34 % (Stufe 3; Stufe 1: 8 %)
-auf ≤ 15 %, und das Schliffband wird zur Sichel statt zum Balken. Belegt wird das erst am Bildpaar der Teile-Runde.
+auf ≤ 15 %, und das Schliffband wird zur Sichel statt zum Balken. Belegt wird das erst am Bildpaar der Teile-Runde. *D600:* Die 15 % waren eine Ableitung, keine Fotomessung, und zählten über den ganzen Stahl — R3 gilt jetzt je Stufe auf der Kopffläche unter Himmel (Teil 3).
 
 ---
 

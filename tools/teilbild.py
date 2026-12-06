@@ -21,6 +21,12 @@ zahlen = [x for x in a[4:] if x.isdigit()]
 spp = int(zahlen[0]) if zahlen else 32
 HIMMEL = 'himmel' in a[4:]
 HDR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'himmel', 'alps_field_1k.hdr')
+# D600: R3 aus echten Fotos unter Tages-/Raumlicht (`tools/r3foto.json`, `tools/r3foto.py`), auswärts auf 0,01 gerundet;
+# gilt im Spiellicht mit Himmel (`himmel`) — im grauen Einheitslicht (D595/D596) liest Stufe 3 um 0,09 dunkler und
+# besteht, was unter Himmel nicht hält. Stufe 3 = schwarz geschmiedet (Takunawan-Köpfe t1, t3), Stufe 1 = Altstahl
+# zwischen Zunder und abgegriffen-blank (alle vier Köpfe). `hell_kopf` = Kopfpixel ohne Band über 0,8 × Band-Median.
+# `tests/r3ton.test.ts` hält diese Zahlen an den Fotowerten fest.
+R3 = {'1': dict(kopf_band=(0.39, 0.76), hell_kopf=0.42), '3': dict(kopf_band=(0.39, 0.60), hell_kopf=0.06)}
 os.makedirs(ordner, exist_ok=True)
 DATEN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'content', 'waffenteile.json')))
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -259,8 +265,11 @@ def miss(datei, x, z, breite, hoehe, px):
     mb, mk, mh = med(band), med(kopf), med(holz)
     flaeche = stahl.sum()
     hell = float(((L > 0.8 * mb) & stahl).sum() / flaeche) if mb and flaeche else None
+    # D600: `hell_anteil` zählt seit D596 über den ganzen Stahl (Band eingeschlossen) — R3 sagt „der Kopffläche“. Beide
+    # Zahlen ausgeben; R3 (neu, D600) prüft `hell_anteil` (Stahl) gegen die Fotos, `hell_kopf` ist die Glanzfläche ohne Band.
+    hell_kopf = float(((L > 0.8 * mb) & kopf).sum() / kopf.sum()) if mb and kopf.any() else None
     erg = dict(L_kopf=mk, L_band=mb, L_holz=mh, kopf_band=(mk / mb) if mk and mb else None, kopf_holz=(mk / mh) if mk and mh else None,
-               hell_anteil=hell, px_kopf=int(kopf.sum()), px_band=int(band.sum()), px_holz=int(holz.sum()))
+               hell_anteil=hell, hell_kopf=hell_kopf, px_kopf=int(kopf.sum()), px_band=int(band.sum()), px_holz=int(holz.sum()))
     erg.update(miss_glanz(datei, waffe, stahl, kopf, band, holz))
     return erg
 
@@ -392,6 +401,12 @@ elif modus == 'nah':
         bild(f'nah-stufe{stufe}-oben.png', -0.29, 0.0, 0.30, 0.20, 1000, z_kamera=1.0)
         cam.rotation_euler = (math.radians(90), 0, 0)
         weg(w_)
+    for k, e in messung.items():   # D600: R3 je Stufe (nur unter `himmel` gültig)
+        r = R3[k[-1]]; kb, hk = e.get('kopf_band'), e.get('hell_kopf')
+        ok = kb is not None and hk is not None and r['kopf_band'][0] <= kb <= r['kopf_band'][1] and hk <= r['hell_kopf']
+        e['r3'] = dict(grenzen=r, erfuellt=bool(ok), licht='himmel' if HIMMEL else 'grau (R3 gilt nur unter himmel)')
+        print(f"R3 {k}: Kopf:Band {kb} ({r['kopf_band'][0]:.2f}-{r['kopf_band'][1]:.2f}), hell Kopf {hk} (<= {r['hell_kopf']:.2f})"
+              f" -> {'erfuellt' if ok else 'VERLETZT'}{'' if HIMMEL else ' (graues Licht, nur Vergleich)'}")
     json.dump(messung, open(os.path.join(ordner, 'messung.json'), 'w'), indent=1)
     print('MESSUNG', json.dumps(messung))
 elif modus == 'spektakel':
