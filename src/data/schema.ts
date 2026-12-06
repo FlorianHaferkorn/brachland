@@ -2474,3 +2474,63 @@ export const Menueton = z.object({
   quelle: z.string(),
 }).strict();
 export type Menueton = z.infer<typeof Menueton>;
+
+// --- Tierleben (D591): Atmung, Schwanz, Ohren, Leerlauf, LOD der Zielbild-Tiere — nur Darstellung ---
+const TierFeder = z.object({ hz: z.number().positive().max(20), daempfung: z.number().positive().max(2), traegheit: z.number().min(0).max(0.5) }).strict();
+const TierArt = z.object({
+  atem: z.object({
+    ruheHz: z.number().positive().max(1), lastHz: z.number().positive().max(4),
+    ruheTiefe: z.number().positive().max(0.02), lastTiefe: z.number().positive().max(0.03),
+    einAnteil: z.number().min(0.2).max(0.6),
+  }).strict()
+    .refine(a => a.ruheHz < a.lastHz, 'atem: lastHz muss über ruheHz liegen')
+    .refine(a => a.ruheTiefe <= a.lastTiefe, 'atem: lastTiefe unter ruheTiefe'),
+  schwanz: z.object({
+    glieder: z.array(z.string().min(1)).min(1).max(12),
+    ruheGrad: z.array(z.number().min(-90).max(120)), erregtGrad: z.array(z.number().min(-90).max(120)),
+    hz: z.array(z.number().positive().max(20)),
+    daempfung: z.number().positive().max(2), traegheit: z.number().min(0).max(0.5), gangGrad: z.number().min(0).max(30),
+  }).strict()
+    .refine(s => s.ruheGrad.length === s.glieder.length && s.erregtGrad.length === s.glieder.length && s.hz.length === s.glieder.length, 'schwanz: ruheGrad, erregtGrad und hz brauchen je ein Glied'),
+  ohren: z.object({
+    links: z.array(z.string().min(1)).min(1), rechts: z.array(z.string().min(1)).min(1),
+    zuckGrad: z.number().min(0).max(60), zuckDauer: z.number().positive().max(1),
+    hz: z.number().positive().max(20), daempfung: z.number().positive().max(2), traegheit: z.number().min(0).max(0.5),
+    vornGrad: z.number().min(0).max(45),
+  }).strict().nullable(),
+  hals: TierFeder,
+  leerlauf: z.object({
+    pauseMittel: z.number().positive().max(30),
+    kopfSenkenGrad: z.number().min(0).max(45), kopfHebenGrad: z.number().min(0).max(30),
+    gewichtGrad: z.number().min(0).max(10), sichernGrad: z.number().min(0).max(30), sichernGier: z.number().min(0).max(60),
+    gewichte: z.object({ gewicht: z.number().min(0), kopfSenken: z.number().min(0), kopfHeben: z.number().min(0), ohr: z.number().min(0), sichern: z.number().min(0) }).strict(),
+  }).strict(),
+  real: z.string().min(1),
+  quelle: z.string().min(1),
+}).strict();
+export const Tierleben = z.object({
+  stand: z.string(),
+  lies: z.string().min(1),
+  anstrengung: z.object({
+    anstieg: z.number().positive().max(30), erholung: z.number().positive().max(300),
+    laufAb: z.number().min(0), vollBei: z.number().positive(), kampf: z.number().min(0).max(1),
+    real: z.string().min(1), warum: z.string().min(1), quelle: z.string().min(1),
+  }).strict().refine(a => a.laufAb < a.vollBei, 'anstrengung: laufAb muss unter vollBei liegen'),
+  /** BENANNTE Abweichung (D398): Faktor auf den Atemhub für Lesbarkeit auf Abstand. */
+  lesbarkeit: z.number().min(1).max(3),
+  regel: z.object({
+    /** Dauer der Leerlauf-Ereignisse (s). */
+    dauer: z.object({ gewicht: z.number().positive(), kopfSenken: z.number().positive(), kopfHeben: z.number().positive(), ohr: z.number().positive(), sichern: z.number().positive() }).strict(),
+    /** Anteil der Auslenkung des vorigen Glieds, den das nächste als Ziel übernimmt (Welle zur Spitze). */
+    kette: z.number().min(0).max(0.95),
+    /** Winkelbeschleunigung (Grad/s²) je m/s² Rumpfbeschleunigung bei Trägheit 1. */
+    traegheitGrad: z.number().positive().max(10000),
+    warum: z.string().min(1),
+  }).strict(),
+  lesbarkeitWarum: z.string().min(1),
+  arten: z.record(z.string(), TierArt),
+  lod: z.object({ pixel: z.number().positive().max(2000), hysterese: z.number().min(0).max(0.5), real: z.string().min(1), warum: z.string().min(1) }).strict(),
+  warum: z.string().min(1),
+}).strict();
+export type Tierleben = z.infer<typeof Tierleben>;
+export type TierlebenArt = z.infer<typeof TierArt>;

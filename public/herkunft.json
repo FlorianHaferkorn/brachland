@@ -77,6 +77,13 @@
   "quelle": "wie Grathorn, Skelett und Clips aus kampf/spuerfuchs.glb („Fox“)"
  },
  {
+  "datei": "kampf/wurzelkeiler-zb.glb",
+  "rolle": "Wurzelkeiler nach dem Zielbild (D591), befallen, nur mit ?tiere=zielbild",
+  "autor": "Körper und Karten: eigene Arbeit (BRACHLAND, tools/tierframe.py → tools/tierspiel.py); Skelett und Clips: Quaternius",
+  "lizenz": "CC0",
+  "quelle": "Körper aus dem Zielbild gebacken; Skelett und sieben Clips aus kampf/k7-wolf.glb („Wolf“, Animated Animal Pack) — der Keiler hat kein eigenes Rig (A-64 (1)), Gelenke an die Anatomie des Keilers gerückt, tools/tierspiel_pack.ts"
+ },
+ {
   "datei": "kampf/waffen.glb (alle Knoten: Klinge, Klinge3, Axt, Axt3, Speer, Speer3 seit D421; Hirschfaenger, Messer, Raeucherkanne seit D414)",
   "rolle": "Waffenmodelle der Hauptfigur und der Gegner (D414, D421)",
   "autor": "eigene Arbeit (BRACHLAND)",

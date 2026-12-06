@@ -6,7 +6,7 @@ import { pruefeLinien } from '../src/spiel/figurenlinien.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Bodenwirkung, Menueton, UNTERGRUND_KLASSEN, BODEN_EFFEKTE, Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Figurenlinie, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Kampfgewicht,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Tierleben, Kampfton, Bodenwirkung, Menueton, UNTERGRUND_KLASSEN, BODEN_EFFEKTE, Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Figurenlinie, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Kampfgewicht,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -234,6 +234,17 @@ console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');
     const ohne = readdirSync('content/gegner').filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).filter(id => !profile.includes(id));
     if (ohne.length) { console.log(`  ✗ figurgegner.json: kein Ansageprofil für ${ohne.join(', ')}`); fehler++; }
     else console.log(`  ✓ figurgegner.json: ${profile.length} Ansageprofile, Vierbeiner, Taumeln, Schütteln, Abgang, Sturz`);
+  }
+}
+
+console.log('\nTierleben (D591, nur Darstellung):');
+{
+  const r = Tierleben.safeParse(JSON.parse(readFileSync('content/tierleben.json', 'utf8')));
+  if (!r.success) {
+    console.log(`  ✗ tierleben.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++;
+  } else {
+    const arten = Object.keys(r.data.arten);
+    console.log(`  ✓ tierleben.json: ${arten.join(', ')} (Atmung, Schwanz, Leerlauf), LOD ab ${r.data.lod.pixel} px`);
   }
 }
 
