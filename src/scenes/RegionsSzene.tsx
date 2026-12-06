@@ -118,6 +118,7 @@ import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_V
 import { kleideWaffen, toeneWaffenstahl, waffenmodellPfad } from '../kampf/waffenstoff.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeWahlAn, begrenzeBewohner, bewohnerWahl, bewohnerDatei, stelleBewohnerLod } from '../spieler/held.js';
+import { veredleBewohner } from '../spieler/hautmaterial.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
 import { trittflaeche } from '../world/trittflaeche.js';
 import { setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
@@ -2512,6 +2513,8 @@ function Mensch({ figur, blick, gang = 0, farben, ziel, hoeheAn, marke, ausflug,
         const m = o as THREE.Mesh;
         if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
       });
+      // D590: Haut mit Licht unter der Haut, Poren, nasse Augen, Haarkarten (nach den Schatten: Haar wirft keinen).
+      veredleBewohner(scene);
       lodStufe.current = stelleBewohnerLod(scene, 0, -1);
       const loeseGrenze = ORTS_BILDTAKT_AN ? begrenzeBewohner(scene) : undefined;
       return () => { loeseGrenze?.(); };
