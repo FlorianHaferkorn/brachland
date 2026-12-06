@@ -88,7 +88,7 @@
   "rolle": "Waffenmodelle der Hauptfigur und der Gegner (D414, D421)",
   "autor": "eigene Arbeit (BRACHLAND)",
   "lizenz": "CC0",
-  "quelle": "aus Grundformen gebaut mit tools/waffenmodelle.py, in die Datei gelegt mit tools/waffenmodelle_pack.mjs; keine fremde Vorlage, keine Textur; D429: Axt als Zweihand-Fällaxt neu (Kopf 1,41 kg, Hickorystiel 0,68 kg, zwei Griffpunkte); D575: Formen nach dem Zielbild tools/waffenframe.py (bau_*, eigene Arbeit), mit Normalen und UV, Stoff aus den Karten material/waffen-*.webp (siehe dort)"
+  "quelle": "aus Grundformen gebaut mit tools/waffenmodelle.py, in die Datei gelegt mit tools/waffenmodelle_pack.mjs; keine fremde Vorlage, keine Textur; D429: Axt als Zweihand-Fällaxt neu (Kopf 1,41 kg, Hickorystiel 0,68 kg, zwei Griffpunkte); D575: Formen nach dem Zielbild tools/waffenframe.py (bau_*, eigene Arbeit), mit Normalen und UV, Stoff aus den Karten material/waffen-*.webp (siehe dort); D595: Schliff, Axtkopf, Lederwicklungen als Band, Fasen neu gebaut (eigene Arbeit). Form- und Massreferenzen nur gemessen, nichts übernommen: Smithsonian 3D (3d-api.si.edu, CC0) am 06.12.2026 nach Axt, Schwert, Messer, Speer, Dolch, Beil durchsucht — keine passenden Scans (nur Statuen und Alltagsgerät; die Open-Access-API mit DEMO_KEY gab „OVER_RATE_LIMIT“, 3d.si.edu antwortete 403; ein Schlüssel verlangt eine Anmeldung, D454); stattdessen Masse aus Cleveland Museum of Art Open Access (CC0, ohne Konto): Hunting Sword 1916.1686 (Klinge 52,9 cm, Griff 11,6 cm), 1916.1492 (56,5 / 14 cm), 1916.1626 (Vorbild seit D575); Axtschliff nach *An Ax to Grind* (USDA Forest Service 1999, gemeinfrei)"
  },
  {
   "datei": "kampf/waffen-d421.glb",
