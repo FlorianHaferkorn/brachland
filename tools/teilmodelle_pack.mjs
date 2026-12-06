@@ -6,7 +6,7 @@
 // Datei wird ganz neu geschrieben, die Knotennamen sagen, was ein Teil ist (`Teil_<familie>_<kopf|schaft>_<id>`,
 // `Gestalt_<familie>_<gestalt>_<variante>_<für>`). Gepackt wie `waffenmodelle_pack.mjs`: Normalen 8 Bit, UV 12 Bit,
 // Meshopt `high`, `prune({ keepAttributes: true })` (sonst fiele das UV weg, D595). Die vier Karten (Farbe, Normal,
-// Rauheit/Metall, Maske) gehen als WebP nach `public/material/waffenteile-*.webp` — ein Atlas für alle Teile; die Maske
+// Rauheit/Metall, Maske) gehen als WebP nach `public/material/waffenteile-axt-*.webp` — ein Atlas je Waffenfamilie (A-74 (6)), hier die Axt; die Maske
 // (Nähe zur Schneide, Flecken, Rost) reicht in 512 px, sie trägt nur weiche Felder.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -35,7 +35,7 @@ console.log(`${zielPfad}: ${(statSync(zielPfad).size / 1024).toFixed(0)} KB · $
 if (karten) {
   const px = Number(pxArg ?? 1024);
   for (const [name, gute, groesse] of [['farbe', 85, px], ['normal', 90, px], ['orm', 85, px], ['maske', 85, Math.min(px, 512)]]) {
-    const aus = join('public/material', `waffenteile-${name}.webp`);
+    const aus = join('public/material', `waffenteile-axt-${name}.webp`);
     await sharp(join(karten, `teile-${name}.png`)).resize(groesse, groesse, { kernel: 'lanczos3' }).webp({ quality: gute }).toFile(aus);
     console.log(`${aus}: ${groesse} px, ${(statSync(aus).size / 1024).toFixed(0)} KB`);
   }

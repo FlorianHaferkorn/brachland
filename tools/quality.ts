@@ -415,7 +415,7 @@ if (existsSync('public/figuren/kampf')) {
     // D596: Teilebibliothek — ein Modell je Teil (A-72), vier Axtköpfe und zwei Stiele (876–1476 Dreiecke je Teil,
     // `tests/teilbau.test.ts` deckelt bei 2500) plus 42 Gestalt-Netze (Wicklung, Brand, Kerben, Zeichen). 162 KB gemessen;
     // Budget 220 KB, damit Klinge, Saufeder und Zeug nach demselben Muster dazukommen können, ohne das Tor zu heben,
-    // bevor man ihre Grösse kennt. Ein Atlas (`public/material/waffenteile-*.webp`, ~400 KB) zählt im Materialbudget.
+    // bevor man ihre Grösse kennt. Ein Atlas (`public/material/waffenteile-axt-*.webp`, ~400 KB) zählt im Materialbudget.
     // Die Datei lädt nur mit `?axtbau=` (bis die Schmiede Teile wählen kann).
     if (f === 'waffenteile.glb') {
       if (kb > 220) stop('Waffenteile', `${f}: ${kb.toFixed(0)} KB über Budget 220 KB`);

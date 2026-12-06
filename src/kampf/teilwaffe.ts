@@ -2,7 +2,7 @@
  * BRACHLAND — Waffe aus Teilmodellen im Bild (D596, A-72): Kopf, Schaft und Gestalten aus
  * `public/figuren/kampf/waffenteile.glb` an ihren Ankern zusammengesetzt; die Rechnung steht in `teilbau.ts`.
  *
- * **Stoff:** Alle Teile teilen einen Atlas (`public/material/waffenteile-{farbe,normal,orm,maske}.webp`), gebacken im
+ * **Stoff:** Alle Teile teilen einen Atlas (`public/material/waffenteile-axt-{farbe,normal,orm,maske}.webp`), gebacken im
  * Zustand „Altbestand mit neuem Anschliff“ (`tools/waffenstoffe.py` `stahl_teil`). Material und Härtung legt dieser Shader
  * am Stahl darüber und liest dazu die Maske (R Nähe zur Schneide, G grosse Flecken, B Rost/Zunder; G = 0 heisst „kein
  * Stahl“): überholt (Rost weg, geschwärzt-geölt statt blank — A-71: Stufe 3 nicht als Chrom), Bunthärten (Chitinkohle),
@@ -18,8 +18,8 @@ import { baulage, gestaltKnoten, knotenName, liesTeilwahl, stahlbild, type KopfE
 const TEILE = WAFFENTEILE_ROH as unknown as Waffenbaukasten;   // geprüft von `npm run validate`
 export const TEILE_PFAD = '/figuren/kampf/waffenteile.glb';
 const KARTEN = {
-  farbe: '/material/waffenteile-farbe.webp', normal: '/material/waffenteile-normal.webp',
-  orm: '/material/waffenteile-orm.webp', maske: '/material/waffenteile-maske.webp',
+  farbe: '/material/waffenteile-axt-farbe.webp', normal: '/material/waffenteile-axt-normal.webp',
+  orm: '/material/waffenteile-axt-orm.webp', maske: '/material/waffenteile-axt-maske.webp',
 };
 
 /** `?axtbau=…` (Probe-Schalter, bis die Schmiede Teile wählt) — `null` ohne Schalter. */
@@ -61,10 +61,10 @@ uniform sampler2D teilMaske; uniform float uUeberholt, uBunt, uNaht, uHaertling;
       .replace('#include <map_fragment>', `#include <map_fragment>
 ${TEILSTOFF_FARBE}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, 0.46, tUeb * 0.8);
+roughnessFactor = mix(roughnessFactor, 0.52, tUeb * 0.9);
 roughnessFactor = mix(roughnessFactor, 0.30, tH);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-metalnessFactor = mix(metalnessFactor, 0.85, tUeb * tRost);
+metalnessFactor = mix(metalnessFactor, 0.35, tUeb * 0.9);
 metalnessFactor = mix(metalnessFactor, 0.0, tH);`);
   };
   return m;
@@ -72,34 +72,33 @@ metalnessFactor = mix(metalnessFactor, 0.0, tH);`);
 
 /**
  * Die Farbschicht (GLSL, nach `map_fragment`) — Werte linear; dieselbe Rechnung baut `tools/teilbild.py` für die
- * Formbilder in Blender nach. Grenzen auf der Nähe zur Schneide R: blank ab 0,55 (gebacken), Anlassband 0,54–0,80,
- * Naht bei 0,80, Härtling ab 0,82 (eingesetzter Streifen ≈ 6 mm).
+ * Formbilder in Blender nach. Grenzen auf der Nähe zur Schneide R: Schliffsichel ab 0,5 (gebacken, D597 R1), Anlassband 0,50–0,72,
+ * Naht bei 0,74, Härtling ab 0,76 (Streifen ≈ 6 mm Mitte, 3 mm Ecken).
  */
 export const TEILSTOFF_FARBE = `
 vec4 tm = texture2D(teilMaske, vMapUv);
 float tStahl = step(0.25, tm.g);
 float tFleck = clamp((tm.g - 0.5) * 2.0, 0.0, 1.0);
 float tNah = tm.r * tStahl, tRost = tm.b * tStahl;
-float tKoerper = 1.0 - smoothstep(0.50, 0.62, tNah);
+float tKoerper = 1.0 - smoothstep(0.45, 0.55, tNah);
 float tUeb = uUeberholt * tStahl * tKoerper;
-// überholt: Rost und Zunder abgeschliffen, Körper geölt und dunkel (Eisen F0 0,53 × 0,12 … geschwärzt), kein Chrom
-vec3 tGeoelt = vec3(0.060, 0.058, 0.056);
-diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * 0.8, tGeoelt, 0.45), tUeb);
-diffuseColor.rgb = mix(diffuseColor.rgb, tGeoelt * 1.15, tUeb * tRost);
-// Bunthärten: Flecken strohgelb, purpur, blau (Anlassfarben im Kohlekasten), gedämpft
-vec3 tBunt = mix(mix(vec3(0.30, 0.22, 0.09), vec3(0.15, 0.065, 0.13), smoothstep(0.30, 0.50, tFleck)), vec3(0.055, 0.085, 0.19), smoothstep(0.55, 0.80, tFleck));
+// überholt = schwarz geschmiedet (D597 R5, A-74 (1)): geölte Oxidhaut lin 0,03–0,06 auf ≥ 60 % der Wangen, nicht blank;
+// die Fleckkuppen (Maske G hoch) bleiben etwas heller — abgegriffene Kuppen der Hammerdellen
+vec3 tSchwarz = mix(vec3(0.046, 0.044, 0.041), vec3(0.060, 0.057, 0.053), smoothstep(0.75, 0.95, tFleck));
+diffuseColor.rgb = mix(diffuseColor.rgb, tSchwarz, tUeb * 0.92);
+// Bunthärten: Flecken strohgelb bis purpur, auslaufend dunkel (A-74 (2): kein Blau, Blau ist die Signalfarbe des Befalls)
+vec3 tBunt = mix(mix(vec3(0.30, 0.22, 0.09), vec3(0.15, 0.065, 0.13), smoothstep(0.30, 0.50, tFleck)), vec3(0.060, 0.045, 0.065), smoothstep(0.55, 0.80, tFleck));
 diffuseColor.rgb = mix(diffuseColor.rgb, tBunt, uBunt * tStahl * tKoerper * (1.0 - tRost) * 0.6);
-// Anlassfarbe (Härtung) auf dem blanken Anschliff, als Band zwischen Körper und Schneide — dort, wo man sie am
-// Werkstück sieht (auf Zunder und Patina zeigt sie sich nicht); die Schneide selbst bleibt hell
-float tBand = smoothstep(0.54, 0.62, tNah) * (1.0 - smoothstep(0.70, 0.80, tNah));
+// Anlassfarbe (Härtung) im inneren Teil der Schliffsichel (D597 R1: Band 0,5 … 1 auf der Maske), die Kante bleibt hell
+float tBand = smoothstep(0.50, 0.56, tNah) * (1.0 - smoothstep(0.64, 0.72, tNah));
 diffuseColor.rgb *= mix(vec3(1.0), uAnlass, tBand * 0.6 * tStahl);
-// Feuerschweissnaht der angesetzten Schneide: ein eingesetzter Streifen von ≈ 6 mm (Halbdicke < 1,6 mm bei 14°
-// Anschliff), die Naht als feine dunkle Linie davor
-float tNaht = (1.0 - smoothstep(0.006, 0.016, abs(tNah - 0.80 - (tFleck - 0.5) * 0.04))) * uNaht * tStahl;
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.028, 0.026), tNaht * 0.85);
-// Härtling im Streifen vor der Naht: wie Feuerstein dunkel graubraun, wachsig, wolkig (kein Linienmuster — A-71/D596:
-// Konturlinien lasen sich als Damast); an der dünnsten Stelle durchscheinend heller
-float tH = smoothstep(0.81, 0.84, tNah + (tFleck - 0.5) * 0.03) * uHaertling * tStahl;
+// Neue Stahlschneide auf altem Kopf (A-74 (3), Hauptmerkmal Stufe 3): Feuerschweisslinie ≈ 1 mm, unruhig, davor die
+// Schneide — Streifen ≈ 6 mm in der Mitte, 3 mm an den Ecken (Maske ≥ 0,76)
+float tNaht = (1.0 - smoothstep(0.012, 0.030, abs(tNah - 0.74 - (tFleck - 0.5) * 0.05))) * uNaht * tStahl;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.020, 0.019), tNaht * 0.9);
+// Härtling in der Schneide: wie Feuerstein dunkel graubraun, wachsig, wolkig (kein Linienmuster); an der dünnsten
+// Stelle durchscheinend heller (Vorschlag, A-73 (1))
+float tH = smoothstep(0.75, 0.78, tNah + (tFleck - 0.5) * 0.03) * uHaertling * tStahl;
 vec3 tFeuerstein = mix(vec3(0.045, 0.039, 0.034), vec3(0.075, 0.066, 0.056), smoothstep(0.3, 0.7, tFleck));
 tFeuerstein = mix(tFeuerstein, vec3(0.16, 0.14, 0.115), smoothstep(0.95, 1.0, tNah) * 0.6);
 diffuseColor.rgb = mix(diffuseColor.rgb, tFeuerstein, tH);

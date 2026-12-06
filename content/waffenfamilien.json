@@ -45,7 +45,7 @@
       "anker": {
         "masse": "1,8–2,6 kg (Modell 2,10 kg)",
         "laenge": "1,00 m",
-        "quelle": "Fällaxt mit 90-cm-Stiel 2,2 kg gesamt, Kopf um 1,4 kg, Schneide 11,5 cm (Gränsfors American Felling Axe, Händlerangaben). Modell seit D421: Forstaxt, eine Schneide, Eschenstiel"
+        "quelle": "Fällaxt mit 90-cm-Stiel 2,2 kg gesamt, Kopf um 1,4 kg, Schneide 11,5 cm (Gränsfors American Felling Axe, Händlerangaben). Stiel: Stufe 1 Hickory (Baumarkt), Stufe 3 Esche (A-74 (4)); `waffen.glb` noch Hickory, Esche nur als Teil (D596)"
       },
       "clips": {
         "vorhanden": [
@@ -60,7 +60,7 @@
       },
       "messung": "gemessen (Kampfbot D171, Baukasten D403)",
       "erwerb": "Fundwaffe „Spaltaxt vom Bruch“ (D393)",
-      "herkunft": "Forstaxt aus dem Altbestand: alter Kopf unter Zunder, frisch angeschliffen, neu verkeilt, Draht am Hals gegen Fehlschläge. Der Hickorystiel ist ein Ersatzstiel aus dem Lager eines Baumarkts.",
+      "herkunft": "Forstaxt aus dem Altbestand: alter Kopf unter Zunder, frisch angeschliffen, neu verkeilt, Draht am Hals gegen Fehlschläge. Hickory-Ersatzstiel aus einem Baumarkt; überholt (Stufe 3): selbst gezogene Esche, neue Stahlschneide (A-74).",
       "aufwand": "S"
     },
     {

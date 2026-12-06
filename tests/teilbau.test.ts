@@ -137,6 +137,16 @@ pruefe('ohne ?axtbau kein Bau', liesTeilwahl(K, '?kampf=axtmann') === null);
 // ---- Aussehen: jedes Material und jede Härtung hat Werte; Altstahl zeigt den Back unverändert
 for (const m of K.material) pruefe(`Material ${m.id}: Aussehen mit Quelle`, !!m.aussehen && m.aussehen.quelle.length > 20);
 for (const h of K.haertung) pruefe(`Härtung ${h.id}: Anlassfarbe mit Quelle`, !!h.anlass && h.anlass.quelle.length > 20);
+// A-74 (2), Flo 06.12.2026: Anlauffarben nur bis Purpur — Blau bleibt die Signalfarbe des Befalls (Blau-Anteil ≤ 1,05 × Rot)
+for (const h of K.haertung) if (h.anlass) pruefe(`Härtung ${h.id}: Anlassfarbe höchstens Purpur, kein Blau (${h.anlass.ton.join('/')})`, h.anlass.ton[2] <= 1.05 * h.anlass.ton[0]);
+{
+  const glsl = readFileSync('src/kampf/teilwaffe.ts', 'utf8');
+  const farben = [...glsl.slice(glsl.indexOf('TEILSTOFF_FARBE = `'), glsl.indexOf('`;', glsl.indexOf('TEILSTOFF_FARBE = `'))).matchAll(/vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)/g)].map(m => m.slice(1).map(Number));
+  pruefe(`Stahlschicht: keine Farbe mit Blau über Rot (A-74 (2), ${farben.length} Farben)`, farben.length > 5 && farben.every(([r, , b]) => b <= 1.1 * r));
+  // D597 R5 / A-74 (1): überholt = schwarz geschmiedet, Basis lin 0,03–0,06
+  const schwarz = /tSchwarz = mix\(vec3\(([\d.]+), ([\d.]+), ([\d.]+)\), vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)/.exec(glsl);
+  pruefe('Stufe 3 schwarz geschmiedet: Grundfarbe lin 0,03–0,06 (R5)', !!schwarz && schwarz.slice(1).map(Number).every(v => v >= 0.03 && v <= 0.06));
+}
 const alt = stahlbild(K, 'altstahl', 'zaeh');
 pruefe('Altstahl legt nichts über den Back', alt.ueberholt === 0 && alt.bunt === 0 && alt.naht === 0 && alt.haertling === 0);
 
@@ -150,8 +160,8 @@ function webpMass(pfad: string): [number, number] {
   return [0, 0];
 }
 for (const [karte, px] of [['farbe', 1024], ['normal', 1024], ['orm', 1024], ['maske', 512]] as const) {
-  const [b, h] = webpMass(`public/material/waffenteile-${karte}.webp`);
-  pruefe(`waffenteile-${karte}.webp ${px}² (${b}×${h})`, b === px && h === px);
+  const [b, h] = webpMass(`public/material/waffenteile-axt-${karte}.webp`);
+  pruefe(`waffenteile-axt-${karte}.webp ${px}² (${b}×${h})`, b === px && h === px);
 }
 
 // Die Laufzeit unterscheidet die Stoffe am Namen — das Packen darf sie nicht zusammenlegen (dedup, D596).

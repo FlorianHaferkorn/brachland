@@ -319,7 +319,7 @@
         "bunt": 0.55,
         "naht": 0,
         "haertling": 0,
-        "quelle": "Einsatzhärten im Kohlekasten gibt fleckige Anlauffarben strohgelb bis blau (Bunthärten, engl. color case hardening); Chitin trägt Stickstoff, also Carbonitrieren — Überschlag"
+        "quelle": "Einsatzhärten im Kohlekasten gibt fleckige Anlauffarben strohgelb bis purpur (Bunthärten, engl. color case hardening); das Blau der Vorlage nicht (A-74 (2), Signalfarbe), dort dunkel auslaufend. Chitin trägt Stickstoff, also Carbonitrieren — Überschlag"
       }
     },
     {
@@ -337,7 +337,7 @@
         "bunt": 0,
         "naht": 1,
         "haertling": 0,
-        "quelle": "Schneide aus einer Blattfeder im Feuer angeschweisst; die Naht zeigt sich nach dem Schliff als feine dunkle Linie (Schmiedepraxis, Überschlag); Körper überschliffen und geölt"
+        "quelle": "Neue Stahlschneide aus einer Blattfeder auf den alten Kopf feuergeschweisst (Eisen-Stahl-Verbund, A-74 (3)): die Schweisslinie ≈ 1 mm dunkel vor der Schneide; Körper schwarz geschmiedet und geölt (D597 R5) — Schmiedepraxis, Überschlag"
       }
     },
     {
@@ -356,7 +356,7 @@
         "bunt": 0,
         "naht": 1,
         "haertling": 1,
-        "quelle": "Aussehen des Härtlings ist in der Story offen (A-73); Vorschlag wie Feuerstein: dunkelgrau-braun, wachsglänzend, Muschelbruch. Körper geschwärzt-geölt statt blank (A-71)"
+        "quelle": "Aussehen des Härtlings ist in der Story offen (A-73); Vorschlag wie Feuerstein: dunkelgrau-braun, wachsglänzend, an der dünnsten Stelle heller. In die neue Schneide eingesetzt, Naht sichtbar (A-74 (3)); Körper schwarz geschmiedet (D597 R5)"
       }
     }
   ],
@@ -402,11 +402,11 @@
       "anlass": {
         "grad": 300,
         "ton": [
-          0.55,
-          0.72,
-          1.25
+          0.5,
+          0.42,
+          0.52
         ],
-        "quelle": "Anlassfarben nach Temperatur (Tabelle Anlassfarben, z. B. Wikipedia „Anlassen“): strohgelb um 220 °C, purpur um 270 °C, blau um 300 °C; Ton als Faktor auf den Stahl — Überschlag"
+        "quelle": "300 °C liefe blau an; A-74 (2), Flo 06.12.2026: nur bis Purpur, Bläuung dunkel — Blau ist die Signalfarbe des Befalls. Gezeigt als dunkles Purpurgrau (Überschlag)"
       }
     }
   ],

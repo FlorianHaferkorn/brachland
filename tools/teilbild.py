@@ -42,23 +42,23 @@ def schicht(material, haertung):
     r, g, bb = MASKE[..., 0], MASKE[..., 1], MASKE[..., 2]
     stahl = (g >= 0.25).astype(np.float32); fleck = np.clip((g - 0.5) * 2, 0, 1)
     nah = r * stahl; rost = bb * stahl
-    koerper = 1 - glatt(0.50, 0.62, nah); tueb = ueb * stahl * koerper
-    c = FARBE_LIN.copy(); geoelt = np.array([0.060, 0.058, 0.056], np.float32)
-    c = mische(c, mische(c * 0.8, geoelt, 0.45), tueb)
-    c = mische(c, geoelt * 1.15, tueb * rost)
-    tb = mische(mische(np.array([0.30, 0.22, 0.09]), np.array([0.15, 0.065, 0.13]), glatt(0.30, 0.50, fleck)), np.array([0.055, 0.085, 0.19]), glatt(0.55, 0.80, fleck))
+    koerper = 1 - glatt(0.45, 0.55, nah); tueb = ueb * stahl * koerper
+    c = FARBE_LIN.copy()
+    schwarz = mische(np.array([0.046, 0.044, 0.041]), np.array([0.060, 0.057, 0.053]), glatt(0.75, 0.95, fleck))
+    c = mische(c, schwarz, tueb * 0.92)
+    tb = mische(mische(np.array([0.30, 0.22, 0.09]), np.array([0.15, 0.065, 0.13]), glatt(0.30, 0.50, fleck)), np.array([0.060, 0.045, 0.065]), glatt(0.55, 0.80, fleck))
     c = mische(c, tb, bunt * stahl * koerper * (1 - rost) * 0.6)
-    band = glatt(0.54, 0.62, nah) * (1 - glatt(0.70, 0.80, nah))
+    band = glatt(0.50, 0.56, nah) * (1 - glatt(0.64, 0.72, nah))
     c = c * mische(np.ones(3, np.float32), anl, band * 0.6 * stahl)
-    tn = (1 - glatt(0.006, 0.016, np.abs(nah - 0.80 - (fleck - 0.5) * 0.04))) * naht * stahl
-    c = mische(c, np.array([0.03, 0.028, 0.026]), tn * 0.85)
-    th = glatt(0.81, 0.84, nah + (fleck - 0.5) * 0.03) * hl * stahl
+    tn = (1 - glatt(0.012, 0.030, np.abs(nah - 0.74 - (fleck - 0.5) * 0.05))) * naht * stahl
+    c = mische(c, np.array([0.022, 0.020, 0.019]), tn * 0.9)
+    th = glatt(0.75, 0.78, nah + (fleck - 0.5) * 0.03) * hl * stahl
     fs = mische(np.array([0.045, 0.039, 0.034]), np.array([0.075, 0.066, 0.056]), glatt(0.3, 0.7, fleck))
     fs = mische(fs, np.array([0.16, 0.14, 0.115]), glatt(0.95, 1.0, nah) * 0.6)
     c = mische(c, fs, th)
     rau = ORM[..., 1].copy(); met = ORM[..., 2].copy()
-    rau = rau + (0.46 - rau) * tueb * 0.8; rau = rau + (0.30 - rau) * th
-    met = met + (0.85 - met) * tueb * rost; met = met * (1 - th)
+    rau = rau + (0.52 - rau) * tueb * 0.9; rau = rau + (0.30 - rau) * th
+    met = met + (0.35 - met) * tueb * 0.9; met = met * (1 - th)
     return c, rau, met
 
 STOFFE = {}
@@ -148,6 +148,54 @@ def bild(datei, x, z, breite, hoehe, px=1000, z_kamera=None):
     bpy.ops.render.render(write_still=True)
     print('TEILBILD', sc.render.filepath)
 
+def miss(datei, x, z, breite, hoehe, px):
+    """D597 R3/R10 im Testbild: rendert dasselbe Bild als Kennbild (Emission: R = Nähe zur Schneide, G = Stahl, B = Waffe)
+    und misst die Helligkeit L (0–255, Graustufe des Farbbilds) je Bereich: Kopf ohne Band, Schliffband (Maske ≥ 0,5),
+    Holz (Stiel, für R10 der mittlere Stiel z 0,1–0,4 m im Ganzbild)."""
+    alt_stoffe = {}
+    bm = bpy.data.images.load(os.path.join(karten, 'teile-maske.png')); bm.colorspace_settings.name = 'Non-Color'
+    kenn = bpy.data.materials.new('Kennbild'); kenn.use_nodes = True; nt = kenn.node_tree
+    for n in list(nt.nodes):
+        if n.type != 'OUTPUT_MATERIAL': nt.nodes.remove(n)
+    t = nt.nodes.new('ShaderNodeTexImage'); t.image = bm; t.interpolation = 'Closest'
+    sep = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t.outputs['Color'], sep.inputs[0])
+    st = nt.nodes.new('ShaderNodeMath'); st.operation = 'GREATER_THAN'; st.inputs[1].default_value = 0.25; nt.links.new(sep.outputs[1], st.inputs[0])
+    cc = nt.nodes.new('ShaderNodeCombineColor'); nt.links.new(sep.outputs[0], cc.inputs[0]); nt.links.new(st.outputs[0], cc.inputs[1]); cc.inputs[2].default_value = 1.0
+    em = nt.nodes.new('ShaderNodeEmission'); nt.links.new(cc.outputs[0], em.inputs[0])
+    nt.links.new(em.outputs[0], nt.nodes['Material Output'].inputs[0])
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and not o.hide_render and o.parent is not None:
+            alt_stoffe[o.name] = [sl.material for sl in o.material_slots]
+            for sl in o.material_slots: sl.material = kenn
+    wf = w.node_tree.nodes['Background'].inputs[1].default_value; w.node_tree.nodes['Background'].inputs[1].default_value = 0.0
+    vt, sp_, dn = sc.view_settings.view_transform, sc.cycles.samples, sc.cycles.use_denoising
+    sc.view_settings.view_transform = 'Standard'; sc.cycles.samples = 1; sc.cycles.use_denoising = False; sc.cycles.filter_width = 0.01
+    sonne.hide_render = True
+    bild('_kenn.png', x, z, breite, hoehe, px)
+    sonne.hide_render = False; sc.cycles.filter_width = 1.5
+    sc.view_settings.view_transform, sc.cycles.samples, sc.cycles.use_denoising = vt, sp_, dn
+    w.node_tree.nodes['Background'].inputs[1].default_value = wf
+    for n, sl in alt_stoffe.items():
+        for i, m_ in enumerate(sl): bpy.data.objects[n].material_slots[i].material = m_
+    def px_(dn):
+        i = bpy.data.images.load(os.path.join(ordner, dn)); b_, h_ = i.size
+        a_ = np.array(i.pixels[:], dtype=np.float32).reshape(h_, b_, 4)[::-1]; bpy.data.images.remove(i); return a_
+    k_ = px_('_kenn.png'); k_[..., 0] = lin(k_[..., 0])   # PNG trägt sRGB, die Maske ist linear
+    f_ = px_(datei)
+    L = (0.299 * f_[..., 0] + 0.587 * f_[..., 1] + 0.114 * f_[..., 2]) * 255   # wie PIL „L“ (sRGB-Werte der PNG)
+    waffe = k_[..., 2] > 0.5; stahl = waffe & (k_[..., 1] > 0.5); holz = waffe & (k_[..., 1] < 0.5)
+    band = stahl & (k_[..., 0] >= 0.5); kopf = stahl & (k_[..., 0] < 0.45)
+    if breite > 0.5:   # Ganzbild: Stielmitte z 0,1–0,4 m (Welt-x nach der Drehung = Modell-z)
+        sx = np.linspace(x - breite / 2, x + breite / 2, L.shape[1])[None, :].repeat(L.shape[0], 0)
+        holz = holz & (sx > 0.10) & (sx < 0.40)
+    med = lambda m_: float(np.median(L[m_])) if m_.any() else None
+    mb, mk, mh = med(band), med(kopf), med(holz)
+    flaeche = stahl.sum()
+    hell = float(((L > 0.8 * mb) & stahl).sum() / flaeche) if mb and flaeche else None
+    return dict(L_kopf=mk, L_band=mb, L_holz=mh, kopf_band=(mk / mb) if mk and mb else None, kopf_holz=(mk / mh) if mk and mh else None,
+                hell_anteil=hell, px_kopf=int(kopf.sum()), px_band=int(band.sum()), px_holz=int(holz.sum()))
+
+
 def weg(w_):
     for o in list(w_.children): bpy.data.objects.remove(o, do_unlink=True)
     bpy.data.objects.remove(w_, do_unlink=True)
@@ -173,7 +221,7 @@ elif modus == 'material':
         for material in [m['id'] for m in DATEN['material']]:
             w_, *_ = baue('spaltkopf', 'mittel', material, haertung)
             w_.rotation_euler = LIEGEND
-            bild(f'material-{material}-{haertung}.png', -0.29, 0.06, 0.30, 0.20, 700)
+            bild(f'material-{material}-{haertung}.png', -0.29, 0.07, 0.30, 0.20, 700)
             weg(w_)
 elif modus == 'gestalt':
     reihe = [dict(wicklung=v) for v in ('leder', 'schnur', 'kabel')] + [dict(brand=v) for v in ('ringe', 'baender', 'spirale')]
@@ -190,12 +238,19 @@ elif modus == 'gestalt':
         w_.rotation_euler = (0, math.radians(90), math.radians(180)); w_.location = (0, 0, -j * 0.22)
     bild('gestalt-zeichen.png', 0.29, -0.27, 0.32, 0.86, 1000)
 elif modus == 'nah':
-    for stufe, material, haertung in (('1', 'altstahl', 'zaeh'), ('3', 'haertlingsschneide', 'hart')):
+    # Stufe 1 = Altstahl wie gefunden; Stufe 3 = neue Stahlschneide auf dem alten Kopf, schwarz geschmiedet (A-74 (1), (3))
+    messung = {}
+    for stufe, material, haertung in (('1', 'altstahl', 'zaeh'), ('3', 'federstahl', 'hart')):
         w_, *_ = baue('spaltkopf', 'mittel', material, haertung)
         w_.rotation_euler = LIEGEND
-        bild(f'nah-stufe{stufe}.png', -0.29, 0.06, 0.30, 0.20, 1000)
+        bild(f'nah-stufe{stufe}.png', -0.29, 0.07, 0.30, 0.20, 1000)
+        messung[f'nah{stufe}'] = miss(f'nah-stufe{stufe}.png', -0.29, 0.07, 0.30, 0.20, 1000)
+        bild(f'ganz-stufe{stufe}.png', 0.15, 0.03, 1.10, 0.26, 2000)
+        messung[f'ganz{stufe}'] = miss(f'ganz-stufe{stufe}.png', 0.15, 0.03, 1.10, 0.26, 2000)
         # von oben auf die Schneide: zeigt Wangen und Bart in der Dicke (A-71: „von der Seite eine Platte“)
         cam.rotation_euler = (0, 0, 0)
         bild(f'nah-stufe{stufe}-oben.png', -0.29, 0.0, 0.30, 0.20, 1000, z_kamera=1.0)
         cam.rotation_euler = (math.radians(90), 0, 0)
         weg(w_)
+    json.dump(messung, open(os.path.join(ordner, 'messung.json'), 'w'), indent=1)
+    print('MESSUNG', json.dumps(messung))

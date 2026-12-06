@@ -103,7 +103,7 @@ KOEPFE = {
                 (-0.050, 0.0122, 0.0040, 0.0700, 2.2), (-0.080, 0.0094, 0.0026, 0.0800, 2.1), (-0.105, 0.0064, 0.0014, 0.0905, 2.05),
                 (-0.128, 0.0036, 0.0006, 0.0965, 2.0), (-0.150, 0.0010, 0.0000, 0.0985, 2.0), (-0.156, 0.00028, 0.0002, 0.0978, 2.0)],
         anschliff=9, auge=(0.062, 0.037), bauch=0.10, ziel_fest=1.6958, keil=(0.0145, 0.0075),
-        stoff=dict(zone=('y', 0.0006, 0.0075), rost=0.45, stempel=(-0.052, 0.040))),
+        stoff=dict(zone=('sichel', -0.156, 0.0495, 0.0488, 0.005), rost=0.45, stempel=(-0.052, 0.040), auge_x=-0.030)),
     # Bartaxt: dünnes Blatt aus einer Kreissägescheibe an ein neu geschmiedetes Auge feuergeschweisst (Naht bei x = −0,034);
     # Auge kurz (4,8 cm), schmaler Hals, Bart als hohle Kurve nach unten, Bart oben 3 cm über das Auge gezogen (Δ Spitze).
     'bartaxt': dict(
@@ -112,7 +112,7 @@ KOEPFE = {
                 (-0.040, 0.0064, -0.0005, 0.0465, 2.3), (-0.065, 0.0052, -0.0090, 0.0580, 2.2), (-0.095, 0.0042, -0.0190, 0.0780, 2.2),
                 (-0.125, 0.0030, -0.0272, 0.0970, 2.1), (-0.150, 0.0009, -0.0305, 0.1080, 2.1), (-0.156, 0.00025, -0.0300, 0.1060, 2.1)],
         anschliff=9, auge=(0.0435, 0.0225), bauch=0.10, keil=(0.0145, 0.0075),
-        stoff=dict(zone=('y', 0.0004, 0.0024), rost=0.35, walz_x=-0.034)),
+        stoff=dict(zone=('sichel', -0.156, 0.0385, 0.068, 0.005), rost=0.35, walz_x=-0.034, auge_x=-0.026)),
     # Hammerkopf: Fäustel aus dem Baumarktbestand, Bahnen neu überschmiedet; flach (3,6 cm in Stielrichtung), sitzt 2 cm
     # tiefer am Stiel (kürzeres Auge, Stiel bündig abgesägt) — so liegt die Spitze 2 cm näher an der Hand (Δ Spitze −0,02).
     'hammerkopf': dict(
@@ -129,7 +129,7 @@ KOEPFE = {
                 (-0.050, 0.0095, -0.0020, 0.0660, 2.5), (-0.090, 0.0080, -0.0060, 0.0820, 2.4), (-0.130, 0.0066, -0.0090, 0.0980, 2.3),
                 (-0.165, 0.0044, -0.0103, 0.1080, 2.2), (-0.188, 0.0012, -0.0105, 0.1120, 2.2), (-0.194, 0.0003, -0.0100, 0.1110, 2.2)],
         anschliff=9, auge=(0.0580, 0.0295), bauch=0.13, einseitig=True, keil=(0.0145, 0.0075),
-        stoff=dict(zone=('x', 0.168, 0.190), rost=0.4, stempel=(-0.060, 0.045))),
+        stoff=dict(zone=('sichel', -0.194, 0.051, 0.0605, 0.005), rost=0.4, stempel=(-0.060, 0.045), auge_x=-0.030)),
 }
 
 
@@ -191,7 +191,7 @@ def stiel(sid):
         schn = [(z, profil_ellipse(rx * f, ry * f, 7, dx=dx, e=2.3)) for z, rx, ry, dx in _glatt(zs, 2)]
         o = netz(name, 'Stiel', 'Hickory', stab(schn, fase=0.002),
                  stoff=holz(art='hickory', stufe=1, stellen=GRIFFE['axt'], mark=(0.006, 0.019), risse_z=(o_z + 0.08, o_z + 0.19),
-                            aufkleber=(0.20, 0.27), stempel=0.53))
+                            aufkleber=(0.20, 0.27), stempel=0.53, hell=12))   # R10: Stiel hell gegen den Kopf (Hickory-Splint ist hell)
         # Draht unter dem Kopf wie D595 (Reparatur gegen Fehlschläge)
         z0, z1 = o_z + 0.100, o_z + 0.140
         rx, ry = 0.0218 * f, 0.0146 * f
@@ -215,7 +215,7 @@ def stiel(sid):
         schelle = 0.009 * 0.0006 * math.pi * (rk(z_k) + rky(z_k) + 0.004) * 7900 + 0.010 * 0.008 * 0.007 * 0.45 * 7900
         f = math.sqrt((j['masse'] - led - schelle) / m1)
         o = netz(name, 'Stiel', 'Esche', stab(facetten(f), fase=0.002, scharf=tuple(range(12))),
-                 stoff=holz(art='esche', stufe=3, stellen=GRIFFE['axt'], mark=(0.004, 0.016), zug=1.0))
+                 stoff=holz(art='esche', stufe=3, stellen=GRIFFE['axt'], mark=(0.004, 0.016), zug=1.0, hell=10))
         rx_ = lambda z: rk(z) * f; ry_ = lambda z: rky(z) * f
         schn = [(z, profil_ellipse(rx_(z) + 0.0018, ry_(z) + 0.0018, 8, e=2.0)) for z in (kragen[0], kragen[0] + 0.01, kragen[1] - 0.01, kragen[1])]
         netz(name, 'Kragen', 'Leder', stab(schn, fase=0.0008), masse=(led, *kragen), stoff=leder(stufe=3), uv=UV_WICKLUNG)
