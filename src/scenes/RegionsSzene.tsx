@@ -117,6 +117,7 @@ import type { Kampfbericht } from '../kampf/kampfende.js';
 import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429 } from '../kampf/waffenhand.js';
 import { kleideWaffen, toeneWaffenstahl, waffenmodellPfad } from '../kampf/waffenstoff.js';
 import { AXTBAU, TEILE_PFAD, baueTeilwaffe, setzeWaffenUmgebung, setzeWaffenGlanz } from '../kampf/teilwaffe.js';
+import { WAFFENSPIEGEL_AN, glaenzeWaffen, setzeGlanzUmgebung, setzeGlanzStaerke, himmelAbdruck, spiegelVeraltet } from '../kampf/waffenglanz.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeWahlAn, begrenzeBewohner, bewohnerWahl, bewohnerDatei, stelleBewohnerLod } from '../spieler/held.js';
 import { veredleBewohner } from '../spieler/hautmaterial.js';
@@ -2714,15 +2715,37 @@ function HimmelLicht({ s }: { s: Stimmung }) {
 }
 
 /**
- * D598: Spiegelung für die Teilwaffen (`?axtbau=`), wenn die Szene keine `scene.environment` hat (Vorgabe ohne
+ * D598/D600: Spiegelung für die Waffen, wenn die Szene keine `scene.environment` hat (Vorgabe ohne
  * `?echt=1`/`?umlicht=1`/`?hdri=1`). Dieselbe PMREM-Karte wie `HimmelLicht` (Himmel der Stimmung + Bodenscheibe), aber
- * **nur an den Waffen** und dort nur als Glanz (`teilwaffe.ts` nimmt den diffusen Anteil weg) — Licht und Look der Szene
- * (ADR-0018) bleiben unberührt. Ohne Umgebung spiegelt Metall in three.js nichts ausser der Sonne und liest matt (Flo
- * 06.12.2026: „zu matt und knetig“). Stärke folgt `scene.environmentIntensity` unter `?umlicht=1` (Tageslicht im Bild).
+ * **nur an den Waffen** und dort nur als Glanz — D598 für die Teil-Axt (`?axtbau=`, `teilwaffe.ts`), seit D600 auch für
+ * die festen Waffen aus `waffen.glb` (Metall und Glanzstoffe, `waffenglanz.ts`), standardmässig an, `?waffenspiegel=0`
+ * aus. Licht und Look der Szene (ADR-0018) bleiben unberührt. Ohne Umgebung spiegelt Metall in three.js nichts ausser der
+ * Sonne und liest matt (Flo 06.12.2026: „zu matt und knetig“). Stärke folgt `scene.environmentIntensity` unter
+ * `?umlicht=1` (0,9 × Tageslicht `umfeld`, je Bild in `Beleuchtung`).
+ *
+ * D600 Kosten: **eine** Karte für alle Waffen, ein dauerhafter `PMREMGenerator`; neu gebacken wird nur, wenn sich der
+ * Himmel merklich ändert (`spiegelVeraltet`: Farbe > 0,01 linear oder Sonne > 2,3°; im Tageslauf 158 Bakes je
+ * 24-min-Tag statt 720, `tests/waffenglanz.test.ts`) — die Tageszeit rückt alle 2 s vor, D598 buk
+ * deshalb alle 2 s neu. So folgt die Karte dem Himmel über den Tag, ohne je Bild zu rechnen.
  */
 function WaffenUmgebung({ s }: { s: Stimmung }) {
   const { gl } = useThree();
+  const lager = useRef<{ pmrem: THREE.PMREMGenerator; karte: THREE.Texture | null; abdruck: number[] | null } | null>(null);
   useEffect(() => {
+    const l = { pmrem: new THREE.PMREMGenerator(gl), karte: null as THREE.Texture | null, abdruck: null as number[] | null };
+    lager.current = l;
+    return () => {
+      setzeWaffenUmgebung(null); setzeGlanzUmgebung(null);
+      l.karte?.dispose(); l.pmrem.dispose();
+      lager.current = null;
+    };
+  }, [gl]);
+  useEffect(() => {
+    const l = lager.current;
+    if (!l) return;
+    const bodenfarbe = HEMIBODEN_MESSLAUF ?? s.hemiBoden ?? HEMI_BODEN;
+    const abdruck = himmelAbdruck({ farben: [s.zenit, s.horizont, s.nebel, s.sonne, bodenfarbe], sonnenstand: s.sonnenstand, wolken: s.wolken });
+    if (l.karte && !spiegelVeraltet(l.abdruck, abdruck)) return;
     const werte = {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
       sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken,
@@ -2731,19 +2754,18 @@ function WaffenUmgebung({ s }: { s: Stimmung }) {
     const himmel = baueHimmel(werte);
     setzeHimmel(himmel, werte);
     const boden = new THREE.Mesh(new THREE.CircleGeometry(400, 32).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(HEMIBODEN_MESSLAUF ?? s.hemiBoden ?? HEMI_BODEN).multiplyScalar(0.6), fog: false }));
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(bodenfarbe).multiplyScalar(0.6), fog: false }));
     boden.position.y = -2;
     const fang = new THREE.Scene();
     fang.add(himmel, boden);
-    const pmrem = new THREE.PMREMGenerator(gl);
-    const karte = pmrem.fromScene(fang, 0.02, 0.1, 2000).texture;
+    const karte = l.pmrem.fromScene(fang, 0.02, 0.1, 2000).texture;
+    himmel.geometry.dispose(); (himmel.material as THREE.Material).dispose();
+    boden.geometry.dispose(); (boden.material as THREE.Material).dispose();
+    const alt = l.karte;
+    l.karte = karte; l.abdruck = abdruck;
     setzeWaffenUmgebung(karte, UMLICHT_STAERKE);
-    return () => {
-      setzeWaffenUmgebung(null);
-      karte.dispose(); pmrem.dispose();
-      himmel.geometry.dispose(); (himmel.material as THREE.Material).dispose();
-      boden.geometry.dispose(); (boden.material as THREE.Material).dispose();
-    };
+    setzeGlanzUmgebung(karte, UMLICHT_STAERKE);
+    alt?.dispose();
   }, [gl, s]);
   return null;
 }
@@ -3856,7 +3878,10 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       }
       gl.toneMappingExposure = misch(belichtung, tageslicht.belichtung, ort);
       if (HDRI_AN || UMLICHT_AN) scene.environmentIntensity = misch(umfeldlicht, tageslicht.umfeld, ort);
-      else if (AXTBAU) setzeWaffenGlanz(misch(UMLICHT_STAERKE, tageslicht.umfeld, ort));   // D598: Waffenspiegelung
+      else if (WAFFENSPIEGEL_AN) {   // D598/D600: Waffenspiegelung, Stärke wie scene.environmentIntensity unter ?umlicht=1
+        const glanz = misch(UMLICHT_STAERKE, tageslicht.umfeld, ort);
+        setzeWaffenGlanz(glanz); setzeGlanzStaerke(glanz);
+      }
       if (scene.fog instanceof THREE.Fog) {
         scene.fog.color.lerpColors(lichtbasis.nebel, tageslicht.dunst, ort);
         scene.fog.near = misch(s.nebelNah, tageslicht.nebelNah, ort);
@@ -3892,7 +3917,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       <hemisphereLight ref={halbkugel} args={[s.umgebung, bodenfarbe, fuelllicht]} />
       {HDRI_AN && <HdriLicht />}
       {UMLICHT_AN && <HimmelLicht s={s} />}
-      {!HDRI_AN && !UMLICHT_AN && AXTBAU && <WaffenUmgebung s={s} />}
+      {!HDRI_AN && !UMLICHT_AN && WAFFENSPIEGEL_AN && <WaffenUmgebung s={s} />}
       <directionalLight
         ref={sonne}
         position={s.sonnenstand as unknown as [number, number, number]}
@@ -5076,6 +5101,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
             if (teil !== teilAxt) o.material = (o.material as THREE.Material).clone();
           });
           gruppe.add(teil);
+          glaenzeWaffen(teil);   // D600: Metall und Glanzstoffe spiegeln die Umgebung (nach dem Klonen der Materialien)
         }
         // D429: Zweihand-Fällaxt — der Ursprung liegt an der vorderen Griffstelle, die linke Hand hält das Stielende
         // (`griff_links` aus `tools/waffenmodelle.py`); die Szene lässt den Stiel je Bild durch die rechte Hand gleiten.
