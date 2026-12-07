@@ -4,6 +4,8 @@ shelf-life-days: 30
 ---
 # Übergabe M1-Sitzung → Codex (25.11.2026)
 
+**Relief D563/D564.** Eigenschatten im Boden-Relief gebaut, aber Vorgabe aus (`?pomschatten=1`, praktisch unsichtbar bei 2–6 cm); Relief am Fels an (`?felspom=0`). [Befund](MESSLAUF.md#d563-und-d564--eigenschatten-und-fels-relief).
+
 **Dichterer Dunst D561.** Spiel-Dunst ×4 gegenüber dem Zielbild, benannte Abweichung; `?dunst=1` zeigt die Zielbild-Dichte. [Messung](MESSLAUF.md#d561--dichterer-dunst-über-der-felsmulde).
 
 **Volumennebel D560.** Hofdunst der Felsmulde als Volumen mit Lichtbahnen. [Bildpaare, Video und Kosten](MESSLAUF.md#d560--volumennebel-über-der-felsmulde).

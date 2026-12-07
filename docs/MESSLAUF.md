@@ -2646,3 +2646,20 @@ Aus der Abnahmekamera ändert auch ×7 wenig: Die Sonne fällt seitlich ein, und
 
 Der Faktor kostet nichts Messbares, der Pass selbst etwa 0,3 ms wie in D560. Ob die Bahnen beim Gehen ruhig stehen, ist nicht beurteilt.
 
+## D563 und D564 — Eigenschatten und Fels-Relief
+
+Flo hat am 06.12.2026 nach einem Beitrag zu Normal Maps, Height Maps und POM beides freigegeben: Eigenschatten im Boden-Relief und Relief am Fels.
+
+**D563, Eigenschatten.** Vom Treffpunkt des Boden-POM (D559) läuft ein Strahl mit 8 Proben zur Sonne durch dieselbe Scanhöhe. Liegt sie über dem Strahl, dämpft das nur das direkte Sonnenlicht im Lichtpfad (`lights_fragment_begin`, erste Richtung), nicht das Himmelslicht. Die Logik ist im Prüfmodus belegt: Mit fünffacher Relieftiefe zeigen sich Schattenflecken an den Flanken von Steinen und Laub. Mit den eingestellten Tiefen (Erde 2,5 cm, Laub 2 cm, Schutt 6 cm, je auf 2–3 m Scan) und Sonne über etwa 20° ist praktisch nichts zu sehen: Die Flanken im Scan sind flacher als der Sonnenstrahl. Das ist physikalisch stimmig, kein Fehler. Weil er trotzdem bis etwa 0,5 ms kostet, ist er **vorgegeben aus** und mit `?pomschatten=1` einschaltbar. Lohnt erst, wenn die Relieftiefen gemessen und grösser sind oder die Sonne sehr tief steht. Die Waldboden-Ansicht aus D559 liegt ganz im Baumschatten und taugt dafür nicht.
+
+**D564, Fels-Relief.** Die steilen Hänge, die der Boden triplanar mit `mossy_rock` zeichnet, bekommen POM aus der Höhe im Alpha dieses Scans. Der Versatz wird in Weltmetern entlang der Fläche gerechnet (Blick ohne Normalanteil, geteilt durch den Normalanteil) und gilt für alle drei Projektionen zugleich, so bleiben die Übergänge deckungsgleich. Achsen unter 5 % werden nicht gelesen. Tiefe 0,12 m ist eine Schätzung (D398), voll bis 8 m, aus ab 14 m, 5–12 Lagen und 3 Verfeinerungen. Schalter `?felspom=0`. Testort ist der Steilhang westlich der Felsmulde (`absetzen=-925,600,90` mit `stimmung=zielbildfels`). Im Standbild sind die Steine nur leicht versetzt (`.cache/bilder/D564/hang-fels-ausschnitt.jpg`). Ganze Bilder lassen sich dort nicht pixelweise vergleichen, weil die Baumschatten zwischen zwei Aufnahmen wandern. Ob das Relief beim Gehen trägt, ist nicht beurteilt.
+
+| M1, 1440 × 900, ungedeckelt, Steilhang westlich der Felsmulde | B/s |
+| --- | ---: |
+| ohne beides (2 Läufe) | 90 / 86 |
+| nur Eigenschatten | 85 |
+| nur Fels-Relief | 90 |
+| beides (2 Läufe) | 87 / 86 |
+
+Die Unterschiede liegen im Rauschen der Wiederholung (86–90).
+

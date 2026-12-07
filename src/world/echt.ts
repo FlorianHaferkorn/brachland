@@ -121,6 +121,11 @@ export const EFEUKARTEN_AN = suche.get('efeukarten') !== '0';
 export const POM_AN = suche.get('pom') !== '0';
 /** D559: Parallax Occlusion Mapping am Boden (`bodenpom.ts`), Schutt/Laub/Erde im Nahbereich; `bodenpom=0` zeigt den Stand davor. */
 export const BODEN_POM_AN = POM_AN && suche.get('bodenpom') !== '0';
+/** D563: Eigenschatten im Boden-Relief (`bodenpom.ts`). Vorgabe aus: Bei 2–6 cm Relief und Sonne über ~20° fällt er
+ * kaum ins Gewicht (Messlauf D563); `pomschatten=1` schaltet ihn ein. */
+export const BODEN_POM_SCHATTEN_AN = BODEN_POM_AN && suche.get('pomschatten') === '1';
+/** D564: Relief am Fels (`bodenpom.ts`, `FELS_POM`); `felspom=0` zeigt den Stand davor. */
+export const FELS_POM_AN = POM_AN && suche.get('felspom') !== '0';
 /** D363: Gebäude aus `content/hofbauten.json` als Hof-Baukasten-Modell (Blender, D360) statt des erzeugten Hauses. */
 export const HOFBAU_AN = weltteil('hofbau') || an('hofbau');
 /** D361: Bodenstreu als gebackene Karten (Laub, Nadeln, Kies, Zweige) um die Spielfigur; `streu=0` schaltet ab. */

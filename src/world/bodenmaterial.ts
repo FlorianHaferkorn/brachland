@@ -29,7 +29,8 @@ import { PALETTE } from './palette.js';
 import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenbereich } from './wiesenbereich.js';
 import { MILBINGERDETAIL_AN, MILBINGERSUBSTANZ_AN, WEHRUFER_AN, WELTLOOK_AN } from './echt.js';
 import { OBERFLAECHEN_GLSL } from './oberflaechen.js';
-import { BODEN_POM_AN, BODEN_POM_GLSL, BODEN_POM_PARS } from './bodenpom.js';
+import { BODEN_POM_AN, BODEN_POM_GLSL, BODEN_POM_LICHT_GLSL, BODEN_POM_PARS, FELS_POM_GLSL, FELS_POM_PARS } from './bodenpom.js';
+import { BODEN_POM_SCHATTEN_AN, FELS_POM_AN } from './echt.js';
 import { GEWAESSER_ECHT, GRAS_ECHT, GRAS_VIEL, HOF_AN, HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN } from './echt.js';
 
 /**
@@ -282,6 +283,7 @@ vec3 scanNormalenbeitrag(sampler2D t, vec2 uv, float wechsel, vec3 basis, float 
   return scanAufWelt(normalize(mix(a, b, wechsel)), basis) * gewicht;
 }
 ${BODEN_POM_PARS}
+${FELS_POM_PARS}
 `;
 
 /** Weltmasse der Scans in Metern (Poly Haven `dimensions`), Fels zweifach gestreckt: Hänge sind gross. */
@@ -323,6 +325,7 @@ ${BODEN_POM_GLSL}
   // (maximale Scan-Höhe bei Gewicht null, mit Reserve für die Achsenmischung).
   vec3 hoehen = scanGewicht.xyz + vec3(sWiese.a, sWald.a, sSchutt.a) * 0.6;
   vec3 felsUv = vWeltPos * felsSkala, felsDx = dFdx(felsUv), felsDy = dFdy(felsUv);
+${FELS_POM_GLSL}
   vec4 sFels = vec4(0.0);
   if (scanGewicht.w > 0.0 || max(max(hoehen.x, hoehen.y), hoehen.z) <= 0.61) {
     sFels = textureGrad(uFelsFarbe, felsUv.zy, felsDx.zy, felsDy.zy) * felsAchse.x
@@ -684,7 +687,10 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
         + (moor ? 'roughnessFactor = mix(roughnessFactor, mix(.94 - .19 * torfufer, .98, moosdecke), moorBoden);\n' : ''))
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + RELIEF_GLSL + DETAIL_GLSL + (HOF_AN ? HOF_BODEN_NORMAL : ''))
       .replace('#include <common>', '#include <common>\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\nuniform float uHimmel;')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + HIMMEL_GLSL + (HOF_AN ? 'reflectedLight.indirectDiffuse *= mix(1.0, hofBodenArm.r, hofBodenAnteil * 0.5);' : ''));
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + HIMMEL_GLSL + (HOF_AN ? 'reflectedLight.indirectDiffuse *= mix(1.0, hofBodenArm.r, hofBodenAnteil * 0.5);' : ''))
+      // D563: Eigenschatten im Relief greift nur ins direkte Sonnenlicht, nicht ins Himmelslicht.
+      .replace('#include <lights_fragment_begin>', !BODEN_POM_SCHATTEN_AN ? '#include <lights_fragment_begin>' : THREE.ShaderChunk.lights_fragment_begin.replace(
+        'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n' + BODEN_POM_LICHT_GLSL));
     if (moor) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
         '#include <common>\nuniform vec3 uMoor;\nuniform vec3 uTorf;\nuniform vec3 uTorfmoos;');
@@ -753,13 +759,14 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
   }
   // D559: Parallax am Boden braucht die Scan-Höhen im Alpha; ohne Scans (DETAIL_AUS) bleibt der Boden flach.
   if (BODEN_POM_AN && !DETAIL_AUS) material.defines = { ...material.defines, BODENPOM: '' };
+  if (FELS_POM_AN && !DETAIL_AUS) material.defines = { ...material.defines, FELSPOM: '' };
   material.customProgramCacheKey = () => 'brachland-boden-v8' + (feldweghub ? '-radrelief' : '') + (BOESCHUNG_AN ? '-boeschung' : '') + (abfluss ? '-rohr' : '') + (trittweg ? '-trittweg' + trittweg.anzahl : '') + (GRAS_ECHT ? '-gras' : '') + (GRAS_VIEL ? '-viel' : '') + (GEWAESSER_ECHT ? '-gewaesser' : '') + (BODEN_KANTIG ? '-kantig' : '') + (MIT_UFER ? '' : '-trocken') + (HOF_AN ? '-scanhof' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? (HOF_GRAS_AN ? '-ortsalterung-pfad' : '-ortsalterung') : '') + (wiesenbereich ? '-wiesenbereich' : '');
 
   if (moor) material.defines = { ...material.defines, MOORBODEN: '' };
   if (GELAENDEBILD_AN || BODENSCAN_AN || moor) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + (GELAENDEBILD_AN ? '-gestein' : '')
-      + (BODENSCAN_AN ? '-scanbudget' : '') + (moor ? '-moor' : '') + (BODEN_POM_AN && !DETAIL_AUS ? '-bodenpom' : '');
+      + (BODENSCAN_AN ? '-scanbudget' : '') + (moor ? '-moor' : '') + (BODEN_POM_AN && !DETAIL_AUS ? '-bodenpom' + (BODEN_POM_SCHATTEN_AN ? '2' : '') : '') + (FELS_POM_AN && !DETAIL_AUS ? '-felspom' : '');
   }
   if (milbinger) {
     const basis = material.customProgramCacheKey;

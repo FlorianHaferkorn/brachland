@@ -35,6 +35,28 @@ export const BODEN_POM = {
   tiefe: [0.025, 0.02, 0.06] as const,
   /** Abdunkeln tiefer Stellen (Fugen zwischen Steinen, Laubtaschen), Anteil bei voller Tiefe. */
   fuge: 0.15,
+  /** D563: Proben des Schattenstrahls vom Treffpunkt zur Sonne. */
+  schattenSchritte: 8,
+  /** Kantenschärfe: Tiefenüberstand (Anteil der Relieftiefe), ab dem eine Stelle voll im Schatten liegt. */
+  schattenKante: 0.15,
+} as const;
+
+/**
+ * D564: Relief am Fels (triplanar, `mossy_rock`, Höhe im Alpha). Der Versatz wird in Weltmetern entlang der Fläche
+ * gerechnet (Blick ohne Normalanteil, geteilt durch dessen Normalanteil) und auf alle drei Projektionen zugleich
+ * gelegt — so bleiben die Achsen an Übergängen deckungsgleich. Tiefe 0,12 m ist eine Schätzung aus dem Scan
+ * (Felsplatten mit Moospolstern, Bild 3 m auf 6 m gestreckt), kein Messwert (D398).
+ */
+export const FELS_POM = {
+  tiefe: 0.12,
+  schritteMin: 5,
+  schritteMax: 12,
+  verfeinerung: 3,
+  nahVoll: 8,
+  nahEnde: 14,
+  /** Blick fast streifend zur Felsfläche: aus. */
+  flachAus: 0.1,
+  flachVoll: 0.25,
 } as const;
 
 const glatt = (a: number, b: number, x: number) => {
@@ -62,6 +84,10 @@ const f = (x: number) => x.toFixed(4);
  */
 export const BODEN_POM_GLSL = /* glsl */ `
 #ifdef BODENPOM
+  // D563: Treffer für den Eigenschatten (lights_fragment_begin) im Hauptblock halten.
+  float pomSchattenTiefe = 0.0, pomSchattenWeg = 0.0;
+  vec2 pomSW = vec2(0.0), pomSL = vec2(0.0), pomSS = vec2(0.0), pomSDxW = vec2(0.0), pomSDyW = vec2(0.0), pomSDxL = vec2(0.0), pomSDyL = vec2(0.0);
+  vec3 pomSAnteil = vec3(0.0); bool pomSZweit = false;
   {
     // Ableitungen vor jeder Verzweigung (gleichförmiger Kontrollfluss), gedreht wie die zweite Lage.
     bool pomZweit = scanWechsel > 0.5;
@@ -100,6 +126,9 @@ export const BODEN_POM_GLSL = /* glsl */ `
         }
         o = (oa + ob) * 0.5;
         uvWiese += o * 0.5; uvWald += o / 3.0; uvSchutt += o * 0.5;
+        pomSchattenTiefe = (la + lb) * 0.5; pomSchattenWeg = pomSumme * pomGewicht;
+        pomSW = uvWiese; pomSL = uvWald; pomSS = uvSchutt; pomSAnteil = pomAnteil; pomSZweit = pomZweit;
+        pomSDxW = pomDxW; pomSDyW = pomDyW; pomSDxL = pomDxL; pomSDyL = pomDyL;
         // Nur was deutlich unter der mittleren Scanhöhe liegt, dunkelt ab — die Fläche als Ganzes behält ihre Helligkeit.
         diffuseColor.rgb *= 1.0 - ${f(BODEN_POM.fuge)} * smoothstep(0.6, 0.95, (la + lb) * 0.5) * pomGewicht;
       }
@@ -121,5 +150,77 @@ float bodenPomHoehe(vec2 uvW, vec2 uvL, vec2 uvS, vec2 o, bool zweit, vec3 antei
   if (anteil.z > 0.01) hoehe += textureGrad(uSchuttFarbe, s, dxW, dyW).a * anteil.z;
   return hoehe;
 }
+
+// D563: Eigenschatten im Relief. Vom Treffpunkt (Tiefe t0 unter der Oberkante) steigt ein Strahl zur Sonne; liegt die
+// Scanhöhe irgendwo über ihm, verdeckt das Relief die Sonne. Weg in Weltmetern je voller Tiefe: L.xz / L.y · Tiefe.
+float bodenPomSchatten(vec3 L, float t0, float tiefe, vec2 uvW, vec2 uvL, vec2 uvS, bool zweit, vec3 anteil,
+                       vec2 dxW, vec2 dyW, vec2 dxL, vec2 dyL) {
+  if (t0 < 0.02 || tiefe < 1e-4 || L.y < 0.03) return 1.0;
+  vec2 weg = L.xz / max(L.y, 0.06) * tiefe;
+  float ueber = 0.0;
+  for (int i = 1; i <= ${BODEN_POM.schattenSchritte}; i++) {
+    float t = t0 * float(i) / ${BODEN_POM.schattenSchritte}.0;
+    float flaeche = 1.0 - bodenPomHoehe(uvW, uvL, uvS, weg * t, zweit, anteil, dxW, dyW, dxL, dyL);
+    ueber = max(ueber, (t0 - t) - flaeche);
+  }
+  return 1.0 - smoothstep(0.0, ${f(BODEN_POM.schattenKante)}, ueber);
+}
+#endif
+`;
+
+/** D563: in `lights_fragment_begin` direkt nach `getDirectionalLightInfo` — nur die erste (Sonnen-)Richtung. */
+export const BODEN_POM_LICHT_GLSL = /* glsl */ `
+#ifdef BODENPOM
+		if (UNROLLED_LOOP_INDEX == 0 && pomSchattenWeg > 0.0)
+			directLight.color *= bodenPomSchatten(inverseTransformDirection(directLight.direction, viewMatrix), pomSchattenTiefe, pomSchattenWeg,
+				pomSW, pomSL, pomSS, pomSZweit, pomSAnteil, pomSDxW, pomSDyW, pomSDxL, pomSDyL);
+#endif
+`;
+
+/** D564: Felshöhe aus dem triplanaren Alpha; Achsen unter 5 % Gewicht werden nicht gelesen. */
+export const FELS_POM_PARS = /* glsl */ `
+#ifdef FELSPOM
+float felsPomHoehe(vec3 uv, vec3 achse, vec3 dx, vec3 dy) {
+  float h = 0.0, w = 0.0;
+  if (achse.x > 0.05) { h += textureGrad(uFelsFarbe, uv.zy, dx.zy, dy.zy).a * achse.x; w += achse.x; }
+  if (achse.y > 0.05) { h += textureGrad(uFelsFarbe, uv.xz, dx.xz, dy.xz).a * achse.y; w += achse.y; }
+  if (achse.z > 0.05) { h += textureGrad(uFelsFarbe, uv.xy, dx.xy, dy.xy).a * achse.z; w += achse.z; }
+  return h / max(w, 1e-3);
+}
+#endif
+`;
+
+/** D564: nach \`felsUv\`, \`felsDx\`, \`felsDy\` und vor dem ersten Felslesen in \`SCAN_GLSL\`. */
+export const FELS_POM_GLSL = /* glsl */ `
+#ifdef FELSPOM
+  if (scanGewicht.w > 0.05) {
+    vec3 fpBlick = cameraPosition - vWeltPos;
+    float fpAbstand = length(fpBlick);
+    fpBlick /= max(fpAbstand, 1e-3);
+    float fpKos = dot(fpBlick, scanBasis);
+    float fpGewicht = (1.0 - smoothstep(${f(FELS_POM.nahVoll)}, ${f(FELS_POM.nahEnde)}, fpAbstand))
+                    * smoothstep(${f(FELS_POM.flachAus)}, ${f(FELS_POM.flachVoll)}, fpKos) * smoothstep(0.05, 0.3, scanGewicht.w);
+    if (fpGewicht > 0.01) {
+      vec3 fpWeg = -(fpBlick - scanBasis * fpKos) / max(fpKos, 0.1) * ${f(FELS_POM.tiefe)} * fpGewicht * felsSkala;
+      float fpLagen = mix(${f(FELS_POM.schritteMax)}, ${f(FELS_POM.schritteMin)}, clamp(fpKos, 0.0, 1.0));
+      float fpLage = 1.0 / fpLagen;
+      vec3 o = vec3(0.0); float l = 0.0;
+      float h = 1.0 - felsPomHoehe(felsUv, felsAchse, felsDx, felsDy);
+      for (int i = 0; i < ${FELS_POM.schritteMax}; i++) {
+        if (float(i) >= fpLagen || l >= h) break;
+        o += fpWeg * fpLage; l += fpLage;
+        h = 1.0 - felsPomHoehe(felsUv + o, felsAchse, felsDx, felsDy);
+      }
+      if (l > 0.0) {
+        vec3 oa = o - fpWeg * fpLage, ob = o; float la = l - fpLage, lb = l;
+        for (int i = 0; i < ${FELS_POM.verfeinerung}; i++) {
+          vec3 om = (oa + ob) * 0.5; float lm = (la + lb) * 0.5;
+          if (lm >= 1.0 - felsPomHoehe(felsUv + om, felsAchse, felsDx, felsDy)) { ob = om; lb = lm; } else { oa = om; la = lm; }
+        }
+        felsUv += (oa + ob) * 0.5;
+        diffuseColor.rgb *= 1.0 - ${f(BODEN_POM.fuge)} * smoothstep(0.6, 0.95, (la + lb) * 0.5) * fpGewicht * scanGewicht.w;
+      }
+    }
+  }
 #endif
 `;
