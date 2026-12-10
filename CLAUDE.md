@@ -146,6 +146,15 @@ entschieden und löst den Soulslike-Park-Punkt aus ADR-0004 für das Regelwerk a
 D196); die Gestalt fremder Vorbilder bleibt tabu. Anfragen in die geparkten Richtungen werden
 nicht still umgesetzt, erst ADR-0004 ablösen.
 
+### Sitzungs-Hygiene: Kontextlänge ist der Kostentreiber (Vorschlag, 09.12.2026)
+Gemessen an den Claude-Code-Logs (22.11.–07.12.2026, nach Dedup je `requestId`): **eine** Langläufer-Sitzung
+trug 915,6 von 996,4 Mio Tokens (92 %). Haupt-Thread Median-Kontext 343k (Maximum 965k), 22 Subagent-Dateien
+mit Median-Kontext 303k, 12 Cache-Brüche über 100k. Jeder Request liest den ganzen Kontext neu; Forks erben ihn.
+Kurze Sitzungen liegen bei 145–225k.
+- Eine Sitzung je Feature bzw. PR-Runde; danach neue Sitzung statt weiterer Themen im selben Thread.
+- Ab etwa 250k Kontext `/compact` oder Sitzungswechsel, nicht weiterlaufen lassen (Richtwert aus der Messung, kein Grenzwert; die automatische Compaction greift laut Docs bei Sonnet 5.5 erst bei etwa 367k).
+- ⚠️ UNKLAR: wie das Ultra-Abo Cache-Reads auf das Limit anrechnet; ob 92 % der Tokens auch 92 % der Limit-Last sind, ist nicht belegt.
+
 ### Compliance-Check
 ```bash
 make check     # Drift-Gate + typecheck + Tests + Schema-Validierung + quality + geometrie
