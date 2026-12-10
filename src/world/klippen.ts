@@ -76,7 +76,7 @@ function koerper(
     const drei = nx * rx + ny * ry + nz * rz < 0 ? [a, c, b] : [a, b, c];
     // Streuung je Fläche, nicht je Vertex — sonst verläuft die Farbe über die
     // Kante und die Flachschattierung verliert genau das, wofür sie da ist.
-    const s = 0.84 + streu() * 0.32;
+    const s = 0.96 + streu() * 0.08;
     for (const v of drei) {
       pos.push(v[0], v[1], v[2]);
       col.push(farbe[0] * s, farbe[1] * s, farbe[2] * s);
@@ -112,6 +112,7 @@ export interface Klippe {
   /** Drehung um Y, sodass die Platte im Hang steht. */
   drehung: number;
   variante: number;
+  bodennormale: [number, number, number];
 }
 
 /**
@@ -175,23 +176,33 @@ export function findeKlippen(
 
       const k = i * reihen + j;
       const x = xVon(i), z = zVon(j);
-      const h = hoeheAn(x, z);
       const grad = grade[k];
       // Falllinie: Die Wand steht quer dazu, mit dem Rücken zum Berg.
       const richtung = Math.atan2(gefaelleX[k], gefaelleZ[k]);
       // Höhe der Wand aus dem Gefälle: steiler heißt höher, gedeckelt bei 14 m.
       const hoehe = Math.min(14, 2.5 + (grad - KLIPPE_AB_GRAD) * 0.5 + zufall() * 3);
-      raus.push({
-        position: [x + (zufall() - 0.5) * RASTER * 0.5,
-                   h - hoehe * 0.35,
-                   z + (zufall() - 0.5) * RASTER * 0.5],
-        hoehe,
-        // Breiter als das Raster, damit Nachbarn ineinandergreifen. Darunter
-        // stehen sie einzeln und das Band zerfällt wieder in Steine.
-        breite: 10 + zufall() * 12,
-        drehung: richtung + (zufall() - 0.5) * 0.4,
-        variante: Math.floor(zufall() * KLIPPEN_VARIANTEN),
-      });
+      const a = x + (zufall() - 0.5) * RASTER * 0.5;
+      const b = z + (zufall() - 0.5) * RASTER * 0.5;
+      const breite = 10 + zufall() * 12;
+      const drehung = richtung + (zufall() - 0.5) * 0.4;
+      const variante = Math.floor(zufall() * KLIPPEN_VARIANTEN);
+      const radius = breite * 0.28;
+      const gx = (hoeheAn(a + radius, b) - hoeheAn(a - radius, b)) / (2 * radius);
+      const gz = (hoeheAn(a, b + radius) - hoeheAn(a, b - radius)) / (2 * radius);
+      const laenge = Math.hypot(gx, 1, gz);
+      let fuss = hoeheAn(a, b);
+      // Auch die seitlichen Auflager müssen im Gelände liegen. Auf einem konvexen
+      // Hang reicht die Mitte allein nicht, selbst nach Ausrichtung an der Hangnormalen.
+      for (let k = 0; k < 8; k++) {
+        const winkel = k * Math.PI / 4;
+        const u = Math.cos(winkel) * breite * 0.5;
+        const v = Math.sin(winkel) * breite * 0.22;
+        const dx = Math.cos(drehung) * u + Math.sin(drehung) * v;
+        const dz = -Math.sin(drehung) * u + Math.cos(drehung) * v;
+        fuss = Math.min(fuss, hoeheAn(a + dx, b + dz) - dx * gx - dz * gz);
+      }
+      raus.push({ position: [a, fuss - hoehe * 0.35, b], hoehe, breite, drehung, variante,
+        bodennormale: [-gx / laenge, 1 / laenge, -gz / laenge] });
     }
   return raus;
 }
@@ -298,38 +309,69 @@ export function baueKlippenGeometrie(variante: number): THREE.BufferGeometry {
       (_, i) => (0.86 + zufall() * 0.28) * (i === kluft ? 0.68 : 1));
   };
 
-  const baenke = 2 + Math.floor(zufall() * 2);
-  let unten = 0;
-  for (let i = 0; i < baenke; i++) {
-    const ecken = 5 + Math.floor(zufall() * 3);
-    const oberste = i === baenke - 1;
-    const rUnten = 0.5 * (0.96 - i * 0.10);
-    const hoch = (1 / baenke) * (0.9 + zufall() * 0.3);
-    const dreh = zufall() * Math.PI * 2;
-    const radien = radienFuer(ecken);
+  let glatteEcken = 0;
+  // Formen der Eisüberprägung: Luv flach auflaufend, Lee abgerissen.
+  // Im gebankten Aufschluss bleibt dagegen ein durchgehendes Schichtfallen
+  // von der ersten bis zur letzten Bank erkennbar.
+  const rundhoecker = variante === 1 || variante === 4;
+  const einfallen = variante % 2 === 0 ? .20 : -.17;
+  if (rundhoecker) {
+    const seiten=13;
+    // Durchgängige Fläche ohne verdeckte Deckel zwischen den Höhenringen.
+    const reihen = [[-.10,.54,-.055],[.21,.53,-.01],[.52,.46,.05],[.73,.34,.10],[.84,.17,.13],[.86,.037,.14]]
+      .map(([y,r,v]) => Array.from({length:seiten},(_,k)=>{
+        const a=k*2*Math.PI/seiten+.19, quer=Math.cos(a), hang=Math.sin(a);
+        const umfang=r*(1+.07*Math.sin(a*3+variante));
+        return [v+quer*umfang, y+.14*quer*(1-y)+.025*Math.cos(a*4+variante), hang*umfang*.62] as const;
+      }));
+    const ton=FELS[variante===4?1:0];
+    const punkt=(p: readonly number[])=>{pos.push(...p);col.push(...ton);};
+    for(let i=1;i<reihen.length;i++)for(let k=0;k<seiten;k++){
+      const j=(k+1)%seiten,a=reihen[i-1],b=reihen[i];
+      for(const p of [a[k],b[k],b[j],a[k],b[j],a[j]])punkt(p);
+    }
+    const letzte=reihen[reihen.length-1];
+    for(let k=0;k<seiten;k++){punkt(letzte[k]);punkt([.14,.873,0]);punkt(letzte[(k+1)%seiten]);}
+    glatteEcken = pos.length / 3;
+  } else {
+    const baenke = 2 + Math.floor(zufall() * 2);
+    let unten = 0;
+    for (let i = 0; i < baenke; i++) {
+      const ecken = 6 + Math.floor(zufall() * 3);
+      const oberste = i === baenke - 1;
+      const rUnten = .5*(.96-i*.10);
+      const hoch = (1 / baenke) * (0.9 + zufall() * 0.3);
+      const dreh = zufall() * Math.PI * 2;
+      const radien = radienFuer(ecken);
 
-    const uEcken = grundriss(radien, rUnten, dreh);
-    // Oberseite: dieselben Radien, nur kleiner, seitlich versetzt und um ein
-    // Viertel Eckenabstand verdreht. Die Verdrehung kippt jede Seitenfläche
-    // einzeln — ohne sie wäre es ein Kegelstumpf und das Licht träfe alle
-    // Flächen gleich, genau der Fehler der ersten Fassung.
-    const oEcken = grundriss(
-      radien, rUnten * (oberste ? 0.76 + zufall() * 0.12 : 0.86 + zufall() * 0.10),
-      dreh + Math.PI / (ecken * 2),
-      (zufall() - 0.5) * rUnten * 0.72, (zufall() - 0.5) * rUnten * 0.34,
-    );
+      const uEcken = grundriss(radien, rUnten, dreh);
+      // Oberseite: dieselben Radien, nur kleiner, seitlich versetzt und um ein
+      // Viertel Eckenabstand verdreht. Die Verdrehung kippt jede Seitenfläche
+      // einzeln — ohne sie wäre es ein Kegelstumpf und das Licht träfe alle
+      // Flächen gleich, genau der Fehler der ersten Fassung.
+      const oEcken = grundriss(
+        radien, rUnten * (oberste ? 0.76 + zufall() * 0.12 : 0.86 + zufall() * 0.10),
+        dreh + Math.PI / (ecken * 2),
+        (zufall() - 0.5) * rUnten * 0.72, (zufall() - 0.5) * rUnten * 0.34,
+      );
 
-    // Bänke greifen um ein Viertel ineinander, sonst klafft an der Fuge Licht
-    // durch, sobald die obere Bank an einer Stelle schmaler ist als die untere.
-    const yU = uEcken.map(() => unten - (i > 0 ? hoch * 0.25 : 0));
-    // Krone: oben am stärksten gebrochen. Unten kaum — diese Kanten
-    // verschwinden ohnehin unter der nächsten Bank.
-    const bruch = oberste ? 0.30 : 0.12;
-    const yO = oEcken.map(() => unten + hoch * (1 - zufall() * bruch));
-    const first = unten + hoch * (1 + (oberste ? 0.05 + zufall() * 0.09 : 0.02));
+      // Bänke greifen um ein Viertel ineinander, sonst klafft an der Fuge Licht
+      // durch, sobald die obere Bank an einer Stelle schmaler ist als die untere.
+      const yU = uEcken.map(() => unten - (i > 0 ? hoch * 0.25 : 0));
+      // Krone: oben am stärksten gebrochen. Unten kaum — diese Kanten
+      // verschwinden ohnehin unter der nächsten Bank.
+      const bruch = oberste ? 0.30 : 0.12;
+      const yO = oEcken.map(() => unten + hoch * (1 - zufall() * bruch));
+      const first = unten + hoch * (1 + (oberste ? 0.05 + zufall() * 0.09 : 0.02));
 
-    koerper(uEcken, oEcken, yU, yO, first, pos, col, FELS[i % FELS.length], zufall);
-    unten += hoch;
+      for(let k=0;k<ecken;k++){
+        yU[k] += einfallen*uEcken[k].x;
+        yO[k] += einfallen*oEcken[k].x;
+      }
+      koerper(uEcken, oEcken, yU, yO, first, pos, col, FELS[i % FELS.length], zufall);
+      unten += hoch;
+    }
+
   }
 
   const bloecke = 5 + Math.floor(zufall() * 3);
@@ -360,6 +402,23 @@ export function baueKlippenGeometrie(variante: number): THREE.BufferGeometry {
   // Material mit den Props, und ein fehlendes Attribut ergibt dort Müll.
   g.setAttribute('aWind', new THREE.BufferAttribute(new Float32Array(pos.length / 3), 1));
   g.computeVertexNormals();
+  // Die Projektionsachse ist pro Dreieck fest. Die geglättete Lichtnormale am
+  // Rundhöcker darf zwei Ecken desselben Dreiecks nicht auf verschiedene UV-Ebenen setzen.
+  g.setAttribute('aFelsFlaeche', g.getAttribute('normal').clone());
+  if (glatteEcken) {
+    // Schliff glättet die zusammenhängende Oberfläche; Gesteinsbruch im Schutt bleibt kantig.
+    const n = g.getAttribute('normal'), summen = new Map<string, THREE.Vector3>();
+    const schluessel = (i: number) => pos.slice(3*i, 3*i+3).join(',');
+    for(let i=0; i<glatteEcken; i++) {
+      const id = schluessel(i), summe = summen.get(id) ?? new THREE.Vector3();
+      summe.add(new THREE.Vector3().fromBufferAttribute(n,i)); summen.set(id,summe);
+    }
+    for (const v of summen.values()) v.normalize();
+    for(let i=0; i<glatteEcken; i++) {
+      const v = summen.get(schluessel(i))!;
+      n.setXYZ(i,v.x,v.y,v.z);
+    }
+  }
   g.computeBoundingSphere();
   return g;
 }

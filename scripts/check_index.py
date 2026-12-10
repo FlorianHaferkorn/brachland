@@ -36,7 +36,9 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-IGNORE_DIRS = {".git", "node_modules", "dist", "build", ".venv", "venv",
+# "node_modules 2": echter Paketordner, `node_modules` zeigt als Link darauf (iCloud-Umbenennung, 19.11.2026).
+# "worktrees": `.claude/worktrees/` sind Arbeitskopien paralleler Sitzungen, gitignored, nicht Teil des Repos.
+IGNORE_DIRS = {".git", "node_modules", "node_modules 2", "worktrees", "dist", "build", ".venv", "venv",
                "__pycache__", ".stubs", ".next", "out", "target"}
 EXEMPT_FILES = {"_INDEX.md", "README.md", "README_Template.md", "_MANIFEST.md",
                 "CHANGELOG.md", "LICENSE.md", "NAVIGATION_PHILOSOPHY.md",
