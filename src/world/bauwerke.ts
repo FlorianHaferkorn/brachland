@@ -17,14 +17,18 @@
  */
 import { z } from 'zod';
 import REGISTER from '../../public/bauten/register.json';
+import ZIEL_REGISTER from '../../public/bauten-ziel/register.json';
 import STAEMME from '../../public/bauten/staemme.json';
 import { AKTIVE_REGION } from '../spiel/region.js';
+import { ZIELORT } from '../spiel/zielort.js';
+import { LOOK_FELS_AN, WELTZIELBAU_AN } from './echt.js';
 
 export const Terrasse = z.object({ x: z.number(), z: z.number(), rInnen: z.number().positive(), rAussen: z.number().positive() });
 export type Terrasse = z.infer<typeof Terrasse>;
 
 export const Bauwerk = z.object({
   name: z.string().regex(/^[a-z0-9-]+$/),
+  weltStandard: z.boolean().optional(),
   /**
    * Region, in deren Metern `ursprung`, `terrasse` und `frei` stehen (ADR-0014). Das Register
    * kennt das Feld bisher nicht; alle Szenen darin sind im Œntal gebaut.
@@ -43,14 +47,43 @@ export const Bauwerk = z.object({
     x: z.number(), z: z.number(),
     props: z.number().nonnegative(), streu: z.number().nonnegative(), haeuser: z.number().nonnegative().default(0),
   }).optional(),
-  dateien: z.array(z.enum(['bauten', 'gruen', 'wasser'])),
+  dateien: z.array(z.enum(['bauten', 'gruen', 'wasser', 'boden', 'pflanzen', 'schatten', 'baeume', 'bergruecken', 'fernhang', 'bueschel'])),
   objekte: z.record(z.array(z.string())).optional(),
+  /** Ordner unter `public/`: `bauten` (Szenenbau) oder `bauten-ziel` (Zielbild-Szene, D448, `?lookfels=1`). */
+  ordner: z.enum(['bauten', 'bauten-ziel']).default('bauten'),
+  /**
+   * Aus dem Zielbild gebackener Boden (D448, `tools/bodenexport.py`): Kreis um `mitte` (Blender-Meter X, Y) mit
+   * `radius`, Terrassenhöhe `zt` im Render. Das Spiel setzt das ganze Bauwerk so, dass `zt` auf seiner eigenen
+   * Terrassenhöhe liegt — Render- und Spielgelände stammen aus verschiedenen Exporten (h0 452,91 gegen 453,12).
+   */
+  boden: z.object({ mitte: z.object({ x: z.number(), y: z.number() }), radius: z.number().positive(), zt: z.number() }).optional(),
 });
 export type Bauwerk = z.infer<typeof Bauwerk>;
 
 /** Nur die Szenen der geladenen Region — sonst stünde das Stauwehr in Œntal-Metern mitten im Moor. */
-export const BAUWERKE: Bauwerk[] = z.object({ bauwerke: z.array(Bauwerk) }).parse(REGISTER).bauwerke
-  .filter(b => b.region === AKTIVE_REGION);
+const SZENENBAU: Bauwerk[] = z.object({ bauwerke: z.array(Bauwerk) }).parse(REGISTER).bauwerke;
+/**
+ * D448 (`?lookfels=1`): die Felsmulde aus der Zielbild-Szene (`stilframes.py` Runde 4, `SZENE_ZIEL=1`) statt aus dem
+ * Szenenbau — Bruchsteinmauern, Scan-Felsen, Streu und Boden so, wie das Zielbild sie zeigt. Terrasse und
+ * Freihaltung bleiben die des Szenenbaus (gleiche Scheibe im Hang); die Streuschicht der Engine weicht dem
+ * gebackenen Boden ganz.
+ */
+const gruppe = ZIELORT?.laufzeit.modellgruppe ?? (LOOK_FELS_AN ? 'felsmulde' : undefined);
+const basis = SZENENBAU.filter(b => b.region === AKTIVE_REGION);
+function bauwerkeAmOrt(): Bauwerk[] {
+  if (!gruppe && !WELTZIELBAU_AN) return basis;
+  const ziele = z.object({ bauwerke: z.array(Bauwerk) }).parse(ZIEL_REGISTER).bauwerke
+    .filter(b => b.region === AKTIVE_REGION && (b.name === gruppe || WELTZIELBAU_AN && b.weltStandard));
+  const auswahl = new Map(basis.map(b => [b.name, b]));
+  for (const ziel of ziele) {
+    const alt = auswahl.get(ziel.name);
+    const frei = alt?.frei ?? ziel.frei;
+    auswahl.set(ziel.name, { ...ziel, ordner: 'bauten-ziel', terrasse: alt?.terrasse ?? ziel.terrasse,
+      frei: frei && ziel.boden ? { ...frei, streu: ziel.boden.radius } : frei });
+  }
+  return [...auswahl.values()];
+}
+export const BAUWERKE = bauwerkeAmOrt();
 
 /**
  * Stämme der Szenen als Kreise `[x, z, r]` in Weltmetern (G-136) — aus den GLB geschnitten von
@@ -59,9 +92,10 @@ export const BAUWERKE: Bauwerk[] = z.object({ bauwerke: z.array(Bauwerk) }).pars
  */
 const Kreis = z.tuple([z.number(), z.number(), z.number().positive()]);
 const STAEMME_JE_SZENE = z.record(z.array(Kreis)).parse(STAEMME);
-export const SZENEN_STAEMME: readonly (readonly [number, number, number])[] =
-  BAUWERKE.flatMap(b => STAEMME_JE_SZENE[b.name] ?? []);
-export const staemmeVon = (name: string) => STAEMME_JE_SZENE[name] ?? [];
+// Die Zielbild-Szene (D448) bringt keine Bäume mit (Kronen: `Rahmenkronen.tsx`), also auch keine Stämme zum Anstossen.
+const staemmeVonBau = (b: Bauwerk) => (b.ordner === 'bauten' ? STAEMME_JE_SZENE[b.name] ?? [] : []);
+export const SZENEN_STAEMME: readonly (readonly [number, number, number])[] = BAUWERKE.flatMap(staemmeVonBau);
+export const staemmeVon = (name: string) => { const b = BAUWERKE.find(x => x.name === name); return b ? staemmeVonBau(b) : STAEMME_JE_SZENE[name] ?? []; };
 
 /**
  * Der Nebel endet je Stimmung spaetestens bei rund 420 m. Mit 650 m wird eine
@@ -94,8 +128,15 @@ export function gesperrt(x: number, z: number, art: 'props' | 'streu' | 'haeuser
   return false;
 }
 
-/** Pfad einer Bauwerksdatei — ein Ort fuer die Konvention, nicht drei. */
-export const bauwerkPfad = (b: Bauwerk, teil: 'bauten' | 'gruen' | 'wasser') => `/bauten/${b.name}-${teil}.glb`;
+declare const __ZIELBODENDATEIEN__: Readonly<Record<string, string>>;
+
+/** Gebackene Böden neu laden, sobald ihre Bytes sich im CacheFirst-Bestand ändern. */
+export function bauwerkPfad(b: Bauwerk, teil: Bauwerk['dateien'][number]): string {
+  const datei = `${b.name}-${teil}.glb`;
+  const stand = teil === 'boden' && b.ordner === 'bauten-ziel' && typeof __ZIELBODENDATEIEN__ !== 'undefined'
+    ? __ZIELBODENDATEIEN__[datei] : undefined;
+  return `/${b.ordner}/${datei}${stand ? `?v=${stand}` : ''}`;
+}
 
 /**
  * Terrasse auf eine Hoehe anwenden: innen flach auf `zt`, bis `rAussen` weich ins Gelaende.

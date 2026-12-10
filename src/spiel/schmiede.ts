@@ -6,6 +6,9 @@
  * steigen, und der Herzfunke (selten) steckt ab Stufe 2 drin: Wer die Axt auf 3 will, muss am
  * Almsteig gewesen sein.
  */
+import FAMILIEN_ROH from '../../content/waffenfamilien.json';
+import type { Waffenfamilienplan } from '../data/schema.js';
+const FAMILIEN = FAMILIEN_ROH as Waffenfamilienplan;
 /** `speer` seit D183 — ältere Stände haben ihn nicht, darum überall `?? 0`. */
 export type WaffenStufen = { klinge: number; axt: number; speer?: number;
   /** D188: eingesetzter Kernfunke — gilt für jede Waffe (die Marke trägt ihn, nicht der Stahl). */
@@ -13,6 +16,9 @@ export type WaffenStufen = { klinge: number; axt: number; speer?: number;
 export const KEINE_STUFEN: WaffenStufen = { klinge: 0, axt: 0, speer: 0 };
 export type Schmiedewaffe = 'klinge' | 'axt' | 'speer';
 export const WAFFENNAME: Record<Schmiedewaffe, string> = { klinge: 'Klinge', axt: 'Axt', speer: 'Speer' };
+/** D592 (A-61): Herkunft je Waffe in einem Satz (`content/waffenfamilien.json` `herkunft`), gezeigt in der Schmiede. */
+export const WAFFEN_HERKUNFT: Partial<Record<Schmiedewaffe, string>> = Object.fromEntries(
+  FAMILIEN.familien.filter(f => f.herkunft).map(f => [f.id, f.herkunft!]));
 export const MAX_STUFE = 3;
 export const JE_STUFE = 0.12;
 

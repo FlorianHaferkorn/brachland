@@ -1,0 +1,38 @@
+{
+  "id": "bursche",
+  "region": "oental",
+  "entwurf": "F4",
+  "name": "Der Bursche und sein Bruder",
+  "fraktion": "enklave",
+  "auftraege": [
+    "schritte-auf-der-strasse",
+    "wer-wirklich-kommt"
+  ],
+  "fragmente": [
+    "mulde-im-heu"
+  ],
+  "zweige": [
+    {
+      "id": "mulde-kalt",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "regent",
+          "regent": "flussvater"
+        }
+      ],
+      "ohne": [
+        {
+          "art": "finde",
+          "fragment": "mulde-im-heu"
+        }
+      ],
+      "endgueltig": true,
+      "bedeutet": "Ausgang c: den Flussvater besiegt, bevor er im Stadel war. Die Mulde ist kalt, der Spieß fort; der Bruder bleibt bei den Mönchen."
+    }
+  ],
+  "fehlt": [
+    "Ausgang a (dem Burschen gesagt) und b (nur der Spieß): Der Bruder ist keine Figur, Zielart bringe fehlt (Quests v1 §9.1, §9.3).",
+    "Die Fuchsspur, die gereinigte Füchse zum Stadel laufen (§9.6)."
+  ]
+}

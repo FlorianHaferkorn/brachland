@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-09-15
+last-reviewed: 2026-11-27
 shelf-life-days: 90
 ---
 # Messlauf — Blender-Zielbild und Engine vergleichen
@@ -7,6 +7,37 @@ shelf-life-days: 90
 Arbeitsrezept ab D156, erweitert in D157. Fachlicher Ausgangsstand: Ledger in `_INDEX.md`;
 Qualitätsmaßstab: ADR-0006. Offene Befunde und Entscheidungen werden ausschließlich
 im Ledger gepflegt. Alle Befehle laufen aus dem Repo-Root.
+
+## Automatischer Hof-Test am M1 (D486)
+
+`npm run test:hof` baut den aktuellen Quellstand, startet eine eigene lokale Vorschau und beendet sie nach dem Lauf. Auf dem Apple M1 startet `npm test` den Hof-Test automatisch nach den Fachtests. Chromium und Playwright müssen gemäß [Messwerkzeugen](../tools/mess/pw.mjs) installiert sein. Andere Renderer während der Messung schließen.
+
+Zwei feste Kamerastandorte prüfen Atlas-Ausschnitt, Anzahl und SHA-256 der tatsächlich verwendeten Streumatrizen gegen D485. Die Referenz in `tools/mess/hofdetails.json` wird beim Test ausschließlich gelesen. Danach folgen zwei vollständige, getrennt geladene Läufe auf der 152-m-Route mit allen zwölf Wegpunkten (960 × 540, DPR 1). Fehlende Wegpunkte, Browserfehler oder abweichende Streu lassen den Test fehlschlagen.
+
+Die Bildzeitgrenzen orientieren sich an den beiden D485-Läufen. Je Lauf gelten mindestens 50 B/s im Mittel, p95 ≤ 35 ms und Spitze < 100 ms. Beide Läufe zusammen dürfen höchstens zwei Bilder über 50 ms haben. Zu jedem Ausreißer stehen Position und Abschnitt im JSON-Bericht unter `.cache/mess/hoftest-<Zeitstempel>/`. Ein separater Profillauf folgt bei jedem Überschreiten von 50 ms. Im Profil zählen verspätete Uploads ab 2 ms der bekannten Stumpf- und Fichtenkarten als Fehler. Seine Bildzeiten gehen nicht in die Wertung ein. Die Matrixprüfung deckt Anordnung und Größe der Streukarten ab. Licht, übrige Materialien und die Wahrnehmung von Flimmern brauchen weiterhin eine Sichtprüfung.
+
+
+## Kameraschwenk auf der Milbinger Straße (D483)
+
+`ort:milbinger` verwendet für alle drei Werkzeuge dieselben Wegpunkte aus der Ortsakte.
+Nach dem Produktionsbuild und Start der Vorschau auf Port 4173 jeweils einen neuen Ausgabenamen verwenden.
+
+```sh
+node tools/mess/vergleich.mjs milbinger-lauf-01 '&ziel=milbinger' ort:milbinger 4173
+node tools/mess/cpuprofil.mjs milbinger-profil-01 '&ziel=milbinger' 4173 dist ort:milbinger 50
+node tools/mess/echtzeitfahrt.mjs milbinger-film-01 '&ziel=milbinger' ort:milbinger 1280x720 4173
+```
+
+Die Zeitmessung erfasst auch HUD-Ladezeit und Dauer des Materialvorlaufs. Im Einzelbildprofil ordnet
+`programme` Treiberaufrufe ab 2 ms dem gezeichneten Objekt zu, soweit der Browser die Zuordnung erlaubt.
+Für den Gegenlauf im selben Build `&ortsvorlauf=0` ergänzen. Kameraaufnahme und CPU-Profil getrennt
+von den Bildzeitläufen starten.
+
+Für den D484-Gegenlauf mit verspätetem Stauwehr-Grün `MESS_GRUEN_VERZUG_MS=6200` vor
+den Profilbefehl setzen. Das Messwerkzeug hält nur diese GLB-Antwort bis 6,2 s nach dem Beginn
+des Ortsvorlaufs zurück. `gruenFreigegebenMs` und die Einträge in `vorlauf` verwenden die Browseruhr.
+Im Uploadbericht stehen Objekt und Attribut, wenn das übertragene Array am Ende des Gangs noch in
+der Szene registriert ist. Bei gemeinsam genutzten Attributen steht das erste gefundene Objekt.
 
 ## Voraussetzungen
 
@@ -727,3 +758,1891 @@ Kampfbot 60 Kämpfe je Zeile, Profil `parierend` (Block 0,09 s vor dem Aktiven, 
 | Gams | 100 % / 40,0 s | 100 % / 5,5 s | 97 % / 54,1 s | 100 % / 20,7 s |
 
 Nebelmorgen nach D173 (Bildtor): Felsflanke Median 0,146 (vorher 0,140), Grashang 0,102 (0,099), Felsmulde 0,059 mit 22,2 % dunkel (18,0 %).
+
+## Scan-Hof D298
+
+`?scanhof=1` aktiviert die zusammenhängende Scanprobe am Wohnhaus nahe1433/434 und schliesst `echt` sowie D297-Hausfront ein. Der direkte Gegenlauf verwendet deshalb `echt=1&hausfront=1&scanhof=0`. Tag/Stimmung, Sonne, Kamera und Bildgrösse bleiben gleich; Windphase und umhergehende Figuren sind nicht eingefroren. Neue Texturen werden nur im Probepfad als Materialien gebunden, gehören wie andere verwendete Materialbilder zum Offline-Precache. Verworfener Erdboden und redundante neue Prop-Normalen sind ausgenommen.
+
+Neue, noch nicht vorhandene Assets bauen:
+
+```bash
+node tools/hofscans.mjs
+node tools/hofscans.mjs props
+node tools/hofscans.mjs kies
+```
+
+Die Ausgaben sind append-only: vorhandene Dateien führen zum Abbruch. Quellen, Autoren, Lizenzprüfung und SHA-256 sind in `public/material/hof-scans.json` beziehungsweise `hof-props.json` beziehungsweise `hof-kies.json` festgehalten.
+
+Feste Vergleichskamera: `absetzen=1441,418,0`, `kamera=1440,36.8,421,1433,37.8,434`, `fov=60`, `stimmung=zielbild`. Gleiches Prüflicht auf beiden Seiten: `umgebung=6&sonne=0.8&umlichtstaerke=1.2&schatten=0.4`. Die zusätzliche Strassenansicht behält die ursprünglichen Lichtwerte; beide Varianten je Ansicht identisch. Kosten mit `tools/mess/vergleich.mjs` in isolierten Läufen (12s, 960×540), Reihenfolge Vorgabe/Probe/Probe/Vorgabe; keine Bildaufnahmen während des Zeitfensters. Für Bewegung `tools/mess/lodlauf.mjs` ohne feste `kamera` verwenden, damit die Kamera tatsächlich mitläuft. Zahlen und Grenzen im Ledger D298.
+
+`node tools/mess/hofladen.mjs <neuer-name> <0|1>` misst einen neuen Browserkontext ohne Service Worker: unmittelbare HTTP-Dateibytes, neue Hofkarten, Beobachtungsdauer bis Lade-HUD plus15sNachladefenster und Netzruhe. Das trennt den unmittelbar benötigten Datenumfang vom grösseren Offline-Precache. Lokaler HTTP-Server, keine Aussage über Internetbandbreite oder M1/Safari-Abnahme.
+
+Die direkte Hof-Bewegung verwendet `absetzen=1444,419,150`: Blick0° bedeutet −Z und führt vom Hof weg. Galerie/Spiel-Link starten deshalb nach150°. Endstandberichte: `.cache/mess/d298-ende-{1,2,3,4}`, Ladeberichte `.cache/mess/d298-hofdaten-{0,1}`, Laufvideo `.cache/mess/d298-hof-bewegung`. Aus diesen Dateien baut `node tools/mess/hofgalerie.mjs <neuer-ordnername>` eine eigenständige HTML-Galerie mit eingebettetem Video und eine PNG-Tafel; bestehende Ordner werden nicht überschrieben.
+
+## Hofvegetation D299
+
+`scanhof=1&hofgruen=0` ist der D298-Gegenlauf, `hofgruen=1` die lokale Vegetationsprobe. Dieselben Hof-/Strassenkameras wie D298 verwenden. Die neue Probe trennt Bauminstanzen vor dem Chunking; ein einfaches Filtern im EZ-Renderer würde Aussengruppen mitverbergen und ist ausdrücklich ausgeschlossen. `ezbaum=1` bleibt der globale Gegenversuch.
+
+```bash
+node tools/mess/hofgruen.mjs neuer_hof_audit 1
+node tools/mess/hofladen.mjs neuer_hof_datenlauf 1 hofgruen
+```
+
+Der Audit prüft nicht nur sichtbare EZ-Meshes, sondern lokale Originale, unveränderte Aussengruppen, fertige Deckungs-Mips und gemeinsame Farb-/Tiefenkarten. Kosten separat in der Folge0/1/1/0 mit `vergleich.mjs`, keine Video-/Szenensonden währenddessen. Blattkarten/Geometrien gehören zu vorhandenen Quellen; neue Strauchformen werden deterministisch erzeugt. Für Bewegung `1444,419,150`,12s mit Schwenk und `ezdiagnose=1` verwenden. Eine bestandene Verwaltungssonde belegt keine flimmerfreien Kartenränder.
+
+Schnelle Mehrfachwechsel im lokalen Modus lassen sich mit dem optionalen URL-Parameter reproduzieren:
+
+```bash
+node tools/mess/ezdreifach.mjs neuer_hof_dreifach 'absetzen=1444,419,150&ezbaum=0&hofgruen=1'
+node tools/mess/hofgalerie.mjs neuer_hofvergleich tools/mess/hofgruen-vergleich.json
+```
+
+Die Galerie-Konfiguration verweist auf die abgeschlossenen D299-Berichte/Bilder. Für neue Reihen die Konfiguration auf neue Dateinamen umstellen. Das eingebettete Video beginnt automatisch beim letzten12,7s-Ausschnitt der Aufzeichnung; Ladephase und historische Originalvideos bleiben erhalten.
+
+## Blattkanten D300
+
+Historischer D300-Vergleich: Seit D301 zusätzlich `blattverlauf=0` setzen, um diesen Stand wiederherzustellen.
+
+`hofgruen=1&blattruhe=0` ist der D299-Gegenlauf; `hofgruen=1` nutzt zentrierte Alpha-to-Coverage-Kanten bei aktivem MSAA und vollständige Mips der EZ-Einzelkarten. `msaa=0` nimmt nur die Sample-Deckung heraus; `mips=0` behält die bisherige Sechsstufenkette. Strauchatlas, TAA, Geometrien, Wind und LOD-Abstände bleiben unverändert. Schattenkarten sind nicht multisampelt: `onBeforeShadow` bewahrt die Quellschwelle auch nach der three.js-Vorbereitung (Nadeln0,3 statt pauschal0,5).
+
+```bash
+node tools/mess/blattlauf.mjs neuer_blatt_vor 0 taa
+node tools/mess/blattlauf.mjs neuer_blatt_nach 1 taa
+node tools/mess/hofgruen.mjs neuer_blatt_audit 1
+node tools/mess/hofgruen.mjs neuer_blatt_ohne_msaa 1 'msaa=0'
+node tools/mess/blattlauf.mjs neue_kronenfahrt_vor 0 fahrt
+node tools/mess/blattlauf.mjs neue_kronenfahrt_nach 1 fahrt
+node tools/mess/blattgalerie.mjs neuer_blattvergleich .cache/mess/neuer_blatt_vor .cache/mess/neuer_blatt_nach .cache/mess/lauf_vor .cache/mess/lauf_nach .cache/mess/neue_kronenfahrt_vor .cache/mess/neue_kronenfahrt_nach
+```
+
+Die isolierte Blattprobe hält Kamera und Winduniformen fest und zeichnet nach48Aufwärmbildern24einzelne TAA-Bilder. Sie misst den mittleren absoluten Abstand vom zeitlichen Pixelmittel in einem vorher festgelegten Kronenfeld (x20/y25/550×240, Bild960×540, RGB0–255). Kein FPS-Lauf und kein Beweis für ruhigen Wind oder alle Entfernungen. Der Standardmodus `subpixel` verschiebt stattdessen ohne TAA die Projektion0…1…0Pixel; sein bilinearer Restfehler ist eine andere Diagnose und nicht mit der TAA-Schwankung vergleichbar. Das Messwerkzeug setzt die Windzeit hinter alte Blendbeginne, damit keine abgeschlossene LOD-Blende zurückgespult wird; die Zeitsteuerung gilt nur im Messbrowser.
+
+Bewegung wieder mit `lodlauf.mjs`, Start1444,419,150,12s, denselben Lichtwerten und `schwenk-dialog` auf beiden Seiten; nur `blattruhe=0|1` variieren. Wind und Figuren laufen dabei unabhängig. Bildzeiten separat mit `vergleich.mjs`, vier isolierte Läufe0/1/1/0. Die Videos/Szenensonden belasten den Renderer und taugen nicht als Kostenvergleich. Neue Ergebnisordner erhalten; keine D299-Baseline ersetzen.
+
+Der ergänzende Modus `fahrt` hält die Kronen im Blick:96Einzelbilder mit aktiver TAA, Kamera entlang4mStrasse plus1,2mSeitwärtsbogen und gleiche Windphase je Bildnummer (4sSpielzeit mit24Schritten/s). Das ist eine geskriptete Rendererfahrt; der unabhängige Spiellauf prüft zusätzlich Bewegung und LOD-Verwaltung. Die Galerie zeigt diese Fahrt bei halber Geschwindigkeit sowie eine zweifache Detail-Zeitlupe und den normalen Hoflauf. Detail-/Kronenvideos mit verlustfreier VP9-Quantisierung und voller Farbauflösung, damit die Kompression feine Pixelwechsel nicht verschluckt; RGB→YUV-Farbraumwandlung bleibt. Bestehende Ordner werden verweigert. Werkzeugvoraussetzungen: Playwright wie die übrigen Messläufe sowie `ffmpeg`/`ffprobe` zum Zusammenstellen.
+
+
+## Blattverlauf D301
+
+Gegenprobe `hofgruen=1&blattruhe=1&blattverlauf=0` ist D300, die neue Probe nimmt `blattverlauf=1`. Ohne Hofprobe greift die Änderung nicht; `blattruhe=0` erhält auch weiterhin den D299-Rückfall. Kameras, Licht, Wind, Texturen, Geometrien und LOD-Abstände bleiben identisch.
+
+Die Verdeckung nutzt vier Tiefennachbarn statt Bildschirm-Ableitungen über Blatt-/Himmelsprünge. Nicht verlässlich rekonstruierbare Flächen erhalten dort keine zusätzliche Bildschirm-Verdeckung; gebackene AO und Sonnenschatten bleiben bestehen. Die Degenerationsprüfung skaliert mit dem Flächenmaß, damit kleine nahe Flächen bei hoher Auflösung erhalten bleiben. Das direkte Phong-Glanzglied entfällt bei den EZ-Blattkarten: schwarze Glanzfarbe allein entfernt den Fresnel-Glanz im Streiflicht nicht.
+
+Die TAA integriert das aktuelle Farbsample an Tiefenkanten mit einem 3×3-Binomialkern (Mitte4/Achsen2/Ecken1, Summe16) in derselben Karis-Stauchung wie die bestehende History. Das verwendet die vorhandenen neun Farbabfragen, zusätzlich die neun Tiefenwerte des Umfelds. Die Maske nimmt das Maximum sechs relativer zweiter Tiefendifferenzen im 3×3-Feld; lineare Tiefenneigungen ergeben0. Das ist eine Tiefenkantenkennung, keine sichere Laubsegmentierung: auch Silhouetten anderer Objekte können lokal geglättet werden. Die ursprünglichen Farbgrenzen, Reprojektion und History-Mischung bleiben erhalten. In der Bildprüfung deshalb Zweige, Dach-/Fensterkanten, Halos und lokale Unschärfe gegen D300 prüfen.
+
+```bash
+node tools/mess/aonormale.mjs
+node tools/mess/blattglanz.mjs
+node tools/mess/taamaske.mjs
+node tools/mess/blattlauf.mjs neuer_d300 1 taa 'blattverlauf=0'
+node tools/mess/blattlauf.mjs neuer_d301 1 taa 'blattverlauf=1'
+node tools/mess/blattlauf.mjs neue_fahrt_d300 1 fahrt 'blattverlauf=0'
+node tools/mess/blattlauf.mjs neue_fahrt_d301 1 fahrt 'blattverlauf=1'
+```
+
+Die GPU-Regressionen führen den tatsächlich exportierten GLSL-Helfer beziehungsweise den transpilierten Material-Hook mit dem echten three.js-Renderer aus; kein Vergleich mit Quelltextmustern. Für die ruhende TAA-Probe zeichnet `blattlauf.mjs` seit D301 nach96Aufwärmbildern48Bilder, also drei vollständige16er-AO-Zyklen. Direkte Prozentvergleiche nur innerhalb derselben neuen Reihe; alte24-Bilder-Berichte aus D300 bleiben historische Belege. `extra`/`parameter` speichern die tatsächlich angefragten Schalter. `messglanz=0` ist eine lokale Diagnose des Messwerkzeugs, kein Spielschalter.
+
+Die geskriptete96-Bilder-Kronenfahrt und der normale12s-Hoflauf bleiben getrennte Belege. Galerie mit vier oder optional sechs Eingabeordnern wie D300, zusätzlich `--staende=D300,D301`; sie übernimmt24oder48Bilder aus den Berichten und prüft gleiche Anzahlen. Bestehende Ausgaben werden verweigert. Bildzeiten weiterhin separat ohne Video/Sonden und ohne parallel laufende Renderer messen.
+
+
+## Restflimmern D301
+
+Seit D302 für historische D301-/D300-/D299-Gegenläufe zusätzlich `strauchweit=0` setzen.
+
+`hofgruen=1&blattruhe=1&blattverlauf=0` stellt D300 wieder her. `blattverlauf=1` nutzt die D301-Probe: AO-Flächen aus verträglichen Tiefennachbarn, vollständige Herausnahme unzuverlässiger Bildschirm-AO an Feinstruktur, matte EZ-Blätter einschließlich Fresnel-Anteil und ein tiefenkantengeführter TAA-Vorfilter. `blattruhe=0` bleibt D299; ohne Hofprobe gilt der bisherige Spielpfad.
+
+Der Vorfilter integriert die vorhandenen neun Farbproben mit Gewichten4/2/1 in der Karis-Stauchung. Die Kantenmaske verwendet sechs relative zweite Tiefendifferenzen im3×3Umfeld statt einer sprunghaften Mittelpunktklassifizierung. Das ist keine sichere Laubsegmentierung: Auch Silhouetten anderer Objekte können reagieren. Geschichte, Reprojektion, TAA-Mischgewicht, Licht, Wind, LOD-Abstände und Texturen bleiben unverändert. Die räumliche Integration beruhigt Kanten auf Kosten sichtbar weicherer Feinstruktur; deshalb nicht nur den Schwankungswert beurteilen, sondern Blätter, Zweige, Gras, Materialdetails und mögliche Farbsäume in Bewegung vergleichen.
+
+```bash
+node tools/mess/aonormale.mjs
+node tools/mess/taamaske.mjs
+node tools/mess/blattglanz.mjs
+node tools/mess/blattlauf.mjs neue_d301_vor 1 taa 'blattverlauf=0'
+node tools/mess/blattlauf.mjs neue_d301_nach 1 taa 'blattverlauf=1'
+node tools/mess/blattlauf.mjs neue_d301_fahrt_vor 1 fahrt 'blattverlauf=0'
+node tools/mess/blattlauf.mjs neue_d301_fahrt_nach 1 fahrt 'blattverlauf=1'
+node tools/mess/blattgalerie.mjs neuer_d301_vergleich .cache/mess/neue_d301_vor .cache/mess/neue_d301_nach .cache/mess/lauf_d300 .cache/mess/lauf_d301 .cache/mess/neue_d301_fahrt_vor .cache/mess/neue_d301_fahrt_nach --staende=D300,D301
+```
+
+Die GPU-Proben führen echte Produktionsfunktionen aus: AO auf Float-Tiefentexturen (auch kleine nahe Flächen), Kantenmaske auf Tiefenfeldern und der originale Three-Phong-Hook bei schwarzer Diffus-/Glanzfarbe unter Streiflicht. Phong zeigt dort trotz schwarzer Glanzfarbe ein helles Fresnel-Signal; der matte Shader muss schwarz bleiben. Keine Code-Textvergleiche als Ersatz für Zeichentests.
+
+D301 verlängert die statische Blattprobe auf48Bilder nach96Aufwärmbildern: drei vollständige16erAO-Musterzyklen statt der älteren24Bilder. Vergleiche nur neue Reihen mit gleicher Bildanzahl; alte D300-Werte nicht direkt dagegen rechnen. Das Spiel-Bundle wird in den neueren Berichten unter `programme` mitgeführt. Diagnosen `ao=0`, `schatten=0` und der rein im Messbrowser wirkende Zusatz `messglanz=0` bleiben Untersuchungen, keine veröffentlichte Qualitätsstufe.
+
+
+## Strauch-Fernwechsel D302
+
+`hofgruen=1&strauchweit=0` ist D301, `strauchweit=1` behält die lokalen Hof-Strauchformen auch fern. Der Strauch hat bereits760Dreiecke; statt einer neuen Reduktionsform wird die vorhandene Geometrie und das Material aus dem Cache über beide Verwaltungen geteilt. Varianten und Schattenempfang werden im Fernbündel getrennt, Transformationen und Farben bleiben aus denselben Instanzen. Keine neue Textur oder globale Busch-Übernahme: die Auswahl bleibt der D299-Schnitt von Chunk-Hüllkreis und100mHofkreis, kein exakter100mInstanzschnitt.
+
+```bash
+node tools/mess/strauchlauf.mjs neue_strauch_vor 0
+node tools/mess/strauchlauf.mjs neue_strauch_nach 1
+node tools/mess/strauchlauf.mjs neue_strauch_detail_vor 0 freigestellt
+node tools/mess/strauchlauf.mjs neue_strauch_detail_nach 1 freigestellt
+node tools/mess/strauchgalerie.mjs neuer_strauchvergleich .cache/mess/neue_strauch_detail_vor .cache/mess/neue_strauch_detail_nach .cache/mess/normalspiel
+```
+
+Die Probe verfolgt denselben vorhandenen Strauch1437,6501/424,8656 in120Einzelbildern mit gleicher Windphase: erhöhte10Grad-Telekamera, XZ-Abstand235→100→235m, Höhe99m, Blickziel35,5m. Das XZ-Verwaltungslimit und der tatsächliche Abstand zum Strauch sind wegen der70mChunks und des60mFernankers verschieden. Deshalb echte Verwaltungsstufen aus den Mesheinträgen erfassen, nicht allein eine vermeintliche110/176mSchwelle behaupten. JSON speichert auch Geometrie-/Materialidentität und die Kombination aus Matrix, Farbe, Schattenempfang. NeueProbe fordert durchgängig ein Ziel, eine Geometrie, ein Material, identische Eigenschaften sowie mindestens Mittel- und Fernverwaltung.
+
+Im normalen Fernblick wird der kleine Strauch häufig von Gebäuden und Kronen verdeckt. `freigestellt` blendet nur im Messbrowser große Prop-Bäume einschließlich ihrer Schatten aus; das muss die Galerie ausdrücklich nennen und ist keine Gesamtbild-Abnahme. Normaler Spielclip separat ohne diese Freistellung. Galerie: synchrones10sVideo bei halber Geschwindigkeit,4facherDetailausschnitt mit nächster Nachbarschaft, zusätzliche normale12,7sSpielaufnahme. Die Bildtafel wählt die nächste noch gemeinsame Fernprobe und die engste Annäherung, nicht beliebige Framezahlen. Neue Dateinamen erhalten; keine alten Ausgaben überschreiben.
+
+Kosten mit `vergleich.mjs` ohne Screenshots/Video/Szenensonden im12sZeitfenster, vollständige Szene und gleiche erhöhte Fernkamera10Grad, Reihenfolge0/1/1/0. Keine FPS-Aussage aus dem schrittweise aufgenommenen Tele-Video: dort bremsen die Bildschirmfotos die Anzeige. Auch eine ruhige Form belegt keine allgemeine Blattflimmerfreiheit; D301 bleibt unverändert.
+
+
+## D303 — Referenzhaus im vollständigen Hof
+
+Gegenprobe ist D302 (`hofgruen=1&referenzhaus=0`), Kandidat
+`hofgruen=1&referenzhaus=1`. Nur Gebäude297 wird geändert. Beide verwenden
+`zielbild`, Zeit0,26 und dieselben angeglichenen Lichtwerte der Hofprobe
+(Umgebung6, Sonne0,8, Umlicht1,2, Schatten0,4); kein neues Lichtprofil.
+
+## Referenzhaus am Hof (D303)
+
+```bash
+node tools/mess/hauslauf.mjs <neuer-vorher-name> 0 fahrt
+node tools/mess/hauslauf.mjs <neuer-nachher-name> 1 fahrt
+node tools/mess/hausgalerie.mjs <neuer-galeriename> <vorher-name> <nachher-name> [spieltest.webm]
+```
+
+144Bilder bei1280×720/DPR1 und60Grad Blickfeld:96Bilder Annäherung vom
+Hofweg mit normaler Verfolgerkamerahöhe, dann Schnitt zu48Bildern am Eingang
+auf Augenhöhe. Beide Seiten mit identischer Kamera- und Shader-Windfolge;
+Figuren bewegen sich unabhängig. Keine Bäume oder Nachbarhäuser ausgeblendet.
+Die enge Eingangsansicht liegt unter dem bestehenden Dach des Vorderhauses;
+das ist reale Verdeckung und wird nicht für den Vergleich entfernt. Der Schnitt
+ist kein LOD-Wechsel.32Aufwärmbilder am Schnitt vermeiden Kamerageschichte im TAA.
+Die verlustfreien VP9-Clips sind eine reproduzierbare Qualitätsprobe, kein
+Geschwindigkeitsbeleg. Ein separater Lauf ohne feste Kamera prüft die normale
+Spielsteuerung. FPS mit `vergleich.mjs` separat ohne Video/Bildsonden messen.
+Historische Ausgaben bleiben erhalten; bestehende Zielnamen werden abgewiesen.
+
+
+## D304 — Bauteile auf das Hofensemble übertragen
+
+Gegenprobe `hofgruen=1&referenzhaus=1&hofhaeuser=0` zeigt D303 mit nur einem
+Referenzhaus. Kandidat `hofgruen=1&referenzhaus=1&hofhaeuser=1` überträgt die
+Bauteile auf acht Wohnhäuser in35m um den Hof (297/301/307/308/320/344/345/346).
+Garagen bleiben bei ihrer bisherigen Ausführung; alle Grundrisse werden für
+freie Eingänge berücksichtigt. Der verdeckte D303-Eingang an297 wird dabei auf
+eine freie Straßenfassade verlegt. Auswahl nur beim Weltaufbau, keine Erzeugung
+von Bauteilen pro Frame; Häuser bleiben im vorhandenen Kachelmesh/Material.
+
+```bash
+node tools/mess/hauslauf.mjs <neuer-vorher-name> 0 fahrt hof
+node tools/mess/hauslauf.mjs <neuer-nachher-name> 1 fahrt hof
+node tools/mess/hausgalerie.mjs <neue-galerie> <vorher-name> <nachher-name> [spieltest.webm]
+```
+
+Profil `hof`:216Bilder/9s bei24Bildern/s,1280×720/DPR1, drei identische
+Kamerafahrten mit je72Bildern und60Grad Blickfeld. Erste Ansicht wie D303 vom
+Hofweg; zweite von1447/430→1447/436 auf die gegenüberliegenden Häuser; dritte
+von1454/447→1457/453 auf320/344. Kamerahöhen36,4–36,8m in Weltkoordinaten,
+keine Telekamera oder freigestellten Objekte.32Aufwärmbilder an jedem Schnitt,
+gleiche Shader-Windphase je Bild; Figuren laufen unabhängig. `stand hof` dient
+nur der Vorprüfung; die endgültige Bildfolge bleibt ein eigener neuer Lauf.
+Normales Spiel ohne feste Kamera und FPS separat ohne Video/Bildsonden prüfen.
+
+D304-Endstand: `.cache/mess/d304-hof-vor` / `d304-hof-nach`; Galerie
+`.cache/bilder/d304-hofvergleich-final-v2/vergleich.html`. Normaler Spieltest
+`d304-spieltest`, Start1447/430/200 ohne feste Kamera,12s/25Sonden,94Baumwechsel,
+0Browser-/Duplikat-/Blend-/Wartefehler. Kosten `d304-kosten-{1,2,3,4}`
+mit gleicher Kamera1447/36,4/436→1457/38/432 und60Grad,960×540:0/1/1/0
+26,44/23,06/23,08/25,11FPS; p9583,4/100,7/115,7/99,9ms. Lokal rund10,5%
+weniger FPS, kein allgemeiner Benchmark und kein Geschwindigkeitsvorteil.
+
+Der Galerie-Spiel-Link startet frei auf1447/430/200. Der ursprüngliche stationäre
+Aufnahmeanker1432/423 liegt in Garage352; die Kamerafahrten selbst liegen außerhalb
+der Grundrisse. Die getrennte Aufnahme mit echter Spielsteuerung startet ebenfalls
+auf dem freien Weg1447/430/200.
+
+## D305 — gleiche Hofhäuser mit geteilten Eckpunkten und gesparter Materialarbeit
+
+Gegenprobe `hofgruen=1&hofhaeuser=1&hauskompakt=0`, Kandidat
+`hofgruen=1&hofhaeuser=1&hauskompakt=1`. Beide enthalten sämtliche D304-Bauteile
+und korrigierten Eingänge. `hausshader=0` bei Kandidat1 isoliert die
+Geometrieindexierung; der vollständig überlagerte Farbstapel bleibt dann aktiv.
+Für historische D304-Rezepte `hauskompakt=0` ergänzen.
+
+```bash
+node tools/mess/hauslauf.mjs <neuer-vorher-name> 0 fahrt kompakt
+node tools/mess/hauslauf.mjs <neuer-nachher-name> 1 fahrt kompakt
+node tools/mess/hausgalerie.mjs <neue-galerie> <vorher-name> <nachher-name> [spieltest.webm]
+```
+
+Gleiche216Bild-Folge wie D304, drei72Bild-Ansichten,32Aufwärmbilder an den
+Schnitten. Berichte enthalten zusätzlich die geladenen Haus-/Gartenpuffer
+(Vertexeinträge, Dreiecke, Attribut-/Indexbytes). Diese zählen keine Texturen
+und sind keine Messung des gesamten GPU-Speichers. Durch die unabhängigen
+Figuren und Windschatten sind Rendererbilder kein bitgleicher Datenbeweis;
+der kommt aus den Dreiecks-/Attributtests. Kein Bauteil für die Aufnahme
+ausgeblendet. Separater Spiellauf und isolierte Kostenmessungen bleiben nötig.
+
+Endstand: `.cache/mess/d305-hof-vor`/`d305-hof-nach`; Galerie
+`.cache/bilder/d305-hofvergleich-final/vergleich.html`. Haus-/Gartenpuffer
+69.911.040→54.551.712Byte,Vertexeinträge1.092.360→784.098,364.120Dreiecke
+unverändert. Kein Gesamt-GPU-Speicherwert. Normaler12s-Lauf `d305-spieltest`
+mit25Sonden/90Baumwechseln,0Browser-/Duplikat-/Blend-/Wartefehler.
+
+Vier isolierte12s-Kostenläufe0/1/1/0 (`d305-kosten-{1,2,3,4}`) unter derselben
+D304-Straßenkamera960×540:24,11/26,54/28,51/25,61FPS,
+p95100,5/84,4/67,7/85,2ms. Mittel24,86→27,53FPS, lokal+10,7%.
+AlleMediane33,3ms; Systemlast und kleine Stichprobe begrenzen die Aussage.
+Dreiecke/Renderaufrufe jeweils7.644.993/656 einschließlich Renderpässen.
+
+## D306 — Hoflauben und Pflanzkästen
+
+Beide Varianten enthalten D305 (`hofgruen=1&hofhaeuser=1&hauskompakt=1`),
+nur `hoflauben=0/1` unterscheidet sie. Keine neue Beleuchtung und keine
+globale Balkonänderung. Das bisherige rote/grüne Quaderband wird an vorhandenen
+Hoflauben durch getrennte Kästen und körperliche Brüstungsbretter ersetzt.
+
+```bash
+node tools/mess/hauslauf.mjs <neuer-vorher-name> 0 fahrt lauben
+node tools/mess/hauslauf.mjs <neuer-nachher-name> 1 fahrt lauben
+node tools/mess/hausgalerie.mjs <neue-galerie> <vorher-name> <nachher-name> [spieltest.webm]
+```
+
+Gleiche216Bild-Kamerafolge und60Grad wie D304/D305. Drei normale Ansichten,
+keine Telekamera, keine freigestellten Bäume oder Nachbarhäuser. Die letzte
+Ansicht zeigt die Laube am unteren Hof. Vorherige Detail-Entwürfe bleiben
+als `d306-hof-stand1`(kantigeres Laub) und `d306-hof-stand2`(runde Endform)
+erhalten. Endaufnahme/Performance getrennt durchführen; die Anzahl zusätzlicher
+Dreiecke allein ist keine Aussage über den FPS-Mehrpreis.
+
+D306-Endstand: `.cache/mess/d306-hof-vor` / `d306-hof-nach`, Galerie
+`.cache/bilder/d306-hofvergleich-final/vergleich.html`, separater Spiellauf
+`d306-spieltest` ab1447/430/200 (12s,25Sonden/90Baumwechsel,0Fehler).
+Sieben vorhandene Lauben mit29getrennten Kästen; Haus320 bleibt ohne Balkon.
+Haus-/Gartendreiecke364.120→374.100, Puffer54.551.712→56.409.584Byte.
+
+Vier isolierte12s-Läufe0/1/1/0 (`d306-kosten-{1,2,3,4}`) unter derselben
+D304/D305-Straßenkamera960×540:30,88/31,41/28,84/31,00FPS,
+p9566,6/66,7/83,3/66,7ms. Mittel30,94→30,13FPS, lokal−2,6%;
+kleine Stichprobe und Systemlast, kein allgemeiner Gerätebenchmark.
+Renderaufrufe656jeweils; gezählte Dreiecke einschließlich Renderpässen
+7.644.993→7.664.953.
+
+### Hofwiese am Modellhof 708 (D490)
+
+Am Startpunkt des D489-Anlaufs vergleicht die Probe ein 300 × 145 Pixel großes Wiesenfeld links unterhalb des Hauses. `subpixel` verschiebt die Projektion bei festem Wind um bis zu einen Pixel. `taa` prüft 48 Bilder mit zeitlicher Kantenglättung bei ruhender Kamera. Die Werte beschreiben die Schwankung der Pixelkanäle (0–255). Die Aufnahme mit ausgeblendetem Grasteppich zeigt, wie viel der übrige Bildinhalt beiträgt.
+
+```sh
+node tools/mess/blattlauf.mjs hof708-raster 1 subpixel '' hof708
+node tools/mess/blattlauf.mjs hof708-raster-ohne-gras 1 subpixel 'aus=teppich' hof708
+node tools/mess/blattlauf.mjs hof708-zeitlich 1 taa '' hof708
+```
+
+Der Gang mit W folgt anschließend der normalen Spielkamera wie in D489. Bildzeiten separat ohne Aufnahme messen.
+
+D489 → D490 am M1: Der mittlere absolute Fehler der Subpixelprobe sank von 14,35 auf 8,81 (Vergleich ohne Grasteppich 1,58). Die mittlere zeitliche Schwankung bei aktivem TAA sank von 2,43 auf 0,50 (ohne Grasteppich 0,44). Die PNG-Folgen liegen unter `.cache/mess/d490-*`, der spielbare Kameravergleich unter `.cache/bilder/D490/`.
+
+### Weststraße und Hofeingang (D491)
+
+`MESS_HEAP=1 node tools/mess/vergleich.mjs <neuer-name> '&ziel=milbinger' hofwest 4173` führt den 152-m-Gang unter dem CDP-Heap-Profiler aus. Die 32-KiB-Stichprobe umfasst freigegebene Objekte. Für Bildzeitvergleiche dieselbe Route ohne Profiler verwenden. Die geschätzte Allokation je Bild sank von 699,4 auf 489,9 KiB (`.cache/mess/d491-heap-vor/` und `.cache/mess/d491-heap-kombi/`).
+
+Der Vorhang sitzt im offenen Fenster neben dem Eingang von Gebäude 708. Für die Detailaufnahme bei `hofbau=1&echt=1&zeit=.26` stehen Auge und Blickziel bei `kamera=219.195,176.191,241.949,222.391,175.871,239.103`, Bildwinkel 42°. Der Anlauf bei `absetzen=189,231,-94` und die Standkamera entsprechen D490. Standbilder und Film liegen in `.cache/bilder/D491/`.
+
+### Hofgras und Gewandsaum (D492)
+
+Im D491-Originalfilm erscheint bei 22,48 s ein gelbgrüner Fleck links unten vor dem dunklen Hofboden. Einzeln gerenderte Grasgruppen reproduzieren den extrem hellen Pixel bereits im linearen Szenenbild. Bloom verbreitert ihn. Beim synchronen Vergleich laufen Kamera, Wind und Detailstufen einmal pro Bild weiter, während beide Materialvarianten denselben Zustand zeichnen. Die Änderung beschränkt sich auf die Interpolation der Halmwerte an den vom Dreieck bedeckten MSAA-Proben.
+
+Bei gleicher Kamera und gleichem Wind lag das Maximum im grünen Kanal der Bloom-Quelle vor der Korrektur bei 26,97 und danach bei 0 (73 Bildpaare, untere 65 % des Bilds). Ein unabhängiger Lauf mit dem geänderten Shader ergab in 335 Bildern ebenfalls keine Spitze. Der automatische Test kontrolliert alle drei Farbkanäle sowie die Beteiligung beider Grasstufen.
+
+`node tools/mess/hofblitz.mjs 4173 .cache/mess/hofblitz` prüft den Vordergrund im Spiel. Der Pixelabruf synchronisiert CPU und GPU. Bildzeiten stammen deshalb weiter aus den beiden getrennten 152-m-Läufen des Hoftests.
+
+`npx tsx tests/heldmaterial.test.ts` lädt beide Körper, beide Tuniken und die jeweiligen leichten Modelle. Der Test misst den Saum mit Skinning im Raum der Figur. Bei 3 m/s beträgt die größte Abweichung von der Ruhepose je Modell 4,3–5,3 cm. Geprüft werden auch Wendung, Landung, Naht, Sichtkugel und vollständige Rückkehr in die Ruhepose. Ausgelenkt wird das untere Drittel des Gewands. Es handelt sich um sechs kombinierte Verformungen mit gedämpfter Rückstellung.
+
+Für die Filmaufnahme steuert `node tools/mess/stofflauf.mjs .cache/bilder/D492/spielerin-nachher spielerin nachher` die echte Figur bei fester Aufnahmeuhr. Für den Gegenlauf zweimal `nachher` durch `vorher` ersetzen. `bewohnerin` wählt den autonomen Weg von Hofbesitzerin Tremmel. Die Kameras und der Weltstand bleiben je Paar gleich. `?kleiderfall=0` schaltet die Verformung zum Vergleich aus.
+
+### Figurenlicht und Stoff bei der Wende (D493)
+
+Für die Wanderin bei der Weststraße und Hofbesitzerin Tremmel dieselben Spielposen, Kameras und Tageszeiten in den Builds D492 und D493 vergleichen (Bilder in `.cache/bilder/D493/`). Der Figurenrand in D492 wurde unabhängig vom Lichteinfall zum indirekten Glanz addiert. Der zusätzliche Hautanteil berücksichtigte den Sonnenschatten nicht. Im neuen Stand nutzen Haut, Haar und Kleidung die Lichtquellen, Schatten und Umgebung der Szene. Axt, Klinge und Speer empfangen am Körper und in der Hand die Schatten der Szene. Beim Wechseln oder Wegstecken wird die Emission der vorigen Waffe zurückgesetzt, da beide Darstellungen dasselbe Material teilen. Die Farbe des Hautmaterials und die vorhandenen Stofftexturen bleiben erhalten.
+
+Im inneren Silhouettenstreifen der Wanderin (1,4–5 px) sank der mittlere Helligkeitswert bei Tag von 101,66 auf 63,37 (Skala 0–255, 26.983 gemeinsame Pixel in vier Posen). Bei Tremmel ergaben fünf Posen 101,32 und 61,63. In einer Nachtpose ergaben sich 14,05 und 5,44. Für die Auswertung wurden nur Bilder mit gleichem Hintergrundlicht herangezogen: 4–28 px außerhalb der Figur betrug die Helligkeitsdifferenz am 90. Perzentil höchstens eine Stufe.
+
+`npx tsx tests/heldmaterial.test.ts` prüft auch die Trägheit des Gewands an allen acht Modellen. Nach einer abrupten Wende um 90° muss der Saum im ersten Bild bei 60 Hz mindestens 95 % seines bisherigen Ausschlags in derselben Weltrichtung behalten. Die Auslenkung ist beim diagonalen Sprint auf denselben Radius begrenzt wie beim Geradeauslaufen. Zusammensetzung und Anzahl der Verformungen bleiben gleich.
+
+Beim Einblenden der Hauskacheln erschienen im CPU-Profil wiederholte Bodenhöhenabfragen für Eckpunkte benachbarter Dreiecke. Acht zuletzt verwendete Koordinatenpaare genügten, um die Zahl der Abfragen über die verglichenen Hof- und Straßenmodelle von 816.649 auf 297.533 zu senken. Die Geometrieattribute stimmten byteweise überein.
+
+Die Fußsetzung nutzt die Elternkette der angeforderten Knochen. Der anschließende Renderdurchlauf aktualisiert die vollständige Figur mit ihrer Sicht- und Schattenhülle. Der Material- und Posentest vergleicht die sechs Beingelenke auf einem gedrehten Hang mit dem Ausgangsstand.
+
+### Weststraße, Haus 506 und Sohlenkontakt (D494)
+
+Haus 506 trägt drei amtliche Dachkörper. Im Öntal-Bestand stehen für Haupt- und Nebenkörper die Trauf-/Firstmaße 6,56/9,67 m, 2,68/4,27 m und 2,78/4,35 m. Die Firstdeckung baut zusätzlich auf. Eingangslage, Fensterachsen und Speicherluke sind Entwurfsannahmen. Die Schäden stellen den späteren Weltzustand dar. Zugang und undichte Traufe sitzen an verschiedenen Fassadenseiten. Der Abfluss läuft durch den Garten bis zum unbefestigten Rand des OSM-Weges 198749032. Der gegenüberliegende Gehweg bleibt auf seiner kartierten Seite.
+
+Die Kameraakte `tools/mess/weststrasse-blicke.json` enthält zwei Fahrten auf Augenhöhe (`haus` und `rinne`) sowie `sohlen`, eine bodennahe Begleitkamera bei kontinuierlichem W-Gehen. Vorher und nachher denselben Eintrag, die gleiche Aufnahmeuhr (25 Bilder/s), Ladezeit und Tageszeit verwenden. Für die Sohlennahaufnahme ist die zeitliche Kantenglättung auf beiden Seiten ausgeschaltet. Aufnahmen und beschriftete Vergleiche liegen unter `.cache/bilder/D494/`. Beispiel für einen neuen Ausgabeordner:
+
+```sh
+node tools/mess/ortsblick.mjs 'tools/mess/weststrasse-blicke.json#rinne' .cache/bilder/D494/rinne-pruefung 4173
+```
+
+`tests/hausfront.test.ts` misst Dach und Eingang am erzeugten Spielnetz. Der Sohlenvergleich in `tests/heldmaterial.test.ts` verwendet den originalen Gangclip und die Stiefelgeometrie. Hier sind jeweils Stützbein, Doppelstütz, Schwungfuß und der Höhenunterschied an der Fahrbahnkante maßgeblich.
+
+Bei 120 Gangphasen am 23-%-/12-%-Hang mit 11 cm Bordhöhe sank die maximale Durchdringung der Spielerinnensohle von 164,6 auf 0,47 mm, bei der leichten Bäuerin von 174,4 auf 0,65 mm. Beim leichten Waldläufer blieben höchstens 1,45 mm. Das Stützbein hatte in diesen Proben höchstens 0,01 mm Luft. Die historischen Stufen D307–D347 sind mit `ortshaus=0` getrennt nachspielbar.
+
+Beim Nachladen benutzt die Fußabfrage die ursprünglichen Straßenkacheln auch nach dem Zusammenfassen der Zeichenpuffer. Der Hausbau speichert exakte Geländehöhen für denselben Grundriss. Im direkten Vergleich von sechs Häusern stimmten alle 42 Geometrieattribute byteweise überein. Straßen-, Wasser- und Fallbänder lassen sich zwischen Attributkopien unterbrechen. `tests/kachelgruppen.test.ts` vergleicht diese Ausgabe auch für unindizierte Weggeometrie mit der synchronen Kopie.
+
+Auf der 152-m-Route erzielte die Fassung mit gestaffelten Bandkopien 51,83/51,87 B/s, jeweils 33,4 ms p95 und Spitzen von 65,9/66,7 ms. Ein plus zwei Bilder über 50 ms überschreiten das gemeinsame Limit von zwei Bildern. Eine weitere Unterbrechung zwischen Hausbau und Verdichtung verbesserte die Messung nicht (48,96/49,95 B/s, Spitzen 183,3/152 ms) und wurde zurückgenommen. Zum Vergleich ergab der Kontrolllauf mit dem alten D493 auf demselben M1 45,17 B/s, p95 33,9 ms und 14 Bilder über 50 ms. Berichte: `.cache/mess/hoftest-1795767169778/`, `.cache/mess/hoftest-1795767584808/` und `.cache/mess/d494-kontrolle-d493/`.
+
+### D496 · Bildzeit der Hofroute
+
+Der Hof-Test fordert mindestens 50 B/s als Mittel **jeder einzelnen Fahrt**. Die acht Figurenmodelle teilen ihre Knochenpalette jeweils zwischen den passenden Körperteilen. Der größte gemessene Unterschied an den verformten Eckpunkten betrug 0,146 µm. Feste Kachelgruppen überspringen die Matrixaktualisierung, solange ihre Weltmatrix gleich bleibt. Die Messanzeige aktualisiert ausschließlich ihren Text. Bei vollständig ausgeblendeter Umgebungsverdeckung entfällt das Lesen der dafür vorgesehenen Texturproben. Der Gangvergleich bei gleicher Kamera liegt unter `.cache/bilder/D496/gehvergleich-felder.mp4`; seine Wiedergabebildrate dient nur der Sichtprüfung.
+
+Die vier großen Stauwehrnetze behalten bei vollständiger Sicht einen Zeichenaufruf je Netz. Bei Teilsicht prüfen Spiel- und Schattenkamera bis zu neun räumliche Felder je Netz. Die CPU-Probe mit 82 nachgestellten Kamerablicken verwirft im Mittel 461.316 der 742.664 Dreiecke dieser vier Netze im Farbpass. Der GLB-Test prüft die Dreieckszahl, die Hüllboxen und die Bindung des Registers an die passende Quelldatei. Der Ort benutzt außerdem dieselbe PCF-Schattenkarte mit R8-Farbpuffer wie die Felsmulde. Lager- und Kampfton teilen sich ein Audiogerät.
+
+Am M1 bei 960 × 540 erreichten beide 152-m-Fahrten mit vierfacher Szenenkantenglättung und der ursprünglichen Canvas-Konfiguration 51,67 und 53,44 B/s. Beide hatten 33,4 ms p95, jeweils ein Bild über 50 ms und Spitzen von 50,2 und 50,1 ms. Der deaktivierte Malfilter wird für diesen Ort aus dem Bildshader kompiliert. Bericht unter `.cache/mess/hoftest-1795782849165/ergebnis.json`. Zum Vergleich lag der Ausgangsstand bei 48,31 und 48,91 B/s. Die getrennte Probe mit zweifacher Abtastung im Zwischenstand lieferte 42,70 B/s und wurde verworfen.
+
+Der getrennt aufgenommene Film aus Spielperspektive liegt unter `.cache/bilder/D496/hof-weststrasse.mp4` (36,23 s). Die Aufnahme belastet das Spiel zusätzlich. Im ersten unaufgezeichneten Messlauf erreichte der Hofabschnitt 49,0 B/s und die Weststraße 56,2 B/s, im zweiten 51,2 und 57,4 B/s. Der gesonderte HDR-Test zählte auf 48,9 m in 365 Bildern keine Lichtspitze über seinem Grenzwert.
+
+Wiederholung mit identischem Build (Bericht `.cache/mess/hoftest-1795783340475/ergebnis.json`): 45,83 und 46,62 B/s, p95 34,0 und 33,9 ms, Spitzen 466,0 und 117,5 ms sowie 28 und 14 Bilder über 50 ms. Die Freigabe bleibt offen. Die 466-ms-Spitze lag bei x = 1391,0 und z = 412,1 im Hof.
+
+### D497 · Richtungswechsel und Bildschärfe
+
+`node tools/mess/hofausgabe.mjs <neuer-name> 4173` fährt Hof–Weststraße mit denselben zwölf Wegpunkten wie der Hof-Test. Ein GPU-Timer misst vom ersten Rendern der Spielszene bis zum Ende des Render-Callbacks. Chromium protokolliert die Ausgabe mit `Display::FrameDisplayed`. Eine gemeinsame Zeitmarke ordnet beide Spuren dem Spielerort zu. Der Richtungswechsel ist als Kreis mit Radius 6 m um (1391, 412) definiert. GPU-Arbeit und Präsentation können sich überlappen. Gemessen wird im Headless-Compositor, der physische Bildschirm ist nicht Teil der Messung. Für die FPS-Abnahme läuft der Hof-Test separat ohne Tracing oder Aufnahme.
+
+Beim Ausgangsstand D496 dauerte die längste Ausgabelücke im Kreis 366,65 ms. Gleichzeitig dauerte Chromiums Übergabe der Overlay-Flächen 361,62 ms bei rund 0,4 ms CPU-Zeit auf dem betreffenden Thread. Für die Szene lag die GPU-Zeit im Kreis bei 49,09 ms p95 und 157,64 ms Spitze. Die Zeitreihen liegen unter `.cache/mess/d497-ausgabe-vor/`.
+
+Der Canvas meldet eine deckende Bildfläche. Terrain und Hausgruppen schneiden ihren Zeichenbereich pro Kamera an den Grenzen der Quellkacheln zu. Die Sonne berücksichtigt, ob ein Werfer entlang des Lichtstrahls überhaupt einen sichtbaren Empfänger erreicht. Die Detailstufen, Texturen und die Auflösung der Schattenkarte bleiben auf dem bisherigen Qualitätsprofil. Beim Nachladen geht höchstens ein großer Geometriepuffer pro Spielbild an den Treiber. Eine nicht blockierende GPU-Abfrage begrenzt den Vorlauf. Gras mit Fotoatlas braucht keine zusätzliche Bodenfarbtextur. Die Nachbarschaft der Gewässersegmente wird für wiederholte Höhenabfragen derselben Rasterzelle wiederverwendet. Bei 60.000 Vergleichspunkten in der Region stimmten Wassertiefe, Nässe und Gewässerquerschnitt mit dem Ausgangsstand überein.
+
+Beim Richtungswechsel tauchte außerdem der erstmalige Aufbau der Trittfläche im CPU-Profil auf. Der vermessene Straßenkörper bekommt seinen Suchindex beim Laden. 1-m-Fächer reduzieren die Zahl der Dreiecke je Sohlenprobe. Die Abfrage interpoliert weiterhin auf denselben Dreiecken. Efeukarten behalten die Matrizen je Hauskachel und ihren Instanzpuffer. Blender-Baumgruppen mit derselben Quelldatei teilen die transformierten Vertexdaten.
+
+Waldholz und Schilf nutzen im opaken Sonnenpass einen eigenen Index in derselben Dreiecksreihenfolge. Am Quellmodell sind alle 1.010.352 Eckpositionen der 336.784 Dreiecke identisch. Der zusätzliche Download umfasst 1.023.504 Byte, der entpackte GPU-Index 4.041.408 Byte. Bei fehlendem oder abweichendem Paket bleiben die ursprünglichen Schattenwerfer aktiv.
+
+Die Bildprobe verwendet 112 gleiche Kamerapositionen aus `tools/mess/weststrasse-blicke.json` und 48 zusätzliche Bilder bei feststehender Kamera, festem Wind und gleicher Abtastfolge. `tools/mess/hausbildprobe.py` prüft die Kantenbreite am Dach und zählt kurzzeitig dunkle Pixel. Die Übergangsbreite (10–90 %) sank über 131 Spalten von 2,48 auf 2,25 Pixel. Der mittlere Anteil dunkler Impulse während der Fahrt stieg von 0,0372 % auf 0,0470 %, p95 von 0,0753 % auf 0,0788 %. Echte Verdeckungen können die Bewegungsmetrik ebenfalls auslösen. In der stationären Probe sank die Zahl verschiedener betroffener Pixel von 48 auf 35. Die mittlere Helligkeitsschwankung sank von 0,300 auf 0,284 Graustufen. Die größte zusammenhängende dunkle Gruppe hatte jeweils vier Pixel. In beiden Hausfahrten gab es kein schwarzes Vollbild.
+
+Am Wendepunkt (6 m Radius) sank im vollständigen Chromium-Trace die p95 der GPU von 49,09 auf 44,14 ms, bei einer höheren Spitze von 235,44 statt 157,64 ms. Die p95 zwischen zwei vom Compositor ausgegebenen Bildern sank von 133,33 auf 83,33 ms, die Spitze von 366,65 auf 249,99 ms. Im längsten Ausgabeintervall lagen 211,24 ms in der Overlay-Übergabe bei 0,07 ms aktiver Threadzeit. Die Zeitbereiche von GPU und Compositor überlappen. Das Ausgabeintervall misst die Übergabe in Chromium, der physische Bildschirm wurde nicht vermessen. Über die volle Fahrt stieg die Ausgabe-p95 von 33,33 auf 50,00 ms, mit einer Unterbrechung von 2366,57 ms vor dem ersten Wegpunkt. Der erste instrumentierte Versuch brach am Hof wegen zu langsamen Routenfortschritts ab. Beide Versuche liegen unter `.cache/mess/d497-ausgabe-final/` und `.cache/mess/d497-ausgabe-final2/`, die Ausgangsprobe unter `.cache/mess/d497-ausgabe-vor/`.
+
+Der direkte Filmvergleich `.cache/bilder/D497/hof-weststrasse-final.mp4` synchronisiert die zwölf Wegpunkte. Die Laufzeitprüfung erfolgt getrennt ohne Aufnahme und Trace.
+
+Die beiden abschließenden Fahrten ohne Instrumentierung erreichten alle zwölf Wegpunkte. D496 erreichte 45,83 und 46,62 FPS, D497 erreichte 52,22 und 48,70 FPS. In D497 lagen p95 bei 33,4 und 34,5 ms, die Spitzen bei 84,7 und 316,7 ms und die Zahl der Frames über 50 ms bei 7 und 26. Im zweiten Lauf lagen alle 26 am Hof (44,21 FPS), die Weststraße erreichte 56,69 FPS. Ergebnisse unter `.cache/mess/d497-abnahme-1/bericht.json` und `.cache/mess/d497-abnahme-2/bericht.json`. Das unveränderte Hof-Gate bleibt rot.
+
+Die drei längsten Einzelbilder der zweiten regulären Fahrt (316,7 / 235,2 / 198,1 ms) lagen beieinander am Hofanfang bei x 1442–1443, z 400–401. Die Spitze der ersten regulären Fahrt lag dagegen am späteren Richtungswechsel bei x 1392,5, z 411,4. Weitere Diagnose am Hofanfang muss Aufnahme und detaillierte Ablaufverfolgung als separate Messbedingungen behandeln.
+
+## D498 — Bildverlauf und Instanzpuffer am Hof
+
+Der Referenzlauf startet bei (1451, 395,5). `hofausgabe.mjs` wertet jetzt zusätzlich einen Umkreis von sechs Metern um (1443, 400) aus. Im archivierten D497-Trace folgen dort auf einen verspätet zugestellten Animationscallback mehrere lange Overlay-Übergaben. Frühere CPU-Profile zeigen an dieser Stelle auch wiederholte Matrix-, Farb- und Vertexpufferarbeit. Die Nah- und Mittelstufen verwenden bei identischer Belegung ihre Chunkobjekte weiter. Die Bäume im Übergangsband behalten ihre Listen bei identischer Reihenfolge. Der Canvas für das fertige Bild nutzt bei aktiver Verdeckung oder Kontur einen einfachen Farbpuffer. Beim Zeichnen der Welt bleibt die konfigurierte Kantenglättung im Szenenpuffer aktiv.
+
+In der stationären Hausprobe sprang die zeitliche Kantenglättung bei gleichbleibenden Pixelmaßen in zwölf von 48 Bildern auf ihr erstes Bild zurück. Als Schlüssel für die Renderziele dienen jetzt Breite und Höhe in Pixeln. In der Gegenprobe gab es null Neustarts und null dunkle Impulspixel nach der gleichen Schwelle. Die Kontrollaufnahme lag bei 4,39 Impulspixeln pro Bild. Der Hoftest meldet der Szene dieselben Layoutmaße erneut und kontrolliert den Verlauf vor der separaten Fahrt. Bildfolge unter `.cache/mess/hofimpuls-stufen/` und `.cache/mess/hofimpuls-korrektur4290/`.
+
+Die frische D497-Kontrolle lief mit 47,67 FPS (p95 34,5 ms, Spitze 252,0 ms, 56 Bilder über 50 ms). Mit der Änderung erreichten zwei D498-Fahrten auf derselben Strecke 55,04 und 55,95 FPS. Die p95-Werte lagen bei 32,8 und 32,3 ms, die Spitzen bei 115,4 und 100,8 ms, zehn und fünf Bilder brauchten länger als 50 ms. Im vollständigen Trace verbesserte sich am Hofanfang die GPU-p95 von 60,83 auf 36,64 ms und die Ausgabe-p95 von 183,33 auf 33,33 ms. Die Ausgabespitze sank von 2366,57 auf 50,00 ms. Am späteren Hofschwenk sank die GPU-p95 von 44,14 auf 36,75 ms und die Ausgabe-p95 von 83,33 auf 33,33 ms. Dort blieb eine Ausgabepause von 133,33 ms. Rohdaten unter `.cache/mess/d498-hofspur/`, `.cache/mess/d498-hof-1/` und `.cache/mess/d498-hof-2/`.
+
+Stamm und Krone eines EZ-Baums teilen im nächsten Versuch auch Matrix- und Farbpuffer. Beide werden als Paar gezeichnet und freigegeben. Die 112 gleichen Kamerapositionen ergaben gegenüber D497 im Mittel 0,04269 statt 0,04702 % Dunkelimpulse und p95 0,06733 statt 0,07881 %. Es gab kein schwarzes Vollbild. Die gemessene Dachkante war 2,269 statt 2,247 Pixel breit. Die Auswertung umfasst auch echte Verdeckungen bei Bewegung. Die vergrößerte Standprobe liegt unter `.cache/bilder/D498/flimmerdetail.png`, die Hausfahrt unter `.cache/bilder/D498/hausvergleich.mp4`. Der direkte Vergleich D497 gegen den Stand vor dem gemeinsamen Baumpuffer liegt unter `.cache/bilder/D498/hof-vergleich.mp4`.
+
+Der abschließende M1-Hoftest mit gemeinsamem Matrix- und Farbpuffer erreichte im ersten Lauf 57,74 FPS bei p95 18,6 ms und Spitze 51,6 ms. Im zweiten Lauf waren es 58,18 FPS bei p95 18,4 ms und Spitze 35,1 ms. Über beide Läufe gab es genau ein Bild über 50 ms, am Richtungswechsel bei (1391,29, 412,09). Beide Fahrten erreichten alle zwölf Wegpunkte, beide Detailproben stimmten mit den hinterlegten Instanzmatrizen überein. Bericht unter `.cache/mess/hoftest-1795876935760/ergebnis.json`. Der optische Hausvergleich zum Ausgangsstand liegt unter `.cache/bilder/D498/hausvergleich.mp4`.
+
+Im abschließenden instrumentierten Lauf betrug am Hofanfang die GPU-p95 32,98 ms und die Ausgabe-p95 33,33 ms (Ausgabespitze 33,33 ms). Am Richtungswechsel lag die GPU-p95 bei 28,84 ms und die Ausgabe-p95 bei 16,67 ms (Ausgabespitze 33,33 ms). Alle zwölf Wegpunkte wurden erreicht. Ergebnisse unter `.cache/mess/d498-baumspur/bericht.json`. Der Filmvergleich des endgültigen Builds mit D497 liegt unter `.cache/bilder/D498/hof-baum-vergleich.mp4`.
+
+Der erste vollständige Durchlauf von `make check` bestand. Der Commit-Hook führte auf demselben Stand zwei weitere uninstrumentierte Fahrten aus. Beide erreichten alle zwölf Wegpunkte. Lauf 3 erreichte 51,75 FPS (p95 33,5 ms, Spitze 233,1 ms, 29 Bilder über 50 ms). Lauf 4 erreichte 57,00 FPS (p95 18,6 ms, Spitze 183,6 ms, vier Bilder über 50 ms). Beide Maxima lagen am Hofschwenk bei x 1392–1393, z 411. Das Gate meldet Einzelbilder ab 100 ms und insgesamt mehr als zwei Bilder über 50 ms. Das FPS-Ziel hielt in allen vier Fahrten, die Rucklerprüfung ist weiter offen. Der zusätzliche instrumentierte CPU-Lauf dieser Serie erreichte alle Wegpunkte, reproduzierte die beiden Spitzen aber nicht. Bericht unter `.cache/mess/hoftest-1795877545393/ergebnis.json`.
+
+## D499 — Instanzwechsel am Hof
+
+Nahgruppen behalten beim Schrumpfen ihre Puffer und wachsen in Zweierpotenzen. Ferngruppen übernehmen unveränderte Instanzen am selben Listenplatz. Die Graskacheln haben feste lokale Matrizen. An Geometrie, Materialien und Kamera wurde für diese Messung nichts geändert.
+
+Zwei Fahrten auf der 152-m-Route Hof–Weststraße erreichten 54,42 und 57,63 FPS, p95 33,3 und 18,6 ms, Spitzen 166,6 und 66,7 ms. Es lagen 15 und 2 Bilder über 50 ms. Im separaten Chromium-Lauf betrug am Richtungswechsel die GPU-p95 33,45 ms und die Ausgabe-p95 33,33 ms. Die Ausgabespitze von 100 ms überlappte mit 69,6 ms Wartezeit in ScheduleOverlays (0,14 ms Threadzeit im Aufruf). Die Ursache vor dem Aufruf bleibt offen.
+
+Messungen unter `.cache/mess/d499-lauf-1/`, `.cache/mess/d499-lauf-2/` und `.cache/mess/d499-spur/`. Vergleich in Bewegung mit D498 unter `.cache/bilder/D499/hof-vergleich.mp4`, entlang derselben zwölf Wegpunkte.
+
+Der unveränderte Hoftest mit diesen Pufferänderungen erreichte 56,55 und 57,11 FPS. Bei sechs und einem Bild über 50 ms blieb die Rucklerprüfung rot. Die 131,9-ms-Spitze lag am Hofanfang bei (1442,6 / 400,3). Systemweit wurden in den Sekunden mit langen Bildern im Mittel 189 und 139 MiB/s aus dem Swap gelesen, im Rest der jeweiligen Fahrt 60 und 31 MiB/s. Die Stichprobe umfasst vier und eine Sekunde mit langen Bildern und erlaubt keine Prozesszuordnung.
+
+Im nächsten Versuch zeichnet das Ortsprofil den Himmel hinter den opaken Flächen. Die ersten beiden Fahrten lagen bei 56,97 und 58,07 FPS, p95 31,4 und 18,6 ms, Spitzen 66,7 und 49,2 ms, zwei und null Bilder über 50 ms. Nachweis unter `.cache/mess/d499-himmel-4302-1/` und `.cache/mess/d499-himmel-4302-2/`. Die älteren Messordner `d499-himmel-1` und `d499-himmel-2` stammen von einer anderen Vorschau und zählen nicht.
+
+Im vollständigen Wiederholungstest erreichte die Himmelvariante 41,63 und 55,45 FPS, p95 35,4 und 32,5 ms und Spitzen von 699,5 und 150,6 ms. Sie bleibt verworfen. Der lokale Stand enthält die Instanz- und Grasänderungen sowie die ursprüngliche Himmelssortierung. Die Bildprobe dieses Stands zeigt in 112 bewegten Hausansichten kein Schwarzbild. Der p95-Anteil lokaler Dunkelimpulse sank gegenüber D498 von 0,0673 auf 0,0568 Prozent, die Breite der geprüften Dachkante von 2,27 auf 1,84 Pixel. Ausgaben unter `.cache/bilder/D499/hauswerte.log` und `.cache/bilder/D499/haus/`. Der Hoftest blockiert den Commit weiterhin.
+
+## D500 — Bildzeiten in beiden Regionen
+
+`node tools/mess/ortsrunde.mjs <neuer-name> <vorschauport>` fährt zwei Runden auf demselben Produktionsbuild. Hof und Weststraße verwenden die bestehende 152-m-Route, die Milbinger Zufahrt ihren benannten Ortsgang. Am Stauwehr, in der Felsmulde und in Fahlmoos läuft die Figur zwölf Sekunden mit gleicher Startrichtung und Eingabe. Auflösung 960 × 540, getrennte Browserstarts, jeweils 15 s nach dem Ladehinweis. Die Übersicht liegt unter `.cache/mess/<neuer-name>/uebersicht.json`. Die Werte beschreiben diese fünf Ausschnitte, 60 FPS entsprechen 16,67 ms pro Bild.
+
+In der Felsmulde werden sortierte Pflanzenmatrizen nur für tatsächlich veränderte Plätze neu hochgeladen. Der Vergleich mit der alten Sortierung über 85 Kamerapositionen auf den echten 6.729 Pflanzen ergab dieselben Matrixbytes und rund 47 % weniger Uploadvolumen. Der Terrainshader lässt Farbabfragen und Normalenproben ohne Einfluss auf das Materialergebnis aus. Die Kameraausgabe mit zeitlicher Kantenglättung erhält begrenzten lokalen Kontrast. Der AO-Pass benötigt nur einen Helligkeitskanal. Die Nachbearbeitung nutzt ein gemeinsames Vollbilddreieck.
+
+Im Profil des Stauwehrs liefen pro Ansicht rund 1,95 Millionen Dreiecke allein für die drei Grasringe durch den Renderer, auch in der Spiegelkamera. Die Halmwiesen außerhalb der bisherigen Ortsprofile prüfen jetzt ihre vorhandenen Halme in räumlichen Feldern. Dichte, Wind, Material und Sichtweiten sind dieselben. Der Spiegel behält die volle Pixelauflösung. Sein Zeichenbereich umfasst die sichtbare Wasserschicht einschließlich Wellenversatz, TAA-Versatz und Filterrand. Die Blattkarten erhalten zusätzliche Feldgrenzen für Farb- und Schattenkamera. Tests prüfen die Kartenecken, die LOD-Anzahl und das Spiegelfenster.
+
+Für D499 sind die Einzelmessungen unter `.cache/mess/d500-vor-<ort>/` abgelegt, der Stand mit Graskacheln und dem ersten Mikrokontrast liegt unter `.cache/mess/d500-wiesenrunde/`. Die frühere Reihe `d500-final` gehört zum Zwischenstand ohne die neuen Graskacheln. Bei dessen erster Hoffahrt gab es zeitweise parallele Diagnose- und Kodierarbeit. Diese Fahrt geht nicht in den Vergleich der Graskacheln ein.
+
+| Strecke | D499 FPS | Graskacheln FPS 1 / 2 | p95 ms 1 / 2 | Spitze ms 1 / 2 | Bilder > 50 ms 1 / 2 |
+|---|---:|---:|---:|---:|---:|
+| Hof–Weststraße | 51,1 | 56,1 / 47,2 | 31,8 / 35,1 | 199,5 / 148,2 | 7 / 48 |
+| Milbinger Zufahrt | 56,7 | 59,4 / 59,8 | 18,4 / 18,5 | 34,2 / 50,0 | 0 / 0 |
+| Stauwehr | 19,1 | 28,8 / 29,0 | 49,6 / 50,0 | 516,6 / 216,5 | 12 / 15 |
+| Felsmulde | 48,3 | 54,1 / 52,6 | 18,6 / 18,5 | 518,3 / 400,4 | 6 / 10 |
+| Fahlmoos | 53,2 | 52,5 / 55,8 | 18,6 / 18,6 | 283,3 / 183,3 | 13 / 7 |
+
+Die 60 FPS halten über die fünf Strecken noch nicht. Auch die kurzen Ausreißer und die Wiederholungsstreuung am Hof bleiben relevant. Filmvergleich am Stauwehr unter `.cache/bilder/D500/wehr-vergleich.mp4`, Hausfahrt unter `.cache/bilder/D500/haus-vergleich.mp4`. Die Videokodierung läuft getrennt von der Bildzeitmessung.
+
+Im Zwischenstand mit dem ersten Filter und 112 gleichen Kamerapositionen sank die 10–90-%-Breite der Dachkante (131 Spalten) von 2,04 auf 1,69 Pixel. Beide Filme enthalten null Schwarzbilder. Bei den lokalen Dunkelimpulsen stieg der Mittelwert von 0,0432 auf 0,0480 % der Bildpunkte, p95 sank von 0,0810 auf 0,0711 %. Einzelne bewegte Verdeckungen werden von der Kennzahl ebenfalls erfasst. Die Messung belegt die schärfere Kante an diesem Haus. Aussagen über den Realismus der gesamten Karte lassen sich daraus nicht ableiten.
+
+Die gesondert instrumentierte 152-m-Fahrt erreichte alle zwölf Wegpunkte. Am Hofschwenk lag die GPU-Zeit bei p95 31,88 ms, die Bildausgabe des Chromium-Compositors bei p95 33,33 ms und maximal 66,66 ms. Bericht unter `.cache/mess/d500-ausgabe/bericht.json`. Die Ausgabe ist kein Zeitstempel des physischen Displays.
+
+Für die Nachschärfung wurde dasselbe bereits geglättete Bild jeweils mit und ohne Filter ausgegeben. Über 112 Kamerapositionen verringerte der erste Filter die Dachkantenbreite von 2,28 auf 2,14 Pixel und erhöhte den mittleren Dunkelimpuls-Anteil von 0,0427 auf 0,0476 %. Der Endstand begrenzt den Eingriff zusätzlich auf gerichtete, ausreichend helle Kanten. Bei demselben Eingangsbildpaarverfahren sank die Kantenbreite von 2,067 auf 2,035 Pixel. Der mittlere Impulsanteil lag bei 0,0426 / 0,0429 %, p95 bei 0,0685 / 0,0660 %. Dieser kleine Schärfegewinn ist nur für die geprüfte Kante belegt. Gepaarte Kontrollbilder und Auswertungen unter `.cache/bilder/D500/richtungspaar/`.
+
+**Schlussläufe mit gerichteter Nachschärfung.** D499 jeweils einmal, D500 zweimal auf dem M1 bei 960 × 540. Die Messfahrten liefen getrennt von Videoaufnahme, GPU-Tracing und Pixelabruf. Daten für den Hof unter `.cache/mess/hoftest-1795881776834/`, für die vier weiteren Orte unter `.cache/mess/d500-abschluss-<runde>-<ort>/`.
+
+| Strecke | D499 FPS | D500 FPS 1 / 2 | D500 p95 ms 1 / 2 | D500 Spitze ms 1 / 2 | D500 Bilder > 50 ms 1 / 2 |
+|---|---:|---:|---:|---:|---:|
+| Hof–Weststraße, 152 m | 51,1 | 59,0 / 59,1 | 18,6 / 18,4 | 35,1 / 35,1 | 0 / 0 |
+| Milbinger Zufahrt | 56,7 | 60,0 / 59,8 | 18,3 / 18,4 | 18,7 / 33,9 | 0 / 0 |
+| Stauwehr | 19,1 | 25,8 / 27,4 | 65,0 / 51,0 | 350,2 / 167,1 | 38 / 29 |
+| Felsmulde | 48,3 | 55,7 / 56,5 | 18,5 / 18,5 | 366,7 / 265,7 | 5 / 5 |
+| Fahlmoos | 53,2 | 54,2 / 55,4 | 18,7 / 18,5 | 199,9 / 183,3 | 10 / 8 |
+
+Im direkten Hausvergleich über 112 Bilder maß die Dachkante 2,04 / 1,96 Pixel, mit je null Schwarzbildern. Der mittlere Anteil lokaler Dunkelimpulse betrug 0,0432 / 0,0430 %, p95 0,0810 / 0,0706 %. Die oben dokumentierte Auswertung mit identischem Filtereingang isoliert den Beitrag der Nachschärfung. Bewegungsvergleiche unter `.cache/bilder/D500/haus-endvergleich.mp4`, `.cache/bilder/D500/wehr-endvergleich.mp4` und `.cache/bilder/D500/hof-endvergleich.mp4`. Die unabhängige Bloom-Prüfung fand in einem ersten Hofanlauf einen ungültigen HDR-Wert in 544 Bildern. Der Prüfer erfasst beim gekachelten Gras die tatsächlich gezeichneten Teilnetze unter dem Namen der Grasgruppe und protokolliert bei Ausreißern Kamera, Pixel und Rohwert.
+
+In der zusätzlich instrumentierten Schlussfahrt über alle zwölf Wegpunkte lagen beim Richtungswechsel die GPU-Zeit bei p95 31,87 ms (Spitze 82,69 ms) und der Abstand der ausgegebenen Chromium-Bilder bei p95 33,33 ms (Spitze 83,33 ms). Je zwei von 154 Werten überschritten 50 ms. CPU, GPU und Compositor überlappen sich. Die Diagnose belastet die Darstellung zusätzlich. Voller Bericht unter `.cache/mess/d500-kante-schwenk/bericht.json`.
+
+Beide anschließenden HDR-Kontrollfahrten über je 48,9 m zeichneten alle drei Grasringe. In 492 und 475 geprüften Bildern trat der ungültige Wert aus dem ersten Lauf kein weiteres Mal auf. Der einzelne Fund bleibt ungeklärt. Berichte unter `.cache/bilder/D500/blitzkontrolle-1/` und `.cache/bilder/D500/blitzkontrolle-2/`.
+
+## D501 — Schwarze Quadrate im bewegten Bild
+
+Im Stauwehrfilm von D500 traten ab 5,717 s und 5,900 s schwarze Quadrate von 54 × 54 und 56 × 56 Pixeln auf. Zusammen waren sie in fünf der 727 ausgegebenen Videobilder sichtbar. Beim ersten lag die linke obere Ecke bei (687, 67), beim zweiten bei (382, 58), Aufnahme 960 × 540. Bildfolge mit Ausschnitt unter `.cache/bilder/D501/stauwehr-schwarzblock.png`.
+
+Eine GPU-Probe las im noch unverarbeiteten Spielbild einen einzelnen nicht endlichen RGB-Wert. Im isolierten Versuch mit den Produktionsshadern reichte ein ungültiger Farbkanal, um sich durch den horizontalen und vertikalen Bloom-Filter und den zeitlichen Verlauf über den Bildausschnitt auszubreiten. Der Renderer rekonstruiert ungültige Quellwerte jetzt aus endlichen Nachbartexeln, bevor der Bloom sie verteilt. Er prüft auch die direkte Komposition und die Verlaufsdaten. Gültige helle Quellen behalten ihren Kontrast. Der M1-Test `node tools/mess/hdrfolge.mjs` speist NaN und beide Unendlichkeiten ein. In der Prüfszene sind alle sieben untersuchten Ausgaben bis zum Folgeframe identisch mit der sauberen Referenz.
+
+`python tools/mess/schwarzblockprobe.py <fahrt.mp4>` wertet die ungeschnittene Fahrt aus und liefert bei Funden Status 1, Zeit und Pixelrechteck. Geprüft werden kompakte, nahezu schwarze Flächen ab acht Pixeln Seitenlänge, deren Umgebung an derselben Bildstelle 0,12 s vorher und nachher deutlich heller war. Feines Blattflimmern oder andere Formen lokaler Unruhe liegen außerhalb dieser Kennzahl.
+
+Die Rohbildprobe ordnete den Fehler den Waldholzfeldern 4 und 5 zu. Bei nahezu paralleler Blickrichtung und Oberflächennormale kann deren betragsmäßiges Skalarprodukt durch Rundung über 1 liegen. Der Shader erhob den dadurch geringfügig negativen Wert für das Streiflicht in eine Potenz. Im Versuch am selben Pixel und bei derselben Kamera erzeugte der ursprüngliche Shader ungültige RGB-Kanäle, die Begrenzung auf den physikalischen Wertebereich endliche Farben und die Rückkehr zur alten Formel erneut ungültige Kanäle. Rindenrelief und Farbtextur blieben dabei aktiv. Quelle und Gegenprobe unter `.cache/bilder/D501/hdr-streng-2.json` und `.cache/bilder/D501/material-1.json`. Der wiederholbare Rohbildtest läuft mit `node tools/mess/hdrquelle.mjs <neuer Ausgabeordner> <Port>`.
+
+Eine dritte Fahrt bestätigte denselben Rechenfehler auch im Schilf. Über drei Ausgangsfahrten waren fünf von 474 rohen Szenenbildern betroffen. Das Umschalten der einen Materialformel beseitigte bei jedem der fünf Treffer den Fehler am selben Pixel, der Rückwechsel reproduzierte ihn. Zwei Kontrollfahrten auf dem Schlussstand prüften vor jeder Nachbearbeitung insgesamt 491 vollständige Hauptbilder bei 960 × 540. Alle RGB-Werte waren endlich. Berichte unter `.cache/bilder/D501/material-1.json`, `.cache/bilder/D501/material-3.json`, `.cache/bilder/D501/roh-schluss-1/bericht.json` und `.cache/bilder/D501/roh-schluss-2/bericht.json`.
+
+Die beiden Schlussfilme am Stauwehr enthalten 721 und 722 Videobilder, jeweils ohne Treffer der Schwarzblockprobe. Die Aufnahme läuft mit 60 Bildern pro Sekunde und kann ein Spielbild mehrfach enthalten. Die Bildrate des Spiels wird deshalb separat gemessen. Vorher/Nachher unter `.cache/bilder/D501/stauwehr-vergleich.mp4`, vierfach verlangsamter Ausschnitt unter `.cache/bilder/D501/stauwehr-zeitlupe.mp4`. Der lokale M1-Hoftest prüft bei jedem Durchlauf auch die HDR-Fehlereinspeisung und die rohe Stauwehrfahrt.
+
+Die zusätzliche Aufnahme der 152-m-Hofroute erreichte alle zwölf Wegpunkte in 36,23 s. Die Schwarzblockprobe fand dort in 2.174 Videobildern keinen Treffer. Spielaufnahme unter `.cache/mess/d501-quellfix-hof/fahrt.mp4`, Auswertung unter `.cache/bilder/D501/film-hof.json`.
+
+Ungefilmte Gegenprobe auf dem M1 bei 960 × 540 am Stauwehr, D500 / D501: 28,9 / 30,2 FPS, p95 50,1 / 48,3 ms, 20 / 9 Bilder über 50 ms. Der strenge Hoftest erreichte mit D501 53,7 / 55,2 FPS und Spitzen von 365,2 / 199,9 ms. Der anschließende Hofvergleich mit separaten Builds ergab 58,1 / 57,6 FPS, p95 18,5 / 18,6 ms und 1 / 3 Bilder über 50 ms. Der Hof-Grenzwert bleibt verletzt. Berichte unter `.cache/mess/hoftest-1795884290403/`, `.cache/mess/d501-hof-gegenprobe-{vor,nach}/` und `.cache/mess/d501-wehr-bildzeit-{vor,nach}/`. Die eigenständig ausgeführten Inhalts-, Qualitäts-, Geometrie- und Maßstabsprüfungen bestanden.
+
+## D502 – Baumpuffer auf der Hofroute
+
+Beim Verlassen einer Zelle gab das Spiel die Instanzpuffer für Baumstamm und Laub einzeln frei. Die WebGL-Verwaltung räumte dabei auch die zugehörigen Vertex-Bindungen auf. Ein begrenzter Vorrat erlaubt die Wiederverwendung für dieselbe Baumgeometrie und Detailstufe. Ein CPU-Test prüft Wiederbelegung, Größenwahl, Obergrenzen und Freigabe.
+
+Beim Aufbau aller 16 Baumvarianten werden außerdem die temporären JavaScript-Arbeitslisten des Generators nach der Übertragung in typisierte Vertex- und Indexpuffer frei. In der isolierten V8-Probe verschwanden alle 16 Generatoren. Der belegte Heap sank um 41.461.040 Bytes (39,5 MiB), die SHA-256-Prüfsummen der Geometrieattribute und Indizes waren identisch. Messdatei unter `.cache/mess/d502-generatorprobe.json`.
+
+Vorher in einer vollständigen Fahrt mit D501 bei 960 × 540: 49,1 FPS, p95 34,2 ms, Spitze 482,2 ms, 38 Bilder über 50 ms. Die beiden vollständigen Zwischenläufe nur mit dem Pufferlager ergaben 56,1 und 43,5 FPS, p95 18,7 und 50,0 ms, Spitzen 232,6 und 531,8 ms, 11 und 79 Bilder über 50 ms. Darin war keine zuverlässige Beschleunigung nachweisbar. Die separate Chromium-Spur maß am Hofschwenk GPU-p95 33,16 ms und Ausgabe-p95 100 ms. Am längsten Ausgabestillstand wartete `ScheduleOverlays` 238,7 ms bei 0,18 ms eigener Threadzeit. Berichte unter `.cache/mess/d502-hoftakt-vor-zwei/`, `.cache/mess/d502-hofpuffer-ruhig-{a,b}/` und `.cache/mess/d502-hofpuffer-ausgabe/`. Die gleichzeitige Prozesslast und der Auslagerungsdruck schwankten zwischen den Läufen. Vorher/Nachher-Film der Pufferänderung unter `.cache/bilder/D502/hof-vergleich.mp4`. Der Schwarzblocktest der Nachherfahrt fand in 2.176 Videobildern keinen Treffer.
+
+Zwei Fahrten mit freigegebenen Generatorlisten erreichten alle zwölf Wegpunkte: 56,47 / 52,87 FPS, p95 31,7 / 33,3 ms, Spitzen 116,5 / 233,4 ms, 4 / 22 Bilder über 50 ms. Die Speicherersparnis ist belegt, die Bildzeitabnahme ist in diesen Fahrten weiterhin verfehlt. Berichte unter `.cache/mess/d502-speicher-a/bericht.json` und `.cache/mess/d502-speicher-b/bericht.json`.
+
+Leere Warte- und Übergangsgruppen der Bäume werden aus der Renderliste genommen. Sobald Instanzen zurückkehren, nimmt dieselbe Gruppe wieder am Farb- und Schattenpass teil. Die tatsächliche Baumdeckung bleibt gleich.
+
+Im regulären Hoftest mit Wiederbelegung, Speicherfreigabe und ausgeblendeten Leergruppen: 56,42 / 56,23 FPS, p95 32,1 / 32,0 ms, Spitzen 68,7 / 114,8 ms, 2 / 4 Bilder über 50 ms. Der zweite Lauf verfehlte beide Ausreißergrenzen auf den letzten Metern der Weststraße. Das separate CPU-Profil fand eine einzelne 66,7-ms-Spitze bei (1391,2 / 412,1), davon 58,2 ms ohne laufendes JavaScript und ohne gemessenen Upload. Bericht unter `.cache/mess/hoftest-1795886792578/ergebnis.json`.
+
+Eine weitere Messspur trennt GPU und Bildausgabe jetzt auch im 6-m-Umkreis der letzten Weststraßenspitze. In diesem Lauf gab es dort keine Ausreißer (GPU-p95 17,19 ms, Ausgabe-p95 16,67 ms). Am Hofschwenk lagen GPU-p95 und Ausgabe-p95 bei 31,74 und 33,33 ms. Die längste Ausgabelücke dauerte 166,66 ms, davon 133,43 ms in Chromiums `ScheduleOverlays` bei 0,07 ms eigener Threadzeit. Die Ursache der 114,8 ms an der Weststraße ließ sich in diesem Trace nicht reproduzieren. Bericht unter `.cache/mess/d502-ausgabe-westende/bericht.json`.
+
+Der Schlussfilm mit allen drei Baumänderungen liegt unter `.cache/bilder/D502/hof-endstand.mp4`. Die Videoanalyse meldete bei 23,92 s ein dunkles Feld von 11 × 9 px. Die Einzelbildfolge zeigt es auch in den Nachbarbildern an derselben bewegten Fassadenöffnung (`.cache/bilder/D502/film-fund-pruefung.jpg`). Zwei Alternativen für die Winkelberechnung im AO-Shader wurden verworfen. Sie änderten an Tiefenkanten einzelne Verdeckungsproben. Die getestete Spielversion verwendet weiter den ursprünglichen AO-Shader.
+
+## D503 – Schieberhaus und Nebenbau in Milbing
+
+Das Schieberhaus folgt dem Gebäudegrundriss und den Dachflächen des Baukörpers 70 aus der bayerischen LoD2-Kachel 732_5290. Die Funktion im Spiel ist aus der Geschichte abgeleitet. Tor, Fenster, Werkstoffe und Verwitterung sind gestalterische Annahmen. In Milbing dient die Westtraufe des niedrigen Satteldach-Nebenbaus von Haus 506 als zweite Probe. Die Regel ersetzt das vorhandene Profil an der gewählten Dachkante und leitet Fallrohr, Feuchtefahnen und bodenbündigen Kies aus Kantenlage, ortsfestem Seed und Gelände ab.
+
+Die Kameraakten unter `tools/mess/traufspuren.json` definieren identische Augenhöhenfahrten, Bildwinkel, Tageszeit und Bildanzahl für beide Spielstände. Für jeden Stand beide Befehle mit einem eigenen Ausgabeordner und dessen Vorschauport ausführen.
+
+```sh
+node tools/mess/ortsblick.mjs 'tools/mess/traufspuren.json#wehr' .cache/bilder/D503/wehr-nach 4354
+node tools/mess/ortsblick.mjs 'tools/mess/traufspuren.json#nebenbau' .cache/bilder/D503/nebenbau-nach 4354
+```
+
+Die Feuchte moduliert Farbe und Rauheit des vorhandenen Wandputzes. Der Putz behält seine Oberflächennormale. Der Fallrohrabstand zu den Öffnungen sowie der Hochgraskorridor vor dem Tor werden am erzeugten Modell geprüft. Die Messfahrten und Bildpaare liegen unter `.cache/bilder/D503/wehr-vergleich.mp4`, `.cache/bilder/D503/nebenbau-vergleich.mp4` und den gleichnamigen JPGs. Die unabhängige Blender-Studie liegt unter `.cache/bilder/D503/wehr-zielbild-abgestimmt.png`.
+
+Die Hausfrontprüfung umfasst 48 bestandene Fälle. Am Schieberhaus misst sie 1,12 m Abstand des Rohrs zur nächsten Öffnung. W1 prüft 2.033 Grundrisse (größte Höhendifferenz 0,25 m), W3 findet in 2.021 gebauten Häusern keine gleichläufige Kante. Sicht- und Schattenfelder, Stammliste und Netzpakete wurden nach dem Entfernen der durch das Gebäude wachsenden Vegetation neu erzeugt.
+
+Die HDR-Prüffahrt am Wehr auf dem Schlussstand erfasste 244 belegte Hauptbilder ohne ungültigen Pixel. Bericht unter `.cache/bilder/D503/wehr-hdr-schluss/bericht.json`.
+
+## D504 – Wiesenrand der Hofzufahrt
+
+Bei (1434,28 / 404,89) stoßen zwei Teilstücke des Wegs 211 in der Rehleitenstraße aufeinander. Bisher endete jedes Teilstück senkrecht auf seiner eigenen Laufrichtung. Innen überlappten sich die beiden transparent auslaufenden Asphaltflächen, außen blieb eine eckige Lücke zur Wiese. Die Deckflächen teilen jetzt beide Eckpunkte am Knick und beziehen die Höhe für jeden davon aus dem Gelände.
+
+Für die wiederholbare Filmprobe dieselbe Tageszeit, Perspektive und Kamerabewegung auf beiden Produktionsständen verwenden. Die Akten unter `tools/mess/hofzufahrt-blicke.json` enthalten die Zufahrt in Laufrichtung und den seitlichen Blick von der Wiese. Beispiel für die zweite Aufnahme und ihre Auswertung:
+
+```sh
+node tools/mess/ortsblick.mjs 'tools/mess/hofzufahrt-blicke.json#knick' .cache/bilder/D504/knick-nach 4361
+python3 tools/mess/hofsaumprobe.py .cache/bilder/D504/knick-vor .cache/bilder/D504/knick-nach
+```
+
+Die Auswertung projiziert dieselben Bodenpunkte in aufeinanderfolgende Bilder. Der Anteil kurzer Farbimpulse über acht Kanalwerte (0–255) am Außenrand sank in Laufrichtung von 0,329 % auf 0,146 %, im seitlichen Nahblick von 0,199 % auf 0,159 %. Die p95-Werte sanken von 5 auf 4 und von 4 auf 3. Windbewegung und Videokompression gehen in die Zahlen ein. Für den Bildvergleich: `.cache/bilder/D504/hofknick.jpg`, `.cache/bilder/D504/hofknick.mp4` und `.cache/bilder/D504/anlauf.mp4`.
+
+Im 10-cm-Raster gab es vor der Korrektur 617 doppelt belegte Punkte am Hofknick, davon 57 mit weniger als 2 mm Höhenunterschied. Nachher blieben null. Die Deckflächenprüfung im aktiven Milbinger Ortsprofil erfasst 85.042 reguläre Straßendreiecke im Œntal und 40.348 in Fahlmoos, alle mit positiver Fläche und korrekter Orientierung. Im geraden Kontrollabschnitt blieb der p95-Farbsprung bei 4/255. Die Verbesserung ist am Knick belegt. Der sieben Sekunden lange Vergleich mit normaler Spielsteuerung liegt unter `.cache/bilder/D504/spielvergleich-schluss.mp4`.
+
+## D505 – Gerade Hofzufahrt und Weststraße
+
+Am Weg 211 (OSM 61498242) folgen die äußeren 70 cm der Asphaltdecke den Geländedreiecken. Der Abstand an der Außenkante beträgt 9 mm. Das Ortsprofil aktiviert diesen Bodensaum für die Hofzufahrt. Beim Bau aller acht betroffenen Kacheln in LOD 0 entstehen 2.878 zusätzliche Dreiecke. Die vorhandenen Materialien und Zeichenaufrufe werden wiederverwendet.
+
+Am profilierten Straßenrand (Weg 600) war der Ursprung des Pflanzenatlas vertauscht. Die Straßenvegetation las die falsche Kachelzeile und stellte die Pflanzen kopfüber dar. Bei einem 33,5 cm hohen Büschel begann die sichtbare Pflanze dadurch 22,2 cm über der Wurzel. Mit dem korrigierten Atlasrechteck beträgt der Abstand an derselben Instanz rund 1 cm. Der Regressionstest prüft für alle 22 Kacheln die Zeile, Wurzel und Spitze. Nachweis mit drei Instanzen: `.cache/bilder/D505/west-karten-nachweis.png`.
+
+Die Fahrt verwendet `tools/mess/hofzufahrt-blicke.json#gerade` bzw. `#west` und jeweils 90 Bilder. Auswertung mit `tools/mess/hofsaumprobe.py <vor> <nach> --ort gerade` bzw. `--ort west`. An der geraden Zufahrt sank der Anteil kurzzeitiger Farbwechsel über acht Kanalwerte am Außenrand von 0,713 % auf 0,653 %. Im 55-cm-Übergangsband sank der mittlere Impuls von 1,415 auf 1,250 Kanalwerte, p95 blieb bei 4. Für die Weststraße sank der Anteil starker Impulse im Band beim diagnostischen Ausblenden der Straßenpflanzen von 0,084 % auf 0,027 %. Die Straßenpflanzen bleiben im Spiel erhalten.
+
+Bei der korrigierten Artzuordnung erzeugte eine steile Alpha-Schwelle an den dünnen Halmen zusätzliche Farbimpulse. Das Straßenpflanzenmaterial übernimmt deshalb die gefilterte Deckung des Scans. Im Übergangsband sank der Anteil starker Impulse mit allen Pflanzen von 0,084 % auf 0,063 %. Direkt am Außenrand stieg er von 0,056 % auf 0,069 %, bei gleichem p95 von 3 Kanalwerten. Die bodenbezogene Messung enthält auch die Parallaxe der Pflanzen. Filmvergleiche: `.cache/bilder/D505/gerade-vergleich.mp4` und `.cache/bilder/D505/west-vergleich.mp4`.
+
+Spielbare 152-m-Route mit 12 erreichten Wegpunkten je Lauf, ohne Aufzeichnung während der Zeitmessung: vorher 47,7 FPS, p95 34,8 ms, Spitze 434,4 ms, 62 Frames über 50 ms; nachher 54,1 FPS, p95 33,2 ms, Spitze 166,7 ms, 20 Frames über 50 ms. Ein gültiges Laufpaar (Nachher zuerst), mit Lastschwankungen. Berichte: `.cache/mess/d505-vor-d/bericht.json`, `.cache/mess/d505-scan/bericht.json`.
+
+## D506 – Halme am Weststraßenrand und Bildausgabe am Hof
+
+Der gemeinsame Grasatlas filtert Farbe in linearem Licht, gewichtet mit der gescannten Deckung. Beide Nutzer des Atlas gewinnen daraus die Blattfarbe nach dem Abtasten zurück. Am Fuß der Straßenbüschel gilt dieselbe Eigenverschattung wie im Grasteppich. Position, Art, Abmessungen und Anzahl der Pflanzen bleiben erhalten. Die Probe mit dünnem weißem Halm vor transparentem Hintergrund prüft den Energieerhalt beim Verkleinern.
+
+D505 und D506 wurden an der Weststraße mit der Kamera `tools/mess/hofzufahrt-blicke.json#west` über dieselben 90 Frames verglichen. Starke Farbimpulse (>8 von 255 gegenüber beiden Nachbarframes nach Projektion auf die Straßenebene) am Außenrand: 0,068 % auf 0,051 %. Im breiteren Übergangsband: 0,069 % auf 0,058 %. p95 jeweils 3 Kanalwerte vor und nach dem Eingriff. Die isolierte Eigenverschattung erreichte 0,035 % am Außenrand, erhielt dort aber noch die schwarzen Farbanteile der alten Filterung. Bewegung des Bewuchses relativ zum Boden und Videokompression gehen in die Messung ein. Bild und Film mit demselben Halm im vergrößerten Ausschnitt: `.cache/bilder/D506/west-vergleich.jpg`, `.cache/bilder/D506/west-vergleich.mp4`.
+
+Beim instrumentierten Ausgangslauf entfielen am Richtungswechsel 159,45 ms der längsten Ausgabelücke (216,66 ms) auf Chromiums ScheduleOverlays. Dabei wurden 0,11 ms eigene Threadzeit gemessen. Kurz zuvor hatte ein Spielbild 186,78 ms GPU-Zeit bei 16 ms Rendercallback. Die Zeitspuren überlappen sich.
+
+Eine spätere Zeichenreihenfolge des Himmels wurde im selben HDR-Ziel in drei Blickrichtungen am Hof verglichen. Bei abwechselnd früher/später Zeichnung gab es keinen konsistenten GPU-Vorteil. Die Änderung wurde verworfen. In der instrumentierten Versuchsvariante trat unter paralleler Rechnerlast eine Ausgabelücke von 1.233 ms auf; reguläre Vergleichsläufe werden ohne Trace gemessen.
+
+Das zusätzliche CPU-Profil verortete einen 102-ms-Frame bei (1392,83 / 410,93). Rund 39 ms entfielen auf die Auswahl der Umgebungskacheln, rund 11 ms auf die Gruppierung der Fernobjekte. In einem benachbarten 135-ms-Frame waren rund 109 ms als inaktiv erfasst. Einzelne Ausgabelücken können folglich mehr als eine Ursache haben. Rohdaten: `.cache/mess/d506-b-cpu/bericht.json`.
+
+Für den Fernanker indexiert die Spielszene stationäre Prop-Kacheln in 256-m-Zellen. Die Kandidaten behalten ihre Quellreihenfolge; Sichtweite, Radius und Detailstufe werden anschließend nach denselben Regeln ausgewertet. Fernobjekte derselben Variantenfolge teilen sich die Gruppensuche. Ein isolierter V8-Vergleich mit 32.000 synthetischen Kacheln und 192.000 Instanzen ergab 1,43 → 0,46 ms Median und 4,76 → 1,74 ms p95 für Auswahl und Gruppierung zusammen. Alle 40 Anker lieferten identische Listen. Die 63 Prop-Assertions enthalten Randfälle für Koordinaten, Sichtweiten, Radien und die Reihenfolge gemischter Varianten.
+
+Der ergänzende Vergleich mit den Ortsdaten des Werkzeugs `tools/lastcheck.ts` (Œntal, 315.744 Instanzen in 61.519 Kacheln) lieferte für beide Implementierungen an allen 40 Positionen dieselben Listen. Median 3,564 → 1,534 ms, p95 6,808 → 4,354 ms. Das sind CPU-Zeiten für Auswahl und Gruppierung. Messung: `.cache/bilder/D506/ortsbank.log`.
+
+Spielbare 152-m-Route ohne Aufnahme oder Profiler (je zwölf Wegpunkte): mit korrigiertem Gras vor dem Index 50,8 / 51,2 FPS, p95 33,7 / 33,7 ms, 47 / 33 Frames über 50 ms, Spitzen 350,1 / 183,2 ms. Mit Index 48,2 / 56,9 FPS, p95 34,1 / 18,6 ms, 49 / 9 Frames über 50 ms, Spitzen 334,2 / 166,7 ms. Berichte: `.cache/mess/d506-final1/bericht.json`, `.cache/mess/d506-final2/bericht.json`, `.cache/mess/d506-index1/bericht.json`, `.cache/mess/d506-index2/bericht.json`. Die Rechnerlast schwankte während der Serie. Ein weiterer D505-Lauf mit Abbruch vor Wegpunkt 7 wurde ausgeschlossen. Die 60-FPS-Marke ist offen.
+
+Im separaten Trace mit dem endgültigen Stand sank beim Richtungswechsel die GPU-p95 von 32,96 auf 29,74 ms (Spitze 186,78 → 98,74 ms); die Ausgabe-p95 sank von 33,33 auf 16,67 ms (Spitze 216,66 → 83,33 ms). Ein unabhängiges CPU-Profil erfasste am selben Ort weiterhin ein 200-ms-Bild mit 191,5 ms inaktiver CPU-Zeit. Der Gesamthänger ist damit weiterhin offen. Belege: `.cache/mess/d506-index-ausgabe/bericht.json`, `.cache/mess/d506-index-cpu/bericht.json`.
+
+## D507 – GPU-Puffer und Bildausgabe am Hof
+
+Der CPU-Profiler zeichnet zusätzlich zu Übertragungen ab 256 KiB kleine Pufferaufrufe mit mindestens 2 ms Wandzeit auf. Ein abgebrochener Diagnoselauf erfasste am Hofanfang 29,4 ms für einen Baumindex von 18.996 Byte, 23,3 ms für einen Farn-Positionspuffer von 59.760 Byte und 19,5 ms für einen Blattindex von 80.640 Byte. Das sind Aufrufzeiten einschließlich möglicher Wartezeit; die Übertragungsgröße allein erklärt sie nicht. Der Lauf endete vor Wegpunkt 1 und zählt nicht als FPS-Referenz.
+
+Nach dem Erzeugen teilen die EZ-Baumvarianten Indexpuffer, wenn Datentyp, Länge und alle Indizes übereinstimmen. Vertexdaten, Draw-Reihenfolge, LOD und Schatten bleiben gleich. Bei den 16 generierten Nahvarianten sinkt die Anzahl der unterschiedlichen Indexpuffer von 32 auf 9 und ihr Umfang von 1.701.912 auf 454.932 Byte. Der Nachweis gilt für die Nahstufe; im Spiel wird die Prüfung auch auf die weiteren Stufen angewendet. Die Tests unterscheiden unter anderem gleiche Listen, umsortierte Dreiecke und unterschiedliche Indextypen.
+
+Ein alternativer AO-Shader ergab an der Hofkamera bei 960 × 540 über alle 518.400 RGBA-HDR-Pixel dasselbe Ergebnis. Die mediane GPU-Zeit des isolierten Kompositionspasses lag bei 3,913 ms vorher und 3,894 ms nachher, 16 Proben je Variante. Der geringe Unterschied rechtfertigte die zusätzliche Shader-Komplexität nicht. Der reguläre Shader bleibt bestehen.
+
+Die Bildausgabespur von D506 zeigt bei den beiden 83,33-ms-Lücken eine volle Warteschlange mit 2/2 offenen Präsentationen und acht Overlay-Kandidaten. Kurz davor gemessene GPU-Bilder dauerten 98,7 bzw. 97,2 ms bei Rendercallbacks von 11,3 bzw. 9,1 ms. Die verschiedenen Uhren belegen keine alleinige Ursache im Compositor. Eine isolierte Änderung der HUD-Anker von fixed auf absolute ergab an der festgehaltenen Kamera 0 abweichende Pixel, gleiche Trefferflächen und ein funktionierendes Menü. Auf dem gemessenen Routenteilstück meldete Chromium weiterhin acht Overlay-Kandidaten in allen 552 erfassten Aufrufen. Die Layoutänderung wurde verworfen. Der Diagnoselauf endete vor Wegpunkt 6 und wurde aus der Leistungswertung ausgeschlossen.
+
+Auf der uninstrumentierten 152-m-Route erreichten alle fünf gewerteten Fahrten zwölf Wegpunkte. D506-Vergleichsläufe 1/2/3: 55,6 / 42,3 / 54,8 FPS, p95 32,3 / 49,9 / 32,1 ms, Spitzen 199,8 / 501,6 / 251,8 ms und 6 / 74 / 17 Frames über 50 ms. Während des zweiten Vergleichslaufs wurde parallel gebaut. D507 mit gemeinsamen Indexdaten: 48,8 / 55,6 FPS, p95 34,7 / 31,9 ms, Spitzen 398,1 / 148,8 ms und 46 / 13 Frames über 50 ms. Innerhalb von 6 m um den Hofschwenk lagen die regulären D507-Spitzen bei 133,1 / 148,8 ms. Eine stabile Verbesserung der Bildrate ist mit dieser Serie nicht belegt. Bildvergleich bei identischer Kamera und Tageszeit: `.cache/bilder/D507/west-vergleich.mp4`, `.cache/bilder/D507/west-vergleich.jpg`. Die starken Farbimpulse an der äußersten Wiesenkante lagen bei 0,054 % vorher und 0,055 % nachher, p95 bei beiden 3/255.
+
+Im separaten D507-Ausgabelauf lag am Hofschwenk die GPU-p95 bei 33,01 ms (Spitze 377,15 ms); Ausgabe-p95 66,66 ms (Spitze 416,65 ms). Die Abfrage mit 377,15 ms GPU-Zeit gehörte zu einem Callback von 14,5 ms. Chromium meldete innerhalb der langen Ausgabelücke dreimal zwei von zwei belegten Präsentationsplätzen, dabei überlappten 355,11 ms mit ScheduleOverlays (0,22 ms eigene Threadzeit). `tools/mess/hofausgabe.mjs` ordnet solche Meldungen samt Belegung den jeweiligen Intervallen im Bericht zu. Der separate CPU-Lauf zeigte am selben Ort sowohl einen 251,6-ms-Frame mit 231,4 ms als inaktiv gemessenem Hauptthread als auch einen 234,9-ms-Frame, in dem 152,2 ms auf `buendleFernProps` entfielen. Berichte unter `.cache/mess/d507-neuspur/bericht.json` und `.cache/mess/d507-neupuffer/bericht.json`.
+
+Im ergänzenden Lauf mit einzelnen GPU-Abfragen je Renderdurchgang lagen innerhalb von 6 m um den Hofschwenk 160 Bildgruppen. Der Weltpass lag bei 26,0 ms Median und 79,8 ms Spitze. Die nachfolgenden Vollbildpässe lagen einzeln bei höchstens 13,6 ms. Der Weltpass zeigte damit den größten Ausschlag dieser Messung. Diese zusätzliche Instrumentierung beeinflusst die GPU-Zeit, die Einzelabfragen sind kein Ersatz für den separaten Bildzeitlauf. Rohdaten: `.cache/mess/d507-paesse/passzeiten.json`.
+
+## D508 – Zielprozess für die Spielkarte
+
+Das Ortsinventar zählt 49 belegte Orts- und Flächenziele. Vier haben ein spielbares Profil. Die Akte des Stauwehrs übernimmt die Stegkamera der gespeicherten D162-Szene. Der Einfirsthof 708 verwendet die Hausstudie D373 und die Kamera aus D487. Die Studienbeleuchtung des Hauses gehört zur festen Vergleichsansicht. Bei der Begehung gilt das Tageslicht des Spiels. Im Inventar sind D378 und D397 als Freigaben der jeweiligen Zielbilder belegt. Für die Übertragung zählen der Bildvergleich und die Messfahrt gesondert.
+
+Die Serie verwendet zwei Wiederholungen je Ort bei 1440 × 900 und DPR 1, mit 15 s Vorlauf nach der Ladeanzeige. Die Milbinger Zufahrt folgt den Wegpunkten der Akte. Die übrigen Läufe verwenden zwölf Sekunden Vorwärtsbewegung ab dem angegebenen Start. Die 152-m-Hofweststrecke ist weiter Teil der bisherigen fünfteiligen Runde. Vergleichsbilder und Filme entstehen in eigenen Läufen.
+
+| Spielort | FPS Lauf 1 / 2 | p95 in ms, Lauf 1 / 2 | Bilder über 50 ms, Lauf 1 / 2 |
+| --- | ---: | ---: | ---: |
+| Hof 708 | 49,6 / 38,2 | 33,9 / 51,9 | 6 / 27 |
+| Milbinger Zufahrt | 34,3 / 41,5 | 50,0 / 34,7 | 10 / 1 |
+| Felsmulde | 44,1 / 41,9 | 33,5 / 48,3 | 9 / 23 |
+| Stauwehr | 23,1 / 23,7 | 52,0 / 65,9 | 61 / 56 |
+
+Kein Lauf erreichte 60 FPS. Die Auswertung der freien Läufe berücksichtigt nur Intervalle zwischen zwei tatsächlichen Bildzeitstempeln. Der erste Zeitstempel liegt teils vor dem Aufruf des Beobachters. Die zusammengeführten Messwerte liegen in `.cache/bilder/D508/bildzeiten.json`, die ursprünglichen Zeitstempel in `.cache/mess/d508-zielorte-*/bericht.json` und `.cache/mess/d508-hof-*/bericht.json`. Der Hof wurde nach Aufnahme seiner Akte auf dem nachgebauten Produktionsbuild separat wiederholt.
+
+Die Vergleiche `.cache/bilder/D508/haus-vergleich.jpg` und `.cache/bilder/D508/steg-vergleich.jpg` zeigen jeweils links die Blender-Vorlage und rechts die Spielkamera. Am Haus stimmen die großen Bauformen überein. Im Spiel fallen der sehr helle Sockel, das gleichmäßig dunkle Dach und die harte Grenze an der Wiese auf. Am Stauwehr verdeckt das später ausgebaute Schieberhaus große Teile des früheren Uferblicks. Die sechs bestandenen von sieben Standbild-Kennzahlen bilden diesen Umbau kaum ab. Die getrennte zwölfsekündige Fahrt `.cache/bilder/D508/stauwehr-vergleich.mp4` vergleicht den bisherigen Einstieg und das Ortsprofil. Die eigene Hausfahrt liegt in `.cache/mess/d508-haus/fahrt.mp4`.
+
+Am Hof bestehen fünf der sieben Kennzahlen. Mittlere Helligkeit 0,32 in beiden Ansichten, dunkle Fläche 31,7 % im Ziel und 43,2 % im Spiel, Himmelsfläche 14,6 % gegenüber 23,1 %. Das spricht für eine gezielte Prüfung von Hofkulisse, Materialantwort und lokalem Schatten. Ein globales Aufhellen würde auch den bereits sehr hellen Sockel verschieben.
+
+Im separaten Hof-Regressionslauf bei 960 × 540 erreichten beide Fahrten alle zwölf Wegpunkte der 152-m-Strecke. Lauf 1 lag bei 51,0 FPS, p95 33,4 ms und 39 Bildern über 50 ms. Lauf 2 lag bei 55,0 FPS, p95 33,1 ms und zehn Bildern über 50 ms. Die Spitzen betrugen 650,0 und 133,2 ms. Einzelberichte unter `.cache/mess/hoftest-1795894118821-1/` und `.cache/mess/hoftest-1795894118821-2/`.
+
+## D509 – Einfirsthof 708 im Bildvergleich
+
+Referenz ist die D373-Ansicht des Wohngiebels. Im Spiel moduliert dieselbe metrische Scankachel jetzt auch Feuchtigkeit und Bodenschmutz am unteren Putz und Stein. Ihre Höhe bezieht sich auf das Hausplanum in Metern. Frei bewittertes Holz und bereichsweise patinierte Ziegel behalten ihre gebackenen Grundfarben. Neben dem Trittweg mischt das vorhandene Scanrelief organische Streu in die Wiese. Die Gehfläche und die Höhe für den Fußkontakt bleiben erhalten.
+
+Drei große Laubbäume und fünf Junggehölze belegen Standorte aus der Gestaltung der Blender-Vorlage. Vier weitere Kandidaten liegen in Freihalteflächen. Die gespiegelte Hausachse legt ihre Lage in der Spielkarte fest. Es handelt sich um eine gestalterische Rekonstruktion. Der vermessene Gebäudegrundriss und die freie Laufstrecke blieben erhalten. Die Sonne der Vorlage steht im Weltsystem bei 195° Azimut und 14° Höhe.
+
+Der Vergleich unter `.cache/bilder/D509/hof708-vergleich.jpg` zeigt D373, den D508-Spielstand und D509 bei gleicher fester Kamera. Die Himmelsfläche ging von 23,1 auf 21,8 % zurück (Vorlage 14,6 %), die Sättigung stieg von 0,29 auf 0,30 (Vorlage 0,35). Die dunklen Flächen nahmen von 43,2 auf 43,9 % zu (Vorlage 31,7 %). Fünf von sieben Kennzahlen liegen innerhalb der Toleranz. Die Vergleichsaufnahme zeigt 1.686.335 Dreiecke gegenüber 1.655.480 in D508.
+
+M1, 1440 × 900, DPR 1, dieselbe Gehstrecke ab 189/231 bei −94°, jeweils zwei Läufe ohne Aufnahme. Vorher 23,0 / 45,4 FPS bei p95 133,4 / 34,7 ms, nachher 44,1 / 48,7 FPS bei p95 34,7 / 34,0 ms. Der erste Basislauf hatte eine Spitze von 1.551,4 ms. Die Messungen belegen keine belastbare Beschleunigung. D509 hat weiterhin 15 / 4 Bilder über 50 ms und Spitzen von 233,5 / 251,0 ms. Einzelberichte in `.cache/mess/d509-hof-basis/` und `.cache/mess/d509-hofgehoelz/`. Separater Bewegungsvergleich unter `.cache/bilder/D509/hof708-bewegung.mp4` mit normaler Spielkamera, zwölf Sekunden ab Tastendruck. Die historischen Kamera- und Bewegungsaufnahmen von D508 dienen als Vorher-Ansicht.
+
+Das Video ist am Tastendruck synchronisiert. Im späteren Verlauf erreicht die neue Aufnahme die Hauskante früher, die freie Kamera zeigt am Ende einen anderen Ausschnitt. Für den Materialvergleich bei identischem Blick zählt das feste Bildpaar.
+
+## D510 – Richtungswechsel am Trittweg
+
+Auf einem Produktionsbuild jeweils `MESS_URL=http://127.0.0.1:<port> node tools/mess/stofflauf.mjs <neuer-ordner> hofwende nachher` und denselben Aufruf mit `vorher` ausführen. In diesem A/B bezeichnet „vorher“ die Kontrolle mit ausgeschaltetem Kleiderfall im selben Build. Die normale Kamera folgt der Spielerin ab 199,51 / 232,85 m entlang der Trittspur. Bilder im Abstand von 40 ms, W ab Bild 12, zusätzlich Shift ab Bild 31, Wechsel von W auf D ab Bild 48, alle Tasten los ab Bild 65. Die Uhr dient dem Posevergleich und liefert keine Echtzeit-Bildrate.
+
+Die Sonde misst jeden zugeordneten Stiefelvertex nach Skinning gegen die im Spiel verwendete Höhenabfrage von `trittflaeche(feld)`. Im Kontaktband von ±6 mm misst sie zwischen zwei Bildern den kleinsten Horizontalversatz desselben bodennah bleibenden Vertex. Das ist eine Untergrenze des Versatzes dieser Punkte, keine Messung der mechanischen Belastung. Für den Stoff wird je Morphform die Spitze mit maximaler lokaler Auslenkung ausgewählt. Deren größte aktuelle Abweichung gegenüber derselben geskinnten Pose ohne den Stoffversatz steht in `saumCm`.
+
+Am Wechsel bei 1,92 s betrug der horizontale Versatz rechts 56,5 cm mit und 38,5 cm ohne Kleiderfall. Über die gesamte aktive Aufnahme sank die tiefste gemessene Stiefelstelle höchstens 0,41 mm ein. Der Saum erreichte 6,93 cm, beim ersten Bild nach dem Loslassen 4,51 cm und nach weiteren 0,48 s nur noch 0,048 cm. Beide Läufe endeten ohne Browserfehler. Normale Spielkamera unter `.cache/bilder/D510/aktiv/stoff.mp4`, beschrifteter Detailvergleich in halber Geschwindigkeit unter `.cache/bilder/D510/wende-vergleich.mp4`. Die Einzelberichte liegen in `.cache/bilder/D510/aktiv/` und `.cache/bilder/D510/kontrolle/`.
+
+## D511 – Sprintwende und Bremsweg am Hof
+
+Gleiche D510-Eingaben ab dem Trittweg bei Hof 708, normale Spielkamera, 122 Posen im 40-ms-Abstand, Kleiderfall in beiden Fassungen aktiv. Vorher zwei Aufnahmen des D510-Produktionsbuilds, nachher zwei des überarbeiteten Builds. Die bodennahe Hautstelle zählt, wenn sie in beiden aufeinanderfolgenden Bildern innerhalb von ±6 mm der Trittfläche liegt. Angegeben ist je Intervall der kleinste Versatz solcher Punkte eines Stiefels, dann das Maximum über beide Füße und alle auswertbaren Intervalle der Phase. Werte je Lauf, keine Messung von Bodenkräften.
+
+| Phase | Vorher, größter Versatz in cm | Nachher, größter Versatz in cm |
+| --- | ---: | ---: |
+| Richtungswechsel (Bilder 48–64) | 56,5 / 57,2 | 2,3 / 3,3 |
+| Ab Loslassen bis Aufnahmeende (65–121) | 7,2 / 14,8 | 6,9 / 6,0 |
+
+Bei ausgeschwenkter Laufrichtung folgt die Hüfte der bereits geglätteten Bahn. Die horizontale Fußbindung des menschlichen Rigs hält Ferse oder Ballen entsprechend der Clipstellung. Die Reichweitengrenze beträgt weiter 10 cm. Die Schrittphase folgt der tatsächlich zurückgelegten Strecke einschließlich Kollisionsbegrenzung.
+
+Die Regel für den freien Sprint begrenzt die horizontale Geschwindigkeitsänderung bei Antritt und Abbremsen auf je 18 m/s². Das sind Spielabstimmungen für eine zügige Reaktion. Aus 8,5 m/s läuft die Spielerin nach dem Loslassen auf dieser Strecke rund 1,94 m aus. Der dokumentierte Geradeaus-Höchstwert bleibt gleich. Separate Fortbewegungszustände und Kampfsteuerung benutzen die freie Sprintregel nicht. Die niedrigste Stiefelstelle drang vor der Änderung höchstens 0,7 mm ein, danach 1,4 mm. Restverschiebung beim Einpendeln in den Stand bleibt im Film sichtbar.
+
+Bewegungsvergleich in halber Geschwindigkeit: `.cache/bilder/D511/hofwende-vergleich.mp4`. Normale Spielkamera: `.cache/bilder/D511/halt/stoff.mp4`. Quelle der Zahlen: `.cache/bilder/D510/aktiv/bericht.json` und `.cache/bilder/D511/{basis2,halt,halt2}/bericht.json`. Die frühere Versuchsfassung mit schnellerer Bremsung ist nicht der übernommene Stand.
+
+## D512 – Letzter Bremsschritt am Hof
+
+Am Trittweg von Hof 708 nutzt die Spielerin beim Auslaufen des freien Sprints den vorhandenen Clip `Koerper_Abstoppen`. Er stammt aus einem Laufschritt mit rund 4,2 m/s und 0,5 s Bremsdauer. Die Laufzeit ordnet seine Pose über den verbleibenden Bremsweg zu. Zu Beginn des Sprints reicht der Clipweg nicht für den gesamten Halt aus. Die laufende Gangmischung führt deshalb bis zum passenden Einstieg. Beim Aufsetzen korrigiert die Bein-IK die horizontale Bewegung am tiefsten Stiefelpunkt. Beim Abheben gibt sie den Fuß frei. Der freie Stand lässt die Gangphase ruhen. Ein neuer Test am Originalstiefel prüft eine seitliche Störung von 4 cm, den freien Schwungfuß und das Lösen des Kontakts.
+
+Gleiche Eingaben, Kamerasteuerung, Gelände und 40-ms-Abtastung wie D511, Kleiderfall aktiv. Für jede Phase zählt der größte unter D510 definierte Sohlenversatz über beide Füße. Ein fehlender gemeinsamer Bodenkontakt liefert keinen Messwert.
+
+| Messgröße | D511, zwei Läufe | D512, drei Läufe |
+| --- | ---: | ---: |
+| Halt bis Aufnahmeende, größter Versatz pro 40 ms | 69,5 / 60,0 mm | 14,2 / 10,6 / 10,6 mm |
+| Halt, p95 der messbaren Fußkontakte | 34,1 / 16,8 mm | 10,0 / 7,1 / 7,1 mm |
+| Wende, größter Versatz pro 40 ms | 23,3 / 33,4 mm | 15,9 / 44,4 / 44,4 mm |
+| Größtes Einsinken über die gesamte Aufnahme | 1,32 / 1,41 mm | 2,03 / 1,29 / 1,29 mm |
+| Auslauf ab Loslassen, horizontale Entfernung | 1,94 / 1,94 m | 1,94 / 1,94 / 1,94 m |
+
+Die Wende liefert nur sechs bis acht auswertbare Fußintervalle je Lauf. Ihr schlechtester Wert liegt rund 11 mm über D511. Der Saum erreicht in allen Aufnahmen rund 6 cm. Die festen Aufnahmeschritte dienen der Posenmessung.
+
+Zeitlupenvergleich mit Spielkamera und Fußdetail unter `.cache/bilder/D512/clip-vergleich.mp4`, Einzelbild bei 280 ms unter `.cache/bilder/D512/clip-vergleich.jpg`. Der alte Lauf zieht nach Bild 73 in die Nahkamera. Die Kontaktsonde erfasst die Stiefel auch bei Verdeckung und außerhalb des Bildausschnitts. Die vollständigen Aufnahmen und Rohberichte liegen unter `.cache/bilder/D511/{halt,halt2}/` und `.cache/bilder/D512/{clip,clip2,clip3}/`. Die Varianten `halt`, `sohle`, `phase`, `tritt` und `ferse` unter D512 waren Zwischenversuche. Die kürzere Überblendung in `ferse` ergab in einer Wiederholung 119,8 mm.
+
+Der separate Hof-Test auf der 152-m-Route ohne parallele Aufnahme bestand auf dem M1 in beiden Läufen. Er maß 59,07 / 59,09 FPS, p95 18,5 / 18,4 ms, Spitzen von 35,1 / 34,0 ms und jeweils null Bilder über 50 ms. Berichte unter `.cache/mess/hoftest-1795899810364{,-1,-2}/`. Der erste Gesamtprüflauf während paralleler Bildaufnahme hatte das Bildzeittor verfehlt.
+
+## D513 – Stützfuß in der Sprintkurve
+
+Beim 90°-Wechsel am Trittweg von Hof 708 rutschte der rechte Stiefel vier Messbilder nach dem Tastenumgriff, als seine Sohle abrollte. Im freien Sprint mit einer Änderung der Laufrichtung verwendet die Fußsetzung jetzt die Sohlenpunkte, die in aufeinanderfolgenden Posen gemeinsam tragen. Aus ihren Weltpositionen und Geländeabständen folgt die horizontale Korrektur des Beins. Die Sonde zur unabhängigen Auswertung verwendet weiterhin alle Stiefelvertices und die Kontakttoleranz von ±6 mm. Der Originalmodelltest prüft Kurvenstütze, Schwungbein, Flugphase und anschließendes Bremsen.
+
+Drei Läufe mit der normalen Kamera und den D512-Eingaben, je 122 Bilder mit 40 ms Abstand. Im mittleren Lauf verschiebt `MESS_EINGABEVERSATZ_MS=8` den Beginn der Eingabefolge gegenüber dem Animationstakt. Zum Vergleich dienen die D512-Aufnahmen mit passendem Bewegungsverlauf. Die größte horizontale Abweichung der gemessenen Figurposition im jeweiligen Paar beträgt rund 1,3 mm.
+
+| Größter Versatz gemeinsam bodennaher Stiefelpunkte je 40 ms | D512 | D513 |
+| --- | ---: | ---: |
+| Kurve, erste Aufnahme | 15,9 mm | 13,2 mm |
+| Kurve, zweite Aufnahme | 44,4 mm | 18,1 mm |
+| Kurve, dritte Aufnahme | 15,9 mm | 13,2 mm |
+| Halt bis Aufnahmeende | 14,2 / 10,6 / 14,2 mm | 14,2 / 10,6 / 14,2 mm |
+
+Die drei Kurven lieferten je 7 / 8 / 7 auswertbare Fußintervalle. Im zweiten Paar sank der rechte Versatz in Bild 52 von 44,4 auf 1,8 mm und der linke in Bild 59 von 24,5 auf 12,7 mm. Das größte Einsinken über die gesamte Aufnahme betrug zuvor und danach 2,03 / 1,29 / 2,03 mm. Bremsweg rund 1,94 m, maximale Saumauslenkung rund 6 cm. Alle Aufnahmen ohne Browserfehler.
+
+Vergleich in Bewegung und beschriftetes Bildpaar unter `.cache/bilder/D513/wende-vergleich.mp4` und `.cache/bilder/D513/wende-vergleich.jpg`. D512-Vergleichsläufe `.cache/bilder/D512/{clip,clip3}/`, aktueller Stand `.cache/bilder/D513/{band1,band2,band3}/`. Die vorherigen Versuche unter `kurve*` und `rolle*` verwenden andere Fußbindungen.
+
+Der M1-Hoftest im Gesamtgate ergab im ersten Durchlauf 53,1 FPS, p95 33,4 ms, Maximum 183,3 ms und 21 Bilder über 50 ms. Die zweite Fahrt brach vor Wegpunkt 6 ab. Beim direkten Nachlauf über alle zwölf Wegpunkte lieferte D512 51,7 FPS, p95 33,5 ms und 38 Bilder über 50 ms. D513 erreichte 57,4 FPS, p95 18,7 ms und zwei Bilder über 50 ms (Spitze 81,6 ms). Einzelmessungen bei schwankender Rechnerlast belegen keinen Geschwindigkeitsgewinn. Die 60-FPS-Vorgabe bleibt offen. Berichte unter `.cache/mess/d513-zeit-basis/`, `.cache/mess/d513-zeit-aktuell/` und `.cache/mess/hoftest-1795900592422/`.
+
+## D514 – Hofwende und Grasringe
+
+Beim abgebrochenen D513-Lauf vor Wegpunkt 6 vergingen 1366,3 ms zwischen zwei Bildern. Die Spielerin bewegte sich beim nächsten Update um 0,42 m. Das entspricht bei 4,2 m/s genau der maximalen Simulationsschrittweite von 100 ms. Der Routenbeobachter wertet das 900-ms-Fenster für Gehfortschritt jetzt in simulierter Gehzeit aus. Bildzeiten und die Frist von 65 Sekunden verwenden weiterhin die volle verstrichene Zeit. Der Regressionstest in `tests/hofwertung.test.mjs` spielt sowohl die Pause mit anschließendem Weiterlaufen als auch eine tatsächliche Blockade durch.
+
+Der Grasrenderer kürzt am Ende eines Instanzpuffers ganze Reihen, deren gesamte mögliche Halmfläche außerhalb des aktiven Rings oder in seinem inneren Loch liegt. Die verbleibenden Halme behalten ihre Positionen, Reihenfolge und Materialien. An 2080 gespeicherten D513-Positionen ergab die geometrische Gegenprüfung auf einer vollständig begrünten Testfläche vor Kamera-Culling 0,77 / 3,56 / 2,52 Prozent weniger eingereichte Instanzen im nahen / mittleren / fernen Ring. Einzelheiten unter `.cache/halm514/ergebnis.log`.
+
+Dieselbe 152-m-Route mit normaler Spielkamera, 960 × 540, DPR 1 und fester Tageszeit auf dem M1. Alle zwölf Wegpunkte erreicht. Filmaufnahme und GPU-Profil liefen jeweils separat.
+
+| Fahrt | FPS | p95 | Spitze | Bilder über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| D513 vor dem Umbau | 56,84 | 18,7 ms | 131,4 ms | 3 |
+| D514 | 58,57 | 18,5 ms | 49,2 ms | 0 |
+| D514 Wiederholung | 58,01 | 18,5 ms | 34,9 ms | 0 |
+
+Berichte unter `.cache/mess/d514-vorher/` und `.cache/mess/d514-nachher-{1,2}/`. Die Bildrate schwankt mit der Rechnerlast. Die beiden Fahrten erreichen das 60-FPS-Ziel noch nicht.
+
+In der gesondert instrumentierten Hofwende sank GPU-p95 von 33,17 auf 28,22 ms (Spitze 68,00 auf 29,81 ms). Bei der Bildausgabe durch Chromium sank p95 von 33,33 auf 16,67 ms (Spitze 66,66 auf 33,33 ms). Im längsten vorherigen Ausgabeintervall entfielen 26,89 ms auf die Übergabe an den Compositor. GPU-Arbeit und Ausgabe überlappen. Die Ursache der einmaligen D513-Pause von 1366,3 ms lässt sich aus diesen separaten Aufzeichnungen nicht bestimmen. Profile unter `.cache/mess/d514-ausgabe-{vorher,nachher}/`.
+
+Die kontrollierte Sprintwende mit 122 Posen bestätigt D513/band1. Größter Stützfußversatz in der Kurve 13,2 mm, beim Halt 14,22 mm, maximales Einsinken 2,03 mm, Bremsweg 1,943 m. Die Fußsonde meldet keine Browserfehler. Bericht unter `.cache/bilder/D514/fuss/bericht.json`. Der Vorher/Nachher-Film zeigt acht Sekunden der normalen Spielkamera, links D513, rechts D514, synchronisiert an Wegpunkt 6. Vergleich und Standbild unter `.cache/bilder/D514/hofwende-vergleich.mp4` und `.cache/bilder/D514/hofwende-vergleich.jpg`. Vollständige Echtzeitaufnahmen unter `.cache/mess/d514-film-{vorher,nachher}/fahrt.mp4`.
+
+Die zwei zusätzlichen Fahrten des automatischen Hof-Tests erreichten 59,12 / 58,90 FPS bei 18,5 / 18,3 ms p95, 34,8 / 35,1 ms Spitze und jeweils null Bildern über 50 ms. Bericht unter `.cache/mess/hoftest-1795902429584/ergebnis.json`. Der Regressionstest `tests/grasreihen.test.mjs` prüft im normalen Testlauf alle drei Instanzringe bei kleinen Bewegungen und größeren Ortswechseln.
+
+## D515 – Verwilderte Hausgärten und Einfahrten am Milbinger Weg
+
+Die Lage der vier Gartensäume an den Häusern 506, 509, 511 und 513 beruht auf der in `content/milbinger-substanz.json` hinterlegten DOP20-Auswertung. Lage, Breite und Tiefe der vier Zufahrten stammen aus dem Straßenprofil in `content/regions/oental.json`. Für die Kieszufahrt ist ein Spurabstand von 1,54 m hinterlegt. Nutzung als ehemalige Beete, Rankhilfen, Alter und Bewuchs sind gestaltete Verfallsannahmen.
+
+Haus 506 hat ein verwittertes Bohnenzelt, Haus 509 ein beranktes Spalier, Haus 511 zwei morsche Stummel und Haus 513 einen eingebrochenen Lattenrahmen. Die niedrigen Erdrücken schließen am Rand unter der Geländeoberfläche ab. Die vier Beete teilen sich einen statischen Puffer mit 12.044 Dreiecken. Brombeerbögen und Farne wachsen über einzelne Brettlücken. Die 1.216 begehbaren Erddreiecke sind bei der gemeinsamen Trittfläche der Figuren angemeldet. Die Höhe am Testpunkt stimmt auf 0,1 mm mit dem Strahltest am gezeichneten Beetboden überein. Für die Beeterde wird die vorhandene Waldbodentextur mitbenutzt. In den vier Einfahrten sitzen insgesamt 353 zusätzliche Horste in vorhandenen Instanzgruppen. Der Bewuchs kommt von den Flanken und wächst am hinteren Abschluss zwischen den Radspuren ein. Gehweg und Radspuren bleiben frei. Die drei Zufahrten ohne belegte Kiesoberfläche behalten ihren bisherigen Belag.
+
+Die Kamerafahrten sind in `tools/mess/weststrasse-blicke.json` unter `beet`, `garten509`, `garten`, `zufahrt` und `einfahrt` reproduzierbar. Jede Paarung verwendet denselben Start, denselben Sonnenstand, 56° Bildwinkel und 70 Bilder in Schritten von 40 ms.
+
+Fünf fehlerfreie Bildpaare, je 70 Bilder vorher und nachher. Der 14-sekündige Vergleich aus der Spielszene liegt unter `.cache/bilder/D515/gaerten-und-einfahrten.mp4`. Einzelbilder bei gleicher Kamerastelle unter `.cache/bilder/D515/beet-vergleich.jpg` und `.cache/bilder/D515/zufahrt-vergleich.jpg`. Das Beetbild zeigt die Gartenseite des Spaliers, die Zufahrtsprobe die frühere fast durchgehend graue Fläche bei Station 80,7–84,7 m.
+
+152-m-Route auf dem M1 bei 960 × 540, DPR 1, ohne parallele Bildaufnahme. D514 im heutigen Referenzlauf: 57,50 FPS, p95 18,6 ms, Maximum 150,7 ms, zwei Bilder über 50 ms. D515 in den beiden automatischen Fahrten: 58,68 / 58,46 FPS, p95 18,4 / 18,5 ms, Maximum 66,5 / 66,0 ms, jeweils ein Bild über 50 ms. Das 60-FPS-Ziel ist weiterhin offen. Messberichte unter `.cache/mess/d515-vorher/bericht.json` und `.cache/mess/hoftest-1795930200272/ergebnis.json`.
+
+## D516 – Gartenbewuchs, Hausabfluss und Strömung am Stauwehr
+
+Gartenaufnahmen mit denselben Kameras wie D515 (`tools/mess/weststrasse-blicke.json`, `beet` und `garten`). Die Wasserproben in `tools/mess/wasser-blicke.json` verwenden `ortsblick.mjs`. Der Wehrblick bleibt in der zweiten Hälfte der Fahrt stehen, damit sich die Wasserbewegung vom Kameraschwenk unterscheiden lässt.
+
+In vier Beeten bilden Ampferrosetten Gruppen mit jüngeren Ausläufern. Alte Blätter bleiben an den gebrochenen Beeträndern liegen, die Bretter sind oben ausgebleicht und unten dunkler. Das gemeinsame Gartenmesh wächst von 12.044 auf 15.404 Dreiecke bei einem Zeichenaufruf. Boden und Trittgeometrie der Beete bleiben deckungsgleich. Die Artenwahl und Verteilung sind Annahmen zur Verbrachung.
+
+Haus 506: 12,4 m Lauflänge, 0,64 m Gefälle vom Rohr zum Straßenrand. Unter der Muffe ist die Geländemulde maximal 15,8 cm eingetieft, im Lauf etwa 9 cm. Am flachen Ende beträgt die Ablagerung 1,5–2,9 cm. Die zusätzliche Nahgeometrie betrifft eine Terrainkachel (+2.898 Dreiecke). Wasser sammelt sich bis zur modellierten Überlaufhöhe, maximal 5,4 cm tief. Tropfen und Wasserfläche nutzen einen örtlichen Zeichenaufruf. Die Szene zeigt den Nachlauf nach Nässe, die Rinnenform ist vorberechnet. Im Test stimmen Trittfläche und Strahltest auf maximal 0,003 mm überein.
+
+Am Stauwehr kommen Lage und Größe der zwei angeströmten Blöcke aus der gebauten Geometrie, die Fließrichtung aus den örtlichen Bachsegmenten. Die beiden anderen Blöcke stehen auf trockenem Grund. Bugwelle und Nachlauf beeinflussen im bestehenden Wasserpass die Oberflächennormale und die Reflexion. Ein Ortsfenster begrenzt die zusätzlichen Wellenberechnungen auf den Bereich um die Blöcke.
+
+Der Vergleich unter `.cache/bilder/D516/garten-und-wasser.mp4` umfasst 468 Spielbilder je Stand, 18,72 Sekunden bei 25 Bildern/s. Alle sechs Kamerapaare stimmen in ihren Aufnahmeparametern überein und haben keine protokollierten Browserfehler. Garten und Fallrohr sind zusätzlich als `beet-vergleich.jpg` und `kolk-vergleich.jpg` im selben Ordner abgelegt. Für die Nahaufnahme der Mulde steht die Kamera still.
+
+Bei 1440 × 900 und DPR 1 ergab die Stauwehr-Ortsprobe auf dem M1 vor dem Umbau 20,22 FPS, p95 81,7 ms, 80 Bilder über 50 ms. Der endgültige Stand erreichte 25,15 / 25,78 FPS, p95 51,3 / 50,9 ms und 40 / 37 Bilder über 50 ms. Das Ortsziel von 60 FPS wird verfehlt. Der Vergleich erfasst den gesamten Ort einschließlich Spiegelung und Vegetation. Berichte unter `.cache/mess/d516-wehr-vor/uebersicht.json` und `.cache/mess/d516-wehr-final/uebersicht.json`.
+
+Auf der 152-m-Hofroute (960 × 540) lagen D515 bei 55,92 FPS / 32,4 ms p95 und D516 im ersten Doppellauf bei 57,99 / 57,08 FPS und je 18,6 ms p95. Die erste Fahrt blieb unter 35,5 ms, die zweite hatte vier Bilder über 50 ms mit einer Spitze von 150 ms an der Hofwende. Der getrennte Profillauf zeigte an dieser Stelle keinen erneuten Hänger und keine auffälligen Shader- oder Pufferaufrufe. Die Ursache der Spitze bleibt offen. Daten unter `.cache/mess/d516-vorzeit/` und `.cache/mess/hoftest-1795932071052/`.
+
+Zwei Kontrollfahrten mit demselben fertigen Produktionsbuild erreichten 58,26 / 58,76 FPS bei jeweils 18,4 ms p95, maximal 35,2 / 34,8 ms und ohne Bilder über 50 ms. Alle zwölf Wegpunkte und die regulären Hof-Grenzwerte bestanden (`.cache/mess/d516-hof-kontrolle-{1,2}/`). Der erste Gesamtprüflauf bleibt wegen der 150-ms-Spitze rot. Die separat ausgeführten Inhalts-, Qualitäts-, Geometrie- und Maßstabprüfungen bestanden. Für die Kontrollfahrten wurde der Produktionsbuild statisch ausgeliefert, nachdem die lokale Vite-Wiederholung beim Laden einer von macOS ausgelagerten Rollup-Paketdatei abbrach.
+
+## D517 – Bildzeitbudget der Zielorte
+
+`npm run test:60fps` baut die Produktionsfassung und misst die vier spielbaren Ortsakten zweimal bei deren Prüfauflösung (derzeit 1440 × 900, DPR 1). Der Lauf schreibt die Einzelprotokolle und eine Übersicht unter `.cache/mess/bildzeiten-<Zeitstempel>/`. Er prüft den Mittelwert und jedes vollständige Intervall zwischen Browser-Bildcallbacks gegen 1000/60 ms. Das 0,1-ms-Rundungsband wird getrennt ausgewiesen. Ein verspäteter Callback ist keine Messung des tatsächlichen Scanouts am Display. GPU-Timer, Bildschirmfotos und Filmaufzeichnung gehören in getrennte Läufe.
+
+Am Stauwehr bleibt das Wasserspiegelbild in voller Auflösung. Die Projektion der sichtbaren Wassergeometrie begrenzt die Schreibfläche inklusive Wellenreserve. Gras und Blattkarten außerhalb der abgetasteten Fläche können entfallen. Die Nahgrasfelder zeichnen rechteckige Ausschnitte aus dem bisherigen Zellraster in derselben Reihenfolge. Beim Nachziehen übernehmen die Feldtexturen ihre Überlappung. Der Vergleich der beiden Float-Texturen schließt auch diagonale Schritte und Teleport ein. Der separate Test mit zehn Kamerablicken prüft die ausgelassenen Zellen einschließlich des maximalen Halmüberstands. Die reguläre Himmelssortierung bleibt nach den Befunden aus D499 erhalten.
+
+Die Ausgangsfahrten liegen unter `.cache/mess/d517-orte-vor/`. Für die Bildprüfung zeigt `.cache/bilder/D517/stauwehr.mp4` dieselben 100 Kamerapositionen vor und nach dem Eingriff. Die Aufnahmegeschwindigkeit dient der Sichtprüfung.
+
+Eine getrennte Diagnose am festen Blick des Stauwehrs wechselte die Varianten hin und zurück. Bei 1440 × 900 und unveränderter Kamerapose lagen die drei vollständigen Stichproben bei 26,9–29,6 FPS. Ausschließlich für die Ursachenprüfung ergaben das Auslassen des Spiegelpasses 38,8 und 41,3 FPS, ausgeblendetes Gras 36,6 und 38,8 FPS und eine festgehaltene Schattenkarte 34,3 und 34,6 FPS. Diese Eingriffe überschneiden sich in ihrer Wirkung. Die Spielversion enthält alle drei Bildbestandteile. Rohmessung unter `.cache/bilder/D517/passvergleich.json`.
+
+Die 152-m-Hofroute in 960 × 540 erreichte alle zwölf Wegpunkte, 58,38 FPS, 18,6 ms p95 und maximal 35,2 ms. Es gab kein Intervall über 50 ms. Bericht unter `.cache/mess/d517-langstrecke/bericht.json`.
+
+Produktionsabnahme am M1, je ein Ausgangslauf und zwei getrennte Browserstarts mit dem Endstand. Alle acht Ortsfahrten verfehlten das Einzelbildbudget.
+
+| Ort | FPS vorher | FPS nachher 1 / 2 | p95 ms 1 / 2 | Spitze ms 1 / 2 | Intervalle über 50 ms 1 / 2 |
+|---|---:|---:|---:|---:|---:|
+| felsmulde | 52,2 | 57,1 / 53,0 | 18,4 / 18,3 | 266,6 / 383,1 | 3 / 6 |
+| hof708 | 46,1 | 52,5 / 50,2 | 33,3 / 34,0 | 83,3 / 116,2 | 4 / 6 |
+| milbinger | 38,2 | 43,2 / 43,9 | 34,1 / 34,2 | 100,9 / 100,0 | 1 / 1 |
+| stauwehr | 25,0 | 29,2 / 29,4 | 49,9 / 50,1 | 133,9 / 131,4 | 14 / 20 |
+
+Die Einzelbilder und Einzelzeitreihen stehen unter `.cache/mess/bildzeiten-1795935147898/` und den zugehörigen Laufordnern. Vier Bildpaare unter `.cache/bilder/D517/orte.jpg`. Die 237 Dateien in den acht verglichenen Assetordnern für Material, Bauwerke, Figuren, Props, Welt, Himmel und Kreaturen stimmten anhand ihrer SHA-256-Prüfsummen überein.
+
+Der reguläre Hoftest mit eigenem Build lag auf beiden 152-m-Fahrten bei 58,60 / 58,32 FPS und je 18,5 ms p95. Die Spitzen betrugen 49,4 / 51,1 ms. Die bisherigen Hof-Grenzwerte, die Streukarten-, Blitz- und HDR-Prüfungen bestanden. Im Blitztest wurden über 48,8 m und 565 Bilder keine Ereignisse erkannt. Ergebnis unter `.cache/mess/hoftest-1795935593858/`.
+
+## D518 – Statische und bewegliche Schatten am Stauwehr
+
+`node tools/mess/schattenteilung.mjs <neuer-ausgabeordner> <preview-port> <stand|sprint> <basis|cache>` führt eine zwölfsekündige PCF-Probe mit dem Produktionsspiel bei 1440 × 900 und DPR 1 aus. Vom Start (1045, 885, 304°) läuft die Spielerin im Sprint mit Umschalt+W. Der Versuch greift ausschließlich in die eigene Browserinstanz ein. Im Modus `cache` trennt er starre undurchsichtige Wehrbauten, Holz und Stämme von den übrigen Werfern. Nur bei gültiger Projektion und unveränderten statischen Objekten wird der gespeicherte Tiefeninhalt vor dem regulären dynamischen Pass zurückkopiert. Bewegte Werfer einschließlich Figuren verwenden den bisherigen Schattenpfad. Ein zusätzlicher Renderdurchgang außerhalb der Zeitmessung prüft die Tiefenwerte der gesamten Karte.
+
+Die 4096 × 4096 große Sonnenkarte folgt der Spielerin. Bei einem separaten Lauf blieb ihre Matrix im Stand in 103 von 104 Aktualisierungen exakt gleich, im Sprint in 9 von 250. Rohdaten unter `.cache/bilder/D518/sonnenlauf.json`. Die Renderauflösung, PCF-Filterung, Materialien und Vegetationsdichte entsprechen dem Stand D517.
+
+| Versuch | FPS 1 / 2 | p95 ms 1 / 2 | Cachetreffer / gemessene Schattenpässe 1 und 2 |
+|---|---:|---:|---:|
+| Stand, Basis | 29,13 / 28,67 | 49,10 / 50,10 | – |
+| Stand, Cache | 29,46 / 24,67 | 49,60 / 65,50 | 355/355, 304/304 |
+| Sprint, Basis | 27,83 / 29,26 | 51,40 / 50,10 | – |
+| Sprint, Cache | 26,84 / 29,13 | 51,20 / 50,40 | 1/329, 2/354 |
+
+Die acht vollständigen Gegenprüfungen über je 16.777.216 Tiefentexel ergaben null Abweichungen. Die statische Belegung war in jeder Probe positiv. Bei den beiden Cache-Sprints wurde eine aus dem Spielbetrieb weiterverwendete Karte nach dem Lauf separat geprüft. Je Versuch liegen die Rohdaten unter `.cache/bilder/D518/<stand|sprint>-<basis|cache>-<1|2>/bericht.json`. Der Cache wird anhand dieses Ergebnisses nicht in den Spielpfad übernommen.
+
+Der visuelle Vergleich folgt denselben 100 Kamerapositionen am Wasser. Beide Aufnahmen liefen ohne protokollierte Browserfehler. Film unter `.cache/bilder/D518/schattenvergleich.mp4`, Bildpaar unter `.cache/bilder/D518/vergleich.jpg`. Wind und Wasser haben zwischen den getrennten Starts unterschiedliche Animationsphasen.
+
+## D519 – GPU-Zeit der Modellkronen am Stauwehr
+
+`node tools/mess/kronenzeit.mjs <neuer-ausgabeordner> <preview-port> [anteil|farbe|maske]` misst den Produktionsbuild in Chromium/Metal mit 1440 × 900, DPR 1, Start (1045, 885, 304°) und 15 s Vorlauf. Im Modus `anteil` wird ausschließlich im gewählten Pass der Zeichenbefehl für die 105 Kronennetze des Wehrmodells ausgelassen. Das Verfahren misst die Differenz der GPU-Zeit bei identischer Kamerapose. Die Werte der drei Pässe sind keine additive Zerlegung einer Bildzeit. Die beiden anderen Modi vergleichen die Shader bei vollständiger Geometrie. Jede Serie enthält 18 gültige Paare pro Pass in wechselnder Reihenfolge.
+
+| Pass | Median der paarweisen Mehrkosten der Kronen |
+| --- | ---: |
+| Hauptbild | 4,19 ms |
+| Sonnenschatten | 2,58 ms |
+| Wasserspiegelung | 2,00 ms |
+
+Die einkanalige Schattenmaske sparte im Median 0,42 ms (11 von 18 Paaren schneller, mittlere 50 % von −0,34 bis +1,26 ms). In zwei vollständigen 4096²-Tiefenvergleichen blieben alle Texel identisch. Der zusätzliche Atlas belegt rund 14,7 MiB. Vorberechnete Blattnormalen kosteten im Median 0,05 ms zusätzlich im Hauptbild und 1,20 ms in der Spiegelung. Eine frühere Variante mit geänderter Positionsrechnung verursachte einzelne kontrastreiche Abweichungen. Die endgültige Variante verwendet die ursprüngliche Positionsrechnung. In drei direkten Farbpuffervergleichen unterschieden sich höchstens zwei Pixel pro Ansicht um maximal eine 8-Bit-Stufe.
+
+Beide Kandidaten bleiben als explizite Messvarianten zugänglich. Rohdaten unter `.cache/bilder/D519/{basis,maske-paar,normale-paar}/bericht.json`, Tiefen- und Farbvergleich unter `.cache/bilder/D519/{tiefe,normalpixel}.json`. Der beschriftete Film `.cache/bilder/D519/kronenvergleich-final.mp4` zeigt dieselben 100 Kamerapositionen bei identischem Blickwinkel. Das Bildpaar liegt unter `.cache/bilder/D519/vergleich-final.jpg`.
+
+Spielbarer Zwölf-Sekunden-Sprint am Wehr. Reihenfolge Farbvariante, Basis, Basis, Farbvariante, abschließender Basis-Kontrolllauf. Während Teilen der ersten vier Läufe fanden lokale Prüfarbeiten statt. Die Bildrate streute stärker als der isolierte Shader-Effekt. Kamera für den separaten Sichtvergleich: `tools/mess/wasser-blicke.json#wehrkronen`.
+
+| Lauf | FPS | p95 (ms) | Spitze (ms) | Intervalle > 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Farbvariante 1 | 26,49 | 51,3 | 299,9 | 30 |
+| Basis 1 | 20,02 | 84,6 | 1551,9 | 44 |
+| Basis 2 | 22,44 | 83,6 | 698,9 | 46 |
+| Farbvariante 2 | 26,00 | 51,2 | 332,2 | 36 |
+| Basis-Kontrolle | 24,07 | 51,2 | 500,2 | 24 |
+
+Die Kontrolle ohne parallele Projektprüfung überschritt das 60-FPS-Budget von 16,67 ms deutlich. Die Sprintdaten liegen unter `.cache/mess/d519-normal-*/bericht.json`.
+
+## D520 – EZ-Überblendung beim Richtungswechsel am Stauwehr
+
+`node tools/mess/hofausgabe.mjs <neuer-name> <port> stauwehr` misst einen zwölfsekündigen Sprint ab (1045, 885, 304°) bei 1440 × 900, DPR 1. Nach sechs Sekunden dreht eine Mauseingabe die Blickrichtung um 180°. Beide Läufe bewegten die Figur gut elf Meter und zurück. Die Zeiten aus den GPU-Abfragen, Hauptthread-Tasks und die Ausgabe des Headless-Compositors sind zeitlich zugeordnet. Mehrere GPU-Spielbilder können sich mit einer Ausgabelücke überschneiden. Die Messung verändert das Spielbild nicht. Der optionale vierte Parameter `cpu` zeichnet zusätzlich ein V8-Samplingprofil auf.
+
+| Lauf | Spielbilder mit GPU-Messung | Max. EZ-Instanzen / überblendende Bäume | Längstes Ausgabeintervall | Hauptthread-Taskzeit im Intervall | GPU-Median über den Lauf |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 462 | 0 / 0 | 150,0 ms | 140,6 ms | 39,5 ms |
+| 2 | 434 | 0 / 0 | 166,7 ms | 151,8 ms | 40,7 ms |
+
+Beide Ausgabelücken endeten 0,63–0,69 s nach der Wende. Das Ortsprofil aktiviert die Modellkronen, während die separate EZ-Baumprobe inaktiv ist. Der historische 500-ms-Ausreißer trat in diesen Wiederholungen nicht auf. Berichte und vollständige Spuren unter `.cache/mess/d520-wehr-{1,2}/`. Der Zähler betrachtet zusätzliche Übergangsstämme nach Standort, damit Blattmesh und Schattenpass denselben Baum nicht mehrfach melden.
+
+Im dritten Lauf mit CPU-Sampling entfielen 80 von 85 Stichproben im längsten Animationscallback nahe der Wende auf WebGL `texSubImage2D` (132,1 ms Callback-Wandzeit, 50,5 ms GPU-Zeit). Das ist die Stelle des Aufrufs und kann Treiberwartezeit einschließen. Für die Zuordnung zu Texturen zeichnet der Modus `stauwehr upload` Aufrufe über 3 ms samt gebundener Textur und deren Materialverwendung auf. Die Zuordnung erfolgt nach der Messung. Weder CPU-Sampling noch Upload-Sonde sind für FPS-Abnahmen gedacht.
+
+Zwei weitere Sprints mit Upload-Sonde bestätigen eine Folge von acht langsamen Aufrufen nach der Wende. Im Lauf `.cache/mess/d520-wehr-quellen/bericht.json` identifizierte das übergebene Bild alle acht Quellen. Die Aufrufe für Farn (Farbe/Normale) belegten 23,2/8,2 ms, Totholz 7,7/5,8 ms, Buchenrinde 53,9/54,9 ms und Fichtenrinde 24,6/49,7 ms. Die vier Rindenaufrufe beanspruchten zusammen rund 183 ms Wandzeit verteilt über mehrere Spielbilder. Ihre Texturen waren 1024 × 2048 bzw. 1024 × 1024 groß. Das identifiziert einen reproduzierten Wendeengpass. Ob er den früheren 500-ms-Einzelfall verursacht hat, bleibt offen.
+
+## D521 – Rindenvorlauf und Grasübergang am Stauwehr
+
+Die vier vom Rindenshader verwendeten Farb- und Normalenkarten für Buche und Fichte werden im Stauwehrprofil beim Aufbau in den GPU-Speicher übertragen. Pro Startbild wird höchstens eine fertige Karte geladen. Die Ladezeitanzeige wartet auf das Ende des Vorlaufs. Fehlende Bilder können den Vorlauf nach acht Sekunden nicht länger aufhalten. Vergleich mit `node tools/mess/hofausgabe.mjs <neuer-name> <port> stauwehr upload`. Für den Gegenlauf als letzten Parameter `rindenvorlauf=0` angeben.
+
+`grasrand=1` erprobt auf dem mittleren Halmring einen ortsfesten Schwellenwert pro Zelle. Im Übergang verbleiben weniger Halme mit voller Höhe. Der Radius endet bei 26 statt 29,4 m. Das vorhandene Zellfenster kürzt den eingereichten Instanzbereich entsprechend. Bei gleichem Kamerablick auf die ebene Testwiese sank er von 37.860 auf 31.070 Instanzen. Die Vergleichsprobe benutzt die normalen Weg-, Wasser- und Dichtemasken.
+
+Je zwölf Sekunden mit derselben 180°-Wende nach sechs Sekunden, 1440 × 900, DPR 1, Chromium/Metal auf dem M1. Die Wendelücke ist das Maximum von 0,1 s vor bis 1,25 s nach der Wende. Die FPS beschreiben den Headless-Compositor während dieser Diagnose.
+
+| Lauf | Ladeanzeige | Ausgabe-FPS | Ausgabe-p95 | Längste Lücke an der Wende | GPU-Median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ohne Vorlauf | 8,0 s | 35,0 | 33,3 ms | 116,7 ms | 45,3 ms |
+| Vorlauf 1 | 8,1 s | 37,6 | 33,3 ms | 66,7 ms | 41,9 ms |
+| Vorlauf 2 | 7,2 s | 38,5 | 33,3 ms | 66,7 ms | 39,9 ms |
+| Vorlauf mit Grasprobe 1 | 8,1 s | 36,2 | 33,3 ms | 200,0 ms | 41,6 ms |
+| Vorlauf mit Grasprobe 2 | 6,9 s | 28,7 | 50,0 ms | 233,3 ms | 45,5 ms |
+
+Ohne Vorlauf wurden an der Wende vier Rinden-Uploads von zusammen 177 ms Wandzeit über mehrere Bilder verzeichnet. Mit Vorlauf zeigte keiner der vier Sprints einen Rinden-Upload über 3 ms. Die Ladeanzeige schwankte in den kurzen Serien. Der zweite Graslauf hatte zusätzlich einen Farn-Farb- und Normalen-Upload von 57,2 und 76,5 ms. Die Laufzeitmessung zeigt keinen reproduzierbaren Gewinn durch den neuen Grasrand. Der Grasrand bleibt als Messvariante verfügbar. Rohdaten unter `.cache/mess/d521-{basis,rinde,rinde2,gras,gras2}/`.
+
+Die Sichtprüfung verwendete 75 Kamerapositionen an beiden Ufern. Die Kameraakte steht in `tools/mess/wasser-blicke.json#wehrgras`. Beide Aufnahmen liefen ohne Browserfehler. Im Vergleich wirkt der Bewuchs stellenweise gröber, insbesondere an der Böschung. Die beschriftete Fahrt liegt unter `.cache/bilder/D521/gras-vergleich.mp4`, das Bildpaar unter `.cache/bilder/D521/gras-vergleich.jpg`.
+
+## D522 – Gras und Wasser am Stauwehrufer
+
+Im Stauwehrprofil wechseln sich kürzere Grasmatten und höhere Horste auf einem ortsfesten Muster ab. Die Halme sind schmaler und gedämpfter gefärbt. An Wasser und Wegen verwendet das Gras den bestehenden Feuchte- und Randfaktor aus der Feldtextur. Das exportierte Schilf ist beidseitig beleuchtet und farblich gedämpft.
+
+Im Flussband bleibt das Bachbett am Rand stärker sichtbar. Die optische Dicke steigt aus der Querposition zum tieferen Abschnitt an. Diese Näherung nutzt die Bandbreite, keine gemessene lokale Wassertiefe. Die Oberfläche verwendet zwei kleinere Wellenlagen. Die Störung der Spiegelkoordinaten geht von der Abweichung zur geglätteten Geometrienormale aus. Der Übergang von der Szenenspiegelung zur Umgebung folgt einer weichen Höhenblende. Das Profil lässt sich mit `wehrufer=0` vergleichen. Kamerafahrt `tools/mess/wasser-blicke.json#wehrgras`.
+
+Zwei Sprints pro Variante bei 1440 × 900, DPR 1, auf dem M1 mit Chromium/Metal. In beiden Sprints wurden die 180°-Wende und die Rückkehr zum Start bestätigt. Der Lauf `1-1` gehört zu einer Zwischenfassung und ist in der Tabelle ausgelassen.
+
+| Lauf | Ausgabe-FPS | Ausgabe-p95 | GPU-Median | Längste Ausgabelücke |
+| --- | ---: | ---: | ---: | ---: |
+| Bisher 1 | 35,9 | 33,3 ms | 43,6 ms | 83,3 ms |
+| Bisher 2 | 36,8 | 33,3 ms | 47,3 ms | 116,7 ms |
+| Überarbeitet 1 | 37,3 | 33,3 ms | 41,5 ms | 83,3 ms |
+| Überarbeitet 2 | 32,6 | 50,0 ms | 44,5 ms | 333,3 ms |
+
+Die dauerhafte GPU-Zeit ist in diesen Stichproben vergleichbar. Die Bildausgabe streut, der zweite Nachlauf hatte eine 333-ms-Lücke. Die Messung zeigt bei den Wenden weiterhin Farn- und Totholz-Uploads. Diese erklären nur einen Teil der beobachteten Lücke. Der dunkelblaue Abschnitt bleibt im letzten Drittel der Kamerafahrt sichtbar.
+
+Identische 75 Kamerapositionen ohne gemeldete Browser- oder Shaderfehler. Video `.cache/bilder/D522/vergleich.mp4`, Bildpaar `.cache/bilder/D522/vergleich.jpg`. Berichte unter `.cache/mess/d522-ufer-*/`. Produktionsbuild, Grasreihentests für Milbinger und Stauwehr sowie Registerprüfung bestanden.
+
+## D523 – Kaskade im Bach am Stauwehr
+
+Die Abtastung der Kamerastrahlen im dunkelblauen Bereich traf das transparente Flussband und darunter den steileren Fallstreifen bei etwa (1060, 877). Ohne die Wassermaterialien verschwand die Fläche. Der Fallstreifen des Stauwehrprofils nutzt jetzt dieselbe ungesättigte Grundfarbe und blickwinkelabhängige Deckung wie das angrenzende Wasser. Zwei bewegte Rauschlagen verdichten einzelne Gischtsträhnen. Die Geometrie und der spielbare Pegel stammen weiterhin aus den vorhandenen Daten.
+
+Auf der Vergleichsfahrt wurde die Färbung in einem festen Ausschnitt im mittleren Bild geprüft. Im 250 × 51 Pixel großen Ausschnitt waren zuvor 2.061 Pixel deutlich blau (B > R + 18 und B > G + 9). Im selben Ausschnitt der neuen Aufnahme waren es null. Die Beobachtung gilt für diese Kamera und Lichtstimmung. Beide Fahrten folgen denselben 75 Kamerapositionen ohne gemeldete Browserfehler. Video `.cache/bilder/D523/vergleich.mp4`, Bildpaar `.cache/bilder/D523/vergleich.jpg`.
+
+Zwei Sprints am Stauwehr bei 1440 × 900, DPR 1, M1 mit Chromium/Metal. Die Ausgabe erreichte 36,4 / 37,2 FPS bei je 33,3 ms p95, mit GPU-Medianen von 43,5 / 40,9 ms. Die längsten Ausgabelücken lagen bei 166,7 / 66,7 ms. Rohdaten unter `.cache/mess/d523-wehr-{1,2}/`. Der Produktionsbuild war erfolgreich.
+
+## D524 – Texturvorlauf für Farn und Totholz am Stauwehr
+
+Die Spuren von D523 zeigen in beiden Läufen kurz nach der ersten Wende späte Uploads der Farn- und Ast-Karten. Beim 167-ms-Aussetzer überlappten auch ein GPU-Callback von 111,7 ms und weitere Renderarbeit das Ausgabeintervall. Die Texturwechsel erklären einen Teil des Aussetzers.
+
+Das Stauwehrprofil übernimmt Farb- und Normalenkarte für Farn und Ast vom bereits verwendeten Spielmaterial in den Rindenvorlauf. Pro Startbild verarbeitet es höchstens eine fertige Karte. Die Maps behalten Auflösung, Filterung und Farbkonfiguration. `scanvorlauf=0` deaktiviert die vier Karten für den Gegenlauf. `node tools/mess/hofausgabe.mjs <neuer-name> <port> stauwehr upload 'scanvorlauf=0'` zeichnet die vier Quellen ab Navigation auf. Der Upload-Bericht enthält Zeitstempel, Wandzeit und Abmessungen.
+
+Vier Sprints mit 180°-Wende, 1440 × 900, DPR 1, M1 und Chromium/Metal. Der erste und letzte Lauf verwenden den Gegenlauf. Ohne Vorlauf erschienen alle vier Uploads 314–404 ms nach der Wende. Mit Vorlauf erschienen sie jeweils genau einmal bei 3,8–5,2 s nach Navigation und vor der ersten Wende. Die Farnkarten bleiben 1024², die Ast-Karten 512².
+
+| Lauf | Ladeanzeige | Ausgabe-FPS | Ausgabe-p95 | Längste Ausgabelücke |
+| --- | ---: | ---: | ---: | ---: |
+| Ohne Scan-Vorlauf 1 | 7,9 s | 36,8 | 33,3 ms | 83,3 ms |
+| Mit Scan-Vorlauf 1 | 8,0 s | 38,1 | 33,3 ms | 83,3 ms |
+| Mit Scan-Vorlauf 2 | 7,1 s | 37,0 | 33,3 ms | 66,7 ms |
+| Ohne Scan-Vorlauf 2 | 7,1 s | 38,7 | 33,3 ms | 66,7 ms |
+
+Die größten Bildlücken traten auch mit Vorlauf auf. Darin lagen Ausgabecallbacks von Skia mit 18,5–38,6 ms Wandzeit und weniger als 0,5 ms erfasster CPU-Zeit auf diesem Thread. Der Befund grenzt die verbleibende Wartezeit ein, ohne die Ursache einem einzelnen Renderpass zuzuordnen. Berichte unter `.cache/mess/d524-wehr-{0-1,1-1,1-2,0-2}/`. Produktionsbuild und Registerprüfung bestanden.
+
+## D525 – Renderpässe und Bildausgabe an der Stauwehr-Wende
+
+`node tools/mess/hofausgabe.mjs <neuer-name> <port> stauwehr paesse` misst auf der D524-Strecke pro Bild höchstens einen GPU-Pass und wechselt zwischen Szene, Sonnenschatten, Spiegel und Nachbearbeitung. Die erste Variante mit mehreren Abfragen pro Bild lieferte unter Metal unplausible Werte und wurde verworfen. Die Zeiten aus verschiedenen Bildern lassen sich nicht zu einer Bildzeit addieren. Die Displayspur stammt vom Browser-Compositor und wird zeitlich zugeordnet.
+
+Bei 1440 × 900 auf dem M1 lagen die Passmediane in den 1,9 bis 0,15 s vor der Wende über die fünf Läufe bei 26,7–31,5 ms für das Hauptbild, 23,7–29,0 ms für die Spiegelung, 15,3–21,0 ms für den Schatten und 17,8–24,2 ms für die Nachbearbeitung. Die Stichproben umfassen pro Lauf jeweils 13–15 Bilder je Pass in diesem Zeitfenster. Die Einzelwerte stellen laufende GPU-Zeitfenster dar und sind mit Submit- und Wartezeit des Browsers behaftet.
+
+| Browser | Längste Ausgabelücke | Zeitlich überlappender Befund |
+| --- | ---: | --- |
+| Headless Shell A | 416,7 ms | `ScheduleOverlays` 359,5 ms Wandzeit, 0,5 ms Threadzeit |
+| Headless Shell B | 116,7 ms | `ScheduleOverlays` 78,3 ms Wandzeit, 0,1 ms Threadzeit |
+| Headless Shell C | 66,7 ms | 51,7 ms Hauptthread-Aufgaben im Intervall |
+| Chromium vollständig 1 | 950,0 ms | Animationscallback 1.015,6 ms Wandzeit, 185,1 ms Threadzeit, überlappt die Lücke |
+| Chromium vollständig 2 | 66,7 ms | 48,7 ms Hauptthread-Aufgaben im Intervall |
+
+Die zugehörigen GPU-Stichproben an den längsten Lücken in der Headless Shell lagen bei 14,4–29,7 ms. Ein Ausreißer in einem einzelnen Spielpass ist in diesen Stichproben nicht belegt. Im vollständigen Chromium trat der längste Aussetzer innerhalb eines langen Main-Thread-Callbacks auf. Das isoliert die Wartezeit im Browserablauf, liefert aber noch keine Zuordnung zu einer Spielfunktion oder einem Treiberpfad. Gegenlauf im vollständigen Chromium mit `MESS_CHROMIUM_VOLL=1`. Rohberichte unter `.cache/mess/d525-wehr-{a,b,c,voll1,voll2}/`.
+
+## D526 – Shader-Vorlauf für die Stauwehr-Rückansicht
+
+Im vollständigen Chromium korrelierten die langen Animationscallbacks mit der ersten Verwendung von WebGL-Programmen. Im instrumentierten Gegenlauf benötigte `getProgramInfoLog` im Hauptbild nach der Wende 52,4 ms für Farn, 28,2 ms für Buche, 11,0 ms für Fichte und 8,8 ms für Totholz. Beim Rücklauf kam das Pilzmaterial mit 84,2 ms hinzu. Die Werte sind Wandzeit im Browseraufruf. Sie umfassen die Wartezeit auf den Treiber. Das Ergebnis ist mit dem Profil aus D525 vereinbar. Die konkrete Aufrufkette des damaligen einzelnen 950-ms-Aussetzers wurde nicht aufgezeichnet.
+
+Der Stauwehr-Start nutzt den vorhandenen Vorlauf mit einem Ein-Pixel-Ausschnitt im Zielpuffer. Die Kamera schaut einmal zurück und einmal zu jeder Seite, während Vegetationsgruppen nachladen. Dadurch landen die Materialprogramme bei gleicher Beleuchtung und gleichen Shaderparametern im Cache. `shaderwarm=0` lässt einen Gegenlauf zu. Das Messskript mit `MESS_CHROMIUM_VOLL=1` und Modus `stauwehr cpu` protokolliert neue Programmlinks und die erste Abfrage des Programms im Spiel.
+
+| Profilierte Sprints bei 1440 × 900 | Ladeanzeige | Ausgabe-FPS | Ausgabe-p95 | Längste Lücke an der Wende |
+| --- | ---: | ---: | ---: | ---: |
+| Instrumentierter Gegenlauf | 7,7 s | 34,2 | 50,0 ms | 266,7 ms |
+| Vorlauf 1 | 9,5 s | 37,7 | 33,3 ms | 33,3 ms |
+| Vorlauf 2 | 9,1 s | 36,6 | 33,3 ms | 33,3 ms |
+
+In beiden Vorlauf-Sprints wurden während des Laufs keine neuen WebGL-Programme gelinkt. Beide hatten maximal 50,0 ms Ausgabeintervall über die ganze Strecke. Die weiteren Ausgangsprofile schwankten an der Wende zwischen 50,0 und 483,3 ms. Rohdaten unter `.cache/mess/d526-wehr-*/`.
+
+Der standardmäßig aktive Produktionsbuild wurde ohne CPU-Profiler bestätigt. Ladeanzeige 10,1 s, 37,3 FPS, 33,3 ms p95 und maximal 33,3 ms an der Wende. Über den gesamten Lauf lag die Spitze bei 50,0 ms. Bericht `.cache/mess/d526-wehr-standard/bericht.json`. Der Vorlauf verschiebt Aufwand zum Start. Die laufende Bildzeit bleibt oberhalb des 60-FPS-Budgets.
+
+## D527 – Spiegelbereich und Waldsicht am Stauwehr
+
+Am Stauwehr blendet der Flussshader das Spiegelbild bis 0,86 m Abstand von der Ebene ein. Der CPU-Ausschnitt berücksichtigte bislang nur 0,60 m. Beide nutzen jetzt dieselbe Grenze. Bei der Differenz zweier Einheitsnormalen beträgt der maximale Versatz pro UV-Komponente das Zweifache des Shaderfaktors. Der Spiegel legt deshalb am Wehr 0,09 UV sowie die Reserve für bilineare Filterung zugrunde. Fallwasser liest das Spiegelbild nicht und wird bei der Berechnung der Empfänger ausgelassen.
+
+Die Messvariante `spiegelfelder=1` prüft die bereits gebackenen starren Wald- und Schilffelder aus der engeren Spiegelansicht. Die Schnittprüfung gilt nur im Spiegelpass, wenn keine Voraufnahme vollständige Geometrie benötigt. Sie verwendet die vorhandenen Feldgrenzen. Die Wasserauflösung bleibt gleich. Der Ausschnitttest prüft auch einen Empfänger bei 0,75 m Abstand mit maximaler UV-Verschiebung.
+
+Vier Sprints am Stauwehr bei 1440 × 900, DPR 1, M1 mit Chromium/Metal. Beide Varianten verwenden bereits den korrigierten Spiegelbereich. Bei den Spiegelstichproben vor der Wende sank die eingereichte Geometrie von rund 1,960 Mio. auf 1,944 Mio. Dreiecke (Median um 0,8–0,9 %). Die GPU-Mediane lagen bei 30,77 und 33,85 ms ohne sowie 31,31 und 29,31 ms mit der Feldprüfung. Beide Feldläufe erreichten 35,5 Ausgabe-FPS. Die Kontrollen ergaben 33,6 und 28,0 FPS. Die 750-ms-Lücke im zweiten Gegenlauf überlappte 721 ms mit einem blockierenden Aufruf der Browser-Bildausgabe. Diese Lücke eignet sich nicht als Maß für den Effekt auf die Renderarbeit. Die Feldprüfung bleibt als Messvariante verfügbar.
+
+Die Kamerafahrt vergleicht denselben Uferblick vor und nach der Ausschnittkorrektur. Bild und Film unter `.cache/bilder/D527/ausschnitt.jpg` und `.cache/bilder/D527/ausschnitt.mp4`. Die zusätzliche Feldprüfung lässt sich separat unter `.cache/bilder/D527/vergleich.jpg` und `.cache/bilder/D527/vergleich.mp4` prüfen. Rohdaten unter `.cache/mess/d527-wehr-*/`. Produktionsbuild und Ausschnitttest bestanden.
+
+## D528 – Prozedurale Böschungen am Stauwehr und an der Felsmulde
+
+Die Bodenregeln gewichten Fels und Hangschutt aus der Neigung, Geröll am Übergang in Mulden, Moos aus Feuchte und Geländeform und den Ufersaum aus Feuchte und geringem Gefälle. Siedlung, Industrie, Acker und tiefes Wasser werden für diese zusätzlichen Gewichte ausgeklammert. Das Spiel verwendet vorhandene Scans und Instanzen. Die Bodenhöhe und Kollisionsgeometrie stammen aus dem bisherigen Terrain.
+
+Zwei 100 × 100 m große 1-m-Raster geprüft. Der Blender-Probeaufbau platzierte am Stauwehr 63 Steine und 16 Schilfgruppen, an der Felsmulde 168 Steine und kein Schilf. Beide Exporte enthalten je drei WebP-Karten für Grundfarbe, Normale und Rauheit. Die Backproben liegen unter `.cache/bilder/D528/{wehr,fels}/`. Der spielbare Vergleich verwendet die gemeinsamen Gewichte direkt auf dem Terrain und die vorhandene Streuung. Die gebackenen Ausschnitte sind separat.
+
+Beide Kamerafahrten zeigen je 50 identische Blickpunkte. Am Stauwehr zeichnet sich Schutt am Straßenhang ab. An der Felsmulde reagiert der trockene Hang besonders an der oberen Kante. Für diese zweite Probe war der bestehende gebackene Zielboden per `lookfels=0` ausgeblendet. Bild und Video unter `.cache/bilder/D528/{wehr,fels}-vergleich.{jpg,mp4}`. Die finalen Backproben sind unter `.cache/bilder/D528/final/{wehr,fels}/` abgelegt. Ihre Rauheitskarten zeigen örtliche Unterschiede.
+
+Im Stauwehr-Sprint bei 1440 × 900 auf dem M1 erreichte die Basis 38,0 und 37,3 FPS mit jeweils 33,3 ms p95. Die direkte Materialprobe erreichte 35,1 und 35,7 FPS mit jeweils 50,0 ms p95. Sie bleibt deshalb für beide Orte über `boeschung=1` zuschaltbar. Rohdaten unter `.cache/mess/d528-wehr-*/`. Der Durchlauf der Backkette belegt die Erzeugung, die Bildrate mit den gebackenen Böschungsstücken ist noch nicht gemessen.
+
+## D529 – Organische Böschungsränder
+
+Die Böschungsgewichte wechseln entlang des Hangs mit einem ortsfesten Muster aus zwei Maßstäben. Auf der natürlichen Seite schwächen benachbarte Siedlungs-, Industrie- und Ackerflächen die Gewichte ab. Innerhalb dieser Flächen bleiben die Gewichte null. Der exportierte Zielboden blendet mit einem unregelmäßigen Saum über den Spielboden. Der vorhandene innere Deckungsbereich bleibt vollständig deckend, der äußere Rand wird vollständig transparent. Geländeform und Polygonkanten der Backstücke bleiben erhalten.
+
+Die Materialprobe verwendet weiterhin `boeschung=1`. Für den gebackenen Boden gilt der neue Übergang beim Laden des vorhandenen Zielboden-Assets.
+
+Sichtprobe am Straßenhang des Stauwehrs und am Saum des vorhandenen gebackenen Felsmuldenbodens. Je 50 gleiche Kamerapositionen, ohne gemeldete Browser- oder Shaderfehler. Vergleiche unter `.cache/bilder/D529/{wehr,fels}-vergleich.{jpg,mp4}`. Produktionsbuild, Registerprüfung und Stichprobe der Maskengrenzen bestanden.
+
+## D530 – Bodenexport ohne helle Rasterlinien
+
+Im Blender-Farbbake am Stauwehr zeichneten sich helle Rechtecke entlang der groben Biomzellen ab. Beim Interpolieren von Wald zu Wasser kreuzte Blau das Werteband für Fels. Der Böschungsexport übergibt Felsbiom und Wassertiefe jetzt als getrennte Merkmale. Die Tiefe blendet zwischen 2 und 24 cm weich in den Schlammton. Der 80 × 80 m große Export um (1069, 878) verwendet ein 1-m-Raster. Die Farbkarten wurden mit 25 m Radius und 2048² Pixeln gebacken.
+
+Fünf ausgewählte alte Linien lagen im gemittelten 8-Bit-RGB-Wert 18,2 bis 29,6 Stufen über den Flanken, jeweils acht Pixel beidseits. An denselben Stellen lag die Differenz nach dem Bake bei 0 bis 0,5 Stufen. Schräg durch die Fläche verläuft jetzt der feuchte Bachgrund. Beschriftetes Bild unter `.cache/bilder/D530/backtextur-vergleich.jpg`.
+
+Für die Spielprobe wurden Farbe, Tangentennormale und Rauheit auf das vorhandene Gelände projiziert. Der Überblendbereich lag zwischen 17 und 25 m Radius. Die Spielkamera fuhr am Straßenhang und am Bachufer jeweils 50 identische Positionen ab. Beide Proben liefen ohne Shader- oder Seitenfehler. Die prozedurale Backprobe wirkt am Straßenhang aus Augenhöhe deutlich glatter als der vorhandene Boden mit Scan-Texturen. Der Spielrenderer behält deshalb das bisherige Material. Die Exportkorrektur gilt für künftige Böschungsbakes. Fahrten unter `.cache/bilder/D530/{hang,ufer}-vergleich.mp4`.
+
+Sechs instrumentierte Stauwehr-Sprints auf dem M1 mit vollständigem Chromium und 1440 × 900 bei DPR 1. Jede Variante lief zweimal mit rund 11,2 m bis zur Wende und anschließend zurück. Die Ausgabeintervalle stammen aus dem Chromium-Compositor. Die GPU-Zeit ist die separate Timer-Stichprobe des Rendercallbacks. Die Testkopie lief für alle Varianten ohne Service-Worker-Registrierung.
+
+| Variante | Ausgabe-FPS | Ausgabe-p95 | GPU-Median |
+| --- | ---: | ---: | ---: |
+| Spielstand | 37,7 / 37,6 | 33,3 / 33,3 ms | 39,9 / 40,2 ms |
+| Direkte Hangmischung | 38,3 / 36,5 | 33,3 / 33,3 ms | 39,9 / 42,4 ms |
+| Gebackene Karten | 37,4 / 39,9 | 33,3 / 33,3 ms | 40,8 / 39,5 ms |
+
+Die Backprobe erzielte keinen wiederholbaren GPU- oder Ausgabevorteil. In keinem der Läufe lag das längste Ausgabeintervall über 50,01 ms. Die Rohberichte liegen unter `.cache/mess/d530-*/bericht.json`.
+
+Die Backkette lief auch am trockenen Felsmuldenhang vollständig durch. Dort markiert das grobe Biomraster 265 Wasserpunkte, während die Tiefenspur im gesamten Ausschnitt null bleibt. Die getrennte Nässemaske verhindert dadurch eine falsche Schlammfläche. Vergleich unter `.cache/bilder/D530/felsmulde-backvergleich.jpg`.
+
+## D531 – Uferstaffelung und Findlingsstufen am Stauwehr
+
+`wehrwald=1` stellt Gruppen aus Findlingen, Farn und Totholz auf den trockenen Böschungssaum. Die Positionen stehen in `content/stauwehr-wald.json`. Findlinge sitzen je nach lokalem Gefälle bis zu 27 % ihrer Modellhöhe im Boden. Die Kollisionsliste verwendet dieselben Positionen wie die Szene. Wasser und Straßenmaske sperren die jeweiligen Standorte.
+
+`findlinglod=1` erprobt im Stauwehrprofil ein zweites Netz je Scan. Meshopt erzeugt es beim ersten Bedarf aus dem vorhandenen Asset. Textursatz, Vertexattribute und Instanzskala stammen vom Original. Die sechs Scanvarianten gehen von 1.500–2.400 auf 500–800 Dreiecke zurück. Die Stufe nutzt die geschätzte Bildhöhe aus Modellgröße, Instanzskalierung, Kameraentfernung und Sichtfeld. Unter 18 Pixeln kann der Findling vereinfachen, ab 24 Pixeln kehrt die volle Stufe zurück. Die Fernbündel bleiben wie zuvor.
+
+Kamerafahrt mit fünf Positionen bei 54° Sichtfeld und 115 Bildern. Der optionale vierte Parameter erlaubt Vergleichsläufe mit der identischen Kameraakte.
+
+```sh
+node tools/mess/ortsblick.mjs 'tools/mess/wasser-blicke.json#wehrwald' .cache/bilder/D531/wald-voll 4482 'wehrwald=1'
+node tools/mess/ortsblick.mjs 'tools/mess/wasser-blicke.json#wehrwald' .cache/bilder/D531/wald-bild 4482 'wehrwald=1&findlinglod=1'
+```
+
+Alle drei Kamerafahrten liefen ohne Seiten- oder Shaderfehler. Der Startblick enthält in beiden Waldvarianten dieselben zwölf Findlinge an denselben Positionen. Mit Bildgrößenstufen bleiben fünf Steine auf dem vollen Netz und sieben wechseln auf das vereinfachte Netz. Die zwölf Instanzen gehen damit von 21.800 auf 14.944 Dreiecke zurück, bei sieben statt sechs Instanzgruppen. Der zusätzliche Aufruf entsteht, weil eine Modellvariante in beiden Stufen vorkommt. Die beiden beschrifteten Vergleiche liegen unter `.cache/bilder/D531/{wald,lod}-smartphone.mp4`.
+
+Vier instrumentierte Sprints bei 1440 × 900 und DPR 1 auf dem M1. Die Waldgruppe war in allen Läufen aktiv. Gemessen wurde im vollständigen Chromium ohne Service Worker und mit identischem Spielbundle des Produktionsbuilds. Hinweg jeweils rund 11,2 m, anschließend dieselbe Wende und zurück.
+
+| Findlingsnetze | Ausgabe-FPS | Ausgabe-p95 | GPU-Median | Längstes Ausgabeintervall |
+| --- | ---: | ---: | ---: | ---: |
+| Volle Netze | 37,5 / 37,6 | 33,3 / 33,3 ms | 41,1 / 41,2 ms | 150,0 / 66,7 ms |
+| Bildgrößenstufen | 37,1 / 36,3 | 33,3 / 33,3 ms | 41,1 / 44,8 ms | 50,0 / 50,0 ms |
+
+Die Reduktion der Findlingsdreiecke bringt in diesem Ausschnitt keinen wiederholbaren FPS-Vorteil. Der kleinere Maximalwert bei vier Läufen belegt keine Ursache der Ausreißer. Die Waldstaffel und die Findlingsstufen bleiben einzeln zuschaltbar. Rohberichte unter `.cache/mess/d531-*/bericht.json`.
+
+## D532 – Uferhalme im Spiel und in WebGPU
+
+`uferhalme=1` erweitert den vorhandenen Einzelhalmring im Stauwehrprofil. Zwei ortsfeste Horstgrößen steuern Dichte, unterschiedliche Wuchshöhen und einzelne trockene Spitzen. Das Gewicht läuft aus dem Ufergebiet weich aus. Am Bach und neben dem Weg sinken Dichte und Wuchshöhe. Der Kern des Ufersaums nutzt die vorhandene Zustandskomponente der Feldtextur für den Übergang von freien zu nassen oder befahrenen Stellen. Die Halme nutzen weiterhin dasselbe Netz und die vorhandenen Windwellen.
+
+Die separate WebGPU-Szene verwendet mit `/probe-webgpu.html?fahrt=wehrwald&uferhalme=1` feine, gebogene Einzelhalme und TSL-Wind. Ein Seed bestimmt die Horste. Wege, Wasser, steile Hänge und Freihalteflächen bestimmen die möglichen Wurzeln. Die Probe ermittelt die Wurzelhöhe auf den sichtbaren Geländedreiecken. Für die zeitliche Kantenglättung fließt auch die vorige Windphase in die Bewegungsvektoren ein.
+
+```sh
+node tools/mess/ortsblick.mjs 'tools/mess/wasser-blicke.json#wehrwald' .cache/bilder/D532/basis 4493 'wehrwald=1'
+node tools/mess/ortsblick.mjs 'tools/mess/wasser-blicke.json#wehrwald' .cache/bilder/D532/neu 4493 'wehrwald=1&uferhalme=1'
+```
+
+Beide Kamerafahrten liefen mit 115 Bildpositionen ohne gemeldeten Shader- oder Seitenfehler. Am rechten Ufer treten Büschel, freier Kies und Wasserlinie deutlicher auseinander. Die bestehenden Röhrichtgruppen bleiben in beiden Fassungen sichtbar. Der beschriftete Direktvergleich liegt unter `.cache/bilder/D532/BRACHLAND-Ufergras-D532.mp4`.
+
+Vier Spielmessungen auf dem M1 mit vollständigem Chromium, Metal, 1440 × 900 und DPR 1. Je rund 11,3 m bis zur Wende und dann zurück. Der Compositor liefert die Ausgabeintervalle. Die GPU-Zeit stammt aus dem Rendercallback. Beide Fassungen liefen aus demselben Testbundle ohne Service Worker und mit aktiver Waldstaffel D531.
+
+| Spielvariante | Ausgabe-FPS | Ausgabe-p95 | GPU-Median | Ausgabeintervalle über 50,01 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Bisheriges Ufergras | 36,0 / 35,9 | 50,0 / 33,3 ms | 42,3 / 43,3 ms | 0 / 0 |
+| Uferhalme | 35,5 / 36,3 | 50,0 / 33,3 ms | 43,5 / 42,2 ms | 0 / 0 |
+
+Die beiden Spielvarianten liegen in der beobachteten Streuung. Das 60-FPS-Ziel bleibt an diesem Ort offen. Rohberichte unter `.cache/mess/d532-*/bericht.json`.
+
+Die WebGPU-Szene hatte mit beiden Grasvarianten dunkle SSR-Flecken auf Gelände und Halmen. `ssr=0` entfernte die Flecken. Im korrigierten Bild blendet die Rauheit den SSR-Anteil zwischen 0,10 und 0,24 aus. Das glatte Wasser bleibt innerhalb der Maske. Im mittleren Kamerablick sank die Zahl sehr dunkler Pixel am Hang von 10.533 auf 657 (Rechteck 565–979 × 350–693, alle drei 8-Bit-Kanäle unter 24). A/B-Blick unter `.cache/bilder/D532/{webgpu-bild-1,webgpu-maske-neu}-0.5.jpg`. `ssr=alle` öffnet die frühere Fassung zur Fehlersuche.
+
+Mit `fahrt=wehrwald` läuft die WebGPU-Kamera auf denselben fünf Punkten wie im Spiel. Im Browser liefert `await window.__uferblick.messe(12000)` die rAF-Intervalle, die Renderstatistik und das tatsächlich aktive Backend. `gpuzeit=1` sammelt zusätzlich Timestamp-Stichproben des Renderers. Die Timestamp-Summe lag weit über der beobachteten Bilddauer. Für diese Probe wird deshalb der rAF-Takt ausgewiesen. Die belastbare GPU-Gegenüberstellung steht in der Spieltabelle.
+
+Zwei Wiederholungen mit je zwölf Sekunden Fahrzeit auf dem M1 bei 1440 × 900. Das gemeldete Backend war in allen Fällen WebGPU. Mit dem ursprünglichen SSR-Verfahren (`ssr=alle`) ergab sich auf der isolierten Probe folgender Bildtakt.
+
+| WebGPU-Probe | Halme | Grasdreiecke | rAF-FPS | rAF-p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Statischer Halmersatz | 34.399 | 171.995 | 41,1 / 42,0 | 26,4 / 25,9 ms |
+| Instanzierte Uferhalme mit Wind | 14.006 | 70.030 | 45,3 / 46,5 | 24,8 / 23,9 ms |
+
+Der Stichprobenlauf der Platzierung fand bei 14.006 Wurzeln keine im Wasser, auf Wegen oder in einer Sperrfläche. Die WebGPU-Fassung spart Grasdreiecke durch eine gezieltere und dünnere Verteilung. Gelände, Figuren, Licht und weitere Materialpfade der Probe unterscheiden sich vom vollständigen Spiel. Rohdaten unter `.cache/bilder/D532/webgpu-{basis,neu}-{1,2}.json`.
+
+Die Wiederholung mit der Rauheitsmaske und abgeschalteten Timestamp-Abfragen ergab 43,6 / 44,0 rAF-FPS mit dem statischen Gras und 46,9 / 45,7 mit den Uferhalmen. Die p95 lag bei 24,5 / 23,9 ms beziehungsweise 23,6 / 23,7 ms. Rohdaten unter `.cache/bilder/D532/webgpu-final-{basis,neu}-{1,2}.json`.
+
+Produktionsbuild, TypeScript, Register, Inhalts-, Geometrie- und Maßstabstore liefen durch. Das Qualitätstor meldete vier Warnungen, darunter das Materialbudget. Die Vollprüfung stoppte an der separaten Hofroute. Dort waren es sechs beziehungsweise zwei Intervalle über 50 ms mit Spitzen von 216,5 und 100,2 ms. Die Hofroute aktiviert die Uferprobe nicht. Bericht unter `.cache/mess/hoftest-1796205357300/ergebnis.json`.
+
+## D533 – Langgras am Stauwehr
+
+Die [Videoreferenz von Muhammad Bilal Khan](https://www.instagram.com/reel/DgX0f8CN3gP/) zeigt einen vollen Wegsaum mit dünnen, deutlich überhängenden Halmen. Helle strohfarbene Spitzen zeichnen sich über dunkleren olivgrünen Büscheln ab. D533 überträgt diese Grasmerkmale mit dem vorhandenen Einzelhalmnetz ins Stauwehrprofil.
+
+`uferhalme=2` ist der Standard im Stauwehrprofil. Es erhöht die Deckung auf bewachsenen Bodenstücken, verlängert ausgewählte Halme und biegt sie zum Ende stärker. Die Windwelle läuft über benachbarte Halme hinweg. Die vorhandenen Masken begrenzen die Wurzeln am Bach und am Weg. Die Variante filtert den Halmkontrast bei sehr kleiner Bildgröße und verwendet ein mattes Material. `uferhalme=1` bleibt die Vergleichsfassung D532. Beide nutzen dieselbe Zahl von Rasterzellen und fünf Dreiecke pro Halm.
+
+Die Uferfahrt lief mit je 115, die neue Fahrt entlang des Weges mit je 85 gleichen Kamerapositionen. Die stärkste Änderung sieht man auf den Böschungen links und oberhalb der Straße sowie an den vorderen Uferbüscheln. Weg und Bachbett bleiben in beiden Fahrten lesbar. Keine Browser- oder Shaderfehler in den vier Bildberichten.
+
+```sh
+node tools/mess/ortsblick.mjs 'tools/mess/wasser-blicke.json#wehrweg' .cache/bilder/D533/wehrweg-basis 4495 'wehrwald=1&uferhalme=1'
+node tools/mess/ortsblick.mjs 'tools/mess/wasser-blicke.json#wehrweg' .cache/bilder/D533/wehrweg-neu 4495 'wehrwald=1&uferhalme=2'
+```
+
+Video mit beiden Fahrten unter `.cache/bilder/D533/BRACHLAND-Langgras-D533.mp4`. Produktionsbuild, Register- und Inhaltsprüfung sowie die Stauwehr-Tests für die Grasreihen bestanden.
+
+Vier instrumentierte Sprints auf dem M1 (vollständiges Chromium, Metal, DPR 1 und 1440 × 900). Je 11,3 m bis zur Wende und zurück. Beide Fassungen liefen im selben Testbundle und mit aktiver Waldstaffel D531.
+
+| Fassung | Ausgabe-FPS | Ausgabe-p95 | GPU-Median | Intervalle über 50,01 ms |
+| --- | ---: | ---: | ---: | ---: |
+| D532 | 37,1 / 38,0 | 33,3 / 33,3 ms | 41,3 / 40,8 ms | 0 / 0 |
+| D533 | 36,1 / 36,6 | 33,3 / 33,3 ms | 43,0 / 41,4 ms | 0 / 0 |
+
+Der dichtere Saum kostete in diesen vier Läufen rund 1 FPS. Die Bildzeit am 95. Perzentil bleibt gleich. Rohdaten unter `.cache/mess/d533-*/bericht.json`.
+
+## D534 – Grasbüschel mit gemeinsamem Fuß
+
+Das Stauwehrprofil ordnet die Halme standardmäßig in Büscheln an (`uferhalme=3`). Aus dem Weltraster entstehen unregelmäßig versetzte Füße mit eigener Ausdehnung und Höhenstaffelung. Die kleinen Blätter sind breiter und füllen den Fuß. Die längeren Spitzen biegen sich nach außen. Der Grundton variiert zwischen den Büscheln. Wasser- und Wegmasken lesen die versetzten Fußpunkte. Die Kachelgrenzen berücksichtigen den Wurzelversatz und den größeren Bogen.
+
+Die Probe verwendet dasselbe Instanzraster und dasselbe Einzelhalmnetz wie D533. `uferhalme=2` ruft die Vergleichsfassung auf. Kamerafahrten `wehrweg` und `wehrwald` aus `tools/mess/wasser-blicke.json`.
+
+Die vier Fahrten umfassen jeweils 85 gleiche Kamerapositionen am Weg und 115 am Bach. An den vorderen Uferbüscheln ist die gemeinsame Basis deutlich zu sehen. Weg und Wasserlinie bleiben lesbar. Keine Browser- oder Shaderfehler. Beschriftete Vergleiche unter `.cache/bilder/D534/BRACHLAND-Grasbueschel-D534.mp4` und `.cache/bilder/D534/Bueschel-Detailvergleich.jpg`.
+
+Vier instrumentierte Sprints auf dem M1 (vollständiges Chromium, Metal, DPR 1 und 1440 × 900). Je 11,2–11,4 m bis zur Wende und zurück. Beide Fassungen liefen im selben Testbundle und mit aktiver Waldstaffel D531. Diese erste Serie verwendete noch den größeren Büschelrahmen für alle Kacheln des Rings.
+
+| Fassung | Ausgabe-FPS | Ausgabe-p95 | GPU-Median | Intervalle über 50,01 ms |
+| --- | ---: | ---: | ---: | ---: |
+| D533 | 36,1 / 32,9 | 33,3 / 50,0 ms | 42,1 / 45,9 ms | 1 / 1 |
+| D534 | 34,3 / 33,7 | 50,0 / 50,0 ms | 43,6 / 46,1 ms | 0 / 0 |
+
+Die gemessenen FPS der Büschel liegen in der Streuung der Vergleichsfassung. Die p95 lag in beiden D534-Läufen bei 50 ms, das 60-FPS-Ziel bleibt offen. Rohdaten unter `.cache/mess/d534-*/bericht.json`.
+
+Der endgültige Renderpfad verwendet den größeren Büschelrahmen nur für Kacheln, die das Ufergebiet schneiden. Auf den übrigen Kacheln gilt der bisherige Rahmen. Der Grasreihentest bestand damit wieder. Die Sichtprüfung senkt die Zahl der eingereichten Instanzen in den zehn Testblicken von 1.253.120 auf 818.811. Produktionsbuild und Registerprüfung bestanden. Die abschließende Uferfahrt ohne Variantenschalter lief fehlerfrei (`.cache/bilder/D534/wehrwald-standard/`).
+
+Das zusätzliche Paar mit dem endgültigen Renderpfad ergab 35,8 FPS für D533 und 32,5 FPS für D534. Die Ausgabe-p95 lag bei beiden bei 50,0 ms. Der GPU-Median stieg von 43,1 auf 46,4 ms. Ein Intervall über 50,01 ms bei D533, null bei D534. Berichte unter `.cache/mess/d534-kachel-{basis,neu}/bericht.json`.
+
+## D535 – Wiese, Gestein und Wald
+
+`wiesenbild=2` verwendet zwei unterschiedlich hohe Blätter je Wurzel innerhalb des bisherigen Budgets von fünf Dreiecken je Instanz. Biom, Hangneigung und Feuchte formen zusammenhängenden niedrigen Wuchs und höhere Gruppen. Wege und Wasser werden in den vorhandenen Feldern ausgespart. Fünf Kamerastützpunkte am Ufer ergeben bei denselben Weltdaten 352.362 → 116.918 eingereichte Nah- und Mittelringinstanzen, vier am Weg 356.393 → 122.689. Die Präsentation [Procedural Grass in Ghost of Tsushima](https://gdcvault.com/play/1027214/) war Anhaltspunkt für mehrere Maßstäbe und zusammenhängende Windbewegungen.
+
+`gelaendebild=1` ergänzt verwitterte Felslagen, Geröll und gebrochene Kiesstücke. Der DGM-Fernring bleibt geometrisch erhalten. Seine Wald-, Fels- und Firnübergänge reagieren sanfter auf Höhe und Neigung. `bodenscan=1` lässt sicher verdeckte Scanlagen und redundante Normalproben aus. In 500.000 deterministisch variierten Mischproben waren alle Gewichte bitgleich.
+
+`waldwuchs=1` koppelt die Wuchshöhe bestehender Gehölze an Standort, Gefälle und Biom. Die 315.744 Öntal-Props behalten Art, Variante, Position und Drehung. Landschaftssträucher tragen gestaffelte Karten an Zweigenden und bleiben bei 90 Dreiecken je Instanz. Die Mipstufen halten die Deckung je Laubatlas-Kachel. Bei der fünften Stufe sanken die mittleren Deckungsfehler der sechzehn Weidenkacheln von 3,27 auf 0,19 Prozentpunkte.
+
+Die Standdiagnose am Stauwehr (1440 × 900, DPR 1, M1, vollständiges Chromium) isolierte die beiden größten Kosten. Voller Stand 24,8–26,4 FPS, ohne Spiegelung 37,4–37,9 und ohne Gras 36,1–37,9. Ohne beide Pässe 54,0 FPS. Die ausgeblendeten Passbilder waren Diagnosefälle. Rohdaten unter `.cache/bilder/D535/passvergleich.json`.
+
+`spiegelausschnitt=1` begrenzt die Spiegelkamera auf den bereits berechneten Texturausschnitt. Projektion und Viewport werden gemeinsam angepasst. Pixelkoordinaten, Clip-Tiefe und Texturauflösung bleiben dabei gleich. Eine separate Messvariante verwendete Spiegelbilder bis zu 42 ms wieder. 43,4 statt 41,9 FPS im Paarlauf bei 37,3 statt 35,4 ms GPU-Median rechtfertigten den Pfad für bewegte Spiegelbilder nicht. Die Wiederverwendung ist entfernt.
+
+Der erste integrierte Lauf mit `wiesenbild=1` kam auf 41,9 statt 33,9 FPS, GPU-Median 35,4 statt 45,4 ms und Ausgabe-p95 33,3 statt 50,0 ms. Die Grasform der ersten Stufe ließ zu viel Boden sichtbar. In der zweiten Stufe füllen breitere kurze Blätter das vorhandene Raster. Das Schrittmaß der Weltzellen bleibt gleich. Rohberichte unter `.cache/mess/d535-wehr-*/bericht.json`.
+
+`wiesenbild=3` lässt Ansatzpunkte, Raster und Indexliste der zweiten Stufe gleich. Die Blattenden laufen schmaler aus. Olivgrüne Töne, vereinzelte warme Trockenspitzen und gedämpfte Reflexionen mindern den weißlichen Eindruck im Gegenlicht. Weg und Wasserlinie bleiben ausgespart. Die zwei Kamerafahrten am Wiesenweg und Ufer umfassen 85 und 115 gleiche Blickpunkte ohne gemeldete Browser- oder Shaderfehler. Beschriftete Standbilder liegen unter `.cache/bilder/D535/Stauwehr-Wiesenweg.jpg`, `.cache/bilder/D535/Stauwehr-Uferwald.jpg` und `.cache/bilder/D535/Felsmulde.jpg`.
+
+| Stauwehr, je rund 11,3 m bis zur Wende und zurück | Ausgabe-FPS | Ausgabe-p95 | GPU-Median | Intervalle über 50,01 ms |
+| --- | ---: | ---: | ---: | ---: |
+| D534 | 33,9 | 50,0 ms | 45,4 ms | 0 |
+| D535, Wiesenstufe 2 | 44,0 | 33,3 ms | 34,4 ms | 0 |
+| D535, Wiesenstufe 3 | 45,1 | 33,3 ms | 32,6 ms | 0 |
+| D535, Stufe 3 mit 2× MSAA | 42,7 | 33,3 ms | 32,6 ms | 3 |
+| D535, Stufe 3 mit Schattenkarte 2048² über ±125 m | 47,4 | 33,3 ms | 30,8 ms | 0 |
+
+Die halbe Kantenlänge der Schattenkarte erhält die Texeldichte innerhalb des kleineren Bereichs. Der Test ersetzt keine Prüfung entfernter Schlagschatten. Die Spiegelauflösung mit Faktor 0,67 ergab in Stufe 2 nur 44,4 statt 44,0 FPS bei jeweils 33,3 ms p95. Die Probe wurde zurückgebaut. Rohberichte der dritten Stufe unter `.cache/mess/d535-klar-wehr-*/bericht.json`.
+
+Die verfügbare native lineare Filterung der Float-Texturen ersetzte versuchsweise die je vier Einzelproben für Wuchs und Ton. Sie brachte weder bei voller Schattenreichweite (45,5 statt 45,1 FPS, GPU-Median 32,8 statt 32,6 ms) noch mit kleinerer Karte (46,2 statt 47,4 FPS) einen belastbaren Gewinn. Die Filterprobe ist entfernt.
+
+Der erneute Sprint ohne Chromium-Tracing und GPU-Timer ergab nach rAF-Intervallen 34,2 FPS in D534, 43,7 und 45,7 FPS mit Wiesenstufe 3 und 48,8 und 47,8 FPS mit der zusätzlichen kleineren Schattenkarte. Die Ausgabe-p95 aus dem instrumentierten Lauf und die rAF-p95 sind verschiedene Messgrößen. Alle Wiederholungen mit Wiesenstufe 3 lagen bei 33,4–34,6 ms rAF-p95. Berichte unter `.cache/mess/d535-freilauf-*/bericht.json`.
+
+Bei der kamerakorrigierten Stichprobe auffällig dunkler Einzelbilder (8-Bit-Grauwert unter 55 bei mindestens 20 Stufen Abstand zu beiden Nachbarn) sank der p95-Anteil vom Uferwald von 0,263 % auf 0,246 % und am Wiesenweg von 0,037 % auf 0,036 %. Im auffälligsten 11 × 11 Pixel großen Umfeld am Ufer stieg der Wert dabei von 20,66 % auf 28,10 %. Kameraparallaxe, bewegte Halme und Wasser können ebenfalls in den Messwert einfließen. Flimmerfreiheit ist damit nicht belegt.
+
+In den 12-Sekunden-Läufen mit Wiesenstufe 2 unter denselben M1-Einstellungen (hier rAF statt Ausgabeintervalle) erreichte Fahlmoos 55,4 statt 54,0 FPS mit acht statt zwölf Intervallen über 50 ms. Die Felsmulde erreichte 55,8 statt 57,8 FPS mit fünf statt drei Intervallen über 50 ms. Die Spitzen blieben in beiden Fällen über 100 ms. Die Weltfreigabe erfordert noch Bildruhe und laufend mindestens 50 FPS auch in den schweren Abschnitten.
+
+`wiesenbild=4` gibt den Blättern mehr Breite und den niedrigen Blattgruppen mehr Höhe. Ein zweites ortsfestes Wuchsfeld gruppiert Höhe und Dichte in Horste. Beide Halmformen bleiben bei fünf Dreiecken pro Instanz. Der Grasreihentest prüft die Freihaltung von Wasser, Wegen und steilen Hängen sowie denselben Wuchs nach dem Verschieben des Rasters. 250 Kamerapositionen an Wiesenweg, Uferwald und Felsmulde liefen ohne gemeldete Browser- oder Shaderfehler. Beschriftete Vorher-Nachher-Bilder unter `.cache/bilder/D535/Stauwehr-Wiesenweg-D535.jpg`, `.cache/bilder/D535/Stauwehr-Uferwald-D535.jpg` und `.cache/bilder/D535/Felsmulde-D535.jpg`.
+
+Die Stichprobe der vierten Stufe fand am Ufer p95 0,238 % und am Weg 0,033 % auffällig dunkle Bildpunkte. Der größte lokale Ausschlag lag am rechten Bildrand zwischen den vorbeiziehenden Schilfstängeln. Die Sichtprüfung gibt dafür noch keine Entwarnung.
+
+Mit unveränderter Schattenreichweite und 8-m-Graskacheln erreichte die vierte Stufe am Stauwehr 47,1 Ausgabe-FPS bei 33,3 ms Ausgabe-p95, 31,5 ms GPU-Median und keinem Intervall über 50,01 ms. Die gleiche Route mit 4-m-Kacheln ergab 44,6 FPS. Die Kombination aus 4-m-Kacheln und der kleineren Schattenkarte erreichte 44,8 FPS mit drei Intervallen über 50,01 ms. Die feinere Kachelung ist zurückgebaut. Rohberichte unter `.cache/mess/d535-horst-wehr-*/bericht.json`.
+
+Für wiederholte Prüfungen in den Auflösungen der Ortsakten ergänzt `MESS_ORTSOPTIONEN='wiesenbild=4&gelaendebild=1&waldwuchs=1&bodenscan=1&spiegelausschnitt=1' node tools/mess/ortsrunde.mjs <neuer-name> <vorschauport> 2 --zielorte` dieselben Schalter an allen Orten. Fixe Werte der jeweiligen Strecke haben Vorrang. Die Vorgaben zur Bildzeit bleiben erhalten.
+
+Der automatische Stauwehr-Lauf ohne Wende hielt den Blick länger auf dem Wasser. In Chromium Headless Shell ergab er mit der vierten Stufe 35,0 statt 27,1 FPS, p95 35,0 statt 51,0 ms und Spitze 101,8 statt 148,0 ms. Beide Läufe verwendeten dieselbe Ortsakte mit Waldstaffel und 1440 × 900. Berichte unter `.cache/mess/d535-ortsakte-wehr*/`. Der Vergleich besteht das Bildzeittor weiterhin nicht.
+
+Die drei Grasringe nach den übrigen opaken Netzen zu zeichnen ergab im Stand 36,1–36,3 FPS gegenüber 34,7–36,1 im Wechsel mit der üblichen Reihenfolge. Die 50 FPS bleiben weit außerhalb dieser Schwankung. Die Reihenfolge blieb erhalten.
+
+Der Produktionsbuild und `make check` bestanden. Im bestehenden automatischen Hoftest für die Standardfassung ergaben die zwei Fahrten 58,3 und 58,2 FPS bei p95 18,6 und 18,5 ms und ohne Intervalle über 50 ms.
+
+## D536 – Zusammenhängende Bodenflächen
+
+Im alten Farbatlas der Felsmulde schatteten sich das Quellgelände und das abgeleitete 25-cm-Backnetz gegenseitig ab. Die dunklen Rasterfelder erschienen deshalb bereits im Atlas. Der Backprozess blendet das Quellgelände nach der Übernahme seiner Höhe und Attribute vom Render aus. Der neue Farbatlas verwendet weiterhin 2048² Pixel. Geländeform, Pfad und Weltmaßstab bleiben erhalten.
+
+Der sichtbare Rand der gebackenen Fläche folgt beim Überblenden der Materialzeichnung des Atlas. Sein Netz nähert sich dafür vor der Überblendzone den Dreiecken des Nahgeländes. Die Deckungsgrenzen bleiben erhalten. Im Spielboden verwenden Moos, Feuchte und Hang dieselben zwei ortsfesten, schräg zueinander orientierten Felder. Die gerichteten Übergänge bleiben beim Kachelwechsel am Weltort. Der Hofsaum nutzt Streu und Scanrelief für die Erdanteile.
+
+In Regionen ohne gebackenes Bodenstück enthält der Gelände-Shader keinen Verwerfungspfad für dessen Ausschnitt. Der Prop-Ankercache ist weltweit aktiv (`propankerspar=0` für den Rückvergleich außerhalb der bereits umgestellten Profile). Über je 56 Standorte blieben die Auswahl, die Positionen und deren Reihenfolge in Œntal und Fahlmoos bytegleich. Die mediane CPU-Zeit der Neubewertung sank von 24,18 auf 0,11 ms bzw. von 24,42 auf 0,33 ms.
+
+`grasfensterweit=1` beschränkt Grasaufgaben in Mischkacheln auf Zellen, deren Wurzeln positive Dichtetexel erreichen können. Je fünf Blickpunkte im realen Höhenfeld reduzierten in Milbinger die eingereichten Hauptpassinstanzen von 1.131.912 auf 694.701 und in der Felsmulde von 212.202 auf 102.529. Die Stichproben am Stauwehr und in Fahlmoos zeigten dabei praktisch gleiche Instanzzahlen. Der Schalter bleibt für Messläufe verfügbar.
+
+Der neue Felsmuldenboden wurde mit 2048² Pixeln für Farbe und Normale und 1024² für Rauheit gebacken und mit `tools/bautenpack.ts --kante 2048` gepackt. Das GLB umfasst 2,36 MiB bei unverändert 90.968 Dreiecken. Seine URL enthält den Inhaltsstand, damit laufende PWAs nach dem Update den neuen Boden beziehen. Die frühere Datei liegt in `.cache/bilder/D536/Felsmulde-Basis.glb`.
+
+Die Felsmulden-Fahrt umfasste 50 identische Blickpunkte je Fassung. Der zuvor sichtbare harte Übergang am Hang verschwindet nach Korrektur von Atlas und Saumhöhe in den geprüften Blickwinkeln. Die Stauwehr- und Milbinger-Fahrten umfassen 85 bzw. 70 Blickpunkte je Fassung. Vorher-Nachher-Bilder unter `.cache/bilder/D536/*-D536.jpg`. Die Kamerafahrten meldeten keine Browser- oder Shaderfehler.
+
+| Spielbarer M1-Lauf, Chromium Headless Shell, DPR 1 | FPS vorher → nachher | p95 vorher → nachher | Spitze vorher → nachher |
+| --- | ---: | ---: | ---: |
+| Felsmulde, 1440 × 900 | 56,6 → 57,6 | 18,2 → 18,1 ms | 431,5 → 283,3 ms |
+| Fahlmoos, 1440 × 900 | 55,3 → 56,1 | 18,5 → 18,4 ms | 214,8 → 168,4 ms |
+| Milbinger Zufahrt, 1440 × 900, Gras- und Scanprobe | 43,6 → 45,2 | 34,8 → 34,0 ms | 81,9 → 84,5 ms |
+| Hof und Weststraße, vollständige Route bei 960 × 540 | 59,0 → 58,4 | 18,4 → 18,5 ms | 35,0 → 51,6 ms |
+| Stauwehr, 1440 × 900, D535-Wiesenprofil | 34,7–35,4 → 36,0–36,1 | 34,9–35,2 → 35,0 ms | 116,5–150,0 → 131,4–133,3 ms |
+
+Der Vergleich bei 1440 × 900 am Hof scheiterte in beiden Fassungen vor Wegpunkt 2 und geht nicht in die Tabelle ein. Die erste gemeinsame Gras- und Scanprobe ging in der Felsmulde auf 54,6 FPS zurück. Der Standardstand lässt beide zuschaltbar und enthält die Bodenkorrektur und den Prop-Ankercache. Einzelberichte unter `.cache/mess/d536-*/bericht.json`. Die Messung belegt keinen flächendeckenden FPS-Gewinn.
+
+Am Stauwehr fiel der neue Bodenshader zunächst auf 33,6 FPS. Die Gegenprobe mit altem Bodenshader ergab 35,6 FPS. `bodenkacheln=1` verwendet die bereits vorhandenen räumlichen Terrain-Gruppen und beschränkt ihre sichtbaren Indexbereiche je Kamera. Beide Läufe mit neuem Bodenshader und Kachelauswahl lagen bei 36,0–36,1 FPS. Die Ortsakte aktiviert die Kachelauswahl. `bodenkacheln=0` ruft dort den Gegenlauf auf. Der erste Lauf reichte in der Startansicht rund 70.000 weniger Dreiecke und 35 zusätzliche Aufrufe ein.
+
+Typprüfung, Register, Inhalteschema, Grasreihen, Prop-Auswahl, Kachelgruppen und Ortsverfahren bestanden. Das direkte Kopieren der öffentlichen Dateien im Produktionsbuild hing an einem lokalen Dateizugriff. Der PWA-Build wurde daher mit separat aus dem Lockfile installierten Paketen und dem unveränderten öffentlichen Bestand von D535 plus neuem Felsmuldenboden gebaut. Chromium lud den versionierten Boden mit HTTP 200 und erreichte den spielbaren Zustand mit aktivem Service Worker ohne Seitenfehler.
+
+## D537 – Hinterauers Torfhütte und Moorrand
+
+Der Ortsgang führt auf 190,09 m vom kartierten Wirtschaftsweg an Hinterauers
+Torfhütte vorbei und über den Fußpfad bis an den Übergang von Wiese zu Moor.
+Er nutzt die normale Regionsansicht. Die Ortsakte `tools/ort/fahlmoos.json`
+liefert mit `?ziel=fahlmoos` den Einstieg sowie Kameras für die beiden Motive.
+Hinterauer ist die bestehende Geberin von „Die Karte hinter Glas“ zur
+Diensthütte Hochrunst. Die kartierten Wege und der DGM1-Untergrund stammen aus
+dem bestehenden Fahlmoos-Datensatz.
+
+Die vermessene Hülle der Haupt- und Nebenhütte stammt aus LoD2-Kachel 728_5296.
+Die asymmetrische Hauptdachform reicht von 1,86 m an der tieferen Traufe bis
+5,33 m am First. Der Nebenbau misst 2,94 m an der Traufe und 4,12 m am First.
+Beide Grundrisse führen Darstellung, Vegetationsfreihaltung und Kollision.
+Schalung, Schwelle, Beschläge und Reparaturen folgen der Spielwelt. Die
+Hausscans, fleckige Vergrauung und Moos verwenden das bestehende Hausmesh.
+
+Torf, Moospolster und Seggen nutzen die vorhandene Biom- und Feuchteverteilung.
+Der Übergang wird in Weltkoordinaten gemischt. Der Halmaufbau bleibt gleich.
+Das erdige Wegeprofil mit dem vorhandenen Scanatlas liegt auf denselben
+Dreiecken wie das LOD-Gelände. Damit verschwinden die senkrechten Schürzen,
+die vorher als dunkle Querstreifen am lockeren Wegrand zu sehen waren.
+Der Geometrietest prüft den 15-mm-Auftrag zwischen den Vertices und positive
+Oberflächennormalen auf allen fünf LOD-Stufen.
+
+Für den automatischen Gang wird die Maus in der rechten Leinwandhälfte
+angesetzt. Auf der 1440-Pixel-Leinwand traf die alte feste X-Koordinate den
+Bewegungsstock und stoppte den Gang am ersten Richtungswechsel. Die
+Wegpunktprüfung gilt unverändert. Messung auf dem M1 in Chromium mit Metal,
+1440 × 900, DPR 1 nach 15 s Ladevorlauf. Zeitmessung und Filmaufnahme sind
+getrennt.
+
+Die Bildpaare liegen unter `.cache/bilder/D537/Fahlmoos-Torfhuette.jpg` und
+`.cache/bilder/D537/Fahlmoos-Moorrand.jpg`. Die Kamerafahrten verwenden
+identische Standpunkte und Tageszeit aus `tools/mess/fahlmoos-blicke.json`.
+
+| 190-m-Lauf | Wegpunkte erreicht | FPS | p95 | Intervalle > 50 ms | Spitze |
+|---|---:|---:|---:|---:|---:|
+| D536, vorher | 20 / 20 | 58,92 | 18,40 ms | 6 | 200,0 ms |
+| D537, regulärer Regionszugang | 20 / 20 | 58,96 | 18,40 ms | 5 | 183,1 ms |
+| D537, Wiederholung über die Ortsakte | 20 / 20 | 58,99 | 18,30 ms | 5 | 216,6 ms |
+
+Die Rohdaten liegen in `.cache/mess/d537-torfhuette-basis3/` und den beiden
+Verzeichnissen `.cache/mess/d537-torfhuette-abnahme1/` und
+`.cache/mess/d537-torfhuette-abnahme2/`. Die mittlere Bildrate bleibt stabil.
+Die 60-FPS-Abnahme und die Spitzen sind offen. Die Filme liegen als
+`.cache/bilder/D537/Fahlmoos-huette-Bewegung.mp4` und
+`.cache/bilder/D537/Fahlmoos-moor-Bewegung.mp4` vor.
+
+Der 152-m-Hoflauf bleibt mit der auflösungsunabhängigen Messsteuerung
+vollständig. Zwei Gegenläufe über Hof und Weststraße bei 960 × 540
+erreichten 59,50 und 59,48 FPS bei p95 18,1 und 18,2 ms, jeweils ohne
+Intervall über 50 ms. Der Bericht liegt unter
+`.cache/bilder/D537/hof-regression.json`.
+
+## D538 – Weltstandard in beiden Regionen
+
+Die regulären Spielansichten von Œntal und Fahlmoos verwenden den gemeinsamen
+Weltstandard. Die Ortsakten bleiben reproduzierbare Referenzansichten.
+`?weltlook=0` schaltet die neuen Weltvorgaben zurück. Für den historischen
+Vergleich dient der D537-Produktionsbau. `?ziel=<ort>&weltlook=1` kombiniert
+die Ortsakte mit dem Weltstandard.
+
+- **Bebauung:** Regionaler LoD2-Datensatz in der Reihenfolge der Weltdatei.
+  Für 1.914 von 2.033 Gebäuden im Œntal und 514 von 561 im Fahlmoos liegen
+  amtliche Dachmaße vor. Für die übrigen 166 gilt der vorhandene
+  Grundrissgenerator. Die beiden Torfhütten behalten ihre ausgearbeiteten
+  amtlichen Dachkörper. Alle Häuser nutzen die gescannten Materialien,
+  lokale Sockelabdunklung und deterministische Alterung. Belegte bewohnte
+  Standorte, Zustandseinträge und Fassadenprofile steuern die Pflege.
+- **Straßen und Gärten:** Rund 151,7 km lose Wege des 254,5 km langen
+  Wegenetzes liegen auf ihren
+  Geländedreiecken, auch an Kachelgrenzen mit verschiedenen LODs. Belegte
+  Belagarten und vermessene Straßenkörper bekommen Vorrang vor der
+  Wegklasse. Die vorhandenen Gartengrundrisse prüfen Wege, Nachbarhäuser,
+  Bodenneigung und Wassertiefe. Die Geometrieprobe ermittelte 758 Parzellen
+  im Œntal und 297 im Fahlmoos. Gefleckte Erde und beschädigte Zäune
+  kennzeichnen ungenutzte Parzellen.
+- **Landschaft:** Vorhandene Grasbüschel, Kiefern und Laubbestände,
+  strukturierte Felslagen, Feuchteübergänge und DGM1-Fernringe gelten für
+  die Fläche. Die aus Zielbild und Modellhof übernommenen Bauwerke
+  erscheinen im regulären Spiel. Ortsgebundene Einstellungen behalten
+  ihre jeweiligen Vergleichsprofile.
+- **Story-Orte:** Eine zusammenhängende Kreuzotter-Silhouette liegt am
+  Brutmutter-Ort auf dem Moorboden. Auslöser, Questzustand und Kampf bleiben
+  an derselben Regenten-ID. Das eigene Inkubator-Modell steht noch aus.
+- **Betrieb:** Farbe und Normale der gemeinsamen Scans werden wiederverwendet.
+  Nachladende Geländekacheln und Aufsätze wechseln zusammen mit Zeitbudget.
+  Kacheln ohne Weg-, Wasser-, Haus- oder Gartenquelle zählen beim Erstaufbau
+  nicht mehr gegen das Bandbudget.
+
+Das Prüfmanifest entsteht aus dem Bestand und wählt 40 Kameras für 18
+Flächenfelder (neun pro Region), Landschaftstypen und Story-Anker aus. Der
+Schalter `--alle-orte` nimmt alle 58 Story-Anker auf (88 Kameras). Bilder und
+Bildzeiten werden getrennt aufgenommen.
+
+```bash
+npx tsx tools/weltabnahme.ts > .cache/bilder/D538/weltproben.json
+node tools/mess/weltbilder.mjs <neuer-name> <port> .cache/bilder/D538/weltproben.json
+node tools/mess/ortsrunde.mjs <neuer-name> <port> 2 --welt .cache/bilder/D538/weltproben.json
+```
+
+**Bildabnahme.** 40 dokumentierte Bildpaare ohne Browser- oder Shaderfehler,
+mit derselben festen Kamera und zwei Sekunden Vorlauf nach Ladeende. Die
+Vergleichstafeln liegen unter `.cache/bilder/D538/Welt-Oental.jpg` und
+`.cache/bilder/D538/Welt-Fahlmoos.jpg`. Die korrigierte Regenten-Darstellung
+ist in `.cache/bilder/D538/Brutmutter-Welt.jpg` aus dem letzten Produktionsbau
+festgehalten. Die Häuser und die Übergänge der
+Hauptwege ändern sich deutlich. Die Unterschiede am Moor sind kleiner.
+An einigen Hängen bleiben abrupte Fernkanten sichtbar, und manche Kronen
+wirken schematisch. Der Abgleich einzelner Fassaden mit Geländefotos steht aus.
+
+**Bildzeiten am M1.** D537- und D538-Produktionsbauten, Chromium mit Metal,
+1440 × 900, DPR 1, gleicher Startpunkt und Blickwinkel. Pro Prüfpunkt
+12 Sekunden mit Bewegungseingabe nach 15 Sekunden Vorlauf. Die Zeiten
+stammen aus `requestAnimationFrame` und schließen die Bildausgabe ein.
+
+| Prüfpunkt | FPS vorher → nachher | p95 vorher → nachher | Intervalle > 50 ms vorher → nachher |
+|---|---:|---:|---:|
+| Fahlmoos, Siedlung | 57,44 → 59,58 | 18,5 → 18,4 ms | 3 → 0 |
+| Fahlmoos, Ufer | 58,43 → 59,59 | 18,3 → 18,3 ms | 3 → 0 |
+| Fahlmoos, Moor | 57,67 → 58,18 | 18,4 → 18,4 ms | 4 → 2 |
+| Œntal, Stauwehr | 55,95 → 57,52 | 18,6 → 18,6 ms | 4 → 3 |
+| Œntal, Siedlung | 54,43 → 59,59 | 33,3 → 18,4 ms | 10 → 1 |
+| Œntal, Hang | 57,59 → 59,76 | 18,5 → 18,3 ms | 2 → 0 |
+
+In Summe 26 → 6 Intervalle über 50 ms. Die höchste Spitze bleibt am
+Stauwehr und sinkt von 199,9 auf 151,1 ms. Alle sechs Mittelwerte liegen
+über 50 FPS. Das 16,67-ms-Budget für durchgehende 60 FPS bleibt offen.
+Die Läufe sind Stichproben mit je einer Wiederholung pro Bau, während im
+Hintergrund einzelne Build- und Testschritte liefen. Rohdaten liegen in
+`.cache/mess/d538-bewegung-vorher/` und `.cache/mess/d538-bewegung-nachher/`.
+Eine Wiederholung ergab 57,59 FPS im Moor
+(maximal 67,2 ms) und 56,65 FPS am Stauwehr (maximal 133,2 ms). Die Spitzen
+sind damit weiterhin messbar. Der abschließende Lauf am Brutmutter-Ort
+erreichte 58,35 FPS, p95 18,6 ms und zwei Intervalle über 50 ms.
+
+**Technische Abnahme.** TypeScript, Produktionsbau, Testskript, Schema,
+Qualitäts-, Geometrie- und Maßstab-Tor liefen durch. Das Qualitätstor
+meldet vier Warnungen, darunter das bestehende Materialbudget. Zusätzlich
+wurde die Hausgeometrie aller 2.594 Grundrisse mit dem Weltprofil gebaut
+und auf endliche Koordinaten und gleich lange Materialattribute geprüft.
+
+## D539 – Wald, Gebäudeverfall und Straßenmobiliar
+
+Flo wünscht deutlich bessere Bäume und stärker verfallene Häuser, Gärten
+und Straßenausstattung. Im regulären Weltprofil beider Regionen aktiv.
+`?weltverfall=0` nimmt die D539-Änderungen für einen isolierten Vergleich
+zurück. Die historischen Ortsprofile ohne Weltstandard behalten ihre
+Referenzdarstellung.
+
+- **Baumkronen:** Mehr Breite und Volumen für Fichten und Buchen bei den
+  vorhandenen Dreieckszahlen. Nah- und Mittelstufe verwenden dieselbe
+  Verformung, die Fernkarten folgen der Silhouette. Unterwuchs in
+  Lichtungen und kürzerer Wuchs im Moor variieren die Höhenschichtung.
+  Die CPU-Prüfung aller 16 Baumdateien ergab aus sechs Blickrichtungen
+  77–110 % mehr projizierte Kronenfläche bei Fichten und 40–72 % bei Buchen.
+  Nah- und Mittelstufe überdecken sich zu 98,7–99,8 %.
+- **Häuser:** Feuchtespuren, abgeplatzter Putz mit sichtbarem Bruchstein,
+  einzelne ausgerissene Bretter und zerbrochene Scheiben mit Laibungen.
+  An einer Auswahl aufgegebener Häuser sind Dachfelder abgesackt oder
+  offen. Vermessene Dachkörper, Fassadenprofile und erfasste Nutzung
+  steuern Form und Zustand. Vollständiger Geometrieaufbau aller 2.594
+  Grundrisse; Dreieckszahl für Häuser +6,9 % im Œntal und +7,4 % im
+  Fahlmoos, mit gleichbleibender Material- und Batchstruktur.
+- **Gärten:** 1.043 aufgegebene Parzellen erhalten Beetreste, Horste und
+  vereinzelt liegende Zaunriegel. Wege und Eingänge bleiben frei. Die
+  Details liegen in der vorhandenen Kachelgeometrie und laufen in der
+  Ferne gestuft aus. Gepflegte Gärten und gestaltete Einzelbeete behalten
+  ihre Zustandsvorgaben.
+- **Straßenausstattung:** 139 Laternen und 263 Schilder zusätzlich. 33
+  Objekte basieren auf konkreten OSM-Knoten, 369 auf kartierter
+  Beleuchtung und den Straßennamen realer Kreuzungen. Ein Punkt auf der
+  Fahrbahn wird seitlich angesetzt, und Gebäude und Wasser sind gesperrt.
+  Beschädigte Masten, offene Lampenköpfe, ausgeblichene Beschichtung,
+  abgeplatzte Schildkanten und Rost variieren nach Zustand. Die Objekte
+  stehen in 192-m-Kacheln mit Instanzen und lokalen Schildatlanten.
+  [Datenherkunft](../assets/HERKUNFT.md#straßenmobiliar-d347).
+
+**Bildabnahme.** Zwölf A/B-Paare bei 1440 × 900 und identischer Kamera,
+mit zwei Sekunden Abstand zum jeweils gemeldeten Ladeende. Browser und
+Shader meldeten keine Fehler. Tafeln unter `.cache/bilder/D539/`:
+`Wald-Abnahme.jpg`, `Haeuser-Gaerten-Abnahme.jpg`, `Strassenraum-Abnahme.jpg`.
+Breitere Kronen ändern die Waldsilhouette deutlich. Einige Astetagen
+bleiben in Spielnähe als flache Blattgruppen sichtbar. Dichtes Gras
+verdeckt einen Teil der Beetrelikte in Fahlmoos.
+
+**Bildzeiten am M1.** D538 gegen D539, Chromium mit Metal, 1440 × 900,
+DPR 1, gleicher Startpunkt und Blickwinkel. Je 12 Sekunden Bewegung
+nach 15 Sekunden Vorlauf.
+
+| Prüfpunkt | FPS vorher → nachher | p95 vorher → nachher | Intervalle > 50 ms vorher → nachher |
+|---|---:|---:|---:|
+| Fahlmoos, Siedlung | 59,59 → 59,51 | 18,2 → 17,9 ms | 0 → 1 |
+| Fahlmoos, Moor | 57,92 → 56,51 | 18,5 → 31,4 ms | 3 → 2 |
+| Œntal, Siedlung | 59,75 → 59,84 | 17,8 → 18,1 ms | 0 → 0 |
+| Œntal, Hang | 59,84 → 59,59 | 18,2 → 18,3 ms | 0 → 0 |
+
+Der erste D539-Lauf im Moor erreichte 56,09 FPS bei p95 31,7 ms und einer
+Spitze von 100,1 ms. Die Abnahme verwendet die stärkere Durchbrechung der
+Laubmassen und dauerhaft berechnete Weltmatrizen der Straßenobjekte. Die
+Spitze im Moor sinkt auf 51,8 ms. Der p95-Wert bleibt höher als in D538.
+Rohdaten: `.cache/mess/d539-bewegung-vorher/` und
+`.cache/mess/d539-bewegung-abnahme/`.
+
+**Technische Prüfung.** Produktionsbuild, TypeScript, automatisiertes
+Testskript, Schema, Qualitäts-, Geometrie- und Maßstab-Tor durchgelaufen.
+Das Qualitätstor meldet weiterhin vier Warnungen. Der OSM-Extrakt war
+beim erneuten Export identisch. Alle 402 platzierten Straßenobjekte
+wurden auf Wasserfreiheit, Gebäudefreiheit und endliche Geometrie geprüft.
+
+## D540 – Welt Jahrzehnte nach dem Kollaps
+
+Flo erinnert an den postapokalyptischen Zustand. Maßstab ist die
+[Story-Bibel v2](design/BRACHLAND_Story-Bibel_v2.md) §4
+mit 40–60 Jahren seit dem Kollaps und [ADR-0017](adr/0017-verfall-erzaehlt-zeit-flut-und-bewohnung.md).
+Das Profil ist in Œntal und Fahlmoos regulär aktiv. `?kollaps=0` zeigt
+den Stand von D539. Die Feinstruktur und Verfallsverteilung sind
+Gestaltungsannahmen.
+
+- 193 aufgegebene Häuser zeigen dachlose Mauerschalen mit Innenkante,
+  einzelnen Fensterlaibungen, Bruchkronen und Restboden (147 im Œntal,
+  46 im Fahlmoos). Andere aufgegebene Gebäude behalten die gemessene
+  Grundform mit Teilbrüchen und gebrochenem Gebälk. Alle 2.594 Bestandsgrundrisse
+  wurden gebaut und geprüft. Erfasste Bewohnung und Instandsetzung sind geschützt.
+- 1.043 aufgegebene Gärten enthalten Gestrüpp, Reste ihrer Wege, wenige
+  Zaunriegel und vereinzelt rostige Tröge. Schutt und Bewuchs bleiben
+  im zulässigen Parzellenraum. Entfallene Zaun- und Beetflächen senken die
+  aufsummierte Nahgeometrie der Gärten um 41–42 %.
+- Abseits bewohnter Zugänge zeigt Asphalt unregelmäßige Risse,
+  Deckenreste, Bodenablagerungen und einwachsende Randbuchten. Der
+  Belag und die Grasfreigabe folgen demselben Aufbruchfeld. Die
+  volle Straßenpflege liegt im Umkreis von 55 m, der Übergang läuft
+  bis 74 m aus. Die Gehspur bleibt durchgängig.
+- An den bestehenden Kartenankern stehen 44 umgestürzte Masten,
+  50 weitere Mast- oder Armbrüche, 48 Schildstümpfe und 118 geknickte
+  Tafeln. Liegende Masten werden auf Seitenraum und Gefälle geprüft.
+  Außerhalb bewohnter Bereiche verblassen Schrift und Beschichtung stark.
+
+**Bildabnahme.** Zehn Orte in beiden Regionen mit gleicher fester
+Spielkamera, 1440 × 900 und zwei Sekunden Abstand zum jeweils gemeldeten
+Ladeende. Browser und Shader meldeten keine Fehler. Die Vergleichstafeln
+liegen unter `.cache/bilder/D540/Ruinen.jpg` und `.cache/bilder/D540/Brachen.jpg`.
+
+**Bildzeiten am M1.** D539 und D540 bei 1440 × 900, DPR 1, gleicher
+Startposition und Bewegungsrichtung. Chromium mit Metal, 12 Sekunden
+Bewegung nach 15 Sekunden Vorlauf.
+
+| Prüfpunkt | FPS vorher → nachher | p95 vorher → nachher | Intervalle > 50 ms vorher → nachher |
+|---|---:|---:|---:|
+| Fahlmoos, Siedlung | 59,51 → 59,50 | 17,9 → 18,4 ms | 1 → 0 |
+| Fahlmoos, Moor | 56,51 → 54,62 | 31,4 → 32,9 ms | 2 → 4 |
+| Œntal, Siedlung | 59,84 → 59,68 | 18,1 → 18,1 ms | 0 → 0 |
+| Œntal, Hang | 59,59 → 59,51 | 18,3 → 18,3 ms | 0 → 1 |
+
+Die höchste Spitze liegt im ersten Moorlauf bei 114,7 ms. Die Wiederholung
+erreichte 56,51 FPS, p95 32,3 ms und eine Spitze von 51,0 ms. Drei Intervalle
+lagen über 50 ms. Rohdaten liegen in
+`.cache/mess/d539-bewegung-abnahme/` und `.cache/mess/d540-bewegung-nachher/`.
+Der Einzelbericht liegt in `.cache/mess/d540-moor-wiederholung/bericht.json`.
+
+**Technische Abnahme.** TypeScript, Produktionsbuild, Testskript, Schema,
+Qualitäts-, Geometrie- und Maßstab-Tor sind durchgelaufen. Das Qualitätstor
+meldet die vier bestehenden Warnungen. Der Haus-Gegenlauf mit `kollaps=0`
+ist in der Geometrie bitgleich zu D539.
+
+## D541 – Grashalme der ungemähten Wiese
+
+Im [Reel von Muhammad Bilal Khan](https://www.instagram.com/reel/DgX0f8CN3gP/) sind an der Wegkante lange, seitlich überhängende Blätter über einer dichten, dunkleren Schicht sichtbar. Im bisherigen offenen Œntal bestanden im selben Abstand auffallend breite und nahezu gleich geneigte Spitzen. Der eigene Atlas in `public/material/wiesengras.webp` enthält vier Gruppen mit je 176–210 Blattspreiten, knickender Mittelrippe, trockenen Halmen und unterschiedlich häufigen Rispen. Der Generator `tools/wiesengras.py` reproduziert die 452.974 Bytes aus festen Seeds. Herkunft und Lizenz stehen in `assets/HERKUNFT.md`.
+
+`wiesenbild=5` ist der Standard des regulären Grasteppichs in Œntal und Fahlmoos sowie am Stauwehr. Die gesonderte Fotowiese in Milbing und explizite historische Grasprofile behalten ihren eigenen Bewuchs. Je Wurzel tragen zwei unterschiedlich ausgerichtete, im Wind gebogene Flächen die Blattkonturen. Das Geländegefälle aus den vier Wuchsproben richtet die breite Basis am Hang aus. Niedriger Nachwuchs und höhere Altgräser teilen sich einen mit der Deckung gefilterten Farbatlas. Die niedrigen Stellen im Moor und die Sperren für Wasser und Wege werden weiter im Weltfeld berechnet. Für die ältere normale Œntal-Wiese gilt `wiesenbild=4`, für den früheren Moorpfad `wiesenbild=0` und für das historische Stauwehr `uferhalme=3`.
+
+Die Spielaufnahmen vergleichen die Produktionsbuilds D540 und D541 mit gleichen Blickpunkten, Ladepause und Zeitfortschritten. `tools/mess/wasser-blicke.json#offenwiese` enthält 65, `#wehrweg` 85 Kamerapositionen. Die mittlere Distanz der ersten Probe zeigte zu dunkle einzelne Horste. Im finalen Lauf gehen Farben über 4–25 Meter in das örtliche Grün über. Bildpaar und gemeinsamer Film liegen in `.cache/bilder/D541/Wiese-im-Spiel.jpg` und `.cache/bilder/D541/Wiesenvergleich.mp4`. Die Zeitmessungen liefen gesondert im Spiel bei 1440 × 900 und DPR 1 nach 15 Sekunden Vorlauf.
+
+| Lauf auf dem Apple M1 | FPS vorher → nachher | p95 vorher → nachher | Spitze vorher → nachher | Frames über 50 ms vorher → nachher |
+| --- | ---: | ---: | ---: | ---: |
+| Offene Wiese Œntal | 59,3 → 56,8 | 18,4 → 18,4 ms | 117,0 → 400,0 ms | 1 → 4 |
+| Offene Wiese Fahlmoos | 59,9 → 59,9 | 18,2 → 18,1 ms | 34,3 → 35,0 ms | 0 → 0 |
+| Weg am Stauwehr | 24,6 → 33,8 | 65,5 → 35,2 ms | 482,1 → 133,3 ms | 33 → 8 |
+
+Die bewegungskorrigierte Dunkelpixel-Stichprobe der offenen Wiese sank im p95 von 0,170 auf 0,087 %, am Weg von 0,036 auf 0,029 %. Sie misst dunkle Einzelframes auch bei Parallaxe und Wind. Keine der beiden Aufnahmen meldete Browser- oder Shaderfehler. Am Stauwehr bleiben 50 FPS offen. Materialtor 0 Blocker und vier Warnungen, davon 28,8 MB Material bei einem Budget von 12 MB.
+
+Wiederholung in umgekehrter Reihenfolge auf der offenen Œntal-Wiese: 59,3 → 59,3 FPS, 18,3 → 18,2 ms p95, 116,7 → 116,6 ms Spitze und 1 → 1 Intervalle über 50 ms. Der 400-ms-Einzelframe des ersten neuen Laufs trat im zweiten Lauf nicht wieder auf.
+
+## D542 – Hangwiesen, Gehölze und verfallene Siedlungen
+
+Der dunkle Streifen in der Referenzfahrt am Stauwehr gehört zur asphaltierten Erlacher Straße (OSM 188944020). Das Raster führt die Böschungen beiderseits größtenteils als Wald. Der Grasteppich berücksichtigt jetzt die tatsächliche Entfernung zum nächsten Wegrand, das Gefälle und kleinräumig wechselnde Standortbedingungen. Der Saum läuft seitlich in den schattigen Wald aus. Die Straßendecke des Stauwehrprofils verwendet die Bruch- und Wuchsregel des regulären Spiels. Der Wuchsanteil im 1-m-Feld stieg in 748 trockenen Hangproben von 0,26 auf 0,90 im Mittel. 143 Proben im Straßenkern und 335 Wasserproben blieben bei null. Diese Werte betreffen das Wuchsfeld, keine gemessenen realen Flächenanteile. Im Spiegelpass des Stauwehrprofils begrenzt der bereits vorhandene Projektionsausschnitt die Kamera auf den tatsächlich genutzten Bereich der Spiegeltextur.
+
+Die vier gebackenen Fichten haben durchgehende Äste und abwärts gerichtete Seitenzweige. In den Nahmodellen stieg die vertikale Ausdehnung zusammenhängender Nadelgruppen im Median von 0,37 auf 0,66 m, in 32 Fernansichten die vertikale Deckung von 0,32 auf 0,53 m. Die Nahmodelle kosten 5.342–5.660 Dreiecke pro Baum (zuvor 2.002–2.174), mittlere Modelle 2.446–2.588 (zuvor 1.601–1.738), Fernansicht je zwei. Die geometrische Silhouettenüberdeckung nah/mittel liegt bei den Fichten je Variante und Testauswertung zwischen 82 und 88 Prozent. Stammverlauf und Kronenasymmetrie variieren über Varianten und Instanzen. Fest in lokale Blender-Kulissen eingebackene Einzelbäume sind eine eigene Modellfamilie. In beiden Regionen bilden Sträucher unterschiedlich hohe Gruppen. Am Œntaler Straßenrand stehen im Prüfbereich sechs neue neben zwei bereits vorhandenen Sträuchern. Sieben zusätzliche Standorte liegen an der Wehrböschung.
+
+7 Buswracks, 75 Pkw, 38 Schuppen, 41 niedrige Mauerreste und 143 Unrathaufen sind für beide Regionen zusammen gezählt. Busse werden an kartierten Haltestellen, die übrigen Relikte passend zu Straßen, Wirtschaftswegen und Freiflächen inszeniert. Die Wracks sind fiktiv. Die Platzierung berücksichtigt Wasser, Storyzugänge und Hindernisse. Pkw, Busse, geschlossene Hüttenwände und Mauern ergänzen die Spielerkollision. Das normalisierte 16-Bit-Positionsattribut des vorhandenen CC0-Pkw wird vor der Transformation in Gleitkommazahlen umgerechnet. Die Sichtprüfung fand vorher eine auf zwei Meter abgeschnittene Karosserie. Die gemessene Form ist jetzt 4,10 × 2,03 m. Alle Zeichnungen verwenden gruppierte Instanzen.
+
+1.446 Häuser in Œntal und 422 in Fahlmoos erhielten neue Geometrie, darunter die 193 offenen Mauerschalen. Hinzu kommen plastische Ziegelkanten, einzelne lose Traufziegel und herausstehende Mauersteine. Versetzte Reihen von 23,6 × 31,2 cm, gewölbte Nasen und Putzabbrüche nutzen den vorhandenen Höhenatlas. Die Schichttiefe des abgeplatzten Putzes ist eine Schattierungsannäherung im Nahbereich. Der reale Rücksprung an Haus 226 ist 2,08 m tief. Die Hausgeometrie über die gesamte jeweilige Region wächst um 3,98 bzw. 5,22 %. Zahlen und Winkel siehe `.cache/bilder/D542/hausprofil-kontrolle.json`, `hausrelief-zahlen.json` und `fichten-astdicke.json`.
+
+Reproduktion auf einem Produktionsbuild: `node tools/mess/weltbilder.mjs <neuer-name> <port> tools/mess/weltzustand-blicke.json`. Die Kamerafahrt am Hang verwendet `tools/mess/wasser-blicke.json#wehrweg`. Der Ausgangsbuild ist D541. Laufzeitproben erfolgen bei 1440 × 900 und DPR 1 nach 15 s Vorlauf unabhängig von der Aufnahme.
+
+Der erste D542-Stand erreichte im Œntaler Wald 39,5 und 40,1 FPS gegenüber zweimal 57,5 FPS in D541. Ohne die neue Hangwiese waren es 39,2 FPS. Am Stauwehr lag eine entsprechende Gegenprobe bei 33,0 FPS. Die Böschungsregel erklärt damit den Einbruch im Wald nicht. Im Baummaterial entfallen die Abtastungen der Rinde auf Nadelpixeln und wiederholte Atlasproben am Silhouettenrand. Der erste Lauf mit diesem Material erreichte am Waldanker 47,4 FPS. Das Stauwehrprofil begrenzt das Einreichen der Grashorste zusätzlich mit dem bereits geprüften Wuchsfenster. Im synthetischen Test mit vier gemischten Feldern sinkt die Summe von 93.380 auf 52.512 Instanzen.
+
+Die 15 festen Bildproben liefen ohne gemeldeten Browser- oder Shaderfehler. Beschriftete Paare liegen unter `.cache/bilder/D542/Hang-Baum-Strauch.jpg`, `Dach-und-Mauer.jpg` und `Hof-und-Strassenreste.jpg`. Die Kamerafahrten `hang-vergleich.mp4` (85 Bilder) und `fichte-vergleich.mp4` (60 Bilder) zeigen Kamera- und Windbewegung bei gleichmäßigem Aufnahmetakt. Die Bildraten stammen aus gesonderten frei laufenden Sprintmessungen. Die Prüfung auf kurzfristige schwarze Rechtecke ab acht Pixeln fand in beiden neuen Fahrten keinen Treffer.
+
+Die letzte Fassung prüft die bereits geladenen Baumgruppen je Farb- und Schattenkamera getrennt. Nur vollständig unsichtbare Instanzen am Ende des Puffers entfallen. Die Netzgrenzen enthalten eine Windreserve. Am Waldanker sinkt die eingereichte Baumgeometrie des Farbpasses bei Blickrichtung 270° von 1.114.328 auf 957.470 Dreiecke, bei 315° von 866.904 auf 423.394. Test und letzte Fichtenfahrt lassen sich mit `tests/impostor.test.ts` und `tools/mess/weltzustand-blicke.json#fichtenfahrt` wiederholen.
+
+| Spielbarer Sprint, M1 bei 1440 × 900 | D541 FPS | D542 FPS | D542 p95 in ms | D542 Spitze in ms | D542 Bilder über 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Œntaler Wald | 57,5 / 57,5 | 48,0 / 46,3 | 33,7 / 34,4 | 100,0 / 114,8 | 5 / 5 |
+| Stauwehr | 37,4 / 33,7 | 24,5 / 32,8 | 84,4 / 35,3 | 867,8 / 131,3 | 35 / 11 |
+| Fahlmooser Siedlung | 59,7 | 59,7 | 18,5 | 35,3 | 0 |
+
+Jeder Eintrag nach dem Schrägstrich ist ein eigener Lauf. Im ersten Wehrlauf war die 868-ms-Unterbrechung besonders ausgeprägt. Diese Messung erfasst Browserintervalle und erlaubt keine eindeutige Zuordnung des Ausreißers zu GPU oder Systemlast. Die Mindestbildrate von 50 FPS ist am Wehr und im Wald verfehlt. Die Rohdaten der finalen Läufe liegen unter `.cache/mess/d542-{wald,wehr,siedlung}-abnahme*/bericht.json`. Produktionsbuild, Tests der Spiel- und Weltdaten, Geometrie- und Maßstabsprüfung bestanden. Das Qualitätsgate meldet vier Warnungen, darunter 29,6 MB Material bei einem Budget von 12 MB.
+
+## D543 – Regionale Gehölze und Hausverfall nach Fotovorlagen
+
+Die Fotos der Hochrunstfilze zeigen niedriges Kieferngebüsch auf Torf, lichte Moorbirken und höhere Bäume an trockeneren Rändern. In Fahlmoos unterscheidet der Generator Moorbulten, offene Wasserflächen und Moorsäume. In Œntal ergänzen Weißtannen den Bergmischwald. Die Rasterdaten bestimmen geeignete Standorte. Die einzelnen Pflanzen, ihr Alter und ihre Brüche sind Rekonstruktionen. [LfU, Moore um Raubling, Abb. 9–12](https://www.lfu.bayern.de/natur/natura2000_managementplaene/8027_8672/doc/8138_372/texte/de8138372_t_mt_ffin_nfin.pdf#page=20) · [AELF Traunstein, Bergwald](https://www.aelf-ts.bayern.de/forstwirtschaft/179850/index.php) · [LWF, Wuchs der Weißtanne](https://www.lwf.bayern.de/mam/cms04/biodiversitaet/dateien/w45_die_weisstanne_dendrologische_anmerkungen.pdf#page=2)
+
+Vierzehn Baumformen decken Fichte, Rotbuche, Weißtanne und Moorbirke ab, mit je drei Renderstufen. Vier ausgewachsene Fichten tragen ihre tiefsten grünen Triebe bei 2 bis 29 Prozent der Baumhöhe. Die reife Weißtanne hat einen horizontalen Astaufbau und einen abgeflachten Wipfel. Ihre 8,32 m hohe Jugendform trägt einen spitzen Leittrieb und tiefere Astquirle. Die jungen Moorbirken im generierten Bestand messen 3 bis 6 m. Für die Sträucher gibt es je drei unterschiedliche Astgerüste. Deren Grundhöhen in Metern sind bei Hasel 0,78 / 2,45 / 4,65, bei Rotem Hartriegel 0,60 / 1,65 / 3,30, bei Faulbaum 0,66 / 2,05 / 4,30 und bei Latsche 0,45 / 1,35 / 2,10. Die einzelne Pflanze variiert um diese Höhe. Eine Hasel ist für das Kirchbachtal nachgewiesen, Hartriegel in der Nähe der östlichen Kartengrenze. [Haselfund](https://www.gbif.org/occurrence/5020736379) · [Hartriegelfund](https://www.gbif.org/occurrence/3955907515) · [LfL, heimische Gehölze](https://www.lfl.bayern.de/mam/cms07/publikationen/daten/informationen/heimische-gehoelze-unserer-kulturlandschaft_lfl-information.pdf) · [Naturhistorisches Museum Wien, Bergkiefer](https://flora.nhm-wien.ac.at/Seiten-Arten/Pinus-mugo.htm)
+
+Die Zählung mit denselben Straßen-, Hütten- und Hofmasken wie im Spiel ergibt 61.670 Sträucher in Œntal und 71.190 im Fahlmoos, darunter 9.931 Moor-Latschen ausschließlich auf Moorboden. Die Entfernungsschritte lassen bei allen zwölf Formen die Blattdreiecke an ihren Positionen stehen. Das vereinfachte Grobholz spart in der Fernstufe je nach Form 31 bis 53 Prozent der Dreiecke.
+
+Der Nachweis der Altersformen prüft Höhe und Brusthöhendurchmesser an den exportierten GLBs. Die 1.956 jungen Weißtannen in Œntal erreichen mit Standortskalierung 3,4 bis 13,4 m (Median 7,1 m). Bei der Jungtanne nehmen Zweige und Nadeln im unteren Fünftel der acht Fernansichten im Mittel 43 Prozent des Bildstreifens ein, bei der alten Tanne rund 3 Prozent. Die abgebildeten Modellgrößen und Maßstäbe stehen in `.cache/bilder/D543/Baumformen.jpg` und `Gehölzbibliothek-final.jpg`.
+
+Vorlagen für Dach und Wand waren die historischen Aufnahmen des Wastlhofs vor der Sanierung und der erhaltene Einfirsthof aus Rottau. An 944 Œntaler und 268 Fahlmooser Häusern ändern sich Netz und Material. Darunter sind 436 beschädigte Traufen, 753 Wandflächen mit zurückliegendem Putz und 727 verzahnte Blockecken. Die Merkmale überschneiden sich. 234 Häuser haben einen größeren Eckbruch, bei 132 davon öffnet sich die Schalung. Die Summe der Gebäudedreiecke über die jeweilige Region steigt um 5,95 bzw. 7,59 Prozent. Einzelne Befunde und Prüfstrahlen stehen in `.cache/bilder/D543/haus-foto-messwerte-final.json` und `haus-eckbruch-tiefenvergleich.json`. [Wastlhof in Siegsdorf](https://www.hypo-kulturstiftung.de/denkmalpreistraeger/kulturstiftung/preistraeger/details/wastl-bauernhof/) · [Weißenbachgütl aus Rottau](https://www.glentleiten.de/sammlung-haeuser/kleinanwesen-aus-rottau-weissbachguetl/)
+
+Die Kameraakte `tools/mess/regionalwuchs-blicke.json` dient als Eingabe für `tools/mess/weltbilder.mjs`. Der Schlüssel `#hausfahrt` steuert die bewegte Ansicht mit `tools/mess/ortsblick.mjs`. Der Wald nutzt dieselbe Fichtenfahrt wie D542. Die Strauchtafel mit den tatsächlichen Spielmaterialien erzeugt `node tools/mess/strauchtafel.mjs <vite-port> <neuer-pfad.jpg>` bei einheitlichem Metermaßstab.
+
+
+Auf geneigten Ziegeldächern bleiben freigewaschene Pfannen zwischen feuchteren Moosnestern sichtbar. Einzelne feine Polster folgen den Vertiefungen der überlappenden Ziegel. Spielbilder bei identischer Kamera und Beleuchtung zeigen `.cache/bilder/D543/Vergleich-Wald-und-Strauch.jpg` und `.cache/bilder/D543/Vergleich-Haeuser.jpg`. Die Kamerafahrten `Vergleich-wald.mp4` (60 Bilder) und `Vergleich-haus.mp4` (64 Bilder) verwenden H.264. Das Spielbild wurde für die Aufnahme in festen Schritten von 40 ms ausgegeben. Die FPS-Messungen laufen separat in Echtzeit.
+
+Zusatzprobe am Stauwehr mit identischer Himmelsdarstellung und späterem Zeichenzeitpunkt. Im Hauptbild stimmten 1.296.000 Pixel überein. Im direkten Sprint stieg das Mittel von 28,8 auf 30,6 FPS, bei einem vorherigen unveränderten Lauf mit 32,9 FPS. Damit liegt die Änderung innerhalb der beobachteten Streuung. Die Renderreihenfolge bleibt erhalten. Der Schattenpass reichte im Stand 2,16 Millionen Dreiecke ein. Die Wasserspiegelung zeichnete 1,58 Millionen Dreiecke für 870 × 422 Pixel. Rohdaten liegen in `.cache/mess/d543-wehr-himmel-sprint/` und `.cache/mess/d543-wehr-himmel-kontrolle/`.
+
+| M1, 1440 × 900, DPR 1, gleicher 12-s-Sprint | D542 FPS | D543 FPS | D543 p95 (ms) | D543 Maximum (ms) | D543 Frames >50 ms |
+|---|---:|---:|---:|---:|---:|
+| Œntaler Wald | 46,7 | 53,0 | 33,3 | 101,5 | 4 |
+| Œntaler Wald, Wiederholung | 46,7 | 55,7 | 18,7 | 100,9 | 7 |
+| Fahlmooser Siedlung | 59,8 | 59,9 | 18,3 | 31,3 | 0 |
+| Stauwehr | 32,8 | 33,6 | 35,2 | 132,0 | 6 |
+
+Alle vierzehn finalen Spielansichten liefen ohne gemeldeten Browser- oder Shaderfehler. In den beiden neuen Fahrten fand die Schwarzblockprobe keine kurzfristigen schwarzen Rechtecke ab acht Pixeln. Das 50-FPS-Minimum bleibt am Stauwehr und in einzelnen Waldframes offen. Die Materialdateien belegen zusammen 32,9 MB bei einem Projektbudget von 12 MB.
+
+Der automatische M1-Hoftest absolvierte die 152-m-Route über Hof und Weststraße bei 960 × 540 zweimal. Mit 59,1 und 59,5 FPS, p95 18,4 und 18,3 ms und null Frames über 50 ms bestand er beide Fahrten. Die gesonderte Hofblitz-Probe meldete Maximum 0 in 680 Bildern über 47,8 m. Siehe `.cache/mess/d543-hof-abnahme/ergebnis.json`.
+
+## D544 – Waldstoffe, Gewässer und Bausubstanz
+
+Die wiederholbaren Kameras liegen in `tools/mess/waldstoffe-blicke.json`. Referenz ist der spielbare D543-Build. Beide Bildstände verwenden dieselben Weltkoordinaten, Blickwinkel, Tageszeit und zwei Sekunden Vorlauf nach der Lademeldung. Die Kamerafahrten sind bei festem Zeitschritt aufgenommen. Die Bildratenmessung verwendet den unabhängigen Sprint im Produktionsbuild auf dem M1.
+
+- **Wiesen und Waldholz.** Vier standortabhängige Wiesenformen verwenden einen gemeinsamen Atlas. In den zwei Regionen ergeben sich 4.948 liegende Stämme der beiden neuen Formen und 8.913 freigelegte Wurzelansätze am lebenden Stamm. Der Waldboden erhält geknickte Zweige und gewölbte Laubstreu. Standorte sind aus Region und Seed rekonstruiert. Die Wuchsformen orientieren sich an Fotobeispielen aus den Chiemgauer Alpen und Berchtesgaden.
+- **Steine.** Im Œntal ergeben sich 10.632 gerundete Bach-/Ufersteine, 6.052 Schuttstücke und 1.765 Waldsteine. Im Fahlmoos sind es 7.027, 0 und 573. Die Gruppen liegen am passenden Fels oder an kartierten Gewässern, in feinen Moorgräben wird kein Bachkies ergänzt. Die Breite liegt bei ungefähr 5–42 cm. Die Instanzen im Nahbereich werden beim Wechsel der 32-m-Zelle aktualisiert. Die regionalen Felsbänke folgen der Hangnormalen und liegen an acht über den Grundriss verteilten Stellen auf. Die geschliffenen Köpfe nutzen zusammenhängende Normalen.
+- **Biberklause.** Am belegten Standort bei Brannenburg liegt eine begehbare Kammer im Nagelfluh. Das Spielmodell misst 4,90 m in der Mündung und 3,65 m in der Tiefe. Im mittleren Gang bleiben an den Teststellen mindestens 2,22 m lichte Höhe. Die Maße und der Verfall sind eine Rekonstruktion. Koordinaten, Kameras und Geländeeingriff sind getrennt von den wiederverwendbaren Materialkarten. Boden, Deckentreffer, seitliche Hindernisse und Rückwand werden mit der echten Œntaler Höhenkarte geprüft.
+- **Gewässer.** Alle 87 kartierten Stillgewässer erhalten innere Wasserpunkte und einen gemeinsamen horizontalen Spiegel für Darstellung und Wassertiefe. Am Bach folgen Wellen und Schaum der Fließrichtung und dem örtlichen Gefälle. Die türkise Platte im Steilstück ist in der Gegenprobe an der Kamera `fluss-34` verschwunden. [Steinbach bei Nußdorf](https://www.wwa-ro.bayern.de/projekte/hws_steinbach/index.htm) · [Rosenheimer Stammbeckenmoore, S. 6](https://www.landkreis-rosenheim.de/download/654/broschueren-publikationen/2191/life-naturprojekt-rosenheimer-stammbeckenmoore.pdf#page=6)
+- **Häuser.** 594 Œntaler und 133 Fahlmooser Gebäude erhalten behauene Balkenlagen, die an den Öffnungen enden und bis zu 4,3 cm vorstehen. 21 mutmaßliche Betongaragen und das Schieberhaus tragen Schalungsspuren, Ausbrüche und Wasserläufer. An Garagentoren springt das Metall hinter einer gebrochenen Laibung um bis zu 23 cm zurück. Die Zuordnung der Garagen ist eine Annahme aus Gebäudetyp und Dachform. Die Hausgeometrie wächst über die gesamte jeweilige Region um 8,88 % und 8,41 %. Diese Zahl beschreibt die Modellmenge, keinen gemessenen Bildzeitaufschlag. Herkunft der Scans und Fotovorlagen steht in `assets/HERKUNFT.md`.
+
+Die Vergleichsbilder stehen unter `.cache/bilder/D544/` in `Wiese-und-Wald.jpg`, `Fels-und-Wasser.jpg`, `Felshang-Wurzel-und-Kammer.jpg`, `Holz-und-Beton.jpg` und `Betongarage-1145.jpg`. Die Kameraakte enthält die Wege `wiesenfahrt`, `weiherfahrt`, `holzfahrt`, `betonfahrt` und `kammerfahrt` für `tools/mess/ortsblick.mjs`.
+
+| Gleicher 12-s-Sprint, M1, 1440 × 900, DPR 1 | D543, frühere Abnahme in FPS | D544, erster Lauf in FPS | D544, Schlusslauf in FPS | p95 / Spitze im Schlusslauf | Bilder >50 ms im Schlusslauf |
+|---|---:|---:|---:|---:|---:|
+| Œntaler Wald | 53,0 / 55,7 | 46,4 | 52,4 | 33,4 / 148,2 ms | 10 |
+| Fahlmooser Siedlung | 59,9 | 58,2 | 54,0 | 18,5 / 599,9 ms | 6 |
+| Stauwehr | 33,6 | 13,1 | 31,7 | 35,3 / 366,6 ms | 7 |
+
+Die Schlussläufe wurden nach den Bildaufnahmen nacheinander gemessen. Ein zusätzlicher D543-Gegenlauf am selben Vormittag bei gleichzeitig laufenden Messarbeiten lag bei 17,0 FPS im Wald und 21,4 FPS am Wehr. Die Streuung erlaubt keine sichere Zuordnung des Mittelwertunterschieds zu einer einzelnen Werkstoffänderung. Das durchgängige 50-FPS-Ziel bleibt offen. Rohdaten liegen unter `.cache/mess/d544-{wald,dorf,wehr}-schluss/bericht.json`. Das Materialtor meldet 0 Blocker und 4 Warnungen, davon 33,6 MB Material bei einem Budget von 12 MB. Das Standard-Geometrietor meldet 0 Blocker, das Maßstabstor 0 Verstöße.
+
+Die Hofroute durchlief den unveränderten automatischen 960-×-540-Test zweimal hintereinander mit 58,3 / 59,5 FPS (p95 18,5 / 18,3 ms). Im ersten Lauf traten am Hof drei Ausreißer von 83,3, 65,4 und 66,7 ms auf. Im zweiten Lauf betrug das Maximum 33,4 ms, kein Bild überschritt 50 ms. Das bestehende Tor erlaubt maximal zwei solche Bilder je Lauf und wurde verfehlt. Ein früheres Laufpaar unter zusätzlicher Rechenlast lag bei nur 45,4 / 28,1 FPS. Die Messdaten beider Serien bleiben unter `.cache/mess/d544-hof-abnahme/ergebnis.json` und `.cache/mess/d544-hof-erstlauf/ergebnis.json` erhalten.
+
+Bei geschliffenen Felsköpfen wird die Texturprojektion je Dreiecksfläche bestimmt, die Lichtnormale kann über die gemeinsame Kante hinweg weich verlaufen. Die Gegenprobe am selben Felshang zeigte zuvor eine helle, unscharfe dreieckige Fläche. Der finale Bildstand unter `.cache/bilder/d544-felsprojektion/felsruecken.png` zeigt an der Stelle durchgehende Gesteinskörnung. Der Regressionstest kontrolliert die Projektionsachse an jeder Ecke der beiden geschliffenen Varianten.
+
+Der H.264-Vergleich `.cache/bilder/D544/Wald-Wasser-und-Haeuser.mp4` zeigt fünf deckungsgleiche Kamerafahrten über zusammen 11,84 Sekunden. Oben läuft D543, unten D544. Die automatische Schwarzblockprobe fand in 296 neuen Einzelbildern der fünf Fahrten keine kurzen schwarzen Rechtecke. Auf feines Blatt- oder Halmflimmern reagiert dieser Test nicht. Die mobile Kurzansicht liegt unter `.cache/bilder/D544/Vergleich-mobil.webp`.
+
+Abschließende M1-Wiederholung nach der Korrektur der Felsprojektion, mit denselben drei Strecken und 1440 × 900. Rohdaten unter `.cache/mess/d544-{wald,dorf,wehr}-felsprojektion/bericht.json`.
+
+| Abschnitt | Mittlere FPS | p95 (ms) | Maximum (ms) | Frames >50 ms |
+|---|---:|---:|---:|---:|
+| Wald | 55,8 | 32,4 | 100,0 | 4 |
+| Siedlung | 59,5 | 18,1 | 83,4 | 1 |
+| Stauwehr | 33,2 | 35,2 | 115,1 | 11 |
+
+## D545 — Straßenwuchs nach Nutzung
+
+Die Kameraakte `tools/mess/strassenwuchs-blicke.json` folgt der Sulzbergstraße im Œntal (OSM 30052189) auf Augenhöhe für fünf Meter. `ortsblick.mjs` spielt für alle Zustände dieselben 70 Kamerabilder bei gleicher Tageszeit und 55° Sichtfeld ab. Die beiden Diagnoseparameter überschreiben ausschließlich den angegebenen Weg. Beispiel für den Vergleich auf einem laufenden Produktionsbuild:
+
+```sh
+node tools/mess/ortsblick.mjs 'tools/mess/strassenwuchs-blicke.json#fahrt' .cache/bilder/D545/genutzt-final 4173 'strassenprobe=genutzt'
+node tools/mess/ortsblick.mjs 'tools/mess/strassenwuchs-blicke.json#fahrt' .cache/bilder/D545/aufgegeben-final 4173 'strassenprobe=aufgegeben'
+```
+
+Der Straßenzustand ergibt sich im Spiel aus der Entfernung zu bewohnten Orten und Zufluchten sowie dem hinterlegten Verfall des Wegs, soweit eine Angabe vorliegt. Das beschreibt die fiktive Nutzung nach dem Kollaps. Das Œntal enthält OSM-IDs für alle 1.195 Wege. Die 478 Wege im älteren Fahlmooser Export besitzen Geometrie und Wegklasse. Dort greift die räumliche Regel. Bei der Gehölzverteilung unterscheidet der lokale Linienindex auch zwei unmittelbar benachbarte Wege ohne OSM-ID.
+
+Gräser nutzen die Bruchstellen im Asphalt. Sträucher und Jungbäume ziehen aus dem angrenzenden Bestand an geeignete Stellen am Bankett. Das vorhandene Instanzbudget der Grasringe und die Gehölzmodelle bleiben erhalten. Kern der Fahrbahn, vermessene Zugänge, Wasser und Querungen bleiben frei. Die Tests prüfen die Feldattribute der gezeichneten Straße, einen zusammenhängenden Grasrand und die freien Standorte für Gehölze.
+
+Im Standardlauf rücken im Œntal 7.494 Sträucher und 1.214 Jungbäume, in Fahlmoos 1.618 Sträucher und 206 Jungbäume auf neue Standorte. Die Zählung mit und ohne Umlagerung ergab 352.567 Prop-Instanzen im Œntal und 382.350 in Fahlmoos. Im Vergleich der Sulzbergstraße wechseln 72 Gehölze auf der Straße und drei Sträucher am angeschlossenen Weg ihren Standort. Bei Station 268 ±12 m stehen acht Sträucher und drei Nadeljungbäume zusätzlich am Bankett.
+
+Die Spielaufnahme unter `.cache/bilder/D545/Sulzbergstrasse.mp4` zeigt oben die weiter genutzte, unten die aufgegebene Straße. Die Mobilfassung ist `Sulzbergstrasse-mobil.webp`. `Vorher-Nachher.jpg` und `Vorher-Nachher.mp4` vergleichen den regulären Spielstand mit D544. Für die 70 Bilder der aufgegebenen Variante fand die Schwarzblockprobe keine kurz aufblitzenden schwarzen Rechtecke.
+
+| 12-s-Lauf ab Sulzbergstraße, M1, 1440 × 900, DPR 1 | Mittlere FPS | p95 (ms) | Maximum (ms) | Bilder über 50 ms |
+|---|---:|---:|---:|---:|
+| D544, bisheriger Spielstand | 54,2 | 33,3 | 117,9 | 6 |
+| D545, regulärer Spielstand | 55,4 | 18,7 | 182,9 | 5 |
+| D545, regulärer Spielstand wiederholt | 56,1 | 18,6 | 150,0 | 3 |
+| D545, Weg als genutzt gesetzt | 54,1 | 32,8 | 284,4 | 4 |
+| D545, Weg als aufgegeben gesetzt | 55,9 | 31,8 | 134,2 | 3 |
+
+Die Echtzeitläufe verwenden denselben Start (-353,74 m, -923,78 m, Blickrichtung 144°), Tasteneingabe, Tageszeit und Auflösung. Der aufgezeichnete Bildvergleich verwendet eine eigene feste Kamerabahn. Die Mittelwerte liegen über 50 FPS, einzelne Bilder überschreiten 20 ms deutlich. Rohmessungen unter `.cache/mess/d545-sulzberg-{vorher,spiel,wiederholung,genutzt,aufgegeben}/bericht.json`.
+
+Der bestehende 152-m-Hoflauf bei 960 × 540 erreichte 59,3 und 59,0 FPS (p95 18,3 und 18,4 ms). Die längsten Frames dauerten 34,7 und 64,7 ms. Im zweiten Lauf lag ein Frame über 50 ms, im ersten keiner. Die Bildzeitwertung beider Läufe ist grün.
+
+Die zweite Spielkamera bei (1257,39 m, 191,14 m) zeigt die bestehende Fahrbahn in Fahlmoos. Der Vergleich `.cache/bilder/D545/Fahlmoos-Bankett.jpg` verwendet dieselbe Blickrichtung, Uhrzeit und zwei Sekunden Vorlauf nach Ladebereitschaft. Im Hof-Blitztest blieben 665 Bilder über 48,8 m ohne Ausschlag, die HDR-Probe lieferte 342 gültige Bilder.
+
+## D546 — Quellenbreite, Frostbruch und Materialvorlauf
+
+Die Sulzbergstraße (OSM 30052189) ist mit 3 m Breite kartiert. Der Klassenwert von 5 m bestimmte zuvor die Spielgeometrie. Straße, Bewuchs, Straßenmobiliar und Terrainexport lesen jetzt die Quellenbreite. Ortsvermessene Profile bleiben vorrangig. Bei 164 Wegen im Œntal liegt ein Breitenwert vor, bei 149 ist er kleiner und bei zwölf größer als der Klassenwert. Fahlmoos verwendet mangels Quellbreiten weiter die Wegklasse. Die Zufallsfolge für den vorhandenen Waldbestand läuft von der ursprünglichen Wegsperre aus. Dadurch verändert ein schmalerer Weg die umliegende Vegetation nur lokal.
+
+Aufgegebener Asphalt zeigt einen unregelmäßigen Wechsel aus Deckschichtresten, Schotter und dunklem Boden. Das Material nutzt die vorhandenen Farb- und Normalenkarten. Der erste Bildversuch erzeugte am Rand ein durchgehendes helles Band. Die endgültige Fassung begrenzt diese Aufhellung auf örtliche Kiesnester.
+
+Der Profilvergleich verwendet einen zwölfsekündigen Lauf ab (-353,74 m, -923,78 m, 144°) im regulären Spiel. Holztexturen aus dem Startumkreis werden während des Ladens portionsweise vorbereitet. Das Klippenmaterial wird im Spielpass mit einer leeren Instanzliste vorbereitet, damit auch sein Beleuchtungsprogramm vor dem ersten Sichtkontakt zur Verfügung steht.
+
+Bei der Fahrt überlappen sich die Suchkreise für Laubstreu und Bodenpflanzen. Das reguläre Spiel verwendet jetzt den begrenzten Zellenspeicher aus den Ortsrouten. Neue Zellen werden berechnet, zurückgelassene fallen aus dem Speicher. Beide Matrixvergleiche (`tests/streukarten.test.ts`, `tests/bodenpflanzen.test.ts`) prüfen bei bewegtem Mittelpunkt identische Instanzen und Reihenfolgen.
+
+Im CPU-/WebGL-Profil des alten Stands dauerten sechzehn zuordenbare Texturübertragungen für Wurzeln, Stümpfe und Fels zusammen 186,0 ms. Am Felsen fielen 61,7 ms auf eine Abfrage des Shaderprogramms. In der Kontrollfahrt mit vorbereitetem Material erreichte keine dieser Operationen die Erfassungsschwelle von 2 ms. Einzelne lange Browserintervalle blieben. Die getrennten Echtzeitmessungen unten laufen ohne Profiler und Videoaufnahme. Profildaten unter `.cache/mess/d546-prof/bericht.json` und `.cache/mess/d546-prof-nachher/bericht.json`.
+
+Die feste Kamerafahrt im Spiel steht unter `.cache/bilder/D546/Sulzbergstrasse-Waldboden.mp4`, die Mobilfassung unter `.cache/bilder/D546/Sulzbergstrasse-Waldboden-mobil.webp`. Die Schwarzblockprobe fand in 70 Bildern keinen Ausschlag. Die zweite Kamera in Fahlmoos zeigt einen Weg ohne eingetragene Breite (`.cache/bilder/D546/Fahlmoos-Bankett.jpg`).
+
+| Sulzbergstraße, M1, 1440 × 900, DPR 1 | Mittlere FPS | p95 (ms) | Maximum (ms) | Bilder über 50 ms | Ladezeit (s) |
+|---|---:|---:|---:|---:|---:|
+| D545, Lauf 1 | 54,1 | 33,3 | 149,5 | 3 | 6,6 |
+| D545, Lauf 2 | 56,5 | 18,6 | 117,2 | 3 | 6,4 |
+| D546 mit Materialvorlauf, Lauf 1 | 57,7 | 18,6 | 49,5 | 0 | 7,0 |
+| D546 mit Materialvorlauf, Lauf 2 | 56,0 | 31,8 | 85,1 | 3 | 7,5 |
+| D546 mit Materialvorlauf und Zellenspeicher, Lauf 1 | 55,6 | 32,7 | 84,1 | 1 | 7,8 |
+| D546 mit Materialvorlauf und Zellenspeicher, Lauf 2 | 55,7 | 32,4 | 48,5 | 0 | 7,1 |
+
+Je zwölf Sekunden ab derselben Position mit identischer Eingabe. Rohdaten unter `.cache/mess/d546-{basis,final,waldboden}-{1,2}/bericht.json`.
+
+Die separate 152-m-Route Hof–Weststraße (960 × 540) fuhr alle zwölf Wegpunkte ab. In der automatischen Wiederholung erreichten beide Fahrten 55,4 und 56,2 FPS. p95 lag bei 18,6 und 31,6 ms. Mit neun bzw. acht Bildern über 50 ms und Spitzen von 814,8 und 150,0 ms blieb das Bildzeittor rot. Der größte Hänger lag bei (1394 m, 409 m). An derselben Stelle zeigte das getrennte Profil überwiegend Wartezeit des Browser-Hauptthreads. Eine eindeutige Ursache für die 814,8 ms ist offen. Die Detail- und TAA-Prüfung bestand. Die übrigen Gates für Typen, Inhalte, Qualität, Geometrie, Maßstab, Index und Ledger bestanden ebenfalls.
+
+Im anschließenden direkten Kontrollpaar aus den beiden Produktionsbauten lief D545 mit 58,9 FPS (p95 18,5 ms, Maximum 35,2 ms) und D546 mit 58,2 FPS (p95 18,6 ms, Maximum 49,9 ms). Beide hatten null Frames über 50 ms. Das belegt die Streuung der Hofmessung. Der automatische Doppeltest bleibt maßgeblich. Ergebnisse unter `.cache/mess/hoftest-1796308765023/ergebnis.json` und `.cache/mess/d546-hofkontrolle-{alt,neu}/bericht.json`.
+
+## D547 — Waldwechsel und verwitterte Fahrbahn
+
+In D546 fehlen in den Bildern 15 bis 19 des 70-Bilder-Gangs an der Sulzbergstraße mehrere Stämme, ihre Kronen und Schatten. Das macht einen ganzen Hang für 200 ms heller. Ein erneuter Lauf mit protokollierten Zeichenaufrufen zeigt am selben Punkt den Umbau der Nah- und Mittelgruppen. Zuvor hatte jede Baumgruppe ihren eigenen leeren Ladezustand. Beim Wechsel konnte React bisherige Instanzen bereits entfernen, während andere Gruppen noch ausstanden.
+
+Der Baumwechsel verwendet jetzt einen gemeinsamen React-Suspense-Bereich und einen verzögert übernommenen Bestand aus Nahgruppe, Fernbündel und Übergangsband. Die bisherigen Bäume bleiben während des Wechsels sichtbar. Der Test `tools/mess/waldflimmerprobe.py` richtet aufeinanderfolgende Bilder über den optischen Fluss aus und misst vorzeichenbehaftete Helligkeitssprünge in einem 6 × 5-Raster. Der frühere Test auf schwarze Rechtecke prüft eine andere Fehlerart.
+
+Die Materialregeln für aufgegebene Asphaltstraßen gewichten ehemaligen Radlauf, Fahrbahnrand und Wasserzulauf. Zusammenhängende Asphaltreste wechseln sich mit offenem Schotter und dunkleren feuchten Senken ab. Die Materialnormalen bilden Senken mit bis zu 5,3 cm Tiefe nach. Für Tritte und Kollisionen gilt weiterhin das Wegprofil. Der Kartendatensatz liefert die Lage und Breite, das Schadensmuster ist prozedural. Zwischenfassungen mit weich braunen Flecken und umlaufend dunklen Bruchrändern wurden verworfen.
+
+Kamera, Zeit, Brennweite, zwei Endpositionen und 70 Aufnahmeschritte sind durch `tools/mess/strassenwuchs-blicke.json#fahrt` festgelegt. Die Abnahme verwendet die Spielkamera auf dieser Bahn ohne Video-Nachbearbeitung. Die Echtzeitfahrt startet separat bei (−353,74 m, −923,78 m, 144°) in 1440 × 900 auf dem M1. Die Video-Bildrate von 25 Bildern/s ist die Aufnahmerate.
+
+Die Aufnahme D546 zeigt zwei große Sprünge bei 0,60 und 0,80 s. Im stärksten Rasterfeld betrugen sie +18,37 und −19,71 auf einer Skala von 0 bis 255. Zwei unabhängig geladene Aufnahmen D547 haben null erkannte Sprünge, mit maximal 0,99 bzw. 0,78 auf derselben Skala. Standbilder und Videos unter `.cache/bilder/D547/`: `Waldwechsel.jpg` zeigt Bild 16 im direkten Vergleich, `Fahrbahndetail.jpg` denselben Ausschnitt im Vordergrund bei Bild 35. `Sulzbergstrasse-mobil.mp4` zeigt nur D547, `Sulzbergstrasse-Vergleich.mp4` beide Stände. Rohclips und Einzelprüfungen liegen in `freigabe/` und `freigabe-wiederholung/`.
+
+| Sulzbergstraße, 12 s je Produktionsbau | Mittlere FPS | p95 (ms) | Maximum (ms) | Frames über 50 ms |
+|---|---:|---:|---:|---:|
+| D546, Lauf 1 | 58,8 | 18,4 | 49,3 | 0 |
+| D546, Lauf 2 | 57,2 | 18,7 | 34,8 | 0 |
+| D547, Lauf 1 | 50,3 | 33,9 | 66,7 | 4 |
+| D547, Lauf 2 | 52,7 | 33,4 | 99,9 | 4 |
+
+Messdaten unter `.cache/mess/d547-{alt,welt}-{1,2}/bericht.json`.
+
+Die zeitlich getrennte Serie oben zeigt auf derselben Maschine deutliche Schwankungen. In der anschließenden Kontrollserie wechselten die Bauten in der Reihenfolge D546, D547, D547, D546. D546 erreichte 59,1 und 58,3 FPS (p95 18,2 und 18,5 ms, Spitzen 34,6 und 50,7 ms). D547 erreichte 57,5 und 58,1 FPS (p95 18,6 und 18,5 ms, Spitzen 35,3 und 34,8 ms). Über 50 ms lag ein Bild in D546 und keines in D547. Dauerhafte 50 FPS sind auch mit diesen Werten nicht belegt. Rohdaten in `.cache/mess/d547-paar{1,2}-{alt,neu}/bericht.json`.
+
+Die unabhängige 152-m-Route Hof–Weststraße bestand den automatischen Doppeltest mit 59,4 und 59,3 FPS, jeweils 18,3 ms p95. Die Maxima waren 68,6 und 35,2 ms, zusammen ein Bild über 50 ms. Die Hofblitzprobe umfasste 668 Bilder auf 48,8 m ohne Ausschlag (`.cache/mess/hoftest-1796311305761/`).
+
+
+## D548 — Hangschutt am offenen Bankett
+
+Auf der Sulzbergstraße ging der freigelegte graue Unterbau unmittelbar in die Wiese über. Das Wegmaterial legt jetzt an den Rändern aufgegebener Straßen Feinboden mit einzelnen gröberen Körnern ab. Vom höher liegenden Rand reichen die Ablagerungen weiter in den Belag hinein. Die Ausdehnung folgt den vorhandenen, ortsfesten Schadensfeldern. Als Näherung für den Eintrag dient das Quergefälle des gezeichneten Weges. Die Regel simuliert keine einzelnen Niederschlagsereignisse.
+
+Das Material verwendet den vorhandenen Schotterscan und ein nach Pixelgröße gefiltertes Kieselrelief. Zusätzliche Wegnetze, Texturen oder Zeichenaufrufe sind dafür nicht erforderlich. Die Höhenwirkung der Körner ist optisch. Die vermessenen Milbinger Querschnitte mit Bord und Rinne haben einen eigenen Wasserabfluss und erhalten diese offene Ablagerung nicht.
+
+Vergleich zur Freigabe D547 mit der festen Fahrt aus `tools/mess/strassenwuchs-blicke.json#fahrt` (70 Bilder, Tageszeit 0,26, Sichtfeld 55°). Die Bildzeitmessung läuft davon getrennt ab dem in derselben Akte angegebenen Start bei 1440 × 900.
+
+Im Bild 35 ist am rechten Rand die Ablagerung zwischen gebrochenem Asphalt und den ersten Grasbüscheln zu sehen. Direktvergleich und Ausschnitt stehen unter `.cache/bilder/D548/Sulzbergstrasse.mp4` und `.cache/bilder/D548/Sulzbergstrasse-Detail.jpg`. Die Schwarzblockprobe und die aufeinander ausgerichteten Helligkeitsfelder melden für beide Stände jeweils null Ereignisse in 70 Bildern. Der größte Helligkeitssprung eines Rasterfelds lag bei 0,99 im Vorher und 1,04 im Nachher (Skala 0–255). Die Rohdaten der neuen Fahrt liegen in `.cache/bilder/D548/nachher/`.
+
+| Sulzbergstraße, M1, je 12 Sekunden in Messreihenfolge | Ø FPS | p95 (ms) | Maximum (ms) | Frames über 50 ms |
+|---|---:|---:|---:|---:|
+| D547 vorher | 53,2 | 33,4 | 116,6 | 5 |
+| D548 nachher | 53,0 | 33,4 | 65,8 | 4 |
+| D548 Wiederholung | 56,1 | 32,5 | 48,6 | 0 |
+| D547 Gegenlauf | 53,5 | 33,3 | 50,9 | 1 |
+
+Rohdaten in `.cache/mess/d548-bankett-{a2,b1,b2,a3}/bericht.json`. Beide neuen Läufe erreichen im Mittel 50 FPS. Das 20-ms-Budget für durchgehend 50 FPS wird überschritten.
+
+Die zweite feste Spielkamera zeigt den weichen, bereits erdigen Straßenrand in Fahlmoos. Im beschrifteten Paar `.cache/bilder/D548/Fahlmoos-Bankett.jpg` ist die Änderung aus Spielhöhe kaum zu sehen. Für Fahlmoos ist dies eine Sichtprobe im Stand.
+
+Der separate 152-m-Hoftest (960 × 540) überschritt die bestehenden Bildzeitgrenzen. Die Läufe ergaben 59,3 und 58,4 FPS, 18,3 und 18,4 ms p95, Spitzen von 67,1 und 102,0 ms und zusammen sechs Frames über 50 ms. Das Milbinger Ortsprofil aktiviert den neuen Bankettshader auf dieser Route nicht. Im getrennten Diagnoselauf bei (1392,8 m, 411,0 m) fielen Texturübertragungen mit bis zu 175 ms beim Zeichnen einer Fichte in mittlerer Detailstufe auf. Etwa zwei Meter weiter dauerte eine Abfrage des zugehörigen Shaderprogramms 90 ms. Die Profilzeiten gehören nicht zur FPS-Wertung. Messung: `.cache/mess/hoftest-1796323895238/ergebnis.json`, Profil: `.cache/mess/hoftest-1796323895238-profil/bericht.json`.
+
+Die direkt anschließenden Gegenläufe auf derselben Hofroute erreichten vorher 59,2 und 59,3 FPS (p95 18,4/18,3 ms, Spitzen 66,5/83,6 ms) und nachher 58,9 FPS (p95 18,5 ms, Spitze 81,5 ms). In allen drei Läufen lag jeweils genau ein Bild über 50 ms, bei (1391 m, 412 m). Der einzelne Gegenlauf ersetzt den fehlgeschlagenen Doppeltest nicht. Rohdaten unter `.cache/mess/d548-hofkontrolle-{alt1,alt2,neu1}/bericht.json`.
+
+
+## D549 — Begehbare Asphaltbrüche
+
+In der Sulzbergstraße wirkte die Fahrspur trotz der verwitterten Farbe eben. Im aufgegebenen Asphalt fehlen jetzt örtlich Stücke der Deckschicht. Die Referenzstelle misst längs 1,12 m, quer 0,89 m und ist an der tiefsten vermessenen Stelle 6,2 cm tief. An einer Seite stehen kurze Bruchflächen frei. Gegenüber laufen gekippte Schollen in ein flacheres Schotterbett aus. Dieselben Dreiecke bestimmen die Tritthöhe. Der Standort und die Form werden aus der Straße abgeleitet. Vermessene Sonderprofile und explizite Fremdbeläge behalten ihren eigenen Aufbau.
+
+Für Details unterhalb dieser Größenordnung verwendet die Decke vier registrierte Kanäle aus dem Zweimeter-Scan *Worn Asphalt* von Amal Kumar (Poly Haven, CC0). So liegen Poren, helle Splittkörner, Rauheitswechsel und feines optisches Relief am selben Ort. Der Materialzuwachs beträgt rund 1,8 MiB. Das bestehende Materialbudget bleibt überschritten. In drei Referenzkacheln wächst das Straßenband auf der höchsten Detailstufe von 670 auf 1.958 Dreiecke. Die Brüche werden mit dem vorhandenen Straßenband gezeichnet.
+
+Der Geometrietest prüft Sohlenhöhe, geschlossene Fahrfläche, Fremdbeläge und Kachelgrenzen bei zwei Detailstufen. Das Verfahren lässt Ausbrüche aus, deren Rand über die verfügbare Geländekachel hinausreichen würde.
+
+Die erste Vergleichsfahrt mit der endgültigen Bruchform auf der Sulzbergstraße verwendet dieselbe Spielkamera, Ladezeit und Tageszeit wie D548 (70 Bilder, 1120 × 630, 55°). Die beschrifteten Bilder und der H.264-Film stehen unter `.cache/bilder/D549/final/Fahrbahn-Detail.jpg`, `.cache/bilder/D549/final/Spielperspektive.jpg` und `.cache/bilder/D549/final/Sulzbergstrasse.mp4`. Beim Vorbeigehen bleibt die gebrochene Flanke sichtbar. Der lokale Helligkeitskontrast im identischen Fahrbahnausschnitt aus Bild 35 steigt von 3,93 auf 5,27 Graustufen (Abstand vom lokalen 11 × 11-Mittel). Die mittlere Helligkeit ändert sich von 53,7 auf 52,6. Beide Fahrten zeigen null Schwarzblockereignisse und null abrupte Flächensprünge. Der größte gemessene Sprung in einem bewegungskorrigierten Feld beträgt 1,04 bzw. 1,05 auf der Skala 0–255.
+
+| Erste Serie, M1, 1440 × 900, je 12 Sekunden | Ø FPS | p95 (ms) | Maximum (ms) | Frames über 50 ms |
+|---|---:|---:|---:|---:|
+| D548 vorher | 55,7 | 32,7 | 35,3 | 0 |
+| D549 | 48,9 | 34,1 | 66,0 | 4 |
+| D549 Wiederholung | 47,5 | 34,8 | 100,7 | 6 |
+| D548 Gegenlauf | 51,3 | 33,5 | 68,3 | 4 |
+
+Messdaten unter `.cache/mess/d549-asphalt-{alt2,final1,final2,alt3}/bericht.json`. Während der ersten Serie liefen weitere CPU-intensive Prozesse auf dem Referenzgerät. Beide D549-Durchläufe unterschritten im Mittel 50 FPS. Mit dieser Serie lässt sich der Anteil des Asphaltmaterials am Unterschied nicht zuverlässig isolieren.
+
+Die Trittflächen wurden getrennt von der GPU vermessen. Auf 2.496 Positionen entlang des Straßenlaufs stieg die Rechenzeit je Sohlenabfrage im Median von 0,25 auf 0,72 µs, unmittelbar an der Bruchstelle auf 4.096 Positionen von 0,17 auf 1,30 µs (sieben Wiederholungen nach zwei Aufwärmdurchläufen). Zum Vergleich lieferte ein feineres Suchraster an allen 6.592 Punkten dieselben Höhen. Der Mehrpreis des bestehenden Rasters gegenüber D548 entspräche bei angenommenen 100 Sohlenabfragen pro Bild rund 0,05 bis 0,11 ms. Die tatsächliche Zahl der Abfragen pro Bild wurde hier nicht gemessen.
+
+Für die Schlussfassung verwendet der Shader bei identischer Kornkoordinate in der Ferne die bereits gelesene Probe. Der eingesparte zweite Lesezugriff verändert weder den Maßstab noch die Schollen. Im getrennten 152-m-Hoftest bei 960 × 540 bestand diese Fassung beide Läufe mit 58,8 und 59,3 FPS. p95 lag bei 18,5 und 18,4 ms, die Maxima bei 83,3 und 67,4 ms. In jedem Lauf überschritt ein Bild 50 ms. Die separate Hofblitzprobe ergab null Ausschläge in 656 Bildern. Die Hofroute prüft ein eigenes Ortsprofil. Bericht unter `.cache/mess/hoftest-1796361577165/ergebnis.json`.
+
+Die Vergleichsfahrt zur Schlussfassung liegt in `.cache/bilder/D549/freigabe/Sulzbergstrasse.mp4`. Der Vergleich aus Spielhöhe und der Ausschnitt für kleine Displays liegen daneben als `Spielperspektive.jpg` und `Fahrbahn-Detail.jpg`. In 70 Bildern blieben beide Flimmerprüfungen ohne Ausschlag, der größte Feldsprung lag bei 0,92/255. Der lokale Kontrast im gleichen Fahrbahnausschnitt betrug 5,27/255, sein p95 14,10/255 (D548: 3,93 bzw. 11,22).
+
+| Schlussserie, M1, 1440 × 900, je 12 Sekunden | Ø FPS | p95 (ms) | Maximum (ms) | Frames über 50 ms |
+|---|---:|---:|---:|---:|
+| D548 vorher | 42,5 | 50,0 | 201,9 | 22 |
+| D549 | 56,4 | 31,7 | 68,6 | 1 |
+| D549 Wiederholung | 54,8 | 33,1 | 66,9 | 1 |
+| D548 Gegenlauf | 56,7 | 31,9 | 35,2 | 0 |
+
+Rohdaten unter `.cache/mess/d549-korn-{alt1,neu1,neu2,alt2}/bericht.json`. Beide neuen Läufe liegen im Mittel über 50 FPS. Die langen Einzelbilder bleiben sichtbar. Die alten Kontrollläufe weichen so weit voneinander ab, dass sich aus dieser Serie kein belastbarer FPS-Gewinn ableiten lässt.
+
+
+## D550 — Diensthütte Hochrunst und Moorgräben
+
+Am Ende des kartierten Graswegs in Fahlmoos stand ein generisches zweigeschossiges Haus. Die Diensthütte belegt jetzt ihren 5,30 × 3,75 m großen Grundriss. OpenStreetMap nennt die Inschrift mit Baujahr 1910 und Renovierung 2005. Ein passender amtlicher LoD2-Dachkörper lag für diese Hütte nicht vor. Die Höhe, das Schindeldach mit offenen Stellen, die beschädigte Schalung und der Türanschlag sind Spielgestaltung. [Kartiertes Gebäude](https://www.openstreetmap.org/way/560536986).
+
+Hinterauers bestehender Auftrag „Die Karte hinter Glas“ führt zur Innenseite des aufgeschlagenen Türflügels. Der Fundort für Karte und Peilung liegt an dieser Stelle. Die Lesedistanz beträgt 1,75 m. Andere Fundstücke behalten ihre bisherige Darstellung und Reichweite. Standort, Kameras und Messfahrt stehen in `tools/ort/hochrunst.json`. Der reguläre Zugang funktioniert mitten in der Region und über `?ziel=hochrunst`. Die Kamerafahrten verwenden einen isolierten Spielstand mit bereits gelesener Karte. Die separate Fundprüfung beginnt mit einem leeren Spielstand.
+
+Am geprüften Graben südlich der Hütte folgen unterbrochene Seggenhorste dem kartierten Ufer. Die Regel verwendet in Fahlmoos die vorhandenen Grabenlinien mit den OSM-Typen `ditch` und `drain` und hält Wegequerungen frei. Der Kartenbestand enthält 122 und 10 solcher Linien. Der Graben liegt rund 87 m von der Hütte entfernt. Die Landschaftsgestaltung orientiert sich an der Nutzungsgeschichte der regionalen Moore. [Gemeinde Raubling](https://www.raubling.de/freizeit-tourismus/erlebnis-moor/).
+
+Der Terrainexport unterstützt jetzt `--region=fahlmoos`. Für die Studie lieferte `tools/terrainexport.ts 89.60 -1081.50 300 2 .cache/bilder/D550/hochrunst-terrain --region=fahlmoos --boeschung` im 300-m-Ausschnitt einen Gebäudeumriss und 13 Wege. Das regionale Grundgelände am Modellursprung liegt bei 11,056 Spielmetern.
+
+Die Grundrisskollision der aktiven Hütte besteht aus Wänden und angeschlagenem Türblatt. Der Dielenboden liegt am Prüfort bei 11,223 m, die Schwelle bei 11,233 m. Die Regionsprüfung schickt die Figur durch dieselbe lichte Türöffnung in beide Richtungen, prüft Wand und Türblatt von beiden Seiten und vergleicht sichtbare und begehbare Bodenhöhe. Die trockene Bodenfläche und die kurze Lesedistanz gehören nur zum eingebauten Hausmodell.
+
+Die Moorufer wachsen in beiden Bestandsformen aus einzelnen, in den Torf reichenden Blattspreiten. Der erste Entwurf mit geschlossenen Erdpolstern wirkte in Bewegung wie eine Reihe von Pflanztöpfen. In der übernommenen Fassung entfallen diese Körper. Die regionale Probe enthält 16.501 platzierte Horste. Das Fenster der Grabenkamera umfasst 104, das der Hüttenkamera fünf. Frustum und räumliche Zellen begrenzen die tatsächlich gezeichneten Instanzen. Die Darstellung benötigt höchstens zwei zusätzliche Zeichenaufrufe und keine neuen Bilddateien im Spiel. Das dunkle humose Wasser bleibt aus flacher Spielperspektive sehr glatt.
+
+Der A/B-Film, beide beschrifteten Bildpaare und zwei Nahblicke stehen unter `.cache/bilder/D550/freigabe/` (`Hochrunst.mp4`, `haus-vergleich.jpg`, `graben-vergleich.jpg`, `lesestand/karte.jpg`, `lesestand/innen.jpg`). Die Perspektiven sind gleich, Vorher-Build D549. In 90 Hütten- und 70 Grabenbildern der Endfassung fanden die Prüfungen weder Schwarzblöcke noch abrupte Flächensprünge. Der größte gemessene Feldsprung lag bei 1,33 bzw. 5,32 auf der Skala 0–255.
+
+| M1, Spielausgabe 1440 × 900 | Ø FPS | p95 (ms) | Maximum (ms) | Frames über 50 ms |
+|---|---:|---:|---:|---:|
+| Hütte vorher | 59,4 | 18,3 | 34,3 | 0 |
+| Hütte nachher | 60,0 | 18,2 | 18,7 | 0 |
+| Hütte Wiederholung | 59,9 | 18,3 | 32,9 | 0 |
+| Hütte Gegenlauf | 60,0 | 18,3 | 18,6 | 0 |
+| Grabenufer vorher | 59,8 | 18,3 | 33,4 | 0 |
+| Grabenufer nachher | 59,8 | 18,3 | 33,4 | 0 |
+
+Die Hüttenzufahrt umfasst 32,90 m in allen vier Läufen, der Ufergang zwölf Sekunden je Stand. Der zweite neue Hüttendurchlauf und beide Uferläufe überschritten 20 ms bei einzelnen Bildern. Rohdaten unter `.cache/mess/d550-hochrunst-alt1/`, `.cache/mess/d550-freigabe-{neu1,neu2,alt2}/` und `.cache/mess/d550-moorgraben-{alt1,neu1}/`.
+
+Der Tastaturtest `node tools/mess/lesegang.mjs hochrunst 4618 .cache/bilder/D550/freigabe/lesegang` verwendete einen eigenen leeren Browserkontext. Die Karte öffnete sich erst am Türflügel bei (87,86; −1084,49). Die Figur erreichte den Innenboden bei (89,06; −1082,75) und ging zurück auf den Grasweg. Nach dem Neuladen am Fundort blieb die Karte im Spielstand und das Lesefenster geschlossen. Für eine Wiederholung einen neuen Ausgabeordner wählen.
+
+Der unabhängige 152-m-Hoftest in Œntal erreichte auf dem M1 58,6 und 59,0 FPS bei jeweils 18,5 ms p95. Beide Fahrten hatten am selben Hofpunkt (1391,4; 412,0) ein langsames Bild, einmal 66,2 ms und einmal 68,5 ms. Bericht unter `.cache/mess/hoftest-1796370794561/ergebnis.json`.
+
+Die Blender-Studie aus `tools/hochrunstbild.py` verwendet die Giebelkamera und den exportierten regionalen Grundriss. Sie zeigt die Proportionen der Hütte, ihre Türöffnung und den Aushang. Bodenbedeckung und Baumkulisse weichen sichtbar vom Spiel ab. Die künstlerische Freigabe steht aus. [Blender-Studie Hochrunst](bilder/zielbild/d550-hochrunst.jpg).
+
+## D551 — Wiesen und Bodenübergänge in Fahlmoos
+
+Qualitätsreferenz ist die Sulzbergstraße aus D549. Verglichen wurden dieselben Gras- und Moorwege in D550 und D551. Die Sulzbergstraße steht als getrennte Ortsreferenz daneben. Im alten Build lud `?ziel=hochrunst` ein anderes Landschaftsprofil als `?region=fahlmoos`. Die Ortsakten für Hochrunst und den Filzenrand aktivieren beim direkten Einstieg jetzt denselben Weltstandard wie die freie Region. Ein ausdrücklich gesetztes `weltlook=0` erlaubt die Gegenprobe.
+
+Die beiden 3,50 m breiten Wirtschaftswegstücke vor der Hütte haben je zwei unterbrochene Radläufe mit 1,46 m Abstand zwischen den Spurmitten. Zwischen ihnen ist der örtliche Waldboden sichtbar. In der Mitte beträgt die Deckung des Wegmaterials höchstens 5,5 %. Der Übergang an freien Wegenden folgt dem Verlauf des Wegs. Das Profil benötigt dieselben Wegdreiecke. Aufstieg und Trittfläche folgen weiterhin dem bestehenden Gelände. Die geschätzten 2,4 cm Spurtiefe wirken über das Material.
+
+Im Raster rund um den Hüttenzugang liegen alle 1.089 Bodenproben im Waldbiom. Die an der Straßenböschung wirksame Hangregel griff auf diesem flachen Abschnitt kaum. Das Gras wächst nun auch im flachen Saum. In der 33 × 33 m großen Stichprobe stieg die mittlere Grasbelegung der freien Waldflächen von 0,23 auf 0,41, auf den 605 freien Moorproben am Graben von 0,46 auf 0,74. Diese Werte sind Belegungsparameter des Generators. Die drei überdachten Moorschuppen sperren Gras an ihrem Grundriss. Wegkern und offenes Wasser werden ebenfalls freigehalten.
+
+An der scharfen dunklen Kante im alten Zugangsbild trafen zwei Bildschirmproben vier bzw. fünf überlappende Laubstreukarten. Das gezielte Ausblenden nur dieser Instanzgruppe ließ die Kante verschwinden. D551 dünnt die Streu ortsfest entlang der kartierten Wegkante aus. Die Streu im geschlossenen Wald behält ihre Verteilung. In der ersten Studienfassung zeigte die Uferfärbung zwei dunkle Treppen. Bei gleicher Kameraposition blieben diese nach Abschalten des neuen Normalenreliefs sichtbar. Erst der von der Bodenschicht unabhängige Feuchtefarbton löste sie auf.
+
+Für die Nahfahrt `node tools/mess/ortsblick.mjs tools/ort/hochrunst.json#wiesenpfad <neuer-ordner> <port>` ausführen. Für den direkten Ortseinstieg am Ende `ziel=hochrunst` ergänzen. `#grabenfahrt` setzt die Grabenkamera, `#feuchtwiese` die niedrige Querfahrt über die offene Wiese. `python3 tools/mess/mooruferprobe.py <graben-ordner>` prüft in Bild 35 zwei der im Zwischenstand sichtbaren Uferkanten. Die Prüfung erwartet 1120 × 630 Pixel und die unveränderte Kamerafahrt. Alle Bildpaare und Filme der übernommenen Fassung liegen unter `.cache/bilder/D551/freigabe/`.
+
+| M1, 1440 × 900, gleiche Strecke je Paar | Ø FPS vorher → nachher | p95 vorher → nachher | Maximum vorher → nachher | Bilder über 50 ms vorher → nachher |
+|---|---:|---:|---:|---:|
+| 32,90 m zur Diensthütte, Ortslink | 58,8 → 59,6 | 18,3 → 18,4 ms | 101,3 → 35,2 ms | 2 → 0 |
+| Ortslink, Wiederholung | 58,9 → 59,9 | 18,5 → 18,3 ms | 82,2 → 33,2 ms | 1 → 0 |
+| Dieselben 32,90 m, Regionseinstieg | 60,0 → 59,5 | 18,1 → 18,4 ms | 18,7 → 33,2 ms | 0 → 0 |
+| 12 s am Grabenufer, Regionseinstieg | 59,9 → 59,7 | 18,3 → 18,4 ms | 33,3 → 33,9 ms | 0 → 0 |
+
+Die Uferprüfung maß in D550 6,0 und 12,75 Graustufen, im verworfenen Zwischenstand 22,25 und 27,75 und in der Endfassung 6,5 und 5,25 (Grenze 18). Die Zeitberichte stehen unter `.cache/mess/d551-{ortslink-alt1,ortslink-alt2,huettenweg-alt1,moorufer-alt1}` und `.cache/mess/d551-v2-{ortslink-neu1,ortslink-neu2,huettenweg-neu1,moorufer-neu1}`.
+
+In den fünf kontrollierten Fahrten fanden die Bildprüfungen in 330 neuen Bildern keine schwarzen Blöcke und keine großflächigen Helligkeitssprünge. Der größte gemessene Sprung betrug 4,93 von 255 Graustufen. Die Prüfung umfasst die Ortslinkfahrt, dieselbe Bodenansicht im normalen Regionseinstieg, Hüttenzugang, Grabenufer sowie die offene Feuchtwiese. Auf der Wiese wiederholen sich im Vordergrund noch einzelne fächerförmige Horste. Das Grabenwasser bleibt aus flachem Blickwinkel glatt.
+
+Auf der 152-m-Kontrollstrecke in Œntal lagen beide Durchläufe bei 59,4 und 59,1 FPS mit 18,3 bzw. 18,4 ms p95. Die Maxima waren 50,0 und 85,2 ms. Der langsamste Frame der Wiederholung lag erneut an der bekannten Hofwende (1391,37; 412,08). [Prüfverfahren der Hofroute](#automatischer-hof-test-am-m1-d486), lokaler Bericht `.cache/mess/hoftest-1796376248022/ergebnis.json`.
+
+## D552 — Natur und Tageslicht in Œntal
+
+Die Feldwegregel erreicht 629 OSM-Wege in der Region, darunter 31,36 km Kies und 63,57 km Erd- und Graswege. Die beiden bestehenden Radspuren lassen je nach Belag, Pflege und Lage Material des örtlichen Bodens durch. Eigene Straßenquerschnitte, Asphalt, Beton, Pflaster und Spurplatten behalten ihre Deckschicht. Die Geometrie und die begehbare Oberfläche bleiben bei diesem Materialwechsel gleich.
+
+Am flachen Waldweg bei (−1578, 502) steigt die mittlere Grasbelegung der 230 Randtexel von 0,23 auf 0,69, die mittlere Halmbasishöhe von 0,29 auf 0,47 m. Im geschlossenen Wald bleibt die Verteilung gleich. Auf 1.060 Landtexeln der trockenen Talwiese sinkt die mittlere Höhe von 0,53 auf 0,44 m. Die innere Fahrspur des geprüften Erdwegs und alle 138 wasserbedeckten Texel am Weiher sind frei von Gras. Bei einem verwilderten, 3,50 m breiten Wirtschaftsweg beginnt der niedrige Rain außerhalb des äußeren Radlaufs. Er läuft über 2,35 m in den Bestand aus. Im 24 m langen Messprofil erreicht der Bewuchs auf den Radmittellinien bei ±0,73 m eine Basishöhe von 0 cm. Bei ±1,30 m sind es 2,8 cm, bei ±1,50 m 13,3 cm und bei ±1,80 m 30,5 cm, jeweils vor der deterministischen Höhenvariation einzelner Horste. Der Sicherheitsabstand für Gehölze und gepflegte Straßen bleibt bestehen. Die gekrümmten Halmflächen erhalten eine seitliche Lichtreaktion, die mit der Entfernung ausläuft.
+
+Das regionale Streulicht berücksichtigt die Himmelsfarbe bei gleicher linearer Leuchtdichte. Die Bodenreflexion berücksichtigt Sonnenhöhe und direkten Einfall. Klarere Luft erhält mehr Sichtweite, dichter Morgennebel behält die bisherige Reichweite. Mondlicht und Kamerabelichtung bleiben auf den abgestimmten Werten. Die Lichtregel gilt für Œntal und Fahlmoos einschließlich der Ortsbeleuchtung. Für wiederholbare Gegenproben schaltet `naturkontrast=0` nur die neue Beleuchtung ab. `oentalnatur=0` schaltet die neuen Œntaler Bewuchs- und Wegregeln ab.
+
+Die sieben Bewegungsproben stehen in `tools/mess/naturkontrast-blicke.json`. Aufruf zum Beispiel mit `node tools/mess/ortsblick.mjs tools/mess/naturkontrast-blicke.json#feldweg .cache/bilder/D552/wiederholung/feldweg 4173`. Vergleich immer bei gleichem Zeitpunkt, gleicher Bildgröße und identischer Kamerabahn.
+
+`tools/mess/landschaftskontrast.py` liest Bild 18 in der Originalgröße 1120 × 630. Für den Kontrast der vorderen Bodenpartie wird die sRGB-Farbe linearisiert und der Abstand von P10 zu P90 der Leuchtdichte in Blenden berechnet. Schwarz-/Weißanteile beziehen sich auf das ganze Bild. Ein Kontrolllauf mit `naturkontrast=0` auf demselben Build trennt die Beleuchtung vom Einfluss der neuen Halme.
+
+Die ersten Echtzeitmessungen mit `vergleich.mjs` liefen in der Dämmerung bei 0,26. Das Werkzeug stellte diese Vorgabe damals vor die zusätzlich angegebene Uhrzeit, weshalb der Browser den ersten Wert las. Das Werkzeug übernimmt jetzt die angeforderte Uhrzeit und schreibt sie in den Bericht. Ohne Angabe bleibt die bisherige Dämmerung eingestellt.
+
+Im mittleren Bild steigt der Kontrastumfang des Vordergrunds am Feldweg von 1,61 auf 2,03 Blenden, auf der Talwiese von 1,44 auf 1,76, im Wald am Wehr von 2,86 auf 3,36 und am Weiherufer von 2,23 auf 2,70. Der Median der vorderen Talwiese liegt bei 90,31 bzw. 89,96 von 255. Unter dem Dachüberstand der Weststraße steigt das fünfte Perzentil des Gesamtbilds von 8,41 auf 9,35. Die Bewegungsprüfung findet in den sieben 36-Bilder-Fahrten pro Stand weder neue Schwarzblöcke noch großflächige Helligkeitssprünge. Diese Auswertung erfasst keine Garantie gegen subpixelgroßes Flimmern.
+
+Auf dem Apple M1 bei 1440 × 900 und DPR 1 kommt der Feldweg in der Dämmerung auf 59,25 und 58,91 FPS, vorher auf 59,02 und 59,01. p95 liegt bei 18,3/18,4 ms, vorher 18,5/18,4 ms. Die zweimal beobachtete Spitze nach rund 10,7 s beträgt jetzt jeweils 150 ms, vorher 151,9/164,8 ms. Zusammen bleiben drei Frames über 50 ms. Die Kontrollfahrt in Fahlmoos kommt von 59,73 auf 60,02 FPS und von 33,9 auf 18,7 ms Spitze. Die Fahrten für die Bildpaare laufen separat mit festem Zeitschritt.
+
+Lokale Medien unter `.cache/bilder/D552/freigabe/`: `Oental-Fahlmoos.mp4` zeigt alle sieben Bewegungsvergleiche. Einzelansichten stehen dort auch als beschriftete JPEGs.
+
+Zusätzlich haben beide Builds alle neun geografischen Felder des Œntaler 3 × 3-Rasters ohne Lade- oder Rendererfehler dargestellt. Die Übersicht unter `.cache/bilder/D552/freigabe/Oental-Kartenraster.jpg` enthält dieselben Perspektiven von Talboden, Bergwald, Ortsrand und Höhenlagen. Rechnerisch geprüft ist das vollständige Wegenetz, visuell geprüft sind diese Stichproben.
+
+Bei Tageslicht 0,39 auf demselben Feldweg und mit der gleichen M1-Auflösung misst der korrigierte Zeitlauf 59,17 → 59,34 FPS, p95 18,4 → 18,3 ms und eine Spitze von 131,4 → 116,7 ms. Je ein Bild liegt über 50 ms, wieder bei rund 10,7 s. Beide Fahrten liefen einzeln nach Abschluss der Rasteraufnahmen. Die Berichte liegen unter `.cache/mess/d552-vorher-tag-frei/bericht.json` und `.cache/mess/d552-v2-tag-frei/bericht.json`.
+
+Die getrennte Hof-/Weststraßenroute über 152 m (960 × 540, DPR 1) erreichte 59,97/59,95 FPS, p95 18,3/18,2 ms, Spitzen 31,9/35,2 ms. Beide Läufe absolvierten alle Wegpunkte, mit null Frames über 50 ms. M1-Bericht: `.cache/mess/hoftest-1796378390248/ergebnis.json`.
+
+## D553 — Materialvorlauf am Feldweg
+
+Bei D552 begann nach 10,57 s Sprint die erste sichtbare Atlasgruppe mit 48 Streuinstanzen. Das WebGL-Profil erfasste 71,4 ms für die Übertragung der Farbkarte und 52,9 ms für die Normalkarte (je 2048 px breit) sowie 10,9 ms für das aktivierte Streuprogramm. Ein zweiter, früherer Einsatz betraf das Straßennamensschild nach 8,30 s. Für Gestell und Schildfläche wartete der Hauptthread 24,1 bzw. 10,8 ms auf den Treiber. Das sind gemessene Wartezeiten an der WebGL-Schnittstelle. Profil: `.cache/mess/d553-feld-profil-d552/bericht.json`.
+
+Die Welt lädt die beiden Streukarten in getrennten Ladebildern. Ein Instanzmesh mit null Instanzen bindet das tatsächliche Material einmal im Hauptpass. Die Masten und Schildflächen nutzen ihre echten Materialtypen einschließlich der Normalen. Regionen ohne Schilder durchlaufen diese Vorbereitung ohne Materialarbeit. Schildatlanten im Startbereich werden beim Laden bereitgestellt, weitere beim Annähern an den Sichtkreis. Die Geometrie, Instanzpositionen, Texturauflösung und Sichtweite der spielbaren Darstellung bleiben erhalten.
+
+Ein Wiederholungslauf mit vorgewärmten Materialien zeigte in der Dämmerung noch 83,3 ms bei rund 10,6 s. Das CPU-Profil einer Zwischenfassung ordnete am selben Ort 137,2 ms einer synchronen Neuberechnung der Streumatrizen zu (`.cache/mess/d553-feld-profil-v2/bericht.json`). Bei Bewegung berechnet das Spiel dieselben Rasterzellen jetzt in Teilstücken von höchstens 64 Zellen mit einem Zeitbudget von 1,25 ms je Bild. Das vollständige alte Feld bleibt sichtbar, bis alle vier neuen Instanzlisten zusammen fertig sind. Der Einstieg und große Positionssprünge bauen das Feld am Ziel sofort auf. Der Test in `tests/streukarten.test.ts` prüft die Zellgrenze, einen abgebrochenen Wechsel und die Gleichheit der Ergebnisse mit der vollständigen Aussaat.
+
+Die Route beginnt bei (732,33; −1494,15), Blickwinkel −27,09°. Der automatische M1-Test innerhalb von `make check` fährt hier zwölf Sekunden mit Umschalt+W und kontrolliert die Endposition. Späte Streuatlas-Uploads oder Wartezeiten ab 2 ms auf eines der betroffenen Programme machen den Test rot. Einzelaufruf: `node tools/mess/cpuprofil.mjs neuer-profilname '' 4173 dist feldweg 40`. Bereits vorhandene Berichte können mit `node tools/mess/cpuprofil.mjs --pruefe-feldweg pfad/zum/bericht.json` ausgewertet werden.
+
+Einzelne Echtzeitfahrten ohne Film oder Profiler auf dem M1, jeweils 1440 × 900 und DPR 1. Start, Laufrichtung und Dauer sind für D552 und D553 gleich. Das Zeitfenster 10,2–11,1 s umfasst den früheren Hänger und wird ab Tastendruck gemessen.
+
+| Licht und Fassung | FPS | p95 (ms) | Spitze am früheren Hänger (ms) | Spitze der Fahrt (ms) | Bilder über 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dämmerung, D552 | 59,02 | 18,5 | 168,7 | 168,7 | 2 |
+| Dämmerung, D553, Lauf 1 / 2 | 60,00 / 60,01 | 18,3 / 18,1 | 18,6 / 18,7 | 18,8 / 18,8 | 0 / 0 |
+| Tageslicht, D552 | 58,76 | 18,4 | 133,3 | 133,3 | 2 |
+| Tageslicht, D553, Lauf 1 / 2 | 59,92 / 59,84 | 18,3 / 18,2 | 18,7 / 18,6 | 33,1 / 50,0 | 0 / 0 |
+
+Die beiden längeren Tageslichtbilder traten jeweils bei 2,08 s auf. Die im HUD gemeldete Ladezeit lag in diesem Satz bei 6,3/6,7 s für D552 und bei 6,0–6,3 s für D553. Rohdaten: `.cache/mess/d553-frei-alt-{morgen,tag}-1/` und `.cache/mess/d553-frei-v4-neu-{morgen,morgen2,tag,tag2}-1/`.
+
+Das getrennte Abschlussprofil (`.cache/mess/d553-profil-v4/bericht.json`) erreichte nach 12,03 s Sprint die Position (777,97; −1583,38). Während des Sprints registrierte es null Streuatlas-Uploads, keine mindestens 2 ms lange Wartezeit auf die Schild- oder Streuprogramme und kein Bild über der Profilgrenze von 40 ms.
+
+Die unveränderte Feldwegkamera lieferte 36 Bildpaare mit SSIM 0,969. Die drei direkten JPEG-Paare wichen im Mittel um 0,75 bis 1,21 RGB-Stufen von 255 ab. Radspuren, Graskanten und Baumkulisse bleiben erkennbar. Die Schwarzblock- und Helligkeitssprungprüfungen meldeten null Funde. Bild, H.264-Vergleich und Zeitkurven liegen in `.cache/bilder/D553/abschluss/`. Die fest getaktete Kamerafahrt und die separat gemessenen Echtzeitläufe haben unterschiedliche Zeitbasen.
+
+Die getrennte 152-m-Kontrolle in Milbinger fand an der Wende einen zweiten Materialfall. Bei (1391,35; 412,06) wartete der Renderer 57,3 ms auf `getProgramInfoLog` der Fichte 2 im mittleren LOD. Dieselbe Abfrage kostete im vorausgehenden Profil 35,8 ms. Der bereits vorhandene Milbinger Ortsvorlauf bindet jetzt diese tatsächliche Blender-Geometrie mit ihren Vertex- und Instanzfarben und demselben Windmaterial im Hauptpass. Der Erstaufruf zeichnet null Instanzen. Das HUD wartet darauf. Profile vor der Korrektur: `.cache/mess/hoftest-1796384903240-profil/` und `.cache/mess/hoftest-1796385539599-profil/`.
+
+Die beiden Kontrollfahrten nach dem Fichtenvorlauf absolvierten alle Wegpunkte mit 59,76 und 59,95 FPS, p95 jeweils 18,4 ms und Spitzen von 66,1 und 34,0 ms. Das einzelne Bild über 50 ms lag an der Hofwende. Der gesonderte Profillauf registrierte keine erneute Wartezeit auf das Fichtenprogramm und kein Bild über seiner 50-ms-Schwelle. Die beiden Detailaufnahmen haben dieselben Instanzmatrizen wie die Referenz. Die Helligkeitsprüfung über 692 Bilder auf 48,9 m meldete null Sprünge. Bericht: `.cache/mess/hoftest-1796386002847/ergebnis.json`.
+
+## D554 — Ausgefahrene und verwachsene Feldwege
+
+Œntal enthält 297 für das Relief geeignete Wegachsen (68,26 km), Fahlmoos 219 (48,35 km). Die Regel folgt jeder Achse. Fester Belag, geschützte Zufahrten und Gewässer begrenzen den Eingriff. Wo eine Angabe zum Belag fehlt, ist die Ausprägung eine Gestaltungsannahme aus Wegtyp und Standort. Erhaltene, teils verfüllte und wieder begrünte Radläufe wechseln sich auf demselben Weg ab. Vorhandene Grasbüschel und Sträucher rücken an ungepflegten Stellen in die alte Fahrgasse vor.
+
+Jeweils 25 Querprofile über zwölf Meter wurden gegen dasselbe Terrain aus D553 gemessen. Die Werte beziehen sich auf die triangulierte Trittfläche. Der Abtrag ist die Änderung gegenüber D553, die letzte Spalte die Differenz dieses Abtrags zwischen Radlauf und Mitte. So verfälscht das natürliche Quergefälle am Bergrain den Vergleich nicht.
+
+| Standort | Mittlerer Abtrag im tieferen Radlauf (Median) | Größter Abtrag | Unterschied Radlauf zu Mittelrücken (Median) |
+| --- | ---: | ---: | ---: |
+| Œntal, Wiesenweg | 20,5 cm | 30,1 cm | 15,9 cm |
+| Œntal, bewaldeter Bergrain | 15,6 cm | 21,2 cm | 12,9 cm |
+| Fahlmoos, Moorweg | 12,8 cm | 21,2 cm | 11,8 cm |
+
+Die Regression an Weg 132848372 prüft 6.989 Punkte auf derselben Wegachse. Der p95-Abstand des gerasterten Bodens zur Entwurfsfläche beträgt 1,9 cm, die zusätzliche Längssteigung durch das Raster 5,2 Prozentpunkte. Gelände, Wegdecke und Fußkontakt beziehen sich auf dasselbe lokale 0,5-m-Gitter. Die Tests erfassen auch Kachelkanten, verschüttete Spuren und freie Übergänge an gepflegten Zufahrten. Die vier Bildfahrten mit gleicher Kamera, Spielzeit und Ladepause werden über `tools/mess/feldweg-blicke.json` aufgerufen. Einzelprofile liegen in `.cache/bilder/D554/querschnitte.json`.
+
+Bei 144 neuen Bildern aus vier Fahrten meldeten die Prüfungen weder schwarze Bildblöcke noch großflächige Helligkeitssprünge. Am offenen Talweg und im Moor unterbricht Gras die Radläufe auch aus Spielhöhe. Am schattigen Bergrain fällt die Änderung schwächer aus. Der H.264-Vergleich (8,8 s) und die beschrifteten Einzelpaare liegen in `.cache/bilder/D554/v4/vergleich/`.
+
+Die Echtzeitprobe verwendet `tools/mess/vergleich.mjs`, Tageszeit `.39`, 1440 × 900, DPR 1 und zwölf Sekunden Sprint. Startposen (x, z, Blickwinkel) sind `732.33,-1494.15,-27.09` für die Wiese, `-405.69,279.81,-151.79` für den Bergrain und `-509.26,-1413,90.49` für Fahlmoos. Die Wiese wird zweimal unter denselben Bedingungen gemessen.
+
+| M1, spielbarer Lauf | FPS vorher → nachher | p95 vorher → nachher (ms) | Spitze vorher → nachher (ms) | Bilder über 50 ms vorher → nachher |
+| --- | ---: | ---: | ---: | ---: |
+| Talwiese, Lauf 1 | 59,83 → 59,84 | 18,3 → 18,1 | 49,9 → 50,0 | 0 → 0 |
+| Talwiese, Lauf 2 | 59,91 → 59,84 | 18,2 → 18,3 | 33,3 → 50,1 | 0 → 1 |
+| Bergrain, Lauf 1 | 45,86 → 51,63 | 34,7 → 33,3 | 83,3 → 67,6 | 7 → 1 |
+| Bergrain, Lauf 2 | 51,27 → 53,19 | 33,4 → 33,3 | 50,7 → 66,7 | 1 → 1 |
+| Moorweg | 59,99 → 60,00 | 18,2 → 18,0 | 18,7 → 18,7 | 0 → 0 |
+
+Die Richtwerte beschreiben diese Strecken. Der Bergrain bleibt in beiden Durchgängen unter 60 FPS. Messberichte liegen unter `.cache/mess/d554-frei-{alt,v4}-{wiese,wiese2,bergrain,bergrain2,moor}-1/`. Der separate 152-m-Hoftest ergab bei 960 × 540 in beiden Läufen null Bilder über 50 ms (60,00 / 59,84 FPS, p95 18,1 / 18,4 ms). Der zugehörige Feldweg-Profillauf bei Dämmerung bestand ebenfalls. Berichte unter `.cache/mess/hoftest-1796390816442/` und `.cache/mess/hoftest-1796390816442-feldweg/`.
+
+## D555 — Grasfüße auf lückiger Narbe
+
+Im Grasatlas haben vier ausgewachsene Horstformen je eine offene Jugendform bekommen. Bei niedriger Belegung können an derselben Stelle einzelne Seitentriebe und eine ältere Pflanze stehen. Auf den untersten 25 Prozent der neuen Bildkacheln decken die Blätter 10–22 Prozent der Fläche, bei den ausgewachsenen Formen 34–46 Prozent. Der Test liest dafür den gebackenen Alphakanal. Im Terrainmaterial belegt der 2-m-Scan von Erde, niedrigen Pflanzen und Wurzelfilz dieselben Farb- und Normalenplätze wie zuvor der Waldbodenscan der offenen Wiese. Der Farbkanal wird aus sRGB dekodiert, Höhe und GL-Normalen bleiben linear. Mit auslaufender Halmgeometrie übernimmt der Boden wieder mehr vom Grün der Wiese.
+
+Die Kameras `feldweg`, `feldnah` und `moorweg` aus `tools/mess/feldweg-blicke.json` laufen an denselben Positionen und zur selben Tageszeit wie in D554. Die getrennten Echtzeitmessungen benutzen die Startpositionen des vorigen Abschnitts, 1440 × 900 und DPR 1.
+
+Im niedrigeren Gras wurde links der Fahrspur ein zuvor verdeckter kantiger Kiesel sichtbar. An der gemessenen Stelle (733,11; −1499,46) lief seine Platzierung noch über das ungeformte Höhenfeld. Der Stein richtet sich jetzt nach der triangulierten Wegfläche. Die sichtbare Kuppe steht 9,2 cm über der Sohle. Abgerundete Flankennormalen und der korrigierte Helligkeitsfaktor lassen seine Oberseite im Seitenlicht erkennen. Die Instanz behält dieselben 20 Dreiecke.
+
+Im selben Vordergrundausschnitt sank der p95 des lokalen Helligkeitssprungs (vier Pixel Abstand, sieben Pixel Breite) im mittleren Bild aus Spielhöhe von 26,5 % auf 18,8 %, beim niedrigen Kameragang von 30,3 % auf 26,0 %. Das Maß erfasst auch Steine und Erdkanten. Alle sechs verglichenen Bildphasen und die Messfenster stehen in `.cache/bilder/D555/v2/vergleich/wurzelkontrast.json`. Drei Fahrten lieferten 108 neue Spielbilder ohne Fund der Schwarzblock- und Helligkeitssprungprüfung. Der synchrone Film mit Nahvergrößerung und die Standbilder liegen in `.cache/bilder/D555/v2/vergleich/`.
+
+Im ersten Satz des getrennten 152-m-Hoftests traten 100,7 ms bei (1392,5; 411,4) an der Wende auf. Im zweiten Durchgang lag das Maximum bei 18,7 ms. Der zusätzliche Profillauf fand kein Bild über seiner 50-ms-Schwelle und keinen mindestens 2 ms langen Programmaufruf. Die Ursache des einmaligen Hängers lässt sich daraus nicht zuordnen. Dieser Lauf bleibt als fehlgeschlagene Kontrolle in `.cache/mess/hoftest-1796394180506/` dokumentiert.
+
+| M1, spielbarer Lauf | FPS vorher → nachher | p95 vorher → nachher (ms) | Spitze vorher → nachher (ms) | Bilder über 50 ms vorher → nachher |
+| --- | ---: | ---: | ---: | ---: |
+| Talwiese, Lauf 1 | 59,83 → 59,75 | 18,4 → 18,3 | 49,7 → 48,3 | 0 → 0 |
+| Talwiese, Lauf 2 | 59,92 → 59,83 | 18,2 → 18,2 | 32,5 → 50,0 | 0 → 0 |
+| Moorweg | 60,00 → 60,00 | 18,4 → 18,2 | 18,7 → 18,8 | 0 → 0 |
+
+Die M1-Rohberichte liegen unter `.cache/mess/d555-{vorher,nachher}-{wiese,wiese2,moor}-1/`. Die Spielkamera behält jeweils Größe, DPR und Laufzeit bei. Von den vorhandenen Grasinstanzen wird eine Teilmenge mit den offenen Blattgruppen gezeichnet. Der erweiterte Grasatlas benötigt 64.910 zusätzliche komprimierte Bytes. Die beiden neuen Bodenkarten nehmen im aktiven Material die vorhandenen Texturplätze ein.
+
+Bei unverändertem Build bestanden beide Wiederholungen am Hof mit 60,00 / 59,95 FPS, p95 18,3 / 18,4 ms und Spitzen von 18,7 / 33,4 ms. Die Helligkeitsprüfung über 49 m (644 Bilder) fand keinen Sprung. Bericht in `.cache/mess/hoftest-1796394722354/ergebnis.json`.
+
+## D556 — Blattmaterial der Wiesen
+
+D555 ist die Vergleichsfassung. Alle Kameras und die zwölf Sekunden langen Läufe auf dem M1 entsprechen den Messungen für D555. Der Nahbereich des Wiesenmaterials verwendet am Wurzelhals denselben 2-m-Bodenscan und dieselbe gedrehte Projektion wie das Gelände. Die Wurzelprobe mittelt über rund 6 cm. Auf den Torfflächen bekommt der örtliche Biomton mehr Gewicht. Beim Übergang in die Ferndarstellung moduliert die Helligkeitszeichnung der Blätter den Grundton.
+
+Fünf fotografierte Blattspreiten mit grünen und trockenen Oberflächen sowie drei fotografierte Fruchtstände aus dem CC0-Bestand ersetzen die bisherigen Blattflächen und gestuften Rispen. Die lichten Stellen zwischen den Ährchen, ausgefranste Spitzen und dunkle Blattrippen kommen aus den Aufnahmen. Alle acht Wuchsformen teilen sich weiter einen Atlas. Er wächst von 482.754 auf 544.472 Bytes. Der Materialtest am Stauwehr prüft, dass Gelände und beide Grasringe dieselbe Bodentextur verwenden. An 22.786 Halmfußproben am Feldweg lag der größte Abstand zum Geländedreieck bei 0,001 cm.
+
+Am lückigen Feldwegrand liegen die abgestorbenen Blätter zwischen den aufrechten Trieben und der freien Erde. Im Vergleich aus Kniehöhe bleiben einzelne Fächer von der Seite flach. Im selben Bildausschnitt sinkt der Abstand der örtlichen Helligkeitsspannen zwischen Blattbestand und Erde von 5,3 auf 2,7 L*-Punkte. Der Bunttonabstand der beiden Messfenster fällt von 24,4° auf 19,9°. Die Unterteilung erfasst auch dazwischenliegenden Boden. Beide Werte beschreiben diese Ansicht.
+
+Auf allen drei Kamerafahrten blieben die Schwarzblock- und Helligkeitssprungprüfung ohne Fund (108 neue Spielbilder). Die bewegungskompensierte Helligkeitsabweichung im Vordergrund betrug vorher und nachher 32 und 29 von 255 beim niedrigen Kameragang, 18 und 17 aus Spielhöhe und 17 und 15 im Moor (Median der 90. Perzentile der Bildpaare). Bildvergleich, H.264-Film und Messfenster liegen unter `.cache/bilder/D556/abschluss/vergleich/` als `blattundboden.jpg`, `Wiesenvergleich.mp4`, `stilfenster.json` und `bewegung.json`.
+
+Die erste davon unabhängige 152-m-Hofprüfung unter D556 hat den Grenzwert verfehlt. Im ersten Lauf traten 100,0 und 150,1 ms im Hof auf, im zweiten Lauf einmal 50,2 ms. Der zusätzliche Profillauf zeigt an der Wende 216,7 ms Bildabstand, davon 205,4 ms als inaktiver Hauptthread, ohne erfassten Upload oder Shaderaufruf. Der genaue Anteil von GPU und Bildausgabe ist damit offen. Ergebnisse unter `.cache/mess/hoftest-1796398080409/`.
+
+| M1, 1440 × 900, 12 s | FPS D555 → D556 | p95 (ms) | Maximum (ms) | Bilder über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Talwiese, Lauf 1 | 59,84 → 59,67 | 18,5 → 18,3 | 34,0 → 64,7 | 0 → 1 |
+| Fahlmoos | 60,00 → 59,68 | 18,3 → 18,4 | 18,7 → 50,7 | 0 → 1 |
+| Talwiese, Lauf 2 | 59,91 → 51,38 | 18,3 → 18,6 | 33,4 → 500,0 | 0 → 9 |
+
+Die ersten Vorher-/Nachher-Berichte liegen unter `.cache/mess/d556-{vorher,nachher}-{wiese,moor,wiese2}-1/`. Der zwölfsekündige Wiederholungslauf an der Talwiese beinhaltet einen Bildabstand von einer halben Sekunde. Die Bildzeitmessung allein kann dessen Ursache nicht zuordnen.
+
+Die beiden 152-m-Fahrten der unveränderten Wiederholung erreichten 59,98 und 59,84 FPS, p95 18,3 und 18,4 ms und Spitzen von 34,4 und 35,0 ms. Beide Läufe blieben unter der 50-ms-Schwelle. Die gesonderte Prüfung auf Helligkeitssprünge über 49 m blieb in 650 Bildern ohne Fund. Hofergebnis unter `.cache/mess/hoftest-1796398834754/ergebnis.json`.
+
+Im abschließenden, unmittelbar gepaarten Lauf an der Talwiese erreichte D555 59,91 FPS, p95 18,3 ms und maximal 33,3 ms. D556 erreichte 59,75 FPS, p95 18,4 ms und maximal 50,0 ms. Beide Läufe hatten null Bilder über 50 ms, Berichte unter `.cache/mess/d556-paar-{vor,nach}-wiese-1/`. Das vollständige `make check` war in der Wiederholung grün. Im separaten instrumentierten Feldwegprofil lag ein Bildabstand von 332,7 ms vor der ersten Bewegung, ohne registrierten Upload oder Shaderaufruf. Für die Wiedergabe am Smartphone liegt `.cache/bilder/D556/abschluss/vergleich/Wiesenvergleich-mobil.mp4` in H.264 Main mit 3,8 MB vor.
+
+## D557 — Mulden und Rücken auf Wiesen
+
+Als Ausgangsstand dient D556 mit den fotografierten Gräsern. Die Kameras am Talweg und im Moorweg benutzen dieselbe Uhrzeit und dieselben Weltpositionen.
+
+Rücken und Senken sitzen auf den vorhandenen 2-m-Geländeecken. Feuchtes Moor erhält ausgeprägtere Bulten als die Talwiese. Die Mitte eines losen Feldwegs übernimmt rund ein Viertel der Form. Die Schulter geht über zwei Meter in die angrenzende Wiese über. Die kartierten Gewässer, festen Fahrbahnen, Gebäude und vermessenen Nahhöhen haben Vorrang. Die kleinen Formen sind modellierte Annahmen unterhalb der Auflösung der Ortsdaten. Eigene Texturen oder zusätzliche Geländedreiecke fallen dafür nicht an.
+
+Auf der freien Talwiese um (753, −1484) liegen die mittleren 90 % der tatsächlichen Höhenänderungen an 1.089 Rasterpunkten zwischen −16,2 und +27,4 cm. Das örtliche Relief, gemessen als Betrag der Höhendifferenz zum Mittel der vier jeweils zwei Meter entfernten Nachbarn (p95), steigt von 1,24 auf 6,24 cm. Am Moorweg steigt es von 3,02 auf 12,87 cm. Die Kontrollpunkte im Hof (1.089) und im Weiherbett (125) behielten ihre Höhe. An 266 Laufpunkten stimmte die Trittfläche mit den gerenderten Dreiecken auf 0,003 mm überein. An 40.000 Grasfußproben auf der freien Wiese sank der maximale Höhenfehler von 3,9 auf unter 0,001 cm. Messwerte in `.cache/bilder/D557/bodenvergleich-D557-spiel.json`.
+
+Die Spielkameras `rainblick` und `wiesenruecken` stehen in `tools/mess/feldweg-blicke.json`. Zusammen mit `feldweg` und `feldnah` zeigen sie das Höhenprofil in Spielhöhe und im niedrigen Querblick.
+
+Im mittleren Bild der freien Spielkamera liegt ein Bodenpunkt in 16,5 m Blickentfernung um 42,1 cm höher als zuvor. Der Wiesengrund in 20 m Entfernung liegt dadurch 26,5 cm unter der Sichtlinie über den Rücken. Die Abschnitte im markierten Bild sind aus beiden Höhenkarten am selben Weltpunkt abgeleitet. Die Bilder, das Höhenprofil und die synchronen Bewegungsvergleiche liegen unter `.cache/bilder/D557/final/vergleich/` als `Wiesenprofil.jpg`, `wiesenruecken-mobil.mp4` und `Wiesenboden-mobil.mp4`. In 214 neuen Bildern gab es keine Schwarzblöcke. Der einzige Helligkeitsfund betraf drei Felder am linken Rand der niedrigen Kamera. Bild 2–6 zeigen in beiden Fassungen, wie helle Rispen seitlich aus dem Bild wandern und dunklere Halme freigeben, ohne Hell-Dunkel-Rücksprung. Bildbeleg `feldnah-links-bild2-6.jpg` im selben Ordner.
+
+Der getrennte Stiefellauf begann bei (741, −1497) und durchlief mit denselben Tasteneingaben Gehen, Sprint, Seitwärtswende und Halt. Über 122 Posen lagen die tatsächlich gezeichneten Stiefelspitzen in D556 höchstens 1,82 mm, in D557 höchstens 1,93 mm unter der begehbaren Fläche. Am Ende des Halts hatten beide Füße innerhalb der 6-mm-Toleranz Bodenkontakt. Berichte unter `.cache/bilder/D557/sohle-vorher/` und `.cache/bilder/D557/sohle-final/`.
+
+Die regionale Verteilung von Bäumen und Sträuchern wählt ihre Standorte weiterhin aus den bisherigen Hängen. Beim Aufsetzen liest sie die neue Oberfläche. In der ersten Fassung führte die geänderte Hangprüfung dazu, dass die Aussaat eine andere Anzahl Zufallszahlen verbrauchte und dadurch sogar die Baumkronen und Streu im geschützten Hof versetzte. Nach der Korrektur stimmt die Kontrollrechnung aller 71.324 Kronen mit D556 überein. An beiden Hofkameras stimmen auch die Streuarten, Instanzzahlen und die Prüfsummen aller Instanzmatrizen exakt mit der vorhandenen Referenz überein.
+
+Die beiden 152-m-Fahrten im finalen Build durch Hof und Weststraße erreichten auf dem M1 59,97 und 59,78 FPS bei 18,3 und 18,4 ms p95. Die Spitzen lagen bei 34,9 und 33,4 ms, beide Läufe mit null Bildern über 50 ms. Rohbericht unter `.cache/mess/hoftest-1796400729384/ergebnis.json`.
+
+| M1, 1440 × 900, 12 s | FPS | p95 (ms) | Maximum (ms) | Bilder über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Talwiese D556 | 59,92 | 18,2 | 33,6 | 0 |
+| Talwiese D557 | 59,84 | 18,1 | 34,2 | 0 |
+| Talwiese D557, Wiederholung | 59,91 | 18,2 | 33,4 | 0 |
+| Moorweg D556 | 59,92 | 18,4 | 33,7 | 0 |
+| Moorweg D557 | 59,93 | 18,3 | 33,7 | 0 |
+
+Rohberichte unter `.cache/mess/d557-vorher-{wiese,moor}-1/` und `.cache/mess/d557-final-{wiese,moor,wiese2}-1/`. Das vollständige `make check` war grün.
+
+## D559 — Tiefe im Bodenscan
+
+Anlass war ein Reel, das Flo am 05.12.2026 geschickt hat: „Fake Displacement“ per Parallax Occlusion Mapping als Grundlage fotorealer Spielwelten. Die Hauswände haben das seit D365, der Boden hatte es nicht. Schutt, Laubstreu und offene Erde lagen als flach aufgedruckte Scans unter der Figur.
+
+Die drei planaren Bodenscans (`forrest_ground_01` bzw. Sparse Grass, `forest_leaves_02`, `rocks_ground_01`, alle Poly Haven CC0) tragen ihre Höhe schon im Alphakanal, die Höhenmischung liest sie. Der Strahl in `src/world/bodenpom.ts` tastet deshalb dieselben Farbkarten ab, eine neue Textur gibt es nicht. Danach folgen Farbe, Höhenmischung und Detailnormale demselben Versatz. Es gelten 4–12 Lagen und 3 Verfeinerungen, voll bis 6 m, aus ab 10 m, nur auf Gelände bis etwa 37° Neigung. Fels ist triplanar und bleibt aussen vor. Schichten unter 20 % Anteil fallen aus dem Strahl. Die Relieftiefen von 2,5 cm (Erde mit Halmresten), 2 cm (Laub) und 6 cm (Hangschutt) sind aus den Scans geschätzt, nicht gemessen (D398). Tiefe Stellen dunkeln ab einer Scantiefe von 0,6 um höchstens 15 % ab, damit die Fläche ihre mittlere Helligkeit behält. Die erste Fassung dunkelte alles ab und lag 10 % unter dem Vorher-Bild. Der Schalter `?bodenpom=0` zeigt den Stand von D557.
+
+Am Waldboden bei (363,9, −381,0) blieb die Bildhelligkeit fast gleich (34,0 vorher, 33,3 nachher auf 0–255). Der Unterschied liegt in der Verdeckung von Zweigen und Laub, Standbilder belegen davon wenig. Das Gangvideo nebeneinander (links vorher, rechts nachher, unbeschriftet) liegt unter `.cache/bilder/D559/gang-vergleich.mp4`, die Standbilder als `waldboden-vergleich.jpg` und `waldboden-ausschnitt.jpg`. Auf der Straße in `fichte-vergleich.jpg` wirkt der Effekt nur am Wiesenrand, denn Asphalt gehört zum Bandmaterial und hat seit Codex' Korn-Versatz eine eigene einstufige Parallaxe.
+
+| M1, 1440 × 900, ungedeckelt, Median 10 s | ohne | mit | Kosten |
+| --- | ---: | ---: | ---: |
+| Waldboden bildfüllend (zwei Läufe) | 134 / 134 B/s | 113 / 115 B/s | +1,3 ms |
+| Stauwehr-Hang (drei Läufe) | 35 / 35 / 34 B/s | 32 / 34 / 34 B/s | etwa +1 ms, im Rauschen |
+
+Die erste Fassung mit 6–16 Lagen bis 13 m kostete am Waldboden +1,8 ms. Am Stauwehr, wo das 50-FPS-Ziel ohnehin offen ist (D542), lief sie unter 30 B/s. Die Werte oben gelten für die verkleinerte Fassung. `D558` bleibt frei: Unter `.cache/bilder/D558/vorher/` liegt ein angefangener, nicht eingetragener Messlauf von Codex am Moorweg.
+
+## D560 — Volumennebel über der Felsmulde
+
+Flo hat am 05.12.2026 den Volumennebel freigegeben („ja mach den Nebel“), nach einem Beitrag zu Volumennebel in Blender. Das Zielbild der Felsmulde (`tools/stilframes.py`, Runde 4) hat über der Terrasse den Hofdunst als echtes Volumen: einen Kasten von 100 m, Dichte 0,0009/m an der Unterkante 8 m unter der Terrasse, nach oben mit exp(−h/12 m) abnehmend, Farbe (1,0; 0,88; 0,70) und Vorwärtsstreuung g = 0,5. Das Spiel hatte bisher nur Höhennebel in den Materialien und radial verwischte Lichtschächte (D210). Keines von beiden weiß, wo im Raum Schatten liegt.
+
+`src/world/volumennebel.ts` rechnet je Pixel in halber Auflösung einen Strahl von der Kamera bis zur Oberfläche, höchstens 90 m und nur im Kasten. Er hat 24 Proben mit je Bild verschobenem Startpunkt, die TAA mittelt das Rauschen weg. Die Dichte folgt derselben Formel wie im Render. Die Sichtbarkeit der Sonne kommt aus der Schattenkarte der Spielsonne, und die Henyey-Greenstein-Phase verwendet g aus dem Render. Gerechnet wird nur die Einfachstreuung des Sonnenlichts. Den Himmelsanteil und die Abschwächung trägt weiter der Materialnebel. Im Render ist `volume_bounces = 0`, Mehrfachstreuung fehlt also hier wie dort. Der Pass hängt in `scenes/Kontur.tsx`, der Kasten wird in `RegionsSzene.tsx` aus der Spielterrasse gesetzt. Schalter `?volnebel=0` zeigt den Stand davor.
+
+Die Spielsonne steht wie im Render bei Azimut 194° und 24,5° Höhe. Aus der Abnahmekamera fällt sie seitlich ein. Dort streut der dünne Dunst wenig zurück, die Bildhelligkeit steigt von 72,6 auf 73,4 (0–255), am meisten im Bogen und in der Ferne rechts. Gegen die Sonne (Kamera `-811,455.01,597.8 → -816,457.5,620`, fov 55) steigt sie von 70,5 auf 73,9. Hinter dem Baum stehen dort Lichtbahnen zwischen den Stammschatten. Bilder unter `.cache/bilder/D560/` (`fels-vergleich.jpg`, `gegenlicht-vergleich.jpg`, verstärkte Differenz `gegenlicht-diff.jpg`), Gangvideo `gang-vergleich.mp4` (links vorher, rechts nachher, unbeschriftet). Ob die Bahnen in Bewegung ruhig stehen, ist nicht beurteilt.
+
+| M1, 1440 × 900, ungedeckelt, Median 10 s, Abnahmekamera | ohne | mit |
+| --- | ---: | ---: |
+| Lauf 1 | 93 B/s | 92 B/s |
+| Lauf 2 | 97 B/s | 93 B/s |
+
+Der Nebel kostet etwa 0,3 ms. Die Gangmessung (`MESS_GANG=1`) brach ab, weil am Felsmulden-Start keine eindeutige Spielfigur gefunden wurde. Die HUD-Werte in den beiden Gangfilmen (45 bzw. 50 B/s, Einzelablesung mit Videoaufnahme) sind keine Messung.
+
+## D561 — Dichterer Dunst über der Felsmulde
+
+Flo hat am 05.12.2026 nach D560 „dunst dichter“ entschieden. Mit der Dichte des Zielbilds war der Dunst im Spiel kaum zu sehen. Das Spiel rechnet ihn jetzt 4× so dicht (`DUNST_SPIEL.faktor` in `src/world/volumennebel.ts`). Das ist eine benannte Abweichung vom Render (D398). Physikalisch bleibt es Dunst: 0,0009/m entspricht etwa 4,3 km Normsicht, 0,0036/m etwa 1,1 km, Nebel beginnt unter 1 km. Weil die Abschwächung bisher allein der Materialnebel trug, dämpft der Volumenpass jetzt den Anteil, den die Zusatzdichte schluckt (Transmission hoch (Faktor−1)/Faktor), selbst. Sonst würde mehr Dichte das Bild nur aufhellen. `?dunst=<faktor>` stellt den Faktor zum Vergleich um, `?dunst=1` zeigt die Zielbild-Dichte wie in D560.
+
+| Mittlere Helligkeit (0–255), 1440 × 900 | ×1 (D560) | ×4 (D561) | ×7 (Probe) |
+| --- | ---: | ---: | ---: |
+| Abnahmekamera (Sonne seitlich) | 79,6 | 80,7 | 81,8 |
+| Gegenlicht (`-811,455.01,597.8 → -816,457.5,620`, fov 55) | 79,3 | 88,1 | 95,6 |
+
+Aus der Abnahmekamera ändert auch ×7 wenig: Die Sonne fällt seitlich ein, und die Vorwärtsstreuung (g = 0,5) wirft das Licht vor allem in Sonnenrichtung. Sichtbar wird der Bogenhintergrund etwas dunstiger. Im Gegenlicht stehen bei ×4 deutliche Bahnen zwischen den Stammschatten, bei ×7 wäscht der Dunst den Hang hinter dem Baum aus. Bilder beschriftet unter `.cache/bilder/D561/` (`fels-vergleich.jpg`, `gegen-vergleich.jpg`, je ×1/×4/×7 bei gleicher Kamera). Das Messbild-Werkzeug hat die Ladezeit nicht vereinheitlicht, gemessen wurde nach 11–15 s.
+
+| M1, 1440 × 900, ungedeckelt, Gegenlicht | ohne Volumennebel | ×1 | ×4 |
+| --- | ---: | ---: | ---: |
+| Median 10 s | 130 B/s | 125 B/s | 123 B/s |
+
+Der Faktor kostet nichts Messbares, der Pass selbst etwa 0,3 ms wie in D560. Ob die Bahnen beim Gehen ruhig stehen, ist nicht beurteilt.
+

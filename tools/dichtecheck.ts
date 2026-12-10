@@ -22,7 +22,7 @@
  * `npm run dichte`
  */
 import { readFileSync } from 'node:fs';
-import { entpackeWelt, type Biom } from '../src/world/osm.js';
+import { entpackeWelt, fahrbahnbreite, type Biom } from '../src/world/osm.js';
 import { baueTerrain, MASSSTAB } from '../src/world/terrain.js';
 import { DICHTE, type PropArt } from '../src/world/props.js';
 import { baueHoehenfeld } from '../src/world/lod.js';
@@ -71,7 +71,7 @@ for (const p of props) {
 }
 
 const ARTEN: PropArt[] = ['nadelbaum', 'laubbaum', 'busch', 'findling', 'totholz',
-                          'grasbuschel', 'blume', 'pilz', 'farn'];
+                          'blume', 'pilz', 'farn'];
 
 console.log(`Bewuchs je Biom — ${props.length.toLocaleString('de')} Props auf ${welt.gebaeude.length} Gebaeuden\n`);
 console.log(`  ${'Biom'.padEnd(10)} ${'ha'.padStart(7)} ${'Props'.padStart(8)} ${'/ha'.padStart(6)}   `
@@ -225,7 +225,7 @@ for (const a of ARTEN) {
 // vervielfacht zuerst das Gras auf dem Asphalt — darum wird das hier gemessen,
 // bevor eine Zahl in der Tabelle steigt.
 const wegPunkte = welt.wege.map(w => ({
-  breite: w.breite,
+  breite: fahrbahnbreite(w),
   p: w.punkte.map(([lat, lon]) => [
     ((lon - west) / (ost - west) - 0.5) * t.breiteMeter,
     ((nord - lat) / (nord - sued) - 0.5) * t.tiefeMeter,

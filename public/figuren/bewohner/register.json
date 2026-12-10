@@ -1,0 +1,83 @@
+{
+ "an": false,
+ "lod1_ab": 14,
+ "budget": {
+  "lod0": 16000,
+  "lod1": 5000,
+  "kb": 1400
+ },
+ "figuren": {
+  "wirt": {
+   "kb": 1332,
+   "lod0": 15878,
+   "lod1": 3799,
+   "stoff_im_koerper": 0.0016,
+   "stoff_im_koerper_alle": 0.0151,
+   "stoff_im_koerper_max_clip": 0.0039,
+   "koerper_in_sich_max_clip": 0.0648
+  },
+  "bursche": {
+   "kb": 1239,
+   "lod0": 14909,
+   "lod1": 3670,
+   "stoff_im_koerper": 0.0022,
+   "stoff_im_koerper_alle": 0.0158,
+   "stoff_im_koerper_max_clip": 0.0057,
+   "koerper_in_sich_max_clip": 0.0379
+  },
+  "magd": {
+   "kb": 1273,
+   "lod0": 14784,
+   "lod1": 3711,
+   "stoff_im_koerper": 0.003,
+   "stoff_im_koerper_alle": 0.0247,
+   "stoff_im_koerper_max_clip": 0.0088,
+   "koerper_in_sich_max_clip": 0.1258
+  },
+  "werkfrau": {
+   "kb": 1255,
+   "lod0": 15413,
+   "lod1": 3664,
+   "stoff_im_koerper": 0.0022,
+   "stoff_im_koerper_alle": 0.0146,
+   "stoff_im_koerper_max_clip": 0.0058,
+   "koerper_in_sich_max_clip": 0.0578
+  },
+  "alte": {
+   "kb": 1252,
+   "lod0": 12946,
+   "lod1": 3637,
+   "stoff_im_koerper": 0.0037,
+   "stoff_im_koerper_alle": 0.0304,
+   "stoff_im_koerper_max_clip": 0.0053,
+   "koerper_in_sich_max_clip": 0.0847
+  },
+  "foerster": {
+   "kb": 1269,
+   "lod0": 15877,
+   "lod1": 3821,
+   "stoff_im_koerper": 0.0013,
+   "stoff_im_koerper_alle": 0.0168,
+   "stoff_im_koerper_max_clip": 0.0037,
+   "koerper_in_sich_max_clip": 0.0296
+  },
+  "baeuerin": {
+   "kb": 1276,
+   "lod0": 12927,
+   "lod1": 3628,
+   "stoff_im_koerper": 0.0026,
+   "stoff_im_koerper_alle": 0.0211,
+   "stoff_im_koerper_max_clip": 0.0061,
+   "koerper_in_sich_max_clip": 0.0898
+  },
+  "arbeiter": {
+   "kb": 1292,
+   "lod0": 14915,
+   "lod1": 3647,
+   "stoff_im_koerper": 0.0015,
+   "stoff_im_koerper_alle": 0.0159,
+   "stoff_im_koerper_max_clip": 0.0032,
+   "koerper_in_sich_max_clip": 0.0432
+  }
+ }
+}

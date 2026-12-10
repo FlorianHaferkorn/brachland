@@ -23,11 +23,13 @@ import { join } from 'node:path';
 
 interface Eintrag {
   quelle: string; knoten: string; datei: string; textur: string;
-  hoehe: number; dreiecke: number; wind?: boolean; karten?: boolean;
+  hoehe: number; dreiecke: number; auflage?: { rollen: number; kippen: number; ursprung: [number, number, number] }; fehlergrenze?: number; wind?: boolean; karten?: boolean;
 }
 
 /** Textursätze: Quelle (Materialname im glTF) → Name in `public/material/`, Kantenlänge. */
 const TEXTUREN: Record<string, { quelle: string; material: string; groesse: number }> = {
+  'bruchstamm': { quelle: 'dead_tree_trunk_02', material: 'dead_tree_trunk_02', groesse: 512 },
+  'moderholz': { quelle: 'dead_tree_trunk', material: 'dead_tree_trunk', groesse: 512 },
   'fels-moos-1': { quelle: 'rock_moss_set_01', material: 'rock_moss_set_01', groesse: 1024 },
   'fels-moos-2': { quelle: 'rock_moss_set_02', material: 'rock_moss_set_02', groesse: 1024 },
   'stumpf-1':    { quelle: 'tree_stump_01', material: 'tree_stump_01', groesse: 512 },
@@ -38,11 +40,13 @@ const TEXTUREN: Record<string, { quelle: string; material: string; groesse: numb
   'wurzelstock': { quelle: 'root_cluster_01', material: 'root_cluster_01', groesse: 512 },
   'wurzelstrang': { quelle: 'root_cluster_02', material: 'root_cluster_02', groesse: 512 },
   'wurzel-einzel': { quelle: 'single_root', material: 'single_root', groesse: 512 },
-  'gras':        { quelle: 'grass_medium_02', material: 'grass_medium_02', groesse: 1024 },
 };
 
 /** Höhen wie die prozeduralen Varianten, die sie ersetzen (`props.ts` `VARIANTEN`). */
 const SATZ: Eintrag[] = [
+  { quelle: 'dead_tree_trunk_02', knoten: 'dead_tree_trunk_02', datei: 'totholz_bruchstamm', textur: 'bruchstamm', hoehe: 1.0551, dreiecke: 760, fehlergrenze: .18,
+    auflage: { rollen: 50, kippen: -4, ursprung: [.035, .29, .36] } },
+  { quelle: 'dead_tree_trunk', knoten: 'dead_tree_trunk', datei: 'totholz_moderstamm', textur: 'moderholz', hoehe: .2904, dreiecke: 760 },
   { quelle: 'rock_moss_set_02', knoten: 'rock_moss_set_02_rock08', datei: 'findling_scan_a', textur: 'fels-moos-2', hoehe: 0.45, dreiecke: 1500 },
   { quelle: 'rock_moss_set_02', knoten: 'rock_moss_set_02_rock10', datei: 'findling_scan_b', textur: 'fels-moos-2', hoehe: 0.7, dreiecke: 1500 },
   { quelle: 'rock_moss_set_02', knoten: 'rock_moss_set_02_rock11', datei: 'findling_scan_c', textur: 'fels-moos-2', hoehe: 0.9, dreiecke: 1800 },
@@ -59,13 +63,6 @@ const SATZ: Eintrag[] = [
   { quelle: 'root_cluster_01', knoten: 'root_cluster_01', datei: 'totholz_scan_wurzelstock', textur: 'wurzelstock', hoehe: 1.2, dreiecke: 2400 },
   { quelle: 'root_cluster_02', knoten: 'root_cluster_02_a', datei: 'totholz_scan_wurzelstrang', textur: 'wurzelstrang', hoehe: 0.19, dreiecke: 2400 },
   { quelle: 'single_root', knoten: 'single_root', datei: 'totholz_scan_wurzel_einzel', textur: 'wurzel-einzel', hoehe: 0.18, dreiecke: 1800 },
-  // D234: Grasbüschel aus `grass_medium_02` (Blattkarten, nicht reduziert), auf die alten Höhen.
-  { quelle: 'grass_medium_02', knoten: 'grass_medium_02_a', datei: 'gras_scan_a', textur: 'gras', hoehe: 0.18, dreiecke: 0, wind: true, karten: true },
-  { quelle: 'grass_medium_02', knoten: 'grass_medium_02_b', datei: 'gras_scan_b', textur: 'gras', hoehe: 0.24, dreiecke: 0, wind: true, karten: true },
-  { quelle: 'grass_medium_02', knoten: 'grass_medium_02_c', datei: 'gras_scan_c', textur: 'gras', hoehe: 0.34, dreiecke: 0, wind: true, karten: true },
-  { quelle: 'grass_medium_02', knoten: 'grass_medium_02_d', datei: 'gras_scan_d', textur: 'gras', hoehe: 0.48, dreiecke: 0, wind: true, karten: true },
-  { quelle: 'grass_medium_02', knoten: 'grass_medium_02_e', datei: 'gras_scan_e', textur: 'gras', hoehe: 0.62, dreiecke: 0, wind: true, karten: true },
-  { quelle: 'grass_medium_02', knoten: 'grass_medium_02_e', datei: 'gras_scan_f', textur: 'gras', hoehe: 0.85, dreiecke: 0, wind: true, karten: true },
 ];
 
 await MeshoptSimplifier.ready;
@@ -76,7 +73,10 @@ const lies = async (quelle: string) => {
   return dokumente.get(quelle)!;
 };
 
+// Optional gezielt einzelne Scans backen, z. B. tsx tools/phprops.ts bruchstamm moderholz.
+const auswahl = new Set(process.argv.slice(2));
 for (const e of SATZ) {
+  if (auswahl.size && !auswahl.has(e.textur)) continue;
   const doc = await lies(e.quelle);
   const knoten = doc.getRoot().listNodes().find((n: GltfKnoten) => n.getName() === e.knoten);
   if (!knoten?.getMesh()) throw new Error(`${e.quelle}: Knoten ${e.knoten} fehlt`);
@@ -105,7 +105,7 @@ for (const e of SATZ) {
     // Attribute: Normale (Gewicht 0,5) und UV (Gewicht 1) — Nähte und Kanten bleiben.
     const attr = new Float32Array(n * 5);
     for (let i = 0; i < n; i++) attr.set([nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], uv[i * 2], uv[i * 2 + 1]], i * 5);
-    const [neu] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attr, 5, [0.5, 0.5, 0.5, 1, 1], null, e.dreiecke * 3, 0.05);
+    const [neu] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attr, 5, [0.5, 0.5, 0.5, 1, 1], null, e.dreiecke * 3, e.fehlergrenze ?? .05);
     idx = new Uint32Array(neu);
   }
 
@@ -131,6 +131,21 @@ for (const e of SATZ) {
     const t = (pos[i * 3 + 1] - minY) / (maxY - minY);
     W[j] = t * t;
   }
+  // Gedrehte Auflage im Originalmaß. Die unteren Rindenflächen an beiden
+  // Enden ruhen in derselben Ebene; die gebrochene Gabel liegt seitlich.
+  if (e.auflage) {
+    const { rollen, kippen, ursprung } = e.auflage;
+    const rx = rollen * Math.PI / 180, rz = kippen * Math.PI / 180;
+    for (const daten of [P, N]) {
+      for (let j = 0; j < daten.length; j += 3) {
+        const x = daten[j], y = daten[j+1], z = daten[j+2];
+        const quer = y * Math.cos(rx) - z * Math.sin(rx);
+        daten[j] = x * Math.cos(rz) - quer * Math.sin(rz) - (daten === P ? ursprung[0] : 0);
+        daten[j+1] = x * Math.sin(rz) + quer * Math.cos(rz) - (daten === P ? ursprung[1] : 0);
+        daten[j+2] = y * Math.sin(rx) + z * Math.cos(rx) - (daten === P ? ursprung[2] : 0);
+      }
+    }
+  }
   const I = k > 65535 ? new Uint32Array(idx.length) : new Uint16Array(idx.length);
   idx.forEach((v, i) => { I[i] = benutzt[v]; });
 
@@ -142,9 +157,16 @@ for (const e of SATZ) {
     .setAttribute('TEXCOORD_0', aus.createAccessor().setType('VEC2').setArray(U).setBuffer(puffer))
     .setAttribute('_WIND', aus.createAccessor().setType('SCALAR').setArray(e.wind ? W : new Float32Array(k)).setBuffer(puffer))
     .setIndices(aus.createAccessor().setType('SCALAR').setArray(I).setBuffer(puffer));
+  if (!e.datei.includes('_scan_')) {
+    const weiss = aus.createAccessor().setType('VEC3').setArray(new Uint8Array(k * 3).fill(255)).setNormalized(true);
+    p.setAttribute('COLOR_0', weiss.setBuffer(puffer));
+  }
   aus.createScene().addChild(aus.createNode(e.datei).setMesh(aus.createMesh(e.datei).addPrimitive(p)));
   await io.write(`public/props/${e.datei}.glb`, aus);
-  console.log(`${e.datei}: ${vorher} → ${idx.length / 3} Dreiecke, ${(maxX - minX) * s | 0}.${Math.round(((maxX - minX) * s % 1) * 10)} × ${e.hoehe} × ${((maxZ - minZ) * s).toFixed(1)} m`);
+  const positionen = p.getAttribute('POSITION')!;
+  const min = positionen.getMin([]), max = positionen.getMax([]);
+  const ausmass = max.map((wert, achse) => (wert - min[achse]).toFixed(2)).join(' × ');
+  console.log(`${e.datei}: ${vorher} → ${idx.length / 3} Dreiecke, ${ausmass} m`);
 }
 
 // Texturen packen (Python/PIL wie D223/D229).
@@ -170,5 +192,5 @@ print(name, 'Mittel (linear):', np.round(mittel, 4))
 `;
 const skript = join('.cache', 'phmodelle', 'phpack.py');
 writeFileSync(skript, packer);
-for (const [name, t] of Object.entries(TEXTUREN))
+for (const [name, t] of Object.entries(TEXTUREN).filter(([name]) => !auswahl.size || auswahl.has(name)))
   console.log(execFileSync('python3', ['-I', skript, join('.cache/phmodelle', t.quelle), t.material, 'public/material', name, String(t.groesse)], { encoding: 'utf8' }).trim());
