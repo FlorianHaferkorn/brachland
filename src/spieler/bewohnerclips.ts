@@ -2,13 +2,13 @@
  * BRACHLAND — Bewegungen der Bewohner mit eigenem Modell (D921)
  *
  * Die gemeinsame Clipbank schliesst rechts immer die Hand, dort liegt sonst die Waffe. Wer nichts trägt, stünde mit
- * geballter Faust da. Hier bekommt jeder Clip lockere Hände, und aus Gang und Stand wird je eine Fassung mit zwei Eimern.
- * Eigene Clips (Schöpfen, Waschen, Trinken, Eimer) bringt das Modell mit, sie bleiben, wie sie sind.
+ * geballter Faust da. Hier bekommt jeder Clip lockere Hände, und aus Gang und Stand wird je eine Fassung mit zwei Eimern
+ * (Arme aus `Haltung_Eimer` der Clipbank, D924). Eigene Clips (Schöpfen, Waschen, Trinken) bringt das Modell mit, sie bleiben, wie sie sind.
  */
 import * as THREE from 'three';
+import { HALTUNG_EIMER } from './tragehaltung.js';
 
 const FINGER = /^(?:thumb|index|middle|ring|pinky)_0\d_([lr])\.quaternion$/;
-const ARM = /^(?:clavicle|upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)_(?:0\d_)?[lr]\.quaternion$/;
 export const TRAGEND = '_Eimer';
 
 const tausche = (clip: THREE.AnimationClip, name: string, spur: (t: THREE.KeyframeTrack) => THREE.KeyframeTrack) =>
@@ -25,10 +25,10 @@ export function bewohnerClips(bank: THREE.AnimationClip[], eigene: THREE.Animati
     return q ? new THREE.QuaternionKeyframeTrack(t.name, [0], seite === 'r' ? [q[0], -q[1], -q[2], q[3]] : q) : t;
   }));
   // Beine und Rumpf aus Gang oder Stand, Arme mit den Eimern: Ein voller Eimer schwingt kaum mit dem Schritt.
-  const eimer = new Map(eigene.find(c => c.name === 'Koerper_Eimer')?.tracks.map(t => [t.name, t] as const));
+  const eimer = new Map(bank.find(c => c.name === HALTUNG_EIMER)?.tracks.map(t => [t.name, t] as const));
   const tragend = !eimer.size ? [] : ['Walk', 'Idle'].flatMap(n => {
     const c = lose.find(x => x.name === n);
-    return c ? [tausche(c, n + TRAGEND, t => { const e = ARM.test(t.name) && eimer.get(t.name); return e ? new THREE.QuaternionKeyframeTrack(t.name, [0], [...e.values.slice(0, 4)]) : t; })] : [];
+    return c ? [tausche(c, n + TRAGEND, t => { const e = eimer.get(t.name); return e ? new THREE.QuaternionKeyframeTrack(t.name, [0], [...e.values.slice(0, 4)]) : t; })] : [];
   });
   return [...lose, ...eigene, ...tragend];
 }

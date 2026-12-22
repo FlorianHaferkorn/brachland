@@ -21,8 +21,11 @@ STOFF = {
     # Gewicht kg/m2, Zug, Druck, Scherung, Biegung, Reibung: Strickwolle ist schwer und weich, Leinen leichter und steifer.
     'jacke': dict(masse=.42, zug=15, druck=10, scher=5, bieg=3, reib=20, abstand=.006),
     # D923: Segeltuch ist dicht und steif, es wirft wenige grosse Falten. Das Schultertuch ist dünner und alt.
-    'feldjacke': dict(masse=.52, zug=30, druck=22, scher=14, bieg=9, reib=16, abstand=.006),
-    'schultertuch': dict(masse=.36, zug=22, druck=16, scher=9, bieg=2.5, reib=14, abstand=.005),
+    # `luft`: Mit der Vorgabe 2 fällt eine Ecke von 0,1 g höchstens 5 cm/s, das Tuch hängt sich dann nie aus und bleibt geknüllt.
+    'feldjacke': dict(masse=.52, zug=30, druck=16, scher=10, bieg=40, reib=10, abstand=.006, luft=.08),
+    'schultertuch': dict(masse=.36, zug=22, druck=10, scher=7, bieg=14, reib=10, abstand=.005, luft=.08),
+    # Die Kapuze liegt auf dem Schultertuch: der Abstand zur Jacke lässt ihm Platz.
+    'kapuze': dict(masse=.40, zug=22, druck=9, scher=6, bieg=8, reib=10, abstand=.012, luft=.08),
     'schuerze': dict(masse=.30, zug=20, druck=14, scher=9, bieg=.9, reib=9, abstand=.005),
 }
 
@@ -90,7 +93,7 @@ for name, w in STOFF.items():
     s.shear_stiffness = s.shear_stiffness_max = w['scher']
     s.bending_stiffness = s.bending_stiffness_max = w['bieg']
     s.tension_damping = s.compression_damping = s.shear_damping = 6
-    s.air_damping = 2
+    s.air_damping = w.get('luft', 2)
     s.vertex_group_mass = 'halt'
     s.pin_stiffness = 2
     s.rest_shape_key = o.data.shape_keys.key_blocks['schnitt']

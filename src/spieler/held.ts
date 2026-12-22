@@ -60,7 +60,7 @@ const BEWOHNER_GESTALT: Record<string, { koerper: 'm' | 'w'; kleid: 'waldlaeufer
 export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Record<string, string>>, ortId?: string): HeldWahl | null {
   const g = BEWOHNER_GESTALT[figur];
   if (!g) return null;
-  const saat = Math.abs(Math.round(blick * 7919 + figur.length * 104729)), fein = HELDFEIN && MAGD_LIEGT_VOR && ortId === 'dorf-magd' && figur === 'magd';
+  const saat = Math.abs(Math.round(blick * 7919 + figur.length * 104729)), fein = HELDFEIN && ortId === 'dorf-magd' && figur === 'magd';
   const haare: Haar[] = g.koerper === 'm' ? ['Buzzed', 'SimpleParted', 'Kahl', 'Long'] : ['Long', 'Buns', 'BuzzedFemale', 'SimpleParted'];
   return {
     name: figur, geschlecht: g.koerper, koerper: g.koerper, kleid: g.kleid,
@@ -81,11 +81,13 @@ export const STANDARD_HELD: HeldWahl = {
 
 /** `?heldfein=1` zeigt die Studie aus D760. Nicht die Vorgabe: Haar und Brauen sind beim Verringern zerfallen. */
 const HELDFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('heldfein') === '1';
-/** Das Modell der Magd ist gebaut, liegt aber noch nicht unter `public/` (Budgetfrage, Ledger D920). Bis dahin bleibt sie auch hinter dem Schalter leicht. */
-const MAGD_LIEGT_VOR = false;
-/** D176: Bewohner tragen die leichten Gestalten; hinter `?heldfein=1` hat die Magd ihr eigenes Modell (D920, `FIGUR=magd tools/heldfein.mjs`). */
+/** D176: Bewohner tragen die leichten Gestalten; hinter `?heldfein=1` hat die Magd ihr eigenes leichtes Modell samt Bewegungen (D920, `tools/fernfigur.mjs`). */
 export function bewohnerPfad(w: Pick<HeldWahl, 'koerper' | 'kleid' | 'gesichtsprofil'>): string {
-  return HELDFEIN && MAGD_LIEGT_VOR && w.gesichtsprofil === 'magd' ? '/figuren/held/w-magd-fein.glb' : `/figuren/held/${w.koerper}-${w.kleid}-leicht.glb`;
+  return HELDFEIN && w.gesichtsprofil === 'magd' ? '/figuren/held/w-magd-fern.glb' : `/figuren/held/${w.koerper}-${w.kleid}-leicht.glb`;
+}
+/** D920: feine Fassung für die Nähe (`src/scenes/nahfigur.ts`, Stube). `null` heisst, das leichte Modell gilt überall. */
+export function bewohnerNahPfad(w: Pick<HeldWahl, 'gesichtsprofil'> | null): string | null {
+  return HELDFEIN && w?.gesichtsprofil === 'magd' ? '/figuren/held/w-magd-fein.glb' : null;
 }
 /** D760: Die Brachgängerin (Waldläuferin) hat ein eigenes Modell aus `tools/heldfein.mjs`. */
 export function gestaltPfad(w: Pick<HeldWahl, 'koerper' | 'kleid'>): string {
@@ -424,6 +426,26 @@ function teileKnochenpalette(mesh: THREE.SkinnedMesh, skelette: THREE.Skeleton[]
     return;
   }
   skelette.push(eigen);
+}
+
+/**
+ * D920: Netze eines zweiten Modells mit demselben Skelett an die Knochen von `traeger` hängen. Beide bewegen sich dann
+ * gleich. Die Bindematrizen bleiben die des Netzes, die Lage der Gruppe spielt beim Skinning keine Rolle. `null`, wenn Knochen fehlen.
+ */
+export function bindeAnSkelett(quelle: THREE.Object3D, traeger: THREE.Object3D): THREE.Group | null {
+  const netze: THREE.SkinnedMesh[] = [], neu = new Map<THREE.Skeleton, THREE.Skeleton>(), knochen = new Map<string, THREE.Bone>(), aus = new THREE.Group();
+  traeger.traverse(o => { if (o instanceof THREE.Bone) knochen.set(o.name, o); });
+  quelle.traverse(o => { if (o instanceof THREE.SkinnedMesh) netze.push(o); });
+  for (const m of netze) {
+    if (!neu.has(m.skeleton)) {
+      const ziel = m.skeleton.bones.map(b => knochen.get(b.name));
+      if (ziel.some(b => !b)) return null;
+      neu.set(m.skeleton, new THREE.Skeleton(ziel as THREE.Bone[], m.skeleton.boneInverses));
+    }
+    m.skeleton = neu.get(m.skeleton)!;
+    aus.add(m);
+  }
+  return netze.length ? aus : null;
 }
 
 /** Unbewegte Hautteile liegen direkt im Raum ihres Elternknotens. Dessen Weltinverse

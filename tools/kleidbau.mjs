@@ -125,13 +125,13 @@ function schuerze(t, jacke) {
 }
 
 if (process.argv[1]?.endsWith('kleidbau.mjs')) (async () => { // Nicht am Modulende warten: `gaengerschnitt.mjs` lädt diese Datei ihrerseits.
-  const [, , art, ordner, ziel] = process.argv, s = await ladeSkelett(), GAENGER = process.env.FIGUR === 'brachgaengerin', t = traeger(s.orte, GAENGER ? GAENGERKOERPER : MAGDKOERPER), teileliste = {};
-  if (GAENGER) { const { feldjacke, schultertuch } = await import('./gaengerschnitt.mjs'); teileliste.feldjacke = feldjacke(t); teileliste.schultertuch = schultertuch(teileliste.feldjacke); } else { teileliste.jacke = jacke(t); teileliste.schuerze = schuerze(t, teileliste.jacke); }
+  const [, , art, ordner, ziel] = process.argv, s = await ladeSkelett(), GAENGER = process.env.FIGUR === 'brachgaengerin', t = traeger(s.orte, GAENGER ? GAENGERKOERPER : MAGDKOERPER), teileliste = {}; let fallkoerper = t;
+  if (GAENGER) { const { feldjacke, haengekoerper, kapuze, schultertuch } = await import('./gaengerschnitt.mjs'); fallkoerper = haengekoerper(t); teileliste.feldjacke = feldjacke(t); teileliste.schultertuch = schultertuch(teileliste.feldjacke); teileliste.kapuze = kapuze(teileliste.feldjacke); } else { teileliste.jacke = jacke(t); teileliste.schuerze = schuerze(t, teileliste.jacke); }
   const bilder = Array.from({ length: BILDER }, (_, i) => s.haltung('Idle', stufe(0, BILDER - 1, i) * .92));
   if (art === 'vor') {
     mkdirSync(ordner, { recursive: true }); const lage = (P, G) => { const o = new Float32Array(BILDER * P.length * 3); bilder.forEach((b, f) => P.forEach((p, i) => { const v = new THREE.Vector3(...p).applyMatrix4(mische(G[i], b, s.nr)); o.set([v.x, v.y, v.z], 3 * (f * P.length + i)); })); return Buffer.from(o.buffer); };
     // Unter der Schürze steckt eine Hose: Beine 13 mm stärker.
-    writeFileSync(join(ordner, 'koerper.f32'), lage(t.P.map((p, i) => p.map((v, k) => v + .013 * stufe(.97, .88, p[1]) * (Math.abs(p[0]) < .25 ? t.N[i][k] : 0))), t.G)); writeFileSync(join(ordner, 'koerper.json'), JSON.stringify({ bilder: BILDER, F: t.F, z: t.P.length }));
+    writeFileSync(join(ordner, 'koerper.f32'), lage(fallkoerper.P.map((p, i) => p.map((v, k) => v + .013 * stufe(.97, .88, p[1]) * (Math.abs(p[0]) < .25 ? t.N[i][k] : 0))), fallkoerper.G)); writeFileSync(join(ordner, 'koerper.json'), JSON.stringify({ bilder: BILDER, F: t.F, z: t.P.length }));
     for (const [name, k] of Object.entries(teileliste)) { writeFileSync(join(ordner, name + '.f32'), lage(k.start, k.G)); writeFileSync(join(ordner, name + '.json'), JSON.stringify({ F: k.F, z: k.start.length, schnitt: k.schnitt, halt: k.halt })); console.log(name, k.start.length, 'Ecken', k.F.length, 'Flächen', k.halt.filter(h => h > .5).length, 'gehalten'); }
   } else if (art === 'nach') {
     mkdirSync(ziel, { recursive: true }); for (const [name, k] of Object.entries(teileliste)) {

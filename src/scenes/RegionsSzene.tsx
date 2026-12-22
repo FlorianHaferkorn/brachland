@@ -151,7 +151,8 @@ import { TIERFEIN } from '../world/gelenktier.js';
 import { wehrlager } from '../world/wehrlager.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
-import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
+import { useNahfigur } from './nahfigur.js';
+import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
@@ -2795,7 +2796,6 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   }), []);
   useEffect(() => { setzeRollen(farben ?? null); }, [setzeRollen, farben]);
   const stoff = useRef<ReturnType<typeof baueKleiderfall>>(null);
-  const lid = useRef<ReturnType<typeof baueLidschlag>>(null);
   const schuerze = useRef<ReturnType<typeof baueWirtSchuerze>>(null);
   const schuerzenBlick = useMemo(() => {
     if (ortId !== 'dorf-wirt') return null;
@@ -2809,8 +2809,6 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   useEffect(() => {
     if (hg) {
       legeGestaltAn(scene, hg);
-      nutzeSchattenhuelle(scene, SCHATTENHUELLEN_EBENE);
-      lid.current = baueLidschlag(scene);
       stoff.current = baueKleiderfall(scene);
       if (ortId === 'dorf-wirt') schuerze.current = baueWirtSchuerze(scene);
       const loeseGrenze = ORTS_BILDTAKT_AN || (WEHRUFER_AN && ORTSPARAMETER.get('wehrfiguren') !== '0')
@@ -2821,7 +2819,6 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
         loeseGrenze?.();
         stoff.current?.loese();
         stoff.current = null;
-        lid.current = null;
       };
     }
     scene.traverse(o => {
@@ -2855,6 +2852,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     clips.aktiv = ziel;
   };
   const gruppe = useRef<THREE.Group>(null);
+  // D920: Die feine Fassung lädt erst in der Nähe und sitzt auf demselben Skelett.
+  const nahfigur = useNahfigur(bewohnerNahPfad(hg), hg, scene, gruppe, SCHATTENHUELLEN_EBENE);
   const gewinkt = useRef(false);
   /**
    * Zustand des Wegstücks: `t` ist die Lage auf dem Stück (0 = am Haus, `gang`
@@ -2960,7 +2959,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
     }
     if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
-    lid.current?.schritt(Math.min(dt, 0.1), LAGE.gespraech === ortId);
+    if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId);
     if (schuerze.current && g) {
       // Nahbereich einschließlich Schatten. In der Ferne nur bei Sicht auf den Wirt.
       g.getWorldPosition(_meldeV);

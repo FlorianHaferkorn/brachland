@@ -2,10 +2,10 @@
  * Regeln des Qualitätstors für Held und Skelett-Kreaturen (D713, D715), getrennt von `quality.ts`, damit die Gegenprobe
  * (`tests/figurentor.test.ts`) sie ohne Dateien prüfen kann. Ausnahmen gelten nur für namentlich geführte Dateien.
  */
-/** D715: Nahstufe der Hauptfigur. Deckel in KB, knapp über dem Messwert. Lädt nur bei Bedarf und steht nicht im Precache. */
-export const HELD_NAH: ReadonlyMap<string, number> = new Map([['w-waldlaeufer-fein.glb', 3000]]);
+/** D715: Nahstufe der Hauptfigur, D920: der Magd (von der Leitung bis 2.800 freigegeben). Deckel in KB, knapp über dem Messwert. Lädt nur bei Bedarf und steht nicht im Precache. */
+export const HELD_NAH: ReadonlyMap<string, number> = new Map([['w-waldlaeufer-fein.glb', 3000], ['w-magd-fein.glb', 2700]]);
 /** Budget einer Datei unter `public/figuren/held` in KB. */
-export const heldGrenze = (f: string): number => HELD_NAH.get(f) ?? (f === 'held-clips.glb' ? 1400 : f.includes('-leicht') ? 650 : 1300);
+export const heldGrenze = (f: string): number => HELD_NAH.get(f) ?? (f === 'held-clips.glb' ? 1400 : f.includes('-fern') ? 250 : f.includes('-leicht') ? 650 : 1300);
 
 /** D713/D715: Kreaturen mit eigenem Lader. `kb` ist der Deckel nach Messung, `bilder` erlaubt TEXCOORD_0 und eingebettete Bilder. */
 export const SKELETT: ReadonlyMap<string, { kb: number; bilder: boolean }> = new Map([

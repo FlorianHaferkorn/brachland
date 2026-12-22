@@ -12,10 +12,11 @@ const bank = [
   clip('Idle', spur('index_01_l', LOCKER), spur('index_01_r', FAUST), spur('upperarm_r', [0, 0, 0, 1])),
   clip('Walk', spur('index_01_l', LOCKER), spur('index_01_r', FAUST), spur('upperarm_r', [0, 0, .1, 1]), spur('calf_r', BEIN)),
 ];
+bank.push(clip('Haltung_Eimer', spur('index_01_l', FAUST), spur('index_01_r', FAUST), spur('upperarm_r', ARM)));
 const wert = (c: THREE.AnimationClip[], n: string, t: string) => [...c.find(x => x.name === n)!.tracks.find(x => x.name === t + '.quaternion')!.values].map(v => Math.round(v * 100) / 100);
 
 assert.equal(bewohnerClips(bank, []), bank, 'Ohne eigene Clips bleibt die Bank dieselbe');
-const eigene = [clip('Koerper_Eimer', spur('index_01_l', FAUST), spur('index_01_r', FAUST), spur('upperarm_r', ARM), spur('calf_r', [1, 0, 0, 0]))], neu = bewohnerClips(bank, eigene);
+const eigene = [clip('Koerper_Schoepfen', spur('calf_r', [1, 0, 0, 0]))], neu = bewohnerClips(bank, eigene);
 assert.deepEqual(wert(neu, 'Walk', 'index_01_r'), [.1, -.2, -.3, .9], 'Die rechte Hand ist die gespiegelte linke');
 assert.deepEqual(wert(neu, 'Walk_Eimer', 'index_01_r'), FAUST, 'Am Eimer greift die Hand zu');
 assert.deepEqual(wert(neu, 'Walk_Eimer', 'upperarm_r'), ARM, 'Der Arm hängt mit dem Eimer');
