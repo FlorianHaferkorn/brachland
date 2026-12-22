@@ -34,14 +34,24 @@ export function weich(feld, maske, B, H, ch, r) {
 }
 /** Ausgleich zum Tonwert des Spiels, gemessen an zwölf Gesichtspunkten gegen das Zielbild (D773): Ohne ihn wirkte die Haut blass, Grün und Blau lagen meist 15–40 % zu hoch. */
 const STICH = [.97, .81, .74];
+/** Wimpernlinie am Oberlid und Lidfalte darüber, je 0–1, aus der wirklichen Lidkante (mm im Zielbildmass, eine Liste je Seite). Beides liess `hautrein` mit dem offenen Auge weg (D775). */
+export function lidstrich(kanten) {
+  const oben = kanten.map(k => { const q = k.map(([x, y]) => [Math.abs(x), y]).sort((a, b) => a[0] - b[0]), a = q[0], e = q.at(-1); return [a, ...q.filter(([x, y]) => y > a[1] + (e[1] - a[1]) * (x - a[0]) / (e[0] - a[0]) + .4), e]; });
+  return ([x, y]) => {
+    const q = oben[x < 0 ? 0 : 1], s = Math.abs(x); if (s < q[0][0] - 2 || s > q.at(-1)[0] + 3 || Math.abs(y) > 14) return [0, 0];
+    let i = 1; while (i < q.length - 1 && q[i][0] < s) i++; const [a, b] = [q[i - 1], q[i]], kante = a[1] + (b[1] - a[1]) * klemme((s - a[0]) / Math.max(.01, b[0] - a[0]), 0, 1.4), t = klemme((s - q[0][0]) / (q.at(-1)[0] - q[0][0])), d = y - kante;
+    const rand = stufe(-.06, .06, t) * stufe(1.12, 1, t), weit = .8 + 1.1 * Math.sin(Math.PI * klemme(t, .02, .95)) ** .7;
+    return [stufe(1.15 + .5 * t, .35, d) * stufe(-1.6, -.5, d) * rand * (.6 + .4 * stufe(.1, .4, t)), stufe(.9, .15, Math.abs(d - weit)) * rand];
+  };
+}
 /** Gesichtsinsel in Anteilen der UV. Nur dieser Ausschnitt wird gerechnet, das Zielbild in halber Auflösung: Feiner ist es nicht. */
 const FELD = [.63, .16, 1, .86], HALB = 2;
 /** `netz` in Metern (vorn −z), `studie` RGB-Rohbild B × H über die ganze UV. Liefert das neue Rohbild. */
-export async function zielhaut(netz, studie, B, H, datei = 'docs/bilder/zielbild/g150-brachgaengerin-studie-01.png') {
+export async function zielhaut(netz, studie, B, H, kanten = null, datei = 'docs/bilder/zielbild/g150-brachgaengerin-studie-01.png') {
   const { data, info } = await sharp(datei).removeAlpha().raw().toBuffer({ resolveWithObject: true }), LIN = Float32Array.from({ length: 256 }, (_, i) => lin(i));
   const pix = (x, y) => { x = klemme(x - .5, 0, info.width - 1.01); y = klemme(y - .5, 0, info.height - 1.01); const X = x | 0, Y = y | 0, a = x - X, b = y - Y, o = (i, j, k) => LIN[data[3 * ((Y + j) * info.width + X + i) + k]]; return [0, 1, 2].map(k => (o(0, 0, k) * (1 - a) + o(1, 0, k) * a) * (1 - b) + (o(0, 1, k) * (1 - a) + o(1, 1, k) * a) * b); };
   const x0 = Math.floor(FELD[0] * B / HALB), y0 = Math.floor(FELD[1] * H / HALB), b = Math.floor(FELD[2] * B / HALB) - x0, h = Math.floor(FELD[3] * H / HALB) - y0, z = b * h;
-  const da = new Uint8Array(z), bt = new Float32Array(z), P = i => [-1000 * netz.pos[3 * i], 1000 * (netz.pos[3 * i + 1] - 1.6524), -1000 * (netz.pos[3 * i + 2] + .076)], N = i => [-netz.nor[3 * i], netz.nor[3 * i + 1], -netz.nor[3 * i + 2]];
+  const da = new Uint8Array(z), bt = new Float32Array(z), lt = new Float32Array(z), ft = new Float32Array(z), strich = kanten && lidstrich(kanten), P = i => [-1000 * netz.pos[3 * i], 1000 * (netz.pos[3 * i + 1] - 1.6524), -1000 * (netz.pos[3 * i + 2] + .076)], N = i => [-netz.nor[3 * i], netz.nor[3 * i + 1], -netz.nor[3 * i + 2]];
   const schichten = Object.entries(ANSICHTEN).map(([name, a]) => ({ name, ...a, farbe: new Float32Array(z * 3), w: new Float32Array(z), nor: new Float32Array(z * 3) }));
   for (let t = 0; t < netz.idx.length; t += 3) {
     const e = [0, 1, 2].map(k => netz.idx[t + k]), s = e.map(i => [netz.uv[2 * i] * B / HALB - x0, netz.uv[2 * i + 1] * H / HALB - y0]), A = (s[1][0] - s[0][0]) * (s[2][1] - s[0][1]) - (s[2][0] - s[0][0]) * (s[1][1] - s[0][1]); if (!A || s.some(p => p[0] < 0 || p[1] < 0 || p[0] >= b || p[1] >= h)) continue;
@@ -49,7 +59,7 @@ export async function zielhaut(netz, studie, B, H, datei = 'docs/bilder/zielbild
     for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(h - 1, Math.max(...ys)); y++) for (let x = Math.max(0, Math.floor(Math.min(...xs))); x <= Math.min(b - 1, Math.max(...xs)); x++) {
       const v = ((x + .5 - s[0][0]) * (s[2][1] - s[0][1]) - (s[2][0] - s[0][0]) * (y + .5 - s[0][1])) / A, c = ((s[1][0] - s[0][0]) * (y + .5 - s[0][1]) - (x + .5 - s[0][0]) * (s[1][1] - s[0][1])) / A, a = 1 - v - c, o = y * b + x; if (a < -.05 || v < -.05 || c < -.05 || da[o]) continue; da[o] = 1;
       const p = [0, 1, 2].map(k => a * Q[0][k] + v * Q[1][k] + c * Q[2][k]), n = [0, 1, 2].map(k => a * M[0][k] + v * M[1][k] + c * M[2][k]), l = Math.hypot(...n); for (let k = 0; k < 3; k++) n[k] /= l;
-      bt[o] = brauenton(p);
+      bt[o] = brauenton(p); if (strich) [lt[o], ft[o]] = strich(p);
       for (const q of schichten) { const w = q.gewicht(p, n) * hautrein(p); if (w < .004) continue; const f = pix(...q.ort(p)); q.w[o] = w; for (let k = 0; k < 3; k++) { q.farbe[3 * o + k] = f[k]; q.nor[3 * o + k] = n[k]; } }
     }
   }
@@ -73,22 +83,22 @@ export async function zielhaut(netz, studie, B, H, datei = 'docs/bilder/zielbild
   for (let o = 0; o < z; o++) { const nah = klemme(zg.maske[o] * 6); wf[o] = stufe(.05, .6, W[o]); for (let k = 0; k < 3; k++) { const i = 3 * o + k, grund = nah * zg.feld[i] + (1 - nah) * (fern[i] || z0[k] / n0); zf[i] = W[o] ? ziel[i] : grund; sf[i] = .5 * grund + .5 * a[i] * z0[k] / g0[k]; } }
   const aus = Buffer.from(studie);
   for (let y = 0; y < HH; y++) for (let x = 0; x < HB; x++) {
-    const X = klemme((x + .5) / HALB - .5, 0, b - 1.01), Y = klemme((y + .5) / HALB - .5, 0, h - 1.01), i = X | 0, j = Y | 0, p = X - i, q = Y - j, o = j * b + i, m = [(1 - p) * (1 - q), p * (1 - q), (1 - p) * q, p * q], e = [o, o + 1, o + b, o + b + 1], n = 3 * (y * HB + x), nach = 3 * ((y + y0 * HALB) * B + x + x0 * HALB); let w = 0, br = 0; for (let c = 0; c < 4; c++) { w += m[c] * wf[e[c]]; br += m[c] * bt[e[c]]; }
-    for (let k = 0; k < 3; k++) { let zi = 0, st = 0; for (let c = 0; c < 4; c++) { zi += m[c] * zf[3 * e[c] + k]; st += m[c] * sf[3 * e[c] + k]; } const pore = klemme(voll[n + k] / Math.max(.004, fein[n + k]), .75, 1.3); aus[nach + k] = Math.round(klemme(srgb((w * zi + (1 - w) * st) * pore * STICH[k] * (1 - [.5, .54, .56][k] * br)), 0, 255)); }
+    const X = klemme((x + .5) / HALB - .5, 0, b - 1.01), Y = klemme((y + .5) / HALB - .5, 0, h - 1.01), i = X | 0, j = Y | 0, p = X - i, q = Y - j, o = j * b + i, m = [(1 - p) * (1 - q), p * (1 - q), (1 - p) * q, p * q], e = [o, o + 1, o + b, o + b + 1], n = 3 * (y * HB + x), nach = 3 * ((y + y0 * HALB) * B + x + x0 * HALB); let w = 0, br = 0, li = 0, fa = 0; for (let c = 0; c < 4; c++) { w += m[c] * wf[e[c]]; br += m[c] * bt[e[c]]; li += m[c] * lt[e[c]]; fa += m[c] * ft[e[c]]; }
+    for (let k = 0; k < 3; k++) { let zi = 0, st = 0; for (let c = 0; c < 4; c++) { zi += m[c] * zf[3 * e[c] + k]; st += m[c] * sf[3 * e[c] + k]; } const pore = klemme(voll[n + k] / Math.max(.004, fein[n + k]), .75, 1.3); aus[nach + k] = Math.round(klemme(srgb((w * zi + (1 - w) * st) * pore * STICH[k] * (1 - [.5, .54, .56][k] * br) * (1 - [.86, .9, .92][k] * li) * (1 - [.62, .7, .73][k] * fa)), 0, 255)); }
   }
   return aus;
 }
 
 /** Iris, Limbus, Lederhaut und Glanz als Bild von `n` Punkten, `mm` Punkte je Millimeter, Mitte = Pupille. sRGB, rechtes und linkes Auge teilen es. */
-export function augenbild(n, mm, ton = { innen: [90, 65, 42], aussen: [52, 43, 33], leder: [128, 112, 98] }) {
+export function augenbild(n, mm, ton = { innen: [84, 60, 39], aussen: [76, 56, 40], leder: [138, 122, 113] }) {
   const aus = Buffer.alloc(n * n * 3), wurf = (i, s) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); }, glatt = t => t * t * (3 - 2 * t);
   const ring = (w, zahl, s) => { const t = (w / (2 * Math.PI) + 1) * zahl, i = Math.floor(t); return wurf(i % zahl, s) * (1 - glatt(t - i)) + wurf((i + 1) % zahl, s) * glatt(t - i); };
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const dx = (x + .5 - n / 2) / mm, dy = (n / 2 - y - .5) / mm, l = Math.hypot(dx, dy), w = Math.atan2(dy, dx), r = l / 6.1, faser = .5 * ring(w + .05 * Math.sin(l * 3), 90, 1) + .3 * ring(w, 210, 2) + .2 * ring(w - .04 * l, 37, 3), krause = stufe(.52, .44, r + .05 * (ring(w, 31, 5) - .5));
+    const dx = (x + .5 - n / 2) / mm, dy = (n / 2 - y - .5) / mm, l = Math.hypot(dx, dy), w = Math.atan2(dy, dx), r = l / 5.8, faser = .5 * ring(w + .05 * Math.sin(l * 3), 90, 1) + .3 * ring(w, 210, 2) + .2 * ring(w - .04 * l, 37, 3), krause = stufe(.66, .36, r + .08 * (ring(w, 31, 5) - .5));
     // Iris: Fasern strahlen aus, am Pupillenrand die hellere Krause, aussen der dunkle Limbus. Oben liegt der Schatten des Lids.
-    const iris = ton.innen.map((c, k) => { const g = c * krause + ton.aussen[k] * (1 - krause); return g * (.58 + .85 * faser) * (1 - .62 * stufe(.8, 1.02, r)) * (.72 + .28 * stufe(4.5, 0, dy)) * (1 + .28 * stufe(1, -5, dy)); });
-    const ader = Math.max(0, 1 - Math.abs(ring(w + .13 * Math.sin(l * 1.7) + .05 * Math.sin(l * 4.1), 44, 7) - .5) * 26) * stufe(7.5, 12, l), rosa = stufe(8, 13.5, l), leder = ton.leder.map((c, k) => c * (1 - [.05, .15, .17][k] * rosa) * (1 - [.06, .24, .24][k] * ader) * (.8 + .2 * stufe(5.9, 7.4, l)));
-    const p = stufe(2.25, 1.95, l), i = stufe(6.35, 5.75, l), o = 3 * (y * n + x); for (let k = 0; k < 3; k++) aus[o + k] = Math.round(klemme((leder[k] * (1 - i) + iris[k] * i) * (1 - p) + [9, 8, 8][k] * p, 0, 255));
+    const iris = ton.innen.map((c, k) => { const g = c * krause + ton.aussen[k] * (1 - krause); return g * (.74 + .52 * faser) * (1 - .42 * stufe(.74, 1.04, r)) * (.5 + .5 * stufe(5, 1.8, dy)) * (1 + .2 * stufe(1, -5, dy)); });
+    const ader = Math.max(0, 1 - Math.abs(ring(w + .13 * Math.sin(l * 1.7) + .05 * Math.sin(l * 4.1), 44, 7) - .5) * 26) * stufe(7.5, 12, l), rosa = stufe(8, 13.5, l), leder = ton.leder.map((c, k) => c * (1 - [.05, .15, .17][k] * rosa) * (1 - [.06, .24, .24][k] * ader) * (.84 + .16 * stufe(5.6, 7.2, l)) * (.68 + .32 * stufe(5, 2.4, dy)));
+    const p = stufe(2.25, 1.95, l), i = stufe(6.15, 5.25, l), o = 3 * (y * n + x); for (let k = 0; k < 3; k++) aus[o + k] = Math.round(klemme((leder[k] * (1 - i) + iris[k] * i) * (1 - p) + [9, 8, 8][k] * p, 0, 255));
   }
   return aus;
 }

@@ -91,6 +91,11 @@ legeGestaltAn(scene, STANDARD_HELD, 'oberflaeche');
   scene.updateMatrixWorld(true);
   for (const y of [1.45, 1.47, 1.49]) assert.equal(vorn(0, y)?.object.name, 'Kopf', `Ausschnitt bei ${y} m verdeckt`);
   for (const x of [-.09, .09]) for (const y of [1.4, 1.44]) assert.notEqual(vorn(x, y)?.object.name, 'Kopf', `Haut stösst bei ${x}/${y} m durch die Jacke`);
+  // D777: Zwischen Vorderansicht und Profil begrenzte nichts die Wange, sie wurde zur Hamsterbacke. Mass: Tiefe hinter der Hornhaut (z −.076) neben und unter dem Mund, in mm.
+  for (const seite of [-1, 1]) for (const [x, y, mindest] of [[50, -60, 10], [55, -60, 18], [60, -50, 24]]) {
+    const t = vorn(seite * x / 1000, 1.6524 + y / 1000); assert.equal(t?.object.name, 'Kopf'); const tief = (t.point.z + .076) * 1000;
+    assert(tief > mindest, `Wange bei ${seite * x}/${y} mm nur ${tief.toFixed(1)} mm hinter der Hornhaut`);
+  }
 }
 
 // Lidschlag: schliesst ganz, öffnet ganz, und beide Netze laufen gleich.
