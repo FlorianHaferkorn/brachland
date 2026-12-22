@@ -68,19 +68,21 @@ pruefe('Stamm zwischen Figur und Gegner: Arm bleibt lang statt auf 1,3 m zu fall
 pruefe('Einziehen hart', kuerzungSchritt(0, 3, 1 / 60) === 3);
 pruefe('Ausfahren weich', kuerzungSchritt(3, 0, 1 / 60) > 2.8 && kuerzungSchritt(3, 0, 1) === 0);
 
-// D781: Hang hinter der Figur hebt die Kamera, statt sie heranzuziehen.
+// D781: Hang hinter der Figur hebt die Kamera, statt sie heranzuziehen — nur so weit wie nötig.
 {
-  const o = { x: 0, z: 0, gier: 0, neigung: 0.32, weit: 6, max: 1.05 };
+  const o = { x: 0, z: 0, blickY: 8.35, gier: 0, neigung: 0.32, weit: 6, max: 1.05 };
   pruefe('ebener Boden: keine Hebung', hangHebung({ ...o, boden: () => 7 }) === 0);
-  pruefe('bergab hinter der Figur: keine Hebung', hangHebung({ ...o, boden: (_x, z) => -0.5 * z }) === 0);
-  const h = hangHebung({ ...o, boden: (_x, z) => Math.tan(Math.PI / 6) * Math.max(0, z) });
-  const soll = Math.atan(Math.tan(0.32) + Math.tan(Math.PI / 6)) - 0.32;
-  pruefe('30°-Hang hinter der Figur: Kamera steigt um den Hang', Math.abs(h - soll) < 0.005, `${(h * 180 / Math.PI).toFixed(1)}°`);
-  const hang: Versperrt = (_x, y, z) => y < Math.tan(Math.PI / 6) * Math.max(0, z) + 0.45;
-  const lage = (n: number) => freieLaenge([0, 1.35, 0], [0, 1.35 + Math.sin(n) * 6, Math.cos(n) * 6], hang, 0.35);
-  pruefe('… und der Arm wird dort länger', lage(0.32 + h) > lage(0.32) + 1, `${lage(0.32).toFixed(2)} → ${lage(0.32 + h).toFixed(2)} m`);
-  pruefe('Steilwand: nie über die Obergrenze', 0.32 + hangHebung({ ...o, boden: (_x, z) => (z > 1 ? 40 : 0) }) <= 1.05 + 1e-9);
-  pruefe('Blick nach oben bleibt auf ebenem Boden', hangHebung({ ...o, neigung: -0.3, boden: () => 0 }) === 0);
+  pruefe('bergab hinter der Figur: keine Hebung', hangHebung({ ...o, boden: (_x, z) => 7 - 0.5 * z }) === 0);
+  pruefe('Böschung 0,7 m ab 1,5 m (Figur im Bachbett): keine Hebung', hangHebung({ ...o, boden: (_x, z) => (z > 1.5 ? 7.7 : 7) }) === 0);
+  const boden = (_x: number, z: number) => 7 + Math.tan(Math.PI / 6) * Math.max(0, z);
+  const h = hangHebung({ ...o, boden });
+  const hang: Versperrt = (x, y, z) => y < boden(x, z) + 0.45;
+  const lage = (n: number) => freieLaenge([0, 8.35, 0], [0, 8.35 + Math.sin(n) * 6, Math.cos(n) * 6], hang, 0.35);
+  pruefe('30°-Hang: Kamera steigt, aber höchstens 10°', h > 0.02 && h < 10 * Math.PI / 180, `${(h * 180 / Math.PI).toFixed(1)}°`);
+  pruefe('… und der ganze Arm ist dort frei', lage(0.32 + h) === 6 && lage(0.32) < 5, `${lage(0.32).toFixed(2)} → ${lage(0.32 + h).toFixed(2)} m`);
+  const steil = (_x: number, z: number) => (z > 2 ? 47 : 7);
+  pruefe('Steilwand: nie über die Obergrenze', 0.32 + hangHebung({ ...o, boden: steil }) <= 1.05 + 1e-9);
+  pruefe('Blick nach oben auf ebenem Boden bleibt', hangHebung({ ...o, neigung: -0.3, boden: () => 7 }) === 0);
 }
 
 console.log(`\n${ok} bestanden, ${fehler} fehlgeschlagen\n`);

@@ -80,23 +80,32 @@ export function kuerzungSchritt(kuerzung: number, soll: number, dt: number, rate
 /**
  * D781: Um wie viel (rad) die Kamera steigen muss, weil das Gelände **hinter** der Figur ansteigt.
  * Bisher drückte so ein Hang den Arm bis auf `KAMERA_MIN` an die Figur: Füsse und Kampffläche weg
- * (G-152). Gehoben wird um den Anstieg über den Boden unter der Figur — auf ebenem Grund und bergab
- * ist die Hebung 0, und wer nach oben schaut, schaut weiter nach oben.
+ * (G-152). Gehoben wird nur so weit wie nötig: Der Arm bleibt `luft` über dem Boden, und von der
+ * Kamera sind die Knie (0,9 m unter dem Blickpunkt) zu sehen. Abgezogen wird, was schon ebener Grund
+ * verlangte — dort bleibt alles wie vorher, auch beim Blick nach oben. Ein Absatz unter dem Arm (Bachbett,
+ * Böschung) hebt nichts (im Bild gesehen: die erste Fassung hob dort bis fast senkrecht).
  */
 export function hangHebung(o: {
-  x: number; z: number; gier: number; neigung: number; weit: number; max: number;
+  x: number; z: number; blickY: number; gier: number; neigung: number; weit: number; max: number;
   boden: (x: number, z: number) => number;
 }): number {
   const sx = Math.sin(o.gier), sz = Math.cos(o.gier);
-  const waag = o.weit * Math.cos(o.neigung), fuss = o.boden(o.x, o.z);
+  const waag = o.weit * Math.cos(o.neigung), fuss = o.boden(o.x, o.z), knie = o.blickY - 0.9;
   const proben = Math.max(1, Math.ceil(waag / PROBE_ABSTAND));
-  let steil = 0;
+  let hang = Math.tan(o.neigung), eben = hang;
+  // Steigung (tan), die ein Boden der Höhe `h` im waagerechten Abstand `s` verlangt.
+  const noetig = (h: number, s: number) => Math.max(
+    (h + 0.5 - o.blickY) / s,
+    ((h + 0.1 - knie) * (waag / s) - (o.blickY - knie)) / waag,
+  );
   for (let i = 1; i <= proben; i++) {
     const s = (waag * i) / proben;
     // Näher als 0,6 m zählt nicht: eine Stufe unter den Füssen ist kein Hang.
-    if (s >= 0.6) steil = Math.max(steil, (o.boden(o.x + sx * s, o.z + sz * s) - fuss) / s);
+    if (s < 0.6) continue;
+    hang = Math.max(hang, noetig(o.boden(o.x + sx * s, o.z + sz * s), s));
+    eben = Math.max(eben, noetig(fuss, s));
   }
-  return Math.max(0, Math.min(o.max, Math.atan(Math.tan(o.neigung) + steil)) - o.neigung);
+  return Math.max(0, Math.min(o.max, Math.atan(hang)) - Math.min(o.max, Math.atan(eben)));
 }
 
 /**

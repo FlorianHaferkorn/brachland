@@ -6193,7 +6193,7 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     const weit = GROESSE.kameraAbstand * zoom.current;
     // D781: Steigt das Gelände hinter der Figur, schaut die Kamera von weiter oben, statt an sie heranzufahren.
     const hangSoll = hangHebung({
-      x: p.x, z: p.z, gier: g, neigung: neigung.current.winkel, weit, max: NEIGUNG_MAX,
+      x: p.x, z: p.z, blickY, gier: g, neigung: neigung.current.winkel, weit, max: NEIGUNG_MAX,
       boden: (x, z) => hoeheAufFlaeche(feld, x, z),
     });
     hebung.current += (hangSoll - hebung.current) * Math.min(1, dt * (hangSoll > hebung.current ? 6 : 2.5));
