@@ -17,9 +17,10 @@ import * as THREE from 'three';
 import type { Weltdaten, Biom, LoD2Koerper } from './osm.js';
 import { imPolygon } from './osm.js';
 import { PALETTE } from './palette.js';
-import { HAUSPLANUM_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
+import { HAUSPLANUM_AN, KIRCHEN_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
 import { baueBetontor, baueBlockwand, type HausReferenz, type HausQuad } from './hausbauteil.js';
 import { baueTraufspur, type Traufmaske } from './traufspur.js';
+import { baueKirche, kirchendaten, plausiblesDach } from './kirche.js';
 import { baueSchieberhaus, schieberhausKoerper, SCHIEBERHAUS_BETON, BRUCHBETON } from './schieberhaus.js';
 import { baueHochrunst, istHochrunst, hochrunstTraufe, HOCHRUNST_MATERIAL } from './hochrunst.js';
 import { baueTorfhuette, torfhuettenKoerper, TORFHUETTE_MATERIAL } from './torfhuette.js';
@@ -728,7 +729,14 @@ export function baueGebaeude(
      * D290: Mit LoD2 kommen Traufhöhe, Firsthöhe, Dachform und Firstrichtung aus den amtlichen 3D-Gebäudemodellen
      * (echte Silhouette); die Geschosszahl folgt aus der Traufe (≈ 2,9 m je Geschoss). Ohne LoD2 wie bisher aus OSM.
      */
-    const echt2 = (LOD2_AN || amtlich) && g.lod2 ? g.lod2 : null;
+    let echt2 = (LOD2_AN || amtlich) && g.lod2 ? g.lod2 : null;
+    const kirche = KIRCHEN_AN && echt2 ? kirchendaten(g.art, g.punkte) : undefined;
+    const kirchenhoehe = echt2?.f ?? 0;
+    if (KIRCHEN_AN && echt2 && !amtlich && echt2.d !== 1000 && echt2.d !== 2100) {
+      // D751: Eine Firsthöhe über 50° Dachneigung gehört zu Turm oder Wand, nicht zum Dach.
+      const hu = orientierteHuelle(p, echt2.w == null ? undefined : echt2.w * Math.PI / 180);
+      echt2 = { ...echt2, ...plausiblesDach(echt2.t, echt2.f, hu.maxV - hu.minV, g.art === 'church' || g.art === 'chapel') };
+    }
     const nachbargrundrisse = amtlich && milbingerHaus
       ? echt2?.koerper?.filter(k => k !== amtlich).map(k => k.grundriss) : undefined;
     const sockelNachbarn = milbingerBoden ? (nachbargrundrisse ?? []).map(r => r.map(([lat, lon]) => zuWelt(lat, lon))) : [];
@@ -909,6 +917,13 @@ export function baueGebaeude(
     const ortsprofil = grundalter && nutzung ? altereNachNutzung(nutzung.zustand, grundalter, klein) : grundalter;
     alterungJetzt = ortsprofil ? packeBaualterung(ortsprofil) + (nutzung ? 16 : 0) : weltAltert ? .5 : 0;
     const bewohntHaus = stufeJetzt === 0;
+    if (kirche) {
+      aoTraufe = boden + kirche.schiff.wand;
+      baueKirche(kirche, g.punkte.map(([lat, lon]) => zuWelt(lat, lon)), fuss, boden, kirchenhoehe - (platz?.ueberTiefstem ?? 0),
+        terrain.hoeheAn, quadNach, { wand: WAND, dach: DACH, helm: ALTE_SCHINDEL, sockel: SOCKEL, glas: FENSTER, holz: TUER, stein: SICHTBETON });
+      faerbeFassade(g.fassade, ersteEcke);
+      continue;
+    }
     const wohnGrenze = wohnVorn ? minU + breite * 0.42 : maxU - breite * 0.42;
     /** Liegt ein Weltpunkt im Wirtschaftsteil (Tenne/Stall)? */
     const imStall = (x: number, z: number) => {

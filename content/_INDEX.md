@@ -49,6 +49,7 @@ owns: *.json
 | `strassenpunkte.json` | D539: OSM-Knoten für Lampen, Ortstafeln und Tempo sowie aus Wegnamen und `lit=yes` abgeleitete Ausstattung beider Regionen. Erzeugt mit `../tools/strassenpunkte.py`, Herkunft in `../assets/HERKUNFT.md`. |
 | `hochrunsthuette.json` | OSM-Anker und entworfene Bauhöhen der Diensthütte Hochrunstfilze. |
 | `schieberhaus.json` | OSM-Anker und Maße der gestalteten Wartungsöffnungen am Wehr. |
+| `kirchen.json` | D751: Schiff, Chor, Anbau und Turm je Kirche als Ecken des Grundrisses, dazu Turmform, Wandhöhe und Dachneigung. |
 | `stauwehr-stroemung.json` | Lage und Ausdehnung der beiden angeströmten Wasserblöcke, Bachrichtungen am Stauwehr. |
 | `stauwehr-baeume.json` | D745: Baumstandorte (Ost, Süd, Höhe des alten Holzes in Metern), gelichtete Stämme und Farnhorste am Stauwehr. Seit D749 die einzige Quelle, der alte Blender-Wald ist aus der GLB entfernt. |
 | `stauwehr-wald.json` | D531: Gruppen aus Findlingen, Totholz und Farn am Stauwehr, jeweils mit Spielkoordinate, Modellvariante, Drehung und Maßstab. |
