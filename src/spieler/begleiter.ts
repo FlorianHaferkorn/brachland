@@ -63,3 +63,38 @@ export function folge(b: Begleiter, sx: number, sz: number, dt: number): void {
     else { b.x += dx / d * weg; b.z += dz / d * weg; weg = 0; }
   }
 }
+
+/**
+ * D798: Vom Ende des Kampfs bis zu seinem Platz am Bach. `folgt`: auf der Spur der Spielfigur. `zumPlatz`: Sie ist bei
+ * der Magd, er geht das letzte Stück allein. `steht`: angekommen, ab hier gilt der feste Platz des Stücks.
+ */
+export const ANKUNFT = { naheZiel: 25, verloren: 60, gang: 1.4 } as const;
+export type Begleitphase = 'folgt' | 'zumPlatz' | 'steht';
+export interface Begleitumstand {
+  spieler: readonly [number, number];
+  /** Wohin sie unterwegs ist (die Magd). */
+  ziel: readonly [number, number];
+  /** Sein Platz am Bach. */
+  platz: readonly [number, number]; blick: number;
+  /** Ist einer der beiden Orte, sein jetziger oder sein Platz, im Bild? Vor ihren Augen springt er nicht. */
+  zuSehen: boolean;
+  /** Sie kämpft: Er wartet. */
+  ruht?: boolean;
+}
+
+export function begleitschritt(b: Begleiter, phase: Begleitphase, u: Begleitumstand, dt: number): Begleitphase {
+  const [sx, sz] = u.spieler, [px, pz] = u.platz;
+  const da = (): Begleitphase => { b.x = px; b.z = pz; b.blick = u.blick; b.tempo = 0; b.spur = []; return 'steht'; };
+  if (phase === 'steht') return da();
+  if (!u.zuSehen && Math.hypot(sx - b.x, sz - b.z) > ANKUNFT.verloren) return da();
+  if (u.ruht) { b.tempo = 0; return phase; }
+  if (phase === 'folgt') {
+    if (Math.hypot(sx - u.ziel[0], sz - u.ziel[1]) >= ANKUNFT.naheZiel) { folge(b, sx, sz, dt); return 'folgt'; }
+    b.spur = [];
+  }
+  const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz), weg = ANKUNFT.gang * dt;
+  if (d <= Math.max(weg, 0.05)) return da();
+  b.tempo = ANKUNFT.gang; b.blick = Math.atan2(-dx, -dz);
+  b.x += dx / d * weg; b.z += dz / d * weg;
+  return 'zumPlatz';
+}

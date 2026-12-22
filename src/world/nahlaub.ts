@@ -7,10 +7,10 @@
  * stehen, der Schatten auch: Das Tiefenmaterial bekommt diesen Teil nicht.
  * Abweichung von der Wirklichkeit (D398): Ein echter Zweig vor dem Auge verdeckt die Sicht.
  */
-export const NAHLAUB = { weg: 1.2, bis: 2.4 } as const;
+export const NAHLAUB = { weg: 1.6, bis: 2.0 } as const;
 
-/** Sichtbare Änderung, darum erst mit `?nahlaub=1` (Bildregel vom 22.12.2026). Ohne Browser (Tests) an. */
-export const NAHLAUB_AN = typeof location === 'undefined' || new URLSearchParams(location.search).get('nahlaub') === '1';
+/** `?nahlaub=0` zeigt den alten Stand. */
+export const NAHLAUB_AN = typeof location === 'undefined' || new URLSearchParams(location.search).get('nahlaub') !== '0';
 
 /** Hinter der Laubdeckung einsetzen; `maske` ist über 0,5 bei Laub. Braucht `vViewPosition` (beleuchtete Materialien). */
 export const nahlaubGlsl = (maske: string) => /* glsl */ `

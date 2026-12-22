@@ -76,6 +76,24 @@ const KERNE: Record<string, Kern[]> = {
     { id: 'oental-stau', zeichen: 'M', name: 'Stau am Kalkbruch', kern: [1450, 650],
       begruendung: 'Stauwasser vor dem Wehr mit der Kalkbruch-Insel und der Kapelle (vor dem Wandel nur mit Tauchzeug, D391). Grenze zum Seeboden: die Engstelle vor dem Bahnhof.' },
   ],
+  aschefeld: [
+    { id: 'aschefeld-rain', zeichen: 'A', name: 'Wald am Rain', kern: [-1250, -900],
+      begruendung: 'Bewaldete Terrasse am Übergang aus dem Fahlmoos, mit der Kapelle am Rain. Das Ankunftsrevier. Grenze nach Osten: die Kante zum Gleisfeld.' },
+    { id: 'aschefeld-leitung', zeichen: 'B', name: 'Schneise der Ölleitung', kern: [-1300, 900],
+      begruendung: 'Felder und Waldränder beiderseits der Leitungsschneise. Offenes Gelände ohne Haus und ohne Zuflucht.' },
+    { id: 'aschefeld-gleisfeld', zeichen: 'C', name: 'Gleisfeld', kern: [0, 350],
+      begruendung: 'Der Rangierbahnhof als langer Streifen in Nord-Süd-Richtung, mit Blockstelle und Schuppen am Gleis (verborgener Ort).' },
+    { id: 'aschefeld-siedlung', zeichen: 'D', name: 'Werkssiedlung', kern: [350, -1150],
+      begruendung: 'Wohnhäuser zwischen Gleisfeld und Werk, im Norden die Kirche mit dem Küster.' },
+    { id: 'aschefeld-werk', zeichen: 'E', name: 'Werk und Halde', kern: [1150, -1000],
+      begruendung: 'Papierwerk mit Kesselhaus (Regent), Werkstor, Halde und der Kapelle am Werkszaun. Hier liegen alle drei Reinkultur-Orte.' },
+    { id: 'aschefeld-weiher', zeichen: 'F', name: 'Baggerweiher', kern: [1600, -1650],
+      begruendung: 'Geflutete Kiesgruben nördlich der Halde mit dem Pumpwerk (verborgener Ort). Mehr Wasser als Land.' },
+    { id: 'aschefeld-altarm', zeichen: 'G', name: 'Altarm', kern: [1150, 350],
+      begruendung: 'Verlandeter Innarm zwischen Werk und Kieswerk, Schilf und Auwald, nur Biber und Otter.' },
+    { id: 'aschefeld-kieswerk', zeichen: 'H', name: 'Kieswerk', kern: [1600, 1450],
+      begruendung: 'Abbaufläche mit Förderband am südöstlichen Rand, bei Estner. Zwei Kilometer vom Werk.' },
+  ],
 };
 
 // ---------------------------------------------------------------- Gelände

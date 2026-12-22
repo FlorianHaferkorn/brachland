@@ -1,0 +1,16 @@
+{
+  "id": "blockstelle",
+  "region": "aschefeld",
+  "art": "zuflucht",
+  "name": "Blockstelle am Gleisfeld",
+  "ort": [
+    47.783856,
+    12.105937
+  ],
+  "text": "Ein kleines Haus zwischen den Gleisen, der Ofen noch lau. An der Tür hängt ein Zettel: Wer geht, legt nach. Kolbinger sitzt draußen an der Mauer und hat gesehen, dass Sie es gelesen haben.",
+  "innen": "schuppen",
+  "aufwachen": [
+    2,
+    0
+  ]
+}

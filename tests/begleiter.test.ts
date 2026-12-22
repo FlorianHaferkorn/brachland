@@ -1,5 +1,5 @@
 /** D792 — Nachgehen: die ganze Strecke Felsmulde → Bach, gehend, rennend, mit Halt und Umkehr. */
-import { BEGLEITER, folge, neuerBegleiter } from '../src/spieler/begleiter.js';
+import { ANKUNFT, BEGLEITER, begleitschritt, folge, neuerBegleiter, type Begleitphase, type Begleitumstand } from '../src/spieler/begleiter.js';
 
 let bestanden = 0, gescheitert = 0;
 const pruefe = (name: string, gut: boolean, info = '') => {
@@ -61,6 +61,35 @@ for (const [name, tempo] of [['gehend', 4.5], ['rennend', 11]] as const) {
   const b = neuerBegleiter(0, 0);
   for (let i = 0; i < 300; i++) folge(b, 5, 0, DT);
   pruefe('neben ihm bleibt er stehen', b.x === 0 && b.z === 0 && b.tempo === 0);
+}
+
+{
+  // D798: ganzer Weg mit Ankunft. Die Spielfigur geht zur Magd und bleibt dort; sein Platz liegt 14,6 m daneben.
+  const PLATZ: [number, number] = [-58, 33];
+  const u = (s: { x: number; z: number }, x: Partial<Begleitumstand> = {}): Begleitumstand =>
+    ({ spieler: [s.x, s.z], ziel: BACH, platz: PLATZ, blick: 0.17, zuSehen: true, ...x });
+  for (const tempo of [4.2, 8.5]) {
+    const s = { x: MULDE[0], z: MULDE[1] }, b = neuerBegleiter(s.x + 8, s.z + 4);
+    let phase: Begleitphase = 'folgt', groessterSchritt = 0, t = 0; const folge3: string[] = ['folgt'];
+    while (phase !== 'steht' && t < 600) {
+      const dx = BACH[0] - s.x, dz = BACH[1] - s.z, d = Math.hypot(dx, dz), w = Math.min(d, tempo * DT);
+      if (d > 0) { s.x += dx / d * w; s.z += dz / d * w; }
+      const vx = b.x, vz = b.z, neu = begleitschritt(b, phase, u(s), DT);
+      groessterSchritt = Math.max(groessterSchritt, Math.hypot(b.x - vx, b.z - vz));
+      if (neu !== phase) folge3.push(neu); phase = neu; t += DT;
+    }
+    pruefe(`${tempo} m/s: folgt, geht zum Platz, steht`, folge3.join() === 'folgt,zumPlatz,steht' && b.x === PLATZ[0] && b.z === PLATZ[1], folge3.join());
+    pruefe(`${tempo} m/s: springt nie`, groessterSchritt <= BEGLEITER.tempo * DT + 1e-6, groessterSchritt.toFixed(3));
+  }
+  const fern = { x: 100, z: 0 };
+  const a = neuerBegleiter(0, 0);
+  pruefe('verloren, aber im Bild: Er kommt weiter nach', begleitschritt(a, 'folgt', u(fern), DT) === 'folgt' && Math.hypot(a.x, a.z) < 1);
+  pruefe('verloren und ausser Sicht: Er wartet am Bach', begleitschritt(a, 'folgt', u(fern, { zuSehen: false }), DT) === 'steht' && a.x === PLATZ[0]);
+  const n = neuerBegleiter(0, 0);
+  pruefe('ausser Sicht, aber nah: kein Sprung', begleitschritt(n, 'folgt', u({ x: ANKUNFT.verloren - 1, z: 0 }, { zuSehen: false }), DT) === 'folgt' && Math.hypot(n.x, n.z) < 1);
+  const r = neuerBegleiter(0, 0);
+  for (let i = 0; i < 120; i++) begleitschritt(r, 'folgt', u({ x: 40, z: 0 }, { ruht: true }), DT);
+  pruefe('während sie kämpft, wartet er', r.x === 0 && r.z === 0 && r.tempo === 0);
 }
 
 console.log(`${bestanden} bestanden, ${gescheitert} fehlgeschlagen`);

@@ -1,0 +1,15 @@
+{
+  "id": "kalter-ofen",
+  "region": "aschefeld",
+  "geber": "gleis-heizer",
+  "titel": "Kalter Ofen",
+  "text": "Wenn das Kesselhaus kalt ist und auch kalt bleibt, sagen Sie mir Bescheid. Ich hab dem Dachs damals versprochen, dass ich im Herbst wieder Rinden bringe. Das war halt so dahergeredet.",
+  "ziel": {
+    "art": "heile",
+    "regent": "werksleib"
+  },
+  "belohnung": {
+    "herzfunke": 1
+  },
+  "vorher": "wo-der-dachs-war"
+}
