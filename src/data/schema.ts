@@ -557,6 +557,46 @@ export const Wanderfigur = z.object({
   'Jede Station ausser der letzten braucht `bis` — sonst zieht die Figur nie weiter.');
 export type Wanderfigur = z.infer<typeof Wanderfigur>;
 
+// -------------------------------------------------------------- Enden
+
+/**
+ * Die drei Enden (Story-Bibel v2 §5, D801). Ein Ende steht offen, wenn genug **Fäden** seiner Fraktion halten: je
+ * Region höchstens einer. Ein Faden hält, wenn irgendeiner seiner Wege gilt (`alle` erfüllt, nichts aus `nicht`).
+ * Dieselben Bedingungen wie bei den Wanderfiguren, also aus dem Spielstand ableitbar und nirgends mitgezählt.
+ */
+export const Endenweg = z.object({
+  alle: z.array(Stationsbedingung).min(1).max(4),
+  nicht: z.array(Stationsbedingung).max(4).optional(),
+}).strict();
+
+export const Enden = z.object({
+  stand: z.string(),
+  /** Vorgabe aus, bis A-59 entschieden ist. `?enden=1` öffnet das Finale zur Probe. */
+  aktiv: z.boolean(),
+  /** Anteil der Regionen, in denen der Faden halten muss (Entwurf A-27.5: drei von fünf). */
+  mindestAnteil: z.number().gt(0).max(1),
+  ort: z.object({
+    id: z.string().regex(/^[a-z0-9-]+$/), region: z.string(), name: z.string().max(40),
+    ort: z.tuple([z.number(), z.number()]), blick: z.number().optional(),
+    still: z.string().max(320), offen: z.string().max(320),
+  }).strict(),
+  /** Erst wenn alles davon gilt, wird entschieden. */
+  voraussetzung: z.array(Stationsbedingung).min(1),
+  enden: z.array(z.object({
+    id: z.enum(['zurueckdrehen', 'uebernehmen', 'vollenden']),
+    name: z.string().max(40),
+    fraktion: z.enum(['enklave', 'moenche', 'erbe']),
+    knopf: z.string().max(60),
+    /** Was statt des Knopfs steht, solange zu wenige Fäden halten. Nennt keine Zahl. */
+    verschlossen: z.string().max(120),
+    faeden: z.array(z.object({ region: z.string(), wege: z.array(Endenweg).min(1).max(4) }).strict()).min(1),
+    /** Bildfolge nach der Entscheidung, ein Absatz je Bild. */
+    bilder: z.array(z.string().max(300)).min(3).max(6),
+  }).strict()).length(3),
+}).strict();
+export type Enden = z.infer<typeof Enden>;
+export type Ende = Enden['enden'][number];
+
 // ------------------------------------------------------------- Strecken
 
 /**

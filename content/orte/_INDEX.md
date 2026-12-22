@@ -35,6 +35,9 @@ owns: *.json
 | `torfhuette-stecherin/heilweg.json` | Wegbeschreibung | Quelle der fehlenden Proben und Rückweg zum Gelege. |
 | `torfhuette-stecherin/rueckmeldung.json` | Wegbeschreibung und Gespräch | D654 · Vom geheilten Gelege zur Torfstecherin. |
 | `torfhuette-stecherin/kapitelwege.json` | Wegbeschreibung | D703 · Sechs Nordhangspuren. Kartenetappen für Hochrunst, Eiprobe, Torfkern, Gelege und Heilung im Fahlmoos. |
+| `moosrain-grabenmeister.json` | bewohner | **Fahlmoos** (D800): Loferer, Grabenmeister, Enklave. Gibt `der-graben-zieht-nicht` → `trocken-bis-zum-fruehjahr` |
+| `kranichrain-stille.json` | bewohner | **Fahlmoos** (D800): Die Stille vom Kranichrain, Grüne Mönche. Gibt `was-schon-geschluepft-ist` → `wer-zurueckkommt` |
+| `filzenkontor-schreiberin.json` | bewohner | **Fahlmoos** (D800): Die Schreiberin am Filzenkontor, das Erbe. Gibt `die-zweite-anlage` → `ein-haken-hinter-drei` |
 | `torfstadel.json` | zuflucht | **Fahlmoos** (D248): Torfstadel am Filzenrand (OSM „Torfstadel“), Aufwachpunkt 4,1 m vor der Wand. D611 versetzt den Rastpfahl sechs Meter nach Süden. Wegbeschreibung zu Hinterauer |
 | `schuppen-nordufer/tauchzeug-spind.json` | Ortsaktion | D646 · Werksspind am Nordufer vor und nach der Freigabe. |
 | `torfstadel/uebergang.json` | Wegbeschreibung | D692 · Rückweg ab Stadel und Südrand. D673 · Vom Werkstor zum Nordrand und vom Moor zur Kirche. |

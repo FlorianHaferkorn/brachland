@@ -1,0 +1,57 @@
+{
+  "id": "dammgeher",
+  "region": "fahlmoos",
+  "fraktion": "enklave",
+  "name": "Der Dammgeher",
+  "figur": "foerster",
+  "stationen": [
+    {
+      "wo": "Damm bei der Torfhütte",
+      "ort": [
+        47.792031,
+        12.058634
+      ],
+      "blick": -19,
+      "text": "Er geht den Damm ab und steckt alle zehn Schritte einen Stock. Gestern waren es elf Schritte. Er sagt: Das Moor wächst. Nach oben, verstehen Sie. Wie Teig.",
+      "bis": {
+        "art": "finde",
+        "fragment": "schoepfwerk"
+      }
+    },
+    {
+      "wo": "Rand am Moosrain",
+      "ort": [
+        47.788347,
+        12.065266
+      ],
+      "blick": 21,
+      "text": "Er hat seine Stöcke zusammengetragen und zu einem Bündel geschnürt. Wer brennen will, sagt er, muss es vorher trocken haben. Er sieht nach Südwesten und wartet auf Sie.",
+      "bis": {
+        "art": "regent",
+        "regent": "brutmutter"
+      }
+    },
+    {
+      "wo": "Am stillen Gelege",
+      "ort": [
+        47.787404,
+        12.054302
+      ],
+      "blick": 31,
+      "text": "Er steckt einen Stock ins Gelege und zieht ihn wieder heraus. Kalt. Er sagt: Jetzt die Gräben auf, dann pflügen wir im dritten Jahr. Er wirkt älter als am Damm.",
+      "bis": {
+        "art": "heile",
+        "regent": "brutmutter"
+      }
+    },
+    {
+      "wo": "Rand am Moosrain, ohne Stöcke",
+      "ort": [
+        47.78806,
+        12.065733
+      ],
+      "blick": -69,
+      "text": "Die Stöcke hat er stecken lassen, sie treiben aus. Er sagt: Weide. Mein Großvater hat sie hier gerodet. Er sagt es ohne Groll und geht den Damm nicht mehr ab."
+    }
+  ]
+}

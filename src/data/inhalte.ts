@@ -10,9 +10,10 @@
  * auseinanderläuft, fällt es beim Start auf statt mitten im Kampf.
  */
 import { FLUSSVATER_PROTOKOLL } from '../spiel/regentenprotokoll.js';
-import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, NARBE, Fassade, Wanderfigur, Revierkarte, Oekonomie } from './schema.js';
+import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie } from './schema.js';
 import { baueRevierwelt, regelnAus } from '../spiel/reviere.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
+import ENDEN_ROH from '../../content/enden.json';
 import { erstelle, type Kaempfer, type MoveDef, type Band } from '../engine/battle.js';
 import { mutationBei, werteBei, STUFE_MAX } from '../spiel/fortschritt.js';
 
@@ -61,6 +62,8 @@ export const AUFTRAEGE = [...lade(auftragRoh, Auftrag, 'Auftrag').values()];
 export const REGIONEN = lade(regionRoh, Region, 'Region');
 /** D375: Fraktionsfiguren mit Stationen (Story-Bibel v2 §5). Wo sie steht, sagt `spiel/wanderfiguren.ts`. */
 export const WANDERFIGUREN = [...lade(wanderfigurRoh, Wanderfigur, 'Wanderfigur').values()];
+/** D801: die drei Enden, ihre Fäden und der Ort der Entscheidung. Rechnung in `spiel/enden.ts`. */
+export const ENDEN = Enden.parse(ENDEN_ROH);
 
 /**
  * D416: Reviere aller Regionen und die Regeln daran (`spiel/reviere.ts`). Die Karten tragen keine `id`, sondern eine

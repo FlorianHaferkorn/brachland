@@ -50,7 +50,7 @@ function holeBelohnung(stand: Spielstand, auftrag: Auftrag): Spielstand {
   return neuLaden({ ...angenommen, beutel, auftraege: { ...angenommen.auftraege, [auftrag.id]: 'abgeholt' } });
 }
 
-test('Alle drei Reinkulturen stammen jeweils aus einer Abholung bei Hinterauer', () => {
+test('Alle drei Reinkulturen stammen aus einer Abholung bei Hinterauer, der Torfkern vor dem Kampf auch von der Stillen', () => {
   const ordner = new URL('../content/auftraege/', import.meta.url);
   const alle = readdirSync(ordner).filter(datei => datei.endsWith('.json'))
     .map(datei => Auftrag.parse(JSON.parse(readFileSync(new URL(datei, ordner), 'utf8'))));
@@ -60,7 +60,8 @@ test('Alle drei Reinkulturen stammen jeweils aus einer Abholung bei Hinterauer',
     equal(auftrag.geber, hinterauer.id);
     equal(auftrag.region, brutmutter.region);
     deepStrictEqual(auftrag.belohnung, { [gegenstand.id]: 1 });
-    deepStrictEqual(alle.filter(a => a.belohnung[gegenstand.id] !== undefined).map(a => a.id), [auftrag.id]);
+    deepStrictEqual(alle.filter(a => a.belohnung[gegenstand.id] !== undefined).map(a => a.id).sort(),
+      gegenstand.id === 'torfkern' ? ['was-schon-geschluepft-ist', auftrag.id] : [auftrag.id]);
     equal(gegenstand.wirkung.art, 'komponente');
     equal(gegenstand.imKampf, false);
     equal(gegenstand.beuteChance, 0);
@@ -71,6 +72,11 @@ test('Alle drei Reinkulturen stammen jeweils aus einer Abholung bei Hinterauer',
   deepStrictEqual(karte.ziel, { art: 'finde', fragment: hochrunst.id });
   deepStrictEqual(gelege.ziel, { art: 'reinige', kreatur: 'myzelmolch', anzahl: 2 });
   deepStrictEqual(brut.ziel, { art: 'regent', regent: brutmutter.id });
+  // Bibel §6: Reinigen geht auch ohne Sieg. Dafür darf keine der drei Quellen einen Sieg voraussetzen.
+  const stille = alle.find(a => a.id === 'was-schon-geschluepft-ist');
+  equal(stille?.vorher, undefined);
+  equal(stille?.ziel.art, 'finde');
+  equal(regentenlage(brutmutter, { ...neustand, beutel: Object.fromEntries(brutmutter.reinkulturen.map(id => [id, 1])) }), 'wahl');
 });
 
 test('Vorgezogener Fund, zwei Reinigungen und früher Sieg bleiben nach dem Laden anrechenbar', () => {

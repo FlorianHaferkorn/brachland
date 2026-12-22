@@ -1,0 +1,15 @@
+{
+  "id": "trocken-bis-zum-fruehjahr",
+  "region": "fahlmoos",
+  "geber": "moosrain-grabenmeister",
+  "titel": "Trocken bis zum Frühjahr",
+  "text": "Es ist also nicht die Pumpe. Dann muss weg, was dagegen atmet. Es liegt südwestlich in den Filzen. Bringen Sie es zum Schweigen, dann stelle ich die Pumpe wieder an. Wie, ist mir gleich.",
+  "ziel": {
+    "art": "regent",
+    "regent": "brutmutter"
+  },
+  "belohnung": {
+    "harzverband": 2
+  },
+  "vorher": "der-graben-zieht-nicht"
+}
