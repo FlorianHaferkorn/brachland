@@ -274,6 +274,7 @@ owns: *.ts, *.tsx
 | `ui/heldVorschauKamera.ts` | D709 · Abstand und Bildausschnitt für Gesicht und ganze Figur im Editor. |
 | `ui/heldEditorEingabe.ts` | D691 · Steuerkreuz und Bestätigung bei der Figurenwahl. |
 | `ui/kampfmenueEingabe.ts` | D683 · Knopffokus, Richtung und Bestätigung im Kampf. |
+| `world/nahlaub.ts` | D727 · Laub dicht vor der Kamera gerastert ausblenden. |
 | `world/weidensicht.ts` | D677 · Freie Sicht in Kameranähe bei den Wehrweiden. |
 | `world/brutgelege.ts` | D663 · Torfnester mit Wurzeln und Schalen am Gelege der Brutmutter. |
 | `world/pegellatte.ts` | D659 · Alter Pegel am Fundort mit Draht und 19 Kerben. |
@@ -384,6 +385,7 @@ owns: *.ts, *.tsx
 | `spieler/steuerung.ts` | Eingabe für Bewegung, Blick und **Sprung** (Leertaste, Tippen unter 12 px auf der rechten Hälfte). Touch **und** Tastatur/Maus. Zustand im Ref statt im State — 60 Re-Renders je Sekunde wären sinnlos. **Seit D89 zwei Ratenstöcke statt Wischen** (nur für Touch — die Maus zieht weiter, sie hat unbegrenzten Weg): Der Ausschlag setzt `drehRate`/`neigRate`, also dieselben Felder wie die Tastatur; vorher lief der Blick über die zurückgelegte **Strecke**, und eine halbe Drehung brauchte bei 320 px/rad drei bis vier volle Wischer. `touch-action: none` und `pointermove`/`up` am `window` statt `setPointerCapture` am Element — das war die Ursache dafür, dass zwei Finger nicht gleichzeitig ankamen |
 | `spieler/figur.ts` | Spielerfigur, 1,8 m: eine **Wanderin** mit Kapuze, Jacke, Halstuch (der eine Akzent), Rucksack mit Rolle, Hose und Stiefeln, acht Töne aus `PALETTE.figur`, unter 700 Dreiecke (D126). Teile Rumpf/Bein/Arm mit Drehpunkt im Gelenk, damit die Szene sie gehen lässt |
 | `spieler/kollision.ts` | Kollision über ein Raster: Kreise für Stämme, Findlinge, Totholz; Rechtecke für Gebäudegrundrisse. Büsche und Gras bleiben durchlässig |
+| `spieler/pausenuhr.ts` | D788 · Das übrige Bild nach dem Anhalten dauert 1 ms statt Stunden, kein Kamera- und Figurensprung. |
 
 ## Was hier NICHT liegt
 

@@ -9,6 +9,8 @@
  * --profil --gruppen 14 schaltet statt des Gangs die 14 dreiecksreichsten Gruppen einzeln ab und trennt Geometrie von Fläche.
  *   Mit --geometrie laufen dabei alle Gruppen in einem Ausschnitt von einem Pixel: Es zählen nur Eckpunkte, Aufrufe und Schatten.
  *   Der Zusatz &messaniso=N in einer Variante stellt die anisotrope Filterung aller Bodenscans zur Laufzeit um.
+ * --profil --rang ordnet die Netze nach Familien (Boden, Gras, Laub, Häuser, Bauten, Figuren …) und misst bei einem Pixel je Familie dreimal:
+ *   ohne sie, sie allein, und alle übrigen Netze mit einem einfachen Programm. Dazu Eckpunkte, Dreiecke und Varyings im Blick.
  * --profil --stand lässt den Gang weg: Durchgänge im Stand je Variante, zum Vergleich einzelner Schalter.
  * --durchsicht sucht statt der Bildzeiten Löcher im Gelände (G-155): Boden, Zwischenland und Fernland allein, alle 5 Bilder in
  *   vier Blickrichtungen. Über einem Höhenfeld liegt in jeder Bildspalte Himmel nur oben; Himmel unter Gelände ist ein Loch.
@@ -38,7 +40,7 @@ export const STRECKEN = {
 const { values: w } = parseArgs({ options: {
   port: { type: 'string', default: '4181' }, strecke: { type: 'string', multiple: true }, variante: { type: 'string', multiple: true },
   dichte: { type: 'string', default: '2' }, laeufe: { type: 'string', default: '1' }, vorlauf: { type: 'string', default: '20' }, dauer: { type: 'string', default: '20' },
-  gedeckelt: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, flimmer: { type: 'boolean' }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
+  gedeckelt: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
 } });
 const namen = w.strecke ?? Object.keys(STRECKEN);
 for (const n of namen) if (!STRECKEN[n]) throw Error('Unbekannte Strecke ' + n);
@@ -68,7 +70,7 @@ const kerne = () => cpus().reduce((n, { times: t }) => [n[0] + t.idle, n[1] + t.
 const belegt = (a, b) => 1 - (b[0] - a[0]) / Math.max(1, b[1] - a[1]);
 
 /** Im Browser: 40 Bilder im Stand. Nach jedem Durchgang liest ein Pixel das Ziel zurück, die GPU ist damit fertig. */
-async function durchgaenge([gruppen, geometrie]) {
+async function durchgaenge([gruppen, geometrie, bodenteile, rang]) {
   let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
   const s = wurzel.getState(), r = s.gl, gl = r.getContext(), info = r.info.render, pixel = new Uint8Array(4), halb = new Float32Array(4);
   let aktiv = false, bilder = 0, zeiten = {}, ohnePixel = false;
@@ -111,7 +113,94 @@ async function durchgaenge([gruppen, geometrie]) {
     return { bildMs: summe / anzahl, zeiten };
   }
   const gesamt = await messe(40), zeilen = [];
-  if (gruppen) try {
+  let familien = [];
+  if (rang) try {
+    // Einzeln abgeschaltet spart keine Gruppe so viel, wie sie allein kostet. Darum drei Maße: ohne sie, sie allein, sie als einzige mit echtem Programm.
+    const familie = o => { const m = [].concat(o.material)[0]; let namen = ''; for (let e = o; e; e = e.parent) namen += '/' + (e.name || '');
+      const t = `${m.name} ${namen} ${m.customProgramCacheKey().slice(0, 90)}`;
+      return o.isSkinnedMesh || /MI_|Eyes|Haar/.test(t) ? 'Figuren' : /brachland-(boden|weg)|Straßenkörper|Zwischenland|Fernland/.test(t) ? 'Boden' : /brachland-haus|Milbinger|Siedlungsrest/.test(t) ? 'Häuser'
+        : /Wald(Laub|Nadeln|Holz)|Weide|baum|laub|efeu|strauch|ez-/i.test(t) ? 'Bäume und Laub' : /gras|halm|Bewuchs|Schilf|segge|Farn|streu|kraut|pflanze/i.test(t) ? 'Gras und Kraut' : /wasser-v|gewaesser-wellen/.test(t) ? 'Wasser'
+        : /Wehr|Steg|Wasserbloecke|holz_|Uferholz|Ufergeschiebe|fels|prop/i.test(t) ? 'Bauten, Fels, Kleinteile' : 'Übriges'; };
+    const alle = []; window.__szene.traverseVisible(o => { if (o.isMesh && o.layers.mask) alle.push([o, o.layers.mask, o.material]); });
+    const fam = new Map(); for (const [o] of alle) { const k = familie(o); fam.set(k, [...fam.get(k) ?? [], o]); }
+    const uebersetzer = gl.getExtension('WEBGL_debug_shaders'), projektion = s.camera.projectionMatrix.clone().multiply(s.camera.matrixWorldInverse);
+    const kegel = alle.find(([o]) => o.geometry.boundingSphere)?.[0].geometry.boundingSphere;
+    const ebenen = (() => { const e = projektion.elements, z = i => [e[i], e[4 + i], e[8 + i], e[12 + i]], w4 = z(3); return [0, 1, 2].flatMap(i => [1, -1].map(v => w4.map((q, k) => q + v * z(i)[k]))).map(p => { const l = Math.hypot(p[0], p[1], p[2]); return p.map(q => q / l); }); })();
+    const imBlick = o => { if (!o.frustumCulled || !kegel) return true; const quelle = o.boundingSphere ?? o.geometry.boundingSphere; if (!quelle) return true; const k = quelle.clone().applyMatrix4(o.matrixWorld);
+      return ebenen.every(p => p[0] * k.center.x + p[1] * k.center.y + p[2] * k.center.z + p[3] >= -k.radius); };
+    familien = [...fam].map(([k, netze]) => {
+      const z = { name: k, netze: netze.length, gesehen: 0, ecken: 0, dreiecke: 0, varyings: {}, attribute: 0, beispiele: [...new Set(netze.map(o => (o.name || [].concat(o.material)[0].name || [].concat(o.material)[0].customProgramCacheKey().slice(0, 40)).replace(/\s+/g, ' ')))].slice(0, 8).join(', ') };
+      for (const o of netze) { if (!imBlick(o)) continue; const g = o.geometry, mal = o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? Math.min(g.instanceCount, 1e7) : 1, ecken = (g.attributes.position?.count ?? 0) * mal;
+        const m = [].concat(o.material)[0], p = r.properties.get(m).currentProgram;
+        z.gesehen++; z.ecken += ecken; z.dreiecke += Math.min(g.drawRange.count, g.index?.count ?? g.attributes.position?.count ?? 0) / 3 * mal;
+        z.attribute += ecken * Object.values(g.attributes).reduce((n, a) => n + (a.isInstancedBufferAttribute ? 0 : a.itemSize * (a.array ?? a.data.array).BYTES_PER_ELEMENT), 0);
+        if (p) { p.__varyings ??= (() => { 
+            // three gibt die Shader nach dem Binden frei; der mitgeschriebene Text wird darum neu übersetzt.
+            const h = gl.createShader(gl.VERTEX_SHADER); gl.shaderSource(h, window.__shadertext?.get(p.vertexShader) ?? ''); gl.compileShader(h); const text = uebersetzer?.getTranslatedShaderSource(h) ?? ''; gl.deleteShader(h); const b = /struct\s+\w*VertexOut\w*\s*\{([\s\S]*?)\}/.exec(text)?.[1] ?? text;
+            let n = 0; for (const [, art, breite, spalten] of b.matchAll(/\b(float|half|int|uint)([234]?)(?:x([234]))?\s+\w+/g)) n += (Number(breite) || 1) * (Number(spalten) || 1); return [n, b.slice(0, 1500)]; })();
+          const v = z.varyings[p.__varyings[0]] ??= { ecken: 0, text: p.__varyings[1], programm: m.customProgramCacheKey().replace(/\s+/g, ' ').slice(0, 70) }; v.ecken += ecken; } }
+      return z; });
+    const zeile = (name, netze, e) => { const z = e.zeiten.Hauptbild ?? { cpu: 0, gpu: 0, aufrufe: 0, dreiecke: 0 }; zeilen.push([name, netze, z.cpu + z.gpu, z.aufrufe, z.dreiecke / 1e3, z.cpu]); };
+    const schlicht = alle.map(([, , m]) => [].concat(m)[0]).find(m => m.type === 'MeshBasicMaterial').clone(); schlicht.map = null; schlicht.transparent = false; schlicht.onBeforeCompile = () => {}; schlicht.customProgramCacheKey = () => 'messung-schlicht';
+    const vereinfache = drin => { for (const [o, , m] of alle) if (drin(o) && ![].concat(m).some(x => x.isShaderMaterial)) o.material = Array.isArray(m) ? m.map(() => schlicht) : schlicht; };
+    const zurueck = () => { for (const [o, maske, m] of alle) { o.layers.mask = maske; o.material = m; } };
+    const faelle = [['alles', () => {}], ['alle einfach', () => vereinfache(() => true)], ['keine Netze', () => { for (const [o] of alle) o.layers.mask = 0; }]];
+    for (const [k, netze] of fam) { const drin = new Set(netze);
+      faelle.push(['ohne ' + k, () => { for (const o of netze) o.layers.mask = 0; }], ['nur ' + k, () => { for (const [o] of alle) if (!drin.has(o)) o.layers.mask = 0; }],
+        ['übrige einfach, echt: ' + k, () => vereinfache(o => !drin.has(o))], ['einfach: ' + k, () => vereinfache(o => drin.has(o))]); }
+    // Eckpunkte oder Fläche? Dasselbe Material mit leerem Fragmentprogramm, und mit vollem Fragmentprogramm, aber allen Ecken außerhalb des Bildes.
+    const teilklone = new Map(), abgewandelt = (m, art) => { if (m.isShaderMaterial) return m; const key = art + m.uuid; if (teilklone.has(key)) return teilklone.get(key);
+      const n = m.clone(); n.onBeforeCompile = (sh, g) => { m.onBeforeCompile(sh, g); if (art === 'leer') sh.fragmentShader = sh.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/, '$&\n  gl_FragColor = vec4(.4); if (true) return;\n');
+        else sh.vertexShader = sh.vertexShader.replace(/\}\s*$/, '  gl_Position = vec4(2., 2., 2., 1.);\n}'); };
+      n.onBeforeRender = m.onBeforeRender; n.customProgramCacheKey = () => `messung-${art}-${m.customProgramCacheKey()}`; teilklone.set(key, n); return n; };
+    for (const k of ['Boden', 'Häuser', 'Bäume und Laub']) { const drin = new Set(fam.get(k) ?? []); if (!drin.size) continue;
+      for (const [titel, art] of [['leeres Fragmentprogramm', 'leer'], ['Ecken außerhalb', 'weg']]) faelle.push([`nur ${k}, ${titel}`, () => { for (const [o, , m] of alle) if (!drin.has(o)) o.layers.mask = 0; else o.material = Array.isArray(m) ? m.map(x => abgewandelt(x, art)) : abgewandelt(m, art); }]); }
+    // Was lädt jedes Bild nach?
+    const last = {}; for (const f of ['texImage2D', 'texSubImage2D', 'texSubImage3D', 'bufferData', 'bufferSubData', 'generateMipmap', 'useProgram', 'uniformMatrix4fv']) { const q = gl[f]; gl[f] = function (...a) { if (aktiv) { const e = last[f] ??= [0, 0]; e[0]++; const d = a.find(x => x?.byteLength); if (d) e[1] += d.byteLength; } return q.apply(this, a); }; }
+    ohnePixel = true;
+    const nachladen = {}; for (const n of ['alles', 'nur Boden']) { for (const f in last) delete last[f]; faelle.find(([x]) => x === n)[1](); await messe(12); zurueck(); nachladen[n] = Object.entries(last).map(([f, [zahl, b]]) => `${f} ${(zahl / 12).toFixed(1)}×${b ? ' ' + (b / 12288).toFixed(1) + ' KB' : ''}`).join(', '); }
+    familien.nachladen = nachladen;
+    for (const [, schalte] of faelle.filter(([n]) => /einfach|, /.test(n))) { schalte(); await messe(2); zurueck(); } // Programme übersetzen, zählt nicht
+    for (const runde of [faelle, [...faelle].reverse()]) for (const [name, schalte] of runde) { schalte(); zeile(name, 0, await messe(12)); zurueck(); }
+    ohnePixel = false; schlicht.dispose(); for (const n of teilklone.values()) n.dispose();
+  } catch (f) { abbruch = `Rangliste nach „${zeilen.at(-1)?.[0]}“: ${f.message}`; }
+  else if (bodenteile) try {
+    // Was im Bodenprogramm kostet? Teile am fertigen Shadertext austauschen, sonst bleibt alles gleich.
+    const netze = []; window.__szene.traverseVisible(o => { if (o.isMesh && !Array.isArray(o.material) && o.material.customProgramCacheKey().includes('brachland-boden')) netze.push(o); });
+    const zeile = (name, e) => { const z = e.zeiten.Hauptbild; zeilen.push([name, netze.length, z.cpu + z.gpu, z.aufrufe, z.dreiecke / 1e3]); };
+    const tausche = async (name, bearbeite, schatten = true) => {
+      const alt = netze.map(o => [o.material, o.receiveShadow]), neu = new Map();
+      for (const o of netze) {
+        const m = o.material;
+        if (!neu.has(m)) { const n = m.clone(), key = m.customProgramCacheKey(); if (bearbeite) n.defines = { ...m.defines };
+          n.onBeforeCompile = (shader, gl) => { if (!bearbeite) return; m.onBeforeCompile(shader, gl); shader.fragmentShader = bearbeite(shader.fragmentShader); };
+          n.customProgramCacheKey = () => `messung-${name}-${key}`; neu.set(m, n); }
+        o.material = neu.get(m); o.receiveShadow = schatten && o.receiveShadow;
+      }
+      zeile(name, await messe(16)); netze.forEach((o, i) => { [o.material, o.receiveShadow] = alt[i]; }); for (const n of neu.values()) n.dispose();
+    };
+    const ohneTeil = kapitel => f => { const a = f.indexOf(`#include <${kapitel}>`) + kapitel.length + 11, b = f.slice(a).search(/#include <|vec3 totalDiffuse/) + a; return f.slice(0, a) + '\n' + f.slice(b); };
+    zeile('Boden, unverändert', gesamt);
+    const ersetze = (alt, neu) => f => { if (!f.includes(alt)) throw Error(`Shaderteil fehlt: ${alt}`); return f.replace(alt, neu); };
+    const ohneBlock = (von, bis) => f => { const a = f.indexOf(von), b = f.indexOf(bis, a); if (a < 0 || b < 0) throw Error(`Shaderteil fehlt: ${von}`); return f.slice(0, a) + f.slice(b); };
+    const faelle = [['Boden, geklont', f => f],
+      ['ohne Relief und Detailnormalen', ohneTeil('normal_fragment_maps')],
+      ['ohne Kornrelief', ohneBlock('vec2 kornOrt', 'float detailNah')],
+      ['ohne Detailnormalen', ohneBlock('float detailNah', 'normal = normalize(normal);')],
+      ['Detailnormalen ohne Fels', ersetze('if (detailNah > 0.0 && scanGewicht.w > 0.0)', 'if (false)')],
+      ['ohne Bodenparallaxe', ersetze('if (pomGewicht > 0.01', 'if (false && pomGewicht > 0.01')],
+      ['ohne beide Parallaxen', f => f.replace('if (pomGewicht > 0.01', 'if (false && pomGewicht > 0.01').replace('if (fpGewicht > 0.01)', 'if (false)')],
+      ['Lagenwechsel schmal', ersetze('smoothstep(.38, .62,', 'smoothstep(.47, .53,')],
+      ['Normalen erst ab 6 % Gewicht', ersetze('if (gewicht == 0.0 || nah == 0.0)', 'if (gewicht < 0.06 || nah == 0.0)')],
+      ['schmal und ab 6 %', f => f.replace('smoothstep(.38, .62,', 'smoothstep(.47, .53,').replace('if (gewicht == 0.0 || nah == 0.0)', 'if (gewicht < 0.06 || nah == 0.0)')],
+      ['nur Standardmaterial', null]];
+    for (const [name, bearbeite, schatten] of faelle) await tausche(name, bearbeite, schatten); zeilen.splice(1); // Aufwärmen, zählt nicht
+    for (const runde of [faelle, [...faelle].reverse()]) for (const [name, bearbeite, schatten] of runde) await tausche(name, bearbeite, schatten);
+    const masken = netze.map(o => o.layers.mask); for (const o of netze) o.layers.mask = 0;
+    zeile('ohne Boden', await messe(16)); netze.forEach((o, i) => { o.layers.mask = masken[i]; });
+    zeile('Boden, zweite Ablesung', await messe(16));
+  } catch (f) { abbruch = `nach „${zeilen.at(-1)?.[0]}“: ${f.message}`; }
+  else if (gruppen) try {
     const mengen = new Map(), nenneNetz = o => { const m = [].concat(o.material)[0]; let e = o; while (e && !e.name) e = e.parent; const n = (e?.name || '').replace(/[\d_.:-]+.*$/, '');
       // Namenlose Netze (Boden, Teppich, Bänder) unterscheidet nur der Programmschlüssel des Materials.
       return n ? `${m.name || m.type}/${n}` : `${m.name || m.type}/?${m.customProgramCacheKey().replace(/\s+/g, ' ').slice(0, 60)}${m.map ? '+Karte' : ''}${o.isInstancedMesh ? '+Instanzen' : ''}`; };
@@ -154,17 +243,31 @@ async function durchgaenge([gruppen, geometrie]) {
     zeile('alles, zweite Ablesung', 0, await messe(16)); ohnePixel = false;
   } catch (f) { abbruch = `nach „${zeilen.at(-1)?.[0]}“: ${f.message}`; }
   ab1(); ab2(); r.render = zeichne; r.shadowMap.render = schatten;
-  return { ...gesamt, zeilen, abbruch };
+  return { ...gesamt, zeilen, abbruch, familien, nachladen: familien.nachladen };
 }
 
-async function profil(seite, name, punkte, blick) {
-  const d = await seite.evaluate(durchgaenge, [Number(w.gruppen), w.geometrie]);
+async function profil(seite, name, punkte, blick, fehler) {
+  const d = await seite.evaluate(durchgaenge, [Number(w.gruppen), w.geometrie, w.boden, w.rang]);
   console.log(`${name}: Bildschleife im Stand mit Warten ${d.bildMs.toFixed(1)} ms\nDurchgang | CPU ms | GPU-Rest ms | Aufrufe | Tsd. Dreiecke`);
   for (const [n, z] of Object.entries(d.zeiten)) console.log([n, z.cpu.toFixed(2), z.gpu.toFixed(2), z.aufrufe.toFixed(0), (z.dreiecke / 1e3).toFixed(0)].join(' | '));
   if (w.stand) return;
+  if (w.rang) {
+    const wert = n => { const t = d.zeilen.filter(z => z[0] === n).map(z => z[2]); return t.length ? t.map(x => x.toFixed(1)).join(' / ') : '–'; }, zahl = n => (n / 1e3).toFixed(0);
+    console.log(`Ein Pixel, ms Hauptbild (zwei Ablesungen): alles ${wert('alles')}; alle Netze einfach ${wert('alle einfach')}; keine Netze ${wert('keine Netze')}`);
+    console.log('Familie | Netze | im Blick | Tsd. Eckpunkte | Tsd. Dreiecke | MB Eckdaten | Varyings (Skalare, nach Eckpunkten gewichtet) | allein | ohne sie | übrige einfach | nur sie einfach | Beispiele');
+    for (const f of d.familien.sort((a, b) => b.ecken - a.ecken)) { const v = Object.entries(f.varyings), n = v.reduce((q, [, x]) => q + x.ecken, 0) || 1;
+      console.log([f.name, f.netze, f.gesehen, zahl(f.ecken), zahl(f.dreiecke), (f.attribute / 1048576).toFixed(0), v.reduce((q, [k, x]) => q + k * x.ecken, 0) / n | 0, wert('nur ' + f.name), wert('ohne ' + f.name), wert('übrige einfach, echt: ' + f.name), wert('einfach: ' + f.name), f.beispiele].join(' | ')); }
+    for (const n of [...new Set(d.zeilen.map(z => z[0]))].filter(n => n.startsWith('nur '))) console.log(`${n}: ${wert(n)} ms, davon CPU ${d.zeilen.filter(z => z[0] === n).map(z => z[5].toFixed(1)).join(' / ')}, Aufrufe ${d.zeilen.find(z => z[0] === n)[3].toFixed(0)}, Tsd. Dreiecke ${d.zeilen.find(z => z[0] === n)[4].toFixed(0)}`);
+    for (const [n, t] of Object.entries(d.nachladen ?? {})) console.log(`je Bild, ${n}: ${t}`);
+    if (w.json) writeFileSync(w.json.replace(/\.json$/, '-rang.json'), JSON.stringify(d, null, 1));
+    if (fehler.length) console.log(`UNGÜLTIG, Fehler auf der Seite: ${[...new Set(fehler)].slice(0, 3).map(t => t.slice(0, 500)).join('\n')}`);
+    if (d.abbruch) { process.exitCode = 1; console.log(`ABGEBROCHEN ${d.abbruch}`); }
+    return;
+  }
   if (d.zeilen.length) {
     console.log('Gruppe | Netze | Hauptbild ms | Aufrufe | Tsd. Dreiecke | Schatten ms | Aufrufe | Tsd. Dreiecke | Hauptbild davon CPU ms');
-    for (const [n, k, ...z] of d.zeilen) console.log([n, k, ...z.map((x, i) => x.toFixed(i % 3 ? 0 : 1))].join(' | '));
+    for (const [n, k, ...z] of d.zeilen) console.log([n, k, ...z.map((x, i) => (x ?? 0).toFixed(i % 3 ? 0 : 1))].join(' | '));
+    if (fehler.length) console.log(`UNGÜLTIG, Fehler auf der Seite: ${[...new Set(fehler)].slice(0, 3).map(t => t.slice(0, 500)).join('\n')}`);
     if (d.abbruch) { process.exitCode = 1; console.log(`ABGEBROCHEN ${d.abbruch}`); }
     return;
   }
@@ -276,6 +379,7 @@ async function lauf(name, zusatz, bild, variante = '') {
     serviceWorkers: 'block', storageState: await messSpeicher(w.port, gelesen) });
   try {
     const seite = await kontext.newPage(), fehler = [];
+  if (w.rang) await seite.addInitScript(() => { const q = WebGL2RenderingContext.prototype.shaderSource, merk = window.__shadertext = new WeakMap(); WebGL2RenderingContext.prototype.shaderSource = function (h, t) { merk.set(h, t); return q.call(this, h, t); }; });
     seite.on('pageerror', e => fehler.push(e.message));
     seite.on('console', m => { if (m.type() === 'error') fehler.push(m.text()); });
     const adresse = `http://127.0.0.1:${w.port}/?region=${region}&absetzen=${a.join(',')},${blick * 180 / Math.PI}&zeit=.26${zusatz}`;
@@ -304,7 +408,7 @@ async function lauf(name, zusatz, bild, variante = '') {
       if (b && w.bilder) writeFileSync(`${w.bilder}/${name}-durchsicht.png`, Buffer.from(b.url.split(',')[1], 'base64'));
       return null;
     }
-    if (w.profil) { await profil(seite, name + (zusatz && ' ' + zusatz), punkte, blick); return null; }
+    if (w.profil) { await profil(seite, name + (zusatz && ' ' + zusatz), punkte, blick, fehler); return null; }
     await seite.evaluate(() => {
       let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
       const s = wurzel.getState(), pass = s.internal.subscribers.find(e => e.priority === 1), info = s.gl.info.render;
@@ -359,5 +463,5 @@ try {
   }
 } finally {
   await browser.close();
-  if (w.json) writeFileSync(w.json, JSON.stringify(ergebnis, null, 1));
+  if (w.json && ergebnis.length) writeFileSync(w.json, JSON.stringify(ergebnis, null, 1));
 }

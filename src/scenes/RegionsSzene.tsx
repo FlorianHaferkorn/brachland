@@ -3611,8 +3611,10 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
         }
         return;
       }
+      const wehrweide = bauwerk.name === 'stauwehr' && teil === 'gruen' && /^Weide[1-5]_Krone$/.test(o.name)
+        && !WEIDENKARTEN_AN && !KAMERA_MESSLAUF && ORTSPARAMETER.get('weidensicht') !== '0';
       const w = baueWindMaterial(laub
-        ? { amplitude: 0, randFarbe: new THREE.Color(rand.farbe), randStaerke: rand.staerke * anteil, randSchaerfe: 10, loecher: 0.42, loecherSkala: 9, durchlass: 0.55, himmel }
+        ? { nahlaub: !wehrweide, amplitude: 0, randFarbe: new THREE.Color(rand.farbe), randStaerke: rand.staerke * anteil, randSchaerfe: 10, loecher: 0.42, loecherSkala: 9, durchlass: 0.55, himmel }
         : { amplitude: 0, randFarbe: new THREE.Color(rand.farbe), randStaerke: rand.staerke * anteil, himmel, fuss, ...rinde }, basis);
       if (WEHRUFER_AN && bauwerk.name === 'stauwehr' && o.name === 'Schilf') {
         w.material.color.multiply(new THREE.Color(0.52, 0.57, 0.44));
@@ -3622,10 +3624,7 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
       if (NORMAL_MESSLAUF !== null && w.material.normalMap) w.material.normalScale.setScalar(NORMAL_MESSLAUF);
       if (teil === 'bauten' && bauwerk.name === 'stauwehr') mitRegionslicht(w.material, himmel ? .55 : 1);
       else if (teil === 'bauten') ortlicht?.(w.material);
-      if (bauwerk.name === 'stauwehr' && teil === 'gruen' && /^Weide[1-5]_Krone$/.test(o.name)
-        && !WEIDENKARTEN_AN && !KAMERA_MESSLAUF && ORTSPARAMETER.get('weidensicht') !== '0') {
-        mitWeidensicht(w.material, hauptkamera, ziel);
-      }
+      if (wehrweide) mitWeidensicht(w.material, hauptkamera, ziel);
       o.material = w.material; materialien.push({ w, anteil });
       if (WEIDENKARTEN_AN && teil === 'gruen') {
         const art = kartenArtFuer(o.name);
