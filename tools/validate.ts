@@ -92,7 +92,7 @@ console.log('\nGespräche und Bewohner:');
   // Das Stück liegt hinter einem Schalter, seine Kennungen gelten hier mit (D809).
   const st = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8')));
   const bestand: Bestand = {
-    begegnungen: new Set([st.wolf.id]),
+    begegnungen: new Set([st.wolf.id]), trinkende: new Set(st.eimer?.trinken.map(t => t.wer)),
     orte: new Map(orte.map(o => [o.id, o])), auftraege: ids([...pruefeStill('content/auftraege'), st.auftrag]), fragmente: ids([...fragmente, ...st.fragmente]),
     regenten: ids(regenten), gegenstaende: ids(gegenstaende), gespraeche: new Map(gespraeche.map(g => [g.id, g])),
     merkerVon: id => {
@@ -867,6 +867,7 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
   if (fragmente.some((f: any) => stueck.fragmente.some(x => x.id === f.id)) || auftragIds.has(stueck.auftrag.id)) meldeL('der-eimer.json: Kennung doppelt vergeben');
   for (const id of [stueck.auftrag.geber, ...Object.keys(stueck.rueckkehr), ...Object.keys(stueck.plaetze)]) if (!orte.some((o: any) => o.id === id && o.region === stueck.region)) meldeL(`der-eimer.json: Ort '${id}' fehlt`);
   for (const [id, p] of Object.entries(stueck.plaetze)) if (!existsSync(`content/bewohner/${id}.json`) || !JSON.parse(readFileSync(`content/bewohner/${id}.json`, 'utf8')).plaetze?.[p.platz]) meldeL(`der-eimer.json: Platz '${p.platz}' fehlt in content/bewohner/${id}.json`);
+  for (const t of [...stueck.eimer?.trinken ?? [], ...(stueck.geleit ? [stueck.geleit] : [])]) if (!existsSync(`content/bewohner/${t.wer}.json`)) meldeL(`der-eimer.json: Bewohner '${t.wer}' fehlt`);
   const eimerziel = stueck.auftrag.ziel;
   if (eimerziel.art !== 'finde' || !stueck.fragmente.some(f => f.id === eimerziel.fragment)) meldeL('der-eimer.json: Ziel ist kein eigenes Fundstück');
   for (const t of [stueck.wolf, ...stueck.nachTod]) if (!kreaturIds.has(t.kreatur)) meldeL(`der-eimer.json: Kreatur '${t.kreatur}' fehlt`);

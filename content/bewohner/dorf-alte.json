@@ -16,6 +16,19 @@
     {
       "wenn": [
         {
+          "art": "getrunken",
+          "wer": "dorf-alte"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Heut hab ich gar nicht gezählt. Ganz vergessen. Das ist mir seit dem Winter nicht passiert."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
           "art": "merker",
           "merker": "eimer-unterwegs",
           "bei": "dorf-magd"

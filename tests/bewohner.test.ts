@@ -183,7 +183,7 @@ test('Zufallsgespräche: immer eine Antwort, kein gesprochener Satz kehrt vor de
 });
 
 test('Prüfung findet Sackgasse, toten Verweis und unerreichbaren Knoten', () => {
-  const b: Bestand = { orte: new Map(), auftraege: new Set([MULDE, 'nach-vorher-schmecken']), fragmente: new Set([EIMER]), begegnungen: new Set([WOLF]), regenten: new Set(['flussvater']),
+  const b: Bestand = { orte: new Map(), auftraege: new Set([MULDE, 'nach-vorher-schmecken']), fragmente: new Set([EIMER]), begegnungen: new Set([WOLF]), trinkende: new Set(), regenten: new Set(['flussvater']),
     gegenstaende: new Set(), gespraeche: new Map(), merkerVon: () => undefined };
   assert.deepEqual(pruefeGespraech(magd, b), []);
   const kaputt = structuredClone(magd);
@@ -264,7 +264,7 @@ test('Muster für neue Bewohner: gültig, begehbar, Folge erst am nächsten Morg
   const roh = lies('tests/vorlagen/bewohner-muster.json');
   const b = Bewohner.parse(roh.bewohner), g = Gespraech.parse(roh.gespraech);
   const bestand: Bestand = { orte: new Map([['muster-schmied', { art: 'bewohner', region: 'oental' }]]), auftraege: new Set(), fragmente: new Set(),
-    begegnungen: new Set(), regenten: new Set(), gegenstaende: new Set(), gespraeche: new Map([[g.id, g]]), merkerVon: () => undefined };
+    begegnungen: new Set(), trinkende: new Set(), regenten: new Set(), gegenstaende: new Set(), gespraeche: new Map([[g.id, g]]), merkerVon: () => undefined };
   assert.deepEqual([...pruefeGespraech(g, bestand), ...pruefeBewohner(b, bestand)], []);
   const erst = beginne(g, augenblick({ tag: .4 }));
   assert.equal(erst.lauf!.knoten, 'erstes');

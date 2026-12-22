@@ -563,6 +563,45 @@ export type Wanderfigur = z.infer<typeof Wanderfigur>;
 
 // ------------------------------------------------------------- Das Stück
 
+const Bruchteil = z.number().min(0).max(1);
+/** D867: der volle Eimer. Regeln in `src/spiel/eimer.ts`. Füllstände als Anteil 0…1 des Eimers, Tempo in m/s. */
+export const Eimer = z.object({
+  liter: z.number().positive(),
+  /** Wo geschöpft wird. */
+  becken: z.tuple([z.number(), z.number()]),
+  /** So voll macht man ihn (die Magd sagt: drei Viertel). */
+  fuellung: z.number().gt(0).max(1),
+  /** Darunter lohnt das Abgeben nicht. */
+  genug: z.number().gt(0).max(1),
+  reichweite: z.number().positive(),
+  schwappen: z.object({ ruhigBis: z.number().positive(), rennen: z.number().positive(),
+    restBeimRennen: z.number().min(0).max(1), jeSekunde: z.number().positive() }).strict().refine(w => w.rennen > w.ruhigBis, 'rennen liegt über ruhigBis'),
+  /** Anteil, der bei einem Ruck auf einmal verloren geht. */
+  ruck: z.object({ sprung: Bruchteil, treffer: Bruchteil, sturz: Bruchteil }).strict(),
+  /** Wer davon trinkt, ab welchem Füllstand es für ihn reicht und nach wie vielen Tagen er getrunken hat. */
+  trinken: z.array(z.object({ wer: z.string(), abFuellung: Bruchteil, nachTagen: z.number().int().min(0) }).strict()).min(1),
+}).strict();
+/** D867: Eimer im Spielstand. `ort` in Metern der Region, nur solange er steht; `tag` in Spieltagen, sobald er weg ist. */
+export const Eimerstand = z.object({
+  wo: z.enum(['hand', 'steht', 'abgegeben', 'ausgeschuettet']),
+  fuellung: Bruchteil,
+  ort: z.tuple([z.number().finite(), z.number().finite()]).optional(),
+  tag: z.number().finite().min(0).optional(),
+}).strict().refine(e => (e.wo !== 'steht' || !!e.ort) && (e.wo === 'hand' || e.wo === 'steht' || e.tag !== undefined), 'Ort oder Tag fehlt');
+export type Eimerstand = z.infer<typeof Eimerstand>;
+
+const Satz = z.string().min(1).max(240);
+/** D867: Jemand geht ein Stück mit. Regeln in `src/bewohner/geleit.ts`; Strecken in Metern, Zeiten in Sekunden. */
+export const Geleit = z.object({
+  wer: z.string(),
+  weg: z.array(z.tuple([z.number(), z.number()])).min(2),
+  ab: z.number().positive(), vor: z.number().min(0), hoerweite: z.number().positive(), kehrtUm: z.number().positive(),
+  tempo: z.number().positive(), tempoHeim: z.number().positive(), pause: z.number().positive(),
+  anfang: Satz, saetze: z.array(z.object({ beiMeter: z.number().min(0), sagt: Satz }).strict()),
+  abschied: Satz, ruf: Satz, abbruch: Satz,
+}).strict().refine(g => g.hoerweite < g.kehrtUm, 'kehrtUm liegt über hoerweite');
+export type Geleit = z.infer<typeof Geleit>;
+
 const Stueckplatz = z.object({ ort: z.tuple([z.number(), z.number()]), blick: z.number() }).strict();
 /** D809: ein geschlossener Bogen hinter `?stueck=1`. Regeln in `src/spiel/stueck.ts`. */
 export const Stueck = z.object({
@@ -584,6 +623,8 @@ export const Stueck = z.object({
    * Quelle für Orte (D866). `text`: was er dort vor der Entscheidung sagt; wer ein Gespräch hat, braucht keinen.
    */
   plaetze: z.record(z.string(), z.object({ platz: z.string(), text: z.string().max(400).optional() }).strict()),
+  eimer: Eimer.optional(),
+  geleit: Geleit.optional(),
   /** Was herunterkommt, wenn der Wolf tot ist. */
   nachTod: z.array(Stueckplatz.extend({ id: z.string(), kreatur: z.string(), stufe: z.number().int().min(1).max(40) })),
   /** Ort-ID → Satz nach der Rückkehr. */
@@ -641,6 +682,10 @@ const Einzelbedingung = z.discriminatedUnion('art', [
    */
   z.object({ art: z.literal('ausgang'), begegnung: z.string(),
     was: z.enum(['getoetet', 'gereinigt', 'gesehen', 'keiner']) }).strict(),
+  /** Der volle Eimer aus der Mulde (D867). `leer`: noch da, aber zu wenig drin. */
+  z.object({ art: z.literal('wasser'), lage: z.enum(['keins', 'voll', 'leer', 'abgegeben', 'ausgeschuettet']) }).strict(),
+  /** Hat dieser Bewohner inzwischen vom Wasser der Mulde getrunken? */
+  z.object({ art: z.literal('getrunken'), wer: z.string() }).strict(),
   /** Anteil der gereinigten an allen Tieren (D385: darauf schaut die Enklave). Unter `abTaten` Tieren nie wahr. */
   z.object({ art: z.literal('anteilGereinigt'), min: z.number().min(0).max(1).optional(),
     max: z.number().min(0).max(1).optional(), abTaten: z.number().int().min(1) }).strict(),
@@ -652,7 +697,9 @@ const Wenn = z.array(Bewohnerbedingung).min(1).optional();
 
 export const Gespraechsfolge = z.discriminatedUnion('art', [
   z.object({ art: z.literal('merke'), merker: z.string() }).strict(),
-  z.object({ art: z.literal('auftrag'), auftrag: z.string(), tat: z.enum(['annehmen', 'abschliessen']) }).strict(),
+  z.object({ art: z.literal('auftrag'), auftrag: z.string(), /** `beenden`: erledigt, aber ohne Lohn. */
+    tat: z.enum(['annehmen', 'abschliessen', 'beenden']) }).strict(),
+  z.object({ art: z.literal('wasser'), tat: z.enum(['abgeben', 'ausschuetten']) }).strict(),
   z.object({ art: z.literal('gib'), gegenstand: z.string(), anzahl: z.number().int().min(1).max(5) }).strict(),
 ]);
 export type Gespraechsfolge = z.infer<typeof Gespraechsfolge>;
@@ -2368,6 +2415,7 @@ export const SpielstandDaten = z.object({
   auftraege: z.record(z.string(), z.enum(['angenommen', 'abgeholt'])),
   /** D863: Uhr und Gedächtnis der Bewohner. Fehlt in Ständen ohne `?bewohner=1`. Beschädigt gilt es als leer (`ergaenzeStand`). */
   bewohner: Bewohnerstand.optional(),
+  eimer: Eimerstand.optional(),
   richtungskampf: z.boolean(),
   held: z.object({ name: z.string() }).passthrough().nullable(),
   waffenStufen: z.object({ klinge: z.number(), axt: z.number() }).passthrough(),

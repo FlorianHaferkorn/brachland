@@ -89,6 +89,107 @@
       "text": "Er trägt der Alten das Wasser und redet dabei weiter. Gestern war ich ein Stück oben, wegen Holz. Da hört man den Wolf. Also, bellen tut er nicht, nur gehen, und immer gleich schnell. Obacht, das schwappt."
     }
   },
+  "eimer": {
+    "liter": 10,
+    "becken": [
+      47.727624,
+      12.070782
+    ],
+    "fuellung": 0.75,
+    "genug": 0.3,
+    "reichweite": 2.5,
+    "schwappen": {
+      "ruhigBis": 4.4,
+      "rennen": 8.5,
+      "restBeimRennen": 0.2,
+      "jeSekunde": 0.12
+    },
+    "ruck": {
+      "sprung": 0.1,
+      "treffer": 0.35,
+      "sturz": 1
+    },
+    "trinken": [
+      {
+        "wer": "dorf-magd",
+        "abFuellung": 0.3,
+        "nachTagen": 0
+      },
+      {
+        "wer": "dorf-alte",
+        "abFuellung": 0.4,
+        "nachTagen": 1
+      },
+      {
+        "wer": "dorf-wirt",
+        "abFuellung": 0.55,
+        "nachTagen": 1
+      },
+      {
+        "wer": "dorf-bursche",
+        "abFuellung": 0.65,
+        "nachTagen": 2
+      }
+    ]
+  },
+  "geleit": {
+    "wer": "dorf-bursche",
+    "weg": [
+      [
+        47.732883,
+        12.080512
+      ],
+      [
+        47.732558,
+        12.08031
+      ],
+      [
+        47.732234,
+        12.079775
+      ],
+      [
+        47.731929,
+        12.079321
+      ],
+      [
+        47.731731,
+        12.079081
+      ],
+      [
+        47.731534,
+        12.078787
+      ]
+    ],
+    "ab": 9,
+    "vor": 1.5,
+    "hoerweite": 9,
+    "kehrtUm": 22,
+    "tempo": 4.6,
+    "tempoHeim": 1.4,
+    "pause": 6,
+    "anfang": "Gehen Sie hinauf? Dann geh ich ein Stück mit, ich muss eh zum Holz.",
+    "saetze": [
+      {
+        "beiMeter": 45,
+        "sagt": "Mein Bruder ist auch einfach los, mit dem Spieß vom Vater. Den Uferweg halt, nicht den da."
+      },
+      {
+        "beiMeter": 90,
+        "sagt": "Ich hab ihm die Spitze noch geschliffen. Zwei Stunden lang, der Schmied hat schon geschimpft wegen dem Stein."
+      },
+      {
+        "beiMeter": 135,
+        "sagt": "Er hat gefragt, ob ich mitgeh. Ich hab gesagt, morgen vielleicht. Also, da war er dann schon weg."
+      },
+      {
+        "beiMeter": 170,
+        "sagt": "Hören Sie das? Das ist bloß der Specht. Der ist jeden Tag um die Zeit da."
+      }
+    ],
+    "abschied": "So, weiter geh ich nicht. Wenn Sie den Wolf hören, das klingt wie einer, der auf und ab geht.",
+    "ruf": "He, nicht so schnell!",
+    "abbruch": "Na gut. Dann geh ich halt heim."
+  },
   "nachTod": [
     {
       "id": "firnhase:stueck:0",

@@ -14,9 +14,9 @@ Zwei Dateien je Bewohner, kein Code. Lauffähiges Muster: `../../tests/vorlagen/
 | `knoten` | Was der Bewohner sagt (`sagt`) oder tut (`tut`), höchstens 6 Zeilen je Fassung |
 | `fassungen` | Mehrere Wortlaute für dieselbe Stelle. Ungehörtes kommt zuerst, nichts kommt vor Ablauf der Ruhezeit wörtlich wieder |
 | `still` | Nur Gesten, darf sich wiederholen |
-| `antworten` | Bis 110 Zeichen; Taten in eckigen Klammern. Höchstens 4 mit `liste`. Ohne offene Antwort erscheint von selbst „[Gehen.]“ |
+| `antworten` | Bis 110 Zeichen; Taten in eckigen Klammern. Höchstens 4 mit `liste`. Derselbe Wortlaut darf zweimal stehen, wenn verschiedene `wenn` ihn woanders hinführen; ein Test sollte zeigen, dass nur einer gilt. Ohne offene Antwort erscheint von selbst „[Gehen.]“ |
 | `nach` | Name des nächsten Knotens oder `ende` |
-| `folgen` | `merke`, `auftrag` (annehmen, abschliessen), `gib` |
+| `folgen` | `merke`, `auftrag` (annehmen, abschliessen, `beenden` = erledigt ohne Lohn), `gib`, `wasser` |
 | `merker` | Alles, was er sich merkt, mit Erklärung. Kein Punktwert (ADR-0022 Punkt 4) |
 | `bezuege` | Fremde IDs (Aufträge, Tiere, Fundstücke) an einer Stelle. `null` = noch nicht geliefert, der Zweig schläft |
 
@@ -26,7 +26,7 @@ gestellt werden soll, mehrere Fassungen.
 ## Bedingungen (`wenn`, alle müssen gelten)
 
 `merker` (`vorHeute` = erst am nächsten Morgen, `bei` = im Gedächtnis eines anderen), `gespraeche`, `pause`, `tageszeit`, `taetigkeit`,
-`platz`, `waffe`, `blut`, `taten`, `ausgang`, `auftrag`, `finde`, `regent`, `heile`, `anteilGereinigt`, dazu `nicht` um eine davon.
+`platz`, `waffe`, `blut`, `taten`, `ausgang`, `auftrag`, `finde`, `regent`, `heile`, `anteilGereinigt`, `wasser` und `getrunken` (nur im Stück „Der Eimer“, D867), dazu `nicht` um eine davon.
 
 ## Tageslauf
 

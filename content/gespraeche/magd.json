@@ -19,7 +19,8 @@
     "wolf-rein": "Sie hat den gereinigten Wolf gesehen.",
     "eimer-oben": "Gesagt, dass der Eimer oben am Becken stand (Wahrheit).",
     "eimer-unterwegs": "Gesagt, er habe unterwegs gelegen (Lüge).",
-    "eimer-geschwiegen": "Den Eimer hingestellt und nichts gesagt."
+    "eimer-geschwiegen": "Den Eimer hingestellt und nichts gesagt.",
+    "wasser-weg": "Der Brachgänger hat das Wasser vor ihr ausgeschüttet."
   },
   "einstiege": [
     {
@@ -29,6 +30,185 @@
         }
       ],
       "knoten": "waffe"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "voll"
+        },
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "getoetet"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-bringen"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "voll"
+        },
+        {
+          "art": "finde",
+          "fragment": "eimer"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "ausgang",
+            "begegnung": "wolf",
+            "was": "gereinigt"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-bringen"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "leer"
+        },
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "getoetet"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-leer"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "leer"
+        },
+        {
+          "art": "finde",
+          "fragment": "eimer"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "ausgang",
+            "begegnung": "wolf",
+            "was": "gereinigt"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-leer"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "voll"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "lage": "abgeholt"
+        }
+      ],
+      "knoten": "wasser-nachgereicht"
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wasser-weg",
+          "vorHeute": true
+        }
+      ],
+      "knoten": "morgen-ohne-wasser",
+      "einmal": true
     },
     {
       "wenn": [
@@ -760,6 +940,440 @@
         }
       ]
     },
+    "wasser-bringen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie trocknet sich die Hände ab."
+            },
+            {
+              "sagt": "Ist der voll? Zeigen Sie her."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie haben ja wirklich Wasser dabei. Stellen Sie ihn her, der ist doch schwer."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Da sind Sie ja. Obacht, da liegt der Deckel."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Den Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "ausgang",
+              "begegnung": "wolf",
+              "was": "getoetet"
+            }
+          ],
+          "nach": "nach-tot",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            }
+          ]
+        },
+        {
+          "text": "[Den Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "ausgang",
+                "begegnung": "wolf",
+                "was": "getoetet"
+              }
+            }
+          ],
+          "nach": "nach-umgangen",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            }
+          ]
+        },
+        {
+          "text": "[Das Wasser ausschütten.]",
+          "wenn": [
+            {
+              "art": "ausgang",
+              "begegnung": "wolf",
+              "was": "getoetet"
+            }
+          ],
+          "nach": "ausgeschuettet",
+          "folgen": [
+            {
+              "art": "merke",
+              "merker": "wolf-tot"
+            }
+          ]
+        },
+        {
+          "text": "[Das Wasser ausschütten.]",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "ausgang",
+                "begegnung": "wolf",
+                "was": "getoetet"
+              }
+            }
+          ],
+          "nach": "ausgeschuettet",
+          "folgen": [
+            {
+              "art": "merke",
+              "merker": "wolf-geht"
+            }
+          ]
+        }
+      ]
+    },
+    "wasser-leer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da ist ja kaum noch was drin. Sind Sie gerannt?"
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Das reicht nicht einmal für den Tee. Die Hose ist auch ganz nass."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Der war aber einmal voller, oder?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich gehe noch einmal.“",
+          "nach": "leer-nochmal"
+        },
+        {
+          "text": "[Hinstellen, was noch da ist.]",
+          "wenn": [
+            {
+              "art": "ausgang",
+              "begegnung": "wolf",
+              "was": "getoetet"
+            }
+          ],
+          "nach": "rest-tot"
+        },
+        {
+          "text": "[Hinstellen, was noch da ist.]",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "ausgang",
+                "begegnung": "wolf",
+                "was": "getoetet"
+              }
+            }
+          ],
+          "nach": "rest-geht"
+        }
+      ]
+    },
+    "leer-nochmal": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Lassen Sie sich Zeit. Langsam gehen, dann schwappt er nicht."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Heute noch? Mir langt es auch morgen."
+            }
+          ]
+        }
+      ]
+    },
+    "rest-tot": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie trinkt den Rest gleich selber aus."
+            },
+            {
+              "sagt": "Das andere ist halt auf dem Weg geblieben. Ist er … na ja. Haben Sie sich wenigstens nicht wehgetan?"
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "wasser",
+          "tat": "ausschuetten"
+        },
+        {
+          "art": "merke",
+          "merker": "wolf-tot"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der Wolf ist tot.“",
+          "nach": "tot-liegt"
+        },
+        {
+          "text": "„Er wollte mich nicht ans Wasser lassen.“",
+          "nach": "tot-wasser"
+        },
+        {
+          "text": "[Den großen Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "eimer"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-oben"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-unterwegs"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-geschwiegen"
+              }
+            }
+          ],
+          "nach": "eimer"
+        }
+      ]
+    },
+    "rest-geht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie trinkt den Rest gleich selber aus."
+            },
+            {
+              "sagt": "Und der Wolf?"
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "wasser",
+          "tat": "ausschuetten"
+        },
+        {
+          "art": "merke",
+          "merker": "wolf-geht"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der geht noch. Ich bin an ihm vorbei.“",
+          "nach": "geht-vorbei"
+        },
+        {
+          "text": "„Ich gehe da nicht noch einmal hin.“",
+          "nach": "geht-nie"
+        },
+        {
+          "text": "[Den großen Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "eimer"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-oben"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-unterwegs"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-geschwiegen"
+              }
+            }
+          ],
+          "nach": "eimer"
+        }
+      ]
+    },
+    "wasser-nachgereicht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist das noch das Wasser? Dann stellen Sie es bitte in den Schatten."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Eimer steht ja immer noch bei Ihnen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Den Eimer hinstellen.]",
+          "nach": "wasser-danke",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            }
+          ]
+        },
+        {
+          "text": "[Das Wasser ausschütten.]",
+          "nach": "ausgeschuettet"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "wasser-danke": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Danke. Den Eimer brauch ich morgen früh wieder, lassen Sie ihn gleich da."
+            }
+          ]
+        }
+      ]
+    },
+    "ausgeschuettet": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "He! Was machen Sie denn da?"
+            },
+            {
+              "tut": "Sie hält die Hand in das, was noch vom Stein läuft."
+            },
+            {
+              "sagt": "Das ist eine halbe Stunde Weg gewesen. Jetzt gehen Sie bitte, ich muss die Eimer da voll machen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "wasser",
+          "tat": "ausschuetten"
+        },
+        {
+          "art": "merke",
+          "merker": "wasser-weg"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "tat": "beenden"
+        }
+      ]
+    },
+    "morgen-ohne-wasser": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Neben ihr steht ein voller Eimer. Ein Blatt schwimmt darauf, wie sie nur oben an der Mulde liegen."
+            },
+            {
+              "sagt": "Morgen. Passen Sie auf, den nicht umstoßen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Waren Sie oben?“",
+          "nach": "morgen-oben-gewesen"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "morgen-oben-gewesen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Einer muss ja gehen. Haben Sie die Alte gesehen? Die wollte schon um sechs ihren Tee."
+            }
+          ]
+        }
+      ]
+    },
     "nach-tot": {
       "fassungen": [
         {
@@ -1086,6 +1700,16 @@
             }
           ],
           "nach": "eimer"
+        },
+        {
+          "text": "[Das Wasser ausschütten.]",
+          "wenn": [
+            {
+              "art": "wasser",
+              "lage": "voll"
+            }
+          ],
+          "nach": "ausgeschuettet"
         }
       ]
     },
@@ -1104,6 +1728,12 @@
             }
           ]
         }
+      ],
+      "folgen": [
+        {
+          "art": "wasser",
+          "tat": "abgeben"
+        }
       ]
     },
     "rein-harmlos": {
@@ -1120,6 +1750,12 @@
               "sagt": "Ich hab Hunde nie mögen. Stellen Sie ihn einfach hin."
             }
           ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "wasser",
+          "tat": "abgeben"
         }
       ]
     },

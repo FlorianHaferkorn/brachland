@@ -287,6 +287,7 @@ owns: *.ts, *.tsx
 | `bewohner/bemerkungen.ts` | D862 · Was jemand im Vorbeigehen sagt. Rein. |
 | `bewohner/tageslauf.ts` | D862 · Fahrplan über den Tag und Aufenthalt zu jeder Sekunde. Rein. |
 | `bewohner/pruefung.ts` | D862 · Sackgassen, tote Verweise, unerreichbare Knoten; für `validate` und Test. Rein. |
+| `bewohner/geleit.ts` | D867 · Jemand geht ein Stück mit und redet dabei. Rein, noch nicht in der Szene. |
 | `bewohner/gang.ts` | D864 · Schalter `BEWOHNER_AN`, `Tagesgang` je Figur, `LAGE` zwischen Szene und Oberfläche. |
 | `bewohner/benutzeBewohner.ts` | D864 · Einziger Anschluss für `main.tsx`: Uhr, Gespräch, Bemerkungen, Speichern. |
 | `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. |
@@ -294,6 +295,7 @@ owns: *.ts, *.tsx
 | `ui/Gespraech.tsx` | D864 · Gesprächsfenster unten im Bild und Zeile für Bemerkungen. |
 | `spiel/wanderfiguren.ts` | D375: an welcher Station eine Fraktionsfigur steht (`stationVon`), abgeleitet aus Fundstücken, Regenten, Heilung und abgeholten Aufträgen. Seit D392 dazu `eingriffe` (getötet + gereinigt, der Zähler der Mönche) als Stationsbedingung. Nur diese eine Frage — Vertrauen, Scheitern und Enden sind nicht gebaut. `main.tsx` (`figurOrte`) zeigt die Figur dort wie einen Bewohner **D416:** Bedingung `misstraut` (Stufe „vertraut“: ≤ Schwelle und genug Reviere unberührt, `Weltstand.unberuehrtAnteil`); `eingriffe` zählt auch gemeldete Begegnungen. |
 | `spiel/enden.ts` | D801 · Welche der drei Enden offenstehen: Fäden aus `../content/enden.json` gegen den Spielstand, nichts gespeichert. |
+| `spiel/eimer.ts` | D867 · Voller Eimer: schwappen, abstellen, abgeben, ausschütten, wer davon getrunken hat. Rein; Tragen im Bild fehlt noch. |
 | `spiel/stueck.ts` | D809 · „Der Eimer“ hinter `?stueck=1`: Ausgang aus dem Stand, Stimmen danach, welche Tiere wo stehen. Daten in `../content/stueck/der-eimer.json`. |
 | `spiel/aufnahmebruecke.ts` | D804 · A-39 (1): Aufnehmen befallener Tiere ohne Echtzeitkampf als Reinigung zählen. Vorgabe an (D808), `?aufnahme=0` schaltet ab. |
 | `spiel/reviere.ts` | D416: **Reviere als Logik, renderfrei** — `baueRevierwelt` (`revierAn(region, x, z)`, `revierAnGeo`, über alle Regionen, ADR-0020), `vermerkeBegegnung` (Schnittstelle D417), `revierZustaende` (aus `begegnungen` und `besiegt`/`gefangen` über die Zelle der Vorkommen-ID), `istRuhig`/`istUnberuehrt`/`istLeergetoetet`, `ladungNachRast`, `zaehlerStufe`/`unberuehrtAnteil`, `werteRastAus` (leergetötet, Verhärtung, Nachwachsen als zurückgegebene Änderungen). Schwellen aus `content/oekonomie.json` (`../tests/reviere.test.ts`) **D417:** gereinigt zählt `gereinigt` (ohne das Feld weiter `gefangen`); der Echtzeitkampf meldet je Gegner über `main.tsx` `meldeBegegnungRef` |

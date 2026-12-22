@@ -12,7 +12,7 @@
  */
 import { openDB, type IDBPDatabase } from 'idb';
 
-import { Bewohnerstand, SpielstandDaten } from '../data/schema.js';
+import { Bewohnerstand, Eimerstand, SpielstandDaten } from '../data/schema.js';
 import { AKTUELLE_VERSION, ALTER_SCHLUESSEL, beginneNeu, erkenneVersion, exportiere, importiere, ladePlatz, listePlaetze,
          listeSicherungen, schluessel, schreibePlatz, verpacke, type Ablage, type Einfuhr, type Platz,
          type Huelle, type PlatzKopf, type Schreibung } from './speicherformat.js';
@@ -81,6 +81,8 @@ export interface Spielstand {
   tauchluft?: Tauchluft;
   /** D863: Uhr und Gedächtnis der Bewohner; nur mit `?bewohner=1` geschrieben. Ohne Versionssprung. */
   bewohner?: Bewohnerstand;
+  /** D867: der volle Eimer im Stück (`spiel/eimer.ts`); nur mit `?stueck=1` geschrieben. Ohne Versionssprung. */
+  eimer?: Eimerstand;
   position: [number, number];
   /**
    * Region, in deren Metern `position` steht (ADR-0014). Alte Stände kennen das Feld nicht und
@@ -189,8 +191,9 @@ export function ergaenzeStand(roh: Record<string, unknown>): Spielstand {
   // `LEERER_STAND`, sonst begänne `gereinigt` leer und alte `gefangen` verlören ihren Auftragsfortschritt.
   roh = hebeMarke(roh);
   // D863: Ein beschädigtes Gedächtnis der Bewohner darf nicht den ganzen Stand kosten.
-  const { bewohner: rohBewohner, ...rest } = roh, bewohner = Bewohnerstand.safeParse(rohBewohner).data;
-  roh = bewohner ? { ...rest, bewohner } : rest;
+  const { bewohner: rohBewohner, eimer: rohEimer, ...rest } = roh, bewohner = Bewohnerstand.safeParse(rohBewohner).data;
+  const eimer = Eimerstand.safeParse(rohEimer).data;
+  roh = { ...rest, ...(bewohner && { bewohner }), ...(eimer && { eimer }) };
   return {
     ...BASIS_STAND, ...roh,
     beutel: roh.beutel ?? {},
