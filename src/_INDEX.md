@@ -358,6 +358,8 @@ owns: *.ts, *.tsx
 | `ui/Spielerwerte.css` | D712 · Gemeinsame Anzeige für Leben, Ausdauer, Sprint und Beutel. |
 | `ui/Spielerwerte.tsx` | D712 · Leben und Ausdauer in der Welt und im Echtzeitkampf. |
 | `ui/MenueBeutel.tsx` | D712 · Beutelauswahl und Gegenstandswirkung. |
+| `world/hausplanum.ts` | D740 · Bauplätze: Gelände und Fußbodenhöhe jedes Hauses gemeinsam, Wege und Gewässer unberührt. |
+| `world/freitreppe.ts` | D740 · Stufen und Rampen vor Türen über dem Gelände. |
 | `world/haussitz.ts` | D712 · Antritt auf festen, trockenen Boden und vorhandenes Fundament begrenzen. |
 | `world/haustuerstandort.ts` | D712 · Prüft den Antritt an alternativen Eingangswänden. |
 | `world/zwischenland.ts` | D712 · Geländerelief zwischen Nahkacheln und Fernring. |

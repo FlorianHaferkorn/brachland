@@ -36,6 +36,7 @@ import * as THREE from 'three';
 import { entpackeWelt, type Weltdaten } from '../src/world/osm.js';
 import { baueGebaeude } from '../src/world/terrain.js';
 import { baueHoehenfeld, aufsatzboden, spiegelAufFlaeche, baueKachelraster } from '../src/world/lod.js';
+import { abstandZumRing } from '../src/world/hausplanum.js';
 import { zerlegeBaender, baueWasserKachel, baueFallKachel } from '../src/world/baender.js';
 
 const ARGS = process.argv.slice(2);
@@ -97,6 +98,8 @@ const p = (xs: number[], q: number) =>
 function pruefeGebaeude() {
   const luecken: number[] = [], senkungen: number[] = [], ueberstaende: number[] = [];
   const schlimmste: { art: string; ecken: number; luecke: number; senkung: number; ueberstand: number; hoehe: number; x: number; z: number }[] = [];
+  const luft: number[] = [];
+  const inDerLuft: { x: number; z: number; d: number }[] = [], vorbauten: { x: number; z: number; d: number }[] = [];
   let ohneGeometrie = 0;
 
   for (const g of welt.gebaeude) {
@@ -141,7 +144,32 @@ function pruefeGebaeude() {
       const h = boden.tiefsteFlaeche(x, z);
       bodenMin = Math.min(bodenMin, h); bodenMax = Math.max(bodenMax, h);
     }
-    const luecke = bodenMin - hausMin;
+    /**
+     * **Haus und Vorbau getrennt** (D740). Eine Freitreppe steht auf dem Boden vor dem Haus, und der darf tiefer
+     * liegen als jeder Punkt der Wandlinie. Ihr Fuss zählt deshalb gegen das Gelände an seiner eigenen Stelle.
+     * Das Haus selbst sind die Punkte im Grundriss oder bis 0,3 m davor.
+     */
+    const pos = geo.getAttribute('position');
+    let hausUnten = Infinity;
+    /** Tiefster Eckpunkt je Stelle: Trittkanten liegen mit Absicht über dem Boden, ihr Fuss nicht. */
+    const fuesse = new Map<string, { x: number; y: number; z: number }>();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (y >= hausUnten && y >= bodenMin) continue;
+      if (abstandZumRing(x, z, punkte) <= .3) { hausUnten = Math.min(hausUnten, y); continue; }
+      if (y >= bodenMin) continue;
+      const ort = `${Math.round(x * 20)},${Math.round(z * 20)}`, bisher = fuesse.get(ort);
+      if (!bisher || y < bisher.y) fuesse.set(ort, { x, y, z });
+    }
+    for (const { x, y, z } of fuesse.values()) {
+      const d = y - boden.hoeheAn(x, z);
+      if (d > TOLERANZ) vorbauten.push({ x, z, d });
+    }
+    if (!Number.isFinite(hausUnten)) hausUnten = hausMin;
+    /** Luft unter der Wand. Die Lücke darunter sieht nur Häuser, die zu tief reichen; ein gehobenes Haus fiel durch. */
+    luft.push(hausUnten - bodenMin);
+    if (hausUnten - bodenMin > TOLERANZ) inDerLuft.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, d: hausUnten - bodenMin });
+    const luecke = bodenMin - hausUnten;
     const senkung = bodenMax - hausMin;
     /**
      * **Überstand**: wieviel vom Haus bergseitig noch über dem Gelände steht.
@@ -159,6 +187,7 @@ function pruefeGebaeude() {
   zeile(`\n[W1 Gebäude]  ${welt.gebaeude.length} Grundrisse geprüft (Grundgesamtheit)`);
   if (ohneGeometrie) zeile(`  · ${ohneGeometrie} ohne Geometrie (zu klein, wird nicht gebaut)`);
   zeile(`  Lücke unter dem Haus (positiv = schwebt):  p50 ${p(luecken, .5).toFixed(2)} m · p90 ${p(luecken, .9).toFixed(2)} m · max ${Math.max(...luecken).toFixed(2)} m`);
+  zeile(`  Luft unter der Wand:                       p50 ${p(luft, .5).toFixed(2)} m · max ${Math.max(...luft).toFixed(2)} m`);
   zeile(`  Einsenkung bergseitig:                     p50 ${p(senkungen, .5).toFixed(2)} m · p90 ${p(senkungen, .9).toFixed(2)} m · max ${Math.max(...senkungen).toFixed(2)} m`);
   zeile(`  Überstand bergseitig (was rausschaut):     p50 ${p(ueberstaende, .5).toFixed(2)} m · p10 ${p(ueberstaende, .1).toFixed(2)} m · min ${Math.min(...ueberstaende).toFixed(2)} m`);
   const versunken = schlimmste.filter(s => s.ueberstand < 1.5);
@@ -178,6 +207,12 @@ function pruefeGebaeude() {
       zeile(`      ${s.art.padEnd(8)} ${s.ecken} Ecken bei ${s.x.toFixed(0)},${s.z.toFixed(0)} — Lücke ${s.luecke.toFixed(2)} m`);
   } else {
     zeile(`  ✓ kein Gebäude schwebt über ${TOLERANZ} m`);
+  }
+  for (const [liste, text] of [[inDerLuft, 'Gebäude haben Luft unter der Wand'], [vorbauten, 'Eckpunkte von Freitreppen ohne Boden']] as const) {
+    if (!liste.length) { zeile(`  ✓ keine ${text}`); continue; }
+    blocker++;
+    zeile(`  ✗ ${liste.length} ${text}`);
+    for (const s of [...liste].sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, TOP)) zeile(`      bei ${s.x.toFixed(0)},${s.z.toFixed(0)} — ${s.d.toFixed(2)} m`);
   }
   if (VERTEILUNG) {
     zeile('  Einsenkung, tiefste 12:');
