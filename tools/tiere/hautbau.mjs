@@ -143,11 +143,13 @@ export function normalen(f, hoehe, grenze) {
 const srgb = v => (v < .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055);
 /** Karten als WebP. glTF zählt Grün nach oben, die UV hier laufen nach unten; der Lader kehrt es um. */
 export async function bilder(f, { farbeQ = 80, normalQ = 82, rauQ = 70, normalB = f.B, rauB = f.B / 2 } = {}) {
-  const N = f.B * f.H, a = Buffer.alloc(N * 3), b = Buffer.alloc(N * 3), c = Buffer.alloc(N * 3);
-  for (let i = 0; i < N * 3; i++) { a[i] = Math.round(255 * srgb(klemme(f.farbe[i]))); b[i] = Math.round(127.5 + 127.5 * (i % 3 === 1 ? -f.norm[i] : f.norm[i])); }
+  const N = f.B * f.H, K = f.alpha ? 4 : 3, a = Buffer.alloc(N * K), b = Buffer.alloc(N * 3), c = Buffer.alloc(N * 3);
+  // Alpha nie ganz 0: WebP verwirft sonst die Farbe darunter, und die Mipstufen ziehen schwarze Säume.
+  for (let i = 0; i < N; i++) { for (let k = 0; k < 3; k++) a[i * K + k] = Math.round(255 * srgb(klemme(f.farbe[i * 3 + k]))); if (K === 4) a[i * 4 + 3] = Math.max(1, Math.round(255 * f.alpha[i])); }
+  for (let i = 0; i < N * 3; i++) { b[i] = Math.round(127.5 + 127.5 * (i % 3 === 1 ? -f.norm[i] : f.norm[i])); }
   for (let i = 0; i < N; i++) { c[i * 3] = 255; c[i * 3 + 1] = Math.round(255 * f.rau[i]); }
-  const w = (x, breite, q) => sharp(x, { raw: { width: f.B, height: f.H, channels: 3 } }).resize(breite, Math.round(breite * f.H / f.B)).webp({ quality: q, smartSubsample: true, effort: 5 }).toBuffer();
-  return { farbe: await w(a, f.B, farbeQ), normal: await w(b, normalB, normalQ), rau: await w(c, rauB, rauQ) };
+  const w = (x, breite, q, channels = 3) => sharp(x, { raw: { width: f.B, height: f.H, channels } }).resize(breite, Math.round(breite * f.H / f.B)).webp({ quality: q, alphaQuality: 60, smartSubsample: true, effort: 5 }).toBuffer();
+  return { farbe: await w(a, f.B, farbeQ, K), normal: await w(b, normalB, normalQ), rau: await w(c, rauB, rauQ) };
 }
 
 // ---- Fellkarten: Atlas aus gemalten Haarbüscheln mit Alpha
@@ -166,20 +168,30 @@ export async function haarkarten(B, spalten, zeilen, male, { qualitaet = 72 } = 
   return sharp(bild, { raw: { width: W, height: W, channels: 4 } }).resize(B, B, { kernel: 'cubic' }).webp({ quality: qualitaet, alphaQuality: 70, effort: 5 }).toBuffer();
 }
 
+/** Dreht Dreiecke um, deren Wicklung gegen die Eckennormalen steht. Bei doppelseitigem Stoff kippt der Renderer sonst die Normale und die Fläche wird falsch beleuchtet; einseitig fehlt sie ganz. Einseitig nur bei klarem Widerspruch, sonst rissen Falten auf. */
+export function windung(n, doppelt) {
+  let zahl = 0; const V = (a, i) => [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]];
+  for (let t = 0; t < n.idx.length; t += 3) { const [a, b, c] = [n.idx[t], n.idx[t + 1], n.idx[t + 2]], A = V(n.pos, a), F = einheit(quer(V(n.pos, b).map((v, k) => v - A[k]), V(n.pos, c).map((v, k) => v - A[k]))), N = einheit([a, b, c].map(i => V(n.nor, i)).reduce((s, v) => s.map((x, k) => x + v[k]))); if (mal(F, N) < (doppelt ? 0 : -.5)) { n.idx[t + 1] = c; n.idx[t + 2] = b; zahl++; } }
+  return zahl;
+}
 /** Hängt Netze an das Skelett. `liste`: { name, netz, rau, doppelt, bilder?: {farbe, normal, rau}, maske?: Schwelle, raster?: Stufen je Meter, farben?: false } */
+/** Gewichte in Zweiunddreissigsteln, Summe bleibt 1: Für Haarkarten unsichtbar, in der Datei ein Drittel kleiner. */
+function grob(we) {
+  const aus = we.map(v => Math.round(v * 32) / 32); for (let i = 0; i < aus.length; i += 4) { let m = i; for (let k = i + 1; k < i + 4; k++) if (aus[k] > aus[m]) m = k; aus[m] += 1 - (aus[i] + aus[i + 1] + aus[i + 2] + aus[i + 3]); } return aus;
+}
 export function schreibe(d, elter, skin, liste) {
   const puffer = d.getRoot().listBuffers()[0], acc = (typ, feld) => d.createAccessor().setBuffer(puffer).setType(typ).setArray(feld), tex = new Map(); let summe = 0;
   const bild = (b, n) => { if (!tex.has(b)) tex.set(b, d.createTexture(n).setImage(new Uint8Array(b)).setMimeType('image/webp')); return tex.get(b); };
-  for (const { name, netz: n, rau = 1, doppelt = false, bilder: b, maske, farben = true, raster = 8192 } of liste) {
-    const ecken = n.pos.length / 3; assert(ecken < 65536 && n.idx.every(i => i < ecken) && [...n.pos.slice(0), ...n.nor.slice(0), ...n.we.slice(0)].every(Number.isFinite), name); assert(!b || n.uv.length === ecken * 2, name + ' uv');
+  for (const { name, netz: n, rau = 1, doppelt = false, bilder: b, maske, farben = true, raster = 8192, uvB } of liste) {
+    const gedreht = windung(n, doppelt), ecken = n.pos.length / 3; assert(ecken < 65536 && n.idx.every(i => i < ecken) && [...n.pos.slice(0), ...n.nor.slice(0), ...n.we.slice(0)].every(Number.isFinite), name); assert(!b || n.uv.length === ecken * 2, name + ' uv');
     const m = d.createMaterial(name).setRoughnessFactor(rau).setMetallicFactor(0).setDoubleSided(doppelt);
     if (b?.farbe) m.setBaseColorTexture(bild(b.farbe, name + '_farbe')); if (b?.normal) m.setNormalTexture(bild(b.normal, name + '_normal')); if (b?.rau) m.setMetallicRoughnessTexture(bild(b.rau, name + '_rauheit'));
     if (maske) m.setAlphaMode('MASK').setAlphaCutoff(maske);
-    const p = d.createPrimitive().setMaterial(m).setIndices(acc('SCALAR', Uint16Array.from(n.idx))).setAttribute('POSITION', acc('VEC3', Float32Array.from(n.pos, v => Math.round(v * raster) / raster))).setAttribute('NORMAL', acc('VEC3', Float32Array.from(n.nor)))
-      .setAttribute('JOINTS_0', acc('VEC4', Uint8Array.from(n.jo))).setAttribute('WEIGHTS_0', acc('VEC4', Float32Array.from(n.we)));
-    if (farben) p.setAttribute('COLOR_0', acc('VEC3', Uint8Array.from(n.col, v => Math.round(255 * Math.sqrt(klemme(v)) ** 2))).setNormalized(true));
-    if (b) p.setAttribute('TEXCOORD_0', acc('VEC2', Float32Array.from(n.uv, v => Math.round(v * 2048) / 2048)));
-    elter.addChild(d.createNode(name).setMesh(d.createMesh(name).addPrimitive(p)).setSkin(skin)); summe += n.idx.length / 3; console.log(`${name}: ${n.idx.length / 3} Dreiecke, ${ecken} Ecken`);
+    const p = d.createPrimitive().setMaterial(m).setIndices(acc('SCALAR', Uint16Array.from(n.idx))).setAttribute('POSITION', acc('VEC3', Float32Array.from(n.pos, v => Math.round(v * raster) / raster))).setAttribute('NORMAL', uvB === 8 ? acc('VEC3', Int8Array.from(n.nor, v => Math.round(127 * klemme(v, -1, 1)))).setNormalized(true) : acc('VEC3', Float32Array.from(n.nor)))
+      .setAttribute('JOINTS_0', acc('VEC4', Uint8Array.from(n.jo))).setAttribute('WEIGHTS_0', acc('VEC4', Float32Array.from(uvB === 8 ? grob(n.we) : n.we)));
+    if (farben) p.setAttribute('COLOR_0', acc('VEC3', Uint8Array.from(n.col, v => Math.round(255 * klemme(v)))).setNormalized(true));
+    if (b && uvB === 8) p.setAttribute('TEXCOORD_0', acc('VEC2', Uint8Array.from(n.uv, v => Math.round(255 * klemme(v)))).setNormalized(true)); else if (b) p.setAttribute('TEXCOORD_0', acc('VEC2', Float32Array.from(n.uv, v => Math.round(v * 2048) / 2048)));
+    elter.addChild(d.createNode(name).setMesh(d.createMesh(name).addPrimitive(p)).setSkin(skin)); summe += n.idx.length / 3; console.log(`${name}: ${n.idx.length / 3} Dreiecke, ${ecken} Ecken${gedreht ? `, ${gedreht} umgedreht` : ''}`);
   }
   return summe;
 }
@@ -221,7 +233,9 @@ export function streue(N, zahl, dicht, wuerfel, setze) {
   const T = N.idx.length / 3, summe = new Float64Array(T); let s = 0; const V = (f, i) => [f[i * 3], f[i * 3 + 1], f[i * 3 + 2]];
   for (let t = 0; t < T; t++) { const [a, b, c] = [0, 1, 2].map(k => V(N.pos, N.idx[t * 3 + k])), e = b.map((v, k) => v - a[k]), f = c.map((v, k) => v - a[k]), m = a.map((v, k) => (v + b[k] + c[k]) / 3), nn = V(N.nor, N.idx[t * 3]); s += Math.hypot(...quer(e, f)) * Math.max(0, dicht(m, nn)); summe[t] = s; }
   let t = 0;
-  for (let i = 0; i < zahl; i++) { const z = (i + wuerfel()) / zahl * s; while (t < T - 1 && summe[t] < z) t++; let u = wuerfel(), v = wuerfel(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const e = [0, 1, 2].map(k => N.idx[t * 3 + k]), g = [1 - u - v, u, v], hol = f => [0, 1, 2].map(k => e.reduce((q, j, m) => q + f[j * 3 + k] * g[m], 0)); const j = e[g.indexOf(Math.max(...g))]; setze({ p: hol(N.pos), n: einheit(hol(N.nor)), c: hol(N.col), g: [N.jo.slice(j * 4, j * 4 + 4), N.we.slice(j * 4, j * 4 + 4)] }, i); }
+  for (let i = 0; i < zahl; i++) { const z = (i + wuerfel()) / zahl * s; while (t < T - 1 && summe[t] < z) t++; let u = wuerfel(), v = wuerfel(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const e = [0, 1, 2].map(k => N.idx[t * 3 + k]), g = [1 - u - v, u, v], hol = f => [0, 1, 2].map(k => e.reduce((q, j, m) => q + f[j * 3 + k] * g[m], 0)); // Gelenkgewichte aus allen drei Ecken: Mit denen der nächsten Ecke löst sich die Karte auf grossen Dreiecken bis zu 20 cm von der Haut.
+    const w = new Map(); e.forEach((j, m) => { for (let k = 0; k < 4; k++) { const x = N.we[j * 4 + k] * g[m]; if (x > 0) w.set(N.jo[j * 4 + k], (w.get(N.jo[j * 4 + k]) ?? 0) + x); } }); const vier = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4), ganz = vier.reduce((q, x) => q + x[1], 0); while (vier.length < 4) vier.push([0, 0]);
+    setze({ p: hol(N.pos), n: einheit(hol(N.nor)), c: hol(N.col), g: [vier.map(x => x[0]), vier.map(x => x[1] / ganz)] }, i); }
 }
 
 /** Rindenatlas B × B: Seil, Faser, Huthaut, Lamellen (Streifen wie die Vorgaben von `seil` und `pilzhut`). */

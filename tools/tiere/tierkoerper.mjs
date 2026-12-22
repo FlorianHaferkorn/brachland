@@ -6,8 +6,10 @@
  *   hautbaum(teile)        Farbe, Flächenart und Verschattung auf der dichten Fläche nachschlagen
  *   stelleUm(d, skin, …)   Haltung und Beinlängen aller Clips ändern und die Bindelage daraus nehmen (nicke, richte)
  *   ausHaltung(d, …)      Ort aus dem Zielbild in die Bindelage zurückrechnen
- *   ruhespuren(wurzel)     Spuren entfernen, die nur die Ruhelage wiederholen
+ *   ruhespuren(wurzel)     Spuren entfernen, die nur die Ruhelage wiederholen; stillespuren kürzt unbewegte
+ *   schlanke(datei)        Beschreibungstext der GLB ohne Vorgabewerte schreiben
  */
+import { readFile, writeFile } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
@@ -49,6 +51,15 @@ export function kuerze(q, gewicht, soll, fehler = .02) {
   for (const i of idx) { if (!neu.has(i)) { neu.set(i, aus.pos.length / 3); const p = [...q.pos.slice(i * 3, i * 3 + 3)], g = gewicht(...p); aus.pos.push(...p); aus.nor.push(...n.slice(i * 3, i * 3 + 3)); aus.col.push(...q.col.slice(i * 3, i * 3 + 3)); aus.jo.push(...g[0]); aus.we.push(...g[1]); } aus.idx.push(neu.get(i)); }
   return aus;
 }
+/** Gelenkgewichte je Ecke von `q`, `runden`-mal mit den Nachbarn auf der Haut gemittelt. Liefert [Gelenke, Gewichte] mit höchstens vier Einträgen. */
+export function glattgewicht(q, gewicht, G, runden) {
+  const N = q.pos.length / 3, nr = new Int32Array(N), von = [], buch = new Map(); for (let i = 0; i < N; i++) { const k = [0, 1, 2].map(a => Math.round(q.pos[i * 3 + a] * 1e5)).join(); if (!buch.has(k)) { buch.set(k, von.length); von.push(i); } nr[i] = buch.get(k); }
+  const M = von.length, nachbar = Array.from({ length: M }, () => new Set()); for (let t = 0; t < q.idx.length; t += 3) for (let a = 0; a < 3; a++) { const x = nr[q.idx[t + a]], y = nr[q.idx[t + (a + 1) % 3]]; if (x !== y) { nachbar[x].add(y); nachbar[y].add(x); } }
+  const liste = nachbar.map(s => [...s]); let w = new Float32Array(M * G), neu = new Float32Array(M * G); von.forEach((i, m) => { const [j, g] = gewicht(q.pos[i * 3], q.pos[i * 3 + 1], q.pos[i * 3 + 2]); j.forEach((x, k) => { w[m * G + x] += g[k]; }); });
+  for (let r = 0; r < runden; r++) { for (let m = 0; m < M; m++) { const L = liste[m]; for (let g = 0; g < G; g++) { let s = 0; for (const n of L) s += w[n * G + g]; neu[m * G + g] = L.length ? (w[m * G + g] + s / L.length) / 2 : w[m * G + g]; } } [w, neu] = [neu, w]; }
+  const je = von.map((_, m) => { const e = []; for (let g = 0; g < G; g++) if (w[m * G + g] > .004) e.push([g, w[m * G + g]]); e.sort((a, b) => b[1] - a[1]); e.length = Math.min(4, e.length); const s = e.reduce((a, b) => a + b[1], 0); while (e.length < 4) e.push([0, 0]); return [e.map(x => x[0]), e.map(x => x[1] / s)]; });
+  return Array.from(nr, m => je[m]);
+}
 export const haengean = (ziel, n) => { const ab = ziel.pos.length / 3; for (const k of ['pos', 'nor', 'col', 'jo', 'we']) for (const v of n[k]) ziel[k].push(v); for (const i of n.idx) ziel.idx.push(i + ab); };
 /** Alle Teile in einem Baum. `naechste(p)` nennt die Farbe, `art()` danach die Nummer des Teils; `ao` ist je `zelle` gemerkt. */
 export function hautbaum(teile, { zelle = 125, weit = .12, ab = .003 } = {}) {
@@ -69,6 +80,24 @@ export function ruhespuren(wurzel, behalte = []) { let weg = 0; for (const a of 
   // Abtaster ohne Spur blieben sonst samt Zahlenfeldern in der Datei liegen.
   for (const a of wurzel.listAnimations()) { const da = new Set(a.listChannels().map(c => c.getSampler())); for (const s of a.listSamplers()) if (!da.has(s)) s.dispose(); }
   return weg;
+}
+/** Lässt im Beschreibungstext einer GLB alles weg, was ohnehin Vorgabe des Formats ist. Verlustfrei. */
+export async function schlanke(datei) {
+  const b = await readFile(datei), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n));
+  for (const a of j.accessors) { if (a.normalized === false) delete a.normalized; if (a.byteOffset === 0) delete a.byteOffset; }
+  for (const a of j.animations ?? []) for (const s of a.samplers) if (s.interpolation === 'LINEAR') delete s.interpolation;
+  let text = Buffer.from(JSON.stringify(j)); text = Buffer.concat([text, Buffer.alloc((4 - text.length % 4) % 4, 32)]);
+  const kopf = Buffer.from(b.subarray(0, 20)); kopf.writeUInt32LE(b.length - n + text.length, 8); kopf.writeUInt32LE(text.length, 12); await writeFile(datei, Buffer.concat([kopf, text, b.subarray(20 + n)]));
+}
+/** Spuren, die sich im Clip nicht rühren, behalten zwei Stützstellen (Anfang und Ende). */
+export function stillespuren(wurzel) {
+  const d = wurzel.listBuffers()[0], neu = new Map(); let zahl = 0;
+  for (const a of wurzel.listAnimations()) for (const c of a.listChannels()) {
+    const s = c.getSampler(), o = s.getOutput(), t = s.getInput(), n = o.getCount(), A = o.getElement(0, []), e = []; let ab = 0; if (n < 3) continue;
+    for (let i = 1; i < n; i++) { o.getElement(i, e); e.forEach((x, k) => { ab = Math.max(ab, Math.abs(x - A[k])); }); } if (ab > 1e-4) continue;
+    const ende = t.getMax([])[0], doc = o.clone().setArray(Float32Array.from([...A, ...A])), zeit = neu.get(ende) ?? t.clone().setArray(Float32Array.from([0, ende])); neu.set(ende, zeit); if (d) { doc.setBuffer(d); zeit.setBuffer(d); } s.setInput(zeit).setOutput(doc); zahl++;
+  }
+  return zahl;
 }
 /** Stellt alle Gelenke auf die Zeit `t` eines Clips. */
 function leseClip(a, t) {

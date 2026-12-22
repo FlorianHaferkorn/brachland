@@ -1,6 +1,6 @@
 /**
  * D840: Tier in der echten Welt und im Kampf, zwei Fassungen bei gleicher Kamera, Bildzeit abwechselnd gemessen.
- *   node tools/mess/tierwelt.mjs <ziel> "<x,z,grad>" <Netzname im Tier> "alt=<zusatz>|neu=<zusatz>" [teile=welt,kampf,zeit] [ansichten=seite,drei,kopf]
+ *   node tools/mess/tierwelt.mjs <ziel> "<x,z,grad>" <Netzname im Tier> "alt=<zusatz>|neu=<zusatz>" [teile=welt,folge,kampf,zeit] [ansichten=seite,drei,kopf]
  * Die Kamera hängt am Tier (Ansicht und Abstand aus SICHT, Blickrichtung aus dem Kurs), dadurch zeigen beide Fassungen denselben
  * Ausschnitt. `gegner=wolf` nimmt für den Kampf statt der Begegnung den Kampfplatz (`?kampf=`): dieselbe Aufstellung in beiden
  * Fassungen, auch für die Bildzeit (dann aus der Spielkamera). `zeit` misst rAF-Abstände ohne Bildsynchronisation in der Folge alt, neu, neu, alt. Braucht einen Server
@@ -53,6 +53,8 @@ async function oeffne(b, zusatz) {
         k.position.set(mx - dz / l * weit, my + weit * .22, mz + dx / l * weit); k.lookAt(mx, my, mz); k.updateMatrixWorld(true); return;
       }
       const [vx, vy, vz, hoch, ab] = SICHT[blick.sicht];
+      // Die Fernstufe richtet sich nach der Spielkamera. Aufgenommen wird aus der Nähe, also zeigt das Bild die Nahstufe.
+      { const l = []; let krank = false; o.traverse(x => { if (x.isMesh) { l.push(x); krank ||= x.name.startsWith('Befall') && x.visible; } }); if (l.some(x => x.name.endsWith('_fern') && x.visible)) for (const x of l) x.visible = !x.name.endsWith('_fern') && (x.name !== 'Befall' || krank); }
       if (!blick.kurs || !blick.fest) blick.kurs = [p[8], p[10]];
       const n = Math.hypot(...blick.kurs) || 1, c = blick.kurs[1] / n, si = blick.kurs[0] / n, l = Math.hypot(vx, vy, vz);
       // Beim Kopf liegt der Zielpunkt eine halbe Tierhöhe vor der Mitte.
@@ -77,7 +79,9 @@ try {
       await sicht(s, a); await s.waitForTimeout(700);
       await s.screenshot({ path: join(ziel, `welt-${a}-${name}.png`) });
     }
-    bericht[name] = { netze: await s.evaluate(() => window.__netze()) };
+    // Bewegungsfolge: mitgeführte Kamera von der Seite, mit der Uhrzeit jedes Bildes im Bericht.
+    const folge = []; if (teile.includes('folge')) { await sicht(s, 'seite'); await s.waitForTimeout(500); for (let i = 0; i < 8; i++) { folge.push(await s.evaluate(() => { const p = window.__tier().matrixWorld.elements; return [performance.now(), p[12], p[14]].map(v => +v.toFixed(2)); })); await s.screenshot({ path: join(ziel, `folge-${i}-${name}.png`) }); } }
+    bericht[name] = { netze: await s.evaluate(() => window.__netze()), ...(folge.length ? { folge } : {}) };
     if (teile.includes('kampf')) {
       if (KAMPF && !direkt) { const vor = s; await vor.close(); s = await oeffne(b, zusatz + KAMPF); s.fehler.unshift(...vor.fehler); await blende(s); }
       await sicht(s, null); await s.keyboard.down('w');

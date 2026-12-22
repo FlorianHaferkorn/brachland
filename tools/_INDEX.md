@@ -117,7 +117,8 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `tiere/tierkoerper.mjs` | D840/D841: gemeinsames Werkzeug: Vorbildkörper glatt auf fremde Gelenke verformen, Haltung und Beinlängen aller Clips ändern, Ort aus dem Zielbild in die Bindelage zurückrechnen. Kein eigener Aufruf |
 | `tiere/befallbau.mjs` | D841: gemeinsames Werkzeug: Waben, Porlingsplatten, Faserbänder, Musterstreifen im Atlas. Kein eigener Aufruf |
 | `tiere/fuchsfein.mjs` | D840: Spürfuchs, feine Fassung mit gebackenen Karten → `public/creatures/spuerfuchs-marionette.glb`. Reines Node, rund eine Minute, ohne Messsperre |
-| `tiere/wolffein.mjs` | D841: K7-Wolf, feine Fassung → `public/creatures/k7-wolf-fein.glb`. Reines Node, rund eine halbe Minute |
+| `tiere/wolffein.mjs` | D841: K7-Wolf, feine Fassung → `public/creatures/k7-wolf-fein.glb`. Reines Node, rund eine halbe Minute. `NUR_CLIPS=1` rechnet nur die Bewegungen neu (zum Messen, nicht zum Ausliefern) |
+| `tiere/wolfclips.mjs` | D845: Bewegungen des K7-Wolfs aus Haltung und Pfotenführung (Gänge, Biss, Haken, Aufbäumen, Scheu, Schütteln, am Wasser). Kein eigener Aufruf |
 | `tiere/molchfein.mjs` | D842: Myzelmolch, feine Fassung → `public/creatures/myzelmolch-fein.glb`. Reines Node, rund 20 s |
 | `tiere/welsfein.mjs` | D843: Flussvater, feine Fassung nach den Rissen der Studie, liegt auf dem Bachbett auf → `public/creatures/flussvater-fein.glb`. Reines Node, rund 30 s |
 | `tiere/umriss.mjs` | D841: **Stimmt die Grundform?** Legt den Seitenumriss eines Modells im Clip über den abgelesenen Umriss des Zielbilds, nennt Deckung in Prozent und Abweichung in cm je Körperteil. Vor jeder Oberfläche laufen lassen |
