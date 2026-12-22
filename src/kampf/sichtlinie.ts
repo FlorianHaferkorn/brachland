@@ -193,6 +193,22 @@ export const SCHULTER_FREI = 0.6;
  * `versatz · abstand / (arm + abstand)` an ihr vorbei — bei festem Versatz und nahem Ziel also durch ihren Rücken:
  * Der Gegner auf Bissweite war hinter der eigenen Figur nicht zu lesen. Nahes Ziel, breiterer Versatz.
  */
-export function schulterSeite(abstand: number, arm: number): number {
-  return Math.max(SCHULTER_NAH, Math.min(SCHULTER_BREIT, SCHULTER_FREI * (arm + abstand) / Math.max(abstand, 0.5)));
+export function schulterSeite(abstand: number, arm: number, frei: number = SCHULTER_FREI, breit: number = SCHULTER_BREIT): number {
+  return Math.max(SCHULTER_NAH, Math.min(breit, frei * (arm + abstand) / Math.max(abstand, 0.5)));
+}
+
+/**
+ * D796: Zweikampfkamera (Schalter `?kampfkamera=nah`, Vorgabe aus). Gegen **einen** aufgeschalteten Gegner in Reichweite
+ * rückt die Kamera von 6 auf 4,6 m heran und etwas weiter zur Seite. Gerechnet an Säule und Tierkörper: Auf 1,2 m sind
+ * 15 statt 36 % des Wolfs verdeckt, auf 1,6 m 5 statt 19 %. Der Bildwinkel wird enger (55 → 46°): Das vergrössert, ohne
+ * schräger zu blicken oder mehr zu verdecken — zusammen steht der Wolf rund 45 % grösser im Bild. Gegen mehrere bleibt der
+ * weite Abstand — dort zählt, wer von der Seite kommt. `rahmen`: Anteil des Seitenversatzes, den der Blickpunkt mitgeht
+ * (sonst 0,5) — im Bild geprüft: Mit 0,5 stand der Kampf im linken Drittel und rechts leere Wiese.
+ */
+export const ZWEIKAMPF = { arm: 4.6 / 6, ganzBis: 5, abAb: 9, frei: 0.8, breit: 2.6, winkel: 46, rahmen: 0.15, zug: 2.5 } as const;
+/** Anteil 0…1 der Zweikampfkamera: ganz bis `ganzBis` m, weich aus bis `abAb` m. */
+export function zweikampfAnteil(abstand: number | null, gegner: number): number {
+  if (abstand === null || gegner !== 1) return 0;
+  const t = Math.max(0, Math.min(1, (ZWEIKAMPF.abAb - abstand) / (ZWEIKAMPF.abAb - ZWEIKAMPF.ganzBis)));
+  return t * t * (3 - 2 * t);
 }
