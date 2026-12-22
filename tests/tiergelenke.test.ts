@@ -4,25 +4,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { AnimationMixer, Box3, Vector3, type AnimationClip, type Object3D, type SkinnedMesh } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { lade } from './tierlader.js';
 
-async function lade(datei: string) {
-  const roh = await readFile(process.env[datei] ?? new URL(`../public/creatures/${datei}.glb`, import.meta.url));
-  // Node kennt keine Bilder; für die Geometrie genügt die Datei ohne Karten.
-  const laenge = roh.readUInt32LE(12), kopf = JSON.parse(roh.subarray(20, 20 + laenge).toString('utf8'));
-  for (const k of ['images', 'textures', 'samplers']) delete kopf[k];
-  for (const m of kopf.materials ?? []) { delete m.normalTexture; delete m.occlusionTexture; delete m.emissiveTexture; delete m.pbrMetallicRoughness?.baseColorTexture; delete m.pbrMetallicRoughness?.metallicRoughnessTexture; }
-  const weg = (l?: string[]) => l?.filter(e => e !== 'EXT_texture_webp');
-  kopf.extensionsUsed = weg(kopf.extensionsUsed); kopf.extensionsRequired = weg(kopf.extensionsRequired);
-  let text = Buffer.from(JSON.stringify(kopf)); text = Buffer.concat([text, Buffer.alloc((4 - text.length % 4) % 4, 32)]);
-  const rest = roh.subarray(20 + laenge), vorn = Buffer.alloc(20);
-  roh.copy(vorn, 0, 0, 20); vorn.writeUInt32LE(20 + text.length + rest.length, 8); vorn.writeUInt32LE(text.length, 12);
-  const daten = Uint8Array.from(Buffer.concat([vorn, text, rest]));
-  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(daten.buffer, '');
-}
 const netze = (s: Object3D) => { const l: SkinnedMesh[] = []; s.traverse(o => { if ((o as SkinnedMesh).isSkinnedMesh) l.push(o as SkinnedMesh); }); return l; };
 function stelle(s: Object3D, clips: AnimationClip[], name: string) {
   const mixer = new AnimationMixer(s), clip = clips.find(c => c.name === name);
@@ -36,8 +20,8 @@ function huelle(liste: SkinnedMesh[], schritt = 3) {
   return h;
 }
 
-test('Myzelmolch: Füsse stehen im Gang, der Körper bleibt über dem Boden, der Kiefer schliesst', async () => {
-  const { scene, animations, parser } = await lade('myzelmolch-gelenk');
+for (const fein of [false, true]) test(`Myzelmolch${fein ? ', feine Fassung' : ''}: Füsse stehen im Gang, der Körper bleibt über dem Boden, der Kiefer schliesst`, async () => {
+  const { scene, animations, parser } = await lade(fein ? 'myzelmolch-fein' : 'myzelmolch-gelenk');
   const alle = netze(scene), { schrittlaenge } = parser.json.extras ?? parser.json.asset?.extras ?? {};
   assert.deepEqual(alle.map(n => n.name).sort(), ['Augen', 'Befall', 'Befall_fern', 'Koerper', 'Koerper_fern']);
   const dreiecke = (fern: boolean) => alle.filter(n => n.name.endsWith('_fern') === fern).reduce((s, n) => s + n.geometry.index!.count / 3, 0);
@@ -63,11 +47,11 @@ test('Myzelmolch: Füsse stehen im Gang, der Körper bleibt über dem Boden, der
   }
 });
 
-test('Myzelmolch im Spiel: Füsse stehen bei jedem Tempo, der Kampf führt die Clips', async () => {
-  const { baueMolch, molchTat } = await import('../src/world/molch-bewegung.js');
-  const modell = await lade('myzelmolch-gelenk');
+for (const fein of [false, true]) test(`Myzelmolch im Spiel${fein ? ', feine Fassung' : ''}: Füsse stehen bei jedem Tempo, der Kampf führt die Clips`, async () => {
+  const { baueMolch, molchTat, MOLCH_ALT, MOLCH_FEIN } = await import('../src/world/molch-bewegung.js');
+  const modell = await lade(fein ? 'myzelmolch-fein' : 'myzelmolch-gelenk');
   for (const tempo of [.5, 1.1]) for (const skala of [1, 1.4]) {
-    const molch = baueMolch(modell, x => x * .05), lauf = { x: 0, y: 0, z: 0, kurs: 0 }, dt = 1 / 100, ort = new Vector3();
+    const molch = baueMolch(modell, x => x * .05, true, fein ? MOLCH_FEIN : MOLCH_ALT), lauf = { x: 0, y: 0, z: 0, kurs: 0 }, dt = 1 / 100, ort = new Vector3();
     const fuesse = ['hl', 'hr', 'vl', 'vr'].map(n => ({ k: molch.objekt.getObjectByName('Fuss_' + n)!, vor: null as Vector3 | null, stand: 0, rutsch: 0 }));
     for (let i = 0; i < 260; i++) {
       lauf.z -= tempo * dt; molch.zeichne(lauf, dt, undefined, 0, skala); molch.objekt.updateMatrixWorld(true);
@@ -92,39 +76,56 @@ test('Myzelmolch im Spiel: Füsse stehen bei jedem Tempo, der Kampf führt die C
   assert.equal(bei('gefallen', 1, 'gereinigt')[0], undefined);
 });
 
-test('K7-Wolf: Pfoten stehen im Schritt, der Körper bleibt über dem Boden, Befall und Fernstufe schalten', async () => {
+for (const fein of [false, true]) test(`K7-Wolf${fein ? ', feine Fassung' : ''}: Pfoten stehen im Schritt, der Körper bleibt über dem Boden, Befall und Fernstufe schalten`, async () => {
   const { baueGelenktier } = await import('../src/world/gelenktier.js');
-  const { WOLF_K7 } = await import('../src/world/wolf-bewegung.js');
-  const modell = await lade('k7-wolf-gelenk'), alle = netze(modell.scene);
+  const { WOLF_K7, WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), art = fein ? WOLF_K7_FEIN : WOLF_K7;
+  const modell = await lade(fein ? 'k7-wolf-fein' : 'k7-wolf-gelenk'), alle = netze(modell.scene);
   const dreiecke = (fern: boolean) => alle.filter(n => n.name.endsWith('_fern') === fern).reduce((s, n) => s + n.geometry.index!.count / 3, 0);
-  assert(dreiecke(false) < 40000, String(dreiecke(false))); assert(dreiecke(true) < 5000, String(dreiecke(true)));
+  assert(dreiecke(false) < (fein ? 52000 : 40000), String(dreiecke(false))); assert(dreiecke(true) < 5000, String(dreiecke(true)));
   for (const c of modell.animations) {
     const p = stelle(modell.scene, modell.animations, c.name);
     for (let i = 0; i <= 8; i++) { p.bei(p.dauer * i / 8 * .999); const u = huelle(alle.filter(n => n.name === 'Fell'), 5).min.y; assert(u > -.09, `${c.name} ${i}: tiefster Punkt ${u.toFixed(3)} m`); }
     p.ende();
   }
   const dt = 1 / 100, ort = new Vector3();
-  for (const tempo of [.6, 1.4]) {
-    const wolf = baueGelenktier(WOLF_K7, modell, () => 0), lauf = { x: 0, y: 0, z: 0, kurs: 0 };
+  for (const tempo of [.6, 1.4, -.8]) {   // negativ: rückwärts, den Blick nach vorn (D844)
+    const wolf = baueGelenktier(art, modell, () => 0), lauf = { x: 0, y: 0, z: 0, kurs: 0 };
     const pfoten = ['FFL', 'FFR', 'FFBL', 'FFBR'].map(n => ({ k: wolf.objekt.getObjectByName(n)!, vor: null as Vector3 | null, stand: 0, rutsch: 0 }));
     for (let i = 0; i < 400; i++) {
       lauf.z -= tempo * dt; wolf.zeichne(lauf, dt); wolf.objekt.updateMatrixWorld(true);
       if (i < 60) continue;
       for (const f of pfoten) { const p = f.k.getWorldPosition(ort).clone(); if (f.vor && p.y < .04) { f.stand++; f.rutsch += Math.hypot(p.x - f.vor.x, p.z - f.vor.z); } f.vor = p; }
     }
-    for (const f of pfoten) { assert(f.stand > 120, f.k.name); assert(f.rutsch / (f.stand * dt) < tempo * .12, `${f.k.name} bei ${tempo} m/s: ${(f.rutsch / (f.stand * dt)).toFixed(3)} m/s Rutschen`); }
+    for (const f of pfoten) { assert(f.stand > 120, f.k.name); assert(f.rutsch / (f.stand * dt) < Math.abs(tempo) * .12, `${f.k.name} bei ${tempo} m/s: ${(f.rutsch / (f.stand * dt)).toFixed(3)} m/s Rutschen`); }
     const sichtbar = () => netze(wolf.objekt).filter(n => n.visible).map(n => n.name).sort();
-    assert.deepEqual(sichtbar(), ['Befall', 'Fell', 'Glanz']);
-    wolf.setzeBefall(false); assert.deepEqual(sichtbar(), ['Fell', 'Glanz']);
+    assert.deepEqual(sichtbar(), ['Befall', ...art.koerper].sort());
+    wolf.setzeBefall(false); if (fein) for (let i = 0; i < 170; i++) wolf.zeichne(lauf, dt);   // D845: fein fällt der Befall beim Schütteln ab
+    assert.deepEqual(sichtbar(), [...art.koerper].sort());
     wolf.setzeAbstand(30); assert.deepEqual(sichtbar(), ['Fell_fern']);
     wolf.setzeBefall(true); assert.deepEqual(sichtbar(), ['Befall_fern', 'Fell_fern']);
     wolf.loese();
   }
+  if (!fein) return;
+  // D841: Dreiecke gegen ihre Normalen gewickelt werden doppelseitig falsch beleuchtet, einseitig fehlen sie ganz.
+  for (const n of alle.filter(x => /^(Haare|Glanz|Befall)$/.test(x.name))) {
+    const g = n.geometry, I = g.index!.array, P = (i: number) => new Vector3().fromBufferAttribute(g.attributes.position, i), N = (i: number) => new Vector3().fromBufferAttribute(g.attributes.normal, i); let falsch = 0;
+    for (let t = 0; t < I.length; t += 3) { const [p, q, r] = [I[t], I[t + 1], I[t + 2]], A = P(p); if (P(q).sub(A).cross(P(r).sub(A)).dot(N(p).add(N(q)).add(N(r))) < 0) falsch++; }
+    assert(falsch < I.length / 3 * .005, `${n.name}: ${falsch} von ${I.length / 3} verkehrt gewickelt`);
+  }
+  // D841: Krank lauert er mit dem Kopf unter der Rückenlinie, geheilt richtet er sich auf. Die Pfoten stehen dabei still.
+  const wolf = baueGelenktier(art, modell, () => 0), steh = { x: 0, y: 0, z: 0, kurs: 0 }, h = (n: string) => wolf.objekt.getObjectByName(n)!.getWorldPosition(new Vector3());
+  const warte = (s: number, je?: () => void) => { for (let i = 0; i < s / dt; i++) { wolf.zeichne(steh, dt); wolf.objekt.updateMatrixWorld(true); je?.(); } };
+  warte(1); const vor = ['FFL', 'FFR', 'FFBL', 'FFBR'].map(h); let weit = 0, kopf = 0;
+  warte(3.4, () => { ['FFL', 'FFR', 'FFBL', 'FFBR'].forEach((n, i) => { weit = Math.max(weit, h(n).distanceTo(vor[i])); }); kopf = Math.max(kopf, h('Head').y); });
+  assert(weit < .004, `Pfoten wandern im Lauern ${weit.toFixed(4)} m`); assert(kopf < h('Torso').y - .02, `Kopf ${kopf.toFixed(2)} m`);
+  assert(Math.abs(vor[0].x - vor[1].x) > .38, 'vorn breit gestellt');
+  // Erst schüttelt er sich, dann steht er auf; dabei schaut er sich um und senkt die Nase, deshalb zählt der höchste Stand.
+  wolf.setzeBefall(false); warte(2); let heil = 0; warte(3, () => { heil = Math.max(heil, h('Head').y); }); assert(heil > kopf + .15, `geheilt hebt er den Kopf: ${heil.toFixed(2)} statt ${kopf.toFixed(2)} m`); wolf.loese();
 });
 
-test('Flussvater: alle Lagen bleiben in Metern, Blick nach −Z, Clips bewegen das Netz', async () => {
+for (const fein of [false, true]) test(`Flussvater${fein ? ', feine Fassung' : ''}: alle Lagen bleiben in Metern, Blick nach −Z, Clips bewegen das Netz`, async () => {
   const { WEHRCLIP } = await import('../src/scenes/Flussvater.js');
-  const { scene, animations } = await lade('flussvater-wehr');
+  const { scene, animations } = await lade(fein ? 'flussvater-fein' : 'flussvater-wehr');
   const alle = netze(scene), v = new Vector3();
   assert(alle.length <= 5);
   assert(alle.reduce((s, n) => s + n.geometry.index!.count / 3, 0) <= 65000);
@@ -134,13 +135,75 @@ test('Flussvater: alle Lagen bleiben in Metern, Blick nach −Z, Clips bewegen d
     for (let i = 0; i <= 6; i++) {
       p.bei(p.dauer * i / 6 * .999);
       const h = huelle(alle, 9), g = h.getSize(new Vector3());
-      assert(g.z > 5 && g.z < 7.5 && g.y < 4.2 && g.x < 5.5, `${name}: ${g.toArray().map(x => x.toFixed(2)).join(' × ')} m`);
+      // D843: 8,8 m ohne Barteln, so gross wie neben dem Mann in der Studie; die alte Fassung misst rund 6 m.
+      assert((fein ? g.z > 8 && g.z < 9.4 : g.z > 5 && g.z < 7.5) && g.y < 4.2 && g.x < 5.5, `${name}: ${g.toArray().map(x => x.toFixed(2)).join(' × ')} m`);
       // Der Ursprung liegt 1,1 m über dem Bett (`REGENT_WASSERHOEHE` in der Szene).
       assert(h.min.y > -1.1, `${name}: ${h.min.y.toFixed(2)} m, unter dem Flussbett`);
+      // D843: Der Bach ist 0,85 m tief. Ein Wels liegt darin auf, er schwebt nicht darüber.
+      if (fein) assert(h.min.y < -1, `${name}: ${h.min.y.toFixed(2)} m, über dem Bett`);
       assert(augen.getVertexPosition(0, v).applyMatrix4(augen.matrixWorld).z < -1.8, name + ': Kopf vorn');
-      spur.push(alle.find(n => n.name.startsWith('Filter'))!.getVertexPosition(900, new Vector3()));
+      spur.push(alle.find(n => n.name.startsWith(fein ? 'Befall' : 'Filter'))!.getVertexPosition(900, new Vector3()));
     }
     assert(spur.some(s => s.distanceTo(spur[0]) > .003), name + ' steht still');
     p.ende();
   }
+});
+
+test('K7-Wolf, D845: krank eine Maschine, gesund ein Tier, vor der Magd drei kleine Schritte', async () => {
+  const { baueGelenktier } = await import('../src/world/gelenktier.js'), { WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), { baueZurueckweichen, WOLF_WEICHT } = await import('../src/world/zurueckweichen.js');
+  const modell = await lade('k7-wolf-fein'), dt = 1 / 100, PFOTEN = ['FFL', 'FFR', 'FFBL', 'FFBR'];
+  const neu = (krank: boolean) => { const w = baueGelenktier(WOLF_K7_FEIN, modell, () => 0, krank), l = { x: 0, y: 0, z: 0, kurs: 0 }; return { w, l, ort: (n: string) => w.objekt.getObjectByName(n)!.getWorldPosition(new Vector3()), tick() { w.zeichne(l, dt); w.objekt.updateMatrixWorld(true); } }; };
+  // Pfoten stehen: im Wachgang, im langsamen und vollen Schritt, im Trab bis 4,2 m/s, rückwärts.
+  for (const [krank, tempo] of [[true, 1.4], [false, .5], [false, 1.4], [false, 1.8], [false, 2.6], [false, 4.2], [false, -.5]] as const) {
+    const t = neu(krank), p = PFOTEN.map(n => ({ n, vor: null as Vector3 | null, stand: 0, rutsch: 0 }));
+    for (let i = 0; i < 500; i++) { t.l.z -= tempo * dt; t.tick(); if (i < 100) continue; for (const f of p) { const q = t.ort(f.n); if (f.vor && q.y < .040 && f.vor.y < .040) { f.stand++; f.rutsch += Math.hypot(q.x - f.vor.x, q.z - f.vor.z); } f.vor = q; } }
+    for (const f of p) { assert(f.stand > 90, `${f.n} ${tempo}: ${f.stand}`); const r = f.rutsch / (f.stand * dt); assert(r < Math.abs(tempo) * .15, `${f.n} ${krank ? 'krank' : 'gesund'} ${tempo} m/s: rutscht ${r.toFixed(3)} m/s`); } t.w.loese();
+  }
+  // Wachgang: Der Kopf liegt fest, jeder Umlauf ist gleich. Gesund schwingt er und schaut sich um, nie zweimal gleich.
+  const kopfweg = (krank: boolean) => { const t = neu(krank), hoch: number[] = [], seit: number[] = []; let tief = 9; for (let i = 0; i < 3000; i++) { t.l.z -= 1.4 * dt; t.tick(); if (i < 100) continue; const k = t.ort('Head'); hoch.push(k.y); seit.push(k.x); tief = Math.min(tief, k.y); } t.w.loese(); const spanne = (a: number[]) => Math.max(...a) - Math.min(...a); return { hoch: spanne(hoch), seit: spanne(seit), tief }; };
+  const maschine = kopfweg(true), tier = kopfweg(false);
+  assert(maschine.hoch < .004 && maschine.seit < .004, JSON.stringify(maschine)); assert(tier.hoch > .35 && tier.seit > .15, JSON.stringify(tier)); assert(tier.tief > .22 && tier.tief < .5, `Kopf ${tier.tief.toFixed(2)} m über dem Boden`);
+  // Pfotenhalt: Beim Anhalten, auf dem Wachkreis (4 m) und beim Drehen im Stand bleibt jede stehende Pfote, wo sie ist, und der Lauf reisst nicht ab.
+  for (const [name, krank, grenze, tu] of [
+    ['Halt aus vollem Schritt', false, .04, (l, i) => { if (i < 400) l.z -= 1.4 * dt; }],
+    ['Wachkreis', true, .02, l => { l.kurs += 1.4 * dt / 4; l.x -= Math.sin(l.kurs) * 1.4 * dt; l.z -= Math.cos(l.kurs) * 1.4 * dt; }],
+    ['Drehen um 90°', false, .04, (l, i) => { if (i >= 400 && i < 490) l.kurs += Math.PI / 180; }],
+  ] as [string, boolean, number, (l: { x: number; z: number; kurs: number }, i: number) => void][]) {
+    const t = neu(krank), vor = new Map<string, Vector3>(), weg = new Map<string, number>(); let kurz = 9, lang = 0;
+    for (let i = 0; i < 750; i++) { tu(t.l, i); t.tick(); for (const n of PFOTEN) { const q = t.ort(n), a = vor.get(n); assert(q.y > .02, `${name}: ${n} im Boden`); if (i >= 400 && a && a.y < .040 && q.y < .040) weg.set(n, (weg.get(n) ?? 0) + Math.hypot(q.x - a.x, q.z - a.z)); vor.set(n, q); } if (i > 60) { const d = t.ort('FrontLowerLegL').distanceTo(t.ort('IKFrontLegL')); kurz = Math.min(kurz, d); lang = Math.max(lang, d); } }
+    for (const [n, w] of weg) assert(w < grenze, `${name}: ${n} gleitet ${(w * 100).toFixed(1)} cm`); assert(lang - kurz < .03, `${name}: Lauf ${kurz.toFixed(3)} bis ${lang.toFixed(3)} m`); t.w.loese();
+  }
+  // Schnuppern: Die Schnauze kommt dicht an den Boden, aber nicht hinein, im Stehen wie im Schritt.
+  for (const tempo of [0, 1.4]) { const t = neu(false), fell = netze(t.w.objekt).find(n => n.name === 'Fell')!, k = fell.skeleton.bones.indexOf(t.w.objekt.getObjectByName('Head') as never), g = fell.geometry.attributes, v = new Vector3(), ecken = Array.from({ length: g.position.count }, (_, i) => i).filter(i => g.skinIndex.getX(i) === k && g.skinWeight.getX(i) > .9); let tief = 9; assert(ecken.length > 200);
+    for (let i = 0; i < 4000; i++) { t.l.z -= tempo * dt; if (i % 20) { t.w.zeichne(t.l, dt); continue; } t.tick(); if (t.ort('Head').y < .5) for (const e of ecken) tief = Math.min(tief, fell.getVertexPosition(e, v).applyMatrix4(fell.matrixWorld).y); } assert(tief > -.02 && tief < .12, `${tempo} m/s: Schnauze ${tief.toFixed(3)} m`); t.w.loese(); }
+  // Er sieht hin und geht weiter: Der Kopf zeigt auf das Ziel, die Pfoten merken nichts davon.
+  { const t = neu(true), o = neu(true), ziel = { x: 4, y: 1.5, z: 0 }; for (let i = 0; i < 200; i++) { ziel.z = t.l.z - 4; t.w.setzeBlick(ziel); for (const q of [t, o]) { q.l.z -= 1.4 * dt; q.tick(); } } const k = t.ort('Neck3'), v = t.ort('Head').sub(k), g = o.ort('Head').sub(o.ort('Neck3')); assert(Math.atan2(v.x, -v.z) - Math.atan2(g.x, -g.z) > .6, `Blick ${Math.atan2(v.x, -v.z)}`); for (const n of PFOTEN) assert(t.ort(n).distanceTo(o.ort(n)) < 1e-6); t.w.loese(); o.w.loese(); }
+  // Ansage: Bis 0,5 s sinkt die Schnauze zurück und hält still, dann stösst sie in 0,1 s vor. Der Haken steht, die Vorderläufe des Aufbäumens hängen.
+  const tat = (clip: string, zeit: number, wer: string) => { const t = neu(true); for (let i = 0; i < 40; i++) { t.w.zeichne(t.l, dt, clip, zeit); } t.w.objekt.updateMatrixWorld(true); const p = t.ort(wer); t.w.loese(); return p; }, B = 1.3;
+  const kopf = [0, .26, .48, .6].map(z => tat('Biss', z / B, 'Head')); assert(kopf[0].y - kopf[1].y > .15 && kopf[1].distanceTo(kopf[2]) < .04 && kopf[2].z - kopf[3].z > .25, kopf.map(k => k.toArray().map(x => x.toFixed(2))).join(' | '));
+  assert(tat('Haken', 1 / 2.5, 'FFR').y - tat('Lauern', 0, 'FFR').y > .08); assert(tat('Haken', .8 / 2.5, 'Head').distanceTo(tat('Haken', 1.6 / 2.5, 'Head')) < .02);
+  assert(tat('Aufbaeumen', .5 / 1.2, 'FFL').y > .3 && tat('Aufbaeumen', .5 / 1.2, 'FFR').y > .3); assert(tat('Aufbaeumen', .5 / 1.2, 'FFBL').distanceTo(tat('Aufbaeumen', 0, 'FFBL')) < .02);
+  // Vor der Magd: drei Schritte, zusammen 0,9 m, zwischen den Schritten stehen alle vier Pfoten, der Kopf bleibt unter der Rückenlinie und auf sie gerichtet.
+  { const t = neu(false), r = baueZurueckweichen(WOLF_WEICHT), magd = { x: 0, z: -4 }; let halte = 0, ging = false; for (let i = 0; i < 420; i++) { const z = t.l.z; t.w.setzeScheu(r.rueck(t.l, magd, dt)); t.w.setzeBlick(magd); t.tick(); const geht = t.l.z !== z; if (ging && !geht) halte++; ging = geht; } assert.equal(halte, 3); assert(Math.abs(t.l.z - .9) < .01, String(t.l.z)); assert(t.ort('Head').y < t.ort('Torso').y); for (const n of PFOTEN) assert(t.ort(n).y < .045, n); t.w.loese(); }
+  // Reinigung: Der Befall wird beim Schütteln weniger und ist danach weg; die Vorlage der anderen Wölfe bleibt ganz.
+  { const t = neu(true), netz = () => netze(t.w.objekt).find(n => n.name === 'Befall')!, voll = netz().geometry.index!.count; t.tick(); t.w.setzeBefall(false); const rest: number[] = []; for (let i = 0; i < 170; i++) { t.tick(); if (netz().visible) rest.push(Math.min(voll, netz().geometry.drawRange.count)); } assert(rest.length > 80 && rest[0] === voll && rest.at(-1)! < voll * .05 && rest.every((x, i) => !i || x <= rest[i - 1]), `${rest.length} ${rest[0]} ${rest.at(-1)}`); assert.equal(netz().visible, false); assert.equal(netze(modell.scene).find(n => n.name === 'Befall')!.geometry.drawRange.count, Infinity); t.w.loese(); }
+});
+
+test('K7-Wolf, D846: Hinken ist am Kopf und am kranken Lauf ablesbar, nach dem Zusammenbruch steht er ab 1,25 s', async () => {
+  const { scene, animations } = await lade('k7-wolf-fein'), ort = (n: string) => scene.getObjectByName(n)!.getWorldPosition(new Vector3());
+  const hinken = stelle(scene, animations, 'Hinken'), N = 60, weite = .6, stand: Record<string, number> = {}, bilder: { kopf: number; krank: boolean; gesund: boolean }[] = [];
+  assert(Math.abs(weite / hinken.dauer - .7) < .01, 'Tempo'); let vor: Record<string, Vector3> | null = null; const gleiten: Record<string, number> = {};
+  for (let i = 0; i <= N; i++) {
+    hinken.bei(hinken.dauer * i / N * .9999); const p = Object.fromEntries(['FFL', 'FFR', 'FFBL', 'FFBR'].map(n => [n, ort(n)])), unten = (n: string) => p[n].y < (n === 'FFL' ? .058 : .044);
+    for (const n in p) if (unten(n)) { stand[n] = (stand[n] ?? 0) + 1 / (N + 1); if (vor && vor[n].y < (n === 'FFL' ? .058 : .044)) gleiten[n] = (gleiten[n] ?? 0) + p[n].z - vor[n].z - weite / N; }
+    bilder.push({ kopf: ort('Head').y, krank: unten('FFL'), gesund: unten('FFR') }); vor = p;
+  }
+  assert(stand.FFL < .42 && stand.FFR > .7, `Stand krank ${stand.FFL.toFixed(2)}, gesund ${stand.FFR.toFixed(2)}`); assert(bilder.every(b => b.krank || b.gesund), 'vorn trägt immer ein Lauf');
+  for (const n in gleiten) assert(Math.abs(gleiten[n]) < .03, `${n} gleitet ${(gleiten[n] * 1000).toFixed(0)} mm je Schritt`);
+  // Stützbeinlahmheit: Der Kopf fällt, wenn der gesunde Lauf allein trägt, und geht hoch, wenn der kranke auftritt.
+  const mittel = (l: typeof bilder) => l.reduce((s, b) => s + b.kopf, 0) / l.length, hoch = mittel(bilder.filter(b => b.krank && !b.gesund)), tief = mittel(bilder.filter(b => b.gesund && !b.krank)), hub = Math.max(...bilder.map(b => b.kopf)) - Math.min(...bilder.map(b => b.kopf));
+  assert(hoch - tief > .10 && hub > .15 && hub < .26, `hoch ${hoch.toFixed(2)}, tief ${tief.toFixed(2)}, Hub ${hub.toFixed(2)}`); hinken.ende();
+  const zus = stelle(scene, animations, 'Zusammenbruch'), schulter = (t: number) => { zus.bei(t); return (ort('FrontUpperLegL').y + ort('FrontUpperLegR').y) / 2; };
+  assert(Math.abs(zus.dauer - 1.4) < .01); const steht = schulter(0); assert(steht - schulter(.4) > .25, 'die Brust schlägt auf'); assert(schulter(.70) - schulter(.4) > .05 && schulter(.70) - schulter(.85) > .04, 'der erste Versuch misslingt');
+  for (const t of [1.25, 1.3, 1.39]) assert(steht - schulter(t) < .04, `bei ${t} s steht er`); zus.bei(.4); for (const n of netze(scene)) assert(huelle([n], 3).min.y > (/Haare|_fern/.test(n.name) ? -.06 : -.03), n.name + ' steckt im Boden');
 });

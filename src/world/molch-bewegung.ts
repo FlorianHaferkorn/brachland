@@ -1,12 +1,15 @@
 /** D763: Der Myzelmolch als Gelenktier und seine Zuordnung von Kampfphase zu Clip. */
 import type { Kaempfer } from '../kampf/echtzeit.js';
-import { baueGelenktier, type Gelenkart } from './gelenktier.js';
+import { TIERFEIN, baueGelenktier, type Gelenkart } from './gelenktier.js';
 
-export const MOLCH: Gelenkart = {
+export const MOLCH_ALT: Gelenkart = {
   name: 'Myzelmolch', datei: '/creatures/myzelmolch-gelenk.glb', koerper: ['Koerper', 'Augen'],
   // `SCHRITT` aus `tools/tiere/molchbau.mjs`. Ab 14 m misst eine Kante der Nahstufe rund anderthalb Bildpunkte.
   schritt: .36, stand: { lang: .4, breit: .36 }, fernAb: 14,
 };
+/** D842: Körper und Fächer am Zielbild vermessen, gebackene Karten. Gleiche Gelenke und Clips, nur hinter `?tierfein=1`. */
+export const MOLCH_FEIN: Gelenkart = { ...MOLCH_ALT, datei: '/creatures/myzelmolch-fein.glb' };
+export const MOLCH = TIERFEIN ? MOLCH_FEIN : MOLCH_ALT;
 export type Molchtat = 'Attack' | 'Idle_HitReact_Left' | 'Idle_HitReact_Right' | 'Death';
 /** Bilder des Angriffs in Anteilen: bis hier holt er aus, bis hier schnappt er zu (`CLIPS.Attack`). */
 const SCHNAPPEN = { scheitel: .36 / .92, durchzug: .5 / .92 };
@@ -24,5 +27,5 @@ export function molchTat(g: Pick<Kaempfer, 'phase' | 'zeit' | 'schlag' | 'ausgan
   return [undefined, 0];
 }
 
-export const baueMolch = (vorlage: Parameters<typeof baueGelenktier>[1], hoeheAn: Parameters<typeof baueGelenktier>[2], befallen = true) =>
-  baueGelenktier(MOLCH, vorlage, hoeheAn, befallen);
+export const baueMolch = (vorlage: Parameters<typeof baueGelenktier>[1], hoeheAn: Parameters<typeof baueGelenktier>[2], befallen = true, art = MOLCH) =>
+  baueGelenktier(art, vorlage, hoeheAn, befallen);

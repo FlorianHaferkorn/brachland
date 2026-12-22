@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { lade } from './tierlader.js';
 import { Box3, Vector3, type SkinnedMesh } from 'three';
 import { baueKampfwelt } from '../src/kampf/gegnerregister.js';
 import { neueMarke, kannReinigen } from '../src/kampf/echtzeit.js';
@@ -64,9 +62,8 @@ test('Nur der neue Endwirt im Œntal erlischt. Keine Jagd, Heilung oder Revierbu
   assert.equal(folgenDerBegegnung(vorher, bericht, { ...rahmen, vorkommen: 'spuerfuchs:269:313' }).getoetet, 1);
 });
 
-test('Der ausgelieferte Körper folgt derselben Bodenbahn in Welt und Kampf', async () => {
-  const daten = await readFile(new URL('../public/creatures/spuerfuchs-endwirt.glb', import.meta.url));
-  const modell = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(new Uint8Array(daten).buffer, '');
+for (const [datei, nah] of [['spuerfuchs-endwirt', ['Fell', 'Geflecht', 'Glanz']], ['spuerfuchs-marionette', ['Fell', 'Geflecht', 'Haare']]] as const) test(`${datei}: Körper folgt derselben Bodenbahn in Welt und Kampf`, async () => {
+  const modell = await lade(datei);
   const pose = baueSpuerfuchsBewegung(modell, FUCHSMASS, x => x * .02);
   try {
     for (let i = 0; i < 90; i++) {
@@ -84,9 +81,9 @@ test('Der ausgelieferte Körper folgt derselben Bodenbahn in Welt und Kampf', as
       assert(g.y < .8 && g.z < 1.35 && g.x < .45, `Bild ${i}: ${g.toArray().map(x => x.toFixed(2)).join(' × ')} m`);
     }
     const sichtbar = () => { const n: string[] = []; pose.objekt.traverse(o => { if ((o as SkinnedMesh).isSkinnedMesh && o.visible) n.push(o.name); }); return n.sort(); };
-    assert.deepEqual(sichtbar(), ['Fell', 'Geflecht', 'Glanz']);
+    assert.deepEqual(sichtbar(), [...nah]);
     pose.setzeAbstand(17); assert.deepEqual(sichtbar(), ['Fell_fern', 'Geflecht_fern']);
     pose.setzeAbstand(15); assert.deepEqual(sichtbar(), ['Fell_fern', 'Geflecht_fern']);
-    pose.setzeAbstand(12); assert.deepEqual(sichtbar(), ['Fell', 'Geflecht', 'Glanz']);
+    pose.setzeAbstand(12); assert.deepEqual(sichtbar(), [...nah]);
   } finally { pose.loese(); }
 });

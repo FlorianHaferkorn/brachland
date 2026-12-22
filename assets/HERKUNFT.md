@@ -13,6 +13,20 @@ Die Baukette unter `tools/tiere/` erzeugt Körper, Fell, Befall und Skelett in B
 [Regionale Tierarten](../docs/referenz/REFERENZ_TIERE.md). Die übrigen Bestandsfüchse
 behalten ihre bisherigen Quellen.
 
+`public/creatures/spuerfuchs-marionette.glb` (D840, nur hinter `?tierfein=1`) ist ebenfalls eine
+Eigenkonstruktion. `tools/tiere/fuchsfein.mjs` setzt sie aus `assets/referenz/duo02/rotfuchs.glb`
+und dem Skelett von `assets/referenz/marionettenfuchs.glb` zusammen. Alle Karten sind gerechnet,
+Fotos sind nicht enthalten.
+
+`public/creatures/k7-wolf-fein.glb` (D841, gleicher Schalter) entsteht mit `tools/tiere/wolffein.mjs` aus demselben
+Rotfuchskörper, auf Wolfsmasse verformt. Skelett und Clips stammen aus `k7-wolf-gelenk.glb` und behalten deren Quelle.
+
+`public/creatures/myzelmolch-fein.glb` (D842, gleicher Schalter) ist ganz gerechnet: `tools/tiere/molchfein.mjs`,
+Abstandsfunktion nach den Seitenrissen des Zielbilds, ohne Fremdmodell und ohne Foto.
+
+`public/creatures/flussvater-fein.glb` (D843, gleicher Schalter) entsteht mit `tools/tiere/welsfein.mjs`: Körper, Arme und
+Karten gerechnet, Gelenke und Clips aus `flussvater-wehr.glb`, um 1,2 vergrössert.
+
 `public/kraeutersud.webp` ist ein für BRACHLAND mit OpenAI ImageGen erzeugtes
 Inventarbild ohne fremde Bildvorlage. Die Flasche wird nur im Beutel beim
 Kräutersud verwendet. Die Messingzeichnung am Feldbuch ist eine eigene Vektorgrafik.

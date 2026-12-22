@@ -132,8 +132,13 @@ owns: *.ts, *.tsx
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
 | `scenes/Flussvater.tsx` | D762 · Flussvater am abgesenkten Wehr. |
 | `world/spuerfuchs-bewegung.ts` | G-150 · Schrittlänge, Standwende, Pfotenauflage und Schnappen des Endwirts. |
-| `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. |
+| `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. |
+| `world/tierblick.ts` | D845 · Wohin ein gesundes Tier schaut, wenn es nichts zu tun hat: geradeaus, zur Seite, Nase am Boden. |
+| `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. |
+| `world/befallschwund.ts` | D845 · Befall fällt beim Reinigen Stück für Stück ab. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
+| `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. |
+| `world/zurueckweichen.ts` | D844 · Ein Tier weicht vor einer Person einzelne Schritte zurück und behält sie im Blick. |
 | `world/wolf-bewegung.ts` | D764 · K7-Wolf als Gelenktier. |
 | `spiel/begegnungen.ts` | D417: `folgenDerBegegnung` (Bericht → `gereinigt`, `besiegt` nur Tiere, Markenladung), `teileBeute` (D379: Material nur vom Anteil der Getöteten), `SCHMIEDE_WAEHRUNG` (aus `schmiede.ts` abgeleitet); die Ereignisse je Gegner (`Begegnung` aus `reviere.ts`) gibt `main.tsx` an `meldeBegegnungRef` (D416 `vermerkeBegegnung`). Rein |
 | `spiel/speicherformat.ts` | D415: Hülle `{ format, version, geschrieben, spiel }`, Migrationskette (`MIGRATIONEN[n]` hebt n → n + 1; 1 → 2 ist die Hülle), `oeffne`/`ladePlatz`/`schreibePlatz` über eine `Ablage`, Unlesbares und Neueres unter `sicherung/` aufbewahrt statt verworfen, Export/Import mit FNV-1a-Prüfsumme, `KOMMT_MIT_V3` (Felder, die noch kein Code schreibt). Rein (`../tests/speicherformat.test.ts`) **D416:** Version 3 (`MIGRATIONEN[2]`: `begegnungen`, `reviere`). **D417:** Version 4 (`MIGRATIONEN[3]`: `gereinigt` aus `gefangen`, `marke`), `KOMMT_MIT_V3` heisst jetzt `KOMMT_SPAETER` und nennt die Eingriffe nicht mehr. |
