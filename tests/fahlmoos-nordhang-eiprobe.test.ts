@@ -84,7 +84,7 @@ function ausMain<T>(name: string, kontext: Record<string, unknown>): T {
   const js = ts.transpileModule(`${anweisung.getText(quelle)}\n${name};`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  return runInNewContext(js, { useCallback: (f: unknown) => f, ...kontext }) as T;
+  return runInNewContext(js, { useCallback: (f: unknown) => f, STUECK: null, ...kontext }) as T;
 }
 
 test('Die Karte macht 1/2 vor dem Nordhang-Ausflug und die Rückkehr zur Eiprobe lesbar', () => {
