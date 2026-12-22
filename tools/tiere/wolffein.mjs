@@ -244,9 +244,16 @@ const HERD = [-.16, .72, -.35], herd = p => glatt(.345, .22, Math.hypot((p[2] - 
 const offen = ([x, y, z]) => klemme(glatt(-.14, -.27, z + .05 * rau3(x * 12, y * 12, z * 12)) * glatt(.52, .60, y));
 const [masse, platten] = (() => {
   const nr = new Map(), m = { pos: [], col: [], idx: [] }; for (let t = 0; t < roh.idx.length; t += 3) { const e = [0, 1, 2].map(k => roh.idx[t + k]); if (Math.max(...e.map(i => herd(roh.pos.slice(i * 3, i * 3 + 3)))) < .03) continue; for (const i of e) { if (!nr.has(i)) { nr.set(i, m.pos.length / 3); m.pos.push(...roh.pos.slice(i * 3, i * 3 + 3)); m.col.push(1, 1, 1); } m.idx.push(nr.get(i)); } }
+  // Einmal geteilt: Wo die Masse später hängt, zöge sich das Hautnetz sonst zu groben Zacken.
+  { const eck = [0, 1, 2].map(() => 0), mitten = new Map(), halb = (a, b) => { const k = a < b ? a * 1e6 + b : b * 1e6 + a; if (!mitten.has(k)) { mitten.set(k, m.pos.length / 3); for (let c = 0; c < 3; c++) { m.pos.push((m.pos[a * 3 + c] + m.pos[b * 3 + c]) / 2); } m.col.push(1, 1, 1); } return mitten.get(k); }, neu = []; for (let t = 0; t < m.idx.length; t += 3) { const [a, b, c] = eck.map((_, k) => m.idx[t + k]), x = halb(a, b), y = halb(b, c), z = halb(c, a); neu.push(a, x, z, x, b, y, z, y, c, x, y, z); } m.idx = neu; }
   const q = { pos: Float32Array.from(m.pos), col: new Float32Array(m.pos.length), idx: Uint32Array.from(m.idx) }, tief = new Map();
-  hebe(q, (p, n) => { const w = herd(p), v = offen(p), sack = glatt(-.15, -.80, n[1]) * glatt(.60, .50, p[1]) * glatt(-.50, -.36, p[2]) * glatt(-.03, -.16, p[2]) * glatt(-.150, -.105, p[0] - .05 * glatt(-.40, -.34, p[2])), c = waben(p.map((x, k) => x + .012 * rau3(p[1] * 22 + k * 7, p[2] * 22, p[0] * 22)), misch(.062, .075, v)), loch = glatt(.52, .22, c.mitte) * (c.nr > misch(.22, .38, v) ? 1 : 0), g = c.grat; tief.set(p.map(x => Math.round(x * 1e5)).join(), [loch * glatt(.2, .5, w), g, v]); return -.012 + w * (misch(.052, .034, v) + misch(.030, .014, v) * g + .012 * rau3(p[0] * 40, p[1] * 40, p[2] * 40) - loch * misch(.055, .036, v)) + w * sack * (.105 + .05 * rau3(p[0] * 13, p[1] * 13, p[2] * 13)); });
+  hebe(q, (p, n) => { const w = herd(p), v = offen(p), c = waben(p.map((x, k) => x + .012 * rau3(p[1] * 22 + k * 7, p[2] * 22, p[0] * 22)), misch(.062, .075, v)), loch = glatt(.52, .22, c.mitte) * (c.nr > misch(.22, .38, v) ? 1 : 0), g = c.grat; tief.set(p.map(x => Math.round(x * 1e5)).join(), [loch * glatt(.2, .5, w), g, v]); return -.012 + w * (misch(.052, .034, v) + misch(.030, .014, v) * g + .012 * rau3(p[0] * 40, p[1] * 40, p[2] * 40) - loch * misch(.055, .036, v)); });
   for (let i = 0; i < m.pos.length; i += 3) q.col.set(tief.get([0, 1, 2].map(k => Math.round(m.pos[i + k] * 1e5)).join()) ?? [0, 0, 0], i);
+  // Der Sack zwischen den Vorderläufen: Er hängt der Schwere nach gerade nach unten, vorn schräg ansteigend, unten in Knollen.
+  { const S = ([x, y, z]) => klemme(1.12 - ((z + .37) / .30) ** 2 - ((x + .055) / .125) ** 2) ** .62 * glatt(.60, .50, y);
+    for (let i = 0; i < q.pos.length; i += 3) { const p = [...q.pos.slice(i, i + 3)], w = S([m.pos[i], m.pos[i + 1], m.pos[i + 2]]); if (w > 0) q.pos[i + 1] -= w * (.112 + .034 * rau3(p[0] * 17, 3, p[2] * 17)); }
+    glaette(q, 5, ([x, y, z]) => (y < .47 && z < -.05 && z > -.66 && x > -.17 ? 1 : 0));
+    hebe(q, (p, n) => { const w = glatt(.47, .40, p[1]) * glatt(-.165, -.12, p[0]), c = waben(p.map((x, k) => x + .010 * rau3(p[1] * 30 + k * 7, p[2] * 30, p[0] * 30)), .046); return w * (.022 * glatt(.55, .08, c.mitte) - .011 + .006 * rau3(p[0] * 60, p[1] * 60, p[2] * 60)); }); }
   const b = netzUV(), an = (z, w, h = .02) => { const p = stelle(z, w, h); return [p, gewicht(...stelle(z, w))]; };
   // Ort (Länge, Winkel), Richtung, halbe Breite, Ausladung, Rollwinkel, Steigung. Negative Steigung: Die Oberseite fällt nach aussen ab und zeigt sich.
   for (const [z, w, aus, breit, lang, o] of [
@@ -272,9 +279,9 @@ const laufrinde = (() => {
 const befall = netzUV(); let rinde;
 {
   // Die hängende Masse liegt näher an den Innenseiten der Läufe als an der Brust, hängt aber am Brustkorb: Gewicht von der Haut darüber.
-  const brustgewicht = (x, y, z) => { const t = y < .50 ? Math.max(glatt(-.140, -.095, x), glatt(-.40, -.35, z)) : 0; return gewicht(x * misch(1, .5, t), misch(y, .53, t), z); };
-  const kern = kuerze(masse, brustgewicht, 5200, .012), teile = [masse, { pos: Float32Array.from(platten.pos), col: Float32Array.from(platten.col), idx: Uint32Array.from(platten.idx) }], N = normalenfeld(teile[1].pos, teile[1].idx); platten.nor = [...N];
-  const ganz = netz(); haengean(ganz, kern); haengean(ganz, laufrinde); const grund = hautbaum([masse], { zelle: 90, weit: .14, ab: .003 }), baum = hautbaum(teile, { zelle: 90, weit: .14, ab: .003 }), KNOTEN = [-.2, .78, -.24];
+  const brustgewicht = (x, y, z) => { const t = y < .50 ? Math.max(glatt(-.140, -.095, x), glatt(-.40, -.35, z), glatt(.46, .40, y)) : 0; return gewicht(x * misch(1, .5, t), misch(y, .53, t), z); };
+  const kern = kuerze(masse, brustgewicht, 6200, .009), teile = [masse, { pos: Float32Array.from(platten.pos), col: Float32Array.from(platten.col), idx: Uint32Array.from(platten.idx) }], N = normalenfeld(teile[1].pos, teile[1].idx); platten.nor = [...N];
+  const ganz = netz(); haengean(ganz, kern); const grund = hautbaum([masse], { zelle: 90, weit: .14, ab: .003 }), baum = hautbaum(teile, { zelle: 90, weit: .14, ab: .003 }), KNOTEN = [-.2, .78, -.24];
   const befallstoff = (p, n) => {
     const lm = laufmitte(klemme(p[1], .1, .54)), amLauf = glatt(.125, .100, Math.hypot(p[0] - lm[0], p[2] - lm[2])) * glatt(.53, .49, p[1]);
     if (amLauf > .5) {   // Rinde: Längsfurchen, Schuppen, wenige Poren; nach oben laufen Sehnen ein
@@ -286,7 +293,7 @@ const befall = netzUV(); let rinde;
     const [a, b, v] = grund.naechste(p), A = klemme((baum.ao(p, n) - .08) / .8), fein = rau3(p[0] * 150, p[1] * 150, p[2] * 150), fleck = rau3(p[0] * 34, p[1] * 34, p[2] * 34); let f, r, h;
     {
       const st = anliegend([0, p[1] - KNOTEN[1], p[2] - KNOTEN[2] + .001], n), l = faserzug(p, st, 130, .004, 9, 3), g = faserzug(p, st, 44, .008, 7, 8);
-      const nass = mischF(mischF([.012, .004, .002], [.060, .018, .008], klemme(.30 + .5 * g + .35 * b)), [.30, .150, .058], klemme(.74 * glatt(.45, 1, l * .7 + g * .5 + .4 * b - .12))), trocken = mischF(mischF([.038, .027, .018], [.145, .108, .070], klemme(.44 + .26 * fleck + .4 * b + .24 * fein)), [.24, .175, .10], .55 * glatt(.72, 1, b + .2 * fein));
+      const nass = mischF(mischF([.012, .004, .002], [.060, .018, .008], klemme(.30 + .5 * g + .35 * b)), [.30, .150, .058], klemme(.74 * glatt(.45, 1, l * .7 + g * .5 + .4 * b - .12))), trocken = mischF(mischF([.038, .027, .018], [.145, .108, .070], klemme(.42 + .30 * fleck + .55 * b + .55 * fein)), [.24, .175, .10], .55 * glatt(.72, 1, b + .2 * fein));
       // Poren: dunkle Löcher mit hellem, nassem Rand. Nur in der Karte, das Netz trägt die grossen Höhlen.
       const wo = p.map((x, k) => x + .007 * rau3(p[1] * 40 + k * 5, p[2] * 40, p[0] * 40)), po = waben(wo, misch(.040, .034, v)), p2 = waben(wo, .017), tiefe = Math.max(po.nr > .30 ? glatt(.46, .30, po.mitte) : 0, .8 * (p2.nr > .45 ? glatt(.42, .26, p2.mitte) : 0)), wall = (po.nr > .30 ? glatt(.26, .42, po.mitte) * glatt(.62, .46, po.mitte) : 0) + .5 * po.grat;
       f = mischF(trocken, nass, v); f = mischF(f, mischF([.18, .13, .085], [.19, .082, .034], v), .42 * klemme(wall)); f = mischF(f, mischF([.010, .007, .005], [.026, .005, .003], v), klemme(Math.max(a * 1.05, tiefe * misch(.72, .95, v)))); r = misch(.88, misch(.36, .54, klemme(.5 + l)), v); h = misch(.0026 * fein + .002 * fleck, .0016 * l + .002 * g, v) - .009 * tiefe + .0045 * klemme(wall);
@@ -295,17 +302,17 @@ const befall = netzUV(); let rinde;
   };
   // Gemalte Bahnen, in u periodisch: Oberseite und Unterseite der Platten, Netzhaut mit Löchern, einzelner Strang, Flachstahl.
   const hut = (u, v) => {
-    const grob = rauP(u * 7, v * 3, 7, 99, 1), korn = rauP(u * 84, v * 30, 84, 99, 2), fein = rauP(u * 170, v * 61, 170, 99, 8), rad = rauP(u * 30 + 1.3 * grob, v * 2.6, 30, 99, 3), ring = Math.sin(v * 19 + 3 * grob + 1.4 * rauP(u * 13, v * 2, 13, 99, 4)), falte = glatt(.12, .55, -rad), grube = glatt(.28, .62, -korn);
+    const grob = rauP(u * 7, v * 3, 7, 99, 1), korn = rauP(u * 84, v * 30, 84, 99, 2), fein = rauP(u * 170, v * 61, 170, 99, 8), rad = rauP(u * 72 + 1.1 * grob, v * 3.4, 72, 99, 3), ring = Math.sin(v * 19 + 3 * grob + 1.4 * rauP(u * 13, v * 2, 13, 99, 4)), falte = glatt(.20, .62, -rad), grube = glatt(.28, .62, -korn);
     const vr = v + .035 * rauP(u * 21, .5, 21, 99, 5) + .03 * rauP(u * 66, 1.5, 66, 99, 6), saum = glatt(.945, .975, vr), unter = glatt(.82, .94, vr) * (1 - saum);
-    let f = mischF([.016, .012, .009], [.205, .156, .118], klemme(.44 + .16 * grob + .15 * korn + .16 * fein + .24 * ring + .20 * rad)); f = mischF(f, [.012, .009, .006], klemme(.18 * grube + .34 * falte)); f = f.map(x => x * (1 - .35 * unter) * misch(.5, 1, glatt(0, .35, v)));
+    let f = mischF([.016, .012, .009], [.205, .156, .118], klemme(.42 + .12 * grob + .26 * korn + .30 * fein + .16 * ring + .30 * rad)); f = mischF(f, [.012, .009, .006], klemme(.36 * grube + .34 * falte)); f = f.map(x => x * (1 - .35 * unter) * misch(.5, 1, glatt(0, .35, v)));
     return { f: mischF(f, [.36, .265, .165].map(x => x * (.85 + .25 * korn + .25 * fein)), saum), r: misch(.9, .78, saum), h: 2.6 * rad + 1.5 * korn + .6 * fein + .5 * ring - 1.5 * falte + 2.5 * saum };
   }, unten = (u, v) => {
     const c = waben2(u + .014 * rauP(u * 17, v * 7, 17, 99, 1), v + .05 * rauP(u * 17, v * 7, 17, 99, 2), 40, 12, 3), loch = glatt(.48, .26, c.mitte) * (c.nr > .40 ? 1 : .25), fein = rauP(u * 90, v * 30, 90, 99, 4), rand = glatt(.88, .96, v);
     return { f: mischF(mischF(mischF([.040, .028, .018], [.17, .122, .076], klemme(.45 + .6 * fein + .35 * c.grat)), [.013, .009, .006], .85 * loch), [.32, .235, .145], .8 * rand), r: .88, h: 1.2 * fein - 3.5 * loch };
   }, haut2 = (u, v) => {
     const q = v + .020 * rauP(u * 4, v * 3, 4, 3, 7) + .008 * rauP(u * 11, v * 9, 11, 9, 9), c = waben2(u + .04 * rauP(u * 4, v * 4, 4, 4, 8), q, 4, 11, 5), faser = rauP(u * 7, q * 88, 7, 88, 3), zart = rauP(u * 6, q * 40, 6, 40, 4), strang = klemme(1.1 * c.grat ** 2.4 + .35 * glatt(.3, .8, zart)), loch = c.nr > .74, quer1 = v * 2 % 1, rund = Math.min(loch ? glatt(.20, .26, c.mitte + .03 * faser) : 1, glatt(.015, .05, Math.min(quer1, 1 - quer1) + .05 * zart + .04 * faser));
-    let f = mischF([.052, .017, .009], [.200, .092, .047], klemme(.48 + .55 * faser + .42 * zart + .2 * c.grat)); f = mischF(f, [.44, .305, .190], klemme(.62 * strang + .35 * faser * strang)); f = mischF(f, [.060, .017, .007], .62 * glatt(.60, .34, c.mitte) * (loch ? 1 : .55) * (1 - strang));
-    return { f, r: misch(.20, .32, strang), h: 2.2 * strang + 1.1 * faser + 1.1 * zart, a: rund };
+    let f = mischF([.080, .036, .021], [.320, .182, .104], klemme(.48 + .55 * faser + .42 * zart + .2 * c.grat)); f = mischF(f, [.65, .450, .275], klemme(.62 * strang + .35 * faser * strang)); f = mischF(f, [.090, .034, .015], .62 * glatt(.60, .34, c.mitte) * (loch ? 1 : .55) * (1 - strang));
+    return { f, r: misch(.34, .46, strang), h: 2.2 * strang + 1.1 * faser + 1.1 * zart, a: rund };
   }, strang = (u, v) => {
     const m = Math.abs(v - .5 - .10 * rauP(u * 6, .5, 6, 99, 2)) * 2, faser = rauP(u * 10, v * 14, 10, 99, 3), dick = .70 + .22 * rauP(u * 11, 2.5, 11, 99, 4);
     return { f: mischF([.055, .020, .010], [.36, .240, .145], klemme(.90 - m / dick + .5 * faser)), r: .42, h: 5 * Math.sqrt(Math.max(0, 1 - (m / dick) ** 2)) + faser, a: glatt(.06, -.06, m - dick) };
@@ -313,28 +320,45 @@ const befall = netzUV(); let rinde;
     const w = rauP(u * 6, v * 3, 6, 99, 3), k = rauP(u * 14, v * 26, 14, 99, 5), rand = Math.max(glatt(.06, .015, Math.abs(v - .16)), glatt(.06, .015, Math.abs(v - .84))), rost = glatt(.05, .5, w + .3 * k), blank = klemme(rand * (.7 + .8 * k));
     let f = mischF([.017, .013, .010], [.068, .053, .039], klemme(.5 + .8 * k + .35 * w)); f = mischF(f, [.070, .028, .011], .7 * rost * (1 - .7 * rand)); f = mischF(f, [.42, .345, .26], blank); return { f, r: misch(misch(.46, .8, rost), .34, blank), h: .8 * k - 1.2 * rost };
   };
-  const at = abwickeln(ganz, 768, { teil: () => [0, 1.1] }), ort2 = bahnen(backe(at, befallstoff), [[176, hut], [88, unten], [176, haut2, true], [40, strang], [56, stahl]]), bild = ort2.felder, [vHut, vUnten, [s0, s1], faden, eisen] = ort2.streifen;
+  // Filz des kranken Laufs: u läuft den Lauf entlang, v quer dazu. Kurze, verklebte Haarbüschel, dazwischen dunkler Grund und wenige Poren.
+  const borke = (u, v) => {
+    const zug = v + .05 * rauP(u * 5, v * 2, 5, 99, 6) + .022 * rauP(u * 13, v * 5, 13, 99, 7), faser = rauP(u * 11, zug * 40, 11, 99, 1), zart = rauP(u * 22, zug * 84, 22, 99, 2), grob = rauP(u * 9, v * 4, 9, 99, 3), lock = rauP(u * 24, zug * 13, 24, 99, 4), grund = glatt(.05, .55, -lock);
+    let f = mischF([.075, .054, .040], [.41, .320, .245], klemme(.46 + .42 * faser + .40 * zart + .26 * lock + .16 * grob)); f = mischF(f, [.045, .031, .022], .55 * grund); return { f, r: .86, h: 1.7 * faser + 1.0 * zart + 1.2 * lock };
+  };
+  // Zotteln: acht Büschel nebeneinander, v läuft von der Wurzel zur Spitze, dazwischen ausgestanzt.
+  const zottel = (u, v) => {
+    const i = Math.floor(u * 8), x = (u * 8 - i) * 2 - 1, bug = .30 * v * v * Math.sin(i * 2.4 + 1), breit = .92 * (1 - v) ** .9 * (.75 + .25 * Math.sin(i * 1.7)), strich = rauP(u * 150 - 6 * bug * v, v * 1.6 + i, 150, 99, 1), hell = rauP(u * 64 - 3 * bug * v, v * 1.2 + i, 64, 99, 2);
+    return { f: mischF([.070, .050, .037], [.42, .325, .245], klemme(.36 + .40 * strich + .36 * hell + .30 * v)), r: .88, h: 2 * strich, a: glatt(.10, -.10, Math.abs(x - bug) - breit - .70 * strich * (.15 + v * (1.25 - v))) };
+  };
+  const at = abwickeln(ganz, 768, { teil: () => [0, 1.1] }), ort2 = bahnen(backe(at, befallstoff), [[176, hut], [88, unten], [176, haut2, true], [40, strang], [56, stahl], [80, borke], [64, zottel]]), bild = ort2.felder, [vHut, vUnten, [s0, s1], faden, eisen, vBorke, vZottel] = ort2.streifen;
   Object.assign(befall, at.netz); befall.uv = at.netz.uv.map((x, i) => (i % 2 ? ort2.v(x) : x)); befall.col = befall.pos.map(() => 1);
   // Platten: Bahn nach Seite, Verschattung und eigener Ton als Eckenfarbe.
   { const ab = befall.pos.length / 3, n = platten.pos.length / 3; for (let i = 0; i < n; i++) { const p = platten.pos.slice(i * 3, i * 3 + 3), nn = platten.nor.slice(i * 3, i * 3 + 3), seite = platten.col[i * 3 + 1], zu = platten.col[i * 3 + 2], [v0, v1] = seite ? vUnten : vHut, A = Math.max(misch(.26, 1, klemme((baum.ao(p, nn) - .05) / .7)), .8 * glatt(.86, .95, platten.uv[i * 2 + 1])) * misch(.72, 1, zu);
     eckeUV(befall, p, nn, [A, A * misch(.94, 1, zu), A * misch(.86, 1, (zu * 7) % 1)], [platten.jo.slice(i * 4, i * 4 + 4), platten.we.slice(i * 4, i * 4 + 4)], [platten.uv[i * 2], misch(v0, v1, platten.uv[i * 2 + 1])]); } for (const k of platten.idx) befall.idx.push(ab + k); }
+  // Die Rinde liegt viermal gespiegelt um den Lauf, so trägt ein schmaler Streifen rund 11 Bildpunkte je Zentimeter.
+  { const ab = befall.pos.length / 3, L = laufrinde, NL = normalenfeld(L.pos, L.idx), W = 21; for (let i = 0; i < L.pos.length / 3; i++) { const p = L.pos.slice(i * 3, i * 3 + 3), n = [0, 1, 2].map(k => NL[i * 3 + k]), rau = rau3(p[0] * 26, p[1] * 15, p[2] * 26), oben = glatt(.30, .43, p[1] + .05 * rau), aus = glatt(.20, .10, p[1] + .04 * rau), A = misch(.40, 1, klemme((baum.ao(p, n) - .05) / .7)) * (.74 + .5 * rau), q = i % W / 5 % 2;
+    eckeUV(befall, p, n, mischF(mischF([1, .97, .94], [.62, .36, .20], oben), [.92, .90, .88], aus).map(x => klemme(x * A)), [L.jo.slice(i * 4, i * 4 + 4), L.we.slice(i * 4, i * 4 + 4)], [p[1] / .46, misch(vBorke[0], vBorke[1], .02 + .96 * (q > 1 ? 2 - q : q))]); } for (const k of L.idx) befall.idx.push(ab + k);
+    // Kurze Zotteln über dem Filz brechen den glatten Umriss.
+    for (let i = 0; i < 260; i++) { const f = Math.floor(wuerfel() * (L.idx.length / 3)) * 3, [a, b, c] = [0, 1, 2].map(k => L.idx[f + k]), p = [0, 1, 2].map(k => (L.pos[a * 3 + k] + L.pos[b * 3 + k] + L.pos[c * 3 + k]) / 3); if (p[1] < .11 || p[1] > .43) continue; const lm = laufmitte(p[1]), n = einheit([p[0] - lm[0], 0, p[2] - lm[2]]), q = quer([0, 1, 0], n), l = zwischen(.030, .052), B = zwischen(.013, .020), hub = zwischen(.16, .34), r = einheit([n[0] * hub + q[0] * zwischen(-.25, .25), -1, n[2] * hub + q[2] * zwischen(-.25, .25)]), nr = Math.floor(wuerfel() * 8), g = [L.jo.slice(a * 4, a * 4 + 4), L.we.slice(a * 4, a * 4 + 4)], ton = zwischen(.52, .86) * misch(.5, 1, klemme((baum.ao(p, n) - .05) / .7)), warm = glatt(.30, .42, p[1]), e = [];
+      for (const [s, t] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) e.push(eckeUV(befall, p.map((v, k) => v - n[k] * .003 + q[k] * s * B + r[k] * l * t), n, mischF([1, .97, .94], [.80, .52, .32], warm).map(x => x * ton), g, [(nr + .5 + s * .5) / 8, misch(vZottel[0], vZottel[1], t)])); befall.idx.push(e[0], e[1], e[2], e[1], e[3], e[2]); } }
   let haeute = 0; const nachAussen = p => einheit([p[0], p[1] - mitte(p[2]), 0]), gw = p => gewicht(p[0] * .8, p[1], p[2]), bahn = (i, n) => [misch(s0, s1, i / n), misch(s0, s1, (i + 1) / n)];
+  // Wo ein Ende ausserhalb der Wunde ankommt, taucht es unter die Haut, sonst schwebt es als Blatt über dem Fell.
   // Gespannte Häute: [z, Winkel, halbe Breite in Winkel und Länge] an beiden Enden, Höhe über der Haut, Taille. Dazu je Haut ein paar lose Fäden.
   for (const [[z0, w0, dw0, dz0], [z1, w1, dw1, dz1], hoch, taille] of [
     [[-.50, -.80, .10, .03], [-.33, -.46, .16, .05], .072, .34], [[-.485, -1.06, .09, .02], [-.255, -1.02, .30, .01], .074, .30], [[-.375, -.42, .05, .06], [-.45, -.92, .05, .05], .066, .42],
     [[-.565, -1.12, .06, .07], [-.69, -1.98, .10, .09], .058, .5], [[-.45, -1.42, .06, .07], [-.62, -2.08, .10, .08], .064, .45], [[-.34, -1.16, .06, .05], [-.40, -1.50, .06, .08], .066, .5],
     [[-.64, -1.22, .16, .03], [-.52, -.98, .10, .03], .058, .45], [[-.60, -.72, .12, .03], [-.50, -.95, .10, .03], .055, .5], [[-.20, -.74, .05, .05], [-.19, -1.42, .05, .06], .072, .4], [[-.09, -.86, .05, .05], [-.12, -1.48, .06, .05], .070, .4], [[-.28, -.50, .05, .05], [-.21, -.98, .05, .04], .075, .4],
   ]) {
-    const ort = (t, q0) => { const q = q0 * 1.65, z = misch(z0 + q * dz0, z1 + q * dz1, t), w = misch(w0 + q * dw0, w1 + q * dw1, t), h = misch(.030, hoch, Math.sin(Math.PI * klemme(t)) ** .7) - .16 * Math.max(0, -t, t - 1) + .006 * rau3(z * 40, w * 9, 2), p = stelle(z, w, h); return [p, nachAussen(p)]; };
-    const hell = zwischen(.72, 1), nr = Math.floor(wuerfel() * 2); gewebe(befall, ort, gw, bahn(nr, 2), { taille: taille * .42, farbe: [hell, hell, hell], versatz: wuerfel(), saat: wuerfel() * 30, L: 7, Q: 5, faecher: [-.9, 0, .9][haeute++ % 3], franse: .22 });
-    for (let i = 0; i < 1; i++) { const a = zwischen(-1.1, 1.1), b = zwischen(-1.1, 1.1), B = zwischen(.003, .006), hf = zwischen(.5, .8), punkte = [0, .15, .32, .5, .68, .85, 1].map(t => { const [p, n] = ort(t, misch(a, b, t) * misch(1, .5, Math.sin(Math.PI * t))); return p.map((v, k) => v + n[k] * .006); }); band(befall, punkte, t => B * (.7 + 1.6 * Math.abs(t - .5) ** 2 * 4), (_, p) => nachAussen(p), gw, faden, { farbe: [hf, hf, hf], versatz: wuerfel() }); }
+    const ort = (t, q0) => { const q = q0 * 1.65, z = misch(z0 + q * dz0, z1 + q * dz1, t), w = misch(w0 + q * dw0, w1 + q * dw1, t), fest = misch(-.016, .030, klemme(1.6 * herd(stelle(z, w, 0))) * glatt(-1.95, -1.65, w)), h = misch(fest, hoch, Math.sin(Math.PI * klemme(t)) ** .7) - .16 * Math.max(0, -t, t - 1) + .006 * rau3(z * 40, w * 9, 2), p = stelle(z, w, h); return [p, nachAussen(p)]; };
+    const hell = zwischen(.52, .76), nr = Math.floor(wuerfel() * 2); gewebe(befall, ort, gw, bahn(nr, 2), { taille: taille * .42, farbe: [hell, hell, hell], versatz: wuerfel(), saat: wuerfel() * 30, L: 7, Q: 5, faecher: [-.9, 0, .9][haeute++ % 3], franse: .22 });
+    for (let i = 0; i < 1; i++) { const a = zwischen(-.6, .6), b = zwischen(-.6, .6), B = zwischen(.003, .006), hf = zwischen(.5, .8), punkte = [0, .15, .32, .5, .68, .85, 1].map(t => { const [p, n] = ort(t, misch(a, b, t) * misch(1, .5, Math.sin(Math.PI * t))); return p.map((v, k) => v + n[k] * .006); }); band(befall, punkte, t => B * (.7 + 1.6 * Math.abs(t - .5) ** 2 * 4), (_, p) => nachAussen(p), gw, faden, { farbe: [hf, hf, hf], versatz: wuerfel() }); }
   }
   // Unter der Kruste liegen die Sehnen auf dem Lauf: von seiner Achse nach aussen bis zur Haut.
-  const anLauf = p => { const g = glatt(.53, .45, p[1]); if (g <= 0) return p; const m = [-.143, p[1], misch(-.504, -.49, klemme((p[1] - .30) / .12))], h = einheit([p[0] - m[0], 0, p[2] - m[2]]), r = wurf(m, h); return r === undefined ? p : p.map((v, k) => misch(v, m[k] + h[k] * (r + .005), g)); };
+  const anLauf = p => { const g = glatt(.53, .45, p[1]); if (g <= 0) return p; const m = [-.143, p[1], misch(-.504, -.49, klemme((p[1] - .30) / .12))], h = einheit([p[0] - m[0], 0, p[2] - m[2]]), r = wurf(m, h); return r === undefined ? p : p.map((v, k) => misch(v, m[k] + h[k] * (Math.min(r, .082) + misch(.012, .040, glatt(.10, .42, p[1]))), g)); };
   // Sehnen: unter der Schrägplatte breit, laufen sie auf den Oberarm zu und verlieren sich dort.
-  for (const [u0, u1, t0, t1, y1, vor] of [[-.56, -.42, -1.0, -.1, .36, .026], [-.45, -.30, -.2, .8, .31, .030], [-.36, -.22, .5, 1.3, .40, .024]]) {
-    const ort = (t, q) => { const o = stelle(misch(u0, u1, q * .5 + .5), -1.72, .052), th = misch(t0, t1, q * .5 + .5), un = [-.145 - Math.cos(th) * .050, y1 + .05 * q * q, -.492 + Math.sin(th) * .062], b = Math.sin(Math.PI * t) * vor, p = [misch(o[0], un[0], t) - b, misch(o[1], un[1], t), misch(o[2], un[2], t ** .8)]; return [anLauf(p), [-1, 0, 0]]; };
-    gewebe(befall, ort, p => gewicht(...p), bahn(Math.floor(wuerfel() * 2), 2), { taille: .5, farbe: [.92, .92, .92], versatz: wuerfel(), saat: wuerfel() * 30, L: 7, Q: 5, faecher: .5 });
+  for (const [u0, u1, t0, t1, y1, vor] of [[-.60, -.44, -1.2, -.2, .33, .040], [-.47, -.30, -.3, .8, .26, .046], [-.36, -.20, .5, 1.4, .35, .038]]) {
+    const ort = (t, q) => { const o = stelle(misch(u0, u1, q * .5 + .5), -1.72, .052), th = misch(t0, t1, q * .5 + .5), un = [-.145 - Math.cos(th) * .050, y1 + .05 * q * q, -.492 + Math.sin(th) * .062], b = Math.sin(Math.PI * t) * vor, p = [misch(o[0], un[0], t) - b, misch(o[1], un[1], t), misch(o[2], un[2], Math.max(0, t) ** .8)]; return [anLauf(p), [-1, 0, 0]]; };
+    gewebe(befall, ort, p => gewicht(...p), bahn(Math.floor(wuerfel() * 2), 2), { taille: .5, farbe: [1, 1, 1], versatz: wuerfel(), saat: wuerfel() * 30, L: 7, Q: 5, faecher: -.6, franse: .30 });
     for (let i = 0; i < 2; i++) { const a = zwischen(-1.1, 1.1), b = zwischen(-1.0, 1.0), B = zwischen(.004, .008); band(befall, [0, .15, .32, .5, .68, .85, 1].map(t => { const [p] = ort(t, misch(a, b, t)); return [p[0] - .004, p[1], p[2]]; }), t => B * (1.2 - 1.0 * t), () => [-1, 0, 0], p => gewicht(...p), faden, { farbe: [.85, .85, .85], versatz: wuerfel() }); }
   }
   // Klammerstücke des Moduls: kurze Schienen über der Wunde, an den Enden verbolzt.
@@ -342,7 +366,7 @@ const befall = netzUV(); let rinde;
     const P = Array.from({ length: 8 }, (_, i) => { const t = i / 7; return stelle(misch(z0, z1, t), misch(w0, w1, t), h * (.60 + .56 * Math.sin(Math.PI * misch(.08, .92, t)))); }), ruhig = A => A.map((q, i) => (i && i < 7 ? [0, 1, 2].map(k => (A[i - 1][k] + A[i][k] + A[i + 1][k]) / 3) : q)), G = Array.from({ length: 11 }).reduce(ruhig, P);
     schiene(befall, G, nachAussen, gw, eisen, { breite: .036, dick: .011 }); for (const i of enden) { const q = G[i ? 6 : 1], n = nachAussen(q); bolzen(befall, q.map((v, k) => v + n[k] * .010), n, .0135, gw, eisen); }
   }
-  rinde = await bilder(bild, { farbeQ: 55, normalQ: 26, normalB: Math.round(bild.B * .75), rauB: 384, rauQ: 46 });
+  rinde = await bilder(bild, { farbeQ: 44, normalQ: 18, normalB: Math.round(bild.B * .70), rauB: 256, rauQ: 44 });
   // Die Fernstufe trägt nur Eckenfarben: Karte mal Eckenfarbe, über 7 × 7 Bildpunkte gemittelt.
   befall.fern = befall.col.slice(); for (let i = 0; i < befall.pos.length / 3; i++) { const m = [0, 0, 0], X = Math.round(befall.uv[i * 2] * bild.B), Y = Math.round(befall.uv[i * 2 + 1] * bild.H); for (let a = -3; a < 4; a++) for (let b = -3; b < 4; b++) { const o = Math.max(0, Math.min(bild.H - 1, Y + a)) * bild.B + ((X + b) % bild.B + bild.B) % bild.B; for (let k = 0; k < 3; k++) m[k] += bild.farbe[o * 3 + k] / 49; } for (let k = 0; k < 3; k++) befall.fern[i * 3 + k] *= m[k]; } console.log(`Befallbild: ${Object.values(rinde).map(b => (b.length / 1024).toFixed(0)).join(' + ')} KB`);
 }
@@ -376,7 +400,9 @@ function zone(p, lun = rute(p)) {
   if (y < .47) return { art: 'bein', dicht: 4.2, l: [.022, .052], hub: .30 };
   const m = maehne(p); return { art: 'rumpf', dicht: m > .3 ? 2.1 : 1.15, l: [misch(.048, .085, m), misch(.085, .145, m)], hub: misch(.2, .32, m), m };
 }
-streue(haut, 5700, p => (zone(p)?.dicht ?? 0) * (1 - .95 * herd(p)), wuerfel, ({ p, n, g }) => {
+/** Am Bauch und an den Innenseiten der Läufe sieht man das Fell kaum, dort genügt ein Drittel. */
+const verdeckt = ([x, y, z]) => misch(1, .33, Math.max(glatt(.60, .55, y) * glatt(.10, .07, Math.abs(x)) * glatt(.47, .50, y), glatt(.115, .095, Math.abs(x)) * glatt(.49, .46, y) * glatt(.10, .14, y)) * glatt(-.72, -.66, z));
+streue(haut, 5150, p => (zone(p)?.dicht ?? 0) * (1 - .95 * herd(p)) * verdeckt(p), wuerfel, ({ p, n, g }) => {
   const Z = zone(p); if (!Z) return; const st = strich(p), kurz = Z.l[1] < .04, kopf = Z.art === 'kopf'; st[0] += zwischen(-.3, .3) * (kopf ? .6 : 1); st[1] += zwischen(-.25, .2) * (kopf ? .6 : 1);
   if (Z.back) { st[0] += Math.sign(p[0]) * Z.back * .5; st[1] -= Z.back * .55; }   // Backenbart nach aussen und unten
   if (Z.art === 'bein') st[2] += .55 * glatt(-.2, .6, n[2]);                             // Federn an der Rückseite

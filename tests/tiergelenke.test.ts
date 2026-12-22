@@ -271,6 +271,18 @@ test('K7-Wolf, D851: der Befall hängt tief unter der Brust, der kranke Vorderla
   for (const c of ['Lauern', 'Wachgang', 'Trab', 'Gallop', 'Jagd', 'Biss']) { const s = stelle(scene, animations, c); for (const u of [.1, .35, .6, .85]) { s.bei(s.dauer * u); let weit = 0; for (let t = 0; t < I.length; t += 3) weit = Math.max(weit, lang((i, v) => b.getVertexPosition(i, v), t) - lang((i, v) => v.fromBufferAttribute(a0, i), t)); assert(weit < (c === 'Gallop' || c === 'Jagd' ? .18 : .13), `${c} bei ${u}: Kante um ${weit.toFixed(2)} m gedehnt`); } s.ende(); }
 });
 
+test('K7-Wolf, D854: Die Pilzmasse hängt vorn zwischen den Läufen, der verwachsene Lauf ist fein gezeichnet', async () => {
+  const { scene, animations } = await lade('k7-wolf-fein'), b = scene.getObjectByName('Befall') as SkinnedMesh, g = b.geometry, I = g.index!.array, U = g.attributes.uv;
+  const s = stelle(scene, animations, 'Lauern'); s.bei(.5); const P = Array.from({ length: g.attributes.position.count }, (_, i) => b.getVertexPosition(i, new Vector3()).applyMatrix4(b.matrixWorld)); s.ende();
+  const vorn = P.filter(q => q.x > -.07 && q.x < .06 && q.z > -.52 && q.z < -.30).map(q => q.y).sort((x, y) => x - y), unten = vorn[Math.floor(vorn.length * .02)];
+  assert(vorn.length > 100 && unten > .20 && unten < .32, `Masse zwischen den Läufen bis ${unten?.toFixed(2)} m über dem Boden`);
+  // Bildpunkte je Zentimeter, am Lauf gegen den ganzen Befall. Bis D853 lag der Lauf im gemeinsamen Atlas mit dem 0,34-Fachen.
+  const dichte = (gilt: (q: Vector3) => boolean) => { let flaeche = 0, bild = 0; const u = new Vector3(), v = new Vector3(); for (let t = 0; t < I.length; t += 3) { const [x, y, z] = [I[t], I[t + 1], I[t + 2]]; if (![x, y, z].every(i => gilt(P[i]))) continue;
+    flaeche += u.subVectors(P[y], P[x]).cross(v.subVectors(P[z], P[x])).length(); bild += Math.abs((U.getX(y) - U.getX(x)) * (U.getY(z) - U.getY(x)) - (U.getX(z) - U.getX(x)) * (U.getY(y) - U.getY(x))); } return Math.sqrt(bild / flaeche); };
+  const lauf = dichte(q => q.y > .14 && q.y < .30 && q.x < -.10 && q.z < -.36) / dichte(() => true); assert(lauf > 1.1, `Lauf nur ${lauf.toFixed(2)}-mal so fein wie der übrige Befall`);
+
+});
+
 test('K7-Wolf, D852: Er galoppiert bis 11 m/s mit rund drei Sprüngen je Sekunde, ohne dass die Pfoten rutschen', async () => {
   const { baueGelenktier } = await import('../src/world/gelenktier.js'), { WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), modell = await lade('k7-wolf-fein'), dt = 1 / 240;
   for (const krank of [false, true]) for (const tempo of [3, 5.2, 8, 11]) {
