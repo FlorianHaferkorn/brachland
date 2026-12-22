@@ -34,7 +34,7 @@ typecheck:   ## TypeScript über alles
 
 test:   ## Alle Tests — Kampf, Peilung, Fortschritt, Ausdauer, Auftraege
 	@test -d node_modules || { echo "⏭  node_modules fehlt — 'make install' zuerst (übersprungen)"; exit 0; }
-	@npm run --silent test
+	@python3 tools/testlauf.py
 
 validate:   ## Inhalte gegen Schema + Elementmatrix-Selbsttest
 	@test -d node_modules || { echo "⏭  node_modules fehlt — 'make install' zuerst (übersprungen)"; exit 0; }
