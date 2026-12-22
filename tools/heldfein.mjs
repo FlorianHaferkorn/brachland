@@ -27,7 +27,7 @@ const ZIEL = {
 };
 /** Anteil der behaltenen Strähnen, höchstens so viele Stützstellen je Band (nur wo die Sehne mehr als `KRUMM` abweicht), Verbreiterung gegen die ausgedünnte Deckung. */
 const STRAEHNEN = {
-  'Brauen und Wimpern': [.8, 3, 1.3, .0004, .0001],
+  'Brauen und Wimpern': [.8, 3, 1.05, .0004, .0001],
 };
 
 /** Meter. Unter einem Millimeter bleibt die Sehne in der Spielkamera unsichtbar, am Knoten zählt jede Biegung. */
@@ -204,10 +204,33 @@ function beschmutze(n, stiefel) {
     for (let k = 0; k < 3; k++) n.far[i + k] = n.far[i + k] * (stiefel ? .62 : 1) * (1 - a) + lehm[k] * a;
   }
 }
+/**
+ * Gesichtszüge nach dem Zielbild, vermessen am Augenabstand (D768): Augen 126 → 150, Kiefer 532 → 580, Mund 227 → 250, Nase 179 → 165.
+ * Nase, Mund und Kinn sitzen schon auf der richtigen Höhe. Lid, Wimpern und Augapfel wachsen um denselben Punkt, sonst klafft das Lid.
+ * Er liegt an der Hornhaut: Um die Mitte des Augapfels gewachsen, stünde die Braue 5 mm vor.
+ */
+const AUGE = [.0306, 1.6524, -.076], AUGWEITE = 1.12;
+const stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const buckel = (a, b, c, d, v) => stufe(a, b, v) * stufe(d, c, v);
+function zuege([x, y, z], ball = false) {
+  const m = Math.sign(x) || 1, s = Math.abs(x), a = ball ? 1 : stufe(.036, .018, Math.hypot(s - AUGE[0], y - AUGE[1])) * stufe(0, -.03, z) * stufe(.002, .015, s), f = 1 + (AUGWEITE - 1) * a;
+  let X = AUGE[0] + (s - AUGE[0]) * f, Y = AUGE[1] + (y - AUGE[1]) * f; const Z = AUGE[2] + (z - AUGE[2]) * f; if (ball) return [m * X, Y, Z];
+  X *= 1 - .09 * buckel(1.588, 1.6, 1.618, 1.636, y) * stufe(.034, .018, s) * stufe(-.07, -.085, z);
+  X *= 1 + .1 * buckel(1.555, 1.57, 1.588, 1.598, y) * stufe(.044, .026, s) * stufe(-.05, -.07, z);
+  X += .0042 * buckel(1.55, 1.582, 1.602, 1.645, y) * stufe(.022, .046, s) * stufe(.035, .0, z);
+  const braue = buckel(1.652, 1.662, 1.674, 1.692, y) * stufe(0, -.03, z), innen = stufe(0, .006, s) * stufe(.03, .014, s) * braue; X += .003 * innen; Y -= .0006 * innen; // ohne zusammengezogene Stirn
+  Y -= .0022 * stufe(.036, .052, s) * braue; // Brauenende fällt ab
+  assert(X >= 0, 'Gesichtshälften überlappen'); return [m * X, Y, Z];
+}
+function forme(n, ball) {
+  if (n.lid) for (let i = 0; i < n.pos.length; i += 3) { const p = n.pos.slice(i, i + 3), a = zuege(p, ball), b = zuege(p.map((v, k) => v + n.lid[i + k]), ball); for (let k = 0; k < 3; k++) n.lid[i + k] = b[k] - a[k]; }
+  schneide(n, p => zuege(p, ball));
+}
 const teile = new Map(), protokoll = []; let kopfroh, grundroh, knotenroh, hell = 0;
 for (const k of studie.getRoot().listNodes()) for (const p of k.getMesh()?.listPrimitives() ?? []) {
   const mat = p.getMaterial(), name = k.getName(), roh = lies(p, k.getMesh(), mat.getBaseColorFactor());
   const vorher = roh.idx.length / 3;
+  if (/^(Kopf|Augapfel_|Brauen)/.test(name)) forme(roh, name.startsWith('Augapfel_'));
   if (name === 'Kopf') kopfroh = roh.pos; if (name === 'Haargrund') grundroh = roh.pos; if (name === 'Knoten') { hebeKnoten(roh.pos); knotenroh = roh.pos; }
   if (name === 'Haar_Long') hell = roh.far.reduce((a, b) => a + b, 0) / roh.far.length;
   if (ERSETZT.includes(name)) { protokoll.push([name, mat.getName(), vorher, 0]); continue; }
@@ -216,6 +239,8 @@ for (const k of studie.getRoot().listNodes()) for (const p of k.getMesh()?.listP
   else n = raeume(verringere(roh, ZIEL[name + '/' + mat.getName()] ?? ZIEL[name] ?? Infinity));
   // Die Eckfarbe der Studie halbiert das Jackenbild ein zweites Mal, im Spiellicht blieb davon Schwarz.
   if (name === 'BL_Jacke') n.far = n.far.map((v, i) => Math.min(1, v * [1.32, 1.36, 1.36][i % 3]));
+  // Dunkler als in der Studie, sonst steht der Schulterbesatz hellgrau im Licht. Rot : Grün : Blau wie am Kragen (1 : 1,04 : 0,58).
+  if (name === 'BL_Kapuze') n.far = n.far.map((_, i) => [.46, .435, .43][i % 3]);
   if (name.startsWith('BL_')) schneide(n);
   if (/_Legs$|_Feet$/.test(name)) beschmutze(n, name.endsWith('Feet'));
   protokoll.push([name, mat.getName(), vorher, n.idx.length / 3]);
@@ -223,7 +248,6 @@ for (const k of studie.getRoot().listNodes()) for (const p of k.getMesh()?.listP
 }
 
 // ---- Offener Kragen nach dem Zielbild: Die Studie trägt die Jacke bis an den Hals geschlossen.
-const stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const hol = name => { const t = [...teile].filter(([k]) => k.startsWith(name + '/')); assert.equal(t.length, 1, name); return t[0][1]; };
 /** Vorderste Fläche des Netzes an der Stelle (x, y) mit den Gewichten der nächsten Ecke, sonst `null`. Vorn ist −z. */
 function vorderseite(n, x, y) {
@@ -426,7 +450,7 @@ for (const [teil, sollzahl] of Object.entries(HUELLE)) for (const [k, t] of teil
 }
 console.log('Schattenhülle', huelle.idx.length / 3, 'Dreiecke'); assert(huelle.idx.length / 3 <= 4000);
 // ---- Haar: Eckfarbe relativ zur gewählten Haarfarbe (`legeWahlAn` setzt sie als Materialfarbe), leicht entsättigt gegen Kupfer im Licht.
-const TON = [.8, .97, 1], straehnen = gruppe('Haargrund', 'Knoten');
+const TON = [.78, 1, 1.1], straehnen = gruppe('Haargrund', 'Knoten');
 {
   const n = straehnen.n, { n: k, zahl } = baueHaar(kopfroh, grundroh, knotenroh), z = k.pos.length / 3; console.log('Haarkarten', zahl);
   for (let i = 0; i < n.pos.length / 3; i++) { // Kappe und Knoten tragen Strähnen entlang der Höhe, dunkler als die Karten darüber.
@@ -485,6 +509,21 @@ function entstraehne(n) {
       for (let k = 0; k < 3; k++) { let s = 0; for (let j = -4; j <= 4; j += 2) for (let i = -4; i <= 4; i += 2) s += F[3 * (oy(qy + j) * AB + qx + i) + k] / 25; F[ort(x, y) + k] = Math.max(0, Math.min(255, Math.round(neu[3 * o + k] + Math.max(-5, Math.min(5, F[3 * (oy(qy) * AB + qx) + k] - s))))); } }
   }
 }
+/** Kehle und Unterkiefer liegen auf einer eigenen Bildinsel mit aufgemaltem Schatten. Neben der helleren Wange stand die Naht am Hals wie eine Narbe. */
+async function glaetteKehle(n) {
+  const [x0, y0, w, h] = INSELN[1][1], F = felder.farbe, R = 14, ort = (x, y) => 3 * ((y + y0) * AB + x + x0), T = [0, 0, 0]; let polygone = '';
+  // Grundton: der Kiefer auf der Bildinsel des Gesichts. Die Wange ist röter, damit wurde der Hals rosa.
+  const kiefer = []; for (let i = 0; i < n.pos.length / 3; i++) { const [x, y, z] = n.pos.slice(3 * i, 3 * i + 3), u = Math.round(n.uv[2 * i] * AB), v = Math.round(n.uv[2 * i + 1] * AH); if (y > 1.55 && y < 1.578 && Math.abs(x) > .035 && z < 0 && u < 1016) kiefer.push(3 * (v * AB + u)); }
+  assert(kiefer.length > 20, 'Kieferton fehlt'); for (const o of kiefer) for (let k = 0; k < 3; k++) T[k] += F[o + k] / kiefer.length;
+  for (let t = 0; t < n.idx.length; t += 3) { const e = [0, 1, 2].map(k => [n.uv[2 * n.idx[t + k]] * AB - x0, n.uv[2 * n.idx[t + k] + 1] * AH - y0]); if (e.every(([x, y]) => x > -4 && x < w + 4 && y > -4 && y < h + 4)) polygone += `<polygon points="${e.map(v => v.join()).join(' ')}"/>`; }
+  assert(polygone, 'Insel der Kehle fehlt');
+  const maske = await sharp(Buffer.from(`<svg width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#000"/><g fill="#fff">${polygone}</g></svg>`)).removeAlpha().extractChannel(0).raw().toBuffer(), alt = new Float32Array(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let k = 0; k < 3; k++) alt[3 * (y * w + x) + k] = F[ort(x, y) + k];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const s = [0, 0, 0]; let m = 0; for (let j = -R; j <= R; j += 2) for (let i = -R; i <= R; i += 2) { const u = x + i, v = y + j; if (u < 0 || v < 0 || u >= w || v >= h || maske[v * w + u] < 128) continue; m++; for (let k = 0; k < 3; k++) s[k] += alt[3 * (v * w + u) + k]; }
+    const drin = maske[y * w + x] >= 128; for (let k = 0; k < 3; k++) { const grund = m ? s[k] / m : T[k]; F[ort(x, y) + k] = Math.max(0, Math.min(255, Math.round(T[k] + .4 * (grund - T[k]) + (drin ? Math.max(-7, Math.min(7, alt[3 * (y * w + x) + k] - grund)) : 0)))); }
+  }
+}
 /** Sommersprossen und leichte Röte auf Nase und Wangen, wie im Zielbild. Verteilt im Raum statt im Bild, deshalb ohne Naht und Verzerrung. */
 function sprenkle(n) {
   const zufall = (x, y, z, s) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + s * 19.19) * 43758.5453; return h - Math.floor(h); }, fertig = new Uint8Array(AB * AH);
@@ -517,7 +556,7 @@ function kopfteil(t, art, [x, y, w, h], [u0, v0, u1, v1], farbe = true) {
   }
   const stark = kopf.mat.getNormalScale(); if (stark !== 1) for (let i = 0; i < felder.normale.length; i++) if (i % 3 < 2) felder.normale[i] = Math.max(0, Math.min(255, Math.round(128 + (felder.normale[i] - 128) * stark)));
   kopfinseln(kopf.n); kopfteil(kopf, 1, [0, 0, AB, AH], [0, 0, 1, 1], false); kopfteil(hand, 1, HF, HU, false);
-  entstraehne(kopf.n); sprenkle(kopf.n);
+  entstraehne(kopf.n); await glaetteKehle(kopf.n); sprenkle(kopf.n);
   const augeL = teil('Augapfel_L'), augeR = teil('Augapfel_R');
   setze('farbe', await rohbild(augeL.mat.getBaseColorTexture(), 440, 440), 1064, 840, 440, 440);
   const fuelle = (x, y, w, h, rau) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) felder.rau.set([255, Math.round(rau * 255), 0], (j * AB + i) * 3); };

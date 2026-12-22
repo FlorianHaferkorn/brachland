@@ -95,7 +95,7 @@ export function baueHaar(kopf, grund, knoten, { saat = 7 } = {}) {
       const q = plus(aussen.map(v => v * Math.cos(w)), seitl, Math.sin(w)); bahn.push(plus(p, q, a));
     }
     // Zwei gekreuzte Karten je Locke mit fester Querrichtung. Drehten sie sich mit der Schraube, sähen sie wie geflochten aus.
-    for (const dreh of [0, 1]) karte(bahn, 5 + (i + dreh) % 2, s => (.0034 + .0024 * (i % 3) / 2) * (1 - .4 * s), .92 + um(.12), { quer: (j, t) => { const q = eins(sub(seitl, t.map(v => v * dot(seitl, t)))); return dreh ? eins(kreuz(t, q)) : q; }, kopfform: .7 });
+    for (const dreh of [0, 1]) karte(bahn, dreh ? 5 + i % 2 : 3 + i % 2, s => (.0034 + .0024 * (i % 3) / 2) * (1 - .4 * s), .92 + um(.12), { quer: (j, t) => { const q = eins(sub(seitl, t.map(v => v * dot(seitl, t)))); return dreh ? eins(kreuz(t, q)) : q; }, kopfform: .7 });
   }
   zaehle('Locken');
   // Flaum: einzelne Haare über dem Umriss und am Ansatz.

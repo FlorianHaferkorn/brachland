@@ -488,7 +488,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
           // D760: Haarkarten der feinen Fassung. Die Deckung glättet ihre Kanten mit dem vorhandenen MSAA.
           mat.alphaToCoverage = mat.alphaTest > 0;
           // Das Strähnenbild trägt nur Helligkeit und mittelt linear rund 0,4. Ohne Ausgleich läge das Haar weit unter der gewählten Farbe.
-          if (mat.alphaTest) mat.color.multiplyScalar(2.5);
+          if (mat.alphaTest) mat.color.multiplyScalar(3.2);
           figurShader(mat, null, null, false, true);
           continue;
         }
