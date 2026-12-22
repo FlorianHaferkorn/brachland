@@ -1,4 +1,5 @@
 import { deepStrictEqual, ok, strictEqual } from 'node:assert/strict';
+import { ausStand, mitVorrat, sturz, VOLL } from '../src/kampf/lebensvorrat.js';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -239,7 +240,7 @@ function probe(anfang = vorDemWehr, streng = true) {
       adresseFuer, lehrankunft, stationVon, unberuehrtAnteilVon, sollSichern,
       ...dom, setInterval, clearInterval, location, URLSearchParams, sessionStorage, aktiverPlatz: () => 1,
       REGENTEN: new Map([[flussvater.id, flussvater], [brutmutter.id, brutmutter]]),
-      ORTSPARAMETER: new URLSearchParams(), MESSADRESSE: false,
+      ORTSPARAMETER: new URLSearchParams(), MESSADRESSE: false, KAMPFPLATZ: false, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
       seitennavigation, spielplatz: { hatLesbareWahl: () => true, schreibe: async <T>(fn: (platz: 1) => Promise<T>) => await fn(1) },
       ablage, hole: async () => ({ transaction: transaktion }), LADEN: 'spielstand', console,
       einstieg: anfang, zeige: (sicht: Sicht) => { sichtbar = sicht; }, setHinweis: () => {},

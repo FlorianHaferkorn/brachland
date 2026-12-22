@@ -6579,6 +6579,8 @@ export interface RegionsSzeneProps {
   /** Stand für die Kampfanzeige im DOM, wie `ausdauer` als Ref. */
   kampfStand?: React.RefObject<KampfStand | null>;
   weltleben?: React.RefObject<{ wert: number; maximum: number } | null>;
+  /** D780: Lebensvorrat der Spielfigur (`kampf/lebensvorrat.ts`). Fehlt er, beginnt jeder Kampf voll. */
+  lebensvorrat?: React.RefObject<number>;
 }
 
 export function RegionsSzene({
@@ -6586,7 +6588,7 @@ export function RegionsSzene({
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, befallen, verbraucht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
-  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lagerstellen,
+  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
 }: RegionsSzeneProps) {
   useLayoutEffect(() => {
     if (angehalten && sprintAktiv) sprintAktiv.current = false;
@@ -6969,14 +6971,14 @@ export function RegionsSzene({
         <Suspense fallback={null}>
           <Kampfplatz ziel={ref} gier={gier} feld={feld} kollision={kollision}
                       ausdauer={kraft} gesperrt={kampfSperre} stand={kampfStand} figur={kampfFigur}
-                      waffenwahl={waffenwahl} rollenzustand={rollenzustand}
+                      waffenwahl={waffenwahl} rollenzustand={rollenzustand} lebensvorrat={lebensvorrat}
                       zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
                       abschluss={kampfAbschluss}
                       onRueckzug={kampfRueckzug} rueckzugSichtweite={kampfRueckzug ? KREATUR_SICHT : undefined}
                       key={kampfAbschluss?.kennung ?? (kampfEnde ? `welt-${kampfAufstellung?.join(',')}` : 'platz')} />
         </Suspense>
       ) : (
-        <FreieSpieleraktionen weltleben={weltleben} ziel={ref} gier={gier} feld={feld} kollision={kollision}
+        <FreieSpieleraktionen lebensvorrat={lebensvorrat} weltleben={weltleben} ziel={ref} gier={gier} feld={feld} kollision={kollision}
           ausdauer={kraft} gesperrt={kampfSperre} figur={kampfFigur} waffenwahl={waffenwahl} rollenzustand={rollenzustand}
           waffenStufen={waffenStufen} richtung={kampfRichtung}
           freieEingabe={() => !angehalten && !reitetRef.current && freieKampfBewegung.current.boden

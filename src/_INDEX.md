@@ -354,6 +354,7 @@ owns: *.ts, *.tsx
 | `spieler/blickneigung.ts` | D712 · Einmalige vertikale Eingabe, Zentrierung und Rückstellung beim Laufen. |
 | `kampf/rollenvorrang.ts` | D712 · Rollendruck nur einmal für Landung oder Ausweichen auswerten. |
 | `kampf/freieaktionen.ts` | D712 · Unterbrechung, Waffenwahl und Ende einer Begegnung. |
+| `kampf/lebensvorrat.ts` | D780 · Ein Lebensvorrat für Kampf, freie Welt, Sturz und Spielstand. |
 | `ui/Spielmenue.css` | Gemeinsamer Hintergrund für Feldbuch, Orts-, Reise-, Regenten- und Aufwachdialoge. |
 | `ui/Spielerwerte.css` | D712 · Gemeinsame Anzeige für Leben, Ausdauer, Sprint und Beutel. |
 | `ui/Spielerwerte.tsx` | D712 · Leben und Ausdauer in der Welt und im Echtzeitkampf. |

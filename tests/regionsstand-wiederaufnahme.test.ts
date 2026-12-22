@@ -1,4 +1,5 @@
 import { deepStrictEqual, ok, strictEqual } from 'node:assert/strict';
+import { ausStand, mitVorrat, sturz, VOLL } from '../src/kampf/lebensvorrat.js';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -128,7 +129,7 @@ function profil() {
         schreibungen++;
         return true;
       },
-      AKTIVE_REGION: region.id, REGION: region, MESSADRESSE: false, ORTSPARAMETER: new URLSearchParams(location.search),
+      AKTIVE_REGION: region.id, REGION: region, MESSADRESSE: false, KAMPFPLATZ: false, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, ORTSPARAMETER: new URLSearchParams(location.search),
       REGENT_ID: region.regent, ORTE: new Map([[torfstadel.id, torfstadel]]),
       REVIERWELT: reviere, REVIERREGELN: regeln,
       adresseFuer, ankunft, regionsMasse: masseAus, fahlmoosAnkunftshinweis: () => undefined,

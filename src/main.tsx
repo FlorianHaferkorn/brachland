@@ -55,6 +55,7 @@ import { besteReittier, REITPROBE, type Reitkandidat } from './spiel/reiten.js';
 import { gleiterFrei as gleiterOffen, GLEIT_VERHAELTNIS } from './spieler/gleiten.js';
 import { BEWEGUNG } from './spieler/tempo.js';
 import { koerperFolge } from './spieler/bewegung.js';
+import { ausStand, mitVorrat, sturz, VOLL } from './kampf/lebensvorrat.js';
 import { reitsitz } from './world/kreaturgestalt.js';
 import { erfahrungAusSieg, gutschrift, mutationBei } from './spiel/fortschritt.js';
 import { beute } from './spiel/gegenstaende.js';
@@ -495,6 +496,8 @@ function App() {
   /** Stand des Echtzeitkampfs für die Anzeige. Nur mit `?kampf=1` belegt. */
   const kampfStand = useRef<KampfStand | null>(null);
   const weltleben = useRef<{ wert: number; maximum: number } | null>(null);
+  /** D780: Lebensvorrat der Spielfigur als Anteil, über Begegnungen und Neuladen hinweg. */
+  const lebensvorrat = useRef(VOLL);
   /** Erfahrung je Teamplatz. Parallel zum Team, weil `Kaempfer` sie nicht kennt. */
   const erfahrungRef = useRef<number[]>([]);
 
@@ -737,6 +740,7 @@ function App() {
         : ergaenzeOentalProben(geladen ?? LEERER_STAND);
       setLehrblick(anfang && s.position[0] === anfang[0] && s.position[1] === anfang[1] ? beginn?.blick : undefined);
       tauchluft.current = neueTauchluft(s.tauchluft);
+      lebensvorrat.current = ausStand(s.leben);
       setStand(s);
       // D175: Figur aus dem Stand; bei Messadressen die Vorgabe, damit kein Editor den Lauf anhält.
       if (s.held) setzeHeldWahl(s.held);
@@ -1003,6 +1007,7 @@ function App() {
     // Eine zweite Niederlagemeldung vor dem nächsten Spieler-Frame nutzt denselben Sprung.
     if (wartenderSprung && punkt.every((wert, i) => wert === wartenderSprung[i])) return true;
     spielerSprung.current = punkt;
+    lebensvorrat.current = VOLL;
     if (!MESSADRESSE) sichereRef.current?.({}, teamRef.current);
     setHinweis(`${zusatz}Du wachst in ${z.name} auf. Irgendwer hat dich hergebracht.`);
     return true;
@@ -1115,11 +1120,14 @@ function App() {
     const grund = art === 'sturz' ? 'Der Sturz war zu tief.' : 'Das Wasser hat dich ausgekühlt.';
     const kampf = weltKampfRef.current;
     if (szenenkampf && (szenenkampf.abschluss.durchUmweltBeendet() || (kampf && kampf !== szenenkampf))) return;
-    const folge = koerperFolge(leben, kampf ? 'welt' : KAMPFPLATZ ? 'platz' : null);
+    // D780: Der Sturz zieht vom Vorrat ab; `leben` ist bei ihm, was ein voller Körper davon übrig hätte.
+    if (art === 'sturz' && !KAMPFPLATZ) lebensvorrat.current = sturz(lebensvorrat.current, 1 - leben);
+    const rest = art === 'sturz' && !KAMPFPLATZ ? lebensvorrat.current : leben;
+    const folge = koerperFolge(rest, kampf ? 'welt' : KAMPFPLATZ ? 'platz' : null);
     if (folge === 'niederlage' && kampf) kampfVorbei(kampf, { art: 'umwelt' }, `${grund} `);
     else if (folge === 'aufwachen') { if (!wacheAuf(`${grund} `)) setHinweis(grund); }
-    else if (leben <= 0) setHinweis(grund);
-    else if (art === 'sturz') setHinweis(leben < 0.5 ? 'Hart aufgekommen. Das hat geschadet.' : 'Hart aufgekommen.');
+    else if (rest <= 0) setHinweis(grund);
+    else if (art === 'sturz') setHinweis(rest < 0.5 ? 'Hart aufgekommen. Das hat geschadet.' : 'Hart aufgekommen.');
     else setHinweis('Die Kälte zieht in die Glieder. Raus aus dem tiefen Wasser.');
   }, [wacheAuf, kampfVorbei]);
   /** D417: die Marke für den Kampf in der Welt; abgeleitet, nicht gespeichert (`spiel/marke.ts`). */
@@ -1185,7 +1193,7 @@ function App() {
   const standMit = useCallback((alt: Spielstand, aenderung: Partial<Spielstand>, teamJetzt: Kaempfer[]): Spielstand => {
       const p = spielerRef.current?.position;
       const sprung = spielerSprung.current;
-      return {
+      return mitVorrat({
         ...alt,
         ...aenderung,
         position: sprung ? [sprung[0], sprung[1]] : p ? [p.x, p.z] : alt.position,
@@ -1202,7 +1210,7 @@ function App() {
             zustand: k.zustand,
           };
         }),
-      };
+      } satisfies Spielstand, KAMPFPLATZ ? alt.leben : lebensvorrat.current);
   }, []);
   /** Ein Fundstück lesen: einmalig, sofort gespeichert, sichtbar bis zum Wegtippen. */
   const findeFragment = useCallback((id: string) => {
@@ -1460,7 +1468,7 @@ function App() {
     // D417: Die Marke füllt sich an der Zuflucht. Team, Marke und Aufwachort
     // gehen bis zur Bestätigung ausschließlich in die Paar-Schreibung.
     const marke = { ladung: ladungNachRast({ ladung: markenLadung(stand), fassung: markenFassung(stand), zuflucht: true, ruhig: false }, REVIERREGELN) };
-    const erholung = { marke, letzteZuflucht: ort.id, team: standMit(stand, {}, voll).team };
+    const erholung = { marke, letzteZuflucht: ort.id, team: standMit(stand, {}, voll).team, leben: VOLL };
     void speichereStand(vorher, {
       rast: true,
       erholung,
@@ -1477,6 +1485,7 @@ function App() {
           ...(geschrieben.tauchluft ? { tauchluft: tauchluft.current } : {}),
           ...(geschrieben.talwandel === true ? { talwandel: true as const } : {}),
         };
+        lebensvorrat.current = VOLL;
         if (standRef.current) {
           const jetzt = standMit(standRef.current, {}, teamRef.current);
           const erholt = uebernimmRastErholung(jetzt, vorher, geschrieben);
@@ -1830,7 +1839,7 @@ function App() {
         kampfplatz={KAMPFPLATZ || !!weltKampf}
         kampfAufstellung={weltKampf?.aufstellung ?? KAMPF_AUFSTELLUNG}
         wildtierOrt={weltKampf?.wildtierOrt}
-        kampfStand={kampfStand} weltleben={weltleben}
+        kampfStand={kampfStand} weltleben={weltleben} lebensvorrat={KAMPFPLATZ ? undefined : lebensvorrat}
         kampfAbschluss={weltKampf?.abschluss}
         kampfEnde={weltKampf ? (sieg, bericht) => kampfVorbei(weltKampf, { art: 'regulaer', sieg, bericht }) : undefined}
         kampfRueckzug={weltKampf?.wild && weltKampf.aufstellung.length === 1
