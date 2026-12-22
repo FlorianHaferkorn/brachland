@@ -24,6 +24,11 @@
     {
       "region": "oental",
       "seite": "sued"
+    },
+    {
+      "region": "aschefeld",
+      "seite": "ost",
+      "schalter": "aschefeld"
     }
   ]
 }

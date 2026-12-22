@@ -1,0 +1,13 @@
+{
+  "id": "deponiegas",
+  "name": "Deponiegas",
+  "element": "faeulnis",
+  "band": "normal",
+  "effekte": [
+    {
+      "art": "befall",
+      "chance": 0.25
+    }
+  ],
+  "beschreibung": "Steigt aus der Halde und bleibt am Boden stehen. Riecht süßlich."
+}

@@ -1,5 +1,5 @@
 /**
- * Durchspieler (D881): spielt Aufträge, Regenten und Enden beider Regionen mit den Regeln des Spiels durch.
+ * Durchspieler (D881): spielt Aufträge, Regenten und Enden aller Regionen mit den Regeln des Spiels durch.
  *
  * Frage: Kann sich jemand mit erlaubten Zügen den Weg verbauen? Jeder Lauf zieht zufällige Züge mit einem eigenen
  * Wesen (jagt, reinigt, heilt zuerst …). Danach versucht `raeumeAuf` alles nachzuholen, was noch offen ist. Was dann
@@ -18,7 +18,7 @@ import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { auftragstiereAus, giltAuftrag, wirdGereinigt, type Auftragstiere } from '../src/spiel/aufnahmebruecke.js';
 import { lage, type Taten } from '../src/spiel/auftraege.js';
 import { auftragstatenAus } from '../src/spiel/auftragstaten.js';
-import { endenlage } from '../src/spiel/enden.js';
+import { endenImAschefeld, endenlage } from '../src/spiel/enden.js';
 import { regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
 import { exportiere, importiere } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
@@ -35,13 +35,14 @@ const FRAGMENTE = alle('fragmente', Fragment), KREATUREN = new Map(alle('creatur
 const REGENTEN = new Map(alle('regenten', Regent).map(r => [r.region, r]));
 /** Wie in `main.tsx`. */
 const TEAM_MAX = Number(readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8').match(/TEAM_MAX = (\d+)/)![1]);
-const ENDEN = Enden.parse(lies('content/enden.json'));
+/** Mit dem Aschefeld (ADR-0023); ohne den Schalter gelten die Enden aus `ENDEN_VORGABE`. */
+const ENDEN_VORGABE = Enden.parse(lies('content/enden.json')), ENDEN = endenImAschefeld(ENDEN_VORGABE);
 export const REGIONEN = [...REGENTEN.keys()].sort().reverse();
 
 export interface Tier { id: string; kreatur: string }
 export type Bestand = Readonly<Record<string, readonly Tier[]>>;
 
-/** Die Tiere beider Karten, wie die Szene sie setzt. */
+/** Die Tiere aller Karten, wie die Szene sie setzt. */
 export async function ladeBestand(): Promise<Bestand> {
   if (!('location' in globalThis)) Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/') });
   const [{ entpackeWelt }, { baueHoehenfeld, hoeheAufFlaeche }, { verteileKreaturen }, { regionaleVorkommen }] = await Promise.all([
@@ -91,6 +92,8 @@ export interface Lauf {
   wartet: Record<string, number>;
   /** Enden, die in diesem Lauf irgendwann offenstanden. */
   enden: Set<string>;
+  /** Dasselbe ohne Schalter, mit der Entscheidung am Steigrohr. */
+  endenVorgabe: Set<string>;
   /** Unterschiede nach Speichern und Laden. */
   speicherfehler: string[];
 }
@@ -109,7 +112,7 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
   tatenAus: (region: string, stand: Spielstand) => Taten = auftragstatenAus): Lauf {
   const wuerfel = zufall(saat);
   const waehle = <T>(liste: readonly T[]): T => liste[Math.floor(wuerfel() * liste.length)];
-  const lauf: Lauf = { stand: { ...structuredClone(LEERER_STAND), region: 'oental' }, offen: [], wartet: {}, enden: new Set(), speicherfehler: [] };
+  const lauf: Lauf = { stand: { ...structuredClone(LEERER_STAND), region: 'oental' }, offen: [], wartet: {}, enden: new Set(), endenVorgabe: new Set(), speicherfehler: [] };
   const weg = new Set<string>();
   let fang = 0, uhr = 1;
   const aendere = (neu: Partial<Spielstand>) => { lauf.stand = { ...lauf.stand, ...neu }; };
@@ -161,7 +164,10 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
   };
   const lese = (region: string, anteil = 1) => aendere({ fragmente: [...new Set([...lauf.stand.fragmente,
     ...FRAGMENTE.filter(f => f.region === region && wuerfel() < anteil).map(f => f.id)])] });
-  const pruefeEnden = () => { for (const e of endenlage(ENDEN, lauf.stand)) if (e.offen) lauf.enden.add(e.ende.id); };
+  const pruefeEnden = () => {
+    for (const e of endenlage(ENDEN, lauf.stand)) if (e.offen) lauf.enden.add(e.ende.id);
+    for (const e of endenlage(ENDEN_VORGABE, lauf.stand)) if (e.offen) lauf.endenVorgabe.add(e.ende.id);
+  };
   const speichere = () => {
     const r = importiere(exportiere(lauf.stand).text, ergaenzeStand);
     if (!r.ok) { lauf.speicherfehler.push(r.grund); return; }

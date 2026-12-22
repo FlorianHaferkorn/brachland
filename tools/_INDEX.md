@@ -17,6 +17,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | Deine Aufgabe ist … | Lies |
 |---|---|
 | Wiederkehrende Maschen in den Spieltexten zählen (D811, nur Hinweis) | `maschen.py` (`--alle` zeigt jeden Satz, Teilpfad grenzt ein) |
+| Spieltexte gegen echte Dialogzeilen prüfen und Beispiele suchen (D890, nur Hinweis) | `sprechprobe.py` (einmal `--bauen`, 476 MB Download; `--wie "…"` zeigt Beispiele) |
 | Biberstein aus dem CC0-Ortsfoto backen oder Waldstoffe im Spiel vergleichen | `nagelfluh.py`, `mess/waldstoffe-blicke.json` |
 | Bodenbahn der fünf Spürfuchs-Clips aus dem Blender-Skript und der Kontaktmessung ableiten | `tiere/bewegungsbahn.py` mit Quelldatei, Kontaktdatei und Ausgabe `content/spuerfuchs-bau06.json`. |
 | Eigene Spürfuchs-Proben und Marionette aus R2.3 bauen | `tiere/spuerfuchs_pilot.py` → `tiere/fadenwitwe.py` → `tiere/marionette.py` → `tiere/schwere_marionette.py` → `tiere/zerfall.py` → `tiere/endwirt.py`. `tiere/fadenwitwe_pruefen.mjs` prüft die exportierten Fuchsbewegungen mit dem AnimationMixer. `tiere/grundspuren_pruefen.mjs` und `tiere/zerfallanschluss_pruefen.mjs` prüfen die Clips und Pfotenbindung. `tiere/hautpaket.mjs` bündelt Materialnetze. |

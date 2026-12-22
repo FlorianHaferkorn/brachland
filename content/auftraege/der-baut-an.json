@@ -1,0 +1,16 @@
+{
+  "id": "der-baut-an",
+  "region": "aschefeld",
+  "geber": "kieswerk-kranfuehrerin",
+  "titel": "Der baut an",
+  "text": "Achtzehn Tonnen jede Nacht. Damit könnten wir den Damm bis zur Brücke hochziehen, und was macht der? Mauern, für sich. Drehen Sie ihm das ab, drüben im Werk. Wie Sie das machen, ist Ihre Sache, ich hab nur einen Kran.",
+  "ziel": {
+    "art": "regent",
+    "regent": "werksleib"
+  },
+  "belohnung": {
+    "gaskartusche": 1,
+    "quellwasser": 1
+  },
+  "vorher": "kies-ohne-rechnung"
+}

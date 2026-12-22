@@ -1587,7 +1587,8 @@ function App() {
 
   const nimmAuftrag = useCallback((id: string) => {
     const aktuell = standRef.current;
-    if (!aktuell) return;
+    // Ein zweiter Klick vor dem Neuzeichnen darf nichts zurücksetzen (D887).
+    if (!aktuell || aktuell.auftraege[id]) return;
     sichere({ auftraege: { ...aktuell.auftraege, [id]: 'angenommen' } });
     setHinweis(null);
     setQuittung({ text: `Auftrag angenommen: ${AUFTRAEGE.find(a => a.id === id)?.titel ?? id}` });
@@ -1596,7 +1597,8 @@ function App() {
   /** Belohnung abholen. Erst hier ist ein Auftrag zu Ende — nicht beim letzten Schlag. */
   const holeAuftrag = useCallback((id: string) => {
     const aktuell = standRef.current;
-    if (!aktuell) return;
+    // Ein zweiter Klick vor dem Neuzeichnen darf nicht noch einmal auszahlen (D887).
+    if (!aktuell || aktuell.auftraege[id] !== 'angenommen') return;
     const a = AUFTRAEGE.find(x => x.id === id);
     if (!a) return;
     const beutelNeu = { ...aktuell.beutel };
