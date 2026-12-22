@@ -12,7 +12,11 @@ const tastweite = 1.4;
 export const distanz = (a: Punkt, b: Punkt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lies = (pfad: string): unknown => JSON.parse(readFileSync(pfad, 'utf8'));
 
-export async function ladeOentalAntritt() {
+let geteilteWelt: ReturnType<typeof baueOentalAntritt> | undefined;
+/** Einmal je Prozess gebaut (D880): Die Welt hängt nur von Dateien im Repo ab, `trittnetze` meldet sich selbst wieder ab. */
+export const ladeOentalAntritt = () => geteilteWelt ??= baueOentalAntritt();
+
+async function baueOentalAntritt() {
   // D538-Weltstandard aktivieren, bevor die szenenabhängigen Module geladen werden.
   Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1'), configurable: true });
   const { entpackeWelt, fahrbahnbreite } = await import('../../src/world/osm.js');
