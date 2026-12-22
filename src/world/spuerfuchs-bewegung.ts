@@ -18,6 +18,8 @@ const glatt = (t: number) => { const s = Math.max(0, Math.min(1, t)); return s*s
 
 /** Widerrist im Modell rund 31 cm, in der Spielwelt 35,7 cm gemäß R2.3. */
 export const FUCHSMASS = 1.15;
+/** In sechs und zwölf Metern müssen Schulterwulst, Rippenstränge und Hüftfächer erkennbar bleiben (G-150). */
+export const FUCHS_FERN_AB = 16;
 
 export interface SpuerfuchsLauf { x: number; y: number; z: number; kurs: number; tempo: number; gang: number }
 type Vorlage = { scene: Object3D; animations: readonly AnimationClip[] };
@@ -83,12 +85,17 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
     return b;
   };
   const skelette = new Set<Skeleton>();
+  // D761: Nah- und Fernstufe liegen in derselben Datei an demselben Skelett.
+  const nahteile: Object3D[] = [], fernteile: Object3D[] = [];
+  let fern = false;
   modell.traverse(o => {
     const mesh = o as SkinnedMesh;
     if (!mesh.isSkinnedMesh) return;
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+    (mesh.name.endsWith('_fern') ? fernteile : nahteile).push(mesh);
     skelette.add(mesh.skeleton);
   });
+  for (const m of fernteile) m.visible = false;
   const becken = knochen('Becken');
   const kiefer = knochen('Kiefer'), hals = knochen('Hals');
   const quer = new Vector3(), vorher = new Quaternion(), lokal = new Quaternion();
@@ -145,6 +152,14 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
 
   return {
     objekt, modell,
+    /** Abstand zur Kamera in Metern; zwei Meter Spiel gegen Flackern an der Grenze. */
+    setzeAbstand(d: number) {
+      const f = fernteile.length > 0 && d > (fern ? FUCHS_FERN_AB - 2 : FUCHS_FERN_AB);
+      if (f === fern) return;
+      fern = f;
+      for (const m of nahteile) m.visible = !f;
+      for (const m of fernteile) m.visible = f;
+    },
     zeichne(l: Readonly<SpuerfuchsLauf>, dt: number, imKampf = false, schnappen = 0) {
       const weg = Math.hypot(l.x - zuvorX, l.z - zuvorZ);
       if (!Number.isFinite(weg) || weg > .18) {

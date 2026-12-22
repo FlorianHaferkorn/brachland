@@ -28,6 +28,27 @@
   "quelle": "dasselbe Modell, gebunden an Skelett und Clips der Quelle (Animated Animal Pack, „Wolf“: Idle, Walk, Gallop, Attack, HitReact, Death) mit tools/kampftierbau.py"
  },
  {
+  "datei": "k7-wolf-gelenk.glb",
+  "rolle": "K7-Wolf mit Gelenken für Welt und Kampf (D764)",
+  "autor": "BRACHLAND-Eigenbau auf dem Skelett von Quaternius",
+  "lizenz": "CC0",
+  "quelle": "Körper, Fell, Klemmrippen, Befall und Schritt aus tools/tiere/wolfbau.mjs; Skelett, Gewichte und die übrigen sechs Clips aus kampf/k7-wolf.glb"
+ },
+ {
+  "datei": "myzelmolch-gelenk.glb",
+  "rolle": "Myzelmolch mit Gelenken für Welt und Kampf (D763)",
+  "autor": "BRACHLAND-Eigenbau",
+  "lizenz": "CC0",
+  "quelle": "vollständig aus tools/tiere/molchbau.mjs berechnet, keine fremden Daten"
+ },
+ {
+  "datei": "flussvater-wehr.glb",
+  "rolle": "Flussvater am Wehr mit drei Lagen (D762)",
+  "autor": "BRACHLAND-Eigenbau",
+  "lizenz": "CC0",
+  "quelle": "aus assets/referenz/flussvater.glb mit tools/tiere/spielpaket.mjs wels für das Spiel gepackt"
+ },
+ {
   "datei": "kampf/grathorn.glb",
   "rolle": "Grathorn mit Rig für den Kampf (D172)",
   "autor": "Quaternius",
@@ -61,6 +82,13 @@
   "autor": "Quaternius",
   "lizenz": "CC0",
   "quelle": "Universal Base Characters (Standard: Kopf/Augen/Brauen der Superhero-Körper, Frisuren „Rigged to Head Bone\") + Modular Character Outfits – Fantasy (Standard: Ranger, Peasant), zusammengesetzt mit tools/heldbau.py, gepackt mit tools/heldpack.ts"
+ },
+ {
+  "datei": "held/w-waldlaeufer-fein.glb",
+  "rolle": "Brachgängerin, Spielfassung (D760)",
+  "autor": "BRACHLAND-Eigenbau auf Quaternius, MPFB 2.0.18 (MakeHuman, Data Collection AB, Joel Palmius, Jonas Hauquier), thunk3d.scanner und Alexander Antipov",
+  "lizenz": "CC BY 4.0 (Kopf), übrige Teile CC0",
+  "quelle": "Kopf stark verändert nach „Human“ von thunk3d.scanner (sketchfab.com/3d-models/human-ba56b4630f77467f9df8beec32772860) und „Female Head Textured“ von Alexander Antipov (sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6) auf dem CC0-Grundnetz von MPFB, Haut aus der eigenen G-150-Studie, Haar und Kragen eigene Arbeiten; aus assets/referenz/duo03/brachgaengerin.glb mit tools/heldfein.mjs verringert; übrige Frisuren und Skelett aus assets/referenz/brachgaengerin.glb"
  },
  {
   "datei": "held/held-clips.glb",

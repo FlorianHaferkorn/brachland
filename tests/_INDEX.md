@@ -46,6 +46,9 @@ owns: *.test.ts
 | Fortbewegungs-Clips in der Laufzeit: Tempo am Aufstandspunkt, drei Gangarten, Schrittabgleich, Sprung, Lande-Rolle, Wenden im Stand (D461) | `gangclips.test.ts` → `../src/figur/fortbewegung.ts`, `sprung.ts`, `wende.ts`, `landung.ts`, `laufzeit.ts`, `../content/figurlaufzeit.json`, `../public/figuren/held/held-clips.glb` |
 | Kampfton: Bänder, Dateien, Herkunft, Tonhöhe und Pegel nach Masse, Variation (D427) | `kampfton.test.ts` → `../src/ton/kampfton.ts`, `../content/kampfton.json` |
 | Schwierigkeit prüfen (ganze Kämpfe mit Reaktionszeit) | `kampfbot.test.ts` → `../tools/kampfbot.ts` |
+| Tiere mit Gelenken (D762–D764) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. |
+| Brachgängerin, Spielfassung (D760) | `heldfein.test.ts` | Netze, Skelett, Frisuren, Haarbänder ohne Platten, Schattenhülle und Lidschluss der verringerten Hauptfigur. |
+| Figuren im Qualitätstor (D715) | `figurentor.test.ts` | Gegenprobe: Ausnahmen für Grösse, UV und Bilder gelten nur für geführte Dateien; Nahstufe steht nicht im Precache. |
 | Reinigen im Spiel: Taste, Anzeige, Kampfende, Folgen, Marke im Stand, Migration v3 (D417) | `marionette.test.ts` | Endwirt im Œntal, Griff und Verbrauch, ältere Stände, Auftragswertung, Talheilung und Bewegung des ausgelieferten Modells. |
 | `markengriff.test.ts` → `../src/kampf/markengriff.ts`, `../src/kampf/kampfende.ts`, `../src/spiel/begegnungen.ts`, `../src/spiel/marke.ts` |
 | Aufgabe menschlicher Gegner (D426): wer aufgibt, verschont/getötet, Folgen für Zähler, Reviere, Beute | `aufgabe.test.ts` → `../src/kampf/echtzeit.ts` (`gibtAuf`, `AUFGABE`), `../src/kampf/kampfende.ts`, `../src/spiel/begegnungen.ts`, `../src/spiel/reviere.ts`, `../src/spiel/wanderfiguren.ts` |

@@ -1,0 +1,475 @@
+/**
+ * D760: spielbare Brachgängerin aus der Detailstudie `assets/referenz/duo03` (1.419.252 Dreiecke, `tools/kopfstudie.mjs`).
+ *
+ *   node tools/heldfein.mjs [ausgabe.glb]
+ *
+ * Reines Node, kein Blender: `meshoptimizer` verringert Flächen entlang der vorhandenen Ecken, Gewichte und UVs
+ * bleiben deshalb die der Studie. Haarröhrchen (Ringe zu fünf Ecken) werden flache Bänder tangential zum Kopf.
+ * Skelett, Ruhepose und die übrigen Frisuren kommen aus `assets/referenz/brachgaengerin.glb`; beide Quellen haben
+ * bitgleiche Bindematrizen, `held-clips.glb` spielt unverändert. Alles mit gleichem Material wird ein Netz.
+ */
+import assert from 'node:assert/strict';
+import { stat } from 'node:fs/promises';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions';
+import { prune, quantize, reorder } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import sharp from 'sharp';
+
+const AUSGABE = process.argv[2] ?? 'public/figuren/held/w-waldlaeufer-fein.glb';
+/** Zieldreiecke je Netz der Studie. Kopf und Stiefel tragen die Nahansicht, der Rest steht in Spielentfernung. */
+const ZIEL = {
+  Kopf: 11500, BL_Jacke: 5600, Kragen: 2600, Female_Ranger_Legs: 4600, Female_Ranger_Feet: 5000, Haargrund: 2000,
+  Augapfel_L: 500, Augapfel_R: 500, 'BL_Taschenklappe/Brachland · gewalktes Leder': 2600,
+  'BL_Taschenklappe/Brachland · Wollköper': 2600, 'BL_Taschenklappe/Brachland · mattes Messing': 900,
+  BL_Faltmass: 60, BL_Faltmassgelenk: 90,
+};
+/** Anteil der behaltenen Strähnen, höchstens so viele Stützstellen je Band (nur wo die Sehne mehr als `KRUMM` abweicht), Verbreiterung gegen die ausgedünnte Deckung. */
+const STRAEHNEN = {
+  Haar_Long: [.2, 11, 6, .0036, .0012], Schlaefen: [.45, 9, 4, .0026, .0009], Scheitel: [.55, 8, 4.5, .003, .001], 'Lose Locken': [.24, 13, 3.4, .0018, .0006], Schlaefenlocken: [.6, 13, 3.2, .0018, .0006],
+  Deckhaar: [.4, 9, 5.5, .0034, .001], Seitenhaare: [.3, 9, 5.5, .0034, .001], 'Brauen und Wimpern': [.8, 3, 1.3, .0004, .0001],
+};
+
+/** Meter. Unter einem Millimeter bleibt die Sehne in der Spielkamera unsichtbar, am Knoten zählt jede Biegung. */
+const KRUMM = .0016;
+/** Haarbild: so viele Kartenmuster nebeneinander, rechts daneben ein volles Feld für Haargrund und Knoten. */
+const KARTEN = 5;
+
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
+const basis = await io.read('assets/referenz/brachgaengerin.glb');
+const studie = await io.read('assets/referenz/duo03/brachgaengerin.glb');
+const wurzel = basis.getRoot(), haut = wurzel.listSkins()[0];
+const bindung = h => new Map(h.listJoints().map((g, i) => [g.getName(), h.getInverseBindMatrices().getElement(i, [])]));
+{ // Voraussetzung für die Übernahme der Gewichte.
+  const a = bindung(haut), b = bindung(studie.getRoot().listSkins()[0]);
+  assert.deepEqual([...a.keys()], [...b.keys()], 'Gelenkfolge');
+  for (const [n, m] of a) m.forEach((v, i) => assert(Math.abs(v - b.get(n)[i]) < 1e-5, 'Bindung ' + n));
+}
+
+/** @typedef {{pos:number[],nor:number[],uv:number[],far:number[],gel:number[],gew:number[],idx:number[]}} Netz */
+const leer = () => ({ pos: [], nor: [], uv: [], far: [], gel: [], gew: [], idx: [] });
+function lies(p, netz, faktor = [1, 1, 1]) {
+  const n = leer(), z = p.getAttribute('POSITION').getCount(), e = [];
+  const feld = (sem, liste, breite, ersatz) => {
+    const a = p.getAttribute(sem);
+    for (let i = 0; i < z; i++) { if (a) a.getElement(i, e); for (let k = 0; k < breite; k++) liste.push(a ? e[k] : ersatz[k]); }
+  };
+  feld('POSITION', n.pos, 3); feld('NORMAL', n.nor, 3); feld('TEXCOORD_0', n.uv, 2, [0, 0]);
+  feld('COLOR_0', n.far, 3, [1, 1, 1]); feld('JOINTS_0', n.gel, 4); feld('WEIGHTS_0', n.gew, 4);
+  for (let i = 0; i < n.far.length; i++) n.far[i] *= faktor[i % 3];
+  n.idx = [...p.getIndices().getArray()];
+  const lid = p.listTargets().find((_, i) => (netz.getExtras().targetNames ?? [])[i] === 'Lidschluss');
+  if (lid) for (const [k, sem] of [['lid', 'POSITION'], ['lidn', 'NORMAL']]) {
+    n[k] = []; for (let i = 0; i < z; i++) { lid.getAttribute(sem).getElement(i, e); n[k].push(e[0], e[1], e[2]); }
+  }
+  return n;
+}
+function dazu(ziel, n) {
+  const ab = ziel.pos.length / 3;
+  for (const k of ['pos', 'nor', 'uv', 'far', 'gel', 'gew', 'lid', 'lidn', 'art', 'lage']) if (n[k]) { ziel[k] ??= []; for (const v of n[k]) ziel[k].push(v); }
+  for (const i of n.idx) ziel.idx.push(i + ab);
+}
+function verringere(n, dreiecke) {
+  if (n.idx.length / 3 <= dreiecke) return n;
+  const z = n.pos.length / 3, b = 11, merk = new Float32Array(z * b);
+  // Der Lidschluss zählt als Merkmal mit (in cm), sonst reisst das geschlossene Lid an ausgedünnten Stellen auf.
+  for (let i = 0; i < z; i++) merk.set([...n.nor.slice(3 * i, 3 * i + 3), ...n.uv.slice(2 * i, 2 * i + 2), ...n.far.slice(3 * i, 3 * i + 3),
+    ...(n.lid ? n.lid.slice(3 * i, 3 * i + 3).map(v => v * 100) : [0, 0, 0])], b * i);
+  const [idx, fehler] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(n.idx), Float32Array.from(n.pos), 3,
+    merk, b, [.35, .35, .35, .6, .6, .25, .25, .25, .5, .5, .5], null, dreiecke * 3, .05, []);
+  return { ...n, idx: [...idx], fehler };
+}
+/** Unbenutzte Ecken fallen weg. */
+function raeume(n) {
+  const neu = new Map(), aus = leer();
+  if (n.lid) { aus.lid = []; aus.lidn = []; }
+  for (const i of n.idx) {
+    if (!neu.has(i)) {
+      neu.set(i, neu.size);
+      for (const [k, b] of [['pos', 3], ['nor', 3], ['uv', 2], ['far', 3], ['gel', 4], ['gew', 4], ...(n.lid ? [['lid', 3], ['lidn', 3]] : [])])
+        for (let j = 0; j < b; j++) aus[k].push(n[k][i * b + j]);
+    }
+    aus.idx.push(neu.get(i));
+  }
+  return aus;
+}
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const klemme = v => Math.min(1, Math.max(0, v));
+const eins = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+/** Röhrchen → Band. Ein Ring sind drei bis fünf aufeinanderfolgende Ecken; Inseln liegen am Stück im Netz. */
+function baender(n, [anteil, stuetzen, breite, weit, schmal], mitte) {
+  const z = n.pos.length / 3, eltern = Int32Array.from({ length: z }, (_, i) => i);
+  const w = i => { while (eltern[i] !== i) i = eltern[i] = eltern[eltern[i]]; return i; };
+  for (let i = 0; i < n.idx.length; i += 3) { eltern[w(n.idx[i])] = w(n.idx[i + 1]); eltern[w(n.idx[i + 1])] = w(n.idx[i + 2]); }
+  const inseln = new Map();
+  for (let i = 0; i < z; i++) { const r = w(i); (inseln.get(r) ?? inseln.set(r, []).get(r)).push(i); }
+  // Ringgrösse aus dem Netz, nicht aus der Teilbarkeit: 35 Dreierringe haben auch 105 = 21 × 5 Ecken. In einem Röhrchen
+  // liegen benachbarte Ringe genau eine Ringgrösse auseinander, der grösste Eckabstand je Dreieck ist höchstens 2s − 1.
+  const spanne = new Map(), zahl = new Map();
+  for (let i = 0; i < n.idx.length; i += 3) {
+    const d = [n.idx[i], n.idx[i + 1], n.idx[i + 2]], r = w(d[0]), sp = Math.max(...d) - Math.min(...d);
+    spanne.set(r, Math.max(spanne.get(r) ?? 0, sp)); zahl.set(r, (zahl.get(r) ?? 0) + 1);
+  }
+  const aus = leer(); let nr = 0, genommen = 0;
+  if (n.lid) { aus.lid = []; aus.lidn = []; }
+  for (const [wurzelEcke, ecken] of inseln) {
+    // Gleichmässig über die Wuchsfolge auslassen, damit keine Schneise entsteht.
+    nr++; if (Math.floor(nr * anteil) === Math.floor((nr - 1) * anteil)) continue;
+    // Zwei Ecken je Ring: Brauen und Wimpern der Studie sind schon flache Bänder.
+    const t = zahl.get(wurzelEcke), passt = t === ecken.length - 2 ? [2] : [3, 4, 5].filter(s => ecken.length % s === 0 && ecken.length / s >= 2 && [0, s - 2, 2 * (s - 2)].includes(t - 2 * s * (ecken.length / s - 1)));
+    const seiten = passt.find(s => spanne.get(wurzelEcke) <= 2 * s - 1 && spanne.get(wurzelEcke) >= s) ?? passt[0];
+    assert(seiten && ecken.at(-1) - ecken[0] === ecken.length - 1, 'Strähne ohne Ringfolge: ' + ecken.length);
+    const punkt = i => n.pos.slice(3 * i, 3 * i + 3), ringe = [];
+    for (let r = 0; r < ecken.length; r += seiten) {
+      const e = ecken.slice(r, r + seiten), m = [0, 0, 0], f = [0, 0, 0];
+      for (const i of e) for (let k = 0; k < 3; k++) { m[k] += n.pos[3 * i + k] / seiten; f[k] += n.far[3 * i + k] / seiten; }
+      const l = [0, 0, 0]; if (n.lid) for (const i of e) for (let k = 0; k < 3; k++) l[k] += n.lid[3 * i + k] / seiten;
+      ringe.push({ m, f, l, r: Math.max(...e.map(i => Math.hypot(...sub(punkt(i), m)))), i: e[0] });
+    }
+    // Stützstellen dort behalten, wo die Mittellinie am stärksten von der Sehne abweicht.
+    const wahl = [0, ringe.length - 1];
+    while (wahl.length < Math.min(stuetzen, ringe.length)) {
+      let best = -1, wo = -1;
+      for (let s = 0; s + 1 < wahl.length; s++) {
+        const a = ringe[wahl[s]].m, d = sub(ringe[wahl[s + 1]].m, a), l2 = dot(d, d) || 1e-12;
+        for (let i = wahl[s] + 1; i < wahl[s + 1]; i++) {
+          const v = sub(ringe[i].m, a), t = dot(v, d) / l2, ab = Math.hypot(...v.map((x, k) => x - t * d[k]));
+          if (ab > best) { best = ab; wo = i; }
+        }
+      }
+      if (wo < 0 || best < KRUMM && wahl.length > 2) break;
+      wahl.push(wo); wahl.sort((a, b) => a - b);
+    }
+    const ab = aus.pos.length / 3; genommen++;
+    const dick = Math.max(...ringe.map(r => r.r));
+    wahl.forEach((ri, s) => {
+      const r = ringe[ri], tang = eins(sub(ringe[Math.min(ri + 1, ringe.length - 1)].m, ringe[Math.max(ri - 1, 0)].m));
+      const aussen = eins(sub(r.m, mitte)), quer = eins(kreuz(tang, aussen)), normale = eins(kreuz(quer, tang));
+      // Begrenzt: Zu breite Karten stehen am Scheitel ab, zu schmale flimmern.
+      const spitze = s === wahl.length - 1, halb = Math.min(weit, Math.max(schmal, Math.max(r.r, spitze ? dick * .3 : dick * .75) * breite)) * (spitze ? .7 : 1);
+      for (const v of [-1, 1]) {
+        aus.pos.push(...r.m.map((x, k) => x + v * halb * quer[k]));
+        // Licht folgt überwiegend der Kopfform. Reine Bandnormalen zerlegen das Haar in schwarze und kupferne Streifen.
+        aus.nor.push(...eins(normale.map((x, k) => .45 * x + .55 * aussen[k] + v * .3 * quer[k])));
+        aus.uv.push((nr * 7 % KARTEN + .5 + v * .46) / (KARTEN + 1), .01 + .98 * s / (wahl.length - 1)); aus.far.push(...r.f);
+        if (n.lid) { aus.lid.push(...r.l); aus.lidn.push(0, 0, 0); }
+        aus.gel.push(...n.gel.slice(4 * r.i, 4 * r.i + 4)); aus.gew.push(...n.gew.slice(4 * r.i, 4 * r.i + 4));
+      }
+      if (s) { const a = ab + 2 * s; aus.idx.push(a - 2, a - 1, a, a, a - 1, a + 1); }
+    });
+  }
+  return Object.assign(aus, { genommen, gesamt: inseln.size });
+}
+
+// ---- Teile der Studie einsammeln
+/**
+ * Schnitt der Studie: tailliert auf 28 cm. Das Zielbild zeigt eine gerade, weite Arbeitsjacke mit lockeren Ärmeln. Alles, was
+ * auf der Jacke sitzt (Gurt, Taschen, Knöpfe, Futter, Hemd), läuft durch dieselbe Verformung und bleibt deshalb aufliegend.
+ * Mehr Weite trägt die Bewegung nicht: Bei +25 % an der Taille sinken im Lauf 7 % der Armecken in die Jacke, bei +13 % 5 %, ohne Schnitt 3 %.
+ */
+const WEITE = [[.84, 1.05, 1.05], [.95, 1.08, 1.08], [1.05, 1.1, 1.1], [1.16, 1.13, 1.12], [1.26, 1.08, 1.07], [1.36, 1, 1]];
+function jackenweite([x, y, z]) {
+  const s = Math.abs(x), arm = klemme((s - .25) / .08) * klemme((.64 - s) / .16), o = [x, y, z];
+  if (arm > 0) { o[1] = 1.42 + (y - 1.42) * (1 + .1 * arm) - .006 * arm; o[2] = .05 + (z - .05) * (1 + .1 * arm); }
+  if (s < .3 && y < 1.36) {
+    const i = Math.max(1, WEITE.findIndex(w => w[0] >= y)), [a, b] = [WEITE[i - 1], WEITE[i]], t = klemme((y - a[0]) / (b[0] - a[0])), w = t * t * (3 - 2 * t);
+    o[0] = x * (a[1] + (b[1] - a[1]) * w); o[2] = .025 + (z - .025) * (a[2] + (b[2] - a[2]) * w);
+  }
+  return o;
+}
+function schneide(n, weite = jackenweite) {
+  for (let i = 0; i < n.pos.length; i += 3) {
+    const p = n.pos.slice(i, i + 3), N = eins(n.nor.slice(i, i + 3)), hilf = Math.abs(N[1]) < .8 ? [0, 1, 0] : [1, 0, 0], kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const t = eins(kreuz(hilf, N)), b = kreuz(N, t), q = weite(p), e = 1e-4, d = r => weite(p.map((v, k) => v + r[k] * e)).map((v, k) => v - q[k]), neu = eins(kreuz(d(t), d(b)));
+    for (let k = 0; k < 3; k++) { n.pos[i + k] = q[k]; n.nor[i + k] = neu[k]; }
+  }
+}
+/** Weiches Rauschen im Raum, Werte 0 … 1, `m` = Fleckgrösse in Metern. */
+function krume(p, m, saat) {
+  const g = p.map(v => Math.floor(v / m)), f = p.map((v, k) => { const t = v / m - g[k]; return t * t * (3 - 2 * t); }); let s = 0;
+  for (let e = 0; e < 8; e++) { const o = [e & 1, e >> 1 & 1, e >> 2], h = Math.sin((g[0] + o[0]) * 127.1 + (g[1] + o[1]) * 311.7 + (g[2] + o[2]) * 74.7 + saat) * 43758.5453; s += (h - Math.floor(h)) * o.reduce((a, v, k) => a * (v ? f[k] : 1 - f[k]), 1); }
+  return s;
+}
+/** Getrockneter Lehm nach dem Zielbild: am Saum und an den Knien der Hose, am Stiefel von der Sohle her. Lineare Farbe. */
+function beschmutze(n, stiefel) {
+  const lehm = [.15, .1, .058];
+  for (let i = 0; i < n.pos.length; i += 3) {
+    const p = n.pos.slice(i, i + 3), y = p[1], fleck = .6 * krume(p, .045, 3) + .4 * krume(p, .017, 9);
+    const nah = stiefel ? .25 + .75 * klemme((.13 - y) / .11) : Math.max(klemme((.42 - y) / .26), .75 * klemme(1 - Math.abs(y - .52) / .13) * klemme((.05 - p[2]) / .06));
+    const a = klemme((fleck - .78 + .62 * nah) * 3.2) * (stiefel ? .7 : .75);
+    for (let k = 0; k < 3; k++) n.far[i + k] = n.far[i + k] * (stiefel ? .62 : 1) * (1 - a) + lehm[k] * a;
+  }
+}
+const teile = new Map(), protokoll = [];
+for (const k of studie.getRoot().listNodes()) for (const p of k.getMesh()?.listPrimitives() ?? []) {
+  const mat = p.getMaterial(), name = k.getName(), roh = lies(p, k.getMesh(), mat.getBaseColorFactor());
+  const vorher = roh.idx.length / 3;
+  let n;
+  if (STRAEHNEN[name]) n = baender(roh, STRAEHNEN[name], name === 'Brauen und Wimpern' ? [0, 1.65, 0] : [0, 1.66, .02]);
+  else n = raeume(verringere(roh, ZIEL[name + '/' + mat.getName()] ?? ZIEL[name] ?? Infinity));
+  // Die Eckfarbe der Studie halbiert das Jackenbild ein zweites Mal, im Spiellicht blieb davon Schwarz.
+  if (name === 'BL_Jacke') n.far = n.far.map((v, i) => Math.min(1, v * [1.32, 1.36, 1.36][i % 3]));
+  if (name.startsWith('BL_')) schneide(n);
+  if (/_Legs$|_Feet$/.test(name)) beschmutze(n, name.endsWith('Feet'));
+  protokoll.push([name, mat.getName(), vorher, n.idx.length / 3]);
+  teile.set(name + '/' + mat.getName(), { n, mat });
+}
+const gruppe = (...schluessel) => {
+  const aus = leer(); let mat;
+  for (const s of schluessel) {
+    const t = [...teile].filter(([k]) => k === s || k.startsWith(s + '/'));
+    assert(t.length, 'Teil fehlt: ' + s);
+    for (const [k, w] of t) { dazu(aus, w.n); mat ??= w.mat; teile.delete(k); }
+  }
+  return { n: aus, mat };
+};
+
+// ---- Farben der Strähnen gelten relativ zur gewählten Haarfarbe, mit weniger Rot gegen den Kupferton im Licht (`legeWahlAn` setzt sie als Materialfarbe).
+const haarmittel = [0, 0, 0]; let haarzahl = 0;
+for (const [k, t] of teile) if (k.startsWith('Haar_Long')) for (let i = 0; i < t.n.far.length; i++) { haarmittel[i % 3] += t.n.far[i]; haarzahl += 1 / 3; }
+const hell = haarmittel.reduce((a, b) => a + b) / haarzahl / 3;
+const relativ = n => { for (let i = 0; i < n.far.length; i += 3) { const l = (n.far[i] + n.far[i + 1] + n.far[i + 2]) / 3 / hell; [.62, .74, .8].forEach((ton, k) => { n.far[i + k] = Math.min(1, l * ton); }); } };
+
+// ---- Texturen
+basis.createExtension(EXTTextureWebP).setRequired(true);
+const bilder = new Map();
+async function bild(t, breite, guete, wandel) {
+  if (!t) return null;
+  if (!bilder.has(t)) {
+    let s = sharp(Buffer.from(t.getImage())).removeAlpha();
+    const { width } = await s.metadata();
+    if (wandel) s = await wandel(s);
+    if (width > breite) s = s.resize({ width: breite });
+    bilder.set(t, basis.createTexture(t.getName()).setMimeType('image/webp').setImage(new Uint8Array(await s.webp({ quality: guete, smartSubsample: true }).toBuffer())));
+  }
+  return bilder.get(t);
+}
+const linear = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+const srgb = v => Math.round(255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055));
+/**
+ * `held.ts` legt den gewählten Hautton über die Zeichnung. Das Hautbild der Studie trägt aber schon die richtige Farbe samt
+ * Sommersprossen und Rötungen. Deshalb wird die Formel des Shaders hier umgekehrt: Beim Vorgabeton 0,4 kommt genau das Bild
+ * der Studie heraus, andere Töne verschieben es. `ziel` = mittlere Farbe (linear), auf die das Bild vorher gebracht wird.
+ */
+const HAUTTON = ['#e8bda0', '#4e3224'].map(h => [1, 3, 5].map(i => linear(parseInt(h.slice(i, i + 2), 16)))).reduce((a, b) => a.map((v, k) => v * .6 + b[k] * .4));
+const WL = [.2126, .7152, .0722], ZK = [1.7, .85, .46], hell3 = c => dot(c, WL);
+function mittelfarbe(data) { const m = [0, 0, 0]; for (let i = 0; i < data.length; i++) m[i % 3] += linear(data[i]) / (data.length / 3); return m; }
+function hautbild(data, ziel) {
+  const f = ziel ? mittelfarbe(data).map((v, k) => ziel[k] / v) : [1, 1, 1], tl = hell3(HAUTTON);
+  for (let i = 0; i < data.length; i += 3) {
+    const c = f.map((v, k) => Math.min(1, linear(data[i + k]) * v)), l = hell3(c), q = c.map((v, k) => v / HAUTTON[k]);
+    const s = (.8 + .2 * dot(WL, ZK)) / (dot(WL.map((w, k) => w * ZK[k]), q) || 1), z = q.map((v, k) => ZK[k] * (v * s - .2) / .8), hl = .22 * l / tl;
+    for (let k = 0; k < 3; k++) data[i + k] = srgb(klemme(Math.max(0, z[k]) * hl));
+  }
+  return data;
+}
+/**
+ * Leder und Köper der Studie tragen eine schräge, holzartige Maserung. Eigene Kacheln statt dessen: Leder mit
+ * richtungsloser Narbung, Köper mit feinem Grat, beide mit weichen Wolken. Alle Perioden sind ganzzahlig, die Kachel schliesst.
+ */
+function stoffkachel(art, b) {
+  const hoehe = new Float32Array(b * b), farbe = Buffer.alloc(b * b * 3), normale = Buffer.alloc(b * b * 3), rau = Buffer.alloc(b * b * 3), leder = art === 'Fettleder';
+  for (let y = 0; y < b; y++) for (let x = 0; x < b; x++) {
+    const u = x / b, v = y / b;
+    // Narbung: Furchen, wo zwei versetzte Felder sich schneiden. Köper: Grat schräg über Kette und Schuss.
+    hoehe[y * b + x] = leder ? .55 * Math.min(1, Math.abs(wolken(u, v, 11, 16)) * 5) + .45 * Math.min(1, Math.abs(wolken(u, v, 23, 8)) * 6)
+      : .5 + .3 * Math.sin(2 * Math.PI * 64 * (u + v)) + .14 * wolken(u, v, 5, 10) + .08 * wolken(u, v, 6, 3);
+  }
+  for (let y = 0; y < b; y++) for (let x = 0; x < b; x++) {
+    const i = (y * b + x) * 3, h = (a, c) => hoehe[((y + c + b) % b) * b + (x + a + b) % b], k = leder ? .5 : .34, n = eins([(h(-1, 0) - h(1, 0)) * k, (h(0, 1) - h(0, -1)) * k, 1]), wolke = wolken(x / b, y / b, leder ? 3 : 7), t = hoehe[y * b + x] - .6;
+    for (let q = 0; q < 3; q++) { farbe[i + q] = Math.max(0, Math.min(255, 205 + (leder ? 30 : 18) * wolke + (leder ? 20 : 14) * t)); normale[i + q] = Math.round((n[q] + 1) * 127.5); }
+    rau.set([255, Math.round(255 * klemme((leder ? .66 : .9) + .1 * wolke - (leder ? .1 : .04) * t)), 0], i);
+  }
+  return { farbe, normale, rau };
+}
+/** Gitterrauschen mit Perioden 3, 6 und 12 je Kachel (mal `fein`), Werte um −1 … 1. */
+function wolken(u, v, saat, fein = 1) {
+  let s = 0; const zufall = (x, y, p) => { const h = Math.sin(((x % p) + p) % p * 127.1 + ((y % p) + p) % p * 311.7 + p * 74.7 + saat) * 43758.5453; return h - Math.floor(h); }, weich = t => t * t * (3 - 2 * t);
+  for (const [stufe, g] of [[3, .5], [6, .32], [12, .18]]) { const p = stufe * fein, x = u * p, y = v * p, i = Math.floor(x), j = Math.floor(y), a = weich(x - i), c = weich(y - j); s += g * ((zufall(i, j, p) * (1 - a) + zufall(i + 1, j, p) * a) * (1 - c) + (zufall(i, j + 1, p) * (1 - a) + zufall(i + 1, j + 1, p) * a) * c); }
+  return s * 2 - 1;
+}
+
+// ---- Alte sichtbare Netze der Grundlage entfernen, andere Frisuren behalten
+const held = wurzel.listNodes().find(k => k.getName() === 'Held');
+for (const k of wurzel.listNodes()) if (k.getMesh() && (!/^Haar_/.test(k.getName()) || k.getName() === 'Haar_Long')) { k.getMesh().dispose(); k.dispose(); }
+
+const puffer = wurzel.listBuffers()[0];
+async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wandel, beidseitig = mat.getDoubleSided(), rau, bilder: eigene, maske } = {}) {
+  const m = basis.createMaterial(matName).setDoubleSided(beidseitig).setMetallicFactor(mat.getMetallicFactor()).setRoughnessFactor(rau ?? mat.getRoughnessFactor());
+  if (eigene) m.setBaseColorTexture(eigene.farbe).setNormalTexture(eigene.normale).setMetallicRoughnessTexture(eigene.rau);
+  else m.setBaseColorTexture(await bild(mat.getBaseColorTexture(), breite, guete, wandel));
+  if (!eigene) m.setNormalTexture(await bild(mat.getNormalTexture(), breite, 86)).setNormalScale(mat.getNormalScale());
+  if (!eigene) m.setMetallicRoughnessTexture(await bild(mat.getMetallicRoughnessTexture(), breite, guete));
+  if (maske) m.setAlphaMode('MASK').setAlphaCutoff(maske);
+  const acc = (typ, feld) => basis.createAccessor().setBuffer(puffer).setType(typ).setArray(feld);
+  const p = basis.createPrimitive().setMaterial(m).setIndices(acc('SCALAR', n.pos.length / 3 < 65535 ? Uint16Array.from(n.idx) : Uint32Array.from(n.idx)));
+  p.setAttribute('POSITION', acc('VEC3', Float32Array.from(n.pos)));
+  p.setAttribute('NORMAL', acc('VEC3', Float32Array.from(n.nor)));
+  if (m.getBaseColorTexture() || m.getNormalTexture()) p.setAttribute('TEXCOORD_0', acc('VEC2', Float32Array.from(n.uv)));
+  if (n.art) { // Deckkraft der Eckfarbe: 1 Haut, 0,5 Bildfarbe, 0 Haarfarbe
+    const f = new Uint16Array(n.art.length * 4); n.art.forEach((a, i) => { for (let k = 0; k < 3; k++) f[4 * i + k] = Math.round(65535 * Math.min(1, n.far[3 * i + k])); f[4 * i + 3] = Math.round(65535 * a); });
+    p.setAttribute('COLOR_0', acc('VEC4', f).setNormalized(true));
+  } else if (n.far.some(v => v < .999)) p.setAttribute('COLOR_0', acc('VEC3', Uint16Array.from(n.far, v => Math.round(65535 * Math.min(1, v)))).setNormalized(true));
+  if (n.lage) p.setAttribute('_LAGE', acc('SCALAR', Float32Array.from(n.lage)));
+  p.setAttribute('JOINTS_0', acc('VEC4', Uint8Array.from(n.gel)));
+  p.setAttribute('WEIGHTS_0', acc('VEC4', Float32Array.from(n.gew)));
+  const netz = basis.createMesh(name).addPrimitive(p);
+  if (n.lid) {
+    p.addTarget(basis.createPrimitiveTarget('Lidschluss').setAttribute('POSITION', acc('VEC3', Float32Array.from(n.lid)))
+      .setAttribute('NORMAL', acc('VEC3', Float32Array.from(n.lidn))));
+    netz.setExtras({ targetNames: ['Lidschluss'] }).setWeights([0]);
+  }
+  held.addChild(basis.createNode(name).setMesh(netz).setSkin(haut));
+  return n.idx.length / 3;
+}
+
+/** Jackenbild heller, der blaugraue Besatz wird das Oliv des Zielbilds. */
+async function oliv(b) {
+  const { data, info } = await b.modulate({ brightness: 1.25, saturation: .85 }).raw().toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i += 3) { const [r, g, bl] = data.subarray(i, i + 3), a = klemme((g - r + 1) / 7); if (!a) continue; const l = .3 * r + .59 * g + .11 * bl; [.9, .98, .62].forEach((t, k) => { data[i + k] = Math.min(255, data[i + k] * (1 - a) + l * t * .88 * a); }); }
+  return sharp(data, { raw: info });
+}
+
+// ---- Schattenhülle aus den noch getrennten Teilen: grob je Körperteil, Gewichte der Studie (Vorgabe `renderer`: höchstens 4.000)
+const HUELLE = { Kopf: 260, Haargrund: 0, Knoten: 0, BL_Jacke: 760, BL_Kapuze: 260, Kragen: 200, Female_Ranger_Legs: 760, Female_Ranger_Feet: 700, 'Female_Ranger_Arms/MI_Ranger': 200, 'Female_Ranger_Arms/MI_Regular_Female': 300, 'BL_Taschenklappe/Brachland · gewalktes Leder': 180, 'BL_Taschenklappe/Brachland · Wollköper': 160 };
+const huelle = leer();
+/** Schnürung, Nähte und Knöpfe werfen keinen erkennbaren Schatten: Inseln unter 4 % der Fläche fallen vor dem Vereinfachen weg. */
+function grossteile(idx, pos) {
+  const v = Uint32Array.from({ length: pos.length / 3 }, (_, i) => i), wurz = i => { while (v[i] !== i) i = v[i] = v[v[i]]; return i; }, mass = new Map(); let ganz = 0;
+  for (let i = 0; i < idx.length; i += 3) { v[wurz(idx[i])] = wurz(idx[i + 1]); v[wurz(idx[i + 1])] = wurz(idx[i + 2]); }
+  const p = i => pos.subarray(3 * i, 3 * i + 3);
+  for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [p(idx[i]), p(idx[i + 1]), p(idx[i + 2])], u = [0, 1, 2].map(k => b[k] - a[k]), w = [0, 1, 2].map(k => c[k] - a[k]), f = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]), q = wurz(idx[i]); mass.set(q, (mass.get(q) ?? 0) + f); ganz += f; }
+  return idx.filter((_, i) => mass.get(wurz(idx[i - i % 3])) > .04 * ganz);
+}
+for (const [teil, sollzahl] of Object.entries(HUELLE)) for (const [k, t] of teile) {
+  if (k !== teil && !k.startsWith(teil + '/') ) continue;
+  if (!sollzahl) { // Kugel um Haarkappe und Knoten, vereinfacht fielen beide zusammen
+    const lo = [9, 9, 9], hi = [-9, -9, -9], ab = huelle.pos.length / 3; for (let i = 0; i < t.n.pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], t.n.pos[i]); hi[i % 3] = Math.max(hi[i % 3], t.n.pos[i]); }
+    for (let i = 0; i <= 5; i++) for (let j = 0; j <= 8; j++) { const w = i / 5 * Math.PI, v = j / 8 * 2 * Math.PI, d = [Math.sin(w) * Math.cos(v), Math.cos(w), Math.sin(w) * Math.sin(v)]; huelle.pos.push(...d.map((x, q) => (lo[q] + hi[q]) / 2 + x * (hi[q] - lo[q]) / 2)); huelle.nor.push(...d); huelle.uv.push(0, 0); huelle.far.push(1, 1, 1); huelle.gel.push(...t.n.gel.slice(0, 4)); huelle.gew.push(...t.n.gew.slice(0, 4)); if (i && j) { const q = ab + i * 9 + j; huelle.idx.push(q, q - 1, q - 9, q - 1, q - 10, q - 9); } }
+    continue;
+  }
+  // Gleiche Orte verschweissen, sonst hält jede UV-Naht das Netz fest.
+  const orte = new Map(), z = t.n.pos.length / 3, vertritt = new Uint32Array(z); for (let i = 0; i < z; i++) { const s = t.n.pos.slice(3 * i, 3 * i + 3).map(v => Math.round(v * 1e4)).join(); if (!orte.has(s)) orte.set(s, i); vertritt[i] = orte.get(s); }
+  const pos = Float32Array.from(t.n.pos), idx = grossteile(Uint32Array.from(t.n.idx, i => vertritt[i]), pos); let [aus] = MeshoptSimplifier.simplify(idx, pos, 3, sollzahl * 3, .2, ['Prune']);
+  const grob = aus.length > sollzahl * 3.6; if (grob) [aus] = MeshoptSimplifier.simplifySloppy(aus, pos, 3, null, sollzahl * 3, .2);
+  if (process.env.HUELLE) console.log('Hülle', k, t.n.idx.length / 3, '→', aus.length / 3, grob ? 'grob' : '');
+  dazu(huelle, { ...raeume({ ...t.n, lid: undefined, lidn: undefined, idx: [...aus] }) });
+}
+console.log('Schattenhülle', huelle.idx.length / 3, 'Dreiecke'); assert(huelle.idx.length / 3 <= 4000);
+// Jede Lage der Studie hat eine eigene Grundhelligkeit, die Seiten doppelt so hell wie der Scheitel. Im Spiel gilt eine
+// Haarfarbe: je Lage auf denselben Mittelwert, Unterschiede zwischen Strähnen auf 45 %. Der Haargrund war schwarz und riss Lücken auf.
+const LAGEN = ['Haar_Long', 'Schlaefen', 'Scheitel', 'Lose Locken', 'Schlaefenlocken', 'Deckhaar', 'Seitenhaare'];
+for (const [k, t] of teile) {
+  const f = t.n.far, name = k.split('/')[0]; if (!LAGEN.includes(name) && name !== 'Haargrund' && name !== 'Knoten') continue;
+  let m = 0; for (const v of f) m += v / f.length;
+  for (let i = 0; i < f.length; i += 3) { const l = (f[i] + f[i + 1] + f[i + 2]) / 3 / (m || 1), ziel = hell * (LAGEN.includes(name) ? .45 + .55 * Math.min(2, l) : .6); f.fill(ziel, i, i + 3); }
+}
+for (const [k, t] of teile) if (/^(Haargrund|Knoten)\//.test(k)) for (let i = 0; i < t.n.pos.length / 3 * 2; i++) t.n.uv[i] = i % 2 ? .5 : (KARTEN + .5) / (KARTEN + 1);
+const straehnen = gruppe(...LAGEN, 'Haargrund', 'Knoten');
+relativ(straehnen.n);
+
+// ---- Kopfbild: Haut, Hände, Augen und zwei Farbfelder in einem Atlas 1536 × 2048. `art` sagt dem Shader, was es ist.
+const rohbild = async (t, w, h, aus, ton) => { let s = sharp(Buffer.from(t.getImage())).removeAlpha().toColourspace('srgb'); if (aus) s = s.extract(aus); if (ton) s = s.modulate(ton); return s.resize(w, h, { fit: 'fill' }).raw().toBuffer(); };
+const AB = 1536, AH = 2048, felder = { farbe: Buffer.alloc(AB * AH * 3, 255), normale: Buffer.alloc(AB * AH * 3), rau: Buffer.alloc(AB * AH * 3) };
+for (let i = 0; i < AB * AH; i++) { felder.normale.set([128, 128, 255], i * 3); felder.rau.set([255, 200, 0], i * 3); }
+const setze = (feld, daten, x, y, w, h) => { for (let j = 0; j < h; j++) daten.copy(felder[feld], ((y + j) * AB + x) * 3, j * w * 3, (j + 1) * w * 3); };
+const teil = k => { const t = [...teile].filter(([n]) => n === k || n.startsWith(k + '/')); assert.equal(t.length, 1, k); teile.delete(t[0][0]); return t[0][1]; };
+const lagen = { farbe: 'getBaseColorTexture', normale: 'getNormalTexture', rau: 'getMetallicRoughnessTexture' };
+const kopfnetz = leer(); kopfnetz.lid = []; kopfnetz.lidn = []; kopfnetz.art = [];
+/** Inseln des Kopfs: Gesicht, Hals, Lidtaschen, Mund. Links Ausschnitt im Hautbild der Studie, rechts Platz im Atlas (ohne Rand). */
+const INSELN = [[[.6412, .1824, .9935, .8513], [16, 16, 1000, 1899]], [[.196, .0261, .565, .2396], [1048, 16, 472, 273]], [[.0118, .3671, .1512, .4526], [1048, 321, 240, 147]], [[.7576, .8636, .9237, .9881], [1320, 321, 200, 150]]];
+/** Setzt einen Bildausschnitt samt 14 Punkten Rand gegen Ausbluten in den Verkleinerungsstufen. */
+async function ausschnitt(feld, t, [u0, v0, u1, v1], [x, y, w, h], ziel) {
+  const [gb, gh] = t.getSize(), rand = 14, pu = (u1 - u0) * gb / w, pv = (v1 - v0) * gh / h, links = Math.max(0, Math.round(u0 * gb - rand * pu)), oben = Math.max(0, Math.round(v0 * gh - rand * pv));
+  const b = await rohbild(t, w + 2 * rand, h + 2 * rand, { left: links, top: oben, width: Math.min(gb - links, Math.round((w + 2 * rand) * pu)), height: Math.min(gh - oben, Math.round((h + 2 * rand) * pv)) });
+  setze(feld, feld === 'farbe' ? hautbild(b, ziel) : b, x - rand, y - rand, w + 2 * rand, h + 2 * rand);
+}
+function kopfinseln(n) {
+  for (let i = 0; i < n.uv.length; i += 2) {
+    const [u, v] = [n.uv[i], n.uv[i + 1]], insel = INSELN.find(([[a, b, c, d]]) => u > a - .001 && u < c + .001 && v > b - .001 && v < d + .001);
+    if (!insel) { n.uv[i] = 1420 / AB; n.uv[i + 1] = 400 / AH; continue; } // zwei verdeckte Tränenpunkte
+    const [[a, b, c, d], [x, y, w, h]] = insel; n.uv[i] = (x + (u - a) / (c - a) * w) / AB; n.uv[i + 1] = (y + (v - b) / (d - b) * h) / AH;
+  }
+}
+function kopfteil(t, art, [x, y, w, h], [u0, v0, u1, v1], farbe = true) {
+  const z = t.n.pos.length / 3; for (let i = 0; i < z; i++) { const u = klemme((t.n.uv[2 * i] - u0) / (u1 - u0)), v = klemme((t.n.uv[2 * i + 1] - v0) / (v1 - v0)); t.n.uv[2 * i] = (x + u * w) / AB; t.n.uv[2 * i + 1] = (y + v * h) / AH; }
+  if (!farbe) t.n.far.fill(1); dazu(kopfnetz, { ...t.n, lid: t.n.lid ?? new Array(3 * z).fill(0), lidn: t.n.lidn ?? new Array(3 * z).fill(0), art: new Array(z).fill(art) });
+}
+{
+  const kopf = teil('Kopf'), hand = teil('Female_Ranger_Arms/MI_Regular_Female'), HU = [.32, .03, .56, .31], HF = [1048, 500, 246, 287];
+  // Die Hand bekommt die mittlere Farbe der Wangen, sonst sitzt am Ärmel eine fremde Haut.
+  const [gb, gh] = kopf.mat.getBaseColorTexture().getSize(), wange = mittelfarbe(await rohbild(kopf.mat.getBaseColorTexture(), 64, 64, { left: Math.round(.86 * gb), top: Math.round(.4 * gh), width: Math.round(.06 * gb), height: Math.round(.05 * gh) }));
+  for (const [feld, hole] of Object.entries(lagen)) {
+    for (const [von, nach] of INSELN) await ausschnitt(feld, kopf.mat[hole](), von, nach);
+    await ausschnitt(feld, hand.mat[hole](), HU, HF, wange);
+  }
+  const stark = kopf.mat.getNormalScale(); if (stark !== 1) for (let i = 0; i < felder.normale.length; i++) if (i % 3 < 2) felder.normale[i] = Math.max(0, Math.min(255, Math.round(128 + (felder.normale[i] - 128) * stark)));
+  kopfinseln(kopf.n); kopfteil(kopf, 1, [0, 0, AB, AH], [0, 0, 1, 1], false); kopfteil(hand, 1, HF, HU, false);
+  const augeL = teil('Augapfel_L'), augeR = teil('Augapfel_R');
+  setze('farbe', await rohbild(augeL.mat.getBaseColorTexture(), 440, 440), 1064, 840, 440, 440);
+  const fuelle = (x, y, w, h, rau) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) felder.rau.set([255, Math.round(rau * 255), 0], (j * AB + i) * 3); };
+  fuelle(1050, 826, 468, 468, .28); fuelle(1050, 1320, 200, 400, .6);
+  for (const a of [augeL, augeR]) kopfteil(a, .5, [1064, 840, 440, 440], [0, 0, 1, 1]);
+  const brauen = teil('Brauen und Wimpern'); relativ(brauen.n); brauen.n.far = brauen.n.far.map(v => v * .5); kopfteil(brauen, 0, [1150, 1500, 1, 1], [0, 0, 1, 1]);
+}
+const fertig = async (daten, w, h, name, guete) => basis.createTexture(name).setMimeType('image/webp').setImage(new Uint8Array(await sharp(daten, { raw: { width: w, height: h, channels: 3 } }).webp({ quality: guete, smartSubsample: true }).toBuffer()));
+const kopfbild = { farbe: await fertig(felder.farbe, AB, AH, 'Kopf Farbe', 90), normale: await fertig(felder.normale, AB, AH, 'Kopf Normale', 86), rau: await fertig(felder.rau, AB, AH, 'Kopf Rauheit', 78) };
+
+// ---- Kleidung: gekachelte Stoffe vertragen keinen Atlas. Sie liegen als Stapel 512 × (512 · Lagen) in der Datei,
+// `src/spieler/lagenstoff.ts` macht daraus eine Bildreihe mit eigener Wiederholung je Lage.
+const LG = 512, kleid = leer(), stapel = { farbe: [], normale: [], rau: [] }; kleid.lage = [];
+for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs', 'BL_Taschenklappe/Brachland · Wollköper'], ['Fettleder', 'Female_Ranger_Feet', 'BL_Taschenklappe/Brachland · gewalktes Leder'], ['Leinen', 'Kragen'], ['Ranger', 'Female_Ranger_Arms/MI_Ranger'], ['Holz', 'BL_Faltmass'], ['Messing', 'BL_Taschenklappe/Brachland · mattes Messing']]) {
+  const lage = stapel.farbe.length; let mat;
+  for (const n of namen) { const t = teil(n); mat ??= t.mat; dazu(kleid, { ...t.n, lid: undefined, lidn: undefined, lage: new Array(t.n.pos.length / 3).fill(lage) }); }
+  const ft = mat.getBaseColorTexture(), nt = mat.getNormalTexture(), rt = mat.getMetallicRoughnessTexture(), k = mat.getNormalScale();
+  if (schluessel === 'Köper' || schluessel === 'Fettleder') { for (const [k, b] of Object.entries(stoffkachel(schluessel, LG))) stapel[k].push(b); continue; }
+  stapel.farbe.push(ft ? await rohbild(ft, LG, LG, null, schluessel === 'Ranger' ? { saturation: .55, brightness: .85 } : null) : Buffer.alloc(LG * LG * 3, 255));
+  const nb = nt ? await rohbild(nt, LG, LG) : Buffer.alloc(LG * LG * 3); for (let i = 0; i < nb.length; i += 3) { const v = nt ? [(nb[i] / 127.5 - 1) * k, (nb[i + 1] / 127.5 - 1) * k, nb[i + 2] / 127.5 - 1] : [0, 0, 1], l = Math.hypot(...v) || 1; for (let q = 0; q < 3; q++) nb[i + q] = Math.round((v[q] / l + 1) * 127.5); }
+  stapel.normale.push(nb);
+  const rb = rt ? await rohbild(rt, LG, LG) : Buffer.alloc(LG * LG * 3, 255); for (let i = 0; i < rb.length; i += 3) { rb[i + 1] = Math.round(rb[i + 1] * mat.getRoughnessFactor()); rb[i + 2] = Math.round(rb[i + 2] * mat.getMetallicFactor()); }
+  stapel.rau.push(rb);
+}
+gruppe('BL_Faltmassgelenk');
+const stapelhoehe = LG * stapel.farbe.length, stoffbild = {}; for (const [k, guete] of [['farbe', 84], ['normale', 86], ['rau', 80]]) stoffbild[k] = await fertig(Buffer.concat(stapel[k]), LG, stapelhoehe, 'Lagen ' + k, guete);
+
+/**
+ * Haarkarte: je Muster acht Haarbüschel, am Ansatz dicht, zur Spitze hin einzeln auslaufend. Deckung in Alpha (Schwelle 0,4), in der
+ * Farbe nur Helligkeit. Im Mittel decken die Karten über der Schwelle, aus der Ferne schliessen sie sich deshalb, statt auszudünnen.
+ */
+async function haarkarte() {
+  const kb = 64, b = kb * (KARTEN + 1), h = 512, d = Buffer.alloc(b * h * 4), zufall = i => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
+  for (let k = 0; k <= KARTEN; k++) for (let y = 0; y < h; y++) for (let x = 0; x < kb; x++) {
+    const t = y / h; let deck = 0, licht = .74;
+    if (k === KARTEN) deck = 1; else for (let i = 0; i < 8; i++) {
+      const q = k * 40 + i * 5, ende = i === 3 || i === 4 ? 1.05 : .66 + .4 * zufall(q), rest = klemme((ende - t) / .3), ort = (i + .5) / 8 + .035 * Math.sin(t * (5 + 4 * zufall(q + 1)) + 6.28 * zufall(q + 2)) * (.3 + t), halb = (.05 + .025 * zufall(q + 3)) * (.35 + .65 * rest);
+      const a = rest > 0 ? klemme((halb - Math.abs((x + .5) / kb - ort)) * kb * .6 + .5) : 0;
+      if (a > deck) { deck = a; licht = .56 + .4 * zufall(q + 4) + .1 * (1 - Math.abs((x + .5) / kb - ort) / halb); }
+    }
+    const o = (y * b + k * kb + x) * 4; d.fill(Math.round(255 * Math.min(1, licht)), o, o + 3); d[o + 3] = Math.round(255 * deck);
+  }
+  return basis.createTexture('Haarkarte').setMimeType('image/webp').setImage(new Uint8Array(await sharp(d, { raw: { width: b, height: h, channels: 4 } }).webp({ quality: 90, alphaQuality: 95 }).toBuffer()));
+}
+const vorlage = (rau, metall = 0) => ({ getDoubleSided: () => true, getMetallicFactor: () => metall, getRoughnessFactor: () => rau, getNormalScale: () => 1, getBaseColorTexture: () => null, getNormalTexture: () => null, getMetallicRoughnessTexture: () => null });
+const soll = [
+  ['Kopf', 'MI_Superhero_Kopfatlas', { n: kopfnetz, mat: vorlage(1) }, { bilder: kopfbild }],
+  ['Haar_Long', 'MI_Hair_Straehnen', straehnen, { beidseitig: true, rau: .62, bilder: { farbe: await haarkarte(), normale: null, rau: null }, maske: .4 }],
+  ['Female_Ranger_Body', 'Brachland Segeltuch und Loden', gruppe('BL_Jacke', 'BL_Kapuze', 'BL_Kapuzenfutter', 'BL_Kapuzenfalz_und_Naht', 'BL_Halsbeleg', 'BL_Ellenbogenflicken', 'BL_Flickstiche'), { breite: 1536, wandel: oliv }],
+  ['Female_Ranger_Feet', 'Brachland Lagenstoff', { n: kleid, mat: vorlage(1, 1) }, { bilder: stoffbild }],
+];
+assert.equal(teile.size, 0, 'Nicht übernommen: ' + [...teile.keys()]);
+let summe = 0;
+for (const [name, mat, g, wie] of soll) summe += await lege(name, mat, g, wie);
+const schatten = await lege('Schattenhuelle', 'Schattenhuelle', { n: huelle, mat: vorlage(1) }, {});
+
+// ---- Aufräumen, Ecken für den Grafikspeicher ordnen, Normalen und Gewichte packen
+await basis.transform(prune({ keepLeaves: true, keepAttributes: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }),
+  quantize({ pattern: /^(NORMAL|TEXCOORD_0|WEIGHTS_0)$/, quantizeNormal: 10, quantizeTexcoord: 14 }));
+basis.createExtension(EXTMeshoptCompression).setRequired(true)
+  .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
+await io.write(AUSGABE, basis);
+console.table(protokoll.map(([teil, material, vorher, nachher]) => ({ teil, material, vorher, nachher })));
+console.log(`${AUSGABE}: ${summe} sichtbare Dreiecke in ${soll.length} Netzen, Schattenhülle ${schatten}, ${((await stat(AUSGABE)).size / 1024).toFixed(0)} KB`);
