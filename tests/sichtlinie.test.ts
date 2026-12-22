@@ -6,7 +6,7 @@
  * und der Schulterversatz zählt mit — eine Kamera, die erst durch den Versatz in einem Stamm steht,
  * wird nicht genommen.
  */
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt } from '../src/kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, gierNachlauf, GIER_SPRUNG, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt } from '../src/kampf/sichtlinie.js';
 
 let ok = 0, fehler = 0;
 function pruefe(was: string, gut: boolean, info = '') {
@@ -83,6 +83,16 @@ pruefe('Ausfahren weich', kuerzungSchritt(3, 0, 1 / 60) > 2.8 && kuerzungSchritt
   const steil = (_x: number, z: number) => (z > 2 ? 47 : 7);
   pruefe('Steilwand: nie über die Obergrenze', 0.32 + hangHebung({ ...o, boden: steil }) <= 1.05 + 1e-9);
   pruefe('Blick nach oben auf ebenem Boden bleibt', hangHebung({ ...o, neigung: -0.3, boden: () => 7 }) === 0);
+}
+
+// D786: Die Kamera dreht sofort mit; nur ein Blicksprung wird nachgezogen.
+{
+  pruefe('Mauszug im Bild: kein Nachlauf', gierNachlauf(0, 0.2, 1 / 60) === 0 && gierNachlauf(0, -GIER_SPRUNG + 0.01, 1 / 60) === 0);
+  let rest = gierNachlauf(0, 2, 1 / 60);
+  pruefe('Sprung um 2 rad: Kamera läuft erst hinterher', rest > 1.8);
+  for (let i = 0; i < 90; i++) rest = gierNachlauf(rest, 0, 1 / 60);
+  pruefe('… und ist nach 1,5 s angekommen', Math.abs(rest) < 0.01, rest.toFixed(4));
+  pruefe('voller Kreis ist kein Sprung', Math.abs(gierNachlauf(0, 2 * Math.PI, 1 / 60)) < 1e-9);
 }
 
 console.log(`\n${ok} bestanden, ${fehler} fehlgeschlagen\n`);

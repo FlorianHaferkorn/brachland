@@ -145,3 +145,18 @@ export function armMitSicht(o: {
   // Sieht die Figur das Ziel selbst, gehört die Kamera nah an sie (wie D192). Sieht auch sie es nicht, bleibt die Übersicht.
   return sichtFrei(o.blick, o.ziel, o.versperrt, ZIEL_RAND) ? o.min : suche(null) ?? o.min;
 }
+
+/**
+ * D786 (G-152): Die Kamera folgt der Figur weich, **dreht** aber sofort mit Maus, Stick und Taste. Bisher wurde die
+ * ganze Kameralage geglättet (Zeitkonstante 0,25 s): Nach dem Loslassen kippte das Bild noch 3,4° weiter. Nur ein
+ * Sprung des Blickwinkels (der Markengriff dreht die Figur zum Tier) wird weich nachgezogen.
+ */
+export const KAMERA_NACHZUG = 4;
+/** Mehr Drehung in einem Bild (rad) ist kein Mauszug, sondern ein Sprung. */
+export const GIER_SPRUNG = 0.6;
+/** Rest (rad), um den die Kamera dem Blick noch hinterherläuft; `delta` ist die Drehung dieses Bildes. */
+export function gierNachlauf(rest: number, delta: number, dt: number): number {
+  const um = (w: number) => Math.atan2(Math.sin(w), Math.cos(w));
+  const d = um(delta);
+  return um(Math.abs(d) > GIER_SPRUNG ? rest + d : rest) * (1 - Math.min(1, dt * KAMERA_NACHZUG));
+}
