@@ -12,7 +12,8 @@ import { ORTSPARAMETER, ZIELORT } from '../spiel/zielort.js';
  * Handy erledigen, als Instanzen sind es eine Handvoll Draw Calls.
  */
 import { Suspense, memo, useDeferredValue, useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { addEffect, Canvas, useFrame, useStore, useThree } from '@react-three/fiber';
+import { stelleUhrBeimAnhalten } from '../spieler/pausenuhr.js';
 import * as THREE from 'three';
 import type { Weltdaten } from '../world/osm.js';
 import { fahrbahnbreite, imPolygon } from '../world/osm.js';
@@ -6083,6 +6084,13 @@ const SICHT_PUFFER = 0.35;
  */
 const SCHULTER = { seite: 0.85, hoch: 0.25, zumZiel: 0.4, blende: 0.35 };
 
+/** D788: Das übrige Bild nach dem Anhalten dauert 1 ms statt Stunden (`spieler/pausenuhr.ts`). */
+function Pausenuhr() {
+  const store = useStore();
+  useEffect(() => addEffect(t => { stelleUhrBeimAnhalten(store.getState(), t); }), [store]);
+  return null;
+}
+
 function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
   /** Kampfzustand; `fokus` ist das aufgeschaltete Ziel (D167). */
   kampf?: React.RefObject<KampfFigur | null>;
@@ -6918,6 +6926,7 @@ export function RegionsSzene({
       camera={{ fov: 55, near: 0.2, far: KAMERA_FERN, position: [0, GROESSE.kameraHoehe, GROESSE.kameraAbstand] }}
       gl={{ antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance' }}
     >
+      <Pausenuhr />
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
         sonne: s.sonne, sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof,
         atmosphaere: s.atmosphaere }}>
