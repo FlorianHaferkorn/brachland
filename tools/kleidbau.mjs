@@ -1,0 +1,143 @@
+/**
+ * D920: Kleidung der Magd als Stoff statt als Hülle. Schnitt und Startlage entstehen hier aus dem Körper (`koerperbau.mjs`), Blender lässt den
+ * Stoff fallen (`kleidbau.py`), danach wandert das Ergebnis aus der Ruhehaltung zurück in die Bindepose des Skeletts.
+ *
+ *   node tools/kleidbau.mjs vor <ordner>            Schnitt, Startlage und Körperbewegung ablegen
+ *   m1-sperre.sh blender -b -P tools/kleidbau.py -- <ordner>
+ *   node tools/kleidbau.mjs nach <ordner> <ziel>    Ergebnis in die Bindepose, je Teil eine Datei `<ziel>/<teil>.json.gz`
+ *
+ * Der Stoff fällt um die Haltung aus `Idle`: Die Falten entstehen bei hängenden Armen, so wie die Figur im Gespräch steht. Meter, vorn −z.
+ */
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer';
+import * as THREE from 'three';
+import { baueKoerper, gelenkorte } from './koerperbau.mjs';
+import { teile } from './menschkopf.mjs';
+
+/** Körper der Magd: 45 Jahre liegen auf MPFBs Reihe zwischen jung (25) und alt (90) bei 0,31. Ein Viertel kräftiger als der Durchschnitt. */
+const ALT = .31, FUELLE = .25;
+export const MAGDKOERPER = { formen: [['young', 1 - ALT], ['old', ALT]].flatMap(([a, t]) => [[`macrodetails/caucasian-female-${a}`, t], [`macrodetails/universal-female-${a}-averagemuscle-averageweight`, t * (1 - FUELLE)], [`macrodetails/universal-female-${a}-averagemuscle-maxweight`, t * FUELLE]]) };
+export const TAILLE = 1.085, BILDER = 24;
+const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const sub = (a, b) => a.map((v, k) => v - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], eins = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+const kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+export async function ladeSkelett() {
+  await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const basis = (await io.read('assets/referenz/brachgaengerin.glb')).getRoot(), clips = (await io.read('public/figuren/held/held-clips.glb')).getRoot(), haut = basis.listSkins()[0], gelenke = haut.listJoints();
+  const eltern = new Map(); for (const n of basis.listNodes()) for (const k of n.listChildren()) eltern.set(k, n);
+  const invers = gelenke.map((_, i) => new THREE.Matrix4().fromArray(haut.getInverseBindMatrices().getElement(i, []))), nr = new Map(gelenke.map((g, i) => [g.getName(), i]));
+  /** Bewegung jedes Gelenks gegen die Bindepose: `anteil` 0 = Bindepose, 1 = Clip zur Zeit 0. */
+  function haltung(clip, anteil) {
+    const lokal = gelenke.map(g => ({ t: new THREE.Vector3(...g.getTranslation()), r: new THREE.Quaternion(...g.getRotation()), s: new THREE.Vector3(...g.getScale()) })), a = clips.listAnimations().find(x => x.getName() === clip); assert(a, clip);
+    for (const k of a.listChannels()) { const o = lokal[nr.get(k.getTargetNode().getName())]; if (!o) continue; const e = k.getSampler().getOutput().getElement(0, []); if (k.getTargetPath() === 'rotation') o.r.slerp(new THREE.Quaternion(...e), anteil); if (k.getTargetPath() === 'translation') o.t.lerp(new THREE.Vector3(...e), anteil); }
+    const welt = []; const w = i => welt[i] ??= (() => { const m = new THREE.Matrix4().compose(lokal[i].t, lokal[i].r, lokal[i].s), p = nr.get(eltern.get(gelenke[i])?.getName()); return p === undefined ? m : w(p).clone().multiply(m); })();
+    return gelenke.map((_, i) => w(i).clone().multiply(invers[i]));
+  }
+  const ruhe = haltung('Idle', 0), zurueck = ruhe[0].clone().invert(); ruhe.forEach((m, i) => zurueck.clone().multiply(m).elements.forEach((v, k) => assert(Math.abs(v - (k % 5 ? 0 : 1)) < 2e-3, `Bindepose ${gelenke[i].getName()} ${k} ${v}`)));
+  return { orte: gelenkorte(haut), nr, haltung: (clip, anteil) => haltung(clip, anteil).map(m => zurueck.clone().multiply(m)) };
+}
+export const mische = (g, bilder, nr) => { const e = new Array(16).fill(0); for (const [b, w] of g) bilder[nr.get(b)].elements.forEach((v, k) => { e[k] += v * w; }); return new THREE.Matrix4().fromArray(e); };
+
+/** Suche nach den nächsten Punkten in einem festen Raster. */
+export function raster(P, Z = .03) {
+  const m = new Map(), s = (a, b, c) => (a + 200) * 160000 + (b + 200) * 400 + c + 200; P.forEach((p, i) => { const k = s(...p.map(v => Math.floor(v / Z))); (m.get(k) ?? m.set(k, []).get(k)).push(i); });
+  return (p, wieviele) => { const g = p.map(v => Math.floor(v / Z)); for (let r = 1; r < 9; r++) { const f = []; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) for (const i of m.get(s(g[0] + a, g[1] + b, g[2] + c)) ?? []) f.push([Math.hypot(P[i][0] - p[0], P[i][1] - p[1], P[i][2] - p[2]), i]); if (f.length >= wieviele) return f.sort((x, y) => x[0] - y[0]).slice(0, wieviele); } throw new Error('kein Nachbar bei ' + p); };
+}
+export function normalen(F, P) { const N = P.map(() => [0, 0, 0]); for (const q of F) { const n = kreuz(sub(P[q[2]], P[q[0]]), sub(P[q[3] ?? q[0]], P[q[1]])); for (const i of q) for (let k = 0; k < 3; k++) N[i][k] += n[k]; } return N.map(eins); }
+export function verdichte(F, P) { const m = new Map(), Q = []; return { F: F.map(q => q.map(i => m.get(i) ?? (m.set(i, Q.length), Q.push(P[i]), Q.length - 1))), P: Q, von: [...m.keys()] }; }
+function nachbarn(F, z) { const N = Array.from({ length: z }, () => new Set()); for (const q of F) q.forEach((a, j) => { const b = q[(j + 1) % q.length]; N[a].add(b); N[b].add(a); }); return N.map(s => [...s]); }
+const rand = F => { const m = new Map(); for (const q of F) q.forEach((a, j) => { const b = q[(j + 1) % q.length], k = Math.min(a, b) * 1e6 + Math.max(a, b); m.set(k, (m.get(k) ?? 0) + 1); }); const r = new Set(); for (const [k, n] of m) if (n === 1) { r.add(Math.floor(k / 1e6)); r.add(k % 1e6); } return r; };
+
+/** Glatter Träger der Kleidung: die Hilfsfläche `helper-tights` von MPFB, einmal unterteilt. */
+export function traeger(orte) {
+  const k = baueKoerper(MAGDKOERPER, orte), F = k.F.filter((_, i) => k.gruppe[i] === 'helper-tights'), v = verdichte(F, k.P), t = teile(v.F, v.P), nah = raster(v.P, .05);
+  return { koerper: k, F: t.F, P: t.X, N: normalen(t.F, t.X), G: t.X.map(p => gewichte(nah(p, 4), v.von.map(i => k.G[i]))) };
+}
+export function gewichte(nah, G) { const s = new Map(); for (const [d, i] of nah) for (const [b, w] of G[i]) s.set(b, (s.get(b) ?? 0) + w / (d + .004)); const l = [...s].sort((a, b) => b[1] - a[1]).slice(0, 4), n = l.reduce((a, b) => a + b[1], 0); return l.map(([b, w]) => [b, w / n]); }
+
+/** Halbmesser der gespannten Hülle um den Querschnitt in Höhe `y`, je Winkel (0 = vorn): So überspannt Stoff Gesäss und Schritt. */
+export function spannweite(P) {
+  const merk = new Map(); return (y, w) => { const s = Math.round(y / .01); if (!merk.has(s)) {
+    const Q = P.filter(p => Math.abs(p[1] - s * .01) < .014 && Math.abs(p[0]) < .25).map(p => [p[0], p[2] - .02]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), halb = L => { const h = []; for (const q of L) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (q[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (q[0] - h.at(-2)[0]) <= 0) h.pop(); h.push(q); } return h.slice(0, -1); }; merk.set(s, [...halb(Q), ...halb([...Q].reverse())]); }
+    const H = merk.get(s), d = [Math.sin(w), -Math.cos(w)]; let r = 0; H.forEach((a, i) => { const b = H[(i + 1) % H.length], e = [b[0] - a[0], b[1] - a[1]], D = d[0] * e[1] - d[1] * e[0]; if (Math.abs(D) < 1e-12) return; const t = (a[0] * e[1] - a[1] * e[0]) / D, u = (a[0] * d[1] - a[1] * d[0]) / D; if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6) r = Math.max(r, t); }); return r; };
+}
+const ARM = { y: 1.418, z: .055 }, ELLE = .37, ENDE = .625, SITZ = .485; // Ärmel: Ellenbogen, volle Länge, hochgeschobener Bund
+const schub = s => s < ELLE ? s : ELLE + (s - ELLE) * (SITZ - ELLE) / (ENDE - ELLE);
+/**
+ * Strickjacke: volle Ärmellänge im Schnitt, zusammengeschoben in der Startlage. Den Rest macht der Stoff.
+ * Maschenweite rund 15 mm: Mit 7 mm knitterte die Wolle wie Krepp. `nach` unterteilt das Ergebnis einmal glatt.
+ */
+function jacke(t) {
+  const fein = { F: t.F, X: t.P }, halsrand = ([x, y, z]) => 1.487 - .012 * stufe(.02, .09, z) - .088 * stufe(.035, .005, z) * Math.max(0, 1 - Math.abs(x) / .066) - y; // V-Ausschnitt: Der Hemdkragen liegt offen darüber.
+  let F = fein.F.filter(q => { const m = [0, 1, 2].map(k => q.reduce((s, i) => s + fein.X[i][k], 0) / 4), s = Math.abs(m[0]); return s > .165 && m[1] > 1.25 ? s < ENDE : s < .3 && m[1] > .9 && halsrand(m) > 0; });
+  const v = verdichte(F, fein.X); F = v.F; const P = v.P.map(p => [...p]), N = nachbarn(F, P.length), kante = rand(F);
+  const radius = Array.from({ length: 34 }, () => [0, 0]); for (const p of t.P) if (Math.abs(p[0]) > .17 && p[1] > 1.25) { const r = radius[Math.floor(Math.abs(p[0]) / .02)]; r[0] += Math.hypot(p[1] - ARM.y, p[2] - ARM.z); r[1]++; }
+  const arm = s => { const i = s / .02 - .5, a = Math.floor(i), w = q => { const r = radius[klemme(q, 8, 33)]; return r[1] ? r[0] / r[1] : .035; }; return w(a) * (1 - i + a) + w(a + 1) * (i - a); };
+  // Wolle spannt sich über Mulden, statt ihnen zu folgen.
+  for (let r = 0; r < 8; r++) { const Q = P.map((p, i) => { const g = N[i].filter(j => !kante.has(i) || kante.has(j)), w = .5 * (p[1] < 1.25 ? 1 : stufe(.24, .15, Math.abs(p[0]))) + (kante.has(i) ? .3 : 0); return p.map((a, k) => a + w * (g.reduce((s, j) => s + P[j][k], 0) / g.length - a)); }); Q.forEach((p, i) => { P[i] = p; }); }
+  const spann = spannweite(t.P); P.forEach(p => { const w = stufe(1.1, 1.02, p[1]); if (!w) return; const a = Math.atan2(p[0], -(p[2] - .02)), r = Math.hypot(p[0], p[2] - .02), z = r + w * Math.max(0, spann(p[1], a) - r); p[0] = Math.sin(a) * z; p[2] = .02 - Math.cos(a) * z; });
+  const nah = raster(t.P), n0 = normalen(F, P), schnitt = [], start = [], halt = [];
+  P.forEach((p, i) => {
+    const s = Math.abs(p[0]), armteil = stufe(.15, .21, s) * stufe(1.2, 1.28, p[1]), luft = .012 - .004 * armteil, [, b] = nah(p, 1)[0], tief = dot(sub(p, t.P[b]), t.N[b]); let q = p.map((v, k) => v + t.N[b][k] * Math.max(0, luft - tief) * .8 + n0[i][k] * luft * .3);
+    const taille = Math.exp(-(((p[1] - TAILLE) / .02) ** 2)) * (1 - armteil), bund = p[1] > 1.25 ? stufe(ENDE - .025, ENDE - .012, s) : 0, saumrand = stufe(.94, .915, p[1]) * (1 - armteil);
+    // Schnitt: weiter als der Körper, am Bund und am Saum gerippt und enger.
+    const weit = 1.09 - .09 * bund - .06 * saumrand; schnitt.push(armteil > .5 ? [p[0], ARM.y + (q[1] - ARM.y) * weit, ARM.z + (q[2] - ARM.z) * weit] : [q[0] * weit, TAILLE + (q[1] - TAILLE) * 1.05, .02 + (q[2] - .02) * weit]);
+    if (s > .2 && p[1] > 1.25) { const x = schub(s), r = Math.hypot(q[1] - ARM.y, q[2] - ARM.z) || 1, w = stufe(ELLE, ELLE + .05, s) * (1 - bund), neu = r - arm(s) + arm(x) + w * .007 * (1 + Math.sin(2 * Math.PI * (s - ELLE) / .037)) - bund * .003; q = [Math.sign(q[0]) * x, ARM.y + (q[1] - ARM.y) * neu / r, ARM.z + (q[2] - ARM.z) * neu / r]; }
+    if (taille > .01) q = q.map((v, k) => v - t.N[b][k] * .006 * taille); start.push(q); halt.push(Math.max(bund, taille > .75 ? 1 : 0, (1 - armteil) * stufe(.06, .025, halsrand(p)))); // Der Ausschnitt ruht auf den Schultern.
+  });
+  // Bildkarte in Metern: Rumpf nach Winkel und Höhe, Ärmel nach Winkel und Länge. Die Naht liegt am Armloch und hinten.
+  const karte = F.map(q => { const m = q.reduce((s, i) => s + (P[i][1] > 1.25 ? Math.abs(P[i][0]) : 0), 0) / 4 > .178, w = q.map(i => m ? Math.atan2(P[i][1] - ARM.y, ARM.z - P[i][2]) : Math.atan2(P[i][0], -(P[i][2] - .02))), a = w[0]; return q.map((i, j) => { let d = w[j]; if (d - a > Math.PI) d -= 2 * Math.PI; if (a - d > Math.PI) d += 2 * Math.PI; return m ? [2 + Math.sign(P[i][0]) + d * .055, Math.abs(P[i][0])] : [d * .155, P[i][1]]; }); });
+  return { F, start, schnitt, halt, G: start.map(p => gewichte(nah(p, 6), t.G)), karte };
+}
+
+/** Einmal glatt unterteilt, Gewichte und Bildkarte aus den Ecken der alten Fläche. */
+function verfeinere(k, P) {
+  const t = teile(k.F, P), nah = raster(P, .05), mitte = (...q) => [0, 1].map(a => q.reduce((s, e) => s + e[a], 0) / q.length), karte = [];
+  assert.equal(t.F.length, 4 * k.F.length); k.karte.forEach((q, f) => { const m = mitte(...q); q.forEach((e, j) => { // Das Teilviereck j liegt an der Ecke j; seine Ecken folgen der Reihenfolge von `teile`.
+    const alt = t.F[4 * f + j], orte = new Map([[0, e], [1, mitte(e, q[(j + 1) % 4])], [2, m], [3, mitte(q[(j + 3) % 4], e)]]); assert.equal(alt.length, 4); karte.push([0, 1, 2, 3].map(n => orte.get(n))); }); });
+  return { F: t.F, P: t.X.map(p => p.map(v => Math.round(v * 1e5) / 1e5)), G: t.X.map(p => gewichte(nah(p, 5), k.G)), karte };
+}
+
+/** Latzschürze: ein Tuch, an der Taille gerafft, Latz an zwei Ecken gehalten. */
+const MASCHE = .0095, HALB = 31, LATZ = 14, HOCH = 24, LANG = 66;
+function schuerze(t, jacke) {
+  const ueber = [...t.P.map((p, i) => p.map((v, k) => v + t.N[i][k] * (p[1] < .98 ? .021 : .012))), ...jacke.start].filter(p => Math.abs(p[0]) < .27 && p[1] < 1.36), nah = raster(t.P), M = .02, halbmesser = (y, w) => { let r = .05; for (const p of ueber) { if (Math.abs(p[1] - y) > .02) continue; const a = Math.atan2(p[0], -(p[2] - M)), d = Math.abs(a - w); if (d < .12) r = Math.max(r, Math.hypot(p[0], p[2] - M)); } return r; };
+  const nr = new Map(), start = [], schnitt = [], halt = [], F = [], karte = [], winkel = Array.from({ length: 2 * HALB + 1 }, () => 0);
+  { const r0 = halbmesser(TAILLE, 0); let w = 0; for (let i = 1; i <= HALB; i++) { w += MASCHE / (halbmesser(TAILLE, w) + .006 || r0); winkel[HALB + i] = w; winkel[HALB - i] = -w; } }
+  const weit = winkel.map(() => 0), da = (i, j) => j <= 0 || Math.abs(i - HALB) <= LATZ;
+  for (let j = 0; j >= -LANG; j--) for (let i = 0; i <= 2 * HALB; i++) { const y = TAILLE + j * MASCHE, r = halbmesser(y, winkel[i]) + .006 + .012 * stufe(0, -8, j); weit[i] = Math.max(weit[i], r); lege(i, j, weit[i], y); if (i === 2 * HALB) for (let n = 0; n < 3; n++) { const g = weit.map((r, k) => Math.max(r, ((weit[k - 1] ?? r) + 2 * r + (weit[k + 1] ?? r)) / 4)); g.forEach((r, k) => { weit[k] = r; }); } }
+  const latz = winkel.map((w, i) => Math.max(...Array.from({ length: HOCH + 1 }, (_, j) => halbmesser(TAILLE + j * MASCHE, w))) + .012);
+  for (let j = 1; j <= HOCH; j++) for (let i = HALB - LATZ; i <= HALB + LATZ; i++) lege(i, j, latz[i] * stufe(0, 7, j) + (halbmesser(TAILLE, winkel[i]) + .006) * (1 - stufe(0, 7, j)), TAILLE + j * MASCHE);
+  function lege(i, j, r, y) {
+    const w = winkel[i], falte = j < 0 ? .004 * Math.sin(i * 1.9) * stufe(0, -4, j) : 0; nr.set(i + ',' + j, start.length); start.push([Math.sin(w) * (r + falte), y, M - Math.cos(w) * (r + falte)]);
+    schnitt.push([(i - HALB) * MASCHE * (j < 0 ? 1.4 : 1), y, -.5]); halt.push(!j || j === HOCH && Math.abs(i - HALB) >= LATZ - 2 ? 1 : 0);
+  }
+  for (let j = -LANG; j < HOCH; j++) for (let i = 0; i < 2 * HALB; i++) if (da(i, j) && da(i + 1, j) && da(i, j + 1) && da(i + 1, j + 1)) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(e => nr.get(e.join())); F.push(q); karte.push(q.map(e => [schnitt[e][0], schnitt[e][1]])); }
+  const G = start.map(p => { // Unter der Hüfte folgt die linke Hälfte dem linken Bein, die rechte dem rechten, in der Mitte beide halb. Der Saum hängt am Oberschenkel, nicht an der Wade.
+    if (p[1] > .97) return gewichte(nah(p, 8), t.G); const bein = stufe(.97, .72, p[1]) * .85, r = stufe(-.09, .09, p[0]); return [['pelvis', 1 - bein], ['thigh_l', bein * (1 - r)], ['thigh_r', bein * r]].filter(e => e[1] > 1e-3); });
+  return { F, start, schnitt, halt, G, karte };
+}
+
+if (process.argv[1]?.endsWith('kleidbau.mjs')) {
+  const [, , art, ordner, ziel] = process.argv, s = await ladeSkelett(), t = traeger(s.orte), j = jacke(t), teileliste = { jacke: j, schuerze: schuerze(t, j) };
+  const bilder = Array.from({ length: BILDER }, (_, i) => s.haltung('Idle', stufe(0, BILDER - 1, i) * .92));
+  if (art === 'vor') {
+    mkdirSync(ordner, { recursive: true }); const lage = (P, G) => { const o = new Float32Array(BILDER * P.length * 3); bilder.forEach((b, f) => P.forEach((p, i) => { const v = new THREE.Vector3(...p).applyMatrix4(mische(G[i], b, s.nr)); o.set([v.x, v.y, v.z], 3 * (f * P.length + i)); })); return Buffer.from(o.buffer); };
+    // Unter der Schürze steckt eine Hose: Beine 13 mm stärker.
+    writeFileSync(join(ordner, 'koerper.f32'), lage(t.P.map((p, i) => p.map((v, k) => v + .013 * stufe(.97, .88, p[1]) * (Math.abs(p[0]) < .25 ? t.N[i][k] : 0))), t.G)); writeFileSync(join(ordner, 'koerper.json'), JSON.stringify({ bilder: BILDER, F: t.F, z: t.P.length }));
+    for (const [name, k] of Object.entries(teileliste)) { writeFileSync(join(ordner, name + '.f32'), lage(k.start, k.G)); writeFileSync(join(ordner, name + '.json'), JSON.stringify({ F: k.F, z: k.start.length, schnitt: k.schnitt, halt: k.halt })); console.log(name, k.start.length, 'Ecken', k.F.length, 'Flächen', k.halt.filter(h => h > .5).length, 'gehalten'); }
+  } else if (art === 'nach') {
+    mkdirSync(ziel, { recursive: true }); for (const [name, k] of Object.entries(teileliste)) {
+      const roh = readFileSync(join(ordner, name + '-aus.f32')), P = new Float32Array(roh.buffer, roh.byteOffset, roh.length / 4); assert.equal(P.length, 3 * k.start.length, name);
+      let ruhe = k.G.map((g, i) => new THREE.Vector3(P[3 * i], P[3 * i + 1], P[3 * i + 2]).applyMatrix4(mische(g, bilder.at(-1), s.nr).invert()).toArray().map(v => Math.round(v * 1e5) / 1e5));
+      if (name === 'jacke') Object.assign(k, verfeinere(k, ruhe)), ruhe = k.P;
+      const aus = gzipSync(JSON.stringify({ P: ruhe, F: k.F, G: k.G.map(g => g.map(([b, w]) => [b, Math.round(w * 1e4) / 1e4])), karte: k.karte.map(q => q.map(e => e.map(v => Math.round(v * 1e4) / 1e4))) }), { level: 9 }); writeFileSync(join(ziel, name + '.json.gz'), aus); console.log(name, ruhe.length, 'Ecken', (aus.length / 1024).toFixed(0), 'KB');
+    }
+  } else throw new Error('vor oder nach');
+}
