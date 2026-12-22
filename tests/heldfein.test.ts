@@ -98,6 +98,19 @@ legeGestaltAn(scene, STANDARD_HELD, 'oberflaeche');
   }
 }
 
+// D778: Offen standen die Lider 11 mm und wirkten aufgerissen, geschlossen blieben 1,5 mm frei. Gemessen von vorn, je Lot durchs Auge: Höhe, auf der vor allem anderen Auge statt Haut liegt. Wimpern (Deckwert 0) zählen nicht.
+{
+  const netz = sichtbar.find(o => o.name === 'Kopf')!, g = netz.geometry, ort = g.attributes.position!, farbe = g.attributes.color!, form = g.morphAttributes.position![netz.morphTargetDictionary!.Lidschluss!]!, ix = g.index!;
+  const spalt = (zu: number, lote: number[]) => {
+    const p = (i: number) => new THREE.Vector3(ort.getX(i) + zu * form.getX(i), ort.getY(i) + zu * form.getY(i), ort.getZ(i) + zu * form.getZ(i)), nah: { t: THREE.Triangle; auge: boolean }[] = [];
+    for (let i = 0; i < ix.count; i += 3) { const e = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)] as const, t = new THREE.Triangle(p(e[0]), p(e[1]), p(e[2])); if (farbe.getW(e[0]) > .25 && Math.abs(t.a.y - 1.6524) < .014 && t.a.z < -.055 && Math.abs(Math.abs(t.a.x) - .031) < .02) nah.push({ t, auge: farbe.getW(e[0]) < .75 }); }
+    const von = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, 0, 1)), treffer = new THREE.Vector3();
+    return lote.map(x => { let hoch = 0; for (let y = 9; y > -10; y -= .2) { von.origin.set(x / 1000, 1.6524 + y / 1000, -1); let tiefe = Infinity, auge = false; for (const n of nah) if (von.intersectTriangle(n.t.a, n.t.b, n.t.c, false, treffer) && treffer.z < tiefe) { tiefe = treffer.z; auge = n.auge; } if (auge) hoch += .2; } return hoch; });
+  };
+  for (const [i, h] of spalt(0, [-31, 31]).entries()) assert(h > 8 && h < 10.4, `Auge ${i} steht ${h.toFixed(1)} mm offen, Zielbild rund 9,5 mm`);
+  for (const [i, h] of spalt(1, [-37, -31, -25, 25, 31, 37]).entries()) assert(h < .5, `Lid schliesst an Lot ${i} nicht: ${h.toFixed(1)} mm`);
+}
+
 // Lidschlag: schliesst ganz, öffnet ganz, und beide Netze laufen gleich.
 assert.equal(lidform(0), 0); assert.equal(lidform(.1), 1); assert.equal(lidform(1), 0);
 const lid = baueLidschlag(scene, () => 0)!;

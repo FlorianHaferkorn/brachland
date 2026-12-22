@@ -13,11 +13,11 @@ const ANSICHTEN = {
   seite: { ort: ([, y, z]) => [588.6 + z * .86 * PIXEL, 733.2 - y * .86 * PIXEL], gewicht: ([, y, z], n) => .9 * stufe(.45, .82, Math.abs(n[0])) * stufe(0, 12, z + 44 - 1.1 * Math.max(0, y - 2) - .55 * Math.max(0, -58 - y)) * stufe(-104, -92, y) * stufe(34, 22, y) * (1 - stufe(-42, -34, z) * stufe(15, 10, Math.abs(y - 1))) }, // Auge und Wimpern des Profils lägen sonst als Fleck am Augenwinkel
 };
 /** Mittellinie der Brauen im Zielbild: Abstand zur Gesichtsmitte und Höhe über den Pupillen, mm. */
-export const BRAUE = [[8, 12], [20, 13.5], [32, 14.5], [41, 16.6], [50, 15.5], [58, 12]];
+export const BRAUE = [[8, 9.7], [20, 11.1], [32, 12.3], [41, 14.2], [50, 13.1], [58, 9.8]];
 export const brauenhoehe = x => { const s = klemme(Math.abs(x), BRAUE[0][0], BRAUE.at(-1)[0]), i = Math.max(1, BRAUE.findIndex(b => b[0] >= s)), [a, b] = [BRAUE[i - 1], BRAUE[i]]; return a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]); };
 /** Anteil brauchbarer Haut: Das offene Auge läge sonst als dunkler Fleck auf dem geschlossenen Lid, die gemalte Braue doppelt hinter den Karten. */
 const hautrein = ([x, y]) => {
-  const s = Math.abs(x), auge = Math.hypot((s - 32.5) / 19, (y - .8) / (y > .8 ? 7.4 : 5.6)), braue = Math.max(0, 6 - s, s - 63) / 4 + Math.abs(y - .8 - brauenhoehe(x)) / 5.6;
+  const s = Math.abs(x), auge = Math.hypot((s - 32.5) / 19, (y - .8) / (y > .8 ? 7.4 : 5.6)), braue = Math.max(0, 6 - s, s - 63) / 4 + Math.abs(y - .8 - brauenhoehe(x)) / 6.9;
   return stufe(.86, 1.12, auge) * stufe(.8, 1.25, braue);
 };
 /** Weicher Haarschatten auf der Haut unter den Brauenkarten, 0–1. */
@@ -40,7 +40,7 @@ export function lidstrich(kanten) {
   return ([x, y]) => {
     const q = oben[x < 0 ? 0 : 1], s = Math.abs(x); if (s < q[0][0] - 2 || s > q.at(-1)[0] + 3 || Math.abs(y) > 14) return [0, 0];
     let i = 1; while (i < q.length - 1 && q[i][0] < s) i++; const [a, b] = [q[i - 1], q[i]], kante = a[1] + (b[1] - a[1]) * klemme((s - a[0]) / Math.max(.01, b[0] - a[0]), 0, 1.4), t = klemme((s - q[0][0]) / (q.at(-1)[0] - q[0][0])), d = y - kante;
-    const rand = stufe(-.06, .06, t) * stufe(1.12, 1, t), weit = .8 + 1.1 * Math.sin(Math.PI * klemme(t, .02, .95)) ** .7;
+    const rand = stufe(-.06, .06, t) * stufe(1.05, .96, t), weit = .8 + 1.1 * Math.sin(Math.PI * klemme(t, .02, .95)) ** .7;
     return [stufe(1.15 + .5 * t, .35, d) * stufe(-1.6, -.5, d) * rand * (.6 + .4 * stufe(.1, .4, t)), stufe(.9, .15, Math.abs(d - weit)) * rand];
   };
 }
@@ -96,8 +96,8 @@ export function augenbild(n, mm, ton = { innen: [84, 60, 39], aussen: [76, 56, 4
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const dx = (x + .5 - n / 2) / mm, dy = (n / 2 - y - .5) / mm, l = Math.hypot(dx, dy), w = Math.atan2(dy, dx), r = l / 5.8, faser = .5 * ring(w + .05 * Math.sin(l * 3), 90, 1) + .3 * ring(w, 210, 2) + .2 * ring(w - .04 * l, 37, 3), krause = stufe(.66, .36, r + .08 * (ring(w, 31, 5) - .5));
     // Iris: Fasern strahlen aus, am Pupillenrand die hellere Krause, aussen der dunkle Limbus. Oben liegt der Schatten des Lids.
-    const iris = ton.innen.map((c, k) => { const g = c * krause + ton.aussen[k] * (1 - krause); return g * (.74 + .52 * faser) * (1 - .42 * stufe(.74, 1.04, r)) * (.5 + .5 * stufe(5, 1.8, dy)) * (1 + .2 * stufe(1, -5, dy)); });
-    const ader = Math.max(0, 1 - Math.abs(ring(w + .13 * Math.sin(l * 1.7) + .05 * Math.sin(l * 4.1), 44, 7) - .5) * 26) * stufe(7.5, 12, l), rosa = stufe(8, 13.5, l), leder = ton.leder.map((c, k) => c * (1 - [.05, .15, .17][k] * rosa) * (1 - [.06, .24, .24][k] * ader) * (.84 + .16 * stufe(5.6, 7.2, l)) * (.68 + .32 * stufe(5, 2.4, dy)));
+    const iris = ton.innen.map((c, k) => { const g = c * krause + ton.aussen[k] * (1 - krause); return g * (.74 + .52 * faser) * (1 - .42 * stufe(.74, 1.04, r)) * (.34 + .66 * stufe(4.2, .4, dy)) * (1 + .2 * stufe(1, -5, dy)); });
+    const ader = Math.max(0, 1 - Math.abs(ring(w + .13 * Math.sin(l * 1.7) + .05 * Math.sin(l * 4.1), 44, 7) - .5) * 26) * stufe(7.5, 12, l), rosa = stufe(8, 13.5, l), leder = ton.leder.map((c, k) => c * (1 - [.05, .15, .17][k] * rosa) * (1 - [.06, .24, .24][k] * ader) * (.84 + .16 * stufe(5.6, 7.2, l)) * (.5 + .5 * stufe(4.2, .2, dy)));
     const p = stufe(2.25, 1.95, l), i = stufe(6.15, 5.25, l), o = 3 * (y * n + x); for (let k = 0; k < 3; k++) aus[o + k] = Math.round(klemme((leder[k] * (1 - i) + iris[k] * i) * (1 - p) + [9, 8, 8][k] * p, 0, 255));
   }
   return aus;

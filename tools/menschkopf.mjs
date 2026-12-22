@@ -37,7 +37,7 @@ const plus = (V, name, t) => { for (const [i, d] of ziel(name)) for (let k = 0; 
 export const BRACHGAENGERIN = {
   alt: .55, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', ohr: { y: 6, z: -8 }, lippenlinie: -70,
   punkte: {
-    lidAussen: [[43.8, -1.3], [46, -1.2, null]], lidInnen: [[19.1, -2.4], [15.6, -4.6, null]], lidOben: [[31, 3], [31.5, 4.5, null]], lidUnten: [[31, -5], [31, -6, null]], lidOben2: [[22.5, 1.6], [22.8, 2.2, null]], lidOben3: [[39, 1.8], [39.8, 2.9, null]], lidUnten2: [[21.6, -4], [21.4, -5.6, null]],
+    lidAussen: [[43.8, -1.3], [46, -2.2, null]], lidInnen: [[19.1, -2.4], [15.6, -4.6, null]], lidOben: [[31, 3], [31.5, 3.3, null]], lidUnten: [[31, -5], [31, -5.1, null]], lidOben2: [[22.5, 1.6], [22.8, 1.1, null]], lidOben3: [[39, 1.8], [39.8, 1.4, null]], lidUnten2: [[21.6, -4], [21.4, -5.2, null]],
     fluegel: [[17, -38], [18, -42, null]], mundwinkel: [[25.5, -67.5], [25.5, -69.8, null]], amorbogen: [[5, -59.8], [5, -63, null]],
   },
   /** Mittellinie: y im Grundnetz → [y, z] im Zielbild; z aus dem Profil, umgerechnet auf den Massstab der Frontansicht (0,86). */
@@ -51,7 +51,7 @@ export const BRACHGAENGERIN = {
    * Tiefe der Wange zwischen Vorderansicht und Profil, mm vor der Hornhaut: Zeile Höhe y, Spalten Abstand zur Mitte. Ohne sie erreichte die Anpassung die Breite über volle
    * Backen (D777): 17 statt 37 mm hinter der Hornhaut bei x 60, y −60. Geschätzt, denn G-150 hat keine Schrägansicht: Jochbein tragend, darunter flach, 5–8 mm schlanker als das Grundgesicht.
    */
-  wange: { x: [28, 36, 44, 50, 55, 60, 64], '-10': [3, 1, -4, -8, -12, -18, -27], '-20': [5, 3, -1, -5, -9, -16, -26], '-30': [7, 4, -1, -5, -10, -18, -29], '-40': [8, 4, -2, -7, -13, -23, -40], '-50': [7, 2, -4, -10, -17, -30, -52], '-60': [6, 0, -7, -14, -23, -40, null], '-70': [3, -3, -10, -18, -30, null, null], '-80': [-1, -7, -16, -26, null, null, null] },
+  wange: { x: [28, 36, 44, 50, 55, 60, 64], '-10': [3, 1, -4, -8, -12, -18, -27], '-20': [5, 3, -1, -5, -9, -16, -26], '-30': [7, 4, -1, -5, -10, -18, -29], '-40': [8, 4, -2, -7, -13, -23, -40], '-50': [7, 2, -4, -10, -17, -30, -52], '-60': [null, 0, -7, -14, -23, -40, null], '-70': [null, -3, -10, -18, -30, null, null], '-80': [-1, -7, -16, -26, null, null, null] },
 };
 /** Erst Formziele (nichtnegative Ausgleichsrechnung, beide Hälften gekoppelt), dann der Rest als weiche Verformung. */
 function passe(n, plan) {
@@ -168,7 +168,7 @@ export function baueKopf(alt, plan = BRACHGAENGERIN) {
   // Lidschluss aus den Ausdruckszielen, danach auf die Kugel gelegt: Ein geschlossenes Lid liegt dem Auge an.
   const lidweg = new Map(); for (const s of ['left', 'right']) for (const [i, d] of ziel(`expression/units/caucasian/eye-${s}-closure`)) lidweg.set(i, d.map(v => v * n.massstab));
   const kugel = (p, luft) => { for (const a of augen) { const d = sub(p, a.mitte), l = laenge(d); if (l < a.radius + luft && d[2] > -4) return a.mitte.map((v, k) => v + d[k] / l * (a.radius + luft)); } return p; };
-  const RUHE = 0; // Die Messpunkte sind schon die Ruhelage: Das Oberlid deckt den oberen Irisrand knapp 1 mm. Mehr liess die Augen schmal wirken (D775).
+  const RUHE = 0; // Die Messpunkte sind schon die Ruhelage. Die Unterteilung zieht die Kante noch rund 0,7 mm vom Auge weg, die Vorgaben liegen deshalb enger als im Zielbild (D778).
   for (const [i, d] of lidweg) { const zu = kugel(n.P[i].map((v, k) => v + d[k]), .45), off = kugel(n.P[i].map((v, k) => v + RUHE * d[k]), .3), w = SPIELORT(off).map((v, k) => v - SPIELORT(n.P[i])[k]); if (!uvVon.has(i)) continue; P[i] = P[i].map((v, k) => v + w[k]); zuPlan[i] = SPIELORT(zu); }
   const formen = MIMIK.map(name => { const X = P.map(p => [...p]); if (name === 'BlickHoch') for (const i of lidweg.keys()) X[i] = X[i].map((v, k) => v - .25 * (zuPlan[i][k] - v)); // Das Oberlid folgt dem Blick.
     for (const [z, t] of Object.entries(AUSDRUCK[name] ?? {})) for (const [i, d] of ziel('expression/units/caucasian/' + z)) { const w = t * n.massstab / 1000; X[i][0] -= w * d[0]; X[i][1] += w * d[1]; X[i][2] -= w * d[2]; } return X; });
@@ -228,6 +228,8 @@ export function baueAugen(kopf, gelenk, { halb = 13, nass = [.02, .02] } = {}) {
       const q = setze(ort.map((v, k) => v + (k === 2 ? .0007 * Math.sin(Math.PI * t) + .00015 + .0034 * stufe(.0035, .0085, w) * Math.sin(Math.PI * t) ** .5 - .0009 * warze : 0)), eins(flach.map((v, k) => v + an * (kugel[k] - v))), [klemm(.5 - d[0] * 1000 / (2 * halb)), klemm(.5 - d[1] * 1000 / (2 * halb))], zu.map((v, k) => v + t * (oz[k] - v))), rosa = (nasal ? 1 : .35) * (1 - stufe(.0022, .0062, w)); [1 - .06 * rosa, 1 - .42 * rosa, 1 - .43 * rosa].forEach((v, k) => { aus.far[3 * q + k] = v; });
     }
     for (let r = 0; r < REIHEN; r++) for (let c = 0; c < SPALTEN; c++) { const p = anf + r * (SPALTEN + 1) + c, x = p + SPALTEN + 1; aus.idx.push(...(seite > 0 ? [p, p + 1, x, x, p + 1, x + 1] : [p, x, p + 1, x, x + 1, p + 1])); } }
+    // Aussen liegt das Augenweiss im Schatten von Lid und Wimpern. Überall gleich hell wirkt es aufgerissen (D778).
+    for (let q = ab; q < aus.pos.length / 3; q++) { if (aus.uv[2 * q] === nass[0]) continue; const f = stufe(5.2, 12, (aus.pos[3 * q] - a.mitte[0]) * Math.sign(a.mitte[0]) * 1000); [.42, .47, .48].forEach((v, k) => { aus.far[3 * q + k] *= 1 - v * f; }); }
   }
   return aus;
 }
