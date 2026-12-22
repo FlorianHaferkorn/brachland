@@ -4291,5 +4291,4432 @@
       "text": "Gmainweg",
       "richtung": 293.0
     }
+  ],
+  "aschefeld": [
+    {
+      "quelle": "knoten",
+      "osmId": 49839961,
+      "ort": [
+        47.7987309,
+        12.1209009
+      ],
+      "art": "ortstafel",
+      "text": "Raubling"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 49840060,
+      "ort": [
+        47.7807764,
+        12.1140102
+      ],
+      "art": "ortstafel",
+      "text": "Kirchdorf"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 94309020,
+      "ort": [
+        47.7998035,
+        12.117358
+      ],
+      "art": "ortstafel",
+      "text": "Raubling"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 94309149,
+      "ort": [
+        47.7728587,
+        12.1003413
+      ],
+      "art": "ortstafel",
+      "text": "Obermühl"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 160443466,
+      "ort": [
+        47.7986456,
+        12.1114133
+      ],
+      "art": "ortstafel",
+      "text": "Raubling"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 186967953,
+      "ort": [
+        47.7923793,
+        12.1052193
+      ],
+      "art": "ortstafel",
+      "text": "Raubling"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 241023505,
+      "ort": [
+        47.7910187,
+        12.0964905
+      ],
+      "art": "ortstafel",
+      "text": "Raubling"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 251613064,
+      "ort": [
+        47.7741259,
+        12.1031891
+      ],
+      "art": "ortstafel",
+      "text": "Obermühl"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 254617307,
+      "ort": [
+        47.7822393,
+        12.1286297
+      ],
+      "art": "ortstafel",
+      "text": "Altenmarkt"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 276655183,
+      "ort": [
+        47.7804235,
+        12.1003641
+      ],
+      "art": "ortstafel",
+      "text": "Raubling"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 276661285,
+      "ort": [
+        47.7752057,
+        12.1010182
+      ],
+      "art": "ortstafel",
+      "text": "Obermühl"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 311992332,
+      "ort": [
+        47.7694698,
+        12.0824726
+      ],
+      "art": "ortstafel",
+      "text": "Großholzhausen"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 311992333,
+      "ort": [
+        47.7691466,
+        12.0832955
+      ],
+      "art": "ortstafel",
+      "text": "Großholzhausen"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 336273570,
+      "ort": [
+        47.7722328,
+        12.1079743
+      ],
+      "art": "ortstafel",
+      "text": "Reischenhart"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 436585834,
+      "ort": [
+        47.8007038,
+        12.1208496
+      ],
+      "art": "ortstafel",
+      "text": "Pfraundorf"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 437551600,
+      "ort": [
+        47.7820232,
+        12.1078123
+      ],
+      "art": "ortstafel",
+      "text": "Kirchdorf"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 767452458,
+      "ort": [
+        47.7763727,
+        12.1079726
+      ],
+      "art": "ortstafel",
+      "text": "Kirchdorf"
+    },
+    {
+      "quelle": "knoten",
+      "osmId": 4119348701,
+      "ort": [
+        47.7916019,
+        12.095534
+      ],
+      "art": "ortstafel",
+      "text": "Grünthal"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 8080610,
+      "ort": [
+        47.7827139,
+        12.1074836
+      ],
+      "art": "strassenname",
+      "text": "Kufsteiner Straße",
+      "richtung": 187.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 8080614,
+      "ort": [
+        47.7808967,
+        12.1087033
+      ],
+      "art": "strassenname",
+      "text": "Neubeurer Straße",
+      "richtung": 252.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 10666716,
+      "ort": [
+        47.7921006,
+        12.1053222
+      ],
+      "art": "strassenname",
+      "text": "Am Kreidenbach",
+      "richtung": 97.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 10666716,
+      "ort": [
+        47.7920667,
+        12.102343
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 10666716,
+      "ort": [
+        47.7919559,
+        12.1029951
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 10666716,
+      "ort": [
+        47.7920249,
+        12.1035522
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 10666716,
+      "ort": [
+        47.7922121,
+        12.1041315
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 10666716,
+      "ort": [
+        47.7921454,
+        12.1048061
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964934,
+      "ort": [
+        47.7969358,
+        12.113091
+      ],
+      "art": "strassenname",
+      "text": "Pirnaer Straße",
+      "richtung": 230.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964934,
+      "ort": [
+        47.7981639,
+        12.1141761
+      ],
+      "art": "strassenname",
+      "text": "Pirnaer Straße",
+      "richtung": 19.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964935,
+      "ort": [
+        47.7993175,
+        12.1125
+      ],
+      "art": "strassenname",
+      "text": "Kelheimer Straße",
+      "richtung": 100.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964937,
+      "ort": [
+        47.7983708,
+        12.1131852
+      ],
+      "art": "strassenname",
+      "text": "Weißenborner Straße",
+      "richtung": 194.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964937,
+      "ort": [
+        47.7996798,
+        12.1138388
+      ],
+      "art": "strassenname",
+      "text": "Weißenborner Straße",
+      "richtung": 24.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964939,
+      "ort": [
+        47.796638,
+        12.1134567
+      ],
+      "art": "strassenname",
+      "text": "Hovener Weg",
+      "richtung": 48.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964941,
+      "ort": [
+        47.7993613,
+        12.1102641
+      ],
+      "art": "strassenname",
+      "text": "Memeler Straße",
+      "richtung": 331.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964944,
+      "ort": [
+        47.7994457,
+        12.1148213
+      ],
+      "art": "strassenname",
+      "text": "Pirnaer Straße",
+      "richtung": 18.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964947,
+      "ort": [
+        47.7962712,
+        12.1140125
+      ],
+      "art": "strassenname",
+      "text": "Berliner Straße",
+      "richtung": 41.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964947,
+      "ort": [
+        47.7954818,
+        12.1136628
+      ],
+      "art": "strassenname",
+      "text": "Berliner Straße",
+      "richtung": 121.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964951,
+      "ort": [
+        47.7960156,
+        12.1143916
+      ],
+      "art": "strassenname",
+      "text": "Stockstadter Straße",
+      "richtung": 42.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964958,
+      "ort": [
+        47.7989307,
+        12.1170461
+      ],
+      "art": "strassenname",
+      "text": "Miesbacher Straße",
+      "richtung": 109.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964958,
+      "ort": [
+        47.7998885,
+        12.1130381
+      ],
+      "art": "strassenname",
+      "text": "Miesbacher Straße",
+      "richtung": 291.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 15964961,
+      "ort": [
+        47.797629,
+        12.1163733
+      ],
+      "art": "strassenname",
+      "text": "Memeler Straße",
+      "richtung": 110.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16786002,
+      "ort": [
+        47.7966871,
+        12.1133981
+      ],
+      "art": "strassenname",
+      "text": "Walsumer Straße",
+      "richtung": 244.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16786005,
+      "ort": [
+        47.8041441,
+        12.1183765
+      ],
+      "art": "strassenname",
+      "text": "St.-Nikolaus-Straße",
+      "richtung": 108.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16786005,
+      "ort": [
+        47.8032104,
+        12.1159954
+      ],
+      "art": "strassenname",
+      "text": "St.-Nikolaus-Straße",
+      "richtung": 177.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16786007,
+      "ort": [
+        47.8016033,
+        12.1136581
+      ],
+      "art": "strassenname",
+      "text": "Aschaffenburger Straße",
+      "richtung": 352.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16786007,
+      "ort": [
+        47.7985132,
+        12.1124447
+      ],
+      "art": "strassenname",
+      "text": "Aschaffenburger Straße",
+      "richtung": 182.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16786011,
+      "ort": [
+        47.797895,
+        12.1152995
+      ],
+      "art": "strassenname",
+      "text": "Heidenauer Straße",
+      "richtung": 18.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16786011,
+      "ort": [
+        47.7960794,
+        12.1142972
+      ],
+      "art": "strassenname",
+      "text": "Heidenauer Straße",
+      "richtung": 211.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16786013,
+      "ort": [
+        47.8015557,
+        12.1167207
+      ],
+      "art": "strassenname",
+      "text": "Am Rossfeld",
+      "richtung": 270.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16786022,
+      "ort": [
+        47.7993613,
+        12.1102641
+      ],
+      "art": "strassenname",
+      "text": "Hoppenbichlstraße",
+      "richtung": 218.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16786027,
+      "ort": [
+        47.8018604,
+        12.1147196
+      ],
+      "art": "strassenname",
+      "text": "Hoppenbichlstraße",
+      "richtung": 257.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16786027,
+      "ort": [
+        47.8028736,
+        12.1159251
+      ],
+      "art": "strassenname",
+      "text": "Hoppenbichlstraße",
+      "richtung": 2.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16945733,
+      "ort": [
+        47.7962806,
+        12.1156377
+      ],
+      "art": "strassenname",
+      "text": "Prinzregentenstraße",
+      "richtung": 199.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 16945735,
+      "ort": [
+        47.8032335,
+        12.1163583
+      ],
+      "art": "strassenname",
+      "text": "Prinzregentenstraße",
+      "richtung": 323.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17095999,
+      "ort": [
+        47.8012555,
+        12.1125211
+      ],
+      "art": "strassenname",
+      "text": "Holzstraße",
+      "richtung": 110.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17096000,
+      "ort": [
+        47.8029574,
+        12.1137493
+      ],
+      "art": "strassenname",
+      "text": "Am Bachfeld",
+      "richtung": 91.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17096002,
+      "ort": [
+        47.8035896,
+        12.1152597
+      ],
+      "art": "strassenname",
+      "text": "Tännelbachstraße",
+      "richtung": 93.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17096002,
+      "ort": [
+        47.8017881,
+        12.1141659
+      ],
+      "art": "strassenname",
+      "text": "Tännelbachstraße",
+      "richtung": 134.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17096003,
+      "ort": [
+        47.8029158,
+        12.1146033
+      ],
+      "art": "strassenname",
+      "text": "Flurweg",
+      "richtung": 355.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17096003,
+      "ort": [
+        47.8018604,
+        12.1147196
+      ],
+      "art": "strassenname",
+      "text": "Flurweg",
+      "richtung": 175.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17097721,
+      "ort": [
+        47.8028931,
+        12.1153147
+      ],
+      "art": "strassenname",
+      "text": "Am Durchgang",
+      "richtung": 177.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17097722,
+      "ort": [
+        47.8048413,
+        12.1156276
+      ],
+      "art": "strassenname",
+      "text": "Im Stockafeld",
+      "richtung": 92.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17450783,
+      "ort": [
+        47.7962806,
+        12.1156377
+      ],
+      "art": "strassenname",
+      "text": "Am Baumgarten",
+      "richtung": 290.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17450785,
+      "ort": [
+        47.7952785,
+        12.1155611
+      ],
+      "art": "strassenname",
+      "text": "Am Baumgarten",
+      "richtung": 18.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17450790,
+      "ort": [
+        47.7938889,
+        12.1139913
+      ],
+      "art": "strassenname",
+      "text": "Herrenchiemseestraße",
+      "richtung": 114.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17450791,
+      "ort": [
+        47.794065,
+        12.1132672
+      ],
+      "art": "strassenname",
+      "text": "Linderhofstraße",
+      "richtung": 178.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17450791,
+      "ort": [
+        47.7941787,
+        12.1100731
+      ],
+      "art": "strassenname",
+      "text": "Linderhofstraße",
+      "richtung": 201.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17450793,
+      "ort": [
+        47.7949939,
+        12.1117476
+      ],
+      "art": "strassenname",
+      "text": "Neuschwansteinstraße",
+      "richtung": 359.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17450793,
+      "ort": [
+        47.7940487,
+        12.111771
+      ],
+      "art": "strassenname",
+      "text": "Neuschwansteinstraße",
+      "richtung": 179.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453753,
+      "ort": [
+        47.7900839,
+        12.1087613
+      ],
+      "art": "strassenname",
+      "text": "Frankenweg",
+      "richtung": 266.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453753,
+      "ort": [
+        47.7901547,
+        12.1107294
+      ],
+      "art": "strassenname",
+      "text": "Frankenweg",
+      "richtung": 86.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453754,
+      "ort": [
+        47.7906988,
+        12.1088061
+      ],
+      "art": "strassenname",
+      "text": "Schwabenweg",
+      "richtung": 267.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453756,
+      "ort": [
+        47.7915231,
+        12.1089281
+      ],
+      "art": "strassenname",
+      "text": "Bayernstraße",
+      "richtung": 267.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453756,
+      "ort": [
+        47.7912222,
+        12.1117121
+      ],
+      "art": "strassenname",
+      "text": "Bayernstraße",
+      "richtung": 121.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453757,
+      "ort": [
+        47.7923793,
+        12.1091802
+      ],
+      "art": "strassenname",
+      "text": "Pfälzerweg",
+      "richtung": 284.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453757,
+      "ort": [
+        47.7920702,
+        12.1109326
+      ],
+      "art": "strassenname",
+      "text": "Pfälzerweg",
+      "richtung": 104.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453759,
+      "ort": [
+        47.7932475,
+        12.1095635
+      ],
+      "art": "strassenname",
+      "text": "Kirchweg",
+      "richtung": 290.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453759,
+      "ort": [
+        47.7922693,
+        12.1127432
+      ],
+      "art": "strassenname",
+      "text": "Kirchweg",
+      "richtung": 117.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453759,
+      "ort": [
+        47.7931535,
+        12.1099394
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453759,
+      "ort": [
+        47.7929677,
+        12.1106062
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453759,
+      "ort": [
+        47.7927645,
+        12.1112618
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453759,
+      "ort": [
+        47.7925546,
+        12.1119126
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453759,
+      "ort": [
+        47.7923338,
+        12.1125555
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453760,
+      "ort": [
+        47.7915394,
+        12.1109394
+      ],
+      "art": "strassenname",
+      "text": "Ludwigsplatz",
+      "richtung": 203.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453760,
+      "ort": [
+        47.7926345,
+        12.11168
+      ],
+      "art": "strassenname",
+      "text": "Ludwigsplatz",
+      "richtung": 25.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453767,
+      "ort": [
+        47.7926345,
+        12.11168
+      ],
+      "art": "strassenname",
+      "text": "König-Ludwig-Straße",
+      "richtung": 206.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453767,
+      "ort": [
+        47.794058,
+        12.1125504
+      ],
+      "art": "strassenname",
+      "text": "König-Ludwig-Straße",
+      "richtung": 8.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453768,
+      "ort": [
+        47.7932475,
+        12.1095635
+      ],
+      "art": "strassenname",
+      "text": "Wittelsbacherstraße",
+      "richtung": 16.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 17453768,
+      "ort": [
+        47.7900839,
+        12.1087613
+      ],
+      "art": "strassenname",
+      "text": "Wittelsbacherstraße",
+      "richtung": 182.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091796,
+      "ort": [
+        47.7825489,
+        12.1028487
+      ],
+      "art": "strassenname",
+      "text": "Kapellenweg",
+      "richtung": 186.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091804,
+      "ort": [
+        47.7827139,
+        12.1074836
+      ],
+      "art": "strassenname",
+      "text": "Bahnhofstraße",
+      "richtung": 101.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091805,
+      "ort": [
+        47.7849313,
+        12.1069653
+      ],
+      "art": "strassenname",
+      "text": "Bahnhofstraße",
+      "richtung": 28.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091809,
+      "ort": [
+        47.7795391,
+        12.1077287
+      ],
+      "art": "strassenname",
+      "text": "Arnikaweg",
+      "richtung": 152.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091815,
+      "ort": [
+        47.7893546,
+        12.1086593
+      ],
+      "art": "strassenname",
+      "text": "Raiffeisenweg",
+      "richtung": 76.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091815,
+      "ort": [
+        47.7891217,
+        12.1072273
+      ],
+      "art": "strassenname",
+      "text": "Raiffeisenweg",
+      "richtung": 256.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091818,
+      "ort": [
+        47.7884596,
+        12.1068843
+      ],
+      "art": "strassenname",
+      "text": "Poststraße",
+      "richtung": 90.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091818,
+      "ort": [
+        47.7885831,
+        12.1053484
+      ],
+      "art": "strassenname",
+      "text": "Poststraße",
+      "richtung": 299.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091825,
+      "ort": [
+        47.7899407,
+        12.1087428
+      ],
+      "art": "strassenname",
+      "text": "Daschlweg",
+      "richtung": 75.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091825,
+      "ort": [
+        47.7884958,
+        12.1071282
+      ],
+      "art": "strassenname",
+      "text": "Daschlweg",
+      "richtung": 173.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091831,
+      "ort": [
+        47.7921006,
+        12.1053222
+      ],
+      "art": "strassenname",
+      "text": "Steinstraße",
+      "richtung": 348.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091846,
+      "ort": [
+        47.791047,
+        12.1146939
+      ],
+      "art": "strassenname",
+      "text": "Friedrich-Fuckel-Straße",
+      "richtung": 130.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091847,
+      "ort": [
+        47.7735474,
+        12.1013985
+      ],
+      "art": "strassenname",
+      "text": "Kapellenweg",
+      "richtung": 139.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091851,
+      "ort": [
+        47.7872317,
+        12.1087565
+      ],
+      "art": "strassenname",
+      "text": "Bahnhofstraße",
+      "richtung": 26.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091860,
+      "ort": [
+        47.7920217,
+        12.1159867
+      ],
+      "art": "strassenname",
+      "text": "Am Holzplatz",
+      "richtung": 124.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 18091860,
+      "ort": [
+        47.7917447,
+        12.113494
+      ],
+      "art": "strassenname",
+      "text": "Am Holzplatz",
+      "richtung": 159.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19201696,
+      "ort": [
+        47.8042623,
+        12.1167317
+      ],
+      "art": "strassenname",
+      "text": "St.-Nikolaus-Straße",
+      "richtung": 124.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19204445,
+      "ort": [
+        47.7938889,
+        12.1139913
+      ],
+      "art": "strassenname",
+      "text": "Prinzregentenstraße",
+      "richtung": 205.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19204445,
+      "ort": [
+        47.7940677,
+        12.1141165
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19204445,
+      "ort": [
+        47.7944173,
+        12.1143612
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19204445,
+      "ort": [
+        47.7947669,
+        12.1146058
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19204445,
+      "ort": [
+        47.7951165,
+        12.1148503
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19204445,
+      "ort": [
+        47.7954671,
+        12.1150914
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19204445,
+      "ort": [
+        47.795819,
+        12.1153288
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19204445,
+      "ort": [
+        47.7961713,
+        12.1155646
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19204447,
+      "ort": [
+        47.7962806,
+        12.1156377
+      ],
+      "art": "strassenname",
+      "text": "Walsumer Straße",
+      "richtung": 107.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19838696,
+      "ort": [
+        47.7871002,
+        12.0997802
+      ],
+      "art": "strassenname",
+      "text": "Meisenweg",
+      "richtung": 171.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19838696,
+      "ort": [
+        47.7897527,
+        12.0995368
+      ],
+      "art": "strassenname",
+      "text": "Meisenweg",
+      "richtung": 6.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19846266,
+      "ort": [
+        47.7867142,
+        12.0977917
+      ],
+      "art": "strassenname",
+      "text": "Nicklheimer Straße",
+      "richtung": 258.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19846266,
+      "ort": [
+        47.7869997,
+        12.1057237
+      ],
+      "art": "strassenname",
+      "text": "Nicklheimer Straße",
+      "richtung": 63.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19846267,
+      "ort": [
+        47.7868491,
+        12.1070408
+      ],
+      "art": "strassenname",
+      "text": "Nicklheimer Straße",
+      "richtung": 276.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19846267,
+      "ort": [
+        47.7872317,
+        12.1087565
+      ],
+      "art": "strassenname",
+      "text": "Nicklheimer Straße",
+      "richtung": 75.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19846268,
+      "ort": [
+        47.7869029,
+        12.0989499
+      ],
+      "art": "strassenname",
+      "text": "Eulenweg",
+      "richtung": 164.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19846268,
+      "ort": [
+        47.789811,
+        12.09853
+      ],
+      "art": "strassenname",
+      "text": "Eulenweg",
+      "richtung": 11.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19846270,
+      "ort": [
+        47.7867142,
+        12.0977917
+      ],
+      "art": "strassenname",
+      "text": "Kuckucksweg",
+      "richtung": 149.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19846270,
+      "ort": [
+        47.790155,
+        12.097622
+      ],
+      "art": "strassenname",
+      "text": "Kuckucksweg",
+      "richtung": 17.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847518,
+      "ort": [
+        47.7873044,
+        12.1006369
+      ],
+      "art": "strassenname",
+      "text": "Starenweg",
+      "richtung": 174.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847518,
+      "ort": [
+        47.789653,
+        12.100541
+      ],
+      "art": "strassenname",
+      "text": "Starenweg",
+      "richtung": 3.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847522,
+      "ort": [
+        47.7873767,
+        12.1017307
+      ],
+      "art": "strassenname",
+      "text": "Finkenweg",
+      "richtung": 187.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847522,
+      "ort": [
+        47.7893263,
+        12.1020344
+      ],
+      "art": "strassenname",
+      "text": "Finkenweg",
+      "richtung": 4.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847523,
+      "ort": [
+        47.7882516,
+        12.1038125
+      ],
+      "art": "strassenname",
+      "text": "Drosselweg",
+      "richtung": 142.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847526,
+      "ort": [
+        47.7869997,
+        12.1057237
+      ],
+      "art": "strassenname",
+      "text": "Steinstraße",
+      "richtung": 152.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847526,
+      "ort": [
+        47.7885831,
+        12.1053484
+      ],
+      "art": "strassenname",
+      "text": "Steinstraße",
+      "richtung": 24.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847528,
+      "ort": [
+        47.7875047,
+        12.1054164
+      ],
+      "art": "strassenname",
+      "text": "Amselweg",
+      "richtung": 68.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847528,
+      "ort": [
+        47.7877883,
+        12.1035841
+      ],
+      "art": "strassenname",
+      "text": "Amselweg",
+      "richtung": 289.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847529,
+      "ort": [
+        47.7868491,
+        12.1070408
+      ],
+      "art": "strassenname",
+      "text": "Angerherrnweg",
+      "richtung": 174.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847529,
+      "ort": [
+        47.7884596,
+        12.1068843
+      ],
+      "art": "strassenname",
+      "text": "Angerherrnweg",
+      "richtung": 7.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847530,
+      "ort": [
+        47.7877037,
+        12.1068946
+      ],
+      "art": "strassenname",
+      "text": "Hirterstraße",
+      "richtung": 246.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847530,
+      "ort": [
+        47.7882742,
+        12.1095088
+      ],
+      "art": "strassenname",
+      "text": "Hirterstraße",
+      "richtung": 125.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847536,
+      "ort": [
+        47.7891536,
+        12.102928
+      ],
+      "art": "strassenname",
+      "text": "Sommerweg",
+      "richtung": 189.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847536,
+      "ort": [
+        47.7903482,
+        12.1031459
+      ],
+      "art": "strassenname",
+      "text": "Sommerweg",
+      "richtung": 358.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847539,
+      "ort": [
+        47.7893948,
+        12.1017606
+      ],
+      "art": "strassenname",
+      "text": "Herbstweg",
+      "richtung": 170.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847539,
+      "ort": [
+        47.7905723,
+        12.1022607
+      ],
+      "art": "strassenname",
+      "text": "Herbstweg",
+      "richtung": 34.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847540,
+      "ort": [
+        47.7896723,
+        12.1003777
+      ],
+      "art": "strassenname",
+      "text": "Winterweg",
+      "richtung": 193.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847540,
+      "ort": [
+        47.7909049,
+        12.100711
+      ],
+      "art": "strassenname",
+      "text": "Winterweg",
+      "richtung": 6.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847541,
+      "ort": [
+        47.7909049,
+        12.100711
+      ],
+      "art": "strassenname",
+      "text": "Moorbadweg",
+      "richtung": 97.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847541,
+      "ort": [
+        47.7909347,
+        12.1003797
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847541,
+      "ort": [
+        47.7910003,
+        12.0996508
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847541,
+      "ort": [
+        47.7911876,
+        12.0990114
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847541,
+      "ort": [
+        47.7916145,
+        12.0992903
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847545,
+      "ort": [
+        47.7903482,
+        12.1031459
+      ],
+      "art": "strassenname",
+      "text": "Moorbadweg",
+      "richtung": 110.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847545,
+      "ort": [
+        47.7904401,
+        12.1027831
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847545,
+      "ort": [
+        47.7905854,
+        12.1022073
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847545,
+      "ort": [
+        47.7907269,
+        12.1016294
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 19847545,
+      "ort": [
+        47.7908565,
+        12.1010456
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462951,
+      "ort": [
+        47.7903482,
+        12.1031459
+      ],
+      "art": "strassenname",
+      "text": "Am Kreidenbach",
+      "richtung": 215.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462957,
+      "ort": [
+        47.7886941,
+        12.105375
+      ],
+      "art": "strassenname",
+      "text": "Grünthalstraße",
+      "richtung": 121.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462957,
+      "ort": [
+        47.7896723,
+        12.1003777
+      ],
+      "art": "strassenname",
+      "text": "Grünthalstraße",
+      "richtung": 280.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462958,
+      "ort": [
+        47.790155,
+        12.097622
+      ],
+      "art": "strassenname",
+      "text": "Grünthalstraße",
+      "richtung": 146.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462958,
+      "ort": [
+        47.7910187,
+        12.0964905
+      ],
+      "art": "strassenname",
+      "text": "Grünthalstraße",
+      "richtung": 310.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462958,
+      "ort": [
+        47.7903491,
+        12.0974287
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462958,
+      "ort": [
+        47.7907296,
+        12.0969855
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462967,
+      "ort": [
+        47.7991334,
+        12.1092648
+      ],
+      "art": "strassenname",
+      "text": "Moos",
+      "richtung": 88.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462968,
+      "ort": [
+        47.801122,
+        12.1059336
+      ],
+      "art": "strassenname",
+      "text": "Obergrünthal",
+      "richtung": 166.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462968,
+      "ort": [
+        47.8030587,
+        12.0967165
+      ],
+      "art": "strassenname",
+      "text": "Obergrünthal",
+      "richtung": 233.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462969,
+      "ort": [
+        47.801122,
+        12.1059336
+      ],
+      "art": "strassenname",
+      "text": "Moos",
+      "richtung": 355.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462970,
+      "ort": [
+        47.8003464,
+        12.1058663
+      ],
+      "art": "strassenname",
+      "text": "Moos",
+      "richtung": 317.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22462998,
+      "ort": [
+        47.8003464,
+        12.1058663
+      ],
+      "art": "strassenname",
+      "text": "Grünthal",
+      "richtung": 142.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22463014,
+      "ort": [
+        47.7930511,
+        12.0914557
+      ],
+      "art": "strassenname",
+      "text": "Grünthal",
+      "richtung": 297.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 22463015,
+      "ort": [
+        47.7930511,
+        12.0914557
+      ],
+      "art": "strassenname",
+      "text": "Fuchsbichl",
+      "richtung": 117.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23252300,
+      "ort": [
+        47.7735474,
+        12.1013985
+      ],
+      "art": "strassenname",
+      "text": "Kirchdorfer Straße",
+      "richtung": 41.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23402348,
+      "ort": [
+        47.7823432,
+        12.1325154
+      ],
+      "art": "strassenname",
+      "text": "Brünnsteinstraße",
+      "richtung": 173.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23402348,
+      "ort": [
+        47.784673,
+        12.1322727
+      ],
+      "art": "strassenname",
+      "text": "Brünnsteinstraße",
+      "richtung": 359.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23402556,
+      "ort": [
+        47.7820259,
+        12.132946
+      ],
+      "art": "strassenname",
+      "text": "Mitterstraße",
+      "richtung": 227.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23402557,
+      "ort": [
+        47.7842354,
+        12.1322823
+      ],
+      "art": "strassenname",
+      "text": "Breitensteinstraße",
+      "richtung": 278.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23511056,
+      "ort": [
+        47.779111,
+        12.1298172
+      ],
+      "art": "strassenname",
+      "text": "Schopperstraße",
+      "richtung": 268.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23739266,
+      "ort": [
+        47.7835652,
+        12.1323336
+      ],
+      "art": "strassenname",
+      "text": "Petersbergstraße",
+      "richtung": 279.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23739267,
+      "ort": [
+        47.7829091,
+        12.132378
+      ],
+      "art": "strassenname",
+      "text": "Soinweg",
+      "richtung": 267.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23753278,
+      "ort": [
+        47.7819594,
+        12.1269104
+      ],
+      "art": "strassenname",
+      "text": "Innstraße",
+      "richtung": 64.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23984203,
+      "ort": [
+        47.7789215,
+        12.1022501
+      ],
+      "art": "strassenname",
+      "text": "Kapellenweg",
+      "richtung": 118.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23984204,
+      "ort": [
+        47.7825467,
+        12.102232
+      ],
+      "art": "strassenname",
+      "text": "Spöcker Straße",
+      "richtung": 51.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 23984428,
+      "ort": [
+        47.7693198,
+        12.0822553
+      ],
+      "art": "strassenname",
+      "text": "Kirchfeldgasse",
+      "richtung": 108.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 24470612,
+      "ort": [
+        47.7975934,
+        12.1205277
+      ],
+      "art": "strassenname",
+      "text": "Angererstraße",
+      "richtung": 287.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 24585492,
+      "ort": [
+        47.773848,
+        12.1064473
+      ],
+      "art": "strassenname",
+      "text": "Mitterweg",
+      "richtung": 281.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 24989101,
+      "ort": [
+        47.7784897,
+        12.1130947
+      ],
+      "art": "strassenname",
+      "text": "Thalreit",
+      "richtung": 21.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 24989101,
+      "ort": [
+        47.7760527,
+        12.1126594
+      ],
+      "art": "strassenname",
+      "text": "Thalreit",
+      "richtung": 264.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 24989309,
+      "ort": [
+        47.770078,
+        12.1114479
+      ],
+      "art": "strassenname",
+      "text": "Eggerweg",
+      "richtung": 340.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 24989311,
+      "ort": [
+        47.7690677,
+        12.1065572
+      ],
+      "art": "strassenname",
+      "text": "Friedrich-Ritter-Straße",
+      "richtung": 312.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 24989315,
+      "ort": [
+        47.7690677,
+        12.1065572
+      ],
+      "art": "strassenname",
+      "text": "Rufstraße",
+      "richtung": 257.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 24989316,
+      "ort": [
+        47.7691957,
+        12.1089202
+      ],
+      "art": "strassenname",
+      "text": "Kirchplatz",
+      "richtung": 351.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 24989414,
+      "ort": [
+        47.7692465,
+        12.1127669
+      ],
+      "art": "strassenname",
+      "text": "Leitenstraße",
+      "richtung": 333.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25381647,
+      "ort": [
+        47.7853449,
+        12.1073966
+      ],
+      "art": "strassenname",
+      "text": "Heckenweg",
+      "richtung": 112.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25381890,
+      "ort": [
+        47.7866679,
+        12.0943007
+      ],
+      "art": "strassenname",
+      "text": "Altmoos",
+      "richtung": 22.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382108,
+      "ort": [
+        47.7825489,
+        12.1028487
+      ],
+      "art": "strassenname",
+      "text": "Am Ammer",
+      "richtung": 84.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382111,
+      "ort": [
+        47.7789215,
+        12.1022501
+      ],
+      "art": "strassenname",
+      "text": "Akeleiweg",
+      "richtung": 267.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382331,
+      "ort": [
+        47.7814753,
+        12.1006454
+      ],
+      "art": "strassenname",
+      "text": "Rohretweg",
+      "richtung": 101.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382331,
+      "ort": [
+        47.781518,
+        12.1003446
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382331,
+      "ort": [
+        47.7815978,
+        12.0997821
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382331,
+      "ort": [
+        47.7816775,
+        12.0992197
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382331,
+      "ort": [
+        47.7817573,
+        12.0986572
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382331,
+      "ort": [
+        47.7813041,
+        12.0986632
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382331,
+      "ort": [
+        47.7810031,
+        12.0989335
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382331,
+      "ort": [
+        47.7808964,
+        12.0994859
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382331,
+      "ort": [
+        47.7807741,
+        12.1000312
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382433,
+      "ort": [
+        47.7851179,
+        12.0995358
+      ],
+      "art": "strassenname",
+      "text": "Bauhofstraße",
+      "richtung": 43.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382437,
+      "ort": [
+        47.7818037,
+        12.0983302
+      ],
+      "art": "strassenname",
+      "text": "Bauhofstraße",
+      "richtung": 177.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382437,
+      "ort": [
+        47.7836466,
+        12.097909
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382437,
+      "ort": [
+        47.7832668,
+        12.0979958
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382437,
+      "ort": [
+        47.7829069,
+        12.0982519
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382437,
+      "ort": [
+        47.7825061,
+        12.0983304
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382437,
+      "ort": [
+        47.7821028,
+        12.0983123
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382880,
+      "ort": [
+        47.7738212,
+        12.1018603
+      ],
+      "art": "strassenname",
+      "text": "Reisererweg",
+      "richtung": 344.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25382881,
+      "ort": [
+        47.7739726,
+        12.1021849
+      ],
+      "art": "strassenname",
+      "text": "Mühlenstraße",
+      "richtung": 159.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383249,
+      "ort": [
+        47.7883926,
+        12.1202751
+      ],
+      "art": "strassenname",
+      "text": "Fährweg",
+      "richtung": 39.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383249,
+      "ort": [
+        47.7882768,
+        12.1180985
+      ],
+      "art": "strassenname",
+      "text": "Fährweg",
+      "richtung": 273.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383253,
+      "ort": [
+        47.7882768,
+        12.1180985
+      ],
+      "art": "strassenname",
+      "text": "Innstraße",
+      "richtung": 51.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383253,
+      "ort": [
+        47.7868546,
+        12.1106253
+      ],
+      "art": "strassenname",
+      "text": "Innstraße",
+      "richtung": 255.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383254,
+      "ort": [
+        47.789482,
+        12.1163049
+      ],
+      "art": "strassenname",
+      "text": "Heubergweg",
+      "richtung": 343.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383255,
+      "ort": [
+        47.7887046,
+        12.1166476
+      ],
+      "art": "strassenname",
+      "text": "Samerweg",
+      "richtung": 74.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383255,
+      "ort": [
+        47.7883254,
+        12.1145609
+      ],
+      "art": "strassenname",
+      "text": "Samerweg",
+      "richtung": 254.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383256,
+      "ort": [
+        47.7906106,
+        12.1139815
+      ],
+      "art": "strassenname",
+      "text": "Wendelsteinstraße",
+      "richtung": 346.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383256,
+      "ort": [
+        47.7875609,
+        12.1146794
+      ],
+      "art": "strassenname",
+      "text": "Wendelsteinstraße",
+      "richtung": 176.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383257,
+      "ort": [
+        47.7889168,
+        12.1143971
+      ],
+      "art": "strassenname",
+      "text": "Hochriesstraße",
+      "richtung": 75.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383257,
+      "ort": [
+        47.7890073,
+        12.1111116
+      ],
+      "art": "strassenname",
+      "text": "Hochriesstraße",
+      "richtung": 292.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383258,
+      "ort": [
+        47.7871015,
+        12.1120736
+      ],
+      "art": "strassenname",
+      "text": "Petersbergweg",
+      "richtung": 167.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383258,
+      "ort": [
+        47.7886852,
+        12.1122817
+      ],
+      "art": "strassenname",
+      "text": "Petersbergweg",
+      "richtung": 8.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383259,
+      "ort": [
+        47.7900468,
+        12.1121002
+      ],
+      "art": "strassenname",
+      "text": "Traithenstraße",
+      "richtung": 317.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383259,
+      "ort": [
+        47.7886678,
+        12.1129731
+      ],
+      "art": "strassenname",
+      "text": "Traithenstraße",
+      "richtung": 167.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383260,
+      "ort": [
+        47.7888509,
+        12.1116633
+      ],
+      "art": "strassenname",
+      "text": "Sudelfeldstraße",
+      "richtung": 208.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383260,
+      "ort": [
+        47.7897676,
+        12.1124819
+      ],
+      "art": "strassenname",
+      "text": "Sudelfeldstraße",
+      "richtung": 40.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383439,
+      "ort": [
+        47.780849,
+        12.1120668
+      ],
+      "art": "strassenname",
+      "text": "Schneerosenweg",
+      "richtung": 20.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383439,
+      "ort": [
+        47.7794637,
+        12.1110677
+      ],
+      "art": "strassenname",
+      "text": "Schneerosenweg",
+      "richtung": 206.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383442,
+      "ort": [
+        47.7794301,
+        12.1097462
+      ],
+      "art": "strassenname",
+      "text": "Enzianweg",
+      "richtung": 56.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25383443,
+      "ort": [
+        47.7802571,
+        12.1116548
+      ],
+      "art": "strassenname",
+      "text": "Almrauschweg",
+      "richtung": 94.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25414965,
+      "ort": [
+        47.804584,
+        12.1198681
+      ],
+      "art": "strassenname",
+      "text": "Erlenweg",
+      "richtung": 247.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25749997,
+      "ort": [
+        47.7763361,
+        12.1075893
+      ],
+      "art": "strassenname",
+      "text": "Wickenweg",
+      "richtung": 350.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25749998,
+      "ort": [
+        47.7764108,
+        12.1076029
+      ],
+      "art": "strassenname",
+      "text": "Primelweg",
+      "richtung": 157.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846766,
+      "ort": [
+        47.7891516,
+        12.1143598
+      ],
+      "art": "strassenname",
+      "text": "Kampenweg",
+      "richtung": 255.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846766,
+      "ort": [
+        47.789482,
+        12.1163049
+      ],
+      "art": "strassenname",
+      "text": "Kampenweg",
+      "richtung": 75.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846768,
+      "ort": [
+        47.7883926,
+        12.1202751
+      ],
+      "art": "strassenname",
+      "text": "Am Arzerbach",
+      "richtung": 178.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846768,
+      "ort": [
+        47.7917477,
+        12.1195665
+      ],
+      "art": "strassenname",
+      "text": "Am Arzerbach",
+      "richtung": 335.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846770,
+      "ort": [
+        47.7885311,
+        12.1180264
+      ],
+      "art": "strassenname",
+      "text": "Kleinholzweg",
+      "richtung": 254.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846770,
+      "ort": [
+        47.7888986,
+        12.120178
+      ],
+      "art": "strassenname",
+      "text": "Kleinholzweg",
+      "richtung": 76.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846771,
+      "ort": [
+        47.7886532,
+        12.1186835
+      ],
+      "art": "strassenname",
+      "text": "Holzacker",
+      "richtung": 177.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846771,
+      "ort": [
+        47.7910144,
+        12.1189849
+      ],
+      "art": "strassenname",
+      "text": "Holzacker",
+      "richtung": 29.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846772,
+      "ort": [
+        47.788835,
+        12.1197786
+      ],
+      "art": "strassenname",
+      "text": "Holzbreitenweg",
+      "richtung": 173.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846772,
+      "ort": [
+        47.7912388,
+        12.1182372
+      ],
+      "art": "strassenname",
+      "text": "Holzbreitenweg",
+      "richtung": 294.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846773,
+      "ort": [
+        47.7909662,
+        12.1191673
+      ],
+      "art": "strassenname",
+      "text": "Wasseracker",
+      "richtung": 203.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846773,
+      "ort": [
+        47.7928167,
+        12.119559
+      ],
+      "art": "strassenname",
+      "text": "Wasseracker",
+      "richtung": 340.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846774,
+      "ort": [
+        47.7882768,
+        12.1180985
+      ],
+      "art": "strassenname",
+      "text": "Im Einfang",
+      "richtung": 169.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846774,
+      "ort": [
+        47.789717,
+        12.1175067
+      ],
+      "art": "strassenname",
+      "text": "Im Einfang",
+      "richtung": 353.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25846775,
+      "ort": [
+        47.7917103,
+        12.1172016
+      ],
+      "art": "strassenname",
+      "text": "Rosenheimer Straße",
+      "richtung": 79.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968789,
+      "ort": [
+        47.7936584,
+        12.118816
+      ],
+      "art": "strassenname",
+      "text": "Am Wasserhorn",
+      "richtung": 338.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968792,
+      "ort": [
+        47.7934296,
+        12.1189548
+      ],
+      "art": "strassenname",
+      "text": "Sankt-Erasmus-Straße",
+      "richtung": 251.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968793,
+      "ort": [
+        47.794186,
+        12.1211174
+      ],
+      "art": "strassenname",
+      "text": "Sankt-Erasmus-Straße",
+      "richtung": 103.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968795,
+      "ort": [
+        47.7902483,
+        12.1203198
+      ],
+      "art": "strassenname",
+      "text": "Marterbreitenweg",
+      "richtung": 88.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968795,
+      "ort": [
+        47.7901747,
+        12.1175264
+      ],
+      "art": "strassenname",
+      "text": "Marterbreitenweg",
+      "richtung": 268.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968884,
+      "ort": [
+        47.7876074,
+        12.1149738
+      ],
+      "art": "strassenname",
+      "text": "Kranzhornweg",
+      "richtung": 354.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968885,
+      "ort": [
+        47.7867542,
+        12.1158012
+      ],
+      "art": "strassenname",
+      "text": "Kranzhornweg",
+      "richtung": 84.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968886,
+      "ort": [
+        47.7880039,
+        12.114635
+      ],
+      "art": "strassenname",
+      "text": "Steinbergweg",
+      "richtung": 76.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968886,
+      "ort": [
+        47.7875617,
+        12.1119734
+      ],
+      "art": "strassenname",
+      "text": "Steinbergweg",
+      "richtung": 256.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968887,
+      "ort": [
+        47.7883819,
+        12.1145432
+      ],
+      "art": "strassenname",
+      "text": "Feichteckweg",
+      "richtung": 75.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968887,
+      "ort": [
+        47.7879674,
+        12.112114
+      ],
+      "art": "strassenname",
+      "text": "Feichteckweg",
+      "richtung": 255.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968888,
+      "ort": [
+        47.7887811,
+        12.1118892
+      ],
+      "art": "strassenname",
+      "text": "Brünnsteinstraße",
+      "richtung": 27.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 25968888,
+      "ort": [
+        47.7868546,
+        12.1106253
+      ],
+      "art": "strassenname",
+      "text": "Brünnsteinstraße",
+      "richtung": 186.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26331281,
+      "ort": [
+        47.7949574,
+        12.1196672
+      ],
+      "art": "strassenname",
+      "text": "Veichtbauernweg",
+      "richtung": 279.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26331281,
+      "ort": [
+        47.7951934,
+        12.1212445
+      ],
+      "art": "strassenname",
+      "text": "Veichtbauernweg",
+      "richtung": 62.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26331418,
+      "ort": [
+        47.787263,
+        12.1130067
+      ],
+      "art": "strassenname",
+      "text": "Breitensteinweg",
+      "richtung": 356.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26331421,
+      "ort": [
+        47.7874659,
+        12.1141784
+      ],
+      "art": "strassenname",
+      "text": "Spitzsteinweg",
+      "richtung": 357.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26331829,
+      "ort": [
+        47.7808967,
+        12.1087033
+      ],
+      "art": "strassenname",
+      "text": "Brunellenweg",
+      "richtung": 66.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26331980,
+      "ort": [
+        47.7690125,
+        12.1158805
+      ],
+      "art": "strassenname",
+      "text": "Aschenbüchelweg",
+      "richtung": 185.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26332056,
+      "ort": [
+        47.7709305,
+        12.1088256
+      ],
+      "art": "strassenname",
+      "text": "Staucherfeldweg",
+      "richtung": 71.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26332056,
+      "ort": [
+        47.7702598,
+        12.1057871
+      ],
+      "art": "strassenname",
+      "text": "Staucherfeldweg",
+      "richtung": 251.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26332071,
+      "ort": [
+        47.7707263,
+        12.1079018
+      ],
+      "art": "strassenname",
+      "text": "Brandlweg",
+      "richtung": 348.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26332071,
+      "ort": [
+        47.7691214,
+        12.1078844
+      ],
+      "art": "strassenname",
+      "text": "Brandlweg",
+      "richtung": 186.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26332072,
+      "ort": [
+        47.7701936,
+        12.1080603
+      ],
+      "art": "strassenname",
+      "text": "Hafnerweg",
+      "richtung": 271.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 26516719,
+      "ort": [
+        47.7794681,
+        12.1109964
+      ],
+      "art": "strassenname",
+      "text": "Maiglöckerlweg",
+      "richtung": 17.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 27018617,
+      "ort": [
+        47.7717553,
+        12.0945896
+      ],
+      "art": "strassenname",
+      "text": "Unteraich",
+      "richtung": 14.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 27018617,
+      "ort": [
+        47.771332,
+        12.0965903
+      ],
+      "art": "strassenname",
+      "text": "Unteraich",
+      "richtung": 39.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 28799671,
+      "ort": [
+        47.7717553,
+        12.0945896
+      ],
+      "art": "strassenname",
+      "text": "Auf der Gröb",
+      "richtung": 192.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 28799674,
+      "ort": [
+        47.7697935,
+        12.0907572
+      ],
+      "art": "strassenname",
+      "text": "Aich",
+      "richtung": 245.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 30284268,
+      "ort": [
+        47.7808967,
+        12.1087033
+      ],
+      "art": "strassenname",
+      "text": "Kufsteiner Straße",
+      "richtung": 348.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 30477769,
+      "ort": [
+        47.7690012,
+        12.1107066
+      ],
+      "art": "strassenname",
+      "text": "Mitterweg",
+      "richtung": 159.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 31969778,
+      "ort": [
+        47.7799065,
+        12.1088528
+      ],
+      "art": "strassenname",
+      "text": "Kufsteiner Straße",
+      "richtung": 175.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 36937748,
+      "ort": [
+        47.7714714,
+        12.0853304
+      ],
+      "art": "strassenname",
+      "text": "Kirchdorfer Straße",
+      "richtung": 249.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 36937973,
+      "ort": [
+        47.7741259,
+        12.1031891
+      ],
+      "art": "strassenname",
+      "text": "Kirchdorfer Straße",
+      "richtung": 86.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 36938056,
+      "ort": [
+        47.7890514,
+        12.1100087
+      ],
+      "art": "strassenname",
+      "text": "Bahnhofstraße",
+      "richtung": 23.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 36938220,
+      "ort": [
+        47.7906106,
+        12.1139815
+      ],
+      "art": "strassenname",
+      "text": "Kufsteiner Straße",
+      "richtung": 67.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 36938888,
+      "ort": [
+        47.7725645,
+        12.1049494
+      ],
+      "art": "strassenname",
+      "text": "Kufsteiner Straße",
+      "richtung": 346.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 36963380,
+      "ort": [
+        47.7908405,
+        12.1143848
+      ],
+      "art": "strassenname",
+      "text": "Rosenheimer Straße",
+      "richtung": 49.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 37389309,
+      "ort": [
+        47.8020914,
+        12.1199498
+      ],
+      "art": "strassenname",
+      "text": "Brunauer Weg",
+      "richtung": 77.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 37389311,
+      "ort": [
+        47.8019061,
+        12.1200761
+      ],
+      "art": "strassenname",
+      "text": "Pappelweg",
+      "richtung": 30.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 37389394,
+      "ort": [
+        47.8013502,
+        12.1204931
+      ],
+      "art": "strassenname",
+      "text": "Eichenweg",
+      "richtung": 243.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 37389395,
+      "ort": [
+        47.8021838,
+        12.119896
+      ],
+      "art": "strassenname",
+      "text": "Eschenweg",
+      "richtung": 236.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 37389691,
+      "ort": [
+        47.7958244,
+        12.119978
+      ],
+      "art": "strassenname",
+      "text": "Wirtsweg",
+      "richtung": 266.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 37389693,
+      "ort": [
+        47.7953943,
+        12.1230529
+      ],
+      "art": "strassenname",
+      "text": "Veichtbauernweg",
+      "richtung": 93.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 37389694,
+      "ort": [
+        47.7953183,
+        12.1219717
+      ],
+      "art": "strassenname",
+      "text": "Am Arzerbach",
+      "richtung": 13.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 37427733,
+      "ort": [
+        47.7802207,
+        12.1181058
+      ],
+      "art": "strassenname",
+      "text": "Arzerwiese",
+      "richtung": 243.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 37429169,
+      "ort": [
+        47.7929831,
+        12.1189363
+      ],
+      "art": "strassenname",
+      "text": "Am Direktorberg",
+      "richtung": 82.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 37429919,
+      "ort": [
+        47.7807217,
+        12.1144254
+      ],
+      "art": "strassenname",
+      "text": "Neubeurer Straße",
+      "richtung": 282.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 38587370,
+      "ort": [
+        47.7707714,
+        12.0938578
+      ],
+      "art": "strassenname",
+      "text": "Aich",
+      "richtung": 29.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 42394893,
+      "ort": [
+        47.769907,
+        12.083402
+      ],
+      "art": "strassenname",
+      "text": "Kirchdorfer Straße",
+      "richtung": 56.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 54366457,
+      "ort": [
+        47.7691437,
+        12.0820742
+      ],
+      "art": "strassenname",
+      "text": "Falkensteinerweg",
+      "richtung": 90.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 67246863,
+      "ort": [
+        47.7822393,
+        12.1286297
+      ],
+      "art": "strassenname",
+      "text": "Innlände",
+      "richtung": 352.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 67246863,
+      "ort": [
+        47.779111,
+        12.1298172
+      ],
+      "art": "strassenname",
+      "text": "Innlände",
+      "richtung": 94.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 67246869,
+      "ort": [
+        47.7822393,
+        12.1286297
+      ],
+      "art": "strassenname",
+      "text": "Innstraße",
+      "richtung": 259.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 70166101,
+      "ort": [
+        47.7807955,
+        12.113102
+      ],
+      "art": "strassenname",
+      "text": "Neubeurer Straße",
+      "richtung": 262.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 107100758,
+      "ort": [
+        47.7810926,
+        12.1241886
+      ],
+      "art": "strassenname",
+      "text": "Werkstraße",
+      "richtung": 332.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 108203522,
+      "ort": [
+        47.7831412,
+        12.1029864
+      ],
+      "art": "strassenname",
+      "text": "Cornelius Rechenberg Allee",
+      "richtung": 101.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 111266508,
+      "ort": [
+        47.7795391,
+        12.1077287
+      ],
+      "art": "strassenname",
+      "text": "Akeleiweg",
+      "richtung": 91.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 119922751,
+      "ort": [
+        47.7692465,
+        12.1127669
+      ],
+      "art": "strassenname",
+      "text": "Friedrich-Ritter-Straße",
+      "richtung": 282.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 135452831,
+      "ort": [
+        47.769907,
+        12.083402
+      ],
+      "art": "strassenname",
+      "text": "Schullerstraße",
+      "richtung": 5.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 139787824,
+      "ort": [
+        47.7975934,
+        12.1205277
+      ],
+      "art": "strassenname",
+      "text": "Rosenheimer Straße",
+      "richtung": 192.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 139787824,
+      "ort": [
+        47.7985467,
+        12.1208405
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 139787824,
+      "ort": [
+        47.798108,
+        12.1206965
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 139787824,
+      "ort": [
+        47.7976694,
+        12.1205526
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 139787826,
+      "ort": [
+        47.7837575,
+        12.1068071
+      ],
+      "art": "strassenname",
+      "text": "Kufsteiner Straße",
+      "richtung": 204.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 163057616,
+      "ort": [
+        47.7851179,
+        12.0995358
+      ],
+      "art": "strassenname",
+      "text": "Neue Kreisstraße",
+      "richtung": 134.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 163057616,
+      "ort": [
+        47.7865811,
+        12.0976364
+      ],
+      "art": "strassenname",
+      "text": "Neue Kreisstraße",
+      "richtung": 296.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 163057617,
+      "ort": [
+        47.7843885,
+        12.103652
+      ],
+      "art": "strassenname",
+      "text": "Neue Kreisstraße",
+      "richtung": 101.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 163057618,
+      "ort": [
+        47.7849313,
+        12.1069653
+      ],
+      "art": "strassenname",
+      "text": "Neue Kreisstraße",
+      "richtung": 115.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 163057620,
+      "ort": [
+        47.788328,
+        12.0815949
+      ],
+      "art": "strassenname",
+      "text": "Nicklheimer Straße",
+      "richtung": 293.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 172202236,
+      "ort": [
+        47.7908731,
+        12.1329849
+      ],
+      "art": "strassenname",
+      "text": "Baderstraße",
+      "richtung": 279.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 200041433,
+      "ort": [
+        47.786726,
+        12.109351
+      ],
+      "art": "strassenname",
+      "text": "Innstraße",
+      "richtung": 298.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 222789554,
+      "ort": [
+        47.793363,
+        12.1190187
+      ],
+      "art": "strassenname",
+      "text": "Im Einfang",
+      "richtung": 17.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 222789554,
+      "ort": [
+        47.7912388,
+        12.1182372
+      ],
+      "art": "strassenname",
+      "text": "Im Einfang",
+      "richtung": 206.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 224395471,
+      "ort": [
+        47.8042623,
+        12.1167317
+      ],
+      "art": "strassenname",
+      "text": "Breiteicher Straße",
+      "richtung": 181.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 224665975,
+      "ort": [
+        47.8041441,
+        12.1183765
+      ],
+      "art": "strassenname",
+      "text": "Hoppenbichlstraße",
+      "richtung": 55.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 227528948,
+      "ort": [
+        47.789717,
+        12.1175067
+      ],
+      "art": "strassenname",
+      "text": "Kampenweg",
+      "richtung": 78.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 229725054,
+      "ort": [
+        47.7807955,
+        12.113102
+      ],
+      "art": "strassenname",
+      "text": "Enzianweg",
+      "richtung": 22.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 252609307,
+      "ort": [
+        47.7949574,
+        12.1196672
+      ],
+      "art": "strassenname",
+      "text": "Rosenheimer Straße",
+      "richtung": 15.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 290389542,
+      "ort": [
+        47.788328,
+        12.0815949
+      ],
+      "art": "strassenname",
+      "text": "Hauptstraße",
+      "richtung": 26.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 294922425,
+      "ort": [
+        47.8028736,
+        12.1159251
+      ],
+      "art": "strassenname",
+      "text": "Am Bachfeld",
+      "richtung": 92.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 311791947,
+      "ort": [
+        47.7707714,
+        12.0938578
+      ],
+      "art": "strassenname",
+      "text": "Unteraich",
+      "richtung": 209.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 322910334,
+      "ort": [
+        47.8038808,
+        12.1198545
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 322910334,
+      "ort": [
+        47.8034412,
+        12.1198201
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 322910334,
+      "ort": [
+        47.8030016,
+        12.1197858
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 322910334,
+      "ort": [
+        47.8025616,
+        12.1197693
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 322910334,
+      "ort": [
+        47.8021351,
+        12.1199244
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 322910334,
+      "ort": [
+        47.8017381,
+        12.1202065
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 322910334,
+      "ort": [
+        47.8013438,
+        12.1204979
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 322910337,
+      "ort": [
+        47.800853,
+        12.1207853
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 324498729,
+      "ort": [
+        47.7964499,
+        12.1201729
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 324498729,
+      "ort": [
+        47.7959927,
+        12.1200304
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 324498730,
+      "ort": [
+        47.794082,
+        12.1192609
+      ],
+      "art": "strassenname",
+      "text": "Rosenheimer Straße",
+      "richtung": 17.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 324498730,
+      "ort": [
+        47.793852,
+        12.119114
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 324498731,
+      "ort": [
+        47.7934257,
+        12.1177982
+      ],
+      "art": "strassenname",
+      "text": "Rosenheimer Straße",
+      "richtung": 249.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 324498731,
+      "ort": [
+        47.7935676,
+        12.1184549
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 324498732,
+      "ort": [
+        47.7928258,
+        12.1170573
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 324498732,
+      "ort": [
+        47.7924538,
+        12.1165735
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 324498732,
+      "ort": [
+        47.7920888,
+        12.1160778
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 324498732,
+      "ort": [
+        47.791717,
+        12.1155937
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 324498732,
+      "ort": [
+        47.7913465,
+        12.1151072
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7900468,
+        12.1121002
+      ],
+      "art": "strassenname",
+      "text": "Kufsteiner Straße",
+      "richtung": 44.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7898883,
+        12.1118835
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7895022,
+        12.1114935
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7890875,
+        12.1111735
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7886691,
+        12.1108643
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7882498,
+        12.1105578
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7878302,
+        12.1102523
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7874163,
+        12.1099304
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7870078,
+        12.1095933
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7866065,
+        12.1092377
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7862125,
+        12.1088641
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7858238,
+        12.1084786
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.785425,
+        12.1081168
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.785025,
+        12.1077578
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330237943,
+      "ort": [
+        47.7846185,
+        12.1074153
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 330264859,
+      "ort": [
+        47.7934257,
+        12.1177982
+      ],
+      "art": "strassenname",
+      "text": "Am Baumgarten",
+      "richtung": 135.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 334214078,
+      "ort": [
+        47.7691177,
+        12.1174837
+      ],
+      "art": "strassenname",
+      "text": "Friedrich-Ritter-Straße",
+      "richtung": 88.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 334484185,
+      "ort": [
+        47.7945911,
+        12.1195038
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 336886209,
+      "ort": [
+        47.7823432,
+        12.1325154
+      ],
+      "art": "strassenname",
+      "text": "Innstraße",
+      "richtung": 315.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 388291611,
+      "ort": [
+        47.773848,
+        12.1064473
+      ],
+      "art": "strassenname",
+      "text": "Kufsteiner Straße",
+      "richtung": 18.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 389057322,
+      "ort": [
+        47.7794818,
+        12.1106278
+      ],
+      "art": "strassenname",
+      "text": "Almrauschweg",
+      "richtung": 156.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 397315821,
+      "ort": [
+        47.7690012,
+        12.1107066
+      ],
+      "art": "strassenname",
+      "text": "Friedrich-Ritter-Straße",
+      "richtung": 59.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 397315830,
+      "ort": [
+        47.7693835,
+        12.1093173
+      ],
+      "art": "strassenname",
+      "text": "Lärchenweg",
+      "richtung": 345.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 398781335,
+      "ort": [
+        47.76902,
+        12.1061587
+      ],
+      "art": "strassenname",
+      "text": "Kufsteiner Straße",
+      "richtung": 349.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 405161291,
+      "ort": [
+        47.7898641,
+        12.0982745
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 405161291,
+      "ort": [
+        47.7900747,
+        12.0977666
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 405871147,
+      "ort": [
+        47.7890514,
+        12.1100087
+      ],
+      "art": "strassenname",
+      "text": "Poststraße",
+      "richtung": 74.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 405871147,
+      "ort": [
+        47.7889949,
+        12.109699
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 405871147,
+      "ort": [
+        47.7888795,
+        12.1090668
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 405871147,
+      "ort": [
+        47.7887612,
+        12.1084358
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 405871147,
+      "ort": [
+        47.7886339,
+        12.1078086
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 405871147,
+      "ort": [
+        47.7885066,
+        12.1071815
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 406022520,
+      "ort": [
+        47.7871409,
+        12.1027713
+      ],
+      "art": "strassenname",
+      "text": "Drosselweg",
+      "richtung": 199.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 406022688,
+      "ort": [
+        47.7868511,
+        12.1074712
+      ],
+      "art": "strassenname",
+      "text": "Tiefgasse",
+      "richtung": 6.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 409586443,
+      "ort": [
+        47.7921006,
+        12.1053222
+      ],
+      "art": "strassenname",
+      "text": "Moos",
+      "richtung": 166.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 409586445,
+      "ort": [
+        47.7887923,
+        12.108589
+      ],
+      "art": "strassenname",
+      "text": "Wittelsbacherstraße",
+      "richtung": 184.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 410066569,
+      "ort": [
+        47.7916019,
+        12.095534
+      ],
+      "art": "strassenname",
+      "text": "Grünthal",
+      "richtung": 133.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 410327474,
+      "ort": [
+        47.7941787,
+        12.1100731
+      ],
+      "art": "strassenname",
+      "text": "Wittelsbacherstraße",
+      "richtung": 20.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 412109141,
+      "ort": [
+        47.7843885,
+        12.103652
+      ],
+      "art": "strassenname",
+      "text": "Kapellenweg",
+      "richtung": 16.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 412790333,
+      "ort": [
+        47.7912222,
+        12.1117121
+      ],
+      "art": "strassenname",
+      "text": "Prinzregentenstraße",
+      "richtung": 217.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 412790333,
+      "ort": [
+        47.7913846,
+        12.1119021
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 443418714,
+      "ort": [
+        47.7942535,
+        12.1193433
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 443418744,
+      "ort": [
+        47.7954232,
+        12.1198413
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 443418744,
+      "ort": [
+        47.7950305,
+        12.1197006
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 443653520,
+      "ort": [
+        47.7841932,
+        12.1071033
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 443728749,
+      "ort": [
+        47.79038,
+        12.1129638
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 443728749,
+      "ort": [
+        47.7901691,
+        12.1123466
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 443728750,
+      "ort": [
+        47.7974087,
+        12.1204704
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 443728750,
+      "ort": [
+        47.7969426,
+        12.120326
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 443728753,
+      "ort": [
+        47.7932896,
+        12.1175533
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 444950521,
+      "ort": [
+        47.804584,
+        12.1198681
+      ],
+      "art": "strassenname",
+      "text": "Rosenheimer Straße",
+      "richtung": 181.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 444950521,
+      "ort": [
+        47.8048658,
+        12.1198792
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 459398456,
+      "ort": [
+        47.7960794,
+        12.1142972
+      ],
+      "art": "strassenname",
+      "text": "Aschaffenburger Straße",
+      "richtung": 315.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 459398456,
+      "ort": [
+        47.7955741,
+        12.115165
+      ],
+      "art": "strassenname",
+      "text": "Aschaffenburger Straße",
+      "richtung": 130.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 459398499,
+      "ort": [
+        47.7950889,
+        12.1148313
+      ],
+      "art": "strassenname",
+      "text": "Stockstadter Straße",
+      "richtung": 116.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 478661590,
+      "ort": [
+        47.7989504,
+        12.0953257
+      ],
+      "art": "strassenname",
+      "text": "Obergrünthal",
+      "richtung": 132.6
+    },
+    {
+      "quelle": "weg",
+      "osmId": 560358188,
+      "ort": [
+        47.7750675,
+        12.106084
+      ],
+      "art": "strassenname",
+      "text": "Wickenweg",
+      "richtung": 245.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 560358189,
+      "ort": [
+        47.7768876,
+        12.1065548
+      ],
+      "art": "strassenname",
+      "text": "Primelweg",
+      "richtung": 295.0
+    },
+    {
+      "quelle": "weg",
+      "osmId": 560358191,
+      "ort": [
+        47.7773945,
+        12.1070064
+      ],
+      "art": "strassenname",
+      "text": "Nelkenweg",
+      "richtung": 305.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 560358193,
+      "ort": [
+        47.7778143,
+        12.1073398
+      ],
+      "art": "strassenname",
+      "text": "Rosenweg",
+      "richtung": 119.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 560358196,
+      "ort": [
+        47.7786959,
+        12.1083539
+      ],
+      "art": "strassenname",
+      "text": "Krokusweg",
+      "richtung": 290.1
+    },
+    {
+      "quelle": "weg",
+      "osmId": 560358198,
+      "ort": [
+        47.7791823,
+        12.1086404
+      ],
+      "art": "strassenname",
+      "text": "Edelweißweg",
+      "richtung": 126.4
+    },
+    {
+      "quelle": "weg",
+      "osmId": 575615277,
+      "ort": [
+        47.7693198,
+        12.0822553
+      ],
+      "art": "strassenname",
+      "text": "Kirchdorfer Straße",
+      "richtung": 224.2
+    },
+    {
+      "quelle": "weg",
+      "osmId": 575615282,
+      "ort": [
+        47.7690045,
+        12.0819856
+      ],
+      "art": "laterne"
+    },
+    {
+      "quelle": "weg",
+      "osmId": 580796701,
+      "ort": [
+        47.791253,
+        12.1131407
+      ],
+      "art": "strassenname",
+      "text": "Friedrich-Fuckel-Straße",
+      "richtung": 204.7
+    },
+    {
+      "quelle": "weg",
+      "osmId": 958582078,
+      "ort": [
+        47.7950398,
+        12.1186275
+      ],
+      "art": "strassenname",
+      "text": "Auf dem Bichl",
+      "richtung": 12.3
+    },
+    {
+      "quelle": "weg",
+      "osmId": 1047222760,
+      "ort": [
+        47.804459,
+        12.1198653
+      ],
+      "art": "strassenname",
+      "text": "St.-Nikolaus-Straße",
+      "richtung": 83.5
+    },
+    {
+      "quelle": "weg",
+      "osmId": 1054893439,
+      "ort": [
+        47.7814654,
+        12.1027006
+      ],
+      "art": "strassenname",
+      "text": "Kapellenweg",
+      "richtung": 186.9
+    },
+    {
+      "quelle": "weg",
+      "osmId": 1157232253,
+      "ort": [
+        47.7862371,
+        12.1080288
+      ],
+      "art": "strassenname",
+      "text": "Sonnenläng",
+      "richtung": 111.8
+    },
+    {
+      "quelle": "weg",
+      "osmId": 1486100206,
+      "ort": [
+        47.788328,
+        12.0815949
+      ],
+      "art": "strassenname",
+      "text": "Siedlerstraße",
+      "richtung": 208.8
+    }
   ]
 }

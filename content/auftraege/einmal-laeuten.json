@@ -1,0 +1,16 @@
+{
+  "id": "einmal-laeuten",
+  "region": "aschefeld",
+  "geber": "kirche-kuester",
+  "titel": "Einmal läuten",
+  "text": "Geläutet wird bei mir, wenn einer gestorben ist oder wenn einer heimkommt. Beim Dachs hab ich überlegt. Wenn er wieder ein Dachs ist, läute ich. Wenn nicht, dann, da müsste ich nachschauen, was sich gehört.",
+  "ziel": {
+    "art": "heile",
+    "regent": "werksleib"
+  },
+  "belohnung": {
+    "quellwasser": 1,
+    "kraeutersud": 1
+  },
+  "vorher": "die-elfte-zeile"
+}

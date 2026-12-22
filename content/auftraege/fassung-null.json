@@ -1,0 +1,15 @@
+{
+  "id": "fassung-null",
+  "region": "aschefeld",
+  "geber": "werkstor-pfoertnerin",
+  "titel": "Fassung null",
+  "text": "Dann brauche ich etwas zum Vergleichen. In der Verwaltung liegt die Stammkarte, das ist der lange Bau mit den Fenstern, Erdgeschoss. Lesen Sie, was draufsteht. Die Karte selber können Sie behalten, hier fragt keiner mehr danach. Ich habe zweimal gefragt.",
+  "ziel": {
+    "art": "finde",
+    "fragment": "stammkarte"
+  },
+  "belohnung": {
+    "stammkarte-null": 1
+  },
+  "vorher": "ohne-abmeldung"
+}

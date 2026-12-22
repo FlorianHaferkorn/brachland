@@ -1,0 +1,44 @@
+{
+  "id": "fuhrmann",
+  "region": "aschefeld",
+  "fraktion": "enklave",
+  "name": "Der Fuhrmann",
+  "figur": "wanderer",
+  "stationen": [
+    {
+      "wo": "An der Kapelle am Rain",
+      "ort": [
+        47.792108,
+        12.097637
+      ],
+      "blick": 120,
+      "text": "Er schiebt ein Fahrrad mit zwei Milchkannen, beide leer. Aus Brannburg bin ich, sagt er, da sind Sie bekannt. Der Loferer im Moor schickt mich um Kies. Wissen Sie, was ein Fahrrad bergauf wiegt?",
+      "bis": {
+        "art": "finde",
+        "fragment": "wiegezettel"
+      }
+    },
+    {
+      "wo": "Im Kieswerk",
+      "ort": [
+        47.773964,
+        12.128919
+      ],
+      "blick": -60,
+      "text": "Er füllt mit einer Schöpfkelle Kies in die Milchkannen. Estner hat gelacht, sagt er, soll sie. Vier Kannen am Tag, dreihundert Tage, das ist auch ein Damm. Kein großer.",
+      "bis": {
+        "art": "regent",
+        "regent": "werksleib"
+      }
+    },
+    {
+      "wo": "Vor dem Kesselhaus",
+      "ort": [
+        47.795982,
+        12.120203
+      ],
+      "blick": -60,
+      "text": "Er hat das Fahrrad an ein Rohr gelehnt, das noch warm ist. Daheim wollen sie wissen, ob es jetzt wieder wird wie früher. Ich sag denen, ich frag nach. Und, wird es?"
+    }
+  ]
+}

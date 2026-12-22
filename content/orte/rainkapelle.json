@@ -1,0 +1,15 @@
+{
+  "id": "rainkapelle",
+  "region": "aschefeld",
+  "art": "zuflucht",
+  "name": "Kapelle am Rain",
+  "ort": [
+    47.792252,
+    12.097436
+  ],
+  "text": "Vier Bänke, eine davon zum Schlafen hergerichtet. Auf dem Altar steht eine Thermoskanne ohne Deckel. Hinter dem Wald fängt das Gleisfeld an, und wer den Gleisen nachgeht, kommt zur Blockstelle.",
+  "aufwachen": [
+    0,
+    0
+  ]
+}

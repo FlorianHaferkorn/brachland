@@ -246,5 +246,100 @@
         "Der Zähler legt den letzten Kiesel. Er sieht Ihnen zum ersten Mal ins Gesicht. Es ist noch eines, nur nicht mehr allein Ihres."
       ]
     }
-  ]
+  ],
+  "aschefeld": {
+    "ort": {
+      "id": "schreibstelle",
+      "region": "aschefeld",
+      "name": "Die Schreibstelle",
+      "ort": [
+        47.795919,
+        12.120472
+      ],
+      "blick": 30,
+      "still": "An der Wand des Kesselhauses hängt ein Kasten mit einem Schlitz, so breit wie eine Karte. Darüber leuchtet: ANWESEND 1. Dahinter wird gezählt, man hört es durch das Blech. Solange hier, im Moor und im Tal noch jemand antwortet, bleibt der Schlitz zu.",
+      "offen": "Das Zählen hat aufgehört. Der Schlitz ist offen, und auf der Anzeige steht: VERLÄNGERUNG? Eine Tastatur gibt es nicht. Ihr Arm passt in die Öffnung, elf Millimeter Spiel auf jeder Seite."
+    },
+    "voraussetzung": [
+      {
+        "art": "regent",
+        "regent": "werksleib"
+      }
+    ],
+    "faeden": {
+      "zurueckdrehen": [
+        {
+          "alle": [
+            {
+              "art": "auftrag",
+              "auftrag": "kies-ohne-rechnung"
+            }
+          ]
+        },
+        {
+          "alle": [
+            {
+              "art": "regent",
+              "regent": "werksleib"
+            }
+          ],
+          "nicht": [
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            }
+          ]
+        }
+      ],
+      "uebernehmen": [
+        {
+          "alle": [
+            {
+              "art": "regent",
+              "regent": "werksleib"
+            }
+          ],
+          "nicht": [
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            }
+          ]
+        }
+      ],
+      "vollenden": [
+        {
+          "alle": [
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            }
+          ],
+          "nicht": [
+            {
+              "art": "misstraut",
+              "anzahl": 40,
+              "gewichte": {
+                "getoetet": 1,
+                "gereinigt": 0.25
+              },
+              "unberuehrtMindestens": 0.5
+            }
+          ]
+        },
+        {
+          "alle": [
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            },
+            {
+              "art": "auftrag",
+              "auftrag": "die-elfte-zeile"
+            }
+          ]
+        }
+      ]
+    }
+  }
 }

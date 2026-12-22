@@ -571,17 +571,19 @@ export const Endenweg = z.object({
   nicht: z.array(Stationsbedingung).max(4).optional(),
 }).strict();
 
+const Endenort = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/), region: z.string(), name: z.string().max(40),
+  ort: z.tuple([z.number(), z.number()]), blick: z.number().optional(),
+  still: z.string().max(320), offen: z.string().max(320),
+}).strict();
+
 export const Enden = z.object({
   stand: z.string(),
   /** Vorgabe aus, bis A-59 entschieden ist. `?enden=1` öffnet das Finale zur Probe. */
   aktiv: z.boolean(),
   /** Anteil der Regionen, in denen der Faden halten muss (Entwurf A-27.5: drei von fünf). */
   mindestAnteil: z.number().gt(0).max(1),
-  ort: z.object({
-    id: z.string().regex(/^[a-z0-9-]+$/), region: z.string(), name: z.string().max(40),
-    ort: z.tuple([z.number(), z.number()]), blick: z.number().optional(),
-    still: z.string().max(320), offen: z.string().max(320),
-  }).strict(),
+  ort: Endenort,
   /** Erst wenn alles davon gilt, wird entschieden. */
   voraussetzung: z.array(Stationsbedingung).min(1),
   enden: z.array(z.object({
@@ -595,6 +597,19 @@ export const Enden = z.object({
     /** Bildfolge nach der Entscheidung, ein Absatz je Bild. */
     bilder: z.array(z.string().max(300)).min(3).max(6),
   }).strict()).length(3),
+  /**
+   * Umzug der Entscheidung ins Aschefeld (ADR-0023), wirksam mit `?aschefeld=1`: neuer Ort, dazu eine Voraussetzung und
+   * je Ende ein dritter Faden. Namen, Knöpfe und Bilder bleiben, was sie sind.
+   */
+  aschefeld: z.object({
+    ort: Endenort,
+    voraussetzung: z.array(Stationsbedingung).min(1),
+    faeden: z.object({
+      zurueckdrehen: z.array(Endenweg).min(1).max(4),
+      uebernehmen: z.array(Endenweg).min(1).max(4),
+      vollenden: z.array(Endenweg).min(1).max(4),
+    }).strict(),
+  }).strict().optional(),
 }).strict();
 export type Enden = z.infer<typeof Enden>;
 export type Ende = Enden['enden'][number];
@@ -1767,6 +1782,8 @@ export const Region = z.object({
   nachbarn: z.array(z.object({
     region: z.string(),
     seite: z.enum(['nord', 'sued', 'ost', 'west']),
+    /** Übergang nur mit `?<schalter>=1` offen (D885), solange die Nachbarregion nicht freigegeben ist. Zurück geht es immer. */
+    schalter: z.string().regex(/^[a-z]+$/).optional(),
   })).default([]),
 });
 export type Region = z.infer<typeof Region>;

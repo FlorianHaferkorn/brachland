@@ -8,6 +8,36 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 6 — Aschefeld hinter dem Schalter (D885, D886), 22.12.2026
+
+**Commit:** Betreff „D885, D886: Aschefeld als dritte Region hinter ?aschefeld=1“.
+
+**Was sich ändert:** Mit `?aschefeld=1` führt die Ostkante des Fahlmooses ins Aschefeld, und die Entscheidung über das Ende
+fällt am Werksleib. Ohne Schalter ist die Kante zu wie bisher und die Entscheidung bleibt am Steigrohr.
+[ADR-0023](adr/0023-aschefeld-als-dritte-region.md), [Entwurf](design/BRACHLAND_Aschefeld_v1.md).
+
+**Auch ohne Schalter anders:** Drei Wildschweine in Œntal und Fahlmoos haben eine Regionskennung bekommen, weil es sie im
+Aschefeld noch einmal gibt. Alte Spielstände laufen über das vorhandene Verfahren (D617).
+
+**Geprüft:** Durchspieler über drei Regionen (60 Läufe, keine neue Sackgasse, alle Enden, Speichern und Laden).
+Regent in 600 Kämpfen je Team. In Chromium: Region startet ohne Fehler, Regent lässt sich ansprechen, Übergang ohne
+Schalter zu, mit Schalter offen, zurück immer offen. `make check` grün.
+
+**Nicht geprüft:** Aussehen, Bildrate, Begehbarkeit der Wege, der Echtzeitkampf gegen Wölfe am Werk, die Texte durch einen Menschen.
+
+**Berührte fremde Dateien:** keine in `src/scenes/`, `src/world/`, `src/figur/`, `src/kampf/`.
+
+**Für die Mac-Stränge:** Der Werksleib nimmt die Platzhalterform für Regenten ohne Modell und wippt wie ein Wels im Wasser
+(`Regentenort` in `src/scenes/RegionsSzene.tsx`). Er steht an Land, das Eintauchen passt dort nicht.
+
+**Am M1 zu prüfen:**
+1. `?region=aschefeld&aschefeld=1&zeit=0.5&absetzen=1043,-960,0` öffnen. Steht der Regent auf dem Boden?
+2. Von dort zu Fuß zum Werkstor (1196 / −909) und zur Kapelle am Werkszaun (1014 / −580). Kommt man durch?
+3. `?region=fahlmoos&aschefeld=1&absetzen=1978,0,-90`, nach Osten laufen, hinüberreisen, zurückreisen.
+4. Bildrate auf dem Werksgelände notieren.
+
+**Bewusst nicht gemacht:** Modelle, eigene Tiere, Schlote und Gleise (G-200, brauchen Blender oder Freigaben).
+
 ## Paket 5 — Gespräche für fünf Bewohner, Entwurf (D884), 22.12.2026
 
 **Commit:** Betreff „D884: Gespräche für fünf Bewohner, Entwurf“.

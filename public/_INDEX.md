@@ -26,6 +26,7 @@ shelf-life-days: 90
 | `world/oental-fern-ring.json` | D349: amtliches DGM1 als Ring um die ganze Region, 277 × 277 Punkte (~31 m), 2,25 km über die Regionskante. Lädt hinter `fernring` statt des Südausschnitts. [Herkunft](../assets/HERKUNFT.md#weltdaten-publicworld-d290) |
 | `world/fahlmoos-fern-ring.json` | D351: derselbe DGM1-Ring fürs Fahlmoos, 277 × 277 Punkte (~31 m). Lädt hinter `fernring=1`. [Herkunft](../assets/HERKUNFT.md#weltdaten-publicworld-d290) |
 | `world/fahlmoos.json` | Weltdaten für das Fahlmoos (D248) — 873 KB, DGM1, Höhe 464–516 m. Erzeugt mit `npm run world fahlmoos 384` (in der Cloud mit `NODE_USE_ENV_PROXY=1`) |
+| `world/aschefeld.json`, `world/aschefeld-fern.json`, `world/aschefeld-fern-ring.json` | D886: Weltdaten (1,6 MB, DGM1, 448–475 m), Fernland und DGM1-Ring fürs Aschefeld. Laden nur dort. [Herkunft](../assets/HERKUNFT.md#weltdaten-publicworld-d290) |
 | `world/fahlmoos-torfhuetten-lod2.json` | D537: Zwei vermessene Grundrisse und Dachflächen an Hinterauers Torfhütte. [Herkunft](../assets/HERKUNFT.md#weltdaten-publicworld-d290) |
 | `world/fahlmoos-lod2.json` | D538: Vermessene Dachmaße und Dachform im Fahlmoos, 514 eindeutige Zuordnungen zu 561 Gebäuden. [Herkunft](../assets/HERKUNFT.md#weltdaten-publicworld-d290) |
 | `creatures/*.glb` + `creatures/register.json` | 14 Kreaturmodelle aus `tools/kreaturbau.py` (D104–D109, D124), das Register sagt der Szene, welche Art ein Modell hat; Herkunft je Datei in `../assets/HERKUNFT.md` |

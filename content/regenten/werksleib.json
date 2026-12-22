@@ -1,0 +1,73 @@
+{
+  "id": "werksleib",
+  "name": "Der Werksleib",
+  "region": "aschefeld",
+  "ortstexte": {
+    "begegnung": "Vor dem Kesselhaus ist der Boden warm. Zwischen den Rohren hebt und senkt sich graues Fell.",
+    "rueckzug": "Ihr habt euch bis an den Werkszaun zurückgezogen.",
+    "sieg": "Der Werksleib ist besiegt. Kolbinger am Gleis und die Pförtnerin am Tor helfen euch zu den drei Reinkulturen. Mit dem vollständigen Satz kehrt ihr hierher zurück.",
+    "protokoll": "Kesselhaus des Werksleibs",
+    "heilung": "Der Druck fällt. In den Rohren knackt es, wie es in Rohren knackt, die kalt werden.",
+    "geheilt": "Das Aschefeld ist geheilt",
+    "rueckkehr": "Unter dem Kessel liegt trockenes Laub. Jemand hat es frisch hineingezogen."
+  },
+  "basis": "Dachs",
+  "merkmal": "Kesselhaus",
+  "phasen": [
+    {
+      "elemente": [
+        "brand"
+      ],
+      "abKpAnteil": 1.0,
+      "verhalten": "heizt den Vorplatz auf"
+    },
+    {
+      "elemente": [
+        "alt-tech"
+      ],
+      "abKpAnteil": 0.66,
+      "verhalten": "schlägt mit Rohren und Dampf"
+    },
+    {
+      "elemente": [
+        "brand",
+        "faeulnis"
+      ],
+      "abKpAnteil": 0.33,
+      "verhalten": "zieht das Gas aus der Halde und zündet es"
+    }
+  ],
+  "werte": {
+    "kp": 600,
+    "ang": 80,
+    "ver": 66,
+    "ini": 46
+  },
+  "moves": [
+    "glutatem",
+    "schwelbrand",
+    "ascheregen",
+    "kesselschlag",
+    "deponiegas"
+  ],
+  "befall": 0.5,
+  "nachHeilung": [
+    {
+      "kreatur": "spuerfuchs",
+      "anzahl": 2
+    },
+    {
+      "kreatur": "wurzelkeiler",
+      "anzahl": 2
+    }
+  ],
+  "reinkulturen": [
+    "speisewasser-rein",
+    "winterhaar",
+    "stammkarte-null"
+  ],
+  "ort": [
+    47.796072,
+    12.120485
+  ]
+}

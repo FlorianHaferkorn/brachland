@@ -1,0 +1,14 @@
+{
+  "id": "kalter-ofen",
+  "region": "aschefeld",
+  "geber": "gleis-heizer",
+  "titel": "Kalter Ofen",
+  "text": "Wenn das Kesselhaus einmal kalt ist und bleibt, sagen Sie mir Bescheid. Dann brauch ich hier auch nicht mehr nachlegen.",
+  "ziel": {
+    "art": "heile",
+    "regent": "werksleib"
+  },
+  "belohnung": {
+    "herzfunke": 1
+  }
+}
