@@ -1815,7 +1815,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
         // Wie die Spielfigur (`figur/kette.ts`): Folgeschlag steigt am Einstieg ein; steht noch einer aus, endet die
         // Erholung in der Kettenpose (die Kette eines Gegners beginnt erst nach der ganzen Erholung — Regel).
         const km = KETTENMARKEN.get(c.clip), m = F.marke;
-        m.scheitel = c.scheitel; m.durchzug = c.durchzug; m.dauer = d; m.einstieg = km?.einstieg; m.kettenpose = km?.kettenpose;
+        m.scheitel = c.scheitel; m.durchzug = c.durchzug; m.dauer = d; m.einstieg = km?.einstieg; m.kettenpose = km?.kettenpose; m.kontakt = km?.kontakt;
         zeit = hiebClipzeit(g.phase, g.zeit, s, m, folge, g.folge.length > 0 ? 0.999 : KOMBO_AB);
       } else {
         const start = folge ? c.scheitel * 0.5 : 0;

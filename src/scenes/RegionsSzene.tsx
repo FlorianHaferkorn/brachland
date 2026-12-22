@@ -40,7 +40,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { baueHoehenfeld, baueKachelraster, lodFuerAbstand, baueKachelGeometrie,
          hoeheAufFlaeche, spiegelAufFlaeche, aufsatzboden, type HoehenFeld, type Kachel } from '../world/lod.js';
 import { benutzeSteuerung, type Stoecke } from '../spieler/steuerung.js';
-import { neigeBlick, neuerBlick, type Blickneigung } from '../spieler/blickneigung.js';
+import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spieler/blickneigung.js';
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
 import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STREU_NACHZIEHEN, STREU_RADIUS as KLEIN_STREU_RADIUS } from '../world/streuung.js';
@@ -98,7 +98,7 @@ import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
-import { armMitSicht, sichtFrei, ZIEL_RAND, type Versperrt } from '../kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -5918,7 +5918,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       if (art === 'hieb' && k && hScheitel >= 0 && (k.phase === 'vorlauf' || k.phase === 'aktiv' || k.phase === 'erholung')) {
         const m = L.marke, marke = CLIPMARKEN.get(ziel.getClip().name);
         m.scheitel = hScheitel; m.durchzug = hDurchzug; m.dauer = ziel.getClip().duration;
-        m.einstieg = marke?.einstieg; m.kettenpose = marke?.kettenpose;
+        m.einstieg = marke?.einstieg; m.kettenpose = marke?.kettenpose; m.kontakt = marke?.kontakt;
         ziel.timeScale = 0;
         ziel.time = hiebClipzeit(k.phase, k.zeit, k, m, L.ausKette, KOMBO_AB);
       }
@@ -6065,8 +6065,6 @@ useGLTF.preload('/figuren/wanderin.glb');
 
 /** Näher als das kommt die Kamera nicht — darunter steckt sie in der Figur. */
 const KAMERA_MIN = 1.3;
-/** Wie viele Punkte auf der Sichtlinie geprüft werden. */
-const SICHT_PROBEN = 10;
 /** Abstand, den die Kamera vor einem Hindernis hält. */
 const SICHT_PUFFER = 0.35;
 
@@ -6093,13 +6091,14 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
   // Abstände in echten Metern — der Spieler ist 1,8 m hoch und soll auch so wirken.
   const geglaettet = useRef(new THREE.Vector3(0, GROESSE.kameraHoehe, GROESSE.kameraAbstand));
   const gesetzt = useRef(false);
-  /** Aktueller Kameraabstand. Ausdrücklich `number` — `GROESSE` ist `as const`. */
-  const abstand = useRef<number>(GROESSE.kameraAbstand);
+  /** D781: um wie viel der Arm gerade gekürzt ist, und um wie viel der Hang die Kamera hebt (rad). */
+  const kuerzung = useRef(0);
+  const hebung = useRef(0);
   /** 0 = frei, 1 = über der Schulter aufs Ziel. */
   const schulter = useRef(0);
   const blickZiel = useRef(new THREE.Vector3());
-  /** Arm der Schulterkamera nach Sichtprüfung (D192): zieht hart ein, fährt weich aus. */
-  const schulterArm = useRef<number>(GROESSE.kameraAbstand);
+  /** Kürzung der Schulterkamera nach Sichtprüfung (D192): zieht hart ein, fährt weich aus. */
+  const schulterKuerzung = useRef(0);
   /**
    * Ruck bei Treffern (D171), seit D427 nach Wucht: Stärke, Abklingen und Richtung je Treffer aus
    * `kampf/gewicht.ts` (über `KampfFigur.stoss`), skaliert mit der Einstellung `kamerawackeln`.
@@ -6189,8 +6188,16 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     umschau.current += (umschauZiel.current - umschau.current) * Math.min(1, dt * 4);
     kameraZustand.vorn = gegnerSicht.current || Math.abs(umschau.current) > 0.6;
     const g = gier.current + SPIEGEL_GRAD * Math.PI / 180 + umschau.current;
-    const n = neigung.current.winkel;
     const blickY = p.y + GROESSE.kameraBlickHoehe;
+    zoom.current += (zoomZiel.current - zoom.current) * Math.min(1, dt * 5);
+    const weit = GROESSE.kameraAbstand * zoom.current;
+    // D781: Steigt das Gelände hinter der Figur, schaut die Kamera von weiter oben, statt an sie heranzufahren.
+    const hangSoll = hangHebung({
+      x: p.x, z: p.z, gier: g, neigung: neigung.current.winkel, weit, max: NEIGUNG_MAX,
+      boden: (x, z) => hoeheAufFlaeche(feld, x, z),
+    });
+    hebung.current += (hangSoll - hebung.current) * Math.min(1, dt * (hangSoll > hebung.current ? 6 : 2.5));
+    const n = Math.min(NEIGUNG_MAX, neigung.current.winkel + hebung.current);
     const rx = Math.sin(g) * Math.cos(n);
     const ry = Math.sin(n);
     const rz = Math.cos(g) * Math.cos(n);
@@ -6211,11 +6218,10 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
      *
      * ## Wie geprüft wird
      *
-     * Zehn Punkte auf der Sichtlinie, gegen **dasselbe** Kollisionsfeld, das auch
-     * die Figur benutzt (Stammradien 0,55–0,65 m, plus Gebäude), und gegen die
-     * gezeichnete Geländefläche. Kein Raycast gegen die Szene: Der wäre bei 155.000
-     * Props je Bild unbezahlbar, und das Rasterfeld beantwortet dieselbe Frage in
-     * konstanter Zeit.
+     * Proben auf der Strecke, auf der die Kamera wirklich steht (D781: Blickpunkt → geglättete Lage, nicht
+     * die Wunschlage davor), gegen **dasselbe** Kollisionsfeld, das auch die Figur benutzt (Stammradien
+     * 0,55–0,65 m, plus Gebäude), und gegen die gezeichnete Geländefläche. Kein Raycast gegen die Szene: Der
+     * wäre bei 155.000 Props je Bild unbezahlbar, und das Rasterfeld antwortet in konstanter Zeit.
      *
      * ## Warum Einziehen hart ist und Ausfahren weich
      *
@@ -6224,32 +6230,21 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
      * hartes Ausfahren ein Sprung, sobald man an einem Baum vorbei ist. Also:
      * sofort näher, langsam wieder weiter.
      */
-    zoom.current += (zoomZiel.current - zoom.current) * Math.min(1, dt * 5);
-    const weit = GROESSE.kameraAbstand * zoom.current;
-    // Ausdrücklich `number`: `GROESSE` ist `as const`, sonst erbt `frei` den Literaltyp 6.
-    let frei: number = weit;
     const versperrt: Versperrt = (x, y, z) => {
       const [kx, kz] = kollision.schiebeRaus(x, z);
       return kx !== x || kz !== z || y < hoeheAufFlaeche(feld, x, z) + 0.45;
     };
-    for (let i = 1; i <= SICHT_PROBEN; i++) {
-      const d = (weit * i) / SICHT_PROBEN;
-      if (versperrt(p.x + rx * d, blickY + ry * d, p.z + rz * d)) { frei = d - SICHT_PUFFER; break; }
-    }
-    const ziel_ = Math.max(KAMERA_MIN, Math.min(weit, frei));
-    const einziehen = ziel_ < abstand.current;
-    abstand.current = einziehen
-      ? ziel_
-      : abstand.current + (ziel_ - abstand.current) * Math.min(1, dt * 2.5);
-
-    const r = abstand.current;
-    const wunsch = new THREE.Vector3(p.x + rx * r, blickY + ry * r, p.z + rz * r);
+    const wunsch = new THREE.Vector3(p.x + rx * weit, blickY + ry * weit, p.z + rz * weit);
     // Erstes Bild hart setzen: sonst fliegt die Kamera aus dem Ursprung (y=0) zum
     // Startpunkt hoch — bei 170 m Geländehöhe eine sichtbare Sekunde durch den Berg.
     if (!gesetzt.current) { geglaettet.current.copy(wunsch); gesetzt.current = true; }
-    // Der Glättungsfaktor folgt dem Einziehen: Wo die Sichtlinie frei ist, darf die
-    // Kamera weich nachlaufen; beim Einziehen muss sie sofort da sein.
-    geglaettet.current.lerp(wunsch, einziehen ? 1 : Math.min(1, dt * 4));
+    geglaettet.current.lerp(wunsch, Math.min(1, dt * 4));
+    const q = geglaettet.current;
+    const laenge = Math.hypot(q.x - p.x, q.y - blickY, q.z - p.z) || 1;
+    const ux = (q.x - p.x) / laenge, uy = (q.y - blickY) / laenge, uz = (q.z - p.z) / laenge;
+    const frei = Math.max(KAMERA_MIN, freieLaenge([p.x, blickY, p.z], [q.x, q.y, q.z], versperrt, SICHT_PUFFER));
+    kuerzung.current = kuerzungSchritt(kuerzung.current, Math.max(0, laenge - frei), dt);
+    const arm = laenge - Math.min(kuerzung.current, Math.max(0, laenge - KAMERA_MIN));
     if (KAMERA_MESSLAUF) {
       // Feste Kamera (Stufe 2): dieselbe Position und Brennweite wie die Blender-Szene, sonst
       // vergleicht man zwei Bilder von zwei Standpunkten.
@@ -6279,26 +6274,22 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
       return;
     }
     gegnerKamera.current.set(0, 0, 0);
-    camera.position.copy(geglaettet.current);
+    camera.position.set(p.x + ux * arm, blickY + uy * arm, p.z + uz * arm);
     const m = schulter.current;
-    if (m < 0.001) { schulterArm.current = abstand.current; camera.lookAt(p.x, blickY, p.z); wackle(); return; }
+    if (m < 0.001) { schulterKuerzung.current = 0; camera.lookAt(p.x, blickY, p.z); wackle(); return; }
     // Rechts der Blickrichtung (−sin g, −cos g) ist (cos g, −sin g) — dieselbe Achse wie `seit`.
     const sx = Math.cos(g) * SCHULTER.seite * m, sz = -Math.sin(g) * SCHULTER.seite * m;
     // D192: Mit Versatz und mit Ziel neu prüfen — der Versatz kann die Kamera in einen Stamm schieben,
     // und ein Stamm zwischen Kamera und Ziel verdeckt den Gegner, den man lesen soll. Einziehen hart,
     // Ausfahren weich, wie oben.
     const sollArm = armMitSicht({
-      blick: [p.x, blickY, p.z], richtung: [rx, ry, rz], versatz: [sx, SCHULTER.hoch * m, sz],
+      blick: [p.x, blickY, p.z], richtung: [ux, uy, uz], versatz: [sx, SCHULTER.hoch * m, sz],
       ziel: fokus ? [fokus.x, fokus.y, fokus.z] : null,
-      min: KAMERA_MIN, max: abstand.current, versperrt,
+      min: KAMERA_MIN, max: arm, versperrt,
     });
-    schulterArm.current = sollArm < schulterArm.current
-      ? sollArm
-      : schulterArm.current + (sollArm - schulterArm.current) * Math.min(1, dt * 2.5);
-    if (schulterArm.current < abstand.current - 0.01) {
-      const ra = schulterArm.current;
-      camera.position.set(p.x + rx * ra, blickY + ry * ra, p.z + rz * ra);
-    }
+    schulterKuerzung.current = kuerzungSchritt(schulterKuerzung.current, Math.max(0, arm - sollArm), dt);
+    const ra = arm - Math.min(schulterKuerzung.current, Math.max(0, arm - KAMERA_MIN));
+    camera.position.set(p.x + ux * ra, blickY + uy * ra, p.z + uz * ra);
     camera.position.x += sx; camera.position.z += sz; camera.position.y += SCHULTER.hoch * m;
     const f = blickZiel.current, a = SCHULTER.zumZiel * m;
     camera.lookAt(
