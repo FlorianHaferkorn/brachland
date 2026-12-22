@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { Auftrag, Kreatur, Regent, Region } from '../src/data/schema.js';
 import { lage, werteZiel, type Taten } from '../src/spiel/auftraege.js';
-import { brauchtBruecke, brueckeAktiv, brueckentier, mitAufnahmen } from '../src/spiel/aufnahmebruecke.js';
+import { auftragstiereAus, brauchtBruecke, brueckeAktiv, brueckentier, giltAuftrag, mitAufnahmen, wirdGereinigt } from '../src/spiel/aufnahmebruecke.js';
 import { wildbegegnungsArt } from '../src/kampf/gegnerregister.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { wildZustand } from '../src/spiel/heilung.js';
@@ -80,12 +80,16 @@ for (const [id, begegnung] of [['ein-gelege-ohne-fahl', 'myzelmolch'], ['ein-sch
     const krank = bestand[a.region].krank.filter(v => v.kreatur === z.kreatur).slice(0, z.anzahl).map(v => v.id);
     assert.equal(krank.length, z.anzahl);
     // So wie main.tsx die Auftragstiere bestimmt: Nur Brückentiere kommen über den Auftrag in den Rundenkampf.
-    const tier = brueckeAktiv('') && brueckentier(z) === z.kreatur;
-    assert.equal(wildbegegnungsArt(z.kreatur, a.region, true, false, tier), begegnung);
+    const tiere = auftragstiereAus([a], { [id]: 'angenommen' }, brueckeAktiv(''));
+    assert.equal(wildbegegnungsArt(z.kreatur, a.region, true, false, giltAuftrag(tiere, z.kreatur, true)), begegnung);
+    // D881: Reinigen geht ohne Regentenvorbereitung; ein gesundes Tier stellt sich dafür nicht.
+    assert.equal(wirdGereinigt(tiere, z.kreatur, true), begegnung === 'runde');
+    assert.equal(giltAuftrag(tiere, z.kreatur, false), false);
     const leer: Taten = { besiegt: [], gefangen: [], gereinigt: [], fragmente: [], regenten: [], geheilt: [] };
     const taten = begegnung === 'runde' ? mitAufnahmen({ ...leer, gefangen: krank }, v => krank.includes(v)) : { ...leer, gereinigt: krank };
     const staende = { ...(a.vorher ? { [a.vorher]: 'abgeholt' as const } : {}), [id]: 'angenommen' as const };
     assert.equal(lage(a, staende, leer), 'angenommen');
     assert.equal(lage(a, staende, taten), 'erfuellt');
+    assert.equal(lage(a, staende, { ...leer, gereinigt: krank }), 'erfuellt');
   });
 }

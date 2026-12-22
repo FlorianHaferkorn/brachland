@@ -34,7 +34,7 @@
   "beute": {
     "tier": {
       "gegenstand": "chitinspan",
-      "chance": 0.15
+      "chance": 0.35
     },
     "mensch": {
       "gegenstand": "federstahl",

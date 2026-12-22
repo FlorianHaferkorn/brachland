@@ -13,7 +13,7 @@ import { Oekonomie, Ort, Region, Revierkarte } from '../src/data/schema.js';
 import { neuerKampfabschluss, type Kampfabschluss } from '../src/kampf/kampfabschluss.js';
 import { kampfbericht, type Kampfbericht } from '../src/kampf/kampfende.js';
 import { FUCHS, SPIELERIN, neueMarke, neuerKaempfer, type Kampfwelt } from '../src/kampf/echtzeit.js';
-import { folgenDerBegegnung, teileBeute, SCHMIEDE_WAEHRUNG } from '../src/spiel/begegnungen.js';
+import { folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG } from '../src/spiel/begegnungen.js';
 import { neueRastschreibung, uebernimmRastErholung } from '../src/spiel/rastschreibung.js';
 import { adresseFuer } from '../src/spiel/region.js';
 import { baueRevierwelt, ladungNachRast, regelnAus, vermerkeBegegnung } from '../src/spiel/reviere.js';
@@ -218,7 +218,7 @@ async function aufbauen(zuflucht = ort, anfang = quelle) {
     neuerKampfabschluss, kampfbericht, neueRastschreibung, uebernimmRastErholung, koerperFolge,
     reviereBeiRast, markenFassung, markenLadung, ladungNachRast, REGENT_ID: oental.regent,
     REVIERREGELN: regeln, REVIERWELT: revierwelt, ORTSPARAMETER: new URLSearchParams(location.search), folgenDerBegegnung,
-    teileBeute, SCHMIEDE_WAEHRUNG, vermerkeBegegnung, adresseFuer, seitennavigation,
+    materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG, vermerkeBegegnung, adresseFuer, seitennavigation,
     schreibePlatz: async (...argumente: Parameters<typeof schreibePlatz>) => {
       schreiben.push(argumente[2]);
       return schreibePlatz(...argumente);

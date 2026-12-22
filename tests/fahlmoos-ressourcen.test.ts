@@ -13,12 +13,13 @@ import type { KampfEnde } from '../src/ui/BattleScreen.js';
 import {
   blickAuf, drehe, loeseBlock, neueMarke, PARADE, puffere, ruesteAus, setzeBlockAn, simuliere, ZIELEN,
 } from '../src/kampf/echtzeit.js';
+import { giltAuftrag, wirdGereinigt } from '../src/spiel/aufnahmebruecke.js';
 import { baueKampfwelt, wildbegegnungsArt } from '../src/kampf/gegnerregister.js';
 import { kampfbericht, type Kampfbericht } from '../src/kampf/kampfende.js';
 import { neuerKampfabschluss } from '../src/kampf/kampfabschluss.js';
 import { drueckeReinigen, reinigenLage } from '../src/kampf/markengriff.js';
 import { lage, werteZiel } from '../src/spiel/auftraege.js';
-import { folgenDerBegegnung, teileBeute, SCHMIEDE_WAEHRUNG } from '../src/spiel/begegnungen.js';
+import { folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG } from '../src/spiel/begegnungen.js';
 import { fahlmoosAuftragstaten } from '../src/spiel/fahlmoos-heilweg.js';
 import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, reviereBeiRast } from '../src/spiel/fahlmoos-zuwanderung.js';
 import { fehlende, regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
@@ -314,7 +315,7 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
       return true;
     };
     const gereinigte = { has: id => stand.gereinigt.includes(id) };
-    const auftragstiere = new Set();
+    const auftragstiere = { jagd: new Set(), pflege: new Set() };
     const istBefallen = id => !stand.geheilt.includes(REGENT_ID)
       && !gereinigte.has(id)
       && (istZugvorkommen(id, AKTIVE_REGION, stand.reviere)
@@ -364,7 +365,7 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
     seitennavigation: neueSeitennavigation(() => {}), uebernimmRastErholung,
     useMemo: (f: () => unknown) => f(),
     lage, fahlmoosAuftragstaten, nordhangMolche, fahlmoosMolchhinweis, neuerKampfabschluss, regentenAktionen, regentenfortschritt, RegentenEingabe,
-    wildbegegnungsArt, wildZustand, vorkommenSaatId, istZugvorkommen, folgenDerBegegnung, teileBeute, SCHMIEDE_WAEHRUNG,
+    giltAuftrag, wirdGereinigt, wildbegegnungsArt, wildZustand, vorkommenSaatId, istZugvorkommen, folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG,
     vermerkeBegegnung, ladungNachRast, markenLadung, markenFassung, BEWEGUNG, reviereBeiRast, result: undefined,
     lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
   };

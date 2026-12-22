@@ -18,8 +18,13 @@ help:   ## Verfügbare Targets
 # blockiert, wird abgeschaltet statt befolgt; es wird scharfgeschaltet, sobald die
 # Befunde behoben sind." Sie sind behoben — 0 Blocker bei 2.033 Gebäuden, 87.052
 # Wasservertices und 23 Marken, Grundgesamtheit. Es prüft, was kein anderes Tor
-# prüft: dass Geometrie richtig in der Welt sitzt. Laufzeit rund 2 Minuten.
-check: check-index ledger-ids typecheck test validate quality geometrie massstab   ## Vollständiges Gate vor jedem Commit
+# prüft: dass Geometrie richtig in der Welt sitzt. Laufzeit seit D880 rund 12 s.
+#
+# Seit D880 laufen Tests und Tore in einer Warteschlange (tools/testlauf.py) statt nacheinander. Die einzelnen
+# Ziele darunter bleiben für den gezielten Aufruf. `PRUEFPLAETZE=2 make check` belegt höchstens zwei Kerne.
+check: check-index ledger-ids   ## Vollständiges Gate vor jedem Commit
+	@test -d node_modules || { echo "⏭  node_modules fehlt — 'make install' zuerst (Tests und Tore übersprungen)"; exit 0; }; \
+	"$(PY)" tools/testlauf.py typecheck validate quality geometrie massstab
 	@echo "✓ make check grün"
 
 check-index:   ## Doku-Drift-Gate strict (blockt {{…}}-Stubs, tote Pfade, fehlende Register)
@@ -34,7 +39,7 @@ typecheck:   ## TypeScript über alles
 
 test:   ## Alle Tests — Kampf, Peilung, Fortschritt, Ausdauer, Auftraege
 	@test -d node_modules || { echo "⏭  node_modules fehlt — 'make install' zuerst (übersprungen)"; exit 0; }
-	@python3 tools/testlauf.py
+	@"$(PY)" tools/testlauf.py
 
 validate:   ## Inhalte gegen Schema + Elementmatrix-Selbsttest
 	@test -d node_modules || { echo "⏭  node_modules fehlt — 'make install' zuerst (übersprungen)"; exit 0; }
