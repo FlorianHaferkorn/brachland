@@ -27,7 +27,7 @@ import { baueWeltplanum, type Hausplanum } from './hausplanum.js';
 import { baueBachbett } from './bachbett.js';
 import { baueWehrbett } from './wehrbett.js';
 import { BAUWERKE } from './bauwerke.js';
-import { WELTLOOK_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
+import { WELTLOOK_AN, HOFFERNE_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
 
 /** Kachelkantenlänge in Metern. */
 export const KACHEL = 64;
@@ -662,6 +662,11 @@ export function baueKachelGeometrie(
   const ecke = (x: number, y: number, z: number): void => {
     positionen.push(x, y, z);
     feld.bodenfarbe(x, z, farbe);
+    // D750: Unter der Traufe ist der Boden feucht und ausgewaschen. Nur im feinen Raster, sonst färbte ein Haus ganze Felder.
+    if (HOFFERNE_AN && schritt <= 2 && feld.hausplanum) {
+      const saum = 1 - THREE.MathUtils.smoothstep(feld.hausplanum.wandabstand(x, z), .3, 2.6);
+      if (saum > 0) farbe.setRGB(farbe.r * (1 - .40 * saum), farbe.g * (1 - .42 * saum), farbe.b * (1 - .50 * saum), THREE.LinearSRGBColorSpace);
+    }
     farben.push(farbe.r, farbe.g, farbe.b);
     normale(x, z);
     nass.push(feld.nass(x, z));

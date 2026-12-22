@@ -40,6 +40,8 @@ export const WEIDENTON_AN = suche.get('weidenton') !== '0';
 export const BODENFEIN_AN = suche.get('bodenfein') !== '0';
 /** D741: Bildschirm-Verdeckung lässt besonnte Flächen in Ruhe; `?aolicht=0` zeigt den Stand davor. */
 export const AO_LICHT_AN = suche.get('aolicht') !== '0';
+/** D750: Hofboden trägt hinter dem Halmring den Ton des Altgrases, vor der Wand liegt ein dunkler Traufstreifen; `?hofferne=0` zeigt den blassen Stand davor. */
+export const HOFFERNE_AN = suche.get('hofferne') !== '0';
 /** D740: Grundstück und Sockel gemeinsam geformt; `hausplanum=0` zeigt den Haussitz bis D712. */
 export const HAUSPLANUM_AN = suche.get('hausplanum') !== '0';
 export const BOESCHUNG_AN = an('boeschung');
