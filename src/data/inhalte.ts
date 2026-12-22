@@ -10,12 +10,14 @@
  * auseinanderläuft, fällt es beim Start auf statt mitten im Kampf.
  */
 import { FLUSSVATER_PROTOKOLL } from '../spiel/regentenprotokoll.js';
-import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie } from './schema.js';
+import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie, Stueck } from './schema.js';
 import { baueRevierwelt, regelnAus } from '../spiel/reviere.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import { endenImAschefeld } from '../spiel/enden.js';
 import { schalterAn } from '../spiel/region.js';
 import ENDEN_ROH from '../../content/enden.json';
+import EIMER_ROH from '../../content/stueck/der-eimer.json';
+import { stueckAktiv } from '../spiel/stueck.js';
 import { erstelle, type Kaempfer, type MoveDef, type Band } from '../engine/battle.js';
 import { mutationBei, werteBei, STUFE_MAX } from '../spiel/fortschritt.js';
 
@@ -51,6 +53,9 @@ export const KREATUREN = lade(kreaturRoh, Kreatur, 'Kreatur');
 export const REGENTEN = lade(regentRoh, Regent, 'Regent');
 export const GEGENSTAENDE = lade(gegenstandRoh, Gegenstand, 'Gegenstand');
 export const FRAGMENTE = lade(fragmentRoh, Fragment, 'Fragment');
+/** D809: „Der Eimer“, nur mit `?stueck=1`. Fundstücke und Auftrag stehen dann im normalen Bestand. */
+export const STUECK = stueckAktiv(typeof location === 'undefined' ? '' : location.search) ? Stueck.parse(EIMER_ROH) : null;
+for (const f of STUECK?.fragmente ?? []) FRAGMENTE.set(f.id, f);
 const protokoll = FLUSSVATER_PROTOKOLL;
 if (FRAGMENTE.has(protokoll.id) || REGENTEN.get(protokoll.regent)?.region !== protokoll.region) {
   throw new Error(`Ungültige Zuordnung für Protokoll '${protokoll.id}'.`);
@@ -58,9 +63,15 @@ if (FRAGMENTE.has(protokoll.id) || REGENTEN.get(protokoll.regent)?.region !== pr
 export const FUNDTEXTE = new Map<string, Pick<Fragment, 'id' | 'titel' | 'text'>>(FRAGMENTE);
 FUNDTEXTE.set(protokoll.id, protokoll);
 export const ORTE = lade(ortRoh, Ort, 'Ort');
+for (const [id, platz] of Object.entries(STUECK?.plaetze ?? {})) {
+  // Draußen am Bach gibt es weder Stube noch Wirtshausabend.
+  const { innen: _innen, abends: _abends, textAbend: _textAbend, ...ort } = ORTE.get(id)!;
+  ORTE.set(id, { ...ort, ...platz, gang: 1 });
+}
 /** D291: Fassaden-Steckbriefe der story-relevanten Gebäude (leer, bis Fotos da sind). */
 export const FASSADEN = lade(fassadeRoh, Fassade, 'Fassade');
-export const AUFTRAEGE = [...lade(auftragRoh, Auftrag, 'Auftrag').values()];
+export const AUFTRAEGE = [...(STUECK ? [STUECK.auftrag] : []), ...lade(auftragRoh, Auftrag, 'Auftrag').values()]
+  .filter(a => !STUECK || a === STUECK.auftrag || !(a.geber in STUECK.plaetze));
 export const REGIONEN = lade(regionRoh, Region, 'Region');
 /** D375: Fraktionsfiguren mit Stationen (Story-Bibel v2 §5). Wo sie steht, sagt `spiel/wanderfiguren.ts`. */
 export const WANDERFIGUREN = [...lade(wanderfigurRoh, Wanderfigur, 'Wanderfigur').values()];

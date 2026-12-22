@@ -16,6 +16,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
+| Wiederkehrende Maschen in den Spieltexten zählen (D811, nur Hinweis) | `maschen.py` (`--alle` zeigt jeden Satz, Teilpfad grenzt ein) |
 | Biberstein aus dem CC0-Ortsfoto backen oder Waldstoffe im Spiel vergleichen | `nagelfluh.py`, `mess/waldstoffe-blicke.json` |
 | Bodenbahn der fünf Spürfuchs-Clips aus dem Blender-Skript und der Kontaktmessung ableiten | `tiere/bewegungsbahn.py` mit Quelldatei, Kontaktdatei und Ausgabe `content/spuerfuchs-bau06.json`. |
 | Eigene Spürfuchs-Proben und Marionette aus R2.3 bauen | `tiere/spuerfuchs_pilot.py` → `tiere/fadenwitwe.py` → `tiere/marionette.py` → `tiere/schwere_marionette.py` → `tiere/zerfall.py` → `tiere/endwirt.py`. `tiere/fadenwitwe_pruefen.mjs` prüft die exportierten Fuchsbewegungen mit dem AnimationMixer. `tiere/grundspuren_pruefen.mjs` und `tiere/zerfallanschluss_pruefen.mjs` prüfen die Clips und Pfotenbindung. `tiere/hautpaket.mjs` bündelt Materialnetze. |
@@ -245,6 +246,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/moorweg-punkte.json` | D665 · Weg vom Torfstadel über Torfhütte und Molche zum Gelege. |
 | `mess/moorweg-probe.ts` | D665 · Tritte und Begegnungsradien auf den realen Moordaten. |
 | `mess/spielweg.mjs` | D644 · Gehen per Tastatur und Maus, Positionskontrolle und Unterbrechungen. |
+| `mess/wolfkampf.mjs` | D809 · Wolf der Felsmulde nur über HUD und Tastatur reinigen oder töten. Genutzt von `mess/kapitelreise.ts --stueck`. |
 | `mess/kapitelreise.ts` | D802 · Spielt einen Kapitelweg aus `mess/reisen/*.json` ab der Figurwahl in Etappen unter fünf Minuten, nur über Tastatur und Maus. Jede Etappe setzt den Browserspeicher der vorigen fort. |
 | `mess/wegsuche.ts` | D802 · Kürzester begehbarer Weg auf den Kollisionen und Höhen des Spiels, 2-m-Raster. |
 | `mess/oental-antritt.mjs` | D644 · Spielbare Folge ab Figurwahl, Funde, Gespräche und bestätigte Rast bis zur Auswahl am Wehr. |

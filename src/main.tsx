@@ -31,10 +31,11 @@ import { abgeschaltet } from './scenes/abschalter.js';
 import type { Stoecke } from './spieler/steuerung.js';
 import { neueAusdauer, type Ausdauer } from './spieler/ausdauer.js';
 import type { Vorkommen } from './world/vorkommen.js';
-import { KREATUREN, REGENTEN, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN, ENDEN,
+import { KREATUREN, REGENTEN, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN, ENDEN, STUECK,
          REVIERWELT, REVIERREGELN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
 import { NARBE, type Ort } from './data/schema.js';
 import { stationVon } from './spiel/wanderfiguren.js';
+import { muldeVerlassen, stueckstimme, stuecktiere } from './spiel/stueck.js';
 import { endenAktiv, endenlage, entscheidungReif } from './spiel/enden.js';
 import { Abspann } from './ui/Abspann.js';
 import { auftragstiereAus, brueckeAktiv, giltAuftrag, wirdGereinigt } from './spiel/aufnahmebruecke.js';
@@ -1295,7 +1296,7 @@ function App() {
    */
   const oeffneOrt = useCallback((id: string) => {
     const bisher = standRef.current;
-    setErstsatz(bisher && !MESSADRESSE ? lehrankunft(AKTIVE_REGION, id, bisher.orte) : undefined);
+    setErstsatz(bisher && !MESSADRESSE && !STUECK ? lehrankunft(AKTIVE_REGION, id, bisher.orte) : undefined);
     setOrtOffen(id);
     setStand(alt => {
       if (!alt) return alt;
@@ -1329,8 +1330,27 @@ function App() {
   const regionGeheilt = !!stand?.geheilt?.includes(REGENT_ID);
   const gereinigte = useMemo(() => lokaleVorkommenVermerke(stand?.gereinigt ?? [], AKTIVE_REGION), [stand?.gereinigt]);
   const revierstand = stand?.reviere;
+  // D809: Was sich nach der Entscheidung ändert, geschieht außer Sicht.
+  const [muldeWeg, setMuldeWeg] = useState(false);
+  useEffect(() => {
+    if (!STUECK || !welt || !stand || muldeWeg) return;
+    const [mx, mz] = nachMetern(STUECK.wolf.mulde.ort, welt.bbox);
+    const takt = setInterval(() => {
+      const p = spielerRef.current?.position;
+      const s = standRef.current;
+      if (p && s && STUECK && muldeVerlassen(STUECK, s, Math.hypot(p.x - mx, p.z - mz))) setMuldeWeg(true);
+    }, 1000);
+    return () => clearInterval(takt);
+  }, [welt, !stand, muldeWeg]);
+  const einzeltiere = useMemo(() => {
+    if (!STUECK || !welt || !stand || STUECK.region !== AKTIVE_REGION) return undefined;
+    return stuecktiere(STUECK, stand, muldeWeg).map(({ ort, blick, ...tier }) => {
+      const [x, z] = nachMetern(ort, welt.bbox);
+      return { ...tier, x, z, drehung: blick * Math.PI / 180 };
+    });
+  }, [welt, stand?.gereinigt, stand?.besiegt, muldeWeg]);
   const istBefallen = useCallback((id: string) => !gereinigte.has(id) && !regionGeheilt
-    && (istZugvorkommen(id, AKTIVE_REGION, revierstand)
+    && (id === STUECK?.wolf.id || !!STUECK?.nachTod.some(t => t.id === id) || istZugvorkommen(id, AKTIVE_REGION, revierstand)
       || wildZustand(vorkommenSaatId(id), REGENTEN.get(REGENT_ID)?.befall ?? 0, regionGeheilt) === 'befallen'),
     [gereinigte, regionGeheilt, revierstand]);
 
@@ -1357,7 +1377,7 @@ function App() {
         beute: {}, stufe: v.stufe, nacht: false, marionette: true });
     }
     const befallen = istBefallen(v.id);
-    const art = befallen && nordhang?.has(v.id) ? 'myzelmolch'
+    const art = v.id === STUECK?.wolf.id ? STUECK.wolf.gegnerart : befallen && nordhang?.has(v.id) ? 'myzelmolch'
       : wildbegegnungsArt(v.kreatur, AKTIVE_REGION, befallen, regentenvorbereitung, giltAuftrag(auftragstiere, v.kreatur, befallen));
     if (art === 'runde') {
       regentenTeam();
@@ -1837,6 +1857,7 @@ function App() {
         spielerRef={spielerRef}
         kreaturen={HIESIGE_KREATUREN}
         zuwanderer={stand.reviere.zuwanderer}
+        einzeltiere={einzeltiere}
         verbraucht={verbraucht}
         befallen={istBefallen}
         fadenwirt={fadenwirt === 'aktiv' ? MARIONETTE.id : undefined}
@@ -2106,7 +2127,7 @@ function App() {
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}
-              erstsatz={torfstadelWandel(innenOrt.id, stand, REVIERWELT, REVIERREGELN)?.ortstext
+              erstsatz={(STUECK && stueckstimme(STUECK, stand, innenOrt.id)) ?? torfstadelWandel(innenOrt.id, stand, REVIERWELT, REVIERREGELN)?.ortstext
                 ?? fahlmoosRueckmeldungAmOrt(innenOrt.id, stand) ?? fahlmoosHeilhinweis(innenOrt.id, stand) ?? erstsatz}
               innen={drinnen}
               auftraege={beiGeber(AUFTRAEGE, ortOffen, stand.auftraege, auftragstaten)}

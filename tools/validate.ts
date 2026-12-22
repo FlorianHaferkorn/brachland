@@ -3,7 +3,7 @@ import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -836,6 +836,15 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
   for (const e of enden.enden) for (const f of e.faeden)
     for (const w of f.wege) for (const b of [...w.alle, ...(w.nicht ?? [])]) pruefeBedingung(`Ende '${e.id}' in ${f.region}`, b, f.region);
   console.log(`  ✓ Enden: ${enden.enden.map(e => e.name).join(', ')} (${enden.aktiv ? 'offen' : 'hinter Schalter'})`);
+  // Das Stück (D809): Kennungen dürfen den normalen Bestand nicht überschreiben, jeder Verweis zeigt auf Vorhandenes.
+  const stueck = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8')));
+  if (fragmente.some((f: any) => stueck.fragmente.some(x => x.id === f.id)) || auftragIds.has(stueck.auftrag.id)) meldeL('der-eimer.json: Kennung doppelt vergeben');
+  for (const id of [stueck.auftrag.geber, ...Object.keys(stueck.rueckkehr), ...Object.keys(stueck.plaetze)]) if (!orte.some((o: any) => o.id === id && o.region === stueck.region)) meldeL(`der-eimer.json: Ort '${id}' fehlt`);
+  const eimerziel = stueck.auftrag.ziel;
+  if (eimerziel.art !== 'finde' || !stueck.fragmente.some(f => f.id === eimerziel.fragment)) meldeL('der-eimer.json: Ziel ist kein eigenes Fundstück');
+  for (const t of [stueck.wolf, ...stueck.nachTod]) if (!kreaturIds.has(t.kreatur)) meldeL(`der-eimer.json: Kreatur '${t.kreatur}' fehlt`);
+  for (const g of Object.keys(stueck.auftrag.belohnung)) if (!gegenstandIds.has(g)) meldeL(`der-eimer.json: Belohnung '${g}' fehlt`);
+  console.log(`  ✓ Stück: ${stueck.id} (hinter Schalter)`);
   for (const s of strecken) if (!regionen.some((r: any) => r.id === s.region)) meldeL(`Strecke '${s.id}' nennt eine Region, die es nicht gibt`);
 }
 

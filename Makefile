@@ -1,6 +1,6 @@
 # Single-Entry-Gate (claude-repo-kit). `make check` MUSS grün sein vor Commit/PR.
 # Der pre-commit-Hook ruft dieses Target automatisch.
-.PHONY: check check-index ledger-ids test typecheck validate quality geometrie massstab roi-check install dev build preview ort help
+.PHONY: check check-index ledger-ids test typecheck validate quality geometrie massstab maschen roi-check install dev build preview ort help
 
 PY := $(shell command -v python3 2>/dev/null || command -v python)
 
@@ -22,7 +22,7 @@ help:   ## Verfügbare Targets
 #
 # Seit D880 laufen Tests und Tore in einer Warteschlange (tools/testlauf.py) statt nacheinander. Die einzelnen
 # Ziele darunter bleiben für den gezielten Aufruf. `PRUEFPLAETZE=2 make check` belegt höchstens zwei Kerne.
-check: check-index ledger-ids   ## Vollständiges Gate vor jedem Commit
+check: check-index ledger-ids maschen   ## Vollständiges Gate vor jedem Commit
 	@test -d node_modules || { echo "⏭  node_modules fehlt — 'make install' zuerst (Tests und Tore übersprungen)"; exit 0; }; \
 	"$(PY)" tools/testlauf.py typecheck validate quality geometrie massstab
 	@echo "✓ make check grün"
@@ -32,6 +32,9 @@ check-index:   ## Doku-Drift-Gate strict (blockt {{…}}-Stubs, tote Pfade, fehl
 
 ledger-ids:   ## Jede ID in docs/_INDEX.md genau einmal; nennt die nächste freie D-Nummer
 	@"$(PY)" scripts/check_ledger_ids.py
+
+maschen:   ## Häufung von Textmaschen, nur Hinweis, blockt nie (D811)
+	-@"$(PY)" tools/maschen.py --kurz
 
 typecheck:   ## TypeScript über alles
 	@test -d node_modules || { echo "⏭  node_modules fehlt — 'make install' zuerst (übersprungen)"; exit 0; }
