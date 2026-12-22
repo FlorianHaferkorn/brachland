@@ -163,9 +163,11 @@ export async function haarkarten(B, spalten, zeilen, male, { qualitaet = 72 } = 
     }
   }
   // Farbe unter den durchsichtigen Rand ziehen, sonst entstehen dunkle Säume.
-  const mittel = [...rgb].reduce((s, v, i) => s + (al[i] > .5 ? v : 0), 0) / al.reduce((s, a) => s + (a > .5), 0), bild = Buffer.alloc(W * W * 4);
-  for (let i = 0; i < W * W; i++) { const v = Math.round(255 * srgb(klemme(al[i] > 0 ? rgb[i] : mittel))); bild.set([v, v, v, Math.round(255 * al[i])], i * 4); }
-  return sharp(bild, { raw: { width: W, height: W, channels: 4 } }).resize(B, B, { kernel: 'cubic' }).webp({ quality: qualitaet, alphaQuality: 70, effort: 5 }).toBuffer();
+  const mittel = [...rgb].reduce((s, v, i) => s + (al[i] > .5 ? v : 0), 0) / al.reduce((s, a) => s + (a > .5), 0), farbe = Buffer.alloc(W * W), deckung = Buffer.alloc(W * W);
+  for (let i = 0; i < W * W; i++) { farbe[i] = Math.round(255 * srgb(klemme(al[i] > 0 ? rgb[i] : mittel))); deckung[i] = Math.round(255 * al[i]); }
+  // Getrennt verkleinern und die Farbe unter der Deckung 0 behalten: Sonst steht dort Schwarz, und die Verkleinerungsstufen ziehen es ab einigen Metern ins Fell.
+  const [f, d] = await Promise.all([farbe, deckung].map(b => sharp(b, { raw: { width: W, height: W, channels: 1 } }).resize(B, B, { kernel: 'cubic' }).extractChannel(0).raw().toBuffer())), bild = Buffer.alloc(B * B * 4); for (let i = 0; i < B * B; i++) bild.set([f[i], f[i], f[i], d[i]], i * 4);
+  return sharp(bild, { raw: { width: B, height: B, channels: 4 } }).webp({ quality: qualitaet, alphaQuality: 70, effort: 5, exact: true }).toBuffer();
 }
 
 /** Dreht Dreiecke um, deren Wicklung gegen die Eckennormalen steht. Bei doppelseitigem Stoff kippt der Renderer sonst die Normale und die Fläche wird falsch beleuchtet; einseitig fehlt sie ganz. Einseitig nur bei klarem Widerspruch, sonst rissen Falten auf. */

@@ -9,7 +9,7 @@ import { glatt, klemme, misch } from './formnetz.mjs';
 const T = Math.PI * 2, X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), V = (...a) => new Vector3(...a), Q = () => new Quaternion();
 const FUSS = { vl: ['.L', true], vr: ['.R', true], hl: ['.L', false], hr: ['.R', false] };
 /** Weite je Umlauf in Metern und Dauer in Sekunden. `src/world/wolf-bewegung.ts` führt dieselben Weiten, `tests/tiergelenke.test.ts` prüft sie. */
-export const GANG = { Walk: { weite: 1.04, dauer: .74 }, Spur: { weite: 1.04, dauer: .74 }, Wachgang: { weite: .9, dauer: .643 }, Trab: { weite: 1.6, dauer: .53 }, Rueckwaerts: { weite: -.3, dauer: .6 }, Hinken: { weite: .6, dauer: .857 } };
+export const GANG = { Walk: { weite: 1.04, dauer: .74 }, Spur: { weite: 1.04, dauer: .74 }, Wachgang: { weite: .9, dauer: .643 }, Trab: { weite: 1.6, dauer: .53 }, Rueckwaerts: { weite: -.3, dauer: .6 }, Hinken: { weite: .6, dauer: .857 }, Gallop: { weite: 2, dauer: .417 }, Jagd: { weite: 3.6, dauer: .327 } };
 
 /** Stützstellen [Zeit, Wert] mit weichem Übergang. */
 const spur = (...L) => t => { for (let i = 1; i < L.length; i++) if (t <= L[i][0]) return misch(L[i - 1][1], L[i][1], glatt(L[i - 1][0], L[i][0], t)); return L.at(-1)[1]; };
@@ -73,10 +73,10 @@ function stelle(P, G, h, mess) {
 }
 
 /** Pfote im Umlauf: am Boden gleitet sie mit dem Untergrund, in der Luft holt sie aus und zieht vor dem Aufsetzen schon zurück. */
-function pfote(p, start, weite, stand, hub, { rolle = .5, vor = 0, steif = 0 } = {}) {
+function pfote(p, start, weite, stand, hub, { rolle = .5, vor = 0, steif = 0, zug = 1 } = {}) {
   let q = p - start; q -= Math.floor(q); const halb = weite * stand / 2, sg = Math.sign(weite);
   if (q < stand) { const u = q / stand; return { z: vor + misch(-halb, halb, u), y: 0, kipp: sg > 0 ? -rolle * glatt(.72, 1, u) : 0, u: u * .5 }; }
-  const u = (q - stand) / (1 - stand), m = weite * (1 - stand), u2 = u * u, u3 = u2 * u, z = halb * (2 * u3 - 3 * u2 + 1) - halb * (3 * u2 - 2 * u3) + m * (u3 - 2 * u2 + u) + m * (u3 - u2);
+  const u = (q - stand) / (1 - stand), m = weite * (1 - stand) * zug, u2 = u * u, u3 = u2 * u, z = halb * (2 * u3 - 3 * u2 + 1) - halb * (3 * u2 - 2 * u3) + m * (u3 - 2 * u2 + u) + m * (u3 - u2);
   const hoch = steif ? glatt(0, .3, u) * glatt(1, .72, u) : Math.sin(Math.PI * u ** .85) ** 1.15;
   return { z: vor + z, y: hub * hoch, kipp: sg > 0 ? -rolle * glatt(.5, 0, u) - rolle * 1.2 * Math.sin(Math.PI * u) * (1 - steif * .6) + .10 * glatt(.7, .95, u) * glatt(1, .93, u) : -.12 * Math.sin(Math.PI * u), u: .5 + u * .5 };
 }
@@ -116,6 +116,15 @@ function gang(name) {
     return { rumpf: { x: .022 * faellt - .008, y: -.050 - .030 * faellt, nick: -.035 * faellt + .020 * hoch, roll: -.050 * faellt + .015 }, becken: { roll: .03 * Math.sin(T * (p - .05)) }, brust: { nick: -.05 * faellt + .03 * hoch, roll: -.045 * faellt },
       schulter: { l: blatt(vl, .30, .004), r: blatt(vr, .32, .020) }, hals: [-.52 * faellt - .30 * hoch, -.38 * faellt - .26 * hoch, -.10], kopf: { nick: .54 * faellt + .44 * hoch, roll: .05 * faellt }, ohr: [-.65, -.45], rute: { nick: 1.1 + .03 * auf },
       hl, hr, vr, vl: { ...vl, y: vl.y + .014, kipp: vl.kipp - .34 } };
+  };
+  // Galopp in zwei Weiten mit derselben Fussfolge, damit sie sich mischen: hinten links, hinten rechts, vorn links, vorn rechts.
+  // Nach dem Abstoss hinten fliegt er gestreckt, nach dem Abheben vorn gesammelt; der Rücken streckt und krümmt sich im selben Takt.
+  if (name === 'Gallop' || name === 'Jagd') return p => {
+    const j = name === 'Jagd' ? 1 : 0, S = misch(.29, .19, j), o = { rolle: misch(.75, .95, j), zug: misch(.55, .34, j) }, f = (mitte, hub, vor) => pfote(p, mitte - S / 2, weite, S, hub, { ...o, vor });
+    const hl = f(.62, misch(.15, .20, j), -.07), hr = f(.75, misch(.15, .20, j), -.05), vl = f(1.12, misch(.18, .24, j), .05), vr = f(1.33, misch(.18, .24, j), .03);
+    const krumm = -Math.cos(T * (p - .97)), hoch = Math.cos(T * (p - .95)), rn = misch(.035, .065, j) * krumm + misch(.01, -.01, j), bn = -misch(.075, .150, j) * krumm, H = [misch(-.34, -.50, j), misch(-.16, -.12, j), -.04], hk = H[0] + H[1] + H[2];
+    return { rumpf: { y: misch(-.045, -.070, j) + misch(.018, .024, j) * hoch, nick: rn }, becken: { roll: .035 * Math.sin(T * (p - .68)), gier: .03 * Math.sin(T * (p - .68)) }, brust: { nick: bn, roll: -.03 * Math.sin(T * (p - .22)) },
+      schulter: { l: blatt(vl, .22, .010), r: blatt(vr, .22, .010) }, hals: [H[0] - (rn + bn) * .7, H[1], H[2]], kopf: { nick: -hk - (rn + bn) * .3 - misch(.10, .04, j) }, ohr: misch(-.25, -.60, j), rute: { nick: misch(-.30, -.52, j) - .10 * krumm, gier: .10, phase: T * p }, hl, hr, vl, vr };
   };
   if (name === 'Trab') return p => {
     const o = { rolle: .75 }, hl = pfote(p, 0, weite, .42, .115, o), vr = pfote(p, .01, weite, .42, .125, { ...o, vor: .035 }), hr = pfote(p, .5, weite, .42, .115, o), vl = pfote(p, .51, weite, .42, .125, { ...o, vor: .035 }), f = Math.cos(2 * T * (p - .21));
