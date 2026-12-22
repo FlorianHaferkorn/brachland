@@ -280,6 +280,8 @@ export interface KampfFigur {
   rolleDauer: number;
   /** Blickrichtung der laufenden Rolle, oder null für eine Rolle auf der Stelle. */
   rolleBlick: number | null;
+  /** Wie viele Gegner noch stehen (D796: Zweikampfkamera nur gegen einen). */
+  gegner?: number;
   /** Das aufgeschaltete Ziel (Brusthöhe), oder null. Die Kamera rahmt danach. */
   fokus: { x: number; y: number; z: number } | null;
   /** Sekunden in der aktuellen Phase und die Phasen des laufenden Schlags — die Figur legt den Clip darauf (D168). */
@@ -1356,6 +1358,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         schlagDauer: sl.vorlauf + sl.aktiv + sl.erholung,
         rolleDauer: sw.rolle.dauer,
         rolleBlick: s.rolleX !== 0 || s.rolleZ !== 0 ? Math.atan2(-s.rolleX, -s.rolleZ) : null,
+        gegner: w.gegner.reduce((n, g) => n + (g.phase === 'gefallen' ? 0 : 1), 0),
         // Gefallen gibt es nichts mehr zu rahmen — die Kamera geht zurück hinter die Figur.
         fokus: zk && s.phase !== 'gefallen' ? { x: zk.x, y: zk.y + zk.werte.hoehe * 0.7, z: zk.z } : null,
         zeit: s.zeit,

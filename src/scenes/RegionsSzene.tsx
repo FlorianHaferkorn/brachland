@@ -99,7 +99,7 @@ import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_NAH } from '../kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -6083,6 +6083,8 @@ const SICHT_PUFFER = 0.35;
  * Bodenfächer des Gegners liegt frei. Eingeblendet über 0,35 s, damit L kein Schnitt ist.
  */
 const SCHULTER = { hoch: 0.25, zumZiel: 0.4, blende: 0.35 };
+/** D796: `?kampfkamera=nah` — nähere Kamera im Zweikampf; Vorgabe bleibt die weite, bis Flo den Vergleich gesehen hat. */
+const KAMPFKAMERA_NAH = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kampfkamera') === 'nah';
 
 /** D788: Das übrige Bild nach dem Anhalten dauert 1 ms statt Stunden (`spieler/pausenuhr.ts`). */
 function Pausenuhr() {
@@ -6127,6 +6129,9 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
    * zwischen 35 % und 100 %. Im Kampf liest man so Waffe, Pose und Linie; beim Wandern bleibt es aus.
    */
   const zoom = useRef(1);
+  const zweikampf = useRef(0);
+  /** Bildwinkel ausserhalb des Zweikampfs, beim ersten Bild gemerkt. */
+  const grundwinkel = useRef<number | null>(null);
   /**
    * Umschau (D185): C schaltet die Kamera um die Figur — hinten, von vorn, von der Seite. Nur der
    * Blick dreht; die Steuerung bleibt an der Figur. `?umschau=180` für die Bildprüfung (Grad).
@@ -6209,7 +6214,16 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     const g = gier.current - nachlauf.current + SPIEGEL_GRAD * Math.PI / 180 + umschau.current;
     const blickY = p.y + GROESSE.kameraBlickHoehe;
     zoom.current += (zoomZiel.current - zoom.current) * Math.min(1, dt * 5);
-    const weit = GROESSE.kameraAbstand * zoom.current;
+    const nahSoll = KAMPFKAMERA_NAH ? zweikampfAnteil(fokus && Math.hypot(fokus.x - p.x, fokus.z - p.z), kf?.gegner ?? 0) : 0;
+    zweikampf.current += (nahSoll - zweikampf.current) * Math.min(1, dt * ZWEIKAMPF.zug);
+    const nah = zweikampf.current;
+    if (KAMPFKAMERA_NAH && !KAMERA_MESSLAUF) {
+      const pc = camera as THREE.PerspectiveCamera;
+      grundwinkel.current ??= pc.fov;
+      const winkel = nah < 0.001 ? grundwinkel.current : grundwinkel.current + (ZWEIKAMPF.winkel - grundwinkel.current) * nah;
+      if (Math.abs(pc.fov - winkel) > 0.01) { pc.fov = winkel; pc.updateProjectionMatrix(); }
+    }
+    const weit = GROESSE.kameraAbstand * zoom.current * (1 - (1 - ZWEIKAMPF.arm) * nah);
     // D781: Steigt das Gelände hinter der Figur, schaut die Kamera von weiter oben, statt an sie heranzufahren.
     const hangSoll = hangHebung({
       x: p.x, z: p.z, blickY, gier: g, neigung: neigung.current.winkel, weit, max: NEIGUNG_MAX,
@@ -6296,7 +6310,8 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     if (m < 0.001) { schulterKuerzung.current = 0; camera.lookAt(p.x, blickY, p.z); wackle(); return; }
     // Rechts der Blickrichtung (−sin g, −cos g) ist (cos g, −sin g) — dieselbe Achse wie `seit`.
     // D790: Bei nahem Ziel weiter hinaus, sonst steht es hinter dem eigenen Rücken; weich, auch beim Zielwechsel.
-    const soll = fokus ? schulterSeite(Math.hypot(fokus.x - p.x, fokus.z - p.z), arm) : SCHULTER_NAH;
+    const soll = fokus ? schulterSeite(Math.hypot(fokus.x - p.x, fokus.z - p.z), arm,
+      SCHULTER_FREI + (ZWEIKAMPF.frei - SCHULTER_FREI) * nah, SCHULTER_BREIT + (ZWEIKAMPF.breit - SCHULTER_BREIT) * nah) : SCHULTER_NAH;
     seite.current += (soll - seite.current) * Math.min(1, dt * 4);
     const sx = Math.cos(g) * seite.current * m, sz = -Math.sin(g) * seite.current * m;
     // D192: Mit Versatz und mit Ziel neu prüfen — der Versatz kann die Kamera in einen Stamm schieben,
@@ -6311,11 +6326,11 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     const ra = arm - Math.min(schulterKuerzung.current, Math.max(0, arm - KAMERA_MIN));
     camera.position.set(p.x + ux * ra, blickY + uy * ra, p.z + uz * ra);
     camera.position.x += sx; camera.position.z += sz; camera.position.y += SCHULTER.hoch * m;
-    const f = blickZiel.current, a = SCHULTER.zumZiel * m;
+    const f = blickZiel.current, a = SCHULTER.zumZiel * m, mit = 0.5 + (ZWEIKAMPF.rahmen - 0.5) * nah;
     camera.lookAt(
-      p.x + sx * 0.5 + (f.x - p.x) * a,
+      p.x + sx * mit + (f.x - p.x) * a,
       blickY + (f.y - blickY) * a,
-      p.z + sz * 0.5 + (f.z - p.z) * a,
+      p.z + sz * mit + (f.z - p.z) * a,
     );
     wackle();
   });
