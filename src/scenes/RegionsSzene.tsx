@@ -136,7 +136,7 @@ import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt } fro
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from '../kampf/kampfabschluss.js';
 import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
-import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429 } from '../kampf/waffenhand.js';
+import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429, merkeHalter, haengeWiederAn } from '../kampf/waffenhand.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, begrenzeBewohner, bewohnerWahl } from '../spieler/held.js';
@@ -5461,7 +5461,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     }
     const ruecken = trageAmKoerper(scene, w, held);
     const speertragepose = held && ruecken.speer ? bindeSpeertragepose(ruecken.speer, scene) : undefined;
-    return { ...w, ruecken, speertragepose };
+    const halter = merkeHalter([w.klinge, w.axt, w.speer, ...Object.values(ruecken)]);
+    return { ...w, ruecken, speertragepose, halter };
   }, [scene, held]);
   // D173: die Modelle aus `waffen.glb` ersetzen die Kästen, sobald die Datei geladen ist. Ohne Datei bleiben die
   // Kästen. D421: eigene, realistische Modelle (`tools/waffenmodelle.py`) statt des Medieval Weapons Pack, und der
@@ -5544,7 +5545,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       });
     }
   }, [waffen, waffenStufen, waffenGeladen]);
-  useEffect(() => () => {
+  useEffect(() => {
+    // D785: nach dem Probe-Abhängen von StrictMode wieder einhängen (`waffenhand.ts`).
+    haengeWiederAn(waffen.halter, scene);
+    return () => {
     for (const g of [waffen.klinge, waffen.axt, waffen.speer]) {
       g.removeFromParent();
       g.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
@@ -5552,7 +5556,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D184: Die Körperkopien hängen an Knochen der geteilten (useGLTF-)Szene — ohne Abnehmen trüge die
     // nächste Figur die alten mit (im Bild gefunden: Speer zugleich in der Hand und am Rücken).
     for (const r of Object.values(waffen.ruecken)) r?.removeFromParent();
-  }, [waffen]);
+    };
+  }, [waffen, scene]);
   /**
    * G-137: Idle hier starten, nicht im `useMemo`. `main.tsx` rendert in `<StrictMode>`, und im
    * Dev-Server hängt React jede Komponente einmal ab und wieder an: Die Aufräumfunktion stoppt alle

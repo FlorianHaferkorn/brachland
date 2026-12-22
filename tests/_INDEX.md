@@ -203,6 +203,7 @@ owns: *.test.ts
 | `kampfwechsel.test.ts` | D712 · Rollendruck nur einmal für Landung oder Ausweichen auswerten. |
 | `freieaktionen.test.ts` | D712 · Freier Kampf und Waffenwahl. |
 | `lebensvorrat.test.ts` | D780 · Lebensvorrat über Begegnungen, Sturz und Rast. |
+| `waffenhand.test.ts` | D785 · Waffen bleiben unter React StrictMode in der Hand, keine doppelte Körperkopie. |
 | `spielerwerte.test.ts` | D712 · Leben, Erschöpfung und ungültige Werte. |
 | `haussitz.test.ts` | D712 · Prüft Türschwellen und Antritt am Hang. |
 | `haustuerstandort.test.ts` | D712 · Zugang auf Hanggrundstücken. |
