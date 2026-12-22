@@ -1,0 +1,96 @@
+/**
+ * Gestalten so, wie das Spiel sie zeigt: Loader, `legeGestaltAn` und Clipbank wie in `RegionsSzene`, ohne Welt.
+ *   node tools/mess/heldbild.mjs <ziel> "<name>=<pfad.glb>[,…]" "<ansicht>[@Clip:zeit[:Lidschluss]][,…]" [haar]
+ * Ansichten: kopf, schraeg (22 Grad, dort fallen volle Wangen auf, D777), profil, drei, hinten, stand, ruecken, seite, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung, Dichte 2 wie im Spiel: Die Bilder sind doppelt so gross wie die Masse unten.
+ */
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { playwright } from './pw.mjs';
+
+const [ziel, modelle, ansichten = 'kopf,drei,stand,ruecken', haar = 'Long'] = process.argv.slice(2);
+if (!ziel || !modelle) throw Error('Aufruf: node tools/mess/heldbild.mjs <ziel> "name=pfad.glb" [ansichten] [haar]');
+await mkdir(ziel, { recursive: true });
+const { outputFiles } = await build({
+  stdin: { resolveDir: fileURLToPath(new URL('.', import.meta.url)), loader: 'ts', contents: `
+    import * as T from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { MeshoptDecoder } from 'meshoptimizer';
+    import { haengeAgxLookEin } from '../../src/scenes/tonwert.ts';
+    import { legeGestaltAn, STANDARD_HELD } from '../../src/spieler/held.ts';
+    haengeAgxLookEin();
+    const r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    r.toneMapping = T.CustomToneMapping; r.toneMappingExposure = 2 ** .55;
+    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
+    r.setPixelRatio(2); document.body.appendChild(r.domElement);
+    const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const szene = new T.Scene(), kamera = new T.PerspectiveCamera(28, 1, .05, 50);
+    szene.background = new T.Color('#77706a');
+    szene.add(new T.AmbientLight(new T.Color(.39, .44, .51), Math.PI));
+    for (const [ort, staerke, farbe] of [[[-3, 4, -4], 2.4, [1, .96, .9]], [[3.2, 1.1, -3.3], .65, [.84, .92, 1]], [[2, 2.4, 2.6], 1.4, [.94, .96, 1]]]) {
+      const l = new T.DirectionalLight(new T.Color(...farbe), staerke);
+      l.position.fromArray(ort); l.target.position.set(0, .92, 0); l.castShadow = true;
+      l.shadow.mapSize.set(2048, 2048); l.shadow.normalBias = .002; l.shadow.bias = -.0001; l.shadow.radius = 3;
+      Object.assign(l.shadow.camera, { left: -1.3, right: 1.3, bottom: -1.3, top: 1.3, near: 1, far: 10 });
+      szene.add(l, l.target);
+    }
+    let figur, clips, mixer;
+    window.lade = async (pfad, haar) => {
+      clips ??= (await lader.loadAsync('/clips.glb')).animations;
+      if (figur) szene.remove(figur);
+      figur = (await lader.loadAsync(pfad)).scene;
+      legeGestaltAn(figur, { ...STANDARD_HELD, haar }, 'oberflaeche');
+      szene.add(figur); mixer = new T.AnimationMixer(figur);
+    };
+    const SICHT = {
+      kopf: [[0, 1.60, -.02], [0, .02, -1.65], .40, 672, 848], profil: [[0, 1.58, .03], [1.65, 0, 0], .44, 682, 848],
+      schraeg: [[0, 1.60, 0], [-.62, .03, -1.53], .40, 672, 848], drei: [[0, 1.60, 0], [-.9, .05, -1.3], .42, 700, 848], stand: [[0, .90, 0], [0, .1, -5], 1.95, 640, 1100],
+      hinten: [[0, 1.60, -.02], [0, .02, 1.65], .40, 672, 848],
+      ruecken: [[0, .90, 0], [0, .1, 5], 1.95, 640, 1100], seite: [[0, .90, 0], [5, .1, 0], 1.95, 640, 1100],
+      halb: [[0, 1.25, 0], [-1.4, .2, -2.4], 1.0, 800, 800], schuh: [[0, .18, 0], [-.8, .35, -1.3], .5, 800, 600],
+      spiel: [[0, 1.15, 0], [.6, .9, 3.4], 2.2, 1000, 700],
+    };
+    window.bild = (name, clip, zeit, lid = 0) => {
+      figur.traverse(o => { const i = o.morphTargetDictionary?.Lidschluss; if (i !== undefined) o.morphTargetInfluences[i] = lid; });
+      const [mitte, weg, hoehe, b, h] = SICHT[name];
+      mixer.stopAllAction();
+      const c = clips.find(a => a.name === clip); if (!c) throw Error('Clip fehlt ' + clip);
+      mixer.clipAction(c).reset().play(); mixer.setTime(zeit); szene.updateMatrixWorld(true);
+      // Der Kopf wandert mit der Pose; die Kopfansichten folgen ihm.
+      const m = new T.Vector3(...mitte);
+      if (mitte[1] > 1.4) { const k = figur.getObjectByName('Head').getWorldPosition(new T.Vector3()); m.set(k.x, k.y + .075, k.z); }
+      kamera.position.copy(m).add(new T.Vector3(...weg)); kamera.lookAt(m);
+      kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(hoehe / 2 / Math.hypot(...weg))); kamera.aspect = b / h;
+      kamera.updateProjectionMatrix(); r.setSize(b, h, false); r.render(szene, kamera);
+      r.info.autoReset = true;
+      return [r.domElement.toDataURL('image/png').split(',')[1], r.info.render.triangles, r.info.render.calls];
+    };` },
+  bundle: true, write: false, platform: 'browser', target: 'es2022', format: 'iife', logLevel: 'error',
+});
+const { chromium } = await playwright();
+const browser = await chromium.launch({ args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
+try {
+  const s = await browser.newPage(), fehler = [];
+  s.on('pageerror', e => fehler.push(String(e)));
+  s.on('console', m => { if (m.type() === 'error') fehler.push(m.text().slice(0, 300)); });
+  const liste = modelle.split(',').map(x => x.split('='));
+  await s.route('**/*', async r => {
+    const p = new URL(r.request().url()).pathname, m = liste.find(([n]) => p === '/' + n + '.glb');
+    if (p === '/clips.glb') return r.fulfill({ body: await readFile('public/figuren/held/held-clips.glb') });
+    if (m) return r.fulfill({ body: await readFile(resolve(m[1])) });
+    return r.fulfill({ body: '<!doctype html><body></body>', contentType: 'text/html' });
+  });
+  await s.goto('http://localhost/');
+  await s.addScriptTag({ content: outputFiles[0].text });
+  for (const [name] of liste) {
+    await s.evaluate(([p, h]) => window.lade(p, h), ['/' + name + '.glb', haar]);
+    for (const a of ansichten.split(',')) {
+      const [sicht, wann = 'Idle:0.5'] = a.split('@'), [clip, zeit, lid] = wann.split(':');
+      const [bild, dreiecke, aufrufe] = await s.evaluate(p => window.bild(...p), [sicht, clip, Number(zeit), Number(lid ?? 0)]);
+      await writeFile(join(ziel, `${name}-${a.replace(/[@:]/g, '_')}.png`), Buffer.from(bild, 'base64'));
+      console.log(name, a, dreiecke, 'Dreiecke', aufrufe, 'Aufrufe (Hauptbild und Schatten zusammen)');
+    }
+    if (fehler.length) throw Error(fehler.join('\n'));
+  }
+} finally { await browser.close(); }

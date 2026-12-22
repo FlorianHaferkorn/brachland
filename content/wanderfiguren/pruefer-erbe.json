@@ -1,0 +1,65 @@
+{
+  "id": "pruefer-erbe",
+  "region": "fahlmoos",
+  "fraktion": "erbe",
+  "name": "Der Prüfer",
+  "figur": "arbeiter",
+  "farben": {
+    "oberteil": "#6f7468",
+    "hose": "#4c5048"
+  },
+  "stationen": [
+    {
+      "wo": "Beim Torfstadel",
+      "ort": [
+        47.78152,
+        12.046815
+      ],
+      "blick": -19,
+      "text": "Er kennt den Boten aus dem Tal, sie teilen sich ein Paar saubere Stiefel, sagt er, und lacht nicht. Er fragt, was Sie im Wehr getan haben. Er schreibt die Antwort auf, bevor Sie sie geben.",
+      "bis": {
+        "art": "finde",
+        "fragment": "brutkasten-zwei"
+      }
+    },
+    {
+      "wo": "Am Filzenkontor",
+      "ort": [
+        47.775232,
+        12.053767
+      ],
+      "blick": -19,
+      "text": "Er hält einen Schlüssel, der in kein Schloss passt. Nummer elf, sagt er, ist kein Schlüssel. Nummer elf ist ein Arm. Er sieht höflich an Ihrem vorbei.",
+      "bis": {
+        "art": "regent",
+        "regent": "brutmutter"
+      }
+    },
+    {
+      "wo": "Am offenen Gelege",
+      "ort": [
+        47.78682,
+        12.054436
+      ],
+      "blick": -51,
+      "text": "Er legt die flache Hand auf den Torf, und darunter hört das Pochen auf. Dann nimmt er sie weg, und es beginnt wieder. Er sagt: Sehen Sie? Es will nur wissen, wem es gehört.",
+      "ab": {
+        "art": "regent",
+        "regent": "brutmutter"
+      },
+      "bis": {
+        "art": "heile",
+        "regent": "brutmutter"
+      }
+    },
+    {
+      "wo": "Am Filzenkontor, Liste zu",
+      "ort": [
+        47.775232,
+        12.053767
+      ],
+      "blick": -19,
+      "text": "Die Liste ist geschlossen. Zu Ende geschrieben, sagt er, wie im Tal, oder nicht wie im Tal. Weiter unten gibt es eine Anlage, die keiner abgenommen hat. Dort fragt man Sie noch einmal."
+    }
+  ]
+}

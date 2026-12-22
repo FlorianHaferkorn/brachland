@@ -1,0 +1,6 @@
+{
+  "wozu": "IDs des Stücks „Der Eimer“ (story, D809). Dieselben wie in content/gespraeche/magd.json (D862).",
+  "auftraege": { "mulde": "der-kleine-eimer" },
+  "begegnungen": { "wolf": "k7-wolf:stueck" },
+  "fragmente": { "eimer": "eimer-am-becken" }
+}

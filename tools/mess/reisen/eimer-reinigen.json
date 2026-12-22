@@ -1,0 +1,10 @@
+[
+  {"gehe": "dorf-magd", "annehmen": ["der-kleine-eimer"]},
+  {"fund": "zwei-spuren-im-schlamm"},
+  {"fund": "hasen-vor-der-mulde"},
+  {"wolf": "reinigen"},
+  {"fund": "eimer-am-becken"},
+  {"gehe": "dorf-magd", "ausgang": "gereinigt", "abschliessen": ["der-kleine-eimer"]},
+  {"gehe": "dorf-bursche", "ausgang": "gereinigt"},
+  {"gehe": "dorf-alte", "ausgang": "gereinigt"}
+]

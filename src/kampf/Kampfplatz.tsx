@@ -45,6 +45,9 @@ import { kampfbericht, KREATUR_DER_ART, type Kampfbericht } from './kampfende.js
 import type { Kampfabschluss, Kampfmeldung } from './kampfabschluss.js';
 import { neuerWildrueckzug } from './wildrueckzug.js';
 import { useMarionette } from '../scenes/Marionette.js';
+import { useGelenktier } from '../scenes/Gelenktier.js';
+import { MOLCH, molchTat } from '../world/molch-bewegung.js';
+import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
 import { PALETTE } from '../world/palette.js';
@@ -62,6 +65,7 @@ import { schadenFaktor } from '../spiel/schmiede.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { gestaltPfad, HELD_CLIPS, legeGestaltAn, type HeldWahl } from '../spieler/held.js';
 import { aktionenVon, aktiv, halteZustand, tastenVon, umgeschaltet, type Haltemodus } from '../spieler/eingabe.js';
+import { gleicheAb, merke, type Abgleich } from './lebensvorrat.js';
 import { freieWaffenwahl, kampfEntschieden, neuerKampfdruck, rollrichtung, unterbrichFreieAktion, WAFFENFOLGE } from './freieaktionen.js';
 import type { Rollenzustand } from './rollenvorrang.js';
 import { padAchsen, verwerfePadTipp } from '../spieler/gamepad.js';
@@ -72,7 +76,7 @@ import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { hangLage, RIG_VIERBEINER, tierGang } from '../figur/vierbeiner.js';
 import { ansagePose, leereZusatz, neuerZusatz, schuettelPose, sturzVerlauf, taumelPose, wendeSchritt, type Zusatz } from '../figur/ansage.js';
 import { ansageProfil, GEGNERBILD } from '../figur/gegnerwerte.js';
-import { hiebClipzeit, type Hiebmarken } from '../figur/kette.js';
+import { hiebClipzeit, satzZeit, type Hiebmarken } from '../figur/kette.js';
 import { leseClipmarken } from '../figur/clipmarken.js';
 import type { Gang } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
@@ -176,6 +180,8 @@ interface RigVorlage {
   wahl?: HeldWahl;
 }
 interface Rig {
+  /** D764: Netz des Befalls; ein gereinigtes Tier trägt es nicht mehr. */
+  befall?: THREE.Object3D;
   stoff?: ReturnType<typeof baueKleiderfall>;
   mixer: THREE.AnimationMixer;
   aktion(name: string): THREE.AnimationAction | null;
@@ -405,6 +411,8 @@ type PlatzProps = {
   waffenwahl?: React.RefObject<WaffenArt | undefined>;
   /** Tatsächlicher Spielerzustand für das HUD im freien Modus. */
   weltleben?: React.RefObject<{ wert: number; maximum: number } | null>;
+  /** D780: Lebensvorrat der Spielfigur über Begegnungen hinweg. Ohne Angabe (Übungsplatz) beginnt jede Runde voll. */
+  lebensvorrat?: React.RefObject<number>;
   /** Landung und Bodenrolle teilen denselben Rollendruck. */
   rollenzustand?: React.RefObject<Rollenzustand>;
   /** Für die Anzeige im DOM. */
@@ -451,7 +459,7 @@ type FreieEingabe = () => { vor: number; seit: number; rennen: boolean } | null;
 
 /** Gleiche Spieleraktionen ohne Aufstellung, Ziel, Marke oder Abschluss. */
 export function FreieSpieleraktionen(props: Pick<PlatzProps,
-  'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'weltleben' | 'rollenzustand'>
+  'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
   & { freieEingabe: FreieEingabe }) {
   return <KampfplatzKern {...props} aufstellung={KEINE_GEGNER} leiber={KEINE_LEIBER} rigs={KEINE_RIGS} />;
 }
@@ -495,7 +503,7 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
   const grathorn = useGLTF('/creatures/grathorn.glb').scene;
   const wolf = useGLTF('/creatures/k7-wolf.glb').scene;
   // Die Kampfvarianten mit Rig (D172). Die statischen bleiben geladen: Sie tragen den Anbau.
-  const wolfRig = useGLTF('/creatures/kampf/k7-wolf.glb');
+  const wolfRig = useGLTF(WOLF_IM_SPIEL.datei);
   const grathornRig = useGLTF('/creatures/kampf/grathorn.glb');
   const fuchs = useGLTF('/creatures/spuerfuchs.glb').scene, gams = useGLTF('/creatures/nebelgams.glb').scene;
   const fuchsRig = useGLTF('/creatures/kampf/spuerfuchs.glb'), gamsRig = useGLTF('/creatures/kampf/nebelgams.glb');
@@ -580,6 +588,22 @@ function steilsteStelle(feld: HoehenFeld, x: number, z: number, blick: number): 
 /** `?rig=0`: Tiere wie bis D171 als bewegte Körper — zum Vergleich. */
 const RIG_AUS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('rig') === '0';
 
+/** Mischer und Clips eines Tiers; Aktionen entstehen beim ersten Abruf. */
+function rigFuer(obj: THREE.Object3D, clips: readonly THREE.AnimationClip[]): Rig {
+  const mixer = new THREE.AnimationMixer(obj);
+  const cache = new Map<string, THREE.AnimationAction | null>();
+  return {
+    mixer, aktiv: null, schwung: -1, treffer: -1,
+    aktion(name) {
+      if (!cache.has(name)) {
+        const c = clips.find(x => x.name === name);
+        cache.set(name, c ? mixer.clipAction(c) : null);
+      }
+      return cache.get(name)!;
+    },
+  };
+}
+
 /** Ein Tier mit Rig bauen: Skelett geklont, Material je Tier, Anbau am nächsten Knochen. */
 function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeometry | undefined) {
   const obj = klonSkelett(v.scene);
@@ -620,6 +644,20 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     if (waffe.parent) rig.waffe = { obj: waffe, heim: waffe.parent, pos: waffe.position.clone(), quat: waffe.quaternion.clone(), skal: waffe.scale.clone(), liegt: false };
     return { obj, koerper: koerper as THREE.SkinnedMesh | null, material: material!, rig, setzeZeit: (_t: number) => {} };
   }
+  // D764: Ein Modell mit eigenem Fell und Befall behält Netze und Material; nur das Fell blitzt bei Treffern auf.
+  const fell = obj.getObjectByName('Fell') as THREE.SkinnedMesh | undefined;
+  if (fell?.isSkinnedMesh) {
+    const material = (fell.material as THREE.MeshStandardMaterial).clone();
+    obj.traverse(o => {
+      if (!(o as THREE.SkinnedMesh).isSkinnedMesh) return;
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      if (o.name.endsWith('_fern')) o.visible = false;
+    });
+    fell.material = material;
+    const rig = rigFuer(obj, v.clips);
+    rig.befall = obj.getObjectByName('Befall');
+    return { obj, koerper: fell as THREE.SkinnedMesh | null, material, rig, setzeZeit: (_t: number) => {} };
+  }
   const w = baueWindMaterial({ fell: kreatur === 'k7-wolf', amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6 });
   const material = w.material as THREE.MeshStandardMaterial;
   let koerper: THREE.SkinnedMesh | null = null;
@@ -652,23 +690,12 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
       beste.add(m);
     }
   }
-  const mixer = new THREE.AnimationMixer(obj);
-  const cache = new Map<string, THREE.AnimationAction | null>();
-  const rig: Rig = {
-    mixer, aktiv: null, schwung: -1, treffer: -1,
-    aktion(name) {
-      if (!cache.has(name)) {
-        const c = v.clips.find(x => x.name === name);
-        cache.set(name, c ? mixer.clipAction(c) : null);
-      }
-      return cache.get(name)!;
-    },
-  };
+  const rig = rigFuer(obj, v.clips);
   return { obj, koerper: koerper as THREE.SkinnedMesh | null, material, rig, setzeZeit: w.setzeZeit };
 }
 
 function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, marionette, leiber, rigs, onEnde, abschluss,
-  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, waffenwahl, freieEingabe, weltleben, rollenzustand }:
+  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, waffenwahl, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
   PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
   const freiInWelt = freieEingabe !== undefined;
   const aktiveFreieEingabe = useRef(freieEingabe);
@@ -683,6 +710,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     return aktuell ? kampfbericht(aktuell, aufstellung) : undefined;
   }), [abschluss, aufstellung]);
   const lebensanzeige = useRef({ wert: 0, maximum: 0 });
+  const vorratAbgleich = useRef<Abgleich>({ zuletzt: null });
   useLayoutEffect(() => () => { if (weltleben) weltleben.current = null; }, [weltleben]);
   const zaehler = useRef({ rollen: 0, getroffen: 0, gesetzt: 0, phase: 'bereit' as Kaempfer['phase'] });
   useLayoutEffect(() => () => {
@@ -873,8 +901,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // 0,1 m: kleiner gingen sie neben der Zielmarke unter (im Bild geprüft, D169).
     const rauteGeo = new THREE.OctahedronGeometry(0.1, 0);
     for (let i = 0; i < Math.min(3, aufstellung.length); i++) {
-      const art = aufstellung[i] ?? 'kapsel';
-      const werte = GEGNER_WERTE[art];
+      // D791: Die Wachlinie hat eigene Regeln, aber denselben Leib wie der Wolf.
+      const gewaehlt = aufstellung[i] ?? 'kapsel', art: GegnerArt = gewaehlt === 'wachwolf' ? 'wolf' : gewaehlt;
+      const werte = GEGNER_WERTE[gewaehlt];
       const leib = leiber[art] ?? null;
       const vorlage = rigs[art];
       const bogenGeo = faecherFuer(werte.schlag);
@@ -970,6 +999,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   const hoeheAn = useMemo(() => (x: number, z: number) => hoeheAufFlaeche(feld, x, z), [feld]);
 
   const wirt = useMarionette(!!marionette, hoeheAn);
+  // D763: Der Molch steht im Kampf einzeln (`gegnerregister.ts`); weitere behielten den starren Leib.
+  const molchPlatz = aufstellung.indexOf('myzelmolch');
+  const molch = useGelenktier(MOLCH, molchPlatz >= 0, hoeheAn);
   const lauf = useRef({ x: 0, y: 0, z: 0, kurs: 0, gang: 1, tempo: 1 });
   useFrame((_, rohDt) => {
     const p = ziel.current?.position;
@@ -1025,6 +1057,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // sie stehen dort, wo sie zuerst hingestellt wurden.
     const w = welt.current;
     const s = w.spielerin;
+    if (lebensvorrat) gleicheAb(vorratAbgleich.current, lebensvorrat.current, s);
     if (weltleben) {
       const anzeige = lebensanzeige.current;
       anzeige.wert = s.leben; anzeige.maximum = s.werte.lebenMax;
@@ -1160,6 +1193,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // Was die Schläge und Rollen gekostet haben, geht in die gemeinsame Kasse. Nur das — erholen
     // lässt sie `Spieler` (`ausdauerFremd`).
     ausdauer.current = s.ausdauer;
+    if (lebensvorrat) lebensvorrat.current = merke(vorratAbgleich.current, s);
     // Eine Eingabe, die im Stand nicht ausgeführt wurde, scheitert an der Ausdauer.
     if (s.puffer && s.phase === 'bereit') {
       const kosten = s.puffer.art === 'rolle' ? s.werte.rolle.kosten : naechsterSchlag(s, s.puffer.art).schlag.kosten;
@@ -1291,6 +1325,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         wirt.objekt.position.y += pu.leib.position.y;
         wirt.objekt.rotation.set(pu.leib.rotation.x, g.blick, pu.leib.rotation.z, 'YXZ');
       }
+      const mg = molch ? w.gegner[molchPlatz] : undefined;
+      if (molch && mg) {
+        const pu = zeichnung.puppen[molchPlatz], ort = pu.gruppe.position, l = lauf.current;
+        pu.leib.visible = false;
+        l.x = ort.x; l.y = ort.y; l.z = ort.z; l.kurs = pu.gruppe.rotation.y;
+        const [tat, zeit] = molchTat(mg, pu.seite);
+        molch.zeichne(l, dt, tat, zeit);
+        molch.setzeBefall(mg.ausgang !== 'gereinigt');
+      }
       // D458: Kosten der Gegner je Bild (Zeichnen, Clips, Laufzeit der Bewegung) — `window.__gegnerfein`.
       const gm = gegnerMessung;
       gm.ms += performance.now() - t0; gm.bilder++; gm.zaehler++; gm.gegner = w.gegner.length;
@@ -1382,6 +1425,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   return zeichnung ? <>
     <primitive object={zeichnung.wurzel} />
     {wirt && <primitive object={wirt.objekt} dispose={null} />}
+    {molch && <primitive object={molch.objekt} dispose={null} />}
   </> : null;
 }
 
@@ -1430,6 +1474,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   const profil = fein ? ansageProfil(bauplan(pu.art)) : null;
   const staerke = profil && s !== g.werte.schlag ? profil.ketteAnteil : 1;
 
+  // Bogen und Glühen zeigen die Regel; der Körper darunter läuft bei Tieren auf der Zeichenzeit `kp` (D787).
   if (g.phase === 'vorlauf') {
     // Das Telegraf: Der Bogen am Boden füllt sich, der Körper glüht auf. Beides wächst mit dem
     // Vorlauf — wer das Aufglühen sieht, weiss, wie viel Zeit bleibt.
@@ -1439,10 +1484,17 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     // Undurchdringlich blinkt der Bogen — man soll es aus dem Augenwinkel sehen, nicht erst lesen.
     pu.bogen.material.opacity = (0.08 + 0.32 * t) * (s.durch ? 0.7 + 0.3 * Math.sin(g.zeit * 30) : 1);
     m.emissive.copy(farbe).multiplyScalar(0.15 + 0.6 * t * t);
+  } else if (g.phase === 'aktiv') {
+    pu.bogen.material.opacity = 0.65;
+    m.emissive.copy(s.durch ? FARBE.durch : FARBE.telegraf).multiplyScalar(1.0);
+  }
+  const kp = RIG[pu.art]?.linien ? g : satzZeit(g.phase, g.zeit, s);
+  if (kp.phase === 'vorlauf') {
+    const t = Math.min(1, kp.zeit / s.vorlauf);
     if (profil && !nachbiss) {
       // D458: Die Ansage steht früh und hält (gespannter Bogen), statt gleichmässig zu wachsen; die Seite der Linie
       // zeigt sie an Kopf und Schultern. Endwerte je Gegner in `content/figurgegner.json`.
-      const a = ansagePose(profil, 'vorlauf', g.zeit, s, g.schlagLinie, staerke, pu.ansage);
+      const a = ansagePose(profil, 'vorlauf', kp.zeit, s, g.schlagLinie, staerke, pu.ansage);
       if (vierRig) { zu.rumpfZ = a.rumpfZ; zu.rumpfY = a.rumpfY; zu.rumpfNick = a.rumpfNick; zu.rumpfRoll = a.rumpfRoll; zu.rumpfGier = a.rumpfGier; }
       else if (menschRig) { zu.rumpfNick = a.rumpfNick; zu.rumpfRoll = a.rumpfRoll; zu.rumpfGier = a.rumpfGier; }
       else { l.position.z = a.rumpfZ; l.position.y = a.rumpfY; l.rotation.x = a.rumpfNick; l.rotation.z = a.rumpfRoll; }
@@ -1451,7 +1503,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
       // Kopf runter, Gewicht nach hinten, scharren: der Körper sagt es, bevor die Farbe es sagt.
       l.position.z = 0.3 * t;
       l.rotation.x = -0.16 * t;
-      l.position.y = Math.abs(Math.sin(g.zeit * 16)) * 0.035 * t;
+      l.position.y = Math.abs(Math.sin(kp.zeit * 16)) * 0.035 * t;
     } else if (horn) {
       // Der Grathorn steigt: Vorderteil hoch, Kopf zurück — das Gegenteil des Keilers. Wer beide
       // kennt, liest am Kopf, wer gleich kommt (D170).
@@ -1466,31 +1518,29 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
         l.position.y = -0.1 * t;
         l.position.z = 0.22 * t;
         l.rotation.x = -0.1 * t;
-        l.rotation.z = Math.sin(g.zeit * 22) * 0.02 * t;
+        l.rotation.z = Math.sin(kp.zeit * 22) * 0.02 * t;
       }
     }
     if (profil && nachbiss && mitRig) {
       // Der Nachbiss kommt aus dem Satz (Leib wie D171); nur der Kopf zeigt ihn an, kleiner.
-      const a = ansagePose(profil, 'vorlauf', g.zeit, s, g.schlagLinie, profil.ketteAnteil, pu.ansage);
+      const a = ansagePose(profil, 'vorlauf', kp.zeit, s, g.schlagLinie, profil.ketteAnteil, pu.ansage);
       zu.kopfNick = a.kopfNick; zu.kopfGier = a.kopfGier; zu.kopfRoll = a.kopfRoll;
     }
-  } else if (g.phase === 'aktiv') {
-    pu.bogen.material.opacity = 0.65;
-    m.emissive.copy(s.durch ? FARBE.durch : FARBE.telegraf).multiplyScalar(1.0);
+  } else if (kp.phase === 'aktiv') {
     if (keiler) {
       // Der Stoss: nach vorn werfen, Kopf hoch — die Hauer von unten nach oben.
-      const u = Math.min(1, g.zeit / s.aktiv);
+      const u = Math.min(1, kp.zeit / s.aktiv);
       l.position.z = 0.3 - 1.2 * u;
       l.rotation.x = -0.16 + 0.3 * u;
     } else if (horn) {
       // Herunterkrachen: aus dem Steigen schräg nach vorn unten, Gehörn voran.
-      const u = Math.min(1, g.zeit / s.aktiv);
+      const u = Math.min(1, kp.zeit / s.aktiv);
       l.rotation.x = 0.32 - 0.62 * u;
       l.position.y = 0.12 * (1 - u);
       l.position.z = 0.25 - 0.95 * u;
     } else if (wolf) {
       // Der Satz: flach nach vorn, Kopf hoch zum Zuschnappen. Der Nachbiss springt weiter.
-      const u = Math.min(1, g.zeit / s.aktiv);
+      const u = Math.min(1, kp.zeit / s.aktiv);
       const von = nachbiss ? -0.25 : 0.22;
       l.position.z = von - (nachbiss ? 0.6 : 0.8) * u;
       l.position.y = (nachbiss ? 0.1 : 0.14) * Math.sin(u * Math.PI);
@@ -1500,7 +1550,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
       // D458: Die Spannung entlädt sich im Aktiv. Tier mit Skelett: Was vom Zurücklehnen übrig ist, trägt weiter der
       // Rumpf über den Läufen; der Leib (mit den Läufen) macht nur den Satz selbst — Rumpf + Leib ergeben zusammen
       // den Weg von D169–D171, und die Läufe springen beim Wechsel Vorlauf → Aktiv nicht.
-      const a = ansagePose(profil, 'aktiv', g.zeit, s, g.schlagLinie, staerke, pu.ansage);
+      const a = ansagePose(profil, 'aktiv', kp.zeit, s, g.schlagLinie, staerke, pu.ansage);
       if (vierRig) {
         zu.rumpfZ = a.rumpfZ; zu.rumpfY = a.rumpfY; zu.rumpfNick = a.rumpfNick; zu.rumpfRoll = a.rumpfRoll; zu.rumpfGier = a.rumpfGier;
         if (tier) { l.position.z -= a.rumpfZ; l.position.y -= a.rumpfY; l.rotation.x -= a.rumpfNick; }
@@ -1646,6 +1696,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
       }
       spieleRig(pu, g, v, jetzt, dt);
     }
+    if (pu.rig.befall) pu.rig.befall.visible = g.ausgang !== 'gereinigt';
     pu.rig.stoff?.schritt(dt, pu.gruppe.position, pu.gruppe.rotation.y + pu.leib.rotation.y);
   }
 }
@@ -1677,8 +1728,9 @@ function spieleRig(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: number)
       ziel.setLoop(THREE.LoopOnce, 1); ziel.clampWhenFinished = true;
       const d = ziel.getClip().duration;
       const start = s !== g.werte.schlag && !cfg.linien ? c.scheitel * 0.5 : 0;
-      const u = g.phase === 'vorlauf' ? start + (c.scheitel - start) * Math.min(1, g.zeit / s.vorlauf)
-        : g.phase === 'aktiv' ? c.scheitel + (c.durchzug - c.scheitel) * Math.min(1, g.zeit / s.aktiv)
+      const kp = cfg.linien ? g : satzZeit(g.phase, g.zeit, s); // D787
+      const u = kp.phase === 'vorlauf' ? start + (c.scheitel - start) * Math.min(1, kp.zeit / s.vorlauf)
+        : kp.phase === 'aktiv' ? c.scheitel + (c.durchzug - c.scheitel) * Math.min(1, kp.zeit / s.aktiv)
         : c.durchzug + (d - c.durchzug) * Math.min(1, g.zeit / s.erholung);
       zeit = Math.min(u, d * 0.999);
       if (g.schwung !== r.schwung) { r.schwung = g.schwung; neu = true; }
@@ -1774,7 +1826,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
   let straff = 0, steht = false, halten = true, fuesse = true, tempo = v, blick = true, gier = g.blick;
   const einmal = (a: THREE.AnimationAction | null, haelt = true) => { if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = haelt; } return a; };
   const schleife = (a: THREE.AnimationAction | null) => { if (a) { a.setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false; } return a; };
-  const standClip = mensch ? cfg.stand ?? 'Klinge_Stand' : 'Idle';
+  const standClip = mensch ? cfg.stand ?? 'Klinge_Stand' : 'Lauern';   // Tiere ohne diesen Clip stehen in `Idle`
   const aufgegeben = g.aufgegeben !== undefined && mensch;
   // Gang: Gangart und Rate aus dem gemessenen Tempo der Clips.
   const gehe = (tempoJetzt: number, rueckwaerts = false): THREE.AnimationAction | null => {
@@ -1809,12 +1861,13 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
         // Wie die Spielfigur (`figur/kette.ts`): Folgeschlag steigt am Einstieg ein; steht noch einer aus, endet die
         // Erholung in der Kettenpose (die Kette eines Gegners beginnt erst nach der ganzen Erholung — Regel).
         const km = KETTENMARKEN.get(c.clip), m = F.marke;
-        m.scheitel = c.scheitel; m.durchzug = c.durchzug; m.dauer = d; m.einstieg = km?.einstieg; m.kettenpose = km?.kettenpose;
+        m.scheitel = c.scheitel; m.durchzug = c.durchzug; m.dauer = d; m.einstieg = km?.einstieg; m.kettenpose = km?.kettenpose; m.kontakt = km?.kontakt;
         zeit = hiebClipzeit(g.phase, g.zeit, s, m, folge, g.folge.length > 0 ? 0.999 : KOMBO_AB);
       } else {
         const start = folge ? c.scheitel * 0.5 : 0;
-        const u = g.phase === 'vorlauf' ? start + (c.scheitel - start) * Math.min(1, g.zeit / s.vorlauf)
-          : g.phase === 'aktiv' ? c.scheitel + (c.durchzug - c.scheitel) * Math.min(1, g.zeit / s.aktiv)
+        const kp = satzZeit(g.phase, g.zeit, s); // D787: hier stehen nur Tiere
+        const u = kp.phase === 'vorlauf' ? start + (c.scheitel - start) * Math.min(1, kp.zeit / s.vorlauf)
+          : kp.phase === 'aktiv' ? c.scheitel + (c.durchzug - c.scheitel) * Math.min(1, kp.zeit / s.aktiv)
           : c.durchzug + (d - c.durchzug) * Math.min(1, g.zeit / s.erholung);
         zeit = Math.min(u, d * 0.999);
       }

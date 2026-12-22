@@ -1,4 +1,5 @@
 import { deepStrictEqual, ok, strictEqual } from 'node:assert/strict';
+import { ausStand, mitVorrat, sturz, VOLL } from '../src/kampf/lebensvorrat.js';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -139,7 +140,7 @@ function profil() {
     });
     const geladen = await ladePlatz(ablage, bindung.aktiverPlatz(), ergaenzeStand);
     ok(geladen.art === 'geladen');
-    const AppProbe = runInNewContext(baueApp(), {
+    const AppProbe = runInNewContext(baueApp(), { STUECK: null,
       useState, useRef, useCallback, useLayoutEffect, neueRastschreibung, neueTauchluft, BEWEGUNG,
       seitennavigation, wechsleSpielplatz: bindung.wechsle, speicherproblem: () => problem, fremderStand: () => false,
       schreibeBestaetigt: async (stand: Spielstand) => (await bindung.schreibe(async platz => {
@@ -150,7 +151,7 @@ function profil() {
         problem = ok ? null : 'aktuell';
         return ok;
       })) ?? false,
-      einstieg: geladen.stand, AKTIVE_REGION: geladen.stand.region, MESSADRESSE: false,
+      einstieg: geladen.stand, AKTIVE_REGION: geladen.stand.region, MESSADRESSE: false, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
       menueSchalter: { aktiv: () => false }, orttasten: { aktiv: () => false }, fundtasten: { oeffne: () => {} },
       setErstsatz: () => {}, setOrtOffen: () => {}, lehrankunft: () => undefined, HIESIGE_WANDERFIGUREN: [],
       setFragment: () => {}, aufwachSperre: { current: false }, ausstehendeUmweltniederlage: { current: null },

@@ -17,6 +17,8 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
       for (let i = 0; i < pos.count; i++) {
         if (!m.skeleton.bones[ind.getX(i)].name.endsWith(seite)) continue;
         p.fromBufferAttribute(pos, i).applyMatrix4(m.bindMatrix);
+        // Im zusammengelegten Kleidernetz (D760, `_lage`) enden die Stiefel unter 22 cm.
+        if (p.y > .22 && m.geometry.hasAttribute('_lage')) continue;
         punkte.push({ i, x:p.x, y:p.y, z:p.z }); box.expandByPoint(p);
       }
       if (!punkte.length) continue;

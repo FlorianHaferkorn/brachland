@@ -37,8 +37,11 @@ async function bereit(p) {
 }
 
 const bericht = {};
+/** Ein Shader, der nicht übersetzt, lässt sein Netz still verschwinden (D747: Boden weg). Deshalb zählt er als Fehlschlag. */
+const shaderfehler = new Set();
+const horche = p => p.on('console', m => { if (/Shader Error|VALIDATE_STATUS false/.test(m.text())) shaderfehler.add(m.text().slice(0, 600)); });
 { // Standbild an der Zielbild-Kamera
-  const p = await b.newPage({ viewport: { width, height } });
+  const p = await b.newPage({ viewport: { width, height } }); horche(p);
   const standardkamera = ortskennung && !new URLSearchParams(zusatz).has('zielkamera') ? '&zielkamera=1' : '';
   await p.goto(`${BASIS}/?${einstieg}${standardkamera}${zusatz}`, { waitUntil: 'domcontentloaded' });
   bericht.standbild = await bereit(p);
@@ -50,7 +53,7 @@ const bericht = {};
 if (process.env.MESS_NUR_STAND !== '1') { // 10 s Bewegung mit der Spielkamera (ohne feste Kamera), auf den Bogen zu
   const ohneKamera = zusatz.replace(/&(kamera|fov|zielkamera)=[^&]*/g, '');
   const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, recordVideo: { dir: aus, size: { width: 1280, height: 720 } } });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); horche(p);
   await p.goto(`${BASIS}/?${einstieg}${ohneKamera}`, { waitUntil: 'domcontentloaded' });
   bericht.bewegung = await bereit(p);
   // Kein Mausklick: der setzt die Zeigersperre und kippt die Kamera (erster Lauf D445). Ausblenden als fester Knoten am
@@ -65,6 +68,7 @@ if (process.env.MESS_NUR_STAND !== '1') { // 10 s Bewegung mit der Spielkamera (
   const webm = readdirSync(aus).filter(f => f.endsWith('.webm') && f !== 'spiel-bewegung.webm');
   if (webm.length) renameSync(join(aus, webm[webm.length - 1]), join(aus, 'spiel-bewegung.webm'));
 }
+if (shaderfehler.size) { bericht.shaderfehler = [...shaderfehler]; process.exitCode = 1; }
 writeFileSync(join(aus, 'bericht.json'), JSON.stringify(bericht, null, 1));
 console.log('MESSBILD', JSON.stringify(bericht));
 await b.close();

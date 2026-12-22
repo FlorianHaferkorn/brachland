@@ -70,6 +70,17 @@ console.log('Aufträge — Fortschritt wird abgeleitet, nicht mitgeschrieben\n')
   pruefe('Gereinigt erfüllt ihn', werteZiel(A2.ziel, t2).erfuellt);
 }
 {
+  // D881: Töten ist nie Bedingung, und nach der Heilung ist kein Auftrag gegen Tiere mehr offen.
+  const gemischt: Taten = { ...LEER, besiegt: ['sporenhahn:1:1'], gereinigt: ['sporenhahn:2:2', 'sporenhahn:3:3'], gefangen: ['sporenhahn:3:3'] };
+  pruefe('Gereinigt zählt beim Besiegen, dasselbe Tier einmal', werteZiel(A1.ziel, gemischt).ist === 3);
+  pruefe('Zwei Listen, ein Tier', werteZiel(A1.ziel, { ...LEER, gereinigt: ['sporenhahn:3:3'], gefangen: ['sporenhahn:3:3'] }).ist === 1);
+  for (const a of [A1, A2]) {
+    const f = werteZiel(a.ziel, { ...LEER, alleRein: true });
+    pruefe(`Geheilte Region erledigt ${a.ziel.art}`, f.erfuellt && zielText(a.ziel, f) === 'mit der Heilung erledigt');
+  }
+  pruefe('Selbst erreicht bleibt selbst erreicht', !werteZiel(A1.ziel, { ...gemischt, alleRein: true }).durchHeilung);
+}
+{
   pruefe('Fragment ungelesen', !werteZiel(A3.ziel, LEER).erfuellt);
   pruefe('Fragment gelesen', werteZiel(A3.ziel, { ...LEER, fragmente: ['stollenmund'] }).erfuellt);
   pruefe('Falsches Fragment zählt nicht',

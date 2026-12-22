@@ -336,7 +336,8 @@ const raster = region.nahhoehen!;
 const a = baueHoehenfeld(welt), b = baueHoehenfeld(welt, undefined, undefined, raster);
 assert.equal(b.hoehe(1000, 1000), a.hoehe(1000, 1000), 'D340 erfasst nur den Straßenraum');
 const [x, z] = raster.ursprung;
-assert.equal(b.hoehe(x, z + 30), a.hoehe(x, z + 30), 'Die alte Höhe liegt exakt an der Auslaufkante an');
+// D740: Im Raster entstehen keine Bauplätze, ohne Raster schon. Verglichen wird deshalb der gewachsene Hang.
+assert.equal(b.hoehe(x, z + 30), (a.hausplanum?.natur ?? a.hoehe)(x, z + 30), 'Die alte Höhe liegt exakt an der Auslaufkante an');
 const probe = Buffer.from(raster.zeilen[34], 'base64').readInt16LE(2 * 31) * .01;
 const datum = (raster.datum - welt.hoeheMin) * MASSSTAB.ueberhoehung;
 assert.ok(Math.abs(b.hoehe(x + 31, z + 34) - datum - probe) < 1e-8, 'DGM1-Relief wird im Kern 1:1 übernommen');

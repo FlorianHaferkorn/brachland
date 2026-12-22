@@ -20,6 +20,8 @@ export function neuerWildrueckzug(ausloeseort: Punkt, sichtweite: number) {
   let kampf: Kampfwelt | undefined;
   let tier: Kaempfer | undefined;
   let fernSeit = 0;
+  /** D791: War die Spielerin schon jenseits der Wachlinie? Erst dann heisst hinaustreten: Rückzug. */
+  let drin = false;
 
   function verloren(welt: Kampfwelt, gegner: Kaempfer | undefined): boolean {
     const s = welt.spielerin;
@@ -31,6 +33,8 @@ export function neuerWildrueckzug(ausloeseort: Punkt, sichtweite: number) {
     // Es zählen ausschließlich echte Weltkoordinaten. Blick, Kamera und LOD können
     // ein nahes Tier unsichtbar machen, ohne dass es verloren ist.
     if (![s.x, s.z, gegner.x, gegner.z].every(Number.isFinite)) return false;
+    const wache = gegner.werte.wache, posten = gegner.posten;
+    if (wache && posten && drin && Math.hypot(s.x - posten.x, s.z - posten.z) > wache.ab) return true;
     return Math.hypot(s.x - gegner.x, s.z - gegner.z) > sichtweite
       && Math.hypot(s.x - ausloeseort[0], s.z - ausloeseort[1]) > sichtweite;
   }
@@ -48,7 +52,10 @@ export function neuerWildrueckzug(ausloeseort: Punkt, sichtweite: number) {
         kampf = welt;
         tier = gegner;
         fernSeit = 0;
+        drin = false;
       }
+      const wache = gegner?.werte.wache, posten = gegner?.posten;
+      if (wache && posten && Math.hypot(welt.spielerin.x - posten.x, welt.spielerin.z - posten.z) <= wache.linie) drin = true;
       if (!Number.isFinite(dt) || dt <= 0 || dt > MAX_BILD_S || !verloren(welt, gegner)) fernSeit = 0;
       else fernSeit += dt;
       return bestaetigt(welt);

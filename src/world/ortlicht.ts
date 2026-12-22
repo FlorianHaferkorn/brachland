@@ -1,8 +1,9 @@
 /** D565: zwei trilinear gefilterte Lichtfelder pro Ort. Die Sonne bleibt beweglich. */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useLoader } from '@react-three/fiber';
 import type { Bauwerk } from './bauwerke.js';
+import { FELSLAUB_AN, KRONENLICHT_AN } from './echt.js';
 
 import { dekodiereOrtlicht, type Lichtfeld } from './regionslicht.js';
 
@@ -16,10 +17,48 @@ class Lichtlader extends THREE.Loader<Lichtfeld> {
 }
 
 const aktiv = typeof location === 'undefined' || new URLSearchParams(location.search).get('ortlicht') !== '0';
+/**
+ * D741: Gräser und Kräuter der Felsmulde. Three dreht die Normale beidseitiger Blätter zum Betrachter; im Streiflicht
+ * lag damit jeder zweite Halm im Dunkeln. Ein Horst zeigt der Sonne aber seine ganze Oberseite, und ein Blatt lässt
+ * etwa so viel Licht durch, wie es zurückwirft, nur gelbgrüner (Blattgrün schluckt Rot und Blau). Schatten bleiben erhalten.
+ */
+export function mitDurchlicht(fragment: string): string {
+  const direkt = 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );';
+  const pbr = THREE.ShaderChunk.lights_physical_pars_fragment;
+  if (!pbr.includes(direkt)) throw Error('Durchlicht: three.js hat die direkte Beleuchtung umbenannt');
+  return fragment
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      normal = normalize(normal + .85 * (viewMatrix * vec4(0., 1., 0., 0.)).xyz);`)
+    .replace('#include <lights_physical_pars_fragment>', pbr.replace(direkt, direkt + `
+      reflectedLight.directDiffuse += saturate(-dot(geometryNormal, directLight.direction)) * directLight.color
+        * diffuseBRDF * vec3(.80, .95, .40);`));
+}
+
+/** Räume mit gebackenem Ortslicht; mehrere Teile eines Bauwerks melden denselben Raum. */
+const raeume = new Set<THREE.Box3>();
+/**
+ * D744: 1 im Raum eines gebackenen Ortslichts, nach aussen in 12 m auf 0. Das Ortslicht enthält die Himmelsverdeckung
+ * schon; das Schlussbild nimmt seine eigene Verdeckung dort zurück, sonst zählt sie doppelt und die Mauern saufen ab.
+ */
+export function ortsnaehe(ort: THREE.Vector3): number {
+  let d = Infinity;
+  for (const r of raeume) d = Math.min(d, r.distanceToPoint(ort));
+  return 1 - THREE.MathUtils.smoothstep(d, 0, 12);
+}
+export function meldeOrtsraum(raum: THREE.Box3): () => void {
+  raeume.add(raum);
+  return () => { raeume.delete(raum); };
+}
+
 export function useOrtlicht(b: Bauwerk, hoehe: number) {
   const [feld] = useLoader(Lichtlader, aktiv && b.ortlicht
     ? [`/${b.ordner}/${b.name}-ortlicht.bin?v=${b.ortlicht}`] : []);
-  return useMemo(() => feld && ((material: THREE.MeshStandardMaterial, art: 'fest' | 'blatt' | 'krone' = 'fest') => {
+  useEffect(() => {
+    if (!feld) return;
+    const start = feld.start.clone().add(new THREE.Vector3(b.ursprung.x, hoehe, b.ursprung.z));
+    return meldeOrtsraum(new THREE.Box3(start, start.clone().addScaledVector(feld.masse, feld.schritt)));
+  }, [feld, b, hoehe]);
+  return useMemo(() => feld && ((material: THREE.MeshStandardMaterial, art: 'fest' | 'blatt' | 'halm' | 'krone' = 'fest') => {
     const vorher = material.onBeforeCompile;
     const schluessel = material.customProgramCacheKey();
     material.customProgramCacheKey = () => schluessel + '-ortlicht-' + art;
@@ -31,6 +70,7 @@ export function useOrtlicht(b: Bauwerk, hoehe: number) {
       sh.uniforms.uLichtSonne = { value: feld.sonne };
       sh.uniforms.uLichtHimmel = { value: feld.himmel };
       sh.uniforms.uLichtReflex = { value: feld.reflex };
+      if (art === 'halm' && FELSLAUB_AN) sh.fragmentShader = mitDurchlicht(sh.fragmentShader);
       sh.fragmentShader = `
         uniform highp sampler3D uLichtHimmel, uLichtReflex;
         uniform vec3 uLichtStart, uLichtMasse, uLichtSonne;
@@ -49,6 +89,10 @@ export function useOrtlicht(b: Bauwerk, hoehe: number) {
           vec3 richtung = inverseTransformDirection(directionalLights[0].direction, viewMatrix);
           float passt = smoothstep(.85, .998, dot(richtung, uLichtSonne));
           vec4 ortReflex = texture(uLichtReflex, ortUv);
+          ${art === 'krone' && KRONENLICHT_AN ? `
+            // D744: Eine Büschelkarte zeigt der Sonne die ganze Fläche, die Blätter darauf hängen aber in jede
+            // Richtung. Bei kugelförmiger Verteilung trifft im Mittel halb so viel Licht je Blattfläche.
+            reflectedLight.directDiffuse *= .55;` : ''}
           ${art === 'krone' ? `
             // Eine Büschelkarte fasst viele Blätter zusammen. In tieferen Lagen
             // erreicht sie weniger Gegenlicht durch die davorliegenden Blätter.

@@ -42,14 +42,22 @@ function eingangsMasse(a:Ort,b:Ort) {
   return { ort, links, rechts, dt, dn, band:ort(links,.065) };
 }
 
+/** Grundriss einer Wand zwischen zwei Punkten, mit ihrer Dicke. */
+function wand(a:Ort,b:Ort):Ort[] {
+  const l=Math.hypot(b[0]-a[0],b[1]-a[1]), nx=(b[1]-a[1])/l,nz=(a[0]-b[0])/l;
+  const k=(p:Ort,v:number):Ort=>[p[0]+v*nx,p[1]+v*nz];
+  return [k(a,-.045),k(b,-.045),k(b,.035),k(a,.035)];
+}
+
+/** D789: Über der Türöffnung steht die Wand weiter — ihr Grundriss und die lichte Höhe darunter. */
+export function hochrunstSturz(ring: readonly Ort[]): { ring: Ort[]; hoehe: number } {
+  const [a,b]=huettenRing(ring), {ort,links,rechts}=eingangsMasse(a,b);
+  return { ring: wand(ort(links,0),ort(rechts,0)), hoehe: tuerHoehe };
+}
+
 /** Wanddicke, lichte Öffnung und beide Blattflächen im selben System wie die Zarge. */
 export function hochrunstWandteile(ring: readonly Ort[]): Ort[][] {
   const [a,b,c,d]=huettenRing(ring), {ort,links,rechts,band,dt,dn}=eingangsMasse(a,b);
-  const wand=(a:Ort,b:Ort):Ort[]=>{
-    const l=Math.hypot(b[0]-a[0],b[1]-a[1]), nx=(b[1]-a[1])/l,nz=(a[0]-b[0])/l;
-    const k=(p:Ort,v:number):Ort=>[p[0]+v*nx,p[1]+v*nz];
-    return [k(a,-.045),k(b,-.045),k(b,.035),k(a,.035)];
-  };
   const bP=(u:number,v:number):Ort=>[band[0]+dt[0]*u+dn[0]*v,band[1]+dt[1]*u+dn[1]*v];
   return [wand(a,ort(links,0)),wand(ort(rechts,0),b),wand(b,c),wand(c,d),wand(d,a),
     [bP(0,-.043),bP(tuerBreite,-.043),bP(tuerBreite,0),bP(0,0)]];

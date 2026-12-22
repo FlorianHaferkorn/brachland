@@ -1,0 +1,13 @@
+{
+  "id": "filzenkontor-schreiberin",
+  "region": "fahlmoos",
+  "art": "bewohner",
+  "name": "Die Schreiberin am Filzenkontor",
+  "ort": [
+    47.775008,
+    12.0535
+  ],
+  "text": "Ihre Handschuhe sind weiß. Sie führt eine Liste, auf der das Moor in Kammern steht, jede mit einer Nummer. Neben Ihrer Ankunft macht sie einen Haken.",
+  "figur": "werkfrau",
+  "blick": -28
+}

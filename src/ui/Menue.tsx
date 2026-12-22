@@ -7,7 +7,7 @@ import type { Weltdaten } from '../world/osm.js';
 import HERKUNFT from '../../public/herkunft.json';
 import { GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, REGIONEN, WANDERFIGUREN, nachMetern, regionsMasse }
   from '../data/inhalte.js';
-import { KARTENABSTAND, KARTENTEXTBREITE, kartenlayout,
+import { KARTENABSTAND, kartenlayout,
   zeichneKarte, zeichneMarken, type Kartenmarke } from './karte.js';
 import { aktiverPlatz, plaetze } from '../spiel/spielstand.js';
 import { INNENABSTAND, MENUEFARBE as FARBE, MenueRahmen, type Reiter } from './MenueRahmen.js';
@@ -70,7 +70,7 @@ function KartenReiter(p: MenueProps) {
   const [layout, setLayout] = useState(() => kartenlayout(320, 320, 0, false));
   const wegtext: Wegtext | undefined = p.wegtext ?? fahlmoosWegtext(p.region, p.besuchteOrte);
   const mitText = !!wegtext;
-  const { kante, kartenspalte, nebeneinander } = layout;
+  const { kante, kartenspalte, nebeneinander, textbreite } = layout;
   useLayoutEffect(() => {
     const flaeche = raster.current, fuss = kartenfuss.current;
     const panel = flaeche?.closest<HTMLElement>('[data-menue-inhalt]');
@@ -78,7 +78,7 @@ function KartenReiter(p: MenueProps) {
     const messen = () => {
       const neu = kartenlayout(flaeche.clientWidth, panel.clientHeight - 2 * INNENABSTAND, fuss.offsetHeight, mitText);
       setLayout(alt => alt.kante === neu.kante && alt.kartenspalte === neu.kartenspalte
-        && alt.nebeneinander === neu.nebeneinander ? alt : neu);
+        && alt.nebeneinander === neu.nebeneinander && alt.textbreite === neu.textbreite ? alt : neu);
     };
     messen();
     const beobachter = new ResizeObserver(messen);
@@ -124,7 +124,7 @@ function KartenReiter(p: MenueProps) {
   return (
     <div ref={raster} style={{
       display: 'grid', alignItems: 'start', justifyContent: 'center', gap: mitText ? KARTENABSTAND : 8,
-      gridTemplateColumns: nebeneinander ? `${kartenspalte}px ${KARTENTEXTBREITE}px` : `${kartenspalte}px`,
+      gridTemplateColumns: nebeneinander ? `${kartenspalte}px ${textbreite}px` : `${kartenspalte}px`,
       gridTemplateAreas: nebeneinander ? '"karte weg"' : mitText ? '"weg" "karte"' : '"karte"',
     }}>
       {wegtext && (
@@ -168,7 +168,7 @@ function KartenReiter(p: MenueProps) {
             <Legende farbe="#8a93c8" text={`Fundstück (${marken.filter(m => m.art === 'fund').length} von ${[...FRAGMENTE.values()].filter(f => !p.region || f.region === p.region).length})`} />
             {p.ziel && <Legende id="karten-auftragsziel" farbe="#e0743f" text={p.ziel.name} lesefokus />}
           </div>
-          <div id="karten-lesehinweis" style={{ fontSize: 11, color: FARBE.text, lineHeight: 1.4 }}>
+          <div id="karten-lesehinweis" className="feldbuch-kartenhinweis" style={{ fontSize: 11, color: FARBE.text, lineHeight: 1.4 }}>
             Eingezeichnet ist nur, was du selbst gefunden hast. Kein Schnellreisen —
             der Weg ist die Region.
           </div>
@@ -236,7 +236,7 @@ function Herkunft() {
           <div style={{ color: FARBE.aus, marginTop: 4 }}>
             Alle Modelle bearbeitet: Farbe an den Vertex, Leuchtdichte in die Palette, gedreht und genormt.
             Häuser, Pflanzen, Felsen und die Figur sind prozedural (BRACHLAND).
-            CC BY 3.0: creativecommons.org/licenses/by/3.0
+            CC BY 3.0: creativecommons.org/licenses/by/3.0 · CC BY 4.0: creativecommons.org/licenses/by/4.0
           </div>
         </div>
       )}

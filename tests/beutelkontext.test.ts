@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Gegenstand } from '../src/data/schema.js';
 import { wendeAn, wirktAuf } from '../src/spiel/gegenstaende.js';
-import { angebot } from '../src/spiel/schmiede.js';
+import { angebot, materialangebot } from '../src/spiel/schmiede.js';
 import { gleiterFrei } from '../src/spieler/gleiten.js';
 import { BeutelReiter, gegenstandsinfo } from '../src/ui/MenueBeutel.js';
 
@@ -45,6 +45,9 @@ test('Beim Herzfunken bleibt der echte Schmiedeweg erhalten; Harzverband hat bei
   assert.match(alter, /benutze\(g, aktiv\)/);
   assert.equal(angebot('axt', 1)?.preis.herzfunke, 1);
   assert.equal(angebot('klinge', 0)?.preis.harzverband, 1);
+  // D882: Material nimmt die Schmiedin, also steht es auch im Beutel so.
+  assert.equal(materialangebot('klinge', 0)?.preis.chitinspan, 8);
+  assert.match(gegenstandsinfo(gegenstand('chitinspan')).wirkung, /Waffenaufwertungen/);
   assert.match(beutel('herzfunke'), /Tauschgut für Waffenaufwertungen.*Bei der Schmiedin.*Akkuherz/);
   assert.doesNotMatch(beutel('herzfunke'), /wieder auf|auf die Beine|50\s*%/);
   assert.match(beutel('harzverband'), /70.*maximalen KP.*Rundenkampf.*Schmiedin/);
@@ -70,7 +73,7 @@ test('Der Tauchanzug hängt am Besitz, Gleiten am bestehenden Regentenfortschrit
 });
 
 test('Reine Funddaten versprechen keine noch unverdrahteten Aktionen', () => {
-  for (const id of ['chitinspan', 'eichsiegel', 'reinprobe', 'einsicht', 'fundwaffe-speer', 'schluessel-schieberhaus', 'plombenzange']) {
+  for (const id of ['kernschlacke', 'eichsiegel', 'reinprobe', 'einsicht', 'fundwaffe-speer', 'schluessel-schieberhaus', 'plombenzange']) {
     assert.equal(gegenstandsinfo(gegenstand(id)).kontext, undefined, id);
   }
   assert.doesNotMatch(beutel('eichsiegel'), /Läuterung beim Einsetzen/);

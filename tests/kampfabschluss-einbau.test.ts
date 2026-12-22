@@ -1,4 +1,5 @@
 import { neueTauchluft } from '../src/spieler/tauchen.js';
+import { ausStand, mitVorrat, sturz, VOLL } from '../src/kampf/lebensvorrat.js';
 import { BEWEGUNG } from '../src/spieler/tempo.js';
 /** D620. Reale React-Commits der Spielaufrufer ohne gerenderte Elemente oder Browser. */
 import { deepStrictEqual, ok, strictEqual } from 'node:assert/strict';
@@ -12,7 +13,7 @@ import { Oekonomie, Ort, Region, Revierkarte } from '../src/data/schema.js';
 import { neuerKampfabschluss, type Kampfabschluss } from '../src/kampf/kampfabschluss.js';
 import { kampfbericht, type Kampfbericht } from '../src/kampf/kampfende.js';
 import { FUCHS, SPIELERIN, neueMarke, neuerKaempfer, type Kampfwelt } from '../src/kampf/echtzeit.js';
-import { folgenDerBegegnung, teileBeute, SCHMIEDE_WAEHRUNG } from '../src/spiel/begegnungen.js';
+import { folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG } from '../src/spiel/begegnungen.js';
 import { neueRastschreibung, uebernimmRastErholung } from '../src/spiel/rastschreibung.js';
 import { adresseFuer } from '../src/spiel/region.js';
 import { baueRevierwelt, ladungNachRast, regelnAus, vermerkeBegegnung } from '../src/spiel/reviere.js';
@@ -217,7 +218,7 @@ async function aufbauen(zuflucht = ort, anfang = quelle) {
     neuerKampfabschluss, kampfbericht, neueRastschreibung, uebernimmRastErholung, koerperFolge,
     reviereBeiRast, markenFassung, markenLadung, ladungNachRast, REGENT_ID: oental.regent,
     REVIERREGELN: regeln, REVIERWELT: revierwelt, ORTSPARAMETER: new URLSearchParams(location.search), folgenDerBegegnung,
-    teileBeute, SCHMIEDE_WAEHRUNG, vermerkeBegegnung, adresseFuer, seitennavigation,
+    materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG, vermerkeBegegnung, adresseFuer, seitennavigation,
     schreibePlatz: async (...argumente: Parameters<typeof schreibePlatz>) => {
       schreiben.push(argumente[2]);
       return schreibePlatz(...argumente);
@@ -230,7 +231,7 @@ async function aufbauen(zuflucht = ort, anfang = quelle) {
     history: { state: null as unknown, replaceState(stand: unknown) { this.state = stand; } },
     livePosition: { x: 141, z: 87 }, grundstand: start.stand, platz: 1, aktiverPlatz: () => 1,
     spielplatz: { hatLesbareWahl: () => true, schreibe: (auftrag: (platz: 1) => Promise<unknown>) => auftrag(1) }, platzbasis: new Map(), fremderStand: () => false,
-    AKTIVE_REGION: quelle.region, KAMPFPLATZ: false, MESSADRESSE: false, ZUFLUCHT_PROBE: undefined,
+    AKTIVE_REGION: quelle.region, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, MESSADRESSE: false, ZUFLUCHT_PROBE: undefined,
     ORTE: new Map([[zuflucht.id, zuflucht]]), aufwachpunkt, GEGENSTAENDE: new Map(), lagerOffen: () => true,
     kampfwelt, zeige: (sicht: AppSicht) => { sichtbar = sicht; },
   }) as () => null;

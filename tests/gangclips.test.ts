@@ -31,6 +31,7 @@ import {
 import { Koerperfein, PosenTraegheit, elternkarte, messeGang, sammleKnochen, type FeinEingabe } from '../src/figur/laufzeit.js';
 import { nachfahren, RIG_MENSCH } from '../src/figur/ebenen.js';
 import { falte } from '../src/figur/feder.js';
+import { fuehreStandfuss, neuerStandfuss } from '../src/figur/fussboden.js';
 import { uebergangsDauer } from '../src/figur/kette.js';
 import { landeClip } from '../src/figur/landung.js';
 import { luftBild, luftClip, meldeLuft, neueLuft } from '../src/figur/sprung.js';
@@ -396,6 +397,63 @@ const clipRate = (m: ReturnType<typeof gangStufen>) => m.rate * gaenge[m.rennen 
     pruefe(`${name}: der Körper springt nicht (Hüftlinie ${(m.dreh / GRAD).toFixed(1)}° je Bild ≤ 8)`, m.dreh <= 8 * GRAD);
   }
   gruppe.remove(reiter); reiter.remove(wurzel);
+}
+
+// ---- Mischtempi (D783) ------------------------------------------------------------------------------------------
+// Halber Stick oder Waten liegt zwischen zwei Gangarten: beide Clips wirken gewichtet. Gemessen wird wie im Spiel —
+// Figur fährt mit v, Schrittweite wie in `laufzeit.ts`, Standfuss aus `fussboden.ts` — der Weg der aufliegenden
+// Sohle je Auftritt (Band 3 cm über dem tiefsten Sohlenpunkt).
+{
+  const huefte = RIG_MENSCH.beine.map(b => objekte.get(b.ober)!);
+  const versatz = namen.map(n => (gemessen.get(n)!.standMitte! - gemessen.get(namen[0])!.standMitte! + 1) % 1);
+  const mixer = new THREE.AnimationMixer(wurzel);
+  const akt = namen.map(n => { const a = mixer.clipAction(clips.get(n)!); a.play(); a.timeScale = 0; return a; });
+  const DT = 1 / 60, p = new THREE.Vector3(), q = new THREE.Vector3(), h = new THREE.Vector3();
+  for (const v of [1.0, 1.4, 2.1, 2.8, 3.5, 4.2, 5.3, 6.35, 7.4, 8.5]) {
+    const m = gangStufen(v, gaenge, FIGUR.gang);
+    const bilder = Array.from({ length: Math.round(8 / (m.rate * DT)) }, (_, k) => {
+      akt.forEach((a, i) => {
+        a.weight = i === m.stufe ? 1 - m.rennen : i === m.stufe + 1 ? m.rennen : 0;
+        a.time = (((k * DT * m.rate) + versatz[i]) % 1) * gaenge[i].dauer;
+      });
+      mixer.update(0); wurzel.updateMatrixWorld(true);
+      return fuesse.map((f, i) => {
+        f.getWorldPosition(p); ballen[i].getWorldPosition(q); huefte[i].getWorldPosition(h);
+        return { s: sohlenpunkte({ t: 0, x: p.x, y: p.y, z: p.z }, { t: 0, x: q.x, y: q.y, z: q.z }, FIGUR.gang.sohle), kx: p.x, kz: p.z, hx: h.x, hz: h.z };
+      });
+    });
+    let boden = Infinity, sx = 0, sz = 0;
+    for (const b of bilder) for (const f of b) boden = Math.min(boden, f.s.ferse.y, f.s.ballen.y);
+    const liegt = (y: number) => y <= boden + 0.03;
+    for (let k = 1; k < bilder.length; k++) for (let i = 0; i < 2; i++) {
+      const a = bilder[k - 1][i].s.ballen, c = bilder[k][i].s.ballen;
+      if (liegt(a.y) && liegt(c.y)) { sx += c.x - a.x; sz += c.z - a.z; }
+    }
+    const l = Math.hypot(sx, sz), dx = -sx / l, dz = -sz / l;           // Laufrichtung: gegen die aufliegende Sohle
+    const halt = [neuerStandfuss(), neuerStandfuss()], auf = [false, false], auftritte: number[] = [];
+    const lauf: (number | null)[] = [null, null];               // Weg im laufenden Auftritt, null = in der Luft
+    const vor: { f: [number, number] | null; b: [number, number] | null }[] = [{ f: null, b: null }, { f: null, b: null }];
+    bilder.forEach((bild, k) => bild.forEach((x, i) => {
+      const lang = ((x.kx - x.hx) * dx + (x.kz - x.hz) * dz) * (m.weite - 1) + v * k * DT;
+      const wx = dx * lang, wz = dz * lang, { ferse, ballen: ball } = x.s;
+      const aufB = ball.y < ferse.y + (auf[i] ? 1 : -1) * FIGUR.gang.sohle.toleranz, punkt = aufB ? ball : ferse;
+      const px = punkt.x + wx, pz = punkt.z + wz, s = halt[i];
+      if (s.fest && aufB !== auf[i]) { s.hx = px + s.ox; s.hz = pz + s.oz; }
+      auf[i] = aufB;
+      fuehreStandfuss(s, px, pz, punkt.y, DT, FIGUR.fuss);
+      const f: [number, number] | null = liegt(ferse.y) ? [ferse.x + wx + s.ox, ferse.z + wz + s.oz] : null;
+      const b: [number, number] | null = liegt(ball.y) ? [ball.x + wx + s.ox, ball.z + wz + s.oz] : null;
+      const d = b && vor[i].b ? Math.hypot(b[0] - vor[i].b![0], b[1] - vor[i].b![1])
+        : f && vor[i].f ? Math.hypot(f[0] - vor[i].f![0], f[1] - vor[i].f![1]) : null;
+      if (d !== null) lauf[i] = (lauf[i] ?? 0) + d;
+      else if (lauf[i] !== null) { auftritte.push(lauf[i]!); lauf[i] = null; }
+      vor[i] = { f, b };
+    }));
+    const mittel = auftritte.reduce((a, b) => a + b, 0) / Math.max(1, auftritte.length);
+    if (BERICHT) console.log(`  Mischtempo ${v.toFixed(2)} m/s: ${(mittel * 100).toFixed(2)} cm Gleiten je Auftritt (${auftritte.length} Auftritte)`);
+    pruefe(`${v.toFixed(2)} m/s: die aufliegende Sohle gleitet je Auftritt ≤ 1 cm (${(mittel * 100).toFixed(2)} cm)`, auftritte.length >= 8 && mittel <= 0.01);
+  }
+  mixer.stopAllAction();
 }
 
 console.log(`\nGangclips — am Aufstandspunkt gemessen: ${[...gemessen].map(([n, m]) => `${n} ${m.tempo?.toFixed(2)} m/s`).join(', ')}`);

@@ -47,6 +47,8 @@ import * as THREE from 'three';
 import { zeichneNachSpiegel } from '../world/spiegelbild.js';
 import { useFrame, useThree } from '@react-three/fiber';
 import { MSAA, ABGLEICH_AN, AO_RUHIG, TAA_AN, KUWAHARA_AN, BLATTVERLAUF_AN, AFRAME_AN } from '../world/echt.js';
+import { AO_LICHT_AN, KRONENLICHT_AN } from '../world/echt.js';
+import { ortsnaehe } from '../world/ortlicht.js';
 import { AO_NORMAL_GLSL } from '../world/aonormale.js';
 import { TAA_MASKE_GLSL } from '../world/taamaske.js';
 import { VOLUMENNEBEL_FRAGMENT } from '../world/volumennebel.js';
@@ -303,6 +305,7 @@ const FRAGMENT = /* glsl */`
   uniform float uFernWeich;
   uniform float uSchwelle;
   uniform float uAO;
+  uniform float uAOLicht;
   uniform sampler2D tBloom;
   uniform sampler2D tSchacht;
   uniform sampler2D tNebel;
@@ -410,6 +413,9 @@ const FRAGMENT = /* glsl */`
       ao = pow(clamp(ao, 0.0, 1.0), uAO);
       ao = mix(ao, 1.0, fein);
     }
+    ${AO_LICHT_AN ? `// D741: Verdeckung nimmt nur Streulicht weg. Das Schlussbild kennt den Sonnenanteil nicht, aber besonnte
+    // Flächen liegen klar über dem Schattenlicht; dort läuft die Verdeckung aus. Nur im Raum eines Ortslichts: In Milbing traf die Schwelle auch blasse Wände im Schatten.
+    ao = mix(ao, 1.0, uAOLicht * smoothstep(0.05, 0.24, dot(farbe.rgb, vec3(0.2126, 0.7152, 0.0722))));` : ''}
     vec3 rgb = farbe.rgb * ao * (1.0 - uStaerke * kante);
     if (uBloom > 0.0) rgb += texture2D(tBloom, vUv).rgb * uBloom;
     rgb += texture2D(tSchacht, vUv).r * uSchacht;
@@ -650,7 +656,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
         tFarbe: { value: null }, tTiefe: { value: null }, tAO: { value: null },
         uTexel: { value: new THREE.Vector2() }, uTexelAO: { value: new THREE.Vector2() },
         uNah: { value: 0.2 }, uFern: { value: 1000 },
-        uStaerke: { value: an ? staerke : 0 }, uFernWeich: { value: felsAtmosphaere ? 1 : 0 }, uSchwelle: { value: schwelle }, uAO: { value: ao },
+        uStaerke: { value: an ? staerke : 0 }, uFernWeich: { value: felsAtmosphaere ? 1 : 0 }, uSchwelle: { value: schwelle }, uAO: { value: ao }, uAOLicht: { value: 0 },
         tBloom: { value: null }, tSchacht: { value: null }, tNebel: { value: null }, uNebel: { value: new THREE.Color(0, 0, 0) },
         uBloom: { value: 0 }, uSchacht: { value: new THREE.Color(0, 0, 0) },
         uAbgleich: { value: ABGLEICH_AN ? 1 : 0 }, uRuhig: { value: AO_RUHIG ? 1 : 0 },
@@ -946,7 +952,10 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     u.tFarbe.value = ziel.rt.texture;
     u.tTiefe.value = ziel.rt.depthTexture;
     u.tAO.value = aoAn ? ziel.aoZiel.texture : null;
-    u.uAO.value = aoAn ? ao : 0;
+    // D744: Im gebackenen Ortslicht steckt die Verdeckung schon; hier bleiben nur Fugen und Kontakte.
+    const amOrt = ortsnaehe(k.position);
+    u.uAO.value = aoAn ? ao * (KRONENLICHT_AN ? 1 - .6 * amOrt : 1) : 0;
+    u.uAOLicht.value = amOrt;
     u.uTexel.value.set(1 / ziel.rt.width, 1 / ziel.rt.height);
     u.uAFrame.value = AFRAME_AN ? ziel.rt.width / 1280 : 0;
     u.uTexelAO.value.set(1 / ziel.aoZiel.width, 1 / ziel.aoZiel.height);

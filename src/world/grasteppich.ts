@@ -28,8 +28,9 @@ import { feldwegNarbe } from './strassenbrache.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenbereich } from './wiesenbereich.js';
 import { gesperrt } from './bauwerke.js';
+import { krautbestand, offeneErde } from './hofkraut.js';
 import { PALETTE } from './palette.js';
-import { WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -71,8 +72,9 @@ export const NAH_ZELLE = 0.07;
  * D268 (`?gras=1` / `?echt=1`): Nahfeld auf 8 m verkürzt und auf 4,5-cm-Zelle verdichtet (~490 statt ~200
  * Halme je m²) bei **gleich vielen Instanzen** (356² gegen 343²) — Wiese wie Rasen, wo man sie anfasst,
  * und dünnere Halme (Faktor `NAH_BREITE_ECHT`). Dahinter übernimmt der 30-m-Teppich mit 15 cm (D266).
+ * D747: 8 auf 7,6 m; die gut 9 % weniger Halme zahlen das Hofkraut, der 30-m-Teppich läuft darunter ohnehin durch.
  */
-export const NAH_HALB_ECHT = 8;
+export const NAH_HALB_ECHT = 7.6;
 export const NAH_ZELLE_ECHT = 0.045;
 const NAH_BREITE_ECHT = 0.7;
 /** Uferabschnitt um die D531-Fahrt. Kern und Auslauf gelten im Feld und im Shader. */
@@ -226,7 +228,7 @@ export function baueGrasteppich(
   const wegsohle = (talsaum || moorsaum) && feld.feldwegrelief ? baueHalmsohle(feld, FELD_TEXEL * texel) : undefined;
   // Das tiefere Blattwerk trägt den Bestand. Die gröbere Verteilung reduziert
   // Nah- und Mittelringlast, während der Fernring die bestehende Auflösung hält.
-  const wiesenraster = wiesenbild && innen === 0 ? (halb < TEPPICH_HALB ? 1.24 : 1.15) : 1;
+  const wiesenraster = wiesenbild && innen === 0 ? (halb < TEPPICH_HALB ? 1.32 : 1.24) : 1;
   // Ein Horst zeichnet Dutzende Blätter. Im Nahfeld schließen kleinere Jungpflanzen die Lücken.
   const pflanzabstand = innen > 0 ? .81 : halb < TEPPICH_HALB ? .29 : .38;
   const zelle = (wiesengras ? pflanzabstand : grundZelle * wiesenraster) / Math.sqrt(Math.max(0.1, faktor));
@@ -1028,7 +1030,25 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
         || (biom !== 'wasser' && feld.wasserTiefe(x, z) <= 0.02 && (rain !== undefined || !aufWeg(x, z))));
       // D285: Mit Foto-Büscheln (`?gras=3`) tragen Siedlungen Hausgärten und Rasen statt kahlem Grund (Dorf-Prüfbild).
       let d = (foto && biom === 'siedlung') ? (nurWiesenbereich ? .86 : .75) : DICHTE[biom] ?? 0;
-      let wuchshoehe = HOEHE[biom] ?? 0, trocken = 0, nass = 0, mooranteil = 0, freiWachsend = 1;
+      let wuchshoehe = HOEHE[biom] ?? 0, hofduerre = 0;
+      if (HOFNARBE_AN && wiesenbild && biom === 'siedlung') {
+        // D743: Seit dem Zusammenbruch mäht hier niemand. Gepflegt bleibt nur der Umkreis bewohnter Orte.
+        const aufgabe = strassenwuchs?.aufgabeFuer(undefined, x, z) ?? 1;
+        d = THREE.MathUtils.lerp(.70, .92, aufgabe);
+        wuchshoehe = THREE.MathUtils.lerp(.12, .44, aufgabe);
+        // Unter dem Haus wächst nichts, an der Wand hält der Dachüberstand den Boden trocken.
+        const wand = feld.hausplanum?.wandabstand(x, z) ?? Infinity;
+        if (wand <= 0) d = 0;
+        else if (wand < 1.4) { d *= .45 + .39 * wand; wuchshoehe *= .55 + .32 * wand; }
+        if (HOFKRAUT_AN) {
+          // D747: Unter Nesseln fehlt dem Gras Licht, auf mageren Stellen liegt Erde offen, dazwischen steht dürres Altgras.
+          const kraut = krautbestand(x, z, wand) * aufgabe, erde = offeneErde(x, z) * aufgabe * (1 - kraut);
+          d *= 1 - .25 * kraut - .28 * erde;
+          wuchshoehe *= 1 - .20 * kraut - .30 * erde;
+          hofduerre = aufgabe * (.45 + .45 * erde) * (1 - .8 * kraut);
+        }
+      }
+      let trocken = 0, nass = 0, mooranteil = 0, freiWachsend = 1;
       if (d > 0 && (!frei || gesperrt(x, z, 'streu') || (!schutzmaske && (feld.wasserTiefe(x, z) > 0.02 || aufWeg(x, z))))) d = 0;
       let hangsaum = 0, wegabstand = 15, sonnhang = 0;
       if (d > 0) {
@@ -1086,7 +1106,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
           : wuchs;
         d = Math.min(1, d * (wiesenhorste ? .87 + .54 * horst : wiesenfaecher ? .96 + .46 * wuchs : .86 + .53 * wuchs));
         wuchshoehe *= wiesenhorste ? .80 + .55 * (.35 * wuchs + .65 * horst) : wiesenfaecher ? .80 + .55 * wuchs : .78 + .48 * wuchs;
-        trocken = THREE.MathUtils.smoothstep(1 - wuchs, .32, .82) * (1 - .85 * nass);
+        trocken = Math.max(hofduerre, THREE.MathUtils.smoothstep(1 - wuchs, .32, .82)) * (1 - .85 * nass);
         if (wiesengras) {
           // Ein Wurzelstock verdrängt benachbarte Halme. Neben seinen hohen Trieben
           // liegen kurze, offene Narben. Beide folgen denselben festen Standortwerten.
