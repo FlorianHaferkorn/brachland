@@ -7,8 +7,8 @@ const teil = (...k: string[]) => ({ primitives: [{ attributes: Object.fromEntrie
 const GELENK = ['POSITION', 'NORMAL', 'COLOR_0', 'JOINTS_0', 'WEIGHTS_0'];
 const skelett = (bilder: boolean, ...mehr: string[]): GlbKopf => ({ skins: [{}], animations: [{}], ...(bilder ? { images: [{}] } : {}), meshes: [teil(...GELENK, ...mehr)] });
 
-// Held: nur die geführte Datei darf über 1.300 KB, und nie über 3.200 KB.
-assert.equal(heldGrenze('w-waldlaeufer-fein.glb'), 3200);
+// Held: nur die geführte Datei darf über 1.300 KB, und nie über 3.000 KB.
+assert.equal(heldGrenze('w-waldlaeufer-fein.glb'), 3000);
 for (const f of ['w-waldlaeufer.glb', 'm-waldlaeufer-fein.glb', 'w-bauer-fein.glb', 'w-waldlaeufer-fein2.glb']) assert.equal(heldGrenze(f), 1300, f);
 assert.equal(heldGrenze('m-bauer-leicht.glb'), 650); assert.equal(heldGrenze('held-clips.glb'), 1400);
 // Die Nahstufe steht nicht im Installationsbestand: Das Ausschlussmuster in vite.config.ts erfasst sie.

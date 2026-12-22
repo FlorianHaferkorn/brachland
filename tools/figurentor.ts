@@ -3,7 +3,7 @@
  * (`tests/figurentor.test.ts`) sie ohne Dateien prüfen kann. Ausnahmen gelten nur für namentlich geführte Dateien.
  */
 /** D715: Nahstufe der Hauptfigur. Deckel in KB, knapp über dem Messwert. Lädt nur bei Bedarf und steht nicht im Precache. */
-export const HELD_NAH: ReadonlyMap<string, number> = new Map([['w-waldlaeufer-fein.glb', 3200]]);
+export const HELD_NAH: ReadonlyMap<string, number> = new Map([['w-waldlaeufer-fein.glb', 3000]]);
 /** Budget einer Datei unter `public/figuren/held` in KB. */
 export const heldGrenze = (f: string): number => HELD_NAH.get(f) ?? (f === 'held-clips.glb' ? 1400 : f.includes('-leicht') ? 650 : 1300);
 

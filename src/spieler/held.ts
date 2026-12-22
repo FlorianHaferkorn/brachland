@@ -243,12 +243,14 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   }
   if (brauenton) ((mat.userData.brauen ??= { value: new THREE.Color() }) as { value: THREE.Color }).value.copy(brauenton);
   const haut = !!ton;
-  const schluessel = haar ? 'brachland-haar-v1' : haut ? (brauenton ? 'brachland-figur-kopfatlas-v2' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v1' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v2' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
     let f = sh.fragmentShader;
     if (haar) {
+      // Haarkarten sind glatte Flächen: Im Streiflicht glänzten sie am Scheitel silbern, wo echte Strähnen einander verdecken.
+      const karten = mat.alphaTest ? '.3' : '.74';
       // Strähnen im Binderaum. Zwei ungleich breite, geschwungene Lagen.
       // Unterhalb der Pixelauflösung beide Lagen getrennt ausblenden.
       sh.vertexShader = sh.vertexShader
@@ -272,9 +274,9 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
             diffuseColor.rgb *= 1. + deckung * (.057 * haarFaser(strich) + .038 * haarFaser(243. * umfang + .8 * sin(119.38052 * umfang)));
           }`)
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-          material.specularColor *= .74;
-          material.specularColorBlended *= .74;
-          material.specularF90 *= .74;`);
+          material.specularColor *= ${karten};
+          material.specularColorBlended *= ${karten};
+          material.specularF90 *= ${karten};`);
     }
     if (kleid) {
       sh.uniforms.uKleiderwerte = { value: kleid };
@@ -482,9 +484,11 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
       if (/Hair/.test(mn)) {
         mat.color.copy(haar);
         if (n.startsWith('Haar_')) {
-          mat.roughness = Math.max(mat.roughness, mat.alphaTest ? .62 : .79);
+          mat.roughness = Math.max(mat.roughness, mat.alphaTest ? .74 : .79);
           // D760: Haarkarten der feinen Fassung. Die Deckung glättet ihre Kanten mit dem vorhandenen MSAA.
           mat.alphaToCoverage = mat.alphaTest > 0;
+          // Das Strähnenbild trägt nur Helligkeit und mittelt linear rund 0,4. Ohne Ausgleich läge das Haar weit unter der gewählten Farbe.
+          if (mat.alphaTest) mat.color.multiplyScalar(3.2);
           figurShader(mat, null, null, false, true);
           continue;
         }

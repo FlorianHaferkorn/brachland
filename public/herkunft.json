@@ -88,7 +88,7 @@
   "rolle": "Brachgängerin, Spielfassung (D760)",
   "autor": "BRACHLAND-Eigenbau auf Quaternius, MPFB 2.0.18 (MakeHuman, Data Collection AB, Joel Palmius, Jonas Hauquier), thunk3d.scanner und Alexander Antipov",
   "lizenz": "CC BY 4.0 (Kopf), übrige Teile CC0",
-  "quelle": "Kopf stark verändert nach „Human“ von thunk3d.scanner (sketchfab.com/3d-models/human-ba56b4630f77467f9df8beec32772860) und „Female Head Textured“ von Alexander Antipov (sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6) auf dem CC0-Grundnetz von MPFB, Haut aus der eigenen G-150-Studie, Haar und Kragen eigene Arbeiten; aus assets/referenz/duo03/brachgaengerin.glb mit tools/heldfein.mjs verringert; übrige Frisuren und Skelett aus assets/referenz/brachgaengerin.glb"
+  "quelle": "Kopf stark verändert nach „Human“ von thunk3d.scanner (sketchfab.com/3d-models/human-ba56b4630f77467f9df8beec32772860) und „Female Head Textured“ von Alexander Antipov (sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6) auf dem CC0-Grundnetz von MPFB, Haut aus der eigenen G-150-Studie, Kragen eigene Arbeit, Haar aus tools/haarbau.mjs berechnet; aus assets/referenz/duo03/brachgaengerin.glb mit tools/heldfein.mjs verringert; übrige Frisuren und Skelett aus assets/referenz/brachgaengerin.glb"
  },
  {
   "datei": "held/held-clips.glb",
