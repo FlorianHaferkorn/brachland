@@ -119,7 +119,7 @@ import { bestimmeHofhaeuser } from '../world/hofhaeuser.js';
 import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofgruenwahl.js';
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
-import { HANGWIESE_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { HANGWIESE_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
 import { HOF_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -298,7 +298,9 @@ haengeAgxLookEin(typeof location !== 'undefined'
 // D204: Nebel mit Auslauf und Höhendunst — wie der Look vor dem ersten Material einhängen.
 haengeNebelEin();
 haengeMipVersatzEin();
-const PCF_SPAR_AN = (ORTS_BILDTAKT_AN || ECHT) && ORTSPARAMETER.get('schattentakt') !== '0';
+/** Sonnenschatten nur dort rechnen, wo er ein sichtbares Bild erreicht (Werfer, Kartenfenster, abgewandte Flächen).
+ * D729: auch im normalen Spiel, bis dahin nur in den Ortsbildern. `?schattentakt=0` zeigt den alten Weg. */
+const PCF_SPAR_AN = (ORTS_BILDTAKT_AN || ECHT || WELTLOOK_AN) && ORTSPARAMETER.get('schattentakt') !== '0';
 if (PCF_SPAR_AN) kuerzeSonnenlicht();
 
 /** Nur die Sonnenkamera sieht die grobe Ersatzgeometrie (three r187, WebGLShadowMap). */
@@ -669,7 +671,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
       kachel => beckenTeile?.includes(kachel) || cache.current.has(`${kachel.ix}:${kachel.iz}:0`));
 
     if (KACHELPUFFER_AN || BODEN_TEILKACHELN_AN) {
-      const sichtgrenzen = ORTS_BILDTAKT_AN || BODEN_TEILKACHELN_AN;
+      const sichtgrenzen = TEILSICHT_AN || BODEN_TEILKACHELN_AN;
       const neu = gestaffelt ? yield* bereiteKachelpuffer(puffer.current, kachelgruppen, vorladen, HOF_BILDSPITZEN_AN || FELS_BILDTAKT_AN, sichtgrenzen)
         : aktualisiereKachelpuffer(puffer.current, kachelgruppen, sichtgrenzen);
       const geometrien = geometrienAusKachelpuffern(neu);
@@ -749,7 +751,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
 
   return <>
     <FesteNetze trocken>{stufen.map((g, i) => (
-      <mesh ref={ORTS_BILDTAKT_AN || BODEN_TEILKACHELN_AN ? nutzeKachelbereiche : undefined} key={i} geometry={g} material={beruehrtBodenloch(g) ? lochmaterial : material} receiveShadow castShadow />
+      <mesh ref={TEILSICHT_AN || BODEN_TEILKACHELN_AN ? nutzeKachelbereiche : undefined} key={i} geometry={g} material={beruehrtBodenloch(g) ? lochmaterial : material} receiveShadow castShadow />
     ))}{becken && beckenTeileJeAusgabe?.get(stufen)?.map(k =>
       <Beckenboden key={`${k.ix}:${k.iz}`} kachel={k} feld={becken.feld} material={lochmaterial} />
     )}</FesteNetze>
@@ -1245,7 +1247,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
         // Gartenhöhen wechseln mit dem Gelände-LOD. Feste Häuser behalten ihren
         // GPU-Puffer auch dann, wenn nur die Zaun- und Beetgeometrie ersetzt wird.
         if (HAUS_PUFFER && (art === 'haus' || art === 'garten')) {
-          sammleKachel(hausGruppen, k, g, HOF_BILDFLUSS_AN || FELS_BILDTAKT_AN ? art : 'haus', (WEHR_ZELLEN || ORTS_BILDTAKT_AN) ? 2 : 4);
+          sammleKachel(hausGruppen, k, g, HOF_BILDFLUSS_AN || FELS_BILDTAKT_AN ? art : 'haus', (WEHR_ZELLEN || TEILSICHT_AN) ? 2 : 4);
         }
         else sammeln[art === 'garten' ? 'haus' : art].push(g);
       }
@@ -1256,8 +1258,8 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     const fassen = (gs: THREE.BufferGeometry[]) =>
       gs.length ? [mergeGeometries(gs, false)].filter(Boolean) as THREE.BufferGeometry[] : [];
     const hausNeu = !HAUS_PUFFER ? hausPuffer.current
-      : gestaffelt ? yield* bereiteKachelpuffer(hausPuffer.current, hausGruppen, vorladen, HOF_BILDSPITZEN_AN || FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN)
-      : aktualisiereKachelpuffer(hausPuffer.current, hausGruppen, ORTS_BILDTAKT_AN);
+      : gestaffelt ? yield* bereiteKachelpuffer(hausPuffer.current, hausGruppen, vorladen, HOF_BILDSPITZEN_AN || FELS_BILDTAKT_AN, TEILSICHT_AN)
+      : aktualisiereKachelpuffer(hausPuffer.current, hausGruppen, TEILSICHT_AN);
     const haus = HAUS_PUFFER ? geometrienAusKachelpuffern(hausNeu) : fassen(sammeln.haus);
     const baenderNeu = new Map<string, { quellen: THREE.BufferGeometry[]; geometrien: THREE.BufferGeometry[] }>();
     const neu = { weg: [] as THREE.BufferGeometry[], wasser: [] as THREE.BufferGeometry[],
@@ -1320,7 +1322,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     {teile.wasser.map((g, i) => <mesh key={`b${i}`} geometry={g} material={wasserMaterial} />)}
     {teile.fall.map((g, i) => <mesh key={`f${i}`} geometry={g} material={fallMaterial} />)}
     {teile.haus.map((g, i) => (
-      <mesh ref={ORTS_BILDTAKT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} castShadow receiveShadow />
+      <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} castShadow receiveShadow />
     ))}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
   </FesteNetze>;
@@ -2783,7 +2785,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       legeGestaltAn(scene, hg);
       stoff.current = baueKleiderfall(scene);
       if (ortId === 'dorf-wirt') schuerze.current = baueWirtSchuerze(scene);
-      const loeseGrenze = ORTS_BILDTAKT_AN || (WEHRUFER_AN && ORTSPARAMETER.get('wehrfiguren') !== '0')
+      const loeseGrenze = TEILSICHT_AN || (WEHRUFER_AN && ORTSPARAMETER.get('wehrfiguren') !== '0')
         ? begrenzeBewohner(scene) : undefined;
       return () => {
         schuerze.current?.loese();
