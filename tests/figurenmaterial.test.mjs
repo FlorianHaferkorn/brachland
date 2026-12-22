@@ -77,12 +77,14 @@ test('Globales Soll greift pro Teilfläche, benanntes Soll nur am Material', () 
 test('Realer Endwirt erfüllt das Vertexsoll, aber keine stillschweigende Kartenannahme', async () => {
   const endwirt = await liesGlbMaterialdaten(new URL('../public/creatures/spuerfuchs-endwirt.glb', import.meta.url));
   const inventar = materialInventar(endwirt);
-  assert(inventar.teile.some(t => t.material === schulter));
-  assert.deepEqual(pruefeMaterialSoll(inventar, { materialien: { [schulter]: { farbe: 'vertex' } } }), []);
-  const mangel = pruefeMaterialSoll(inventar, sollSchulter);
+  // Seit D761 trägt ein Material das ganze Geflecht samt Konsolenpilzen.
+  const geflecht = 'Geflecht';
+  assert(inventar.teile.some(t => t.material === geflecht));
+  assert.deepEqual(pruefeMaterialSoll(inventar, { materialien: { [geflecht]: { farbe: 'vertex' } } }), []);
+  const mangel = pruefeMaterialSoll(inventar, { materialien: { [geflecht]: { karten: ['normal', 'rauheit'], farbe: 'vertex' } } });
   assert(mangel.some(e => e.karte === 'normal'));
   assert(mangel.some(e => e.karte === 'rauheit'));
-  assert(mangel.every(e => e.material === schulter));
+  assert(mangel.every(e => e.material === geflecht));
 });
 
 test('Reales Ranger-Material erfüllt UV-, Farb-, Normalen- und Rauheitssoll', async () => {

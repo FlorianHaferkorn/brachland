@@ -140,7 +140,10 @@ import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
 import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429 } from '../kampf/waffenhand.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
-import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, begrenzeBewohner, bewohnerWahl } from '../spieler/held.js';
+import { GELENKARTEN, Gelenktier } from './Gelenktier.js';
+import { Flussvater, type Wehrlage } from './Flussvater.js';
+import { baueLidschlag } from '../spieler/lidschlag.js';
+import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
@@ -2565,6 +2568,8 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
           <KreaturModell kreatur={v.kreatur} rand={rand} lauf={lauf} position={v.position}
             drehung={v.drehung} mutation={v.mutation} befallen={krank} skalierung={skala} />
         </Suspense>;
+        const art = GELENKARTEN[v.kreatur];
+        if (art) return <Gelenktier key={v.id} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}>{bestand}</Gelenktier>;
         return v.id === fadenwirt ? <Marionette key={v.id} lauf={lauf} hoeheAn={hoeheAn}>{bestand}</Marionette> : bestand;
       })}
     </>
@@ -4026,11 +4031,12 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, kreatur, gestalt, ziel, onNah }: {
+function Regentenort({ ort, kreatur, gestalt, geheilt, ziel, onNah }: {
   ort: [number, number, number];
   kreatur: string;
   /** Silhouette; `null` heisst: besiegt, der Ort bleibt leer (D240). */
   gestalt: THREE.BufferGeometry | null;
+  geheilt: boolean;
   ziel: React.RefObject<THREE.Object3D | null>;
   onNah?: (nah: boolean) => void;
 }) {
@@ -4049,6 +4055,7 @@ function Regentenort({ ort, kreatur, gestalt, ziel, onNah }: {
   const uhr = useRef(0);
 
   const tauchen = useRef(1);
+  const wehrlage = useRef<Wehrlage>('fern');
   const blick = useRef<number | null>(null);
 
   useFrame((_, dt) => {
@@ -4076,6 +4083,7 @@ function Regentenort({ ort, kreatur, gestalt, ziel, onNah }: {
     }
     if (!p || !onNah) return;
     const nah = abstand <= REGENT_AB;
+    wehrlage.current = geheilt ? 'geheilt' : nah ? 'nah' : 'fern';
     if (nah !== war.current) { war.current = nah; onNah(nah); }
   });
 
@@ -4084,7 +4092,7 @@ function Regentenort({ ort, kreatur, gestalt, ziel, onNah }: {
       {gestalt && (MIT_MODELL.has(kreatur)
         ? (
           <Suspense fallback={<mesh geometry={silhouette ?? gestalt} material={material} scale={REGENT_HOEHE} />}>
-            <RegentModell kreatur={kreatur} material={material} />
+            {kreatur === 'flussvater' ? <Flussvater lage={wehrlage} /> : <RegentModell kreatur={kreatur} material={material} />}
           </Suspense>
         )
         : <mesh geometry={silhouette ?? gestalt} material={material} scale={REGENT_HOEHE} castShadow receiveShadow />)}
@@ -5381,13 +5389,19 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   // und bekommt die Wahl aus dem Editor (Frisur, Haut, Haar).
   const fuss = useRef<FussZustand>(neuerFussZustand());
   const stoff = useRef<ReturnType<typeof baueKleiderfall>>(null);
+  const lid = useRef<ReturnType<typeof baueLidschlag>>(null);
   useEffect(() => {
     if (!held) return;
     stoff.current = baueKleiderfall(scene);
-    return () => { stoff.current?.loese(); stoff.current = null; };
+    lid.current = baueLidschlag(scene);
+    return () => { stoff.current?.loese(); stoff.current = null; lid.current = null; };
   }, [scene, held]);
   useEffect(() => {
-    if (held) { legeGestaltAn(scene, wahl!, wahl!.kleid === 'waldlaeufer' ? 'oberflaeche' : MILBINGERLICHT_AN); return; }
+    if (held) {
+      legeGestaltAn(scene, wahl!, wahl!.kleid === 'waldlaeufer' ? 'oberflaeche' : MILBINGERLICHT_AN);
+      nutzeSchattenhuelle(scene, SCHATTENHUELLEN_EBENE);
+      return;
+    }
     scene.traverse(o => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.material = material; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
@@ -6110,6 +6124,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // oberhalb der Neigung der Figur. Der Bewegungsanker bleibt bei Auftrieb und Kollisionsregeln.
     if (g) g.rotation.y = richteSchwimmhaltung(wasserpose, wasser, Math.min(dt, 0.1) * ZEITLUPE, tempo, laufblick, g.rotation.y);
     if (g?.parent) stoff.current?.schritt(dt, g.parent.position, g.rotation.y);
+    lid.current?.schritt(dt);
     const wasserfigur = wasserGruppe.current;
     if (wasserfigur && wasserpose.gewicht > 0) {
       const hub = schwimmHub(wasserpose);
@@ -7079,7 +7094,7 @@ export function RegionsSzene({
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} kreatur={regent.kreatur} gestalt={regent.gestalt} ziel={ref} onNah={onRegentNah} />
+        <Regentenort ort={regentOrt} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />
