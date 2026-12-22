@@ -138,6 +138,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `ortlicht.ts` | D565 berechnet aus gepackten Bauten und Boden ein diffuses Lichtfeld mit bis zu zwei Reflexionen. `npx tsx tools/ortverfahren.ts welt --plan` prüft die Ortsakten, ohne `--plan` exportiert der Lauf fehlende Szenen und aktualisiert das Licht. |
 | `pflanzenlicht.ts` | D566 berechnet Himmelsabschattung und Sonnendurchlass aus Blattfläche und Alpha der instanzierten Pflanzen und Kronen. Die Ortkette verwendet das Grundlicht aus D565 erneut. |
 | `ortsnetze.ts` | D566 exportiert lokale Boden- und Gebäudenetze für Orte mit im Spiel gebautem Gelände. `npx tsx tools/ortverfahren.ts welt` berechnet für diese Netze lokale Lichtfelder. |
+| `mess/aktualisierung.mjs` | D823: PWA-Aktualisierung A → B, offline, Spielstand unverändert. Braucht einen Build (`--dist dist`). |
 | `mess/kampf.mjs` | D166: lädt `?kampf=1`, schaltet auf, schlägt, rollt (eigene Tastenfolge als 4. Argument `"3:l,5:2,8:j"`, D168); Bildfolge `.cache/bilder/<name>_NN.png` plus Protokoll je Bild (eigene Phase/Leben, Gegner Phase@Abstand). Zum Hinsehen, kein Gate — die Regeln prüft `tests/echtzeit.test.ts`. |
 | `hausdaten.ts` | Gelesene Dachmaße und Fassadenquellen pro Gebäude für den Befehl `ortverfahren … hausdaten`. |
 | `mess/mooruferprobe.py` | Misst zwei geländebedingte Nässekanten im mittleren Bild der festen Hochrunst-Grabenkamera. |

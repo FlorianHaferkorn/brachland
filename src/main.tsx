@@ -20,6 +20,9 @@ import { WEITE_WEIT } from './scenes/sichtweiten.js';
 import { Witterung } from './ui/Witterung.js';
 import { Spielerwerte } from './ui/Spielerwerte.js';
 import './ui/Spielerwerte.css';
+import './ui/Weltoberflaeche.css';
+import { Untertitel } from './ui/Untertitel.js';
+import { taktUmwelt } from './ton/umwelt.js';
 import './ui/Spielmenue.css';
 import { Kampfanzeige, type KampfStand } from './ui/Kampfanzeige.js';
 import { Stockanzeige } from './ui/Stockanzeige.js';
@@ -129,14 +132,9 @@ const REGENTENTEXTE = REGENTEN.get(REGENT_ID)?.ortstexte;
 const REGENTENKARTE = {
   position: 'fixed', right: 'max(16px, env(safe-area-inset-right, 0px))',
   bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
-  background: '#101a17f2', border: '1px solid #43584e', borderRadius: 12,
   padding: 14, display: 'flex', flexDirection: 'column', gap: 9,
-  width: 'min(265px, 72vw)', boxSizing: 'border-box', maxHeight: 'calc(100dvh - 100px)',
+  width: 'min(265px, 72vw)', maxHeight: 'calc(100dvh - 100px)',
   overflowY: 'auto', textAlign: 'center',
-} as const;
-const REGENTENKNOPF = {
-  minHeight: 40, padding: '4px 12px', borderRadius: 8, fontSize: 13,
-  color: '#dceae3', background: '#202e26', border: '1px solid #53675b',
 } as const;
 /** Was in dieser Region streift, liegt und wohnt. Alles andere steht in fremden Metern. */
 const HIESIGE_KREATUREN = STREUNENDE.filter(k => REGION?.kreaturen.includes(k.id));
@@ -1639,6 +1637,23 @@ function App() {
     !MESSADRESSE && stand && weltKampf?.wild && weltKampf.aufstellung[0] === 'myzelmolch'
       ? fahlmoosMolchhinweis(stand, weltKampf.wild.id) : undefined, [stand, weltKampf]);
   const imKampf = begegnung !== null || regentKampf !== null;
+
+  // D822: Tastatur und Pad haben keinen Klick auf die Meldung. Wer das Feldbuch öffnet, hat sie gesehen.
+  useEffect(() => { if (menueOffen) setHinweis(null); }, [menueOffen]);
+
+  // D821: Umgebungston und Schritte hängen an keinem Bildtakt.
+  const tonStill = useRef(false); tonStill.current = menuepause || imKampf;
+  useEffect(() => {
+    if (!welt) return;
+    const raster = { biome: welt.biome, ...regionsMasse(welt.bbox) };
+    let letzte = performance.now();
+    const takt = window.setInterval(() => {
+      const jetzt = performance.now(), dtS = (jetzt - letzte) / 1000;
+      letzte = jetzt;
+      taktUmwelt({ raster, position: spielerRef.current?.position, tageszeit: tageszeitRef.current, still: tonStill.current, dtS });
+    }, 60);
+    return () => window.clearInterval(takt);
+  }, [welt]);
   // Erst außerhalb des Ortsfensters kann die Bestätigung gelesen werden.
   // Reiseknöpfe und Speicherwarnungen haben eigene Zustände und keine Frist.
   const kurzeMeldung = menuepause || imKampf || hinweis || rastmeldung ? null : quittung;
@@ -1921,6 +1936,7 @@ function App() {
           </div>}
 
           <Witterung naehe={naehe} />
+          <Untertitel />
           {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
             kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
             beutel={menueWeltFrei ? stand.beutel : undefined} gegenstaende={GEGENSTAENDE} />}
@@ -1934,23 +1950,15 @@ function App() {
               Das Verhältnis steht dabei, weil es die einzige Zahl ist, aus der
               sich abschätzen lässt, ob der nächste Grat noch zu erreichen ist. */}
           {gleitet && (
-            <div style={{
-              position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)',
-              background: '#131c19cc', border: '1px solid #3fd9a0', borderRadius: 4,
-              color: '#3fd9a0', padding: '4px 12px', font: '12px/1.3 system-ui, sans-serif',
-              letterSpacing: '.06em', pointerEvents: 'none',
-            }}>
-              GLEITFLUG · {GLEIT_VERHAELTNIS}:1 · tippen zum Einklappen
+            <div className="brach-tafel brach-meldung" style={{ top: 12, pointerEvents: 'none' }}>
+              Gleitflug · {GLEIT_VERHAELTNIS}:1 · tippen zum Einklappen
             </div>
           )}
 
           {/* Bestehende Reitprobe für alte Spielstände. */}
           {REITPROBE && reittierKandidat && (
-            <button onClick={() => setImSattel(v => !v)} style={{
-              position: 'fixed', right: 8, bottom: 'calc(env(safe-area-inset-bottom, 8px) + 34px)',
-              zIndex: 12, minHeight: 34, padding: '0 12px', borderRadius: 8, fontSize: 11,
-              background: '#131c19cc', border: `1px solid ${imSattel ? '#3fd9a0' : '#2a3632'}`,
-              color: imSattel ? '#3fd9a0' : '#9fb0a8',
+            <button className={imSattel ? 'brach-knopf haupt' : 'brach-knopf'} onClick={() => setImSattel(v => !v)} style={{
+              position: 'fixed', right: 8, bottom: 'calc(env(safe-area-inset-bottom, 8px) + 34px)', zIndex: 12,
             }}>
               {imSattel ? 'absitzen' : `${reittierKandidat.name} reiten`}
             </button>
@@ -1963,27 +1971,23 @@ function App() {
             <div inert={!fundtext} onClick={schliesseFundtext} style={{
               visibility: fundtext ? 'visible' : 'hidden',
               position: 'fixed', inset: 0, zIndex: 30, display: 'grid', placeItems: 'center',
-              background: '#0a0f0dcc', padding: 24,
+              background: '#090e0bb3', padding: 'clamp(10px, 3vw, 24px)',
             }}>
-              <div role="dialog" aria-labelledby="fundtext-titel" aria-describedby="fundtext-inhalt" style={{
-                maxWidth: 420, background: '#131c19', border: '1px solid #2a3632',
-                borderRadius: 12, padding: '18px 20px',
+              <div role="dialog" aria-labelledby="fundtext-titel" aria-describedby="fundtext-inhalt" className="brach-tafel" style={{
+                maxWidth: 440, maxHeight: '100%', overflowY: 'auto', padding: '18px 20px',
               }}>
-                <div id="fundtext-titel" style={{ color: '#9db0a6', fontSize: 15, fontWeight: 600, marginBottom: 10 }}>
+                <div id="fundtext-titel" className="brach-titel" style={{ marginBottom: 10 }}>
                   {fundtext?.titel ?? '…'}
                 </div>
-                <div id="fundtext-inhalt" style={{ color: '#8b9a93', fontSize: 14, lineHeight: 1.6 }}>
+                <div id="fundtext-inhalt" style={{ font: '1rem/1.6 Georgia, serif' }}>
                   {fundtext?.text ?? '…'}
                 </div>
-                {istErsterLehrfund(fragment) && <p style={{ color: '#c4d2cb', fontSize: '0.875rem', margin: '12px 0 0' }}>
+                {istErsterLehrfund(fragment) && <p style={{ color: 'var(--brach-matt)', fontSize: '0.875rem', margin: '12px 0 0' }}>
                   Nach dem Lesen findest du Kampf, Sprint und Kamera im Feldbuch unter „Steuerung“.
                 </p>}
-                <div style={{ color: '#9db0a6', fontSize: 11, marginTop: 14, textAlign: 'right' }}>
+                <div className="brach-matt" style={{ fontSize: 12, marginTop: 14, textAlign: 'right' }}>
                   {fundtext && `${gelesen.size} von ${FUNDTEXTE.size} Fundstücken · Eingabe / Esc / Pad A`}{' '}
-                  <button ref={fundWeiter} type="button" style={{
-                    color: '#d8e3dd', background: '#202e26', border: '1px solid #53675b',
-                    borderRadius: 6, padding: '6px 12px', marginLeft: 8,
-                  }}>Weiter</button>
+                  <button ref={fundWeiter} type="button" className="brach-knopf haupt" style={{ marginLeft: 8 }}>Weiter</button>
                 </div>
               </div>
             </div>
@@ -2000,17 +2004,16 @@ function App() {
               if (!menueFrei.current()) return;
               ueberKnopf.current = true;
               menueSchalter.anfordern(true, setMenueOffen);
-            }} style={{
+            }} className="brach-knopf" style={{
               position: 'fixed', top: 'calc(env(safe-area-inset-top, 8px) + 4px)', left: 8,
-              zIndex: 20, width: 44, height: 44, borderRadius: 10,
+              zIndex: 20, width: 44, height: 44, padding: 0,
               display: 'grid', placeItems: 'center', gap: 0,
-              background: '#131c19cc', border: '1px solid #2a3632', color: '#9fb0a8',
             }}>
               <span style={{ display: 'block', lineHeight: 0 }}>
                 {[0, 1, 2].map(i => (
                   <span key={i} style={{
                     display: 'block', width: 17, height: 2, borderRadius: 1,
-                    background: '#9fb0a8', marginTop: i ? 4 : 0,
+                    background: 'currentColor', marginTop: i ? 4 : 0,
                   }} />
                 ))}
               </span>
@@ -2071,14 +2074,12 @@ function App() {
               if (fundtasten.istAktiv() || kampfLaeuftRef.current || !orttasten.beginne()) return;
               ortRueckkehr.current = ortAngebot.id;
               oeffneOrt(ortAngebot.id);
-            }} style={{
+            }} className="brach-knopf haupt" style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
-              minHeight: 40, padding: '0 18px', borderRadius: 9, fontSize: 13,
-              background: '#131c19ee', border: '1px solid #3fd9a0', color: '#3fd9a0',
             }}>
               {ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
-              <span aria-hidden="true"> · {ortsTastenhinweis()}</span>
+              <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
             </button>
           )}
 
@@ -2130,24 +2131,21 @@ function App() {
             const heilweg = fahlmoosHeilhinweis(r.id, stand);
             const fehlt = fehlende(r, heil).map(id => GEGENSTAENDE.get(id)?.name ?? id);
             return (
-              <div style={REGENTENKARTE}>
-                <div style={{ color: '#3fd9a0', fontSize: 13, fontWeight: 600 }}>
+              <div className="brach-tafel" style={REGENTENKARTE}>
+                <div className="brach-titel">
                   {lage === 'geheilt' ? r.ortstexte.geheilt : r.ortstexte.protokoll}
                 </div>
-                <div style={{ color: '#b7c8c0', fontSize: 12, lineHeight: 1.45 }}>
+                <div className="brach-matt">
                   {lage === 'geheilt' ? r.ortstexte.rueckkehr
                     : lage === 'bereit' ? 'Alle drei Reinkulturen sind dabei.'
                     : `Es fehlt noch: ${fehlt.join(', ')}.`}
                   {heilweg && ' ' + heilweg}
                 </div>
                 {lage === 'bereit' && (
-                  <button onClick={() => waehleRegentenaktion('umschreiben')} style={{
-                    minHeight: 40, padding: '0 20px', borderRadius: 9, fontSize: 13,
-                    background: 'transparent', border: '1px solid #3fd9a0', color: '#3fd9a0',
-                  }}>Reinkulturen einsetzen</button>
+                  <button className="brach-knopf haupt" onClick={() => waehleRegentenaktion('umschreiben')}>Reinkulturen einsetzen</button>
                 )}
                 {lage === 'bereit' && (
-                  <button type="button" ref={regentenwahlknopf} onClick={oeffneRegentenwahl} style={REGENTENKNOPF}>
+                  <button type="button" ref={regentenwahlknopf} onClick={oeffneRegentenwahl} className="brach-knopf">
                     Aktion wählen<span aria-hidden="true"> · {ortsTastenhinweis()}</span>
                   </button>
                 )}
@@ -2156,7 +2154,7 @@ function App() {
                     const aktuell = standRef.current;
                     const id = aktuell && protokollNachAnsprache(aktuell, r, beimRegenten());
                     if (id) findeFragment(id);
-                  }} style={REGENTENKNOPF}>
+                  }} className="brach-knopf">
                     {protokoll === 'gelesen' ? 'Protokoll erneut lesen'
                       : amWehrGeblieben ? 'Flussvater ansprechen' : 'Protokoll am Wehr lesen'}
                     <span aria-hidden="true"> · {ortsTastenhinweis()}</span>
@@ -2170,29 +2168,24 @@ function App() {
               in die Reichweite nur einblenden. Außerhalb bleibt auch der Fokus gesperrt. */}
           {regent && !regentErledigt && (
             <div inert={!regentAktiv || !!regentendialog}
-              style={{ ...REGENTENKARTE, visibility: regentAktiv && !regentendialog ? 'visible' : 'hidden' }}>
-              <div style={{ color: '#efac8c', fontSize: 15, fontWeight: 600 }}>
+              className="brach-tafel" style={{ ...REGENTENKARTE, visibility: regentAktiv && !regentendialog ? 'visible' : 'hidden' }}>
+              <div className="brach-titel gefahr">
                 {REGENTEN.get(REGENT_ID)?.name}
               </div>
-              <div style={{ color: '#b7c8c0', fontSize: 12, lineHeight: 1.45 }}>
+              <div className="brach-matt">
                 {REGENTENTEXTE?.begegnung}
               </div>
-              <button onClick={() => waehleRegentenaktion('stellen')} style={{
-                ...REGENTENKNOPF, background: '#32231f', borderColor: '#b8745a', color: '#ffc8ad',
-              }}>Stellen</button>
+              <button className="brach-knopf gefahr" onClick={() => waehleRegentenaktion('stellen')}>Stellen</button>
               {kannReinigen && (
-                <button type="button" onClick={() => waehleRegentenaktion('reinigen')} style={{
-                  minHeight: 44, padding: '6px 16px', borderRadius: 9, fontSize: 13,
-                  background: '#162d23', border: '1px solid #3fd9a0', color: '#65e6b6',
-                }}>
+                <button type="button" className="brach-knopf haupt" onClick={() => waehleRegentenaktion('reinigen')}>
                   Mit Reinkulturen reinigen
-                  <span style={{ display: 'block', fontSize: 11, color: '#bdcec4' }}>Verbraucht alle drei Proben</span>
+                  <small>Verbraucht alle drei Proben</small>
                 </button>
               )}
-              {!regentenvorbereitung && <button style={REGENTENKNOPF}
+              {!regentenvorbereitung && <button className="brach-knopf"
                 onClick={() => waehleRegentenaktion('vorbereiten')}>Regentenkampf vorbereiten</button>}
               <button type="button" ref={regentAktiv && !regentendialog ? regentenwahlknopf : undefined}
-                onClick={oeffneRegentenwahl} style={REGENTENKNOPF}>
+                onClick={oeffneRegentenwahl} className="brach-knopf">
                 Aktion wählen<span aria-hidden="true"> · {ortsTastenhinweis()}</span>
               </button>
             </div>
@@ -2210,24 +2203,18 @@ function App() {
           )}
 
           {regentenvorbereitung && !regentendialog && <button onClick={() => setRegentenvorbereitung(false)}
-            style={{...REGENTENKNOPF, position: 'fixed', left: 8, bottom: 146, zIndex: 21}}>Regentenvorbereitung beenden</button>}
+            className="brach-knopf" style={{position: 'fixed', left: 8, bottom: 146, zIndex: 21}}>Regentenvorbereitung beenden</button>}
           {rastmeldung && !andererStand && !schreibfehler && !reist && !aufwachziel && (
-            <div role="status" style={{
-              position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 10px)',
-              left: '50%', transform: 'translateX(-50%)', zIndex: 20, pointerEvents: 'none',
-              background: '#131c19ee', border: '1px solid #43584e', borderRadius: 8,
-              padding: '6px 12px', color: '#cfe0d8', fontSize: 13,
+            <div role="status" className="brach-tafel brach-meldung" style={{
+              top: 'calc(env(safe-area-inset-top, 0px) + 10px)', pointerEvents: 'none',
             }}><span>Ausgeruht.</span>{stadelRasttext && <span> {stadelRasttext}</span>}</div>
           )}
 
           {(molchkampfhilfe || hinweis || kurzeMeldung) && (
             <div ref={hinweisfeld} tabIndex={-1} role="status"
-              onClick={molchkampfhilfe ? undefined : () => hinweis ? setHinweis(null) : setQuittung(null)} style={{
-              position: 'fixed', top: molchkampfhilfe
-                ? 'calc(env(safe-area-inset-top, 8px) + 120px)' : 'calc(env(safe-area-inset-top, 8px) + 44px)',
-              left: '50%', transform: 'translateX(-50%)', zIndex: 20,
-              background: '#131c19ee', border: '1px solid #2a3632', borderRadius: 8,
-              padding: '7px 12px', color: '#3fd9a0', fontSize: 12, maxWidth: '80vw',
+              onClick={molchkampfhilfe ? undefined : () => hinweis ? setHinweis(null) : setQuittung(null)} className="brach-tafel brach-meldung" style={{
+              top: molchkampfhilfe
+                ? 'calc(env(safe-area-inset-top, 8px) + 120px)' : 'calc(env(safe-area-inset-top, 8px) + 56px)',
               pointerEvents: molchkampfhilfe ? 'none' : undefined,
             }}>{molchkampfhilfe ?? hinweis ?? kurzeMeldung?.text}
               {!molchkampfhilfe && reiseangebot && !reiseanfrage && (
@@ -2238,12 +2225,9 @@ function App() {
                   reiseRueckkehr.current = reiseangebot;
                   setReiseBereit(false);
                   setReiseanfrage(reiseangebot);
-                }} style={{
-                  display: 'block', margin: '6px auto 0', background: '#1d2a26', color: '#3fd9a0',
-                  border: '1px solid #3fd9a0', borderRadius: 6, padding: '4px 10px', fontSize: 12,
-                }}>
+                }} className="brach-knopf haupt" style={{ display: 'block', margin: '6px auto 0' }}>
                   Hinüber ins {REGIONEN.get(reiseangebot.nach)?.name ?? reiseangebot.nach}
-                  <span aria-hidden="true"> · {ortsTastenhinweis()}</span>
+                  <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
                 </button>
               )}
             </div>

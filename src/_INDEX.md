@@ -255,6 +255,9 @@ owns: *.ts, *.tsx
 | `ton/kampfton.ts` | D427: Kampfton aus CC0-Aufnahmen (`../public/ton/kampf/`, `../content/kampfton.json`) — `planeKlang` (rein: Band nach Ereignis und Oberfläche, Datei ohne direkte Wiederholung, Pegel und Abspielrate nach Masse aus `kampf/gewicht.ts` `toene`, ± Streuung), `spieleKampfton`/`ladeKampfton` (WebAudio, entsperrt bei Eingabe, Effekte-Bus `lautstaerke-gesamt` × `lautstaerke-effekte`, stumm nach `tonStumm`). Gerufen von `kampf/Kampfplatz.tsx` (`../tests/kampfton.test.ts`) |
 | `ton/audiogeraet.ts` | Gemeinsamer WebAudio-Kontext für Lager und Kampf. |
 | `ton/lagerton.ts` | D602 bindet den Lagerpegel auch ohne laufende Bildschleife an Gesamtlautstärke und Hintergrundschalter. Knistern und gedämpftes Murmeln an besetzten Wegelagern aus WebAudio. Der Kontext wird im Leerlauf vorbereitet und bei Eingabe entsperrt. `bildruhe=1` baut den Klanggraph bei Annäherung an ein hörbares Lager im Leerlauf auf. |
+| `ton/klanglage.ts` | D821: rein — Biomraster und Tageszeit → Pegel für Wind, Blätter, Wasser, Vögel, Grillen, Frösche; `Schrittzaehler` (Schrittfolge aus dem Weg). `../tests/klanglage.test.ts` |
+| `ton/umwelt.ts` | D821: Umgebungston und Schritte aus WebAudio, alle 60 ms aus `main.tsx`, ohne Bildtakt. Regler `lautstaerke-umgebung`. |
+| `ton/untertitel.ts` | D821: Melder für Geräusch-Untertitel, je Zeile eine Sperrzeit. Anzeige `ui/Untertitel.tsx`. |
 | `spieler/bewegung.ts` | D412: Fall, Aufprall und Kälte, rein. `begrenzeFall` (Endgeschwindigkeit 53 m/s), `fallschaden` (am **Aufprall**, gleichwertige Höhe v²/2g: schadlos bis 4,5 m, tödlich ab 15 m, Rolle halbiert), `kaelteSchritt`/`kaelteLeben` (tiefes Wasser, Leben sinkt nach 4 min, leer nach 10; Ufer setzt zurück, Anzug hält an). Werte aus `../content/bewegung.json`; gibt Anteile zurück, weil es ausserhalb des Kampfs kein Leben gibt (`tests/bewegung.test.ts`). **D413:** `gerolltBeiLandung` (Rolltaste K in den letzten 0,3 s, gemerkt in `spieler/steuerung.ts` `rolleUm`), `koerperFolge` (tödlich im Kampf in der Welt = Niederlage über `kampfVorbei`, ohne Kampf = Aufwachen, auf dem Übungsplatz = Hinweis) |
 | `spieler/tempo.ts` | Gehen, Rennen, Schwerkraft, Absprung — an **einer** Stelle. **Seit D412** liest es Laufschritt, Rennen (8,5) und Klettertempo (1,0) aus `../content/bewegung.json` und reicht `BEWEGUNG` weiter; `?renntempo=7` schaltet zum Vergleich am M1 (nur Werte aus `laufen.rennenProbe`). Vorher standen dieselben Zahlen in `scenes/RegionsSzene.tsx`, im Ledger D18 und in `tools/masstab.ts`, und alle drei waren verschieden (G-66). Rein, damit die Werkzeuge sie importieren können |
 | `spieler/gleiten.ts` | Gleiten: Verhältnis 3:1, Sinkrate 4,0 m/s (seit D412 aus `../content/bewegung.json`), Öffnen ab 3 m Fallhöhe; `fallgeschwindigkeit` seit D412 mit Endgeschwindigkeit. Das Verhältnis ist **gemessen** (`npm run gleit`, D71), nicht gewählt. Freigeschaltet mit dem Regenten, abgeleitet statt gespeichert. Rein und getestet |
@@ -358,6 +361,8 @@ owns: *.ts, *.tsx
 | `kampf/rollenvorrang.ts` | D712 · Rollendruck nur einmal für Landung oder Ausweichen auswerten. |
 | `kampf/freieaktionen.ts` | D712 · Unterbrechung, Waffenwahl und Ende einer Begegnung. |
 | `ui/Spielmenue.css` | Gemeinsamer Hintergrund für Feldbuch, Orts-, Reise-, Regenten- und Aufwachdialoge. |
+| `ui/Untertitel.tsx` | D821: die eine Untertitelzeile, nur bei Einstellung `untertitel`. |
+| `ui/Weltoberflaeche.css` | D820: Knöpfe, Tafeln und Meldungen über der Welt in den Farben des Feldbuchs (`brach-*`). |
 | `ui/Spielerwerte.css` | D712 · Gemeinsame Anzeige für Leben, Ausdauer, Sprint und Beutel. |
 | `ui/Spielerwerte.tsx` | D712 · Leben und Ausdauer in der Welt und im Echtzeitkampf. |
 | `ui/MenueBeutel.tsx` | D712 · Beutelauswahl und Gegenstandswirkung. |

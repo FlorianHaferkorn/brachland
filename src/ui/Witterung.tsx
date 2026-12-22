@@ -60,11 +60,11 @@ export function Witterung({ naehe }: { naehe: React.RefObject<Naehe> }) {
       bottom: 'calc(env(safe-area-inset-bottom, 8px) + 30px)',
       display: 'flex', alignItems: 'center', gap: 8, zIndex: 10,
       pointerEvents: 'none', transition: 'opacity 400ms ease',
-      background: '#0d1210aa', padding: '5px 11px', borderRadius: 20,
-      border: '1px solid #2a3632',
+      background: '#141b17cc', padding: '5px 11px', borderRadius: 20,
+      border: '1px solid #8a764899',
     }}>
       <div ref={pfeil} style={{
-        width: 15, height: 15, color: '#9db0a6',
+        width: 15, height: 15, color: '#e2d9c4',
         display: 'grid', placeItems: 'center',
       }}>
         {/* Ein Strich mit Spitze — kein Symbol, das erklärt werden muss. */}
@@ -73,7 +73,7 @@ export function Witterung({ naehe }: { naehe: React.RefObject<Naehe> }) {
         </svg>
       </div>
       <span ref={text} style={{
-        fontFamily: 'ui-monospace, monospace', fontSize: 11, color: '#9db0a6',
+        fontFamily: 'ui-monospace, monospace', fontSize: 11, color: '#e2d9c4',
         letterSpacing: 0.3, minWidth: 42,
       }}>—</span>
     </div>
