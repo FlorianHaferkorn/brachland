@@ -8,6 +8,15 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 9 — Wanderfiguren nach der Heilung (D889), 22.12.2026
+
+**Commit:** Betreff „D889: Wanderfiguren ziehen nach der Heilung weiter“.
+
+**Was sich ändert:** Ist eine Region geheilt, stehen ihre Wanderfiguren an der Station für danach, auch wenn man ein Fundstück ausgelassen hat.
+**Geprüft:** zwei neue Fälle in `tests/wanderfiguren.test.ts`, `make check` grün. **Nicht geprüft:** im Spiel.
+**Am M1 zu prüfen:** nichts Eigenes.
+**Bewusst nicht gemacht:** nichts bewusst ausgelassen.
+
 ## Paket 8 — Widersprüche in Bestandstexten (D888), 22.12.2026
 
 **Commit:** Betreff „D888: Sieben Widersprüche in Bestandstexten behoben“.
