@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { stat } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP, KHRTextureTransform } from '@gltf-transform/extensions';
 import { prune, quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
@@ -387,18 +387,22 @@ const held = wurzel.listNodes().find(k => k.getName() === 'Held');
 for (const k of wurzel.listNodes()) if (k.getMesh() && (!/^Haar_/.test(k.getName()) || k.getName() === 'Haar_Long')) { k.getMesh().dispose(); k.dispose(); }
 
 const puffer = wurzel.listBuffers()[0];
-async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wandel, beidseitig = mat.getDoubleSided(), rau, bilder: eigene, maske } = {}) {
+async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wandel, beidseitig = mat.getDoubleSided(), rau, bilder: eigene, maske, web } = {}) {
   const m = basis.createMaterial(matName).setDoubleSided(beidseitig).setMetallicFactor(mat.getMetallicFactor()).setRoughnessFactor(rau ?? mat.getRoughnessFactor());
   if (eigene) m.setBaseColorTexture(eigene.farbe).setNormalTexture(eigene.normale).setMetallicRoughnessTexture(eigene.rau);
   else m.setBaseColorTexture(await bild(mat.getBaseColorTexture(), breite, guete, wandel));
   if (!eigene) m.setNormalTexture(await bild(mat.getNormalTexture(), breite, 86)).setNormalScale(mat.getNormalScale());
   if (!eigene) m.setMetallicRoughnessTexture(await bild(mat.getMetallicRoughnessTexture(), breite, guete));
+  if (web) { // Gewebekachel im AO-Platz, `src/spieler/webstoff.ts` liest sie auf der zweiten UV-Spur.
+    m.setOcclusionTexture(web); m.getOcclusionTextureInfo().setTexCoord(1).setExtension('KHR_texture_transform', basis.createExtension(KHRTextureTransform).createTransform().setScale([RASTER, RASTER]));
+  }
   if (maske) m.setAlphaMode('MASK').setAlphaCutoff(maske);
   const acc = (typ, feld) => basis.createAccessor().setBuffer(puffer).setType(typ).setArray(feld);
   const p = basis.createPrimitive().setMaterial(m).setIndices(acc('SCALAR', n.pos.length / 3 < 65535 ? Uint16Array.from(n.idx) : Uint32Array.from(n.idx)));
   p.setAttribute('POSITION', acc('VEC3', Float32Array.from(n.pos)));
   p.setAttribute('NORMAL', acc('VEC3', Float32Array.from(n.nor)));
   if (m.getBaseColorTexture() || m.getNormalTexture()) p.setAttribute('TEXCOORD_0', acc('VEC2', Float32Array.from(n.uv)));
+  if (web) { const [w, h] = m.getBaseColorTexture().getSize(); p.setAttribute('TEXCOORD_1', acc('VEC2', Float32Array.from(massspur(n, w, h)))); }
   if (n.art) { // Deckkraft der Eckfarbe: 1 Haut, 0,5 Bildfarbe, 0 Haarfarbe
     const f = new Uint16Array(n.art.length * 4); n.art.forEach((a, i) => { for (let k = 0; k < 3; k++) f[4 * i + k] = Math.round(65535 * Math.min(1, n.far[3 * i + k])); f[4 * i + 3] = Math.round(65535 * a); });
     p.setAttribute('COLOR_0', acc('VEC4', f).setNormalized(true));
@@ -416,11 +420,47 @@ async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wand
   return n.idx.length / 3;
 }
 
-/** Jackenbild heller, der blaugraue Besatz wird das Oliv des Zielbilds. */
+/** Jackenbild heller, der blaugraue Besatz wird das Oliv des Zielbilds. Seine hellen Stiche standen auf der Schulter als weisse Punkte und gehen auf Fadenton. */
 async function oliv(b) {
   const { data, info } = await b.modulate({ brightness: 1.25, saturation: .85 }).raw().toBuffer({ resolveWithObject: true });
-  for (let i = 0; i < data.length; i += 3) { const [r, g, bl] = data.subarray(i, i + 3), a = klemme((g - r + 1) / 7); if (!a) continue; const l = .3 * r + .59 * g + .11 * bl; [.9, .98, .62].forEach((t, k) => { data[i + k] = Math.min(255, data[i + k] * (1 - a) + (l > 62 ? 62 + (l - 62) * .3 : l) * t * .88 * a); }); }
+  for (let i = 0; i < data.length; i += 3) { const [r, g, bl] = data.subarray(i, i + 3), x = i / 3 % info.width / info.width, y = Math.floor(i / 3 / info.width) / info.height, besatz = GRUEN.some(([u0, v0, u1, v1]) => x >= u0 && x < u1 && y >= v0 && y < v1), a = besatz ? 1 : klemme((g - r + 1) / 7); if (!a) continue; const l = .3 * r + .59 * g + .11 * bl; [.96, .97, .67].forEach((t, k) => { data[i + k] = Math.min(255, data[i + k] * (1 - a) + (l > 62 ? 62 + (l - 62) * .3 : l) * t * .88 * a); }); }
+  const weich = await sharp(Buffer.from(data), { raw: info }).blur(info.width / 90).raw().toBuffer(), hell = (d, i) => .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2];
+  for (const [u0, v0, u1, v1] of GRUEN) for (let y = Math.floor(v0 * info.height); y < v1 * info.height; y++) for (let x = Math.floor(u0 * info.width); x < u1 * info.width; x++) {
+    const i = (y * info.width + x) * 3, l = hell(data, i), m = hell(weich, i) * 1.06; if (l > m) for (let k = 0; k < 3; k++) data[i + k] = Math.round(weich[i + k] * (m + (l - m) * .2) / hell(weich, i));
+    // Der glatte Rest bekommt Flecken, der Schulterbesatz ist wie im Zielbild ausgeblichener als die Kapuze.
+    const f = 1 + .22 * wolken(x / info.width, y / info.height, 31, 4) + .12 * wolken(x / info.width, y / info.height, 37, 14), bleich = y > .375 * info.height && u0 === .75 ? [1.34, 1.26, 1.2] : [1.04, 1, 1]; for (let k = 0; k < 3; k++) data[i + k] = Math.min(255, Math.round(data[i + k] * f * bleich[k]));
+  }
   return sharp(data, { raw: info });
+}
+/** Grüne Felder im Jackenbild (Anteile): Kapuze und Schulterbesatz, Saumstreifen. */
+const GRUEN = [[.75, 0, 1, .5625], [.3, .5625, .55, .6875]];
+/** Leinwandbindung mit ungleich dicken Fäden, nahtlos. Rot = Fadenhöhe (Mittel 0,5), Grün = Wolken der Verwitterung. */
+const FADENBILD = 512, KACHEL = .12, FAEDEN = 96;
+function gewebe(b, faeden) {
+  const hoehe = new Float32Array(b * b), wolke = new Float32Array(b * b), wurf = (i, q) => { const x = Math.sin((((i % faeden) + faeden) % faeden) * 127.1 + q * 311.7) * 43758.5453; return x - Math.floor(x); };
+  let m = 0;
+  for (let y = 0; y < b; y++) for (let x = 0; x < b; x++) {
+    const u = x / b, v = y / b, U = u * faeden + .32 * wolken(u, v, 41, 4), V = v * faeden + .32 * wolken(u, v, 43, 4), i = Math.floor(U), j = Math.floor(V), kette = (i + j) % 2 === 0;
+    const dicke = (k, q, s) => .72 + .3 * wurf(k, q) + .22 * Math.max(0, wolken(u, v, q + 7, 2) * s), rund = (t, d) => Math.sqrt(Math.max(0, 1 - ((t - .5) * 2 / d) ** 2)), bogen = t => .62 + .38 * Math.sin(Math.PI * t);
+    const a = rund(U - i, dicke(i, 1, 1)) * (kette ? bogen(V - j) : .42), c = rund(V - j, dicke(j, 2, 1)) * (kette ? .42 : bogen(U - i));
+    hoehe[y * b + x] = Math.max(a, c) * (.86 + .28 * (kette ? wurf(i, 3) : wurf(j, 4))); m += hoehe[y * b + x] / (b * b);
+    wolke[y * b + x] = klemme(.5 + .42 * wolken(u, v, 17) + .2 * wolken(u, v, 19, 4));
+  }
+  for (let i = 0; i < hoehe.length; i++) hoehe[i] = klemme(.5 + (hoehe[i] - m) * .8);
+  return { hoehe, wolke };
+}
+/** Zweite UV-Spur in echter Grösse: je Bildinsel ein Massstab, sonst wäre der Faden an der Kapuze dreimal so fein wie am Rücken. `RASTER` hält die Werte für die Packung unter 1. */
+const RASTER = 16;
+function massspur(n, w, h) {
+  const eltern = Uint32Array.from({ length: n.pos.length / 3 }, (_, i) => i), wurzelVon = i => { while (eltern[i] !== i) i = eltern[i] = eltern[eltern[i]]; return i; }, insel = new Map(), aus = new Array(eltern.length * 2);
+  for (let t = 0; t < n.idx.length; t += 3) for (const k of [1, 2]) eltern[wurzelVon(n.idx[t])] = wurzelVon(n.idx[t + k]);
+  const p = i => n.pos.slice(3 * i, 3 * i + 3), q = i => [n.uv[2 * i] * w, n.uv[2 * i + 1] * h];
+  for (let t = 0; t < n.idx.length; t += 3) {
+    const [a, b, c] = n.idx.slice(t, t + 3), k = wurzelVon(a), g = insel.get(k) ?? { raum: 0, bild: 0, u: Infinity, v: Infinity }, [A, B, C] = [q(a), q(b), q(c)]; insel.set(k, g);
+    g.raum += Math.hypot(...kreuz(sub(p(b), p(a)), sub(p(c), p(a)))); g.bild += Math.abs((B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1])); g.u = Math.min(g.u, A[0], B[0], C[0]); g.v = Math.min(g.v, A[1], B[1], C[1]);
+  }
+  for (let i = 0; i < eltern.length; i++) { const g = insel.get(wurzelVon(i)), [u, v] = q(i), m = g?.bild ? Math.sqrt(g.raum / g.bild) / KACHEL / RASTER : 0; aus[2 * i] = m ? (u - g.u) * m : 0; aus[2 * i + 1] = m ? (v - g.v) * m : 0; }
+  assert(aus.every(v => v >= 0 && v <= 1), 'Massspur ausserhalb des Rasters: ' + Math.max(...aus)); return aus;
 }
 
 // ---- Schattenhülle aus den noch getrennten Teilen: grob je Körperteil, Gewichte der Studie (Vorgabe `renderer`: höchstens 4.000)
@@ -580,8 +620,17 @@ for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs', 'BL_Tasch
     const h = i => .3 * fb[i] + .59 * fb[i + 1] + .11 * fb[i + 2]; let m = 0; for (let i = 0; i < fb.length; i += 3) m += h(i) / (fb.length / 3);
     for (let i = 0; i < fb.length; i += 3) { const l = h(i), z = m * 1.12; if (l > z) for (let q = 0; q < 3; q++) fb[i + q] = Math.round(fb[i + q] * (z + (l - z) * .15) / l); }
   }
+  // Der Kragen trägt dasselbe Gewebe wie die Jacke, in seine Kachel (rund 25 cm) gerechnet: Fäden 2 mm, gröber als echt, damit ein Bildpunkt sie noch trennt.
+  const tuch = schluessel === 'Leinen' ? gewebe(LG, 128) : null;
+  if (tuch) for (let i = 0; i < LG * LG; i++) {
+    const alt = stufe(.42, .7, tuch.wolke[i]), h = tuch.hoehe[i], f = (.72 + .56 * h) * (.84 + .3 * alt), ab = .5 * alt * stufe(.5, .85, h), l = (.3 * fb[3 * i] + .59 * fb[3 * i + 1] + .11 * fb[3 * i + 2]) * f * 1.22;
+    [1.07, 1, .86].forEach((t, q) => { fb[3 * i + q] = Math.min(255, Math.round(fb[3 * i + q] * f * (1 - ab) + l * t * ab)); });
+  }
   stapel.farbe.push(fb);
   const nb = nt ? await rohbild(nt, LG, LG) : Buffer.alloc(LG * LG * 3); for (let i = 0; i < nb.length; i += 3) { const v = nt ? [(nb[i] / 127.5 - 1) * k, (nb[i + 1] / 127.5 - 1) * k, nb[i + 2] / 127.5 - 1] : [0, 0, 1], l = Math.hypot(...v) || 1; for (let q = 0; q < 3; q++) nb[i + q] = Math.round((v[q] / l + 1) * 127.5); }
+  if (tuch) for (let y = 0; y < LG; y++) for (let x = 0; x < LG; x++) {
+    const h = (a, c) => tuch.hoehe[((y + c + LG) % LG) * LG + (x + a + LG) % LG], i = 3 * (y * LG + x), z = nb[i + 2] / 127.5 - 1, v = eins([nb[i] / 127.5 - 1 + z * .55 * (h(-1, 0) - h(1, 0)), nb[i + 1] / 127.5 - 1 + z * .55 * (h(0, 1) - h(0, -1)), z]); for (let q = 0; q < 3; q++) nb[i + q] = Math.round((v[q] + 1) * 127.5);
+  }
   stapel.normale.push(nb);
   const rb = rt ? await rohbild(rt, LG, LG) : Buffer.alloc(LG * LG * 3, 255); for (let i = 0; i < rb.length; i += 3) { rb[i + 1] = Math.round(rb[i + 1] * mat.getRoughnessFactor()); rb[i + 2] = Math.round(rb[i + 2] * mat.getMetallicFactor()); }
   stapel.rau.push(rb);
@@ -589,12 +638,13 @@ for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs', 'BL_Tasch
 gruppe('BL_Faltmassgelenk');
 const stapelhoehe = LG * stapel.farbe.length, stoffbild = {}; for (const [k, guete] of [['farbe', 84], ['normale', 86], ['rau', 80]]) stoffbild[k] = await fertig(Buffer.concat(stapel[k]), LG, stapelhoehe, 'Lagen ' + k, guete);
 
+const webbild = async () => { const { hoehe, wolke } = gewebe(FADENBILD, FAEDEN), d = Buffer.alloc(FADENBILD ** 2 * 3); for (let i = 0; i < hoehe.length; i++) d.set([255 * hoehe[i], 255 * wolke[i], 128], 3 * i); return fertig(d, FADENBILD, FADENBILD, 'Gewebe', 62); };
 const haarkarte = async () => { const { d, b, h } = await haarbild(); return basis.createTexture('Haarkarte').setMimeType('image/webp').setImage(new Uint8Array(await sharp(d, { raw: { width: b, height: h, channels: 4 } }).webp({ quality: 82, alphaQuality: 90 }).toBuffer())); };
 const vorlage = (rau, metall = 0) => ({ getDoubleSided: () => true, getMetallicFactor: () => metall, getRoughnessFactor: () => rau, getNormalScale: () => 1, getBaseColorTexture: () => null, getNormalTexture: () => null, getMetallicRoughnessTexture: () => null });
 const soll = [
   ['Kopf', 'MI_Superhero_Kopfatlas', { n: kopfnetz, mat: vorlage(1) }, { bilder: kopfbild }],
   ['Haar_Long', 'MI_Hair_Straehnen', straehnen, { beidseitig: true, rau: .62, bilder: { farbe: await haarkarte(), normale: null, rau: null }, maske: .4 }],
-  ['Female_Ranger_Body', 'Brachland Segeltuch und Loden', gruppe('BL_Jacke', 'BL_Kapuze', 'BL_Kapuzenfutter', 'BL_Kapuzenfalz_und_Naht', 'BL_Halsbeleg', 'BL_Ellenbogenflicken', 'BL_Flickstiche'), { breite: 1536, wandel: oliv }],
+  ['Female_Ranger_Body', 'Brachland Segeltuch und Loden', gruppe('BL_Jacke', 'BL_Kapuze', 'BL_Kapuzenfutter', 'BL_Kapuzenfalz_und_Naht', 'BL_Halsbeleg', 'BL_Ellenbogenflicken', 'BL_Flickstiche'), { breite: 1536, wandel: oliv, web: await webbild() }],
   ['Female_Ranger_Feet', 'Brachland Lagenstoff', { n: kleid, mat: vorlage(1, 1) }, { bilder: stoffbild }],
 ];
 assert.equal(teile.size, 0, 'Nicht übernommen: ' + [...teile.keys()]);
@@ -604,7 +654,7 @@ const schatten = await lege('Schattenhuelle', 'Schattenhuelle', { n: huelle, mat
 
 // ---- Aufräumen, Ecken für den Grafikspeicher ordnen, Normalen und Gewichte packen
 await basis.transform(prune({ keepLeaves: true, keepAttributes: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }),
-  quantize({ pattern: /^(NORMAL|TEXCOORD_0|WEIGHTS_0)$/, quantizeNormal: 10, quantizeTexcoord: 14 }));
+  quantize({ pattern: /^(NORMAL|TEXCOORD_[01]|WEIGHTS_0)$/, quantizeNormal: 10, quantizeTexcoord: 14 }));
 basis.createExtension(EXTMeshoptCompression).setRequired(true)
   .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 await io.write(AUSGABE, basis);

@@ -10,6 +10,7 @@
  * Vorgabe für den Körper — umstellen darf man ihn trotzdem.
  */
 import { lagenShader } from './lagenstoff.js';
+import { webShader } from './webstoff.js';
 import * as THREE from 'three';
 import { legeGesichtsformAn, type Gesichtsprofil } from './bewohnergesicht.js';
 import { saumRadius } from './kleiderfall.js';
@@ -496,6 +497,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
       const kleidung = /Peasant|Ranger/.test(mn);
       if (kleidung || mn === 'Brachland Segeltuch und Loden') mat.color.set(1, 1, 1).lerp(new THREE.Color(w.kleidfarbe ?? '#ffffff'), w.kleidfarbe ? 0.45 : 0).multiplyScalar(w.kleidfarbe ? 1.25 : 1);
       figurShader(mat, null, kleidung && mitKleiderdetail ? kleiderwerte(n) : null, mitKleiderdetail === 'oberflaeche');
+      if (mn === 'Brachland Segeltuch und Loden') webShader(mat);
     }
   });
 }

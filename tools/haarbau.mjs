@@ -48,16 +48,19 @@ export function baueHaar(kopf, grund, knoten, { saat = 7 } = {}) {
     });
   };
   const zahl = {}, SCHEITEL = 6; // Scheitel leicht aus der Mitte.
+  /** Haar liegt in Bündeln: Benachbarte Karten teilen Höhe, Welle und Phase. Lagen alle gleich hoch, wirkte der Hinterkopf wie eine Kappe. */
+  const buendel = Array.from({ length: 46 }, () => ({ hub: zufall() ** 1.4, ph: 6.28 * zufall(), wl: 1.1 + 1.1 * zufall(), hell: um(.16) }));
+  const zu = (az, el) => buendel[(Math.floor((az + 180) / 17) * 2 + (el > 42 ? 1 : 0) + 46) % 46];
   /** Bahn vom Ansatz zum Knoten über einen Führungspunkt an der Seite. */
-  const zug = (az, el, seite, lage, stuetzen, { welle = .0032, voll = 1, ende = 1 } = {}) => {
+  const zug = (az, el, seite, lage, stuetzen, { welle = .0032, voll = 1, ende = 1, b = zu(az, el), locker = 1 } = {}) => {
     const vorn = klemme(1 - Math.abs(az) / 110), oben = weich(35, 80, el);
     const d0 = richtung(az, el), hinten = weich(100, 150, Math.abs(az)), tief = hinten * (1 - weich(20, 45, el)),
       mitteAz = seite * ((78 + .32 * Math.abs(az) + 18 * oben) * (1 - hinten) + (.35 * Math.abs(az) + .65 * 176) * hinten + um(7)),
       mitteEl = (4 + 12 * vorn * weich(15, 45, el) + 34 * oben + um(6) * vorn) * (1 - hinten) + (tief ? .6 * el - 12 : 24) * hinten + um(6), d1 = richtung(mitteAz, mitteEl), dk = eins(sub(plus(kn, [um(.014), um(.016), 0]), MITTE));
-    const ph = 6.28 * zufall(), wl = 1.5 + 1.2 * zufall(), bahn = [];
+    const ph = b.ph + um(.7), wl = b.wl + um(.15), bahn = [];
     for (let i = 0; i < stuetzen; i++) {
       const s = i / (stuetzen - 1) * ende, u = 1 - s, w = 1.55 * 2 * u * s, d = eins([0, 1, 2].map(k => u * u * d0[k] + w * d1[k] + s * s * dk[k]));
-      const hub = .0012 + (lage + voll * (.0115 - .004 * vorn) * Math.sin(Math.PI * Math.min(1, .17 * oben + s * (1.05 - .17 * oben))) ** .7) * weich(-.08 * oben, .13 - .07 * oben, s) * (1 - .55 * weich(.75, 1, s));
+      const hub = .0012 + (lage + locker * .0075 * b.hub * weich(.12, .4, s) * (1 - .6 * weich(.7, 1, s)) + voll * (.0115 - .004 * vorn) * Math.sin(Math.PI * Math.min(1, .17 * oben + s * (1.05 - .17 * oben))) ** .7) * weich(-.08 * oben, .13 - .07 * oben, s) * (1 - .55 * weich(.75, 1, s));
       const p = plus(MITTE, d, haut(d) + hub), auf = Math.sin(ph + wl * 6.28 * s) * welle * weich(.05, .35, s);
       bahn.push(plus(plus(p, [0, 1, 0], auf), d, .6 * Math.cos(ph + wl * 6.28 * s) * welle * weich(.05, .35, s)));
     }
@@ -65,11 +68,11 @@ export function baueHaar(kopf, grund, knoten, { saat = 7 } = {}) {
   };
   const start = aus.idx.length; let marke = start; const zaehle = n => { zahl[n] = (aus.idx.length - marke) / 3; marke = aus.idx.length; };
   // Drei Lagen von innen nach aussen: unten dicht und breit, aussen schmaler und welliger.
-  for (const [l, [n, hoch, breit, wel]] of [[130, .001, .0095, .0015], [150, .004, .008, .0028], [140, .0075, .0062, .0036]].entries()) for (let i = 0; i < n; i++) {
+  for (const [l, [n, hoch, breit, wel, st]] of [[92, .001, .0095, .0015, 10], [138, .0035, .0082, .0034, 12], [132, .006, .0066, .0052, 15]].entries()) for (let i = 0; i < n; i++) {
     const rand = i % 5 < 3; let az, el, seite;
     if (rand) { az = -150 + 300 * ((i * .618034) % 1); seite = az < SCHEITEL ? -1 : 1; el = linie(az) + (l ? 9 * zufall() * l : 1.2 * zufall()); }
     else { seite = i % 2 ? 1 : -1; const lauf = zufall(); el = 50 + 95 * lauf; az = SCHEITEL * (1 - lauf) + seite * (1 + (3 + 30 * weich(.35, 1, lauf)) * zufall()); if (el > 90) { el = 180 - el; az = 180 - az; if (az > 180) az -= 360; } }
-    karte(zug(az, el, seite, hoch + .002 * zufall(), 12, { welle: wel }), l === 2 ? 3 + i % 2 : i % 3, s => breit * (.75 + .25 * zufall()) * (.7 + .3 * weich(0, .2, s)) * (1 - .35 * weich(.7, 1, s)), (i % 6 === 0 ? .95 : .58 + .1 * l) + um(.1), { roll: um(l ? .32 : .1) });
+    karte(zug(az, el, seite, hoch + .0025 * zufall(), st, { welle: wel, locker: l / 2 }), l === 2 ? 3 + i % 2 : i % 3, s => breit * (.75 + .25 * zufall()) * (.7 + .3 * weich(0, .2, s)) * (1 - .35 * weich(.7, 1, s)), (i % 6 === 0 ? .92 : .58 + .1 * l) + um(.08) + zu(az, el).hell * l / 2, { roll: um(l ? .32 : .1) });
   }
   // Hinterkopf: vom Wirbel gerade hinab zum Knoten, sonst liegt dort die Kappe frei.
   for (let i = 0; i < 60; i++) { const az = 180 + um(62), seite = az < 180 ? 1 : -1; karte(zug(az > 180 ? az - 360 : az, 48 + 40 * zufall(), seite, .003 + .006 * zufall(), 10, { welle: .003, voll: .8 }), i % 5, s => .0082 * (.6 + .4 * weich(0, .2, s)), (i % 6 === 0 ? .95 : .66) + um(.1), { roll: um(.2) }); }
@@ -84,24 +87,35 @@ export function baueHaar(kopf, grund, knoten, { saat = 7 } = {}) {
     karte(bahn, aussen ? 4 + i % 3 : i % 5, s => (aussen ? .0045 : .0072) * (1 - .4 * Math.abs(2 * s - 1)), .82 + um(.18), { quer: (j, t) => eins(kreuz(t, eins(sub(bahn[j], kn)))), kopfform: .15 });
   }
   zaehle('Knoten');
-  // Lose Locken: vor und über den Ohren, einige im Nacken. Schraube mit wachsendem Halbmesser, Spitze läuft aus.
-  for (let i = 0; i < 34; i++) {
-    const seite = i % 2 ? 1 : -1, art = i % 10, nacken = art > 7, az = seite * (nacken ? 122 + 38 * zufall() : i % 10 > 5 ? 112 + 12 * zufall() : 60 + 24 * zufall()), el = nacken ? -12 - 10 * zufall() : 2 + 34 * zufall();
-    const d0 = richtung(az, Math.max(el, linie(az) + 1)), w0 = plus(MITTE, d0, haut(d0) + .008 + .01 * zufall()), lang = nacken ? .03 + .04 * zufall() : .055 + .105 * zufall() ** 1.3, aussen = eins([d0[0], 0, d0[2]]), n = 24;
-    const ph = 6.28 * zufall(), gang = lang / (.042 + .024 * zufall()), weit = .003 + .005 * zufall(), ab = .006 + .02 * zufall(), vorn = um(.012), seitl = [aussen[2], 0, -aussen[0]], bahn = [];
+  // Lose Strähnen rund um den Kopf, je Seite gleichmässig von der Schläfe bis in den Nacken verteilt. Sie bestehen aus
+  // einzelnen Haaren auf breiter Karte: Dichtes Haar auf schmaler Karte sah wie Schnur aus, gebündelt vor dem Ohr doppelt.
+  const JE = 30;
+  for (let i = 0; i < 2 * JE; i++) {
+    const seite = i % 2 ? 1 : -1, t = ((i >> 1) + .15 + .7 * zufall()) / JE, nacken = t > .74, ohr = t > .4 && t <= .74, az = seite * (60 + (ohr || nacken ? 110 : 80) * t), el = nacken ? -13 + 9 * zufall() : ohr ? 12 + 16 * zufall() : 6 + 34 * zufall();
+    const d0 = richtung(az, Math.max(el, linie(az) + 1)), w0 = plus(MITTE, d0, haut(d0) + .006 + .008 * zufall()), lang = nacken ? .025 + .04 * zufall() : ohr ? .045 + .065 * zufall() : .075 + .085 * zufall(), aussen = eins([d0[0], 0, d0[2]]), n = nacken ? 11 : 18;
+    const ph = 6.28 * zufall(), gang = lang / (.045 + .03 * zufall()), weit = .0035 + .006 * zufall(), ab = .006 + .026 * zufall(), seitl = [aussen[2], 0, -aussen[0]], vorn = um(.016), bahn = [];
     for (let j = 0; j < n; j++) {
-      const s = j / (n - 1), a = weit * weich(0, .35, s) * (1 - .35 * s), w = ph + 6.28 * gang * s; let p = plus(plus(plus(w0, aussen, ab * Math.sin(Math.min(1, s * 1.5) * 1.57)), [0, -1, 0], lang * (s ** 1.15)), seitl, vorn * s);
+      const s = j / (n - 1), a = weit * weich(0, .35, s) * (1 - .3 * s), w = ph + 6.28 * gang * s; let p = plus(plus(plus(w0, aussen, ab * Math.sin(Math.min(1, s * 1.4) * 1.57)), [0, -1, 0], lang * s ** 1.15), seitl, vorn * s);
       const d = eins(sub(p, MITTE)), f = haut(d) + .005 - Math.hypot(...sub(p, MITTE)); if (f > 0 && p[1] > 1.57) p = plus(p, d, f);
-      const q = plus(aussen.map(v => v * Math.cos(w)), seitl, Math.sin(w)); bahn.push(plus(p, q, a));
+      bahn.push(plus(plus(p, aussen, .6 * a * Math.cos(w)), seitl, a * Math.sin(w)));
     }
-    // Zwei gekreuzte Karten je Locke mit fester Querrichtung. Drehten sie sich mit der Schraube, sähen sie wie geflochten aus.
-    for (const dreh of [0, 1]) karte(bahn, dreh ? 5 + i % 2 : 3 + i % 2, s => (.0034 + .0024 * (i % 3) / 2) * (1 - .4 * s), .92 + um(.12), { quer: (j, t) => { const q = eins(sub(seitl, t.map(v => v * dot(seitl, t)))); return dreh ? eins(kreuz(t, q)) : q; }, kopfform: .7 });
+    // Zwei gekreuzte Karten mit fester Querrichtung, die zweite schmaler. Drehten sie sich mit der Welle, sähen sie wie geflochten aus.
+    for (const dreh of i % 3 ? [0, 1] : [0]) karte(bahn, dreh || i % 4 ? 5 + (i >> 1) % 2 : 3, s => (dreh ? .0042 : .0062) * (.75 + .5 * (i % 5) / 4) * (.7 + .3 * weich(0, .2, s)) * (1 - .3 * s), .95 + um(.14), { quer: (j, t) => { const q = eins(sub(seitl, t.map(v => v * dot(seitl, t)))); return dreh ? eins(kreuz(t, q)) : q; }, kopfform: .7 });
   }
   zaehle('Locken');
-  // Flaum: einzelne Haare über dem Umriss und am Ansatz.
-  for (let i = 0; i < 64; i++) {
-    const seite = i % 2 ? 1 : -1, az = i % 3 ? SCHEITEL + seite * (4 + 80 * zufall()) : seite * (100 + 70 * zufall()), el = Math.max(linie(az) + 1, 20 + 60 * zufall());
-    karte(zug(az, el, seite, .006 + .006 * zufall(), 12, { welle: .003, ende: .35 + .4 * zufall() }), 5 + i % 2, () => .0028, 1 + um(.18), { roll: um(.8) });
+  // Nacken: kurze Haare laufen über die Haargrenze nach unten aus, sonst endet das Unterhaar dort wie abgeschnitten.
+  for (let i = 0; i < 56; i++) {
+    const seite = i % 2 ? 1 : -1, az = seite * (98 + 82 * ((i >> 1) + zufall()) / 28), e0 = linie(az) + 4 * zufall(), lang = .012 + .018 * zufall(), dreh = seite * um(9) - seite * 4, ph = 6.28 * zufall(), bahn = [];
+    for (let j = 0; j < 6; j++) { const u = j / 5, d0 = richtung(az + dreh * u + 1.6 * Math.sin(ph + 5 * u) * u, e0), quer = eins([d0[0], 0, d0[2]]), frei = plus(plus(MITTE, d0, haut(d0) + .0045), [0, -1, 0], lang * u); let ein = 0;
+      // Der Hals weicht unter der Haargrenze zurück: höchstens so weit nach innen, bis die Haut erreicht ist.
+      for (let k = 0; k < 14; k++) { const d = sub(plus(frei, quer, -.001 * (k + 1)), MITTE); if (Math.hypot(...d) < haut(eins(d)) + .003 + .004 * u * (i % 4) / 3) break; ein = .001 * (k + 1); } bahn.push(plus(frei, quer, -Math.min(ein, .5 * lang * u))); }
+    karte(bahn, i % 3 ? 5 + (i >> 2) % 2 : 3, s => .0062 * (1 - .35 * s), .82 + um(.14), { roll: um(.35) });
+  }
+  zaehle('Nacken');
+  // Flaum: einzelne Haare, die sich über den ganzen Umriss heben, dazu kurze am Ansatz.
+  for (let i = 0; i < 84; i++) {
+    const seite = i % 2 ? 1 : -1, t = ((i >> 1) + zufall()) / 42, az = i % 4 < 2 ? SCHEITEL * (1 - t) + seite * (3 + 172 * t) : seite * (30 + 145 * t), el = i % 4 < 2 ? 35 + 45 * zufall() : linie(az) + 1 + 8 * zufall();
+    karte(zug(az, el, seite, .004 + .008 * zufall() ** 1.5, 12, { welle: .003 + .0025 * zufall(), ende: .3 + .4 * zufall() }), 5 + (i >> 2) % 2, s => .0036 * (1 - .4 * s), 1 + um(.18), { roll: um(1) });
   }
   zaehle('Flaum');
   return { n: aus, zahl };

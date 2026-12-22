@@ -31,6 +31,13 @@ for (const o of netze) {
   const g = o.geometry.getAttribute('skinWeight');
   for (let i = 0; i < g.count; i++) assert(Math.abs(g.getX(i) + g.getY(i) + g.getZ(i) + g.getW(i) - 1) < .02, o.name + ' Gewichtssumme');
 }
+{ // D769: Das Gewebe der Jacke liegt auf der zweiten UV-Spur in echter Grösse, eine Kachel misst überall rund 12 cm.
+  const jacke = scene.getObjectByName('Female_Ranger_Body') as THREE.SkinnedMesh, mat = jacke.material as THREE.MeshStandardMaterial, uv = jacke.geometry.getAttribute('uv1'), pos = jacke.geometry.getAttribute('position'), idx = jacke.geometry.index!;
+  assert(mat.aoMap && mat.userData.webstoff, 'Gewebekachel'); assert.equal(mat.aoMap.channel, 1);
+  const P = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(jacke.bindMatrix), U = (i: number) => new THREE.Vector2(uv.getX(i), uv.getY(i)).multiply(mat.aoMap!.repeat); let raum = 0, bild = 0;
+  for (let t = 0; t < idx.count; t += 3) { const [a, b, c] = [0, 1, 2].map(k => idx.getX(t + k)), u = U(b).sub(U(a)), v = U(c).sub(U(a)); raum += P(b).sub(P(a)).cross(P(c).sub(P(a))).length(); bild += Math.abs(u.x * v.y - u.y * v.x); }
+  const kachel = Math.sqrt(raum / bild) * scene.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3()).y / 1.6; assert(kachel > .1 && kachel < .14, 'Gewebekachel misst ' + kachel);
+}
 // Jede Frisur der Auswahl ist vorhanden und schliesst die anderen aus.
 for (const haar of ['Buzzed', 'BuzzedFemale', 'SimpleParted', 'Long', 'Buns'] as const) {
   legeGestaltAn(scene, { ...STANDARD_HELD, haar }, 'oberflaeche');
