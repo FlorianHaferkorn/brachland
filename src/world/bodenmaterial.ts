@@ -30,7 +30,7 @@ import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenber
 import { MILBINGERDETAIL_AN, MILBINGERSUBSTANZ_AN, WEHRUFER_AN, WELTLOOK_AN } from './echt.js';
 import { OBERFLAECHEN_GLSL } from './oberflaechen.js';
 import { BODEN_POM_AN, BODEN_POM_GLSL, BODEN_POM_LICHT_GLSL, BODEN_POM_PARS, FELS_POM_GLSL, FELS_POM_PARS } from './bodenpom.js';
-import { BODEN_POM_SCHATTEN_AN, FELS_POM_AN } from './echt.js';
+import { BODENFEIN_AN, BODEN_POM_SCHATTEN_AN, FELS_POM_AN } from './echt.js';
 import { GEWAESSER_ECHT, GRAS_ECHT, GRAS_VIEL, HOF_AN, HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN } from './echt.js';
 
 /**
@@ -213,6 +213,48 @@ function ladeScans(wiese: 'wiese' | 'grasnarbe'): void {
         SCAN[n][art].value = t;
       });
   }
+}
+
+/**
+ * D742: Feinzeichnung für gebackene Ortsböden. Ein Texel deckt dort 3 cm; auf Kniehöhe wurde der Boden zur Wolke.
+ * Dieselben Bodenscans wie im Gelände legen Laub, Krume und Moos darüber. Ihre Karten sind Modulationen mit Mittel 0,5,
+ * deshalb bleibt der gebackene Farbton, und in der Ferne läuft die Zeichnung über die Mip-Stufen aus.
+ */
+export function zielbodenfein(m: THREE.MeshStandardMaterial) {
+  if (DETAIL_AUS || !BODENFEIN_AN) return;
+  ladeScans(GRASNARBE_AN ? 'grasnarbe' : 'wiese');
+  const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => schluessel + '-fein';
+  m.onBeforeCompile = (shader, renderer) => {
+    vorher.call(m, shader, renderer);
+    shader.uniforms.uFeinLaub = SCAN.waldboden.farbe; shader.uniforms.uFeinLaubN = SCAN.waldboden.normal;
+    shader.uniforms.uFeinKrume = SCAN.schutt.farbe; shader.uniforms.uFeinKrumeN = SCAN.schutt.normal;
+    shader.fragmentShader = 'uniform sampler2D uFeinLaub, uFeinLaubN, uFeinKrume, uFeinKrumeN;\n' + shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 feinOrt = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz;
+        float feinNah = 1. - smoothstep(9., 24., length(vViewPosition));
+        // Grüne und dunkle Stellen tragen Laub und Moos, helle trockene Krume.
+        float feinTon = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
+        float feinKrume = smoothstep(.05, .11, feinTon) * (1. - smoothstep(-.01, .02, diffuseColor.g - diffuseColor.r));
+        feinKrume = smoothstep(.2, .8, feinKrume);
+        vec2 feinA = feinOrt / 1.9, feinB = mat2(.80, .60, -.60, .80) * feinOrt / 1.35;
+        // Feste Mip-Stufe aus dem mittleren Fussabdruck: Die geteilten Scans filtern achtfach anisotrop, das kostete am
+        // flach gesehenen Boden über 3 ms je Bild. Die Zeichnung läuft in der Ferne ohnehin aus.
+        vec2 feinX = dFdx(feinOrt), feinY = dFdy(feinOrt);
+        float feinLod = .25 * log2(max(dot(feinX, feinX) * dot(feinY, feinY), 1e-20)) + log2(float(textureSize(uFeinLaub, 0).x)) + .3;
+        float feinLodA = feinLod - .93, feinLodB = feinLod - .43;
+        vec3 feinMod = vec3(1.); vec2 feinN = vec2(0.);
+        // Gelesen wird nur, was sichtbar beiträgt: nah und in der jeweils herrschenden Schicht.
+        if (feinNah > .01) {
+          vec3 modA = vec3(0.), modB = vec3(0.); vec2 nA = vec2(0.), nB = vec2(0.);
+          if (feinKrume < .95) { modA = textureLod(uFeinLaub, feinA, feinLodA).rgb; nA = textureLod(uFeinLaubN, feinA, feinLodA).xy * 2. - 1.; }
+          if (feinKrume > .05) { modB = textureLod(uFeinKrume, feinB, feinLodB).rgb; nB = transpose(mat2(.80, .60, -.60, .80)) * (textureLod(uFeinKrumeN, feinB, feinLodB).xy * 2. - 1.); }
+          feinMod = mix(modA, modB, feinKrume) * 2.; feinN = mix(nA, nB, feinKrume);
+        }
+        diffuseColor.rgb *= mix(vec3(1.), feinMod, .85 * feinNah);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(normal + mat3(viewMatrix) * vec3(feinN.x, 0., feinN.y) * .9 * feinNah);`);
+  };
 }
 
 /** D566. Weltmaß statt der winzigen UV-Inseln im gebackenen Uferatlas.

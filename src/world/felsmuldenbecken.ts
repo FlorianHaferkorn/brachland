@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FELSLAUB_AN } from './echt.js';
 import { SpiegelEmpfaenger } from './spiegelbild.js';
 
 const BREITE = 720;
@@ -76,7 +77,7 @@ uniform float uBeckenEingemessen;`)
     float beckenTiefe = texture2D(uBeckenTiefe, teichUV).r * 0.90;
     float einfall = clamp(dot(nonPerturbedNormal, normalize(vViewPosition)), 0.0, 1.0);
     dicke = beckenTiefe / max(0.65, sqrt(1.0 - (1.0 - einfall * einfall) / 1.777));
-    outgoingLight += vec3(.014,.028,.023) * (1.0 - exp(-1.3 * dicke));
+    ${FELSLAUB_AN ? '// D741: Klares Waldwasser streut kaum. Der alte Wert lag über dem Spiegelbild der Mauer und las sich als Milch.\n    outgoingLight += vec3(.0026,.0036,.0022) * (1.0 - exp(-1.3 * dicke));' : 'outgoingLight += vec3(.014,.028,.023) * (1.0 - exp(-1.3 * dicke));'}
   }
   float cosBlick =`);
     };

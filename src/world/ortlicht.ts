@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useLoader } from '@react-three/fiber';
 import type { Bauwerk } from './bauwerke.js';
+import { FELSLAUB_AN } from './echt.js';
 
 import { dekodiereOrtlicht, type Lichtfeld } from './regionslicht.js';
 
@@ -16,10 +17,27 @@ class Lichtlader extends THREE.Loader<Lichtfeld> {
 }
 
 const aktiv = typeof location === 'undefined' || new URLSearchParams(location.search).get('ortlicht') !== '0';
+/**
+ * D741: Gräser und Kräuter der Felsmulde. Three dreht die Normale beidseitiger Blätter zum Betrachter; im Streiflicht
+ * lag damit jeder zweite Halm im Dunkeln. Ein Horst zeigt der Sonne aber seine ganze Oberseite, und ein Blatt lässt
+ * etwa so viel Licht durch, wie es zurückwirft, nur gelbgrüner (Blattgrün schluckt Rot und Blau). Schatten bleiben erhalten.
+ */
+export function mitDurchlicht(fragment: string): string {
+  const direkt = 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );';
+  const pbr = THREE.ShaderChunk.lights_physical_pars_fragment;
+  if (!pbr.includes(direkt)) throw Error('Durchlicht: three.js hat die direkte Beleuchtung umbenannt');
+  return fragment
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      normal = normalize(normal + .85 * (viewMatrix * vec4(0., 1., 0., 0.)).xyz);`)
+    .replace('#include <lights_physical_pars_fragment>', pbr.replace(direkt, direkt + `
+      reflectedLight.directDiffuse += saturate(-dot(geometryNormal, directLight.direction)) * directLight.color
+        * diffuseBRDF * vec3(.80, .95, .40);`));
+}
+
 export function useOrtlicht(b: Bauwerk, hoehe: number) {
   const [feld] = useLoader(Lichtlader, aktiv && b.ortlicht
     ? [`/${b.ordner}/${b.name}-ortlicht.bin?v=${b.ortlicht}`] : []);
-  return useMemo(() => feld && ((material: THREE.MeshStandardMaterial, art: 'fest' | 'blatt' | 'krone' = 'fest') => {
+  return useMemo(() => feld && ((material: THREE.MeshStandardMaterial, art: 'fest' | 'blatt' | 'halm' | 'krone' = 'fest') => {
     const vorher = material.onBeforeCompile;
     const schluessel = material.customProgramCacheKey();
     material.customProgramCacheKey = () => schluessel + '-ortlicht-' + art;
@@ -31,6 +49,7 @@ export function useOrtlicht(b: Bauwerk, hoehe: number) {
       sh.uniforms.uLichtSonne = { value: feld.sonne };
       sh.uniforms.uLichtHimmel = { value: feld.himmel };
       sh.uniforms.uLichtReflex = { value: feld.reflex };
+      if (art === 'halm' && FELSLAUB_AN) sh.fragmentShader = mitDurchlicht(sh.fragmentShader);
       sh.fragmentShader = `
         uniform highp sampler3D uLichtHimmel, uLichtReflex;
         uniform vec3 uLichtStart, uLichtMasse, uLichtSonne;

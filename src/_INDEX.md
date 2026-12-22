@@ -314,6 +314,7 @@ owns: *.ts, *.tsx
 | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
 | `world/wehrsaum.ts` | D568 stellt Farne und Seggengruppen auf die Böschung. |
 | `world/ortlicht.ts` | D565 lädt je registriertem Ort zwei Lichtfelder für indirektes Himmels- und Sonnenlicht an Bauten und Boden. Vergleich mit `?ortlicht=0` |
+| `world/laubstreu.ts` | D742: Umriss, Rippen und Farbwechsel des Falllaubs in Zielbild-Orten; Flächen aus `tools/laubstreu.ts` |
 | `world/regionslicht.ts` | D567 liest das gemeinsame Binärformat und packt Himmelslicht und Sonnenreflexe der aktuellen Karte in eine 3D-Textur. |
 | `world/feldwegrelief.ts` | Standortfeste Höhe von Fahrspuren, Rücken und Schultern auf unbefestigten Feldwegen. |
 | `world/wiesenrelief.ts` | Standortabhängige Höhe der Wiesen zwischen Wegen, Gebäuden und Gewässern. |

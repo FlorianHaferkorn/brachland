@@ -47,6 +47,7 @@ import * as THREE from 'three';
 import { zeichneNachSpiegel } from '../world/spiegelbild.js';
 import { useFrame, useThree } from '@react-three/fiber';
 import { MSAA, ABGLEICH_AN, AO_RUHIG, TAA_AN, KUWAHARA_AN, BLATTVERLAUF_AN, AFRAME_AN } from '../world/echt.js';
+import { AO_LICHT_AN } from '../world/echt.js';
 import { AO_NORMAL_GLSL } from '../world/aonormale.js';
 import { TAA_MASKE_GLSL } from '../world/taamaske.js';
 import { VOLUMENNEBEL_FRAGMENT } from '../world/volumennebel.js';
@@ -405,6 +406,9 @@ const FRAGMENT = /* glsl */`
       ao = pow(clamp(ao, 0.0, 1.0), uAO);
       ao = mix(ao, 1.0, fein);
     }
+    ${AO_LICHT_AN ? `// D741: Verdeckung nimmt nur Streulicht weg. Das Schlussbild kennt den Sonnenanteil nicht, aber besonnte
+    // Flächen liegen klar über dem Schattenlicht; dort läuft die Verdeckung aus.
+    ao = mix(ao, 1.0, smoothstep(0.05, 0.24, dot(farbe.rgb, vec3(0.2126, 0.7152, 0.0722))));` : ''}
     vec3 rgb = farbe.rgb * ao * (1.0 - uStaerke * kante);
     if (uBloom > 0.0) rgb += texture2D(tBloom, vUv).rgb * uBloom;
     rgb += texture2D(tSchacht, vUv).r * uSchacht;

@@ -24,6 +24,12 @@ export const WELTERDWEGE_AN = weltteil('erdwege');
 export const WELTZIELBAU_AN = weltteil('lookfels');
 /** D494: Ortsprofil im Spiel, abschaltbar für die historischen Bauvergleiche. */
 export const ORTSHAUS_AN = suche.get('ortshaus') !== '0';
+/** D741: Durchlicht der Gräser und klares Becken in der Felsmulde; `?felslaub=0` zeigt den Stand davor. */
+export const FELSLAUB_AN = suche.get('felslaub') !== '0';
+/** D742: Feinzeichnung im gebackenen Ortsboden; `?bodenfein=0` zeigt den Stand davor. */
+export const BODENFEIN_AN = suche.get('bodenfein') !== '0';
+/** D741: Bildschirm-Verdeckung lässt besonnte Flächen in Ruhe; `?aolicht=0` zeigt den Stand davor. */
+export const AO_LICHT_AN = suche.get('aolicht') !== '0';
 /** D740: Grundstück und Sockel gemeinsam geformt; `hausplanum=0` zeigt den Haussitz bis D712. */
 export const HAUSPLANUM_AN = suche.get('hausplanum') !== '0';
 export const BOESCHUNG_AN = an('boeschung');

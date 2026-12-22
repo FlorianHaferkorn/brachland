@@ -2,6 +2,7 @@ import { Marionette } from './Marionette.js';
 import { baueBrutgelege } from '../world/brutgelege.js';
 import { bauePegellatte } from '../world/pegellatte.js';
 import { ORTSPARAMETER, ZIELORT } from '../spiel/zielort.js';
+import { laubumriss } from '../world/laubstreu.js';
 /**
  * BRACHLAND — Regionsszene
  *
@@ -44,7 +45,7 @@ import { neigeBlick, neuerBlick, type Blickneigung } from '../spieler/blickneigu
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
 import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STREU_NACHZIEHEN, STREU_RADIUS as KLEIN_STREU_RADIUS } from '../world/streuung.js';
-import { baueBodenMaterial, uferstein, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN } from '../world/bodenmaterial.js';
+import { baueBodenMaterial, uferstein, zielbodenfein, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
 import { BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN } from '../world/echt.js';
@@ -3098,6 +3099,7 @@ function BauwerkBoden({ bauwerk, feld }: { bauwerk: Bauwerk; feld: HoehenFeld })
   diffuseColor.a *= 1.0 - smoothstep(0.0, 1.0, clamp(randLage, 0.0, 1.0));`);
       };
       m.customProgramCacheKey = () => `brachland-zielboden-rand-${b.radius}-${rand}`;
+      zielbodenfein(m);
       ortlicht?.(m);
       o.material = m;
     });
@@ -3268,7 +3270,8 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
       const m = basis.clone();
       m.side = THREE.DoubleSide;
       if (m.transparent || m.alphaTest > 0 || m.map) { m.transparent = false; m.alphaTest = Math.max(m.alphaTest, 0.5); m.depthWrite = true; }
-      ortlicht?.(m, 'blatt');
+      if (basis.name === 'Laubstreu') laubumriss(m);
+      ortlicht?.(m, /^(Efeu|Laubstreu)/.test(basis.name) ? 'blatt' : 'halm');
       kopien.set(basis, m);
       return m;
     }
