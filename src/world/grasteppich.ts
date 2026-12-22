@@ -29,7 +29,7 @@ import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenbereich } from './wiesenbereich.js';
 import { gesperrt } from './bauwerke.js';
 import { PALETTE } from './palette.js';
-import { WELTLOOK_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -878,7 +878,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   }
   const mesh = kachelnAn ? gruppe : gruppe.children[0]!;
   mesh.name = nurWiesenbereich ? 'Grasteppich-Milbinger-Foto' : innen > 0 ? 'Grasteppich-fern' : halb === TEPPICH_HALB ? 'Grasteppich' : 'Grasteppich-nah';
-  const vorlauf = nurWiesenbereich || ORTS_BILDTAKT_AN ? new THREE.Mesh(teile[0].mesh.geometry.clone(), material) : undefined;
+  const vorlauf = nurWiesenbereich || ORTS_BILDTAKT_AN || WELTPROGRAMME_AN ? new THREE.Mesh(teile[0].mesh.geometry.clone(), material) : undefined;
   if (vorlauf) {
     // Three bindet das Shaderprogramm auch bei null Instanzen. Damit landet
     // das erste Warten auf den Treiber beim Szenenstart und keine Karte im Bild.

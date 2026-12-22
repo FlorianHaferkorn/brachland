@@ -15,6 +15,8 @@ export const WELTLOOK_AN = an('weltlook') ||
   (typeof window !== 'undefined' && window.location === globalThis.location && !zielort && suche.get('weltlook') !== '0');
 const weltteil = (name: string) => WELTLOOK_AN && suche.get(name) !== '0';
 export const WELTVERFALL_AN = weltteil('weltverfall');
+/** D724: Programme, die sonst erst im Gang übersetzt werden, beim Laden zeichnen; `?programmvorlauf=0` zeigt die Hänger. */
+export const WELTPROGRAMME_AN = weltteil('ortsvorlauf') && suche.get('programmvorlauf') !== '0';
 /** D540: Der reguläre Weltstandard zeigt den Zustand Jahrzehnte nach dem Kollaps. */
 export const KOLLAPS_AN = WELTVERFALL_AN && suche.get('kollaps') !== '0';
 export const GARTENVERFALL_AN = (WELTVERFALL_AN && suche.get('gartenverfall') !== '0') || an('gartenverfall');

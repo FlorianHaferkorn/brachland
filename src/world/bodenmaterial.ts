@@ -17,6 +17,7 @@
  *   Kachelgrenzen optisch übertönen
  */
 import { FELDWEG_FERNE_GLSL } from './feldwegrelief.js';
+import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
 import * as THREE from 'three';
 import { BAUWERKE } from './bauwerke.js';
@@ -324,7 +325,7 @@ ${FELS_POM_PARS}
 `;
 
 /** Weltmasse der Scans in Metern (Poly Haven `dimensions`), Fels zweifach gestreckt: Hänge sind gross. */
-const SCAN_GLSL = /* glsl */ `
+const scanGlsl = (alleLagen: string) => /* glsl */ `
   vec2 uvWiese = vWeltPos.xz / 2.0;
   vec2 uvWald = vWeltPos.xz / 3.0;
   vec2 uvSchutt = vWeltPos.xz / 2.0;
@@ -359,9 +360,11 @@ const SCAN_GLSL = /* glsl */ `
 ${BODEN_POM_GLSL}
 #ifdef BODENSCAN_FARBE
   float gesicherteHoehe = max(max(scanGewicht.x, scanGewicht.y), max(scanGewicht.z, scanGewicht.w));
-  vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, scanKannDecken(scanGewicht.x, gesicherteHoehe));
-  vec4 sWald = scanLesen(uWaldbodenFarbe, uvWald, scanWechsel, scanKannDecken(scanGewicht.y, gesicherteHoehe));
-  vec4 sSchutt = scanLesen(uSchuttFarbe, uvSchutt, scanWechsel, scanKannDecken(scanGewicht.z, gesicherteHoehe));
+  // Zusatzschichten (Wiesenbereich, Mauerfuß, Trittweg) lesen Lagen auch ohne Gewicht, aber nur an ihrem Ort.
+  bool alleLagen = ${alleLagen};
+  vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, alleLagen || scanKannDecken(scanGewicht.x, gesicherteHoehe));
+  vec4 sWald = scanLesen(uWaldbodenFarbe, uvWald, scanWechsel, alleLagen || scanKannDecken(scanGewicht.y, gesicherteHoehe));
+  vec4 sSchutt = scanLesen(uSchuttFarbe, uvSchutt, scanWechsel, alleLagen || scanKannDecken(scanGewicht.z, gesicherteHoehe));
 #else
   vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, true);
   vec4 sWald = scanLesen(uWaldbodenFarbe, uvWald, scanWechsel, true);
@@ -648,9 +651,25 @@ const MIT_UFER: boolean = typeof location === 'undefined'
  * Nur das Bild: Höhe, Kollision und Figuren lesen weiter das Spielgelände.
  */
 export const BODEN_LOCH = { value: new THREE.Vector4(0, 0, 0, 0) };
-const ZIELBODEN_MOEGLICH = BAUWERKE.some(bauwerk => bauwerk.boden);
+export const BODENLOCH_MOEGLICH = BAUWERKE.some(bauwerk => bauwerk.boden);
+const LOCH_ORTE = BAUWERKE.flatMap(b => b.boden ? [{ x: b.ursprung.x + b.boden.mitte.x, z: b.ursprung.z - b.boden.mitte.y, radius: b.boden.radius }] : []);
+/**
+ * D722: Berührt der Block ein mögliches Bodenloch? Nur dort trägt das Programm ein `discard`. Es nimmt der GPU die
+ * frühe Tiefenprüfung, auch verdeckte Bodenpixel rechnen dann den vollen Scan; vorher galt das für die ganze Region.
+ * `?bodenloch=alle` zeigt den alten Weg.
+ */
+export function beruehrtBodenloch(g: THREE.BufferGeometry): boolean {
+  if (!BODENLOCH_MOEGLICH) return false;
+  if (LOCH_UEBERALL) return true;
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  const { center, radius } = g.boundingSphere!;
+  return LOCH_ORTE.some(l => Math.hypot(center.x - l.x, center.z - l.z) < radius + l.radius);
+}
+/** D722: Bodenscans auch in Regionen mit Wiesenbereich oder Trittweg nur dort lesen, wo sie sichtbar sind; `?scanlagen=0` zum Vergleich. */
+const SCANLAGEN_AN = ORTSPARAMETER.get('scanlagen') !== '0';
+const LOCH_UEBERALL = ORTSPARAMETER.get('bodenloch') === 'alle';
 
-export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg, abfluss = false, moor = false, feldweghub = false, bachkies = false): THREE.MeshStandardMaterial {
+export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg, abfluss = false, moor = false, feldweghub = false, bachkies = false, loch = false): THREE.MeshStandardMaterial {
   const wiesenScan = GRASNARBE_AN ? 'grasnarbe' : 'wiese';
   const milbinger = MILBINGERDETAIL_AN && wiesenbereich;
   const substrat = MILBINGERSUBSTANZ_AN && !!milbinger;
@@ -658,6 +677,8 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
   const hofTeil = HOF_AN && HOF_BODEN_AN ? kontakt?.hofTeil : undefined;
   const hofFarben = hofTeil ? HOF_BODEN_FARBE.replace('texture2D(uHofKontakt, kontaktUv).r',
     'kontaktAtlas(uHofKontakt, kontaktUv, uHofKontaktTeil).r') : HOF_BODEN_FARBE;
+  const alleLagen = [wiesenbereich && 'wiesenbereichGewicht(vWeltPos.xz) > 0.0', kontakt && 'wiesenHauskontakt(vWeltPos.xz).r > 0.0',
+    trittweg && 'hofTrittProfil(vWeltPos.xz) > -1.0'].filter(Boolean).join(' || ') || 'false';
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true, flatShading: BODEN_KANTIG, roughness: 0.95, metalness: 0,
   });
@@ -704,16 +725,16 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
     if (BOESCHUNG_AN) shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aBoeschung; varying vec4 vBoeschung;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBoeschung = aBoeschung;');
-    if (ZIELBODEN_MOEGLICH) shader.uniforms.uBodenLoch = BODEN_LOCH;
+    if (loch) shader.uniforms.uBodenLoch = BODEN_LOCH;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + (ZIELBODEN_MOEGLICH ? 'uniform vec4 uBodenLoch;\n' : '') + 'varying vec3 vWeltPos;\n' + BODENRAUSCHEN_GLSL + '\nvarying vec3 vWeltNormal;\nvarying float vNass;\nuniform vec3 uFels;\nuniform vec3 uSchutt;\nuniform vec3 uWaldTon;\nuniform vec3 uMoos;\n' + (BOESCHUNG_AN ? 'varying vec4 vBoeschung;\n' : '') + SCAN_PARS_GLSL + (trittweg?.glsl ?? '') + (wiesenbereich ? WIESENBEREICH_GLSL : '') + (milbinger ? WIESENWUCHS_GLSL : '') + (HOF_AN ? HOF_BODEN_PARS : '') + (kontakt ? wiesenKontaktGlsl(!!hofTeil) : ''))
+      .replace('#include <common>', '#include <common>\n' + (loch ? 'uniform vec4 uBodenLoch;\n' : '') + 'varying vec3 vWeltPos;\n' + BODENRAUSCHEN_GLSL + '\nvarying vec3 vWeltNormal;\nvarying float vNass;\nuniform vec3 uFels;\nuniform vec3 uSchutt;\nuniform vec3 uWaldTon;\nuniform vec3 uMoos;\n' + (BOESCHUNG_AN ? 'varying vec4 vBoeschung;\n' : '') + SCAN_PARS_GLSL + (trittweg?.glsl ?? '') + (wiesenbereich ? WIESENBEREICH_GLSL : '') + (milbinger ? WIESENWUCHS_GLSL : '') + (HOF_AN ? HOF_BODEN_PARS : '') + (kontakt ? wiesenKontaktGlsl(!!hofTeil) : ''))
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + (moor ? MOOR_MASKE : '') + WUCHS_GLSL + VARIATION_GLSL + HANG_GLSL + (moor ? MOOR_BULT : '') + (BOESCHUNG_AN ? `
         // Vordefinierte Lagegewichte steuern die vorhandenen Farb- und Normalenscans.
         steil = max(steil, vBoeschung.x * .92);
         schutt = max(schutt, vBoeschung.y * .89);
         diffuseColor.rgb = mix(diffuseColor.rgb, uFels, vBoeschung.x * .82);
         diffuseColor.rgb = mix(diffuseColor.rgb, uSchutt * .77, vBoeschung.y * .62);
-      ` : '') + SCAN_GLSL + (moor ? MOOR_FARBE : '') + (BOESCHUNG_AN ? `
+      ` : '') + scanGlsl(alleLagen) + (moor ? MOOR_FARBE : '') + (BOESCHUNG_AN ? `
         vec3 mooston = uMoos * (.62 + .75 * sWald.a);
         diffuseColor.rgb = mix(diffuseColor.rgb, mooston, vBoeschung.z * .65);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105,.083,.052) * (.75+.52*sSchutt.a), vBoeschung.w * .6);
@@ -757,7 +778,7 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
         normal = substratNormale(normal, vViewPosition,
           substratHoehe * (1.0 - smoothstep(11.0,38.0,length(vViewPosition))), faceDirection);`);
-    if (ZIELBODEN_MOEGLICH) shader.fragmentShader = shader.fragmentShader
+    if (loch) shader.fragmentShader = shader.fragmentShader
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (uBodenLoch.z > 0.0 && distance(vWeltPos.xz, uBodenLoch.xy) < uBodenLoch.z) discard;');
     if (abfluss) shader.uniforms.uRohrZeit = abflussUhr;
     if (abfluss) shader.fragmentShader = shader.fragmentShader
@@ -807,7 +828,7 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
   if (BODENSCAN_AN || HOF_AN) {
     material.defines = { ...material.defines, BODENSCAN: '' };
     // Diese Spezialpfade lesen Scanwerte auch außerhalb der Höhenmischung.
-    if (BODENSCAN_AN && !BOESCHUNG_AN && !HOF_AN && !trittweg && !wiesenbereich)
+    if (BODENSCAN_AN && !BOESCHUNG_AN && !HOF_AN && (SCANLAGEN_AN || (!trittweg && !wiesenbereich)))
       material.defines.BODENSCAN_FARBE = '';
   }
   // D559: Parallax am Boden braucht die Scan-Höhen im Alpha; ohne Scans (DETAIL_AUS) bleibt der Boden flach.
@@ -815,6 +836,10 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
   if (FELS_POM_AN && !DETAIL_AUS) material.defines = { ...material.defines, FELSPOM: '' };
   material.customProgramCacheKey = () => 'brachland-boden-v8' + (feldweghub ? '-radrelief' : '') + (BOESCHUNG_AN ? '-boeschung' : '') + (abfluss ? '-rohr' : '') + (trittweg ? '-trittweg' + trittweg.anzahl : '') + (GRAS_ECHT ? '-gras' : '') + (GRAS_VIEL ? '-viel' : '') + (GEWAESSER_ECHT ? '-gewaesser' : '') + (BODEN_KANTIG ? '-kantig' : '') + (MIT_UFER ? '' : '-trocken') + (HOF_AN ? '-scanhof' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? (HOF_GRAS_AN ? '-ortsalterung-pfad' : '-ortsalterung') : '') + (wiesenbereich ? '-wiesenbereich' : '');
 
+  if (loch) {
+    const basis = material.customProgramCacheKey;
+    material.customProgramCacheKey = () => basis() + '-loch';
+  }
   if (moor) material.defines = { ...material.defines, MOORBODEN: '' };
   if (GELAENDEBILD_AN || BODENSCAN_AN || moor) {
     const basis = material.customProgramCacheKey;

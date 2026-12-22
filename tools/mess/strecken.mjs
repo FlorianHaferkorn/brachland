@@ -7,9 +7,14 @@
  * --profil misst statt der Bildzeiten: GPU- und CPU-Zeit je Durchgang im Stand (nach jedem Durchgang wird auf die GPU
  *   gewartet) und das JavaScript-Profil im Gang. Für lesbare Namen mit `vite build --sourcemap` bauen und --bau <ordner> angeben.
  * --profil --gruppen 14 schaltet statt des Gangs die 14 dreiecksreichsten Gruppen einzeln ab und trennt Geometrie von Fläche.
+ *   Mit --geometrie laufen dabei alle Gruppen in einem Ausschnitt von einem Pixel: Es zählen nur Eckpunkte, Aufrufe und Schatten.
+ *   Der Zusatz &messaniso=N in einer Variante stellt die anisotrope Filterung aller Bodenscans zur Laufzeit um.
  * --profil --stand lässt den Gang weg: Durchgänge im Stand je Variante, zum Vergleich einzelner Schalter.
  * --durchsicht sucht statt der Bildzeiten Löcher im Gelände (G-155): Boden, Zwischenland und Fernland allein, alle 5 Bilder in
  *   vier Blickrichtungen. Über einem Höhenfeld liegt in jeder Bildspalte Himmel nur oben; Himmel unter Gelände ist ein Loch.
+ * --flimmer schwenkt die Kamera am Start auf der Stelle (0; 0,1; 0,4 Grad je Bild), rechnet jedes Bild auf das vorige zurück und meldet
+ *   die mittlere Abweichung der Helligkeit (0–255). Übrig bleiben Flimmern und Wind; nur Varianten desselben Orts vergleichen.
+ *   Mit --bilder liegt je Variante ein Ausschnitt aus dem laufenden Schwenk in voller Auflösung daneben.
  * Immer über m1-sperre.sh starten; --strecke teilt lange Reihen auf, damit die Sperre kurz bleibt. */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
@@ -33,7 +38,7 @@ export const STRECKEN = {
 const { values: w } = parseArgs({ options: {
   port: { type: 'string', default: '4181' }, strecke: { type: 'string', multiple: true }, variante: { type: 'string', multiple: true },
   dichte: { type: 'string', default: '2' }, laeufe: { type: 'string', default: '1' }, vorlauf: { type: 'string', default: '20' }, dauer: { type: 'string', default: '20' },
-  gedeckelt: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
+  gedeckelt: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, flimmer: { type: 'boolean' }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
 } });
 const namen = w.strecke ?? Object.keys(STRECKEN);
 for (const n of namen) if (!STRECKEN[n]) throw Error('Unbekannte Strecke ' + n);
@@ -63,7 +68,7 @@ const kerne = () => cpus().reduce((n, { times: t }) => [n[0] + t.idle, n[1] + t.
 const belegt = (a, b) => 1 - (b[0] - a[0]) / Math.max(1, b[1] - a[1]);
 
 /** Im Browser: 40 Bilder im Stand. Nach jedem Durchgang liest ein Pixel das Ziel zurück, die GPU ist damit fertig. */
-async function durchgaenge(gruppen) {
+async function durchgaenge([gruppen, geometrie]) {
   let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
   const s = wurzel.getState(), r = s.gl, gl = r.getContext(), info = r.info.render, pixel = new Uint8Array(4), halb = new Float32Array(4);
   let aktiv = false, bilder = 0, zeiten = {}, ohnePixel = false;
@@ -112,22 +117,27 @@ async function durchgaenge(gruppen) {
       const k = nenneNetz(o), e = mengen.get(k) ?? { netze: [], n: 0 }; e.netze.push(o); e.n += n; mengen.set(k, e); });
     const zeile = (name, netze, e) => zeilen.push([name, netze, ...['Hauptbild', 'Schatten'].flatMap(k => { const z = e.zeiten[k] ?? { cpu: 0, gpu: 0, aufrufe: 0, dreiecke: 0 }; return [z.cpu + z.gpu, z.aufrufe, z.dreiecke / 1e3]; })]);
     zeile('alles', 0, gesamt);
-    ohnePixel = true; zeile('nur Geometrie (Schere 1 Pixel)', 0, await messe(16)); ohnePixel = false;
+    ohnePixel = true; zeile('nur Geometrie (Schere 1 Pixel)', 0, await messe(16)); ohnePixel = !!geometrie;
     const spaet = []; window.__szene.traverse(o => { if (o.isMesh && o.renderOrder <= -400) spaet.push([o, o.renderOrder]); });
     for (const [o, n] of spaet) o.renderOrder = 2000 + n; zeile('Himmel und Fernland zuletzt', spaet.length, await messe(16)); for (const [o, n] of spaet) o.renderOrder = n;
-    const liste = [...mengen].sort((a, b) => b[0].includes('/?') - a[0].includes('/?') || b[1].n - a[1].n);
+    const liste = [...mengen].sort((a, b) => !geometrie && b[0].includes('/?') - a[0].includes('/?') || b[1].n - a[1].n);
     for (const [k, e] of liste.slice(0, gruppen)) {
       const masken = e.netze.map(o => o.layers.mask); for (const o of e.netze) o.layers.mask = 0;
       zeile('ohne ' + k, e.netze.length, await messe(16)); e.netze.forEach((o, i) => { o.layers.mask = masken[i]; });
     }
-    zeile('alles, zweite Ablesung', 0, await messe(16));
+    if (geometrie) {
+      const schattenAn = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; zeile('ohne Schattenpass', 0, await messe(16)); r.shadowMap.autoUpdate = schattenAn;
+      const alle = [...mengen.values()].flatMap(e => e.netze).map(o => [o, o.layers.mask]); for (const [o] of alle) o.layers.mask = 0;
+      zeile('ohne alle Netze', alle.length, await messe(16)); for (const [o, m] of alle) o.layers.mask = m;
+    }
+    zeile('alles, zweite Ablesung', 0, await messe(16)); ohnePixel = false;
   }
   ab1(); ab2(); r.render = zeichne; r.shadowMap.render = schatten;
   return { ...gesamt, zeilen };
 }
 
 async function profil(seite, name, punkte, blick) {
-  const d = await seite.evaluate(durchgaenge, Number(w.gruppen));
+  const d = await seite.evaluate(durchgaenge, [Number(w.gruppen), w.geometrie]);
   console.log(`${name}: Bildschleife im Stand mit Warten ${d.bildMs.toFixed(1)} ms\nDurchgang | CPU ms | GPU-Rest ms | Aufrufe | Tsd. Dreiecke`);
   for (const [n, z] of Object.entries(d.zeiten)) console.log([n, z.cpu.toFixed(2), z.gpu.toFixed(2), z.aufrufe.toFixed(0), (z.dreiecke / 1e3).toFixed(0)].join(' | '));
   if (w.stand) return;
@@ -157,6 +167,35 @@ async function profil(seite, name, punkte, blick) {
   });
   const bilder = route.bilder.length, zeige = (titel, m, n) => { console.log(titel); for (const [k, ms] of [...m].sort((a, b) => b[1] - a[1]).slice(0, n)) console.log(`  ${(ms / bilder).toFixed(2)}  ${k}`); };
   zeige(`Eigenzeit je Bild (ms), ${bilder} Bilder`, eigen, 28); zeige('Gesamtzeit je Bild (ms)', gesamt, 45);
+}
+
+/** Im Browser: gleichmäßiger Schwenk ohne Ortswechsel. Reine Drehung lässt sich ohne Tiefe exakt zurückrechnen. */
+async function flimmern(grad) {
+  let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
+  const s = wurzel.getState(), gl = s.gl.getContext(), pass = s.internal.subscribers.find(e => e.priority === 1), k = s.camera;
+  const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, B = 1280, T = 800, x0 = (W - B) >> 1, y0 = (H - T) >> 1, ANZAHL = 40, AB = 16;
+  const ort = k.position.clone(), basis = k.quaternion.clone(), achse = k.position.clone().set(0, 1, 0), bilder = [], lagen = [];
+  let nr = 0, fertig; const ende = new Promise(f => { fertig = f; });
+  const ab1 = s.internal.subscribe({ current: () => { k.position.copy(ort); k.quaternion.copy(basis).premultiply(basis.clone().setFromAxisAngle(achse, nr * grad * Math.PI / 180)); k.updateMatrixWorld(true); } }, .95, pass.store);
+  const ab2 = s.internal.subscribe({ current: () => {
+    if (nr >= AB && nr < ANZAHL) { const d = new Uint8Array(B * T * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); s.gl.state.reset(); gl.readPixels(x0, y0, B, T, gl.RGBA, gl.UNSIGNED_BYTE, d); bilder.push(d); lagen.push(k.quaternion.clone()); }
+    if (++nr === ANZAHL) fertig();
+  } }, 5000, pass.store);
+  await ende; ab1(); ab2();
+  const th = Math.tan(k.fov * Math.PI / 360), tw = th * k.aspect, hell = bilder.map(d => { const l = new Float32Array(B * T); for (let i = 0; i < l.length; i++) l[i] = .2126 * d[i * 4] + .7152 * d[i * 4 + 1] + .0722 * d[i * 4 + 2]; return l; });
+  let summe = 0, zahl = 0, stark = 0; const v = ort.clone();
+  for (let n = 1; n < hell.length; n++) { const zurueck = lagen[n - 1].clone().invert().multiply(lagen[n]);
+    for (let y = 2; y < T - 2; y += 2) for (let x = 2; x < B - 2; x += 2) {
+      v.set(((x0 + x + .5) / W * 2 - 1) * tw, ((y0 + y + .5) / H * 2 - 1) * th, -1).applyQuaternion(zurueck);
+      const u = (v.x / -v.z / tw + 1) / 2 * W - x0 - .5, w = (v.y / -v.z / th + 1) / 2 * H - y0 - .5, i = Math.floor(u), j = Math.floor(w);
+      if (i < 0 || j < 0 || i >= B - 1 || j >= T - 1) continue;
+      const a = u - i, b = w - j, l = hell[n - 1], q = j * B + i, alt = (l[q] * (1 - a) + l[q + 1] * a) * (1 - b) + (l[q + B] * (1 - a) + l[q + B + 1] * a) * b;
+      const d = Math.abs(hell[n][y * B + x] - alt); summe += d; zahl++; if (d > 24) stark++;
+    } }
+  const c = document.createElement('canvas'); c.width = B; c.height = T; const x = c.getContext('2d'), bild = x.createImageData(B, T), d = bilder.at(-1);
+  for (let y = 0; y < T; y++) bild.data.set(d.subarray((T - 1 - y) * B * 4, (T - y) * B * 4), y * B * 4);
+  for (let i = 3; i < bild.data.length; i += 4) bild.data[i] = 255;
+  x.putImageData(bild, 0, 0); return { mittel: summe / zahl, stark: stark / zahl, url: c.toDataURL() };
 }
 
 /** Im Browser: hängt die Lochsuche ans Ende der Bildschleife. */
@@ -201,7 +240,7 @@ function lochsuche() {
   } }, 5000, pass.store);
 }
 
-async function lauf(name, zusatz, bild) {
+async function lauf(name, zusatz, bild, variante = '') {
   const { region, punkte } = STRECKEN[name];
   const [a, b] = punkte, blick = Math.atan2(a[0] - b[0], a[1] - b[1]);
   const kontext = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: dichte,
@@ -214,7 +253,19 @@ async function lauf(name, zusatz, bild) {
     await seite.goto(adresse, { waitUntil: 'domcontentloaded' });
     await seite.waitForFunction(() => window.__szene && document.body.textContent.includes('Ladezeit'), null, { timeout: 150000 });
     await seite.evaluate(ruhig, vorlauf);
+    const aniso = /[&?]messaniso=(\d+)/.exec(zusatz)?.[1];
+    if (aniso) await seite.evaluate(n => { let wurzel; const karten = new Set(); window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
+      const { gl } = wurzel.getState(); window.__szene.traverse(o => { for (const m of [].concat(o.material ?? [])) for (const [k, u] of Object.entries(gl.properties.get(m).uniforms ?? {}))
+        if (/^u(Wiese|Waldboden|Schutt|Fels)(Farbe|Normal)$/.test(k) && u.value?.isTexture) karten.add(u.value); });
+      for (const t of karten) { t.anisotropy = n; t.needsUpdate = true; } return new Promise(f => setTimeout(() => f(karten.size), 1500)); }, Number(aniso)).then(n => console.log(`  Filterung ${aniso} auf ${n} Karten`));
     if (bild) { await seite.screenshot({ path: bild }); return null; }
+    if (w.flimmer) {
+      for (const grad of [0, .1, .4]) { const f = await seite.evaluate(flimmern, grad);
+        console.log(`${name} | ${variante} | ${grad}° je Bild | Abweichung ${f.mittel.toFixed(2)} | über 24: ${(f.stark * 100).toFixed(2)} %`);
+        if (w.bilder) writeFileSync(`${w.bilder}/${name}-schwenk${String(grad).replace('.', '')}-${variante}.png`, Buffer.from(f.url.split(',')[1], 'base64')); }
+      if (fehler.length) throw Error([...new Set(fehler)].slice(0, 3).join('\n'));
+      return null;
+    }
     if (w.durchsicht) {
       await seite.evaluate(lochsuche); await bereiteSpielweg(seite, { punkte, blick, fahrbahnAb: 1 }, Number(w.dauer) * 1000); await laufeSpielweg(seite, 65000);
       const { geprueft, faelle, bild: b } = await seite.evaluate(() => window.__loch);
@@ -263,7 +314,7 @@ try {
   for (const name of namen) {
     for (let i = 0; i < Number(w.laeufe); i++) for (const [v, zusatz] of i % 2 ? [...varianten].reverse() : varianten) {
       try {
-        const m = await lauf(name, zusatz);
+        const m = await lauf(name, zusatz, undefined, v);
         if (!m) continue;
         const e = { variante: v, lauf: i + 1, ...m };
         ergebnis.push(e);
@@ -272,7 +323,7 @@ try {
         if (e.programme.length) console.log(`  unterwegs übersetzt: ${e.programme.length} Programme in Bildern von ${[...new Set(e.programme.map(q => q[0]))].join(', ')} ms CPU`);
       } catch (f) { process.exitCode = 1; console.log(`${name} | ${v} | ${i + 1} | FEHLER ${f.message.slice(0, 400)}`); }
     }
-    if (w.bilder && !w.durchsicht) for (const [v, zusatz] of varianten) await lauf(name, zusatz, `${w.bilder}/${name}-${v}.png`);
+    if (w.bilder && !w.durchsicht && !w.flimmer) for (const [v, zusatz] of varianten) await lauf(name, zusatz, `${w.bilder}/${name}-${v}.png`);
   }
 } finally {
   await browser.close();

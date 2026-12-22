@@ -3702,3 +3702,27 @@ Bei einfacher Dichte (1440 × 900 Bildpunkte, ein Lauf) lagen Wehr und Talweg be
 bleiben 22 und 16 ms.
 
 **Hänger:** Auf jedem Gang außer dem Talweg übersetzte der Browser drei bis sechs Shader zum ersten Mal. Jedes dieser Bilder dauerte 0,2–0,5 s.
+
+## D721–D724 — Erste Eingriffe am Renderer
+
+Stand 22.12.2026. Die D-Nummern stehen zusammen, weil sie in einem Bau liegen; D723 (Nadelstiche im Gelände) ist noch offen.
+
+**D722, Boden ohne `discard`.** `discard` schaltet auf der Apple-GPU die frühe Verdeckungsprüfung ab. Seitdem trägt es nur noch der Bodenblock am
+gebackenen Zielboden. Hauptbild im Stand, Dichte 2, ein Lauf bei Fremdlast, daher nur als Größenordnung:
+
+| Hauptbild (ms) | Hof | Wehr |
+|---|---:|---:|
+| neu | 39,9 | 36,1 |
+| überall mit `discard` (`bodenloch=alle`) | 42,1 | 35,2 |
+| neu, ohne Bodenrelief (`bodenpom=0`) | 37,3 | 34,3 |
+| neu, ohne Felsrelief (`felspom=0`) | 39,3 | 35,4 |
+
+Der Umbau bringt im Stand keinen belastbaren Gewinn, und das Relief erklärt höchstens 2–3 der 18–20 ms des Bodens.
+Regionen mit Wiesenbereich oder Trittweg lasen bisher in jedem Pixel alle Farbscans, auch unsichtbare. Jetzt nur noch dort, wo eine Zusatzschicht sie
+ohne Gewicht braucht. Noch nicht gemessen.
+
+**D721, zeitliche Hochskalierung.** Wehr mit `skala=0.6`, ein Lauf: 29 → 45 B/s, p95 52 → 25 ms. Gras und Rinde wirkten im Standbild weicher; Nachschärfung und
+Mip-Versatz für `textureGrad` kamen danach dazu und sind noch nicht gesehen. Prüfung in Bewegung: `strecken.mjs --flimmer`.
+
+**D724, Programmvorlauf.** Beim Laden gehen Bäume der Mittelstufe, Farn, Totholz und ein Dreieck mit dem Material der Kreaturen einmal durchs Bild. Danach
+folgt jedes Netz, das schon in der Szene steht, aber außerhalb des Blickfelds liegt. Wirkung und Ladezeit noch nicht gemessen.

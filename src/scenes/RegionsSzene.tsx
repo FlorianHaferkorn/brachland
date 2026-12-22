@@ -44,10 +44,10 @@ import { neigeBlick, neuerBlick, type Blickneigung } from '../spieler/blickneigu
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
 import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STREU_NACHZIEHEN, STREU_RADIUS as KLEIN_STREU_RADIUS } from '../world/streuung.js';
-import { baueBodenMaterial, uferstein, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN } from '../world/bodenmaterial.js';
+import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
-import { BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN } from '../world/echt.js';
+import { BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
 import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
@@ -61,6 +61,7 @@ import { baueAbsetzbecken, beckenBodenBereit, beckenNahkacheln, leseBeckenmessun
 import { baueBaum, begrenzeBaumgruppe, verdichteBaumkrone, weltKronenform } from '../world/baum.js';
 import { baueHimmel, setzeHimmel, HIMMEL_PHYSIK_AN } from '../world/himmel.js';
 import { koppleStimmung, mischeAtmosphaere, ATMOSPHAERE_VORGABE } from '../world/atmosphaere.js';
+import { haengeMipVersatzEin } from '../world/hochskalierung.js';
 import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
@@ -296,6 +297,7 @@ haengeAgxLookEin(typeof location !== 'undefined'
   && ['hofziel','hofdachbruch'].includes(ORTSPARAMETER.get('stimmung') ?? ''), HOF_ZIELTREUE_AN);
 // D204: Nebel mit Auslauf und Höhendunst — wie der Look vor dem ersten Material einhängen.
 haengeNebelEin();
+haengeMipVersatzEin();
 const PCF_SPAR_AN = (ORTS_BILDTAKT_AN || ECHT) && ORTSPARAMETER.get('schattentakt') !== '0';
 if (PCF_SPAR_AN) kuerzeSonnenlicht();
 
@@ -623,8 +625,12 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
     angezeigt.current = stufen;
   }, [stufen]);
 
-  const material = useMemo(() => mitRegionslicht(baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor, !!feld.feldwegrelief, !!feld.bachbett)), [wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett]);
-  useEffect(() => () => material.dispose(), [material]);
+  const kamera = useThree(z => z.camera);
+  const [lochOffen, setzeLochOffen] = useState(true);
+  // D722: Blöcke am gebackenen Zielboden brauchen das ausgeschnittene Programm, alle übrigen das schnelle.
+  const [material, lochmaterial] = useMemo(() => [false, true].map(loch => mitRegionslicht(baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor,
+    !!feld.feldwegrelief, !!feld.bachbett, loch))), [wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett]);
+  useEffect(() => () => { material.dispose(); lochmaterial.dispose(); }, [material, lochmaterial]);
 
   const baue: BereiteKacheln = function* (auswahl, gestaffelt, anker, vorladen) {
     // Höchstens so viele Kacheln je Bild neu bauen. Alle 226 auf einmal kosten
@@ -743,10 +749,15 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
 
   return <>
     <FesteNetze trocken>{stufen.map((g, i) => (
-      <mesh ref={ORTS_BILDTAKT_AN || BODEN_TEILKACHELN_AN ? nutzeKachelbereiche : undefined} key={i} geometry={g} material={material} receiveShadow castShadow />
+      <mesh ref={ORTS_BILDTAKT_AN || BODEN_TEILKACHELN_AN ? nutzeKachelbereiche : undefined} key={i} geometry={g} material={beruehrtBodenloch(g) ? lochmaterial : material} receiveShadow castShadow />
     ))}{becken && beckenTeileJeAusgabe?.get(stufen)?.map(k =>
-      <Beckenboden key={`${k.ix}:${k.iz}`} kachel={k} feld={becken.feld} material={material} />
+      <Beckenboden key={`${k.ix}:${k.iz}`} kachel={k} feld={becken.feld} material={lochmaterial} />
     )}</FesteNetze>
+    {/* D724: Das ausgeschnittene Programm beim Laden übersetzen, nicht erst auf dem Weg zur Felsmulde. */}
+    {WELTPROGRAMME_AN && BODENLOCH_MOEGLICH && lochOffen && stufen[0] && <mesh name="Bodenloch-Materialvorlauf" geometry={stufen[0]} material={lochmaterial}
+      frustumCulled={false} receiveShadow onAfterRender={(_gl, szene, blick) => {
+        if (blick === kamera && !szene.overrideMaterial) queueMicrotask(() => setzeLochOffen(false));
+      }} />}
     {becken && beckenMaterial && beckenFreigaben?.has(stufen) &&
       <Beckenwasser stufe={becken} material={beckenMaterial} />}
   </>;
@@ -965,6 +976,8 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
         <Suspense fallback={null}><WehrWurzelVorlauf /></Suspense>}
       {(ORTSVORLAUF_AN || WELTMATERIAL_VORLAUF_AN) && <HolztexturVorlauf props={props} ziel={ziel} />}
       {HOF_FICHTENVORLAUF_AN && <Suspense fallback={null}><HofFichtenVorlauf material={baumWindNadel.material} /></Suspense>}
+      {WELTPROGRAMME_AN && <WeltProgrammVorlauf wind={wind.material} farnWind={farnWind.material} baumWind={baumWind.material}
+        baumTiefe={baumWind.tiefe} baumWindNadel={baumWindNadel.material} baumTiefeNadel={baumWindNadel.tiefe} />}
       <LodTerrain zwischen={zwischen} abfluss={abfluss} moor={moor} feld={feld} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf}
                   wiesenbereich={wiesenbereich} beckenLod0={beckenLod0} becken={becken} beckenMaterial={wasserMaterial} beckenLive={beckenLive} />
       {STREU_AN && kronen && <StreuSchicht hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} standort={streuStandort} />}
@@ -2097,6 +2110,83 @@ function HofFichtenVorlauf({ material }: { material: THREE.MeshStandardMaterial 
       fertig.current = true;
       meldeFertig('hoffichte');
     }} />;
+}
+
+/**
+ * D724. Jedes Programm, das beim Gehen zum ersten Mal ins Bild kam, hielt das Spiel 0,2 bis 0,5 s an. Beim Laden laufen
+ * deshalb zwei Runden, solange die Szene aufgebaut wird:
+ * 1. Bäume der Mittelstufe, Farn, Totholz und Kreaturen gibt es am Start oft noch nicht. Je Art geht eine
+ *    millimetergroße Instanz durch denselben Zeichenweg, mitten im Bild und mit Schattenwurf.
+ * 2. Was schon in der Szene steht, aber neben oder hinter der Kamera, wird einmal ohne Sichtprüfung gezeichnet.
+ *    Ausgeblendete Instanznetze laufen dabei mit null Instanzen.
+ */
+const VORLAUF_ARTEN = [['laubbaum', 1], ['nadelbaum', 0], ['farn', 0], ['totholz', 0]] as const;
+const VORLAUF_JE_BILD = 12, VORLAUF_RUHE_MS = 500, VORLAUF_FRIST_MS = 15000;
+function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNadel, baumTiefeNadel }: {
+  wind: THREE.MeshStandardMaterial; farnWind: THREE.MeshStandardMaterial; baumWind: THREE.MeshStandardMaterial;
+  baumTiefe?: THREE.MeshDepthMaterial; baumWindNadel: THREE.MeshStandardMaterial; baumTiefeNadel?: THREE.MeshDepthMaterial;
+}) {
+  const kamera = useThree(s => s.camera), szene = useThree(s => s.scene);
+  const [chunks, setChunks] = useState<PropChunk[] | null>(null);
+  const gruppe = useRef<THREE.Group>(null);
+  const stand = useRef({ frist: 0, neu: 0, bilder: 0, fertig: false, gesehen: new Set<string>(), zurueck: [] as (() => void)[] });
+  // Dasselbe Programm wie die Kreaturen: Windmaterial, Eckpunktfarben, keine Instanzen.
+  const dreieck = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, .001, 0, 0, 0, .001, 0], 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(9).fill(1), 3));
+    return g;
+  }, []);
+  useEffect(() => () => dreieck.dispose(), [dreieck]);
+  // Nach allen Sichtbarkeitsregeln des Bildes und vor `Kontur` (Priorität 1); dahinter gilt wieder der alte Stand.
+  useFrame(() => {
+    const s = stand.current, jetzt = performance.now();
+    if (s.fertig || !gelaendeGeladen()) return;
+    if (!chunks) {
+      const ort = kamera.getWorldDirection(new THREE.Vector3()).multiplyScalar(12).add(kamera.position);
+      s.frist = jetzt + VORLAUF_FRIST_MS; s.neu = jetzt;
+      setChunks(VORLAUF_ARTEN.map(([art, variante]) => ({ art, variante, mitte: [ort.x, ort.z], radius: 1, sichtweite: 100,
+        instanzen: [{ art, variante, position: ort.toArray(), drehung: 0, skalierung: .001 }] })));
+      return;
+    }
+    let anzahl = 0;
+    const pruefe = (o: THREE.Object3D) => {
+      if (anzahl >= VORLAUF_JE_BILD) return;
+      const instanzen = o instanceof THREE.InstancedMesh;
+      if (o instanceof THREE.Mesh && (o.visible || instanzen) && o.layers.test(kamera.layers)) {
+        const a = (o.geometry as THREE.BufferGeometry).attributes;
+        const art = [instanzen && !!o.instanceColor, instanzen, o.receiveShadow, o.castShadow, a.color?.itemSize, !!a.uv, !!a.uv1, !!a.tangent].join();
+        const offen = ([] as THREE.Material[]).concat(o.material).filter(m => m && !s.gesehen.has(m.uuid + art));
+        if (offen.length) {
+          for (const m of offen) s.gesehen.add(m.uuid + art);
+          const { visible, frustumCulled } = o, zahl = instanzen ? o.count : 0;
+          if (!visible || frustumCulled) {
+            anzahl++;
+            o.frustumCulled = false; o.visible = true;
+            if (instanzen && !visible) o.count = 0;
+            s.zurueck.push(() => { o.frustumCulled = frustumCulled; o.visible = visible; if (instanzen) o.count = zahl; });
+          }
+        }
+      }
+      if (o.visible) for (const kind of o.children) pruefe(kind);
+    };
+    pruefe(szene);
+    if (anzahl) s.neu = jetzt;
+    // Die Suspense-Grenze liefert die Netze erst, wenn alle Dateien da sind; vier Bilder decken Haupt- und Schattenpass.
+    if (gruppe.current && gruppe.current.children.length > VORLAUF_ARTEN.length) s.bilder++;
+    if ((s.bilder < 4 || jetzt - s.neu < VORLAUF_RUHE_MS) && jetzt < s.frist) return;
+    s.fertig = true;
+    setChunks([]);
+    meldeFertig('weltprogramme');
+  }, .9);
+  useFrame(() => { for (const f of stand.current.zurueck.splice(0)) f(); }, 1.1);
+  if (!chunks?.length) return null;
+  return <Suspense fallback={null}><group ref={gruppe} name="Welt-Programmvorlauf">
+    {chunks.map(c => <PropChunkMesh key={c.art} chunk={c} stufe="mittel" wind={wind} farnWind={farnWind}
+      baumWind={c.art === 'nadelbaum' ? baumWindNadel : baumWind} baumTiefe={c.art === 'nadelbaum' ? baumTiefeNadel : baumTiefe} />)}
+    <mesh geometry={dreieck} material={wind} position={chunks[0].instanzen[0].position} castShadow receiveShadow />
+  </group></Suspense>;
 }
 
 /** Das Fernbündel mischt Varianten. Die Meterhöhe folgt der jeweiligen Instanz. */
@@ -4375,7 +4465,7 @@ function Streuschicht({ feld, ziel, dichte, beckenWechsel }: {
   });
 
   return (<>
-    {zweig && <instancedMesh ref={waldholz} args={[zweig, kleinMaterial, KLEIN_MAX]} count={0} receiveShadow castShadow={false} />}
+    {zweig && <instancedMesh ref={waldholz} args={[zweig, kleinMaterial, KLEIN_MAX]} count={0} frustumCulled={!WELTPROGRAMME_AN} receiveShadow castShadow={false} />}
     <instancedMesh
       ref={kleinMesh} args={[kleinGeo, kleinMaterial, KLEIN_MAX]}
       frustumCulled={false} receiveShadow={false} castShadow={false}
@@ -7011,7 +7101,7 @@ export function RegionsSzene({
       <EzBaumProbe ziel={ref} lokal={HOF_GRUEN_AN} milbinger={MILBINGERLICHT_AN && !!wiesenbereich} />
       {LOOK_FELS_AN && !istAus('kronen') && !(SCAN_BAEUME_AN && BAUWERKE.some(b => b.name === 'felsmulde' && (b.dateien.includes('baeume') || (SCAN_BUESCHEL_AN && b.dateien.includes('bueschel'))))) && <Suspense fallback={null}><Rahmenkronen hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} /></Suspense>}
       {/* D210: Bloom und Lichtschaechte (ADR-0012, Hebel 6); `?bloom=0`, `?schacht=0` zum Vergleich. */}
-      <Kontur nebel={felsNebel} an={konturAn(!HOFBAU_AN)} felsAtmosphaere={LOOK_FELS_AN && STIMMUNG_MESSLAUF === STIMMUNG.zielbildfels} ao={aoStaerke(1.4)} aoRadius={aoReichweite(8)}
+      <Kontur figur={ref} gier={gier} nebel={felsNebel} an={konturAn(!HOFBAU_AN)} felsAtmosphaere={LOOK_FELS_AN && STIMMUNG_MESSLAUF === STIMMUNG.zielbildfels} ao={aoStaerke(1.4)} aoRadius={aoReichweite(8)}
               bloom={0.12} schacht={0.45} sonne={s.sonnenstand} sonnenFarbe={s.sonne} />
       <Messung melde={onMessung} feld={feld} />
       </WasserUmgebung>
