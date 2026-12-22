@@ -1,0 +1,15 @@
+{
+  "id": "zaunkapelle",
+  "region": "aschefeld",
+  "art": "zuflucht",
+  "name": "Kapelle am Werkszaun",
+  "ort": [
+    47.792225,
+    12.120096
+  ],
+  "text": "Die Kapelle ist älter als der Zaun, deshalb macht der Zaun hier einen Bogen. Die Bodenplatten sind warm. Jemand hat Schuhe zum Trocknen hingestellt und nicht mehr abgeholt.",
+  "aufwachen": [
+    0,
+    0
+  ]
+}

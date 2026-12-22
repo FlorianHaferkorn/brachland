@@ -46,7 +46,7 @@ function erfuellt(a: Auftrag): Taten {
   }
 }
 
-// Vollständiger Datenabgleich: Jede tatsächliche Auftragsart und jeder Geber in beiden Regionen.
+// Vollständiger Datenabgleich: Jede tatsächliche Auftragsart und jeder Geber in allen Regionen.
 const arten = new Set<string>();
 const gebiete = new Set<string>();
 for (const a of alle) {
@@ -67,7 +67,7 @@ for (const a of alle) {
   assert.equal(auftragsmarke(alle, {}, taten, a.region, zielorte), undefined, a.id);
 }
 assert.deepEqual([...arten].sort(), ['besiege', 'finde', 'heile', 'regent', 'reinige']);
-assert.deepEqual([...gebiete].sort(), ['fahlmoos', 'oental']);
+assert.deepEqual([...gebiete].sort(), ['aschefeld', 'fahlmoos', 'oental']);
 
 // Lesefund zeigt zunächst auf das Glas und nach dem Lesen auf Hinterauer.
 {

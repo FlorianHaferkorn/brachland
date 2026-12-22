@@ -6,19 +6,25 @@
  */
 import { einstellungen } from '../spiel/einstellungen.js';
 import { audiogeraet } from './audiogeraet.js';
-import { klangbeschreibung, klanglage, STILL, Schrittzaehler, biomBei, type Klanglage, type Raster } from './klanglage.js';
+import { klangbeschreibung, klanglage, STILL, Schrittzaehler, biomBei, nachtzeit, type Klanglage, type Raster } from './klanglage.js';
 import { spieleKampfton } from './kampfton.js';
+import { echo, holzschlag, huhn, stimmen, tropfen } from './stueckklang.js';
+import { muldenNaehe } from './stuecklage.js';
+import { tiereSchweigen } from './stueckton.js';
 import { meldeUntertitel } from './untertitel.js';
 
 interface Graph {
   bus: GainNode;
   schicht: Record<'wind' | 'blaetter' | 'wasser', GainNode>;
   rauschen: AudioBuffer;
+  /** D824: Hall der Felsmulde. */
+  wand: GainNode;
 }
 let graph: Graph | null = null;
 let lage: Klanglage = STILL;
 let lagezeit = 0;
-let naechster = { vogel: 0, grille: 0, frosch: 0 };
+let naechster = { vogel: 0, grille: 0, frosch: 0, holz: 0, huhn: 0, stimme: 0, tropfen: 0 };
+let mulde = 0;
 const schritte = new Schrittzaehler();
 
 function baue(ctx: AudioContext): Graph {
@@ -38,7 +44,7 @@ function baue(ctx: AudioContext): Graph {
     return g;
   };
   return {
-    bus, rauschen,
+    bus, rauschen, wand: echo(ctx, bus),
     schicht: {
       wind: zweig('lowpass', 420, 0.8, 0.11, 0.45),
       blaetter: zweig('bandpass', 3200, 0.7, 0.23, 0.25),
@@ -62,7 +68,21 @@ function ton(ctx: AudioContext, ziel: AudioNode, o: { hz: number; bis?: number; 
   q.start(t); q.stop(t + o.dauer + 0.02);
 }
 
-function rufe(ctx: AudioContext, g: Graph, jetzt: number): void {
+function rufe(ctx: AudioContext, g: Graph, jetzt: number, tag: boolean): void {
+  // D824: Dorfgeräusche und Tropfen laufen auch, wenn die Tiere schweigen.
+  if (tag && lage.dorf > 0.2) {
+    if (jetzt >= naechster.holz) {
+      for (let i = 0, n = 2 + Math.floor(Math.random() * 2); i < n; i++) holzschlag(ctx, g.bus, ctx.currentTime + i * 1.1, lage.dorf);
+      naechster.holz = jetzt + 7 + Math.random() * 12;
+    }
+    if (jetzt >= naechster.huhn) { huhn(ctx, g.bus, ctx.currentTime, lage.dorf * 0.8); naechster.huhn = jetzt + 6 + Math.random() * 14; }
+    if (jetzt >= naechster.stimme) { stimmen(ctx, g.bus, ctx.currentTime, lage.dorf * 0.7); naechster.stimme = jetzt + 3 + Math.random() * 8; }
+  }
+  if (mulde > 0.1 && jetzt >= naechster.tropfen) {
+    tropfen(ctx, g.wand, ctx.currentTime, mulde);
+    naechster.tropfen = jetzt + 0.9 + Math.random() * 3.5;
+  }
+  if (tiereSchweigen()) return;
   if (lage.voegel > 0.05 && jetzt >= naechster.vogel) {
     const hz = 2200 + Math.random() * 2200, n = 1 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) ton(ctx, g.bus, { hz, bis: hz * (0.75 + Math.random() * 0.6), dauer: 0.09 + Math.random() * 0.08, laut: 0.035 * lage.voegel, in: i * 0.16 });
@@ -98,6 +118,8 @@ export interface Umweltstand {
   /** Menü, Kampfbild, Kamerafahrt: Umgebung gedämpft, keine Schritte. */
   still: boolean;
   dtS: number;
+  /** D824: Regions-Id, für Orte mit eigenem Klang. */
+  region?: string;
 }
 
 export function umweltPegel(gesamt: number, umgebung: number, stumm: boolean): number {
@@ -117,13 +139,16 @@ export function taktUmwelt(s: Umweltstand): void {
   if (t - lagezeit > 0.5) {
     lagezeit = t;
     lage = klanglage(s.raster, p.x, p.z, s.tageszeit);
+    // In der Mulde steht die Luft: weniger Wind und Vögel, dafür Tropfen mit Hall.
+    mulde = muldenNaehe(s.region, p.x, p.z);
+    if (mulde > 0) lage = { ...lage, wind: lage.wind * (1 - 0.6 * mulde), voegel: lage.voegel * (1 - 0.8 * mulde) };
     g.schicht.wind.gain.setTargetAtTime(lage.wind * 0.22, t, 1.5);
     g.schicht.blaetter.gain.setTargetAtTime(lage.blaetter * 0.045, t, 1.5);
     g.schicht.wasser.gain.setTargetAtTime(lage.wasser * 0.28, t, 0.8);
-    const zeile = !s.still && klangbeschreibung(lage);
+    const zeile = !s.still && (mulde > 0.6 ? 'Wasser tropft vom Fels' : klangbeschreibung(lage));
     if (zeile) meldeUntertitel(zeile, 90);
   }
-  rufe(ctx, g, t);
+  rufe(ctx, g, t, !nachtzeit(s.tageszeit));
   if (!schritte.schritt(p.x, p.z, s.dtS) || s.still) return;
   if (biomBei(s.raster, p.x, p.z) === 'wasser') spritzer(ctx, g);
   else spieleKampfton({ art: 'schritt' });

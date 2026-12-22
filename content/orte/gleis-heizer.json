@@ -1,0 +1,13 @@
+{
+  "id": "gleis-heizer",
+  "region": "aschefeld",
+  "art": "bewohner",
+  "name": "Kolbinger, Heizer",
+  "ort": [
+    47.783836,
+    12.10599
+  ],
+  "text": "Er hat eine Kohlenschaufel über den Knien und feilt am Rand. Vom Moor kommen Sie, sagt er, das riecht man. Setzen Sie sich ruhig. Die Bank ist vom Bahnhof, die hält zwei aus.",
+  "figur": "arbeiter",
+  "blick": -90
+}
