@@ -8,6 +8,22 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 5 — Gespräche für fünf Bewohner, Entwurf (D884), 22.12.2026
+
+**Commit:** Betreff „D884: Gespräche für fünf Bewohner, Entwurf“.
+
+**Was sich ändert:** nur ein Dokument, [Bewohner-Gespräche v1](design/BRACHLAND_Bewohner-Gespraeche_v1.md). Im Spiel nichts.
+
+**Für den Strang mit dem Unterbau:** §9 nennt fünf Dinge, die er können muss. Neu gegenüber Aufträgen ist nur eine
+Bedingung („in Gespräch X wurde Y gewählt“) und eine Liste von Merkern im Spielstand.
+
+**Geprüft:** zwei KI-Leser, einer blind auf Stimmen (42 von 55 richtig), einer auf Sprache und Logik (15 Funde, überarbeitet).
+**Nicht geprüft:** Urteil eines Menschen, die Sätze nach der Überarbeitung, alles im Spiel.
+
+**Am M1 zu prüfen:** nichts.
+
+**Bewusst nicht gemacht:** keine JSON-Dateien. Ohne Schema vom Mac wären sie geraten und müssten umgebaut werden.
+
 ## Paket 4 — Weniger vorab laden (D883), 22.12.2026
 
 **Commit:** Betreff „D883: Vorabladen ohne Probe-Dateien“.
