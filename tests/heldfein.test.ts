@@ -8,6 +8,7 @@ import { gestaltPfad, legeGestaltAn, nutzeSchattenhuelle, STANDARD_HELD } from '
 import { baueKleiderfall } from '../src/spieler/kleiderfall.js';
 import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
 import { baueLidschlag, lidform } from '../src/spieler/lidschlag.js';
+import { haarbild } from '../tools/haarbau.mjs';
 
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 lader.register(parser => { parser.loadTextureImage = async () => new THREE.Texture(); return { name: 'Netzprobe' }; });
@@ -37,16 +38,26 @@ for (const haar of ['Buzzed', 'BuzzedFemale', 'SimpleParted', 'Long', 'Buns'] as
 }
 legeGestaltAn(scene, STANDARD_HELD, 'oberflaeche');
 
-// Haarbänder: kein Dreieck breiter als eine Strähne. Eine falsch gelesene Ringgrösse machte daraus zentimetergrosse Platten.
+// Haarkarten: `haarbau.mjs` baut sie bis 19 mm breit, breiter wären es Platten. Kappe und Knoten sind geschlossene Flächen und zählen nicht.
 {
   const haar = netze.find(o => o.name === 'Haar_Long')!, idx = haar.geometry.index!, e = [0, 1, 2].map(() => new THREE.Vector3());
-  let breit = 0;
+  let breit = 0, karten = 0, falsch = 0; const nn = haar.geometry.attributes.normal, n = new THREE.Vector3(), g = new THREE.Vector3(); const uv = haar.geometry.attributes.uv, mat = haar.material as THREE.MeshStandardMaterial, versatz = mat.map!;
+  versatz.updateMatrix(); const feld = (i: number) => new THREE.Vector2(uv.getX(i), uv.getY(i)).applyMatrix3(versatz.matrix).x * 8;
   for (let i = 0; i < idx.count; i += 3) {
     e.forEach((v, k) => v.fromBufferAttribute(haar.geometry.attributes.position, idx.getX(i + k)));
     const kanten = [e[0].distanceTo(e[1]), e[1].distanceTo(e[2]), e[2].distanceTo(e[0])].sort((a, b) => a - b);
-    if (kanten[0] > .012) breit++;
+    if (feld(idx.getX(i)) >= 7) continue;
+    karten++; if (kanten[0] > .0195) breit++;
+    n.set(0, 0, 0); for (let k = 0; k < 3; k++) n.add(g.fromBufferAttribute(nn, idx.getX(i + k)));
+    if (g.crossVectors(e[1].sub(e[0]), e[2].sub(e[0])).dot(n) < 0) falsch++;
   }
-  assert(breit < idx.count / 3 * .01, `Haar: ${breit} Dreiecke breiter als 12 mm`);
+  assert(karten > 12000, `nur ${karten} Kartendreiecke`); assert.equal(breit, 0, `Haar: ${breit} Dreiecke breiter als 19,5 mm`); assert(mat.alphaTest > .3, 'Karten ohne Ausschnitt');
+  // Beidseitiges Material dreht die Normale der Rückseite um: Verkehrt gewickelte Karten werden schwarz oder glänzen silbern.
+  assert(falsch < karten * .03, `${falsch} von ${karten} Kartendreiecken verkehrt gewickelt`);
+  // Das Strähnenbild deckt am Ansatz mehr als an der Spitze, einzelne Haare bleiben licht.
+  const { d, b, h } = await haarbild(), deckung = (k: number, von: number, bis: number) => { let n = 0, z = 0; for (let y = Math.floor(von * h); y < bis * h; y++) for (let x = k * b / 8; x < (k + 1) * b / 8; x++) { z++; if (d[(y * b + x) * 4 + 3] > 102) n++; } return n / z; };
+  for (let k = 0; k < 7; k++) assert(deckung(k, .1, .4) > 1.5 * deckung(k, .85, 1), `Muster ${k} läuft nicht aus`);
+  assert(deckung(0, .1, .6) > .6 && deckung(6, .1, .6) < .7 && deckung(7, 0, 1) === 1);
 }
 
 // Schattenhülle: wirft allein, folgt demselben Skelett und deckt den Umriss der Figur im Stand auf 5 cm.
