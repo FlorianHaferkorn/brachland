@@ -50,7 +50,7 @@ owns: *.json
 | `hochrunsthuette.json` | OSM-Anker und entworfene Bauhöhen der Diensthütte Hochrunstfilze. |
 | `schieberhaus.json` | OSM-Anker und Maße der gestalteten Wartungsöffnungen am Wehr. |
 | `stauwehr-stroemung.json` | Lage und Ausdehnung der beiden angeströmten Wasserblöcke, Bachrichtungen am Stauwehr. |
-| `stauwehr-baeume.json` | D745: Baumstandorte (Ost, Süd, Höhe des alten Holzes in Metern), gelichtete Stämme und Farnhorste am Stauwehr, geschrieben von `../tools/wehrbaeume.ts`. |
+| `stauwehr-baeume.json` | D745: Baumstandorte (Ost, Süd, Höhe des alten Holzes in Metern), gelichtete Stämme und Farnhorste am Stauwehr. Seit D749 die einzige Quelle, der alte Blender-Wald ist aus der GLB entfernt. |
 | `stauwehr-wald.json` | D531: Gruppen aus Findlingen, Totholz und Farn am Stauwehr, jeweils mit Spielkoordinate, Modellvariante, Drehung und Maßstab. |
 | `milbinger-substanz.json` | D347: Gartensäume entlang der im DOP20 erkennbaren Pflanzstreifen und örtliche Verfallsstufen der LoD2-Häuser. Dachschäden und Relikte gehören zur Spielwelt. |
 | `massstab.json` | D352: reale Referenzmaße mit Quelle (Efeublatt, Figur, Bordhöhe, Baumhöhen), Schema `MassReferenz`; `../tools/massstab.ts` prüft die gebaute Geometrie dagegen, `../src/world/hausbewuchs.ts` liest die Efeugrösse daraus. Neue Zeile: Spanne, Quelle, `belegt`. |

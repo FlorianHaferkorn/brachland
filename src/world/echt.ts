@@ -28,8 +28,6 @@ export const ORTSHAUS_AN = suche.get('ortshaus') !== '0';
 export const FELSLAUB_AN = suche.get('felslaub') !== '0';
 /** D746: Tageslicht nach den freigegebenen Zielbildern D373 und D386. Vorgabe aus, bis die Leitung entschieden hat; `?taglicht=1` zeigt es. */
 export const TAGLICHT_AN = suche.get('taglicht') === '1';
-/** D745: Am Stauwehr stehen die Weltbäume statt des alten Blender-Walds; `?wehrbaeume=0` zeigt den Stand davor. */
-export const WEHRBAEUME_AN = suche.get('wehrbaeume') !== '0';
 /** D744: Kronenkarten nach der mittleren Blattstellung beleuchtet, Verdeckung im Ortslicht nur einmal gezählt; `?kronenlicht=0` zeigt den Stand davor. */
 export const KRONENLICHT_AN = suche.get('kronenlicht') !== '0';
 /** D743: Verlassene Höfe und Vorgärten wachsen zu; `?hofnarbe=0` zeigt den kahlen Stand davor. */

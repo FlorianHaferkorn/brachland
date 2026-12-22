@@ -13,7 +13,7 @@ import type { TerrainErgebnis } from './terrain.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { gesperrt } from './bauwerke.js';
 import { blenderBaum, VARIANTEN, verteileProps, wegTest, type PropInstanz } from './props.js';
-import { HOF_SILHOUETTE_AN, MILBINGERSUBSTANZ_AN, WEHRBAEUME_AN, WEHRWALD_AN, WEHRUFER_AN, WELTVERFALL_AN } from './echt.js';
+import { HOF_SILHOUETTE_AN, MILBINGERSUBSTANZ_AN, WEHRWALD_AN, WEHRUFER_AN, WELTVERFALL_AN } from './echt.js';
 import { passeWaldholzAn } from './waldholz.js';
 import { strassenGehoelzorte } from './strassengehoelz.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
@@ -141,7 +141,7 @@ export function propsWieSzene(
     }
   }
   // Diese Füße hat `tools/wehrwald.ts` (D568) einzeln trocken geprüft; das breitere Uferband unten gilt der Aussaat.
-  const geprueft = new Set(WEHRBAEUME_AN && AKTIVE_REGION === 'oental' ? wehrBaeume(feld) : []);
+  const geprueft = new Set(AKTIVE_REGION === 'oental' ? wehrBaeume(feld) : []);
   props.push(...geprueft);
   if (geprueft.size) props.push(...wehrFarne(feld, freihalten));
   if (WELTVERFALL_AN) {

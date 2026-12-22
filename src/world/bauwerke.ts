@@ -21,8 +21,7 @@ import ZIEL_REGISTER from '../../public/bauten-ziel/register.json';
 import STAEMME from '../../public/bauten/staemme.json';
 import { AKTIVE_REGION } from '../spiel/region.js';
 import { ZIELORT } from '../spiel/zielort.js';
-import { LOOK_FELS_AN, WEHRBAEUME_AN, WELTZIELBAU_AN } from './echt.js';
-import WEHRBAEUME from '../../content/stauwehr-baeume.json';
+import { LOOK_FELS_AN, WELTZIELBAU_AN } from './echt.js';
 
 export const Terrasse = z.object({ x: z.number(), z: z.number(), rInnen: z.number().positive(), rAussen: z.number().positive() });
 export type Terrasse = z.infer<typeof Terrasse>;
@@ -95,10 +94,7 @@ export const BAUWERKE = bauwerkeAmOrt();
 const Kreis = z.tuple([z.number(), z.number(), z.number().positive()]);
 const STAEMME_JE_SZENE = z.record(z.array(Kreis)).parse(STAEMME);
 // Die Zielbild-Szene (D448) bringt keine Bäume mit (Kronen: `Rahmenkronen.tsx`), also auch keine Stämme zum Anstossen.
-const staemmeVonBau = (b: Bauwerk) => (b.ordner === 'bauten' ? STAEMME_JE_SZENE[b.name] ?? [] : [])
-  // D745: Wo ein Weltbaum steht, bringt er seinen Stammkreis selbst mit; gelichtete Stämme sind weg.
-  .filter(([x, z]) => !WEHRBAEUME_AN || b.name !== 'stauwehr'
-    || ![...WEHRBAEUME.nadelbaum, ...WEHRBAEUME.laubbaum, ...WEHRBAEUME.gelichtet].some(([u, v]) => Math.hypot(x - u, z - v) < 1.2));
+const staemmeVonBau = (b: Bauwerk) => (b.ordner === 'bauten' ? STAEMME_JE_SZENE[b.name] ?? [] : []);
 export const SZENEN_STAEMME: readonly (readonly [number, number, number])[] = BAUWERKE.flatMap(staemmeVonBau);
 export const staemmeVon = (name: string) => { const b = BAUWERKE.find(x => x.name === name); return b ? staemmeVonBau(b) : STAEMME_JE_SZENE[name] ?? []; };
 
