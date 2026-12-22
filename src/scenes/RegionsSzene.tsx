@@ -101,7 +101,7 @@ import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt } from '../kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_NAH } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -6202,7 +6202,7 @@ const SICHT_PUFFER = 0.35;
  * Seitlich versetzt und mit dem Blickpunkt ein Stück Richtung Ziel sind beide zu sehen, und der
  * Bodenfächer des Gegners liegt frei. Eingeblendet über 0,35 s, damit L kein Schnitt ist.
  */
-const SCHULTER = { seite: 0.85, hoch: 0.25, zumZiel: 0.4, blende: 0.35 };
+const SCHULTER = { hoch: 0.25, zumZiel: 0.4, blende: 0.35 };
 
 /** D788: Das übrige Bild nach dem Anhalten dauert 1 ms statt Stunden (`spieler/pausenuhr.ts`). */
 function Pausenuhr() {
@@ -6235,6 +6235,7 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
   const blickZiel = useRef(new THREE.Vector3());
   /** Kürzung der Schulterkamera nach Sichtprüfung (D192): zieht hart ein, fährt weich aus. */
   const schulterKuerzung = useRef(0);
+  const seite = useRef(SCHULTER_NAH);
   /**
    * Ruck bei Treffern (D171), seit D427 nach Wucht: Stärke, Abklingen und Richtung je Treffer aus
    * `kampf/gewicht.ts` (über `KampfFigur.stoss`), skaliert mit der Einstellung `kamerawackeln`.
@@ -6414,7 +6415,10 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     const m = schulter.current;
     if (m < 0.001) { schulterKuerzung.current = 0; camera.lookAt(p.x, blickY, p.z); wackle(); return; }
     // Rechts der Blickrichtung (−sin g, −cos g) ist (cos g, −sin g) — dieselbe Achse wie `seit`.
-    const sx = Math.cos(g) * SCHULTER.seite * m, sz = -Math.sin(g) * SCHULTER.seite * m;
+    // D790: Bei nahem Ziel weiter hinaus, sonst steht es hinter dem eigenen Rücken; weich, auch beim Zielwechsel.
+    const soll = fokus ? schulterSeite(Math.hypot(fokus.x - p.x, fokus.z - p.z), arm) : SCHULTER_NAH;
+    seite.current += (soll - seite.current) * Math.min(1, dt * 4);
+    const sx = Math.cos(g) * seite.current * m, sz = -Math.sin(g) * seite.current * m;
     // D192: Mit Versatz und mit Ziel neu prüfen — der Versatz kann die Kamera in einen Stamm schieben,
     // und ein Stamm zwischen Kamera und Ziel verdeckt den Gegner, den man lesen soll. Einziehen hart,
     // Ausfahren weich, wie oben.
