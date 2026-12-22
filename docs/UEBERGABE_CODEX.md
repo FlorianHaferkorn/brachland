@@ -74,6 +74,27 @@ D482 erschließt mit demselben Ortslader die Milbinger Hofzufahrt. Kameras, Refe
 D483 dokumentiert Shader- und Texturkosten beim ersten Abbiegen in die Milbinger Straße. D484 teilt die statischen Baumpuffer zwischen den Detailstufen und prüft zusätzlich verspätet geladenes Stauwehr-Grün. D485 beschleunigt die Kronensuche für Bodenstreu und Bodenpflanzen. D486 prüft den Textur-Upload von Totholz und automatisiert die Abnahme für den 152-m-Hoflauf mit `npm run test:hof`. Gegenläufe und Bildzeiten stehen im Ledger.
 Der folgende Sitzungsstand und die ursprüngliche Reihenfolge dokumentieren Claudes Übergabe vom 25.11.2026.
 
+## 0. Abschlussstand Cloud-Sitzung: Runden D590–D600 (06.12.2026, eingetragen 22.12.2026)
+
+Alles liegt auf `claude/epic-planck-86z6fy` (PR #16, Entwurf, nicht gemergt). Nichts davon ist am M1 oder in Bewegung
+geprüft. Zahlen und Prüfanleitungen stehen je Zeile im Ledger.
+
+| Thema | Stand | Ansehen / Schalter |
+|---|---|---|
+| Gesichter und Stoff der Bewohner (D590, D594) | Haut besser; Haare, Bart schwach, Kopftuch liest wie Helm; Gesichter ähneln sich noch | A-67, A-70 |
+| Tiere (D591, D593) | Atmung, Schwanz, Leerlauf laufen; Fell und Körperform schwach. Fuchs aus Muskelvolumen (D593) **gescheitert**, nicht im Spiel | Bau-Schalter `TIER_KOERPER=sdf`; A-68, A-69 |
+| Tier-Basismodelle | warten auf Flos Downloads; Ablage `assets/quellen/tiere/<fuchs\|steinbock\|keiler>/` | A-56 |
+| Waffen-Referenz (D597) | Regeln R1–R16; Flos Antworten in A-74 | `referenz/REFERENZ_WAFFEN.md` |
+| Teil-Axt (D596, D598, D599) | Baukasten läuft; Bartaxt als Silhouette gut. Offen: Stufe 3 liest wie Chrom statt schwarz, Facetten streifig, Nieten und Anlauffarben auf Abstand unsichtbar, heller Strich am Bart | `?kampf=axtmann&waffe=axt&axtbau=bartaxt,lang,federstahl,hart&gestalt=messing,meisterstueck,leder,kerben3`; A-72, A-73, A-75, A-76 |
+| Waffenspiegel und R3 (D600) | alle Waffen spiegeln den Himmel (Vorgabe an) | `?waffenspiegel=0`; A-77 |
+
+**Nächste Schritte Waffen (Vorschlag, noch nicht von Flo gewählt):** 1. Stufe 3 mit dunklerem, rauerem Zunder (R3 unter
+Himmel verletzt) · 2. unregelmäßige Facetten, Strich am Bart · 3. Nieten/Anlauffarben lesbar · 4. erst am M1 ansehen.
+Danach Klinge → Saufeder → Zeug (A-72).
+
+**Nicht mehr vorhanden:** `.cache/bilder/D590…D600/` lagen nur im Cloud-Container (nicht im Git). Die Bildpfade im
+Ledger zeigen dort ins Leere; Bilder bei Bedarf mit den Werkzeugen (`tools/teilbild.py` u. a.) neu erzeugen.
+
 ## 1. Wo wir stehen
 
 | Thema | Stand | Wo |
