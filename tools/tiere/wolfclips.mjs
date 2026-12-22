@@ -9,7 +9,7 @@ import { glatt, klemme, misch } from './formnetz.mjs';
 const T = Math.PI * 2, X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), V = (...a) => new Vector3(...a), Q = () => new Quaternion();
 const FUSS = { vl: ['.L', true], vr: ['.R', true], hl: ['.L', false], hr: ['.R', false] };
 /** Weite je Umlauf in Metern und Dauer in Sekunden. `src/world/wolf-bewegung.ts` führt dieselben Weiten, `tests/tiergelenke.test.ts` prüft sie. */
-export const GANG = { Walk: { weite: 1.04, dauer: .74 }, Spur: { weite: 1.04, dauer: .74 }, Wachgang: { weite: .9, dauer: .643 }, Trab: { weite: 1.6, dauer: .53 }, Rueckwaerts: { weite: -.3, dauer: .6 } };
+export const GANG = { Walk: { weite: 1.04, dauer: .74 }, Spur: { weite: 1.04, dauer: .74 }, Wachgang: { weite: .9, dauer: .643 }, Trab: { weite: 1.6, dauer: .53 }, Rueckwaerts: { weite: -.3, dauer: .6 }, Hinken: { weite: .6, dauer: .857 } };
 
 /** Stützstellen [Zeit, Wert] mit weichem Übergang. */
 const spur = (...L) => t => { for (let i = 1; i < L.length; i++) if (t <= L[i][0]) return misch(L[i - 1][1], L[i][1], glatt(L[i - 1][0], L[i][0], t)); return L.at(-1)[1]; };
@@ -108,6 +108,15 @@ function gang(name) {
     // Rumpf und Kopf bleiben auf einer Linie, nur die Läufe arbeiten: Daran erkennt man die Maschine im Tier.
     return plus(HALTUNG.wache, { rumpf: { y: -.036, nick: -.012 }, schulter: { l: blatt(vl, .32, .010), r: blatt(vr, .32, .010) }, hl, vl, hr, vr });
   };
+  // Hinken, vorn links (dort sitzt der Befall): Der Lauf tritt kurz und nur mit den Zehen auf, der rechte springt sofort ein.
+  // Trägt der gesunde, fällt der Kopf; tritt der kranke auf, reisst er ihn hoch und nimmt so Gewicht vom Bein.
+  if (name === 'Hinken') return p => {
+    const hl = pfote(p, 0, weite, .70, .045, { rolle: .4 }), hr = pfote(p, .5, weite, .70, .045, { rolle: .4 }), vr = pfote(p, .77, weite, .74, .055, { rolle: .5, vor: .03 }), vl = pfote(p, .47, weite, .32, .115, { rolle: .5, vor: -.03 });
+    const auf = Math.cos(T * (p - .63)), hoch = klemme(.5 + .5 * auf) ** 1.4, faellt = klemme(.5 - .5 * auf) ** 1.4;   // Mitte des kranken Auftritts bei .63
+    return { rumpf: { x: .022 * faellt - .008, y: -.050 - .030 * faellt, nick: -.035 * faellt + .020 * hoch, roll: -.050 * faellt + .015 }, becken: { roll: .03 * Math.sin(T * (p - .05)) }, brust: { nick: -.05 * faellt + .03 * hoch, roll: -.045 * faellt },
+      schulter: { l: blatt(vl, .30, .004), r: blatt(vr, .32, .020) }, hals: [-.52 * faellt - .30 * hoch, -.38 * faellt - .26 * hoch, -.10], kopf: { nick: .54 * faellt + .44 * hoch, roll: .05 * faellt }, ohr: [-.65, -.45], rute: { nick: 1.1 + .03 * auf },
+      hl, hr, vr, vl: { ...vl, y: vl.y + .014, kipp: vl.kipp - .34 } };
+  };
   if (name === 'Trab') return p => {
     const o = { rolle: .75 }, hl = pfote(p, 0, weite, .42, .115, o), vr = pfote(p, .01, weite, .42, .125, { ...o, vor: .035 }), hr = pfote(p, .5, weite, .42, .115, o), vl = pfote(p, .51, weite, .42, .125, { ...o, vor: .035 }), f = Math.cos(2 * T * (p - .21));
     return { rumpf: { y: -.036 - .020 * f, nick: .012 * Math.sin(2 * T * (p - .1)) }, becken: { roll: .03 * Math.sin(T * (p - .2)), gier: -.05 * Math.cos(T * p) }, brust: { gier: .05 * Math.cos(T * p) },
@@ -122,7 +131,7 @@ function gang(name) {
 /** Einmalige Bewegungen und Stände: [Dauer, Bilder je Sekunde, Grundhaltung, Haltung zur Zeit t]. */
 const TAT = {
   // Der Stand zwischen den Schritten vor der Magd. Er atmet flach und rührt sich sonst nicht; nur ein Ohr geht einmal nach vorn.
-  Scheu: [3.2, 10, null, t => plus(HALTUNG.scheu, { rumpf: { y: .003 * Math.sin(T * t / .8) }, brust: { nick: .006 * Math.sin(T * t / .8) }, ohr: [.35 * glatt(1.5, 1.7, t) * glatt(2.2, 1.9, t), 0], kopf: { nick: .008 * Math.sin(T * t / 1.6) } })],
+  Scheu: [3.2, 7.5, null, t => plus(HALTUNG.scheu, { rumpf: { y: .003 * Math.sin(T * t / .8) }, brust: { nick: .006 * Math.sin(T * t / .8) }, ohr: [.35 * glatt(1.5, 1.7, t) * glatt(2.2, 1.9, t), 0], kopf: { nick: .008 * Math.sin(T * t / 1.6) } })],
   // Ansage 0,5 s: In 0,22 s sinkt er zurück und hält still. Dann der Biss, 0,1 s, und das Gewicht kommt nach.
   Biss: [1.3, 30, 'Lauern', t => {
     const a = glatt(0, .22, t) * glatt(.60, .50, t), zu = .25 * glatt(.22, .50, t) * a, v = glatt(.50, .60, t) * glatt(1.12, .66, t), k = glatt(.5, .57, t) * glatt(.78, .62, t);
@@ -142,13 +151,20 @@ const TAT = {
     return { rumpf: { y: -.05 * d - .075 * a - .06 * v, z: .05 * d + .11 * a - .15 * v, nick: .52 * a - .05 * v }, brust: { nick: .20 * a - .08 * v }, hals: [.30 * a - .22 * v, .22 * a, .10 * a], halsgier: .12 * a, kopf: { nick: -.42 * a - .16 * v }, ohr: -.9 * Math.max(a, v), rute: { nick: -.45 * a + .3 * v },
       vl: { y: .37 * l, z: -.06 * l - .05 * v, kipp: -1.15 * l }, vr: { y: .47 * l, z: .10 * l - .05 * v, kipp: -1.35 * l }, hl: { kipp: -.10 * a - .2 * v }, hr: { kipp: -.10 * a - .2 * v } };
   }],
+  // Zusammenbruch: Der kranke Vorderlauf links knickt weg, der rechte rutscht nach vorn, die Brust schlägt auf (0,28 s).
+  // Ein erster Versuch aufzustehen misslingt (0,74 s), der zweite gelingt über den rechten Lauf. Ab 1,25 s steht er.
+  Zusammenbruch: [1.4, 20, 'Lauern', t => {
+    const l = spur([0, 0], [.04, 0], [.24, 1], [.50, 1], [.72, .66], [.84, .92], [1.25, .10], [1.4, 0])(t), re = spur([0, 0], [.10, 0], [.30, 1], [.48, 1], [.70, .48], [.84, .84], [1.12, .06], [1.4, 0])(t), a = .5 * (l + re), stoss = t > .28 ? Math.exp(-(t - .28) * 9) * Math.sin((t - .28) * 30) : 0, muehe = glatt(.50, .66, t) * glatt(.86, .76, t) + glatt(.86, 1.0, t) * glatt(1.4, 1.2, t);
+    return { rumpf: { y: -.075 * a, z: -.05 * a, nick: -.30 * a + .02 * stoss, roll: .16 * (l - .55 * re) + .05 * a }, brust: { nick: -.10 * a + .05 * stoss, roll: .10 * (l - re) + .04 * a }, hals: [.26 * a - .34 * muehe, .16 * a - .10 * muehe, .08 * a], halsgier: -.12 * a, kopf: { nick: -.06 * a + .30 * muehe - .06 * stoss, roll: .20 * l }, ohr: -.8 * Math.max(a, muehe), rute: { nick: -.50 * a },
+      vl: { y: .055 * Math.sin(2.1 * l) + .012 * l, z: .06 * l, kipp: -2.1 * l }, vr: { x: .02 * re, z: -.13 * re, y: .030 * Math.sin(Math.PI * klemme((t - .86) / .16)) }, hl: { kipp: -.12 * a }, hr: { kipp: -.20 * a } };
+  }],
   // Schütteln: Die Welle läuft vom Kopf zur Rute, rund 4,5 Schläge je Sekunde, wie bei einem Hund seiner Masse.
   Schuetteln: [1.6, 30, null, t => {
     const w = (von, bis, ph) => glatt(von, von + .16, t) * glatt(bis, bis - .30, t) * Math.sin(T * 4.5 * t - ph), k = w(.06, 1.15, 0), b = w(.18, 1.32, .9), h = w(.32, 1.46, 1.9), e = glatt(0, .15, t) * glatt(1.6, 1.3, t);
     return { rumpf: { y: -.035 * e }, becken: { roll: .16 * h }, brust: { roll: .30 * b - .16 * h, nick: -.05 * e }, hals: [-.34 * e, -.16 * e, -.05 * e], halsroll: .34 * k, kopf: { nick: .22 * e, roll: .46 * k }, ohr: [-.35 * e - .5 * k, -.35 * e + .5 * k], rute: { nick: .22 * e, gier: 1.1 * Math.abs(w(.45, 1.6, 0)), phase: T * 4.5 * t } };
   }],
   // Am Wasser: Er steht, senkt die Brust, trinkt drei Züge lang, hebt den Kopf und horcht. Die Schnauze taucht 4 cm unter seine Standhöhe.
-  AmWasser: [12, 12, null, t => {
+  AmWasser: [12, 11, null, t => {
     const tief = spur([0, 0], [1.6, 0], [2.9, 1], [7.4, 1], [8.5, 0], [12, 0])(t), schau = spur([0, .4], [1.2, .55], [2.2, .2], [8.2, 0], [9.6, 0], [10.6, .3], [12, .4])(t), horch = spur([0, 0], [8.6, 0], [9.2, 1], [10.3, 1], [11.2, 0], [12, 0])(t), leck = tief > .98 && !(t > 5 && t < 5.5) ? Math.sin(T * 3.1 * t) : 0, atem = Math.sin(T * t / 3);
     return { rumpf: { y: -.085 * tief + .003 * atem, z: -.140 * tief, nick: -.24 * tief, x: .012 * Math.sin(T * t / 12) }, brust: { nick: -.16 * tief + .006 * atem }, hals: [-.90 * tief - .30 * schau, -.02 * tief - .22 * schau, .10 * tief - .06 * schau + .035 * leck], halsgier: .75 * horch, kopf: { nick: .20 * tief + .10 * schau + .05 * leck, gier: .22 * horch, roll: -.05 * horch }, ohr: [.16 * horch - .2 * tief, .10 * horch - .15 * tief], rute: { nick: .05 * atem + .38 * tief, gier: .22, phase: T * t / 6 },
       vl: { x: -.03 * tief, z: .02 * tief }, vr: { x: .03 * tief, z: .06 * tief } };

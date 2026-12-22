@@ -188,3 +188,22 @@ test('K7-Wolf, D845: krank eine Maschine, gesund ein Tier, vor der Magd drei kle
   // Reinigung: Der Befall wird beim Schütteln weniger und ist danach weg; die Vorlage der anderen Wölfe bleibt ganz.
   { const t = neu(true), netz = () => netze(t.w.objekt).find(n => n.name === 'Befall')!, voll = netz().geometry.index!.count; t.tick(); t.w.setzeBefall(false); const rest: number[] = []; for (let i = 0; i < 170; i++) { t.tick(); if (netz().visible) rest.push(Math.min(voll, netz().geometry.drawRange.count)); } assert(rest.length > 80 && rest[0] === voll && rest.at(-1)! < voll * .05 && rest.every((x, i) => !i || x <= rest[i - 1]), `${rest.length} ${rest[0]} ${rest.at(-1)}`); assert.equal(netz().visible, false); assert.equal(netze(modell.scene).find(n => n.name === 'Befall')!.geometry.drawRange.count, Infinity); t.w.loese(); }
 });
+
+test('K7-Wolf, D846: Hinken ist am Kopf und am kranken Lauf ablesbar, nach dem Zusammenbruch steht er ab 1,25 s', async () => {
+  const { scene, animations } = await lade('k7-wolf-fein'), ort = (n: string) => scene.getObjectByName(n)!.getWorldPosition(new Vector3());
+  const hinken = stelle(scene, animations, 'Hinken'), N = 60, weite = .6, stand: Record<string, number> = {}, bilder: { kopf: number; krank: boolean; gesund: boolean }[] = [];
+  assert(Math.abs(weite / hinken.dauer - .7) < .01, 'Tempo'); let vor: Record<string, Vector3> | null = null; const gleiten: Record<string, number> = {};
+  for (let i = 0; i <= N; i++) {
+    hinken.bei(hinken.dauer * i / N * .9999); const p = Object.fromEntries(['FFL', 'FFR', 'FFBL', 'FFBR'].map(n => [n, ort(n)])), unten = (n: string) => p[n].y < (n === 'FFL' ? .058 : .044);
+    for (const n in p) if (unten(n)) { stand[n] = (stand[n] ?? 0) + 1 / (N + 1); if (vor && vor[n].y < (n === 'FFL' ? .058 : .044)) gleiten[n] = (gleiten[n] ?? 0) + p[n].z - vor[n].z - weite / N; }
+    bilder.push({ kopf: ort('Head').y, krank: unten('FFL'), gesund: unten('FFR') }); vor = p;
+  }
+  assert(stand.FFL < .42 && stand.FFR > .7, `Stand krank ${stand.FFL.toFixed(2)}, gesund ${stand.FFR.toFixed(2)}`); assert(bilder.every(b => b.krank || b.gesund), 'vorn trägt immer ein Lauf');
+  for (const n in gleiten) assert(Math.abs(gleiten[n]) < .03, `${n} gleitet ${(gleiten[n] * 1000).toFixed(0)} mm je Schritt`);
+  // Stützbeinlahmheit: Der Kopf fällt, wenn der gesunde Lauf allein trägt, und geht hoch, wenn der kranke auftritt.
+  const mittel = (l: typeof bilder) => l.reduce((s, b) => s + b.kopf, 0) / l.length, hoch = mittel(bilder.filter(b => b.krank && !b.gesund)), tief = mittel(bilder.filter(b => b.gesund && !b.krank)), hub = Math.max(...bilder.map(b => b.kopf)) - Math.min(...bilder.map(b => b.kopf));
+  assert(hoch - tief > .10 && hub > .15 && hub < .26, `hoch ${hoch.toFixed(2)}, tief ${tief.toFixed(2)}, Hub ${hub.toFixed(2)}`); hinken.ende();
+  const zus = stelle(scene, animations, 'Zusammenbruch'), schulter = (t: number) => { zus.bei(t); return (ort('FrontUpperLegL').y + ort('FrontUpperLegR').y) / 2; };
+  assert(Math.abs(zus.dauer - 1.4) < .01); const steht = schulter(0); assert(steht - schulter(.4) > .25, 'die Brust schlägt auf'); assert(schulter(.70) - schulter(.4) > .05 && schulter(.70) - schulter(.85) > .04, 'der erste Versuch misslingt');
+  for (const t of [1.25, 1.3, 1.39]) assert(steht - schulter(t) < .04, `bei ${t} s steht er`); zus.bei(.4); for (const n of netze(scene)) assert(huelle([n], 3).min.y > (/Haare|_fern/.test(n.name) ? -.06 : -.03), n.name + ' steckt im Boden');
+});

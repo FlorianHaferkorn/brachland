@@ -212,7 +212,7 @@ function stoff(p, n) {
 }
 const t0 = Date.now();
 const atlas = abwickeln(haut, 1024, { teil: p => { naechste(p); if (art()) return [5 + art(), art() === 2 ? 4 : 2]; return p[2] < -.84 ? [1, 3] : rute(p) > .5 ? [4, .5] : p[1] < .47 ? [p[2] < -.2 ? 2 : 3, .95] : [0, .62]; } });
-const fellbild = await bilder(backe(atlas, stoff), { farbeQ: 63, normalQ: 42, rauB: 512, rauQ: 48 }); console.log(`Fell gebacken: ${((Date.now() - t0) / 1000).toFixed(1)} s, ${Object.values(fellbild).map(b => (b.length / 1024).toFixed(0)).join(' + ')} KB`);
+const fellbild = await bilder(backe(atlas, stoff), { farbeQ: 63, normalQ: 35, rauB: 512, rauQ: 48 }); console.log(`Fell gebacken: ${((Date.now() - t0) / 1000).toFixed(1)} s, ${Object.values(fellbild).map(b => (b.length / 1024).toFixed(0)).join(' + ')} KB`);
 
 const mitte = stufen([[-.85, .88], [-.72, .80], [-.6, .74], [-.45, .71], [-.1, .72], [.2, .74]]);
 /** Hautstelle zu Längslage und Winkel um die Rumpfachse (0 = oben, positiv = rechts). */
@@ -322,7 +322,7 @@ const befall = netzUV(); let rinde;
     const P = Array.from({ length: 8 }, (_, i) => { const t = i / 7; return stelle(misch(z0, z1, t), misch(w0, w1, t), h * (.60 + .56 * Math.sin(Math.PI * misch(.08, .92, t)))); }), ruhig = A => A.map((q, i) => (i && i < 7 ? [0, 1, 2].map(k => (A[i - 1][k] + A[i][k] + A[i + 1][k]) / 3) : q)), G = Array.from({ length: 11 }).reduce(ruhig, P);
     schiene(befall, G, nachAussen, gw, eisen, { breite: .036, dick: .011 }); for (const i of enden) { const q = G[i ? 6 : 1], n = nachAussen(q); bolzen(befall, q.map((v, k) => v + n[k] * .010), n, .0135, gw, eisen); }
   }
-  rinde = await bilder(bild, { farbeQ: 58, normalQ: 34, normalB: Math.round(bild.B * .75), rauB: 384, rauQ: 46 });
+  rinde = await bilder(bild, { farbeQ: 58, normalQ: 27, normalB: Math.round(bild.B * .75), rauB: 384, rauQ: 46 });
   // Die Fernstufe trägt nur Eckenfarben: Karte mal Eckenfarbe, über 7 × 7 Bildpunkte gemittelt.
   befall.fern = befall.col.slice(); for (let i = 0; i < befall.pos.length / 3; i++) { const m = [0, 0, 0], X = Math.round(befall.uv[i * 2] * bild.B), Y = Math.round(befall.uv[i * 2 + 1] * bild.H); for (let a = -3; a < 4; a++) for (let b = -3; b < 4; b++) { const o = Math.max(0, Math.min(bild.H - 1, Y + a)) * bild.B + ((X + b) % bild.B + bild.B) % bild.B; for (let k = 0; k < 3; k++) m[k] += bild.farbe[o * 3 + k] / 49; } for (let k = 0; k < 3; k++) befall.fern[i * 3 + k] *= m[k]; } console.log(`Befallbild: ${Object.values(rinde).map(b => (b.length / 1024).toFixed(0)).join(' + ')} KB`);
 }
