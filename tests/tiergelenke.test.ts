@@ -4,25 +4,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { AnimationMixer, Box3, Vector3, type AnimationClip, type Object3D, type SkinnedMesh } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { lade } from './tierlader.js';
 
-async function lade(datei: string) {
-  const roh = await readFile(process.env[datei] ?? new URL(`../public/creatures/${datei}.glb`, import.meta.url));
-  // Node kennt keine Bilder; für die Geometrie genügt die Datei ohne Karten.
-  const laenge = roh.readUInt32LE(12), kopf = JSON.parse(roh.subarray(20, 20 + laenge).toString('utf8'));
-  for (const k of ['images', 'textures', 'samplers']) delete kopf[k];
-  for (const m of kopf.materials ?? []) { delete m.normalTexture; delete m.occlusionTexture; delete m.emissiveTexture; delete m.pbrMetallicRoughness?.baseColorTexture; delete m.pbrMetallicRoughness?.metallicRoughnessTexture; }
-  const weg = (l?: string[]) => l?.filter(e => e !== 'EXT_texture_webp');
-  kopf.extensionsUsed = weg(kopf.extensionsUsed); kopf.extensionsRequired = weg(kopf.extensionsRequired);
-  let text = Buffer.from(JSON.stringify(kopf)); text = Buffer.concat([text, Buffer.alloc((4 - text.length % 4) % 4, 32)]);
-  const rest = roh.subarray(20 + laenge), vorn = Buffer.alloc(20);
-  roh.copy(vorn, 0, 0, 20); vorn.writeUInt32LE(20 + text.length + rest.length, 8); vorn.writeUInt32LE(text.length, 12);
-  const daten = Uint8Array.from(Buffer.concat([vorn, text, rest]));
-  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(daten.buffer, '');
-}
 const netze = (s: Object3D) => { const l: SkinnedMesh[] = []; s.traverse(o => { if ((o as SkinnedMesh).isSkinnedMesh) l.push(o as SkinnedMesh); }); return l; };
 function stelle(s: Object3D, clips: AnimationClip[], name: string) {
   const mixer = new AnimationMixer(s), clip = clips.find(c => c.name === name);
@@ -36,8 +20,8 @@ function huelle(liste: SkinnedMesh[], schritt = 3) {
   return h;
 }
 
-test('Myzelmolch: Füsse stehen im Gang, der Körper bleibt über dem Boden, der Kiefer schliesst', async () => {
-  const { scene, animations, parser } = await lade('myzelmolch-gelenk');
+for (const fein of [false, true]) test(`Myzelmolch${fein ? ', feine Fassung' : ''}: Füsse stehen im Gang, der Körper bleibt über dem Boden, der Kiefer schliesst`, async () => {
+  const { scene, animations, parser } = await lade(fein ? 'myzelmolch-fein' : 'myzelmolch-gelenk');
   const alle = netze(scene), { schrittlaenge } = parser.json.extras ?? parser.json.asset?.extras ?? {};
   assert.deepEqual(alle.map(n => n.name).sort(), ['Augen', 'Befall', 'Befall_fern', 'Koerper', 'Koerper_fern']);
   const dreiecke = (fern: boolean) => alle.filter(n => n.name.endsWith('_fern') === fern).reduce((s, n) => s + n.geometry.index!.count / 3, 0);
@@ -63,11 +47,11 @@ test('Myzelmolch: Füsse stehen im Gang, der Körper bleibt über dem Boden, der
   }
 });
 
-test('Myzelmolch im Spiel: Füsse stehen bei jedem Tempo, der Kampf führt die Clips', async () => {
-  const { baueMolch, molchTat } = await import('../src/world/molch-bewegung.js');
-  const modell = await lade('myzelmolch-gelenk');
+for (const fein of [false, true]) test(`Myzelmolch im Spiel${fein ? ', feine Fassung' : ''}: Füsse stehen bei jedem Tempo, der Kampf führt die Clips`, async () => {
+  const { baueMolch, molchTat, MOLCH_ALT, MOLCH_FEIN } = await import('../src/world/molch-bewegung.js');
+  const modell = await lade(fein ? 'myzelmolch-fein' : 'myzelmolch-gelenk');
   for (const tempo of [.5, 1.1]) for (const skala of [1, 1.4]) {
-    const molch = baueMolch(modell, x => x * .05), lauf = { x: 0, y: 0, z: 0, kurs: 0 }, dt = 1 / 100, ort = new Vector3();
+    const molch = baueMolch(modell, x => x * .05, true, fein ? MOLCH_FEIN : MOLCH_ALT), lauf = { x: 0, y: 0, z: 0, kurs: 0 }, dt = 1 / 100, ort = new Vector3();
     const fuesse = ['hl', 'hr', 'vl', 'vr'].map(n => ({ k: molch.objekt.getObjectByName('Fuss_' + n)!, vor: null as Vector3 | null, stand: 0, rutsch: 0 }));
     for (let i = 0; i < 260; i++) {
       lauf.z -= tempo * dt; molch.zeichne(lauf, dt, undefined, 0, skala); molch.objekt.updateMatrixWorld(true);
@@ -92,12 +76,12 @@ test('Myzelmolch im Spiel: Füsse stehen bei jedem Tempo, der Kampf führt die C
   assert.equal(bei('gefallen', 1, 'gereinigt')[0], undefined);
 });
 
-test('K7-Wolf: Pfoten stehen im Schritt, der Körper bleibt über dem Boden, Befall und Fernstufe schalten', async () => {
+for (const fein of [false, true]) test(`K7-Wolf${fein ? ', feine Fassung' : ''}: Pfoten stehen im Schritt, der Körper bleibt über dem Boden, Befall und Fernstufe schalten`, async () => {
   const { baueGelenktier } = await import('../src/world/gelenktier.js');
-  const { WOLF_K7 } = await import('../src/world/wolf-bewegung.js');
-  const modell = await lade('k7-wolf-gelenk'), alle = netze(modell.scene);
+  const { WOLF_K7, WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), art = fein ? WOLF_K7_FEIN : WOLF_K7;
+  const modell = await lade(fein ? 'k7-wolf-fein' : 'k7-wolf-gelenk'), alle = netze(modell.scene);
   const dreiecke = (fern: boolean) => alle.filter(n => n.name.endsWith('_fern') === fern).reduce((s, n) => s + n.geometry.index!.count / 3, 0);
-  assert(dreiecke(false) < 40000, String(dreiecke(false))); assert(dreiecke(true) < 5000, String(dreiecke(true)));
+  assert(dreiecke(false) < (fein ? 52000 : 40000), String(dreiecke(false))); assert(dreiecke(true) < 5000, String(dreiecke(true)));
   for (const c of modell.animations) {
     const p = stelle(modell.scene, modell.animations, c.name);
     for (let i = 0; i <= 8; i++) { p.bei(p.dauer * i / 8 * .999); const u = huelle(alle.filter(n => n.name === 'Fell'), 5).min.y; assert(u > -.09, `${c.name} ${i}: tiefster Punkt ${u.toFixed(3)} m`); }
@@ -105,7 +89,7 @@ test('K7-Wolf: Pfoten stehen im Schritt, der Körper bleibt über dem Boden, Bef
   }
   const dt = 1 / 100, ort = new Vector3();
   for (const tempo of [.6, 1.4]) {
-    const wolf = baueGelenktier(WOLF_K7, modell, () => 0), lauf = { x: 0, y: 0, z: 0, kurs: 0 };
+    const wolf = baueGelenktier(art, modell, () => 0), lauf = { x: 0, y: 0, z: 0, kurs: 0 };
     const pfoten = ['FFL', 'FFR', 'FFBL', 'FFBR'].map(n => ({ k: wolf.objekt.getObjectByName(n)!, vor: null as Vector3 | null, stand: 0, rutsch: 0 }));
     for (let i = 0; i < 400; i++) {
       lauf.z -= tempo * dt; wolf.zeichne(lauf, dt); wolf.objekt.updateMatrixWorld(true);
@@ -114,17 +98,26 @@ test('K7-Wolf: Pfoten stehen im Schritt, der Körper bleibt über dem Boden, Bef
     }
     for (const f of pfoten) { assert(f.stand > 120, f.k.name); assert(f.rutsch / (f.stand * dt) < tempo * .12, `${f.k.name} bei ${tempo} m/s: ${(f.rutsch / (f.stand * dt)).toFixed(3)} m/s Rutschen`); }
     const sichtbar = () => netze(wolf.objekt).filter(n => n.visible).map(n => n.name).sort();
-    assert.deepEqual(sichtbar(), ['Befall', 'Fell', 'Glanz']);
-    wolf.setzeBefall(false); assert.deepEqual(sichtbar(), ['Fell', 'Glanz']);
+    assert.deepEqual(sichtbar(), ['Befall', ...art.koerper].sort());
+    wolf.setzeBefall(false); assert.deepEqual(sichtbar(), [...art.koerper].sort());
     wolf.setzeAbstand(30); assert.deepEqual(sichtbar(), ['Fell_fern']);
     wolf.setzeBefall(true); assert.deepEqual(sichtbar(), ['Befall_fern', 'Fell_fern']);
     wolf.loese();
   }
+  if (!fein) return;
+  // D841: Krank lauert er mit dem Kopf unter der Rückenlinie, geheilt richtet er sich auf. Die Pfoten stehen dabei still.
+  const wolf = baueGelenktier(art, modell, () => 0), steh = { x: 0, y: 0, z: 0, kurs: 0 }, h = (n: string) => wolf.objekt.getObjectByName(n)!.getWorldPosition(new Vector3());
+  const warte = (s: number, je?: () => void) => { for (let i = 0; i < s / dt; i++) { wolf.zeichne(steh, dt); wolf.objekt.updateMatrixWorld(true); je?.(); } };
+  warte(1); const vor = ['FFL', 'FFR', 'FFBL', 'FFBR'].map(h); let weit = 0, kopf = 0;
+  warte(3.4, () => { ['FFL', 'FFR', 'FFBL', 'FFBR'].forEach((n, i) => { weit = Math.max(weit, h(n).distanceTo(vor[i])); }); kopf = Math.max(kopf, h('Head').y); });
+  assert(weit < .004, `Pfoten wandern im Lauern ${weit.toFixed(4)} m`); assert(kopf < h('Torso').y - .02, `Kopf ${kopf.toFixed(2)} m`);
+  assert(Math.abs(vor[0].x - vor[1].x) > .38, 'vorn breit gestellt');
+  wolf.setzeBefall(false); warte(1); assert(h('Head').y > kopf + .15, 'geheilt hebt er den Kopf'); wolf.loese();
 });
 
-test('Flussvater: alle Lagen bleiben in Metern, Blick nach −Z, Clips bewegen das Netz', async () => {
+for (const fein of [false, true]) test(`Flussvater${fein ? ', feine Fassung' : ''}: alle Lagen bleiben in Metern, Blick nach −Z, Clips bewegen das Netz`, async () => {
   const { WEHRCLIP } = await import('../src/scenes/Flussvater.js');
-  const { scene, animations } = await lade('flussvater-wehr');
+  const { scene, animations } = await lade(fein ? 'flussvater-fein' : 'flussvater-wehr');
   const alle = netze(scene), v = new Vector3();
   assert(alle.length <= 5);
   assert(alle.reduce((s, n) => s + n.geometry.index!.count / 3, 0) <= 65000);
@@ -134,11 +127,14 @@ test('Flussvater: alle Lagen bleiben in Metern, Blick nach −Z, Clips bewegen d
     for (let i = 0; i <= 6; i++) {
       p.bei(p.dauer * i / 6 * .999);
       const h = huelle(alle, 9), g = h.getSize(new Vector3());
-      assert(g.z > 5 && g.z < 7.5 && g.y < 4.2 && g.x < 5.5, `${name}: ${g.toArray().map(x => x.toFixed(2)).join(' × ')} m`);
+      // D843: 8,8 m ohne Barteln, so gross wie neben dem Mann in der Studie; die alte Fassung misst rund 6 m.
+      assert((fein ? g.z > 8 && g.z < 9.4 : g.z > 5 && g.z < 7.5) && g.y < 4.2 && g.x < 5.5, `${name}: ${g.toArray().map(x => x.toFixed(2)).join(' × ')} m`);
       // Der Ursprung liegt 1,1 m über dem Bett (`REGENT_WASSERHOEHE` in der Szene).
       assert(h.min.y > -1.1, `${name}: ${h.min.y.toFixed(2)} m, unter dem Flussbett`);
+      // D843: Der Bach ist 0,85 m tief. Ein Wels liegt darin auf, er schwebt nicht darüber.
+      if (fein) assert(h.min.y < -1, `${name}: ${h.min.y.toFixed(2)} m, über dem Bett`);
       assert(augen.getVertexPosition(0, v).applyMatrix4(augen.matrixWorld).z < -1.8, name + ': Kopf vorn');
-      spur.push(alle.find(n => n.name.startsWith('Filter'))!.getVertexPosition(900, new Vector3()));
+      spur.push(alle.find(n => n.name.startsWith(fein ? 'Befall' : 'Filter'))!.getVertexPosition(900, new Vector3()));
     }
     assert(spur.some(s => s.distanceTo(spur[0]) > .003), name + ' steht still');
     p.ende();

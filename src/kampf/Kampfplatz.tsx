@@ -47,7 +47,7 @@ import { neuerWildrueckzug } from './wildrueckzug.js';
 import { useMarionette } from '../scenes/Marionette.js';
 import { useGelenktier } from '../scenes/Gelenktier.js';
 import { MOLCH, molchTat } from '../world/molch-bewegung.js';
-import { WOLF_K7 } from '../world/wolf-bewegung.js';
+import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
 import { PALETTE } from '../world/palette.js';
@@ -500,7 +500,7 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
   const grathorn = useGLTF('/creatures/grathorn.glb').scene;
   const wolf = useGLTF('/creatures/k7-wolf.glb').scene;
   // Die Kampfvarianten mit Rig (D172). Die statischen bleiben geladen: Sie tragen den Anbau.
-  const wolfRig = useGLTF(WOLF_K7.datei);
+  const wolfRig = useGLTF(WOLF_IM_SPIEL.datei);
   const grathornRig = useGLTF('/creatures/kampf/grathorn.glb');
   const fuchs = useGLTF('/creatures/spuerfuchs.glb').scene, gams = useGLTF('/creatures/nebelgams.glb').scene;
   const fuchsRig = useGLTF('/creatures/kampf/spuerfuchs.glb'), gamsRig = useGLTF('/creatures/kampf/nebelgams.glb');
@@ -1812,7 +1812,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
   let straff = 0, steht = false, halten = true, fuesse = true, tempo = v, blick = true, gier = g.blick;
   const einmal = (a: THREE.AnimationAction | null, haelt = true) => { if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = haelt; } return a; };
   const schleife = (a: THREE.AnimationAction | null) => { if (a) { a.setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false; } return a; };
-  const standClip = mensch ? cfg.stand ?? 'Klinge_Stand' : 'Idle';
+  const standClip = mensch ? cfg.stand ?? 'Klinge_Stand' : 'Lauern';   // Tiere ohne diesen Clip stehen in `Idle`
   const aufgegeben = g.aufgegeben !== undefined && mensch;
   // Gang: Gangart und Rate aus dem gemessenen Tempo der Clips.
   const gehe = (tempoJetzt: number, rueckwaerts = false): THREE.AnimationAction | null => {

@@ -5,6 +5,9 @@
 import { AnimationMixer, Group, Mesh, type AnimationAction, type AnimationClip, type Object3D } from 'three';
 import { clone as klonSkelett } from 'three/addons/utils/SkeletonUtils.js';
 
+/** D840: `?tierfein=1` zeigt die Tiere mit gebackenen Karten (`tools/tiere/*fein.mjs`). Vorgabe wird das erst nach Bildabnahme. */
+export const TIERFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tierfein') === '1';
+
 export interface Gelenkart {
   name: string;
   datei: string;
@@ -14,6 +17,8 @@ export interface Gelenkart {
   schritt: number;
   /** Ab diesem Tempo (m/s) läuft das Tier mit eigenem Clip und eigener Weite. */
   lauf?: { clip: string; ab: number; weite: number };
+  /** D841: Clip, in dem ein befallenes Tier steht. Geheilt richtet es sich auf (`Idle`). */
+  lauer?: string;
   /** Halbe Standlänge und -breite zwischen den Füssen, für die Lage am Hang. */
   stand: { lang: number; breit: number };
   /** Abstand in Metern, ab dem die Fernstufe genügt. */
@@ -30,7 +35,8 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
   const teile: Record<string, Object3D> = {};
   modell.traverse(o => {
     if (!(o instanceof Mesh)) return;
-    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    // Fellkarten werfen keinen Schatten; die Kontur im Schatten trägt der Körper darunter.
+    o.castShadow = o.name !== 'Haare'; o.receiveShadow = true; o.frustumCulled = false;
     teile[o.name] = o;
   });
   const weit = art.koerper[0] + '_fern';
@@ -46,7 +52,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
   for (const c of vorlage.animations) {
     const a = mixer.clipAction(c); a.play(); a.weight = 0; a.paused = true; aktionen.set(c.name, a);
   }
-  for (const n of ['Idle', 'Walk', 'Attack', 'Idle_HitReact_Left', 'Idle_HitReact_Right', 'Death', ...(art.lauf ? [art.lauf.clip] : [])]) if (!aktionen.has(n)) throw new Error(`Clip fehlt (${art.name}): ${n}`);
+  for (const n of ['Idle', 'Walk', 'Attack', 'Idle_HitReact_Left', 'Idle_HitReact_Right', 'Death', ...(art.lauf ? [art.lauf.clip] : []), ...(art.lauer ? [art.lauer] : [])]) if (!aktionen.has(n)) throw new Error(`Clip fehlt (${art.name}): ${n}`);
   let phase = 0, uhr = 0, tempo = 0, rennt = false, nick = 0, roll = 0, neu = true;
   const zuvor = { x: 0, z: 0 };
   return {
@@ -63,7 +69,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
       if (!sprung && dt > 0) tempo += (weg / dt - tempo) * Math.min(1, dt * 8);
       if (art.lauf) rennt = tempo > art.lauf.ab * (rennt ? .85 : 1);
       if (!sprung) phase = (phase + weg / ((rennt ? art.lauf!.weite : art.schritt) * skala)) % 1;
-      const ziel = tat ?? (geht ? rennt ? art.lauf!.clip : 'Walk' : 'Idle');
+      const ziel = tat ?? (geht ? rennt ? art.lauf!.clip : 'Walk' : krank && art.lauer ? art.lauer : 'Idle');
       // Eine Tat des Kampfes wirkt sofort nach ihrer Uhr, nur das Gewicht blendet.
       const schritt = neu ? 1 : Math.min(1, dt / BLENDE);
       let summe = 0;
@@ -72,7 +78,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
         a.setEffectiveWeight(a.weight / summe);
         const dauer = a.getClip().duration;
         if (name === 'Walk' || name === art.lauf?.clip) a.time = phase * dauer;
-        else if (name === 'Idle') a.time = uhr % dauer;
+        else if (name === 'Idle' || name === art.lauer) a.time = uhr % dauer;
         else if (name === tat) a.time = Math.min(.9999, Math.max(0, zeit)) * dauer;
       }
       mixer.update(0);

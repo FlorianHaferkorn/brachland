@@ -113,6 +113,16 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `tiere/wolfbau.mjs` | D764: K7-Wolf mit Klemmrippen, abnehmbarem Befall und neu geführtem Schritt auf dem Skelett von `public/creatures/kampf/k7-wolf.glb` → `public/creatures/k7-wolf-gelenk.glb` |
 | `tiere/spielpaket.mjs` | D762: `spielpaket.mjs <fuchs\|wels> [ausgabe.glb]` legt gleichartige Netze einer Referenz zusammen, verringert sie und packt die Karten als WebP |
 | `tiere/vorschau.mjs` | D761: Formvorschau eines Tiermodells mit Clip und Zeitpunkt als PNG, in reinem Node. Für Form, Farbe und Pose beim Bauen, kein Ersatz für Bilder aus dem Spiel |
+| `tiere/hautbau.mjs` | D840: gemeinsames Werkzeug: Abwicklung, gebackene Karten (Farbe, Normale, Rauheit), Fell- und Faserkarten, GLB schreiben. Kein eigener Aufruf |
+| `tiere/tierkoerper.mjs` | D840/D841: gemeinsames Werkzeug: Vorbildkörper glatt auf fremde Gelenke verformen, Haltung und Beinlängen aller Clips ändern, Ort aus dem Zielbild in die Bindelage zurückrechnen. Kein eigener Aufruf |
+| `tiere/befallbau.mjs` | D841: gemeinsames Werkzeug: Waben, Porlingsplatten, Faserbänder, Musterstreifen im Atlas. Kein eigener Aufruf |
+| `tiere/fuchsfein.mjs` | D840: Spürfuchs, feine Fassung mit gebackenen Karten → `public/creatures/spuerfuchs-marionette.glb`. Reines Node, rund eine Minute, ohne Messsperre |
+| `tiere/wolffein.mjs` | D841: K7-Wolf, feine Fassung → `public/creatures/k7-wolf-fein.glb`. Reines Node, rund eine halbe Minute |
+| `tiere/molchfein.mjs` | D842: Myzelmolch, feine Fassung → `public/creatures/myzelmolch-fein.glb`. Reines Node, rund 20 s |
+| `tiere/welsfein.mjs` | D843: Flussvater, feine Fassung nach den Rissen der Studie, liegt auf dem Bachbett auf → `public/creatures/flussvater-fein.glb`. Reines Node, rund 30 s |
+| `tiere/umriss.mjs` | D841: **Stimmt die Grundform?** Legt den Seitenumriss eines Modells im Clip über den abgelesenen Umriss des Zielbilds, nennt Deckung in Prozent und Abweichung in cm je Körperteil. Vor jeder Oberfläche laufen lassen |
+| `tiere/vorschau-karten.mjs` | D840: Vorschau mit Karten, Normalen und Schatten in reinem Node, auch mit Perspektive (`nah=`, `mitte=`, `halb=`) für den Vergleich mit dem Zielbild. Kein Ersatz für Bilder aus dem Spiel |
+| `mess/tierwelt.mjs` | D840: Tier in Welt und Kampf, zwei Fassungen bei gleicher Kamera, dazu Bildzeit in der Folge alt, neu, neu, alt. `gegner=wolf` stellt beide auf den Kampfplatz. Nur über die Messsperre |
 | `mess/tierbild.mjs` | D761: Tierprüfstand im Browser (WebGPU), Vergleich mehrerer Dateien aus gleichen Ansichten, nennt Dreiecke und Zeichenaufrufe. Nur über die Messsperre |
 | `mess/heldbild.mjs` | D760: Figurenprüfstand im Browser für Gestalten der Hauptfigur (Kopf, Profil, Stand, Rücken, Spielkamera). Nur über die Messsperre |
 | `heldfein.mjs` | D760: spielbare Brachgängerin aus der Detailstudie `assets/referenz/duo03` (1.419.252 → rund 73.000 Dreiecke, 4 Netze, dazu eine Schattenhülle mit höchstens 4.000 Dreiecken). Reines Node: Flächen mit `meshoptimizer` verringert, Haar aus `haarbau.mjs`, Sommersprossen im Hautbild, Kopf, Hände, Augen und Brauen in einem Bildatlas, gekachelte Stoffe als Bildstapel (`../src/spieler/lagenstoff.ts`), Lidschluss als Formspur → `public/figuren/held/w-waldlaeufer-fein.glb` |

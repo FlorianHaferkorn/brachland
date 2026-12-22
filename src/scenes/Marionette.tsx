@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { TIERFEIN } from '../world/gelenktier.js';
 import { FUCHSMASS, baueSpuerfuchsBewegung, type SpuerfuchsLauf } from '../world/spuerfuchs-bewegung.js';
 
 let vorlage: Promise<GLTF> | undefined;
+const DATEI = TIERFEIN ? '/creatures/spuerfuchs-marionette.glb' : '/creatures/spuerfuchs-endwirt.glb';
 type Boden = (x: number, z: number) => number;
 
 /** Nur der lokale Endwirt lädt das Skelett. Geometrie und Material gehören beiden Ansichten gemeinsam. */
@@ -16,7 +18,7 @@ export function useMarionette(aktiv: boolean, hoeheAn: Boden) {
   useEffect(() => {
     if (!aktiv) return;
     let offen = true, rig: Pose | undefined;
-    vorlage ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/creatures/spuerfuchs-endwirt.glb').catch(fehler => {
+    vorlage ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(DATEI).catch(fehler => {
       vorlage = undefined;
       throw fehler;
     });

@@ -5,10 +5,10 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { baueGelenktier, type Gelenkart, type Tierlage } from '../world/gelenktier.js';
 import { MOLCH } from '../world/molch-bewegung.js';
-import { WOLF_K7 } from '../world/wolf-bewegung.js';
+import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 
 /** Arten, die in der Welt mit Gelenken laufen. */
-export const GELENKARTEN: Readonly<Record<string, Gelenkart>> = { myzelmolch: MOLCH, 'k7-wolf': WOLF_K7 };
+export const GELENKARTEN: Readonly<Record<string, Gelenkart>> = { myzelmolch: MOLCH, 'k7-wolf': WOLF_IM_SPIEL };
 const vorlagen = new Map<string, Promise<GLTF>>();
 function ladeVorlage(datei: string) {
   let v = vorlagen.get(datei);

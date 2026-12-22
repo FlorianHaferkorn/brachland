@@ -141,6 +141,8 @@ import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { GELENKARTEN, Gelenktier } from './Gelenktier.js';
 import { Flussvater, type Wehrlage } from './Flussvater.js';
+import { TIERFEIN } from '../world/gelenktier.js';
+import { wehrlager } from '../world/wehrlager.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
@@ -3941,8 +3943,10 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, kreatur, gestalt, geheilt, ziel, onNah }: {
+function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah }: {
   ort: [number, number, number];
+  /** D843: feste Drehung längs im Bach; ohne sie taucht er und wendet sich ganz zum Spieler (D243). */
+  lager?: number;
   kreatur: string;
   /** Silhouette; `null` heisst: besiegt, der Ort bleibt leer (D240). */
   gestalt: THREE.BufferGeometry | null;
@@ -3978,7 +3982,8 @@ function Regentenort({ ort, kreatur, gestalt, geheilt, ziel, onNah }: {
       // Schritt vor und zurück kein Wippen erzeugt.
       const soll = 1 - Math.min(1, Math.max(0, (abstand - REGENT_AB) / (REGENT_BLICK - REGENT_AB)));
       tauchen.current += (soll - tauchen.current) * Math.min(1, dt * 0.6);
-      gruppe.current.position.y = bodenliegend ? darstellung[1]
+      // D843: Die feine Fassung des Welses liegt auf dem Bett, abgetaucht steckte sie im Kies.
+      gruppe.current.position.y = bodenliegend || lager !== undefined ? darstellung[1]
         : ort[1] - (1 - tauchen.current) * REGENT_TAUCHTIEFE + Math.sin(uhr.current * 0.5) * 0.22;
       // Zuwenden: Innerhalb der Blickweite dreht er den Kopf (−Z) zum Spieler, aber schräg —
       // drei Viertel, damit die Flanke mit den Rohren im Bild bleibt. Schwer und langsam.
@@ -3989,7 +3994,10 @@ function Regentenort({ ort, kreatur, gestalt, geheilt, ziel, onNah }: {
         d = Math.atan2(Math.sin(d), Math.cos(d));
         blick.current += d * Math.min(1, dt * 0.35);
       }
-      gruppe.current.rotation.y = (blick.current ?? 0) + Math.sin(uhr.current * 0.22) * 0.12;
+      // Im Bach ist kein Platz zum Wenden, und ein Fisch hat keinen Hals: Er lehnt sich nur in die Richtung.
+      const zu = lager === undefined || blick.current === null ? 0 : Math.atan2(Math.sin(blick.current - lager), Math.cos(blick.current - lager));
+      gruppe.current.rotation.y = lager === undefined ? (blick.current ?? 0) + Math.sin(uhr.current * 0.22) * 0.12
+        : lager + Math.max(-.12, Math.min(.12, zu)) + Math.sin(uhr.current * .22) * .02;
     }
     if (!p || !onNah) return;
     const nah = abstand <= REGENT_AB;
@@ -6857,11 +6865,15 @@ export function RegionsSzene({
     !!geheilt, (x, z) => hoeheAufFlaeche(feld, x, z)), [regionsinhalt?.id, regent, geheilt, feld]);
   useEffect(() => () => brutgelege?.entsorge(), [brutgelege]);
 
+  const regentLager = useMemo(() => (TIERFEIN && regent?.kreatur === 'flussvater'
+    ? wehrlager((x, z) => hoeheAufFlaeche(feld, x, z), regent.ort[0], regent.ort[1]) : null), [regent, feld]);
   const regentOrt = useMemo<[number, number, number] | null>(
-    () => (regent
+    () => (regentLager
+      ? [regentLager.x, hoeheAufFlaeche(feld, regentLager.x, regentLager.z) + REGENT_WASSERHOEHE, regentLager.z]
+      : regent
       ? [regent.ort[0], hoeheAufFlaeche(feld, regent.ort[0], regent.ort[1]) + REGENT_WASSERHOEHE, regent.ort[1]]
       : null),
-    [regent, feld],
+    [regent, regentLager, feld],
   );
 
   const funde = useMemo(
@@ -7011,7 +7023,7 @@ export function RegionsSzene({
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} />
+        <Regentenort ort={regentOrt} lager={regentLager?.drehung} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />
