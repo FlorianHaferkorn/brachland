@@ -41,6 +41,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { baueHoehenfeld, baueKachelraster, lodFuerAbstand, baueKachelGeometrie,
          hoeheAufFlaeche, spiegelAufFlaeche, aufsatzboden, type HoehenFeld, type Kachel } from '../world/lod.js';
 import { benutzeSteuerung, type Stoecke } from '../spieler/steuerung.js';
+import { BEWOHNER_AN, LAGE, type Tagesgang } from '../bewohner/gang.js';
+import { blickImGespraech, useTagesgang } from './tagesfigur.js';
 import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spieler/blickneigung.js';
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
@@ -2751,9 +2753,11 @@ const MENSCH_PAUSE: [number, number] = [6, 14];
  * Dasselbe Wind-/Randmaterial wie Kreaturen und Spielerin, ein Material je
  * Figur (eigene Uniforms), ein Draw Call.
  */
-function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, ausflug, unterwegs = false, melde }: {
+function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, ausflug, unterwegs = false, melde, tag }: {
   ortId: string;
   figur: string; blick: number;
+  /** D864: eigener Tagesablauf statt Wegstück und Abendgang. */
+  tag?: Tagesgang;
   /** Meldet die Weltlage der Figur (D178) — für das Ansprechen. */
   melde?: (x: number, z: number) => void;
   /** Tagesroutine (D177): Weltpunkt, zu dem der Bewohner geht, solange `unterwegs`. */
@@ -2842,6 +2846,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   const weg = useRef({ t: 0, richtung: 1, pause: 4 + ((blick * 7919) % 100) / 100 * 8, winkt: false, ruhig: false });
   const wurzelY = useRef<number | null>(null);
   const ausflugRef = useRef({ t: 0 });
+  const tagesgang = useTagesgang(tag, ortId, scene, gruppe, clips, wechsle, hoeheAn, ziel);
   // D217: Füsse auf den Boden auch für Bewohner — nur in der Nähe (Kosten je Figur und Bild).
   const fuss = useRef<FussZustand>(neuerFussZustand());
   const sohle = useMemo(() => hg && baueSohlenkontakt(scene), [scene, !!hg]);
@@ -2853,7 +2858,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   useFrame(({ camera: kamera, size, viewport }, dt) => {
     const g = gruppe.current, p = ziel.current?.position;
     const w = weg.current;
-    if (g && p) {
+    if (g && tagesgang) tagesgang(g, dt);
+    else if (g && p) {
       const wp = g.getWorldPosition(new THREE.Vector3());
       const d = Math.hypot(p.x - wp.x, p.z - wp.z);
       if (d < WINK_AB && !gewinkt.current) {
@@ -2945,7 +2951,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
         schuerze.current.passeAn();
       }
     }
-    if (melde && g) { const wp = g.getWorldPosition(_meldeV); melde(wp.x, wp.z); }
+    if (melde && g && !tag) { const wp = g.getWorldPosition(_meldeV); melde(wp.x, wp.z); }
   });
   return (
     <group ref={gruppe} rotation={[0, THREE.MathUtils.degToRad(blick), 0]}>
@@ -2958,6 +2964,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
 export type OrtsArt = 'zuflucht' | 'bewohner';
 export interface Ortsmarke {
   id: string; art: OrtsArt; position: [number, number, number];
+  /** D864: Bewohner mit eigenem Tagesablauf. */
+  tag?: Tagesgang;
   /** Figur aus der Menschenkette (D143) — Bewohner mit Modell statt Silhouette. */
   figur?: string;
   /** Blickrichtung in Grad wie `?absetzen=`. */
@@ -3765,7 +3773,9 @@ function Beckenspiegel({ becken, objekt, tageszeit }: {
   return null;
 }
 
-function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39 }: {
+function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf }: {
+  /** D864: für die Frage, ob eine Waffe gezogen ist. */
+  kampf?: React.RefObject<KampfFigur | null>;
   orte: Ortsmarke[];
   /** Für die Tagesroutine der Dorfbewohner (D177). */
   tageszeit?: number;
@@ -3821,10 +3831,12 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39 }: {
 
   useFrame(() => {
     const p = ziel.current?.position;
+    if (BEWOHNER_AN) LAGE.waffe = !!kampf?.current && !kampf.current.waffeVerstaut;
     if (!p || !onNah) return;
     let naechster: string | null = null, beste = ORT_AB;
     for (const o of orte) {
-      const [ox, oz] = lage.current.get(o.id) ?? [o.position[0], o.position[2]];
+      const f = o.tag && LAGE.figuren.get(o.id);
+      const [ox, oz] = f ? [f.x, f.z] : lage.current.get(o.id) ?? [o.position[0], o.position[2]];
       const d = Math.hypot(ox - p.x, oz - p.z);
       if (d < beste) { beste = d; naechster = o.id; }
     }
@@ -3843,10 +3855,10 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39 }: {
             </>
           ) : o.figur && !istAus('menschen') ? (
             <Suspense fallback={null}>
-              <Mensch ortId={o.id} figur={o.figur} blick={o.blick ?? 0} gang={o.gang} farben={o.farben}
+              <Mensch ortId={o.id} tag={o.tag} figur={o.figur} blick={o.blick ?? 0} gang={o.gang} farben={o.farben}
                       ziel={ziel} hoeheAn={hoeheAn} marke={bewohnerzeichen.material}
                       ausflug={abendZiel(o)} unterwegs={abends}
-                      melde={(x, z) => lage.current.set(o.id, [x, z])} />
+                      melde={(x, z) => { lage.current.set(o.id, [x, z]); if (BEWOHNER_AN) LAGE.figuren.set(o.id, { x, z, tut: 'stehen' }); }} />
             </Suspense>
           ) : (
             <mesh geometry={figur} material={tuch} castShadow receiveShadow />
@@ -4751,11 +4763,13 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
     kampfbewegung.vor = e0.vor;
     kampfbewegung.seit = e0.seit;
     kampfbewegung.rennen = e0.rennen;
-    const sperre = kampfSperre?.current ?? false;
+    // D864: Im Gespräch läuft das Bild weiter, die Spielfigur steht.
+    const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null;
     const zielt = kampfZielt?.current ?? false;
     const e = sperre ? { ...e0, vor: 0, seit: 0, springen: false, rennen: false } : e0;
     if (sperre) e0.springen = false;
     if (!zielt) gier.current += e0.drehRate * dt + e0.drehDelta;
+    if (LAGE.gespraech !== null && ziel.current) gier.current = blickImGespraech(gier.current, ziel.current.position, dt);
     neigeBlick(neigung.current, e0, dt, !zielt && (e.vor !== 0 || e.seit !== 0));
     e0.drehDelta = 0;
 
@@ -6623,7 +6637,7 @@ export interface RegionsSzeneProps {
   onFund?: (id: string) => void;
   /** Zufluchten und Bewohner in Weltkoordinaten (x, z). */
   orte?: { id: string; art: OrtsArt; ort: [number, number]; figur?: string; blick?: number;
-           gang?: number; farben?: Partial<Record<RollenSlot, string>>; abends?: string }[];
+           gang?: number; farben?: Partial<Record<RollenSlot, string>>; abends?: string; tag?: Tagesgang }[];
   /** ID des nächsten Ortes in Reichweite, oder null. Nur bei Wechsel gerufen. */
   onOrtNah?: (id: string | null) => void;
   /** Persistierter, nach erfolgreicher Rast veröffentlichter Wert. Nur die Spielprobe liest ihn. */
@@ -6999,7 +7013,7 @@ export function RegionsSzene({
 
   const ortsmarken = useMemo<Ortsmarke[]>(
     () => (orte ?? []).map(o => ({
-      id: o.id, art: o.art, figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends,
+      id: o.id, art: o.art, figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends, tag: o.tag,
       position: [o.ort[0], hoeheAufFlaeche(feld, o.ort[0], o.ort[1]), o.ort[1]],
     })),
     [orte, feld],
@@ -7127,7 +7141,7 @@ export function RegionsSzene({
       )}
       {ortsmarken.length > 0 && (
         <Orte orte={ortsmarken} ziel={ref} onNah={onOrtNah}
-              tageszeit={tageszeit}
+              tageszeit={tageszeit} kampf={kampfFigur}
               hoeheAn={trittflaeche(feld).hoehe} />
       )}
       {lagerstellen && lagerstellen.length > 0 && (

@@ -10,7 +10,7 @@
  * auseinanderläuft, fällt es beim Start auf statt mitten im Kampf.
  */
 import { FLUSSVATER_PROTOKOLL } from '../spiel/regentenprotokoll.js';
-import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie, Stueck } from './schema.js';
+import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Bewohner, Gespraech, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie, Stueck } from './schema.js';
 import { baueRevierwelt, regelnAus } from '../spiel/reviere.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import ENDEN_ROH from '../../content/enden.json';
@@ -31,6 +31,8 @@ const fassadeRoh = import.meta.glob('../../content/fassaden/*.json', { eager: tr
 const auftragRoh = import.meta.glob('../../content/auftraege/*.json', { eager: true, import: 'default' }) as Roh;
 const regionRoh = import.meta.glob('../../content/regions/*.json', { eager: true, import: 'default' }) as Roh;
 const wanderfigurRoh = import.meta.glob('../../content/wanderfiguren/*.json', { eager: true, import: 'default' }) as Roh;
+const bewohnerRoh = import.meta.glob('../../content/bewohner/*.json', { eager: true, import: 'default' }) as Roh;
+const gespraechRoh = import.meta.glob('../../content/gespraeche/*.json', { eager: true, import: 'default' }) as Roh;
 const revierRoh = import.meta.glob('../../content/reviere/*.json', { eager: true, import: 'default' }) as Roh;
 
 function lade<T>(roh: Roh, schema: { parse: (x: unknown) => T }, was: string): Map<string, T> {
@@ -61,16 +63,21 @@ if (FRAGMENTE.has(protokoll.id) || REGENTEN.get(protokoll.regent)?.region !== pr
 export const FUNDTEXTE = new Map<string, Pick<Fragment, 'id' | 'titel' | 'text'>>(FRAGMENTE);
 FUNDTEXTE.set(protokoll.id, protokoll);
 export const ORTE = lade(ortRoh, Ort, 'Ort');
-for (const [id, platz] of Object.entries(STUECK?.plaetze ?? {})) {
-  // Draußen am Bach gibt es weder Stube noch Wirtshausabend.
+/** D862: Tageslauf, Gespräch und Bemerkungen je Bewohner. Die ID ist die des Orts. */
+export const BEWOHNER = lade(bewohnerRoh, Bewohner, 'Bewohner');
+for (const [id, { platz, text }] of Object.entries(STUECK?.plaetze ?? {})) {
+  // Draußen am Bach gibt es weder Stube noch Wirtshausabend. Derselbe Ort zieht um, niemand steht doppelt (D866).
   const { innen: _innen, abends: _abends, textAbend: _textAbend, ...ort } = ORTE.get(id)!;
-  ORTE.set(id, { ...ort, ...platz, gang: 1 });
+  const p = BEWOHNER.get(id)?.plaetze[platz];
+  if (!p) throw new Error(`Stück '${STUECK!.id}': Platz '${platz}' fehlt bei '${id}'.`);
+  ORTE.set(id, { ...ort, ort: p.ort, blick: p.blick, ...(text && { text }), gang: 1 });
 }
 /** D291: Fassaden-Steckbriefe der story-relevanten Gebäude (leer, bis Fotos da sind). */
 export const FASSADEN = lade(fassadeRoh, Fassade, 'Fassade');
 export const AUFTRAEGE = [...(STUECK ? [STUECK.auftrag] : []), ...lade(auftragRoh, Auftrag, 'Auftrag').values()]
   .filter(a => !STUECK || a === STUECK.auftrag || !(a.geber in STUECK.plaetze));
 export const REGIONEN = lade(regionRoh, Region, 'Region');
+export const GESPRAECHE = lade(gespraechRoh, Gespraech, 'Gespräch');
 /** D375: Fraktionsfiguren mit Stationen (Story-Bibel v2 §5). Wo sie steht, sagt `spiel/wanderfiguren.ts`. */
 export const WANDERFIGUREN = [...lade(wanderfigurRoh, Wanderfigur, 'Wanderfigur').values()];
 /** D801: die drei Enden, ihre Fäden und der Ort der Entscheidung. Rechnung in `spiel/enden.ts`. */

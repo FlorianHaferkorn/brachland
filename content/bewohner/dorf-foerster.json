@@ -1,0 +1,63 @@
+{
+  "id": "dorf-foerster",
+  "ort": "dorf-foerster",
+  "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-rein",
+          "bei": "dorf-magd"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Den Wolf kennt man. Der hat hier nie einen an sich herangelassen."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-tot",
+          "bei": "dorf-magd"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Da müsste man jetzt nach den Hasen schauen. Die fressen einem die ganze Pflanzung weg."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-geschwiegen",
+          "bei": "dorf-magd",
+          "vorHeute": true
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Die Magd sieht man jetzt vor Tag schon am Bach. Da friert man ja beim Zuschauen."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Mit dem Blut am Ärmel würde man heute nicht mehr in den Wald gehen. Das riecht alles, was da herumläuft."
+        }
+      ]
+    }
+  ]
+}

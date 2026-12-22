@@ -157,7 +157,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
                   <div style={{
                     fontFamily: 'ui-monospace, monospace', fontSize: 11,
                     color: fortschritt.erfuellt ? GOLD : NEBENTEXT, marginBottom: 8,
-                  }}>{zielText(a.ziel, fortschritt)}</div>
+                  }}>{zielText(a.ziel, fortschritt, a.zielsatz)}</div>
 
                   {lage === 'offen' && (
                     <button onClick={() => erledige(() => onAnnehmen(a.id))} style={{

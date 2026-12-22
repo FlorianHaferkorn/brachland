@@ -88,6 +88,8 @@ owns: *.json
 | `gegenstaende/` | 52 Gegenstände mit eigenem Index — Heilung, Wiederbelebung, Reinigung, Fanghilfen, Fokus, Reinkultur-Komponenten (D240); seit D393 Material Stufe 1–4, Werkzeuge, Zeug, Fundwaffen, Wissen, Zugang, Zutaten, Eichsiegel; seit D400 Bruchstücke und Bossteile für Dauersude, vier Beigaben, Einsicht; seit D410 vier Betriebsstoffe für Geräte. Siehe `gegenstaende/_INDEX.md` |
 | `fragmente/` | Fundstücke an OSM-Orten mit eigenem Index — die Geschichte der Region, ohne Sprecher. Siehe `fragmente/_INDEX.md` |
 | `orte/` | Zufluchten und Bewohner an OSM-Gebäuden; seit D375 die Enklave auf der Hangterrasse und Zufluchten in Ringen darum. Siehe `orte/_INDEX.md` |
+| `bewohner/` | D862 · Tagesablauf mit Plätzen und Fußwegen, Bemerkungen im Vorbeigehen. Siehe `bewohner/_INDEX.md` |
+| `gespraeche/` | D862 · Gespräche als Graph mit Bedingungen, Wahl und Folgen (ADR-0022). Siehe `gespraeche/_INDEX.md` |
 | `wanderfiguren/` | **Fraktionsfiguren mit Stationen** (D375, Story-Bibel v2 §5): je Fraktion eine je Region, drei bis fünf Stationen, zieht mit dem Weltzustand weiter. Siehe `wanderfiguren/_INDEX.md` **D405:** Der Zähler (`zaehler.json`) trägt an seiner `eingriffe`-Bedingung `gewichte` — getötet 1, gereinigt 0,25 (D404); `../src/spiel/wanderfiguren.ts` rechnet damit **D416:** Station 4 des Zählers endet mit `misstraut` (Stufe „vertraut“). |
 | `enden.json` | D801 · **Die drei Enden**: Fäden je Region, Schwelle, Ort der Entscheidung, Bildfolgen. Vorgabe aus (`aktiv`), zur Probe `?enden=1`. Rechnung in `../src/spiel/enden.ts`, Ort und Vorgabe offen (A-59) |
 | `stueck/` | D809 · Das Stück der 20 Minuten, „Der Eimer“, hinter `?stueck=1`. Siehe `stueck/_INDEX.md` |

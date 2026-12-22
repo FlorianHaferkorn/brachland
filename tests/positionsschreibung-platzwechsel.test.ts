@@ -151,7 +151,7 @@ function profil() {
         problem = ok ? null : 'aktuell';
         return ok;
       })) ?? false,
-      einstieg: geladen.stand, AKTIVE_REGION: geladen.stand.region, MESSADRESSE: false, KAMPFPLATZ: false, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
+      einstieg: geladen.stand, AKTIVE_REGION: geladen.stand.region, MESSADRESSE: false, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
       menueSchalter: { aktiv: () => false }, orttasten: { aktiv: () => false }, fundtasten: { oeffne: () => {} },
       setErstsatz: () => {}, setOrtOffen: () => {}, lehrankunft: () => undefined, HIESIGE_WANDERFIGUREN: [],
       setFragment: () => {}, aufwachSperre: { current: false }, ausstehendeUmweltniederlage: { current: null },

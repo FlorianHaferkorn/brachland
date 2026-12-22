@@ -282,6 +282,18 @@ owns: *.ts, *.tsx
 | `world/pegellatte.ts` | D659 · Alter Pegel am Fundort mit Draht und 19 Kerben. |
 | `world/wasserfeld.ts` | `querAn` (D263): nächster Bachabschnitt mit Querrichtung für das Querbett. Wassertiefe an einem Punkt: 1.506 Bachsegmente in 32-m-Eimern **plus 11 Weiher als Polygone**, mit konservativem Rechteckvorfilter (D254). Grundlage von Waten, Schwimmen und dem aus dem Gelände geschnittenen Bett. |
 | `spiel/auftraege.ts` | Auftragsfortschritt, **abgeleitet** aus besiegten/gereinigten Vorkommen und gelesenen Fragmenten. Kein eigener Zähler, deshalb keine zweite Wahrheit. D375: Zielart `reinige` statt `fange`; `Taten.gereinigt` bekommt aus `main.tsx` vorerst `gefangen` |
+| `bewohner/uhr.ts` | D862 · Spieluhr in Tagen, `TAG_SEKUNDEN`. Rein. |
+| `bewohner/bedingungen.ts` | D862 · Bedingungen gegen Welt, Gedächtnis und Augenblick; `zuTagesbeginn`. Rein. |
+| `bewohner/gedaechtnis.ts` | D862 · Merker, Gehörtes nach Wortlaut, Taten seit dem letzten Gespräch, Ausgang mit genau einem Tier. Rein. |
+| `bewohner/gespraech.ts` | D862 · Gespräch als Graph: `beginne`, `antworte`, `beende`. Rein. |
+| `bewohner/bemerkungen.ts` | D862 · Was jemand im Vorbeigehen sagt. Rein. |
+| `bewohner/tageslauf.ts` | D862 · Fahrplan über den Tag und Aufenthalt zu jeder Sekunde. Rein. |
+| `bewohner/pruefung.ts` | D862 · Sackgassen, tote Verweise, unerreichbare Knoten; für `validate` und Test. Rein. |
+| `bewohner/gang.ts` | D864 · Schalter `BEWOHNER_AN`, `Tagesgang` je Figur, `LAGE` zwischen Szene und Oberfläche. |
+| `bewohner/benutzeBewohner.ts` | D864 · Einziger Anschluss für `main.tsx`: Uhr, Gespräch, Bemerkungen, Speichern. |
+| `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. |
+| `scenes/Wassereimer.ts` | D864 · Zwei Blecheimer mit blauem Garn, ein Netz, ein Material. |
+| `ui/Gespraech.tsx` | D864 · Gesprächsfenster unten im Bild und Zeile für Bemerkungen. |
 | `spiel/wanderfiguren.ts` | D375: an welcher Station eine Fraktionsfigur steht (`stationVon`), abgeleitet aus Fundstücken, Regenten, Heilung und abgeholten Aufträgen. Seit D392 dazu `eingriffe` (getötet + gereinigt, der Zähler der Mönche) als Stationsbedingung. Nur diese eine Frage — Vertrauen, Scheitern und Enden sind nicht gebaut. `main.tsx` (`figurOrte`) zeigt die Figur dort wie einen Bewohner **D416:** Bedingung `misstraut` (Stufe „vertraut“: ≤ Schwelle und genug Reviere unberührt, `Weltstand.unberuehrtAnteil`); `eingriffe` zählt auch gemeldete Begegnungen. |
 | `spiel/enden.ts` | D801 · Welche der drei Enden offenstehen: Fäden aus `../content/enden.json` gegen den Spielstand, nichts gespeichert. |
 | `spiel/auftragstaten.ts` | D881: leitet aus dem Spielstand ab, was Aufträge einer Region zählen (Brücke, Altstände, geheilte Region). Für `main.tsx` und den Durchspieler. |

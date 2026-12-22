@@ -286,7 +286,7 @@ async function profil(mitAltemStand = false, fremdeZuflucht = false, startstand 
       REVIERWELT: revierwelt,
       REGION: undefined as typeof oental | undefined, AKTIVE_REGION: oental.id, REGENT_ID: regent.id,
       ORTE: new Map([[saal.id, saal], [torfstadel.id, torfstadel], [hinterauer.id, hinterauer]]), REGENTEN: new Map([[regent.id, regent]]),
-      MESSADRESSE: false, KAMPFPLATZ: false, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, ABSETZEN: undefined, ORTSPARAMETER: new URLSearchParams(location.search), LEERER_STAND,
+      MESSADRESSE: false, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, ABSETZEN: undefined, ORTSPARAMETER: new URLSearchParams(location.search), LEERER_STAND,
       seitennavigation, ablage, location, sessionStorage, URL, URLSearchParams, console, performance, nachbarAn,
       REGIONEN: regionen, AUFTRAEGE: moorauftraege, GEGENSTAENDE: proben,
       schliesseOrtsfenster: () => {}, lehrbeginn: () => undefined, setzeHeldWahl: () => {}, aktiverPlatz: () => 1,

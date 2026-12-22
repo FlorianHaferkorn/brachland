@@ -248,6 +248,8 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/spielweg.mjs` | D644 · Gehen per Tastatur und Maus, Positionskontrolle und Unterbrechungen. |
 | `mess/wolfkampf.mjs` | D809 · Wolf der Felsmulde nur über HUD und Tastatur reinigen oder töten. Genutzt von `mess/kapitelreise.ts --stueck`. |
 | `mess/kapitelreise.ts` | D802 · Spielt einen Kapitelweg aus `mess/reisen/*.json` ab der Figurwahl in Etappen unter fünf Minuten, nur über Tastatur und Maus. Jede Etappe setzt den Browserspeicher der vorigen fort. |
+| `mess/bewohnerprobe.ts` | D864 · Gespräche, Tageslauf, Waffe, Morgen danach und Bildzeit im gebauten Spiel, je Fall mit vorbereitetem Stand. |
+| `mess/terrassenraster.ts` | D862 · Höhe, Wasser, Hindernisse und Wege eines Ausschnitts als JSON, Grundlage der Fußwege. |
 | `mess/wegsuche.ts` | D802 · Kürzester begehbarer Weg auf den Kollisionen und Höhen des Spiels, 2-m-Raster. |
 | `mess/oental-antritt.mjs` | D644 · Spielbare Folge ab Figurwahl, Funde, Gespräche und bestätigte Rast bis zur Auswahl am Wehr. |
 | `mess/oental-antritt-punkte.json` | D644 · Wegpunkte und Aktionsradien auf dem Landweg im Œntal. |
