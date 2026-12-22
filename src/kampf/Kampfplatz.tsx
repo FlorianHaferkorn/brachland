@@ -40,6 +40,7 @@ import {
 } from './echtzeit.js';
 import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
 import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
+import { neuerStueckKampf, taktStueckKlang } from '../ton/stueckton.js';
 import { drueckeReinigen, rolleImGriff, reinigenLage, GRIFF_MELDUNG } from './markengriff.js';
 import { kampfbericht, KREATUR_DER_ART, type Kampfbericht } from './kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from './kampfabschluss.js';
@@ -691,7 +692,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   }, [figur, stand]);
   /** D427: zuletzt vertonter Schwung und Phase der Spielerin (Rolle beginnt, Schwung wird aktiv). */
   const tonZustand = useRef({ schwung: -1, phase: 'bereit' as Kaempfer['phase'] });
-  useEffect(() => { ladeKampfton(); }, []);
+  useEffect(() => { ladeKampfton(); neuerStueckKampf(); }, []);
   const ende = useRef<number | null>(null);
   /** D458: Standorte der Posenprobe (`?posenprobe=1`). */
   const probe = useRef<{ x: number; z: number; blick: number }[] | null>(null);
@@ -1247,6 +1248,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       spieleKampfton({ art: 'schritt' }, s.werte.rolle.dauer * KAMPFTON.schrittNachRolle);
     }
     tz.phase = s.phase;
+    // D824: Ton zum Wolf (Heulen, Ansage, Griff, Ausgang).
+    if (zeichnung) taktStueckKlang(w.gegner.flatMap((g, i) => (zeichnung.puppen[i]?.art !== 'wolf' ? [] : [{ id: g.id, phase: g.phase,
+      leben: g.leben, lebenMax: g.werte.lebenMax, reinigung: g.reinigung ?? 0, ausgang: g.ausgang,
+      abstand: Math.hypot(g.x - s.x, g.z - s.z), griff: s.phase === 'reinigen' && w.marke?.ziel === g.id }])));
 
     // ---- Übungsplatz neu aufstellen
     // D187: In der Galerie fällt niemand — Leben zurück, bevor das Ende zählt.

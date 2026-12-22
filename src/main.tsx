@@ -1641,7 +1641,7 @@ function App() {
     const takt = window.setInterval(() => {
       const jetzt = performance.now(), dtS = (jetzt - letzte) / 1000;
       letzte = jetzt;
-      taktUmwelt({ raster, position: spielerRef.current?.position, tageszeit: tageszeitRef.current, still: tonStill.current, dtS });
+      taktUmwelt({ raster, position: spielerRef.current?.position, tageszeit: tageszeitRef.current, still: tonStill.current, dtS, region: AKTIVE_REGION });
     }, 60);
     return () => window.clearInterval(takt);
   }, [welt]);
