@@ -99,7 +99,7 @@ import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt, gierNachlauf, KAMERA_NACHZUG } from '../kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -6248,10 +6248,7 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
      * hartes Ausfahren ein Sprung, sobald man an einem Baum vorbei ist. Also:
      * sofort näher, langsam wieder weiter.
      */
-    const versperrt: Versperrt = (x, y, z) => {
-      const [kx, kz] = kollision.schiebeRaus(x, z);
-      return kx !== x || kz !== z || y < hoeheAufFlaeche(feld, x, z) + 0.45;
-    };
+    const versperrt = kameraVersperrt(kollision, (x, z) => hoeheAufFlaeche(feld, x, z));
     // Erstes Bild hart setzen: sonst fliegt die Kamera aus dem Ursprung (y=0) zum
     // Startpunkt hoch — bei 170 m Geländehöhe eine sichtbare Sekunde durch den Berg.
     const drehpunkt = new THREE.Vector3(p.x, blickY, p.z);

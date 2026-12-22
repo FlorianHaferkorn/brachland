@@ -13,6 +13,28 @@
 export type Punkt = readonly [number, number, number];
 export type Versperrt = (x: number, y: number, z: number) => boolean;
 
+/** So weit unter dem Sturz (m) gilt für die Kamera schon Wand: Nahebene und Balkenbreite. */
+const STURZ_LUFT = 0.1;
+
+/**
+ * Was der Kamera im Weg ist: Wände und Stämme (`schiebeRaus`, nach oben unbegrenzt), der Boden — und über einer
+ * Türöffnung die Wand (D789): Ohne sie hielt die Kamera den Giebel für Luft, blieb draussen stehen und sah nur
+ * noch die Hütte, während die Figur drinnen war.
+ */
+export function kameraVersperrt(
+  k: { schiebeRaus(x: number, z: number): [number, number]; sturzHoehe?(x: number, z: number): number | null },
+  boden: (x: number, z: number) => number,
+): Versperrt {
+  return (x, y, z) => {
+    const [kx, kz] = k.schiebeRaus(x, z);
+    if (kx !== x || kz !== z) return true;
+    const g = boden(x, z);
+    if (y < g + 0.45) return true;
+    const sturz = k.sturzHoehe?.(x, z);
+    return sturz != null && y > g + sturz - STURZ_LUFT;
+  };
+}
+
 /**
  * Probenabstand in Metern. Fest je Meter, nicht fest je Strecke: Zwölf Proben auf zehn Meter liegen
  * 0,8 m auseinander und springen über einen Stamm (Radius 0,55–0,65 m) — im ersten Testlauf passiert.
