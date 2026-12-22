@@ -78,6 +78,14 @@ legeGestaltAn(scene, STANDARD_HELD, 'oberflaeche');
   assert(zaehle((x, y) => Math.abs(x) > .06 && y > .1 && y < .2) >= 24, 'Stiefelschaft fehlt in der Hülle');
 }
 
+// ---- Offener Kragen: im Ausschnitt liegt Haut vorn, daneben Stoff davor
+{
+  const strahl = new THREE.Raycaster(), vorn = (x: number, y: number) => { strahl.set(new THREE.Vector3(x, y, -1), new THREE.Vector3(0, 0, 1)); return strahl.intersectObjects(sichtbar.filter(o => !o.name.startsWith('Haar_')), false)[0]; };
+  scene.updateMatrixWorld(true);
+  for (const y of [1.45, 1.47, 1.49]) assert.equal(vorn(0, y)?.object.name, 'Kopf', `Ausschnitt bei ${y} m verdeckt`);
+  for (const x of [-.09, .09]) for (const y of [1.4, 1.44]) assert.notEqual(vorn(x, y)?.object.name, 'Kopf', `Haut stösst bei ${x}/${y} m durch die Jacke`);
+}
+
 // Lidschlag: schliesst ganz, öffnet ganz, und beide Netze laufen gleich.
 assert.equal(lidform(0), 0); assert.equal(lidform(.1), 1); assert.equal(lidform(1), 0);
 const lid = baueLidschlag(scene, () => 0)!;

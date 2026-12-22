@@ -221,6 +221,74 @@ for (const k of studie.getRoot().listNodes()) for (const p of k.getMesh()?.listP
   protokoll.push([name, mat.getName(), vorher, n.idx.length / 3]);
   teile.set(name + '/' + mat.getName(), { n, mat });
 }
+
+// ---- Offener Kragen nach dem Zielbild: Die Studie trägt die Jacke bis an den Hals geschlossen.
+const stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const hol = name => { const t = [...teile].filter(([k]) => k.startsWith(name + '/')); assert.equal(t.length, 1, name); return t[0][1]; };
+/** Vorderste Fläche des Netzes an der Stelle (x, y) mit den Gewichten der nächsten Ecke, sonst `null`. Vorn ist −z. */
+function vorderseite(n, x, y) {
+  let z = Infinity, ecke = -1;
+  for (let t = 0; t < n.idx.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => 3 * n.idx[t + k]), P = n.pos, D = (P[b] - P[a]) * (P[c + 1] - P[a + 1]) - (P[c] - P[a]) * (P[b + 1] - P[a + 1]); if (Math.abs(D) < 1e-12) continue;
+    const u = ((x - P[a]) * (P[c + 1] - P[a + 1]) - (P[c] - P[a]) * (y - P[a + 1])) / D, v = ((P[b] - P[a]) * (y - P[a + 1]) - (x - P[a]) * (P[b + 1] - P[a + 1])) / D; if (u < 0 || v < 0 || u + v > 1) continue;
+    const q = P[a + 2] + u * (P[b + 2] - P[a + 2]) + v * (P[c + 2] - P[a + 2]); if (q < z) { z = q; ecke = (u > v ? (u > 1 - u - v ? b : a) : v > 1 - u - v ? c : a) / 3; }
+  }
+  return ecke < 0 ? null : { z, ecke };
+}
+/** Normalen aus den Dreiecken, über Nähte im Bild hinweg gemittelt; nur für die markierten Ecken. */
+function glaette(n, welche) {
+  const ort = i => [0, 1, 2].map(k => Math.round(n.pos[3 * i + k] * 2e4)).join(), summe = new Map();
+  for (let t = 0; t < n.idx.length; t += 3) { const e = [0, 1, 2].map(k => n.idx[t + k]), P = e.map(i => n.pos.slice(3 * i, 3 * i + 3)), N = kreuz(sub(P[1], P[0]), sub(P[2], P[0])); for (const i of e) { const o = ort(i), a = summe.get(o) ?? [0, 0, 0]; summe.set(o, a.map((v, k) => v + N[k])); } }
+  for (const i of welche) { const N = eins(summe.get(ort(i))); for (let k = 0; k < 3; k++) n.nor[3 * i + k] = N[k]; }
+}
+/** Schneidet weg, wo `feld` negativ ist, mit neuen Ecken genau auf der Schnittlinie. Liefert die Schnittkanten. */
+function trenne(n, feld) {
+  const f = []; for (let i = 0; i < n.pos.length; i += 3) f.push(feld(n.pos.slice(i, i + 3)));
+  const neu = new Map(), idx = [], kanten = [];
+  const mitte = (a, b) => { const s = a < b ? a + ',' + b : b + ',' + a; if (neu.has(s)) return neu.get(s); const t = f[a] / (f[a] - f[b]), i = n.pos.length / 3; for (const [k, w] of [['pos', 3], ['nor', 3], ['uv', 2], ['far', 3]]) for (let j = 0; j < w; j++) n[k].push(n[k][a * w + j] * (1 - t) + n[k][b * w + j] * t); const g = t < .5 ? a : b; for (const k of ['gel', 'gew']) for (let j = 0; j < 4; j++) n[k].push(n[k][g * 4 + j]); neu.set(s, i); return i; };
+  for (let t = 0; t < n.idx.length; t += 3) {
+    const e = [n.idx[t], n.idx[t + 1], n.idx[t + 2]], drin = e.filter(i => f[i] >= 0).length;
+    if (drin === 3) idx.push(...e); if (drin === 3 || !drin) continue;
+    while ((f[e[0]] >= 0) !== (drin === 1) || (f[e[1]] >= 0) === (f[e[0]] >= 0)|| (f[e[2]] >= 0) === (f[e[0]] >= 0)) e.push(e.shift());
+    const p = mitte(e[0], e[1]), q = mitte(e[0], e[2]);
+    if (drin === 1) { idx.push(e[0], p, q); kanten.push([p, q]); } else { idx.push(p, e[1], e[2], p, e[2], q); kanten.push([q, p]); }
+  }
+  n.idx = idx; return kanten;
+}
+const TIEF = 1.425, OFFEN = .8; // V-Spitze unter der Halsgrube, halbe Breite je Meter Höhe
+{
+  const jacke = hol('BL_Jacke').n, kopf = hol('Kopf').n, bewegt = [];
+  // Unter dem Stoff wich die Haut bis 6 cm zurück. Das Brustbein fällt nach vorn ab, also folgt sie der Jacke mit 9 mm Abstand und trägt deren Gewichte.
+  for (let i = 0; i < kopf.pos.length / 3; i++) {
+    const [x, y, z] = kopf.pos.slice(3 * i, 3 * i + 3); if (y > 1.505 || z > .05 || kopf.nor[3 * i + 2] > -.05) continue;
+    const j = vorderseite(jacke, x, Math.min(y, 1.485)); if (!j) continue;
+    const w = stufe(1.505, 1.44, y) * stufe(.05, .4, -kopf.nor[3 * i + 2]), dz = w * Math.min(0, j.z + .009 - z); if (!w) continue;
+    kopf.pos[3 * i + 2] += dz; bewegt.push(i);
+    const g = new Map(); for (let k = 0; k < 4; k++) { for (const [n, e, a] of [[kopf, i, 1 - w], [jacke, j.ecke, w]]) g.set(n.gel[4 * e + k], (g.get(n.gel[4 * e + k]) ?? 0) + a * n.gew[4 * e + k]); }
+    const v = [...g].sort((a, b) => b[1] - a[1]).slice(0, 4), s = v.reduce((a, b) => a + b[1], 0); for (let k = 0; k < 4; k++) { kopf.gel[4 * i + k] = v[k]?.[0] ?? 0; kopf.gew[4 * i + k] = (v[k]?.[1] ?? 0) / s; }
+  }
+  glaette(kopf, bewegt);
+  const v = ([x, y, z]) => z > .03 || y < TIEF - .02 ? 1 : Math.abs(x) - OFFEN * Math.max(0, y - TIEF) + (y < TIEF ? .001 : 0);
+  trenne(hol('BL_Halsbeleg').n, v);
+  for (const [a, b] of trenne(jacke, v)) { // Stoffkante: 7 mm nach innen umgeschlagen, sonst wirkt die Jacke wie Papier.
+    const i = jacke.pos.length / 3; for (const e of [a, b, a, b]) { for (const [k, w] of [['pos', 3], ['nor', 3], ['uv', 2], ['far', 3], ['gel', 4], ['gew', 4]]) for (let j = 0; j < w; j++) jacke[k].push(jacke[k][e * w + j]); }
+    for (let k = 0; k < 4; k++) { const o = 3 * (i + k), innen = -Math.sign(jacke.pos[o]) || 1; if (k > 1) jacke.pos[o + 2] += .007; jacke.nor.splice(o, 3, ...eins([innen, .5, -.3])); for (let c = 0; c < 3; c++) jacke.far[o + c] *= .8; }
+    jacke.idx.push(i, i + 1, i + 3, i, i + 3, i + 2);
+  }
+  // Der Schlauchkragen gibt vorn nach, darunter liegt eine zweite, braune Kapuze.
+  const kragen = hol('Kragen'), k = kragen.n, vorn = (x, z) => stufe(-.03, -.09, z) * stufe(.12, .03, Math.abs(x));
+  for (let i = 0; i < k.pos.length; i += 3) { const g = vorn(k.pos[i], k.pos[i + 2]); k.pos[i + 1] -= .032 * g; k.pos[i + 2] -= .014 * g; }
+  glaette(k, k.pos.keys().filter(i => i % 3 === 0).map(i => i / 3));
+  const roh = verringere(Object.fromEntries(Object.entries(k).map(([n, w]) => [n, Array.isArray(w) ? [...w] : w])), 2100);
+  // Nur der Teil am Hals: Weiter aussen kreuzten sich die Falten beider Lagen und Braun schlug fleckig durch.
+  const fern = (x, z) => Math.hypot(x, (z - .03) * (z > .03 ? .8 : 1)); trenne(roh, ([x, , z]) => .118 + .06 * stufe(-.03, -.09, z) - fern(x, z));
+  const innen = raeume(roh);
+  for (let i = 0; i < innen.pos.length; i += 3) {
+    const [x, y, z] = innen.pos.slice(i, i + 3), g = vorn(x, z); innen.pos[i] = x * .88; innen.pos[i + 1] = y + .007 - .012 * g - .03 * stufe(.085, .118, fern(x, z)) * (1 - g); innen.pos[i + 2] = .03 + (z - .03) * .9;
+    const ton = .75 + .5 * krume([x, y, z], .03, 5); [.105, .062, .038].forEach((c, q) => { innen.far[i + q] = c * ton; });
+  }
+  teile.set('Innenkapuze/Köper', { n: innen, mat: kragen.mat }); protokoll.push(['Innenkapuze', 'Köper', 0, innen.idx.length / 3]);
+}
 const gruppe = (...schluessel) => {
   const aus = leer(); let mat;
   for (const s of schluessel) {
@@ -327,7 +395,7 @@ async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wand
 /** Jackenbild heller, der blaugraue Besatz wird das Oliv des Zielbilds. */
 async function oliv(b) {
   const { data, info } = await b.modulate({ brightness: 1.25, saturation: .85 }).raw().toBuffer({ resolveWithObject: true });
-  for (let i = 0; i < data.length; i += 3) { const [r, g, bl] = data.subarray(i, i + 3), a = klemme((g - r + 1) / 7); if (!a) continue; const l = .3 * r + .59 * g + .11 * bl; [.9, .98, .62].forEach((t, k) => { data[i + k] = Math.min(255, data[i + k] * (1 - a) + l * t * .88 * a); }); }
+  for (let i = 0; i < data.length; i += 3) { const [r, g, bl] = data.subarray(i, i + 3), a = klemme((g - r + 1) / 7); if (!a) continue; const l = .3 * r + .59 * g + .11 * bl; [.9, .98, .62].forEach((t, k) => { data[i + k] = Math.min(255, data[i + k] * (1 - a) + (l > 62 ? 62 + (l - 62) * .3 : l) * t * .88 * a); }); }
   return sharp(data, { raw: info });
 }
 
@@ -463,12 +531,17 @@ const kopfbild = { farbe: await fertig(felder.farbe, AB, AH, 'Kopf Farbe', 90), 
 // ---- Kleidung: gekachelte Stoffe vertragen keinen Atlas. Sie liegen als Stapel 512 × (512 · Lagen) in der Datei,
 // `src/spieler/lagenstoff.ts` macht daraus eine Bildreihe mit eigener Wiederholung je Lage.
 const LG = 512, kleid = leer(), stapel = { farbe: [], normale: [], rau: [] }; kleid.lage = [];
-for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs', 'BL_Taschenklappe/Brachland · Wollköper'], ['Fettleder', 'Female_Ranger_Feet', 'BL_Taschenklappe/Brachland · gewalktes Leder'], ['Leinen', 'Kragen'], ['Ranger', 'Female_Ranger_Arms/MI_Ranger'], ['Holz', 'BL_Faltmass'], ['Messing', 'BL_Taschenklappe/Brachland · mattes Messing']]) {
+for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs', 'BL_Taschenklappe/Brachland · Wollköper', 'Innenkapuze'], ['Fettleder', 'Female_Ranger_Feet', 'BL_Taschenklappe/Brachland · gewalktes Leder'], ['Leinen', 'Kragen'], ['Ranger', 'Female_Ranger_Arms/MI_Ranger'], ['Holz', 'BL_Faltmass'], ['Messing', 'BL_Taschenklappe/Brachland · mattes Messing']]) {
   const lage = stapel.farbe.length; let mat;
   for (const n of namen) { const t = teil(n); mat ??= t.mat; dazu(kleid, { ...t.n, lid: undefined, lidn: undefined, lage: new Array(t.n.pos.length / 3).fill(lage) }); }
   const ft = mat.getBaseColorTexture(), nt = mat.getNormalTexture(), rt = mat.getMetallicRoughnessTexture(), k = mat.getNormalScale();
   if (schluessel === 'Köper' || schluessel === 'Fettleder') { for (const [k, b] of Object.entries(stoffkachel(schluessel, LG))) stapel[k].push(b); continue; }
-  stapel.farbe.push(ft ? await rohbild(ft, LG, LG, null, schluessel === 'Ranger' ? { saturation: .55, brightness: .85 } : null) : Buffer.alloc(LG * LG * 3, 255));
+  const fb = ft ? await rohbild(ft, LG, LG, null, schluessel === 'Ranger' ? { saturation: .55, brightness: .85 } : null) : Buffer.alloc(LG * LG * 3, 255);
+  if (schluessel === 'Leinen') { // Gewachster Faden im Stoffton: Helle Stiche zeichneten sonst jede Falte nach. Das Relief bleibt.
+    const h = i => .3 * fb[i] + .59 * fb[i + 1] + .11 * fb[i + 2]; let m = 0; for (let i = 0; i < fb.length; i += 3) m += h(i) / (fb.length / 3);
+    for (let i = 0; i < fb.length; i += 3) { const l = h(i), z = m * 1.12; if (l > z) for (let q = 0; q < 3; q++) fb[i + q] = Math.round(fb[i + q] * (z + (l - z) * .15) / l); }
+  }
+  stapel.farbe.push(fb);
   const nb = nt ? await rohbild(nt, LG, LG) : Buffer.alloc(LG * LG * 3); for (let i = 0; i < nb.length; i += 3) { const v = nt ? [(nb[i] / 127.5 - 1) * k, (nb[i + 1] / 127.5 - 1) * k, nb[i + 2] / 127.5 - 1] : [0, 0, 1], l = Math.hypot(...v) || 1; for (let q = 0; q < 3; q++) nb[i + q] = Math.round((v[q] / l + 1) * 127.5); }
   stapel.normale.push(nb);
   const rb = rt ? await rohbild(rt, LG, LG) : Buffer.alloc(LG * LG * 3, 255); for (let i = 0; i < rb.length; i += 3) { rb[i + 1] = Math.round(rb[i + 1] * mat.getRoughnessFactor()); rb[i + 2] = Math.round(rb[i + 2] * mat.getMetallicFactor()); }
