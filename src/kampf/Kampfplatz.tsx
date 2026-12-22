@@ -47,6 +47,7 @@ import { neuerWildrueckzug } from './wildrueckzug.js';
 import { useMarionette } from '../scenes/Marionette.js';
 import { useGelenktier } from '../scenes/Gelenktier.js';
 import { MOLCH, molchTat } from '../world/molch-bewegung.js';
+import { baueStufen, TIERFEIN } from '../world/gelenktier.js';
 import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
@@ -182,6 +183,8 @@ interface RigVorlage {
 interface Rig {
   /** D764: Netz des Befalls; ein gereinigtes Tier trägt es nicht mehr. */
   befall?: THREE.Object3D;
+  /** D853: Nah- oder Fernstufe nach Abstand zur Kamera, nur mit `tierfein`. Ersetzt `befall`. */
+  stufe?: ReturnType<typeof baueStufen>;
   stoff?: ReturnType<typeof baueKleiderfall>;
   mixer: THREE.AnimationMixer;
   aktion(name: string): THREE.AnimationAction | null;
@@ -656,12 +659,13 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     });
     fell.material = material;
     // D849: Haarkarten und Krallen liegen über dem Fell. Sie teilen seine Leuchtfarbe, sonst zeigt sich die Ansage nur in den Lücken.
-    if (obj.getObjectByName('Haare')) for (const n of ['Haare', 'Glanz']) {
+    if (obj.getObjectByName('Haare')) for (const n of ['Haare', 'Glanz', 'Fell_fern']) {
       const o = obj.getObjectByName(n) as THREE.SkinnedMesh | undefined;
       if (o?.isSkinnedMesh) { const m = (o.material as THREE.MeshStandardMaterial).clone(); m.emissive = material.emissive; o.material = m; }
     }
     const rig = rigFuer(obj, v.clips);
     rig.befall = obj.getObjectByName('Befall');
+    if (TIERFEIN && kreatur === 'k7-wolf') rig.stufe = baueStufen(WOLF_IM_SPIEL, obj);
     return { obj, koerper: fell as THREE.SkinnedMesh | null, material, rig, setzeZeit: (_t: number) => {} };
   }
   const w = baueWindMaterial({ fell: kreatur === 'k7-wolf', amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6 });
@@ -1009,7 +1013,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   const molchPlatz = aufstellung.indexOf('myzelmolch');
   const molch = useGelenktier(MOLCH, molchPlatz >= 0, hoeheAn);
   const lauf = useRef({ x: 0, y: 0, z: 0, kurs: 0, gang: 1, tempo: 1 });
-  useFrame((_, rohDt) => {
+  useFrame((r3f, rohDt) => {
     const p = ziel.current?.position;
     if (!p) return;
     const bewegung = freieEingabe?.();
@@ -1318,7 +1322,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     const lage = zeichnung ? reinigenLage(w) : undefined;
     if (zeichnung) {
       const t0 = performance.now();
-      w.gegner.forEach((g, i) => zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s));
+      w.gegner.forEach((g, i) => zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s, r3f.camera.position));
       if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
         const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
         pu.leib.visible = false;
@@ -1444,7 +1448,7 @@ function abgangWarten(pu: Puppe, g: Kaempfer, fein: boolean): number {
   return ABGANG.warten + (fein && pu.fein && g.ausgang === 'verschont' && RIG[pu.art]?.linien ? GEGNERBILD.abgang.aufgabeHalten : 0);
 }
 
-function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: number, z: number) => number, jetzt: number, dt: number, sp: Kaempfer): void {
+function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: number, z: number) => number, jetzt: number, dt: number, sp: Kaempfer, kamera: THREE.Vector3): void {
   g.y = hoeheAufFlaeche(feld, g.x, g.z);
   pu.gruppe.position.set(g.x, g.y, g.z);
   pu.gruppe.rotation.y = g.blick;
@@ -1702,7 +1706,9 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
       }
       spieleRig(pu, g, v, jetzt, dt);
     }
-    if (pu.rig.befall) pu.rig.befall.visible = g.ausgang !== 'gereinigt';
+    // Während Ansage, Schlag und Zusammenbruch (auch unter dem Griff) bleibt die Stufe, wie sie ist.
+    if (pu.rig.stufe) pu.rig.stufe(kamera.distanceTo(pu.gruppe.position), g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'betaeubt', g.ausgang !== 'gereinigt');
+    else if (pu.rig.befall) pu.rig.befall.visible = g.ausgang !== 'gereinigt';
     pu.rig.stoff?.schritt(dt, pu.gruppe.position, pu.gruppe.rotation.y + pu.leib.rotation.y);
   }
 }

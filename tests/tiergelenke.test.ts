@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { AnimationMixer, Box3, Vector3, type AnimationClip, type Object3D, type SkinnedMesh } from 'three';
+import { AnimationMixer, Box3, Vector3, type AnimationClip, type BufferGeometry, type Object3D, type SkinnedMesh } from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
 import { lade } from './tierlader.js';
 
 const netze = (s: Object3D) => { const l: SkinnedMesh[] = []; s.traverse(o => { if ((o as SkinnedMesh).isSkinnedMesh) l.push(o as SkinnedMesh); }); return l; };
@@ -246,4 +247,47 @@ test('K7-Wolf, D849: die Haarkarte bleibt beim Verkleinern gleich hell', async (
   // Farbe über alle Bildpunkte (so mittelt die Karte) gegen die Farbe der sichtbaren Haare.
   let alle = 0, haar = 0, k = 0; for (let i = 0; i < info.width * info.height; i++) { const v = (data[i * 4] / 255) ** 2.2; alle += v; if (data[i * 4 + 3] >= 102) { haar += v; k++; } }
   const anteil = alle / (info.width * info.height) / (haar / k); assert(anteil > .9 && anteil < 1.15, `Mittel über die Karte ${(anteil * 100).toFixed(0)} % der sichtbaren Haare`);
+});
+
+test('K7-Wolf, D850: das kurze Gesichtsfell steht über der Haut, die Augen liegen schmal und schräg', async () => {
+  const { scene } = await lade('k7-wolf-fein'), n = (x: string) => scene.getObjectByName(x) as SkinnedMesh, haut = n('Fell').geometry, haar = n('Haare').geometry, P = (g: BufferGeometry, i: number) => new Vector3().fromBufferAttribute(g.attributes.position, i);
+  const baum = new MeshBVH(haut.clone()), H = haar.index!.array, treffer = { point: new Vector3(), distance: 0, faceIndex: 0 }; let ganz = 0, frei = 0;
+  for (let t = 0; t < H.length; t += 3) {
+    const m = P(haar, H[t]).add(P(haar, H[t + 1])).add(P(haar, H[t + 2])).divideScalar(3); if (m.z > -.93 || m.y > 1.03 || m.y < .80) continue;
+    baum.closestPointToPoint(m, treffer); const I = baum.geometry.index!.array, f = treffer.faceIndex * 3, A = P(haut, I[f]), N = P(haut, I[f + 1]).sub(A).cross(P(haut, I[f + 2]).sub(A)).normalize(); ganz++; if (m.sub(treffer.point).dot(N) > .0003) frei++;
+  }
+  assert(ganz > 400 && frei / ganz > .65, `${frei} von ${ganz} Dreiecken des Gesichtsfells über der Haut`);
+});
+
+test('K7-Wolf, D851: der Befall hängt tief unter der Brust, der kranke Vorderlauf ist dick verwachsen', async () => {
+  const { scene, animations } = await lade('k7-wolf-fein'), p = stelle(scene, animations, 'Lauern'); p.bei(.5);
+  const ecken = (name: string) => { const o = scene.getObjectByName(name) as SkinnedMesh, l: Vector3[] = []; for (let i = 0; i < o.geometry.attributes.position.count; i++) l.push(o.getVertexPosition(i, new Vector3()).applyMatrix4(o.matrixWorld)); return l; };
+  const befall = ecken('Befall'), alle = [...ecken('Fell'), ...befall], rumpf = befall.filter(q => q.z > -.42 && q.z < .05).map(q => q.y).sort((a, b) => a - b), unten = rumpf[Math.floor(rumpf.length * .01)];
+  assert(unten > .22 && unten < .32, `tiefster Befall am Rumpf ${unten.toFixed(2)} m über dem Boden`);
+  const dicke = (seite: number) => { const l = alle.filter(q => Math.abs(q.y - .25) < .012 && q.x * seite > .10 && q.z < -.30).map(q => q.z); return Math.max(...l) - Math.min(...l); };
+  assert(dicke(-1) > .11 && dicke(-1) > dicke(1) * 1.35, `links ${dicke(-1).toFixed(3)} m, rechts ${dicke(1).toFixed(3)} m`); p.ende();
+  // Die Masse hängt am Brustkorb: Kein Dreieck wird zu einem Blatt gezogen. Im Galopp greift der Lauf 0,7 m aus, dort spannt sich die Haut hinter ihm weiter.
+  const b = scene.getObjectByName('Befall') as SkinnedMesh, I = b.geometry.index!.array, a0 = b.geometry.attributes.position, q = [0, 1, 2].map(() => new Vector3()), lang = (bild: (i: number, v: Vector3) => Vector3, t: number) => { q.forEach((v, k) => bild(I[t + k], v)); return Math.max(q[0].distanceTo(q[1]), q[1].distanceTo(q[2]), q[2].distanceTo(q[0])); };
+  for (const c of ['Lauern', 'Wachgang', 'Trab', 'Gallop', 'Jagd', 'Biss']) { const s = stelle(scene, animations, c); for (const u of [.1, .35, .6, .85]) { s.bei(s.dauer * u); let weit = 0; for (let t = 0; t < I.length; t += 3) weit = Math.max(weit, lang((i, v) => b.getVertexPosition(i, v), t) - lang((i, v) => v.fromBufferAttribute(a0, i), t)); assert(weit < (c === 'Gallop' || c === 'Jagd' ? .18 : .13), `${c} bei ${u}: Kante um ${weit.toFixed(2)} m gedehnt`); } s.ende(); }
+});
+
+test('K7-Wolf, D852: Er galoppiert bis 11 m/s mit rund drei Sprüngen je Sekunde, ohne dass die Pfoten rutschen', async () => {
+  const { baueGelenktier } = await import('../src/world/gelenktier.js'), { WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), modell = await lade('k7-wolf-fein'), dt = 1 / 240;
+  for (const krank of [false, true]) for (const tempo of [3, 5.2, 8, 11]) {
+    const w = baueGelenktier(WOLF_K7_FEIN, modell, () => 0, krank), l = { x: 0, y: 0, z: 0, kurs: 0 }, F = ['FFL', 'FFR', 'FFBL', 'FFBR'].map(n => ({ k: w.objekt.getObjectByName(n)!, vor: null as Vector3 | null, unten: false, auf: 0, stand: 0, rutsch: 0 })); let n = 0;
+    for (let i = 0; i < 3.5 / dt; i++) {
+      l.z -= tempo * dt; w.zeichne(l, dt); w.objekt.updateMatrixWorld(true); if (i < 1.5 / dt) continue; n++;
+      for (const f of F) { const p = f.k.getWorldPosition(new Vector3()), u = p.y < (f.unten ? .055 : .04); if (u && !f.unten) f.auf++; f.unten = u; if (f.vor && u) { f.stand++; f.rutsch += Math.hypot(p.x - f.vor.x, p.z - f.vor.z); } f.vor = p; }
+    }
+    const takt = F.reduce((s, f) => s + f.auf, 0) / 4 / (n * dt), stand = F.reduce((s, f) => s + f.stand, 0) / 4 / n, rutsch = F.reduce((s, f) => s + f.rutsch, 0) / F.reduce((s, f) => s + f.stand, 0) / dt / tempo;
+    assert(takt > 1.7 && takt < 3.6, `${tempo} m/s: ${takt.toFixed(2)} Sprünge je s`); assert(rutsch < .05, `${tempo} m/s: rutscht mit ${(rutsch * 100).toFixed(0)} % des Tempos`); assert(stand > .15, `${tempo} m/s: Pfoten nur ${(stand * 100).toFixed(0)} % am Boden`); w.loese();
+  }
+});
+
+test('K7-Wolf, D853: Im Kampf wechselt die Stufe ab 14 m mit zwei Metern Spiel und nie während Ansage, Schlag oder Zusammenbruch', async () => {
+  const { baueStufen } = await import('../src/world/gelenktier.js'), { WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), { scene } = await lade('k7-wolf-fein'), stufe = baueStufen(WOLF_K7_FEIN, scene);
+  const da = () => netze(scene).filter(n => n.visible).map(n => n.name).sort(), nah = ['Befall', 'Fell', 'Glanz', 'Haare'], fern = ['Befall_fern', 'Fell_fern'];
+  stufe(6, false, true); assert.deepEqual(da(), nah); stufe(13.9, false, true); assert.deepEqual(da(), nah); stufe(14.1, true, true); assert.deepEqual(da(), nah, 'hält während der Ansage');
+  stufe(14.1, false, true); assert.deepEqual(da(), fern); stufe(12.5, false, true); assert.deepEqual(da(), fern, 'zwei Meter Spiel'); stufe(5, true, true); assert.deepEqual(da(), fern, 'hält auch die Fernstufe');
+  stufe(11.9, false, true); assert.deepEqual(da(), nah); stufe(6, false, false); assert.deepEqual(da(), ['Fell', 'Glanz', 'Haare']); stufe(20, false, false); assert.deepEqual(da(), ['Fell_fern'], 'gereinigt trägt er auch fern keinen Befall');
 });
