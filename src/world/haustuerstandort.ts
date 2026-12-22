@@ -5,7 +5,7 @@ type Punkt = readonly [number, number];
  * Türbreite und den Antritt an die bereits vorhandene Geländeform passen. */
 export function bessererTuereingang(
   ring: readonly Punkt[], bisher: number, breite: number, schwelle: number,
-  hoehe: (x: number,z: number)=>number, ungeeignet: (x: number,z: number)=>boolean,
+  hoehe: (x: number,z: number)=>number, ungeeignet: (x: number,z: number)=>boolean, schwebe = Infinity,
 ) {
   function pruefe(wand: number) {
     const [x,z]=ring[wand], [bx,bz]=ring[wand+1];
@@ -24,7 +24,8 @@ export function bessererTuereingang(
     return {wand,l,tief,hoch};
   }
   const alt=pruefe(bisher);
-  if(!alt || alt.hoch-schwelle<=.25) return bisher;
+  // D740: Auch ein Eingang, der mehr als zwei Stufen über dem Hof hängt, sucht eine passendere Wand.
+  if(!alt || (alt.hoch-schwelle<=.25 && schwelle-alt.tief<=schwebe)) return bisher;
   let beste: ReturnType<typeof pruefe>;
   for(let k=0;k<ring.length-1;k++){
     if(k===bisher) continue;

@@ -1,0 +1,106 @@
+{
+  "id": "dorf-alte",
+  "ort": "dorf-alte",
+  "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
+  "plaetze": {
+    "bach": {
+      "wo": "am Bach beim Unterstand",
+      "ort": [
+        47.732838,
+        12.080859
+      ],
+      "blick": 200
+    }
+  },
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "getrunken",
+          "wer": "dorf-alte"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Heut hab ich gar nicht gezählt. Ganz vergessen. Das ist mir seit dem Winter nicht passiert."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-unterwegs",
+          "bei": "dorf-magd"
+        },
+        {
+          "art": "merker",
+          "merker": "wolf-rein",
+          "bei": "dorf-magd",
+          "vorHeute": true
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Zwei Eimer stehen vor der Tür. Hereingekommen ist sie nicht, sonst setzt sie sich immer eine Weile her."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-rein",
+          "bei": "dorf-magd"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Gestern sind Sie allein gekommen. Heut sind es zwei. Beißt der?"
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-oben",
+          "bei": "dorf-magd",
+          "vorHeute": true
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Jetzt hat sie wieder drei Eimer. Gestern waren es zwei, ich hab sie gezählt."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-tot",
+          "bei": "dorf-magd"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Drei Hasen am Weg. Gestern war da keiner."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Fünf Flecken, und der Ärmel. Das geht mit Salz heraus, wenn Sie welches haben."
+        }
+      ]
+    }
+  ]
+}

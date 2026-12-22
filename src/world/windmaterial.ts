@@ -17,6 +17,7 @@
  * Krone als getrennte Meshes zu führen und die Instanzzahl zu verdoppeln.
  */
 import * as THREE from 'three';
+import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
 
 export interface WindMaterialWerte {
   /** Geglättete Flächennormalen am Tierkörper. */
@@ -57,6 +58,8 @@ export interface WindMaterialWerte {
    * macht der Shader — kein Alpha-Bild, keine Sortierung. 0 oder undefined schaltet ab.
    */
   loecher?: number;
+  /** D727: Laub dicht vor der Kamera ausblenden. Vorgabe: an, sobald das Material Laub mit `loecher` oder `triebkarte` trägt. */
+  nahlaub?: boolean;
   /** Rauschmassstab der Loecher in 1/m; Szenenbau nimmt 9. */
   loecherSkala?: number;
   /**
@@ -682,6 +685,7 @@ export function baueWindMaterial(w: WindMaterialWerte, basis?: THREE.Material): 
   const loecher = { value: w.loecher ?? 0 };
   const loecherSkala = { value: w.loecherSkala ?? 9 };
   const durchlass = { value: w.durchlass ?? 0 };
+  const nahlaub = NAHLAUB_AN && (w.nahlaub ?? ((w.loecher ?? 0) > 0 || !!w.triebkarte));
 
   // Material.clone() kopiert userData, aber keine Shader-Hooks. Vor dem Klonen sichern.
   const hofKompilieren = basis?.userData.hofProbe ? basis.onBeforeCompile : null;
@@ -822,10 +826,10 @@ vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
       .replace('#include <common>',
         '#include <common>\nuniform vec3 uRandFarbe;\nuniform float uRandStaerke;\nuniform float uRandSchaerfe;\nuniform float uLoecher;\nuniform float uLoecherSkala;\nuniform float uDurchlass;\nvarying vec3 vLoecherPos;\nvarying float vInstanzVar;\n' + LAUB_RAUSCHEN_GLSL + LOCH_FUNKTION_GLSL)
       .replace('#include <color_fragment>', '#include <color_fragment>' + (w.triebkarte ? '' : VARIATION_GLSL))
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (w.triebkarte ? TRIEB_DECKUNG : LOECHER_GLSL))
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (w.triebkarte ? TRIEB_DECKUNG : LOECHER_GLSL) + (nahlaub ? nahlaubGlsl('laubmaske') : ''))
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + RAND_GLSL + DURCHLASS_GLSL);
   };
-  material.customProgramCacheKey = () => hofSchluessel + 'brachland-wind-rand-v18' + (w.himmel ? '-himmel' : '') + (w.rinde ? '-rinde' + (w.rinde === true ? '' : '-' + w.rinde) : '') + (w.ueberblend ? '-ueberblend' : '') + (w.fuss ? '-fuss' : '') + (w.triebkarte ? '-trieb' : w.bueschel ? '-bueschel-' + w.bueschel.uuid : '');
+  material.customProgramCacheKey = () => hofSchluessel + 'brachland-wind-rand-v18' + (w.himmel ? '-himmel' : '') + (w.rinde ? '-rinde' + (w.rinde === true ? '' : '-' + w.rinde) : '') + (w.ueberblend ? '-ueberblend' : '') + (w.fuss ? '-fuss' : '') + (w.triebkarte ? '-trieb' : w.bueschel ? '-bueschel-' + w.bueschel.uuid : '') + (nahlaub ? '-nahlaub' : '');
   if (w.rinde === true || w.rinde === 'ganz') ladeRinde();
 
   // Tiefenmaterial mit denselben Loechern: sonst wirft eine Krone den Schatten eines vollen Klumpens

@@ -8,6 +8,7 @@
  * nichts selbstleuchtend. Der Schattenpass bleibt unveraendert.
  */
 import * as THREE from 'three';
+import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
 
 /** Deckungswechsel um die Blatt-Schwelle zentrieren, damit der Rand nicht mit der Ableitung schrumpft. */
 export function beruhigeEzBlattkante(material: THREE.Material): void {
@@ -49,6 +50,9 @@ export function ergaenzeEzLaublicht(material: THREE.Material, matt = false, kuli
     ? new THREE.Vector3(1.13, 1.04, 0.67) : new THREE.Vector3(0.91, 0.99, 0.87) } : null;
   material.onBeforeCompile = (shader, renderer) => {
     vorher.call(material, shader, renderer);
+    // D727: Am Anfang des Programms, unabhängig vom Alphatest, den die Kantenberuhigung (D300) ersetzt.
+    if (NAHLAUB_AN) shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>',
+      '#include <clipping_planes_fragment>' + nahlaubGlsl('1.0'));
     if (kulissenton) {
       shader.uniforms.uEzKulissenton = kulissenton;
       shader.fragmentShader = 'uniform vec3 uEzKulissenton;\n' + shader.fragmentShader;

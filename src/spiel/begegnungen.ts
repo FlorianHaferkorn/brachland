@@ -23,7 +23,9 @@
  *
  * Renderfrei: `tests/markengriff.test.ts`.
  */
+import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import { MARIONETTE, marionettenLage } from './befall.js';
+import { idAnteil } from './heilung.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Spielstand } from './spielstand.js';
 import type { Begegnung } from './reviere.js';
@@ -91,8 +93,8 @@ export const SCHMIEDE_WAEHRUNG: ReadonlySet<string> = new Set([
  * Sud, Köder, Netz — liegt im Lager und bleibt ganz. D426: Ein Verschonter nimmt seinen Anteil mit wie ein
  * Gereinigter (Arbeitsregel; Vorschlag, dass er die Waffe liegen lässt, in A-41).
  *
- * Arbeitsregel, nicht gemessen: Das Lager hat eine gemeinsame Beute, keine je Gegner; Raten je Tier
- * (`oekonomie.json` `beute.tier`, D393) liest das Spiel noch nicht.
+ * Arbeitsregel, nicht gemessen: Das Lager hat eine gemeinsame Beute, keine je Gegner. Was der einzelne Getötete
+ * hinterlässt, gibt `materialVonGetoeteten`.
  */
 export function teileBeute(beute: Readonly<Record<string, number>>, b: Kampfbericht,
   istMaterial: (id: string) => boolean): Record<string, number> {
@@ -103,6 +105,20 @@ export function teileBeute(beute: Readonly<Record<string, number>>, b: Kampfberi
   for (const [id, n] of Object.entries(beute)) {
     const m = istMaterial(id) ? Math.floor(n * anteil + 1e-9) : n;
     if (m > 0) neu[id] = m;
+  }
+  return neu;
+}
+
+/**
+ * D882: Material je Getötetem aus `oekonomie.json` `beute`. Tiere nach ihrer Chance, Menschen immer. Gereinigte und
+ * Verschonte geben nichts, sie leben. Der Wurf hängt an der ID: Neu laden und noch einmal kämpfen ändert ihn nicht.
+ */
+export function materialVonGetoeteten(ereignisse: readonly Pick<Begegnung, 'art' | 'gegnerId' | 'mensch'>[]): Record<string, number> {
+  const { tier, mensch } = OEKONOMIE_ROH.beute, neu: Record<string, number> = {};
+  for (const e of ereignisse) {
+    if (e.art !== 'getoetet') continue;
+    if (e.mensch) neu[mensch.gegenstand] = (neu[mensch.gegenstand] ?? 0) + mensch.menge;
+    else if (idAnteil(`beute:${e.gegnerId}`) < tier.chance) neu[tier.gegenstand] = (neu[tier.gegenstand] ?? 0) + 1;
   }
   return neu;
 }

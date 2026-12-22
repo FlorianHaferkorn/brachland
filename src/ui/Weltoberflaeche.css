@@ -1,0 +1,72 @@
+/*
+ * D820 — Oberfläche über der laufenden Welt. Dieselben Farben und Linien wie das Feldbuch
+ * (`menueGestaltung.ts`): Pergament auf dunklem Grund, Messing als Rand und Auswahl. Grün und
+ * Signalfarben bleiben dem Befall und den Zuständen vorbehalten (ADR-0002, ADR-0007).
+ */
+:root {
+  --brach-grund: linear-gradient(165deg, #1a211df2, #101713f2);
+  --brach-tinte: #f0e8d4;
+  --brach-matt: #cfc5ac;
+  --brach-messing: #f3cf8a;
+  --brach-rand: #8a7648;
+}
+.brach-knopf {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: .25rem .875rem;
+  border: 1px solid var(--brach-rand);
+  border-radius: .25rem;
+  background: var(--brach-grund);
+  color: var(--brach-tinte);
+  font: .875rem/1.3 system-ui, sans-serif;
+  box-shadow: 0 2px 8px #05090799;
+  cursor: pointer;
+}
+.brach-knopf:hover { border-color: var(--brach-messing); color: var(--brach-messing); }
+.brach-knopf:disabled { opacity: .5; cursor: default; }
+.brach-knopf:focus-visible, .brach-tafel :focus-visible {
+  outline: 2px solid var(--brach-messing);
+  outline-offset: 2px;
+}
+.brach-knopf.haupt { border-color: var(--brach-messing); background: linear-gradient(#5a482455, #3a2f1c88), #141b17f2; }
+.brach-knopf.gefahr { border-color: #b8745a; color: #ffc8ad; background: #32231ff2; }
+.brach-knopf small { display: block; color: var(--brach-matt); font-size: .6875rem; }
+.brach-taste { color: var(--brach-matt); font-size: .8125rem; }
+
+.brach-tafel {
+  box-sizing: border-box;
+  border: 1px solid var(--brach-rand);
+  border-block-color: #b79a5c;
+  border-radius: .25rem;
+  background: var(--brach-grund);
+  color: var(--brach-tinte);
+  font: .8125rem/1.45 system-ui, sans-serif;
+  box-shadow: 0 .25rem 1.25rem #050907a8;
+  overflow-wrap: anywhere;
+}
+.brach-titel { margin: 0; color: var(--brach-messing); font: 400 1.0625rem/1.3 Georgia, 'Times New Roman', serif; }
+.brach-titel.gefahr { color: #efac8c; }
+.brach-matt { color: var(--brach-matt); }
+
+/* Kurze Meldungen: oben mittig, unter dem Menüknopf, nie über den Vorräten unten links. */
+.brach-meldung {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: max-content;
+  max-width: min(34rem, calc(100vw - 7.5rem));
+  padding: .4375rem .875rem;
+  text-align: center;
+  font-size: .8125rem;
+}
+.brach-untertitel {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 8.5rem);
+  z-index: 25;
+  padding: .25rem .75rem;
+  max-width: calc(100vw - 2rem);
+  pointer-events: none;
+}

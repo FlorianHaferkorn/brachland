@@ -1,46 +1,172 @@
 #!/usr/bin/env python3
-"""Führt die Testkette aus package.json aus: unabhängige Tests zu viert, Browser- und Zeittests danach allein.
+"""Führt die Prüfungen auf festen Plätzen nebeneinander aus, Browser- und Zeittests danach allein.
 
-Quelle der Liste bleibt `scripts.test`; jeder Befehl läuft genau einmal. Anders als die `&&`-Kette zeigt der Lauf
-alle Fehler auf einmal. Aufruf: `python3 tools/testlauf.py` (über `make test`).
+Quelle der Testliste bleibt `scripts.test` in package.json; jeder Befehl läuft genau einmal. Anders als die
+`&&`-Kette zeigt der Lauf alle Fehler auf einmal.
+
+    python3 tools/testlauf.py                     nur die Testkette (`make test`)
+    python3 tools/testlauf.py typecheck quality   Testkette und diese npm-Skripte in derselben Warteschlange (`make check`)
+    python3 tools/testlauf.py --zeiten            dazu die 15 teuersten Befehle mit CPU-Zeit und Speicher
+
+D880: Die langen Befehle starten zuerst, sonst wartet der ganze Lauf am Ende auf einen einzigen. Die Reihenfolge
+kommt aus den Zeiten des letzten Laufs unter node_modules/.cache; fehlt die Datei, gilt `LANG`. Sie ändert nur, wann
+ein Befehl drankommt, nie ob. `PRUEFPLAETZE=2` hält den Rechner frei für anderes.
 """
-import json, os, re, subprocess, sys, time
-from concurrent.futures import ThreadPoolExecutor
+from __future__ import annotations
 
-WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import NamedTuple
+
+WURZEL = Path(__file__).resolve().parent.parent
+ZEITEN = WURZEL / 'node_modules' / '.cache' / 'testlauf-zeiten.json'
+GRENZE_S = 600
 ALLEIN = re.compile(r'playwright|chromium|hoftest|createServer|listen\(|4269|performance\.now')
-umgebung = dict(os.environ, PATH=os.path.join(WURZEL, 'node_modules', '.bin') + os.pathsep + os.environ['PATH'])
-with open(os.path.join(WURZEL, 'package.json')) as f:
-    befehle = [b.strip() for b in json.load(f)['scripts']['test'].split('&&')]
+# Startwerte in Sekunden, solange keine eigene Messung vorliegt.
+LANG = {'hofbodenintegration': 40, 'kampfbot': 35, 'moorabschluss': 32, 'typecheck': 16, 'wehrkampf': 15, 'geometrie': 12, 'kampfprotokoll': 12}
+# Tests, die selbst mehrere Prozesse nebeneinander starten: so viele Plätze belegen sie.
+BREIT = {'hofbodenintegration': 2}
 
 
-def allein(befehl):
+class Ergebnis(NamedTuple):
+    befehl: str
+    code: int | str
+    dauer: float
+    cpu: float
+    speicher_mb: int
+    ausgabe: str
+
+
+def allein(befehl: str) -> bool:
     if 'hofwertung' in befehl:
         return True
-    for datei in re.findall(r'tests/\S+', befehl):
-        with open(os.path.join(WURZEL, datei)) as f:
-            if ALLEIN.search(f.read()):
-                return True
-    return False
+    return any(ALLEIN.search((WURZEL / d).read_text(encoding='utf-8')) for d in re.findall(r'tests/\S+', befehl))
 
 
-def lauf(befehl):
+def geschaetzt(befehl: str, zeiten: dict[str, float]) -> float:
+    return zeiten.get(befehl) or next((s for name, s in LANG.items() if name in befehl), 1.0)
+
+
+def breite(befehl: str, plaetze: int) -> int:
+    return min(plaetze, next((n for name, n in BREIT.items() if name in befehl), 1))
+
+
+def lauf(befehl: str, plaetze: int) -> Ergebnis:
+    # `tsx datei` startet erst sich selbst und dann Node; direkt spart das je Befehl einen Prozess.
+    direkt = re.sub(r'^tsx (?=tests/)', 'node --import tsx ', befehl)
+    umgebung = dict(os.environ, TEST_PLAETZE=str(plaetze),
+                    PATH=str(WURZEL / 'node_modules' / '.bin') + os.pathsep + os.environ['PATH'])
     start = time.time()
+    abgelaufen = threading.Event()
+    with tempfile.TemporaryFile() as ziel:
+        p = subprocess.Popen(direkt, shell=True, cwd=WURZEL, env=umgebung, stdout=ziel, stderr=subprocess.STDOUT,
+                             start_new_session=True)
+
+        def beende() -> None:
+            abgelaufen.set()
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+        uhr = threading.Timer(GRENZE_S, beende)
+        uhr.start()
+        _, status, nutzung = os.wait4(p.pid, 0)
+        uhr.cancel()
+        p.returncode = os.waitstatus_to_exitcode(status)
+        ziel.seek(0)
+        ausgabe = ziel.read().decode('utf-8', 'replace')
+    teiler = 1024 * 1024 if sys.platform == 'darwin' else 1024
+    return Ergebnis(befehl, f'Zeitgrenze {GRENZE_S} s' if abgelaufen.is_set() else p.returncode, time.time() - start,
+                    nutzung.ru_utime + nutzung.ru_stime, nutzung.ru_maxrss // teiler, ausgabe)
+
+
+def fuehre_aus(befehle: list[str], plaetze: int) -> list[Ergebnis]:
+    """Arbeitet die Liste in dieser Reihenfolge ab; belegt sind nie mehr als `plaetze`."""
+    offen, frei, ergebnisse = list(befehle), plaetze, []
+    wache = threading.Condition()
+
+    def arbeite(befehl: str, belegt: int) -> None:
+        nonlocal frei
+        try:
+            ergebnis = lauf(befehl, belegt)
+        except Exception as fehler:  # Ein gescheiterter Start ist ein roter Test, kein stiller Ausfall.
+            ergebnis = Ergebnis(befehl, 'nicht gestartet', 0, 0, 0, repr(fehler))
+        with wache:
+            ergebnisse.append(ergebnis)
+            frei += belegt
+            wache.notify()
+
+    faeden = []
+    with wache:
+        while offen:
+            passt = next((b for b in offen if breite(b, plaetze) <= frei), None)
+            if passt is None:
+                wache.wait()
+                continue
+            offen.remove(passt)
+            belegt = breite(passt, plaetze)
+            frei -= belegt
+            faden = threading.Thread(target=arbeite, args=(passt, belegt))
+            faden.start()
+            faeden.append(faden)
+    for faden in faeden:
+        faden.join()
+    return ergebnisse
+
+
+def main() -> int:
+    skripte = json.loads((WURZEL / 'package.json').read_text(encoding='utf-8'))['scripts']
+    zusatz = [a for a in sys.argv[1:] if not a.startswith('--')]
+    unbekannt = [z for z in zusatz if z not in skripte]
+    if unbekannt:
+        print(f'Unbekannte npm-Skripte: {", ".join(unbekannt)}')
+        return 2
+    tests = [b.strip() for b in skripte['test'].split('&&')]
+    tore = {skripte[z]: z for z in zusatz}
+    befehle = [*tests, *tore]
+    if len(set(befehle)) != len(befehle):
+        print('Ein Befehl steht doppelt in der Kette:', *sorted({b for b in befehle if befehle.count(b) > 1}), sep='\n  ')
+        return 1
     try:
-        r = subprocess.run(befehl, shell=True, cwd=WURZEL, env=umgebung, capture_output=True, text=True, timeout=600)
-        return befehl, r.returncode, time.time() - start, r.stdout + r.stderr
-    except subprocess.TimeoutExpired:
-        return befehl, 'Zeitgrenze 600 s', time.time() - start, ''
+        zeiten = json.loads(ZEITEN.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        zeiten = {}
+    plaetze = max(1, int(os.environ.get('PRUEFPLAETZE') or min(4, os.cpu_count() or 4)))
+
+    start = time.time()
+    einzeln = [b for b in tests if allein(b)]
+    zugleich = sorted((b for b in befehle if b not in einzeln), key=lambda b: -geschaetzt(b, zeiten))
+    ergebnisse = fuehre_aus(zugleich, plaetze) + [lauf(b, 1) for b in einzeln]
+
+    fehler = [e for e in ergebnisse if e.code != 0]
+    for e in ergebnisse:  # Berichte der Tore samt Warnungen, wie beim Einzelaufruf.
+        if e.befehl in tore and e.code == 0 and e.ausgabe.strip():
+            print(f'── {tore[e.befehl]}\n{e.ausgabe.strip()}\n')
+    for e in fehler:
+        zeilen = e.ausgabe.strip().split('\n')
+        print(f'✗ {e.befehl} ({e.code}, {e.dauer:.0f} s)')
+        print('\n'.join(zeilen if e.befehl in tore else zeilen[-25:]))
+    if '--zeiten' in sys.argv:
+        for e in sorted(ergebnisse, key=lambda e: -e.cpu)[:15]:
+            print(f'{e.cpu:6.1f} s CPU {e.dauer:6.1f} s {e.speicher_mb:5d} MB  {e.befehl[:100]}')
+    if not fehler:
+        ZEITEN.parent.mkdir(parents=True, exist_ok=True)
+        ZEITEN.write_text(json.dumps({**zeiten, **{e.befehl: round(e.dauer, 2) for e in ergebnisse}}), encoding='utf-8')
+    rot = sum(e.befehl in tore for e in fehler)
+    print(f'{len(tests) - len(fehler) + rot} von {len(tests)} Testbefehlen bestanden'
+          + (f', {len(tore) - rot} von {len(tore)} Toren grün' if tore else '')
+          + f', {time.time() - start:.0f} s ({sum(e.cpu for e in ergebnisse):.0f} s CPU, {plaetze} Plätze)')
+    return 1 if fehler or len(ergebnisse) != len(befehle) else 0
 
 
-start = time.time()
-einzeln = [b for b in befehle if allein(b)]
-with ThreadPoolExecutor(4) as pool:
-    ergebnisse = list(pool.map(lauf, [b for b in befehle if b not in einzeln]))
-ergebnisse += [lauf(b) for b in einzeln]
-fehler = [e for e in ergebnisse if e[1] != 0]
-for befehl, code, dauer, ausgabe in fehler:
-    print(f'✗ {befehl} ({code}, {dauer:.0f} s)')
-    print('\n'.join(ausgabe.strip().split('\n')[-25:]))
-print(f'{len(ergebnisse) - len(fehler)} von {len(ergebnisse)} Testbefehlen bestanden, {time.time() - start:.0f} s')
-sys.exit(1 if fehler else 0)
+if __name__ == '__main__':
+    sys.exit(main())

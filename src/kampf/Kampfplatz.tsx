@@ -46,6 +46,9 @@ import type { Kampfabschluss, Kampfmeldung } from './kampfabschluss.js';
 import { neuerWildrueckzug } from './wildrueckzug.js';
 import { WACHCLIP, fuehreSatz, neuerSatz, wachBild, type Satz, type Wachbild } from './wachclip.js';
 import { useMarionette } from '../scenes/Marionette.js';
+import { useGelenktier } from '../scenes/Gelenktier.js';
+import { MOLCH, molchTat } from '../world/molch-bewegung.js';
+import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
 import { PALETTE } from '../world/palette.js';
@@ -178,6 +181,8 @@ interface RigVorlage {
   wahl?: HeldWahl;
 }
 interface Rig {
+  /** D764: Netz des Befalls; ein gereinigtes Tier trägt es nicht mehr. */
+  befall?: THREE.Object3D;
   stoff?: ReturnType<typeof baueKleiderfall>;
   mixer: THREE.AnimationMixer;
   aktion(name: string): THREE.AnimationAction | null;
@@ -411,6 +416,8 @@ type PlatzProps = {
   gesperrt: React.RefObject<boolean>;
   /** Gemeinsame Wahl zwischen freier Welt und Begegnung. */
   waffenwahl?: React.RefObject<WaffenArt | undefined>;
+  /** D797: Wer etwas in die Hand nimmt, setzt ihn; im freien Gang steckt die Figur dann die Waffe weg. */
+  waffeWeg?: React.RefObject<boolean>;
   /** Tatsächlicher Spielerzustand für das HUD im freien Modus. */
   weltleben?: React.RefObject<{ wert: number; maximum: number } | null>;
   /** D780: Lebensvorrat der Spielfigur über Begegnungen hinweg. Ohne Angabe (Übungsplatz) beginnt jede Runde voll. */
@@ -461,7 +468,7 @@ type FreieEingabe = () => { vor: number; seit: number; rennen: boolean } | null;
 
 /** Gleiche Spieleraktionen ohne Aufstellung, Ziel, Marke oder Abschluss. */
 export function FreieSpieleraktionen(props: Pick<PlatzProps,
-  'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
+  'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'waffeWeg' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
   & { freieEingabe: FreieEingabe }) {
   return <KampfplatzKern {...props} aufstellung={KEINE_GEGNER} leiber={KEINE_LEIBER} rigs={KEINE_RIGS} />;
 }
@@ -505,7 +512,7 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
   const grathorn = useGLTF('/creatures/grathorn.glb').scene;
   const wolf = useGLTF('/creatures/k7-wolf.glb').scene;
   // Die Kampfvarianten mit Rig (D172). Die statischen bleiben geladen: Sie tragen den Anbau.
-  const wolfRig = useGLTF('/creatures/kampf/k7-wolf.glb');
+  const wolfRig = useGLTF(WOLF_IM_SPIEL.datei);
   const grathornRig = useGLTF('/creatures/kampf/grathorn.glb');
   const fuchs = useGLTF('/creatures/spuerfuchs.glb').scene, gams = useGLTF('/creatures/nebelgams.glb').scene;
   const fuchsRig = useGLTF('/creatures/kampf/spuerfuchs.glb'), gamsRig = useGLTF('/creatures/kampf/nebelgams.glb');
@@ -590,6 +597,22 @@ function steilsteStelle(feld: HoehenFeld, x: number, z: number, blick: number): 
 /** `?rig=0`: Tiere wie bis D171 als bewegte Körper — zum Vergleich. */
 const RIG_AUS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('rig') === '0';
 
+/** Mischer und Clips eines Tiers; Aktionen entstehen beim ersten Abruf. */
+function rigFuer(obj: THREE.Object3D, clips: readonly THREE.AnimationClip[]): Rig {
+  const mixer = new THREE.AnimationMixer(obj);
+  const cache = new Map<string, THREE.AnimationAction | null>();
+  return {
+    mixer, aktiv: null, schwung: -1, treffer: -1,
+    aktion(name) {
+      if (!cache.has(name)) {
+        const c = clips.find(x => x.name === name);
+        cache.set(name, c ? mixer.clipAction(c) : null);
+      }
+      return cache.get(name)!;
+    },
+  };
+}
+
 /** Ein Tier mit Rig bauen: Skelett geklont, Material je Tier, Anbau am nächsten Knochen. */
 function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeometry | undefined) {
   const obj = klonSkelett(v.scene);
@@ -630,6 +653,20 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     if (waffe.parent) rig.waffe = { obj: waffe, heim: waffe.parent, pos: waffe.position.clone(), quat: waffe.quaternion.clone(), skal: waffe.scale.clone(), liegt: false };
     return { obj, koerper: koerper as THREE.SkinnedMesh | null, material: material!, rig, setzeZeit: (_t: number) => {} };
   }
+  // D764: Ein Modell mit eigenem Fell und Befall behält Netze und Material; nur das Fell blitzt bei Treffern auf.
+  const fell = obj.getObjectByName('Fell') as THREE.SkinnedMesh | undefined;
+  if (fell?.isSkinnedMesh) {
+    const material = (fell.material as THREE.MeshStandardMaterial).clone();
+    obj.traverse(o => {
+      if (!(o as THREE.SkinnedMesh).isSkinnedMesh) return;
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      if (o.name.endsWith('_fern')) o.visible = false;
+    });
+    fell.material = material;
+    const rig = rigFuer(obj, v.clips);
+    rig.befall = obj.getObjectByName('Befall');
+    return { obj, koerper: fell as THREE.SkinnedMesh | null, material, rig, setzeZeit: (_t: number) => {} };
+  }
   const w = baueWindMaterial({ fell: kreatur === 'k7-wolf', amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6 });
   const material = w.material as THREE.MeshStandardMaterial;
   let koerper: THREE.SkinnedMesh | null = null;
@@ -662,23 +699,12 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
       beste.add(m);
     }
   }
-  const mixer = new THREE.AnimationMixer(obj);
-  const cache = new Map<string, THREE.AnimationAction | null>();
-  const rig: Rig = {
-    mixer, aktiv: null, schwung: -1, treffer: -1,
-    aktion(name) {
-      if (!cache.has(name)) {
-        const c = v.clips.find(x => x.name === name);
-        cache.set(name, c ? mixer.clipAction(c) : null);
-      }
-      return cache.get(name)!;
-    },
-  };
+  const rig = rigFuer(obj, v.clips);
   return { obj, koerper: koerper as THREE.SkinnedMesh | null, material, rig, setzeZeit: w.setzeZeit };
 }
 
 function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, marionette, leiber, rigs, onEnde, abschluss,
-  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, waffenwahl, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
+  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
   PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
   const freiInWelt = freieEingabe !== undefined;
   const aktiveFreieEingabe = useRef(freieEingabe);
@@ -982,6 +1008,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   const hoeheAn = useMemo(() => (x: number, z: number) => hoeheAufFlaeche(feld, x, z), [feld]);
 
   const wirt = useMarionette(!!marionette, hoeheAn);
+  // D763: Der Molch steht im Kampf einzeln (`gegnerregister.ts`); weitere behielten den starren Leib.
+  const molchPlatz = aufstellung.indexOf('myzelmolch');
+  const molch = useGelenktier(MOLCH, molchPlatz >= 0, hoeheAn);
   const lauf = useRef({ x: 0, y: 0, z: 0, kurs: 0, gang: 1, tempo: 1 });
   useFrame((_, rohDt) => {
     const p = ziel.current?.position;
@@ -1308,6 +1337,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         wirt.objekt.position.y += pu.leib.position.y;
         wirt.objekt.rotation.set(pu.leib.rotation.x, g.blick, pu.leib.rotation.z, 'YXZ');
       }
+      const mg = molch ? w.gegner[molchPlatz] : undefined;
+      if (molch && mg) {
+        const pu = zeichnung.puppen[molchPlatz], ort = pu.gruppe.position, l = lauf.current;
+        pu.leib.visible = false;
+        l.x = ort.x; l.y = ort.y; l.z = ort.z; l.kurs = pu.gruppe.rotation.y;
+        const [tat, zeit] = molchTat(mg, pu.seite);
+        molch.zeichne(l, dt, tat, zeit);
+        molch.setzeBefall(mg.ausgang !== 'gereinigt');
+      }
       // D458: Kosten der Gegner je Bild (Zeichnen, Clips, Laufzeit der Bewegung) — `window.__gegnerfein`.
       const gm = gegnerMessung;
       gm.ms += performance.now() - t0; gm.bilder++; gm.zaehler++; gm.gegner = w.gegner.length;
@@ -1344,6 +1382,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       }
     }
 
+    if (waffeWeg?.current && freiInWelt && frei(s)) { gezogen.current = false; waffeWeg.current = false; }
     if (figur && freiInWelt && frei(s) && !gezogen.current) figur.current = null;
     else if (figur) {
       const z = zaehler.current;
@@ -1400,6 +1439,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   return zeichnung ? <>
     <primitive object={zeichnung.wurzel} />
     {wirt && <primitive object={wirt.objekt} dispose={null} />}
+    {molch && <primitive object={molch.objekt} dispose={null} />}
   </> : null;
 }
 
@@ -1679,6 +1719,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
       }
       spieleRig(pu, g, v, jetzt, dt);
     }
+    if (pu.rig.befall) pu.rig.befall.visible = g.ausgang !== 'gereinigt';
     pu.rig.stoff?.schritt(dt, pu.gruppe.position, pu.gruppe.rotation.y + pu.leib.rotation.y);
   }
 }
@@ -1817,7 +1858,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
   let straff = 0, steht = false, halten = true, fuesse = true, tempo = v, blick = true, gier = g.blick;
   const einmal = (a: THREE.AnimationAction | null, haelt = true) => { if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = haelt; } return a; };
   const schleife = (a: THREE.AnimationAction | null) => { if (a) { a.setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false; } return a; };
-  const standClip = mensch ? cfg.stand ?? 'Klinge_Stand' : 'Idle';
+  const standClip = mensch ? cfg.stand ?? 'Klinge_Stand' : 'Lauern';   // Tiere ohne diesen Clip stehen in `Idle`
   const aufgegeben = g.aufgegeben !== undefined && mensch;
   // Gang: Gangart und Rate aus dem gemessenen Tempo der Clips.
   const gehe = (tempoJetzt: number, rueckwaerts = false): THREE.AnimationAction | null => {

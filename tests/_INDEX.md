@@ -27,6 +27,7 @@ owns: *.test.ts
 | Referenzhaus oder lokale Bauteile ändern | `referenzhaus.test.ts` |
 | Hofauswahl oder freie Eingänge ändern | `hofhaeuser.test.ts` |
 | Sichtfenster für das Wasserspiegelbild ändern | [spiegelausschnitt.test.ts](spiegelausschnitt.test.ts) prüft Nahgrenze, Teilsicht, leere Sicht und Filterpixel bei versetzter Kamera. |
+| Große Kachelpuffer stückweise laden | `kachelupload.test.ts` | D725: höchstens 2 MB je Bild, Inhalt vollständig, verworfene Aufträge schreiben nicht mehr |
 | Geometriepuffer gruppieren und kopieren | `kachelgruppen.test.ts` | D311: Puffer bei Sortierwechsel behalten. D328: gestaffelte Kopien ergeben identische Indizes, Attribute und Hüllkugeln. Enge Hüllbox für starre Stauwehr-Netze in Farb- und Schattenpass. |
 | `hausindex.test.ts` |
 | Materialarbeit im Hofshader sparen | `hausspar.test.ts` |
@@ -48,6 +49,11 @@ owns: *.test.ts
 | Fortbewegungs-Clips in der Laufzeit: Tempo am Aufstandspunkt, drei Gangarten, Schrittabgleich, Sprung, Lande-Rolle, Wenden im Stand (D461) | `gangclips.test.ts` → `../src/figur/fortbewegung.ts`, `sprung.ts`, `wende.ts`, `landung.ts`, `laufzeit.ts`, `../content/figurlaufzeit.json`, `../public/figuren/held/held-clips.glb` |
 | Kampfton: Bänder, Dateien, Herkunft, Tonhöhe und Pegel nach Masse, Variation (D427) | `kampfton.test.ts` → `../src/ton/kampfton.ts`, `../content/kampfton.json` |
 | Schwierigkeit prüfen (ganze Kämpfe mit Reaktionszeit) | `kampfbot.test.ts` → `../tools/kampfbot.ts` |
+| Tiere mit Gelenken (D762–D764, D840–D846) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
+| Lage des Flussvaters im Bach (D843) | `wehrlager.test.ts` | Längs im Bett, nahe der Mitte, Kopf gegen die Strömung, in sechs Richtungen. |
+| Zurückweichen vor einer Person (D844) | `zurueckweichen.test.ts` | Genau drei Schritte mit Halt dazwischen, Blick bleibt auf ihr, schräger Ausweg, ohne Platz geducktes Stehen. |
+| Brachgängerin, Spielfassung (D760) | `heldfein.test.ts` | Netze, Skelett, Frisuren, Haarbänder ohne Platten, Schattenhülle und Lidschluss der verringerten Hauptfigur. |
+| Figuren im Qualitätstor (D715) | `figurentor.test.ts` | Gegenprobe: Ausnahmen für Grösse, UV und Bilder gelten nur für geführte Dateien; Nahstufe steht nicht im Precache. |
 | Reinigen im Spiel: Taste, Anzeige, Kampfende, Folgen, Marke im Stand, Migration v3 (D417) | `marionette.test.ts` | Endwirt im Œntal, Griff und Verbrauch, ältere Stände, Auftragswertung, Talheilung und Bewegung des ausgelieferten Modells. |
 | `markengriff.test.ts` → `../src/kampf/markengriff.ts`, `../src/kampf/kampfende.ts`, `../src/spiel/begegnungen.ts`, `../src/spiel/marke.ts` |
 | Aufgabe menschlicher Gegner (D426): wer aufgibt, verschont/getötet, Folgen für Zähler, Reviere, Beute | `aufgabe.test.ts` → `../src/kampf/echtzeit.ts` (`gibtAuf`, `AUFGABE`), `../src/kampf/kampfende.ts`, `../src/spiel/begegnungen.ts`, `../src/spiel/reviere.ts`, `../src/spiel/wanderfiguren.ts` |
@@ -55,6 +61,7 @@ owns: *.test.ts
 | Reinigen (Marke): Fenster, Griff, Kosten, Risiko, Dauer je Gegner ändern | `reinigen.test.ts` → `../content/reinigen.json`, `../content/gegner/*.json` (`reinigen`), `../src/kampf/echtzeit.ts`, `../tools/reinigensim.ts` |
 | Wachlinie (K7-Wolf im „Eimer“, D791): Takt, Linie, Parade stellt, Aufbäumen beim Reinigen, lahm, Rückzug ändern | `wachlinie.test.ts` → `../content/gegner/wachwolf.json` (`wache`), `../src/kampf/echtzeit.ts`, `../src/kampf/wildrueckzug.ts` |
 | Nachgehen des gereinigten Wolfs (D792): Abstand, Halt, Umkehr ändern | `begleiter.test.ts` → `../src/spieler/begleiter.ts` |
+| Vollen Eimer tragen (D797): verschütten, abstellen, aufnehmen, füllen | `eimertragen.test.ts` → `../src/spieler/eimertragen.ts` |
 | Körpertrennung im Kampf (D794): Figur und Gegner stecken nicht ineinander, Rolle taucht durch | `koerpertrennung.test.ts` → `../src/kampf/echtzeit.ts` `trenneKoerper` |
 | Bild der Wachlinie (D795): richtiger Clip je Phase, Maul vorn beim Schaden, Zusammenbruch einmal und ganz, Hämmern tötet nicht | `wachclip.test.ts` → `../src/kampf/wachclip.ts`, `../src/kampf/echtzeit.ts` |
 | Die Witterungsanzeige oder eine Richtung anfassen | `peilung.test.ts` → `../src/spieler/peilung.ts` |
@@ -122,7 +129,9 @@ owns: *.test.ts
 | `kies.test.ts` | D569 prüft die stufenlose Vereinfachung des Ufergeschiebes über die projizierte Breite. |
 | `wehrbett.test.ts` | D578 vergleicht gepufferte und direkte Höhen bitgenau. D568 prüft die Spielhöhe, die Gewässertiefe und die Trennung von Wegen und Wasser am Stauwehr, mit `--welt` im Weltstandard. D576 prüft Bodenindex, Hang, Nahfläche und unabhängige Sichtfelder. |
 | `wehrspur.test.mjs` | D578 prüft Zeitfenster, überlappende GC-Ereignisse und fehlende oder abgebrochene Speicherungen. |
-| `wehrwald.test.ts` | D568 prüft Wurzelstandorte in der GLB und in der Aussaat am Stauwehr. |
+| `hofkraut.test.ts` | D747 prüft, dass Hofkraut ortsfest steht, Wege, Wände und gepflegte Höfe frei lässt und reale Wuchshöhen hat. |
+| `taglicht.test.ts` | D746 prüft, dass es die Sonne von `klartag` bei 47,7° Nord gibt und die Vorgabe unverändert bleibt. |
+| `wehrwald.test.ts` | D568/D749 prüft die Standorte der Weltbäume und Weiden am Stauwehr und die Aussaat ringsum. |
 | `spiegelausschnitt.test.ts` | Wasserschicht, Spiegel-Nahgrenze, leere Sicht und bilineare Proben beim TAA-Versatz. D577 prüft zusätzlich getrennte Wasserstücke, Wellen am Fels und einen verdeckten Bach. |
 | `ezblattschatten.test.ts` | D300: gezeichnetes Tiefenmaterial behält trotz three.js-Überschreibung bei Alpha-to-Coverage die Nadel-/Laubschwelle der Farbkarte. Prüft außerdem Feldboxen der Blattkarten und den LOD-Bestand beim Wechsel zwischen Farb- und Schattenkamera. |
 | `hofbodenintegration.test.ts` | Reale Hofhäuser mit Sockelkontakt, Trittplatten, Verfallsstufen und gezeichneter Ranke. D322 und D323 prüfen weitere Straßen und die Giebelfuge zwischen 308 und 346. D329 prüft die drei Nutzungszustände, D330 die Öffnung bei 508 und Blatt- und Rahmenattribute. D331 und D335 prüfen Dachmaße, Fenstervertiefung und den Regenläufer am offenen Bruch. D340 prüft die amtliche Firstspanne und den lokalen Dachschalter. |
@@ -149,6 +158,8 @@ owns: *.test.ts
 | `hauspom.test.ts` | D365: POM-Gewicht nach Abstand/Winkel, Lagenzahl 8–24, Strahlschleife (ebene Fläche ohne Versatz, voller Versatz bei überall tief, Stufenkante getroffen), Shadertext (feste Schleifengrenze, Umleitung der Weltlage). |
 | `bodenpom.test.ts` | D559: Boden-POM — Gewicht nach Abstand, Blickhöhe und Hangneigung, Lagenzahl, Schutt tiefer als Laub/Erde, Shadertext (feste Schleifengrenze, Ableitungen vor der Verzweigung, alle drei Scan-UVs folgen). D563/D564: Schattenstrahl im Lichtpfad, Fels-Höhe triplanar, Fels-Versatz auf allen Projektionen. |
 | `volumennebel.test.ts` | D560: Nebeldichte nach der Höhenformel des Zielbilds, Henyey-Greenstein über die Kugel normiert, Shadertext (feste Schrittzahl, Schattenvergleich, Werte aus dem Zielbild). |
+| `hochskalierung.test.ts` | D721: Vorzeichen und Umlauf des Teilbildversatzes gegen die echte Projektion, Schalter und Mip-Makro. |
+| `bodenloch.test.ts` | D722: Nur Bodenblöcke am gebackenen Zielboden tragen das Programm mit `discard`; Blockwahl am Lochrand. |
 | `wandlage.test.ts` | D387 („Putzkorn“): rechnet mit 32-Bit-Zahlen nach, wie weit die Wandkoordinate springt, wenn die Wandnormale aus Bildschirm-Ableitungen der Weltlage kommt (2 m: über 1 m, 10 m: Dezimeter, 40 m: mehr als ein Pixel), und sperrt den Rückfall in `hausmaterial.ts`/`hauspom.ts` (Normale aus dem Eckenattribut, Flächenart gerundet, Verfallsrauschen bandbegrenzt). |
 | `fenstertiefe.test.ts` | D296: erzeugte Hausgeometrie bei 0°/37°, Fenster an allen vier Fassaden; Frontstrahlen passieren die Fassadenebene und treffen Scheiben 18 cm dahinter, schräge Strahlen die nach innen gerichtete Laibung; vollständige Attribute, endliche Normalen, keine entarteten Dreiecke, Glut nur auf Scheiben |
 | `staemme.test.ts` | G-136: Jede Blender-Szene hat Stämme im Kollisionsfeld (≥ 100, alle im Freihalte-Radius, also richtige Achsenlage), der Stauwehr-Stamm aus dem Lock-On-Video ist bekannt und verdeckt die Sicht, `public/bauten/staemme.json` passt zu den GLB |
@@ -166,6 +177,7 @@ owns: *.test.ts
 | `mooruebergang.test.ts` | D673 · Weg nach dem Abschluss am Werkstor und nach der Rückkehr aus dem Moor. |
 | `torfstadel-wandel.test.ts` | D674 · Heilung, fehlende Tiere, Bericht und Rast am Torfstadel. |
 | `spiegelland-weg.test.ts` | D676 · Lage an der Bernauer Achen, Gelände und fehlender Brückenbelag. |
+| `nahlaub.test.ts` | D727 · Nahes Laub fällt weg, Holz und Schatten bleiben. |
 | `weidensicht.test.ts` | D677 · Blick auf die Figur durch nahe Blätter der Wehrweiden. |
 | `wehrfang.test.ts` | D678 · Beide Anmarschwege mit Tierbewegung und Wassertiefen. |
 | `wehrfang-anschluss.test.mjs` | D678 · Wegsteuerung und Rückkehr nach einer vorzeitigen Begegnung. |
@@ -213,6 +225,10 @@ owns: *.test.ts
 | `pausenuhr.test.ts` | D788 · Das übrige Bild nach dem Anhalten dauert 1 ms; kein Kamera- und Figurensprung bei Menü, Fundstück oder Kampfwechsel. |
 | `tuersturz.test.ts` | D789 · Über der Tür der Hochrunst-Hütte ist für die Kamera Wand; darunter bleibt der Weg frei. |
 | `spielerwerte.test.ts` | D712 · Leben, Erschöpfung und ungültige Werte. |
+| `hausplanum.test.ts` | D740 · Bauplatz am Hang, Böschung unter 1 : 1, Wege unverändert, Stufenmaß. |
+| `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
+| `laubstreu.test.ts` | D742 · Falllaub behält Mitte, Länge und Lage, Oberseite nach oben, geknickt. |
+| `durchlicht.test.ts` | D741 · Durchlicht greift in three.js, Rückwurf plus Durchlass bleibt unter dem einfallenden Licht. |
 | `haussitz.test.ts` | D712 · Prüft Türschwellen und Antritt am Hang. |
 | `haustuerstandort.test.ts` | D712 · Zugang auf Hanggrundstücken. |
 | `zwischenland.test.ts` | D712 · Gebirgszüge und Übergänge beider Regionen. |
@@ -235,11 +251,17 @@ owns: *.test.ts
 | `hofspur.test.mjs` | D611 · Zeitbezug und überlappende Messfenster im Hoflauf. |
 | `regentenfortschritt.test.ts` | D609 · Zwei Wege, alte Stände, spätere Heilung, einmaliger Verbrauch und Rast. |
 | `regentenprotokoll.test.ts` | D609 · Protokoll nach Ansprache bei unmittelbarer und späterer Reinigung und nach Neuladen. |
+| `stueck.test.ts` | D809 · Schalter, Ausgänge, Stimmen je Ausgang, Platzwechsel des Wolfs nur außer Sicht. |
+| `enden.test.ts` | D801 · Schalter, Schwelle, beide Wege durch beide Regionen, Vollenden und Übernehmen nie zugleich, nie stehen alle Enden zu. |
+| `auftragsbestand.test.ts` | D804 · Jeder Tierauftrag gegen den echten Bestand beider Karten, Vorbedingungen ohne Kreis, Aufnahmebrücke. |
 | `ortsEingabe.test.ts` | D606 · Öffnen, Fokus, Belegung, Fundvorrang und Halten von Ortstasten mit simuliertem Pad. |
 | `oental-saal.test.ts` | D606 · Wegbeschreibung, Zugang von der Zufahrt und Auftrag vor und nach der Rast prüfen. |
 | `wasserhimmel.test.ts` | D643 · Alle sechs Ansichten und alle Filterstufen mit aktuellem Licht, stabilen Ressourcen und Aufräumen. |
 | `wasserlot.test.ts` | D606 · Uferlinie, Sohlen- und Wattiefe in zwei Armen des Wehrbachs aus der Referenzgeometrie prüfen. |
 | `strecken.test.ts` | 26 Prüfungen (D390). Schema `Strecke`: fünf bis acht Stationen, erste kampffrei, Bild oder Fundstück je Station, Werkzeugweg nennt sein Werkzeug, unbekannte Lektion/Feld abgelehnt; über die echten Dateien: jede Lektion kommt vor, Reihenfolge aus D381 (erster Kampf → Reinigen → Rast → Kampf am Tor), jeder Gegner hat eine Datei in `content/gegner` |
+| `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |
+| `bewohner.test.ts` | D862, D863 · Gespräch, Gedächtnis, Tageslauf, Uhr, Spielstand; Rückkehr in vier Ausgängen, 60 Zufallsläufe ohne wörtliche Wiederholung. |
+| `vorlagen/bewohner-eimer.json` | D862 · Platzhalter-IDs für das Stück „Der Eimer“. |
 | `wanderfiguren.test.ts` | 24 Tests (D375, D392: Zähler der Mönche `eingriffe` — Töten und Reinigen zählen gleich, Regent nicht, Schwelle). Station einer Fraktionsfigur aus dem Weltstand: weiterziehen, verpassen, `ab` vor dem Erscheinen, fort nach der letzten; über die echten Dateien: jede Station ist in irgendeinem Verlauf erreichbar |
 | `notizbuch.test.ts` | D392 und gerenderte Gesprächsrubrik. Das Heft als Sicht auf den Spielstand: Wortlaut und Reihenfolge, Auftrag erst nach dem Annehmen und nie mit Ziel, Satz einer Wanderfigur je gehörter Station, alter Stand ohne Stationsvermerk, unbekannte IDs; über die echten Dateien: die vier Aufträge aus D392 tragen `lohn` nach Vertrag, beide Hälften des Spind-Rätsels stehen in der Welt Nach Laden: wörtliche, eindeutige und fokussierbare Stationsgespräche. |
 | `oental-frueher-sieg.test.ts` | D602 prüft nachträgliche Aufträge, Reinkulturen, Heilung, Botenstationen und erneutes Laden nach frühem Sieg. |
@@ -260,9 +282,13 @@ owns: *.test.ts
 | `tauchzeug-spind.test.ts` | D646 · Gesperrter Spind, Werkzeug genau einmal, gespeicherte Freigabe und Kälteschutz. |
 | `spielplatzwechsel.test.ts` | D648 · Belegte Plätze, Schreibfolge, Rast, Fehlversuche und Neustart. |
 | `menueUnterseiten.test.ts` | D647 · Reiterwechsel, Eingabefokus und Rückfragen der Unterseiten. |
+| `material.test.ts` | D882: Material nur von Getöteten, fester Wurf je Tier, Rate am echten Bestand, beide Wege zahlen etwas aus. |
+| `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
+| `testlauf_test.py` | D880: Der Prüflauf verschluckt keinen Fehler und lässt keinen Befehl aus. |
 | `beutelZeilen.test.ts` | Beutelbeschreibungen bleiben am Anfang und Ende zwischen ganzen Schriftzeilen. |
 | `beutelkontext.test.ts` | Gegenstandstexte gegen Rundenkampf, Schmiede, Traversal und reine Funddaten. |
 | `kartenlayout.test.ts` | D632 · Text und Legende auf kleinen Karten, Reiter, Fokus und Scrollschritte. |
+| `klanglage.test.ts` | D821 · Ortsklang je Biom und Tageszeit, Schrittfolge, Regler, Untertitel-Sperrzeit. |
 | `torfanlauf.test.mjs` | D633 · Ortsfenster, Zeitbezug und Kontrollläufe auf Weg 40. |
 | `talwandel-rast.test.ts` | D605 · Abbruch und Wiederholung der Rast, Autosave während des Schreibens, Altstand und Fehlerfälle. |
 | `wiederaufnahme.test.ts` | D603 und D608 · Veraltete Verläufe, Dokumentwechsel, Reiseabsicht, Region vor dem Spielimport, Editor, Altstand, Rast, Lesefehler, Adressvorrang und Vorladen beim Leerstart. |

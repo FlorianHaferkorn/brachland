@@ -13,7 +13,9 @@ import { RegentenEingabe, regentenAktionen, type Regentenaktion, type RegentenAu
 const voll = (r = flussvater) => Object.fromEntries(r.reinkulturen.map(id => [id, 1]));
 assert.deepEqual(regentenAktionen(flussvater, {}, false), ['stellen', 'vorbereiten']);
 assert.deepEqual(regentenAktionen(flussvater, { beutel: voll() }, true), ['stellen', 'reinigen', 'vorbereitung-beenden']);
-assert.deepEqual(regentenAktionen(brutmutter, { beutel: voll(brutmutter) }, false), ['stellen', 'vorbereiten']);
+// Bibel §6 gilt für jeden Regenten: stellen oder mit vollständigem Satz reinigen (D807).
+assert.deepEqual(regentenAktionen(brutmutter, {}, false), ['stellen', 'vorbereiten']);
+assert.deepEqual(regentenAktionen(brutmutter, { beutel: voll(brutmutter) }, false), ['stellen', 'reinigen', 'vorbereiten']);
 assert.deepEqual(regentenAktionen(flussvater, { besiegt: ['regent:flussvater'], beutel: voll() }, false), ['umschreiben']);
 assert.deepEqual(regentenAktionen(flussvater, { regenten: ['flussvater'] }, false), []);
 assert.deepEqual(regentenAktionen(flussvater, { geheilt: ['flussvater'] }, false), []);

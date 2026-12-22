@@ -1,6 +1,8 @@
 import { hebungAmHaussitz, trockenerHausrand } from './haussitz.js';
 import { baueKollision } from '../spieler/kollision.js';
 import { baueWasserfeld } from './wasserfeld.js';
+import { baueFreitreppe } from './freitreppe.js';
+import type { Hausplanum } from './hausplanum.js';
 import { bessererTuereingang } from './haustuerstandort.js';
 /**
  * BRACHLAND — Terrain aus Weltdaten
@@ -15,7 +17,7 @@ import * as THREE from 'three';
 import type { Weltdaten, Biom, LoD2Koerper } from './osm.js';
 import { imPolygon } from './osm.js';
 import { PALETTE } from './palette.js';
-import { WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
+import { HAUSPLANUM_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
 import { baueBetontor, baueBlockwand, type HausReferenz, type HausQuad } from './hausbauteil.js';
 import { baueTraufspur, type Traufmaske } from './traufspur.js';
 import { baueSchieberhaus, schieberhausKoerper, SCHIEBERHAUS_BETON, BRUCHBETON } from './schieberhaus.js';
@@ -113,6 +115,8 @@ export interface Aufsatzboden {
    * klafft.
    */
   tiefsteFlaeche: (x: number, z: number) => number;
+  /** D740: geformter Bauplatz zu diesem Grundriss. Ohne Eintrag gilt der tiefste Punkt der Wandlinie. */
+  hausplatz?: Hausplanum['platz'];
 }
 
 /**
@@ -123,6 +127,9 @@ export interface Aufsatzboden {
  * Entfernung auffällt, an der man Häuser überhaupt einzeln wahrnimmt.
  */
 export const FUNDAMENT_MAX = 2.5;
+
+/** Fussboden über dem geebneten Bauplatz: eine flache Schwelle, die Wasser vom Haus fernhält. */
+export const SCHWELLE_UEBER_PLANUM = .08;
 
 export function baueTerrain(welt: Weltdaten): TerrainErgebnis {
   const [sued, west, nord, ost] = welt.bbox;
@@ -256,6 +263,17 @@ const haussitzUmfeld = new WeakMap<Weltdaten, {
   kollision: ReturnType<typeof baueKollision>;
   wasser: ReturnType<typeof baueWasserfeld>;
 }>();
+
+/** Nur für `tools/haussitzcheck.ts`: Türen und Erdgeschossfenster so, wie sie wirklich gebaut werden. */
+export interface Haussitzprobe {
+  haus: Weltdaten['gebaeude'][number];
+  art: 'haus' | 'tuer' | 'fenster';
+  /** Wandpunkt, Wandnormale nach aussen und halbe Breite der Öffnung. */
+  x: number; z: number; nx: number; nz: number; halb: number;
+  /** Unterkante der Öffnung bzw. Fussbodenhöhe des Erdgeschosses. */
+  y: number; traufe?: number; ebenen?: number; geschoss?: number;
+}
+export const HAUSSITZPROBE: { liste: Haussitzprobe[] | null } = { liste: null };
 
 /** OSM-`building`-Werte, die kein Wohnhaus sind — und deshalb keine Läden, Geranien, Vordächer bekommen. */
 const NUTZBAU = new Set([
@@ -717,9 +735,16 @@ export function baueGebaeude(
     const tuerUmfeld = milbingerBoden ? bodenUmrisse.filter(u => u.quelle !== amtlich?.grundriss).map(u => u.ring) : [];
     const dachWinkel = WESTDACH_AN && westDetail && echt2?.d === 3100 ? echt2.p : undefined;
     const westDach = dachWinkel !== undefined;
-    const ebenen = echt2 ? Math.max(1, Math.min(4, Math.round(echt2.t / 2.9))) : g.ebenen;
+    /**
+     * D740: Die amtliche Traufe zählt ab dem **tiefsten** Geländepunkt am Haus. Das Erdgeschoss liegt auf dem Planum
+     * darüber, also ist die Wand über dem Fussboden um diesen Betrag niedriger. Unter 2,3 m wird nicht gekürzt.
+     */
+    const platz = schieberhaus || hochrunst || torfhuette ? undefined : terrain.hausplatz?.(amtlich?.grundriss ?? g.punkte);
+    const traufeAbFussboden = echt2 && Math.max(Math.min(echt2.t, 2.3), echt2.t - (platz?.ueberTiefstem ?? 0));
+    // Ein Vollgeschoss braucht 2,4 m; was darüber übrig bleibt, ist Kniestock und bekommt keine eigene Fensterreihe.
+    const ebenen = echt2 ? Math.max(1, Math.min(4, Math.round(traufeAbFussboden! / 2.9), HAUSPLANUM_AN ? Math.floor(traufeAbFussboden! / 2.4) : 4)) : g.ebenen;
     const h = hochrunst ? hochrunstTraufe : torfhuette ? torfhuette.t
-      : echt2 ? Math.max(2.2, echt2.t) / MASSSTAB.stauchung : (ebenen * METER_JE_EBENE) / MASSSTAB.stauchung;
+      : traufeAbFussboden ? Math.max(2.2, traufeAbFussboden) / MASSSTAB.stauchung : (ebenen * METER_JE_EBENE) / MASSSTAB.stauchung;
     /** Geschosshöhe: mit LoD2 die echte Traufe gleichmässig geteilt, sonst 3 m. */
     const geschoss = echt2 ? h / ebenen : METER_JE_EBENE;
 
@@ -771,6 +796,7 @@ export function baueGebaeude(
       baueSchieberhaus(schieberhaus, zuWelt, boden, terrain.hoeheAn, quadNach, tri, WAND, DACH, markierePutz(ersteEcke), unterkante);
       continue;
     }
+    if (platz) boden = platz.y + SCHWELLE_UEBER_PLANUM;
     const hebung = Math.max(0, bergseits - (boden + h));
     boden += hebung;
     // Vor der ersten Wand setzen — die Wände kommen vor dem Dach.
@@ -778,7 +804,8 @@ export function baueGebaeude(
     // Fundament: so weit unter den Sockel, wie das gezeichnete Gelände in der
     // Ferne wegfallen kann. Deckelt bei FUNDAMENT_MAX — ein Haus braucht keinen
     // 15 m tiefen Keller, den ohnehin niemand sieht. Plus die Hebung, siehe oben.
-    const fuss = boden - Math.min(FUNDAMENT_MAX + hebung, Math.max(0, boden - unterkante));
+    // Auf einem Bauplatz (D740) gilt kein Deckel: der Fussboden liegt über dem tiefsten Punkt, und an Steilhängen blieb bis 4 m Luft.
+    const fuss = boden - Math.min(platz ? Infinity : FUNDAMENT_MAX + hebung, Math.max(0, boden - unterkante));
 
     /**
      * Orientierte Hülle statt achsparalleler.
@@ -923,7 +950,7 @@ export function baueGebaeude(
     if (WELTLOOK_AN && !garage && !referenzHaus && !profil && !g.fassade && !nutzung
       && !torfhuette && !hochrunst && !ruinenHaus && g.art !== 'church' && g.art !== 'chapel'
       && g.art !== 'roof' && g.art !== 'greenhouse') {
-      tuerWand = bessererTuereingang(p, tuerWand, tuerBreite, boden+.02, terrain.hoeheAn, imStall);
+      tuerWand = bessererTuereingang(p, tuerWand, tuerBreite, boden+.02, terrain.hoeheAn, imStall, platz ? .32 : undefined);
     }
 
     /**
@@ -1071,6 +1098,7 @@ export function baueGebaeude(
         aoTraufe = boden + h;
       }
     }
+    HAUSSITZPROBE.liste?.push({ haus: g, art: 'haus', x: mx0, z: mz0, nx: 0, nz: 0, halb: 0, y: boden, traufe: h, ebenen, geschoss });
     /** Umfang des Grundrisses — die Brettbreite wächst damit, siehe `bretterwand`. */
     let umfang = 0;
     for (let k = 0; k < p.length - 1; k++) umfang += Math.hypot(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1]);
@@ -1751,6 +1779,7 @@ export function baueGebaeude(
         const cx = x1 + (x2 - x1) * t, cz = z1 + (z2 - z1) * t;
         const ex = (x2 - x1) / wandLaenge * tuerBreite / 2;
         const ez = (z2 - z1) / wandLaenge * tuerBreite / 2;
+        HAUSSITZPROBE.liste?.push({ haus: g, art: 'tuer', x: cx, z: cz, nx: wx, nz: wz, halb: tuerBreite / 2, y: eingangBoden + .02 });
         const o = tuerVertieft ? -0.14 : 0.06, y0 = eingangBoden + 0.02, y1 = Math.min(eingangBoden+tuerHoehe,boden+h-0.3);
         if (!tuerVertieft) quad(
           [cx - ex + wx * o, y0, cz - ez + wz * o],
@@ -1812,6 +1841,9 @@ export function baueGebaeude(
         }
         if (reparatur && tuerVertieft && !referenzHaus) baueHoftrittplatten(quadNach, [cx,cz], [wx,wz],
           terrain.hoeheAn, Math.floor(glutHash(cx,y0,cz)*4294967295), SOCKEL);
+        // D740: Freitreppe, wo das Gelände vor der Schwelle tiefer liegt (meist an der Straßenseite, die unverändert bleibt).
+        if (platz && !lokaleSchwelle && !(reparatur && tuerVertieft)) baueFreitreppe(quadNach, [cx, cz], [wandRichtung[0], wandRichtung[1]],
+          [wx, wz], tuerBreite / 2 + (garage ? 0 : .22), y0, terrain.hoeheAn, SOCKEL, garage);
         /**
          * Vordach über der Haustür — ein kleines Pultdach auf zwei Kopfbändern.
          *
@@ -1871,6 +1903,7 @@ export function baueGebaeude(
           const t = (i + 0.5) / anzahl;
           if (fensterEntfaellt(ebene,laenge*t)) continue;
           const cx = x1 + (x2 - x1) * t, cz = z1 + (z2 - z1) * t;
+          if (ebene === 0) HAUSSITZPROBE.liste?.push({ haus: g, art: 'fenster', x: cx, z: cz, nx, nz, halb: breiteF / 2, y: yUnten });
           const zerbrochen = (einsturz && !zielHaus && ebene === 0 && t < .4)
             || (dachruine && strassenWand > .36 && fensterVertieft && glutHash(cx,yUnten,cz) < .64)
             || (durchfeuchtet && fensterVertieft && glutHash(cx + 13.6, yUnten, cz) < (kollapsHaus ? .91 : .62))

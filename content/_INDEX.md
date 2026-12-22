@@ -50,6 +50,7 @@ owns: *.json
 | `hochrunsthuette.json` | OSM-Anker und entworfene Bauhöhen der Diensthütte Hochrunstfilze. |
 | `schieberhaus.json` | OSM-Anker und Maße der gestalteten Wartungsöffnungen am Wehr. |
 | `stauwehr-stroemung.json` | Lage und Ausdehnung der beiden angeströmten Wasserblöcke, Bachrichtungen am Stauwehr. |
+| `stauwehr-baeume.json` | D745: Baumstandorte (Ost, Süd, Höhe des alten Holzes in Metern), gelichtete Stämme und Farnhorste am Stauwehr. Seit D749 die einzige Quelle, der alte Blender-Wald ist aus der GLB entfernt. |
 | `stauwehr-wald.json` | D531: Gruppen aus Findlingen, Totholz und Farn am Stauwehr, jeweils mit Spielkoordinate, Modellvariante, Drehung und Maßstab. |
 | `milbinger-substanz.json` | D347: Gartensäume entlang der im DOP20 erkennbaren Pflanzstreifen und örtliche Verfallsstufen der LoD2-Häuser. Dachschäden und Relikte gehören zur Spielwelt. |
 | `massstab.json` | D352: reale Referenzmaße mit Quelle (Efeublatt, Figur, Bordhöhe, Baumhöhen), Schema `MassReferenz`; `../tools/massstab.ts` prüft die gebaute Geometrie dagegen, `../src/world/hausbewuchs.ts` liest die Efeugrösse daraus. Neue Zeile: Spanne, Quelle, `belegt`. |
@@ -87,7 +88,11 @@ owns: *.json
 | `gegenstaende/` | 52 Gegenstände mit eigenem Index — Heilung, Wiederbelebung, Reinigung, Fanghilfen, Fokus, Reinkultur-Komponenten (D240); seit D393 Material Stufe 1–4, Werkzeuge, Zeug, Fundwaffen, Wissen, Zugang, Zutaten, Eichsiegel; seit D400 Bruchstücke und Bossteile für Dauersude, vier Beigaben, Einsicht; seit D410 vier Betriebsstoffe für Geräte. Siehe `gegenstaende/_INDEX.md` |
 | `fragmente/` | Fundstücke an OSM-Orten mit eigenem Index — die Geschichte der Region, ohne Sprecher. Siehe `fragmente/_INDEX.md` |
 | `orte/` | Zufluchten und Bewohner an OSM-Gebäuden; seit D375 die Enklave auf der Hangterrasse und Zufluchten in Ringen darum. Siehe `orte/_INDEX.md` |
+| `bewohner/` | D862 · Tagesablauf mit Plätzen und Fußwegen, Bemerkungen im Vorbeigehen. Siehe `bewohner/_INDEX.md` |
+| `gespraeche/` | D862 · Gespräche als Graph mit Bedingungen, Wahl und Folgen (ADR-0022). Siehe `gespraeche/_INDEX.md` |
 | `wanderfiguren/` | **Fraktionsfiguren mit Stationen** (D375, Story-Bibel v2 §5): je Fraktion eine je Region, drei bis fünf Stationen, zieht mit dem Weltzustand weiter. Siehe `wanderfiguren/_INDEX.md` **D405:** Der Zähler (`zaehler.json`) trägt an seiner `eingriffe`-Bedingung `gewichte` — getötet 1, gereinigt 0,25 (D404); `../src/spiel/wanderfiguren.ts` rechnet damit **D416:** Station 4 des Zählers endet mit `misstraut` (Stufe „vertraut“). |
+| `enden.json` | D801 · **Die drei Enden**: Fäden je Region, Schwelle, Ort der Entscheidung, Bildfolgen. Vorgabe aus (`aktiv`), zur Probe `?enden=1`. Rechnung in `../src/spiel/enden.ts`, Ort und Vorgabe offen (A-59) |
+| `stueck/` | D809 · Das Stück der 20 Minuten, „Der Eimer“, hinter `?stueck=1`. Siehe `stueck/_INDEX.md` |
 | `fahlmoos-zuwanderung.json` | D639 · Abgleich der Grundvorkommen mit Donoren und zwei erreichbaren Zielplätzen. |
 | `reviere/fahlmoos.json` | D639 · Bestandszahlen der Filze und Grenze zum Nordhang. |
 | `reviere/oental.json` | D416: **Reviere des Œntals als Daten** (Schema `Revierkarte`/`Revier`) — 13 Reviere im 64×64-Raster der Region (ein Zeichen je Zelle, ~62 m), erzeugt von `../tools/reviere.ts` (Kerne von Hand mit Begründung, Grenzen nach Weg: Naismith-Steigung, Flutlinie 499 m als Wand). Je Revier Zufluchten, verborgene Orte, Fläche, Höhe, Anteil unter der Flut, erwartete Tiere je Kreatur (`verteileKreaturen`, Seed 7), Nachbarn. `validate`: lückenlos, zusammenhängend, Nachbarn symmetrisch und gleich der Zellkante, jede Zuflucht in genau einem Revier. Gelesen von `../src/spiel/reviere.ts` über `../src/data/inhalte.ts` (`REVIERWELT`) |

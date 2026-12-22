@@ -19,7 +19,7 @@ const ZEILE: CSSProperties = {
 
 // Nur Werte mit einem nachgewiesenen Leser in Steuerung, Szene oder Ton.
 const SICHTBARE_WERTE = new Set([
-  'lautstaerke-gesamt', 'lautstaerke-effekte', 'stumm-im-hintergrund', 'mausempfindlichkeit',
+  'lautstaerke-gesamt', 'lautstaerke-effekte', 'lautstaerke-umgebung', 'stumm-im-hintergrund', 'untertitel', 'mausempfindlichkeit',
   'blick-y-umkehren', 'rennen-modus', 'blocken-modus', 'gamepad-totzone-links',
   'gamepad-totzone-rechts', 'kamerawackeln',
 ]);

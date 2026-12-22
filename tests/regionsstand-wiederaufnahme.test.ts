@@ -129,7 +129,7 @@ function profil() {
         schreibungen++;
         return true;
       },
-      AKTIVE_REGION: region.id, REGION: region, MESSADRESSE: false, KAMPFPLATZ: false, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, ORTSPARAMETER: new URLSearchParams(location.search),
+      AKTIVE_REGION: region.id, REGION: region, MESSADRESSE: false, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, ORTSPARAMETER: new URLSearchParams(location.search),
       REGENT_ID: region.regent, ORTE: new Map([[torfstadel.id, torfstadel]]),
       REVIERWELT: reviere, REVIERREGELN: regeln,
       adresseFuer, ankunft, regionsMasse: masseAus, fahlmoosAnkunftshinweis: () => undefined,

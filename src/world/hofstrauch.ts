@@ -161,7 +161,7 @@ export function hofStrauchMaterial(variante = 0): THREE.MeshStandardMaterial {
       }
     };
     m.customProgramCacheKey = () => regional ? 'regionalstrauch-karten-v2' : 'hofstrauch-karten-v1';
-    material = baueWindMaterial({ amplitude: 0.12, randFarbe: new THREE.Color(0, 0, 0), randStaerke: 0, durchlass: 0.22 }, m);
+    material = baueWindMaterial({ amplitude: 0.12, randFarbe: new THREE.Color(0, 0, 0), randStaerke: 0, durchlass: 0.22, nahlaub: true }, m);
     materialien.set(regional, material);
     m.dispose();
   }

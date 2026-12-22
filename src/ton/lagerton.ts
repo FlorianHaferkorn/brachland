@@ -12,6 +12,7 @@ import { FELS_BILDTAKT_AN, HOF_BILDRUHE_AN } from '../world/echt.js';
 
 import { einstellungen } from '../spiel/einstellungen.js';
 import { audiogeraet } from './audiogeraet.js';
+import { meldeUntertitel } from './untertitel.js';
 
 const VOLL = 8, STILL = 45;
 
@@ -127,6 +128,7 @@ export function lagerTon(abstand: number, nacht: boolean): void {
   if (!ctx || !master || !murmelPegel) return;
   const t = ctx.currentTime;
   const nah = Math.max(0, Math.min(1, (STILL - abstand) / (STILL - VOLL)));
+  if (nah > 0.3) meldeUntertitel(nacht ? 'Stimmen und Feuerknistern' : 'Ein Feuer knistert', 60);
   const ziel = nah * nah * (nacht ? 0.35 : 0.12);
   if (ziel !== entfernung) {
     entfernung = ziel;

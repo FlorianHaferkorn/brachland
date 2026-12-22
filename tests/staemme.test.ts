@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { BAUWERKE, staemmeVon } from '../src/world/bauwerke.js';
 import { baueKollision } from '../src/spieler/kollision.js';
+import { wehrBaeume } from '../src/world/szenenprops.js';
 import { sichtFrei } from '../src/kampf/sichtlinie.js';
 import { berechneStaemme } from '../tools/staemme.js';
 
@@ -20,9 +21,18 @@ function pruefe(was: string, gut: boolean, info = '') {
 
 console.log('Szenen-Stämme — Kollision und Sicht im Freihalte-Radius\n');
 
-const feld = baueKollision([]);
+// D745: Am Stauwehr stehen Weltbäume statt der meisten Szenen-Stämme. Sie kommen wie im Spiel über die Props ins Feld.
+const weltbaeume = wehrBaeume({ hoehe: () => 0 });
+const feld = baueKollision(weltbaeume);
+const alleStaemme = (name: string): (readonly [number, number])[] => [
+  ...staemmeVon(name).map(([x, z]) => [x, z] as const),
+  ...(name === 'stauwehr' ? weltbaeume.map(p => [p.position[0], p.position[2]] as const) : []),
+];
+const schiebt = (x: number, z: number) => { const [ax, az] = feld.schiebeRaus(x + .05, z); return Math.hypot(ax - x, az - z) > .3; };
+const offen = weltbaeume.filter(p => !schiebt(p.position[0], p.position[2])).length;
+pruefe('stauwehr: jeder Weltbaum hält die Figur auf', offen === 0, `${offen} von ${weltbaeume.length} durchlässig`);
 for (const b of BAUWERKE) {
-  const s = staemmeVon(b.name);
+  const s = alleStaemme(b.name);
   pruefe(`${b.name}: mindestens 100 Stämme`, s.length >= 100, `${s.length}`);
   const f = b.frei!;
   const draussen = s.filter(([x, z]) => Math.hypot(x - f.x, z - f.z) > f.props + 10).length;
@@ -33,7 +43,7 @@ for (const b of BAUWERKE) {
 }
 
 // Der Stamm aus dem Video: 66 m vom Stauwehr, beim Testpunkt ?absetzen=1045,885
-const nah = staemmeVon('stauwehr').find(([x, z]) => Math.hypot(x - 1049, z - 887) < 2);
+const nah = alleStaemme('stauwehr').find(([x, z]) => Math.hypot(x - 1049, z - 887) < 2);
 pruefe('Stauwehr-Stamm am Testpunkt (1049/887) ist bekannt', !!nah, nah ? JSON.stringify(nah) : '-');
 if (nah) {
   const [x, z] = nah;

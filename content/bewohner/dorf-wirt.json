@@ -1,0 +1,97 @@
+{
+  "id": "dorf-wirt",
+  "ort": "dorf-wirt",
+  "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "getrunken",
+          "wer": "dorf-wirt"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Zum Spülen nehm ich das nicht her, das Wasser ist mir zu schade. Nein, Sie kriegen keins, das ist meins."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-tot",
+          "bei": "dorf-magd",
+          "vorHeute": true
+        },
+        {
+          "art": "tageszeit",
+          "von": 0.74,
+          "bis": 0.95
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Nein, voll ist es nicht. Setzen Sie sich halt her. Tee ist aus. Warten Sie, einen bring ich noch zusammen, der ist vom guten Wasser."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-rein",
+          "bei": "dorf-magd",
+          "vorHeute": true
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Wasser holt sich jetzt jeder selber. Ich war heut schon viermal unten. Vier Mal, mit dem Kreuz."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-rein",
+          "bei": "dorf-magd"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Das Vieh kommt mir nicht herein. Da hinten steht eine Schüssel, die kann er haben."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-geschwiegen",
+          "bei": "dorf-magd",
+          "vorHeute": true
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Die Magd? Nein, da weiß ich nichts. Gestern hat sie ihr Glas stehen lassen, das hab ich dann selber getrunken."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "So setzen Sie sich mir nicht auf die Bank. Da hängt ein Lappen."
+        }
+      ]
+    }
+  ]
+}

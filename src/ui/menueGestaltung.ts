@@ -334,6 +334,18 @@ export const FELDBUCH_CSS = `
   .feldbuch-beuteldetail { padding: .45rem; }
   .feldbuch-beschreibung, .feldbuch-wirkung { margin-top: .5rem; font: .9375rem/1.35 Georgia, serif; }
 }
+/* D820. Querformat mit wenig Höhe (640 × 360): Kopf, Hilfe und Beutel geben Karte und Bild den Platz. */
+@media (max-height: 28rem) and (min-width: 36.01rem) {
+  .feldbuch-kopf .feldbuch-register button { font-size: 1rem; min-block-size: 1.875rem; }
+  .feldbuch-aktionen button { min-block-size: 1.75rem; }
+  .feldbuch-hilfe { gap: 0 .5rem; padding-block: .125rem; font-size: .6875rem; line-height: 1.3; }
+  .feldbuch-kartenhinweis { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .feldbuch-beutel {
+    grid-template-columns: minmax(0, .9fr) minmax(0, .65fr) minmax(0, 1.45fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "liste vorschau detail";
+  }
+}
 @media (max-height: 24rem) and (min-width: 36.01rem) {
   .feldbuch-beuteldetail { padding: .25rem .4rem; }
   .feldbuch-beuteldetail h2 { font-size: 1.25rem; }

@@ -13,6 +13,7 @@
  * Stufe „Ultra“). Wasserflächen selbst werden für den Pass ausgeblendet (`userData.istWasser`).
  */
 import * as THREE from 'three';
+import { SKALA } from './hochskalierung.js';
 import { empfangsprofil, type Hangprofil } from './hangsicht.js';
 import { zeichneKronensicht } from './laubkarten.js';
 
@@ -458,7 +459,8 @@ export class Spiegelbild {
 
     // D281 hält das Spiegelziel in voller Auflösung.
     gl.getDrawingBufferSize(this.groesse);
-    const b = Math.max(2, this.groesse.x), hh = Math.max(2, this.groesse.y);
+    // D721: „volle Auflösung“ heisst die der Szene, die das Spiegelbild liest.
+    const b = Math.max(2, Math.round(this.groesse.x * SKALA)), hh = Math.max(2, Math.round(this.groesse.y * SKALA));
     if (this.ziel.width !== b || this.ziel.height !== hh) this.ziel.setSize(b, hh);
 
     // Gespiegelte Kamera an der Ebene y = h (nach three.js `Reflector`).
