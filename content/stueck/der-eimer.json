@@ -7,7 +7,7 @@
     "region": "oental",
     "geber": "dorf-magd",
     "titel": "Der kleine Eimer",
-    "text": "Oben in der Mulde steht Wasser, das ist noch gut. Den Weg weiter, bis er aufhört, und dann auf den Fels zu. Davor geht einer im Kreis. Er schaut einen an, und dann geht er weiter. Machen Sie, dass er aufhört. Nehmen Sie den kleinen Eimer, der große ist mir abhandengekommen.",
+    "text": "Ich brauch einen Eimer Wasser aus der Mulde oben. Den Weg weiter, bis er aufhört, und dann auf den Fels zu. Da geht ein Wolf herum, immer im Kreis. Der schaut einen an und geht weiter. Machen Sie, dass er aufhört, sonst holt da keiner was. Und nehmen Sie den kleinen Eimer, der große ist mir weggekommen.",
     "ziel": {
       "art": "finde",
       "fragment": "eimer-am-becken"
@@ -48,14 +48,14 @@
       ],
       "titel": "Ein großer Eimer",
       "fundstelle": "weiher",
-      "text": "Er steht am Rand, voll bis zum Reifen, ein Blatt darauf. Der Henkel ist mit blauem Garn umwickelt, damit er nicht in die Hand schneidet. Daneben zwei Knie im Moos. Jemand hat hier getrunken, ohne Hast."
+      "text": "Ein großer Eimer, voll bis zum Reifen. Ein Blatt schwimmt darauf. Um den Henkel ist blaues Garn gewickelt, damit er nicht in die Hand schneidet. Dicht am Wasser sind zwei Knie ins Moos gedrückt und daneben eine Hand."
     }
   ],
   "wolf": {
     "id": "k7-wolf:stueck",
     "kreatur": "k7-wolf",
     "stufe": 4,
-    "gegnerart": "wolf",
+    "gegnerart": "wachwolf",
     "mulde": {
       "ort": [
         47.727664,
@@ -95,7 +95,7 @@
         12.080512
       ],
       "blick": 120,
-      "text": "Er trägt der Alten das Wasser und schaut dabei zum Fels. Heute Nacht hat er nicht gebellt, sagt er. Also, bellen tut er nie. Man hört ihn nur gehen, immer gleich."
+      "text": "Er trägt der Alten das Wasser und redet dabei weiter. Gestern war ich ein Stück oben, wegen Holz. Da hört man den Wolf. Also, bellen tut er nicht, nur gehen, und immer gleich schnell. Obacht, das schwappt."
     }
   },
   "nachTod": [
@@ -132,7 +132,7 @@
   ],
   "rueckkehr": {
     "dorf-magd": {
-      "getoetet": "Ist er still, fragt sie und nimmt Ihnen das Wasser ab. Sie trinkt gleich aus dem Eimer. Schmeckt. Dann wäscht sie sich die Hände im Bach, erst die eine, dann die andere, dann wieder die eine.",
+      "getoetet": "Sie nimmt Ihnen den Eimer ab und trinkt gleich daraus. Gut, sagt sie. Das ist gutes Wasser. Ist er jetzt … na ja. Ich muss den Wirt fragen, ob er noch Tee hat. Sie kniet sich wieder an den Bach und wäscht sich die Hände.",
       "gereinigt": "Sie kommt mit nassen Händen heraus. Der Wolf steht am Bach und lässt jeden vorbei. Vor ihr geht er drei Schritte zurück. Stellen Sie den Eimer hin, sagt sie. Nicht näher.",
       "umgangen": "Er geht also noch. Sie sieht in den Eimer, dann auf Ihre Stiefel. An Ihnen ist er auch vorbei, sagt sie und nimmt den Eimer."
     },

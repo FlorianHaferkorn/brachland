@@ -33,6 +33,7 @@ import UEBUNGSGEGNER_ROH from '../../content/gegner/uebungsgegner.json';
 import KEILER_ROH from '../../content/gegner/keiler.json';
 import GRATHORN_ROH from '../../content/gegner/grathorn.json';
 import WOLF_ROH from '../../content/gegner/wolf.json';
+import WACHWOLF_ROH from '../../content/gegner/wachwolf.json';
 import FUCHS_ROH from '../../content/gegner/fuchs.json';
 import GAMS_ROH from '../../content/gegner/gams.json';
 import MYZELMOLCH_ROH from '../../content/gegner/myzelmolch.json';
@@ -121,6 +122,8 @@ export interface KampfWerte {
    * sobald die Erholung des vorigen um ist; das Angriffsrecht bleibt dabei.
    */
   kette?: Schlag[];
+  /** D791: Wachlinie — siehe `denkeWache`. */
+  wache?: { ab: number; linie: number; kreis: number; gang: number; takt: number; haken: number; lahmAb: number; aufbaeumen: Schlag };
   /** Lauftempo der KI in m/s; ohne Angabe `GEGNER_KI.tempo`. */
   tempo?: number;
   rolle: Rolle;
@@ -192,13 +195,14 @@ function schlagAusDaten(d: SchlagDaten): Schlag {
  * die leere Rolle setzt der Lader, damit sie nicht neunmal in den Daten steht.
  */
 function gegnerAusDaten(roh: unknown): KampfWerte {
-  const { id: _id, schlag, kette, ...rest } = GegnerDaten.parse(roh);
+  const { id: _id, schlag, kette, wache, ...rest } = GegnerDaten.parse(roh);
   const werte: KampfWerte = {
     ...rest,
     schlag: schlagAusDaten(schlag),
     rolle: { dauer: 0, unverwundbarVon: 0, unverwundbarBis: 0, strecke: 0, kosten: 0 },
   };
   if (kette) werte.kette = kette.map(schlagAusDaten);
+  if (wache) werte.wache = { ...wache, aufbaeumen: schlagAusDaten(wache.aufbaeumen) };
   return werte;
 }
 
@@ -387,6 +391,8 @@ export const GRATHORN: KampfWerte = gegnerAusDaten(GRATHORN_ROH);
  * heisst. Dafür wenig Leben und Haltung: Die Klinge bricht ihn mit dem zweiten Treffer.
  */
 export const WOLF: KampfWerte = gegnerAusDaten(WOLF_ROH);
+/** D791: derselbe Wolf als Wachlinie (`wache` in den Daten) — Werte unverändert, anderes Verhalten. */
+export const WACHWOLF: KampfWerte = gegnerAusDaten(WACHWOLF_ROH);
 
 /**
  * Der Spürfuchs als Gegner (D173) — klein, schnell, schwach. Er schnappt nach kurzem Ducken
@@ -540,6 +546,9 @@ export interface Kaempfer {
   zustand?: 'befallen' | 'verhaertet' | 'rueckgefuehrt' | 'wirtTot';
   /** D376: Fortschritt der Reinigung, 0…1 — bleibt am Tier, verfällt ohne Kanal. */
   reinigung?: number;
+  /** D791: Posten einer Wachlinie (Ort beim ersten Denken) und ob eine Parade sie gestellt hat. */
+  posten?: { x: number; z: number };
+  gestellt?: boolean;
   /**
    * D376: Wie einer aus dem Kampf ging. `phase === 'gefallen'` heisst seit D376 „aus dem Kampf“;
    * gereinigt steht hier. Ohne Angabe: besiegt, wie bisher. D426: `verschont` — ein Mensch, der aufgab und ging.
@@ -832,7 +841,9 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
     if (z.phase === 'block' && !s.durch && !linieFalsch && blocktFrontal(z, a)) {
       const dx = z.x - a.x, dz = z.z - a.z, d = Math.hypot(dx, dz) || 1;
       if (z.zeit <= PARADE) {
-        betaeube(a, PARADE_BETAEUBT);
+        // D791: Die Wachlinie lebt vom Takt — pariert hakt sie, und die Marke findet sie offen.
+        betaeube(a, a.werte.wache?.haken ?? PARADE_BETAEUBT);
+        if (a.werte.wache) a.gestellt = true;
         if (z.element) z.ladung = Math.min(1, (z.ladung ?? 0) + LADUNG.parade);
         raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: false, toedlich: false, ausgewichen: false,
           geblockt: true, pariert: true, linie });
@@ -994,6 +1005,7 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
 export function denkeGegner(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber, darf = true, platz?: number): void {
   if (g.phase === 'gefallen' || s.phase === 'gefallen') return;
   if (g.aufgegeben !== undefined) { weicheZurueck(g, s, dt, schiebe); return; }
+  if (g.werte.wache) { denkeWache(g, s, dt, schiebe); return; }
   const dx = s.x - g.x, dz = s.z - g.z;
   const d = Math.hypot(dx, dz);
   if (d > GEGNER_KI.wachAb) return;
@@ -1012,6 +1024,46 @@ export function denkeGegner(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schi
     if (schiebe) [nx, nz] = schiebe(nx, nz);
     g.x = nx; g.z = nz;
   } else if (Math.abs(winkelDiff(g.blick, ziel)) < GEGNER_KI.zielt) {
+    setzeSchlagAn(g);
+  }
+}
+
+/** D791: Eine schwer verwundete Wachlinie kämpft nicht mehr, sie geht nur noch — töten ist dann leicht und hässlich. */
+export function istLahm(k: Kaempfer): boolean {
+  return !!k.werte.wache && k.leben <= k.werte.wache.lahmAb * k.werte.lebenMax;
+}
+
+/**
+ * D791: Die Wachlinie. Alles an ihr ist gleichmässig — Kreis, Tempo, Takt: Wer das liest, weiss den Biss voraus.
+ * Sie verlässt ihre Linie nie; wer hinaustritt, ist nicht mehr gemeint.
+ */
+function denkeWache(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber): void {
+  const w = g.werte.wache!;
+  const posten = g.posten ??= { x: g.x, z: g.z };
+  if (g.phase === 'vorlauf') { drehe(g, blickAuf(g.x, g.z, s.x, s.z), g.schlag.nachdrehen, dt); return; }
+  if (g.phase !== 'bereit') return;
+  g.gestellt = false;
+  if (istLahm(g) || Math.hypot(s.x - posten.x, s.z - posten.z) > w.linie) {
+    // Zurück auf den Kreis und ihn abgehen, immer in derselben Richtung.
+    const winkel = Math.atan2(g.x - posten.x, g.z - posten.z), weg = w.gang * dt;
+    const aufDemKreis = Math.abs(Math.hypot(g.x - posten.x, g.z - posten.z) - w.kreis) <= 0.3;
+    const a = aufDemKreis ? winkel + weg / w.kreis : winkel;
+    const zx = posten.x + Math.sin(a) * w.kreis, zz = posten.z + Math.cos(a) * w.kreis;
+    const d = Math.hypot(zx - g.x, zz - g.z);
+    if (d < 1e-6) return;
+    drehe(g, blickAuf(g.x, g.z, zx, zz), GEGNER_KI.drehrate, dt);
+    const schritt = Math.min(weg, d);
+    geheUm(g, (zx - g.x) / d * schritt, (zz - g.z) / d * schritt, schiebe);
+    return;
+  }
+  const dx = s.x - g.x, dz = s.z - g.z, d = Math.hypot(dx, dz);
+  const ziel = blickAuf(g.x, g.z, s.x, s.z);
+  drehe(g, ziel, GEGNER_KI.drehrate, dt);
+  const halt = g.werte.schlag.reichweite * GEGNER_KI.abstand;
+  if (d - s.werte.radius > halt + 0.01) {
+    const schritt = Math.min((g.werte.tempo ?? GEGNER_KI.tempo) * dt, d - s.werte.radius - halt);
+    geheUm(g, dx / d * schritt, dz / d * schritt, schiebe);
+  } else if (g.seitSchlag >= w.takt - 1e-9 && Math.abs(winkelDiff(g.blick, ziel)) < GEGNER_KI.zielt) {
     setzeSchlagAn(g);
   }
 }
@@ -1292,8 +1344,9 @@ export function reinigungsLadung(werte: ReinigenWerte, z: Kaempfer): number {
  * die Meute Atem holt (`lauert`, D172 — wer wartet, steht offen; allein lauert keiner).
  */
 export function reinigenFenster(werte: ReinigenWerte, z: Kaempfer, lauert = false): boolean {
+  if (z.gestellt && z.phase === 'betaeubt') return true; // D791: eine gestellte Wachlinie steht offen, auch unversehrt
   if (z.leben > werte.schwelle * z.werte.lebenMax + 1e-9) return false;
-  if (z.phase === 'betaeubt') return true;
+  if (z.phase === 'betaeubt' || (istLahm(z) && z.phase === 'bereit')) return true;
   if (z.leben > werte.wundAb * z.werte.lebenMax + 1e-9) return false;
   return (z.phase === 'erholung' && z.folge.length === 0) || (lauert && z.phase === 'bereit');
 }
@@ -1308,7 +1361,8 @@ export function kannReinigen(w: Kampfwelt, z: Kaempfer): boolean {
   const m = w.marke, s = w.spielerin;
   if (!m || !istBefallen(z) || z.zustand === 'wirtTot') return false;
   const abbrechbar = s.phase === 'erholung' && s.zeit >= s.schlag.erholung * KOMBO_AB;
-  if (s.phase !== 'bereit' && !abbrechbar) return false;
+  // D791: Aus der Parade direkt in den Griff — der gestellte Wolf wartet nicht, bis der Block gesenkt ist.
+  if (s.phase !== 'bereit' && !abbrechbar && !(s.phase === 'block' && z.gestellt)) return false;
   if (z.zustand === 'verhaertet' && !m.reinkultur) return false;
   if (m.ladung < reinigungsLadung(m.werte, z) - 1e-9) return false;
   if (m.werte.ausdauer > 0 && !reicht(s.ausdauer, m.werte.ausdauer)) return false;
@@ -1333,7 +1387,9 @@ export function setzeReinigenAn(w: Kampfwelt, zielId: string | null = w.ziel): b
   s.blick = blickAuf(s.x, s.z, z.x, z.z);
   m.ziel = z.id; m.loest = undefined;
   // Die Marke hält das Tier `halten` s unten — ein schon Betäubtes zusätzlich den Rest seiner Betäubung.
-  const rest = z.phase === 'betaeubt' ? Math.max(0, (z.betaeubtFuer ?? z.werte.betaeubt) - z.zeit) : 0;
+  // D791: Bei der Wachlinie zählt nur der Griff selbst — sonst hielte der Haken über den ersten Griff hinaus.
+  const rest = z.phase === 'betaeubt' && !z.werte.wache ? Math.max(0, (z.betaeubtFuer ?? z.werte.betaeubt) - z.zeit) : 0;
+  z.gestellt = false;
   z.phase = 'betaeubt'; z.zeit = 0; z.folge = []; z.betaeubtFuer = rest + reinigungsHalten(m.werte, z);
   m.ereignisse.push({ art: 'begonnen', ziel: z.id });
   return true;
@@ -1386,7 +1442,15 @@ function schrittReinigen(w: Kampfwelt, m: Marke, dt: number): void {
     return;
   }
   // Der Kanal hält nur, solange die Marke das Tier unten hält — steht es wieder, löst er sich von selbst.
-  if (!z || z.phase !== 'betaeubt') { beendeReinigen(w, m); return; }
+  if (!z || z.phase !== 'betaeubt') {
+    beendeReinigen(w, m);
+    // D791: Aus jedem Griff bäumt sie sich auf. Wer pariert, stellt sie neu; wer nicht, verliert Fortschritt.
+    if (z?.werte.wache && z.phase === 'bereit') {
+      z.blick = blickAuf(z.x, z.z, s.x, s.z);
+      setzeSchlagAn(z, z.werte.wache.aufbaeumen);
+    }
+    return;
+  }
   z.reinigung = (z.reinigung ?? 0) + dt / reinigungsDauer(m.werte, z);
   if (z.reinigung < 1 - 1e-9) {
     if (m.loest !== undefined && (m.loest -= dt) <= 1e-9) beendeReinigen(w, m);

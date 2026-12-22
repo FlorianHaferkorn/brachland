@@ -1,17 +1,18 @@
 /** Gegnerprofile, Auswahl einer Wildbegegnung und Aufstellung im Echtzeitkampf. */
 import {
-  AXTMANN, FUCHS, GAMS, GRATHORN, KEILER, MYZELMOLCH, SPEERMANN, SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, WOLF,
+  AXTMANN, FUCHS, GAMS, GRATHORN, KEILER, MYZELMOLCH, SPEERMANN, SPIELERIN, UEBUNGSGEGNER, WACHWOLF, WEGELAGERER, WOLF,
   blickAuf, naechtlich, neuerKaempfer, type Kampfwelt, type KampfWerte,
 } from './echtzeit.js';
 import { KREATUR_DER_ART } from './kampfende.js';
 
 export const GEGNER_ARTEN = ['keiler', 'grathorn', 'wolf', 'fuchs', 'gams', 'wegelagerer', 'speermann', 'axtmann',
-  'kapsel', 'myzelmolch'] as const;
+  'kapsel', 'myzelmolch', 'wachwolf'] as const;
 export type GegnerArt = typeof GEGNER_ARTEN[number];
 
 export const GEGNER_WERTE: Readonly<Record<GegnerArt, KampfWerte>> = {
   keiler: KEILER, grathorn: GRATHORN, wolf: WOLF, fuchs: FUCHS, gams: GAMS, wegelagerer: WEGELAGERER,
   speermann: SPEERMANN, axtmann: AXTMANN, kapsel: UEBUNGSGEGNER, myzelmolch: MYZELMOLCH,
+  wachwolf: WACHWOLF,
 };
 
 /** Fahlmooser Molche können mit der Marke gereinigt werden, auch vor der Auftragsannahme. */
