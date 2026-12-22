@@ -17,7 +17,7 @@
  */
 import { RENNEN } from '../src/spieler/tempo.js';
 import {
-  SPIELERIN, KEILER, GRATHORN, WOLF, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
+  SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
   neuerKaempfer, blickAuf, puffere, setzeBlockAn, loeseBlock, ruesteAus, simuliere, frei, naechsterSchlag,
   neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
   type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte,
@@ -40,7 +40,7 @@ export const PROFILE: Profil[] = [
 ];
 /** Aufstellungen: einzeln und zu zweit (wie `?kampf=1` bzw. `?kampf=wolf`). */
 export const GEGNER: Record<string, KampfWerte[]> = {
-  kapsel: [UEBUNGSGEGNER], keiler: [KEILER], grathorn: [GRATHORN], wolf: [WOLF], fuchs: [FUCHS], gams: [GAMS],
+  kapsel: [UEBUNGSGEGNER], keiler: [KEILER], grathorn: [GRATHORN], wolf: [WOLF], fuchs: [FUCHS], gams: [GAMS], wachwolf: [WACHWOLF],
   'keiler+grathorn': [KEILER, GRATHORN], 'wolf+wolf': [WOLF, WOLF], 'wolf+fuchs': [WOLF, FUCHS], 'gams+gams': [GAMS, GAMS], wegelagerer: [WEGELAGERER], 'wegelagerer+wolf': [WEGELAGERER, WOLF], 'wolf+wolf+wolf': [WOLF, WOLF, WOLF],
 };
 
@@ -199,7 +199,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     alle.forEach((g, i) => {
       if (g.schwung === gesehen[i]) return;
       // D174: Gegen Menschen pariert der Bot auch den Nachhieb — er kommt aus einer anderen Linie.
-      if (g.phase === 'vorlauf' && (g.schlag === g.werte.schlag || (p.parade && g.werte.mensch))) {
+      if (g.phase === 'vorlauf' && (g.schlag === g.werte.schlag || g.schlag === g.werte.wache?.aufbaeumen || (p.parade && g.werte.mensch))) {
         const patzt = z.r() < p.patzer;
         if (p.parade && !g.schlag.durch) {
           // Parieren heisst: das Ende des Vorlaufs treffen, nicht nur reagieren. Fehler ± Streuung.
@@ -286,18 +286,24 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       // der Bot von D171 wartete dort bis zur Zeitgrenze. Hingehen, wie ein Mensch es täte. Nur mit `aufgabe`.
       s.blick = blickAuf(s.x, s.z, g.x, g.z);
       s.x += dx / d * 4.5 * SCHRITT; s.z += dz / d * 4.5 * SCHRITT;
+    } else if (g.werte.wache && g.posten && g.phase === 'bereit' && frei(s)
+        && Math.hypot(s.x - g.posten.x, s.z - g.posten.z) > g.werte.wache.linie - 0.5) {
+      // D791: Jenseits der Wachlinie geschieht nichts — wer kämpfen will, geht wieder hinein.
+      const px = g.posten.x - s.x, pz = g.posten.z - s.z, pd = Math.hypot(px, pz) || 1;
+      s.blick = blickAuf(s.x, s.z, g.posten.x, g.posten.z);
+      s.x += px / pd * 4.5 * SCHRITT; s.z += pz / pd * 4.5 * SCHRITT;
     } else if (frei(s) || s.phase === 'erholung') {
       if (frei(s)) s.blick = blickAuf(s.x, s.z, g.x, g.z);
       // D426 `gnadenlos`: Wer aufgab, wehrt sich nicht — er steht offen, bis er geht.
       const ergeben = g.aufgegeben !== undefined && g.phase === 'bereit';
-      const offen = g.phase === 'erholung' && g.folge.length === 0 || g.phase === 'betaeubt' || (lauert && g.phase === 'bereit') || ergeben;
+      const offen = g.phase === 'erholung' && g.folge.length === 0 || g.phase === 'betaeubt' || (lauert && g.phase === 'bereit') || ergeben || (istLahm(g) && g.phase === 'bereit');
       // D181: Mit einem standfesten Schlag (Axt) greift er auch an, wenn der Gegner gerade ausholt und
       // der eigene Hieb vorher ankommt — der Treffer wirft ihn aus dem Vorlauf.
       const vorher = naechsterSchlag(s, 'leicht').schlag;
       const durch = !!vorher.standfest && !!vorher.wirft && g.phase === 'vorlauf' && g.schlag.vorlauf - g.zeit > vorher.vorlauf + 0.05;
       // Wie lange er noch offen steht — ein Mensch schlägt nur, wenn der Schlag vorher ankommt.
       const rest = !offen ? 0 : g.phase === 'erholung' ? g.schlag.erholung - g.zeit
-        : g.phase === 'betaeubt' ? (g.betaeubtFuer ?? g.werte.betaeubt) - g.zeit : ergeben ? AUFGABE.frist - (g.aufgegeben ?? 0) : (w.atem ?? 0);
+        : g.phase === 'betaeubt' ? (g.betaeubtFuer ?? g.werte.betaeubt) - g.zeit : ergeben ? AUFGABE.frist - (g.aufgegeben ?? 0) : istLahm(g) ? 9 : (w.atem ?? 0);
       const restD = durch ? g.schlag.vorlauf - g.zeit : rest;
       // D189: Mit vollem Funken schlägt er schwer, sobald der Schlag ins Fenster passt (Flutstoss).
       // D189: Mit vollem Funken schwer — aber nur, wenn der schwere Schlag ins Fenster passt; sonst leicht

@@ -877,8 +877,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // 0,1 m: kleiner gingen sie neben der Zielmarke unter (im Bild geprüft, D169).
     const rauteGeo = new THREE.OctahedronGeometry(0.1, 0);
     for (let i = 0; i < Math.min(3, aufstellung.length); i++) {
-      const art = aufstellung[i] ?? 'kapsel';
-      const werte = GEGNER_WERTE[art];
+      // D791: Die Wachlinie hat eigene Regeln, aber denselben Leib wie der Wolf.
+      const gewaehlt = aufstellung[i] ?? 'kapsel', art: GegnerArt = gewaehlt === 'wachwolf' ? 'wolf' : gewaehlt;
+      const werte = GEGNER_WERTE[gewaehlt];
       const leib = leiber[art] ?? null;
       const vorlage = rigs[art];
       const bogenGeo = faecherFuer(werte.schlag);

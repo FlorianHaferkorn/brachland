@@ -1851,7 +1851,22 @@ export const GegnerDaten = z.object({
    * Ohne den Block gilt die Grössenformel aus `content/reinigen.json` (Regenten, Testgegner).
    */
   reinigen: GegnerReinigen.optional(),
-}).strict().refine(g => !(g.mensch && g.linien), 'Menschen schlagen nach linienFolge, nicht nach linien')
+  /**
+   * D791: Wachlinie (nur Tiere). Es jagt nicht, es hält eine Grenze: Ausserhalb von `linie` m um seinen Posten geht
+   * es im Kreis (`kreis` m, `gang` m/s); wer sie überschreitet, wird angegriffen — im festen Takt (`takt` s von
+   * Ansage zu Ansage). Eine Parade bricht den Takt: Es hakt `haken` s, und die Marke greift auch ohne Wunden.
+   */
+  wache: z.object({
+    linie: z.number().positive(), kreis: z.number().positive(), gang: z.number().positive(),
+    takt: z.number().positive(), haken: z.number().positive(),
+    /** Ab diesem Lebensanteil greift es nicht mehr an und geht nur noch seinen Kreis. */
+    lahmAb: z.number().min(0).max(1),
+    /** Womit es sich aus jedem Griff der Marke reisst — dieselbe Ansage jedes Mal. */
+    aufbaeumen: GegnerSchlag,
+    /** Ab diesem Abstand vom Posten gilt die Spielerin als abgezogen — Luft hinter der Linie für Rollen. */
+    ab: z.number().positive(),
+  }).strict().refine(w => w.kreis < w.linie && w.linie <= w.ab, 'Kreis innerhalb der Linie, Rückzug dahinter').optional(),
+}).strict().refine(g => !g.wache || !!g.elemente?.length, 'eine Wachlinie ist ein Tier').refine(g => !(g.mensch && g.linien), 'Menschen schlagen nach linienFolge, nicht nach linien')
   .refine(g => !g.reinigen || (g.mensch ? g.reinigen.freiwillig === true : !!g.elemente?.length),
     'reinigen nur bei Tieren (mit elemente) oder freiwillig befallenen Menschen (D385)')
   .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
