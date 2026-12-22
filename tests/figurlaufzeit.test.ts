@@ -15,7 +15,7 @@
  */
 import { abklingKurve, abklingTempo, abklingWert, neueTraegheit, starteUebergang, wendeAn } from '../src/figur/inertial.js';
 import { falte, federSchritt, neueFeder, schwingSchritt } from '../src/figur/feder.js';
-import { hiebClipzeit, trefferClipName, uebergangsDauer, type Bewegungsart, type Hiebmarken } from '../src/figur/kette.js';
+import { hiebClipzeit, satzZeit, trefferClipName, uebergangsDauer, type Bewegungsart, type Hiebmarken } from '../src/figur/kette.js';
 import { leseClipmarken } from '../src/figur/clipmarken.js';
 import { nachfahren, RIG_MENSCH, spurKnochen, teileSpuren } from '../src/figur/ebenen.js';
 import { beckenSenkung, begrenzeNormale, bodenNormale, fuehreStandfuss, neuerStandfuss, zweiGelenk } from '../src/figur/fussboden.js';
@@ -184,6 +184,15 @@ pruefe('Schalter: Einstellung figurfein, Standard an, ?figurfein=0 schaltet ab',
 
   pruefe('Treffer-Clip (A-55): nur beim Haltungsbruch der Rückstoss, sonst der kurze Treffer',
     trefferClipName('betaeubt') === 'Kampf_Rueckstoss' && ['zucken', 'bereit', 'erholung'].every(p => trefferClipName(p) === 'HitRecieve'));
+
+  {
+    const s = { vorlauf: 0.6, aktiv: 0.2 };
+    pruefe('Tiersatz (D787): beim Schaden (Beginn aktiv) ist der Satz fertig', satzZeit('aktiv', 0, s).zeit === s.aktiv && Math.abs(satzZeit('vorlauf', 0.6 - 1e-9, s).zeit - s.aktiv) < 1e-6);
+    pruefe('… er beginnt eine Aktivdauer vorher, das Ausholen ist bis dahin voll', satzZeit('vorlauf', 0.4, s).phase === 'aktiv' && satzZeit('vorlauf', 0.4, s).zeit < 1e-9
+      && Math.abs(satzZeit('vorlauf', 0.4 - 1e-9, s).zeit - s.vorlauf) < 1e-6 && satzZeit('vorlauf', 0, s).zeit === 0);
+    pruefe('… bei kurzem Vorlauf höchstens die Hälfte, andere Phasen unverändert', satzZeit('vorlauf', 0.1, { vorlauf: 0.3, aktiv: 0.4 }).phase === 'vorlauf'
+      && satzZeit('erholung', 0.1, s).zeit === 0.1 && satzZeit('erholung', 0.1, s).phase === 'erholung');
+  }
 
   const u = FIGUR.uebergang;
   const d = (a: Bewegungsart, b: Bewegungsart) => uebergangsDauer(a, b, u);

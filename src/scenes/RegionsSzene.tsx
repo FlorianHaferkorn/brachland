@@ -99,7 +99,7 @@ import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt } from '../kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt, gierNachlauf, KAMERA_NACHZUG } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -137,7 +137,7 @@ import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt } fro
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from '../kampf/kampfabschluss.js';
 import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
-import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429 } from '../kampf/waffenhand.js';
+import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429, merkeHalter, haengeWiederAn } from '../kampf/waffenhand.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { GELENKARTEN, Gelenktier } from './Gelenktier.js';
@@ -5565,7 +5565,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     }
     const ruecken = trageAmKoerper(scene, w, held);
     const speertragepose = held && ruecken.speer ? bindeSpeertragepose(ruecken.speer, scene) : undefined;
-    return { ...w, ruecken, speertragepose };
+    const halter = merkeHalter([w.klinge, w.axt, w.speer, ...Object.values(ruecken)]);
+    return { ...w, ruecken, speertragepose, halter };
   }, [scene, held]);
   // D173: die Modelle aus `waffen.glb` ersetzen die Kästen, sobald die Datei geladen ist. Ohne Datei bleiben die
   // Kästen. D421: eigene, realistische Modelle (`tools/waffenmodelle.py`) statt des Medieval Weapons Pack, und der
@@ -5648,7 +5649,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       });
     }
   }, [waffen, waffenStufen, waffenGeladen]);
-  useEffect(() => () => {
+  useEffect(() => {
+    // D785: nach dem Probe-Abhängen von StrictMode wieder einhängen (`waffenhand.ts`).
+    haengeWiederAn(waffen.halter, scene);
+    return () => {
     for (const g of [waffen.klinge, waffen.axt, waffen.speer]) {
       g.removeFromParent();
       g.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
@@ -5656,7 +5660,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D184: Die Körperkopien hängen an Knochen der geteilten (useGLTF-)Szene — ohne Abnehmen trüge die
     // nächste Figur die alten mit (im Bild gefunden: Speer zugleich in der Hand und am Rücken).
     for (const r of Object.values(waffen.ruecken)) r?.removeFromParent();
-  }, [waffen]);
+    };
+  }, [waffen, scene]);
   /**
    * G-137: Idle hier starten, nicht im `useMemo`. `main.tsx` rendert in `<StrictMode>`, und im
    * Dev-Server hängt React jede Komponente einmal ab und wieder an: Die Aufräumfunktion stoppt alle
@@ -6194,7 +6199,10 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
 }) {
   const { camera } = useThree();
   // Abstände in echten Metern — der Spieler ist 1,8 m hoch und soll auch so wirken.
-  const geglaettet = useRef(new THREE.Vector3(0, GROESSE.kameraHoehe, GROESSE.kameraAbstand));
+  /** D786: nur der Drehpunkt folgt weich; `gierVor`/`nachlauf` ziehen Blicksprünge nach. */
+  const folge = useRef(new THREE.Vector3());
+  const gierVor = useRef<number | null>(null);
+  const nachlauf = useRef(0);
   const gesetzt = useRef(false);
   /** D781: um wie viel der Arm gerade gekürzt ist, und um wie viel der Hang die Kamera hebt (rad). */
   const kuerzung = useRef(0);
@@ -6292,7 +6300,9 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     // hinter dem Spieler, bei NEIGUNG_MAX fast senkrecht darüber.
     umschau.current += (umschauZiel.current - umschau.current) * Math.min(1, dt * 4);
     kameraZustand.vorn = gegnerSicht.current || Math.abs(umschau.current) > 0.6;
-    const g = gier.current + SPIEGEL_GRAD * Math.PI / 180 + umschau.current;
+    nachlauf.current = gierNachlauf(nachlauf.current, gier.current - (gierVor.current ?? gier.current), dt);
+    gierVor.current = gier.current;
+    const g = gier.current - nachlauf.current + SPIEGEL_GRAD * Math.PI / 180 + umschau.current;
     const blickY = p.y + GROESSE.kameraBlickHoehe;
     zoom.current += (zoomZiel.current - zoom.current) * Math.min(1, dt * 5);
     const weit = GROESSE.kameraAbstand * zoom.current;
@@ -6323,8 +6333,8 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
      *
      * ## Wie geprüft wird
      *
-     * Proben auf der Strecke, auf der die Kamera wirklich steht (D781: Blickpunkt → geglättete Lage, nicht
-     * die Wunschlage davor), gegen **dasselbe** Kollisionsfeld, das auch die Figur benutzt (Stammradien
+     * Proben auf der Strecke, auf der die Kamera wirklich steht (D781: Blickpunkt → Lage mit nachgezogenem
+     * Drehpunkt, nicht die Wunschlage davor), gegen **dasselbe** Kollisionsfeld, das auch die Figur benutzt (Stammradien
      * 0,55–0,65 m, plus Gebäude), und gegen die gezeichnete Geländefläche. Kein Raycast gegen die Szene: Der
      * wäre bei 155.000 Props je Bild unbezahlbar, und das Rasterfeld antwortet in konstanter Zeit.
      *
@@ -6339,12 +6349,13 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
       const [kx, kz] = kollision.schiebeRaus(x, z);
       return kx !== x || kz !== z || y < hoeheAufFlaeche(feld, x, z) + 0.45;
     };
-    const wunsch = new THREE.Vector3(p.x + rx * weit, blickY + ry * weit, p.z + rz * weit);
     // Erstes Bild hart setzen: sonst fliegt die Kamera aus dem Ursprung (y=0) zum
     // Startpunkt hoch — bei 170 m Geländehöhe eine sichtbare Sekunde durch den Berg.
-    if (!gesetzt.current) { geglaettet.current.copy(wunsch); gesetzt.current = true; }
-    geglaettet.current.lerp(wunsch, Math.min(1, dt * 4));
-    const q = geglaettet.current;
+    const drehpunkt = new THREE.Vector3(p.x, blickY, p.z);
+    if (!gesetzt.current) { folge.current.copy(drehpunkt); gesetzt.current = true; }
+    // D786: Das Folgen ist weich wie bisher, die Drehung (Versatz zum Drehpunkt) gilt sofort.
+    folge.current.lerp(drehpunkt, Math.min(1, dt * KAMERA_NACHZUG));
+    const q = { x: folge.current.x + rx * weit, y: folge.current.y + ry * weit, z: folge.current.z + rz * weit };
     const laenge = Math.hypot(q.x - p.x, q.y - blickY, q.z - p.z) || 1;
     const ux = (q.x - p.x) / laenge, uy = (q.y - blickY) / laenge, uz = (q.z - p.z) / laenge;
     const frei = Math.max(KAMERA_MIN, freieLaenge([p.x, blickY, p.z], [q.x, q.y, q.z], versperrt, SICHT_PUFFER));
