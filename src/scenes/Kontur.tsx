@@ -784,7 +784,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     quad.taaMaterial?.dispose(); quad.ausgabeMaterial?.dispose();
   }, [quad]);
   const sonnenFarbeLinear = useMemo(() => new THREE.Color(sonnenFarbe), [sonnenFarbe]);
-  const hilf = useMemo(() => ({ v: new THREE.Vector3(), vor: new THREE.Vector3(), licht: null as THREE.DirectionalLight | null, nebelBild: 0, farbe: new THREE.Color() }), []);
+  const hilf = useMemo(() => ({ v: new THREE.Vector3(), vor: new THREE.Vector3(), licht: null as THREE.DirectionalLight | null, nebelBild: 0, schachtWarm: false, farbe: new THREE.Color() }), []);
 
   // Nach dem Geländeaufbau auch die seitlichen Startansichten einmal mit dem echten
   // Licht und dem Farbraum des Hauptpasses zeichnen. Ein Pixel genügt für Programme,
@@ -893,7 +893,9 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       uh.uSeiten.value = k.aspect;
       gl.setRenderTarget(ziel.hell);
       gl.render(quad.hellBild, quad.kam);
-      if (schacht > 0 && schachtSichtbar > 0) {
+      // D724: Der erste Durchgang übersetzt das Programm. Ohne ihn stand das Bild still, sobald die Sonne ins Blickfeld kam.
+      if (schacht > 0 && (schachtSichtbar > 0 || !hilf.schachtWarm)) {
+        hilf.schachtWarm = true;
         quad.schachtMaterial.uniforms.tHell.value = ziel.hell.texture;
         gl.setRenderTarget(ziel.schacht);
         gl.render(quad.schachtBild, quad.kam);
