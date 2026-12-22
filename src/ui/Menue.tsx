@@ -236,7 +236,7 @@ function Herkunft() {
           <div style={{ color: FARBE.aus, marginTop: 4 }}>
             Alle Modelle bearbeitet: Farbe an den Vertex, Leuchtdichte in die Palette, gedreht und genormt.
             Häuser, Pflanzen, Felsen und die Figur sind prozedural (BRACHLAND).
-            CC BY 3.0: creativecommons.org/licenses/by/3.0
+            CC BY 3.0: creativecommons.org/licenses/by/3.0 · CC BY 4.0: creativecommons.org/licenses/by/4.0
           </div>
         </div>
       )}

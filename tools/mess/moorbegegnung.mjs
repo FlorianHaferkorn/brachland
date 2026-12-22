@@ -179,7 +179,7 @@ async function liesWitterung(seite) {
 }
 
 /** Kurze Korrektur am CPU-vermessenen Anfangspunkt, falls der Molch inzwischen gewandert ist. */
-async function sucheAmHalt(seite, figur, kampf, anker) {
+export async function sucheAmHalt(seite, figur, kampf, anker) {
   for (let i = 0; i < 48 && !await kampf.isVisible(); i++) {
     const { punkt } = await pose(figur);
     assert(distanz(punkt, anker) <= 16, 'Molchsuche verlässt den Zielbereich');

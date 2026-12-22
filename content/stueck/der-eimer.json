@@ -1,0 +1,243 @@
+{
+  "id": "der-eimer",
+  "region": "oental",
+  "stand": "D809, 22.12.2026. Abgeleitet aus dem Ende „Vollenden“ (Magd im Bach) und der Wachlinie K7. Die Magd heißt nirgends „befallen“ (D385). Schöpfstelle beim Unterstand statt im Dorf, damit jeder Weg rund vier Minuten dauert. Wo Magd, Alte und Bursche stehen, sagt allein content/bewohner; was die Magd sagt, allein ihr Gespräch (D866).",
+  "auftrag": {
+    "id": "der-kleine-eimer",
+    "region": "oental",
+    "geber": "dorf-magd",
+    "titel": "Der kleine Eimer",
+    "text": "Ich brauch einen Eimer Wasser aus der Mulde oben. Den Weg weiter, bis er aufhört, und dann auf den Fels zu. Da geht ein Wolf herum, immer im Kreis. Der schaut einen an und geht weiter. Machen Sie, dass er aufhört, sonst holt da keiner was. Und nehmen Sie den kleinen Eimer, der große ist mir weggekommen.",
+    "ziel": {
+      "art": "finde",
+      "fragment": "eimer-am-becken"
+    },
+    "belohnung": {
+      "quellwasser": 2
+    },
+    "zielsatz": {
+      "offen": "Wasser aus der Mulde holen",
+      "erfuellt": "Wasser geholt, zurück zur Magd"
+    }
+  },
+  "fragmente": [
+    {
+      "id": "zwei-spuren-im-schlamm",
+      "region": "oental",
+      "ort": [
+        47.731509,
+        12.078749
+      ],
+      "titel": "Zwei Spuren im Schlamm",
+      "fundstelle": "bach",
+      "text": "Die Pfoten zuerst, in gleichem Abstand, wie gemessen. Darüber Schuhe, schmal, und links und rechts davon etwas Schweres, rund, alle zwanzig Schritte abgesetzt. Wo die Spuren sich kreuzen, ist keine von beiden kürzer geworden."
+    },
+    {
+      "id": "hasen-vor-der-mulde",
+      "region": "oental",
+      "ort": [
+        47.727871,
+        12.071683
+      ],
+      "titel": "Drei Hasen",
+      "fundstelle": "grat",
+      "text": "Sie liegen in einer Reihe, jeder mit einem Biss, keiner angefressen. Weiter ist keiner gekommen. Hinter der Reihe geht eine vierte Fährte zum Wasser und wieder zurück, ohne Eile. An den Halmen, die sie gestreift hat, schimmert es."
+    },
+    {
+      "id": "eimer-am-becken",
+      "region": "oental",
+      "ort": [
+        47.727624,
+        12.070782
+      ],
+      "titel": "Ein großer Eimer",
+      "fundstelle": "weiher",
+      "text": "Ein großer Eimer, voll bis zum Reifen. Ein Blatt schwimmt darauf. Um den Henkel ist blaues Garn gewickelt, damit er nicht in die Hand schneidet. Dicht am Wasser sind zwei Knie ins Moos gedrückt und daneben eine Hand."
+    }
+  ],
+  "wolf": {
+    "id": "k7-wolf:stueck",
+    "kreatur": "k7-wolf",
+    "stufe": 4,
+    "gegnerart": "wachwolf",
+    "mulde": {
+      "ort": [
+        47.727664,
+        12.070949
+      ],
+      "blick": 0
+    },
+    "bach": {
+      "ort": [
+        47.732704,
+        12.080725
+      ],
+      "blick": 10
+    },
+    "folgtAb": 120
+  },
+  "plaetze": {
+    "dorf-magd": {
+      "platz": "bach"
+    },
+    "dorf-alte": {
+      "platz": "bach",
+      "text": "Sie zählt die Schritte zum Wasser und kommt jedes Mal auf eine andere Zahl. Gestern, sagt sie, hatte die Magd noch zwei Eimer."
+    },
+    "dorf-bursche": {
+      "platz": "bach",
+      "text": "Er trägt der Alten das Wasser und redet dabei weiter. Gestern war ich ein Stück oben, wegen Holz. Da hört man den Wolf. Also, bellen tut er nicht, nur gehen, und immer gleich schnell. Obacht, das schwappt."
+    }
+  },
+  "eimer": {
+    "liter": 10,
+    "becken": [
+      47.727624,
+      12.070782
+    ],
+    "fuellung": 0.75,
+    "genug": 0.3,
+    "reichweite": 2.5,
+    "schwappen": {
+      "ruhigBis": 4.4,
+      "rennen": 8.5,
+      "restBeimRennen": 0.2,
+      "jeSekunde": 0.12
+    },
+    "ruck": {
+      "sprung": 0.1,
+      "treffer": 0.35,
+      "sturz": 1
+    },
+    "trinken": [
+      {
+        "wer": "dorf-magd",
+        "abFuellung": 0.3,
+        "nachTagen": 0
+      },
+      {
+        "wer": "dorf-alte",
+        "abFuellung": 0.4,
+        "nachTagen": 1
+      },
+      {
+        "wer": "dorf-wirt",
+        "abFuellung": 0.55,
+        "nachTagen": 1
+      },
+      {
+        "wer": "dorf-bursche",
+        "abFuellung": 0.65,
+        "nachTagen": 2
+      }
+    ]
+  },
+  "geleit": {
+    "wer": "dorf-bursche",
+    "weg": [
+      [
+        47.732883,
+        12.080512
+      ],
+      [
+        47.732558,
+        12.08031
+      ],
+      [
+        47.732234,
+        12.079775
+      ],
+      [
+        47.731929,
+        12.079321
+      ],
+      [
+        47.731731,
+        12.079081
+      ],
+      [
+        47.731534,
+        12.078787
+      ]
+    ],
+    "ab": 9,
+    "vor": 1.5,
+    "hoerweite": 9,
+    "kehrtUm": 22,
+    "tempo": 4.6,
+    "tempoHeim": 1.4,
+    "pause": 6,
+    "anfang": "Gehen Sie hinauf? Dann geh ich ein Stück mit, ich muss eh zum Holz.",
+    "saetze": [
+      {
+        "beiMeter": 45,
+        "sagt": "Mein Bruder ist auch einfach los, mit dem Spieß vom Vater. Den Uferweg halt, nicht den da."
+      },
+      {
+        "beiMeter": 90,
+        "sagt": "Ich hab ihm die Spitze noch geschliffen. Zwei Stunden lang, der Schmied hat schon geschimpft wegen dem Stein."
+      },
+      {
+        "beiMeter": 135,
+        "sagt": "Er hat gefragt, ob ich mitgeh. Ich hab gesagt, morgen vielleicht. Also, da war er dann schon weg."
+      },
+      {
+        "beiMeter": 170,
+        "sagt": "Hören Sie das? Das ist bloß der Specht. Der ist jeden Tag um die Zeit da."
+      }
+    ],
+    "abschied": "So, weiter geh ich nicht. Wenn Sie den Wolf hören, das klingt wie einer, der auf und ab geht.",
+    "ruf": "He, nicht so schnell!",
+    "abbruch": "Na gut. Dann geh ich halt heim."
+  },
+  "nachTod": [
+    {
+      "id": "firnhase:stueck:0",
+      "kreatur": "firnhase",
+      "stufe": 3,
+      "ort": [
+        47.729371,
+        12.075503
+      ],
+      "blick": 225
+    },
+    {
+      "id": "firnhase:stueck:1",
+      "kreatur": "firnhase",
+      "stufe": 3,
+      "ort": [
+        47.730646,
+        12.077253
+      ],
+      "blick": 225
+    },
+    {
+      "id": "firnhase:stueck:2",
+      "kreatur": "firnhase",
+      "stufe": 3,
+      "ort": [
+        47.732731,
+        12.080405
+      ],
+      "blick": 200
+    }
+  ],
+  "rueckkehr": {
+    "dorf-wirt": {
+      "getoetet": "Heute gibt es keinen Tee. Er stellt Ihnen einen hin. Vom guten Wasser, sagt er, die Magd hat jedem eingeschenkt. Sie hat als Einzige zwei getrunken.",
+      "gereinigt": "Er wischt den Tresen vor dem Fenster, das zum Bach geht. Wasser holt jetzt jeder selbst, sagt er. Hat sich so ergeben. Nein, gesagt hat keiner was.",
+      "getoetetErstNach": {
+        "bei": "dorf-magd",
+        "merker": "wolf-tot"
+      }
+    },
+    "dorf-alte": {
+      "getoetet": "Einer weniger. Drei Hasen mehr heute Nacht, alle drei von oben. Schimmer: drei.",
+      "gereinigt": "Einer mehr. Der steht nur. Ihr Eimer ist voll, sie hat ihn selbst getragen. Dreißig Schritte, sagt sie. Heute stimmt es."
+    },
+    "dorf-bursche": {
+      "getoetet": "Er hat seinen Stecken dabei, die Spitze ist frisch. Den hätt ich jetzt nicht mehr gebraucht, sagt er und behält ihn in der Hand. Da ist vorhin was gelaufen, am Weg. Ganz leicht. Also, mehr als eins.",
+      "gereinigt": "Bei mir ist er sitzen geblieben, sagt er. Bei der Alten auch. Bei der Magd, da hab ich ihn aufstehen hören."
+    }
+  }
+}

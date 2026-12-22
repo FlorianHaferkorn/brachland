@@ -80,11 +80,13 @@ test('Der Mast steht trocken im zugänglichen Seitenraum des vorhandenen Fundes'
   };
   assert(Math.abs(tiefe(...stand) - netz.position.y) < .00004);
   const min = netz.geometry.boundingBox!.min.y + netz.position.y;
-  for (let i = 0; i < 16; i++) {
-    const a = i * Math.PI / 8;
-    const y = tiefe(stand[0] + .129 * Math.cos(a), stand[1] + .129 * Math.sin(a));
-    assert(y - min > .02 && y - min < .09);
-  }
+  const rand = Array.from({ length: 16 }, (_, i) => i * Math.PI / 8)
+    .map(a => tiefe(stand[0] + .129 * Math.cos(a), stand[1] + .129 * Math.sin(a)));
+  // Seit D740 steht der Mast am Rand eines Bauplatzes im Gefälle. Bergseitig steckt der Fuß um den Anstieg
+  // unter ihm tiefer, freiliegen darf er nirgends.
+  const anstieg = Math.max(...rand) - Math.min(...rand);
+  assert(anstieg < .35 * .258);
+  for (const y of rand) assert(y - min > .02 && y - min < .09 + anstieg);
   assert(netz.geometry.boundingBox!.max.y >= 4 && netz.geometry.boundingBox!.max.y <= 4.12);
 });
 

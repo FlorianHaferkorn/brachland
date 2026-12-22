@@ -36,6 +36,7 @@ owns: *.json
 | `keiler.json` | Wurzelkeiler, Holz: Rammstoss geht durch jeden Block, Linie unten. Reinigen 5,4 s / 5 Griffe |
 | `grathorn.json` | Grathorn, Stein: Gehörnstoss von oben, schneller als der Keiler. Reinigen 5,5 s / 5 Griffe |
 | `wolf.json` | K7-Wolf, Alt-Tech/Frost: Doppelbiss (Kette), Linien links/rechts. Reinigen 4,25 s / 4 Griffe |
+| `wachwolf.json` | Wolf als Wachlinie (D791), Gegner im Stück „Der Eimer“ (D809): hält einen Posten, Parade stellt ihn, gleiche Werte wie `wolf.json` |
 | `fuchs.json` | Spürfuchs, Alt-Tech: schnell und schwach, Linie unten. Reinigen 2,5 s / 3 Griffe |
 | `gams.json` | Nebelgams, Stein: kurzer Kopfstoss mit weitem Rückstoss. Reinigen 4,0 s / 3 Griffe von 1,6 s |
 | `myzelmolch.json` | Fahlmoos, befallener Myzelmolch am Graben. Vorhandenes Modell und Begegnung mit der Marke. |

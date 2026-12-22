@@ -68,6 +68,9 @@ Geschichte, und es gibt keinen Grund, irgendwo hinzugehen.
 
 ### Was das für NPCs heißt
 
+> **Für die sechs Bewohner von Brannburg abgelöst durch [ADR-0022](../adr/0022-gespraeche-mit-wahl-und-folge.md)
+> (22.12.2026, D860):** kurze Gespräche mit Wahl und Folge. Der Rest des Dokuments gilt weiter.
+
 Wenige, ortsfest, ohne Dialogbaum. Ein NPC sagt zwei bis vier Sätze, abhängig vom
 Weltzustand — mehr nicht. Ein Dialogsystem mit Verzweigung ist Bauweise 2 durch die
 Hintertür und kostet ein Vielfaches.
@@ -139,7 +142,7 @@ können warten.
 
 ## Was ausdrücklich nicht kommt
 
-- Dialogbäume mit Auswahl
+- ~~Dialogbäume mit Auswahl~~ (seit D860 kurze Gespräche mit einer Wahl, ADR-0022)
 - Vertonung
 - Zwischensequenzen
 - Ein Auftragslog mit Kartenmarkierungen — die Witterungsanzeige ist die einzige

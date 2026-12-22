@@ -9,6 +9,8 @@
  * Körper frei, und das Spiel spricht die Figur ohne Pronomen an. Männlich/weiblich setzen nur die
  * Vorgabe für den Körper — umstellen darf man ihn trotzdem.
  */
+import { lagenShader } from './lagenstoff.js';
+import { webShader } from './webstoff.js';
 import * as THREE from 'three';
 import { legeGesichtsformAn, type Gesichtsprofil } from './bewohnergesicht.js';
 import { saumRadius } from './kleiderfall.js';
@@ -77,8 +79,12 @@ export const STANDARD_HELD: HeldWahl = {
   haut: 0.4, haarfarbe: '#4a3020',
 };
 
+/** `?heldfein=1` zeigt die Studie aus D760. Nicht die Vorgabe: Haar und Brauen sind beim Verringern zerfallen. */
+const HELDFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('heldfein') === '1';
+/** D760: Die Brachgängerin (Waldläuferin) hat ein eigenes Modell aus `tools/heldfein.mjs`. */
 export function gestaltPfad(w: Pick<HeldWahl, 'koerper' | 'kleid'>): string {
-  return `/figuren/held/${w.koerper}-${w.kleid}.glb`;
+  const fein = HELDFEIN && w.koerper === 'w' && w.kleid === 'waldlaeufer' ? '-fein' : '';
+  return `/figuren/held/${w.koerper}-${w.kleid}${fein}.glb`;
 }
 export const HELD_CLIPS = '/figuren/held/held-clips.glb';
 
@@ -230,19 +236,22 @@ function schmalereBrauen(basis: THREE.BufferGeometry): THREE.BufferGeometry {
 
 /** Hautzeichnung und Stoffabrieb verändern die Oberflächeneigenschaften vor der
  * PBR-Beleuchtung. Die Gestalten beziehen Licht, Schatten und Reflexe aus der Spielszene. */
-function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, kleid: THREE.Vector2 | null = null, oberflaeche = false, haar = false): void {
+function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, kleid: THREE.Vector2 | null = null, oberflaeche = false, haar = false, brauenton: THREE.Color | null = null): void {
   if (ton) {
     const u = (mat.userData.haut ??= { value: ton.clone() }) as { value: THREE.Color };
     u.value.copy(ton);
     mat.color.set(1, 1, 1);
   }
+  if (brauenton) ((mat.userData.brauen ??= { value: new THREE.Color() }) as { value: THREE.Color }).value.copy(brauenton);
   const haut = !!ton;
-  const schluessel = haar ? 'brachland-haar-v1' : haut ? 'brachland-figur-haut-v3' : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v1' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v3' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
     let f = sh.fragmentShader;
     if (haar) {
+      // Haarkarten sind glatte Flächen: Im Streiflicht glänzten sie am Scheitel silbern, wo echte Strähnen einander verdecken.
+      const karten = mat.alphaTest ? '.3' : '.74';
       // Strähnen im Binderaum. Zwei ungleich breite, geschwungene Lagen.
       // Unterhalb der Pixelauflösung beide Lagen getrennt ausblenden.
       sh.vertexShader = sh.vertexShader
@@ -266,9 +275,9 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
             diffuseColor.rgb *= 1. + deckung * (.057 * haarFaser(strich) + .038 * haarFaser(243. * umfang + .8 * sin(119.38052 * umfang)));
           }`)
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-          material.specularColor *= .74;
-          material.specularColorBlended *= .74;
-          material.specularF90 *= .74;`);
+          material.specularColor *= ${karten};
+          material.specularColorBlended *= ${karten};
+          material.specularF90 *= ${karten};`);
     }
     if (kleid) {
       sh.uniforms.uKleiderwerte = { value: kleid };
@@ -283,15 +292,36 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
     }
     if (haut) {
       sh.uniforms.hautTon = mat.userData.haut;
-      f = 'uniform vec3 hautTon;\n' + f.replace('#include <map_fragment>', `#include <map_fragment>
+      if (brauenton) sh.uniforms.brauenTon = mat.userData.brauen as { value: THREE.Color };
+      f = (brauenton ? 'uniform vec3 brauenTon;\n' : '') + 'uniform vec3 hautTon;\n' + f.replace('#include <map_fragment>', `#include <map_fragment>
+      ${brauenton ? 'vec3 bildfarbe = diffuseColor.rgb;' : ''}
       float hautL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
       // Lokale Farbabweichungen der Vorlage erhalten, die Helligkeit des
       // gewählten Hauttons bleibt dabei unabhängig von der Lippenfarbe.
       vec3 zeichnung = diffuseColor.rgb / max(hautL, 0.015);
-      vec3 ton = hautTon * mix(vec3(1.), clamp(zeichnung / vec3(1.70, .85, .46), .44, 1.65), .80);
+      vec3 ton = hautTon * mix(vec3(1.), clamp(zeichnung / vec3(1.70, .85, .46), ${brauenton ? '.0, 3.' : '.44, 1.65'}), .80);
       float helligkeit = dot(hautTon, vec3(.2126, .7152, .0722));
       ton *= helligkeit / max(dot(ton, vec3(.2126, .7152, .0722)), .001);
-      diffuseColor.rgb = ton * clamp(hautL / ${HAUT_MITTEL.toFixed(3)}, 0.35, 1.8);`);
+      diffuseColor.rgb = ton * clamp(hautL / ${HAUT_MITTEL.toFixed(3)}, ${brauenton ? '0.04' : '0.35'}, 1.8);
+      ${brauenton ? `// D760: Der Kopfatlas trägt Haut (1), Augen und Mund (0,5) und Brauen (0) in einem Netz.
+      diffuseColor.rgb = vColor.a > .75 ? diffuseColor.rgb : vColor.a > .25 ? bildfarbe : brauenTon;` : ''}`);
+    }
+    if (brauenton) {
+      // D771: Streulicht in der Haut. Rot läuft an der Schattengrenze weiter als Grün und Blau, die Wange endet sonst hart wie Ton.
+      // Nur Richtungslicht mit seinem Schlagschatten; Umgebungslicht bleibt das des Standardmaterials, sonst hellte der Schatten auf (D343).
+      f = f.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+        void hautlicht(const in IncidentLight licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus) {
+          RE_Direct_Physical(licht, ort, n, blick, lack, stoff, aus);
+          if (vColor.a > .75) {
+            const vec3 WEITE = vec3(.34, .12, .06);
+            float nl = dot(n, licht.direction);
+            // Durch (1 + Weite) geteilt bleibt die Lichtmenge über die Kugel gleich: Die Lichtseite verliert, was die Grenze gewinnt.
+            vec3 weich = clamp((nl + WEITE) / ((1. + WEITE) * (1. + WEITE)), 0., 1.) - clamp(nl, 0., 1.);
+            aus.directDiffuse = max(aus.directDiffuse + licht.color * weich * BRDF_Lambert(stoff.diffuseContribution), vec3(0.));
+          }
+        }
+        #undef RE_Direct
+        #define RE_Direct hautlicht`);
     }
     sh.fragmentShader = f;
   };
@@ -414,6 +444,21 @@ function teileBinderaum(mesh: THREE.SkinnedMesh, raeume: Map<THREE.Object3D, { w
   };
 }
 
+/**
+ * D760: Die grobe Hülle wirft den Schatten anstelle der sichtbaren Netze. `ebene` sieht nur die Schattenkamera der Szene;
+ * ohne diesen Aufruf (Editor, Stube) bleibt die Hülle aus und die sichtbaren Netze werfen selbst.
+ */
+export function nutzeSchattenhuelle(obj: THREE.Object3D, ebene: number): boolean {
+  const huelle = obj.getObjectByName('Schattenhuelle');
+  if (!(huelle instanceof THREE.SkinnedMesh)) return false;
+  obj.traverse(o => { if (o instanceof THREE.SkinnedMesh && o.skeleton.bones[0] === huelle.skeleton.bones[0]) o.castShadow = false; });
+  huelle.userData.schattenhuelle = true;
+  huelle.visible = huelle.castShadow = true;
+  huelle.receiveShadow = huelle.frustumCulled = false;
+  huelle.layers.set(ebene);
+  return true;
+}
+
 /** Das Gesichtsdetail liegt vor dem Zusammenlegen der Knochenpaletten.
  * Die reine Wahl lässt die Bindepose der Vorlage unverändert. */
 export function legeGestaltAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: boolean | 'oberflaeche' = false): void {
@@ -445,24 +490,31 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
       m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
     }
     const n = m.name.replace(/_\d+$/, '');
+    if (n === 'Schattenhuelle') { if (!m.userData.schattenhuelle) m.visible = false; return; }
     if (n.startsWith('Haar_')) {
       const art = n.slice(5);
       m.visible = art === 'Beard' ? w.bart : art === w.haar;
     }
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
       const mn = mat.name;
-      if (/Superhero|Regular/.test(mn)) { figurShader(mat, haut); continue; }
+      if (mn === 'Brachland Lagenstoff') { lagenShader(mat); continue; }
+      if (/Superhero|Regular/.test(mn)) { figurShader(mat, haut, null, false, false, mn.endsWith('Kopfatlas') ? haar : null); continue; }
       if (/Hair/.test(mn)) {
         mat.color.copy(haar);
         if (n.startsWith('Haar_')) {
-          mat.roughness = Math.max(mat.roughness, .79);
+          mat.roughness = Math.max(mat.roughness, mat.alphaTest ? .74 : .79);
+          // D760: Haarkarten der feinen Fassung. Die Deckung glättet ihre Kanten mit dem vorhandenen MSAA.
+          mat.alphaToCoverage = mat.alphaTest > 0;
+          // Das Strähnenbild trägt nur Helligkeit und mittelt linear rund 0,4. Ohne Ausgleich läge das Haar weit unter der gewählten Farbe.
+          if (mat.alphaTest) mat.color.multiplyScalar(4.3);
           figurShader(mat, null, null, false, true);
           continue;
         }
       }
       const kleidung = /Peasant|Ranger/.test(mn);
-      if (kleidung) mat.color.set(1, 1, 1).lerp(new THREE.Color(w.kleidfarbe ?? '#ffffff'), w.kleidfarbe ? 0.45 : 0).multiplyScalar(w.kleidfarbe ? 1.25 : 1);
+      if (kleidung || mn === 'Brachland Segeltuch und Loden') mat.color.set(1, 1, 1).lerp(new THREE.Color(w.kleidfarbe ?? '#ffffff'), w.kleidfarbe ? 0.45 : 0).multiplyScalar(w.kleidfarbe ? 1.25 : 1);
       figurShader(mat, null, kleidung && mitKleiderdetail ? kleiderwerte(n) : null, mitKleiderdetail === 'oberflaeche');
+      if (mn === 'Brachland Segeltuch und Loden') webShader(mat);
     }
   });
 }

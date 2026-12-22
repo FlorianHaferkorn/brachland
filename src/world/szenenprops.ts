@@ -12,7 +12,7 @@ import type { Weltdaten } from './osm.js';
 import type { TerrainErgebnis } from './terrain.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { gesperrt } from './bauwerke.js';
-import { VARIANTEN, verteileProps, wegTest, type PropInstanz } from './props.js';
+import { blenderBaum, VARIANTEN, verteileProps, wegTest, type PropInstanz } from './props.js';
 import { HOF_SILHOUETTE_AN, MILBINGERSUBSTANZ_AN, WEHRWALD_AN, WEHRUFER_AN, WELTVERFALL_AN } from './echt.js';
 import { passeWaldholzAn } from './waldholz.js';
 import { strassenGehoelzorte } from './strassengehoelz.js';
@@ -20,9 +20,38 @@ import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import { standortStrauch } from './straucharten.js';
 import { AKTIVE_REGION } from '../spiel/region.js';
 import wehrwald from '../../content/stauwehr-wald.json';
+import wehrbaeume from '../../content/stauwehr-baeume.json';
 import { bestimmeHof } from './hofplatz.js';
 import { staffeleHofBaeume } from './hofgruenwahl.js';
 import { milbingerGartenprops } from './milbingersubstanz.js';
+
+/**
+ * D745: Der Auwald am Stauwehr als Weltbäume an den Füßen des alten Blender-Walds. Die Variante folgt der Höhe
+ * des alten Holzes, damit Kronendach und Lichtungen bleiben; Drehung aus dem Ort statt aus dem Zufallsstrom.
+ */
+export function wehrBaeume(feld: Pick<HoehenFeld, 'hoehe'>): PropInstanz[] {
+  const liste: PropInstanz[] = [];
+  for (const art of ['nadelbaum', 'laubbaum'] as const) for (const [x, z, holz] of wehrbaeume[art]) {
+    const saat = (Math.imul(Math.round(x * 100), 0x9e3779b1) ^ Math.imul(Math.round(z * 100), 0x85ebca77)) >>> 0;
+    const passt = [0, 1, 2, 3].map(variante => ({ variante, skalierung: holz / (blenderBaum(art === 'nadelbaum' ? 'fichte' : 'buche', variante, 'nah')?.hoehe ?? holz) }))
+      .filter(k => k.skalierung > .72 && k.skalierung < 1.32);
+    const wahl = passt.length ? passt[saat % passt.length] : { variante: 3, skalierung: 1 };
+    liste.push({ art, ...wahl, drehung: (saat >>> 8) / 0x1000000 * 2 * Math.PI, position: [x, feld.hoehe(x, z), z] });
+  }
+  return liste;
+}
+
+/** D745: Drei gescannte Farne je Horst statt der grob facettierten Blender-Farne; Wurmfarn wird 0,6 bis 1,0 m hoch. */
+function wehrFarne(feld: HoehenFeld, freihalten?: (x: number, z: number) => boolean): PropInstanz[] {
+  const liste: PropInstanz[] = [];
+  for (const [i, [x0, z0]] of wehrbaeume.farnhorst.entries()) for (let k = 0; k < 3; k++) {
+    const winkel = i * 1.7 + k * 2.1, x = x0 + Math.cos(winkel) * .52, z = z0 + Math.sin(winkel) * .52;
+    if (feld.wasserTiefe(x, z) > .02 || feld.nass(x, z) > 0 || freihalten?.(x, z) || (feld.trittweg?.deckung(x, z) ?? 0) > .25) continue;
+    liste.push({ art: 'farn', variante: 1 + (i + k) % 3, drehung: winkel * 2.3, skalierung: 1.15 + ((i * 5 + k * 3) % 7) * .06,
+      position: [x, hoeheAufFlaeche(feld, x, z), z] });
+  }
+  return liste;
+}
 
 /** Seed 1 wie die Szene; Höhe aus dem Feld, Bauwerke freigehalten, Fuss auf dem Feld. */
 export function propsWieSzene(
@@ -111,6 +140,10 @@ export function propsWieSzene(
       }
     }
   }
+  // Diese Füße hat `tools/wehrwald.ts` (D568) einzeln trocken geprüft; das breitere Uferband unten gilt der Aussaat.
+  const geprueft = new Set(AKTIVE_REGION === 'oental' ? wehrBaeume(feld) : []);
+  props.push(...geprueft);
+  if (geprueft.size) props.push(...wehrFarne(feld, freihalten));
   if (WELTVERFALL_AN) {
     // Die Auflage längerer Stämme tastet die tatsächlich gezeichneten Dreiecke ab.
     const boden = { ...feld, hoehe: (x: number, z: number) => hoeheAufFlaeche(feld, x, z) };
@@ -121,7 +154,7 @@ export function propsWieSzene(
   // das Uferband (im Querbett 1,2 m). Aussaat und Varianten bleiben gleich.
   if (WELTVERFALL_AN || WEHRUFER_AN) {
     return props.filter(p => (p.art !== 'laubbaum' && p.art !== 'nadelbaum')
-      || feld.nass(p.position[0], p.position[2]) === 0);
+      || geprueft.has(p) || feld.nass(p.position[0], p.position[2]) === 0);
   }
   return props;
 }

@@ -25,6 +25,9 @@ owns: *.json
 | `pegelwartin.json` | Enklave | Die Pegelwartin — will den Flussvater tot. Pegel unter der Terrasse → Bahnhof am Wehr → altes Dorf (trockengefallen) → Terrasse |
 | `zaehler.json` | Grüne Mönche | Der Zähler — „Er reinigt nur.“ Hof am Stau → Ufer am Absetzbecken → Hof am Stau → Wehrkrone (nur wenn die Region geheilt wurde, und nur bis 40 Eingriffe) → Kirche am Nordhang, Stufe (D392: wer zu oft eingegriffen hat, findet ihn abgewandt; Schwelle ist Annahme, `docs/design/BRACHLAND_Quests_v1.md` §2.6) **D416:** Die Krone hält er nur, solange er *vertraut* (`bis: misstraut` — gewichtet ≤ 40 **und** mindestens die Hälfte der Reviere unberührt, D406); wer wenig, aber überall eingreift, findet ihn an der Kirche. |
 | `bote-erbe.json` | Das Erbe | Der Bote — erscheint erst nach dem Wandel, mit einem Handel. Bahnhof → Silo drei (trockengefallen) → Hof über dem Nordufer, am Weg ins Fahlmoos |
+| `dammgeher.json` | Enklave | **Fahlmoos** (D800). Damm bei der Torfhütte → Rand am Moosrain → stilles Gelege (nach dem Regenten) → ohne Stöcke am Moosrain (nach der Heilung) |
+| `eizaehlerin.json` | Grüne Mönche | **Fahlmoos** (D800). Kranichrain → Brett mit den Schalen → Gelege (nur geheilt und solange sie traut) → Kranichrain, Steine umgedreht |
+| `pruefer-erbe.json` | Das Erbe | **Fahlmoos** (D800). Torfstadel → Filzenkontor → offenes Gelege (nach dem Regenten) → Filzenkontor, Liste zu |
 
 ## Was eine Station ist
 
@@ -51,7 +54,8 @@ Bedingungen sind eine geschlossene Liste gegen den Spielstand, wie bei den Auftr
 Es zeigt die Figur an ihrer Station und ihren Satz beim Ansprechen; wer sie anspricht, steht als `wanderfigur-<id>`
 in `stand.orte`, seit D392 zusätzlich mit der Station (`wanderfigur-<id>:<n>`) — daraus liest das Heft
 (`src/spiel/notizbuch.ts`) ihren Satz, auch wenn sie weitergezogen ist. **Nicht gebaut:** ob sie einem traut,
-scheitert, stirbt oder ein Ende öffnet (Entwurf `docs/design/BRACHLAND_Quests_v1.md` §5–§6, Ledger A-27).
+scheitert oder stirbt (Entwurf `docs/design/BRACHLAND_Quests_v1.md` §5–§6, Ledger A-27). Die Enden rechnet seit D801
+`src/spiel/enden.ts` mit denselben Bedingungen, noch hinter einem Schalter.
 
 ## Definition of Done
 

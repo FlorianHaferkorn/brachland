@@ -56,9 +56,13 @@ function tor(bot: string, opt?: BotOptionen) {
 
   return zeilen.length;
 }
-const zeilenZahl = tor('D171');
-tor('D407', BOT_D407);
+// Mit Angabe nur dieser Bot: Die Testkette lässt beide in getrennten Prozessen laufen (D880). Ohne Angabe beide.
+const BOTS: Record<string, BotOptionen | undefined> = { D171: undefined, D407: BOT_D407 };
+const gewaehlt = process.argv[2] ? [process.argv[2]] : Object.keys(BOTS);
+if (!gewaehlt.every(b => b in BOTS)) throw Error(`Unbekannter Bot ${gewaehlt}`);
+let zeilenZahl = 0;
+for (const bot of gewaehlt) zeilenZahl = tor(bot, BOTS[bot]);
 
-console.log(`\nKampfbot — ${zeilenZahl} Zeilen à 60 Kämpfe, Bot D171 und D407`);
+console.log(`\nKampfbot — ${zeilenZahl} Zeilen à 60 Kämpfe, Bot ${gewaehlt.join(' und ')}`);
 console.log(`${bestanden} bestanden, ${gefallen} fehlgeschlagen`);
 if (gefallen) process.exit(1);

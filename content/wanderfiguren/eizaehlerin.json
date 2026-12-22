@@ -1,0 +1,66 @@
+{
+  "id": "eizaehlerin",
+  "region": "fahlmoos",
+  "fraktion": "moenche",
+  "name": "Die Eizählerin",
+  "figur": "alte",
+  "stationen": [
+    {
+      "wo": "Kranichrain",
+      "ort": [
+        47.797331,
+        12.046013
+      ],
+      "blick": -143,
+      "text": "Sie sitzt im Halbkreis aus elf Steinen und dreht einen davon um, wenn der Wind wechselt. Sie sagt: Das Tal unten hat er gezählt. Hier zähle ich. Setzen Sie sich, oder gehen Sie leise.",
+      "bis": {
+        "art": "finde",
+        "fragment": "leere-schalen"
+      }
+    },
+    {
+      "wo": "Am Brett mit den Schalen",
+      "ort": [
+        47.793648,
+        12.048152
+      ],
+      "blick": -143,
+      "text": "Sie hat das Brett gelegt, sagt sie, vor vier Wintern. Zehn waren zu früh, weil jemand geholfen hat. Eine war pünktlich. Sie legt Ihnen keinen Rat dazu.",
+      "bis": {
+        "art": "regent",
+        "regent": "brutmutter"
+      }
+    },
+    {
+      "wo": "Am Gelege",
+      "ort": [
+        47.787314,
+        12.052898
+      ],
+      "blick": 49,
+      "text": "Sie hält ein Ei ans Ohr und legt es zurück. Es klopft von innen, und niemand hilft. Sie sagt: So geht das. Dann sieht sie Ihren Arm an, wie der andere im Tal.",
+      "ab": {
+        "art": "heile",
+        "regent": "brutmutter"
+      },
+      "bis": {
+        "art": "misstraut",
+        "anzahl": 40,
+        "gewichte": {
+          "getoetet": 1,
+          "gereinigt": 0.25
+        },
+        "unberuehrtMindestens": 0.5
+      }
+    },
+    {
+      "wo": "Kranichrain, Steine umgedreht",
+      "ort": [
+        47.797465,
+        12.045705
+      ],
+      "blick": -139,
+      "text": "Alle elf Steine liegen mit der nassen Seite nach oben. Sie sagt: Sie waren überall. Das ist das Einzige, was ich Ihnen vorwerfe. Danach zählt sie weiter, ohne Sie."
+    }
+  ]
+}

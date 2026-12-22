@@ -451,7 +451,7 @@ async function pruefdaten() {
 }
 
 /** Nur Dateien aus dem vorhandenen Build. Auch Browseranfragen an Fremdhosts enden hier. */
-async function bereitstellen(dist, verlaufcache) {
+export async function bereitstellen(dist, verlaufcache, anschluss = 0) {
   const wurzel = await realpath(dist);
   for (const datei of ['index.html', 'sw.js', 'manifest.webmanifest']) {
     assert((await stat(resolve(wurzel, datei))).isFile(), 'Produktionsbuild fehlt: ' + datei);
@@ -492,7 +492,7 @@ async function bereitstellen(dist, verlaufcache) {
     }
   });
   server.on('connect', (_anfrage, socket) => socket.destroy());
-  server.listen(0, HOST);
+  server.listen(anschluss, HOST);
   await once(server, 'listening');
   ursprung = 'http://' + HOST + ':' + server.address().port;
   return {
@@ -512,7 +512,7 @@ function browserSpeicher(ursprung, schluessel, huelle, zweite = []) {
   }] }] };
 }
 
-function liesFassungen(seite, schluessel) {
+export function liesFassungen(seite, schluessel) {
   return seite.evaluate(async ({ bank, version, laden, schluessel }) => {
     const db = await new Promise((ok, fehler) => {
       const oeffnen = indexedDB.open(bank, version);
@@ -533,7 +533,7 @@ function liesFassungen(seite, schluessel) {
 }
 
 /** Wartet auf veröffentlichte Daten, ohne einen erfolgreichen Commit aus einer Wartezeit abzuleiten. */
-async function warteFassungen(seite, daten, passt, beschreibung, zeitlimit = ZEITLIMIT) {
+export async function warteFassungen(seite, daten, passt, beschreibung, zeitlimit = ZEITLIMIT) {
   const ende = Date.now() + zeitlimit;
   do {
     const fassungen = await liesFassungen(seite, daten.schluessel);
@@ -557,7 +557,7 @@ async function naechstenPutAbbrechen(seite, key, methode = 'put') {
   }, { key, methode, bank: DATENBANK, laden: LADEN });
 }
 
-const spielbar = async seite => {
+export const spielbar = async seite => {
   await seite.getByRole('button', { name: 'Menü', exact: true }).waitFor();
   await seite.locator('canvas').first().waitFor();
 };
@@ -3758,7 +3758,8 @@ async function main() {
   } finally { await server.schliesse(); }
 }
 
-main().catch(fehler => {
+// Beim Einbinden durch `kapitelreise.ts` nur die Helfer liefern, keinen Lauf starten.
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main().catch(fehler => {
   console.error(fehler.message);
   process.exitCode = 1;
 });

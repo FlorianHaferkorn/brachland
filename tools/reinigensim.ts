@@ -17,7 +17,7 @@
  *
  * D407: Als letztes Wort `bot=d407` oder `bot=heiler` misst mit dem korrigierten Bot bzw. dem Heiler (`BOT`).
  */
-import { KEILER, GRATHORN, WOLF, FUCHS, GAMS, MYZELMOLCH, REINIGEN, neuerKaempfer, reinigungsDauer, reinigungsHalten, reinigungsGriffe,
+import { KEILER, GRATHORN, WOLF, WACHWOLF, FUCHS, GAMS, MYZELMOLCH, REINIGEN, neuerKaempfer, reinigungsDauer, reinigungsHalten, reinigungsGriffe,
   type KampfWerte, type ReinigenWerte, type WaffenArt } from '../src/kampf/echtzeit.js';
 import { kampf, PROFILE, BOT_D407, HEILER, type BotOptionen, type MarkenSpiel, type Profil } from './kampfbot.js';
 
@@ -33,11 +33,11 @@ export function waehleBot(wahl: 'd171' | 'd407' | 'heiler'): void {
 }
 
 /** Jedes reinigbare Tier aus `content/gegner/` (der Test hält die Liste gegen den Ordner). Menschen fehlen: Die Marke greift bei ihnen nicht (D385). */
-export const TIERE: Record<string, KampfWerte> = { keiler: KEILER, grathorn: GRATHORN, wolf: WOLF, fuchs: FUCHS, gams: GAMS, myzelmolch: MYZELMOLCH };
+export const TIERE: Record<string, KampfWerte> = { keiler: KEILER, grathorn: GRATHORN, wolf: WOLF, fuchs: FUCHS, gams: GAMS, myzelmolch: MYZELMOLCH, wachwolf: WACHWOLF };
 
 /** Einzeln jedes Tier, dann zu zweit und zu dritt. */
 export const AUFSTELLUNGEN: Record<string, KampfWerte[]> = {
-  keiler: [KEILER], grathorn: [GRATHORN], wolf: [WOLF], fuchs: [FUCHS], gams: [GAMS], myzelmolch: [MYZELMOLCH],
+  keiler: [KEILER], grathorn: [GRATHORN], wolf: [WOLF], fuchs: [FUCHS], gams: [GAMS], myzelmolch: [MYZELMOLCH], wachwolf: [WACHWOLF],
   'wolf+fuchs': [WOLF, FUCHS], 'wolf+wolf': [WOLF, WOLF], 'gams+gams': [GAMS, GAMS], 'keiler+grathorn': [KEILER, GRATHORN],
   'wolf+wolf+wolf': [WOLF, WOLF, WOLF], 'wolf+fuchs+fuchs': [WOLF, FUCHS, FUCHS],
 };

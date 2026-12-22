@@ -12,7 +12,7 @@
 import type { PropArt, PropInstanz } from '../world/props.js';
 import { imPolygon, type Weltdaten } from '../world/osm.js';
 import { schieberhausKoerper } from '../world/schieberhaus.js';
-import { hochrunstWandteile, istHochrunst } from '../world/hochrunst.js';
+import { hochrunstSturz, hochrunstWandteile, istHochrunst } from '../world/hochrunst.js';
 import { gesperrt, SZENEN_STAEMME } from '../world/bauwerke.js';
 
 /** Stammradius je Art in Metern, wird mit der Instanzskalierung multipliziert. */
@@ -46,6 +46,8 @@ export interface Kollisionsfeld {
   schiebeRaus(x: number, z: number): [number, number];
   anzahl: number;
   gebaeude: number;
+  /** D789: Lichte Höhe, falls (x, z) unter einem Türsturz liegt — darüber steht Wand. Nur die Kamera fragt. */
+  sturzHoehe?(x: number, z: number): number | null;
 }
 
 const schluessel = (ix: number, iz: number) => ix * 100003 + iz;
@@ -66,6 +68,7 @@ function wandgrenzen(ring: [number,number][]): Grundriss | undefined {
 function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number, hochrunstOffen: boolean) {
   const [sued, west, nord, ost] = welt.bbox;
   const aus: Grundriss[] = [];
+  const stuerze: { g: Grundriss; hoehe: number }[] = [];
   let anzahl=0;
   for (const g of welt.gebaeude ?? []) {
     if (g.punkte.length < 3) continue;
@@ -81,10 +84,12 @@ function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number
         const teil = wandgrenzen(wand);
         if (teil) aus.push(teil);
       }
+      const sturz = hochrunstSturz(ring), oben = wandgrenzen(sturz.ring);
+      if (oben) stuerze.push({ g: oben, hoehe: sturz.hoehe });
     } else aus.push(ganz);
     anzahl++;
   }
-  return {ringe:aus,anzahl};
+  return {ringe:aus,anzahl,stuerze};
 }
 
 /** Kürzester Weg zur Fassade, einschließlich konkaver Grundrisse und gedrehter Giebel. */
@@ -125,7 +130,7 @@ export function baueKollision(
   const bauten = new Map<number, Grundriss[]>();
   let anzahl = 0;
 
-  const grundrisse = welt ? baueGrundrisse(welt, breiteMeter, tiefeMeter, hochrunstOffen) : {ringe:[],anzahl:0};
+  const grundrisse = welt ? baueGrundrisse(welt, breiteMeter, tiefeMeter, hochrunstOffen) : {ringe:[],anzahl:0,stuerze:[]};
   for (const r of grundrisse.ringe) {
     // In jede berührte Zelle eintragen — Gebäude sind größer als eine Zelle.
     for (let iz = Math.floor(r.z0 / ZELLE); iz <= Math.floor(r.z1 / ZELLE); iz++)
@@ -170,6 +175,9 @@ export function baueKollision(
     ergaenze,
     get anzahl() { return anzahl; },
     gebaeude: grundrisse.anzahl,
+    sturzHoehe(x, z) {
+      return grundrisse.stuerze.find(s => vonWandAbruecken(x, z, s.g))?.hoehe ?? null;
+    },
     schiebeRaus(x, z) {
       const ix = Math.floor(x / ZELLE), iz = Math.floor(z / ZELLE);
       // Zwei Durchgänge: Wer zwischen zwei Stämmen steckt, wird sonst in den

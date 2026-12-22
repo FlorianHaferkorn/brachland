@@ -177,3 +177,14 @@ export function rueckkehrVorkommen(
   }
   return raus;
 }
+
+/** Ein Tier an festem Platz (D809), Meter und Bogenmass. */
+export interface Einzeltier { id: string; kreatur: string; stufe: number; x: number; z: number; drehung: number }
+
+export function einzelvorkommen(
+  tiere: readonly Einzeltier[] | undefined, stufenZahl: (kreatur: string) => number, hoeheAn: (x: number, z: number) => number,
+): Vorkommen[] {
+  return (tiere ?? []).map(({ id, kreatur, stufe, x, z, drehung }) => ({
+    id, kreatur, stufe, mutation: mutationBei(stufe, stufenZahl(kreatur)), position: [x, hoeheAn(x, z), z], drehung,
+  }));
+}

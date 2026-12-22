@@ -2,6 +2,9 @@ import type { Eingabe } from './steuerung.js';
 
 /** Positiv hebt die Kamera über den Blickpunkt an der Brust. Winkel in rad. */
 export const NEIGUNG_START = 0.32;
+/** Grenzen der Neigung: von knapp unten bis schräg von oben. */
+export const NEIGUNG_MIN = -0.30;
+export const NEIGUNG_MAX = 1.05;
 export interface Blickneigung {
   winkel: number;
   laufzeit: number;
@@ -19,7 +22,7 @@ export function neigeBlick(blick: Blickneigung, eingabe: BlickEingabe, dt: numbe
   const { neigDelta, neigRate, drehDelta, drehRate } = eingabe;
   eingabe.neigDelta = 0;
   if (neigDelta || neigRate || drehDelta || drehRate) {
-    blick.winkel = Math.max(-0.30, Math.min(1.05, blick.winkel + neigRate * dt + neigDelta));
+    blick.winkel = Math.max(NEIGUNG_MIN, Math.min(NEIGUNG_MAX, blick.winkel + neigRate * dt + neigDelta));
     blick.laufzeit = 0;
     blick.rueckkehr = null;
     return;

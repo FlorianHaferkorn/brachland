@@ -7,6 +7,7 @@
  * reicht `STIMMUNG` weiter.
  */
 import { PALETTE } from './palette.js';
+import { TAGLICHT_AN } from './echt.js';
 
 /**
  * Tageszeiten als Schlüsselbilder eines durchgehenden Laufs.
@@ -396,8 +397,8 @@ STIMMUNG.zielbildfels = {
   sonne: '#ffd49b', sonneStaerke: 5.0,
   umgebung: '#6f6252', umgebungStaerke: 1.7,
   belichtung: 1.95,
-  // Grauolives Zenit und warmer Dunst über den gestaffelten Fernrücken des Zielbilds.
-  zenit: '#62685e', horizont: '#82755e', himmel: '#7a6a58', wolken: 0.68,
+  // D744: Blaues Zenit zwischen den Wolken wie im Zielbild, warmer Dunst über den gestaffelten Fernrücken.
+  zenit: '#606e6c', horizont: '#82755e', himmel: '#7a6a58', wolken: 0.56,
   nebel: '#736a55', nebelNah: 60, nebelFern: 2400,
   randFarbe: '#ffd29a', randStaerke: 0.45,
 };
@@ -422,6 +423,24 @@ STIMMUNG.hofbild = {
  * `?stimmung=zielbild` und der Schlüssel bei 0,39 nie auseinanderlaufen.
  */
 STIMMUNG.tag = STIMMUNG.zielbild;
+/**
+ * D746: `klartag` — das Licht der freigegebenen Zielbilder (Hof D373, Felsmulde D386) mit einer Vormittagssonne.
+ * Azimut 120°, Höhe 24,5°: So steht sie bei 47,7° Nord zur Tagundnachtgleiche. Die Sonne von `zielbild` (42°, 13°) gibt es
+ * dort nie; bei 13° Höhe steht sie selbst zur Sommersonnenwende auf 69°. Mit 13° blieb der Boden im Baumschatten.
+ * Kräftige warme Sonne gegen schwaches Fülllicht, Blau zwischen den Wolken. Der Dunst beginnt später und reicht
+ * weiter als in `zielbild`, bleibt aber: Ferne Bäume lösen sich auf, der Hof im Mittelgrund nicht.
+ */
+STIMMUNG.klartag = {
+  ...STIMMUNG.zielbildfels,
+  sonnenstand: [78.9, 41.5, 45.6] as const,
+  sonne: '#ffdcac', sonneStaerke: 4.6,
+  // Mit 2,3 versank der Bachweg im Baumschatten. Himmelslicht füllt Schatten, deshalb neutraler als an der Felsmulde.
+  umgebung: '#77726a', umgebungStaerke: 3.8,
+  nebelNah: 45, nebelFern: 900,
+};
+/** Mittagssonne (194°, 24,5°) für die Abnahme des Hofs gegen D373; die Studie rechnet mit 195° und 14°. */
+STIMMUNG.klartaghof = { ...STIMMUNG.klartag, sonnenstand: STIMMUNG.zielbildfels.sonnenstand };
+if (TAGLICHT_AN) STIMMUNG.tag = STIMMUNG.klartag;
 /**
  * Probe D218: **weitsicht** — `zielbild` mit fast dreifacher Sichtweite (Ledger A-12, Option b).
  * **Nicht im Tageslauf**, nur per `?stimmung=weitsicht`. Soulframe (ADR-0012) staffelt über

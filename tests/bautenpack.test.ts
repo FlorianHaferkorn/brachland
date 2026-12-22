@@ -29,15 +29,16 @@ async function lade(pfad: string, felderPruefen = false, leser = loader) {
     assert(await passendeStauwehrfelder(gltf.parser), 'Sichtregister gehört zur geladenen Quelle.');
     const bin = Uint8Array.from(readFileSync('public/bauten/stauwehr-schattenindex.bin')).buffer;
     const indizes = await entpackeSchattenindizes(bin);
-    assert.deepEqual([...(indizes?.keys() ?? [])].sort(), ['Schilf', 'WaldHolz']);
-    // Historische D500-Netze abzüglich der exakt vermessenen Freistellung von D503.
-    const dreiecke = { Schilf: 83200-1897, WaldHolz: 253584-2024, WaldLaub: 242000-8640, WaldNadeln: 163880-3000 };
+    assert.deepEqual([...(indizes?.keys() ?? [])].sort(), ['Schilf']);
+    // Historisches D500-Schilf abzüglich der Freistellung von D503. Der alte Wald ist seit D749 nicht mehr in der Datei.
+    assert(!netze.some(n => /^(Wald|Farn)/.test(n.name)));
+    const dreiecke = { Schilf: 83200-1897 };
     for(const [name,anzahl] of Object.entries(dreiecke)){
       assert.equal(netze.find(n=>n.name===name)?.geometry.index?.count,anzahl*3,
         name+' muss alle außerhalb von Gebäude und Zufahrt erhaltenen Dreiecke enthalten.');
     }
     const bytes = [...indizes!.values()].reduce((n, idx) => n + idx.byteLength, 0);
-    assert.equal(bytes, 4 * 3 * (dreiecke.WaldHolz + dreiecke.Schilf), 'Ein zusätzlicher 32-Bit-Index je Ecke aller Schattenfelder.');
+    assert.equal(bytes, 4 * 3 * dreiecke.Schilf, 'Ein zusätzlicher 32-Bit-Index je Ecke aller Schattenfelder.');
     assert(bin.byteLength <= bytes * 0.30, 'Gebündelter Download unter 30 % der entpackten Indexbytes.');
     const ecke = new Vector3();
     let gesamt = 0;

@@ -23,9 +23,10 @@
 import * as THREE from 'three';
 import { hangVerdeckt, setzeHangsicht } from './hangsicht.js';
 import { FesteNetzgruppe } from './kachelgruppen.js';
-import { LAUB_FEIN, MIPS_ERHALT, MSAA, PINSEL_AN, WALDWUCHS_AN, WEHRUFER_AN } from './echt.js';
+import { LAUB_FEIN, MIPS_ERHALT, MSAA, PINSEL_AN, WALDWUCHS_AN, WEHRUFER_AN, WEIDENTON_AN } from './echt.js';
 import { ladeRgba, leereKarte, setzeAlphaMips } from './alphamips.js';
 import { pinselTextur, PINSEL_BAND_GLSL } from './pinsel.js';
+import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
 
 export type KartenArt = 'laub' | 'nadel' | 'weide';
 
@@ -51,6 +52,8 @@ interface ArtWerte {
   kacheln: [number, number];
   /** Nur `PINSEL_AN`: Grundfarbe der Striche (die Textur trägt nur Grau und Alpha). */
   grundfarbe?: string;
+  /** D748: Faktor auf die Blattfarbe, linear. */
+  ton?: readonly [number, number, number];
   /** D282: Atlas mit Spalten × Zeilen Büschelkacheln; je Karte eine zufällige Kachel. */
   atlas?: [number, number];
 }
@@ -80,7 +83,9 @@ const ARTEN_FEIN: Record<KartenArt, ArtWerte> = {
   // D283: Weide aus prozedural gebackenen Hängeruten (`tools/laubbueschel/weide.html`; Poly Haven hat keine Weide):
   // lanzettliche Blätter mit silbriger Unterseite statt des Buchenzweigs. Kachel 0,3 × 0,9 m deckt ~15 %; 40 Karten
   // je m² ≈ 1,6 Lagen wie zuvor (34 × 0,2 × 0,6 × 0,42 ≈ 1,7).
-  weide: { textur: '/material/weide-bueschel.webp', dichte: 40, groesse: [0.3, 0.9], streuung: 0.35, haengend: true, durchlass: 0.4, kacheln: [1, 1], atlas: [8, 2] },
+  weide: { textur: '/material/weide-bueschel.webp', dichte: 40, groesse: [0.3, 0.9], streuung: 0.35, haengend: true, durchlass: 0.4, kacheln: [1, 1], atlas: [8, 2],
+    // D748: Silberweide ist graugrün; die gebackenen Ruten waren so satt wie Junilaub der Buche.
+    ton: [1.02, .80, 1.25] },
   nadel: { textur: '/material/nadel-bueschel.webp', dichte: 12, groesse: [0.8, 0.8], streuung: 0.5, haengend: false, durchlass: 0.3, kacheln: [1, 1], atlas: [4, 4] },
 };
 
@@ -272,7 +277,7 @@ function baueKartenMaterial(art: ArtWerte, vorausrechnen: boolean, paket = false
   const m = new THREE.MeshStandardMaterial({
     vertexColors: paket,
     map: PINSEL_AN ? pinselTextur() : textur(art.textur, art.kacheln, art.atlas), alphaTest: KARTEN_SCHWELLE, side: THREE.DoubleSide,
-    ...(PINSEL_AN && art.grundfarbe ? { color: art.grundfarbe } : {}),
+    ...(PINSEL_AN && art.grundfarbe ? { color: art.grundfarbe } : art.ton && WEIDENTON_AN ? { color: new THREE.Color(...art.ton) } : {}),
     // D282: Blätter matt — mit Hüllnormale glänzte jede Karte am Kronenrand im flachen Winkel weiss (Fresnel).
     roughness: LAUB_FEIN ? 0.95 : 0.75, metalness: 0,
     // Weiche Blattränder statt Treppen — wirkt nur mit MSAA im Zielbild (`echt.ts` MSAA).
@@ -310,6 +315,7 @@ function baueKartenMaterial(art: ArtWerte, vorausrechnen: boolean, paket = false
       .replace('#include <alphatest_fragment>', LAUB_FEIN
         ? 'float fern = smoothstep(15.0, 45.0, length(vViewPosition));\n  diffuseColor.a = min(1.0, diffuseColor.a * mix(1.0, 1.7, fern));\n#include <alphatest_fragment>'
         : '#include <alphatest_fragment>')
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>' + (NAHLAUB_AN ? nahlaubGlsl('1.0') : ''))
       // D269: Farbbänder statt weichem Verlauf (nach allen Lichtern, vor der Ausgabe).
       .replace('#include <opaque_fragment>', PINSEL_AN ? PINSEL_BAND_GLSL + '\n#include <opaque_fragment>' : '#include <opaque_fragment>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

@@ -39,6 +39,9 @@ Felsgrate. Die Welt liefert die Orte umsonst; sie mussten nur belegt werden.
 | `stauwehr.json` | bach | 47.72518, 12.09582 | **Am Stauwehr** |
 | `absetzbecken.json` | **weiher** | 47.74678, 12.08377 | **Auf dem Grund** — liegt auf der Sohle des größten Weihers (62 × 71 m, 2,40 m tief), rund 30 m vom Ufer. Der Auslöser misst waagerecht 9 m; erreichbar ist das nur schwimmend. Das erste Fundstück, das eine Fähigkeit voraussetzt |
 | `diensthuette-hochrunst.json` | **hof** | 47.79671, 12.05471 | **Dienstvorschrift, dritte Fassung** — Fahlmoos (D248), an der realen Diensthütte Hochrunstfilze (1910). Die Brutanlage hinter der Brutmutter; Ziel von `die-karte-hinter-glas` |
+| `schoepfwerk.json` | bach | 47.789246, 12.060987 | **Pumpentagebuch, letzte Seite** — Fahlmoos (D800). Pumpentagebuch vom Schöpfwerk; Ziel von `der-graben-zieht-nicht` |
+| `leere-schalen.json` | bach | 47.793827, 12.047885 | **Elf Schalen, nach Größe gelegt** — Fahlmoos (D800). Elf Schalen auf dem Brett der Eizählerin; Ziel von `was-schon-geschluepft-ist` |
+| `brutkasten-zwei.json` | bunker | 47.775052, 12.039595 | **Anlage zwei, Abnahmeprotokoll** — Fahlmoos (D800). Abnahmeprotokoll der zweiten Brutanlage; Ziel von `die-zweite-anlage` |
 | `stollenmund.json` | ruine | 47.73038, 12.07810 | **Am Stollenmund** |
 | `oberstollen.json` | ruine | 47.73342, 12.06773 | **Am oberen Mundloch** — D375, Reinkultur West: 963 m hoch unter dem Grat, Ziel von `was-am-stollen-steht` |
 | `saatkammer.json` | hof | 47.72308, 12.08712 | **In der Saatkammer** — D375, Reinkultur Süd: Hof am Südhang, Ziel von `nach-vorher-schmecken` |

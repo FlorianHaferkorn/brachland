@@ -1,7 +1,7 @@
 import { torfstadelWandel } from './spiel/torfstadel-wandel.js';
 import { fahlmoosRueckmeldungAmOrt } from './spiel/fahlmoos-rueckmeldung.js';
 import type { Platzwechsel } from './spiel/spielplatz.js';
-import { fahlmoosAuftragstaten, fahlmoosHeilhinweis } from './spiel/fahlmoos-heilweg.js';
+import { fahlmoosHeilhinweis } from './spiel/fahlmoos-heilweg.js';
 import { mooruebergang } from './spiel/mooruebergang.js';
 import { fahlmoosKapitelweg } from './spiel/fahlmoos-kapitelweg.js';
 import { fahlmoosHeimwegVorOrt, fahlmoosNordhangweg } from './spiel/fahlmoos-wegtext.js';
@@ -31,13 +31,22 @@ import { abgeschaltet } from './scenes/abschalter.js';
 import type { Stoecke } from './spieler/steuerung.js';
 import { neueAusdauer, type Ausdauer } from './spieler/ausdauer.js';
 import type { Vorkommen } from './world/vorkommen.js';
-import { KREATUREN, REGENTEN, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN,
+import { KREATUREN, REGENTEN, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN, ENDEN, STUECK,
          REVIERWELT, REVIERREGELN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
 import { NARBE, type Ort } from './data/schema.js';
 import { stationVon } from './spiel/wanderfiguren.js';
+import { muldeVerlassen, stueckstimme, stuecktiere } from './spiel/stueck.js';
+import { endenAktiv, endenlage, entscheidungReif } from './spiel/enden.js';
+import { Abspann } from './ui/Abspann.js';
+import { auftragstiereAus, brueckeAktiv, giltAuftrag, wirdGereinigt } from './spiel/aufnahmebruecke.js';
+import { auftragstatenAus, tatenAus } from './spiel/auftragstaten.js';
 import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, reviereBeiRast } from './spiel/fahlmoos-zuwanderung.js';
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
+import { Bemerkung, Gespraech } from './ui/Gespraech.js';
+import { benutzeBewohner, mitUhr, schlafe, stelleUhr, UHR } from './bewohner/benutzeBewohner.js';
+import { BEWOHNER_AN } from './bewohner/gang.js';
+import { TAG_SEKUNDEN } from './bewohner/uhr.js';
 import { OrtsEingabe, ortsFokus, ortsTastenhinweis } from './ui/ortsEingabe.js';
 import { Aufwachdialog } from './ui/Aufwachdialog.js';
 import { starteAufwachPad } from './ui/aufwachbedienung.js';
@@ -48,16 +57,17 @@ import { RegentenDialog } from './ui/RegentenDialog.js';
 import { RegentenPad } from './ui/regentenPad.js';
 import { RegentenEingabe, regentenAktionen, type Regentenaktion, type RegentenAuswahl } from './ui/regentenEingabe.js';
 import { Stube } from './ui/Stube.js';
-import { beiGeber, type Taten } from './spiel/auftraege.js';
+import { beiGeber } from './spiel/auftraege.js';
 import { auftragsmarke } from './spiel/auftragspeilung.js';
 import { protokollAmRegenten, protokollNachAnsprache } from './spiel/regentenprotokoll.js';
-import { fehlende, regentAbgeschlossen, regentenfortschritt, regentenlage, wildZustand } from './spiel/heilung.js';
+import { fehlende, regentAbgeschlossen, regentenfortschritt, regentenlage, idAnteil, wildZustand } from './spiel/heilung.js';
 import { Menue } from './ui/Menue.js';
 import { fokussiereSpielfeld, MenueSchalter } from './ui/menueSchalter.js';
 import { besteReittier, REITPROBE, type Reitkandidat } from './spiel/reiten.js';
 import { gleiterFrei as gleiterOffen, GLEIT_VERHAELTNIS } from './spieler/gleiten.js';
 import { BEWEGUNG } from './spieler/tempo.js';
 import { koerperFolge } from './spieler/bewegung.js';
+import { ausStand, mitVorrat, sturz, VOLL } from './kampf/lebensvorrat.js';
 import { reitsitz } from './world/kreaturgestalt.js';
 import { erfahrungAusSieg, gutschrift, mutationBei } from './spiel/fortschritt.js';
 import { beute } from './spiel/gegenstaende.js';
@@ -67,11 +77,11 @@ import type { KaempferBild } from './ui/Kampfbuehne.js';
 import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
-import { angebot, bezahlbar, bezahle, KEINE_STUFEN } from './spiel/schmiede.js';
+import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
 import { GEGNER_ARTEN, wildbegegnungsArt, type GegnerArt } from './kampf/gegnerregister.js';
 import { neuerKampfabschluss, type Kampfabschluss, type Kampfmeldung } from './kampf/kampfabschluss.js';
-import { folgenDerBegegnung, teileBeute, SCHMIEDE_WAEHRUNG } from './spiel/begegnungen.js';
+import { folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG } from './spiel/begegnungen.js';
 import { markenFassung, markenLadung } from './spiel/marke.js';
 import { setzeHeldWahl, STANDARD_HELD } from './spieler/held.js';
 import { beobachteSpeicher, reisebeleg, fremderStand, speicherproblem, aktiverPlatz, wechsleSpielplatz, starteLeerenSpielplatz, ladeStand, schreibeBestaetigt, LEERER_STAND, letzteMeldungen,
@@ -82,7 +92,7 @@ import { lokaleVorkommenVermerke, vorkommenSaatId } from './world/vorkommen-id.j
 import { ergaenzeOentalProben } from './spiel/oental-probenstand.js';
 import { istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.js';
 import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/tauchzeug-spind.js';
-import { oentalAuftragstaten, oentalWegtext } from './spiel/oental-wegtext.js';
+import { oentalWegtext } from './spiel/oental-wegtext.js';
 import { AKTIVE_REGION, adresseFuer, ankunft, inRegion, nachbarAn, type Seite } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
@@ -139,6 +149,10 @@ const HIESIGE_FRAGMENTE = inRegion(FRAGMENTE.values(), AKTIVE_REGION);
 const HIESIGE_ORTE = inRegion(ORTE.values(), AKTIVE_REGION);
 const HIESIGE_AUFTRAEGE = inRegion(AUFTRAEGE, AKTIVE_REGION);
 const HIESIGE_WANDERFIGUREN = inRegion(WANDERFIGUREN, AKTIVE_REGION);
+const AUFNAHMEBRUECKE = brueckeAktiv(typeof location === 'undefined' ? '' : location.search);
+/** D801: Ort der Entscheidung, Vorgabe aus (`content/enden.json` `aktiv`, zur Probe `?enden=1`). */
+const ENDORT: Ort | null = endenAktiv(ENDEN, typeof location === 'undefined' ? '' : location.search) && ENDEN.ort.region === AKTIVE_REGION
+  ? { id: ENDEN.ort.id, region: ENDEN.ort.region, art: 'bewohner', name: ENDEN.ort.name, ort: ENDEN.ort.ort, blick: ENDEN.ort.blick, text: ENDEN.ort.still } : null;
 /**
  * Kampf Stufe 1 (ADR-0007): `?kampf=1` stellt zwei Übungsgegner vor den
  * Startpunkt. Hinter einem Schalter, bis Fassade und Gegnerbestand stehen.
@@ -154,8 +168,9 @@ const KAMPF_LISTE = (KAMPF_PARAM ?? '').split(',').filter((a): a is GegnerArt =>
 const RUDEL = KAMPF_PARAM === 'rudel';
 const KAMPFPLATZ = KAMPF_PARAM === '1' || RUDEL || KAMPF_LISTE.length > 0;
 const KAMPF_AUFSTELLUNG: readonly GegnerArt[] = RUDEL ? ['wolf', 'wolf', 'wolf']
-  : KAMPF_LISTE.length === 1 ? [KAMPF_LISTE[0], KAMPF_LISTE[0]]
-  : KAMPF_LISTE.length > 1 ? KAMPF_LISTE.slice(0, 3) : ['keiler', 'grathorn'];
+  // D791: Eine Wachlinie steht allein an ihrem Posten.
+  : KAMPF_LISTE.length === 1 && KAMPF_LISTE[0] !== 'wachwolf' ? [KAMPF_LISTE[0], KAMPF_LISTE[0]]
+  : KAMPF_LISTE.length > 0 ? KAMPF_LISTE.slice(0, 3) : ['keiler', 'grathorn'];
 
 /**
  * Absetzpunkt aus der Adresse: `?absetzen=x,z` in Weltmetern.
@@ -196,7 +211,6 @@ const MESSADRESSE = ['absetzen', 'kampf', 'stimmung', 'kamera', 'zeit', 'ansicht
 /** `?waffenstufe=3`: beide Waffen auf dieser Stufe (Messlauf, D178). */
 const WAFFENSTUFE_PROBE = (() => { const w = new URLSearchParams(location.search).get('waffenstufe'); return w === null ? undefined : { klinge: Number(w), axt: Number(w), speer: Number(w) }; })();
 /** Länge eines Spieltags in Sekunden (D178): 24 Minuten, ein Abend dauert damit gut 5. */
-const TAG_SEKUNDEN = 24 * 60;
 /**
  * Ist am Lager jemand? Bis D177 stand ein Sieg in `besiegt` und galt für immer; seit D178 zählt die
  * Zeit in `lagerSieg`. Ein alter Eintrag in `besiegt` ohne Zeit gilt als lange her.
@@ -334,8 +348,8 @@ function App() {
   const hatTauchzeug = (stand?.beutel[BEWEGUNG.kaelte.anzug] ?? 0) > 0;
   const tauchlage = useRef<Tauchlage>('land');
   const speichereStand = useCallback<typeof schreibeImDokument>((s, opt) =>
-    speichereImDokument((s.beutel[BEWEGUNG.kaelte.anzug] ?? 0) > 0
-      ? { ...s, tauchluft: tauchluft.current } : s, opt), []);
+    speichereImDokument(mitUhr((s.beutel[BEWEGUNG.kaelte.anzug] ?? 0) > 0
+      ? { ...s, tauchluft: tauchluft.current } : s), opt), []);
   const [lehrblick, setLehrblick] = useState<number>();
   const [aufwachziel, setAufwachziel] = useState<{ ort: string; region: string } | null>(null);
   const aufwachFahrt = useRef(false);
@@ -375,7 +389,10 @@ function App() {
       ?.querySelectorAll<HTMLButtonElement | HTMLAnchorElement>('button, a[data-aufwachaktion]') ?? []),
     () => document.activeElement,
   ));
+  /** D864: Weggehen aus einem Gespräch hält das Gedächtnis fest. */
+  const gespraechEnde = useRef(() => {});
   const schliesseOrtsfenster = useCallback(() => {
+    gespraechEnde.current();
     orttasten.schliesst();
     setOrtOffen(null);
   }, [orttasten]);
@@ -493,6 +510,8 @@ function App() {
   /** Stand des Echtzeitkampfs für die Anzeige. Nur mit `?kampf=1` belegt. */
   const kampfStand = useRef<KampfStand | null>(null);
   const weltleben = useRef<{ wert: number; maximum: number } | null>(null);
+  /** D780: Lebensvorrat der Spielfigur als Anteil, über Begegnungen und Neuladen hinweg. */
+  const lebensvorrat = useRef(VOLL);
   /** Erfahrung je Teamplatz. Parallel zum Team, weil `Kaempfer` sie nicht kennt. */
   const erfahrungRef = useRef<number[]>([]);
 
@@ -735,6 +754,8 @@ function App() {
         : ergaenzeOentalProben(geladen ?? LEERER_STAND);
       setLehrblick(anfang && s.position[0] === anfang[0] && s.position[1] === anfang[1] ? beginn?.blick : undefined);
       tauchluft.current = neueTauchluft(s.tauchluft);
+      lebensvorrat.current = ausStand(s.leben);
+      if (BEWOHNER_AN && !MESSADRESSE) setTageszeit(stelleUhr(s));
       setStand(s);
       // D175: Figur aus dem Stand; bei Messadressen die Vorgabe, damit kein Editor den Lauf anhält.
       if (s.held) setzeHeldWahl(s.held);
@@ -838,7 +859,7 @@ function App() {
   }) : []), [unberuehrtAnteil, stand?.fragmente, stand?.regenten, stand?.geheilt, stand?.auftraege, stand?.besiegt, stand?.gefangen, stand?.gereinigt, stand?.begegnungen]);
   /** Ort oder Wanderfigur zu einer ID aus der Szene. */
   const ortVon = useCallback((id: string | null): Ort | undefined =>
-    (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) : undefined), [figurOrte]);
+    (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) ?? (ENDORT?.id === id ? ENDORT : undefined) : undefined), [figurOrte]);
 
   /**
    * Zufluchten und Bewohner in Weltkoordinaten.
@@ -849,7 +870,7 @@ function App() {
    */
   const ortsmarken = useMemo(
     () => (welt
-      ? [...HIESIGE_ORTE, ...figurOrte].map(o => ({ id: o.id, art: o.art, ort: nachMetern(o.ort, welt.bbox), figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends }))
+      ? [...HIESIGE_ORTE, ...figurOrte, ...(ENDORT ? [ENDORT] : [])].map(o => ({ id: o.id, art: o.art, ort: nachMetern(o.ort, welt.bbox), figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends }))
       : []),
     [welt, figurOrte],
   );
@@ -902,8 +923,14 @@ function App() {
     || !!reiseanfrage || !!regentenwahl || reist || !!aufwachziel;
   useEffect(() => {
     if (!tageslauf || menuepause) return;
-    const id = setInterval(() => setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1), 2000);
-    return () => clearInterval(id);
+    if (BEWOHNER_AN) UHR.schritt(0, performance.now());
+    const id = setInterval(() => {
+      if (!BEWOHNER_AN) { setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1); return; }
+      // D864: Dieselbe Uhr für Licht und Bewohner, gespeichert im Stand.
+      UHR.schritt(2, performance.now());
+      setTageszeit(UHR.tageszeit);
+    }, 2000);
+    return () => { clearInterval(id); UHR.halte(); };
   }, [tageslauf, menuepause]);
   useEffect(() => {
     if (menuepause || KAMPFPLATZ || (MESSADRESSE && !LAGER_PROBE) || !stand || begegnung || regentKampf || regentenvorbereitung) return;
@@ -1001,6 +1028,7 @@ function App() {
     // Eine zweite Niederlagemeldung vor dem nächsten Spieler-Frame nutzt denselben Sprung.
     if (wartenderSprung && punkt.every((wert, i) => wert === wartenderSprung[i])) return true;
     spielerSprung.current = punkt;
+    lebensvorrat.current = VOLL;
     if (!MESSADRESSE) sichereRef.current?.({}, teamRef.current);
     setHinweis(`${zusatz}Du wachst in ${z.name} auf. Irgendwer hat dich hergebracht.`);
     return true;
@@ -1038,11 +1066,16 @@ function App() {
     const st0 = standRef.current;
     const rahmen = { begegnung: alt.id, region: AKTIVE_REGION, zeit: Date.now(), vorkommen: alt.wild?.id };
     const folgen = st0 && bericht ? folgenDerBegegnung(st0, bericht, rahmen) : null;
+    // D882: Was die Getöteten hinterlassen. Nur beim Sieg, wie jede Beute.
+    const material = sieg && folgen ? materialVonGetoeteten(folgen.ereignisse) : {};
+    const funde = (was: Record<string, number>) => Object.entries(was).map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}`).join(', ');
     const sichereFolgen = () => {
       if (!folgen || !st0) return;
       const { gereinigt, besiegt, marke } = folgen.stand;
       const gesehen = alt.wild ? [...new Set([...st0.gesehen, alt.wild.kreatur])] : st0.gesehen;
-      sichereRef.current?.({ gereinigt, besiegt, marke, gesehen,
+      const beutel = { ...st0.beutel };
+      for (const [g, n] of Object.entries(material)) beutel[g] = (beutel[g] ?? 0) + n;
+      sichereRef.current?.({ gereinigt, besiegt, marke, gesehen, beutel,
         ...(alt.marionette ? { marionette: folgen.stand.marionette } : {}) }, teamRef.current);
       for (const e of folgen.ereignisse) meldeBegegnungRef.current(e);
     };
@@ -1072,7 +1105,8 @@ function App() {
       if (!sieg) nachNiederlage(zusatz, zusatz || 'Du hast dich zurückgezogen.');
       else {
         sichereFolgen();
-        setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.' : null);
+        setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.'
+          : funde(material) ? `Du nimmst: ${funde(material)}.` : null);
       }
       return;
     }
@@ -1092,11 +1126,12 @@ function App() {
     // D379: Material nur von Getöteten — was ein Gereinigter getragen hätte, bleibt bei ihm (`teileBeute`).
     const doppelt = Object.fromEntries(Object.entries(alt.beute).map(([g, n]) => [g, n * mal]));
     const istMaterial = (g: string) => SCHMIEDE_WAEHRUNG.has(g) || GEGENSTAENDE.get(g)?.wirkung.art === 'material';
-    const erbeutet = bericht ? teileBeute(doppelt, bericht, istMaterial) : doppelt;
+    const erbeutet: Record<string, number> = { ...(bericht ? teileBeute(doppelt, bericht, istMaterial) : doppelt) };
+    for (const [g, n] of Object.entries(material)) erbeutet[g] = (erbeutet[g] ?? 0) + n;
     for (const [g, n] of Object.entries(erbeutet)) beutel[g] = (beutel[g] ?? 0) + n;
     sichereRef.current?.({ lagerSieg: { ...(st.lagerSieg ?? {}), [alt.id]: Date.now() }, beutel,
       gereinigt: st.gereinigt, besiegt: st.besiegt, marke: st.marke }, teamRef.current);
-    const liste = Object.entries(erbeutet).map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}`).join(', ');
+    const liste = funde(erbeutet);
     // D416 → D417: je Gegner eine Begegnung an die Reviere — nach dem Sichern, damit die Updater aufeinander aufbauen.
     for (const e of folgen?.ereignisse ?? []) meldeBegegnungRef.current(e);
     setHinweis(`Das Lager ist still.${reinText} ${liste ? `Du nimmst: ${liste}.` : 'Es bleibt nichts zu nehmen.'}`);
@@ -1113,11 +1148,14 @@ function App() {
     const grund = art === 'sturz' ? 'Der Sturz war zu tief.' : 'Das Wasser hat dich ausgekühlt.';
     const kampf = weltKampfRef.current;
     if (szenenkampf && (szenenkampf.abschluss.durchUmweltBeendet() || (kampf && kampf !== szenenkampf))) return;
-    const folge = koerperFolge(leben, kampf ? 'welt' : KAMPFPLATZ ? 'platz' : null);
+    // D780: Der Sturz zieht vom Vorrat ab; `leben` ist bei ihm, was ein voller Körper davon übrig hätte.
+    if (art === 'sturz' && !KAMPFPLATZ) lebensvorrat.current = sturz(lebensvorrat.current, 1 - leben);
+    const rest = art === 'sturz' && !KAMPFPLATZ ? lebensvorrat.current : leben;
+    const folge = koerperFolge(rest, kampf ? 'welt' : KAMPFPLATZ ? 'platz' : null);
     if (folge === 'niederlage' && kampf) kampfVorbei(kampf, { art: 'umwelt' }, `${grund} `);
     else if (folge === 'aufwachen') { if (!wacheAuf(`${grund} `)) setHinweis(grund); }
-    else if (leben <= 0) setHinweis(grund);
-    else if (art === 'sturz') setHinweis(leben < 0.5 ? 'Hart aufgekommen. Das hat geschadet.' : 'Hart aufgekommen.');
+    else if (rest <= 0) setHinweis(grund);
+    else if (art === 'sturz') setHinweis(rest < 0.5 ? 'Hart aufgekommen. Das hat geschadet.' : 'Hart aufgekommen.');
     else setHinweis('Die Kälte zieht in die Glieder. Raus aus dem tiefen Wasser.');
   }, [wacheAuf, kampfVorbei]);
   /** D417: die Marke für den Kampf in der Welt; abgeleitet, nicht gespeichert (`spiel/marke.ts`). */
@@ -1183,7 +1221,7 @@ function App() {
   const standMit = useCallback((alt: Spielstand, aenderung: Partial<Spielstand>, teamJetzt: Kaempfer[]): Spielstand => {
       const p = spielerRef.current?.position;
       const sprung = spielerSprung.current;
-      return {
+      return mitVorrat({
         ...alt,
         ...aenderung,
         position: sprung ? [sprung[0], sprung[1]] : p ? [p.x, p.z] : alt.position,
@@ -1200,7 +1238,7 @@ function App() {
             zustand: k.zustand,
           };
         }),
-      };
+      } satisfies Spielstand, KAMPFPLATZ ? alt.leben : lebensvorrat.current);
   }, []);
   /** Ein Fundstück lesen: einmalig, sofort gespeichert, sichtbar bis zum Wegtippen. */
   const findeFragment = useCallback((id: string) => {
@@ -1257,8 +1295,8 @@ function App() {
     const st = standRef.current;
     if (!st) return;
     const stufen = st.waffenStufen ?? KEINE_STUFEN;
-    const a = angebot(waffe, stufen[waffe]);
-    if (!a || !bezahlbar(a, st.beutel)) return;
+    const a = waehleAngebot(waffe, stufen[waffe] ?? 0, st.beutel);
+    if (!a) return;
     sichere({ beutel: bezahle(a, st.beutel), waffenStufen: { ...stufen, [waffe]: a.stufe } }, teamRef.current);
     setHinweis(`${a.name} — sie trifft jetzt härter.`);
   }, [sichere]);
@@ -1272,7 +1310,7 @@ function App() {
    */
   const oeffneOrt = useCallback((id: string) => {
     const bisher = standRef.current;
-    setErstsatz(bisher && !MESSADRESSE ? lehrankunft(AKTIVE_REGION, id, bisher.orte) : undefined);
+    setErstsatz(bisher && !MESSADRESSE && !STUECK ? lehrankunft(AKTIVE_REGION, id, bisher.orte) : undefined);
     setOrtOffen(id);
     setStand(alt => {
       if (!alt) return alt;
@@ -1306,8 +1344,27 @@ function App() {
   const regionGeheilt = !!stand?.geheilt?.includes(REGENT_ID);
   const gereinigte = useMemo(() => lokaleVorkommenVermerke(stand?.gereinigt ?? [], AKTIVE_REGION), [stand?.gereinigt]);
   const revierstand = stand?.reviere;
+  // D809: Was sich nach der Entscheidung ändert, geschieht außer Sicht.
+  const [muldeWeg, setMuldeWeg] = useState(false);
+  useEffect(() => {
+    if (!STUECK || !welt || !stand || muldeWeg) return;
+    const [mx, mz] = nachMetern(STUECK.wolf.mulde.ort, welt.bbox);
+    const takt = setInterval(() => {
+      const p = spielerRef.current?.position;
+      const s = standRef.current;
+      if (p && s && STUECK && muldeVerlassen(STUECK, s, Math.hypot(p.x - mx, p.z - mz))) setMuldeWeg(true);
+    }, 1000);
+    return () => clearInterval(takt);
+  }, [welt, !stand, muldeWeg]);
+  const einzeltiere = useMemo(() => {
+    if (!STUECK || !welt || !stand || STUECK.region !== AKTIVE_REGION) return undefined;
+    return stuecktiere(STUECK, stand, muldeWeg).map(({ ort, blick, ...tier }) => {
+      const [x, z] = nachMetern(ort, welt.bbox);
+      return { ...tier, x, z, drehung: blick * Math.PI / 180 };
+    });
+  }, [welt, stand?.gereinigt, stand?.besiegt, muldeWeg]);
   const istBefallen = useCallback((id: string) => !gereinigte.has(id) && !regionGeheilt
-    && (istZugvorkommen(id, AKTIVE_REGION, revierstand)
+    && (id === STUECK?.wolf.id || !!STUECK?.nachTod.some(t => t.id === id) || istZugvorkommen(id, AKTIVE_REGION, revierstand)
       || wildZustand(vorkommenSaatId(id), REGENTEN.get(REGENT_ID)?.befall ?? 0, regionGeheilt) === 'befallen'),
     [gereinigte, regionGeheilt, revierstand]);
 
@@ -1320,8 +1377,7 @@ function App() {
     sichere({}, start);
   }, [team, sichere]);
 
-  const auftragstiere = useMemo(() => new Set(HIESIGE_AUFTRAEGE.flatMap(a =>
-    stand?.auftraege[a.id] === 'angenommen' && a.ziel.art === 'besiege' ? [a.ziel.kreatur] : [])), [stand?.auftraege]);
+  const auftragstiere = useMemo(() => auftragstiereAus(HIESIGE_AUFTRAEGE, stand?.auftraege ?? {}, AUFNAHMEBRUECKE), [stand?.auftraege]);
   const kampfWaffenStufen = useMemo(() => WAFFENSTUFE_PROBE ?? (stand?.waffenStufen && {
     ...stand.waffenStufen, funke: undefined,
   }), [stand?.waffenStufen]);
@@ -1335,8 +1391,8 @@ function App() {
         beute: {}, stufe: v.stufe, nacht: false, marionette: true });
     }
     const befallen = istBefallen(v.id);
-    const art = befallen && nordhang?.has(v.id) ? 'myzelmolch'
-      : wildbegegnungsArt(v.kreatur, AKTIVE_REGION, befallen, regentenvorbereitung, auftragstiere.has(v.kreatur));
+    const art = v.id === STUECK?.wolf.id ? STUECK.wolf.gegnerart : befallen && nordhang?.has(v.id) ? 'myzelmolch'
+      : wildbegegnungsArt(v.kreatur, AKTIVE_REGION, befallen, regentenvorbereitung, giltAuftrag(auftragstiere, v.kreatur, befallen));
     if (art === 'runde') {
       regentenTeam();
       setBegegnung({ v, gegner: baueKaempfer(v.kreatur, v.stufe, befallen ? 'befallen' : 'rein') });
@@ -1381,8 +1437,9 @@ function App() {
     }
     // Beute. Der Wurf haengt an der Vorkommens-ID, ist also je Kreatur fest —
     // Neuladen und noch einmal kaempfen bringt nicht denselben Fund zweimal.
-    let saat = vorkommenSaatId(v.id).length * 2654435761;
-    const wurf = () => { saat = (saat * 1103515245 + 12345) & 0x7fffffff; return saat / 0x7fffffff; };
+    // D882: Bis dahin zählte nur die Länge der ID, alle Tiere mit gleich langer ID trugen dasselbe.
+    let zug = 0;
+    const wurf = () => idAnteil(`beute:${vorkommenSaatId(v.id)}:${zug++}`);
     const g = beute([...GEGENSTAENDE.values()], wurf);
     const beutelNeu = { ...stand.beutel };
     if (g) { beutelNeu[g.id] = (beutelNeu[g.id] ?? 0) + 1; meldungen.push(`${g.name} gefunden`); }
@@ -1400,6 +1457,13 @@ function App() {
     const gegner = begegnung?.gegner;
     setBegegnung(null);
     if (!v || !gegner || !stand) return;
+
+    if (ende === 'gefangen' && wirdGereinigt(auftragstiere, v.kreatur, istBefallen(v.id))) {
+      // D881: Der Auftrag will das Tier rein und am Leben, nicht im Team.
+      setHinweis(`${KREATUREN.get(v.kreatur)?.linie ?? v.kreatur} gereinigt.`);
+      sichere({ gereinigt: [...stand.gereinigt, v.id], gesehen: [...new Set([...stand.gesehen, v.kreatur])] }, team);
+      return;
+    }
 
     if (ende === 'gefangen') {
       if (team.length >= TEAM_MAX) {
@@ -1433,7 +1497,7 @@ function App() {
       return;
     }
     sichere({ gesehen: [...new Set([...stand.gesehen, v.kreatur])] }, team);
-  }, [begegnung, stand, team, sichere, belohne]);
+  }, [begegnung, stand, team, sichere, belohne, auftragstiere, istBefallen]);
 
   /**
    * Rasten: Team auf volle KP.
@@ -1458,7 +1522,7 @@ function App() {
     // D417: Die Marke füllt sich an der Zuflucht. Team, Marke und Aufwachort
     // gehen bis zur Bestätigung ausschließlich in die Paar-Schreibung.
     const marke = { ladung: ladungNachRast({ ladung: markenLadung(stand), fassung: markenFassung(stand), zuflucht: true, ruhig: false }, REVIERREGELN) };
-    const erholung = { marke, letzteZuflucht: ort.id, team: standMit(stand, {}, voll).team };
+    const erholung = { marke, letzteZuflucht: ort.id, team: standMit(stand, {}, voll).team, leben: VOLL };
     void speichereStand(vorher, {
       rast: true,
       erholung,
@@ -1475,6 +1539,7 @@ function App() {
           ...(geschrieben.tauchluft ? { tauchluft: tauchluft.current } : {}),
           ...(geschrieben.talwandel === true ? { talwandel: true as const } : {}),
         };
+        lebensvorrat.current = VOLL;
         if (standRef.current) {
           const jetzt = standMit(standRef.current, {}, teamRef.current);
           const erholt = uebernimmRastErholung(jetzt, vorher, geschrieben);
@@ -1484,24 +1549,15 @@ function App() {
           standRef.current = { ...erholt, ...bestaetigt };
         }
         setStand(alt => alt && { ...uebernimmRastErholung(alt, vorher, geschrieben), ...bestaetigt });
+        if (BEWOHNER_AN) setTageszeit(schlafe());
         setRastmeldung({ ort: ort.id, stand: geschrieben });
       },
     }).finally(() => { rastSchreibt.current = false; });
   }, [standMit, ortOffen, schliesseOrtsfenster]);
 
   /** Was der Spieler getan hat — die einzige Quelle für den Auftragsfortschritt. */
-  const taten = useMemo<Taten>(() => fahlmoosAuftragstaten(AKTIVE_REGION, {
-    besiegt: stand?.besiegt ?? [],
-    gefangen: stand?.gefangen ?? [],
-    // D417: echte Reinigungen aus dem Echtzeitkampf. Migration v3 hat die alten `gefangen` übernommen
-    // (bis D417 zählte das Aufnehmen, D375) — neues Aufnehmen im Rundenkampf zählt nicht mehr (A-39).
-    gereinigt: stand?.gereinigt ?? [],
-    fragmente: stand?.fragmente ?? [],
-    regenten: stand?.regenten ?? [],
-    geheilt: stand?.geheilt ?? [],
-  }), [stand]);
-
-  const auftragstaten = useMemo(() => oentalAuftragstaten(AKTIVE_REGION, taten), [taten]);
+  const taten = useMemo(() => tatenAus(AKTIVE_REGION, stand ?? {}), [stand]);
+  const auftragstaten = useMemo(() => auftragstatenAus(AKTIVE_REGION, stand ?? {}, AUFNAHMEBRUECKE), [stand]);
   const bewohnerAbends = tageszeit >= 0.74 || tageszeit < 0.2;
 
   /** Die Karte folgt derselben Auftragslage wie das Ortsfenster. */
@@ -1553,6 +1609,14 @@ function App() {
     setHinweis(null);
     setQuittung({ text: teile.length ? `${a.titel} erledigt · ${teile.join(', ')}` : `${a.titel} erledigt` });
   }, [sichere]);
+
+  /** Bewohner mit Tageslauf und Gespräch (D864, `?bewohner=1`). Alles Weitere in `src/bewohner/`. */
+  const meter = useMemo(() => (welt ? (ll: readonly [number, number]) => nachMetern([ll[0], ll[1]], welt.bbox) : undefined), [welt]);
+  const bewohner = benutzeBewohner({ stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
+    still: menuepause || begegnung !== null || regentKampf !== null || !!weltKampf || KAMPFPLATZ, sichere, nimmAuftrag, holeAuftrag, onEnde: schliesseOrtsfenster });
+  gespraechEnde.current = bewohner.schliesse;
+  const marken = useMemo(() => (bewohner.gaenge.size ? ortsmarken.map(o => ({ ...o, tag: bewohner.gaenge.get(o.id) })) : ortsmarken),
+    [ortsmarken, bewohner.gaenge]);
 
   // Erneute Prüfung beim Auslösen. Ein alter Knopf darf außerhalb der
   // Reichweite weder einen Fund liefern noch Kulturen verbrauchen.
@@ -1814,6 +1878,7 @@ function App() {
         spielerRef={spielerRef}
         kreaturen={HIESIGE_KREATUREN}
         zuwanderer={stand.reviere.zuwanderer}
+        einzeltiere={einzeltiere}
         verbraucht={verbraucht}
         befallen={istBefallen}
         fadenwirt={fadenwirt === 'aktiv' ? MARIONETTE.id : undefined}
@@ -1831,21 +1896,21 @@ function App() {
         fundstellen={fundstellen}
         gelesen={gelesen}
         onFund={findeFragment}
-        orte={ortsmarken}
+        orte={marken}
         onOrtNah={setOrtNah}
         startPosition={ABSETZEN?.ort ?? (stand.region === AKTIVE_REGION ? stand.position
           : ankunft(REGION, stand.region, regionsMasse(welt.bbox).breite, regionsMasse(welt.bbox).tiefe))}
         startBlick={ABSETZEN?.blick ?? lehrblick}
         ausdauer={ausdauer} sprintAktiv={sprintAktiv}
         reittier={reittier}
-        angehalten={imKampf || menuepause}
+        angehalten={imKampf || (menuepause && !bewohner.offen)}
         fernland={fernland}
         meldeRand={meldeRand}
         stoecke={stoecke}
         kampfplatz={KAMPFPLATZ || !!weltKampf}
         kampfAufstellung={weltKampf?.aufstellung ?? KAMPF_AUFSTELLUNG}
         wildtierOrt={weltKampf?.wildtierOrt}
-        kampfStand={kampfStand} weltleben={weltleben}
+        kampfStand={kampfStand} weltleben={weltleben} lebensvorrat={KAMPFPLATZ ? undefined : lebensvorrat}
         kampfAbschluss={weltKampf?.abschluss}
         kampfEnde={weltKampf ? (sieg, bericht) => kampfVorbei(weltKampf, { art: 'regulaer', sieg, bericht }) : undefined}
         kampfRueckzug={weltKampf?.wild && weltKampf.aufstellung.length === 1
@@ -1881,6 +1946,7 @@ function App() {
           <Kampfbildschirm
             team={kampfTeam}
             gegner={regentKampf ?? begegnung!.gegner}
+            reinigt={!regentKampf && wirdGereinigt(auftragstiere, begegnung!.v.kreatur, istBefallen(begegnung!.v.id))}
             fangbar={regentenvorbereitung && !regentKampf && team.length < TEAM_MAX && (KREATUREN.get(begegnung!.v.kreatur)?.fangbar ?? false)}
             bild={bild}
             beutel={stand.beutel}
@@ -2065,6 +2131,7 @@ function App() {
               if (fundtasten.istAktiv() || kampfLaeuftRef.current || !orttasten.beginne()) return;
               ortRueckkehr.current = ortAngebot.id;
               oeffneOrt(ortAngebot.id);
+              bewohner.sprichAn(ortAngebot.id);
             }} className="brach-knopf haupt" style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
@@ -2074,12 +2141,18 @@ function App() {
             </button>
           )}
 
-          {innenOrt?.innen && <Stube ort={innenOrt} tageszeit={tageszeit} spindOffen={spind?.offen} />}
-          {ortOffen && innenOrt && (
+          {bewohner.offen && innenOrt && <Gespraech ref={ortdialog} gespraech={bewohner.offen}
+            onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
+          {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
+          {!bewohner.offen && innenOrt?.innen && <Stube ort={innenOrt} tageszeit={tageszeit} spindOffen={spind?.offen} />}
+          {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
+            reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
+            onSchliessen={schliesseOrtsfenster} />}
+          {ortOffen && innenOrt && innenOrt !== ENDORT && !bewohner.offen && (
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}
-              erstsatz={torfstadelWandel(innenOrt.id, stand, REVIERWELT, REVIERREGELN)?.ortstext
+              erstsatz={(STUECK && stueckstimme(STUECK, stand, innenOrt.id, UHR.stand)) ?? torfstadelWandel(innenOrt.id, stand, REVIERWELT, REVIERREGELN)?.ortstext
                 ?? fahlmoosRueckmeldungAmOrt(innenOrt.id, stand) ?? fahlmoosHeilhinweis(innenOrt.id, stand) ?? erstsatz}
               innen={drinnen}
               auftraege={beiGeber(AUFTRAEGE, ortOffen, stand.auftraege, auftragstaten)}

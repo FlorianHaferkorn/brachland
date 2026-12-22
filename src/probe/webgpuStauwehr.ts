@@ -16,6 +16,8 @@
  * auf der Vergleichskamera. Schalter: `?ssr=0`, `?ssr=alle`, `?ao=0`, `?traa=0`, `?hdri=0`, `?schatten=0`, `?karten=0`,
  * `?halme=0`, `?bauten=0` (Fehlersuche), `?echt=1` (Querbett,
  * grünes Ufer, Laubkarten wie im Spiel).
+ * D726: `?last=1` ergänzt Häuser aus den OSM-Grundrissen (`&radius=` Meter) und Baumstämme (`&staemme=` Anzahl) als
+ * dreieckreiche Last mit einheitlichen Node-Materialien; `?meshlets=1` zeichnet sie über `MeshletDrawingPipeline`.
  */
 import * as THREE from 'three/webgpu';
 import {
@@ -29,12 +31,14 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { entpackeWelt } from '../world/osm.js';
-import { baueHoehenfeld, baueKachelraster } from '../world/lod.js';
+import { aufsatzboden, baueHoehenfeld, baueKachelraster } from '../world/lod.js';
 import { zerlegeBaender, baueWasserKachel } from '../world/baender.js';
 import { BAUWERKE, bauwerkPfad, gesperrt } from '../world/bauwerke.js';
 import { baueLaubkarten, schrumpfeHuelle, kartenArtFuer } from '../world/laubkarten.js';
 import { STIMMUNG } from '../world/stimmung.js';
 import blicke from '../../tools/mess/wasser-blicke.json';
+import { baueGebaeude } from '../world/terrain.js';
+import { indexiereHausGeometrie } from '../world/hausindex.js';
 import { baueUferhalme } from './uferhalme.js';
 
 const suche = new URLSearchParams(location.search);
@@ -46,6 +50,15 @@ if (aus('hud')) hud.hidden = true;
 interface Ufermessung {
   intervalle: number[];
   gpuZeiten: number[];
+  /** Zeit im Bildaufruf auf der CPU. */
+  cpuZeiten: number[];
+  /** Von der GPU ausgewählte Meshlets und Dreiecke; 0 ohne `?meshlets=1`. */
+  meshlets: number;
+  meshletDreiecke: number;
+  /** Nicht über Meshlets gezeichnete Netze der Last. */
+  lastNetze: number;
+  lastDreiecke: number;
+  speicherMb: number;
   dreiecke: number;
   aufrufe: number;
   halme: number;
@@ -57,6 +70,8 @@ declare global {
     __uferblick?: {
       setzePhase(phase: number): void;
       messe(dauerMs: number): Promise<Ufermessung>;
+      /** D726: Stand, nach jedem Bild auf die GPU warten. Absetzen und Gesamtzeit je Bild in ms. */
+      messeStand(bilder: number): Promise<{ absetzen: number[]; gesamt: number[] }>;
     };
   }
 }
@@ -85,6 +100,14 @@ async function main() {
   renderer.shadowMap.enabled = !aus('schatten');
   document.body.appendChild(renderer.domElement);
   await renderer.init();
+  // Nur mit echtem WebGPU: Die Auswahl der Meshlets läuft in Compute-Shadern.
+  let meshletInfo: { clusters: number; triangles: number } | undefined;
+  if (suche.get('meshlets') === '1') {
+    const { MeshletDrawingPipeline } = await import('three/examples/jsm/pipelines/MeshletDrawingPipeline.js');
+    const zeichner = new MeshletDrawingPipeline({ occlusionCulling: !aus('verdeckung'), debug: suche.get('meshlets-farbe') === '1' });
+    renderer.drawingPipeline = zeichner;
+    meshletInfo = zeichner.info;
+  }
 
   if (suche.get('leer') === '1') {
     // Fehlersuche: nur ein Würfel — läuft WebGPU auf diesem Gerät überhaupt?
@@ -228,6 +251,48 @@ async function main() {
     gruppe.add(s);
   }
 
+  // Dreieckreiche Last: ein Netz je Haus, Stämme als Instanzen. Vertexfarbe über `colorNode`, weil die Meshlet-Pipeline
+  // Materialien mit `vertexColors`, beidseitige und flach schattierte Netze ablehnt. In allen Vergleichsfällen gleich.
+  let lastNetze = 0, lastDreiecke = 0;
+  if (suche.get('last') === '1') {
+    hud.textContent = 'Häuser …';
+    const radius = Number(suche.get('radius') ?? 700), hausboden = aufsatzboden(feld);
+    const hausMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
+    hausMat.colorNode = vertexColor().rgb;
+    const merke = (o: THREE.Mesh, anzahl = 1) => {
+      o.castShadow = o.receiveShadow = true;
+      lastNetze++;
+      lastDreiecke += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * anzahl;
+      scene.add(o);
+    };
+    const nah = baueKachelraster(feld).filter(k => Math.hypot(k.mitte[0] - mitte.x, k.mitte[1] - mitte.y) - k.radius < radius);
+    for (const nr of new Set(nah.flatMap(k => satz.gebaeude.get(`${k.ix}:${k.iz}`) ?? []))) {
+      const roh = baueGebaeude(welt, hausboden, [welt.gebaeude[nr]]);
+      if (!roh) continue;
+      const klein = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal', 'color']) klein.setAttribute(name, roh.getAttribute(name));
+      if (roh.index) klein.setIndex(roh.index);
+      merke(new THREE.Mesh(indexiereHausGeometrie(klein), hausMat));
+    }
+    hud.textContent = 'Stämme …';
+    // Die Baumdateien führen Stamm und durchscheinendes Laub in einem Netz; das lehnt die Meshlet-Pipeline ab.
+    const stamm = new THREE.CylinderGeometry(0.14, 0.34, 18, 24, 48, true).translate(0, 8.8, 0);
+    const stammMat = new THREE.MeshStandardNodeMaterial({ color: '#5a4a38', roughness: 0.95, metalness: 0 });
+    const zahl = Number(suche.get('staemme') ?? 1500), staemme = new THREE.InstancedMesh(stamm, stammMat, zahl);
+    let z = 4711;
+    const wuerfel = () => { z = (Math.imul(z, 1664525) + 1013904223) >>> 0; return z / 4294967296; };
+    const ort = new THREE.Matrix4(), dreh = new THREE.Quaternion(), hoch = new THREE.Vector3(0, 1, 0), wo = new THREE.Vector3(), mass = new THREE.Vector3();
+    for (let i = 0; i < zahl; i++) {
+      const r = 25 + (GELAENDE_HALB - 30) * Math.sqrt(wuerfel()), w = wuerfel() * Math.PI * 2;
+      const x = mitte.x + Math.cos(w) * r, y = mitte.y + Math.sin(w) * r;
+      if (feld.wasserTiefe(x, y) > 0.02) { ort.makeScale(0.001, 0.001, 0.001).setPosition(x, -50, y); staemme.setMatrixAt(i, ort); continue; }
+      ort.compose(wo.set(x, feld.hoehe(x, y), y), dreh.setFromAxisAngle(hoch, wuerfel() * Math.PI * 2), mass.setScalar(0.8 + wuerfel() * 0.5));
+      staemme.setMatrixAt(i, ort);
+    }
+    staemme.frustumCulled = false;
+    merke(staemme, zahl);
+  }
+
   // Halmersatz: ein Halm, instanziert, Positionen aus einem Seed. Normale nach oben wie im
   // Spiel (D121), damit die Wiese als Fläche schattiert und nicht als Stoppeln.
   hud.textContent = 'Halme …';
@@ -329,11 +394,28 @@ async function main() {
   let gpuProbe: Promise<void> | undefined;
   if (fahrt) window.__uferblick = {
     setzePhase,
+    async messeStand(anzahl) {
+      renderer.setAnimationLoop(null);
+      const absetzen: number[] = [], gesamt: number[] = [];
+      const seite = renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<undefined> } }; gl?: WebGL2RenderingContext };
+      const fertig = () => seite.device ? seite.device.queue.onSubmittedWorkDone() : Promise.resolve(seite.gl!.finish());
+      for (let i = 0; i < anzahl; i++) {
+        await new Promise(requestAnimationFrame);
+        await fertig();
+        const t0 = performance.now();
+        pipeline.render();
+        const t1 = performance.now();
+        await fertig();
+        absetzen.push(t1 - t0); gesamt.push(performance.now() - t0);
+      }
+      renderer.setAnimationLoop(zeichne);
+      return { absetzen, gesamt };
+    },
     messe(dauer) {
       if (lauf || !Number.isFinite(dauer) || dauer <= 0) throw new Error('Messdauer oder laufende Ufermessung prüfen.');
       return new Promise(einloesen => {
         lauf = { start: 0, dauer, einloesen, ergebnis: {
-          intervalle: [], gpuZeiten: [], dreiecke: 0, aufrufe: 0, halme: gesetzt, backend,
+          intervalle: [], gpuZeiten: [], cpuZeiten: [], meshlets: 0, meshletDreiecke: 0, lastNetze, lastDreiecke, speicherMb: 0, dreiecke: 0, aufrufe: 0, halme: gesetzt, backend,
         } };
       });
     },
@@ -341,7 +423,7 @@ async function main() {
 
   let bilder = 0, letzte = performance.now();
   const zeiten: number[] = [];
-  renderer.setAnimationLoop(() => {
+  const zeichne = () => {
     const t = performance.now();
     const dt = t - letzte;
     zeiten.push(dt); letzte = t;
@@ -353,7 +435,9 @@ async function main() {
       setzePhase((t - messung.start) / messung.dauer);
     }
     if (ufer) ufer.setzeZeit((t - start) / 1000);
+    const vorBild = performance.now();
     if (aus('pipeline')) renderer.render(scene, camera); else pipeline.render();
+    messung?.ergebnis.cpuZeiten.push(performance.now() - vorBild);
     bilder++;
     const info = renderer.info.render;
     if (gpuZeit && !gpuProbe && bilder % 12 === 0) {
@@ -365,6 +449,9 @@ async function main() {
       lauf = undefined;
       messung.ergebnis.dreiecke = info.triangles;
       messung.ergebnis.aufrufe = info.drawCalls;
+      messung.ergebnis.meshlets = meshletInfo?.clusters ?? 0;
+      messung.ergebnis.meshletDreiecke = meshletInfo?.triangles ?? 0;
+      messung.ergebnis.speicherMb = (renderer.info.memory as { total?: number }).total! / 1048576;
       if (gpuProbe) void gpuProbe.then(() => messung.einloesen(messung.ergebnis));
       else messung.einloesen(messung.ergebnis);
     }
@@ -374,7 +461,8 @@ async function main() {
     // „Ladezeit … s" erst nach 40 Bildern: TRAA braucht Verlauf, sonst misst man das erste, rohe Bild.
     hud.textContent = `WebGPU-Probe Stauwehr (${backend})\n${info.triangles.toLocaleString('de-DE')} Dreiecke\n${info.drawCalls} Aufrufe\n${kartenZahl.toLocaleString('de-DE')} Karten, ${gesetzt.toLocaleString('de-DE')} Halme\n${ms.toFixed(1)} ms je Bild`
       + (bilder > BILDER_BIS_FERTIG ? `\nLadezeit ${((t - start) / 1000).toFixed(1)} s` : '');
-  });
+  };
+  renderer.setAnimationLoop(zeichne);
 }
 
 main().catch(e => { hud.textContent = 'Fehler: ' + (e as Error).message; console.error(e); });

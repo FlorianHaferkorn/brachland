@@ -2,59 +2,10 @@
  * Die Halme stehen in Gruppen entlang der Böschung. Die Mitte der Kiesbank
  * bleibt an den stärker ausgespülten Stellen offen. */
 import * as THREE from 'three';
-import { deinterleaveGeometry, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { uferauswahl } from './ufersicht.js';
 import { mulberry } from './props.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import type { Bandsatz } from './baender.js';
-import type { Bauwerk } from './bauwerke.js';
-
-export function setzeUferfarn(o: THREE.Mesh, bau: Bauwerk, feld: HoehenFeld) {
-  const box = new THREE.Box3().setFromObject(o,true), mitte = box.getCenter(new THREE.Vector3());
-  const x = mitte.x + bau.ursprung.x, z = mitte.z + bau.ursprung.z;
-  const ufer = feld.wehrbett?.profil(x,z);
-  if (!ufer || !o.parent) return;
-  const seite = ufer.u < ufer.mitte ? -1 : 1;
-  const neu = z + seite*Math.max(0,.84-ufer.rand);
-  const fuss = hoeheAufFlaeche(feld,x,neu);
-  const delta = new THREE.Vector3(0,fuss-.085-bau.h0-box.min.y,neu-z);
-  const invers = o.parent.matrixWorld.clone().invert();
-  o.position.add(delta.applyMatrix4(invers).sub(new THREE.Vector3().setFromMatrixPosition(invers)));
-  o.updateMatrix();
-}
-
-/** D575. Nur statische Geschwister mit einheitlichem Material. Der GLB
- * speichert die Position pro Pflanze normalisiert, daher vor dem Versatz
- * nach Float32 entpacken. Farben, Himmelslicht und Normalen bleiben gepackt. */
-export function buendeleUferfarne(eltern: THREE.Object3D): THREE.BufferGeometry | undefined {
-  const farne = eltern.children.filter((o): o is THREE.Mesh =>
-    o instanceof THREE.Mesh && /^Farn\d+$/.test(o.name));
-  if (farne.length < 2) return;
-  const basis = farne[0];
-  if (Array.isArray(basis.material) || farne.some(o => o.material !== basis.material ||
-      o instanceof THREE.InstancedMesh || o instanceof THREE.SkinnedMesh || !o.visible || o.children.length ||
-      o.quaternion.w !== 1 || o.scale.x <= 0 || o.scale.y !== o.scale.x || o.scale.z !== o.scale.x ||
-      !o.matrixAutoUpdate || o.layers.mask !== basis.layers.mask || o.renderOrder !== basis.renderOrder ||
-      !o.geometry.index || o.geometry.morphAttributes.position || o.geometry.drawRange.count !== Infinity)) return;
-  const teile = farne.map(o => {
-    o.updateMatrix();
-    const g = o.geometry.clone();
-    const p = g.getAttribute('position');
-    const ort = new THREE.Float32BufferAttribute(new Float32Array(p.count * 3), 3);
-    for (let i=0; i<p.count; i++) ort.setXYZ(i, p.getX(i), p.getY(i), p.getZ(i));
-    g.setAttribute('position', ort.applyMatrix4(o.matrix));
-    deinterleaveGeometry(g);
-    return g;
-  });
-  const gesamt = mergeGeometries(teile, false);
-  if (!gesamt) return;
-  basis.geometry = gesamt;
-  basis.position.setScalar(0);
-  basis.scale.setScalar(1);
-  basis.updateMatrix();
-  eltern.remove(...farne.slice(1));
-  return gesamt;
-}
 
 const SEGGEN_LOD = typeof location === 'undefined' || new URLSearchParams(location.search).get('seggenlod') !== '0';
 

@@ -1,0 +1,2393 @@
+{
+  "id": "magd",
+  "stand": "D864, 22.12.2026. Figur nach BRACHLAND_Bewohner_v1.md (D861), Handlung nach dem Bogen „Der Eimer“ von story. Was sie verschweigt, steht dort und absichtlich nicht hier: Kein Text im Spiel spricht es aus.",
+  "bezuege": {
+    "auftraege": {
+      "mulde": "der-kleine-eimer"
+    },
+    "begegnungen": {
+      "wolf": "k7-wolf:stueck"
+    },
+    "fragmente": {
+      "eimer": "eimer-am-becken"
+    }
+  },
+  "merker": {
+    "mulde-zugesagt": "Der Brachgänger geht zur Mulde hinauf.",
+    "wolf-tot": "Sie weiß, dass der Wolf tot ist.",
+    "wolf-geht": "Sie weiß, dass jemand oben war und der Wolf noch geht.",
+    "wolf-rein": "Sie hat den gereinigten Wolf gesehen.",
+    "eimer-oben": "Gesagt, dass der Eimer oben am Becken stand (Wahrheit).",
+    "eimer-unterwegs": "Gesagt, er habe unterwegs gelegen (Lüge).",
+    "eimer-geschwiegen": "Den Eimer hingestellt und nichts gesagt.",
+    "wasser-weg": "Der Brachgänger hat das Wasser vor ihr ausgeschüttet."
+  },
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "waffe"
+        }
+      ],
+      "knoten": "waffe"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "voll"
+        },
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "getoetet"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-bringen"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "voll"
+        },
+        {
+          "art": "finde",
+          "fragment": "eimer"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "ausgang",
+            "begegnung": "wolf",
+            "was": "gereinigt"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-bringen"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "leer"
+        },
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "getoetet"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-leer"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "leer"
+        },
+        {
+          "art": "finde",
+          "fragment": "eimer"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "ausgang",
+            "begegnung": "wolf",
+            "was": "gereinigt"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-leer"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "voll"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "lage": "abgeholt"
+        }
+      ],
+      "knoten": "wasser-nachgereicht"
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wasser-weg",
+          "vorHeute": true
+        }
+      ],
+      "knoten": "morgen-ohne-wasser",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "getoetet"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        }
+      ],
+      "knoten": "nach-tot"
+    },
+    {
+      "wenn": [
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "getoetet"
+        },
+        {
+          "art": "merker",
+          "merker": "wolf-rein"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        }
+      ],
+      "knoten": "nach-tot-spaeter"
+    },
+    {
+      "wenn": [
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "gereinigt"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        }
+      ],
+      "knoten": "nach-rein"
+    },
+    {
+      "wenn": [
+        {
+          "art": "finde",
+          "fragment": "eimer"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        }
+      ],
+      "knoten": "nach-umgangen"
+    },
+    {
+      "wenn": [
+        {
+          "art": "finde",
+          "fragment": "eimer"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "eimer-oben"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "eimer-unterwegs"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "eimer-geschwiegen"
+          }
+        }
+      ],
+      "knoten": "eimer-nachgereicht"
+    },
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "knoten": "blut"
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-oben",
+          "vorHeute": true
+        }
+      ],
+      "knoten": "morgen-oben",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-unterwegs",
+          "vorHeute": true
+        }
+      ],
+      "knoten": "morgen-unterwegs",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-geschwiegen",
+          "vorHeute": true
+        }
+      ],
+      "knoten": "morgen-geschwiegen",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "taetigkeit",
+          "eine": [
+            "waschen"
+          ]
+        },
+        {
+          "art": "merker",
+          "merker": "wolf-tot",
+          "vorHeute": true
+        }
+      ],
+      "knoten": "haende"
+    },
+    {
+      "wenn": [
+        {
+          "art": "gespraeche",
+          "max": 0
+        }
+      ],
+      "knoten": "ankunft"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "lage": "angenommen"
+        },
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "gesehen"
+        }
+      ],
+      "knoten": "offen-gesehen"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "lage": "angenommen"
+        },
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "keiner"
+        }
+      ],
+      "knoten": "offen-keiner"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "lage": "offen"
+        }
+      ],
+      "knoten": "bitte"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "lage": "offen"
+        }
+      ],
+      "knoten": "bitte-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "nach-vorher-schmecken",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "saat-fertig"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "nach-vorher-schmecken",
+          "lage": "offen"
+        }
+      ],
+      "knoten": "saat"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "nach-vorher-schmecken",
+          "lage": "offen"
+        }
+      ],
+      "knoten": "saat-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "heile",
+          "regent": "flussvater"
+        }
+      ],
+      "knoten": "fluss-rein",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "regent",
+          "regent": "flussvater"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "heile",
+            "regent": "flussvater"
+          }
+        }
+      ],
+      "knoten": "fluss-tot",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-unterwegs",
+          "vorHeute": true
+        }
+      ],
+      "knoten": "ausweichen"
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.74,
+          "bis": 0.2
+        }
+      ],
+      "knoten": "abend"
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.74
+        }
+      ],
+      "knoten": "tag"
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "waffe": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hört auf zu schöpfen."
+            },
+            {
+              "sagt": "Tun Sie das weg, bitte. Ich hab hier das Wasser offen stehen."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Das Ding weg, dann können wir reden."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "He. Weg damit. Die Alte steht gleich da drüben."
+            }
+          ]
+        }
+      ]
+    },
+    "ankunft": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut auf Ihren Arm und dann den Weg hinauf."
+            },
+            {
+              "sagt": "Kommen Sie von da oben? Da ist seit Wochen keiner mehr heruntergekommen."
+            },
+            {
+              "sagt": "Wenn Sie schlafen wollen, drüben im Schuppen liegt Stroh. Das vordere ist meins, nehmen Sie das an der Wand."
+            },
+            {
+              "sagt": "Und ziehen Sie den Ärmel herunter. Die Leute reden sonst."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was tragen Sie da?“",
+          "nach": "ankunft-wasser"
+        },
+        {
+          "text": "„Welche Leute?“",
+          "nach": "ankunft-leute"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "ankunft-wasser": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wasser, für mich und die Alte. Der Wirt kriegt auch zwei Eimer. Unten am Hof nehm ich keins mehr, das schmeckt nach Keller."
+            },
+            {
+              "tut": "Sie hält Ihnen den einen Eimer hin."
+            },
+            {
+              "sagt": "Da, probieren Sie. Das hier geht noch."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Brauchen Sie etwas?“",
+          "wenn": [
+            {
+              "art": "auftrag",
+              "auftrag": "mulde",
+              "lage": "offen"
+            }
+          ],
+          "nach": "bitte"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "ankunft-leute": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Na, die im Dorf. Der Wirt fragt nichts, aber der Schmied will es dann ganz genau wissen."
+            },
+            {
+              "tut": "Sie wringt sich die Schürze aus."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Brauchen Sie etwas?“",
+          "wenn": [
+            {
+              "art": "auftrag",
+              "auftrag": "mulde",
+              "lage": "offen"
+            }
+          ],
+          "nach": "bitte"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "bitte": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich brauch einen Eimer Wasser aus der Mulde oben, das ist besser als das hier."
+            },
+            {
+              "sagt": "Da geht aber ein Wolf herum, immer im Kreis. Machen Sie, dass er aufhört, sonst holt da keiner was."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was tut er?“",
+          "nach": "bitte-was"
+        },
+        {
+          "text": "„Ich gehe hinauf.“",
+          "nach": "zusage"
+        },
+        {
+          "text": "„Heute nicht.“",
+          "nach": "bitte-nein"
+        }
+      ]
+    },
+    "bitte-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Eimer Wasser aus der Mulde wär mir immer noch recht. Falls Sie eh den Weg hinaufgehen."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Haben Sie es sich überlegt mit der Mulde? Der Bach hat jeden Tag weniger, ich bring den Eimer kaum noch ganz hinein."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was tut er?“",
+          "nach": "bitte-was"
+        },
+        {
+          "text": "„Ich gehe hinauf.“",
+          "nach": "zusage"
+        },
+        {
+          "text": "„Heute nicht.“",
+          "nach": "bitte-nein"
+        }
+      ]
+    },
+    "bitte-was": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der schaut einen an und geht weiter, immer dieselbe Runde. Nehmen Sie sich halt was mit, einen Stecken oder so."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich gehe hinauf.“",
+          "nach": "zusage"
+        },
+        {
+          "text": "„Heute nicht.“",
+          "nach": "bitte-nein"
+        }
+      ]
+    },
+    "bitte-nein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist recht. Ich bin eh noch eine Weile hier."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann frag ich den Burschen. Der redet zwar viel, aber hinauf traut er sich auch bloß bis zum Holz."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Gut. Lassen Sie mich dann bitte vorbei, ich muss zum Schuppen."
+            }
+          ]
+        }
+      ]
+    },
+    "zusage": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Den Weg da weiter, bis er aufhört, und dann auf den Fels zu. Das Becken ist gleich unten am Stein."
+            },
+            {
+              "sagt": "Nehmen Sie den kleinen Eimer mit, der große ist mir weggekommen. Und machen Sie ihn nur drei Viertel voll, sonst haben Sie alles in den Schuhen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "mulde-zugesagt"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "tat": "annehmen"
+        }
+      ]
+    },
+    "offen-keiner": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut in den kleinen Eimer."
+            },
+            {
+              "sagt": "Da ist ja nichts drin. Haben Sie es nicht gefunden?"
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Waren Sie schon? Ach so, nein. Der ist ja leer."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Lassen Sie sich Zeit. Für heute hab ich noch vom Bach."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wo ist die Mulde genau?“",
+          "nach": "offen-weg"
+        },
+        {
+          "text": "„Ich war noch nicht oben.“",
+          "nach": "offen-spaeter"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "offen-weg": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Den Weg hier weiter, bis er aufhört. Von da sehen Sie den Fels schon. Das Becken liegt unten dran."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Da ist so eine Kuhle mit Bäumen drum herum. Wenn es unter den Füßen weich wird, sind Sie richtig."
+            }
+          ]
+        }
+      ]
+    },
+    "offen-spaeter": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Macht nichts. Gehen Sie halt, bevor es dunkel wird, der Weg hat Löcher."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann morgen. Aber lassen Sie mir den Eimer nicht irgendwo stehen, ich hab nur noch den und die zwei."
+            }
+          ]
+        }
+      ]
+    },
+    "offen-gesehen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut auf Ihre Hose."
+            },
+            {
+              "sagt": "Waren Sie bei dem Wolf? Sie sind ja ganz dreckig."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Und? Geht er noch herum da oben?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Er ist auf mich losgegangen.“",
+          "nach": "gesehen-wahr"
+        },
+        {
+          "text": "„Er geht noch im Kreis.“",
+          "nach": "gesehen-kreis"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "gesehen-wahr": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Auf Sie? Echt?"
+            },
+            {
+              "tut": "Sie stellt den Eimer ab, schräg auf einen Stein, und er kippt um."
+            },
+            {
+              "sagt": "Mist. Hat er Sie erwischt? Zeigen Sie her, ich hab ein sauberes Tuch."
+            }
+          ]
+        }
+      ]
+    },
+    "gesehen-kreis": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann war der ganze Weg umsonst, das tut mir leid. Versuchen Sie es noch einmal, wenn es Ihnen nichts ausmacht."
+            }
+          ]
+        }
+      ]
+    },
+    "wasser-bringen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie trocknet sich die Hände ab."
+            },
+            {
+              "sagt": "Ist der voll? Zeigen Sie her."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie haben ja wirklich Wasser dabei. Stellen Sie ihn her, der ist doch schwer."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Da sind Sie ja. Obacht, da liegt der Deckel."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Den Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "ausgang",
+              "begegnung": "wolf",
+              "was": "getoetet"
+            }
+          ],
+          "nach": "nach-tot",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            }
+          ]
+        },
+        {
+          "text": "[Den Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "ausgang",
+                "begegnung": "wolf",
+                "was": "getoetet"
+              }
+            }
+          ],
+          "nach": "nach-umgangen",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            }
+          ]
+        },
+        {
+          "text": "[Das Wasser ausschütten.]",
+          "wenn": [
+            {
+              "art": "ausgang",
+              "begegnung": "wolf",
+              "was": "getoetet"
+            }
+          ],
+          "nach": "ausgeschuettet",
+          "folgen": [
+            {
+              "art": "merke",
+              "merker": "wolf-tot"
+            }
+          ]
+        },
+        {
+          "text": "[Das Wasser ausschütten.]",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "ausgang",
+                "begegnung": "wolf",
+                "was": "getoetet"
+              }
+            }
+          ],
+          "nach": "ausgeschuettet",
+          "folgen": [
+            {
+              "art": "merke",
+              "merker": "wolf-geht"
+            }
+          ]
+        }
+      ]
+    },
+    "wasser-leer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da ist ja kaum noch was drin. Sind Sie gerannt?"
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Das reicht nicht einmal für den Tee. Die Hose ist auch ganz nass."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Der war aber einmal voller, oder?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich gehe noch einmal.“",
+          "nach": "leer-nochmal"
+        },
+        {
+          "text": "[Hinstellen, was noch da ist.]",
+          "wenn": [
+            {
+              "art": "ausgang",
+              "begegnung": "wolf",
+              "was": "getoetet"
+            }
+          ],
+          "nach": "rest-tot"
+        },
+        {
+          "text": "[Hinstellen, was noch da ist.]",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "ausgang",
+                "begegnung": "wolf",
+                "was": "getoetet"
+              }
+            }
+          ],
+          "nach": "rest-geht"
+        }
+      ]
+    },
+    "leer-nochmal": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Lassen Sie sich Zeit. Langsam gehen, dann schwappt er nicht."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Heute noch? Mir langt es auch morgen."
+            }
+          ]
+        }
+      ]
+    },
+    "rest-tot": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie trinkt den Rest gleich selber aus."
+            },
+            {
+              "sagt": "Das andere ist halt auf dem Weg geblieben. Ist er … na ja. Haben Sie sich wenigstens nicht wehgetan?"
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "wasser",
+          "tat": "ausschuetten"
+        },
+        {
+          "art": "merke",
+          "merker": "wolf-tot"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der Wolf ist tot.“",
+          "nach": "tot-liegt"
+        },
+        {
+          "text": "„Er wollte mich nicht ans Wasser lassen.“",
+          "nach": "tot-wasser"
+        },
+        {
+          "text": "[Den großen Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "eimer"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-oben"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-unterwegs"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-geschwiegen"
+              }
+            }
+          ],
+          "nach": "eimer"
+        }
+      ]
+    },
+    "rest-geht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie trinkt den Rest gleich selber aus."
+            },
+            {
+              "sagt": "Und der Wolf?"
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "wasser",
+          "tat": "ausschuetten"
+        },
+        {
+          "art": "merke",
+          "merker": "wolf-geht"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der geht noch. Ich bin an ihm vorbei.“",
+          "nach": "geht-vorbei"
+        },
+        {
+          "text": "„Ich gehe da nicht noch einmal hin.“",
+          "nach": "geht-nie"
+        },
+        {
+          "text": "[Den großen Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "eimer"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-oben"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-unterwegs"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-geschwiegen"
+              }
+            }
+          ],
+          "nach": "eimer"
+        }
+      ]
+    },
+    "wasser-nachgereicht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist das noch das Wasser? Dann stellen Sie es bitte in den Schatten."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Eimer steht ja immer noch bei Ihnen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Den Eimer hinstellen.]",
+          "nach": "wasser-danke",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            }
+          ]
+        },
+        {
+          "text": "[Das Wasser ausschütten.]",
+          "nach": "ausgeschuettet"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "wasser-danke": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Danke. Den Eimer brauch ich morgen früh wieder, lassen Sie ihn gleich da."
+            }
+          ]
+        }
+      ]
+    },
+    "ausgeschuettet": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "He! Was machen Sie denn da?"
+            },
+            {
+              "tut": "Sie hält die Hand in das, was noch vom Stein läuft."
+            },
+            {
+              "sagt": "Das ist eine halbe Stunde Weg gewesen. Jetzt gehen Sie bitte, ich muss die Eimer da voll machen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "wasser",
+          "tat": "ausschuetten"
+        },
+        {
+          "art": "merke",
+          "merker": "wasser-weg"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "tat": "beenden"
+        }
+      ]
+    },
+    "morgen-ohne-wasser": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Neben ihr steht ein voller Eimer. Ein Blatt schwimmt darauf, wie sie nur oben an der Mulde liegen."
+            },
+            {
+              "sagt": "Morgen. Passen Sie auf, den nicht umstoßen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Waren Sie oben?“",
+          "nach": "morgen-oben-gewesen"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "morgen-oben-gewesen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Einer muss ja gehen. Haben Sie die Alte gesehen? Die wollte schon um sechs ihren Tee."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-tot": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "mulde-zugesagt"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "wolf-geht"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "tut": "Sie nimmt Ihnen den Eimer ab und trinkt gleich daraus."
+            },
+            {
+              "sagt": "Gut. Das ist gutes Wasser."
+            },
+            {
+              "sagt": "Ist er jetzt … na ja. Ich muss den Wirt fragen, ob er noch Tee hat."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut auf Ihre Hände."
+            },
+            {
+              "sagt": "Sie waren oben an der Mulde, oder? Der Bursche sagt, er hört nichts mehr."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "wolf-tot"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der Wolf ist tot.“",
+          "nach": "tot-liegt"
+        },
+        {
+          "text": "„Er wollte mich nicht ans Wasser lassen.“",
+          "nach": "tot-wasser"
+        },
+        {
+          "text": "[Den großen Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "eimer"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-oben"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-unterwegs"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-geschwiegen"
+              }
+            }
+          ],
+          "nach": "eimer"
+        }
+      ]
+    },
+    "nach-tot-spaeter": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Heute kommen Sie ja ohne ihn. Wo ist er denn?"
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "wolf-tot"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Er ist tot.“",
+          "nach": "tot-liegt"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-umgangen": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "mulde-zugesagt"
+            }
+          ],
+          "zeilen": [
+            {
+              "tut": "Sie schaut in den Eimer."
+            },
+            {
+              "sagt": "Der ist ja voll. Und der Wolf?"
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie waren oben am Becken, oder? Der Bursche hat Sie gehen sehen. Und der Wolf?"
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "wolf-geht"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der geht noch. Ich bin an ihm vorbei.“",
+          "nach": "geht-vorbei"
+        },
+        {
+          "text": "„Ich gehe da nicht noch einmal hin.“",
+          "nach": "geht-nie"
+        },
+        {
+          "text": "[Den großen Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "eimer"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-oben"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-unterwegs"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-geschwiegen"
+              }
+            }
+          ],
+          "nach": "eimer"
+        }
+      ]
+    },
+    "geht-vorbei": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "An Ihnen auch."
+            },
+            {
+              "tut": "Sie nimmt den Eimer."
+            },
+            {
+              "sagt": "Ich mein, da haben Sie Glück gehabt. Ich tu das gleich in die Kanne, bevor was hineinfällt."
+            }
+          ]
+        }
+      ]
+    },
+    "geht-nie": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Müssen Sie nicht, das langt ein paar Tage. Danach geh ich halt selber."
+            },
+            {
+              "tut": "Sie sucht ein Brett zum Zudecken."
+            }
+          ]
+        }
+      ]
+    },
+    "tot-liegt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Gut. Danke. Die Hasen kann man auch nicht mehr essen, oder? Die liegen ja schon länger."
+            },
+            {
+              "tut": "Sie sucht den Deckel, der vor ihr liegt."
+            },
+            {
+              "sagt": "Zwei Eimer für den Wirt und einen für die Alte. Der Schmied kann sich seinen selber holen, der hat Arme genug."
+            }
+          ]
+        }
+      ]
+    },
+    "tot-wasser": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wieso, der lässt doch …"
+            },
+            {
+              "tut": "Sie bückt sich nach dem Deckel."
+            },
+            {
+              "sagt": "Ach, was weiß ich. Haben Sie Hunger? Ich hätt Kartoffeln, die sind von gestern."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-rein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut an Ihnen vorbei zum Wolf."
+            },
+            {
+              "sagt": "Stellen Sie den Eimer hin. Nicht näher."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "wolf-rein"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Meinen Sie mich?“",
+          "nach": "rein-wen"
+        },
+        {
+          "text": "„Er tut keinem mehr etwas.“",
+          "nach": "rein-harmlos"
+        },
+        {
+          "text": "[Den großen Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "eimer"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-oben"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-unterwegs"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-geschwiegen"
+              }
+            }
+          ],
+          "nach": "eimer"
+        },
+        {
+          "text": "[Das Wasser ausschütten.]",
+          "wenn": [
+            {
+              "art": "wasser",
+              "lage": "voll"
+            }
+          ],
+          "nach": "ausgeschuettet"
+        }
+      ]
+    },
+    "rein-wen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Den Eimer, ja. Da auf den Stein, ich hol ihn mir dann."
+            },
+            {
+              "tut": "Sie wickelt sich die Hände in die Schürze."
+            },
+            {
+              "sagt": "Der Alten trag ich ihren noch hin. Die anderen sollen ihr Wasser selber holen, ich hab genug zu tun."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "wasser",
+          "tat": "abgeben"
+        }
+      ]
+    },
+    "rein-harmlos": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das glaub ich schon. Bei der Alten sitzt er ja auch bloß da."
+            },
+            {
+              "tut": "Sie geht außen herum, auf der Seite, wo der Wolf nicht ist."
+            },
+            {
+              "sagt": "Ich hab Hunde nie mögen. Stellen Sie ihn einfach hin."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "wasser",
+          "tat": "abgeben"
+        }
+      ]
+    },
+    "eimer-nachgereicht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist das meiner, was Sie da haben?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Den großen Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "eimer"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-oben"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-unterwegs"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-geschwiegen"
+              }
+            }
+          ],
+          "nach": "eimer"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "eimer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Um den Henkel ist blaues Garn gewickelt, wie bei den zwei anderen."
+            },
+            {
+              "sagt": "Das ist der große. Wo haben Sie den her?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der stand oben.“",
+          "nach": "eimer-oben"
+        },
+        {
+          "text": "„Den hab ich unterwegs gefunden.“",
+          "nach": "eimer-unterwegs"
+        },
+        {
+          "text": "[Nichts sagen.]",
+          "nach": "eimer-geschwiegen"
+        }
+      ]
+    },
+    "eimer-oben": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Oben? Da muss ich ihn …"
+            },
+            {
+              "tut": "Sie schaut, wo die anderen sind. Dann zeigt sie Ihnen kurz ihre Hände."
+            },
+            {
+              "sagt": "Das kommt vom Henkel. Das wird schon wieder."
+            },
+            {
+              "sagt": "Sagen Sie es der Alten nicht, die zählt sonst nach."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "eimer-oben"
+        }
+      ]
+    },
+    "eimer-unterwegs": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Unterwegs, so. Dann hat ihn wohl einer mitgenommen und stehen lassen. Dank Ihnen schön."
+            },
+            {
+              "tut": "Sie trägt ihn gleich zum Schuppen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "eimer-unterwegs"
+        }
+      ]
+    },
+    "eimer-geschwiegen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist ja egal. Hauptsache, er ist wieder da."
+            },
+            {
+              "sagt": "Ich häng ihn drüben an den Schuppen, der tropft noch."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "eimer-geschwiegen"
+        }
+      ]
+    },
+    "morgen-oben": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Haben Sie kurz Zeit? Der große muss zum Schuppen, und mir tut das Kreuz weh."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Tragen.]",
+          "nach": "morgen-tragen"
+        },
+        {
+          "text": "„Ich habe keine Zeit.“",
+          "nach": "morgen-stehen"
+        }
+      ]
+    },
+    "morgen-tragen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie gehen ein Stück nebeneinander. Als der Bursche herschaut, wechselt sie auf Ihre andere Seite."
+            },
+            {
+              "sagt": "Die Alte hat heut früh schon gefragt, warum ich so lang brauch. Ich hab gesagt, weil der Bach so wenig hat."
+            },
+            {
+              "sagt": "Da vorn können Sie ihn abstellen. Danke."
+            }
+          ]
+        }
+      ]
+    },
+    "morgen-stehen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist recht, dann lass ich ihn da stehen. Der Bursche kommt eh noch vorbei."
+            }
+          ]
+        }
+      ]
+    },
+    "morgen-unterwegs": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie räumt die Eimer zusammen, als sie Sie sieht."
+            },
+            {
+              "sagt": "Ich muss los, der Wirt wartet auf sein Wasser."
+            }
+          ]
+        }
+      ]
+    },
+    "ausweichen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Heut passt es schlecht. Fragen Sie den Burschen, wenn Sie was brauchen."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Tut mir leid, ich hab die Eimer voll."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schöpft weiter und schaut nicht her."
+            }
+          ]
+        }
+      ]
+    },
+    "morgen-geschwiegen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der große hängt jetzt drüben am Schuppen, falls Sie einen brauchen."
+            },
+            {
+              "sagt": "Könnten Sie die zwei da in den Schatten stellen? Das wird sonst warm, und dann schimpft der Wirt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Da ist kein Garn mehr dran.“",
+          "nach": "morgen-garn"
+        },
+        {
+          "text": "[Die Eimer in den Schatten stellen.]",
+          "nach": "morgen-schatten"
+        }
+      ]
+    },
+    "morgen-garn": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, das war durchgescheuert. Ich muss den Schmied fragen, ob er mir was anderes drummacht, Leder oder so."
+            }
+          ]
+        }
+      ]
+    },
+    "morgen-schatten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ein Stück weiter, da kommt mittags die Sonne hin. Ja, so. Danke."
+            }
+          ]
+        }
+      ]
+    },
+    "haende": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie wäscht sich die Hände im Bach. Die Ärmel sind nass bis zum Ellbogen."
+            },
+            {
+              "sagt": "Ich bin gleich fertig. Haben Sie die Alte heut schon gesehen?"
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Die Eimer sind noch leer, ich weiß. Ich mach das gleich."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Warten.]",
+          "nach": "haende-warten"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "haende-warten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das ist vom Garten, ich hab gestern Rüben heraus. Die Erde hier klebt wie Pech."
+            },
+            {
+              "tut": "Sie nimmt noch einmal Sand."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Gehen Sie ruhig vor. Der Wirt soll schon einmal Wasser aufsetzen, sagen Sie ihm das."
+            }
+          ]
+        }
+      ]
+    },
+    "blut": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie sind ja voller Blut. Waschen Sie sich bitte weiter unten, hier hol ich das Trinkwasser."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Kalt waschen, sonst geht es aus dem Stoff nicht heraus."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Haben Sie sich wehgetan? Der Wirt hat Verbandszeug, wenn Sie was brauchen."
+            }
+          ]
+        }
+      ]
+    },
+    "saat": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Hinter dem Wehr, den Hang hinauf, steht ein Hof. Da gibt es eine Kammer, die hat seit damals keiner aufgemacht."
+            },
+            {
+              "sagt": "Mein Großvater hat sein Saatgut von dort gehabt. Können Sie nachschauen, was noch in den Säcken ist? Und welches Jahr draufsteht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich sehe nach.“",
+          "nach": "saat-ja"
+        },
+        {
+          "text": "„Warum gehen Sie nicht?“",
+          "nach": "saat-warum"
+        },
+        {
+          "text": "„Heute nicht.“",
+          "nach": "saat-nein"
+        }
+      ]
+    },
+    "saat-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wegen der Kammer, falls Sie einmal hinter dem Wehr sind. Ich muss im Frühjahr was zum Stecken haben. Bohnen wären mir am liebsten, aber ich nehm alles."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Die Rüben sind heraus, und jetzt ist das Beet leer. Wenn in der Kammer noch was liegt, könnt ich es brauchen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich sehe nach.“",
+          "nach": "saat-ja"
+        },
+        {
+          "text": "„Heute nicht.“",
+          "nach": "saat-nein"
+        }
+      ]
+    },
+    "saat-warum": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Uferweg ist mir zu rutschig mit den Eimern. Und da unten am Stau riecht es, da wird mir schlecht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich sehe nach.“",
+          "nach": "saat-ja"
+        },
+        {
+          "text": "„Heute nicht.“",
+          "nach": "saat-nein"
+        }
+      ]
+    },
+    "saat-nein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Eilt nicht. Vor dem Frühjahr kann ich eh nichts stecken."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann ein andermal. Geben Sie mir gerade den Deckel her?"
+            }
+          ]
+        }
+      ]
+    },
+    "saat-ja": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wischen Sie sich vorher die Hände ab, nasses Korn schimmelt gleich."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "nach-vorher-schmecken",
+          "tat": "annehmen"
+        }
+      ]
+    },
+    "saat-fertig": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Waren Sie in der Kammer? Und, welches Jahr steht drauf?"
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "nach-vorher-schmecken",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das jüngste steht auf keinem Kalender mehr.“",
+          "nach": "saat-jahr"
+        },
+        {
+          "text": "„Obenauf lag eine Schaufel.“",
+          "nach": "saat-schaufel"
+        }
+      ]
+    },
+    "saat-jahr": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann könnt das noch von ihm sein. Ich steck erst einmal eine Handvoll, gleich neben dem Zaun. Wenn die kommen, den Rest."
+            }
+          ]
+        }
+      ]
+    },
+    "saat-schaufel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Mit dem Stiel nach links? Dann war das seine. In der Schule haben sie ihn immer auf die Finger gehauen deswegen."
+            },
+            {
+              "sagt": "Haben Sie sie mitgenommen? Ach, macht nichts."
+            }
+          ]
+        }
+      ]
+    },
+    "fluss-rein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Wirt sagt, unten am Fluss ist gestern ein Fisch gesprungen. Der Wirt sagt aber viel. Haben Sie einen gesehen?"
+            }
+          ]
+        }
+      ]
+    },
+    "fluss-tot": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Unten kommt jetzt lauter schwarzer Boden heraus, wo der Stau war. Zum Umgraben wär der gut. Es will bloß keiner als Erster hin."
+            }
+          ]
+        }
+      ]
+    },
+    "abend": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Setzen Sie sich her, der umgedrehte Eimer hält schon. Beim Wirt drunten ist es wärmer, aber da redet der Schmied den ganzen Abend von Schrauben."
+            },
+            {
+              "sagt": "Haben Sie schon was gegessen?"
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Die Alte behauptet, ich hätt heut vierzehn Mal geschöpft. Es waren zwölf, höchstens. Aber streiten Sie mal mit der."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Bursche hat mir gestern eine halbe Stunde lang einen Vogel nachgemacht. Ich hab Kartoffeln geschält und ja gesagt."
+            },
+            {
+              "sagt": "Können Sie Vögel? Er sucht einen, der sich auskennt."
+            }
+          ]
+        }
+      ]
+    },
+    "tag": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Vorsicht, da ist es rutschig. Gestern bin ich da gelegen, mitsamt dem Eimer."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Wenn Sie eh nichts zu tun haben, da steht noch einer. Der muss unters Dach."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Trinken können Sie da schon, bloß ein Stück weiter oben, da steig ich nicht hinein."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich brauch ein neues Band für die Schürze. Falls Sie irgendwo eins liegen sehen."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "sagt": "Zwölf Eimer am Tag, und die Hälfte braucht der Wirt zum Spülen. Ich hab ihm schon gesagt, er soll das Wasser zweimal nehmen."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie nickt und schöpft weiter."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "tut": "Sie nickt Ihnen zu."
+            }
+          ]
+        }
+      ],
+      "still": true
+    }
+  }
+}
