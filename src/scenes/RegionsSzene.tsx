@@ -68,6 +68,8 @@ import { haengeMipVersatzEin } from '../world/hochskalierung.js';
 import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
+import { Hofkraut } from './Hofkraut.js';
+import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
 import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte } from '../world/efeukarten.js';
 import { baueWindMaterial, rindenLadekarten, windAusHoehe, setzeHimmelStaerke, type RollenSlot, type RindenArt } from '../world/windmaterial.js';
@@ -81,7 +83,7 @@ import { haengeAgxLookEin } from './tonwert.js';
 import { begrenzeSonnenwerfer, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
 import { haengeNebelEin } from './nebel.js';
 import { baueRoehricht } from '../world/roehricht.js';
-import { baueWehrsaum, buendeleUferfarne, setzeUferfarn } from '../world/wehrsaum.js';
+import { baueWehrsaum } from '../world/wehrsaum.js';
 import { baueSteinsaum } from '../world/lesesteine.js';
 import { baueUferholz } from '../world/uferholz.js';
 import { baueMoorgrabensaum } from '../world/moorgraben.js';
@@ -122,8 +124,8 @@ import { bestimmeHofhaeuser } from '../world/hofhaeuser.js';
 import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofgruenwahl.js';
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
-import { HANGWIESE_AN, KRONENLICHT_AN, WEHRBAEUME_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
-import { HOF_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
+import { HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { setzeStammfuss } from '../world/stammfuss.js';
@@ -954,6 +956,12 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
     baumWindNadel.setzeZeit(uhr.current);
     baumWindTanne.setzeZeit(uhr.current);
   });
+  /** D747: Kraut nur dort, wo der Grasteppich die Hofbrache kennt. */
+  const krautort = useMemo(() => HOFKRAUT_AN && grasfeld && dichte > 0 && !istAus('gras') ? {
+    hoehe: aufBoden.hoeheAn, biom: feld.biom, aufgabe: (x: number, z: number) => grasfeld.aufgabeFuer(undefined, x, z),
+    wandabstand: (x: number, z: number) => feld.hausplanum?.wandabstand(x, z) ?? Infinity,
+    belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02 || bauplatzGesperrt(x, z, 'streu'),
+  } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
   /**
    * Bänder einmal zerlegen, dann je Kachel bauen.
    *
@@ -996,6 +1004,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
       {STREU_AN && kronen && <StreuSchicht hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} standort={streuStandort} />}
       {BODEN_AN && kronen && <BodenSchicht trittweg={feld.trittweg} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
 
+      {krautort && <Suspense fallback={null}><Hofkraut ort={krautort} ziel={ziel} /></Suspense>}
       <LodBaender welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}
@@ -3533,7 +3542,7 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
   const hauptkamera = useThree(zustand => zustand.camera);
   const spielszene = useThree(zustand => zustand.scene);
   const ortlicht = useOrtlicht(bauwerk, bauwerkHoehe(bauwerk, hoeheAn));
-  const { objekt, materialien, karten, kerne, rohr, farne } = useMemo(() => {
+  const { objekt, materialien, karten, kerne, rohr } = useMemo(() => {
     // Randlicht initialisiert die Materialien nur. Spätere Änderungen gehen
     // über setzeRand an die Uniforms, damit Klon und Netzaufteilung bleiben.
     const klon = scene.clone(true);
@@ -3556,14 +3565,6 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
       && ORTSPARAMETER.get('roehricht')!=='0' ? klon.getObjectByName('Schilf') : undefined;
     const rohr = alt instanceof THREE.Mesh ? baueRoehricht(alt,bauwerk,feld) : undefined;
     if (rohr) alt?.removeFromParent();
-    // D745: Der verschmolzene Blender-Wald (645.000 Dreiecke) weicht Weltbäumen an denselben Füßen, die Farne den Scans (`wehrBaeume`, `wehrFarne`).
-    if (WEHRBAEUME_AN && bauwerk.name === 'stauwehr' && teil === 'gruen')
-      for (const o of [...klon.children]) if (/^(WaldHolz|WaldLaub|WaldNadeln|Farn\d+)$/.test(o.name)) o.removeFromParent();
-    if (feld.wehrbett && bauwerk.name==='stauwehr') klon.traverse(o => {
-      if (o instanceof THREE.Mesh && /^Farn/.test(o.name)) setzeUferfarn(o,bauwerk,feld);
-    });
-    const farne = WEHRUFER_AN && bauwerk.name==='stauwehr' && teil==='gruen'
-      && ORTSPARAMETER.get('farnfeld') !== '0' ? buendeleUferfarne(klon) : undefined;
     let fussEcken = 0;
     klon.traverse(o => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -3680,11 +3681,11 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
     });
     if (karten.length) console.info(`[laubkarten] ${bauwerk.name}: ${karten.length} Hüllen, ${karten.reduce((s, k) => s + k.anzahl, 0)} Karten auf ${Math.round(karten.reduce((s, k) => s + k.flaeche, 0))} m² (${karten.map(k => `${k.mesh.name.split(':')[1]} ${k.anzahl}/${Math.round(k.flaeche)}`).join(', ')})`);
     if (teil === 'gruen' && bauwerk.name === 'stauwehr') klon.traverse(o => {
-      if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && /^(WaldHolz|WaldLaub|WaldNadeln|Schilf)$/.test(o.name)) {
+      if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o.name === 'Schilf') {
         begrenzeStarresNetz(o);
       }
     });
-    return { objekt: klon, materialien, karten, kerne, rohr, farne };
+    return { objekt: klon, materialien, karten, kerne, rohr };
   }, [scene, bauwerk, teil, ortlicht, feld, hauptkamera, ziel]);
   useEffect(() => {
     if (teil !== 'gruen' || bauwerk.name !== 'stauwehr') return;
@@ -3693,18 +3694,9 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
     void passendeStauwehrfelder(parser).then(passend => {
       if (!aktiv || !passend) return;
       const buendeln = WEHRUFER_AN && ORTSPARAMETER.get('waldbloecke') !== '0';
-      // Die gespeicherten Boxen gehören zur GLB. Der verschobene Laubkern kann bis zu 40 cm
-      // je Achse plus Rundung seiner normalisierten Int16-Position über die alte Grenze reichen.
-      const skala = new THREE.Vector3();
-      for (const name of ['WaldHolz', 'WaldLaub', 'WaldNadeln', 'Schilf']) {
-        const netz = objekt.getObjectByName(name);
-        if (!(netz instanceof THREE.Mesh)) continue;
-        const kern = LAUBKARTEN_AN && (name === 'WaldLaub' || name === 'WaldNadeln');
-        netz.getWorldScale(skala);
-        const rand = kern ? 0.4 / Math.cbrt(Math.abs(skala.x * skala.y * skala.z)) + 1 / 32767 : 0;
-        const loese = teileStauwehrnetz(netz, rand, buendeln);
-        if (loese) abbauen.push(loese);
-      }
+      const schilf = objekt.getObjectByName('Schilf');
+      const loeseSchilf = schilf instanceof THREE.Mesh ? teileStauwehrnetz(schilf, 0, buendeln) : undefined;
+      if (loeseSchilf) abbauen.push(loeseSchilf);
       if (PCF_SPAR_AN && SCHATTENART === 'percentage') void ladeStauwehrSchatten().then(indizes => {
         if (!aktiv || !indizes) return;
         for (const [name, index] of indizes) {
@@ -3731,7 +3723,6 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
   }, [materialien, karten, kerne]);
   useFrame(({clock})=>{ if (rohr) rohr.zeit.value = clock.elapsedTime; });
   useEffect(()=>()=>rohr?.entsorge(),[rohr]);
-  useEffect(()=>()=>farne?.dispose(),[farne]);
   return <><primitive object={objekt} />{rohr && <primitive object={rohr.gruppe} />}</>;
 }
 

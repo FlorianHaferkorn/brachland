@@ -1,4 +1,4 @@
-/** D568. Die Fußringe im gepackten GLB prüfen, unabhängig vom
+/** D568. Die Standorte der Bäume und die Fußringe der Weiden prüfen, unabhängig vom
  * Kollisionsregister. Dieses enthält auch überhängende Weidenäste. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -36,6 +36,7 @@ for (const a of alt) {
   assert(!staemmeVon('stauwehr').some(([x, z]) => Math.hypot(x - a.x, z - a.z) < 1.1));
   if (!nah.length) { assert(neu.some(p => Math.hypot(p.position[0] - a.x, p.position[2] - a.z) < 9.52)); continue; }
   assert.equal(nah.length, 1, `Standort ${a.x.toFixed(1)}/${a.z.toFixed(1)}`);
+  assert(a.nadel !== undefined, 'Auf einem gelichteten Standort steht kein Baum.');
   assert.equal(nah[0].art, a.nadel ? 'nadelbaum' : 'laubbaum');
   assert(nah[0].skalierung > .72 && nah[0].skalierung < 1.32);
 }

@@ -36,33 +36,3 @@ for (const netz of rohr.gruppe.children) {
 assert(amBach>40 && halme>500);
 console.log({halme,amBach});
 rohr.entsorge();
-
-// D575. Gepackte Farnnetze erst nach dem Versetzen ans Ufer vereinen.
-const { setzeUferfarn, buendeleUferfarne } = await import('../src/world/wehrsaum.js');
-const farne = scene.children.filter((o): o is Mesh => o instanceof Mesh && /^Farn\d+$/.test(o.name));
-assert.equal(farne.length,39);
-for (const f of farne) setzeUferfarn(f,bau,feld);
-const quellen = farne.map(f => ({ g:f.geometry, matrix:f.matrix.clone() }));
-const gemeinsam = buendeleUferfarne(scene);
-assert(gemeinsam);
-assert.equal(scene.children.filter(o => /^Farn\d+$/.test(o.name)).length,1);
-let ecke = 0, index = 0;
-const probe = new Vector3(), ziel = new Vector3();
-for (const {g,matrix} of quellen) {
-  const pos = g.getAttribute('position');
-  for (let i=0;i<pos.count;i++) {
-    probe.fromBufferAttribute(pos,i).applyMatrix4(matrix);
-    ziel.fromBufferAttribute(gemeinsam.getAttribute('position'),ecke+i);
-    assert(probe.distanceTo(ziel) < .00001);
-    for (const name of ['normal','color','_himmel']) {
-      const a = g.getAttribute(name);
-      const b: ReturnType<typeof gemeinsam.getAttribute> = gemeinsam.getAttribute(name);
-      for (let k=0;k<a.itemSize;k++) assert.equal(b.getComponent(ecke+i,k),a.getComponent(i,k));
-    }
-  }
-  for (let i=0;i<g.index!.count;i++) assert.equal(gemeinsam.index!.getX(index++),ecke+g.index!.getX(i));
-  ecke += pos.count;
-}
-assert.equal(gemeinsam.index!.count,index);
-assert.equal(gemeinsam.getAttribute('position').count,ecke);
-console.log('Farnfeld am Wehr',farne.length,ecke,index/3);

@@ -18,7 +18,7 @@ const register = {
   netze: {},
 };
 scene.traverse(o => {
-  if (!/^(WaldHolz|WaldLaub|WaldNadeln|Schilf)$/.test(o.name)) return;
+  if (o.name !== 'Schilf') return;
   const g = o.geometry, pos = g.getAttribute('position'), index = g.getIndex();
   g.computeBoundingBox();
   const min = g.boundingBox.min, groesse = g.boundingBox.getSize(new Vector3());
@@ -37,7 +37,7 @@ scene.traverse(o => {
     else laeufe.push(raster + feld);
   }
   register.netze[o.name] = { raster, laeufe, boxen: boxen.map(b => b.isEmpty() ? [] : [...b.min.toArray(), ...b.max.toArray()]) };
-  if (o.name === 'WaldHolz' || o.name === 'Schilf') {
+  {
     // Dieselben GLB-Positionen dienen auch als Schattenattribute. Nur deren
     // Indizes vereinigen sich über Nähte in Farbe, Normalen oder UV hinweg.
     const nummer = new Map(), vertreter = new Uint32Array(pos.count);
