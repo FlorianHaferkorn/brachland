@@ -63,7 +63,7 @@ Auftrag nicht fertig wird.
 | `das-kesselbuch.json` | gleis-heizer | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `finde` `kesselbuch` |
 | `wo-der-dachs-war.json` | gleis-heizer | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `finde` `dachsbau`, nach `das-kesselbuch` |
 | `feuer-aus.json` | gleis-heizer | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `regent` `werksleib`, nach `wo-der-dachs-war` |
-| `kalter-ofen.json` | gleis-heizer | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `heile` `werksleib` |
+| `kalter-ofen.json` | gleis-heizer | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `heile` `werksleib`, nach `wo-der-dachs-war` |
 | `ohne-abmeldung.json` | werkstor-pfoertnerin | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `finde` `stechuhr` |
 | `fassung-null.json` | werkstor-pfoertnerin | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `finde` `stammkarte`, nach `ohne-abmeldung` |
 | `jemand-muss-unterschreiben.json` | werkstor-pfoertnerin | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `regent` `werksleib`, nach `fassung-null` |

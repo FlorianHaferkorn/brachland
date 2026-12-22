@@ -258,7 +258,7 @@
       ],
       "blick": 30,
       "still": "An der Wand des Kesselhauses hängt ein Kasten mit einem Schlitz, so breit wie eine Karte. Darüber leuchtet: ANWESEND 1. Dahinter wird gezählt, man hört es durch das Blech. Solange hier, im Moor und im Tal noch jemand antwortet, bleibt der Schlitz zu.",
-      "offen": "Das Zählen hat aufgehört. Der Schlitz ist offen, und auf der Anzeige steht: VERLÄNGERUNG? Eine Tastatur gibt es nicht. Ihr Arm passt in die Öffnung, elf Millimeter Spiel auf jeder Seite."
+      "offen": "Das Zählen hat aufgehört. Die Blende um den Schlitz ist hochgeklappt, dahinter ist eine runde Öffnung. Auf der Anzeige steht: VERLÄNGERUNG? Eine Tastatur gibt es nicht. Ihr Arm passt hinein, elf Millimeter Spiel auf jeder Seite."
     },
     "voraussetzung": [
       {

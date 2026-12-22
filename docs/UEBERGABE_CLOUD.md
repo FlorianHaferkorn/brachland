@@ -8,6 +8,22 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 7 — Aufträge zahlen einmal aus, Aschefeld-Texte berichtigt (D887), 22.12.2026
+
+**Commit:** Betreff „D887: Aufträge zahlen nur einmal aus“.
+
+**Was sich ändert:** Ein Klick auf einen veralteten Knopf im Ortsfenster zahlt die Belohnung nicht noch einmal aus und setzt
+einen erledigten Auftrag nicht zurück. Im Aschefeld stimmen Wege, Mengen und Reihenfolge der Texte jetzt überein.
+
+**Geprüft:** neuer Fall in `tests/talwandel-reise-einbau.test.ts`, ohne die Behebung rot. `make check` grün.
+**Nicht geprüft:** im Spiel mit Maus oder Pad.
+
+**Berührte gemeinsame Datei:** `src/main.tsx`, zwei Zeilen in `nimmAuftrag` und `holeAuftrag`.
+
+**Am M1 zu prüfen:** Einen Auftrag annehmen, erfüllen und beim Abholen schnell doppelt klicken. Der Beutel wächst einmal.
+
+**Bewusst nicht gemacht:** nichts bewusst ausgelassen.
+
 ## Paket 6 — Aschefeld hinter dem Schalter (D885, D886), 22.12.2026
 
 **Commit:** Betreff „D885, D886: Aschefeld als dritte Region hinter ?aschefeld=1“.

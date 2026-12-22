@@ -533,8 +533,16 @@ for (const wehrwahl of ['unentschieden', 'sieg', 'reinigen'] as const) {
     await act(() => p.sicht().findeFragment(kartenfund.id));
     await act(async () => { await p.sicht().schreibende(); });
     strictEqual((await angebot())[0].lage, 'erfuellt');
-    await act(() => p.sicht().holeAuftrag(kartenauftrag.id));
+    // D887: Zwei Klicks vor dem Neuzeichnen zahlen einmal aus, und ein alter Knopf nimmt nichts erneut an.
+    const beutelVorher = (await p.laden()).beutel;
+    const alt = p.sicht();
+    await act(() => { alt.holeAuftrag(kartenauftrag.id); alt.holeAuftrag(kartenauftrag.id); });
+    await act(() => { alt.holeAuftrag(kartenauftrag.id); alt.nimmAuftrag(kartenauftrag.id); });
     await act(async () => { await p.sicht().schreibende(); });
+    const nachher = await p.laden();
+    strictEqual(nachher.auftraege[kartenauftrag.id], 'abgeholt');
+    for (const [id, n] of Object.entries(kartenauftrag.belohnung))
+      strictEqual((nachher.beutel[id] ?? 0) - (beutelVorher[id] ?? 0), n, id);
     strictEqual((await angebot())[0].auftrag.id, eiauftrag.id);
     strictEqual((await p.laden()).auftraege[eiauftrag.id], undefined);
     await act(() => p.sicht().nimmAuftrag(eiauftrag.id));
