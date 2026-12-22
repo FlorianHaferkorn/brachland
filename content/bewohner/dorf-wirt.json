@@ -6,6 +6,19 @@
     {
       "wenn": [
         {
+          "art": "getrunken",
+          "wer": "dorf-wirt"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Zum Spülen nehm ich das nicht her, das Wasser ist mir zu schade. Nein, Sie kriegen keins, das ist meins."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
           "art": "merker",
           "merker": "wolf-tot",
           "bei": "dorf-magd",

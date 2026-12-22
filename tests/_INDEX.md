@@ -252,6 +252,7 @@ owns: *.test.ts
 | `wasserhimmel.test.ts` | D643 · Alle sechs Ansichten und alle Filterstufen mit aktuellem Licht, stabilen Ressourcen und Aufräumen. |
 | `wasserlot.test.ts` | D606 · Uferlinie, Sohlen- und Wattiefe in zwei Armen des Wehrbachs aus der Referenzgeometrie prüfen. |
 | `strecken.test.ts` | 26 Prüfungen (D390). Schema `Strecke`: fünf bis acht Stationen, erste kampffrei, Bild oder Fundstück je Station, Werkzeugweg nennt sein Werkzeug, unbekannte Lektion/Feld abgelehnt; über die echten Dateien: jede Lektion kommt vor, Reihenfolge aus D381 (erster Kampf → Reinigen → Rast → Kampf am Tor), jeder Gegner hat eine Datei in `content/gegner` |
+| `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |
 | `bewohner.test.ts` | D862, D863 · Gespräch, Gedächtnis, Tageslauf, Uhr, Spielstand; Rückkehr in vier Ausgängen, 60 Zufallsläufe ohne wörtliche Wiederholung. |
 | `vorlagen/bewohner-eimer.json` | D862 · Platzhalter-IDs für das Stück „Der Eimer“. |
 | `wanderfiguren.test.ts` | 24 Tests (D375, D392: Zähler der Mönche `eingriffe` — Töten und Reinigen zählen gleich, Regent nicht, Schwelle). Station einer Fraktionsfigur aus dem Weltstand: weiterziehen, verpassen, `ab` vor dem Erscheinen, fort nach der letzten; über die echten Dateien: jede Station ist in irgendeinem Verlauf erreichbar |

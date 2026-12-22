@@ -5,9 +5,10 @@
  * Dateien dieses Ordners, die Texte in `content/`. Ohne Schalter bleibt alles beim Alten und der Spielstand unberührt.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { AUFTRAEGE, BEWOHNER, GESPRAECHE, ORTE } from '../data/inhalte.js';
+import { AUFTRAEGE, BEWOHNER, GESPRAECHE, ORTE, STUECK } from '../data/inhalte.js';
 import type { Fassung, Gespraechsantwort } from '../data/schema.js';
 import { lage as auftragslage, type Taten } from '../spiel/auftraege.js';
+import { getrunken, gibAb, schuetteAus, wasserlage } from '../spiel/eimer.js';
 import type { Spielstand } from '../spiel/spielstand.js';
 import type { Augenblick } from './bedingungen.js';
 import { bemerkung } from './bemerkungen.js';
@@ -53,13 +54,14 @@ export function benutzeBewohner(p: {
 
   const augenblick = useCallback((id: string): Augenblick => {
     const { standRef, taten } = jetzt.current, s = standRef.current;
-    const ort = LAGE.figuren.get(id);
+    const ort = LAGE.figuren.get(id), tag = UHR.jetzt(performance.now()), eimer = STUECK?.eimer;
     return {
+      ...(eimer && { wasser: { lage: wasserlage(eimer, s?.eimer), getrunken: getrunken(eimer, s?.eimer, tag) } }),
       welt: { fragmente: s?.fragmente ?? [], regenten: s?.regenten ?? [], geheilt: s?.geheilt ?? [], auftraege: s?.auftraege ?? {},
         besiegt: s?.besiegt ?? [], gereinigt: s?.gereinigt ?? [], begegnungen: s?.begegnungen ?? [] },
       auftrag: a => { const x = AUFTRAEGE.find(y => y.id === a); return x && s ? auftragslage(x, s.auftraege, taten) : 'gesperrt'; },
       gedaechtnis: vonBewohner(s?.bewohner, id), andere: x => vonBewohner(standRef.current?.bewohner, x),
-      tag: UHR.jetzt(performance.now()), jetztMs: Date.now(), waffe: LAGE.waffe, tut: ort?.tut ?? 'stehen', platz: ort?.platz,
+      tag, jetztMs: Date.now(), waffe: LAGE.waffe, tut: ort?.tut ?? 'stehen', platz: ort?.platz,
     };
   }, []);
 
@@ -71,7 +73,11 @@ export function benutzeBewohner(p: {
         const beutel = { ...standRef.current?.beutel };
         beutel[w.gegenstand] = (beutel[w.gegenstand] ?? 0) + w.anzahl;
         sichere({ beutel });
+      } else if (w.art === 'wasser') {
+        const e = standRef.current?.eimer;
+        if (STUECK?.eimer && e) sichere({ eimer: w.tat === 'abgeben' ? gibAb(STUECK.eimer, e, UHR.stand) : schuetteAus(e, UHR.stand) });
       } else if (w.tat === 'annehmen') nimmAuftrag(w.auftrag);
+      else if (w.tat === 'beenden') sichere({ auftraege: { ...standRef.current?.auftraege, [w.auftrag]: 'abgeholt' } });
       else if (standRef.current?.auftraege[w.auftrag] !== 'abgeholt') holeAuftrag(w.auftrag);
     }
   }, []);

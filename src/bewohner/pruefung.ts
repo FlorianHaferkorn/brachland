@@ -9,6 +9,8 @@ export interface Bestand {
   gegenstaende: ReadonlySet<string>; gespraeche: ReadonlyMap<string, Gespraech>;
   /** Tiere mit fester Kennung, deren Ausgang ein Gespräch abfragen darf. */
   begegnungen: ReadonlySet<string>;
+  /** Wer laut Stück vom Wasser trinkt (D867). */
+  trinkende: ReadonlySet<string>;
   /** Merker je Bewohner, für `merker` mit `bei`. */
   merkerVon: (bewohner: string) => ReadonlySet<string> | undefined;
 }
@@ -28,6 +30,7 @@ function bedingungen(b: Bestand, wenn: readonly Bewohnerbedingung[] | undefined,
     if ((x.art === 'regent' || x.art === 'heile') && !b.regenten.has(x.regent)) melde(`${wo}: Regent „${x.regent}“ fehlt`);
     if (x.art === 'ausgang' && bezuege?.begegnungen[x.begegnung] === undefined) melde(`${wo}: Begegnung „${x.begegnung}“ steht nicht in bezuege`);
     else if (x.art === 'ausgang') { const t = bezuege!.begegnungen[x.begegnung]; if (t !== null && !b.begegnungen.has(t)) melde(`${wo}: Tier „${t}“ fehlt`); }
+    if (x.art === 'getrunken' && !b.trinkende.has(x.wer)) melde(`${wo}: „${x.wer}“ trinkt laut Stück nie`);
     if (x.art === 'merker') {
       const m = x.bei ? b.merkerVon(x.bei) : merker;
       if (!m?.has(x.merker)) melde(`${wo}: Merker „${x.merker}“ ist nirgends erklärt`);
@@ -53,7 +56,8 @@ export function pruefeGespraech(d: Gespraech, b: Bestand): string[] {
     if (k.liste && !d.listen[k.liste]) { melde(`${name}: Liste „${k.liste}“ fehlt`); continue; }
     const antworten = antwortenVon(d, k);
     if (antworten.length > ANTWORTEN_MAX) melde(`${name}: ${antworten.length} Antworten, höchstens ${ANTWORTEN_MAX}`);
-    if (new Set(antworten.map(a => a.text)).size !== antworten.length) melde(`${name}: zwei gleiche Antworten`);
+    // Derselbe Wortlaut darf je nach Lage woanders hinführen; ununterscheidbar darf er nicht sein.
+    if (new Set(antworten.map(a => a.text + JSON.stringify(a.wenn ?? null))).size !== antworten.length) melde(`${name}: zwei gleiche Antworten`);
     for (const f of k.fassungen) bedingungen(b, f.wenn, name, merker, d.bezuege, melde);
     for (const a of antworten) { bedingungen(b, a.wenn, name, merker, d.bezuege, melde); gehe(a.nach, name); }
     for (const f of [...k.folgen ?? [], ...antworten.flatMap(a => a.folgen ?? [])]) {

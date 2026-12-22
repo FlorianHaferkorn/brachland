@@ -11,7 +11,7 @@ import { ENDE, type Bewohnergedaechtnis, type Fassung, type Gespraech, type Gesp
 import { alleGelten, loese, type Augenblick } from './bedingungen.js';
 import { frisch, hoere, merke, schliesseGespraech, wortlaut, zaehleTaten } from './gedaechtnis.js';
 
-export type Wirkung = Extract<Gespraechsfolge, { art: 'auftrag' | 'gib' }>;
+export type Wirkung = Extract<Gespraechsfolge, { art: 'auftrag' | 'gib' | 'wasser' }>;
 export interface Gespraechslauf {
   knoten: string;
   fassung: Fassung;

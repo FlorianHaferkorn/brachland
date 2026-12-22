@@ -1,6 +1,7 @@
 /** BRACHLAND — Bedingungen der Bewohner gegen Welt, Gedächtnis und Augenblick (D862). Rein. */
 import type { Bewohnerbedingung, Bewohnergedaechtnis, Gespraech, Taetigkeit } from '../data/schema.js';
 import type { Lage as Auftragslage } from '../spiel/auftraege.js';
+import type { Wasserlage } from '../spiel/eimer.js';
 import type { Weltstand } from '../spiel/wanderfiguren.js';
 import { ausgangVon, zaehleTaten } from './gedaechtnis.js';
 
@@ -18,6 +19,8 @@ export interface Augenblick {
   platz?: string;
   /** Gedächtnis eines anderen Bewohners. */
   andere?: (id: string) => Bewohnergedaechtnis;
+  /** D867: das Wasser aus der Mulde. Fehlt außerhalb des Stücks. */
+  wasser?: { lage: Wasserlage; getrunken: readonly string[] };
   /** Namen des Gesprächs für fremde IDs; `gespraech.ts` setzt sie ein. */
   bezuege?: Gespraech['bezuege'];
 }
@@ -74,6 +77,8 @@ export function gilt(b: Bewohnerbedingung, a: Augenblick): boolean {
       const id = loese(a, 'begegnungen', b.begegnung);
       return id !== null && ausgangVon(a.welt, id) === b.was;
     }
+    case 'wasser': return (a.wasser?.lage ?? 'keins') === b.lage;
+    case 'getrunken': return !!a.wasser?.getrunken.includes(b.wer);
     case 'anteilGereinigt': {
       const t = zaehleTaten(a.welt), alle = t.getoetet + t.gereinigt;
       return alle >= b.abTaten && zwischen(t.gereinigt / alle, b);

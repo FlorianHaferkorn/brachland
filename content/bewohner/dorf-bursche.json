@@ -16,6 +16,19 @@
     {
       "wenn": [
         {
+          "art": "getrunken",
+          "wer": "dorf-bursche"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Ich war heut um vier schon wach und gar nicht müde. Hören Sie das auch, wie laut der Bach ist?"
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
           "art": "merker",
           "merker": "wolf-rein",
           "bei": "dorf-magd"
