@@ -1,7 +1,7 @@
 import { torfstadelWandel } from './spiel/torfstadel-wandel.js';
 import { fahlmoosRueckmeldungAmOrt } from './spiel/fahlmoos-rueckmeldung.js';
 import type { Platzwechsel } from './spiel/spielplatz.js';
-import { fahlmoosAuftragstaten, fahlmoosHeilhinweis } from './spiel/fahlmoos-heilweg.js';
+import { fahlmoosHeilhinweis } from './spiel/fahlmoos-heilweg.js';
 import { mooruebergang } from './spiel/mooruebergang.js';
 import { fahlmoosKapitelweg } from './spiel/fahlmoos-kapitelweg.js';
 import { fahlmoosHeimwegVorOrt, fahlmoosNordhangweg } from './spiel/fahlmoos-wegtext.js';
@@ -37,7 +37,8 @@ import { NARBE, type Ort } from './data/schema.js';
 import { stationVon } from './spiel/wanderfiguren.js';
 import { endenAktiv, endenlage, entscheidungReif } from './spiel/enden.js';
 import { Abspann } from './ui/Abspann.js';
-import { brueckeAktiv, brueckentier, mitAufnahmen } from './spiel/aufnahmebruecke.js';
+import { auftragstiereAus, brueckeAktiv, giltAuftrag, wirdGereinigt } from './spiel/aufnahmebruecke.js';
+import { auftragstatenAus, tatenAus } from './spiel/auftragstaten.js';
 import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, reviereBeiRast } from './spiel/fahlmoos-zuwanderung.js';
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
@@ -51,7 +52,7 @@ import { RegentenDialog } from './ui/RegentenDialog.js';
 import { RegentenPad } from './ui/regentenPad.js';
 import { RegentenEingabe, regentenAktionen, type Regentenaktion, type RegentenAuswahl } from './ui/regentenEingabe.js';
 import { Stube } from './ui/Stube.js';
-import { beiGeber, type Taten } from './spiel/auftraege.js';
+import { beiGeber } from './spiel/auftraege.js';
 import { auftragsmarke } from './spiel/auftragspeilung.js';
 import { protokollAmRegenten, protokollNachAnsprache } from './spiel/regentenprotokoll.js';
 import { fehlende, regentAbgeschlossen, regentenfortschritt, regentenlage, wildZustand } from './spiel/heilung.js';
@@ -86,7 +87,7 @@ import { lokaleVorkommenVermerke, vorkommenSaatId } from './world/vorkommen-id.j
 import { ergaenzeOentalProben } from './spiel/oental-probenstand.js';
 import { istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.js';
 import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/tauchzeug-spind.js';
-import { oentalAuftragstaten, oentalWegtext } from './spiel/oental-wegtext.js';
+import { oentalWegtext } from './spiel/oental-wegtext.js';
 import { AKTIVE_REGION, adresseFuer, ankunft, inRegion, nachbarAn, type Seite } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
@@ -1335,9 +1336,7 @@ function App() {
     sichere({}, start);
   }, [team, sichere]);
 
-  const auftragstiere = useMemo(() => new Set(HIESIGE_AUFTRAEGE.flatMap(a =>
-    stand?.auftraege[a.id] === 'angenommen' ? a.ziel.art === 'besiege' ? [a.ziel.kreatur]
-      : AUFNAHMEBRUECKE && brueckentier(a.ziel) ? [brueckentier(a.ziel)!] : [] : [])), [stand?.auftraege]);
+  const auftragstiere = useMemo(() => auftragstiereAus(HIESIGE_AUFTRAEGE, stand?.auftraege ?? {}, AUFNAHMEBRUECKE), [stand?.auftraege]);
   const kampfWaffenStufen = useMemo(() => WAFFENSTUFE_PROBE ?? (stand?.waffenStufen && {
     ...stand.waffenStufen, funke: undefined,
   }), [stand?.waffenStufen]);
@@ -1352,7 +1351,7 @@ function App() {
     }
     const befallen = istBefallen(v.id);
     const art = befallen && nordhang?.has(v.id) ? 'myzelmolch'
-      : wildbegegnungsArt(v.kreatur, AKTIVE_REGION, befallen, regentenvorbereitung, auftragstiere.has(v.kreatur));
+      : wildbegegnungsArt(v.kreatur, AKTIVE_REGION, befallen, regentenvorbereitung, giltAuftrag(auftragstiere, v.kreatur, befallen));
     if (art === 'runde') {
       regentenTeam();
       setBegegnung({ v, gegner: baueKaempfer(v.kreatur, v.stufe, befallen ? 'befallen' : 'rein') });
@@ -1417,6 +1416,13 @@ function App() {
     setBegegnung(null);
     if (!v || !gegner || !stand) return;
 
+    if (ende === 'gefangen' && wirdGereinigt(auftragstiere, v.kreatur, istBefallen(v.id))) {
+      // D881: Der Auftrag will das Tier rein und am Leben, nicht im Team.
+      setHinweis(`${KREATUREN.get(v.kreatur)?.linie ?? v.kreatur} gereinigt.`);
+      sichere({ gereinigt: [...stand.gereinigt, v.id], gesehen: [...new Set([...stand.gesehen, v.kreatur])] }, team);
+      return;
+    }
+
     if (ende === 'gefangen') {
       if (team.length >= TEAM_MAX) {
         setHinweis('Team ist voll — die Kreatur bleibt frei.');
@@ -1449,7 +1455,7 @@ function App() {
       return;
     }
     sichere({ gesehen: [...new Set([...stand.gesehen, v.kreatur])] }, team);
-  }, [begegnung, stand, team, sichere, belohne]);
+  }, [begegnung, stand, team, sichere, belohne, auftragstiere, istBefallen]);
 
   /**
    * Rasten: Team auf volle KP.
@@ -1507,19 +1513,8 @@ function App() {
   }, [standMit, ortOffen, schliesseOrtsfenster]);
 
   /** Was der Spieler getan hat — die einzige Quelle für den Auftragsfortschritt. */
-  const taten = useMemo<Taten>(() => fahlmoosAuftragstaten(AKTIVE_REGION, {
-    besiegt: stand?.besiegt ?? [],
-    gefangen: stand?.gefangen ?? [],
-    // D417: echte Reinigungen aus dem Echtzeitkampf. Migration v3 hat die alten `gefangen` übernommen
-    // (bis D417 zählte das Aufnehmen, D375) — neues Aufnehmen im Rundenkampf zählt nicht mehr (A-39).
-    gereinigt: stand?.gereinigt ?? [],
-    fragmente: stand?.fragmente ?? [],
-    regenten: stand?.regenten ?? [],
-    geheilt: stand?.geheilt ?? [],
-  }), [stand]);
-
-  const auftragstaten = useMemo(() => oentalAuftragstaten(AKTIVE_REGION, AUFNAHMEBRUECKE
-    ? mitAufnahmen(taten, id => wildZustand(vorkommenSaatId(id), REGENTEN.get(REGENT_ID)?.befall ?? 0, false) === 'befallen') : taten), [taten]);
+  const taten = useMemo(() => tatenAus(AKTIVE_REGION, stand ?? {}), [stand]);
+  const auftragstaten = useMemo(() => auftragstatenAus(AKTIVE_REGION, stand ?? {}, AUFNAHMEBRUECKE), [stand]);
   const bewohnerAbends = tageszeit >= 0.74 || tageszeit < 0.2;
 
   /** Die Karte folgt derselben Auftragslage wie das Ortsfenster. */
@@ -1899,6 +1894,7 @@ function App() {
           <Kampfbildschirm
             team={kampfTeam}
             gegner={regentKampf ?? begegnung!.gegner}
+            reinigt={!regentKampf && wirdGereinigt(auftragstiere, begegnung!.v.kreatur, istBefallen(begegnung!.v.id))}
             fangbar={regentenvorbereitung && !regentKampf && team.length < TEAM_MAX && (KREATUREN.get(begegnung!.v.kreatur)?.fangbar ?? false)}
             bild={bild}
             beutel={stand.beutel}

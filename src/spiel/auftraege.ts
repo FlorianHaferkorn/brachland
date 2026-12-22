@@ -43,6 +43,8 @@ export interface Taten {
   regenten: readonly string[];
   /** Geheilte Regionen, nach Regenten-ID (D240). */
   geheilt: readonly string[];
+  /** Die Region der ausgewerteten Aufträge ist geheilt: Kein Tier trägt dort noch Befall (D881). */
+  alleRein?: true;
 }
 
 /** Wie viele Vorkommen einer Kreatur in dieser Liste stehen. */
@@ -59,19 +61,27 @@ export interface Fortschritt {
   soll: number;
   erfuellt: boolean;
   direktGereinigt?: true;
+  /** Nicht Tier für Tier erreicht, sondern mit der Heilung der Region (D881). */
+  durchHeilung?: true;
+}
+
+/**
+ * Aufträge gegen Tiere meinen befallene Tiere. Nach der Heilung gibt es keine mehr (`wildZustand`): Das Anliegen ist
+ * erledigt, und ein offener Auftrag wäre sonst für immer unlösbar.
+ */
+function gegenTiere(soll: number, gezaehlt: number, t: Taten): Fortschritt {
+  if (gezaehlt < soll && t.alleRein) return { ist: soll, soll, erfuellt: true, durchHeilung: true };
+  return { ist: Math.min(soll, gezaehlt), soll, erfuellt: gezaehlt >= soll };
 }
 
 export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
   switch (ziel.art) {
-    case 'besiege': {
-      const ist = Math.min(ziel.anzahl, zaehle(t.besiegt, ziel.kreatur));
-      return { ist, soll: ziel.anzahl, erfuellt: ist >= ziel.anzahl };
-    }
-    case 'reinige': {
-      // Der Auftrag verlangt verschiedene Vorkommen. Ein wiederholter Bericht zählt einmal.
-      const ist = Math.min(ziel.anzahl, zaehle([...new Set(t.gereinigt)], ziel.kreatur));
-      return { ist, soll: ziel.anzahl, erfuellt: ist >= ziel.anzahl };
-    }
+    // Der Auftrag verlangt verschiedene Vorkommen. Ein wiederholter Bericht zählt einmal.
+    case 'besiege':
+      // Wer das Tier gereinigt oder aufgenommen hat, ist es ebenso los (D881). Töten ist nie Bedingung.
+      return gegenTiere(ziel.anzahl, zaehle([...new Set([...t.besiegt, ...t.gereinigt, ...t.gefangen])], ziel.kreatur), t);
+    case 'reinige':
+      return gegenTiere(ziel.anzahl, zaehle([...new Set(t.gereinigt)], ziel.kreatur), t);
     case 'finde': {
       const ist = t.fragmente.includes(ziel.fragment) ? 1 : 0;
       return { ist, soll: 1, erfuellt: ist === 1 };
@@ -92,6 +102,7 @@ export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
 
 /** Ein Ziel in einem Satz — das, was unter dem Auftragstitel steht. */
 export function zielText(ziel: Auftragsziel, f: Fortschritt): string {
+  if (f.durchHeilung) return 'mit der Heilung erledigt';
   switch (ziel.art) {
     case 'besiege': return `${ziel.kreatur} besiegen · ${f.ist}/${f.soll}`;
     case 'reinige': return `${ziel.kreatur} reinigen · ${f.ist}/${f.soll}`;

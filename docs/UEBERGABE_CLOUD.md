@@ -8,6 +8,32 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 2 — Sackgassen in Aufträgen (D881), Sprachprobe (A-80), 22.12.2026
+
+**Commit:** Betreff „D881: Aufträge gegen Tiere ohne Sackgasse“.
+
+**Was sich ändert**
+- Ist eine Region geheilt, gelten ihre offenen Aufträge gegen Tiere als erledigt. Vorher blieben bis zu vier für immer offen.
+- Firnhase und Alpenmurmel lassen sich im Rundenkampf jederzeit reinigen, solange ihr Auftrag läuft. Der Knopf heißt
+  dann „Reinigen“, das Tier bleibt in der Welt und belegt keinen Teamplatz. Gesunde Tiere dieser Arten stellen sich nicht mehr.
+- Verlangt ein Auftrag „besiegen“, zählen auch gereinigte und aufgenommene Tiere.
+- Zehn Texte liegen als [Sprachprobe](design/BRACHLAND_Sprachprobe_v1.md) vor. In `content/` ist nichts geändert.
+
+**Geprüft:** Fünf Spielweisen mit je 12 Läufen über beide Regionen am echten Tierbestand. Kein offener Auftrag bei vier
+Spielweisen, alle drei Enden erspielbar, Stand nach Speichern und Laden gleich. Die fünfte tötet alles und verliert die
+Eiprobe (A-81). Die Gegenprobe ohne die neue Regel findet die Sackgasse.
+
+**Nicht geprüft:** im Browser gespielt, Lage und Lesbarkeit des Knopfs. Der Durchspieler kennt keine Wege und keinen Kampfausgang.
+
+**Berührte fremde Dateien:** `src/main.tsx` (Auftragstaten, Auftragstiere, Ende des Rundenkampfs), `src/ui/BattleScreen.tsx` (Knopftext).
+
+**Am M1 zu prüfen**
+1. Bei der Alten „Die Zahl am Morgen“ annehmen, am Geröll einen Hasen mit Schimmer treffen: Knopf „Reinigen“, danach zählt der Auftrag 1/2.
+2. Einem Hasen ohne Schimmer begegnen: kein Kampf.
+3. Stand mit geheiltem Tal und offenem „Ein schwieriger Nachbar“ laden: Beim Förster lässt sich das Halfter abholen.
+
+**Bewusst nicht gemacht:** kein Ersatzweg für die Eiprobe, das ist eine Frage der Geschichte (A-81).
+
 ## Paket 1 — Prüflauf schneller (D880, 22.12.2026)
 
 **Commit:** Betreff „D880: Prüflauf schneller“, Basis ae44774a.

@@ -1,0 +1,274 @@
+/**
+ * Durchspieler (D881): spielt Aufträge, Regenten und Enden beider Regionen mit den Regeln des Spiels durch.
+ *
+ * Frage: Kann sich jemand mit erlaubten Zügen den Weg verbauen? Jeder Lauf zieht zufällige Züge mit einem eigenen
+ * Wesen (jagt, reinigt, heilt zuerst …). Danach versucht `raeumeAuf` alles nachzuholen, was noch offen ist. Was dann
+ * noch fehlt, ist eine Sackgasse. Nach jedem Abschnitt läuft der Stand durch Speichern und Laden.
+ *
+ * Nicht enthalten: Wege, Kollision, Kampfausgang und Zeit. Fundstücke gelten als erreichbar (das prüfen die Wegtests),
+ * Kämpfe als gewonnen. Wegelager sind nach ihrer Ruhe wieder besetzt; wer darauf warten muss, steht in `wartet`.
+ *
+ *     npx tsx tools/durchspielen.ts [Läufe]
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { Auftrag, Enden, Fragment, Kreatur, Regent, Region } from '../src/data/schema.js';
+import { wildbegegnungsArt } from '../src/kampf/gegnerregister.js';
+import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
+import { auftragstiereAus, giltAuftrag, wirdGereinigt, type Auftragstiere } from '../src/spiel/aufnahmebruecke.js';
+import { lage, type Taten } from '../src/spiel/auftraege.js';
+import { auftragstatenAus } from '../src/spiel/auftragstaten.js';
+import { endenlage } from '../src/spiel/enden.js';
+import { regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
+import { exportiere, importiere } from '../src/spiel/speicherformat.js';
+import { ergaenzeStand, LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
+import { regentenAktionen } from '../src/ui/regentenEingabe.js';
+import { vorkommenSaatId } from '../src/world/vorkommen-id.js';
+
+const lies = (pfad: string) => JSON.parse(readFileSync(new URL('../' + pfad, import.meta.url), 'utf8'));
+const alle = <T>(ordner: string, schema: { parse: (x: unknown) => T }): T[] =>
+  readdirSync(new URL(`../content/${ordner}/`, import.meta.url)).filter(n => n.endsWith('.json')).sort()
+    .map(n => schema.parse(lies(`content/${ordner}/${n}`)));
+
+export const AUFTRAEGE = alle('auftraege', Auftrag);
+const FRAGMENTE = alle('fragmente', Fragment), KREATUREN = new Map(alle('creatures', Kreatur).map(k => [k.id, k]));
+const REGENTEN = new Map(alle('regenten', Regent).map(r => [r.region, r]));
+/** Wie in `main.tsx`. */
+const TEAM_MAX = Number(readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8').match(/TEAM_MAX = (\d+)/)![1]);
+const ENDEN = Enden.parse(lies('content/enden.json'));
+export const REGIONEN = [...REGENTEN.keys()].sort().reverse();
+
+export interface Tier { id: string; kreatur: string }
+export type Bestand = Readonly<Record<string, readonly Tier[]>>;
+
+/** Die Tiere beider Karten, wie die Szene sie setzt. */
+export async function ladeBestand(): Promise<Bestand> {
+  if (!('location' in globalThis)) Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/') });
+  const [{ entpackeWelt }, { baueHoehenfeld, hoeheAufFlaeche }, { verteileKreaturen }, { regionaleVorkommen }] = await Promise.all([
+    import('../src/world/osm.js'), import('../src/world/lod.js'), import('../src/world/vorkommen.js'), import('../src/world/vorkommen-id.js')]);
+  return Object.fromEntries(REGIONEN.map(id => {
+    const region = Region.parse(lies(`content/regions/${id}.json`));
+    const welt = entpackeWelt(lies(`public/world/${id}.json`).welt);
+    const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), r = welt.aufloesung - 1;
+    const tiere = verteileKreaturen(welt, [...KREATUREN.values()].filter(k => region.kreaturen.includes(k.id)),
+      (i, j) => [(j / r - .5) * feld.breiteMeter, (i / r - .5) * feld.tiefeMeter],
+      (x, z) => hoeheAufFlaeche(feld, x, z), feld.breiteMeter, feld.tiefeMeter);
+    return [id, regionaleVorkommen(tiere, id).map(v => ({ id: v.id, kreatur: v.kreatur }))];
+  }));
+}
+
+/** Begleittiere der Wegelager im Œntal, gelesen aus `main.tsx`. */
+const LAGER = [...readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8').match(/const WEGELAGER[\s\S]*?\n\];/)![0]
+  .matchAll(/id: '([\w-]+)'[\s\S]*?aufstellung: \[([^\]]*)\]/g)]
+  .map(m => ({ id: m[1], tiere: [...m[2].matchAll(/'(\w+)'/g)].map(x => KREATUR_DER_ART[x[1]]).filter(Boolean) }));
+
+export interface Wesen {
+  name: string;
+  /** Anteil der Kämpfe, die mit dem Tod enden; der Rest wird gereinigt, wo die Regeln es erlauben. */
+  toetet: number;
+  /** Anteil der Fänge in Rundenkämpfen, wo sie erlaubt sind. */
+  faengt: number;
+  /** Wie der Regent endet: besiegt, direkt gereinigt oder je nach Saat. */
+  regent: 'sieg' | 'reinigen' | 'zufall';
+  /** Kämpfe vor dem Aufräumen und Reihenfolge der Züge. */
+  kaempfe: number;
+  zuerst?: 'heilen' | 'jagen';
+}
+
+export const WESEN: readonly Wesen[] = [
+  { name: 'heilt zuerst', toetet: 0, faengt: 0, regent: 'reinigen', kaempfe: 0, zuerst: 'heilen' },
+  { name: 'jagt alles', toetet: 1, faengt: 0, regent: 'sieg', kaempfe: 2500, zuerst: 'jagen' },
+  { name: 'reinigt alles', toetet: 0, faengt: 1, regent: 'reinigen', kaempfe: 2500, zuerst: 'jagen' },
+  { name: 'streift umher', toetet: .5, faengt: .3, regent: 'zufall', kaempfe: 120 },
+  { name: 'eilt durch', toetet: .5, faengt: 0, regent: 'zufall', kaempfe: 4 },
+];
+
+export interface Lauf {
+  stand: Spielstand;
+  /** Nicht mehr abschließbare Aufträge. */
+  offen: string[];
+  /** Aufträge, die nur noch über wieder besetzte Wegelager gehen, mit der Zahl der Wartezeiten. */
+  wartet: Record<string, number>;
+  /** Enden, die in diesem Lauf irgendwann offenstanden. */
+  enden: Set<string>;
+  /** Unterschiede nach Speichern und Laden. */
+  speicherfehler: string[];
+}
+
+function zufall(saat: number): () => number {
+  let a = saat >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
+  tatenAus: (region: string, stand: Spielstand) => Taten = auftragstatenAus): Lauf {
+  const wuerfel = zufall(saat);
+  const waehle = <T>(liste: readonly T[]): T => liste[Math.floor(wuerfel() * liste.length)];
+  const lauf: Lauf = { stand: { ...structuredClone(LEERER_STAND), region: 'oental' }, offen: [], wartet: {}, enden: new Set(), speicherfehler: [] };
+  const weg = new Set<string>();
+  let fang = 0, uhr = 1;
+  const aendere = (neu: Partial<Spielstand>) => { lauf.stand = { ...lauf.stand, ...neu }; };
+
+  const lagen = (region: string) => {
+    const t = tatenAus(region, lauf.stand);
+    return AUFTRAEGE.filter(a => a.region === region).map(a => ({ a, lage: lage(a, lauf.stand.auftraege, t) }));
+  };
+  /** Bei allen Bewohnern der Region annehmen und abholen, bis sich nichts mehr bewegt. */
+  const besuche = (region: string, auswahl: () => boolean = () => true) => {
+    for (let bewegt = true; bewegt;) {
+      bewegt = false;
+      for (const { a, lage: l } of lagen(region)) {
+        if ((l !== 'offen' && l !== 'erfuellt') || !auswahl()) continue;
+        const beutel = { ...lauf.stand.beutel };
+        if (l === 'erfuellt') for (const [id, n] of Object.entries(a.belohnung)) beutel[id] = (beutel[id] ?? 0) + n;
+        aendere({ beutel, auftraege: { ...lauf.stand.auftraege, [a.id]: l === 'offen' ? 'angenommen' : 'abgeholt' } });
+        bewegt = true;
+      }
+    }
+  };
+  const geheilt = (region: string) => lauf.stand.geheilt.includes(REGENTEN.get(region)!.id);
+  const befallen = (region: string, id: string) => !geheilt(region)
+    && wildZustand(vorkommenSaatId(id), REGENTEN.get(region)!.befall, false) === 'befallen';
+  const auftragstiere = (region: string) => auftragstiereAus(AUFTRAEGE.filter(a => a.region === region), lauf.stand.auftraege);
+
+  /** Ein Kampf nach den Regeln der Welt. Falsch, wenn das Tier sich gerade nicht stellt. */
+  const kaempfe = (region: string, tier: Tier, gejagt: Auftragstiere, vorbereitung: boolean, tod: boolean): boolean => {
+    if (weg.has(tier.id)) return false;
+    const krank = befallen(region, tier.id);
+    const art = wildbegegnungsArt(tier.kreatur, region, krank, vorbereitung, giltAuftrag(gejagt, tier.kreatur, krank));
+    if (!art) return false;
+    weg.add(tier.id);
+    if (art === 'runde' && !tod) {
+      if (wirdGereinigt(gejagt, tier.kreatur, krank)) aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });
+      else if (vorbereitung && KREATUREN.get(tier.kreatur)!.fangbar && fang < TEAM_MAX - 1) {
+        fang++; // Ein Platz gehört dem Starter; freilassen lässt sich keines.
+        aendere({ gefangen: [...lauf.stand.gefangen, tier.id] });
+      } else { weg.delete(tier.id); return false; } // Rückzug, das Tier bleibt.
+    } else if (tod) aendere({ besiegt: [...lauf.stand.besiegt, tier.id] });
+    else aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });
+    return true;
+  };
+  const regent = (region: string, wie: 'sieg' | 'reinigen' | 'umschreiben') => {
+    const r = REGENTEN.get(region)!;
+    if (!regentenAktionen(r, lauf.stand, false).includes(wie === 'sieg' ? 'stellen' : wie)) return;
+    const neu = regentenfortschritt(r, lauf.stand, wie);
+    if (neu) aendere(neu);
+  };
+  const lese = (region: string, anteil = 1) => aendere({ fragmente: [...new Set([...lauf.stand.fragmente,
+    ...FRAGMENTE.filter(f => f.region === region && wuerfel() < anteil).map(f => f.id)])] });
+  const pruefeEnden = () => { for (const e of endenlage(ENDEN, lauf.stand)) if (e.offen) lauf.enden.add(e.ende.id); };
+  const speichere = () => {
+    const r = importiere(exportiere(lauf.stand).text, ergaenzeStand);
+    if (!r.ok) { lauf.speicherfehler.push(r.grund); return; }
+    for (const region of REGIONEN) {
+      const vorher = JSON.stringify(lagen(region).map(e => e.lage));
+      const alt = lauf.stand;
+      lauf.stand = r.stand;
+      if (JSON.stringify(lagen(region).map(e => e.lage)) !== vorher) lauf.speicherfehler.push('Auftragslage ändert sich in ' + region);
+      if (JSON.stringify([alt.besiegt, alt.gereinigt, alt.gefangen, alt.geheilt, alt.regenten].map(l => [...l].sort()))
+        !== JSON.stringify([r.stand.besiegt, r.stand.gereinigt, r.stand.gefangen, r.stand.geheilt, r.stand.regenten].map(l => [...l].sort()))) {
+        lauf.speicherfehler.push('Taten ändern sich');
+      }
+    }
+  };
+  /** Die Proben sammeln und den Regenten so früh wie möglich reinigen; nichts sonst. */
+  const heileSofort = (region: string) => {
+    const r = REGENTEN.get(region)!, noetig = new Set<string>();
+    const nimm = (id: string) => { const a = AUFTRAEGE.find(x => x.id === id)!; noetig.add(id); if (a.vorher) nimm(a.vorher); };
+    for (const a of AUFTRAEGE) if (a.region === region && a.ziel.art !== 'regent' && r.reinkulturen.some(k => a.belohnung[k])) nimm(a.id);
+    for (let runde = 0; runde < 6 && !geheilt(region); runde++) {
+      for (const { a, lage: l } of lagen(region)) {
+        if (!noetig.has(a.id)) continue;
+        if (l === 'offen') aendere({ auftraege: { ...lauf.stand.auftraege, [a.id]: 'angenommen' } });
+        const ziel = a.ziel;
+        if (ziel.art === 'finde') aendere({ fragmente: [...new Set([...lauf.stand.fragmente, ziel.fragment])] });
+        if (ziel.art === 'reinige') {
+          let n = 0;
+          for (const t of bestand[region]) if (n < ziel.anzahl && t.kreatur === ziel.kreatur && kaempfe(region, t, auftragstiere(region), false, false)) n++;
+        }
+        if (l === 'erfuellt') {
+          const beutel = { ...lauf.stand.beutel };
+          for (const [id, m] of Object.entries(a.belohnung)) beutel[id] = (beutel[id] ?? 0) + m;
+          aendere({ beutel, auftraege: { ...lauf.stand.auftraege, [a.id]: 'abgeholt' } });
+        }
+      }
+      regent(region, 'reinigen');
+    }
+  };
+  /** Alles nachholen, was noch geht. */
+  const raeumeAuf = (region: string) => {
+    lese(region);
+    for (let runde = 0; runde < 12; runde++) {
+      besuche(region);
+      const offene = lagen(region).filter(e => e.lage === 'angenommen');
+      if (!offene.length) break;
+      for (const { a } of offene) {
+        const z = a.ziel;
+        if (z.art === 'regent') regent(region, wesen.regent === 'reinigen' ? 'reinigen' : 'sieg');
+        if (z.art === 'regent') regent(region, 'sieg');
+        if (z.art === 'heile') { pruefeEnden(); regent(region, 'reinigen'); regent(region, 'umschreiben'); }
+        if (z.art !== 'besiege' && z.art !== 'reinige') continue;
+        const erledigt = () => lage(a, lauf.stand.auftraege, tatenAus(region, lauf.stand)) !== 'angenommen';
+        const gejagt = auftragstiere(region);
+        for (const t of bestand[region]) {
+          if (erledigt()) break;
+          if (t.kreatur === z.kreatur) kaempfe(region, t, gejagt, false, z.art === 'besiege');
+        }
+        const lager = region === 'oental' ? LAGER.filter(l => l.tiere.includes(z.kreatur)) : [];
+        for (let n = 0; lager.length && !erledigt() && n < 20; n++) {
+          const id = `${z.kreatur}:${lager[n % lager.length].id}:2:${uhr++}`;
+          aendere(z.art === 'besiege' ? { besiegt: [...lauf.stand.besiegt, id] } : { gereinigt: [...lauf.stand.gereinigt, id] });
+          // Das erste Treffen je Lager kostet keine Wartezeit.
+          if (n >= lager.length) lauf.wartet[a.id] = (lauf.wartet[a.id] ?? 0) + 1;
+        }
+      }
+    }
+  };
+
+  for (const region of REGIONEN) {
+    aendere({ region });
+    if (wesen.zuerst === 'heilen') heileSofort(region);
+    else {
+      lese(region, wuerfel());
+      besuche(region, () => wesen.zuerst === 'jagen' || wuerfel() < .6);
+      const tiere = [...bestand[region]].sort((x, y) => x.id < y.id ? -1 : 1);
+      const gejagt = auftragstiere(region);
+      for (let n = 0; n < wesen.kaempfe; n++) {
+        const tier = wesen.zuerst === 'jagen' ? tiere[n] : waehle(tiere);
+        if (!tier) break;
+        kaempfe(region, tier, gejagt, !lauf.stand.regenten.includes(REGENTEN.get(region)!.id) && wuerfel() < wesen.faengt, wuerfel() < wesen.toetet);
+      }
+      besuche(region, () => wuerfel() < .7);
+      const wie = wesen.regent === 'zufall' ? wuerfel() < .5 ? 'sieg' : 'reinigen' : wesen.regent;
+      if (wuerfel() < .7) regent(region, wie);
+      if (wuerfel() < .3) regent(region, 'umschreiben');
+    }
+    pruefeEnden();
+    speichere();
+  }
+  for (const region of [...REGIONEN].reverse()) { aendere({ region }); raeumeAuf(region); pruefeEnden(); speichere(); }
+  lauf.offen = REGIONEN.flatMap(region => lagen(region).filter(e => e.lage !== 'abgeholt').map(e => `${e.a.id} (${e.lage})`));
+  return lauf;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  void ladeBestand().then(bestand => {
+    const laeufe = Number(process.argv[2] ?? 40);
+    for (const w of WESEN) {
+      const offen: Record<string, number> = {}, wartet: Record<string, number> = {}, enden: Record<string, number> = {}, fehler = new Set<string>();
+      for (let s = 1; s <= laeufe; s++) {
+        const l = spieleDurch(bestand, w, s);
+        for (const id of l.offen) offen[id] = (offen[id] ?? 0) + 1;
+        for (const [id, n] of Object.entries(l.wartet)) wartet[id] = Math.max(wartet[id] ?? 0, n);
+        for (const e of l.enden) enden[e] = (enden[e] ?? 0) + 1;
+        l.speicherfehler.forEach(f => fehler.add(f));
+      }
+      console.log(`${w.name}: ${laeufe} Läufe`, { offen, wartet, enden, speicherfehler: [...fehler] });
+    }
+  });
+}
