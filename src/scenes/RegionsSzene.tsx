@@ -149,7 +149,7 @@ import { setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fuss
 import { PosenTraegheit, Koerperfein, sammleKnochen, elternkarte, teileClip, messeGang, type FeinEingabe } from '../figur/laufzeit.js';
 import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { gangStufen, type Gang } from '../figur/fortbewegung.js';
-import { hiebClipzeit, uebergangsDauer, type Bewegungsart, type Hiebmarken } from '../figur/kette.js';
+import { hiebClipzeit, trefferClipName, uebergangsDauer, type Bewegungsart, type Hiebmarken } from '../figur/kette.js';
 import { leseClipmarken } from '../figur/clipmarken.js';
 import { FIGUR } from '../figur/werte.js';
 import { figurfeinAn } from '../figur/schalter.js';
@@ -5740,10 +5740,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         hieb.time = Math.min(sek, dauer * 0.999);
         art = 'hieb'; hScheitel = h.scheitel; hDurchzug = h.durchzug;
       } else if (k.phase === 'betaeubt' || k.phase === 'zucken' || kv.uhr < kv.trefferBis) {
-        // D173: betäubt taumelt (UAL2 `Kampf_Taumeln`), sonst der Rückstoß; ohne Waffendatei HitRecieve.
-        const t = (k.phase === 'betaeubt' ? aktionen('Kampf_Taumeln') : aktionen('Kampf_Rueckstoss')) ?? clips.treffer;
+        // D784: Haltungsbruch → Rückstoss, sonst der kurze Treffer (`figur/kette.ts`). Jeder neue Treffer beginnt von vorn.
+        const t = (trefferClipName(k.phase) === 'HitRecieve' ? null : aktionen('Kampf_Rueckstoss')) ?? clips.treffer;
         ziel = t; blende = 0.08; art = 'treffer';
-        neu = clips.aktiv !== t;
+        neu = clips.aktiv !== t || neuGetroffen;
       }
       kv.schwung = k.schwung; kv.rollen = k.rollen;
     }

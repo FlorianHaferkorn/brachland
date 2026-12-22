@@ -15,7 +15,7 @@
  */
 import { abklingKurve, abklingTempo, abklingWert, neueTraegheit, starteUebergang, wendeAn } from '../src/figur/inertial.js';
 import { falte, federSchritt, neueFeder, schwingSchritt } from '../src/figur/feder.js';
-import { hiebClipzeit, uebergangsDauer, type Bewegungsart, type Hiebmarken } from '../src/figur/kette.js';
+import { hiebClipzeit, trefferClipName, uebergangsDauer, type Bewegungsart, type Hiebmarken } from '../src/figur/kette.js';
 import { leseClipmarken } from '../src/figur/clipmarken.js';
 import { nachfahren, RIG_MENSCH, spurKnochen, teileSpuren } from '../src/figur/ebenen.js';
 import { beckenSenkung, begrenzeNormale, bodenNormale, fuehreStandfuss, neuerStandfuss, zweiGelenk } from '../src/figur/fussboden.js';
@@ -181,6 +181,9 @@ pruefe('Schalter: Einstellung figurfein, Standard an, ?figurfein=0 schaltet ab',
     vorK = c;
   }
   pruefe('Kontakt: Clipzeit läuft auch so nie rückwärts', weiter && vorK > k.dauer * 0.99);
+
+  pruefe('Treffer-Clip (A-55): nur beim Haltungsbruch der Rückstoss, sonst der kurze Treffer',
+    trefferClipName('betaeubt') === 'Kampf_Rueckstoss' && ['zucken', 'bereit', 'erholung'].every(p => trefferClipName(p) === 'HitRecieve'));
 
   const u = FIGUR.uebergang;
   const d = (a: Bewegungsart, b: Bewegungsart) => uebergangsDauer(a, b, u);

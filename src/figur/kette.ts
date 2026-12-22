@@ -98,3 +98,10 @@ export function hiebClipzeit(
   }
   return Math.min(sek, m.dauer * 0.999);
 }
+
+/**
+ * D784 (A-55 Frage 1, nach der Empfehlung gebaut, Frage an Flo offen): Welchen Clip die Spielfigur beim Treffer spielt.
+ * `Kampf_Rueckstoss` senkt das Becken nach 0,3 s fast auf den Boden (D458) — das gehört zum Haltungsbruch
+ * (`betaeubt`); jeder andere Treffer spielt den kurzen `HitRecieve`, wie die Gegner.
+ */
+export const trefferClipName = (phase: string): 'Kampf_Rueckstoss' | 'HitRecieve' => (phase === 'betaeubt' ? 'Kampf_Rueckstoss' : 'HitRecieve');
