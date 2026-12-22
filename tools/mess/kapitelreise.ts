@@ -58,6 +58,8 @@ class Etappenende extends Error {}
 const lies = (pfad: string) => JSON.parse(readFileSync(pfad, 'utf8'));
 const inhalte = (ordner: string) => new Map(readdirSync('content/' + ordner).filter(n => n.endsWith('.json'))
   .map(n => lies('content/' + ordner + '/' + n)).map(e => [e.id as string, e]));
+const DURCHGAENGE = readdirSync('tools/ort').filter(n => n.endsWith('.json')).map(n => lies('tools/ort/' + n).durchgang)
+  .filter(Boolean) as { aussen: Punkt; innen: Punkt; fragment: string }[];
 const ORTE = inhalte('orte'), FUNDE = inhalte('fragmente'), REGENTEN = inhalte('regenten'), AUFTRAEGE = inhalte('auftraege');
 function meter([lat, lon]: Punkt, region: string): Punkt {
   const [s, w, n, o] = lies('content/regions/' + region + '.json').bbox;
@@ -103,7 +105,7 @@ const probe = (figur: any) => figur.evaluate((o: any) => {
 });
 
 /** Läuft zum Ziel, bis `fertig` zutrifft. Plant bei Hängern, Abdrängung und Aufwachen neu. */
-async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) => boolean | Promise<boolean>, name: string, genau = false, kante?: Punkt) {
+async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) => boolean | Promise<boolean>, name: string, genau = false, danach: Punkt[] = []) {
   const figur = await bindeFigur(seite);
   const canvas = seite.locator('canvas').first();
   let p = await probe(figur), blick = p.gier as number, plaene = 0, w = false, kampf = false;
@@ -118,8 +120,7 @@ async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) 
     assert(++plaene <= 25, 'Kein Durchkommen nach ' + name + ' bei ' + [p.x, p.z]);
     try { weg = sucheWeg(welt, [p.x, p.z], ziel, r); }
     catch (e) { if (r > radius + 3) throw e; return plane(r + 2); }
-    // Der Regionswechsel meldet sich erst, wenn die Figur gegen die Kartenkante läuft.
-    if (kante) weg = [...weg, kante];
+    weg = [...weg, ...danach];
     nr = 1;
   };
   plane();
@@ -246,10 +247,13 @@ async function fuehre(seite: Page, s: Schritt) {
     const f = FUNDE.get(s.fund)!;
     if (!(await spiel(seite)).fragmente.includes(f.id)) {
       let letzte = 0, da = false;
-      await laufe(seite, meter(f.ort, region), 6.5, async p => {
+      // Am Bauwerk zählt der kurze Leseabstand. Die Ortsakte kennt den Durchgang durch die Tür.
+      const tuer = DURCHGAENGE.find(d => d.fragment === f.id);
+      assert(tuer || !f.leseabstandAmBauwerk, 'Durchgang fehlt: ' + f.id);
+      await laufe(seite, tuer ? tuer.aussen : meter(f.ort, region), tuer ? 2.5 : 6.5, async p => {
         if (p.dialog || Date.now() - letzte > 1500) { letzte = Date.now(); da = (await spiel(seite)).fragmente.includes(f.id); }
         return da;
-      }, s.fund);
+      }, s.fund, !!tuer, tuer && [tuer.aussen, tuer.innen]);
     }
     await seite.waitForTimeout(400);
     await seite.screenshot({ path: ablage + '/' + String(lauf.schritt).padStart(2, '0') + '-' + s.fund + '.png' });
@@ -304,7 +308,9 @@ async function fuehre(seite: Page, s: Schritt) {
     const b = seite.locator('button').filter({ hasText: new RegExp(lies('content/regions/' + s.uebergang + '.json').name) });
     const jetzt = (await spiel(seite)).position;
     const x = Math.max(-welt.halbB + 60, Math.min(welt.halbB - 60, nachbar.seite === 'nord' ? 0 : jetzt[0]));
-    await laufe(seite, [x, z], 8, () => b.first().isVisible(), 'Rand ' + s.uebergang, false, [x, Math.sign(z) * (welt.halbT + 10)]);
+    await laufe(seite, [x, z], 8, () => b.first().isVisible(), 'Rand ' + s.uebergang, false,
+      // Der Regionswechsel meldet sich erst, wenn die Figur gegen die Kartenkante läuft.
+      [[x, Math.sign(z) * (welt.halbT + 10)]]);
     await seite.keyboard.press('f');
     const dialog = seite.getByRole('dialog', { name: /reisen\?/ });
     await dialog.waitFor();

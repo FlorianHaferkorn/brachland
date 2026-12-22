@@ -5,6 +5,7 @@ import test from 'node:test';
 import { Auftrag, Kreatur, Regent, Region } from '../src/data/schema.js';
 import { lage, werteZiel, type Taten } from '../src/spiel/auftraege.js';
 import { brauchtBruecke, brueckeAktiv, brueckentier, mitAufnahmen } from '../src/spiel/aufnahmebruecke.js';
+import { wildbegegnungsArt } from '../src/kampf/gegnerregister.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { wildZustand } from '../src/spiel/heilung.js';
 import { entpackeWelt } from '../src/world/osm.js';
@@ -56,8 +57,8 @@ test('Jede Vorbedingung führt auf einen Auftrag derselben Region zurück, ohne 
   }
 });
 
-test('Brücke A-39 (1): Vorgabe aus, zählt nur befallene Tiere ohne Echtzeitkampf', () => {
-  assert(!brueckeAktiv('') && brueckeAktiv('?aufnahme=1'));
+test('Brücke A-39 (1): Vorgabe an (D808), zählt nur befallene Tiere ohne Echtzeitkampf', () => {
+  assert(brueckeAktiv('') && !brueckeAktiv('?aufnahme=0'));
   assert(brauchtBruecke('firnhase') && brauchtBruecke('alpenmurmel'));
   assert(!brauchtBruecke('wurzelkeiler') && !brauchtBruecke('k7-wolf') && !brauchtBruecke('myzelmolch'));
   const auftrag = auftraege.find(a => a.id === 'die-zahl-am-morgen')!;
@@ -70,3 +71,21 @@ test('Brücke A-39 (1): Vorgabe aus, zählt nur befallene Tiere ohne Echtzeitkam
   assert.equal(werteZiel(auftrag.ziel, mitAufnahmen(taten, () => false)).ist, 0);
   assert.deepEqual(mitAufnahmen(taten, () => true).gereinigt, hasen);
 });
+
+for (const [id, begegnung] of [['ein-gelege-ohne-fahl', 'myzelmolch'], ['ein-schwieriger-nachbar', 'keiler'],
+  ['eine-fuer-den-hof', 'runde'], ['die-zahl-am-morgen', 'runde']] as const) {
+  test(`A-39 (1): ${id} ist in der Vorgabe erfüllbar`, () => {
+    const a = auftraege.find(x => x.id === id)!, z = a.ziel;
+    assert(z.art === 'reinige');
+    const krank = bestand[a.region].krank.filter(v => v.kreatur === z.kreatur).slice(0, z.anzahl).map(v => v.id);
+    assert.equal(krank.length, z.anzahl);
+    // So wie main.tsx die Auftragstiere bestimmt: Nur Brückentiere kommen über den Auftrag in den Rundenkampf.
+    const tier = brueckeAktiv('') && brueckentier(z) === z.kreatur;
+    assert.equal(wildbegegnungsArt(z.kreatur, a.region, true, false, tier), begegnung);
+    const leer: Taten = { besiegt: [], gefangen: [], gereinigt: [], fragmente: [], regenten: [], geheilt: [] };
+    const taten = begegnung === 'runde' ? mitAufnahmen({ ...leer, gefangen: krank }, v => krank.includes(v)) : { ...leer, gereinigt: krank };
+    const staende = { ...(a.vorher ? { [a.vorher]: 'abgeholt' as const } : {}), [id]: 'angenommen' as const };
+    assert.equal(lage(a, staende, leer), 'angenommen');
+    assert.equal(lage(a, staende, taten), 'erfuellt');
+  });
+}

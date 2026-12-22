@@ -100,19 +100,22 @@ export function sucheWeg(w: Gehwelt, von: Punkt, nach: Punkt, radius: number): P
   const g = new Float32Array(nx * nz).fill(Infinity), her = new Int32Array(nx * nz).fill(-1);
   const kosten = new Float32Array(nx * nz).fill(-1), hoch = new Float32Array(nx * nz);
   const zu = new Uint8Array(nx * nz);
+  // Wer schon schwimmt, darf bis zum nächsten Ufer weiterschwimmen. Im Spiel ertrinkt niemand.
+  const schwimmt = w.tiefe(von) > TIEFE_MAX;
   const nahe = w.tiere.filter(t => d2(t, von) > 6);
   const pruefe = (k: number) => {
     if (kosten[k] >= 0) return kosten[k];
     const p = mitte(k);
     let c = 1;
     const tiefe = w.tiefe(p);
-    if (Math.abs(p[0]) > w.halbB - 6 || Math.abs(p[1]) > w.halbT - 6 || tiefe > TIEFE_MAX) c = Infinity;
+    if (Math.abs(p[0]) > w.halbB - 6 || Math.abs(p[1]) > w.halbT - 6
+      || (tiefe > TIEFE_MAX && !(schwimmt && d2(p, von) < 40))) c = Infinity;
     else {
       for (const [ox, oz] of [[0, 0], [RAND, 0], [-RAND, 0], [0, RAND], [0, -RAND]])
         if (w.schub([p[0] + ox, p[1] + oz]) > 1e-4) { c = Infinity; break; }
       if (c < Infinity) {
         if (!w.aufWeg(p)) c += .5;
-        if (tiefe > .25) c += 2;
+        if (tiefe > .25) c += tiefe > TIEFE_MAX ? 12 : 2;
         for (const t of nahe) if (Math.abs(t[0] - p[0]) < TIERABSTAND && Math.abs(t[1] - p[1]) < TIERABSTAND && d2(t, p) < TIERABSTAND) c += 6;
       }
     }
