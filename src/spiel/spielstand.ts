@@ -75,6 +75,8 @@ export interface Spielstand {
    * `regenten` (`spiel/marke.ts`), werden also nicht gespeichert.
    */
   marke: { ladung: number };
+  /** D780: Lebensvorrat der Spielfigur als Anteil (0…1]; fehlt = voll (`kampf/lebensvorrat.ts`). Ohne Versionssprung. */
+  leben?: number;
   /** D411: verbleibende Flaschenluft und Nummer der letzten bestätigten Füllung. */
   tauchluft?: Tauchluft;
   position: [number, number];

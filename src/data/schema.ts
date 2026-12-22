@@ -1189,6 +1189,8 @@ export const Clipmarke = z.object({
   einstieg: Bild.optional(),
   scheitel: Bild.optional(),
   durchzug: Bild.optional(),
+  /** D782: Bild, in dem die Waffe beim Gegner ankommt (Bruchteile erlaubt). */
+  kontakt: z.number().min(1).max(400).optional(),
   /** Kettenpose: erstes Schlüsselbild nach dem Durchzug — frühester Absprung in den nächsten Schlag. */
   kette: Bild.optional(),
   /** Letztes Schlüsselbild vor der Rückkehr in die Hut — bis hierher folgt der Körper der Masse. */
@@ -1201,6 +1203,8 @@ export const Clipmarke = z.object({
     if (schlag && m[f] === undefined) ctx.addIssue({ code: 'custom', message: `${m.art} braucht ${f}`, path: [f] });
     if (!schlag && m[f] !== undefined) ctx.addIssue({ code: 'custom', message: `${f} nur bei hieb und stoss`, path: [f] });
   }
+  if (m.kontakt !== undefined && !(schlag && m.kontakt >= m.scheitel! && m.kontakt <= m.durchzug!))
+    ctx.addIssue({ code: 'custom', message: 'kontakt liegt zwischen scheitel und durchzug eines Schlags', path: ['kontakt'] });
   if (m.art === 'hut' && (m.beginn !== 'hut' || m.ende !== 'schleife')) ctx.addIssue({ code: 'custom', message: 'eine Hut beginnt als hut und endet als schleife' });
 });
 export const Clipmarken = z.object({

@@ -59,6 +59,8 @@ export interface Hiebmarken {
   einstieg?: number;
   /** Clipsekunde der Kettenpose in der Erholung (durchzug < kettenpose < dauer). */
   kettenpose?: number;
+  /** D782: Clipsekunde, in der die Waffe beim Gegner ankommt; ohne Angabe der Scheitel. */
+  kontakt?: number;
 }
 
 export interface Schlagzeiten { vorlauf: number; aktiv: number; erholung: number }
@@ -74,18 +76,32 @@ export function hiebClipzeit(
   phase: 'vorlauf' | 'aktiv' | 'erholung', zeit: number, s: Schlagzeiten, m: Hiebmarken, ausKette: boolean, komboAb: number,
 ): number {
   const anteil = (dauer: number) => (dauer > 0 ? Math.max(0, Math.min(1, zeit / dauer)) : 1);
+  const kp = m.kettenpose !== undefined && m.kettenpose > m.durchzug && m.kettenpose < m.dauer ? m.kettenpose : undefined;
+  // D782: Die Regel rechnet den Schaden im ersten Augenblick von `aktiv`. Mit Kontaktmarke steht die Waffe dann beim
+  // Gegner, nicht mehr oben im Ausholen; `aktiv` spielt den Durchschwung im selben Tempo weiter. Ohne Marke wie bisher.
+  const kontakt = m.kontakt !== undefined && m.kontakt > m.scheitel && m.kontakt <= m.durchzug ? m.kontakt : undefined;
+  const treffer = kontakt ?? m.scheitel;
+  const durch = kontakt === undefined ? m.durchzug
+    : Math.min(kontakt + (m.durchzug - m.scheitel), kontakt + ((kp ?? m.dauer) - kontakt) * 0.75);
   let sek: number;
   if (phase === 'vorlauf') {
     const start = ausKette && m.einstieg !== undefined && m.einstieg > 0 && m.einstieg < m.scheitel ? m.einstieg : 0;
-    sek = start + (m.scheitel - start) * anteil(s.vorlauf);
+    sek = start + (treffer - start) * anteil(s.vorlauf);
   } else if (phase === 'aktiv') {
-    sek = m.scheitel + (m.durchzug - m.scheitel) * anteil(s.aktiv);
+    sek = treffer + (durch - treffer) * anteil(s.aktiv);
   } else {
-    const u = anteil(s.erholung), kp = m.kettenpose;
-    if (kp !== undefined && kp > m.durchzug && kp < m.dauer && komboAb > 0 && komboAb < 1) {
-      sek = u < komboAb ? m.durchzug + (kp - m.durchzug) * (u / komboAb)
+    const u = anteil(s.erholung);
+    if (kp !== undefined && komboAb > 0 && komboAb < 1) {
+      sek = u < komboAb ? durch + (kp - durch) * (u / komboAb)
         : kp + (m.dauer - kp) * ((u - komboAb) / (1 - komboAb));
-    } else sek = m.durchzug + (m.dauer - m.durchzug) * u;
+    } else sek = durch + (m.dauer - durch) * u;
   }
   return Math.min(sek, m.dauer * 0.999);
 }
+
+/**
+ * D784 (A-55 Frage 1, nach der Empfehlung gebaut, Frage an Flo offen): Welchen Clip die Spielfigur beim Treffer spielt.
+ * `Kampf_Rueckstoss` senkt das Becken nach 0,3 s fast auf den Boden (D458) — das gehört zum Haltungsbruch
+ * (`betaeubt`); jeder andere Treffer spielt den kurzen `HitRecieve`, wie die Gegner.
+ */
+export const trefferClipName = (phase: string): 'Kampf_Rueckstoss' | 'HitRecieve' => (phase === 'betaeubt' ? 'Kampf_Rueckstoss' : 'HitRecieve');

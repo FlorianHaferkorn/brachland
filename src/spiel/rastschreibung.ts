@@ -2,8 +2,9 @@ import type { Spielstand } from './spielstand.js';
 import type { Revierstand } from './reviere.js';
 import { bestaetigteTauchluft, fuelleTauchluft, type Tauchluft } from '../spieler/tauchen.js';
 import { talwandelBeiRast } from './talwandel.js';
+import { mitVorrat } from '../kampf/lebensvorrat.js';
 
-type RastErholung = Pick<Spielstand, 'team' | 'marke' | 'letzteZuflucht'>;
+type RastErholung = Pick<Spielstand, 'team' | 'marke' | 'letzteZuflucht' | 'leben'>;
 
 interface Schreiboptionen {
   rast?: boolean;
@@ -22,7 +23,7 @@ type Schreiber = (stand: Spielstand, optionen: { rast?: boolean }) => Promise<bo
 /** Eine bestätigte Erholung in einen inzwischen durch eine andere Handlung ergänzten Stand übernehmen. */
 export function uebernimmRastErholung(stand: Spielstand, vorher: Spielstand, erholt: Spielstand): Spielstand {
   if (stand.region !== vorher.region) return stand;
-  return {
+  return mitVorrat({
     ...stand,
     marke: stand.marke.ladung === vorher.marke.ladung ? erholt.marke : stand.marke,
     letzteZuflucht: stand.letzteZuflucht === vorher.letzteZuflucht ? erholt.letzteZuflucht : stand.letzteZuflucht,
@@ -34,7 +35,7 @@ export function uebernimmRastErholung(stand: Spielstand, vorher: Spielstand, erh
         || tier.kp !== alt.kp) return tier;
       return { ...tier, kp: neu.kp };
     }),
-  };
+  }, stand.leben === vorher.leben ? erholt.leben : stand.leben);
 }
 
 /**
@@ -55,7 +56,7 @@ export function neueRastschreibung(schreibe: Schreiber) {
     const schreibeJetzt = async () => {
       // Ein Still-Autosave kann vor dem UI-Commit noch auf den vorherigen Spielstand schauen.
       const auftrag = optionen.nurPosition && letzterVollauftrag?.region === stand.region
-        ? { ...letzterVollauftrag, position: stand.position, tauchluft: stand.tauchluft ?? letzterVollauftrag.tauchluft }
+        ? mitVorrat({ ...letzterVollauftrag, position: stand.position, tauchluft: stand.tauchluft ?? letzterVollauftrag.tauchluft }, stand.leben)
         : stand;
       // Ein Vollauftrag aus einem Gespräch kann schon vor dem Rast-Commit eingereiht sein.
       const aktuell = !optionen.rast && letzteErholung && (letzteErholung !== erholungBeimEinreihen
@@ -68,7 +69,9 @@ export function neueRastschreibung(schreibe: Schreiber) {
       const basis = reviereBestaetigt && reviereBestaetigt.rasten > aktuell.reviere.rasten
         ? { ...aktuell, reviere: reviereBestaetigt }
         : aktuell;
-      const mitErholung = optionen.rast && optionen.erholung ? { ...basis, ...optionen.erholung } : basis;
+      const mitErholung = optionen.rast && optionen.erholung
+        ? mitVorrat({ ...basis, ...optionen.erholung }, optionen.erholung.leben)
+        : basis;
       const vorbereitet = optionen.rast && optionen.berechneReviere
         ? { ...mitErholung, reviere: optionen.berechneReviere(mitErholung) }
         : mitErholung;

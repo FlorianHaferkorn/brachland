@@ -62,6 +62,7 @@ import { schadenFaktor } from '../spiel/schmiede.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { gestaltPfad, HELD_CLIPS, legeGestaltAn, type HeldWahl } from '../spieler/held.js';
 import { aktionenVon, aktiv, halteZustand, tastenVon, umgeschaltet, type Haltemodus } from '../spieler/eingabe.js';
+import { gleicheAb, merke, type Abgleich } from './lebensvorrat.js';
 import { freieWaffenwahl, kampfEntschieden, neuerKampfdruck, rollrichtung, unterbrichFreieAktion, WAFFENFOLGE } from './freieaktionen.js';
 import type { Rollenzustand } from './rollenvorrang.js';
 import { padAchsen, verwerfePadTipp } from '../spieler/gamepad.js';
@@ -405,6 +406,8 @@ type PlatzProps = {
   waffenwahl?: React.RefObject<WaffenArt | undefined>;
   /** Tatsächlicher Spielerzustand für das HUD im freien Modus. */
   weltleben?: React.RefObject<{ wert: number; maximum: number } | null>;
+  /** D780: Lebensvorrat der Spielfigur über Begegnungen hinweg. Ohne Angabe (Übungsplatz) beginnt jede Runde voll. */
+  lebensvorrat?: React.RefObject<number>;
   /** Landung und Bodenrolle teilen denselben Rollendruck. */
   rollenzustand?: React.RefObject<Rollenzustand>;
   /** Für die Anzeige im DOM. */
@@ -451,7 +454,7 @@ type FreieEingabe = () => { vor: number; seit: number; rennen: boolean } | null;
 
 /** Gleiche Spieleraktionen ohne Aufstellung, Ziel, Marke oder Abschluss. */
 export function FreieSpieleraktionen(props: Pick<PlatzProps,
-  'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'weltleben' | 'rollenzustand'>
+  'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
   & { freieEingabe: FreieEingabe }) {
   return <KampfplatzKern {...props} aufstellung={KEINE_GEGNER} leiber={KEINE_LEIBER} rigs={KEINE_RIGS} />;
 }
@@ -668,7 +671,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
 }
 
 function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, marionette, leiber, rigs, onEnde, abschluss,
-  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, waffenwahl, freieEingabe, weltleben, rollenzustand }:
+  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, waffenwahl, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
   PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
   const freiInWelt = freieEingabe !== undefined;
   const aktiveFreieEingabe = useRef(freieEingabe);
@@ -683,6 +686,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     return aktuell ? kampfbericht(aktuell, aufstellung) : undefined;
   }), [abschluss, aufstellung]);
   const lebensanzeige = useRef({ wert: 0, maximum: 0 });
+  const vorratAbgleich = useRef<Abgleich>({ zuletzt: null });
   useLayoutEffect(() => () => { if (weltleben) weltleben.current = null; }, [weltleben]);
   const zaehler = useRef({ rollen: 0, getroffen: 0, gesetzt: 0, phase: 'bereit' as Kaempfer['phase'] });
   useLayoutEffect(() => () => {
@@ -1025,6 +1029,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // sie stehen dort, wo sie zuerst hingestellt wurden.
     const w = welt.current;
     const s = w.spielerin;
+    if (lebensvorrat) gleicheAb(vorratAbgleich.current, lebensvorrat.current, s);
     if (weltleben) {
       const anzeige = lebensanzeige.current;
       anzeige.wert = s.leben; anzeige.maximum = s.werte.lebenMax;
@@ -1160,6 +1165,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // Was die Schläge und Rollen gekostet haben, geht in die gemeinsame Kasse. Nur das — erholen
     // lässt sie `Spieler` (`ausdauerFremd`).
     ausdauer.current = s.ausdauer;
+    if (lebensvorrat) lebensvorrat.current = merke(vorratAbgleich.current, s);
     // Eine Eingabe, die im Stand nicht ausgeführt wurde, scheitert an der Ausdauer.
     if (s.puffer && s.phase === 'bereit') {
       const kosten = s.puffer.art === 'rolle' ? s.werte.rolle.kosten : naechsterSchlag(s, s.puffer.art).schlag.kosten;
@@ -1809,7 +1815,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
         // Wie die Spielfigur (`figur/kette.ts`): Folgeschlag steigt am Einstieg ein; steht noch einer aus, endet die
         // Erholung in der Kettenpose (die Kette eines Gegners beginnt erst nach der ganzen Erholung — Regel).
         const km = KETTENMARKEN.get(c.clip), m = F.marke;
-        m.scheitel = c.scheitel; m.durchzug = c.durchzug; m.dauer = d; m.einstieg = km?.einstieg; m.kettenpose = km?.kettenpose;
+        m.scheitel = c.scheitel; m.durchzug = c.durchzug; m.dauer = d; m.einstieg = km?.einstieg; m.kettenpose = km?.kettenpose; m.kontakt = km?.kontakt;
         zeit = hiebClipzeit(g.phase, g.zeit, s, m, folge, g.folge.length > 0 ? 0.999 : KOMBO_AB);
       } else {
         const start = folge ? c.scheitel * 0.5 : 0;

@@ -246,6 +246,14 @@ for (const [name, m] of Object.entries(marken.clips)) {
     bogen = Math.max(bogen, d.clone().addScaledVector(sehne.clone().normalize(), -d.dot(sehne.clone().normalize())).length());
   }
   const bogenAnteil = bogen / Math.max(1e-6, sehne.length());
+  // D782: Die Kontaktmarke ist gemessen, nicht geschätzt — erstes Bild mit 90 % der grössten Reichweite vor dem Becken.
+  if (m.kontakt !== undefined) {
+    const reich = (f: number) => stelle(clip, f, mass, m.bildrate).schlagpunkt.clone().sub(bei(f).pelvis).dot(VORN);
+    const bilder = Array.from({ length: Math.round((D - S) * 10) + 1 }, (_, i) => S + i / 10);
+    const weit = bilder.map(reich), max = Math.max(...weit);
+    const soll = bilder[weit.findIndex(v => v >= 0.9 * max)];
+    pruefe(`${name}: Kontaktmarke ${m.kontakt} am gemessenen Ankommen (Bild ${soll.toFixed(1)} ± 0,25)`, Math.abs(m.kontakt - soll) <= 0.25);
+  }
   if (m.art === 'hieb') pruefe(`${name}: Handbahn ist ein Bogen (${(bogenAnteil * 100).toFixed(0)} % der Sehne ≥ 6 %)`, bogenAnteil >= 0.06);
   // 5. Gegenbewegung: Die Spitze geht vor dem Schlag gegen die Schlagrichtung
   const schlag = bei(D).spitze.clone().sub(bei(S).spitze).normalize();
