@@ -301,7 +301,8 @@ owns: *.ts, *.tsx
 | `bewohner/bemerkungen.ts` | D862 · Was jemand im Vorbeigehen sagt. Rein. |
 | `bewohner/tageslauf.ts` | D862 · Fahrplan über den Tag und Aufenthalt zu jeder Sekunde. Rein. |
 | `bewohner/pruefung.ts` | D862 · Sackgassen, tote Verweise, unerreichbare Knoten; für `validate` und Test. Rein. |
-| `bewohner/geleit.ts` | D867 · Jemand geht ein Stück mit und redet dabei. Rein, noch nicht in der Szene. |
+| `bewohner/geleit.ts` | D867 · Jemand geht ein Stück mit und redet dabei; `nebenher` für jemanden auf gleicher Höhe (D870). Rein. |
+| `bewohner/fuehrung.ts` | D868–D870 · Wer nicht seinem Tag folgt: fester Platz mit Herantreten, Geleit. Rein; die Übergabe setzt `benutzeBewohner.ts`. |
 | `bewohner/gang.ts` | D864 · Schalter `BEWOHNER_AN`, `Tagesgang` je Figur, `LAGE` zwischen Szene und Oberfläche. |
 | `bewohner/benutzeBewohner.ts` | D864 · Einziger Anschluss für `main.tsx`: Uhr, Gespräch, Bemerkungen, Speichern. |
 | `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. |

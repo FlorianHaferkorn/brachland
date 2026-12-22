@@ -1,0 +1,133 @@
+/** D868–D870: der Platz des Wolfs am Bach, die zwei Schritte der Magd und wer ein Stück mitgeht. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { Bewohner, Gespraech, Stueck } from '../src/data/schema.js';
+import { baueGeleitgang, Standgang } from '../src/bewohner/fuehrung.js';
+import { aufWeg, nebenher, wegseite } from '../src/bewohner/geleit.js';
+import { erwartetSpieler, stehtBeimWolf, stuecktiere, uebergabeziel, wolfWeichtVor, type Stueckstand } from '../src/spiel/stueck.js';
+import { weichtVor } from '../src/spiel/eimer.js';
+
+type P = [number, number];
+const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
+const s = Stueck.parse(lies('content/stueck/der-eimer.json'));
+const [magd, alte, bursche] = ['magd', 'alte', 'bursche'].map(n => Bewohner.parse(lies(`content/bewohner/dorf-${n}.json`)));
+const region = lies('content/regions/oental.json');
+const [sued, west, nord, ost] = region.bbox;
+const m = ([la, lo]: readonly number[]): P => [((lo - west) / (ost - west) - .5) * (ost - west) * 111320 * Math.cos((sued + nord) / 2 * Math.PI / 180),
+  ((nord - la) / (nord - sued) - .5) * (nord - sued) * 111320];
+const d = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const zurStrecke = (p: P, a: P, b: P) => {
+  const q = d(a, b) ** 2 || 1, t = Math.min(1, Math.max(0, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / q));
+  return d(p, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+};
+const wolf = m(s.wolf.bach.ort), amBach = m(magd.plaetze.bach.ort), platz = m(magd.plaetze[s.uebergabe.platz].ort), w = s.wolf.weicht;
+const rein: Stueckstand = { besiegt: [], gereinigt: [s.wolf.id], fragmente: ['eimer-am-becken'] };
+
+test('Der Wolf sitzt etwa sechs Meter vom Platz der Magd und auf keinem ihrer Wege', () => {
+  assert(Math.abs(d(wolf, platz) - 6) < .5, `${d(wolf, platz)} m`);
+  assert(d(wolf, platz) > w.unter, 'an ihrem Platz allein löst sie nichts aus');
+  for (const weg of magd.wege) {
+    const p = [magd.plaetze[weg.von].ort, ...weg.punkte, magd.plaetze[weg.nach].ort].map(m);
+    // Der Weg beginnt an ihrem Platz; er führt nirgends näher heran als dieser und nie unter die Grenze.
+    for (let i = 1; i < p.length; i++) assert(zurStrecke(wolf, p[i - 1], p[i]) > w.unter + .3, `${weg.von}–${weg.nach}`);
+  }
+  assert.equal(stuecktiere(s, rein, true)[0].ruht, true, 'er läuft dort nicht umher');
+  assert.equal(stuecktiere(s, rein, false)[0].ruht, undefined);
+});
+
+test('Zwei Schritte auf den Spieler zu bringen sie unter die Grenze, wenn er auf der Seite des Wolfs steht', () => {
+  const zuWolf = Math.atan2(wolf[1] - platz[1], wolf[0] - platz[0]), u = s.uebergabe;
+  for (let grad = -180; grad <= 180; grad += 5) for (const fern of [2.8, 4, 6.5]) {
+    const r = zuWolf + grad * Math.PI / 180, spieler: P = [platz[0] + Math.cos(r) * fern, platz[1] + Math.sin(r) * fern];
+    const ziel = uebergabeziel(s, platz, spieler, wolf);
+    assert(d(ziel, platz) <= u.schritte * u.weite + 1e-9, 'nicht mehr als zwei Schritte');
+    assert(d(ziel, spieler) < d(platz, spieler), 'sie kommt ihm näher');
+    const wer = wolfWeichtVor(s, weichtVor(s, rein, 1), wolf, new Map([['dorf-magd', { x: ziel[0], z: ziel[1] }]]));
+    if (Math.abs(grad) <= 75) assert(wer, `${grad}° auf ${fern} m`);
+    if (Math.abs(grad) >= 120) assert.equal(wer, null, `${grad}°: Sie geht vom Wolf weg`);
+  }
+});
+test('Wer den Weg von der Mulde herunterkommt und sie anspricht, steht auf der richtigen Seite', () => {
+  // Das Geleit läuft denselben Weg hinauf; heim kommt man ihn umgekehrt.
+  const weg = s.geleit!.weg.map(m), von = weg[1];
+  for (const fern of [2.8, 4, 6.5]) {
+    const t = fern / d(von, platz), spieler: P = [platz[0] + (von[0] - platz[0]) * t, platz[1] + (von[1] - platz[1]) * t];
+    assert(d(uebergabeziel(s, platz, spieler, wolf), wolf) < w.unter, `${fern} m`);
+  }
+});
+
+test('Alte und Bursche treten bis auf zwei Meter an ihn heran, vor ihnen und vor dem Spieler weicht er nicht', () => {
+  for (const b of [alte, bursche]) {
+    const p = b.plaetze['beim-wolf'], stand = { ort: m(p.ort), drehung: p.blick * Math.PI / 180, platz: 'beim-wolf', tritt: 1 }, g = new Standgang(() => stand);
+    let nah = Infinity;
+    const x: P[] = [];
+    for (let t = 0; t < 60; t += 1) { const a = g.jetzt(t * 1000); x.push([a.x, a.z]); nah = Math.min(nah, d([a.x, a.z], wolf)); }
+    assert(Math.abs(nah - w.vertraut) < .15, `${b.id}: ${nah} m`);
+    assert(new Set(x.map(String)).size === 2, 'tritt heran und wieder zurück');
+    assert.equal(wolfWeichtVor(s, weichtVor(s, rein, 1), wolf, new Map([[b.id, { x: x[10][0], z: x[10][1] }]])), null);
+  }
+  // Wer auf Gesprächsnähe an die Magd herankommt, spricht sie an und nicht einen von den beiden.
+  const r = Math.atan2(wolf[1] - platz[1], wolf[0] - platz[0]);
+  for (let g = -90; g <= 90; g += 10) {
+    const p: P = [platz[0] + Math.cos(r + g * Math.PI / 180) * 3.2, platz[1] + Math.sin(r + g * Math.PI / 180) * 3.2];
+    for (const b of [alte, bursche]) assert(d(m(b.plaetze['beim-wolf'].ort), p) - 1 > 3.2, `${b.id} bei ${g}°`);
+  }
+});
+test('Bis zur Übergabe bleibt die Magd an ihrem Platz, danach gilt wieder ihr Tag', () => {
+  assert.equal(erwartetSpieler(s, rein, true), true);
+  assert.equal(erwartetSpieler(s, rein, false), false);
+  assert.equal(erwartetSpieler(s, { ...rein, gereinigt: [], besiegt: [s.wolf.id] }, true), false);
+  assert.equal(erwartetSpieler(s, { ...rein, bewohner: { je: { 'dorf-magd': { merker: { 'wolf-rein': 1.7 } } } } }, true), false);
+});
+test('Beim Wolf stehen sie nur am Tag der Rückkehr, und nicht, wer schon vom Wasser getrunken hat', () => {
+  const gesagt = { ...rein, bewohner: { je: { 'dorf-magd': { merker: { 'wolf-rein': 1.7 } } } } };
+  assert.equal(stehtBeimWolf(s, rein, true, 'dorf-alte', ['dorf-magd'], 1.6), true);
+  assert.equal(stehtBeimWolf(s, rein, false, 'dorf-alte', ['dorf-magd'], 1.6), false, 'noch in Sicht der Mulde');
+  assert.equal(stehtBeimWolf(s, gesagt, true, 'dorf-alte', ['dorf-magd'], 1.9), true);
+  assert.equal(stehtBeimWolf(s, gesagt, true, 'dorf-alte', ['dorf-magd'], 2.3), false);
+  assert.equal(stehtBeimWolf(s, rein, true, 'dorf-alte', ['dorf-magd', 'dorf-alte'], 1.6), false);
+  assert.equal(stehtBeimWolf(s, { ...rein, gereinigt: [], besiegt: [s.wolf.id] }, true, 'dorf-alte', [], 1.6), false);
+  assert.equal(stehtBeimWolf(s, rein, true, 'dorf-magd', [], 1.6), false);
+});
+
+/** Die Figur folgt der Führung wie in der Szene, der Spieler läuft den Weg ab. */
+function gehe(geleit: NonNullable<typeof s.geleit>, start: P, tempo: number, sekunden: number, andere: P) {
+  const weg = geleit.weg.map(m), gesagt: string[] = [], figur: P = [...start];
+  let weit = 0, vorbei = 0, spieler = aufWeg(weg, 0).ort;
+  const g = baueGeleitgang(geleit, weg, { spieler: () => spieler, figur: id => (id === geleit.wer ? figur : andere), imKampf: () => false,
+    ruht: () => false, bereit: () => vorbei === 0, sagt: t => gesagt.push(t), vorbei: () => { vorbei++; } });
+  const spur: { abstand: number; seite: number; s: number }[] = [];
+  for (let t = 0; t < sekunden; t += 1 / 30) {
+    weit += tempo / 30; spieler = aufWeg(weg, weit).ort;
+    const a = g(t * 1000);
+    if (!a) continue;
+    const fern = d([a.x, a.z], figur), schritt = Math.min(fern, a.tempo * (fern > .6 ? 1.3 : 1) / 30);
+    if (fern > 1e-9) { figur[0] += (a.x - figur[0]) / fern * schritt; figur[1] += (a.z - figur[1]) / fern * schritt; }
+    if (!vorbei) spur.push({ abstand: d(figur, spieler), seite: wegseite(weg, Math.min(weit, 1e9), figur), s: weit });
+  }
+  return { gesagt, spur, vorbei, weg };
+}
+test('Der Bursche geht in der Szene bis zu den Spuren mit und danach nicht noch einmal', () => {
+  const x = gehe(s.geleit!, m(bursche.plaetze.bach.ort), 4.2, 260, amBach);
+  assert.deepEqual(x.gesagt, [s.geleit!.anfang, ...s.geleit!.saetze.map(y => y.sagt), s.geleit!.abschied]);
+  assert.equal(x.vorbei, 1);
+  assert(x.spur.every(p => p.abstand < 9), `${Math.max(...x.spur.map(p => p.abstand))}`);
+});
+test('Die Magd geht wirklich neben ihm und wechselt auf die Seite, die der Bursche nicht sieht', () => {
+  const g = magd.geleit!, b = m(bursche.plaetze.bach.ort), x = gehe(g, amBach, 4.2, 60, b);
+  assert.deepEqual(x.gesagt, [...g.saetze.map(y => y.sagt), g.abschied]);
+  const neben = x.spur.filter(p => p.s > g.neben!.beiMeter + 12 && p.s < 34);
+  assert(neben.length > 20 && neben.every(p => p.abstand < 2), `${Math.max(...neben.map(p => p.abstand))}`);
+  const zum = wegseite(x.weg, 5, b);
+  assert.equal(x.spur.find(p => p.s > 5)!.seite, zum, 'erst auf der Seite des Burschen');
+  assert(neben.every(p => p.seite === -zum), 'dann auf der anderen');
+  assert(x.spur.filter(p => p.s > 4).every(p => p.abstand > .75), 'sie läuft nicht durch ihn hindurch');
+});
+test('Was das Gespräch ankündigt, erzählt es nicht selbst', () => {
+  const k = Gespraech.parse(lies('content/gespraeche/magd.json')).knoten['morgen-tragen'];
+  assert.doesNotMatch(JSON.stringify(k), /nebeneinander|andere Seite/);
+  assert.deepEqual(k.folgen, [{ art: 'merke', merker: magd.geleit!.nachMerker }]);
+  const [x, z] = nebenher([[0, 0], [100, 0]], 50, [50, 0], 1, 1.1);
+  assert.deepEqual([x, +z.toFixed(2)], [50, 1.1]);
+});

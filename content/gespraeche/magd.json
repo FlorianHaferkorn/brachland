@@ -20,7 +20,8 @@
     "eimer-oben": "Gesagt, dass der Eimer oben am Becken stand (Wahrheit).",
     "eimer-unterwegs": "Gesagt, er habe unterwegs gelegen (Lüge).",
     "eimer-geschwiegen": "Den Eimer hingestellt und nichts gesagt.",
-    "wasser-weg": "Der Brachgänger hat das Wasser vor ihr ausgeschüttet."
+    "wasser-weg": "Der Brachgänger hat das Wasser vor ihr ausgeschüttet.",
+    "traegt-mit": "Der Spieler trägt ihr am Morgen den Eimer, sie geht neben ihm her (D870)."
   },
   "einstiege": [
     {
@@ -1906,7 +1907,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Haben Sie kurz Zeit? Der große muss zum Schuppen, und mir tut das Kreuz weh."
+              "sagt": "Haben Sie kurz Zeit? Der große muss ein Stück den Weg hinauf, da holt ihn der Wirt ab, und mir tut das Kreuz weh."
             }
           ]
         }
@@ -1927,15 +1928,15 @@
         {
           "zeilen": [
             {
-              "tut": "Sie gehen ein Stück nebeneinander. Als der Bursche herschaut, wechselt sie auf Ihre andere Seite."
-            },
-            {
-              "sagt": "Die Alte hat heut früh schon gefragt, warum ich so lang brauch. Ich hab gesagt, weil der Bach so wenig hat."
-            },
-            {
-              "sagt": "Da vorn können Sie ihn abstellen. Danke."
+              "sagt": "Den da. Ein Stück hinauf, ich geh mit."
             }
           ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "traegt-mit"
         }
       ]
     },
