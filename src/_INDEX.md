@@ -263,6 +263,7 @@ owns: *.ts, *.tsx
 | `ui/heldVorschauKamera.ts` | D709 · Abstand und Bildausschnitt für Gesicht und ganze Figur im Editor. |
 | `ui/heldEditorEingabe.ts` | D691 · Steuerkreuz und Bestätigung bei der Figurenwahl. |
 | `ui/kampfmenueEingabe.ts` | D683 · Knopffokus, Richtung und Bestätigung im Kampf. |
+| `world/nahlaub.ts` | D727 · Laub dicht vor der Kamera gerastert ausblenden. |
 | `world/weidensicht.ts` | D677 · Freie Sicht in Kameranähe bei den Wehrweiden. |
 | `world/brutgelege.ts` | D663 · Torfnester mit Wurzeln und Schalen am Gelege der Brutmutter. |
 | `world/pegellatte.ts` | D659 · Alter Pegel am Fundort mit Draht und 19 Kerben. |

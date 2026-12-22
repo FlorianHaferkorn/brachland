@@ -3779,5 +3779,46 @@ Dichte 2, Reihenfolge alt/neu/neu/alt, CPU 48–61 % belegt:
 | Wehr | 30,5 / 30,3 | 30,0 / 30,4 | 43,6 / 52,3 | 52,1 / 50,6 | 300 / 218 | 104 / 70 | 29 / 44 | 39 / 34 |
 | Hof | kein Ergebnis | 28,5 / 29,2 | – | 52,9 / 52,0 | – | 70 / 74 | – | 55 / 41 |
 
-Am Hof brach der alte Weg in beiden Läufen am Wegpunkt bei (1395, 408) ab, weil die Figur dort zu wenig vorankam; ob der Stillstand der Grund ist, ist nicht
-geprüft. Median und p95 ändern sich nicht. Das Ziel „keine Bilder über 50 ms“ ist weiter verfehlt.
+Am Hof brach der alte Weg in beiden Läufen am Wegpunkt bei (1395, 408) ab, weil die Figur dort zu wenig vorankam. In einem dritten Lauf kam er durch: Spitze alt
+352,5 ms, neu 72,0 ms. Der Abbruch ist also kein sicherer Beleg für den Stillstand. Median und p95 ändern sich nicht. Das Ziel „keine Bilder über 50 ms“ ist weiter verfehlt.
+
+## D726 — Machbarkeitsprobe WebGPU und Meshlets
+
+Stand 22.12.2026. Probe `../src/probe/webgpuStauwehr.ts`, nicht das Spiel: `/probe-webgpu.html?fahrt=wehrwald&last=1` ergänzt 352 Häuser und 1.500 gerechnete
+Baumstämme (4,5 Mio. Dreiecke), alle mit Schattenwurf. „WebGL2“ ist das Ersatz-Backend desselben `WebGPURenderer`, nicht der `WebGLRenderer` des Spiels.
+Gleiche Kamera, 2880 × 1800, je zwei Läufe, zweite Runde rückwärts. „Stand“ wartet nach jedem Bild auf die GPU.
+
+Nur Boden, Wasser, Häuser, Stämme und Schatten (`&halme=0&karten=0&ssr=0&ao=0&traa=0&bauten=0`):
+
+| Fall | Median B/s | p95 ms | Stand ms | davon CPU ms | Aufrufe | Speicher MB |
+|---|---:|---:|---:|---:|---:|---:|
+| WebGL2 | 64,1 / 69,9 | 19,3 / 16,1 | 15,1 / 13,9 | nicht trennbar | 108 | 385 |
+| WebGPU | 147,1 / 151,5 | 7,8 / 7,5 | 11,1 / 11,6 | 1,0 / 2,1 | 108 | 385 |
+| WebGPU mit Meshlets | 123,5 / 131,6 | 9,4 / 8,2 | 11,6 / 11,7 | 1,7 / 2,5 | 2 | 542 |
+
+Mit 713.000 Laubkarten und Nachbearbeitung (`&halme=0`):
+
+| Fall | Median B/s | p95 ms | Stand ms | davon CPU ms | Speicher MB |
+|---|---:|---:|---:|---:|---:|
+| WebGL2 | 9,6 / 10,0 | 116 / 112 | 104 / 99 | nicht trennbar | 979 |
+| WebGPU | 9,3 / 9,3 | 209 / 210 | 113 / 114 | 17 / 20 | 979 |
+| WebGPU mit Meshlets | 11,7 / 11,3 | 524 / 523 | 116 / 117 | 19 / 21 | 1080 |
+
+- **Meshlets: kein Gewinn, Probe beendet.** Ohne Laub sind sie langsamer als WebGPU allein und brauchen 157 MB mehr. Mit Laub ist der Median höher, dafür stehen
+  einzelne Bilder eine halbe Sekunde. Die Bilder der drei Fälle zeigen im Vergleich keinen Unterschied.
+- **WebGPU ohne Meshlets** ist bei reiner Dreieckslast in Fahrt gut doppelt so schnell, im Stand 1,2- bis 1,35-mal. Warum beide Werte auseinanderliegen, ist nicht
+  geklärt. Mit Laub und Nachbearbeitung ist der Vorteil weg. Auf das Spiel lässt sich das nicht übertragen.
+- **Was die Meshlet-Pipeline laut three r187 nicht zeichnet:** `transparent`, `alphaHash`, Alpha-to-Coverage, beidseitige Flächen, `vertexColors`, SkinnedMesh, Morphs und
+  Verformung im Eckpunktprogramm. Damit fallen Laub, Gras, Wind, Figuren und Wasser heraus. Unsere Baumdateien führen Stamm und Laub in einem Netz und müssten getrennt werden.
+- **Umfang eines Umstiegs:** 50 `onBeforeCompile`-Eingriffe, 13 `ShaderMaterial`, rund 3.500 markierte GLSL-Zeilen in 55 Dateien müssten nach TSL, am meisten Haus, Bänder,
+  Boden, Wind und Nachbearbeitung. Danach steht jede abgenommene Ansicht neu zur Prüfung.
+- Ungültig und nicht gewertet: ein Lauf ohne Häuser und ein Lauf mit `mrt=0`, in dem Zeichenaufrufe scheiterten.
+
+## D720, Nachtrag — Kosten je Netzfamilie bei einem Pixel
+
+`node tools/mess/strecken.mjs --port 4185 --strecke hof --vorlauf 12 --profil --rang --json rang.json` ordnet alle Netze nach Familien. Einzeln abgeschaltet spart keine
+Familie so viel, wie sie allein kostet; darum stehen drei Maße nebeneinander: allein im Bild, das Bild ohne sie, und sie als einzige mit echtem Programm. Dazu trennt
+der Lauf Eckpunkt- und Fragmentprogramm für Boden, Häuser und Bäume und zählt die Uploads je Bild. Ergebnisse folgen mit dem Paket, das sie verwendet.
+
+Bodenteile (`--profil --boden`, volle Fläche, Hof, ein Lauf, zwei Ablesungen): unverändert 41,4–43,4 ms, ohne Detailnormalen 38,8/39,0, ohne beide Parallaxen 38,3/38,8,
+schmaler Lagenwechsel 43,5/42,0, Lagen unter 6 % ausgelassen 42,3/43,3, reines Standardmaterial 28,8/27,9. Die beiden sparsamen Varianten bringen nichts und sind verworfen.
