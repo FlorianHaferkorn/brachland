@@ -6,7 +6,7 @@
  * und der Schulterversatz zählt mit — eine Kamera, die erst durch den Versatz in einem Stamm steht,
  * wird nicht genommen.
  */
-import { armMitSicht, freieLaenge, hangHebung, gierNachlauf, GIER_SPRUNG, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt } from '../src/kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, gierNachlauf, GIER_SPRUNG, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt, schulterSeite, SCHULTER_NAH, SCHULTER_BREIT } from '../src/kampf/sichtlinie.js';
 
 let ok = 0, fehler = 0;
 function pruefe(was: string, gut: boolean, info = '') {
@@ -93,6 +93,15 @@ pruefe('Ausfahren weich', kuerzungSchritt(3, 0, 1 / 60) > 2.8 && kuerzungSchritt
   for (let i = 0; i < 90; i++) rest = gierNachlauf(rest, 0, 1 / 60);
   pruefe('… und ist nach 1,5 s angekommen', Math.abs(rest) < 0.01, rest.toFixed(4));
   pruefe('voller Kreis ist kein Sprung', Math.abs(gierNachlauf(0, 2 * Math.PI, 1 / 60)) < 1e-9);
+}
+
+{
+  // D790: In der Tiefe der Figur läuft die Sehlinie um `versatz · d / (arm + d)` an ihrer Mitte vorbei.
+  const vorbei = (d: number) => schulterSeite(d, 6) * d / (6 + d);
+  pruefe('nahes Ziel: Versatz breiter', schulterSeite(2, 6) === SCHULTER_BREIT && vorbei(2) >= 0.54, vorbei(2).toFixed(2));
+  pruefe('mittleres Ziel: liegt neben der Figur', vorbei(3) >= 0.599 && vorbei(4) >= 0.599, `${vorbei(3).toFixed(2)} ${vorbei(4).toFixed(2)}`);
+  pruefe('fernes Ziel: wie bisher', schulterSeite(15, 6) === SCHULTER_NAH);
+  pruefe('ganz nah oder gleicher Ort: gedeckelt', schulterSeite(0, 6) === SCHULTER_BREIT);
 }
 
 console.log(`\n${ok} bestanden, ${fehler} fehlgeschlagen\n`);

@@ -182,3 +182,17 @@ export function gierNachlauf(rest: number, delta: number, dt: number): number {
   const d = um(delta);
   return um(Math.abs(d) > GIER_SPRUNG ? rest + d : rest) * (1 - Math.min(1, dt * KAMERA_NACHZUG));
 }
+
+/** Schulterversatz der Zielkamera (m): normal (D167) und höchstens. */
+export const SCHULTER_NAH = 0.85, SCHULTER_BREIT = 2.2;
+/** So weit (m) soll das Ziel in der Tiefe der Figur neben ihrer Mitte liegen — im Bild geprüft: 0,45 m liessen den Wolf halb verdeckt. */
+export const SCHULTER_FREI = 0.6;
+
+/**
+ * D790: Wie weit die Zielkamera seitlich versetzt steht. Die Sehlinie zum Ziel läuft in der Tiefe der Figur um
+ * `versatz · abstand / (arm + abstand)` an ihr vorbei — bei festem Versatz und nahem Ziel also durch ihren Rücken:
+ * Der Gegner auf Bissweite war hinter der eigenen Figur nicht zu lesen. Nahes Ziel, breiterer Versatz.
+ */
+export function schulterSeite(abstand: number, arm: number): number {
+  return Math.max(SCHULTER_NAH, Math.min(SCHULTER_BREIT, SCHULTER_FREI * (arm + abstand) / Math.max(abstand, 0.5)));
+}
