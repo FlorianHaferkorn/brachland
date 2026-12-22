@@ -105,3 +105,16 @@ export function hiebClipzeit(
  * (`betaeubt`); jeder andere Treffer spielt den kurzen `HitRecieve`, wie die Gegner.
  */
 export const trefferClipName = (phase: string): 'Kampf_Rueckstoss' | 'HitRecieve' => (phase === 'betaeubt' ? 'Kampf_Rueckstoss' : 'HitRecieve');
+
+/**
+ * D787: Zeichenzeit eines Tierangriffs. Die Regel setzt den Schaden im ersten Augenblick von `aktiv`
+ * (`echtzeit.ts`); der gezeichnete Satz begann erst dort und war am Ende von `aktiv` vorn — das Tier traf, während
+ * es noch zurückgelehnt stand. Der Satz läuft jetzt in seiner alten Dauer **vor** diesem Augenblick (höchstens im
+ * halben Vorlauf), das Ausholen davor entsprechend schneller. Nur Darstellung; Bogen und Glühen folgen der Regel.
+ */
+export function satzZeit<P extends string>(phase: P, zeit: number, s: { vorlauf: number; aktiv: number }): { phase: P | 'vorlauf' | 'aktiv'; zeit: number } {
+  if (phase === 'aktiv') return { phase: 'aktiv', zeit: s.aktiv };
+  if (phase !== 'vorlauf') return { phase, zeit };
+  const satz = Math.min(s.aktiv, s.vorlauf / 2), rest = zeit - (s.vorlauf - satz);
+  return rest < 0 ? { phase: 'vorlauf', zeit: zeit * s.vorlauf / (s.vorlauf - satz) } : { phase: 'aktiv', zeit: (rest / satz) * s.aktiv };
+}
