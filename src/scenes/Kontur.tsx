@@ -47,7 +47,8 @@ import * as THREE from 'three';
 import { zeichneNachSpiegel } from '../world/spiegelbild.js';
 import { useFrame, useThree } from '@react-three/fiber';
 import { MSAA, ABGLEICH_AN, AO_RUHIG, TAA_AN, KUWAHARA_AN, BLATTVERLAUF_AN, AFRAME_AN } from '../world/echt.js';
-import { AO_LICHT_AN } from '../world/echt.js';
+import { AO_LICHT_AN, KRONENLICHT_AN } from '../world/echt.js';
+import { ortsnaehe } from '../world/ortlicht.js';
 import { AO_NORMAL_GLSL } from '../world/aonormale.js';
 import { TAA_MASKE_GLSL } from '../world/taamaske.js';
 import { VOLUMENNEBEL_FRAGMENT } from '../world/volumennebel.js';
@@ -933,7 +934,8 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     u.tFarbe.value = ziel.rt.texture;
     u.tTiefe.value = ziel.rt.depthTexture;
     u.tAO.value = aoAn ? ziel.aoZiel.texture : null;
-    u.uAO.value = aoAn ? ao : 0;
+    // D744: Im gebackenen Ortslicht steckt die Verdeckung schon; hier bleiben nur Fugen und Kontakte.
+    u.uAO.value = aoAn ? ao * (KRONENLICHT_AN ? 1 - .6 * ortsnaehe(k.position) : 1) : 0;
     u.uTexel.value.set(1 / ziel.rt.width, 1 / ziel.rt.height);
     u.uAFrame.value = AFRAME_AN ? ziel.rt.width / 1280 : 0;
     u.uTexelAO.value.set(1 / ziel.aoZiel.width, 1 / ziel.aoZiel.height);

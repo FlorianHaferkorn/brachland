@@ -1,9 +1,9 @@
 /** D565: zwei trilinear gefilterte Lichtfelder pro Ort. Die Sonne bleibt beweglich. */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useLoader } from '@react-three/fiber';
 import type { Bauwerk } from './bauwerke.js';
-import { FELSLAUB_AN } from './echt.js';
+import { FELSLAUB_AN, KRONENLICHT_AN } from './echt.js';
 
 import { dekodiereOrtlicht, type Lichtfeld } from './regionslicht.js';
 
@@ -34,9 +34,30 @@ export function mitDurchlicht(fragment: string): string {
         * diffuseBRDF * vec3(.80, .95, .40);`));
 }
 
+/** Räume mit gebackenem Ortslicht; mehrere Teile eines Bauwerks melden denselben Raum. */
+const raeume = new Set<THREE.Box3>();
+/**
+ * D744: 1 im Raum eines gebackenen Ortslichts, nach aussen in 12 m auf 0. Das Ortslicht enthält die Himmelsverdeckung
+ * schon; das Schlussbild nimmt seine eigene Verdeckung dort zurück, sonst zählt sie doppelt und die Mauern saufen ab.
+ */
+export function ortsnaehe(ort: THREE.Vector3): number {
+  let d = Infinity;
+  for (const r of raeume) d = Math.min(d, r.distanceToPoint(ort));
+  return 1 - THREE.MathUtils.smoothstep(d, 0, 12);
+}
+export function meldeOrtsraum(raum: THREE.Box3): () => void {
+  raeume.add(raum);
+  return () => { raeume.delete(raum); };
+}
+
 export function useOrtlicht(b: Bauwerk, hoehe: number) {
   const [feld] = useLoader(Lichtlader, aktiv && b.ortlicht
     ? [`/${b.ordner}/${b.name}-ortlicht.bin?v=${b.ortlicht}`] : []);
+  useEffect(() => {
+    if (!feld) return;
+    const start = feld.start.clone().add(new THREE.Vector3(b.ursprung.x, hoehe, b.ursprung.z));
+    return meldeOrtsraum(new THREE.Box3(start, start.clone().addScaledVector(feld.masse, feld.schritt)));
+  }, [feld, b, hoehe]);
   return useMemo(() => feld && ((material: THREE.MeshStandardMaterial, art: 'fest' | 'blatt' | 'halm' | 'krone' = 'fest') => {
     const vorher = material.onBeforeCompile;
     const schluessel = material.customProgramCacheKey();
@@ -68,6 +89,10 @@ export function useOrtlicht(b: Bauwerk, hoehe: number) {
           vec3 richtung = inverseTransformDirection(directionalLights[0].direction, viewMatrix);
           float passt = smoothstep(.85, .998, dot(richtung, uLichtSonne));
           vec4 ortReflex = texture(uLichtReflex, ortUv);
+          ${art === 'krone' && KRONENLICHT_AN ? `
+            // D744: Eine Büschelkarte zeigt der Sonne die ganze Fläche, die Blätter darauf hängen aber in jede
+            // Richtung. Bei kugelförmiger Verteilung trifft im Mittel halb so viel Licht je Blattfläche.
+            reflectedLight.directDiffuse *= .55;` : ''}
           ${art === 'krone' ? `
             // Eine Büschelkarte fasst viele Blätter zusammen. In tieferen Lagen
             // erreicht sie weniger Gegenlicht durch die davorliegenden Blätter.

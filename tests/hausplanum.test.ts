@@ -47,6 +47,13 @@ test('Abstand zum Ring ist innen null', () => {
   assert.equal(abstandZumRing(13, 12, haus(0, 0)), 5);
 });
 
+test('Wandabstand für den Hofrasen: im Haus null, davor in Metern, ohne Haus unendlich', () => {
+  const p = baueHausplanum([eintrag(haus(0, 0))], hang, frei);
+  assert.equal(p.wandabstand(5, 4), 0);
+  assert.ok(Math.abs(p.wandabstand(11.4, 4) - 1.4) < 1e-9);
+  assert.equal(p.wandabstand(400, 4), Infinity);
+});
+
 test('Freitreppe: erst über 20 cm, Steigung höchstens 17 cm, letzte Stufe erreicht den Boden', () => {
   assert.equal(stufenzahl(1, .85), 0);
   assert.ok(Math.abs(2 * STEIGUNG + AUFTRITT - .63) < 1e-9);

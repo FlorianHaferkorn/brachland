@@ -396,8 +396,8 @@ STIMMUNG.zielbildfels = {
   sonne: '#ffd49b', sonneStaerke: 5.0,
   umgebung: '#6f6252', umgebungStaerke: 1.7,
   belichtung: 1.95,
-  // Grauolives Zenit und warmer Dunst über den gestaffelten Fernrücken des Zielbilds.
-  zenit: '#62685e', horizont: '#82755e', himmel: '#7a6a58', wolken: 0.68,
+  // D744: Blaues Zenit zwischen den Wolken wie im Zielbild, warmer Dunst über den gestaffelten Fernrücken.
+  zenit: '#606e6c', horizont: '#82755e', himmel: '#7a6a58', wolken: 0.56,
   nebel: '#736a55', nebelNah: 60, nebelFern: 2400,
   randFarbe: '#ffd29a', randStaerke: 0.45,
 };

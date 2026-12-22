@@ -162,7 +162,9 @@ export async function pruefeWehr(setzen = false) {
     );
   }
   console.log('Standorte', wald.length, weiden.length, 'im Wasser', imWasser, 'mit Ufersaum', anzahl);
-  if (!setzen || !anzahl) return { anzahl, imWasser, bestand: bestand.length };
+  // D745: Standorte für die Weltbäume (`tools/wehrbaeume.ts`): Fußpunkt, Art und Höhe des Holzes.
+  const baeume = wald.map((w) => ({ x: w.ort.x, z: w.ort.z, nadel: w.nadel, holz: w.g.box.max.y - w.g.box.min.y }));
+  if (!setzen || !anzahl) return { anzahl, imWasser, bestand: bestand.length, baeume };
   if (bestand.length !== 208) throw Error('Abweichender Waldexport. Vor dem Setzen die Stammzuordnung prüfen.');
   // Weiden liegen als getrennte Objekte in zwei Dateien.
   for (const w of weiden)
@@ -234,6 +236,6 @@ export async function pruefeWehr(setzen = false) {
       .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
     await io.write('public/bauten/stauwehr-' + t + '.glb', doc);
   }
-  return { anzahl, imWasser, bestand: bestand.length };
+  return { anzahl, imWasser, bestand: bestand.length, baeume };
 }
 if (process.argv[1]?.endsWith('wehrwald.ts')) await pruefeWehr(process.argv.includes('--setzen'));

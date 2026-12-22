@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { ShaderChunk, ShaderLib } from 'three';
-import { mitDurchlicht } from '../src/world/ortlicht.js';
+import { meldeOrtsraum, mitDurchlicht, ortsnaehe } from '../src/world/ortlicht.js';
 
 test('Durchlicht greift in die direkte Beleuchtung von three.js und hebt die Halmnormale an', () => {
   const vorher = ShaderLib.physical.fragmentShader, nachher = mitDurchlicht(vorher);
@@ -20,4 +21,13 @@ test('Ein Blatt gibt nie mehr Licht ab, als auf es fällt', () => {
   // Rückwurf plus Durchlass bleibt für Albedo bis 0,5 unter 1.
   for (const f of faktor) assert.ok(f > 0 && .5 * (1 + f) <= 1);
   assert.ok(faktor[1]! > faktor[0]! && faktor[0]! > faktor[2]!, 'durchscheinendes Laub ist gelbgrün');
+});
+
+test('Verdeckung im Schlussbild: im Raum des Ortslichts zurückgenommen, nach 12 m wie sonst', () => {
+  const ab = meldeOrtsraum(new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(10, 5, 10)));
+  assert.equal(ortsnaehe(new THREE.Vector3(5, 2, 5)), 1);
+  assert.equal(ortsnaehe(new THREE.Vector3(16, 2, 5)), .5);
+  assert.equal(ortsnaehe(new THREE.Vector3(30, 2, 5)), 0);
+  ab();
+  assert.equal(ortsnaehe(new THREE.Vector3(5, 2, 5)), 0);
 });

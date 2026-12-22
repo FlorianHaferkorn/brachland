@@ -69,6 +69,10 @@ export function mitWeidensicht(material: MeshStandardMaterial, haupt: Camera,
     shader.uniforms.uWeideOben = { value: oben };
     shader.uniforms.uWeideUnten = { value: unten };
     shader.fragmentShader = 'uniform vec3 uWeideOben, uWeideUnten;\n' +
-      shader.fragmentShader.replace(anker, glsl + anker);
+      (shader.fragmentShader.includes(anker) ? shader.fragmentShader.replace(anker, glsl + anker)
+        // D745: Hängekarten haben keine Lochschwelle. Dort löst sich das Blatt im Bildraster auf.
+        : shader.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+  { float schwelle = 1.0; ${glsl}
+    if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > schwelle) discard; }`));
   };
 }
