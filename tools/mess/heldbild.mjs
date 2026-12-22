@@ -1,7 +1,7 @@
 /**
  * Gestalten so, wie das Spiel sie zeigt: Loader, `legeGestaltAn` und Clipbank wie in `RegionsSzene`, ohne Welt.
  *   node tools/mess/heldbild.mjs <ziel> "<name>=<pfad.glb>[,…]" "<ansicht>[@Clip:zeit[:Lidschluss]][,…]" [haar]
- * Ansichten: kopf, profil, drei, hinten, stand, ruecken, seite, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung.
+ * Ansichten: kopf, profil, drei, hinten, stand, ruecken, seite, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung, Dichte 2 wie im Spiel: Die Bilder sind doppelt so gross wie die Masse unten.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -23,7 +23,7 @@ const { outputFiles } = await build({
     const r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = T.CustomToneMapping; r.toneMappingExposure = 2 ** .55;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
-    document.body.appendChild(r.domElement);
+    r.setPixelRatio(2); document.body.appendChild(r.domElement);
     const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const szene = new T.Scene(), kamera = new T.PerspectiveCamera(28, 1, .05, 50);
     szene.background = new T.Color('#77706a');

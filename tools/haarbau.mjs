@@ -92,13 +92,15 @@ export function baueHaar(kopf, grund, knoten, { saat = 7 } = {}) {
   const JE = 30;
   for (let i = 0; i < 2 * JE; i++) {
     const seite = i % 2 ? 1 : -1, t = ((i >> 1) + .15 + .7 * zufall()) / JE, nacken = t > .74, ohr = t > .4 && t <= .74, az = seite * (60 + (ohr || nacken ? 110 : 80) * t), el = nacken ? -13 + 9 * zufall() : ohr ? 12 + 16 * zufall() : 6 + 34 * zufall();
-    const d0 = richtung(az, Math.max(el, linie(az) + 1)), w0 = plus(MITTE, d0, haut(d0) + .006 + .008 * zufall()), lang = nacken ? .025 + .04 * zufall() : ohr ? .045 + .065 * zufall() : .075 + .085 * zufall(), aussen = eins([d0[0], 0, d0[2]]), n = nacken ? 11 : 18;
-    const ph = 6.28 * zufall(), gang = lang / (.045 + .03 * zufall()), weit = .0035 + .006 * zufall(), ab = .006 + .026 * zufall(), seitl = [aussen[2], 0, -aussen[0]], vorn = um(.016), bahn = [];
+    const d0 = richtung(az, Math.max(el, linie(az) + 1)), w0 = plus(MITTE, d0, haut(d0) + .006 + .008 * zufall()), lang = nacken ? .025 + .04 * zufall() : ohr ? .045 + .065 * zufall() : .075 + .085 * zufall(), aussen = eins([d0[0], 0, d0[2]]), n = nacken ? 12 : 23;
+    const ph = 6.28 * zufall(), gang = lang / (.058 + .045 * zufall()), weit = .003 + .0055 * zufall(), ab = .006 + .026 * zufall(), seitl = [aussen[2], 0, -aussen[0]], vorn = um(.016), bahn = [];
     for (let j = 0; j < n; j++) {
       const s = j / (n - 1), a = weit * weich(0, .35, s) * (1 - .3 * s), w = ph + 6.28 * gang * s; let p = plus(plus(plus(w0, aussen, ab * Math.sin(Math.min(1, s * 1.4) * 1.57)), [0, -1, 0], lang * s ** 1.15), seitl, vorn * s);
       const d = eins(sub(p, MITTE)), f = haut(d) + .005 - Math.hypot(...sub(p, MITTE)); if (f > 0 && p[1] > 1.57) p = plus(p, d, f);
       bahn.push(plus(plus(p, aussen, .6 * a * Math.cos(w)), seitl, a * Math.sin(w)));
     }
+    // Wo die Kopfhaut die Bahn hinausschiebt, entstünde ein Knick.
+    for (let k = 0; k < 2; k++) for (let j = 1; j < n - 1; j++) bahn[j] = bahn[j].map((v, q) => .5 * v + .25 * (bahn[j - 1][q] + bahn[j + 1][q]));
     // Zwei gekreuzte Karten mit fester Querrichtung, die zweite schmaler. Drehten sie sich mit der Welle, sähen sie wie geflochten aus.
     for (const dreh of i % 3 ? [0, 1] : [0]) karte(bahn, dreh || i % 4 ? 5 + (i >> 1) % 2 : 3, s => (dreh ? .0042 : .0062) * (.75 + .5 * (i % 5) / 4) * (.7 + .3 * weich(0, .2, s)) * (1 - .3 * s), .95 + um(.14), { quer: (j, t) => { const q = eins(sub(seitl, t.map(v => v * dot(seitl, t)))); return dreh ? eins(kreuz(t, q)) : q; }, kopfform: .7 });
   }
@@ -125,10 +127,10 @@ export function baueHaar(kopf, grund, knoten, { saat = 7 } = {}) {
 export async function haarbild(kb = 128, h = 1024) {
   const b = kb * FELDER, d = new Uint8Array(b * h * 4), zufall = i => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
   for (let k = 0; k < FELDER; k++) {
-    const voll = k === VOLL, zahl = voll ? 46 : k < 3 ? 40 : k < 5 ? 24 : 11, hoehe = new Float32Array(kb * h).fill(-1), licht = new Float32Array(kb * h).fill(.5), deck = new Float32Array(kb * h);
+    const voll = k === VOLL, zahl = voll ? 60 : k < 3 ? 60 : k < 5 ? 34 : 15, hoehe = new Float32Array(kb * h).fill(-1), licht = new Float32Array(kb * h).fill(.5), deck = new Float32Array(kb * h);
     if (voll) deck.fill(1);
     for (let i = 0; i < zahl; i++) {
-      const q = k * 100 + i * 9.3, spitze = voll ? 1.2 : k < 5 ? .7 + .4 * zufall(q) : .8 + .25 * zufall(q), x0 = (i + .5 + .7 * (zufall(q + 1) - .5)) / zahl, zieh = k < 5 ? .12 : .5, breit = (voll ? 2.6 : k < 3 ? 2.5 : k < 5 ? 2.1 : 3.2) * (.7 + .6 * zufall(q + 2)), hell = .42 + .5 * zufall(q + 3), tief = zufall(q + 4), f1 = 3 + 5 * zufall(q + 5), p1 = 6.28 * zufall(q + 6);
+      const q = k * 100 + i * 9.3, spitze = voll ? 1.2 : k < 5 ? .7 + .4 * zufall(q) : .8 + .25 * zufall(q), x0 = (i + .5 + .7 * (zufall(q + 1) - .5)) / zahl, zieh = k < 5 ? .12 : .5, breit = (voll ? 2 : k < 3 ? 1.8 : k < 5 ? 1.6 : 2.1) * (.7 + .6 * zufall(q + 2)), hell = .5 + .36 * zufall(q + 3) + .1 * Math.sin(x0 * 14 + k), tief = zufall(q + 4), f1 = 3 + 5 * zufall(q + 5), p1 = 6.28 * zufall(q + 6);
       for (let y = 0; y < h; y++) {
         const t = y / h, rest = klemme((spitze - t) / .22), anf = voll ? 1 : klemme(t / (.02 + .05 * zufall(q + 7)) ); if (rest <= 0) break;
         const x = (.5 + (x0 - .5) * (1 - zieh * t) * .94 + .022 * Math.sin(f1 * t + p1) + .008 * Math.sin(17 * t + p1 * 3)) * kb, w = breit * (.3 + .7 * rest) * anf;

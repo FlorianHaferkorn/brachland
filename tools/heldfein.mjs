@@ -209,20 +209,37 @@ function beschmutze(n, stiefel) {
  * Nase, Mund und Kinn sitzen schon auf der richtigen Höhe. Lid, Wimpern und Augapfel wachsen um denselben Punkt, sonst klafft das Lid.
  * Er liegt an der Hornhaut: Um die Mitte des Augapfels gewachsen, stünde die Braue 5 mm vor.
  */
-const AUGE = [.0306, 1.6524, -.076], AUGWEITE = 1.12;
+const AUGE = [.0306, 1.6524, -.076], AUGWEITE = 1.12, AUGBREITE = 1.2, LIDRUHE = .17, AUGAPFEL = [.031, 1.652, -.0475];
 const stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const buckel = (a, b, c, d, v) => stufe(a, b, v) * stufe(d, c, v);
 function zuege([x, y, z], ball = false) {
   const m = Math.sign(x) || 1, s = Math.abs(x), a = ball ? 1 : stufe(.036, .018, Math.hypot(s - AUGE[0], y - AUGE[1])) * stufe(0, -.03, z) * stufe(.002, .015, s), f = 1 + (AUGWEITE - 1) * a;
-  let X = AUGE[0] + (s - AUGE[0]) * f, Y = AUGE[1] + (y - AUGE[1]) * f; const Z = AUGE[2] + (z - AUGE[2]) * f; if (ball) return [m * X, Y, Z];
+  let X = AUGE[0] + (s - AUGE[0]) * (1 + ((ball ? AUGWEITE : AUGBREITE) - 1) * a), Y = AUGE[1] + (y - AUGE[1]) * f; const Z = AUGE[2] + (z - AUGE[2]) * f; if (ball) return [m * X, Y, Z];
   X *= 1 - .09 * buckel(1.588, 1.6, 1.618, 1.636, y) * stufe(.034, .018, s) * stufe(-.07, -.085, z);
-  X *= 1 + .1 * buckel(1.555, 1.57, 1.588, 1.598, y) * stufe(.044, .026, s) * stufe(-.05, -.07, z);
+  X *= 1 + .045 * buckel(1.555, 1.57, 1.588, 1.598, y) * stufe(.044, .026, s) * stufe(-.05, -.07, z);
   X += .0042 * buckel(1.55, 1.582, 1.602, 1.645, y) * stufe(.022, .046, s) * stufe(.035, .0, z);
-  const braue = buckel(1.652, 1.662, 1.674, 1.692, y) * stufe(0, -.03, z), innen = stufe(0, .006, s) * stufe(.03, .014, s) * braue; X += .003 * innen; Y -= .0006 * innen; // ohne zusammengezogene Stirn
+  const braue = buckel(1.652, 1.662, 1.674, 1.692, y) * stufe(0, -.03, z), innen = stufe(0, .006, s) * stufe(.03, .014, s) * braue; X += .0047 * innen; Y -= .0006 * innen; // ohne zusammengezogene Stirn
   Y -= .0022 * stufe(.036, .052, s) * braue; // Brauenende fällt ab
   assert(X >= 0, 'Gesichtshälften überlappen'); return [m * X, Y, Z];
 }
+/** Ruhelage des Oberlids: Im Zielbild deckt es den oberen Rand der Iris. Das Lid gleitet dabei auf der Kugel, gerade verschoben schnitte es in den Augapfel. */
+function senkeLid(n) {
+  for (let i = 0; i < n.pos.length; i += 3) {
+    const l = n.lid.slice(i, i + 3); if (Math.hypot(...l) < 1e-6) continue;
+    const p = n.pos.slice(i, i + 3), c = [Math.sign(p[0]) * AUGAPFEL[0], AUGAPFEL[1], AUGAPFEL[2]], zu = p.map((v, k) => v + l[k]), r = Math.hypot(...sub(p, c)) * (1 - LIDRUHE) + Math.hypot(...sub(zu, c)) * LIDRUHE, d = eins(sub(p.map((v, k) => v + LIDRUHE * l[k]), c));
+    for (let k = 0; k < 3; k++) { n.pos[i + k] = c[k] + d[k] * r; n.lid[i + k] = zu[k] - n.pos[i + k]; }
+  }
+}
+/** Mittellinie der Brauen je 2 mm Abstand von der Gesichtsmitte. `schlanke` zieht sie auf die gemessene Dicke zusammen (Zielbild 28 statt 37 Punkte). */
+const BRAUENFELD = .002; let brauenlinie;
+const istBraue = ([x, y, z]) => y > 1.6595 && y < 1.6925 && z < -.045 && Math.abs(x) > .006 && Math.abs(x) < .058;
+function schlanke(n) {
+  const f = new Map(); for (let i = 0; i < n.pos.length; i += 3) { const p = n.pos.slice(i, i + 3); if (!istBraue(p)) continue; const k = Math.floor(Math.abs(p[0]) / BRAUENFELD), g = f.get(k) ?? [0, 0]; g[0] += p[1]; g[1]++; f.set(k, g); }
+  brauenlinie = x => { const t = Math.abs(x) / BRAUENFELD - .5, k = Math.floor(t); let s = 0, w = 0; for (let j = -2; j <= 3; j++) { const g = f.get(k + j); if (!g || g[1] < 40) continue; const q = Math.exp(-((t - k - j) ** 2) / 3); s += q * g[0] / g[1]; w += q; } return w > .4 ? s / w : null; };
+  for (let i = 0; i < n.pos.length; i += 3) { const p = n.pos.slice(i, i + 3); if (!istBraue(p)) continue; const m = brauenlinie(p[0]); if (m !== null) n.pos[i + 1] = m + (p[1] - m) * .72; }
+}
 function forme(n, ball) {
+  if (n.lid) senkeLid(n);
   if (n.lid) for (let i = 0; i < n.pos.length; i += 3) { const p = n.pos.slice(i, i + 3), a = zuege(p, ball), b = zuege(p.map((v, k) => v + n.lid[i + k]), ball); for (let k = 0; k < 3; k++) n.lid[i + k] = b[k] - a[k]; }
   schneide(n, p => zuege(p, ball));
 }
@@ -230,7 +247,7 @@ const teile = new Map(), protokoll = []; let kopfroh, grundroh, knotenroh, hell 
 for (const k of studie.getRoot().listNodes()) for (const p of k.getMesh()?.listPrimitives() ?? []) {
   const mat = p.getMaterial(), name = k.getName(), roh = lies(p, k.getMesh(), mat.getBaseColorFactor());
   const vorher = roh.idx.length / 3;
-  if (/^(Kopf|Augapfel_|Brauen)/.test(name)) forme(roh, name.startsWith('Augapfel_'));
+  if (/^(Kopf|Augapfel_|Brauen)/.test(name)) forme(roh, name.startsWith('Augapfel_')); if (name === 'Brauen und Wimpern') schlanke(roh);
   if (name === 'Kopf') kopfroh = roh.pos; if (name === 'Haargrund') grundroh = roh.pos; if (name === 'Knoten') { hebeKnoten(roh.pos); knotenroh = roh.pos; }
   if (name === 'Haar_Long') hell = roh.far.reduce((a, b) => a + b, 0) / roh.far.length;
   if (ERSETZT.includes(name)) { protokoll.push([name, mat.getName(), vorher, 0]); continue; }
@@ -240,7 +257,7 @@ for (const k of studie.getRoot().listNodes()) for (const p of k.getMesh()?.listP
   // Die Eckfarbe der Studie halbiert das Jackenbild ein zweites Mal, im Spiellicht blieb davon Schwarz.
   if (name === 'BL_Jacke') n.far = n.far.map((v, i) => Math.min(1, v * [1.32, 1.36, 1.36][i % 3]));
   // Dunkler als in der Studie, sonst steht der Schulterbesatz hellgrau im Licht. Rot : Grün : Blau wie am Kragen (1 : 1,04 : 0,58).
-  if (name === 'BL_Kapuze') n.far = n.far.map((_, i) => [.46, .435, .43][i % 3]);
+  if (name === 'BL_Kapuze') n.far = n.far.map((_, i) => [.62, .6, .58][i % 3]);
   if (name.startsWith('BL_')) schneide(n);
   if (/_Legs$|_Feet$/.test(name)) beschmutze(n, name.endsWith('Feet'));
   protokoll.push([name, mat.getName(), vorher, n.idx.length / 3]);
@@ -279,6 +296,14 @@ function trenne(n, feld) {
   }
   n.idx = idx; return kanten;
 }
+/** Glättet ein Netz `runden` Mal über seine Kanten (gleiche Orte gelten als eine Ecke) und trägt es um `dicke` · `wo(p)` nach aussen auf. */
+function bausche(n, runden, dicke, wo) {
+  const ort = new Map(), zu = [], P = []; for (let i = 0; i < n.pos.length / 3; i++) { const p = n.pos.slice(3 * i, 3 * i + 3), k = p.map(v => Math.round(v * 2e4)).join(); if (!ort.has(k)) { ort.set(k, P.length); P.push(p); } zu.push(ort.get(k)); }
+  const nachbar = P.map(() => new Set()); for (let t = 0; t < n.idx.length; t += 3) for (let j = 0; j < 3; j++) { const a = zu[n.idx[t + j]], b = zu[n.idx[t + (j + 1) % 3]]; if (a !== b) { nachbar[a].add(b); nachbar[b].add(a); } }
+  let Q = P; for (let r = 0; r < runden; r++) for (const w of [.5, -.42]) Q = Q.map((p, i) => { const g = [...nachbar[i]]; if (!g.length) return p; const m = [0, 1, 2].map(k => g.reduce((a, b) => a + Q[b][k], 0) / g.length); return p.map((v, k) => v + w * (m[k] - v)); }); // Taubin: glättet ohne zu schrumpfen
+  const N = P.map(() => [0, 0, 0]); for (let i = 0; i < zu.length; i++) for (let k = 0; k < 3; k++) N[zu[i]][k] += n.nor[3 * i + k];
+  Q = Q.map((p, i) => { const e = eins(N[i]), d = dicke * wo(p); return p.map((v, k) => v + d * e[k]); }); for (let i = 0; i < zu.length; i++) for (let k = 0; k < 3; k++) n.pos[3 * i + k] = Q[zu[i]][k];
+}
 const TIEF = 1.425, OFFEN = .8; // V-Spitze unter der Halsgrube, halbe Breite je Meter Höhe
 {
   const jacke = hol('BL_Jacke').n, kopf = hol('Kopf').n, bewegt = [];
@@ -302,6 +327,16 @@ const TIEF = 1.425, OFFEN = .8; // V-Spitze unter der Halsgrube, halbe Breite je
   // Der Schlauchkragen gibt vorn nach, darunter liegt eine zweite, braune Kapuze.
   const kragen = hol('Kragen'), k = kragen.n, vorn = (x, z) => stufe(-.03, -.09, z) * stufe(.12, .03, Math.abs(x));
   for (let i = 0; i < k.pos.length; i += 3) { const g = vorn(k.pos[i], k.pos[i + 2]); k.pos[i + 1] -= .032 * g; k.pos[i + 2] -= .014 * g; }
+  // Dicker Wollstoff wirft wenige runde Wülste. Die Studie faltet ihn wie ein dünnes Tuch: erst glätten, dann 7 mm auftragen, unten hängt er schwerer durch.
+  bausche(k, 5, .007, ([x, y, z]) => .55 + .45 * stufe(1.55, 1.43, y));
+  { // Das innere Kapuzenblatt liegt auf der Jacke auf: Wo es in ihr steckt, rückt es davor, Aussenseite 6 mm über der Innenseite.
+    const j = hol('BL_Jacke').n, Z = .012, feld = new Map(), f = (a, b) => a * 1000 + b;
+    for (let t = 0; t < j.idx.length; t += 3) { const P = [0, 1, 2].map(q => j.pos.slice(3 * j.idx[t + q], 3 * j.idx[t + q] + 3)); if (P.some(p => p[2] < .04 || p[1] < 1.28 || Math.abs(p[0]) > .24)) continue;
+      for (let u = 0; u <= 6; u++) for (let v = 0; u + v <= 6; v++) { const q = [0, 1, 2].map(k => P[0][k] + (P[1][k] - P[0][k]) * u / 6 + (P[2][k] - P[0][k]) * v / 6), k = f(Math.floor(q[0] / Z), Math.floor(q[1] / Z)); feld.set(k, Math.max(feld.get(k) ?? -9, q[2])); } }
+    const n = hol('BL_Kapuze').n; let gehoben = 0; for (let i = 0; i < n.pos.length; i += 3) { const [x, y, z] = n.pos.slice(i, i + 3); if (z < .05 || y > 1.47) continue; let m = -9; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) m = Math.max(m, feld.get(f(Math.floor(x / Z) + a, Math.floor(y / Z) + b)) ?? -9); const auf = n.nor[i + 2] > 0 ? .011 : .005; if (m > 0 && z < m + auf && z > m - .05) { n.pos[i + 2] = m + auf; gehoben++; } }
+    console.log('Kapuze auf die Jacke gelegt:', gehoben, 'Ecken'); }
+  { const h = hol('BL_Kapuze').n, voll = ([x, y, z]) => stufe(.168, .2, z) * stufe(.15, .06, Math.abs(x)) * buckel(1.335, 1.385, 1.44, 1.5, y); // Hängender Kapuzensack am Rücken: 2,5 cm Volumen, nur das äussere Blatt. Mit dem inneren hob er vom Rücken ab.
+    for (const n of [h, hol('BL_Kapuzenfutter').n, hol('BL_Kapuzenfalz_und_Naht').n]) { for (let i = 0; i < n.pos.length; i += 3) { const v = voll(n.pos.slice(i, i + 3)); n.pos[i + 2] += .025 * v; n.pos[i + 1] -= .01 * v; } glaette(n, n.pos.keys().filter(i => i % 3 === 0).map(i => i / 3)); } }
   glaette(k, k.pos.keys().filter(i => i % 3 === 0).map(i => i / 3));
   const roh = verringere(Object.fromEntries(Object.entries(k).map(([n, w]) => [n, Array.isArray(w) ? [...w] : w])), 2100);
   // Nur der Teil am Hals: Weiter aussen kreuzten sich die Falten beider Lagen und Braun schlug fleckig durch.
@@ -313,6 +348,35 @@ const TIEF = 1.425, OFFEN = .8; // V-Spitze unter der Halsgrube, halbe Breite je
   }
   teile.set('Innenkapuze/Köper', { n: innen, mat: kragen.mat }); protokoll.push(['Innenkapuze', 'Köper', 0, innen.idx.length / 3]);
 }
+/**
+ * Umgebungsverschattung aus der echten Geometrie in die Eckfarbe: Ohrmuschel, Lider, Nase, Hals unter Kinn und Kragen, Falten.
+ * Ohne sie war der Hals 35 % heller als im Zielbild und die Kapuze wirkte wie Papier. Strahlen enden nach `WEIT`.
+ */
+const WEIT = .09, STRAHLEN = 56;
+function verschatte() {
+  const D = [], ZELLE = .012, gitter = new Map(), schluessel = (a, b, c) => (a + 512) * 1048576 + (b + 512) * 1024 + c + 512;
+  for (const [k, { n }] of teile) { if (/^Brauen/.test(k)) continue; for (let t = 0; t < n.idx.length; t += 3) {
+    const P = [0, 1, 2].map(j => n.pos.slice(3 * n.idx[t + j], 3 * n.idx[t + j] + 3)), u = [0, 1, 2].map(j => Math.floor(Math.min(P[0][j], P[1][j], P[2][j]) / ZELLE)), o = [0, 1, 2].map(j => Math.floor(Math.max(P[0][j], P[1][j], P[2][j]) / ZELLE)), nr = D.length / 9;
+    D.push(...P[0], ...sub(P[1], P[0]), ...sub(P[2], P[0])); for (let a = u[0]; a <= o[0]; a++) for (let b = u[1]; b <= o[1]; b++) for (let c = u[2]; c <= o[2]; c++) { const q = schluessel(a, b, c); (gitter.get(q) ?? gitter.set(q, []).get(q)).push(nr); }
+  } }
+  const F = Float64Array.from(D), marke = new Int32Array(F.length / 9).fill(-1); let lauf = 0;
+  const treffer = (o, d) => { // Abstand zum nächsten Dreieck, sonst WEIT. Gang durch die Zellen in halben Zellschritten.
+    lauf++; let best = WEIT, alt = -1; for (let s = 0; s < WEIT; s += ZELLE * .5) { if (best < s - ZELLE) break; const q = schluessel(Math.floor((o[0] + d[0] * s) / ZELLE), Math.floor((o[1] + d[1] * s) / ZELLE), Math.floor((o[2] + d[2] * s) / ZELLE)); if (q === alt) continue; alt = q;
+      for (const t of gitter.get(q) ?? []) { if (marke[t] === lauf) continue; marke[t] = lauf; const i = 9 * t, e1x = F[i + 3], e1y = F[i + 4], e1z = F[i + 5], e2x = F[i + 6], e2y = F[i + 7], e2z = F[i + 8], px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x, det = e1x * px + e1y * py + e1z * pz; if (Math.abs(det) < 1e-14) continue;
+        const tx = o[0] - F[i], ty = o[1] - F[i + 1], tz = o[2] - F[i + 2], u = (tx * px + ty * py + tz * pz) / det; if (u < 0 || u > 1) continue; const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < 0 || u + v > 1) continue; const w = (e2x * qx + e2y * qy + e2z * qz) / det; if (w > 1e-5 && w < best) best = w; } }
+    return best; };
+  const R = Array.from({ length: STRAHLEN }, (_, i) => { const z = Math.sqrt(1 - (i + .5) / STRAHLEN), a = i * 2.399963, r = Math.sqrt(1 - z * z); return [r * Math.cos(a), r * Math.sin(a), z]; });
+  for (const [k, { n }] of teile) {
+    if (/^(Brauen|Haargrund|Knoten)/.test(k)) continue; const z = n.pos.length / 3, w = new Float32Array(z), haut = /^Kopf|MI_Regular/.test(k), auge = k.startsWith('Augapfel');
+    for (let i = 0; i < z; i++) { const N = eins(n.nor.slice(3 * i, 3 * i + 3)), a = eins(Math.abs(N[1]) < .9 ? kreuz(N, [0, 1, 0]) : kreuz(N, [1, 0, 0])), b = kreuz(N, a), o = [0, 1, 2].map(j => n.pos[3 * i + j] + N[j] * .0012); let s = 0;
+      for (const r of R) { const t = treffer(o, [0, 1, 2].map(j => a[j] * r[0] + b[j] * r[1] + N[j] * r[2])); s += t < WEIT ? (1 - t / WEIT) ** .6 : 0; } w[i] = 1 - s / STRAHLEN; }
+    // Einmal über die Nachbarn mitteln, sonst zeichnet das Netz sich ab.
+    const s = Float32Array.from(w), m = new Float32Array(z).fill(1); for (let t = 0; t < n.idx.length; t += 3) for (let j = 0; j < 3; j++) { const a = n.idx[t + j], b = n.idx[t + (j + 1) % 3]; s[a] += .35 * w[b]; m[a] += .35; s[b] += .35 * w[a]; m[b] += .35; }
+    // Licht, das in der Haut streut, färbt Vertiefungen rot statt grau.
+    for (let i = 0; i < z; i++) { const v = Math.max(auge ? .3 : .06, s[i] / m[i]); [haut ? .72 : auge ? .45 : 1.05, haut ? 1.02 : auge ? .5 : 1.05, haut ? 1.12 : auge ? .5 : 1.05].forEach((e, q) => { n.far[3 * i + q] = (haut ? 1 : n.far[3 * i + q]) * v ** e; }); }
+  }
+}
+verschatte();
 const gruppe = (...schluessel) => {
   const aus = leer(); let mat;
   for (const s of schluessel) {
@@ -490,7 +554,7 @@ for (const [teil, sollzahl] of Object.entries(HUELLE)) for (const [k, t] of teil
 }
 console.log('Schattenhülle', huelle.idx.length / 3, 'Dreiecke'); assert(huelle.idx.length / 3 <= 4000);
 // ---- Haar: Eckfarbe relativ zur gewählten Haarfarbe (`legeWahlAn` setzt sie als Materialfarbe), leicht entsättigt gegen Kupfer im Licht.
-const TON = [.78, 1, 1.1], straehnen = gruppe('Haargrund', 'Knoten');
+const TON = [.5, .73, 1.09], straehnen = gruppe('Haargrund', 'Knoten');
 {
   const n = straehnen.n, { n: k, zahl } = baueHaar(kopfroh, grundroh, knotenroh), z = k.pos.length / 3; console.log('Haarkarten', zahl);
   for (let i = 0; i < n.pos.length / 3; i++) { // Kappe und Knoten tragen Strähnen entlang der Höhe, dunkler als die Karten darüber.
@@ -582,6 +646,31 @@ function sprenkle(n) {
     }
   }
 }
+/** Gemalte Übergänge im Raum: Schatten unter den Brauen, Ansatzhaar auf der Stirn, Lippenrot, zwei Male auf der Wange. `f(p, farbe)` liefert je Bildpunkt drei Faktoren oder `null`. */
+function bemale(n, f) {
+  const fertig = new Uint8Array(AB * AH);
+  for (let t = 0; t < n.idx.length; t += 3) {
+    const e = [n.idx[t], n.idx[t + 1], n.idx[t + 2]], P = e.map(i => n.pos.slice(3 * i, 3 * i + 3)); if (P[0][1] < 1.5) continue;
+    const U = e.map(i => [n.uv[2 * i] * AB, n.uv[2 * i + 1] * AH]), A = (U[1][0] - U[0][0]) * (U[2][1] - U[0][1]) - (U[2][0] - U[0][0]) * (U[1][1] - U[0][1]); if (!A || U.some(u => u[0] > 1030)) continue;
+    for (let y = Math.floor(Math.min(...U.map(u => u[1]))); y <= Math.max(...U.map(u => u[1])); y++) for (let x = Math.floor(Math.min(...U.map(u => u[0]))); x <= Math.max(...U.map(u => u[0])); x++) {
+      const px = x + .5, py = y + .5, b = ((px - U[0][0]) * (U[2][1] - U[0][1]) - (U[2][0] - U[0][0]) * (py - U[0][1])) / A, c = ((U[1][0] - U[0][0]) * (py - U[0][1]) - (px - U[0][0]) * (U[1][1] - U[0][1])) / A, a = 1 - b - c, o = y * AB + x;
+      if (a < -.001 || b < -.001 || c < -.001 || fertig[o]) continue; fertig[o] = 1; const w = f([0, 1, 2].map(k => a * P[0][k] + b * P[1][k] + c * P[2][k]), felder.farbe.subarray(3 * o, 3 * o + 3)); if (w) for (let k = 0; k < 3; k++) felder.farbe[3 * o + k] = Math.min(255, Math.round(felder.farbe[3 * o + k] * w[k]));
+    }
+  }
+}
+const ansatzfeld = (() => { const Z = .006, m = new Map(), s = (a, b, c) => a + ',' + b + ',' + c; for (let i = 0; i < grundroh.length; i += 3) { const p = grundroh.slice(i, i + 3), k = s(...p.map(v => Math.floor(v / Z))); (m.get(k) ?? m.set(k, []).get(k)).push(p); }
+  return p => { const g = p.map(v => Math.floor(v / Z)); let d = 9; for (let i = -3; i < 4; i++) for (let j = -3; j < 4; j++) for (let k = -3; k < 4; k++) for (const q of m.get(s(g[0] + i, g[1] + j, g[2] + k)) ?? []) d = Math.min(d, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])); return d; }; })();
+const MALE = [[.0468, 1.615, .0011, .0021], [.0488, 1.589, .0009, .001]]; // Lage nach dem Zielbild, Halbachsen
+function hautuebergang([x, y, z], c) {
+  let w = [1, 1, 1]; const mal = (t, a) => { w = w.map((v, k) => v * (1 - a + a * t[k])); };
+  if (z < -.03 && Math.abs(x) < .06) { const m = brauenlinie(x); if (m !== null && Math.abs(y - m) < .012) mal([.5, .45, .42], .8 * Math.exp(-(((y - m) / .0027) ** 2)) * stufe(.007, .014, Math.abs(x)) * stufe(.057, .046, Math.abs(x))); }
+  const d = ansatzfeld([x, y, z]); if (d < .014) mal([.4, .34, .31], .88 * stufe(.013, .001, d) * (.62 + .38 * krume([x * 3, y, z * 3], .0016, 3)));
+  if (z < -.06 && Math.abs(x) < .03 && y > 1.568 && y < 1.6) { // Umriss der Lippen aus der Messung: Mundlinie 68,5 mm unter den Pupillen, 8,5 mm hoch, 10,5 mm tief
+    const dy = y - 1.5839, q = Math.max(0, 1 - (x / .0262) ** 2), rand = dy > 0 ? .0085 * q ** .7 : .0105 * q ** .6; mal([.9, .77, .81], stufe(rand + .0004, rand - .0012, Math.abs(dy)));
+  }
+  for (const [mx, my, a, b] of MALE) if (z < 0) { const d = Math.hypot((x - mx) / a, (y - my) / b); if (d < 1.4) mal([.5, .4, .38], stufe(1.3, .6, d)); }
+  return w;
+}
 function kopfteil(t, art, [x, y, w, h], [u0, v0, u1, v1], farbe = true) {
   const z = t.n.pos.length / 3; for (let i = 0; i < z; i++) { const u = klemme((t.n.uv[2 * i] - u0) / (u1 - u0)), v = klemme((t.n.uv[2 * i + 1] - v0) / (v1 - v0)); t.n.uv[2 * i] = (x + u * w) / AB; t.n.uv[2 * i + 1] = (y + v * h) / AH; }
   if (!farbe) t.n.far.fill(1); dazu(kopfnetz, { ...t.n, lid: t.n.lid ?? new Array(3 * z).fill(0), lidn: t.n.lidn ?? new Array(3 * z).fill(0), art: new Array(z).fill(art) });
@@ -595,17 +684,31 @@ function kopfteil(t, art, [x, y, w, h], [u0, v0, u1, v1], farbe = true) {
     await ausschnitt(feld, hand.mat[hole](), HU, HF, wange);
   }
   const stark = kopf.mat.getNormalScale(); if (stark !== 1) for (let i = 0; i < felder.normale.length; i++) if (i % 3 < 2) felder.normale[i] = Math.max(0, Math.min(255, Math.round(128 + (felder.normale[i] - 128) * stark)));
-  kopfinseln(kopf.n); kopfteil(kopf, 1, [0, 0, AB, AH], [0, 0, 1, 1], false); kopfteil(hand, 1, HF, HU, false);
-  entstraehne(kopf.n); await glaetteKehle(kopf.n); sprenkle(kopf.n);
+  kopfinseln(kopf.n); kopfteil(kopf, 1, [0, 0, AB, AH], [0, 0, 1, 1]); kopfteil(hand, 1, HF, HU);
+  entstraehne(kopf.n); await glaetteKehle(kopf.n); sprenkle(kopf.n); bemale(kopf.n, hautuebergang);
   const augeL = teil('Augapfel_L'), augeR = teil('Augapfel_R');
-  setze('farbe', await rohbild(augeL.mat.getBaseColorTexture(), 440, 440), 1064, 840, 440, 440);
+  // Das Augenbild zeigt beide Augen und ihre Rückseiten, die Iris misst darin nur 38 Punkte. Ausschnitt um die rechte Iris, beide Augen legen ihre eigene Mitte darauf.
+  const IRIS = { L: [.266, .264], R: [.2915, .7365] }, HALB = .2, fenster = ([u, v]) => [u - HALB, v - HALB, u + HALB, v + HALB], [ab0, ah0] = augeR.mat.getBaseColorTexture().getSize();
+  const augbild = await rohbild(augeR.mat.getBaseColorTexture(), 440, 440, { left: Math.round((IRIS.R[0] - HALB) * ab0), top: Math.round((IRIS.R[1] - HALB) * ah0), width: Math.round(2 * HALB * ab0), height: Math.round(2 * HALB * ah0) });
+  { // Weiches Himmelslicht über der Pupille wie im Zielbild. Das Richtungslicht des Spiels trifft die Hornhaut selten genau dort.
+    const n = augeR.n, um = []; for (let i = 0; i < n.pos.length / 3; i++) { const du = n.uv[2 * i] - IRIS.R[0], dv = n.uv[2 * i + 1] - IRIS.R[1]; if (Math.hypot(du, dv) < .06 && n.pos[3 * i + 2] < -.06) um.push([n.pos[3 * i], n.pos[3 * i + 1], du, dv]); }
+    const m = [0, 1, 2, 3].map(k => um.reduce((a, b) => a + b[k], 0) / um.length); let yy = 0, yv = 0, yu = 0; for (const u of um) { const d = u.map((v, k) => v - m[k]); yy += d[1] * d[1]; yv += d[1] * d[3]; yu += d[1] * d[2]; }
+    const mm = Math.abs(yv / yy) / 1000 * 440 / (2 * HALB), hoch = Math.sign(yv); console.log('Auge:', um.length, 'Ecken, Punkte je mm', mm.toFixed(2), 'hoch', hoch, 'schräg', (yu / yv).toFixed(2));
+    for (let y = 0; y < 440; y++) for (let x = 0; x < 440; x++) {
+      const i = 3 * (y * 440 + x), dx = (x + .5 - 220) / mm, dy = hoch * (y + .5 - 220) / mm, l = Math.hypot(dx, dy), glanz = .92 * stufe(1, .4, Math.hypot(dx / 1.5, (dy - 1.9) / 1)), innen = stufe(6.4, 5.8, l);
+      // Iris braun-oliv und nach oben dunkler, Lederhaut elfenbein statt rosa; der rote Ring der Vorlage liegt unter dem Lid nicht verdeckt.
+      const ton = innen * (.66 + .3 * stufe(2.5, -4, dy)), grau = .3 * augbild[i] + .59 * augbild[i + 1] + .11 * augbild[i + 2], leder = [1.0, .95, .89];
+      for (let k = 0; k < 3; k++) augbild[i + k] = Math.round((augbild[i + k] * ton + (1 - innen) * .84 * (.45 * augbild[i + k] + .55 * grau * leder[k])) * (1 - glanz) + [206, 212, 218][k] * glanz);
+    }
+  }
+  setze('farbe', augbild, 1064, 840, 440, 440);
   const fuelle = (x, y, w, h, rau) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) felder.rau.set([255, Math.round(rau * 255), 0], (j * AB + i) * 3); };
-  fuelle(1050, 826, 468, 468, .28); fuelle(1050, 1320, 200, 400, .6);
-  for (const a of [augeL, augeR]) kopfteil(a, .5, [1064, 840, 440, 440], [0, 0, 1, 1]);
-  const brauen = teil('Brauen und Wimpern'); for (let i = 0; i < brauen.n.far.length; i += 3) { const l = (brauen.n.far[i] + brauen.n.far[i + 1] + brauen.n.far[i + 2]) / 3 / hell; [.62, .74, .8].forEach((ton, q) => { brauen.n.far[i + q] = .5 * Math.min(1, l * ton); }); } kopfteil(brauen, 0, [1150, 1500, 1, 1], [0, 0, 1, 1]);
+  fuelle(1050, 826, 468, 468, .16); fuelle(1050, 1320, 200, 400, .6);
+  for (const [a, k] of [[augeL, 'L'], [augeR, 'R']]) kopfteil(a, .5, [1064, 840, 440, 440], fenster(IRIS[k]));
+  const brauen = teil('Brauen und Wimpern'); for (let i = 0; i < brauen.n.far.length; i += 3) { const l = (brauen.n.far[i] + brauen.n.far[i + 1] + brauen.n.far[i + 2]) / 3 / hell; [.8, 1.05, 1.25].forEach((ton, q) => { brauen.n.far[i + q] = .5 * Math.min(1, l * ton); }); } kopfteil(brauen, 0, [1150, 1500, 1, 1], [0, 0, 1, 1]);
 }
 const fertig = async (daten, w, h, name, guete) => basis.createTexture(name).setMimeType('image/webp').setImage(new Uint8Array(await sharp(daten, { raw: { width: w, height: h, channels: 3 } }).webp({ quality: guete, smartSubsample: true }).toBuffer()));
-const kopfbild = { farbe: await fertig(felder.farbe, AB, AH, 'Kopf Farbe', 90), normale: await fertig(felder.normale, AB, AH, 'Kopf Normale', 86), rau: await fertig(felder.rau, AB, AH, 'Kopf Rauheit', 78) };
+const kopfbild = { farbe: await fertig(felder.farbe, AB, AH, 'Kopf Farbe', 90), normale: await fertig(felder.normale, AB, AH, 'Kopf Normale', 80), rau: await fertig(felder.rau, AB, AH, 'Kopf Rauheit', 78) };
 
 // ---- Kleidung: gekachelte Stoffe vertragen keinen Atlas. Sie liegen als Stapel 512 × (512 · Lagen) in der Datei,
 // `src/spieler/lagenstoff.ts` macht daraus eine Bildreihe mit eigener Wiederholung je Lage.
