@@ -168,8 +168,9 @@ const KAMPF_LISTE = (KAMPF_PARAM ?? '').split(',').filter((a): a is GegnerArt =>
 const RUDEL = KAMPF_PARAM === 'rudel';
 const KAMPFPLATZ = KAMPF_PARAM === '1' || RUDEL || KAMPF_LISTE.length > 0;
 const KAMPF_AUFSTELLUNG: readonly GegnerArt[] = RUDEL ? ['wolf', 'wolf', 'wolf']
-  : KAMPF_LISTE.length === 1 ? [KAMPF_LISTE[0], KAMPF_LISTE[0]]
-  : KAMPF_LISTE.length > 1 ? KAMPF_LISTE.slice(0, 3) : ['keiler', 'grathorn'];
+  // D791: Eine Wachlinie steht allein an ihrem Posten.
+  : KAMPF_LISTE.length === 1 && KAMPF_LISTE[0] !== 'wachwolf' ? [KAMPF_LISTE[0], KAMPF_LISTE[0]]
+  : KAMPF_LISTE.length > 0 ? KAMPF_LISTE.slice(0, 3) : ['keiler', 'grathorn'];
 
 /**
  * Absetzpunkt aus der Adresse: `?absetzen=x,z` in Weltmetern.
