@@ -10,10 +10,14 @@ const kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 /** Catmull-Rom durch Stützwerte. */
 const kurve = (S, t) => { const i = Math.min(S.length - 2, Math.floor(t)), f = t - i, g = k => S[klemme(k, 0, S.length - 1)], [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)]; return b.map((_, k) => .5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f ** 3)); };
 
-/** Netz aus Ecken `P`, Vierecken `F` und Bildorten je Viereckecke. Gleiche Ecke mit gleichem Bildort bleibt eine Ecke. */
-export function netz(P, F, karte, G, nr, farbe = () => [1, 1, 1]) {
-  const N = P.map(() => [0, 0, 0]); for (const q of F) { const n = kreuz(sub(P[q[2]], P[q[0]]), sub(P[q[3] ?? q[0]], P[q[1]])); for (const i of q) for (let k = 0; k < 3; k++) N[i][k] += n[k]; }
-  const aus = { pos: [], nor: [], uv: [], far: [], gel: [], gew: [], idx: [] }, m = new Map(), ecke = (i, u) => { const s = i + ':' + u.map(v => v.toFixed(4)).join(); if (m.has(s)) return m.get(s); const j = aus.pos.length / 3; m.set(s, j); aus.pos.push(...P[i]); aus.nor.push(...eins(N[i])); aus.uv.push(...u); aus.far.push(...farbe(P[i], eins(N[i]), i)); for (let k = 0; k < 4; k++) { aus.gel.push(G[i][k] ? nr.get(G[i][k][0]) : 0); aus.gew.push(G[i][k]?.[1] ?? 0); } return j; };
+/**
+ * Netz aus Ecken `P`, Vierecken `F` und Bildorten je Viereckecke. Gleiche Ecke mit gleichem Bildort bleibt eine Ecke.
+ * `steh`: Orte in der Standhaltung und der Rückweg einer Normalen. Simulierter Stoff ist dort glatt, in der Bindepose zusammengeschoben.
+ */
+export function netz(P, F, karte, G, nr, farbe = () => [1, 1, 1], steh) {
+  const Q = steh?.P ?? P; let N = P.map(() => [0, 0, 0]); for (const q of F) { const n = kreuz(sub(Q[q[2]], Q[q[0]]), sub(Q[q[3] ?? q[0]], Q[q[1]])); for (const i of q) for (let k = 0; k < 3; k++) N[i][k] += n[k]; }
+  if (steh) N = N.map((n, i) => steh.zurueck(eins(n), i));
+  const aus = { pos: [], nor: [], uv: [], far: [], gel: [], gew: [], idx: [], ...(steh ? { steh: [] } : {}) }, m = new Map(), ecke = (i, u) => { const s = i + ':' + u.map(v => v.toFixed(4)).join(); if (m.has(s)) return m.get(s); const j = aus.pos.length / 3; m.set(s, j); aus.pos.push(...P[i]); if (steh) aus.steh.push(...Q[i]); aus.nor.push(...eins(N[i])); aus.uv.push(...u); aus.far.push(...farbe(P[i], eins(N[i]), i)); for (let k = 0; k < 4; k++) { aus.gel.push(G[i][k] ? nr.get(G[i][k][0]) : 0); aus.gew.push(G[i][k]?.[1] ?? 0); } return j; };
   F.forEach((q, f) => { const e = q.map((i, j) => ecke(i, karte[f][j])); aus.idx.push(e[0], e[1], e[2]); if (q.length > 3) aus.idx.push(e[0], e[2], e[3]); }); return aus;
 }
 /** Gitter aus Ringen gleicher Länge. `zu` schliesst jeden Ring. */
@@ -27,7 +31,7 @@ export const verbinde = L => { const a = { P: [], F: [], karte: [] }; for (const
 // ---- Gummistiefel. Je Stütze: Vorderkante (z, y), Hinterkante bzw. Sohle (z, y), halbe Breite. Der Schaft endet unter dem Knie, die Kappe lässt den Zehen Luft.
 const LEISTEN = [
   [.0, .4, .155, .397, .072], [.004, .335, .158, .33, .071], [.013, .25, .153, .245, .0645], [.017, .175, .142, .165, .056], [.004, .135, .139, .1, .051], [-.022, .115, .138, .045, .048], [-.055, .101, .124, .008, .046],
-  [-.09, .087, .06, .001, .0465], [-.12, .074, -.02, .001, .0505], [-.144, .061, -.085, .001, .0515], [-.16, .048, -.125, .001, .0465], [-.171, .034, -.155, .003, .035], [-.177, .018, -.172, .009, .012],
+  [-.09, .087, .06, .001, .0465], [-.12, .074, -.02, .001, .0505], [-.144, .061, -.085, .001, .0515], [-.16, .05, -.125, .001, .0485], [-.17, .038, -.15, .003, .042], [-.1755, .024, -.168, .008, .027], [-.1785, .019, -.176, .012, .011],
 ];
 export function stiefel(seite) {
   const x0 = .111 * seite, NR = 46, B = 30, R = [], lauf = []; let l = 0;
@@ -45,7 +49,8 @@ export function stiefel(seite) {
   const uv = (i, j) => [j / B * .34 + (seite > 0 ? .5 : 0), lauf[i]];
   // Umgeschlagener Rand oben, 5 mm dick, innen 6 cm tief: Man sieht in den Schaft hinein.
   const rand = [[.004, .0005], [.0045, .006], [.001, .0095], [-.004, .0075], [-.005, 0], [-.006, -.03], [-.007, -.06]].map(([r, h]) => R[0].map(p => { const d = [p[0] - x0 - .01 * seite, p[2] - .077], n = Math.hypot(...d); return [p[0] + d[0] / n * r, p[1] + h, p[2] + d[1] / n * r]; }));
-  const schaft = ringe(R, true, uv), kragen = wende(ringe([R[0], ...rand], true, (i, j) => [j / B * .34 + (seite > 0 ? .5 : 0), .9 + i * .012]));
+  const schaft = ringe(R, true, uv); { const z = R.at(-1), ab = schaft.P.length, l = lauf.at(-1), u = seite > 0 ? .5 : 0; schaft.P.push([0, 1, 2].map(k => z.reduce((s, p) => s + p[k], 0) / B)); for (let j = 0; j < B; j++) { schaft.F.push([ab - B + j, ab - B + (j + 1) % B, ab]); schaft.karte.push([[j / B * .34 + u, l], [(j + 1) / B * .34 + u, l], [(j + .5) / B * .34 + u, l + .01]]); } } // Die Spitze ist geschlossen.
+  const kragen = wende(ringe([R[0], ...rand], true, (i, j) => [j / B * .34 + (seite > 0 ? .5 : 0), .9 + i * .012]));
   // Sohle: 13 mm Platte, 4 mm breiter als das Oberteil, mit Absatz.
   const umriss = []; for (let j = 0; j < 40; j++) { const p = j / 40 * 2 * Math.PI, z = -.025 - .156 * Math.cos(p), t = klemme((z + .181) / .312), w = .0545 * Math.sin(p) * (1 - .24 * stufe(.3, .62, t) + .06 * stufe(.62, .85, t)); umriss.push([x0 + w * (1 + .1 * stufe(.45, .1, t)) + .005 * seite * stufe(.6, .1, t), z]); }
   const lagen = [[.985, .02], [1.03, .017], [1.03, .002], [.98, 0]].map(([g, y]) => umriss.map(([x, z]) => [x0 + (x - x0) * g, z > .035 ? y : Math.max(y, y < .01 && z > -.02 ? .004 : y), -.025 + (z + .025) * (1 + (g - 1) * .35)]));
@@ -69,7 +74,7 @@ export function baender(jacke, schuerze, ecken) {
   const nah = raster(jacke.P), alle = [...jacke.P, ...schuerze.P], NA = [...jacke.N, ...schuerze.N], nahAlle = raster(alle), aus = [];
   for (const s of [-1, 1]) {
     const e = ecken[s < 0 ? 0 : 1], wege = [[e[0] * .87, e[1] - .03, e[2]], [e[0] * .87, e[1] + .02, e[2] + .004], [s * .098, 1.41, -.085], [s * .088, 1.465, -.03], [s * .083, 1.482, .035], [s * .078, 1.455, .095], [s * .05, 1.37, .125], [0, 1.27, .125], [-s * .05, 1.17, .115], [-s * .085, TAILLE + .005, .1]];
-    const roh = Array.from({ length: 70 }, (_, i) => kurve(wege, i / 69 * (wege.length - 1))); aus.push(band(anlegen(roh, nah, jacke.P, jacke.N, s > 0 ? .004 : .0055), .03, s > 0 ? .1 : 0));
+    const roh = Array.from({ length: 70 }, (_, i) => kurve(wege, i / 69 * (wege.length - 1))); const weg = anlegen(roh, nah, jacke.P, jacke.N, s > 0 ? .004 : .0055); aus.push(band(weg.map(({ p, n }) => { const t = p[2] < 0 ? .0035 * stufe(e[1] + .02, e[1] - .002, p[1]) : 0; return { p: p.map((v, k) => v - n[k] * t), n }; }), .03, s > 0 ? .1 : 0)); // Vorn hinter den Latz genäht.
   }
   const spann = spannweite(alle.filter(p => Math.abs(p[1] - TAILLE) < .03 && Math.abs(p[0]) < .26)), rund = Array.from({ length: 97 }, (_, i) => { const w = -Math.PI + i / 96 * 2 * Math.PI, r = spann(TAILLE, w) + .003; return { p: [Math.sin(w) * r, TAILLE + .001 * Math.sin(3 * w), .02 - Math.cos(w) * r], n: [Math.sin(w), 0, -Math.cos(w)] }; });
   aus.push(band(rund, .034, .2)); const hinten = rund[0].p;
@@ -87,20 +92,21 @@ export function hemdkragen(unten) {
   for (let i = 0; i <= W; i++) {
     const u = i / W * 2 - 1, b = Math.abs(u), w = Math.PI + u * (Math.PI - OFFEN), a = w > Math.PI ? w - 2 * Math.PI : w, vorn = stufe(.62, 1, b), y0 = 1.508 - .018 * stufe(.1, .55, b) - .036 * stufe(.5, 1, b), h = .033 - .009 * vorn, r0 = .0605 + .004 * Math.sin(a) ** 2 + .003 * vorn + .0012 * Math.sin(9 * u);
     // Profil quer: Steg innen hoch, Bruch, Blatt aussen herunter; an der Spitze länger und nach vorn auslaufend.
-    const blatt = .062 + .012 * stufe(.74, 1, b), aus = .026 + .008 * (1 - vorn), P = [[0, -.008], [.0005, h * .4], [.0015, h * .9], [.004, h * 1.04], [.008, h * 1.02], [.012, h * .84], [.018, h - blatt * .5], [aus, h - blatt], [aus - .001, h - blatt - .002], [.014, h - blatt * .5]];
+    const blatt = .047 + .022 * stufe(.7, 1, b), aus = .02 + .006 * (1 - vorn), P = [[0, -.008], [.0005, h * .4], [.0015, h * .9], [.004, h * 1.04], [.008, h * 1.02], [.012, h * .84], [.018, h - blatt * .5], [aus, h - blatt], [aus - .001, h - blatt - .002], [.014, h - blatt * .5]];
     R.push(P.map(([d, y], j) => { const zug = j > 5 && j < 9 ? .16 * stufe(.76, 1, b) * (j === 6 ? .5 : 1) : 0, q = a - Math.sign(a) * zug; return [Math.sin(q) * (r0 + d), y0 + y, M - Math.cos(q) * (r0 + d)]; }));
   }
-  const g = ringe(R, false, (i, j) => [i / W * .44, j * .011]); // Das Blatt liegt auf Hemd und Jacke auf.
+  const g = wende(ringe(R, false, (i, j) => [i / W * .44, j * .011])); // Das Blatt liegt auf Hemd und Jacke auf.
   const roh = g.P; let D = roh.map((p, i) => i % 10 > 4 ? raus(p, unten, i % 10 === 9 ? .003 : .0055).map((v, k) => v - p[k]) : [0, 0, 0]);
   // Steifer Stoff: Er überspannt die Träger, statt sich an jeder Kante einzeln anzulegen.
   for (let r = 0; r < 5; r++) D = D.map((d, i) => { const a = D[i - 10] ?? d, b = D[i + 10] ?? d, m = d.map((v, k) => (a[k] + b[k]) / 2); return Math.hypot(...m) > Math.hypot(...d) ? d.map((v, k) => .3 * v + .7 * m[k]) : d.map((v, k) => .8 * v + .2 * m[k]); });
+  D = D.map((d, i) => i % 10 === 9 ? D[i - 3] : i % 10 === 8 ? D[i - 1] : d); // Die Unterseite geht mit der Oberseite, sonst stösst sie als dunkle Zacke hindurch.
   g.P = roh.map((p, i) => p.map((v, k) => v + D[i][k])); return g;
 }
 /** Haut unter dem Kragensteg: Der Steg umschliesst den Hals eng, was sonst durch den Stoff stiesse, rückt 2,5 mm nach innen. Vorn im Ausschnitt und 2 cm über dem Kragen bleibt der Hals, wie er ist. */
 export function unterKragen(p) {
-  const M = .034, OFFEN = .4, a = Math.atan2(p[0], M - p[2]), w = a < 0 ? a + 2 * Math.PI : a, b = Math.abs((w - Math.PI) / (Math.PI - OFFEN)), r = Math.hypot(p[0], p[2] - M); if (b >= 1.06) return p;
+  const M = .034, OFFEN = .4, a = Math.atan2(p[0], M - p[2]), w = a < 0 ? a + 2 * Math.PI : a, b = Math.abs((w - Math.PI) / (Math.PI - OFFEN)), r = Math.hypot(p[0], p[2] - M); if (b >= 1.2) return p;
   const vorn = stufe(.62, 1, b), y0 = 1.508 - .018 * stufe(.1, .55, b) - .036 * stufe(.5, 1, b), h = .033 - .009 * vorn, grenze = .058 + .004 * Math.sin(a) ** 2 + .003 * vorn; if (r <= grenze) return p;
-  const t = stufe(1.06, .98, b) * stufe(y0 + h + .02, y0 + h - .002, p[1]), f = 1 + t * (grenze / r - 1); return [p[0] * f, p[1], M + (p[2] - M) * f];
+  const t = stufe(1.2, 1.02, b) * stufe(y0 + h + .02, y0 + h - .002, p[1]), f = 1 + t * (grenze / r - 1); return [p[0] * f, p[1], M + (p[2] - M) * f];
 }
 /** Schiebt einen Punkt vor alle Flächen, bis er `min` davor liegt. */
 export function raus(p, flaechen, min) { for (let r = 0; r < 3; r++) for (const f of flaechen) { const g = (f.nah ??= raster(f.P))(p, 4); let t = 0, n = [0, 0, 0], s = 0; for (const [d, i] of g) { const w = 1 / (d + .003); s += w; t += w * dot(sub(p, f.P[i]), f.N[i]); n = n.map((v, k) => v + w * f.N[i][k]); } const e = eins(n); if (g[0][0] < .04 && t / s < min) p = p.map((v, k) => v + e[k] * (min - t / s)); } return p; }

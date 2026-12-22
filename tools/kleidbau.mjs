@@ -20,8 +20,8 @@ import { baueKoerper, gelenkorte } from './koerperbau.mjs';
 import { teile } from './menschkopf.mjs';
 
 /** Körper der Magd: 45 Jahre liegen auf MPFBs Reihe zwischen jung (25) und alt (90) bei 0,31. Ein Viertel kräftiger als der Durchschnitt. */
-const ALT = .31, FUELLE = .25;
-export const MAGDKOERPER = { formen: [['young', 1 - ALT], ['old', ALT]].flatMap(([a, t]) => [[`macrodetails/caucasian-female-${a}`, t], [`macrodetails/universal-female-${a}-averagemuscle-averageweight`, t * (1 - FUELLE)], [`macrodetails/universal-female-${a}-averagemuscle-maxweight`, t * FUELLE]]) };
+const koerperform = (ALT, FUELLE) => ({ formen: [['young', 1 - ALT], ['old', ALT]].flatMap(([a, t]) => [[`macrodetails/caucasian-female-${a}`, t], [`macrodetails/universal-female-${a}-averagemuscle-averageweight`, t * (1 - FUELLE)], [`macrodetails/universal-female-${a}-averagemuscle-maxweight`, t * FUELLE]]) });
+export const MAGDKOERPER = koerperform(.31, .25), GAENGERKOERPER = koerperform(.16, .08); // Brachgängerin: Mitte dreissig, drahtig
 export const TAILLE = 1.085, BILDER = 24;
 const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const sub = (a, b) => a.map((v, k) => v - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], eins = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
@@ -55,8 +55,8 @@ function nachbarn(F, z) { const N = Array.from({ length: z }, () => new Set()); 
 const rand = F => { const m = new Map(); for (const q of F) q.forEach((a, j) => { const b = q[(j + 1) % q.length], k = Math.min(a, b) * 1e6 + Math.max(a, b); m.set(k, (m.get(k) ?? 0) + 1); }); const r = new Set(); for (const [k, n] of m) if (n === 1) { r.add(Math.floor(k / 1e6)); r.add(k % 1e6); } return r; };
 
 /** Glatter Träger der Kleidung: die Hilfsfläche `helper-tights` von MPFB, einmal unterteilt. */
-export function traeger(orte) {
-  const k = baueKoerper(MAGDKOERPER, orte), F = k.F.filter((_, i) => k.gruppe[i] === 'helper-tights'), v = verdichte(F, k.P), t = teile(v.F, v.P), nah = raster(v.P, .05);
+export function traeger(orte, form = MAGDKOERPER) {
+  const k = baueKoerper(form, orte), F = k.F.filter((_, i) => k.gruppe[i] === 'helper-tights'), v = verdichte(F, k.P), t = teile(v.F, v.P), nah = raster(v.P, .05);
   return { koerper: k, F: t.F, P: t.X, N: normalen(t.F, t.X), G: t.X.map(p => gewichte(nah(p, 4), v.von.map(i => k.G[i]))) };
 }
 export function gewichte(nah, G) { const s = new Map(); for (const [d, i] of nah) for (const [b, w] of G[i]) s.set(b, (s.get(b) ?? 0) + w / (d + .004)); const l = [...s].sort((a, b) => b[1] - a[1]).slice(0, 4), n = l.reduce((a, b) => a + b[1], 0); return l.map(([b, w]) => [b, w / n]); }
@@ -124,8 +124,9 @@ function schuerze(t, jacke) {
   return { F, start, schnitt, halt, G, karte };
 }
 
-if (process.argv[1]?.endsWith('kleidbau.mjs')) {
-  const [, , art, ordner, ziel] = process.argv, s = await ladeSkelett(), t = traeger(s.orte), j = jacke(t), teileliste = { jacke: j, schuerze: schuerze(t, j) };
+if (process.argv[1]?.endsWith('kleidbau.mjs')) (async () => { // Nicht am Modulende warten: `gaengerschnitt.mjs` lädt diese Datei ihrerseits.
+  const [, , art, ordner, ziel] = process.argv, s = await ladeSkelett(), GAENGER = process.env.FIGUR === 'brachgaengerin', t = traeger(s.orte, GAENGER ? GAENGERKOERPER : MAGDKOERPER), teileliste = {};
+  if (GAENGER) { const { feldjacke, schultertuch } = await import('./gaengerschnitt.mjs'); teileliste.feldjacke = feldjacke(t); teileliste.schultertuch = schultertuch(teileliste.feldjacke); } else { teileliste.jacke = jacke(t); teileliste.schuerze = schuerze(t, teileliste.jacke); }
   const bilder = Array.from({ length: BILDER }, (_, i) => s.haltung('Idle', stufe(0, BILDER - 1, i) * .92));
   if (art === 'vor') {
     mkdirSync(ordner, { recursive: true }); const lage = (P, G) => { const o = new Float32Array(BILDER * P.length * 3); bilder.forEach((b, f) => P.forEach((p, i) => { const v = new THREE.Vector3(...p).applyMatrix4(mische(G[i], b, s.nr)); o.set([v.x, v.y, v.z], 3 * (f * P.length + i)); })); return Buffer.from(o.buffer); };
@@ -136,8 +137,8 @@ if (process.argv[1]?.endsWith('kleidbau.mjs')) {
     mkdirSync(ziel, { recursive: true }); for (const [name, k] of Object.entries(teileliste)) {
       const roh = readFileSync(join(ordner, name + '-aus.f32')), P = new Float32Array(roh.buffer, roh.byteOffset, roh.length / 4); assert.equal(P.length, 3 * k.start.length, name);
       let ruhe = k.G.map((g, i) => new THREE.Vector3(P[3 * i], P[3 * i + 1], P[3 * i + 2]).applyMatrix4(mische(g, bilder.at(-1), s.nr).invert()).toArray().map(v => Math.round(v * 1e5) / 1e5));
-      if (name === 'jacke') Object.assign(k, verfeinere(k, ruhe)), ruhe = k.P;
+      if (name !== 'schuerze') Object.assign(k, verfeinere(k, ruhe)), ruhe = k.P;
       const aus = gzipSync(JSON.stringify({ P: ruhe, F: k.F, G: k.G.map(g => g.map(([b, w]) => [b, Math.round(w * 1e4) / 1e4])), karte: k.karte.map(q => q.map(e => e.map(v => Math.round(v * 1e4) / 1e4))) }), { level: 9 }); writeFileSync(join(ziel, name + '.json.gz'), aus); console.log(name, ruhe.length, 'Ecken', (aus.length / 1024).toFixed(0), 'KB');
     }
   } else throw new Error('vor oder nach');
-}
+})();

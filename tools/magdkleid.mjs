@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import sharp from 'sharp';
-import { ladeSkelett, normalen, raster, TAILLE, traeger, verdichte } from './kleidbau.mjs';
+import { ladeSkelett, mische, normalen, raster, TAILLE, traeger, verdichte } from './kleidbau.mjs';
 import { MPFB } from './menschkopf.mjs';
 import { baender, band, gewichteVon, hemdbrust, hemdkragen, netz, richteAus, stiefel, verbinde } from './magdteile.mjs';
 
@@ -15,14 +15,14 @@ const sub = (a, b) => a.map((v, k) => v - b[k]), plus = (a, b, t = 1) => a.map((
 const kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const linear = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
 /** Mittlerer Bildwert der Stoffkacheln in sRGB; Eckfarbe = Zielfarbe ÷ Bildmittel. */
-const GRUND = 200, zu = hex => [1, 3, 5].map(i => linear(parseInt(hex.slice(i, i + 2), 16)) / linear(GRUND));
+export const GRUND = 200, zu = hex => [1, 3, 5].map(i => linear(parseInt(hex.slice(i, i + 2), 16)) / linear(GRUND));
 /** Weiches Rauschen im Raum, 0 … 1, `m` = Fleckgrösse in Metern. */
 export function krume(p, m, saat) {
   const g = p.map(v => Math.floor(v / m)), f = p.map((v, k) => { const t = v / m - g[k]; return t * t * (3 - 2 * t); }); let s = 0;
   for (let e = 0; e < 8; e++) { const o = [e & 1, e >> 1 & 1, e >> 2], h = Math.sin((g[0] + o[0]) * 127.1 + (g[1] + o[1]) * 311.7 + (g[2] + o[2]) * 74.7 + saat) * 43758.5453; s += (h - Math.floor(h)) * o.reduce((a, v, k) => a * (v ? f[k] : 1 - f[k]), 1); }
   return s;
 }
-const mischeFarbe = (a, b, t) => a.map((v, k) => v * (1 - t) + b[k] * t), LEHM = zu('#6b563f');
+export const mischeFarbe = (a, b, t) => a.map((v, k) => v * (1 - t) + b[k] * t), LEHM = zu('#6b563f');
 
 // ---- Stoffe. Kachel in Metern: Maschen 5 mm, Fäden 1,3 mm, wie echt.
 export const LAGEN = [['Strick', .12], ['Rippe', .12], ['Leinen', .16], ['Hemd', .1], ['Gummi', .3], ['Hose', .14]];
@@ -61,19 +61,20 @@ const fGummi = p => { const lehm = stufe(.55, .8, .55 * krume(p, .04, 3) + .45 *
 const fHose = p => { const nass = stufe(.6, .42, p[1]); return mischeFarbe(HOSE.map(v => v * (.82 + .34 * krume(p, .06, 5))), LEHM.map(v => v * .7), .55 * nass * krume(p, .03, 12)); };
 
 /** Offene Kanten einer Fläche als geordnete Ringe von Eckennummern. */
-function raender(F) {
+export function raender(F) {
   const folge = new Map(), da = new Set(); for (const q of F) q.forEach((a, j) => da.add(a + ',' + q[(j + 1) % q.length])); for (const s of da) { const [a, b] = s.split(',').map(Number); if (!da.has(b + ',' + a)) folge.set(a, b); }
   const aus = []; while (folge.size) { const [a] = folge.keys(), r = [a]; let b = folge.get(a); folge.delete(a); while (b !== a && b !== undefined) { r.push(b); const c = folge.get(b); folge.delete(b); b = c; } aus.push(r); } return aus;
 }
 /** Glättet die offenen Kanten, die beim Zuschnitt aus dem Körpernetz Treppen bilden. */
-function glatterRand(k, runden) { const P = [...k.P]; for (const r of raender(k.F)) for (let n = 0; n < runden; n++) { const q = r.map((e, i) => P[e].map((v, c) => .4 * v + .3 * (P[r.at(i - 1)][c] + P[r[(i + 1) % r.length]][c]))); r.forEach((e, i) => { P[e] = q[i]; }); } return { ...k, P }; }
+export function glatterRand(k, runden) { const P = [...k.P]; for (const r of raender(k.F)) for (let n = 0; n < runden; n++) { const q = r.map((e, i) => P[e].map((v, c) => .4 * v + .3 * (P[r.at(i - 1)][c] + P[r[(i + 1) % r.length]][c]))); r.forEach((e, i) => { P[e] = q[i]; }); } return { ...k, P }; }
 /** Umgeschlagene Kante: Der Stoff biegt `dick` nach innen und läuft `tief` weit zurück. Sonst sieht jede Kante nach Papier aus. */
-function saum(k, dick, tief) {
-  const N = normalen(k.F, k.P), nach = k.P.map(() => new Set()); for (const q of k.F) for (const a of q) for (const b of q) if (a !== b) nach[a].add(b);
+export function saum(k, dick, tief) {
+  const nah = raster(k.P), N = normalen(k.F, k.P), // Der Umschlag bleibt innen: Wo der Stoff hinter der Kante einsinkt, stiesse er sonst als dunkler Schlitz hindurch.
+    innenlage = p => { for (let r = 0; r < 4; r++) { const g = nah(p, 5); let s = 0, t = 0, n = [0, 0, 0]; for (const [d, i] of g) { const w = 1 / (d + .002); s += w; t += w * dot(sub(p, k.P[i]), N[i]); n = plus(n, N[i], w); } if (t / s < -.7 * dick) break; p = plus(p, eins(n), -(t / s + .7 * dick)); } return p; }, nach = k.P.map(() => new Set()); for (const q of k.F) for (const a of q) for (const b of q) if (a !== b) nach[a].add(b);
   const P = [...k.P], F = [...k.F], G = [...k.G], karte = [...k.karte], ort = new Map(); k.F.forEach((q, f) => q.forEach((e, j) => { if (!ort.has(e)) ort.set(e, k.karte[f][j]); }));
   for (const r of raender(k.F)) { const am = new Set(r), ab = P.length, zeilen = [[dick * .55, -dick * .4], [dick, 0], [dick, tief]];
     const innen = r.map(e => { const g = [...nach[e]].filter(i => !am.has(i)), m = g.length ? [0, 1, 2].map(q => g.reduce((s, i) => s + k.P[i][q], 0) / g.length) : k.P[e], d = sub(m, k.P[e]); return eins(sub(d, N[e].map(v => v * dot(d, N[e])))); });
-    for (const [t, l] of zeilen) r.forEach((e, i) => { P.push(plus(plus(k.P[e], N[e], -t), innen[i], l)); G.push(k.G[e]); });
+    for (const [t, l] of zeilen) r.forEach((e, i) => { const p = plus(plus(k.P[e], N[e], -t), innen[i], l); P.push(l > 0 ? innenlage(p) : p); G.push(k.G[e]); });
     const n = r.length, zeile = (z, i) => z < 0 ? r[i % n] : ab + z * n + i % n; for (let z = -1; z < 2; z++) for (let i = 0; i < n; i++) { F.push([zeile(z, i + 1), zeile(z, i), zeile(z + 1, i), zeile(z + 1, i + 1)]); const u = [ort.get(r[(i + 1) % n]), ort.get(r[i])], v = (z + 1) * .006; karte.push([[u[0][0], u[0][1] + v], [u[1][0], u[1][1] + v], [u[1][0], u[1][1] + v + .006], Math.abs(u[0][0] - u[1][0]) > .1 ? [u[1][0], u[1][1] + v + .006] : [u[0][0], u[0][1] + v + .006]]); } }
   return { P, F, G, karte };
 }
@@ -96,13 +97,13 @@ function legeLatz(k, jacke) {
   return { ...k, P };
 }
 /** Bügelt Knicke aus, in denen sich das Tuch selbst durchstösst: Kein Punkt liegt weiter als `weit` von der geglätteten Fläche. Falten darunter bleiben unberührt. */
-function buegle(k, weit) {
+export function buegle(k, weit) {
   const nach = k.P.map(() => new Set()); for (const q of k.F) q.forEach((e, j) => { nach[e].add(q[(j + 1) % q.length]); nach[e].add(q.at(j - 1)); });
   const rand = new Set(raender(k.F).flat()); let S = k.P; for (let r = 0; r < 14; r++) S = S.map((p, i) => { const n = [...nach[i]].filter(b => !rand.has(i) || rand.has(b)); return p.map((v, c) => .4 * v + .6 * n.reduce((x, b) => x + S[b][c], 0) / n.length); });
   return { ...k, P: k.P.map((p, i) => { const d = sub(p, S[i]), l = Math.hypot(...d); return l <= weit ? p : S[i].map((v, c) => v + d[c] * (weit + (l - weit) * .15) / l); }) };
 }
 /** Liest ein simuliertes Teil und dreht die Flächen so, dass die Normalen vom Körper weg zeigen. */
-const lade = (ordner, name) => { const d = JSON.parse(gunzipSync(readFileSync(join(ordner, name + '.json.gz')))), N = normalen(d.F, d.P); let s = 0; d.P.forEach((p, i) => { if (Math.abs(p[0]) < .2) s += Math.sign(dot(N[i], [p[0], 0, p[2] - .02])); }); if (s < 0) { d.F = d.F.map(q => [...q].reverse()); d.karte = d.karte.map(q => [...q].reverse()); } return d; };
+export const lade = (ordner, name) => { const d = JSON.parse(gunzipSync(readFileSync(join(ordner, name + '.json.gz')))), N = normalen(d.F, d.P); let s = 0; d.P.forEach((p, i) => { if (Math.abs(p[0]) < .2) s += Math.sign(dot(N[i], [p[0], 0, p[2] - .02])); }); if (s < 0) { d.F = d.F.map(q => [...q].reverse()); d.karte = d.karte.map(q => [...q].reverse()); } return d; };
 /** Gerippter Halsbund: folgt der Ausschnittkante, 24 mm breit, 3 mm aufgetragen und nach innen umgelegt. */
 function halsbund(k) {
   const N = normalen(k.F, k.P), r = raender(k.F).map(r => ({ r, y: r.reduce((s, i) => s + k.P[i][1], 0) / r.length, x: Math.max(...r.map(i => Math.abs(k.P[i][0]))) })).filter(e => e.y > 1.36 && e.x < .3)[0].r;
@@ -113,45 +114,52 @@ function halsbund(k) {
   return { P, F, karte: K, tief: L.reduce((a, p) => p[2] < -.02 && p[1] < a[1] ? p : a, [0, 9, 0]) };
 }
 /** Knopf aus Horn: gewölbte Scheibe mit Randwulst, 17 mm. */
-function knopf(p, n) {
+export function knopf(p, n) {
   const t = eins(kreuz([0, 1, 0], n)), q = kreuz(n, t), P = [], F = [], R = [[.0085, 0], [.0085, .002], [.007, .0032], [.0045, .0022], [0, .0022]], B = 14; for (const [r, h] of R) for (let j = 0; j < B; j++) { const w = j / B * 2 * Math.PI; P.push(p.map((v, k) => v + t[k] * Math.cos(w) * r + q[k] * Math.sin(w) * r + n[k] * h)); }
   for (let i = 0; i + 1 < R.length; i++) for (let j = 0; j < B; j++) F.push([i * B + j, i * B + (j + 1) % B, (i + 1) * B + (j + 1) % B, (i + 1) * B + j]); return richteAus({ P, F, karte: F.map(f => f.map(i => [P[i][0], P[i][1]])) }, plus(p, n, -.01));
 }
 /** Aufgesetzter Flicken: die Flächen der Schürze in einem Rechteck der Bildkarte, 1,6 mm davor, mit eigener Kante. */
-function flicken(k, N, [x0, y0, x1, y1], dreh) {
+export function flicken(k, N, [x0, y0, x1, y1], dreh) {
   const f = k.F.map((_, i) => i).filter(i => { const m = [0, 1].map(a => k.karte[i].reduce((s, e) => s + e[a], 0) / 4); return m[0] > x0 && m[0] < x1 && m[1] > y0 && m[1] < y1; }), von = [...new Set(f.flatMap(i => k.F[i]))], nr = new Map(von.map((e, i) => [e, i])), c = Math.cos(dreh), s = Math.sin(dreh);
   return saum({ P: von.map(e => plus(k.P[e], N[e], .0022)), F: f.map(i => k.F[i].map(e => nr.get(e))), G: von.map(e => k.G[e]), karte: f.map(i => k.karte[i].map(([u, v]) => [u * c - v * s, u * s + v * c])) }, .0018, .004);
 }
 
 /** Alle Teile als Netze (`pos nor uv far gel gew idx lage`), dazu die Hautteile mit Ort im Hautbild. `hose`: Hosennetz der Studie. */
 export async function magdkleid(hose, ordner = 'assets/kleid') {
-  assertOrdner(ordner); const s = await ladeSkelett(), t = traeger(s.orte), nr = s.nr, teile = new Map(), roh = { jacke: glatterRand(buegle(lade(ordner, 'jacke'), .012), 12) }; roh.schuerze = glatterRand(legeLatz(buegle(lade(ordner, 'schuerze'), .009), roh.jacke.P), 6);
+  assertOrdner(ordner); const s = await ladeSkelett(), t = traeger(s.orte), nr = s.nr, teile = new Map(), roh = { jacke: glatterRand(buegle(lade(ordner, 'jacke'), .012), 12) }; { const { P, F, karte } = roh.jacke; F.forEach((q, f) => { if (karte[f][0][0] > .8) return; const m = [0, 1, 2].map(k => q.reduce((s, i) => s + P[i][k], 0) / q.length), n = eins(kreuz(sub(P[q[2]], P[q[0]]), sub(P[q[3] ?? q[0]], P[q[1]]))); if (m[1] > 1.36 && Math.abs(m[0]) > .07 && n[1] > .6) karte[f] = q.map(i => [P[i][0], 1.3 + P[i][2]]); }); } // Oben auf der Schulter zöge die Karte aus Winkel und Höhe den Strick zu Streifen, dort von oben gelegt.
+  // Das Tuch fiel in der Standhaltung. Dort werden Kanten, Falten, Normalen und Netzverringerung gerechnet: In der Bindepose liegt die Mitte zwischen den Beinen auf einen Bruchteil zusammengeschoben.
+  const stand = s.haltung('Idle', .92), dreh = (m, p, w) => { const e = m.elements; return [0, 1, 2].map(k => e[k] * p[0] + e[4 + k] * p[1] + e[8 + k] * p[2] + e[12 + k] * w); }, hin = k => ({ ...k, P: k.P.map((p, i) => dreh(mische(k.G[i], stand, nr), p, 1)) }), her = k => ({ ...k, P: k.P.map((p, i) => dreh(mische(k.G[i], stand, nr).invert(), p, 1)) });
+  // Zwischen den Beinen geht das Tuch gleichmässig vom linken zum rechten über, sonst reisst es beim Schritt in der Mitte zu einer steilen Wand auf.
+  const weich = k => { const uv = []; k.F.forEach((q, f) => q.forEach((e, j) => { uv[e] = k.karte[f][j]; })); return { ...k, G: k.G.map((g, i) => { const [u, v] = uv[i]; if (v > .97) return g; const bein = stufe(.97, .72, v), r = klemme((u + .1) / .2); return [['pelvis', 1 - bein], ['thigh_l', bein * (1 - r)], ['thigh_r', bein * r]].filter(e => e[1] > 1e-3); }) }; };
+  const tuch = glatterRand(hin(legeLatz(her(weich(buegle(hin(lade(ordner, 'schuerze')), .009))), roh.jacke.P)), 6); roh.schuerze = her(tuch);
  
-  const lege = (name, g, G, lage, farbe, art) => { const n = netz(g.P, g.F, g.karte, G, nr, farbe), z = n.pos.length / 3; n.lage = Array.from({ length: z }, (_, i) => art ? art(n.uv.slice(2 * i, 2 * i + 2), n.pos.slice(3 * i, 3 * i + 3)) : lage); teile.set(name, n); };
+  const lege = (name, g, G, lage, farbe, art) => { const steh = /^(Jacke|Schuerze|Flicken)/.test(name) && { P: hin({ P: g.P, G }).P, zurueck: (v, i) => eins(dreh(mische(G[i], stand, nr).invert(), v, 0)) }, n = netz(g.P, g.F, g.karte, G, nr, farbe, steh || undefined), z = n.pos.length / 3; n.lage = Array.from({ length: z }, (_, i) => art ? art(n.uv.slice(2 * i, 2 * i + 2), n.pos.slice(3 * i, 3 * i + 3)) : lage); teile.set(name, n); };
   const von = P => gewichteVon(P, t), NJ = normalen(roh.jacke.F, roh.jacke.P), jackenstoff = { P: roh.jacke.P, N: NJ };
   // Vorne offen getragen, geknöpft: Leiste und Bund gerippt, zwei Knöpfe über dem Latz.
   const J = saum(roh.jacke, .0035, .014), istBund = ([u, v]) => u > .8 ? v > .592 : v < .952; lege('Jacke', J, J.G, 0, fWolle, uv => istBund(uv) ? 1 : 0);
   const hals = halsbund(roh.jacke), nah = raster(roh.jacke.P), oben = hals.tief[1] - .012, leiste = Array.from({ length: 22 }, (_, i) => [.002, oben - i * .0095, -.2]).map(p => { let q = p; for (let r = 0; r < 4; r++) { const g = nah([p[0], p[1], q[2]], 5); q = [p[0], p[1], g.reduce((s, e) => s + roh.jacke.P[e[1]][2], 0) / 5]; } const g = nah(q, 5); return { p: plus(q, eins(g.reduce((s, e) => plus(s, NJ[e[1]]), [0, 0, 0])), .0035), n: eins(g.reduce((s, e) => plus(s, NJ[e[1]]), [0, 0, 0])) }; });
   const bund = verbinde([hals, band(leiste, .03)]); lege('Halsbund', bund, von(bund.P), 1, p => fWolle(p).map(v => v * .86));
   const knoepfe = verbinde([3, 11].map(i => knopf(plus(leiste[i].p, leiste[i].n, .0018), leiste[i].n))); lege('Knoepfe', knoepfe, von(knoepfe.P), 4, () => zu('#4b3a28'));
-  const S = saum(roh.schuerze, .0018, .009), NS = normalen(roh.schuerze.F, roh.schuerze.P); lege('Schuerze', S, S.G, 2, fLeinen);
-  const fl = [[[-.13, .80, -.035, .915], .3, 3, FLICKEN[0]], [[.07, .60, .165, .69], 1.2, 5, FLICKEN[1]]]; fl.forEach(([feld, dreh, lage, ton], i) => { const f = flicken(roh.schuerze, NS, feld, dreh); lege('Flicken' + i, f, f.G, lage, p => mischeFarbe(ton.map(v => v * (.85 + .3 * krume(p, .03, 7))), LEHM, .2 * stufe(.75, .5, p[1]))); });
+  const S = her(saum(tuch, .0018, .009)), NS = normalen(roh.schuerze.F, roh.schuerze.P), NT = normalen(tuch.F, tuch.P); lege('Schuerze', S, S.G, 2, fLeinen);
+  const fl = [[[-.13, .80, -.035, .915], .3, 3, FLICKEN[0]], [[.07, .60, .165, .69], 1.2, 5, FLICKEN[1]]]; fl.forEach(([feld, winkel, lage, ton], i) => { const f = her(flicken(tuch, NT, feld, winkel)); lege('Flicken' + i, f, f.G, lage, p => mischeFarbe(ton.map(v => v * (.85 + .3 * krume(p, .03, 7))), LEHM, .2 * stufe(.75, .5, p[1]))); });
   const ecke = v => { let b = null; roh.schuerze.P.forEach(p => { const w = p[1] * 2 + v * p[0]; if (p[2] < -.02 && (!b || w > b[0])) b = [w, p]; }); return b[1]; }, B = baender({ P: roh.jacke.P, N: NJ }, { P: roh.schuerze.P, N: NS }, [ecke(-1), ecke(1)]); lege('Baender', B, von(B.P), 2, p => fLeinen([p[0], Math.max(.8, p[1]), p[2]]).map(v => v * .92));
   // Der Hemdkragen liegt über Jacke, Bund und Trägern; seine Auflage sind nur deren Aussenseiten.
   const aussen = g => { const N = normalen(g.F, g.P), k = g.P.map((_, i) => i).filter(i => dot(N[i], NJ[nah(g.P[i], 1)[0][1]]) > .3); return { P: k.map(i => g.P[i]), N: k.map(i => N[i]) }; };
-  const hb = saum(glatterRand(hemdbrust(t), 10), .0014, .006), kr = hemdkragen([jackenstoff, { P: hb.P, N: normalen(hb.F, hb.P) }, aussen(hals), aussen(B)]); lege('Hemdkragen', kr, von(kr.P), 3, fHemd); lege('Hemdbrust', hb, hb.G, 3, fHemd);
+  const hb = saum(glatterRand(hemdbrust(t), 24), .0014, .006), kr = hemdkragen([jackenstoff, { P: hb.P, N: normalen(hb.F, hb.P) }, aussen(hals), aussen(B)]); lege('Hemdkragen', kr, von(kr.P), 3, fHemd); lege('Hemdbrust', hb, hb.G, 3, fHemd);
   const st = verbinde([-1, 1].map(v => richteAus(stiefel(v), [.111 * v, .1, 0]))), seite = p => p[0] < 0 ? '_l' : '_r';
   lege('Stiefel', st, st.P.map(p => { const f = stufe(.17, .07, p[1]), b = f * stufe(-.075, -.125, p[2]); return [['calf' + seite(p), 1 - f], ['foot' + seite(p), f - b], ['ball' + seite(p), b]].filter(e => e[1] > 1e-3).sort((a, c) => c[1] - a[1]); }), 4, fGummi);
   { // Die Hose steckt in den Stiefeln: unter dem Knie gesammelt, darüber bauscht sie.
     const n = hose, idx = []; for (let i = 0; i < n.pos.length; i += 3) { const p = n.pos.slice(i, i + 3), x0 = Math.sign(p[0]) * .121, e = stufe(.5, .405, p[1]); if (!e) continue; const d = [p[0] - x0, p[2] - .078], r = Math.hypot(...d) || 1, z = r * (1 - e) + Math.min(r, .061 + .003 * Math.sin(9 * Math.atan2(d[0], d[1]))) * e; n.pos[i] = x0 + d[0] / r * z; n.pos[i + 2] = .078 + d[1] / r * z; }
     for (let q = 0; q < n.idx.length; q += 3) if ([0, 1, 2].some(k => n.pos[3 * n.idx[q + k] + 1] > .36)) idx.push(...n.idx.slice(q, q + 3)); n.idx = idx; for (let i = 0; i < n.pos.length; i += 3) fHose(n.pos.slice(i, i + 3)).forEach((v, k) => { n.far[i + k] = v; }); n.lage = new Array(n.pos.length / 3).fill(5); teile.set('Hose', n); }
-  return { teile, haende: haende(t.koerper, s), orte: s.orte };
+  /** Orte und Normalen eines Teils in der Standhaltung. */
+  const posiere = n => { const aus = { pos: [], nor: [], idx: n.idx }; for (let i = 0; i < n.pos.length / 3; i++) { const m = new Array(16).fill(0); for (let k = 0; k < 4; k++) { const w = n.gew[4 * i + k]; if (w) stand[n.gel[4 * i + k]].elements.forEach((v, e) => { m[e] += v * w; }); } const f = { elements: m }; aus.pos.push(...dreh(f, n.pos.slice(3 * i, 3 * i + 3), 1)); aus.nor.push(...eins(dreh(f, n.nor.slice(3 * i, 3 * i + 3), 0))); } return aus; };
+  return { teile, haende: haende(t.koerper, s), orte: s.orte, posiere };
 }
 function assertOrdner(o) { if (!existsSync(join(o, 'jacke.json.gz'))) throw new Error('Kleidung fehlt: erst tools/kleidbau.mjs nach … ' + o); }
 
 // ---- Hände und Unterarme
 /** Hautflächen ab der Ärmelmitte, je Seite zwei Bildinseln (Hand, Unterarm). `uv` bleibt die des Grundnetzes, `insel` nennt den Ausschnitt. */
-function haende(k, s) {
+export function haende(k, s) {
   const F = [], FT = []; k.F.forEach((q, i) => { if (k.gruppe[i] === 'body' && q.every(e => Math.abs(k.P[e][0]) > .43)) { F.push(q); FT.push(k.FT[i]); } }); const v = verdichte(F, k.P), G = v.von.map(i => k.G[i]);
   const inseln = [-1, 1].flatMap(seite => [0, 1].map(arm => { let a = [9, 9, -9, -9]; F.forEach((q, i) => { if (Math.sign(k.P[q[0]][0]) !== seite) return; const u = FT[i].map(t => k.T[t]); if ((u[0][1] > .5 ? 1 : 0) !== arm) return; for (const [x, y] of u) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)]; }); return { seite, arm, feld: a }; }));
   return { g: { P: v.P, F: v.F, karte: FT.map(q => q.map(t => k.T[t])) }, G, nr: s.nr, inseln };

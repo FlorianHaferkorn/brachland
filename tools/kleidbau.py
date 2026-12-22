@@ -20,6 +20,9 @@ szene.gravity = (0, 0, -9.81)
 STOFF = {
     # Gewicht kg/m2, Zug, Druck, Scherung, Biegung, Reibung: Strickwolle ist schwer und weich, Leinen leichter und steifer.
     'jacke': dict(masse=.42, zug=15, druck=10, scher=5, bieg=3, reib=20, abstand=.006),
+    # D923: Segeltuch ist dicht und steif, es wirft wenige grosse Falten. Das Schultertuch ist dünner und alt.
+    'feldjacke': dict(masse=.52, zug=30, druck=22, scher=14, bieg=9, reib=16, abstand=.006),
+    'schultertuch': dict(masse=.36, zug=22, druck=16, scher=9, bieg=2.5, reib=14, abstand=.005),
     'schuerze': dict(masse=.30, zug=20, druck=14, scher=9, bieg=.9, reib=9, abstand=.005),
 }
 
@@ -70,6 +73,8 @@ koerper.collision.thickness_inner = .03
 koerper.collision.cloth_friction = 12
 stoffe = {}
 for name, w in STOFF.items():
+    if not os.path.exists(os.path.join(ordner, name + '.json')):
+        continue
     info, lagen = lies(name)
     o = objekt(name, info, lagen, blender(np.array(info['schnitt'], dtype=np.float32)))
     g = o.vertex_groups.new(name='halt')
@@ -79,7 +84,7 @@ for name, w in STOFF.items():
     c = o.modifiers.new('Stoff', 'CLOTH')
     s, k = c.settings, c.collision_settings
     s.quality = 7
-    s.mass = w['masse'] * (.0002 if name == 'jacke' else .0001)  # Masse je Ecke: rund zwei bzw. ein Quadratzentimeter Fläche
+    s.mass = w['masse'] * (.0001 if name == 'schuerze' else .0002)  # Masse je Ecke: rund zwei bzw. ein Quadratzentimeter Fläche
     s.tension_stiffness = s.tension_stiffness_max = w['zug']
     s.compression_stiffness = s.compression_stiffness_max = w['druck']
     s.shear_stiffness = s.shear_stiffness_max = w['scher']
@@ -95,7 +100,7 @@ for name, w in STOFF.items():
     k.use_self_collision = True
     k.self_distance_min = .0035
     c.point_cache.frame_start, c.point_cache.frame_end = 1, bilder
-    if name == 'jacke':  # Die Schürze liegt auf der Jacke.
+    if name in ('jacke', 'feldjacke'):  # Schürze und Schultertuch liegen auf der Jacke.
         o.modifiers.new('Kontakt', 'COLLISION')
         o.collision.thickness_outer = .004
         o.collision.cloth_friction = 9

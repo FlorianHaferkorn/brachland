@@ -150,7 +150,8 @@ import { Flussvater, type Wehrlage } from './Flussvater.js';
 import { TIERFEIN } from '../world/gelenktier.js';
 import { wehrlager } from '../world/wehrlager.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
-import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerWahl } from '../spieler/held.js';
+import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
+import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
@@ -2785,15 +2786,16 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   // D176: Bewohner als leichte Gestalten der neuen Figuren (`*-leicht.glb`), geklont — mehrere
   // Bewohner teilen eine Datei. `?bewohner=alt` zeigt die alten Figuren.
   const hg = BEWOHNER_ALT ? null : bewohnerWahl(figur, blick, farben, ortId);
-  const g1 = useGLTF(hg ? `/figuren/held/${hg.koerper}-${hg.kleid}-leicht.glb` : `/figuren/${figur}.glb`);
+  const g1 = useGLTF(hg ? bewohnerPfad(hg) : `/figuren/${figur}.glb`);
   const g2 = useGLTF(hg ? HELD_CLIPS : `/figuren/${figur}.glb`);
   const scene = useMemo(() => (hg ? klonSkelett(g1.scene) : g1.scene), [g1.scene, !!hg]);
-  const animations = hg ? g2.animations : g1.animations;
+  const animations = useMemo(() => hg ? bewohnerClips(g2.animations, g1.animations) : g1.animations, [g1.animations, g2.animations, !!hg]);
   const { material, setzeRollen } = useMemo(() => baueWindMaterial({
     amplitude: 0, randFarbe: new THREE.Color(0), randStaerke: 0,
   }), []);
   useEffect(() => { setzeRollen(farben ?? null); }, [setzeRollen, farben]);
   const stoff = useRef<ReturnType<typeof baueKleiderfall>>(null);
+  const lid = useRef<ReturnType<typeof baueLidschlag>>(null);
   const schuerze = useRef<ReturnType<typeof baueWirtSchuerze>>(null);
   const schuerzenBlick = useMemo(() => {
     if (ortId !== 'dorf-wirt') return null;
@@ -2807,6 +2809,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   useEffect(() => {
     if (hg) {
       legeGestaltAn(scene, hg);
+      nutzeSchattenhuelle(scene, SCHATTENHUELLEN_EBENE);
+      lid.current = baueLidschlag(scene);
       stoff.current = baueKleiderfall(scene);
       if (ortId === 'dorf-wirt') schuerze.current = baueWirtSchuerze(scene);
       const loeseGrenze = ORTS_BILDTAKT_AN || (WEHRUFER_AN && ORTSPARAMETER.get('wehrfiguren') !== '0')
@@ -2817,6 +2821,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
         loeseGrenze?.();
         stoff.current?.loese();
         stoff.current = null;
+        lid.current = null;
       };
     }
     scene.traverse(o => {
@@ -2832,7 +2837,10 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     const wink = mixer.clipAction(finde(hg ? 'Gruss' : 'Wave')), walk = mixer.clipAction(finde('Walk'));
     wink.setLoop(THREE.LoopOnce, 1); wink.clampWhenFinished = false;
     walk.timeScale = MENSCH_WALK_RATE;
-    return { idle, ruhig, wink, walk, aktiv: idle as THREE.AnimationAction };
+    // D921: Schöpfen, Waschen, Kosten und das Tragen, wenn das Modell die Clips mitbringt.
+    const eigen = (n: string) => { const c = animations.find(a => a.name === n); return c && mixer.clipAction(c); };
+    const taten = Object.fromEntries(Object.entries(TATCLIPS).map(([tat, w]) => { const a = eigen(w.clip); a?.setLoop(THREE.LoopRepeat, w.mal); if (a) { a.clampWhenFinished = true; a.timeScale = w.tempo; } return [tat, a]; }));
+    return { idle, ruhig, wink, walk, taten, walkEimer: eigen('Walk' + TRAGEND), idleEimer: eigen('Idle' + TRAGEND), aktiv: idle as THREE.AnimationAction };
   }, [mixer, animations]);
   // G-137: Idle im Effekt starten, nicht im useMemo — siehe `SpielerFigur`.
   useEffect(() => {
@@ -2952,6 +2960,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
     }
     if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
+    lid.current?.schritt(Math.min(dt, 0.1), LAGE.gespraech === ortId);
     if (schuerze.current && g) {
       // Nahbereich einschließlich Schatten. In der Ferne nur bei Sicht auf den Wirt.
       g.getWorldPosition(_meldeV);

@@ -14,7 +14,7 @@
 // dieselben Quaternionen eine andere Haltung, und der Clip wäre verdreht. Gleichnamige Clips werden ersetzt.
 // Danach wie `heldpack.ts`: konstante Skalen- und Verschiebungskanäle weg, `resample`, Meshopt.
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { dedup, dequantize, meshopt, prune, resample } from '@gltf-transform/functions';
 import { PropertyType } from '@gltf-transform/core';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
@@ -133,6 +133,17 @@ if (modus === 'roh') {
   // D429: nur die neuen Clips ausdünnen — `resample` über die ganze Datei nahm bei jedem Einfügen den Bestand noch einmal
   // mit (gemessen: Messer_Quer_B verlor einen Schlüssel); so bleiben die übrigen Clips Wert für Wert gleich.
   await neu.transform(resample({ tolerance: 5e-4 }));
+  // D921: `--haende=Clip:oz,…` je Hand (links, rechts) offen oder zu. Der Bau gibt links die lockere und rechts die greifende Hand aus;
+  // die Fingerachsen beider Seiten sind gespiegelt, also passt (x, −y, −z, w) der einen Seite auf die andere.
+  for (const [name, wie] of paare('haende')) {
+    const a = neu.getRoot().listAnimations().find(x => x.getName() === name), finger = /^(thumb|index|middle|ring|pinky)_0\d_([lr])$/, spur = new Map();
+    for (const c of a.listChannels()) { const m = finger.exec(c.getTargetNode()?.getName() ?? ''); if (m && c.getTargetPath() === 'rotation') spur.set(c.getTargetNode().getName(), [c.getSampler(), c.getSampler().getInput(), c.getSampler().getOutput()]); }
+    for (const [knoten, [s]] of spur) {
+      const seite = knoten.at(-1), quelle = wie['lr'.indexOf(seite)] === 'o' ? 'l' : 'r'; if (seite === quelle) continue;
+      const [, zeit, wert] = spur.get(knoten.slice(0, -1) + quelle), f = Float32Array.from(wert.getArray(), (v, i) => i % 4 === 1 || i % 4 === 2 ? -v : v);
+      s.setInput(zeit).setOutput(neu.createAccessor().setType('VEC4').setArray(f).setBuffer(wert.getBuffer()));
+    }
+  }
   const drin = kopiereClips(neu, ziel, namen, takt);
   for (const [quelle, name] of auch) {
     if (!namen.has(quelle)) { console.error(`--auch: ${quelle} ist nicht unter den neuen Clips`); process.exit(1); }
@@ -154,7 +165,9 @@ if (modus === 'roh') {
     }
   }
   // D429: gleiche Zugriffe (konstante Kanäle, gleiche Zeitachsen) zusammenlegen — wie in der Datei aus heldbau.py.
-  await ziel.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR] }), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  // D921: Eine Figur mit Netzen behält ihre Packung aus `heldfein.mjs`; nochmals gerundet bekämen Lagen und Farben Stufen.
+  if (ziel.getRoot().listMeshes().length) { await ziel.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR] }), prune({ propertyTypes: [PropertyType.ACCESSOR], keepLeaves: true, keepAttributes: true })); ziel.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER }); }
+  else await ziel.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR] }), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
   await io.write(arg[1], ziel);
   console.log(`${arg[1]}: ${geprueft} Knoten mit gleicher Ruhelage, ${drin.length} Clips eingefügt (${drin.join(', ')}), ` +
     `${leer} konstante Kanäle weg, ${vorher.toFixed(0)} → ${(statSync(arg[1]).size / 1024).toFixed(0)} KB, ` +

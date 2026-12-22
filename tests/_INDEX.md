@@ -53,6 +53,7 @@ owns: *.test.ts
 | Lage des Flussvaters im Bach (D843) | `wehrlager.test.ts` | Längs im Bett, nahe der Mitte, Kopf gegen die Strömung, in sechs Richtungen. |
 | Zurückweichen vor einer Person (D844) | `zurueckweichen.test.ts` | Genau drei Schritte mit Halt dazwischen, Blick bleibt auf ihr, schräger Ausweg, ohne Platz geducktes Stehen. |
 | Brachgängerin, Spielfassung (D760) | `heldfein.test.ts` | Netze, Skelett, Frisuren, Haarbänder ohne Platten, Schattenhülle und Lidschluss der verringerten Hauptfigur. |
+| Bewegungen der Bewohner (D921) | `bewohnerclips.test.ts` | Lockere Hände ohne Waffe, Tragen mit Eimern, Eimer an der Hand beim Schöpfen; die gemeinsame Clipbank bleibt unverändert. |
 | Figuren im Qualitätstor (D715) | `figurentor.test.ts` | Gegenprobe: Ausnahmen für Grösse, UV und Bilder gelten nur für geführte Dateien; Nahstufe steht nicht im Precache. |
 | Reinigen im Spiel: Taste, Anzeige, Kampfende, Folgen, Marke im Stand, Migration v3 (D417) | `marionette.test.ts` | Endwirt im Œntal, Griff und Verbrauch, ältere Stände, Auftragswertung, Talheilung und Bewegung des ausgelieferten Modells. |
 | `markengriff.test.ts` → `../src/kampf/markengriff.ts`, `../src/kampf/kampfende.ts`, `../src/spiel/begegnungen.ts`, `../src/spiel/marke.ts` |
