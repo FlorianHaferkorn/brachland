@@ -45,9 +45,15 @@ Auftrag nicht fertig wird.
 | `wenn-die-brutwaerme-nachlaesst.json` | D654 · Bericht an Hinterauer nach der Heilung der Brutmutter. |
 | `die-karte-hinter-glas.json` | **Fahlmoos** (D248), Torfstecherin: Fundstück `diensthuette-hochrunst` → Reinkultur `regelkarte-inkubator` |
 | `ein-gelege-ohne-fahl.json` | Torfstecherin, nach der Karte: zwei Myzelmolche reinigen (D375) → `eiprobe-rein` |
+| `der-graben-zieht-nicht.json` | **Fahlmoos** (D800), Grabenmeister: Fundstück `schoepfwerk`. Hält den Faden der Enklave auch nach einer Heilung |
+| `trocken-bis-zum-fruehjahr.json` | Grabenmeister, danach: Brutmutter stellen oder reinigen |
+| `was-schon-geschluepft-ist.json` | **Fahlmoos** (D800), die Stille: Fundstück `leere-schalen`. Ersetzt nach der Heilung das Vertrauen der Mönche |
+| `wer-zurueckkommt.json` | die Stille, danach: Fahlmoos heilen |
+| `die-zweite-anlage.json` | **Fahlmoos** (D800), Schreiberin: Fundstück `brutkasten-zwei` |
+| `ein-haken-hinter-drei.json` | Schreiberin, danach: Brutmutter stellen oder reinigen |
 | `was-unter-dem-torf-bruetet.json` | Torfstecherin, nach dem Gelege: Brutmutter besiegen → `torfkern`. Damit sind alle drei Reinkulturen der Brutmutter erreichbar |
 | `was-danach-waechst.json` | werk-schichtbuch | **Zielart `heile`** (D240), nach `was-im-stau-liegt`: die drei Komponenten am Regentenort einsetzen. Schliesst den Heilungs-Loop (Story-Bibel §6: besiegen → umschreiben → Wandel) |
-| `harz-fuer-die-esse.json` | Die Schmiedin (D177): zwei Trafomarder besiegen → zwei Harzverbände, genug für die erste Waffenstufe |
+| `harz-fuer-die-esse.json` | Die Schmiedin (D177): den Trafomarder am Umspannwerk besiegen (D804: es gibt nur einen, vorher zwei verlangt) → zwei Harzverbände, genug für die erste Waffenstufe |
 | `was-noch-drin-liegt.json` | steinbruch-wart | **Vorbereitet für das Kletterzeug (D391).** Fundstück `stollenmund` lesen (389 m Fußweg vom Start). Entwurf in `docs/design/BRACHLAND_Traversal_v2.md` §5: Die Stange für die Mauer hat die „Klinge am Bruchweg“ (`lager-bruchweg`). **Seit D393:** Belohnung `kletterzeug`. **Platzhalter bleibt das Ziel:** nur das Lesen — Lager als Ziel, Mauer und das Werkzeug als Gegenstand sind nicht gebaut |
 | `ein-schwieriger-nachbar.json` | dorf-foerster | **Vorbereitet für das Reittier (D391).** 3 Wurzelkeiler **reinigen**, erst nach `bis-zur-kante`. Entwurf ebd.: Der Förster gibt danach das Halfter, mit dem sich ~~**ein** gereinigter Vierbeiner~~ binden lässt — **seit D411/D412 das letzte verwilderte Tragtier des Försterhofs** (befallen, zu reinigen; Entwurf `../bewegung.json` `tragtier`); der Text nennt es. **Seit D393:** Belohnung `halfter`; die Bindung ist nicht gebaut |
 | `die-letzte-kerbe.json` | dorf-wirt | **D392, Linie F1 (Pegelwartin).** Fundstück `pegellatte` lesen, von Anfang an offen. Die Latte zeigt seit neunzehn Tagen dieselbe Höhe — die Zahlen an der Wand steigen trotzdem. `lohn`: verbrauch, wissen; `belohnung` ist Platzhalter (`docs/design/BRACHLAND_Quests_v1.md` §8) |

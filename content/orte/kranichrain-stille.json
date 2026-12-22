@@ -1,0 +1,13 @@
+{
+  "id": "kranichrain-stille",
+  "region": "fahlmoos",
+  "art": "bewohner",
+  "name": "Die Stille vom Kranichrain",
+  "ort": [
+    47.797645,
+    12.045478
+  ],
+  "text": "Sie hebt die Hand, bevor Sie etwas sagen. Dann zeigt sie auf Ihre Stiefel und auf die Halme, die Sie geknickt haben. Vier sind es. Sie hat mitgezählt.",
+  "figur": "wanderin",
+  "blick": -95
+}

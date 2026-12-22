@@ -28,10 +28,13 @@ import { abgeschaltet } from './scenes/abschalter.js';
 import type { Stoecke } from './spieler/steuerung.js';
 import { neueAusdauer, type Ausdauer } from './spieler/ausdauer.js';
 import type { Vorkommen } from './world/vorkommen.js';
-import { KREATUREN, REGENTEN, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN,
+import { KREATUREN, REGENTEN, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN, ENDEN,
          REVIERWELT, REVIERREGELN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
 import { NARBE, type Ort } from './data/schema.js';
 import { stationVon } from './spiel/wanderfiguren.js';
+import { endenAktiv, endenlage, entscheidungReif } from './spiel/enden.js';
+import { Abspann } from './ui/Abspann.js';
+import { brueckeAktiv, brueckentier, mitAufnahmen } from './spiel/aufnahmebruecke.js';
 import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, reviereBeiRast } from './spiel/fahlmoos-zuwanderung.js';
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
@@ -141,6 +144,10 @@ const HIESIGE_FRAGMENTE = inRegion(FRAGMENTE.values(), AKTIVE_REGION);
 const HIESIGE_ORTE = inRegion(ORTE.values(), AKTIVE_REGION);
 const HIESIGE_AUFTRAEGE = inRegion(AUFTRAEGE, AKTIVE_REGION);
 const HIESIGE_WANDERFIGUREN = inRegion(WANDERFIGUREN, AKTIVE_REGION);
+const AUFNAHMEBRUECKE = brueckeAktiv(typeof location === 'undefined' ? '' : location.search);
+/** D801: Ort der Entscheidung, Vorgabe aus (`content/enden.json` `aktiv`, zur Probe `?enden=1`). */
+const ENDORT: Ort | null = endenAktiv(ENDEN, typeof location === 'undefined' ? '' : location.search) && ENDEN.ort.region === AKTIVE_REGION
+  ? { id: ENDEN.ort.id, region: ENDEN.ort.region, art: 'bewohner', name: ENDEN.ort.name, ort: ENDEN.ort.ort, blick: ENDEN.ort.blick, text: ENDEN.ort.still } : null;
 /**
  * Kampf Stufe 1 (ADR-0007): `?kampf=1` stellt zwei Übungsgegner vor den
  * Startpunkt. Hinter einem Schalter, bis Fassade und Gegnerbestand stehen.
@@ -840,7 +847,7 @@ function App() {
   }) : []), [unberuehrtAnteil, stand?.fragmente, stand?.regenten, stand?.geheilt, stand?.auftraege, stand?.besiegt, stand?.gefangen, stand?.gereinigt, stand?.begegnungen]);
   /** Ort oder Wanderfigur zu einer ID aus der Szene. */
   const ortVon = useCallback((id: string | null): Ort | undefined =>
-    (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) : undefined), [figurOrte]);
+    (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) ?? (ENDORT?.id === id ? ENDORT : undefined) : undefined), [figurOrte]);
 
   /**
    * Zufluchten und Bewohner in Weltkoordinaten.
@@ -851,7 +858,7 @@ function App() {
    */
   const ortsmarken = useMemo(
     () => (welt
-      ? [...HIESIGE_ORTE, ...figurOrte].map(o => ({ id: o.id, art: o.art, ort: nachMetern(o.ort, welt.bbox), figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends }))
+      ? [...HIESIGE_ORTE, ...figurOrte, ...(ENDORT ? [ENDORT] : [])].map(o => ({ id: o.id, art: o.art, ort: nachMetern(o.ort, welt.bbox), figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends }))
       : []),
     [welt, figurOrte],
   );
@@ -1323,7 +1330,8 @@ function App() {
   }, [team, sichere]);
 
   const auftragstiere = useMemo(() => new Set(HIESIGE_AUFTRAEGE.flatMap(a =>
-    stand?.auftraege[a.id] === 'angenommen' && a.ziel.art === 'besiege' ? [a.ziel.kreatur] : [])), [stand?.auftraege]);
+    stand?.auftraege[a.id] === 'angenommen' ? a.ziel.art === 'besiege' ? [a.ziel.kreatur]
+      : AUFNAHMEBRUECKE && brueckentier(a.ziel) ? [brueckentier(a.ziel)!] : [] : [])), [stand?.auftraege]);
   const kampfWaffenStufen = useMemo(() => WAFFENSTUFE_PROBE ?? (stand?.waffenStufen && {
     ...stand.waffenStufen, funke: undefined,
   }), [stand?.waffenStufen]);
@@ -1503,7 +1511,8 @@ function App() {
     geheilt: stand?.geheilt ?? [],
   }), [stand]);
 
-  const auftragstaten = useMemo(() => oentalAuftragstaten(AKTIVE_REGION, taten), [taten]);
+  const auftragstaten = useMemo(() => oentalAuftragstaten(AKTIVE_REGION, AUFNAHMEBRUECKE
+    ? mitAufnahmen(taten, id => wildZustand(vorkommenSaatId(id), REGENTEN.get(REGENT_ID)?.befall ?? 0, false) === 'befallen') : taten), [taten]);
   const bewohnerAbends = tageszeit >= 0.74 || tageszeit < 0.2;
 
   /** Die Karte folgt derselben Auftragslage wie das Ortsfenster. */
@@ -2074,7 +2083,10 @@ function App() {
           )}
 
           {innenOrt?.innen && <Stube ort={innenOrt} tageszeit={tageszeit} spindOffen={spind?.offen} />}
-          {ortOffen && innenOrt && (
+          {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
+            reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
+            onSchliessen={schliesseOrtsfenster} />}
+          {ortOffen && innenOrt && innenOrt !== ENDORT && (
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}

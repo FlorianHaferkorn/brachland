@@ -3,7 +3,7 @@ import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -820,6 +820,22 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
     }
   }
   for (const f of wanderfiguren) if (!regionen.some((r: any) => r.id === f.region)) meldeL(`Wanderfigur '${f.id}' nennt eine Region, die es nicht gibt`);
+
+  // Enden (D801): Jede Bedingung zeigt auf Vorhandenes in ihrer Region, und mindestens ein Ende behält in
+  // jeder Region einen Weg, den keine frühere Tat zerstört. Sonst könnte ein Spielstand vor drei verschlossenen Enden stehen.
+  const enden = Enden.parse(JSON.parse(readFileSync('content/enden.json', 'utf8')));
+  const pruefeBedingung = (wo: string, b: any, region?: string) => {
+    if (b.art === 'finde' && !fragmente.some((x: any) => x.id === b.fragment && (!region || x.region === region))) meldeL(`${wo}: Fundstück '${b.fragment}' fehlt`);
+    if (b.art === 'auftrag' && !auftraege.some((x: any) => x.id === b.auftrag && (!region || x.region === region))) meldeL(`${wo}: Auftrag '${b.auftrag}' fehlt`);
+    if ((b.art === 'regent' || b.art === 'heile') && !regionen.some((x: any) => x.regent === b.regent && (!region || x.id === region))) meldeL(`${wo}: Regent '${b.regent}' fehlt`);
+  };
+  for (const b of enden.voraussetzung) pruefeBedingung('enden.json voraussetzung', b);
+  if (!regionen.some((x: any) => x.id === enden.ort.region)) meldeL(`enden.json: Region '${enden.ort.region}' gibt es nicht`);
+  if (new Set(enden.enden.map(e => e.fraktion)).size !== 3) meldeL('enden.json: jede Fraktion braucht genau ein Ende');
+  if (!enden.enden.some(e => e.faeden.every(f => f.wege.some(w => !w.nicht?.length)))) meldeL('enden.json: Kein Ende hat in jeder Region einen unzerstörbaren Weg');
+  for (const e of enden.enden) for (const f of e.faeden)
+    for (const w of f.wege) for (const b of [...w.alle, ...(w.nicht ?? [])]) pruefeBedingung(`Ende '${e.id}' in ${f.region}`, b, f.region);
+  console.log(`  ✓ Enden: ${enden.enden.map(e => e.name).join(', ')} (${enden.aktiv ? 'offen' : 'hinter Schalter'})`);
   for (const s of strecken) if (!regionen.some((r: any) => r.id === s.region)) meldeL(`Strecke '${s.id}' nennt eine Region, die es nicht gibt`);
 }
 

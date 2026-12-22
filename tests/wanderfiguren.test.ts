@@ -112,8 +112,11 @@ console.log('\nInhalte (content/wanderfiguren):');
 const ordner = 'content/wanderfiguren';
 const figuren = readdirSync(ordner).filter(f => f.endsWith('.json'))
   .map(f => Wanderfigur.parse(JSON.parse(readFileSync(`${ordner}/${f}`, 'utf8'))));
-pruefe('Drei Figuren, je eine Fraktion',
-       figuren.length === 3 && new Set(figuren.map(f => f.fraktion)).size === 3, figuren.map(f => f.id).join(', '));
+for (const region of [...new Set(figuren.map(f => f.region))]) {
+  const hier = figuren.filter(f => f.region === region);
+  pruefe(`${region}: drei Figuren, je eine Fraktion`,
+         hier.length === 3 && new Set(hier.map(f => f.fraktion)).size === 3, hier.map(f => f.id).join(', '));
+}
 
 /**
  * Alle Weltstände, die eine Figur unterscheiden kann: jede Teilmenge ihrer eigenen Bedingungen —

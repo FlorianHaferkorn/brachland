@@ -1,0 +1,16 @@
+{
+  "id": "wer-zurueckkommt",
+  "region": "fahlmoos",
+  "geber": "kranichrain-stille",
+  "titel": "Wer zurückkommt",
+  "text": "Sie schreibt: Die Feder war vor dem Moor da. Wenn die Brutwärme zu Ende geht, kommt vielleicht zurück, wem sie gehört. Dann streicht sie ein Wort durch. Es war: vielleicht.",
+  "ziel": {
+    "art": "heile",
+    "regent": "brutmutter"
+  },
+  "belohnung": {
+    "meisterwurz": 1,
+    "quellwasser": 1
+  },
+  "vorher": "was-schon-geschluepft-ist"
+}
