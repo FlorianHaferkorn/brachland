@@ -27,6 +27,7 @@ owns: *.test.ts
 | Referenzhaus oder lokale Bauteile ändern | `referenzhaus.test.ts` |
 | Hofauswahl oder freie Eingänge ändern | `hofhaeuser.test.ts` |
 | Sichtfenster für das Wasserspiegelbild ändern | [spiegelausschnitt.test.ts](spiegelausschnitt.test.ts) prüft Nahgrenze, Teilsicht, leere Sicht und Filterpixel bei versetzter Kamera. |
+| Große Kachelpuffer stückweise laden | `kachelupload.test.ts` | D725: höchstens 2 MB je Bild, Inhalt vollständig, verworfene Aufträge schreiben nicht mehr |
 | Geometriepuffer gruppieren und kopieren | `kachelgruppen.test.ts` | D311: Puffer bei Sortierwechsel behalten. D328: gestaffelte Kopien ergeben identische Indizes, Attribute und Hüllkugeln. Enge Hüllbox für starre Stauwehr-Netze in Farb- und Schattenpass. |
 | `hausindex.test.ts` |
 | Materialarbeit im Hofshader sparen | `hausspar.test.ts` |

@@ -101,21 +101,23 @@ async function durchgaenge([gruppen, geometrie]) {
   const pass = s.internal.subscribers.find(e => e.priority === 1);
   const ab1 = s.internal.subscribe({ current: () => { aktiv = bilder < soll; if (aktiv) { gl.finish(); anfang = performance.now(); } } }, -5000, pass.store);
   const ab2 = s.internal.subscribe({ current: () => { if (!aktiv) return; summe += performance.now() - anfang; aktiv = false; if (++bilder === soll) ende(); } }, 5000, pass.store);
-  /** Die ersten Bilder nach einem Umschalten zählen nicht (Programme, Bündel). */
+  let abbruch = '', seitenfehler = ''; window.addEventListener('error', e => { seitenfehler ||= e.message; });
+  /** Die ersten Bilder nach einem Umschalten zählen nicht (Programme, Bündel). Wirft ein Messfall beim Zeichnen, käme `ende` nie: höchstens 20 s. */
   async function messe(anzahl) {
     for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
-    zeiten = {}; bilder = 0; summe = 0; const fertig = new Promise(f => { ende = f; }); soll = anzahl; await fertig; soll = 0;
+    zeiten = {}; bilder = 0; summe = 0; const fertig = new Promise((f, zuSpaet) => { ende = f; setTimeout(() => zuSpaet(Error(`keine ${anzahl} Bilder in 20 s ${seitenfehler}`)), 20000); });
+    soll = anzahl; await fertig; soll = 0;
     for (const z of Object.values(zeiten)) for (const k in z) z[k] /= anzahl;
     return { bildMs: summe / anzahl, zeiten };
   }
   const gesamt = await messe(40), zeilen = [];
-  if (gruppen) {
+  if (gruppen) try {
     const mengen = new Map(), nenneNetz = o => { const m = [].concat(o.material)[0]; let e = o; while (e && !e.name) e = e.parent; const n = (e?.name || '').replace(/[\d_.:-]+.*$/, '');
       // Namenlose Netze (Boden, Teppich, Bänder) unterscheidet nur der Programmschlüssel des Materials.
       return n ? `${m.name || m.type}/${n}` : `${m.name || m.type}/?${m.customProgramCacheKey().replace(/\s+/g, ' ').slice(0, 60)}${m.map ? '+Karte' : ''}${o.isInstancedMesh ? '+Instanzen' : ''}`; };
     window.__szene.traverseVisible(o => { if (!o.isMesh || !o.layers.mask) return; const g = o.geometry, n = (g.index?.count ?? g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : 1);
       const k = nenneNetz(o), e = mengen.get(k) ?? { netze: [], n: 0 }; e.netze.push(o); e.n += n; mengen.set(k, e); });
-    const zeile = (name, netze, e) => zeilen.push([name, netze, ...['Hauptbild', 'Schatten'].flatMap(k => { const z = e.zeiten[k] ?? { cpu: 0, gpu: 0, aufrufe: 0, dreiecke: 0 }; return [z.cpu + z.gpu, z.aufrufe, z.dreiecke / 1e3]; })]);
+    const zeile = (name, netze, e) => zeilen.push([name, netze, ...['Hauptbild', 'Schatten'].flatMap(k => { const z = e.zeiten[k] ?? { cpu: 0, gpu: 0, aufrufe: 0, dreiecke: 0 }; return [z.cpu + z.gpu, z.aufrufe, z.dreiecke / 1e3]; }), e.zeiten.Hauptbild?.cpu ?? 0]);
     zeile('alles', 0, gesamt);
     ohnePixel = true; zeile('nur Geometrie (Schere 1 Pixel)', 0, await messe(16)); ohnePixel = !!geometrie;
     const spaet = []; window.__szene.traverse(o => { if (o.isMesh && o.renderOrder <= -400) spaet.push([o, o.renderOrder]); });
@@ -127,13 +129,32 @@ async function durchgaenge([gruppen, geometrie]) {
     }
     if (geometrie) {
       const schattenAn = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; zeile('ohne Schattenpass', 0, await messe(16)); r.shadowMap.autoUpdate = schattenAn;
-      const alle = [...mengen.values()].flatMap(e => e.netze).map(o => [o, o.layers.mask]); for (const [o] of alle) o.layers.mask = 0;
+      const alle = [...mengen.values()].flatMap(e => e.netze).map(o => [o, o.layers.mask]);
+      // Hängt die Zeit an Aufrufen oder an Dreiecken? Erst jedes zweite Netz weg, dann nur die kleinen, dann alle Netze mit einem einzigen einfachen Programm.
+      const groesse = o => (o.geometry.index?.count ?? o.geometry.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : 1);
+      const ohneNetze = async (titel, weg) => { for (const [o] of weg) o.layers.mask = 0; zeile(titel, weg.length, await messe(16)); for (const [o, m] of weg) o.layers.mask = m; };
+      await ohneNetze('ohne jedes zweite Netz', alle.filter((_, i) => i % 2)); await ohneNetze('ohne Netze unter 2000 Dreiecken', alle.filter(([o]) => groesse(o) < 2000));
+      await ohneNetze('ohne Netze ab 2000 Dreiecken', alle.filter(([o]) => groesse(o) >= 2000));
+      const einfach = alle.map(([o]) => [].concat(o.material)[0]).find(m => m.type === 'MeshBasicMaterial')?.clone();
+      if (einfach) { einfach.map = null; einfach.transparent = false; window.__szene.overrideMaterial = einfach; zeile('alle Netze, ein einfaches Programm', alle.length, await messe(16)); window.__szene.overrideMaterial = null; einfach.dispose(); }
+      // Das einfache Programm je Gruppe: Wessen Shader ist teuer? Eigene ShaderMaterial-Netze setzen je Bild ihre Uniforms und bleiben, wie sie sind.
+      const schlicht = alle.map(([o]) => [].concat(o.material)[0]).find(m => m.type === 'MeshBasicMaterial')?.clone();
+      if (schlicht) {
+        schlicht.map = null; schlicht.transparent = false; schlicht.onBeforeCompile = () => {}; schlicht.customProgramCacheKey = () => 'messung-schlicht';
+        const einfachFuer = async (titel, netze) => { const alt = netze.map(o => o.material); for (const o of netze) o.material = Array.isArray(o.material) ? o.material.map(() => schlicht) : schlicht;
+          zeile(titel, netze.length, await messe(16)); netze.forEach((o, i) => { o.material = alt[i]; }); };
+        await einfachFuer('einfach: Netze ab 2000 Dreiecken', alle.map(([o]) => o).filter(o => groesse(o) >= 2000));
+        for (const [k, e] of liste.filter(([k]) => !k.startsWith("ShaderMaterial")).slice(0, 40)) await einfachFuer('einfach: ' + k, e.netze);
+        const boden = liste.find(([k]) => k.includes('brachland-boden')); if (boden) await einfachFuer('einfach: Boden', boden[1].netze);
+        schlicht.dispose();
+      }
+      for (const [o] of alle) o.layers.mask = 0;
       zeile('ohne alle Netze', alle.length, await messe(16)); for (const [o, m] of alle) o.layers.mask = m;
     }
     zeile('alles, zweite Ablesung', 0, await messe(16)); ohnePixel = false;
-  }
+  } catch (f) { abbruch = `nach „${zeilen.at(-1)?.[0]}“: ${f.message}`; }
   ab1(); ab2(); r.render = zeichne; r.shadowMap.render = schatten;
-  return { ...gesamt, zeilen };
+  return { ...gesamt, zeilen, abbruch };
 }
 
 async function profil(seite, name, punkte, blick) {
@@ -142,8 +163,9 @@ async function profil(seite, name, punkte, blick) {
   for (const [n, z] of Object.entries(d.zeiten)) console.log([n, z.cpu.toFixed(2), z.gpu.toFixed(2), z.aufrufe.toFixed(0), (z.dreiecke / 1e3).toFixed(0)].join(' | '));
   if (w.stand) return;
   if (d.zeilen.length) {
-    console.log('Gruppe | Netze | Hauptbild ms | Aufrufe | Tsd. Dreiecke | Schatten ms | Aufrufe | Tsd. Dreiecke');
+    console.log('Gruppe | Netze | Hauptbild ms | Aufrufe | Tsd. Dreiecke | Schatten ms | Aufrufe | Tsd. Dreiecke | Hauptbild davon CPU ms');
     for (const [n, k, ...z] of d.zeilen) console.log([n, k, ...z.map((x, i) => x.toFixed(i % 3 ? 0 : 1))].join(' | '));
+    if (d.abbruch) { process.exitCode = 1; console.log(`ABGEBROCHEN ${d.abbruch}`); }
     return;
   }
   const cdp = await seite.context().newCDPSession(seite);
@@ -166,6 +188,13 @@ async function profil(seite, name, punkte, blick) {
     for (let k = id; knoten.has(k); k = eltern.get(k)) { const n = namen.get(k); if (!gesehen.has(n)) { gesehen.add(n); gesamt.set(n, (gesamt.get(n) ?? 0) + ms); } }
   });
   const bilder = route.bilder.length, zeige = (titel, m, n) => { console.log(titel); for (const [k, ms] of [...m].sort((a, b) => b[1] - a[1]).slice(0, n)) console.log(`  ${(ms / bilder).toFixed(2)}  ${k}`); };
+  // Lange Bilder einzeln: Ein Bild reicht von einem Aufruf der Spielschleife bis zum nächsten, samt allem dazwischen.
+  const inSchleife = new Map(), schleife = id => { if (!inSchleife.has(id)) { const n = namen.get(id) ?? '', e = eltern.get(id); inSchleife.set(id, /^loop @react-three/.test(n) || (e !== undefined && schleife(e))); } return inSchleife.get(id); };
+  const stuecke = [[]]; let innen = false; profile.samples.forEach((id, i) => { const jetzt = schleife(id); if (jetzt && !innen) stuecke.push([]); innen = jetzt; stuecke.at(-1).push([id, profile.timeDeltas[i] / 1000]); });
+  for (const [n, t] of stuecke.entries()) { const ms = t.reduce((a, [, d]) => a + d, 0); if (n < 2 || ms < 85) continue;
+    const e = new Map(), g = new Map(); for (const [id, d] of t) { e.set(namen.get(id), (e.get(namen.get(id)) ?? 0) + d); const da = new Set(); for (let k = id; knoten.has(k); k = eltern.get(k)) { const f = namen.get(k); if (!da.has(f)) { da.add(f); g.set(f, (g.get(f) ?? 0) + d); } } }
+    const top = (m, z) => [...m].sort((a, b) => b[1] - a[1]).filter(([k]) => !/^\(root|^loop |^update @react-three/.test(k)).slice(0, z).map(([k, d]) => `${d.toFixed(0)} ${k}`).join(' · ');
+    console.log(`Bild ${n}: ${ms.toFixed(0)} ms\n  selbst: ${top(e, 6)}\n  gesamt: ${top(g, 16)}`); }
   zeige(`Eigenzeit je Bild (ms), ${bilder} Bilder`, eigen, 28); zeige('Gesamtzeit je Bild (ms)', gesamt, 45);
 }
 
@@ -308,13 +337,16 @@ async function lauf(name, zusatz, bild, variante = '') {
 }
 
 const ergebnis = [];
+// Die Sperre gehört allen: Ein Lauf, der länger als vier Minuten braucht, hängt. Dann alles beenden statt weiter zu warten.
+const mitGrenze = arbeit => { let uhr; return Promise.race([arbeit, new Promise(() => { uhr = setTimeout(async () => {
+  console.log('ABGEBROCHEN nach 4 Minuten ohne Ergebnis'); setTimeout(() => process.exit(1), 5000); await browser.close().catch(() => {}); process.exit(1); }, 240000); })]).finally(() => clearTimeout(uhr)); };
 try {
   if (w.bilder) mkdirSync(w.bilder, { recursive: true });
   console.log('Strecke | Variante | Lauf | Weg m | Median B/s | Mittel B/s | p95 ms | p99 ms | Spitze ms | > 50 ms | CPU ms | Aufrufe | Mio. Dreiecke | CPU belegt');
   for (const name of namen) {
     for (let i = 0; i < Number(w.laeufe); i++) for (const [v, zusatz] of i % 2 ? [...varianten].reverse() : varianten) {
       try {
-        const m = await lauf(name, zusatz, undefined, v);
+        const m = await mitGrenze(lauf(name, zusatz, undefined, v));
         if (!m) continue;
         const e = { variante: v, lauf: i + 1, ...m };
         ergebnis.push(e);
@@ -323,7 +355,7 @@ try {
         if (e.programme.length) console.log(`  unterwegs übersetzt: ${e.programme.length} Programme in Bildern von ${[...new Set(e.programme.map(q => q[0]))].join(', ')} ms CPU`);
       } catch (f) { process.exitCode = 1; console.log(`${name} | ${v} | ${i + 1} | FEHLER ${f.message.slice(0, 400)}`); }
     }
-    if (w.bilder && !w.durchsicht && !w.flimmer) for (const [v, zusatz] of varianten) await lauf(name, zusatz, `${w.bilder}/${name}-${v}.png`);
+    if (w.bilder && !w.durchsicht && !w.flimmer) for (const [v, zusatz] of varianten) await mitGrenze(lauf(name, zusatz, `${w.bilder}/${name}-${v}.png`));
   }
 } finally {
   await browser.close();

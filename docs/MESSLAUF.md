@@ -3719,10 +3719,65 @@ gebackenen Zielboden. Hauptbild im Stand, Dichte 2, ein Lauf bei Fremdlast, dahe
 
 Der Umbau bringt im Stand keinen belastbaren Gewinn, und das Relief erklärt höchstens 2–3 der 18–20 ms des Bodens.
 Regionen mit Wiesenbereich oder Trittweg lasen bisher in jedem Pixel alle Farbscans, auch unsichtbare. Jetzt nur noch dort, wo eine Zusatzschicht sie
-ohne Gewicht braucht. Noch nicht gemessen.
+ohne Gewicht braucht. Hof, Hauptbild im Stand, Reihenfolge neu/alt/alt/neu: 37,1 und 37,8 ms statt 40,0 und 39,2 ms (`scanlagen=0`), also 1,5–2,9 ms weniger.
+Alle Scans aus (`detail=0`) spart 4,4–4,9 ms, Regions- und Umgebungslicht aus 1,3–1,6 ms. Bei der Texturfilterung (`messaniso=1`) ist kein Unterschied zu trennen.
 
 **D721, zeitliche Hochskalierung.** Wehr mit `skala=0.6`, ein Lauf: 29 → 45 B/s, p95 52 → 25 ms. Gras und Rinde wirkten im Standbild weicher; Nachschärfung und
-Mip-Versatz für `textureGrad` kamen danach dazu und sind noch nicht gesehen. Prüfung in Bewegung: `strecken.mjs --flimmer`.
+Mip-Versatz für `textureGrad` kamen danach dazu. Damit zwei Läufe im Wechsel mit der Basis, Dichte 2, CPU 63–80 % belegt:
+
+| Strecke | Median B/s Basis | `skala=0.6` | p95 ms Basis | `skala=0.6` | Bilder > 50 ms Basis | `skala=0.6` |
+|---|---:|---:|---:|---:|---:|---:|
+| Wehr | 29,8 / 28,7 | 37,3 / 36,4 | 52,1 / 51,9 | 38,0 / 32,1 | 55 / 75 | 15 / 5 |
+| Hof | 24,3 / 26,0 | 30,2 / 28,2 | 54,7 / 52,7 | 69,1 / 54,6 | 84 / 71 | 68 / 67 |
+
+Flimmertest am Wehr (`strecken.mjs --flimmer`, mittlere Abweichung bei 0, 0,1 und 0,4° Schwenk): Basis 1,18 / 6,73 / 7,24, hochskaliert 0,61 / 1,10 / 1,31.
+Das Bild ist ruhiger, das Gras aber sichtbar weicher. Deshalb bleibt die Vorgabe aus.
 
 **D724, Programmvorlauf.** Beim Laden gehen Bäume der Mittelstufe, Farn, Totholz und ein Dreieck mit dem Material der Kreaturen einmal durchs Bild. Danach
-folgt jedes Netz, das schon in der Szene steht, aber außerhalb des Blickfelds liegt. Wirkung und Ladezeit noch nicht gemessen.
+folgt jedes Netz, das schon in der Szene steht, aber außerhalb des Blickfelds liegt. Im CPU-Profil übersetzt das Wehr unterwegs nichts mehr, der Hof noch ein
+Programm (217 ms). Die Ladezeit ist nicht gemessen.
+
+### Rechnung bis 10 ms (22.12.2026)
+
+Stand, Dichte 2, nach jedem Durchgang wird auf die GPU gewartet. Die Summe liegt deshalb über der Bildzeit im Gang (Hof 38 ms, Wehr 37 ms). „Eckpunkte“ ist das
+Hauptbild bei einem Pixel Bildausschnitt ohne CPU-Anteil, „Fläche“ der Rest.
+
+| ms je Bild | Hof | Wehr |
+|---|---:|---:|
+| CPU: Schatten und Hauptbild absetzen | 7,5 | 6,6 |
+| GPU Hauptbild, Eckpunkte | 15 | 11 |
+| GPU Hauptbild, Fläche | 24 | 25 |
+| GPU Verdeckung, Lichter, Weichzeichnen, Nebel, Komposition | 9,3 | 11,6 |
+| Summe | 57 | 55 |
+
+Woran die Eckpunktzeit hängt, Hauptbild samt CPU bei einem Pixel (Hof: zweiter Lauf, Wehr: erster Lauf; Streuung etwa ±2 ms):
+
+| Fall | Hof ms | Wehr ms | Aufrufe Hof |
+|---|---:|---:|---:|
+| alles | 21,0 | 15,8 | 621 |
+| ohne Schattenpass | 20,6 | 16,3 | 621 |
+| ohne Netze unter 2.000 Dreiecken | 19,5 | 14,6 | 182 |
+| ohne Netze ab 2.000 Dreiecken | 7,4 | 8,1 | 443 |
+| alle Netze mit einem einfachen Programm | 9,0 | 9,1 | 621 |
+| ohne alle Netze | 2,8 | 2,5 | 4 |
+
+Die Zahl der Aufrufe und der Schattenpass sind also nicht der Posten, sondern die großen Netze mit ihren aufwendigen Programmen. Welche, ist offen.
+
+**Ergebnis: 10 ms sind auf dem M1 mit diesem Bild nicht erreichbar, auch nicht mit kleinerer Ausgabe.** Schon ein Pixel kostet 16–21 ms im Hauptbild. Bei
+Dichte 1 (1440 × 900 Bildpunkte, je ein Lauf unter hoher Fremdlast) war das Fahlmoos mit 66 B/s am schnellsten, Wehr und Talweg lagen bei 41.
+
+## D725 — Kachelwechsel ohne Stillstand
+
+Stand 22.12.2026. Das CPU-Profil von Wehr und Hof zeigte je Strecke ein bis zwei Bilder mit rund 300 ms. Fast alles davon steckte in einem einzigen
+`bufferData`-Aufruf für einen zusammengefassten Kachelpuffer. Jetzt belegt dieser Aufruf nur Speicher, der Inhalt folgt mit höchstens 2 MB je Bild. Die alten
+Kacheln bleiben sichtbar, bis alles übertragen ist; der Wechsel kommt dadurch einige Bilder später.
+
+Dichte 2, Reihenfolge alt/neu/neu/alt, CPU 48–61 % belegt:
+
+| Strecke | Median B/s alt | neu | p95 ms alt | neu | Spitze ms alt | neu | Bilder > 50 ms alt | neu |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Wehr | 30,5 / 30,3 | 30,0 / 30,4 | 43,6 / 52,3 | 52,1 / 50,6 | 300 / 218 | 104 / 70 | 29 / 44 | 39 / 34 |
+| Hof | kein Ergebnis | 28,5 / 29,2 | – | 52,9 / 52,0 | – | 70 / 74 | – | 55 / 41 |
+
+Am Hof brach der alte Weg in beiden Läufen am Wegpunkt bei (1395, 408) ab, weil die Figur dort zu wenig vorankam; ob der Stillstand der Grund ist, ist nicht
+geprüft. Median und p95 ändern sich nicht. Das Ziel „keine Bilder über 50 ms“ ist weiter verfehlt.
