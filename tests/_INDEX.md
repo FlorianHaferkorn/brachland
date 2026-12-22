@@ -55,6 +55,8 @@ owns: *.test.ts
 | Reinigen (Marke): Fenster, Griff, Kosten, Risiko, Dauer je Gegner ändern | `reinigen.test.ts` → `../content/reinigen.json`, `../content/gegner/*.json` (`reinigen`), `../src/kampf/echtzeit.ts`, `../tools/reinigensim.ts` |
 | Wachlinie (K7-Wolf im „Eimer“, D791): Takt, Linie, Parade stellt, Aufbäumen beim Reinigen, lahm, Rückzug ändern | `wachlinie.test.ts` → `../content/gegner/wachwolf.json` (`wache`), `../src/kampf/echtzeit.ts`, `../src/kampf/wildrueckzug.ts` |
 | Nachgehen des gereinigten Wolfs (D792): Abstand, Halt, Umkehr ändern | `begleiter.test.ts` → `../src/spieler/begleiter.ts` |
+| Körpertrennung im Kampf (D794): Figur und Gegner stecken nicht ineinander, Rolle taucht durch | `koerpertrennung.test.ts` → `../src/kampf/echtzeit.ts` `trenneKoerper` |
+| Bild der Wachlinie (D795): richtiger Clip je Phase, Maul vorn beim Schaden, Zusammenbruch einmal und ganz, Hämmern tötet nicht | `wachclip.test.ts` → `../src/kampf/wachclip.ts`, `../src/kampf/echtzeit.ts` |
 | Die Witterungsanzeige oder eine Richtung anfassen | `peilung.test.ts` → `../src/spieler/peilung.ts` |
 | Kamera bei Zielaufschaltung (Schulter, Gegneransicht) ändern | `sichtlinie.test.ts` → `../src/kampf/sichtlinie.ts` |
 | Eine Blender-Szene neu exportieren oder an der Kollision drehen | `staemme.test.ts` → `../tools/staemme.ts`, `../src/spieler/kollision.ts` |

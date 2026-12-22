@@ -1835,6 +1835,8 @@ export const GegnerDaten = z.object({
   radius: z.number().positive(),
   hoehe: z.number().positive(),
   halbLaenge: z.number().nonnegative().optional(),
+  /** Spielfigur und Gegner stehen aneinander an, statt ineinanderzulaufen (D794); ändert Abstände, je Gegner messen. */
+  koerperfest: z.boolean().optional(),
   zucken: z.number().nonnegative().optional(),
   mensch: z.object({
     linienFolge: z.array(KampfLinie).min(1), deckung: KampfLinie,
@@ -1859,6 +1861,12 @@ export const GegnerDaten = z.object({
   wache: z.object({
     linie: z.number().positive(), kreis: z.number().positive(), gang: z.number().positive(),
     takt: z.number().positive(), haken: z.number().positive(),
+    /** Tempo (m/s), wenn es schwer verwundet weitergeht. */
+    hinken: z.number().positive(),
+    /** Dauer (s) des Zusammenbruchs, wenn es schwer verwundet ist — so lang wie der Clip. */
+    zusammenbruch: z.number().positive(),
+    /** So lange (s) muss es ungeschlagen geblieben sein, bevor ein Hieb es töten kann. */
+    ablassen: z.number().positive(),
     /** Ab diesem Lebensanteil greift es nicht mehr an und geht nur noch seinen Kreis. */
     lahmAb: z.number().min(0).max(1),
     /** Womit es sich aus jedem Griff der Marke reisst — dieselbe Ansage jedes Mal. */

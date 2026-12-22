@@ -44,6 +44,7 @@ import { drueckeReinigen, rolleImGriff, reinigenLage, GRIFF_MELDUNG } from './ma
 import { kampfbericht, KREATUR_DER_ART, type Kampfbericht } from './kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from './kampfabschluss.js';
 import { neuerWildrueckzug } from './wildrueckzug.js';
+import { WACHCLIP, fuehreSatz, neuerSatz, wachBild, type Satz, type Wachbild } from './wachclip.js';
 import { useMarionette } from '../scenes/Marionette.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
@@ -364,6 +365,10 @@ interface Puppe {
   /** Von welcher Seite der letzte Treffer kam (D173) — wählt `Idle_HitReact_Left`/`_Right`. */
   seite: 'Left' | 'Right';
   art: GegnerArt;
+  /** D795: Clip der Wachlinie in diesem Bild (`wachclip.ts`), `null` = wie jedes Tier; `gehalten`: im Griff der Marke. */
+  wach?: Wachbild | null;
+  gehalten?: boolean;
+  satz: Satz;
   rig?: Rig;
   gang?: (g: number) => void;
   zeit?: (t: number) => void;
@@ -925,7 +930,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       kranz.visible = false;
       gruppe.add(leibGruppe, bogen, kranz);
       wurzel.add(gruppe);
-      puppen.push({ gruppe, leib: leibGruppe, koerper, bogen, kranz, blitz: -1, seite: 'Right', art, rig, gang, zeit, vorher: { x: NaN, z: NaN }, abgang: 0,
+      puppen.push({ gruppe, leib: leibGruppe, koerper, bogen, kranz, blitz: -1, seite: 'Right', art, satz: neuerSatz(), rig, gang, zeit, vorher: { x: NaN, z: NaN }, abgang: 0,
         fein, zusatz: neuerZusatz(), ansage: { ...neuerZusatz(), spannung: 0 }, hang: { nick: 0, roll: 0, hub: 0 }, wende: null, weg: { x: 0, z: 0, v: 0 },
         gedeckt: -1e9, stossSeit: -1, fokus: { x: 0, y: 0, z: 0 } });
     }
@@ -1285,7 +1290,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     const lage = zeichnung ? reinigenLage(w) : undefined;
     if (zeichnung) {
       const t0 = performance.now();
-      w.gegner.forEach((g, i) => zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s));
+      w.gegner.forEach((g, i) => {
+        zeichnung.puppen[i].gehalten = w.marke?.ziel === g.id;
+        zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s);
+      });
       if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
         const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
         pu.leib.visible = false;
@@ -1398,6 +1406,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
  * oben (`abgang.aufgabeHalten`).
  */
 function abgangWarten(pu: Puppe, g: Kaempfer, fein: boolean): number {
+  // D795: Die gereinigte Wachlinie schüttelt sich erst zu Ende.
+  if (g.ausgang === 'gereinigt' && g.werte.wache && pu.rig?.aktion('Schuetteln')) return WACHCLIP.Schuetteln.ende;
   return ABGANG.warten + (fein && pu.fein && g.ausgang === 'verschont' && RIG[pu.art]?.linien ? GEGNERBILD.abgang.aufgabeHalten : 0);
 }
 
@@ -1613,6 +1623,13 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
       }
     }
   }
+  // D795: Eigener Clip der Wachlinie — er trägt Ausholen, Haken und Sturz selbst; die Zusatzposen darüber entfallen.
+  // Vom Leib bleibt nur der Satz, so weit, dass das Maul die Spielerin im Augenblick des Schadens erreicht.
+  const wach = pu.wach = pu.rig ? wachBild(g, g.phase === 'gefallen' ? pu.weg.v : v, !!pu.gehalten, n => !!pu.rig!.aktion(n)) : null;
+  if (wach) {
+    leereZusatz(zu);
+    l.position.set(0, 0, -fuehreSatz(pu.satz, g, Math.hypot(sp.x - g.x, sp.z - g.z), sp.werte.radius, dt)); l.rotation.set(0, 0, 0);
+  }
   // D427: Antwort des Leibs auf den Treffer nach Impuls (Δv = J / m): kippt und gibt vom Angreifer weg nach,
   // schnell (ein Viertel der Dauer) und klingt aus. Auf die Pose der Phase addiert, im Raum der Gruppe.
   const re = pu.reaktion;
@@ -1664,6 +1681,9 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
 }
 const HANG = { hub: 0, nick: 0, roll: 0 };
 
+/** D795: Der eigene Clip der Wachlinie — ausser sie zuckt im Stehen oder Gehen unter einem Treffer. */
+const wachJetzt = (pu: Puppe, g: Kaempfer, jetzt: number): Wachbild | null => (g.phase === 'bereit' && jetzt - pu.blitz < 450 ? null : pu.wach ?? null);
+
 /**
  * Clip nach Phase (D172), wie bei der Spielerin: Der Angriff wird nicht abgespielt, sondern seine
  * Zeit je Bild gesetzt — Vorlauf auf 0…Scheitel, Aktiv auf Scheitel…Durchzug, Erholung auf den Rest.
@@ -1674,7 +1694,13 @@ function spieleRig(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: number)
   const r = pu.rig!, cfg = RIG[pu.art]!;
   const s = g.schlag;
   let ziel: THREE.AnimationAction | null = null, blende = 0.2, neu = false, zeit: number | null = null;
-  if (g.phase === 'gefallen' && g.ausgang) {
+  const wach = wachJetzt(pu, g, jetzt);
+  if (wach) {
+    ziel = r.aktion(wach.clip)!; zeit = wach.zeit; blende = wach.schleife ? 0.2 : 0.1;
+    ziel.setLoop(wach.schleife ? THREE.LoopRepeat : THREE.LoopOnce, wach.schleife ? Infinity : 1); ziel.clampWhenFinished = !wach.schleife;
+    ziel.timeScale = wach.rate;
+    if (g.schwung !== r.schwung) { r.schwung = g.schwung; neu = true; }
+  } else if (g.phase === 'gefallen' && g.ausgang) {
     // D417: kein eigener Clip — stehen, dann der Gang der Welt (Walk), wie ein Tier, das nichts mehr will.
     const geht = g.zeit > ABGANG.warten && pu.abgang < ABGANG.weit;
     ziel = geht ? r.aktion('Walk') ?? r.aktion('Idle') : r.aktion('Idle');
@@ -1802,7 +1828,19 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
     return schleife(mensch ? F.teil(name)?.unter ?? r.aktion(name) : r.aktion(name));
   };
 
-  if (g.phase === 'gefallen' && g.ausgang) {
+  const wach = wachJetzt(pu, g, jetzt);
+  if (wach) {
+    unten = wach.schleife ? schleife(r.aktion(wach.clip)) : einmal(r.aktion(wach.clip));
+    zeit = wach.zeit; rate = wach.rate; schluessel = `wach:${wach.clip}`; F.gleiten = 0;
+    const schlag = g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'erholung', liegt = wach.clip === 'Zusammenbruch';
+    dauer = schlag ? ub.angriff : wach.schleife ? ub.gang : ub.treffer;
+    // Im Haken und im Zusammenbruch sieht er niemanden an; im Hinken auch nicht — er geht nur noch seine Runde.
+    blick = schlag || (g.phase === 'bereit' && !g.hinkt);
+    straff = g.phase === 'vorlauf' ? 0.5 : schlag || liegt ? 1 : 0;
+    halten = wach.schleife || g.phase === 'vorlauf'; fuesse = !liegt; steht = g.phase === 'bereit' && v < 0.15;
+    if (g.phase === 'gefallen') { gier = pu.wende ?? g.blick; tempo = pu.weg.v; steht = true; }
+    if (g.schwung !== r.schwung) { r.schwung = g.schwung; neu = true; }
+  } else if (g.phase === 'gefallen' && g.ausgang) {
     // Abgang (D417/D426): stehen (das Tier schüttelt sich, der Mensch hält die Hände oben), abwenden, gehen.
     const geht = pu.weg.v > 0.05;
     gier = pu.wende ?? g.blick; blick = false; tempo = pu.weg.v;
