@@ -34,6 +34,10 @@ export const WEHRBAEUME_AN = suche.get('wehrbaeume') !== '0';
 export const KRONENLICHT_AN = suche.get('kronenlicht') !== '0';
 /** D743: Verlassene Höfe und Vorgärten wachsen zu; `?hofnarbe=0` zeigt den kahlen Stand davor. */
 export const HOFNARBE_AN = suche.get('hofnarbe') !== '0';
+/** D747: Nesselherde, trockenes Gras und offene Erde an verlassenen Höfen; `?hofkraut=0` zeigt den Stand davor. */
+export const HOFKRAUT_AN = suche.get('hofkraut') !== '0';
+/** D748: graugrüne Silberweide (`?weidenton=0` zeigt das alte satte Grün). */
+export const WEIDENTON_AN = suche.get('weidenton') !== '0';
 /** D742: Feinzeichnung im gebackenen Ortsboden; `?bodenfein=0` zeigt den Stand davor. */
 export const BODENFEIN_AN = suche.get('bodenfein') !== '0';
 /** D741: Bildschirm-Verdeckung lässt besonnte Flächen in Ruhe; `?aolicht=0` zeigt den Stand davor. */

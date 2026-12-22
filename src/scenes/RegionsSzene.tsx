@@ -65,6 +65,8 @@ import { koppleStimmung, mischeAtmosphaere, ATMOSPHAERE_VORGABE } from '../world
 import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
+import { Hofkraut } from './Hofkraut.js';
+import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
 import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte } from '../world/efeukarten.js';
 import { baueWindMaterial, rindenLadekarten, windAusHoehe, setzeHimmelStaerke, type RollenSlot, type RindenArt } from '../world/windmaterial.js';
@@ -120,7 +122,7 @@ import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofg
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
 import { HANGWIESE_AN, KRONENLICHT_AN, WEHRBAEUME_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
-import { HOF_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
+import { HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { setzeStammfuss } from '../world/stammfuss.js';
@@ -933,6 +935,12 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
     baumWindNadel.setzeZeit(uhr.current);
     baumWindTanne.setzeZeit(uhr.current);
   });
+  /** D747: Kraut nur dort, wo der Grasteppich die Hofbrache kennt. */
+  const krautort = useMemo(() => HOFKRAUT_AN && grasfeld && dichte > 0 && !istAus('gras') ? {
+    hoehe: aufBoden.hoeheAn, biom: feld.biom, aufgabe: (x: number, z: number) => grasfeld.aufgabeFuer(undefined, x, z),
+    wandabstand: (x: number, z: number) => feld.hausplanum?.wandabstand(x, z) ?? Infinity,
+    belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02 || bauplatzGesperrt(x, z, 'streu'),
+  } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
   /**
    * Bänder einmal zerlegen, dann je Kachel bauen.
    *
@@ -973,6 +981,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
       {STREU_AN && kronen && <StreuSchicht hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} standort={streuStandort} />}
       {BODEN_AN && kronen && <BodenSchicht trittweg={feld.trittweg} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
 
+      {krautort && <Suspense fallback={null}><Hofkraut ort={krautort} ziel={ziel} /></Suspense>}
       <LodBaender welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}

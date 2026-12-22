@@ -31,7 +31,7 @@ import { MILBINGERDETAIL_AN, MILBINGERSUBSTANZ_AN, WEHRUFER_AN, WELTLOOK_AN } fr
 import { OBERFLAECHEN_GLSL } from './oberflaechen.js';
 import { BODEN_POM_AN, BODEN_POM_GLSL, BODEN_POM_LICHT_GLSL, BODEN_POM_PARS, FELS_POM_GLSL, FELS_POM_PARS } from './bodenpom.js';
 import { BODENFEIN_AN, BODEN_POM_SCHATTEN_AN, FELS_POM_AN } from './echt.js';
-import { GEWAESSER_ECHT, GRAS_ECHT, GRAS_VIEL, HOF_AN, HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN } from './echt.js';
+import { GEWAESSER_ECHT, GRAS_ECHT, GRAS_VIEL, HOF_AN, HOFKRAUT_AN, HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN } from './echt.js';
 
 /**
  * Himmelsanteil des Geländes um ein Set-Piece (D171, `tools/himmelboden.ts`): ein Raster von
@@ -453,6 +453,16 @@ ${FELS_POM_GLSL}
   float erdanteil = mix(.78 - .24 * gruenerTrieb, .19, fernnarbe);
   diffuseColor.rgb = mix(diffuseColor.rgb, wurzelboden, erdanteil * scanGewicht.x);
 #endif
+${HOFKRAUT_AN ? `#ifdef USE_COLOR
+  {
+    // D747: Hofboden ist verdichtet und trägt dürres Gras, keine grüne Narbe. Den Siedlungston erkennt man am
+    // Verhältnis der Grundfarben; Wiese (r/g .72) und Acker (b/g .39) bleiben, wie sie sind.
+    float brache = smoothstep(.88, 1.06, vColor.r / max(.001, vColor.g)) * smoothstep(.55, .75, vColor.b / max(.001, vColor.g));
+    float duerre = .22 + .34 * smoothstep(.34, .66, bodenRauschen(vWeltPos.xz * .23 + 5.0));
+    float helle = clamp(2.0 * dot(sWiese.rgb, vec3(.3, .59, .11)), .55, 1.45);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.158, .116, .066) * helle, brache * duerre * scanGewicht.x);
+  }
+#endif` : ''}
 #ifdef WIESENBEREICH
   float wiesenanteil = wiesenbereichGewicht(vWeltPos.xz) * scanGewicht.x;
   // In der Siedlung mischt der Wiesenscan die trockene Grundfarbe in kürzere grüne Weide.
