@@ -10,10 +10,12 @@ owns: *.json
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
+| Einen neuen Bewohner anlegen | `FORMAT.md` → Muster `../../tests/vorlagen/bewohner-muster.json` |
 | Einen Satz ändern | die Datei hier; der neue Wortlaut gilt von selbst als ungehört |
 | Knoten, Bedingung oder Folge anlegen | `../../src/data/schema.ts` (`Gespraech`) → `../../src/bewohner/gespraech.ts` → `npm run validate` |
 | Auftrag, Wolf oder Fundstück anschließen | `bezuege` in `magd.json`; dieselben Kennungen für Tests: `../../tests/vorlagen/bewohner-eimer.json` |
 
 | Datei | Inhalt |
 |---|---|
+| `FORMAT.md` | Datenformat für Bewohner und Gespräch, Schritt für Schritt |
 | `magd.json` | Die Magd: Ankunft, Bitte, Rückkehr in vier Ausgängen, der Eimer mit drei Antworten, die Morgen danach, Saatkammer. Was sie verschweigt, steht in keinem Text |

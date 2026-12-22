@@ -2,6 +2,16 @@
   "id": "dorf-bursche",
   "ort": "dorf-bursche",
   "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
+  "plaetze": {
+    "bach": {
+      "wo": "am Bach beim Unterstand",
+      "ort": [
+        47.732901,
+        12.080512
+      ],
+      "blick": 120
+    }
+  },
   "bemerkungen": [
     {
       "wenn": [
@@ -13,7 +23,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "Der läuft Ihnen ja nach! Ich hab ihn schon am Weg gehört. Also, gebellt hat er nicht."
+          "sagt": "Der läuft Ihnen ja nach! Ich hab ihn schon am Weg gehört, ganz gleichmäßig. Darf man den anfassen?"
         }
       ]
     },
@@ -57,7 +67,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "Die Magd ist grad weg. Also, wie sie Ihre Schritte gehört hat, da hat sie es eilig gehabt."
+          "sagt": "Die Magd ist grad weg. Wie sie Sie gehört hat, da hat sie es auf einmal eilig gehabt. Haben Sie gestritten?"
         }
       ]
     },
@@ -70,7 +80,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "Sie bluten ja! Also, oder ist das von wem anders?"
+          "sagt": "Sie bluten ja! Oder ist das gar nicht von Ihnen? Soll ich wen holen?"
         }
       ]
     }

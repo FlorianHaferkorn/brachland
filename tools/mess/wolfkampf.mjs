@@ -1,6 +1,5 @@
 /** D809. Den Wolf der Felsmulde nur über sichtbares HUD und Tastatur reinigen oder töten. */
 import assert from 'node:assert/strict';
-import REINIGEN from '../../content/reinigen.json' with { type: 'json' };
 
 /** Rohwerte der Kampfanzeige in einem Durchgang. `kommt` ist die Linie, aus der der Schlag sichtbar kommt. */
 export function liesWolfHUD() {
@@ -24,7 +23,9 @@ export function liesWolfHUD() {
 
 const PFEIL = { oben: 'ArrowUp', unten: 'ArrowDown', links: 'ArrowLeft', rechts: 'ArrowRight' };
 
-/** Endet, wenn die Kampfanzeige verschwindet. Was dabei herauskam, liest der Aufrufer aus dem Spielstand. */
+/**
+ * Reinigen schlägt nie zu: Der Wachwolf steht nach jeder Parade offen, auch unversehrt (D791).
+ * Endet, wenn die Kampfanzeige verschwindet. Was dabei herauskam, liest der Aufrufer aus dem Spielstand. */
 export async function spieleWolf(seite, art, zeitlimitMs = 90_000) {
   const ende = Date.now() + zeitlimitMs;
   const spur = [];
@@ -49,15 +50,14 @@ export async function spieleWolf(seite, art, zeitlimitMs = 90_000) {
         if (b.parade || b.tier === 'aktiv') await setze(true);
       } else {
         await setze(false);
-        const genug = art === 'reinigen' && b.ziel !== null && b.ziel <= REINIGEN.schwelle * 100;
         if (b.ziel === null) {
           if (jetzt > zielAb) { zielAb = jetzt + 700; await seite.keyboard.press('l'); }
         } else if (art === 'reinigen' && b.greifbar) {
           if (jetzt > griffAb) { griffAb = jetzt + 200; spur.push(['f', b.ziel, b.leben]); await seite.keyboard.press('f'); }
-        } else if (b.ich === 'bereit' && b.distanz > (genug ? 1.5 : 2)) {
+        } else if (b.ich === 'bereit' && b.distanz > (art === 'reinigen' ? 1.5 : 2)) {
           await seite.keyboard.down('w');
           try { await seite.waitForTimeout(70); } finally { await seite.keyboard.up('w'); }
-        } else if (!genug && b.ich === 'bereit' && jetzt > schlagAb) {
+        } else if (art === 'toeten' && b.ich === 'bereit' && jetzt > schlagAb) {
           schlagAb = jetzt + 350; spur.push(['j', b.ziel, b.leben]); await seite.keyboard.press('j');
         }
       }

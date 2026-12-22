@@ -9,7 +9,7 @@ import { ausgangVon, merke, NEUES_GEDAECHTNIS, RUHE_TAGE, wortlaut } from '../sr
 import { antworte, beende, beginne, type Schritt } from '../src/bewohner/gespraech.js';
 import { ablaufVon, aufenthalt, baueFahrplan, type Punkt } from '../src/bewohner/tageslauf.js';
 import { Spieluhr, TAG_SEKUNDEN } from '../src/bewohner/uhr.js';
-import { pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
+import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
 import { oeffne, verpacke } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand } from '../src/spiel/spielstand.js';
 import type { Weltstand } from '../src/spiel/wanderfiguren.js';
@@ -199,7 +199,7 @@ test('Die anderen fünf: Bemerkung nach Merkern der Magd, einmal, mit Pause', ()
   const mg = merke(NEUES_GEDAECHTNIS, 'wolf-rein', .5);
   const a = augenblick({ tag: .6, andere: () => mg });
   const f = bemerkung(alte, a, undefined)!;
-  assert.match(satz(f), /Vier Füße/);
+  assert.match(satz(f), /Gestern sind Sie allein/);
   assert.equal(bemerkung(alte, a, .6 - BEMERKUNG_PAUSE / 2), undefined);
   assert.equal(bemerkung(alte, augenblick({ tag: .6, andere: () => NEUES_GEDAECHTNIS }), undefined), undefined);
   assert.equal(readdirSync('content/bewohner').filter(x => /^dorf-(alte|bursche|wirt|foerster|schmied)\.json$/.test(x)).length, 5);
@@ -258,4 +258,17 @@ test('D863 Spielstand: alte Stände laden ohne Gedächtnis, neue behalten es, ei
   assert.equal(beginne(magd, augenblick({ gedaechtnis: wieder.huelle.spiel.bewohner!.je['dorf-magd'], auftrag: angenommen, tag: 2.4 })).lauf!.knoten, 'offen-keiner');
   const kaputt = oeffne(JSON.parse(JSON.stringify(verpacke({ ...mit, bewohner: { uhr: 'x' } as never }))), ergaenzeStand);
   assert(kaputt.art === 'ok' && kaputt.huelle.spiel.bewohner === undefined && kaputt.huelle.spiel.position[0] === o.huelle.spiel.position[0]);
+});
+
+test('Muster für neue Bewohner: gültig, begehbar, Folge erst am nächsten Morgen', () => {
+  const roh = lies('tests/vorlagen/bewohner-muster.json');
+  const b = Bewohner.parse(roh.bewohner), g = Gespraech.parse(roh.gespraech);
+  const bestand: Bestand = { orte: new Map([['muster-schmied', { art: 'bewohner', region: 'oental' }]]), auftraege: new Set(), fragmente: new Set(),
+    begegnungen: new Set(), regenten: new Set(), gegenstaende: new Set(), gespraeche: new Map([[g.id, g]]), merkerVon: () => undefined };
+  assert.deepEqual([...pruefeGespraech(g, bestand), ...pruefeBewohner(b, bestand)], []);
+  const erst = beginne(g, augenblick({ tag: .4 }));
+  assert.equal(erst.lauf!.knoten, 'erstes');
+  const hilft = antworte(g, erst.lauf!.antworten[0], augenblick({ tag: .4, gedaechtnis: erst.gedaechtnis }));
+  assert.equal(beginne(g, augenblick({ tag: .5, gedaechtnis: hilft.gedaechtnis })).lauf!.knoten === 'danach', false);
+  assert.equal(beginne(g, augenblick({ tag: 1.4, gedaechtnis: hilft.gedaechtnis })).lauf!.knoten, 'danach');
 });

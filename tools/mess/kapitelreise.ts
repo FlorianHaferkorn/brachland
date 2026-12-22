@@ -71,7 +71,10 @@ const ORTE = inhalte('orte'), FUNDE = inhalte('fragmente'), REGENTEN = inhalte('
 /** D809: `--stueck` spielt mit `?stueck=1`, sonst unverändert. */
 const STUECK = wahl.stueck ? lies('content/stueck/der-eimer.json') : null;
 if (STUECK) { AUFTRAEGE.set(STUECK.auftrag.id, STUECK.auftrag); for (const f of STUECK.fragmente) FUNDE.set(f.id, f);
-  for (const [id, p] of Object.entries<any>(STUECK.plaetze)) ORTE.set(id, { ...ORTE.get(id), ...p, abends: undefined }); }
+  for (const [id, p] of Object.entries<any>(STUECK.plaetze)) {
+    const { ort, blick } = lies(`content/bewohner/${id}.json`).plaetze[p.platz];
+    ORTE.set(id, { ...ORTE.get(id), ort, blick, ...(p.text && { text: p.text }), abends: undefined });
+  } }
 function meter([lat, lon]: Punkt, region: string): Punkt {
   const [s, w, n, o] = lies('content/regions/' + region + '.json').bbox;
   const b = (o - w) * 111320 * Math.cos((s + n) * Math.PI / 360), t = (n - s) * 111320;

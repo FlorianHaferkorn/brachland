@@ -11,6 +11,7 @@ owns: *.json
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
+| Einen neuen Bewohner anlegen | `../gespraeche/FORMAT.md` |
 | Tageslauf oder Bemerkung ändern | die Datei hier → `../../src/data/schema.ts` (`Bewohner`) → `npm run validate` |
 | Verstehen, wann wer wo ist | `../../src/bewohner/tageslauf.ts` → `../../tests/bewohner.test.ts` |
 | Stimme und Geheimnis einer Figur | Entwurf von story: `BRACHLAND_Bewohner_v1` (D861) |

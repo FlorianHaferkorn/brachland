@@ -553,7 +553,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Der schaut einen an und geht weiter. Die Hasen hat er totgebissen und liegen lassen, drei Stück. Da wär was dran gewesen."
+              "sagt": "Der schaut einen an und geht weiter, immer dieselbe Runde. Nehmen Sie sich halt was mit, einen Stecken oder so."
             }
           ]
         }
@@ -673,7 +673,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Wenn Sie an den Hasen vorbeikommen, sind Sie richtig. Die riecht man mittlerweile."
+              "sagt": "Da ist so eine Kuhle mit Bäumen drum herum. Wenn es unter den Füßen weich wird, sind Sie richtig."
             }
           ]
         }
@@ -994,7 +994,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ja. Gut. Danke."
+              "sagt": "Ja. Gut. Danke. Die Hasen kann man auch nicht mehr essen, oder? Die liegen ja schon länger."
             },
             {
               "tut": "Sie sucht den Deckel, der vor ihr liegt."
@@ -1509,7 +1509,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Wegen der Kammer, falls Sie einmal hinter dem Wehr sind. Bohnen wären mir am liebsten, aber ich nehm alles."
+              "sagt": "Wegen der Kammer, falls Sie einmal hinter dem Wehr sind. Ich muss im Frühjahr was zum Stecken haben. Bohnen wären mir am liebsten, aber ich nehm alles."
             }
           ]
         },
@@ -1728,7 +1728,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Zwölf Eimer am Tag, und die Hälfte braucht der Wirt zum Spülen. Für die paar Gläser."
+              "sagt": "Zwölf Eimer am Tag, und die Hälfte braucht der Wirt zum Spülen. Ich hab ihm schon gesagt, er soll das Wasser zweimal nehmen."
             }
           ]
         }

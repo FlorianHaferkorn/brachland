@@ -12,6 +12,8 @@ export interface Stueckstand {
   gereinigt?: readonly string[];
   fragmente: readonly string[];
   auftraege?: Readonly<Record<string, string>>;
+  /** Gedächtnis der Bewohner (D863); hier zählt nur, an welchem Tag etwas geschah. */
+  bewohner?: { je: Readonly<Record<string, { merker: Readonly<Record<string, number>> }>> };
 }
 
 export const stueckAktiv = (suche: string): boolean => new URLSearchParams(suche).get('stueck') === '1';
@@ -24,9 +26,15 @@ export function stueckausgang(s: Stueck, stand: Stueckstand): Stueckausgang | nu
 }
 
 /** Was ein Bewohner nach der Rückkehr sagt. Wer zum Ausgang nichts zu sagen hat, behält seinen Ortstext. */
-export function stueckstimme(s: Stueck, stand: Stueckstand, ort: string): string | undefined {
-  const ausgang = stueckausgang(s, stand);
-  return ausgang ? s.rueckkehr[ort]?.[ausgang] : undefined;
+export function stueckstimme(s: Stueck, stand: Stueckstand, ort: string, tag: number): string | undefined {
+  const ausgang = stueckausgang(s, stand), stimme = s.rueckkehr[ort];
+  if (!ausgang || !stimme) return undefined;
+  const erst = ausgang === 'getoetet' ? stimme.getoetetErstNach : undefined;
+  if (erst) {
+    const t = stand.bewohner?.je[erst.bei]?.merker[erst.merker];
+    if (t === undefined || Math.floor(t) >= Math.floor(tag)) return undefined;
+  }
+  return stimme[ausgang];
 }
 
 /** Hat der Spieler die Mulde nach der Entscheidung verlassen? Vor seinen Augen wechselt oder erscheint kein Tier. */

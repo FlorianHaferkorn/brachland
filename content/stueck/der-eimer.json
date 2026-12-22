@@ -1,19 +1,23 @@
 {
   "id": "der-eimer",
   "region": "oental",
-  "stand": "D809, 22.12.2026. Abgeleitet aus dem Ende „Vollenden“ (Magd im Bach) und der Wachlinie K7. Die Magd heißt nirgends „befallen“ (D385). Schöpfstelle beim Unterstand statt im Dorf, damit jeder Weg rund vier Minuten dauert.",
+  "stand": "D809, 22.12.2026. Abgeleitet aus dem Ende „Vollenden“ (Magd im Bach) und der Wachlinie K7. Die Magd heißt nirgends „befallen“ (D385). Schöpfstelle beim Unterstand statt im Dorf, damit jeder Weg rund vier Minuten dauert. Wo Magd, Alte und Bursche stehen, sagt allein content/bewohner; was die Magd sagt, allein ihr Gespräch (D866).",
   "auftrag": {
     "id": "der-kleine-eimer",
     "region": "oental",
     "geber": "dorf-magd",
     "titel": "Der kleine Eimer",
-    "text": "Oben in der Mulde steht Wasser, das ist noch gut. Den Weg weiter, bis er aufhört, und dann auf den Fels zu. Davor geht einer im Kreis. Er schaut einen an, und dann geht er weiter. Machen Sie, dass er aufhört. Nehmen Sie den kleinen Eimer, der große ist mir abhandengekommen.",
+    "text": "Ich brauch einen Eimer Wasser aus der Mulde oben. Den Weg weiter, bis er aufhört, und dann auf den Fels zu. Da geht ein Wolf herum, immer im Kreis. Der schaut einen an und geht weiter. Machen Sie, dass er aufhört, sonst holt da keiner was. Und nehmen Sie den kleinen Eimer, der große ist mir weggekommen.",
     "ziel": {
       "art": "finde",
       "fragment": "eimer-am-becken"
     },
     "belohnung": {
       "quellwasser": 2
+    },
+    "zielsatz": {
+      "offen": "Wasser aus der Mulde holen",
+      "erfuellt": "Wasser geholt, zurück zur Magd"
     }
   },
   "fragmente": [
@@ -48,14 +52,14 @@
       ],
       "titel": "Ein großer Eimer",
       "fundstelle": "weiher",
-      "text": "Er steht am Rand, voll bis zum Reifen, ein Blatt darauf. Der Henkel ist mit blauem Garn umwickelt, damit er nicht in die Hand schneidet. Daneben zwei Knie im Moos. Jemand hat hier getrunken, ohne Hast."
+      "text": "Ein großer Eimer, voll bis zum Reifen. Ein Blatt schwimmt darauf. Um den Henkel ist blaues Garn gewickelt, damit er nicht in die Hand schneidet. Dicht am Wasser sind zwei Knie ins Moos gedrückt und daneben eine Hand."
     }
   ],
   "wolf": {
     "id": "k7-wolf:stueck",
     "kreatur": "k7-wolf",
     "stufe": 4,
-    "gegnerart": "wolf",
+    "gegnerart": "wachwolf",
     "mulde": {
       "ort": [
         47.727664,
@@ -74,28 +78,15 @@
   },
   "plaetze": {
     "dorf-magd": {
-      "ort": [
-        47.732829,
-        12.080672
-      ],
-      "blick": 200,
-      "text": "Sie kniet am Bach und lässt das Wasser durch die Finger laufen. Unten am Hof hat sie aufgehört zu schöpfen. Seit Wochen geht sie jeden Morgen ein Stück weiter herauf. Hier geht es noch, sagt sie."
+      "platz": "bach"
     },
     "dorf-alte": {
-      "ort": [
-        47.732838,
-        12.080859
-      ],
-      "blick": 200,
+      "platz": "bach",
       "text": "Sie zählt die Schritte zum Wasser und kommt jedes Mal auf eine andere Zahl. Gestern, sagt sie, hatte die Magd noch zwei Eimer."
     },
     "dorf-bursche": {
-      "ort": [
-        47.732901,
-        12.080512
-      ],
-      "blick": 120,
-      "text": "Er trägt der Alten das Wasser und schaut dabei zum Fels. Heute Nacht hat er nicht gebellt, sagt er. Also, bellen tut er nie. Man hört ihn nur gehen, immer gleich."
+      "platz": "bach",
+      "text": "Er trägt der Alten das Wasser und redet dabei weiter. Gestern war ich ein Stück oben, wegen Holz. Da hört man den Wolf. Also, bellen tut er nicht, nur gehen, und immer gleich schnell. Obacht, das schwappt."
     }
   },
   "nachTod": [
@@ -131,14 +122,13 @@
     }
   ],
   "rueckkehr": {
-    "dorf-magd": {
-      "getoetet": "Ist er still, fragt sie und nimmt Ihnen das Wasser ab. Sie trinkt gleich aus dem Eimer. Schmeckt. Dann wäscht sie sich die Hände im Bach, erst die eine, dann die andere, dann wieder die eine.",
-      "gereinigt": "Sie kommt mit nassen Händen heraus. Der Wolf steht am Bach und lässt jeden vorbei. Vor ihr geht er drei Schritte zurück. Stellen Sie den Eimer hin, sagt sie. Nicht näher.",
-      "umgangen": "Er geht also noch. Sie sieht in den Eimer, dann auf Ihre Stiefel. An Ihnen ist er auch vorbei, sagt sie und nimmt den Eimer."
-    },
     "dorf-wirt": {
       "getoetet": "Heute gibt es keinen Tee. Er stellt Ihnen einen hin. Vom guten Wasser, sagt er, die Magd hat jedem eingeschenkt. Sie hat als Einzige zwei getrunken.",
-      "gereinigt": "Er wischt den Tresen vor dem Fenster, das zum Bach geht. Wasser holt jetzt jeder selbst, sagt er. Hat sich so ergeben. Nein, gesagt hat keiner was."
+      "gereinigt": "Er wischt den Tresen vor dem Fenster, das zum Bach geht. Wasser holt jetzt jeder selbst, sagt er. Hat sich so ergeben. Nein, gesagt hat keiner was.",
+      "getoetetErstNach": {
+        "bei": "dorf-magd",
+        "merker": "wolf-tot"
+      }
     },
     "dorf-alte": {
       "getoetet": "Einer weniger. Drei Hasen mehr heute Nacht, alle drei von oben. Schimmer: drei.",

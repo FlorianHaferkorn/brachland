@@ -1,7 +1,7 @@
 /**
  * BRACHLAND — Gespräch mit einem Bewohner (D864, ADR-0022)
  *
- * Unten im Bild, damit die Figur zu sehen bleibt. Eine Replik nach der anderen, am Ende die Antworten. Tastatur, Maus
+ * Unten links und schmal: Die Kamera stellt beide Figuren in die Mitte, dort darf auch bei drei Antworten nichts liegen. Eine Replik nach der anderen, am Ende die Antworten. Tastatur, Maus
  * und Pad laufen über `ortsEingabe.ts`, wie bei jedem Ortsfenster. Kursiv ist, was man sieht.
  */
 import { useLayoutEffect, useRef, useState, type Ref } from 'react';
@@ -31,10 +31,10 @@ export function Gespraech({ ref, gespraech, onAntwort, onSchliessen }: {
   const knoepfe = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { knoepfe.current?.querySelector('button')?.focus({ preventScroll: true }); }, [lauf, i]);
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 30, display: 'grid', placeItems: 'end center', boxSizing: 'border-box',
+    <div style={{ position: 'fixed', inset: 0, zIndex: 30, display: 'grid', placeItems: 'end start', boxSizing: 'border-box',
       padding: 'clamp(12px, 3vw, 24px)', paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 5vh, 56px))' }}>
       <div ref={ref} className="brach-tafel" role="dialog" aria-modal="true" aria-labelledby="gespraech-name" aria-describedby="gespraech-text"
-        data-knoten={lauf.knoten} style={{ width: 'min(100%, 620px)', maxHeight: '60dvh', overflowY: 'auto', padding: 'clamp(14px, 2.4vw, 22px)' }}>
+        data-knoten={lauf.knoten} style={{ width: 'min(100%, 420px)', maxHeight: '60dvh', overflowY: 'auto', padding: 'clamp(14px, 2.4vw, 22px)' }}>
         <h2 id="gespraech-name" className="brach-titel">{name}</h2>
         <p id="gespraech-text" aria-live="polite" style={{ font: '400 17px/1.55 Georgia, "Times New Roman", serif', margin: '10px 0 16px', minHeight: '3.1em' }}>
           <Zeile zeile={lauf.fassung.zeilen[i]} />

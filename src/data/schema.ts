@@ -480,6 +480,8 @@ export const Auftrag = z.object({
   /** Der Auftrag in seinen Worten. Höchstens vier Sätze. */
   text: z.string().max(320),
   ziel: Auftragsziel,
+  /** D866: das Ziel in den Worten des Gebers, statt der allgemeinen Zeile aus `zielText`. */
+  zielsatz: z.object({ offen: z.string().max(60), erfuellt: z.string().max(60) }).strict().optional(),
   /** Was es dafür gibt: Gegenstands-IDs mit Anzahl. */
   belohnung: z.record(z.string(), z.number().int().min(1).max(9)),
   /** Vorher zu erledigender Auftrag. Leer heißt: von Anfang an offen. */
@@ -572,18 +574,23 @@ export const Stueck = z.object({
   wolf: z.object({
     id: z.string(), kreatur: z.string(), stufe: z.number().int().min(1).max(40),
     /** Kampfwerte aus `content/gegner`. */
-    gegnerart: z.enum(['wolf']),
+    gegnerart: z.enum(['wolf', 'wachwolf']),
     mulde: Stueckplatz, bach: Stueckplatz,
     /** Meter bis zur Mulde, ab denen der Gereinigte nachkommt. */
     folgtAb: z.number().positive(),
   }).strict(),
-  /** Wer für das Stück woanders steht als im Dorf, und was er dort vor der Entscheidung sagt. */
-  plaetze: z.record(z.string(), Stueckplatz.extend({ text: z.string().max(400) })),
+  /**
+   * Wer für das Stück woanders steht als im Dorf. `platz` ist ein Platz aus `content/bewohner/<id>.json`, die einzige
+   * Quelle für Orte (D866). `text`: was er dort vor der Entscheidung sagt; wer ein Gespräch hat, braucht keinen.
+   */
+  plaetze: z.record(z.string(), z.object({ platz: z.string(), text: z.string().max(400).optional() }).strict()),
   /** Was herunterkommt, wenn der Wolf tot ist. */
   nachTod: z.array(Stueckplatz.extend({ id: z.string(), kreatur: z.string(), stufe: z.number().int().min(1).max(40) })),
   /** Ort-ID → Satz nach der Rückkehr. */
   rueckkehr: z.record(z.string(), z.object({
     getoetet: z.string().max(400), gereinigt: z.string().max(400), umgangen: z.string().max(400).optional(),
+    /** `getoetet` erst an einem späteren Tag als dieser Merker, damit nicht zwei am selben Abend dasselbe sagen. */
+    getoetetErstNach: z.object({ bei: z.string(), merker: z.string() }).strict().optional(),
   }).strict()),
 }).strict();
 export type Stueck = z.infer<typeof Stueck>;
@@ -2086,7 +2093,22 @@ export const GegnerDaten = z.object({
    * Ohne den Block gilt die Grössenformel aus `content/reinigen.json` (Regenten, Testgegner).
    */
   reinigen: GegnerReinigen.optional(),
-}).strict().refine(g => !(g.mensch && g.linien), 'Menschen schlagen nach linienFolge, nicht nach linien')
+  /**
+   * D791: Wachlinie (nur Tiere). Es jagt nicht, es hält eine Grenze: Ausserhalb von `linie` m um seinen Posten geht
+   * es im Kreis (`kreis` m, `gang` m/s); wer sie überschreitet, wird angegriffen — im festen Takt (`takt` s von
+   * Ansage zu Ansage). Eine Parade bricht den Takt: Es hakt `haken` s, und die Marke greift auch ohne Wunden.
+   */
+  wache: z.object({
+    linie: z.number().positive(), kreis: z.number().positive(), gang: z.number().positive(),
+    takt: z.number().positive(), haken: z.number().positive(),
+    /** Ab diesem Lebensanteil greift es nicht mehr an und geht nur noch seinen Kreis. */
+    lahmAb: z.number().min(0).max(1),
+    /** Womit es sich aus jedem Griff der Marke reisst — dieselbe Ansage jedes Mal. */
+    aufbaeumen: GegnerSchlag,
+    /** Ab diesem Abstand vom Posten gilt die Spielerin als abgezogen — Luft hinter der Linie für Rollen. */
+    ab: z.number().positive(),
+  }).strict().refine(w => w.kreis < w.linie && w.linie <= w.ab, 'Kreis innerhalb der Linie, Rückzug dahinter').optional(),
+}).strict().refine(g => !g.wache || !!g.elemente?.length, 'eine Wachlinie ist ein Tier').refine(g => !(g.mensch && g.linien), 'Menschen schlagen nach linienFolge, nicht nach linien')
   .refine(g => !g.reinigen || (g.mensch ? g.reinigen.freiwillig === true : !!g.elemente?.length),
     'reinigen nur bei Tieren (mit elemente) oder freiwillig befallenen Menschen (D385)')
   .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');

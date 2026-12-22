@@ -2147,7 +2147,7 @@ function App() {
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}
-              erstsatz={(STUECK && stueckstimme(STUECK, stand, innenOrt.id)) ?? torfstadelWandel(innenOrt.id, stand, REVIERWELT, REVIERREGELN)?.ortstext
+              erstsatz={(STUECK && stueckstimme(STUECK, stand, innenOrt.id, UHR.stand)) ?? torfstadelWandel(innenOrt.id, stand, REVIERWELT, REVIERREGELN)?.ortstext
                 ?? fahlmoosRueckmeldungAmOrt(innenOrt.id, stand) ?? fahlmoosHeilhinweis(innenOrt.id, stand) ?? erstsatz}
               innen={drinnen}
               auftraege={beiGeber(AUFTRAEGE, ortOffen, stand.auftraege, auftragstaten)}

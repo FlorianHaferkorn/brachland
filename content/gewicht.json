@@ -26,7 +26,7 @@
   },
   "ziele": {
     "standard": 75,
-    "je": { "keiler": 100, "wolf": 40, "gams": 50, "fuchs": 7, "myzelmolch": 80, "grathorn": 60, "wegelagerer": 75, "speermann": 70, "axtmann": 85, "uebungsgegner": 75 },
+    "je": { "keiler": 100, "wolf": 40, "wachwolf": 40, "gams": 50, "fuchs": 7, "myzelmolch": 80, "grathorn": 60, "wegelagerer": 75, "speermann": 70, "axtmann": 85, "uebungsgegner": 75 },
     "real": "Schwarzwild 70–150 kg (Deutscher Jagdverband, Fährten und Spuren 2015) → Keiler 100; Wolf 30–50 kg → 40; Gamswild 40–70 kg (dieselbe Broschüre) → 50; Fuchs nicht belegt (Überschlag 7); Grathorn ist erfunden (Überschlag 60); Menschen 70–85 kg Überschlag. Myzelmolch als Fabeltier: ungefähr 80 kg, Überschlag aus dem Modellvolumen (0,081 m³ bei angenommener Wasserdichte).",
     "warum": "Nur für die Reaktion des Getroffenen im Bild (Δv = Impuls / Masse). Die Regel kennt keine Masse; ihr Rückstoss bleibt Kampfwert.",
     "quelle": "https://www.jagdverband.de/sites/default/files/Faehrten-und-Spuren_2015_RZ-vs.pdf; https://www.outdoor-magazin.com/wandertipps/diese-5-wildtiere-sind-die-groessten-in-deutschland-wusstest-du-s/"

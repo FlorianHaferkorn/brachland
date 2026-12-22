@@ -11,8 +11,8 @@ import { ablaufVon, aufenthalt, baueFahrplan, type Aufenthalt, type Fahrplan, ty
 import { TAG_SEKUNDEN, type Spieluhr } from './uhr.js';
 
 const suche = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
-/** Vorgabe aus. `?stueck=1` (story) schaltet die Bewohner mit ein, `bewohner=0` nimmt sie dort heraus. */
-export const BEWOHNER_AN = suche.get('bewohner') === '1' || (suche.get('stueck') === '1' && suche.get('bewohner') !== '0');
+/** Vorgabe aus. Das Stück (`?stueck=1`, D809) hat für seine Leute keine zweite Quelle und schaltet immer mit ein. */
+export const BEWOHNER_AN = suche.get('bewohner') === '1' || suche.get('stueck') === '1';
 
 export const LAGE = {
   waffe: false,
