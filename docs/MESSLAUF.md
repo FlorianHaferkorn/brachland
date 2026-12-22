@@ -3737,34 +3737,30 @@ Das Bild ist ruhiger, das Gras aber sichtbar weicher. Deshalb bleibt die Vorgabe
 folgt jedes Netz, das schon in der Szene steht, aber außerhalb des Blickfelds liegt. Im CPU-Profil übersetzt das Wehr unterwegs nichts mehr, der Hof noch ein
 Programm (217 ms). Die Ladezeit ist nicht gemessen.
 
-### Rechnung bis 10 ms (22.12.2026)
+### Rechnung bis 10 ms (22.12.2026, berichtigt)
 
-Stand, Dichte 2, nach jedem Durchgang wird auf die GPU gewartet. Die Summe liegt deshalb über der Bildzeit im Gang (Hof 38 ms, Wehr 37 ms). „Eckpunkte“ ist das
-Hauptbild bei einem Pixel Bildausschnitt ohne CPU-Anteil, „Fläche“ der Rest.
+Eine frühere Fassung teilte das Hauptbild in Eckpunkte und Fläche auf, indem zwischen den Durchgängen auf die GPU gewartet wurde. Dieses Warten ist nicht zuverlässig:
+Es verschiebt Kosten von einem Durchgang in den nächsten. Die Aufteilung und der Satz „auch nicht mit kleinerer Ausgabe“ sind zurückgezogen. Es gilt die echte
+Bildzeit im Stand ohne Zwischenwarten (`--profil --rang --sonde`, Mittel über 32 Bilder, zwei Ablesungen, Dichte 2, je Ort ein Lauf):
 
-| ms je Bild | Hof | Wehr |
-|---|---:|---:|
-| CPU: Schatten und Hauptbild absetzen | 7,5 | 6,6 |
-| GPU Hauptbild, Eckpunkte | 15 | 11 |
-| GPU Hauptbild, Fläche | 24 | 25 |
-| GPU Verdeckung, Lichter, Weichzeichnen, Nebel, Komposition | 9,3 | 11,6 |
-| Summe | 57 | 55 |
-
-Woran die Eckpunktzeit hängt, Hauptbild samt CPU bei einem Pixel (Hof: zweiter Lauf, Wehr: erster Lauf; Streuung etwa ±2 ms):
-
-| Fall | Hof ms | Wehr ms | Aufrufe Hof |
+| ms je Bild | Hof | Wehr | Felsmulde |
 |---|---:|---:|---:|
-| alles | 21,0 | 15,8 | 621 |
-| ohne Schattenpass | 20,6 | 16,3 | 621 |
-| ohne Netze unter 2.000 Dreiecken | 19,5 | 14,6 | 182 |
-| ohne Netze ab 2.000 Dreiecken | 7,4 | 8,1 | 443 |
-| alle Netze mit einem einfachen Programm | 9,0 | 9,1 | 621 |
-| ohne alle Netze | 2,8 | 2,5 | 4 |
+| wie im Spiel | 34,5 / 33,3 | 31,7 / 32,5 | 60,0 / 53,2 |
+| ohne Boden | 18,0 / 18,0 | 20,8 / 21,0 | 55,4 / 54,9 |
+| Boden bricht sofort ab | 20,2 / 20,8 | 21,8 / 21,6 | – |
+| ohne Bäume und Laub | 31,1 / 30,2 | 28,2 / 27,6 | 40,3 / 39,1 |
+| ohne Übriges (Bauwerke, Büsche, Kleinteile) | 35,6 / 33,3 | 32,2 / 32,8 | 40,2 / 38,9 |
+| ohne Gras und Kraut | 34,4 / 33,7 | 31,9 / 32,0 | 51,2 / 48,8 |
+| ohne Figuren | 33,8 / 33,8 | 29,5 / 29,6 | 51,4 / 50,9 |
+| ohne Häuser | 33,6 / 34,0 | 31,7 / 32,8 | 53,3 / 53,6 |
+| ohne Schattenpass | 33,2 / 31,9 | 30,4 / 31,5 | 55,1 / 49,4 |
+| ein Bildpunkt statt voller Fläche | 14,6 / 15,4 | 12,8 / 12,7 | 26,6 / 28,1 |
 
-Die Zahl der Aufrufe und der Schattenpass sind also nicht der Posten, sondern die großen Netze mit ihren aufwendigen Programmen. Welche, ist offen.
-
-**Ergebnis: 10 ms sind auf dem M1 mit diesem Bild nicht erreichbar, auch nicht mit kleinerer Ausgabe.** Schon ein Pixel kostet 16–21 ms im Hauptbild. Bei
-Dichte 1 (1440 × 900 Bildpunkte, je ein Lauf unter hoher Fremdlast) war das Fahlmoos mit 66 B/s am schnellsten, Wehr und Talweg lagen bei 41.
+- Der Boden kostet fast nur Fläche: rund 16 ms am Hof, 11 ms am Wehr. An der Felsmulde führen Laub und Übriges mit je rund 14 ms.
+- Die Anteile lassen sich nicht addieren. Ablesungen mit sehr wenig Arbeit („ohne Netze“, „nur Boden“) sind unbrauchbar und fehlen hier.
+- **10 ms sind mit diesem Bild auf dem M1 nicht belegt erreichbar:** Schon bei einem Bildpunkt braucht ein Bild 13 bis 28 ms. (Nachtrag D730: Diese Ablesung enthält
+  Wartezeit. Am Stück meldet der Zeitmesser des Hauptbilds bei einem Bildpunkt 5 bis 7 ms.) Für 60 B/s (16,7 ms) reicht am Hof
+  und am Wehr weniger Fläche allein rechnerisch knapp, an der Felsmulde muss auch die Arbeit ohne Fläche sinken.
 
 ## D725 — Kachelwechsel ohne Stillstand
 
@@ -3814,11 +3810,97 @@ Mit 713.000 Laubkarten und Nachbearbeitung (`&halme=0`):
   Boden, Wind und Nachbearbeitung. Danach steht jede abgenommene Ansicht neu zur Prüfung.
 - Ungültig und nicht gewertet: ein Lauf ohne Häuser und ein Lauf mit `mrt=0`, in dem Zeichenaufrufe scheiterten.
 
-## D720, Nachtrag — Kosten je Netzfamilie bei einem Pixel
+## D720, Nachtrag — Bodenteile
 
-`node tools/mess/strecken.mjs --port 4185 --strecke hof --vorlauf 12 --profil --rang --json rang.json` ordnet alle Netze nach Familien. Einzeln abgeschaltet spart keine
-Familie so viel, wie sie allein kostet; darum stehen drei Maße nebeneinander: allein im Bild, das Bild ohne sie, und sie als einzige mit echtem Programm. Dazu trennt
-der Lauf Eckpunkt- und Fragmentprogramm für Boden, Häuser und Bäume und zählt die Uploads je Bild. Ergebnisse folgen mit dem Paket, das sie verwendet.
+Die Kosten je Netzfamilie stehen als echte Bildzeiten in „Rechnung bis 10 ms“. Die folgenden Werte warten dagegen nach jedem Durchgang auf die GPU und zeigen
+deshalb nur grob, welcher Teil des Bodenprogramms viel kostet.
 
 Bodenteile (`--profil --boden`, volle Fläche, Hof, ein Lauf, zwei Ablesungen): unverändert 41,4–43,4 ms, ohne Detailnormalen 38,8/39,0, ohne beide Parallaxen 38,3/38,8,
 schmaler Lagenwechsel 43,5/42,0, Lagen unter 6 % ausgelassen 42,3/43,3, reines Standardmaterial 28,8/27,9. Die beiden sparsamen Varianten bringen nichts und sind verworfen.
+
+## D727–D731 — Das Stück: drei Umbauten, Teilsicht, Beckenspiegel
+
+Stand 22.12.2026. Neue Fälle in `strecken.mjs`: `stueck-bach`, `stueck-weg`, `stueck-mulde` nach `content/stueck/der-eimer.json` (Start an der Schöpfstelle
+am Bach, Wolf in der Mulde) und `stueck-dorf` beim Wirt, das nicht zum Stück gehört. Dichte 2, zwei Läufe im Wechsel. „Alt“ schaltet D727, D728 und D729 zusammen ab. CPU-Last des Rechners 33–92 %, also unruhig.
+
+| ms je Bild (Median, Lauf 1 / 2) | Dorf | Felsmulde | Hof | Wehr |
+|---|---:|---:|---:|---:|
+| alt | 29,4 / 30,2 | 34,9 / 29,9 | 39,5 / 44,3 | 34,7 / 41,7 |
+| D727 bis D729 | 28,8 / 29,5 | 30,0 / 31,3 | 48,1 / 36,3 | 43,3 / 43,5 |
+| dasselbe ohne D727 (`nahlaub=0`) | – | – | – | 42,6 / 42,6 |
+
+Belastbar ist davon nur das Dorf mit rund 0,6 ms Gewinn. An Felsmulde und Hof streuen die Läufe stärker als der Unterschied, am Wehr war der alte Stand schneller.
+D727 kostet am Wehr 0,7 bis 0,9 ms, das liegt innerhalb der Streuung.
+
+**D728, Relief-Suche im Boden mit fester Mipstufe: verworfen.** Statt achtfach gefiltert las die Suche jeden Höhenwert einmal. Das Bild blieb praktisch gleich
+(höchstens 0,06 % der Bildpunkte weichen um mehr als 4 von 255 ab), die Zeit auch: Dorf im Stand 26,8 / 25,3 ms neu gegen 25,5 / 25,2 ms alt. Ebenso ohne Gewinn und
+zurückgenommen: normale statt eigener Ableitungen beim Lesen der Bodenscans.
+
+**D729, Sonnenschatten nur rechnen, wo er sichtbar ist.** Der Filter lief bisher nur in den Ortsbildern. Bildpaare aus getrennten Ladevorgängen, `.cache/bilder/D729/`:
+
+| Bildpunkte mit Abweichung über 4 von 255 | Dorf | Felsmulde | Hof |
+|---|---:|---:|---:|
+| alt gegen neu | 0,6 % | 2,8 % | 10,5 % |
+| alt gegen alt (Wind, Tiere) | 1,5 % | 2,4 % | 34,9 % |
+
+Die Abweichungen liegen auf Laub, Gras, Figur und einem Hahn, nirgends an einer Schattengrenze von Gebäuden oder Gelände.
+
+| Wehr im Gang, je zwei Läufe im Wechsel | Median B/s | Median ms | p95 ms | Spitze ms | Bilder > 50 ms |
+|---|---:|---:|---:|---:|---:|
+| ohne D729 (`schattentakt=0`) | 22,5 / 22,2 | 44,4 / 45,0 | 52,2 / 52,4 | 204 / 86 | 45 / 56 |
+| mit D729 | 23,6 / 23,5 | 42,4 / 42,6 | 49,5 / 49,2 | 130 / 131 | 20 / 18 |
+
+**Gewinn am Wehr: rund 2 ms je Bild, 3 ms im p95.** Fremdlast 59 bis 97 %, die Absolutwerte liegen darum unter D720; der Unterschied steht in beiden Läufen.
+
+**D730, Teilsicht.** `.cache/bilder/D730/`, Abweichung über 4 von 255: Dorf 4,9 % (alt gegen alt 3,4 %), Felsmulde 1,8 % (0,3 %). Alle Stellen sind Laub, Gras,
+Figur und ein Hahn, keine Haus- oder Kachelkante.
+
+| Felsmulde im Gang, je zwei Läufe im Wechsel | Median B/s | p95 ms | Spitze ms | Aufrufe |
+|---|---:|---:|---:|---:|
+| ohne Teilsicht | 24,6 / 25,0 | 53,8 / 53,8 | 80,8 / 84,2 | 1.141 / 1.140 |
+| mit Teilsicht | 26,0 / 25,4 | 65,9 / 63,8 | 151,2 / 157,3 | 895 / 894 |
+
+22 % weniger Aufrufe bringen im Median nichts Messbares, die Spitzen werden länger. Ursache der Spitzen ungeprüft (Vermutung: Netze, die erst beim ersten Blick
+auf die Grafikkarte kommen). Teilsicht bleibt deshalb ein Schalter (`?teilsicht=1`). Fremdlast auf dem Rechner 42 bis 70 %.
+
+**Wo die Zeit am Stück entsteht** (`--profil --fest`). Skriptzeit je Bild ohne Warten auf die GPU, Felsmulde / Dorf: 5,4–5,6 / 5,8–7,2 ms, davon Figuren 1,4–2 ms,
+Schattenpass gut 1 ms, das reine Absetzen der Aufrufe 0,2–0,6 ms. **Die CPU ist also nicht die Bremse.** Die Zeitmesser der Grafikkarte überlappen sich zwischen den
+Durchgängen, darum gilt nur der Vergleich der Zeilen. Zwei Ablesungen, ms:
+
+| Zeitmesser Hauptbild | Felsmulde | Dorf |
+|---|---:|---:|
+| wie im Spiel | 50,8 / 58,9 | 49,3 / 50,8 |
+| ohne Boden | 9,8 / 10,2 | 23,8 / 23,2 |
+| ohne Häuser | 66,1 / 62,5 | 64,7 / 64,2 |
+| ohne Bäume und Laub | 60,7 / 58,7 | 48,6 / 47,9 |
+| ohne Gras und Kraut | 59,6 / 62,0 | 49,6 / 49,6 |
+| ein Bildpunkt statt voller Fläche | 5,4 / 6,8 | 6,5 / 7,2 |
+
+Der Boden bestimmt die Bildzeit, und zwar mit seiner Fläche. Eckpunkte, Aufrufe und Schatten sind nachrangig. Die Werte liegen höher als die Bildzeit im Gang; der
+Rechner war belegt, und die Kamera blickt an der Felsmulde fast nur auf den Hang.
+
+**Bodenprogramm in Stufen** (`--profil --rang --sonde --boden`, volle Ausgabe). Das Programm endet an immer späteren Stellen; der Zuwachs ist der Preis des Abschnitts.
+Zwei Ablesungen, ms Bildzeit. Die erste Ablesung stieg noch mit der Laufzeit, maßgeblich ist die zweite:
+
+| Programm endet nach | Felsmulde | Dorf |
+|---|---:|---:|
+| Beginn | 13,1 / 13,4 | 18,9 / 19,1 |
+| Rauschen und Biomton | 12,1 / 19,1 | 18,2 / 20,9 |
+| Relief-Suche | 13,1 / 22,3 | 19,3 / 22,7 |
+| Farbscans | 19,1 / 25,3 | 21,3 / 24,2 |
+| Mischung und Narbe | 22,4 / 26,4 | 23,0 / 24,9 |
+| Grundnormale | 25,7 / 26,7 | 25,3 / 25,4 |
+| Kornrelief | 27,0 / 32,1 | 26,1 / 27,5 |
+| Detailnormalen | 29,1 / 35,2 | 28,3 / 29,9 |
+| Sonne und Schatten | 34,6 / 38,2 | 29,9 / 31,0 |
+| Umgebungslicht | 35,6 / 38,2 | 31,4 / 31,9 |
+| Nebel und Tonwert (ganzes Programm) | 37,9 / 37,4 | 32,3 / 32,3 |
+
+Der Boden kostet demnach rund 13 ms im Dorf und 24 ms an der Felsmulde. **Die Anteile einzelner Abschnitte belegt diese Tabelle nicht.** Gegenprobe an der Felsmulde mit
+`--ersatz`, zwei Ablesungen, jeder Fall neben einer unveränderten Kopie (27,1 bis 36,2 ms, mit der Laufzeit steigend): Rauschen fast umsonst 27,8 / 32,9; Kornrelief nur wo
+sichtbar 31,3 / 35,4; ohne Lücken in der Narbe 30,9 / 33,3; Rauschen und Lücken weg 30,3 / 29,7; ohne Boden 11,4 / 13,5 ms. Kein einzelner Eingriff hebt sich von der
+Streuung ab.
+
+**D731, Beckenspiegel im Stand.** Die Probe im Stand wartet auf die Grafikkarte und braucht über 80 ms je Bild. Dabei zeichnen alte und neue Regel gleich oft (Spiegel 4,23 gegen
+4,35 ms, je 76 Aufrufe). Ein Gewinn ist also nicht belegt, darum ist D731 ein Schalter (`?beckenhalt=1`) und keine Vorgabe.
+

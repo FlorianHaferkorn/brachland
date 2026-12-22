@@ -122,6 +122,7 @@ owns: *.test.ts
 | `hofgruen.test.ts` | D299: lokale Baumwahl ohne Verlust/Duplikate oder Seedänderungen; Strauchvarianten bleiben in der Mittelstufe erhalten. |
 | `hofstrauch.test.ts` | D299: deterministische Geometrie/UV, korrekte Meterhöhe und Bodenstand, gültige Attribute und Windgewichte. Prüft auch Gehölzstandorte nach Straßennutzung, Boden, Zugang und vorhandenem Bestand. |
 | `spiegelschatten.test.ts` | D568 prüft diagonale Grenzen des Spiegelbilds und die Reichweite des Schattenfilters. |
+| `beckenspiegel.test.ts` | D731 prüft, wie lange das Spiegelbild der Felsmulde im Stand und in Bewegung stehen bleibt. |
 | `bachbett.test.ts` | D569 prüft beide Regionen, Pegel, Tiefen, Bodenpunkte, Seggen, Kies und unveränderte Gräben, Fälle und Teiche. |
 | `roehricht.test.ts` | D569 prüft in der GLB den Bodenkontakt, das Flachwasser und den gemeinsamen Wind von Schilf und Schatten. |
 | `uferholz.test.ts` | D570 prüft an Wehr, Wiesenbach und Moorbach Bodenkontakt, Wiederholbarkeit und Kamerasprünge des Uferholzes. |
