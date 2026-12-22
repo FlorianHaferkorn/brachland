@@ -46,7 +46,7 @@ owns: *.test.ts
 | Fortbewegungs-Clips in der Laufzeit: Tempo am Aufstandspunkt, drei Gangarten, Schrittabgleich, Sprung, Lande-Rolle, Wenden im Stand (D461) | `gangclips.test.ts` → `../src/figur/fortbewegung.ts`, `sprung.ts`, `wende.ts`, `landung.ts`, `laufzeit.ts`, `../content/figurlaufzeit.json`, `../public/figuren/held/held-clips.glb` |
 | Kampfton: Bänder, Dateien, Herkunft, Tonhöhe und Pegel nach Masse, Variation (D427) | `kampfton.test.ts` → `../src/ton/kampfton.ts`, `../content/kampfton.json` |
 | Schwierigkeit prüfen (ganze Kämpfe mit Reaktionszeit) | `kampfbot.test.ts` → `../tools/kampfbot.ts` |
-| Tiere mit Gelenken (D762–D764, D840–D846) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
+| Tiere mit Gelenken (D762–D764, D840–D849) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
 | Lage des Flussvaters im Bach (D843) | `wehrlager.test.ts` | Längs im Bett, nahe der Mitte, Kopf gegen die Strömung, in sechs Richtungen. |
 | Zurückweichen vor einer Person (D844) | `zurueckweichen.test.ts` | Genau drei Schritte mit Halt dazwischen, Blick bleibt auf ihr, schräger Ausweg, ohne Platz geducktes Stehen. |
 | Brachgängerin, Spielfassung (D760) | `heldfein.test.ts` | Netze, Skelett, Frisuren, Haarbänder ohne Platten, Schattenhülle und Lidschluss der verringerten Hauptfigur. |

@@ -4,6 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { AnimationMixer, Box3, Vector3, type AnimationClip, type Object3D, type SkinnedMesh } from 'three';
 import { lade } from './tierlader.js';
 
@@ -97,7 +98,7 @@ for (const fein of [false, true]) test(`K7-Wolf${fein ? ', feine Fassung' : ''}:
       for (const f of pfoten) { const p = f.k.getWorldPosition(ort).clone(); if (f.vor && p.y < .04) { f.stand++; f.rutsch += Math.hypot(p.x - f.vor.x, p.z - f.vor.z); } f.vor = p; }
     }
     for (const f of pfoten) { assert(f.stand > 120, f.k.name); assert(f.rutsch / (f.stand * dt) < Math.abs(tempo) * .12, `${f.k.name} bei ${tempo} m/s: ${(f.rutsch / (f.stand * dt)).toFixed(3)} m/s Rutschen`); }
-    const sichtbar = () => netze(wolf.objekt).filter(n => n.visible).map(n => n.name).sort();
+    const sichtbar = () => netze(wolf.objekt).filter(n => n.visible && n.name !== 'Befallbruch').map(n => n.name).sort();
     assert.deepEqual(sichtbar(), ['Befall', ...art.koerper].sort());
     wolf.setzeBefall(false); if (fein) for (let i = 0; i < 170; i++) wolf.zeichne(lauf, dt);   // D845: fein fällt der Befall beim Schütteln ab
     assert.deepEqual(sichtbar(), [...art.koerper].sort());
@@ -206,4 +207,43 @@ test('K7-Wolf, D846: Hinken ist am Kopf und am kranken Lauf ablesbar, nach dem Z
   const zus = stelle(scene, animations, 'Zusammenbruch'), schulter = (t: number) => { zus.bei(t); return (ort('FrontUpperLegL').y + ort('FrontUpperLegR').y) / 2; };
   assert(Math.abs(zus.dauer - 1.4) < .01); const steht = schulter(0); assert(steht - schulter(.4) > .25, 'die Brust schlägt auf'); assert(schulter(.70) - schulter(.4) > .05 && schulter(.70) - schulter(.85) > .04, 'der erste Versuch misslingt');
   for (const t of [1.25, 1.3, 1.39]) assert(steht - schulter(t) < .04, `bei ${t} s steht er`); zus.bei(.4); for (const n of netze(scene)) assert(huelle([n], 3).min.y > (/Haare|_fern/.test(n.name) ? -.06 : -.03), n.name + ' steckt im Boden');
+});
+
+test('K7-Wolf, D847: beide Augen schauen nach vorn, höchstens 40° zur Seite, und stehen gleich', async () => {
+  const { scene } = await lade('k7-wolf-fein'), fell = netze(scene).find(n => n.name === 'Fell')!, { position: P, normal: N } = fell.geometry.attributes, p = new Vector3(), n = new Vector3();
+  const winkel = [-1, 1].map(s => {
+    const mitte = new Vector3(s * .0555, .916, -.985), summe = new Vector3(); let k = 0;
+    for (let i = 0; i < P.count; i++) if (p.fromBufferAttribute(P, i).distanceTo(mitte) < .010) { k++; summe.add(n.fromBufferAttribute(N, i)); }
+    assert(k > 40, `Auge ${s}: ${k} Ecken`); return Math.atan2(s * summe.x, -summe.z) * 180 / Math.PI;
+  });
+  for (const w of winkel) assert(w > 15 && w < 40, `Auge schaut ${w.toFixed(0)}° zur Seite`);
+  assert(Math.abs(winkel[0] - winkel[1]) < 8, `schief: ${winkel.map(w => w.toFixed(0)).join('° und ')}°`);
+});
+
+test('K7-Wolf, D848: beim Reinigen bricht der Befall ab, fällt mit 9,81 m/s², bleibt liegen, wenn der Wolf geht, und verschwindet dann', async () => {
+  const { baueGelenktier } = await import('../src/world/gelenktier.js'), { WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js');
+  const boden = (x: number) => 20 + x * .1, wolf = baueGelenktier(WOLF_K7_FEIN, await lade('k7-wolf-fein'), boden), l = { x: 0, y: 20, z: 0, kurs: 0 }, dt = 1 / 100, v = new Vector3(), m = new Vector3();
+  const bruch = () => wolf.objekt.getObjectByName('Befallbruch') as SkinnedMesh | undefined, lauf = (s: number, tempo = 0) => { for (let i = 0; i < s / dt; i++) { l.z -= tempo * dt; wolf.zeichne(l, dt); wolf.objekt.updateMatrixWorld(true); } };
+  /** Ecken der Brocken in Weltmassen: höchste und tiefste Lage über dem Hang, Mitte, Zahl. */
+  const lage = () => { const b = bruch()!, g = b.geometry, I = g.index!; b.skeleton.update(); let tief = 9, hoch = -9, k = 0; m.set(0, 0, 0); for (let i = g.drawRange.start; i < g.drawRange.start + g.drawRange.count; i += 5) { b.getVertexPosition(I.getX(i), v).applyMatrix4(b.matrixWorld); const h = v.y - boden(v.x); tief = Math.min(tief, h); hoch = Math.max(hoch, h); m.add(v); k++; } return { tief, hoch, mitte: m.clone().divideScalar(k || 1), k }; };
+  lauf(1); assert(!bruch(), 'krank liegt nichts am Boden'); wolf.setzeBefall(false);
+  lauf(.34); let vor = -1, dv: number[] = []; const ein = () => bruch()?.skeleton.bones.findLast(k => k.matrixWorld.elements[0] !== 0)?.matrixWorld.elements[13];
+  const erst: number[] = []; for (let i = 0; i < 12; i++) { lauf(dt); const y = ein(); if (y !== undefined) erst.push(y); }
+  for (let i = 1; i < erst.length; i++) { const w = (erst[i] - erst[i - 1]) / dt; if (vor !== -1) dv.push((w - vor) / dt); vor = w; }
+  assert(dv.length > 5 && dv.every(x => Math.abs(x + 9.81) < .3), `Fallbeschleunigung ${dv.map(x => x.toFixed(1)).join(' ')}`);
+  lauf(2.6); const liegt = lage(); assert(liegt.k > 5000, `${liegt.k} Ecken geprüft`);
+  assert(liegt.tief > -.08 && liegt.hoch < .28, `liegt zwischen ${liegt.tief.toFixed(2)} und ${liegt.hoch.toFixed(2)} m über dem Hang`);
+  assert(!netze(wolf.objekt).find(n => n.name === 'Befall')!.visible, 'am Wolf haftet nichts mehr');
+  lauf(3, 1.4); const dann = lage(); assert(dann.mitte.distanceTo(liegt.mitte) < .01, `Brocken wandern ${dann.mitte.distanceTo(liegt.mitte).toFixed(3)} m mit`); assert(l.z < -4);
+  lauf(14); assert(!bruch(), 'nach dem Einsinken ist das Netz abgeräumt'); wolf.setzeBefall(true); wolf.zeichne(l, dt);
+  const g = netze(wolf.objekt).find(n => n.name === 'Befall')!; assert(g.visible && g.geometry.drawRange.count === Infinity, 'neuer Befall ist vollständig'); wolf.loese();
+});
+
+test('K7-Wolf, D849: die Haarkarte bleibt beim Verkleinern gleich hell', async () => {
+  const { default: sharp } = await import('sharp'), roh = await readFile(new URL('../public/creatures/k7-wolf-fein.glb', import.meta.url)), n = roh.readUInt32LE(12), kopf = JSON.parse(roh.subarray(20, 20 + n).toString('utf8'));
+  const bild = kopf.images.find((b: { name?: string }) => b.name === 'Haare_farbe'), sicht = kopf.bufferViews[bild.bufferView], ab = 28 + n + (sicht.byteOffset ?? 0);
+  const { data, info } = await sharp(roh.subarray(ab, ab + sicht.byteLength)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  // Farbe über alle Bildpunkte (so mittelt die Karte) gegen die Farbe der sichtbaren Haare.
+  let alle = 0, haar = 0, k = 0; for (let i = 0; i < info.width * info.height; i++) { const v = (data[i * 4] / 255) ** 2.2; alle += v; if (data[i * 4 + 3] >= 102) { haar += v; k++; } }
+  const anteil = alle / (info.width * info.height) / (haar / k); assert(anteil > .9 && anteil < 1.15, `Mittel über die Karte ${(anteil * 100).toFixed(0)} % der sichtbaren Haare`);
 });

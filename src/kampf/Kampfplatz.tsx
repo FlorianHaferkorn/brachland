@@ -647,10 +647,16 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     const material = (fell.material as THREE.MeshStandardMaterial).clone();
     obj.traverse(o => {
       if (!(o as THREE.SkinnedMesh).isSkinnedMesh) return;
-      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      // Fellkarten werfen keinen Schatten, wie in `gelenktier.ts`: Den Umriss trägt der Körper darunter.
+      o.castShadow = o.name !== 'Haare'; o.receiveShadow = true; o.frustumCulled = false;
       if (o.name.endsWith('_fern')) o.visible = false;
     });
     fell.material = material;
+    // D849: Haarkarten und Krallen liegen über dem Fell. Sie teilen seine Leuchtfarbe, sonst zeigt sich die Ansage nur in den Lücken.
+    if (obj.getObjectByName('Haare')) for (const n of ['Haare', 'Glanz']) {
+      const o = obj.getObjectByName(n) as THREE.SkinnedMesh | undefined;
+      if (o?.isSkinnedMesh) { const m = (o.material as THREE.MeshStandardMaterial).clone(); m.emissive = material.emissive; o.material = m; }
+    }
     const rig = rigFuer(obj, v.clips);
     rig.befall = obj.getObjectByName('Befall');
     return { obj, koerper: fell as THREE.SkinnedMesh | null, material, rig, setzeZeit: (_t: number) => {} };

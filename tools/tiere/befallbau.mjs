@@ -42,9 +42,11 @@ export function band(net, bahn, breite, hoch, gew, [v0, v1], { farbe = [1, 1, 1]
   });
 }
 /** `ort(t, q)` liefert Punkt und Aussenrichtung [p, n] zu Länge t (0–1) und Querlage q (−1 bis 1); `taille` ist die Breite in der Mitte. */
-export function gewebe(net, ort, gew, [v0, v1], { L = 7, Q = 6, taille = .4, farbe = [1, 1, 1], meter = .3, laenge = .2, versatz = 0, saat = 1 } = {}) {
+export function gewebe(net, ort, gew, [v0, v1], { L = 7, Q = 6, taille = .4, farbe = [1, 1, 1], meter = .3, laenge = .2, versatz = 0, saat = 1, faecher = 0, franse = 0 } = {}) {
   const ab = net.pos.length / 3, P = [];
-  for (let i = 0; i <= L; i++) for (let j = 0; j <= Q; j++) { const t = i / L, e = j / Q * 2 - 1, eng = misch(taille, 1, Math.abs(t * 2 - 1) ** 1.7) * (1 + .07 * rau3(e * 1.3, t * 2, saat * 3)); P.push(ort(t, e * eng + .05 * rau3(t * 2, e, saat))); }
+  // `faecher` rückt die Engstelle ans Ende (−1 Anfang, 1 Schluss); `franse` zieht die Enden ungleich weit über t = 0 und 1 hinaus, `ort` senkt sie dort ins Gewebe.
+  const mitte = .5 + .34 * faecher, zack = (j, s) => franse * (.25 + .75 * klemme(.5 + 1.2 * rau3(j * 1.7, s * 5, saat * 2)));
+  for (let i = 0; i <= L; i++) for (let j = 0; j <= Q; j++) { const t = i === 0 ? -zack(j, 1) : i === L ? 1 + zack(j, 2) : i / L, e = j / Q * 2 - 1, ab2 = klemme(Math.abs(t - mitte) / (t < mitte ? mitte : 1 - mitte)), eng = misch(taille, 1, ab2 ** 1.7) * (1 + .07 * rau3(e * 1.3, t * 2, saat * 3)); P.push(ort(t, e * eng + .05 * rau3(t * 2, e, saat))); }
   const an = (i, j) => P[Math.max(0, Math.min(L, i)) * (Q + 1) + Math.max(0, Math.min(Q, j))][0];
   for (let i = 0; i <= L; i++) for (let j = 0; j <= Q; j++) { const [p, n] = P[i * (Q + 1) + j], a = an(i + 1, j).map((v, k) => v - an(i - 1, j)[k]), b = an(i, j + 1).map((v, k) => v - an(i, j - 1)[k]); let m = einheit(quer(a, b)); if (m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0) m = m.map(v => -v); const enden = misch(.42, 1, Math.sin(Math.PI * i / L) ** .6); eckeUV(net, p, m, farbe.map(x => x * enden), gew(p), [versatz + i / L * laenge / meter, misch(v0, v1, j / Q)]); }
   for (let i = 0; i < L; i++) for (let j = 0; j < Q; j++) { const e = ab + i * (Q + 1) + j; net.idx.push(e, e + 1, e + Q + 1, e + 1, e + Q + 2, e + Q + 1); }
