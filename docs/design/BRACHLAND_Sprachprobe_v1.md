@@ -2,7 +2,7 @@
 last-reviewed: 2026-12-22
 shelf-life-days: 60
 ---
-# BRACHLAND — Sprachprobe v1: zehn Bestandstexte, zweite Fassung
+# BRACHLAND — Sprachprobe v1: zehn Bestandstexte, dritte Fassung
 
 > **A-80, wartet auf Flos Urteil.** Die erste Fassung hat Flo am 22.12.2026 abgelehnt: „so spricht man nicht“. Sie steht
 > in der Git-Historie. In `content/` ist nichts geändert. IDs, Ziele, Codes und Hinweise bleiben.
@@ -15,23 +15,66 @@ wörtliche Rede in Anführungszeichen, keine Mundart.
 echte Dialoge 71 % (60 Proben), Bestand der zehn Texte 52 %, erste Fassung 43 %, neue Fassung der fünf gesprochenen Texte 71 %.
 Die neuen Texte sind mit Hilfe des Werkzeugs geschrieben, der Wert beweist also nicht, dass sie gut sind.
 
+**Dritte Fassung, 22.12.2026.** Auch die zweite reichte Flo nicht („muss besser gehen“). Sie war sprachlich richtig, aber jede Figur
+hielt eine fertige Auftragsansage. Nr. 1 bis 3 sind deshalb kurze Gespräche. Regeln dafür: Die Figur ist mit etwas beschäftigt,
+bittet nebenbei, weicht aus. Der Spieler fragt, was ein Fremder fragen würde. Wörter der Gegend ohne Lautschrift („Viech“, „Stadel“,
+„auf die Nacht“, „ich tät“). Vorbild für das Reden ist Ludwig Thomas „Der Wittiber“ (gemeinfrei), daraus ist nichts übernommen.
+Nr. 4 bis 10 stehen noch in der zweiten Fassung.
+
+**Neu erfunden:** der Rucksack, der Dienstag, der Weg des Wirts bis zum Schuppen, das leuchtende Glas beim Bekannten des Vaters.
+**Braucht:** den Gesprächs-Unterbau (ADR-0022), denn ein Auftrag hat heute nur ein Textfeld.
+
 ## 1. Der Wirt, Auftrag `was-der-tresen-weiss` (Wirtshaus)
 
 **Vorher:** Der letzte hier hat vom Absetzbecken geredet und kam nicht wieder. Gehen Sie über den Hang nach Nordwesten zur Feldscheune am Waldrand, dann nordostwärts zum Schuppen am Nordufer. Von dort geht es nordwestwärts zum Absetzbecken. Gehen Sie vom Südostufer ins Wasser, bis Sie die Tafel lesen können. Ich zahle in Tee.
 
-**Neu:** Der Letzte, der hier war, hat dauernd vom Absetzbecken geredet. Dann ist er los und nicht mehr wiedergekommen. Können Sie da mal nachsehen? Sie gehen über den Hang bis zur Feldscheune am Wald und dann runter zum Schuppen am Ufer. Von da ist es nicht mehr weit. Im Wasser liegt eine Tafel, da müssen Sie leider rein. Ich will nur wissen, was draufsteht. Geld hab ich keins, aber einen Tee können Sie haben.
+**Dritte Fassung** (kursiv spricht der Spieler):
+
+— Sie wollen aber nicht auch zum Absetzbecken.
+
+*Wieso auch?*
+
+— Letzte Woche war einer da. Hat seinen Tee getrunken und die ganze Zeit von einer Tafel geredet, die da im Wasser liegt. Auf die Nacht wollte er wieder da sein. Das war am Dienstag.
+
+*Hat keiner nach ihm geschaut?*
+
+— Doch, ich. Bis zum Schuppen. Weiter bin ich nicht.
+
+*Wie komme ich da hin?*
+
+— Über den Hang, bis am Wald ein Stadel kommt. Da runter ans Wasser, zum Schuppen. Gleich dahinter ist es. Und schauen Sie, was auf der Tafel steht. Ich tät schon gern wissen, wegen was der da raus ist. Sein Rucksack steht noch bei mir hinten.
 
 ## 2. Die Schmiedin, Auftrag `der-kern-im-stau` (Arbeit)
 
 **Vorher:** Das Ding im Stauwehr hat ein Herz aus Glas und Draht. Mein Vater hat so eins gesehen, bei einem, der das Zeichen am Arm trug wie Sie. Wenn es liegt, bringen Sie mir, was in ihm leuchtet. Ich fasse es in Harz, und Ihr Arm tut den Rest. Fragen Sie mich nicht, wie. Ich will es gar nicht wissen.
 
-**Neu:** Das Vieh im Stauwehr hat so ein Ding in der Brust, aus Glas und Draht. Mein Vater hat das mal bei einem gesehen, der hatte auch so ein Zeichen am Arm wie Sie. Wenn das Vieh tot ist, bringen Sie mir das Ding mit. Ich mach Harz drum herum, und dann halten Sie es an Ihren Arm. Was dann passiert, weiß ich auch nicht.
+**Dritte Fassung** (kursiv spricht der Spieler):
+
+— Moment, ich kann jetzt nicht loslassen. So. Was haben Sie da am Arm?
+
+*Das ist angewachsen.*
+
+— Lassen Sie mal sehen. Mein Vater hat einen gekannt, der hat auch so was gehabt. Der hat sich da immer was drangehalten, aus Glas, mit lauter Draht drin. Geleuchtet hat das.
+
+*Hat das geholfen?*
+
+— Das weiß ich nicht, da war ich vielleicht sechs. Aber das Viech im Stauwehr hat was in der Brust, das leuchtet genauso. Wenn Sie mir das rausholen, gieß ich es Ihnen in Harz, dann hält es. Rein geh ich da nicht.
 
 ## 3. Tremmel, Auftrag `streuner` (Arbeit)
 
 **Vorher:** Drei Sporenhähne gehen nachts an die Silage. Ich verlange nicht, dass Sie sie umbringen — nur dass sie merken, dass hier jemand wohnt. Danach kommen sie nicht wieder.
 
-**Neu:** Heute Nacht waren schon wieder drei Sporenhähne an meiner Silage. Sie müssen sie nicht umbringen. Jagen Sie sie einfach weg, aber so, dass sie nicht wiederkommen. Ich hab es schon selber versucht, aber vor mir haben die keine Angst.
+**Dritte Fassung** (kursiv spricht der Spieler):
+
+— Sie, halten Sie da mal mit. Die ganze Plane ist wieder auf. Drei Sporenhähne waren das. Die kommen jetzt jede Nacht.
+
+*Was wollen die da drin?*
+
+— Ans Futter wollen sie. Und wo Luft hinkommt, schimmelt es mir weg. Gestern bin ich raus mit der Gabel. Der eine hat mich bloß angeschaut.
+
+*Ich kann sie erschlagen.*
+
+— Von mir aus. Wenn Sie sie bloß verjagen, ist mir das auch recht. Hauptsache, die kommen nicht wieder. Sonst hab ich im Februar nichts mehr zum Füttern.
 
 ## 4. Fundstück `absetzbecken` (Schild)
 

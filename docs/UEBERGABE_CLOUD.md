@@ -8,6 +8,16 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 11 — Sprachprobe, dritte Fassung (A-80), 22.12.2026
+
+**Commit:** Betreff „A-80: Sprachprobe als kurze Gespräche“.
+
+**Was sich ändert:** drei Probetexte als Gespräch in der [Sprachprobe](design/BRACHLAND_Sprachprobe_v1.md). Im Spiel nichts.
+**Geprüft:** ein KI-Lektor ohne Kenntnis der Absicht. **Nicht geprüft:** Flos Urteil, ein Muttersprachler.
+**Für den Unterbau:** Aufträge brauchen Rede und Gegenrede statt eines Textfelds, siehe ADR-0022.
+**Am M1 zu prüfen:** nichts.
+**Bewusst nicht gemacht:** Nr. 4 bis 10, erst muss die Richtung stimmen.
+
 ## Paket 10 — Sprechprobe und zehn Texte neu (D890), 22.12.2026
 
 **Commit:** Betreff „D890: Sprechprobe gegen echte Dialogzeilen“.
