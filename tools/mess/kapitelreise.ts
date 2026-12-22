@@ -29,6 +29,8 @@ interface Schritt {
   molch?: string; anker?: Punkt;
   /** Dieses Tier vom Regenten aus aufsuchen und im Rundenkampf fangen. Ein Fang je Schritt, damit er in eine Etappe passt. */
   fang?: string;
+  /** D864: Antworten im Gespräch, der Reihe nach bevorzugt (Teil des Wortlauts). Passt keine, geht der Spieler weg. */
+  antworten?: string[];
   /** Entscheidung am Steigrohr: Diese Enden stehen offen und werden gespielt, die übrigen sind verschlossen. */
   enden?: string[];
   /** D809: den Wolf des Stücks an seinem Platz stellen. */
@@ -211,12 +213,37 @@ async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) 
   } finally { await taste(false); }
 }
 
+/** D864: Gespräch mit einem Bewohner, nur mit Pfeil und Eingabe. Der ganze Wortlaut steht danach im Lauf. */
+async function redeMit(seite: Page, dialog: any, id: string, s: Schritt) {
+  const suche = s.antworten ?? (s.annehmen ? ['gehe hinauf', 'Brauchen Sie etwas', 'tragen Sie da'] : []);
+  for (let tiefe = 0; tiefe < 12 && await dialog.isVisible(); tiefe++) {
+    melde('Knoten', await dialog.getAttribute('data-knoten'));
+    for (;;) {
+      melde('Magd', (await dialog.locator('#gespraech-text').innerText()).replaceAll('\n', ' '));
+      if (!await dialog.getByRole('button', { name: 'Weiter', exact: true }).count()) break;
+      await seite.waitForTimeout(400); await seite.keyboard.press('Enter'); await seite.waitForTimeout(200);
+    }
+    const namen: string[] = await dialog.locator('button.brach-knopf').allInnerTexts();
+    await seite.screenshot({ path: ablage + '/' + String(lauf.schritt).padStart(2, '0') + '-' + id + '-' + tiefe + '.png' });
+    const n = suche.map(t => namen.findIndex(x => x.includes(t))).find(i => i >= 0);
+    if (n === undefined) { await seite.keyboard.press('Escape'); break; }
+    for (let i = 0; i < n; i++) { await seite.keyboard.press('ArrowDown'); await seite.waitForTimeout(120); }
+    melde('Spieler', namen[n]);
+    await seite.waitForTimeout(400); await seite.keyboard.press('Enter'); await seite.waitForTimeout(300);
+  }
+  await dialog.waitFor({ state: 'hidden' });
+  for (const [liste, ziel] of [[s.annehmen, 'angenommen'], [s.abschliessen, 'abgeholt']] as const)
+    for (const a of liste ?? []) await warte(seite, ([h]) => h?.spiel.auftraege[a] === ziel, ziel + ' ' + a);
+  melde('Gedächtnis', (await spiel(seite)).bewohner?.je?.[id]?.merker ?? {});
+}
+
 async function rede(seite: Page, id: string, s: Schritt) {
   const ort = ORTE.get(id)!;
   await seite.waitForTimeout(500);
   await seite.keyboard.press('f');
   const dialog = seite.getByRole('dialog', { name: ort.name, exact: true });
   await dialog.waitFor({ timeout: 8000 });
+  if (await dialog.getAttribute('data-knoten')) return redeMit(seite, dialog, id, s);
   await seite.screenshot({ path: ablage + '/' + String(lauf.schritt).padStart(2, '0') + '-' + id + '.png' });
   if (s.ausgang) {
     await dialog.getByText(STUECK.rueckkehr[id][s.ausgang], { exact: false }).first().waitFor({ timeout: 8000 });
@@ -250,7 +277,14 @@ async function fuehre(seite: Page, s: Schritt) {
     const halt = (p: any) => p.ort === s.gehe;
     try { await laufe(seite, meter(ort.ort, region), 5, halt, s.gehe); }
     catch (e) {
-      if (!ort.abends || !(e as Error).message.startsWith('Am Wegende')) throw e;
+      if (!(e as Error).message.startsWith('Am Wegende')) throw e;
+      if (!ort.abends || STUECK) {
+        // D864: Sie geht ihren Tag. Wer wartet, trifft sie, spätestens nach einer Runde.
+        melde('Unterwegs, warten', s.gehe);
+        await seite.waitForFunction((n: string) => document.querySelector('[data-ort]')?.getAttribute('data-ort') === n, s.gehe, { timeout: Math.max(1000, Math.min(240_000, frist - Date.now())) })
+          .catch(() => { throw new Etappenende(); });
+        return rede(seite, s.gehe, s);
+      }
       melde('Abends anderswo', ort.abends);
       const anderswo = ORTE.get(ort.abends);
       await laufe(seite, meter(anderswo?.ort ?? ort.abends, region), 5, halt, s.gehe + ' (abends)');

@@ -10,7 +10,7 @@
  * auseinanderläuft, fällt es beim Start auf statt mitten im Kampf.
  */
 import { FLUSSVATER_PROTOKOLL } from '../spiel/regentenprotokoll.js';
-import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie, Stueck } from './schema.js';
+import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Bewohner, Gespraech, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie, Stueck } from './schema.js';
 import { baueRevierwelt, regelnAus } from '../spiel/reviere.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import ENDEN_ROH from '../../content/enden.json';
@@ -31,6 +31,8 @@ const fassadeRoh = import.meta.glob('../../content/fassaden/*.json', { eager: tr
 const auftragRoh = import.meta.glob('../../content/auftraege/*.json', { eager: true, import: 'default' }) as Roh;
 const regionRoh = import.meta.glob('../../content/regions/*.json', { eager: true, import: 'default' }) as Roh;
 const wanderfigurRoh = import.meta.glob('../../content/wanderfiguren/*.json', { eager: true, import: 'default' }) as Roh;
+const bewohnerRoh = import.meta.glob('../../content/bewohner/*.json', { eager: true, import: 'default' }) as Roh;
+const gespraechRoh = import.meta.glob('../../content/gespraeche/*.json', { eager: true, import: 'default' }) as Roh;
 const revierRoh = import.meta.glob('../../content/reviere/*.json', { eager: true, import: 'default' }) as Roh;
 
 function lade<T>(roh: Roh, schema: { parse: (x: unknown) => T }, was: string): Map<string, T> {
@@ -71,6 +73,9 @@ export const FASSADEN = lade(fassadeRoh, Fassade, 'Fassade');
 export const AUFTRAEGE = [...(STUECK ? [STUECK.auftrag] : []), ...lade(auftragRoh, Auftrag, 'Auftrag').values()]
   .filter(a => !STUECK || a === STUECK.auftrag || !(a.geber in STUECK.plaetze));
 export const REGIONEN = lade(regionRoh, Region, 'Region');
+/** D862: Tageslauf, Gespräch und Bemerkungen je Bewohner. Die ID ist die des Orts. */
+export const BEWOHNER = lade(bewohnerRoh, Bewohner, 'Bewohner');
+export const GESPRAECHE = lade(gespraechRoh, Gespraech, 'Gespräch');
 /** D375: Fraktionsfiguren mit Stationen (Story-Bibel v2 §5). Wo sie steht, sagt `spiel/wanderfiguren.ts`. */
 export const WANDERFIGUREN = [...lade(wanderfigurRoh, Wanderfigur, 'Wanderfigur').values()];
 /** D801: die drei Enden, ihre Fäden und der Ort der Entscheidung. Rechnung in `spiel/enden.ts`. */

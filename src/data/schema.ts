@@ -588,6 +588,170 @@ export const Stueck = z.object({
 }).strict();
 export type Stueck = z.infer<typeof Stueck>;
 
+// ---------------------------------------------------- Bewohner und Gespräche
+
+/**
+ * Was ein Bewohner gerade tut (D862). Die Szene ordnet jeder Tätigkeit einen Clip und die Last in den Händen zu.
+ * `drinnen` heisst: nicht zu sehen, aber an der Tür noch anzusprechen.
+ */
+export const TAETIGKEITEN = ['stehen', 'schoepfen', 'waschen', 'abstellen', 'schmecken', 'schauen', 'sitzen', 'gehen', 'drinnen'] as const;
+export const Taetigkeit = z.enum(TAETIGKEITEN);
+export type Taetigkeit = z.infer<typeof Taetigkeit>;
+
+/**
+ * Bedingung an Welt, Gedächtnis und Augenblick (D862). Eine geschlossene Liste wie bei Aufträgen und Stationen, kein
+ * Skript. Listen von Bedingungen gelten gemeinsam (und). Ausgewertet in `src/bewohner/bedingungen.ts`.
+ */
+const Einzelbedingung = z.discriminatedUnion('art', [
+  z.object({ art: z.literal('finde'),  fragment: z.string() }).strict(),
+  z.object({ art: z.literal('regent'), regent: z.string() }).strict(),
+  z.object({ art: z.literal('heile'),  regent: z.string() }).strict(),
+  z.object({ art: z.literal('auftrag'), auftrag: z.string(),
+    lage: z.enum(['gesperrt', 'offen', 'angenommen', 'erfuellt', 'abgeholt']) }).strict(),
+  /**
+   * Etwas, das im Gespräch gesagt oder getan wurde. `vorHeute`: an einem früheren Tag, also frühestens am nächsten
+   * Morgen. `bei`: im Gedächtnis eines anderen Bewohners — so spricht sich etwas herum.
+   */
+  z.object({ art: z.literal('merker'), merker: z.string(), vorHeute: z.literal(true).optional(),
+    bei: z.string().optional() }).strict(),
+  /** Zahl der geführten Gespräche vor diesem. */
+  z.object({ art: z.literal('gespraeche'), min: z.number().int().min(0).optional(), max: z.number().int().min(0).optional() }).strict(),
+  /** Spieltage seit dem letzten Gespräch. Vor dem ersten Gespräch nie wahr. */
+  z.object({ art: z.literal('pause'), minTage: z.number().min(0) }).strict(),
+  /** Tageszeit 0…1 zyklisch, `von` einschließlich, `bis` ausschließlich. */
+  z.object({ art: z.literal('tageszeit'), von: z.number().min(0).max(1), bis: z.number().min(0).max(1) }).strict(),
+  z.object({ art: z.literal('taetigkeit'), eine: z.array(Taetigkeit).min(1) }).strict(),
+  z.object({ art: z.literal('platz'), platz: z.string() }).strict(),
+  /** Hält der Brachgänger eine gezogene Waffe? */
+  z.object({ art: z.literal('waffe') }).strict(),
+  /** Hat er in den letzten Minuten echter Zeit getötet? Dann sieht und riecht man es. */
+  z.object({ art: z.literal('blut'), minuten: z.number().positive().max(60) }).strict(),
+  z.object({ art: z.literal('taten'), was: z.enum(['getoetet', 'gereinigt', 'mensch']),
+    seit: z.enum(['immer', 'gespraech']), min: z.number().int().min(0).optional(), max: z.number().int().min(0).optional() }).strict(),
+  /**
+   * Wie die benannte Begegnung ausging. `begegnung` ist ein Name aus `Gespraech.bezuege`, nicht die ID selbst.
+   * Gezählt wird nur dieses eine Tier. `gesehen`: begegnet und wieder gegangen.
+   */
+  z.object({ art: z.literal('ausgang'), begegnung: z.string(),
+    was: z.enum(['getoetet', 'gereinigt', 'gesehen', 'keiner']) }).strict(),
+  /** Anteil der gereinigten an allen Tieren (D385: darauf schaut die Enklave). Unter `abTaten` Tieren nie wahr. */
+  z.object({ art: z.literal('anteilGereinigt'), min: z.number().min(0).max(1).optional(),
+    max: z.number().min(0).max(1).optional(), abTaten: z.number().int().min(1) }).strict(),
+]);
+export const Bewohnerbedingung = z.union([Einzelbedingung,
+  z.object({ art: z.literal('nicht'), b: Einzelbedingung }).strict()]);
+export type Bewohnerbedingung = z.infer<typeof Bewohnerbedingung>;
+const Wenn = z.array(Bewohnerbedingung).min(1).optional();
+
+export const Gespraechsfolge = z.discriminatedUnion('art', [
+  z.object({ art: z.literal('merke'), merker: z.string() }).strict(),
+  z.object({ art: z.literal('auftrag'), auftrag: z.string(), tat: z.enum(['annehmen', 'abschliessen']) }).strict(),
+  z.object({ art: z.literal('gib'), gegenstand: z.string(), anzahl: z.number().int().min(1).max(5) }).strict(),
+]);
+export type Gespraechsfolge = z.infer<typeof Gespraechsfolge>;
+
+/** Eine Replik: was dabei zu sehen ist, was gesagt wird, oder beides. */
+export const Replik = z.object({ tut: z.string().max(200).optional(), sagt: z.string().max(240).optional() }).strict()
+  .refine(r => r.tut || r.sagt, 'Eine Replik sagt oder tut etwas.');
+export type Replik = z.infer<typeof Replik>;
+/** Höchstens sechs Repliken am Stück (ADR-0022 Punkt 1). Gehört gilt eine Fassung nach ihrem Wortlaut. */
+export const Fassung = z.object({ wenn: Wenn, zeilen: z.array(Replik).min(1).max(6) }).strict();
+export type Fassung = z.infer<typeof Fassung>;
+
+export const ENDE = 'ende';
+export const Gespraechsantwort = z.object({
+  /** Worte des Brachgängers; in eckigen Klammern steht, was er tut. */
+  text: z.string().min(1).max(110),
+  wenn: Wenn,
+  nach: z.string(),
+  folgen: z.array(Gespraechsfolge).optional(),
+}).strict();
+export type Gespraechsantwort = z.infer<typeof Gespraechsantwort>;
+
+export const Gespraechsknoten = z.object({
+  fassungen: z.array(Fassung).min(1),
+  folgen: z.array(Gespraechsfolge).optional(),
+  antworten: z.array(Gespraechsantwort).default([]),
+  /** Zusätzlich die Antworten dieser gemeinsamen Liste, etwa die üblichen Fragen. */
+  liste: z.string().optional(),
+  /** Nur Gesten: darf sich wiederholen. */
+  still: z.literal(true).optional(),
+}).strict().refine(k => !k.still || k.fassungen.every(f => f.zeilen.every(r => !r.sagt)), 'Ein stiller Knoten spricht nicht.');
+export type Gespraechsknoten = z.infer<typeof Gespraechsknoten>;
+
+const Bezug = z.record(z.string(), z.string().nullable()).default({});
+
+/** Gespräch eines Bewohners als Graph (ADR-0022, D862). Regeln in `src/bewohner/gespraech.ts`. */
+export const Gespraech = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  stand: z.string().describe('Herkunft der Figur und Fassung des Texts'),
+  /**
+   * Fremde IDs unter eigenem Namen. Bedingungen und Folgen nennen nur den Namen; ändert sich ein Auftrag oder eine
+   * Begegnung, ändert sich allein diese Stelle. `null`: noch nicht geliefert — jede Bedingung darauf ist unwahr.
+   */
+  bezuege: z.object({ auftraege: Bezug, begegnungen: Bezug, fragmente: Bezug }).strict()
+    .default({ auftraege: {}, begegnungen: {}, fragmente: {} }),
+  /** Was sich der Bewohner merken kann, je mit Erklärung. Unbekannte Merker sind ein Fehler. */
+  merker: z.record(z.string().regex(/^[a-z0-9-]+$/), z.string()),
+  /** Der erste passende Einstieg gilt. Der letzte muss immer passen. */
+  einstiege: z.array(z.object({ wenn: Wenn, knoten: z.string(), einmal: z.literal(true).optional() }).strict()).min(1),
+  listen: z.record(z.string(), z.array(Gespraechsantwort).min(1)).default({}),
+  knoten: z.record(z.string().regex(/^[a-z0-9-]+$/), Gespraechsknoten),
+}).strict();
+export type Gespraech = z.infer<typeof Gespraech>;
+
+const Anteil = z.number().min(0).lt(1);
+export const Bewohner = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  /** Der `Ort` mit `art: bewohner`, dessen Gestalt, Name und Aufträge er trägt. */
+  ort: z.string(),
+  /** Ohne Gespräch und Tageslauf bleibt der Bewohner, wie er war, und lässt nur Bemerkungen fallen. */
+  gespraech: z.string().optional(),
+  stand: z.string().describe('Herkunft der Figur und Annahmen'),
+  /** Schritttempo in m/s mit leeren und mit vollen Händen. */
+  tempo: z.object({ leer: z.number().min(.5).max(1.8), beladen: z.number().min(.5).max(1.5) }).strict().default({ leer: 1.2, beladen: .9 }),
+  plaetze: z.record(z.string().regex(/^[a-z0-9-]+$/), z.object({
+    wo: z.string().max(60), ort: z.tuple([z.number(), z.number()]),
+    /** Grad wie `Ort.blick`: 0 = Nord, positiv nach links. */
+    blick: z.number(),
+  }).strict()).default({}),
+  /** Fußwege zwischen zwei Plätzen, in beide Richtungen gangbar. `punkte` sind nur die Knicke dazwischen. */
+  wege: z.array(z.object({ von: z.string(), nach: z.string(),
+    punkte: z.array(z.tuple([z.number(), z.number()])) }).strict()).default([]),
+  /** Der erste passende Ablauf gilt für den ganzen Tag, entschieden um Mitternacht. Der letzte trägt keine Bedingung. */
+  ablaeufe: z.array(z.object({
+    id: z.string(), wenn: Wenn,
+    bloecke: z.array(z.object({
+      ab: Anteil,
+      /** Eine Station bleibt bis zum nächsten Block, mehrere laufen im Kreis. `dauer` in Sekunden. */
+      stationen: z.array(z.object({ platz: z.string(), tut: Taetigkeit, dauer: z.number().positive().max(600).optional(),
+        /** Was sie danach in den Händen trägt. */
+        last: z.enum(['keine', 'leer', 'voll']).default('keine') }).strict()).min(1),
+    }).strict()).min(1),
+  }).strict()).default([]),
+  /** Im Vorbeigehen, ohne Gespräch. */
+  bemerkungen: z.array(Fassung).default([]),
+}).strict();
+export type Bewohner = z.infer<typeof Bewohner>;
+
+/** Gedächtnis im Spielstand (D863). Zeiten in Spieltagen seit Beginn der Uhr. */
+export const Bewohnergedaechtnis = z.object({
+  gespraeche: z.number().int().min(0),
+  zuletzt: z.number().finite().optional(),
+  merker: z.record(z.string(), z.number().finite()),
+  /** Prüfzahl des Wortlauts → wann zuletzt gehört. */
+  gehoert: z.record(z.string(), z.number().finite()),
+  /** Taten beim letzten Gespräch, damit „seither“ zählbar ist. */
+  taten: z.object({ getoetet: z.number().int().min(0), gereinigt: z.number().int().min(0), mensch: z.number().int().min(0) }),
+}).passthrough();
+export type Bewohnergedaechtnis = z.infer<typeof Bewohnergedaechtnis>;
+export const Bewohnerstand = z.object({
+  /** Spielzeit in Tagen; der Bruchteil ist die Tageszeit. */
+  uhr: z.number().finite().min(0),
+  je: z.record(z.string(), Bewohnergedaechtnis),
+}).passthrough();
+export type Bewohnerstand = z.infer<typeof Bewohnerstand>;
+
 // -------------------------------------------------------------- Enden
 
 /**
@@ -2180,6 +2344,8 @@ export const SpielstandDaten = z.object({
   geheilt: z.array(kennung),
   talwandel: z.boolean().optional(),
   auftraege: z.record(z.string(), z.enum(['angenommen', 'abgeholt'])),
+  /** D863: Uhr und Gedächtnis der Bewohner. Fehlt in Ständen ohne `?bewohner=1`. Beschädigt gilt es als leer (`ergaenzeStand`). */
+  bewohner: Bewohnerstand.optional(),
   richtungskampf: z.boolean(),
   held: z.object({ name: z.string() }).passthrough().nullable(),
   waffenStufen: z.object({ klinge: z.number(), axt: z.number() }).passthrough(),

@@ -12,7 +12,7 @@
  */
 import { openDB, type IDBPDatabase } from 'idb';
 
-import { SpielstandDaten } from '../data/schema.js';
+import { Bewohnerstand, SpielstandDaten } from '../data/schema.js';
 import { AKTUELLE_VERSION, ALTER_SCHLUESSEL, beginneNeu, erkenneVersion, exportiere, importiere, ladePlatz, listePlaetze,
          listeSicherungen, schluessel, schreibePlatz, verpacke, type Ablage, type Einfuhr, type Platz,
          type Huelle, type PlatzKopf, type Schreibung } from './speicherformat.js';
@@ -79,6 +79,8 @@ export interface Spielstand {
   leben?: number;
   /** D411: verbleibende Flaschenluft und Nummer der letzten bestätigten Füllung. */
   tauchluft?: Tauchluft;
+  /** D863: Uhr und Gedächtnis der Bewohner; nur mit `?bewohner=1` geschrieben. Ohne Versionssprung. */
+  bewohner?: Bewohnerstand;
   position: [number, number];
   /**
    * Region, in deren Metern `position` steht (ADR-0014). Alte Stände kennen das Feld nicht und
@@ -186,6 +188,9 @@ export function ergaenzeStand(roh: Record<string, unknown>): Spielstand {
   // D417: Felder der Marke aus dem alten Stand ableiten (idempotent, wie Migration v3) — nicht aus
   // `LEERER_STAND`, sonst begänne `gereinigt` leer und alte `gefangen` verlören ihren Auftragsfortschritt.
   roh = hebeMarke(roh);
+  // D863: Ein beschädigtes Gedächtnis der Bewohner darf nicht den ganzen Stand kosten.
+  const { bewohner: rohBewohner, ...rest } = roh, bewohner = Bewohnerstand.safeParse(rohBewohner).data;
+  roh = bewohner ? { ...rest, bewohner } : rest;
   return {
     ...BASIS_STAND, ...roh,
     beutel: roh.beutel ?? {},

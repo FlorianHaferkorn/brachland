@@ -231,7 +231,7 @@ async function aufbauen(zuflucht = ort, anfang = quelle) {
     history: { state: null as unknown, replaceState(stand: unknown) { this.state = stand; } },
     livePosition: { x: 141, z: 87 }, grundstand: start.stand, platz: 1, aktiverPlatz: () => 1,
     spielplatz: { hatLesbareWahl: () => true, schreibe: (auftrag: (platz: 1) => Promise<unknown>) => auftrag(1) }, platzbasis: new Map(), fremderStand: () => false,
-    AKTIVE_REGION: quelle.region, KAMPFPLATZ: false, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, MESSADRESSE: false, ZUFLUCHT_PROBE: undefined,
+    AKTIVE_REGION: quelle.region, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, MESSADRESSE: false, ZUFLUCHT_PROBE: undefined,
     ORTE: new Map([[zuflucht.id, zuflucht]]), aufwachpunkt, GEGENSTAENDE: new Map(), lagerOffen: () => true,
     kampfwelt, zeige: (sicht: AppSicht) => { sichtbar = sicht; },
   }) as () => null;

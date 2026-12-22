@@ -42,6 +42,10 @@ import { brueckeAktiv, brueckentier, mitAufnahmen } from './spiel/aufnahmebrueck
 import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, reviereBeiRast } from './spiel/fahlmoos-zuwanderung.js';
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
+import { Bemerkung, Gespraech } from './ui/Gespraech.js';
+import { benutzeBewohner, mitUhr, schlafe, stelleUhr, UHR } from './bewohner/benutzeBewohner.js';
+import { BEWOHNER_AN } from './bewohner/gang.js';
+import { TAG_SEKUNDEN } from './bewohner/uhr.js';
 import { OrtsEingabe, ortsFokus, ortsTastenhinweis } from './ui/ortsEingabe.js';
 import { Aufwachdialog } from './ui/Aufwachdialog.js';
 import { starteAufwachPad } from './ui/aufwachbedienung.js';
@@ -205,7 +209,6 @@ const MESSADRESSE = ['absetzen', 'kampf', 'stimmung', 'kamera', 'zeit', 'ansicht
 /** `?waffenstufe=3`: beide Waffen auf dieser Stufe (Messlauf, D178). */
 const WAFFENSTUFE_PROBE = (() => { const w = new URLSearchParams(location.search).get('waffenstufe'); return w === null ? undefined : { klinge: Number(w), axt: Number(w), speer: Number(w) }; })();
 /** Länge eines Spieltags in Sekunden (D178): 24 Minuten, ein Abend dauert damit gut 5. */
-const TAG_SEKUNDEN = 24 * 60;
 /**
  * Ist am Lager jemand? Bis D177 stand ein Sieg in `besiegt` und galt für immer; seit D178 zählt die
  * Zeit in `lagerSieg`. Ein alter Eintrag in `besiegt` ohne Zeit gilt als lange her.
@@ -343,8 +346,8 @@ function App() {
   const hatTauchzeug = (stand?.beutel[BEWEGUNG.kaelte.anzug] ?? 0) > 0;
   const tauchlage = useRef<Tauchlage>('land');
   const speichereStand = useCallback<typeof schreibeImDokument>((s, opt) =>
-    speichereImDokument((s.beutel[BEWEGUNG.kaelte.anzug] ?? 0) > 0
-      ? { ...s, tauchluft: tauchluft.current } : s, opt), []);
+    speichereImDokument(mitUhr((s.beutel[BEWEGUNG.kaelte.anzug] ?? 0) > 0
+      ? { ...s, tauchluft: tauchluft.current } : s), opt), []);
   const [lehrblick, setLehrblick] = useState<number>();
   const [aufwachziel, setAufwachziel] = useState<{ ort: string; region: string } | null>(null);
   const aufwachFahrt = useRef(false);
@@ -384,7 +387,10 @@ function App() {
       ?.querySelectorAll<HTMLButtonElement | HTMLAnchorElement>('button, a[data-aufwachaktion]') ?? []),
     () => document.activeElement,
   ));
+  /** D864: Weggehen aus einem Gespräch hält das Gedächtnis fest. */
+  const gespraechEnde = useRef(() => {});
   const schliesseOrtsfenster = useCallback(() => {
+    gespraechEnde.current();
     orttasten.schliesst();
     setOrtOffen(null);
   }, [orttasten]);
@@ -747,6 +753,7 @@ function App() {
       setLehrblick(anfang && s.position[0] === anfang[0] && s.position[1] === anfang[1] ? beginn?.blick : undefined);
       tauchluft.current = neueTauchluft(s.tauchluft);
       lebensvorrat.current = ausStand(s.leben);
+      if (BEWOHNER_AN && !MESSADRESSE) setTageszeit(stelleUhr(s));
       setStand(s);
       // D175: Figur aus dem Stand; bei Messadressen die Vorgabe, damit kein Editor den Lauf anhält.
       if (s.held) setzeHeldWahl(s.held);
@@ -914,8 +921,14 @@ function App() {
     || !!reiseanfrage || !!regentenwahl || reist || !!aufwachziel;
   useEffect(() => {
     if (!tageslauf || menuepause) return;
-    const id = setInterval(() => setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1), 2000);
-    return () => clearInterval(id);
+    if (BEWOHNER_AN) UHR.schritt(0, performance.now());
+    const id = setInterval(() => {
+      if (!BEWOHNER_AN) { setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1); return; }
+      // D864: Dieselbe Uhr für Licht und Bewohner, gespeichert im Stand.
+      UHR.schritt(2, performance.now());
+      setTageszeit(UHR.tageszeit);
+    }, 2000);
+    return () => { clearInterval(id); UHR.halte(); };
   }, [tageslauf, menuepause]);
   useEffect(() => {
     if (menuepause || KAMPFPLATZ || (MESSADRESSE && !LAGER_PROBE) || !stand || begegnung || regentKampf || regentenvorbereitung) return;
@@ -1521,6 +1534,7 @@ function App() {
           standRef.current = { ...erholt, ...bestaetigt };
         }
         setStand(alt => alt && { ...uebernimmRastErholung(alt, vorher, geschrieben), ...bestaetigt });
+        if (BEWOHNER_AN) setTageszeit(schlafe());
         setRastmeldung({ ort: ort.id, stand: geschrieben });
       },
     }).finally(() => { rastSchreibt.current = false; });
@@ -1591,6 +1605,14 @@ function App() {
     setHinweis(null);
     setQuittung({ text: teile.length ? `${a.titel} erledigt · ${teile.join(', ')}` : `${a.titel} erledigt` });
   }, [sichere]);
+
+  /** Bewohner mit Tageslauf und Gespräch (D864, `?bewohner=1`). Alles Weitere in `src/bewohner/`. */
+  const meter = useMemo(() => (welt ? (ll: readonly [number, number]) => nachMetern([ll[0], ll[1]], welt.bbox) : undefined), [welt]);
+  const bewohner = benutzeBewohner({ stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
+    still: menuepause || begegnung !== null || regentKampf !== null || !!weltKampf || KAMPFPLATZ, sichere, nimmAuftrag, holeAuftrag, onEnde: schliesseOrtsfenster });
+  gespraechEnde.current = bewohner.schliesse;
+  const marken = useMemo(() => (bewohner.gaenge.size ? ortsmarken.map(o => ({ ...o, tag: bewohner.gaenge.get(o.id) })) : ortsmarken),
+    [ortsmarken, bewohner.gaenge]);
 
   // Erneute Prüfung beim Auslösen. Ein alter Knopf darf außerhalb der
   // Reichweite weder einen Fund liefern noch Kulturen verbrauchen.
@@ -1870,14 +1892,14 @@ function App() {
         fundstellen={fundstellen}
         gelesen={gelesen}
         onFund={findeFragment}
-        orte={ortsmarken}
+        orte={marken}
         onOrtNah={setOrtNah}
         startPosition={ABSETZEN?.ort ?? (stand.region === AKTIVE_REGION ? stand.position
           : ankunft(REGION, stand.region, regionsMasse(welt.bbox).breite, regionsMasse(welt.bbox).tiefe))}
         startBlick={ABSETZEN?.blick ?? lehrblick}
         ausdauer={ausdauer} sprintAktiv={sprintAktiv}
         reittier={reittier}
-        angehalten={imKampf || menuepause}
+        angehalten={imKampf || (menuepause && !bewohner.offen)}
         fernland={fernland}
         meldeRand={meldeRand}
         stoecke={stoecke}
@@ -2104,6 +2126,7 @@ function App() {
               if (fundtasten.istAktiv() || kampfLaeuftRef.current || !orttasten.beginne()) return;
               ortRueckkehr.current = ortAngebot.id;
               oeffneOrt(ortAngebot.id);
+              bewohner.sprichAn(ortAngebot.id);
             }} className="brach-knopf haupt" style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
@@ -2113,11 +2136,14 @@ function App() {
             </button>
           )}
 
-          {innenOrt?.innen && <Stube ort={innenOrt} tageszeit={tageszeit} spindOffen={spind?.offen} />}
+          {bewohner.offen && innenOrt && <Gespraech ref={ortdialog} gespraech={bewohner.offen}
+            onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
+          {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
+          {!bewohner.offen && innenOrt?.innen && <Stube ort={innenOrt} tageszeit={tageszeit} spindOffen={spind?.offen} />}
           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
             reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
             onSchliessen={schliesseOrtsfenster} />}
-          {ortOffen && innenOrt && innenOrt !== ENDORT && (
+          {ortOffen && innenOrt && innenOrt !== ENDORT && !bewohner.offen && (
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}

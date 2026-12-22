@@ -1,0 +1,19 @@
+---
+last-reviewed: 2026-12-22
+shelf-life-days: 180
+owns: *.json
+---
+# content/gespraeche — Gespräche als Graph (_INDEX)
+
+> Form nach ADR-0022: höchstens sechs Repliken bis zur Wahl, zwei oder drei Antworten, Weggehen geht immer, kein
+> Punktwert (D862). `bezuege` nennt fremde IDs an einer Stelle; `null` heißt „noch nicht geliefert“, der Zweig schläft.
+
+| Deine Aufgabe ist … | Lies |
+|---|---|
+| Einen Satz ändern | die Datei hier; der neue Wortlaut gilt von selbst als ungehört |
+| Knoten, Bedingung oder Folge anlegen | `../../src/data/schema.ts` (`Gespraech`) → `../../src/bewohner/gespraech.ts` → `npm run validate` |
+| Auftrag, Wolf oder Fundstück anschließen | `bezuege` in `magd.json`; dieselben Kennungen für Tests: `../../tests/vorlagen/bewohner-eimer.json` |
+
+| Datei | Inhalt |
+|---|---|
+| `magd.json` | Die Magd: Ankunft, Bitte, Rückkehr in vier Ausgängen, der Eimer mit drei Antworten, die Morgen danach, Saatkammer. Was sie verschweigt, steht in keinem Text |

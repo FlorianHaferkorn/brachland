@@ -1,0 +1,63 @@
+{
+  "id": "dorf-schmied",
+  "ort": "dorf-schmied",
+  "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-rein",
+          "bei": "dorf-magd"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Ist das Blech an den Rippen? Lassen Sie sehen. Vier Halter, M6, sauber verschraubt. Das ist Werksarbeit."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-geschwiegen",
+          "bei": "dorf-magd",
+          "vorHeute": true
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Der Henkel an ihrem Eimer ist von mir, sechs Millimeter Rundstahl. Jetzt will sie Leder drum. Soll sie haben."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-tot",
+          "bei": "dorf-magd"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Die Spitze ist hin, das war Blech und kein Knochen. Bringen Sie das Ding vorbei, bevor es reißt."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Wischen Sie die Klinge ab, bevor Sie sie wegstecken. Das rostet Ihnen in der Scheide fest."
+        }
+      ]
+    }
+  ]
+}
