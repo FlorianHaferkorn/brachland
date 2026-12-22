@@ -8,6 +8,15 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 10 — Sprechprobe und zehn Texte neu (D890), 22.12.2026
+
+**Commit:** Betreff „D890: Sprechprobe gegen echte Dialogzeilen“.
+
+**Was sich ändert:** neues Werkzeug `tools/sprechprobe.py` und die zweite Fassung der [Sprachprobe](design/BRACHLAND_Sprachprobe_v1.md). Im Spiel nichts.
+**Geprüft:** Eichung an echten Dialogen, Sachtexten und der abgelehnten Fassung. **Nicht geprüft:** Flos Urteil steht aus (A-80).
+**Am M1 zu prüfen:** nichts. Wer das Werkzeug nutzt, lädt einmal 476 MB in `.cache`.
+**Bewusst nicht gemacht:** Aschefeld und Gesprächsentwurf umschreiben, erst nach dem Urteil.
+
 ## Paket 9 — Wanderfiguren nach der Heilung (D889), 22.12.2026
 
 **Commit:** Betreff „D889: Wanderfiguren ziehen nach der Heilung weiter“.
