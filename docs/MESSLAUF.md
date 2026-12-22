@@ -3656,3 +3656,73 @@ Mit `node tools/mess/spielabnahme.mjs --dist dist --metal --fall eiaufbruch --fa
 `--fall moorkader` beginnt direkt am Gelege mit der erholten Mannschaft vom Wehr. Elf reguläre Züge einschließlich dreier Wechsel, Bestätigung und erneutes Öffnen. `--fall moorweiter` beginnt mit dieser Mannschaft schon bei Hinterauer und schließt die beiden Molche, Rückwege und den Bericht ein. `--fall moorkapitel` beginnt stattdessen ohne Mannschaft und enthält die fünf örtlichen Fänge. Für den Teil bis zum Gelege gibt es `--fall moorgelege`. Nur ein vollständig beendeter Lauf belegt die jeweilige Strecke. Die einzelnen Fälle haben getrennte Profile.
 
 `MESS_WEHRDIALOG=1 node tools/mess/spielabnahme.mjs --dist dist --metal --fall regentenwahl` protokolliert das Öffnen, die Pause und die Rückkehr zum Spiel unter `.cache/mess/wehrdialog-*/`. Bildaufrufe und Eingabeverzögerungen im Browser sind kein Messwert für die physische Displayausgabe.
+
+## D720 — Ungedeckelte Bildzeiten auf fünf Strecken
+
+22.12.2026. Ziel der Runde: Median ≥ 100 B/s, p95 ≤ 10 ms, kein Bild über 50 ms, in Bewegung, auf dem M1 (8 GB) bei 1440 × 900.
+[`strecken.mjs`](../tools/mess/strecken.mjs) geht fünf feste Wege im regulären Spiel (Weltstandard, kein Ortsprofil) mit Tastatur und Maus,
+ohne Bildsynchronisation. Das Spiel rechnet auf dem Mac mit doppelter Pixeldichte, also 2880 × 1800; das ist die Vorgabe des Werkzeugs.
+
+```sh
+/Users/Flo/brachland-sicherung/m1-sperre.sh npx vite build
+npx vite preview --port 4181 --strictPort --host 127.0.0.1   # eigener Port je Arbeitsbaum, danach beenden
+/Users/Flo/brachland-sicherung/m1-sperre.sh node tools/mess/strecken.mjs --port 4181 --strecke wehr
+```
+
+Vergleich im selben Bau: `--variante "alt=&schalter=0" --variante "neu=" --laeufe 2` (läuft abwechselnd). `--profil --stand` trennt die Durchgänge,
+`--profil --gruppen 14` schaltet Netzgruppen einzeln ab, `--durchsicht` sucht Löcher im Gelände. Die letzte Spalte nennt die CPU-Last des ganzen Rechners.
+
+**Ausgangswerte vor jeder Änderung**, zwei Läufe je Strecke (erster | zweiter), Dichte 2:
+
+| Strecke | Median B/s | p95 ms | Bilder > 50 ms | Aufrufe | Mio. Dreiecke | CPU belegt |
+|---|---:|---:|---:|---:|---:|---:|
+| Wehr | 24,4 \| 26,8 | 65,8 \| 52,3 | 79 \| 60 | 760 | 3,1 | – \| 52 % |
+| Hof | 22,2 \| 26,3 | 82,8 \| 52,0 | 104 \| 42 | 827 | 4,2 | 94 \| 56 % |
+| Talweg | 24,6 \| 30,3 | 60,2 \| 51,7 | 82 \| 46 | 747 | 2,3 | 97 \| 50 % |
+| Felsmulde | 25,2 \| 25,9 | 63,0 \| 55,3 | 75 \| 79 | 1182 | 5,8 | 54 \| 69 % |
+| Fahlmoos | 27,0 \| 28,9 | 54,1 \| 53,9 | 62 \| 100 | 501 | 3,3 | 78 \| 71 % |
+
+Das Ziel wird überall um rund das Vierfache verfehlt. Andere Arbeiten liefen auf demselben Rechner mit; der erste Lauf ist dadurch der schlechtere.
+Bei einfacher Dichte (1440 × 900 Bildpunkte, ein Lauf) lagen Wehr und Talweg bei 41, Felsmulde bei 52 und Fahlmoos bei 66 B/s.
+
+**Kosten je Durchgang im Stand** (ms, nach jedem Durchgang auf die GPU gewartet; die GPU-Zeit der Schatten steckt im Hauptbild):
+
+| Durchgang | Hof | Wehr | Felsmulde |
+|---|---:|---:|---:|
+| Hauptbild | 39,4 | 35,9 | 40,8 |
+| Verdeckung | 3,3 | 5,1 | 4,8 |
+| Komposition | 2,9 | 3,1 | 3,1 |
+| Lichter und Weichzeichnen | 2,4 | 2,7 | 2,6 |
+| Volumennebel | 0,7 | 0,8 | 2,0 |
+| Spiegel | – | – | 4,1 |
+| CPU Hauptbild \| Schatten | 6,0 \| 1,5 | 4,7 \| 1,9 | – |
+
+**Hauptbild nach Gruppen** (jeweils eine Gruppe abgeschaltet): Ohne den Boden sinkt es am Hof von 45 auf 25 ms, am Wehr von 41 auf 23 ms, bei nur
+58.000 und 77.000 Dreiecken. Alle anderen Gruppen liegen einzeln bei höchstens 5 ms. Mit einem Bildausschnitt von einem Pixel, also fast ohne Flächenarbeit,
+bleiben 22 und 16 ms.
+
+**Hänger:** Auf jedem Gang außer dem Talweg übersetzte der Browser drei bis sechs Shader zum ersten Mal. Jedes dieser Bilder dauerte 0,2–0,5 s.
+
+## D721–D724 — Erste Eingriffe am Renderer
+
+Stand 22.12.2026. Die D-Nummern stehen zusammen, weil sie in einem Bau liegen; D723 (Nadelstiche im Gelände) ist noch offen.
+
+**D722, Boden ohne `discard`.** `discard` schaltet auf der Apple-GPU die frühe Verdeckungsprüfung ab. Seitdem trägt es nur noch der Bodenblock am
+gebackenen Zielboden. Hauptbild im Stand, Dichte 2, ein Lauf bei Fremdlast, daher nur als Größenordnung:
+
+| Hauptbild (ms) | Hof | Wehr |
+|---|---:|---:|
+| neu | 39,9 | 36,1 |
+| überall mit `discard` (`bodenloch=alle`) | 42,1 | 35,2 |
+| neu, ohne Bodenrelief (`bodenpom=0`) | 37,3 | 34,3 |
+| neu, ohne Felsrelief (`felspom=0`) | 39,3 | 35,4 |
+
+Der Umbau bringt im Stand keinen belastbaren Gewinn, und das Relief erklärt höchstens 2–3 der 18–20 ms des Bodens.
+Regionen mit Wiesenbereich oder Trittweg lasen bisher in jedem Pixel alle Farbscans, auch unsichtbare. Jetzt nur noch dort, wo eine Zusatzschicht sie
+ohne Gewicht braucht. Noch nicht gemessen.
+
+**D721, zeitliche Hochskalierung.** Wehr mit `skala=0.6`, ein Lauf: 29 → 45 B/s, p95 52 → 25 ms. Gras und Rinde wirkten im Standbild weicher; Nachschärfung und
+Mip-Versatz für `textureGrad` kamen danach dazu und sind noch nicht gesehen. Prüfung in Bewegung: `strecken.mjs --flimmer`.
+
+**D724, Programmvorlauf.** Beim Laden gehen Bäume der Mittelstufe, Farn, Totholz und ein Dreieck mit dem Material der Kreaturen einmal durchs Bild. Danach
+folgt jedes Netz, das schon in der Szene steht, aber außerhalb des Blickfelds liegt. Wirkung und Ladezeit noch nicht gemessen.

@@ -1,0 +1,331 @@
+/** D720. Ungedeckelte Bildzeiten auf fünf festen Strecken im regulären Spiel (Weltstandard, ohne Ortsprofil).
+ * node tools/mess/strecken.mjs --port 4181 [--strecke wehr]… [--variante "name=&schalter=wert"]… [--dichte 2] [--laeufe 1]
+ *   [--gedeckelt] [--bilder <ordner>] [--json <datei>] [--vorlauf 20] [--dauer 20]
+ * Der Gang endet am letzten Punkt oder nach --dauer Sekunden. Der Vorlauf endet, wenn Programme, Texturen und Netze 3 s gleich bleiben.
+ * Mehrere Varianten laufen je Strecke abwechselnd (A B, dann B A). Zeiten aus rAF, CPU aus der Bildschleife von fiber.
+ * --bilder nimmt nach dem Lauf in einem eigenen Durchgang Standbilder am Start auf (nie während der Messung).
+ * --profil misst statt der Bildzeiten: GPU- und CPU-Zeit je Durchgang im Stand (nach jedem Durchgang wird auf die GPU
+ *   gewartet) und das JavaScript-Profil im Gang. Für lesbare Namen mit `vite build --sourcemap` bauen und --bau <ordner> angeben.
+ * --profil --gruppen 14 schaltet statt des Gangs die 14 dreiecksreichsten Gruppen einzeln ab und trennt Geometrie von Fläche.
+ *   Mit --geometrie laufen dabei alle Gruppen in einem Ausschnitt von einem Pixel: Es zählen nur Eckpunkte, Aufrufe und Schatten.
+ *   Der Zusatz &messaniso=N in einer Variante stellt die anisotrope Filterung aller Bodenscans zur Laufzeit um.
+ * --profil --stand lässt den Gang weg: Durchgänge im Stand je Variante, zum Vergleich einzelner Schalter.
+ * --durchsicht sucht statt der Bildzeiten Löcher im Gelände (G-155): Boden, Zwischenland und Fernland allein, alle 5 Bilder in
+ *   vier Blickrichtungen. Über einem Höhenfeld liegt in jeder Bildspalte Himmel nur oben; Himmel unter Gelände ist ein Loch.
+ * --flimmer schwenkt die Kamera am Start auf der Stelle (0; 0,1; 0,4 Grad je Bild), rechnet jedes Bild auf das vorige zurück und meldet
+ *   die mittlere Abweichung der Helligkeit (0–255). Übrig bleiben Flimmern und Wind; nur Varianten desselben Orts vergleichen.
+ *   Mit --bilder liegt je Variante ein Ausschnitt aus dem laufenden Schwenk in voller Auflösung daneben.
+ * Immer über m1-sperre.sh starten; --strecke teilt lange Reihen auf, damit die Sperre kurz bleibt. */
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
+import { parseArgs } from 'node:util';
+import { playwright, messSpeicher } from './pw.mjs';
+import { bildzeiten } from './bildzeiten.mjs';
+import { bereiteSpielweg, laufeSpielweg, messroute } from './hofwestroute.mjs';
+
+const json = pfad => JSON.parse(readFileSync(new URL(pfad, import.meta.url), 'utf8'));
+const antritt = json('./oental-antritt-punkte.json').punkte;
+const wehrAb = antritt.findIndex(([x, z]) => x === 1040 && z === 820);
+/** Punkte in Weltmetern (x, z). Gehen mit W, Blick folgt dem Weg über denselben Mauspfad wie im Spiel. */
+export const STRECKEN = {
+  wehr: { region: 'oental', punkte: [...antritt.slice(wehrAb, wehrAb + 3), [1076, 880], [1076, 908], [1084, 920], [1104, 944]] },
+  hof: { region: 'oental', punkte: messroute('hofwest').punkte },
+  talweg: { region: 'oental', punkte: antritt.slice(0, 7) },
+  felsmulde: { region: 'oental', punkte: [[-814, 597.2], [-775, 604.8], [-800, 600], [-775, 604.8]] },
+  fahlmoos: { region: 'fahlmoos', punkte: messroute('ort:fahlmoos').punkte },
+};
+
+const { values: w } = parseArgs({ options: {
+  port: { type: 'string', default: '4181' }, strecke: { type: 'string', multiple: true }, variante: { type: 'string', multiple: true },
+  dichte: { type: 'string', default: '2' }, laeufe: { type: 'string', default: '1' }, vorlauf: { type: 'string', default: '20' }, dauer: { type: 'string', default: '20' },
+  gedeckelt: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, flimmer: { type: 'boolean' }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
+} });
+const namen = w.strecke ?? Object.keys(STRECKEN);
+for (const n of namen) if (!STRECKEN[n]) throw Error('Unbekannte Strecke ' + n);
+const varianten = (w.variante ?? ['basis=']).map(v => { const i = v.indexOf('='); return [v.slice(0, i), v.slice(i + 1)]; });
+const dichte = Number(w.dichte), vorlauf = Number(w.vorlauf) * 1000;
+const gelesen = readdirSync(new URL('../../content/fragmente', import.meta.url)).filter(f => f.endsWith('.json'))
+  .flatMap(f => { const d = json('../../content/fragmente/' + f); return (Array.isArray(d) ? d : d.fragmente ?? [d]).map(e => e.id).filter(Boolean); });
+
+const { chromium } = await playwright();
+const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist',
+  '--disable-background-networking', ...(w.gedeckelt ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit'])] });
+
+/** Im Browser: wartet, bis 3 s lang nichts mehr nachgeladen wird, höchstens `grenze` ms. */
+async function ruhig(grenze) {
+  let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
+  const { info } = wurzel.getState().gl, anfang = performance.now();
+  let alt = '', seit = anfang;
+  while (performance.now() - anfang < grenze) {
+    const neu = [info.programs?.length, info.memory.textures, info.memory.geometries].join();
+    if (neu !== alt) { alt = neu; seit = performance.now(); } else if (performance.now() - seit > 3000) return;
+    await new Promise(f => setTimeout(f, 200));
+  }
+}
+
+/** Anteil der CPU-Zeit aller Kerne, die zwischen zwei Ablesungen belegt war. Fremdlast verfälscht jeden Lauf. */
+const kerne = () => cpus().reduce((n, { times: t }) => [n[0] + t.idle, n[1] + t.idle + t.user + t.nice + t.sys + t.irq], [0, 0]);
+const belegt = (a, b) => 1 - (b[0] - a[0]) / Math.max(1, b[1] - a[1]);
+
+/** Im Browser: 40 Bilder im Stand. Nach jedem Durchgang liest ein Pixel das Ziel zurück, die GPU ist damit fertig. */
+async function durchgaenge([gruppen, geometrie]) {
+  let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
+  const s = wurzel.getState(), r = s.gl, gl = r.getContext(), info = r.info.render, pixel = new Uint8Array(4), halb = new Float32Array(4);
+  let aktiv = false, bilder = 0, zeiten = {}, ohnePixel = false;
+  const warte = () => { const t = performance.now(); r.getRenderTarget()?.texture.type === 1016 ? gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, halb) : gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return performance.now() - t; };
+  const buche = (name, cpu, gpu, aufrufe, dreiecke) => { const z = zeiten[name] ??= { cpu: 0, gpu: 0, aufrufe: 0, dreiecke: 0 }; z.cpu += cpu; z.gpu += gpu; z.aufrufe += aufrufe; z.dreiecke += dreiecke; };
+  const nenne = (szene, kamera) => {
+    if (szene === window.__szene) return kamera === s.camera ? 'Hauptbild' : 'Spiegel';
+    const u = szene.children[0]?.material?.uniforms ?? {};
+    return u.uRadius ? 'Verdeckung' : u.uSchwelleHell ? 'Lichter' : u.uRichtung ? 'Weichzeichnen' : u.tHell ? 'Lichtschacht' : u.uKasten ? 'Volumennebel'
+      : u.uVorherVP ? 'Verlauf' : u.tBloom ? 'Komposition' : u.tQuelle ? 'Ausgabe' : 'Sonstiges';
+  };
+  const zeichne = r.render, schatten = r.shadowMap.render; let innen = null;
+  r.shadowMap.render = function (...a) {
+    if (!aktiv || !a[0].length) return schatten.apply(this, a);
+    const c = info.calls, d = info.triangles, t = performance.now(); schatten.apply(this, a);
+    const cpu = performance.now() - t; gl.finish(); const gpu = performance.now() - t - cpu;
+    if (info.calls > c) { buche('Schatten', cpu, gpu, info.calls - c, info.triangles - d); innen = { ms: cpu + gpu, aufrufe: info.calls - c, dreiecke: info.triangles - d }; }
+  };
+  r.render = function (szene, kamera) {
+    if (!aktiv) return zeichne.call(this, szene, kamera);
+    // Schere auf 1 Pixel: Eckpunkte und Aufrufe bleiben, die Flächenarbeit entfällt.
+    const ziel = ohnePixel && szene === window.__szene ? r.getRenderTarget() : null, schere = ziel && [ziel.scissor.clone(), ziel.scissorTest];
+    if (ziel) { ziel.scissor.set(0, 0, 1, 1); ziel.scissorTest = true; r.setRenderTarget(ziel); }
+    innen = null; const c = info.calls, d = info.triangles, t = performance.now(); zeichne.call(this, szene, kamera);
+    const cpu = performance.now() - t; const gpu = warte();
+    buche(nenne(szene, kamera), cpu - (innen?.ms ?? 0), gpu, info.calls - c - (innen?.aufrufe ?? 0), info.triangles - d - (innen?.dreiecke ?? 0));
+    if (ziel) { ziel.scissor.copy(schere[0]); ziel.scissorTest = schere[1]; r.setRenderTarget(ziel); }
+  };
+  let anfang = 0, summe = 0, ende, soll = 0;
+  const pass = s.internal.subscribers.find(e => e.priority === 1);
+  const ab1 = s.internal.subscribe({ current: () => { aktiv = bilder < soll; if (aktiv) { gl.finish(); anfang = performance.now(); } } }, -5000, pass.store);
+  const ab2 = s.internal.subscribe({ current: () => { if (!aktiv) return; summe += performance.now() - anfang; aktiv = false; if (++bilder === soll) ende(); } }, 5000, pass.store);
+  /** Die ersten Bilder nach einem Umschalten zählen nicht (Programme, Bündel). */
+  async function messe(anzahl) {
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    zeiten = {}; bilder = 0; summe = 0; const fertig = new Promise(f => { ende = f; }); soll = anzahl; await fertig; soll = 0;
+    for (const z of Object.values(zeiten)) for (const k in z) z[k] /= anzahl;
+    return { bildMs: summe / anzahl, zeiten };
+  }
+  const gesamt = await messe(40), zeilen = [];
+  if (gruppen) {
+    const mengen = new Map(), nenneNetz = o => { const m = [].concat(o.material)[0]; let e = o; while (e && !e.name) e = e.parent; const n = (e?.name || '').replace(/[\d_.:-]+.*$/, '');
+      // Namenlose Netze (Boden, Teppich, Bänder) unterscheidet nur der Programmschlüssel des Materials.
+      return n ? `${m.name || m.type}/${n}` : `${m.name || m.type}/?${m.customProgramCacheKey().replace(/\s+/g, ' ').slice(0, 60)}${m.map ? '+Karte' : ''}${o.isInstancedMesh ? '+Instanzen' : ''}`; };
+    window.__szene.traverseVisible(o => { if (!o.isMesh || !o.layers.mask) return; const g = o.geometry, n = (g.index?.count ?? g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : 1);
+      const k = nenneNetz(o), e = mengen.get(k) ?? { netze: [], n: 0 }; e.netze.push(o); e.n += n; mengen.set(k, e); });
+    const zeile = (name, netze, e) => zeilen.push([name, netze, ...['Hauptbild', 'Schatten'].flatMap(k => { const z = e.zeiten[k] ?? { cpu: 0, gpu: 0, aufrufe: 0, dreiecke: 0 }; return [z.cpu + z.gpu, z.aufrufe, z.dreiecke / 1e3]; })]);
+    zeile('alles', 0, gesamt);
+    ohnePixel = true; zeile('nur Geometrie (Schere 1 Pixel)', 0, await messe(16)); ohnePixel = !!geometrie;
+    const spaet = []; window.__szene.traverse(o => { if (o.isMesh && o.renderOrder <= -400) spaet.push([o, o.renderOrder]); });
+    for (const [o, n] of spaet) o.renderOrder = 2000 + n; zeile('Himmel und Fernland zuletzt', spaet.length, await messe(16)); for (const [o, n] of spaet) o.renderOrder = n;
+    const liste = [...mengen].sort((a, b) => !geometrie && b[0].includes('/?') - a[0].includes('/?') || b[1].n - a[1].n);
+    for (const [k, e] of liste.slice(0, gruppen)) {
+      const masken = e.netze.map(o => o.layers.mask); for (const o of e.netze) o.layers.mask = 0;
+      zeile('ohne ' + k, e.netze.length, await messe(16)); e.netze.forEach((o, i) => { o.layers.mask = masken[i]; });
+    }
+    if (geometrie) {
+      const schattenAn = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; zeile('ohne Schattenpass', 0, await messe(16)); r.shadowMap.autoUpdate = schattenAn;
+      const alle = [...mengen.values()].flatMap(e => e.netze).map(o => [o, o.layers.mask]); for (const [o] of alle) o.layers.mask = 0;
+      zeile('ohne alle Netze', alle.length, await messe(16)); for (const [o, m] of alle) o.layers.mask = m;
+    }
+    zeile('alles, zweite Ablesung', 0, await messe(16)); ohnePixel = false;
+  }
+  ab1(); ab2(); r.render = zeichne; r.shadowMap.render = schatten;
+  return { ...gesamt, zeilen };
+}
+
+async function profil(seite, name, punkte, blick) {
+  const d = await seite.evaluate(durchgaenge, [Number(w.gruppen), w.geometrie]);
+  console.log(`${name}: Bildschleife im Stand mit Warten ${d.bildMs.toFixed(1)} ms\nDurchgang | CPU ms | GPU-Rest ms | Aufrufe | Tsd. Dreiecke`);
+  for (const [n, z] of Object.entries(d.zeiten)) console.log([n, z.cpu.toFixed(2), z.gpu.toFixed(2), z.aufrufe.toFixed(0), (z.dreiecke / 1e3).toFixed(0)].join(' | '));
+  if (w.stand) return;
+  if (d.zeilen.length) {
+    console.log('Gruppe | Netze | Hauptbild ms | Aufrufe | Tsd. Dreiecke | Schatten ms | Aufrufe | Tsd. Dreiecke');
+    for (const [n, k, ...z] of d.zeilen) console.log([n, k, ...z.map((x, i) => x.toFixed(i % 3 ? 0 : 1))].join(' | '));
+    return;
+  }
+  const cdp = await seite.context().newCDPSession(seite);
+  await bereiteSpielweg(seite, { punkte, blick, fahrbahnAb: 1 }, Number(w.dauer) * 1000);
+  await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start');
+  const route = await laufeSpielweg(seite, 65000), { profile } = await cdp.send('Profiler.stop');
+  const { TraceMap, originalPositionFor } = await import('@jridgewell/trace-mapping');
+  const karten = new Map(), quelle = f => {
+    const datei = f.url.split('/').pop()?.split('?')[0];
+    if (!datei?.endsWith('.js')) return f.functionName || '(anonym)';
+    if (!karten.has(datei)) { try { karten.set(datei, new TraceMap(readFileSync(`${w.bau}/assets/${datei}.map`, 'utf8'))); } catch { karten.set(datei, null); } }
+    const o = karten.get(datei) && originalPositionFor(karten.get(datei), { line: f.lineNumber + 1, column: f.columnNumber });
+    return o?.source ? `${o.name ?? f.functionName} ${o.source.replace(/^.*\/(node_modules|src)\//, '')}:${o.line}` : `${f.functionName} ${datei}:${f.columnNumber}`;
+  };
+  const eigen = new Map(), gesamt = new Map(), knoten = new Map(profile.nodes.map(n => [n.id, n])), eltern = new Map();
+  for (const n of profile.nodes) for (const c of n.children ?? []) eltern.set(c, n.id);
+  const namen = new Map(profile.nodes.map(n => [n.id, quelle(n.callFrame)]));
+  profile.samples.forEach((id, i) => {
+    const ms = profile.timeDeltas[i] / 1000, gesehen = new Set(); eigen.set(namen.get(id), (eigen.get(namen.get(id)) ?? 0) + ms);
+    for (let k = id; knoten.has(k); k = eltern.get(k)) { const n = namen.get(k); if (!gesehen.has(n)) { gesehen.add(n); gesamt.set(n, (gesamt.get(n) ?? 0) + ms); } }
+  });
+  const bilder = route.bilder.length, zeige = (titel, m, n) => { console.log(titel); for (const [k, ms] of [...m].sort((a, b) => b[1] - a[1]).slice(0, n)) console.log(`  ${(ms / bilder).toFixed(2)}  ${k}`); };
+  zeige(`Eigenzeit je Bild (ms), ${bilder} Bilder`, eigen, 28); zeige('Gesamtzeit je Bild (ms)', gesamt, 45);
+}
+
+/** Im Browser: gleichmäßiger Schwenk ohne Ortswechsel. Reine Drehung lässt sich ohne Tiefe exakt zurückrechnen. */
+async function flimmern(grad) {
+  let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
+  const s = wurzel.getState(), gl = s.gl.getContext(), pass = s.internal.subscribers.find(e => e.priority === 1), k = s.camera;
+  const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, B = 1280, T = 800, x0 = (W - B) >> 1, y0 = (H - T) >> 1, ANZAHL = 40, AB = 16;
+  const ort = k.position.clone(), basis = k.quaternion.clone(), achse = k.position.clone().set(0, 1, 0), bilder = [], lagen = [];
+  let nr = 0, fertig; const ende = new Promise(f => { fertig = f; });
+  const ab1 = s.internal.subscribe({ current: () => { k.position.copy(ort); k.quaternion.copy(basis).premultiply(basis.clone().setFromAxisAngle(achse, nr * grad * Math.PI / 180)); k.updateMatrixWorld(true); } }, .95, pass.store);
+  const ab2 = s.internal.subscribe({ current: () => {
+    if (nr >= AB && nr < ANZAHL) { const d = new Uint8Array(B * T * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); s.gl.state.reset(); gl.readPixels(x0, y0, B, T, gl.RGBA, gl.UNSIGNED_BYTE, d); bilder.push(d); lagen.push(k.quaternion.clone()); }
+    if (++nr === ANZAHL) fertig();
+  } }, 5000, pass.store);
+  await ende; ab1(); ab2();
+  const th = Math.tan(k.fov * Math.PI / 360), tw = th * k.aspect, hell = bilder.map(d => { const l = new Float32Array(B * T); for (let i = 0; i < l.length; i++) l[i] = .2126 * d[i * 4] + .7152 * d[i * 4 + 1] + .0722 * d[i * 4 + 2]; return l; });
+  let summe = 0, zahl = 0, stark = 0; const v = ort.clone();
+  for (let n = 1; n < hell.length; n++) { const zurueck = lagen[n - 1].clone().invert().multiply(lagen[n]);
+    for (let y = 2; y < T - 2; y += 2) for (let x = 2; x < B - 2; x += 2) {
+      v.set(((x0 + x + .5) / W * 2 - 1) * tw, ((y0 + y + .5) / H * 2 - 1) * th, -1).applyQuaternion(zurueck);
+      const u = (v.x / -v.z / tw + 1) / 2 * W - x0 - .5, w = (v.y / -v.z / th + 1) / 2 * H - y0 - .5, i = Math.floor(u), j = Math.floor(w);
+      if (i < 0 || j < 0 || i >= B - 1 || j >= T - 1) continue;
+      const a = u - i, b = w - j, l = hell[n - 1], q = j * B + i, alt = (l[q] * (1 - a) + l[q + 1] * a) * (1 - b) + (l[q + B] * (1 - a) + l[q + B + 1] * a) * b;
+      const d = Math.abs(hell[n][y * B + x] - alt); summe += d; zahl++; if (d > 24) stark++;
+    } }
+  const c = document.createElement('canvas'); c.width = B; c.height = T; const x = c.getContext('2d'), bild = x.createImageData(B, T), d = bilder.at(-1);
+  for (let y = 0; y < T; y++) bild.data.set(d.subarray((T - 1 - y) * B * 4, (T - y) * B * 4), y * B * 4);
+  for (let i = 3; i < bild.data.length; i += 4) bild.data[i] = 255;
+  x.putImageData(bild, 0, 0); return { mittel: summe / zahl, stark: stark / zahl, url: c.toDataURL() };
+}
+
+/** Im Browser: hängt die Lochsuche ans Ende der Bildschleife. */
+function lochsuche() {
+  let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
+  const s = wurzel.getState(), r = s.gl, szene = window.__szene, pass = s.internal.subscribers.find(e => e.priority === 1);
+  const B = 720, H = 450, daten = new Uint8Array(B * H * 4), seiten = new Map();
+  const quelle = (() => { let m; szene.traverse(o => { if (!m && o.isMesh && [].concat(o.material)[0].isMeshStandardMaterial) m = o; }); return m; })();
+  const Basis = quelle.material.constructor;
+  const schlicht = seite => { if (!seiten.has(seite)) { const m = new Basis({ side: seite, fog: false }); seiten.set(seite, m);
+    // Rot und Grün tragen die Weltlage innerhalb einer 64-m-Kachel, Blau die Entfernung bis 2,5 km. So zeigt der Nachbar eines Lochs, wo es liegt.
+    m.onBeforeCompile = q => { q.vertexShader = 'varying vec3 vOrt;\n' + q.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvOrt = (modelMatrix * vec4(transformed, 1.)).xyz;');
+      q.fragmentShader = 'varying vec3 vOrt;\n' + q.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor = vec4(fract(vOrt.xz / 64.), clamp(length(vViewPosition) / 2550., 0., 1.), 1.);'); };
+    m.customProgramCacheKey = () => 'lochsuche'; } return seiten.get(seite); };
+  // Die Zielklasse steckt in der Schattenkarte der Sonne; three liegt nicht als globales Modul vor.
+  let Ziel, ziel; szene.traverse(o => { Ziel ??= o.isLight && o.shadow?.map?.constructor; });
+  const m = window.__loch = { geprueft: 0, faelle: [], bild: null };
+  let nr = 0;
+  s.internal.subscribe({ current: () => {
+    if (nr++ % 5) return;
+    const netze = [], versteckt = [], gelaende = o => o.isMesh && ((o.renderOrder <= -400 && o.renderOrder > -1000) || /brachland-boden-v/.test([].concat(o.material)[0].customProgramCacheKey()));
+    szene.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; if (gelaende(o)) { netze.push([o, o.material]); o.material = schlicht([].concat(o.material)[0].side); } else { versteckt.push([o, o.layers.mask]); o.layers.mask = 0; } });
+    const altZiel = r.getRenderTarget(), farbe = r.getClearColor(quelle.material.color.clone()), alpha = r.getClearAlpha(), grund = szene.background, nebel = szene.fog, auto = r.shadowMap.autoUpdate;
+    ziel ??= new Ziel(B, H);
+    szene.background = null; r.shadowMap.autoUpdate = false; r.setClearColor(0, 0);
+    const k = s.camera.clone(); k.clearViewOffset(); k.aspect = B / H; k.updateProjectionMatrix();
+    const p = s.camera.getWorldPosition(k.position.clone()), v = s.camera.getWorldDirection(k.position.clone()), gier = Math.atan2(v.x, v.z), nick = Math.max(-.35, Math.min(.35, Math.asin(v.y)));
+    k.parent = null; k.up.set(0, 1, 0);
+    for (let i = 0; i < 4; i++) {
+      const g = gier + i * Math.PI / 2; k.position.copy(p); k.lookAt(p.x + Math.sin(g) * Math.cos(nick), p.y + Math.sin(nick), p.z + Math.cos(g) * Math.cos(nick)); k.updateMatrixWorld(true);
+      r.setRenderTarget(ziel); r.clear(); r.render(szene, k); r.readRenderTargetPixels(ziel, 0, 0, B, H, daten);
+      let pixel = 0, tiefste = H, spalte = -1;
+      for (let x = 0; x < B; x++) { let land = false; for (let y = H - 1; y >= 0; y--) { if (daten[(y * B + x) * 4 + 3] > 127) land = true; else if (land) { pixel++; if (y < tiefste) { tiefste = y; spalte = x; } } } }
+      m.geprueft++;
+      if (pixel) { m.faelle.push([+p.x.toFixed(1), +p.z.toFixed(1), +(g * 180 / Math.PI % 360).toFixed(0), pixel, spalte, H - tiefste, [-1, 1].map(d => { const a = ((tiefste + d) * B + spalte) * 4; return [daten[a] / 4, daten[a + 1] / 4, daten[a + 2] * 10].map(q => q.toFixed(0)).join('/'); }).join(' und ')]);
+        if (!m.bild || pixel > m.bild.pixel) { const c = document.createElement('canvas'); c.width = B; c.height = H; const x = c.getContext('2d'), b = x.createImageData(B, H);
+          for (let y = 0; y < H; y++) for (let q = 0; q < B; q++) { const a = (y * B + q) * 4, z = ((H - 1 - y) * B + q) * 4, da = daten[a + 3] > 127; b.data.set(da ? [40, 60, 40, 255] : [255, 0, 255, 255], z); }
+          x.putImageData(b, 0, 0); m.bild = { pixel, url: c.toDataURL() }; } }
+    }
+    r.setRenderTarget(altZiel); r.setClearColor(farbe, alpha); szene.background = grund; szene.fog = nebel; r.shadowMap.autoUpdate = auto;
+    for (const [o, q] of netze) o.material = q; for (const [o, q] of versteckt) o.layers.mask = q;
+  } }, 5000, pass.store);
+}
+
+async function lauf(name, zusatz, bild, variante = '') {
+  const { region, punkte } = STRECKEN[name];
+  const [a, b] = punkte, blick = Math.atan2(a[0] - b[0], a[1] - b[1]);
+  const kontext = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: dichte,
+    serviceWorkers: 'block', storageState: await messSpeicher(w.port, gelesen) });
+  try {
+    const seite = await kontext.newPage(), fehler = [];
+    seite.on('pageerror', e => fehler.push(e.message));
+    seite.on('console', m => { if (m.type() === 'error') fehler.push(m.text()); });
+    const adresse = `http://127.0.0.1:${w.port}/?region=${region}&absetzen=${a.join(',')},${blick * 180 / Math.PI}&zeit=.26${zusatz}`;
+    await seite.goto(adresse, { waitUntil: 'domcontentloaded' });
+    await seite.waitForFunction(() => window.__szene && document.body.textContent.includes('Ladezeit'), null, { timeout: 150000 });
+    await seite.evaluate(ruhig, vorlauf);
+    const aniso = /[&?]messaniso=(\d+)/.exec(zusatz)?.[1];
+    if (aniso) await seite.evaluate(n => { let wurzel; const karten = new Set(); window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
+      const { gl } = wurzel.getState(); window.__szene.traverse(o => { for (const m of [].concat(o.material ?? [])) for (const [k, u] of Object.entries(gl.properties.get(m).uniforms ?? {}))
+        if (/^u(Wiese|Waldboden|Schutt|Fels)(Farbe|Normal)$/.test(k) && u.value?.isTexture) karten.add(u.value); });
+      for (const t of karten) { t.anisotropy = n; t.needsUpdate = true; } return new Promise(f => setTimeout(() => f(karten.size), 1500)); }, Number(aniso)).then(n => console.log(`  Filterung ${aniso} auf ${n} Karten`));
+    if (bild) { await seite.screenshot({ path: bild }); return null; }
+    if (w.flimmer) {
+      for (const grad of [0, .1, .4]) { const f = await seite.evaluate(flimmern, grad);
+        console.log(`${name} | ${variante} | ${grad}° je Bild | Abweichung ${f.mittel.toFixed(2)} | über 24: ${(f.stark * 100).toFixed(2)} %`);
+        if (w.bilder) writeFileSync(`${w.bilder}/${name}-schwenk${String(grad).replace('.', '')}-${variante}.png`, Buffer.from(f.url.split(',')[1], 'base64')); }
+      if (fehler.length) throw Error([...new Set(fehler)].slice(0, 3).join('\n'));
+      return null;
+    }
+    if (w.durchsicht) {
+      await seite.evaluate(lochsuche); await bereiteSpielweg(seite, { punkte, blick, fahrbahnAb: 1 }, Number(w.dauer) * 1000); await laufeSpielweg(seite, 65000);
+      const { geprueft, faelle, bild: b } = await seite.evaluate(() => window.__loch);
+      if (fehler.length) throw Error([...new Set(fehler)].slice(0, 3).join('\n'));
+      console.log(`${name}${zusatz}: ${geprueft} Blicke, ${faelle.length} mit Durchsicht`);
+      for (const f of faelle.sort((p, q) => q[3] - p[3]).slice(0, 12)) console.log(`  x ${f[0]} z ${f[1]} Blick ${f[2]}°: ${f[3]} Pixel, tiefste Stelle Spalte ${f[4]}/720, Zeile ${f[5]}/450, daneben Kachelmeter x/z/Abstand ${f[6]}`);
+      if (b && w.bilder) writeFileSync(`${w.bilder}/${name}-durchsicht.png`, Buffer.from(b.url.split(',')[1], 'base64'));
+      return null;
+    }
+    if (w.profil) { await profil(seite, name + (zusatz && ' ' + zusatz), punkte, blick); return null; }
+    await seite.evaluate(() => {
+      let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
+      const s = wurzel.getState(), pass = s.internal.subscribers.find(e => e.priority === 1), info = s.gl.info.render;
+      const m = window.__strecke = { cpu: [], zahlen: [], programme: new Map(s.gl.info.programs.map(p => [p, 0])), neu: [], puffer: [s.gl.domElement.width, s.gl.domElement.height] };
+      let t = 0;
+      s.internal.subscribe({ current: () => { t = performance.now(); } }, -5000, pass.store);
+      s.internal.subscribe({ current: () => { const ms = performance.now() - t; m.cpu.push(ms); m.zahlen.push([info.calls, info.triangles]);
+        // Unterwegs übersetzte Programme halten das Bild an; der Schlüssel endet mit dem Namen aus customProgramCacheKey.
+        for (const p of s.gl.info.programs) if (!m.programme.has(p)) {
+          m.programme.set(p, 1); const wer = new Set();
+          window.__szene.traverse(o => { for (const q of [].concat(o.material ?? [])) if (s.gl.properties.get(q).programs?.has(p.cacheKey)) {
+            let e = o; while (e && !e.name) e = e.parent; wer.add(`${q.name || q.type}/${o.name || '-'}/${e?.name || '-'}${o.isInstancedMesh ? ' Instanzen' : ''}${o.castShadow ? ' wirft' : ''}`); } });
+          m.neu.push([+ms.toFixed(0), p.name, p.cacheKey.slice(-90), [...wer].slice(0, 5)]);
+        } } }, 5000, pass.store);
+    });
+    await bereiteSpielweg(seite, { punkte, blick, fahrbahnAb: 1 }, Number(w.dauer) * 1000);
+    const vorher = kerne();
+    const route = await laufeSpielweg(seite, 65000);
+    const last = belegt(vorher, kerne());
+    const m = await seite.evaluate(() => { const { cpu, zahlen, puffer, neu } = window.__strecke; return { cpu, zahlen, puffer, neu }; });
+    if (route.fehler && !/unvollständig/.test(route.fehler)) throw Error(name + ': ' + route.fehler);
+    if (fehler.length) throw Error(name + ': ' + [...new Set(fehler)].slice(0, 5).join('\n'));
+    const dt = route.bilder.slice(1).map(([t], i) => t - route.bilder[i][0]).filter(x => x > 0);
+    const z = bildzeiten(dt, 100), meter = route.bilder.slice(1).reduce((n, [, x, y], i) => n + Math.hypot(x - route.bilder[i][1], y - route.bilder[i][2]), 0);
+    const mitte = l => [...l].sort((p, q) => p - q)[l.length >> 1];
+    return { strecke: name, dichte, last, puffer: m.puffer, meter, medianFps: 1000 / z.medianMs, mittelFps: z.fps, p95Ms: z.p95Ms, p99Ms: z.p99Ms, maxMs: z.maxMs,
+      ueber50: z.ueber50ms, bilder: z.bilder, cpuMs: mitte(m.cpu), aufrufe: mitte(m.zahlen.map(e => e[0])), dreiecke: mitte(m.zahlen.map(e => e[1])),
+      programme: m.neu, haenger: dt.map((ms, i) => [i, ms]).filter(([, ms]) => ms > 25).map(([i, ms]) => ({ ms: +ms.toFixed(1), x: +route.bilder[i + 1][1].toFixed(1), z: +route.bilder[i + 1][2].toFixed(1) })) };
+  } finally { await kontext.close(); }
+}
+
+const ergebnis = [];
+try {
+  if (w.bilder) mkdirSync(w.bilder, { recursive: true });
+  console.log('Strecke | Variante | Lauf | Weg m | Median B/s | Mittel B/s | p95 ms | p99 ms | Spitze ms | > 50 ms | CPU ms | Aufrufe | Mio. Dreiecke | CPU belegt');
+  for (const name of namen) {
+    for (let i = 0; i < Number(w.laeufe); i++) for (const [v, zusatz] of i % 2 ? [...varianten].reverse() : varianten) {
+      try {
+        const m = await lauf(name, zusatz, undefined, v);
+        if (!m) continue;
+        const e = { variante: v, lauf: i + 1, ...m };
+        ergebnis.push(e);
+        console.log([name, v, i + 1, e.meter.toFixed(0), e.medianFps.toFixed(1), e.mittelFps.toFixed(1), e.p95Ms.toFixed(1), e.p99Ms.toFixed(1), e.maxMs.toFixed(1),
+          e.ueber50, e.cpuMs.toFixed(1), e.aufrufe, (e.dreiecke / 1e6).toFixed(2), Math.round(e.last * 100) + ' %'].join(' | '));
+        if (e.programme.length) console.log(`  unterwegs übersetzt: ${e.programme.length} Programme in Bildern von ${[...new Set(e.programme.map(q => q[0]))].join(', ')} ms CPU`);
+      } catch (f) { process.exitCode = 1; console.log(`${name} | ${v} | ${i + 1} | FEHLER ${f.message.slice(0, 400)}`); }
+    }
+    if (w.bilder && !w.durchsicht && !w.flimmer) for (const [v, zusatz] of varianten) await lauf(name, zusatz, `${w.bilder}/${name}-${v}.png`);
+  }
+} finally {
+  await browser.close();
+  if (w.json) writeFileSync(w.json, JSON.stringify(ergebnis, null, 1));
+}
