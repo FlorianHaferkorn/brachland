@@ -192,7 +192,7 @@ import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENV
 import { TERRAIN_SICHT, NEUAUFBAU_AB, WEITE_WEIT, ATTRAPPE_AB, PROP_NEUBEWERTUNG } from './sichtweiten.js';
 import { buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet, waehleProps, type Findlingsbild, type PropAnkerCache, type PropStufe } from './propauswahl.js';
 import { regionaleVorkommen, vorkommenSaatId } from '../world/vorkommen-id.js';
-import { verteileKreaturen, rueckkehrVorkommen, type Vorkommen, type KreaturSpawn } from '../world/vorkommen.js';
+import { einzelvorkommen, type Einzeltier, verteileKreaturen, rueckkehrVorkommen, type Vorkommen, type KreaturSpawn } from '../world/vorkommen.js';
 import { mitZuwanderndenVorkommen, type ZuwanderndesVorkommen } from '../world/zuwandernde-vorkommen.js';
 import { neueAusdauer, reicht, verbrauche, schritt as ausdauerSchritt,
          KLETTERN_JE_SEK, SPRUNG_KOSTEN, type Ausdauer as Ausdauerzustand } from '../spieler/ausdauer.js';
@@ -6574,6 +6574,8 @@ export interface RegionsSzeneProps {
   kreaturen?: KreaturSpawn[];
   /** Bestätigte, dauerhaft gekennzeichnete Zuwanderer der geladenen Region. */
   zuwanderer?: readonly ZuwanderndesVorkommen[];
+  /** D809: einzelne Tiere an festem Platz, die nicht aus der Spawn-Regel kommen. */
+  einzeltiere?: readonly Einzeltier[];
   /** Bereits gefangene oder besiegte Vorkommen. */
   verbraucht?: ReadonlySet<string>;
   fadenwirt?: string;
@@ -6706,7 +6708,7 @@ export interface RegionsSzeneProps {
 
 export function RegionsSzene({
   welt: rohWelt, tageszeit = 0.26, spielerRef, onMessung,
-  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, befallen, verbraucht, onBegegnung, naehe,
+  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, befallen, verbraucht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
   fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
@@ -6953,8 +6955,10 @@ export function RegionsSzene({
     [welt, kreaturen, feld, regent, geheilt, regionsinhalt],
   );
   const vorkommen = useMemo(
-    () => mitZuwanderndenVorkommen(grundvorkommen, zuwanderer, regionsinhalt?.id, kreaturen, feld, kollision, verbraucht),
-    [grundvorkommen, zuwanderer, regionsinhalt?.id, kreaturen, feld, kollision, verbraucht],
+    () => mitZuwanderndenVorkommen(grundvorkommen, zuwanderer, regionsinhalt?.id, kreaturen, feld, kollision, verbraucht)
+      .concat(einzelvorkommen(einzeltiere, id => kreaturen?.find(k => k.id === id)?.stufen.length ?? 1,
+        (x, z) => hoeheAufFlaeche(feld, x, z))),
+    [grundvorkommen, zuwanderer, einzeltiere, regionsinhalt?.id, kreaturen, feld, kollision, verbraucht],
   );
 
   const senke = useMemo<Pegelsenke | null>(

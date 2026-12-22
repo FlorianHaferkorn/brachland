@@ -31,10 +31,15 @@ interface Schritt {
   fang?: string;
   /** Entscheidung am Steigrohr: Diese Enden stehen offen und werden gespielt, die übrigen sind verschlossen. */
   enden?: string[];
+  /** D809: den Wolf des Stücks an seinem Platz stellen. */
+  wolf?: 'reinigen' | 'toeten';
+  /** D809: Diesen Ausgang müssen die Worte am Ort widerspiegeln. */
+  ausgang?: 'getoetet' | 'gereinigt';
 }
 const { values: wahl } = parseArgs({ options: {
   weg: { type: 'string' }, dist: { type: 'string', default: 'dist' }, sekunden: { type: 'string', default: '270' },
   neu: { type: 'boolean', default: false }, anschluss: { type: 'string', default: '41873' },
+  stueck: { type: 'boolean', default: false },
 } });
 assert(wahl.weg, '--weg fehlt');
 // Haltedatei: beendet eine Etappenschleife an der Grenze, ohne die laufende Etappe zu verlieren.
@@ -58,7 +63,13 @@ class Etappenende extends Error {}
 const lies = (pfad: string) => JSON.parse(readFileSync(pfad, 'utf8'));
 const inhalte = (ordner: string) => new Map(readdirSync('content/' + ordner).filter(n => n.endsWith('.json'))
   .map(n => lies('content/' + ordner + '/' + n)).map(e => [e.id as string, e]));
+const DURCHGAENGE = readdirSync('tools/ort').filter(n => n.endsWith('.json')).map(n => lies('tools/ort/' + n).durchgang)
+  .filter(Boolean) as { aussen: Punkt; innen: Punkt; fragment: string }[];
 const ORTE = inhalte('orte'), FUNDE = inhalte('fragmente'), REGENTEN = inhalte('regenten'), AUFTRAEGE = inhalte('auftraege');
+/** D809: `--stueck` spielt mit `?stueck=1`, sonst unverändert. */
+const STUECK = wahl.stueck ? lies('content/stueck/der-eimer.json') : null;
+if (STUECK) { AUFTRAEGE.set(STUECK.auftrag.id, STUECK.auftrag); for (const f of STUECK.fragmente) FUNDE.set(f.id, f);
+  for (const [id, p] of Object.entries<any>(STUECK.plaetze)) ORTE.set(id, { ...ORTE.get(id), ...p, abends: undefined }); }
 function meter([lat, lon]: Punkt, region: string): Punkt {
   const [s, w, n, o] = lies('content/regions/' + region + '.json').bbox;
   const b = (o - w) * 111320 * Math.cos((s + n) * Math.PI / 360), t = (n - s) * 111320;
@@ -103,7 +114,7 @@ const probe = (figur: any) => figur.evaluate((o: any) => {
 });
 
 /** Läuft zum Ziel, bis `fertig` zutrifft. Plant bei Hängern, Abdrängung und Aufwachen neu. */
-async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) => boolean | Promise<boolean>, name: string, genau = false, kante?: Punkt) {
+async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) => boolean | Promise<boolean>, name: string, genau = false, danach: Punkt[] = []) {
   const figur = await bindeFigur(seite);
   const canvas = seite.locator('canvas').first();
   let p = await probe(figur), blick = p.gier as number, plaene = 0, w = false, kampf = false;
@@ -118,8 +129,7 @@ async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) 
     assert(++plaene <= 25, 'Kein Durchkommen nach ' + name + ' bei ' + [p.x, p.z]);
     try { weg = sucheWeg(welt, [p.x, p.z], ziel, r); }
     catch (e) { if (r > radius + 3) throw e; return plane(r + 2); }
-    // Der Regionswechsel meldet sich erst, wenn die Figur gegen die Kartenkante läuft.
-    if (kante) weg = [...weg, kante];
+    weg = [...weg, ...danach];
     nr = 1;
   };
   plane();
@@ -208,6 +218,10 @@ async function rede(seite: Page, id: string, s: Schritt) {
   const dialog = seite.getByRole('dialog', { name: ort.name, exact: true });
   await dialog.waitFor({ timeout: 8000 });
   await seite.screenshot({ path: ablage + '/' + String(lauf.schritt).padStart(2, '0') + '-' + id + '.png' });
+  if (s.ausgang) {
+    await dialog.getByText(STUECK.rueckkehr[id][s.ausgang], { exact: false }).first().waitFor({ timeout: 8000 });
+    melde('Stimme ' + s.ausgang, id);
+  }
   const druecke = async (a: string, name: string, ziel: string) => {
     if ((await spiel(seite)).auftraege[a] === ziel) return;
     await dialog.getByText(AUFTRAEGE.get(a)!.titel, { exact: true }).locator('..').getByRole('button', { name, exact: true }).click({ timeout: 8000 });
@@ -246,10 +260,13 @@ async function fuehre(seite: Page, s: Schritt) {
     const f = FUNDE.get(s.fund)!;
     if (!(await spiel(seite)).fragmente.includes(f.id)) {
       let letzte = 0, da = false;
-      await laufe(seite, meter(f.ort, region), 6.5, async p => {
+      // Am Bauwerk zählt der kurze Leseabstand. Die Ortsakte kennt den Durchgang durch die Tür.
+      const tuer = DURCHGAENGE.find(d => d.fragment === f.id);
+      assert(tuer || !f.leseabstandAmBauwerk, 'Durchgang fehlt: ' + f.id);
+      await laufe(seite, tuer ? tuer.aussen : meter(f.ort, region), tuer ? 2.5 : 6.5, async p => {
         if (p.dialog || Date.now() - letzte > 1500) { letzte = Date.now(); da = (await spiel(seite)).fragmente.includes(f.id); }
         return da;
-      }, s.fund);
+      }, s.fund, !!tuer, tuer && [tuer.aussen, tuer.innen]);
     }
     await seite.waitForTimeout(400);
     await seite.screenshot({ path: ablage + '/' + String(lauf.schritt).padStart(2, '0') + '-' + s.fund + '.png' });
@@ -296,6 +313,16 @@ async function fuehre(seite: Page, s: Schritt) {
   } else if (s.fang) {
     if (!(await spiel(seite)).gefangen.includes(s.fang)) await fange(seite, s.fang, region);
     melde('Gefangen', s.fang);
+  } else if (s.wolf) {
+    const id = STUECK.wolf.id, platz = meter(STUECK.wolf.mulde.ort, region);
+    await laufe(seite, platz, 2, p => p.weltkampf && d2([p.x, p.z], platz) < 25, 'Wolf der Mulde');
+    await seite.screenshot({ path: ablage + '/' + String(lauf.schritt).padStart(2, '0') + '-wolf.png' });
+    // @ts-expect-error Reines JavaScript.
+    const { spieleWolf } = await import('./wolfkampf.mjs');
+    const r = await spieleWolf(seite, s.wolf);
+    const feld = s.wolf === 'reinigen' ? 'gereinigt' : 'besiegt';
+    await warte(seite, ([h]) => h?.spiel[feld].includes(id), 'Wolf ' + s.wolf);
+    melde('Wolf ' + s.wolf, { zuege: r.spur.length, leben: r.letztes?.leben });
   } else if (s.enden) {
     await spieleEnden(seite, s.enden);
   } else if (s.uebergang) {
@@ -304,7 +331,9 @@ async function fuehre(seite: Page, s: Schritt) {
     const b = seite.locator('button').filter({ hasText: new RegExp(lies('content/regions/' + s.uebergang + '.json').name) });
     const jetzt = (await spiel(seite)).position;
     const x = Math.max(-welt.halbB + 60, Math.min(welt.halbB - 60, nachbar.seite === 'nord' ? 0 : jetzt[0]));
-    await laufe(seite, [x, z], 8, () => b.first().isVisible(), 'Rand ' + s.uebergang, false, [x, Math.sign(z) * (welt.halbT + 10)]);
+    await laufe(seite, [x, z], 8, () => b.first().isVisible(), 'Rand ' + s.uebergang, false,
+      // Der Regionswechsel meldet sich erst, wenn die Figur gegen die Kartenkante läuft.
+      [[x, Math.sign(z) * (welt.halbT + 10)]]);
     await seite.keyboard.press('f');
     const dialog = seite.getByRole('dialog', { name: /reisen\?/ });
     await dialog.waitFor();
@@ -395,7 +424,7 @@ try {
   await kontext.addInitScript('globalThis.__name = f => f');
   const seite = await kontext.newPage();
   seite.on('pageerror', (e: Error) => melde('Seitenfehler', e.message));
-  await seite.goto(server.ursprung + '/', { waitUntil: 'domcontentloaded' });
+  await seite.goto(server.ursprung + (STUECK ? '/?stueck=1' : '/'), { waitUntil: 'domcontentloaded' });
   if (!lauf.etappen) await seite.getByRole('button', { name: 'Aufbrechen', exact: true }).click();
   await spielbar(seite);
   await warte(seite, ([h]) => !!h?.spiel.held, 'Figur bestätigt');
@@ -413,7 +442,7 @@ try {
     for (let erster = true; lauf.schritt < schritte.length && Date.now() < frist - 15_000; erster = false) {
       const s = schritte[lauf.schritt];
       // Fang und Kampf lassen sich nicht unterbrechen, die gehen nur mit genug Rest los.
-      if (!erster && (s.fang || s.molch || s.enden || s.aktion === 'stellen') && Date.now() > frist - 130_000) break;
+      if (!erster && (s.fang || s.molch || s.wolf || s.enden || s.aktion === 'stellen') && Date.now() > frist - 130_000) break;
       await fuehre(seite, schritte[lauf.schritt]);
       lauf.schritt++;
       await kontext.storageState({ path: standDatei, indexedDB: true });

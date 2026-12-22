@@ -152,12 +152,12 @@ test('Früher Sieg und frühe Reinigungen behalten ihren Wert über Annahme und 
   deepStrictEqual(bereit.geheilt, []);
 });
 
-test('Ein vorbereiteter voller Beutel bietet erst Stellen; bestätigte Heilung beendet auch Altaufgaben-Hinweise', () => {
+test('Ein vorbereiteter voller Beutel bietet Stellen und Reinigen (D807); bestätigte Heilung beendet auch Altaufgaben-Hinweise', () => {
   const beutel = { ...karte.belohnung, ...eiprobe.belohnung, ...torfkern.belohnung };
   const vorbereitet = { ...beiHinterauer, beutel };
   equal(regentenlage(brutmutter, vorbereitet), 'wahl');
-  deepStrictEqual(regentenAktionen(brutmutter, vorbereitet, false), ['stellen', 'vorbereiten']);
-  match(aufKarte(vorbereitet).text, /Stellt die Brutmutter.*Nach dem Sieg.*Reinkulturen/);
+  deepStrictEqual(regentenAktionen(brutmutter, vorbereitet, false), ['stellen', 'reinigen', 'vorbereiten']);
+  match(aufKarte(vorbereitet).text, /Brutmutter mit den Reinkulturen reinigen oder sie stellen.*Nach einem Sieg.*später/);
 
   const geheilt = laden({ ...start, geheilt: [brutmutter.id] });
   equal(aufKarte(geheilt).titel, 'Das Fahlmoos ist geheilt');
