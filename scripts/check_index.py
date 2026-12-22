@@ -63,18 +63,18 @@ def headings_of(md: Path) -> set[str]:
             if m}
 
 
-def _teile(p: Path) -> tuple[str, ...]:
-    """Pfadteile ab der Wurzel. Ein Sitzungs-Worktree liegt selbst unter `worktrees` und übersprang sich sonst ganz (D800)."""
+def teile(p: Path) -> tuple[str, ...]:
+    """Pfadteile ab Repo-Wurzel. Absolut stünde in jeder Arbeitskopie `worktrees` im Pfad und das Gate prüfte nichts."""
     return p.relative_to(REPO_ROOT).parts if p.is_relative_to(REPO_ROOT) else p.parts
 
 
 def find_indexes(root: Path) -> list[Path]:
     return sorted(p for p in root.rglob("_INDEX.md")
-                  if not any(part in IGNORE_DIRS for part in _teile(p)))
+                  if not any(part in IGNORE_DIRS for part in teile(p)))
 
 
 def ignored(md: Path) -> bool:
-    return (any(p in IGNORE_DIRS for p in _teile(md)) or md.name in EXEMPT_FILES
+    return (any(p in IGNORE_DIRS for p in teile(md)) or md.name in EXEMPT_FILES
             or DUPE_RE.search(md.name) or DUPE_RE.search(md.stem))
 
 
@@ -160,7 +160,7 @@ def _owned_code_files(d: Path, text: str, index_dirs: set[Path]) -> list[Path]:
     for f in d.rglob("*"):
         if not f.is_file() or f.name == "_INDEX.md" or ignored(f) or _non_navigated(f):
             continue
-        if any(part in IGNORE_DIRS for part in _teile(f)):
+        if any(part in IGNORE_DIRS for part in teile(f)):
             continue
         if next((p for p in f.resolve().parents if p in index_dirs), None) != d:
             continue  # gehört einem tieferen Index
@@ -380,7 +380,7 @@ def check_adr_criterion(index: Path, warnings: list[str]) -> None:
 def check_dupes(root: Path, warnings: list[str]) -> None:
     """J: ' N'-Kopien (iCloud) sind aus der Completeness ausgenommen — hier sichtbar machen."""
     for f in root.rglob("*.md"):
-        if any(p in IGNORE_DIRS for p in _teile(f)) or _non_navigated(f):
+        if any(p in IGNORE_DIRS for p in teile(f)) or _non_navigated(f):
             continue
         if DUPE_RE.search(f.name) or DUPE_RE.search(f.stem):
             warnings.append(f"[Dupe] {f.relative_to(REPO_ROOT)}: sieht aus wie iCloud-Kopie (' N') — "
@@ -487,7 +487,7 @@ def check_unindexed_areas(root: Path, indexes: list[Path], warnings: list[str]) 
         if any(d == cr or cr in d.parents for d in index_dirs):
             continue  # Subtree hat schon irgendwo ein _INDEX.md
         n = sum(1 for f in child.rglob("*")
-                if f.is_file() and not any(part in IGNORE_DIRS for part in _teile(f)))
+                if f.is_file() and not any(part in IGNORE_DIRS for part in teile(f)))
         if n >= 6:
             warnings.append(f"[Navigation] {child.relative_to(REPO_ROOT)}/ hat {n} Dateien, "
                             f"aber kein _INDEX.md — navigierbarer Bereich ohne Index (erwäge einen).")

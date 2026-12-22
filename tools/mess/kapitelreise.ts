@@ -27,6 +27,8 @@ interface Schritt {
   fund?: string; regent?: string; aktion?: 'reinigen' | 'nachreinigen' | 'stellen' | 'vorbereiten'; uebergang?: string;
   /** Myzelmolch an diesem Anker mit der Marke reinigen. */
   molch?: string; anker?: Punkt;
+  /** Dieses Tier vom Regenten aus aufsuchen und im Rundenkampf fangen. Ein Fang je Schritt, damit er in eine Etappe passt. */
+  fang?: string;
   /** Entscheidung am Steigrohr: Diese Enden stehen offen und werden gespielt, die übrigen sind verschlossen. */
   enden?: string[];
 }
@@ -77,9 +79,12 @@ async function stelleWelt(region: string) {
 const spiel = async (seite: Page) => (await liesFassungen(seite, daten.schluessel))[0]?.spiel;
 const warte = (seite: Page, passt: (f: any[]) => boolean, text: string) => warteFassungen(seite, daten, passt, text);
 
+/** Der Stand sichert die Position verzögert. Nach einem Lauf gilt deshalb die schon gebundene Figur weiter. */
+let gebunden: any = null;
 async function bindeFigur(seite: Page) {
+  if (gebunden && await gebunden.evaluate((o: any) => o.parent === (window as any).__szene && o.visible).catch(() => false)) return gebunden;
   const stand = await spiel(seite);
-  return seite.waitForFunction((p: number[] | null) => {
+  return gebunden = await seite.waitForFunction((p: number[] | null) => {
     const k = (window as any).__szene?.children.filter((o: any) => o.type === 'Object3D' && o.visible
       && Number.isFinite(o.children[0]?.rotation.y));
     const nah = p ? k?.filter((o: any) => Math.hypot(o.position.x - p[0], o.position.z - p[1]) < 1.2) : k;
@@ -98,7 +103,7 @@ const probe = (figur: any) => figur.evaluate((o: any) => {
 });
 
 /** Läuft zum Ziel, bis `fertig` zutrifft. Plant bei Hängern, Abdrängung und Aufwachen neu. */
-async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) => boolean | Promise<boolean>, name: string, genau = false) {
+async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) => boolean | Promise<boolean>, name: string, genau = false, kante?: Punkt) {
   const figur = await bindeFigur(seite);
   const canvas = seite.locator('canvas').first();
   let p = await probe(figur), blick = p.gier as number, plaene = 0, w = false, kampf = false;
@@ -113,6 +118,8 @@ async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) 
     assert(++plaene <= 25, 'Kein Durchkommen nach ' + name + ' bei ' + [p.x, p.z]);
     try { weg = sucheWeg(welt, [p.x, p.z], ziel, r); }
     catch (e) { if (r > radius + 3) throw e; return plane(r + 2); }
+    // Der Regionswechsel meldet sich erst, wenn die Figur gegen die Kartenkante läuft.
+    if (kante) weg = [...weg, kante];
     nr = 1;
   };
   plane();
@@ -191,7 +198,7 @@ async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) 
       await taste(true);
       await seite.waitForTimeout(25);
     }
-  } finally { await taste(false); await figur.dispose(); }
+  } finally { await taste(false); }
 }
 
 async function rede(seite: Page, id: string, s: Schritt) {
@@ -285,8 +292,10 @@ async function fuehre(seite: Page, s: Schritt) {
     await seite.screenshot({ path: ablage + '/' + String(lauf.schritt).padStart(2, '0') + '-molch.png' });
     const basis = await liesFassungen(seite, daten.schluessel);
     const r = await reinigeLebendenMolch({ seite, daten }, { warteFassungen }, { id: s.molch, anker: s.anker, figur, basis });
-    await figur.dispose();
     melde('Gereinigt', { id: s.molch, art: r.ereignis.art });
+  } else if (s.fang) {
+    if (!(await spiel(seite)).gefangen.includes(s.fang)) await fange(seite, s.fang, region);
+    melde('Gefangen', s.fang);
   } else if (s.enden) {
     await spieleEnden(seite, s.enden);
   } else if (s.uebergang) {
@@ -294,7 +303,8 @@ async function fuehre(seite: Page, s: Schritt) {
     const z = nachbar.seite === 'nord' ? -welt.halbT + 9 : welt.halbT - 9;
     const b = seite.locator('button').filter({ hasText: new RegExp(lies('content/regions/' + s.uebergang + '.json').name) });
     const jetzt = (await spiel(seite)).position;
-    await laufe(seite, [Math.max(-welt.halbB + 60, Math.min(welt.halbB - 60, nachbar.seite === 'nord' ? 0 : jetzt[0])), z], 8, () => b.first().isVisible(), 'Rand ' + s.uebergang);
+    const x = Math.max(-welt.halbB + 60, Math.min(welt.halbB - 60, nachbar.seite === 'nord' ? 0 : jetzt[0]));
+    await laufe(seite, [x, z], 8, () => b.first().isVisible(), 'Rand ' + s.uebergang, false, [x, Math.sign(z) * (welt.halbT + 10)]);
     await seite.keyboard.press('f');
     const dialog = seite.getByRole('dialog', { name: /reisen\?/ });
     await dialog.waitFor();
@@ -305,6 +315,30 @@ async function fuehre(seite: Page, s: Schritt) {
     await warte(seite, ([h]) => h?.spiel.region === s.uebergang, 'Ankunft ' + s.uebergang);
     melde('Übergang', s.uebergang);
   }
+}
+
+async function fange(seite: Page, id: string, region: string) {
+  const { wehrteam, fangeWehrtierImBrowser } = await import('./wehrkampf.mjs') as any;
+  const tier = wehrteam.find((t: any) => t.id === id);
+  const regent = REGENTEN.get(lies('content/regions/' + region + '.json').regent)!;
+  const vorbereiten = seite.getByRole('button', { name: 'Regentenkampf vorbereiten', exact: true });
+  const beenden = seite.getByRole('button', { name: 'Regentenvorbereitung beenden', exact: true });
+  await laufe(seite, meter(regent.ort, region), 8, () => vorbereiten.isVisible(), regent.id);
+  await vorbereiten.click(); await beenden.waitFor();
+  for (let versuch = 1; ; versuch++) {
+    let runde = false;
+    await laufe(seite, tier.punkt, 2, p => (runde = p.runde) || d2([p.x, p.z], tier.punkt) < 2.5, tier.name);
+    if (!runde) runde = await seite.locator('[data-kampf-ausloeser]').first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+    if (runde && await seite.getByText(tier.name, { exact: true }).count()) break;
+    assert(versuch < 6, 'Keine Begegnung mit ' + id);
+    melde('Anderes Tier', versuch);
+    if (runde) await seite.getByRole('button', { name: 'Zurückziehen', exact: true }).click();
+    await seite.waitForTimeout(1500);
+  }
+  await seite.screenshot({ path: ablage + '/' + String(lauf.schritt).padStart(2, '0') + '-fang.png' });
+  await fangeWehrtierImBrowser(seite, tier);
+  await warte(seite, ([h]) => h?.spiel.gefangen.includes(id), 'Fang ' + id);
+  await beenden.click(); await beenden.waitFor({ state: 'hidden' });
 }
 
 /** Lädt mit dem Schalter neu, geht zum Rohr, spielt jedes offene Ende bis zum Schluss und lädt ohne Schalter zurück. */
@@ -345,6 +379,9 @@ async function spieleEnden(seite: Page, offen: string[]) {
   await spielbar(seite); await warteAufSpielszene(seite);
 }
 
+// Notbremse: Eine hängende Seite darf die Messsperre nicht festhalten. Der gesicherte Schritt bleibt erhalten.
+setTimeout(() => { console.log('NOTBREMSE'); process.exit(3); }, Number(wahl.sekunden) * 1000 + 45_000).unref();
+
 const { chromium } = await playwright();
 const server = await bereitstellen(wahl.dist, false, Number(wahl.anschluss));
 const browser = await chromium.launch({ args: ['--disable-background-networking', '--use-angle=metal',
@@ -373,7 +410,10 @@ try {
     writeFileSync(ablage + '/spiel.json', JSON.stringify(await spiel(seite), null, 1));
   };
   try {
-    while (lauf.schritt < schritte.length && Date.now() < frist - 15_000) {
+    for (let erster = true; lauf.schritt < schritte.length && Date.now() < frist - 15_000; erster = false) {
+      const s = schritte[lauf.schritt];
+      // Fang und Kampf lassen sich nicht unterbrechen, die gehen nur mit genug Rest los.
+      if (!erster && (s.fang || s.molch || s.enden || s.aktion === 'stellen') && Date.now() > frist - 130_000) break;
       await fuehre(seite, schritte[lauf.schritt]);
       lauf.schritt++;
       await kontext.storageState({ path: standDatei, indexedDB: true });

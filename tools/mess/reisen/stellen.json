@@ -1,6 +1,7 @@
 [
   {"fund": "stauwehr"},
-  {"regent": "flussvater", "aktion": "vorbereiten"},
+  {"fang": "spuerfuchs:269:313"},
+  {"fang": "wurzelkeiler:249:277"},
   {"regent": "flussvater", "aktion": "stellen"},
   {"gehe": "werk-schichtbuch", "annehmen": ["das-stehende-wasser"], "abschliessen": ["das-stehende-wasser"], "danach": ["was-im-stau-liegt"]},
   {"gehe": "werk-schichtbuch", "abschliessen": ["was-im-stau-liegt"], "danach": ["was-danach-waechst"]},
