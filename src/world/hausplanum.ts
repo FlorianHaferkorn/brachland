@@ -51,6 +51,8 @@ export interface Hausplatz {
 
 export interface Hausplanum {
   hoehe: Hoehe;
+  /** Meter bis zur nächsten Hauswand, im Haus 0, ohne Haus in der Nähe unendlich. */
+  wandabstand: Hoehe;
   /** Gewachsenes Gelände ohne Bauplätze. */
   natur: Hoehe;
   /** Fussbodenhöhe des Hauses mit diesem Grundriss, falls es ein Planum hat. */
@@ -112,6 +114,11 @@ export function baueHausplanum(
   return {
     anzahl: plaetze.size,
     natur,
+    wandabstand: (x, z) => {
+      let d = Infinity;
+      for (const p of eimer.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE))) ?? []) d = Math.min(d, abstandZumRing(x, z, p.ring));
+      return d;
+    },
     platz: punkte => plaetze.get(punkte),
     hoehe: (x, z) => {
       const liste = eimer.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE)));

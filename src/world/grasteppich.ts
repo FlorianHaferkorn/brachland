@@ -29,7 +29,7 @@ import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenbereich } from './wiesenbereich.js';
 import { gesperrt } from './bauwerke.js';
 import { PALETTE } from './palette.js';
-import { WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN, HOFNARBE_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -1028,7 +1028,18 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
         || (biom !== 'wasser' && feld.wasserTiefe(x, z) <= 0.02 && (rain !== undefined || !aufWeg(x, z))));
       // D285: Mit Foto-Büscheln (`?gras=3`) tragen Siedlungen Hausgärten und Rasen statt kahlem Grund (Dorf-Prüfbild).
       let d = (foto && biom === 'siedlung') ? (nurWiesenbereich ? .86 : .75) : DICHTE[biom] ?? 0;
-      let wuchshoehe = HOEHE[biom] ?? 0, trocken = 0, nass = 0, mooranteil = 0, freiWachsend = 1;
+      let wuchshoehe = HOEHE[biom] ?? 0;
+      if (HOFNARBE_AN && wiesenbild && biom === 'siedlung') {
+        // D743: Seit dem Zusammenbruch mäht hier niemand. Gepflegt bleibt nur der Umkreis bewohnter Orte.
+        const aufgabe = strassenwuchs?.aufgabeFuer(undefined, x, z) ?? 1;
+        d = THREE.MathUtils.lerp(.70, .92, aufgabe);
+        wuchshoehe = THREE.MathUtils.lerp(.12, .44, aufgabe);
+        // Unter dem Haus wächst nichts, an der Wand hält der Dachüberstand den Boden trocken.
+        const wand = feld.hausplanum?.wandabstand(x, z) ?? Infinity;
+        if (wand <= 0) d = 0;
+        else if (wand < 1.4) { d *= .45 + .39 * wand; wuchshoehe *= .55 + .32 * wand; }
+      }
+      let trocken = 0, nass = 0, mooranteil = 0, freiWachsend = 1;
       if (d > 0 && (!frei || gesperrt(x, z, 'streu') || (!schutzmaske && (feld.wasserTiefe(x, z) > 0.02 || aufWeg(x, z))))) d = 0;
       let hangsaum = 0, wegabstand = 15, sonnhang = 0;
       if (d > 0) {

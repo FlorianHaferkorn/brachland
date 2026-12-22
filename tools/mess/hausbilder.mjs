@@ -1,5 +1,5 @@
 /**
- * Bildpaare vor Haustüren (G-153): dieselbe Kamera mit und ohne Hausplanum, ein Browser, nacheinander.
+ * Bildpaare vor Haustüren (G-153): dieselbe Kamera mit und ohne Schalter (`SCHALTER`, Vorgabe `&hausplanum=0`), ein Browser.
  *   node tools/mess/hausbilder.mjs <ausordner> <port> <region> "<name>=<x,z,grad>;<kamera x,y,z,tx,ty,tz>" …
  * Kameras liefert `npx tsx tools/haussitzcheck.ts <region> --kamera=<index,index>`.
  */
@@ -15,7 +15,7 @@ const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gp
 try {
   for (const blick of blicke) {
     const [name, rest] = blick.split('='), [ort, kamera] = rest.split(';');
-    for (const [stand, schalter] of [['vorher', '&hausplanum=0'], ['nachher', '']]) {
+    for (const [stand, schalter] of [['vorher', process.env.SCHALTER ?? '&hausplanum=0'], ['nachher', '']]) {
       const seite = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       seite.on('pageerror', e => console.log(name, stand, 'FEHLER', e.message));
       await seite.goto(`http://127.0.0.1:${port}/?region=${region}&absetzen=${ort}&kamera=${kamera}&fov=55&zeit=.26${schalter}`, { waitUntil: 'domcontentloaded' });

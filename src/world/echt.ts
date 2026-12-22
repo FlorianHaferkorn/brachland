@@ -26,6 +26,18 @@ export const WELTERDWEGE_AN = weltteil('erdwege');
 export const WELTZIELBAU_AN = weltteil('lookfels');
 /** D494: Ortsprofil im Spiel, abschaltbar für die historischen Bauvergleiche. */
 export const ORTSHAUS_AN = suche.get('ortshaus') !== '0';
+/** D741: Durchlicht der Gräser und klares Becken in der Felsmulde; `?felslaub=0` zeigt den Stand davor. */
+export const FELSLAUB_AN = suche.get('felslaub') !== '0';
+/** D745: Am Stauwehr stehen die Weltbäume statt des alten Blender-Walds; `?wehrbaeume=0` zeigt den Stand davor. */
+export const WEHRBAEUME_AN = suche.get('wehrbaeume') !== '0';
+/** D744: Kronenkarten nach der mittleren Blattstellung beleuchtet, Verdeckung im Ortslicht nur einmal gezählt; `?kronenlicht=0` zeigt den Stand davor. */
+export const KRONENLICHT_AN = suche.get('kronenlicht') !== '0';
+/** D743: Verlassene Höfe und Vorgärten wachsen zu; `?hofnarbe=0` zeigt den kahlen Stand davor. */
+export const HOFNARBE_AN = suche.get('hofnarbe') !== '0';
+/** D742: Feinzeichnung im gebackenen Ortsboden; `?bodenfein=0` zeigt den Stand davor. */
+export const BODENFEIN_AN = suche.get('bodenfein') !== '0';
+/** D741: Bildschirm-Verdeckung lässt besonnte Flächen in Ruhe; `?aolicht=0` zeigt den Stand davor. */
+export const AO_LICHT_AN = suche.get('aolicht') !== '0';
 /** D740: Grundstück und Sockel gemeinsam geformt; `hausplanum=0` zeigt den Haussitz bis D712. */
 export const HAUSPLANUM_AN = suche.get('hausplanum') !== '0';
 export const BOESCHUNG_AN = an('boeschung');
@@ -197,6 +209,8 @@ const teil = (name: string) => (suche.get(name) === '0' ? false : ECHT || an(nam
 const weltbild = (name: string) => weltteil(name) || teil(name);
 /** Foto-Blattkarten auf den Kronen der Blender-Szenen (`laubkarten.ts`). */
 export const LAUBKARTEN_AN = teil('laubkarten');
+/** D745: Hängende Blattkarten an den Weiden auch in der regulären Welt; `?weidenkarten=0` zeigt den Stand davor. */
+export const WEIDENKARTEN_AN = LAUBKARTEN_AN || (WELTLOOK_AN && suche.get('weidenkarten') !== '0');
 /**
  * Bachufer grün statt Schlamm: Bäche werden mit einer ganzen Rasterzelle (~10 m bei 384) als Biom
  * `wasser` gestempelt. Wo dort trocken ist, zählt die Zelle als Wiese — Farbe, Gras, Streu.

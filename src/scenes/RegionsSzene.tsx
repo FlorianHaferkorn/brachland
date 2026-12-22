@@ -2,6 +2,7 @@ import { Marionette } from './Marionette.js';
 import { baueBrutgelege } from '../world/brutgelege.js';
 import { bauePegellatte } from '../world/pegellatte.js';
 import { ORTSPARAMETER, ZIELORT } from '../spiel/zielort.js';
+import { laubumriss } from '../world/laubstreu.js';
 /**
  * BRACHLAND — Regionsszene
  *
@@ -44,7 +45,7 @@ import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spiel
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
 import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STREU_NACHZIEHEN, STREU_RADIUS as KLEIN_STREU_RADIUS } from '../world/streuung.js';
-import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN } from '../world/bodenmaterial.js';
+import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
 import { BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
@@ -119,7 +120,7 @@ import { bestimmeHofhaeuser } from '../world/hofhaeuser.js';
 import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofgruenwahl.js';
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
-import { HANGWIESE_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { HANGWIESE_AN, KRONENLICHT_AN, WEHRBAEUME_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
 import { HOF_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -3193,6 +3194,7 @@ function BauwerkBoden({ bauwerk, feld }: { bauwerk: Bauwerk; feld: HoehenFeld })
   diffuseColor.a *= 1.0 - smoothstep(0.0, 1.0, clamp(randLage, 0.0, 1.0));`);
       };
       m.customProgramCacheKey = () => `brachland-zielboden-rand-${b.radius}-${rand}`;
+      zielbodenfein(m);
       ortlicht?.(m);
       o.material = m;
     });
@@ -3269,10 +3271,11 @@ function scanBlattlicht(material: THREE.MeshStandardMaterial) {
           vec2 kachel = floor(vMapUv * 16.0);
           float streuung = 0.62 + 0.26 * fract(dot(kachel, vec2(0.361, 0.723)));
           float durchlass = streuung * (0.11 + 0.28 * ruecklicht + 0.17 * streiflicht);
-          reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * durchlass;
+          // D744: Nach der Lichtschleife trägt directLight die Sonne samt Schatten. Ohne ihn leuchtete auch das Kroneninnere.
+          reflectedLight.directDiffuse += diffuseColor.rgb * ${KRONENLICHT_AN ? '(NUM_DIR_LIGHTS == 1 ? directLight.color : directionalLights[0].color)' : 'directionalLights[0].color'} * durchlass;
         #endif`);
   };
-  material.customProgramCacheKey = () => 'fels-scan-bueschel-licht';
+  material.customProgramCacheKey = () => 'fels-scan-bueschel-licht-744';
   const tiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: material.map });
   tiefe.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `
@@ -3363,7 +3366,8 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
       const m = basis.clone();
       m.side = THREE.DoubleSide;
       if (m.transparent || m.alphaTest > 0 || m.map) { m.transparent = false; m.alphaTest = Math.max(m.alphaTest, 0.5); m.depthWrite = true; }
-      ortlicht?.(m, 'blatt');
+      if (basis.name === 'Laubstreu') laubumriss(m);
+      ortlicht?.(m, basis.name.startsWith('Efeu') ? 'blatt' : 'halm');
       kopien.set(basis, m);
       return m;
     }
@@ -3537,6 +3541,9 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
       && ORTSPARAMETER.get('roehricht')!=='0' ? klon.getObjectByName('Schilf') : undefined;
     const rohr = alt instanceof THREE.Mesh ? baueRoehricht(alt,bauwerk,feld) : undefined;
     if (rohr) alt?.removeFromParent();
+    // D745: Der verschmolzene Blender-Wald (645.000 Dreiecke) weicht Weltbäumen an denselben Füßen, die Farne den Scans (`wehrBaeume`, `wehrFarne`).
+    if (WEHRBAEUME_AN && bauwerk.name === 'stauwehr' && teil === 'gruen')
+      for (const o of [...klon.children]) if (/^(WaldHolz|WaldLaub|WaldNadeln|Farn\d+)$/.test(o.name)) o.removeFromParent();
     if (feld.wehrbett && bauwerk.name==='stauwehr') klon.traverse(o => {
       if (o instanceof THREE.Mesh && /^Farn/.test(o.name)) setzeUferfarn(o,bauwerk,feld);
     });
@@ -3615,13 +3622,13 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
       if (teil === 'bauten' && bauwerk.name === 'stauwehr') mitRegionslicht(w.material, himmel ? .55 : 1);
       else if (teil === 'bauten') ortlicht?.(w.material);
       if (bauwerk.name === 'stauwehr' && teil === 'gruen' && /^Weide[1-5]_Krone$/.test(o.name)
-        && !LAUBKARTEN_AN && !KAMERA_MESSLAUF && ORTSPARAMETER.get('weidensicht') !== '0') {
+        && !WEIDENKARTEN_AN && !KAMERA_MESSLAUF && ORTSPARAMETER.get('weidensicht') !== '0') {
         mitWeidensicht(w.material, hauptkamera, ziel);
       }
       o.material = w.material; materialien.push({ w, anteil });
-      if (LAUBKARTEN_AN && teil === 'gruen') {
+      if (WEIDENKARTEN_AN && teil === 'gruen') {
         const art = kartenArtFuer(o.name);
-        if (art) huellen.push({ o, art, w });
+        if (art && (LAUBKARTEN_AN || art === 'weide')) huellen.push({ o, art, w });
       }
     });
     // Vertikalschnitt (`?laubkarten=1`): Kronen bekommen Foto-Blattkarten, der Klumpen wird zum
@@ -3648,6 +3655,13 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
       o.material = kern;
       o.customDepthMaterial = undefined;
       kerne.push(kern);
+      // Die Kamera sieht die Figur auch durch den Vorhang (D660).
+      if (art === 'weide' && !LAUBKARTEN_AN && !KAMERA_MESSLAUF && bauwerk.name === 'stauwehr' && ORTSPARAMETER.get('weidensicht') !== '0')
+      {
+        const vorhang = new Set<THREE.MeshStandardMaterial>();
+        k.mesh.traverse(m => { if (m instanceof THREE.Mesh && m.material instanceof THREE.MeshStandardMaterial) vorhang.add(m.material); });
+        vorhang.forEach(m => mitWeidensicht(m, hauptkamera, ziel));
+      }
       o.add(k.mesh); karten.push(k);
     });
     if (karten.length) console.info(`[laubkarten] ${bauwerk.name}: ${karten.length} Hüllen, ${karten.reduce((s, k) => s + k.anzahl, 0)} Karten auf ${Math.round(karten.reduce((s, k) => s + k.flaeche, 0))} m² (${karten.map(k => `${k.mesh.name.split(':')[1]} ${k.anzahl}/${Math.round(k.flaeche)}`).join(', ')})`);

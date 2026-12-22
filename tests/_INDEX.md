@@ -212,6 +212,9 @@ owns: *.test.ts
 | `waffenhand.test.ts` | D785 · Waffen bleiben unter React StrictMode in der Hand, keine doppelte Körperkopie. |
 | `spielerwerte.test.ts` | D712 · Leben, Erschöpfung und ungültige Werte. |
 | `hausplanum.test.ts` | D740 · Bauplatz am Hang, Böschung unter 1 : 1, Wege unverändert, Stufenmaß. |
+| `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
+| `laubstreu.test.ts` | D742 · Falllaub behält Mitte, Länge und Lage, Oberseite nach oben, geknickt. |
+| `durchlicht.test.ts` | D741 · Durchlicht greift in three.js, Rückwurf plus Durchlass bleibt unter dem einfallenden Licht. |
 | `haussitz.test.ts` | D712 · Prüft Türschwellen und Antritt am Hang. |
 | `haustuerstandort.test.ts` | D712 · Zugang auf Hanggrundstücken. |
 | `zwischenland.test.ts` | D712 · Gebirgszüge und Übergänge beider Regionen. |
