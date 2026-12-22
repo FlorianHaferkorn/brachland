@@ -39,9 +39,10 @@
   "radius": 0.28,
   "hoehe": 0.9,
   "halbLaenge": 0.45,
+  "koerperfest": true,
   "reinigen": { "dauer": 4.25, "halten": 1.5 },
   "wache": {
-    "linie": 12, "ab": 18, "kreis": 4, "gang": 1.4, "takt": 2.6, "haken": 2.5, "lahmAb": 0.25,
+    "linie": 12, "ab": 18, "kreis": 4, "gang": 1.4, "hinken": 0.7, "zusammenbruch": 1.4, "ablassen": 1.2, "takt": 2.6, "haken": 2.5, "lahmAb": 0.25,
     "aufbaeumen": {
       "name": "Aufbäumen", "vorlauf": 0.5, "aktiv": 0.1, "erholung": 0.6, "reichweite": 2.2,
       "halbwinkelGrad": 50, "schaden": 16, "haltungsschaden": 22, "kosten": 0, "nachdrehen": 4

@@ -28,6 +28,9 @@ owns: *.json
 | `dammgeher.json` | Enklave | **Fahlmoos** (D800). Damm bei der Torfhütte → Rand am Moosrain → stilles Gelege (nach dem Regenten) → ohne Stöcke am Moosrain (nach der Heilung) |
 | `eizaehlerin.json` | Grüne Mönche | **Fahlmoos** (D800). Kranichrain → Brett mit den Schalen → Gelege (nur geheilt und solange sie traut) → Kranichrain, Steine umgedreht |
 | `pruefer-erbe.json` | Das Erbe | **Fahlmoos** (D800). Torfstadel → Filzenkontor → offenes Gelege (nach dem Regenten) → Filzenkontor, Liste zu |
+| `fuhrmann.json` | Enklave | **Aschefeld** (D886, hinter `?aschefeld=1`). Kapelle am Rain → Kieswerk → Kesselhaus |
+| `aschesammlerin.json` | Grüne Mönche | **Aschefeld** (D886, hinter `?aschefeld=1`). Kirchhof → Halde → Kesselhaus |
+| `revisor.json` | Das Erbe | **Aschefeld** (D886, hinter `?aschefeld=1`). Werkstor → Verwaltung → Kesselhaus |
 
 ## Was eine Station ist
 

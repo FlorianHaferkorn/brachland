@@ -10,12 +10,12 @@ const LAEUFE = 12;
 const OHNE_MOLCHE = ['ein-gelege-ohne-fahl', 'was-unter-dem-torf-bruetet', 'wenn-die-brutwaerme-nachlaesst', 'wer-zurueckkommt'];
 const id = (offen: string) => offen.split(' ')[0];
 
-test('Beide Regionen und alle Aufträge sind im Spiel', () => {
+test('Alle drei Regionen und alle Aufträge sind im Spiel', () => {
   assert.deepEqual([...REGIONEN].sort(), [...new Set(AUFTRAEGE.map(a => a.region))].sort());
   assert(REGIONEN.every(r => bestand[r].length > 100));
 });
 
-const enden = new Set<string>();
+const enden = new Set<string>(), vorgabe = new Set<string>();
 for (const wesen of WESEN) {
   test(`${wesen.name}: ${LAEUFE} Läufe ohne Sackgasse, mit offenem Ende und haltbarem Spielstand`, () => {
     for (let saat = 1; saat <= LAEUFE; saat++) {
@@ -25,12 +25,19 @@ for (const wesen of WESEN) {
       assert.deepEqual(lauf.speicherfehler, [], `Saat ${saat}`);
       assert(lauf.enden.size > 0, `Saat ${saat}: kein Ende`);
       lauf.enden.forEach(e => enden.add(e));
+      lauf.endenVorgabe.forEach(e => vorgabe.add(e));
     }
   });
 }
 
-test('Alle drei Enden sind erspielbar', () =>
-  assert.deepEqual([...enden].sort(), ['uebernehmen', 'vollenden', 'zurueckdrehen']));
+test('Alle drei Enden sind erspielbar, mit und ohne Aschefeld', () => {
+  for (const e of [enden, vorgabe]) assert.deepEqual([...e].sort(), ['uebernehmen', 'vollenden', 'zurueckdrehen']);
+});
+
+test('Kein Wildtier trägt in zwei Regionen dieselbe Kennung', () => {
+  const alle = REGIONEN.flatMap(r => bestand[r].map(t => t.id));
+  assert.equal(new Set(alle).size, alle.length);
+});
 
 test('Gegenprobe: Ohne die Regel zur Heilung findet der Durchspieler die Sackgasse', () => {
   const alt = (region: string, stand: Parameters<typeof auftragstatenAus>[1]) => ({ ...auftragstatenAus(region, stand), alleRein: undefined });

@@ -55,6 +55,14 @@
         12.081412
       ],
       "blick": 180
+    },
+    "drueben": {
+      "wo": "am Bach, auf der Seite zur Mulde",
+      "ort": [
+        47.732779,
+        12.080679
+      ],
+      "blick": -43
     }
   },
   "wege": [
@@ -371,6 +379,49 @@
       ]
     }
   ],
+  "geleit": {
+    "wer": "dorf-magd",
+    "weg": [
+      [
+        47.732814,
+        12.080672
+      ],
+      [
+        47.732852,
+        12.080592
+      ],
+      [
+        47.732897,
+        12.080458
+      ],
+      [
+        47.732978,
+        12.080218
+      ]
+    ],
+    "ab": 60,
+    "vor": 0,
+    "hoerweite": 12,
+    "kehrtUm": 28,
+    "tempo": 4.3,
+    "tempoHeim": 1.2,
+    "pause": 6,
+    "saetze": [
+      {
+        "beiMeter": 20,
+        "sagt": "Die Alte hat heut früh schon gefragt, warum ich so lang brauch. Ich hab gesagt, weil der Bach so wenig hat."
+      }
+    ],
+    "abschied": "Da können Sie ihn hinstellen. Danke.",
+    "ruf": "Langsam, das schwappt!",
+    "abbruch": "Dann lassen Sie ihn halt stehen, ich hol ihn nachher.",
+    "nachMerker": "traegt-mit",
+    "neben": {
+      "abstand": 1.1,
+      "meidet": "dorf-bursche",
+      "beiMeter": 8
+    }
+  },
   "bemerkungen": [
     {
       "wenn": [

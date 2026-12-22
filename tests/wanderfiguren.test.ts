@@ -41,6 +41,13 @@ pruefe('Regent besiegt, Fundstück nie gelesen: erste Station',
        stationVon(F, { ...LEER, regenten: ['flussvater'] }) === 0);
 pruefe('Besiegt, nicht geheilt: Sie ist nirgends',
        stationVon(F, { ...LEER, fragmente: ['stauwehr'], regenten: ['flussvater'] }) === null);
+pruefe('Geheilt, Fundstück nie gelesen: Sie ist trotzdem weitergezogen (D889)',
+       stationVon(F, { ...LEER, regenten: ['flussvater'], geheilt: ['flussvater'] }) === 2);
+{
+  const verlaesst: Wanderfigur = { ...F, stationen: [F.stationen[0], { ...F.stationen[1], bis: { art: 'heile', regent: 'flussvater' } }, { wo: 'drei', ort: ORT, text: '' }] };
+  pruefe('Ebenso, wenn die Heilung eine Station beendet (D889)',
+         stationVon(verlaesst, { ...LEER, regenten: ['flussvater'], geheilt: ['flussvater'] }) === 2);
+}
 pruefe('Geheilt: Sie steht an der letzten Station',
        stationVon(F, { fragmente: ['stauwehr'], regenten: ['flussvater'], geheilt: ['flussvater'], auftraege: {} }) === 2);
 {

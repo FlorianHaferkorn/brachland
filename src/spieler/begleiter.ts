@@ -9,9 +9,12 @@
  * die Strecke zum Bach kommen keine vor; anderswo braucht er eine Prüfung des Geländes.
  */
 
-/** Meter und Sekunden. `nah`/`weit`: Er geht an, wenn sie weiter als `weit` ist, und steht ab `halt`. */
+/**
+ * Meter und Sekunden. Er geht an, wenn sie weiter als `weit` ist, und kommt bei `halt` zum Stehen. D856: Anlaufen, Bremsen (m/s²)
+ * und Drehen (rad/s) haben Grenzen; vorher sprang das Tempo mit jedem Spurpunkt um 3 m/s, und er kehrte in einem Bild um.
+ */
 export const BEGLEITER = {
-  nah: 12, halt: 14, weit: 17, tempo: 11, gang: 1.4, je: 3, spur: 1, schleife: 2,
+  halt: 12, weit: 14, tempo: 11, spur: 1, schleife: 2, antritt: 7, bremse: 8, dreht: 5,
 } as const;
 
 export interface Begleiter {
@@ -36,30 +39,98 @@ function merke(b: Begleiter, x: number, z: number): void {
   b.spur.push([x, z]);
 }
 
-/** Weglänge vom Tier entlang der Spur. */
-function rest(b: Begleiter): number {
-  let x = b.x, z = b.z, weg = 0;
-  for (const [px, pz] of b.spur) { weg += Math.hypot(px - x, pz - z); x = px; z = pz; }
-  return weg;
+/** Weg vom Tier entlang der Spur bis zu ihr, und der Punkt, der darauf `weit` Meter voraus liegt. */
+function spurVoraus(b: Begleiter, sx: number, sz: number, weit: number): { rest: number; x: number; z: number } {
+  let x = b.x, z = b.z, rest = 0, vx = sx, vz = sz;
+  for (const [px, pz] of [...b.spur, [sx, sz]]) {
+    const d = Math.hypot(px - x, pz - z);
+    if (rest < weit && rest + d >= weit) { const u = (weit - rest) / d; vx = x + (px - x) * u; vz = z + (pz - z) * u; }
+    rest += d; x = px; z = pz;
+  }
+  return { rest, x: vx, z: vz };
+}
+
+/** Tempo, aus dem er auf `weg` Metern noch zum Stehen kommt. */
+const bremstempo = (weg: number) => Math.sqrt(2 * BEGLEITER.bremse * Math.max(0, weg));
+
+/** Dreht um höchstens `dreht` je Sekunde. Liefert den Winkel, der noch fehlt. */
+function wende(b: Begleiter, blick: number, dt: number): number {
+  const ab = Math.atan2(Math.sin(blick - b.blick), Math.cos(blick - b.blick));
+  b.blick += Math.sign(ab) * Math.min(Math.abs(ab), BEGLEITER.dreht * dt);
+  return ab;
+}
+
+/** Wendet zum Punkt und nähert das Tempo an `soll` an. Quer zu sich läuft er nicht: erst drehen, dann los. */
+function lenke(b: Begleiter, x: number, z: number, soll: number, dt: number): void {
+  // 0 schaut nach -Z, wie `blickAuf`.
+  const ab = soll > 0 && Math.hypot(b.x - x, b.z - z) > 0.05 ? wende(b, Math.atan2(b.x - x, b.z - z), dt) : 0;
+  const ziel = soll * Math.max(0, Math.cos(ab)) ** 2;
+  b.tempo += Math.max(-BEGLEITER.bremse * dt, Math.min(BEGLEITER.antritt * dt, ziel - b.tempo));
+}
+
+/** Rückt auf der Spur weiter. */
+function rueckeVor(b: Begleiter, dt: number): void {
+  let weg = b.tempo * dt;
+  while (weg > 1e-9 && b.spur.length) {
+    const [px, pz] = b.spur[0], dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz);
+    if (d <= weg) { b.x = px; b.z = pz; weg -= d; b.spur.shift(); }
+    else { b.x += dx / d * weg; b.z += dz / d * weg; weg = 0; }
+  }
 }
 
 /** Ein Schritt. `sx`/`sz`: die Spielfigur. */
 export function folge(b: Begleiter, sx: number, sz: number, dt: number): void {
   merke(b, sx, sz);
-  const abstand = Math.hypot(sx - b.x, sz - b.z);
-  const geht = abstand > (b.tempo > 0 ? BEGLEITER.halt : BEGLEITER.weit);
-  if (!geht || dt <= 0) { b.tempo = 0; return; }
-  // Je weiter zurück, desto schneller: Trab, dann Galopp — höchstens so schnell, wie sie rennt.
-  b.tempo = Math.min(BEGLEITER.tempo, BEGLEITER.gang + Math.max(0, rest(b) - BEGLEITER.halt - 1) * BEGLEITER.je);
-  // Kommt die Spur später wieder bei ihm vorbei (er stand vor ihr), beginnt er dort statt zurückzulaufen.
-  for (let i = b.spur.length - 1; i > 0; i--) {
-    if (Math.hypot(b.spur[i][0] - b.x, b.spur[i][1] - b.z) < BEGLEITER.schleife) { b.spur.splice(0, i); break; }
+  if (dt <= 0) return;
+  const abstand = Math.hypot(sx - b.x, sz - b.z), steht = b.tempo === 0;
+  if (steht && abstand <= BEGLEITER.weit) return;
+  // Kommt die Spur später wieder bei ihm vorbei (er stand vor ihr), beginnt er dort statt zurückzulaufen. Nur bei echtem
+  // Umweg: Sonst schnitte er jede scharfe Ecke bis 0,8 m neben der Spur ab, und dort ist das Gelände ungeprüft.
+  let weg = 0, ab = 0, vx = b.x, vz = b.z;
+  b.spur.forEach(([px, pz], i) => {
+    const d = Math.hypot(px - b.x, pz - b.z); weg += Math.hypot(px - vx, pz - vz); vx = px; vz = pz;
+    if (d < BEGLEITER.schleife && weg > 1.5 * d) ab = i;
+  });
+  b.spur.splice(0, ab);
+  // Je weiter zurück, desto schneller: Trab, dann Galopp, immer so, dass er vor ihr noch zum Stehen kommt.
+  const voraus = spurVoraus(b, sx, sz, 1 + b.tempo * 0.2);
+  lenke(b, voraus.x, voraus.z, Math.min(BEGLEITER.tempo, bremstempo(Math.min(voraus.rest, abstand) - BEGLEITER.halt)), dt);
+  rueckeVor(b, dt);
+}
+
+/**
+ * D798: Vom Ende des Kampfs bis zu seinem Platz am Bach. `folgt`: auf der Spur der Spielfigur. `zumPlatz`: Sie ist bei
+ * der Magd, er geht das letzte Stück allein. `steht`: angekommen, ab hier gilt der feste Platz des Stücks.
+ */
+export const ANKUNFT = { naheZiel: 25, verloren: 60, gang: 1.4 } as const;
+export type Begleitphase = 'folgt' | 'zumPlatz' | 'steht';
+export interface Begleitumstand {
+  spieler: readonly [number, number];
+  /** Wohin sie unterwegs ist (die Magd). */
+  ziel: readonly [number, number];
+  /** Sein Platz am Bach. */
+  platz: readonly [number, number]; blick: number;
+  /** Ist einer der beiden Orte, sein jetziger oder sein Platz, im Bild? Vor ihren Augen springt er nicht. */
+  zuSehen: boolean;
+  /** Sie kämpft: Er wartet. */
+  ruht?: boolean;
+}
+
+export function begleitschritt(b: Begleiter, phase: Begleitphase, u: Begleitumstand, dt: number): Begleitphase {
+  const [sx, sz] = u.spieler, [px, pz] = u.platz;
+  const da = (): Begleitphase => { b.x = px; b.z = pz; b.blick = u.blick; b.tempo = 0; b.spur = []; return 'steht'; };
+  if (phase === 'steht') return da();
+  if (!u.zuSehen && Math.hypot(sx - b.x, sz - b.z) > ANKUNFT.verloren) return da();
+  if (u.ruht) { lenke(b, b.x, b.z, 0, dt); rueckeVor(b, dt); return phase; }
+  if (phase === 'folgt') {
+    if (Math.hypot(sx - u.ziel[0], sz - u.ziel[1]) >= ANKUNFT.naheZiel) { folge(b, sx, sz, dt); return 'folgt'; }
+    b.spur = [];
   }
-  let weg = Math.min(b.tempo * dt, abstand - BEGLEITER.nah);
-  while (weg > 1e-9 && b.spur.length) {
-    const [px, pz] = b.spur[0], dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz);
-    if (d > 1e-9) b.blick = Math.atan2(-dx, -dz); // wie `blickAuf`: 0 schaut nach -Z
-    if (d <= weg) { b.x = px; b.z = pz; weg -= d; b.spur.shift(); }
-    else { b.x += dx / d * weg; b.z += dz / d * weg; weg = 0; }
-  }
+  const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz);
+  // Am Platz bleibt er stehen und wendet sich dann erst um.
+  if (d < 1e-6) { b.x = px; b.z = pz; lenke(b, px, pz, 0, dt); return Math.abs(wende(b, u.blick, dt * 0.5)) < 0.02 && b.tempo === 0 ? da() : 'zumPlatz'; }
+  lenke(b, px, pz, Math.min(ANKUNFT.gang, Math.max(0.1, bremstempo(d))), dt);
+  const weg = Math.min(d, b.tempo * dt);
+  b.x += dx / d * weg; b.z += dz / d * weg;
+  return 'zumPlatz';
 }

@@ -1,0 +1,11 @@
+{
+  "id": "stammkarte-null",
+  "name": "Stammkarte, Fassung null",
+  "wirkung": {
+    "art": "komponente"
+  },
+  "imKampf": false,
+  "beuteChance": 0,
+  "beschreibung": "Eine gelochte Karte in Folie. Vorn das Protokoll in der ersten Fassung, gültig für 72 Stunden. Hinten lauter Haken.",
+  "gewicht": 0.05
+}

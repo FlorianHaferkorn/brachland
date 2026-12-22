@@ -1,22 +1,22 @@
 /**
- * D772: Menschenkopf auf dem Grundnetz von MPFB (CC0), nach Messpunkten geformt. Saubere Vierecke um Augen, Nase und Mund statt der
+ * D772: Menschenkopf auf dem Grundnetz von MPFB (CC0), Form aus dem Gesichtslöser (`gesicht/`, D779). Saubere Vierecke um Augen, Nase und Mund statt der
  * Splitter der verringerten Studie. Studie und Grundnetz teilen dieselbe UV-Aufteilung: Darüber findet jede Ecke ihren alten Ort,
  * Hals, Gewichte, Porenrelief, Haar und Brauen wandern mit.
  * `formeKopf` rechnet in mm (x rechts, y hoch, z vorn, Ursprung zwischen den Hornhäuten), `baueKopf` liefert Meter mit vorn −z.
  */
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-const MPFB = process.env.MPFB ?? join(homedir(), 'Library/Application Support/Blender/5.2/extensions/user_default/mpfb/data');
+export const MPFB = process.env.MPFB ?? join(homedir(), 'Library/Application Support/Blender/5.2/extensions/user_default/mpfb/data');
 const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const sub = (a, b) => a.map((v, k) => v - b[k]), laenge = a => Math.hypot(...a), eins = a => { const l = laenge(a) || 1; return a.map(v => v / l); };
 const kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 // ---- Grundnetz und Formziele
-function lade() {
+export function lade() {
   const V = [], T = [], F = [], FT = [], G = []; let g = '';
   for (const z of readFileSync(join(MPFB, '3dobjs/base.obj'), 'utf8').split('\n')) {
     const w = z.trim().split(/\s+/);
@@ -30,58 +30,19 @@ function ziel(name) {
   if (!puffer.has(name)) puffer.set(name, new Map(gunzipSync(readFileSync(join(MPFB, 'targets', name + '.target.gz'))).toString().split('\n').map(z => z.trim().split(/\s+/)).filter(w => w.length === 4 && w[0][0] !== '#').map(w => [+w[0], w.slice(1).map(Number)])));
   return puffer.get(name);
 }
-const namen = ordner => readdirSync(join(MPFB, 'targets', ordner)).filter(n => n.endsWith('.target.gz')).map(n => ordner + '/' + n.replace('.target.gz', ''));
-const plus = (V, name, t) => { for (const [i, d] of ziel(name)) for (let k = 0; k < 3; k++) V[i][k] += t * d[k]; };
+export const plus = (V, name, t) => { for (const [i, d] of ziel(name)) for (let k = 0; k < 3; k++) V[i][k] += t * d[k]; };
 
-/** Messpunkte der Brachgängerin (G-150): [Ort im Grundnetz, Soll]. `null` lässt eine Achse frei, die andere Gesichtshälfte folgt gespiegelt. */
-export const BRACHGAENGERIN = {
-  alt: .55, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', ohr: { y: 6, z: -8 }, lippenlinie: -70,
-  punkte: {
-    lidAussen: [[43.8, -1.3], [46, -2.2, null]], lidInnen: [[19.1, -2.4], [15.6, -4.6, null]], lidOben: [[31, 3], [31.5, 3.3, null]], lidUnten: [[31, -5], [31, -5.1, null]], lidOben2: [[22.5, 1.6], [22.8, 1.1, null]], lidOben3: [[39, 1.8], [39.8, 1.4, null]], lidUnten2: [[21.6, -4], [21.4, -5.2, null]],
-    fluegel: [[17, -38], [18, -42, null]], mundwinkel: [[25.5, -67.5], [25.5, -69.8, null]], amorbogen: [[5, -59.8], [5, -63, null]],
-  },
-  /** Mittellinie: y im Grundnetz → [y, z] im Zielbild; z aus dem Profil, umgerechnet auf den Massstab der Frontansicht (0,86). */
-  mitte: {
-    stirnOben: [66, [66, 5]], stirn: [53, [53, 10.5]], glabella: [19, [19, 18.6]], nasion: [1, [1, 17]], ruecken: [-15, [-16, 27.5]], spitze: [-31, [-34, 38.5]], subnasal: [-49.5, [-49, 21.5]],
-    oberlippe: [-60.5, [-63.6, 22.5]], unterlippe: [-74, [-74, 19.5]], lippenrand: [-76.5, [-79.5, 16.5]], kinnfurche: [-84, [-86, 11.8]], kinn: [-97, [-99, 15.7]], kinnUnten: [-110, [-111, 3]],
-  },
-  /** Halbe Breiten der Umrisslinie von vorn, 5 % aufgeschlagen: Die Schläfen liegen rund 7 cm hinter der Hornhaut, die Kamera schätzungsweise 1,3 m davor. */
-  breite: { 20: 65, 0: 66.5, '-20': 68, '-40': 63.5, '-60': 62.5, '-70': 62, '-80': 61, '-90': 53, '-100': 39.5 }, // D777: im Browserbild nachgemessen, Kieferwinkel kantiger, Wange schmaler.
-  /**
-   * Tiefe der Wange zwischen Vorderansicht und Profil, mm vor der Hornhaut: Zeile Höhe y, Spalten Abstand zur Mitte. Ohne sie erreichte die Anpassung die Breite über volle
-   * Backen (D777): 17 statt 37 mm hinter der Hornhaut bei x 60, y −60. Geschätzt, denn G-150 hat keine Schrägansicht: Jochbein tragend, darunter flach, 5–8 mm schlanker als das Grundgesicht.
-   */
-  wange: { x: [28, 36, 44, 50, 55, 60, 64], '-10': [3, 1, -4, -8, -12, -18, -27], '-20': [5, 3, -1, -5, -9, -16, -26], '-30': [7, 4, -1, -5, -10, -18, -29], '-40': [8, 4, -2, -7, -13, -23, -40], '-50': [7, 2, -4, -10, -17, -30, -52], '-60': [null, 0, -7, -14, -23, -40, null], '-70': [null, -3, -10, -18, -30, null, null], '-80': [-1, -7, -16, -26, null, null, null] },
+/**
+ * Figuren mit gelöstem Kopf, gewählt mit `FIGUR=<name>` beim Aufruf (D779, D920). Der Plan formt Ohr, Mundhöhle und Lidziele des Grundkörpers, die Kopfform
+ * selbst kommt aus dem Gesichtslöser (`tools/gesicht`): ein Ort in mm je Ecke des Grundnetzes. `iris`: Farben am Vorbild gemessen. `haar`: Abweichungen von der Frisur der Brachgängerin (`FRISUR` in `haarbau.mjs`).
+ */
+export const FIGUREN = {
+  brachgaengerin: { alt: .55, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/brachgaengerin.json', iris: { innen: [104, 84, 52], aussen: [76, 76, 67], leder: [138, 122, 114] } },
+  magd: { alt: .62, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/magd.json', iris: { innen: [92, 58, 28], aussen: [58, 40, 24], leder: [134, 118, 110] },
+    // Haar streng zurück, wenig Welle, graue Strähnen, grosser Knoten auf Augenhöhe. Ansatz an beiden Bildern gemessen, wie `ANSATZ` in `haarbau.mjs`.
+    mimik: ['Lippen'], haar: { hub: .5, voll: .5, welle: .42, je: 11, ab: .42, lang: .6, kraus: 150, grau: .3, scheitel: 3, luft: 3, ansatz: [[0, 72, -7], [15, 72, -9], [30, 68, -12], [41, 63, -16], [50, 56, -21], [56, 42, -24], [60, 29, -27], [63, 16, -32], [65, 3, -41], [67, -9, -56]], knoten: { mass: [1.05, 1.05, 1.1], schub: [0, .034, .004] } } },
 };
-/** Erst Formziele (nichtnegative Ausgleichsrechnung, beide Hälften gekoppelt), dann der Rest als weiche Verformung. */
-function passe(n, plan) {
-  const P0 = n.P, s = n.massstab, sicht = [...new Set(n.koerper.flatMap(i => n.F[i]))].filter(i => P0[i][1] > -125 && P0[i][2] > -75), RUNDEN = 10, STEIF = 9, zeilen = [];
-  const spiegel = i => { const p = P0[i]; let b = -1, d = 9e9; for (const j of sicht) { const q = Math.hypot(P0[j][0] + p[0], P0[j][1] - p[1], P0[j][2] - p[2]); if (q < d) { d = q; b = j; } } return b; };
-  const finde = ([x, y], unter = sicht) => { let b = -1, d = 9e9; for (const i of unter) { const p = P0[i]; if (p[2] < -25) continue; const q = Math.hypot(p[0] - x, p[1] - y) - .02 * p[2]; if (q < d) { d = q; b = i; } } return b; };
-  for (const [nn, [o, z]] of Object.entries(plan.punkte)) { const i = finde(o, nn.startsWith('lid') ? n.lidkante : sicht), j = spiegel(i); z.forEach((v, k) => { if (v !== null) zeilen.push([i, k, v, 1.5, nn], [j, k, k ? v : -v, 1.5, nn]); }); }
-  const mittig = sicht.filter(i => Math.abs(P0[i][0]) < .05 && P0[i][2] > -40), vorn = y => { let b = -1, w = 9e9; for (const i of mittig) { const p = P0[i], q = Math.abs(p[1] - y) - .12 * p[2]; if (q < w) { w = q; b = i; } } return b; };
-  for (const [nn, [y, z]] of Object.entries(plan.mitte)) { const i = vorn(y); zeilen.push([i, 1, z[0], .8, nn], [i, 2, z[1], 1.2, nn]); }
-  const alle = ['nose', 'chin', 'cheek', 'head', 'eyes', 'mouth', 'forehead', 'eyebrows'].flatMap(namen).filter(q => !/head-age|asym|septum|\/r-/.test(q));
-  const basis = alle.map(q => ({ q, d: (/\/l-/.test(q) ? [q, q.replace('/l-', '/r-')] : [q]).map(ziel) })), wert = (b, i, k) => b.d.reduce((a, m) => a + (m.get(i)?.[k] ?? 0), 0) * s, w = new Float64Array(basis.length);
-  const ohrlos = sicht.filter(i => P0[i][2] > -68 && P0[i][0] > 0); let P = P0.map(p => [...p]), Z;
-  for (let r = 0; r < RUNDEN; r++) {
-    Z = [...zeilen]; for (const [y, b] of Object.entries(plan.breite)) { let e = -1, m = -1; for (const i of ohrlos) { const p = P[i], v = p[0] - .9 * Math.max(0, Math.abs(p[1] - y) - 1.5); if (v > m) { m = v; e = i; } } Z.push([e, 0, b, .8, 'breite' + y], [spiegel(e), 0, -b, .8, 'breite' + y]); }
-    const A = basis.map(b => Float64Array.from(Z, ([i, k, , g]) => g * wert(b, i, k))), rest = Float64Array.from(Z, ([i, k, v, g]) => g * (v - P0[i][k]));
-    basis.forEach((_, j) => { if (w[j]) for (let q = 0; q < Z.length; q++) rest[q] -= w[j] * A[j][q]; });
-    for (let u = 0; u < 60; u++) for (let j = 0; j < basis.length; j++) { let c = 0, m = STEIF; for (let q = 0; q < Z.length; q++) { c += A[j][q] * rest[q]; m += A[j][q] ** 2; } const neu = klemme((c + w[j] * (m - STEIF)) / m), dw = neu - w[j]; if (dw) { for (let q = 0; q < Z.length; q++) rest[q] -= dw * A[j][q]; w[j] = neu; } }
-    P = P0.map(p => [...p]); basis.forEach((b, j) => { if (w[j] > 1e-4) for (const m of b.d) for (const [i, d] of m) for (let k = 0; k < 3; k++) P[i][k] += w[j] * d[k] * s; });
-  }
-  // Die Wange formt nur örtlich nach: In der Formsuche zog sie Ohr und Schläfe 20 mm nach vorn.
-  if (plan.wange) for (const [y, t] of Object.entries(plan.wange)) if (y !== 'x') t.forEach((soll, q) => { // Ecke, die gerade am nächsten liegt; Sollwert auf ihren wirklichen Abstand umgerechnet.
-    if (soll === null) return; let e = -1, m = 9e9; for (const i of ohrlos) { const v = Math.hypot(P[i][0] - plan.wange.x[q], P[i][1] - y) - .05 * P[i][2]; if (v < m) { m = v; e = i; } }
-    const o = P[e][0] > plan.wange.x[q] ? 1 : -1, steil = t[q + o] != null ? (t[q + o] - soll) / (plan.wange.x[q + o] - plan.wange.x[q]) : 0, z = soll + steil * (P[e][0] - plan.wange.x[q]); Z.push([e, 2, z, .7, 'wange' + y], [spiegel(e), 2, z, .7, 'wange' + y]); });
-  for (let r = 0; r < 6; r++) { // Je Achse eigene Gewichte: Reine Tiefenpunkte der Wange dämpften sonst die Breite des Umrisses.
-    const stoss = new Map(); for (const [i, k, v, , nn] of Z) { const o = stoss.get(i) ?? stoss.set(i, { p: [...P[i]], d: [null, null, null], r: nn.startsWith('breite') ? 13.2 : nn.startsWith('wange') ? 9.5 : /lid/.test(nn) ? 3.6 : 7.8 }).get(i); o.d[k] = v - P[i][k]; }
-    P = P.map(p => { const W = [1e-9, 1e-9, 1e-9], stark = [0, 0, 0], d = [0, 0, 0]; for (const o of stoss.values()) { const g = Math.exp(-((p[0] - o.p[0]) ** 2 + (p[1] - o.p[1]) ** 2 + (p[2] - o.p[2]) ** 2) / (2 * o.r ** 2)); for (let k = 0; k < 3; k++) if (o.d[k] !== null) { W[k] += g; stark[k] = Math.max(stark[k], g); d[k] += g * o.d[k]; } } return p.map((v, k) => v + d[k] / W[k] * stark[k]); });
-  }
-  n.P = P.map(p => { const g = Math.exp(-(((p[1] + 24) / 40) ** 4) - (((p[2] + 88) / 32) ** 4)) * klemme((Math.abs(p[0]) - 45) / 20); return [p[0], p[1] + plan.ohr.y * g, p[2] + plan.ohr.z * g]; });
-  n.rest = Math.max(...Z.map(([i, k, v]) => Math.abs(P[i][k] - v)));
-}
+export const NAME = process.env.FIGUR ?? 'brachgaengerin', FIGUR = FIGUREN[NAME]; assert(FIGUR, 'Unbekannte Figur ' + NAME);
 /** Ecken, an denen zwei Bildinseln zusammenstossen: Lidkante (Gesicht/Lidtasche) und Lippenlinie (Gesicht/Mundhöhle). */
 function saum(n) {
   const wo = u => u[0] > .63 && u[1] > .14 ? 'gesicht' : u[0] > .7 ? 'mund' : u[0] < .16 ? 'lid' : 'hals', an = new Map();
@@ -89,26 +50,18 @@ function saum(n) {
   const mit = (a, b) => [...an].filter(([, s]) => s.has(a) && s.has(b)).map(([i]) => i); n.insel = f => wo(n.T[n.FT[f][0]]);
   n.lidkante = mit('gesicht', 'lid'); n.lippen = mit('gesicht', 'mund'); assert(n.lidkante.length > 40 && n.lippen.length > 20, 'Säume im Grundnetz');
 }
-/** Beide Lippen treffen sich auf der Lippenlinie. Das Grundnetz lässt nach der Streckung einen Spalt. */
-function schliesseMund(n, hoehe) {
-  const P = n.P, ob = [], un = [], mitte = n.lippen.reduce((a, i) => a + P[i][1], 0) / n.lippen.length; for (const i of n.lippen) (P[i][1] > mitte ? ob : un).push(i);
-  const wert = (l, x, k) => { let s = 0, w = 0; for (const i of l) { const q = Math.exp(-(((P[i][0] - x) / 2) ** 2)); s += q * P[i][k]; w += q; } return s / w; };
-  const lippe = new Set(), nach = P.map(p => [...p]); for (let i = 0; i < P.length; i++) { const p = P[i]; if (p[1] < -50 && p[1] > -95 && Math.abs(p[0]) < 32 && p[2] > -25) lippe.add(i); }
-  for (const i of lippe) { const p = P[i], x = p[0], a = wert(ob, x, 1), b = wert(un, x, 1), soll = hoehe + .8 * stufe(8, 25, Math.abs(x)) - .5 * Math.exp(-((x / 5) ** 2)), oben = Math.abs(p[1] - a) + (p[1] > (a + b) / 2 ? 0 : 1) < Math.abs(p[1] - b) + (p[1] > (a + b) / 2 ? 1 : 0), y = oben ? a : b, g = Math.exp(-(((p[1] - y) / 6) ** 2)) * stufe(31, 25, Math.abs(x)); nach[i][1] += g * (soll + (oben ? -.15 : .15) - y); }
-  n.P = nach;
-}
 /** Kopfform für einen Plan. Ergebnis: `P` in mm, `koerper` die Flächennummern von Kopf, Hals und Ausschnitt. */
-export function formeKopf(plan = BRACHGAENGERIN) {
+export function formeKopf(plan = FIGUR) {
   const n = lade(); for (const [a, t] of [['young', 1 - plan.alt], ['old', plan.alt]]) { plus(n.V, `macrodetails/caucasian-${plan.geschlecht}-${a}`, t); plus(n.V, `macrodetails/universal-${plan.geschlecht}-${a}-${plan.kraft}-${plan.gewicht}`, t); }
   const e = new Set(n.F.filter((_, i) => n.G[i] === 'joint-l-eye').flat()), L = [0, 0, 0]; for (const i of e) for (let k = 0; k < 3; k++) L[k] += n.V[i][k] / e.size;
   const s = n.massstab = 31 / Math.abs(L[0]); n.P = n.V.map(v => [v[0] * s, (v[1] - L[1]) * s, (v[2] - L[2] - .12) * s]);
   n.koerper = n.F.map((_, i) => i).filter(i => n.G[i] === 'body' && n.F[i].every(j => n.P[j][1] > -262 && Math.abs(n.P[j][0]) < 125));
-  saum(n); passe(n, plan); saum(n); // Die Lidpunkte brauchen den Saum schon beim Anpassen: Sonst greifen sie Haut neben der Lidkante (D775).
-  schliesseMund(n, plan.lippenlinie); return n;
+  if (plan.netz) for (const [i, p] of Object.entries(JSON.parse(readFileSync(plan.netz, 'utf8')).P)) n.P[i] = p;
+  saum(n); return n;
 }
 
 // ---- Unterteilung nach Catmull und Clark. Alte Ecken behalten ihre Nummer, dann folgen Kanten- und Flächenmitten.
-function teile(F, X, weich = true) {
+export function teile(F, X, weich = true) {
   const d = X[0].length, K = new Map(), sl = (a, b) => a < b ? a * 1e6 + b : b * 1e6 + a, mitte = F.map(q => Array.from({ length: d }, (_, k) => q.reduce((s, i) => s + X[i][k], 0) / q.length));
   F.forEach((q, f) => q.forEach((a, j) => { const b = q[(j + 1) % q.length], k = sl(a, b); (K.get(k) ?? K.set(k, { a, b, f: [] }).get(k)).f.push(f); }));
   const aus = X.map(p => [...p]), kid = new Map(), grad = new Map(), an = i => grad.get(i) ?? grad.set(i, { r: [], e: [], f: [] }).get(i);
@@ -133,11 +86,12 @@ function augapfel(n, seite) {
   return { mitte: [cx, 0, best[1]], radius: RA, streuung: Math.sqrt(best[0]) };
 }
 /** Weitere Formen im Kopfnetz neben `Lidschluss`: Blick (Ausschlag `BLICK` Grad) und Ausdrücke aus den Mimikzielen von MPFB, Anteile je Ziel. */
-export const MIMIK = ['BlickSeite', 'BlickHoch', 'Laecheln', 'Ernst', 'Sorge'], BLICK = 12;
+export const MIMIK = ['BlickSeite', 'BlickHoch', 'Laecheln', 'Ernst', 'Sorge', ...(FIGUR.mimik ?? [])], BLICK = 12;
 const AUSDRUCK = {
   Laecheln: { 'mouth-corner-puller': .5, 'eye-left-slit': .18, 'eye-right-slit': .18 },
   Ernst: { 'eyebrows-left-down': .6, 'eyebrows-right-down': .6, 'mouth-compression': .3, 'eye-left-slit': .15, 'eye-right-slit': .15 },
   Sorge: { 'eyebrows-left-inner-up': .7, 'eyebrows-right-inner-up': .7, 'mouth-depression': .25 },
+  Lippen: { 'mouth-compression': .9, 'mouth-retraction': .15 }, // zusammengepresst, bevor die Magd antwortet (D920)
 };
 export const SPIELORT = p => [-p[0] / 1000, 1.6524 + p[1] / 1000, -.076 - p[2] / 1000];
 
@@ -157,7 +111,7 @@ function nachUv(alt) {
  * Baut den Kopf an die Stelle des alten. `alt` ist das Kopfnetz der Studie (Meter, vorn −z).
  * `verschiebe(p)` trägt Haar und Brauen der Studie auf den neuen Kopf.
  */
-export function baueKopf(alt, plan = BRACHGAENGERIN) {
+export function baueKopf(alt, plan = FIGUR) {
   const n = formeKopf(plan), suche = nachUv(alt), uv = i => [n.T[i][0], 1 - n.T[i][1]], altort = b => [0, 1, 2].map(k => b.e.reduce((s, e, j) => s + b.w[j] * alt.pos[3 * e + k], 0));
   // Je Ecke der alte Ort über die UV; unterhalb des Kiefers geht der neue Hals in den alten über, an dem Jacke und Kapuze sitzen.
   const uvVon = new Map(); for (const f of n.koerper) n.F[f].forEach((i, j) => { if (!uvVon.has(i) || n.insel(f) === 'gesicht') uvVon.set(i, uv(n.FT[f][j])); });

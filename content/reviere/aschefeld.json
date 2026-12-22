@@ -1,0 +1,287 @@
+{
+  "region": "aschefeld",
+  "erzeugt": "npx tsx tools/reviere.ts aschefeld --schreiben (D416): Kerne von Hand, Grenzen nach Weg (Naismith 8.3 m je Höhenmeter, Wasser ×4, Ufer 20000 m), Tiere aus verteileKreaturen Seed 7",
+  "raster": {
+    "spalten": 64,
+    "zeilen": 64,
+    "vorkommenRaster": 384,
+    "karte": [
+      "AAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDFFFFFFFFFFFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDDFFFFFFFFFFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDFFFFFFFFFFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDDFFFFFFFFFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDFFFFFFFFFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDFFFFFFFFFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDEFFFFFFFFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDEEEFFFFFFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDDDEEEEEFFFFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDEEEEEEEFFFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDEEEEEEEEFFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDEEEEEEEEEFFFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEFFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEFFFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEFFFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEFFF",
+      "AAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEF",
+      "AAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEE",
+      "AAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEE",
+      "AAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEE",
+      "AAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEE",
+      "AAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEE",
+      "AAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEE",
+      "AAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEE",
+      "AAAAAAAAAAAAAAAAAAAAAAAAACCCCCCDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEE",
+      "AAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCDDDDDDEEEEEEEEEEEEEEEEEEEEEEE",
+      "AAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCEEEEEEEEEEEEEEEEEEEEGEE",
+      "AAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "AAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "AAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "AAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "AAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGG",
+      "BBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCGGGGGGGGGGHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCGGGGGGGHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCGGGGGHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCGGGHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCGHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCHHHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCHHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCHHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCCHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+      "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH"
+    ]
+  },
+  "reviere": [
+    {
+      "id": "aschefeld-rain",
+      "zeichen": "A",
+      "name": "Wald am Rain",
+      "kern": [-1250, -900],
+      "begruendung": "Bewaldete Terrasse am Übergang aus dem Fahlmoos, mit der Kapelle am Rain. Das Ankunftsrevier. Grenze nach Osten: die Kante zum Gleisfeld.",
+      "zufluchten": [
+        "rainkapelle"
+      ],
+      "verborgeneOrte": [],
+      "flaecheKm2": 2.9,
+      "unterFlut": 0,
+      "hoehe": [458, 470],
+      "tiere": {
+        "kiemenbiber": 7,
+        "moderotter": 5,
+        "sporenhahn": 74,
+        "spuerfuchs": 7,
+        "wurzelkeiler": 30
+      },
+      "nachbarn": [
+        "aschefeld-gleisfeld",
+        "aschefeld-leitung",
+        "aschefeld-siedlung"
+      ]
+    },
+    {
+      "id": "aschefeld-leitung",
+      "zeichen": "B",
+      "name": "Schneise der Ölleitung",
+      "kern": [-1300, 900],
+      "begruendung": "Felder und Waldränder beiderseits der Leitungsschneise. Offenes Gelände ohne Haus und ohne Zuflucht.",
+      "zufluchten": [],
+      "verborgeneOrte": [],
+      "flaecheKm2": 3.04,
+      "unterFlut": 0,
+      "hoehe": [460, 474],
+      "tiere": {
+        "kiemenbiber": 6,
+        "moderotter": 1,
+        "sporenhahn": 69,
+        "spuerfuchs": 5,
+        "wurzelkeiler": 57
+      },
+      "nachbarn": [
+        "aschefeld-gleisfeld",
+        "aschefeld-rain"
+      ]
+    },
+    {
+      "id": "aschefeld-gleisfeld",
+      "zeichen": "C",
+      "name": "Gleisfeld",
+      "kern": [0, 350],
+      "begruendung": "Der Rangierbahnhof als langer Streifen in Nord-Süd-Richtung, mit Blockstelle und Schuppen am Gleis (verborgener Ort).",
+      "zufluchten": [
+        "blockstelle"
+      ],
+      "verborgeneOrte": [
+        "zugmeldebuch"
+      ],
+      "flaecheKm2": 2.37,
+      "unterFlut": 0,
+      "hoehe": [452, 464],
+      "tiere": {
+        "kiemenbiber": 3,
+        "moderotter": 3,
+        "sporenhahn": 3,
+        "spuerfuchs": 19,
+        "wurzelkeiler": 36
+      },
+      "nachbarn": [
+        "aschefeld-altarm",
+        "aschefeld-kieswerk",
+        "aschefeld-leitung",
+        "aschefeld-rain",
+        "aschefeld-siedlung",
+        "aschefeld-werk"
+      ]
+    },
+    {
+      "id": "aschefeld-siedlung",
+      "zeichen": "D",
+      "name": "Werkssiedlung",
+      "kern": [350, -1150],
+      "begruendung": "Wohnhäuser zwischen Gleisfeld und Werk, im Norden die Kirche mit dem Küster.",
+      "zufluchten": [],
+      "verborgeneOrte": [],
+      "flaecheKm2": 1.95,
+      "unterFlut": 0,
+      "hoehe": [452, 461],
+      "tiere": {
+        "k7-wolf": 1,
+        "kiemenbiber": 5,
+        "moderotter": 1,
+        "sporenhahn": 4,
+        "spuerfuchs": 14,
+        "wurzelkeiler": 19
+      },
+      "nachbarn": [
+        "aschefeld-gleisfeld",
+        "aschefeld-rain",
+        "aschefeld-weiher",
+        "aschefeld-werk"
+      ]
+    },
+    {
+      "id": "aschefeld-werk",
+      "zeichen": "E",
+      "name": "Werk und Halde",
+      "kern": [1150, -1000],
+      "begruendung": "Papierwerk mit Kesselhaus (Regent), Werkstor, Halde und der Kapelle am Werkszaun. Hier liegen alle drei Reinkultur-Orte.",
+      "zufluchten": [
+        "zaunkapelle"
+      ],
+      "verborgeneOrte": [
+        "messstab"
+      ],
+      "flaecheKm2": 1.26,
+      "unterFlut": 0,
+      "hoehe": [449, 465],
+      "tiere": {
+        "k7-wolf": 23,
+        "kiemenbiber": 10,
+        "moderotter": 8,
+        "sporenhahn": 23,
+        "spuerfuchs": 5,
+        "wurzelkeiler": 10
+      },
+      "nachbarn": [
+        "aschefeld-altarm",
+        "aschefeld-gleisfeld",
+        "aschefeld-siedlung",
+        "aschefeld-weiher"
+      ]
+    },
+    {
+      "id": "aschefeld-weiher",
+      "zeichen": "F",
+      "name": "Baggerweiher",
+      "kern": [1600, -1650],
+      "begruendung": "Geflutete Kiesgruben nördlich der Halde mit dem Pumpwerk (verborgener Ort). Mehr Wasser als Land.",
+      "zufluchten": [],
+      "verborgeneOrte": [
+        "zulauf"
+      ],
+      "flaecheKm2": 0.83,
+      "unterFlut": 0,
+      "hoehe": [448, 462],
+      "tiere": {
+        "k7-wolf": 5,
+        "kiemenbiber": 18,
+        "moderotter": 9,
+        "sporenhahn": 12,
+        "spuerfuchs": 3,
+        "wurzelkeiler": 7
+      },
+      "nachbarn": [
+        "aschefeld-siedlung",
+        "aschefeld-werk"
+      ]
+    },
+    {
+      "id": "aschefeld-altarm",
+      "zeichen": "G",
+      "name": "Altarm",
+      "kern": [1150, 350],
+      "begruendung": "Verlandeter Innarm zwischen Werk und Kieswerk, Schilf und Auwald, nur Biber und Otter.",
+      "zufluchten": [],
+      "verborgeneOrte": [],
+      "flaecheKm2": 1.79,
+      "unterFlut": 0,
+      "hoehe": [450, 458],
+      "tiere": {
+        "kiemenbiber": 13,
+        "moderotter": 4,
+        "sporenhahn": 30,
+        "spuerfuchs": 9,
+        "wurzelkeiler": 38
+      },
+      "nachbarn": [
+        "aschefeld-gleisfeld",
+        "aschefeld-kieswerk",
+        "aschefeld-werk"
+      ]
+    },
+    {
+      "id": "aschefeld-kieswerk",
+      "zeichen": "H",
+      "name": "Kieswerk",
+      "kern": [1600, 1450],
+      "begruendung": "Abbaufläche mit Förderband am südöstlichen Rand, bei Estner. Zwei Kilometer vom Werk.",
+      "zufluchten": [],
+      "verborgeneOrte": [],
+      "flaecheKm2": 1.73,
+      "unterFlut": 0,
+      "hoehe": [451, 469],
+      "tiere": {
+        "k7-wolf": 4,
+        "kiemenbiber": 7,
+        "moderotter": 4,
+        "sporenhahn": 29,
+        "spuerfuchs": 3,
+        "wurzelkeiler": 26
+      },
+      "nachbarn": [
+        "aschefeld-altarm",
+        "aschefeld-gleisfeld"
+      ]
+    }
+  ]
+}

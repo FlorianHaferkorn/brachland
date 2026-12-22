@@ -8,6 +8,19 @@ const RASTER = 48;
 const RAND_UV = .062;
 const BECKEN_RAND = new THREE.Vector4(-804.25, 600.45, 3.5, 5.1);
 const BECKEN_HOEHE = 453.24328;
+/** D731: So lange gilt das Spiegelbild bei stehender Kamera, in ms; mit einer Figur im Spiegel kürzer, damit ihre
+ * Bewegung nicht ruckt. In Bewegung bleibt es bei jedem zweiten Bild. Nur mit `?beckenhalt=1`, der Gewinn ist nicht belegt. */
+export const BECKENHALT = { ruhe: 250, figur: 100 };
+const HALT_AN = typeof location === 'undefined' || new URLSearchParams(location.search).get('beckenhalt') === '1';
+/** Steht die Kamera? Unter 1 mm und 0,01 Grad wandert im Spiegelbild kein Bildpunkt. */
+const STAND_WEG = .001, STAND_DREHUNG = .0002;
+
+/** Darf das vorhandene Spiegelbild noch einmal gezeigt werden? `weg` und `drehung` zählen ab der letzten Aufnahme. */
+export function haeltSpiegelbild(weg: number, drehung: number, alter: number, figur: boolean, schonKopiert: boolean): boolean {
+  if (HALT_AN && weg <= STAND_WEG && drehung <= STAND_DREHUNG && alter < (figur ? BECKENHALT.figur : BECKENHALT.ruhe)) return true;
+  return !schonKopiert && weg <= .12 && drehung < .045;
+}
+
 const KRAUT = /^(grass_medium_0[12]|nettle_plant|weed_plant_02|celandine_01|fern_02|shrub_sorrel_01|dandelion_01)(?:[_.-][0-9]+)?$/;
 
 // R8-Lotraster von Becken_Wasser auf Becken aus den Zielbau-GLBs. Z nimmt
@@ -46,6 +59,8 @@ export class Felsmuldenbecken {
   private letzteKarte: THREE.Texture | null = null;
   private letzterKartenstand = -1;
   private kopie = false;
+  private aufnahme = -Infinity;
+  private figurImSpiegel = false;
   private eingemessen = false;
 
   constructor(private readonly material: THREE.MeshStandardMaterial) {
@@ -114,10 +129,12 @@ uniform float uBeckenEingemessen;`)
     }
     kamera.getWorldQuaternion(this.drehung);
     const karte = this.material.envMap;
-    if (this.spiegel.uSpiegelAn.value && !this.kopie && licht === this.letztesLicht &&
+    const jetzt = performance.now();
+    if (this.spiegel.uSpiegelAn.value && licht === this.letztesLicht &&
       karte === this.letzteKarte && (karte?.version ?? -1) === this.letzterKartenstand &&
       this.linsenmatrix.equals(kamera.projectionMatrix) &&
-      this.position.distanceTo(this.letztePosition) <= .12 && this.drehung.angleTo(this.letzteDrehung) < .045) {
+      haeltSpiegelbild(this.position.distanceTo(this.letztePosition), this.drehung.angleTo(this.letzteDrehung),
+        jetzt - this.aufnahme, this.figurImSpiegel, this.kopie)) {
       this.kopie = true;
       return;
     }
@@ -149,7 +166,9 @@ uniform float uBeckenEingemessen;`)
       r.projectionMatrix.copy(this.teilprojektion);
     }
     r.projectionMatrixInverse.copy(r.projectionMatrix).invert();
+    this.figurImSpiegel = false;
     this.zeichne(gl, szene);
+    this.aufnahme = jetzt;
     this.letztesLicht = licht;
     this.letzteKarte = karte;
     this.letzterKartenstand = karte?.version ?? -1;
@@ -188,7 +207,7 @@ uniform float uBeckenEingemessen;`)
     const ziel = gl.getRenderTarget(), seite = gl.getActiveCubeFace(), mip = gl.getActiveMipmapLevel();
     const auto = gl.shadowMap.autoUpdate, schatten = gl.shadowMap.needsUpdate;
     const zeichne = gl.renderBufferDirect;
-    const kameraSpiegel = this.kamera;
+    const kameraSpiegel = this.kamera, merkeFigur = () => { this.figurImSpiegel = true; };
     try {
       gl.shadowMap.autoUpdate = gl.shadowMap.needsUpdate = false;
       gl.renderBufferDirect = function (kamera, ...argumente) {
@@ -196,6 +215,7 @@ uniform float uBeckenEingemessen;`)
         if (kamera === kameraSpiegel && (material.userData.istWasser ||
           KRAUT.test(objekt.name) || KRAUT.test(material.name) || objekt.name.startsWith('Grasteppich') ||
           geo.hasAttribute('aZelle') || geo.hasAttribute('aFenster'))) return;
+        if (kamera === kameraSpiegel && objekt instanceof THREE.SkinnedMesh) merkeFigur();
         zeichne.call(this, kamera, ...argumente);
       };
       gl.setRenderTarget(this.ziel);

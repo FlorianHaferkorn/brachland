@@ -40,14 +40,17 @@ import {
 } from './echtzeit.js';
 import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
 import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
+import { neuerStueckKampf, taktStueckKlang } from '../ton/stueckton.js';
 import { drueckeReinigen, rolleImGriff, reinigenLage, GRIFF_MELDUNG } from './markengriff.js';
 import { kampfbericht, KREATUR_DER_ART, type Kampfbericht } from './kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from './kampfabschluss.js';
 import { neuerWildrueckzug } from './wildrueckzug.js';
+import { WACHCLIP, fuehreSatz, neuerSatz, wachBild, type Satz, type Wachbild } from './wachclip.js';
 import { useMarionette } from '../scenes/Marionette.js';
 import { useGelenktier } from '../scenes/Gelenktier.js';
 import { MOLCH, molchTat } from '../world/molch-bewegung.js';
-import { baueStufen, TIERFEIN } from '../world/gelenktier.js';
+import { baueStufen, teileSkelett, TIERFEIN } from '../world/gelenktier.js';
+import { ziehHaare, ziehHaareSanft } from '../world/haarzug.js';
 import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
@@ -287,6 +290,8 @@ export interface KampfFigur {
   rolleDauer: number;
   /** Blickrichtung der laufenden Rolle, oder null für eine Rolle auf der Stelle. */
   rolleBlick: number | null;
+  /** Wie viele Gegner noch stehen (D796: Zweikampfkamera nur gegen einen). */
+  gegner?: number;
   /** Das aufgeschaltete Ziel (Brusthöhe), oder null. Die Kamera rahmt danach. */
   fokus: { x: number; y: number; z: number } | null;
   /** Sekunden in der aktuellen Phase und die Phasen des laufenden Schlags — die Figur legt den Clip darauf (D168). */
@@ -372,6 +377,10 @@ interface Puppe {
   /** Von welcher Seite der letzte Treffer kam (D173) — wählt `Idle_HitReact_Left`/`_Right`. */
   seite: 'Left' | 'Right';
   art: GegnerArt;
+  /** D795: Clip der Wachlinie in diesem Bild (`wachclip.ts`), `null` = wie jedes Tier; `gehalten`: im Griff der Marke. */
+  wach?: Wachbild | null;
+  gehalten?: boolean;
+  satz: Satz;
   rig?: Rig;
   gang?: (g: number) => void;
   zeit?: (t: number) => void;
@@ -412,6 +421,8 @@ type PlatzProps = {
   gesperrt: React.RefObject<boolean>;
   /** Gemeinsame Wahl zwischen freier Welt und Begegnung. */
   waffenwahl?: React.RefObject<WaffenArt | undefined>;
+  /** D797: Wer etwas in die Hand nimmt, setzt ihn; im freien Gang steckt die Figur dann die Waffe weg. */
+  waffeWeg?: React.RefObject<boolean>;
   /** Tatsächlicher Spielerzustand für das HUD im freien Modus. */
   weltleben?: React.RefObject<{ wert: number; maximum: number } | null>;
   /** D780: Lebensvorrat der Spielfigur über Begegnungen hinweg. Ohne Angabe (Übungsplatz) beginnt jede Runde voll. */
@@ -462,7 +473,7 @@ type FreieEingabe = () => { vor: number; seit: number; rennen: boolean } | null;
 
 /** Gleiche Spieleraktionen ohne Aufstellung, Ziel, Marke oder Abschluss. */
 export function FreieSpieleraktionen(props: Pick<PlatzProps,
-  'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
+  'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'waffeWeg' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
   & { freieEingabe: FreieEingabe }) {
   return <KampfplatzKern {...props} aufstellung={KEINE_GEGNER} leiber={KEINE_LEIBER} rigs={KEINE_RIGS} />;
 }
@@ -506,7 +517,8 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
   const grathorn = useGLTF('/creatures/grathorn.glb').scene;
   const wolf = useGLTF('/creatures/k7-wolf.glb').scene;
   // Die Kampfvarianten mit Rig (D172). Die statischen bleiben geladen: Sie tragen den Anbau.
-  const wolfRig = useGLTF(WOLF_IM_SPIEL.datei);
+  const wolfRig = useGLTF(WOLF_IM_SPIEL.datei), haare = ziehHaareSanft(wolfRig.scene);
+  if (haare) throw haare; // D859: wie beim Laden warten (Suspense), bis die Haarkarten stehen
   const grathornRig = useGLTF('/creatures/kampf/grathorn.glb');
   const fuchs = useGLTF('/creatures/spuerfuchs.glb').scene, gams = useGLTF('/creatures/nebelgams.glb').scene;
   const fuchsRig = useGLTF('/creatures/kampf/spuerfuchs.glb'), gamsRig = useGLTF('/creatures/kampf/nebelgams.glb');
@@ -650,6 +662,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
   // D764: Ein Modell mit eigenem Fell und Befall behält Netze und Material; nur das Fell blitzt bei Treffern auf.
   const fell = obj.getObjectByName('Fell') as THREE.SkinnedMesh | undefined;
   if (fell?.isSkinnedMesh) {
+    ziehHaare(obj); teileSkelett(obj);
     const material = (fell.material as THREE.MeshStandardMaterial).clone();
     obj.traverse(o => {
       if (!(o as THREE.SkinnedMesh).isSkinnedMesh) return;
@@ -705,7 +718,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
 }
 
 function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, marionette, leiber, rigs, onEnde, abschluss,
-  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, waffenwahl, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
+  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
   PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
   const freiInWelt = freieEingabe !== undefined;
   const aktiveFreieEingabe = useRef(freieEingabe);
@@ -729,7 +742,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   }, [figur, stand]);
   /** D427: zuletzt vertonter Schwung und Phase der Spielerin (Rolle beginnt, Schwung wird aktiv). */
   const tonZustand = useRef({ schwung: -1, phase: 'bereit' as Kaempfer['phase'] });
-  useEffect(() => { ladeKampfton(); }, []);
+  useEffect(() => { ladeKampfton(); neuerStueckKampf(); }, []);
   const ende = useRef<number | null>(null);
   /** D458: Standorte der Posenprobe (`?posenprobe=1`). */
   const probe = useRef<{ x: number; z: number; blick: number }[] | null>(null);
@@ -959,7 +972,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       kranz.visible = false;
       gruppe.add(leibGruppe, bogen, kranz);
       wurzel.add(gruppe);
-      puppen.push({ gruppe, leib: leibGruppe, koerper, bogen, kranz, blitz: -1, seite: 'Right', art, rig, gang, zeit, vorher: { x: NaN, z: NaN }, abgang: 0,
+      puppen.push({ gruppe, leib: leibGruppe, koerper, bogen, kranz, blitz: -1, seite: 'Right', art, satz: neuerSatz(), rig, gang, zeit, vorher: { x: NaN, z: NaN }, abgang: 0,
         fein, zusatz: neuerZusatz(), ansage: { ...neuerZusatz(), spannung: 0 }, hang: { nick: 0, roll: 0, hub: 0 }, wende: null, weg: { x: 0, z: 0, v: 0 },
         gedeckt: -1e9, stossSeit: -1, fokus: { x: 0, y: 0, z: 0 } });
     }
@@ -1291,6 +1304,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       spieleKampfton({ art: 'schritt' }, s.werte.rolle.dauer * KAMPFTON.schrittNachRolle);
     }
     tz.phase = s.phase;
+    // D824: Ton zum Wolf (Heulen, Ansage, Griff, Ausgang).
+    if (zeichnung) taktStueckKlang(w.gegner.flatMap((g, i) => (zeichnung.puppen[i]?.art !== 'wolf' ? [] : [{ id: g.id, phase: g.phase,
+      leben: g.leben, lebenMax: g.werte.lebenMax, reinigung: g.reinigung ?? 0, ausgang: g.ausgang,
+      abstand: Math.hypot(g.x - s.x, g.z - s.z), griff: s.phase === 'reinigen' && w.marke?.ziel === g.id }])));
 
     // ---- Übungsplatz neu aufstellen
     // D187: In der Galerie fällt niemand — Leben zurück, bevor das Ende zählt.
@@ -1322,7 +1339,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     const lage = zeichnung ? reinigenLage(w) : undefined;
     if (zeichnung) {
       const t0 = performance.now();
-      w.gegner.forEach((g, i) => zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s, r3f.camera.position));
+      w.gegner.forEach((g, i) => {
+        zeichnung.puppen[i].gehalten = w.marke?.ziel === g.id;
+        zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s, r3f.camera.position);
+      });
       if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
         const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
         pu.leib.visible = false;
@@ -1380,6 +1400,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       }
     }
 
+    if (waffeWeg?.current && freiInWelt && frei(s)) { gezogen.current = false; waffeWeg.current = false; }
     if (figur && freiInWelt && frei(s) && !gezogen.current) figur.current = null;
     else if (figur) {
       const z = zaehler.current;
@@ -1394,6 +1415,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         schlagDauer: sl.vorlauf + sl.aktiv + sl.erholung,
         rolleDauer: sw.rolle.dauer,
         rolleBlick: s.rolleX !== 0 || s.rolleZ !== 0 ? Math.atan2(-s.rolleX, -s.rolleZ) : null,
+        gegner: w.gegner.reduce((n, g) => n + (g.phase === 'gefallen' ? 0 : 1), 0),
         // Gefallen gibt es nichts mehr zu rahmen — die Kamera geht zurück hinter die Figur.
         fokus: zk && s.phase !== 'gefallen' ? { x: zk.x, y: zk.y + zk.werte.hoehe * 0.7, z: zk.z } : null,
         zeit: s.zeit,
@@ -1445,6 +1467,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
  * oben (`abgang.aufgabeHalten`).
  */
 function abgangWarten(pu: Puppe, g: Kaempfer, fein: boolean): number {
+  // D795: Die gereinigte Wachlinie schüttelt sich erst zu Ende.
+  if (g.ausgang === 'gereinigt' && g.werte.wache && pu.rig?.aktion('Schuetteln')) return WACHCLIP.Schuetteln.ende;
   return ABGANG.warten + (fein && pu.fein && g.ausgang === 'verschont' && RIG[pu.art]?.linien ? GEGNERBILD.abgang.aufgabeHalten : 0);
 }
 
@@ -1660,6 +1684,13 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
       }
     }
   }
+  // D795: Eigener Clip der Wachlinie — er trägt Ausholen, Haken und Sturz selbst; die Zusatzposen darüber entfallen.
+  // Vom Leib bleibt nur der Satz, so weit, dass das Maul die Spielerin im Augenblick des Schadens erreicht.
+  const wach = pu.wach = pu.rig ? wachBild(g, g.phase === 'gefallen' ? pu.weg.v : v, !!pu.gehalten, n => !!pu.rig!.aktion(n)) : null;
+  if (wach) {
+    leereZusatz(zu);
+    l.position.set(0, 0, -fuehreSatz(pu.satz, g, Math.hypot(sp.x - g.x, sp.z - g.z), sp.werte.radius, dt)); l.rotation.set(0, 0, 0);
+  }
   // D427: Antwort des Leibs auf den Treffer nach Impuls (Δv = J / m): kippt und gibt vom Angreifer weg nach,
   // schnell (ein Viertel der Dauer) und klingt aus. Auf die Pose der Phase addiert, im Raum der Gruppe.
   const re = pu.reaktion;
@@ -1714,6 +1745,9 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
 }
 const HANG = { hub: 0, nick: 0, roll: 0 };
 
+/** D795: Der eigene Clip der Wachlinie — ausser sie zuckt im Stehen oder Gehen unter einem Treffer. */
+const wachJetzt = (pu: Puppe, g: Kaempfer, jetzt: number): Wachbild | null => (g.phase === 'bereit' && jetzt - pu.blitz < 450 ? null : pu.wach ?? null);
+
 /**
  * Clip nach Phase (D172), wie bei der Spielerin: Der Angriff wird nicht abgespielt, sondern seine
  * Zeit je Bild gesetzt — Vorlauf auf 0…Scheitel, Aktiv auf Scheitel…Durchzug, Erholung auf den Rest.
@@ -1724,7 +1758,13 @@ function spieleRig(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: number)
   const r = pu.rig!, cfg = RIG[pu.art]!;
   const s = g.schlag;
   let ziel: THREE.AnimationAction | null = null, blende = 0.2, neu = false, zeit: number | null = null;
-  if (g.phase === 'gefallen' && g.ausgang) {
+  const wach = wachJetzt(pu, g, jetzt);
+  if (wach) {
+    ziel = r.aktion(wach.clip)!; zeit = wach.zeit; blende = wach.schleife ? 0.2 : 0.1;
+    ziel.setLoop(wach.schleife ? THREE.LoopRepeat : THREE.LoopOnce, wach.schleife ? Infinity : 1); ziel.clampWhenFinished = !wach.schleife;
+    ziel.timeScale = wach.rate;
+    if (g.schwung !== r.schwung) { r.schwung = g.schwung; neu = true; }
+  } else if (g.phase === 'gefallen' && g.ausgang) {
     // D417: kein eigener Clip — stehen, dann der Gang der Welt (Walk), wie ein Tier, das nichts mehr will.
     const geht = g.zeit > ABGANG.warten && pu.abgang < ABGANG.weit;
     ziel = geht ? r.aktion('Walk') ?? r.aktion('Idle') : r.aktion('Idle');
@@ -1852,7 +1892,19 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
     return schleife(mensch ? F.teil(name)?.unter ?? r.aktion(name) : r.aktion(name));
   };
 
-  if (g.phase === 'gefallen' && g.ausgang) {
+  const wach = wachJetzt(pu, g, jetzt);
+  if (wach) {
+    unten = wach.schleife ? schleife(r.aktion(wach.clip)) : einmal(r.aktion(wach.clip));
+    zeit = wach.zeit; rate = wach.rate; schluessel = `wach:${wach.clip}`; F.gleiten = 0;
+    const schlag = g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'erholung', liegt = wach.clip === 'Zusammenbruch';
+    dauer = schlag ? ub.angriff : wach.schleife ? ub.gang : ub.treffer;
+    // Im Haken und im Zusammenbruch sieht er niemanden an; im Hinken auch nicht — er geht nur noch seine Runde.
+    blick = schlag || (g.phase === 'bereit' && !g.hinkt);
+    straff = g.phase === 'vorlauf' ? 0.5 : schlag || liegt ? 1 : 0;
+    halten = wach.schleife || g.phase === 'vorlauf'; fuesse = !liegt; steht = g.phase === 'bereit' && v < 0.15;
+    if (g.phase === 'gefallen') { gier = pu.wende ?? g.blick; tempo = pu.weg.v; steht = true; }
+    if (g.schwung !== r.schwung) { r.schwung = g.schwung; neu = true; }
+  } else if (g.phase === 'gefallen' && g.ausgang) {
     // Abgang (D417/D426): stehen (das Tier schüttelt sich, der Mensch hält die Hände oben), abwenden, gehen.
     const geht = pu.weg.v > 0.05;
     gier = pu.wende ?? g.blick; blick = false; tempo = pu.weg.v;

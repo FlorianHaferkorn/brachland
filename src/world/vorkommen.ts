@@ -30,6 +30,8 @@ export interface Vorkommen {
   mutation: number;
   position: [number, number, number];
   drehung: number;
+  /** Geht nicht umher. */
+  ruht?: boolean;
 }
 
 /**
@@ -179,12 +181,12 @@ export function rueckkehrVorkommen(
 }
 
 /** Ein Tier an festem Platz (D809), Meter und Bogenmass. */
-export interface Einzeltier { id: string; kreatur: string; stufe: number; x: number; z: number; drehung: number }
+export interface Einzeltier { id: string; kreatur: string; stufe: number; x: number; z: number; drehung: number; /** Bleibt an seinem Platz (D868). */ ruht?: boolean }
 
 export function einzelvorkommen(
   tiere: readonly Einzeltier[] | undefined, stufenZahl: (kreatur: string) => number, hoeheAn: (x: number, z: number) => number,
 ): Vorkommen[] {
-  return (tiere ?? []).map(({ id, kreatur, stufe, x, z, drehung }) => ({
-    id, kreatur, stufe, mutation: mutationBei(stufe, stufenZahl(kreatur)), position: [x, hoeheAn(x, z), z], drehung,
+  return (tiere ?? []).map(({ id, kreatur, stufe, x, z, drehung, ruht }) => ({
+    id, kreatur, stufe, mutation: mutationBei(stufe, stufenZahl(kreatur)), position: [x, hoeheAn(x, z), z], drehung, ...(ruht && { ruht }),
   }));
 }

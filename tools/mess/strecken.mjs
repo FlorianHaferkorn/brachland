@@ -9,6 +9,11 @@
  * --profil --gruppen 14 schaltet statt des Gangs die 14 dreiecksreichsten Gruppen einzeln ab und trennt Geometrie von Fläche.
  *   Mit --geometrie laufen dabei alle Gruppen in einem Ausschnitt von einem Pixel: Es zählen nur Eckpunkte, Aufrufe und Schatten.
  *   Der Zusatz &messaniso=N in einer Variante stellt die anisotrope Filterung aller Bodenscans zur Laufzeit um.
+ * --profil --rang --sonde misst echte Bildzeiten im Stand ohne Zwischenwarten: ohne je eine Familie, Boden abgewandelt, volles Bild und ein Bildpunkt.
+ *   Mit --boden --ersatz <json> gehen eigene Fälle [[Name, [alt, neu], …], …] ins Bodenprogramm, jeder direkt neben einer unveränderten Kopie.
+ *   Mit --boden dazu das Bodenprogramm, das an immer späteren Stellen endet. Frühe Zeilen fallen zu niedrig aus, solange die Grafikkarte kalt ist.
+ * --profil --fest liest die Zeitmesser der Grafikkarte je Durchgang und die Skriptzeit: wie im Spiel, bei einem Bildpunkt, bei einem Dreieck je Aufruf,
+ *   ohne Schatten, ohne Spiegel und ohne je eine Familie. Die Zeitmesser der Durchgänge überlappen sich: nicht addieren, nur Zeilen vergleichen.
  * --profil --rang ordnet die Netze nach Familien (Boden, Gras, Laub, Häuser, Bauten, Figuren …) und misst bei einem Pixel je Familie dreimal:
  *   ohne sie, sie allein, und alle übrigen Netze mit einem einfachen Programm. Dazu Eckpunkte, Dreiecke und Varyings im Blick.
  * --profil --stand lässt den Gang weg: Durchgänge im Stand je Variante, zum Vergleich einzelner Schalter.
@@ -35,12 +40,19 @@ export const STRECKEN = {
   talweg: { region: 'oental', punkte: antritt.slice(0, 7) },
   felsmulde: { region: 'oental', punkte: [[-814, 597.2], [-775, 604.8], [-800, 600], [-775, 604.8]] },
   fahlmoos: { region: 'fahlmoos', punkte: messroute('ort:fahlmoos').punkte },
+  // „Das Stück“ (`content/stueck/der-eimer.json`, D809): Schöpfstelle am Bach → Felsmulde → zurück, gemessen in drei Abschnitten.
+  // Der Wolf steht bei −790/594, also auf `stueck-mulde`; Leute, Wolf und Hasen erscheinen nur mit `--variante "stueck=&stueck=1"`.
+  'stueck-bach': { region: 'oental', punkte: [[-63, 33], [-103, 63], [-135, 91]] },
+  'stueck-weg': { region: 'oental', punkte: [[-485, 461], [-491, 501], [-495, 515], [-523, 535]] },
+  'stueck-mulde': { region: 'oental', punkte: [[-723, 585], [-763, 585], [-801, 585], [-811, 595]] },
+  // Dorf beim Wirt: gehört nicht zum Stück, war am 22.12.2026 Messort für D727 bis D731.
+  'stueck-dorf': { region: 'oental', punkte: [[696.3, -656.8], [689, -663], [685, -663], [645, -623], [621, -599]] },
 };
 
 const { values: w } = parseArgs({ options: {
   port: { type: 'string', default: '4181' }, strecke: { type: 'string', multiple: true }, variante: { type: 'string', multiple: true },
   dichte: { type: 'string', default: '2' }, laeufe: { type: 'string', default: '1' }, vorlauf: { type: 'string', default: '20' }, dauer: { type: 'string', default: '20' },
-  gedeckelt: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
+  gedeckelt: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, sonde: { type: 'boolean' }, fest: { type: 'boolean' }, ersatz: { type: 'string' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
 } });
 const namen = w.strecke ?? Object.keys(STRECKEN);
 for (const n of namen) if (!STRECKEN[n]) throw Error('Unbekannte Strecke ' + n);
@@ -70,10 +82,10 @@ const kerne = () => cpus().reduce((n, { times: t }) => [n[0] + t.idle, n[1] + t.
 const belegt = (a, b) => 1 - (b[0] - a[0]) / Math.max(1, b[1] - a[1]);
 
 /** Im Browser: 40 Bilder im Stand. Nach jedem Durchgang liest ein Pixel das Ziel zurück, die GPU ist damit fertig. */
-async function durchgaenge([gruppen, geometrie, bodenteile, rang]) {
+async function durchgaenge([gruppen, geometrie, bodenteile, rang, sonde, fest, ersatz]) {
   let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
   const s = wurzel.getState(), r = s.gl, gl = r.getContext(), info = r.info.render, pixel = new Uint8Array(4), halb = new Float32Array(4);
-  let aktiv = false, bilder = 0, zeiten = {}, ohnePixel = false;
+  let aktiv = false, bilder = 0, zeiten = {}, ohnePixel = false, amHimmel = false, kante = 1, ohneRaster = false, mitSchatten = false, frei = false;
   const warte = () => { const t = performance.now(); r.getRenderTarget()?.texture.type === 1016 ? gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, halb) : gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return performance.now() - t; };
   const buche = (name, cpu, gpu, aufrufe, dreiecke) => { const z = zeiten[name] ??= { cpu: 0, gpu: 0, aufrufe: 0, dreiecke: 0 }; z.cpu += cpu; z.gpu += gpu; z.aufrufe += aufrufe; z.dreiecke += dreiecke; };
   const nenne = (szene, kamera) => {
@@ -82,19 +94,27 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang]) {
     return u.uRadius ? 'Verdeckung' : u.uSchwelleHell ? 'Lichter' : u.uRichtung ? 'Weichzeichnen' : u.tHell ? 'Lichtschacht' : u.uKasten ? 'Volumennebel'
       : u.uVorherVP ? 'Verlauf' : u.tBloom ? 'Komposition' : u.tQuelle ? 'Ausgabe' : 'Sonstiges';
   };
+  // gl.finish() wartet in Chrome nicht auf die GPU; nur ein Rücklesen tut es. Dafür ein eigenes Ziel mit einem Bildpunkt.
+  const leseziel = gl.createFramebuffer(), lesebild = gl.createRenderbuffer(), altesBild = gl.getParameter(gl.RENDERBUFFER_BINDING), altesZiel = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, lesebild); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 1, 1); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, leseziel);
+  gl.framebufferRenderbuffer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, lesebild); gl.bindRenderbuffer(gl.RENDERBUFFER, altesBild); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, altesZiel);
+  const warteAufGpu = () => { const t = performance.now(), alt = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, leseziel); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, alt); return performance.now() - t; };
   const zeichne = r.render, schatten = r.shadowMap.render; let innen = null;
   r.shadowMap.render = function (...a) {
+    if ((ohnePixel || frei) && !mitSchatten) return;
     if (!aktiv || !a[0].length) return schatten.apply(this, a);
     const c = info.calls, d = info.triangles, t = performance.now(); schatten.apply(this, a);
-    const cpu = performance.now() - t; gl.finish(); const gpu = performance.now() - t - cpu;
+    const cpu = performance.now() - t, gpu = warteAufGpu();
     if (info.calls > c) { buche('Schatten', cpu, gpu, info.calls - c, info.triangles - d); innen = { ms: cpu + gpu, aufrufe: info.calls - c, dreiecke: info.triangles - d }; }
   };
   r.render = function (szene, kamera) {
+    if (frei && szene === window.__szene && kamera === s.camera && kante !== null) { // ohne Zwischenwarten: nur die Schere setzen
+      const z = r.getRenderTarget(); if (z) { const alt = z.scissor.clone(), an = z.scissorTest; z.scissor.set(0, 0, kante, kante); z.scissorTest = true; r.setRenderTarget(z); zeichne.call(this, szene, kamera); z.scissor.copy(alt); z.scissorTest = an; r.setRenderTarget(z); return; } }
     if (!aktiv) return zeichne.call(this, szene, kamera);
     // Schere auf 1 Pixel: Eckpunkte und Aufrufe bleiben, die Flächenarbeit entfällt.
     const ziel = ohnePixel && szene === window.__szene ? r.getRenderTarget() : null, schere = ziel && [ziel.scissor.clone(), ziel.scissorTest];
-    if (ziel) { ziel.scissor.set(0, 0, 1, 1); ziel.scissorTest = true; r.setRenderTarget(ziel); }
-    innen = null; const c = info.calls, d = info.triangles, t = performance.now(); zeichne.call(this, szene, kamera);
+    if (ziel) { ziel.scissor.set(0, amHimmel ? ziel.height - 1 : 0, kante, kante); ziel.scissorTest = true; r.setRenderTarget(ziel); }
+    innen = null; const c = info.calls, d = info.triangles, t = performance.now(); if (ziel && ohneRaster) gl.enable(gl.RASTERIZER_DISCARD); zeichne.call(this, szene, kamera); if (ziel && ohneRaster) gl.disable(gl.RASTERIZER_DISCARD);
     const cpu = performance.now() - t; const gpu = warte();
     buche(nenne(szene, kamera), cpu - (innen?.ms ?? 0), gpu, info.calls - c - (innen?.aufrufe ?? 0), info.triangles - d - (innen?.dreiecke ?? 0));
     if (ziel) { ziel.scissor.copy(schere[0]); ziel.scissorTest = schere[1]; r.setRenderTarget(ziel); }
@@ -143,18 +163,80 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang]) {
     const zeile = (name, netze, e) => { const z = e.zeiten.Hauptbild ?? { cpu: 0, gpu: 0, aufrufe: 0, dreiecke: 0 }; zeilen.push([name, netze, z.cpu + z.gpu, z.aufrufe, z.dreiecke / 1e3, z.cpu]); };
     const schlicht = alle.map(([, , m]) => [].concat(m)[0]).find(m => m.type === 'MeshBasicMaterial').clone(); schlicht.map = null; schlicht.transparent = false; schlicht.onBeforeCompile = () => {}; schlicht.customProgramCacheKey = () => 'messung-schlicht';
     const vereinfache = drin => { for (const [o, , m] of alle) if (drin(o) && ![].concat(m).some(x => x.isShaderMaterial)) o.material = Array.isArray(m) ? m.map(() => schlicht) : schlicht; };
-    const zurueck = () => { for (const [o, maske, m] of alle) { o.layers.mask = maske; o.material = m; } };
+    const zurueck = () => { for (const [o, maske, m] of alle) { o.layers.mask = maske; o.material = m; } amHimmel = ohneRaster = mitSchatten = false; kante = frei ? null : 1; };
     const faelle = [['alles', () => {}], ['alle einfach', () => vereinfache(() => true)], ['keine Netze', () => { for (const [o] of alle) o.layers.mask = 0; }]];
     for (const [k, netze] of fam) { const drin = new Set(netze);
       faelle.push(['ohne ' + k, () => { for (const o of netze) o.layers.mask = 0; }], ['nur ' + k, () => { for (const [o] of alle) if (!drin.has(o)) o.layers.mask = 0; }],
         ['übrige einfach, echt: ' + k, () => vereinfache(o => !drin.has(o))], ['einfach: ' + k, () => vereinfache(o => drin.has(o))]); }
     // Eckpunkte oder Fläche? Dasselbe Material mit leerem Fragmentprogramm, und mit vollem Fragmentprogramm, aber allen Ecken außerhalb des Bildes.
     const teilklone = new Map(), abgewandelt = (m, art) => { if (m.isShaderMaterial) return m; const key = art + m.uuid; if (teilklone.has(key)) return teilklone.get(key);
-      const n = m.clone(); n.onBeforeCompile = (sh, g) => { m.onBeforeCompile(sh, g); if (art === 'leer') sh.fragmentShader = sh.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/, '$&\n  gl_FragColor = vec4(.4); if (true) return;\n');
+      const n = m.clone(); n.defines = { ...m.defines }; n.onBeforeCompile = (sh, g) => { m.onBeforeCompile(sh, g); if (art === 'kopie') return; if (art === 'leer') sh.fragmentShader = sh.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/, '$&\n  gl_FragColor = vec4(.4); if (true) return;\n');
+        else if (art === 'frueh') sh.fragmentShader = sh.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/, '$&\n  if (gl_FragCoord.x > -1.0) { gl_FragColor = vec4(.4); return; }\n'); // nicht wegkürzbar: Varyings und Eckpunktarbeit bleiben
         else sh.vertexShader = sh.vertexShader.replace(/\}\s*$/, '  gl_Position = vec4(2., 2., 2., 1.);\n}'); };
       n.onBeforeRender = m.onBeforeRender; n.customProgramCacheKey = () => `messung-${art}-${m.customProgramCacheKey()}`; teilklone.set(key, n); return n; };
     for (const k of ['Boden', 'Häuser', 'Bäume und Laub']) { const drin = new Set(fam.get(k) ?? []); if (!drin.size) continue;
-      for (const [titel, art] of [['leeres Fragmentprogramm', 'leer'], ['Ecken außerhalb', 'weg']]) faelle.push([`nur ${k}, ${titel}`, () => { for (const [o, , m] of alle) if (!drin.has(o)) o.layers.mask = 0; else o.material = Array.isArray(m) ? m.map(x => abgewandelt(x, art)) : abgewandelt(m, art); }]); }
+      for (const [titel, art] of [['leeres Fragmentprogramm', 'leer'], ['Fragment bricht sofort ab', 'frueh'], ['Ecken außerhalb', 'weg']]) faelle.push([`nur ${k}, ${titel}`, () => { for (const [o, , m] of alle) if (!drin.has(o)) o.layers.mask = 0; else o.material = Array.isArray(m) ? m.map(x => abgewandelt(x, art)) : abgewandelt(m, art); }]); }
+    // Liegt der eine Bildpunkt auf teurem Boden, zählt seine Fläche mit. Gegenprobe mit einem Bildpunkt am oberen Rand.
+    for (const k of ['alles', 'alle einfach', 'keine Netze', 'nur Boden', 'nur Häuser', 'nur Bäume und Laub', 'nur Gras und Kraut']) { const f = faelle.find(([n]) => n === k); if (f) faelle.push([`${k === 'alles' || k === 'alle einfach' || k === 'keine Netze' ? 'nur zum Vergleich ' : ''}${k}, Bildpunkt oben`, () => { f[1](); amHimmel = true; }]); }
+    if (sonde) { // Echte Bildzeit ohne Zwischenwarten. Rücklesen zwischen den Durchgängen wartet je nach Ziel verschieden und verschiebt Kosten.
+      const boden = new Set((fam.get('Boden') ?? []).filter(o => ![].concat(o.material).some(m => m.isShaderMaterial))), tausche = (drin, art) => { for (const [o, , m] of alle) if (drin.has(o)) o.material = Array.isArray(m) ? m.map(x => abgewandelt(x, art)) : abgewandelt(m, art); };
+      const merkLage = new Map(), stelleZurueck = () => { for (const [o, l] of merkLage) o.renderOrder = l; merkLage.clear(); nachher?.(); zurueck(); };
+      let nachher;
+      const aus = drin => { for (const o of drin) o.layers.mask = 0; }, nurDie = drin => { for (const [o] of alle) if (!drin.has(o)) o.layers.mask = 0; };
+      const faelle2 = [['wie im Spiel', () => {}], ['ohne Schattenpass', () => { mitSchatten = false; }], ['ohne Netze', () => aus(alle.map(([o]) => o))], ...[...fam].map(([k, netze]) => [`ohne ${k}`, () => aus(netze)]), ['nur Boden', () => nurDie(boden)],
+        ['Boden unverändert kopiert', () => tausche(boden, 'kopie')], ['Boden bricht sofort ab', () => tausche(boden, 'frueh')], ['Boden leeres Fragmentprogramm', () => tausche(boden, 'leer')], ['Boden Ecken außerhalb', () => tausche(boden, 'weg')], ['Boden einfach', () => vereinfache(o => boden.has(o))],
+        ...[['Boden zuletzt', 900], ['Boden nach Häusern, vor Pflanzen', .4], ['Boden zuerst', -400]].map(([n, lage]) => [n, () => { for (const o of boden) { merkLage.set(o, o.renderOrder); o.renderOrder = lage; } }]),
+        ['Himmel, Fernland, Zwischenland zuletzt', () => { for (const [o] of alle) if (o.renderOrder <= -499) { merkLage.set(o, o.renderOrder); o.renderOrder = 950; } }]];
+      if (bodenteile) { // Woraus besteht die Bodenfläche? Nur die Kacheln mit dem großen Bodenprogramm.
+        const kacheln = new Set([...boden].filter(o => /brachland-boden/.test([].concat(o.material)[0].customProgramCacheKey()))), umbau = new Map();
+        let falle = 0; const mit = (f, fall = falle++) => () => { for (const o of kacheln) { const m = o.material, key = `${fall}|${m.uuid}`; /* je Fall eigen: gleicher Funktionstext hieß früher gleiches Programm */ if (!umbau.has(key)) { const n = m.clone(), nr = umbau.size; n.onBeforeRender = m.onBeforeRender; n.defines = { ...m.defines }; n.onBeforeCompile = (sh, g) => { m.onBeforeCompile(sh, g); sh.fragmentShader = f(sh.fragmentShader); }; n.customProgramCacheKey = () => `bodenteil-${nr}-${m.customProgramCacheKey()}`; umbau.set(key, n); } o.material = umbau.get(key); } };
+        const teil = (von, bis) => f => { const a = f.indexOf(von), b = f.indexOf(bis, a); if (a < 0 || b < 0) throw Error(`Shaderteil fehlt: ${von}`); return f.slice(0, a) + f.slice(b); };
+        const scan = ergebnis => f => `vec4 messScan(sampler2D t, vec2 u, vec2 a, vec2 b) { return ${ergebnis}; }\n` + f.replace(/textureGrad\s*\(/g, 'messScan(');
+        const bilder = new Set(), filter = gl.getExtension('EXT_texture_filter_anisotropic'); for (const o of kacheln) for (const u of Object.values(r.properties.get(o.material).uniforms ?? {})) if (u?.value?.isTexture && u.value.anisotropy > 1) bilder.add(u.value);
+        const stelle = n => { for (const t of bilder) { r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(t).__webglTexture); gl.texParameterf(gl.TEXTURE_2D, filter.TEXTURE_MAX_ANISOTROPY_EXT, n); } gefiltert = n !== 8; }; let gefiltert = false;
+        nachher = () => { if (gefiltert) stelle(8); for (const o of kacheln) o.receiveShadow = true; };
+        console.log('gefilterte Bilder', bilder.size, 'Kacheln', kacheln.size);
+        const ersetze = paare => mit(f => paare.reduce((s, [alt, neu]) => { if (!s.includes(alt)) throw Error('Stelle im Shader fehlt: ' + alt); return s.replaceAll(alt, () => neu); }, f));
+        if (ersatz) faelle2.splice(1, Infinity, ['ohne Bodenkacheln', () => aus(kacheln)], ...ersatz.flatMap(([n, ...paare]) => [['unverändert kopiert', ersetze([])], [n, ersetze(paare)]]));
+        else faelle2.splice(1, Infinity, ['ohne Bodenkacheln', () => aus(kacheln)], ['zuletzt gezeichnet', () => { for (const o of kacheln) { merkLage.set(o, o.renderOrder); o.renderOrder = 900; } }], ['unverändert kopiert', mit(f => f)],
+          ...[4, 2, 1].map(n => [`Filterung ${n} statt 8`, () => stelle(n)]), ['Scans ohne eigene Ableitung', mit(scan('texture(t, u)'))], ['Scans einfarbig', mit(scan('vec4(.5, .5, .9, .5)'))],
+          ['ohne Detailnormalen', mit(teil('float detailNah', 'normal = normalize(normal);'))], ['ohne Kornrelief', mit(teil('vec2 kornOrt', 'float detailNah'))],
+          ['ohne Parallaxen', mit(f => f.replace('if (pomGewicht > 0.01', 'if (false && pomGewicht > 0.01').replace('if (fpGewicht > 0.01)', 'if (false)'))],
+          ['ohne Schattenempfang', () => { for (const o of kacheln) o.receiveShadow = false; }], ['ohne Licht', mit(f => f.replace('#include <lights_fragment_begin>', 'reflectedLight.indirectDiffuse = diffuseColor.rgb;').replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', ''))],
+          ['einfaches Material', () => { for (const o of kacheln) o.material = schlicht; }],
+          // Das Programm endet an immer späteren Stellen; der Zuwachs von Zeile zu Zeile ist der Preis des Abschnitts dazwischen.
+          ...[['Beginn', '#include <map_fragment>', 'vec3(.3)'], ['Rauschen und Biomton', '  vec2 uvWiese = ', 'diffuseColor.rgb'], ['Relief-Suche', '#ifdef BODENSCAN_FARBE', 'diffuseColor.rgb + .001 * vec3(uvWiese, uvWald.x)'],
+            ['Farbscans', '  vec4 scanHoehe = ', 'diffuseColor.rgb * (sWiese + sWald + sSchutt + sFels).rgb'], ['Mischung und Narbe', '#include <alphamap_fragment>', 'diffuseColor.rgb'], ['Grundnormale', '  vec2 kornOrt = ', 'diffuseColor.rgb + .1 * normal'],
+            ['Kornrelief', '  float detailNah = ', 'diffuseColor.rgb + .1 * normal'], ['Detailnormalen', '#include <lights_physical_fragment>', 'diffuseColor.rgb + .1 * normal'], ['Sonne und Schatten', '#include <lights_fragment_maps>', 'reflectedLight.directDiffuse + reflectedLight.directSpecular'],
+            ['Umgebungslicht', '#include <opaque_fragment>', 'outgoingLight'], ['Nebel und Tonwert', null, '']].map(([n, stelle, farbe]) => [`endet nach: ${n}`, mit(f => { if (!stelle) return f; if (f.split(stelle).length !== 2) throw Error('Stelle im Shader fehlt: ' + stelle);
+              return f.replace(stelle, () => `\n  gl_FragColor = vec4(${farbe}, 1.); if (true) return;\n${stelle}`); })])); }
+      const intervall = async anzahl => { for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame); const t = performance.now(); for (let i = 0; i < anzahl; i++) await new Promise(requestAnimationFrame); return (performance.now() - t) / anzahl; }; // Mittel: Bei wenig CPU-Arbeit kommen Bilder stoßweise
+      const liste = (bodenteile ? [null] : [null, 1]).flatMap(k => faelle2.filter(([n]) => k === null || /^(wie|ohne (Schatten|Netze|Figuren|Bäume|Häuser|Gras))/.test(n)).map(([n, f]) => [`${k === null ? 'volles Bild' : 'ein Bildpunkt'} | ${n}`, () => { mitSchatten = true; kante = k; f(); }]));
+      if (fest) { // GPU-Zeit je Durchgang mit Zeitmessern der Grafikkarte, dazu Skriptzeit. Kein Zwischenwarten.
+        const uhr = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (!uhr) throw Error('Browser bietet keinen GPU-Zeitmesser');
+        let weg = {}, js = 0, beginn = 0, gezaehlt = 0, offen = null, laeuft = ''; const huelle = r.render, dunkel = r.shadowMap.render;
+        const zu = () => { if (laeuft) gl.endQuery(uhr.TIME_ELAPSED_EXT); const n = laeuft; laeuft = ''; return n; };
+        const auf = n => { if (!offen || !n) return; const q = gl.createQuery(); gl.beginQuery(uhr.TIME_ELAPSED_EXT, q); laeuft = n; offen.push([n, q]); };
+        r.render = function (sz, k) { if (weg.spiegel && sz === window.__szene && k !== s.camera) return; const n = zu(); auf(nenne(sz, k)); try { return huelle.call(this, sz, k); } finally { zu(); auf(n); } };
+        r.shadowMap.render = function (...a) { const n = zu(); auf('Schatten'); try { return dunkel.apply(this, a); } finally { zu(); auf(n); } };
+        const kuerze = (ziel, name, stelle, mal) => { const q = ziel?.[name]; if (!q) return; ziel[name] = function (...a) { if (weg.dreieck) { a[stelle] = Math.min(a[stelle], 3); if (mal) a[mal] = Math.min(a[mal], 1); } return q.apply(ziel, a); }; };
+        kuerze(gl, 'drawArrays', 2); kuerze(gl, 'drawElements', 1); kuerze(gl, 'drawArraysInstanced', 2, 3); kuerze(gl, 'drawElementsInstanced', 1, 4);
+        const viele = gl.getExtension('WEBGL_multi_draw'), drei = new Int32Array(4096).fill(3);
+        for (const [name, anzahl] of [['multiDrawElementsWEBGL', 6], ['multiDrawArraysWEBGL', 5]]) { const q = viele?.[name]; if (q) viele[name] = function (...a) { if (weg.dreieck) { a[name === 'multiDrawElementsWEBGL' ? 1 : 3] = drei; a[anzahl] = Math.min(a[anzahl], 1); } return q.apply(viele, a); }; }
+        s.internal.subscribe({ current: () => { beginn = performance.now(); if (offen) gezaehlt++; } }, -6000, pass.store); s.internal.subscribe({ current: () => { js += performance.now() - beginn; } }, 6000, pass.store);
+        const netzeVon = [...fam], stufen = [['wie im Spiel', {}], ['ein Bildpunkt', { punkt: 1 }], ['ein Bildpunkt, ein Dreieck je Aufruf', { punkt: 1, dreieck: 1 }], ['ohne Schattenpass', { schatten: 1 }], ['ohne Spiegel', { spiegel: 1 }],
+          ...netzeVon.map(([k, netze]) => [`ohne ${k}`, {}, netze]), ...netzeVon.map(([k, netze]) => [`ein Bildpunkt, ohne ${k}`, { punkt: 1 }, netze])];
+        const naechstes = () => new Promise(requestAnimationFrame);
+        const lies = async f => { const [name, was, ohne] = f; weg = was; mitSchatten = !was.schatten; kante = was.punkt ? 1 : null; if (ohne) aus(ohne); for (let i = 0; i < 8; i++) await naechstes();
+          js = 0; const t = performance.now(); for (let i = 0; i < 24; i++) await naechstes(); const wand = (performance.now() - t) / 24, skript = js / 24;
+          offen = []; gezaehlt = 0; for (let i = 0; i < 12; i++) await naechstes(); const fragen = offen; offen = null; const ab = performance.now(), gpu = {};
+          for (const [n, q] of fragen) { while (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) { if (performance.now() - ab > 8000) throw Error('GPU-Zeitmesser antwortet nicht'); await naechstes(); } gpu[n] = (gpu[n] ?? 0) + gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6 / gezaehlt; gl.deleteQuery(q); }
+          weg = {}; zurueck(); return { name, wand, skript, gpu, gestoert: gl.getParameter(uhr.GPU_DISJOINT_EXT) }; };
+        const tafel = []; frei = true; for (const runde of [stufen, [...stufen].reverse()]) for (const f of runde) tafel.push(await lies(f)); frei = false;
+        r.render = huelle; r.shadowMap.render = dunkel; schlicht.dispose(); return { ...gesamt, zeilen, abbruch, familien, tafel }; }
+      frei = true; for (const [, f] of liste) { f(); await intervall(2); stelleZurueck(); }
+      for (const runde of [liste, [...liste].reverse()]) for (const [n, f] of runde) { f(); zeilen.push([`Bildzeit | ${n}`, 0, await intervall(32), 0, 0, 0]); stelleZurueck(); }
+      frei = false; for (const n of teilklone.values()) n.dispose(); schlicht.dispose(); return { ...gesamt, zeilen, abbruch, familien }; }
     // Was lädt jedes Bild nach?
     const last = {}; for (const f of ['texImage2D', 'texSubImage2D', 'texSubImage3D', 'bufferData', 'bufferSubData', 'generateMipmap', 'useProgram', 'uniformMatrix4fv']) { const q = gl[f]; gl[f] = function (...a) { if (aktiv) { const e = last[f] ??= [0, 0]; e[0]++; const d = a.find(x => x?.byteLength); if (d) e[1] += d.byteLength; } return q.apply(this, a); }; }
     ohnePixel = true;
@@ -247,17 +329,22 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang]) {
 }
 
 async function profil(seite, name, punkte, blick, fehler) {
-  const d = await seite.evaluate(durchgaenge, [Number(w.gruppen), w.geometrie, w.boden, w.rang]);
+  const d = await seite.evaluate(durchgaenge, [Number(w.gruppen), w.geometrie, w.boden, w.rang || w.fest, w.sonde || w.fest, w.fest, w.ersatz ? JSON.parse(readFileSync(w.ersatz, 'utf8')) : null]);
   console.log(`${name}: Bildschleife im Stand mit Warten ${d.bildMs.toFixed(1)} ms\nDurchgang | CPU ms | GPU-Rest ms | Aufrufe | Tsd. Dreiecke`);
   for (const [n, z] of Object.entries(d.zeiten)) console.log([n, z.cpu.toFixed(2), z.gpu.toFixed(2), z.aufrufe.toFixed(0), (z.dreiecke / 1e3).toFixed(0)].join(' | '));
   if (w.stand) return;
-  if (w.rang) {
+  if (w.rang || w.fest) {
     const wert = n => { const t = d.zeilen.filter(z => z[0] === n).map(z => z[2]); return t.length ? t.map(x => x.toFixed(1)).join(' / ') : '–'; }, zahl = n => (n / 1e3).toFixed(0);
     console.log(`Ein Pixel, ms Hauptbild (zwei Ablesungen): alles ${wert('alles')}; alle Netze einfach ${wert('alle einfach')}; keine Netze ${wert('keine Netze')}`);
     console.log('Familie | Netze | im Blick | Tsd. Eckpunkte | Tsd. Dreiecke | MB Eckdaten | Varyings (Skalare, nach Eckpunkten gewichtet) | allein | ohne sie | übrige einfach | nur sie einfach | Beispiele');
     for (const f of d.familien.sort((a, b) => b.ecken - a.ecken)) { const v = Object.entries(f.varyings), n = v.reduce((q, [, x]) => q + x.ecken, 0) || 1;
       console.log([f.name, f.netze, f.gesehen, zahl(f.ecken), zahl(f.dreiecke), (f.attribute / 1048576).toFixed(0), v.reduce((q, [k, x]) => q + k * x.ecken, 0) / n | 0, wert('nur ' + f.name), wert('ohne ' + f.name), wert('übrige einfach, echt: ' + f.name), wert('einfach: ' + f.name), f.beispiele].join(' | ')); }
     for (const n of [...new Set(d.zeilen.map(z => z[0]))].filter(n => n.startsWith('nur '))) console.log(`${n}: ${wert(n)} ms, davon CPU ${d.zeilen.filter(z => z[0] === n).map(z => z[5].toFixed(1)).join(' / ')}, Aufrufe ${d.zeilen.find(z => z[0] === n)[3].toFixed(0)}, Tsd. Dreiecke ${d.zeilen.find(z => z[0] === n)[4].toFixed(0)}`);
+    for (const n of [...new Set(d.zeilen.map(z => z[0]))].filter(n => n.startsWith('Bildzeit'))) console.log(`${n} | ${wert(n)} ms`);
+    if (d.tafel) { const gaenge = [...new Set(d.tafel.flatMap(z => Object.keys(z.gpu)))], paar = (n, f) => d.tafel.filter(z => z.name === n).map(z => (f(z) ?? 0).toFixed(1)).join(' / ');
+      console.log(`GPU-Laufzeit ms (überlappt, nicht addieren) | ${gaenge.join(' | ')} | Skript | Bildzeit`);
+      for (const n of new Set(d.tafel.map(z => z.name))) console.log([n, ...gaenge.map(g => paar(n, z => z.gpu[g])), paar(n, z => z.skript), paar(n, z => z.wand)].join(' | '));
+      if (d.tafel.some(z => z.gestoert)) console.log('Warnung: Der Zeitmesser meldet eine Störung.'); }
     for (const [n, t] of Object.entries(d.nachladen ?? {})) console.log(`je Bild, ${n}: ${t}`);
     if (w.json) writeFileSync(w.json.replace(/\.json$/, '-rang.json'), JSON.stringify(d, null, 1));
     if (fehler.length) console.log(`UNGÜLTIG, Fehler auf der Seite: ${[...new Set(fehler)].slice(0, 3).map(t => t.slice(0, 500)).join('\n')}`);

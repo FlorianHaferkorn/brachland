@@ -6,7 +6,7 @@
  * und der Schulterversatz zählt mit — eine Kamera, die erst durch den Versatz in einem Stamm steht,
  * wird nicht genommen.
  */
-import { armMitSicht, freieLaenge, hangHebung, gierNachlauf, GIER_SPRUNG, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt, schulterSeite, SCHULTER_NAH, SCHULTER_BREIT } from '../src/kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, gierNachlauf, GIER_SPRUNG, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt, schulterSeite, SCHULTER_NAH, SCHULTER_BREIT, ZWEIKAMPF, zweikampfAnteil } from '../src/kampf/sichtlinie.js';
 
 let ok = 0, fehler = 0;
 function pruefe(was: string, gut: boolean, info = '') {
@@ -102,6 +102,27 @@ pruefe('Ausfahren weich', kuerzungSchritt(3, 0, 1 / 60) > 2.8 && kuerzungSchritt
   pruefe('mittleres Ziel: liegt neben der Figur', vorbei(3) >= 0.599 && vorbei(4) >= 0.599, `${vorbei(3).toFixed(2)} ${vorbei(4).toFixed(2)}`);
   pruefe('fernes Ziel: wie bisher', schulterSeite(15, 6) === SCHULTER_NAH);
   pruefe('ganz nah oder gleicher Ort: gedeckelt', schulterSeite(0, 6) === SCHULTER_BREIT);
+}
+
+{
+  // D796: Zweikampfkamera. Verdeckt ist, was aus Kamerasicht hinter der Säule der Figur (Radius 0,3 m) liegt.
+  const verdeckt = (d: number, arm: number, seite: number) => {
+    const k = [seite, Math.cos(0.32) * arm]; let v = 0, n = 0;
+    for (let l = -0.75; l <= 0.751; l += 0.15) for (let q = -0.2; q <= 0.201; q += 0.1) {
+      const dx = q - k[0], dz = -d + l - k[1], a = dx * dx + dz * dz, b = 2 * (k[0] * dx + k[1] * dz), c = k[0] ** 2 + k[1] ** 2 - 0.09, D = b * b - 4 * a * c;
+      n++; if (D > 0) { const t = (-b - Math.sqrt(D)) / 2 / a; if (t > 0 && t < 1) v++; }
+    }
+    return v / n;
+  };
+  for (const d of [1.2, 1.6]) {
+    const alt = verdeckt(d, 6, schulterSeite(d, 6)), arm = 6 * ZWEIKAMPF.arm, neu = verdeckt(d, arm, schulterSeite(d, arm, ZWEIKAMPF.frei, ZWEIKAMPF.breit));
+    pruefe(`Zweikampf auf ${d} m: höchstens halb so viel verdeckt`, neu <= alt / 2, `${alt.toFixed(2)} → ${neu.toFixed(2)}`);
+  }
+  // Bildhöhe des Wolfs (0,9 m hoch) auf 1,6 m, ohne den Seitenversatz — für das Verhältnis genügt das.
+  const gross = (arm: number, grad: number) => 1 / (Math.cos(0.32) * arm + 1.6) / Math.tan(grad * Math.PI / 360);
+  pruefe('der Gegner steht mindestens 40 % grösser im Bild', gross(6 * ZWEIKAMPF.arm, ZWEIKAMPF.winkel) >= 1.4 * gross(6, 55), (gross(6 * ZWEIKAMPF.arm, ZWEIKAMPF.winkel) / gross(6, 55)).toFixed(2));
+  pruefe('nah nur gegen einen, nur mit Ziel', zweikampfAnteil(2, 1) === 1 && zweikampfAnteil(2, 2) === 0 && zweikampfAnteil(null, 1) === 0);
+  pruefe('fern aus, dazwischen weich', zweikampfAnteil(9, 1) === 0 && zweikampfAnteil(7, 1) === 0.5);
 }
 
 console.log(`\n${ok} bestanden, ${fehler} fehlgeschlagen\n`);
