@@ -31,6 +31,13 @@ for (const o of netze) {
   const g = o.geometry.getAttribute('skinWeight');
   for (let i = 0; i < g.count; i++) assert(Math.abs(g.getX(i) + g.getY(i) + g.getZ(i) + g.getW(i) - 1) < .02, o.name + ' Gewichtssumme');
 }
+{ // D769: Das Gewebe der Jacke liegt auf der zweiten UV-Spur in echter Grösse, eine Kachel misst überall rund 12 cm.
+  const jacke = scene.getObjectByName('Female_Ranger_Body') as THREE.SkinnedMesh, mat = jacke.material as THREE.MeshStandardMaterial, uv = jacke.geometry.getAttribute('uv1'), pos = jacke.geometry.getAttribute('position'), idx = jacke.geometry.index!;
+  assert(mat.aoMap && mat.userData.webstoff, 'Gewebekachel'); assert.equal(mat.aoMap.channel, 1);
+  const P = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(jacke.bindMatrix), U = (i: number) => new THREE.Vector2(uv.getX(i), uv.getY(i)).multiply(mat.aoMap!.repeat); let raum = 0, bild = 0;
+  for (let t = 0; t < idx.count; t += 3) { const [a, b, c] = [0, 1, 2].map(k => idx.getX(t + k)), u = U(b).sub(U(a)), v = U(c).sub(U(a)); raum += P(b).sub(P(a)).cross(P(c).sub(P(a))).length(); bild += Math.abs(u.x * v.y - u.y * v.x); }
+  const kachel = Math.sqrt(raum / bild) * scene.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3()).y / 1.6; assert(kachel > .1 && kachel < .14, 'Gewebekachel misst ' + kachel);
+}
 // Jede Frisur der Auswahl ist vorhanden und schliesst die anderen aus.
 for (const haar of ['Buzzed', 'BuzzedFemale', 'SimpleParted', 'Long', 'Buns'] as const) {
   legeGestaltAn(scene, { ...STANDARD_HELD, haar }, 'oberflaeche');
@@ -102,6 +109,31 @@ for (let i = 0; i < 60 * 30; i++) {
 }
 assert.equal(zu, 1); assert(schlaege >= 9 && schlaege <= 12, 'Schläge in 30 s: ' + schlaege);
 assert.equal(baueLidschlag(new THREE.Group()), null);
+// D773: Netzgüte der Gesichtshaut. Spitze Splitter (Kante über dem Achtfachen der Höhe) verderben Schattierung und Mimik.
+{
+  const g = traeger[0]!.geometry, idx = g.index!, farbe = g.attributes.color!, e = [0, 1, 2].map(() => new THREE.Vector3()); let haut = 0, spitz = 0;
+  for (let i = 0; i < idx.count; i += 3) {
+    e.forEach((v, k) => v.fromBufferAttribute(g.attributes.position!, idx.getX(i + k)));
+    if (e.some((v, k) => v.y < 1.54 || v.y > 1.73 || v.z > -.03 || farbe.getW(idx.getX(i + k)) < .9)) continue;
+    const lang = Math.max(e[0]!.distanceTo(e[1]!), e[1]!.distanceTo(e[2]!), e[2]!.distanceTo(e[0]!)), doppelt = e[1]!.clone().sub(e[0]!).cross(e[2]!.clone().sub(e[0]!)).length();
+    haut++; if (lang * lang > 8 * doppelt) spitz++;
+  }
+  assert(haut > 8000, 'Gesicht zu grob: ' + haut); assert(spitz < .03 * haut, `Gesicht: ${spitz} von ${haut} Dreiecken sind Splitter`);
+}
+// D773: Blick und Ausdrücke. Der Blick bleibt unter 9 Grad und kehrt zurück, Augäpfel drehen sich ohne aus den Lidern zu treten.
+{
+  const kopf = traeger[0]!, form = kopf.morphTargetDictionary!, werte = kopf.morphTargetInfluences!;
+  for (const n of ['BlickSeite', 'BlickHoch', 'Laecheln', 'Ernst', 'Sorge']) assert(form[n] !== undefined, 'Form fehlt: ' + n);
+  let saat = 1; const wuerfel = () => (saat = saat * 16807 % 2147483647) / 2147483647, leben = baueLidschlag(scene, wuerfel)!;
+  let weit = 0, spruenge = 0, mitte = 0, alt = 0; const schritte = 60 * 60;
+  for (let i = 0; i < schritte; i++) { leben.schritt(1 / 60); const x = werte[form.BlickSeite!]!, y = werte[form.BlickHoch!]!; weit = Math.max(weit, Math.hypot(x, y)); if (Math.abs(x - alt) > .004) spruenge++; alt = x; if (Math.hypot(x, y) < .31) mitte++; }
+  assert(weit > .2 && weit <= .76, 'Blickweite ' + weit); assert(spruenge > 20, 'Blicksprünge ' + spruenge); assert(mitte > .7 * schritte, 'Blick meist nach vorn: ' + mitte / schritte);
+  leben.zeige('Laecheln', .8); for (let i = 0; i < 120; i++) leben.schritt(1 / 60); assert(Math.abs(werte[form.Laecheln!]! - .8) < .01);
+  leben.zeige(null); for (let i = 0; i < 180; i++) leben.schritt(1 / 60); assert.equal(werte[form.Laecheln!], 0);
+  const v = new THREE.Vector3(), farbe = kopf.geometry.attributes.color!, ruhe = new THREE.Vector3(); let bewegt = 0; werte.fill(0);
+  for (let i = 0; i < farbe.count; i++) { werte[form.BlickSeite!] = 0; kopf.getVertexPosition(i, ruhe); werte[form.BlickSeite!] = 1; const d = kopf.getVertexPosition(i, v).distanceTo(ruhe); if (d > .0005) { bewegt++; assert(farbe.getW(i) > .25 && farbe.getW(i) < .75, 'Blick bewegt Haut'); assert(d < .004); } }
+  assert(bewegt > 200, 'Augäpfel stehen still'); werte.fill(0);
+}
 
 const stoff = baueKleiderfall(scene)!;
 assert(stoff, 'Jackensaum fehlt');
