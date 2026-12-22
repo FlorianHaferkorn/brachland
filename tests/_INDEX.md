@@ -116,6 +116,7 @@ owns: *.test.ts
 | `kies.test.ts` | D569 prüft die stufenlose Vereinfachung des Ufergeschiebes über die projizierte Breite. |
 | `wehrbett.test.ts` | D578 vergleicht gepufferte und direkte Höhen bitgenau. D568 prüft die Spielhöhe, die Gewässertiefe und die Trennung von Wegen und Wasser am Stauwehr, mit `--welt` im Weltstandard. D576 prüft Bodenindex, Hang, Nahfläche und unabhängige Sichtfelder. |
 | `wehrspur.test.mjs` | D578 prüft Zeitfenster, überlappende GC-Ereignisse und fehlende oder abgebrochene Speicherungen. |
+| `taglicht.test.ts` | D746 prüft, dass es die Sonne von `klartag` bei 47,7° Nord gibt und die Vorgabe unverändert bleibt. |
 | `wehrwald.test.ts` | D568 prüft Wurzelstandorte in der GLB und in der Aussaat am Stauwehr. |
 | `spiegelausschnitt.test.ts` | Wasserschicht, Spiegel-Nahgrenze, leere Sicht und bilineare Proben beim TAA-Versatz. D577 prüft zusätzlich getrennte Wasserstücke, Wellen am Fels und einen verdeckten Bach. |
 | `ezblattschatten.test.ts` | D300: gezeichnetes Tiefenmaterial behält trotz three.js-Überschreibung bei Alpha-to-Coverage die Nadel-/Laubschwelle der Farbkarte. Prüft außerdem Feldboxen der Blattkarten und den LOD-Bestand beim Wechsel zwischen Farb- und Schattenkamera. |

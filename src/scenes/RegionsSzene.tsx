@@ -60,7 +60,7 @@ import { baueAbsetzbecken, beckenBodenBereit, beckenNahkacheln, leseBeckenmessun
          waehleBeckenstufen, naheAmBecken, beckenNachRast, istRegulaeresBecken, beckenPropHoehe,
          type BeckenRahmen, type Beckenstufe } from '../world/absetzbecken.js';
 import { baueBaum, begrenzeBaumgruppe, verdichteBaumkrone, weltKronenform } from '../world/baum.js';
-import { baueHimmel, setzeHimmel, HIMMEL_PHYSIK_AN } from '../world/himmel.js';
+import { WOLKEN_VORGABE, baueHimmel, setzeHimmel, HIMMEL_PHYSIK_AN } from '../world/himmel.js';
 import { koppleStimmung, mischeAtmosphaere, ATMOSPHAERE_VORGABE } from '../world/atmosphaere.js';
 import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
@@ -494,6 +494,8 @@ export function stimmungBei(zeit: number): Stimmung {
     randStaerke: z(A.randStaerke, B.randStaerke),
     hemiBoden: mischeFarbe(A.hemiBoden ?? HEMI_BODEN, B.hemiBoden ?? HEMI_BODEN, f),
     himmelAnteil: z(A.himmelAnteil ?? 0.7, B.himmelAnteil ?? 0.7),
+    // D746: Ohne eigenen Wert auf beiden Seiten bleibt die Vorgabe des Himmels.
+    wolken: A.wolken === undefined && B.wolken === undefined ? undefined : z(A.wolken ?? WOLKEN_VORGABE, B.wolken ?? WOLKEN_VORGABE),
     // D368: die Luft wandert mit (nur `?himmel=physik` liest sie).
     atmosphaere: mischeAtmosphaere(A.atmosphaere ?? ATMOSPHAERE_VORGABE, B.atmosphaere ?? ATMOSPHAERE_VORGABE, f),
   };
