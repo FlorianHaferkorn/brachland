@@ -14,7 +14,7 @@
  */
 import { useRef, type Ref } from 'react';
 import type { Ort, Auftrag } from '../data/schema.js';
-import { angebot, bezahlbar, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
+import { angebot, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
 import { GEGENSTAENDE } from '../data/inhalte.js';
 import { zielText, type Fortschritt, type Lage } from '../spiel/auftraege.js';
 import type { Spindansicht } from '../spiel/tauchzeug-spind.js';
@@ -97,8 +97,9 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
             {(['klinge', 'axt', 'speer'] as const).map(w => {
               const a = angebot(w, waffenStufen[w] ?? 0);
-              const kann = !!a && bezahlbar(a, beutel);
-              const preis = a ? Object.entries(a.preis).map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n} (${beutel[g] ?? 0})`).join(', ') : '';
+              const kann = !!waehleAngebot(w, waffenStufen[w] ?? 0, beutel);
+              const preis = [a, materialangebot(w, waffenStufen[w] ?? 0)].flatMap(x => x ? [Object.entries(x.preis)
+                .map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n} (${beutel[g] ?? 0})`).join(', ')] : []).join(' oder ');
               return (
                 <button key={w} disabled={!kann} onClick={() => onSchmiede(w)} style={{
                   ...AKTION, textAlign: 'left',

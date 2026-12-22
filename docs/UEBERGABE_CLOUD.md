@@ -8,6 +8,37 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 3 — Töten zahlt Material (D882), 22.12.2026
+
+**Commit:** Betreff „D882: Töten zahlt Material“.
+
+**Was sich ändert**
+- Ein getötetes Wildtier hinterlässt zu 35 % einen Chitinspan, ein getöteter Mensch einen Federstahl. Vorher gab ein
+  Wildkampf nichts. Gereinigte geben weiter nichts und stärken die Marke.
+- Die Schmiedin zeigt zwei Preise, etwa „Harzverband ×1 (0) oder Chitinspan ×8 (3)“. Reicht das Material, nimmt sie es zuerst.
+- Funde im Rundenkampf hängen jetzt am einzelnen Tier, vorher an der Länge seiner ID.
+
+**Geprüft:** Rate und Ertrag am echten Bestand, Ökonomie-Simulation ohne überlegene Spielweise (mit 280 und mit 120
+Tieren), 104 Ökonomie-Prüfungen. Kampfbot mit 200 Kämpfen je Zeile und 60 je Zelle beim Reinigen: Reinigen kostet einen
+aufmerksamen Spieler 0 bis 39 % mehr Zeit und 1 bis 7 Schaden mehr. Kampfwerte sind unverändert.
+
+**Nicht geprüft:** im Browser gespielt, Zeilenumbruch der längeren Preiszeile.
+
+**Auffällig, nicht geändert (Kampfwerte gehören dem Mac):**
+- Drei Wölfe zugleich schlägt ein müder Spieler mit der Klinge in 7 % der Kämpfe, zwei in 59 %.
+- Wegelagerer mit Wolf schlägt derselbe Spieler in 37 %. Das ist das erste Lager am Bruchweg.
+- Der Speer ist gegen Menschen die schwächste Waffe (müde 46 %, parierend 44 %).
+
+**Berührte fremde Dateien:** `src/main.tsx` (`kampfVorbei`, `belohne`, `schmiede`), `src/ui/Ortsfenster.tsx`, `src/ui/MenueBeutel.tsx`.
+
+**Am M1 zu prüfen**
+1. Einige befallene Keiler töten: Etwa jeder dritte bringt „Du nimmst: Chitinspan ×1.“
+2. Einen Keiler reinigen: kein Fund, Meldung wie bisher.
+3. Bei der Schmiedin die Preiszeile ansehen und mit 8 Chitinspan die Klinge schärfen: Harz bleibt im Beutel.
+4. Im Stück „Der Eimer“: Auch der Wolf kann nach dem Töten einen Span geben. Passt das nicht zur Szene, bitte melden.
+
+**Bewusst nicht gemacht:** alter Preis nicht gestrichen (dem Härtling fehlt eine Quelle), Schwelle der Mönche nicht geändert (A-82).
+
 ## Paket 2 — Sackgassen in Aufträgen (D881), Sprachprobe (A-80), 22.12.2026
 
 **Commit:** Betreff „D881: Aufträge gegen Tiere ohne Sackgasse“.

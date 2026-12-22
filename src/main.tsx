@@ -55,7 +55,7 @@ import { Stube } from './ui/Stube.js';
 import { beiGeber } from './spiel/auftraege.js';
 import { auftragsmarke } from './spiel/auftragspeilung.js';
 import { protokollAmRegenten, protokollNachAnsprache } from './spiel/regentenprotokoll.js';
-import { fehlende, regentAbgeschlossen, regentenfortschritt, regentenlage, wildZustand } from './spiel/heilung.js';
+import { fehlende, regentAbgeschlossen, regentenfortschritt, regentenlage, idAnteil, wildZustand } from './spiel/heilung.js';
 import { Menue } from './ui/Menue.js';
 import { fokussiereSpielfeld, MenueSchalter } from './ui/menueSchalter.js';
 import { besteReittier, REITPROBE, type Reitkandidat } from './spiel/reiten.js';
@@ -72,11 +72,11 @@ import type { KaempferBild } from './ui/Kampfbuehne.js';
 import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
-import { angebot, bezahlbar, bezahle, KEINE_STUFEN } from './spiel/schmiede.js';
+import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
 import { GEGNER_ARTEN, wildbegegnungsArt, type GegnerArt } from './kampf/gegnerregister.js';
 import { neuerKampfabschluss, type Kampfabschluss, type Kampfmeldung } from './kampf/kampfabschluss.js';
-import { folgenDerBegegnung, teileBeute, SCHMIEDE_WAEHRUNG } from './spiel/begegnungen.js';
+import { folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG } from './spiel/begegnungen.js';
 import { markenFassung, markenLadung } from './spiel/marke.js';
 import { setzeHeldWahl, STANDARD_HELD } from './spieler/held.js';
 import { beobachteSpeicher, reisebeleg, fremderStand, speicherproblem, aktiverPlatz, wechsleSpielplatz, starteLeerenSpielplatz, ladeStand, schreibeBestaetigt, LEERER_STAND, letzteMeldungen,
@@ -1051,11 +1051,16 @@ function App() {
     const st0 = standRef.current;
     const rahmen = { begegnung: alt.id, region: AKTIVE_REGION, zeit: Date.now(), vorkommen: alt.wild?.id };
     const folgen = st0 && bericht ? folgenDerBegegnung(st0, bericht, rahmen) : null;
+    // D882: Was die Getöteten hinterlassen. Nur beim Sieg, wie jede Beute.
+    const material = sieg && folgen ? materialVonGetoeteten(folgen.ereignisse) : {};
+    const funde = (was: Record<string, number>) => Object.entries(was).map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}`).join(', ');
     const sichereFolgen = () => {
       if (!folgen || !st0) return;
       const { gereinigt, besiegt, marke } = folgen.stand;
       const gesehen = alt.wild ? [...new Set([...st0.gesehen, alt.wild.kreatur])] : st0.gesehen;
-      sichereRef.current?.({ gereinigt, besiegt, marke, gesehen,
+      const beutel = { ...st0.beutel };
+      for (const [g, n] of Object.entries(material)) beutel[g] = (beutel[g] ?? 0) + n;
+      sichereRef.current?.({ gereinigt, besiegt, marke, gesehen, beutel,
         ...(alt.marionette ? { marionette: folgen.stand.marionette } : {}) }, teamRef.current);
       for (const e of folgen.ereignisse) meldeBegegnungRef.current(e);
     };
@@ -1085,7 +1090,8 @@ function App() {
       if (!sieg) nachNiederlage(zusatz, zusatz || 'Du hast dich zurückgezogen.');
       else {
         sichereFolgen();
-        setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.' : null);
+        setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.'
+          : funde(material) ? `Du nimmst: ${funde(material)}.` : null);
       }
       return;
     }
@@ -1105,11 +1111,12 @@ function App() {
     // D379: Material nur von Getöteten — was ein Gereinigter getragen hätte, bleibt bei ihm (`teileBeute`).
     const doppelt = Object.fromEntries(Object.entries(alt.beute).map(([g, n]) => [g, n * mal]));
     const istMaterial = (g: string) => SCHMIEDE_WAEHRUNG.has(g) || GEGENSTAENDE.get(g)?.wirkung.art === 'material';
-    const erbeutet = bericht ? teileBeute(doppelt, bericht, istMaterial) : doppelt;
+    const erbeutet: Record<string, number> = { ...(bericht ? teileBeute(doppelt, bericht, istMaterial) : doppelt) };
+    for (const [g, n] of Object.entries(material)) erbeutet[g] = (erbeutet[g] ?? 0) + n;
     for (const [g, n] of Object.entries(erbeutet)) beutel[g] = (beutel[g] ?? 0) + n;
     sichereRef.current?.({ lagerSieg: { ...(st.lagerSieg ?? {}), [alt.id]: Date.now() }, beutel,
       gereinigt: st.gereinigt, besiegt: st.besiegt, marke: st.marke }, teamRef.current);
-    const liste = Object.entries(erbeutet).map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}`).join(', ');
+    const liste = funde(erbeutet);
     // D416 → D417: je Gegner eine Begegnung an die Reviere — nach dem Sichern, damit die Updater aufeinander aufbauen.
     for (const e of folgen?.ereignisse ?? []) meldeBegegnungRef.current(e);
     setHinweis(`Das Lager ist still.${reinText} ${liste ? `Du nimmst: ${liste}.` : 'Es bleibt nichts zu nehmen.'}`);
@@ -1273,8 +1280,8 @@ function App() {
     const st = standRef.current;
     if (!st) return;
     const stufen = st.waffenStufen ?? KEINE_STUFEN;
-    const a = angebot(waffe, stufen[waffe]);
-    if (!a || !bezahlbar(a, st.beutel)) return;
+    const a = waehleAngebot(waffe, stufen[waffe] ?? 0, st.beutel);
+    if (!a) return;
     sichere({ beutel: bezahle(a, st.beutel), waffenStufen: { ...stufen, [waffe]: a.stufe } }, teamRef.current);
     setHinweis(`${a.name} — sie trifft jetzt härter.`);
   }, [sichere]);
@@ -1396,8 +1403,9 @@ function App() {
     }
     // Beute. Der Wurf haengt an der Vorkommens-ID, ist also je Kreatur fest —
     // Neuladen und noch einmal kaempfen bringt nicht denselben Fund zweimal.
-    let saat = vorkommenSaatId(v.id).length * 2654435761;
-    const wurf = () => { saat = (saat * 1103515245 + 12345) & 0x7fffffff; return saat / 0x7fffffff; };
+    // D882: Bis dahin zählte nur die Länge der ID, alle Tiere mit gleich langer ID trugen dasselbe.
+    let zug = 0;
+    const wurf = () => idAnteil(`beute:${vorkommenSaatId(v.id)}:${zug++}`);
     const g = beute([...GEGENSTAENDE.values()], wurf);
     const beutelNeu = { ...stand.beutel };
     if (g) { beutelNeu[g.id] = (beutelNeu[g.id] ?? 0) + 1; meldungen.push(`${g.name} gefunden`); }

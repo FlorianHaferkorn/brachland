@@ -47,7 +47,9 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
     };
     case 'fokus': return { wirkung: `Füllt bis zu ${w.punkte} Fokus auf.`, kontext: 'Im Rundenkampf für den aktiven Gefährten mit fehlendem Fokus.' };
     case 'komponente': return { wirkung: 'Teil eines Reinkultursatzes.', kontext: 'Am zugehörigen Regentenort' };
-    case 'material': return { wirkung: `Materialstufe ${w.stufe}.` };
+    // Stufe 4 (Kernschlacke) nimmt die Schmiedin noch nicht.
+    case 'material': return w.stufe < 4
+      ? { wirkung: 'Tauschgut für Waffenaufwertungen.', kontext: 'Bei der Schmiedin.' } : { wirkung: `Materialstufe ${w.stufe}.` };
     case 'werkzeug':
       if (g.id === 'tauchzeug') return { wirkung: WERKZEUG[w.faehigkeit], kontext: 'In der Welt durch Besitz verfügbar' };
       if (g.id === 'gleiter') return { wirkung: WERKZEUG[w.faehigkeit], kontext: 'Öffnet sich nach dem ersten Regentenabschluss bei einem tiefen Fall.' };
