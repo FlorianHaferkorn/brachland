@@ -3656,3 +3656,169 @@ Mit `node tools/mess/spielabnahme.mjs --dist dist --metal --fall eiaufbruch --fa
 `--fall moorkader` beginnt direkt am Gelege mit der erholten Mannschaft vom Wehr. Elf reguläre Züge einschließlich dreier Wechsel, Bestätigung und erneutes Öffnen. `--fall moorweiter` beginnt mit dieser Mannschaft schon bei Hinterauer und schließt die beiden Molche, Rückwege und den Bericht ein. `--fall moorkapitel` beginnt stattdessen ohne Mannschaft und enthält die fünf örtlichen Fänge. Für den Teil bis zum Gelege gibt es `--fall moorgelege`. Nur ein vollständig beendeter Lauf belegt die jeweilige Strecke. Die einzelnen Fälle haben getrennte Profile.
 
 `MESS_WEHRDIALOG=1 node tools/mess/spielabnahme.mjs --dist dist --metal --fall regentenwahl` protokolliert das Öffnen, die Pause und die Rückkehr zum Spiel unter `.cache/mess/wehrdialog-*/`. Bildaufrufe und Eingabeverzögerungen im Browser sind kein Messwert für die physische Displayausgabe.
+
+## D720 — Ungedeckelte Bildzeiten auf fünf Strecken
+
+22.12.2026. Ziel der Runde: Median ≥ 100 B/s, p95 ≤ 10 ms, kein Bild über 50 ms, in Bewegung, auf dem M1 (8 GB) bei 1440 × 900.
+[`strecken.mjs`](../tools/mess/strecken.mjs) geht fünf feste Wege im regulären Spiel (Weltstandard, kein Ortsprofil) mit Tastatur und Maus,
+ohne Bildsynchronisation. Das Spiel rechnet auf dem Mac mit doppelter Pixeldichte, also 2880 × 1800; das ist die Vorgabe des Werkzeugs.
+
+```sh
+/Users/Flo/brachland-sicherung/m1-sperre.sh npx vite build
+npx vite preview --port 4181 --strictPort --host 127.0.0.1   # eigener Port je Arbeitsbaum, danach beenden
+/Users/Flo/brachland-sicherung/m1-sperre.sh node tools/mess/strecken.mjs --port 4181 --strecke wehr
+```
+
+Vergleich im selben Bau: `--variante "alt=&schalter=0" --variante "neu=" --laeufe 2` (läuft abwechselnd). `--profil --stand` trennt die Durchgänge,
+`--profil --gruppen 14` schaltet Netzgruppen einzeln ab, `--durchsicht` sucht Löcher im Gelände. Die letzte Spalte nennt die CPU-Last des ganzen Rechners.
+
+**Ausgangswerte vor jeder Änderung**, zwei Läufe je Strecke (erster | zweiter), Dichte 2:
+
+| Strecke | Median B/s | p95 ms | Bilder > 50 ms | Aufrufe | Mio. Dreiecke | CPU belegt |
+|---|---:|---:|---:|---:|---:|---:|
+| Wehr | 24,4 \| 26,8 | 65,8 \| 52,3 | 79 \| 60 | 760 | 3,1 | – \| 52 % |
+| Hof | 22,2 \| 26,3 | 82,8 \| 52,0 | 104 \| 42 | 827 | 4,2 | 94 \| 56 % |
+| Talweg | 24,6 \| 30,3 | 60,2 \| 51,7 | 82 \| 46 | 747 | 2,3 | 97 \| 50 % |
+| Felsmulde | 25,2 \| 25,9 | 63,0 \| 55,3 | 75 \| 79 | 1182 | 5,8 | 54 \| 69 % |
+| Fahlmoos | 27,0 \| 28,9 | 54,1 \| 53,9 | 62 \| 100 | 501 | 3,3 | 78 \| 71 % |
+
+Das Ziel wird überall um rund das Vierfache verfehlt. Andere Arbeiten liefen auf demselben Rechner mit; der erste Lauf ist dadurch der schlechtere.
+Bei einfacher Dichte (1440 × 900 Bildpunkte, ein Lauf) lagen Wehr und Talweg bei 41, Felsmulde bei 52 und Fahlmoos bei 66 B/s.
+
+**Kosten je Durchgang im Stand** (ms, nach jedem Durchgang auf die GPU gewartet; die GPU-Zeit der Schatten steckt im Hauptbild):
+
+| Durchgang | Hof | Wehr | Felsmulde |
+|---|---:|---:|---:|
+| Hauptbild | 39,4 | 35,9 | 40,8 |
+| Verdeckung | 3,3 | 5,1 | 4,8 |
+| Komposition | 2,9 | 3,1 | 3,1 |
+| Lichter und Weichzeichnen | 2,4 | 2,7 | 2,6 |
+| Volumennebel | 0,7 | 0,8 | 2,0 |
+| Spiegel | – | – | 4,1 |
+| CPU Hauptbild \| Schatten | 6,0 \| 1,5 | 4,7 \| 1,9 | – |
+
+**Hauptbild nach Gruppen** (jeweils eine Gruppe abgeschaltet): Ohne den Boden sinkt es am Hof von 45 auf 25 ms, am Wehr von 41 auf 23 ms, bei nur
+58.000 und 77.000 Dreiecken. Alle anderen Gruppen liegen einzeln bei höchstens 5 ms. Mit einem Bildausschnitt von einem Pixel, also fast ohne Flächenarbeit,
+bleiben 22 und 16 ms.
+
+**Hänger:** Auf jedem Gang außer dem Talweg übersetzte der Browser drei bis sechs Shader zum ersten Mal. Jedes dieser Bilder dauerte 0,2–0,5 s.
+
+## D721–D724 — Erste Eingriffe am Renderer
+
+Stand 22.12.2026. Die D-Nummern stehen zusammen, weil sie in einem Bau liegen; D723 (Nadelstiche im Gelände) ist noch offen.
+
+**D722, Boden ohne `discard`.** `discard` schaltet auf der Apple-GPU die frühe Verdeckungsprüfung ab. Seitdem trägt es nur noch der Bodenblock am
+gebackenen Zielboden. Hauptbild im Stand, Dichte 2, ein Lauf bei Fremdlast, daher nur als Größenordnung:
+
+| Hauptbild (ms) | Hof | Wehr |
+|---|---:|---:|
+| neu | 39,9 | 36,1 |
+| überall mit `discard` (`bodenloch=alle`) | 42,1 | 35,2 |
+| neu, ohne Bodenrelief (`bodenpom=0`) | 37,3 | 34,3 |
+| neu, ohne Felsrelief (`felspom=0`) | 39,3 | 35,4 |
+
+Der Umbau bringt im Stand keinen belastbaren Gewinn, und das Relief erklärt höchstens 2–3 der 18–20 ms des Bodens.
+Regionen mit Wiesenbereich oder Trittweg lasen bisher in jedem Pixel alle Farbscans, auch unsichtbare. Jetzt nur noch dort, wo eine Zusatzschicht sie
+ohne Gewicht braucht. Hof, Hauptbild im Stand, Reihenfolge neu/alt/alt/neu: 37,1 und 37,8 ms statt 40,0 und 39,2 ms (`scanlagen=0`), also 1,5–2,9 ms weniger.
+Alle Scans aus (`detail=0`) spart 4,4–4,9 ms, Regions- und Umgebungslicht aus 1,3–1,6 ms. Bei der Texturfilterung (`messaniso=1`) ist kein Unterschied zu trennen.
+
+**D721, zeitliche Hochskalierung.** Wehr mit `skala=0.6`, ein Lauf: 29 → 45 B/s, p95 52 → 25 ms. Gras und Rinde wirkten im Standbild weicher; Nachschärfung und
+Mip-Versatz für `textureGrad` kamen danach dazu. Damit zwei Läufe im Wechsel mit der Basis, Dichte 2, CPU 63–80 % belegt:
+
+| Strecke | Median B/s Basis | `skala=0.6` | p95 ms Basis | `skala=0.6` | Bilder > 50 ms Basis | `skala=0.6` |
+|---|---:|---:|---:|---:|---:|---:|
+| Wehr | 29,8 / 28,7 | 37,3 / 36,4 | 52,1 / 51,9 | 38,0 / 32,1 | 55 / 75 | 15 / 5 |
+| Hof | 24,3 / 26,0 | 30,2 / 28,2 | 54,7 / 52,7 | 69,1 / 54,6 | 84 / 71 | 68 / 67 |
+
+Flimmertest am Wehr (`strecken.mjs --flimmer`, mittlere Abweichung bei 0, 0,1 und 0,4° Schwenk): Basis 1,18 / 6,73 / 7,24, hochskaliert 0,61 / 1,10 / 1,31.
+Das Bild ist ruhiger, das Gras aber sichtbar weicher. Deshalb bleibt die Vorgabe aus.
+
+**D724, Programmvorlauf.** Beim Laden gehen Bäume der Mittelstufe, Farn, Totholz und ein Dreieck mit dem Material der Kreaturen einmal durchs Bild. Danach
+folgt jedes Netz, das schon in der Szene steht, aber außerhalb des Blickfelds liegt. Im CPU-Profil übersetzt das Wehr unterwegs nichts mehr, der Hof noch ein
+Programm (217 ms). Die Ladezeit ist nicht gemessen.
+
+### Rechnung bis 10 ms (22.12.2026)
+
+Stand, Dichte 2, nach jedem Durchgang wird auf die GPU gewartet. Die Summe liegt deshalb über der Bildzeit im Gang (Hof 38 ms, Wehr 37 ms). „Eckpunkte“ ist das
+Hauptbild bei einem Pixel Bildausschnitt ohne CPU-Anteil, „Fläche“ der Rest.
+
+| ms je Bild | Hof | Wehr |
+|---|---:|---:|
+| CPU: Schatten und Hauptbild absetzen | 7,5 | 6,6 |
+| GPU Hauptbild, Eckpunkte | 15 | 11 |
+| GPU Hauptbild, Fläche | 24 | 25 |
+| GPU Verdeckung, Lichter, Weichzeichnen, Nebel, Komposition | 9,3 | 11,6 |
+| Summe | 57 | 55 |
+
+Woran die Eckpunktzeit hängt, Hauptbild samt CPU bei einem Pixel (Hof: zweiter Lauf, Wehr: erster Lauf; Streuung etwa ±2 ms):
+
+| Fall | Hof ms | Wehr ms | Aufrufe Hof |
+|---|---:|---:|---:|
+| alles | 21,0 | 15,8 | 621 |
+| ohne Schattenpass | 20,6 | 16,3 | 621 |
+| ohne Netze unter 2.000 Dreiecken | 19,5 | 14,6 | 182 |
+| ohne Netze ab 2.000 Dreiecken | 7,4 | 8,1 | 443 |
+| alle Netze mit einem einfachen Programm | 9,0 | 9,1 | 621 |
+| ohne alle Netze | 2,8 | 2,5 | 4 |
+
+Die Zahl der Aufrufe und der Schattenpass sind also nicht der Posten, sondern die großen Netze mit ihren aufwendigen Programmen. Welche, ist offen.
+
+**Ergebnis: 10 ms sind auf dem M1 mit diesem Bild nicht erreichbar, auch nicht mit kleinerer Ausgabe.** Schon ein Pixel kostet 16–21 ms im Hauptbild. Bei
+Dichte 1 (1440 × 900 Bildpunkte, je ein Lauf unter hoher Fremdlast) war das Fahlmoos mit 66 B/s am schnellsten, Wehr und Talweg lagen bei 41.
+
+## D725 — Kachelwechsel ohne Stillstand
+
+Stand 22.12.2026. Das CPU-Profil von Wehr und Hof zeigte je Strecke ein bis zwei Bilder mit rund 300 ms. Fast alles davon steckte in einem einzigen
+`bufferData`-Aufruf für einen zusammengefassten Kachelpuffer. Jetzt belegt dieser Aufruf nur Speicher, der Inhalt folgt mit höchstens 2 MB je Bild. Die alten
+Kacheln bleiben sichtbar, bis alles übertragen ist; der Wechsel kommt dadurch einige Bilder später.
+
+Dichte 2, Reihenfolge alt/neu/neu/alt, CPU 48–61 % belegt:
+
+| Strecke | Median B/s alt | neu | p95 ms alt | neu | Spitze ms alt | neu | Bilder > 50 ms alt | neu |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Wehr | 30,5 / 30,3 | 30,0 / 30,4 | 43,6 / 52,3 | 52,1 / 50,6 | 300 / 218 | 104 / 70 | 29 / 44 | 39 / 34 |
+| Hof | kein Ergebnis | 28,5 / 29,2 | – | 52,9 / 52,0 | – | 70 / 74 | – | 55 / 41 |
+
+Am Hof brach der alte Weg in beiden Läufen am Wegpunkt bei (1395, 408) ab, weil die Figur dort zu wenig vorankam. In einem dritten Lauf kam er durch: Spitze alt
+352,5 ms, neu 72,0 ms. Der Abbruch ist also kein sicherer Beleg für den Stillstand. Median und p95 ändern sich nicht. Das Ziel „keine Bilder über 50 ms“ ist weiter verfehlt.
+
+## D726 — Machbarkeitsprobe WebGPU und Meshlets
+
+Stand 22.12.2026. Probe `../src/probe/webgpuStauwehr.ts`, nicht das Spiel: `/probe-webgpu.html?fahrt=wehrwald&last=1` ergänzt 352 Häuser und 1.500 gerechnete
+Baumstämme (4,5 Mio. Dreiecke), alle mit Schattenwurf. „WebGL2“ ist das Ersatz-Backend desselben `WebGPURenderer`, nicht der `WebGLRenderer` des Spiels.
+Gleiche Kamera, 2880 × 1800, je zwei Läufe, zweite Runde rückwärts. „Stand“ wartet nach jedem Bild auf die GPU.
+
+Nur Boden, Wasser, Häuser, Stämme und Schatten (`&halme=0&karten=0&ssr=0&ao=0&traa=0&bauten=0`):
+
+| Fall | Median B/s | p95 ms | Stand ms | davon CPU ms | Aufrufe | Speicher MB |
+|---|---:|---:|---:|---:|---:|---:|
+| WebGL2 | 64,1 / 69,9 | 19,3 / 16,1 | 15,1 / 13,9 | nicht trennbar | 108 | 385 |
+| WebGPU | 147,1 / 151,5 | 7,8 / 7,5 | 11,1 / 11,6 | 1,0 / 2,1 | 108 | 385 |
+| WebGPU mit Meshlets | 123,5 / 131,6 | 9,4 / 8,2 | 11,6 / 11,7 | 1,7 / 2,5 | 2 | 542 |
+
+Mit 713.000 Laubkarten und Nachbearbeitung (`&halme=0`):
+
+| Fall | Median B/s | p95 ms | Stand ms | davon CPU ms | Speicher MB |
+|---|---:|---:|---:|---:|---:|
+| WebGL2 | 9,6 / 10,0 | 116 / 112 | 104 / 99 | nicht trennbar | 979 |
+| WebGPU | 9,3 / 9,3 | 209 / 210 | 113 / 114 | 17 / 20 | 979 |
+| WebGPU mit Meshlets | 11,7 / 11,3 | 524 / 523 | 116 / 117 | 19 / 21 | 1080 |
+
+- **Meshlets: kein Gewinn, Probe beendet.** Ohne Laub sind sie langsamer als WebGPU allein und brauchen 157 MB mehr. Mit Laub ist der Median höher, dafür stehen
+  einzelne Bilder eine halbe Sekunde. Die Bilder der drei Fälle zeigen im Vergleich keinen Unterschied.
+- **WebGPU ohne Meshlets** ist bei reiner Dreieckslast in Fahrt gut doppelt so schnell, im Stand 1,2- bis 1,35-mal. Warum beide Werte auseinanderliegen, ist nicht
+  geklärt. Mit Laub und Nachbearbeitung ist der Vorteil weg. Auf das Spiel lässt sich das nicht übertragen.
+- **Was die Meshlet-Pipeline laut three r187 nicht zeichnet:** `transparent`, `alphaHash`, Alpha-to-Coverage, beidseitige Flächen, `vertexColors`, SkinnedMesh, Morphs und
+  Verformung im Eckpunktprogramm. Damit fallen Laub, Gras, Wind, Figuren und Wasser heraus. Unsere Baumdateien führen Stamm und Laub in einem Netz und müssten getrennt werden.
+- **Umfang eines Umstiegs:** 50 `onBeforeCompile`-Eingriffe, 13 `ShaderMaterial`, rund 3.500 markierte GLSL-Zeilen in 55 Dateien müssten nach TSL, am meisten Haus, Bänder,
+  Boden, Wind und Nachbearbeitung. Danach steht jede abgenommene Ansicht neu zur Prüfung.
+- Ungültig und nicht gewertet: ein Lauf ohne Häuser und ein Lauf mit `mrt=0`, in dem Zeichenaufrufe scheiterten.
+
+## D720, Nachtrag — Kosten je Netzfamilie bei einem Pixel
+
+`node tools/mess/strecken.mjs --port 4185 --strecke hof --vorlauf 12 --profil --rang --json rang.json` ordnet alle Netze nach Familien. Einzeln abgeschaltet spart keine
+Familie so viel, wie sie allein kostet; darum stehen drei Maße nebeneinander: allein im Bild, das Bild ohne sie, und sie als einzige mit echtem Programm. Dazu trennt
+der Lauf Eckpunkt- und Fragmentprogramm für Boden, Häuser und Bäume und zählt die Uploads je Bild. Ergebnisse folgen mit dem Paket, das sie verwendet.
+
+Bodenteile (`--profil --boden`, volle Fläche, Hof, ein Lauf, zwei Ablesungen): unverändert 41,4–43,4 ms, ohne Detailnormalen 38,8/39,0, ohne beide Parallaxen 38,3/38,8,
+schmaler Lagenwechsel 43,5/42,0, Lagen unter 6 % ausgelassen 42,3/43,3, reines Standardmaterial 28,8/27,9. Die beiden sparsamen Varianten bringen nichts und sind verworfen.

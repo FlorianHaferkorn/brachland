@@ -126,3 +126,22 @@ export function gleiteAmStiel(waffe: THREE.Object3D, handR: THREE.Object3D, hand
   }
   return t;
 }
+
+/** D785: Wo jedes Teil hängt — direkt nach dem Anhängen gemerkt, bevor ein zweiter Durchlauf etwas abnimmt. */
+export type Halter = [teil: THREE.Object3D, eltern: THREE.Object3D][];
+export function merkeHalter(teile: (THREE.Object3D | undefined)[]): Halter {
+  return teile.flatMap(o => (o?.parent ? [[o, o.parent] as [THREE.Object3D, THREE.Object3D]] : []));
+}
+/**
+ * D785 (Muster G-137): Im Dev-Server legt React unter `<StrictMode>` die Waffen zweimal an, behält den ersten Satz
+ * und hängt dann einmal ab und wieder ein. Das Aufräumen nahm die behaltenen Waffen ab, niemand hängte sie zurück:
+ * Die Figur schlug mit leerer Hand, die Körperkopien des verworfenen Satzes blieben stehen. Hier wird wieder
+ * eingehängt und jede fremde Körperkopie abgenommen.
+ */
+export function haengeWiederAn(halter: Halter, figur: THREE.Object3D): void {
+  const eigene = new Set(halter.map(h => h[0]));
+  const fremde: THREE.Object3D[] = [];
+  figur.traverse(o => { if (o.name.startsWith('Koerper_') && !eigene.has(o)) fremde.push(o); });
+  for (const o of fremde) o.removeFromParent();
+  for (const [teil, eltern] of halter) eltern.add(teil);
+}

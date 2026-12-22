@@ -1,7 +1,7 @@
 /**
  * Gestalten so, wie das Spiel sie zeigt: Loader, `legeGestaltAn` und Clipbank wie in `RegionsSzene`, ohne Welt.
  *   node tools/mess/heldbild.mjs <ziel> "<name>=<pfad.glb>[,…]" "<ansicht>[@Clip:zeit[:Lidschluss]][,…]" [haar]
- * Ansichten: kopf, profil, drei, hinten, stand, ruecken, seite, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung.
+ * Ansichten: kopf, schraeg (22 Grad, dort fallen volle Wangen auf, D777), profil, drei, hinten, stand, ruecken, seite, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung, Dichte 2 wie im Spiel: Die Bilder sind doppelt so gross wie die Masse unten.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -23,7 +23,7 @@ const { outputFiles } = await build({
     const r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = T.CustomToneMapping; r.toneMappingExposure = 2 ** .55;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
-    document.body.appendChild(r.domElement);
+    r.setPixelRatio(2); document.body.appendChild(r.domElement);
     const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const szene = new T.Scene(), kamera = new T.PerspectiveCamera(28, 1, .05, 50);
     szene.background = new T.Color('#77706a');
@@ -45,7 +45,7 @@ const { outputFiles } = await build({
     };
     const SICHT = {
       kopf: [[0, 1.60, -.02], [0, .02, -1.65], .40, 672, 848], profil: [[0, 1.58, .03], [1.65, 0, 0], .44, 682, 848],
-      drei: [[0, 1.60, 0], [-.9, .05, -1.3], .42, 700, 848], stand: [[0, .90, 0], [0, .1, -5], 1.95, 640, 1100],
+      schraeg: [[0, 1.60, 0], [-.62, .03, -1.53], .40, 672, 848], drei: [[0, 1.60, 0], [-.9, .05, -1.3], .42, 700, 848], stand: [[0, .90, 0], [0, .1, -5], 1.95, 640, 1100],
       hinten: [[0, 1.60, -.02], [0, .02, 1.65], .40, 672, 848],
       ruecken: [[0, .90, 0], [0, .1, 5], 1.95, 640, 1100], seite: [[0, .90, 0], [5, .1, 0], 1.95, 640, 1100],
       halb: [[0, 1.25, 0], [-1.4, .2, -2.4], 1.0, 800, 800], schuh: [[0, .18, 0], [-.8, .35, -1.3], .5, 800, 600],

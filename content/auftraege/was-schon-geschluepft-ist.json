@@ -1,0 +1,15 @@
+{
+  "id": "was-schon-geschluepft-ist",
+  "region": "fahlmoos",
+  "geber": "kranichrain-stille",
+  "titel": "Was schon geschlüpft ist",
+  "text": "Sie schreibt in den Schlamm, damit sie nicht sprechen muss: Südöstlich liegt ein Brett. Zehn und eins. Ansehen, nicht anfassen. Und danach: Unter der elften lag etwas Warmes. Das habe ich. Wer nur schaut, bekommt es. Dann wischt sie alles mit dem Ärmel wieder fort.",
+  "ziel": {
+    "art": "finde",
+    "fragment": "leere-schalen"
+  },
+  "belohnung": {
+    "torfkern": 1,
+    "quellwasser": 1
+  }
+}

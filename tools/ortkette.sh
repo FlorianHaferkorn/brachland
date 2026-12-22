@@ -122,6 +122,11 @@ if [ "$NAME" = felsmulde ] && { will pflanzen || will uferfelder; }; then
   npx tsx tools/bautenpack.ts --verlustfrei --pflanzenfelder --aus "$lauf/felder.glb" "$lauf/ufer.glb" || exit 1
   mv "$lauf/felder.glb" "$ZIEL/$NAME-pflanzen.glb" || exit 1
 fi
+if will pflanzen || will uferfelder; then
+  # D741: ohne Auffüllung zieht der schwarze Leerraum der Atlanten Gras in der Ferne auf die halbe Helligkeit
+  npx tsx tools/laubstreu.ts "$ZIEL/$NAME-pflanzen.glb" || exit 1
+  npx tsx tools/atlasrand.ts "$ZIEL/$NAME-pflanzen.glb" || exit 1
+fi
 if will schatten; then
   echo "== 5/5 schatten: grobe Schattenhülle"
   node tools/schattenhuelle.mjs "$(quelle bauten)" "$ZIEL/$NAME-schatten.glb" 0.1 0.01 2>&1 | tail -1

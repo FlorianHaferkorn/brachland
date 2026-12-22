@@ -91,6 +91,24 @@ legeGestaltAn(scene, STANDARD_HELD, 'oberflaeche');
   scene.updateMatrixWorld(true);
   for (const y of [1.45, 1.47, 1.49]) assert.equal(vorn(0, y)?.object.name, 'Kopf', `Ausschnitt bei ${y} m verdeckt`);
   for (const x of [-.09, .09]) for (const y of [1.4, 1.44]) assert.notEqual(vorn(x, y)?.object.name, 'Kopf', `Haut stösst bei ${x}/${y} m durch die Jacke`);
+  // D777: Zwischen Vorderansicht und Profil begrenzte nichts die Wange, sie wurde zur Hamsterbacke. Mass: Tiefe hinter der Hornhaut (z −.076) neben und unter dem Mund, in mm.
+  for (const seite of [-1, 1]) for (const [x, y, mindest] of [[50, -60, 10], [55, -60, 18], [60, -50, 24]]) {
+    const t = vorn(seite * x / 1000, 1.6524 + y / 1000); assert.equal(t?.object.name, 'Kopf'); const tief = (t.point.z + .076) * 1000;
+    assert(tief > mindest, `Wange bei ${seite * x}/${y} mm nur ${tief.toFixed(1)} mm hinter der Hornhaut`);
+  }
+}
+
+// D778: Offen standen die Lider 11 mm und wirkten aufgerissen, geschlossen blieben 1,5 mm frei. Gemessen von vorn, je Lot durchs Auge: Höhe, auf der vor allem anderen Auge statt Haut liegt. Wimpern (Deckwert 0) zählen nicht.
+{
+  const netz = sichtbar.find(o => o.name === 'Kopf')!, g = netz.geometry, ort = g.attributes.position!, farbe = g.attributes.color!, form = g.morphAttributes.position![netz.morphTargetDictionary!.Lidschluss!]!, ix = g.index!;
+  const spalt = (zu: number, lote: number[]) => {
+    const p = (i: number) => new THREE.Vector3(ort.getX(i) + zu * form.getX(i), ort.getY(i) + zu * form.getY(i), ort.getZ(i) + zu * form.getZ(i)), nah: { t: THREE.Triangle; auge: boolean }[] = [];
+    for (let i = 0; i < ix.count; i += 3) { const e = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)] as const, t = new THREE.Triangle(p(e[0]), p(e[1]), p(e[2])); if (farbe.getW(e[0]) > .25 && Math.abs(t.a.y - 1.6524) < .014 && t.a.z < -.055 && Math.abs(Math.abs(t.a.x) - .031) < .02) nah.push({ t, auge: farbe.getW(e[0]) < .75 }); }
+    const von = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, 0, 1)), treffer = new THREE.Vector3();
+    return lote.map(x => { let hoch = 0; for (let y = 9; y > -10; y -= .2) { von.origin.set(x / 1000, 1.6524 + y / 1000, -1); let tiefe = Infinity, auge = false; for (const n of nah) if (von.intersectTriangle(n.t.a, n.t.b, n.t.c, false, treffer) && treffer.z < tiefe) { tiefe = treffer.z; auge = n.auge; } if (auge) hoch += .2; } return hoch; });
+  };
+  for (const [i, h] of spalt(0, [-31, 31]).entries()) assert(h > 8 && h < 10.4, `Auge ${i} steht ${h.toFixed(1)} mm offen, Zielbild rund 9,5 mm`);
+  for (const [i, h] of spalt(1, [-37, -31, -25, 25, 31, 37]).entries()) assert(h < .5, `Lid schliesst an Lot ${i} nicht: ${h.toFixed(1)} mm`);
 }
 
 // Lidschlag: schliesst ganz, öffnet ganz, und beide Netze laufen gleich.
@@ -109,6 +127,31 @@ for (let i = 0; i < 60 * 30; i++) {
 }
 assert.equal(zu, 1); assert(schlaege >= 9 && schlaege <= 12, 'Schläge in 30 s: ' + schlaege);
 assert.equal(baueLidschlag(new THREE.Group()), null);
+// D773: Netzgüte der Gesichtshaut. Spitze Splitter (Kante über dem Achtfachen der Höhe) verderben Schattierung und Mimik.
+{
+  const g = traeger[0]!.geometry, idx = g.index!, farbe = g.attributes.color!, e = [0, 1, 2].map(() => new THREE.Vector3()); let haut = 0, spitz = 0;
+  for (let i = 0; i < idx.count; i += 3) {
+    e.forEach((v, k) => v.fromBufferAttribute(g.attributes.position!, idx.getX(i + k)));
+    if (e.some((v, k) => v.y < 1.54 || v.y > 1.73 || v.z > -.03 || farbe.getW(idx.getX(i + k)) < .9)) continue;
+    const lang = Math.max(e[0]!.distanceTo(e[1]!), e[1]!.distanceTo(e[2]!), e[2]!.distanceTo(e[0]!)), doppelt = e[1]!.clone().sub(e[0]!).cross(e[2]!.clone().sub(e[0]!)).length();
+    haut++; if (lang * lang > 8 * doppelt) spitz++;
+  }
+  assert(haut > 8000, 'Gesicht zu grob: ' + haut); assert(spitz < .03 * haut, `Gesicht: ${spitz} von ${haut} Dreiecken sind Splitter`);
+}
+// D773: Blick und Ausdrücke. Der Blick bleibt unter 9 Grad und kehrt zurück, Augäpfel drehen sich ohne aus den Lidern zu treten.
+{
+  const kopf = traeger[0]!, form = kopf.morphTargetDictionary!, werte = kopf.morphTargetInfluences!;
+  for (const n of ['BlickSeite', 'BlickHoch', 'Laecheln', 'Ernst', 'Sorge']) assert(form[n] !== undefined, 'Form fehlt: ' + n);
+  let saat = 1; const wuerfel = () => (saat = saat * 16807 % 2147483647) / 2147483647, leben = baueLidschlag(scene, wuerfel)!;
+  let weit = 0, spruenge = 0, mitte = 0, alt = 0; const schritte = 60 * 60;
+  for (let i = 0; i < schritte; i++) { leben.schritt(1 / 60); const x = werte[form.BlickSeite!]!, y = werte[form.BlickHoch!]!; weit = Math.max(weit, Math.hypot(x, y)); if (Math.abs(x - alt) > .004) spruenge++; alt = x; if (Math.hypot(x, y) < .31) mitte++; }
+  assert(weit > .2 && weit <= .76, 'Blickweite ' + weit); assert(spruenge > 20, 'Blicksprünge ' + spruenge); assert(mitte > .7 * schritte, 'Blick meist nach vorn: ' + mitte / schritte);
+  leben.zeige('Laecheln', .8); for (let i = 0; i < 120; i++) leben.schritt(1 / 60); assert(Math.abs(werte[form.Laecheln!]! - .8) < .01);
+  leben.zeige(null); for (let i = 0; i < 180; i++) leben.schritt(1 / 60); assert.equal(werte[form.Laecheln!], 0);
+  const v = new THREE.Vector3(), farbe = kopf.geometry.attributes.color!, ruhe = new THREE.Vector3(); let bewegt = 0; werte.fill(0);
+  for (let i = 0; i < farbe.count; i++) { werte[form.BlickSeite!] = 0; kopf.getVertexPosition(i, ruhe); werte[form.BlickSeite!] = 1; const d = kopf.getVertexPosition(i, v).distanceTo(ruhe); if (d > .0005) { bewegt++; assert(farbe.getW(i) > .25 && farbe.getW(i) < .75, 'Blick bewegt Haut'); assert(d < .004); } }
+  assert(bewegt > 200, 'Augäpfel stehen still'); werte.fill(0);
+}
 
 const stoff = baueKleiderfall(scene)!;
 assert(stoff, 'Jackensaum fehlt');

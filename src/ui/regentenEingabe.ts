@@ -14,7 +14,7 @@ export function regentenAktionen(r: Heilziel, stand: Regentenstand, vorbereitung
   const lage = regentenlage(r, stand);
   if (regentAbgeschlossen(r.id, stand)) return lage === 'bereit' ? ['umschreiben'] : [];
   const aktionen: Regentenaktion[] = ['stellen'];
-  if (r.id === 'flussvater' && lage === 'wahl') aktionen.push('reinigen');
+  if (lage === 'wahl') aktionen.push('reinigen');
   aktionen.push(vorbereitung ? 'vorbereitung-beenden' : 'vorbereiten');
   return aktionen;
 }

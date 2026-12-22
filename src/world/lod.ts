@@ -23,10 +23,11 @@ import type { Aufsatzboden } from './terrain.js';
 import { TERRASSEN, terrassiere, gesperrt, type Terrasse } from './bauwerke.js';
 import { baueWasserfeld } from './wasserfeld.js';
 import { baueWiesenrelief } from './wiesenrelief.js';
+import { baueWeltplanum, type Hausplanum } from './hausplanum.js';
 import { baueBachbett } from './bachbett.js';
 import { baueWehrbett } from './wehrbett.js';
 import { BAUWERKE } from './bauwerke.js';
-import { WELTLOOK_AN, WEHRBETT_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
+import { WELTLOOK_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
 
 /** Kachelkantenlänge in Metern. */
 export const KACHEL = 64;
@@ -88,6 +89,8 @@ export interface HoehenFeld {
   bachbett?: ReturnType<typeof baueBachbett>;
   wehrbett?: ReturnType<typeof baueWehrbett>;
   uferVersatz?: (x: number, z: number) => number;
+  /** D740: Bauplätze, die `hoehe` schon enthält — liefert dem Hausbau die Fussbodenhöhe. */
+  hausplanum?: Hausplanum;
   feinrelief?: Feinrelief;
   feldwegrelief?: Feinrelief;
   trittweg?: import('./hoftrittweg.js').Hoftrittweg;
@@ -357,6 +360,11 @@ export function baueHoehenfeld(
       };
     }
   }
+  if (mikroStaerke !== 0 && HAUSPLANUM_AN) {
+    const planum = baueWeltplanum(welt, feld, wasser, BAUWERKE, terrassen, nahhoehen);
+    feld.hausplanum = planum;
+    feld.hoehe = planum.hoehe;
+  }
   if (feld.wehrbett && (typeof location === 'undefined' || new URLSearchParams(location.search).get('uferpuffer') !== '0')) {
     // Erst am fertig aufgebauten, unveränderlichen Feld binden. Kollision,
     // Fußkontakt und Wasserkante lesen dieselben Ecken mehrfach pro Schritt.
@@ -510,6 +518,7 @@ export function aufsatzboden(feld: HoehenFeld, spiegel = false): Aufsatzboden {
   return {
     breiteMeter: feld.breiteMeter,
     tiefeMeter: feld.tiefeMeter,
+    hausplatz: feld.hausplanum?.platz,
     hoeheAn: spiegel
       ? (x, z) => feld.hoehe(x, z) + feld.wasserTiefe(x, z)
       : (x, z) => feld.hoehe(x, z),

@@ -118,9 +118,14 @@ export function regentenfortschritt(
  */
 export function wildZustand(vorkommen: string, befall: number, geheilt: boolean): 'rein' | 'befallen' {
   if (geheilt || befall <= 0) return 'rein';
+  return idAnteil(vorkommen) < befall ? 'befallen' : 'rein';
+}
+
+/** Fester Wert von 0 bis unter 1 aus einer ID. Dasselbe Tier gibt bei jedem Laden denselben Wert. */
+export function idAnteil(vorkommen: string): number {
   let h = 2166136261;
   for (let i = 0; i < vorkommen.length; i++) { h ^= vorkommen.charCodeAt(i); h = Math.imul(h, 16777619); }
   // Nachmischen (fmix32): FNV allein streut fortlaufende Ids schief (0,35 statt 0,30 gemessen).
   h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
-  return (h >>> 0) / 4294967296 < befall ? 'befallen' : 'rein';
+  return (h >>> 0) / 4294967296;
 }

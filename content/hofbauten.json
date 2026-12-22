@@ -3,6 +3,7 @@
     {
       "region": "oental",
       "gebaeude": 708,
+      "osmEcke": [47.7308997, 12.0844266],
       "modell": "hof-708",
       "saat": 708,
       "firstrichtungGrad": -29.96,

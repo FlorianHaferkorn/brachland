@@ -87,12 +87,12 @@ export default defineConfig({
         // vorher einmal an den Bauwerken vorbei; ein eigener Vorlader ist Stufe-3-Arbeit.
         // Nur die Gestalten nach Bedarf laden. Die gemeinsamen Bewegungen in held-clips.glb
         // brauchen auch die Bewohner vor dem ersten Regionswechsel ohne Netz.
-        globIgnores: ['**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/creatures/{spuerfuchs-marionette,k7-wolf-fein,myzelmolch-fein,flussvater-fein}.glb', // D840: nur ?tierfein=1
+        globIgnores: ['**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb',
+          '**/creatures/{spuerfuchs-marionette,k7-wolf-fein,myzelmolch-fein,flussvater-fein}.glb', // D840: nur ?tierfein=1
             // D448: Zielbild-Felsmulde (104 MB, nur ?lookfels=1)
-          // D298: verworfener Erdboden und redundante Prop-Normalen sind Quellenbelege,
-          // werden von keinem Material verwendet und gehören deshalb nicht in den Offline-Download.
-          '**/material/hof-boden-*.webp', '**/material/hof-farn-normal.webp',
-          '**/material/hof-fels-moos-*-normal.webp'],
+          // D298, D883: Was nur eine Probe-Adresse zeigt, lädt niemand vorab. `hof-*` braucht `?scanhof=1` oder
+          // `?hofgruen=1`, `vergleich/` den Felsvergleich, `wiese-*` einen abgeschalteten Weltstandard. Online geht alles weiter.
+          '**/material/hof-*.webp', '**/vergleich/*', '**/material/wiese-*.webp'],
         runtimeCaching: [{
           urlPattern: ({ url }) => url.pathname.startsWith('/ortlicht/'),
           handler: 'CacheFirst',

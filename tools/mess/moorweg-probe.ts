@@ -12,7 +12,14 @@ const lies = (pfad: string): unknown => JSON.parse(readFileSync(new URL(pfad, wu
 export const GRENZEN = Object.freeze({ ort: 7, molch: 4.5, gelege: 18, schwimmen: 1.35, waten: .3,
   gefaelle: Math.tan(40 * Math.PI / 180), tastweite: 1.4 });
 
-export async function ladeMoorweg() {
+let geteilteWelt: ReturnType<typeof baueMoorweg> | undefined;
+/**
+ * Einmal je Prozess gebaut (D880): Der Aufbau kostet rund 20 s und hängt nur von Dateien im Repo ab. Deshalb gibt
+ * `entsorge` nichts frei, sonst nähme ein Test dem nächsten im selben Prozess die Welt.
+ */
+export const ladeMoorweg = () => geteilteWelt ??= baueMoorweg();
+
+async function baueMoorweg() {
   // Vor dem ersten Laden der Weltmodule die reguläre Region wählen.
   Object.defineProperty(globalThis, 'location', {
     value: new URL('http://localhost/?region=fahlmoos&weltlook=1'), configurable: true,
@@ -105,8 +112,8 @@ export async function ladeMoorweg() {
     return netz ? [netz] : [];
   });
   lot.zeige(baender, faelle);
-  const bodenAbmelden = tritt.anmelden(netze);
-  const hochrunstAbmelden = hochrunstBoden && tritt.anmelden([hochrunstBoden], true);
+  tritt.anmelden(netze);
+  if (hochrunstBoden) tritt.anmelden([hochrunstBoden], true);
   const kreaturen = readdirSync(new URL('content/creatures/', wurzel)).filter(n => n.endsWith('.json')).sort()
     .map(n => Kreatur.parse(lies('content/creatures/' + n))).filter(k => region.kreaturen.includes(k.id));
   const raster = welt.aufloesung - 1;
@@ -138,14 +145,8 @@ export async function ladeMoorweg() {
     },
     hoehe: (p: Punkt) => tritt.hoehe(...p), aufWeg: (p: Punkt) => wegprobe(...p),
     bestand: { props: props.length, hindernisse: kollision.anzahl, grundrisse: kollision.gebaeude, wegnetze: netze.length },
-    entsorge() {
-      lot.zeige(undefined);
-      for (const netz of [...baender.values(), ...faelle.values()]) netz?.dispose();
-      bodenAbmelden();
-      hochrunstAbmelden?.();
-      hochrunstBoden?.dispose();
-      netze.forEach(netz => netz.dispose());
-    } };
+    entsorge() {},
+    };
 }
 
 export type Moorwelt = Awaited<ReturnType<typeof ladeMoorweg>>;

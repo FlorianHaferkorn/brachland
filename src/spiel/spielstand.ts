@@ -12,7 +12,7 @@
  */
 import { openDB, type IDBPDatabase } from 'idb';
 
-import { SpielstandDaten } from '../data/schema.js';
+import { Bewohnerstand, Eimerstand, SpielstandDaten } from '../data/schema.js';
 import { AKTUELLE_VERSION, ALTER_SCHLUESSEL, beginneNeu, erkenneVersion, exportiere, importiere, ladePlatz, listePlaetze,
          listeSicherungen, schluessel, schreibePlatz, verpacke, type Ablage, type Einfuhr, type Platz,
          type Huelle, type PlatzKopf, type Schreibung } from './speicherformat.js';
@@ -75,8 +75,14 @@ export interface Spielstand {
    * `regenten` (`spiel/marke.ts`), werden also nicht gespeichert.
    */
   marke: { ladung: number };
+  /** D780: Lebensvorrat der Spielfigur als Anteil (0…1]; fehlt = voll (`kampf/lebensvorrat.ts`). Ohne Versionssprung. */
+  leben?: number;
   /** D411: verbleibende Flaschenluft und Nummer der letzten bestätigten Füllung. */
   tauchluft?: Tauchluft;
+  /** D863: Uhr und Gedächtnis der Bewohner; nur mit `?bewohner=1` geschrieben. Ohne Versionssprung. */
+  bewohner?: Bewohnerstand;
+  /** D867: der volle Eimer im Stück (`spiel/eimer.ts`); nur mit `?stueck=1` geschrieben. Ohne Versionssprung. */
+  eimer?: Eimerstand;
   position: [number, number];
   /**
    * Region, in deren Metern `position` steht (ADR-0014). Alte Stände kennen das Feld nicht und
@@ -184,6 +190,10 @@ export function ergaenzeStand(roh: Record<string, unknown>): Spielstand {
   // D417: Felder der Marke aus dem alten Stand ableiten (idempotent, wie Migration v3) — nicht aus
   // `LEERER_STAND`, sonst begänne `gereinigt` leer und alte `gefangen` verlören ihren Auftragsfortschritt.
   roh = hebeMarke(roh);
+  // D863: Ein beschädigtes Gedächtnis der Bewohner darf nicht den ganzen Stand kosten.
+  const { bewohner: rohBewohner, eimer: rohEimer, ...rest } = roh, bewohner = Bewohnerstand.safeParse(rohBewohner).data;
+  const eimer = Eimerstand.safeParse(rohEimer).data;
+  roh = { ...rest, ...(bewohner && { bewohner }), ...(eimer && { eimer }) };
   return {
     ...BASIS_STAND, ...roh,
     beutel: roh.beutel ?? {},

@@ -383,7 +383,7 @@ zerstört. „Daten“ nennt, was davon in `content/` steht; alles andere ist En
 
 | Station | Wo (x / z) | Bedingung |
 |---|---|---|
-| 1 Esse am Nordende | 765/−259 | `harz-fuer-die-esse` (2 Trafomarder) |
+| 1 Esse am Nordende | 765/−259 | `harz-fuer-die-esse` (der Trafomarder am Umspannwerk, D804) |
 | 2 Werkstor | 1318/1194 | `was-am-werkstor-haengt`, Fundstück `werkstor-aushang` |
 | 3 Esse | 765/−259 | `der-kern-im-stau` (Flussvater besiegt): Kern fassen |
 | 4 Esse, nach dem Boten | 765/−259 | Der Bote will den Kern; sie fragt, wem sie ihn geben soll |

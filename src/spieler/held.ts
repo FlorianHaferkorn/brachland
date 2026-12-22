@@ -244,7 +244,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   }
   if (brauenton) ((mat.userData.brauen ??= { value: new THREE.Color() }) as { value: THREE.Color }).value.copy(brauenton);
   const haut = !!ton;
-  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v1' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v2' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v1' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v3' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
@@ -305,6 +305,23 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
       diffuseColor.rgb = ton * clamp(hautL / ${HAUT_MITTEL.toFixed(3)}, ${brauenton ? '0.04' : '0.35'}, 1.8);
       ${brauenton ? `// D760: Der Kopfatlas trägt Haut (1), Augen und Mund (0,5) und Brauen (0) in einem Netz.
       diffuseColor.rgb = vColor.a > .75 ? diffuseColor.rgb : vColor.a > .25 ? bildfarbe : brauenTon;` : ''}`);
+    }
+    if (brauenton) {
+      // D771: Streulicht in der Haut. Rot läuft an der Schattengrenze weiter als Grün und Blau, die Wange endet sonst hart wie Ton.
+      // Nur Richtungslicht mit seinem Schlagschatten; Umgebungslicht bleibt das des Standardmaterials, sonst hellte der Schatten auf (D343).
+      f = f.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+        void hautlicht(const in IncidentLight licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus) {
+          RE_Direct_Physical(licht, ort, n, blick, lack, stoff, aus);
+          if (vColor.a > .75) {
+            const vec3 WEITE = vec3(.34, .12, .06);
+            float nl = dot(n, licht.direction);
+            // Durch (1 + Weite) geteilt bleibt die Lichtmenge über die Kugel gleich: Die Lichtseite verliert, was die Grenze gewinnt.
+            vec3 weich = clamp((nl + WEITE) / ((1. + WEITE) * (1. + WEITE)), 0., 1.) - clamp(nl, 0., 1.);
+            aus.directDiffuse = max(aus.directDiffuse + licht.color * weich * BRDF_Lambert(stoff.diffuseContribution), vec3(0.));
+          }
+        }
+        #undef RE_Direct
+        #define RE_Direct hautlicht`);
     }
     sh.fragmentShader = f;
   };
@@ -489,7 +506,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
           // D760: Haarkarten der feinen Fassung. Die Deckung glättet ihre Kanten mit dem vorhandenen MSAA.
           mat.alphaToCoverage = mat.alphaTest > 0;
           // Das Strähnenbild trägt nur Helligkeit und mittelt linear rund 0,4. Ohne Ausgleich läge das Haar weit unter der gewählten Farbe.
-          if (mat.alphaTest) mat.color.multiplyScalar(3.2);
+          if (mat.alphaTest) mat.color.multiplyScalar(4.3);
           figurShader(mat, null, null, false, true);
           continue;
         }

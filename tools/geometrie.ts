@@ -36,6 +36,7 @@ import * as THREE from 'three';
 import { entpackeWelt, type Weltdaten } from '../src/world/osm.js';
 import { baueGebaeude } from '../src/world/terrain.js';
 import { baueHoehenfeld, aufsatzboden, spiegelAufFlaeche, baueKachelraster } from '../src/world/lod.js';
+import { abstandZumRing } from '../src/world/hausplanum.js';
 import { zerlegeBaender, baueWasserKachel, baueFallKachel } from '../src/world/baender.js';
 
 const ARGS = process.argv.slice(2);
@@ -94,9 +95,11 @@ const p = (xs: number[], q: number) =>
  *   Ein Stück davon ist Absicht (die Schürze greift bergseitig ins Gelände), zu viel
  *   heisst, das Haus **versinkt**. Wieviel „zu viel" ist, sagt die Verteilung.
  */
-function pruefeGebaeude() {
+function pruefeGebaeude(jeHaus: (g: Weltdaten['gebaeude'][number], geo: THREE.BufferGeometry) => void) {
   const luecken: number[] = [], senkungen: number[] = [], ueberstaende: number[] = [];
   const schlimmste: { art: string; ecken: number; luecke: number; senkung: number; ueberstand: number; hoehe: number; x: number; z: number }[] = [];
+  const luft: number[] = [];
+  const inDerLuft: { x: number; z: number; d: number }[] = [], vorbauten: { x: number; z: number; d: number }[] = [];
   let ohneGeometrie = 0;
 
   for (const g of welt.gebaeude) {
@@ -141,7 +144,32 @@ function pruefeGebaeude() {
       const h = boden.tiefsteFlaeche(x, z);
       bodenMin = Math.min(bodenMin, h); bodenMax = Math.max(bodenMax, h);
     }
-    const luecke = bodenMin - hausMin;
+    /**
+     * **Haus und Vorbau getrennt** (D740). Eine Freitreppe steht auf dem Boden vor dem Haus, und der darf tiefer
+     * liegen als jeder Punkt der Wandlinie. Ihr Fuss zählt deshalb gegen das Gelände an seiner eigenen Stelle.
+     * Das Haus selbst sind die Punkte im Grundriss oder bis 0,3 m davor.
+     */
+    const pos = geo.getAttribute('position');
+    let hausUnten = Infinity;
+    /** Tiefster Eckpunkt je Stelle: Trittkanten liegen mit Absicht über dem Boden, ihr Fuss nicht. */
+    const fuesse = new Map<string, { x: number; y: number; z: number }>();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (y >= hausUnten && y >= bodenMin) continue;
+      if (abstandZumRing(x, z, punkte) <= .3) { hausUnten = Math.min(hausUnten, y); continue; }
+      if (y >= bodenMin) continue;
+      const ort = `${Math.round(x * 20)},${Math.round(z * 20)}`, bisher = fuesse.get(ort);
+      if (!bisher || y < bisher.y) fuesse.set(ort, { x, y, z });
+    }
+    for (const { x, y, z } of fuesse.values()) {
+      const d = y - boden.hoeheAn(x, z);
+      if (d > TOLERANZ) vorbauten.push({ x, z, d });
+    }
+    if (!Number.isFinite(hausUnten)) hausUnten = hausMin;
+    /** Luft unter der Wand. Die Lücke darunter sieht nur Häuser, die zu tief reichen; ein gehobenes Haus fiel durch. */
+    luft.push(hausUnten - bodenMin);
+    if (hausUnten - bodenMin > TOLERANZ) inDerLuft.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, d: hausUnten - bodenMin });
+    const luecke = bodenMin - hausUnten;
     const senkung = bodenMax - hausMin;
     /**
      * **Überstand**: wieviel vom Haus bergseitig noch über dem Gelände steht.
@@ -152,6 +180,7 @@ function pruefeGebaeude() {
     luecken.push(luecke); senkungen.push(senkung); ueberstaende.push(ueberstand);
     schlimmste.push({ art: g.art, ecken: g.punkte.length - 1, luecke, senkung, ueberstand,
                       hoehe: hausMax - hausMin, x: (x0 + x1) / 2, z: (z0 + z1) / 2 });
+    jeHaus(g, geo);
     geo.dispose();
   }
 
@@ -159,6 +188,7 @@ function pruefeGebaeude() {
   zeile(`\n[W1 Gebäude]  ${welt.gebaeude.length} Grundrisse geprüft (Grundgesamtheit)`);
   if (ohneGeometrie) zeile(`  · ${ohneGeometrie} ohne Geometrie (zu klein, wird nicht gebaut)`);
   zeile(`  Lücke unter dem Haus (positiv = schwebt):  p50 ${p(luecken, .5).toFixed(2)} m · p90 ${p(luecken, .9).toFixed(2)} m · max ${Math.max(...luecken).toFixed(2)} m`);
+  zeile(`  Luft unter der Wand:                       p50 ${p(luft, .5).toFixed(2)} m · max ${Math.max(...luft).toFixed(2)} m`);
   zeile(`  Einsenkung bergseitig:                     p50 ${p(senkungen, .5).toFixed(2)} m · p90 ${p(senkungen, .9).toFixed(2)} m · max ${Math.max(...senkungen).toFixed(2)} m`);
   zeile(`  Überstand bergseitig (was rausschaut):     p50 ${p(ueberstaende, .5).toFixed(2)} m · p10 ${p(ueberstaende, .1).toFixed(2)} m · min ${Math.min(...ueberstaende).toFixed(2)} m`);
   const versunken = schlimmste.filter(s => s.ueberstand < 1.5);
@@ -178,6 +208,12 @@ function pruefeGebaeude() {
       zeile(`      ${s.art.padEnd(8)} ${s.ecken} Ecken bei ${s.x.toFixed(0)},${s.z.toFixed(0)} — Lücke ${s.luecke.toFixed(2)} m`);
   } else {
     zeile(`  ✓ kein Gebäude schwebt über ${TOLERANZ} m`);
+  }
+  for (const [liste, text] of [[inDerLuft, 'Gebäude haben Luft unter der Wand'], [vorbauten, 'Eckpunkte von Freitreppen ohne Boden']] as const) {
+    if (!liste.length) { zeile(`  ✓ keine ${text}`); continue; }
+    blocker++;
+    zeile(`  ✗ ${liste.length} ${text}`);
+    for (const s of [...liste].sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, TOP)) zeile(`      bei ${s.x.toFixed(0)},${s.z.toFixed(0)} — ${s.d.toFixed(2)} m`);
   }
   if (VERTEILUNG) {
     zeile('  Einsenkung, tiefste 12:');
@@ -207,20 +243,27 @@ function kantenbilanz(geo: THREE.BufferGeometry) {
   const pos = geo.getAttribute('position');
   const idx = geo.getIndex();
   const n = idx ? idx.count : pos.count;
+  // Jede Stelle bekommt eine Nummer, jede gerichtete Kante eine Zahl daraus (D880, vorher Zeichenketten).
+  const nummern = new Map<string, number>(), jeVertex = new Int32Array(pos.count).fill(-1);
   const schluessel = (i: number) => {
     const v = idx ? idx.getX(i) : i;
-    return `${Math.round(pos.getX(v) * 1000)},${Math.round(pos.getY(v) * 1000)},${Math.round(pos.getZ(v) * 1000)}`;
+    if (jeVertex[v] >= 0) return jeVertex[v];
+    const stelle = `${Math.round(pos.getX(v) * 1000)},${Math.round(pos.getY(v) * 1000)},${Math.round(pos.getZ(v) * 1000)}`;
+    let nummer = nummern.get(stelle);
+    if (nummer === undefined) nummern.set(stelle, nummer = nummern.size);
+    return jeVertex[v] = nummer;
   };
-  const gerichtet = new Map<string, number>();
+  const FAKTOR = 2 ** 26;
+  const gerichtet = new Map<number, number>();
+  const zaehle = (u: number, v: number) => { const k = u * FAKTOR + v; gerichtet.set(k, (gerichtet.get(k) ?? 0) + 1); };
   for (let t = 0; t < n; t += 3) {
     const a = schluessel(t), b = schluessel(t + 1), c = schluessel(t + 2);
-    for (const [u, v] of [[a, b], [b, c], [c, a]] as const)
-      gerichtet.set(`${u}|${v}`, (gerichtet.get(`${u}|${v}`) ?? 0) + 1);
+    zaehle(a, b); zaehle(b, c); zaehle(c, a);
   }
   let rand = 0, gleichlauf = 0, vielfach = 0;
   for (const [k, anzahl] of gerichtet) {
-    const [u, v] = k.split('|');
-    const zurueck = gerichtet.get(`${v}|${u}`) ?? 0;
+    const v = k % FAKTOR, u = (k - v) / FAKTOR;
+    const zurueck = gerichtet.get(v * FAKTOR + u) ?? 0;
     if (anzahl > 1) gleichlauf += anzahl - 1;      // dieselbe Richtung mehrfach
     if (zurueck === 0) rand += anzahl;              // kein Gegenstück
     if (anzahl + zurueck > 2) vielfach++;
@@ -275,11 +318,72 @@ const STRAHLEN = 240;
  * senkrecht nach oben: Trifft der nichts, steht das Auge über dem Dach — das ist
  * „nicht prüfbar" und wird **genannt**, nicht als 100 % Loch gemeldet.
  */
-type Lochbefund = { offen: number } | { nichtPruefbar: 'grundriss' | 'freistehend' };
-
-function lochprobe(geo: THREE.BufferGeometry, poly: [number, number][]): Lochbefund {
+/** `--raycaster`: die Lochprobe Strahl für Strahl gegen three.js. Dauert so lange wie das Tor vor D880. */
+const GEGENRECHNUNG = ARGS.includes('--raycaster');
+function raycaster(geo: THREE.BufferGeometry, start: THREE.Vector3) {
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
   mesh.updateMatrixWorld();
+  const rc = new THREE.Raycaster();
+  rc.far = STRAHLWEITE;
+  return (dx: number, dy: number, dz: number) => {
+    rc.set(start, new THREE.Vector3(dx, dy, dz));
+    return rc.intersectObject(mesh, false).length > 0;
+  };
+}
+
+type Lochbefund = { offen: number } | { nichtPruefbar: 'grundriss' | 'freistehend' };
+
+/** So weit reicht ein Prüfstrahl, in Metern. */
+const STRAHLWEITE = 400;
+
+/**
+ * Trifft der Strahl irgendein Dreieck, von welcher Seite auch immer? (D880)
+ *
+ * Bis D880 lief hier `THREE.Raycaster`: Er schneidet jedes Dreieck, sammelt alle Treffer und sortiert sie. Gefragt
+ * ist nur, ob es einen gibt. Schnittrechnung und Randfälle sind die von `Ray.intersectTriangle`, dazu dieselbe
+ * Reichweite; `--raycaster` rechnet jeden Strahl zusätzlich mit three.js und bricht bei einer Abweichung ab.
+ * `dreiecke` liegt nach Größe sortiert, damit Wände und Dach vor den Leisten drankommen.
+ */
+function trifft(dreiecke: Float64Array, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): boolean {
+  for (let i = 0; i < dreiecke.length; i += 9) {
+    const ax = dreiecke[i], ay = dreiecke[i + 1], az = dreiecke[i + 2];
+    const e1x = dreiecke[i + 3] - ax, e1y = dreiecke[i + 4] - ay, e1z = dreiecke[i + 5] - az;
+    const e2x = dreiecke[i + 6] - ax, e2y = dreiecke[i + 7] - ay, e2z = dreiecke[i + 8] - az;
+    const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    let dn = dx * nx + dy * ny + dz * nz, zeichen = 1;
+    if (dn < 0) { zeichen = -1; dn = -dn; } else if (dn === 0) continue;
+    const qx = ox - ax, qy = oy - ay, qz = oz - az;
+    const b1 = zeichen * (dx * (qy * e2z - qz * e2y) + dy * (qz * e2x - qx * e2z) + dz * (qx * e2y - qy * e2x));
+    if (b1 < 0) continue;
+    const b2 = zeichen * (dx * (e1y * qz - e1z * qy) + dy * (e1z * qx - e1x * qz) + dz * (e1x * qy - e1y * qx));
+    if (b2 < 0 || b1 + b2 > dn) continue;
+    const qn = -zeichen * (qx * nx + qy * ny + qz * nz);
+    if (qn >= 0 && qn <= STRAHLWEITE * dn) return true;
+  }
+  return false;
+}
+
+/** Alle Dreiecke als Zahlenreihe, die größten zuerst. */
+function dreiecksliste(geo: THREE.BufferGeometry): Float64Array {
+  const pos = geo.getAttribute('position'), idx = geo.getIndex();
+  const n = (idx ? idx.count : pos.count) / 3;
+  const roh = new Float64Array(n * 9), groesse = new Float64Array(n);
+  for (let t = 0; t < n; t++) {
+    for (let e = 0; e < 3; e++) {
+      const v = idx ? idx.getX(t * 3 + e) : t * 3 + e;
+      roh[t * 9 + e * 3] = pos.getX(v); roh[t * 9 + e * 3 + 1] = pos.getY(v); roh[t * 9 + e * 3 + 2] = pos.getZ(v);
+    }
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = roh.subarray(t * 9, t * 9 + 9);
+    groesse[t] = Math.hypot((by - ay) * (cz - az) - (bz - az) * (cy - ay), (bz - az) * (cx - ax) - (bx - ax) * (cz - az),
+      (bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
+  }
+  const folge = Array.from({ length: n }, (_, t) => t).sort((a, b) => groesse[b] - groesse[a]);
+  const liste = new Float64Array(n * 9);
+  folge.forEach((t, i) => liste.set(roh.subarray(t * 9, t * 9 + 9), i * 9));
+  return liste;
+}
+
+function lochprobe(geo: THREE.BufferGeometry, poly: [number, number][]): Lochbefund {
   // Startpunkt: Schwerpunkt, falls er im Polygon liegt, sonst der erste Rasterpunkt darin.
   const xs = poly.map(q => q[0]), zs = poly.map(q => q[1]);
   let sx = xs.reduce((a, b) => a + b, 0) / xs.length, sz = zs.reduce((a, b) => a + b, 0) / zs.length;
@@ -292,39 +396,38 @@ function lochprobe(geo: THREE.BufferGeometry, poly: [number, number][]): Lochbef
     }
     if (!gefunden) return { nichtPruefbar: 'grundriss' };   // entartetes Polygon
   }
-  const rc = new THREE.Raycaster();
-  rc.far = 400;
   // Augenhöhe **am Strahlursprung**, auf dem Boden, auf dem der Generator baut,
   // und in die Hüllbox geklemmt — siehe der Kommentar über dieser Funktion.
   geo.computeBoundingBox();
   const bb = geo.boundingBox!;
   const y = Math.min(bb.max.y - 0.2, Math.max(bb.min.y + 0.2, boden.hoeheAn(sx, sz) + 1.5));
-  const start = new THREE.Vector3(sx, y, sz);
+  const dreiecke = dreiecksliste(geo);
+  const vergleich = GEGENRECHNUNG ? raycaster(geo, new THREE.Vector3(sx, y, sz)) : undefined;
+  const offenNach = (dx: number, dy: number, dz: number) => {
+    const treffer = trifft(dreiecke, sx, y, sz, dx, dy, dz);
+    if (vergleich && vergleich(dx, dy, dz) !== treffer) throw Error(`Strahl ${dx},${dy},${dz} von ${sx},${y},${sz}: three.js sieht es anders`);
+    return !treffer;
+  };
   // Sicherung: steht das Auge im Freien, ist jede Zahl danach wertlos.
-  rc.set(start, new THREE.Vector3(0, 1, 0));
-  if (rc.intersectObject(mesh, false).length === 0) return { nichtPruefbar: 'freistehend' };
+  if (offenNach(0, 1, 0)) return { nichtPruefbar: 'freistehend' };
   let offen = 0;
   for (let i = 0; i < STRAHLEN; i++) {
     // Fibonacci-Halbkugel: gleichmässig verteilt, y >= 0 (Wände und Dach).
     const t = (i + 0.5) / STRAHLEN;
     const phi = Math.acos(1 - t);                    // 0 = hoch, PI/2 = waagerecht
     const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-    const dir = new THREE.Vector3(
-      Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta));
-    rc.set(start, dir);
-    if (rc.intersectObject(mesh, false).length === 0) offen++;
+    if (offenNach(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta))) offen++;
   }
   return { offen: offen / STRAHLEN };
 }
 
-function pruefeKoerper() {
+/** Misst jedes Haus, während W1 es ohnehin gebaut hat (D880, vorher wurde jedes zweimal gebaut), und berichtet danach. */
+function koerperpruefung() {
   let gleichlaufGesamt = 0, mitGleichlauf = 0;
   const unpruefbar = { grundriss: 0, freistehend: 0 };
   const offenheiten: number[] = [];
   const schlimmste: { art: string; offen: number; x: number; z: number; gleich: number }[] = [];
-  for (const g of welt.gebaeude) {
-    const geo = baueGebaeude(welt, boden, [g]);
-    if (!geo) continue;
+  const miss = (g: Weltdaten['gebaeude'][number], geo: THREE.BufferGeometry) => {
     const b = kantenbilanz(geo);
     if (b.gleichlauf > 0) { mitGleichlauf++; gleichlaufGesamt += b.gleichlauf; }
     const poly = g.punkte.map(nachWelt);
@@ -337,23 +440,25 @@ function pruefeKoerper() {
       if (befund.offen > 0.02 || b.gleichlauf > 0)
         schlimmste.push({ art: g.art, offen: befund.offen, x: mx, z: mz, gleich: b.gleichlauf });
     }
-    geo.dispose();
-  }
-  const mitLoch = offenheiten.filter(o => o > 0.02).length;
-  zeile(`\n[W3 Körper]   ${offenheiten.length} Gebäude mit ${STRAHLEN} Strahlen von innen geprüft (Grundgesamtheit)`);
-  if (unpruefbar.grundriss) zeile(`  · ${unpruefbar.grundriss} nicht prüfbar (entarteter Grundriss)`);
-  if (unpruefbar.freistehend) zeile(`  · ${unpruefbar.freistehend} nicht prüfbar (Auge über dem Dach — Startpunkt, nicht Loch)`);
-  zeile(`  Umgedrehte Flächen (G-128):   ${mitGleichlauf} Gebäude, ${gleichlaufGesamt} Kanten`);
-  zeile(`  Offener Himmel von innen:     p50 ${(p(offenheiten, .5) * 100).toFixed(1)} % · p90 ${(p(offenheiten, .9) * 100).toFixed(1)} % · max ${(Math.max(...offenheiten) * 100).toFixed(1)} %`);
-  if (mitLoch) {
-    blocker++;
-    zeile(`  ✗ ${mitLoch} Gebäude mit Loch (über 2 % offen)`);
-    for (const s of schlimmste.sort((a, b) => b.offen - a.offen).slice(0, TOP))
-      zeile(`      ${s.art.padEnd(10)} bei ${s.x.toFixed(0)},${s.z.toFixed(0)} — ${(s.offen * 100).toFixed(1)} % offen${s.gleich ? `, ${s.gleich} umgedreht` : ''}`);
-  } else {
-    zeile('  ✓ kein Gebäude offen über 2 %');
-  }
-  if (mitGleichlauf) blocker++;
+  };
+  const berichte = () => {
+    const mitLoch = offenheiten.filter(o => o > 0.02).length;
+    zeile(`\n[W3 Körper]   ${offenheiten.length} Gebäude mit ${STRAHLEN} Strahlen von innen geprüft (Grundgesamtheit)`);
+    if (unpruefbar.grundriss) zeile(`  · ${unpruefbar.grundriss} nicht prüfbar (entarteter Grundriss)`);
+    if (unpruefbar.freistehend) zeile(`  · ${unpruefbar.freistehend} nicht prüfbar (Auge über dem Dach — Startpunkt, nicht Loch)`);
+    zeile(`  Umgedrehte Flächen (G-128):   ${mitGleichlauf} Gebäude, ${gleichlaufGesamt} Kanten`);
+    zeile(`  Offener Himmel von innen:     p50 ${(p(offenheiten, .5) * 100).toFixed(1)} % · p90 ${(p(offenheiten, .9) * 100).toFixed(1)} % · max ${(Math.max(...offenheiten) * 100).toFixed(1)} %`);
+    if (mitLoch) {
+      blocker++;
+      zeile(`  ✗ ${mitLoch} Gebäude mit Loch (über 2 % offen)`);
+      for (const s of schlimmste.sort((a, b) => b.offen - a.offen).slice(0, TOP))
+        zeile(`      ${s.art.padEnd(10)} bei ${s.x.toFixed(0)},${s.z.toFixed(0)} — ${(s.offen * 100).toFixed(1)} % offen${s.gleich ? `, ${s.gleich} umgedreht` : ''}`);
+    } else {
+      zeile('  ✓ kein Gebäude offen über 2 %');
+    }
+    if (mitGleichlauf) blocker++;
+  };
+  return { miss, berichte };
 }
 
 // ------------------------------------------------ W4: Wasser liegt in seinem Bett
@@ -473,8 +578,9 @@ function pruefeMarken() {
 
 zeile('\nGeometrie-Tor — ADR-0005 W1/W3/W4/W5');
 zeile(`Region: ${welt.gebaeude.length} Gebäude · ${feld.breiteMeter.toFixed(0)}×${feld.tiefeMeter.toFixed(0)} m`);
-pruefeGebaeude();
-pruefeKoerper();
+const koerper = koerperpruefung();
+pruefeGebaeude(koerper.miss);
+koerper.berichte();
 pruefeWasser();
 pruefeMarken();
 zeile(`\n${blocker} Blocker\n`);

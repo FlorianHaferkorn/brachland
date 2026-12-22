@@ -1,0 +1,151 @@
+---
+last-reviewed: 2026-12-22
+shelf-life-days: 30
+---
+# Übergabe des Cloud-Strangs (Branch `claude/cloud-spiel`)
+
+Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac. Die Cloud hat keine Grafikkarte:
+Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
+Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
+
+## Paket 5 — Gespräche für fünf Bewohner, Entwurf (D884), 22.12.2026
+
+**Commit:** Betreff „D884: Gespräche für fünf Bewohner, Entwurf“.
+
+**Was sich ändert:** nur ein Dokument, [Bewohner-Gespräche v1](design/BRACHLAND_Bewohner-Gespraeche_v1.md). Im Spiel nichts.
+
+**Für den Strang mit dem Unterbau:** §9 nennt fünf Dinge, die er können muss. Neu gegenüber Aufträgen ist nur eine
+Bedingung („in Gespräch X wurde Y gewählt“) und eine Liste von Merkern im Spielstand.
+
+**Geprüft:** zwei KI-Leser, einer blind auf Stimmen (42 von 55 richtig), einer auf Sprache und Logik (15 Funde, überarbeitet).
+**Nicht geprüft:** Urteil eines Menschen, die Sätze nach der Überarbeitung, alles im Spiel.
+
+**Am M1 zu prüfen:** nichts.
+
+**Bewusst nicht gemacht:** keine JSON-Dateien. Ohne Schema vom Mac wären sie geraten und müssten umgebaut werden.
+
+## Paket 4 — Weniger vorab laden (D883), 22.12.2026
+
+**Commit:** Betreff „D883: Vorabladen ohne Probe-Dateien“.
+
+| | vorher | nachher |
+|---|---|---|
+| Vorab geladen (Offline-Speicher) | 57,8 MB, 265 Dateien | 47,8 MB, 245 Dateien |
+| Hauptskript, gzip | 1.064 kB | 1.028 kB |
+| Start im Œntal | 28,11 MB, 125 Dateien | 28,08 MB, 125 Dateien |
+| Start im Fahlmoos | 23,47 MB, 116 Dateien | 23,44 MB, 116 Dateien |
+
+**Geprüft:** Produktionsbau, beide Regionen in Chromium (Software-Grafik) gestartet, Liste der geladenen Dateien gleich.
+
+**Nicht geprüft:** Aussehen, `?takram=1` in Bewegung, Offline-Betrieb am Gerät.
+
+**Berührte fremde Datei:** `src/scenes/RegionsSzene.tsx` (Takram-Probe wird nachgeladen, vier Zeilen).
+
+**Am M1 zu prüfen**
+1. `?takram=1` öffnen: Der Himmel der Probe erscheint wie vorher.
+2. Spiel einmal laden, Netz trennen, neu laden: Œntal startet mit denselben Böden.
+
+**Vorschläge für die Mac-Stränge (dort liegen die Dateien)**
+- `creatures/flussvater-wehr.glb` (1,39 MB) lädt beim Start, obwohl der Regent weit weg steht. Erst bei Annäherung laden.
+- `material/asphalt-korn.webp` (1,86 MB) ist die größte Datei beim Start und verlustfrei gespeichert. Kleiner geht sie
+  nur mit Verlust, das braucht einen Blick am M1.
+- `oental-lod2.json` (29 kB gzip) und `stauwehr-sicht.json` (24 kB gzip) stecken im Hauptskript und laden auch im Fahlmoos.
+
+**Bewusst nicht gemacht:** kleine Fenster (Abspann, Stube, Figureneditor) nicht aufgeteilt, das spart zu wenig für das Risiko einer Ladelücke.
+
+## Paket 3 — Töten zahlt Material (D882), 22.12.2026
+
+**Commit:** Betreff „D882: Töten zahlt Material“.
+
+**Was sich ändert**
+- Ein getötetes Wildtier hinterlässt zu 35 % einen Chitinspan, ein getöteter Mensch einen Federstahl. Vorher gab ein
+  Wildkampf nichts. Gereinigte geben weiter nichts und stärken die Marke.
+- Die Schmiedin zeigt zwei Preise, etwa „Harzverband ×1 (0) oder Chitinspan ×8 (3)“. Reicht das Material, nimmt sie es zuerst.
+- Funde im Rundenkampf hängen jetzt am einzelnen Tier, vorher an der Länge seiner ID.
+
+**Geprüft:** Rate und Ertrag am echten Bestand, Ökonomie-Simulation ohne überlegene Spielweise (mit 280 und mit 120
+Tieren), 104 Ökonomie-Prüfungen. Kampfbot mit 200 Kämpfen je Zeile und 60 je Zelle beim Reinigen: Reinigen kostet einen
+aufmerksamen Spieler 0 bis 39 % mehr Zeit und 1 bis 7 Schaden mehr. Kampfwerte sind unverändert.
+
+**Nicht geprüft:** im Browser gespielt, Zeilenumbruch der längeren Preiszeile.
+
+**Auffällig, nicht geändert (Kampfwerte gehören dem Mac):**
+- Drei Wölfe zugleich schlägt ein müder Spieler mit der Klinge in 7 % der Kämpfe, zwei in 59 %.
+- Wegelagerer mit Wolf schlägt derselbe Spieler in 37 %. Das ist das erste Lager am Bruchweg.
+- Der Speer ist gegen Menschen die schwächste Waffe (müde 46 %, parierend 44 %).
+
+**Berührte fremde Dateien:** `src/main.tsx` (`kampfVorbei`, `belohne`, `schmiede`), `src/ui/Ortsfenster.tsx`, `src/ui/MenueBeutel.tsx`.
+
+**Am M1 zu prüfen**
+1. Einige befallene Keiler töten: Etwa jeder dritte bringt „Du nimmst: Chitinspan ×1.“
+2. Einen Keiler reinigen: kein Fund, Meldung wie bisher.
+3. Bei der Schmiedin die Preiszeile ansehen und mit 8 Chitinspan die Klinge schärfen: Harz bleibt im Beutel.
+4. Im Stück „Der Eimer“: Auch der Wolf kann nach dem Töten einen Span geben. Passt das nicht zur Szene, bitte melden.
+
+**Bewusst nicht gemacht:** alter Preis nicht gestrichen (dem Härtling fehlt eine Quelle), Schwelle der Mönche nicht geändert (A-82).
+
+## Paket 2 — Sackgassen in Aufträgen (D881), Sprachprobe (A-80), 22.12.2026
+
+**Commit:** Betreff „D881: Aufträge gegen Tiere ohne Sackgasse“.
+
+**Was sich ändert**
+- Ist eine Region geheilt, gelten ihre offenen Aufträge gegen Tiere als erledigt. Vorher blieben bis zu vier für immer offen.
+- Firnhase und Alpenmurmel lassen sich im Rundenkampf jederzeit reinigen, solange ihr Auftrag läuft. Der Knopf heißt
+  dann „Reinigen“, das Tier bleibt in der Welt und belegt keinen Teamplatz. Gesunde Tiere dieser Arten stellen sich nicht mehr.
+- Verlangt ein Auftrag „besiegen“, zählen auch gereinigte und aufgenommene Tiere.
+- Zehn Texte liegen als [Sprachprobe](design/BRACHLAND_Sprachprobe_v1.md) vor. In `content/` ist nichts geändert.
+
+**Geprüft:** Fünf Spielweisen mit je 12 Läufen über beide Regionen am echten Tierbestand. Kein offener Auftrag bei vier
+Spielweisen, alle drei Enden erspielbar, Stand nach Speichern und Laden gleich. Die fünfte tötet alles und verliert die
+Eiprobe (A-81). Die Gegenprobe ohne die neue Regel findet die Sackgasse.
+
+**Nicht geprüft:** im Browser gespielt, Lage und Lesbarkeit des Knopfs. Der Durchspieler kennt keine Wege und keinen Kampfausgang.
+
+**Berührte fremde Dateien:** `src/main.tsx` (Auftragstaten, Auftragstiere, Ende des Rundenkampfs), `src/ui/BattleScreen.tsx` (Knopftext).
+
+**Am M1 zu prüfen**
+1. Bei der Alten „Die Zahl am Morgen“ annehmen, am Geröll einen Hasen mit Schimmer treffen: Knopf „Reinigen“, danach zählt der Auftrag 1/2.
+2. Einem Hasen ohne Schimmer begegnen: kein Kampf.
+3. Stand mit geheiltem Tal und offenem „Ein schwieriger Nachbar“ laden: Beim Förster lässt sich das Halfter abholen.
+
+**Bewusst nicht gemacht:** kein Ersatzweg für die Eiprobe, das ist eine Frage der Geschichte (A-81).
+
+## Paket 1 — Prüflauf schneller (D880, 22.12.2026)
+
+**Commit:** Betreff „D880: Prüflauf schneller“, Basis ae44774a.
+
+**Was sich ändert**
+- `make check` führt Tests und Tore in einer gemeinsamen Warteschlange aus, die längsten zuerst, höchstens vier
+  Plätze. `PRUEFPLAETZE=2 make check` belegt höchstens zwei.
+- Tests auf derselben gebauten Welt (Moor, Tal) teilen sich einen Prozess und damit den Aufbau.
+- Das Geometrie-Tor baut jedes Haus einmal statt zweimal und rechnet seine Strahlen selbst.
+- Neun Testdateien liefen doppelt, sie laufen jetzt einmal. Sechs vorhandene liefen nie, sie sind jetzt in der Kette.
+
+**Geprüft** (Container, 4 Kerne, 22.12.2026)
+
+| | vorher | nachher |
+|---|---|---|
+| `make check` | rund 193 s | 121 s |
+| Testdateien in der Kette | 220 | 227 |
+| Testbefehle | 211 von 211 | 206 von 206 |
+| Tore | 5 von 5 | 5 von 5 |
+
+- Keine der 220 Testdateien fehlt (Mengenvergleich der alten und neuen Kette).
+- Einzelprüfungen gleich: Moor 33, Tal 16, Kampfbot 348, Hofboden 118.
+- Kampfbot: 2.808 Kämpfe vor und nach dem Umbau mit gleichem Hash.
+- Geometrie-Tor: Bericht zeilengleich; `--raycaster` rechnet jeden Strahl mit three.js nach und fand keine Abweichung.
+- Der Läufer hat einen eigenen Test: roter Test, rotes Tor, Hänger, Absturz und doppelter Befehl ergeben Rot.
+
+**Nicht geprüft:** Laufzeit und Speicher auf dem M1.
+
+**Berührte fremde Dateien:** keine in `src/`. `tools/kampfbot.ts`, `tools/geometrie.ts`, `tools/testlauf.py`,
+`tools/mess/moorweg-probe.ts`, `tools/mess/oental-antritt-probe.ts`, `tests/kampfbot.test.ts`,
+`tests/hofbodenintegration.test.ts`, `package.json` und `Makefile` können mit Mac-Strängen kollidieren. Bei einem
+Konflikt in `scripts.test` gilt: neue Testbefehle übernehmen, doppelte weglassen (der Läufer meldet gleiche Befehle).
+
+**Am M1 zu prüfen**
+1. `time make check` auf dem alten Stand, dann zweimal auf diesem (der erste Lauf legt die Zeiten an).
+2. Läuft daneben das Spiel oder ein Render: `PRUEFPLAETZE=2 make check`.
+3. `python3 tools/testlauf.py --zeiten` nennt die 15 teuersten Befehle mit CPU-Zeit und Speicher.
+
+**Bewusst nicht gemacht:** CI bleibt bei der einfachen Kette, damit ein zweiter Weg dieselben Tests ausführt.
