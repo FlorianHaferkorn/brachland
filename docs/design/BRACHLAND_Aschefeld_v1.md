@@ -83,4 +83,4 @@ Kein Auftrag verlangt Jagd oder Reinigung von Wildtieren. Im Fahlmoos entstand g
 ## 7. Was fehlt
 
 Steht im Ledger unter G-200: Modell des Werksleibs, eigene Brand-Tiere, Schlote, Gleise, Aschefläche, Dachformen,
-eigene Stimmung, Ton. Begehbarkeit der Wege ist nicht geprüft.
+eigene Stimmung, Ton. Wege sind rechnerisch begehbar (D891), im Browser nicht begangen.
