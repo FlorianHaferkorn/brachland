@@ -557,6 +557,35 @@ export const Wanderfigur = z.object({
   'Jede Station ausser der letzten braucht `bis` — sonst zieht die Figur nie weiter.');
 export type Wanderfigur = z.infer<typeof Wanderfigur>;
 
+// ------------------------------------------------------------- Das Stück
+
+const Stueckplatz = z.object({ ort: z.tuple([z.number(), z.number()]), blick: z.number() }).strict();
+/** D809: ein geschlossener Bogen hinter `?stueck=1`. Regeln in `src/spiel/stueck.ts`. */
+export const Stueck = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  region: z.string(),
+  stand: z.string(),
+  auftrag: Auftrag,
+  fragmente: z.array(Fragment).min(1),
+  wolf: z.object({
+    id: z.string(), kreatur: z.string(), stufe: z.number().int().min(1).max(40),
+    /** Kampfwerte aus `content/gegner`. */
+    gegnerart: z.enum(['wolf']),
+    mulde: Stueckplatz, bach: Stueckplatz,
+    /** Meter bis zur Mulde, ab denen der Gereinigte nachkommt. */
+    folgtAb: z.number().positive(),
+  }).strict(),
+  /** Wer für das Stück woanders steht als im Dorf, und was er dort vor der Entscheidung sagt. */
+  plaetze: z.record(z.string(), Stueckplatz.extend({ text: z.string().max(400) })),
+  /** Was herunterkommt, wenn der Wolf tot ist. */
+  nachTod: z.array(Stueckplatz.extend({ id: z.string(), kreatur: z.string(), stufe: z.number().int().min(1).max(40) })),
+  /** Ort-ID → Satz nach der Rückkehr. */
+  rueckkehr: z.record(z.string(), z.object({
+    getoetet: z.string().max(400), gereinigt: z.string().max(400), umgangen: z.string().max(400).optional(),
+  }).strict()),
+}).strict();
+export type Stueck = z.infer<typeof Stueck>;
+
 // -------------------------------------------------------------- Enden
 
 /**

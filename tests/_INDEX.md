@@ -225,6 +225,7 @@ owns: *.test.ts
 | `hofspur.test.mjs` | D611 · Zeitbezug und überlappende Messfenster im Hoflauf. |
 | `regentenfortschritt.test.ts` | D609 · Zwei Wege, alte Stände, spätere Heilung, einmaliger Verbrauch und Rast. |
 | `regentenprotokoll.test.ts` | D609 · Protokoll nach Ansprache bei unmittelbarer und späterer Reinigung und nach Neuladen. |
+| `stueck.test.ts` | D809 · Schalter, Ausgänge, Stimmen je Ausgang, Platzwechsel des Wolfs nur außer Sicht. |
 | `enden.test.ts` | D801 · Schalter, Schwelle, beide Wege durch beide Regionen, Vollenden und Übernehmen nie zugleich, nie stehen alle Enden zu. |
 | `auftragsbestand.test.ts` | D804 · Jeder Tierauftrag gegen den echten Bestand beider Karten, Vorbedingungen ohne Kreis, Aufnahmebrücke. |
 | `ortsEingabe.test.ts` | D606 · Öffnen, Fokus, Belegung, Fundvorrang und Halten von Ortstasten mit simuliertem Pad. |
