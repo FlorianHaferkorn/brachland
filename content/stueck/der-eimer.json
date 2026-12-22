@@ -1,7 +1,7 @@
 {
   "id": "der-eimer",
   "region": "oental",
-  "stand": "D809, 22.12.2026. Abgeleitet aus dem Ende „Vollenden“ (Magd im Bach) und der Wachlinie K7. Die Magd heißt nirgends „befallen“ (D385). Schöpfstelle beim Unterstand statt im Dorf, damit jeder Weg rund vier Minuten dauert.",
+  "stand": "D809, 22.12.2026. Abgeleitet aus dem Ende „Vollenden“ (Magd im Bach) und der Wachlinie K7. Die Magd heißt nirgends „befallen“ (D385). Schöpfstelle beim Unterstand statt im Dorf, damit jeder Weg rund vier Minuten dauert. Wo Magd, Alte und Bursche stehen, sagt allein content/bewohner; was die Magd sagt, allein ihr Gespräch (D866).",
   "auftrag": {
     "id": "der-kleine-eimer",
     "region": "oental",
@@ -14,6 +14,10 @@
     },
     "belohnung": {
       "quellwasser": 2
+    },
+    "zielsatz": {
+      "offen": "Wasser aus der Mulde holen",
+      "erfuellt": "Wasser geholt, zurück zur Magd"
     }
   },
   "fragmente": [
@@ -74,29 +78,117 @@
   },
   "plaetze": {
     "dorf-magd": {
-      "ort": [
-        47.732829,
-        12.080672
-      ],
-      "blick": 200,
-      "text": "Sie kniet am Bach und lässt das Wasser durch die Finger laufen. Unten am Hof hat sie aufgehört zu schöpfen. Seit Wochen geht sie jeden Morgen ein Stück weiter herauf. Hier geht es noch, sagt sie."
+      "platz": "bach"
     },
     "dorf-alte": {
-      "ort": [
-        47.732838,
-        12.080859
-      ],
-      "blick": 200,
+      "platz": "bach",
       "text": "Sie zählt die Schritte zum Wasser und kommt jedes Mal auf eine andere Zahl. Gestern, sagt sie, hatte die Magd noch zwei Eimer."
     },
     "dorf-bursche": {
-      "ort": [
-        47.732901,
-        12.080512
-      ],
-      "blick": 120,
+      "platz": "bach",
       "text": "Er trägt der Alten das Wasser und redet dabei weiter. Gestern war ich ein Stück oben, wegen Holz. Da hört man den Wolf. Also, bellen tut er nicht, nur gehen, und immer gleich schnell. Obacht, das schwappt."
     }
+  },
+  "eimer": {
+    "liter": 10,
+    "becken": [
+      47.727624,
+      12.070782
+    ],
+    "fuellung": 0.75,
+    "genug": 0.3,
+    "reichweite": 2.5,
+    "schwappen": {
+      "ruhigBis": 4.4,
+      "rennen": 8.5,
+      "restBeimRennen": 0.2,
+      "jeSekunde": 0.12
+    },
+    "ruck": {
+      "sprung": 0.1,
+      "treffer": 0.35,
+      "sturz": 1
+    },
+    "trinken": [
+      {
+        "wer": "dorf-magd",
+        "abFuellung": 0.3,
+        "nachTagen": 0
+      },
+      {
+        "wer": "dorf-alte",
+        "abFuellung": 0.4,
+        "nachTagen": 1
+      },
+      {
+        "wer": "dorf-wirt",
+        "abFuellung": 0.55,
+        "nachTagen": 1
+      },
+      {
+        "wer": "dorf-bursche",
+        "abFuellung": 0.65,
+        "nachTagen": 2
+      }
+    ]
+  },
+  "geleit": {
+    "wer": "dorf-bursche",
+    "weg": [
+      [
+        47.732883,
+        12.080512
+      ],
+      [
+        47.732558,
+        12.08031
+      ],
+      [
+        47.732234,
+        12.079775
+      ],
+      [
+        47.731929,
+        12.079321
+      ],
+      [
+        47.731731,
+        12.079081
+      ],
+      [
+        47.731534,
+        12.078787
+      ]
+    ],
+    "ab": 9,
+    "vor": 1.5,
+    "hoerweite": 9,
+    "kehrtUm": 22,
+    "tempo": 4.6,
+    "tempoHeim": 1.4,
+    "pause": 6,
+    "anfang": "Gehen Sie hinauf? Dann geh ich ein Stück mit, ich muss eh zum Holz.",
+    "saetze": [
+      {
+        "beiMeter": 45,
+        "sagt": "Mein Bruder ist auch einfach los, mit dem Spieß vom Vater. Den Uferweg halt, nicht den da."
+      },
+      {
+        "beiMeter": 90,
+        "sagt": "Ich hab ihm die Spitze noch geschliffen. Zwei Stunden lang, der Schmied hat schon geschimpft wegen dem Stein."
+      },
+      {
+        "beiMeter": 135,
+        "sagt": "Er hat gefragt, ob ich mitgeh. Ich hab gesagt, morgen vielleicht. Also, da war er dann schon weg."
+      },
+      {
+        "beiMeter": 170,
+        "sagt": "Hören Sie das? Das ist bloß der Specht. Der ist jeden Tag um die Zeit da."
+      }
+    ],
+    "abschied": "So, weiter geh ich nicht. Wenn Sie den Wolf hören, das klingt wie einer, der auf und ab geht.",
+    "ruf": "He, nicht so schnell!",
+    "abbruch": "Na gut. Dann geh ich halt heim."
   },
   "nachTod": [
     {
@@ -131,14 +223,13 @@
     }
   ],
   "rueckkehr": {
-    "dorf-magd": {
-      "getoetet": "Sie nimmt Ihnen den Eimer ab und trinkt gleich daraus. Gut, sagt sie. Das ist gutes Wasser. Ist er jetzt … na ja. Ich muss den Wirt fragen, ob er noch Tee hat. Sie kniet sich wieder an den Bach und wäscht sich die Hände.",
-      "gereinigt": "Sie kommt mit nassen Händen heraus. Der Wolf steht am Bach und lässt jeden vorbei. Vor ihr geht er drei Schritte zurück. Stellen Sie den Eimer hin, sagt sie. Nicht näher.",
-      "umgangen": "Er geht also noch. Sie sieht in den Eimer, dann auf Ihre Stiefel. An Ihnen ist er auch vorbei, sagt sie und nimmt den Eimer."
-    },
     "dorf-wirt": {
       "getoetet": "Heute gibt es keinen Tee. Er stellt Ihnen einen hin. Vom guten Wasser, sagt er, die Magd hat jedem eingeschenkt. Sie hat als Einzige zwei getrunken.",
-      "gereinigt": "Er wischt den Tresen vor dem Fenster, das zum Bach geht. Wasser holt jetzt jeder selbst, sagt er. Hat sich so ergeben. Nein, gesagt hat keiner was."
+      "gereinigt": "Er wischt den Tresen vor dem Fenster, das zum Bach geht. Wasser holt jetzt jeder selbst, sagt er. Hat sich so ergeben. Nein, gesagt hat keiner was.",
+      "getoetetErstNach": {
+        "bei": "dorf-magd",
+        "merker": "wolf-tot"
+      }
     },
     "dorf-alte": {
       "getoetet": "Einer weniger. Drei Hasen mehr heute Nacht, alle drei von oben. Schimmer: drei.",

@@ -101,8 +101,9 @@ export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
 }
 
 /** Ein Ziel in einem Satz — das, was unter dem Auftragstitel steht. */
-export function zielText(ziel: Auftragsziel, f: Fortschritt): string {
+export function zielText(ziel: Auftragsziel, f: Fortschritt, satz?: Auftrag['zielsatz']): string {
   if (f.durchHeilung) return 'mit der Heilung erledigt';
+  if (satz) return f.erfuellt ? satz.erfuellt : satz.offen;
   switch (ziel.art) {
     case 'besiege': return `${ziel.kreatur} besiegen · ${f.ist}/${f.soll}`;
     case 'reinige': return `${ziel.kreatur} reinigen · ${f.ist}/${f.soll}`;

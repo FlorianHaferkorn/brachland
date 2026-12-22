@@ -37,7 +37,7 @@ const plus = (V, name, t) => { for (const [i, d] of ziel(name)) for (let k = 0; 
 export const BRACHGAENGERIN = {
   alt: .55, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', ohr: { y: 6, z: -8 }, lippenlinie: -70,
   punkte: {
-    lidAussen: [[44, -1], [46.5, -1, null]], lidInnen: [[14.6, -4.6], [15.2, -4.8, null]], lidOben: [[31, 3.6], [31.5, 4.6, null]], lidUnten: [[31, -6.2], [31, -6.9, null]], lidOben2: [[23, 1.6], [23, 2.4, null]], lidOben3: [[39, 2.4], [40, 2.8, null]],
+    lidAussen: [[43.8, -1.3], [46, -2.2, null]], lidInnen: [[19.1, -2.4], [15.6, -4.6, null]], lidOben: [[31, 3], [31.5, 3.3, null]], lidUnten: [[31, -5], [31, -5.1, null]], lidOben2: [[22.5, 1.6], [22.8, 1.1, null]], lidOben3: [[39, 1.8], [39.8, 1.4, null]], lidUnten2: [[21.6, -4], [21.4, -5.2, null]],
     fluegel: [[17, -38], [18, -42, null]], mundwinkel: [[25.5, -67.5], [25.5, -69.8, null]], amorbogen: [[5, -59.8], [5, -63, null]],
   },
   /** Mittellinie: y im Grundnetz → [y, z] im Zielbild; z aus dem Profil, umgerechnet auf den Massstab der Frontansicht (0,86). */
@@ -46,14 +46,19 @@ export const BRACHGAENGERIN = {
     oberlippe: [-60.5, [-63.6, 22.5]], unterlippe: [-74, [-74, 19.5]], lippenrand: [-76.5, [-79.5, 16.5]], kinnfurche: [-84, [-86, 11.8]], kinn: [-97, [-99, 15.7]], kinnUnten: [-110, [-111, 3]],
   },
   /** Halbe Breiten der Umrisslinie von vorn, 5 % aufgeschlagen: Die Schläfen liegen rund 7 cm hinter der Hornhaut, die Kamera schätzungsweise 1,3 m davor. */
-  breite: { 20: 65, 0: 66.5, '-20': 68, '-40': 65.5, '-60': 63, '-70': 61, '-80': 57.5, '-90': 51, '-100': 39.5 },
+  breite: { 20: 65, 0: 66.5, '-20': 68, '-40': 63.5, '-60': 62.5, '-70': 62, '-80': 61, '-90': 53, '-100': 39.5 }, // D777: im Browserbild nachgemessen, Kieferwinkel kantiger, Wange schmaler.
+  /**
+   * Tiefe der Wange zwischen Vorderansicht und Profil, mm vor der Hornhaut: Zeile Höhe y, Spalten Abstand zur Mitte. Ohne sie erreichte die Anpassung die Breite über volle
+   * Backen (D777): 17 statt 37 mm hinter der Hornhaut bei x 60, y −60. Geschätzt, denn G-150 hat keine Schrägansicht: Jochbein tragend, darunter flach, 5–8 mm schlanker als das Grundgesicht.
+   */
+  wange: { x: [28, 36, 44, 50, 55, 60, 64], '-10': [3, 1, -4, -8, -12, -18, -27], '-20': [5, 3, -1, -5, -9, -16, -26], '-30': [7, 4, -1, -5, -10, -18, -29], '-40': [8, 4, -2, -7, -13, -23, -40], '-50': [7, 2, -4, -10, -17, -30, -52], '-60': [null, 0, -7, -14, -23, -40, null], '-70': [null, -3, -10, -18, -30, null, null], '-80': [-1, -7, -16, -26, null, null, null] },
 };
 /** Erst Formziele (nichtnegative Ausgleichsrechnung, beide Hälften gekoppelt), dann der Rest als weiche Verformung. */
 function passe(n, plan) {
   const P0 = n.P, s = n.massstab, sicht = [...new Set(n.koerper.flatMap(i => n.F[i]))].filter(i => P0[i][1] > -125 && P0[i][2] > -75), RUNDEN = 10, STEIF = 9, zeilen = [];
   const spiegel = i => { const p = P0[i]; let b = -1, d = 9e9; for (const j of sicht) { const q = Math.hypot(P0[j][0] + p[0], P0[j][1] - p[1], P0[j][2] - p[2]); if (q < d) { d = q; b = j; } } return b; };
-  const finde = ([x, y]) => { let b = -1, d = 9e9; for (const i of sicht) { const p = P0[i]; if (p[2] < -25) continue; const q = Math.hypot(p[0] - x, p[1] - y) - .02 * p[2]; if (q < d) { d = q; b = i; } } return b; };
-  for (const [nn, [o, z]] of Object.entries(plan.punkte)) { const i = finde(o), j = spiegel(i); z.forEach((v, k) => { if (v !== null) zeilen.push([i, k, v, 1.5, nn], [j, k, k ? v : -v, 1.5, nn]); }); }
+  const finde = ([x, y], unter = sicht) => { let b = -1, d = 9e9; for (const i of unter) { const p = P0[i]; if (p[2] < -25) continue; const q = Math.hypot(p[0] - x, p[1] - y) - .02 * p[2]; if (q < d) { d = q; b = i; } } return b; };
+  for (const [nn, [o, z]] of Object.entries(plan.punkte)) { const i = finde(o, nn.startsWith('lid') ? n.lidkante : sicht), j = spiegel(i); z.forEach((v, k) => { if (v !== null) zeilen.push([i, k, v, 1.5, nn], [j, k, k ? v : -v, 1.5, nn]); }); }
   const mittig = sicht.filter(i => Math.abs(P0[i][0]) < .05 && P0[i][2] > -40), vorn = y => { let b = -1, w = 9e9; for (const i of mittig) { const p = P0[i], q = Math.abs(p[1] - y) - .12 * p[2]; if (q < w) { w = q; b = i; } } return b; };
   for (const [nn, [y, z]] of Object.entries(plan.mitte)) { const i = vorn(y); zeilen.push([i, 1, z[0], .8, nn], [i, 2, z[1], 1.2, nn]); }
   const alle = ['nose', 'chin', 'cheek', 'head', 'eyes', 'mouth', 'forehead', 'eyebrows'].flatMap(namen).filter(q => !/head-age|asym|septum|\/r-/.test(q));
@@ -66,9 +71,13 @@ function passe(n, plan) {
     for (let u = 0; u < 60; u++) for (let j = 0; j < basis.length; j++) { let c = 0, m = STEIF; for (let q = 0; q < Z.length; q++) { c += A[j][q] * rest[q]; m += A[j][q] ** 2; } const neu = klemme((c + w[j] * (m - STEIF)) / m), dw = neu - w[j]; if (dw) { for (let q = 0; q < Z.length; q++) rest[q] -= dw * A[j][q]; w[j] = neu; } }
     P = P0.map(p => [...p]); basis.forEach((b, j) => { if (w[j] > 1e-4) for (const m of b.d) for (const [i, d] of m) for (let k = 0; k < 3; k++) P[i][k] += w[j] * d[k] * s; });
   }
-  for (let r = 0; r < 4; r++) {
-    const stoss = new Map(); for (const [i, k, v, , nn] of Z) { const o = stoss.get(i) ?? stoss.set(i, { p: [...P[i]], d: [0, 0, 0], r: nn.startsWith('breite') ? 13.2 : /lid/.test(nn) ? 3.6 : 7.8 }).get(i); o.d[k] = v - P[i][k]; }
-    P = P.map(p => { let W = 1e-9, stark = 0; const d = [0, 0, 0]; for (const o of stoss.values()) { const g = Math.exp(-((p[0] - o.p[0]) ** 2 + (p[1] - o.p[1]) ** 2 + (p[2] - o.p[2]) ** 2) / (2 * o.r ** 2)); W += g; stark = Math.max(stark, g); for (let k = 0; k < 3; k++) d[k] += g * o.d[k]; } return p.map((v, k) => v + .8 * stark * d[k] / W); });
+  // Die Wange formt nur örtlich nach: In der Formsuche zog sie Ohr und Schläfe 20 mm nach vorn.
+  if (plan.wange) for (const [y, t] of Object.entries(plan.wange)) if (y !== 'x') t.forEach((soll, q) => { // Ecke, die gerade am nächsten liegt; Sollwert auf ihren wirklichen Abstand umgerechnet.
+    if (soll === null) return; let e = -1, m = 9e9; for (const i of ohrlos) { const v = Math.hypot(P[i][0] - plan.wange.x[q], P[i][1] - y) - .05 * P[i][2]; if (v < m) { m = v; e = i; } }
+    const o = P[e][0] > plan.wange.x[q] ? 1 : -1, steil = t[q + o] != null ? (t[q + o] - soll) / (plan.wange.x[q + o] - plan.wange.x[q]) : 0, z = soll + steil * (P[e][0] - plan.wange.x[q]); Z.push([e, 2, z, .7, 'wange' + y], [spiegel(e), 2, z, .7, 'wange' + y]); });
+  for (let r = 0; r < 6; r++) { // Je Achse eigene Gewichte: Reine Tiefenpunkte der Wange dämpften sonst die Breite des Umrisses.
+    const stoss = new Map(); for (const [i, k, v, , nn] of Z) { const o = stoss.get(i) ?? stoss.set(i, { p: [...P[i]], d: [null, null, null], r: nn.startsWith('breite') ? 13.2 : nn.startsWith('wange') ? 9.5 : /lid/.test(nn) ? 3.6 : 7.8 }).get(i); o.d[k] = v - P[i][k]; }
+    P = P.map(p => { const W = [1e-9, 1e-9, 1e-9], stark = [0, 0, 0], d = [0, 0, 0]; for (const o of stoss.values()) { const g = Math.exp(-((p[0] - o.p[0]) ** 2 + (p[1] - o.p[1]) ** 2 + (p[2] - o.p[2]) ** 2) / (2 * o.r ** 2)); for (let k = 0; k < 3; k++) if (o.d[k] !== null) { W[k] += g; stark[k] = Math.max(stark[k], g); d[k] += g * o.d[k]; } } return p.map((v, k) => v + d[k] / W[k] * stark[k]); });
   }
   n.P = P.map(p => { const g = Math.exp(-(((p[1] + 24) / 40) ** 4) - (((p[2] + 88) / 32) ** 4)) * klemme((Math.abs(p[0]) - 45) / 20); return [p[0], p[1] + plan.ohr.y * g, p[2] + plan.ohr.z * g]; });
   n.rest = Math.max(...Z.map(([i, k, v]) => Math.abs(P[i][k] - v)));
@@ -94,7 +103,8 @@ export function formeKopf(plan = BRACHGAENGERIN) {
   const e = new Set(n.F.filter((_, i) => n.G[i] === 'joint-l-eye').flat()), L = [0, 0, 0]; for (const i of e) for (let k = 0; k < 3; k++) L[k] += n.V[i][k] / e.size;
   const s = n.massstab = 31 / Math.abs(L[0]); n.P = n.V.map(v => [v[0] * s, (v[1] - L[1]) * s, (v[2] - L[2] - .12) * s]);
   n.koerper = n.F.map((_, i) => i).filter(i => n.G[i] === 'body' && n.F[i].every(j => n.P[j][1] > -262 && Math.abs(n.P[j][0]) < 125));
-  passe(n, plan); saum(n); schliesseMund(n, plan.lippenlinie); return n;
+  saum(n); passe(n, plan); saum(n); // Die Lidpunkte brauchen den Saum schon beim Anpassen: Sonst greifen sie Haut neben der Lidkante (D775).
+  schliesseMund(n, plan.lippenlinie); return n;
 }
 
 // ---- Unterteilung nach Catmull und Clark. Alte Ecken behalten ihre Nummer, dann folgen Kanten- und Flächenmitten.
@@ -116,11 +126,11 @@ function teile(F, X, weich = true) {
 }
 const eckennormalen = (F, P) => { const N = P.map(() => [0, 0, 0]); for (const q of F) { const n = kreuz(sub(P[q[2]], P[q[0]]), sub(P[q[3]], P[q[1]])); for (const i of q) for (let k = 0; k < 3; k++) N[i][k] += n[k]; } return N; };
 
-/** Kugel, auf der die Lidkanten liegen: kleinste Quadrate, Mitte seitlich fest. */
+/** Augapfel: Halbmesser 12,2 mm wie beim Menschen, Mitte auf Pupillenhöhe. Gesucht ist nur die Tiefe, in der die Lidkanten 0,4 mm davor anliegen, ohne dass die Kugel durchstösst. */
 function augapfel(n, seite) {
-  const r = n.lidkante.map(i => n.P[i]).filter(p => p[0] * seite > 0), cx = 31 * seite; let best = [9e9];
-  for (let z = -18; z <= -8; z += .25) for (let y = -3; y <= 2; y += .5) { const d = r.map(p => Math.hypot(p[0] - cx, p[1] - y, p[2] - z)), m = d.reduce((a, b) => a + b, 0) / d.length, v = d.reduce((a, b) => a + (b - m) ** 2, 0) / d.length + .15 * (m - 12.6) ** 2; if (v < best[0]) best = [v, [cx, y, z], m]; }
-  return { mitte: best[1], radius: best[2] - .5, streuung: Math.sqrt(best[0]) };
+  const RA = 12.2, cx = 31 * seite, r = n.lidkante.map(i => n.P[i]).filter(p => Math.abs(p[0] - cx) < 10.5); let best = [9e9]; // Die Lidwinkel liegen neben der Kugel, innen sitzt das Tränenwärzchen.
+  for (let z = -19; z <= -8; z += .1) { const v = r.reduce((a, p) => { const d = Math.hypot(p[0] - cx, p[1], p[2] - z) - RA - .4; return a + (d < 0 ? 9 : 1) * d * d; }, 0) / r.length; if (v < best[0]) best = [v, z]; }
+  return { mitte: [cx, 0, best[1]], radius: RA, streuung: Math.sqrt(best[0]) };
 }
 /** Weitere Formen im Kopfnetz neben `Lidschluss`: Blick (Ausschlag `BLICK` Grad) und Ausdrücke aus den Mimikzielen von MPFB, Anteile je Ziel. */
 export const MIMIK = ['BlickSeite', 'BlickHoch', 'Laecheln', 'Ernst', 'Sorge'], BLICK = 12;
@@ -158,7 +168,7 @@ export function baueKopf(alt, plan = BRACHGAENGERIN) {
   // Lidschluss aus den Ausdruckszielen, danach auf die Kugel gelegt: Ein geschlossenes Lid liegt dem Auge an.
   const lidweg = new Map(); for (const s of ['left', 'right']) for (const [i, d] of ziel(`expression/units/caucasian/eye-${s}-closure`)) lidweg.set(i, d.map(v => v * n.massstab));
   const kugel = (p, luft) => { for (const a of augen) { const d = sub(p, a.mitte), l = laenge(d); if (l < a.radius + luft && d[2] > -4) return a.mitte.map((v, k) => v + d[k] / l * (a.radius + luft)); } return p; };
-  const RUHE = .1; // Ruhelage: Das Oberlid deckt den oberen Rand der Iris, sonst starrt die Figur.
+  const RUHE = 0; // Die Messpunkte sind schon die Ruhelage. Die Unterteilung zieht die Kante noch rund 0,7 mm vom Auge weg, die Vorgaben liegen deshalb enger als im Zielbild (D778).
   for (const [i, d] of lidweg) { const zu = kugel(n.P[i].map((v, k) => v + d[k]), .45), off = kugel(n.P[i].map((v, k) => v + RUHE * d[k]), .3), w = SPIELORT(off).map((v, k) => v - SPIELORT(n.P[i])[k]); if (!uvVon.has(i)) continue; P[i] = P[i].map((v, k) => v + w[k]); zuPlan[i] = SPIELORT(zu); }
   const formen = MIMIK.map(name => { const X = P.map(p => [...p]); if (name === 'BlickHoch') for (const i of lidweg.keys()) X[i] = X[i].map((v, k) => v - .25 * (zuPlan[i][k] - v)); // Das Oberlid folgt dem Blick.
     for (const [z, t] of Object.entries(AUSDRUCK[name] ?? {})) for (const [i, d] of ziel('expression/units/caucasian/' + z)) { const w = t * n.massstab / 1000; X[i][0] -= w * d[0]; X[i][1] += w * d[1]; X[i][2] -= w * d[2]; } return X; });
@@ -205,9 +215,21 @@ export function baueAugen(kopf, gelenk, { halb = 13, nass = [.02, .02] } = {}) {
     const profil = w => { const x = R * Math.sin(w), z = R * Math.cos(w), t = stufe(rand + .0007, rand - .0009, x), zc = z0 + Math.sqrt(Math.max(0, r0 * r0 - x * x)); return [x, z + t * (zc - z)]; };
     RINGE.forEach((w, i) => { const [x, z] = profil(w), [x1, z1] = profil(w + .004), [x2, z2] = profil(Math.max(0, w - .004)), n = eins([-(z1 - z2), x1 - x2]); for (let j = 0; j <= SEG; j++) { const v = j / SEG * 2 * Math.PI, c = Math.cos(v), s = Math.sin(v); const o = [-x * c, x * s, -z], no = [-n[0] * c, n[0] * s, -n[1]], weg = q => [...sub(drehe(q, BLICK, 0), q), ...sub(drehe(q, 0, BLICK), q), ...leer.slice(6)]; setze(o.map((v, k) => v + a.mitte[k]), no, [.5 + x * c * 1000 / (2 * halb), .5 - x * s * 1000 / (2 * halb)], undefined, weg(o), weg(no)); if (i && j) { const q = ab + i * (SEG + 1) + j, o = q - SEG - 1; if (i > 1) aus.idx.push(q, o, o - 1); aus.idx.push(q, o - 1, q - 1); } } });
     // Tränenfilm: schmales Band zwischen Unterlidkante und Augapfel, nach aussen gewölbt.
-    const lid = kopf.lidkante.filter(l => (l.p[0] - a.mitte[0]) * 1 < .02 && Math.abs(l.p[0] - a.mitte[0]) < .02), mitteY = p => p[1] < a.mitte[1] - .0012, unten = lid.filter(l => mitteY(l.p) && Math.abs(l.p[0] - a.mitte[0]) < .0125).sort((x, y) => x.p[0] - y.p[0]); let vor = -1;
+    const lid = kopf.lidkante.filter(l => (l.p[0] - a.mitte[0]) * 1 < .02 && Math.abs(l.p[0] - a.mitte[0]) < .02), mitteY = p => p[1] < a.mitte[1] - .0012, unten = lid.filter(l => mitteY(l.p) && Math.abs(l.p[0] - a.mitte[0]) < .0115).sort((x, y) => x.p[0] - y.p[0]); let vor = -1;
     unten.forEach((l, q) => { const d = sub(l.p, a.mitte), hoch = eins([d[0], d[1] + .0011, d[2]]), auf = a.mitte.map((v, k) => v + hoch[k] * (R + .00012)), vorn = l.p.map((v, k) => v + (k === 2 ? -.00005 : 0)), n = eins([d[0] * .4, .0052, d[2]]), breit = stufe(0, 2, Math.min(q, unten.length - 1 - q)), oben = auf.map((v, k) => vorn[k] + breit * (v - vorn[k])), i = setze(vorn, eins([d[0], .002, d[2]]), nass, sub(l.zu, l.p)); setze(oben, n, nass); if (vor >= 0) aus.idx.push(vor, i, i + 1, vor, i + 1, vor + 1); vor = i; });
-    assert(unten.length > 8, 'Unterlid ohne Kante');
+    assert(unten.length > 6, 'Unterlid ohne Kante');
+    // Bindehaut in beiden Winkeln: geschlossene Fläche von Lid zu Lid, läuft hinter den Augapfel, innen mit leicht gewölbtem Tränenwärzchen. Ohne sie sah man dort in die Lidtasche (D775).
+    for (const nasal of [true, false]) { const auge = Math.sign(a.mitte[0]), seite = nasal ? auge : -auge, rand1 = kopf.lidkante.filter(l => l.p[0] * auge > 0), winkel = rand1.reduce((m, l) => l.p[0] * seite < m.p[0] * seite ? l : m), innen = l => (l.p[0] - winkel.p[0]) * seite, trenn = l => winkel.p[1] + (a.mitte[1] - winkel.p[1]) * Math.min(1, innen(l) / .012);
+    const kante = oben => [winkel, ...rand1.filter(l => l !== winkel && innen(l) < .013 && (l.p[1] > trenn(l)) === oben)].sort((x, y) => innen(x) - innen(y)), bei = (reihe, w) => { let q = 1; while (q < reihe.length - 1 && innen(reihe[q]) < w) q++; const [u, v] = [reihe[q - 1], reihe[q]], f = Math.min(1, Math.max(0, (w - innen(u)) / Math.max(1e-6, innen(v) - innen(u)))), mix = k => u[k].map((c, r) => c + f * (v[k][r] - c)); return [mix('p'), sub(mix('zu'), mix('p'))]; };
+    const obenan = kante(true), untenan = kante(false), REIHEN = 6, SPALTEN = 4, anf = aus.pos.length / 3; assert(obenan.length > 2 && untenan.length > 2, 'Lidwinkel ohne Kante');
+    for (let r = 0; r <= REIHEN; r++) for (let c = 0; c <= SPALTEN; c++) {
+      const w = .0095 * r / REIHEN, t = c / SPALTEN, [u, zu] = bei(untenan, w), [o, oz] = bei(obenan, w), warze = nasal * Math.max(0, 1 - ((w - .0032) / .0030) ** 2) * Math.sin(Math.PI * t) ** .7;
+      const ort = u.map((v, k) => v + t * (o[k] - v)), d = sub(ort, a.mitte), kugel = eins([d[0], d[1], -Math.sqrt(Math.max(1e-6, R * R - d[0] * d[0] - d[1] * d[1]))]), an = stufe(.0015, .0065, w), flach = eins([seite * (.25 + .3 * (w - .0032) / .003), .5 * (t - .5), -1]), klemm = v => Math.min(.95, Math.max(.05, v));
+      const q = setze(ort.map((v, k) => v + (k === 2 ? .0007 * Math.sin(Math.PI * t) + .00015 + .0034 * stufe(.0035, .0085, w) * Math.sin(Math.PI * t) ** .5 - .0009 * warze : 0)), eins(flach.map((v, k) => v + an * (kugel[k] - v))), [klemm(.5 - d[0] * 1000 / (2 * halb)), klemm(.5 - d[1] * 1000 / (2 * halb))], zu.map((v, k) => v + t * (oz[k] - v))), rosa = (nasal ? 1 : .35) * (1 - stufe(.0022, .0062, w)); [1 - .06 * rosa, 1 - .42 * rosa, 1 - .43 * rosa].forEach((v, k) => { aus.far[3 * q + k] = v; });
+    }
+    for (let r = 0; r < REIHEN; r++) for (let c = 0; c < SPALTEN; c++) { const p = anf + r * (SPALTEN + 1) + c, x = p + SPALTEN + 1; aus.idx.push(...(seite > 0 ? [p, p + 1, x, x, p + 1, x + 1] : [p, x, p + 1, x, x + 1, p + 1])); } }
+    // Aussen liegt das Augenweiss im Schatten von Lid und Wimpern. Überall gleich hell wirkt es aufgerissen (D778).
+    for (let q = ab; q < aus.pos.length / 3; q++) { if (aus.uv[2 * q] === nass[0]) continue; const f = stufe(5.2, 12, (aus.pos[3 * q] - a.mitte[0]) * Math.sign(a.mitte[0]) * 1000); [.42, .47, .48].forEach((v, k) => { aus.far[3 * q + k] *= 1 - v * f; }); }
   }
   return aus;
 }

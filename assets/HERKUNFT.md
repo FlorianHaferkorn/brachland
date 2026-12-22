@@ -13,6 +13,20 @@ Die Baukette unter `tools/tiere/` erzeugt Körper, Fell, Befall und Skelett in B
 [Regionale Tierarten](../docs/referenz/REFERENZ_TIERE.md). Die übrigen Bestandsfüchse
 behalten ihre bisherigen Quellen.
 
+`public/creatures/spuerfuchs-marionette.glb` (D840, nur hinter `?tierfein=1`) ist ebenfalls eine
+Eigenkonstruktion. `tools/tiere/fuchsfein.mjs` setzt sie aus `assets/referenz/duo02/rotfuchs.glb`
+und dem Skelett von `assets/referenz/marionettenfuchs.glb` zusammen. Alle Karten sind gerechnet,
+Fotos sind nicht enthalten.
+
+`public/creatures/k7-wolf-fein.glb` (D841, gleicher Schalter) entsteht mit `tools/tiere/wolffein.mjs` aus demselben
+Rotfuchskörper, auf Wolfsmasse verformt. Skelett und Clips stammen aus `k7-wolf-gelenk.glb` und behalten deren Quelle.
+
+`public/creatures/myzelmolch-fein.glb` (D842, gleicher Schalter) ist ganz gerechnet: `tools/tiere/molchfein.mjs`,
+Abstandsfunktion nach den Seitenrissen des Zielbilds, ohne Fremdmodell und ohne Foto.
+
+`public/creatures/flussvater-fein.glb` (D843, gleicher Schalter) entsteht mit `tools/tiere/welsfein.mjs`: Körper, Arme und
+Karten gerechnet, Gelenke und Clips aus `flussvater-wehr.glb`, um 1,2 vergrössert.
+
 `public/kraeutersud.webp` ist ein für BRACHLAND mit OpenAI ImageGen erzeugtes
 Inventarbild ohne fremde Bildvorlage. Die Flasche wird nur im Beutel beim
 Kräutersud verwendet. Die Messingzeichnung am Feldbuch ist eine eigene Vektorgrafik.
@@ -259,6 +273,7 @@ Herkunft trotzdem, damit niemand rätseln muss. Lizenz geprüft am 15.10.2026 au
 | baum-jungfichte-0-fern-farbe.webp, baum-jungfichte-0-fern-normal.webp, baum-jungbuche-0-fern-farbe.webp, baum-jungbuche-0-fern-normal.webp, baum-moorbirke-0-fern-farbe.webp, baum-moorbirke-0-fern-normal.webp, baum-jungmoorbirke-0-fern-farbe.webp, baum-jungmoorbirke-0-fern-normal.webp, baum-weisstanne-0-fern-farbe.webp, baum-weisstanne-0-fern-normal.webp, baum-jungweisstanne-0-fern-farbe.webp, baum-jungweisstanne-0-fern-normal.webp | Durchbrochene Kronen der separat gebauten Alters- und Standortformen, acht Ansichten. | BRACHLAND, Rinde und Laub aus den hier einzeln aufgeführten CC0-Quellen | CC0-1.0 | `tools/baumbau.py`, `tools/baumkarten_pack.py` |
 | ez-nadel-cc0-v5.webp | EZ-Tree-Nadelkarte: Ausschnitt aus Farb- und Alphakarte, 512², mit eigener Randmaske | Rob Tuytel, Rico Cilliers | CC0-1.0 | Poly Haven [`pine_tree_01`](https://polyhaven.com/a/pine_tree_01), offizielle `twig_diff`/`twig_alpha` 1K-Modelltexturen; erzeugt mit `tools/eztexturen.mjs`, geprüft 08.11.2026 |
 | ez-laub-cc0-v5.webp | EZ-Tree-Laubkarte: Ausschnitt aus Farb- und Alphakarte, 512², mit eigener Randmaske | Rico Cilliers | CC0-1.0 | Poly Haven [`tree_small_02`](https://polyhaven.com/a/tree_small_02), offizielle `leaves_diff`/`leaves_alpha` 1K-Modelltexturen; erzeugt mit `tools/eztexturen.mjs`, geprüft 08.11.2026 |
+| ../props/kraut_scan_hof.glb | Brennnessel-Horste und Blattkraut für verlassene Höfe (D747): Lage und Farbe aus den Scans der Felsmulde, jedes Blatt als gewölbte Fläche neu aufgebaut, Umriss als Alphakanal (`tools/krautpack.ts`) | Poly Haven (`nettle_plant`, `weed_plant_02`), Aufbereitung BRACHLAND | CC0 1.0 | polyhaven.com |
 | farn-farbe.webp, farn-normal.webp, ../props/farn_scan_a–d.glb | Scan-Farne (D229): vier Varianten, Modulation + Alpha, Normale; ×1,6 skaliert, Windgewicht ergänzt (`tools/farnscan.ts`) | Rob Tuytel (Scan), Rico Cilliers (Modell) | CC0-1.0 | Poly Haven Modell `fern_02`, 1K-glTF, Lizenz geprüft 17.10.2026 |
 | fels-moos-1-farbe.webp, fels-moos-1-normal.webp, ../props/findling_scan_d–f.glb | Bemooste Findlinge (D230), reduziert auf 2.200–2.400 Dreiecke | Kless Gyzen | CC0-1.0 | Poly Haven Modell `rock_moss_set_01`, 1K-glTF, Lizenz geprüft 17.10.2026 |
 | fels-moos-2-farbe.webp, fels-moos-2-normal.webp, ../props/findling_scan_a–c.glb | Bemooste Findlinge (D230), reduziert auf 1.500–1.800 Dreiecke | Kless Gyzen | CC0-1.0 | Poly Haven Modell `rock_moss_set_02`, 1K-glTF, Lizenz geprüft 17.10.2026 |

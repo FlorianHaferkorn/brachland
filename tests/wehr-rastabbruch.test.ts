@@ -240,7 +240,7 @@ function probe(anfang = vorDemWehr, streng = true) {
       adresseFuer, lehrankunft, stationVon, unberuehrtAnteilVon, sollSichern,
       ...dom, setInterval, clearInterval, location, URLSearchParams, sessionStorage, aktiverPlatz: () => 1,
       REGENTEN: new Map([[flussvater.id, flussvater], [brutmutter.id, brutmutter]]),
-      ORTSPARAMETER: new URLSearchParams(), MESSADRESSE: false, KAMPFPLATZ: false, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
+      ORTSPARAMETER: new URLSearchParams(), MESSADRESSE: false, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
       seitennavigation, spielplatz: { hatLesbareWahl: () => true, schreibe: async <T>(fn: (platz: 1) => Promise<T>) => await fn(1) },
       ablage, hole: async () => ({ transaction: transaktion }), LADEN: 'spielstand', console,
       einstieg: anfang, zeige: (sicht: Sicht) => { sichtbar = sicht; }, setHinweis: () => {},

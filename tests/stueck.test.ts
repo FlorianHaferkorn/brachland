@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import roh from '../content/stueck/der-eimer.json';
-import { Stueck } from '../src/data/schema.js';
+import { readFileSync } from 'node:fs';
+import { werteZiel, zielText } from '../src/spiel/auftraege.js';
+import { Bewohner, Stueck } from '../src/data/schema.js';
 import { stueckAktiv, stueckausgang, muldeVerlassen, stueckstimme, stuecktiere, type Stueckstand } from '../src/spiel/stueck.js';
 import type { GegnerAusgang } from '../src/kampf/kampfende.js';
 import { folgenDerBegegnung } from '../src/spiel/begegnungen.js';
@@ -27,13 +29,16 @@ test('der Ausgang folgt aus dem Stand', () => {
   assert.equal(stueckausgang(s, { ...leer, fragmente: ['eimer-am-becken'] }), 'umgangen');
 });
 
+const gesagt = (t: number) => ({ je: { 'dorf-magd': { merker: { 'wolf-tot': t } } } });
+
 test('jede Stimme klingt je Ausgang anders, und vorher sagt niemand etwas', () => {
+  const spaeter = { ...tot, bewohner: gesagt(.4) };
   for (const ort of Object.keys(s.rueckkehr)) {
-    assert.equal(stueckstimme(s, leer, ort), undefined);
-    assert.ok(stueckstimme(s, tot, ort));
-    assert.notEqual(stueckstimme(s, tot, ort), stueckstimme(s, rein, ort));
+    assert.equal(stueckstimme(s, leer, ort, 1.3), undefined);
+    assert.ok(stueckstimme(s, spaeter, ort, 1.3));
+    assert.notEqual(stueckstimme(s, spaeter, ort, 1.3), stueckstimme(s, rein, ort, 1.3));
   }
-  assert.equal(stueckstimme(s, tot, 'gibt-es-nicht'), undefined);
+  assert.equal(stueckstimme(s, tot, 'gibt-es-nicht', 1.3), undefined);
 });
 
 test('gewechselt wird nur nach der Entscheidung und außer Sicht', () => {
@@ -89,4 +94,32 @@ test('nach der Übergabe bleibt die Lage am Bach auch nach dem Laden', () => {
 
 test('niemand spricht aus, was die Magd verschweigt', () => {
   assert.doesNotMatch(JSON.stringify([s.auftrag.text, s.fragmente, s.plaetze, s.rueckkehr]), /befallen|infiziert|Pilz/i);
+});
+
+test('der Wirt redet erst am Tag nach der Magd vom guten Wasser', () => {
+  assert.equal(stueckstimme(s, tot, 'dorf-wirt', .5), undefined, 'Magd weiß noch nichts');
+  assert.equal(stueckstimme(s, { ...tot, bewohner: gesagt(.4) }, 'dorf-wirt', .8), undefined, 'derselbe Abend');
+  assert.match(stueckstimme(s, { ...tot, bewohner: gesagt(.4) }, 'dorf-wirt', 1.3)!, /guten Wasser/);
+  assert.ok(stueckstimme(s, { ...tot, bewohner: gesagt(.4) }, 'dorf-alte', .8), 'die anderen warten nicht');
+});
+
+test('eine Quelle: Plätze stehen nur bei den Bewohnern, die Magd spricht nur in ihrem Gespräch', () => {
+  for (const [id, p] of Object.entries(s.plaetze)) {
+    const b = Bewohner.parse(JSON.parse(readFileSync(`content/bewohner/${id}.json`, 'utf8')));
+    assert.ok(b.plaetze[p.platz], `${id}: ${p.platz}`);
+    assert.equal(!!b.gespraech, p.text === undefined, `${id}: Gespräch oder Ortstext, nicht beides`);
+    if (b.gespraech) assert.equal(s.rueckkehr[id], undefined);
+  }
+});
+
+test('das Ziel steht in den Worten der Magd', () => {
+  const zeile = (fragmente: string[]) => zielText(s.auftrag.ziel, werteZiel(s.auftrag.ziel, { ...leer, geheilt: [], regenten: [], fragmente } as never), s.auftrag.zielsatz);
+  assert.equal(zeile([]), 'Wasser aus der Mulde holen');
+  assert.equal(zeile(['eimer-am-becken']), 'Wasser geholt, zurück zur Magd');
+});
+
+test('vor der Rückkehr nennt die Magd die Hasen nicht', () => {
+  const g = JSON.parse(readFileSync('content/gespraeche/magd.json', 'utf8'));
+  for (const [k, v] of Object.entries(g.knoten)) if (/^(ankunft|bitte|zusage|offen|gesehen)/.test(k)) assert.doesNotMatch(JSON.stringify(v), /Hase/, k);
+  assert.doesNotMatch(s.auftrag.text, /Hase/);
 });

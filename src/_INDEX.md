@@ -132,8 +132,13 @@ owns: *.ts, *.tsx
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
 | `scenes/Flussvater.tsx` | D762 · Flussvater am abgesenkten Wehr. |
 | `world/spuerfuchs-bewegung.ts` | G-150 · Schrittlänge, Standwende, Pfotenauflage und Schnappen des Endwirts. |
-| `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. |
+| `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. |
+| `world/tierblick.ts` | D845 · Wohin ein gesundes Tier schaut, wenn es nichts zu tun hat: geradeaus, zur Seite, Nase am Boden. |
+| `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. |
+| `world/befallschwund.ts` | D845 · Befall fällt beim Reinigen Stück für Stück ab. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
+| `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. |
+| `world/zurueckweichen.ts` | D844 · Ein Tier weicht vor einer Person einzelne Schritte zurück und behält sie im Blick. |
 | `world/wolf-bewegung.ts` | D764 · K7-Wolf als Gelenktier. |
 | `spiel/begegnungen.ts` | D417: `folgenDerBegegnung` (Bericht → `gereinigt`, `besiegt` nur Tiere, Markenladung), `teileBeute` (D379: Material nur vom Anteil der Getöteten), `SCHMIEDE_WAEHRUNG` (aus `schmiede.ts` abgeleitet); die Ereignisse je Gegner (`Begegnung` aus `reviere.ts`) gibt `main.tsx` an `meldeBegegnungRef` (D416 `vermerkeBegegnung`). Rein |
 | `spiel/speicherformat.ts` | D415: Hülle `{ format, version, geschrieben, spiel }`, Migrationskette (`MIGRATIONEN[n]` hebt n → n + 1; 1 → 2 ist die Hülle), `oeffne`/`ladePlatz`/`schreibePlatz` über eine `Ablage`, Unlesbares und Neueres unter `sicherung/` aufbewahrt statt verworfen, Export/Import mit FNV-1a-Prüfsumme, `KOMMT_MIT_V3` (Felder, die noch kein Code schreibt). Rein (`../tests/speicherformat.test.ts`) **D416:** Version 3 (`MIGRATIONEN[2]`: `begegnungen`, `reviere`). **D417:** Version 4 (`MIGRATIONEN[3]`: `gereinigt` aus `gefangen`, `marke`), `KOMMT_MIT_V3` heisst jetzt `KOMMT_SPAETER` und nennt die Eingriffe nicht mehr. |
@@ -216,6 +221,7 @@ owns: *.ts, *.tsx
 | `kampf/kampfende.ts` | D417: `kampfbericht` je Gegner (getötet / gereinigt / steht, Kreatur der Welt hinter der Art `KREATUR_DER_ART`, Markenladung am Ende). Renderfrei |
 | `kampf/wildrueckzug.ts` | D687 · Rückzug aus einem Einzelkampf mit einem freilaufenden Tier. |
 | `kampf/echtzeit.ts` `denkeWache` | D791 · Wachlinie: hält eine Grenze statt zu jagen (Daten `content/gegner/wachwolf.json` `wache`), Aufbäumen aus jedem Griff der Marke, lahm ab 25 %. |
+| `spieler/begleiter.ts` | D792 · Nachgehen: der gereinigte Wolf folgt der Spur der Spielfigur (12–20 m), renderfrei. Noch nicht in der Szene angeschlossen. |
 | `kampf/kampfabschluss.ts` | D620 · Sichert den letzten Bericht einer Begegnung auch bei Umweltniederlage genau einmal. |
 | `kampf/Kampfplatz.tsx` | Stufe 1 im Spiel hinter `?kampf=1`: zwei Kapsel-Übungsgegner, Telegraf als Bodenfächer, Tasten J/K/L, Q/E Zielwechsel, 1/2/Tab Waffe; wartet auf die erste Eingabe. Seit D170 ein Keiler und ein Grathorn (`?kampf=keiler|grathorn|kapsel` für zwei gleiche); seit D169 stehen dort Tiere (Modell aus der Welt, Ausfall und Scharren als Körperbewegung, Taumeln mit Rautenkranz); `?kampf=kapsel` für die Platzhalter. Sperrt `Spieler` über `kampfSperre`, solange Schlag oder Rolle laufen. Schreibt `KampfFigur` (D167): daraus spielt `SpielerFigur` Schlag/Rolle/Treffer/Fall und rahmt `Kamera` das Ziel über die Schulter **D427:** je Treffer der Spielerin `trefferBild` — Reaktion des Leibs (Neigung, Versatz, Taumeln nach Bruch) in `zeichnePuppe`, Kamerastoss `stossGesetzt`/`stossErlitten` in `KampfFigur`, Kampfton (Schwung, Treffer, Block, Parade, Rolle, Griff); rüstet auch die Klinge aus (`waffe` am Treffer) |
 | `kampf/waffenhand.ts` | Lage einer Waffe an `Wrist.R` der Quaternius-Menschen (`WAFFE_AN_HAND`, `haengeAnHand`) — geteilt von der Wanderin (`RegionsSzene`) und dem Wegelagerer (`Kampfplatz`, D174). D429: `gleiteAmStiel` — die Fällaxt gleitet nach jedem Mixer-Schritt durch die rechte Hand, bis ihr Stielende in der linken liegt (Spielerin und Axtmann); `AXT_URSPRUNG_VOR_D429` für die alte Wanderin und die Axt am Rücken |
@@ -282,9 +288,23 @@ owns: *.ts, *.tsx
 | `world/pegellatte.ts` | D659 · Alter Pegel am Fundort mit Draht und 19 Kerben. |
 | `world/wasserfeld.ts` | `querAn` (D263): nächster Bachabschnitt mit Querrichtung für das Querbett. Wassertiefe an einem Punkt: 1.506 Bachsegmente in 32-m-Eimern **plus 11 Weiher als Polygone**, mit konservativem Rechteckvorfilter (D254). Grundlage von Waten, Schwimmen und dem aus dem Gelände geschnittenen Bett. |
 | `spiel/auftraege.ts` | Auftragsfortschritt, **abgeleitet** aus besiegten/gereinigten Vorkommen und gelesenen Fragmenten. Kein eigener Zähler, deshalb keine zweite Wahrheit. D375: Zielart `reinige` statt `fange`; `Taten.gereinigt` bekommt aus `main.tsx` vorerst `gefangen` |
+| `bewohner/uhr.ts` | D862 · Spieluhr in Tagen, `TAG_SEKUNDEN`. Rein. |
+| `bewohner/bedingungen.ts` | D862 · Bedingungen gegen Welt, Gedächtnis und Augenblick; `zuTagesbeginn`. Rein. |
+| `bewohner/gedaechtnis.ts` | D862 · Merker, Gehörtes nach Wortlaut, Taten seit dem letzten Gespräch, Ausgang mit genau einem Tier. Rein. |
+| `bewohner/gespraech.ts` | D862 · Gespräch als Graph: `beginne`, `antworte`, `beende`. Rein. |
+| `bewohner/bemerkungen.ts` | D862 · Was jemand im Vorbeigehen sagt. Rein. |
+| `bewohner/tageslauf.ts` | D862 · Fahrplan über den Tag und Aufenthalt zu jeder Sekunde. Rein. |
+| `bewohner/pruefung.ts` | D862 · Sackgassen, tote Verweise, unerreichbare Knoten; für `validate` und Test. Rein. |
+| `bewohner/geleit.ts` | D867 · Jemand geht ein Stück mit und redet dabei. Rein, noch nicht in der Szene. |
+| `bewohner/gang.ts` | D864 · Schalter `BEWOHNER_AN`, `Tagesgang` je Figur, `LAGE` zwischen Szene und Oberfläche. |
+| `bewohner/benutzeBewohner.ts` | D864 · Einziger Anschluss für `main.tsx`: Uhr, Gespräch, Bemerkungen, Speichern. |
+| `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. |
+| `scenes/Wassereimer.ts` | D864 · Zwei Blecheimer mit blauem Garn, ein Netz, ein Material. |
+| `ui/Gespraech.tsx` | D864 · Gesprächsfenster unten im Bild und Zeile für Bemerkungen. |
 | `spiel/wanderfiguren.ts` | D375: an welcher Station eine Fraktionsfigur steht (`stationVon`), abgeleitet aus Fundstücken, Regenten, Heilung und abgeholten Aufträgen. Seit D392 dazu `eingriffe` (getötet + gereinigt, der Zähler der Mönche) als Stationsbedingung. Nur diese eine Frage — Vertrauen, Scheitern und Enden sind nicht gebaut. `main.tsx` (`figurOrte`) zeigt die Figur dort wie einen Bewohner **D416:** Bedingung `misstraut` (Stufe „vertraut“: ≤ Schwelle und genug Reviere unberührt, `Weltstand.unberuehrtAnteil`); `eingriffe` zählt auch gemeldete Begegnungen. |
 | `spiel/enden.ts` | D801 · Welche der drei Enden offenstehen: Fäden aus `../content/enden.json` gegen den Spielstand, nichts gespeichert. |
 | `spiel/auftragstaten.ts` | D881: leitet aus dem Spielstand ab, was Aufträge einer Region zählen (Brücke, Altstände, geheilte Region). Für `main.tsx` und den Durchspieler. |
+| `spiel/eimer.ts` | D867 · Voller Eimer: schwappen, abstellen, abgeben, ausschütten, wer davon getrunken hat. Rein; Tragen im Bild fehlt noch. |
 | `spiel/stueck.ts` | D809 · „Der Eimer“ hinter `?stueck=1`: Ausgang aus dem Stand, Stimmen danach, welche Tiere wo stehen. Daten in `../content/stueck/der-eimer.json`. |
 | `spiel/aufnahmebruecke.ts` | D804 · A-39 (1): Aufnehmen befallener Tiere ohne Echtzeitkampf als Reinigung zählen. Vorgabe an (D808), `?aufnahme=0` schaltet ab. |
 | `spiel/reviere.ts` | D416: **Reviere als Logik, renderfrei** — `baueRevierwelt` (`revierAn(region, x, z)`, `revierAnGeo`, über alle Regionen, ADR-0020), `vermerkeBegegnung` (Schnittstelle D417), `revierZustaende` (aus `begegnungen` und `besiegt`/`gefangen` über die Zelle der Vorkommen-ID), `istRuhig`/`istUnberuehrt`/`istLeergetoetet`, `ladungNachRast`, `zaehlerStufe`/`unberuehrtAnteil`, `werteRastAus` (leergetötet, Verhärtung, Nachwachsen als zurückgegebene Änderungen). Schwellen aus `content/oekonomie.json` (`../tests/reviere.test.ts`) **D417:** gereinigt zählt `gereinigt` (ohne das Feld weiter `gefangen`); der Echtzeitkampf meldet je Gegner über `main.tsx` `meldeBegegnungRef` |
@@ -331,7 +351,7 @@ owns: *.ts, *.tsx
 | `world/uferholz.ts` | D570 platziert Wurzelfächer an Uferabbrüchen und Treibholz auf Kies. Ein Instanzpuffer folgt dem Standort der Kamera. |
 | `world/wehrbett.ts` | D568 berechnet für beide Bacharme am Stauwehr den Pegel, die Rinne, das Querprofil und den Übergang in das Höhenfeld. |
 | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
-| `world/wehrsaum.ts` | D568 stellt Farne und Seggengruppen auf die Böschung. |
+| `world/wehrsaum.ts` | D568 stellt Seggengruppen auf die Böschung. |
 | `world/ortlicht.ts` | D565 lädt je registriertem Ort zwei Lichtfelder für indirektes Himmels- und Sonnenlicht an Bauten und Boden. Vergleich mit `?ortlicht=0` |
 | `world/laubstreu.ts` | D742: Umriss, Rippen und Farbwechsel des Falllaubs in Zielbild-Orten; Flächen aus `tools/laubstreu.ts` |
 | `world/regionslicht.ts` | D567 liest das gemeinsame Binärformat und packt Himmelslicht und Sonnenreflexe der aktuellen Karte in eine 3D-Textur. |
@@ -342,6 +362,8 @@ owns: *.ts, *.tsx
 | `world/boeschung.ts` | D528: gemeinsame Geländegewichte für Fels, Hangschutt, Moos und Ufersaum in Spiel und Blender-Export. |
 | `world/bodenmaterial.ts` | Seit D201 glatt schattiert (Normalen aus dem Höhenfeld, `lod.ts`), Fels und Schutt nach Hangneigung; `?bodenkantig=1` stellt das alte Flat Shading für den Vergleich her. Bodenmaterial mit prozeduraler Oberflächenvariation im Shader — zwei Oktaven Rauschen aus der Weltposition, null Bytes Textur; D157: gefiltertes Normalenrelief von 8 mm |
 | `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
+| `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
+| `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m, nur was im Bild steht (`?hofkraut=0` aus). |
 | `world/szenenprops.ts` | D232: `propsWieSzene` — Props mit Seed 1, Höhenfeld und Freihaltung der Bauwerke, genau wie die Szene. Werkzeuge und Messkameras nutzen diese Funktion statt `verteileProps` direkt |
 | `world/strassengehoelz.ts` | Versetzt vorhandene regionale Sträucher und Jungbäume in offene Straßenbankette. Schützt Fahrspur, Zugänge, Torf, Steilhänge und belegte Stammplätze. |
 | `world/streuung.ts` | Nahfeld-Streuschicht: deterministische Steine und Äste im 22-m-Umkreis, beim Gehen nachgezogen. Antwort auf „0 Props im 10-m-Umkreis“. D366: die Grasbüschel (sechs breite gebogene Halme, D121/D336, Hof-Vorfeldhorste D308ff.) sind entfernt — Gras trägt nur noch der Grasteppich. |

@@ -91,7 +91,8 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
   modell.traverse(o => {
     const mesh = o as SkinnedMesh;
     if (!mesh.isSkinnedMesh) return;
-    mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+    // D840: Fellkarten werfen keinen Schatten; die Kontur im Schatten tragen Fell und Geflecht.
+    mesh.castShadow = mesh.name !== 'Haare'; mesh.receiveShadow = true; mesh.frustumCulled = false;
     (mesh.name.endsWith('_fern') ? fernteile : nahteile).push(mesh);
     skelette.add(mesh.skeleton);
   });

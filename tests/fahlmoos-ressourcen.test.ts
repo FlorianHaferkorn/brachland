@@ -298,7 +298,7 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
     const fundtasten = { oeffne() {}, istAktiv: () => false };
     const regentenPad = { schliesse() {} }, regententasten = new RegentenEingabe();
     const REGION = region, AKTIVE_REGION = REGION.id, REGENT_ID = REGION.regent;
-    const START_KREATUR = 'grathorn', TEAM_MAX = 6, KAMPFPLATZ = false, MESSADRESSE = false, REGENT_PHASE = 0;
+    const START_KREATUR = 'grathorn', TEAM_MAX = 6, KAMPFPLATZ = false, MESSADRESSE = false, BEWOHNER_AN = false, REGENT_PHASE = 0;
     const weltRef = { current: weltdaten }, ZUFLUCHT_PROBE = null;
     const ORTSPARAMETER = new URLSearchParams(), REGENTENTEXTE = REGENTEN.get(REGENT_ID).ortstexte;
     let wartet = Promise.resolve();

@@ -12,6 +12,8 @@ owns: *.json
 | Deine Aufgabe ist … | Lies |
 |---|---|
 | Texte, Orte oder Folgen des Bogens ändern | `der-eimer.json` → `../../src/data/schema.ts` (`Stueck`) |
+| Wasser, Verschütten, Geleit des Burschen ändern | `der-eimer.json` (`eimer`, `geleit`) → `../../src/spiel/eimer.ts`, `../../src/bewohner/geleit.ts` |
+| Wo Magd, Alte und Bursche stehen | `../bewohner/` (`plaetze`), hier nur der Name des Platzes |
 | Verstehen, wie der Ausgang entsteht | `../../src/spiel/stueck.ts` |
 
 | Datei | Inhalt |

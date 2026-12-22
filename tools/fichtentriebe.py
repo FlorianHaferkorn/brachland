@@ -35,34 +35,41 @@ def feld(saat):
             t = (k+rnd.random())/max(3, round(l*170))
             n = punkt(a,b,t)
             for s in (-1, 1):
-                lang = rnd.uniform(.015,.033) * (.65 + .35*math.sin(math.pi*t)) * (1 if klein else 1.12)
+                lang = rnd.uniform(.011,.023) * (.65 + .35*math.sin(math.pi*t)) * (1 if klein else 1.12)
                 r = rnd.uniform(.62, 1.0)*s
                 ende = (n[0]+lang*(rx*.55-ry*r), n[1]+lang*(ry*.55+rx*r))
                 hell = farbgang + rnd.randint(-12,14) + round(7*t)
-                strich(n, ende, (61+hell,76+hell,50+hell,255), rnd.uniform(.0028,.0066))
+                strich(n, ende, (61+hell,76+hell,50+hell,255), rnd.uniform(.0024,.0050))
 
-    basis=(.51,.97)
-    spitz=(.49+rnd.uniform(-.13,.13),.04)
+    # D748: Seitentriebe stehen fast gegenständig in Scheinquirlen mit Luft dazwischen, ihre Längen schwanken stark und
+    # die Spitze bleibt ganz im Bild. Der geschlossene, oben abgeschnittene Kegel davor las sich nah als Papierfächer.
+    basis=(.50,.985)
+    spitz=(.50+rnd.uniform(-.07,.07),.075)
     teile=[]
-    for i in range(19):
-        u=(i+rnd.uniform(.07,.55))/20
+    quirle=rnd.randint(10,13)
+    for i in range(quirle):
+        u=.05+.86*(i+rnd.uniform(-.22,.22)+.3)/quirle
         n=punkt(basis,spitz,u)
         for s in (-1,1):
-            breit=(.055+.325*(1-u)**.68)*rnd.uniform(.73,1.08)
-            e=(n[0]+s*breit, n[1]-(.064+.15*(1-u))*rnd.uniform(.72,1.25))
-            teile.append((n,e,rnd.randint(-13,15),s))
-    # Tief liegende Triebe zuerst, helle Neutriebe und der Leittrieb zuletzt.
+            if rnd.random()<.07 and i>1:
+                continue   # abgebrochener Trieb
+            breit=(.095+.385*(1-u)**.72)*rnd.uniform(.62,1.08)
+            e=(n[0]+s*breit, n[1]-breit*rnd.uniform(.42,.78)-.015)
+            e=(min(.985,max(.015,e[0])),max(.02,e[1]))
+            teile.append((n,e,rnd.randint(-17,9),s))
     for n,e,fg,s in sorted(teile,key=lambda v:v[2]):
-        for j in range(6):
-            t=(j+rnd.uniform(.12,.85))/6
-            a=punkt(n,e,t)
-            q=(-1 if j%2 else 1)
-            spanne=rnd.uniform(.041,.094)*(1.-.41*t)
-            b=(a[0]+s*spanne*.69+q*spanne*.60,a[1]-spanne*.90+q*spanne*.24)
-            nadeln(a,b,fg+rnd.randint(-7,6),True)
+        l=math.hypot(e[0]-n[0],e[1]-n[1])
+        rx,ry=(e[0]-n[0])/l,(e[1]-n[1])/l
+        for j in range(max(2,round(l*17))):
+            t=(j+rnd.uniform(.35,.95))/max(2,round(l*17))
+            a=punkt(n,e,min(t,.94))
+            q=-1 if j%2 else 1
+            spanne=rnd.uniform(.045,.085)*(1.-.50*t)*min(1,l/.2)
+            b=(a[0]+spanne*(rx*.78-q*ry*.60),a[1]+spanne*(ry*.78+q*rx*.60))
+            nadeln(a,b,fg+rnd.randint(-6,5)+round(9*t),True)   # innen dunkel, aussen jüngere Nadeln
         nadeln(n,e,fg,False)
-    strich(basis,spitz,(94,83,56,255),.009)
-    nadeln(punkt(basis,spitz,.55),spitz,13,False)
+    strich(basis,spitz,(94,83,56,255),.010)
+    nadeln(punkt(basis,spitz,.40),spitz,8,False)
     return bild.resize((256,256), Image.Resampling.LANCZOS)
 
 
