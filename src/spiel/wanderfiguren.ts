@@ -70,6 +70,7 @@ export function gilt(b: Stationsbedingung, w: Weltstand): boolean {
   switch (b.art) {
     case 'finde':   return w.fragmente.includes(b.fragment);
     case 'regent':  return w.regenten.includes(b.regent);
+    case 'nachbarGeheilt':
     case 'heile':   return w.geheilt.includes(b.regent);
     case 'auftrag': return w.auftraege[b.auftrag] === 'abgeholt';
     case 'eingriffe': return eingriffe(w, b.gewichte) >= b.anzahl - 1e-9;

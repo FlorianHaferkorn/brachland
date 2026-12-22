@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "dorf-wirt",
   "titel": "Was der Tresen weiß",
-  "text": "Der letzte, der hier saß, hat vom Absetzbecken geredet und ist dann nicht mehr gekommen. Schauen Sie nach, was da steht. Ich schenke nichts aus, aber ich zahle in Tee.",
+  "text": "Der letzte hier hat vom Absetzbecken geredet und kam nicht wieder. Gehen Sie über den Hang nach Nordwesten zur Feldscheune am Waldrand, dann nordostwärts zum Schuppen am Nordufer. Von dort geht es nordwestwärts zum Absetzbecken. Gehen Sie vom Südostufer ins Wasser, bis Sie die Tafel lesen können. Ich zahle in Tee.",
   "ziel": { "art": "finde", "fragment": "absetzbecken" },
   "belohnung": { "kraeutersud": 2, "wasserprobe-quell": 1 }
 }

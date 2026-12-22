@@ -9,10 +9,15 @@ shelf-life-days: 90
 > Zwischenstände: Jede Datei hier kostet Platz auf dem Handy und zählt gegen das
 > 60-MB-Budget aus `../docs/QUALITY.md`.
 
+## Feldbuch
+
+- `kraeutersud.webp` – Freigestellte Ansicht des Kräutersuds im Beutel, für BRACHLAND mit OpenAI ImageGen erstellt, 20.12.2026.
+
 ## Register
 
 | Pfad | Inhalt |
 |---|---|
+| `creatures/spuerfuchs-endwirt.glb` | Eigene Spürfuchs-Marionette, 12 Materialgruppen und fünf Clips. Aufbau unter `tools/tiere/`. |
 | `material/biberstein-farbe.webp`, `material/biberstein-normal.webp` | Nagelfluh der Biberklause, zwei 512-Pixel-Karten aus einem CC0-Foto. |
 | `material/strauchzweige.webp` | Eigene Zweige mit Blattspreiten und Rippen für drei heimische Laubstraucharten, mit Deckung je Mipstufe. [Herkunft](../assets/HERKUNFT.md#regionale-laubsträucher-d543). |
 | `vergleich/triposr-fels-d250.glb` | Experiment D250: TripoSR-Fels aus eigenem Render des CC0-Scans `findling_scan_e`; 31.948 Dreiecke, Herkunft und Erzeugung in `../assets/HERKUNFT.md`. Nur per `?felsprobe=ki` geladen. |
@@ -28,6 +33,10 @@ shelf-life-days: 90
 | `bauten/stauwehr-sicht.json` | XZ-Felder und Indexläufe für die vier großen Stauwehr-Netze, mit Prüfsummen des GLB. Erzeugt mit `tools/stauwehrfelder.mjs`. |
 | `bauten/stauwehr-schattenindex.bin` | Verlustfrei gepackte Positionsindizes der opaken Waldholz- und Schilf-Schatten. Feldgrenzen und Prüfsumme stehen im Sichtregister. |
 | `bauten-ziel/felsmulde-*.glb` + `bauten-ziel/register.json` | D448: die Felsmulde aus der **Zielbild-Szene** (`stilframes.py` Runde 4), nur mit `?lookfels=1` geladen (`src/world/bauwerke.ts`, `ordner`): `-bauten` (Mauern und Felsen schlank mit gebackenem Relief, Teichsteine, Streu; 37 MB, 1,2 Mio. Dreiecke, D450), `-boden` (gebackener Scan-Boden, 30 m, 2 MB), `-pflanzen` (6 713 Lagen als GPU-Instanzen sowie Efeu und Laub in Sichtfeldern, 8,3 MiB), `-wasser`, `-schatten` (Schattenhülle, 0,5 MB, D464). D481 ergänzt 28 Gras- und neun Farnlagen aus vorhandenen Scans am Teich. D480 ergänzt `-bueschel` (lokal gebackene Scan-Kronenteile, `?scanbaeume=2`) sowie `-bergruecken` aus `tools/bergrueckenexport.py` für die Zielbildstimmung. D481 ergänzt `-fernhang` mit einer aus Gelände und DOP20 abgeleiteten Waldflanke. Erzeugt von `tools/szenenexport.py` (`SZENE_ZIEL=1`), `tools/bodenexport.py`, `tools/pflanzenexport.py`, gepackt mit `tools/bautenpack.ts`. Scans Poly Haven CC0 ([Herkunft](../assets/HERKUNFT.md#zielbild-felsmulde-im-spiel-d448)). Budget D481 einschließlich Vergleichsvarianten 48,9 MiB (Grenze 60 MiB) |
+| `bauten-ziel/felsmulde-ortlicht.bin` | D565, aus den registrierten GLBs für Boden und Bauten mit `tools/ortlicht.ts` berechnet. 211 554 Lichtproben, 1,61 MiB. |
+| `ortlicht/register.json` | D567. Region, Weltursprung und Versionskennung je Lichtfeld, erzeugt aus den Ortsakten mit `npx tsx tools/ortverfahren.ts welt`. |
+| `ortlicht/hof708.bin`, `ortlicht/milbinger.bin`, `ortlicht/stauwehr.bin` | D567. Indirektes Licht aus den lokalen Gebäude- und Geländenetzen im Œntal. |
+| `ortlicht/fahlmoos.bin`, `ortlicht/hochrunst.bin` | D567. Indirektes Licht aus den lokalen Gebäude- und Geländenetzen im Fahlmoos. |
 | `bauten/staemme.json` | Stammkreise `[x, z, r]` je Blender-Szene für das Kollisionsfeld (G-136), erzeugt von `../tools/staemme.ts` — nicht von Hand |
 | `bauten/milbinger-kleinwagen.glb` | D347: Five-Door Hatchback v1 LOD1 von tevy, CC0. 10.512 Dreiecke, Meshopt/WebP, lokal über die vorhandene Laufzeitregel für `/bauten/` geladen und im Shader verwittert. [Herkunft](../assets/HERKUNFT.md#straßenmobiliar-d347). |
 | `bauten/hof-708.glb` | D363: Inntaler Einfirsthof aus dem Hof-Baukasten (`../tools/hofbaukasten.py`, Saat 708, Stufe 1) für Gebäude 708 im Œntal, 36 k Dreiecke, Meshopt/WebP (1,92 MB mit gebackenem Sockel). Lage und Ersatz über `../content/hofbauten.json`, Schalter `?hofbau=1`. [Herkunft](../assets/HERKUNFT.md#hof-baukasten-d363). |

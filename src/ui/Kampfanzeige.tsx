@@ -67,7 +67,9 @@ const fuellung: React.CSSProperties = { height: '100%', width: '100%' };
 /** D189: In der Galerie trägt die Leiste die Bedienung — die Tastenzeile wäre doppelt. */
 const OHNE_HILFE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('galerie');
 
-export function Kampfanzeige({ stand }: { stand: React.RefObject<KampfStand | null> }) {
+export function Kampfanzeige({ stand, eigenesLeben = true }: {
+  stand: React.RefObject<KampfStand | null>; eigenesLeben?: boolean;
+}) {
   const eigen = useRef<HTMLDivElement>(null);
   const funke = useRef<HTMLDivElement>(null);
   const funkeRahmen = useRef<HTMLDivElement>(null);
@@ -214,7 +216,8 @@ export function Kampfanzeige({ stand }: { stand: React.RefObject<KampfStand | nu
         {/* D417: Die Marke liegt über dem Lebensbalken, nicht in der Spalte — nichts Bestehendes verrutscht.
             Rauten rechts neben dem Balken (Ladungen), darüber Hinweis und Fortschritt des Griffs. Eine Farbe, nichts blinkt. */}
         <div style={{ position: 'relative' }}>
-          <div style={balken(132, 5)}><div ref={eigen} style={{ ...fuellung, background: '#9c7d62' }} /></div>
+          {eigenesLeben ? <div style={balken(132, 5)}><div ref={eigen} style={{ ...fuellung, background: '#9c7d62' }} /></div>
+            : <div style={{ width: 132, height: 5 }} />}
           <div ref={markeReihe} title="Marke — Ladungen; Rast füllt sie" style={{
             position: 'absolute', left: 'calc(100% + 9px)', top: -2, display: 'none', gap: 5, height: 9, alignItems: 'center',
           }}>

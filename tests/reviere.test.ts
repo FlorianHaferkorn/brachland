@@ -65,7 +65,14 @@ pruefe('Flutreviere liegen ganz oder fast ganz unter der Flutlinie, Landreviere 
   karte.reviere.every(r => (r.id === 'oental-seeboden' || r.id === 'oental-stau') ? r.unterFlut >= 0.85 : r.unterFlut === 0));
 pruefe('Jedes Revier hat Tiere, zusammen der ganze Bestand (1.019, Seed 7)',
   karte.reviere.every(r => bestand(r) > 0) && karte.reviere.reduce((s, r) => s + bestand(r), 0) === 1019);
-pruefe('Nachbarn symmetrisch', karte.reviere.every(r => r.nachbarn.every(id => welt.revier(id)?.nachbarn.includes(r.id))));
+{
+  const fahlmoos = Revierkarte.parse(lies('content/reviere/fahlmoos.json'));
+  const moor = lies('content/regions/fahlmoos.json');
+  const karten = [karte, fahlmoos];
+  const gemeinsam = baueRevierwelt(karten, [{ id: 'oental', bbox: region.bbox }, { id: 'fahlmoos', bbox: moor.bbox }]);
+  pruefe('Nachbarn symmetrisch, auch über die Regionsgrenze', karten.every(k =>
+    k.reviere.every(r => r.nachbarn.every(id => gemeinsam.revier(id)?.nachbarn.includes(r.id)))));
+}
 // ADR-0020: zweite Region daneben — revierAnGeo sucht zuerst die Region.
 {
   const bbox2: [number, number, number, number] = [nord, west, nord + 0.036, ost];

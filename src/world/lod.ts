@@ -23,7 +23,10 @@ import type { Aufsatzboden } from './terrain.js';
 import { TERRASSEN, terrassiere, gesperrt, type Terrasse } from './bauwerke.js';
 import { baueWasserfeld } from './wasserfeld.js';
 import { baueWiesenrelief } from './wiesenrelief.js';
-import { UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
+import { baueBachbett } from './bachbett.js';
+import { baueWehrbett } from './wehrbett.js';
+import { BAUWERKE } from './bauwerke.js';
+import { WELTLOOK_AN, WEHRBETT_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
 
 /** Kachelkantenlänge in Metern. */
 export const KACHEL = 64;
@@ -82,6 +85,9 @@ export interface HoehenFeld {
   bestandshoehe?: (x: number, z: number) => number;
   /** Zusatzhöhe an den Geländeecken, für den flächengenauen Halmkontakt der Wiese. */
   wiesenrelief?: (x: number, z: number) => number;
+  bachbett?: ReturnType<typeof baueBachbett>;
+  wehrbett?: ReturnType<typeof baueWehrbett>;
+  uferVersatz?: (x: number, z: number) => number;
   feinrelief?: Feinrelief;
   feldwegrelief?: Feinrelief;
   trittweg?: import('./hoftrittweg.js').Hoftrittweg;
@@ -308,7 +314,80 @@ export function baueHoehenfeld(
     teich.spiegel = Math.min(...teich.punkte.map(([x,z]) => spiegelAufFlaeche(feld,x,z)));
   }
   feld.wasserTiefe = (x,z) => wasser.tiefeAn(x,z,hoehe);
+  if (WEHRBETT_AN && BAUWERKE.some(b=>b.name==='stauwehr')) {
+    const bett = feld.wehrbett = baueWehrbett(welt,breiteMeter,tiefeMeter);
+    if (bett) {
+      const tief = feld.wasserTiefe;
+      feld.hoehe = (x,z) => {
+        const p = bett.profil(x,z), alt = bett.suedbank(x,z,hoehe(x,z));
+        return p ? alt+(p.boden-alt)*p.gewicht : alt;
+      };
+      feld.wasserTiefe = (x,z) => {
+        const p = bett.profil(x,z);
+        if (!p) return tief(x,z);
+        const d = Math.max(0,p.pegel-p.boden);
+        return p.gewicht===1 ? d : d*p.gewicht+tief(x,z)*(1-p.gewicht);
+      };
+      feld.nass = (x,z) => {
+        const p = bett.profil(x,z);
+        if (!p) return wasser.nasseAn(x,z);
+        return (1-p.einfluss)*wasser.nasseAn(x,z)+p.einfluss*(1-glaetten(Math.min(1,Math.max(0,p.rand)/1.32)));
+      };
+    }
+  }
+  if (WELTLOOK_AN && (typeof location==='undefined'||new URLSearchParams(location.search).get('bachbett')!=='0')) {
+    const grund = feld.hoehe, tiefe = feld.wasserTiefe, nass = feld.nass;
+    const bett = baueBachbett(welt,feld,(x,z)=>hoeheAufFlaeche(feld,x,z),(x,z)=>spiegelAufFlaeche(feld,x,z));
+    if (bett.meter) {
+      feld.bachbett=bett;
+      feld.hoehe = (x,z)=>{
+        const p=bett.profil(x,z);
+        if (!p) return grund(x,z);
+        return p.gewicht===1?p.boden:p.gewicht*p.boden+(1-p.gewicht)*grund(x,z);
+      };
+      feld.wasserTiefe=(x,z)=>{
+        const p=bett.profil(x,z);
+        if (!p) return tiefe(x,z);
+        return p.gewicht*Math.max(0,p.pegel-p.boden)+(1-p.gewicht)*tiefe(x,z);
+      };
+      feld.nass=(x,z)=>{
+        const p=bett.profil(x,z);
+        if (!p) return nass(x,z);
+        return p.gewicht*(1-glaetten(Math.min(1,Math.max(0,p.rand)/1.2)))+(1-p.gewicht)*nass(x,z);
+      };
+    }
+  }
+  if (feld.wehrbett && (typeof location === 'undefined' || new URLSearchParams(location.search).get('uferpuffer') !== '0')) {
+    // Erst am fertig aufgebauten, unveränderlichen Feld binden. Kollision,
+    // Fußkontakt und Wasserkante lesen dieselben Ecken mehrfach pro Schritt.
+    feld.hoehe = merkeEcken(feld.hoehe);
+    feld.uferVersatz = merkeEcken((x,z) => bodenVersatz(feld,x,z));
+  }
   return feld;
+}
+
+// D578. Fester Speicher pro Feld, keine gerundeten Höhen oder Ortswerte.
+// Bei einer Kollision im Puffer wird die Ecke regulär neu berechnet.
+function merkeEcken(berechne: (x: number, z: number) => number) {
+  const xWerte = new Float64Array(1024).fill(NaN);
+  const zWerte = new Float64Array(1024), werte = new Float64Array(1024);
+  return (x: number,z: number) => {
+    const i = (Math.floor(2*x) + 37*Math.floor(2*z)) & 1023;
+    if (xWerte[i] === x && zWerte[i] === z) return werte[i];
+    const wert = berechne(x,z);
+    xWerte[i] = x; zWerte[i] = z; werte[i] = wert;
+    return wert;
+  };
+}
+
+// Das Ufer nutzt die 50-cm-Teilung der Wege. Nur der fehlende Anteil zum
+// groben Dreieck wird ergänzt, ohne die Absenkung ein zweites Mal anzuwenden.
+function bodenVersatz(feld: HoehenFeld, x: number, z: number) {
+  const b = feld.wehrbett?.profil(x,z) ?? feld.bachbett?.profil(x,z);
+  const weg = feld.feldwegrelief?.versatz(x,z) ?? 0;
+  if (!b) return weg;
+  const grund = aufNetz(feld.hoehe,feld,x,z,LOD_STUFEN[0].schritt);
+  return weg*(1-b.gewicht)+(b.boden-grund)*b.gewicht;
 }
 
 function liesNahhoehen(raster: Nahhoehen, weltNull: number) {
@@ -358,6 +437,8 @@ export function hoeheAufFlaeche(
   const ort = feld.feinrelief;
   if (ort?.umfasst(x,z,schritt / RELIEF_TEILE)) return grund + aufNetz(ort.versatz,feld,x,z,schritt / RELIEF_TEILE);
   const weg = feld.feldwegrelief;
+  if (feld.wehrbett?.umfasst(x,z,Math.SQRT2*schritt/FELDWEG_TEILE) || feld.bachbett?.umfasst(x,z,Math.SQRT2*schritt/FELDWEG_TEILE))
+    return grund+aufNetz(feld.uferVersatz ?? ((a,b)=>bodenVersatz(feld,a,b)),feld,x,z,schritt/FELDWEG_TEILE);
   return weg?.umfasst(x,z,Math.SQRT2 * schritt / FELDWEG_TEILE) ? grund + aufNetz(weg.versatz,feld,x,z,schritt / FELDWEG_TEILE) : grund;
 }
 
@@ -506,7 +587,12 @@ export function baueKachelGeometrie(
   const schuerzeTiefe = schuerzeTiefeFest ?? schritt * 0.45;
   const relief = lod === 0 && feld.feinrelief?.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL)
     ? feld.feinrelief : undefined;
-  const feldweg = lod === 0 && feld.feldwegrelief?.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL)
+  const bach = lod===0 && feld.wehrbett?.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL) ? feld.wehrbett
+    : lod===0 && feld.bachbett?.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL) ? feld.bachbett : undefined;
+  const feldweg = bach ? {
+    umfasst: (x:number,z:number,r:number) => bach.umfasst(x,z,r)||!!feld.feldwegrelief?.umfasst(x,z,r),
+    versatz: (x:number,z:number) => bodenVersatz(feld,x,z),
+  } : lod === 0 && feld.feldwegrelief?.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL)
     ? feld.feldwegrelief : undefined;
   if ((relief || feldweg) && !indexiert) {
     const netz = baueKachelGeometrie(feld, kachel, lod, schuerzeTiefeFest, true, boeschung);
@@ -619,10 +705,10 @@ export function baueKachelGeometrie(
             const wert=(daten: number[], n: number, k: number) =>
               (1-w1-w2)*daten[i0*n+k]+w1*daten[i1*n+k]+w2*daten[i2*n+k];
             const hub = versatz(px,pz);
-            if (feldrelief) feldwegHub[positionen.length/3] = Math.round(hub*1000);
+            if (feldrelief) feldwegHub[positionen.length/3] = bach?.profil(px,pz) ? 0 : Math.round(hub*1000);
             positionen.push(px,wert(positionen,3,1)+hub,pz);
             farben.push(wert(farben,3,0),wert(farben,3,1),wert(farben,3,2));
-            nass.push(wert(nass,1,0));
+            nass.push(bach ? feld.nass(px,pz) : wert(nass,1,0));
             if (boeschung) {
               if (ortsrelief) hang.push(...boeschungsmaske(feld, px, pz));
               else hang.push(wert(hang,4,0),wert(hang,4,1),wert(hang,4,2),wert(hang,4,3));
@@ -692,6 +778,13 @@ export function baueKachelGeometrie(
   g.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normalen, 3));
   g.setAttribute('nass', new THREE.Float32BufferAttribute(nass, 1));
+  if (feld.bachbett) {
+    const kies = new Float32Array(positionen.length/3);
+    if (feld.bachbett.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL/2)) {
+      for(let i=0;i<kies.length;i++) kies[i]=feld.bachbett.profil(positionen[i*3],positionen[i*3+2])?.gewicht ?? 0;
+    }
+    g.setAttribute('bachkies', new THREE.BufferAttribute(kies,1));
+  }
   if (boeschung) g.setAttribute('aBoeschung', new THREE.Float32BufferAttribute(hang, 4));
   if (indexiert) g.setIndex(indizes);
   g.computeBoundingSphere();

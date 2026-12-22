@@ -35,6 +35,7 @@ Felsgrate. Die Welt liefert die Orte umsonst; sie mussten nur belegt werden.
 | `kalkbruch.json` | steinbruch | 47.72712, 12.10734 | **Im Kalkbruch** |
 | `silo-drei.json` | bunker | 47.73816, 12.09540 | **Silo drei** |
 | `silo-hof.json` | bunker | 47.73032, 12.08282 | **Am Hofsilo** |
+| `gespraeche/flussvater-protokoll.json` | Gespräch | am Regentenort | **Protokoll des Flussvaters** nach der Heilung, ohne automatischen Fund. |
 | `stauwehr.json` | bach | 47.72518, 12.09582 | **Am Stauwehr** |
 | `absetzbecken.json` | **weiher** | 47.74678, 12.08377 | **Auf dem Grund** — liegt auf der Sohle des größten Weihers (62 × 71 m, 2,40 m tief), rund 30 m vom Ufer. Der Auslöser misst waagerecht 9 m; erreichbar ist das nur schwimmend. Das erste Fundstück, das eine Fähigkeit voraussetzt |
 | `diensthuette-hochrunst.json` | **hof** | 47.79671, 12.05471 | **Dienstvorschrift, dritte Fassung** — Fahlmoos (D248), an der realen Diensthütte Hochrunstfilze (1910). Die Brutanlage hinter der Brutmutter; Ziel von `die-karte-hinter-glas` |

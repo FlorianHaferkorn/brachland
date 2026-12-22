@@ -5,6 +5,18 @@ owns: []
 
 # Herkunft der Fremdmodelle
 
+## Spürfuchs und Feldbuch, 20.12.2026
+
+Das Modell `public/creatures/spuerfuchs-endwirt.glb` ist eine BRACHLAND-Eigenkonstruktion.
+Die Baukette unter `tools/tiere/` erzeugt Körper, Fell, Befall und Skelett in Blender.
+`hautpaket.mjs` bündelt die Flächen je Material. Die Referenzmaße stehen in
+[Regionale Tierarten](../docs/referenz/REFERENZ_TIERE.md). Die übrigen Bestandsfüchse
+behalten ihre bisherigen Quellen.
+
+`public/kraeutersud.webp` ist ein für BRACHLAND mit OpenAI ImageGen erzeugtes
+Inventarbild ohne fremde Bildvorlage. Die Flasche wird nur im Beutel beim
+Kräutersud verwendet. Die Messingzeichnung am Feldbuch ist eine eigene Vektorgrafik.
+
 ## Œntaler Nagelfluh und Gletscherschliff (D544)
 
 `public/material/biberstein-farbe.webp` und `biberstein-normal.webp` verwenden ausschließlich einen unbeschrifteten Felsstreifen aus dem Ortsfoto von Edelmauswaldgeist (CC0). `tools/nagelfluh.py` entfernt großflächige Lichtunterschiede und schätzt aus lokalen Helligkeitsunterschieden die Oberflächenneigung. Die Ortslage ist belegt. Grundriss und lichte Höhe der spielbaren Kammer sind modelliert. Die flachen, abgerundeten Felsrücken folgen den Fotos des Gletscherschliffs bei Fischbach. [Originalfoto und Lizenz](https://commons.wikimedia.org/wiki/File:Biberklause_Brannenburg_2.jpg) · [Gemeinde Brannenburg](https://www.brannenburg.de/orte/kirchen/wallfahrtskirche-st-magdalena/) · [Bayerisches Landesamt für Umwelt, Gletscherschliff bei Fischbach](https://www.lfu.bayern.de/geologie/bayerns_schoenste_geotope/2/index.htm)
@@ -114,6 +126,32 @@ schlicht nicht vor (G-123, G-124). Die Alternative wäre ein Generator gewesen,
 und der ist auf beiden Rechnern nicht lauffähig (G-119).
 
 **Für Props bleibt es bei CC0.** Die Ausnahme gilt nur für `public/creatures`.
+
+## Einzelproben für G-150
+
+Der **Neuaufbau** verwendet [MPFB](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc/src/mpfb/data), Grundnetz `3dobjs/base.obj` und unter `targets/macrodetails` die beiden Dateien `caucasian-female-young.target.gz` und `caucasian-female-old.target.gz` des MakeHuman-Teams ([CC0, Abschnitt C](https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/LICENSE.md)). Nur der Kopf und der Hals werden aus dem Grundnetz übernommen. Die Figur erhält eine neue Form, UV-Unterteilung, Haut aus beiden G-150-Ansichten, Augenanschluss und Gesichtsmimik. Augen und Mundbestandteile aus der bisherigen Antipov-Studie behalten die unten angegebene CC-BY-Nennung. Frisur und Kleidung stammen aus dem bestehenden Prototyp.
+
+Der Zielabgleich der Brachgängerin verwendet lokale Pigmentkontraste aus der eigenen [G-150-Studie](../docs/bilder/zielbild/g150-brachgaengerin-studie-01.png). Die Strähnen an den Schläfen entstehen prozedural. Für den verformten Kopf gilt weiterhin die folgende Quellenangabe.
+
+Die lokale Studie „Scantransfer“ verarbeitet die Gesichtsfläche von [Human](https://sketchfab.com/3d-models/human-ba56b4630f77467f9df8beec32772860) von **thunk3d.scanner**, Thunk3D Fisher S, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [Lizenzangabe des Modells](https://api.sketchfab.com/v3/models/ba56b4630f77467f9df8beec32772860). [GLB aus Objaverse](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-059/ba56b4630f77467f9df8beec32772860.glb). Für G-150 wurde die Gesichtsoberfläche ausgeschnitten, ausgerichtet, neu abgetastet und regional an die Kopfform angepasst. Die beweglichen Augen- und Mundränder bleiben ausgespart. Wangen und Nase sind zusätzlich modelliert. Keine Scantextur übernommen. Der Versuch bleibt außerhalb der Spielwelt.
+
+Für den lokalen Kopfvergleich der Brachgängerin wurde [Female Head Textured](https://sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6) von [Alexander Antipov](https://sketchfab.com/Dessen) über [Objaverse](https://huggingface.co/datasets/allenai/objaverse) verwendet, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Bearbeitet wurden Schädelform, Augen und Materialien. Brauen und Wimpern wurden ergänzt. Frisur und Kleidung stammen aus der bisherigen Studie. Die separate Vorprobe [Angelica](https://sketchfab.com/3d-models/angelica-27f75fa94c384000bb6a79a3000f8e80) von NikZava284 / DarkNik (CC BY 4.0) wurde verworfen. Beide Proben liegen außerhalb des Spiels. Die Quellen belegen keinen Gesichtsscan.
+
+Für den isolierten Lichttest der Brachgängerin wurde die Kopfhaut aus `duo02` mit der Gesichtstextur `skins/old_caucasian_female/old_lightskinned_female_diffuse.png` aus den [MakeHuman System Assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) kombiniert. CC0 gemäß Materialdatei, Data Collection AB, Joel Palmius und Jonas Hauquier, 2020. Die lokale Testdatei bleibt außerhalb des Spielpakets.
+
+`assets/referenz/duo02/` baut auf den nachstehenden Quellen von `duo/` auf. Eigene Ergänzungen sind die neue Form von Gesicht und Haaren, Lidschluss und Blickbewegung, Falten, Gurt, Tasche und Stiefel sowie Schädel, Lidränder und Fellzeichnung des Fuchses. Für die optionale Tageslichtansicht verwendet die Werkstatt das unten aufgeführte `alps_field_1k.hdr`. Die Studien bleiben reine Formreferenzen.
+
+Unter `assets/referenz/duo/` liegen drei weitere Werkstattdateien. `rotfuchs-grundform.glb` ist der eigene anatomische Entwurf B. Der gesunde `rotfuchs.glb` ergänzt selbst modellierte Haare, Tasthaare, Augen und einen eigenen Schritt für 25 Gelenke. Die [Tierbelege](../docs/referenz/REFERENZ_TIERE.md) und die obere Reihe des [Modellblatts](../docs/bilder/zielbild/g150-spuerfuchs-studie-01.png) dienten der Sichtprüfung. Die Färbung wurde am Netz berechnet.
+
+Die neue `duo/brachgaengerin.glb` verwendet Körper, Ausrüstung und Bewegungen der Referenz 02. Anstelle des früheren Kopfes steht ein eigener Aufbau auf dem CC0-Grundnetz aus MPFB 2.0.18 (MakeHuman, Data Collection AB, Joel Palmius und Jonas Hauquier, September 2020). [Herkunft des Grundnetzes](../docs/referenz/REFERENZ_MENSCHEN.md). Haut, Haarsträhnen, Augen und Kragen sind eigene Arbeiten. Die Schritte für den ebenen Studioboden sind in der [Modellwerkstatt](referenz/README.md) dokumentiert.
+
+Die drei aufbereiteten Modelle in `assets/referenz/` bleiben außerhalb des PWA-Pakets. Die Modellblätter in `docs/bilder/zielbild/` dienen der Sichtprüfung. Verwendet wurden die folgenden Quellen.
+
+| Datei | Herkunft und Verarbeitung |
+|---|---|
+| `brachgaengerin.glb` | Quaternius, Universal Base Characters und Modular Character Outfits (CC0, D175), eigene BRACHLAND-Anpassungen an Kopf, Haaren und Kleidung. Referenz 02 mit sieben modellierten Zugfalten und prozeduralen Stoff- und Lederkarten. Gemeinsame Bewegungsdatei `public/figuren/held/held-clips.glb` wie unten. |
+| `marionettenfuchs.glb` | BRACHLAND-Eigenkonstruktion des Endwirts mit eigenem Rig. Blender-Materialien aus der Endwirt-Szene auf Bau07 übertragen. Durchgang 06 mit Fell, trockener Resthaut, Myzelfilz und Lamellen. |
+| `flussvater.glb` | BRACHLAND-Eigenkonstruktion aus der Wehrprobe 1318, Materialstand 1431. Korrigierter Neuaufbau mit prozeduraler Marmorierung, Falten, Narben und den fünf Bewegungen des Wehrmodells. |
 
 ## Modelle
 

@@ -1,0 +1,14 @@
+{
+  "hinweg": "Vom Gelege führt der Rückweg erst nordwärts um die tiefen Gräben, dann ostwärts zur Torfhütte am Wirtschaftsweg.",
+  "annehmen": "Nehmt bei Hinterauer „Wenn die Brutwärme nachlässt“ an und berichtet ihr vom Gelege.",
+  "berichten": "Berichtet Hinterauer, dass die Brutwärme nachgelassen hat.",
+  "begegnung": "Hinterauer zieht einen Stiefel aus dem Schlamm. „Sie waren drüben am Gelege?“",
+  "nachfrage": "„Und? Ist der Torf da drüben noch warm?“",
+  "antwort": "„Die Brutwärme hat nachgelassen, sagen Sie. Dann will ich einmal wieder hinhören.“",
+  "heimkehr": {
+    "titel": "Über den Torfstadel ins Œntal",
+    "torfstadel": "Geht von Hinterauers Torfhütte erst westwärts um die tiefen Gräben, dann südwärts bis zum Torfstadel am Filzenrand.",
+    "grenze": "Folgt vom Stadel dem Wirtschaftsweg nach Südosten. Haltet euch an der Gabel rechts zur Straße. Geht auf ihr kurz ostwärts, dann schräg rechts zum Südrand. Wählt „Hinüber ins Œntal“ und bestätigt die Reise.",
+    "oental": "Geht im Œntal vom Nordrand südwestwärts zum Hang. Haltet euch dort erst westwärts, dann wieder südwestwärts zur Kirche am Nordhang. Dort könnt ihr rasten."
+  }
+}

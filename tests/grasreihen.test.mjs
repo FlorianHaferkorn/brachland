@@ -28,6 +28,9 @@ if (ort === 'stauwehr') {
   location.searchParams.set('uferhalme', '3');
   location.searchParams.set('halmfenster', '0');
 }
+// D567. Die Reihenprüfung braucht die expliziten Zellkoordinaten.
+// Den neuen Standard vergleichen wir unten zusätzlich mit den beiden Varianten.
+location.searchParams.set('grasfensterweit','0');
 const wiese = { hoehe: () => 0, biom: () => 'wiese', wasserTiefe: () => 0,
   bodenfarbe: (_x, _z, farbe) => farbe.setScalar(0.3) };
 for (const [halb, zelle, innen] of [[8, 0.045, 0], [30, 0.15, 0], [72, 0.45, 30]]) {
@@ -59,6 +62,8 @@ for (const [halb, zelle, innen] of [[8, 0.045, 0], [30, 0.15, 0], [72, 0.45, 30]
   assert.ok(gekuerzt > 0, 'Auf der Testwiese muss der Ring tatsächlich Reihen kürzen');
   gras.dispose();
 }
+
+location.searchParams.delete('grasfensterweit');
 
 // Beim Verschieben dürfen sich wiederverwendete Texel weder an negativen Koordinaten
 // noch beim Sprung über die Feldbreite von einer vollständigen Neuberechnung unterscheiden.
@@ -322,7 +327,8 @@ if (ort === 'stauwehr' || ort === 'milbinger' || ort === 'felsmulde') {
     biom: (x, z) => Math.abs(x - mx - 1.21) < .64 || Math.abs(z - mz - 7.5) < .52 ? 'wiese' : 'wasser',
   };
   const auswahl = (an, texel, versatz) => {
-    location.searchParams.set('grasfensterweit', an ? '1' : '0');
+    if (an === undefined) location.searchParams.delete('grasfensterweit');
+    else location.searchParams.set('grasfensterweit', an ? '1' : '0');
     const teppich = baueGrasteppich(feld, () => false, 1, 8, .085, 0, texel);
     teppich.ziehNach(mx, mz);
     teppich.ziehNach(mx + versatz, mz);
@@ -364,6 +370,9 @@ if (ort === 'stauwehr' || ort === 'milbinger' || ort === 'felsmulde') {
   let alt = 0, neu = 0;
   for (const [texel, versatz] of [[1, 0], [1, 4.5], [3, 0], [3, -4.5]]) {
     const basis = auswahl(false, texel, versatz), probe = auswahl(true, texel, versatz);
+    const standard = auswahl(undefined, texel, versatz);
+    assert.deepEqual(standard.zellen, probe.zellen, 'Spielvorgabe enthält die geprüften Halmzellen');
+    assert.deepEqual(standard.bild.data, probe.bild.data);
     assert.deepEqual(probe.bild.data, basis.bild.data, 'Die Feldtextur ändert sich durch die Begrenzung nicht');
     assert.deepEqual(probe.raster, basis.raster, 'Halmwurzeln bleiben in derselben Weltzelle');
     for (const id of basis.zellen) {

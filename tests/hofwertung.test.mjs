@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { bildzeiten } from '../tools/mess/bildzeiten.mjs';
+import { bildzeiten, laufzeiten } from '../tools/mess/bildzeiten.mjs';
 import { runInNewContext } from 'node:vm';
 import { bereiteHofwestroute, hofwestZeiten } from '../tools/mess/hofwestroute.mjs';
 import { hofBefund } from '../tools/mess/hofwertung.mjs';
@@ -65,3 +65,6 @@ assert.equal(raster.ueberBudgetMitAbstand, 2);
 assert.equal(bildzeiten([8, 16]).alleIntervalleImBudget, true);
 assert.equal(bildzeiten([]).alleIntervalleImBudget, false);
 assert.throws(() => bildzeiten([16, NaN]));
+// Wiederholung mit anderer Startzeit und anderer Anzahl gerenderter Bilder.
+assert.deepEqual(laufzeiten([[300],[310],[320],[330]], [[5],[65]]), bildzeiten([10,10,10,60]));
+assert.throws(() => laufzeiten([[0],[16]], [[12]]));

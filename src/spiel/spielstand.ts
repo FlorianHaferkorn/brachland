@@ -12,14 +12,18 @@
  */
 import { openDB, type IDBPDatabase } from 'idb';
 
-import { AKTUELLE_VERSION, PLAETZE, beginneNeu, exportiere, importiere, ladePlatz, listePlaetze,
-         listeSicherungen, schreibePlatz, type Ablage, type Einfuhr, type Ladung, type Platz,
-         type PlatzKopf } from './speicherformat.js';
+import { SpielstandDaten } from '../data/schema.js';
+import { AKTUELLE_VERSION, ALTER_SCHLUESSEL, beginneNeu, erkenneVersion, exportiere, importiere, ladePlatz, listePlaetze,
+         listeSicherungen, schluessel, schreibePlatz, verpacke, type Ablage, type Einfuhr, type Platz,
+         type Huelle, type PlatzKopf, type Schreibung } from './speicherformat.js';
 import type { Zustand } from '../engine/battle.js';
 import type { HeldWahl } from '../spieler/held.js';
 import type { WaffenStufen } from './schmiede.js';
 import { LEERER_REVIERSTAND, type Begegnung, type Revierstand } from './reviere.js';
+import type { Tauchluft } from '../spieler/tauchen.js';
 import { fuelleMarke, hebeMarke } from './marke.js';
+import { neueSpielplatzbindung, type Platzwechsel } from './spielplatz.js';
+import { seitennavigation } from './wiederaufnahme.js';
 
 /**
  * Version des Speicherformats (D415): 2 = Stand in der Hülle (`spiel/speicherformat.ts`), 3 = mit Revieren (D416).
@@ -58,6 +62,8 @@ export interface Spielstand {
    * Echtzeitkampf **getöteten Tiere** (`<kreatur>:<lager>:<platz>:<zeit>`, `spiel/begegnungen.ts`).
    */
   besiegt: string[];
+  /** Fehlt bei früheren Spielständen. Der damals lebende Fuchs bleibt heilbar. */
+  marionette?: 'aktiv' | 'erloschen';
   /**
    * D417: IDs der mit der Marke **gereinigten** Tiere, Format wie `besiegt`. Aufträge mit Ziel `reinige`,
    * die Läuterung (`spiel/marke.ts`) und der Zähler der Mönche (¼) lesen diese Liste. Migration v3 übernimmt
@@ -69,6 +75,8 @@ export interface Spielstand {
    * `regenten` (`spiel/marke.ts`), werden also nicht gespeichert.
    */
   marke: { ladung: number };
+  /** D411: verbleibende Flaschenluft und Nummer der letzten bestätigten Füllung. */
+  tauchluft?: Tauchluft;
   position: [number, number];
   /**
    * Region, in deren Metern `position` steht (ADR-0014). Alte Stände kennen das Feld nicht und
@@ -93,8 +101,7 @@ export interface Spielstand {
    */
   orte: string[];
   /**
-   * Besiegte Regenten. Der einzige Weltzustand, den es gibt — und der einzige,
-   * der nicht aus `besiegt` ableitbar ist, weil ein Regent kein Vorkommen ist.
+   * Besiegte Regenten. Ein Regent ist kein Vorkommen in `besiegt`.
    */
   regenten: string[];
   /**
@@ -102,6 +109,8 @@ export interface Spielstand {
    * ableitbar — das Einsetzen verbraucht Gegenstände. Ohne Versionssprung (siehe `orte`).
    */
   geheilt: string[];
+  /** G-146: Der Stau ist seit der ersten erfolgreich gespeicherten Rast nach dem Sieg abgeflossen. */
+  talwandel?: boolean;
   /**
    * Aufträge: angenommen oder Belohnung abgeholt.
    *
@@ -138,7 +147,7 @@ export interface Spielstand {
   reviere: Revierstand;
 }
 
-export const LEERER_STAND: Spielstand = {
+const BASIS_STAND: Spielstand = {
   version: SPIELSTAND_VERSION,
   held: null,
   waffenStufen: { klinge: 0, axt: 0, speer: 0 },
@@ -164,8 +173,11 @@ export const LEERER_STAND: Spielstand = {
   reviere: LEERER_REVIERSTAND,
 };
 
+// Neue Begegnungen nur bei Spielbeginn anlegen, nie durch das Auffüllen früherer Stände.
+export const LEERER_STAND: Spielstand = { ...BASIS_STAND, marionette: 'aktiv' };
+
 /**
- * Fehlende Felder älterer Stände aus `LEERER_STAND` ergänzen, statt den Stand zu verwerfen — ein
+ * Fehlende Felder älterer Stände aus `BASIS_STAND` ergänzen, statt den Stand zu verwerfen — ein
  * verlorener Spielstand ist schlimmer als ein leerer Beutel. Läuft nach jeder Migration (D415).
  */
 export function ergaenzeStand(roh: Record<string, unknown>): Spielstand {
@@ -173,7 +185,7 @@ export function ergaenzeStand(roh: Record<string, unknown>): Spielstand {
   // `LEERER_STAND`, sonst begänne `gereinigt` leer und alte `gefangen` verlören ihren Auftragsfortschritt.
   roh = hebeMarke(roh);
   return {
-    ...LEERER_STAND, ...roh,
+    ...BASIS_STAND, ...roh,
     beutel: roh.beutel ?? {},
     fragmente: roh.fragmente ?? [],
     orte: roh.orte ?? [],
@@ -201,24 +213,173 @@ function hole() {
   return db;
 }
 
+// Der Beleg enthält die tatsächlich gelesenen Hüllen, solange das Dokument auf deren Stand spielt.
+type Platzbeleg = Map<string, string | undefined>;
+
+async function schreibePaar(aktuell: string, rast: string, huelle: Huelle, raste: boolean,
+  erwartet?: Platzbeleg, vorgaengerGesichert = false): Promise<boolean> {
+  const tx = (await hole()).transaction(LADEN, 'readwrite');
+  // Auch ein synchroner Fehler beim zweiten Auftrag kann den ersten nachträglich ablehnen.
+  const auftraege: Promise<unknown>[] = [tx.done];
+  try {
+    let vorhandeneRast: unknown;
+    if (erwartet) {
+      const gelesen = new Map(await Promise.all(
+        [...new Set([aktuell, rast, ...erwartet.keys()])].map(async k => [k, await tx.store.get(k)] as const)));
+      vorhandeneRast = gelesen.get(rast);
+      // Ein älteres Dokument darf auch bei Rückfall auf eine bekannte Rast keine neuere Hülle ersetzen.
+      const neuer = [gelesen.get(aktuell), vorhandeneRast].some(roh => (erkenneVersion(roh) ?? 0) > AKTUELLE_VERSION);
+      const fremd = [...erwartet].some(([k, stand]) => JSON.stringify(gelesen.get(k)) !== stand);
+      if ((neuer && !vorgaengerGesichert) || fremd) {
+        await tx.done;
+        return false;
+      }
+    }
+    auftraege.push(tx.store.put(huelle, aktuell));
+    if (raste) auftraege.push(tx.store.put(huelle, rast));
+    else if (vorhandeneRast === undefined) auftraege.push(tx.store.getKey(rast).then(key =>
+      key === undefined ? tx.store.put(huelle, rast) : key));
+    await Promise.all(auftraege);
+    return true;
+  } catch (fehler) {
+    try { tx.abort(); } catch { /* bereits beendet */ }
+    await Promise.allSettled(auftraege);
+    throw fehler;
+  }
+}
+
 /** IndexedDB als `Ablage` für `spiel/speicherformat.ts`. */
 const ablage: Ablage = {
   lies: async k => (await hole()).get(LADEN, k),
   schreibe: async (k, v) => { await (await hole()).put(LADEN, v, k); },
+  sicherePaar: async (...argumente) => { await schreibePaar(...argumente); },
   schluessel: async () => (await (await hole()).getAllKeys(LADEN)).map(String),
 };
 
-/** Gewählter Platz (1–3), in `localStorage` gemerkt; ohne Speicher Platz 1. */
-const PLATZ_SCHLUESSEL = 'brachland.platz';
-export function aktiverPlatz(): Platz {
+/** Jede vorhandene Fassung zählt, auch wenn sie sich nicht lesen lässt. */
+function belegschluessel(platz: Platz): string[] {
+  const schluesselDesPlatzes = [schluessel(platz, 'aktuell'), schluessel(platz, 'rast')];
+  if (platz === 1) schluesselDesPlatzes.push(ALTER_SCHLUESSEL);
+  return schluesselDesPlatzes;
+}
+
+/** Leere prüfen und beide Fassungen einfügen, bevor ein anderer Tab denselben Platz schreiben kann. */
+async function legeLeereFassungenAn(platz: Platz, aktuell: string, rast: string, huelle: Huelle): Promise<boolean> {
+  const tx = (await hole()).transaction(LADEN, 'readwrite');
+  const auftraege: Promise<unknown>[] = [tx.done];
   try {
-    const n = Number(localStorage.getItem(PLATZ_SCHLUESSEL));
-    return (PLAETZE as readonly number[]).includes(n) ? n as Platz : 1;
-  } catch { return 1; }
+    const belege = await Promise.all(belegschluessel(platz).map(k => tx.store.getKey(k)));
+    if (belege.some(k => k !== undefined)) {
+      await tx.done;
+      return false;
+    }
+    auftraege.push(tx.store.add(huelle, aktuell));
+    auftraege.push(tx.store.add(huelle, rast));
+    await Promise.all(auftraege);
+    return true;
+  } catch (fehler) {
+    try { tx.abort(); } catch { /* bereits beendet */ }
+    await Promise.allSettled(auftraege);
+    throw fehler;
+  }
 }
-export function waehlePlatz(platz: Platz): void {
-  try { localStorage.setItem(PLATZ_SCHLUESSEL, String(platz)); } catch { /* gilt für diese Sitzung nicht */ }
+
+type SchreibungMitBeleg = { ok: true; beleg: Platzbeleg } | { ok: false; grund: string; fremd?: true };
+
+async function schreibeMitPlatzbeleg(platz: Platz, stand: Spielstand, opt: { rast?: boolean },
+  erwartet?: Platzbeleg): Promise<SchreibungMitBeleg> {
+  let beleg: Platzbeleg | undefined;
+  const ergebnis = await schreibePlatz({
+    ...ablage,
+    sicherePaar: async (aktuell, rast, huelle, raste) => {
+      const geschrieben = erwartet
+        ? await schreibePaar(aktuell, rast, huelle, raste, erwartet)
+        : await legeLeereFassungenAn(platz, aktuell, rast, huelle);
+      if (geschrieben) beleg = new Map([[aktuell, JSON.stringify(huelle)]]);
+    },
+  }, platz, stand, opt);
+  if (!ergebnis.ok) return ergebnis;
+  if (beleg) return { ok: true, beleg };
+  return { ok: false, fremd: true, grund: erwartet
+    ? `Platz ${platz} wurde inzwischen in einem anderen Fenster gespeichert. Bitte neu laden.`
+    : `Platz ${platz} ist inzwischen belegt oder enthält eine unlesbare Fassung.` };
 }
+
+// Ein expliziter Import oder Neustart sichert die Vorgänger und erhält den Beleg der eigenen Transaktion.
+async function ersetzeMitPlatzbeleg(platz: Platz, stand: Spielstand): Promise<Schreibung> {
+  const vorgaenger: Platzbeleg = new Map();
+  let ersetzt = false;
+  const ergebnis = await beginneNeu({
+    ...ablage,
+    lies: async k => {
+      const roh = await ablage.lies(k);
+      vorgaenger.set(k, JSON.stringify(roh));
+      return roh;
+    },
+    sicherePaar: async (aktuell, rast, huelle, raste) => {
+      // BeginneNeu hat genau diese Vorgänger gesichert. Neu eingetroffene Fassungen bleiben stehen.
+      ersetzt = await schreibePaar(aktuell, rast, huelle, raste, vorgaenger, true);
+      if (ersetzt) platzbasis = new Map([[aktuell, JSON.stringify(huelle)]]);
+    },
+  }, platz, stand);
+  if (!ergebnis.ok || ersetzt) return ergebnis;
+  platzbasis = 'fremd';
+  return { ok: false, grund: `Platz ${platz} wurde während der Sicherung geändert. Bitte neu laden.` };
+}
+
+const spielplatz = neueSpielplatzbindung({
+  dauerhaft: () => localStorage,
+  sitzung: () => sessionStorage,
+  leseZielregion: async platz => {
+    const stand = await ladePlatz(ablage, platz, ergaenzeStand, undefined, true);
+    return stand.art === 'geladen' ? stand.stand.region : undefined;
+  },
+  speicherproblem: () => problem,
+  belegeAbfahrt: () => {
+    if (!seitennavigation.beginneReise()) return undefined;
+    if (seitennavigation.fahreAb()) return seitennavigation.brichReiseAb;
+    seitennavigation.brichReiseAb();
+    return undefined;
+  },
+  neuStarten: adresse => {
+    if (!seitennavigation.darfSchreiben()) throw Error('Das Dokument kann nicht wechseln');
+    location.replace(adresse);
+  },
+});
+
+/** Der Platz dieses Dokuments bleibt auch während eines Wechsels fest gebunden. */
+export function aktiverPlatz(): Platz {
+  return spielplatz.aktiverPlatz();
+}
+
+export function wechsleSpielplatz(platz: Platz, letzterAuftrag: () => Promise<void>,
+  regionBekannt: (region: string) => boolean): Promise<Platzwechsel> {
+  return spielplatz.wechsle(platz, letzterAuftrag, regionBekannt);
+}
+
+/** Legt ausschließlich auf einem leeren anderen Platz einen vollständigen Startstand an. */
+export function starteLeerenSpielplatz(platz: Platz, position: Spielstand['position'], letzterAuftrag: () => Promise<void>): Promise<Platzwechsel> {
+  return spielplatz.starteLeer(platz, letzterAuftrag, async ziel => {
+    try { return await schreibeMitPlatzbeleg(ziel, { ...LEERER_STAND, position }, { rast: true }); }
+    catch { return { ok: false, grund: 'Der neue Spielstand konnte nicht gesichert werden.' }; }
+  });
+}
+
+// Nur eine erfolgreich geprüfte Leere erlaubt den ersten Autosave.
+type Platzbasis = 'unbekannt' | 'leer' | 'fremd' | Platzbeleg;
+let platzbasis: Platzbasis = 'unbekannt';
+let letzterLadeversuch = 0;
+let hatEinstiegGeprueft = false;
+const fremdeSchreibung = Symbol('Platz wurde inzwischen gespeichert');
+
+/** Die Reisekennung bindet den Aufbruch an genau die zuletzt gelesenen oder geschriebenen Fassungen.
+ * Nur im eigenen Sitzungsspeicher, nie in der URL. Auch die Rückfallebene der Rast bleibt erkennbar. */
+export function reisebeleg(): string | undefined {
+  return typeof platzbasis === 'string' ? undefined : JSON.stringify([...platzbasis]);
+}
+
+/** Der laufende Stand muss nach einer fremden Schreibung neu geladen werden. */
+export const fremderStand = (): boolean => platzbasis === 'fremd';
 
 /**
  * Meldungen der letzten Ladung (migriert, Rückfall auf die Rast, Sicherung aufbewahrt, Speicher gesperrt)
@@ -226,17 +387,85 @@ export function waehlePlatz(platz: Platz): void {
  */
 export let letzteMeldungen: string[] = [];
 
-/** Den gewählten Platz laden: `aktuell`, sonst `rast`, sonst der Stand vor D415 (migriert). */
-export async function ladeStand(): Promise<Spielstand | null> {
+/** Vor dem Szenenimport lesen. Der reguläre Start bearbeitet Migration und Sicherungen. */
+export async function leseWiederaufnahmeRegion(): Promise<string | null | undefined> {
   try {
-    const l: Ladung = await ladePlatz(ablage, aktiverPlatz(), ergaenzeStand);
-    letzteMeldungen = l.meldungen;
-    return l.art === 'geladen' ? l.stand : null;
+    if (!spielplatz.hatLesbareWahl()) return undefined;
+    hatEinstiegGeprueft = true;
+    const platz = aktiverPlatz();
+    // Nur ein nachweislich leerer Speicher erlaubt den frühen Standardabruf.
+    if (await (await hole()).count(LADEN) === 0) return null;
+    const ladung = await ladePlatz(ablage, platz, ergaenzeStand, new Date(), true);
+    return ladung.art === 'geladen' ? ladung.stand.region : undefined;
   } catch {
-    // Privater Modus oder gesperrte Datenbank: lieber ohne Spielstand spielen als gar nicht starten —
-    // aber nicht mehr still (Doc §1.5).
-    letzteMeldungen = ['Der Browser lässt das Speichern nicht zu (privates Fenster?) — dieser Durchgang wird nicht gesichert.'];
+    return undefined;
+  }
+}
+
+/** Den gewählten Platz laden. Ohne offene Reise muss die Spielkarte zum geladenen Stand gehören. */
+export async function ladeStand(kartenregion?: string): Promise<Spielstand | null> {
+  if (!spielplatz.hatLesbareWahl()) {
+    letzteMeldungen = ['Die Spielstandwahl ist gesperrt. Bitte neu laden, sobald der Sitzungsspeicher wieder erreichbar ist.'];
     return null;
+  }
+  const versuch = ++letzterLadeversuch;
+  const kartePasst = (stand: Spielstand) => stand.region === (kartenregion
+    ?? (hatEinstiegGeprueft && typeof location !== 'undefined'
+      ? new URLSearchParams(location.search).get('region') ?? LEERER_STAND.region
+      : stand.region));
+  const beleg: Platzbeleg = new Map();
+  try {
+    const l = await spielplatz.schreibe(platz => ladePlatz({
+      ...ablage,
+      lies: async k => {
+        const roh = await ablage.lies(k);
+        beleg.set(k, JSON.stringify(roh));
+        return roh;
+      },
+      sicherePaar: async (aktuell, rast, huelle, raste) => {
+        // Auch die Migration darf keinen in der Zwischenzeit gespeicherten Stand ersetzen.
+        if (!await schreibePaar(aktuell, rast, huelle, raste, beleg)) throw fremdeSchreibung;
+        beleg.clear();
+        beleg.set(aktuell, JSON.stringify(huelle));
+      },
+    }, platz, ergaenzeStand));
+    if (!l) return null;
+    if (versuch === letzterLadeversuch) {
+      letzteMeldungen = l.meldungen;
+      if (l.art === 'geladen') {
+        // Eine alte ausdrückliche Kartenadresse kann ebenfalls vom neuesten Spielort abweichen.
+        platzbasis = kartePasst(l.stand) ? beleg : 'fremd';
+        if (fremderStand()) letzteMeldungen.push('Der Spielstand liegt inzwischen in einer anderen Region. Bitte neu laden.');
+      } else {
+        platzbasis = l.meldungen.length ? 'unbekannt' : 'leer';
+      }
+    }
+    if (l.art === 'geladen') return l.stand;
+    // D577. Bei belegten Plätzen prüft oeffne bereits beim Laden das Schema.
+    // Beim Neustart die erste Verpackung samt Zeitstempel und Prüfung vorziehen.
+    // Kein Schreibzugriff hier. Jeder spätere Stand wird weiterhin vollständig geprüft.
+    if (versuch === letzterLadeversuch && !SpielstandDaten.safeParse(verpacke(LEERER_STAND).spiel).success) {
+      letzteMeldungen.push('Der Startstand entspricht nicht dem Speicherformat.');
+    }
+    return null;
+  } catch (fehler) {
+    if (versuch === letzterLadeversuch) {
+      platzbasis = fehler === fremdeSchreibung ? 'fremd' : 'unbekannt';
+      letzteMeldungen = [fremderStand()
+        ? 'Der Spielstand wurde inzwischen in einem anderen Fenster gespeichert. Bitte neu laden.'
+        : 'Der Spielstand konnte nicht gelesen werden. Dieser Durchgang wird nicht gesichert.'];
+    }
+    if (fehler === fremdeSchreibung || versuch !== letzterLadeversuch) return null;
+    // Eine fehlgeschlagene Migration oder Sicherung soll lesbare Fortschritte nicht verdecken.
+    const lesbar = await ladePlatz(ablage, aktiverPlatz(), ergaenzeStand, undefined, true).catch(() => undefined);
+    if (lesbar?.art !== 'geladen' || versuch !== letzterLadeversuch) return null;
+    if (!kartePasst(lesbar.stand)) {
+      platzbasis = 'fremd';
+      letzteMeldungen = ['Der Spielstand liegt inzwischen in einer anderen Region. Bitte neu laden.'];
+    } else {
+      letzteMeldungen = ['Die bisherige Fassung wurde geladen. Dieser Durchgang ist schreibgeschützt. Bitte später neu laden.'];
+    }
+    return lesbar.stand;
   }
 }
 
@@ -245,22 +474,77 @@ export async function ladeStand(): Promise<Spielstand | null> {
  * Rast, auf die das Laden zurückfällt. Ein ungültiger Stand wird nicht geschrieben (`schreibePlatz`).
  */
 export async function speichereStand(stand: Spielstand, opt: { rast?: boolean } = {}): Promise<void> {
-  try {
-    const r = await schreibePlatz(ablage, aktiverPlatz(), stand, opt);
-    if (!r.ok) console.warn(`Spielstand nicht geschrieben, der letzte gute bleibt: ${r.grund}`);
-  } catch {
-    /* siehe ladeStand */
-  }
+  await schreibeBestaetigt(stand, opt);
+}
+
+// Ein fehlgeschlagener Raststand bleibt auch nach einer erfolgreichen
+// Positionssicherung gemeldet. Erst die nächste Rast ersetzt beide Fassungen.
+type Speicherproblem = 'rast' | 'aktuell' | null;
+let problem: Speicherproblem = null;
+const hoerer = new Set<() => void>();
+export const speicherproblem = (): Speicherproblem => problem;
+export function beobachteSpeicher(fn: () => void): () => void {
+  hoerer.add(fn);
+  return () => { hoerer.delete(fn); };
+}
+
+export async function schreibeBestaetigt(stand: Spielstand, opt: { rast?: boolean } = {}): Promise<boolean> {
+  return (await spielplatz.schreibe(async platz => {
+    let ok = false;
+    const vorherFremd = fremderStand();
+    try {
+      if (platzbasis !== 'unbekannt' && platzbasis !== 'fremd') {
+        const r = await schreibeMitPlatzbeleg(platz, stand, opt, platzbasis === 'leer' ? undefined : platzbasis);
+        ok = r.ok;
+        if (r.ok) platzbasis = r.beleg;
+        else {
+          if (r.fremd) platzbasis = 'fremd';
+          console.warn(`Spielstand nicht geschrieben, der letzte gute bleibt: ${r.grund}`);
+        }
+      }
+    } catch { /* Auch abgebrochene Transaktionen melden. */ }
+    const neu = problem === 'rast' && !opt.rast ? 'rast' : ok ? null : opt.rast ? 'rast' : 'aktuell';
+    if (neu !== problem || fremderStand() !== vorherFremd) {
+      problem = neu;
+      for (const fn of hoerer) fn();
+    }
+    return ok;
+  })) ?? false;
 }
 
 /** „Neues Spiel“ auf dem gewählten Platz: der alte Stand wandert unter `sicherung/`, gelöscht wird nichts. */
 export async function beginneNeuesSpiel(neu: Spielstand): Promise<boolean> {
-  try { return (await beginneNeu(ablage, aktiverPlatz(), neu)).ok; } catch { return false; }
+  try {
+    return (await spielplatz.schreibe(async platz => (await ersetzeMitPlatzbeleg(platz, neu)).ok)) ?? false;
+  } catch { return false; }
 }
 
-/** Kopf der drei Plätze für die Platzliste des Menüs. */
-export async function plaetze(): Promise<PlatzKopf[]> {
-  try { return await listePlaetze(ablage); } catch { return []; }
+/** Die Platzliste zeigt bei Rückfall dieselbe Region, die Fortsetzen laden würde. */
+export type PlatzUebersicht = PlatzKopf & { wirklichLeer: boolean };
+
+export async function plaetze(): Promise<PlatzUebersicht[]> {
+  try {
+    const koepfe = await listePlaetze(ablage);
+    const vorhandeneSchluessel = new Set(await ablage.schluessel());
+    return await Promise.all(koepfe.map(async kopf => {
+      const hatSchluessel = belegschluessel(kopf.platz).some(k => vorhandeneSchluessel.has(k));
+      const eintrag: PlatzUebersicht = { ...kopf, belegt: kopf.belegt || hatSchluessel, wirklichLeer: !kopf.belegt && !hatSchluessel };
+      if (eintrag.wirklichLeer) return eintrag;
+      const stand = await ladePlatz(ablage, kopf.platz, ergaenzeStand, undefined, true);
+      if (stand.art === 'geladen' && stand.fassung !== 'rast') {
+        return { ...eintrag, region: stand.stand.region };
+      }
+      if (stand.art === 'leer' && kopf.belegt) return eintrag;
+      const rast = await ablage.lies(schluessel(kopf.platz, 'rast'));
+      if (rast === undefined) return eintrag;
+      const geschrieben = (rast as { geschrieben?: unknown } | null)?.geschrieben;
+      return {
+        platz: kopf.platz, belegt: true, wirklichLeer: false, version: erkenneVersion(rast),
+        geschrieben: typeof geschrieben === 'string' ? geschrieben : null,
+        region: stand.art === 'geladen' ? stand.stand.region : null,
+      };
+    }));
+  } catch { return []; }
 }
 
 /** Aufbewahrte Sicherungen (unlesbare, neuere, ersetzte Stände) — zum Herunterladen für die Fehlersuche. */
@@ -297,10 +581,13 @@ export async function exportiereSicherung(k: string): Promise<boolean> {
  * gewählte Platz wie bei „Neues Spiel“ ersetzt (alter Stand nach `sicherung/`). Das Menü lädt danach neu.
  */
 export async function importiereStand(datei: Blob): Promise<Einfuhr> {
-  const r = importiere(await datei.text(), ergaenzeStand);
-  if (!r.ok) return r;
   try {
-    const s = await beginneNeu(ablage, aktiverPlatz(), r.stand);
-    return s.ok ? r : { ok: false, grund: s.grund };
-  } catch { return { ok: false, grund: 'Der Browser lässt das Speichern nicht zu' }; }
+    const ergebnis = await spielplatz.schreibe<Einfuhr>(async platz => {
+      const r = importiere(await datei.text(), ergaenzeStand);
+      if (!r.ok) return r;
+      const s = await ersetzeMitPlatzbeleg(platz, r.stand);
+      return s.ok ? r : { ok: false, grund: s.grund };
+    });
+    return ergebnis ?? { ok: false, grund: 'Der Spielstand wechselt gerade.' };
+  } catch { return { ok: false, grund: 'Der Spielstand konnte nicht gelesen oder gespeichert werden.' }; }
 }

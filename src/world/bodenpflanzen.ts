@@ -75,11 +75,49 @@ function waehle(wurf: number, gewichte: readonly number[]): number {
 type Zellpflanze = { art: keyof BodenMatrizen; kachel: number; matrix: THREE.Matrix4 };
 export type BodenpflanzenCache = Map<number, Map<number, Zellpflanze[]>>;
 
+// D573. Die sichtbare Auswahl bleibt synchron. Der Vorlauf berechnet nur
+// fehlende Zellen im nächsten Rand und erzeugt keine zusätzlichen Instanzen.
 export function bodenMatrizen(
   mx: number, mz: number, radius: number,
   hoeheAn: (x: number, z: number) => number, biomAn: (x: number, z: number) => Biom,
   baeume: BaumRaster, cache?: BodenpflanzenCache, tritt?: (x: number, z: number) => number,
 ): BodenMatrizen {
+  const lauf = pflanzenfeld(mx,mz,radius,hoeheAn,biomAn,baeume,cache,tritt);
+  let wert = lauf.next();
+  while (!wert.done) wert = lauf.next();
+  return wert.value;
+}
+
+type BewachseneZelle = { x: number; z: number; pflanzen: Zellpflanze[] };
+export type BodenVorrat = { x: number; z: number; radius: number; zellen: BewachseneZelle[] };
+
+/** Exakt derselbe Kreistest wie beim Aufbau, aber nur über bewachsene Zellen.
+ * Beim Versetzen oder unfertigem Vorlauf wird der Kreis synchron ergänzt. */
+export function ausVorrat(vorrat: BodenVorrat | undefined, mx: number, mz: number, radius: number): BodenMatrizen | undefined {
+  if (!vorrat || Math.hypot(mx - vorrat.x, mz - vorrat.z) + radius > vorrat.radius) return;
+  const ergebnis: BodenMatrizen = { flach: [[], [], [], []], busch: [[], [], [], []] };
+  for (const zelle of vorrat.zellen) {
+    if ((zelle.x - mx) ** 2 + (zelle.z - mz) ** 2 > radius * radius) continue;
+    for (const pflanze of zelle.pflanzen) ergebnis[pflanze.art][pflanze.kachel].push(pflanze.matrix);
+  }
+  return ergebnis;
+}
+
+export function* bodenVorlauf(mx: number, mz: number, radius: number,
+  hoeheAn: (x: number, z: number) => number, biomAn: (x: number, z: number) => Biom,
+  baeume: BaumRaster, cache: BodenpflanzenCache, tritt?: (x: number, z: number) => number,
+): Generator<void, BodenVorrat> {
+  const zellen: BewachseneZelle[] = [];
+  yield* pflanzenfeld(mx, mz, radius, hoeheAn, biomAn, baeume, cache, tritt, zellen);
+  return {x: mx, z: mz, radius, zellen};
+}
+
+function* pflanzenfeld(
+  mx: number, mz: number, radius: number,
+  hoeheAn: (x: number, z: number) => number, biomAn: (x: number, z: number) => Biom,
+  baeume: BaumRaster, cache?: BodenpflanzenCache, tritt?: (x: number, z: number) => number,
+  vorlauf?: BewachseneZelle[],
+): Generator<void, BodenMatrizen> {
   const flach: THREE.Matrix4[][] = [[], [], [], []], busch: THREE.Matrix4[][] = [[], [], [], []];
   const z = new THREE.Vector3(0, 0, 1), n = new THREE.Vector3(), q = new THREE.Quaternion(), dreh = new THREE.Quaternion();
   const p = new THREE.Vector3(), s = new THREE.Vector3(), y = new THREE.Vector3(0, 1, 0);
@@ -90,6 +128,7 @@ export function bodenMatrizen(
     else for (const iz of zeile.keys()) if (iz < z0 || iz > z1) zeile.delete(iz);
   }
   for (let ix = x0; ix <= x1; ix++) {
+    if (vorlauf && (ix - x0) % 2 === 1) yield;
     let zeile = cache?.get(ix);
     if (cache && !zeile) { zeile = new Map(); cache.set(ix, zeile); }
     for (let iz = z0; iz <= z1; iz++) {
@@ -99,6 +138,10 @@ export function bodenMatrizen(
       if ((x - mx) ** 2 + (zz - mz) ** 2 > radius * radius) continue;
       const vorhanden = zeile?.get(iz);
       if (vorhanden) {
+        if (vorlauf) {
+          if (vorhanden.length) vorlauf.push({ x, z: zz, pflanzen: vorhanden });
+          continue;
+        }
         for (const pflanze of vorhanden) ergebnis[pflanze.art][pflanze.kachel].push(pflanze.matrix);
         continue;
       }
@@ -143,7 +186,7 @@ export function bodenMatrizen(
         s.set(k, k, 1);
         if (tritt && tritt(p.x, p.z) > .25) continue;
         const matrix = new THREE.Matrix4().compose(p, q.multiply(dreh), s);
-        flach[kf].push(matrix);
+        if (!vorlauf) flach[kf].push(matrix);
         neu?.push({ art: 'flach', kachel: kf, matrix });
       }
 
@@ -164,9 +207,10 @@ export function bodenMatrizen(
         s.set(k, k, k);
         if (tritt && tritt(p.x, p.z) > .25) continue;
         const matrix = new THREE.Matrix4().compose(p, dreh, s);
-        busch[kb].push(matrix);
+        if (!vorlauf) busch[kb].push(matrix);
         neu?.push({ art: 'busch', kachel: kb, matrix });
       }
+      if (vorlauf && neu?.length) vorlauf.push({ x, z: zz, pflanzen: neu });
     }
   }
   return ergebnis;

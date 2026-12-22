@@ -1,4 +1,63 @@
-# BRACHLAND — starten
+# BRACHLAND spielen
+
+## Arbeitsstand vom 20. Dezember 2026
+
+Der Desktop-Browser ist das Zielgerät. Der lokale Teststand D712 startet über `.cache/koordination/spieltest-2012/BRACHLAND.command` auf Port 4195. Jeder Port hat einen eigenen Browserspeicher. Ein auf 4189 vorhandener Spielstand bleibt dort. Der ältere Nachtbuild vom 17. Dezember enthält die freie Kampfsteuerung noch nicht. Das Terminalfenster während des Spielens geöffnet lassen.
+
+Für einen eigenen Build mit installierten Abhängigkeiten `npm run build` ausführen und danach `./node_modules/.bin/vite preview --host 127.0.0.1 --port 4189 --strictPort --open`. Immer nur einen Server auf diesem Port starten.
+
+### Einstieg
+
+1. Figur wählen und am Talweg dem Fahrweg an den Höfen vorbei folgen. An der Halle über die Furt zur Magd. Abends ist sie beim Wirtshaus gegenüber der Saalzufahrt.
+2. Am Pfahl mit dem Querholz auf der Terrasse beim Saal rasten. Bei den Bewohnern Aufträge annehmen und nach dem Fund zur Abgabe zurückkehren. Die Karte im Menü zeigt den jeweils nächsten Weg.
+3. Am Westufer südwärts zum Stauwehr. Wer den Flussvater direkt reinigen will, braucht die drei Reinkulturen von der Magd, dem Wart und dem Wirt. Für den Kampf über „Stellen“ lässt sich vor Ort ein Team vorbereiten. Nach einem Sieg bleibt die spätere Reinigung möglich.
+4. Zum Saal zurückkehren und rasten, damit sich der Wasserstand ändert. Bei einem Speicherfehler auf die Meldung achten und die Rast wiederholen. Zum nächsten Auftrag am Werkstor weitergehen.
+5. Über die Kirche am Nordhang zum Nordrand. „Hinüber ins Fahlmoos“ wählen und die Reise bestätigen. Im Moor über die Straße auf den Wirtschaftsweg nach Norden. An der Gabel den nördlichen Ast zum Torfstadel nehmen.
+6. Bei Hinterauer mit „Die Karte hinter Glas“ beginnen. Für die Eiprobe zwei befallene Myzelmolche mit der Marke reinigen und am Leben lassen. Bei leerer Marke rasten. Die Karte hilft bei knappem Bestand. Sind alle Quellen verloren, kann die Eiprobe unerreichbar sein.
+7. Am Gelege die Brutmutter stellen. Für den Torfkern zu Hinterauer zurückkehren, am Gelege die Reinkulturen einsetzen und bei Hinterauer berichten. Der Rückweg ins Œntal führt über den Südrand.
+
+### Standardbelegung
+
+| Aktion | Eingabe |
+| --- | --- |
+| Gehen, rennen, springen | W A S D, Umschalt, Leertaste |
+| Kamera drehen und neigen | In der rechten Bildhälfte ziehen oder Q und E, T und G |
+| Kamera hinter der Figur zentrieren | L oder rechter Stickklick, im Kampf zugleich Ziel erfassen oder lösen |
+| Ansprechen, im Kampf reinigen | F |
+| Menü mit Karte öffnen, zurück | Esc |
+| Leichter und schwerer Angriff | J und I |
+| Blocken, ausweichen | U oder rechte Maustaste, K |
+| Ziel erfassen, Ziel wechseln | L, dann Q oder E |
+| Klinge, Axt, Speer | 1, 2, 3 |
+
+Angriff, Deckung und Rolle funktionieren auch ohne Gegner auf festem Boden. Dieselbe Waffentaste steckt die Waffe wieder weg. Im Menü, beim Schwimmen und beim Reiten bleiben freie Angriffe gesperrt. Auf ebenem Boden verbraucht Sprint keine Ausdauer. Leben gehört zum jeweiligen Echtzeitzustand. Die KP der Mannschaft und der Kräutersud im Rundenkampf sind davon getrennt.
+
+### Optionaler Kampftipp
+
+<details>
+<summary>Die Brutmutter mit der Mannschaft vom Wehr besiegen</summary>
+
+Erprobte Ausgangslage nach der Rast in dieser Reihenfolge
+
+| Kämpfer | Stufe | KP |
+| --- | ---: | ---: |
+| Grathorn | 3 | 135 |
+| Witterfuchs | 26 | 154 |
+| Dickichtbrecher | 20 | 200 |
+
+Zuerst auf Dickichtbrecher wechseln, danach auf Witterfuchs. Viermal Sensorsprung einsetzen. Zurück auf Grathorn wechseln und zweimal Plattenstoß wählen. Nach den automatischen Wechseln mit Sensorsprung und Dickichtsturm abschließen. Für andere Stufen, Reihenfolgen oder verletzte Teams kann der Kampf anders verlaufen.
+
+</details>
+
+Die Tests und die Grenzen der einzelnen Spielläufe stehen im [Messprotokoll](MESSLAUF.md). Die beiden spielbaren Regionen enthalten provisorische Darstellungen. Weitere Kapitel sind in Arbeit.
+
+---
+
+## Archiv vom 16. August 2026
+
+Die folgenden Angaben dokumentieren ausschließlich den damaligen Prototyp. Für den aktuellen Einstieg gilt die Anleitung oben.
+
+### Erste Startprobe
 
 Ziel dieses Schritts: **selbst hinschauen.** Alle bisherigen Bilder stammen aus einem
 selbstgebauten Software-Renderer und sind ein schlechter Stellvertreter für das, was

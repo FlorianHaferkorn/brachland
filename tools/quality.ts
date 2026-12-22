@@ -518,6 +518,7 @@ const KORRIDOR: Record<string, { min: number; max: number }> = {
   // Dreiecke und sind so gebaut — facettiert, unverschweisst. Unterteilen hat sie
   // zu Schuppentieren gemacht, nicht zu besseren; die Facetten sind der Stil.
   'Kreatur (Modell)': { min: 500, max: 3000 },
+  'Kreatur (Skelett)': { min: 3000, max: 65000 },
 };
 {
   const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] ?? 0;
@@ -542,14 +543,34 @@ const KORRIDOR: Record<string, { min: number; max: number }> = {
   }
   if (existsSync('public/creatures')) {
     const dateien = readdirSync('public/creatures').filter(f => f.endsWith('.glb'));
-    klassen['Kreatur (Modell)'] = dateien.map(f => glbTris(join('public/creatures', f)));
+    const kopf = (f: string) => {
+      const buf = readFileSync(join('public/creatures', f));
+      return JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+    };
+    // D713: Ein Skelett-Modell mit eigenem Lader (`Marionette.tsx`) wird nie mit einem Anbau gefasst (G-131 greift
+    // dort nicht). Namentlich geführt, damit kein anderes Modell am Tor vorbeikommt; der Deckel ist gemessen.
+    const SKELETT = new Set(['spuerfuchs-endwirt.glb']);
+    const starr = dateien.filter(f => !SKELETT.has(f));
+    const skelette = dateien.filter(f => SKELETT.has(f));
+    klassen['Kreatur (Modell)'] = starr.map(f => glbTris(join('public/creatures', f)));
+    if (skelette.length) klassen['Kreatur (Skelett)'] = skelette.map(f => glbTris(join('public/creatures', f)));
+    const ERLAUBT = new Set(['POSITION', 'NORMAL', 'COLOR_0', 'JOINTS_0', 'WEIGHTS_0']);
+    for (const f of skelette) {
+      const g = kopf(f);
+      if (!g.skins?.length || !g.animations?.length) stop('Kreaturen', `${f} ohne Skin oder Animation — dann gehört es in die starre Klasse`);
+      for (const m of g.meshes ?? []) for (const p of m.primitives ?? []) {
+        const fremd = Object.keys(p.attributes ?? {}).filter(k => !ERLAUBT.has(k));
+        if (fremd.length || !p.attributes?.JOINTS_0 || !p.attributes?.WEIGHTS_0)
+          stop('Kreaturen', `${f}: Skelett-Teil mit ${Object.keys(p.attributes ?? {}).sort().join('+')} — Gelenke und Gewichte sind Pflicht, erlaubt ist ${[...ERLAUBT].join('+')}`);
+      }
+    }
     /**
      * Genau POSITION und COLOR_0, sonst nichts (G-131). Der Anbau (D128) wird mit
      * dem Koerper zu einer Geometrie gefasst, und `mergeGeometries` verlangt
      * gleiche Attribute: Ein TEXCOORD_0 am Koerper — neun Poly-Modelle brachten
      * es mit — liess die Szene still auf den Koerper ohne Anbau zurueckfallen.
      */
-    for (const f of dateien) {
+    for (const f of starr) {
       const buf = readFileSync(join('public/creatures', f));
       const g = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
       for (const m of g.meshes ?? []) for (const p of m.primitives ?? []) {

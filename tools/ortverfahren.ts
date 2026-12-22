@@ -1,6 +1,7 @@
 /**
  * BRACHLAND — Verfahren „Ort für Ort“ (D459): ein Aufruf je Schritt, Abnahme als bestanden / nicht bestanden.
  *
+ *   npx tsx tools/ortverfahren.ts welt [--plan]    fehlende Zielorte exportieren, geändertes Licht backen
  *   npx tsx tools/ortverfahren.ts inventar [--json] [--pruefe]  belegte und offene Orte nach Region
  *   npx tsx tools/ortverfahren.ts <ort> plan [Dxxx] [kamera]     alle Schritte mit ausgefüllten Befehlen
  *   npx tsx tools/ortverfahren.ts <ort> schritt <n> [Dxxx]       ein Schritt
@@ -20,15 +21,17 @@
  * Textproben). Die Befehle der Schritte 4, 6, 7 und 8 selbst brauchen den M1 (GPU, Scans, Blender-Szene) und sind
  * aus D445–D450 zusammengesetzt, dort aber in dieser Form nicht am Stück gelaufen.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, statSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { ortinventar } from './ortinventar.js';
+import { ortsnetze } from './ortsnetze.js';
 import { hausdaten, strassenprobe } from './hausdaten.js';
 import { z } from 'zod';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT } from '../src/world/milbingerlicht.js';
 import {
-  Akte, abnahme, abnahmeTabelle, adresse, bildratenUrteil, budgetUrteil, leseBildrate, regelpruefung, schritte, sonnenstand,
+  Akte, abnahme, abnahmeTabelle, adresse, bildratenUrteil, budgetUrteil, leseBildrate, regelpruefung, ortsexport, schritte, sonnenstand,
   sonnenstandImQuelltext, stimmungsVorlage, zeige, type Messwerte, type Schritt,
 } from './ortlogik.js';
 
@@ -53,8 +56,162 @@ function drucke(s: Schritt) {
   console.log('Bei Verfehlen (höchstens diese zwei, dann stoppen und melden):'); s.beiVerfehlen.forEach((t, i) => console.log(`  ${i + 1}. ${t}`));
 }
 
+function bauregister(pfad: string) {
+  return z.object({ bauwerke: z.array(z.object({
+    name: z.string(), ortlicht: z.string().regex(/^[0-9a-f]{16}$/).optional(),
+    dateien: z.array(z.string().regex(/^[a-z0-9-]+$/)),
+  })) }).parse(JSON.parse(readFileSync(pfad, 'utf8')));
+}
+
+const lichtordner = join('public', 'ortlicht');
+function gemeinsamerExport(a: Akte) {
+  const auftrag = ortsexport(a);
+  const teile = auftrag?.[3].split(',') ?? [];
+  return teile.includes('boden') && teile.includes('bauten') ? auftrag : null;
+}
+
+function regional(a: Akte) {
+  return a.laufzeit && a.bauteile.some(t => t.weg === 'engine') && !gemeinsamerExport(a);
+}
+
+const hash = (pfad: string) => createHash('sha256').update(readFileSync(pfad)).digest('hex');
+function lokalesLicht(akte: Akte, nurPlan: boolean) {
+  const zustand = ortsnetze(akte, nurPlan);
+  const pfad = join('.cache', 'ortkette', akte.id, 'ortsnetze');
+  const licht = join(pfad, akte.id + '-ortlicht.bin');
+  const stand = join(pfad, 'lichtstand.txt');
+  const netze = ['bauten', 'boden'].map(t => join(pfad, akte.id + '-' + t + '.glb'));
+  const signatur = (sha: string) => [hash('tools/ortlicht.ts'), hash('tools/ortlogik.ts'), JSON.stringify(akte.sonne),
+    ...netze.map(hash), sha].join(' ');
+  const lies = (p: string) => {
+    const daten = readFileSync(p);
+    return { daten, sha: createHash('sha256').update(daten).digest('hex') };
+  };
+  let zwischen: string | undefined;
+  let feld = zustand !== 'geplant' && existsSync(licht) ? lies(licht) : undefined;
+  if (feld && existsSync(stand) && readFileSync(stand, 'utf8') === signatur(feld.sha)) {
+    console.log(akte.id, '– lokales Licht aktuell');
+  } else {
+    console.log(akte.id, '– lokales Licht backen und veröffentlichen');
+    if (nurPlan) return;
+    zwischen = licht + '.' + process.pid;
+    execFileSync(process.execPath, ['--import', 'tsx', 'tools/ortlicht.ts', akte.id, ...netze, zwischen], { stdio: 'inherit' });
+    feld = lies(zwischen);
+  }
+  const { daten } = feld;
+  const kopf = new Float32Array(daten.buffer, daten.byteOffset, 11);
+  const [format, nx, ny, nz] = kopf;
+  if (format !== 565 || !kopf.every(Number.isFinite) || !(kopf[7] > 0) ||
+      ![nx, ny, nz].every(n => Number.isInteger(n) && n > 0) || daten.length !== kopf.byteLength + nx * ny * nz * 8)
+    throw Error('Ungültiges Ortslicht ' + licht);
+  if (zwischen) {
+    renameSync(zwischen, licht);
+    writeFileSync(stand, signatur(feld.sha));
+  }
+  return feld;
+}
+
+function pruefeBudget(a: Akte, einzeln = true, lichtbytes?: number) {
+  let ok = true;
+  // Die Akte nennt die erwarteten Dateien. Das Register enthält zusätzlich auch optionale
+  // Varianten und Hilfsnetze, die mit der Szene ausgeliefert werden und zum Budget gehören.
+  const register = bauregister(join('public', a.spiel.ordner, 'register.json'));
+  const gruppe = a.laufzeit?.modellgruppe ?? (a.laufzeit ? undefined : a.id);
+  const bauwerk = register.bauwerke.find(b => b.name === gruppe);
+  if (!gruppe) console.log('Engine-Szene mit regional geteilten Assets. Gemessen werden nur exklusive Dateien des Orts.');
+  if (gruppe && !bauwerk) throw new Error(`Ort ${a.id} fehlt im Bauregister.`);
+  const dateien = new Set([...a.bauteile.flatMap(b => b.datei ? [b.datei] : []),
+    ...(bauwerk?.dateien ?? []).map(teil => `${gruppe}-${teil}.glb`)]);
+  if (bauwerk?.ortlicht) dateien.add(`${gruppe}-ortlicht.bin`);
+  let summe = 0;
+  function zaehle(p: string, groesse?: number) {
+    if (groesse === undefined && !existsSync(p)) { ok = false; console.log(`FEHLT ${p}`); return; }
+    const g = groesse ?? statSync(p).size;
+    summe += g;
+    if (einzeln) console.log(`${(g / 1048576).toFixed(2).padStart(7)} MiB  ${p}`);
+  }
+  for (const d of dateien) zaehle(join('public', a.spiel.ordner, d));
+  if (regional(a)) zaehle(join(lichtordner, a.id + '.bin'), lichtbytes);
+  const u = budgetUrteil(summe, a.abnahme.budget.dateienMB);
+  console.log(`Summe ${u.mb.toFixed(1)} MiB, Grenze ${a.abnahme.budget.dateienMB} MiB`);
+  ok = ok && u.bestanden;
+  console.log(ok ? 'BUDGET BESTANDEN' : 'BUDGET NICHT BESTANDEN');
+  return ok;
+}
+
 const [ort, befehl = 'plan', ...rest] = process.argv.slice(2);
 if (!ort) { console.error('Aufruf: npx tsx tools/ortverfahren.ts <ort> plan|schritt|pruefe|hausdaten|strassenprobe|zielwerte|adresse|abnahme|bildrate|budget …'); process.exit(2); }
+if (ort === 'welt') {
+  if (process.argv.slice(3).some(s => s !== '--plan')) throw Error('welt [--plan]');
+  const nurPlan = process.argv.includes('--plan');
+  const felder: { id: string; region: string; x: number; y: number; z: number; version: string }[] = [];
+  const ausgaben = new Map<string, Buffer>();
+  let offen = false;
+  let bestanden = true;
+  for (const datei of readdirSync('tools/ort').filter(d => d.endsWith('.json')).sort()) {
+    const akte = ladeAkte(datei.slice(0, -5));
+    if (datei !== akte.id + '.json') throw Error('Ortskennung passt nicht zur Akte ' + datei);
+    const auftrag = gemeinsamerExport(akte);
+    if (!auftrag) {
+      if (regional(akte)) {
+        const feld = lokalesLicht(akte, nurPlan);
+        if (!feld) { offen = true; continue; }
+        const { daten, sha } = feld;
+        if (!nurPlan && !pruefeBudget(akte, false, daten.length)) bestanden = false;
+        const { id, region, ursprung: { x, z }, h0: y } = akte;
+        felder.push({ id, region, x, y, z, version: sha.slice(0, 16) });
+        ausgaben.set(id + '.bin', daten);
+      } else console.log(akte.id, '– kein gemeinsamer Export von Bauten und Boden');
+      continue;
+    }
+    const ziel = auftrag[4];
+    const register = join(ziel, 'register.json');
+    const eintrag = () => existsSync(register) ? bauregister(register).bauwerke.find(b => b.name === akte.id) : undefined;
+    const teile = ['bauten', 'boden'];
+    const netze = teile.map(t => join(ziel, akte.id + '-' + t + '.glb'));
+    const licht = join(ziel, akte.id + '-ortlicht.bin');
+    const fertig = () => existsSync(licht) && hash(licht).slice(0, 16) === eintrag()?.ortlicht;
+    const schluessel = () => {
+      const gruppe = eintrag();
+      const pflanzen = ['pflanzen', 'bueschel'].filter(t => gruppe?.dateien.includes(t))
+        .map(t => join(ziel, akte.id + '-' + t + '.glb')).filter(p => existsSync(p));
+      return [hash('tools/ortlicht.ts'), hash('tools/ortlogik.ts'), JSON.stringify(akte.sonne),
+        ...netze.map(hash), hash('tools/pflanzenlicht.ts'), ...pflanzen.map(hash), hash(licht)].join(' ');
+    };
+    const cache = join('.cache', 'ortkette', akte.id, 'lichtstand.txt');
+    const bestand = eintrag();
+    const vorhanden = netze.every(p => existsSync(p)) && teile.every(t => bestand?.dateien.includes(t));
+    if (vorhanden && fertig() && existsSync(cache) && readFileSync(cache, 'utf8') === schluessel()) {
+      console.log(akte.id, '– Licht aktuell');
+      if (!nurPlan && !pruefeBudget(akte, false)) bestanden = false;
+      continue;
+    }
+    console.log(akte.id, vorhanden ? '– Ortslicht backen' : '– Szene mit Licht exportieren');
+    if (nurPlan) continue;
+    const args = vorhanden ? ['-', akte.id, '-', 'ortlicht', ziel] : auftrag;
+    execFileSync('bash', ['tools/ortkette.sh', ...args], { stdio: 'inherit' });
+    if (!fertig()) throw Error(akte.id + ': Lichtdatei passt nicht zum Register');
+    mkdirSync(join('.cache', 'ortkette', akte.id), { recursive: true });
+    writeFileSync(cache, schluessel());
+    if (!pruefeBudget(akte, false)) bestanden = false;
+  }
+  // Erst alle Budgets und Prüfsummen prüfen. Das Register folgt den vollständigen Feldern.
+  if (!offen) {
+    felder.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    ausgaben.set('register.json', Buffer.from(JSON.stringify({ felder }, null, 2) + '\n'));
+  }
+  if (bestanden) for (const [name, daten] of ausgaben) {
+    const ziel = join(lichtordner, name);
+    if (existsSync(ziel) && readFileSync(ziel).equals(daten)) continue;
+    console.log(ziel, '– veröffentlichen');
+    if (nurPlan) continue;
+    mkdirSync(lichtordner, { recursive: true });
+    const zwischen = ziel + '.' + process.pid;
+    writeFileSync(zwischen, daten, { flag: 'wx' });
+    renameSync(zwischen, ziel);
+  }
+  process.exit(bestanden ? 0 : 1);
+}
 if (ort === 'inventar') {
   const schalter = process.argv.slice(3);
   if (schalter.some(s => !['--json', '--pruefe'].includes(s))) throw new Error('inventar [--json] [--pruefe]');
@@ -138,26 +295,7 @@ if (befehl === 'hausdaten') {
   console.log(u.bestanden ? 'BILDRATE BESTANDEN' : 'BILDRATE NICHT BESTANDEN');
   ok = u.bestanden;
 } else if (befehl === 'budget') {
-  // Die Akte nennt die erwarteten Dateien. Das Register enthält zusätzlich auch optionale
-  // Varianten und Hilfsnetze, die mit der Szene ausgeliefert werden und zum Budget gehören.
-  const register = z.object({ bauwerke: z.array(z.object({ name: z.string(), dateien: z.array(z.string().regex(/^[a-z0-9-]+$/)) })) })
-    .parse(JSON.parse(readFileSync(join('public', a.spiel.ordner, 'register.json'), 'utf8')));
-  const gruppe = a.laufzeit?.modellgruppe ?? (a.laufzeit ? undefined : a.id);
-  const bauwerk = register.bauwerke.find(b => b.name === gruppe);
-  if (!gruppe) console.log('Engine-Szene mit regional geteilten Assets. Gemessen werden nur exklusive Dateien des Orts.');
-  if (gruppe && !bauwerk) throw new Error(`Ort ${a.id} fehlt im Bauregister.`);
-  const dateien = new Set([...a.bauteile.flatMap(b => b.datei ? [b.datei] : []),
-    ...(bauwerk?.dateien ?? []).map(teil => `${gruppe}-${teil}.glb`)]);
-  let summe = 0;
-  for (const d of dateien) {
-    const p = join('public', a.spiel.ordner, d);
-    if (!existsSync(p)) { ok = false; console.log(`FEHLT ${p}`); continue; }
-    const g = statSync(p).size; summe += g; console.log(`${(g / 1048576).toFixed(1).padStart(7)} MB  ${p}`);
-  }
-  const u = budgetUrteil(summe, a.abnahme.budget.dateienMB);
-  console.log(`Summe ${u.mb.toFixed(1)} MB, Grenze ${a.abnahme.budget.dateienMB} MB`);
-  ok = ok && u.bestanden;
-  console.log(ok ? 'BUDGET BESTANDEN' : 'BUDGET NICHT BESTANDEN');
+  ok = pruefeBudget(a);
 } else throw new Error(`Unbekannter Befehl ${befehl}`);
 
 process.exit(ok ? 0 : 1);

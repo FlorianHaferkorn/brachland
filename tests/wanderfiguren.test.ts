@@ -117,7 +117,7 @@ pruefe('Drei Figuren, je eine Fraktion',
 
 /**
  * Alle Weltstände, die eine Figur unterscheiden kann: jede Teilmenge ihrer eigenen Bedingungen —
- * ohne die unmöglichen (geheilt ohne besiegt, `heilung.ts`).
+ * mit dem Regentenabschluss, der zu jeder Heilung gehört (`heilung.ts`).
  */
 function staende(f: Wanderfigur): Weltstand[] {
   const bed = f.stationen.flatMap(s => [s.ab, s.bis]).filter((b): b is NonNullable<typeof b> => !!b);
@@ -130,12 +130,13 @@ function staende(f: Wanderfigur): Weltstand[] {
       if (!(m >> i & 1)) return;
       if (b.art === 'finde') w.fragmente.push(b.fragment);
       if (b.art === 'regent') w.regenten.push(b.regent);
-      if (b.art === 'heile') w.geheilt.push(b.regent);
+      if (b.art === 'heile' || b.art === 'nachbarGeheilt') w.geheilt.push(b.regent);
       if (b.art === 'auftrag') w.auftraege[b.auftrag] = 'abgeholt';
       if (b.art === 'eingriffe') for (let n = w.besiegt.length; n < b.anzahl; n++) w.besiegt.push(`probe:0:${n}`);
       if (b.art === 'misstraut') for (let n = w.besiegt.length; n <= b.anzahl; n++) w.besiegt.push(`probe:0:${n}`);
     });
-    if (w.geheilt.every(r => w.regenten.includes(r))) raus.push(w);
+    w.regenten = [...new Set([...w.regenten, ...w.geheilt])];
+    raus.push(w);
   }
   return raus;
 }

@@ -16,7 +16,7 @@ import type { Kampfwelt, Kaempfer } from './echtzeit.js';
 
 /** Gegnerart des Echtzeitkampfs → Kreatur der Welt (`content/creatures/`). Menschen und Kapsel haben keine. */
 export const KREATUR_DER_ART: Readonly<Record<string, string>> = {
-  keiler: 'wurzelkeiler', grathorn: 'grathorn', wolf: 'k7-wolf', fuchs: 'spuerfuchs', gams: 'nebelgams',
+  keiler: 'wurzelkeiler', grathorn: 'grathorn', wolf: 'k7-wolf', fuchs: 'spuerfuchs', gams: 'nebelgams', myzelmolch: 'myzelmolch',
 };
 
 /**

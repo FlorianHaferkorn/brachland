@@ -1,0 +1,44 @@
+{
+  "felder": [
+    {
+      "id": "fahlmoos",
+      "region": "fahlmoos",
+      "x": 355.27,
+      "y": 11.5,
+      "z": -685.73,
+      "version": "388381a30f251d7d"
+    },
+    {
+      "id": "hochrunst",
+      "region": "fahlmoos",
+      "x": 89.6,
+      "y": 11.055967081370436,
+      "z": -1081.5,
+      "version": "7ff7ce90fc2aa19c"
+    },
+    {
+      "id": "hof708",
+      "region": "oental",
+      "x": 238,
+      "y": 174.04976180770518,
+      "z": 231,
+      "version": "deda292542a24e1e"
+    },
+    {
+      "id": "milbinger",
+      "region": "oental",
+      "x": 1354,
+      "y": 36,
+      "z": 425,
+      "version": "dd64c26d7d94036a"
+    },
+    {
+      "id": "stauwehr",
+      "region": "oental",
+      "x": 1110,
+      "y": 46.45571904533966,
+      "z": 871,
+      "version": "ccb2fba5e1a069b0"
+    }
+  ]
+}

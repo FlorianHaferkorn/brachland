@@ -12,7 +12,7 @@
  *    Schalter `?renntempo=` lässt nur die Probewerte zu.
  */
 import {
-  FALL_MAX, begrenzeFall, fallhoeheAus, fallschaden, gerolltBeiLandung, kaelteLeben, kaelteSchritt, koerperFolge,
+  FALL_MAX, begrenzeFall, bodenkontakt, fallhoeheAus, fallschaden, gerolltBeiLandung, kaelteLeben, kaelteSchritt, koerperFolge,
   neueKaelte, type Kaelte,
 } from '../src/spieler/bewegung.js';
 import { ABSPRUNG, BEWEGUNG, GEHEN, KLETTERN_TEMPO, RENNEN, SCHWERKRAFT, SPRUNGHOEHE, lenkeSprint, renntempoAusAdresse } from '../src/spieler/tempo.js';
@@ -30,6 +30,23 @@ function pruefe(was: string, bedingung: boolean, notiz = '') {
 const aus = (meter: number) => Math.sqrt(2 * SCHWERKRAFT * meter);
 
 console.log('Bewegung — Fall, Kälte, Tempi (D412)\n');
+
+// D623: Der Zeitpunkt des letzten Bilds vor der Landung darf den Aufprall nicht verschlucken.
+pruefe('Schritttoleranz gilt nur bei ruhender Höhenachse',
+  bodenkontakt(4.12, 4, 0) && !bodenkontakt(4.13, 4, 0)
+  && !bodenkontakt(4.02, 4, -1) && !bodenkontakt(4.02, 4, 1));
+for (const hz of [30, 50, 60, 75, 90, 120, 144]) {
+  let landungen = 0;
+  for (let cm = 1900; cm <= 2100; cm++) {
+    let y = cm / 100, v = 0;
+    while (y > 0 && !bodenkontakt(y, 0, v)) {
+      v = begrenzeFall(v - SCHWERKRAFT / hz);
+      y += v / hz;
+    }
+    if (y <= 0 && fallschaden(-v) === 1) landungen++;
+  }
+  pruefe(`Aufprall aus 19–21 m bei ${hz} Hz`, landungen === 201, `${landungen}/201`);
+}
 
 // ---- Die Daten selbst ---------------------------------------------------------
 {

@@ -33,8 +33,8 @@ export interface Taten {
   /** IDs gefangener Vorkommen, gleiches Format. */
   gefangen: readonly string[];
   /**
-   * IDs über die Marke gereinigter Vorkommen (Story-Bibel v2 §2, D375). Die Kampfhandlung „Reinigen“ ist noch
-   * nicht gebaut; bis sie einen eigenen Eintrag im Spielstand schreibt, reicht `main.tsx` hier `gefangen` durch.
+   * IDs über die Marke gereinigter Vorkommen (D417). Die Migration übernimmt frühere Fänge in dieses Feld.
+   * Neu gefangene Tiere bleiben in `gefangen`.
    */
   gereinigt: readonly string[];
   /** Gelesene Fragmente. */
@@ -58,6 +58,7 @@ export interface Fortschritt {
   ist: number;
   soll: number;
   erfuellt: boolean;
+  direktGereinigt?: true;
 }
 
 export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
@@ -67,7 +68,8 @@ export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
       return { ist, soll: ziel.anzahl, erfuellt: ist >= ziel.anzahl };
     }
     case 'reinige': {
-      const ist = Math.min(ziel.anzahl, zaehle(t.gereinigt, ziel.kreatur));
+      // Der Auftrag verlangt verschiedene Vorkommen. Ein wiederholter Bericht zählt einmal.
+      const ist = Math.min(ziel.anzahl, zaehle([...new Set(t.gereinigt)], ziel.kreatur));
       return { ist, soll: ziel.anzahl, erfuellt: ist >= ziel.anzahl };
     }
     case 'finde': {
@@ -76,6 +78,9 @@ export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
     }
     case 'regent': {
       const ist = t.regenten.includes(ziel.regent) ? 1 : 0;
+      if (ist && t.geheilt.includes(ziel.regent) && !t.besiegt.includes('regent:' + ziel.regent)) {
+        return { ist, soll: 1, erfuellt: true, direktGereinigt: true };
+      }
       return { ist, soll: 1, erfuellt: ist === 1 };
     }
     case 'heile': {
@@ -91,7 +96,9 @@ export function zielText(ziel: Auftragsziel, f: Fortschritt): string {
     case 'besiege': return `${ziel.kreatur} besiegen · ${f.ist}/${f.soll}`;
     case 'reinige': return `${ziel.kreatur} reinigen · ${f.ist}/${f.soll}`;
     case 'finde':   return f.erfuellt ? 'Fundstück gelesen' : 'ein Fundstück lesen';
-    case 'regent':  return f.erfuellt ? 'Regent besiegt' : 'den Regenten besiegen';
+    case 'regent':
+      if (f.direktGereinigt) return 'Regent gereinigt';
+      return f.erfuellt ? 'Regent besiegt' : 'den Regenten stellen oder reinigen';
     case 'heile':   return f.erfuellt ? 'Region geheilt' : 'Reinkulturen am Regentenort einsetzen';
   }
 }

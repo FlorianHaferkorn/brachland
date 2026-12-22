@@ -1,3 +1,7 @@
+import { hebungAmHaussitz, trockenerHausrand } from './haussitz.js';
+import { baueKollision } from '../spieler/kollision.js';
+import { baueWasserfeld } from './wasserfeld.js';
+import { bessererTuereingang } from './haustuerstandort.js';
 /**
  * BRACHLAND — Terrain aus Weltdaten
  *
@@ -246,6 +250,12 @@ export function orientierteHuelle(p: readonly [number, number][], achseVorgabe?:
     welt: (u, v) => [u * m.c - v * m.si, u * m.si + v * m.c],
   };
 }
+
+// Je Welt einmal. Hauskacheln verwenden dieselben Grundrisse und Gewässer.
+const haussitzUmfeld = new WeakMap<Weltdaten, {
+  kollision: ReturnType<typeof baueKollision>;
+  wasser: ReturnType<typeof baueWasserfeld>;
+}>();
 
 /** OSM-`building`-Werte, die kein Wohnhaus sind — und deshalb keine Läden, Geranien, Vordächer bekommen. */
 const NUTZBAU = new Set([
@@ -909,6 +919,13 @@ export function baueGebaeude(
       && (echt2 ? echt2.d === 1000 : klein < 5.2) && glutHash(mx0,15.3,mz0) < .68;
     const tuerBreite = garage ? 2.6 : 1.05;
     const tuerHoehe = garage ? 2.3 : 2.1;
+    const alteTuerwand = tuerWand;
+    if (WELTLOOK_AN && !garage && !referenzHaus && !profil && !g.fassade && !nutzung
+      && !torfhuette && !hochrunst && !ruinenHaus && g.art !== 'church' && g.art !== 'chapel'
+      && g.art !== 'roof' && g.art !== 'greenhouse') {
+      tuerWand = bessererTuereingang(p, tuerWand, tuerBreite, boden+.02, terrain.hoeheAn, imStall);
+    }
+
     /**
      * Was ein **Wohnhaus** ist — und damit Läden, Geranien, Vordach und
      * Holzstapel bekommt. Nicht die Halle, nicht der Stall, nicht die Garage,
@@ -1019,6 +1036,39 @@ export function baueGebaeude(
           }
           continue;
         }
+      }
+    }
+    // Nur prozedurale Einzelhäuser mit bestehendem Eingang. Freiliegende
+    // Fenster und eine passende Schwelle müssen zum selben Geschoss gehören.
+    if (WELTLOOK_AN && wohnhaus && !einfirst && !milbingerHaus && !amtlich
+      && !referenzHaus && !nutzung && !g.fassade && !ruinenHaus && !schale
+      && g.art !== 'church' && g.art !== 'chapel' && tuerWand >= 0) {
+      const spielraum = FUNDAMENT_MAX + hebung - (boden - fuss);
+      const ladeUmfeld = () => {
+        let umfeld = haussitzUmfeld.get(welt);
+        if (!umfeld) {
+          const { breiteMeter, tiefeMeter } = terrain;
+          umfeld = {
+            kollision: baueKollision([], welt, breiteMeter, tiefeMeter),
+            wasser: baueWasserfeld(welt, breiteMeter, tiefeMeter),
+          };
+          haussitzUmfeld.set(welt, umfeld);
+        }
+        return umfeld;
+      };
+      const versatz = hebungAmHaussitz(p[tuerWand], p[tuerWand + 1], tuerBreite, boden + .02, spielraum,
+        terrain.hoeheAn, terrain.tiefsteFlaeche, (x, z, abstand) => {
+          const { kollision, wasser } = ladeUmfeld();
+          if (wasser.tiefeAn(x, z) > 0 || imPolygon([x, z], p)) return false;
+          // Der Türanschlag liegt näher an der Wand als der Spielerradius.
+          if (abstand < .42) return true;
+          const [fx, fz] = kollision.schiebeRaus(x, z);
+          return Math.hypot(fx - x, fz - z) < .001;
+        });
+      if (versatz > 0 && trockenerHausrand(p, ladeUmfeld().wasser.tiefeAn)) {
+        boden += versatz;
+        aoBoden = boden;
+        aoTraufe = boden + h;
       }
     }
     /** Umfang des Grundrisses — die Brettbreite wächst damit, siehe `bretterwand`. */
@@ -1364,7 +1414,7 @@ export function baueGebaeude(
       const eingangBoden = lokaleSchwelle?.y ?? ((referenzHaus || reparatur) && k === tuerWand
         ? Math.max(boden, terrain.hoeheAn(eingangX+(z2-z1)/lochLaenge*.35,eingangZ-(x2-x1)/lochLaenge*.35)) : boden);
       const fensterEntfaellt = (ebene: number, u: number) =>
-        ((tuerVertieft || reparatur) && k === tuerWand && ebene === 0 && Math.abs(u-eingangU) < (tuerBreite+breiteF)/2+(betontor ? bruchRand : hausReferenz?.eingang ? 0.65 : 0.18))
+        ((tuerVertieft || reparatur || tuerWand !== alteTuerwand) && k === tuerWand && ebene === 0 && Math.abs(u-eingangU) < (tuerBreite+breiteF)/2+(betontor ? bruchRand : hausReferenz?.eingang ? 0.65 : 0.18))
         || (einsturz && ebene > 0 && u / lochLaenge > .13 && u / lochLaenge < .83)
         || (spalt !== undefined && ebene > 0 && u+breiteF*.82 > spalt.von*lochLaenge
           && u-breiteF*.82 < spalt.bis*lochLaenge);

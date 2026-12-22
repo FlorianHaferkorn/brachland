@@ -24,7 +24,14 @@
       "wo": "Hof über dem Nordufer",
       "ort": [47.74477, 12.07729],
       "blick": -69,
-      "text": "Er wartet am Weg ins Moos und hat die Stiefel noch immer sauber. Im Fahlmoos, sagt er, liegt eine, die brütet. Der Handel gilt dort weiter. Dann nennt er eine Zahl, die Sie nicht einordnen können."
+      "text": "Er wartet am Weg ins Moos und hat die Stiefel noch immer sauber. Im Fahlmoos, sagt er, liegt eine, die brütet. Der Handel gilt dort weiter. Dann nennt er eine Zahl, die Sie nicht einordnen können.",
+      "bis": { "art": "nachbarGeheilt", "region": "fahlmoos", "regent": "brutmutter" }
+    },
+    {
+      "wo": "Hof über dem Nordufer",
+      "ort": [47.74477, 12.07729],
+      "blick": -69,
+      "text": "Er steht am Hof, die Stiefel noch immer sauber. Er nennt eine Zahl, die Sie nicht einordnen können."
     }
   ]
 }

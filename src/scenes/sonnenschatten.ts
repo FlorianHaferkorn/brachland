@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { kronenschatten } from '../world/laubkarten.js';
+import { SPIEGELBILD, SPIEGELSICHT } from '../world/spiegelbild.js';
 
 /** Der direkte Standard-BRDF multipliziert jeden Beitrag mit max(N·L, 0).
  * Rückwärtige Fragmente brauchen deshalb weder die fünf PCF-Proben noch die BRDF.
@@ -43,44 +45,137 @@ export function legePcfKarteAn(licht: THREE.DirectionalLight, gl: THREE.WebGLRen
 /** Liegt ein Werfer ganz jenseits einer Bildebene und läuft sein Sonnenstrahl von
  * dieser Ebene weg, kann sein Schatten keinen sichtbaren Empfänger erreichen.
  * Die sechs Ebenen der Sonnenkarte begrenzen weiterhin alle übrigen Werfer. */
-export function begrenzeSonnenwerfer(licht: THREE.DirectionalLight): () => void {
+export function begrenzeSonnenwerfer(licht: THREE.DirectionalLight, gl?: THREE.WebGLRenderer): () => void {
   const schatten = licht.shadow, sicht = schatten.getFrustum();
   const aktualisiere = schatten.updateMatrices, kugel = sicht.intersectsSphere, box = sicht.intersectsBox;
   const bild = new THREE.Frustum(), matrix = new THREE.Matrix4(), strahl = new THREE.Vector3(), ecke = new THREE.Vector3();
-  const grenzen: THREE.Plane[] = [];
+  const fenster = new THREE.Box2(), ausschnitt = new THREE.Vector4();
+  const puffer = Array.from({length: 2}, () => Array.from({length: 20}, () => new THREE.Vector2()));
+  const ursprung = new THREE.Vector3(), rechts = new THREE.Vector3(), oben = new THREE.Vector3(), hinten = new THREE.Vector3();
+  const begrenzen = gl && (typeof location === 'undefined' || new URLSearchParams(location.search).get('schattenfenster') !== '0');
+  const nurTiefe = gl && typeof location !== 'undefined' && new URLSearchParams(location.search).get('ziel') === 'stauwehr'
+    && new URLSearchParams(location.search).get('sonnentiefe') !== '0';
+  const ausgaben = [0]; // WebGL.NONE
+  // Gegen den Sonnenstrahl extrudiertes Sichtvolumen. An jeder Silhouettenkante
+  // eine Ebene aus zwei benachbarten Ebenen bilden, die parallel zum Strahl ist.
+  function volumen() {
+    const ebenen = Array.from({length: 16}, () => new THREE.Plane());
+    let zahl = 0;
+    function setze(f: THREE.Frustum, rand: number) {
+      zahl = 0;
+      for (const a of f.planes) {
+        const da = a.normal.dot(strahl);
+        if (da >= 0) continue;
+        ebenen[zahl++].copy(a).constant += rand;
+        for (const b of f.planes) {
+          const db = b.normal.dot(strahl);
+          if (db <= 0) continue;
+          const p = ebenen[zahl];
+          p.normal.copy(a.normal).multiplyScalar(db).addScaledVector(b.normal,-da);
+          if (p.normal.lengthSq() < 1e-10) continue;
+          p.constant = a.constant * db - b.constant * da;
+          p.normalize().constant += rand;
+          zahl++;
+        }
+      }
+    }
+    function kreuzt(h: THREE.Box3 | THREE.Sphere) {
+      for (let i = 0; i < zahl; i++) {
+        const p = ebenen[i];
+        if (h instanceof THREE.Sphere) {
+          if (p.distanceToPoint(h.center) < -h.radius) return false;
+        } else {
+          ecke.set(p.normal.x > 0 ? h.max.x : h.min.x, p.normal.y > 0 ? h.max.y : h.min.y,
+            p.normal.z > 0 ? h.max.z : h.min.z);
+          if (p.distanceToPoint(ecke) < 0) return false;
+        }
+      }
+      return true;
+    }
+    // Projektion des extrudierten Sichtvolumens auf die Sonnenkarte.
+    // Entlang der Tiefe zählt der jeweils günstigere Endpunkt. Damit
+    // können die Schnitte das belegte Gebiet nur überschätzen.
+    function erweitereFenster(reserve = 0) {
+      let a = puffer[0], b = puffer[1], n = 4;
+      a[0].set(0,0); a[1].set(1,0); a[2].set(1,1); a[3].set(0,1);
+      for (let i = 0; i < zahl && n; i++) {
+        const ebene = ebenen[i], v = ebene.normal;
+        const x = v.dot(rechts), y = v.dot(oben);
+        const z = ebene.distanceToPoint(ursprung) + Math.max(0, v.dot(hinten)) + reserve;
+        let m = 0, u = a[n-1], du = x*u.x + y*u.y + z;
+        for (let j = 0; j < n; j++) {
+          const w = a[j], dw = x*w.x + y*w.y + z;
+          if ((du < 0) !== (dw < 0)) b[m++].lerpVectors(u,w,du/(du-dw));
+          if (dw >= 0) b[m++].copy(w);
+          u = w; du = dw;
+        }
+        n = m;
+        const alt = a; a = b; b = alt;
+      }
+      for (let i = 0; i < n; i++) fenster.expandByPoint(a[i]);
+    }
+    return {setze, kreuzt, erweitereFenster};
+  }
+  const haupt = volumen(), spiegel = volumen();
+  let aktiv = false, wasser = false;
   schatten.updateMatrices = function (quelle, kamera?: THREE.Camera) {
     aktualisiere.call(this, quelle);
-    grenzen.length = 0;
+    aktiv = false;
     if (!kamera || kamera instanceof THREE.ArrayCamera) return;
     bild.setFromProjectionMatrix(matrix.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse),
       kamera.coordinateSystem, kamera.reversedDepth);
     this.camera.getWorldDirection(strahl);
-    // PCF tastet auch benachbarte Texel ab. Die Reserve deckt den Filter in beiden
-    // Achsen, den Versatz der Empfängernormalen und Rundung an der Bildschirmkante.
     const k = this.camera;
     const texel = Math.max((k.right - k.left) / this.mapSize.x, (k.top - k.bottom) / this.mapSize.y) / k.zoom;
     const rand = 1 + Math.abs(this.normalBias) + 2 * (2 + this.radius) * texel;
-    for (const ebene of bild.planes) {
-      if (ebene.normal.dot(strahl) >= -1e-6) continue;
-      ebene.constant += rand;
-      grenzen.push(ebene);
+    haupt.setze(bild, rand);
+    wasser = SPIEGELBILD.an.value === 1;
+    if (wasser) spiegel.setze(SPIEGELSICHT, rand);
+    if (begrenzen) {
+      ursprung.set(-1,-1,-1).unproject(k);
+      rechts.set(1,-1,-1).unproject(k).sub(ursprung);
+      oben.set(-1,1,-1).unproject(k).sub(ursprung);
+      hinten.set(-1,-1,1).unproject(k).sub(ursprung);
+      fenster.makeEmpty();
+      haupt.erweitereFenster();
+      // Die Spiegelaufnahme im Folgebild verwendet noch diese Schattenkarte.
+      // Beim Schwenk drei Meter über den derzeitigen Wasserausschnitt hinaus zeichnen.
+      if (wasser) spiegel.erweitereFenster(3);
     }
+    aktiv = true;
   };
-  sicht.intersectsSphere = function (h) {
-    if (!kugel.call(this, h)) return false;
-    for (const p of grenzen) if (p.distanceToPoint(h.center) < -h.radius) return false;
-    return true;
-  };
-  sicht.intersectsBox = function (h) {
-    if (!box.call(this, h)) return false;
-    for (const p of grenzen) {
-      ecke.set(p.normal.x > 0 ? h.max.x : h.min.x, p.normal.y > 0 ? h.max.y : h.min.y,
-        p.normal.z > 0 ? h.max.z : h.min.z);
-      if (p.distanceToPoint(ecke) < 0) return false;
+  // r187 ruft getFrustum nach dem Löschen der ganzen Karte und vor den
+  // Werfern auf. Der anschließende Zielwechsel stellt den Scissor wieder her.
+  const frustum = schatten.getFrustum;
+  if (begrenzen) schatten.getFrustum = function () {
+    const ziel = this.map;
+    if (aktiv && ziel && !fenster.isEmpty() && gl.getRenderTarget() === ziel &&
+        !ziel.scissorTest && gl.shadowMap.type === THREE.PCFShadowMap) {
+      // Ausschließlich das eigene PCF-Ziel. Die Bindung gilt pro Framebuffer.
+      // Spiegelung, Beleuchtung und Nebel greifen nur auf dessen Tiefe zu.
+      if (nurTiefe && ziel.depthTexture && ziel.texture.format === THREE.RedFormat) {
+        const kontext = gl.getContext() as WebGL2RenderingContext;
+        kontext.drawBuffers(ausgaben);
+      }
+      const {width:w, height:h} = ziel;
+      const x = Math.max(0, Math.floor(fenster.min.x*w)-2), y = Math.max(0, Math.floor(fenster.min.y*h)-2);
+      const x1 = Math.min(w, Math.ceil(fenster.max.x*w)+2), y1 = Math.min(h, Math.ceil(fenster.max.y*h)+2);
+      if (x1-x < w || y1-y < h) {
+        gl.state.scissor(ausschnitt.set(x,y,x1-x,y1-y));
+        gl.state.setScissorTest(true);
+      }
     }
-    return true;
+    return frustum.call(this);
   };
+  const relevant = (h: THREE.Box3 | THREE.Sphere) => !aktiv || haupt.kreuzt(h) || (wasser && spiegel.kreuzt(h));
+  sicht.intersectsSphere = function (h) { return kugel.call(this,h) && relevant(h); };
+  sicht.intersectsBox = function (h) { return box.call(this,h) && relevant(h); };
+  kronenschatten.add(sicht);
+  schatten.camera.userData.werfersicht = sicht;
   return () => {
+    kronenschatten.delete(sicht);
+    delete schatten.camera.userData.werfersicht;
+    schatten.getFrustum = frustum;
     schatten.updateMatrices = aktualisiere;
     sicht.intersectsSphere = kugel;
     sicht.intersectsBox = box;

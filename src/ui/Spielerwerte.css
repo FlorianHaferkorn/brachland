@@ -1,0 +1,112 @@
+.weltanzeige {
+  --hud-abstand: max(10px, env(safe-area-inset-left, 0px));
+  --hud-unten: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  position: fixed;
+  left: var(--hud-abstand);
+  bottom: var(--hud-unten);
+  width: min(11rem, calc(100vw - var(--hud-abstand) - max(10px, env(safe-area-inset-right, 0px))));
+  z-index: 10;
+  box-sizing: border-box;
+  padding: .5rem .625rem .375rem;
+  display: grid;
+  gap: .375rem;
+  color: #eee7d8;
+  background: linear-gradient(165deg, #1d2722, #111915);
+  border: 1px solid #536359;
+  border-top-color: #81755c;
+  border-radius: .375rem;
+  box-shadow: 0 2px 8px #080c09a6;
+  font: .8125rem/1.35 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.weltanzeige-zeile {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: .375rem;
+}
+
+.weltanzeige-zeile > :last-child,
+.weltanzeige-beutel summary span {
+  color: #cbd6c8;
+}
+
+.weltanzeige-spur {
+  height: .25rem;
+  margin-top: .1875rem;
+  background: #39453d;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.weltanzeige-zustand {
+  margin-top: .125rem;
+  color: #e4d4ab;
+}
+
+.weltanzeige-beutel {
+  border-top: 1px solid #576257;
+  pointer-events: auto;
+}
+
+.weltanzeige-beutel summary {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 1.75rem;
+  padding: .3125rem 0 .1875rem;
+  cursor: pointer;
+}
+
+.weltanzeige-beutel summary span {
+  float: inline-end;
+  margin-inline-start: .25rem;
+}
+
+.weltanzeige-beutel :focus-visible {
+  outline: 2px solid #f1d8a1;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.weltanzeige-beutelinhalt {
+  max-height: 23vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.weltanzeige-beutel ul {
+  margin: 0;
+  padding: 0 .125rem 0 0;
+  list-style: none;
+}
+
+.weltanzeige-beutel li {
+  display: flex;
+  justify-content: space-between;
+  gap: .375rem;
+  padding: .1875rem 0;
+}
+
+.weltanzeige-beutel li > :first-child { min-width: 0; }
+.weltanzeige-beutel li > :last-child { flex: none; }
+.weltanzeige-beutel p { margin: .25rem 0; }
+
+/* Unterhalb dieser Breite bekommt die mittige Peilung ihre eigene Grundzeile. */
+@media (max-width: 29rem) {
+  .weltanzeige {
+    --hud-unten: calc(env(safe-area-inset-bottom, 0px) + 4.375rem);
+  }
+  .weltanzeige-beutelinhalt {
+    max-height: min(23vh, max(2rem, calc(100dvh - var(--hud-unten) - 7rem)));
+  }
+}
+
+@media (max-height: 12rem) {
+  .weltanzeige {
+    --hud-unten: calc(env(safe-area-inset-bottom, 0px) + 10px);
+    width: clamp(5rem, calc(50vw - var(--hud-abstand) - 2.5rem), 11rem);
+  }
+}

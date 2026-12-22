@@ -30,6 +30,7 @@ export type GriffAntwort =
   /** Das Ziel ist ein Mensch (D385): Die Marke wirkt auf Symbionten, Menschen sind nicht befallen. */
   | 'mensch'
   /** Verhärtet und keine Reinkultur dabei. */
+  | 'wirtTot'
   | 'verhaertet'
   | 'leer'
   /** Leben noch über der Schwelle (35 %). */
@@ -47,6 +48,7 @@ export const GRIFF_MELDUNG: Record<GriffAntwort, string> = {
   'keine-marke': '',
   'nichts-befallen': 'nichts zu reinigen',
   mensch: 'die Marke greift nicht bei Menschen',
+  wirtTot: 'Der Wirt ist tot. Die Marke findet nur noch das Geflecht.',
   verhaertet: 'verhärtet — ohne Reinkultur greift sie nicht',
   leer: 'Marke leer — rasten',
   'nicht-wund': 'erst niederringen',
@@ -74,6 +76,7 @@ export function warumNicht(w: Kampfwelt, z: Kaempfer | undefined): Exclude<Griff
   if (!m) return 'keine-marke';
   if (!z) return 'nichts-befallen';
   if (!istBefallen(z)) return z.werte.mensch ? 'mensch' : 'nichts-befallen';
+  if (z.zustand === 'wirtTot') return 'wirtTot';
   if (z.zustand === 'verhaertet' && !m.reinkultur) return 'verhaertet';
   if (m.ladung < reinigungsLadung(m.werte, z) - 1e-9) return 'leer';
   if (z.leben > m.werte.schwelle * z.werte.lebenMax + 1e-9) return 'nicht-wund';

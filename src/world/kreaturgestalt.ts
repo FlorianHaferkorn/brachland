@@ -21,7 +21,7 @@
  */
 import * as THREE from 'three';
 import { PALETTE } from './palette.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry } from './props.js';
 import type { Element, Ursprung } from '../data/schema.js';
 import REGISTER from '../../public/creatures/register.json';
@@ -942,18 +942,54 @@ export function baueAnbau(kreatur: string, koerper: THREE.BufferGeometry, mutati
   return g;
 }
 
+// Die beiden Exporte verwenden unterschiedliche Bindemaße. Das Fellmuster
+// liegt deshalb im normierten Körperraum und folgt im Kampf dem Skelett.
+const wolfFelle = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+export function wolfFell(quelle: THREE.BufferGeometry): THREE.BufferGeometry {
+  const alt = wolfFelle.get(quelle);
+  if (alt) return alt;
+  // Getrennte Farbflächen teilen sich keine Indizes. Über die räumlich
+  // gleichen Punkte glätten, scharfe Knicke an Ohren und Unterkiefer behalten.
+  const fell = toCreasedNormals(quelle.index ? quelle : quelle.clone(), 1.35);
+  const pos = fell.getAttribute('position'), farbe = fell.getAttribute('color');
+  fell.computeBoundingBox();
+  const box = fell.boundingBox!, groesse = box.getSize(new THREE.Vector3());
+  const weich = THREE.MathUtils.smoothstep;
+  for (let i = 0; i < pos.count; i++) {
+    const r = farbe.getX(i), g = farbe.getY(i), b = farbe.getZ(i);
+    // Die Klemmrippen und die dunklen Gesichtspartien behalten ihre Zeichnung.
+    if (r - g > .035 || b - g > .016 || g < .15) continue;
+    const y = (pos.getY(i) - box.min.y) / groesse.y;
+    const z = (pos.getZ(i) - box.min.z) / groesse.z;
+    const x = (pos.getX(i) - box.min.x) / groesse.x - .5;
+    const rauschen = Math.sin(24 * x + 43 * z) * Math.sin(52 * y - 11 * z);
+    const rumpf = weich(z, .10, .25) * (1 - weich(z, .63, .78));
+    const sattel = rumpf * weich(y + .036 * rauschen, .53, .78);
+    const wange = (1 - weich(z, .1, .17)) * weich(y, .63, .72) * (1 - weich(y, .79, .88));
+    const bauch = rumpf * weich(y, .26, .44) * (1 - weich(y, .48, .64));
+    const dunkel = Math.max(sattel, 1 - weich(y, .04, .23), weich(z, .83, .99), weich(y, .88, .99));
+    const licht = 1 + .42 * wange + .32 * bauch + .065 * rauschen;
+    farbe.setXYZ(i, r * licht * (1 - .63 * dunkel), g * licht * (1 - .55 * dunkel), b * licht * (1 - .43 * dunkel));
+  }
+  wolfFelle.set(quelle, fell);
+  return fell;
+}
+
 /** Koerper plus Anbau aus der geladenen Datei — fuer Welt, Reittier (D145) und Kampf (D169). */
 export function kreaturGeometrie(scene: THREE.Object3D, kreatur: string, mutation: number, befallen = true): THREE.BufferGeometry | null {
   let g: THREE.BufferGeometry | null = null;
   scene.traverse(o => { if (!g && (o as THREE.Mesh).isMesh) g = (o as THREE.Mesh).geometry; });
-  if (!g || !befallen || !MIT_ANBAU.has(kreatur)) return g;
-  const koerper = g as THREE.BufferGeometry;
+  if (!g) return null;
+  const koerper: THREE.BufferGeometry = kreatur === 'k7-wolf' ? wolfFell(g) : g;
+  if (!befallen || !MIT_ANBAU.has(kreatur)) return koerper;
   // Der Anbau kommt ohne Normalen und UV (D107: das Modell hat keine), sonst
   // verweigert `mergeGeometries` — gleiche Attribute sind Pflicht. Seit D128
   // für zehn Arten, gemessen an den Ankern des jeweiligen Modells.
   const anbau = baueAnbau(kreatur, koerper, mutation, saatAusId(kreatur));
   if (!anbau) return koerper;
   const roh = koerper.index ? koerper.toNonIndexed() : koerper;
+  if (roh.hasAttribute('normal')) anbau.computeVertexNormals();
   const zusammen = mergeGeometries([roh, anbau], false);
   if (!zusammen) {
     // **Laut, nicht still** (G-131): Der stille Rueckfall `?? koerper` hat

@@ -3,6 +3,7 @@
  * steht, dann 10 s lang jede Sekunde die HUD-Werte lesen (B/s, Dreiecke, Aufrufe) und den Median nehmen.
  *   node tools/mess/bildrate.mjs "<basis-zusatz>" "<name>=<zusatz>" ["<name>=<zusatz>" …]
  *   MESS_URL=http://127.0.0.1:5174 MESS_FORMAT=1920x1080 MESS_DPR=1 [MESS_UNGEDECKELT=1]
+ * MESS_VORLAUF_MS ersetzt optional die Dreiecksstabilisierung durch eine feste Wartezeit ab Ladeanzeige.
  * MESS_GANG=1 misst den 10-s-Gang ab absetzen mit W (ohne feste Kamera oder Videoaufnahme).
  * Im Standmodus bleibt die Kamera fest (`&kamera=…` im Basis-Zusatz), die Figur 3 m dahinter; ein Lauf misst die GPU des Rechners,
  * auf dem er läuft — parallel laufende Blender-Renders verfälschen ihn.
@@ -14,6 +15,8 @@ if (!basis || !varianten.length) throw new Error('Aufruf: bildrate.mjs "<basis>"
 const BASIS = process.env.MESS_URL ?? 'http://127.0.0.1:4173';
 const [width, height] = (process.env.MESS_FORMAT ?? '1920x1080').split('x').map(Number);
 const dpr = Number(process.env.MESS_DPR ?? '1');
+const vorlauf = process.env.MESS_VORLAUF_MS === undefined ? null : Number(process.env.MESS_VORLAUF_MS);
+if (vorlauf !== null && (!Number.isSafeInteger(vorlauf) || vorlauf <= 0)) throw new Error('Ungültiger Vorlauf.');
 const { chromium } = await playwright();
 // MESS_UNGEDECKELT=1: ohne Bildsynchronisation — zeigt, wie viel Luft über 60 B/s bleibt (D464)
 const frei = process.env.MESS_UNGEDECKELT === '1' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [];
@@ -66,8 +69,9 @@ for (const v of varianten) {
   await p.goto(adresse.href, { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('button[aria-label="Menü"]', { timeout: 240000 });
   await p.waitForFunction(() => document.body.textContent.includes('Ladezeit'), undefined, { timeout: 120000 });
+  if (vorlauf !== null) await p.waitForTimeout(vorlauf);
   let letzte = '', seit = Date.now(); const t0 = Date.now();
-  while (Date.now() - t0 < 90000) {
+  while (vorlauf === null && Date.now() - t0 < 90000) {
     const m = /([\d.]+)\s*Dreiecke/.exec(await p.textContent('body')); const jetzt = m ? m[1] : '';
     if (jetzt !== letzte) { letzte = jetzt; seit = Date.now(); } else if (jetzt && Date.now() - seit > 5000) break;
     await p.waitForTimeout(500);

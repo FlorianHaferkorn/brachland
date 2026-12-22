@@ -116,7 +116,7 @@ function fernAchse(
  * Baumgrenze, Fels darüber, Firn ganz oben. Die Grenzen sind für die
  * Nordalpen gesetzt (Baumgrenze rund 1.700 m), nicht geraten.
  */
-function bergfarbe(h: number, ziel: THREE.Color): THREE.Color {
+export function bergfarbe(h: number, ziel: THREE.Color): THREE.Color {
   if (GELAENDEBILD_AN) {
     // Breite Übergänge erhalten die Geländeform am Kamm und an der Waldgrenze.
     const bergwald = THREE.MathUtils.smoothstep(h, 840, 1220);
@@ -158,6 +158,7 @@ export function baueFernland(
   fern: Fernland, welt: Weltdaten, licht: FernLicht,
   /** D350: Ringtiefe in Metern ab Regionskante, bis zu der das Detail voll aufgelöst bleibt. */
   feinBisMeter = Infinity,
+  rand?: { schritt: number; randhoehe(x: number, z: number): number },
 ): THREE.BufferGeometry | null {
   const [fs, fw, fn, fe] = fern.bbox;
   const [rs, rw, rn, re] = welt.bbox;
@@ -274,7 +275,12 @@ export function baueFernland(
     return punkt;
   };
   const punktNah = (lat: number, lon: number): Punkt => {
-    const h = feineHoehe(lat, lon), [x, z] = zuWelt(lat, lon);
+    const [x, z] = zuWelt(lat, lon);
+    if (rand) {
+      const y = rand.randhoehe(x, z);
+      return [x, y, z, welt.hoeheMin + y * MASSSTAB.stauchung / MASSSTAB.ueberhoehung];
+    }
+    const h = feineHoehe(lat, lon);
     return [x, zuHoehe(h), z, h];
   };
 
@@ -406,10 +412,13 @@ export function baueFernland(
    * trifft). Fehlte eines der beiden, risse an dieser Stelle ein Spalt.
    */
   function streifen(
-    innen: (t: number) => Punkt, aussen: (t: number) => Punkt, grob: number[],
+    innen: (t: number) => Punkt, aussen: (t: number) => Punkt, grob: number[], laenge: number,
   ) {
     const ts = new Set<number>(grob);
-    for (let k = 0; k <= rn1; k++) ts.add(k / rn1);
+    if (rand) {
+      for (let m = 0; m < laenge; m += rand.schritt) ts.add(m / laenge);
+      ts.add(1);
+    } else for (let k = 0; k <= rn1; k++) ts.add(k / rn1);
     const liste = [...ts].sort((a, b) => a - b);
     for (let k = 0; k < liste.length - 1; k++) {
       const t0 = liste[k], t1 = liste[k + 1];
@@ -432,19 +441,19 @@ export function baueFernland(
   streifen(
     t => punktNah(rn, misch(rw, re, t)),
     t => punktFern(nordAussen, misch(westAussen, ostAussen, t)),
-    grobT(lonLinien, jW, jO));
+    grobT(lonLinien, jW, jO), regBreite);
   streifen(
     t => punktNah(rs, misch(rw, re, t)),
     t => punktFern(suedAussen, misch(westAussen, ostAussen, t)),
-    grobT(lonLinien, jW, jO));
+    grobT(lonLinien, jW, jO), regBreite);
   streifen(
     t => punktNah(misch(rn, rs, t), rw),
     t => punktFern(misch(nordAussen, suedAussen, t), westAussen),
-    grobT(latLinien, iN, iS));
+    grobT(latLinien, iN, iS), regTiefe);
   streifen(
     t => punktNah(misch(rn, rs, t), re),
     t => punktFern(misch(nordAussen, suedAussen, t), ostAussen),
-    grobT(latLinien, iN, iS));
+    grobT(latLinien, iN, iS), regTiefe);
 
   if (!positionen.length) return null;
   const geo = new THREE.BufferGeometry();
@@ -471,24 +480,30 @@ float fernRauschen(vec2 p) {
 `;
 
 /** Das feinere DGM-Relief übernimmt Licht und Dunst der aktuellen Milbinger Stimmung. */
-function baueReliefMaterial(): THREE.ShaderMaterial {
+function baueReliefMaterial(nahnebel: boolean): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexColors: true,
+    fog: nahnebel,
     uniforms: {
+      ...(nahnebel ? THREE.UniformsUtils.clone(THREE.UniformsLib.fog) : {}),
       uFernDunst: { value: new THREE.Color('#999f9b') },
       uFernSonne: { value: new THREE.Vector3(47, 59, -60).normalize() },
       uFernDirekt: { value: new THREE.Color(.40, .37, .32) },
       uFernUmfeld: { value: new THREE.Color(.40, .43, .45) },
     },
     vertexShader: /* glsl */ `
+#include <fog_pars_vertex>
 varying vec3 vFarbe, vLand, vHangnormale;
 void main() {
   vFarbe = color;
   vLand = (modelMatrix * vec4(position, 1.0)).xyz;
   vHangnormale = mat3(modelMatrix) * normal;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
 }`,
     fragmentShader: /* glsl */ `
+#include <fog_pars_fragment>
 uniform vec3 uFernDunst, uFernSonne, uFernDirekt, uFernUmfeld;
 varying vec3 vFarbe, vLand, vHangnormale;
 ${FERN_MOSAIK}
@@ -518,9 +533,20 @@ void main() {
   ` : ''}
   float direkt = max(0.0, dot(normale, uFernSonne));
   vec3 farbe = boden * (uFernUmfeld * (.73 + .27*normale.y) + uFernDirekt * direkt);
+  // An der wechselnden Kachelkante den Szenennebel fortsetzen und erst
+  // jenseits der letzten Nahkachel in die Fernluft übergehen.
+  #ifdef USE_FOG
+    float fernAnteil = smoothstep(620.0, 1150.0, length(vLand.xz - cameraPosition.xz));
+    dunst *= fernAnteil;
+  #endif
   gl_FragColor = vec4(mix(farbe, uFernDunst, dunst), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  #ifdef USE_FOG
+    vec3 fernFarbe = gl_FragColor.rgb;
+    #include <fog_fragment>
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fernFarbe, fernAnteil);
+  #endif
 }`,
   });
 }
@@ -550,8 +576,8 @@ export function stelleReliefLicht(material: THREE.ShaderMaterial, licht: FernLic
  * kleben: Himmel, Nebel und Kulisse enden bei derselben Dunstfarbe, also müssen
  * alle drei denselben Weg ins Bild nehmen (G-105).
  */
-export function baueFernlandMaterial(beweglicherDunst = false, relief = false): THREE.ShaderMaterial {
-  if (relief) return baueReliefMaterial();
+export function baueFernlandMaterial(beweglicherDunst = false, relief = false, nahnebel = false): THREE.ShaderMaterial {
+  if (relief) return baueReliefMaterial(nahnebel);
   // D207: Mosaik aus Wald und Offenland im Fragment, nur auf dem klaren Anteil der Farbe
   // (`klar`), der Dunst bleibt unberührt — die Kulisse endet weiter bei der Horizontfarbe.
   return new THREE.ShaderMaterial({

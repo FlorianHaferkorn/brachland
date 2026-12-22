@@ -1,0 +1,108 @@
+{
+  "bestand": [
+    "myzelmolch:4:95",
+    "myzelmolch:4:143",
+    "myzelmolch:6:81",
+    "myzelmolch:18:118",
+    "myzelmolch:18:182",
+    "myzelmolch:20:339",
+    "myzelmolch:22:13",
+    "myzelmolch:26:11",
+    "myzelmolch:28:33",
+    "myzelmolch:32:18",
+    "myzelmolch:34:15",
+    "myzelmolch:35:195",
+    "myzelmolch:40:2",
+    "myzelmolch:46:380",
+    "myzelmolch:47:108",
+    "myzelmolch:52:375",
+    "myzelmolch:62:368",
+    "myzelmolch:79:152",
+    "myzelmolch:80:225",
+    "myzelmolch:81:345",
+    "myzelmolch:88:160",
+    "myzelmolch:92:383",
+    "myzelmolch:93:171",
+    "myzelmolch:101:284",
+    "myzelmolch:102:347",
+    "myzelmolch:103:125",
+    "myzelmolch:105:129",
+    "myzelmolch:106:374",
+    "myzelmolch:110:242",
+    "myzelmolch:110:364",
+    "myzelmolch:123:322",
+    "myzelmolch:144:34",
+    "myzelmolch:150:122",
+    "myzelmolch:151:252",
+    "myzelmolch:156:42",
+    "myzelmolch:162:117",
+    "myzelmolch:187:174",
+    "myzelmolch:189:68",
+    "myzelmolch:190:319",
+    "myzelmolch:192:355",
+    "myzelmolch:197:380",
+    "myzelmolch:205:282",
+    "myzelmolch:217:371",
+    "myzelmolch:222:40",
+    "myzelmolch:222:343",
+    "myzelmolch:224:284",
+    "myzelmolch:226:266",
+    "myzelmolch:226:381",
+    "myzelmolch:231:336",
+    "myzelmolch:242:332",
+    "myzelmolch:247:355",
+    "myzelmolch:253:309",
+    "myzelmolch:256:301",
+    "myzelmolch:264:243",
+    "myzelmolch:279:301",
+    "myzelmolch:282:365",
+    "myzelmolch:294:259",
+    "myzelmolch:296:314",
+    "myzelmolch:306:255:region:fahlmoos",
+    "myzelmolch:307:332",
+    "myzelmolch:320:338",
+    "myzelmolch:335:245",
+    "myzelmolch:340:306",
+    "myzelmolch:355:299"
+  ],
+  "erreichbar": [
+    "myzelmolch:110:242",
+    "myzelmolch:151:252"
+  ],
+  "quellen": [
+    {
+      "id": "myzelmolch:14:156",
+      "stufe": 28
+    },
+    {
+      "id": "myzelmolch:18:94",
+      "stufe": 30
+    },
+    {
+      "id": "myzelmolch:29:188",
+      "stufe": 28
+    },
+    {
+      "id": "myzelmolch:40:143",
+      "stufe": 30
+    },
+    {
+      "id": "myzelmolch:44:159",
+      "stufe": 28
+    },
+    {
+      "id": "myzelmolch:64:150",
+      "stufe": 26
+    }
+  ],
+  "plaetze": [
+    {
+      "x": 533,
+      "z": -530
+    },
+    {
+      "x": 616,
+      "z": -459
+    }
+  ]
+}

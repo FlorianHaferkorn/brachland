@@ -1,0 +1,55 @@
+import { BELEGUNG_DATEN, tastenVon } from '../spieler/eingabe.js';
+import type { EinstellungsSpeicher } from '../spiel/einstellungen.js';
+
+const AKTIONEN = ['angriff_leicht', 'angriff_schwer', 'block', 'rolle', 'rennen', 'zielen'] as const;
+
+const TASTENNAMEN: Readonly<Record<string, string>> = {
+  ShiftLeft: 'Umschalt links', ShiftRight: 'Umschalt rechts', Space: 'Leertaste',
+  ArrowUp: 'Pfeil hoch', ArrowDown: 'Pfeil runter', ArrowLeft: 'Pfeil links', ArrowRight: 'Pfeil rechts',
+  ControlLeft: 'Strg links', ControlRight: 'Strg rechts', AltLeft: 'Alt links', AltRight: 'Alt rechts',
+  Escape: 'Esc', Enter: 'Eingabe', Backspace: 'Rücktaste',
+  'Pad:L3': 'Pad L3 (linken Stick drücken)', 'Pad:R3': 'Pad R3 (rechten Stick drücken)',
+  Maus0: 'Linke Maustaste', Maus1: 'Mittlere Maustaste', Maus2: 'Rechte Maustaste',
+};
+
+function tastenname(code: string): string {
+  const doppel = BELEGUNG_DATEN.doppel.find(knopf => knopf.tippen === code || knopf.halten === code);
+  if (doppel) {
+    const name = doppel.knopf.replace('Pad:', 'Pad ');
+    if (doppel.tippen === code) return `${name} antippen`;
+    const sekunden = doppel.schwelleS.toLocaleString('de-DE');
+    return `${name} halten (ab ${sekunden} s)`;
+  }
+  return TASTENNAMEN[code] ?? code.replace(/^Key(?=[A-Z]$)|^Digit(?=[0-9]$)/, '').replace(/^Pad:/, 'Pad ');
+}
+
+/** Dieselbe Belegung und dieselben Schalter, die Szene, Pad-Poller und Kampf lesen. */
+export function steuerungshinweise(speicher: Pick<EinstellungsSpeicher, 'wert'>) {
+  return AKTIONEN.map(id => {
+    const name = BELEGUNG_DATEN.aktionen.find(aktion => aktion.id === id)?.name ?? id;
+    const modus = id === 'rennen' ? speicher.wert('rennen-modus')
+      : id === 'block' ? speicher.wert('blocken-modus') : undefined;
+    const hinweis = modus === 'umschalten' ? 'Umschalten · Einmal auslösen zum Einschalten, erneut auslösen zum Ausschalten.'
+      : modus === 'halten' ? 'Halten · Wirkt, solange du die Eingabe hältst.'
+        : id === 'zielen' ? 'In der freien Welt geht die Kamera hinter die Figur zurück.' : undefined;
+    return {
+      id, name: id === 'rennen' ? 'Sprint' : name,
+      tasten: [...new Set(tastenVon(id).map(tastenname))], hinweis,
+    };
+  });
+}
+
+export function MenueSteuerung({ speicher }: { speicher: Pick<EinstellungsSpeicher, 'wert'> }) {
+  return <section aria-labelledby="menue-steuerung" className="feldbuch-steuerung">
+    <h3 id="menue-steuerung" data-menue-fokus="steuerung" data-menue-leseziel="" tabIndex={0}
+      className="feldbuch-lesetitel">Steuerung</h3>
+    <dl>
+      {steuerungshinweise(speicher).map(({ id, name, tasten, hinweis }) =>
+        <div key={id} data-menue-leseziel="" tabIndex={0}>
+          <dt>{name}</dt>
+          <dd>{tasten.map((taste, i) => <span key={taste}>{i > 0 && ' · '}<kbd>{taste}</kbd></span>)}</dd>
+          {hinweis && <dd>{hinweis}</dd>}
+        </div>)}
+    </dl>
+  </section>;
+}

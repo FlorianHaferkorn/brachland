@@ -1,0 +1,58 @@
+import {
+  adresspfad, neueNavigationskennung, seitennavigation, startSuche, verlaufFuerFortsetzung, type Spieladresse,
+} from './spiel/wiederaufnahme.js';
+
+/** Die Adresswahl muss vor dem Import der regionsabhängigen Module feststehen. */
+export async function starteSpiel(
+  adresse: Spieladresse,
+  leseRegion: () => Promise<string | null | undefined>,
+  regionBekannt: (region: string) => Promise<boolean>,
+  setzeAdresse: (adresse: string, verlauf: unknown) => void,
+  ladeSpiel: () => Promise<unknown>,
+  ladeStandardVor?: () => void,
+  liesVerlauf: () => unknown = () => undefined,
+): Promise<void> {
+  const basis = startSuche(adresse, liesVerlauf());
+  if (basis !== undefined) {
+    const bisher = adresspfad(adresse);
+    const unveraendert = () => adresspfad(adresse) === bisher && startSuche(adresse, liesVerlauf()) === basis;
+    const setze = (suche: string) => {
+      if ('/' + suche !== bisher) setzeAdresse('/' + suche, verlaufFuerFortsetzung(liesVerlauf(), '/' + suche, basis));
+    };
+    const region = await leseRegion();
+    if (region === null && unveraendert()) {
+      setze(basis);
+      ladeStandardVor?.();
+    } else if (region && (region === 'oental' || await regionBekannt(region)) && unveraendert()) {
+      const parameter = new URLSearchParams(basis);
+      if (region !== 'oental') parameter.set('region', region);
+      setze(parameter.size ? '?' + parameter : '');
+    }
+  }
+  await ladeSpiel();
+}
+
+if (typeof window !== 'undefined') {
+  try { seitennavigation.uebernimmDokument(sessionStorage, neueNavigationskennung()); }
+  catch { /* Auch bei gesperrtem Sitzungsspeicher starten. */ }
+  window.addEventListener('pagehide', ereignis => seitennavigation.seiteVerbergen(ereignis.persisted), { capture: true });
+  window.addEventListener('pageshow', ereignis => seitennavigation.seiteZeigen(ereignis.persisted), { capture: true });
+  void starteSpiel(location,
+    async () => (await import('./spiel/spielstand.js')).leseWiederaufnahmeRegion(),
+    async region => (await import('./data/inhalte.js')).REGIONEN.has(region),
+    (adresse, verlauf) => {
+      if (seitennavigation.darfSchreiben()) history.replaceState(verlauf, '', adresse);
+    },
+    () => seitennavigation.darfSchreiben() ? import('./main.js') : Promise.resolve(),
+    () => {
+      // Bei kontrollierter PWA und offline die Cache-API in weltladen nutzen.
+      if (!seitennavigation.darfSchreiben() || !navigator.onLine || navigator.serviceWorker?.controller) return;
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'fetch';
+      link.crossOrigin = 'anonymous';
+      link.href = '/world/oental.json';
+      document.head.appendChild(link);
+    },
+    () => history.state);
+}

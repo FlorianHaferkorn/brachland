@@ -28,6 +28,7 @@ export type Terrasse = z.infer<typeof Terrasse>;
 
 export const Bauwerk = z.object({
   name: z.string().regex(/^[a-z0-9-]+$/),
+  ortlicht: z.string().regex(/^[0-9a-f]{16}$/).optional(),
   weltStandard: z.boolean().optional(),
   /**
    * Region, in deren Metern `ursprung`, `terrasse` und `frei` stehen (ADR-0014). Das Register

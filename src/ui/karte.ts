@@ -24,7 +24,6 @@
  * Höhenlinien nur als Andeutung darüber.
  */
 import type { Weltdaten, Biom } from '../world/osm.js';
-import { regionsMasse } from '../data/inhalte.js';
 
 /** Gedämpfte Kartentöne — nicht die Weltpalette, die ist für Licht gemacht. */
 const GRUND: Record<Biom, string> = {
@@ -57,9 +56,9 @@ export interface Kartenmarke {
  * damit die Karte auf dem Handy nicht matschig wird.
  */
 export function zeichneKarte(
-  ctx: CanvasRenderingContext2D, welt: Weltdaten, kante: number,
+  ctx: CanvasRenderingContext2D, welt: Weltdaten, kante: number, masse: { breite: number; tiefe: number },
 ): { breiteMeter: number; tiefeMeter: number } {
-  const { breite: breiteMeter, tiefe: tiefeMeter } = regionsMasse(welt.bbox);
+  const { breite: breiteMeter, tiefe: tiefeMeter } = masse;
   const n = welt.biome.length;
   const zelle = kante / n;
 
@@ -193,4 +192,100 @@ export function zeichneMarken(
     ctx.arc(px, py, 3, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+
+export interface Kartenlayout {
+  nebeneinander: boolean;
+  kartenspalte: number;
+  kante: number;
+}
+
+export const KARTENABSTAND = 20;
+export const KARTENTEXTBREITE = 340;
+
+/** Die Spaltenbreite bleibt unabhängig von der gemessenen Höhe der Legende. */
+export function kartenlayout(breite: number, hoehe: number, fuss: number, mitText: boolean): Kartenlayout {
+  const nebeneinander = mitText && breite >= 300 + KARTENABSTAND + KARTENTEXTBREITE;
+  const kartenspalte = Math.max(3, Math.min(460,
+    breite - (nebeneinander ? KARTENTEXTBREITE + KARTENABSTAND : 0)));
+  const maxKante = kartenspalte - 2; // der Canvas-Rahmen gehört zur Spalte
+  // In sehr niedrigen Fenstern bleibt die Karte lesbar und der ganze Inhalt scrollbar.
+  const kante = Math.max(Math.min(140, maxKante), Math.min(maxKante, Math.floor(hoehe - fuss - 2)));
+  return { nebeneinander, kartenspalte, kante };
+}
+
+export type Menueeingabe = 'schliessen' | 'abbrechen' | 'bestaetigen' | 'zurueck' | 'vor' |
+  'reiterZurueck' | 'reiterVor' | 'hoch' | 'runter' | 'seiteHoch' | 'seiteRunter' | 'anfang' | 'ende' | 'sperren';
+
+export function menueeingabe(code: string, key: string, shift: boolean, aktionen: readonly string[]): Menueeingabe | undefined {
+  if (code === 'Escape' || key === 'Escape' || aktionen.includes('menue')) return 'schliessen';
+  switch (code) {
+    case 'Pad:B:tippen': return 'abbrechen';
+    case 'Enter': case 'NumpadEnter': case 'Space': case 'Pad:A': return 'bestaetigen';
+    case 'Tab': return shift ? 'zurueck' : 'vor';
+    case 'ArrowLeft': case 'Pad:Links': return 'zurueck';
+    case 'ArrowRight': case 'Pad:Rechts': return 'vor';
+    case 'Pad:LB': return 'reiterZurueck';
+    case 'Pad:RB': return 'reiterVor';
+    case 'ArrowUp': case 'Pad:Hoch': return 'hoch';
+    case 'ArrowDown': case 'Pad:Runter': return 'runter';
+    case 'PageUp': return 'seiteHoch';
+    case 'PageDown': return 'seiteRunter';
+    case 'Home': return 'anfang';
+    case 'End': return 'ende';
+    default: return aktionen.length || code.startsWith('Pad:') ? 'sperren' : undefined;
+  }
+}
+
+/** Auch bei sehr kleinem Scrollbereich bleibt zwischen zwei Schritten eine Zeile überlappend lesbar. */
+export function menueScrollschritt(hoehe: number, seite: boolean): number {
+  return Math.max(1, Math.min(seite ? Infinity : 64, hoehe - (seite ? 32 : 20)));
+}
+
+export function menueFokusindex(index: number, anzahl: number, schritt: -1 | 1): number {
+  if (anzahl === 0) return -1;
+  if (index < 0 || index >= anzahl) return schritt === 1 ? 0 : anzahl - 1;
+  return (index + schritt + anzahl) % anzahl;
+}
+
+export type MenueeingabeEmpfaenger = (art: Menueeingabe, frisch: boolean, ereignis: KeyboardEvent) => void;
+
+/** Das offene Menü übernimmt seine Tasten vor der Szene. Loslassen muss die Szene weiter erreichen. */
+export function bindeMenueeingabe(
+  ziel: EventTarget,
+  aktionen: (code: string) => readonly string[],
+  verarbeite: MenueeingabeEmpfaenger,
+  schliesstMitTaste = true,
+  istAktiv = () => true,
+): () => void {
+  const gedrueckt = new Set<string>();
+  const runter = (ereignis: Event) => {
+    if (!istAktiv()) return;
+    const e = ereignis as KeyboardEvent;
+    const belegt = aktionen(e.code);
+    if (e.altKey || e.ctrlKey || e.metaKey) {
+      // Browserkombinationen nicht umdeuten. Spielaktionen trotzdem abfangen.
+      if (belegt.length) e.stopImmediatePropagation();
+      return;
+    }
+    const art = menueeingabe(e.code, e.key, e.shiftKey, belegt);
+    if (!art || (art === 'schliessen' && !schliesstMitTaste)) return;
+    const frisch = !e.repeat && !gedrueckt.has(e.code);
+    gedrueckt.add(e.code);
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    verarbeite(art, frisch, e);
+  };
+  const hoch = (e: Event) => { gedrueckt.delete((e as KeyboardEvent).code); };
+  const blur = () => gedrueckt.clear();
+  const capture = { capture: true };
+  ziel.addEventListener('keydown', runter, capture);
+  ziel.addEventListener('keyup', hoch, capture);
+  ziel.addEventListener('blur', blur);
+  return () => {
+    ziel.removeEventListener('keydown', runter, capture);
+    ziel.removeEventListener('keyup', hoch, capture);
+    ziel.removeEventListener('blur', blur);
+  };
 }

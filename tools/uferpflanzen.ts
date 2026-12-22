@@ -6,7 +6,7 @@
  *
  * npx tsx tools/uferpflanzen.ts public/bauten-ziel/felsmulde <neue-pflanzendatei.glb>
  */
-import { existsSync } from 'node:fs';
+import { copyFileSync, existsSync } from 'node:fs';
 import { NodeIO, type Document } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression, type InstancedMesh } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
@@ -23,7 +23,14 @@ const [boden, bauten, wasser, pflanzen] = await Promise.all(
   ['boden', 'bauten', 'wasser', 'pflanzen'].map(art => io.read(basis + '-' + art + '.glb')),
 );
 const szene = pflanzen.getRoot().getDefaultScene() ?? pflanzen.getRoot().listScenes()[0];
-if (szene.getExtras().uferpolster) throw new Error('Uferpolster sind bereits gebacken.');
+const bestand = szene.getExtras().uferpolster;
+if (szene.getExtras().ufergruppen === 1) {
+  // Bereits fertige Dateien bytegleich weiterreichen. Kein zweiter Instanzsatz.
+  copyFileSync(basis + '-pflanzen.glb', ausgabe);
+  console.log('Ufergruppen bereits vorhanden.');
+  process.exit(0);
+}
+if (bestand !== undefined && bestand !== 37) throw new Error('Unbekannter Uferbestand.');
 
 /** Nur Oberfläche und Indizes für den senkrechten Wurzeltest übernehmen. */
 function oberflaechen(dokument: Document, muster: RegExp) {
@@ -93,6 +100,22 @@ for (const knoten of pflanzen.getRoot().listNodes()) {
 
 const ziehe = zufall(4 * 17 + 5); // Saat des Beckens und Ableitung wie im Blender-Zielbild.
 const gesetzt: THREE.Vector2[] = [];
+function pflanze(art: Art, x: number, z: number, minimum: number, streuung: number) {
+  const wurzel = new THREE.Vector2(x, z);
+  if (gesetzt.some(p => p.distanceToSquared(wurzel) < 0.13 ** 2)) return false;
+  // 2 cm Anhebung des gebackenen Bodens im Spiel (BauwerkBoden). Nur in Erde wurzeln.
+  const erde = oberkante(gruende, x, z) + 0.02;
+  if (!Number.isFinite(erde) || oberkante(steine, x, z) > erde + 0.025) return false;
+  const auswahl = vorlagen[art];
+  const v = auswahl[Math.floor(ziehe() * auswahl.length)];
+  const skala = (minimum + streuung * ziehe()) / v.breite;
+  const drehung = ziehe() * Math.PI;
+  v.neu.TRANSLATION.push(x, erde - (v.unten + 0.03 * v.hoehe) * skala, z);
+  v.neu.ROTATION.push(0, Math.sin(drehung), 0, Math.cos(drehung));
+  v.neu.SCALE.push(skala, skala, skala);
+  gesetzt.push(wurzel);
+  return true;
+}
 function bepflanze(art: Art, anzahl: number) {
   const auswahl = vorlagen[art];
   if (!auswahl.length) throw new Error('Pflanzenscan fehlt: ' + art);
@@ -105,24 +128,56 @@ function bepflanze(art: Art, anzahl: number) {
     const kante = Math.min(halb.x / Math.abs(dx), halb.z / Math.abs(dz));
     const abstand = kante + (farn ? 0.45 + 0.75 * ziehe() : 0.08 + 0.65 * ziehe());
     const x = mitte.x + dx * abstand, z = mitte.z + dz * abstand;
-    const wurzel = new THREE.Vector2(x, z);
-    if (gesetzt.some(p => p.distanceToSquared(wurzel) < 0.13 ** 2)) continue;
-    // 2 cm Anhebung des gebackenen Bodens im Spiel (BauwerkBoden). Nur in Erde wurzeln.
-    const erde = oberkante(gruende, x, z) + 0.02;
-    if (!Number.isFinite(erde) || oberkante(steine, x, z) > erde + 0.025) continue;
-    const v = auswahl[Math.floor(ziehe() * auswahl.length)];
-    const skala = (farn ? 0.6 + 0.4 * ziehe() : 0.45 + 0.4 * ziehe()) / v.breite;
-    const drehung = ziehe() * Math.PI;
-    v.neu.TRANSLATION.push(x, erde - (v.unten + 0.03 * v.hoehe) * skala, z);
-    v.neu.ROTATION.push(0, Math.sin(drehung), 0, Math.cos(drehung));
-    v.neu.SCALE.push(skala, skala, skala);
-    gesetzt.push(wurzel);
+    if (!pflanze(art, x, z, farn ? .6 : .45, .4)) continue;
     menge++;
   }
   if (menge !== anzahl) throw new Error(`Zu wenige freie Wurzelpunkte für ${art}: ${menge}/${anzahl}`);
 }
 bepflanze('grass_medium_02', 28);
 bepflanze('fern_02', 9);
+// D481 aus der gepackten Szene fortsetzen. Saat und Reihenfolge sind oben
+// identisch zum ursprünglichen Export. Den Bestand nur bei Übereinstimmung übernehmen.
+if (bestand === 37) {
+  for (const v of Object.values(vorlagen).flat()) {
+    for (const [name, neu] of Object.entries(v.neu)) {
+      const alt = v.lagen.getAttribute(name)!.getArray()!;
+      if (!neu.every((wert, i) => Math.abs(alt[alt.length - neu.length + i] - wert) < 1e-5)) {
+        throw new Error('Uferbestand weicht ab. Pflanzen aus dem Blender-Export neu aufbauen.');
+      }
+      neu.length = 0;
+    }
+  }
+}
+
+// Ausläufer einzelner Horste folgen der Uferkante. Außen bleiben die
+// Gruppen kleiner, Kieslücken zwischen ihnen bleiben sichtbar.
+const anker = gesetzt.slice(0, 28);
+let gras = 0, farne = 0;
+const gruppen: THREE.Vector2[] = [];
+for (const wurzel of anker) {
+  if (gruppen.some(p => p.distanceTo(wurzel) < 0.94)) continue;
+  const randX = Math.abs(wurzel.x - mitte.x) - halb.x;
+  const randZ = Math.abs(wurzel.y - mitte.z) - halb.z;
+  const aussen = randX > randZ
+    ? new THREE.Vector2(Math.sign(wurzel.x - mitte.x), 0)
+    : new THREE.Vector2(0, Math.sign(wurzel.y - mitte.z));
+  const entlang = new THREE.Vector2(-aussen.y, aussen.x);
+  const anzahl = 5 + Math.floor(ziehe() * 5);
+  let gepflanzt = 0;
+  for (let i = 0; i < anzahl * 5 && gepflanzt < anzahl; i++) {
+    const quer = ziehe() * .82 - .26;
+    const laengs = (ziehe() + ziehe() - 1) * .83;
+    const punkt = wurzel.clone().addScaledVector(entlang, laengs).addScaledVector(aussen, quer);
+    if (Math.abs(punkt.x - mitte.x) < halb.x && Math.abs(punkt.y - mitte.z) < halb.z) continue;
+    const rand = Math.min(1, Math.hypot(quer, laengs) / .77);
+    const farn = quer > .3 && ziehe() < .35;
+    if (!pflanze(farn ? 'fern_02' : 'grass_medium_02', punkt.x, punkt.y, farn ? .48 : .33 - .17 * rand, .2)) continue;
+    if (farn) farne++; else gras++;
+    gepflanzt++;
+  }
+  if (gepflanzt) gruppen.push(wurzel);
+}
+console.log('Zusätzlich', gruppen.length, 'Gruppen mit', gras, 'Gräsern und', farne, 'Farnen');
 for (const v of Object.values(vorlagen).flat()) {
   for (const [name, neu] of Object.entries(v.neu)) {
     const attr = v.lagen.getAttribute(name)!;
@@ -134,7 +189,7 @@ for (const v of Object.values(vorlagen).flat()) {
     attr.setArray(alle);
   }
 }
-szene.setExtras({ ...szene.getExtras(), uferpolster: gesetzt.length });
+szene.setExtras({ ...szene.getExtras(), uferpolster: gesetzt.length, ufergruppen: 1 });
 pflanzen.createExtension(EXTMeshoptCompression).setRequired(true)
   .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 await io.write(ausgabe, pflanzen);

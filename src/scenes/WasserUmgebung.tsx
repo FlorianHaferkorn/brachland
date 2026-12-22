@@ -1,30 +1,52 @@
 /** Wasserhimmel und optionaler lokaler Szenenreflex am Stauwehr. */
-import { createContext, useContext, useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { baueHimmel, type HimmelWerte } from '../world/himmel.js';
+import { baueHimmel, setzeHimmel, HIMMEL_PHYSIK_AN, type HimmelWerte } from '../world/himmel.js';
 import type { WasserReflexProbe } from '../world/bandmaterial.js';
 
 const WasserHimmel = createContext<THREE.Texture | null>(null);
 
-/**
- * Sechs kleine Ansichten enthalten nur die vorhandene Himmelskugel. Kein
- * Welt-Render und keine globale scene.environment. Die Aufnahme bleibt linear:
- * Belichtung und Tone Mapping erfolgen erst beim Zeichnen der Wasseroberflaeche.
- * Der Aufrufer besitzt das Ergebnis und muss es mit dispose() freigeben.
- */
-export function baueWasserUmgebung(renderer: THREE.WebGLRenderer, werte: HimmelWerte): THREE.WebGLRenderTarget {
-  const himmel = baueHimmel(werte);
-  const material = himmel.material as THREE.ShaderMaterial;
-  material.toneMapped = false;
-  const szene = new THREE.Scene();
-  szene.add(himmel);
+const FILTER_HALTEN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wasserfilter') !== '0' && !HIMMEL_PHYSIK_AN;
+
+export function neuerWasserfilter(renderer: THREE.WebGLRenderer) {
   const wuerfel = new THREE.WebGLCubeRenderTarget(128, {
     type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace,
     generateMipmaps: false, depthBuffer: false,
   });
   const kamera = new THREE.CubeCamera(0.1, 10, wuerfel);
   const filter = new THREE.PMREMGenerator(renderer);
+  return {
+    kamera, filter, szene: new THREE.Scene(),
+    himmel: null as THREE.Mesh | null, ziel: null as THREE.WebGLCubeRenderTarget | null,
+    freigeben() {
+      if (this.himmel) {
+        this.himmel.geometry.dispose();
+        (this.himmel.material as THREE.ShaderMaterial).dispose();
+      }
+      this.ziel?.dispose();
+      filter.dispose();
+      kamera.renderTarget.dispose();
+    },
+  };
+}
+type Wasserfilter = ReturnType<typeof neuerWasserfilter>;
+
+/**
+ * Sechs kleine Ansichten enthalten nur die vorhandene Himmelskugel. Kein
+ * Welt-Render und keine globale scene.environment. Die Aufnahme bleibt linear:
+ * Belichtung und Tone Mapping erfolgen erst beim Zeichnen der Wasseroberflaeche.
+ * Ohne Puffer besitzt der Aufrufer das Ergebnis. Mit Puffer bleibt es bis zum Abbau beim Filter.
+ */
+export function baueWasserUmgebung(renderer: THREE.WebGLRenderer, werte: HimmelWerte, puffer?: Wasserfilter): THREE.WebGLRenderTarget {
+  const himmel = puffer?.himmel ?? baueHimmel(werte);
+  if (puffer?.himmel) setzeHimmel(himmel, werte);
+  if (puffer) puffer.himmel = himmel;
+  const material = himmel.material as THREE.ShaderMaterial;
+  material.toneMapped = false;
+  const szene = puffer?.szene ?? new THREE.Scene();
+  if (himmel.parent !== szene) szene.add(himmel);
+  const { kamera, filter } = puffer ?? neuerWasserfilter(renderer);
   const vorher = renderer.getRenderTarget();
   const seite = renderer.getActiveCubeFace();
   const stufe = renderer.getActiveMipmapLevel();
@@ -32,18 +54,21 @@ export function baueWasserUmgebung(renderer: THREE.WebGLRenderer, werte: HimmelW
   const automatischLoeschen = renderer.autoClear;
   try {
     kamera.update(renderer, szene);
-    // fromScene() ist in three r169 fest 256px; fromCubemap erhaelt die 128px.
-    const ergebnis = filter.fromCubemap(wuerfel.texture);
+    // Alle sechs Seiten und alle Filterstufen werden bei jedem Lichtwechsel neu gezeichnet.
+    const ergebnis = filter.fromCubemap(kamera.renderTarget.texture, puffer?.ziel);
+    if (puffer) puffer.ziel = ergebnis;
     ergebnis.texture.name = 'BRACHLAND Wasserhimmel';
     return ergebnis;
   } finally {
     renderer.setRenderTarget(vorher, seite, stufe);
     renderer.xr.enabled = xr;
     renderer.autoClear = automatischLoeschen;
-    filter.dispose();
-    wuerfel.dispose();
-    himmel.geometry.dispose();
-    material.dispose();
+    if (!puffer) {
+      filter.dispose();
+      kamera.renderTarget.dispose();
+      himmel.geometry.dispose();
+      material.dispose();
+    }
   }
 }
 
@@ -51,13 +76,24 @@ export function baueWasserUmgebung(renderer: THREE.WebGLRenderer, werte: HimmelW
 export function WasserUmgebung({ werte, children }: { werte: HimmelWerte; children: ReactNode }) {
   const { gl } = useThree();
   const [textur, setzeTextur] = useState<THREE.Texture | null>(null);
+  const aufnahme = useRef<Wasserfilter | undefined>(undefined);
+  useEffect(() => {
+    if (!FILTER_HALTEN) return;
+    const puffer = neuerWasserfilter(gl);
+    aufnahme.current = puffer;
+    return () => {
+      aufnahme.current = undefined;
+      puffer.freigeben();
+    };
+  }, [gl]);
   const { zenit, horizont, dunst, sonne, sonnenstand: [x, y, z], scheibe, hof, wolken, atmosphaere } = werte;
   useEffect(() => {
+    const puffer = aufnahme.current;
     const ziel = baueWasserUmgebung(gl, {
       zenit, horizont, dunst, sonne, sonnenstand: [x, y, z], scheibe, hof, wolken, atmosphaere,
-    });
+    }, puffer);
     setzeTextur(ziel.texture);
-    return () => ziel.dispose();
+    if (!puffer) return () => ziel.dispose();
   }, [gl, zenit, horizont, dunst, sonne, x, y, z, scheibe, hof, wolken, atmosphaere]);
   return <WasserHimmel.Provider value={textur}>{children}</WasserHimmel.Provider>;
 }

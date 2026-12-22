@@ -501,6 +501,8 @@ export const Stationsbedingung = z.discriminatedUnion('art', [
   z.object({ art: z.literal('finde'),   fragment: z.string() }),
   z.object({ art: z.literal('regent'),  regent: z.string() }),
   z.object({ art: z.literal('heile'),   regent: z.string() }),
+  // Der Bericht aus dem Nachbargebiet sagt nichts über den örtlichen Wasserstand aus.
+  z.object({ art: z.literal('nachbarGeheilt'), region: z.string().min(1), regent: z.string().min(1) }).strict(),
   z.object({ art: z.literal('auftrag'), auftrag: z.string() }),
   /**
    * Der Zähler der Mönche (D385, D392): wahr, sobald der Brachgänger so oft eingegriffen hat — getötet **oder**
@@ -603,16 +605,16 @@ const StreckenStation = z.object({
  * Eine Lehrstrecke (D381, D390): der Weg vom Spielbeginn zur Enklave, als Folge von Stationen. Jede lehrt eine
  * Handlung an einem Gegner, ohne Texttafel — die Welt lehrt (Story-Bibel v2 §6 Schritt 0).
  *
- * **Nur Datum.** Das Spiel liest die Strecke noch nicht: Es stellt weder die Gegner auf noch setzt es den
- * Spielbeginn um. `start` ist der vorbereitete Spielbeginn; der wirksame steht weiter in
- * `LEERER_STAND.position` (`src/spiel/spielstand.ts`). `tools/validate.ts` prüft Lage, Verweise und dass
+ * `spiel/lehrstrecke.ts` liest für den regulären Neubeginn den Start und für den ersten Besuch den
+ * Ankunftssatz. Die Gegneraufstellungen und Bildvorgaben beschreiben die weitere Umsetzung.
+ * `tools/validate.ts` prüft Lage, Verweise und dass
  * jede Lektion vorkommt; `tools/streckensim.ts` spielt die Aufstellungen mit dem Kampfbot durch.
  */
 export const Strecke = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   region: z.string(),
   name: z.string().max(40),
-  /** Vorbereiteter Spielbeginn: Ort (lat, lon) und Blick in Grad wie `?absetzen=` (0 = Nord, positiv nach links). */
+  /** Spielbeginn: Ort (lat, lon) und Blick in Grad wie `?absetzen=` (0 = Nord, positiv nach links). */
   start: z.object({ ort: z.tuple([z.number(), z.number()]), blick: z.number() }).strict(),
   stationen: z.array(StreckenStation).min(5).max(8),
   /**
@@ -1468,6 +1470,16 @@ export const Regent = z.object({
   id: z.string(),
   name: z.string(),
   region: z.string(),
+  /** Begegnung und Heilung gehören zum jeweiligen Ort, auch bei einer frühen Rückreise. */
+  ortstexte: z.object({
+    begegnung: z.string().trim().min(1),
+    rueckzug: z.string().trim().min(1),
+    sieg: z.string().trim().min(1),
+    protokoll: z.string().trim().min(1),
+    heilung: z.string().trim().min(1),
+    geheilt: z.string().trim().min(1),
+    rueckkehr: z.string().trim().min(1),
+  }).strict(),
   basis: z.string(),
   merkmal: z.string(),
   /** Phasen: Element wechselt bei KP-Schwellen. Zweites Element NUR in der Schlussphase. */
@@ -2077,10 +2089,12 @@ export const SpielstandDaten = z.object({
   }).passthrough()),
   gefangen: z.array(kennung),
   besiegt: z.array(kennung),
+  marionette: z.enum(['aktiv', 'erloschen']).optional(),
   /** D417 (Migration v3): gereinigte Tiere, Format wie `besiegt`. */
   gereinigt: z.array(kennung),
   /** D417: nur die Ladungen jetzt; Fassung, Läuterung, Stufe sind abgeleitet (`src/spiel/marke.ts`). */
   marke: z.object({ ladung: z.number().finite().min(0) }).passthrough(),
+  tauchluft: z.object({ liter: z.number().finite().min(0), fuellung: z.number().int().min(0) }).optional(),
   position: z.tuple([z.number().finite(), z.number().finite()]),
   region: kennung,
   gesehen: z.array(kennung),
@@ -2089,6 +2103,7 @@ export const SpielstandDaten = z.object({
   orte: z.array(kennung),
   regenten: z.array(kennung),
   geheilt: z.array(kennung),
+  talwandel: z.boolean().optional(),
   auftraege: z.record(z.string(), z.enum(['angenommen', 'abgeholt'])),
   richtungskampf: z.boolean(),
   held: z.object({ name: z.string() }).passthrough().nullable(),
@@ -2112,6 +2127,12 @@ export const SpielstandDaten = z.object({
       zugewandert: z.number().int().min(0).optional(),
       wartet: z.number().int().min(0).optional(),
     }).passthrough()),
+    zuwanderer: z.array(z.object({
+      id: kennung, kreatur: kennung, region: kennung, revier: kennung,
+      quelle: kennung, quellRegion: kennung, quellId: kennung,
+      x: z.number().finite(), z: z.number().finite(),
+      stufe: z.number().int().positive(), drehung: z.number().finite(),
+    })).optional(),
   }).passthrough(),
 }).passthrough();
 

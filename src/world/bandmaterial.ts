@@ -13,7 +13,7 @@
  * - `uv.y` ist die Strecke in Metern flussabwärts. Daraus laufen die Wellen.
  */
 import { FELDWEG_FERNE_GLSL, FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
-import { WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
+import { WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
 import STAUWEHR_STROEMUNG from '../../content/stauwehr-stroemung.json';
 import WEG_SCANS from '../../public/material/weg-scans.json';
 import * as THREE from 'three';
@@ -151,6 +151,19 @@ const GEWAESSER_WELLEN = /* glsl */ `
     neigung = strom * rinne * (w*(.024+.060*riffle)*gross + k*.055*riffle*fein)
       + quer * sin(vBand.y*2.7 + vBand.x*3.4 - zeit*1.6)*.024*riffle*gross;
     neigung *= clamp(tempoWasser*1.7,.32,1.5);
+    if (kiesarm) {
+      vec2 fluss = vec2(vBand.y,vBand.x*1.95+querlauf);
+      float zug = bandRauschen(fluss*vec2(.89,2.4)-vec2(zeit*.64,0.));
+      // Bruch der Querwellen in versetzten kurzen Zügen. Die feinen
+      // Kapillarwellen gehen in der Ferne in die Rauheit ein.
+      // In Flusskoordinaten bleibt auch nach langer Laufzeit ein zusammen-
+      // hängendes Wellenfeld erhalten, wenn die lokale Richtung wechselt.
+      float fase = bandRauschen(fluss*vec2(4.7,5.3)-vec2(zeit*1.63,0.));
+      float kamm = cos(fluss.x*11.+zug*6.+paket*3.1-zeit*6.6+fase*3.2);
+      neigung += quer*(fase-.5)*.136*fein;
+      neigung = (.50+.62*zug)*neigung + (strom*.062+quer*.034)*kamm*gross*riffle;
+      neigung *= smoothstep(.015,.24,dicke);
+    }
   } else {
     float windfeld = smoothstep(.27,.75,paket)*(.25+.75*smoothstep(.03,.93,ufer));
     float l = dot(wp,wind), q = dot(wp,querwind);
@@ -186,7 +199,8 @@ export function baueWasserMaterial(
 ): THREE.MeshStandardMaterial {
   const wehrUfer = WEHRUFER_AN && stauwehr && form === 'band' && !fallend && !physikalisch;
   const wehrFall = WEHRUFER_AN && stauwehr && fallend;
-  const standort = WELTLOOK_AN && GEWAESSER_ECHT && !physikalisch && !wehrFall;
+  const arm = WEHRBETT_AN && stauwehr && form==='band' && !fallend;
+  const standort = (WELTLOOK_AN || arm) && GEWAESSER_ECHT && !physikalisch && !wehrFall;
   const stromschnelle = standort && fallend;
   const mitSpiegel = GEWAESSER_ECHT && (!fallend || stromschnelle);
   const mitFlussachse = standort && form === 'band';
@@ -248,6 +262,19 @@ export function baueWasserMaterial(
   // Szenenaufnahme ausblenden: sonst Selbstreflexion und Target-Feedback.
   material.userData.istWasser = true;
   material.userData.spiegelEmpfang = mitSpiegel;
+  // Nur dieser Pfad liest die Differenz zur Grundnormalen. Strömung und
+  // Felsnachlauf addieren ausschließlich horizontale Weltkomponenten.
+  // D577. Maximaler horizontaler Beitrag von GEWAESSER_WELLEN:
+  // 1,12 · hypot(1,5 · (0,084+0,055), 1,5 · 0,024+0,068)
+  // + hypot(0,062,0,034) < 0,34. Reserve bis 0,40. Pro Fels
+  // zusätzlich 0,16 + 0,15 · hypot(1,0,52) < 0,34.
+  if (standort && wehrUfer) {
+    material.userData.spiegelNeigung = .40;
+    material.userData.spiegelSteine = felsbloecke.map(b =>
+      [b.mitte[0], b.mitte[1], 8*b.halbbreite+.02]);
+  }
+  material.userData.spiegelWellen = standort && wehrUfer ? 'fluss'
+    : !standort && !wehrUfer ? 'normal' : undefined;
 
   /**
    * Uferfaktor 0…1 je Fläche. Band: Quer (`vBand.x` −1…1). Becken: Abstand zum Rechteckrand.
@@ -274,16 +301,19 @@ export function baueWasserMaterial(
       shader.uniforms.uWehrMitte = probe.mitte;
       shader.uniforms.uWehrBereit = probe.bereit;
     }
+    // D615. Bei MSAA kann die Pixelmitte außerhalb eines schmalen Uferdreiecks
+    // liegen. Flusstiefe und Strömung dort nicht extrapolieren. Beide Shader
+    // interpolieren dieses Attribut im bedeckten Teil des Pixels.
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vBand;\nvarying vec3 vWasserPos;'
-        + (mitFlussachse ? '\nattribute vec4 wasserlauf; varying vec4 vWasserlauf;' : '')
+        + (mitFlussachse ? '\nattribute vec4 wasserlauf; centroid varying vec4 vWasserlauf;' : '')
         + (stromschnelle ? '\nattribute float fallsaum; varying float vFallsaum;' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vBand = uv;\n  vWasserPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
         + (mitFlussachse ? '\n vWasserlauf = wasserlauf;' : '')
         + (stromschnelle ? '\n vFallsaum = fallsaum;' : ''));
 
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (felsaufrufe ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
+      .replace('#include <common>', '#include <common>\nuniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'centroid varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (felsaufrufe ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
 uniform samplerCube uWehrReflex;
 uniform vec3 uWehrMitte;
 uniform float uWehrBereit;
@@ -332,14 +362,20 @@ float wehrAnteil(vec3 p) {
   float ufer = ${UFER_AUSDRUCK};
   ${standort ? `vec4 gewaesser = ${mitFlussachse ? 'vWasserlauf' : 'vec4(0.0,0.0,2.4,0.0)'};
   float torfgraben = step(1.5,gewaesser.w);
-  gewaesser.w = min(gewaesser.w,1.0);
+  bool kiesarm = gewaesser.w < -.5;
+  gewaesser.w = clamp(gewaesser.w,0.,1.);
   float tempoWasser = length(gewaesser.xy);` : ''}
   // Dichte .6 aus der Blender-Quelle; die Bandmitte ist nur eine Tiefennaeherung.
   ${felsaufrufe ? `vec3 nachlauf = vec3(0.0);
   if (all(lessThan(abs(vWasserPos.xz-vec2(${mitteX},${mitteZ})),vec2(${halbX},${halbZ})))) {
     nachlauf = (${felsaufrufe}) * smoothstep(.02,.38,ufer);
   }` : ''}
-  ${standort ? `float dicke = max(.018,gewaesser.z*sqrt(clamp(ufer,0.0,1.0)));
+  ${standort ? `float dicke = kiesarm ? gewaesser.z : max(.018,gewaesser.z*sqrt(clamp(ufer,0.0,1.0)));
+  if (kiesarm) {
+    // Flache Kiesinseln bleiben sichtbar. Kein dunkler Saum an der Uferkante.
+    ufer = smoothstep(.005,.31,dicke);
+    diffuseColor.rgb = mix(vec3(.069,.065,.044),vec3(.014,.045,.041),smoothstep(.07,.82,dicke));
+  }
   diffuseColor.rgb *= mix(vec3(1.0),vec3(1.65,.83,.50),gewaesser.w);
   // Huminsäuren tönen den unteren Durchblick. Am flachen Rand scheint der Torf durch.
   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.043,.026,.014),torfgraben);` : `float dicke = mix(${wehrUfer ? '0.035' : '0.08'}, ${GEWAESSER_ECHT ? (form === 'band' ? (wehrUfer ? '1.18' : '1.6') : '3.0') : '0.8'}, smoothstep(${wehrUfer ? '0.18, 0.84' : GEWAESSER_ECHT ? '0.0, 0.6' : '0.0, 0.75'}, ufer)); `}
@@ -382,6 +418,12 @@ float wehrAnteil(vec3 p) {
   ${felsaufrufe ? 'normal += mat3(viewMatrix) * vec3(nachlauf.x,0.0,nachlauf.y);' : ''}
   normal = normalize(normal + mat3(viewMatrix) * wellenNormale * ${standort ? '1.0' : wehrFall ? '0.42' : fallend ? '1.0' : GEWAESSER_ECHT ? (form === 'band' ? (wehrUfer ? '0.095' : '0.18') : WELLEN_ECHT ? '0.10' : '0.04') : '0.15'});
 `);
+    if (standort && mitFlussachse && !fallend) {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        if (kiesarm) roughnessFactor = mix(.078,.132,smoothstep(.18,.8,tempoWasser));
+      `);
+    }
     if (BACH_ECHT && (!fallend || stromschnelle)) {
       // D267: Waldkante in der Spiegelung. Unter ihr liegt das gegenüberliegende Ufer mit Bäumen,
       // dunkel und grünbraun; darüber der Himmel. Weiche Kante, und die Wellennormale verzieht sie.
@@ -442,6 +484,15 @@ ${BACH_ECHT ? `  // D274: Spitzen der Spiegelung weich begrenzen (Reinhard auf d
   outgoingLight = outgoingLight / (1.0 + 0.6 * outgoingLight);
 ` : ''}  ${wehrUfer ? `// Lichtstreuung im Wasserkörper wächst mit dem optischen Weg.
   outgoingLight += reflectedLight.indirectDiffuse * (1.0 - exp(-0.6 * dicke)) * 0.48;` : ''}
+  ${standort ? `if (kiesarm) {
+    // Nur helle Reflexe abrollen. Das Spiegelbild im Schatten behält
+    // seine Zeichnung, eine helle Lichtung wird nicht zum weißen Band.
+    float spitze = max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
+    outgoingLight /= 1.+6.2*max(0.,spitze-.075);
+    float streuung = 1.0-exp(-1.18*dicke);
+    outgoingLight += reflectedLight.indirectDiffuse * streuung * .8;
+    deckung = 1.-(1.-reflexion)*exp(-.90*dicke);
+  }` : ''}
   outgoingLight /= max(deckung, 0.0001);
   diffuseColor.a *= ${wehrFall ? 'mix(deckung, 0.79, gischt)' : 'deckung'};
   #include <opaque_fragment>
@@ -453,7 +504,7 @@ ${BACH_ECHT ? `  // D274: Spitzen der Spiegelung weich begrenzen (Reinhard auf d
         'material.diffuseColor = mix(material.diffuseColor, vec3(.48,.54,.49), nachlauf.z);\n#include <lights_fragment_begin>');
     }
   };
-  material.customProgramCacheKey = () => `${standort ? 'standort-' : ''}brachland-wasser-v8${wehrFall ? '-wehrfall' : ''}${wehrUfer ? '-wehrufer' : ''}${felsaufrufe ? '-felsnachlauf' : ''}${GEWAESSER_ECHT ? '-gewaesser' : ''}${WELLEN_ECHT ? '-wellen' : ''}-${form}-${fallend ? 'fall' : physikalisch ? 'physikalisch' : 'lauf'}${probe && !fallend ? '-wehrprobe-v1' : ''}${BACH_ECHT && !fallend ? '-bach' : ''}`;
+  material.customProgramCacheKey = () => `${standort ? 'standort-' : ''}brachland-wasser-v9${wehrFall ? '-wehrfall' : ''}${wehrUfer ? '-wehrufer' : ''}${felsaufrufe ? '-felsnachlauf' : ''}${GEWAESSER_ECHT ? '-gewaesser' : ''}${WELLEN_ECHT ? '-wellen' : ''}-${form}-${fallend ? 'fall' : physikalisch ? 'physikalisch' : 'lauf'}${probe && !fallend ? '-wehrprobe-v1' : ''}${BACH_ECHT && !fallend ? '-bach' : ''}`;
   return material;
 }
 

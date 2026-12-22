@@ -66,14 +66,17 @@ export async function holeWeltdaten(pfad: string): Promise<unknown> {
 
   const lager = await caches.open(CACHE);
   const treffer = await lager.match(pfad);
-  if (treffer) return treffer.json();
+  if (treffer) {
+    try { return await treffer.json(); }
+    catch { /* Einen unlesbaren Cachetreffer nach wiederhergestellter Verbindung ersetzen. */ }
+  }
 
-  const antwort = await fetch(pfad);
+  const antwort = await fetch(pfad, treffer ? { cache: 'reload' } : undefined);
   if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
-  // `put` vor `json()`, und auf einer Kopie: Ein Body lässt sich nur einmal
-  // lesen, und die Reihenfolge entscheidet, ob bei einem Abbruch mitten im
-  // Entpacken wenigstens die Datei im Cache liegt.
-  await lager.put(pfad, antwort.clone());
+  // Erst lesbares JSON halten. Eine abgebrochene Antwort darf spätere
+  // Starts nicht dauerhaft vom intakten Netzangebot abschneiden.
+  const daten: unknown = await antwort.clone().json();
+  await lager.put(pfad, antwort);
   await raeumeAlte();
-  return antwort.json();
+  return daten;
 }

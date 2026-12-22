@@ -13,6 +13,9 @@ owns: *.glb, *.md
 
 | Pfad | Inhalt |
 |---|---|
+| `referenz/README.md`, `referenz/brachgaengerin.glb`, `referenz/marionettenfuchs.glb`, `referenz/flussvater.glb` | Drei geriggte G-150-Einzelproben, Wiederaufbau, Prüfung und Vorschau außerhalb des ausgelieferten Spiels. |
+| `referenz/duo/rotfuchs-grundform.glb`, `referenz/duo/rotfuchs.glb`, `referenz/duo/brachgaengerin.glb` | G-150, gesunder Rotfuchs und Brachgängerin für die Modellwerkstatt. Grundform B zum direkten Vergleich. |
+| `referenz/duo02/rotfuchs.glb`, `referenz/duo02/brachgaengerin.glb` | Zweite Ausarbeitung mit überarbeitetem Fuchskopf, animierten Lidern der Brachgängerin und neuem Kleidungsschnitt. |
 | `rigs/quadruped.glb` | **Archetyp-Rig Vierbeiner** — 100 KB, ein Mesh, 24 Knochen, Animationen `Survey`/`Walk`/`Run`. Die Vorlage, von der `../tools/autorig.py` Skelett und Bewegung erbt |
 | `rigs/serpent.glb` | **Archetyp-Rig Schlange** — 23 KB, 10 Knochen in einer Kette, Animationen `Ruhe`/`Gehen`/`Rennen`. **Gerechnet, nicht geliehen** (`../tools/rigbau.mjs`): Schlangenbewegung ist eine Sinuswelle durch den Körper, und die schreibt man besser hin, als sie zu suchen |
 | `rigs/biped_bird.glb` | **Archetyp-Rig Vogel** — 26 KB, 15 Knochen, zwei Beine, zwei Flügel. Ebenfalls gerechnet. Beine im Gegentakt (31° Ausschlag beim Gehen, 54° beim Rennen), im Leerlauf atmen nur die Flügel (2,9°) |

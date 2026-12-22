@@ -1,7 +1,7 @@
 /** D366: Bodenpflanzen — deterministisch, nur Waldböden, Licht steuert die Art, Moos auf Buckeln, echte Grösse. */
 import assert from 'node:assert/strict';
 import { Vector3, Quaternion } from 'three';
-import { bodenMatrizen, BUSCH, FLACH, KACHELN } from '../src/world/bodenpflanzen.js';
+import { ausVorrat, bodenMatrizen, bodenVorlauf, BUSCH, FLACH, KACHELN } from '../src/world/bodenpflanzen.js';
 import { baumRaster } from '../src/world/streukarten.js';
 import type { Biom } from '../src/world/osm.js';
 import massstab from '../content/massstab.json';
@@ -73,4 +73,32 @@ const zellcache = new Map();
 for (const [x, z] of [[0, 0], [8.4, -2], [12, -15], [-140, 8], [0, 0]]) {
   const neu = bodenMatrizen(x, z, 25, buckel, () => 'wald', buchen);
   assert.deepEqual(bodenMatrizen(x, z, 25, buckel, () => 'wald', buchen, zellcache), neu);
+}
+
+// D573. Bei gleicher Saat folgt die Auswahl dem Kreis um den Spieler.
+// Die Position der versetzten Karte ist nicht die der Saatzelle.
+{
+  const cache = new Map();
+  const tritt = (x: number, z: number) => Math.abs(x + z) < 1 ? 1 : 0;
+  let proben = 0;
+  const biom = (): Biom => { proben++; return 'wald'; };
+  const aufbau = (x: number, z: number) => bodenVorlauf(x, z, 60, buckel, biom, buchen, cache, tritt);
+  const frisch = (x: number, z: number) => bodenMatrizen(x, z, 48, buckel, () => 'wald', buchen, undefined, tritt);
+  const start = bodenMatrizen(0, 0, 48, buckel, biom, buchen, cache, tritt);
+  const lauf = aufbau(0, 0);
+  let wert = lauf.next();
+  assert.ok(!wert.done);
+  while (!wert.done) wert = lauf.next();
+  const vorrat = wert.value;
+  proben = 0;
+  for (const [x,z] of [[7.02,-4.73],[-6,7],[0,12],[0,0]]) {
+    assert.deepEqual(ausVorrat(vorrat,x,z,48), frisch(x,z));
+  }
+  assert.equal(proben, 0);
+  assert.equal(ausVorrat(vorrat,12.01,0,48), undefined);
+  const abbruch = aufbau(8, 0);
+  abbruch.next();
+  assert.deepEqual(bodenMatrizen(-140, 8, 48, buckel, biom, buchen, cache, tritt), frisch(-140, 8));
+  assert.deepEqual(ausVorrat(vorrat,0,0,48), start);
+  assert.ok(cache.size <= 98);
 }

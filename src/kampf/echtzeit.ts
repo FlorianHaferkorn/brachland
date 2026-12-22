@@ -35,6 +35,7 @@ import GRATHORN_ROH from '../../content/gegner/grathorn.json';
 import WOLF_ROH from '../../content/gegner/wolf.json';
 import FUCHS_ROH from '../../content/gegner/fuchs.json';
 import GAMS_ROH from '../../content/gegner/gams.json';
+import MYZELMOLCH_ROH from '../../content/gegner/myzelmolch.json';
 import WEGELAGERER_ROH from '../../content/gegner/wegelagerer.json';
 import SPEERMANN_ROH from '../../content/gegner/speermann.json';
 import AXTMANN_ROH from '../../content/gegner/axtmann.json';
@@ -401,6 +402,9 @@ export const FUCHS: KampfWerte = gegnerAusDaten(FUCHS_ROH);
  */
 export const GAMS: KampfWerte = gegnerAusDaten(GAMS_ROH);
 
+/** Myzelmolch: tiefe Nahansage und kurze Reichweite aus der Körperform. */
+export const MYZELMOLCH: KampfWerte = gegnerAusDaten(MYZELMOLCH_ROH);
+
 /**
  * Der Wegelagerer (D174, ADR-0009 Stufe 2) — der erste Mensch als Gegner, mit Klinge. Er schlägt in
  * Linien (reihum nach `linienFolge`, der zweite Schlag der Kette aus einer anderen), deckt eine Linie
@@ -533,7 +537,7 @@ export interface Kaempfer {
    * D376: Zustand nach der Creature-Bible §3. Ohne Angabe gilt ein Tier (Gegner mit `elemente`) als
    * befallen; `verhaertet` lässt sich nur mit Reinkultur reinigen, `rueckgefuehrt` ist gereinigt.
    */
-  zustand?: 'befallen' | 'verhaertet' | 'rueckgefuehrt';
+  zustand?: 'befallen' | 'verhaertet' | 'rueckgefuehrt' | 'wirtTot';
   /** D376: Fortschritt der Reinigung, 0…1 — bleibt am Tier, verfällt ohne Kanal. */
   reinigung?: number;
   /**
@@ -1302,7 +1306,7 @@ export function meuteAtmet(w: Kampfwelt): boolean {
 /** Darf die Spielerin die Marke jetzt auf `z` legen? */
 export function kannReinigen(w: Kampfwelt, z: Kaempfer): boolean {
   const m = w.marke, s = w.spielerin;
-  if (!m || !istBefallen(z)) return false;
+  if (!m || !istBefallen(z) || z.zustand === 'wirtTot') return false;
   const abbrechbar = s.phase === 'erholung' && s.zeit >= s.schlag.erholung * KOMBO_AB;
   if (s.phase !== 'bereit' && !abbrechbar) return false;
   if (z.zustand === 'verhaertet' && !m.reinkultur) return false;

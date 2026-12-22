@@ -3,7 +3,7 @@
   "region": "fahlmoos",
   "geber": "torfhuette-stecherin",
   "titel": "Was unter dem Torf brütet",
-  "text": "Mitten in der Filze ist es warm. Mitten im Winter. Da liegt sie und hält ihre Eier. Wenn sie liegt, bringen Sie mir den Kern, aus dem die Wärme kommt. Den Torf drumherum stech ich selbst ab.",
+  "text": "Gehen Sie erst westwärts um die tiefen Gräben herum, dann südwärts ins Moor. Mitten in den Filzen ist es warm, selbst im Winter. Da liegt die Brutmutter und hält ihre Eier. Kommen Sie nach dem Sieg zu mir zurück.",
   "ziel": { "art": "regent", "regent": "brutmutter" },
   "belohnung": { "torfkern": 1 },
   "vorher": "ein-gelege-ohne-fahl"

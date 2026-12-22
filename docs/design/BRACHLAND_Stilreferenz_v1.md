@@ -1,47 +1,25 @@
 ---
-last-reviewed: 2026-08-20
+last-reviewed: 2026-12-20
 shelf-life-days: 365
 ---
 # BRACHLAND — Stilreferenz Kreaturen v1
 
-> **Status: verbindlich für WILDLINGE.** Damit ist ADR-0002 erfüllt und Ledger G-2
-> geschlossen. Jedes Wildling-Modell wird gegen dieses Dokument geprüft.
-> Abweichungen sind möglich — aber als Änderung dieses Dokuments, nicht als
-> Einzelfall.
->
-> **Übergeordnet:** `BRACHLAND_Creature-Bible_v1.1.md` regelt alle drei Herkünfte,
-> die vier Zustände und die Narben. Dieses Dokument ist die feinere Auflösung für
-> die Wildlinge und wurde aus dem Referenzbild vom 16.08.2026 abgeleitet, das
-> ausschließlich Wildlinge zeigte.
->
-> **Fidelity-Ziel: die Silhouette, nicht das Rendering.** Kreaturen stehen im Spiel
-> bei 4.000 Dreiecken (`zielTris`) im Nebel; Referenzbilder haben Rim Light und
-> Glow. Ein Modell ist richtig, wenn seine **Silhouette** und sein Farbwert
-> stimmen — nicht, wenn es dem Bild näher kommt.
->
-> **Hinweis 22.11.2026 (Ledger D384):** Dieses Fidelity-Ziel stammt aus der Low-Poly-Zeit und steht im
-> Widerspruch zu ADR-0018 (Substanz real). Die Gestaltregeln §1–§5 gelten unverändert; ob „4.000 Dreiecke,
-> nur Silhouette“ fällt, entscheidet Flo am Zielbild der Tiere — siehe `../_INDEX.md` D384 und A-30.
+## Gestalt des Befalls
 
-**Quelle:** Referenzbild von Flo, 16.08.2026. Vier Linien in je drei Mutationsstufen:
-Steinbock, Gämse, Alpenmurmel, Alpenschneehuhn.
+Flo hat am 20.12.2026 für den Faulbrand eine deutlich extremere Dark-Fantasy-Gestalt vorgegeben. Bei schwerem Befall kann ein einziges Organ das Tier fast vollständig übernehmen. Diese Vorgabe ersetzt die frühere Begrenzung auf bloßen Zuwachs, die Pflicht zum Pilzfächer und die jederzeit erkennbare Tierform aus der Fassung vom 16.08.2026. Die [Herkünfte und Spielzustände](BRACHLAND_Creature-Bible_v1.1.md) bleiben erhalten.
 
-## Die Regel in einem Satz
+### 1. Was der Betrachter sieht
 
-**Ein erkennbares Alpentier, auf dem etwas wächst.** Nicht ein Monster, das an ein
-Tier erinnert.
+| Visueller Entwurf | Körper und Verhalten |
+|---|---|
+| Gesund | Reale Anatomie und Gangart der Art oder unversehrte Bauform der Zuchtlinie. |
+| Leicht | Fell, Haut oder eine Fuge öffnet sich an der späteren Ansatzstelle. Das Tier reagiert auf einen Reiz dort zuerst. |
+| Mittel | Der Auswuchs unterbricht die Körperkontur. Die belastete Seite gibt bei jedem Schritt stärker nach. |
+| Schwer | Das übergroße Organ bestimmt Blickrichtung, Schwerpunkt und Bewegung. Ein Teil des Gesichts oder Rumpfs verschwindet in der Wucherung. |
+| Verhärtet | Das Organ dominiert den Körper. Nur einzelne Merkmale wie Schnauze, Pfote oder Zeichnung verraten den Wirt. Gewicht und eingeschränkte Beweglichkeit sind sichtbar. |
+| Gereinigt | Die Last ist fort. Eine eingezogene Narbe, eine kahle Stelle oder ein verzogener Spalt zeigt, wo sie saß. |
 
-## Was das Bild festlegt
-
-### 1. Das Tier bleibt das Tier
-
-Auf allen drei Stufen ist die Art auf den ersten Blick bestimmbar. Der Steinbock
-behält Hörner, Bart und Hufe; das Schneehuhn behält Schnabel, Kamm und Ständer. Die
-Silhouette wird schwerer und breiter, aber sie wird **nie** zu einer Fantasiegestalt.
-
-**Konsequenz für die Modelle:** Grundform aus der realen Anatomie, nicht aus einem
-Kreaturen-Entwurf. Wer die Mutation wegdenkt, muss ein Bestimmungsbuch-Tier übrig
-haben.
+Diese sechs Ansichten zeigen einen lebenden Wirt. Leicht, mittel und schwer zeigen Varianten desselben Spielzustands. Entwicklung, Trefferflächen, Kampfwerte und die zulässigen Übergänge bleiben unverändert. Verwachsene behalten ihren Ortsbezug. Menschen erhalten nur in der Handlung belegte Veränderungen.
 
 ### 2. Der Befall ist Pilz und Flechte, nicht Technik
 
@@ -56,16 +34,38 @@ nur den **Befall** — der bleibt auch am K7-Wolf Pilz und Biolicht, nicht ein
 zusätzliches Modul. Genau daran erkennt man, dass der Befall etwas ist, das dem
 Konstrukt *widerfährt*, und nicht Teil seiner Bauweise.
 
-### 3. Der Fächer ist das Leitmerkmal
+### 3. Eine Funktion übernimmt den Körper
 
-Alle vier Linien tragen ab Stufe 1 einen **Fächer aus Baumpilzen** an Flanke oder
-Hinterhand, der mit jeder Stufe wächst, bis er auf Stufe 3 fast so groß ist wie das
-Tier. Das ist das eine Merkmal, an dem man BRACHLAND-Kreaturen von jedem anderen
-Creature-Collector unterscheidet.
+- **Spürfuchs · Fadenwitwe „Marionette“** · Die [Silhouettenstudie](../bilder/zielbild/g150-spuerfuchs-studie-04.png) gibt die hohen, krummen Bögen und das Fadengeflecht vor. Für Körperhaltung und Bodenfreiheit gilt die [Schrittstudie](../bilder/zielbild/g150-spuerfuchs-studie-05.png). Die hängende Pose entfällt. Der lebende Fuchs trägt sein Gewicht auf den eigenen Pfoten. Die [erste Fadenwitwe](../bilder/zielbild/g150-spuerfuchs-studie-03.png) und die [Horchlamellen](../bilder/zielbild/g150-spuerfuchs-studie-02.png) bleiben Vergleichsentwürfe.
+- [Myzelmolch](../bilder/zielbild/g150-myzelmolch-studie-01.png) · Ein schwerer Sporenfächer hebt und senkt sich mit der Atmung. Der Bauch schleift über den Untergrund. Unter dem Myzel bleiben schwarzgelbe Inseln sichtbar.
+- [K7](../bilder/zielbild/g150-k7-studie-01.png) · Befall quillt zwischen den gleichmäßigen Klemmrippen hervor und drückt eine Seite auseinander. An den freiliegenden Rippen lässt sich die frühere Symmetrie ablesen.
+- [Flussvater](../bilder/zielbild/g150-flussvater-studie-02.png) · Zwei ungleich hohe Filterbögen öffnen sich wie Schleusentore. Die Reusenrippen spannen sich vor dem Angriff, Wasser läuft zwischen ihnen ab. Der geborstene Stahl stammt vom Wehr.
 
-**Regel:** Jede Linie hat genau **ein** Leitmerkmal (Design-Regel `merkmal` im
-Schema). Der Fächer ist die gemeinsame Klammer, nicht das Merkmal jeder einzelnen
-Linie.
+#### Schwerer Befall der Marionette
+
+In [Studie 06](../bilder/zielbild/g150-spuerfuchs-studie-06.png) wächst der vordere Bogen aus einem schweren, einseitigen Schulterwulst. Unter den dunklen, überlappenden Pilzkappen liegen helle Lamellen. Dicke Myzelstränge folgen den Rippen, umgreifen die Brust und verbinden den Wulst mit dem hinteren Fächer an Hüfte und Schwanzwurzel. Bis zu Ohr und Wange brechen nur noch einzelne rostrote Fellinseln durch das Geflecht. Das Auge bleibt sichtbar.
+
+Als Richtwert für die Modellierung dienen vier Fünftel der seitlich sichtbaren Rumpffläche. Kopf, Beine, Lunte und Bögen zählen dabei nicht mit. Die Verteilung darf auf beiden Seiten unterschiedlich sein. Ellenbogen und Sprunggelenke bleiben frei. Die Fäden zum Nacken müssen sich beim Wenden vom übrigen Geflecht abheben. Der Richtwert beschreibt allein die Gestaltung und hat keinen Einfluss auf die Heilbarkeit.
+
+#### Abgestorbener Wirt
+
+Anfangs fehlt Fell über verfärbter Haut. Später fallen Augenpartien ein, Ohrränder trocknen aus
+und erste Fasern treten frei. Beim schweren Befall senkt sich die Flanke. Geflochtenes Myzel zeichnet
+den Verlauf der Rippen nach und übernimmt die Zugrichtung schwindender Muskeln. Trockene Haut und
+feuchte Lamellen unterscheiden sich im Streiflicht. Eine kleine Kruste kann sich beim Schnappen lösen.
+
+Erst der Tod des Wirts setzt die Grenze zur Reinigung. Sichtbare Fläche und verlorene Lebenspunkte
+reichen dafür als Kriterium nicht aus. Beim Œntaler Spürfuchs schließen sich die Lider, ein Ohr sinkt
+ab und Stützfasern führen zum Vorderlauf. Die Pfoten tragen weiterhin das Gewicht.
+Siehe [Story-Bibel §2](BRACHLAND_Story-Bibel_v2.md) und [Spielprobe](../KOORDINATION.md#endwirt-und-feldbuch).
+
+#### Bewegungsregie der Marionette
+
+Der Befall bestimmt Ziel und Zeitpunkt. Der Körper führt die Bewegung mit dem natürlichen Gangbild eines Rotfuchses aus. Die Bögen wachsen aus Schultergürtel und Becken, ihre Enden bleiben oberhalb der Laufbahn der Beine. Bei jedem Schritt federn sie mit dem Rücken. Die Fäden enden an Nacken und Schulter und bleiben beim gleichmäßigen Laufen locker.
+
+Als Spielprobe schnürt der Fuchs mit gesenkter Nase an einer Spur entlang. Ein Faden spannt sich seitlich am Nacken, während die Nase noch der Spur folgt. Dann drehen sich Kopf und Blick gegen die bisherige Laufrichtung. Der Fuchs bremst, verlagert das Gewicht und setzt in die Kurve. Die Lunte gleicht die Drehung aus. Nach der Wende fallen die Fäden wieder locker. Der unheimliche Moment liegt darin, dass der Befall das Ziel schon kennt, bevor das Tier reagiert.
+
+Die Pfoten behalten in der Stützphase ihren Bodenkontakt. Nur der eigene Absprung oder die natürliche Schwebephase einer Gangart löst den ganzen Körper vom Boden. Kein Staksen, kein Dauerzucken, kein Anheben an den Fäden. Auch schwerer Befall lässt den Bewegungsablauf intakt.
 
 ### 4. Die Signalfarbe sind Leuchtpunkte, keine Flächen
 
@@ -88,46 +88,16 @@ erscheint **nur** am Befall, nie am Tier selbst.
 
 Kein Ton ist gesättigt. Der einzige kalte Akzent im Bild ist das Signal.
 
-### 6. Was die Stufen tun
+### 6. Abnahme
 
-| | Stufe 1 „Angepasst" | Stufe 2 „Durchdrungen" | Stufe 3 „Vollzogen" |
-|---|---|---|---|
-| Befallsanteil | ~15 % der Oberfläche | ~40 % | ~65 % |
-| Fächer | angedeutet, wenige Lamellen | halbe Körperlänge | fast körpergroß |
-| Silhouette | reales Tier | schwerer, breiter | massig, Rücken überwachsen |
-| Signalpunkte | wenige, nur am Fächer | über Rücken und Fächer | dicht, auch am Kopf |
-| Größe | 100 % | 115–125 % | 135–150 % |
+Für jeden Entwurf die Ansatzstelle am gesunden Modell markieren. Last, Bewegungsfreiheit und Boden- oder Wasserkontakt am gemeinsamen 3D-Körper prüfen. Bei Tageslicht aus Spielentfernung von vorn und von der Seite vergleichen. Auch in Graustufen ohne Leuchten müssen sich mittel, schwer und verhärtet durch ihre Umrisse unterscheiden. Material, Übergänge und Bewegung zusätzlich in Farbe aus der Nähe beurteilen.
 
-Der Aufstieg ist **Zuwachs**, nicht Umbau: Stufe 3 muss neben Stufe 1 als dasselbe
-Wesen lesbar sein.
+Für die [Spielabnahme](../KOORDINATION.md#figuren-vom-entwurf-bis-ins-spiel) müssen Angriffszeichen und Trefferraum lesbar bleiben. Bei Abweichungen Gestalt und Bewegungsablauf korrigieren. Bestehende Modellbudgets und Prüfungen bleiben in Kraft.
 
-### 7. Präsentation
+## Historische Referenz vom 16.08.2026
 
-Neutraler dunkler Hintergrund, Seitenansicht, weiches Licht von schräg vorn, Tier
-steht auf allen Vieren bzw. Ständern. Kein Boden, keine Effekte, keine Pose.
-
-## Was daraus für die Umsetzung folgt
-
-- **Prozedurale Silhouetten** (`src/world/kreaturgestalt.ts`) bleiben bis auf
-  Weiteres der Weltstand — mit **einer** Nachbesserung: Der Fächer gehört an jede
-  Kreatur, weil er das Leitmerkmal ist. Ohne ihn sieht man BRACHLAND nicht an.
-- **Modelle** werden Linie für Linie gebaut, nicht alle 200 auf einmal. Reihenfolge
-  nach Vorkommen im Spiel: Wurzelkeiler und Sporenhahn zuerst (je ~320 Vorkommen),
-  Kiemenbiber und Moderotter zuletzt (je ~30).
-- **Budget** je Modell bleibt bei 120 KB und dem `zielTris` der Kreatur — die
-  Referenz ändert das Aussehen, nicht die Physik des Auslieferungsbudgets.
-- Die vier Tiere des Referenzbildes sind **nicht** identisch mit dem Roster: Gämse
-  entspricht der Nebelgams, Steinbock dem Grathorn, Alpenschneehuhn hat noch keine
-  Linie. Alpenmurmel ebenfalls nicht. Beide sind Kandidaten für Kapitel 1.
-
-## Definition of Done (neues Kreaturenmodell)
-
-- **Input:** Linie aus `content/creatures/`, drei Stufen
-- **Output:** Art ohne Beschriftung bestimmbar · Fächer vorhanden und mit der Stufe
-  gewachsen · Signal nur als Punkt am Befall · unter `zielTris` und ~~120~~ **190 KB**
-- **Fehlerfall:** Tier nicht bestimmbar → Grundform überarbeiten, nicht den Befall
-  reduzieren
-- **Rollback:** Modell entfernen, prozedurale Silhouette greift automatisch
+**Quelle:** Referenzbild von Flo, 16.08.2026. Vier Linien in je drei Mutationsstufen:
+Steinbock, Gämse, Alpenmurmel, Alpenschneehuhn.
 
 ## Nachtrag 20.08.2026 — die Kette steht, drei Zahlen ändern sich
 

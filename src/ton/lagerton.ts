@@ -10,6 +10,7 @@
  */
 import { FELS_BILDTAKT_AN, HOF_BILDRUHE_AN } from '../world/echt.js';
 
+import { einstellungen } from '../spiel/einstellungen.js';
 import { audiogeraet } from './audiogeraet.js';
 
 const VOLL = 8, STILL = 45;
@@ -75,7 +76,21 @@ function knack(): void {
   q.start(t, Math.random() * 1.5, 0.08);
 }
 
+// Der Entfernungspegel ändert sich pro Bild. Lautstärke und Tabstatus
+// auch bei stehender Bildschleife nachführen, ohne das Menü je Bild abzufragen.
+let entfernung = 0, gesamt = 1;
+function stelleLagerpegel(): void {
+  const regler = einstellungen();
+  const stumm = typeof document !== 'undefined' && document.hidden && regler.wert('stumm-im-hintergrund') === true;
+  gesamt = stumm ? 0 : Number(regler.wert('lautstaerke-gesamt')) / 100;
+  if (master && ctx) master.gain.setTargetAtTime(entfernung * gesamt, ctx.currentTime, .02);
+}
+
 if (typeof window !== 'undefined') {
+  stelleLagerpegel();
+  einstellungen().abonniere('lautstaerke-gesamt', stelleLagerpegel);
+  einstellungen().abonniere('stumm-im-hintergrund', stelleLagerpegel);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', stelleLagerpegel);
   // Die teure Konstruktion faellt in den Leerlauf statt auf die erste Bewegung.
   // Es wird nichts verbunden oder abgespielt; ausstehende Vorbereitung und
   // mehrere Gesten teilen dank bereiteVor() denselben Kontext.
@@ -112,8 +127,11 @@ export function lagerTon(abstand: number, nacht: boolean): void {
   if (!ctx || !master || !murmelPegel) return;
   const t = ctx.currentTime;
   const nah = Math.max(0, Math.min(1, (STILL - abstand) / (STILL - VOLL)));
-  const ziel = nacht ? nah * nah * 0.35 : nah * nah * 0.12;
-  master.gain.setTargetAtTime(ziel, t, 0.3);
+  const ziel = nah * nah * (nacht ? 0.35 : 0.12);
+  if (ziel !== entfernung) {
+    entfernung = ziel;
+    master.gain.setTargetAtTime(ziel * gesamt, t, gesamt === 0 ? .02 : .3);
+  }
   // Stimmen nur nachts; tags sitzt man stumm am kalten Feuer.
   const wandel = 0.5 + 0.5 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
   murmelPegel.gain.setTargetAtTime(nacht ? 0.25 + 0.35 * wandel : 0, t, 0.15);

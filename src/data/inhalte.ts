@@ -9,6 +9,7 @@
  * Solange beides dasselbe ist, kostet die zweite Prüfung nur Millisekunden; sobald es
  * auseinanderläuft, fällt es beim Start auf statt mitten im Kampf.
  */
+import { FLUSSVATER_PROTOKOLL } from '../spiel/regentenprotokoll.js';
 import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, NARBE, Fassade, Wanderfigur, Revierkarte, Oekonomie } from './schema.js';
 import { baueRevierwelt, regelnAus } from '../spiel/reviere.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
@@ -47,6 +48,12 @@ export const KREATUREN = lade(kreaturRoh, Kreatur, 'Kreatur');
 export const REGENTEN = lade(regentRoh, Regent, 'Regent');
 export const GEGENSTAENDE = lade(gegenstandRoh, Gegenstand, 'Gegenstand');
 export const FRAGMENTE = lade(fragmentRoh, Fragment, 'Fragment');
+const protokoll = FLUSSVATER_PROTOKOLL;
+if (FRAGMENTE.has(protokoll.id) || REGENTEN.get(protokoll.regent)?.region !== protokoll.region) {
+  throw new Error(`Ungültige Zuordnung für Protokoll '${protokoll.id}'.`);
+}
+export const FUNDTEXTE = new Map<string, Pick<Fragment, 'id' | 'titel' | 'text'>>(FRAGMENTE);
+FUNDTEXTE.set(protokoll.id, protokoll);
 export const ORTE = lade(ortRoh, Ort, 'Ort');
 /** D291: Fassaden-Steckbriefe der story-relevanten Gebäude (leer, bis Fotos da sind). */
 export const FASSADEN = lade(fassadeRoh, Fassade, 'Fassade');

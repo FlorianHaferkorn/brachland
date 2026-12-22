@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PALETTE } from './palette.js';
+import { norduferboot } from './norduferboot.js';
 import { mulberry } from './props.js';
 
 export type InnenArt = 'stube' | 'wirtsstube' | 'stadel' | 'schuppen' | 'werkstatt';
@@ -50,7 +51,7 @@ function saat(id: string): number {
   return h >>> 0;
 }
 
-export function baueStube(art: InnenArt, id: string): Stubenbau {
+export function baueStube(art: InnenArt, id: string, spindOffen?: boolean): Stubenbau {
   const rnd = mulberry(saat(id));
   const { b, t, h } = RAUM[art];
   const teile: THREE.BufferGeometry[] = [];
@@ -217,7 +218,8 @@ export function baueStube(art: InnenArt, id: string): Stubenbau {
       break;
     }
     case 'schuppen': {
-      heu(-b * 0.22, -t * 0.18, 0.9, 0.45);   // das hereingetragene Stroh
+      if (spindOffen === undefined) heu(-b * 0.22, -t * 0.18, 0.9, 0.45);
+      else teile.push(norduferboot(spindOffen));
       kiste(0.5, 0.4, 0.5, b * 0.28, 0, -t * 0.3, S.holzDunkel, 0.2);
       kiste(0.45, 0.35, 0.4, b * 0.3, 0.4, -t * 0.32, S.holzHell, -0.1);
       // Die ausgehängte Tür, an die Wand gelehnt.

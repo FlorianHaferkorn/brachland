@@ -2,6 +2,15 @@
   "id": "flussvater",
   "name": "Der Flussvater",
   "region": "oental",
+  "ortstexte": {
+    "begegnung": "Das Wasser steht. Er wartet nicht, aber er kommt auch nicht.",
+    "rueckzug": "Zu früh. Ihr habt euch aus dem Stauwasser zurückgezogen.",
+    "sieg": "Der Flussvater ist besiegt. Sein Protokoll liegt offen. Mit den drei Reinkulturen lässt es sich umschreiben.",
+    "protokoll": "Das Protokoll des Flussvaters",
+    "heilung": "Das Protokoll ist umgeschrieben. Der Dunst über dem Stau reißt auf.",
+    "geheilt": "Das Tal ist geheilt",
+    "rueckkehr": "Die letzte Zeile im Protokoll bleibt leer. Am Ufer raschelt es."
+  },
   "basis": "Riesenwels",
   "merkmal": "Kläranlagen-Organik",
   "phasen": [

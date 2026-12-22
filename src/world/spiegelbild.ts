@@ -13,8 +13,35 @@
  * Stufe „Ultra“). Wasserflächen selbst werden für den Pass ausgeblendet (`userData.istWasser`).
  */
 import * as THREE from 'three';
+import { empfangsprofil, type Hangprofil } from './hangsicht.js';
+import { zeichneKronensicht } from './laubkarten.js';
+
+// D574. Die Szene ändert sich zwischen der Spiegelung (Priorität 0,5) und
+// dem Hauptbild (1) nicht. Die Kamera aktualisiert Three davon unabhängig.
+// Nach einem Vorlauf, anderem Renderziel-Durchgang oder ausgelassenem
+// Spiegel gilt wieder der normale Matrixlauf.
+const gespiegelt = new WeakMap<THREE.Scene, number>();
+export function zeichneNachSpiegel(gl: THREE.WebGLRenderer, szene: THREE.Scene, kamera: THREE.Camera): void {
+  const bild = gespiegelt.get(szene);
+  if (bild === undefined) { gl.render(szene, kamera); return; }
+  gespiegelt.delete(szene);
+  const an = szene.matrixWorldAutoUpdate;
+  try {
+    if (bild === gl.info.render.frame) szene.matrixWorldAutoUpdate = false;
+    zeichneKronensicht(gl, szene, kamera);
+  } finally { szene.matrixWorldAutoUpdate = an; }
+}
+
+/** Reine Gelände-, Karten- und Propgruppen enthalten keine Empfänger,
+ * Brechungsmaterialien oder Halmpuffer. Gezeichnet werden sie weiterhin. */
+function sucheEmpfaenger(o: THREE.Object3D, pruefe: (objekt: THREE.Object3D) => void): void {
+  if (!o.visible || o.userData.ohneSpiegelEmpfang) return;
+  if (o instanceof THREE.Mesh) pruefe(o);
+  for (let i=0; i<o.children.length; i++) sucheEmpfaenger(o.children[i], pruefe);
+}
 
 /** Uniforms, die jedes Wassermaterial teilt. `an` 0 = kein Spiegelbild in diesem Bild. */
+export const SPIEGELSICHT = new THREE.Frustum();
 export const SPIEGELBILD = {
   karte: { value: null as THREE.Texture | null },
   matrix: { value: new THREE.Matrix4() },
@@ -96,58 +123,110 @@ export class SpiegelAusschnitt {
 export class SpiegelEmpfaenger {
   private readonly sicht = new THREE.Frustum();
   private readonly spiegelSicht = new THREE.Frustum();
+  // Ein schräg durch das Bild laufender Bach belegt nur einen Teil seines
+  // Begrenzungsrechtecks. Die vier Diagonalen schließen dessen leere Ecken aus.
+  private readonly diagonalen = new THREE.Box2();
+  private readonly gruppeDiagonal = new THREE.Box2();
+  private readonly kanten = Array.from({length: 4}, () => new THREE.Plane());
+  private readonly ecke = new THREE.Vector3();
+  private rand = Infinity;
+  private readonly ufer = typeof location === 'undefined' || new URLSearchParams(location.search).get('spiegelufer') !== '0';
+  private readonly winkel = typeof location === 'undefined' || new URLSearchParams(location.search).get('spiegelwinkel') !== '0';
+
+  constructor() {
+    if (!this.winkel) return;
+    const trifft = this.spiegelSicht.intersectsBox;
+    this.spiegelSicht.intersectsBox = box => {
+      if (!trifft.call(this.spiegelSicht,box)) return false;
+      if (this.rand === Infinity) return true;
+      for (const p of this.kanten) {
+        const n = p.normal;
+        this.ecke.set(n.x >= 0 ? box.max.x : box.min.x, n.y >= 0 ? box.max.y : box.min.y,
+          n.z >= 0 ? box.max.z : box.min.z);
+        if (p.distanceToPoint(this.ecke) < 0) return false;
+      }
+      return true;
+    };
+  }
   private readonly matrix = new THREE.Matrix4();
   private readonly skala = new THREE.Matrix4();
   private readonly box = new THREE.Box3();
-  private readonly punkt = new THREE.Vector4();
   private readonly puffer = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   private readonly schnitt = [new THREE.Plane(), new THREE.Plane()];
   private readonly fallbackschnitt = Array.from({length: 2}, () =>
     Array.from({length: 12}, () => new THREE.Vector3()));
   private readonly uv = new THREE.Box2();
+  private readonly wellen = typeof location === 'undefined' || new URLSearchParams(location.search).get('spiegelwellen') !== '0';
+  private readonly achse = new THREE.Vector3();
+  private readonly randUV = new THREE.Vector4();
+  private readonly gesamtUV = new THREE.Box2();
   private readonly cache = new WeakMap<THREE.BufferGeometry, {
     position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; index: THREE.BufferAttribute | null;
     version: number; indexstand: number; gruppen: THREE.Box3[];
+    normal: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
+    normalstand: number; lot: number[];
   }>();
 
   private gruppen(geo: THREE.BufferGeometry) {
     const position = geo.getAttribute('position'), index = geo.getIndex();
     const version = 'data' in position ? position.data.version : position.version;
+    const normal = geo.getAttribute('normal');
+    const normalstand = !normal ? -1 : 'data' in normal ? normal.data.version : normal.version;
     const alt = this.cache.get(geo);
     if (alt && alt.position === position && alt.index === index && alt.version === version
-      && alt.indexstand === (index?.version ?? 0)) return alt;
-    const gruppen: THREE.Box3[] = [];
+      && alt.indexstand === (index?.version ?? 0) && alt.normal === normal && alt.normalstand === normalstand) return alt;
+    const gruppen: THREE.Box3[] = [], lot: number[] = [];
     const anzahl = index?.count ?? position.count;
     // Je 16 aufeinanderfolgende Dreiecke: lange Bandkacheln bleiben auch an der Nahgrenze lokal.
     for (let i = 0; i < anzahl; i += 48) {
       const box = new THREE.Box3();
-      for (let j = i; j < Math.min(i + 48, anzahl); j++)
-        box.expandByPoint(this.puffer[0].fromBufferAttribute(position, index ? index.getX(j) : j));
+      let minY = normal ? 1 : -1;
+      for (let j = i; j < Math.min(i + 48, anzahl); j++) {
+        const k = index ? index.getX(j) : j;
+        box.expandByPoint(this.puffer[0].fromBufferAttribute(position, k));
+        if (normal) minY = Math.min(minY, this.puffer[0].fromBufferAttribute(normal, k).normalize().y);
+      }
+      lot.push(minY);
       gruppen.push(box);
     }
-    const neu = { position, index, version, indexstand: index?.version ?? 0, gruppen };
+    const neu = { position, index, version, indexstand: index?.version ?? 0, gruppen, normal, normalstand, lot };
     this.cache.set(geo, neu);
     return neu;
   }
 
   private sammle(x: number, y: number, z: number, spiegel: THREE.Matrix4): boolean {
-    const p = this.punkt.set(x,y,z,1).applyMatrix4(spiegel);
-    if (!(p.w > .001)) return false;
-    const u = p.x / p.w, v = p.y / p.w;
+    // Nur UV und Nenner werden gebraucht. Keine Zwischenergebnisse in
+    // einen Vector4 schreiben, insbesondere nicht für jeden Dreieckspunkt.
+    const m = spiegel.elements;
+    const w = m[3]*x + m[7]*y + m[11]*z + m[15];
+    if (!(w > .001)) return false;
+    const u = (m[0]*x + m[4]*y + m[8]*z + m[12])/w;
+    const v = (m[1]*x + m[5]*y + m[9]*z + m[13])/w;
     this.uv.min.x = Math.min(this.uv.min.x, u); this.uv.max.x = Math.max(this.uv.max.x, u);
     this.uv.min.y = Math.min(this.uv.min.y, v); this.uv.max.y = Math.max(this.uv.max.y, v);
+    if (this.winkel) {
+      const {min,max} = this.gruppeDiagonal;
+      min.x = Math.min(min.x,u+v); max.x = Math.max(max.x,u+v);
+      min.y = Math.min(min.y,u-v); max.y = Math.max(max.y,u-v);
+    }
     return true;
   }
 
-  /** Für eine vollständig sichtbare Gruppe reichen die acht Ecken ihrer Hülle.
-   * Mit positivem homogenem Nenner liegen alle UV-Extrema des Kastens auf den Ecken. */
+  /** Bit je Frustumebene, die die Hülle schneiden kann. */
+  private schnitte(): number {
+    let maske = 0;
+    const { min, max } = this.box;
+    for (let i=0; i<6; i++) {
+      const ebene = this.sicht.planes[i], n = ebene.normal;
+      if (ebene.constant + n.x * (n.x >= 0 ? min.x : max.x) + n.y * (n.y >= 0 ? min.y : max.y) +
+        n.z * (n.z >= 0 ? min.z : max.z) <= 1e-7) maske |= 1 << i;
+    }
+    return maske;
+  }
+
+  /** Bei positivem homogenem Nenner liegen die UV-Extrema auf den Ecken. */
   private sichtbareBox(spiegel: THREE.Matrix4): boolean {
     const { min, max } = this.box;
-    for (const ebene of this.sicht.planes) {
-      const n = ebene.normal;
-      if (ebene.constant + n.x * (n.x >= 0 ? min.x : max.x) + n.y * (n.y >= 0 ? min.y : max.y) +
-        n.z * (n.z >= 0 ? min.z : max.z) < 0) return false;
-    }
     const m = spiegel.elements;
     if (m[15] + m[3] * (m[3] >= 0 ? min.x : max.x) + m[7] * (m[7] >= 0 ? min.y : max.y) +
       m[11] * (m[11] >= 0 ? min.z : max.z) <= .001) return false;
@@ -157,10 +236,11 @@ export class SpiegelEmpfaenger {
   }
 
   /** Nahe oder nur teilweise sichtbare Dreiecke exakt am erweiterten Hauptfrustum und Höhenband schneiden. */
-  private dreieck(spiegel: THREE.Matrix4): boolean {
+  private dreieck(spiegel: THREE.Matrix4, maske: number): boolean {
     let quelle = this.fallbackschnitt[0], ziel = this.fallbackschnitt[1], n = 3;
     for (let i = 0; i < 3; i++) quelle[i].copy(this.puffer[i]);
     for (let i = 0; i < 8 && n; i++) {
+      if (!(maske & (1 << i))) continue;
       const ebene = i < 6 ? this.sicht.planes[i] : this.schnitt[i-6];
       let m = 0, a = quelle[n-1], da = ebene.distanceToPoint(a);
       for (let j = 0; j < n; j++) {
@@ -179,7 +259,10 @@ export class SpiegelEmpfaenger {
   }
 
   begrenze(kamera: THREE.PerspectiveCamera, spiegel: THREE.Matrix4, h: number, breite: number,
-    hoehe: number, wasser: readonly THREE.Mesh[], rahmen: THREE.Vector4, band = .6, versatz = .03): void {
+    hoehe: number, wasser: readonly THREE.Mesh[], rahmen: THREE.Vector4, band = .6, versatz = .03, hang?: Hangprofil): void {
+    this.rand = Infinity;
+    this.diagonalen.makeEmpty();
+    this.gruppeDiagonal.makeEmpty();
     if (kamera.reversedDepth || kamera.coordinateSystem !== THREE.WebGLCoordinateSystem) return;
     this.skala.makeScale(1/(1+4/breite),1/(1+4/hoehe),1);
     this.matrix.multiplyMatrices(this.skala,kamera.projectionMatrix).multiply(kamera.matrixWorldInverse);
@@ -188,6 +271,38 @@ export class SpiegelEmpfaenger {
     this.schnitt[0].normal.set(0,1,0); this.schnitt[0].constant = rand-h;
     this.schnitt[1].normal.set(0,-1,0); this.schnitt[1].constant = rand+h;
     this.uv.makeEmpty();
+    const eng = this.wellen && versatz === 2 * WEHR_SPIEGEL.normalenversatz;
+    let nurEinheitsnormalen = eng;
+    const lotAchse = this.achse.set(0,1,0).transformDirection(kamera.matrixWorldInverse);
+    const gesamt = this.gesamtUV.makeEmpty();
+    const randUV = this.randUV.setScalar(versatz);
+    // Einheitsnormalen auf der oberen Halbkugel. Ist die Blickachse
+    // abwärts geneigt, liegt die größte Projektion auf dem Horizont.
+    const anteil = (a: number) => (a < 0 ? Math.sqrt(Math.max(0,1-a*a)) : 1) - a;
+    const pruefen = this.ufer && hang;
+    // Ein Stück im Inneren der bereits benötigten Spiegelhülle hat keinen
+    // Einfluss mehr auf das Ergebnis. Nur neue Extremwerte am Hang prüfen.
+    const abschliessen = (einzeln=false) => {
+      if (this.uv.isEmpty()) return;
+      const x0=this.uv.min.x-randUV.x, y0=this.uv.min.y-randUV.y;
+      const x1=this.uv.max.x+randUV.z, y1=this.uv.max.y+randUV.w;
+      const erweitert=x0<gesamt.min.x || y0<gesamt.min.y || x1>gesamt.max.x || y1>gesamt.max.y ||
+        (this.winkel && !this.diagonalen.containsBox(this.gruppeDiagonal));
+      if (erweitert) {
+        if (pruefen && einzeln) {
+          this.box.setFromPoints(this.puffer);
+          this.box.min.y=Math.max(this.box.min.y,h-rand);
+          this.box.max.y=Math.min(this.box.max.y,h+rand);
+        }
+        if (!pruefen || !pruefen.verdeckt(kamera.position,this.sicht,this.box,true)) {
+          gesamt.min.x=Math.min(gesamt.min.x,x0); gesamt.min.y=Math.min(gesamt.min.y,y0);
+          gesamt.max.x=Math.max(gesamt.max.x,x1); gesamt.max.y=Math.max(gesamt.max.y,y1);
+          if (this.winkel) this.diagonalen.union(this.gruppeDiagonal);
+        }
+      }
+      this.gruppeDiagonal.makeEmpty();
+      this.uv.makeEmpty();
+    };
     for (const mesh of wasser) {
       if (!mesh.layers.test(kamera.layers)) continue;
       const geo = mesh.geometry;
@@ -197,27 +312,95 @@ export class SpiegelEmpfaenger {
       if (!geo.boundingBox) geo.computeBoundingBox();
       this.box.copy(geo.boundingBox!).applyMatrix4(mesh.matrixWorld);
       if (this.box.min.y > h+rand || this.box.max.y < h-rand || !this.sicht.intersectsBox(this.box)) continue;
-      const {position,index,gruppen} = this.gruppen(geo);
+      const {position,index,gruppen,lot} = this.gruppen(geo);
+      const m = mesh.material, w = mesh.matrixWorld.elements;
+      const profil = eng && !Array.isArray(m) && m.userData.spiegelWellen;
+      // Unbekannte Empfänger dürfen beide UV-Komponenten unabhängig auslenken.
+      if (profil !== 'fluss' && profil !== 'normal') nurEinheitsnormalen = false;
+      const verschoben = w[0]===1 && w[5]===1 && w[10]===1 && w[15]===1 &&
+        !w[1] && !w[2] && !w[3] && !w[4] && !w[6] && !w[7] && !w[8] && !w[9] && !w[11];
+      const waagerecht = verschoben && profil === 'fluss' && !Array.isArray(m) &&
+        !('flatShading' in m && m.flatShading) && !geo.morphAttributes.normal;
+      const neigung = waagerecht && this.ufer && !Array.isArray(m) && m.userData.spiegelNeigung;
+      const steine: readonly number[][] = neigung && !Array.isArray(m) ? m.userData.spiegelSteine ?? [] : [];
+      randUV.setScalar(profil === 'normal' ? .03 : versatz);
       for (let i = 0; i < gruppen.length; i++) {
-        this.box.copy(gruppen[i]).applyMatrix4(mesh.matrixWorld);
+        // Die meisten Gruppen sind nur verschoben. Bereits vor dem
+        // Transformieren aller acht Ecken das feste Höhenband prüfen.
+        const g = gruppen[i];
+        if (verschoben) {
+          if (g.min.y+w[13] > h+rand || g.max.y+w[13] < h-rand) continue;
+          this.box.min.set(g.min.x+w[12],g.min.y+w[13],g.min.z+w[14]);
+          this.box.max.set(g.max.x+w[12],g.max.y+w[13],g.max.z+w[14]);
+        } else this.box.copy(g).applyMatrix4(mesh.matrixWorld);
+        const unten = this.box.min.y < h-rand, oben = this.box.max.y > h+rand;
         this.box.min.y = Math.max(this.box.min.y,h-rand); this.box.max.y = Math.min(this.box.max.y,h+rand);
         if (this.box.isEmpty() || !this.sicht.intersectsBox(this.box)) continue;
-        if (this.sichtbareBox(spiegel)) continue;
+        if (waagerecht) {
+          // Interpolation und anschließende Normierung bleiben im Kegel
+          // der Ecknormalen um das Lot. Sein Radius ist die Sehnenlänge.
+          if (lot[i] > 0) {
+            const r = Math.sqrt(2-2*lot[i]) + .002;
+            const {x,y} = lotAchse;
+            randUV.set(anteil(-x)+r, anteil(-y)+r, anteil(x)+r, anteil(y)+r)
+              .multiplyScalar(WEHR_SPIEGEL.normalenversatz).clampScalar(0,versatz);
+            if (neigung) {
+              let hub = neigung;
+              const { min, max } = this.box;
+              for (let k=0; k<steine.length; k++) {
+                const x = steine[k][0], z = steine[k][1], radius = steine[k][2];
+                if (max.x>=x-radius && min.x<=x+radius && max.z>=z-radius && min.z<=z+radius) hub+=.34;
+              }
+              // Die geglättete Flussnormale dreht höchstens bis zum Lot
+              // (Sehnenlänge r). Bei rein horizontaler Störung bleibt die
+              // Länge vor Normierung >= lot. Damit ist der zweite Weg auf
+              // der Einheitskugel höchstens hub / lot.
+              const grenze = (r + hub/lot[i] + .003)*WEHR_SPIEGEL.normalenversatz;
+              randUV.clampScalar(0, grenze);
+            }
+          } else randUV.setScalar(versatz);
+        }
+        // Getrennte Wasserflächen können in derselben Gruppe liegen.
+        // Dann kann die Box zwischen den Dreiecken weit über den Bach ragen.
+        const gross = eng && this.ufer &&
+          (this.box.max.x-this.box.min.x>6 || this.box.max.z-this.box.min.z>6);
+        const schnitte = this.schnitte();
+        if (!gross && !schnitte && this.sichtbareBox(spiegel)) { abschliessen(); continue; }
         // Das Lesen der übrigen Banddreiecke entfällt bereits auf Gruppenebene.
         // Projiziert wird nur der Anteil der Dreiecke, den der Wassershader erreichen kann.
+        // Bei angeschnittenem Höhenband kann ein vorher außerhalb liegender
+        // Punkt eine Seitenebene kreuzen. Die Reihenfolge der acht Schnitte
+        // und damit auch den Rundungspfad in diesem Fall beibehalten.
+        const maske = (unten || oben ? 63 : schnitte) | (unten ? 64 : 0) | (oben ? 128 : 0);
         const ende = Math.min((i+1)*48,index?.count ?? position.count);
         for (let j = i*48; j+2 < ende; j+=3) {
           for (let k = 0; k < 3; k++) this.puffer[k]
             .fromBufferAttribute(position,index ? index.getX(j+k) : j+k).applyMatrix4(mesh.matrixWorld);
-          if (!this.dreieck(spiegel)) return;
+          if (!this.dreieck(spiegel,maske)) return;
+          if (gross) abschliessen(true);
         }
+        if (!gross) abschliessen();
       }
     }
-    if (this.uv.isEmpty()) { rahmen.set(0,0,0,0); return; }
-    const x = Math.max(rahmen.x, Math.floor((this.uv.min.x-versatz)*breite)-2);
-    const y = Math.max(rahmen.y, Math.floor((this.uv.min.y-versatz)*hoehe)-2);
-    const rechts = Math.min(rahmen.x+rahmen.z, Math.ceil((this.uv.max.x+versatz)*breite)+2);
-    const oben = Math.min(rahmen.y+rahmen.w, Math.ceil((this.uv.max.y+versatz)*hoehe)+2);
+    if (gesamt.isEmpty()) { rahmen.set(0,0,0,0); return; }
+    if (this.winkel) {
+      // Die Differenz zweier Einheitsnormalen hat Länge höchstens zwei.
+      // Projektion auf (1,±1) und Reserve für die bilinearen Nachbarn.
+      this.rand = (nurEinheitsnormalen ? Math.SQRT2 : 2)*versatz + 3/breite + 3/hoehe;
+      const {min,max} = this.diagonalen;
+      const m = spiegel.elements;
+      for (let i=0; i<4; i++) {
+        const x = i&1 ? -1 : 1, y = i<2 ? x : -x;
+        const w = this.rand + (i===0 ? -min.x : i===1 ? max.x : i===2 ? -min.y : max.y);
+        this.kanten[i].setComponents(
+          x*m[0]+y*m[1]+w*m[3], x*m[4]+y*m[5]+w*m[7],
+          x*m[8]+y*m[9]+w*m[11], x*m[12]+y*m[13]+w*m[15]);
+      }
+    }
+    const x = Math.max(rahmen.x, Math.floor(gesamt.min.x*breite)-2);
+    const y = Math.max(rahmen.y, Math.floor(gesamt.min.y*hoehe)-2);
+    const rechts = Math.min(rahmen.x+rahmen.z, Math.ceil(gesamt.max.x*breite)+2);
+    const oben = Math.min(rahmen.y+rahmen.w, Math.ceil(gesamt.max.y*hoehe)+2);
     rahmen.set(x,y,Math.max(0,rechts-x),Math.max(0,oben-y));
   }
 
@@ -240,6 +423,7 @@ export class Spiegelbild {
   private starreFelder: THREE.Mesh[] = [];
   private teilpruefung: THREE.Mesh[] = [];
   private verborgen: THREE.Mesh[] = [];
+  private readonly gemeinsam: boolean;
   private readonly empfaenger = new SpiegelEmpfaenger();
   private bild = 0;
   private readonly ausschnitt = new SpiegelAusschnitt();
@@ -252,6 +436,7 @@ export class Spiegelbild {
 
   constructor(private readonly wehr = false, private readonly feldSicht = false,
     private readonly teilViewport = false) {
+    this.gemeinsam = wehr && (typeof location === 'undefined' || new URLSearchParams(location.search).get('spiegelgruppe') !== '0');
     SPIEGELBILD.karte.value = this.ziel.texture;
   }
 
@@ -259,6 +444,7 @@ export class Spiegelbild {
 
   /** Vor dem Hauptbild aufrufen. */
   aktualisiere(gl: THREE.WebGLRenderer, szene: THREE.Scene, kamera: THREE.PerspectiveCamera): void {
+    gespiegelt.delete(szene);
     const k = kamera.position;
     let beste: Spiegelflaeche | null = null, bestAbstand = Infinity;
     for (const f of flaechen) {
@@ -299,7 +485,7 @@ export class Spiegelbild {
     if (!this.ziel.scissor.z || !this.ziel.scissor.w) { SPIEGELBILD.an.value = 0; return; }
     this.wasser.length = this.empfang.length = this.starreFelder.length = this.teilpruefung.length = this.verborgen.length = 0;
     let brauchtVolleGeometrie = gl.shadowMap.needsUpdate;
-    szene.traverseVisible(o => {
+    const pruefe = (o: THREE.Object3D) => {
       if (!(o instanceof THREE.Mesh)) return;
       const m = o.material;
       if (Array.isArray(m) ? m.some(x => x.userData.istWasser) : m.userData.istWasser) {
@@ -316,8 +502,11 @@ export class Spiegelbild {
         if (o.frustumCulled && (o.geometry.hasAttribute('aZelle') || o.geometry.hasAttribute('aFenster')))
           this.teilpruefung.push(o);
       }
-    });
-    this.empfaenger.begrenze(kamera, SPIEGELBILD.matrix.value, h, b, hh, this.empfang, this.ziel.scissor, profil.hoehenband, versatz);
+    };
+    if (this.gemeinsam) sucheEmpfaenger(szene, pruefe);
+    else szene.traverseVisible(pruefe);
+    this.empfaenger.begrenze(kamera, SPIEGELBILD.matrix.value, h, b, hh, this.empfang, this.ziel.scissor, profil.hoehenband, versatz,
+      this.wehr ? empfangsprofil(szene) : undefined);
     if (!this.ziel.scissor.z || !this.ziel.scissor.w) { SPIEGELBILD.an.value = 0; return; }
     this.ziel.scissorTest = this.ziel.scissor.z < b || this.ziel.scissor.w < hh;
 
@@ -362,7 +551,14 @@ export class Spiegelbild {
         for (const teil of this.teilpruefung)
           if (teil.visible && teil.geometry.hasAttribute('aFenster')) teil.userData.halmfensterGesetzt = true;
       }
-      gl.render(szene, r);
+      if (this.gemeinsam) zeichneKronensicht(gl, szene, r);
+      else gl.render(szene, r);
+      // Die Wasseroberfläche liest nur die Farbe. Die nächste Aufnahme
+      // löscht die Tiefe ohnehin unabhängig von der letzten Kamerapose.
+      if (this.wehr && gl.getRenderTarget() === this.ziel) {
+        const kontext = gl.getContext() as WebGL2RenderingContext;
+        kontext.invalidateFramebuffer(kontext.FRAMEBUFFER,[kontext.DEPTH_ATTACHMENT]);
+      }
     } finally {
       delete r.userData.laubSpiegelsicht;
       for (const netz of this.starreFelder) delete netz.userData.spiegelfeldSicht;
@@ -380,6 +576,11 @@ export class Spiegelbild {
       for (const o of this.verborgen) o.visible = true;
     }
 
+    // Die nächste Spiegelung nutzt die letzte vollständige Sonnenkarte.
+    if (sicht) SPIEGELSICHT.copy(sicht);
+    else SPIEGELSICHT.setFromProjectionMatrix(this.volleProjektion.multiplyMatrices(r.projectionMatrix,r.matrixWorldInverse),
+      r.coordinateSystem,r.reversedDepth);
+    if (this.gemeinsam && szene.matrixWorldAutoUpdate) gespiegelt.set(szene, gl.info.render.frame);
     SPIEGELBILD.hoehe.value = h;
     SPIEGELBILD.an.value = 1;
   }

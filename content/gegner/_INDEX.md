@@ -38,6 +38,7 @@ owns: *.json
 | `wolf.json` | K7-Wolf, Alt-Tech/Frost: Doppelbiss (Kette), Linien links/rechts. Reinigen 4,25 s / 4 Griffe |
 | `fuchs.json` | Spürfuchs, Alt-Tech: schnell und schwach, Linie unten. Reinigen 2,5 s / 3 Griffe |
 | `gams.json` | Nebelgams, Stein: kurzer Kopfstoss mit weitem Rückstoss. Reinigen 4,0 s / 3 Griffe von 1,6 s |
+| `myzelmolch.json` | Fahlmoos, befallener Myzelmolch am Graben. Vorhandenes Modell und Begegnung mit der Marke. |
 | `wegelagerer.json` | Mensch mit Klinge: Linienfolge, Deckung, liest die Spielerin |
 | `speermann.json` | Mensch mit Speer: sticht aus 3 m, deckt unten |
 | `axtmann.json` | Mensch mit Axt: langsam, ein Treffer kostet ein Drittel des Lebens |

@@ -1,5 +1,6 @@
 /** CPU-Profil desselben spielbaren Laufs wie vergleich.mjs, ohne Video.
- * node tools/mess/cpuprofil.mjs <neuer-name> [url-zusatz] [port] [build-verzeichnis] [x,z,grad|feldweg|hofwest|ort:kennung] [ausreisser-ms]
+ * node tools/mess/cpuprofil.mjs <neuer-name> [url-zusatz] [port] [build-verzeichnis] [x,z,grad|feldweg|hofwest|torfanlauf|ort:kennung] [ausreisser-ms]
+ * torfanlauf mit leerem URL-Zusatz nutzt MESS_TORFUHR=fest|lauf|versetzt.
  * MESS_GANG=1 misst denselben zehnsekündigen W-Gang wie bildrate.mjs, ohne zusätzliche Lookparameter.
  * node tools/mess/cpuprofil.mjs --pruefe-feldweg .cache/mess/<name>/bericht.json
  * feldweg wiederholt den 12-s-Sprint in Œntal aus D552, 1440×900, Dämmerung. Tageslicht mit zeit=.39.
@@ -41,6 +42,13 @@ function feldwegBefund(bericht) {
   return fehler;
 }
 
+if (process.argv[2] === '--pruefe-torfanlauf') {
+  const { bodenBefund } = await import('./torfanlauf.mjs');
+  const fehler = bodenBefund(JSON.parse(readFileSync(process.argv[3], 'utf8')));
+  console.log(JSON.stringify({ fehler }, null, 2));
+  process.exit(fehler.length ? 1 : 0);
+}
+
 if (process.argv[2] === '--pruefe-feldweg') {
   const bericht = JSON.parse(readFileSync(process.argv[3], 'utf8'));
   const fehler = feldwegBefund(bericht);
@@ -49,7 +57,8 @@ if (process.argv[2] === '--pruefe-feldweg') {
 }
 
 const [name, extra = '', port = '4174', build = '.cache/cpuprofil-build', strecke = '0,0,310', schwellenText = '100'] = process.argv.slice(2);
-const weg = messroute(strecke);
+const torf = strecke === 'torfanlauf' ? await import('./torfanlauf.mjs') : null;
+const weg = torf?.weg ?? messroute(strecke);
 const feldweg = strecke === 'feldweg';
 const gang = !feldweg && !weg && process.env.MESS_GANG === '1';
 const [width, height] = (process.env.MESS_FORMAT ?? (feldweg ? '1440x900' : '960x540')).split('x').map(Number);
@@ -90,7 +99,7 @@ if (gruenVerzug !== null) {
   });
 }
 let messen = false;
-await seite.addInitScript(feldweg => {
+await seite.addInitScript(({ feldweg, torf }) => {
   const messung = { aufrufe: {}, tasten: [] };
   window.__cpuAudio = messung;
   window.__cpuUploads = [];
@@ -106,7 +115,8 @@ await seite.addInitScript(feldweg => {
         const dauerMs = performance.now() - beginnMs;
         const bild = name === 'texSubImage2D' ? args.at(-1) : null;
         const quelle = bild?.currentSrc || bild?.src;
-        if (dauerMs >= 2 || (feldweg && /\/streu-karten-(farbe|normal)\.webp(?:[?#]|$)/.test(quelle))) {
+        if (dauerMs >= 2 || (torf && /\/boden(?:flach|busch)-karten-(farbe|normal)\.webp(?:[?#]|$)/.test(quelle))
+          || (feldweg && /\/streu-karten-(farbe|normal)\.webp(?:[?#]|$)/.test(quelle))) {
           const programm = name === 'getProgramInfoLog' || (feldweg && name !== 'texSubImage2D')
             ? window.__cpuRenderer?.info.programs?.find(p => p.program === args[0])
             : undefined;
@@ -163,12 +173,13 @@ await seite.addInitScript(feldweg => {
     } });
   }
   window.addEventListener('keydown', e => { messung.tasten.push({ code: e.code, zeitMs: performance.now() }); }, { capture: true });
-}, feldweg);
+}, { feldweg, torf: !!torf });
 seite.on('pageerror', e => fehler.push(String(e)));
 seite.on('console', m => { if (m.type() === 'error') fehler.push(m.text()); });
 seite.on('request', r => { if (messen && r.url().endsWith('.glb')) anfragen.push({ zeit: Date.now(), url: r.url() }); });
 try {
   const adresse = new URL(`http://127.0.0.1:${port}/?absetzen=${ort}${gang ? '' : '&zeit=0.26&kontur=0'}${extra}`);
+  if (torf) adresse.search = torf.parameter(extra);
   if (feldweg) {
     const parameter = new URLSearchParams(extra.replace(/^[?&]/, ''));
     parameter.set('region', 'oental');
@@ -238,6 +249,7 @@ try {
   if (weg) await seite.waitForTimeout(750);
   messen = true;
   let route;
+  const uhr = torf && await torf.beginne(seite);
   if (weg) {
     route = await laufeHofwestroute(seite);
     if (route.fehler) fehler.push(route.fehler);
@@ -334,6 +346,15 @@ try {
     samples: profile.samples?.length ?? 0, topSelbst: [...rang].sort((a, b) => b.selbstMs - a.selbstMs).slice(0, 60),
     topInklusive: [...rang].sort((a, b) => b.inklusiveMs - a.inklusiveMs).slice(0, 60), langeBilder, audio, uploads, programme, vorlauf, route, hud, anfragen, fehler,
     hinweis: 'Sampling-Hauptthread, weder GPU-Zeit noch kausaler Beweis fuer Bildausreisser; Profiler erzeugt Eigenlast.' };
+  if (torf) {
+    bericht.torf = await torf.befund(seite, route, uhr);
+    bericht.torf.cpuBildIndizes = torf.cpuBildIndizes(langeBilder);
+    bericht.torf.bodenBefund = torf.bodenBefund(bericht);
+    if (bericht.torf.bodenBefund.length) {
+      console.error(bericht.torf.bodenBefund.join('\n'));
+      process.exitCode = 1;
+    }
+  }
   if (feldweg) {
     bericht.feldwegBefund = feldwegBefund(bericht);
     if (bericht.feldwegBefund.length) { console.error(bericht.feldwegBefund.join('\n')); process.exitCode = 1; }

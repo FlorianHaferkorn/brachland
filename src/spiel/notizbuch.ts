@@ -14,7 +14,7 @@
  * (`wanderfigur-<id>:<n>` in `orte`, geschrieben in `main.tsx` `oeffneOrt`) — ohne sie wäre der Satz
  * einer Figur fort, sobald sie weiterzieht.
  *
- * Reines Modul ohne three.js und React (`tests/notizbuch.test.ts`). Eine Anzeige gibt es noch nicht.
+ * Reines Modul ohne three.js und React. Das Heft zeigt die gehörten Stationen im Menü.
  */
 import type { Auftrag, Fragment, Ort, Wanderfigur } from '../data/schema.js';
 
@@ -40,6 +40,8 @@ export interface Notiz {
   quelle: string;
   /** Wo, in Worten — nur wo es sich nicht aus `quelle` ergibt (Station einer Wanderfigur). */
   wo?: string;
+  /** Stabile Kennung eines Gesprächs an einer Station. */
+  station?: { figur: string; nummer: number };
   /** Der Wortlaut, unverändert aus den Inhalten. */
   text: string;
   /** Nur bei Aufträgen: der Titel, unter dem der Geber es gesagt hat. */
@@ -64,12 +66,21 @@ export function notizbuch(stand: Heftstand, inhalt: Heftinhalt): Notiz[] {
     const f = inhalt.fragmente.find(x => x.id === id);
     if (f) raus.push({ art: 'gelesen', quelle: f.titel, text: f.text });
   }
+  const vermerkt = new Set<string>();
   for (const id of stand.orte) {
     const st = STATION.exec(id);
     if (st) {
       const figur = inhalt.figuren.find(x => x.id === st[1]);
-      const station = figur?.stationen[Number(st[2])];
-      if (figur && station) raus.push({ art: 'gesagt', quelle: figur.name, wo: station.wo, text: station.text });
+      const nummer = Number(st[2]);
+      const station = figur?.stationen[nummer];
+      const kennung = `${st[1]}:${nummer}`;
+      if (figur && station && !vermerkt.has(kennung)) {
+        vermerkt.add(kennung);
+        raus.push({
+          art: 'gesagt', quelle: figur.name, wo: station.wo, text: station.text,
+          station: { figur: figur.id, nummer },
+        });
+      }
       continue;
     }
     const o = inhalt.orte.find(x => x.id === id);

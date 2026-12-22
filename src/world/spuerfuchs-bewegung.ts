@@ -1,0 +1,254 @@
+import { AnimationMixer, Euler, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, LoopOnce, PropertyBinding, Quaternion, Vector3, type AnimationAction, type AnimationClip, type Object3D,
+  type SkinnedMesh, type Skeleton } from 'three';
+import { clone as klonSkelett } from 'three/addons/utils/SkeletonUtils.js';
+import vertrag from '../../content/spuerfuchs-bau06.json';
+import { begrenzeNormale, bodenNormale, fuehreStandfuss, neuerStandfuss } from '../figur/fussboden.js';
+import { zweiKnochen } from '../spieler/fussik.js';
+
+const CLIPS = ['Schritt', 'Trab', 'Halt', 'Wende_Gefaelle', 'Absprung_Landung_Gefaelle'] as const;
+type Clip = typeof CLIPS[number];
+const TAKT = { Schritt: .55, Trab: .33 };
+const BAHNTEMPO = { Schritt: .46, Trab: .87 };
+const WENDE = 'Wende_Gefaelle';
+const DREHBEGINN = .48;
+const DREHDAUER = .9;
+const DREHWINKEL = .84;
+const normalisiere = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const glatt = (t: number) => { const s = Math.max(0, Math.min(1, t)); return s*s*(3-2*s); };
+
+/** Widerrist im Modell rund 31 cm, in der Spielwelt 35,7 cm gemäß R2.3. */
+export const FUCHSMASS = 1.15;
+
+export interface SpuerfuchsLauf { x: number; y: number; z: number; kurs: number; tempo: number; gang: number }
+type Vorlage = { scene: Object3D; animations: readonly AnimationClip[] };
+
+function rahmen(name: Clip, t: number) {
+  const { bahn } = vertrag.clips[name];
+  return Math.max(0, Math.min(bahn.length - 1, t * vertrag.fps));
+}
+
+function stutz(name: Clip, t: number, i: number): boolean {
+  return (vertrag.clips[name].bahn[Math.round(rahmen(name, t))][3] & (1 << i)) !== 0;
+}
+
+/** Im tatsächlichen Becken-Elternraum (+X vor, +Y oben, −Z links im Blender-Export).
+ * Einwärts gezeichnete Clips können erst danach geblendet werden. Fellhub und Gelenkphase bleiben erhalten. */
+export function fuchsClipAmOrt(clip: AnimationClip, name: Clip): AnimationClip {
+  const neu = clip.clone();
+  const pos = neu.tracks.find(t => t.name === 'Becken.position');
+  const rot = neu.tracks.find(t => t.name === 'Becken.quaternion');
+  if (!pos || !rot) throw new Error('Bau06 benötigt die Becken-TR-Spuren');
+  const { gefaelle, bahn } = vertrag.clips[name];
+  const q = new Quaternion(), e = new Euler(), v = new Vector3(), gegen = new Quaternion();
+  const bahnort = new Vector3();
+  function invers(t: number) {
+    const index = rahmen(name, t), i = Math.floor(index), f = index - i;
+    const a = bahn[i], b = bahn[Math.min(i + 1, bahn.length - 1)];
+    const x = a[0] + (b[0] - a[0]) * f;
+    bahnort.set(x, gefaelle * x, -(a[1] + (b[1] - a[1]) * f));
+    // Blender R_Y am Gefälle wird in GLTF −Z. Blender Z-Gier wird Y-Gier.
+    gegen.setFromEuler(e.set(0, a[2] + (b[2] - a[2]) * f, Math.atan(gefaelle), 'ZYX')).invert();
+    return a[4] + (b[4] - a[4]) * f;
+  }
+  for (const [i,t] of pos.times.entries()) {
+    const hub = invers(t);
+    v.fromArray(pos.values, i*3).sub(bahnort);
+    // Der Prüfhang soll aus dem Grundkörper verschwinden. Der echte Vertikalhub
+    // bleibt dazu außerhalb der inversen Hangneigung erhalten.
+    v.y -= hub;
+    v.applyQuaternion(gegen);
+    v.y += hub;
+    v.toArray(pos.values, i*3);
+  }
+  for (const [i,t] of rot.times.entries()) {
+    invers(t);
+    q.fromArray(rot.values, i*4).premultiply(gegen).normalize().toArray(rot.values, i*4);
+  }
+  return neu;
+}
+
+interface Pose { clip: Clip; zeit: number }
+
+export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn: (x: number,z: number) => number) {
+  const objekt = new Group();
+  objekt.name = 'Spuerfuchs_Bau06';
+  const koerper = new Group();
+  koerper.scale.setScalar(skala);
+  const modell = klonSkelett(vorlage.scene);
+  const basis = modell.getObjectByName('Spuerfuchs');
+  if (!basis || Math.abs(basis.quaternion.y - Math.SQRT1_2) > .001) throw new Error('Bau06 erwartet die unveränderte Spuerfuchs-Rigachse');
+  const knochen = (name: string) => {
+    const b = modell.getObjectByName(PropertyBinding.sanitizeNodeName(name));
+    if (!b) throw new Error('Bau06-Knochen fehlt: ' + name);
+    return b;
+  };
+  const skelette = new Set<Skeleton>();
+  modell.traverse(o => {
+    const mesh = o as SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+    skelette.add(mesh.skeleton);
+  });
+  const becken = knochen('Becken');
+  const kiefer = knochen('Kiefer'), hals = knochen('Hals');
+  const quer = new Vector3(), vorher = new Quaternion(), lokal = new Quaternion();
+  // Der Mixer schreibt unveränderte Spuren nicht erneut. Vor jedem Schritt die Grundpose zurücksetzen.
+  const kieferRuhe = new Quaternion(), halsRuhe = new Quaternion();
+  let zusatz = false;
+  function neige(gelenk: Object3D, winkel: number) {
+    gelenk.parent!.getWorldQuaternion(vorher);
+    quer.set(1, 0, 0).applyAxisAngle(hochachse, sichtkurs).applyQuaternion(vorher.invert());
+    gelenk.quaternion.premultiply(lokal.setFromAxisAngle(quer, winkel));
+  }
+  // Ein trockenes Stück Kruste löst sich bei jedem dritten Schnappen und fällt frei.
+  const kruste = new Mesh(new IcosahedronGeometry(.021, 0), new MeshStandardMaterial({ color: 0x4d3526 }));
+  kruste.scale.set(1, .32, .78);
+  const fall = new Vector3(), flug = new Vector3();
+  let schlaege = 0, offen = false;
+  kruste.visible = false;
+  objekt.add(kruste);
+  const fuesse = [
+    ['Oberarm.L','Unterarm.L','Vorderzehen.L'], ['Oberarm.R','Unterarm.R','Vorderzehen.R'],
+    ['Oberschenkel.L','Unterschenkel.L','Hinterzehen.L'], ['Oberschenkel.R','Unterschenkel.R','Hinterzehen.R'],
+  ].map(([o,u,f]) => {
+    const oben = knochen(o), unten = knochen(u), zeh = knochen(f);
+    const p0 = oben.getWorldPosition(new Vector3()), p1 = unten.getWorldPosition(new Vector3()), p2 = zeh.getWorldPosition(new Vector3());
+    return { oben, unten, zeh, sohle: p2.y * skala, laenge: (p0.distanceTo(p1) + p1.distanceTo(p2)) * skala,
+      halt: neuerStandfuss(), ziel: new Vector3() };
+  });
+  const mixer = new AnimationMixer(modell);
+  const aktionen = new Map<Clip, AnimationAction>();
+  for (const name of CLIPS) {
+    const clip = vorlage.animations.find(c => c.name === name);
+    if (!clip) throw new Error('Bau06-Clip fehlt: ' + name);
+    aktionen.set(name, mixer.clipAction(fuchsClipAmOrt(clip,name)).setLoop(LoopOnce,1).play());
+    aktionen.get(name)!.paused = true;
+  }
+  objekt.add(koerper);
+  koerper.add(modell);
+  const ausgang: Pose = { clip: 'Halt', zeit: 1.416 };
+  let pose = { ...ausgang }, zuvor: Pose | undefined, uebergang = 0;
+  let gangphase = 0, sichtkurs = 0, zuvorX = NaN, zuvorZ = NaN;
+  let wende: { von: number; ziel: number | null } | undefined;
+  const p = new Vector3(), q = new Vector3(), richtung = new Vector3(), hochachse = new Vector3(0,1,0);
+  const normale = new Vector3(), qFuss = new Quaternion(), qEltern = new Quaternion(), qHang = new Quaternion();
+  const fusswerte = { standHoehe: .013, haltMax: .12 * skala, loesen: .047 };
+  function wechseln(clip: Clip, zeit: number) {
+    if (pose.clip === clip) { pose.zeit = zeit; return; }
+    zuvor = pose; pose = { clip, zeit }; uebergang = .14;
+  }
+  function probe(p: Pose, gewicht: number) {
+    const a = aktionen.get(p.clip)!;
+    a.weight = gewicht;
+    a.time = Math.min(a.getClip().duration, p.zeit);
+  }
+
+  return {
+    objekt, modell,
+    zeichne(l: Readonly<SpuerfuchsLauf>, dt: number, imKampf = false, schnappen = 0) {
+      const weg = Math.hypot(l.x - zuvorX, l.z - zuvorZ);
+      if (!Number.isFinite(weg) || weg > .18) {
+        sichtkurs = l.kurs;
+        wende = undefined;
+        for (const fuss of fuesse) Object.assign(fuss.halt, neuerStandfuss());
+      }
+      zuvorX = l.x; zuvorZ = l.z;
+      const bewegt = l.tempo > 0 && weg > .00001 && weg <= .18;
+      // Im Kampf bestimmt die angekündigte Angriffsrichtung die Pose ohne verzögerte Standwende.
+      if (imKampf) { sichtkurs = l.kurs; wende = undefined; }
+      if (bewegt) {
+        wende = undefined;
+        sichtkurs = l.kurs;
+        const clip = weg / Math.max(dt, .001) > .72 * skala ? 'Trab' : 'Schritt';
+        gangphase = (gangphase + weg / (skala * BAHNTEMPO[clip] * TAKT[clip])) % 1;
+        wechseln(clip, TAKT[clip] * (1 + gangphase));
+      } else {
+        const abweichung = normalisiere(l.kurs - sichtkurs);
+        // Bau06 hat nur die positive Wende. Eine negative Wende bekommt keinen falschen Blick-/Fadenzug.
+        if (!wende && abweichung > .17) {
+          wende = { von: sichtkurs, ziel: null };
+          wechseln(WENDE, 0);
+        }
+        if (wende) {
+          pose.zeit = Math.min(1.666, pose.zeit + dt);
+          if (pose.zeit >= DREHBEGINN) {
+            wende.ziel ??= wende.von + Math.max(0,Math.min(DREHWINKEL,normalisiere(l.kurs-wende.von)));
+            sichtkurs = wende.von + (wende.ziel - wende.von) * glatt((pose.zeit - DREHBEGINN) / DREHDAUER);
+          }
+          if (pose.zeit >= 1.666) wende = undefined;
+        } else {
+          sichtkurs += Math.max(-dt * 2, Math.min(dt * 2, abweichung));
+          wechseln('Halt', pose.clip === 'Halt' ? Math.min(1.416, pose.zeit + dt) : 1.04);
+        }
+      }
+
+      objekt.position.set(l.x, l.y, l.z);
+      objekt.rotation.y = l.kurs;
+      koerper.position.y = 0;
+      koerper.rotation.y = normalisiere(sichtkurs - l.kurs);
+      uebergang = Math.max(0, uebergang - dt);
+      const altgewicht = zuvor ? uebergang / .14 : 0;
+      for (const a of aktionen.values()) a.weight = 0;
+      if (zuvor && altgewicht) probe(zuvor, altgewicht);
+      probe(pose, 1-altgewicht);
+      if (zusatz) { kiefer.quaternion.copy(kieferRuhe); hals.quaternion.copy(halsRuhe); }
+      mixer.update(0);
+      zusatz = schnappen > 0;
+      if (zusatz) {
+        kieferRuhe.copy(kiefer.quaternion); halsRuhe.copy(hals.quaternion);
+        neige(hals, .19 * schnappen);
+        neige(kiefer, -.42 * schnappen);
+      }
+      if (schnappen >= .5 && !offen && schlaege++ % 3 === 0) {
+        fall.set(.09, .31, -.12).multiplyScalar(skala).applyAxisAngle(hochachse, sichtkurs).add(objekt.position);
+        flug.set(.27, .38, .32).applyAxisAngle(hochachse, sichtkurs);
+        kruste.visible = true;
+      }
+      offen = schnappen >= .5;
+      if (kruste.visible) {
+        fall.addScaledVector(flug, dt);
+        fall.y -= .5 * 9.81 * dt * dt;
+        flug.y -= 9.81 * dt;
+        kruste.rotation.x += 8 * dt;
+        kruste.position.copy(fall).sub(objekt.position).applyAxisAngle(hochachse, -l.kurs);
+        kruste.visible = fall.y > hoeheAn(fall.x, fall.z);
+      }
+      objekt.updateWorldMatrix(true,true);
+      let senken = 0;
+      const kontaktpose = zuvor && altgewicht > .5 ? zuvor : pose;
+      for (const [i,bein] of fuesse.entries()) {
+        bein.zeh.getWorldPosition(p);
+        const steht = stutz(kontaktpose.clip, kontaktpose.zeit, i);
+        fuehreStandfuss(bein.halt, p.x, p.z, steht ? 0 : .03, dt, fusswerte);
+        const x = p.x + bein.halt.ox, z = p.z + bein.halt.oz;
+        const grund = hoeheAn(x,z);
+        const hub = steht ? 0 : Math.max(0, p.y-l.y-bein.sohle);
+        bein.ziel.set(x, Number.isFinite(grund) ? grund + bein.sohle + hub : p.y, z);
+        bein.oben.getWorldPosition(q);
+        const dy = q.y - bein.ziel.y, quer2 = (q.x-x)**2 + (q.z-z)**2;
+        if (dy > 0) senken = Math.max(senken, dy - Math.sqrt(Math.max(0,(bein.laenge-.002)**2-quer2)));
+      }
+      koerper.position.y = -Math.min(.075 * skala, senken);
+      objekt.updateMatrixWorld(true);
+      richtung.set(0,0,-1).applyAxisAngle(hochachse,sichtkurs);
+      for (const bein of fuesse) {
+        zweiKnochen(bein.oben, bein.unten, bein.zeh, bein.ziel, richtung, .001);
+        if (!bein.halt.fest || !bein.zeh.parent) continue;
+        normale.fromArray(begrenzeNormale(bodenNormale(hoeheAn, bein.ziel.x, bein.ziel.z, .08), .35));
+        if (!Number.isFinite(normale.lengthSq())) continue;
+        qHang.setFromUnitVectors(hochachse, normale);
+        bein.zeh.getWorldQuaternion(qFuss).premultiply(qHang);
+        bein.zeh.parent.getWorldQuaternion(qEltern);
+        bein.zeh.quaternion.copy(qEltern.invert().multiply(qFuss));
+      }
+      return { clip: pose.clip, zeit: pose.zeit, sichtkurs, becken, fuesse };
+    },
+    loese() {
+      objekt.removeFromParent();
+      kruste.geometry.dispose(); kruste.material.dispose();
+      mixer.stopAllAction();
+      mixer.uncacheRoot(modell);
+      for (const skelett of skelette) skelett.dispose();
+    },
+  };
+}

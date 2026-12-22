@@ -12,10 +12,11 @@
  * 5. **Ein ungültiger Stand überschreibt keinen guten.**
  */
 import { readFileSync } from 'node:fs';
+import { SpielstandDaten } from '../src/data/schema.js';
 import {
   ALTER_SCHLUESSEL, AKTUELLE_VERSION, KOMMT_SPAETER, MIGRATIONEN, beginneNeu, erkenneVersion, exportiere,
   importiere, ladePlatz, listePlaetze, listeSicherungen, oeffne, pruefsumme, schluessel, schreibePlatz,
-  stabilJson, type Ablage,
+  stabilJson, verpacke, type Ablage,
 } from '../src/spiel/speicherformat.js';
 import { LEERER_STAND, SPIELSTAND_VERSION, ergaenzeStand, type Spielstand } from '../src/spiel/spielstand.js';
 
@@ -43,9 +44,50 @@ const gleich = (a: unknown, b: unknown) => stabilJson(a) === stabilJson(b);
 
 console.log('Speicherformat — Hülle, Migration, Plätze, Export\n');
 
+// D577. Erstprüfung ohne Schreiben. Der erste Fund muss in beiden Fassungen
+// ankommen, ein fehlerhafter Folgestand darf keine der beiden überschreiben.
+{
+  const a = neueAblage();
+  const leer = await ladePlatz(a, 1, ergaenzeStand, jetzt);
+  pruefe('Frischer Startstand gültig, Platz bleibt leer', leer.art === 'leer'
+    && SpielstandDaten.safeParse(verpacke(LEERER_STAND).spiel).success && a.daten.size === 0);
+  const fund = { ...LEERER_STAND, fragmente: ['stauwehr'] };
+  const geschrieben = await schreibePlatz(a, 1, fund, {}, jetzt);
+  pruefe('Erster Fund schreibt aktuell vor der ersten Rast', geschrieben.ok
+    && gleich([...a.daten.keys()], [schluessel(1, 'aktuell'), schluessel(1, 'rast')]));
+  const defekt = await schreibePlatz(a, 1, { ...fund, fragmente: [''] }, {}, jetzt);
+  pruefe('Ungültiger Fund nach Erstprüfung abgewiesen', !defekt.ok);
+  for (const fassung of ['aktuell', 'rast'] as const) {
+    const stand = oeffne(a.daten.get(schluessel(1, fassung)), ergaenzeStand, jetzt);
+    pruefe('Erster Fund bleibt erhalten in ' + fassung, stand.art === 'ok' && gleich(stand.huelle.spiel.fragmente, fund.fragmente));
+  }
+}
+
+// D578. Auch der gemeinsame Schreibpfad muss erst prüfen, beim Fehler
+// abbrechen und die Rast nur auf ausdrücklichen Wunsch ersetzen.
+{
+  const a = neueAblage();
+  let paare = 0;
+  a.sicherePaar = async (aktuell, rast, h, raste) => {
+    paare++;
+    await a.schreibe(aktuell, h);
+    if (raste || !a.daten.has(rast)) await a.schreibe(rast, h);
+  };
+  const fund = { ...LEERER_STAND, fragmente: ['stauwehr'] };
+  await schreibePlatz(a, 2, LEERER_STAND, {}, jetzt);
+  const raste = a.daten.get('platz-2/rast');
+  await schreibePlatz(a, 2, fund, {}, jetzt);
+  pruefe('Minutentakt erhält vorhandene Rast', !!raste && a.daten.get('platz-2/rast') === raste
+    && gleich(a.daten.get('platz-2/aktuell'), verpacke(fund, jetzt)));
+  await schreibePlatz(a, 2, { ...fund, fragmente: [''] }, {rast:true}, jetzt);
+  pruefe('Defekt erreicht gemeinsame Transaktion nicht', paare === 2);
+  await schreibePlatz(a, 2, fund, {rast:true}, jetzt);
+  pruefe('Rast ersetzt beide Fassungen', paare === 3 && gleich(a.daten.get('platz-2/rast'), verpacke(fund, jetzt)));
+}
+
 // ---- Versionen und Migrationskette
 // D416: Version 3 (Reviere), D417: Version 4 (Marke). Die Prüfungen unten nennen die aktuelle Version, nicht eine Zahl.
-pruefe('Format-Version ist 4 (D417), Spielstand nennt dieselbe', AKTUELLE_VERSION === 4 && SPIELSTAND_VERSION === AKTUELLE_VERSION && LEERER_STAND.version === AKTUELLE_VERSION);
+pruefe('Format-Version ist 5 (Zuwanderung), Spielstand nennt dieselbe', AKTUELLE_VERSION === 5 && SPIELSTAND_VERSION === AKTUELLE_VERSION && LEERER_STAND.version === AKTUELLE_VERSION);
 pruefe('v1 nackt wird als Version 1 erkannt', erkenneVersion(v1) === 1);
 pruefe('Fremdes Objekt wird nicht erkannt', erkenneVersion({ version: 1 }) === null && erkenneVersion('x') === null && erkenneVersion(null) === null);
 pruefe('Jede Version unter der aktuellen hat eine Migration',
@@ -155,7 +197,7 @@ if (of.art === 'ok') {
   pruefe('Geändertes Feld fällt an der Prüfsumme durch', !rg.ok && /Prüfsumme/.test(rg.grund));
   pruefe('Keine JSON-Datei wird abgelehnt', !importiere('kein json', ergaenzeStand).ok);
   pruefe('Nackter v1-Stand als Datei wird angenommen und migriert', (() => { const x = importiere(JSON.stringify(v1), ergaenzeStand, jetzt); return x.ok && x.vonVersion === 1; })());
-  const neuer = JSON.stringify({ format: 'brachland-spielstand', version: 5, geschrieben: 'x', spiel: {} });
+  const neuer = JSON.stringify({ format: 'brachland-spielstand', version: AKTUELLE_VERSION + 1, geschrieben: 'x', spiel: {} });
   const rn = importiere(neuer, ergaenzeStand);
   pruefe('Datei aus neuerer Fassung: abgelehnt mit Grund', !rn.ok && /neueren Fassung/.test(rn.grund));
   pruefe('Prüfsumme: 8 Hex-Ziffern, stabil', /^[0-9a-f]{8}$/.test(pruefsumme('x')) && pruefsumme('x') === pruefsumme('x') && pruefsumme('x') !== pruefsumme('y'));
@@ -175,7 +217,7 @@ pruefe('Liste „kommt später“ ist nicht leer und nennt die Eingriffe nicht m
     const alt = v2.spiel as Record<string, unknown>;
     const verloren = Object.keys(alt).filter(k => k !== 'version' && !gleich(s[k], alt[k]));
     pruefe('v2: jedes Feld unverändert (ausser version)', verloren.length === 0, verloren.join(', ') || `${Object.keys(alt).length - 1} Felder`);
-    pruefe('v2: vonVersion = 2, jetzt die aktuelle Version (D417: 4)', o2.vonVersion === 2 && o2.huelle.version === AKTUELLE_VERSION && s.version === AKTUELLE_VERSION);
+    pruefe('v2: vonVersion = 2, jetzt die aktuelle Version', o2.vonVersion === 2 && o2.huelle.version === AKTUELLE_VERSION && s.version === AKTUELLE_VERSION);
     pruefe('v2: Begegnungen leer, Reviere ohne Rast', gleich(s.begegnungen, []) && gleich(s.reviere, { rasten: 0, leerFolge: [], je: {} }));
     pruefe('v2: geschrieben bleibt (die Hülle wird nicht neu datiert)', o2.huelle.geschrieben === v2.geschrieben);
     pruefe('v2: besiegt/gefangen bleiben die Quelle der Reviere (nicht kopiert)', gleich(s.besiegt, alt.besiegt) && gleich(s.gefangen, alt.gefangen));

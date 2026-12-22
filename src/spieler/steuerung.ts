@@ -28,6 +28,8 @@ export interface Eingabe {
   /** Aufgelaufene Neigung aus Wischen/Ziehen, rad. Wird je Bild verbraucht. */
   neigDelta: number;
   rennen: boolean;
+  /** Tatsächlich gehaltene Renntaste, unabhängig vom eingestellten Umschaltmodus. */
+  renntaste: boolean;
   /** Einmaliger Sprungwunsch. Wird beim Verbrauchen zurückgesetzt. */
   springen: boolean;
   /**
@@ -69,7 +71,7 @@ export function benutzeSteuerung(
 ): RefObject<Eingabe> {
   const eingabe = useRef<Eingabe>({
     vor: 0, seit: 0, drehRate: 0, drehDelta: 0, neigRate: 0, neigDelta: 0,
-    rennen: false, springen: false, rolleUm: -Infinity,
+    rennen: false, renntaste: false, springen: false, rolleUm: -Infinity,
   });
 
   useEffect(() => {
@@ -88,7 +90,8 @@ export function benutzeSteuerung(
       e.seit = t('rechts') - t('links');
       e.drehRate = (t('drehen_links') - t('drehen_rechts')) * TASTEN_DREHRATE;
       e.neigRate = (t('blick_heben') - t('blick_senken')) * TASTEN_NEIGRATE;
-      e.rennen = rennModus() === 'umschalten' ? umgeschaltet.rennen : aktiv('rennen', tasten);
+      e.renntaste = aktiv('rennen', tasten);
+      e.rennen = rennModus() === 'umschalten' ? umgeschaltet.rennen : e.renntaste;
     };
 
     const runter = (ev: KeyboardEvent) => {

@@ -28,13 +28,13 @@
  * daraus, erholen lässt ihn nur `Spieler` (`ausdauerFremd`). Würde die Kampfsimulation ihre Erholung
  * zurückschreiben, erholte sich die Ausdauer doppelt so schnell, sobald ein Gegner in der Nähe steht.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import {
-  SPIELERIN, UEBUNGSGEGNER, KEILER, GRATHORN, WOLF, FUCHS, GAMS, WEGELAGERER, SPEERMANN, AXTMANN, PARADE, naechtlich, ZIELEN, vorwaerts, type Linie, type KampfWerte, type Schlag,
-  neuerKaempfer, puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
+  SPIELERIN, UEBUNGSGEGNER, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
+  puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
   WAFFEN, ruesteAus, wechsleZiel, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke,
 } from './echtzeit.js';
@@ -42,12 +42,17 @@ import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngre
 import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
 import { drueckeReinigen, rolleImGriff, reinigenLage, GRIFF_MELDUNG } from './markengriff.js';
 import { kampfbericht, KREATUR_DER_ART, type Kampfbericht } from './kampfende.js';
+import type { Kampfabschluss, Kampfmeldung } from './kampfabschluss.js';
+import { neuerWildrueckzug } from './wildrueckzug.js';
+import { useMarionette } from '../scenes/Marionette.js';
+import { MARIONETTE } from '../spiel/befall.js';
+import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
 import { PALETTE } from '../world/palette.js';
 import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
 import type { Kollisionsfeld } from '../spieler/kollision.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import type { KampfStand } from '../ui/Kampfanzeige.js';
-import { kreaturGeometrie, baueAnbau, saatAusId } from '../world/kreaturgestalt.js';
+import { kreaturGeometrie, baueAnbau, saatAusId, wolfFell } from '../world/kreaturgestalt.js';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { baueWindMaterial } from '../world/windmaterial.js';
 import { haengeAnHand, baueSpeer, gleiteAmStiel } from './waffenhand.js';
@@ -55,8 +60,11 @@ import { kameraZustand, kampfUhr, ZEITLUPE } from './kamerazustand.js';
 import { baueSpritzer, SPRITZER_FARBE } from './spritzer.js';
 import { schadenFaktor } from '../spiel/schmiede.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
-import { gestaltPfad, HELD_CLIPS, legeWahlAn, type HeldWahl } from '../spieler/held.js';
+import { gestaltPfad, HELD_CLIPS, legeGestaltAn, type HeldWahl } from '../spieler/held.js';
 import { aktionenVon, aktiv, halteZustand, tastenVon, umgeschaltet, type Haltemodus } from '../spieler/eingabe.js';
+import { freieWaffenwahl, kampfEntschieden, neuerKampfdruck, rollrichtung, unterbrichFreieAktion, WAFFENFOLGE } from './freieaktionen.js';
+import type { Rollenzustand } from './rollenvorrang.js';
+import { padAchsen, verwerfePadTipp } from '../spieler/gamepad.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { Koerperfein, PosenTraegheit, elternkarte, fussKnoten, messeGang, sammleKnochen, teileClip, type FeinEingabe } from '../figur/laufzeit.js';
 import { figurfeinAn } from '../figur/schalter.js';
@@ -98,9 +106,7 @@ const AXTMANN_WAHL: HeldWahl = {
  * seinem Modell und dem Gang aus dem Shader (D138); `kapsel` der Platzhalter aus Stufe 1,
  * bleibt als Vergleich (`?kampf=kapsel`).
  */
-export type GegnerArt = 'keiler' | 'grathorn' | 'wolf' | 'fuchs' | 'gams' | 'wegelagerer' | 'speermann' | 'axtmann' | 'kapsel';
-export const GEGNER_ARTEN: readonly GegnerArt[] = ['keiler', 'grathorn', 'wolf', 'fuchs', 'gams', 'wegelagerer', 'speermann', 'axtmann', 'kapsel'];
-const WERTE: Record<GegnerArt, KampfWerte> = { keiler: KEILER, grathorn: GRATHORN, wolf: WOLF, fuchs: FUCHS, gams: GAMS, wegelagerer: WEGELAGERER, speermann: SPEERMANN, axtmann: AXTMANN, kapsel: UEBUNGSGEGNER };
+export { GEGNER_ARTEN, type GegnerArt } from './gegnerregister.js';
 /** Modell je Art (D170). Die Kapsel hat keins. */
 // D417: dieselbe Zuordnung zählt die Aufträge nach Kreatur (`kampf/kampfende.ts`).
 const MODELL: Partial<Record<GegnerArt, string>> = KREATUR_DER_ART;
@@ -254,6 +260,10 @@ interface Leib {
  * Spielerfigur wählt daraus den Clip, die Kamera den Blick. Als Ref, wie `ausdauer`.
  */
 export interface KampfFigur {
+  /** Gezogene Waffe im freien Gang. Die Laufpose bleibt dabei zuständig. */
+  freiBereit?: boolean;
+  /** Die Rolle lässt eine weggesteckte Waffe am Körper. */
+  waffeVerstaut?: boolean;
   phase: Kaempfer['phase'];
   /** D188: Kernfunke und Ladung 0…1 (Anzeige, Leuchten der Waffe). */
   element?: 'wasser' | 'stein';
@@ -383,26 +393,6 @@ interface Puppe {
 /** Bauplan des Gegners (`content/gegner/<id>.json`) zur Art des Platzes — Masse und Oberfläche hängen daran. */
 const bauplan = (art: GegnerArt): string => (art === 'kapsel' ? 'uebungsgegner' : art);
 
-function baueWelt(x: number, z: number, blick: number, aufstellung: readonly GegnerArt[], nacht = false, wildtierOrt?: readonly [number, number]): Kampfwelt {
-  const spielerin = neuerKaempfer('spielerin', SPIELERIN, x, z, blick);
-  // Zwei Gegner vor der Spielerin, versetzt — der zweite kommt etwas später an, damit man den
-  // ersten Telegraf allein lesen kann, bevor es eng wird.
-  const vor = (weite: number, seite: number): [number, number] => [
-    x - Math.sin(blick) * weite + Math.cos(blick) * seite,
-    z - Math.cos(blick) * weite - Math.sin(blick) * seite,
-  ];
-  // Bis zu drei Plätze (D172: das Rudel). Alle unter 11 m — weiter weg wacht keiner auf.
-  const plaetze: [number, number][] = [[9, -2.5], [10.5, 3], [10, 0.5]];
-  return {
-    spielerin,
-    gegner: aufstellung.slice(0, 3).map((art, i) => {
-      const [gx, gz] = i === 0 && wildtierOrt ? wildtierOrt : vor(...plaetze[i]);
-      return neuerKaempfer(`${art}-${i + 1}`, nacht ? naechtlich(WERTE[art]) : WERTE[art], gx, gz, blickAuf(gx, gz, x, z));
-    }),
-    ziel: null,
-  };
-}
-
 type PlatzProps = {
   ziel: React.RefObject<THREE.Object3D | null>;
   gier: React.RefObject<number>;
@@ -411,6 +401,12 @@ type PlatzProps = {
   ausdauer: React.RefObject<Ausdauer>;
   /** `Spieler` liest ihn: Solange die Spielerin schlägt, rollt oder taumelt, gehen die Tasten ins Leere. */
   gesperrt: React.RefObject<boolean>;
+  /** Gemeinsame Wahl zwischen freier Welt und Begegnung. */
+  waffenwahl?: React.RefObject<WaffenArt | undefined>;
+  /** Tatsächlicher Spielerzustand für das HUD im freien Modus. */
+  weltleben?: React.RefObject<{ wert: number; maximum: number } | null>;
+  /** Landung und Bodenrolle teilen denselben Rollendruck. */
+  rollenzustand?: React.RefObject<Rollenzustand>;
   /** Für die Anzeige im DOM. */
   stand?: React.RefObject<KampfStand | null>;
   /** Für Spielerfigur und Kamera. */
@@ -421,12 +417,16 @@ type PlatzProps = {
   aufstellung?: readonly GegnerArt[];
   /** Aktuelle Position des einzelnen freilaufenden Tieres beim Übergang in den Kampf. */
   wildtierOrt?: readonly [number, number];
+  marionette?: boolean;
   /**
    * Begegnung in der Welt (D175): kein Übungsplatz — es beginnt sofort (ohne erste Taste) und endet
    * einmal. Statt neu aufzustellen, meldet der Platz den Ausgang — seit D417 mit Bericht je Gegner
    * (getötet / gereinigt, Markenladung am Ende, `kampf/kampfende.ts`).
    */
   onEnde?: (sieg: boolean, bericht: Kampfbericht) => void;
+  abschluss?: Kampfabschluss;
+  rueckzugSichtweite?: number;
+  onRueckzug?: (meldung: Extract<Kampfmeldung, { art: 'rueckzug' }>) => void;
   /**
    * D417: die Marke aus dem Spielstand — Ladungen jetzt, Fassung, Reinkultur dabei. Ohne Angabe (Übungsplatz)
    * eine volle Marke, die jede Runde neu voll ist.
@@ -445,10 +445,21 @@ const RICHTUNG_ADRESSE: boolean | undefined = typeof location === 'undefined' ? 
   : new URLSearchParams(location.search).get('richtung') === '0' ? false : undefined;
 
 const VORGABE: readonly GegnerArt[] = ['keiler', 'grathorn'];
+const KEINE_GEGNER: readonly GegnerArt[] = [];
+const KEINE_LEIBER = {};
+type FreieEingabe = () => { vor: number; seit: number; rennen: boolean } | null;
+
+/** Gleiche Spieleraktionen ohne Aufstellung, Ziel, Marke oder Abschluss. */
+export function FreieSpieleraktionen(props: Pick<PlatzProps,
+  'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'weltleben' | 'rollenzustand'>
+  & { freieEingabe: FreieEingabe }) {
+  return <KampfplatzKern {...props} aufstellung={KEINE_GEGNER} leiber={KEINE_LEIBER} rigs={KEINE_RIGS} />;
+}
 
 /** Der Platz. Mit Tieren lädt er die Modelle — deshalb unter `Suspense` einhängen. */
 export function Kampfplatz(props: PlatzProps) {
   const auf = props.aufstellung ?? VORGABE;
+  if (auf.includes('myzelmolch')) return <KampfplatzMitMolch {...props} aufstellung={auf} />;
   return auf.some(a => MODELL[a] || RIG[a]) ? <KampfplatzMitModellen {...props} aufstellung={auf} />
     : <KampfplatzKern {...props} aufstellung={auf} leiber={{}} rigs={{}} />;
 }
@@ -460,15 +471,26 @@ function leibAus(scene: THREE.Object3D, kreatur: string): Leib | null {
     geometrie,
     baue: () => {
       const w = baueWindMaterial({
-        amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6, atmen: true,
+        fell: kreatur === 'k7-wolf', amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6, atmen: true,
       });
       return { material: w.material as THREE.MeshStandardMaterial, setzeZeit: w.setzeZeit, setzeGang: w.setzeGang };
     },
   };
 }
 
-/** Alle Modelle werden immer geladen — Hooks dürfen nicht von der Aufstellung abhängen. */
-function KampfplatzMitModellen(props: PlatzProps) {
+const KEINE_RIGS: Readonly<Partial<Record<GegnerArt, RigVorlage>>> = {};
+
+function KampfplatzMitMolch(props: PlatzProps & { aufstellung: readonly GegnerArt[] }) {
+  const { scene } = useGLTF('/creatures/myzelmolch.glb');
+  const molch = useMemo(() => leibAus(scene, 'myzelmolch'), [scene]);
+  const leiber = useMemo(() => ({ myzelmolch: molch }), [molch]);
+  return props.aufstellung.some(a => a !== 'myzelmolch' && (MODELL[a] || RIG[a]))
+    ? <KampfplatzMitModellen {...props} molch={molch} />
+    : <KampfplatzKern {...props} leiber={leiber} rigs={KEINE_RIGS} />;
+}
+
+/** Die vorhandenen Rig-Modelle und ihre Rückfälle laden gemeinsam. */
+function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib | null }) {
   const keiler = useGLTF('/creatures/wurzelkeiler.glb').scene;
   const grathorn = useGLTF('/creatures/grathorn.glb').scene;
   const wolf = useGLTF('/creatures/k7-wolf.glb').scene;
@@ -486,8 +508,8 @@ function KampfplatzMitModellen(props: PlatzProps) {
   const waffenModelle = useGLTF('/figuren/kampf/waffen.glb');
   const leiber = useMemo<Partial<Record<GegnerArt, Leib | null>>>(() => ({
     keiler: leibAus(keiler, 'wurzelkeiler'), grathorn: leibAus(grathorn, 'grathorn'), wolf: leibAus(wolf, 'k7-wolf'),
-    fuchs: leibAus(fuchs, 'spuerfuchs'), gams: leibAus(gams, 'nebelgams'),
-  }), [keiler, grathorn, wolf, fuchs, gams]);
+    fuchs: leibAus(fuchs, 'spuerfuchs'), gams: leibAus(gams, 'nebelgams'), myzelmolch: molch,
+  }), [keiler, grathorn, wolf, fuchs, gams, molch]);
   const rigs = useMemo<Partial<Record<GegnerArt, RigVorlage>>>(() => (RIG_AUS ? {} : {
     wolf: { scene: wolfRig.scene, clips: wolfRig.animations },
     grathorn: { scene: grathornRig.scene, clips: grathornRig.animations },
@@ -563,9 +585,9 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
   const obj = klonSkelett(v.scene);
   if (v.waffe) {
     // Mensch (D174): Farben der Figur (Vertexfarben) behalten — ein Material je Puppe fürs Aufblitzen.
-    // D175: Texturierte Gestalt — jedes Netz behält sein Material (`legeWahlAn` klont sie); fürs
+    // D175: Texturierte Gestalt — jedes Netz behält sein Material (`legeGestaltAn` klont sie); fürs
     // Aufblitzen nimmt die Puppe das Material des grössten Netzes (Kleidung).
-    if (v.wahl) legeWahlAn(obj, v.wahl);
+    if (v.wahl) legeGestaltAn(obj, v.wahl);
     let material: THREE.MeshStandardMaterial | null = null, koerper: THREE.SkinnedMesh | null = null, groesse = 0;
     obj.traverse(o => {
       const m = o as THREE.SkinnedMesh;
@@ -598,12 +620,13 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     if (waffe.parent) rig.waffe = { obj: waffe, heim: waffe.parent, pos: waffe.position.clone(), quat: waffe.quaternion.clone(), skal: waffe.scale.clone(), liegt: false };
     return { obj, koerper: koerper as THREE.SkinnedMesh | null, material: material!, rig, setzeZeit: (_t: number) => {} };
   }
-  const w = baueWindMaterial({ amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6 });
+  const w = baueWindMaterial({ fell: kreatur === 'k7-wolf', amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6 });
   const material = w.material as THREE.MeshStandardMaterial;
   let koerper: THREE.SkinnedMesh | null = null;
   obj.traverse(o => {
     if ((o as THREE.SkinnedMesh).isSkinnedMesh) {
       const m = o as THREE.SkinnedMesh;
+      if (kreatur === 'k7-wolf') m.geometry = wolfFell(m.geometry);
       m.material = material; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
       koerper ??= m;
     }
@@ -612,6 +635,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
   // dessen Kopf ihm am nächsten liegt — in der Ruhelage, bevor der Mixer läuft.
   const anbau = statisch ? baueAnbau(kreatur, statisch, 1, saatAusId(kreatur)) : null;
   if (anbau && koerper) {
+    if (!material.flatShading) anbau.computeVertexNormals();
     obj.updateMatrixWorld(true);
     anbau.computeBoundingBox();
     const mitte = anbau.boundingBox!.getCenter(new THREE.Vector3());
@@ -643,12 +667,28 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
   return { obj, koerper: koerper as THREE.SkinnedMesh | null, material, rig, setzeZeit: w.setzeZeit };
 }
 
-function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, leiber, rigs, onEnde, waffenStufen, nacht, richtung, marke }:
-  PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>> }) {
+function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, marionette, leiber, rigs, onEnde, abschluss,
+  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, waffenwahl, freieEingabe, weltleben, rollenzustand }:
+  PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
+  const freiInWelt = freieEingabe !== undefined;
+  const aktiveFreieEingabe = useRef(freieEingabe);
+  useLayoutEffect(() => { aktiveFreieEingabe.current = freieEingabe; }, [freieEingabe]);
+  const gezogen = useRef(false);
   const aufKey = aufstellung.join(',');
   const welt = useRef<Kampfwelt | null>(null);
+  const wildrueckzug = useMemo(() => wildtierOrt && rueckzugSichtweite !== undefined
+    ? neuerWildrueckzug(wildtierOrt, rueckzugSichtweite) : undefined, [wildtierOrt, rueckzugSichtweite]);
+  useLayoutEffect(() => abschluss?.bindeLeser(() => {
+    const aktuell = welt.current;
+    return aktuell ? kampfbericht(aktuell, aufstellung) : undefined;
+  }), [abschluss, aufstellung]);
+  const lebensanzeige = useRef({ wert: 0, maximum: 0 });
+  useLayoutEffect(() => () => { if (weltleben) weltleben.current = null; }, [weltleben]);
   const zaehler = useRef({ rollen: 0, getroffen: 0, gesetzt: 0, phase: 'bereit' as Kaempfer['phase'] });
-  useEffect(() => () => { if (figur) figur.current = null; }, [figur]);
+  useLayoutEffect(() => () => {
+    if (figur) figur.current = null;
+    if (stand) stand.current = null;
+  }, [figur, stand]);
   /** D427: zuletzt vertonter Schwung und Phase der Spielerin (Rolle beginnt, Schwung wird aktiv). */
   const tonZustand = useRef({ schwung: -1, phase: 'bereit' as Kaempfer['phase'] });
   useEffect(() => { ladeKampfton(); }, []);
@@ -670,23 +710,34 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
    * und man stand mit halbem Leben auf — die Gegner stehen jetzt da, aber still.
    */
   // Eine Begegnung in der Welt wartet nicht auf die erste Taste (D175).
-  const los = useRef(!!onEnde);
+  const los = useRef(freiInWelt || !!onEnde);
   const gemeldet = useRef(false);
   /** Die gewählte Waffe überlebt die neue Runde. */
   // D184: Messadresse `?waffe=axt|speer` — mit dieser Waffe in den Kampf (Bildprüfung).
-  const waffeWahl = useRef<WaffenArt>(WAFFE_START);
-  useEffect(() => () => { if (zielt) zielt.current = false; }, [zielt]);
+  const waffeWahl = useRef<WaffenArt>(waffenwahl?.current ?? WAFFE_START);
+  useLayoutEffect(() => () => { if (zielt) zielt.current = false; }, [zielt]);
   // D413: Endet der Kampf von aussen (tödlicher Sturz, Kälte) mitten in Schlag oder Rolle, darf die
   // Sperre nicht stehen bleiben — sonst wacht die Figur in der Zuflucht auf und kann nicht laufen.
-  useEffect(() => () => { gesperrt.current = false; }, [gesperrt]);
+  useLayoutEffect(() => {
+    verwerfePadTipp('Pad:B:tippen');
+    return () => {
+      gesperrt.current = false;
+      umgeschaltet.blocken = false;
+      verwerfePadTipp('Pad:B:tippen');
+      const rollen = rollenzustand?.current;
+      if (rollen) rollen.verbrauche(rollen.druck());
+    };
+  }, [gesperrt, rollenzustand]);
   const tasten = useRef(new Set<string>());
+  const eingabeVerwerfen = useRef(false);
+  const rollendruck = useRef(-Infinity);
   const meldung = useRef({ text: '', seit: 0 });
   /** Ist ein Ziel aufgeschaltet? Die Maus wählt dann die Linie (D175). */
   const aufgeschaltet = useRef(false);
 
   // D187: Galerie-Vorführung — dieselben Tasten, die ein Mensch drückt (synthetische Ereignisse).
   useEffect(() => {
-    if (!GALERIE) return;
+    if (!GALERIE || freiInWelt) return;
     let lebt = true;
     const warte = (ms: number) => new Promise(r => setTimeout(r, ms));
     const druecke = (code: string, dauer = 70) => {
@@ -706,7 +757,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       }
     })();
     return () => { lebt = false; };
-  }, []);
+  }, [freiInWelt]);
   useEffect(() => {
     // D415: Aktionen statt fester Tasten (`spieler/eingabe.ts`); die Standardbelegung ist die bisherige
     // (J/I/K/L/U, Pfeile, Q/E, 1/2/3, Tab, rechte Maustaste). Gamepad-Knöpfe kommen als `Pad:…`-Codes.
@@ -714,41 +765,49 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     const druck = (code: string, ev?: Event) => {
       los.current = true;
       const a = absicht.current;
-      for (const aktion of aktionenVon(code)) {
+      const aktionen = aktionenVon(code);
+      for (const aktion of aktionen) {
         if (aktion === 'angriff_leicht') a.schlag = 'leicht';
         if (aktion === 'angriff_schwer') a.schlag = 'schwer';
         if (aktion === 'rolle') a.rolle = true;
-        if (aktion === 'zielen') a.zielen = true;
+        if (!freiInWelt && aktion === 'zielen') a.zielen = true;
         // D174: Pfeiltasten wählen die Linie für Angriff und Block (ADR-0009 Stufe 2).
         const linie = ({ linie_oben: 'oben', linie_unten: 'unten', linie_links: 'links', linie_rechts: 'rechts' } as const)[aktion as 'linie_oben'];
-        if (linie) { a.linie = linie; ev?.preventDefault(); }
-        if (aktion === 'zielwechsel_links') a.wechsel = -1;
-        if (aktion === 'zielwechsel_rechts') a.wechsel = 1;
+        if (linie) { a.linie = linie; if (!freiInWelt) ev?.preventDefault(); }
+        if (!freiInWelt && aktion === 'zielwechsel_links') a.wechsel = -1;
+        if (!freiInWelt && aktion === 'zielwechsel_rechts') a.wechsel = 1;
         if (aktion === 'waffe_klinge') a.waffe = 'klinge';
         if (aktion === 'waffe_axt') a.waffe = 'axt';
         if (aktion === 'waffe_speer') a.waffe = 'speer';
-        if (aktion === 'waffe_tausch') { a.waffe = 'tausch'; ev?.preventDefault(); }
+        if (aktion === 'waffe_tausch') { a.waffe = 'tausch'; if (!freiInWelt) ev?.preventDefault(); }
         // D417: F / Gamepad X. Dieselbe Taste heisst in der Welt „Ansprechen“ — im Kampf gilt nur Reinigen.
-        if (aktion === 'reinigen') a.reinigen = true;
+        if (!freiInWelt && aktion === 'reinigen') a.reinigen = true;
         // Umschalten (Einstellung `blocken-modus`): der Kampf ist der einzige Besitzer des Blocks.
         if (aktion === 'block' && einstellungen().wert('blocken-modus') === 'umschalten') {
           umgeschaltet.blocken = halteZustand('umschalten', umgeschaltet.blocken, true, true);
         }
       }
     };
+    const freiErlaubt = () => document.hasFocus() && (!freiInWelt || !!aktiveFreieEingabe.current?.());
+    const weltTasteHatVorrang = (code: string) => freiInWelt && aktionenVon(code)
+      .some(a => a === 'interagieren' || a === 'menue' || a === 'springen');
     const runter = (ev: KeyboardEvent) => {
+      if (!freiErlaubt() || weltTasteHatVorrang(ev.code) || (freiInWelt && ev.code === 'Tab')) return;
+      if (freiInWelt && ev.target instanceof HTMLElement
+          && ev.target.closest('button, a, input, select, textarea, [contenteditable=true]')) return;
       if (ev.target instanceof HTMLInputElement && !ev.repeat) return;
-      tasten.current.add(ev.code);
-      if (ev.repeat) return;
+      if (!neuerKampfdruck(tasten.current, ev.code, ev.repeat)) return;
       druck(ev.code, ev);
     };
     const beruehrt = (ev: PointerEvent) => {
       los.current = true;
       // D174: rechte Maustaste halten = Block, wie U (ADR-0009, offene Frage 1: beides). Seit D415 als
       // Code `Maus<n>` in der Belegung — nur echte Mäuse, ein Finger ist keine Maustaste.
-      if (ev.pointerType !== 'mouse') return;
+      if (ev.pointerType !== 'mouse' || !freiErlaubt()) return;
+      if (freiInWelt && !(ev.target instanceof HTMLCanvasElement)) return;
       const code = `Maus${ev.button}`;
-      tasten.current.add(code); druck(code);
+      if (weltTasteHatVorrang(code)) return;
+      if (neuerKampfdruck(tasten.current, code)) druck(code);
     };
     const losgelassen = (ev: PointerEvent) => { if (ev.pointerType === 'mouse') tasten.current.delete(`Maus${ev.button}`); };
     // D175 (ADR-0009, Frage 1): Mit aufgeschaltetem Ziel wählt die Maus die Linie — ein Zug von
@@ -762,27 +821,48 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       zug.x = zug.y = 0;
     };
     window.addEventListener('pointermove', bewegt);
-    const keinMenue = (ev: MouseEvent) => ev.preventDefault();
+    const keinMenue = (ev: MouseEvent) => {
+      if (!freiInWelt || (freiErlaubt() && ev.target instanceof HTMLCanvasElement
+          && !weltTasteHatVorrang('Maus2') && aktionenVon('Maus2').includes('block'))) ev.preventDefault();
+    };
     const hoch = (ev: KeyboardEvent) => { tasten.current.delete(ev.code); };
-    const weg = () => tasten.current.clear();
+    const weg = () => {
+      tasten.current.clear();
+      umgeschaltet.blocken = false;
+      eingabeVerwerfen.current = true;
+      verwerfePadTipp('Pad:B:tippen');
+      const rollen = rollenzustand?.current;
+      if (rollen) rollen.verbrauche(rollen.druck());
+    };
+    const beiFokus = () => verwerfePadTipp('Pad:B:tippen');
+    const mausAbbruch = (ev: PointerEvent) => {
+      if (ev.pointerType === 'mouse') {
+        for (const code of tasten.current) if (code.startsWith('Maus')) tasten.current.delete(code);
+      }
+    };
     window.addEventListener('keydown', runter);
     window.addEventListener('keyup', hoch);
     window.addEventListener('blur', weg);
+    window.addEventListener('focus', beiFokus);
     window.addEventListener('pointerdown', beruehrt);
     window.addEventListener('pointerup', losgelassen);
+    window.addEventListener('pointercancel', mausAbbruch);
     window.addEventListener('contextmenu', keinMenue);
     return () => {
       window.removeEventListener('pointerup', losgelassen);
+      window.removeEventListener('pointercancel', mausAbbruch);
       window.removeEventListener('pointermove', bewegt);
       window.removeEventListener('contextmenu', keinMenue);
       window.removeEventListener('pointerdown', beruehrt);
       window.removeEventListener('keydown', runter);
       window.removeEventListener('keyup', hoch);
       window.removeEventListener('blur', weg);
+      window.removeEventListener('focus', beiFokus);
     };
-  }, []);
+  }, [freiInWelt, rollenzustand]);
 
   const zeichnung = useMemo(() => {
+    if (freiInWelt) return null;
     const wurzel = new THREE.Group();
     wurzel.name = 'kampfplatz';
     const puppen: Puppe[] = [];
@@ -794,7 +874,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     const rauteGeo = new THREE.OctahedronGeometry(0.1, 0);
     for (let i = 0; i < Math.min(3, aufstellung.length); i++) {
       const art = aufstellung[i] ?? 'kapsel';
-      const werte = WERTE[art];
+      const werte = GEGNER_WERTE[art];
       const leib = leiber[art] ?? null;
       const vorlage = rigs[art];
       const bogenGeo = faecherFuer(werte.schlag);
@@ -871,11 +951,11 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     wurzel.add(spritzer.gruppe);
     return { wurzel, puppen, schwung, marke, spritzer, ring, bogen };
     // `aufKey` statt `aufstellung`: Ein neues Feld mit demselben Inhalt soll den Platz nicht neu bauen.
-  }, [leiber, rigs, aufKey]);
+  }, [leiber, rigs, aufKey, freiInWelt]);
 
   useEffect(() => () => {
     // Die Geometrie des Keilers gehört dem Modell-Cache (useGLTF), nicht dem Platz.
-    zeichnung.wurzel.traverse(o => {
+    zeichnung?.wurzel.traverse(o => {
       if (o instanceof THREE.Mesh) {
         // Fächer sind je Schlag geteilt (D171) — `dispose` gibt nur den GPU-Speicher frei, beim
         // nächsten Zeichnen lädt three.js sie neu.
@@ -889,19 +969,39 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   /** D458: Geländehöhe als eine Funktion je Platz — die Laufzeit der Gegner fragt sie je Fuss. */
   const hoeheAn = useMemo(() => (x: number, z: number) => hoeheAufFlaeche(feld, x, z), [feld]);
 
+  const wirt = useMarionette(!!marionette, hoeheAn);
+  const lauf = useRef({ x: 0, y: 0, z: 0, kurs: 0, gang: 1, tempo: 1 });
   useFrame((_, rohDt) => {
     const p = ziel.current?.position;
     if (!p) return;
+    const bewegung = freieEingabe?.();
+    if (eingabeVerwerfen.current || (freiInWelt && !bewegung)) {
+      eingabeVerwerfen.current = false;
+      tasten.current.clear();
+      umgeschaltet.blocken = false;
+      const a = absicht.current;
+      a.schlag = null; a.rolle = false; a.waffe = null; a.linie = null;
+      a.zielen = false; a.wechsel = 0; a.reinigen = false;
+      const bisher = welt.current;
+      if (freiInWelt) {
+        if (bisher) unterbrichFreieAktion(bisher);
+        gesperrt.current = false;
+        if (figur) figur.current = null;
+        return;
+      }
+      if (bisher) bisher.spielerin.puffer = null;
+    }
     const dt = Math.min(rohDt, 0.1) * ZEITLUPE;
     const jetzt = kampfUhr(dt);
     if (!welt.current) {
-      welt.current = baueWelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt); welt.current.spielerin.ausdauerFremd = true;
+      welt.current = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette); welt.current.spielerin.ausdauerFremd = true;
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
       // D417: Die Marke ist im echten Kampf an — ohne Druck auf F rechnet der Kampf wie vorher
       // (`tests/reinigen.test.ts`: eine unbenutzte Marke ändert keinen Teilschritt).
-      setzeMarke(welt.current);
+      if (!freiInWelt) setzeMarke(welt.current);
+      if (marionette) meldung.current = { text: MARIONETTE.text, seit: jetzt };
       welt.current.friedlich = GALERIE;
-      if (GALERIE) {
+      if (GALERIE && !freiInWelt) {
         // Die Gegner nah heran (2,4 m vor die Figur — in Reichweite jedes Schlags, D190, nebeneinander), damit Gegneransicht und Treffer zu sehen sind.
         const sp = welt.current.spielerin, [fx, fz] = vorwaerts(sp.blick);
         welt.current.gegner.forEach((g, i) => {
@@ -925,7 +1025,12 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // sie stehen dort, wo sie zuerst hingestellt wurden.
     const w = welt.current;
     const s = w.spielerin;
-    if (POSEN_PROBE && !onEnde) {
+    if (weltleben) {
+      const anzeige = lebensanzeige.current;
+      anzeige.wert = s.leben; anzeige.maximum = s.werte.lebenMax;
+      weltleben.current = anzeige;
+    }
+    if (POSEN_PROBE && !onEnde && !freiInWelt) {
       // D458: Messadresse — nichts rechnet, die Gegner zeigen die genannte Phase im Profil.
       const pr = (window as unknown as { __posenprobe?: Posenprobe }).__posenprobe ?? {};
       los.current = false; w.friedlich = true;
@@ -972,11 +1077,25 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       a.wechsel = 0;
     }
     if (a.waffe) {
-      const art: WaffenArt = a.waffe === 'tausch' ? (({ klinge: 'axt', axt: 'speer', speer: 'klinge' } as const)[s.waffe ?? 'klinge']) : a.waffe;
+      const bisher = s.waffe ?? 'klinge';
+      const wahl = a.waffe;
       a.waffe = null;
-      if (art !== (s.waffe ?? 'klinge')) {
-        if (ruesteAus(s, art)) { waffeWahl.current = art; melde(WAFFEN[art].name); }
-        else melde('erst ausschwingen');
+      if (freiInWelt && frei(s)) {
+        const neu = freieWaffenwahl(bisher, gezogen.current, wahl);
+        if (neu.waffe === bisher || ruesteAus(s, neu.waffe)) {
+          gezogen.current = neu.gezogen;
+          waffeWahl.current = neu.waffe;
+          if (waffenwahl) waffenwahl.current = neu.waffe;
+        }
+      } else if (!freiInWelt) {
+        const art = wahl === 'tausch' ? WAFFENFOLGE[bisher] : wahl;
+        if (art !== bisher) {
+          if (ruesteAus(s, art)) {
+            waffeWahl.current = art;
+            if (waffenwahl) waffenwahl.current = art;
+            melde(WAFFEN[art].name);
+          } else melde('erst ausschwingen');
+        }
       }
     }
     if (zielt) zielt.current = w.ziel !== null;
@@ -984,11 +1103,13 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     const t = tasten.current;
     const ohneLinie = LINIEN_TASTEN();
     const r = (aktion: string) => (aktiv(aktion, t, ohneLinie) ? 1 : 0);
-    const vor = r('vor') - r('zurueck');
-    const seit = r('rechts') - r('links');
+    const pad = padAchsen();
+    const stock = pad.verbunden && (pad.lx !== 0 || pad.ly !== 0);
+    const vor = bewegung?.vor ?? (stock ? -pad.ly : r('vor') - r('zurueck'));
+    const seit = bewegung?.seit ?? (stock ? pad.lx : r('rechts') - r('links'));
     // Rennen wie in `steuerung.ts`: Rennen und eine Richtung. Dann wird J zum Laufangriff.
     const rennt = einstellungen().wert('rennen-modus') as Haltemodus === 'umschalten' ? umgeschaltet.rennen : aktiv('rennen', t);
-    s.rennt = rennt && (vor !== 0 || seit !== 0);
+    s.rennt = (bewegung?.rennen ?? rennt) && (vor !== 0 || seit !== 0);
     // Gepuffert (D171): ausgeführt im nächsten Teilschritt, in dem es geht — auch aus der Erholung.
     if (a.linie) { s.linie = a.linie; a.linie = null; }
     s.schadenFaktor = schadenFaktor(waffenStufen?.[s.waffe ?? 'klinge'] ?? 0);
@@ -997,13 +1118,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // Block (ADR-0009 Stufe 1, D173): U halten. Heben im ersten Moment vor dem Treffer pariert.
     const blockt = einstellungen().wert('blocken-modus') === 'umschalten' ? umgeschaltet.blocken : aktiv('block', t);
     if (blockt) { if (s.phase !== 'block') setzeBlockAn(s); } else loeseBlock(s);
+    const rollen = rollenzustand?.current;
+    if (rollen?.landung) {
+      a.rolle = false;
+      if (s.puffer?.art === 'rolle') s.puffer = null;
+    }
     if (a.rolle) {
       a.rolle = false;
-      const g = s.blick;
-      // Ohne Richtung rückwärts — der Schritt aus der Gefahr, nicht in sie hinein.
-      const [v, sv] = vor === 0 && seit === 0 ? [-1, 0] : [vor, seit];
-      const rx = -Math.sin(g) * v + Math.cos(g) * sv;
-      const rz = -Math.cos(g) * v - Math.sin(g) * sv;
+      rollendruck.current = rollen?.druck() ?? -Infinity;
+      const [rx, rz] = rollrichtung(s.blick, vor, seit);
       // D417: Im Griff heisst Rolle erst lösen (0,2 s), dann rollt sie aus dem Puffer.
       rolleImGriff(w, rx, rz);
     }
@@ -1030,8 +1153,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const [kx, kz] = kollision.schiebeRaus(x, z);
       return [Math.max(-halbB, Math.min(halbB, kx)), Math.max(-halbT, Math.min(halbT, kz))];
     };
-    zeichnung.spritzer.schritt(dt);
+    zeichnung?.spritzer.schritt(dt);
+    const warRolle = s.phase === 'rolle';
     const ereignisse: Treffer[] = los.current ? simuliere(w, dt, schiebe) : [];
+    if (!warRolle && s.phase === 'rolle') rollen?.verbrauche(rollendruck.current);
     // Was die Schläge und Rollen gekostet haben, geht in die gemeinsame Kasse. Nur das — erholen
     // lässt sie `Spieler` (`ausdauerFremd`).
     ausdauer.current = s.ausdauer;
@@ -1040,6 +1165,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const kosten = s.puffer.art === 'rolle' ? s.werte.rolle.kosten : naechsterSchlag(s, s.puffer.art).schlag.kosten;
       if (!reicht(s.ausdauer, kosten)) { melde('zu erschöpft'); s.puffer = null; }
     }
+    if (freiInWelt && (s.phase === 'vorlauf' || s.phase === 'aktiv' || s.phase === 'block')) gezogen.current = true;
     p.x = s.x; p.z = s.z;
     gesperrt.current = !frei(s) || s.phase === 'gefallen';
     // D417: Was die Marke getan hat — lesen und leeren (die Liste gehört der Szene, `echtzeit.ts`).
@@ -1056,7 +1182,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     let trefferVon: KampfFigur['trefferVon'] = null;
     const staerker = (a: Kamerastoss | null, b: Kamerastoss) => (!a || b.staerke > a.staerke ? b : a);
     const eigeneWaffe = s.waffe ?? 'klinge';
-    for (const e of ereignisse) {
+    if (zeichnung) for (const e of ereignisse) {
       if (e.auf === 'spielerin') {
         if (!e.ausgewichen && e.schaden > 0) {
           zaehler.current.getroffen++;
@@ -1124,15 +1250,21 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
 
     // ---- Übungsplatz neu aufstellen
     // D187: In der Galerie fällt niemand — Leben zurück, bevor das Ende zählt.
-    if (GALERIE) { s.leben = s.werte.lebenMax; for (const g of w.gegner) g.leben = g.werte.lebenMax; }
-    const vorbei = s.phase === 'gefallen' || w.gegner.every(g => g.phase === 'gefallen');
+    if (GALERIE && !freiInWelt) { s.leben = s.werte.lebenMax; for (const g of w.gegner) g.leben = g.werte.lebenMax; }
+    const vorbei = kampfEntschieden(w);
     if (vorbei && ende.current === null) ende.current = jetzt;
+    if (!vorbei && ende.current === null && onRueckzug && abschluss && wildrueckzug?.beobachte(w, rohDt)) {
+      abschluss.meldeRueckzug(
+        () => welt.current === w && ende.current === null && wildrueckzug.bestaetigt(w),
+        onRueckzug,
+      );
+    }
     if (onEnde && ende.current !== null && jetzt - ende.current > 1500 && !gemeldet.current) {
       gemeldet.current = true;
       onEnde(s.phase !== 'gefallen', kampfbericht(w, aufstellung));
     }
     if (!onEnde && ende.current !== null && jetzt - ende.current > NEUSTART * 1000) {
-      welt.current = baueWelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt);
+      welt.current = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette);
       welt.current.spielerin.ausdauerFremd = true;
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
       setzeMarke(welt.current);
@@ -1142,51 +1274,68 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     }
 
     // ---- Zeichnen
-    const t0 = performance.now();
-    w.gegner.forEach((g, i) => zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s));
-    // D458: Kosten der Gegner je Bild (Zeichnen, Clips, Laufzeit der Bewegung) — `window.__gegnerfein`.
-    const gm = gegnerMessung;
-    gm.ms += performance.now() - t0; gm.bilder++; gm.zaehler++; gm.gegner = w.gegner.length;
-    if (gm.bilder >= 120) {
-      gm.msMittel = gm.ms / gm.bilder; gm.ms = 0; gm.bilder = 0;
-      gm.gleiten = zeichnung.puppen.map(pu => pu.fein?.gleiten ?? 0);
-      gm.gang = zeichnung.puppen.map(pu => (pu.fein ? `${pu.art}: Schritt ${pu.fein.schritt.tempo.toFixed(2)} m/s${pu.fein.galopp ? `, schnell ${pu.fein.galopp.tempo.toFixed(2)} m/s` : ''}` : `${pu.art}: ohne Skelett`));
-    }
-    const sw = zeichnung.schwung;
-    sw.position.set(s.x, hoeheAufFlaeche(feld, s.x, s.z) + 0.05, s.z);
-    sw.rotation.y = s.blick;
-    if (sw.geometry !== faecherFuer(s.schlag)) sw.geometry = faecherFuer(s.schlag);
-    sw.material.opacity = kameraZustand.vorn || GALERIE ? 0 : s.phase === 'aktiv' ? 0.3 : s.phase === 'vorlauf' ? 0.12 : 0;
-    const mk = zeichnung.marke;
     const zk = w.ziel ? w.gegner.find(g => g.id === w.ziel) : undefined;
-    // D189: In Vorder-/Seiten-/Gegneransicht und in der Galerie stünde die Marke gross vor der Kamera.
-    mk.visible = !!zk && !kameraZustand.vorn && !GALERIE;
-    if (zk) {
-      mk.position.set(zk.x, zk.y + zk.werte.hoehe + 0.45, zk.z);
-      mk.rotation.y += dt * 2.5;
-    }
-    // D417: Zeichen der Marke. Ruhig: schwach, solange nur niedergerungen und nah; deutlicher, wenn ein
-    // Druck jetzt greift; im Griff voll, mit dem Bogen des Fortschritts.
-    const lage = reinigenLage(w);
-    const rk = lage?.kandidat ? w.gegner.find(g => g.id === lage.kandidat) : undefined;
-    const { ring, bogen: fort } = zeichnung;
-    const zeigen = !!rk && !!lage && lage.stufe !== 'aus' && s.phase !== 'gefallen' && !kameraZustand.vorn && !GALERIE;
-    ring.visible = zeigen; fort.visible = zeigen && (lage?.fortschritt ?? 0) > 0.005;
-    if (zeigen && rk && lage) {
-      const r = rk.werte.radius + 0.35 + (rk.werte.halbLaenge ?? 0) * 0.6;
-      const y = hoeheAufFlaeche(feld, rk.x, rk.z) + 0.07;
-      ring.position.set(rk.x, y, rk.z); ring.scale.setScalar(r);
-      ring.material.opacity = lage.stufe === 'kanal' ? 0.5 : lage.stufe === 'greifbar' ? 0.34 + 0.1 * Math.sin(jetzt / 320) : 0.14;
-      fort.position.set(rk.x, y + 0.005, rk.z); fort.scale.setScalar(r * 0.86);
-      if (fort.visible) fort.geometry = fortschrittsBogen(lage.fortschritt ?? 0);
+    const lage = zeichnung ? reinigenLage(w) : undefined;
+    if (zeichnung) {
+      const t0 = performance.now();
+      w.gegner.forEach((g, i) => zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s));
+      if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
+        const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
+        pu.leib.visible = false;
+        l.x = g.x; l.y = g.y; l.z = g.z; l.kurs = g.blick;
+        const oeffnung = g.phase === 'vorlauf' ? Math.min(1, g.zeit / g.schlag.vorlauf)
+          : g.phase === 'aktiv' ? Math.max(0, 1 - g.zeit / g.schlag.aktiv) : 0;
+        wirt.zeichne(l, dt, true, oeffnung);
+        // Schlagvorlauf und Taumeln behalten die bereits berechnete Bewegung des Kampfkörpers.
+        wirt.objekt.translateZ(pu.leib.position.z);
+        wirt.objekt.position.y += pu.leib.position.y;
+        wirt.objekt.rotation.set(pu.leib.rotation.x, g.blick, pu.leib.rotation.z, 'YXZ');
+      }
+      // D458: Kosten der Gegner je Bild (Zeichnen, Clips, Laufzeit der Bewegung) — `window.__gegnerfein`.
+      const gm = gegnerMessung;
+      gm.ms += performance.now() - t0; gm.bilder++; gm.zaehler++; gm.gegner = w.gegner.length;
+      if (gm.bilder >= 120) {
+        gm.msMittel = gm.ms / gm.bilder; gm.ms = 0; gm.bilder = 0;
+        gm.gleiten = zeichnung.puppen.map(pu => pu.fein?.gleiten ?? 0);
+        gm.gang = zeichnung.puppen.map(pu => (pu.fein ? `${pu.art}: Schritt ${pu.fein.schritt.tempo.toFixed(2)} m/s${pu.fein.galopp ? `, schnell ${pu.fein.galopp.tempo.toFixed(2)} m/s` : ''}` : `${pu.art}: ohne Skelett`));
+      }
+      const sw = zeichnung.schwung;
+      sw.position.set(s.x, hoeheAufFlaeche(feld, s.x, s.z) + 0.05, s.z);
+      sw.rotation.y = s.blick;
+      if (sw.geometry !== faecherFuer(s.schlag)) sw.geometry = faecherFuer(s.schlag);
+      sw.material.opacity = kameraZustand.vorn || GALERIE ? 0 : s.phase === 'aktiv' ? 0.3 : s.phase === 'vorlauf' ? 0.12 : 0;
+      const mk = zeichnung.marke;
+      // D189: In Vorder-/Seiten-/Gegneransicht und in der Galerie stünde die Marke gross vor der Kamera.
+      mk.visible = !!zk && !kameraZustand.vorn && !GALERIE;
+      if (zk) {
+        mk.position.set(zk.x, zk.y + zk.werte.hoehe + 0.45, zk.z);
+        mk.rotation.y += dt * 2.5;
+      }
+      // D417: Zeichen der Marke. Ruhig: schwach, solange nur niedergerungen und nah; deutlicher, wenn ein
+      // Druck jetzt greift; im Griff voll, mit dem Bogen des Fortschritts.
+      const rk = lage?.kandidat ? w.gegner.find(g => g.id === lage.kandidat) : undefined;
+      const { ring, bogen: fort } = zeichnung;
+      const zeigen = !!rk && !!lage && lage.stufe !== 'aus' && s.phase !== 'gefallen' && !kameraZustand.vorn && !GALERIE;
+      ring.visible = zeigen; fort.visible = zeigen && (lage?.fortschritt ?? 0) > 0.005;
+      if (zeigen && rk && lage) {
+        const r = rk.werte.radius + 0.35 + (rk.werte.halbLaenge ?? 0) * 0.6;
+        const y = hoeheAufFlaeche(feld, rk.x, rk.z) + 0.07;
+        ring.position.set(rk.x, y, rk.z); ring.scale.setScalar(r);
+        ring.material.opacity = lage.stufe === 'kanal' ? 0.5 : lage.stufe === 'greifbar' ? 0.34 + 0.1 * Math.sin(jetzt / 320) : 0.14;
+        fort.position.set(rk.x, y + 0.005, rk.z); fort.scale.setScalar(r * 0.86);
+        if (fort.visible) fort.geometry = fortschrittsBogen(lage.fortschritt ?? 0);
+      }
     }
 
-    if (figur) {
+    if (figur && freiInWelt && frei(s) && !gezogen.current) figur.current = null;
+    else if (figur) {
       const z = zaehler.current;
       if (s.phase === 'rolle' && z.phase !== 'rolle') z.rollen++;
       z.phase = s.phase;
       const sw = s.werte, sl = s.schlag, waffe = WAFFEN[s.waffe ?? 'klinge'];
       figur.current = {
+        freiBereit: freiInWelt && frei(s),
+        waffeVerstaut: freiInWelt && !gezogen.current,
         phase: s.phase, schwung: s.schwung, rollen: z.rollen, getroffen: z.getroffen,
         element: s.element, ladung: s.ladung ?? 0,
         schlagDauer: sl.vorlauf + sl.aktiv + sl.erholung,
@@ -1230,7 +1379,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     }
   });
 
-  return <primitive object={zeichnung.wurzel} />;
+  return zeichnung ? <>
+    <primitive object={zeichnung.wurzel} />
+    {wirt && <primitive object={wirt.objekt} dispose={null} />}
+  </> : null;
 }
 
 /**

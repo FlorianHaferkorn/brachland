@@ -199,11 +199,11 @@ function Kaempfer(props: GestaltProps) {
 
 function Gestalt({ bild, seite, treffer, zug, geometrie }: GestaltProps & { geometrie: THREE.BufferGeometry }) {
   const material = useMemo(() => new THREE.MeshStandardMaterial({
-    vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0,
+    vertexColors: true, flatShading: !geometrie.hasAttribute('normal'), roughness: 0.85, metalness: 0,
     // Der Treffer-Blitz läuft über die Emissionsstärke, nicht über die Farbe:
     // vertexColors bleibt so unangetastet und jede Art blitzt gleich.
     emissive: new THREE.Color('#c4553f'), emissiveIntensity: 0,
-  }), []);
+  }), [geometrie]);
   const gruppe = useRef<THREE.Group>(null);
   const uhr = useRef(0);
 

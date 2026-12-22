@@ -55,8 +55,8 @@ pruefe('Kollision 2: F = Reinigen (Kampf) und Ansprechen (Welt)', hat('reinigen'
 pruefe('Alle Aktionen aus dem Auftrag vorhanden',
   ['angriff_leicht', 'angriff_schwer', 'rolle', 'block', 'zielen', 'reinigen', 'rennen', 'springen', 'interagieren', 'menue', 'geraet']
     .every(a => a in karte));
-pruefe('Noch nicht verdrahtet: interagieren, geraet (reinigen seit D417)',
-  BELEGUNG_DATEN.aktionen.filter(a => !a.verdrahtet).map(a => a.id).sort().join() === 'geraet,interagieren');
+pruefe('Noch nicht verdrahtet: geraet',
+  BELEGUNG_DATEN.aktionen.filter(a => !a.verdrahtet).map(a => a.id).sort().join() === 'geraet');
 
 // ---- 2. Kollisionen
 const k = kollisionen(karte);
@@ -79,7 +79,11 @@ pruefe('Taste eines anderen Kampf-Befehls: Kollision, nichts geändert', !r1.ok 
 const r2 = belege({}, 'angriff_leicht', 0, 'KeyU', true);
 pruefe('Mit Tauschen: Block verliert U, behält die rechte Maustaste', r2.ok && r2.frei.angriff_leicht[0] === 'KeyU'
   && !r2.frei.block.includes('KeyU') && r2.frei.block.includes('Maus2') && r2.verdraengt.join() === 'block');
-const r3 = belege({}, 'interagieren', 0, 'KeyJ');
+const weltSchlag = belege({}, 'interagieren', 0, 'KeyJ');
+pruefe('Freier Angriff kollidiert in der Welt mit Ansprechen auf J', !weltSchlag.ok && weltSchlag.grund === 'kollision' && weltSchlag.mit?.includes('angriff_leicht') === true);
+pruefe('Weltaktionen gelten auch außerhalb einer Begegnung', giltIn('block', 'welt') && giltIn('angriff_leicht', 'welt')
+  && giltIn('angriff_schwer', 'welt') && giltIn('waffe_axt', 'welt'));
+const r3 = belege({ reinigen: ['KeyP'] }, 'interagieren', 0, 'KeyP');
 pruefe('Taste aus getrenntem Zustand (Welt vs. Kampf) ist frei', r3.ok && r3.verdraengt.length === 0);
 pruefe('Gesperrte Browsertaste (F5) abgelehnt', (() => { const r = belege({}, 'springen', 0, 'F5'); return !r.ok && r.grund === 'gesperrt'; })());
 pruefe('Menü (Esc) ist fest', (() => { const r = belege({}, 'menue', 0, 'KeyP'); return !r.ok && r.grund === 'fest'; })());

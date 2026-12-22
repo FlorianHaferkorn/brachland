@@ -37,6 +37,32 @@ function indiziere(g: BufferGeometry, fachweite = 4) {
     return h;
   };
 }
+/**
+ * Dieselben Dreiecke für Wassertiefe und Ufer. Nur fertig gebaute, unveränderte
+ * LOD0-Flächen in gemeinsamen Koordinaten anmelden. Bei anderer Stufe, Senke
+ * oder Entladung das Lot zusammen mit der betreffenden Geometrie verwerfen.
+ * Kein Treffer lässt die Entscheidung beim Aufrufer. Eine fehlende Kachel
+ * darf weder als trockene Stelle noch als Nulllinie ausgelegt werden.
+ */
+export function baueWasserlot(wasser: readonly BufferGeometry[], grund: (x: number, z: number) => number) {
+  const netze = wasser.map(g => indiziere(g));
+  return (x: number, z: number, trittY?: number) => {
+    let pegelY = -Infinity;
+    for (const netz of netze) pegelY = netz(x, z, pegelY);
+    if (!Number.isFinite(pegelY)) return undefined;
+    const bodenY = grund(x, z);
+    if (!Number.isFinite(bodenY) || (trittY !== undefined && !Number.isFinite(trittY))) return undefined;
+    // Eine erhöhte Trittfläche kann trocken sein, während unter ihr Wasser liegt.
+    // Die Uferlinie bleibt der Schnitt des Geländes mit der Wasseroberfläche.
+    const uferHoehe = bodenY - pegelY;
+    return {
+      pegelY, bodenY, uferHoehe,
+      tiefe: Math.max(0, -uferHoehe),
+      watTiefe: Math.max(0, pegelY - Math.max(bodenY, trittY ?? bodenY)),
+    };
+  };
+}
+
 function neuerBoden(feld: HoehenFeld) {
   const aktiv = new Set<readonly BufferGeometry[]>();
   const nachbarn: BufferGeometry[] = [];

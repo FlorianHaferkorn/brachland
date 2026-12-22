@@ -17,6 +17,8 @@ owns: *.ts, *.mjs, *.py, *.sh
 | Deine Aufgabe ist … | Lies |
 |---|---|
 | Biberstein aus dem CC0-Ortsfoto backen oder Waldstoffe im Spiel vergleichen | `nagelfluh.py`, `mess/waldstoffe-blicke.json` |
+| Bodenbahn der fünf Spürfuchs-Clips aus dem Blender-Skript und der Kontaktmessung ableiten | `tiere/bewegungsbahn.py` mit Quelldatei, Kontaktdatei und Ausgabe `content/spuerfuchs-bau06.json`. |
+| Eigene Spürfuchs-Proben und Marionette aus R2.3 bauen | `tiere/spuerfuchs_pilot.py` → `tiere/fadenwitwe.py` → `tiere/marionette.py` → `tiere/schwere_marionette.py` → `tiere/zerfall.py` → `tiere/endwirt.py`. `tiere/fadenwitwe_pruefen.mjs` prüft die exportierten Fuchsbewegungen mit dem AnimationMixer. `tiere/grundspuren_pruefen.mjs` und `tiere/zerfallanschluss_pruefen.mjs` prüfen die Clips und Pfotenbindung. `tiere/hautpaket.mjs` bündelt Materialnetze. |
 | Blender-Zielbild und Engine vergleichen, Kameras oder Baukette suchen | `../docs/MESSLAUF.md` → `mess/stil.mjs`, `mess/sonde.mjs`, `mess/konsole.mjs` |
 | Weltdaten für eine Region erzeugen | `buildworld.ts` → `../src/world/osm.ts` |
 | Inhalte gegen das Schema prüfen | `validate.ts` → `../src/data/schema.ts` |
@@ -132,6 +134,9 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `kampftierpack.ts` | D172: packt die Kampftiere (Gewichte/Farbe 8 Bit, Skalenkanäle weg, Clips ausgedünnt, Meshopt): Wolf 553 → 256 KB, Grathorn 491 → 205 KB |
 | `himmelboden.ts` | D171: Himmelsanteil des Geländes um die Set-Pieces (0,5-m-Raster, 16 Strahlen vom Gelände gegen Mauern und Kronen) als `public/bauten/<name>-himmel.bin/.json`; der Bodenshader liest es. `npx tsx tools/himmelboden.ts felsmulde stauwehr` (~6 s) |
 | `himmel.ts` | D170: Himmelsanteil je Ecke der Set-Pieces (BVH-Strahlen, Laub halb) als `_HIMMEL` in `public/bauten/<name>-bauten/-gruen.glb`; die Szene dämpft damit nur das Fülllicht. Nach jedem Szenenexport neu laufen lassen: `npx tsx tools/himmel.ts felsmulde stauwehr` (~4 min) |
+| `ortlicht.ts` | D565 berechnet aus gepackten Bauten und Boden ein diffuses Lichtfeld mit bis zu zwei Reflexionen. `npx tsx tools/ortverfahren.ts welt --plan` prüft die Ortsakten, ohne `--plan` exportiert der Lauf fehlende Szenen und aktualisiert das Licht. |
+| `pflanzenlicht.ts` | D566 berechnet Himmelsabschattung und Sonnendurchlass aus Blattfläche und Alpha der instanzierten Pflanzen und Kronen. Die Ortkette verwendet das Grundlicht aus D565 erneut. |
+| `ortsnetze.ts` | D566 exportiert lokale Boden- und Gebäudenetze für Orte mit im Spiel gebautem Gelände. `npx tsx tools/ortverfahren.ts welt` berechnet für diese Netze lokale Lichtfelder. |
 | `mess/kampf.mjs` | D166: lädt `?kampf=1`, schaltet auf, schlägt, rollt (eigene Tastenfolge als 4. Argument `"3:l,5:2,8:j"`, D168); Bildfolge `.cache/bilder/<name>_NN.png` plus Protokoll je Bild (eigene Phase/Leben, Gegner Phase@Abstand). Zum Hinsehen, kein Gate — die Regeln prüft `tests/echtzeit.test.ts`. |
 | `hausdaten.ts` | Gelesene Dachmaße und Fassadenquellen pro Gebäude für den Befehl `ortverfahren … hausdaten`. |
 | `mess/mooruferprobe.py` | Misst zwei geländebedingte Nässekanten im mittleren Bild der festen Hochrunst-Grabenkamera. |
@@ -140,6 +145,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/hofsaumprobe.py` | Vergleicht zeitliche Farbimpulse am Gras-Asphalt-Saum in deckungsgleichen Filmen mit projizierten Weltkoordinaten, zeitlichen Dreierfolgen und einer Kontrollfläche auf der Fahrbahn. Die Ortswahl umfasst Knick, Gerade und Weststraße. |
 | `mess/hausbildprobe.py` | Misst die Breite der rechten Dachkante und bewegungskompensierte Dunkelimpulse auf der 112 Bilder langen Weststraßen-Hausfahrt (`ortsblick.mjs`). `--stand` prüft 48 deckungsgleiche PNGs mit festem Wind aus `blattlauf.mjs`. Benötigt OpenCV und NumPy. |
 | `mess/ortsblick.mjs` | Reproduzierbare Kamerafahrt auf Spielhöhe sowie bodennahe Begleitung der laufenden Spielfigur. |
+| `mess/heilungsnachweis.mjs` | Prüft die Flussvater-Heilung lesend vom Kulturarchiv bis zur bestätigten aktuellen Hülle. `node --import tsx tools/mess/heilungsnachweis.mjs --archiv ORDNER --fahrt ORDNER`. |
 | `mess/lesegang.mjs` | Prüft einen Durchgang aus der Ortsakte per Tastatur, einmaliges Lesen des Fundstücks und Speicherung nach Neuladen. |
 | `mess/kufsteiner-garage.json` | Kufsteiner Straße, bestehende Garage und Nachbarhaus aus drei Spielperspektiven. |
 | `mess/hofzufahrt-blicke.json` | D504/D505: Laufrichtung und seitlicher Blick am Hofknick, gerade Hofzufahrt und profilierter Wiesenrand der Weststraße. |
@@ -147,6 +153,40 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/wasser-blicke.json` | Kamerafahrten am Fallrohr von Haus 506, entlang des Gerinnes, zum Fels im Stauwehr, vom Stauwehrufer zum Waldhang und entlang des Wegsaums (D533). |
 | `mess/weststrasse-blicke.json` | D494: Kamerapunkte für Haus 506, Rinne und Stiefelgang. |
 | `mess/standfuss.mjs` | Liest die deformierten Stiefelvertices gegen die Trittfläche des Spiels. Misst horizontale Verschiebung von bodennah bleibenden Punkten. |
+| `mess/figurenmaterial-kanaele.mjs` | Prüft ausdrücklich verlangte Normalen- und Rauheitskanäle der eingebetteten Bilder. |
+| `mess/figurenmaterial.mjs` | Liest GLB-Bild-, Karten- und UV-Bindungen für die optionale Materialprüfung im Figurenvergleich. |
+| `mess/figurenvergleich.mjs` | G-150. GLB-Bestand nach Art und Rolle, Kandidatenvergleich für Geometrie, Gelenke, Clipnamen und Dateigröße. `--spiel-soll DATEI` prüft zusätzlich Modellquellen, sichtbare Spielvarianten, Maß, Rig und Materialkanäle. |
+| `mess/blender-referenz01.mjs` | Ruft den Figurenvergleich mit drei lokalen GLB-Pfaden für Brachgängerin, Marionettenfuchs und Flussvater auf. |
+| `mess/blender-referenz01.json` | Geprüfte Maße, Rig- und Clipbindungen sowie Materialverträge für die drei Blender-Referenzen. |
+| `mess/blender-referenz01.test.mjs` | Testet die drei Exporte, vertauschte Farbkarten, leere Normalen, ungenutzte Bilder und verwechselte Bewegungen. |
+| `mess/referenzbau.sh` | Baut die drei Referenzen aus dem lokalen Quellenpaket in einen neuen Ordner und prüft die Spielverträge. |
+| `mess/werkstatt.mjs`, `mess/werkstatt-blick.mjs`, `mess/werkstatt-packen.mjs` | Offline drehbarer Vergleich mit Spielclips, Gestaltungszielen und Tonansicht. Rohbauten und der gesunde Rotfuchs mit der Brachgängerin sind getrennt prüfbar. Meshopt-Paket mit Rückleseprüfung. Aufrufe in `assets/referenz/README.md`. |
+| `mess/werkstatt-stand.mjs` | G-150. Höhenbahn des exportierten Menschen für die ebene Studiobühne aus den animierten Stiefelsohlen berechnen. |
+| `mess/werkstatt-vergleich.mjs` | G-150. Beide Figurenstände in der Werkstatt bei gleicher Kamera und Clipzeit paarweise aufzeichnen. Aufruf in `assets/referenz/README.md`. |
+| `mess/figur-licht.json` | G-150. Gemeinsame Kameras, Licht und Belichtung für den Figurenvergleich. |
+| `mess/hautlicht.json` | G-150. Wolkenlicht, Seitenlicht und Gegenlicht bei fester Belichtung. |
+| `mess/hautstudie.mjs` | G-150. Haut- und Augenmaterial der statischen Brachgängerin aus Standpose und Originalatlas aufbereiten. |
+| `mess/blickstudie.mjs` | G-150. Blick, Lidstellung, Mimik und Haarwurzeln auf der statischen Hautstudie aufbauen. Aufruf in `assets/referenz/README.md`. |
+| `mess/grundkopf.py` | G-150. Neues MPFB-Kopfnetz aus CC0-Grundform und Altersvarianten, für die lokale Studie mit NumPy und SciPy. |
+| `mess/hautrelief.mjs` | G-150. Gemeinsamer Verlauf der Gesichtsfalten für Hautatlas und Mimiknetz. |
+| `mess/gesichtsscan.py` | G-150. Ausrichtung der Fisher-S-Gesichtsfläche für den optionalen Transfer nach Blender. |
+| `mess/netztransfer.py` | G-150. Optionale Feinskulptur und Projektion mit Mesh Data Transfer im Blender-Hintergrundprozess. |
+| `mess/neukopf.mjs` | G-150. Neues Kopfnetz und Material aus beiden Ansichten des Modellblatts in die Standfigur einsetzen. |
+| `mess/kopfnetz.mjs` | G-150. Verformung und UV-Raster für Blickstudie und Zielabgleich. |
+| `mess/gesicht-ziel.mjs` | G-150. Kopfprofil, Pigment, Haar und Kragen vor dem Aufbau der Mimik. |
+| `mess/kiefer.json` | G-150. Auf das Modellblatt ausgerichtete Kameras für Kiefer und Hals. |
+| `mess/profilabgleich.mjs` | G-150. Sichtbare Seitenkontur gegen das Modellblatt prüfen und Dreiviertelansichten vergleichen. |
+| `mess/kieferkontur.mjs` | G-150. Kieferkanten der neutralen GLB-Stände mit dem Modellblatt vergleichen. |
+| `mess/zielkopf.json` | G-150. Gemeinsames Licht und Kameras für Vorderansicht und Profil. |
+| `mess/zielvergleich.mjs` | G-150. Vergleichstafeln aus Modellblatt und beiden 3D-Ständen. |
+| `mess/gesicht.mjs` | G-150. Steuerung für die Brachgängerin mit sechs Einzelreaktionen und einer durchgehenden Animationsspur. |
+| `mess/mimik.json` | G-150. Kamera, Licht und Bildfolge für beide Renderer. |
+| `mess/mimikfilm.mjs` | G-150. Synchroner MP4-Vergleich und Bildtafel der sechs Ausdrücke. |
+| `mess/mimik.html` | G-150. Vorlage der lokalen 3D-Ansicht. Erzeugung über `figur-engine.mjs` mit `--werkstatt`. |
+| `mess/hautvergleich.mjs` | G-150. Zwölf Kontrollbilder rendern, prüfen und paarweise auf drei Tafeln zeigen. |
+| `mess/figur-cycles.py` | G-150. GLB in Blender Cycles aus drei Blickwinkeln rendern. |
+| `mess/figur-engine.mjs` | G-150. Dieselbe GLB mit Three.js und der Tonwertkurve des Spiels prüfen. Aufrufe in `assets/referenz/README.md`. |
+| `mess/figurenspiel.mjs` | Vertragsprüfung des Figurenvergleichs an geladenen GLB-Netzen, aktiver Gestaltwahl, Rig und Clipzielen. |
 | `mess/stofflauf.mjs` | D492: Spielaufnahme mit fester Schrittweite für den Vergleich von Kleidersäumen beim Anlaufen, Drehen und Anhalten der Spielfigur sowie auf dem Weg der Hofbesitzerin. Mit `hofwende` auch Sprint, Seitwärtsschritt und Halt am Trittweg von Hof 708. |
 | `mess/held.mjs` | D175: Charakter-Editor im Bild — `?held=editor`, klickt Knöpfe nach Beschriftung (`"männlich,Bart"`), Bilder held_NN.png im Bilderordner des Caches |
 | `mess/hofgruen-vergleich.json` | D299: versioniertes Rezept für Bildpaare, Kostenberichte, Hofvideo und Spiel-Link der Vegetationsgalerie. |
@@ -157,7 +197,42 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/taamaske.mjs` | D301: GPU-Test des exportierten TAA-Tiefenmasken-GLSL-Helfers; konstante/geneigte Fläche, Nahpixel, Einzelkante, Übergang und Nulltiefe. `node tools/mess/taamaske.mjs`, kein Spielstart. |
 | `mess/blattglanz.mjs` | D301: echter Three-Phong-GPU-Test des Produktionshooks bei schwarzer Diffus-/Glanzfarbe; Gegenprobe muss Fresnel-Glanz zeigen, matte Variante vollständig schwarz bleiben. `node tools/mess/blattglanz.mjs`, kein Spielstart. |
 | `mess/blattgalerie.mjs` | D300/D301: A/B-Galerie mit synchronen Blatt-/Laufvideos und optionaler Kronenfahrt, Vergleichstafel und Messgrenzen; vier/sechs abgeschlossene Eingabeordner, 24/48Detailbilder, --staende=D300,D301, neue Ausgaben. |
-| `mess/hofausgabe.mjs` | GPU-Zeit der Spielbilder, Ausgabeintervalle und gemeldete Warteschlangenbelegung des Chromium-Compositors beim Hof-Richtungswechsel auf der 152-m-Route. Modus `stauwehr` für Sprint/Wende mit EZ-Zählung und Hauptthreadspur, optionalem CPU- oder Renderpass-Profil. |
+| `mess/hofausgabe.mjs` | GPU-Zeit der Spielbilder, Ausgabeintervalle und gemeldete Warteschlangenbelegung des Chromium-Compositors beim Hof-Richtungswechsel auf der 152-m-Route. Modus `stauwehr` für Sprint/Wende mit EZ-Zählung und Hauptthreadspur, optionalem CPU- oder Renderpass-Profil. D572 ergänzt `stauwehr gang` mit zehn Sekunden Gehen, Layoutzeiten und Markierung des Regentenhinweises. Mit `GANG=1` auch CPU-Profil oder ab D575 `paesse` für GPU-Zeit, Aufrufe und Dreiecke auf dem Gehweg. `SCANPRUEFUNG=1` meldet verspätete Material- und Modellanfragen. |
+| `mess/torfanlauf.mjs` | D633 · Kontrollfahrt im Fahlmoos, Ortsfenster für Ausgabe und CPU-Abtastung. |
+| `mess/hofspur.mjs` | D611 · Zeitliche Zuordnung von Bildausreißern auf der Hofroute zu überlappenden Messungen desselben Laufs. |
+| `mess/hofaufnahme.mjs` | D614 · Optionale Aufzeichnung der Bildausgabe im jeweiligen Hoflauf. |
+| `spiegelland-terrain.ts` | D669 · Lokale DGM1-Kacheln prüfen und Terrain für Bernau-Felden ausgeben. |
+| `mess/moorfang.mjs` | D700 · Browsersteuerung zu den fünf Sporenhähnen. |
+| `mess/moorfang.d.mts` | D700 · Datentypen der Fangreise im Fahlmoos. |
+| `mess/moorfang-punkte.json` | D700 · Gehspur ab Gelege und zurück. |
+| `mess/moorfang-probe.ts` | D700 · Bewegte Tiere, Boden, Wassertiefe und Kollision am Fangweg. |
+| `mess/spielweg.d.mts` | D700 · Gemeinsame Schnittstelle der Laufproben. |
+| `spiegelland-anschluss.ts` | D701 · Messspur über die Anschlüsse der Achbrücke. |
+| `mess/moorabschluss.mjs` | D704 · Gelege mit lokaler Mannschaft oder Wehrteam, Rückwege und Bericht. |
+| `mess/wehrdialog.mjs` | D705 · Bildintervalle, Eingabe und Renderaufrufe der Regentenwahl. |
+| `spiegelland-wegprobe.ts` | D706 · Örtliche Messung des Feldenwegs an der Achbrücke. |
+| `spiegelland-wegspur.ts` | D706 · Übergang zur vermessenen Spur auf dem Brückendeck. |
+| `mess/moorbegegnung.mjs` | D685 · Begegnung auf dem Weg zur Molchprobe. |
+| `spiegelland-bruecke.ts` | D686 · Profilvergleich der Achbrücke beim Feldenweg. |
+| `spiegelland-bruecke-laser.py` | D686 · Örtlicher Ausschnitt aus der Laserkachel. |
+| `spiegelland-weg.ts` | D676 · OSM-Uferweg und DGM1 an der Bernauer Achen prüfen. |
+| `mess/wehrfang.mjs` | D694 · Auf die sichtbare Figur warten. D678 · Steuerung zu zwei Tierbegegnungen vor dem Kampf am Wehr. |
+| `mess/wehrfang.d.mts` | D678 · Typen der Fangprobe. |
+| `mess/wehrfang-punkte.json` | D678 · Gehspuren zum Witterfuchs und Dickichtbrecher. |
+| `mess/wehrfang-probe.ts` | D678 · Anmarsch und Bewegung der wilden Tiere. |
+| `mess/wehrfang-wasser.ts` | D678 · Tatsächliches Wasserband über der Trittfläche der Fangwege. |
+| `mess/wehrkampf.mjs` | D670 · Kampfsteuerung, Weg zum Saal und Prüfung der Speicherfassungen. |
+| `mess/wehrkampf.d.mts` | D670 · Typen der Kampf- und Wegprobe. |
+| `mess/wehrkampf-daten.ts` | D670 · Daten für Team und Gelände der Wegprobe am Wehr. |
+| `mess/moorweg-lauf.mjs` | D665 · Steuerungsprobe im Moor auf der CPU. |
+| `mess/moorweg-punkte.json` | D665 · Weg vom Torfstadel über Torfhütte und Molche zum Gelege. |
+| `mess/moorweg-probe.ts` | D665 · Tritte und Begegnungsradien auf den realen Moordaten. |
+| `mess/spielweg.mjs` | D644 · Gehen per Tastatur und Maus, Positionskontrolle und Unterbrechungen. |
+| `mess/oental-antritt.mjs` | D644 · Spielbare Folge ab Figurwahl, Funde, Gespräche und bestätigte Rast bis zur Auswahl am Wehr. |
+| `mess/oental-antritt-punkte.json` | D644 · Wegpunkte und Aktionsradien auf dem Landweg im Œntal. |
+| `mess/oental-antritt-probe.ts` | D644 · Prüft dieselbe Strecke mit Terrain, Hindernissen und Auslösern. |
+| `mess/torfspur.mjs` | D618 · Optionaler Bericht über Geländegrenzen und Sicherungen auf dem Torfweg. |
+| `mess/wehrspur.mjs` | D578 verknüpft beim Wehrgang Hauptthread, GPU-Timer, Compositor, Speicherbereinigung und Schreibzeiten. `MINUTENTAKT=1` in `hofausgabe.mjs` wartet den 60-s-Auftrag ab. Mit `SPEICHERPROFIL=1` separat Stichproben zu kurzlebigen Objekten aufnehmen. |
 | `mess/hofprofil.mjs` | D310: stehender Hofblick mit Gegenproben für Grasteppich und Schattenkarte; getrennte GPU-Zeitabfragen, Ausgabe als JSON. |
 | `mess/hauslauf.mjs` | Haus- und Gartenpuffer mit Kamerafahrten bei fester Windphase. `hofsilhouette` vergleicht die Hofkulisse auf D322. `bildtakt`, `bildfluss`, `kachelnachlauf` und `bildspitzen` prüfen die Bildzeitoptimierungen bei gleicher Kulisse. `ortsstrasse` und `weststrasse` prüfen die Verwitterung auf zwei realen Straßen außerhalb des Hofverbunds. `westverfall` zeigt die Häuser 508, 510 und 512 aus drei bodennahen Blicken mit 55° Bildwinkel bei D328-Einstellungen. `westdetail` vergleicht aus denselben Blicken die Detailfassung mit D329. `westdach` prüft die Dachkörper gegen D330 und ergänzt im Standmodus eine erhöhte Sicht auf Haus 512. `westfassade` vergleicht den Fassadenbaukasten in drei Ansichten bei aktiven Westdächern und D334. `westanschluss` ergänzt die Ansicht des Milbinger Straßenrands bei aktivem D335. |
 | `mess/hausgalerie.mjs` | D303–D308: synchron steuerbare Vorher-/Nachher-Videos und Bildregler aus zwei vollständigen Hausläufen. |
@@ -175,18 +250,30 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/hdrquelle.mjs` | D501: Prüft den gesamten linearen HDR-Hauptpuffer auf der Stauwehrfahrt. Isoliert nichtendliche RGB-Pixel durch Wiederholungszeichnung und Netzhalbierung vor der Nachbearbeitung. |
 | `mess/hofblitz.mjs` | D492: Misst beim Anlauf zum Hof die hellsten Bloom-Quellpixel im Vordergrund und meldet Ausreißer. Läuft auf dem M1 als Teil des Hoftests. |
 | `mess/hoftest.mjs` | Führt die beiden Standorte und zwei vollständige Hofläufe automatisch aus. |
+| `mess/spielabnahme-offline.mjs` | D712 · Wartet auf eine betriebsbereite Offline-Szene. |
+| `mess/talweg.mjs` | D712 · Talweg über den regulären Einstieg. Prüft Sprint, Weltaktionen, HUD und Menüsperre im Browser. |
+| `mess/feldbuch-abnahme.mjs` | G-149 · Menüwechsel, Fokus und Rückkehr ins Spiel bei zwei Fenstergrößen. |
+| `mess/spielabnahme-eingabe.mjs` | G-149 · Controller-Akkord beim Wirt, Fundschluss ohne Rolle und Hilfe am Talweg mit Umbelegung bei 640 × 360. Aufruf über `mess/spielabnahme.mjs`. |
+| `mess/spielabnahme.mjs` | D606–611 · Spielstart, Ankunft, Fund, Transaktionsabbruch, Rückreise, Regentenwahl, Heft und Offline-Start in getrennten Browserprofilen prüfen. Langer Weg ins Fahlmoos über --fall torfweg. D619 prüft den Fernring mit --fall tageslauf. Eingabeproben über `--fall wirt-pad-akkord`, `--fall fund-pad-rueckkehr` und `--fall talweg-steuerung`. |
+| `mess/endwirt-abnahme.mjs` | Endwirt-Sieg, Rückzug, F-Taste, Altbestand und V1-Migration. `node tools/mess/endwirt-abnahme.mjs --url http://127.0.0.1:4218/` prüft Questzähler, Rast, zweiten Platz und Fortsetzen in flüchtigen Profilen. `--fixtures` prüft Speicher und Migration ohne Browser. |
+| `mess/endwirt-kampf.mjs` | Eingabe- und Beobachtungslogik des Endwirt-Prüfers mit Zielkarte, Kampfphasen, Rückzugspunkt und bestätigter Speicherung. |
 | `mess/hofwertung.mjs` | Prüft die M1-Bildzeitgrenzen für die Hofroute. |
+| `mess/lichtgang.mjs` | D649 · Vergleich mit V5-Stand an Felsmulde und Wehr, getrennte Browserprofile und Startkontrolle. |
+| `mess/gangwache.mjs` | D649 · Prüft Weg, aktive Zeichnung, Pausen und Lichttakte. |
+| `mess/ganglicht.mjs` | D649 · Zeitmarken für Licht und Speichern, optional Zeiterfassung der Zeichenaufrufe. |
+| `mess/gangzeiten.mjs` | D649 · Ordnet Bildabstände nach Lichttakt und Speicheraktivität. |
 | `mess/bildzeiten.mjs` | Auswertung der rAF-Intervalle mit p95/p99, Einzelbildbudget und getrennt ausgewiesenem Rundungsband. |
-| `mess/kronenzeit.mjs` | GPU-Zeit der Modellkronen im Hauptbild, Spiegel und Sonnenschatten am Stauwehr paarweise messen (D519). |
+| `mess/kronenzeit.mjs` | GPU-Zeit der Modellkronen im Hauptbild, Spiegel und Sonnenschatten am Stauwehr paarweise messen (D519). Modus `wehr` schließt Waldholz, Schilf und Seggen bei 1280 × 720 ein (D571). Modus `licht` prüft im Wechsel beide Kronenmaterialien innerhalb derselben Szene und misst vollständige Bildintervalle (D573). |
 | `mess/schattenteilung.mjs` | Getrennte statische und bewegliche PCF-Schatten am Stauwehr im Produktionsbuild messen und Tiefenwerte vergleichen (D518). |
 | `mess/ortstest.mjs` | Baut das Spiel, startet die Vorschau und misst alle spielbaren Zielorte zweimal mit `npm run test:60fps`. |
 | `mess/ortsrunde.mjs` | Wiederholbare Bildzeitmessung auf fünf Spielstrecken in Œntal und Fahlmoos. Mit `--zielorte` zusätzlich datengetriebener Durchlauf aller spielbaren Ortsakten in ihrer jeweiligen Prüfauflösung und mit `--welt <manifest.json>` die 1440×900-Flächenstichprobe. `MESS_ORTSOPTIONEN` ergänzt freie URL-Schalter in allen Läufen. Schreibt Einzelberichte und eine gemeinsame Übersicht. |
 | `mess/vergleich.mjs` | A/B-Lauf mit 15 s Aufwärmen und 12 s Rennen. Bildzeiten und Tastendrücke im JSON mit Start- und Endbild in einem neuen Cache-Ordner. Mit `MESS_HEAP=1` schreibt eine benannte Route zusätzlich eine CDP-Speicherstichprobe. Der zweite Parameter ergänzt URL-Schalter. Der dritte ist `x,z,grad` oder `hofwest` für die durchgehende Strecke. Über den optionalen vierten Parameter lässt sich ein lokaler Preview-Port für einen historischen Build wählen. Bei Reflexionsprobe werden Capture-Zähler gesichert. |
-| `mess/echtzeitfahrt.mjs` | Spielkamera mit Zeitmarken von Tastendruck und Browseraufnahme. FFmpeg schreibt MP4 mit den tatsächlichen Bildstandzeiten. Neuer Ausgabename, optional URL-Zusatz, `x,z,grad` oder `hofwest` bzw. `ort:<id>`, Auflösung und optional Preview-Port. Die Aufnahme hat eigene Last. |
+| `mess/echtzeitfahrt.mjs` | Spielkamera mit Zeitmarken von Tastendruck und Browseraufnahme. FFmpeg schreibt MP4 mit den tatsächlichen Bildstandzeiten. Neuer Ausgabename, optional URL-Zusatz, `x,z,grad` oder `hofwest` bzw. `ort:<id>`, Auflösung und optional Preview-Port. Mit `wehrgang` zehn Sekunden W am spielbaren Stauwehr wie bei `ortsleistung.mjs`. Die Aufnahme hat eigene Last. |
 | `mess/messbild.mjs` | D445: **Messbild Spiel │ Zielbild** (UEBERGABE 2d) — `node tools/mess/messbild.mjs <ausordner> "<x,z,grad>" "<&kamera=…&fov=…>" [1920x1080]`: Standbild an fester Kamera und 10 s Gang mit der Spielkamera (Playwright-Video), echte GPU (Metal), alles ausser der Leinwand ausgeblendet. Mit `ort:<id>` als Absetzadresse kommen Start und Zielkamera direkt aus der Ortsakte. Blickwinkel der Absetzadresse: vorwärts = (−sin g, −cos g). Braucht `npm run preview` |
 | `mess/messwerte.py` | D445: Messwerte wie in den Zielbild-Runden (mittlere Helligkeit, Fläche unter 0,2/über 0,7, R−B Lichter/Schatten, Sättigung, Signalfarbe, Himmel per Flutfüllung) für beliebige Bilder als Markdown-Tabelle — `python3 tools/mess/messwerte.py <bild> …` D459: `--json` gibt dieselben Werte als JSON (Anteile 0…1) plus `magenta` (Anteil reinen Magentas = fehlende Textur, D448) — Eingabe für `ortverfahren.ts abnahme` |
 | `mess/bildpaar.py` | D459: **Bildpaar-Blatt** — `python3 tools/mess/bildpaar.py <aus.jpg> "<Beschriftung>=<bild>" "<Beschriftung>=<bild>" […] [--hoehe 540]`: zwei oder mehr Bilder auf gleiche Höhe, nebeneinander, beschriftet. Kein Urteil; gleiche Kamera und Ladezeit sichern die Aufnahmen selbst |
 | `ortkamera.py` | Rendert in Blender die benannte Kamera einer Ortsakte mit derselben Perspektive wie das Spiel. Schreibt ein neues JPG. |
+| `ortabdeckung.py` | D601 · Zählt Ortsakten, Zielbildlücken und Freigaben je Region aus dem JSON-Inventar, siehe `../docs/KOORDINATION.md` |
 | `ortverfahren.ts` | D459: **Verfahren Ort für Ort** (`../docs/VERFAHREN_ORT.md`) — `npx tsx tools/ortverfahren.ts <ort> plan\|schritt <n>\|pruefe\|zielwerte\|adresse [kamera]\|abnahme <spielbild>\|bildrate <bildrate.txt>\|budget`, Kurzform `make ort ORT=<ort> [SCHRITT=<n>] [D=Dxxx]`. Liest die Akte `ort/<ort>.json`, druckt die zehn Schritte mit ausgefüllten Befehlen und urteilt bestanden / nicht bestanden (Exit 1). In der Cloud geprüft: alles ausser den M1-Befehlen der Schritte 4, 6, 7, 8 selbst |
 | `ortlogik.ts` | D459: reine Logik dazu — Schema `Akte`, Blender-Kamera → `kamera=`/`fov=`/`absetzen=` (D445), Sonnenstand-Vektor, Abnahme Spielbild gegen Zielbild mit Toleranzen und Hebel je Grösse, Regelbereich (REFERENZ_SPIELE Regeln 1 und 3), Urteil über `mess/bildrate.mjs`-Ausgaben mit Engpass (D450), Schrittliste. Test `../tests/ortverfahren.test.ts` |
 | `ort/felsmulde.json` | D459: **Akte Felsmulde** — Eingaben des Verfahrens für einen Ort (Ursprung, Zielbild und Freigabe, Kameras, Sonne, Messstimmung, Schalter, Bauteile mit Exportweg, Quellen, Toleranzen, Bildrate, Budget) und das Protokoll der Messwerte D445–D450. Muster für jede weitere Akte; Messaufbau, keine Spielwerte |
@@ -250,10 +337,16 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `baumexport.py` | D478: **Bäume des Zielbilds** — `blender --background <zielbild.blend> --python tools/baumexport.py -- public/bauten-ziel felsmulde`: die Objekte `Baum*` (Poly-Haven-Scans, CC0) als Spielbäume; Holz per Decimate auf `BAUM_HOLZ` Flächen je Vorlage, Laubkarten auf den Anteil `BAUM_LAUB` (0,35) ausgedünnt, jede als ein Viereck mit dem UV-Rechteck der Karte, um Anteil^−¼ vergrössert; Gesamtbudget `BAUM_ZIEL`; danach `bautenpack.ts --kante 1024 --instanz`. Register `dateien: baeume` ersetzt am Ort die Kartenkronen |
 | `bodenexport.py` | D448: **Zielboden** — `SZENE_TERRAIN=… blender --background <zielbild.blend> --python tools/bodenexport.py -- public/bauten-ziel felsmulde [radius] [groesse]`: 25-cm-Raster im Kreis um die Terrassenmitte, folgt dem Grundnetz des Zielbild-Geländes samt Vertexfarbe, backt das Scan-Mischmaterial `Boden` (Farbe 4096, Normale, Rauheit; Verschiebung als Bump), GLB mit WebP; trägt `boden` (Mitte, Radius, `zt`) ins Register. Danach `bautenpack.ts --kante 2048` |
 | `mess/bildrate.mjs` | D450: **Bildrate an fester Kamera, mehrere Varianten** — `MESS_URL=… [MESS_FORMAT=1440x900 MESS_DPR=2] node tools/mess/bildrate.mjs "<basis>" "<name>=<zusatz>" …`: je Variante laden, warten bis die Dreieckszahl 5 s steht, 10 s lang HUD lesen (B/s, Dreiecke, Aufrufe), Median. Variantenname ohne `=` (der Name endet am ersten `=`). Mit `MESS_GANG=1` und Spieladresse ohne feste Kamera misst derselbe Lauf zehn Sekunden W ohne Aufnahme und meldet Weg, FPS, p95, Spitze und Frames über 50 ms |
+| `mess/lichtfahrt.mjs` | D565/D566 misst vier Felsmuldenfahrten mit `node tools/mess/lichtfahrt.mjs <neue.json> [port] [zweiterPort]` und nimmt getrennt mit `--film <neuerOrdner> <port>` auf. |
+| `mess/ortsleistung.mjs` | D567 misst Bildintervalle auf den Kamerabahnen der fünf regionalen Lichtfelder. Mit `GANG=1` am spielbaren Start. `PROGRAMME=1` protokolliert langsame Teilschritte und GPU-Uploads zur Diagnose (D573). Mit `SICHTPROBE=1 GANG=1` am Wehr vier Stichproben auf leere Zeichenaufrufe ohne FPS-Ausgabe (D576). D577 zeichnet das Spiegelfenster auf. Der Wehrgang mit `PROGRAMME=1` prüft zusätzlich beide Speicherfassungen nach dem ersten Fund. |
+| `mess/ortsabnahme.mjs` | D567 prüft Lichtfeldversionen, Kameraspuren und Bildzeiten der fünf Orte und erfasst Helligkeitssprünge im Film. Status 2 bei verfehltem 60-Hz-Budget. Mit `WEHRFAHRT=1` fünf Wehrblicke sowie die Messungen am Wehr und in Milbinger. D571 prüft vorhandene Wiederholungen und den Kantenkontrast der festen Kamera. D572 beobachtet die zweite Rinne am Südufer. D574 wertet beide Läufe je Modus gemeinsam und einzeln aus. |
+| `mess/bachblicke.mjs` | D569 zusätzliche Kamerabahnen auf natürlichen Bachläufen im Œntal und in Fahlmoos mit `WEHRFAHRT=2`. |
+| `mess/ortsfilm.mjs` | D567 nimmt identische Kamerabahnen, Projektionsmatrizen und Windphasen vor und nach dem Umbau auf und exportiert die Bildpaare und H.264. Mit `WEHRFAHRT=1` fünf Fahrten am Stauwehr, mit `WEHRFAHRT=3` acht einschließlich Zulauf und regionalen Bachläufen. D575 ergänzt `gang` für zwei Spielaufnahmen mit FPS und p95 aus separaten Messläufen. `MATERIALZEIT=1` synchronisiert Wasser und Wind in den Wehrfahrten. D577 kann in `gang` einen zweiten Messordner einbeziehen und schreibt die gemeinsamen Bildzeiten zum Film. |
 | `waffenframe.py` | D472: **Zielbild der Waffen** (Runde 1), Blender-Render, nichts davon im Spiel. `blender --background --factory-startup --python tools/waffenframe.py -- bild <aus.png> <gesamt\|hirschfaenger\|klinge\|messer\|axt\|speer> [b h spp]` führt `waffenmodelle.py` unverändert aus (gleiche Netze, Maße, Massen) und gibt den Modellen prozedurale Substanz: Stahl mit Zunder, Riefen, Schliff an der Schneide, Scharten, Flugrost; Holz mit Maserung und Handglanz; Lederwicklung, Messing mit Patina, Hirschhorn; Fase 0,4 mm. Szene: Werkbank, Himmel aus `hausframe.py`. `WAFFE_ROH=1` = Stand im Spiel an derselben Kamera, `WAFFE_EV` Belichtung. D477: `WAFFE_RUNDE=1\|2` (Vorgabe 2 = eigene Zielbild-Geometrie `bau_*` mit den Hauptmaßen des Spiels), Ansicht `<waffe>-griff`, `WAFFE_NAH`, Modus `blatt2 <ordner-r2> <ordner-r1> <referenzordner>`. Ohne Blender: `python3 tools/waffenframe.py blatt <bilderordner> <referenzordner>` baut die Bildpaare Foto │ heute │ Zielbild |
 | `ortkette.sh` | D476: **Ortkette** — `tools/ortkette.sh <zielbild.blend> <name> <terrain.json> [schritte]` bringt eine Zielbild-Szene in einem Lauf ins Spiel: Bildpfade prüfen, `szenenexport.py` (`SZENE_ZIEL=1`), `bautenpack.ts`, `bodenexport.py`, `pflanzenexport.py` (`--instanz`), `schattenhuelle.mjs`, Register `public/bauten-ziel/register.json` zusammenhalten; jeder Blender-Lauf hinter `.cache/blender.sperre`, Protokolle unter `.cache/ortkette/<name>/`. Anleitung: `../docs/WELT_METHODE.md` |
 | `schattenhuelle.mjs` | D464: `node tools/schattenhuelle.mjs <bauten.glb> <schatten.glb> [anteil] [fehler]` — grobe, texturlose Kopie der schattenwerfenden Körper eines Bauwerks (Meshopt-Vereinfachung); das Spiel hängt sie unsichtbar daneben und lässt nur sie Schatten werfen (`dateien: schatten` im Register) |
 | `pflanzenexport.py` | D448: **Pflanzen des Zielbilds** — `blender --background <zielbild.blend> --python tools/pflanzenexport.py -- public/bauten-ziel felsmulde`: Gras, Kraut, Farn, Nessel … als GPU-Instanzen (`EXT_mesh_gpu_instancing`), Vorlagen auf `PFLANZE_MAX` (600) Dreiecke gekürzt; Efeu und Laubstreu (Geometrie-Knoten) mit Realize-Knoten ausgerechnet, Blattfarbe aus dem Material als Eckenfarbe. Danach `bautenpack.ts --kante 1024` |
+| `wehrwald.ts` | D568 prüft Stammfüße im gepackten Grün des Stauwehrs. Mit `--setzen` korrigiert es die Ausgangsnetze vor der Erneuerung der Ortsdaten. |
 | `staemme.ts` | `npx tsx tools/staemme.ts` — **Stämme der Blender-Szenen** als Kollisionskreise (G-136): schneidet alle `*Holz`-Netze der GLB in Hüfthöhe (Kanten, nicht Ecken — grobe Stämme haben dort keine), bündelt die Schnittpunkte, schreibt `public/bauten/staemme.json`. **Nach jedem `szenenexport.py` laufen lassen**; `tests/staemme.test.ts` fällt sonst |
 | `menschbau.py` | `blender --background --python tools/menschbau.py -- .cache/quaternius [public/figuren] [name,…]` — **Menschenkette** (D143): Quaternius-Figuren (CC0) zu Spielfigur und Bewohnern. Anders als `kreaturbau.py` bleibt das **Rig**: Schwert/Icosphere weg, 4 bzw. 3 Animationen, Finger ans Handgelenk, vier Teile zu einem Netz, Farbe je Materialrolle aus `PALETTE.figur`, planar dezimiert (`PLANAR_GRAD`, 20°), 1,80 m, Blick −Z, Export mit Skin und Animation ohne Normalen/UV. Seit D146 Slot je Rolle in `COLOR_0.a` (`SLOT`, `rolle@slot`), Alpha am Shader, Walk für NPCs. Seit D145 achtes Feld `teile` (Slot → Datei, Objekt): Kopf, Rumpf, Beine, Füße verschiedener Dateien an einer Armature — nur innerhalb derselben **Ruhepose** (Männer ohne `m_adventurer`, Frauen; die Kette prüft die Hüfte und bricht ab). Danach `menschpack.ts` |
 | `menschpack.ts` | `npx tsx tools/menschpack.ts public/figuren/*.glb` — Farbe, Gewichte, Joints auf 8 Bit, Keyframes ausgedünnt (gltf-transform); Positionen bleiben float, weil ein quantisiertes Skin-Netz angepasste Bindmatrizen bräuchte. 303 → 146 KB |

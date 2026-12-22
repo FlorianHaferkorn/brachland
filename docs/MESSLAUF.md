@@ -8,6 +8,192 @@ Arbeitsrezept ab D156, erweitert in D157. Fachlicher Ausgangsstand: Ledger in `_
 Qualitätsmaßstab: ADR-0006. Offene Befunde und Entscheidungen werden ausschließlich
 im Ledger gepflegt. Alle Befehle laufen aus dem Repo-Root.
 
+## Spielabnahme im Browser (D606)
+
+```sh
+npm run build
+node tools/mess/spielabnahme.mjs --dist dist --metal
+```
+
+Der Lauf braucht die [Playwright-Installation der Messwerkzeuge](../tools/mess/pw.mjs) mit Chromium. Auf anderen Plattformen `--metal` weglassen.
+`--fixtures` prüft die Ausgangsstände ohne Browser. Für einzelne Fälle `--fall` wiederholen, etwa `--fall rast --fall rueckreise`.
+`--help` listet die verfügbaren Fälle. Den Build aus denselben Quelldaten erstellen und den Test getrennt vom Hoflauf starten.
+
+Der lokale Server bindet nur an die Loopback-Adresse. Jeder Fall hat einen eigenen flüchtigen Browserkontext. Die Proben starten entweder leer oder mit
+Stand aus den Inhaltsdaten. Die Reise beginnt direkt vor der Grenze. Die Rastprobe setzt einen Sieg voraus und bricht den zweiten Schreibvorgang in
+IndexedDB ab. Der Offline-Fall lädt das Fahlmoos zuerst online, wartet auf den kontrollierenden Service Worker und die benötigten Modelle und Lichtfelder
+im Cache, verlässt die Seite und öffnet die Startadresse bei gesperrtem Server und offline geschaltetem Browser. Die Gelegeprobe beginnt nach dem
+Sieg über die Brutmutter mit allen drei Proben. Diese Teilprüfungen decken den Weg zu den jeweiligen Ausgangsständen nicht ab.
+
+Ab D608 prüfen beide Reiserichtungen zunächst Abbrechen und dann Bestätigen. Der Fall `ankunftsfehler` bricht das Speichern im Ziel ab und
+prüft beide alten Fassungen sowie den Link zum letzten gesicherten Ort. `verlauf` geht nach der Rückreise im Browser zurück und vor,
+speichert die Position erneut und prüft einen Direktlink ins Fahlmoos. Mit `--fall verlauf --verlaufcache` darf Chromium den Seitencache nutzen.
+Nur die Ausgabe `pageshow.persisted: true` belegt dabei eine Wiederherstellung aus dem Cache.
+
+D649. Für den Vergleich am Wehr und in der Felsmulde einen lokalen Produktionsbau auf Port 4173 bereitstellen.
+Die Befehle nacheinander vom Projektordner aus ausführen. `--fixtures` prüft nur die beiden Fassungen des Teststands.
+
+```sh
+node tools/mess/lichtgang.mjs --ort Felsmulde --folge 0110 --port 4173
+node tools/mess/lichtgang.mjs --ort Stauwehr --folge 1001 --port 4173
+```
+
+Jede Ziffer startet mit eigenem Profil. 1 benutzt die Filterwiederverwendung aus D643, 0 den früheren Pfad.
+Die Felsmulde misst 22 Sekunden im Stand, der Wehrgang 90 Sekunden über zehn wechselnde Gehabschnitte.
+Ausgabe unter `.cache/mess/lichtgang-*/`. `--versatz 1000` verschiebt den Beginn der Beobachtung um eine Sekunde.
+Nur getrennte Diagnoseläufe mit `--spur` benutzen. Die Dauer eines JavaScript-Aufrufs ist keine GPU-Zeit.
+
+Der lange Lauf `--fall oental-antritt` ab D644 beginnt mit der normalen Figurwahl auf einem leeren Platz. Er fährt den Landweg
+über Magd, Saal, Wirt und Pegellatte zum Stauwehr, geht zum Werkstor und endet bei der Auswahl am Wehr. Mit
+`MESS_SPIELWEG_MENUE=1` öffnet er nach der Magd zusätzlich das Menü. Unter `.cache/mess/oental-antritt-*/` liegen Bilder der Halte
+und die Positionsspur in `gang.json`. Die Zeit enthält Lesepausen und aufgezeichnete Halte. Sie eignet sich nicht für FPS-Vergleiche.
+`--fixtures --fall oental-antritt` liest nur den Messweg. Der Geländetest läuft zusätzlich in `npm test`. Beides ersetzt den Browsergang nicht.
+
+Ab D642 wartet `--fall heimkehr` nach abgebrochener Rast auf den unveränderten Heimweg. Erst nach bestätigter Rast nennt die Karte
+„Was danach wächst“ und den Westuferweg zum Werkstor. Das gilt auch beim erneuten Laden. Der Fall setzt den abgeschlossenen Auftrag voraus.
+
+Ab D643 schaltet `?wasserfilter=0` zum Vergleich auf den bisherigen Einzelaufbau der Wasserumgebung. Die Vorgabe hält bei normalem
+Himmel das Material der Himmelskugel und die Filterziele über Lichtwechsel. Die sechs Ansichten und alle Filterstufen werden bei jedem
+Wechsel neu gezeichnet. Am Wehr vor dem Gang auf offene Lesefenster prüfen und zurückgelegte Strecke sowie Minutensicherung mitführen.
+
+Ab D609 beginnen `reinigung` und `spaetheilung` am Wehr mit vollständigem Probensatz, im zweiten Fall zusätzlich mit einem vorherigen Sieg.
+Beide prüfen den Verbrauch, die getrennten Markierungen für Sieg und Heilung, die unveränderte Rastfassung und das Protokoll nach Ansprache,
+erneutem Laden und Nachlesen im Heft. Die Beschaffung der Proben und der Sieg selbst sind keine Bestandteile dieser Fälle.
+
+Ab D610 prüft `reiseneustart` zwei Neuladungen derselben Reise. Erst bricht die Ankunftstransaktion ab, anschließend schlägt die
+Adressbereinigung nach dem Commit fehl. Die Probe erfasst alle Schreibversuche am Ziel. Eine Positionssicherung beim Verlassen der laufenden
+Szene muss dieselbe Zielposition enthalten. `sitzungsfehler` verweigert den Eintrag für die Reise und prüft Fokus sowie anschließendes Speichern
+am Ausgangsort. `regentenwahl` prüft Abbruch und Reinigung am Wehr per Tastatur.
+
+Ab D611 kontrolliert `hinreise` den Weghinweis nach der Ankunft. `torfstadel` beginnt am Wegknoten östlich der Zuflucht und prüft die Rast in
+beiden Speicherfassungen. `hinterauer` beginnt bei der Torfstecherin mit schon gelesener Karte. Die Probe nimmt den Auftrag an, holt die Belohnung
+und nimmt den Folgeauftrag an. Die Strecke zwischen diesen Orten und die Molchreinigung sind darin nicht enthalten.
+
+Der zusätzliche Lauf `--fall torfweg` startet zwei Meter vor der Nordgrenze im Œntal und geht nach der bestätigten Reise vom Südrand
+des Fahlmooses entlang der Wegbeschreibung bis zur Rast und zum erneuten Laden am Torfstadel. Mit `--fixtures --fall torfweg` die Wegknoten
+vorab aus den Weltdaten prüfen. Dieser längere Lauf nutzt W und Maussteuerung mit zwölf Minuten Zeitlimit für den Fußweg. Die Hofgrenzen
+bleiben unverändert. Ein Halt durch eine Begegnung, ein Hindernis oder einen Fund unterbricht die Probe. Der letzte erreichte Wegpunkt und die
+Position stehen im Protokoll. Die Bildzeiten messen den Weg nach dem Regionswechsel bis zum Anhalten.
+
+Ab D612 prüft `talrast` den frühen Siegsvermerk und die erste Rast im Nachbargebiet in beiden Fassungen. `aufwachreise` setzt direkt bei
+der Reiseübergabe ein und kontrolliert Aufwachpunkt, Fortschritt, Adressbereinigung und Fortsetzen. Der zusätzliche Lauf
+`--fall molchzug`, `--fall molchrest` und `--fall molchsperre` prüfen nach zwei bestätigten Rasten am Torfstadel die Wegbeschreibung,
+den Abbruch der dritten Rast, die anschließende Positionssicherung und den erfolgreichen neuen Versuch. Nach erneutem Laden
+prüft die Serie beide Speicherfassungen und die Kartenanzeige. Bei 64 verbrauchten befallenen Molchen kommen zwei Tiere vom
+Nordhang, bei einem belegten Überlebenden eines und bei geheiltem Œntal keines. Die Probe beginnt mit vorbereiteten Spielständen.
+
+`--fall molchrueckkehr` beginnt direkt bei einem befallenen Wildvorkommen im Fahlmoos. Die Figur bleibt stehen, bis die Begegnung
+endet. Danach muss sie im Œntal an der letzten Zuflucht aufwachen. Der Test prüft den Bericht, die unveränderte Rast und den Neustart.
+`torfkern` beginnt bei Hinterauer mit erfüllten Bedingungen und frühem Siegsvermerk. Er prüft das Kartenziel, die drei Auszahlungen
+und den Hinweis nach dem Neustart. Das Reinigen beider Molche im laufenden Spiel ist eine eigene Aufgabe.
+
+Ab D614 lädt `--fall beckenweg` zwei unabhängige Messstände im Œntal mit `weltlook=1&messung=1` und `beckenprobe=vor` bzw.
+`beckenprobe=nach`. Die Figur geht vom Ufer zum gleichen Punkt und wieder zurück. Geprüft werden die Höhe der Figur in beiden Zuständen
+und der unveränderte Speicher. Der Versuch schaltet den Wasserstand nicht während der Rast um.
+
+Ab D616 prüft `wegkarte` die Wegbeschreibung vor dem Stadel und nach dessen Besuch beim Fortsetzen.
+`altproben` startet mit den schon vor D240 möglichen Abholungen ohne Kulturen und prüft das einmalige Einsetzen am Wehr.
+`ankunftszuflucht` unterbricht das Schreiben am Torfstadel, wiederholt die Ankunft und verweigert anschließend die
+Adressbereinigung. Nach dem Neuladen müssen Ziel, Rast und vermerkte Taten erhalten sein.
+Für zwei zusätzliche Läufe die Wildbegegnung im Fahlmoos mit `--fall aufwachfehler` und `--fall aufwachschreibung` starten.
+Der erste verweigert die Sitzungsspeicherung und prüft den Wiederholungsdialog über ein Neuladen hinweg.
+Der zweite bricht das Speichern des Berichts am Ausgangsort ab und erlaubt es beim erneuten Aufbruch.
+
+D618. Mit `MESS_TORFSPUR=1` vor dem Aufruf von `--fall torfweg` werden die 60-Sekunden-Aufrufe und Schreibzeiten getrennt
+von Kachelübertritten erfasst. Der Lauf legt in `.cache/mess/torfweg-…/` die Rohdaten und die Auswertung ab.
+`node tools/mess/torfspur.mjs <Pfad-zu-roh.json>` wiederholt die Auswertung ohne Browser.
+Die Gruppen können sich überlappen. Zeitliche Nähe zum Ereignis allein belegt keine Ursache.
+
+Mit `--fall beckenrast` und `--fall beckenabbruch` ab dem Schuppen am Nordufer den bestätigten und den abgebrochenen
+Rastvorgang getrennt prüfen. Voraussetzung ist ein früher Sieg im vorbereiteten Stand. Dieselbe Eingaberoute führt zur
+D614-Querung. Geprüft werden beide Speicherfassungen, die gezeichnete Wasserhöhe und der Fußpunkt nach dem Anhalten.
+Die Beckenprobe läuft nur unter `?region=oental&weltlook=1&beckenprobe=stand` oder nach entsprechender Rückkehr.
+Die Bildpaare entstehen am Ziel unter `.cache/bilder/D618/`. Tageszeit und Blick folgen dem Spielweg.
+
+Mit `--fall tageslauf` die ersten 84 m im Fahlmoos mit laufender Spieluhr gehen. Der DGM1-Ring muss
+während des Wegs dasselbe Netz behalten und anderes Sonnenlicht empfangen. Die Bildzeiten gelten für diesen
+kurzen Abschnitt. Den gesamten Weg, die Rast und das Fortsetzen prüft weiter `--fall torfweg`.
+
+D620–622. Weitere Fälle je über `--fall` im selben Produktionsbuild prüfen.
+
+- `umweltsturz` hebt die Figur einmal um 20 Spielmeter über dem Wildvorkommen an. Ab dort laufen Schwerkraft,
+  Landung, Niederlage, Speicherung und Aufwachen im Spiel. `sturzschreibung` bricht das Speichern des Berichts
+  ab und gibt den Speicher für den zweiten Versuch frei. `molchrueckkehr` bleibt die Gegenprobe ohne Höhenvorgabe.
+- `start` und `magd` prüfen auch den nachlesbaren Kartentext. `werkstor` setzt einen alten Siegschlüssel und
+  den Wehrfund voraus. Die zwei Aufträge am Tor werden im Spiel angenommen und abgeholt. `heimkehr` prüft
+  mit einem separaten Stand, dass erst die bestätigte Rast den Rückweg auf der Karte beendet.
+- `regentenwahl-pad` liest im normalen Gamepad-Poller simulierte Standardtasten. Geprüft werden gehaltene
+  und gleichzeitige Eingaben, Abbruch, Fokus, Heilung und erneute Ansprache. Ein physisches Gerät bleibt separat zu prüfen.
+
+D624. Mit `MESS_FERNPEGEL=1` vor den beiden Aufrufen `--fall beckenrast` und `--fall beckenabbruch`
+wird das Wasser am Nordschuppen vor und nach dem Speicherversuch geprüft. Im Fernversuch steht zusätzlich
+`beckenfern=1` in der Adresse. Eine nicht eingehängte Fläche ergibt keinen Fernnachweis. In beiden Fällen
+bleiben die zwölf Wegpunkte, die Sichtprüfung am Becken und die Prüfung der Spielstände erhalten.
+Die Gegenprobe `--fall beckenweg` führt aus derselben Startlage bei beiden Pegeln ins Wasser und wieder hinaus.
+
+D625–626. `hinterauer` prüft die Etappe nach Annahme des zweiten Auftrags auch nach dem Neuladen.
+`ankunftszuflucht` prüft zusätzlich die beiden Fokusziele und die Wiederholung per Eingabetaste.
+`talrast` wartet auf die Bestätigung und ihr selbstständiges Verschwinden.
+
+D628. Mit `MESS_SPIELBECKEN=1` vor `--fall beckenrast` oder `--fall beckenabbruch`
+startet dieselbe Spielfahrt auf `/` ohne Messparameter. Im geladenen Spielstand ist der Flussvater
+besiegt, die erste Rast steht aus. Die eingehängte Wasserfläche muss jetzt schon am Schuppen
+vorhanden sein. Nach der Querung folgt der Test am erneut geladenen Ufer ohne Netz. Er vergleicht
+Pegel, Figur und letzte Rast. Die Bilder dieser beiden Fahrten liegen in `.cache/bilder/D628/`.
+
+D629. `--fall beckenoffline` prüft unabhängig vom langen Gang das Laden am hohen Pegel nach einem
+Online-Besuch. Er trennt Server und Browser vom Netz, öffnet das Spiel über den Service Worker und prüft
+den Abruf der Graskachelgrenzen, die Höhe der Figur, die Wasserfläche und den Erhalt der letzten Rast.
+
+D630–632. Mit `--fall zieloffline` nach zwei Besuchen des Œntals ohne Netz an die Grenze zur noch nicht geladenen
+Zielkarte gehen und den Rückweg zur gesicherten Position prüfen. `--fall sitzungslesefehler` sperrt das Lesen der
+Reiseabsicht erst am Ziel. Nach Rückfall, Browser-Zurück und Neuladen muss der Ausgangsort erhalten bleiben.
+`--fall moorproben` beginnt am Gelege mit drei belegten Abholungen ohne Kulturen, kontrolliert die Heilung und lädt
+erneut. `--fall schmalekarte` prüft die erste Wegbeschreibung bei 640 × 540, die Tastaturführung durch die Reiter,
+beide Scrollgrenzen und den Fokus nach dem Schließen.
+
+D634–635. `--fall menuepause` hält einen simulierten Stick 2,6 Sekunden lang vorwärts. In der Karte müssen
+die Figur und die Tageszeit stehen bleiben und anschließend wieder anlaufen. `--fall menue-pad` benutzt den
+Standard-Poller, öffnet mit Start, wechselt mit RB, Steuerkreuz und A die Reiter und prüft das Schließen sowie
+einen zweiten Durchgang mit Escape. Ein physisches Gerät bleibt gesondert zu prüfen.
+
+D645–648. `--fall wirt-fokus` nimmt beim Wirt einen Auftrag mit früh gelesener Pegellatte an.
+`--fall spind-zu` und `--fall spind` prüfen am Nordufer die fehlende und die gelesene Freigabe sowie
+den Besitz nach dem Neuladen. `--fall menue-seiten` öffnet Spielstände und Einstellungen über die Tastatur,
+ändert die Lautstärke und stellt sie über den simulierten Controller zurück. `--fall platzwechsel` startet
+mit zwei belegten Plätzen, bricht erst in der Rückfrage und dann per IndexedDB-Fehler ab. Anschließend führt
+der Weg von Fahlmoos ins Œntal, nach einem Neustart zurück und zur Kontrolle beider Rastfassungen.
+
+D637. Bei `--fall zieloffline` vor dem Trennen des Netzes den vollständigen Aufbau der zweiten Szene abwarten,
+einschließlich der unter ihrer aktuellen Adresse gecachten Vorhangdatei. Nach dem Rückfall muss die Ausgangswelt
+bis zur ausgewiesenen Ladezeit ohne fehlgeschlagene Anfragen und ohne Ortslichtwarnungen laden.
+
+### Torfanlauf (D633)
+
+Die Anfahrt auf Weg 40 beginnt am Wegpunkt 19 der langen Torfstrecke. Die Kamera blickt entlang der vorherigen
+Bewegung. Bei getrennten Läufen die Uhr mit `MESS_TORFUHR=fest`, `lauf` und `versetzt` betreiben. Der letzte
+Lauf wartet nach dem Einschalten der Uhr eine Sekunde länger vor dem ersten Schritt. Für die Beispiele muss
+dieselbe Vorschau unter Port 4173 laufen. Die Namen pro Versuch neu wählen. Die CPU-Probe benötigt die zugehörigen
+Source Maps, beispielsweise mit `npm run build -- --sourcemap hidden`.
+
+```sh
+MESS_TORFUHR=fest node tools/mess/vergleich.mjs moor-fest-01 '' torfanlauf 4173
+MESS_TORFUHR=lauf node tools/mess/vergleich.mjs moor-lauf-01 '' torfanlauf 4173
+MESS_TORFUHR=versetzt node tools/mess/vergleich.mjs moor-versetzt-01 '' torfanlauf 4173
+MESS_TORFUHR=fest node tools/mess/cpuprofil.mjs moor-cpu-01 '' 4173 dist torfanlauf 25
+MESS_TORFUHR=fest MESS_TORFAUSGABE=1 node tools/mess/vergleich.mjs moor-ausgabe-01 '' torfanlauf 4173
+```
+
+Der Bericht enthält unter `torf` die Intervalle im Umkreis von zwei Metern um (−376,006 / 1070,876).
+Die Anfahrt muss die Stelle bis auf 80 cm treffen. Auslastung und Bildausgabe getrennt auswerten.
+Ein Kurzstart ohne den vorherigen Spielweg hat einen anderen Ladezustand als die gesamte Fahrt ab der Grenze.
+
+Ab D636 meldet die CPU-Fahrt verspätete Farb- und Normalenkarten von Bodenpflanzen sowie zugehörige
+Programmabfragen ab 2 ms. Mit `node tools/mess/cpuprofil.mjs --pruefe-torfanlauf .cache/mess/moor-cpu-01/bericht.json`
+lässt sich die Prüfung wiederholen. In älteren Aufnahmen fehlen Kartentransfers unter 2 ms. Ein vollständiger
+Bericht enthält die tatsächliche Strecke, die W-Eingabe und WebGL-Protokolle. Diese Prüfung bewertet weder die
+gesamte Bildrate noch die Langstrecke.
+
 ## Automatischer Hof-Test am M1 (D486)
 
 `npm run test:hof` baut den aktuellen Quellstand, startet eine eigene lokale Vorschau und beendet sie nach dem Lauf. Auf dem Apple M1 startet `npm test` den Hof-Test automatisch nach den Fachtests. Chromium und Playwright müssen gemäß [Messwerkzeugen](../tools/mess/pw.mjs) installiert sein. Andere Renderer während der Messung schließen.
@@ -16,6 +202,10 @@ Zwei feste Kamerastandorte prüfen Atlas-Ausschnitt, Anzahl und SHA-256 der tats
 
 Die Bildzeitgrenzen orientieren sich an den beiden D485-Läufen. Je Lauf gelten mindestens 50 B/s im Mittel, p95 ≤ 35 ms und Spitze < 100 ms. Beide Läufe zusammen dürfen höchstens zwei Bilder über 50 ms haben. Zu jedem Ausreißer stehen Position und Abschnitt im JSON-Bericht unter `.cache/mess/hoftest-<Zeitstempel>/`. Ein separater Profillauf folgt bei jedem Überschreiten von 50 ms. Im Profil zählen verspätete Uploads ab 2 ms der bekannten Stumpf- und Fichtenkarten als Fehler. Seine Bildzeiten gehen nicht in die Wertung ein. Die Matrixprüfung deckt Anordnung und Größe der Streukarten ab. Licht, übrige Materialien und die Wahrnehmung von Flimmern brauchen weiterhin eine Sichtprüfung.
 
+
+Für die Ursachenanalyse ab D614 erfasst `MESS_HOFSPUR=1 npm run test:hof` die GPU-Zeit und die Chromium-Ausgabe während derselben
+Fahrt. Pro Lauf entstehen `zeit.json`, bei vollständiger Aufzeichnung `chromium.json` und die Zuordnung `hofspur.json`. Fehlende
+Messwerte bleiben offen. Die Instrumentierung selbst kann Zeit kosten. Für die Abnahme den normalen Hof-Test ohne diese Variable ausführen.
 
 ## Kameraschwenk auf der Milbinger Straße (D483)
 
@@ -1097,6 +1287,10 @@ Wiederholung mit identischem Build (Bericht `.cache/mess/hoftest-1795783340475/e
 
 ### D497 · Richtungswechsel und Bildschärfe
 
+Mit `node tools/mess/hofausgabe.mjs <laufname> --spur` einen einzelnen vorhandenen Lauf aus `.cache/mess/` als JSON auf der Standardausgabe auswerten.
+Bei einem Hof-Test den Laufnamen samt Endung `-1` oder `-2` verwenden. Das erste den Start überlappende Bildpaar zählt mit. Ohne zeitgleiche
+Diagnose bleiben Timer und Ausgabe unbelegt. Überlappende Zeitanteile weder addieren noch aus einem getrennten Profillauf ergänzen.
+
 `node tools/mess/hofausgabe.mjs <neuer-name> 4173` fährt Hof–Weststraße mit denselben zwölf Wegpunkten wie der Hof-Test. Ein GPU-Timer misst vom ersten Rendern der Spielszene bis zum Ende des Render-Callbacks. Chromium protokolliert die Ausgabe mit `Display::FrameDisplayed`. Eine gemeinsame Zeitmarke ordnet beide Spuren dem Spielerort zu. Der Richtungswechsel ist als Kreis mit Radius 6 m um (1391, 412) definiert. GPU-Arbeit und Präsentation können sich überlappen. Gemessen wird im Headless-Compositor, der physische Bildschirm ist nicht Teil der Messung. Für die FPS-Abnahme läuft der Hof-Test separat ohne Tracing oder Aufnahme.
 
 Beim Ausgangsstand D496 dauerte die längste Ausgabelücke im Kreis 366,65 ms. Gleichzeitig dauerte Chromiums Übergabe der Overlay-Flächen 361,62 ms bei rund 0,4 ms CPU-Zeit auf dem betreffenden Thread. Für die Szene lag die GPU-Zeit im Kreis bei 49,09 ms p95 und 157,64 ms Spitze. Die Zeitreihen liegen unter `.cache/mess/d497-ausgabe-vor/`.
@@ -1190,6 +1384,19 @@ In der zusätzlich instrumentierten Schlussfahrt über alle zwölf Wegpunkte lag
 Beide anschließenden HDR-Kontrollfahrten über je 48,9 m zeichneten alle drei Grasringe. In 492 und 475 geprüften Bildern trat der ungültige Wert aus dem ersten Lauf kein weiteres Mal auf. Der einzelne Fund bleibt ungeklärt. Berichte unter `.cache/bilder/D500/blitzkontrolle-1/` und `.cache/bilder/D500/blitzkontrolle-2/`.
 
 ## D501 — Schwarze Quadrate im bewegten Bild
+
+D615. Am Stauwehr erzeugten zwei neue Fahrten je zwei nicht endliche Pixel im Wasserband mit 25 668 Eckpunkten.
+Bei vierfacher Mehrfachabtastung kann ein schmales Dreieck nur einen Teil des Pixels bedecken. Die Pixelmitte liegt dann
+unter Umständen außerhalb des Dreiecks. Das Wasserprofil `vWasserlauf` wird deshalb mit `centroid` im bedeckten Teil interpoliert.
+Die Änderung allein an der Bandkoordinate oder Weltposition ließ alle vier Fehler bestehen. Mit dem korrigierten Wasserprofil
+verschwanden alle vier. Zurückschalten auf die alte Interpolation stellte alle vier wieder her.
+
+`node tools/mess/hdrquelle.mjs <neuer-ausgabeordner> 4173` prüft am lokalen Produktionsbuild zuerst das bewegte Hauptbild.
+Seit D638 muss unterwegs der Fund „Am Stauwehr“ erscheinen. Der Test bestätigt ihn per Eingabe und fährt nach der Pause die restliche Zeit bis zu insgesamt 14 Sekunden weiter.
+Danach wiederholt der Test die vier gespeicherten Blick- und Projektionsmatrizen einschließlich des zeitlichen Pixelversatzes.
+Er vergleicht dieselben Stellen im isolierten Wasser mit einer Leerzeichnung. So prüft auch ein Lauf mit abweichendem Bildtakt
+die bekannten Fehlerstellen. Die Rohprüfung ist wegen des synchronen Lesens kein FPS-Test. Die gleich positionierten Bilder
+in `.cache/bilder/D615/` dienen der Sichtkontrolle. Einzelne fehlerhafte Farbwerte sind dort nach der Filterung kaum zu erkennen.
 
 Im Stauwehrfilm von D500 traten ab 5,717 s und 5,900 s schwarze Quadrate von 54 × 54 und 56 × 56 Pixeln auf. Zusammen waren sie in fünf der 727 ausgegebenen Videobilder sichtbar. Beim ersten lag die linke obere Ecke bei (687, 67), beim zweiten bei (382, 58), Aufnahme 960 × 540. Bildfolge mit Ausschnitt unter `.cache/bilder/D501/stauwehr-schwarzblock.png`.
 
@@ -2663,3 +2870,789 @@ Flo hat am 06.12.2026 nach einem Beitrag zu Normal Maps, Height Maps und POM bei
 
 Die Unterschiede liegen im Rauschen der Wiederholung (86–90).
 
+## D565 — Diffuses Ortslicht und automatischer Weltlauf
+
+Am 15.12.2026 berechnet `tools/ortlicht.ts` in der Felsmulde aus 924 406 Dreiecken der gepackten Bauten und des Bodens zwei Lichtfelder. An 211 554 Punkten im Abstand von 45 cm prüfen je 64 Strahlen die Himmelsöffnung und bis zu zwei diffuse Reflexionen. Die mittlere Grundfarbe pro Teil ersetzt die Textur am Auftreffpunkt. Der Boden liegt wie im Spiel 2 cm höher. Zwei unabhängige Läufe ergaben dieselbe Datei (1,61 MiB zusätzlich, Ort insgesamt 50,7 von 60 MiB).
+
+`src/world/ortlicht.ts` interpoliert das Feld an Bauten und Boden. Himmel und reflektierte Sonne bleiben getrennt. Dreht sich die Sonne aus der vorberechneten Richtung, blendet der Sonnenanteil aus. Das Verfahren nähert die Streuung ohne Vorzugsrichtung an. Es erfasst weder Lichttransport durch die Vegetation noch Reflexionen von Wasser und Figuren. Direkte Beleuchtung und bewegliche Schatten bleiben im Spiel. Mit `?ortlicht=0` lässt sich der vorherige Stand prüfen.
+
+### Weltlauf
+
+- `npx tsx tools/ortverfahren.ts welt --plan` prüft alle Ortsakten. Ohne `--plan` lässt der Lauf fehlende Szenen über die Ortkette exportieren. Bei vorhandenen Netzen prüft er deren Inhalt, Sonnenstand, Berechnungscode und registrierte Lichtdatei. Der zweite Durchgang dauerte 0,83 s.
+- Bei neuem Blender-Stand zuerst den Szenenexport aus Schritt 6 ausführen. Die Ortkette berechnet das Licht nach Änderungen an Bauten oder Boden mit. Nur Licht lässt sich mit `bash tools/ortkette.sh - felsmulde - ortlicht` erzwingen.
+- Von sechs Akten enthält nur die Felsmulde beide Exportwege. Fahlmoos, Hochrunst, Hof 708, Milbinger und Stauwehr verwenden Spielbestand oder prozedurales Gelände. Der Lauf meldet sie gesondert. Er erzeugt keine fehlenden Ortsmodelle aus Kartendaten.
+
+### Vergleich im Spiel
+
+M1, Chromium mit Metal, Produktionsbuild. `node tools/mess/lichtfahrt.mjs .cache/bilder/D565/fps.json 4566` misst bei 1280 × 720 ohne Aufnahme. Für eine Wiederholung einen neuen Dateinamen wählen. Zwei Fahrten pro Variante in der Reihenfolge aus, an, an, aus. Je 1 200 Intervalle zwischen Aufrufen der Spielschleife über zweimal zehn Sekunden. Die Messung erfasst weder GPU-Zeit noch die physische Bildausgabe.
+
+| Licht | Ø B/s | p95 | p99 | Maximum | über 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| bisher | 60,00 | 17,8 ms | 18,6 ms | 23,9 ms | 0 |
+| mit Ortslicht | 60,00 | 18,0 ms | 18,5 ms | 21,1 ms | 0 |
+
+Film und Messung liegen getrennt vor. `.cache/bilder/D565/vergleichsfahrt/vergleich/Felsmulde-FPS.mp4` zeigt zweimal 250 identische Kamerapositionen mit gleicher Windphase, je 7,5 s Vorlauf und 25 Bildern/s. Beide Folgen bestanden Schwarzblock- und Helligkeitssprungprüfung. Am Bogen nach 5,4 s sinkt die mittlere Helligkeit von 71,77 auf 67,15 von 255. Am deutlichsten sind die dunkleren Innenseiten und der Kontakt zum Boden. Im Überblick ist die Änderung klein. Die kantigen Ufersteine und die flache Ferne bleiben sichtbar.
+
+Zusätzlich lief die Figur bei 1440 × 900 für jeweils zehn Sekunden mit freier Spielkamera ab `absetzen=-814,597.2,-101&echt=1&lookfels=1&stimmung=zielbildfels&zeit=0.26` über die Szene (`MESS_GANG=1`, `tools/mess/bildrate.mjs`, `.cache/bilder/D565/gang.txt`). Der bisherige Stand erreichte auf 42,2 m 56,32 B/s, p95 32,4 ms und einmal 67,9 ms. Mit Ortslicht waren es auf 42,1 m 58,21 B/s, p95 18,5 ms und maximal 48,6 ms. Bei nur einem Gang pro Variante lässt sich daraus kein Geschwindigkeitsgewinn ableiten.
+
+Die Abnahme von Bild 0000 gegen D386 (`.cache/bilder/D565/abnahme-vorher.txt` und `abnahme-nachher.txt`) wechselt von sechs auf sieben bestandene Bildwerte. Die mittlere Helligkeit liegt jetzt knapp innerhalb der Toleranz. Die Kennzahlen messen keine Übereinstimmung der Baumkronen oder Uferformen.
+
+## D566 — Pflanzenlicht, Ufer und lokale Ortsnetze
+
+Am 15.12.2026 ergänzt `tools/pflanzenlicht.ts` das unveränderte Grundlicht um den Durchlass der Pflanzen und Baumkronen. Das Werkzeug liest Lage, Drehung und Maßstab aller Instanzen und berücksichtigt die Alphamaske bei der Flächenberechnung. 32 Richtungen pro Rasterpunkt nähern die Himmelsöffnung an. Für die beleuchteten Blattkarten liegt der Anteil verdeckter Sonne im bislang freien Alphakanal des zweiten Lichtfeldes. Er blendet beim Wechsel der Sonnenrichtung aus. Das Lichtfeld bleibt 1,61 MiB groß. Die Ortkette hält das Grundlicht anhand der Eingabedateien, des Sonnenstands und des Berechnungscodes im lokalen Cache. Neue Pflanzen erfordern so keinen erneuten Strahlentest durch das Mauerwerk.
+
+**Grenzen.** Das statische Dichtefeld setzt gemischte Blattrichtungen mit geschätztem Durchlass und einer Restfüllung für Streulicht voraus. Es reagiert nicht auf jeden Windstoß. Der Hang nutzt die dunkleren Flächen der regionalen Luftaufnahme als Näherung für Wald. Seine zusätzliche Kronenhöhe von 5 bis 10 m ist eine gestalterische Schätzung und keine Messung der einzelnen Bäume. Die Schattenwerfer für die übrigen fünf Orte enthalten das dortige Gelände und Baukörper. Eigenständige Netze für Vegetation, Straßen, Wasser und Requisiten sind darin nicht enthalten.
+
+**Ufer.** Bei der ersten Abstandsberechnung war die Weltmatrix der Ortsgruppe noch nicht aktualisiert. Ein Feld am Teich zeigte bei fester Kamera nur 6 von 45 Gräsern. Die Pflanzen erhalten jetzt vor der Stufenwahl die aktuelle Transformation und die Kamera des Bildes. Die Ufergruppen ergänzen 51 Gräser und 11 Farne außerhalb des Wassers. Der Uferstein verwendet denselben Scan wie der Felshang, dreiachsig mit kleineren Ausschnitten, weil der gebackene Atlas auf den kleinen UV-Inseln im Nahbild schwarze Flecken zeigte. Die Form der Steine bleibt unverändert.
+
+**Weltlauf.** `npx tsx tools/ortverfahren.ts welt --plan` prüft die Eingaben, `npx tsx tools/ortverfahren.ts welt` baut geänderte Netze und Lichtfelder. Für Fahlmoos, Hochrunst, Hof 708, Milbinger und Stauwehr liegen sie unter `.cache/ortkette/<ort>/ortsnetze/`. Je Region startet der Export mit den Spielschaltern des Orts in einem eigenen Prozess. Die Felsmulde wird über das Register ausgeliefert. Die anderen fünf Lichtfelder bleiben lokal, bis Anschlüsse und Materialien im Spiel geprüft sind.
+
+| Ortsakte | Dreiecke Boden | Dreiecke Bauten | Lichtproben |
+| --- | ---: | ---: | ---: |
+| Fahlmoos | 27 918 | 2 386 | 42 588 |
+| Hochrunst | 46 956 | 3 122 | 8 096 |
+| Hof 708 | 45 684 | 36 798 | 44 460 |
+| Milbinger | 39 762 | 163 967 | 73 008 |
+| Stauwehr | 37 644 | 133 646 | 28 392 |
+
+Der Lauf für die fünf zusätzlichen Orte bei bereits gebackener Felsmulde dauerte 158 s. Der unveränderte Folgelauf prüfte alle sechs in 1,04 s. Alle fünf lokalen Lichtfelder enthalten vollständig offene und vollständig abgeschattete Himmelsproben. Die Blickpunkte der jeweiligen ersten Kamera liegen innerhalb des Rasters. Das Raster passt sich an den Umfang der Gebäude an. Die Gitterweite liegt zwischen 0,45 und 1,84 m. Für Details an einzelnen Türschwellen wäre das gröbste Raster zu weit.
+
+### Wiederholung in Bewegung
+
+D565 und D566 sind zwei getrennte Produktionsbuilds mit `ortlicht=1`. Die gemeinsame Bahn führt von der Zielbildkamera über den Teich zum Bogen. `node tools/mess/lichtfahrt.mjs --film <neuerOrdner> <port>` nimmt einen Stand auf. Die 250 Kameramatrizen, Windphase und 7,5 s Vorlauf stimmen für beide Aufnahmen überein. `node tools/mess/lichtfahrt.mjs <neue.json> 4566 4569` misst separat zweimal zehn Sekunden pro Build in der Reihenfolge alt, neu, neu, alt. Bei der letzten Messreihe lief anfangs noch ein lokaler CPU-Backvorgang. Die zweite Fahrt je Build lief ohne diesen Vorgang. Die Bildraten sind Messwerte der Spielschleife im M1-Browser. Der Film wird mit 25 Bildern/s wiedergegeben.
+
+| Kamerafahrt 1280 × 720 | Ø B/s | p95 | Maximum | über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| D565 | 60,0 | 17,9 ms | 25,0 ms | 0 |
+| D566 | 58,8 | 19,0 ms | 51,3 ms | 1 |
+
+Bei der ersten D566-Fassung war die Sättigung mit 0,55 zu hoch. Der Farbabgleich der Zielbildstimmung erhält die Helligkeit und reduziert die Sättigung auf 0,49 (Ziel 0,47). Der Anteil dunkler Flächen steigt von 32,8 % auf 37,5 % (Ziel 39,9 %). Alle sieben Bildwerte liegen innerhalb der bisherigen Toleranzen. Die Prüfung in Bewegung fand weder Schwarzblöcke noch großflächige Sprünge (größter Feldsprung 1,99). Feines Blattflimmern lässt sich damit nicht ausschließen.
+
+Ablage unter `.cache/bilder/D566/final/` mit `fps.json`, `gang.txt`, `abnahme.txt` und `vergleichsfahrt/vergleich/Felsmulde-Handy.mp4` sowie `vergleichsfahrt/vergleich/Felsmulde-FPS.mp4`. Der Ausgangsfilm verwendet die Folge aus `.cache/bilder/D565/vergleichsfahrt/nachher/`.
+
+**Freier Spielgang.** Derselbe Start wie D565, mit `MESS_GANG=1 MESS_FORMAT=1440x900 MESS_VORLAUF_MS=7500` und dem Ortslicht in beiden Builds. Je zweimal zehn Sekunden nach der festen Wartezeit, jeweils 42,1 bis 42,3 m, ohne gleichzeitigen Export oder Aufnahme. Die Werte stammen aus den vier Einzelläufen, p95 ist je Lauf angegeben.
+
+| Build | B/s | p95 in ms | größte Bildzeit in ms | über 50 ms gesamt |
+| --- | ---: | ---: | ---: | ---: |
+| D565 | 56,13 / 57,32 | 32,4 / 18,7 | 67,3 | 2 |
+| D566 | 56,50 / 56,33 | 32,1 / 32,5 | 68,5 | 1 |
+
+Damit liegt der Durchschnitt beim Gehen um rund 0,3 B/s niedriger. Durchgängige 60 B/s sind nicht erreicht.
+
+
+## D567 — Lichtfelder beider Regionen und Sichtgrenzen
+
+Der Weltlauf veröffentlicht die Lichtfelder nach Prüfung der vollständigen SHA-256-Summe und des Rasters in `public/ortlicht/`. Das Register nennt je Ort Region, Weltursprung und Version. Die Felsmulde bleibt in `public/bauten-ziel/`. Das Spiel lädt je Karte zwei oder drei regionale Dateien und verwendet eine 3D-Textur. Die erste und letzte halbe Zelle liegen außerhalb der Beleuchtung. Bis zur dritten Zelle steigt der Anteil weich an. Bei anderer Sonnenrichtung nimmt das gebackene direkte Rücklicht ab. Bewegliche Objekte werfen weiterhin Echtzeitschatten, ihr reflektiertes Licht ist nicht Teil der statischen Rechnung. Am Stauwehr bleibt bei vorhandenem Himmelsattribut die zusätzliche Beleuchtung auf 55 % begrenzt, damit das Bauwerk nicht doppelt stark abdunkelt. Das ist eine gestalterische Näherung. `regionslicht=0` schaltet nur die fünf neuen Felder ab.
+
+In Milbinger teilen sich die Normalen- und Materialkarte für Kies zwei Ebenen einer Textur mit je 1024 × 1024 Pixeln, einschließlich Mips, Wiederholung und achtfacher anisotroper Filterung. So bleibt der Boden mit Ortslicht innerhalb der 16 Fragment-Sampler des M1. Die Kronen behalten ihre bisherige 48-m-Entfernungsstufe samt Zufallsfolge. Für große Gruppen prüfen wir 12-m-Teilflächen. Die Lichtkamera verwirft nur Werfer außerhalb des zur Sonne verlängerten Bild- und Spiegelbereichs mit Filterreserve. Wald und Schilf am Wehr nutzen 8 × 8 Sichtfelder mit unveränderten Dreiecken. Der Feldindex entsteht mit `node tools/stauwehrfelder.mjs`.
+
+### Wiederholung
+
+`node tools/mess/ortsleistung.mjs .cache/bilder/D567/vorher 4566` und entsprechend `nachher 4569` auf den beiden Produktionsständen. Neue Ordner wählen. Jeweils 1280 × 720, DPR 1, Chromium über ANGLE Metal auf Apple M1, Ortskamera 1, Tageszeit 0,26. Nach Ladeanzeige und 7,5 s Vorlauf eine weitere Sekunde Kameravorlauf, dann je drei Sekunden hin und zurück. Messpunkte über die reale Uhr vor dem Zeichnen im Spiel. Das sind keine Zeitstempel des Monitors. Die Dreieckzahlen beziehen sich auf den im Hauptbild zurückgesetzten Renderer-Zähler einschließlich Schatten, ohne die vorherige Spiegelaufnahme.
+
+`node tools/mess/ortsfilm.mjs vorher .cache/bilder/D567/film 4566`, entsprechend `nachher` mit Port 4569, danach `node tools/mess/ortsfilm.mjs film .cache/bilder/D567/film`. Die Aufnahmen zeigen den Hinweg mit festen Zeitschritten bei 25 Bildern/s. Je Bild werden Kameramatrix, Projektion und Spielzeit verglichen. Die FPS kommen aus der separaten Echtzeitmessung.
+
+### Ergebnisse auf dem M1 am 15.12.2026
+
+| Ort | FPS vorher → nachher | p95 vorher → nachher in ms | Maximum neu in ms | Intervalle über 25 ms vorher → nachher |
+| --- | ---: | ---: | ---: | ---: |
+| Fahlmoos | 60,0 → 60,0 | 17,3 → 17,1 | 18,6 | 0 → 0 |
+| Hochrunst | 60,0 → 60,0 | 17,3 → 17,5 | 18,8 | 0 → 0 |
+| Milbinger | 55,8 → 55,8 | 19,5 → 19,3 | 20,4 | 0 → 0 |
+| Hof 708 | 60,0 → 60,0 | 17,4 → 17,4 | 18,5 | 0 → 0 |
+| Stauwehr | 41,5 → 45,6 | 26,6 → 25,9 | 27,5 | 55 → 32 |
+
+Am Wehr sinkt die Zahl eingereichter Dreiecke im Hauptbild einschließlich Schatten von 5,16 auf 3,40 Millionen, in Milbinger von 2,67 auf 2,22 Millionen. Der separate Zweierlauf auf demselben Build (`.cache/bilder/D567/probe-c/`) erreichte am Wehr 50,2 und in Milbinger 58,2 FPS. Kein Intervall der zehn Kameraaufnahmen lag über 50 ms. Das 60-Hz-Ziel ist auch bei 60 FPS im Mittel nicht durchgehend belegt. `node tools/mess/ortsabnahme.mjs .cache/bilder/D567/final` prüft alle gemessenen Intervalle mit 0,1 ms Rundungsreserve, meldet Überschreitungen mit Status 2 und vergleicht Feldversion, Kameraspur, Projektion und mittlere Bildhelligkeit. Lokales Flimmern kann der Mittelwert nicht ausschließen.
+
+Am Hof 708 war die zusätzliche Abschattung im ersten Durchlauf zu stark. Die Hof-GLBs erhalten jetzt 38 % des Effekts, weil ihre Oberflächen bereits schattiert sind. Im mittleren Bild sank die Zahl fast schwarzer Pixel (Grauwert < 3 von 255, gesamtes JPEG) von 31.305 auf 12.635, vorher ohne Lichtfeld 6.780. Für diesen Eingriff wurden nur Hof 708 und dessen Messfahrt auf Port 4570 wiederholt. Die übrigen vier Aufnahmen und alle Vorher-Aufnahmen wurden unverändert übernommen. Die Bildpaare und Filme der letzten Fassung liegen unter `.cache/bilder/D567/final/film/vergleich/`. An der Torfhütte erscheint die rechte Holzwand wärmer, an der Hochrunst ist die Veränderung klein. In Milbinger sieht man die Schatten besonders unten am Haus rechts. Die scharfe Materialgrenze zur Straße bleibt sichtbar.
+
+### Freies Gehen
+
+`GANG=1 node tools/mess/ortsleistung.mjs .cache/bilder/D567/gang-vorher 4566 stauwehr milbinger` und entsprechend `gang-nachher 4569 milbinger stauwehr`. Zehn Sekunden W ab dem spielbaren Start, keine festgesetzte Kamera. Länge und Bewegungsrichtung folgen der Spielphysik. Am Wehr endet der Vorwärtsweg nach rund 24 m. Die zehn Sekunden enthalten auch die Zeit danach.
+
+| Ort | Strecke in m | FPS | p95 in ms | Maximum in ms | Über 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Milbinger | 42,1 → 42,3 | 58,2 → 56,6 | 19,0 → 19,9 | 70,7 → 70,4 | 2 → 2 |
+| Stauwehr | 23,8 → 23,5 | 38,4 → 41,8 | 29,7 → 25,9 | 96,9 → 142,5 | 1 → 2 |
+
+### Hänger beim ersten Rasterwechsel und nach 40 Metern
+
+Im freien Gang blockierte der erste Teilupload der Halmsohle in Milbinger nach etwa 2,3 s und am Wehr nach etwa 5 s. Der WebGL-Mitschnitt zeigte die synchrone Abfrage von `UNPACK_ROW_LENGTH` (3314). Das Gras setzt jetzt die drei Standardwerte für Zeilenlänge und Versatz beim Laden in Threes Zustandsspeicher. Es lädt weiterhin nur geänderte Zeilen hoch.
+
+In Milbinger wird die Klippengruppe nach 40 m neu belegt. Vorladen des Hauptmaterials allein ließ einen Hänger von 71,5 ms übrig. Erst die getrennte Aufzeichnung der Kameras zeigte die Wartezeit von 49,8 ms bei `getProgramInfoLog` für das instanzierte `MeshDepthMaterial` der Schattenkamera. Der Vorlauf mit null Instanzen nimmt jetzt auch am Schattenpass teil. Beide Änderungen betreffen nur die Vorbereitung und liegen zeitlich nach der Filmaufnahme.
+
+Wiederholung mit `GANG=1 node tools/mess/ortsleistung.mjs .cache/bilder/D567/gang-f 4572 milbinger stauwehr`, dann `gang-wiederholung` mit vertauschter Ortsreihenfolge. Produktionsbuild, Auflösung und Tageszeit wie oben.
+
+| Ort | Strecke in m | FPS | p95 in ms | Maximum in ms | Über 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Milbinger | 42,3 / 42,3 | 56,8 / 57,4 | 20,0 / 19,9 | 26,1 / 26,2 | 0 / 0 |
+| Stauwehr | 23,7 / 23,7 | 44,3 / 44,9 | 24,9 / 24,6 | 41,3 / 34,1 | 0 / 0 |
+
+Der einmalige 142,5-ms-Ausreißer nach rund einer Sekunde am Wehr trat in beiden Schlussläufen nicht mehr auf. Seine Ursache ist ungeklärt. In Milbinger bleibt der mittlere Durchsatz beim Gehen unter den 58,2 FPS des Ausgangslaufs.
+
+Zusätzliche Diagnose am festen Wehrblick, je 65 Browserintervalle nach acht Vorlaufbildern, Rohwerte in `.cache/bilder/D567/kosten-f.json`. Mit allen Zeichenaufrufen lagen die beiden Randmessungen bei 48,3 und 51,3 FPS. Nur zur Eingrenzung wurden in getrennten Durchgängen Zeichenaufrufe ausgelassen. Ohne Laubkarten und WaldLaub waren es 60,1 FPS, ohne den Spiegelpass 60,1 und ohne Schattenzeichnung 59,0. Die Gruppen überschneiden sich, ihre Zeitanteile lassen sich nicht addieren. Keine dieser Ausblendungen ist im Spiel aktiv.
+
+## D568 — Bachbett am Stauwehr und Sichtprüfung
+
+Am 16.12.2026 nutzten zwei Bacharme am Wehr das örtliche Modell aus `content/stauwehr-stroemung.json`. Die Linien kommen aus der Karte. Die Pegel, die wandernde tiefe Rinne und die flacheren Kiesbänke sind Annahmen für das Spiel. Die Sohle ist im Höhenraster nicht vermessen. Das Modell bildet das Ergebnis langjähriger Erosion nach. Es simuliert keinen Sedimenttransport. Zwischen Spiel-X 1076 und 1157 wirkt das ganze Profil, zwischen 1066 und 1165 einschließlich der Übergänge. Außerhalb bleibt das bisherige Gewässermodell erhalten.
+
+Die Feinteilung von 50 cm gilt für die begehbare Oberfläche und die Abfrage der Tiefe. Das Wasserband hat neun Stützpunkte quer zum Fluss und längs höchstens 65 cm Abstand. Feuchte, Kies, Seggen und Farne folgen dem Profil. Gärten werden auch ohne bewohnte Ortsliste auf Überschneidungen mit Wasser geprüft. Ins Bett ragende Wegstücke entfallen, die Kartendaten bleiben erhalten. Am alten Übergang endet der Belag wie an einer ausgewaschenen Furt. Eine Brücke ist dort nicht rekonstruiert.
+
+Bei einem neuen Export `node --import tsx tools/wehrwald.ts` zur Prüfung verwenden. `--setzen` korrigiert die Ausgangsnetze und schreibt beide GLBs. Bei zusammengefassten Kronen ist die Zuordnung zum Stamm über die Nähe angenähert. Danach Stammregister, Himmelsraster, Sicht- und Schattenindex und mit `node --import tsx tools/ortverfahren.ts welt` das Ortslicht erneuern. Die vorhandenen Himmelswerte an den einzelnen Baumvertices bleiben erhalten.
+
+`node --import tsx tests/wehrwald.test.ts` prüft 208 gepackte Baumfüße und die ausgesäten Standorte. Kein Stammfuß im Wasser. Mit `--welt` gilt das auch für 70 415 ausgesäte Bäume des Œntals. `node --import tsx tests/wehrbett.test.ts` und die Variante `--welt` prüfen je 5 713 Bodenpunkte, 7 404 Wasserpunkte, Pegelrichtung, Garten- und Wegetrennung und Halmkontakt. Die Probe im Browser mit normalem Weltlicht liegt unter `.cache/bilder/D568/welt-sued.jpg`.
+
+Die Kronen verwerfen unsichtbare Teilfelder früher, behalten aber dieselbe Auswahl sichtbarer Blattkarten. Der Spiegel schneidet zusätzlich die Ecken des sichtbaren Ausschnitts ab. Die Sonne zeichnet nur im Fenster der möglichen Empfänger einschließlich Spiegel und Filterreserve. Gegenproben mit `laubfrueh=0`, `spiegelwinkel=0` und `schattenfenster=0`. Bei 24 synthetischen Testblicken lagen alle 42 304 Empfänger einschließlich Reserve im Schattenfenster. Dessen mittlere Fläche betrug 55,8 % der Karte. Das ist keine Messung der GPU-Zeit.
+
+### Fahrten und Echtzeit
+
+D567 und D568 am selben M1, Chromium mit ANGLE Metal, 1280 × 720, DPR 1. Je Stand einmal die Kamerafahrt und zehn Sekunden W ab dem spielbaren Start. Die Messung erfasst Browserintervalle. Die mittlere Bildrate stammt aus dem separaten Echtzeitlauf ohne Filmaufnahme.
+
+| Strecke | FPS vorher → nachher | p95 in ms | Maximum in ms | Über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Wehrkamera | 51,0 → 47,4 | 21,3 → 22,9 | 22,8 → 25,1 | 0 → 0 |
+| Wehr zu Fuß, 23,7 / 23,8 m | 44,1 → 42,7 | 25,2 → 25,8 | 47,9 → 36,3 | 0 → 0 |
+| Milbinger Kamera | 56,5 → 58,5 | 20,3 → 17,9 | 21,5 → 20,1 | 0 → 0 |
+| Milbinger zu Fuß, 42,3 m | 56,9 → 57,8 | 19,8 → 19,6 | 21,8 → 23,9 | 0 → 0 |
+
+Am Wehr überschreiten 422 von 428 Gehintervallen die 60-Hz-Grenze einschließlich Rundungsreserve. Die zusätzlichen Seggen und Steine kosten im festen Blick etwa 245 000 Dreiecke pro Durchgang in Hauptbild und Spiegel zusammen rund 491 000. Aufteilung der Ufergruppen in 16-m-Zellen verworfen. Beim Gehen sanken die Dreiecke von 4,74 auf 4,62 Millionen, die Zeichenaufrufe stiegen von 1 679 auf 1 716 und die FPS sanken auf 42,4. Auch die feinere Haus- und Buschaufteilung brachte keinen belastbaren Gewinn. Die Vergleichsbilder zeigen weiter steife alte Schilfhalme und am Südufer einen starken Glanzstreifen.
+
+Für einen neuen Lauf den folgenden Aufrufen einen neuen Ergebnisordner und die Ports der jeweiligen Produktionsstände geben. Die Originaldaten liegen in `.cache/bilder/D568/`. Der Film unter `film/vergleich/Stauwehr-Vergleich-Handy.mp4` zeigt fünf Fahrten zu je 75 Bildern mit festen 25 Bildern pro Sekunde. Alle 375 Bildpaare stimmen in Kameramatrix, Projektion und Spielzeit überein. Größter Sprung der mittleren Helligkeit zwischen benachbarten Nachherbildern innerhalb einer Fahrt 0,55 von 255. Lokales Flimmern kann der Mittelwert nicht ausschließen.
+
+```sh
+for stand in vorher nachher; do
+  port=4572
+  if [ "$stand" = nachher ]; then port=4576; fi
+  node tools/mess/ortsleistung.mjs "$ordner/$stand" "$port" stauwehr milbinger
+  GANG=1 node tools/mess/ortsleistung.mjs "$ordner/gang-$stand" "$port" stauwehr milbinger
+  WEHRFAHRT=1 node tools/mess/ortsfilm.mjs "$stand" "$ordner/film" "$port"
+done
+WEHRFAHRT=1 node tools/mess/ortsfilm.mjs film "$ordner/film"
+WEHRFAHRT=1 node tools/mess/ortsabnahme.mjs "$ordner" > "$ordner/abnahme.json"
+```
+
+Der letzte Aufruf meldet Status 2 bei Überschreitung des Bildzeitbudgets. D568 hat diesen Status.
+
+## D569 — Schilf, Kies und weitere Bachläufe
+
+Stand 16.12.2026. `roehricht.ts` nimmt die Standorte aus der vorhandenen Schilfgeometrie am Wehr. Die Bänder werden im Spiel durch 4 476 Halme mit unterschiedlich geneigten Blattspreiten ersetzt. Ein Teil trägt Rispen. Halme und Schatten folgen derselben Windphase. 831 Halme stehen im Bereich der beiden Bacharme. Der Test rekonstruiert jeden Fuß aus der Instanzmatrix und prüft die Spielhöhe auf 2 mm. Die ursprüngliche GLB bleibt für `roehricht=0` erhalten. Die ehemaligen Standorte werden gruppiert und neu besetzt. Die Einzelhalme sind keine Vermessung.
+
+Die Nahgeometrie der Seggen bleibt bis 15 m erhalten. Zwischen 15 und 30 m wandern die Zwischenpunkte zur Spitze, ab 33 m reicht ein Dreieck pro Halm. Die Steine gehen über ihre projizierte Breite von zehn bis sechs Pixeln in eine Form mit 30 statt 81 Dreiecken über. Tests für die Reserven bei einer Richtungsänderung und für die Geometrie auf beiden Seiten des Wechsels stehen in `tests/seggen.test.ts` und `tests/kies.test.ts`. Die Gegenprobe läuft mit `seggenlod=0&kieslod=0`. Bei der Wehrkamera gehen 134 691 Seggendreiecke auf 73 644 und 110 727 Kiesdreiecke auf 62 628 zurück. Diese isolierten Zahlen gelten pro Durchgang und berücksichtigen die geänderte Schilfgeometrie nicht.
+
+Für die Kiesarme begrenzt der Wassershader helle Reflexe oberhalb einer Schwelle und streut kurze Wellen abhängig von der Strömung. Die erste Probe mit höherer Rauheit verbreiterte den Glanz zu stark. Die Messung betrachtet den fest gewählten Ausschnitt des Südufers in allen 75 Bildern vor und nach der Anpassung. Das Ergebnis in `abnahme.json` bezieht sich auf Grauwerte im JPEG nach dem Tonemapping.
+
+### Räumliche Abdeckung
+
+Die beiden Flussarme am Wehr behalten ihr eigenes Pegelmodell. Für beide Spielregionen berechnet `src/world/bachbett.ts` aus den Kartenachsen natürlicher, drei bis vier Spielmeter breiter Bäche ein Längsprofil mit einem flacheren Innenbogen und einer versetzten tiefen Rinne. Knoten mit zu großen Höhenabweichungen, enge Kehren, Sonderbauwerke, Stillwasser, Wasserfälle und Grabensysteme sind ausgenommen. Die modellierten Höhen sind Annahmen auf Basis des Geländes. Die kartierte Linienführung bleibt erhalten. Der Übergang zum bisherigen Gelände zählt zur Länge. Die feine Sohle und der detaillierte Wasserstreifen gelten auf der Nahstufe. Im Weltstandard kann `bachbett=0` die neuen regionalen Profile abschalten.
+
+| Region | Länge in m | Teilstücke | Geprüfte Punkte am Boden / im Wasser | Ausgesparte Grabenstücke |
+| --- | ---: | ---: | ---: | ---: |
+| Œntal | 4 569 | 1 209 | 8 115 / 1 200 | 238 |
+| Fahlmoos | 6 403 | 1 724 | 8 226 / 1 176 | 4 320 |
+
+`node --import tsx tests/bachbett.test.ts oental` und derselbe Lauf mit `fahlmoos` prüfen die Längsrichtung vollständig ausgeprägter Teilstücke, die unveränderten Listen der Teiche und Fälle und den Grabenabstand. Die Punktzahlen stammen aus den Umgebungskacheln der zwei Kameras. Die neuen Aufnahmen sind Stichproben, keine Sichtprüfung jedes Meters. Am Wehr wird zusätzlich die Lage der gepackten Stämme geprüft.
+
+### Vergleich wiederholen
+
+Zwei Produktionsstände bereitstellen. Für den folgenden Lauf einen freien Ordner in `ordner` und die Ports in `alt` und `neu` setzen. Die Messungen nacheinander durchführen, damit die Renderer sich nicht die GPU teilen.
+
+```sh
+for stand in vorher nachher; do
+  port=$alt
+  if [ "$stand" = nachher ]; then port=$neu; fi
+  node tools/mess/ortsleistung.mjs "$ordner/$stand" "$port" stauwehr milbinger
+  GANG=1 node tools/mess/ortsleistung.mjs "$ordner/gang-$stand" "$port" stauwehr milbinger
+  node tools/mess/ortsleistung.mjs "$ordner/bach-$stand" "$port" wiesenbach moorbach
+  WEHRFAHRT=2 node tools/mess/ortsfilm.mjs "$stand" "$ordner/film" "$port"
+done
+WEHRFAHRT=2 node tools/mess/ortsfilm.mjs film "$ordner/film"
+WEHRFAHRT=2 node tools/mess/ortsabnahme.mjs "$ordner" > "$ordner/abnahme.json"
+```
+
+D569 liegt in `.cache/bilder/D569/`. Vier Ufer-Nahfahrten der Vorherseite stammen aus D568. Die Wehrkamera, die zwei regionalen Fahrten und alle Echtzeitläufe wurden für D569 neu gemessen. `film/vergleich/Bachufer-Handy.mp4` und `film/vergleich/Bachufer.mp4` zeigen die Fahrten bei festem 25-Hz-Takt. Die Bildraten werden unabhängig davon im Browser erfasst.
+
+### Bildzeiten und Verknüpfung am Wehr
+
+M1, Chromium mit ANGLE Metal, 1280 × 720, Pixeldichte 1. Sechs Sekunden für die Kamerafahrten, zehn Sekunden für den Gang. Bei den Fahrten blieb die Kamera auf derselben Bahn. Bei den Spielläufen wurde W gedrückt. Die beiden neuen Bachkameras erreichen im Mittel 60 FPS. Auch dort gibt es einzelne Intervalle oberhalb von 16,67 ms. Die Abnahme mit der Bildzeitvorgabe liefert Status 2.
+
+| Ort | FPS D568 → D569 | p95 in ms D568 → D569 |
+| --- | ---: | ---: |
+| Wehrkamera | 47,20 → 48,30 | 22,9 → 22,4 |
+| Milbinger Kamera | 57,97 → 58,13 | 18,1 → 18,2 |
+| Milbinger 42,3 m | 56,94 → 57,02 | 19,8 → 19,9 |
+| Wiesenbach Œntal | 60,00 → 60,00 | 17,2 → 17,8 |
+| Moorbach Fahlmoos | 60,02 → 60,00 | 17,3 → 17,7 |
+
+Der Anteil der Pixel ab Grauwert 230 am Südufer fiel im Messfenster von 1,49 % auf 0 %, das 99. Perzentil von 240 auf 163. In Fahlmoos fällt die gerade Kartenachse weiterhin auf. Der Film und `abnahme-mit-baechen.json` zeigen den Stand vor der letzten Änderung des Materialvorlaufs. Dieser ändert keine Halme, Farben oder Kameras.
+
+Auf den 23,7 m am Wehr lag D568 bei 42,54 FPS, p95 25,9 ms, Maximum 32,9 ms. Im ersten D569-Lauf stieg das Maximum auf 87,2 ms. Die Spur in `diagnose/stauwehr.json` belegt bei 3,30 s den ersten Aufruf von `wehrseggen-bogen` mit 27 Instanzen, eine Programmverknüpfung und 63,7 ms im Zeichenaufruf. Beim ersten Vorlauf kam das Programm nochmals im Gang. Jetzt bleibt die leere Nahstufe bis zum Farbpass der Spielkamera nach dem Laden angemeldet. In `diagnose-e` erschien die Nahstufe wieder nach 3,29 s, ohne Programmverknüpfung. Mit `PROGRAMME=1 GANG=1 node tools/mess/ortsleistung.mjs "$ordner/diagnose" "$neu" stauwehr` schlägt der Test bei erneutem Verknüpfen im Gang fehl. Die Instrumentierung beeinflusst die Bildrate.
+
+Zwei Spielläufe ohne Instrumentierung nach dem Vorlauf (`gang-e`, `gang-e-2`) ergaben 42,67 und 43,63 FPS bei 23,7 und 23,8 m. p95 lag bei 25,9 und 25,4 ms, die Maxima bei 39,4 und 32,1 ms. Es blieben 50 bzw. 29 Intervalle über 25 ms, beide Läufe ohne Intervall über 50 ms. Die mittlere Zahl der Dreiecke pro Bild ging von etwa 4,74 auf 4,39 Millionen zurück. Das kontinuierliche 60-FPS-Ziel bleibt offen.
+
+## D570 — Erosion und Zulauf am Wehr
+
+Am Wiesenbach und am Moorbach war der Wasserrand fast parallel zur Kartenachse. Der Niedrigwasserlauf folgt jetzt einer kubischen Kurve im kartierten Korridor. Die Außenbögen tiefen die Rinne aus. Auf der Innenseite läuft eine Kiesbank in den Bach. Die Ufer haben voneinander abweichende Bruchkanten. Die Rückprojektion an einem Richtungswechsel benutzt die Gehrung des Wasserstreifens. So greifen Boden, Wasser, Geröll und Bewuchs auf dasselbe Profil zurück. Die Geschwindigkeiten variieren mit Richtung, Breite und Wassertiefe. Das Verfahren bildet die Spuren der Erosion prozedural ab. Es berechnet keinen Sedimenttransport und keinen mengengetreuen Abfluss.
+
+Die beiden Arme beim Steg behalten ihre eigenen Profilfunktionen. Der Südarm folgt nun ab Spiel-X 1022 dem Modellpegel mit vollem Gewicht ab 1036. Am früheren Beginn bei 1066 lag der Startpunkt der Spielerin noch im groben Raster. Dieses hatte eine Gegensteigung und einen künstlichen Wasserfall zwischen 1059 und 1063. Das verlängerte Profil ersetzt diese Stelle anhand der benachbarten Geländehöhen. Die neuen Pegel in `content/stauwehr-stroemung.json` sind geschätzt. Die Altbäume bleiben fest. Der neue Test prüft den Pegelverlauf auf der Startstrecke zusätzlich zur Prüfung aller Stammfüße.
+
+`uferholz.ts` setzt verästelte Wurzelfächer an Steilstufen und angeschwemmtes Bruchholz auf flachen Kies. Die Kleinteile sind Dekoration ohne eigene Kollision und ohne Rückwirkung auf die Strömung. Das verhindert, dass die Figur an schmalen Zweigen hängen bleibt. `uferholz=0` schaltet die Schicht ab. Die Seggen halten ihre 15–30-m-Überblendung und den 90-m-Auslauf. Die Sortierung prüft alle 50 cm statt alle drei Meter die Zuordnung. Der Test für den leeren Materialvorlauf beginnt weiter westlich, weil der ehemalige Testpunkt durch die Verlängerung des Südarms jetzt nahe Seggen hat. Für beide bisherigen Kameras gelten die alten Dreiecksgrenzen.
+
+### Messung wiederholen
+
+Wie D569 mit `WEHRFAHRT=3` für Film und Abnahme. Die zusätzliche achte Fahrt zeigt den Zulauf. Die Aufnahmen liegen in `.cache/bilder/D570/film/`. Vier Vorherfahrten am Steg stammen aus der D569-Nachherreihe, die beiden regionalen Vorherfahrten ebenfalls. Die Wehrkamera und der Zulauf wurden mit dem letzten D569-Build aufgenommen. Alle Filmspuren nutzen den festen 25-Hz-Takt und die gleichen Kameramatrizen. Die Echtzeitwerte stammen aus getrennten Browserläufen. Die Filmdateien sind keine Aufzeichnung ihrer Ausgabegeschwindigkeit.
+
+### Bildzeiten D570
+
+M1, Chromium mit Metal, 1280 × 720, DPR 1. Die feste Wehrkamera läuft sechs Sekunden. Der spielbare Gang hält zehn Sekunden W. Beim zweiten Paar lief der neue Gang zuerst. Beide Builds benutzen dieselben Einstellungen für Auflösung, Kantenglättung, Schatten, Spiegelung und Sichtweite.
+
+| Lauf D569 → D570 | FPS | p95 in ms | Maximum in ms | Bilder über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Wehrkamera | 40,15 → 38,24 | 28,8 → 36,3 | 32,0 → 58,8 | 0 → 1 |
+| Wehrkamera wiederholt | 38,17 → 37,38 | 33,8 → 40,8 | 64,5 → 82,7 | 1 → 3 |
+| Gang 23,8 → 26,1 m | 37,23 → 28,82 | 32,3 → 48,8 | 56,6 → 159,5 | 1 → 13 |
+| Gang wiederholt 23,8 → 26,0 m | 31,43 → 35,32 | 45,6 → 44,0 | 115,3 → 111,1 | 10 → 8 |
+| Wiesenbach | 59,50 → 60,01 | 18,0 → 17,9 | 50,4 → 19,0 | 1 → 0 |
+| Moorbach | 59,53 → 59,09 | 19,7 → 19,8 | 28,1 → 27,6 | 0 → 0 |
+
+Im ersten Gang sinkt die Zahl eingereichter Dreiecke pro Bild von 4,39 auf 3,88 Millionen. An der festen Kamera sind es 3,75 und 3,47 Millionen, bei 1.277 und 1.339 Zeichenaufrufen. Engere Haus- und Buschgruppen begrenzen die mitgezeichnete Umgebung. Die Blattkarten am Wehr benutzen eine eigene Alphatextur für Schatten. Der Sonnenpass braucht nur die Tiefe, der Spiegelpass verwirft seinen Tiefenpuffer nach der Aufnahme. Zur Gegenprobe lassen sich die Gruppen über `wehrzellen=0`, die Blattänderungen über `kronenalpha=0&laubfolge=0` und die Farbausgabe der Sonnenkarte über `sonnentiefe=0` zurückstellen.
+
+Die feste Kamera fällt zweimal zurück. Die Gehstrecken weichen durch die veränderte Wassertiefe voneinander ab. Der Geschwindigkeitsgewinn des zweiten Gangs lässt sich im ersten nicht bestätigen. Auch am Wiesenbach liegen einzelne Intervalle über dem Budget von 16,67 ms. Die Leistungsprüfung bleibt rot.
+
+```sh
+ordner=.cache/bilder/D570
+node tools/mess/ortsleistung.mjs "$ordner/wiederholung-vorher" "$alt" stauwehr
+node tools/mess/ortsleistung.mjs "$ordner/wiederholung-nachher" "$neu" stauwehr
+GANG=1 node tools/mess/ortsleistung.mjs "$ordner/wiederholung-gang-nachher" "$neu" stauwehr
+GANG=1 node tools/mess/ortsleistung.mjs "$ordner/wiederholung-gang-vorher" "$alt" stauwehr
+WEHRFAHRT=3 node tools/mess/ortsabnahme.mjs "$ordner" > "$ordner/abnahme.json"
+```
+
+Die Profiltests in `tests/bachbett.test.ts` prüfen 13.048 Stellen mit vollem Einfluss in beiden Regionen. 6.592 von 6.872 untersuchten Bögen sind außen tiefer. Alle 208 geprüften Stammfüße am Wehr liegen trocken. In der Aufnahme am Südufer bleibt rechts hinter dem niedrigen Wall eine helle Stelle sichtbar. Die Kamerafahrten sind Stichproben.
+
+Eine getrennte Diagnose am neuen Stand nach 4,9 Sekunden Gehen übersprang am selben Standpunkt jeweils die Zeichenaufrufe eines Durchgangs. Je Block acht Bilder einschwingen, dann 82 Bildintervalle messen, anschließend die Reihenfolge umkehren. Mit allen Durchgängen lagen die Mittel bei 28,33 / 27,94 / 29,95 ms. Ohne Zeichenaufrufe des Spiegels waren es 22,44 / 21,30 ms, ohne jene der Sonnenkarte 26,59 / 25,22 ms und ohne jene des Hauptbilds 17,67 / 22,39 ms. Die Werte in `.cache/bilder/D570/passprobe.txt` enthalten Browser und Instrumentierung. Sie lassen sich wegen paralleler Arbeit auf CPU und GPU nicht zu einer GPU-Zeit addieren. Der Spiegel allein erklärt die Überschreitung nicht. Alle Durchgänge bleiben im Spiel aktiv.
+
+## D571 — Vegetation und Ufer am Stauwehr
+
+Für den Vergleich dient der letzte D570-Produktionsbuild. Die Aufnahmen von D570 wurden mit ihrer Kameraspur, Projektion und 7,5 Sekunden Vorlauf übernommen. Die Echtzeitmessungen beider Stände sind neu. Ergebnisse liegen in `.cache/bilder/D571/abgleich/`. Die Zwischenversuche in `probe-a`, `probe-gang-a`, `probe-b` und `probe-gang-b` sind von der Abnahme getrennt.
+
+- Waldholz und Kronenkerne teilen sich pro Netz die einmal berechneten räumlichen Grenzen. Die Sonnenkamera hat ihre eigene Auswahl. Direkt benachbarte sichtbare Bereiche werden in einem Aufruf gezeichnet. Der eingeschobene Schattenpass stellt den zuvor gewählten Farbbereich wieder her. Gegenprobe mit `waldbloecke=0`.
+- Dünn besetzte Teilkronen teilen einen Zeichenaufruf. Die Reihenfolge für die Distanzstufe bleibt an die ursprüngliche 48-m-Gruppe gebunden. Die Hüllnormale wird einmal beim Aufbau berechnet. Gegenprobe mit `laubbuendel=0&kronenfarbe=0`. Der Himmel liegt im Tiefenpuffer auf der hinteren Ebene und folgt jetzt den deckenden Flächen. Gegenprobe mit `himmelspaet=0`.
+- Die erste Uferprobe B sortierte Kies und Seggen für jede Kamera getrennt. Der Endstand behält die Vereinigungsmenge der letzten beiden Sichtfelder. Dadurch steht nach einem Blickwechsel sofort der neue Ausschnitt bereit. Alte Gruppen dürfen höchstens einen weiteren Durchgang mitlaufen. Wind, Absenkung und beide Endformen der Distanzüberblendung sind in den Grenzen enthalten. Nur Netze ohne eigenen Schattenwurf benutzen dieses Verfahren. Gegenprobe mit `ufersicht=0`.
+- Ab Spiel-X 1069 brechen die Ufer unabhängig voneinander aus. An beiden Armen prüft der Test die Höhendifferenz über 84 cm quer zum Rand. Am Südarm sind 101 Proben flach und 79 steil, am Nordarm 85 flach und 69 steil. Die Startstrecke behält ihr Profil. Die Erosion ist weiterhin prozedural modelliert. Wind und Wassertiefe beeinflussen die Darstellung, Sediment bewegt sich im laufenden Spiel nicht.
+
+### Wiederholung und Messung der Vegetation
+
+Frische Ordner verwenden. Die beiden Produktionsserver laufen nacheinander unter Last. Je Build wie in D570 `ortsleistung.mjs` für `stauwehr milbinger` mit und ohne `GANG=1` aufrufen. Danach die vier Wiederholungsläufe für das Wehr durchführen. Die Abnahme prüft auch für die Fünferfahrt die GPU und URL-Parameter der Wiederholungen. Die gesonderte GPU-Probe unterbricht das Zeichnen der Vegetation ausschließlich im Messbrowser. Die zwischen vollständigem und verkürztem Durchgang gemessenen Unterschiede sind keine isolierten Shaderzeiten. Sie enthalten auch die geänderte Überdeckung dahinterliegender Objekte.
+
+```sh
+WEHRFAHRT=1 node tools/mess/ortsfilm.mjs vorher "$ordner/film" "$alt"
+WEHRFAHRT=1 node tools/mess/ortsfilm.mjs nachher "$ordner/film" "$neu"
+WEHRFAHRT=1 node tools/mess/ortsfilm.mjs film "$ordner/film"
+WEHRFAHRT=1 node tools/mess/ortsabnahme.mjs "$ordner" > "$ordner/abnahme.json"
+node tools/mess/kronenzeit.mjs "$ordner/vegetation-neu" "$neu" wehr
+node tools/mess/kronenzeit.mjs "$ordner/vegetation-alt" "$alt" wehr
+```
+
+### Ergebnisse auf dem M1
+
+Chromium mit Metal, 1280 × 720, DPR 1. In der zweiten Runde lief beim Gehen der neue Stand zuerst. Die freie Figur benutzt dieselbe Startposition, dieselbe Taste und zehn Sekunden Spielzeit. Die Watstrecke im Modell wurde nicht geändert. Unterschiede der erreichten Meter bleiben im Bericht sichtbar.
+
+| Lauf D570 → D571 | FPS | p95 in ms | Maximum in ms | Intervalle über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Wehrkamera | 37,53 → 40,09 | 35,9 → 32,4 | 48,3 → 39,9 | 0 → 0 |
+| Wehrkamera wiederholt | 40,10 → 39,76 | 33,4 → 32,9 | 40,7 → 54,5 | 0 → 1 |
+| Gang 25,6 → 26,3 m | 32,69 → 34,54 | 46,2 → 44,1 | 247,3 → 135,1 | 9 → 7 |
+| Gang wiederholt 26,4 → 26,3 m | 39,42 → 39,19 | 30,8 → 32,0 | 64,7 → 49,9 | 2 → 0 |
+| Kontrolle Milbinger | 45,41 → 45,37 | 25,8 → 27,6 | 31,7 → 37,2 | 0 → 0 |
+| Kontrolle Milbinger zu Fuß | 44,75 → 50,11 | 27,4 → 24,9 | 79,2 → 55,8 | 3 → 1 |
+
+Die Renderstatistik meldet im ersten Kameralauf 1.339 → 1.221 Zeichenaufrufe und 3,47 → 3,35 Millionen Dreiecke pro Bild. Im ersten Gang sind es 1.675 → 1.481 Aufrufe und 3,89 → 3,86 Millionen Dreiecke. Die Wiederholungen bestätigen den Rückgang der Aufrufe. Bei der Bildrate ist die Streuung zwischen den Läufen größer als der Unterschied der beiden Builds. Kein Lauf hält durchgehend 16,67 ms.
+
+Die fünf Fahrten enthalten jeweils 75 geprüfte Bildpaare. Der mittlere absolute Helligkeitsunterschied benachbarter Pixel im oberen, 260 Pixel hohen Bildstreifen der Wehrkamera liegt bei 9,097 → 9,106 von 255. Das ist eine Stichprobe für den Kantenkontrast an Bäumen und Dach. Es schließt lokale Unterschiede nicht aus. Rechts hinter dem niedrigen Wall am Südufer bleibt ein heller Streifen sichtbar. Für den Film gilt ein fester Takt von 25 Bildern pro Sekunde.
+
+GPU-Messung mit `kronenzeit.mjs`, 18 Paare je Durchgang und Stand. Die Zeit der vollständigen Durchgänge und die Differenz zwischen Zeichnen und Auslassen der ausgewählten Vegetation sind jeweils Mediane. Die einzeln instrumentierten Durchgänge sind wegen des Synchronisierens und überlappender Arbeit nicht addierbar. Die Messdaten liegen unter `.cache/bilder/D571/vegetation-alt/` und `.cache/bilder/D571/vegetation-neu/`.
+
+| Durchgang | Aufrufe Vegetation | Dreiecke Vegetation | vollständiger Durchgang in ms | Differenz mit und ohne Vegetation in ms |
+| --- | ---: | ---: | ---: | ---: |
+| Hauptbild | 266 → 202 | 792.328 → 773.319 | 20,76 → 20,70 | 6,54 → 6,95 |
+| Spiegel | 251 → 199 | 740.426 → 718.263 | 20,86 → 21,01 | 2,02 → 2,74 |
+| Sonne | 148 → 133 | 529.280 → 533.243 | 11,39 → 10,85 | 1,73 → 0,13 |
+
+Die Zahl der Aufrufe für die ausgewählten Netze sinkt um 19,7 Prozent. Die separat gemessene Zeit der vollständigen Durchgänge ändert sich nur wenig. Für die Kosten des Hauptbilds und der Spiegelung bleibt die gezeichnete Fläche wichtig, insbesondere die Überdeckung in den Kronen.
+
+### Ausreißer auf der Startstrecke
+
+`PROGRAMME=1 GANG=1 node tools/mess/ortsleistung.mjs "$ordner/diagnose" "$neu" stauwehr` protokolliert jetzt zusätzlich die Kameralage und die Zeitmarken vor und nach Spiegelung und Hauptbild. Die Messung beeinflusst den Ablauf und zählt nicht als Wiederholung. In `.cache/bilder/D571/diagnose/stauwehr.json` erscheint bei 6,75 s in der Nähe von X 1050,67 und Z 881,17 ein Abstand zweier Bildanfänge von 75,6 ms. Von der letzten Markierung des vorherigen Durchgangs bis zum nächsten Bildanfang vergingen 48,7 ms. Im gesamten Gang gab es keinen Aufruf von `linkProgram`. Eine zusätzliche Chromium-Aufzeichnung in `.cache/bilder/D571/spur.json` enthält bei 6,75 s einen langen Animationsframe von 115,3 ms. Der Browser weist davon 18,2 ms dem Frame-Callback zu. Die übrige Zeit lässt sich mit dem JS-Profil allein nicht eindeutig zuordnen.
+
+Am Südufer bleibt der helle Streifen hinter dem Wall offen. Der Vergleich liegt in `.cache/bilder/D571/abgleich/film/vergleich/Stauwehr-Vergleich-Handy.mp4` und `.cache/bilder/D571/abgleich/film/vergleich/Stauwehr-Vergleich.mp4`.
+
+## D572 — Vegetation, Bildausgabe und Südufer
+
+Am Stauwehr gehen für jede ebene Blattkarte zwei Achsen und der Ort als neun Float32-Werte an die GPU. Die dritte Achse wird bei Z = 0 nie benötigt. Der Atlas benötigt einschließlich Farbe und Hüllnormale 64 statt 92 Byte je Instanz. Das ist die Größe der Instanzattribute im Puffer. Wie viel davon die GPU aus dem Speicher liest, hängt vom Cache ab. Farb- und Schattenprogramm verwenden dieselbe Projektion. `kronenpaket=0` schaltet die bisherige Matrix wieder ein.
+
+Waldholz, Laubkerne und Nadelkerne verwenden beim Laden kleinere Hüllboxen je 96 Dreiecke. Für jede Kamera entfallen vollständig unsichtbare Enden eines Indexbereichs. Kleine Lücken zwischen benachbarten Bereichen bleiben im selben Aufruf. Gegenprobe mit `waldfein=0`. Das erhöht die Zahl der Aufrufe etwas. Im Test bleiben die sichtbaren Karten, UVs, Farbwerte und Normalen beim Wechsel zwischen Sonnen- und Farbpass erhalten. Die erste Probe A ohne Normalenattribut erzeugte einen Shaderfehler. Sie ist verworfen. Die beiden GPU-Messwerkzeuge werten jetzt auch WebGL-Fehler der Konsole aus.
+
+### Spielbarer Gang und freie Kamera
+
+Produktionsbuild D571 gegen D572 auf dem M1 unter Chromium mit Metal. 1280 × 720, gleicher Sonnenstand, gleiches Lichtfeld, 7,5 s Vorlauf nach der Lademarke. Mit `ortsleistung.mjs` zehn Sekunden W ab Spielstart (26,3 bis 26,4 m) und sechs Sekunden Kamerafahrt getrennt messen. Wiederholung in umgekehrter Reihenfolge. Die Werte stammen aus dem Spiel ohne Aufnahme. Jede Tabellenzelle zeigt vorher → nachher.
+
+| Test | FPS | p95 in ms | Maximum in ms | über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Gang | 39,39 → 43,33 | 34,8 → 29,0 | 58,8 → 40,6 | 2 → 0 |
+| Gang Wiederholung | 42,15 → 42,91 | 29,0 → 28,7 | 43,7 → 50,6 | 0 → 1 |
+| Kamera | 41,23 → 41,44 | 27,4 → 30,7 | 31,4 → 42,2 | 0 → 0 |
+| Kamera Wiederholung | 45,79 → 44,07 | 24,5 → 26,5 | 29,6 → 39,4 | 0 → 0 |
+
+Die Kamera zeigt in beiden Durchläufen höhere p95-Werte. Die Wiederholung im Gang hat eine einzelne Spitze bei 4,35 s. Die Ursache dafür ist noch offen. Keiner der Läufe hält die 16,67 ms ein. An der früheren Hängerstelle (6,55 bis 7,10 s nach Start, gemessen ab erstem Bildbeginn) sinkt das Maximum von 58,8 auf 32,0 und in der Wiederholung von 43,7 auf 30,1 ms.
+
+### Layout und getrennte GPU-Messung
+
+`node tools/mess/hofausgabe.mjs <neuer-name> <port> stauwehr gang` prüft die Startstrecke mit Chromium-Ablaufspur. Die Anzeige des Flussvaters erscheint nach etwa 6,8 s, das Fundstück nach rund 9,1 s. Beim ersten Einblenden der Regentenanzeige beanspruchte das Layout 24,25 ms. Der Browser setzt beide Anzeigen jetzt beim Laden. Vor der Freigabe bleiben sie unsichtbar und für Fokus und Eingaben gesperrt. Die erste korrigierte Spur in `.cache/mess/d572neu2/` hat als längstes Layout 1,35 ms. Der Vergleich liegt in `.cache/mess/d572alt/`. Die Instrumentierung beeinflusst das Timing.
+
+### Bildvergleich und Ufer
+
+Die Kiesbank läuft am Südarm über eine alte Geländesenke aus. Die Geländehöhe bleibt mit der Flutprobe und der begehbaren Oberfläche gekoppelt. Die Anhebung bildet eine abgelagerte Bank nach. Das Spiel berechnet keinen dynamischen Sedimenttransport. Bei 819 Stichproben zwischen X 1126 und 1157, jeweils 3 bis 9 m südlich der Armachse, lagen zuvor 150 Punkte der Netzoberfläche unter dem Staupegel. Jetzt liegen alle darüber. Die kleinste Reserve über beide Höhenproben beträgt 17,9 cm. `tests/wehrbett.test.ts` prüft das auch mit `--welt`.
+
+`WEHRFAHRT=1` für `ortsfilm.mjs` und `ortsabnahme.mjs`. Die Vorherbilder und ihre exakten Kameraspuren stammen aus dem letzten D571-Build. Je fünfmal 75 Bildpaare mit gleicher Projektion, Zeit und Auflösung. Der helle Streifen rechts hinter der Böschung verschwindet, die Reflexion im Bach bleibt. Im 125 × 82 Pixel großen Ausschnitt ab (848, 339) fällt der Mittelwert des 99. Helligkeitsperzentils von 122,25 auf 114,21 von 255. Der Kantenkontrast über Dach und Kronen bleibt bei 9,106 → 9,109. Das belegt nur die Stichprobe. Kein Wechsel von Auflösung, Kantenglättung, Sichtweite oder Vegetationsdichte.
+
+Unter `.cache/bilder/D572/` liegen `abnahme.json`, `film/vergleich/sued.jpg`, `film/vergleich/Stauwehr-Vergleich-Handy.mp4` und `film/vergleich/Stauwehr-Vergleich.mp4`. Die Videos laufen mit festem 25-Hz-Takt. Die Zahlen im Wehrbild sind aus der ersten Echtzeitmessung der freien Kamera. Die automatische Abnahme meldet wegen der Bildzeiten Status 2.
+
+### Kontrollmessung D572
+
+In `.cache/mess/d572kontrollealt/` und `.cache/mess/d572kontrolleneu/` markiert der Messlauf die erste Freigabe der Schaltfläche „Stellen“ nach 6,77 bzw. 6,71 s. In den folgenden 100 ms summieren sich die Layoutzeiten auf 24,520 → 0,266 ms. Die größte Lücke der gesamten Display-Spur beträgt in beiden Läufen rund 50 ms.
+
+`node tools/mess/kronenzeit.mjs <neuer-ordner> <port> wehr` am festen Wehrblick. Ergebnisse in `.cache/bilder/D572/vegetation-alt/` und `.cache/bilder/D572/vegetation-neu/`. Je 18 gültige Paare mit und ohne ausgewählte Vegetation, im neuen Hauptbild 17. Ausgewiesen sind die Mediane der eingereichten Dreiecke und der gepaarten Differenzen. Die Zeit der vollständigen Durchgänge umfasst jeweils alle Materialien. Durchgänge sind wegen Überlappung und Synchronisation nicht addierbar.
+
+| Durchgang | Vegetationsdreiecke | Differenz in ms | Voller Durchgang in ms |
+| --- | ---: | ---: | ---: |
+| Hauptbild | 773.319 → 713.233 | 6,39 → 6,59 | 20,50 → 21,66 |
+| Spiegel | 718.263 → 659.145 | 3,07 → 1,22 | 20,97 → 21,19 |
+| Sonne | 533.243 → 437.707 | 1,16 → 0,60 | 11,83 → 12,82 |
+
+Die Differenzen sprechen für geringere Vegetationskosten im Spiegel. Alle drei vollständigen Durchgänge fallen in diesem Lauf langsamer aus. Die kleinere Datenmenge allein belegt keinen allgemeinen Gewinn. Als Nächstes Überdeckung und Materialkosten der Blattkarten im Hauptbild messen. Den Zeitausreißer bei 4,35 s unabhängig vom Regentenhinweis untersuchen.
+
+## D573 — Kronenlicht und Bodenpflanzen
+
+Am Stauwehr entfällt für Blattkarten mit einer von der Sonne abgewandten Hüllnormalen der direkte Sonnenanteil samt Schattenabfrage. Dessen Gewicht beträgt dort bereits null. Durchlicht, Umgebungslicht, Rauheit, Alpha-Test und das Werfen von Schatten bleiben erhalten. Mit `kronenlicht=0` gilt das bisherige Material.
+
+### Kosten des Materials
+
+`node tools/mess/kronenzeit.mjs <neuer-Ordner> <Port> licht` wechselt in derselben Szene zwischen beiden Materialien. Die Zahl der Kartendreiecke bleibt bei 335 570 im Hauptbild und 288 552 im Spiegel. Differenzen sind alte minus neue Zeit je Paar. Die Variante mit konstanten Werten je Karte und fester Rauheit verlor alle 18 Hauptbildpaare. Feste Rauheit allein gewann nur sieben. Beide Varianten sind verworfen.
+
+Beim übernommenen Test auf die Sonnenrichtung liegt die mediane Differenz erst bei −0,06 ms im Hauptbild und −1,08 ms im Spiegel, beim zweiten Versuch bei +0,68 und +0,54 ms. Im zweiten Versuch gewinnen beide Pässe je zehn von 18 Paaren. Nach dem Entfernen der Zeitabfragen folgen sechs Paare mit je acht Aufwärmbildern und 48 Bildintervallen pro Material. Drei gewinnt das neue Material. Insgesamt 39,29 → 38,68 FPS am festen Blickpunkt. Ein stabiler Gewinn allein durch die Materialänderung ist damit nicht belegt. Messdaten unter `.cache/bilder/D573/abgleich/licht5/` und `.cache/bilder/D573/abnahme/licht/`.
+
+### Bewegung und Hänger
+
+`PROGRAMME=1 GANG=1 node tools/mess/ortsleistung.mjs <neuer-Ordner> <Port> stauwehr` protokolliert langsame Einzelschritte. In `.cache/bilder/D573/spur-alt/` beanspruchte die erste Neuauswahl der Bodenpflanzen bei 4,25 s im Schritt 5 allein 12,5 ms. Die nächste Auswahl wird jetzt im 60-m-Umkreis nach und nach vorbereitet, mit einem weichen Zeitbudget von 0,6 ms pro Bild. Das Nachziehen ab acht Metern, die Auswahl im 48-m-Kreis, Reihenfolge und Ausblendung bis 40 m bleiben gleich. Bei fehlendem Vorrat oder einem Sprung greift die vollständige Berechnung. Gegenprobe mit `wehrbodenpuffer=0`. In `.cache/bilder/D573/abnahme/spur-final/` dauert der Schritt bei 4,21 s nur 1,4 ms. Bei 4,39 s liegen jedoch weitere 24,8 ms zwischen dem Ende eines Bildes und dem Beginn des nächsten.
+
+### Erster Kontakt mit der Einzelwurzel
+
+Bei 4,44 s forderte der Browser die Farb- und Normalkarte von `wurzel-einzel` an. Das ist in den beiden Spuren `.cache/mess/d573final/` und `.cache/mess/d573cpufinal/` zu sehen. Das CPU-Profil zeigt beim ersten Kontakt außerdem das Kopieren und Transformieren von Geometrie. Das Wiederverwenden unveränderter React-Elemente der Landschaft half an dieser Stelle nicht (46,7 und 45,8 ms) und die Kamerafahrten fielen auf 37,63 und 39,85 FPS. Dieser Versuch unter `.cache/bilder/D573/kacheln/` ist verworfen.
+
+Jetzt bereitet das Wehr die bereits vorab geladene Wurzelgeometrie vor. Das geteilte Material kommt in die vorhandene Ladeschleife für höchstens eine fertige Karte je Bild. `scanvorlauf=0` schaltet die Vorbereitung der Scans ab. Ein CPU-Profil des Gangs entsteht mit `GANG=1 node tools/mess/hofausgabe.mjs <neuer-name> <Port> stauwehr cpu`. Für die normale Spur stattdessen `stauwehr gang` verwenden. `SCANPRUEFUNG=1 node tools/mess/hofausgabe.mjs <name> --auswerten` meldet verspätete Anfragen unter `/material/` und `/props/`. Die Gegenprobe mit `d573scanalt` schlägt bei 4446,6 und 4450,1 ms an. In `d573wurzel` gibt es keine solche Anfrage.
+
+In dieser separaten Spur sinkt der Median der GPU-Abfrage von 45,00 auf 42,05 ms, die Dauer des Render-Callbacks von 20,8 auf 18,0 ms. Die Zeiten überlappen sich und enthalten Messaufwand. Der Chromium-Compositor zeigt zwischen 4,10 und 4,55 s in beiden Spuren maximal 33,33 ms zwischen zwei Ausgaben. Die längste Ausgabelücke des neuen Laufs endet bei 8,72 s und dauert 100 ms. Hauptthread-Aufgaben belegen davon 99,84 ms. Das ist die verstrichene Zeit innerhalb der Aufgaben, keine reine CPU-Rechenzeit. Bei der Regentenanzeige liegen nur 0,17 ms Layout an.
+
+### Messung ohne Zeitabfragen
+
+Produktionsbuild D572 gegen D573 auf dem M1 unter Chromium mit Metal, 1280 × 720, Sonnenstand 0,26, regionale Lichtfelder an, 7,5 s Vorlauf nach Ladefreigabe. Zehn Sekunden W ab Spielstart (rund 26,4 m) und sechs Sekunden freie Kamera separat. Ergebnisse unter `.cache/bilder/D573/wurzel/`. Der D572-Vergleich stammt vom Anfang dieser Messreihe unter `.cache/bilder/D573/abnahme/`. Die Angaben zeigen vorher → nachher.
+
+| Test | FPS | p95 in ms | Maximum in ms | über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Gang | 38,78 → 43,62 | 33,3 → 29,7 | 54,6 → 62,5 | 1 → 1 |
+| Gang Wiederholung | 41,81 → 42,19 | 29,5 → 32,7 | 50,0 → 79,2 | 0 → 4 |
+| Kamera | 40,07 → 47,48 | 33,0 → 25,4 | 52,5 → 53,2 | 1 → 2 |
+| Kamera Wiederholung | 41,42 → 49,92 | 30,1 → 22,0 | 50,4 → 24,3 | 1 → 0 |
+
+Zwischen 4,10 und 4,55 s ab erstem Bildbeginn liegt die Spitze bei 45,5 → 30,9 ms und in der Wiederholung bei 42,0 → 31,7 ms. Der Zwischenstand ohne vorbereitete Wurzel lag bei 30,4 und 46,8 ms. An anderen Stellen bleiben deutliche Ausreißer. Im ersten Gang bei 7,54 s, im zweiten beim Losgehen sowie bei 3,36 und 5,03 s. Zwischen 8,35 und 8,85 s liegen die Maxima im neuen Spiel bei 22,2 und 27,9 ms. Keine Freigabe für 60 Hz.
+
+### Bildprüfung
+
+`WEHRFAHRT=1` für `ortsfilm.mjs` und `ortsabnahme.mjs`. Je 75 Bildpaare am Stauwehr, am Südufer, am Nordarm, zwischen den Bacharmen und am Übergang. Gleiche Kamera, Simulationszeit und Auflösung, unveränderte Kantenglättung, Sichtweite und Vegetationsdichte. Der mittlere Kantenkontrast über Dach und Krone liegt bei 9,109 → 9,108. Der größte Helligkeitssprung über die fünf Fahrten liegt bei 0,490 → 0,531 auf einer Skala bis 255. In den Stichproben sind leichte Licht- und Wasserunterschiede sichtbar, keine erkennbaren Lücken in Kronen oder Spiegelungen. Der Vergleich unter `.cache/bilder/D573/wurzel/film/vergleich/` spielt mit 25 Bildern pro Sekunde ab. Die FPS im ersten Abschnitt stammen aus der separaten Kameramessung. Die automatische Prüfung meldet Status 2 wegen des überschrittenen Bildzeitbudgets.
+
+### Direkte Gegenprobe im Gang
+
+Unter `.cache/bilder/D573/gegenprobe/` folgen vier neue, einzeln gestartete Läufe direkt nacheinander in der Reihenfolge D572, D573, D573, D572. Der Rückschritt im ersten Paar wiederholt sich in umgekehrter Reihenfolge nicht. Bei 8,35 bis 8,85 s liegt das neue Maximum bei 39,2 und 27,8 ms. Eine Ausgabelücke von 100 ms zeigt sich nur in der instrumentierten Messung.
+
+| Gang | FPS | p95 in ms | Maximum in ms | über 50 ms | Maximum 4,10 bis 4,55 s in ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direkt | 42,29 → 32,67 | 29,5 → 42,2 | 38,6 → 57,1 | 0 → 1 | 32,2 → 42,2 |
+| Umgekehrt | 35,19 → 38,44 | 44,7 → 34,5 | 59,1 → 54,0 | 9 → 1 | 57,6 → 35,2 |
+
+Alle vier Gänge je Build aus beiden Messreihen zusammen ergeben 1 582 → 1 571 Bildintervalle, 39,52 → 39,23 FPS, p95 34,2 → 36,5 ms und 10 → 7 Intervalle über 50 ms. Das Maximum steigt von 59,1 auf 79,2 ms. Im Zeitfenster der Einzelwurzel sinkt der Median der vier Maxima von 43,75 auf 33,45 ms. Die Wurzel wird vollständig vorbereitet. Die Streuung der übrigen Bildzeiten erlaubt keine Aussage über einen generellen FPS-Gewinn.
+
+## D574 — Spiegelfenster und Sichtprüfung
+
+Am Stauwehr teilen der erfolgreiche Spiegelpass und das unmittelbar folgende Hauptbild die Weltmatrizen. Die Suche nach Wasserempfängern überspringt trockene Gruppen. Beide Kameras und die Sonne prüfen leere Kronenfelder vor der Materialwahl. Die Abstandswechsel bleiben in der bisherigen Reihenfolge. Fernhalme werden in 16 statt 8 m großen Feldern eingereicht, ohne die Aussaat zu ändern.
+
+Die Spiegeltextur bleibt bei voller Auflösung und wird in jedem sichtbaren Bild aktualisiert. Pro 16 Flussdreiecken begrenzen Ecknormalen und die möglichen Wellenrichtungen den gelesenen UV-Bereich. Weiher behalten ihren eigenen Versatz. Unbekannte Empfänger bekommen auch diagonal die volle Reserve. Gegenproben mit `spiegelwellen=0`, `spiegelgruppe=0` und `fernfenster=0`. Am Start fällt das Fenster von 697 × 211 auf 587 × 189 Pixel. Die Diagnose ohne Spiegelzeichnung verwendet veraltete Bildinhalte und zählt nicht als Spielmessung.
+
+Unter `.cache/bilder/D574/abnahme/` stehen die Produktionsläufe auf dem M1 mit Chromium/Metal bei 1280 × 720, Zeit .26, Ortslicht, 7,5 s Vorlauf. Pro Modus laufen D573, D574, D574 und D573 nacheinander. Gang mit W für 10 s, freie Kamera für 6 s. FPS aus allen Intervallen je Stand, p95 und Maximum in ms. Die Aufnahmen laufen getrennt.
+
+| Erste Reihe | FPS | p95 | Maximum | über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Gang | 41,37 → 42,61 | 30,2 → 28,3 | 39,3 → 38,6 | 0 → 0 |
+| Freie Kamera | 43,82 → 42,33 | 26,8 → 28,6 | 40,1 → 34,9 | 0 → 0 |
+
+Separates Profil mit `SCANPRUEFUNG=1` in `.cache/mess/d574alt/` und `.cache/mess/d574neu/`. Die GPU-Abfrage ergibt im Median 42,72 → 41,58 ms und beim p95 46,81 → 44,75 ms. Der Render-Callback benötigt 16,8 → 16,0 ms im Median, p95 20,1 → 17,2 ms. Diese Zeiten überlappen sich und enthalten Messaufwand. Die maximale Ausgabelücke des Compositors beträgt beidseits 33,33 ms. Keine neuen Asset-Anfragen während dieser Gänge.
+
+### Gegenprobe nach dem Test für unbekannte Empfänger
+
+Der Test in `spiegelschatten.test.ts` hat eine unzulässige diagonale Einschränkung für unbekannte Materialien aufgedeckt. Die engere Grenze gilt jetzt nur für bekannte Profile. Unter `.cache/bilder/D574/gegenprobe/` liegen die acht neu gemessenen Läufe des korrigierten Builds und der Referenz. Die Auswertung in `ortsabnahme.mjs` bildet je Modus auch die gemeinsame Verteilung der beiden Läufe ohne Intervall am Neustart.
+
+| Korrigierter Build gegen D573 | FPS vorher → nachher | p95 | Maximum | über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Gang, direkt | 46,71 → 46,91 | 24,6 → 26,2 | 32,4 → 41,3 | 0 → 0 |
+| Gang, umgekehrt | 47,29 → 49,04 | 23,8 → 22,7 | 33,8 → 27,6 | 0 → 0 |
+| Gang, zusammen | 47,00 → 47,98 | 24,2 → 25,1 | 33,8 → 41,3 | 0 → 0 |
+| Freie Kamera, direkt | 51,14 → 51,12 | 21,5 → 21,7 | 25,0 → 26,4 | 0 → 0 |
+| Freie Kamera, umgekehrt | 50,75 → 52,57 | 21,3 → 20,2 | 23,1 → 22,6 | 0 → 0 |
+| Freie Kamera, zusammen | 50,94 → 51,84 | 21,4 → 21,1 | 25,0 → 26,4 | 0 → 0 |
+
+Im Gang sinken die mittleren Zeichenaufrufe von 1 520 auf 1 390 und die Dreiecke von 3 631 255 auf 3 538 403. Bei 4,10 bis 4,55 s liegen die Maxima bei 25,5 → 23,0 und 23,4 → 24,5 ms. Die höchste Spitze tritt bei 9,04 s auf. Die Wiederholung bleibt unter 28 ms. Es verfehlen 931 von 961 Intervallen im Gang und 623 von 623 in der freien Kamera das 60-Hz-Budget inklusive Rundungsband. Die Streuung zwischen den Messreihen ist größer als der mittlere Gewinn.
+
+Für den getrennten Videolauf mit der Spielfigur gilt `node tools/mess/echtzeitfahrt.mjs <neuer-name> '' wehrgang 1280x720 <port>`. W ohne Sprint, 10 s, ohne HUD. Die Aufzeichnung kostet Zeit. Das Video bildet die Standzeiten der aufgezeichneten Bilder ab. Die fünf Uferfahrten mit `WEHRFAHRT=1` verwenden dagegen feste Kameraposen und Simulationszeiten bei 25 Bildern/s. Die eingeblendete Bildrate am Wehr bezieht sich nur auf den ersten separaten Lauf mit freier Kamera.
+
+### Bildprüfung und Seggen
+
+Unter `.cache/bilder/D574/gegenprobe/gang/` liegen `Wehrgang.mp4`, `Wehrgang-Handy.mp4` und das Bildpaar `Wehrgang.jpg` bei 4,4 s. Die Aufnahme enthält 307 bzw. 320 CDP-Bilder im Schnitt. Die fünf Fahrten in `film/vergleich/Stauwehr-Vergleich-Handy.mp4` haben 375 Bildpaare bei identischer Kameraspur, Projektion und Simulationszeit. Der Vorlauf ab Ladeanzeige ist gleich, die Ladezeit selbst variiert. Der mittlere Kantenkontrast im Kronenfenster steigt von 9,108 auf 9,129. Am Südufer bleibt der Mittelwert des 99. Helligkeitsperzentils bei 114,25 → 114,27. Der größte Sprung der mittleren Helligkeit über alle fünf Fahrten liegt bei 0,531 → 0,462 Graustufen. Die mittlere strukturelle Ähnlichkeit je Fahrt liegt zwischen 0,955 und 0,993 (FFmpeg SSIM auf den JPEG-Paaren). In den Stichproben sind keine abgeschnittenen Spiegelungen zu erkennen. Kleine Unterschiede und lokales Flimmern werden durch diese Messung nicht ausgeschlossen. Die Abnahme endet wegen des Bildzeitbudgets mit Status 2.
+
+Im anschließenden Gesamttest lieferte die reine Grabenprobe auch Bachpflanzen aus dem Höhenfeld. `moorgrabenLagen` liefert wieder ausschließlich Gräben, `uferseggenLagen` fügt die Bäche in denselben Zellpuffer ein. Nach dieser Trennung blieben im Œntal mit freiem Wegfilter alle 6 133 Bachhorste und alle 7 102 Horste einschließlich der Gräben jeweils in Reihenfolge und Daten identisch (SHA-256 über die serialisierten Zellen). Die Zeitmessungen und Filme stammen von vor dieser Funktionstrennung.
+
+### Zeitspur des abschließenden Builds
+
+`PROGRAMME=1 GANG=1` in `.cache/bilder/D574/zeitspur/` umfasst zusätzliche Messhaken bis hinunter zum einzelnen Zeichenaufruf. Für den Spiegelpass wurden auf dem Hauptthread 7,0 ms im Median und 12,5 ms bei p95 gemessen, für den Abschnitt vom Beginn des Hauptbilds bis zum Ende 8,8 und 15,5 ms. Die Werte enthalten Wartezeiten und sind keine isolierten GPU-Zeiten. Für das komplette Rendern ab Beginn des Spielschritts 17,5 und 30,3 ms. Keine neue Programmverknüpfung. Bei 8,80 bis 9,30 s maximal 23,7 ms im Renderdurchlauf.
+
+Mit diesen Messhaken 42,02 FPS und ein Intervall über 50 ms. Seine 63,1 ms beginnen bei 7,605 s mit dem Ende der Spiegelung. Davon entfallen 8,1 ms auf das restliche Bild, 34,1 ms auf die Zeit bis zum nächsten Spielschritt und 20,9 ms auf den folgenden Schritt bis einschließlich Spiegelung. Die Ursache der Pause ist offen. Der längste einzelne Zeichenaufruf von 20,8 ms folgt erst bei 7,819 s. Die instrumentierte Spur geht nicht in die beiden regulären FPS-Läufe ein.
+
+`make check` erreicht nach den regulären Tests die zusätzliche M1-Hoffahrt. Dort überschreiten im ersten Lauf drei Intervalle das 50-ms-Limit (67,2 / 50,4 / 51,0 ms), erlaubt sind zwei. Im zweiten Lauf liegt das Maximum bei 34,2 ms. Bericht unter `.cache/mess/hoftest-1797427753742/ergebnis.json`. Das Gate bleibt unverändert.
+
+## D575 — Sichtbare Figuren und Uferpflanzen
+
+Am Stauwehr gilt für die animierten Bewohner die Hülle aus D481. Nach jeder Pose steht die aktuelle Geometriegrenze für Kamera, Sonnenlicht und Wasserspiegel bereit. Alle drei entscheiden unabhängig. Animation, Kleidung und Fußsetzung laufen auch außerhalb der Kamera weiter. Die 39 statischen Farne werden erst nach dem Versetzen an den Bach in Ortskoordinaten zusammengefasst. Die 7 221 Positionen weichen im Test um weniger als 0,01 mm von den transformierten Originalen ab. Die Reihenfolge der 6 060 Dreiecke sowie Normalen, Farben und Himmelsanteile sind erhalten.
+
+Je Blattfeld liegen Transformation, Hüllnormale, Farbe und Atlasauswahl jetzt in einem einzigen festen Instanzpuffer mit 64 Byte je Karte. Die Farbliste und der eingeschobene Schattenlauf behalten separate Sichtnachweise. Das engere Spiegelfenster gilt nur für die Reflexion. Bei unbekannter Kamera bleibt die Prüfung im Zeichenaufruf erhalten. Die Testfolge aus 24 Blicken prüft die Instanzwerte und alle 72 Auswahlen pro Feld. Gegenproben mit `wehrfiguren=0`, `farnfeld=0` und `laubpuffer=0`. Die Einstellung für die Blattpuffer umfasst auch die Wiederverwendung des Sichttests.
+
+Zwei Versuche mit einer gemeinsamen Zeichenliste für die Kronen sind verworfen. Trotz nur 565 Aufrufen im Mittel kostete der erste 33,8 und 38,6 ms bei p95, mit 102,7 ms Spitze. Der zweite benötigte bei kleineren Gruppen und wechselnden Instanzdaten 36,7 ms bei p95 und bis zu 118,8 ms. Der zusätzliche Aufwand der beiden Verfahren überwiegt hier die Einsparung an Zeichenaufrufen.
+
+### Gegenprobe in Bewegung
+
+Produktionsbuild D574 gegen D575 auf Apple M1, Chromium über ANGLE Metal, 1280 × 720, unveränderte Lichtfelder, Schatten, Auflösung und Vegetationsdichte. Wie bei D574 je zwei Läufe mit `tools/mess/ortsleistung.mjs`, erst alt und neu, dann neu und alt. Dazwischen gab es weitere Versuche und getrennte Aufnahmen. Alle Intervalle beider Läufe zählen, ohne die Zeit zwischen den Läufen. Speicherort `.cache/bilder/D575/abnahme/`. Die Spielkamera folgt der Figur zehn Sekunden mit W und legt dabei 26,3 bis 26,4 m zurück. Die freie Kamera nutzt die sechs Sekunden lange seitliche Fahrt.
+
+| Stauwehr | FPS vorher → nachher | p95 in ms | Maximum in ms | über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Gehen | 41,05 → 44,29 | 35,1 → 28,6 | 57,3 → 43,7 | 3 → 0 |
+| Gehen, umgekehrt | 43,04 → 44,60 | 29,3 → 27,3 | 53,2 → 36,5 | 1 → 0 |
+| Gehen, zusammen | 42,04 → 44,45 | 31,9 → 27,9 | 57,3 → 43,7 | 4 → 0 |
+| Freie Kamera | 41,85 → 47,35 | 31,7 → 25,5 | 36,9 → 30,0 | 0 → 0 |
+| Freie Kamera, umgekehrt | 42,07 → 46,32 | 34,6 → 27,9 | 62,1 → 42,9 | 2 → 0 |
+| Freie Kamera, zusammen | 41,96 → 46,84 | 32,2 → 26,4 | 62,1 → 42,9 | 2 → 0 |
+
+Beim Gehen sinkt p99 von 41,8 auf 33,5 ms. Die Spitze der neuen Fassung liegt nach 3,03 s. Im zweiten Lauf ist das längste Intervall bei 9,02 s. Der Mittelwert der Aufrufe je Bild sinkt von 1 390 auf 913, die eingereichten Dreiecke von 3 539 848 auf 3 268 415. Bei freier Kamera sinken die Aufrufe von 1 178 auf 717. Diese Einsparung überträgt sich nur teilweise auf die Bildzeit. Im neuen Stand verfehlen 871 von 889 Intervallen beim Gehen und 547 von 561 beim Kameraschwenk das Budget einschließlich 0,1 ms Rundungsband. Der Rechner lieferte in der älteren Reihe D574 beim Gehen 47,98 FPS mit p95 von 25,1 ms. Beide neuen Stände liegen darunter. Die heutigen Messwerte belegen den Vorteil nur innerhalb der neuen Reihe.
+
+### Automatische Kontrolle
+
+`GANG=1 node tools/mess/hofausgabe.mjs <neuer-name> <port> stauwehr paesse` verbindet die Gehstrecke mit dem GPU-Profil. Der Zähler für Zeichenaufrufe und Dreiecke gehört zum jeweils gemessenen Durchgang. Unter Metal wird je Bild nur ein Durchgang abgefragt. Mediane aus verschiedenen Bildern lassen sich daher nicht als Zeit eines einzelnen Bildes addieren. Die Profilierung läuft außerhalb der FPS-Abnahme.
+
+Für den Spielvergleich zuerst je Fassung `node tools/mess/echtzeitfahrt.mjs <name> '' wehrgang 1280x720 <port>` ausführen. `node tools/mess/ortsfilm.mjs gang <Abnahmeordner> .cache/mess/<alt> .cache/mess/<neu>` prüft die Adressen, Gänge, Wiederholungen und GPU, fasst die Intervalle zusammen und beschriftet die zehn Sekunden ab Tastendruck. Die Bildstandzeiten enthalten den Aufnahmeaufwand. Für identische Kameraspuren zusätzlich die fünf Uferfahrten nach D574 mit `WEHRFAHRT=1` verwenden.
+
+Die beiden Aufnahmen in `.cache/mess/d575alt/` und `.cache/mess/d575neu/` enthalten 310 und 303 aufgezeichnete Einzelbilder im Schnitt. Der gestapelte Film in `.cache/bilder/D575/abnahme/spielvergleich/Stauwehr-Gehen.mp4` hat 300 Ausgabebilder bei 30 Hz. Dazu kommt der Ufervergleich in `.cache/bilder/D575/abnahme/film/vergleich/Stauwehr-Vergleich-Handy.mp4` mit 375 Bildpaaren bei 25 Hz. Nur dort bezieht sich die FPS-Angabe am Wehr auf die erste freie Kamerafahrt. Beide MP4s wurden vollständig dekodiert.
+
+Der erste Ufervergleich prüft die Kameramatrix, Projektion und Spieluhr. Die mittlere strukturelle Ähnlichkeit der JPEG-Paare je Fahrt liegt zwischen 0,936 und 0,979. Am Südufer fällt eine andere Wellenphase auf. `RegionsSzene` addiert für Wasser und Baumwind separate Zeitdifferenzen ab dem Laden. Die Spieluhr allein garantiert deshalb in den bisherigen Vergleichen keine identische Materialphase. Die zusätzliche Option `MATERIALZEIT=1` setzt im Bildtest Wasser- und Windzeiten und die Kamera bereits vor dem Spiegelpass. Sie prüft die beiden Materialzeiten nach jedem Bild. Für die FPS-Messung und das Spiel gilt weiterhin der normale zeitliche Verlauf.
+
+Der Kantenkontrast im Kronenfenster bleibt bei 9,114 → 9,108. Am Südufer liegt das mittlere 99. Helligkeitsperzentil bei 114,28 → 114,27. Die größte Änderung der mittleren Helligkeit zwischen aufeinanderfolgenden Bildern über die fünf Fahrten beträgt 0,442 → 0,533 Graustufen. In den Stichproben waren keine Lücken in Kronen, Spiegelbild oder Schatten zu erkennen. Kleine lokale Unterschiede bleiben möglich. Die Abnahme mit `WEHRFAHRT=1` endet wegen der Bildzeiten mit Status 2. Die Kontrolle in Milbinger verwendet für vorher die Messungen der vorigen Gegenprobe D574, für nachher neue Läufe. Der dortige Gehtest enthält eine Ausreißerspitze von 114,8 ms. Die Wehrzahlen enthalten ausschließlich die neuen Wehrläufe.
+
+Für die Gegenprobe `MATERIALZEIT=1 WEHRFAHRT=1 node tools/mess/ortsfilm.mjs vorher .cache/bilder/D575/synchron 4617 sued` und entsprechend `nachher` mit Port 4622. Alle 75 Zeit- und Kamerapaare stimmen überein. Die mittlere strukturelle Ähnlichkeit steigt am Südufer von 0,936 auf 0,969. In `.cache/bilder/D575/synchron/Suedufer.mp4` liegen die gleichen Wellen vor der Kiesbank. Der Vergleich belegt keine Pixelgleichheit.
+
+### GPU-Profil während des Gehens
+
+In `.cache/mess/d575passalt/` und `.cache/mess/d575passneu/` liegen 473 bzw. 489 Bildstichproben ohne verworfene GPU-Abfragen. Die folgende Tabelle enthält jeweils den alten und neuen Stand.
+
+| Durchgang | Aufrufe im Median | Dreiecke im Median | GPU-Zeit im Median in ms | GPU-Zeit p95 in ms |
+| --- | ---: | ---: | ---: | ---: |
+| Hauptbild | 577 → 417 | 1 525 297 → 1 434 255 | 18,76 → 18,33 | 20,33 → 22,59 |
+| Sonne | 345 → 183 | 820 688 → 728 595 | 6,43 → 7,13 | 8,48 → 11,20 |
+| Spiegel | 460 → 302 | 1 143 470 → 1 052 139 | 17,25 → 17,03 | 18,49 → 20,68 |
+| Nachbearbeitung | 8 → 8 | 8 → 8 | 14,91 → 14,71 | 15,86 → 17,65 |
+
+Die GPU-Zeitfenster können unter ANGLE/Metal auch Arbeit benachbarter Durchgänge enthalten. Schon die Summe der Mediane liegt weit über der Dauer eines vollständigen Spielbildes. Eine isolierte Einsparung in Millisekunden je Durchgang ist daraus nicht ableitbar. Trotz gesunkener Aufrufzahlen stiegen alle vier p95-Werte dieser instrumentierten Messung. Die längste Ausgabelücke im Chromium-Compositor beträgt jeweils 33,33 ms. In beiden Läufen werden während des Gehens keine Materialien oder Prop-Modelle nachgeladen.
+
+## D576 — Verdeckung am Stauwehr
+
+Für den Zielort Stauwehr werden die Höhenintervalle der 2-m-Zellen aus den Dreiecken der geladenen Nahkacheln ermittelt. Die feineren Ufer- und Wegdreiecke gehen vollständig ein. Erst die Freigabe mit dem gezeichneten Kachelsatz aktiviert das Profil. Unvollständige Raster und ein aktiver Bodenausschnitt sperren die Verdeckung. An den gebrochenen Rasterursprüngen des Œntals müssen die auf Float32 gerundeten Koordinaten berücksichtigt werden. Der erste Probelauf verwarf dadurch alle 14 untersuchten Kacheln. Er gehört nicht zur Abnahme.
+
+Die Prüfung bildet Querschnitte durch die Strahlen vom Auge zur gesamten Zielbox. Liegt ein kompletter Querschnitt über der Höhenobergrenze und ein späterer auf derselben Kachel unter der Untergrenze, schneidet jede dieser Sichtlinien das Gelände. Die Querschnitte haben 2 cm horizontale und 5 cm vertikale Reserve. Beide müssen hinter der jeweiligen Nahfläche liegen. Ein positives Ergebnis aus der Hauptkamera gilt nie für den Spiegel oder die Sonnenkarte. Bei fehlendem Nachweis bleibt die bisherige Sichtprüfung erhalten.
+
+Die Prüfung gilt für Blattfelder, die Waldnetze und deren Randabschnitte, starre Bauwerke, Weidenholz und ferne Strauchgruppen. Gebäude und dichte Pflanzen können selbst Löcher haben. Ihre Hüllboxen werden deshalb nicht als blickdichte Wände verwendet. Die Sonnenkarte prüft die engeren Objektgrenzen separat. Die Spielgeometrie und die Instanzreihenfolge bleiben erhalten. Mit `hangsicht=0` entfällt das Verfahren. Mit `wehrindex=0` lässt sich unabhängig davon das Teilen der gemeinsamen Bodeneckpunkte abschalten.
+
+`tests/wehrbett.test.ts` löst die Indizes einer realen Kachel über fünf Detailstufen auf und prüft jedes Attribut. Insgesamt 4 261 gespeicherte Eckpunkte für 18 852 Dreiecksecken, alle Attribute exakt gleich. Zusätzlich prüft der Test die Sicht über eine Kuppe, ein nicht geladenes Feld, einen Bodenausschnitt, ein teilweise sichtbares Objekt und unterschiedliche Nahflächen. Die Tests laufen auch mit `--welt`.
+
+### Bildzeiten
+
+Apple M1 mit ANGLE Metal unter Chromium, Produktionsbuild D575 gegen D576 bei 1280 × 720. Je Stand zwei Gehtests über 26,3 bis 26,4 m und zwei seitliche Kamerafahrten mit `tools/mess/ortsleistung.mjs`, jeweils alt, neu, neu und alt. Zwischen den ersten beiden Gehtests liefen Entwicklungsproben. Die gemeinsamen Werte stammen aus den Intervallen beider Läufe ohne Zeit zwischen den Läufen. Speicherort `.cache/bilder/D576/abnahme/`.
+
+| Stauwehr | FPS vorher → nachher | p95 in ms | Maximum in ms | über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Gehen | 43,76 → 46,34 | 29,5 → 26,4 | 47,9 → 38,2 | 0 → 0 |
+| Gehen, umgekehrt | 46,45 → 47,19 | 25,7 → 25,4 | 38,0 → 37,8 | 0 → 0 |
+| Gehen, zusammen | 45,10 → 46,77 | 28,2 → 25,9 | 47,9 → 38,2 | 0 → 0 |
+| Seitlich | 49,92 → 51,30 | 24,0 → 22,3 | 33,8 → 25,7 | 0 → 0 |
+| Seitlich, umgekehrt | 49,21 → 50,23 | 24,3 → 23,5 | 65,7 → 32,4 | 1 → 0 |
+| Seitlich, zusammen | 49,56 → 50,76 | 24,0 → 23,0 | 65,7 → 32,4 | 1 → 0 |
+
+Beim Gehen fällt p99 von 32,3 auf 29,6 ms. Die beiden größten Einzelwerte des neuen Stands liegen bei 9,09 und 9,05 s im jeweiligen Lauf. Die Anzahl eingereichter Dreiecke ändert sich an dieser Stelle nur wenig. Im Mittel gehen die Zeichenaufrufe von 913 auf 893 und die Dreiecke von 3 267 251 auf 3 232 995 zurück. Die Messung umfasst beide Änderungen zusammen. Die Beiträge von Bodenindex und Verdeckung sind daraus nicht einzeln bestimmbar.
+
+Die 60-Hz-Grenze bleibt deutlich verfehlt. Beim Gehen überschreiten 877 von 903 Intervallen vorher und 907 von 936 nachher die Grenze von 16,67 ms einschließlich 0,10 ms Messtoleranz. Die kleinere Spitze der seitlichen Fahrt lässt sich wegen des einzelnen langen Bilds im alten Wiederholungslauf nicht als dauerhafter Gewinn werten.
+
+### Sichtkontrolle
+
+`tests/wehrbett.test.ts` setzt von zwei gemessenen Blickpunkten am Wehr aus je 128 Richtungen auf 36, 62 und 86 m an. Die 768 kleinen Boxen liegen 40 cm über dem Gelände. 36 gelten als verdeckt. Für jede der acht Ecken muss ein unabhängiger Strahltest mit Three vor der Ecke ein Dreieck im tatsächlichen Bodennetz treffen. Alle 288 Prüfungen bestehen im Zielort und mit `--welt`.
+
+Die Spielaufnahme unter `.cache/bilder/D576/abnahme/spielvergleich/Stauwehr-Gehen.mp4` zeigt die zehn Sekunden ab Tastendruck. Die Quellen aus `.cache/mess/d576alt/` und `.cache/mess/d576neu/` liefern 304 und 300 Bilder im Schnitt. Die Beschriftung nennt die getrennt gemessenen Werte beider Läufe pro Stand. Die Filmdatei selbst hat 30 Bilder pro Sekunde.
+
+Für die fünf Fahrten im Ordner `.cache/bilder/D576/abnahme/film/` wurden beide Stände mit `WEHRFAHRT=1 MATERIALZEIT=1` aufgenommen. Der Vergleich `vergleich/Stauwehr-Vergleich-Handy.mp4` zeigt je drei Sekunden bei 25 Bildern pro Sekunde. Die eingeblendete Bildrate am Wehr bezieht sich nur auf den ersten seitlichen Messlauf.
+
+Alle 375 Kamera-, Wind- und Wasserzeitpaare stimmen überein. Beide Handyfilme wurden vollständig dekodiert. Die mittlere strukturelle Ähnlichkeit der JPEG-Paare liegt am Wehr bei 0,9545, am Südufer bei 0,9517, am Nordarm bei 0,9773, auf der Insel bei 0,9713 und am Übergang bei 0,9861. In den Stichproben einschließlich der Bildpaare mit der größten Abweichung am Wehr und am Südufer sind keine neu fehlenden Bäume, Spiegelungen oder Schatten erkennbar. Kleine Abweichungen im feinen Laub bleiben. Das ist keine Garantie für alle Blickwinkel.
+
+Der mittlere Kantenkontrast des oberen Wehrbilds liegt bei 9,1071 vorher und 9,1071 nachher. Am Südufer beträgt der mittlere p99-Grauwert im Prüfbereich 114,29 → 114,35. Der größte Sprung der mittleren Helligkeit aller fünf Fahrten steigt von 0,40 auf 0,47 Graustufen. `WEHRFAHRT=1 node tools/mess/ortsabnahme.mjs .cache/bilder/D576/abnahme` beendet die Prüfung mit Status 2 wegen des überschrittenen Bildzeitbudgets. Am Kontrollort Milbinger stammen die Vergleichswerte aus D575. Hier wurde nur D576 neu gemessen.
+
+### Getrennte Sichtproben
+
+`GANG=1 SICHTPROBE=1 node tools/mess/ortsleistung.mjs <neuer-Ordner> <Port> stauwehr` protokolliert für vier Spielbilder die Zeichenaufrufe und Dreiecke mit und ohne bestandene GPU-Samples in `sicht.json`. Der Modus erzeugt keine FPS-Werte. Die Proben liegen bei etwa 0,25, 3, 5,85 und 8,7 Sekunden. Leere Aufrufe können auch durch die Clip-Ebene, rückwärtige Dreiecke, Alpha oder den Tiefentest entstehen. Sie sind kein Verdeckungsnachweis für das nächste Bild.
+
+Mittel aus vier Proben in `.cache/bilder/D576/sicht-alt/` und `.cache/bilder/D576/sicht-neu/`. Die Blickpunkte weichen um bis zu rund 5 cm in der Horizontalen voneinander ab. Die Zählung umfasst nur Dreiecksaufrufe der Spielszene samt Sonnenkarte.
+
+| Durchgang | Aufrufe vorher → nachher | davon leer | Dreiecke in leeren Aufrufen |
+| --- | ---: | ---: | ---: |
+| Hauptbild | 415,25 → 406,00 | 108,25 → 99,75 | 151 957 → 138 640 |
+| Spiegel | 295,00 → 284,25 | 115,25 → 105,25 | 224 700 → 203 775 |
+| Sonnenkarte | 180,00 → 180,25 | 20,50 → 21,00 | 14 184 → 15 494 |
+
+Im Spiegel entfallen in D576 im Mittel 52 200 Dreiecke in vollständig leeren Aufrufen auf Blattkarten und 23 254 auf den nahen Grasteppich. Bei den fernen Sträuchern sinkt dieser Wert von 20 688 auf 11 956. Die Proben zeigen keine Einsparung in der Sonnenkarte. Die Anzahl der Dreiecke beschreibt keine GPU-Dauer.
+
+### Nachprüfung am Fundort
+
+In `.cache/bilder/D576/zeitspur/stauwehr.json` mit `GANG=1 PROGRAMME=1` dauert der Schritt für die Fundstellen bei 9,007 s einmalig 4,3 ms. Das größte Bildintervall zwischen 8,92 und 9,17 s beträgt in diesem Diagnoselauf 23,1 ms. Die beiden rund 38 ms langen Intervalle der ersten Reihe lassen sich daraus nicht vollständig erklären.
+
+Unabhängig vom Lesen prüft die Szene nach je 25 m den Umkreis von 260 m um die Figur. Auf dem Wehrgang bleibt die Auswahl unverändert. Die zweite Fassung von D576 vergleicht Länge, Reihenfolge und Objektidentität mit der letzten angeforderten Auswahl. Nur bei einer Änderung schickt sie die neue Liste an React. Die laufende Prüfung des Leseabstands, das Signal für ungelesene Stellen und das Laden neuer Fundstellen bleiben aktiv. Die zusätzliche Änderung betrifft alle Regionen und verändert keine Geometrie.
+
+Für die Schlussmessung in `.cache/bilder/D576/fundstellen/` wurde auch D575 wieder zweimal ausgeführt. Die Reihe oberhalb bleibt separat dokumentiert.
+
+| Gehen am Wehr, D575 → D576 mit Fundstellenvergleich | FPS | p95 in ms | Maximum in ms | über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Erster Lauf | 51,96 → 52,32 | 21,0 → 21,3 | 25,3 → 29,3 | 0 → 0 |
+| Umgekehrter Lauf | 48,09 → 52,23 | 25,9 → 21,5 | 36,1 → 26,3 | 0 → 0 |
+| Zusammen | 50,02 → 52,27 | 24,1 → 21,4 | 36,1 → 29,3 | 0 → 0 |
+
+p99 sinkt von 27,7 auf 23,1 ms. 1 002 von 1 047 neuen Intervallen sind länger als 16,67 ms plus 0,10 ms. Im Bereich 8,92 bis 9,17 s liegen die Maxima vorher bei 21,3 und 32,6 ms, nachher bei 28,2 und 26,3 ms. In der ersten Paarung steigen p95 und Maximum. Die alten Läufe schwanken um 3,87 FPS. Der Vorteil im Mittel der beiden Paarungen lässt sich nicht verlässlich einer einzelnen Maßnahme zuordnen. Das Ziel von stabilen 60 FPS bleibt offen.
+
+Die Messung mit zusätzlichen Zeitmarken in `fundstellen/zeitspur/` zeigt trotz unveränderter Auswahl 15,7 ms im Fundstellen-Schritt bei 9,025 s und zwei Intervalle über 50 ms bei 8,00 und 8,07 s (61,0 und 63,9 ms). Die großen Intervalle um 8 s betreffen mehrere Phasen einschließlich Pausen zwischen den Bildern. Diese Diagnose ist getrennt von den vier Bildratenläufen zu lesen.
+
+Zur Abgrenzung protokolliert `PROGRAMME=1` beim Gehen auch die Position der Spielfigur zu Bildbeginn und den Zeitpunkt von IndexedDB-Schreibaufträgen ohne Inhalte. Die zusätzliche Spur in `.cache/bilder/D576/fundspur/` zeigt bei 9,036 s und 9,054 s Schreibaufträge. Die Figur befindet sich zu Beginn des nächsten Bilds bei 8,97 m Abstand zum Fragment und 22,25 m vom Startpunkt. Bei einem neuen Spielstand schreibt das Spiel den aktuellen Stand und die erste Rast. Die 25-m-Grenze wird erst bei 9,701 s überschritten. Somit ist die erneute Auswahl der Fundstellen keine Erklärung für die Spitze beim Lesen. In dieser letzten Diagnose beträgt das längste Intervall nur 23,3 ms. Eine ursächliche Zuordnung zu Validierung, Speichern oder Einblendung ist offen. Der Speicherablauf blieb unverändert.
+
+Der endgültige Spielvergleich in `.cache/bilder/D576/fundstellen/spielvergleich/Stauwehr-Gehen.mp4` verwendet dieselbe D575-Aufnahme und die Schlussaufnahme `.cache/mess/d576schluss/` mit 314 aufgezeichneten Bildern im Schnitt. Beschriftung aus den beiden letzten Paarungen, vollständig dekodiert. Die fünf synchronisierten Uferfahrten oben zeigen den Umbau am Renderer vor der zusätzlichen Listenprüfung.
+
+## D577 — Wasserspiegelung und erster Fund
+
+### Was sich ändert
+
+Am Stauwehr liegen große Teile der nahen Bachoberfläche oberhalb des Höhenbands der planaren Spiegelung. Eine Farbprobe mit einem grell markierten Spiegelziel zeigte auf dem Gehweg den größten sichtbaren Beitrag am hinteren Bogen. Der markierte Lauf gehört weder zum FPS-Vergleich noch zur Bildprüfung.
+
+Das Spiegelziel behält die volle Pixelauflösung, das Material und den bisherigen Takt. `SpiegelEmpfaenger` schneidet breite Gruppen über 6 m am Wehr an den einzelnen Dreiecken. Dadurch muss der Zwischenraum räumlich getrennter Wasserstücke nicht als zusätzliche Wasserfläche in die Berechnung eingehen. Bei der Verdeckung entscheidet das Gelände aus D576 aus Sicht der Hauptkamera, ob das Wasser selbst hinter einem Hang liegt. Der Spiegel prüft die darin sichtbaren Objekte weiterhin aus seiner eigenen Blickrichtung. Das Verfahren prüft am Hang nur Stücke, die das bisherige Fenster oder die diagonalen Grenzen erweitern würden. Ohne geladenes Gelände oder bei einem Loch bleibt die Fläche erhalten.
+
+Für das bekannte Fließwassermaterial gibt `bandmaterial.ts` die maximale horizontale Neigung mit Reserve an. Die Grenze 0,40 umfasst die kurzen Bewegungen auf dem Kies und die längeren Wellen. Pro möglichem Felsnachlauf kommen 0,34 hinzu. Die bewegte Normale ist von der Ausgangsnormalen höchstens um die Sehnenlänge bis zum Lot und die zusätzliche Störung geteilt durch den kleinsten Lotanteil entfernt. Die Komponente in Kamerarichtung kann diesen Abstand nicht übersteigen. Die bisherigen Sicherheitsränder für TAA und bilineare Filterung bleiben bestehen. Unbekannte Materialien erhalten keinen engeren Wellenwert. `spiegelufer=0` schaltet für einen Gegenversuch die zusätzlichen Begrenzungen ab.
+
+Beim Laden eines neuen Spielstands durchläuft der leere Stand einmalig die Verpackung mit Zeitstempel und die Schema-Prüfung. Das schreibt nichts. Der tatsächliche Fund wird weiterhin unmittelbar validiert und gespeichert. Ein gültiger vorhandener Stand durchläuft bereits die Prüfung beim Laden. Gelände und Bauwerke verwenden bei gleichen Eingaben dieselben React-Komponenten. Der Fundtext, die gelesenen Stellen und die Stationen der Bewohner können unabhängig davon wechseln.
+
+Im isolierten CPU-Test über je 20 frische Node-Prozesse betrug die erste synchrone Speicherphase bis zur asynchronen Übergabe im Median 1,042 → 0,080 ms, p95 1,302 → 0,176 ms. Die Vorbereitung kostete im Median 0,948 ms beim Laden. Die Werte enthalten weder IndexedDB noch die React-Anzeige oder die GPU.
+
+### Reproduktion
+
+Produktionsbuild D576 gegen D577 auf dem Apple M1, Chromium über ANGLE Metal bei 1280 × 720, Zieladresse `?ziel=stauwehr&zeit=.26&ortlicht=1`. Für die erste Reihe in `.cache/bilder/D577/abnahme/` laufen Gehtests und Querfahrten in der Reihenfolge alt, neu, neu, alt. Aufzeichnung und Diagnosen erfolgen separat. Der Gang verwendet W für zehn Sekunden. Die Messung endet nach Zeit, daher kann der zurückgelegte Weg bei langen Unterbrechungen kürzer ausfallen.
+
+- `GANG=1 node tools/mess/ortsleistung.mjs <neuer-Ordner> <Port> stauwehr` für die Bildrate. Ohne `GANG` für die seitliche Kamera.
+- `GANG=1 SICHTPROBE=1` für vier GPU-Stichproben samt Spiegelfenster. Keine Bildratenmessung.
+- `GANG=1 PROGRAMME=1` für den isolierten Test des ersten Funds. Die erweiterte Prüfung erfasst die Dauer des synchronen Auftrags und die Abschlussmeldung der Transaktion. Nach dem Messende öffnet sie die Datenbank erneut und prüft das Fragment in beiden Fassungen. Die Zeit bis zur asynchronen Rückmeldung ist keine blockierte Bildzeit.
+- `WEHRFAHRT=1 MATERIALZEIT=1` für die beiden Aufnahmephasen mit `ortsfilm.mjs` und fünf Uferfahrten nach D576.
+
+### Erste Messreihe
+
+| Stauwehr, D576 → D577 | FPS | p95 in ms | Maximum in ms | über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Gehen | 51,23 → 52,27 | 22,1 → 22,5 | 28,1 → 230,9 | 0 → 3 |
+| Gehen, umgekehrt | 52,12 → 53,91 | 21,7 → 23,3 | 24,1 → 35,2 | 0 → 0 |
+| Gehen, zusammen | 51,67 → 53,09 | 21,9 → 22,8 | 28,1 → 230,9 | 0 → 3 |
+| Seitlich | 55,59 → 59,00 | 19,4 → 18,6 | 32,5 → 19,8 | 0 → 0 |
+| Seitlich, umgekehrt | 53,24 → 54,67 | 21,0 → 21,7 | 23,2 → 29,2 | 0 → 0 |
+| Seitlich, zusammen | 54,42 → 56,83 | 20,3 → 20,4 | 32,5 → 29,2 | 0 → 0 |
+
+Im ersten D577-Gang enden drei aufeinanderfolgende lange Intervalle nach 9,085 s (61,5 ms), 9,316 s (230,9 ms) und 9,413 s (97,3 ms). Die Figur kommt 25,50 m weit, in der Wiederholung 26,34 m. Die Wiederholung zeigt noch ein 35,2-ms-Intervall bei 9,054 s. Der erste Gang bleibt in der Wertung. Allein aus den Bildzeiten lässt sich der Anteil des Speicherns an den Ausreißern nicht bestimmen.
+
+In den getrennten Diagnosen `spur-alt/` und `spur-neu/` liegt die größte Bildzeit zwischen 8,92 und 9,17 s bei 36,0 und 19,6 ms. Der Renderthread benötigt für die Spiegelung im Median 5,1 → 5,2 ms, p95 6,6 → 6,1 ms. Die Zwischenfassung `spur-b/` mit Hangprüfung auch für innenliegende Stücke lag bei 6,5 und 7,4 ms. Die Zeitfenster können Wartezeiten enthalten und sind keine isolierten GPU-Zeiten.
+
+### Bildprüfung und Aufwand
+
+Über vier GPU-Stichproben sinkt die mittlere Fläche des Spiegelfensters von 132 792 auf 37 155 Pixel, die Anzahl der Zeichenaufrufe der Spiegelung von 284 auf 209 und die Zahl der dafür eingereichten Dreiecke von 1 035 755 auf 748 885. Im Hauptbild sind es im Mittel 406,5 → 406,25 Aufrufe, für Schatten 180,0 → 180,25. Auch im kleineren Fenster bleiben im Mittel 94,25 Aufrufe ohne wirksame Pixel. Der Flächengewinn ist daher kein Maß für die eingesparte GPU-Zeit.
+
+Je Kamerafahrt 75 Bildpaare bei gleicher Kamerabahn. Bewegtes Wasser und Vegetation können in der Phase abweichen. SSIM über die jeweilige Sequenz und größter Sprung der mittleren Helligkeit zwischen aufeinanderfolgenden Bildern auf der Skala 0 bis 255:
+
+| Kamera | SSIM | Sprung D576 | Sprung D577 |
+| --- | ---: | ---: | ---: |
+| Stauwehr | 0,948 | 0,381 | 0,524 |
+| Südufer | 0,950 | 0,414 | 0,328 |
+| Nordarm | 0,961 | 0,228 | 0,230 |
+| Zwischen den Bacharmen | 0,983 | 0,175 | 0,165 |
+| Am Übergang | 0,980 | 0,115 | 0,119 |
+
+Am Wehr beträgt der mittlere Kontrast 9,103 → 9,106, am Südufer das mittlere 99. Helligkeitsperzentil 114,43 → 114,29. Bei der Sichtprüfung der Fahrten sind keine abgeschnittenen Spiegelungen oder neuen hellen Streifen erkennbar. Die Stichproben belegen keine Pixelgleichheit. Der Film in `.cache/bilder/D577/abnahme/film/vergleich/Stauwehr-Vergleich-Handy.mp4` zeigt alle fünf Fahrten in 375 Bildern bei 25 Bildern/s. Die FPS-Einblendung der ersten Kamera bezieht sich auf das erste seitliche Messpaar.
+
+### Speichern beim Gehen
+
+In den gesonderten Diagnosen `spur-alt2/` und `spur-wiederholung/` meldet IndexedDB den ersten Auftrag nach 9,0303 bzw. 9,0311 s. Der synchrone Aufruf braucht 0,3 → 0,1 ms. Vom ersten Auftrag bis zur Abschlussmeldung der zweiten Transaktion vergehen 18,7 → 4,5 ms. Die Schreibvorgänge für aktuellen Stand und Rast enden in beiden Läufen erfolgreich. Die erneute Leseprobe findet das Wehrfragment jeweils genau einmal in beiden Ständen. Während des Gangs wird kein neues Shaderprogramm verknüpft (`linkProgram`).
+
+Im Fenster von 8,92 bis 9,17 s beträgt das längste Intervall in diesen beiden Läufen 22,9 → 19,6 ms. Der große Ausreißer trat nur in einem Lauf ohne diese Protokollierung auf. Um ihn einem Verursacher zuordnen zu können, müssen im selben betroffenen Lauf der Hauptthread, die Wartezeit auf die GPU und die Bildausgabe erfasst werden.
+
+### Gegenprobe und Gesamtergebnis
+
+Zweite Reihe in `.cache/bilder/D577/gegenlauf/` in der Reihenfolge neu, alt, alt, neu. Für die gemeinsame Auswertung zählen alle Intervalle innerhalb jedes Laufs, ohne Pause zwischen zwei Messungen.
+
+| Gehen, D576 → D577 | FPS | p95 in ms | Maximum in ms | über 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Drittes Paar | 52,52 → 55,88 | 21,7 → 20,3 | 33,8 → 23,9 | 0 → 0 |
+| Viertes Paar | 51,24 → 54,82 | 21,6 → 21,1 | 32,5 → 24,9 | 0 → 0 |
+| Gegenprobe | 51,88 → 55,35 | 21,7 → 20,5 | 33,8 → 24,9 | 0 → 0 |
+| **Alle vier Paare** | 51,78 → 54,22 | 21,8 → 21,8 | 33,8 → 230,9 | 0 → 3 |
+
+Mit 0,1 ms Rundungstoleranz liegen 1969 von 2074 → 1811 von 2171 Intervallen über dem Budget für 60 Hz. Die Ortsabnahme bleibt mit Status 2 offen. Die Grafik `.cache/bilder/D577/Bildzeiten.png` fasst je 100 ms die Intervalle der vier Läufe zusammen und markiert die einzelnen Ausreißer über 50 ms.
+
+Die beiden echten Spielszenen stammen aus separaten Aufnahmen mit zehn Sekunden Vorwärtsbewegung. Die Oberfläche war nur für die Aufnahme ausgeblendet. Der H.264-Film mit 300 Bildern bei 30 Bildern/s zeigt die Szene. Er reproduziert die Bildzeitspitzen der gesonderten Messläufe nicht. Die Einblendungen verwenden alle vier Messläufe pro Stand.
+
+`node tools/mess/ortsfilm.mjs gang .cache/bilder/D577/abnahme .cache/mess/d577alt .cache/mess/d577neu .cache/bilder/D577/gegenlauf` erzeugt `.cache/bilder/D577/abnahme/spielvergleich-gesamt/Stauwehr-Gehen.mp4` und die zugehörige `bildzeiten.json`. Bei einer Wiederholung neue Zielordner verwenden.
+
+## D578 — Bildausgabe und Speicherzeiten am Wehr
+
+Der übliche Messgang mit `?ziel=stauwehr&zeit=.26&ortlicht=1` schaltet über `ORTSPARAMETER` den Tageslauf und die Minutensicherung ab. Der Auftrag nach rund neun Sekunden entsteht beim Lesen des Fragments. Die Zeit allein belegt keine Ursache für den Ausreißer aus D577.
+
+### Diagnosen auf derselben Uhr
+
+- `node tools/mess/hofausgabe.mjs <neuer-name> <Port> stauwehr gang` zeichnet Spielcallbacks, Timerabfragen, Aufgaben des Hauptthreads, Layout, Speicherbereinigung, Übergabe an IndexedDB und die Ausgabe des Chromium-Compositors auf. Bei einer frischen Messung sind die Zeitfenster in `.cache/mess/<neuer-name>/wehrspur.json` relativ zum Start des Gangs. Frühere Spuren ohne Schreibmarken bleiben auswertbar.
+- Mit `MINUTENTAKT=1` wird im isolierten Browser derselbe 60-s-Timer wie im Spiel aktiviert. Der Gang beginnt nach rund 55 s. Die Tageszeit bleibt zum Vergleich stehen. Die normale Messadresse allein aktiviert den Timer weiterhin nicht. Nach dem Gang muss das Fragment im aktuellen Stand genau einmal und in der zuvor gesicherten ersten Rast noch gar nicht vorkommen.
+- Mit `SPEICHERPROFIL=1` werden kurzlebige Objekte mit erfasst. V8-Stichproben in `belegung.heapprofile` schätzen Allokationen, nicht die Größe des dauerhaft belegten Arbeitsspeichers. Die Bildratenabnahme läuft ohne diese Instrumentierung.
+- `node tests/wehrspur.test.mjs` prüft verschachtelte Zeitfenster, getrennte Threads und unvollständige Schreibaufträge. Die Zeit bis zur Abschlussmeldung einer Transaktion ist asynchron. Die GPU-Timer können unter ANGLE/Metal mehrere Bilder überlappen. Ihre Werte dürfen weder zu den CPU-Zeiten addiert noch mit einer Wartezeit des Hauptthreads gleichgesetzt werden. Die Ausgabezeitpunkte sind Meldungen des Headless-Compositors, keine Messung des physischen Bildschirms.
+
+### Ausreißer im Ausgangsstand D577
+
+Vier Durchgänge mit eigener Zeitspur, davon `d578alt2` mit wechselnden Einzelpass-Abfragen. Die längsten Abstände zwischen den Anfängen der Spielcallbacks betrugen 39,6 / 23,9 / 25,0 / 62,2 ms. Die längste Ausgabelücke des Compositors betrug in jedem Lauf rund 33,33 ms. Bei `d578alt1` lagen in 39,6 ms rund 14,7 ms Rendercallback, 1,08 ms Layout und 0,2 ms synchrone Schreibaufrufe. Die Swap-Aufrufe auf dem GPU-Thread überlappten 24,1 ms dieses Fensters.
+
+Bei `d578alt4` begann der längste Abschnitt nach 6,327 s. Der Rendercallback dauerte 49,3 ms bei rund 26,2 ms Thread-Zeit. Direkt danach folgten 11,28 ms MinorGC bei rund 2,45 ms Thread-Zeit. Der GPU-Timer meldete 31,43 ms. Der erste Schreibauftrag kam erst nach 9,084 s. Der Befund erklärt einen Hänger vor dem Fund. Der 230,9-ms-Hänger aus D577 ließ sich in diesen vier Spuren nicht reproduzieren.
+
+### Änderungen
+
+Bei IndexedDB teilen sich aktueller Stand, Prüfung des Rastschlüssels und gegebenenfalls Schreiben der Rast eine Transaktion. `getKey` erspart das Einlesen des kompletten letzten Raststands. Die Prüfung aller Daten vor dem Schreiben und die Rückfallregel bleiben erhalten. Es gibt keine verzögerte Sicherung. Die Berechnung der Revieranteile hängt an ihren Eingangsdaten. Das Lesen des Fragments kann weiterhin Bewohner versetzen. Eine unveränderte Auswahl naher Kreaturen löst keine neue React-Liste aus. Die nächste Kreatur wird weiterhin neu bestimmt.
+
+Im fertigen Höhenfeld mit Wehrbett haben Boden und Ufer je einen Puffer für 1 024 Einträge mit exakten Koordinaten und Höhen in Float64. Der Speicherbedarf beider Datenpuffer zusammen beträgt 48 KiB. Bei einer Kollision wird neu gerechnet. `uferpuffer=0` schaltet die Puffer zum Vergleich ab. Die Spiegelprojektion überspringt bei reinen Verschiebungen die Transformation der acht Boxecken und schneidet Wassergruppen nur an den relevanten Ebenen. Auflösung, Filter, Dichte, Takt, Schatten und Sichtweiten sind unverändert.
+
+In `d578heap` und `d578heapc` fallen geschätzt 386,43 MB bei 568 Spielbildern bzw. 293,13 MB bei 527 Spielbildern an. Pro erfasstem Bild sind es ungefähr 680 → 556 kB. In den mit `begrenze` bezeichneten Aufrufpfaden steigen die Stichproben von 107 auf 145 kB je Bild. Das ist keine isolierte Verbesserung der Spiegelung. Die Zwischenfassung `d578heapneu` lag bei insgesamt 569 kB je Bild.
+
+### Gehen mit normaler Messadresse
+
+Erneute eigene Messungen auf dem Apple M1 in Chromium mit ANGLE Metal bei 1280 × 720, je zehn Sekunden W und gleichem Ladevorlauf. Für die Gegenprobe wurde die Reihenfolge umgekehrt. Die zurückgelegten Wege betragen 26,31 / 26,26 m in D577 und 26,17 / 26,13 m in D578. Werte der beiden Gänge je Stand gemeinsam über alle Intervalle ausgewertet, ohne die Pause zwischen den Gängen.
+
+| D577 → D578 | FPS | p95 in ms | p99 in ms | Maximum in ms | über 25 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Gehen | 54,46 → 56,49 | 20,7 → 19,7 | 23,4 → 21,2 | 39,4 → 23,7 | 5 → 0 |
+
+- Erstes Paar 55,78 → 56,64 FPS, Maximum 22,6 → 23,7 ms.
+- Zweites Paar 53,15 → 56,35 FPS, Maximum 39,4 → 22,2 ms.
+- Im Fundfenster von 8,92 bis 9,17 s betrugen die Maxima 20,0 / 35,4 → 18,7 / 19,2 ms.
+- Auch nach Abzug der Rundungstoleranz von 0,1 ms liegen 963 von 1 090 → 882 von 1 131 Intervallen über dem 60-Hz-Budget. Beide Stände blieben in diesen vier Läufen unter 50 ms.
+
+Die gemeinsame Grafik liegt in `.cache/bilder/D578/Bildzeiten.png`. Der Vergleich in `.cache/bilder/D578/abnahme/spielvergleich/Stauwehr-Gehen.mp4` zeigt den Gang aus separaten Aufnahmen mit zehn Sekunden Vorwärtsbewegung, ausgeblendeter Oberfläche und 30 Ausgabebildern pro Sekunde. Die eingeblendeten Werte stammen aus den vier Messläufen. Die unterschiedliche Gehstrecke und die Phasen von Wasser und Wind erlauben keinen pixelgenauen Vergleich.
+
+### Minutentakt und Fund in einem Gang
+
+Alle drei Läufe liegen in `.cache/mess/`. `d578takt1` ist eine Zwischenfassung mit aktivierter Zeitprobe und den Änderungen an der Oberfläche, aber noch separaten Transaktionen und ohne Höhenpuffer. `d578takt2` ist die erste gemeinsame Transaktion, `d578takt3` der Produktionsbuild des Schlussvergleichs. In den Fenstern von 80 ms vor dem ersten Aufruf bis 80 ms nach der Abschlussmeldung:
+
+| Messung | erster synchroner Aufruf | längster Spielabstand beim Minutentakt | längste Ausgabelücke dabei | längster Spielabstand beim Fund |
+| --- | ---: | ---: | ---: | ---: |
+| d578takt1 | 1,4 ms | 29,3 ms | 33,33 ms | 18,8 ms |
+| d578takt2 | 0,6 ms | 22,2 ms | 33,33 ms | 20,2 ms |
+| d578takt3 | 1,9 ms | 18,7 ms | 16,67 ms | 19,4 ms |
+
+In der ersten Zeitprobe überlappten 11,72 ms inkrementeller Speicherbereinigung den 29,3-ms-Abstand. Die späteren Proben zeigen in ihrem jeweils längsten Intervall am Minutentakt keine solche Überlappung. Daraus lässt sich keine kausale Einsparung durch die Transaktion allein ableiten. Die erste Messung erfolgte noch vor der Erfassung inkrementeller GC-Schritte im Bericht. Die Angabe stammt aus der nachträglichen Auswertung der Rohspur.
+
+In der letzten Probe startet der Timer nach 60 005,8 ms. Der erste Auftrag wird nach weiteren 3,8 ms an IndexedDB übergeben. Beide Schreibaufrufe der ersten Transaktion werden erfolgreich abgeschlossen. Beim Fund nach 9,069 s ab Gangbeginn erfolgt nur noch ein Schreibaufruf. Die Rückleseprobe bestätigt den Fund ausschließlich im aktuellen Stand. Über den gesamten Messgang meldet Chromium 44 von 557 Ausgabeintervallen über 25 ms, das längste mit 33,33 ms. Die GPU-Timerfenster liegen im Median bei 27,80 ms und bei p95 bei 29,94 ms ohne verworfene Abfrage. Die Ausgabe hält im Fenster um das Autosave den 60-Hz-Takt, beim Fund liegt die größte Lücke bei 33,33 ms. Das ist jeweils ein Diagnoselauf.
+
+Die beiden Spielaufnahmen enthalten 343 und 327 Einzelbilder im Schnitt. Der gemeinsame H.264-Film wurde vollständig dekodiert. In Stichproben sind weder abgeschnittene Spiegelungen noch neue Lücken zwischen Wasser und Boden erkennbar. Die 30-Hz-Aufnahme ersetzt die Ausgabespur nicht.
+
+### Tauchzeug und Rückmeldung am Ort (D650, D651)
+
+Nach dem Build jeweils einzeln mit `node tools/mess/spielabnahme.mjs --dist dist --metal --fall tauchgang` starten. Den Fallnamen je Lauf ersetzen.
+
+- `tauchgang` lädt am Absetzbecken mit Anzug. Die Messung liest den 3D-Anker, hält die Renntaste, wartet auf den Verbrauch und kontrolliert Aufstieg, gesicherte Luft und Wiederaufnahme.
+- `tauchrast` prüft am Schuppen mit 97 Litern den Abbruch der zweiten Schreibung und anschließend die bestätigte Rast mit 300 Litern in beiden Fassungen.
+- `spindweg` geht vom Schuppen zur Tafel und zurück. Nur der Ausgangsstand wird vorbereitet. Der Fall prüft die Freigabe und Entnahme.
+- `wirt-fokus` prüft bei vorher gelesenem Fund Annahme, Abgabe, Bestätigung und Tastaturfokus auch nach Ablauf der Meldung.
+
+Die Beckenprobe belegt keine Verbindung zum Kirchturm. Eine durchgängige Tauchstrecke braucht durchgängig belegte Tiefe.
+
+### Platzanlage, zweiter Tab und Rückmeldung im Moor (D653 bis D656)
+
+Mit `node tools/mess/spielabnahme.mjs --dist dist --metal --fall leerstart` auf dem gebauten Spiel prüfen. Jeden Fall einzeln ausführen. Die Profile sind isoliert.
+
+- `leerstart` prüft Abbrechen, das Scheitern des zweiten Einfügens, eine veraltete Platzauswahl im zweiten Tab sowie Figurwahl, Wiederaufnahme und beide zuvor belegten Raststände. `menue-seiten` prüft weiterhin drei belegte Plätze ohne Lösch- oder Neustartknopf.
+- `zweittab` lädt denselben Platz zweimal. Der zweite Tab holt beim Wirt eine Belohnung ab. Das ältere Dokument versucht beim Verbergen zu speichern. Beide gespeicherten Fassungen müssen unverändert bleiben. Nach dem Neuladen gilt der abgeholte Auftrag.
+- `hinterauer-bericht` beginnt nach der Heilung, gibt den Bericht ab und kehrt nach neuem Laden zur Torfhütte zurück. `hinterauer` und `torfkern` prüfen die früheren Aufgaben derselben Figur.
+- `spindweg` verlangt am Ende zusätzlich die Nähe zum tatsächlichen Ort und prüft nach der Rückkehr Entnahme, Neustart und Rast.
+
+### Reisebeleg und Nahwasser (D657 bis D660)
+
+`node tools/mess/spielabnahme.mjs --dist dist --metal --fall zweitreise` prüft die fremde Positionssicherung während einer noch offenen Bestätigung. `doppelsperre` sperrt zusätzlich zum Lesen der Reisekennung die Verlaufsänderung. Rückkehr, Zurück und Neuladen müssen am gespeicherten Ort bleiben.
+
+Für `wehrfurt` und `teichlot` jeweils einen eigenen Lauf starten. Ein unabhängiger Dreieckstest liest im Spiel den lokalen Pegel aus der dargestellten Geometrie. In der Furt bleibt die Figur auf der Sohle. Im Teich schwimmt sie nach der Wiederaufnahme und kann abtauchen. Der Luftstand muss nach erneutem Laden erhalten bleiben. `wehrwasser=0` schaltet für eine Diagnose auf das alte Tiefenfeld zurück. Die veröffentlichten Kacheln beschreiben den mittleren Spiegel ohne animierte Wellen.
+
+### Gelege und Moorweg (D661 bis D665)
+
+`node --import tsx tools/mess/moorweg-probe.ts` liefert die fünf Abschnitte mit Sollpunkten, Wassertiefen, Steigungen und möglichen Begegnungen. `node --import tsx tools/mess/moorweg-lauf.mjs` geht sie mit der Spielwegsteuerung auf der CPU ab. Start am Endpunkt des Torfwegs. Bei den Tieren zählt der Ausgangsort. Die Probe bildet keine laufenden Begegnungen nach.
+
+Im gebauten Spiel jeweils `node tools/mess/spielabnahme.mjs --dist dist --metal --fall brutmutter` mit der gewünschten Fallkennung starten. `brutmutter` und `moorproben` prüfen das Gelege vor dem Einsatz, nach der Heilung und nach dem Laden. `hinterauer-bericht` liest den Weg ins Œntal nach der Abgabe. `leerstart` und `platzwechsel` prüfen die Bestätigung bei gleichzeitigen Pad-Tasten.
+
+### Beide Wege am Wehr und Rückkehr (D666 bis D670)
+
+Mit `node tools/mess/spielabnahme.mjs --dist dist --metal --fall wehrsieg` den regulären Kampf mit vorbereitetem Team, die Fassung der letzten Rast, die unverbrauchten Kulturen und das Laden prüfen. Ergänzende Fälle sind `kulturweg` für die drei Quellen, `werkbericht` für die direkte Reinigung, `spaetheilung` für die spätere Heilung und `bote-heimkehr` für den Rückweg nach der Heilung im Moor. Die echten Fänge und der ganze Fußweg sind in diesen Browserfällen nicht enthalten.
+
+Für die technische Uferprobe Bernau-Felden liest `node --import tsx tools/spiegelland-terrain.ts --kacheln <Ordner>` die neun GeoTIFFs. Mit `--export` entsteht das Raster. Höhendaten aus [DGM1 der Bayerischen Vermessungsverwaltung](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1), © Bayerische Vermessungsverwaltung, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Ausschnitt und Umrechnung auf das Spielraster. Die Abweichung zur amtlichen Stichprobe bezieht sich auf den jeweiligen Rohwert. Das gröbere Spielraster ist gesondert zu prüfen.
+
+### Kapitelübergang und Wiederaufnahme (D671 bis D678)
+
+`node tools/mess/spielabnahme.mjs --dist dist --metal --fall heilrast --fall siegrast` prüft die abgebrochene erste Rast mit Neustart und Wiederholung. Die vorbereiteten Fassungen enthalten jeweils die Handlung am Wehr. Die Spieleingaben am Wehr prüfen weiterhin `wehrsieg`, `reinigung` und `spaetheilung`.
+
+Die Fälle `mooraufbruch`, `moorgrenze` und `moorheimkehr` testen Abgabe, Regionswechsel, Wegtexte und Rückkehr in Teilstücken. `stadelwandel` prüft das Gespräch und die bestätigte Rast im geheilten Moor. `kartenfokus` prüft die dritte Probe per Tastatur und simuliertem Standard-Pad. Für die Fangwege mit bewegten Tieren und Wasserbändern eignen sich `node --import tsx --test tests/wehrfang.test.ts tests/wehrfang-anschluss.test.mjs`.
+
+`node --import tsx tools/spiegelland-weg.ts --terrain <DGM1-Export> --befund <Rasterprüfung> --osm <OSM-Auszug>` prüft die Weglinie. Kartendaten © OpenStreetMap-Mitwirkende, [ODbL 1.0](https://www.openstreetmap.org/copyright). Das DGM1 bildet den Boden ab. Der Befund zum fehlenden Brückendeck sperrt den Export mit Rückgabewert 2.
+
+### Wasser, Heimkehr und Kampfsteuerung (D679 bis D686)
+
+`node tools/mess/spielabnahme.mjs --dist dist --metal --fall wehrfurt --fall moorfurt --fall moorlot` prüft die Wassertiefe in beiden Regionen. Die beiden Furten müssen begehbar bleiben. Im tieferen Graben werden Schwimmlage, Tauchgang und Wiederaufnahme geprüft. `altadresse` öffnet mit einem Œntaler Stand einen alten Link ins Moor. `werkbericht` prüft die Heimkehr nach der Heilung. Für `wehrtasten` und `wehrpad` erfolgt die Wahl der acht Aktionen im Kampf per Tastatur bzw. simuliertem Standard-Pad. Die Startstände sind vorbereitet.
+
+`node --import tsx --test tests/moorbegegnung.test.mjs` prüft die Begegnungssteuerung getrennt vom durchgehenden Gang. Für die Achbrücke mit Python, laspy, lazrs und NumPy lokal `python3 tools/spiegelland-bruecke-laser.py 752_5302.laz --bbox 752714 5302545 752747 5302577 > laser.json` ausführen. Dann `node --import tsx tools/spiegelland-bruecke.ts --laser laser.json --dom 32752_5302_20_DOM.tif --dgm 752_5302.tif --osm <OSM-Auszug> --pruefsummen <SHA256-Liste>`. Daten der Bayerischen Vermessungsverwaltung ([Laserdaten](https://www.geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=laserdaten), [DOM20](https://www.geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dom20), DGM1) und © OpenStreetMap-Mitwirkende, [ODbL 1.0](https://www.openstreetmap.org/copyright). Die Messprobe erlaubt noch keine Freigabe als begehbare Brücke.
+
+### Erststart, Kampf und Heimweg (D687 bis D695)
+
+`node tools/mess/spielabnahme.mjs --dist dist --metal --fall startpad --fall weltabriss --fall wehrwechsel --fall stadelwandel --fall moorheimkehr` prüft die erste Figur, einen abgebrochenen Download, den Beutelzug nach Teamwechsel und beide Etappen der Heimkehr. Die Browserprofile beginnen jeweils mit einem eigenen Stand.
+
+`--fall wildabstand` läuft vom zweiten Molch bis zur Torfhütte. `--fall dienstkarte` geht von Hinterauer zur Hochrunst und zurück. Beide brauchen mehrere Minuten. Die Regelprobe `node --import tsx --test tests/fahlmoos-ressourcen.test.ts` setzt direkt an den jeweiligen Stationen an und prüft die Folgen auf demselben Spielstand.
+
+### Rastabbruch, Eiprobe und Wechsel des Pads (D697 bis D702)
+
+`node tools/mess/spielabnahme.mjs --dist dist --metal --fall stadelabbruch --fall molchschutz --fall nordmolch --fall wirtwechsel` prüft vier eigene Startstände. Am Stadel bricht die zweite Schreibung ab. Nach einem weiteren Autosave und Laden wird die Rast erneut versucht. Am Nordhang beginnt der Fall bei einem der verbliebenen Tiere und prüft dessen Identität, die Ladung sowie die unveränderte Rastfassung. Die Steuerung beim Wirt simuliert zwei Standardpads.
+
+`node --import tsx --test tests/moorfang.test.ts` prüft die Gehrunde ab Gelege mit den Tierpositionen und den Geländedaten. Die CPU-Probe verbucht die Fänge an den Halten. `node tests/wehrpause.test.mjs` zählt Aufrufe ohne echte GPU.
+
+### Über den Nordhang und mit dem Wehrteam zum Gelege (D703 bis D707)
+
+Mit `node tools/mess/spielabnahme.mjs --dist dist --metal --fall eiaufbruch --fall eimischweg --fall eirast --fall eisuche --fall eiersatz --fall eiheimweg --fall eiabgabe` die sieben Kartenansichten aus isolierten Hüllen lesen. Je ein Bildpaar pro Halt unter `.cache/bilder/D703/`. Die Reiseprobe in `tests/talwandel-reise-einbau.test.ts` spielt die Übergänge mit Speicherbestätigung und prüft beide Ausgänge am Wehr.
+
+`--fall moorkader` beginnt direkt am Gelege mit der erholten Mannschaft vom Wehr. Elf reguläre Züge einschließlich dreier Wechsel, Bestätigung und erneutes Öffnen. `--fall moorweiter` beginnt mit dieser Mannschaft schon bei Hinterauer und schließt die beiden Molche, Rückwege und den Bericht ein. `--fall moorkapitel` beginnt stattdessen ohne Mannschaft und enthält die fünf örtlichen Fänge. Für den Teil bis zum Gelege gibt es `--fall moorgelege`. Nur ein vollständig beendeter Lauf belegt die jeweilige Strecke. Die einzelnen Fälle haben getrennte Profile.
+
+`MESS_WEHRDIALOG=1 node tools/mess/spielabnahme.mjs --dist dist --metal --fall regentenwahl` protokolliert das Öffnen, die Pause und die Rückkehr zum Spiel unter `.cache/mess/wehrdialog-*/`. Bildaufrufe und Eingabeverzögerungen im Browser sind kein Messwert für die physische Displayausgabe.

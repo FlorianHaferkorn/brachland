@@ -737,6 +737,13 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
         for (const b of [st.ab, st.bis].filter(Boolean)) {
           if (b.art === 'finde' && !fragmente.some((x: any) => x.id === b.fragment && x.region === region.id)) meldeL(`Wanderfigur '${f.id}': Fundstück '${b.fragment}' gibt es in ${region.id} nicht`);
           if ((b.art === 'regent' || b.art === 'heile') && b.regent !== region.regent) meldeL(`Wanderfigur '${f.id}': Regent '${b.regent}' ist nicht der von ${region.id}`);
+          if (b.art === 'nachbarGeheilt') {
+            const nachbar = regionen.find((r: any) => r.id === b.region);
+            if (!nachbar || b.region === region.id || nachbar.regent !== b.regent
+              || !region.nachbarn.some((n: any) => n.region === b.region)) {
+              meldeL(`Wanderfigur '${f.id}': '${b.regent}' gehört nicht zum direkten Nachbarn '${b.region}' von ${region.id}`);
+            }
+          }
           if (b.art === 'auftrag' && !auftraege.some((x: any) => x.id === b.auftrag)) meldeL(`Wanderfigur '${f.id}': Auftrag '${b.auftrag}' gibt es nicht`);
         }
         const [lat, lon] = st.ort;

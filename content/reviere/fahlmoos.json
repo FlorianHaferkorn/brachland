@@ -1,0 +1,48 @@
+{
+  "region": "fahlmoos",
+  "erzeugt": "Reviergrenze der ausgelieferten Regionskarte. Bestand aus verteileKreaturen, Seed 7.",
+  "raster": {
+    "spalten": 4,
+    "zeilen": 4,
+    "vorkommenRaster": 384,
+    "karte": [
+      "AAAA",
+      "AAAA",
+      "AAAA",
+      "AAAA"
+    ]
+  },
+  "reviere": [
+    {
+      "id": "fahlmoos-filze",
+      "zeichen": "A",
+      "name": "Fahlmooser Filze",
+      "kern": [
+        6,
+        9
+      ],
+      "begruendung": "Zusammenhängende Filze mit Zuflucht am Südrand. Der bestätigte Kartenübergang verbindet den Südrand mit der Nordkante des Œntals.",
+      "zufluchten": [
+        "torfstadel"
+      ],
+      "verborgeneOrte": [],
+      "flaecheKm2": 15.89,
+      "unterFlut": 0,
+      "hoehe": [
+        463.9,
+        516.2
+      ],
+      "tiere": {
+        "kiemenbiber": 78,
+        "moderotter": 39,
+        "myzelmolch": 161,
+        "sporenhahn": 346,
+        "spuerfuchs": 13,
+        "wurzelkeiler": 219
+      },
+      "nachbarn": [
+        "oental-nordhang"
+      ]
+    }
+  ]
+}

@@ -249,6 +249,8 @@ export interface FeinOptionen {
 const KEIN_ZUSATZ: Zusatz = { rumpfX: 0, rumpfY: 0, rumpfZ: 0, rumpfNick: 0, rumpfRoll: 0, rumpfGier: 0, kopfNick: 0, kopfGier: 0, kopfRoll: 0 };
 
 export interface FeinEingabe {
+  /** Begrenzt harte Bahnumkehr und den Übergang von Rolle zu Schritt auf eine sichtbare Wendung. */
+  sanfteBahn?: boolean;
   /** Die Sprintbahn liefert bereits die träge, tatsächlich gelaufene Richtung. */
   huefteAufBahn?: boolean;
   /** Blickrichtung der Regel (rad, 0 = −Z, positiv links). */
@@ -409,7 +411,15 @@ export class Koerperfein {
    */
   schritt(dt: number, e: FeinEingabe): FeinAusgabe {
     const d = Math.min(Math.max(dt, 0), 0.1);
-    if (!this.begonnen) { this.begonnen = true; this.gierVor = e.gier; this.tempoGlatt.x = e.tempo; }
+    const erstmals = !this.begonnen;
+    if (erstmals) { this.begonnen = true; this.gierVor = e.gier; this.tempoGlatt.x = e.tempo; }
+    // Eine Kehrtwende bekommt mindestens die Zeit des vorhandenen Gangübergangs.
+    // Auf einer stetigen Sprintbahn bleibt die Korrektur kleiner als dieser Grenzwert.
+    const delta = e.gier - this.aus.huefte;
+    const grenze = Math.PI * d / FIGUR.uebergang.gang;
+    const weg = Math.atan2(Math.sin(delta), Math.cos(delta));
+    const begrenzt = !!e.sanfteBahn && !erstmals && Math.abs(weg) > grenze;
+    const gier = begrenzt ? this.aus.huefte + klemme(weg, -grenze, grenze) : e.gier;
     // Straffheit weich führen: Springt sie (Hut → Hieb), holte die Hüfte ihren Rückstand sonst in einem Bild auf.
     const straff = klemme(federSchritt(this.straff, e.straff, 0.04, d), 0, 1);
     // D461: Im freien Stand hält die Hüfte ihre Standrichtung; wie weit der Clip den Körper dagegen dreht (Wendeclip),
@@ -428,8 +438,8 @@ export class Koerperfein {
       stand.koerper = kg;
     }
     this.standVor = !!stand;
-    const k = drehSchritt(this.kette, e.gier, d, this.drehen, straff, stand);
-    if (e.huefteAufBahn && !stand) {
+    const k = drehSchritt(this.kette, gier, d, this.drehen, straff, stand);
+    if ((e.huefteAufBahn || begrenzt) && !stand) {
       // Die Stützphase folgt der Bahnrichtung. Ein zweites Nachfedern der
       // Hüfte ließe das belastete Bein quer über den Boden laufen.
       k.schulter += k.huefte - this.kette.ziel;
@@ -438,13 +448,13 @@ export class Koerperfein {
     }
     if (stand) this.koerperVor = k.huefte + stand.koerper;
     // Drehrate und Beschleunigung aus dem, was die Regel tut; geglättet, weil beides von Bild zu Bild springt.
-    let dg = e.gier - this.gierVor;
+    let dg = gier - this.gierVor;
     dg -= Math.round(dg / (2 * Math.PI)) * 2 * Math.PI;
     const rate = d > 1e-4 ? dg / d : 0;
     const vVor = this.tempoGlatt.x;
     federSchritt(this.tempoGlatt, e.tempo, 0.08, d);
     const a = d > 1e-4 ? (this.tempoGlatt.x - vVor) / d : 0;
-    this.gierVor = e.gier;
+    this.gierVor = gier;
     const n = FIGUR.neigen, frei = e.staerke * (1 - straff);
     federSchritt(this.rollen, kurvenNeigung(e.tempo, rate, n) * frei, n.halbwert, d);
     federSchritt(this.nicken, schubNeigung(a, n) * frei, n.halbwert, d);

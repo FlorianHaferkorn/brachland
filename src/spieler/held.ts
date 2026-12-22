@@ -10,6 +10,7 @@
  * Vorgabe für den Körper — umstellen darf man ihn trotzdem.
  */
 import * as THREE from 'three';
+import { legeGesichtsformAn, type Gesichtsprofil } from './bewohnergesicht.js';
 import { saumRadius } from './kleiderfall.js';
 import { useSyncExternalStore } from 'react';
 
@@ -32,6 +33,8 @@ export interface HeldWahl {
   haarfarbe: string;
   /** Tönung der Kleidung (D177, Bewohner aus `farben.oberteil`); ohne Angabe die Textur. */
   kleidfarbe?: string;
+  /** Nur die Bewohner tragen ein festes, ortsgebundenes Profil. */
+  gesichtsprofil?: Gesichtsprofil;
 }
 
 export const HAARNAMEN: Record<Haar, string> = {
@@ -52,7 +55,7 @@ const BEWOHNER_GESTALT: Record<string, { koerper: 'm' | 'w'; kleid: 'waldlaeufer
  * Bewohner als leichte Gestalt (D176): Körper und Kleid je Figur, Haar und Hautton aus einer Saat
  * aus Figur und Blick — dieselbe Person draussen (`RegionsSzene`) und drinnen (`ui/Stube`, D242).
  */
-export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Record<string, string>>): HeldWahl | null {
+export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Record<string, string>>, ortId?: string): HeldWahl | null {
   const g = BEWOHNER_GESTALT[figur];
   if (!g) return null;
   const saat = Math.abs(Math.round(blick * 7919 + figur.length * 104729));
@@ -63,6 +66,9 @@ export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Reco
     haut: ((saat >> 3) % 10) / 12, haarfarbe: g.alt ? '#8a8580' : farben?.haar ?? HAARFARBEN[(saat >> 5) % 5],
     // D177: die Jackenfarbe aus dem Inhalt tönt die Kleidung — jeder Bewohner bleibt erkennbar.
     kleidfarbe: farben?.oberteil,
+    gesichtsprofil: ortId === 'dorf-magd' && figur === 'magd' ? 'magd'
+      : ortId === 'dorf-wirt' && figur === 'wirt' ? 'wirt'
+      : ortId === 'steinbruch-wart' && figur === 'arbeiter' ? 'wart' : undefined,
   };
 }
 
@@ -106,7 +112,7 @@ const HAUT_MITTEL = 0.22;
 function kleiderwerte(name: string): THREE.Vector2 {
   if (name.includes('_Feet')) return new THREE.Vector2(.12, 1);
   if (name.includes('_Legs')) return new THREE.Vector2(1, .42);
-  if (/_Belt_|_Bracer|_Pauldron/.test(name)) return new THREE.Vector2(.08, 0);
+  if (/_Belt(?:_|$)|_Bracer|_Pauldron/.test(name)) return new THREE.Vector2(.08, 0);
   return new THREE.Vector2(1, 0);
 }
 
@@ -142,20 +148,128 @@ const KLEIDER_ALTERUNG_GLSL = /* glsl */ `
   roughnessFactor = mix(roughnessFactor, max(roughnessFactor, .69 + .20 * faser + .08 * aufgeraut), lederStoff);
 `;
 
+// Mikrorelief über der vorhandenen Normalenkarte. Die UVs bewegen sich mit
+// dem Kleid. Bei kleinen Bildflächen bleibt nur die gebackene Normalenkarte.
+const KLEIDER_OBERFLAECHE_GLSL = /* glsl */ `
+#ifdef USE_MAP
+  vec2 stoffUV = vMapUv * vec2(192.0, 224.0);
+  vec2 lederUV = mat2(.8, -.6, .6, .8) * vMapUv * 132.0;
+  vec2 fadengang = cos(stoffUV * 6.2831853);
+  float gewebe = dot(fadengang, vec2(.5, .35)) + .15 * fadengang.x * fadengang.y;
+  float narbung = sin(lederUV.x * 6.2831853 + .8 * sin(lederUV.y * 6.2831853))
+                * cos(lederUV.y * 6.2831853 + .55 * sin(lederUV.x * 3.1415927));
+  float stoff = uKleiderwerte.x;
+  vec2 stoffbreite = fwidth(stoffUV);
+  vec2 lederbreite = fwidth(lederUV);
+  float fadenSicht = 1.0 - smoothstep(.18, .45, max(stoffbreite.x, stoffbreite.y));
+  float narbenSicht = 1.0 - smoothstep(.18, .45, max(lederbreite.x, lederbreite.y));
+  vec2 relief = mix(vec2(dFdx(narbung), dFdy(narbung)) * (.000045 * narbenSicht),
+                    vec2(dFdx(gewebe), dFdy(gewebe)) * (.000065 * fadenSicht), stoff);
+  float organisch = 1.0 - smoothstep(.06, .42, metalnessFactor);
+  vec3 dxKleid = dFdx(-vViewPosition);
+  vec3 dyKleid = dFdy(-vViewPosition);
+  vec3 rxKleid = cross(dyKleid, normal);
+  vec3 ryKleid = cross(normal, dxKleid);
+  float detKleid = dot(dxKleid, rxKleid) * faceDirection;
+  vec3 neigung = sign(detKleid) * (relief.x * rxKleid + relief.y * ryKleid)
+               / max(abs(detKleid), 1e-10);
+  neigung *= organisch * (.20 / max(.20, length(neigung)));
+  normal = normalize(normal - neigung);
+  // Leder zeigt breitere Glanzunterschiede, Gewebe bleibt matter. Die
+  // gebackene Rauheit bleibt der dominierende Beitrag, Metall bleibt frei.
+  float zielRau = mix(.60 + .06 * narbung * narbenSicht, .86 + .04 * gewebe * fadenSicht, stoff);
+  roughnessFactor = mix(roughnessFactor, zielRau, .35 * organisch);
+#endif
+`;
+
+const brauen = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+/** Vertikale Brauenstärke im Binderaum reduzieren, dem gemessenen Bogen folgen. */
+function schmalereBrauen(basis: THREE.BufferGeometry): THREE.BufferGeometry {
+  const alt = brauen.get(basis);
+  if (alt) return alt;
+  // Beide Exporte vereinen Wimpern und Brauen. Der Zwischenraum liegt in
+  // quantisierten Modellkoordinaten bei −0,085 (breit) bzw. 0 (schmal).
+  const anzahl = basis.getAttribute('position').count;
+  if (anzahl !== 646 && anzahl !== 912) return basis;
+  const grenze = anzahl === 646 ? -.085 : 0;
+  const geo = basis.clone();
+  const p = geo.getAttribute('position');
+  const felder = Array.from({ length: 12 }, () => ({ unten: Infinity, oben: -Infinity }));
+  const feld = (x: number) => Math.min(felder.length - 1, Math.floor(Math.abs(x) * felder.length));
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) <= grenze) continue;
+    const f = felder[feld(p.getX(i))], y = p.getY(i);
+    f.unten = Math.min(f.unten, y);
+    f.oben = Math.max(f.oben, y);
+  }
+  const mitte = (i: number, ersatz: number) => {
+    const f = felder[i];
+    return f && Number.isFinite(f.unten) ? (f.unten + f.oben) / 2 : ersatz;
+  };
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) <= grenze) continue;
+    const x = Math.abs(p.getX(i)), y = p.getY(i);
+    const lage = x * felder.length - 0.5;
+    const links = Math.floor(lage);
+    const standard = mitte(feld(x), y);
+    const a = mitte(links, standard), b = mitte(links + 1, standard);
+    const bogen = a + (b - a) * (lage - links);
+    const band = felder[feld(x)];
+    const m = Math.max(band.unten, Math.min(band.oben, bogen));
+    const staerke = 0.59 + 0.16 * Math.sin(Math.PI * Math.min(x, 1));
+    p.setY(i, m + (y - m) * staerke);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  brauen.set(basis, geo);
+  brauen.set(geo, geo);
+  return geo;
+}
+
 /** Hautzeichnung und Stoffabrieb verändern die Oberflächeneigenschaften vor der
  * PBR-Beleuchtung. Die Gestalten beziehen Licht, Schatten und Reflexe aus der Spielszene. */
-function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, kleid: THREE.Vector2 | null = null): void {
+function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, kleid: THREE.Vector2 | null = null, oberflaeche = false, haar = false): void {
   if (ton) {
     const u = (mat.userData.haut ??= { value: ton.clone() }) as { value: THREE.Color };
     u.value.copy(ton);
     mat.color.set(1, 1, 1);
   }
   const haut = !!ton;
-  const schluessel = haut ? 'brachland-figur-haut-v2' : kleid ? 'brachland-figur-kleidung-v2' : 'brachland-figur-v2';
+  const schluessel = haar ? 'brachland-haar-v1' : haut ? 'brachland-figur-haut-v3' : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
     let f = sh.fragmentShader;
+    if (haar) {
+      // Strähnen im Binderaum. Zwei ungleich breite, geschwungene Lagen.
+      // Unterhalb der Pixelauflösung beide Lagen getrennt ausblenden.
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vHaarPos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHaarPos = position;');
+      f = f.replace('#include <common>', `#include <common>
+        varying vec3 vHaarPos;
+        float haarFaser(float phase) {
+          return cos(6.2831853 * phase) * (1.0 - smoothstep(.18, .46, fwidth(phase)));
+        }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          {
+            vec3 p = vHaarPos;
+            // Der Umfang um die Kopfmitte bleibt auch im Profil quer zur Wuchsrichtung.
+            // Ganze Umläufe halten die Naht am Hinterkopf geschlossen.
+            float radius = length(p.xz);
+            float winkel = atan(p.x, p.z + .0001);
+            float umfang = winkel * .159154943 + .003 * sin(7. * winkel + 2. * p.y);
+            float deckung = smoothstep(.16, .43, radius);
+            float strich = umfang * 133. + .44 * sin(207.34512 * umfang + 2. * p.y);
+            diffuseColor.rgb *= 1. + deckung * (.057 * haarFaser(strich) + .038 * haarFaser(243. * umfang + .8 * sin(119.38052 * umfang)));
+          }`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+          material.specularColor *= .74;
+          material.specularColorBlended *= .74;
+          material.specularF90 *= .74;`);
+    }
     if (kleid) {
       sh.uniforms.uKleiderwerte = { value: kleid };
       sh.vertexShader = sh.vertexShader
@@ -163,12 +277,21 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKleiderPos = position;');
       f = f.replace('#include <common>', '#include <common>\n' + KLEIDER_GLSL)
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + KLEIDER_ALTERUNG_GLSL);
+      if (oberflaeche) {
+        f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + KLEIDER_OBERFLAECHE_GLSL);
+      }
     }
     if (haut) {
       sh.uniforms.hautTon = mat.userData.haut;
       f = 'uniform vec3 hautTon;\n' + f.replace('#include <map_fragment>', `#include <map_fragment>
       float hautL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-      diffuseColor.rgb = hautTon * clamp(hautL / ${HAUT_MITTEL.toFixed(3)}, 0.35, 1.8);`);
+      // Lokale Farbabweichungen der Vorlage erhalten, die Helligkeit des
+      // gewählten Hauttons bleibt dabei unabhängig von der Lippenfarbe.
+      vec3 zeichnung = diffuseColor.rgb / max(hautL, 0.015);
+      vec3 ton = hautTon * mix(vec3(1.), clamp(zeichnung / vec3(1.70, .85, .46), .44, 1.65), .80);
+      float helligkeit = dot(hautTon, vec3(.2126, .7152, .0722));
+      ton *= helligkeit / max(dot(ton, vec3(.2126, .7152, .0722)), .001);
+      diffuseColor.rgb = ton * clamp(hautL / ${HAUT_MITTEL.toFixed(3)}, 0.35, 1.8);`);
     }
     sh.fragmentShader = f;
   };
@@ -291,18 +414,31 @@ function teileBinderaum(mesh: THREE.SkinnedMesh, raeume: Map<THREE.Object3D, { w
   };
 }
 
+/** Das Gesichtsdetail liegt vor dem Zusammenlegen der Knochenpaletten.
+ * Die reine Wahl lässt die Bindepose der Vorlage unverändert. */
+export function legeGestaltAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: boolean | 'oberflaeche' = false): void {
+  obj.traverse(o => {
+    if (o instanceof THREE.SkinnedMesh && /^Eyebrows(?:_\d+)?$/.test(o.name)) o.geometry = schmalereBrauen(o.geometry);
+  });
+  legeWahlAn(obj, w, mitKleiderdetail);
+}
+
 /**
  * Wahl auf ein geladenes Gestalt-Modell legen: Frisur/Bart sichtbar, Haut und Haar getönt. Klont
  * die Materialien beim ersten Mal — mehrere Figuren aus derselben Datei teilen sonst die Farbe.
  */
-export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail = false): void {
+export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: boolean | 'oberflaeche' = false): void {
   const haut = hautFarbe(w.haut), haar = new THREE.Color(w.haarfarbe);
   const skelette: THREE.Skeleton[] = [];
   const raeume = new Map<THREE.Object3D, { welt: THREE.Matrix4; invers: THREE.Matrix4 }>();
   obj.traverse(o => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    if (m instanceof THREE.SkinnedMesh) { teileKnochenpalette(m, skelette); teileBinderaum(m, raeume); }
+    if (m instanceof THREE.SkinnedMesh) {
+      legeGesichtsformAn(m, w.gesichtsprofil);
+      teileKnochenpalette(m, skelette);
+      teileBinderaum(m, raeume);
+    }
     if (!m.userData.heldEigen) {
       m.material = Array.isArray(m.material) ? m.material.map(x => x.clone()) : m.material.clone();
       m.userData.heldEigen = true;
@@ -316,10 +452,17 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail = 
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
       const mn = mat.name;
       if (/Superhero|Regular/.test(mn)) { figurShader(mat, haut); continue; }
-      if (/Hair/.test(mn)) mat.color.copy(haar);
+      if (/Hair/.test(mn)) {
+        mat.color.copy(haar);
+        if (n.startsWith('Haar_')) {
+          mat.roughness = Math.max(mat.roughness, .79);
+          figurShader(mat, null, null, false, true);
+          continue;
+        }
+      }
       const kleidung = /Peasant|Ranger/.test(mn);
       if (kleidung) mat.color.set(1, 1, 1).lerp(new THREE.Color(w.kleidfarbe ?? '#ffffff'), w.kleidfarbe ? 0.45 : 0).multiplyScalar(w.kleidfarbe ? 1.25 : 1);
-      figurShader(mat, null, kleidung && mitKleiderdetail ? kleiderwerte(n) : null);
+      figurShader(mat, null, kleidung && mitKleiderdetail ? kleiderwerte(n) : null, mitKleiderdetail === 'oberflaeche');
     }
   });
 }

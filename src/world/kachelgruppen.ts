@@ -8,9 +8,9 @@ type Quelle = { reihe: number; spalte: number; geometrie: BufferGeometry };
 export type Kachelsammlung = Map<string, Quelle[]>;
 export type Kachelpuffer = Map<string, { quellen: BufferGeometry[]; geometrie: BufferGeometry }>;
 
-export function sammleKachel(sammlung: Kachelsammlung, kachel: Kachel, geometrie: BufferGeometry, art: string): void {
-  // Vier 64-m-Kacheln je Achse halten den Upload klein und die Aufrufzahl begrenzt.
-  const schluessel = `${art}:${Math.floor(kachel.ix / 4)}:${Math.floor(kachel.iz / 4)}`;
+export function sammleKachel(sammlung: Kachelsammlung, kachel: Kachel, geometrie: BufferGeometry, art: string, seite = 4): void {
+  // Zwei bis vier 64-m-Kacheln je Achse halten den Upload klein und die Aufrufzahl begrenzt.
+  const schluessel = `${art}:${Math.floor(kachel.ix / seite)}:${Math.floor(kachel.iz / seite)}`;
   const quelle = { reihe: kachel.iz, spalte: kachel.ix, geometrie };
   const gruppe = sammlung.get(schluessel);
   if (gruppe) gruppe.push(quelle);
@@ -43,6 +43,7 @@ function* merkeBereiche(gesamt: BufferGeometry, quellen: BufferGeometry[]): Gene
 export function nutzeKachelbereiche(netz: Mesh | null): void {
   if (!netz) return;
   const matrix = new Matrix4(), sicht = new Frustum();
+  const welt = new Box3();
   let geaendert = false, start = 0, anzahl = Infinity;
   const setze = (kamera: Camera, g: BufferGeometry) => {
     const kacheln = bereiche.get(g);
@@ -51,9 +52,12 @@ export function nutzeKachelbereiche(netz: Mesh | null): void {
     anzahl = g.drawRange.count;
     matrix.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse).multiply(netz.matrixWorld);
     sicht.setFromProjectionMatrix(matrix, kamera.coordinateSystem, kamera.reversedDepth);
+    const eng = kamera.userData.werfersicht;
+    const trifft = (box: Box3) => eng instanceof Frustum
+      ? eng.intersectsBox(welt.copy(box).applyMatrix4(netz.matrixWorld)) : sicht.intersectsBox(box);
     let links = 0, rechts = kacheln.length - 1;
-    while (links <= rechts && !sicht.intersectsBox(kacheln[links].box)) links++;
-    while (rechts > links && !sicht.intersectsBox(kacheln[rechts].box)) rechts--;
+    while (links <= rechts && !trifft(kacheln[links].box)) links++;
+    while (rechts > links && !trifft(kacheln[rechts].box)) rechts--;
     if (links === 0 && rechts === kacheln.length - 1) return;
     const ab = links <= rechts ? Math.max(start, kacheln[links].start) : start;
     g.setDrawRange(ab, links <= rechts ? Math.max(0, Math.min(start + anzahl, kacheln[rechts].ende) - ab) : 0);

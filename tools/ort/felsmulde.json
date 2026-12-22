@@ -28,7 +28,7 @@
   },
   "bauteile": [
     { "id": "mauern", "art": "wand", "weg": "szenenexport", "datei": "felsmulde-bauten.glb", "hinweis": "Bruchsteinmauern A–C, Stützmauer, Bogen, Kronsteine, Schutt; Relief von hoch nach niedrig gebacken (D450)" },
-    { "id": "felsen", "art": "fels", "weg": "szenenexport", "datei": "felsmulde-bauten.glb", "hinweis": "Scan-Felsen, Steine, Kiesel, Versturz" },
+    { "id": "felsen", "art": "fels", "weg": "szenenexport", "datei": "felsmulde-bauten.glb", "hinweis": "Scan-Felsen, Steine, Kiesel, Versturz. Fels2 im Spielnetz auf 4.433 Dreiecke vereinfacht, mit ursprünglichen gebackenen Karten. Bei einem neuen Bautenexport Fels2 erneut prüfen." },
     { "id": "streu", "art": "streu", "weg": "szenenexport", "datei": "felsmulde-bauten.glb", "hinweis": "Balken, Äste, Zweige, Rindenstreu, Wurzeln, Stubben, Moos" },
     { "id": "teich", "art": "wasser", "weg": "szenenexport", "datei": "felsmulde-wasser.glb", "hinweis": "Becken der Runde 4; der Tümpel der Runde 5 (D441) ist noch nicht übertragen" },
     { "id": "boden", "art": "boden", "weg": "bodenexport", "datei": "felsmulde-boden.glb", "hinweis": "25-cm-Raster, Radius 30 m, Spielboden mit Loch 24 m (D448)" },

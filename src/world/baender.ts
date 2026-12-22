@@ -26,6 +26,7 @@ import { PALETTE } from './palette.js';
 import { fahrbahnbreite, type Weltdaten } from './osm.js';
 import { MASSSTAB, WEG_TEILUNG, orientierteHuelle } from './terrain.js';
 import { istHofZielhaus } from './hofplatz.js';
+import { bachmitte, type Bachstueck } from './bachbett.js';
 import { baueBruchholz } from './bruchholz.js';
 import { schneideAsphaltbruch } from './asphaltbruch.js';
 import { mulberry } from './props.js';
@@ -284,6 +285,8 @@ export function zerlegeBaender(
     }
   }
 
+  // Die Profilierung darf die Auswahl der Wasserfall-Ketten nicht verändern.
+  const fallfeld = feld.bachbett?.grundfeld ?? feld;
   const zerlegen = (
     punkte: readonly [number, number][], breite: number,
     ziel: Map<string, Bandstueck[]>, fallZiel: Map<string, Bandstueck[]> | null,
@@ -320,9 +323,10 @@ export function zerlegeBaender(
         const x2 = ax + dx * t2 + querX, z2 = az + dz * t2 + querZ;
         // Der Wasserfall wird auf der feinen Fläche entschieden — der einen, die
         // sich mit der Kameraentfernung nicht ändert.
-        const gefaelle = fallZiel ? (hoeheAufFlaeche(feld, x1, z1) - hoeheAufFlaeche(feld, x2, z2))
+        const gefaelle = fallZiel ? (hoeheAufFlaeche(fallfeld, x1, z1) - hoeheAufFlaeche(fallfeld, x2, z2))
           / Math.max(1, len / teile) : 0;
-        const fall = fallZiel !== null && gefaelle >= WASSERFALL_AB;
+        const fall = fallZiel !== null && gefaelle >= WASSERFALL_AB
+          && !feld.wehrbett?.profil((x1+x2)/2,(z1+z2)/2);
         const b = halbe === 0 ? halbeFall : (fall ? halbeFall : halbe);
         const stueck: Bandstueck = {
           ax: x1, az: z1, bx: x2, bz: z2,
@@ -602,7 +606,8 @@ function gebaeudeUndGaerten(
       }
       if (hoch - tief > GARTEN_STEIGUNG) continue;
 
-      if (bewohnteOrte) {
+      {
+        // Auch außerhalb bewohnter Orte dürfen keine Beetstreifen im Bach entstehen.
         // Bäche und Fallsäume können schmaler als ein Meter sein. Das Band
         // prüft auch den Zwischenraum des Probenrasters für stehende Gewässer.
         if (aufBand(satz.baeche, bx0, bx1, bz0, bz1) || aufBand(satz.faelle, bx0, bx1, bz0, bz1)) continue;
@@ -781,6 +786,90 @@ function legeErdpfadAn(
   return (positionen.length - start) / 3;
 }
 
+/** D570. Der Spiegel überspannt die Ausbrüche im Ufer. Die Richtung der
+ * Oberflächenwellen folgt der gekrümmten Rinne. Flache Kieszungen bremsen
+ * die Bewegung und lenken die schnelle Spur zum gegenüberliegenden Ufer. */
+function bachstreifen(feld:HoehenFeld, st:Bandstueck, bach:Bachstueck,
+  anfang:number,ende:number,positionen:number[],uvs:number[],lauf:number[]) {
+  const alt=Math.hypot(st.nx,st.nz);
+  const tempo=Math.hypot(st.wasserlauf![0],st.wasserlauf![1]);
+  const {a,b,laenge}=bach;
+  const mix=(v:number,w:number,t:number)=>v+(w-v)*t;
+  function reihe(t:number) {
+    const f=mix(a.anteil,b.anteil,t), y=mix(mix(anfang,ende,t),mix(a.y,b.y,t),f);
+    const nx=mix(st.nx/alt,mix(a.nx,b.nx,t),f), nz=mix(st.nz/alt,mix(a.nz,b.nz,t),f);
+    const breite=mix(a.halb,b.halb,t), halb=mix(alt,breite+.38,f);
+    const mitte=bachmitte(bach,t)*f, bogen=mix(a.bogen,b.bogen,t);
+    // Ableitung der kubischen Mittellinie in Metern seitlich pro Längsmeter.
+    const drift=f*(6*t*(1-t)*(b.mitte-a.mitte)/laenge +
+      (1-3*t)*(1-t)*a.drift+(3*t-2)*t*b.drift);
+    const dx=nz+drift*nx, dz=-nx+drift*nz;
+    const v=tempo/Math.hypot(dx,dz)*mix(1,Math.min(1.34,alt/breite),f);
+    return [-1,-.8,-.4,0,.4,.8,1].map(u=>{
+      const q=mitte+u*halb;
+      const x=mix(a.x,b.x,t)+q*nx,z=mix(a.z,b.z,t)+q*nz;
+      const tiefe=Math.max(.005,y-hoeheAufFlaeche(feld,x,z));
+      const kern=Math.max(0,1-(u-.25*bogen)**2);
+      const fluss=v*mix(1,(.47+.61*kern)*Math.min(1,.54+tiefe*1.6),f);
+      return [x,y,z,u,mix(a.s,b.s,t),tiefe,dx*fluss,dz*fluss];
+    });
+  }
+  let von=reihe(0);
+  const n=Math.ceil(laenge/1.35);
+  for(let j=1;j<=n;j++){
+    const bis=reihe(j/n);
+    for(let i=0;i<von.length-1;i++) for(const e of [von[i],von[i+1],bis[i],von[i+1],bis[i+1],bis[i]]){
+      positionen.push(e[0],e[1],e[2]);
+      uvs.push(e[3],e[4]);
+      lauf.push(e[6],e[7],e[5],-1);
+    }
+    von=bis;
+  }
+}
+
+/** D568. Querprofile in Weltkoordinaten schließen auch an OSM-Knicken.
+ * Die Randreihe verschwindet im Kies. In der Mitte steht die tatsächliche
+ * optische Tiefe im dritten Flussattribut. Die Altbänder behalten ihre UVs. */
+function wehrstreifen(feld: HoehenFeld, st: Bandstueck, anfang: number, ende: number,
+  positionen: number[], uvs: number[], lauf: number[]) {
+  const bett = feld.wehrbett!;
+  const dx = st.bx-st.ax, dz = st.bz-st.az;
+  const n = Math.ceil(Math.hypot(dx,dz)/.65);
+  function reihe(i: number) {
+    const t = i/n, x = st.ax+t*dx, z = st.az+t*dz;
+    const p = bett.profil(x,z), f = p?.einfluss ?? 0;
+    const alt = anfang+(ende-anfang)*t;
+    const y = alt+((p?.pegel ?? alt)-alt)*f;
+    const mitte = (p?.mitte ?? 0)*f, halb = (p?.halb ?? 2)+.32;
+    // Die Strömung schwenkt mit der Rinne ein. Das breite Kiesufer bremst
+    // die Randströmung, in schmalen Passagen zieht das Wasser schneller ab.
+    const versatz = Math.abs(dx)>.01 ? .6*dz/dx : 0;
+    const davor = bett.profil(x-.6,z-versatz), danach = bett.profil(x+.6,z+versatz);
+    const schwenk = ((danach?.mitte ?? mitte)-(davor?.mitte ?? mitte))/1.2;
+    const richtung = Math.atan2(dz+dx*schwenk*f,dx);
+    const zug = .45 + .32*(2.3-halb) + .36*Math.min(1,Math.max(0,anfang-ende));
+    return Array.from({length:9},(_,j)=>{
+      const u = j/4-1;
+      const a = x+u*st.nx*(1-f), b = z+mitte+u*(st.nz*(1-f)+halb*f);
+      const tiefe = Math.max(.005, y-hoeheAufFlaeche(feld,a,b));
+      const tempo = zug*(.33+.67*Math.min(1,tiefe/.56));
+      return [a,y,b,u,st.v1+t*(st.v2-st.v1),Math.cos(richtung)*tempo,Math.sin(richtung)*tempo,tiefe,-1];
+    });
+  }
+  let vor = reihe(0);
+  for (let i=1;i<=n;i++) {
+    const nach = reihe(i);
+    for (let j=0;j<8;j++) {
+      for (const e of [vor[j],vor[j+1],nach[j],vor[j+1],nach[j+1],nach[j]]) {
+        positionen.push(e[0],e[1],e[2]);
+        uvs.push(e[3],e[4]);
+        lauf.push(e[5],e[6],e[7],e[8]);
+      }
+    }
+    vor = nach;
+  }
+}
+
 /**
  * Ein liegendes Band für eine Kachel bauen.
  *
@@ -804,6 +893,16 @@ function liegendesBand(
   let erdpfadRaster: ErdpfadRaster | undefined;
   let radRaster: ErdpfadRaster | undefined;
   for (const st of stuecke) {
+    // Ausgewaschene Überfahrten. Ein mit der Böschung abgesenktes
+    // Straßenviereck würde mitten im Bach als schräger Damm stehen.
+    if (!quer && feld.wehrbett?.umfasst((st.ax+st.bx)/2,(st.az+st.bz)/2,6)) {
+      let imBett = false;
+      for (const t of [0,.5,1]) for (const q of [-1,0,1]) {
+        const p = feld.wehrbett.profil(st.ax+(st.bx-st.ax)*t+q*st.nx, st.az+(st.bz-st.az)*t+q*st.nz);
+        if (p && p.rand<.18) imBett = true;
+      }
+      if (imBett) continue;
+    }
     const anfang = positionen.length;
     const [anx, anz, bnx, bnz] = querEcken(st);
     // An sehr engen Kehren kann das Viereck konkav werden. Seine Innendiagonale
@@ -868,6 +967,17 @@ function liegendesBand(
       ? [Math.min(yl1, yr1), Math.min(yl1, yr1), Math.min(yl2, yr2), Math.min(yl2, yr2)]
       : [yl1, yr1, yl2, yr2];
     const al = l1 + ueber, ar = r1 + ueber, bl = l2 + ueber, br = r2 + ueber;
+    if (wasserlauf && lod===0 && st.wasserlauf && !st.graben && feld.bachbett) {
+      const bach=feld.bachbett.stueck((st.ax+st.bx)/2,(st.az+st.bz)/2);
+      if (bach) {
+        bachstreifen(feld,st,bach,al,bl,positionen,uvs,wasserlauf);
+        continue;
+      }
+    }
+    if (wasserlauf && feld.wehrbett && (feld.wehrbett.profil(st.ax,st.az) || feld.wehrbett.profil(st.bx,st.bz))) {
+      wehrstreifen(feld,st,al,bl,positionen,uvs,wasserlauf);
+      continue;
+    }
     if (konkav) {
       positionen.push(
         st.ax - anx, al, st.az - anz,  st.ax + anx, ar, st.az + anz,

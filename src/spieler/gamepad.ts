@@ -52,6 +52,7 @@ export function knopfCodes(knoepfe: readonly { pressed: boolean; value: number }
 export class Doppelknopf {
   private seit: number | null = null;
   private haelt = false;
+  private tippVerworfen = false;
   constructor(readonly tippen: string, readonly halten: string, readonly schwelleS: number) {}
   schritt(gedrueckt: boolean, jetztS: number): { runter: string[]; hoch: string[] } {
     const runter: string[] = [], hoch: string[] = [];
@@ -61,10 +62,24 @@ export class Doppelknopf {
     }
     if (!gedrueckt && this.seit !== null) {
       if (this.haelt) hoch.push(this.halten);
-      else { runter.push(this.tippen); hoch.push(this.tippen); }
-      this.seit = null; this.haelt = false;
+      else if (!this.tippVerworfen) { runter.push(this.tippen); hoch.push(this.tippen); }
+      this.seit = null; this.haelt = false; this.tippVerworfen = false;
     }
     return { runter, hoch };
+  }
+
+  /** Ein bereits begonnener Druck darf nach einem Wechsel noch zum Halten werden. */
+  verwerfeTipp(): void {
+    if (this.seit !== null) this.tippVerworfen = true;
+  }
+
+  /** Ein Geräteverlust beendet nur eine gemeldete Halteaktion. Er ist kein Tipp. */
+  trenne(): string[] {
+    const hoch = this.haelt ? [this.halten] : [];
+    this.seit = null;
+    this.haelt = false;
+    this.tippVerworfen = false;
+    return hoch;
   }
 }
 
@@ -87,6 +102,12 @@ export function padAchsen(): Readonly<PadAchsen> { return achsen; }
 export interface PadEinstellung { totzoneLinks: number; totzoneRechts: number }
 
 let eingehaengt = false;
+let doppel: { knopf: string; d: Doppelknopf }[] = [];
+
+/** Bei Wechsel des Eingabeempfängers eine schon begonnene Pad-Aktion auslaufen lassen. */
+export function verwerfePadTipp(aktion: string): void {
+  for (const { d } of doppel) if (d.tippen === aktion) d.verwerfeTipp();
+}
 /**
  * Gamepad-Abfrage einhängen (einmal je Seite). Die Schleife je Bild läuft nur, solange ein Pad verbunden
  * ist — der Browser meldet es erst nach dem ersten Knopfdruck (`gamepadconnected`). `einstellung` wird je
@@ -98,25 +119,54 @@ export function starteGamepad(einstellung: () => PadEinstellung, getrennt?: () =
   eingehaengt = true;
   let laeuft = false;
   let vorher = new Set<string>();
-  const doppel = BELEGUNG_DATEN.doppel.map(d => ({ knopf: d.knopf, d: new Doppelknopf(d.tippen, d.halten, d.schwelleS) }));
+  let aktivesPad: Gamepad | null = null;
+  let padAbgemeldet = false;
+  let schonVerbunden = false;
+  let bisLoslassen = new Set<string>();
+  doppel = BELEGUNG_DATEN.doppel.map(d => ({ knopf: d.knopf, d: new Doppelknopf(d.tippen, d.halten, d.schwelleS) }));
   const doppelKnoepfe = new Set(doppel.map(d => d.knopf));
   let ruckBereit = true;
   const melde = (art: 'keydown' | 'keyup', code: string) =>
     window.dispatchEvent(new KeyboardEvent(art, { code, bubbles: true }));
-  window.addEventListener('gamepaddisconnected', () => {
+  const istAktivesPad = (pad: Gamepad | null | undefined) =>
+    !!pad && !!aktivesPad && pad.index === aktivesPad.index && pad.id === aktivesPad.id;
+  window.addEventListener('gamepaddisconnected', e => {
+    // Ein erneut verbundenes Gerät kann denselben Slot und dieselbe Kennung haben.
+    if (istAktivesPad(e.gamepad)) padAbgemeldet = true;
     if (![...navigator.getGamepads()].some(p => p?.connected)) getrennt?.();
   });
-  window.addEventListener('gamepadconnected', () => { if (!laeuft) { laeuft = true; requestAnimationFrame(bild); } });
+  const anlaufen = () => { if (!laeuft) { laeuft = true; requestAnimationFrame(bild); } };
+  window.addEventListener('gamepadconnected', anlaufen);
+  const erstesPad = () => [...navigator.getGamepads()].find(p => p?.connected && p.mapping === 'standard') ?? null;
   const bild = () => {
-    const pad = [...navigator.getGamepads()].find(p => p?.connected && p.mapping === 'standard') ?? null;
+    const pad = erstesPad();
+    const gewechselt = !!aktivesPad && (padAbgemeldet || !istAktivesPad(pad));
+    if (gewechselt) {
+      for (const c of vorher) if (!doppelKnoepfe.has(c)) melde('keyup', c);
+      for (const { d } of doppel) for (const c of d.trenne()) melde('keyup', c);
+      vorher.clear();
+    }
+
     achsen.verbunden = !!pad;
-    const jetzt = new Set<string>();
+    const jetzt = pad ? knopfCodes(pad.buttons) : new Set<string>();
     if (pad) {
       const e = einstellung();
       [achsen.lx, achsen.ly] = totzone(pad.axes[0] ?? 0, pad.axes[1] ?? 0, e.totzoneLinks);
       [achsen.rx, achsen.ry] = totzone(pad.axes[2] ?? 0, pad.axes[3] ?? 0, e.totzoneRechts);
-      for (const c of knopfCodes(pad.buttons)) jetzt.add(c);
+      if (!aktivesPad || gewechselt) {
+        // Ein neuer Anschluss übernimmt keine schon gehaltene Bestätigung.
+        if (schonVerbunden) {
+          bisLoslassen = new Set(jetzt);
+          ruckBereit = false;
+        }
+        schonVerbunden = true;
+      }
     } else { achsen.lx = achsen.ly = achsen.rx = achsen.ry = 0; }
+    aktivesPad = pad;
+    padAbgemeldet = false;
+    for (const c of bisLoslassen) {
+      if (!jetzt.delete(c)) bisLoslassen.delete(c);
+    }
     // Doppelknöpfe melden nicht sich selbst, sondern Tippen/Halten.
     const t = performance.now() / 1000;
     for (const { knopf, d } of doppel) {
@@ -136,4 +186,15 @@ export function starteGamepad(einstellung: () => PadEinstellung, getrennt?: () =
     // Ohne Pad und ohne gehaltenen Knopf endet die Schleife; `gamepadconnected` startet sie neu.
     if (pad || jetzt.size > 0) requestAnimationFrame(bild); else laeuft = false;
   };
+  // Beim Fortsetzen kann der Anschluss schon vor dem Laden der Szene gemeldet
+  // worden sein. Nur die jetzt bereits gedrückten Knöpfe bleiben gesperrt.
+  try {
+    aktivesPad = erstesPad();
+    if (aktivesPad) {
+      schonVerbunden = true;
+      bisLoslassen = knopfCodes(aktivesPad.buttons);
+      ruckBereit = false;
+      anlaufen();
+    }
+  } catch { /* Kein Zugriff auf Gamepads. Tastatur und Touch bleiben verfügbar. */ }
 }

@@ -1,0 +1,32 @@
+/* Nur ein Filter über dem pausierten Spiel. Text, Gegenstände und Karte bleiben scharf. */
+.brach-schleier {
+  --schleier: radial-gradient(ellipse at 50% 46%, #0c140e30, #09100eda 97%);
+  background: var(--schleier), #09100e66;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .brach-schleier {
+    background: var(--schleier);
+    -webkit-backdrop-filter: blur(5px) saturate(.78);
+    backdrop-filter: blur(5px) saturate(.78);
+  }
+}
+.brach-dialog {
+  color: #eee8d8;
+  font: .9375rem/1.5 system-ui, sans-serif;
+  color-scheme: dark;
+  background: linear-gradient(110deg, #0d1513ed, #15201dd9 78%, #111815b8);
+  border-block: 1px solid #dcb77185;
+  box-shadow: 0 1.25rem 5rem #05090761;
+  scrollbar-color: #b6a37b transparent;
+}
+.brach-dialog :focus-visible {
+  outline: 2px solid #f3d291;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .brach-schleier {
+    background: #101715;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

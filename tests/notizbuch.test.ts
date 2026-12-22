@@ -14,6 +14,12 @@
  * Belohnungsvertrag (`lohn`) und zeigen auf Fundstücke, die es gibt.
  */
 import { readdirSync, readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { oeffne, verpacke } from '../src/spiel/speicherformat.js';
+import { ergaenzeStand, LEERER_STAND } from '../src/spiel/spielstand.js';
+import { HeftGespraeche } from '../src/ui/HeftGespraeche.js';
+import { menueeingabe, menueFokusindex } from '../src/ui/karte.js';
 import { Auftrag, Fragment, Ort, Wanderfigur, LOHNKATEGORIEN } from '../src/data/schema.js';
 import { gehoerteStationen, notizbuch, type Heftinhalt, type Heftstand } from '../src/spiel/notizbuch.js';
 
@@ -71,6 +77,45 @@ pruefe('Leerer Stand: leeres Heft', notizbuch(LEER, inhalt).length === 0);
 }
 pruefe('Unbekannte IDs fallen still heraus',
        notizbuch({ fragmente: ['gibt-es-nicht'], orte: ['weg', 'wanderfigur-niemand:1', 'wanderfigur-zaehler:9'], auftraege: { nix: 'angenommen' } }, inhalt).length === 0);
+
+console.log('Gehörte Gespräche im Heft:');
+{
+  const bote = inhalt.figuren.find(f => f.id === 'bote-erbe')!;
+  const station = `wanderfigur-${bote.id}`;
+  const heft = (orte: string[]) => renderToStaticMarkup(createElement(HeftGespraeche, { orte, figuren: inhalt.figuren }));
+  const [moor, heimkehr] = bote.stationen.slice(2);
+  const anzahl = (html: string, text: string) => html.split(text).length - 1;
+  pruefe('Alte und unbekannte Kennungen zeigen keine Gesprächsrubrik',
+    heft([station, station + ':99', 'wanderfigur-niemand:0']) === '');
+  const vorHeimkehr = heft([station, station + ':2']);
+  pruefe('Vor der Heimkehr ist nur die tatsächlich gehörte Mooransprache lesbar',
+    anzahl(vorHeimkehr, moor.text) === 1 && !vorHeimkehr.includes(heimkehr.text));
+
+  const orte = [station, station + ':2', station + ':02', station + ':3', station + ':3', station + ':99', 'wanderfigur-niemand:0'];
+  const stand = oeffne(verpacke({ ...LEERER_STAND, orte }, new Date(0)), ergaenzeStand);
+  const nachLaden = stand.art === 'ok' ? heft(stand.huelle.spiel.orte) : '';
+  pruefe('Nach Laden sind beide Stationsworte einmal und chronologisch lesbar',
+    anzahl(nachLaden, moor.text) === 1 && anzahl(nachLaden, heimkehr.text) === 1
+    && nachLaden.indexOf(moor.text) < nachLaden.indexOf(heimkehr.text));
+  pruefe('Ungehörte und unbekannte Stationen bleiben auch nach Laden verborgen',
+    bote.stationen.slice(0, 2).every(s => !nachLaden.includes(s.text))
+    && anzahl(nachLaden, 'class="feldbuch-hefttext"') === 2);
+  pruefe('Die Ansprachefolge wird unter einem fokussierbaren Boten zusammengefasst',
+    anzahl(nachLaden, `<summary tabindex="0">${bote.name}</summary>`) === 1);
+
+  const viele = heft(inhalt.figuren.flatMap(f => f.stationen.map((_, n) => `wanderfigur-${f.id}:${n}`)));
+  const gruppen = anzahl(viele, '<summary tabindex="0">');
+  pruefe('Viele Stationsworte brauchen je Figur nur ein Fokusziel',
+    gruppen === inhalt.figuren.length
+    && anzahl(viele, 'class="feldbuch-hefttext"') === inhalt.figuren.reduce((summe, f) => summe + f.stationen.length, 0));
+  pruefe('Die Menüeingabe erreicht und öffnet die letzte Gesprächsgruppe',
+    menueFokusindex(gruppen - 2, gruppen, 1) === gruppen - 1
+    && menueeingabe('Tab', 'Tab', false, []) === 'vor'
+    && menueeingabe('Pad:Rechts', '', false, []) === 'vor'
+    && menueeingabe('Enter', 'Enter', false, []) === 'bestaetigen'
+    && menueeingabe('Pad:A', '', false, []) === 'bestaetigen'
+    && menueeingabe('Pad:Runter', '', false, []) === 'runter');
+}
 
 console.log('\nAufträge aus D392 (content/auftraege):');
 const NEU = ['wer-wirklich-kommt', 'die-letzte-kerbe', 'was-im-heft-steht', 'was-am-werkstor-haengt'];

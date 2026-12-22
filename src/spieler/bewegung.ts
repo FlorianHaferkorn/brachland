@@ -35,6 +35,14 @@ const KAELTE = BEWEGUNG.kaelte;
 export const FALL_MAX = FALL.endgeschwindigkeit;
 
 /**
+ * Die Schritttoleranz hält die Figur auf Geländekanten sprungbereit. Im freien Fall
+ * muss auch auf den letzten Zentimetern die Landung den Aufprall verarbeiten.
+ */
+export function bodenkontakt(y: number, boden: number, steigen: number): boolean {
+  return steigen === 0 && y <= boden + 0.12;
+}
+
+/**
  * Senkrechte Geschwindigkeit nach der Endgeschwindigkeit begrenzen. Nur nach unten — ein Sprung
  * nach oben (5,4 m/s) liegt ohnehin weit darunter, und Aufwind gibt es nicht.
  */

@@ -24,10 +24,11 @@ export interface Bildrate {
 /** Fenster in Sekunden, über das gemittelt wird. */
 const FENSTER = 0.5;
 
-export function benutzeBildrate(): Bildrate | null {
+export function benutzeBildrate(aktiv = true): Bildrate | null {
   const [wert, setWert] = useState<Bildrate | null>(null);
 
   useEffect(() => {
+    if (!aktiv) return;
     let laeuft = true;
     let letzte = performance.now();
     let zeiten: number[] = [];
@@ -54,7 +55,7 @@ export function benutzeBildrate(): Bildrate | null {
 
     const id = requestAnimationFrame(schritt);
     return () => { laeuft = false; cancelAnimationFrame(id); };
-  }, []);
+  }, [aktiv]);
 
-  return wert;
+  return aktiv ? wert : null;
 }

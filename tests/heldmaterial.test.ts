@@ -6,7 +6,7 @@ import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
 import { Koerperfein } from '../src/figur/laufzeit.js';
 import { RIG_MENSCH } from '../src/figur/ebenen.js';
 import { neuerFussZustand, setzeFuesse } from '../src/spieler/fussik.js';
-import { begrenzeBewohner, HELD_KNOCHEN, legeWahlAn, STANDARD_HELD } from '../src/spieler/held.js';
+import { begrenzeBewohner, HELD_KNOCHEN, legeGestaltAn, legeWahlAn, STANDARD_HELD } from '../src/spieler/held.js';
 
 const albedo = new THREE.Texture(), normale = new THREE.Texture(), metall = new THREE.Texture();
 const original = new THREE.MeshStandardMaterial({ map: albedo, normalMap: normale, metalnessMap: metall });
@@ -153,6 +153,35 @@ for (const koerper of ['m', 'w']) for (const kleid of ['bauer', 'waldlaeufer']) 
     for (let i = 0; i < vorher.length; i++) maxFehler = Math.max(maxFehler, o.getVertexPosition(i,p).distanceTo(vorher[i]));
   }
   assert.ok(maxFehler < .000002, datei + ': Abweichung der Haut nach gemeinsamer Palette ' + maxFehler);
+  // D710: der untere Teil von Eyebrows enthält die Wimpern beider Augen.
+  const braue = scene.getObjectByName('Eyebrows') as THREE.SkinnedMesh;
+  const basisBraue = braue.geometry;
+  const haar = scene.getObjectByName('Haar_Long') as THREE.SkinnedMesh;
+  const farbe = (haar.material as THREE.MeshStandardMaterial).color.clone();
+  legeGestaltAn(scene, STANDARD_HELD);
+  const fein = braue.geometry;
+  assert.notEqual(fein, basisBraue);
+  assert.deepEqual(fein.index!.array, basisBraue.index!.array);
+  for (const name of ['skinIndex', 'skinWeight', 'uv']) {
+    assert.deepEqual(fein.attributes[name].array, basisBraue.attributes[name].array);
+  }
+  const vor = basisBraue.attributes.position, nach = fein.attributes.position;
+  let wimpern = 0, geaendert = 0;
+  for (let i = 0; i < vor.count; i++) {
+    assert.equal(vor.getX(i), nach.getX(i));
+    assert.equal(vor.getZ(i), nach.getZ(i));
+    if (vor.getY(i) <= (koerper === 'm' ? -.085 : 0)) {
+      wimpern++;
+      assert.equal(vor.getY(i), nach.getY(i));
+    } else if (vor.getY(i) !== nach.getY(i)) geaendert++;
+  }
+  assert.equal(wimpern, koerper === 'm' ? 160 : 524);
+  assert(geaendert > 300);
+  legeGestaltAn(scene, STANDARD_HELD);
+  assert.equal(braue.geometry, fein);
+  const matte = haar.material as THREE.MeshStandardMaterial;
+  assert(matte.color.equals(farbe));
+  assert.match(shader(matte).fragmentShader, /fwidth\(phase\)/);
   console.log('✓ ' + datei + ': ' + hautteile.size + ' Hautteile teilen eine Palette, maximale Abweichung ' + (maxFehler*1e6).toFixed(3) + ' µm');
   knie.quaternion.copy(ruhe);
   const original = rock.geometry;
@@ -398,4 +427,143 @@ for (const koerper of ['m', 'w']) for (const kleid of ['bauer', 'waldlaeufer']) 
   assert(sprintphase(tief => tief > .05), 'Der Sprintclip enthält eine beidseitig freie Flugphase');
   const frei = bild(0, false, true), weiter = bild(.04, false, true);
   for (let i = 0; i < 2; i++) assert(Math.abs(weiter[i] - frei[i] - .04) < .001, 'Im Flug wird keine Sohle neu gebunden');
+}
+
+// D709 · Das feinere Gewebe ergänzt die vorhandene Alterung.
+legeWahlAn(figur, STANDARD_HELD, 'oberflaeche');
+const relief = shader(stiefelMaterial).fragmentShader;
+assert.match(relief, /fwidth\(stoffUV\)/);
+assert.match(relief, /kleiderFleck\(vKleiderPos/);
+assert.match(shader(arm.material[1]).fragmentShader, /zeichnung/);
+assert.equal(lichtrechnung(relief), weltlicht);
+
+const { bewohnerWahl } = await import('../src/spieler/held.js');
+const { heldVorschauKamera } = await import('../src/ui/heldVorschauKamera.js');
+for (const ansicht of ['ganz', 'gesicht'] as const) {
+  const breit = heldVorschauKamera(ansicht, 1.8);
+  const schmal = heldVorschauKamera(ansicht, .42);
+  assert(schmal.entfernung > breit.entfernung && schmal.zielY === breit.zielY);
+}
+for (const [art, ort, profil] of [['magd', 'dorf-magd', 'magd'], ['wirt', 'dorf-wirt', 'wirt'],
+  ['arbeiter', 'steinbruch-wart', 'wart']] as const) {
+  const wahl = bewohnerWahl(art, 0, undefined, ort)!;
+  assert.equal(wahl.gesichtsprofil, profil);
+  const bytes = readFileSync('public/figuren/held/' + wahl.koerper + '-bauer-leicht.glb');
+  const { scene } = await lader.parseAsync(Uint8Array.from(bytes).buffer, '');
+  const kopf = scene.getObjectByName('Kopf') as THREE.SkinnedMesh;
+  const basis = kopf.geometry;
+  legeWahlAn(scene, wahl);
+  const eigen = kopf.geometry;
+  assert.notEqual(eigen, basis);
+  assert.deepEqual(eigen.attributes.skinWeight.array, basis.attributes.skinWeight.array);
+  legeWahlAn(scene, wahl);
+  assert.equal(kopf.geometry, eigen);
+  legeWahlAn(scene, { ...wahl, gesichtsprofil: undefined });
+  assert.equal(kopf.geometry, basis);
+}
+assert.equal(bewohnerWahl('arbeiter', 0, undefined, 'torfhuette-stecherin')?.gesichtsprofil, undefined);
+
+const { wolfFell } = await import('../src/world/kreaturgestalt.js');
+for (const unterordner of ['', 'kampf/']) {
+  const bytes = readFileSync('public/creatures/' + unterordner + 'k7-wolf.glb');
+  const { scene } = await lader.parseAsync(Uint8Array.from(bytes).buffer, '');
+  const quelle = (scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry;
+  const fell = wolfFell(quelle);
+  assert.equal(wolfFell(quelle), fell);
+  assert.notEqual(quelle, fell);
+  assert.equal(fell.attributes.position.count, 1962 * 3);
+  const basis = quelle.index ? quelle.toNonIndexed() : quelle;
+  for (const name of ['position', 'skinIndex', 'skinWeight']) {
+    assert.deepEqual(fell.attributes[name]?.array, basis.attributes[name]?.array);
+  }
+  assert.notDeepEqual(fell.attributes.color.array, basis.attributes.color.array);
+  const n = new THREE.Vector3();
+  for (let i = 0; i < fell.attributes.normal.count; i++) {
+    assert(Math.abs(n.fromBufferAttribute(fell.attributes.normal, i).length() - 1) < .001);
+  }
+}
+console.log('✓ Gewebe, Porträt, drei Bewohnerprofile und beide Wolfsmodelle geprüft');
+
+// G-150: Der leichte Wirt trägt die Schürze vor Tunika und Hose, auch in zwei echten Clips.
+{
+  const { baueWirtSchuerze } = await import('../src/spieler/wirt-schuerze.js');
+  const lade = (name: string) => lader.parseAsync(
+    Uint8Array.from(readFileSync('public/figuren/held/' + name + '.glb')).buffer, '',
+  );
+  const ort = JSON.parse(readFileSync('content/orte/dorf-wirt.json', 'utf8'));
+  const wahl = bewohnerWahl(ort.figur, ort.blick, ort.farben, ort.id);
+  assert(wahl, 'Wirt hat eine aktive Bewohnergestalt');
+  const { scene } = await lade(wahl.koerper + '-' + wahl.kleid + '-leicht');
+  const { animations } = await lade('held-clips');
+  legeGestaltAn(scene, wahl);
+  const kinder = scene.children.length;
+  const schuerze = baueWirtSchuerze(scene);
+  assert(schuerze);
+  const { mesh } = schuerze;
+  assert.equal(mesh.parent, scene);
+  const pruefmaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const koerper = ['Male_Peasant_Body', 'Male_Peasant_Legs'].map(name => {
+    const teil = scene.getObjectByName(name);
+    assert(teil instanceof THREE.SkinnedMesh, name);
+    teil.material = pruefmaterial;
+    return teil;
+  });
+  const mixer = new THREE.AnimationMixer(scene);
+  const strahl = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, 0, 1));
+  const pos = mesh.geometry.getAttribute('position');
+  let weg = 0, alteGangtiefe: number[] | undefined;
+  let geometrieFrei = false, materialFrei = false;
+  mesh.geometry.addEventListener('dispose', () => { geometrieFrei = true; });
+  mesh.material.addEventListener('dispose', () => { materialFrei = true; });
+  try {
+    for (const name of ['Idle_Ruhig', 'Walk']) {
+      const clip = animations.find(c => c.name === name);
+      assert(clip && clip.duration > 0, name);
+      mixer.stopAllAction();
+      mixer.clipAction(clip).reset().play();
+      for (const phase of [.14, .43, .76]) {
+        mixer.setTime(phase * clip.duration);
+        schuerze.passeAn();
+        mesh.geometry.computeBoundingSphere();
+        for (const teil of koerper) teil.computeBoundingSphere();
+        mesh.geometry.computeBoundingBox();
+        const box = mesh.geometry.boundingBox;
+        assert(box && !box.isEmpty());
+        assert(box.min.y > .60 && box.max.y < 1.20, 'Schürze bleibt zwischen Hüfte und Knie');
+        for (const hoehe of [.25, .48, .72]) {
+          let treffer = 0, nah = 0;
+          for (const breite of [.15, .32, .50, .68, .85]) {
+            strahl.ray.origin.set(
+              THREE.MathUtils.lerp(box.min.x, box.max.x, breite),
+              THREE.MathUtils.lerp(box.min.y, box.max.y, hoehe), -1,
+            );
+            const [stoff] = strahl.intersectObject(mesh, false);
+            assert(stoff, 'Durchgehende Schürzenfläche im inneren Raster');
+            const [haut] = strahl.intersectObjects(koerper, false);
+            if (!haut) continue; // Zwischen den Beinen darf der Stoff frei hängen.
+            const abstand = haut.distance - stoff.distance;
+            assert(abstand > .001, name + ': Stoff muss vor dem Körper liegen, Abstand ' + abstand);
+            treffer++;
+            if (abstand < .075) nah++;
+          }
+          assert(treffer >= 2 && nah >= 1, name + ': Schürze sitzt am Körper, Höhe ' + hoehe);
+        }
+        if (name === 'Walk') {
+          const tiefe = Array.from({ length: pos.count }, (_, i) => pos.getZ(i) - box.max.z);
+          const vorher = alteGangtiefe;
+          if (vorher) tiefe.forEach((z, i) => { weg = Math.max(weg, Math.abs(z - vorher[i])); });
+          alteGangtiefe = tiefe;
+        }
+      }
+    }
+    assert(weg > .005, 'Walk verändert die Tiefenform des Stoffs um mindestens 5 mm');
+  } finally {
+    mixer.stopAllAction();
+    schuerze.loese();
+    pruefmaterial.dispose();
+  }
+  assert(!mesh.parent, 'Schürze hängt nach Abbau noch an der Figur');
+  assert.equal(scene.children.length, kinder);
+  assert(geometrieFrei && materialFrei, 'Eigene Schürzenressourcen freigegeben');
+  console.log('✓ Wirtsschürze: Körperseite, sechs echte Posen, Bewegung und Abbau geprüft');
 }

@@ -7,7 +7,7 @@
  * Bewusst für Handy gebaut: Daumenreichweite unten, große Trefferflächen,
  * kein Hover. Farbgebung folgt der Art Direction (gedämpft + eine Signalfarbe).
  */
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { BAND } from '../data/schema.js';
 import {
   REGELN, schaden, schlag, waehleMove, elementFaktor, rng,
@@ -15,6 +15,8 @@ import {
   type Kaempfer, type Team, type MoveDef,
 } from '../engine/battle.js';
 import { Kampfbuehne, type KaempferBild, type Buehnenzug } from './Kampfbuehne.js';
+import { bindeKampfmenue, kampfKnoepfe } from './kampfmenueEingabe.js';
+import { fokussiereSpielfeld } from './menueSchalter.js';
 import { GEGENSTAENDE } from '../data/inhalte.js';
 import { wendeAn, wirktAuf } from '../spiel/gegenstaende.js';
 import type { Gegenstand, NarbenArt } from '../data/schema.js';
@@ -158,13 +160,21 @@ export interface KampfProps {
    * kennen müssen. `main` weiß sie aus den Inhalten und gibt sie als Funktion herein.
    */
   narbeFuer?: (kaempferId: string) => { art: NarbenArt; wert: number } | undefined;
-  onEnde?: (ende: KampfEnde) => void;
+  onEnde?: (ende: KampfEnde, feldplatz: number) => void;
 }
 
 export function Kampfbildschirm({
-  team, gegner, seed = 1, fangbar = true, bild, beutel, onVerbraucht, narbeFuer, onEnde,
+  team: einstieg, gegner, seed = 1, fangbar = true, bild, beutel, onVerbraucht, narbeFuer, onEnde,
 }: KampfProps) {
+  // Beim Öffnen zählt das erste lebende Tier. Danach gehört der aktive Platz
+  // diesem Kampf, auch wenn ein Beutelzug die übergeordnete Szene neu zeichnet.
+  const [team] = useState(einstieg);
   const [, neuZeichnen] = useState(0);
+  const rahmen = useRef<HTMLDivElement>(null);
+  const rueckfokus = useRef<'wechsel' | 'beutel' | null>(null);
+  const abgeschlossen = useRef(false);
+  const mittelBenutzt = useRef(false);
+  const ergebnisId = useId();
   const regent = !!gegner.phasen?.length;
   const [meldungen, setMeldungen] = useState<string[]>([regent && gegner.phasen![0].verhalten
     ? `${gegner.name} ${gegner.phasen![0].verhalten}.` : `${gegner.name} stellt sich.`]);
@@ -289,10 +299,11 @@ export function Kampfbildschirm({
    * Kampf ein Abnutzungsrennen, das man nur durch Vorratshaltung gewinnt.
    */
   const benutze = useCallback((g: Gegenstand, ziel: Kaempfer) => {
+    if (mittelBenutzt.current || beschaeftigt || ende !== null || !((beutel?.[g.id] ?? 0) > 0)) return;
     const w = wendeAn(g, ziel, narbeFuer?.(ziel.id));
     melde(w.meldung);
     if (!w.gewirkt) { neuZeichnen(x => x + 1); return; }
-    onVerbraucht?.(g.id);
+    mittelBenutzt.current = true;
     setBeutelOffen(false);
     if (w.fangBonus) setFangBonus(b => Math.max(b, w.fangBonus!));
 
@@ -313,9 +324,10 @@ export function Kampfbildschirm({
       }
     }
     for (const k of [ich, gegner]) k.fokus = Math.min(REGELN.FOKUS_MAX, k.fokus + REGELN.FOKUS_REGEN);
+    onVerbraucht?.(g.id);
     neuZeichnen(x => x + 1);
     setBeschaeftigt(false);
-  }, [team, gegner, zufall, onVerbraucht]);
+  }, [team, gegner, zufall, onVerbraucht, beutel, beschaeftigt, ende, narbeFuer]);
 
   /** Fangversuch. Schlaegt er fehl, hat der Gegner trotzdem seinen Zug. */
   const fangen = useCallback(() => {
@@ -349,32 +361,72 @@ export function Kampfbildschirm({
   }, [team, gegner, zufall, fangBonus]);
 
   const vorbei = ende !== null;
+  const schnellmittel = GEGENSTAENDE.get('kraeutersud');
+  const schnellvorrat = schnellmittel ? beutel?.[schnellmittel.id] ?? 0 : 0;
+
+  useLayoutEffect(() => {
+    const kampf = rahmen.current;
+    if (!kampf) return;
+    const loese = bindeKampfmenue(window, kampf);
+    return () => {
+      loese();
+      const dokument = kampf.ownerDocument;
+      if (!kampf.contains(dokument.activeElement)) return;
+      const spielfeld = kampf.closest<HTMLElement>('main[aria-label="Spielfeld"]');
+      if (spielfeld) requestAnimationFrame(() => {
+        if (!kampf.isConnected) fokussiereSpielfeld(dokument, spielfeld);
+      });
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    mittelBenutzt.current = false;
+    const kampf = rahmen.current;
+    if (!kampf) return;
+    const knoepfe = kampfKnoepfe(kampf);
+    if (knoepfe.some(knopf => knopf === kampf.ownerDocument.activeElement)) return;
+    const zurueck = rueckfokus.current;
+    rueckfokus.current = null;
+    const ziel = (zurueck ? knoepfe.find(knopf => knopf.getAttribute('data-kampf-ausloeser') === zurueck) : undefined)
+      ?? knoepfe.find(knopf => knopf.hasAttribute('data-kampf-zurueck'))
+      ?? knoepfe[0];
+    ziel?.focus();
+    if (vorbei) ziel?.parentElement?.scrollIntoView({ block: 'nearest' });
+  });
+
+  function schliesseUntermenue(art: 'wechsel' | 'beutel') {
+    rueckfokus.current = art;
+    if (art === 'wechsel') setWechselOffen(false);
+    else setBeutelOffen(false);
+  }
+
   const spielerBild = bild?.(aktiv.id) ?? null;
   const gegnerRoh = bild?.(gegner.id) ?? null;
   // Das Bild trägt das Element der laufenden Phase, nicht das aus den Inhalten.
   const gegnerBild = gegnerRoh && regent ? { ...gegnerRoh, elemente: [...gegner.elemente] } : gegnerRoh;
 
   return (
-    <div style={{
-      background: FARBE.hintergrund, color: FARBE.text, minHeight: '100dvh',
-      display: 'flex', flexDirection: 'column', gap: 10, padding: 12,
-      fontFamily: 'system-ui, sans-serif',
-    }}>
+    <div ref={rahmen} data-kampfmenue role="dialog" aria-modal="true" aria-label={`Kampf gegen ${gegner.name}`}
+      style={{
+        background: FARBE.hintergrund, color: FARBE.text, minHeight: '100dvh', boxSizing: 'border-box',
+        display: 'flex', flexDirection: 'column', gap: 10, padding: 12, overflowWrap: 'anywhere',
+        fontFamily: 'system-ui, sans-serif',
+      }}>
       {auftakt && (
         // Tippen überspringt — wer den Regenten zum dritten Mal stellt, will nicht warten.
-        <div onClick={() => setAuftakt(false)} style={{
+        <button type="button" aria-label="Auftakt überspringen" onClick={() => setAuftakt(false)} style={{
           position: 'fixed', inset: 0, zIndex: 5, display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center', gap: 10, cursor: 'pointer',
+          width: '100%', border: 0, fontFamily: 'inherit',
           background: 'radial-gradient(ellipse at center, #0d1210cc 0%, #0d1210f2 70%)',
           animation: `auftakt ${AUFTAKT_MS}ms ease-in forwards`,
         }}>
-          <style>{'@keyframes auftakt { 0% { opacity: 0 } 15% { opacity: 1 } 80% { opacity: 1 } 100% { opacity: 0 } }'}</style>
-          <div style={{ fontSize: 11, letterSpacing: 3, color: FARBE.gedaempft }}>REGENT</div>
-          <div style={{ fontSize: 30, fontWeight: 600, color: FARBE.text, letterSpacing: 1 }}>{gegner.name}</div>
+          <span style={{ fontSize: 11, letterSpacing: 3, color: FARBE.gedaempft }}>REGENT</span>
+          <span style={{ fontSize: 30, fontWeight: 600, color: FARBE.text, letterSpacing: 1 }}>{gegner.name}</span>
           {gegner.phasen![0].verhalten && (
-            <div style={{ fontSize: 13, color: FARBE.gedaempft }}>{gegner.phasen![0].verhalten}</div>
+            <span style={{ fontSize: 13, color: FARBE.gedaempft }}>{gegner.phasen![0].verhalten}</span>
           )}
-        </div>
+        </button>
       )}
       <KaempferKarte k={gegner} gegner={aktiv} oben />
 
@@ -412,7 +464,7 @@ export function Kampfbildschirm({
 
       {/* Bedienung unten — Daumenreichweite. Trefferflächen mindestens 44 px. */}
       {!vorbei && !wechselOffen && !beutelOffen && !auftakt && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
           {aktiv.moves.map(m => {
             const kosten = BAND[m.band].fokus;
             const bezahlbar = aktiv.fokus >= kosten;
@@ -438,7 +490,7 @@ export function Kampfbildschirm({
           })}
           {/* Wechselsperre: Der Knopf sagt, WARUM er nicht geht. Ein grauer Knopf
               ohne Grund liest sich als Fehler. */}
-          <button onClick={() => setWechselOffen(true)}
+          <button data-kampf-ausloeser="wechsel" onClick={() => setWechselOffen(true)}
             disabled={beschaeftigt || !darfWechseln(aktiv)}
             style={{
               gridColumn: '1 / -1', minHeight: 48, borderRadius: 10,
@@ -460,7 +512,7 @@ export function Kampfbildschirm({
               ? `Fangen — ${Math.round(Math.min(0.95, fangchance(gegner) + fangBonus) * 100)} %`
               : 'nicht fangbar'}
           </button>
-          <button onClick={() => setBeutelOffen(true)}
+          <button data-kampf-ausloeser="beutel" onClick={() => setBeutelOffen(true)}
             disabled={beschaeftigt || !beutel || Object.values(beutel).every(n => n <= 0)}
             style={{
               minHeight: 48, borderRadius: 10, background: 'transparent',
@@ -468,6 +520,17 @@ export function Kampfbildschirm({
             }}>
             Beutel
           </button>
+          {schnellmittel?.imKampf && schnellvorrat > 0 && (
+            <button type="button" onClick={() => benutze(schnellmittel, aktiv)}
+              disabled={beschaeftigt || !wirktAuf(schnellmittel, aktiv)}
+              style={{
+                minHeight: 48, borderRadius: 10, background: FARBE.flaeche, color: FARBE.text,
+                border: `1px solid ${FARBE.rand}`, opacity: wirktAuf(schnellmittel, aktiv) ? 1 : .55,
+              }}>
+              <span>{schnellmittel.name} ×{schnellvorrat}</span>
+              <span style={{ display: 'block', fontSize: 11 }}>Heilt den aktiven Kämpfer · kostet den Zug</span>
+            </button>
+          )}
           <button onClick={() => setEnde('flucht')} disabled={beschaeftigt}
             style={{
               minHeight: 48, borderRadius: 10, background: 'transparent',
@@ -506,7 +569,7 @@ export function Kampfbildschirm({
               </button>
             );
           })}
-          <button onClick={() => setBeutelOffen(false)}
+          <button data-kampf-zurueck onClick={() => schliesseUntermenue('beutel')}
             style={{ minHeight: 44, borderRadius: 10, background: 'transparent',
                      border: `1px solid ${FARBE.rand}`, color: FARBE.gedaempft }}>
             Zurück
@@ -536,7 +599,7 @@ export function Kampfbildschirm({
               </button>
             );
           })}
-          <button onClick={() => setWechselOffen(false)}
+          <button data-kampf-zurueck onClick={() => schliesseUntermenue('wechsel')}
             style={{ minHeight: 44, borderRadius: 10, background: 'transparent',
                      border: `1px solid ${FARBE.rand}`, color: FARBE.gedaempft }}>
             Zurück
@@ -546,7 +609,7 @@ export function Kampfbildschirm({
 
       {vorbei && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '8px 0' }}>
-          <div style={{
+          <div id={ergebnisId} role="status" style={{
             textAlign: 'center', color: ende === 'niederlage' ? FARBE.gefahr : FARBE.signal,
             fontSize: 18, fontWeight: 600,
           }}>
@@ -557,7 +620,11 @@ export function Kampfbildschirm({
           </div>
           {/* Der Kampf endet nicht von selbst: Ohne Bestaetigung springt man aus dem
               Ergebnis heraus, bevor man es gelesen hat. */}
-          <button onClick={() => onEnde?.(ende!)}
+          <button aria-describedby={ergebnisId} onClick={() => {
+            if (abgeschlossen.current) return;
+            abgeschlossen.current = true;
+            onEnde?.(ende, team.aktiv);
+          }}
             style={{
               minHeight: 52, borderRadius: 10, background: FARBE.flaeche,
               border: `1px solid ${FARBE.rand}`, color: FARBE.text, fontSize: 15,
@@ -566,6 +633,10 @@ export function Kampfbildschirm({
           </button>
         </div>
       )}
+      <style>{`
+        [data-kampfmenue] button:focus { outline: 2px solid ${FARBE.signal}; outline-offset: -2px; }
+        @keyframes auftakt { 0% { opacity: 0 } 15% { opacity: 1 } 80% { opacity: 1 } 100% { opacity: 0 } }
+      `}</style>
     </div>
   );
 }

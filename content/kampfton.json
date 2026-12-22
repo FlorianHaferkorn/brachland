@@ -16,7 +16,7 @@
   },
   "oberflaechen": {
     "standard": "fell",
-    "je": { "keiler": "rinde", "wolf": "fell", "fuchs": "fell", "gams": "fell", "grathorn": "fell", "uebungsgegner": "rinde", "wegelagerer": "stoff", "speermann": "stoff", "axtmann": "stoff" },
+    "je": { "keiler": "rinde", "wolf": "fell", "fuchs": "fell", "gams": "fell", "myzelmolch": "stoff", "grathorn": "fell", "uebungsgegner": "rinde", "wegelagerer": "stoff", "speermann": "stoff", "axtmann": "stoff" },
     "spielerin": "stoff",
     "gedeckt": "metall"
   },

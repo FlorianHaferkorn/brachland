@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRACHLAND · Gesichtsstudie</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101717;color:#f1eee4;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1040px,94vw);margin:4vh auto;display:grid;grid-template-columns:1.35fr 1fr;gap:4vw;align-items:center}
+figure{margin:0;position:relative;background:radial-gradient(ellipse at 48% 37%,#898882,#393e3d);overflow:hidden}
+canvas{display:block;width:100%;height:auto}h1{font:normal clamp(30px,4vw,47px) Georgia,serif;margin:8px 0 20px}
+small{letter-spacing:.24em;font-size:12px;color:#dcba83}button,input{cursor:pointer;font:inherit;accent-color:#deb982}
+button{color:inherit;background:#182221;border:1px solid #485451;padding:.62em .7em;border-radius:4px}
+button:hover{border-color:#e0c495}button[aria-pressed=true]{color:#111b19;background:#deb982}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}nav button:first-child{grid-column:span 2}
+label{display:flex;align-items:center;gap:16px;margin:17px 0}input{width:100%;min-width:0}output{white-space:nowrap;font-variant-numeric:tabular-nums}
+footer{color:#a7afa8;font-size:12px;margin:22px 0}a{color:inherit}#status{padding:1em}
+@media(max-width:720px){main{display:block;width:min(94vw,480px);margin:10px auto}figure{max-width:39vh;margin:0 auto 15px}h1{font-size:27px;margin:5px 0 12px}button{padding:.37em}label{margin:9px 0}}
+</style>
+<main>
+<figure><div id="status">Die Gesichtsstudie wird geladen …</div></figure>
+<section>
+<small>BRACHLAND &nbsp; / &nbsp; MIMIK</small>
+<h1>Die Brachgängerin</h1>
+<nav aria-label="Gesichtsausdruck"></nav>
+<label><button id="lauf">Pause</button><input id="zeit" type="range" min="0" max="12" value="0" step="0.001" aria-label="Zeit"><output id="stand"></output></label>
+<label>Ansicht <input type="range" id="winkel" min="-60" max="60" value="0" aria-label="Kamerawinkel"></label>
+<footer>3D-Studie mit der Tonwertkurve des Spiels. Für Einzelbilder die Zeit verschieben. Doppelklick auf das Gesicht setzt die Ansicht zurück.<br><br>
+Kopf nach <a href="https://sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6">Female Head Textured</a> von Alexander Antipov, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. BRACHLAND hat die Geometrie, Materialien und Behaarung angepasst und die Mimik animiert.</footer>
+</section>
+</main>
+<!--LIZENZ-->
+<script>/*THREE*/</script>
+<script>
+(async()=>{
+ const $=s=>document.querySelector(s), studio=/*STUDIO*/;
+ const bytes=atob('/*MODELL*/'), speicher=new Uint8Array(bytes.length);
+ for(let i=0;i<bytes.length;i++)speicher[i]=bytes.charCodeAt(i);
+ window.modell=speicher.buffer;
+ await window.laden(studio);
+ $('figure').append($('canvas'));$('#status').hidden=true;
+ const [mitte,[x,y,z],hoehe,w,h]=studio.ansichten.Kopf;
+ const zeit=$('#zeit'),winkel=$('#winkel'),lauf=$('#lauf');
+ let zeitpunkt=0,dauer=12,spielt=true,zuletzt=performance.now();
+ function bild(){
+   const a=Number(winkel.value)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+   window.bild([[mitte,[c*x+s*z,y,c*z-s*x],hoehe,w,h],zeitpunkt],true);
+   zeit.value=zeitpunkt;$('#stand').value=zeitpunkt.toFixed(2).replace('.',',')+' s';
+ }
+ function start(an){spielt=an;lauf.textContent=an?'Pause':'Abspielen';zuletzt=performance.now()}
+ for(const [i,name] of window.namen.entries()){
+   const knopf=document.createElement('button');
+   knopf.textContent=i?name:'Alle sechs Ausdrücke';
+   knopf.setAttribute('aria-pressed',String(i===0));
+   knopf.onclick=()=>{
+     for(const k of $('nav').children)k.setAttribute('aria-pressed',String(k===knopf));
+     dauer=window.waehle(name);zeit.max=dauer;zeitpunkt=0;start(true);bild();
+   };
+   $('nav').append(knopf);
+ }
+ lauf.onclick=()=>start(!spielt);
+ zeit.oninput=()=>{start(false);zeitpunkt=Math.min(dauer-.00001,Number(zeit.value));bild()};
+ winkel.oninput=bild;
+ $('canvas').ondblclick=()=>{winkel.value=0;bild()};
+ function tick(jetzt){
+   if(spielt&&!document.hidden){zeitpunkt=(zeitpunkt+Math.max(0,jetzt-zuletzt)/1000)%dauer;bild()}
+   zuletzt=jetzt;requestAnimationFrame(tick);
+ }
+ bild();zuletzt=performance.now();requestAnimationFrame(tick);
+})().catch(e=>{document.querySelector('#status').textContent='3D-Ansicht konnte nicht starten. '+e.message});
+</script>
+</html>

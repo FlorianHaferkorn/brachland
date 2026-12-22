@@ -1,0 +1,27 @@
+{
+  "id": "myzelmolch",
+  "elemente": ["sporen"],
+  "schlag": {
+    "name": "Schnappen",
+    "vorlauf": 0.55,
+    "aktiv": 0.12,
+    "erholung": 1.05,
+    "reichweite": 1.18,
+    "halbwinkelGrad": 32,
+    "schaden": 9,
+    "haltungsschaden": 14,
+    "kosten": 0,
+    "nachdrehen": 2.5,
+    "schritt": 0.16
+  },
+  "linien": ["unten"],
+  "lebenMax": 95,
+  "haltungMax": 42,
+  "haltungErholung": 24,
+  "haltungRuhe": 1,
+  "betaeubt": 0.85,
+  "radius": 0.28,
+  "hoehe": 0.47,
+  "halbLaenge": 0.8,
+  "reinigen": { "dauer": 4.5 }
+}

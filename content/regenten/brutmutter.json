@@ -2,6 +2,15 @@
   "id": "brutmutter",
   "name": "Die Brutmutter",
   "region": "fahlmoos",
+  "ortstexte": {
+    "begegnung": "Unter dem Torf pocht es. Bei jedem Schlag hebt sich das Gelege.",
+    "rueckzug": "Ihr habt euch an den Rand der Filze zurückgezogen.",
+    "sieg": "Die Brutmutter ist besiegt. Hinterauers Aufträge liefern die drei Reinkulturen. Mit dem vollständigen Satz kehrt ihr zum Gelege zurück.",
+    "protokoll": "Gelege der Brutmutter",
+    "heilung": "Die Brutwärme lässt nach. In den Gräben regt sich wieder Leben.",
+    "geheilt": "Das Fahlmoos ist geheilt",
+    "rueckkehr": "Zwischen den Eiern liegt eine leere Schale. Innen ist sie weiß."
+  },
   "basis": "Kreuzotter",
   "merkmal": "Inkubator",
   "phasen": [

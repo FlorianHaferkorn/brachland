@@ -1,7 +1,7 @@
 /** D300: Die Schattenvorbereitung darf die Nadel-Deckung nicht auf 0,5 abschneiden. */
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { anteilFuer, baueLaubkarten, uebertrageKronenAlpha } from '../src/world/laubkarten.js';
+import { anteilFuer, baueLaubkarten, uebertrageKronenAlpha, zeichneKronensicht, kronenschatten } from '../src/world/laubkarten.js';
 import { setzeAlphaMips } from '../src/world/alphamips.js';
 import { begrenzeSonnenwerfer } from '../src/scenes/sonnenschatten.js';
 import { bewahreEzBlattschatten, ergaenzeEzLaublicht, ergaenzeEzRinde } from '../src/world/ezlaubmaterial.js';
@@ -168,6 +168,99 @@ try {
   }
   assert.ok(fehler < 2e-7, `Abweichung der Einheitsnormalen: ${fehler}`);
   console.log(`Kronenfarbe: ${geprueft * 4} gleiche Ecken; maximale Normalenabweichung ${fehler}.`);
+  // D572: Paket ohne Rundung. Identische Eingabedaten und identische
+  // sichtbare Instanzzahl auch nach einem Wechsel von Farbe zu Schatten.
+  const ort = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  const mitPaket = (licht: boolean) => {
+    const search = '?kronenpaket=1&kronenlicht=' + Number(licht);
+    Object.defineProperty(globalThis, 'location', { configurable: true, value: { search } });
+    try { return baueLaubkarten(huelle, 'laub', 17, 0.01, 100, true); }
+    finally {
+      if (ort) Object.defineProperty(globalThis, 'location', ort);
+      else Reflect.deleteProperty(globalThis, 'location');
+    }
+  };
+  const paket = mitPaket(false);
+  assert.equal(paket.anzahl, neu.anzahl);
+  assert.equal(paket.mesh.children.length, neu.mesh.children.length);
+  const auge = new THREE.PerspectiveCamera(60, 1, .1, 500);
+  for (let i = 0; i < neu.mesh.children.length; i++) {
+    const alt = neu.mesh.children[i] as THREE.InstancedMesh;
+    const f = paket.mesh.children[i];
+    assert(f instanceof THREE.Mesh && f.geometry instanceof THREE.InstancedBufferGeometry);
+    const geo = f.geometry, spalten = geo.getAttribute('aKarte');
+    assert.equal(spalten.itemSize, 9);
+    assert.equal(spalten.count, alt.count);
+    assert.deepEqual(geo.boundingSphere, alt.boundingSphere);
+    assert.deepEqual(geo.boundingBox, alt.boundingBox);
+    assert.deepEqual(geo.getAttribute('color').array, alt.instanceColor?.array);
+    assert.deepEqual(geo.getAttribute('normal').array, alt.geometry.getAttribute('normal').array);
+    for (const name of ['position','uv','aHuelle','aKachel']) {
+      assert.deepEqual(geo.getAttribute(name)?.array, alt.geometry.getAttribute(name)?.array);
+    }
+    for (let j = 0; j < alt.count; j++) {
+      alt.getMatrixAt(j,m);
+      const e = m.elements;
+      assert.deepEqual(Array.from(spalten.array.slice(j*9,j*9+9)), [e[0],e[1],e[2],e[4],e[5],e[6],e[12],e[13],e[14]]);
+    }
+    assert(f.customDepthMaterial);
+    assert.match(shader(f.material).vertexShader, /aKarte \* vec3/);
+    assert.match(shader(f.customDepthMaterial).vertexShader, /aKarte \* vec3/);
+    assert.equal(shader(f.material).fragmentShader, shader(alt.material as THREE.Material).fragmentShader);
+    for (const z of [1, 110, -5, 50]) {
+      auge.position.z = z;
+      auge.updateMatrixWorld();
+      for (const o of [alt, f]) o.onBeforeRender(zeichner, szene, auge, o.geometry, o.material as THREE.Material, gruppe);
+      assert.equal(geo.instanceCount, alt.count);
+      for (const o of [alt, f]) o.onAfterRender(zeichner, szene, auge, o.geometry, o.material as THREE.Material, gruppe);
+      for (const o of [alt, f]) o.onBeforeShadow(zeichner, szene, kamera, auge, o.geometry, tiefe, gruppe);
+      assert.equal(geo.instanceCount, alt.count);
+      for (const o of [alt, f]) o.onAfterShadow(zeichner, szene, kamera, auge, o.geometry, tiefe, gruppe);
+      assert.equal(geo.instanceCount, alt.count);
+    }
+  }
+  console.log(`Kronenpaket: ${paket.anzahl} identische Kartentransformationen, Farben und Passwechsel.`);
+  // D573. Bei abgewandter Hüllnormale entfällt nur die direkte Sonne. Der
+  // Alpha-Test, die PBR-Beleuchtung und der Schattenpass bleiben identisch.
+  const licht = mitPaket(true);
+  const alt = paket.mesh.children[0], aktuell = licht.mesh.children[0];
+  assert(alt instanceof THREE.Mesh && aktuell instanceof THREE.Mesh);
+  assert(alt.material instanceof THREE.MeshStandardMaterial && aktuell.material instanceof THREE.MeshStandardMaterial);
+  assert(alt.customDepthMaterial && aktuell.customDepthMaterial);
+  for (const name of ['aHuelle','color']) {
+    const attribut: THREE.BufferAttribute | THREE.InterleavedBufferAttribute = aktuell.geometry.getAttribute(name);
+    assert(attribut instanceof THREE.InstancedBufferAttribute);
+    assert.equal(attribut.meshPerAttribute, 1);
+    assert.deepEqual(attribut.array, alt.geometry.getAttribute(name).array);
+  }
+  const standard = (material: THREE.Material) => {
+    const quelle = { ...THREE.ShaderLib.standard, uniforms: {} };
+    material.onBeforeCompile(quelle as Parameters<THREE.Material['onBeforeCompile']>[0], zeichner);
+    return quelle;
+  };
+  const a = standard(alt.material), b = standard(aktuell.material);
+  assert.notEqual(alt.material.customProgramCacheKey(), aktuell.material.customProgramCacheKey());
+  assert.equal(alt.material.roughness, aktuell.material.roughness);
+  assert.equal(alt.material.alphaTest, aktuell.material.alphaTest);
+  assert.equal(alt.material.alphaToCoverage, aktuell.material.alphaToCoverage);
+  assert.equal(shader(alt.customDepthMaterial).vertexShader, shader(aktuell.customDepthMaterial).vertexShader);
+  assert.equal(shader(alt.customDepthMaterial).fragmentShader, shader(aktuell.customDepthMaterial).fragmentShader);
+  assert.match(a.fragmentShader, /normal = normalize\(vNormal\)/);
+  assert.equal(a.vertexShader, b.vertexShader);
+  const anfang = 'if (dot(geometryNormal, directionalLight.direction) > 0.0) {';
+  const ab = b.fragmentShader.indexOf(anfang);
+  const schatten = b.fragmentShader.indexOf('getShadow( directionalShadowMap', ab);
+  const direkt = b.fragmentShader.indexOf('RE_Direct( directLight', schatten);
+  assert.ok(ab > 0 && schatten > ab && direkt > schatten);
+  const ende = b.fragmentShader.indexOf('\n}', direkt);
+  // Bis auf die Abfrage muss der komplette Shader des alten Pfads erhalten sein.
+  assert.equal(b.fragmentShader.slice(0,ab) + b.fragmentShader.slice(ab+anfang.length+1,ende)
+    + b.fragmentShader.slice(ende+2), a.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin));
+  assert.ok(b.fragmentShader.indexOf('uDurchlass * rueck') > ende);
+  assert.match(THREE.ShaderChunk.lights_physical_pars_fragment, /irradiance = dotNL \* directLight.color/);
+  console.log('Kronenlicht: direkte Sonne bedingt, PBR-Lichtsumme, Durchlicht und Schattenprogramme erhalten.');
+  licht.dispose();
+  paket.dispose();
   neu.dispose();
 } finally {
   THREE.TextureLoader.prototype.load = laden;
@@ -223,3 +316,205 @@ const deckungJeKachel = (atlas?: [number, number]) => {
 assert.deepEqual(deckungJeKachel(), [0, 3]);
 assert.deepEqual(deckungJeKachel([2, 1]), [1, 3]);
 console.log('Kronenatlas: Lichter Zweig und dichtes Laub behalten ihre eigene Deckung.');
+
+// D567. Jede Teilgruppe muss dieselben Karten wie der bisherige Zufallspräfix
+// zeichnen. Prüfe wirklich eine Aufteilung, bei Tageslicht und nach LOD-Wechseln.
+function kronenprobe(teilen: boolean, frueh = true, buendel = false) {
+  THREE.TextureLoader.prototype.load = () => textur;
+  const alt = Object.getOwnPropertyDescriptor(globalThis,'location');
+  Object.defineProperty(globalThis,'location',{configurable:true,value:{search:'?laubteile='+Number(teilen)+'&laubfrueh='+Number(frueh)+'&laubbuendel='+Number(buendel)}});
+  try { return baueLaubkarten(huelle, 'laub', 91, .35, 100); }
+  finally {
+    THREE.TextureLoader.prototype.load = laden;
+    if (alt) Object.defineProperty(globalThis,'location',alt);
+    else Reflect.deleteProperty(globalThis,'location');
+  }
+}
+const ganz = kronenprobe(false), geteilt = kronenprobe(true);
+assert(geteilt.mesh.children.length > ganz.mesh.children.length);
+function auswahl(k: typeof ganz, abstand: number) {
+  k.mesh.scale.setScalar(100);
+  k.mesh.updateMatrixWorld(true);
+  const blick = new THREE.PerspectiveCamera(135,1,.1,600);
+  blick.position.set(0,abstand,0);
+  blick.lookAt(0,0,0);
+  blick.updateMatrixWorld();
+  const ids = [];
+  for (const f of k.mesh.children) {
+    assert(f instanceof THREE.InstancedMesh);
+    f.onBeforeRender(zeichner, szene, blick, f.geometry, f.material, gruppe);
+    for(let i=0;i<f.count;i++) {
+      f.getMatrixAt(i,m);
+      ids.push(m.elements[12]+','+m.elements[14]);
+    }
+    f.onAfterRender(zeichner, szene, blick, f.geometry, f.material, gruppe);
+  }
+  return ids.sort();
+}
+const kompakt = kronenprobe(true,true,true);
+assert(kompakt.mesh.children.length < geteilt.mesh.children.length);
+for (const d of [32,48,93,185,42]) {
+  const erwartet = auswahl(ganz,d);
+  assert.deepEqual(auswahl(geteilt,d),erwartet);
+  assert.deepEqual(auswahl(kompakt,d),erwartet);
+}
+console.log(`Kronenbündel: ${geteilt.mesh.children.length} → ${kompakt.mesh.children.length} Felder, identische Karten bei fünf Abständen.`);
+ganz.dispose(); geteilt.dispose();
+
+// D568. Erst der Spiegel, dann der Sonnenwurf, zuletzt die Hauptkamera.
+// Im Spiegel verworfene Felder müssen die Schatten-LOD trotzdem übernehmen.
+const spaet = kronenprobe(true, false), frueh = kronenprobe(true);
+const spiegel = new THREE.PerspectiveCamera(26, 1, .2, 400);
+const haupt = new THREE.PerspectiveCamera(42, 16/9, .2, 400);
+const sonne = new THREE.OrthographicCamera(-36, 36, 30, -30, .1, 400);
+const fenster = spiegel.clone();
+fenster.setViewOffset(720,720,200,200,320,320);
+const ansicht = (k: THREE.Camera) => {
+  k.updateMatrixWorld();
+  return new THREE.Frustum().setFromProjectionMatrix(m.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse));
+};
+const kosten = new Map([[spaet,[0,0,0]], [frueh,[0,0,0]], [kompakt,[0,0,0]]]);
+const ort = new THREE.Vector3();
+function durchgang(k: typeof ganz, auge: THREE.Camera, pass: number, karten?: string[]) {
+  const sicht = ansicht(auge);
+  const fenster: THREE.Frustum = auge.userData.laubSpiegelsicht ?? sicht;
+  return k.mesh.children.map(f => {
+    assert(f instanceof THREE.InstancedMesh);
+    if (!f.intersectsFrustum(sicht)) return 0;
+    kosten.get(k)![pass]++;
+    if (auge === sonne) f.onBeforeShadow(zeichner, szene, haupt, sonne, f.geometry, tiefe, gruppe);
+    else f.onBeforeRender(zeichner, szene, auge, f.geometry, f.material, gruppe);
+    const n = f.count;
+    // Ein Bündel darf außen zusätzliche Karten einreichen. Innerhalb des
+    // tatsächlichen Bildfensters müssen die Saatpunkte übereinstimmen.
+    if (karten) for (let i=0; i<n; i++) {
+      f.getMatrixAt(i,m);
+      ort.setFromMatrixPosition(m).applyMatrix4(f.matrixWorld);
+      if (fenster.containsPoint(ort)) karten.push(m.elements[12]+','+m.elements[14]);
+    }
+    if (auge === sonne) f.onAfterShadow(zeichner, szene, haupt, sonne, f.geometry, tiefe, gruppe);
+    else f.onAfterRender(zeichner, szene, auge, f.geometry, f.material, gruppe);
+    return n;
+  });
+}
+for (let schritt = 0; schritt < 16; schritt++) {
+  for (const k of [spaet,frueh,kompakt]) {
+    k.mesh.scale.setScalar(100);
+    k.mesh.rotation.y = Math.floor(schritt / 4) * .32;
+    k.mesh.position.x = Math.floor(schritt / 5) * 7;
+    k.mesh.updateMatrixWorld(true);
+  }
+  const x = schritt * 6 - 50;
+  spiegel.position.set(x,-(schritt % 4) * 35 - 30,0);
+  spiegel.lookAt(x,0,0);
+  fenster.position.copy(spiegel.position);
+  fenster.quaternion.copy(spiegel.quaternion);
+  spiegel.userData.laubSpiegelsicht = ansicht(fenster);
+  haupt.position.set(-x,22,10);
+  haupt.lookAt(-x,0,0);
+  sonne.position.set(-x,150,0);
+  sonne.lookAt(-x,0,0);
+  for (const [i,auge] of [spiegel,sonne,haupt].entries()) {
+    const alt: string[] = [], neu: string[] = [];
+    assert.deepEqual(durchgang(frueh,auge,i,alt), durchgang(spaet,auge,i));
+    durchgang(kompakt,auge,i,neu);
+    assert.deepEqual(neu.sort(),alt.sort());
+  }
+}
+const vorherAnzahl = kosten.get(spaet)!, nachherAnzahl = kosten.get(frueh)!;
+assert.ok(nachherAnzahl.every((n,i) => n > 0 && n < vorherAnzahl[i]));
+console.log(`Kronenfelder Spiegel/Schatten/Hauptbild: ${vorherAnzahl} → ${nachherAnzahl}, identische Karten je Teilfeld.`);
+const buendelAnzahl = kosten.get(kompakt)!;
+assert.ok(buendelAnzahl.every((n,i) => n > 0 && n < nachherAnzahl[i]));
+console.log(`Kronenbündel Spiegel/Schatten/Hauptbild: ${nachherAnzahl} → ${buendelAnzahl}, identische sichtbare Mittelpunkte.`);
+spaet.dispose(); frueh.dispose(); kompakt.dispose();
+
+// D574. Three prüft die Hauptkamera zuerst, zeichnet die Sonne aber vor
+// der Farbliste. Ein leerer Spiegel darf die nächste Schatten-LOD nicht ändern.
+{
+  const ladenVorher = THREE.TextureLoader.prototype.load;
+  const ort = Object.getOwnPropertyDescriptor(globalThis,'location');
+  function probe(verbund = false) {
+    Object.defineProperty(globalThis,'location',{configurable:true,value:{search:'?kronenpaket=1&laubteile=1&laubbuendel=1&laubpuffer='+Number(verbund)}});
+    THREE.TextureLoader.prototype.load = () => textur;
+    try { return baueLaubkarten(huelle,'laub',91,.35,100,true); }
+    finally {
+      THREE.TextureLoader.prototype.load=ladenVorher;
+      if (ort) Object.defineProperty(globalThis,'location',ort);
+      else Reflect.deleteProperty(globalThis,'location');
+    }
+  }
+  const ohne=probe(), mit=probe(), gepackt=probe(true);
+  assert.equal(gepackt.mesh.children.length,mit.mesh.children.length);
+  for (const [i,feld] of gepackt.mesh.children.entries()) {
+    const vorher = mit.mesh.children[i];
+    assert(feld instanceof THREE.Mesh && vorher instanceof THREE.Mesh);
+    const karte = feld.geometry.getAttribute('aKarte');
+    assert(karte instanceof THREE.InterleavedBufferAttribute && karte.data instanceof THREE.InstancedInterleavedBuffer);
+    assert.equal(karte.data.stride,16);
+    for (const name of ['aKarte','aHuelle','color','aKachel']) {
+      const alt: THREE.BufferAttribute | undefined = vorher.geometry.getAttribute(name);
+      const neu: THREE.InterleavedBufferAttribute | undefined = feld.geometry.getAttribute(name);
+      if (!alt) { assert.equal(neu,undefined); continue; }
+      assert(neu instanceof THREE.InterleavedBufferAttribute && neu.data === karte.data);
+      assert.equal(neu.count,alt.count);
+      assert.equal(neu.itemSize,alt.itemSize);
+      for (let j=0; j<neu.count; j++) for (let k=0; k<neu.itemSize; k++)
+        assert.equal(neu.array[j*16+neu.offset+k],alt.array[j*alt.itemSize+k]);
+    }
+  }
+  let eingespart=0;
+  function zeichne(k: typeof mit, schnell: boolean) {
+    const mengen: number[][] = [];
+    const gl = { render(_s: THREE.Scene, auge: THREE.Camera) {
+      const sicht=ansicht(auge);
+      const farbe=k.mesh.children.map(f=>f.intersectsFrustum(sicht));
+      function reihe(wurf: boolean) {
+        const licht=ansicht(sonne);
+        if (schnell && wurf) kronenschatten.add(licht);
+        sonne.userData.werfersicht=licht;
+        const anzahl=k.mesh.children.map((f,i)=>{
+          assert(f instanceof THREE.Mesh && f.geometry instanceof THREE.InstancedBufferGeometry);
+          if (!(wurf ? f.intersectsFrustum(licht) : farbe[i])) return 0;
+          if (k !== gepackt) eingespart+=schnell?-1:1;
+          if (wurf) f.onBeforeShadow(zeichner,szene,haupt,sonne,f.geometry,tiefe,gruppe);
+          else f.onBeforeRender(zeichner,szene,auge,f.geometry,f.material,gruppe);
+          const n=f.geometry.instanceCount;
+          if (wurf) f.onAfterShadow(zeichner,szene,haupt,sonne,f.geometry,tiefe,gruppe);
+          else f.onAfterRender(zeichner,szene,auge,f.geometry,f.material,gruppe);
+          return n;
+        });
+        kronenschatten.delete(licht);
+        mengen.push(anzahl);
+      }
+      if (auge===haupt) reihe(true);
+      reihe(false);
+    }};
+    for (const kamera of [spiegel,haupt]) {
+      if (schnell) zeichneKronensicht(gl as unknown as THREE.WebGLRenderer,szene,kamera);
+      else gl.render(szene,kamera);
+    }
+    return mengen;
+  }
+  for (let i=0;i<24;i++) {
+    for (const k of [ohne,mit,gepackt]) {
+      k.mesh.scale.setScalar(100);
+      k.mesh.rotation.y=i*.16;
+      k.mesh.updateMatrixWorld(true);
+    }
+    spiegel.position.set(6*i-60,-25-(i%3)*31,0);
+    spiegel.lookAt(6*i-60,0,0);
+    fenster.position.copy(spiegel.position); fenster.quaternion.copy(spiegel.quaternion);
+    spiegel.userData.laubSpiegelsicht=ansicht(fenster);
+    haupt.position.set(60-6*i,25,10);
+    haupt.lookAt(60-6*i,0,0);
+    sonne.position.set(60-6*i,120,0);
+    sonne.lookAt(60-6*i,0,0);
+    const erwartet=zeichne(ohne,false);
+    assert.deepEqual(zeichne(mit,true),erwartet);
+    assert.deepEqual(zeichne(gepackt,true),erwartet);
+  }
+  assert.ok(eingespart>0);
+  ohne.dispose(); mit.dispose(); gepackt.dispose();
+  console.log('Identische Blattzahl je Feld und Durchgang, eingesparte Aufrufe:',eingespart);
+}

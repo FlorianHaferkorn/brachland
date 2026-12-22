@@ -34,7 +34,12 @@ export function messroute(strecke) {
  * haben dieselbe Browser-Uhr wie die Echtzeitaufnahme.
  */
 export async function bereiteHofwestroute(seite, weg = messroute('hofwest')) {
-  await seite.evaluate(({ punkte, blick, weststrasse }) => {
+  return bereiteSpielweg(seite, weg, 65000);
+}
+
+export async function bereiteSpielweg(seite, weg, zeitlimit) {
+  if (!Number.isFinite(zeitlimit) || zeitlimit <= 0) throw Error('Zeitlimit für den Spielweg fehlt.');
+  await seite.evaluate(({ punkte, blick, weststrasse, zeitlimit }) => {
     const [sx, sz] = punkte[0];
     const kandidaten = window.__szene?.children.filter(o => o.type === 'Object3D'
       && Math.hypot(o.position.x - sx, o.position.z - sz) < 0.8);
@@ -89,7 +94,7 @@ export async function bereiteHofwestroute(seite, weg = messroute('hofwest')) {
           }
           letzterFortschritt = { x, z, zeit: gehzeit };
         }
-        if (jetzt - zustand.startMs > 65000) { ende('Route nach 65 s unvollständig.', jetzt); return; }
+        if (jetzt - zustand.startMs > zeitlimit) { ende('Route nach ' + zeitlimit / 1000 + ' s unvollständig.', jetzt); return; }
         const [tx, tz] = punkte[ziel];
         const soll = Math.atan2(x - tx, z - tz);
         const delta = Math.atan2(Math.sin(soll - gier), Math.cos(soll - gier));
@@ -102,13 +107,17 @@ export async function bereiteHofwestroute(seite, weg = messroute('hofwest')) {
       };
       requestAnimationFrame(schritt);
     }, { capture: true });
-  }, { punkte: weg.punkte, blick: weg.blick, weststrasse: weg.fahrbahnAb });
+  }, { punkte: weg.punkte, blick: weg.blick, weststrasse: weg.fahrbahnAb, zeitlimit });
 }
 
 export async function laufeHofwestroute(seite) {
+  return laufeSpielweg(seite, 70000);
+}
+
+export async function laufeSpielweg(seite, timeout) {
   await seite.keyboard.down('w');
   try {
-    await seite.waitForFunction(() => window.__hofwestroute.fertig, undefined, { polling: 250, timeout: 70000 });
+    await seite.waitForFunction(() => window.__hofwestroute.fertig, undefined, { polling: 250, timeout });
     return await seite.evaluate(() => window.__hofwestroute);
   } finally {
     await seite.keyboard.up('w');

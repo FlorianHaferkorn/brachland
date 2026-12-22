@@ -1,0 +1,144 @@
+import { test } from 'node:test';
+import { deepStrictEqual, doesNotMatch, equal, match, notEqual, ok } from 'node:assert/strict';
+import * as T from 'three';
+import { baueWindMaterial } from '../src/world/windmaterial.js';
+import { mitWeidensicht, WEIDENSICHT as w } from '../src/world/weidensicht.js';
+
+const gl = {} as T.WebGLRenderer;
+function quelle(m: T.Material, basis = T.ShaderLib.standard) {
+  const sh = { vertexShader: basis.vertexShader, fragmentShader: basis.fragmentShader,
+    uniforms: {} } as Parameters<T.Material['onBeforeCompile']>[0];
+  m.onBeforeCompile(sh, gl);
+  return sh;
+}
+
+function wehrfurt() {
+  const figur = new T.Object3D();
+  figur.position.set(1120.75, 41.30050702930432, 845.25);
+  figur.updateMatrixWorld();
+  const kamera = new T.PerspectiveCamera(55, 16 / 9, 0.2, 12000);
+  kamera.position.set(1120.75, 44.68790639300103, 850.9454125084947);
+  kamera.quaternion.set(-0.15931820661424587, 0, 0, 0.987227283375627);
+  kamera.updateMatrixWorld();
+  const { material, tiefe } = baueWindMaterial({ amplitude: 0, randFarbe: new T.Color(), randStaerke: 0.15,
+    loecher: 0.42, loecherSkala: 9, durchlass: 0.55, himmel: true });
+  ok(tiefe);
+  const ziel: { current: T.Object3D | null } = { current: figur };
+  return { material, tiefe, ziel, kamera, figur };
+}
+
+function binde() {
+  const { material, ziel, kamera, figur } = wehrfurt();
+  mitWeidensicht(material, kamera, ziel);
+  const sh = quelle(material);
+  const oben: T.Vector3 = sh.uniforms.uWeideOben.value, unten: T.Vector3 = sh.uniforms.uWeideUnten.value;
+  const zeichne = (k: T.Camera) => material.onBeforeRender(gl, new T.Scene(), k, new T.BufferGeometry(), figur, new T.Group());
+  zeichne(kamera);
+  return { oben, unten, kamera, zeichne, ziel, figur };
+}
+
+test('Weidenkrone erweitert nur den Farbshader und verwendet die vorhandenen Blattlöcher', () => {
+  const { material, tiefe, ziel, kamera } = wehrfurt();
+  const vorher = quelle(material), alt = quelle(tiefe, T.ShaderLib.depth);
+  const schluessel = material.customProgramCacheKey();
+  mitWeidensicht(material, kamera, ziel);
+  const neu = quelle(material);
+  notEqual(material.customProgramCacheKey(), schluessel);
+  equal(neu.vertexShader, vorher.vertexShader);
+  match(neu.fragmentShader, /schwelle \*= 1\.0 - offen;\s*\}\s*if \(schwelle < 0\.875\)/);
+  equal(neu.fragmentShader.match(/lochRauschen\(/g)?.length, vorher.fragmentShader.match(/lochRauschen\(/g)?.length);
+  doesNotMatch(neu.fragmentShader, /gl_FragCoord.*offen|uZeit.*offen/);
+  const schatten = quelle(tiefe, T.ShaderLib.depth);
+  equal(schatten.fragmentShader, alt.fragmentShader);
+  equal(schatten.vertexShader, alt.vertexShader);
+  equal(schatten.uniforms.uWeideOben, undefined);
+});
+
+test('Nur die Spielkamera öffnet den Blick, auch bei gleicher Spiegelmatrix und nach Zielwechsel', () => {
+  const { oben, unten, kamera, zeichne, ziel, figur } = binde();
+  const alt = oben.clone();
+  ok(oben.z > 5.9 && oben.z < 6 && unten.z > 6);
+  zeichne(kamera.clone());
+  equal(oben.z, 0);
+  zeichne(kamera);
+  deepStrictEqual(oben, alt);
+  figur.position.x += 1;
+  figur.updateMatrixWorld();
+  zeichne(kamera);
+  ok(Math.abs(oben.x * oben.z - 1) < 1e-8);
+  figur.visible = false;
+  zeichne(kamera);
+  equal(oben.z, 0);
+  ziel.current = null;
+  zeichne(kamera);
+  equal(oben.z, 0);
+});
+
+test('Aufgenommene Wehrfurt lässt die Mitte frei, erreicht weder Bildrand noch Blätter hinter der Figur', () => {
+  const { oben, unten } = binde();
+  const glatt = T.MathUtils.smoothstep;
+  const f = 270 / Math.tan(55 * Math.PI / 360);
+  // Die gemessene Blickachse hat weder seitlichen Versatz noch Rollwinkel.
+  const offen = (x: number, y: number, z: number) => {
+    const sx = (x - 480) / f, sy = (270 - y) / f;
+    const t = T.MathUtils.clamp((sy - oben.y) / (unten.y - oben.y), 0, 1);
+    const d = 1 / T.MathUtils.lerp(1 / oben.z, 1 / unten.z, t);
+    const quer = Math.hypot(sx, sy - T.MathUtils.lerp(oben.y, unten.y, t)) * Math.max(w.mindesttiefe, d);
+    return (1 - glatt(quer, w.innen, w.aussen)) * (1 - glatt(z * Math.hypot(1, sx, sy), w.nah, w.fern))
+      * glatt(d - z, 0.06, 0.38);
+  };
+  equal(offen(480, 270, 1.1), 1);
+  equal(offen(480, 350, 1.55), 1);
+  equal(offen(580, 270, 1.1), 0);
+  equal(offen(480, 450, 1.1), 0);
+  equal(offen(480, 270, 3.2), 0);
+  let wert = 1;
+  for (let i = 1; i <= 350; i++) {
+    const neu = offen(480, 270, i / 100);
+    ok(neu <= wert && wert - neu < 0.012);
+    wert = neu;
+  }
+  oben.z = unten.z = 1.3;
+  equal(offen(480, 270, 1.32), 0);
+  equal(offen(480, 270, 0.75), 1);
+});
+
+test('Die Auflichtung nutzt die vorhandene Lochprobe ohne zusätzlichen harten Schnitt', () => {
+  const { material, kamera, ziel } = wehrfurt();
+  const vorher = quelle(material).fragmentShader;
+  mitWeidensicht(material, kamera, ziel);
+  const neu = quelle(material).fragmentShader;
+  match(neu, /float entfernung = length\(vViewPosition\);/);
+  ok(neu.includes(`float amAuge = ${w.auflichtung} * (1.0 - smoothstep(${w.auge}, ${w.auslauf}, entfernung))`));
+  ok(neu.includes(`float amKoerper = ${w.durchblick} * (1.0 - smoothstep(${w.rumpf}, ${w.schulter}, seitlich))`));
+  ok(neu.includes(`smoothstep(${(w.bis-1).toFixed(1)}, ${w.bis.toFixed(1)}, entfernung)`));
+  match(neu, /schwelle \*= 1\.0 - davor \* max\(amAuge, amKoerper\);\s*schwelle \*= 1\.0 - offen;/);
+  equal(neu.match(/discard;/g)!.length, (vorher.match(/discard;/g)?.length ?? 0) + 1);
+  match(neu, /if \(offen >= 1\.0\) discard;/);
+});
+
+test('Nur vor der Figur, weich am Auge und in der zweiten Blattlage eng begrenzt', () => {
+  const glatt = T.MathUtils.smoothstep;
+  // Rest der Lochschwelle zusätzlich zur schmalen Öffnung der D677-Spielkamera.
+  function rest(meter: number, seitlich: number, vorsprung: number) {
+    const auge = w.auflichtung * (1 - glatt(meter, w.auge, w.auslauf));
+    const rumpf = w.durchblick * (1 - glatt(seitlich, w.rumpf, w.schulter))
+      * (1 - glatt(meter, w.bis-1, w.bis));
+    return 1 - glatt(vorsprung, .06, .38) * Math.max(auge, rumpf);
+  }
+  ok(rest(.31, 1.8, 4) > 0 && rest(.31, 1.8, 4) < .1);
+  ok(rest(1.1, 1.8, 4) < .4);
+  equal(rest(2.25, 1.8, 3), 1);
+  ok(rest(3.9, .18, 2) > 0 && rest(3.9, .18, 2) < .2);
+  equal(rest(3.9, .58, 2), 1);
+  equal(rest(6, .18, 1), 1);
+  equal(rest(1, .1, -.02), 1);
+  for (const quer of [0, .35, .58, 2]) {
+    let alt = rest(.2, quer, 5.8);
+    for (let i = 21; i <= 620; i++) {
+      const neu = rest(i/100, quer, 6-i/100);
+      ok(neu >= alt && neu - alt < .017 && neu <= 1);
+      alt = neu;
+    }
+  }
+});

@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { baueKampfwelt } from '../src/kampf/gegnerregister.js';
+import { neueMarke, kannReinigen } from '../src/kampf/echtzeit.js';
+import { drueckeReinigen, reinigenLage, GRIFF_MELDUNG } from '../src/kampf/markengriff.js';
+import { kampfbericht } from '../src/kampf/kampfende.js';
+import { folgenDerBegegnung } from '../src/spiel/begegnungen.js';
+import { LEERER_STAND, ergaenzeStand } from '../src/spiel/spielstand.js';
+import { verpacke, oeffne } from '../src/spiel/speicherformat.js';
+import { MARIONETTE, marionettenLage } from '../src/spiel/befall.js';
+import { FUCHSMASS, baueSpuerfuchsBewegung } from '../src/world/spuerfuchs-bewegung.js';
+
+function begegnung(tot: boolean) {
+  const w = baueKampfwelt(0, 0, 0, ['fuchs'], false, [0, -1], tot);
+  const f = w.gegner[0];
+  f.leben = 1;
+  f.phase = 'betaeubt';
+  w.marke = neueMarke();
+  w.marke.reinkultur = true;
+  w.ziel = f.id;
+  return w;
+}
+
+test('Der Endwirt verbraucht auch im offenen Fenster weder Reinkultur noch Ladung', () => {
+  const w = begegnung(true);
+  const zuvor = structuredClone(w.marke);
+  assert.equal(kannReinigen(w, w.gegner[0]), false);
+  assert.equal(reinigenLage(w)?.stufe, 'aus');
+  assert.equal(drueckeReinigen(w), 'wirtTot');
+  assert.match(GRIFF_MELDUNG.wirtTot, /Wirt ist tot/);
+  assert.deepEqual(w.marke, zuvor);
+  const lebend = begegnung(false);
+  lebend.gegner[0].zustand = 'verhaertet';
+  assert.equal(drueckeReinigen(lebend), 'begonnen');
+});
+
+test('Nur der neue Endwirt im Œntal erlischt. Keine Jagd, Heilung oder Revierbuchung', () => {
+  const w = begegnung(true);
+  const rahmen = { region: 'oental', zeit: 1, vorkommen: MARIONETTE.id, begegnung: MARIONETTE.id };
+  const vorher = structuredClone(LEERER_STAND);
+  assert.equal(marionettenLage(vorher, 'oental'), 'aktiv');
+  assert.equal(marionettenLage(vorher, 'fahlmoos'), 'bestand');
+  assert.equal(marionettenLage({ ...vorher, geheilt: ['flussvater'] }, 'oental'), 'erloschen');
+  assert.deepEqual(folgenDerBegegnung(vorher, kampfbericht(w, ['fuchs']), rahmen).stand, vorher);
+  w.gegner[0].phase = 'gefallen';
+  const bericht = kampfbericht(w, ['fuchs']);
+  const ergebnis = folgenDerBegegnung(vorher, bericht, rahmen);
+  assert.deepEqual(ergebnis.stand, { ...vorher, marionette: 'erloschen' });
+  assert.deepEqual(ergebnis.ereignisse, []);
+  assert.equal(ergebnis.getoetet + ergebnis.gereinigt, 0);
+  const laden = oeffne(verpacke(ergebnis.stand), ergaenzeStand);
+  assert(laden.art === 'ok');
+  assert.equal(marionettenLage(laden.huelle.spiel, 'oental'), 'erloschen');
+  const alt = structuredClone(vorher);
+  delete alt.marionette;
+  const altLaden = oeffne(verpacke(alt), ergaenzeStand);
+  assert(altLaden.art === 'ok');
+  assert.equal(marionettenLage(altLaden.huelle.spiel, 'oental'), 'bestand');
+  assert.equal(folgenDerBegegnung(altLaden.huelle.spiel, bericht, rahmen).getoetet, 1);
+  assert.equal(folgenDerBegegnung(vorher, bericht, { ...rahmen, vorkommen: 'spuerfuchs:269:313' }).getoetet, 1);
+});
+
+test('Der ausgelieferte Körper folgt derselben Bodenbahn in Welt und Kampf', async () => {
+  const daten = await readFile(new URL('../public/creatures/spuerfuchs-endwirt.glb', import.meta.url));
+  const modell = await new GLTFLoader().parseAsync(new Uint8Array(daten).buffer, '');
+  const pose = baueSpuerfuchsBewegung(modell, FUCHSMASS, x => x * .02);
+  try {
+    for (let i = 0; i < 90; i++) {
+      const z = -i / 120;
+      const schritt = pose.zeichne({ x: 0, y: 0, z, kurs: 0, tempo: 1, gang: 1 }, 1 / 60, i >= 45, i >= 45 ? Math.sin((i - 45) * Math.PI / 45) : 0);
+      assert.equal(pose.objekt.position.z, z);
+      assert.equal(schritt.fuesse.length, 4);
+      assert(schritt.fuesse.every(f => f.zeh.matrixWorld.elements.every(Number.isFinite)));
+    }
+  } finally { pose.loese(); }
+});

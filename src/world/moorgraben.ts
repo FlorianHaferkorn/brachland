@@ -1,5 +1,6 @@
 /** Unterbrochene Seggenhorste mit dunklem Wurzelfilz an kartierten Moorgräben. */
 import * as THREE from 'three';
+import { uferlage } from './bachbett.js';
 import type { Bandsatz } from './baender.js';
 import { baueInstanzsaum, saumZelle, type SaumInstanz } from './lesesteine.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
@@ -32,6 +33,36 @@ export function moorgrabenLagen(baeche: Bandsatz['baeche'], feld: HoehenFeld, fr
           hoehe: mass * (.69 + zufall() * .35) };
         const id = saumZelle(x,z), liste = zellen.get(id);
         if (liste) liste.push(instanz); else zellen.set(id, [instanz]);
+      }
+    }
+  }
+  return zellen;
+}
+
+/** Die Szene bündelt beide Säume in denselben Zellen. Die Grabenprobe
+ * bleibt unabhängig von den erodierten Bachprofilen im Höhenfeld. */
+export function uferseggenLagen(baeche: Bandsatz['baeche'], feld: HoehenFeld, frei: (x: number, z: number) => boolean) {
+  const zellen = moorgrabenLagen(baeche, feld, frei);
+  if (feld.bachbett) for (const st of feld.bachbett.teile.values()) {
+    const zufall = mulberry(Math.imul(Math.round(st.a.x*23),66170757)^Math.round(st.a.z*47));
+    for (const seite of [-1,1]) {
+      // Offenere Kiesbänke, dichtere Gruppen an der gegenüberliegenden Kante.
+      const kante = seite*st.a.bogen;
+      if (zufall()<.28-.18*kante) continue;
+      const ort = zufall(), groesse = .52+zufall()*.79, zahl = 2+Math.floor(zufall()*8);
+      for (let i=0;i<zahl;i++) {
+        const t = ort+(zufall()-zufall())*.45;
+        if(t<0 || t>1) continue;
+        const {x,z} = uferlage(st,t,seite,.06+.57*zufall()**2);
+        const p = feld.bachbett.profil(x,z);
+        if (!p || p.gewicht<.4 || p.rand<-.035 || p.rand>1 || !frei(x,z)) continue;
+        const y = hoeheAufFlaeche(feld,x,z);
+        if (y<p.pegel-.04 || y>p.pegel+.78) continue;
+        const mass = groesse*(.51+.65*zufall());
+        const instanz = {art:zufall()<.27 ? 1 : 0,x,y,z,winkel:zufall()*Math.PI*2,
+          breite:mass,tiefe:mass*(.74+.45*zufall()),hoehe:mass*(.68+.54*zufall())};
+        const id = saumZelle(x,z), liste = zellen.get(id);
+        if(liste) liste.push(instanz); else zellen.set(id,[instanz]);
       }
     }
   }
@@ -90,9 +121,18 @@ function seggenbult(alt: boolean) {
   return g;
 }
 
-export function baueMoorgrabensaum(baeche: Bandsatz['baeche'], feld: HoehenFeld, frei: (x: number,z: number) => boolean) {
+export function baueMoorgrabensaum(baeche: Bandsatz['baeche'], feld: HoehenFeld, frei: (x: number,z: number) => boolean, mitGraeben = true) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
-  const saum = baueInstanzsaum(moorgrabenLagen(baeche, feld, frei), [seggenbult(false), seggenbult(true)], material,
+  // Vor dem Wechsel der 32-m-Zellen unter die Böschung ziehen.
+  if (feld.bachbett) {
+    material.customProgramCacheKey = ()=>'uferhorst-1';
+    material.onBeforeCompile = shader=>{
+      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        transformed.y -= 1.24*smoothstep(48.,62.,distance(instanceMatrix[3].xz,cameraPosition.xz));`);
+    };
+  }
+  const saum = baueInstanzsaum(uferseggenLagen(mitGraeben ? baeche : new Map(), feld, frei), [seggenbult(false), seggenbult(true)], material,
     ['Grabenseggen', 'Grabenseggen mit Altlaub']);
   return { ...saum, entsorge() { saum.entsorge(); material.dispose(); } };
 }

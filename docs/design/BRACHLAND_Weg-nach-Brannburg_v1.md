@@ -6,9 +6,8 @@ shelf-life-days: 90
 
 > Entwurf mit Daten zu Story-Bibel v2 §6 Schritt 0 (D381): Das Spiel beginnt draussen, man kämpft sich zur Enklave
 > durch, und dieser Weg ist die Lehrstrecke — ohne Texttafeln, die Welt lehrt. Die Strecke liegt als Datensatz in
-> `content/strecken/weg-nach-brannburg.json` (Schema `Strecke`). **Nicht gebaut:** Das Spiel liest sie nicht; kein
-> Gegner steht, der Spielbeginn ist nicht umgestellt. Offen/erledigt steht im Ledger (`docs/_INDEX.md` A-26), nicht hier.
-> Nichts davon am M1 gesehen oder gespielt; alle Kampfzahlen sind Bot-Messung.
+> `content/strecken/weg-nach-brannburg.json` (Schema `Strecke`). D604 verbindet den Start und die Begrüßung mit dem Spiel. Die Aufstellung der Gegner folgt eigenen Regeln.
+> Offene Fragen stehen im Ledger unter A-26. Die Kampfzahlen stammen aus Bot-Messungen.
 
 Weltkoordinaten wie in `BRACHLAND_Enklave_Lage_v2.md`: Meter, Regionsmitte 0/0, x nach Osten, z nach Süden (negatives
 z = Norden). Höhen bilinear aus dem Raster `public/world/oental.json` (384 × 384, 10,4 m je Zelle), Wege aus
@@ -30,8 +29,7 @@ z = Norden). Höhen bilinear aus dem Raster `public/world/oental.json` (384 × 3
 Bäume und Häuser). Deshalb führt das erste Bild über **Rauch** (§3, Station 1), nicht über Dächer; Dächer sieht man
 erst ab den Höfen (+2,0 m) und am besten von der Oberkante des Steigs (+3,9 m).
 
-`start` steht als vorbereitetes Feld in der Strecke. Der wirksame Spielbeginn bleibt die Konstante im Code; weil
-beide auf 0/0 liegen, ändert die spätere Umstellung nur den Blick (A-26.1).
+Beim regulären Neubeginn liefert `start` den Ort 0/0 und die Blickrichtung −77°. Die Kamera übernimmt den Blick in Radiant (D604).
 
 ## 2. Route
 
@@ -249,7 +247,7 @@ Fundstück eines verborgenen Orts; Ankunft bei einem Bewohner der Enklave; alle 
 
 Nichts davon ist gebaut. Reihenfolge nach Abhängigkeit.
 
-1. **Lader.** `STRECKEN` in `src/data/inhalte.ts` (wie `WANDERFIGUREN`), damit die Daten auch im Browser geprüft sind.
+1. **Lader.** D604 prüft diese Strecke in `src/spiel/lehrstrecke.ts` beim Import mit dem Schema `Strecke`.
 2. **Reinigen im Spiel** (offen seit D376/D379): `Kampfwelt.marke` in `src/kampf/Kampfplatz.tsx` verdrahten, Eingabe,
    Animation, Anzeige „greifbar“ und Fortschritt am Tier, Markenladung im Spielstand. Ohne das hat Station 4 nichts zu lehren.
 3. **Streckengegner in der Welt.** Die Wegelager stehen als Konstante `WEGELAGER` in `src/main.tsx` (Ort, Versatz,
@@ -259,11 +257,8 @@ Nichts davon ist gebaut. Reihenfolge nach Abhängigkeit.
 4. **Ausgang je Station im Spielstand:** getötet, gereinigt oder umgangen. Gereinigte bleiben als reine Tiere stehen
    und greifen nicht an (Bibel §2) — Station 5 braucht den grasenden Keiler.
 5. **Rast lädt die Marke**, im ruhigen Revier (D379). Heute heilt die Rast nur.
-6. **Spielbeginn aus den Daten:** `LEERER_STAND.position` und ein Startblick aus `Strecke.start` statt der Konstante.
-   Ort ist gleich (0/0), neu ist nur der Blick. **Umschalten erst am M1.** Dazu: wo man aufwacht, wenn man vor der
-   ersten Rast fällt (heute ist `letzteZuflucht` dann leer).
-7. **Erstsatz bei der Ankunft:** `src/ui/Ortsfenster.tsx` zeigt `Ort.text`; für `ankunft.text` braucht es „zum ersten
-   Mal angesprochen“ (steht in `stand.orte`) und die Strecke als Quelle.
+6. **Spielbeginn aus den Daten.** D604 liest Ort und Blick aus `Strecke.start`. Das Aufwachen vor der ersten Rast ist davon unabhängig.
+7. **Erstsatz bei der Ankunft.** D604 nutzt vor dem Eintrag in `stand.orte` beim ersten Gespräch `ankunft.text`. Danach gilt wieder der Ortstext.
 8. **Bilder als Set-Pieces:** Rauchfahne über Brannburg (Blickführung von Station 1 und 3), aufgewühlter Steig, Wagen
    im Hof, Kreidetafel am Rolltor, Steg mit Blechschild, zugemauerte Tür mit Blechdosen. Jedes mit Vorher/Nachher-Bildpaar.
 9. **Wildvorkommen im Korridor.** `src/world/vorkommen.ts` setzt Wurzelkeiler auf jede Wiese und Sporenhähne in den

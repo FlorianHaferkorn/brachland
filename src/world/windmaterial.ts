@@ -19,6 +19,8 @@
 import * as THREE from 'three';
 
 export interface WindMaterialWerte {
+  /** Geglättete Flächennormalen am Tierkörper. */
+  fell?: boolean;
   /** Ausschlag der Krone in Metern bei vollem Windattribut. */
   amplitude: number;
   /** Farbe des Silhouettenlichts — sollte zur Himmelsfarbe passen. */
@@ -687,7 +689,7 @@ export function baueWindMaterial(w: WindMaterialWerte, basis?: THREE.Material): 
   const material = basis instanceof THREE.MeshStandardMaterial
     ? (basis.clone() as THREE.MeshStandardMaterial)
     : new THREE.MeshStandardMaterial({
-        vertexColors: true, flatShading: true, roughness: 0.95, metalness: 0,
+        vertexColors: true, flatShading: !w.fell, roughness: 0.95, metalness: 0,
       });
 
   // Eine gemeinsame Textur und UV für Sicht- und Schattenpass. glTF zählt v von oben,

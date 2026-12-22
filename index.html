@@ -29,7 +29,18 @@
          Ein festes `oental.json` holte im Fahlmoos 1,3 MB, die niemand liest. -->
     <script>
       (function () {
-        var r = (new URLSearchParams(location.search).get('region') || '').trim().toLowerCase() || 'oental';
+        // Ohne Verbindung lädt die Weltverwaltung direkt aus dem lokalen Speicher.
+        if (navigator.onLine === false) return;
+        // Beim Fortsetzen steht die Region erst nach dem Lesen des Platzes fest.
+        if (location.pathname === '/' && (!location.search || location.search === '?held=editor') && !location.hash) return;
+        if (history.state?.brachlandWiederaufnahme?.pfad === location.pathname + location.search + location.hash) return;
+        var p = new URLSearchParams(location.search);
+        // Bei einer Reise hat der Herkunftsort womöglich schon beide
+        // Karten im lokalen Weltcache. Erst dort nachsehen.
+        if (p.has('reise')) return;
+        // Ohne ausdrückliche Region entscheidet erst die Ortsakte über die Karte.
+        if (p.has('ziel') && !p.has('region')) return;
+        var r = (p.get('region') || '').trim().toLowerCase() || 'oental';
         if (!/^[a-z0-9-]+$/.test(r)) return;
         var l = document.createElement('link');
         l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = '/world/' + r + '.json';
@@ -43,6 +54,6 @@
   </head>
   <body>
     <div id="app"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/start.ts"></script>
   </body>
 </html>

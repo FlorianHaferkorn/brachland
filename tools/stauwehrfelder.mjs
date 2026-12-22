@@ -22,20 +22,21 @@ scene.traverse(o => {
   const g = o.geometry, pos = g.getAttribute('position'), index = g.getIndex();
   g.computeBoundingBox();
   const min = g.boundingBox.min, groesse = g.boundingBox.getSize(new Vector3());
-  const boxen = Array.from({ length: 9 }, () => new Box3());
+  const seite = 8, raster = seite * seite;
+  const boxen = Array.from({ length: raster }, () => new Box3());
   const ecken = [new Vector3(), new Vector3(), new Vector3()], mitte = new Vector3();
-  // Ein Lauf codiert (Dreieckzahl × 9 + Feldnummer). Die Indizes innerhalb eines Felds bleiben geordnet.
+  // Ein Lauf codiert (Dreieckzahl × Rastergröße + Feldnummer). Die Indizes innerhalb eines Felds bleiben geordnet.
   const laeufe = [];
   for (let i = 0; i < index.count; i += 3) {
     mitte.set(0, 0, 0);
     for (let j = 0; j < 3; j++) mitte.add(ecken[j].fromBufferAttribute(pos, index.getX(i + j)));
-    mitte.multiplyScalar(1 / 3).sub(min).divide(groesse).multiplyScalar(3);
-    const feld = Math.min(2, Math.floor(mitte.x)) + 3 * Math.min(2, Math.floor(mitte.z));
+    mitte.multiplyScalar(1 / 3).sub(min).divide(groesse).multiplyScalar(seite);
+    const feld = Math.min(seite-1, Math.floor(mitte.x)) + seite * Math.min(seite-1, Math.floor(mitte.z));
     for (const ecke of ecken) boxen[feld].expandByPoint(ecke);
-    if (laeufe.length && laeufe.at(-1) % 9 === feld) laeufe[laeufe.length - 1] += 9;
-    else laeufe.push(9 + feld);
+    if (laeufe.length && laeufe.at(-1) % raster === feld) laeufe[laeufe.length - 1] += raster;
+    else laeufe.push(raster + feld);
   }
-  register.netze[o.name] = { laeufe, boxen: boxen.map(b => b.isEmpty() ? [] : [...b.min.toArray(), ...b.max.toArray()]) };
+  register.netze[o.name] = { raster, laeufe, boxen: boxen.map(b => b.isEmpty() ? [] : [...b.min.toArray(), ...b.max.toArray()]) };
   if (o.name === 'WaldHolz' || o.name === 'Schilf') {
     // Dieselben GLB-Positionen dienen auch als Schattenattribute. Nur deren
     // Indizes vereinigen sich über Nähte in Farbe, Normalen oder UV hinweg.
@@ -46,13 +47,13 @@ scene.traverse(o => {
       vertreter[i] = nummer.get(schluessel);
     }
     const anzahl = boxen.map(() => 0);
-    for (const lauf of laeufe) anzahl[lauf % 9] += Math.floor(lauf / 9) * 3;
+    for (const lauf of laeufe) anzahl[lauf % raster] += Math.floor(lauf / raster) * 3;
     let summe = 0, von = 0;
     const zeiger = anzahl.map(n => { const beginn = summe; summe += n; return beginn; });
     const indizes = new Uint32Array(index.count);
     for (const lauf of laeufe) {
-      const ende = von + Math.floor(lauf / 9) * 3;
-      while (von < ende) indizes[zeiger[lauf % 9]++] = vertreter[index.getX(von++)];
+      const ende = von + Math.floor(lauf / raster) * 3;
+      while (von < ende) indizes[zeiger[lauf % raster]++] = vertreter[index.getX(von++)];
     }
     const paket = MeshoptEncoder.encodeIndexSequence(new Uint8Array(indizes.buffer), indizes.length, 4);
     register.netze[o.name].schatten = { ab: schattenbytes.reduce((n, p) => n + p.length, 0), bytes: paket.length, anzahl: indizes.length };

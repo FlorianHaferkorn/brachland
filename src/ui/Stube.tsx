@@ -10,6 +10,7 @@
  * wären auf dem Zielgerät ein halber Frame zu viel.
  */
 import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -17,7 +18,7 @@ import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Ort } from '../data/schema.js';
 import { baueStube, type InnenArt } from '../world/stube.js';
 import { PALETTE } from '../world/palette.js';
-import { bewohnerWahl, HELD_CLIPS, legeWahlAn } from '../spieler/held.js';
+import { bewohnerWahl, HELD_CLIPS, legeGestaltAn } from '../spieler/held.js';
 
 const S = PALETTE.stube;
 
@@ -29,14 +30,15 @@ function fensterLicht(tageszeit: number): { farbe: THREE.Color; staerke: number 
   return rand ? { farbe: new THREE.Color(S.fensterAbend), staerke: 2.2 } : { farbe: new THREE.Color(S.fensterTag), staerke: 2.6 };
 }
 
-type Bewohnerbild = { figur: string; blick: number; farben?: Ort['farben'] };
+type Bewohnerbild = { ortId: string; figur: string; blick: number; farben?: Ort['farben'] };
 
-function Raum({ art, id, tageszeit, bewohner }: {
+function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
+  spindOffen?: boolean;
   art: InnenArt; id: string; tageszeit: number;
   /** Wer hier wohnt; `null` bei einer Zuflucht — die ist leer. */
   bewohner: Bewohnerbild | null;
 }) {
-  const bau = useMemo(() => baueStube(art, id), [art, id]);
+  const bau = useMemo(() => baueStube(art, id, spindOffen), [art, id, spindOffen]);
   useEffect(() => () => bau.geometrie.dispose(), [bau]);
   const material = useMemo(() => new THREE.MeshStandardMaterial({
     vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0,
@@ -44,17 +46,23 @@ function Raum({ art, id, tageszeit, bewohner }: {
   const licht = useMemo(() => fensterLicht(tageszeit), [tageszeit]);
   const glut = useRef<THREE.PointLight>(null);
   const uhr = useRef(0);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+  // Am Tresen bleibt der Blick in der Tür, der Gesprächspartner links neben dem Dialog.
+  const amTresen = id === 'dorf-wirt';
+  const nahAmTresen = amTresen && size.width >= 880 && size.width >= 1.2 * size.height;
+  const ziel = useMemo<[number, number, number]>(() => nahAmTresen
+    ? [bau.figur.ort[0], 1.13, bau.figur.ort[2]] : bau.kamera.ziel, [bau, nahAmTresen]);
 
   useEffect(() => {
     camera.position.set(...bau.kamera.ort);
-    camera.lookAt(...bau.kamera.ziel);
+    camera.lookAt(...ziel);
     // Die Karte des Ortsfensters steht rechts: Bild per Lens-Shift nach links schieben, statt die
     // Kamera zu drehen — so bleibt die Perspektive die aus der Tür.
     const cam = camera as THREE.PerspectiveCamera;
-    cam.filmOffset = 9;
+    cam.fov = nahAmTresen ? 29 : 52;
+    cam.filmOffset = nahAmTresen ? 6.1 : 9;
     cam.updateProjectionMatrix();
-  }, [camera, bau]);
+  }, [camera, bau, ziel, nahAmTresen]);
 
   useFrame((_, dt) => {
     uhr.current += dt;
@@ -63,7 +71,7 @@ function Raum({ art, id, tageszeit, bewohner }: {
     // Die Kamera atmet: Man steht in der Tür, man ist kein Stativ.
     camera.position.x = bau.kamera.ort[0] + Math.sin(uhr.current * 0.3) * 0.05;
     camera.position.y = bau.kamera.ort[1] + Math.sin(uhr.current * 0.47) * 0.02;
-    camera.lookAt(...bau.kamera.ziel);
+    camera.lookAt(...ziel);
   });
 
   const [fx, fy, fz] = bau.fenster.mitte;
@@ -80,7 +88,15 @@ function Raum({ art, id, tageszeit, bewohner }: {
                  color={licht.farbe} intensity={licht.staerke * 6} castShadow
                  shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
       <pointLight ref={glut} position={bau.glut} color={S.glut} intensity={2.4} distance={6} decay={1.8} castShadow />
-      <hemisphereLight args={[S.fensterTag, S.erde, 0.45]} />
+      <hemisphereLight args={[S.fensterTag, S.erde, amTresen ? .85 : .45]} />
+      {/* Streulicht aus der offenen Tür, an die gleiche Tageszeit wie das Fenster gebunden. */}
+      {amTresen && (
+        <pointLight position={[-.25, 2.15, 2.4]} color={licht.farbe}
+                    intensity={licht.staerke * 10} distance={8} decay={1.6} />
+      )}
+      {spindOffen !== undefined && (
+        <pointLight position={[-0.3, 1.8, 1.75]} color={licht.farbe} intensity={licht.staerke * 4.5} distance={5} />
+      )}
       {bewohner && (
         <Suspense fallback={null}>
           <Bewohner {...bewohner} ort={bau.figur.ort} drehung={bau.figur.drehung} />
@@ -90,22 +106,26 @@ function Raum({ art, id, tageszeit, bewohner }: {
   );
 }
 
-function Bewohner({ figur, blick, farben, ort, drehung }: {
+function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
+  ortId: string;
   figur: string; blick: number; farben?: Ort['farben'];
   ort: [number, number, number]; drehung: number;
 }) {
-  const wahl = useMemo(() => bewohnerWahl(figur, blick, farben), [figur, blick, farben]);
+  const wahl = useMemo(() => bewohnerWahl(figur, blick, farben, ortId), [figur, blick, farben, ortId]);
   // Dieselbe leichte Gestalt wie draussen (D176) — wer drinnen steht, ist der von der Strasse.
   const g1 = useGLTF(wahl ? `/figuren/held/${wahl.koerper}-${wahl.kleid}-leicht.glb` : `/figuren/${figur}.glb`);
   const g2 = useGLTF(wahl ? HELD_CLIPS : `/figuren/${figur}.glb`);
   const scene = useMemo(() => klonSkelett(g1.scene), [g1.scene]);
+  const schuerze = useRef<ReturnType<typeof baueWirtSchuerze>>(null);
   useEffect(() => {
-    if (wahl) legeWahlAn(scene, wahl);
+    if (wahl) legeGestaltAn(scene, wahl);
     scene.traverse(o => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
     });
-  }, [scene, wahl]);
+    if (ortId === 'dorf-wirt' && wahl) schuerze.current = baueWirtSchuerze(scene);
+    return () => { schuerze.current?.loese(); schuerze.current = null; };
+  }, [scene, wahl, ortId]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   useEffect(() => {
     const clips = wahl ? g2.animations : g1.animations;
@@ -113,21 +133,21 @@ function Bewohner({ figur, blick, farben, ort, drehung }: {
     if (c) mixer.clipAction(c).play();
     return () => { mixer.stopAllAction(); };
   }, [mixer, g1.animations, g2.animations, wahl]);
-  useFrame((_, dt) => mixer.update(dt));
+  useFrame((_, dt) => { mixer.update(dt); schuerze.current?.passeAn(); });
   // Die Gestalten schauen nach −z; `drehung` 0 heisst im Raum: zur Tür, also +π.
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;
 }
 
-export function Stube({ ort, tageszeit }: { ort: Ort; tageszeit: number }) {
+export function Stube({ ort, tageszeit, spindOffen }: { ort: Ort; tageszeit: number; spindOffen?: boolean }) {
   const bewohner = useMemo<Bewohnerbild | null>(() => (ort.art === 'bewohner' && ort.figur
-    ? { figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort]);
+    ? { ortId: ort.id, figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort]);
   if (!ort.innen) return null;
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c' }}>
       <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 52, near: 0.05, far: 40 }}
               gl={{ antialias: true }}
               onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 4, 14); scene.background = new THREE.Color('#0b0d0c'); }}>
-        <Raum art={ort.innen} id={ort.id} tageszeit={tageszeit} bewohner={bewohner} />
+        <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} bewohner={bewohner} />
       </Canvas>
     </div>
   );

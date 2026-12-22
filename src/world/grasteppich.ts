@@ -206,7 +206,7 @@ export function baueGrasteppich(
   const teppichspar = parameter.get('teppichspar') !== '0';
   const freieHalmwiese = !foto && !ORTS_BILDTAKT_AN && !HOF_GRAS_AN && teppichspar;
   const sparsam = (HOF_GRAS_AN || ORTS_BILDTAKT_AN || freieHalmwiese) && teppichspar;
-  const grasfensterweit = !viel && sparsam && (parameter.get('grasfensterweit') ?? (WELTLOOK_AN || WEHRUFER_AN ? '1' : '0')) === '1'
+  const grasfensterweit = !viel && sparsam && (parameter.get('grasfensterweit') ?? (WELTLOOK_AN || WEHRUFER_AN || ORTS_BILDTAKT_AN ? '1' : '0')) === '1'
     && parameter.get('halmfenster') !== '0' && parameter.get('schattenart') !== 'variance';
   const schneideAb = (bedingung: string) => sparsam
     ? `if (${bedingung}) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }` : '';
@@ -238,7 +238,11 @@ export function baueGrasteppich(
   const kachelnAn = (HOF_BILDTAKT_AN && HOF_GRAS_AN && !foto) || nurWiesenbereich || LOOK_FELS_AN || freieHalmwiese || grasfensterweit;
   // VSM zeichnet auch reine Schattenempfänger zwischen Kameraprüfung und Farbpass.
   const halmfenster = grasfensterweit || (freieHalmwiese && !viel && parameter.get('schattenart') !== 'variance' && parameter.get('halmfenster') !== '0');
-  const kachelZellen = kachelnAn ? Math.ceil(8 / zelle) : n;
+  // D574. Größere Fenster im Fernring ändern nur die Aufteilung der
+  // ganzzahligen Rasterkoordinaten, die Shader-Saat und Halme bleiben gleich.
+  const fernfenster = WEHRUFER_AN && innen > 0 && grasfensterweit && !nurWiesenbereich
+    && parameter.get('fernfenster') !== '0';
+  const kachelZellen = kachelnAn ? Math.ceil((fernfenster ? 16 : 8) / zelle) : n;
 
   let daten = new Float32Array(FELD_TEXEL * FELD_TEXEL * 4);
   const feldTextur = new THREE.DataTexture(daten, FELD_TEXEL, FELD_TEXEL, THREE.RGBAFormat, THREE.FloatType);

@@ -14,6 +14,8 @@ if (process.argv.includes('--referenzgeraet') && !(process.platform === 'darwin'
   process.exit(0);
 }
 
+// MESS_HOFSPUR=1 npm run test:hof behält beide Fahrten und alle Prüfgrenzen bei.
+if (process.env.MESS_HOFSPUR === '1') console.warn('Hofdiagnose mit GPU-Timern und Tracing. Für die Abnahme ohne MESS_HOFSPUR wiederholen.');
 const name = 'hoftest-' + Date.now();
 const ausgabe = '.cache/mess/' + name;
 mkdirSync(ausgabe, { recursive: true });
@@ -100,7 +102,8 @@ try {
       const ms = t - d.route.bilder[i][0];
       return ms > 50 ? [{ ms, x, z, abschnitt: t <= d.route.westMs ? 'Hof' : 'Weststraße' }] : [];
     });
-    laeufe.push({ lauf, fps: d.fps, p95: d.p95Ms, max: d.maxMs, spitzen });
+    laeufe.push({ lauf, fps: d.fps, p95: d.p95Ms, max: d.maxMs, spitzen,
+      ...(d.hofspur ? { diagnose: '.cache/mess/' + lauf + '/' + d.hofspur } : {}) });
   }
   const befund = hofBefund(laeufe);
   // Ein abgebrochener zusätzlicher Profillauf darf die beiden fertigen Fahrten nicht verbergen.

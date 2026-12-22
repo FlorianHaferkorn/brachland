@@ -34,6 +34,7 @@ export const WEHRUFER_AN = zielort?.id === 'stauwehr' && suche.get('wehrufer') !
 /** Lichte Wegböschungen der regulären Welt sowie im Stauwehrprofil. */
 export const HANGWIESE_AN = (WELTLOOK_AN || WEHRUFER_AN) && suche.get('hangwiese') !== '0';
 export const WEGBRACHE_AN = KOLLAPS_AN || (WEHRUFER_AN && HANGWIESE_AN && suche.get('kollaps') !== '0');
+export const WEHRBETT_AN = (WEHRUFER_AN || WELTLOOK_AN) && suche.get('wehrbett') !== '0';
 export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');
 export const WALDWUCHS_AN = weltteil('waldwuchs') || an('waldwuchs');
 

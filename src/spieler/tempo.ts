@@ -57,6 +57,11 @@ export function renntempoAusAdresse(suche: string, laufen = BEWEGUNG.laufen): nu
  * Laufschritt, zehrt weiter nicht (D55). Am M1 mit `?renntempo=7` gegen 7,0 zu prüfen.
  */
 export const GEHEN = BEWEGUNG.laufen.gehen;
+
+/** Meldet Sprint aus dem Bodenschritt nach der Kollisionsauflösung. */
+export function istBodensprint(sprintVortrieb: boolean, trockenerBoden: boolean, tempo: number): boolean {
+  return sprintVortrieb && trockenerBoden && tempo > GEHEN + 0.02;
+}
 export const RENNEN = renntempoAusAdresse(typeof location === 'undefined' ? '' : location.search);
 
 /**

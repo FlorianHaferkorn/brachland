@@ -47,6 +47,20 @@ assert.ok(geo, 'Fernland ohne Geometrie');
 const pos = geo.getAttribute('position');
 const index = geo.getIndex();
 assert.ok(index, 'Ringpfad muss indiziert sein');
+// D619. Der Tageslauf darf das Netz wiederverwenden, solange selbst stark verändertes
+// Sonnenlicht und anderer Dunst in allen Puffern exakt denselben Inhalt ergeben.
+const nacht = baueFernland({ ...grund, detail: ring }, welt, {
+  dunst: '#192230', sonne: '#7fa2cc', sonneStaerke: 0.02, umgebung: '#050711', umgebungStaerke: 0.15,
+  sonnenstand: [-1, -0.5, 0.25], beweglicherDunst: true, glattesFernlicht: true,
+}, feinBis);
+assert.ok(nacht);
+assert.deepEqual(nacht.getIndex()?.array, index.array);
+assert.deepEqual(Object.keys(nacht.attributes), Object.keys(geo.attributes));
+for (const name of Object.keys(geo.attributes)) {
+  assert.deepEqual(nacht.getAttribute(name).array, geo.getAttribute(name).array, name);
+}
+nacht.dispose();
+
 for (let i = 0; i < pos.count * 3; i++) assert.ok(Number.isFinite(pos.array[i]), 'Vertex nicht endlich');
 
 const mLat = (gs + gn) / 2;

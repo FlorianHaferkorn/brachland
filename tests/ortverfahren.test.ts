@@ -5,6 +5,7 @@
  * (Helligkeit und Sättigung treffen, die Schatten nicht).
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -16,6 +17,24 @@ import {
 } from '../tools/ortlogik.js';
 
 const fels = Akte.parse(JSON.parse(readFileSync('tools/ort/felsmulde.json', 'utf8')));
+// Die Lichtdatei muss zur veröffentlichten Version und zum Raster des Laders passen.
+const verzeichnis = join('public', fels.spiel.ordner);
+const licht = readFileSync(join(verzeichnis, 'felsmulde-ortlicht.bin'));
+const register = JSON.parse(readFileSync(join(verzeichnis, 'register.json'), 'utf8'));
+assert.equal(register.bauwerke.find((b: { name: string }) => b.name === fels.id)?.ortlicht,
+  createHash('sha256').update(licht).digest('hex').slice(0, 16));
+const [version, nx, ny, nz] = new Float32Array(licht.buffer, licht.byteOffset, 11);
+const feldgroesse = nx * ny * nz * 4;
+assert.equal(version, 565);
+assert.equal(licht.length, 44 + 2 * feldgroesse);
+const himmel = licht.subarray(44, 44 + feldgroesse);
+assert.ok(himmel.some((v, i) => i % 4 === 3 && v < 100), 'Himmel ist teilweise abgeschattet');
+assert.ok(himmel.some((v, i) => i % 4 === 3 && v === 255), 'Freier Himmel ist vorhanden');
+assert.ok(himmel.some((v, i) => i % 4 !== 3 && v > 0), 'Himmelslicht wird reflektiert');
+const ruecklicht = licht.subarray(44 + feldgroesse);
+assert.ok(ruecklicht.some((v,i) => i % 4 !== 3 && v > 0), 'Sonnenlicht wird reflektiert');
+assert.ok(ruecklicht.some((v,i) => i % 4 === 3 && v > 128), 'Kronen mindern den Sonnendurchlass');
+assert.ok(ruecklicht.some((v,i) => i % 4 === 3 && v === 0), 'Außerhalb der Kronen bleibt die Sonne frei');
 const nah = (a: number, b: number, eps: number, text: string) => assert.ok(Math.abs(a - b) <= eps, `${text}: ${a} statt ${b}`);
 
 // Kamera: D445 `?kamera=-811,455.01,597.8,-795,455.56,601.0&fov=45.75`, Figur `?absetzen=-814,597.2,-101`
@@ -112,6 +131,11 @@ printf roh > "$2/$3-bauten.glb"
 printf gruen > "$2/$3-gruen.glb"
 printf '{"bauwerke":[{"name":"dorf","dateien":["bauten","gruen"]}]}' > "$2/register.json"`);
   schreibe('bin/npx', `#!/bin/bash
+if [[ $2 == tools/ortlicht.ts ]]; then
+  [[ $3 == dorf && -s $4 && -s $5 ]] || exit 3
+  cat "$4" "$5" > "$6"
+  exit "$LICHTFEHLER"
+fi
 for f in "$@"; do
   if [[ $f == *.glb ]]; then
     [[ -f $f ]] || exit 3
@@ -124,12 +148,18 @@ exit "$PACKFEHLER"`);
   const alt = { bauwerke: [nachbar, { name: 'dorf', dateien: ['bauten', 'wasser', 'boden'], boden }] };
   schreibe('public/register.json', JSON.stringify(alt));
   for (const teil of ['bauten', 'wasser', 'boden']) schreibe(`public/dorf-${teil}.glb`, 'alt');
-  for (const fehler of [1, 0, 0]) {
-    const lauf = spawnSync('bash', ['tools/ortkette.sh', 'szene.blend', 'dorf', 'terrain.json', 'bauten', 'public'], {
+  function backe(schritt: string, packfehler = 0, lichtfehler = 0) {
+    const nurLicht = schritt === 'ortlicht';
+    const lauf = spawnSync('bash', ['tools/ortkette.sh', nurLicht ? '-' : 'szene.blend', 'dorf',
+      nurLicht ? '-' : 'terrain.json', schritt, 'public'], {
       cwd: probe, encoding: 'utf8',
-      env: { ...process.env, BLENDER: 'blender', PATH: join(probe, 'bin') + ':' + process.env.PATH, PACKFEHLER: String(fehler) },
+      env: { ...process.env, BLENDER: 'blender', PATH: join(probe, 'bin') + ':' + process.env.PATH,
+        PACKFEHLER: String(packfehler), LICHTFEHLER: String(lichtfehler) },
     });
-    assert.equal(lauf.status, fehler, lauf.stderr + lauf.stdout);
+    assert.equal(lauf.status, packfehler || lichtfehler, lauf.stderr + lauf.stdout);
+  }
+  for (const fehler of [1, 0, 0]) {
+    backe('bauten', fehler);
     assert.deepEqual(JSON.parse(lies('public/register.json')), fehler ? alt : {
       bauwerke: [nachbar, { name: 'dorf', dateien: ['bauten', 'gruen', 'boden'], boden }],
     });
@@ -137,6 +167,26 @@ exit "$PACKFEHLER"`);
     if (!fehler) assert.equal(lies('public/dorf-gruen.glb'), 'gruengepackt');
     assert.equal(lies('public/dorf-wasser.glb'), 'alt');
   }
+  // Licht allein läuft ohne Blender. Beim Teilbacken stammen die neuen Bauten aus
+  // dem Zwischenordner und der bestehende Boden aus dem Zielordner.
+  mkdirSync(join(probe, 'tools/ort'));
+  schreibe('tools/ort/dorf.json', '{}');
+  schreibe('public/dorf-bauten.glb', 'bestand');
+  const lichtstand = (inhalt: string) => {
+    assert.equal(lies('public/dorf-ortlicht.bin'), inhalt);
+    const ortlicht = createHash('sha256').update(inhalt).digest('hex').slice(0, 16);
+    assert.deepEqual(JSON.parse(lies('public/register.json')), {
+      bauwerke: [nachbar, { name: 'dorf', dateien: ['bauten', 'gruen', 'boden'], boden, ortlicht }],
+    });
+  };
+  backe('ortlicht');
+  lichtstand('bestandalt');
+  backe('bauten', 0, 7);
+  lichtstand('bestandalt');
+  assert.equal(lies('public/dorf-bauten.glb'), 'bestand');
+  backe('bauten');
+  lichtstand('rohgepacktalt');
+  assert.equal(lies('public/dorf-bauten.glb'), 'rohgepackt');
 } finally {
   rmSync(probe, { recursive: true, force: true });
 }

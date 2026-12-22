@@ -25,7 +25,11 @@ Regenten liest er mehr vom Protokoll. Am Ende entscheidet er, wem das geheilte L
   Töten bleibt möglich und ist schneller; Reinigen kostet ein Zeitfenster, in dem der Brachgänger verwundbar ist.
 - **In der Welt:** Gereinigte Tiere bleiben als reine Tiere im Revier und greifen nicht mehr an. Ein Revier, in dem
   überwiegend gereinigt wurde, wird ruhiger; eines, in dem getötet wurde, wird leer. Beides ist sichtbar.
-- **Verhärtete** (Endstadium) lassen sich nur mit Reinkulturen reinigen — das sind die optionalen Bosse.
+- **Verhärtete** leben. Die Marke kann sie nur mit Reinkulturen reinigen. Das gilt auch für die optionalen Bosse.
+- **Mit dem Tod des Wirts endet die Heilbarkeit.** Wenn das Geflecht lebenswichtige Funktionen vollständig
+  übernommen hat, kann es den Körper weiterbewegen. Die Marke spürt dann nur noch das Geflecht.
+  Seine Zerstörung gilt weder als Jagd auf ein lebendes Tier noch als Rettung. Die Heilung des Tals
+  lässt den Antrieb versiegen. Der Wirt kehrt nicht zurück.
 - **Die Marke wächst** mit jedem Regenten: mehr Fassungsvermögen, ein Direktivkern als Elementarangriff
   (`BRACHLAND_Kernfunken_v1.md`), und ein weiteres Stück lesbares Protokoll.
   **Seit D411:** Als eigene Wirkung behält die Marke nur **Orten und Rufen** (Sensor, Rückruf); Elementangriffe kommen

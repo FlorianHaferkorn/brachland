@@ -1,18 +1,28 @@
 /** BRACHLAND — Karte, Beutel und Fundstücke des Brachgängers. */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { Wegtext } from '../spiel/oental-wegtext.js';
 import type { Weltdaten } from '../world/osm.js';
 // Im Bündel, nicht per fetch: Die Nennung muss auch im Flugmodus da sein, und
 // `herkunft.json` liegt nicht im Precache (nur js/css/html/glb, D82).
 import HERKUNFT from '../../public/herkunft.json';
-import { GEGENSTAENDE, FRAGMENTE, ORTE, nachMetern }
+import { GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, REGIONEN, WANDERFIGUREN, nachMetern, regionsMasse }
   from '../data/inhalte.js';
-import { zeichneKarte, zeichneMarken, type Kartenmarke } from './karte.js';
-import { aktionenVon } from '../spieler/eingabe.js';
+import { KARTENABSTAND, KARTENTEXTBREITE, kartenlayout,
+  zeichneKarte, zeichneMarken, type Kartenmarke } from './karte.js';
+import { aktiverPlatz, plaetze } from '../spiel/spielstand.js';
+import { INNENABSTAND, MENUEFARBE as FARBE, MenueRahmen, type Reiter } from './MenueRahmen.js';
+import type { LeerenPlatzStarten, PlatzFortsetzen, SpielstandAktionen } from './MenueUnterseiten.js';
+import { BeutelReiter } from './MenueBeutel.js';
+import { HeftGespraeche } from './HeftGespraeche.js';
+import { fahlmoosWegtext } from '../spiel/fahlmoos-wegtext.js';
 
-export type Reiter = 'karte' | 'beutel' | 'heft';
+export type { Reiter } from './MenueRahmen.js';
 
 export interface MenueProps {
   welt: Weltdaten;
+  /** Geladene Spielregion. Bei Messadressen gibt es keine Wegbeschreibung. */
+  region?: string;
+  wegtext?: Wegtext;
   beutel: Record<string, number>;
   /** Gelesene Fundstücke — die Leseliste. */
   fragmente: string[];
@@ -22,98 +32,61 @@ export interface MenueProps {
   /** Verfolgtes Auftragsziel, falls eines gesetzt ist. */
   ziel?: { x: number; z: number; name: string };
   onSchliessen: () => void;
+  /** Der Spielschalter besitzt die Menütaste und setzt den Rückgabefokus. */
+  schalterImSpiel?: boolean;
   /** Charakter-Editor öffnen (D175). */
   onFigur?: () => void;
   /** D355: Richtungskampf (vier Linien) an oder aus. */
   richtung?: boolean;
   onRichtung?: (an: boolean) => void;
+  spielstandAktionen?: SpielstandAktionen;
+  /** Prüft den Zielplatz und veranlasst bei Erfolg die Navigation. */
+  onPlatzFortsetzen?: PlatzFortsetzen;
+  /** Startet ausschließlich auf einem erneut als leer geprüften anderen Platz. */
+  onLeerenPlatzStarten?: LeerenPlatzStarten;
 }
 
-const FARBE = {
-  // Vollständig deckend, nicht `f2`. Bei 95 % schienen die Team-Zeilen, der
-  // Beuteltext und der Steuerungshinweis der Welt durch — auf einem Bildschirmfoto
-  // gut sichtbar, und in Bewegung noch schlechter, weil sich darunter etwas rührt.
-  grund: '#0d1210',
-  feld: '#131c19',
-  rand: '#2a3632',
-  akzent: '#3fd9a0',
-  text: '#9fb0a8',
-  matt: '#6f8079',
-  aus: '#5c6b64',
-};
-
-const REITER: [Reiter, string][] = [
-  ['karte', 'Karte'],
-  ['beutel', 'Beutel'],
-  ['heft', 'Heft'],
-];
-
 export function Menue(p: MenueProps) {
-  const [reiter, setReiter] = useState<Reiter>('karte');
-  useEffect(() => {
-    // D415: Aktion `menue` (Esc, Gamepad Start) aus `spieler/eingabe.ts`; `key` bleibt als Rückfall.
-    const auf = (e: KeyboardEvent) => { if (e.key === 'Escape' || aktionenVon(e.code).includes('menue')) p.onSchliessen(); };
-    window.addEventListener('keydown', auf);
-    return () => window.removeEventListener('keydown', auf);
-  }, [p.onSchliessen]);
+  const [auswahl, setAuswahl] = useState<string>();
+  function inhalt(reiter: Reiter) {
+    if (reiter === 'karte') return <KartenReiter {...p} />;
+    if (reiter === 'beutel') return <BeutelReiter beutel={p.beutel} gegenstaende={GEGENSTAENDE} auswahl={auswahl} onAuswahl={setAuswahl} />;
+    return <Heft {...p} />;
+  }
 
-  return (
-    <div style={{
-      // z-60, nicht 40: Die Bildratenanzeige in `main.tsx` liegt auf **50** (sie
-      // muss im Kampf über der Gegnerkarte stehen) und lag damit quer über der
-      // Reiterzeile. Der Kampfbildschirm liegt auf 40 — das Menü darf ihn nicht
-      // verdecken, tut es aber auch nicht: Im Kampf gibt es keinen Menüknopf.
-      position: 'fixed', inset: 0, zIndex: 60, background: FARBE.grund,
-      display: 'flex', flexDirection: 'column',
-      paddingTop: 'env(safe-area-inset-top, 0px)',
-      paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-    }}>
-      {/* Kopfzeile: Reiter links, Schliessen rechts. Schliessen ist immer an
-          derselben Stelle — in einem Menü, das man mitten im Gelände aufmacht,
-          ist der schnelle Rückweg die wichtigste Taste. */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 4, padding: '6px 8px',
-        borderBottom: `1px solid ${FARBE.rand}`, flexWrap: 'wrap',
-      }}>
-        {REITER.map(([id, text]) => (
-          <button key={id} onClick={() => setReiter(id)}
-            style={{
-              minHeight: 34, padding: '4px 11px', borderRadius: 7, fontSize: 12,
-              background: reiter === id ? '#1f2b27' : 'transparent',
-              border: `1px solid ${reiter === id ? FARBE.rand : 'transparent'}`,
-              color: reiter === id ? FARBE.akzent : FARBE.matt,
-            }}>{text}</button>
-        ))}
-        {p.onRichtung && <button onClick={() => p.onRichtung!(!p.richtung)}
-          title="Richtungskampf: Block und Angriff in vier Linien (ADR-0009)" style={{
-          minHeight: 34, padding: '4px 11px', borderRadius: 7, fontSize: 12, marginLeft: 'auto',
-          background: 'transparent', border: `1px solid ${FARBE.rand}`, color: p.richtung ? FARBE.akzent : FARBE.matt,
-        }}>Richtung {p.richtung ? 'an' : 'aus'}</button>}
-        {p.onFigur && <button onClick={p.onFigur} style={{
-          minHeight: 34, padding: '4px 11px', borderRadius: 7, fontSize: 12, marginLeft: p.onRichtung ? 0 : 'auto',
-          background: 'transparent', border: '1px solid transparent', color: FARBE.matt,
-        }}>Figur</button>}
-        <button onClick={p.onSchliessen} style={{
-          marginLeft: p.onFigur || p.onRichtung ? 0 : 'auto', minHeight: 34, minWidth: 44, borderRadius: 7,
-          background: 'transparent', border: `1px solid ${FARBE.rand}`,
-          color: FARBE.text, fontSize: 15,
-        }}>✕</button>
-      </div>
-
-      <div style={{ flex: 1, overflowY: 'auto', padding: 10 }}>
-        {reiter === 'karte' && <KartenReiter {...p} />}
-        {reiter === 'beutel' && <BeutelReiter {...p} />}
-        {reiter === 'heft' && <Heft {...p} />}
-      </div>
-    </div>
-  );
+  return <MenueRahmen onSchliessen={p.onSchliessen} schalterImSpiel={p.schalterImSpiel}
+    onFigur={p.onFigur} richtung={p.richtung} onRichtung={p.onRichtung} spielstandAktionen={p.spielstandAktionen}
+    onPlatzFortsetzen={p.onPlatzFortsetzen} onLeerenPlatzStarten={p.onLeerenPlatzStarten}
+    aktiverPlatz={aktiverPlatz} ladePlaetze={plaetze}
+    aktuelleRegion={p.region ? REGIONEN.get(p.region)?.name : undefined} regionname={id => REGIONEN.get(id)?.name ?? id} kinder={inhalt} />;
 }
 
 // ------------------------------------------------------------------ Karte
 
 function KartenReiter(p: MenueProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [kante, setKante] = useState(320);
+  const raster = useRef<HTMLDivElement>(null);
+  const kartenfuss = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState(() => kartenlayout(320, 320, 0, false));
+  const wegtext: Wegtext | undefined = p.wegtext ?? fahlmoosWegtext(p.region, p.besuchteOrte);
+  const mitText = !!wegtext;
+  const { kante, kartenspalte, nebeneinander } = layout;
+  useLayoutEffect(() => {
+    const flaeche = raster.current, fuss = kartenfuss.current;
+    const panel = flaeche?.closest<HTMLElement>('[data-menue-inhalt]');
+    if (!flaeche || !panel || !fuss) return;
+    const messen = () => {
+      const neu = kartenlayout(flaeche.clientWidth, panel.clientHeight - 2 * INNENABSTAND, fuss.offsetHeight, mitText);
+      setLayout(alt => alt.kante === neu.kante && alt.kartenspalte === neu.kartenspalte
+        && alt.nebeneinander === neu.nebeneinander ? alt : neu);
+    };
+    messen();
+    const beobachter = new ResizeObserver(messen);
+    beobachter.observe(flaeche);
+    beobachter.observe(panel);
+    beobachter.observe(fuss);
+    return () => beobachter.disconnect();
+  }, [mitText]);
 
   const marken = useMemo<Kartenmarke[]>(() => {
     const m: Kartenmarke[] = [];
@@ -121,20 +94,20 @@ function KartenReiter(p: MenueProps) {
     // verrät, ersetzt das Suchen; eine, die nichts zeigt, ersetzt gar nichts.
     for (const id of p.besuchteOrte) {
       const o = ORTE.get(id);
-      if (!o) continue;
+      if (!o || (p.region && o.region !== p.region)) continue;
       const [x, z] = nachMetern(o.ort, p.welt.bbox);
       m.push({ x, z, art: o.art === 'zuflucht' ? 'zuflucht' : 'ort', name: o.name });
     }
     for (const id of p.fragmente) {
       const f = FRAGMENTE.get(id);
-      if (!f) continue;
+      if (!f || (p.region && f.region !== p.region)) continue;
       const [x, z] = nachMetern(f.ort, p.welt.bbox);
       m.push({ x, z, art: 'fund', name: f.titel });
     }
     if (p.ziel) m.push({ x: p.ziel.x, z: p.ziel.z, art: 'ziel', name: p.ziel.name });
     m.push({ x: p.spieler[0], z: p.spieler[1], art: 'spieler' });
     return m;
-  }, [p.besuchteOrte, p.fragmente, p.ziel, p.spieler, p.welt.bbox]);
+  }, [p.besuchteOrte, p.fragmente, p.ziel, p.spieler, p.welt.bbox, p.region]);
 
   useEffect(() => {
     const c = canvas.current;
@@ -144,89 +117,97 @@ function KartenReiter(p: MenueProps) {
     c.width = px; c.height = px;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    const { breiteMeter, tiefeMeter } = zeichneKarte(ctx, p.welt, px);
+    const { breiteMeter, tiefeMeter } = zeichneKarte(ctx, p.welt, px, regionsMasse(p.welt.bbox));
     zeichneMarken(ctx, marken, px, breiteMeter, tiefeMeter);
   }, [p.welt, marken, kante]);
 
-  useEffect(() => {
-    const messe = () => setKante(Math.min(window.innerWidth - 28, window.innerHeight - 150, 460));
-    messe();
-    window.addEventListener('resize', messe);
-    return () => window.removeEventListener('resize', messe);
-  }, []);
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-      <canvas ref={canvas} style={{
-        width: kante, height: kante, borderRadius: 8, border: `1px solid ${FARBE.rand}`,
-      }} />
-      <div style={{
-        display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center',
-        fontSize: 11, color: FARBE.matt,
-      }}>
-        <Legende farbe="#3fd9a0" text="du" />
-        <Legende farbe="#7fc8a0" text="Zuflucht" />
-        <Legende farbe="#c8a86b" text="Ort" />
-        <Legende farbe="#8a93c8" text={`Fundstück (${p.fragmente.length} von ${FRAGMENTE.size})`} />
-        {p.ziel && <Legende farbe="#e0743f" text={p.ziel.name} />}
-      </div>
-      <div style={{ fontSize: 11, color: FARBE.aus, textAlign: 'center', maxWidth: 380 }}>
-        Eingezeichnet ist nur, was du selbst gefunden hast. Kein Schnellreisen —
-        der Weg ist die Region.
+    <div ref={raster} style={{
+      display: 'grid', alignItems: 'start', justifyContent: 'center', gap: mitText ? KARTENABSTAND : 8,
+      gridTemplateColumns: nebeneinander ? `${kartenspalte}px ${KARTENTEXTBREITE}px` : `${kartenspalte}px`,
+      gridTemplateAreas: nebeneinander ? '"karte weg"' : mitText ? '"weg" "karte"' : '"karte"',
+    }}>
+      {wegtext && (
+        <section aria-labelledby="karten-wegtext" style={{
+          gridArea: 'weg', minWidth: 0, boxSizing: 'border-box', padding: '9px 12px', overflowWrap: 'anywhere',
+          background: 'linear-gradient(90deg, #0b130fb8, transparent)', borderTop: `1px solid ${FARBE.rand}`,
+          alignSelf: nebeneinander ? 'center' : 'start',
+        }}>
+          <h2 id="karten-wegtext" aria-describedby="karten-wegbeschreibung" data-menue-leseziel tabIndex={0}
+            className="feldbuch-lesetitel" style={{ margin: '0 0 .375rem' }}>{wegtext.titel}</h2>
+          <p id="karten-wegbeschreibung" style={{ fontSize: '1rem', lineHeight: 1.55, color: FARBE.text, margin: 0 }}>{wegtext.text}</p>
+          {wegtext.proben && (
+            <ul aria-label="Reinkulturen am Wehr" style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
+              {wegtext.proben.map(probe => (
+                <li key={probe.name} data-menue-leseziel tabIndex={0} style={{
+                  borderTop: '1px solid ' + FARBE.rand, padding: '5px 0', fontSize: 14, lineHeight: 1.4,
+                  color: probe.vorhanden ? '#b9d1a1' : FARBE.text,
+                }}>
+                  <strong>{probe.name}</strong> · {probe.hinweis}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      <div style={{ gridArea: 'karte', display: 'grid', justifyItems: 'center', minWidth: 0 }}>
+        <canvas ref={canvas} role="img" aria-label="Regionskarte"
+          aria-describedby={p.ziel ? 'karten-lesehinweis karten-auftragsziel' : 'karten-lesehinweis'} data-menue-leseziel tabIndex={0}
+          style={{ width: kante, height: kante, border: `1px solid ${FARBE.rand}` }} />
+        <div ref={kartenfuss} style={{
+          display: 'grid', gap: 8, paddingTop: 8, width: '100%', overflowWrap: 'anywhere',
+          textAlign: 'center', minWidth: 0,
+        }}>
+          <div style={{
+            display: 'flex', gap: '6px 12px', flexWrap: 'wrap', justifyContent: 'center',
+            fontSize: 12, color: FARBE.text, lineHeight: 1.4,
+          }}>
+            <Legende farbe="#3fd9a0" text="du" />
+            <Legende farbe="#7fc8a0" text="Zuflucht" />
+            <Legende farbe="#c8a86b" text="Ort" />
+            <Legende farbe="#8a93c8" text={`Fundstück (${marken.filter(m => m.art === 'fund').length} von ${[...FRAGMENTE.values()].filter(f => !p.region || f.region === p.region).length})`} />
+            {p.ziel && <Legende id="karten-auftragsziel" farbe="#e0743f" text={p.ziel.name} lesefokus />}
+          </div>
+          <div id="karten-lesehinweis" style={{ fontSize: 11, color: FARBE.text, lineHeight: 1.4 }}>
+            Eingezeichnet ist nur, was du selbst gefunden hast. Kein Schnellreisen —
+            der Weg ist die Region.
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
-const Legende = ({ farbe, text }: { farbe: string; text: string }) => (
-  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-    <span style={{ width: 8, height: 8, borderRadius: 4, background: farbe }} />{text}
+const Legende = ({ id, farbe, text, lesefokus }: { id?: string; farbe: string; text: string; lesefokus?: boolean }) => (
+  <span id={id} tabIndex={lesefokus ? 0 : undefined} data-menue-leseziel={lesefokus ? '' : undefined}
+    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, maxWidth: '100%', minWidth: 0 }}>
+    <span aria-hidden="true" style={{ width: 8, height: 8, flexShrink: 0, borderRadius: 4, background: farbe }} />
+    <span style={{ minWidth: 0 }}>{text}</span>
   </span>
 );
 
-// ----------------------------------------------------------------- Beutel
-
-function BeutelReiter(p: MenueProps) {
-  const vorrat = Object.entries(p.beutel).filter(([id, n]) => n > 0 && GEGENSTAENDE.has(id));
-  return (
-    <Abschnitt titel="Gegenstände">
-      {vorrat.length === 0 && <Leer text="Der Beutel ist leer." />}
-      {vorrat.map(([id, n]) => {
-        const g = GEGENSTAENDE.get(id)!;
-        return (
-          <div key={id} style={{ border: `1px solid ${FARBE.rand}`, borderRadius: 8, padding: 9, background: FARBE.feld }}>
-            <div style={{ fontSize: 13 }}>{g.name} <span style={{ color: FARBE.matt }}>×{n}</span></div>
-            <div style={{ fontSize: 11, color: FARBE.matt, marginTop: 2 }}>{g.beschreibung}</div>
-          </div>
-        );
-      })}
-    </Abschnitt>
-  );
-}
-
 function Heft(p: MenueProps) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <Abschnitt titel={`Fundstücke — ${p.fragmente.length} von ${FRAGMENTE.size}`}>
+    <div className="feldbuch-heft">
+      <Abschnitt titel={`Fundstücke — ${p.fragmente.length} von ${FUNDTEXTE.size}`}>
         {p.fragmente.length === 0 && <Leer text="Noch nichts gefunden." />}
         {p.fragmente.map(id => {
-          const f = FRAGMENTE.get(id);
+          const f = FUNDTEXTE.get(id);
           if (!f) return null;
           return (
             <details key={id} style={{
               border: `1px solid ${FARBE.rand}`, borderRadius: 8,
               padding: '7px 9px', background: FARBE.feld,
             }}>
-              <summary style={{ fontSize: 12, color: FARBE.text, cursor: 'pointer', minHeight: 24 }}>
-                {f.titel}
-              </summary>
-              <div style={{ fontSize: 12, color: FARBE.matt, marginTop: 6, lineHeight: 1.5 }}>
+              <summary>{f.titel}</summary>
+              <div className="feldbuch-hefttext">
                 {f.text}
               </div>
             </details>
           );
         })}
       </Abschnitt>
+      <HeftGespraeche orte={p.besuchteOrte} figuren={WANDERFIGUREN} />
       <Herkunft />
     </div>
   );
@@ -239,8 +220,8 @@ function Herkunft() {
   return (
     <div style={{ marginTop: 10, borderTop: `1px solid ${FARBE.rand}`, paddingTop: 8 }}>
       <button onClick={() => setOffen(o => !o)} style={{
-        background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
-        fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', color: FARBE.aus,
+        background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', minHeight: 36,
+        fontSize: '0.875rem', color: FARBE.aus,
       }}>
         {offen ? '▾' : '▸'} Herkunft der Modelle
       </button>
@@ -267,14 +248,11 @@ function Herkunft() {
 
 const Abschnitt = ({ titel, children }: { titel: string; children: React.ReactNode }) => (
   <section style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-    <h2 style={{
-      margin: 0, fontSize: 11, fontWeight: 500, letterSpacing: 0.4,
-      textTransform: 'uppercase', color: FARBE.aus,
-    }}>{titel}</h2>
+    <h2 className="feldbuch-lesetitel">{titel}</h2>
     {children}
   </section>
 );
 
 const Leer = ({ text }: { text: string }) => (
-  <div style={{ fontSize: 12, color: FARBE.aus, padding: '4px 0' }}>{text}</div>
+  <div style={{ fontSize: '0.9375rem', color: FARBE.matt, padding: '4px 0' }}>{text}</div>
 );

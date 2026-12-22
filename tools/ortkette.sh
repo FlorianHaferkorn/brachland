@@ -5,7 +5,9 @@
 #   Beispiel: tools/ortkette.sh .cache/blender/felsmulde/szene4.blend felsmulde .cache/blender/felsmulde/terrain.json
 #   schritte (Vorgabe: alle): pruefen,bauten,boden,pflanzen,schatten — z. B. "pflanzen,schatten" für einen Teil. Optionale Zielbildteile: bergruecken,bueschel. uferfelder ergänzt und kachelt einen frisch gepackten Felsmulde-Pflanzenexport.
 #
-# Ergebnis: public/bauten-ziel/<name>-{bauten,wasser,boden,pflanzen,schatten}.glb und register.json.
+#   ortlicht folgt automatisch auf Änderungen an Bauten, Boden oder Pflanzen mit Ortsakte.
+#   Nur Licht aus vorhandenen GLBs: tools/ortkette.sh - felsmulde - ortlicht
+# Ergebnis: public/bauten-ziel/<name>-{bauten,wasser,boden,pflanzen,schatten}.glb, ggf. <name>-ortlicht.bin und register.json.
 # Anleitung, Prüfpunkte und Fallen: docs/WELT_METHODE.md. Jeder Blender-Lauf hält die Sperre .cache/blender.sperre
 # (8 GB Arbeitsspeicher: nie zwei Blender gleichzeitig). Protokolle: .cache/ortkette/<name>/*.log
 set -eu
@@ -17,14 +19,16 @@ AUSGABE="${5:-public/bauten-ziel}"; LOG=.cache/ortkette/$NAME; SPERRE="$PWD/.cac
 IFS=, read -r -a teile <<< "$SCHRITTE"
 for t in "${teile[@]}"; do
   case "$t" in
-    pruefen|bauten|boden|pflanzen|schatten|bergruecken|bueschel) ;;
+    pruefen|bauten|boden|pflanzen|schatten|bergruecken|bueschel|ortlicht) ;;
     uferfelder) [ "$NAME" = felsmulde ] || { echo "FEHLER: Uferfelder gehören zur Felsmulde"; exit 1; } ;;
     *) echo "FEHLER: unbekannter Schritt '$t'"; exit 1 ;;
   esac
 done
 mkdir -p "$AUSGABE" "$LOG"
-[ -f "$BLEND" ] || { echo "FEHLER: $BLEND gibt es nicht"; exit 1; }
-[ -f "$TERRAIN" ] || { echo "FEHLER: $TERRAIN gibt es nicht"; exit 1; }
+if [ "$SCHRITTE" != ortlicht ]; then
+  [ -f "$BLEND" ] || { echo "FEHLER: $BLEND gibt es nicht"; exit 1; }
+  [ -f "$TERRAIN" ] || { echo "FEHLER: $TERRAIN gibt es nicht"; exit 1; }
+fi
 will() { case ",$SCHRITTE," in *",$1,"*) return 0;; *) return 1;; esac; }
 blender_lauf() {   # blender_lauf <protokoll> <argumente…>
   local log="$1"; shift
@@ -141,9 +145,56 @@ if will bueschel; then
   mv "$lauf/krone.glb" "$ZIEL/$NAME-bueschel.glb" || exit 1
   register_merke bueschel
 fi
+if will ortlicht || will bauten || will boden || will pflanzen || will uferfelder || will bueschel; then
+  # Alte GLBs können nach einem Teilbacklauf noch im Ordner liegen. Nur die
+  # im neuen Register aktiven Netze dürfen zur Beleuchtung beitragen.
+  if [ -f "tools/ort/$NAME.json" ] && lichtteile=$(python3 - "$ZIEL/register.json" "$NAME" <<'PYLICHT'
+import json, sys
+with open(sys.argv[1]) as f:
+    ort = next(b for b in json.load(f)['bauwerke'] if b['name'] == sys.argv[2])
+if not {'bauten', 'boden'}.issubset(ort['dateien']):
+    sys.exit(1)
+print(' '.join(t for t in ['pflanzen', 'bueschel'] if t in ort['dateien']))
+PYLICHT
+)
+  then
+    echo "== ortlicht: Licht aus gepackten Bauten und Boden berechnen"
+    gruen=()
+    for teil in $lichtteile; do
+      gruen+=("$(quelle "$teil")")
+    done
+    if [ "${#gruen[@]}" -gt 0 ]; then
+      # Das Grundlicht ist unabhängig von der Vegetation. Bei erneutem
+      # Pflanzenexport nur den Durchlass neu berechnen.
+      basis=$(python3 - "$NAME" "$(quelle bauten)" "$(quelle boden)" <<'PYHASH'
+from pathlib import Path
+import hashlib, json, sys
+h = hashlib.sha256()
+for p in ['tools/ortlicht.ts', 'tools/ortlogik.ts', *sys.argv[2:]]:
+    h.update(hashlib.sha256(Path(p).read_bytes()).digest())
+sonne = json.loads(Path('tools/ort/' + sys.argv[1] + '.json').read_text())['sonne']
+h.update(json.dumps(sonne, sort_keys=True).encode())
+print(h.hexdigest())
+PYHASH
+)
+      grund="$LOG/grund-$basis.bin"
+      if [ ! -f "$grund" ]; then
+        npx tsx tools/ortlicht.ts "$NAME" "$(quelle bauten)" "$(quelle boden)" "$ZIEL/grund.bin"
+        mv "$ZIEL/grund.bin" "$grund"
+      fi
+      npx tsx tools/pflanzenlicht.ts "$grund" "$ZIEL/$NAME-ortlicht.bin" "${gruen[@]}"
+    else
+      npx tsx tools/ortlicht.ts "$NAME" "$(quelle bauten)" "$(quelle boden)" "$ZIEL/$NAME-ortlicht.bin"
+    fi
+    [ -s "$ZIEL/$NAME-ortlicht.bin" ] || { echo "FEHLER: leere oder fehlende Lichtdatei"; exit 1; }
+  elif will ortlicht; then
+    echo "FEHLER: ortlicht braucht eine Ortsakte und registrierte Bauten und Boden für $NAME"
+    exit 1
+  fi
+fi
 # Die Ortseinträge anderer, parallel gebackener Orte beim Veröffentlichen erhalten.
 python3 - "$ZIEL" "$AUSGABE" "$LOG" "$NAME" <<'PYPUBLISH'
-import fcntl, json, os, sys, tempfile
+import fcntl, hashlib, json, os, sys, tempfile
 from pathlib import Path
 quelle, ausgabe, log = map(Path, sys.argv[1:4])
 name = sys.argv[4]
@@ -161,12 +212,19 @@ with (log.parent / 'register.sperre').open('a') as sperre:
         datei = f'{name}-{teil}.glb'
         if not (quelle / datei).is_file() and not (ausgabe / datei).is_file():
             sys.exit(f'FEHLER: registrierte Datei fehlt: {datei}')
+    licht = quelle / f'{name}-ortlicht.bin'
+    dateien = list(quelle.glob(f'{name}-*.glb'))
+    if licht.is_file():
+        eintrag['ortlicht'] = hashlib.sha256(licht.read_bytes()).hexdigest()[:16]
+        dateien.append(licht)
+    elif any((quelle / f'{name}-{teil}.glb').exists() for teil in ('bauten', 'boden')):
+        eintrag.pop('ortlicht', None)
     register['bauwerke'] = [b for b in register['bauwerke'] if b['name'] != name] + [eintrag]
-    for neu in quelle.glob(f'{name}-*.glb'):
-        os.replace(neu, ausgabe / neu.name)
     with tempfile.NamedTemporaryFile(mode='w', dir=ausgabe, delete=False) as f:
         json.dump(register, f, ensure_ascii=False, indent=1)
     os.chmod(f.name, (pfad.stat().st_mode & 0o777) if pfad.exists() else 0o644)
+    for neu in dateien:
+        os.replace(neu, ausgabe / neu.name)
     os.replace(f.name, pfad)
 PYPUBLISH
 rm -rf "$ZIEL"

@@ -5,7 +5,7 @@
   "art": "bewohner",
   "name": "Die Magd vom Unterhof",
   "ort": [47.73808, 12.08948],
-  "text": "Sie trägt Wasser vom Bach herauf, obwohl unten ein ganzes Tal davon steht. Das vom Bach, sagt sie, schmeckt noch nach vorher.",
+  "text": "Sie trägt Wasser vom Bach herauf, obwohl unten ein ganzes Tal davon steht. Das vom Bach, sagt sie, schmeckt noch nach vorher. Die Straße führt zum Wirtshaus, die Zufahrt gegenüber zum Saal. Am Pfahl mit dem Querholz können Sie rasten.",
   "figur": "magd",
   "blick": 27,
   "gang": 5,
@@ -13,6 +13,6 @@
     "haar": "#3a2c24",
     "hose": "#6a7a6a"
   },
-  "textAbend": "Sie hat den ganzen Tag geschmeckt, ob das Wasser anders ist. Jetzt trinkt sie etwas anderes.",
+  "textAbend": "Sie hat den ganzen Tag geschmeckt, ob das Wasser anders ist. Jetzt trinkt sie etwas anderes. Gegenüber vom Wirtshaus führt die Zufahrt zum Saal. Dort am Pfahl mit dem Querholz können Sie rasten.",
   "abends": "dorf-wirt"
 }

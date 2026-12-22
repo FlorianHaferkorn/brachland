@@ -1,0 +1,145 @@
+import { aktionenVon, tastenVon } from '../spieler/eingabe.js';
+import { verwerfePadTipp } from '../spieler/gamepad.js';
+import { liesRegentenPad } from './regentenPad.js';
+
+type Knopf = Pick<HTMLElement, 'click' | 'focus' | 'hidden' | 'tabIndex' | 'dataset'> & { disabled?: boolean };
+
+export function ortsFokus(liste: () => readonly Knopf[], aktiverKnopf: () => unknown) {
+  const bedienbar = () => liste().filter(b => !b.disabled && !b.hidden && b.tabIndex >= 0);
+  return {
+    anfang() {
+      const knoepfe = bedienbar();
+      (knoepfe.find(b => b.dataset.ortFokus === 'anfang') ?? knoepfe[0])?.focus();
+    },
+    wechsle(schritt: -1 | 1) {
+      const knoepfe = bedienbar();
+      const aktuell = knoepfe.findIndex(b => b === aktiverKnopf());
+      const neu = aktuell < 0 ? (schritt === 1 ? 0 : knoepfe.length - 1)
+        : (aktuell + schritt + knoepfe.length) % knoepfe.length;
+      knoepfe[neu]?.focus();
+    },
+    bestaetige() {
+      bedienbar().find(b => b === aktiverKnopf())?.click();
+    },
+  };
+}
+
+export function ortsTastenhinweis(): string {
+  return tastenVon('interagieren').map(t => t.replace(/^Key(?=[A-Z]$)|^Digit(?=[0-9]$)/, '').replace(/^Pad:/, 'Pad ')).join(' / ');
+}
+
+const HOCH = new Set(['ArrowUp', 'ArrowLeft', 'Pad:Hoch', 'Pad:Links']);
+const RUNTER = new Set(['ArrowDown', 'ArrowRight', 'Pad:Runter', 'Pad:Rechts']);
+const BESTAETIGEN = new Set(['Enter', 'NumpadEnter', 'Space', 'Pad:A']);
+
+interface Ortssteuerung {
+  fundAktiv: () => boolean;
+  oeffne: () => void;
+  kannOeffnen: () => boolean;
+  schliesse: () => void;
+  fokus: ReturnType<typeof ortsFokus>;
+  regentenPad?: {
+    runter: (code: string, bereit: boolean) => 'abbrechen' | 'sperren' | undefined;
+    hoch: (code: string) => void;
+  };
+}
+
+/** Fängt Ortsaktionen vor Welt und Menü ab. Keyup bleibt für schon gehaltene Weltaktionen sichtbar. */
+export class OrtsEingabe {
+  private phase: 'welt' | 'oeffnet' | 'offen' | 'schliesst' = 'welt';
+  private gedrueckt = new Set<string>();
+  private verbraucht = new Set<string>();
+
+  aktiv(): boolean { return this.phase !== 'welt'; }
+  bereit(): boolean { return this.phase === 'offen'; }
+  beginne(): boolean {
+    if (this.aktiv()) return false;
+    this.phase = 'oeffnet';
+    return true;
+  }
+  schliesst(): void {
+    if (!this.aktiv()) return;
+    this.phase = 'schliesst';
+    verwerfePadTipp('Pad:B:tippen');
+  }
+  verborgen(): void { this.phase = 'welt'; }
+
+  sichtbar(fenster: Pick<Window, 'requestAnimationFrame' | 'cancelAnimationFrame'>, beiBereit?: () => void): () => void {
+    // Kann auch aus einer Testadresse kommen. Ein kompletter sichtbarer Frame trennt Öffnen und Bedienen.
+    this.phase = 'oeffnet';
+    let bild = fenster.requestAnimationFrame(() => {
+      bild = fenster.requestAnimationFrame(() => {
+        if (this.phase !== 'oeffnet') return;
+        this.phase = 'offen';
+        beiBereit?.();
+      });
+    });
+    return () => fenster.cancelAnimationFrame(bild);
+  }
+
+  binde(ziel: EventTarget, ort: Ortssteuerung): () => void {
+    const runter = (ereignis: Event) => {
+      const e = ereignis as KeyboardEvent;
+      const frisch = !e.repeat && !this.gedrueckt.has(e.code);
+      this.gedrueckt.add(e.code);
+      const regentenPad = ort.regentenPad?.runter(e.code, this.bereit());
+      if (regentenPad) {
+        this.verbraucht.add(e.code);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (regentenPad === 'abbrechen' && frisch && !ort.fundAktiv()) ort.schliesse();
+        return;
+      }
+      if (ort.fundAktiv()) return;
+      const aktionen = aktionenVon(e.code);
+      const menue = e.code === 'Escape' || aktionen.includes('menue');
+      const oeffnen = !this.aktiv() && !menue && aktionen.includes('interagieren') && ort.kannOeffnen()
+        && !(typeof Element !== 'undefined' && e.target instanceof Element
+          && e.target.closest('input, select, textarea, [contenteditable]:not([contenteditable="false"])'));
+      // A kommt vor X aus demselben Pad-Bild. Ein frisches X am Ortsangebot hat Vorrang vor dem Sprung.
+      const ortStattSprung = !this.aktiv() && e.code === 'Pad:A' && !this.gedrueckt.has('Pad:X')
+        && liesRegentenPad().x && ort.kannOeffnen();
+      const richtung = HOCH.has(e.code) || (e.code === 'Tab' && e.shiftKey) ? -1
+        : RUNTER.has(e.code) || e.code === 'Tab' ? 1 : 0;
+      const bestaetigen = BESTAETIGEN.has(e.code);
+      const imFenster = this.aktiv() && (menue || richtung !== 0 || bestaetigen || aktionen.length > 0);
+      if (!this.verbraucht.has(e.code)) {
+        if (e.altKey || e.ctrlKey || e.metaKey || (!oeffnen && !imFenster && !ortStattSprung)) return;
+        this.verbraucht.add(e.code);
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!frisch) return;
+      if (oeffnen) ort.oeffne();
+      else if (this.phase === 'offen') {
+        if (menue) ort.schliesse();
+        else if (richtung) ort.fokus.wechsle(richtung);
+        else if (bestaetigen) {
+          // A wird im selben Pad-Bild vor Start und vor dem Steuerkreuz gemeldet.
+          const pad = e.code === 'Pad:A' ? liesRegentenPad() : undefined;
+          if (!pad?.b && !pad?.andere) ort.fokus.bestaetige();
+        }
+      }
+    };
+    const hoch = (e: Event) => {
+      const code = (e as KeyboardEvent).code;
+      this.gedrueckt.delete(code);
+      ort.regentenPad?.hoch(code);
+      if (this.verbraucht.delete(code)) e.preventDefault();
+    };
+    const verlassen = () => {
+      this.gedrueckt.clear();
+      this.verbraucht.clear();
+    };
+    const capture = { capture: true };
+    ziel.addEventListener('keydown', runter, capture);
+    ziel.addEventListener('keyup', hoch, capture);
+    ziel.addEventListener('blur', verlassen);
+    return () => {
+      ziel.removeEventListener('keydown', runter, capture);
+      ziel.removeEventListener('keyup', hoch, capture);
+      ziel.removeEventListener('blur', verlassen);
+      verlassen();
+    };
+  }
+}

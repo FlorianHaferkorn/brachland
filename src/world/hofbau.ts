@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { mitRegionslicht } from './regionslicht.js';
 import { bereiteHofholzVor, verfeinereHofbaumaterial } from './hausmaterial.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMatrizen, type EfeuKarte } from './efeukarten.js';
 import { EFEUKARTEN_AN } from './echt.js';
@@ -173,6 +174,13 @@ export function ladeHofbauten(lagen: readonly HofbauLage[], ziel: THREE.Group, s
   const stoffmaterialien = new Set<THREE.Material>();
   const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   for (const l of lagen) {
+    // D637. Den kleinen Vorhang schon mit dem Haus anfordern. Wartet der Abruf auf die
+    // fertige 3D-Szene, kann beim Aufbruch die Verbindung bereits weg sein.
+    const vorhang = l.modell === 'hof-708'
+      ? lader.loadAsync(hofdatei('hof-708-vorhang')).catch((f: unknown) => {
+        if (!frei) console.warn('Hofvorhang fehlt.', f);
+        return null;
+      }) : null;
     void lader.loadAsync(hofdatei(l.modell)).then(({ scene }) => {
       if (frei) return;
       bereiteHofholzVor(scene);
@@ -185,7 +193,12 @@ export function ladeHofbauten(lagen: readonly HofbauLage[], ziel: THREE.Group, s
         o.castShadow = true; o.receiveShadow = true;
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) materialien.add(m);
       });
-      for (const m of materialien) if (m instanceof THREE.MeshStandardMaterial) verfeinereHofbaumaterial(m, l.ort[1]);
+      for (const m of materialien) if (m instanceof THREE.MeshStandardMaterial) {
+        verfeinereHofbaumaterial(m, l.ort[1]);
+        // Die Hof-GLBs enthalten bereits Schattierung im Holz und unter dem
+        // Dach. Volle zweite Verdeckung verschluckt dort die Brettfugen.
+        mitRegionslicht(m, .38);
+      }
       if (EFEUKARTEN_AN && l.efeuecke) {
         const lagen = kartenMatrizen(hofEfeukarten(l.efeuecke, l.saat));
         lagen.forEach((matrizen, i) => {
@@ -198,8 +211,10 @@ export function ladeHofbauten(lagen: readonly HofbauLage[], ziel: THREE.Group, s
         });
       }
       ziel.add(scene); geladen.push(scene);
-      if (l.modell === 'hof-708') {
-        void lader.loadAsync(hofdatei('hof-708-vorhang')).then(({ scene: stoff }) => {
+      if (vorhang) {
+        void vorhang.then(modell => {
+          if (!modell) return;
+          const stoff = modell.scene;
           stoff.traverse(o => {
             if (!(o instanceof THREE.Mesh)) return;
             if (frei) o.geometry.dispose();

@@ -1,0 +1,246 @@
+{
+  "brachgaengerin": {
+    "massstab": 1,
+    "ausdehnungM": [
+      1.663805,
+      1.772081,
+      0.399677
+    ],
+    "toleranzM": 0.005,
+    "sichtbareNetze": 19,
+    "sichtbareDreiecke": 51587,
+    "gelenke": 65,
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run_Paket",
+      "Roll_Paket",
+      "Axt_Hieb",
+      "Axt_Schwer",
+      "Sword_Slash",
+      "Death"
+    ],
+    "gestalt": {
+      "haar": "Long",
+      "bart": false
+    },
+    "sichtpflicht": [
+      "Haar_Long",
+      "BL_Halsbeleg",
+      "BL_Kapuze"
+    ],
+    "clipQuelle": {
+      "datei": "../../public/figuren/held/held-clips.glb",
+      "sha256": "306a0d3425f0fdfe7c375ea6d2ff5b5301de847682408fa38d57f8b7286182ed"
+    },
+    "material": {
+      "materialien": {
+        "Ranger · Gebrauchte Segeltuchjacke": {
+          "variierendeKarten": [
+            "normal",
+            "rauheit",
+            "farbe"
+          ],
+          "uv": [
+            0
+          ],
+          "farbe": "textur",
+          "karten": [
+            "farbe"
+          ]
+        },
+        "Ranger · Dopplung Saum": {
+          "variierendeKarten": [
+            "normal",
+            "rauheit",
+            "farbe"
+          ],
+          "uv": [
+            0
+          ],
+          "farbe": "textur",
+          "karten": [
+            "farbe"
+          ]
+        },
+        "BR1246 · Gegerbtes Riemenleder": {
+          "variierendeKarten": [
+            "normal",
+            "rauheit",
+            "farbe"
+          ],
+          "uv": [
+            0
+          ],
+          "farbe": "textur",
+          "karten": [
+            "farbe"
+          ]
+        }
+      },
+      "keineUngebundenenBilder": true
+    },
+    "eingebetteteClips": [],
+    "rigSha256": "290e913acd2c768104b19d50e269d43ade0ec9f7d82171b073acfbd083757dcb"
+  },
+  "flussvater": {
+    "massstab": 1,
+    "ausdehnungM": [
+      4.2126,
+      3.1998,
+      6.057
+    ],
+    "toleranzM": 0.005,
+    "sichtbareNetze": 6,
+    "sichtbareDreiecke": 68166,
+    "gelenke": 31,
+    "clips": [
+      "Stauen",
+      "Faeulnis",
+      "Stroemen",
+      "Geheilt",
+      "Wehrhaltung"
+    ],
+    "material": {
+      "materialien": {
+        "Filtergewebe": {
+          "variierendeKarten": [
+            "normal",
+            "rauheit",
+            "farbe"
+          ],
+          "uv": [
+            0
+          ],
+          "farbe": "textur",
+          "karten": [
+            "farbe"
+          ]
+        },
+        "Oxidierte Gusslippen": {
+          "variierendeKarten": [
+            "normal",
+            "rauheit",
+            "farbe"
+          ],
+          "uv": [
+            0
+          ],
+          "farbe": "textur",
+          "karten": [
+            "farbe"
+          ]
+        },
+        "Schleimhaut Wels": {
+          "variierendeKarten": [
+            "normal",
+            "rauheit",
+            "farbe"
+          ],
+          "uv": [
+            0
+          ],
+          "farbe": "textur",
+          "karten": [
+            "farbe"
+          ]
+        },
+        "Hautfalten und Barteln": {
+          "variierendeKarten": [
+            "normal",
+            "rauheit",
+            "farbe"
+          ],
+          "uv": [
+            0
+          ],
+          "farbe": "textur",
+          "karten": [
+            "farbe"
+          ]
+        }
+      },
+      "keineUngebundenenBilder": true
+    },
+    "clipsGenau": true,
+    "sichtpflicht": [
+      "Rumpf_und_Mundraum",
+      "Filterlamellen_und_Kammer"
+    ],
+    "rigSha256": "d72ca7953e884314296a67d52556ca323fac7a56b378423c85279d668a7f634f",
+    "clipDatenSha256": "42cebdba7270e946fdaadf192604c69be6f4adcd01240d8fefb8dbe6475251f3"
+  },
+  "marionettenfuchs": {
+    "massstab": 1.15,
+    "ausdehnungM": [
+      0.326961,
+      0.848473,
+      1.138955
+    ],
+    "toleranzM": 0.005,
+    "sichtbareNetze": 12,
+    "sichtbareDreiecke": 64569,
+    "gelenke": 98,
+    "clips": [
+      "Absprung_Landung_Gefaelle",
+      "Halt",
+      "Schritt",
+      "Trab",
+      "Wende_Gefaelle"
+    ],
+    "clipsGenau": true,
+    "material": {
+      "materialien": {
+        "Schwerer schwarzer Myzelfilz": {
+          "variierendeKarten": [
+            "normal",
+            "rauheit",
+            "farbe"
+          ],
+          "uv": [
+            0
+          ],
+          "farbe": "vertex",
+          "karten": [
+            "farbe"
+          ]
+        },
+        "Feuchte Lamellen · dunkle Rinde und helle Falten": {
+          "variierendeKarten": [
+            "normal",
+            "rauheit",
+            "farbe"
+          ],
+          "uv": [
+            0
+          ],
+          "farbe": "vertex",
+          "karten": [
+            "farbe"
+          ]
+        },
+        "Aschiges Lid · trocken": {},
+        "Rost, Creme und Silber · Fell": {
+          "variierendeKarten": [
+            "normal",
+            "rauheit",
+            "farbe"
+          ],
+          "uv": [
+            0
+          ],
+          "farbe": "vertex",
+          "karten": [
+            "farbe"
+          ]
+        }
+      },
+      "keineUngebundenenBilder": true
+    },
+    "sichtpflicht": [
+      "Aschiges_Lid_·_trocken"
+    ],
+    "rigSha256": "5071e28b4747f65b577fc0124d7fd01f429e50f1039f1c31fe1ea07952e710ef",
+    "clipDatenSha256": "1d7c1b2a1f0259fc6edb06fa38c58365d4a70a08c2457b4fbf6c1ac93f850acf"
+  }
+}

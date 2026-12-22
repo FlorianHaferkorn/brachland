@@ -249,7 +249,7 @@ const basis = (): Spielstand => ({ ...LEERER_STAND, gefangen: ['k7-wolf:3:4'], b
   pruefe('LEERER_STAND: Marke voll, gereinigt leer, Schema gilt',
     LEERER_STAND.marke.ladung === REINIGEN.fassung.start && LEERER_STAND.gereinigt.length === 0 && SpielstandDaten.safeParse(LEERER_STAND).success);
 
-  pruefe('Migration 3 → 4 existiert, Version 4', typeof MIGRATIONEN[3] === 'function' && AKTUELLE_VERSION === 4);
+  pruefe('Migration 3 → 4 für Marke existiert weiterhin', typeof MIGRATIONEN[3] === 'function' && typeof MIGRATIONEN[4] === 'function' && AKTUELLE_VERSION === 5);
   // Ein v3-Stand, wie D416 ihn schreibt: Hülle, mit begegnungen und reviere, ohne gereinigt/marke.
   const v1 = JSON.parse(readFileSync('tests/staende/v1-oental-unterwegs.json', 'utf8'));
   const v3 = { format: 'brachland-spielstand', version: 3, geschrieben: '2026-11-22T10:00:00.000Z', spiel: { ...v1, version: 3,

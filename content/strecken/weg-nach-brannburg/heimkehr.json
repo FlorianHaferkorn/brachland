@@ -1,0 +1,95 @@
+{
+  "talweg": {
+    "titel": "Vom Talweg zur Magd",
+    "text": "Folgt vom Talweg dem Fahrweg an den Höfen vorbei zum Steig und zur Remise. Nehmt an der Halle bei der Gabelung den Fußweg nach Norden über die Furt. Dahinter steht die Magd am Bach. Abends findet ihr sie beim Wirtshaus gegenüber der Saalzufahrt. Die Tasten für Kampf, Sprint und Kamera stehen im Feldbuch unter „Steuerung“."
+  },
+  "saal": "Von der Magd zum Saal",
+  "wirt": "Vom Saal zum Wirtshaus",
+  "wirtZumSaal": {
+    "titel": "Vom Wirtshaus zum Saal",
+    "text": "Gegenüber vom Wirtshaus führt die Zufahrt zum Saal. Am Pfahl mit dem Querholz könnt ihr rasten."
+  },
+  "pegellatte": "Vom Wirtshaus zur Pegellatte",
+  "zumWirt": {
+    "titel": "Von der Pegellatte zurück zum Wirt",
+    "text": "Geht vom Laternenmast westwärts zurück zum Wirtshaus gegenüber der Saalzufahrt."
+  },
+  "kerbeAnnehmen": "Nehmt beim Wirt „Die letzte Kerbe“ an und berichtet von der Pegellatte.",
+  "kerbeAbholen": "Berichtet dem Wirt, was ihr auf der Pegellatte gelesen habt.",
+  "werkstor": {
+    "titel": "Von der Terrasse zum Werkstor",
+    "text": "Geht an der Ostkante der Terrasse hinunter und folgt dem Uferweg am Westufer südwärts bis zum Stauwehr. Vom Wehr geht es weiter nach Südosten zum Werkstor. Sprecht mit der Frau vor dem Tor."
+  },
+  "amWerkstor": {
+    "titel": "Bei der Frau am Werkstor",
+    "text": "Fragt die Frau vor dem Werkstor nach dem stehenden Wasser."
+  },
+  "wehr": "Vom Werkstor zum Stauwehr",
+  "zumWerkstor": {
+    "titel": "Vom Stauwehr zurück zum Werkstor",
+    "text": "Geht vom Stauwehr südöstlich zum Werkstor. Die Frau sitzt vor dem Tor."
+  },
+  "wehrAnnehmen": "Nehmt bei ihr „Das stehende Wasser“ an und berichtet vom Wehr.",
+  "wehrAbholen": "Berichtet ihr vom Wehr.",
+  "siegAbholen": "Holt bei ihr „Was im Stau liegt“ ab.",
+  "wehrNachFruehemAbschluss": {
+    "titel": "Am Stauwehr",
+    "text": "Lest am Ufer „Am Stauwehr“. Geht danach südöstlich zur Frau am Werkstor."
+  },
+  "nachWehr": {
+    "titel": "Nach der Rückkehr zum Werkstor",
+    "text": "Fragt die Frau am Werkstor nach dem Auftrag „Was im Stau liegt“. Wenn ihr rasten wollt, folgt vom Wehr dem Uferweg am Westufer nach Norden und steigt zur Terrasse mit dem Saal hinauf."
+  },
+  "flussvater": {
+    "titel": "Vom Werkstor zum Flussvater",
+    "text": "Geht vom Werkstor nach Nordwesten zurück zum Stauwehr. Dort liegt der Flussvater. Ihr könnt euch ihm stellen oder ihn mit drei Reinkulturen reinigen."
+  },
+  "wehrBereit": {
+    "titel": "Mit den drei Proben zum Wehr",
+    "text": "Ihr habt alle drei Reinkulturen. Geht vom Werkstor nach Nordwesten zum Stauwehr. Dort könnt ihr den Flussvater direkt reinigen oder euch ihm stellen."
+  },
+  "heimkehr": {
+    "titel": "Vom Werk wieder zum Saal",
+    "text": "Geht vom Werkstor nach Nordwesten zum Stauwehr. Folgt dort dem Uferweg am Westufer nordwärts zurück zur Terrasse. Gegenüber vom Wirtshaus führt die Zufahrt zum Saal. Rastet am Pfahl mit dem Querholz."
+  },
+  "danachOffen": {
+    "titel": "Was danach wächst",
+    "text": "Folgt vom Saal dem Westuferweg nach Süden über das Stauwehr bis zum Werkstor. Nehmt dort bei der Frau „Was danach wächst“ an."
+  },
+  "danachGeheilt": {
+    "titel": "Was danach wächst",
+    "text": "Vom Stauwehr aus liegt das Werkstor südöstlich. Wenn ihr vom Saal kommt, folgt dem Westuferweg nach Süden über das Wehr. Nehmt bei der Frau am Werkstor „Was danach wächst“ an und gebt den Auftrag dort ab."
+  },
+  "probenwege": {
+    "saatgut-rein": { "bei": "bei der Magd", "fund": "Saatkammer am Südhang" },
+    "katalysator-v3": { "bei": "beim Wart vom Bruch", "fund": "Tafel am Oberstollen" },
+    "wasserprobe-quell": { "bei": "beim Wirt", "fund": "Tafel am Absetzbecken" }
+  },
+  "proben": {
+    "titel": "Was danach wächst",
+    "text": "Die Magd sucht Saatgut aus der Kammer am Südhang. Der Wart vom Bruch will wissen, was am Oberstollen steht. Der Wirt fragt nach dem Absetzbecken. Holt die Reinkulturen bei ihnen ab und bringt sie zum Stauwehr."
+  },
+  "probenTeilweise": {
+    "titel": "Was danach wächst",
+    "text": "Bringt die fehlenden Proben mit den übrigen Reinkulturen zum Stauwehr."
+  },
+  "wasserprobeAnnehmen": "Für die Wasserprobe nehmt beim Wirt gegenüber der Saalzufahrt „Was der Tresen weiß“ an.",
+  "wasserprobeFrueherFund": "Berichtet ihm von der Tafel, die ihr bereits gelesen habt.",
+  "wasserprobeZurueck": "Geht vom Absetzbecken über den Schuppen am Nordufer und die Feldscheune zurück zum Wirt gegenüber der Saalzufahrt. Berichtet ihm von der Tafel.",
+  "umschreiben": {
+    "titel": "Mit den drei Reinkulturen zum Wehr",
+    "text": "Von der Terrasse führt der Westuferweg südwärts zum Stauwehr. Vom Werkstor geht es nach Nordwesten. Wählt am Wehr „Reinkulturen einsetzen“, um das Protokoll des Flussvaters umzuschreiben."
+  },
+  "flussvaterAnsprache": {
+    "titel": "Flussvater ansprechen",
+    "text": "Wählt am Stauwehr „Flussvater ansprechen“, um sein Protokoll zu lesen."
+  },
+  "wehrprotokoll": {
+    "titel": "Protokoll am Wehr lesen",
+    "text": "Geht am Stauwehr zu der Stelle, an der ihr die Reinkulturen eingesetzt habt. Wählt dort „Protokoll am Wehr lesen“."
+  },
+  "nachHeilung": {
+    "titel": "Zurück zur Frau am Werkstor",
+    "text": "Geht vom Wehr nach Südosten zum Werkstor. Berichtet der Frau vor dem Tor von der Heilung und schließt „Was danach wächst“ ab."
+  }
+}

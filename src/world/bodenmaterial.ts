@@ -17,12 +17,12 @@
  *   Kachelgrenzen optisch übertönen
  */
 import { FELDWEG_FERNE_GLSL } from './feldwegrelief.js';
-import { BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
+import { WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
 import * as THREE from 'three';
 import { BAUWERKE } from './bauwerke.js';
 import { auswaschungGlsl, abflussUhr } from './hausabfluss.js';
 import { HIMMEL_UNIFORM } from './windmaterial.js';
-import { hofTextur, hofUniforms, HOF_BODEN_PARS, HOF_BODEN_FARBE, HOF_BODEN_NORMAL } from './hofmaterial.js';
+import { hofTextur, kiesSchichten, hofUniforms, HOF_BODEN_PARS, HOF_BODEN_FARBE, HOF_BODEN_NORMAL } from './hofmaterial.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import HOF_KIES from '../../public/material/hof-kies.json';
 import { PALETTE } from './palette.js';
@@ -215,6 +215,43 @@ function ladeScans(wiese: 'wiese' | 'grasnarbe'): void {
   }
 }
 
+/** D566. Weltmaß statt der winzigen UV-Inseln im gebackenen Uferatlas.
+ * Derselbe Felsscan wie am Hang, hier in kleineren Aufschlüssen. */
+export function uferstein(m: THREE.MeshStandardMaterial) {
+  if (DETAIL_AUS) return;
+  ladeScans(GRASNARBE_AN ? 'grasnarbe' : 'wiese');
+  m.normalMap = null;
+  m.map = null;
+  m.roughnessMap = null;
+  m.metalnessMap = null;
+  m.roughness = .89;
+  m.color.set('#807568');
+  m.customProgramCacheKey = () => 'uferstein-1';
+  m.onBeforeCompile = shader => {
+    shader.uniforms.uFelsFarbe = SCAN.fels.farbe;
+    shader.uniforms.uFelsNormal = SCAN.fels.normal;
+    shader.fragmentShader = 'uniform sampler2D uFelsFarbe, uFelsNormal;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>', `
+        vec3 steinP = (cameraPosition - vViewPosition * mat3(viewMatrix)) / 1.65;
+        vec3 steinN = inverseTransformDirection(normalize(vNormal), viewMatrix);
+        vec3 achsen = pow(abs(steinN), vec3(4.));
+        achsen /= dot(achsen, vec3(1.));
+        vec4 fels = texture2D(uFelsFarbe, steinP.zy) * achsen.x
+          + texture2D(uFelsFarbe, steinP.xz) * achsen.y
+          + texture2D(uFelsFarbe, steinP.xy) * achsen.z;
+        diffuseColor.rgb *= mix(vec3(1.), fels.rgb * 2., .77);
+        diffuseColor.rgb *= .79 + .21 * max(steinN.y, 0.);
+      `)
+      .replace('#include <normal_fragment_maps>', `
+        vec2 nx = texture2D(uFelsNormal, steinP.zy).xy * 2. - 1.;
+        vec2 ny = texture2D(uFelsNormal, steinP.xz).xy * 2. - 1.;
+        vec2 nz = texture2D(uFelsNormal, steinP.xy).xy * 2. - 1.;
+        vec3 relief = vec3(0., nx.yx) * achsen.x + vec3(ny.x, 0., ny.y) * achsen.y + vec3(nz, 0.) * achsen.z;
+        normal = normalize(normal + mat3(viewMatrix) * (relief - steinN * dot(steinN, relief)) * .82);
+      `);
+  };
+}
+
 export const GRASNARBE_AN = (WELTLOOK_AN || WEHRUFER_AN) && !DETAIL_AUS;
 export const GRASNARBEN_ALBEDO = SCAN.grasnarbe.farbe;
 
@@ -304,6 +341,16 @@ const SCAN_GLSL = /* glsl */ `
   scanGewicht.z = schutt * (1.0 - steil);
   scanGewicht.y = imWald * (1.0 - scanGewicht.z - scanGewicht.w);
   scanGewicht.x = max(0.0, 1.0 - scanGewicht.y - scanGewicht.z - scanGewicht.w);
+  // D569. Die Maske kommt aus dem jeweiligen Bodenprofil. Außerhalb
+  // bleibt auch nasses Gelände wie Torf und Grabenschlamm unverändert.
+  float kiesbett = ${WEHRBETT_AN && BAUWERKE.some(b=>b.name==='stauwehr')
+    ? '1.-smoothstep(54.,62.,max(abs(vWeltPos.x-1116.),abs(vWeltPos.z-851.)*2.))' : '0.'};
+#ifdef BACHKIES
+  kiesbett = max(kiesbett,vBachkies);
+#endif
+  float geschiebe = smoothstep(.08,.75,vNass+.55*(fein-.5)+.28*(grob-.5)) * kiesbett;
+  scanGewicht = mix(scanGewicht,vec4(.0,.11,.89,.0),geschiebe);
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.238,.20)*(.72+fein*.68),geschiebe);
 #ifdef MOORBODEN
   // Der bestehende Lauberde-Scan liefert Fasern zwischen den Moospolstern.
   float torfAnteil = scanGewicht.x * moorAnteil * mix(.82, .22, moorBult);
@@ -603,7 +650,7 @@ const MIT_UFER: boolean = typeof location === 'undefined'
 export const BODEN_LOCH = { value: new THREE.Vector4(0, 0, 0, 0) };
 const ZIELBODEN_MOEGLICH = BAUWERKE.some(bauwerk => bauwerk.boden);
 
-export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg, abfluss = false, moor = false, feldweghub = false): THREE.MeshStandardMaterial {
+export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg, abfluss = false, moor = false, feldweghub = false, bachkies = false): THREE.MeshStandardMaterial {
   const wiesenScan = GRASNARBE_AN ? 'grasnarbe' : 'wiese';
   const milbinger = MILBINGERDETAIL_AN && wiesenbereich;
   const substrat = MILBINGERSUBSTANZ_AN && !!milbinger;
@@ -615,13 +662,18 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
     vertexColors: true, flatShading: BODEN_KANTIG, roughness: 0.95, metalness: 0,
   });
 
+  if (bachkies) material.defines = { ...material.defines, BACHKIES: 1 };
   material.onBeforeCompile = (shader) => {
+    if (bachkies) {
+      shader.vertexShader = 'attribute float bachkies; varying float vBachkies;\n'+
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBachkies = bachkies;');
+      shader.fragmentShader = 'varying float vBachkies;\n'+shader.fragmentShader;
+    }
     if (trittweg) Object.assign(shader.uniforms, trittweg.uniforms);
     if (wiesenbereich) shader.uniforms.uWiesenbereich = { value: wiesenbereich.rahmen };
     if (HOF_AN) Object.assign(shader.uniforms, hofUniforms(), {
       uHofBodenFarbe: { value: hofTextur('kies-farbe', true) },
-      uHofBodenNormal: { value: hofTextur('kies-normal') },
-      uHofBodenArm: { value: hofTextur('kies-arm') },
+      uHofKies: kiesSchichten(),
       uHofBodenMeter: { value: HOF_KIES.meter },
     });
     if (HOF_ZIELTREUE_AN) Object.assign(shader.uniforms, {
@@ -684,6 +736,7 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
         + (HOF_AN ? 'roughnessFactor = mix(roughnessFactor, clamp(hofBodenArm.g, 0.6, 1.0), hofBodenAnteil);\n' : '')
         + (GELAENDEBILD_AN ? 'roughnessFactor = mix(roughnessFactor, mix(.67, .93, verwittert), felsAnteil * .63);\n' : '')
         + (MIT_UFER ? `  roughnessFactor = mix(roughnessFactor, ${GEWAESSER_ECHT ? 'mix(0.85, 0.5, smoothstep(0.85, 1.0, vNass))' : '0.55'}, nassAnteil);\n` : '')
+        + 'roughnessFactor = mix(roughnessFactor, .84, geschiebe);\n'
         + (moor ? 'roughnessFactor = mix(roughnessFactor, mix(.94 - .19 * torfufer, .98, moosdecke), moorBoden);\n' : ''))
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + RELIEF_GLSL + DETAIL_GLSL + (HOF_AN ? HOF_BODEN_NORMAL : ''))
       .replace('#include <common>', '#include <common>\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\nuniform float uHimmel;')
@@ -751,10 +804,10 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
   if (GRAS_ECHT) material.defines = { ...material.defines, GRAS_ECHT: '' };
   if (GRAS_VIEL) material.defines = { ...material.defines, GRAS_VIEL: '' };
   if (wiesenbereich) material.defines = { ...material.defines, WIESENBEREICH: '' };
-  if (BODENSCAN_AN) {
+  if (BODENSCAN_AN || HOF_AN) {
     material.defines = { ...material.defines, BODENSCAN: '' };
     // Diese Spezialpfade lesen Scanwerte auch außerhalb der Höhenmischung.
-    if (!BOESCHUNG_AN && !HOF_AN && !trittweg && !wiesenbereich)
+    if (BODENSCAN_AN && !BOESCHUNG_AN && !HOF_AN && !trittweg && !wiesenbereich)
       material.defines.BODENSCAN_FARBE = '';
   }
   // D559: Parallax am Boden braucht die Scan-Höhen im Alpha; ohne Scans (DETAIL_AUS) bleibt der Boden flach.

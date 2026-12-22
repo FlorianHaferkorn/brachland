@@ -1,3 +1,12 @@
+/** D574. Jede Reihe beginnt mit einer neuen Uhr. Zwischen zwei Läufen
+ * liegt kein Bildintervall. Alle Intervalle haben das gleiche Gewicht. */
+export function laufzeiten(...reihen) {
+  return bildzeiten(reihen.flatMap(bilder => {
+    if (bilder.length < 2) throw Error('Zu kurzer Messlauf');
+    return bilder.slice(1).map(([t],i) => t - bilder[i][0]);
+  }));
+}
+
 /** Intervalle zwischen zwei requestAnimationFrame-Zeitstempeln in Millisekunden. */
 export function bildzeiten(zeiten, zielFps = 60) {
   if (!Number.isFinite(zielFps) || zielFps <= 0) throw Error('Ungültige Zielbildrate');

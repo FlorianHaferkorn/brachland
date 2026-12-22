@@ -1,6 +1,8 @@
 /** Gestein in Handgröße. Rundes Geschiebe bleibt am Wasser, Scherben liegen am
  * felsigen Hang, im Wald schauen meist nur die Rücken der Lesesteine heraus. */
 import * as THREE from 'three';
+import { uferauswahl } from './ufersicht.js';
+import { uferlage } from './bachbett.js';
 import type { Bandsatz } from './baender.js';
 import { mulberry, type PropInstanz } from './props.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
@@ -64,6 +66,48 @@ export function lesesteine(props: readonly PropInstanz[], feld: HoehenFeld, baec
       for (const b of teile) {
         if (b.fall || b.v2 - b.v1 < 2 || Math.hypot(b.nx, b.nz) < 1.45) continue;
         const wurf = mulberry(Math.imul(Math.round(b.ax * 19), 2654435761) ^ Math.round(b.az * 31));
+        // Breite Kieszungen tragen dichte Gruppen von kleinen Steinen.
+        // Tiefere Rinnen bleiben offen. Die Gruppe folgt dem modellierten Bett.
+        if (feld.wehrbett?.profil(b.ax,b.az)) {
+          for (const seite of [-1,1]) {
+            const anzahl = 12+Math.floor(wurf()**2*66);
+            const t0 = wurf();
+            for (let i=0;i<anzahl;i++) {
+              const t = t0+.39*(wurf()+wurf()-1);
+              const x = b.ax+t*(b.bx-b.ax), achse = b.az+t*(b.bz-b.az);
+              const p = feld.wehrbett.profil(x,achse);
+              if (!p) continue;
+              const abstand = (wurf()+wurf()-1)*1.32;
+              const z = achse + p.mitte + seite*(p.halb+abstand);
+              const ufer = feld.wehrbett.profil(x,z);
+              if (!ufer || ufer.rand>.94 || ufer.einfluss<.5) continue;
+              const breite = .07+.33*wurf()**3+(i===0?.34:0);
+              const hoehe = breite*(.29+.22*wurf());
+              if (p.pegel-ufer.boden > hoehe+.24) continue;
+              setze({art:0, x,z, y:hoeheAufFlaeche(feld,x,z)-hoehe*.22,
+                winkel:1.75+(wurf()-.5)*2.1, breite, hoehe, tiefe:breite*(.48+.44*wurf())});
+            }
+          }
+          continue;
+        }
+        const st = feld.bachbett?.stueck((b.ax+b.bx)/2,(b.az+b.bz)/2);
+        if (st && feld.bachbett) {
+          const seite = st.a.bogen+st.b.bogen>0 ? -1 : 1;
+          const ort = wurf(), menge = Math.floor(5+32*wurf()**2);
+          for (let i=0;i<menge;i++) {
+            const t = ort+(wurf()-wurf())*.56;
+            if (t<0 || t>1) continue;
+            const {x,z} = uferlage(st,t,seite,(wurf()-wurf())*1.35-.18);
+            const p = feld.bachbett.profil(x,z);
+            if (!p || p.gewicht<.55 || p.rand>.83 || p.rand<-.62) continue;
+            const breite = .07+.32*wurf()**2+(i===0?.37:0);
+            const hoehe = breite*(.32+.25*wurf());
+            if (p.pegel-p.boden>hoehe+.19) continue;
+            setze({art:0,x,z,breite,hoehe,tiefe:breite*(.48+.41*wurf()),
+              winkel:Math.atan2(-st.dz,st.dx)+wurf()-.5,y:hoeheAufFlaeche(feld,x,z)-hoehe*.22});
+          }
+          continue;
+        }
         if (wurf() > 0.23) continue;
         const dx = b.bx - b.ax,
           dz = b.bz - b.az,
@@ -97,7 +141,7 @@ export function lesesteine(props: readonly PropInstanz[], feld: HoehenFeld, baec
   return zellen;
 }
 
-function steinform(art: number) {
+function steinform(art: number, fern = false) {
   const zufall = mulberry(173801 + art),
     seiten = art === 1 ? 6 : 9;
   const pos: number[] = [],
@@ -129,6 +173,23 @@ function steinform(art: number) {
         ),
     ),
   );
+  const spitze = new THREE.Vector3(0.025, 1, 0.04);
+  if (fern) {
+    // Gleiche Zufallsfolge und Dreiecksreihenfolge wie im Nahnetz. Je drei
+    // Seiten schrumpfen auf zwei. Der oberste Ring wird zur Spitze.
+    for (let h=0; h<ringe.length; h++) {
+      const ring = ringe[h];
+      if (h === 4) ring.fill(spitze);
+      else for (let k=1; k<seiten; k+=3) {
+        const mitte = ring[k].clone().lerp(ring[k+1],.5);
+        mitte.x *= 1.06;
+        mitte.z *= 1.06;
+        ring[k] = ring[k+1] = mitte;
+      }
+    }
+    for (const punkt of new Set(ringe[1])) punkt.y -= .15;
+    ringe[0] = ringe[1];
+  }
   function tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) {
     const n = b.clone().sub(a).cross(c.clone().sub(a));
     const oben = Math.abs(n.y) > Math.max(Math.abs(n.x), Math.abs(n.z));
@@ -149,7 +210,7 @@ function steinform(art: number) {
       tri(a[k], b[j], a[j]);
     }
     const o = ringe[ringe.length - 1];
-    tri(o[k], new THREE.Vector3(0.025, 1, 0.04), o[j]);
+    tri(o[k], spitze, o[j]);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -160,7 +221,44 @@ function steinform(art: number) {
   return geo;
 }
 
-/** Nur maximal fünf mal fünf benachbarte Zellen nach einem Zellwechsel durchlaufen. */
+/** D569. Zwischen zehn und sechs Pixeln Breite läuft das Geschiebe
+ * stufenlos in die Fernform. Deren 30 verbleibende Dreiecke behalten
+ * Farbe und UVs der gleichen Flächen im Nahnetz. */
+function kiesStufe(nah: THREE.BufferGeometry, material: THREE.Material) {
+  const fern = steinform(0,true);
+  const normale = fern.getAttribute('normal');
+  const ursprung = nah.getAttribute('normal');
+  const index = [];
+  for (let i=0; i<normale.count; i+=3) {
+    if (normale.getX(i) || normale.getY(i) || normale.getZ(i)) index.push(i,i+1,i+2);
+    else for (let j=i;j<i+3;j++) normale.setXYZ(j,ursprung.getX(j),ursprung.getY(j),ursprung.getZ(j));
+  }
+  fern.setIndex(index);
+  fern.setAttribute('uv',nah.getAttribute('uv'));
+  fern.setAttribute('color',nah.getAttribute('color'));
+  nah.setAttribute('aKiesOrt',fern.getAttribute('position'));
+  nah.setAttribute('aKiesNormale',normale);
+  const haut = material.clone();
+  const mass = { value: 1e6 };
+  haut.customProgramCacheKey = () => material.customProgramCacheKey()+'-kies';
+  haut.onBeforeCompile = (shader,renderer) => {
+    material.onBeforeCompile(shader,renderer);
+    shader.uniforms.uKiesMass = mass;
+    shader.vertexShader = 'attribute vec3 aKiesOrt, aKiesNormale; uniform float uKiesMass;\n'+
+      shader.vertexShader.replace('#include <beginnormal_vertex>', `
+        #include <beginnormal_vertex>
+        float kiesAbstand = max(.01,distance(instanceMatrix[3].xz,cameraPosition.xz));
+        float kiesNah = smoothstep(6.,10.,length(instanceMatrix[0].xyz)*uKiesMass/kiesAbstand);
+        objectNormal = mix(aKiesNormale,objectNormal,kiesNah);`)
+      .replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        transformed = mix(aKiesOrt,transformed,kiesNah);`);
+  };
+  return { fern, haut, mass };
+}
+
+/** Nur fünf mal fünf benachbarte Zellen durchlaufen. Das Geschiebe
+ * sortiert sich zusätzlich nach einem Meter Kamerabewegung neu. */
 export function baueSteinsaum(
   props: readonly PropInstanz[],
   feld: HoehenFeld,
@@ -168,11 +266,14 @@ export function baueSteinsaum(
   baeche: Bandsatz['baeche'],
 ) {
   const zellen = lesesteine(props, feld, baeche);
-  return baueInstanzsaum(zellen, [0, 1, 2].map(steinform), material, ['Ufergeschiebe', 'Bruchschutt', 'Lesesteine']);
+  const formen = [0, 1, 2].map(a=>steinform(a));
+  const lod = typeof location==='undefined' || new URLSearchParams(location.search).get('kieslod')!=='0';
+  return baueInstanzsaum(zellen, formen, material, ['Ufergeschiebe', 'Bruchschutt', 'Lesesteine'],
+    lod ? kiesStufe(formen[0],material) : undefined);
 }
 
 export function baueInstanzsaum(zellen: ReadonlyMap<string, SaumInstanz[]>, formen: THREE.BufferGeometry[],
-  material: THREE.Material, namen: string[]) {
+  material: THREE.Material, namen: string[], kies?: ReturnType<typeof kiesStufe>) {
   const maxZelle = formen.map(() => 0);
   for (const z of zellen.values()) {
     const n = formen.map(() => 0);
@@ -181,43 +282,86 @@ export function baueInstanzsaum(zellen: ReadonlyMap<string, SaumInstanz[]>, form
   }
   const gruppe = new THREE.Group(),
     hilfe = new THREE.Object3D();
+  if (kies) {
+    maxZelle.push(maxZelle[0]);
+    formen.push(kies.fern);
+    namen.push('Ufergeschiebe-Ferne');
+  }
   const netze = maxZelle.map((n, a) => {
-    const m = new THREE.InstancedMesh(formen[a], material, Math.max(1, n * 25));
+    const art = kies && a===3 ? 0 : a;
+    let gesamt = 0;
+    for (const liste of zellen.values()) for (const k of liste) if (k.art===art) gesamt++;
+    const m = new THREE.InstancedMesh(formen[a], kies && a===0 ? kies.haut : material,
+      Math.max(1, Math.min(n * 25, gesamt)));
     m.count = 0;
     m.receiveShadow = true;
     m.name = namen[a];
     gruppe.add(m);
     return m;
   });
+  const filtern = kies && typeof location!=='undefined' && new URLSearchParams(location.search).get('ziel')==='stauwehr'
+    && new URLSearchParams(location.search).get('ufersicht')!=='0';
+  const auswahl = netze.map((netz,i)=> filtern && (i===0 || i===3) ? uferauswahl(netz,1.55,0) : undefined);
+  let blickX = Infinity, blickZ = Infinity, mass = 0;
   let altX = Infinity,
     altZ = Infinity;
   return {
     gruppe,
-    aktualisiere(x: number, z: number) {
+    aktualisiere(x: number, z: number, kamera?: THREE.Camera, bildhoehe?: number) {
       const i = Math.floor(x / ZELLE),
         j = Math.floor(z / ZELLE);
-      if (i === altX && j === altZ) return;
+      const zellwechsel = i!==altX || j!==altZ;
+      if (kies && kamera && bildhoehe) {
+        const k = kamera.position;
+        // Für Haupt- und Spiegelbild dieselbe Stufe. Die verschobene
+        // Spiegelprojektion wäre als Pixelmaß ungeeignet.
+        const neu = bildhoehe * kamera.projectionMatrix.elements[5] * .5;
+        if (!zellwechsel && neu===mass && (k.x-blickX)**2+(k.z-blickZ)**2 < 1) return;
+        blickX = k.x;
+        blickZ = k.z;
+        mass = kies.mass.value = neu;
+      } else if (!zellwechsel) return;
+      const beweglich = (a:number) => zellwechsel || a===0 || a===3;
       altX = i;
       altZ = j;
-      for (const m of netze) m.count = 0;
+      for (let a=0;a<netze.length;a++) if (beweglich(a)) netze[a].count = 0;
       for (let a = i - 2; a <= i + 2; a++)
         for (let b = j - 2; b <= j + 2; b++) {
           for (const s of zellen.get(a + ',' + b) ?? []) {
+            if (!beweglich(s.art)) continue;
+            let art = s.art;
+            if (kies && !art && mass) {
+              const d2 = (s.x-blickX)**2+(s.z-blickZ)**2;
+              // Ein Meter Puffer bis zur nächsten Sortierung. Bei 61 m
+              // ist der Stein im Material bereits ganz im Boden versunken.
+              if (d2 > 62.01**2) continue;
+              if (d2 > (1.01 + mass*s.breite/6)**2) art = 3;
+            }
             hilfe.position.set(s.x, s.y, s.z);
             hilfe.rotation.y = s.winkel;
             hilfe.scale.set(s.breite, s.hoehe, s.tiefe);
             hilfe.updateMatrix();
-            const m = netze[s.art];
+            const m = netze[art];
             m.setMatrixAt(m.count++, hilfe.matrix);
           }
         }
-      for (const m of netze) {
+      for (let a=0;a<netze.length;a++) {
+        if (!beweglich(a)) continue;
+        const m = netze[a];
         m.visible = m.count > 0;
+        // Nur den genutzten Bereich der beiden Kiesspeicher hochladen.
+        // Bei längerer Unsichtbarkeit frühere Aufträge vollständig ersetzen.
+        if (kies && (a===0 || a===3)) {
+          m.instanceMatrix.clearUpdateRanges();
+          if (m.count) m.instanceMatrix.addUpdateRange(0,16*m.count);
+        }
         m.instanceMatrix.needsUpdate = true;
         m.computeBoundingSphere();
+        auswahl[a]?.();
       }
     },
     entsorge() {
+      kies?.haut.dispose();
       for (const m of netze) {
         m.geometry.dispose();
         m.dispose();

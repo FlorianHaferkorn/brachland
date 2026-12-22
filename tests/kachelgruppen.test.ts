@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { InterleavedBuffer, InterleavedBufferAttribute } from 'three';
 import { BoxGeometry, BufferAttribute, Frustum, Group, Mesh, MeshBasicMaterial, Object3D, OrthographicCamera, BufferGeometry } from 'three';
 import { FesteNetzgruppe, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, nutzeKachelbereiche, sammleKachel } from '../src/world/kachelgruppen.js';
 import type { Kachelpuffer, Kachelsammlung } from '../src/world/kachelgruppen.js';
@@ -167,3 +168,69 @@ assert.deepEqual(sichtbar(rechts), [false, false, true]);
 assert.deepEqual(sichtbar(sicht), [true, false, false], 'Im vollständigen Blick genügt ein Aufruf.');
 loese();
 assert.deepEqual(baeume.children, [karte]);
+
+// D571. Zwischen zwei sichtbaren Teilnetzen darf es leere Zellen, aber
+// keine unsichtbaren Dreiecke geben. Der Sonnenpass zeichnet sofort.
+for (const sortiert of [false, true]) {
+  const x = [-4, -2, 2, -1, 4];
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(
+    x.flatMap(v => [v,0,-8, v+.5,0,-8, v,1,-8])), 3));
+  g.setIndex(Array.from({ length: x.length*3 }, (_, i) => i));
+  const netz = new Mesh(g, new MeshBasicMaterial());
+  const boxen = x.map(v => [v,0,-8, v+.5,1,-8]);
+  boxen.splice(1, 0, []);
+  const abbauen = teileNetzfelder(netz, { boxen, laeufe: [9,11,12,13,14] }, 0, sortiert, true)!;
+  const auswahl = (f: Frustum) => {
+    assert(!netz.intersectsFrustum(f));
+    return netz.children.filter((o): o is Mesh => o instanceof Mesh && o.intersectsFrustum(f));
+  };
+  const bereiche = (liste: Mesh[]) => liste.map(({ geometry: { drawRange: r } }) => [r.start, r.count]);
+  const licht = new Frustum().setFromProjectionMatrix(new OrthographicCamera(-5, -3, 5, -5, 1, 20).projectionMatrix);
+  const farbe = auswahl(links);
+  assert.deepEqual(bereiche(farbe), [[0,6],[9,3]]);
+  const schatten = auswahl(licht);
+  assert.deepEqual(bereiche(schatten), [[0,3]]);
+  for (const o of schatten) o.onAfterShadow(null!, null!, kamera, kamera, o.geometry, netz.material, null!);
+  assert.deepEqual(bereiche(farbe), [[0,6],[9,3]], 'Vorgemerkte Farbe bleibt nach dem Schattenpass vollständig.');
+  for (const o of farbe) o.onAfterRender(null!, null!, kamera, o.geometry, netz.material, null!);
+  assert.deepEqual(bereiche(farbe), [[0,3],[9,3]]);
+  netz.position.x = 1.25;
+  netz.updateMatrixWorld();
+  assert.deepEqual(bereiche(auswahl(links)), [[0,6]], 'Gespeicherte Feldgrenzen folgen der Weltmatrix.');
+  abbauen();
+  assert.equal(netz.children.length, 0);
+}
+console.log('Wehrwald: Teilbereiche, Schatten vor Farbe und verschobene Felder geprüft.');
+
+// D572. Farb- und Sonnenkamera benutzen denselben Zeichenslot mit
+// unterschiedlichem Start und einem unvollständigen letzten Abschnitt.
+for (const sortiert of [false, true]) {
+  const geo = zweig.clone();
+  if (sortiert) {
+    const daten = Int16Array.from([-4,-3,-4,3,4,3].flatMap((x,i) => [42,x*2048,i%3===2?2048:0,-16384]));
+    geo.setAttribute('position', new InterleavedBufferAttribute(new InterleavedBuffer(daten,4), 3, 1, true));
+    geo.computeBoundingSphere();
+  }
+  const indices = Array.from({ length: 193 * 3 }, (_, i) => (i < 96*3 ? 0 : 3) + i%3);
+  geo.setIndex(indices);
+  const netz = new Mesh(geo, new MeshBasicMaterial());
+  if (sortiert) { netz.scale.setScalar(16); netz.updateMatrixWorld(); }
+  const plan = { boxen: [sortiert ? [-1,0,-1,1,1,0] : [-4,0,-8,4,1,-8]], laeufe: [193 * 9] };
+  const abbauen = teileNetzfelder(netz, plan, 0, sortiert, true, true)!;
+  const teil = netz.children[0] as Mesh;
+  const auswahl = (f: Frustum) => {
+    assert(!netz.intersectsFrustum(f));
+    assert(teil.intersectsFrustum(f));
+    return { ...teil.geometry.drawRange };
+  };
+  assert.deepEqual(auswahl(rechts), { start: 288, count: 291 });
+  assert.deepEqual(auswahl(links), { start: 0, count: 288 });
+  teil.onAfterShadow(null!, null!, kamera, kamera, teil.geometry, netz.material, null!);
+  assert.deepEqual(teil.geometry.drawRange, { start: 288, count: 291 });
+  teil.onAfterRender(null!, null!, kamera, teil.geometry, netz.material, null!);
+  assert.ok(netz.intersectsFrustum(sicht));
+  assert(!teil.intersectsFrustum(sicht));
+  assert.deepEqual(Array.from(teil.geometry.index!.array), indices);
+  abbauen();
+}

@@ -4,6 +4,40 @@ shelf-life-days: 30
 ---
 # Übergabe M1-Sitzung → Codex (25.11.2026)
 
+**D605.** Regulärer Neubeginn am Morgen. F3 schaltet die Messanzeigen und die Tageszeitsteuerung um, `?messung=1` zeigt sie beim Start. Der gespeicherte Rastzustand löst noch keinen Wechsel der Wasserfläche aus (G-146).
+
+**D603–D604.** Wiederaufnahme, Ankunft nach Regionswechsel, Speicherwarnung, Fundtext und Start am Talweg. Abnahme und Grenzen unter G-146, G-148 und G-149 in [Tabelle A](_INDEX.md). Der 499-m-Prüfpegel ist keine freigegebene Wasserfläche.
+
+**Spielleitung D601–D602.** [Arbeitsverteilung und Abnahme](KOORDINATION.md), dazu G-145 bis G-149 im [Ledger](_INDEX.md). Für die Zusammenführung den Stand D578 im Arbeitsverzeichnis vom Stand D564 in PR #17 unterscheiden.
+
+**Stauwehr D578.** [Bildausgabe und Speicherzeiten am Wehr](MESSLAUF.md#d578--bildausgabe-und-speicherzeiten-am-wehr). 54,46 → 56,49 FPS im direkten Gegenlauf, Maximum 39,4 → 23,7 ms. 882 von 1 131 Intervallen über Budget. Der Fund nach 9 s ist ein eigener Schreibanlass. Für die Minutensicherung getrennt `MINUTENTAKT=1 node tools/mess/hofausgabe.mjs <neuer-name> <Port> stauwehr gang` verwenden. Der Hänger aus D577 war nicht reproduzierbar. In einem neuen Lauf mit dem alten Stand traten 62,2 ms bei 6,33 s auf, darin 11,28 ms MinorGC und kein Schreibauftrag.
+
+**Stauwehr D577.** [Wasserspiegelung und erster Fund](MESSLAUF.md#d577--wasserspiegelung-und-erster-fund). Vier Gehtests pro Stand bei 1280 × 720, 51,78 → 54,22 FPS, p95 21,8 → 21,8 ms. Maximum 33,8 → 230,9 ms. 1811 von 2171 Intervallen über 16,67 ms einschließlich 0,1 ms Rundungstoleranz. Der erste Gang enthält drei Ausreißer um den Fundzeitpunkt. Mit GANG=1 und PROGRAMME=1 sind beide Spielstände erfolgreich zurückgelesen worden. Die 230,9 ms ließen sich in der Speicherspur nicht reproduzieren. Zur Ursachenklärung im betroffenen Lauf Bildausgabe und Hauptthread gemeinsam mit den Schreibmarken verfolgen.
+
+**Stauwehr D576.** [Verdeckung am Stauwehr](MESSLAUF.md#d576--verdeckung-am-stauwehr). Bei 1280 × 720 im aktuellen Gegenlauf 50,02 → 52,27 FPS, p95 24,1 → 21,4 ms. Bei 9,04 s wird das Fragment gelesen und gespeichert. Die unabhängige 25-m-Prüfung folgt erst bei 9,70 s. Die längsten Intervalle am Fundort betragen in der Schlussmessung 28,2 und 26,3 ms. In einem separaten Diagnoselauf zwei Intervalle über 50 ms bei 8 s. 1 002 von 1 047 Intervallen über Budget. Mit `SICHTPROBE=1 GANG=1` lassen sich Zeichenaufrufe ohne wirksame Pixel getrennt von der Bildzeit messen.
+
+**Stauwehr D575.** [Sichtbare Figuren und Uferpflanzen](MESSLAUF.md#d575--sichtbare-figuren-und-uferpflanzen). Bei 1280 × 720 im aktuellen Gegenlauf 42,04 → 44,45 FPS, p95 31,9 → 27,9 ms. Beide neuen Gehtests ohne Intervall über 50 ms. 871 von 889 Intervallen verfehlen die 60-Hz-Vorgabe. GPU-Durchgänge auf derselben Strecke mit `GANG=1` und `hofausgabe.mjs … stauwehr paesse` prüfen.
+
+**Stauwehr D574.** [Spiegelfenster und Sichtprüfung](MESSLAUF.md#d574--spiegelfenster-und-sichtprüfung). In der Gegenprobe kostet der Gang trotz 130 eingesparter Zeichenaufrufe je Bild noch 25,1 ms bei p95. 47,00 → 47,98 FPS, Maximum 41,3 ms bei 9,04 s. Das 60-Hz-Ziel bleibt offen. Nächster Messpunkt ist die gemeinsame Last von Hauptbild und Schatten, insbesondere die vielen getrennt eingereichten Blattfelder am Ende des Gangs. Für den direkten Vergleich im Spiel gibt es jetzt `wehrgang` in `tools/mess/echtzeitfahrt.mjs`. Maßgeblich sind die separaten Bildzeiten beider Läufe pro Stand.
+
+**Stauwehr D573.** [Kronenlicht und Bodenpflanzen](MESSLAUF.md#d573--kronenlicht-und-bodenpflanzen). Der erste Pflanzenwechsel kostet in der Diagnose noch 1,4 statt 12,5 ms. Das Kronenmaterial allein bringt keinen gesicherten FPS-Gewinn. Der erste Kontakt mit der Einzelwurzel löst im Wehrgang keine Texturanfragen mehr aus. Mit `SCANPRUEFUNG=1` prüfen. In der freien Kamera sinkt p95, beim Gehen bleiben Ausreißer. Den Gang mit `GANG=1` auch im Profil `cpu` von `hofausgabe.mjs` messen. Bildausgabe, Hauptthread und GPU-Zeit getrennt bewerten. Die automatische 60-Hz-Abnahme bleibt offen.
+
+**Stauwehr D572.** [Wiederholung, GPU und Südufer](MESSLAUF.md#d572--vegetation-bildausgabe-und-südufer). Der Layoutausreißer beim Flussvater ist im Gang abgebaut. In der Wiederholung bleibt eine Spitze bei 4,35 s. Die freie Kamera hält das Budget ebenfalls nicht. Bei den nächsten Messungen Gang und Kamera getrennt ausweisen.
+
+**Stauwehr D571.** [Ufer, Sichtprüfung und Wiederholung](MESSLAUF.md#d571--vegetation-und-ufer-am-stauwehr). Für den Vergleich am Wehr mit fünf Fahrten gilt `WEHRFAHRT=1`. Das 60-Hz-Ziel bleibt offen.
+
+**Bachläufe D570.** [Erosion, Zulauf und Leistung](MESSLAUF.md#d570--erosion-und-zulauf-am-wehr). Mit `WEHRFAHRT=3` acht Fahrten prüfen. Der neue Pegel beeinflusst die Watgeschwindigkeit im spielbaren Start. Für zeitliche Vergleiche zusätzlich die feste Kamerafahrt verwenden. 60 FPS am Wehr bleiben offen.
+
+**Ufer D569.** [Stand, Vergleich und Messung](MESSLAUF.md#d569--schilf-kies-und-weitere-bachläufe). Am Wehr neue Halme und zwei Detailstufen für Seggen und Geröll. Im Weltstandard erreichen die Querprofile zusätzlich 4,57 km im Œntal und 6,40 km in Fahlmoos. Mit `WEHRFAHRT=2` sieben Fahrten vergleichen.
+
+**Stauwehr D568.** [Bachbett, Ufer und Bildzeiten](MESSLAUF.md#d568--bachbett-am-stauwehr-und-sichtprüfung). Beide Arme im Weltstandard und in der Ortsprobe prüfen. Das alte Schilf steht noch steif, die Ufer kosten am M1 Bildzeit. Fünf Kameraspuren und zwei Spielläufe über `WEHRFAHRT=1` prüfen.
+
+**Ortslicht D567.** [Spielintegration und Bildzeiten](MESSLAUF.md#d567--lichtfelder-beider-regionen-und-sichtgrenzen). Die fünf bisher lokalen Lichtfelder sind in `public/ortlicht/` veröffentlicht. Die Felsmulde bleibt im Bauregister. Die 60-FPS-Abnahme steht aus.
+
+**Felsmulde D566.** [Pflanzenlicht, Ufer und lokale Ortsnetze](MESSLAUF.md#d566--pflanzenlicht-ufer-und-lokale-ortsnetze). Weltlauf mit sechs Ortsakten. Die fünf regionalen Exportpaare bleiben zur Prüfung lokal.
+
+**Felsmulde D565.** [Indirektes Licht, automatischer Weltlauf und Vergleichsfahrt](MESSLAUF.md#d565--diffuses-ortslicht-und-automatischer-weltlauf). Derzeit liefert eine von sechs Ortsakten beide Netze für das Licht.
+
 **Relief D563/D564.** Eigenschatten im Boden-Relief gebaut, aber Vorgabe aus (`?pomschatten=1`, praktisch unsichtbar bei 2–6 cm); Relief am Fels an (`?felspom=0`). [Befund](MESSLAUF.md#d563-und-d564--eigenschatten-und-fels-relief).
 
 **Dichterer Dunst D561.** Spiel-Dunst ×4 gegenüber dem Zielbild, benannte Abweichung; `?dunst=1` zeigt die Zielbild-Dichte. [Messung](MESSLAUF.md#d561--dichterer-dunst-über-der-felsmulde).

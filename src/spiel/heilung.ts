@@ -1,10 +1,9 @@
 /**
  * BRACHLAND — Heilung einer Region (D240)
  *
- * Story-Bibel §6: Heilung ist ein Prozess, kein Knopf — **besiegen → umschreiben →
- * Wandel**. Besiegen steht im Spielstand (`regenten`). Umschreiben heisst: die drei
- * Reinkultur-Komponenten des Regenten (`regent.reinkulturen`) am Regentenort einsetzen.
- * „Ohne vollständigen Satz keine Heilung“ — deshalb alle drei oder keine.
+ * Story-Bibel v2 §6: Den Regenten besiegen oder mit vollständigem Reinkultursatz
+ * unmittelbar reinigen. Nach einem Sieg kann die Region später geheilt werden.
+ * Reinigung und spätere Heilung verwenden je eine Einheit aller erforderlichen Komponenten.
  *
  * Reines Modul ohne three.js und React (`tests/heilung.test.ts`).
  */
@@ -22,11 +21,16 @@ export interface Heilziel {
   reinkulturen: readonly string[];
 }
 
+type Heilung = { beutel: Record<string, number>; geheilt: string[] };
+
 export type Heillage = 'unbesiegt' | 'unvollstaendig' | 'bereit' | 'geheilt';
 
 /** Welche Komponenten noch fehlen, in der Reihenfolge des Regenten. */
 export function fehlende(r: Heilziel, s: Heilstand): string[] {
-  return r.reinkulturen.filter(id => (s.beutel[id] ?? 0) < 1);
+  return r.reinkulturen.filter(id => {
+    const anzahl = s.beutel[id] ?? 0;
+    return !Number.isFinite(anzahl) || anzahl < 1;
+  });
 }
 
 export function heillage(r: Heilziel, s: Heilstand): Heillage {
@@ -39,7 +43,7 @@ export function heillage(r: Heilziel, s: Heilstand): Heillage {
  * Setzt die Komponenten ein: je eine verbraucht, Regent in `geheilt`. Liefert `null`,
  * wenn die Lage nicht `bereit` ist — dann bleibt alles, wie es war.
  */
-export function heile(r: Heilziel, s: Heilstand): { beutel: Record<string, number>; geheilt: string[] } | null {
+export function heile(r: Heilziel, s: Heilstand): Heilung | null {
   if (heillage(r, s) !== 'bereit') return null;
   const beutel = { ...s.beutel };
   for (const id of r.reinkulturen) {
@@ -47,6 +51,63 @@ export function heile(r: Heilziel, s: Heilstand): { beutel: Record<string, numbe
     if (beutel[id] <= 0) delete beutel[id];
   }
   return { beutel, geheilt: [...s.geheilt, r.id] };
+}
+
+/** Felder aus alten Ständen dürfen fehlen. Der Siegschlüssel kennzeichnet weiterhin den Kampfweg. */
+export interface Regentenstand extends Partial<Heilstand> {
+  besiegt?: readonly string[];
+}
+
+export type Regentenlage = Heillage | 'wahl';
+export type Regentenhandlung = 'sieg' | 'reinigen' | 'umschreiben' | 'abbruch';
+export type Regentenfortschritt = { regenten: string[] } & ({ besiegt: string[] } | Heilung);
+
+const siegschluessel = (id: string) => `regent:${id}`;
+
+/** Gemeinsamer Abschluss für Aufträge, Ort und späteren Talwandel. */
+export function regentAbgeschlossen(id: string, stand: Regentenstand): boolean {
+  return !!(stand.regenten?.includes(id) || stand.geheilt?.includes(id)
+    || stand.besiegt?.includes(siegschluessel(id)));
+}
+
+function heilstandAmRegenten(r: Heilziel, stand: Regentenstand): Heilstand {
+  const regenten = stand.regenten ?? [];
+  return {
+    regenten: !regenten.includes(r.id) && regentAbgeschlossen(r.id, stand) ? [...regenten, r.id] : regenten,
+    geheilt: stand.geheilt ?? [],
+    beutel: stand.beutel ?? {},
+  };
+}
+
+/** Vor der Begegnung bedeutet `wahl`, dass neben dem Stellen auch Reinigung möglich ist. */
+export function regentenlage(r: Heilziel, stand: Regentenstand): Regentenlage {
+  const heilstand = heilstandAmRegenten(r, stand);
+  const lage = heillage(r, heilstand);
+  return lage === 'unbesiegt' && fehlende(r, heilstand).length === 0 ? 'wahl' : lage;
+}
+
+/**
+ * Eine bestätigte Handlung am Regentenort als Änderung für den Spielstand.
+ * `sieg` kommt ausschließlich aus dem erfolgreichen Kampfende. Die Regel
+ * prüft die Komponenten bei der Handlung erneut. Abbruch und Wiederholung
+ * liefern keine Änderung.
+ */
+export function regentenfortschritt(
+  r: Heilziel, stand: Regentenstand, handlung: Regentenhandlung,
+): Regentenfortschritt | null {
+  if (handlung === 'abbruch') return null;
+  const heilstand = heilstandAmRegenten(r, stand);
+  const abgeschlossen = heilstand.regenten.includes(r.id);
+  if (handlung === 'sieg') {
+    return abgeschlossen ? null : {
+      regenten: [...heilstand.regenten, r.id],
+      besiegt: [...(stand.besiegt ?? []), siegschluessel(r.id)],
+    };
+  }
+  if (handlung === 'reinigen' ? abgeschlossen : !abgeschlossen) return null;
+  const regenten = abgeschlossen ? [...heilstand.regenten] : [...heilstand.regenten, r.id];
+  const heilung = heile(r, { ...heilstand, regenten });
+  return heilung ? { regenten, ...heilung } : null;
 }
 
 /**

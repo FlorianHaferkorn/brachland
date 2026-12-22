@@ -4,9 +4,7 @@ shelf-life-days: 180
 ---
 # BRACHLAND — Creature Design Bible v1.1 (Textfassung)
 
-> **Status: verbindlich.** Ersetzt `BRACHLAND_Stilreferenz_v1.md` als oberste
-> Kreatur-Referenz; die Stilreferenz gilt weiter für die **Wildlinge** und ist dort
-> die feinere Auflösung.
+> **Verbindlich für Herkunft und Spielzustände.** Für den sichtbaren Faulbrand bei allen Herkünften gilt seit dem 20.12.2026 die [Gestalt des Befalls](BRACHLAND_Stilreferenz_v1.md#gestalt-des-befalls).
 >
 > Diese Datei ist die **Textfassung** des Blattes von Flo (v1.1). Sie existiert,
 > weil ein Bild nicht im Gate prüfbar ist und weil jede Zahl darauf eine
@@ -139,12 +137,7 @@ zwei Herkünfte dieselbe Geometrie heraus, fällt das Werkzeug durch (G-61).
   aus Stilreferenz v1 gilt **für Wildlinge**. Zuchtlinien und Verwachsene sind von
   Bauart technisch; dort beschreibt die Regel den *Befall*, nicht den Körper.
 - **Ein Auswuchs je Kreatur**, aus genau einer der sechs Funktionskategorien.
-- **Fidelity-Ziel ist die Silhouette, nicht das Rendering.** Im Spiel stehen
-  Kreaturen bei 4.000 Dreiecken (`zielTris`, Schema) im Nebel; die Bilder des
-  Blattes haben Rim Light, Glow und Kristallkanten. Das ist kein Mangel des
-  Blattes — Silhouette ist genau das, was Low-Poly plus Nebel überträgt. Es muss
-  nur benannt sein, sonst wird bei jedem Modell gegen ein unerreichbares Bild
-  gemessen.
+- Bei schwerem Befall darf dieses eine Organ Haltung und Körperform vollständig bestimmen. Die [Spielabnahme](../KOORDINATION.md#figuren-vom-entwurf-bis-ins-spiel) prüft auch Oberfläche, Gewicht und Bewegung.
 
 ## 7. Offene Punkte im Blatt (Stand v1.1)
 

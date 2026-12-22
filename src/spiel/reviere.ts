@@ -23,6 +23,7 @@
  * Alle Schwellen sind Daten (`content/oekonomie.json` `marke`, `toeten`, `reviere`; `content/wanderfiguren/zaehler.json`).
  * Rein, ohne three.js und React (`tests/reviere.test.ts`).
  */
+import { vorkommenRegion, vorkommenSaatId } from '../world/vorkommen-id.js';
 import type { Oekonomie, Revier, Revierkarte } from '../data/schema.js';
 
 // ------------------------------------------------------------------ Typen
@@ -59,11 +60,27 @@ export interface RevierFortschritt {
   wartet?: number;
 }
 
+/** Ein belegtes Vorkommen, das aus einem Nachbarrevier abgewandert ist. */
+export interface Zuwanderer {
+  id: string;
+  kreatur: string;
+  region: string;
+  revier: string;
+  quelle: string;
+  quellRegion: string;
+  quellId: string;
+  x: number;
+  z: number;
+  stufe: number;
+  drehung: number;
+}
+
 export interface Revierstand {
   rasten: number;
   /** Leergetötete Reviere in der Reihenfolge, in der eine Rast sie als leer gesehen hat — „jedes zweite“ zählt hier. */
   leerFolge: string[];
   je: Record<string, RevierFortschritt>;
+  zuwanderer?: Zuwanderer[];
 }
 
 export const LEERER_REVIERSTAND: Revierstand = { rasten: 0, leerFolge: [], je: {} };
@@ -167,7 +184,7 @@ export function baueRevierwelt(karten: readonly Revierkarte[], regionen: readonl
     regionVon: id => regionVon.get(id),
     vorkommenLage(region, id) {
       const e = je.get(region);
-      const m = /^[^:]+:(\d+):(\d+)$/.exec(id);
+      const m = /^[^:]+:(\d+):(\d+)$/.exec(vorkommenSaatId(id));
       if (!e || !m) return null;
       const n = e.karte.raster.vorkommenRaster;
       const i = Number(m[1]), j = Number(m[2]);
@@ -255,13 +272,13 @@ export function revierZustaende(welt: Revierwelt, stand: StandMitRevieren,
       umgangenGezaehlt.add(schluessel); e.umgangen++;
     } else e[b.art]++;
   }
-  // 2. Bestand: `besiegt` und `gefangen` über die Zelle der Vorkommen-ID, in der Region des Stands.
-  const lage = (id: string) => welt.vorkommenLage(stand.region, id) ?? vorkommenLage?.(id) ?? null;
+  // Bei einer regionalen Kennung gehört der Eingriff auch nach der Reise in das Ursprungsrevier.
   const zaehle = (ids: readonly string[], art: 'getoetet' | 'gereinigt', schon: Set<string>) => {
     for (const id of new Set(ids)) {
       if (id.startsWith('regent:') || gemeldet.has(id) || schon.has(id)) continue;
-      const p = lage(id);
-      const r = p ? welt.revierAn(stand.region, p[0], p[1]) : null;
+      const region = vorkommenRegion(id) ?? stand.region;
+      const p = welt.vorkommenLage(region, id) ?? (region === stand.region ? vorkommenLage?.(id) : null);
+      const r = p ? welt.revierAn(region, p[0], p[1]) : null;
       if (!r) continue;
       schon.add(id); z(r)[art]++;
     }
@@ -368,15 +385,23 @@ export type Revieraenderung =
  *    nimmt nichts auf (die Gunst des Heilers bleibt). Nur solange die Region nicht geheilt ist.
  */
 export function werteRastAus(welt: Revierwelt, stand: StandMitRevieren, regeln: Revierregeln,
-  opt: { geheilt: boolean; vorkommenLage?: (id: string) => [number, number] | null }):
+  opt: {
+    geheilt: boolean;
+    vorkommenLage?: (id: string) => [number, number] | null;
+    nurAktiveRegion?: boolean;
+    istQuelle?: (id: string) => boolean;
+    zuwandern?: (plan: Extract<Revieraenderung, { art: 'nachwachsen' }>) => number;
+  }):
   { reviere: Revierstand; aenderungen: Revieraenderung[] } {
   const alt = stand.reviere ?? LEERER_REVIERSTAND;
-  const neu: Revierstand = { rasten: alt.rasten + 1, leerFolge: [...alt.leerFolge], je: {} };
+  const neu: Revierstand = { ...alt, rasten: alt.rasten + 1, leerFolge: [...alt.leerFolge], je: {} };
   for (const [id, f] of Object.entries(alt.je)) neu.je[id] = { ...f };
   const f = (id: string) => (neu.je[id] ??= {});
   const aenderungen: Revieraenderung[] = [];
   const zustaende = revierZustaende(welt, stand, opt.vorkommenLage);
-  const liste = [...zustaende.values()].sort((a, b) => a.revier.id.localeCompare(b.revier.id));
+  const liste = [...zustaende.values()]
+    .filter(z => !opt.nurAktiveRegion || welt.regionVon(z.revier.id) === stand.region)
+    .sort((a, b) => a.revier.id.localeCompare(b.revier.id));
 
   // 1 + 2: leer und Verhärtung
   const r = regeln.verhaertungJeLeeremRevier;
@@ -401,6 +426,9 @@ export function werteRastAus(welt: Revierwelt, stand: StandMitRevieren, regeln: 
       const offen = ziel - (f(z.revier.id).zugewandert ?? 0);
       if (offen <= 0) continue;
       const aus = z.revier.nachbarn.filter(id => {
+        if (opt.istQuelle && !opt.istQuelle(id)) return false;
+        // Über eine Regionsgrenze wandert nur ein nachgewiesenes individuelles Vorkommen.
+        if (!opt.zuwandern && welt.regionVon(id) !== welt.regionVon(z.revier.id)) return false;
         const nb = zustaende.get(id);
         if (!nb) return !!welt.revier(id); // Nachbar ohne Zustand: nie betreten, also befallen
         return !istRuhig(nb, regeln) && !istLeergetoetet(nb, regeln);
@@ -409,9 +437,11 @@ export function werteRastAus(welt: Revierwelt, stand: StandMitRevieren, regeln: 
       const fz = f(z.revier.id);
       fz.wartet = (fz.wartet ?? 0) + 1;
       if (fz.wartet < n.abRasten) continue;
-      const anzahl = Math.min(n.jeRast, offen);
+      const plan = { art: 'nachwachsen' as const, revier: z.revier.id, anzahl: Math.min(n.jeRast, offen), aus };
+      const anzahl = opt.zuwandern ? opt.zuwandern(plan) : plan.anzahl;
+      if (!anzahl) continue;
       fz.zugewandert = (fz.zugewandert ?? 0) + anzahl;
-      aenderungen.push({ art: 'nachwachsen', revier: z.revier.id, anzahl, aus });
+      aenderungen.push({ ...plan, anzahl });
     }
   }
   return { reviere: neu, aenderungen };

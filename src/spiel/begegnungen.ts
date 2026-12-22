@@ -23,6 +23,7 @@
  *
  * Renderfrei: `tests/markengriff.test.ts`.
  */
+import { MARIONETTE, marionettenLage } from './befall.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Spielstand } from './spielstand.js';
 import type { Begegnung } from './reviere.js';
@@ -53,6 +54,12 @@ export interface Folgen {
 
 /** Den Kampfbericht in den Spielstand übersetzen. Beute ist getrennt (`teileBeute`). */
 export function folgenDerBegegnung(stand: Spielstand, b: Kampfbericht, r: Begegnungsrahmen): Folgen {
+  // Ein bereits toter Wirt ist weder Jagderfolg noch Heilung. Rückzug lässt das Geflecht aktiv.
+  if (r.vorkommen === MARIONETTE.id && marionettenLage(stand, r.region) === 'aktiv') {
+    const beendet = b.gegner.some(g => g.art === 'fuchs' && g.ausgang === 'getoetet');
+    return { stand: beendet ? { ...stand, marionette: 'erloschen' } : stand,
+      ereignisse: [], getoetet: 0, gereinigt: 0, verschont: 0 };
+  }
   const gereinigt = [...stand.gereinigt], besiegt = [...stand.besiegt];
   const ereignisse: Begegnung[] = [];
   let nTot = 0, nRein = 0, nSchon = 0;

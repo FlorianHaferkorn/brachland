@@ -44,6 +44,7 @@ import { PROGRAMMVORLAUF_AN, WEHR_PROGRAMMVORLAUF_AN, gelaendeGeladen, meldeFert
  */
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { zeichneNachSpiegel } from '../world/spiegelbild.js';
 import { useFrame, useThree } from '@react-three/fiber';
 import { MSAA, ABGLEICH_AN, AO_RUHIG, TAA_AN, KUWAHARA_AN, BLATTVERLAUF_AN, AFRAME_AN } from '../world/echt.js';
 import { AO_NORMAL_GLSL } from '../world/aonormale.js';
@@ -521,8 +522,9 @@ const AFRAME_TON = /* glsl */`
 const FELS_TON = /* glsl */`
     {
       float helligkeit = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-      vec3 farbe = mix(vec3(helligkeit), gl_FragColor.rgb, 0.84);
-      farbe += vec3(0.042, -0.006, -0.052) * smoothstep(0.34, 0.68, helligkeit);
+      // Die beschatteten Uferpflanzen erhöhen die Sättigung im Vergleich zu D386.
+      vec3 farbe = mix(vec3(helligkeit), gl_FragColor.rgb, 0.72);
+      farbe += vec3(0.034, -0.005, -0.042) * smoothstep(0.34, 0.68, helligkeit);
       gl_FragColor.rgb = clamp(farbe, 0.0, 1.0);
     }
 `;
@@ -835,7 +837,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       vorlauf.fertig = vorlauf.bereitGemeldet && !offen?.size;
     }
     gl.info.reset();
-    if (!passAn) { gl.setRenderTarget(null); gl.render(scene, camera); return; }
+    if (!passAn) { gl.setRenderTarget(null); zeichneNachSpiegel(gl, scene, camera); return; }
     const k = camera as THREE.PerspectiveCamera;
     const taaAn = !!(TAA_AN && ziel.komp && ziel.verlauf && quad.taaBild && quad.ausgabeBild);
     gl.setRenderTarget(ziel.rt);
@@ -845,7 +847,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       const s = (taa.bild % 8) + 1;
       k.setViewOffset(ziel.rt.width, ziel.rt.height, halton(s, 2), halton(s, 3), ziel.rt.width, ziel.rt.height);
     }
-    gl.render(scene, camera);
+    zeichneNachSpiegel(gl, scene, camera);
     if (taaAn) { k.clearViewOffset(); taa.jetztVP.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); }
     if (aoAn) {
       const ua = quad.aoMaterial.uniforms;

@@ -3,8 +3,8 @@
  *
  * **Hülle** `{ format, version, geschrieben, spiel }` um den Spielstand. Version 1 ist der Stand bis
  * D415 **ohne** Hülle (das nackte Objekt mit `version: 1`, so wie `speichereStand` ihn schrieb);
- * Version 2 ist derselbe Stand in der Hülle. Version 3 (D416) bringt die Reviere: `begegnungen` (was der Kampf je
- * Begegnung meldet) und `reviere` (was Rasten an den Revieren entschieden haben, `spiel/reviere.ts`). Version 4 (D417) trägt die Marke: `gereinigt` und `marke`.
+ * Version 2 ist derselbe Stand in der Hülle. Version 3 (D416) bringt Begegnungen und Reviere.
+ * Version 4 (D417) trägt `gereinigt` und `marke`. Version 5 schützt die bestätigte Zuwanderung vor älteren Schreibern.
  *
  * **Migration statt Verwerfen.** `MIGRATIONEN[n]` hebt Version n auf n + 1; geladen wird über die ganze
  * Kette. Bis D415 verwarf `ladeStand` bei jeder anderen Version den ganzen Stand — deshalb kamen neue
@@ -27,14 +27,13 @@
  */
 import { SpielstandDaten, SpielstandHuelle } from '../data/schema.js';
 import type { Spielstand } from './spielstand.js';
+import { regionaleVorkommenId, trenneHistorischeVorkommen } from '../world/vorkommen-id.js';
 import { hebeMarke } from './marke.js';
+import { ergaenzeFahlmoosProben } from './fahlmoos-probenstand.js';
 
 export const FORMAT = 'brachland-spielstand';
-/**
- * 4 seit D417 (Marke: `gereinigt`, `marke.ladung`), nach 3 aus D416 (Reviere). `hebeMarke` läuft zusätzlich in
- * `ergaenzeStand` und ist idempotent — ein Stand, der die Felder schon trägt, bleibt, wie er ist.
- */
-export const AKTUELLE_VERSION = 4;
+/** Ältere Rasten bauen den Revierstand neu auf und lassen bestätigte Zuwanderer weg. */
+export const AKTUELLE_VERSION = 5;
 export const PLAETZE = [1, 2, 3] as const;
 export type Platz = typeof PLAETZE[number];
 export type Fassung = 'aktuell' | 'rast';
@@ -43,7 +42,7 @@ export const ALTER_SCHLUESSEL = 'aktuell';
 
 /**
  * Felder, die D392/D393/D400/D412 brauchen werden, die der Code aber **noch nicht schreibt** — sie kommen mit der
- * nächsten Migration (v5; v4 war D417, die Marke), wenn der erste davon geschrieben wird (Doc §7.2 „Neu im Stand“). Bis dahin gilt:
+ * nächsten passenden Migration, wenn der erste davon geschrieben wird (Doc §7.2 „Neu im Stand“). Bis dahin gilt:
  * Das Heft (D392) leitet sich aus `fragmente`/`orte`/`auftraege` ab, die Kälteuhr (D412) lebt in der
  * Szene und beginnt nach dem Laden neu, Bruchstücke (D400) liegen als Gegenstände im `beutel`.
  * Mit v3 (D416) erledigt: die Eingriffe beim Zähler (`begegnungen` und, abgeleitet, `besiegt`/`gefangen`).
@@ -64,6 +63,8 @@ export interface Ablage {
   lies(k: string): Promise<unknown>;
   schreibe(k: string, v: unknown): Promise<void>;
   schluessel(): Promise<string[]>;
+  /** Optional gemeinsam in einer Transaktion. Die erste Rast auch ohne Rastauftrag anlegen. */
+  sicherePaar?(aktuell: string, rast: string, huelle: Huelle, raste: boolean): Promise<void>;
 }
 
 export interface Huelle { format: typeof FORMAT; version: number; geschrieben: string; spiel: Spielstand;
@@ -107,6 +108,8 @@ export const MIGRATIONEN: Record<number, (alt: unknown, jetzt: Date) => unknown>
     const h = alt as Record<string, unknown>;
     return { ...h, version: 4, spiel: { ...hebeMarke((h.spiel ?? {}) as Record<string, unknown>), version: 4 } };
   },
+  /** 4 → 5: Vorhandene Zuwanderung übernehmen. Ohne eine belegte Rast kommen keine Einträge hinzu. */
+  4: alt => ({ ...(alt as object), version: 5 }),
 };
 
 export type Oeffnung =
@@ -136,12 +139,29 @@ export function oeffne(roh: unknown, ergaenze: (s: Record<string, unknown>) => S
   const spiel = ergaenze({ ...(h.data.spiel as Record<string, unknown>), version: AKTUELLE_VERSION });
   const s = SpielstandDaten.safeParse(spiel);
   if (!s.success) return { art: 'kaputt', grund: `Spielstand: ${kurz(s.error.issues)}` };
+  const zuwanderungsfehler = pruefeZuwanderung(spiel);
+  if (zuwanderungsfehler) return { art: 'kaputt', grund: zuwanderungsfehler };
   return { art: 'ok', vonVersion: v,
-    huelle: { ...(h.data as Omit<Huelle, 'spiel'>), format: FORMAT, version: AKTUELLE_VERSION, spiel } };
+    huelle: { ...(h.data as Omit<Huelle, 'spiel'>), format: FORMAT, version: AKTUELLE_VERSION,
+      spiel: ergaenzeFahlmoosProben({ ...spiel, ...trenneHistorischeVorkommen(spiel) }) } };
 }
 
 const kurz = (issues: { path: (string | number)[]; message: string }[]) =>
   issues.slice(0, 3).map(i => `${i.path.join('.') || '(Wurzel)'} ${i.message}`).join('; ');
+
+/** Ein bestätigtes Ziel und seine kanonische Quelle dürfen jeweils nur einmal belegt sein. */
+function pruefeZuwanderung(stand: Spielstand): string | undefined {
+  const ziele = new Set<string>(), quellen = new Set<string>();
+  for (const tier of stand.reviere.zuwanderer ?? []) {
+    const quelle = `${tier.quellRegion}/${regionaleVorkommenId(tier.quellId, tier.quellRegion)}`;
+    if (ziele.has(tier.id) || quellen.has(quelle)) return 'Zuwanderung enthält eine doppelte Ziel- oder Quellkennung.';
+    ziele.add(tier.id);
+    quellen.add(quelle);
+  }
+  return undefined;
+}
+
+const zuwanderungBrauchtPaar = 'Zuwanderung benötigt eine gemeinsame Schreibtransaktion.';
 
 /** Neue Hülle um einen Stand. */
 export function verpacke(stand: Spielstand, jetzt = new Date()): Huelle {
@@ -162,12 +182,27 @@ export async function sichereUnveraendert(ablage: Ablage, roh: unknown, herkunft
   return k;
 }
 
+// D602. IndexedDB ersetzt die Fassungen auch bei Migration, Neustart und
+// Import in einer Transaktion. Einfache Ablagen schreiben weiter einzeln.
+async function schreibeFassungen(ablage: Ablage, platz: Platz, h: Huelle, raste: boolean): Promise<Schreibung> {
+  const aktuell = schluessel(platz, 'aktuell'), rast = schluessel(platz, 'rast');
+  if (ablage.sicherePaar) await ablage.sicherePaar(aktuell, rast, h, raste);
+  else {
+    const beide = raste || (await ablage.lies(rast)) === undefined;
+    if (beide && h.spiel.reviere.zuwanderer?.length) return { ok: false, grund: zuwanderungBrauchtPaar };
+    await ablage.schreibe(aktuell, h);
+    if (beide) await ablage.schreibe(rast, h);
+  }
+  return { ok: true };
+}
+
 /**
  * Einen Platz laden: `aktuell`, dann `rast`, für Platz 1 zuletzt der Schlüssel vor D415. Ein alter Stand
  * wird migriert und gleich in der neuen Form auf den Platz geschrieben; der alte Schlüssel bleibt liegen.
  */
 export async function ladePlatz(ablage: Ablage, platz: Platz,
-  ergaenze: (s: Record<string, unknown>) => Spielstand, jetzt = new Date()): Promise<Ladung> {
+  ergaenze: (s: Record<string, unknown>) => Spielstand, jetzt = new Date(),
+  nurLesen = false): Promise<Ladung> {
   const meldungen: string[] = [];
   const quellen: [Fassung | 'alt', string][] = [['aktuell', schluessel(platz, 'aktuell')], ['rast', schluessel(platz, 'rast')]];
   const hatNeu = (await ablage.lies(quellen[0][1])) !== undefined || (await ablage.lies(quellen[1][1])) !== undefined;
@@ -177,16 +212,18 @@ export async function ladePlatz(ablage: Ablage, platz: Platz,
     if (roh === undefined) continue;
     const o = oeffne(roh, ergaenze, jetzt);
     if (o.art === 'ok') {
-      if (fassung === 'alt') {
+      if (fassung === 'alt' && !nurLesen) {
         // Der alte Schlüssel bleibt liegen; der Platz bekommt beide Fassungen in neuer Form.
-        await ablage.schreibe(schluessel(platz, 'aktuell'), o.huelle);
-        await ablage.schreibe(schluessel(platz, 'rast'), o.huelle);
-        meldungen.push(`Spielstand aus Version ${o.vonVersion} übernommen; das Original liegt unverändert daneben.`);
+        const schreibung = await schreibeFassungen(ablage, platz, o.huelle, true);
+        meldungen.push(schreibung.ok
+          ? `Spielstand aus Version ${o.vonVersion} übernommen; das Original liegt unverändert daneben.`
+          : `Der ältere Stand bleibt am ursprünglichen Speicherort. ${schreibung.grund}`);
       } else if (fassung === 'rast') {
         meldungen.push('Der letzte Stand war nicht lesbar — geladen ist der Stand der letzten Rast.');
       }
       return { art: 'geladen', stand: o.huelle.spiel, fassung, vonVersion: o.vonVersion, meldungen };
     }
+    if (nurLesen) continue;
     const s = await sichereUnveraendert(ablage, roh, `platz-${platz}-${fassung}`, jetzt);
     meldungen.push(o.art === 'neuer'
       ? `Ein Stand aus einer neueren Fassung des Spiels (Version ${o.version}) ist aufbewahrt (${s}), nicht geladen.`
@@ -207,11 +244,12 @@ export async function schreibePlatz(ablage: Ablage, platz: Platz, stand: Spielst
   const h = verpacke(stand, jetzt);
   const s = SpielstandDaten.safeParse(h.spiel);
   if (!s.success) return { ok: false, grund: kurz(s.error.issues) };
-  await ablage.schreibe(schluessel(platz, 'aktuell'), h);
-  if (opt.rast || (await ablage.lies(schluessel(platz, 'rast'))) === undefined) {
-    await ablage.schreibe(schluessel(platz, 'rast'), h);
+  if (opt.rast && stand.talwandel === true && !ablage.sicherePaar) {
+    return { ok: false, grund: 'Die Rast mit Talwandel benötigt eine gemeinsame Schreibtransaktion.' };
   }
-  return { ok: true };
+  const zuwanderungsfehler = pruefeZuwanderung(h.spiel);
+  if (zuwanderungsfehler) return { ok: false, grund: zuwanderungsfehler };
+  return schreibeFassungen(ablage, platz, h, !!opt.rast);
 }
 
 /** Kopf eines Platzes für die Platzliste, ohne `spiel` auszuwerten. */
@@ -241,15 +279,16 @@ export async function listeSicherungen(ablage: Ablage): Promise<string[]> {
  * Fassungen wandern unter `sicherung/`, dann bekommt der Platz den neuen Stand.
  */
 export async function beginneNeu(ablage: Ablage, platz: Platz, neu: Spielstand, jetzt = new Date()): Promise<Schreibung> {
+  const h = verpacke(neu, jetzt);
+  if (!SpielstandDaten.safeParse(h.spiel).success) return { ok: false, grund: 'neuer Stand ungültig' };
+  const zuwanderungsfehler = pruefeZuwanderung(h.spiel);
+  if (zuwanderungsfehler) return { ok: false, grund: zuwanderungsfehler };
+  if (!ablage.sicherePaar && h.spiel.reviere.zuwanderer?.length) return { ok: false, grund: zuwanderungBrauchtPaar };
   for (const f of ['aktuell', 'rast'] as const) {
     const roh = await ablage.lies(schluessel(platz, f));
     if (roh !== undefined) await sichereUnveraendert(ablage, roh, `neues-spiel-platz-${platz}-${f}`, jetzt);
   }
-  const h = verpacke(neu, jetzt);
-  if (!SpielstandDaten.safeParse(h.spiel).success) return { ok: false, grund: 'neuer Stand ungültig' };
-  await ablage.schreibe(schluessel(platz, 'aktuell'), h);
-  await ablage.schreibe(schluessel(platz, 'rast'), h);
-  return { ok: true };
+  return schreibeFassungen(ablage, platz, h, true);
 }
 
 // ---- Export / Import --------------------------------------------------------------------------

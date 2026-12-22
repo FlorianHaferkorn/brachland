@@ -260,6 +260,19 @@ export interface Schritt {
   befehle: string[]; ausgabe: string; abnahme: string; beiVerfehlen: string[];
 }
 
+/** Dieselben Argumente für den Einzelplan und den automatischen Weltlauf. */
+export function ortsexport(a: Akte) {
+  const hat = (weg: string) => a.bauteile.some(b => b.weg === weg);
+  const teile = [
+    ['szenenexport', 'bauten'], ['bodenexport', 'boden'], ['pflanzenexport', 'pflanzen'],
+    ['bergrueckenexport', 'bergruecken'], ['bueschelexport', 'bueschel'],
+  ].filter(([weg]) => hat(weg)).map(([, teil]) => teil);
+  if (a.bauteile.some(b => b.datei === a.id + '-bauten.glb' && b.weg === 'szenenexport')) teile.push('schatten');
+  if (!teile.length) return null;
+  if (!a.zielbild.blend) throw Error(a.id + ': Blender-Datei fehlt in der Ortsakte');
+  return [a.zielbild.blend, a.id, a.zielbild.terrain + '/terrain.json', 'pruefen,' + teile.join(','), 'public/' + a.spiel.ordner];
+}
+
 /** Die Schrittfolge für einen Ort mit ausgefüllten Befehlen. `d` ist die Ledger-Nummer der Runde (Bildordner). */
 export function schritte(a: Akte, d = 'Dxxx', kamera?: string): Schritt[] {
   const k = a.kameras.find(x => x.name === kamera) ?? a.kameras[0];
@@ -267,15 +280,8 @@ export function schritte(a: Akte, d = 'Dxxx', kamera?: string): Schritt[] {
   const ort = `npx tsx tools/ortverfahren.ts ${a.id}`;
   const aus = `.cache/bilder/${d}`;
   const ziel = `public/${a.spiel.ordner}`;
-  const hat = (weg: string) => a.bauteile.some(b => b.weg === weg);
-  const teile = [
-    ['szenenexport', 'bauten'], ['bodenexport', 'boden'], ['pflanzenexport', 'pflanzen'],
-    ['bergrueckenexport', 'bergruecken'], ['bueschelexport', 'bueschel'],
-  ].filter(([weg]) => hat(weg)).map(([, teil]) => teil);
-  if (a.bauteile.some(b => b.datei === a.id + '-bauten.glb' && b.weg === 'szenenexport')) teile.push('schatten');
-  const export_ = teile.length ? [
-    `tools/ortkette.sh ${a.zielbild.blend} ${a.id} ${a.zielbild.terrain}/terrain.json pruefen,${teile.join(',')} ${ziel}`,
-  ] : [];
+  const auftrag = ortsexport(a);
+  const export_ = auftrag ? [['tools/ortkette.sh', ...auftrag].join(' ')] : [];
   const messbild = (stand: 'vorher' | 'nachher', schalter: readonly string[]) =>
     `node tools/mess/messbild.mjs ${aus}/${stand} "${adr.absetzen}" "${adr.zusatz(schalter)}" 1920x1080`;
   return [

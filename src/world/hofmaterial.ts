@@ -1,5 +1,6 @@
 /** D298: Originale Scan-Albedo und Materialkanäle der begrenzten Hofprobe. */
 import * as THREE from 'three';
+import { ladeRgba } from './alphamips.js';
 import { BODENVERBUND_AN, HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_VERFALLVERLAUF_AN, HOF_ZIELTREUE_AN } from './echt.js';
 import { HOF_ZUGANG_PARS } from './hofboden.js';
 import { HOF_UNIFORM, HOF_PARS, HOF_VORFELD_PFAD_GLSL } from './hofplatz.js';
@@ -17,6 +18,35 @@ export function hofTextur(name: string, farbe = false): THREE.Texture {
     texturen.set(pfad, t);
   }
   return t;
+}
+
+/** D567. Zwei gleich große lineare Karten in einem Sampler. Getrennte
+ * Array-Schichten bewahren wiederholbare Ränder und sämtliche Mip-Stufen. */
+let kies: { value: THREE.DataArrayTexture } | undefined;
+export function kiesSchichten() {
+  if (kies) return kies;
+  const start = new THREE.DataArrayTexture(new Uint8Array([128,128,255,255, 255,230,0,255]),1,1,2);
+  start.needsUpdate = true;
+  const uniform = kies = { value: start };
+  void Promise.all(['normal','arm'].map(name => ladeRgba('/material/hof-kies-'+name+'.webp', false))).then(karten => {
+    const {b,h} = karten[0];
+    const ziel = new Uint8Array(b*h*8);
+    karten.forEach((bild,i) => {
+      if (bild.b !== b || bild.h !== h) throw Error('Verschiedene Kiesraster');
+      // Array-Texturen übernehmen die Y-Spiegelung des TextureLoader nicht.
+      for (let y=0; y<h; y++) ziel.set(bild.data.subarray(y*b*4,(y+1)*b*4), (i*h+h-1-y)*b*4);
+    });
+    const t = new THREE.DataArrayTexture(ziel,b,h,2);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    uniform.value = t;
+    start.dispose();
+  }).catch(e => console.warn('Kieskarten fehlen', e));
+  return uniform;
 }
 
 export function hofUniforms() {
@@ -84,7 +114,8 @@ ${HOF_PARS}
 ${HOF_BODEN_AN ? HOF_ZUGANG_PARS + '\nuniform sampler2D uHofKontakt;\nuniform vec4 uHofKontaktRahmen;' : ''}
 ${HOF_ZIELTREUE_AN ? 'uniform vec4 uHofZielVorfeld;\nuniform vec2 uHofZielHalb;' : ''}
 ${HOF_ORTSALTERUNG_AN && HOF_GRAS_AN ? HOF_VORFELD_PFAD_GLSL : ''}
-uniform sampler2D uHofBodenFarbe, uHofBodenNormal, uHofBodenArm;
+uniform sampler2D uHofBodenFarbe;
+uniform highp sampler2DArray uHofKies;
 uniform float uHofBodenMeter;
 float hofBodenAnteil;
 vec2 hofBodenUv;
@@ -149,7 +180,7 @@ export const HOF_BODEN_FARBE = /* glsl */ `
   vec2 hofDx = dFdx(hofBodenUv), hofDy = dFdy(hofBodenUv);
   if (hofBodenAnteil > 0.0) {
     vec3 kies = ${HOF_BODEN_AN ? 'textureGrad(uHofBodenFarbe, hofBodenUv, hofDx, hofDy)' : 'texture2D(uHofBodenFarbe, hofBodenUv)'}.rgb;
-    hofBodenArm = ${HOF_BODEN_AN ? 'textureGrad(uHofBodenArm, hofBodenUv, hofDx, hofDy)' : 'texture2D(uHofBodenArm, hofBodenUv)'}.rgb;
+    hofBodenArm = ${HOF_BODEN_AN ? 'textureGrad(uHofKies, vec3(hofBodenUv, 1.), hofDx, hofDy)' : 'texture(uHofKies, vec3(hofBodenUv, 1.))'}.rgb;
     diffuseColor.rgb = mix(diffuseColor.rgb, kies, hofBodenAnteil);
   }
 `;
@@ -188,7 +219,7 @@ export function richteHofPropEin(material: THREE.MeshStandardMaterial, textur: s
 }
 export const HOF_BODEN_NORMAL = /* glsl */ `
   if (hofBodenAnteil > 0.0) {
-    vec3 hn = ${HOF_BODEN_AN ? 'textureGrad(uHofBodenNormal, hofBodenUv, hofDx, hofDy)' : 'texture2D(uHofBodenNormal, hofBodenUv)'}.xyz * 2.0 - 1.0;
+    vec3 hn = ${HOF_BODEN_AN ? 'textureGrad(uHofKies, vec3(hofBodenUv, 0.), hofDx, hofDy)' : 'texture(uHofKies, vec3(hofBodenUv, 0.))'}.xyz * 2.0 - 1.0;
     hn.xy *= 0.65;
     vec3 hw = scanAufWelt(hn, normalize(vWeltNormal));
     normal = normalize(mix(normal, (viewMatrix * vec4(hw, 0.0)).xyz, hofBodenAnteil));

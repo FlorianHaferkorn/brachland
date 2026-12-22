@@ -9,8 +9,7 @@ owns: *.json
 > Weg ist die Lehrstrecke — ohne Texttafeln, die Welt lehrt. Eine Strecke ist die Folge ihrer Stationen: was man dort
 > lernt, wer dort steht, was dort erzählt wird. Angelegt mit D390.
 >
-> **Nur Daten.** Das Spiel liest diesen Ordner noch nicht (kein Lader in `src/data/inhalte.ts`): Es stellt weder die
-> Gegner auf noch setzt es den Spielbeginn um. Was dazu fehlt, steht in
+> D604 liest Start und Ankunft in `../../src/spiel/lehrstrecke.ts`. Gegner und Bilder sind Vorgaben für die Ausarbeitung nach
 > `../../docs/design/BRACHLAND_Weg-nach-Brannburg_v1.md` §7.
 
 ## „Lies-wenn"-Routing
@@ -27,6 +26,7 @@ owns: *.json
 | Datei | Region | Inhalt |
 |---|---|---|
 | `weg-nach-brannburg.json` | Œntal | **Der Weg nach Brannburg** (D390): Start an der Regionsmitte (0/0, 629 m), 1.182 Wegmeter und 107 Höhenmeter hinunter bis zur Magd am Westrand der Enklave. Acht Stationen: Am Talweg (Bewegen, Kamera) → Zwei Höfe am Fahrweg (1 Fuchs: leichter Angriff, Ausdauer) → Im Steig (1 Keiler: Rolle) → Unter dem Steig (1 Keiler: Reinigen) → Remise am Steig (Zuflucht: Rast) → Halle an der Gabelung (2 Füchse: Lock-On) → An der Furt (1 Wolf: Block, Parade) → Vor dem ersten Haus (1 Grathorn: Haltung). Ankunft: `dorf-magd`, dann `terrasse-saal` |
+| `weg-nach-brannburg/heimkehr.json` | Œntal | D621 · Wegtexte für die Karte zwischen Talweg, Magd, Werkstor und Heimkehr. |
 
 ## Was eine Station ist
 
@@ -39,8 +39,8 @@ owns: *.json
 - **`wege`** — Wege zur nächsten Station nach Story-Bibel v2 §3: `beschwerlich` oder `werkzeug` (mit `werkzeug`:
   `klettern`, `schwimmen`, `gleiten`, `reiten`).
 
-`start` ist der **vorbereitete** Spielbeginn (Ort, Blick). Der wirksame steht in `LEERER_STAND.position`
-(`../../src/spiel/spielstand.ts`) und ist nicht umgestellt. `ankunft` nennt den Bewohner, den man als Ersten trifft,
+`start` liefert Ort und Blick für den regulären Neubeginn. Geladene Spielstände und Messadressen haben Vorrang.
+`ankunft` nennt den Bewohner, den man als Ersten trifft,
 seinen Satz beim ersten Mal und die Zuflucht, in der die Strecke endet.
 
 ## Regeln
@@ -61,4 +61,4 @@ seinen Satz beim ersten Mal und die Zuflucht, in der die Strecke endet.
 - **Input:** neue oder geänderte `.json` in diesem Ordner
 - **Output:** `npm run validate` und `npm test` grün; Tabelle aus `npx tsx tools/streckensim.ts` in die Design-Notiz
 - **Fehlerfall:** Lektion fehlt oder Station liegt falsch → Strecke ändern, nicht die Prüfung lockern
-- **Rollback:** Datei löschen; nichts im Spiel hängt daran
+- **Rollback:** Startauswahl und Ankunftssatz zusammen mit dem Lader zurücknehmen. Die Strecke bleibt als Datenquelle erhalten.
