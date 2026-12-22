@@ -8,6 +8,19 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 8 — Widersprüche in Bestandstexten (D888), 22.12.2026
+
+**Commit:** Betreff „D888: Sieben Widersprüche in Bestandstexten behoben“.
+
+**Was sich ändert:** sieben Sätze in Aufträgen, einem Ort und bei zwei Wanderfiguren. Ziele, Belohnungen und IDs bleiben.
+
+**Geprüft:** Ein KI-Leser hat alle Texte von Œntal und Fahlmoos gelesen und Wege und Bestände nachgerechnet. `make check` grün.
+**Nicht geprüft:** im Spiel, und durch einen Menschen.
+
+**Am M1 zu prüfen:** nichts Eigenes.
+
+**Bewusst nicht gemacht:** drei Fälle, die unter A-84 stehen, und der Text des Wirts, der in der Sprachprobe wartet (A-80).
+
 ## Paket 7 — Aufträge zahlen einmal aus, Aschefeld-Texte berichtigt (D887), 22.12.2026
 
 **Commit:** Betreff „D887: Aufträge zahlen nur einmal aus“.
