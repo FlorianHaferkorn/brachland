@@ -8,6 +8,35 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 4 — Weniger vorab laden (D883), 22.12.2026
+
+**Commit:** Betreff „D883: Vorabladen ohne Probe-Dateien“.
+
+| | vorher | nachher |
+|---|---|---|
+| Vorab geladen (Offline-Speicher) | 57,8 MB, 265 Dateien | 47,8 MB, 245 Dateien |
+| Hauptskript, gzip | 1.064 kB | 1.028 kB |
+| Start im Œntal | 28,11 MB, 125 Dateien | 28,08 MB, 125 Dateien |
+| Start im Fahlmoos | 23,47 MB, 116 Dateien | 23,44 MB, 116 Dateien |
+
+**Geprüft:** Produktionsbau, beide Regionen in Chromium (Software-Grafik) gestartet, Liste der geladenen Dateien gleich.
+
+**Nicht geprüft:** Aussehen, `?takram=1` in Bewegung, Offline-Betrieb am Gerät.
+
+**Berührte fremde Datei:** `src/scenes/RegionsSzene.tsx` (Takram-Probe wird nachgeladen, vier Zeilen).
+
+**Am M1 zu prüfen**
+1. `?takram=1` öffnen: Der Himmel der Probe erscheint wie vorher.
+2. Spiel einmal laden, Netz trennen, neu laden: Œntal startet mit denselben Böden.
+
+**Vorschläge für die Mac-Stränge (dort liegen die Dateien)**
+- `creatures/flussvater-wehr.glb` (1,39 MB) lädt beim Start, obwohl der Regent weit weg steht. Erst bei Annäherung laden.
+- `material/asphalt-korn.webp` (1,86 MB) ist die größte Datei beim Start und verlustfrei gespeichert. Kleiner geht sie
+  nur mit Verlust, das braucht einen Blick am M1.
+- `oental-lod2.json` (29 kB gzip) und `stauwehr-sicht.json` (24 kB gzip) stecken im Hauptskript und laden auch im Fahlmoos.
+
+**Bewusst nicht gemacht:** kleine Fenster (Abspann, Stube, Figureneditor) nicht aufgeteilt, das spart zu wenig für das Risiko einer Ladelücke.
+
 ## Paket 3 — Töten zahlt Material (D882), 22.12.2026
 
 **Commit:** Betreff „D882: Töten zahlt Material“.
