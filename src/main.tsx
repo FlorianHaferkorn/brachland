@@ -1612,7 +1612,7 @@ function App() {
 
   /** Bewohner mit Tageslauf und Gespräch (D864, `?bewohner=1`). Alles Weitere in `src/bewohner/`. */
   const meter = useMemo(() => (welt ? (ll: readonly [number, number]) => nachMetern([ll[0], ll[1]], welt.bbox) : undefined), [welt]);
-  const bewohner = benutzeBewohner({ stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
+  const bewohner = benutzeBewohner({ muldeWeg, imKampf: begegnung !== null || regentKampf !== null || !!weltKampf, stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
     still: menuepause || begegnung !== null || regentKampf !== null || !!weltKampf || KAMPFPLATZ, sichere, nimmAuftrag, holeAuftrag, onEnde: schliesseOrtsfenster });
   gespraechEnde.current = bewohner.schliesse;
   const marken = useMemo(() => (bewohner.gaenge.size ? ortsmarken.map(o => ({ ...o, tag: bewohner.gaenge.get(o.id) })) : ortsmarken),

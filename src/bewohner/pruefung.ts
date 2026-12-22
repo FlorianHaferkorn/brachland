@@ -85,6 +85,13 @@ export function pruefeBewohner(x: Bewohner, b: Bestand): string[] {
     if (f.zeilen.length !== 1) melde(`Bemerkung ${i + 1}: genau eine Replik`);
   }
   for (const w of x.wege) for (const p of [w.von, w.nach]) if (!x.plaetze[p]) melde(`Weg ${w.von}–${w.nach}: Platz „${p}“ fehlt`);
+  const l = x.geleit;
+  if (l) {
+    if (l.wer !== x.id) melde(`Geleit nennt „${l.wer}“`);
+    if (l.nachMerker && !merker?.has(l.nachMerker)) melde(`Geleit: Merker „${l.nachMerker}“ ist nirgends erklärt`);
+    if (!l.nachMerker) melde('Geleit braucht `nachMerker`');
+    if (l.neben && !b.orte.has(l.neben.meidet)) melde(`Geleit: „${l.neben.meidet}“ fehlt`);
+  }
   const letzter = x.ablaeufe.at(-1);
   if (letzter?.wenn) melde('der letzte Ablauf muss ohne Bedingung gelten');
   for (const a of x.ablaeufe) {

@@ -19,9 +19,16 @@ export const LAGE = {
   /** Im Gespräch läuft das Bild weiter, aber die Spielfigur bleibt stehen. */
   gespraech: null as string | null,
   figuren: new Map<string, { x: number; z: number; tut: Taetigkeit; platz?: string }>(),
+  /** Wer gerade geführt wird statt seinem Tag zu folgen: Übergabe, Geleit (D868–D870). `undefined` gibt ihn wieder frei. */
+  fuehrung: new Map<string, (jetztMs: number) => Aufenthalt | undefined>(),
+  /** Tier → wer ihm gerade am nächsten ist von denen, vor denen es zurückweicht, und ab wie vielen Metern (D868). */
+  scheu: new Map<string, { wen: () => { x: number; z: number } | null; unter: number }>(),
 };
 
-export class Tagesgang {
+/** Was die Szene von einem Bewohner braucht, der sich selbst bewegt. */
+export interface Gang { jetzt(jetztMs: number): Aufenthalt }
+
+export class Tagesgang implements Gang {
   private tag = NaN;
   private plan: Fahrplan | undefined;
   constructor(readonly bewohner: Bewohner, private readonly uhr: Spieluhr, private readonly meter: (ll: Punkt) => Punkt,

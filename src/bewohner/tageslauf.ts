@@ -25,6 +25,8 @@ export interface Aufenthalt {
   /** Drehung um y wie `rotation.y` der Szene: 0 = Nord, positiv nach links. */
   drehung: number;
   tut: Taetigkeit; last: Last; platz: string; tempo: number;
+  /** Geführt statt nach Plan (D868): bleibt vor dem Spieler nicht von sich aus stehen und sieht ihn im Stand an. */
+  gefuehrt?: true;
 }
 
 const abstand = (a: Punkt, b: Punkt) => Math.hypot(a[0] - b[0], a[1] - b[1]);

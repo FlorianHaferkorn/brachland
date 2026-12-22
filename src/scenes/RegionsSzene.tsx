@@ -41,7 +41,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { baueHoehenfeld, baueKachelraster, lodFuerAbstand, baueKachelGeometrie,
          hoeheAufFlaeche, spiegelAufFlaeche, aufsatzboden, type HoehenFeld, type Kachel } from '../world/lod.js';
 import { benutzeSteuerung, type Stoecke } from '../spieler/steuerung.js';
-import { BEWOHNER_AN, LAGE, type Tagesgang } from '../bewohner/gang.js';
+import { BEWOHNER_AN, LAGE, type Gang as Bewohnergang } from '../bewohner/gang.js';
 import { blickImGespraech, useTagesgang } from './tagesfigur.js';
 import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spieler/blickneigung.js';
 import { aktionenVon } from '../spieler/eingabe.js';
@@ -2459,7 +2459,8 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
   const wuerfel = useRef(new Map<string, () => number>());
   const laufVon = (v: Vorkommen): Lauf => {
     let l = laeufe.current.get(v.id);
-    if (!l) {
+    // D868: Zieht ein Einzeltier um (der Wolf von der Mulde an den Bach), beginnt sein Lauf am neuen Ort.
+    if (!l || l.x0 !== v.position[0] || l.z0 !== v.position[2]) {
       l = { x: v.position[0], y: v.position[1], z: v.position[2], kurs: v.drehung,
             tempo: 0, gang: 0, bis: 0, x0: v.position[0], z0: v.position[2] };
       laeufe.current.set(v.id, l);
@@ -2486,7 +2487,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
       const l = laufVon(v);
       const w = wuerfel.current.get(v.id)!;
       const dSpieler = Math.hypot(p.x - l.x, p.z - l.z);
-      if (BLEIBT_STEHEN.has(v.kreatur)) { l.tempo = 0; }
+      if (BLEIBT_STEHEN.has(v.kreatur) || v.ruht) { l.tempo = 0; }
       else if (dSpieler < LAUF_AUFMERKEN) {
         l.tempo = 0;
         const zielKurs = Math.atan2(-(p.x - l.x), -(p.z - l.z));
@@ -2588,7 +2589,10 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
             drehung={v.drehung} mutation={v.mutation} befallen={krank} skalierung={skala} />
         </Suspense>;
         const art = GELENKARTEN[v.kreatur];
-        if (art) return <Gelenktier key={v.id} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}>{bestand}</Gelenktier>;
+        // D868: Der Gereinigte am Bach weicht vor der Magd. Der Schlüssel wechselt mit dem Ort, sonst schleppt er den Versatz mit.
+        const scheu = v.ruht ? LAGE.scheu.get(v.id) : undefined;
+        if (art) return <Gelenktier key={v.id + (v.ruht ? ':ruht' : '')} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}
+          weichtVor={scheu?.wen} weichtUnter={scheu?.unter}>{bestand}</Gelenktier>;
         return v.id === fadenwirt ? <Marionette key={v.id} lauf={lauf} hoeheAn={hoeheAn}>{bestand}</Marionette> : bestand;
       })}
     </>
@@ -2768,7 +2772,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   ortId: string;
   figur: string; blick: number;
   /** D864: eigener Tagesablauf statt Wegstück und Abendgang. */
-  tag?: Tagesgang;
+  tag?: Bewohnergang;
   /** Meldet die Weltlage der Figur (D178) — für das Ansprechen. */
   melde?: (x: number, z: number) => void;
   /** Tagesroutine (D177): Weltpunkt, zu dem der Bewohner geht, solange `unterwegs`. */
@@ -2829,10 +2833,10 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     const finde = (n: string) => animations.find(c => c.name === n) ?? animations[0];
     // Neue Figuren: Arme verschränkt statt Idle_Neutral, ein Nicken statt Winken (UAL2).
     const idle = mixer.clipAction(finde('Idle')), ruhig = mixer.clipAction(finde(hg ? 'Idle_Ruhig' : 'Idle_Neutral'));
-    const wink = mixer.clipAction(finde(hg ? 'Gruss' : 'Wave')), walk = mixer.clipAction(finde('Walk'));
+    const wink = mixer.clipAction(finde(hg ? 'Gruss' : 'Wave')), walk = mixer.clipAction(finde('Walk')), lauf = mixer.clipAction(finde('Run'));
     wink.setLoop(THREE.LoopOnce, 1); wink.clampWhenFinished = false;
     walk.timeScale = MENSCH_WALK_RATE;
-    return { idle, ruhig, wink, walk, aktiv: idle as THREE.AnimationAction };
+    return { idle, ruhig, wink, walk, lauf, aktiv: idle as THREE.AnimationAction };
   }, [mixer, animations]);
   // G-137: Idle im Effekt starten, nicht im useMemo — siehe `SpielerFigur`.
   useEffect(() => {
@@ -2976,7 +2980,7 @@ export type OrtsArt = 'zuflucht' | 'bewohner';
 export interface Ortsmarke {
   id: string; art: OrtsArt; position: [number, number, number];
   /** D864: Bewohner mit eigenem Tagesablauf. */
-  tag?: Tagesgang;
+  tag?: Bewohnergang;
   /** Figur aus der Menschenkette (D143) — Bewohner mit Modell statt Silhouette. */
   figur?: string;
   /** Blickrichtung in Grad wie `?absetzen=`. */
@@ -6636,7 +6640,7 @@ export interface RegionsSzeneProps {
   onFund?: (id: string) => void;
   /** Zufluchten und Bewohner in Weltkoordinaten (x, z). */
   orte?: { id: string; art: OrtsArt; ort: [number, number]; figur?: string; blick?: number;
-           gang?: number; farben?: Partial<Record<RollenSlot, string>>; abends?: string; tag?: Tagesgang }[];
+           gang?: number; farben?: Partial<Record<RollenSlot, string>>; abends?: string; tag?: Bewohnergang }[];
   /** ID des nächsten Ortes in Reichweite, oder null. Nur bei Wechsel gerufen. */
   onOrtNah?: (id: string | null) => void;
   /** Persistierter, nach erfolgreicher Rast veröffentlichter Wert. Nur die Spielprobe liest ihn. */
