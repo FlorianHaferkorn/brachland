@@ -13,7 +13,8 @@ import { laubumriss } from '../world/laubstreu.js';
  * Handy erledigen, als Instanzen sind es eine Handvoll Draw Calls.
  */
 import { Suspense, memo, useDeferredValue, useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { addEffect, Canvas, useFrame, useStore, useThree } from '@react-three/fiber';
+import { stelleUhrBeimAnhalten } from '../spieler/pausenuhr.js';
 import * as THREE from 'three';
 import type { Weltdaten } from '../world/osm.js';
 import { fahrbahnbreite, imPolygon } from '../world/osm.js';
@@ -100,7 +101,7 @@ import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt, gierNachlauf, KAMERA_NACHZUG } from '../kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -6202,6 +6203,13 @@ const SICHT_PUFFER = 0.35;
  */
 const SCHULTER = { seite: 0.85, hoch: 0.25, zumZiel: 0.4, blende: 0.35 };
 
+/** D788: Das übrige Bild nach dem Anhalten dauert 1 ms statt Stunden (`spieler/pausenuhr.ts`). */
+function Pausenuhr() {
+  const store = useStore();
+  useEffect(() => addEffect(t => { stelleUhrBeimAnhalten(store.getState(), t); }), [store]);
+  return null;
+}
+
 function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
   /** Kampfzustand; `fokus` ist das aufgeschaltete Ziel (D167). */
   kampf?: React.RefObject<KampfFigur | null>;
@@ -6359,10 +6367,7 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
      * hartes Ausfahren ein Sprung, sobald man an einem Baum vorbei ist. Also:
      * sofort näher, langsam wieder weiter.
      */
-    const versperrt: Versperrt = (x, y, z) => {
-      const [kx, kz] = kollision.schiebeRaus(x, z);
-      return kx !== x || kz !== z || y < hoeheAufFlaeche(feld, x, z) + 0.45;
-    };
+    const versperrt = kameraVersperrt(kollision, (x, z) => hoeheAufFlaeche(feld, x, z));
     // Erstes Bild hart setzen: sonst fliegt die Kamera aus dem Ursprung (y=0) zum
     // Startpunkt hoch — bei 170 m Geländehöhe eine sichtbare Sekunde durch den Berg.
     const drehpunkt = new THREE.Vector3(p.x, blickY, p.z);
@@ -7037,6 +7042,7 @@ export function RegionsSzene({
       camera={{ fov: 55, near: 0.2, far: KAMERA_FERN, position: [0, GROESSE.kameraHoehe, GROESSE.kameraAbstand] }}
       gl={{ antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance' }}
     >
+      <Pausenuhr />
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
         sonne: s.sonne, sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof,
         atmosphaere: s.atmosphaere }}>

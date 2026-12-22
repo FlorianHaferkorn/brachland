@@ -39,6 +39,8 @@ owns: *.test.ts
 | Echtzeitkampf: Fenster, Reichweiten, Kosten, KI ändern | `echtzeit.test.ts` → `../src/kampf/echtzeit.ts` |
 | Waffenclips oder ihre Regelzeiten ändern | `waffenclips.test.ts` → `../tools/waffenclips.py`, `../src/kampf/echtzeit.ts` |
 | Axt-Griff, Gleiten am Stiel oder Schneide der Axtclips ändern (D429) | `axtgriff.test.ts` → `../src/kampf/waffenhand.ts` `gleiteAmStiel`, `../tools/waffenclips.py`, `../tools/waffenmodelle.py` |
+| Anhalten der Bildschleife (`frameloop`), Sprünge bei Menü oder Fundstück, R3F-Update | `pausenuhr.test.ts` → `../src/spieler/pausenuhr.ts` |
+| Kamera an Türen und Wänden, Hüttenkollision | `tuersturz.test.ts` → `../src/kampf/sichtlinie.ts` `kameraVersperrt`, `../src/world/hochrunst.ts` `hochrunstSturz` |
 | Clips der Spielfigur bauen oder ändern, Marken für Ketten und Übergänge lesen (D456) | `clipguete.test.ts` → `../tools/waffenclips.py`, `../tools/weltformel.py`, `../content/clipmarken.json`, `../public/figuren/held/held-clips.glb` | `waffenclips.test.ts` (Schlüssel), `axtgriff.test.ts` (Axt) |
 | Trefferstopp, Kamerastoss, Reaktion, Ton oder Nachschwung nach dem Gewicht ändern (D420) | `gewicht.test.ts` → `../src/kampf/gewicht.ts`, `../content/gewicht.json`; Nachschwung der Clips in `waffenclips.test.ts` |
 | Trefferstopp im Kampf je Waffe, Kamerastoss der Kamera, Reaktion des Leibs, Einstellung Kamerawackeln (D427) | `trefferwucht.test.ts` → `../src/kampf/echtzeit.ts` `trefferstoppVon`, `../src/kampf/kamerastoss.ts`, `../src/kampf/gewicht.ts` |
@@ -210,6 +212,8 @@ owns: *.test.ts
 | `freieaktionen.test.ts` | D712 · Freier Kampf und Waffenwahl. |
 | `lebensvorrat.test.ts` | D780 · Lebensvorrat über Begegnungen, Sturz und Rast. |
 | `waffenhand.test.ts` | D785 · Waffen bleiben unter React StrictMode in der Hand, keine doppelte Körperkopie. |
+| `pausenuhr.test.ts` | D788 · Das übrige Bild nach dem Anhalten dauert 1 ms; kein Kamera- und Figurensprung bei Menü, Fundstück oder Kampfwechsel. |
+| `tuersturz.test.ts` | D789 · Über der Tür der Hochrunst-Hütte ist für die Kamera Wand; darunter bleibt der Weg frei. |
 | `spielerwerte.test.ts` | D712 · Leben, Erschöpfung und ungültige Werte. |
 | `hausplanum.test.ts` | D740 · Bauplatz am Hang, Böschung unter 1 : 1, Wege unverändert, Stufenmaß. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
