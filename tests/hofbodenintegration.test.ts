@@ -286,9 +286,11 @@ interface Stand {
   uniforms: { zahl: number; werte: number[][] }; zuordnung: number[][];
   auswahl: { gebaeudeIndex: number; eingang: [number, number] | null; vorne: [number, number] }[];
 }
+// D752 kürzt überbreite Firste auch in den Vorstufen. Diese Reihe vergleicht historische Stände und läuft ohne ihn,
+// der Endzustand der vermessenen Häuser wird unten mit ihm gegengeprüft.
 const lauf = (query: string): Stand => JSON.parse(execFileSync(process.execPath,
   ['--import', 'tsx', '--input-type=module', '--eval', kind],
-  { encoding: 'utf8', env: { ...process.env, D307_BODEN_QUERY: query } }));
+  { encoding: 'utf8', env: { ...process.env, D307_BODEN_QUERY: query.includes('winkeldach=') ? query : query + '&winkeldach=0' } }));
 const bisher = lauf(''), aus = lauf('&hofboden=0'), an = lauf('&hofboden=1');
 const verfall = lauf('&hofboden=1&hofverfall=1');
 const ranke = lauf('&hofboden=1&hofverfall=1&hofranke=1');
@@ -310,6 +312,7 @@ const milbingerQuery = westdachQuery + '&westfassade=1&westanschluss=1&wohnwegqu
 const milbingerVorher = lauf(milbingerQuery), milbingerMasse = lauf(milbingerQuery + '&milbingermasse=1');
 const milbingerDetailQuery = milbingerQuery + '&milbingermasse=1&milbingerdetail=1';
 const milbingerDetail = lauf(milbingerDetailQuery);
+const milbingerAusgeliefert = lauf(milbingerDetailQuery + '&winkeldach=1');
 const milbingerBoden = lauf(milbingerDetailQuery + '&milbingerboden=1');
 const milbingerSubstanz = lauf(milbingerDetailQuery + '&milbingerboden=1&milbingerrand=1&milbingersubstanz=1');
 pruefe('Drei Schalterläufe erhalten alle Weltgrundrisse', bisher.eingabeErhalten && aus.eingabeErhalten && an.eingabeErhalten);
@@ -492,6 +495,8 @@ pruefe('D340: First von Haus 509 folgt der amtlichen Kante im gebauten Netz',
 pruefe('D340: Neue Dachkörper bleiben kompaktierbar und lassen den Weststraßenverfall stehen',
   milbingerMasse.eingabeErhalten && Object.entries(milbingerMasse.haeuser).every(([i, dach]) =>
     dach.endlich && dach.indexGleich && (dach.hash !== milbingerVorher.haeuser[Number(i)].hash) === (i === '506' || i === '509')));
+pruefe('D752: Die vermessenen Häuser sind mit und ohne Winkeldach bitgleich',
+  [506, 508, 509, 510, 512].every(i => milbingerAusgeliefert.haeuser[i].hash === milbingerDetail.haeuser[i].hash));
 const dachdetails = milbingerDetail.dachdetails;
 pruefe('D341: Überstände und Rinnen erhalten Dachkern und Wandabschlüsse mit richtiger Sichtseite',
   !!dachdetails?.dachkern && dachdetails.richtung && dachdetails.neueDeckung > 0 && dachdetails.rinnen > 0

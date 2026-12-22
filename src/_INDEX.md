@@ -216,6 +216,7 @@ owns: *.ts, *.tsx
 | `world/hausprofil.ts` | Maßstäbliche Firstdeckung und Giebelabschluss aus den örtlichen LoD2-Flächen. |
 | `world/schieberhaus.ts` | Betriebsfassade auf dem amtlichen, vierteiligen Dachkörper am Westufer. |
 | `world/kirche.ts` | D751 baut Kirchen aus Schiff, Chor und Turm; begrenzt Dächer aus dem amtlichen Modell auf 50°. |
+| `world/winkeldach.ts` | D752 zerlegt winklige Grundrisse in Flügel und gibt jedem ein eigenes Dach samt Wandanschluss. |
 | `world/traufspur.ts` | Unterbrochene Rinne, Fallrohr, Feuchte, Kies und Bewuchs aus Traufkante und Terrainhöhe. |
 | `world/hausabfluss.ts` | Fallrohr, Putzfeuchte und Auswaschung teilen dieselbe örtliche Traufe und Ablauflinie. |
 | `world/trittflaeche.ts` | Trittfläche aus gerenderten Fahrbahn- und Borddreiecken und Gelände. D606 ergänzt das Lot für Wassergeometrie. |

@@ -40,6 +40,8 @@ export const WEIDENTON_AN = suche.get('weidenton') !== '0';
 export const BODENFEIN_AN = suche.get('bodenfein') !== '0';
 /** D741: Bildschirm-Verdeckung lässt besonnte Flächen in Ruhe; `?aolicht=0` zeigt den Stand davor. */
 export const AO_LICHT_AN = suche.get('aolicht') !== '0';
+/** D752: Winkelhäuser tragen je Flügel ein Dach statt eines Rechtecks über freiem Boden; `?winkeldach=0` zeigt den Stand davor. */
+export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
 /** D751: Kirchen mit Schiff und Turm statt eines Dachs bis zur Turmspitze, Dächer höchstens 50° steil; `?kirchen=0` zeigt den Stand davor. */
 export const KIRCHEN_AN = suche.get('kirchen') !== '0';
 /** D750: Hofboden trägt hinter dem Halmring den Ton des Altgrases, vor der Wand liegt ein dunkler Traufstreifen; `?hofferne=0` zeigt den blassen Stand davor. */

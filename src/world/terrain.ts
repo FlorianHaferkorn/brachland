@@ -17,9 +17,10 @@ import * as THREE from 'three';
 import type { Weltdaten, Biom, LoD2Koerper } from './osm.js';
 import { imPolygon } from './osm.js';
 import { PALETTE } from './palette.js';
-import { HAUSPLANUM_AN, KIRCHEN_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
+import { HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
 import { baueBetontor, baueBlockwand, type HausReferenz, type HausQuad } from './hausbauteil.js';
 import { baueTraufspur, type Traufmaske } from './traufspur.js';
+import { baueWinkeldach, DACH_REICHWEITE, ueberhang, wandrichtung, zerlegeGrundriss } from './winkeldach.js';
 import { baueKirche, kirchendaten, plausiblesDach } from './kirche.js';
 import { baueSchieberhaus, schieberhausKoerper, SCHIEBERHAUS_BETON, BRUCHBETON } from './schieberhaus.js';
 import { baueHochrunst, istHochrunst, hochrunstTraufe, HOCHRUNST_MATERIAL } from './hochrunst.js';
@@ -2216,6 +2217,40 @@ export function baueGebaeude(
     // D290: Firsthöhe aus LoD2 — Flachdach (1000) und Pultdach (2100) als flaches Dach, sonst die echte Dachhöhe.
     const firstH = echt2 ? traufe + (echt2.d === 1000 || echt2.d === 2100 ? 0.15 : Math.max(0.3, echt2.f - echt2.t))
       : traufe + klein * neigungsFaktor;
+    if (WINKELDACH_AN && !hausReferenz && !westDach) {
+      const inHuelle = (huelle: Huelle) => p.map(([x, z]): [number, number] => [x * huelle.cos + z * huelle.sin, -x * huelle.sin + z * huelle.cos]);
+      if (ueberhang({ u0: minU - ueber, u1: maxU + ueber, v0: minV - ueber, v1: maxV + ueber }, inHuelle(hu)) > DACH_REICHWEITE + 1) {
+        // Die amtliche Firstrichtung weicht um einige Grad von den Wänden ab; zerlegt wird entlang der Wände.
+        const wand = orientierteHuelle(p, wandrichtung(p, hu.achse)), ring = inHuelle(wand);
+        const fluegel = zerlegeGrundriss(ring, firstWinkel == null ? undefined : true);
+        if (fluegel.length > 0) {
+          const haupt = fluegel[0], spanne = haupt.laengsU ? haupt.v1 - haupt.v0 : haupt.u1 - haupt.u0;
+          // Gemessene Dachhöhe auf den Hauptflügel bezogen, höchstens 40°: Der höchste Punkt kann ein Aufbau sein.
+          const gemessen = Math.min(.84, (firstH - traufe) / (spanne / 2 + ueber));
+          const hoeheAuf = baueWinkeldach(ring, fluegel, { traufe, first: firstH, ueber, ueberGiebel, dick: .22,
+            neigung: s => echt2 ? gemessen : 2 * (s <= 14 ? steil : s >= 34 ? .11 : steil + (.11 - steil) * (s - 14) / 20),
+            flach: !!echt2 && (echt2.d === 1000 || echt2.d === 2100), walm: !!echt2 && (echt2.d === 3200 || echt2.d === 3300) },
+          wand.welt, quadNach, { deckung: dachFarbe, untersicht: SCHALUNG_TOENE[1], stirn: TUER, wand: Number.isFinite(holzAb) ? SCHALUNG : WAND });
+          if (!garage && spanne >= 4) {
+            const sb = Math.min(.55, Math.max(.30, spanne * .035)), lage = haupt.laengsU ? haupt.u0 + (haupt.u1 - haupt.u0) * .32 : haupt.v0 + (haupt.v1 - haupt.v0) * .32;
+            const quer = (haupt.laengsU ? haupt.v0 + haupt.v1 : haupt.u0 + haupt.u1) / 2 - Math.max(sb + .25, spanne * .1);
+            const [cu, cv] = haupt.laengsU ? [lage, quer] : [quer, lage];
+            const fussY = hoeheAuf(cu, cv) - 1.2, kopfY = hoeheAuf(cu, cv) + 1 + Math.min(.9, spanne * .03);
+            const K = (a: number, b: number, y: number): [number, number, number] => { const [x, z] = wand.welt(cu + a, cv + b); return [x, y, z]; };
+            for (const [s, y0, y1, f] of [[sb, fussY, kopfY, KAMIN], [sb + .11, kopfY, kopfY + .12, TUER]] as const) {
+              const e = [[-s, -s], [s, -s], [s, s], [-s, s]] as const;
+              for (let i = 0; i < 4; i++) {
+                const [a, b] = e[i], [c, d] = e[(i + 1) % 4], n = wand.welt(a + c, b + d);
+                quadNach(K(a, b, y0), K(c, d, y0), K(c, d, y1), K(a, b, y1), f, [n[0], 0, n[1]]);
+              }
+              if (f === TUER) quadNach(K(-s, -s, y1), K(s, -s, y1), K(s, s, y1), K(-s, s, y1), f, [0, 1, 0]);
+            }
+          }
+          faerbeFassade(g.fassade, ersteEcke);
+          continue;
+        }
+      }
+    }
     // Haus 346 schließt hier am Giebel von Haus 308 an. Beide freien
     // Überstände würden ineinander ragen. Die Stoßseite erhält einen kurzen
     // Überstand für Dachhaut, Ortgang, Pfetten und Rinne.
