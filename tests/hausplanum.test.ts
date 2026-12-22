@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { abstandZumRing, baueHausplanum, baueWegabstand, type Ring } from '../src/world/hausplanum.js';
+import { AUFTRITT, STEIGUNG, baueFreitreppe, stufenzahl } from '../src/world/freitreppe.js';
+import { Color } from 'three';
+
+const haus = (x: number, z: number, b = 10, t = 8): Ring => [[x, z], [x + b, z], [x + b, z + t], [x, z + t], [x, z]];
+const eintrag = (ring: Ring) => ({ ring, punkte: ring as [number, number][] });
+const hang = (x: number) => x * .3;
+const frei = () => 1;
+
+test('am Hang liegt der Streifen um das Haus eben, Abtrag und Auftrag gleichen sich aus', () => {
+  const ring = eintrag(haus(0, 0)), p = baueHausplanum([ring], hang, frei);
+  const platz = p.platz(ring.punkte)!;
+  assert.ok(Math.abs(platz.y - 1.5) < .05, String(platz.y));
+  assert.ok(Math.abs(platz.ueberTiefstem - 1.5) < .3);
+  for (const [x, z] of [[-1.5, 4], [11.5, 4], [5, -1.5], [5, 9.5], [5, 4]]) assert.ok(Math.abs(p.hoehe(x, z) - platz.y) < 1e-9);
+});
+
+test('ausserhalb der Reichweite bleibt der gewachsene Hang, der Übergang hat keinen Sprung', () => {
+  const p = baueHausplanum([eintrag(haus(0, 0))], hang, frei);
+  assert.equal(p.hoehe(40, 4), hang(40));
+  let steilste = 0;
+  for (let x = -20; x < 30; x += .05) steilste = Math.max(steilste, Math.abs(p.hoehe(x + .05, 4) - p.hoehe(x, 4)) / .05);
+  assert.ok(steilste < 1, `Böschung ${steilste.toFixed(2)}`);
+});
+
+test('ein Weg am Haus bleibt liegen und zieht die Hausnull zu sich', () => {
+  const weg = baueWegabstand([{ punkte: [[13, -50], [13, 50]], halb: 2 }]);
+  const ring = eintrag(haus(0, 0)), p = baueHausplanum([ring], hang, (x, z) => Math.min(1, weg(x, z) / 1.6), (x, z) => weg(x, z) * .75);
+  for (let z = -20; z < 20; z += 1.3) assert.equal(p.hoehe(13, z), hang(13));
+  assert.ok(p.platz(ring.punkte)!.y > 1.5);
+  assert.equal(weg(20, 0), 5);
+  assert.equal(weg(40, 0), Infinity);
+  // Direkt neben dem Weg bleibt die Böschung begehbar: höchstens 37° zusätzlich zum Hang.
+  for (let d = 0; d < 6; d += .2) assert.ok(Math.abs(p.hoehe(15 + d, 4) - hang(15 + d)) <= .75 * d + 1e-9);
+});
+
+test('zwei nahe Häuser behalten jeweils an der eigenen Wand ihre Höhe', () => {
+  const a = eintrag(haus(0, 0)), b = eintrag(haus(13, 0)), p = baueHausplanum([a, b], hang, frei);
+  assert.ok(Math.abs(p.hoehe(10.05, 4) - p.platz(a.punkte)!.y) < .02);
+  assert.ok(Math.abs(p.hoehe(12.95, 4) - p.platz(b.punkte)!.y) < .02);
+});
+
+test('Abstand zum Ring ist innen null', () => {
+  assert.equal(abstandZumRing(5, 4, haus(0, 0)), 0);
+  assert.equal(abstandZumRing(13, 12, haus(0, 0)), 5);
+});
+
+test('Freitreppe: erst über 20 cm, Steigung höchstens 17 cm, letzte Stufe erreicht den Boden', () => {
+  assert.equal(stufenzahl(1, .85), 0);
+  assert.ok(Math.abs(2 * STEIGUNG + AUFTRITT - .63) < 1e-9);
+  const ecken: number[][] = [];
+  const zahl = baueFreitreppe((a, b, c, d) => { ecken.push(a, b, c, d); }, [0, 0], [1, 0], [0, 1], .7, 1, () => 0, new Color());
+  assert.equal(zahl, 6);
+  assert.ok(1 / zahl <= STEIGUNG + 1e-9);
+  assert.ok(Math.min(...ecken.map(e => e[1])) < 0);
+  assert.equal(Math.max(...ecken.map(e => e[1])), 1);
+});

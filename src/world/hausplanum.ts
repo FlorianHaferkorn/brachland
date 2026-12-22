@@ -1,0 +1,196 @@
+/**
+ * Hausplanum (G-153, D740): Grundstück und Sockel werden gemeinsam geformt.
+ *
+ * Bis D712 stand jedes Haus auf dem tiefsten Punkt seiner Wandlinie und der Hang blieb unberührt. Am Gefälle lagen
+ * Haustür und Erdgeschossfenster dadurch bergseits unter der Erde. Wirklich gebaut wird andersherum: Der Bauplatz
+ * wird bergseits abgetragen und talseits aufgefüllt, das Erdgeschoss liegt auf der so entstandenen Fläche.
+ *
+ * - **Höhe:** Mittel der Wandlinie (Abtrag = Auftrag). Wo ein Weg am Haus liegt, bleibt der Boden unverändert; dort
+ *   zählt die vorhandene Höhe stärker, damit der Eingang zur Straße passt.
+ * - **Form:** `RAND` Meter eben um die Wand, danach weich in den Hang. Die Breite wächst mit dem Höhenunterschied.
+ * - **Unberührt:** Wege, Gewässer, Bauwerke aus Blender-Szenen, vermessenes Nahgelände und gesperrte Häuser.
+ *
+ * Der Eingriff ist Rekonstruktion, keine Vermessung: Das Höhenmodell hat 25 m Raster und kennt keine Baugruben.
+ */
+import hofbauten from '../../content/hofbauten.json';
+import type { Nahhoehen } from '../data/schema.js';
+import type { Bauwerk, Terrasse } from './bauwerke.js';
+import { istHochrunst } from './hochrunst.js';
+import type { HoehenFeld } from './lod.js';
+import { fahrbahnbreite, type Weltdaten } from './osm.js';
+import { schieberhausKoerper } from './schieberhaus.js';
+import { torfhuettenKoerper } from './torfhuette.js';
+import type { Wasserfeld } from './wasserfeld.js';
+
+export type Ring = readonly (readonly [number, number])[];
+type Hoehe = (x: number, z: number) => number;
+
+/** Ebener Streifen vor der Wand. Das Geländenetz hat 2 m Eckabstand; darunter zöge die nächste Ecke den Boden schräg. */
+const RAND = 2.2;
+/** Meter Böschung je Meter Höhenunterschied; an 30 % Hang bleibt die Böschung unter 1 : 1. */
+const AUSLAUF = 4.2;
+const AUSLAUF_MIN = 3, AUSLAUF_MAX = 14;
+/** Ab Fahrbahnrand volle Wirkung nach so vielen Metern. */
+const WEG_SAUM = 1.6;
+/** Neben dem Weg wächst die Höhenänderung höchstens so steil (37°). Steiler trüge sie keine Figur und kein Erdreich. */
+const WEG_NEIGUNG = .75;
+/** So weit neben dem Fahrbahnrand gilt diese Grenze. */
+const WEG_REICHWEITE = 7;
+const ZELLE = 16;
+
+const weich = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
+
+export interface Hausplatz {
+  ring: Ring;
+  y: number;
+  /** Höhe über dem tiefsten natürlichen Punkt der Wandlinie. */
+  ueberTiefstem: number;
+  /** Reichweite von der Wand bis zum unveränderten Gelände. */
+  weite: number;
+}
+
+export interface Hausplanum {
+  hoehe: Hoehe;
+  /** Gewachsenes Gelände ohne Bauplätze. */
+  natur: Hoehe;
+  /** Fussbodenhöhe des Hauses mit diesem Grundriss, falls es ein Planum hat. */
+  platz: (punkte: Weltdaten['gebaeude'][number]['punkte']) => Hausplatz | undefined;
+  anzahl: number;
+}
+
+/** Abstand zum Grundriss, innen 0. */
+export function abstandZumRing(x: number, z: number, ring: Ring): number {
+  let innen = false, d2 = Infinity;
+  for (let k = 0; k < ring.length - 1; k++) {
+    const [ax, az] = ring[k], [bx, bz] = ring[k + 1];
+    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) innen = !innen;
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+    const ex = x - ax - dx * t, ez = z - az - dz * t;
+    d2 = Math.min(d2, ex * ex + ez * ez);
+  }
+  return innen ? 0 : Math.sqrt(d2);
+}
+
+export function baueHausplanum(
+  ringe: readonly { ring: Ring; punkte: Weltdaten['gebaeude'][number]['punkte'] }[],
+  natur: Hoehe,
+  /** 1 = darf geformt werden, 0 = bleibt (Weg, Wasser, Bauwerk). */
+  formbar: Hoehe,
+  /** Grösste Höhenänderung an dieser Stelle, neben Wegen begrenzt. */
+  grenze: Hoehe = () => Infinity,
+): Hausplanum {
+  const plaetze = new Map<unknown, Hausplatz>();
+  const eimer = new Map<number, Hausplatz[]>();
+  const schluessel = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
+  for (const { ring, punkte } of ringe) {
+    if (ring.length < 4) continue;
+    let summe = 0, gewicht = 0, tief = Infinity, hoch = -Infinity;
+    for (let k = 0; k < ring.length - 1; k++) {
+      const [ax, az] = ring[k], [bx, bz] = ring[k + 1];
+      const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / 2));
+      for (let i = 0; i < n; i++) {
+        const x = ax + (bx - ax) * (i + .5) / n, z = az + (bz - az) * (i + .5) / n;
+        const h = natur(x, z), g = l / n * (1 + 3 * (1 - formbar(x, z)));
+        summe += h * g; gewicht += g;
+        tief = Math.min(tief, h); hoch = Math.max(hoch, h);
+      }
+    }
+    if (!(gewicht > 0) || !Number.isFinite(summe)) continue;
+    const y = summe / gewicht;
+    const platz: Hausplatz = { ring, y, ueberTiefstem: y - tief,
+      weite: RAND + Math.max(AUSLAUF_MIN, Math.min(AUSLAUF_MAX, AUSLAUF * Math.max(hoch - y, y - tief))) };
+    plaetze.set(punkte, platz);
+    const xs = ring.map(q => q[0]), zs = ring.map(q => q[1]);
+    const i1 = Math.floor((Math.max(...xs) + platz.weite) / ZELLE), j1 = Math.floor((Math.max(...zs) + platz.weite) / ZELLE);
+    for (let i = Math.floor((Math.min(...xs) - platz.weite) / ZELLE); i <= i1; i++)
+      for (let j = Math.floor((Math.min(...zs) - platz.weite) / ZELLE); j <= j1; j++) {
+        const s = schluessel(i, j), liste = eimer.get(s);
+        if (liste) liste.push(platz); else eimer.set(s, [platz]);
+      }
+  }
+  return {
+    anzahl: plaetze.size,
+    natur,
+    platz: punkte => plaetze.get(punkte),
+    hoehe: (x, z) => {
+      const liste = eimer.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE)));
+      if (!liste) return natur(x, z);
+      // Nachbarn teilen sich den Übergang nach Nähe. An der eigenen Wand zählt nur das eigene Haus.
+      let wirkung = 0, summe = 0, gewicht = 0;
+      for (const p of liste) {
+        const d = abstandZumRing(x, z, p.ring);
+        if (d >= p.weite) continue;
+        const w = 1 - weich((d - RAND) / (p.weite - RAND)), g = w / (.02 + d * d);
+        wirkung = Math.max(wirkung, w); summe += p.y * g; gewicht += g;
+      }
+      const h = natur(x, z);
+      if (!gewicht) return h;
+      const g = grenze(x, z);
+      return h + Math.max(-g, Math.min(g, (summe / gewicht - h) * wirkung * formbar(x, z)));
+    },
+  };
+}
+
+/** Meter bis zum nächsten Fahrbahnrand: auf der Fahrbahn 0, ab `WEG_REICHWEITE` unendlich. Wege liegen dafür in einem Raster. */
+export function baueWegabstand(wege: readonly { punkte: Ring; halb: number }[]): Hoehe {
+  const eimer = new Map<number, [number, number, number, number, number][]>();
+  const schluessel = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
+  for (const { punkte, halb } of wege) for (let k = 0; k < punkte.length - 1; k++) {
+    const [ax, az] = punkte[k], [bx, bz] = punkte[k + 1], r = halb + WEG_REICHWEITE;
+    for (let i = Math.floor((Math.min(ax, bx) - r) / ZELLE); i <= Math.floor((Math.max(ax, bx) + r) / ZELLE); i++)
+      for (let j = Math.floor((Math.min(az, bz) - r) / ZELLE); j <= Math.floor((Math.max(az, bz) + r) / ZELLE); j++) {
+        const s = schluessel(i, j), stueck: [number, number, number, number, number] = [ax, az, bx - ax, bz - az, halb];
+        const liste = eimer.get(s);
+        if (liste) liste.push(stueck); else eimer.set(s, [stueck]);
+      }
+  }
+  return (x, z) => {
+    let f = Infinity;
+    for (const [ax, az, dx, dz, halb] of eimer.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE))) ?? []) {
+      const l2 = dx * dx + dz * dz, t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+      f = Math.min(f, Math.max(0, Math.hypot(x - ax - dx * t, z - az - dz * t) - halb));
+      if (!f) break;
+    }
+    return f < WEG_REICHWEITE ? f : Infinity;
+  };
+}
+
+/** Alle Bauplätze einer Region auf dem fertigen Gelände; `feld.hoehe` ist dabei noch der gewachsene Hang. */
+export function baueWeltplanum(
+  welt: Weltdaten, feld: Pick<HoehenFeld, 'hoehe' | 'breiteMeter' | 'tiefeMeter' | 'nass'>,
+  wasser: Pick<Wasserfeld, 'querAn'>, bauwerke: readonly Bauwerk[], terrassen: readonly Terrasse[], nah?: Nahhoehen,
+): Hausplanum {
+  const [sued, west, nord, ost] = welt.bbox;
+  const zuWelt = ([lat, lon]: readonly number[]): [number, number] => [
+    ((lon - west) / (ost - west) - .5) * feld.breiteMeter, ((nord - lat) / (nord - sued) - .5) * feld.tiefeMeter,
+  ];
+  const amWeg = baueWegabstand(welt.wege.map(w => ({ punkte: w.punkte.map(zuWelt), halb: fahrbahnbreite(w) / 2 })));
+  // Blender-Szenen und ihre Freihaltung sind auf dem gewachsenen Hang gebaut und abgenommen.
+  const kreise = [
+    ...bauwerke.flatMap(b => b.frei ? [{ x: b.frei.x, z: b.frei.z, r: Math.max(b.frei.props, b.frei.haeuser, b.boden?.radius ?? 0) }] : []),
+    ...terrassen.map(t => ({ x: t.x, z: t.z, r: t.rAussen })),
+  ];
+  const raster = nah && { x0: nah.ursprung[0], z0: nah.ursprung[1],
+    x1: nah.ursprung[0] + (nah.breite - 1) * nah.schritt, z1: nah.ursprung[1] + (nah.tiefe - 1) * nah.schritt };
+  const formbar = (x: number, z: number) => {
+    let f = 1;
+    for (const k of kreise) f = Math.min(f, weich((Math.hypot(x - k.x, z - k.z) - k.r) / 6));
+    if (raster) f = Math.min(f, weich(Math.max(raster.x0 - x, x - raster.x1, raster.z0 - z, z - raster.z1) / 6));
+    if (!f) return 0;
+    const q = wasser.querAn(x, z, 5);
+    if (q) f = Math.min(f, weich((q.abstand - q.halbe - 1.5) / 3.5));
+    return Math.min(f, 1 - weich(feld.nass(x, z) * 3), weich(amWeg(x, z) / WEG_SAUM));
+  };
+  const hofecken = hofbauten.hofbauten.map(h => h.osmEcke);
+  const ringe = welt.gebaeude.flatMap(({ punkte, art }) => {
+    if (hofecken.some(([lat, lon]) => punkte[0]?.[0] === lat && punkte[0][1] === lon)
+      || schieberhausKoerper(punkte) || istHochrunst(art, punkte) || torfhuettenKoerper(punkte)) return [];
+    const ring = punkte.map(zuWelt);
+    const x = ring.reduce((s, q) => s + q[0], 0) / ring.length, z = ring.reduce((s, q) => s + q[1], 0) / ring.length;
+    if (kreise.some(k => Math.hypot(x - k.x, z - k.z) < k.r)
+      || raster && x > raster.x0 && x < raster.x1 && z > raster.z0 && z < raster.z1) return [];
+    return [{ ring, punkte }];
+  });
+  return baueHausplanum(ringe, feld.hoehe, formbar, (x, z) => amWeg(x, z) * WEG_NEIGUNG);
+}

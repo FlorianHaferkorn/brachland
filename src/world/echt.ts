@@ -24,6 +24,8 @@ export const WELTERDWEGE_AN = weltteil('erdwege');
 export const WELTZIELBAU_AN = weltteil('lookfels');
 /** D494: Ortsprofil im Spiel, abschaltbar für die historischen Bauvergleiche. */
 export const ORTSHAUS_AN = suche.get('ortshaus') !== '0';
+/** D740: Grundstück und Sockel gemeinsam geformt; `hausplanum=0` zeigt den Haussitz bis D712. */
+export const HAUSPLANUM_AN = suche.get('hausplanum') !== '0';
 export const BOESCHUNG_AN = an('boeschung');
 /** Gesteinslagen am Nahhang und Felsflanken im Fernrelief. */
 export const GELAENDEBILD_AN = weltteil('gelaendebild') || an('gelaendebild');

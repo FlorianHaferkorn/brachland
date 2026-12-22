@@ -203,6 +203,7 @@ owns: *.test.ts
 | `kampfwechsel.test.ts` | D712 · Rollendruck nur einmal für Landung oder Ausweichen auswerten. |
 | `freieaktionen.test.ts` | D712 · Freier Kampf und Waffenwahl. |
 | `spielerwerte.test.ts` | D712 · Leben, Erschöpfung und ungültige Werte. |
+| `hausplanum.test.ts` | D740 · Bauplatz am Hang, Böschung unter 1 : 1, Wege unverändert, Stufenmaß. |
 | `haussitz.test.ts` | D712 · Prüft Türschwellen und Antritt am Hang. |
 | `haustuerstandort.test.ts` | D712 · Zugang auf Hanggrundstücken. |
 | `zwischenland.test.ts` | D712 · Gebirgszüge und Übergänge beider Regionen. |

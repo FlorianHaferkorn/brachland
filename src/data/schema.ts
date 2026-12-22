@@ -328,6 +328,8 @@ export type Hofbaukasten = z.infer<typeof Hofbaukasten>;
 export const Hofbau = z.object({
   region: z.string(),
   gebaeude: z.number().int().nonnegative(),
+  /** Erste OSM-Ecke des Grundrisses (lat, lon): erkennt das Haus auch ohne Regionsnamen. */
+  osmEcke: z.tuple([z.number(), z.number()]),
   modell: z.string().regex(/^[a-z0-9-]+$/),
   firstrichtungGrad: z.number().min(-180).max(180).optional(),
   querSpiegeln: z.boolean().optional(),
