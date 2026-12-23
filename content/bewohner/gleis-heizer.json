@@ -1,0 +1,67 @@
+{
+  "id": "gleis-heizer",
+  "ort": "gleis-heizer",
+  "gespraech": "kolbinger",
+  "fenster": true,
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "tempo": {
+    "leer": 0.9,
+    "beladen": 0.72
+  },
+  "plaetze": {
+    "bank": {
+      "wo": "an der Bank",
+      "ort": [
+        47.783836,
+        12.10599
+      ],
+      "blick": -90
+    },
+    "gleis": {
+      "wo": "am Gleis",
+      "ort": [
+        47.7838361,
+        12.1062714
+      ],
+      "blick": -90
+    }
+  },
+  "wege": [
+    {
+      "von": "bank",
+      "nach": "gleis",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.2,
+          "stationen": [
+            {
+              "platz": "bank",
+              "tut": "stehen",
+              "dauer": 130
+            },
+            {
+              "platz": "gleis",
+              "tut": "schauen",
+              "dauer": 30
+            }
+          ]
+        },
+        {
+          "ab": 0.74,
+          "stationen": [
+            {
+              "platz": "bank",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

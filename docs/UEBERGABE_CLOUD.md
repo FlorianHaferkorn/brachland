@@ -8,6 +8,16 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919 und D1100–D1149, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 45 — Gespräche und Tage für die übrigen neun Auftraggeber (D1102), 23.12.2026
+
+**Commit:** Betreff „D1102“. Sichtbar nur mit `?bewohner=1`, die vier im Aschefeld zusätzlich mit `?aschefeld=1`.
+**Was sich ändert:** Frau am Werkstor, Hinterauer, Loferer, Schreiberin, Stille, Kolbinger, Pförtnerin, Estner und Küster führen je ein Gespräch, das zu ihrem ersten Auftrag führt oder abgelehnt werden kann, und gehen tagsüber zwischen zwei oder drei Plätzen. Die Schreiberin stand 21 cm in einem Hindernis und ist um 1,5 m versetzt.
+**Geprüft:** `make check` grün. Jeder Gesprächsverlauf endet, jede Zusage nimmt den richtigen Auftrag an. Jedes Wegstück in beide Richtungen auf den Kollisionen von Œntal, Fahlmoos und Aschefeld, mit Gegenprobe (alte Stelle der Schreiberin: 4 von 18 Stücken gemeldet). Ein unabhängiger KI-Leser fand 25 Stellen, alle sind eingearbeitet.
+**Nicht geprüft:** Aussehen, Gangbild, ob der Ton trifft (das entscheidet Flo).
+**Berührte fremde Dateien:** `tools/mess/wegsuche.ts` (eine Zeile, kennt jetzt das Aschefeld).
+**Am M1 zu prüfen:** (1) `?bewohner=1&region=fahlmoos`, die Stille vom Kranichrain ansprechen: Sie redet nicht, alles steht als Beschreibung. Liest sich das im Fenster? (2) `?bewohner=1&aschefeld=1&region=aschefeld`, Kolbinger am Gleisfeld bis zur Zusage. (3) Loferer am Graben beim Gehen über das weiche Gelände.
+**Bewusst nicht gemacht:** Bemerkungen der neun und Gespräche nach dem Auftrag, steht in G-209.
+
 ## Paket 44 — Sammelpatch eingebaut, neue Basis eingezogen (D1101), 23.12.2026
 
 **Commit:** Betreff „D1101“ und die Zusammenführung mit `leitung/gemeinsam` (Stand 1c8b619).

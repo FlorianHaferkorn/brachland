@@ -1,0 +1,170 @@
+{
+  "id": "loferer",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „der-graben-zieht-nicht“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-graben-zieht-nicht",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "schoepfwerk"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hat Schlamm bis an die Ellbogen."
+            },
+            {
+              "sagt": "Jetzt hab ich ihn zweimal ausgeputzt, den Graben, bis zu der Weide hinter. Und er zieht immer noch nicht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Vielleicht ist er zu flach.“",
+          "nach": "gefaelle"
+        },
+        {
+          "text": "„Zieht der überhaupt noch einmal?“",
+          "nach": "pumpe"
+        }
+      ]
+    },
+    "gefaelle": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der hat Gefälle. Zwei Meter auf den Kilometer, das hab ich im Frühjahr noch einmal mit der Schlauchwaage nachgemessen. Mein Onkel hat das andere Ende gehalten und dabei geraucht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und warum läuft er dann nicht?“",
+          "nach": "pumpe"
+        }
+      ]
+    },
+    "pumpe": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Früher hat ihm die Pumpe geholfen, drüben am Schöpfwerk. Die hat mein Vater gehabt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wer hat sie jetzt?“",
+          "nach": "keiner"
+        },
+        {
+          "text": "„Ist die Pumpe kaputt?“",
+          "nach": "keiner"
+        }
+      ]
+    },
+    "keiner": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er kratzt sich den Schlamm vom Unterarm."
+            },
+            {
+              "sagt": "Er hat das alles aufgeschrieben. Wie lang sie läuft und wie hoch das Wasser steht, jeden Tag. Das Heft liegt noch dort, am großen Graben westlich von hier, in einer Blechdose."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Haben Sie es gelesen?“",
+          "nach": "oktober"
+        }
+      ]
+    },
+    "oktober": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Bis zum Oktober."
+            },
+            {
+              "sagt": "Es geht bloß um die letzte Seite. Ob da steht, dass die Pumpe hin war. Dann wüsste ich, ob ich Teile brauche."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich lese sie für Sie.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "der-graben-zieht-nicht",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das sollten Sie selbst lesen.“",
+          "nach": "selbst"
+        },
+        {
+          "text": "[Eine Weile neben ihm stehen und dann gehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "selbst": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Im Winter vielleicht, wenn der Graben zu ist."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schaut in den Graben und sticht einen Soden ab."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

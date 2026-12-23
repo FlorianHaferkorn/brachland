@@ -1,0 +1,90 @@
+{
+  "id": "filzenkontor-schreiberin",
+  "ort": "filzenkontor-schreiberin",
+  "gespraech": "schreiberin",
+  "fenster": true,
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "tempo": {
+    "leer": 1.2,
+    "beladen": 0.96
+  },
+  "plaetze": {
+    "kontor": {
+      "wo": "vor dem Kontor",
+      "ort": [
+        47.775016,
+        12.053517
+      ],
+      "blick": -28
+    },
+    "nord": {
+      "wo": "Grenze der einen Kammer",
+      "ort": [
+        47.7751162,
+        12.0534599
+      ],
+      "blick": -90
+    },
+    "sued": {
+      "wo": "Grenze der anderen Kammer",
+      "ort": [
+        47.7748737,
+        12.0535802
+      ],
+      "blick": -90
+    }
+  },
+  "wege": [
+    {
+      "von": "kontor",
+      "nach": "nord",
+      "punkte": []
+    },
+    {
+      "von": "kontor",
+      "nach": "sued",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.2,
+          "stationen": [
+            {
+              "platz": "kontor",
+              "tut": "stehen",
+              "dauer": 70
+            },
+            {
+              "platz": "nord",
+              "tut": "schauen",
+              "dauer": 40
+            },
+            {
+              "platz": "kontor",
+              "tut": "stehen",
+              "dauer": 40
+            },
+            {
+              "platz": "sued",
+              "tut": "schauen",
+              "dauer": 40
+            }
+          ]
+        },
+        {
+          "ab": 0.76,
+          "stationen": [
+            {
+              "platz": "kontor",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

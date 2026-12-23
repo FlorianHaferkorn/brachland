@@ -19,4 +19,5 @@ owns: *.json
 |---|---|
 | `FORMAT.md` | Datenformat für Bewohner und Gespräch, Schritt für Schritt |
 | `wirt.json`, `schmiedin.json`, `tremmel.json`, `alte.json`, `bursche.json`, `foerster.json`, `wart.json` | D919 · je ein Gespräch, das zu einem Auftrag führt; einmal je Spielstand, danach das Ortsfenster. Angeschlossen über `fenster` in `../bewohner/` |
+| `werkstor.json`, `hinterauer.json`, `loferer.json`, `schreiberin.json`, `stille.json`, `kolbinger.json`, `pfoertnerin.json`, `estner.json`, `kuester.json` | D1102 · dasselbe für Werkstor, Fahlmoos und Aschefeld; die Stille schreibt nur in den Schlamm |
 | `magd.json` | Die Magd: Ankunft, Bitte, Rückkehr in vier Ausgängen, der Eimer mit drei Antworten, die Morgen danach, Saatkammer. Was sie verschweigt, steht in keinem Text |

@@ -1,0 +1,219 @@
+{
+  "id": "werkstor",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „das-stehende-wasser“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "das-stehende-wasser",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "stauwehr"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hebt einen Finger und horcht."
+            },
+            {
+              "sagt": "Moment. Jetzt müsste er an der Halle vorbeikommen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wer?“",
+          "nach": "hund"
+        },
+        {
+          "text": "[Warten.]",
+          "nach": "hund"
+        }
+      ]
+    },
+    "hund": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Hund. Der ist heute spät dran, sonst kann ich die Uhr nach ihm stellen."
+            },
+            {
+              "sagt": "Sind Sie wegen dem Zulauf da?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was ist mit dem Zulauf?“",
+          "nach": "zulauf"
+        },
+        {
+          "text": "„Nein, ich gehe nur vorbei.“",
+          "nach": "vorbei"
+        }
+      ]
+    },
+    "vorbei": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann sind Sie der Erste. Sonst war schon jeder wegen dem Zulauf da, und erklärt hat ihn mir auch jeder. Der Letzte hat gemeint, das ist der Biber."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was ist mit dem Zulauf?“",
+          "nach": "zulauf"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "zulauf": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der geht rückwärts, seit dem Frühjahr. Ich hab die erste Pumpe getauscht und dann die zweite, da hab ich mir den Daumen eingezwickt, und er geht immer noch rückwärts."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wasser läuft nicht rückwärts.“",
+          "nach": "holz"
+        },
+        {
+          "text": "„Woran kann das liegen?“",
+          "nach": "wehr"
+        }
+      ]
+    },
+    "holz": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das hab ich auch gesagt. Dann hab ich ein Stück Holz hineingeworfen, und das ist mir davongeschwommen, zum Wehr hin. Nach einer Weile ist es ein Stück zurückgekommen und dann wieder fort."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was ist am Wehr?“",
+          "nach": "wehr"
+        }
+      ]
+    },
+    "wehr": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich eben nicht. Das Wasser kommt vom Stauwehr, das ist nordwestlich vom Tor. Da müsste einmal einer hingehen und schauen, was los ist, und es mir dann sagen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das mache ich.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "das-stehende-wasser",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Warum gehen Sie nicht selbst?“",
+          "nach": "selbst"
+        }
+      ]
+    },
+    "selbst": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Weil mir dann eine Runde fehlt. Ich schreibe auf, wann der Hund kommt, das mache ich jeden Tag."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gut, ich gehe hin.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "das-stehende-wasser",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Dafür habe ich keine Zeit.“",
+          "nach": "keine-zeit"
+        }
+      ]
+    },
+    "keine-zeit": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist recht."
+            },
+            {
+              "sagt": "Jetzt hab ich den Hund verpasst."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut auf die Uhr und dann wieder durchs Tor."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

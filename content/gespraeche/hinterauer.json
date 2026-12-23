@@ -1,0 +1,197 @@
+{
+  "id": "hinterauer",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „die-karte-hinter-glas“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-karte-hinter-glas",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "diensthuette-hochrunst"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nicht auf das Helle treten!"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wieso nicht?“",
+          "nach": "helles"
+        },
+        {
+          "text": "[Stehen bleiben.]",
+          "nach": "helles"
+        }
+      ]
+    },
+    "helles": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Weil das kein Boden ist, das schaut bloß so aus. Das Braune geht, solange kein Wasser draufsteht, und das mit dem Heidekraut geht auch."
+            },
+            {
+              "sagt": "Mein Großvater ist da noch mit dem Karren drübergefahren. Mit einem vollen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was ist dann passiert?“",
+          "nach": "warm"
+        },
+        {
+          "text": "„Ich suche den Weg ins Moor.“",
+          "nach": "weg"
+        }
+      ]
+    },
+    "weg": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Den Steg entlang, solange einer da ist. Danach müssen Sie halt schauen, wo Sie hintreten."
+            },
+            {
+              "sagt": "Früher hätte ich Ihnen das genau sagen können."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was ist denn anders als früher?“",
+          "nach": "warm"
+        },
+        {
+          "text": "„Danke, das reicht mir.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "warm": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Warm ist es geworden, und zwar von unten. Letzten Winter hat es überall Schnee gehabt, bloß da hinten nicht."
+            },
+            {
+              "sagt": "Mein Großvater hat immer gesagt, das hat mit der Karte angefangen. In der Diensthütte Hochrunst, innen am Türflügel, da hängt sie hinter Glas."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was steht auf der Karte?“",
+          "nach": "karte"
+        },
+        {
+          "text": "„Haben Sie sie nie gelesen?“",
+          "nach": "tuer"
+        }
+      ]
+    },
+    "karte": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das hat er nicht gesagt. Bloß, dass er sie damals hätte herunterreißen sollen, und dann hat er weitergegessen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Haben Sie nie selbst nachgeschaut?“",
+          "nach": "tuer"
+        }
+      ]
+    },
+    "tuer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich war einmal da. Dann hab ich die Tür angelangt, und die war innen warm. So warm wie eine Kuh."
+            },
+            {
+              "sagt": "Da bin ich wieder heim. Würden Sie mir die Karte lesen und sagen, was draufsteht? Zur Hütte geht es erst nach Norden, dann links hinüber."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich lese sie Ihnen.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-karte-hinter-glas",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Eine warme Tür ist nichts für mich.“",
+          "nach": "nichts"
+        }
+      ]
+    },
+    "nichts": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann lassen wir das."
+            },
+            {
+              "sagt": "Passen Sie auf, da ist wieder was Helles."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie kratzt sich den Torf von den Stiefeln."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,245 @@
+{
+  "id": "kolbinger",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „das-kesselbuch“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "das-kesselbuch",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "kesselbuch"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hat eine Kohlenschaufel in der Hand und feilt am Rand herum."
+            },
+            {
+              "sagt": "Bleiben Sie ruhig da, ich bin gleich fertig."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was machen Sie mit der Schaufel?“",
+          "nach": "schaufel"
+        },
+        {
+          "text": "[Warten, bis er fertig ist.]",
+          "nach": "warten"
+        }
+      ]
+    },
+    "schaufel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Den Rand richte ich her. Wenn der stumpf ist, bleibt die Kohle liegen, und Sie schaufeln alles zweimal."
+            },
+            {
+              "sagt": "Brauchen tu ich sie ja nicht mehr. Aber den ganzen Tag bloß auf die Gleise schauen mag ich auch nicht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wo haben Sie die denn gebraucht?“",
+          "nach": "schicht"
+        }
+      ]
+    },
+    "schicht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Im Werk drüben, im Kesselhaus. Die letzte Schicht war meine. Feuer aus, Buch zu, Schlüssel abgegeben, und dann bin ich heimgegangen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wie lange ist das her?“",
+          "nach": "lange"
+        },
+        {
+          "text": "„Und seitdem ist alles aus?“",
+          "nach": "klopfen"
+        }
+      ]
+    },
+    "klopfen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Von mir aus schon."
+            },
+            {
+              "sagt": "Bloß, in der Früh klopft es in der alten Dampfleitung, die geht da hinten unter den Gleisen durch. Das macht sie, wenn Dampf in ein kaltes Rohr kommt."
+            },
+            {
+              "sagt": "Und da kann keiner kommen, ich hab den Kessel ja selber ausgemacht. Im Kesselbuch müsste es drinstehen, wenn nach mir noch einer dran war."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wo liegt das Buch?“",
+          "nach": "buch"
+        },
+        {
+          "text": "„Das bilden Sie sich ein.“",
+          "nach": "einbilden"
+        }
+      ]
+    },
+    "einbilden": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das sagt meine Schwester auch, aber die hört schlecht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wo liegt denn das Buch?“",
+          "nach": "buch"
+        },
+        {
+          "text": "[Noch eine Weile bei ihm bleiben.]",
+          "nach": "bleiben"
+        }
+      ]
+    },
+    "buch": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "In der langen Halle hinterm Kesselhaus, ganz hinten. Ich hab noch eine Flasche Speisewasser von damals, die kriegen Sie, wenn Sie nachschauen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich schaue nach.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "das-kesselbuch",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Da gehe ich nicht hinein.“",
+          "nach": "nicht"
+        }
+      ]
+    },
+    "nicht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Muss ja nicht heute sein."
+            },
+            {
+              "sagt": "Bleiben Sie halt noch ein bisschen da."
+            }
+          ]
+        }
+      ]
+    },
+    "bleiben": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er feilt. Nach einer Weile hält er Ihnen die Schaufel hin, damit Sie den Rand anschauen."
+            }
+          ]
+        }
+      ]
+    },
+    "warten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "So. Schön ist es da, wenn der Wind passt."
+            },
+            {
+              "sagt": "Die Schaufel hab ich dreißig Jahre gehabt. Eigentlich gehört sie ja dem Werk, aber danach gefragt hat keiner, und ich hab auch nichts gesagt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wo haben Sie die denn gebraucht?“",
+          "nach": "schicht"
+        }
+      ]
+    },
+    "lange": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da müsste ich rechnen. Im Oktober war es. Meine Mutter hat noch gelebt, und die hat gemeint, ich bin krank, weil ich in der Früh schon daheim war."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und seitdem ist im Werk alles aus?“",
+          "nach": "klopfen"
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er feilt am Rand der Schaufel weiter."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

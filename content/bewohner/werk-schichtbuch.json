@@ -1,0 +1,67 @@
+{
+  "id": "werk-schichtbuch",
+  "ort": "werk-schichtbuch",
+  "gespraech": "werkstor",
+  "fenster": true,
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "tempo": {
+    "leer": 1.2,
+    "beladen": 0.96
+  },
+  "plaetze": {
+    "tor": {
+      "wo": "vor dem Werkstor",
+      "ort": [
+        47.72243,
+        12.09895
+      ],
+      "blick": 70
+    },
+    "zulauf": {
+      "wo": "am Zulauf",
+      "ort": [
+        47.7225374,
+        12.0989096
+      ],
+      "blick": 90
+    }
+  },
+  "wege": [
+    {
+      "von": "tor",
+      "nach": "zulauf",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.2,
+          "stationen": [
+            {
+              "platz": "tor",
+              "tut": "stehen",
+              "dauer": 120
+            },
+            {
+              "platz": "zulauf",
+              "tut": "schauen",
+              "dauer": 35
+            }
+          ]
+        },
+        {
+          "ab": 0.76,
+          "stationen": [
+            {
+              "platz": "tor",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

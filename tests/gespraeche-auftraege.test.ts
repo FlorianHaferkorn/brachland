@@ -19,6 +19,15 @@ const LISTE: [string, string, string, { fragmente?: string[]; regenten?: string[
   ['bursche', 'wer-wirklich-kommt', 'dorf-bursche', { fragmente: ['mulde-im-heu'] }],
   ['foerster', 'ein-schwieriger-nachbar', 'dorf-foerster', {}],
   ['wart', 'was-noch-drin-liegt', 'steinbruch-wart', { fragmente: ['stollenmund'] }],
+  ['werkstor', 'das-stehende-wasser', 'werk-schichtbuch', { fragmente: ['stauwehr'] }],
+  ['hinterauer', 'die-karte-hinter-glas', 'torfhuette-stecherin', { fragmente: ['diensthuette-hochrunst'] }],
+  ['loferer', 'der-graben-zieht-nicht', 'moosrain-grabenmeister', { fragmente: ['schoepfwerk'] }],
+  ['schreiberin', 'die-zweite-anlage', 'filzenkontor-schreiberin', { fragmente: ['brutkasten-zwei'] }],
+  ['stille', 'was-schon-geschluepft-ist', 'kranichrain-stille', { fragmente: ['leere-schalen'] }],
+  ['kolbinger', 'das-kesselbuch', 'gleis-heizer', { fragmente: ['kesselbuch'] }],
+  ['pfoertnerin', 'ohne-abmeldung', 'werkstor-pfoertnerin', { fragmente: ['stechuhr'] }],
+  ['estner', 'kies-ohne-rechnung', 'kieswerk-kranfuehrerin', { fragmente: ['wiegezettel'] }],
+  ['kuester', 'die-elfte-zeile', 'kirche-kuester', { fragmente: ['sterbebuch'] }],
 ];
 const WELT = { fragmente: [], regenten: [], geheilt: [], auftraege: {}, besiegt: [], gereinigt: [], begegnungen: [] };
 const lage = (quest: string, z: Partial<Augenblick> = {}): Augenblick => ({ welt: WELT, auftrag: id => (id === quest ? 'offen' : 'gesperrt'),

@@ -27,4 +27,7 @@ owns: *.json
 | `dorf-foerster.json` | Waldrand, Pflanzung, Haus; Bemerkungen; der Wald ist jemand |
 | `dorf-schmied.json` | Werkstatt, Holz, Hofweg; Bemerkungen; Maß und Werkstoff |
 | `hof-tremmel.json` | Tremmel: Hof, Futter, hinterer Zaun; Auftragsgespräch (`fenster`) |
+| `werk-schichtbuch.json` | Frau am Werkstor: Tor und Zulauf; Auftragsgespräch |
+| `torfhuette-stecherin.json`, `moosrain-grabenmeister.json`, `filzenkontor-schreiberin.json`, `kranichrain-stille.json` | Fahlmoos: je ein Tag um den eigenen Platz; Auftragsgespräch |
+| `gleis-heizer.json`, `werkstor-pfoertnerin.json`, `kieswerk-kranfuehrerin.json`, `kirche-kuester.json` | Aschefeld (`?aschefeld=1`): je ein Tag um den eigenen Platz; Auftragsgespräch |
 | `steinbruch-wart.json` | Der Wart: zwei Runden um den Bruch, dazwischen Brotzeit; Auftragsgespräch (`fenster`) |

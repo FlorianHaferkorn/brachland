@@ -1,0 +1,225 @@
+{
+  "id": "kuester",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „die-elfte-zeile“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-elfte-zeile",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "sterbebuch"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Vorsicht, der Eimer. Der ist gleich um."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wo kommt die ganze Asche her?“",
+          "nach": "asche"
+        },
+        {
+          "text": "„Soll ich Ihnen helfen?“",
+          "nach": "helfen"
+        }
+      ]
+    },
+    "asche": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Von der Halde am Werk, wenn der Wind herübergeht. Für die Blumen ist sie gut. Die Frau Moser hat gesagt, für die Wäsche nicht, und dann hat sie mir die Bettlaken gezeigt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Soll ich Ihnen beim Kehren helfen?“",
+          "nach": "helfen"
+        },
+        {
+          "text": "[Um den Eimer herumgehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "helfen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein, nein, da hab ich meine Reihenfolge."
+            },
+            {
+              "sagt": "Aber, also, wenn Sie schon fragen. Können Sie gut lesen? Auch was Kleines?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Es geht.“",
+          "nach": "buch"
+        },
+        {
+          "text": "„Was soll ich denn lesen?“",
+          "nach": "buch"
+        }
+      ]
+    },
+    "buch": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Es wäre das Sterbebuch. Das liegt hinten an der Mauer im Kasten. Mein Vorgänger hat das geführt, ganz sauber, der hat sogar die Linien selber gezogen."
+            },
+            {
+              "sagt": "Bloß auf der vorletzten Seite, da ist eine Zeile."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was ist mit der Zeile?“",
+          "nach": "zeile"
+        },
+        {
+          "text": "„Und warum lesen Sie die nicht?“",
+          "nach": "warum"
+        }
+      ]
+    },
+    "zeile": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, das wäre eben die Frage."
+            },
+            {
+              "tut": "Er kehrt eine Stelle, die schon sauber ist."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Haben Sie sie gelesen?“",
+          "nach": "warum"
+        }
+      ]
+    },
+    "warum": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich hab es einmal aufgemacht und dann wieder zu. Es hat geregnet."
+            },
+            {
+              "sagt": "Wenn Sie da einmal hinschauen könnten."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich lese sie.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-elfte-zeile",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Kommen Sie mit, wir lesen sie zusammen.“",
+          "nach": "zusammen"
+        }
+      ]
+    },
+    "zusammen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Das wäre, nein, ich muss noch den Eimer ausleeren, der steht schon den ganzen Tag voll da."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann lese ich sie allein.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-elfte-zeile",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Dann warte ich, bis Sie so weit sind.“",
+          "nach": "warten"
+        }
+      ]
+    },
+    "warten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das kann aber dauern."
+            },
+            {
+              "tut": "Er nimmt den Eimer nicht mit."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er kehrt weiter, immer dieselbe Ecke."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

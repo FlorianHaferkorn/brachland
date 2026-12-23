@@ -1,0 +1,241 @@
+{
+  "id": "schreiberin",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „die-zweite-anlage“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-zweite-anlage",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "brutkasten-zwei"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie sind da. Seit wann bitte?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Seit eben.“",
+          "nach": "eben"
+        },
+        {
+          "text": "„Was schreiben Sie da?“",
+          "nach": "liste"
+        }
+      ]
+    },
+    "eben": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "„Seit eben“ hab ich nicht. Ich hab Vormittag und Nachmittag."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann das, was gerade ist. Wofür ist die Liste?“",
+          "nach": "liste"
+        },
+        {
+          "text": "[Weitergehen, bevor sie es einträgt.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "liste": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das ist das Moor. Alles in Kammern, und bei jeder steht dabei, wer sie abgenommen hat und wann. Anlage eins stimmt."
+            },
+            {
+              "sagt": "Bei Anlage zwei ist das Datum leer. Das schaut mich seit Wochen so an."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Schreiben Sie halt irgendeins hinein.“",
+          "nach": "irgendeins"
+        },
+        {
+          "text": "„Und wo steht das richtige?“",
+          "nach": "schild"
+        }
+      ]
+    },
+    "irgendeins": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das hat vor mir schon einer gemacht, in Kammer vierzehn. Da haben sie dann im Januar Enteneier gesucht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wo steht das richtige?“",
+          "nach": "schild"
+        }
+      ]
+    },
+    "schild": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Auf dem Schild. Die Anlage zwei ist ein Kasten aus Werksblech, einen guten Kilometer westlich von hier, im Torf eingesunken bis zum Schloss. Wenn Sie es mir ablesen würden?"
+            },
+            {
+              "sagt": "Mit den Handschuhen komme ich da nicht hin."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ziehen Sie sie doch aus.“",
+          "nach": "handschuhe"
+        },
+        {
+          "text": "„Was ist in dem Kasten?“",
+          "nach": "kasten"
+        },
+        {
+          "text": "„Ich lese es Ihnen ab.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-zweite-anlage",
+              "tat": "annehmen"
+            }
+          ]
+        }
+      ]
+    },
+    "handschuhe": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die sind mir so ausgegeben worden. Da müsste ich erst nachschauen, wer das genehmigt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Lassen Sie, ich gehe schon.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-zweite-anlage",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Dann schauen Sie einmal nach.“",
+          "nach": "nachschauen"
+        }
+      ]
+    },
+    "kasten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich nicht, dafür gibt es ein eigenes Formular. Lassen Sie ihn bitte zu, bis das da ist."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich lese nur das Schild.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-zweite-anlage",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das ist mir zu nass.“",
+          "nach": "nass"
+        }
+      ]
+    },
+    "nachschauen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Ich schreibe es mir auf."
+            }
+          ]
+        }
+      ]
+    },
+    "nass": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie lässt das Feld leer und blättert weiter."
+            },
+            {
+              "sagt": "Vielleicht wird es im Sommer trockener."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie macht einen Haken und blättert um."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
