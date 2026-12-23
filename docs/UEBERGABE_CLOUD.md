@@ -8,6 +8,17 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 37 — Langer Atem (D917), 23.12.2026
+
+**Commit:** Betreff „D917“. Wirkt ohne Patch, hinter `?techniken=1`.
+**Was sich ändert:** Die Technik Langer Atem lässt sich an der Rast lernen. Klettern, Schwimmen und Waten zehren dann ein Viertel weniger. Mit Patch wirken damit neun von elf Techniken.
+**Geprüft:** `make check` grün, hier 261 Testbefehle, in der Kopie mit Patch 263, je 5 Tore. In Chromium mit Softwaregrafik im Absetzbecken geschwommen: 0,91 Punkte Ausdauer je Bild ohne, 0,68 mit der Technik, keine Konsolenfehler. Gesamtlauf mit neun Techniken ohne Verstoß.
+**Nicht geprüft:** Klettern im Browser, Spielgefühl.
+**Berührte fremde Dateien:** keine. Die Szene liest den Zustand der Ausdauer schon heute.
+**Am M1 zu prüfen:**
+1. Mit `?techniken=1` Langer Atem lernen und eine hohe Klippe hinaufsteigen: Kommt man jetzt in einem Zug oben an?
+**Bewusst nicht gemacht:** Leiser Tritt, Tiere reagieren in der Welt nicht auf Nähe (G-206); Funde in Fahlmoos und Aschefeld, das Material reicht dort schon.
+
 ## Paket 36 — Flurkarte und Pegelbuch (D916), 23.12.2026
 
 **Commit:** Betreff „D916“. Wirkt ohne Patch, hinter `?funde=1`.

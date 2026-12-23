@@ -9,7 +9,9 @@ import { GRATHORN, KEILER, REINIGEN } from '../src/kampf/echtzeit.js';
 import { HEILER, PROFILE, kampf } from '../tools/kampfbot.js';
 import { oeffne, verpacke } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
-import { bekanntePflanze, faehrte, faehrtentext, freieEinsicht, griffwerte, kann, lernbar, lerne, TECHNIKEN, verdient, WIRKT } from '../src/spiel/techniken.js';
+import { KLETTERN_JE_SEK, neueAusdauer, schritt, verbrauche, type Ausdauer } from '../src/spieler/ausdauer.js';
+import { KLETTERN_TEMPO } from '../src/spieler/tempo.js';
+import { bekanntePflanze, dauerzehrung, faehrte, faehrtentext, freieEinsicht, griffwerte, kann, lernbar, lerne, TECHNIKEN, verdient, WIRKT } from '../src/spiel/techniken.js';
 
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 const alle = (ordner: string) => readdirSync(ordner).filter(f => f.endsWith('.json')).map(f => lies(`${ordner}/${f}`));
@@ -70,6 +72,19 @@ test('Sammlerblick zeigt nur bekannte Pflanzen, die gerade stehen', () => {
   assert.equal(bekanntePflanze(stellen, stand({ beutel: { schafgarbe: 1 } }), 0, 0)?.stelle.id, 'a');
   assert.equal(bekanntePflanze(stellen, stand({ gepflueckt: { a: 0 } }), 0, 0)?.stelle.id, 'b', 'a ist abgeerntet');
   assert.equal(bekanntePflanze(stellen, stand({ gepflueckt: { a: 0 } }), 0, -150), null, 'zu weit weg');
+});
+
+test('D917: Langer Atem trägt an der höchsten Klippe hinauf und bis zur Tafel im Absetzbecken, nicht über die Flut', () => {
+  assert.equal(dauerzehrung(stand()), 1);
+  const s = stand({ gelernt: ['langer-atem'] }), anteil = dauerzehrung(s);
+  const sekunden = (rate: number, dauerzehrung?: number) => { let a: Ausdauer = { ...neueAusdauer(), dauerzehrung }, t = 0; while (!a.erschoepft) { a = schritt(a, 1 / 60, rate); t += 1 / 60; } return t; };
+  const wand = (d?: number) => sekunden(KLETTERN_JE_SEK, d) * KLETTERN_TEMPO, wasser = (d?: number) => sekunden(9, d) * 1.6;
+  // 14 m misst die höchste Klippe (`baueKlippen`), 21 m das Wasser vor der Tafel, 248 m die kürzeste Werkzeugstrecke (Traversal v2).
+  assert.ok(wand() < 14 && wand(anteil) > 14, `${wand()} ${wand(anteil)}`);
+  assert.ok(wasser() < 21 && wasser(anteil) > 21 && wasser(anteil) < 248 / 4, `${wasser()} ${wasser(anteil)}`);
+  // Ein Sprung kostet weiter dasselbe, und Verschnaufen geht nicht schneller.
+  assert.equal(verbrauche({ ...neueAusdauer(), dauerzehrung: anteil }, 12).wert, 88);
+  assert.equal(schritt({ wert: 50, seitZehrung: 5, erschoepft: false, dauerzehrung: anteil }, 1).wert, schritt({ wert: 50, seitZehrung: 5, erschoepft: false }, 1).wert);
 });
 
 test('Der Spielstand behält Gelerntes, alte Stände laden ohne', () => {

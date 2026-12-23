@@ -1834,6 +1834,8 @@ export const Technik = z.object({
   kampf: z.object({ haltungNachParade: z.number().min(1).max(3), nachParadeS: z.number().min(0.5).max(5), wechselInErholung: z.boolean() }).partial().strict().optional(),
   /** D914: So viele Kräuter trägt die Flasche (`brauen.beigabePlaetze` ohne Technik). */
   beigabePlaetze: z.number().int().min(2).max(2).optional(),
+  /** D917: Anteil der laufenden Zehrung beim Klettern, Schwimmen und Waten (`spieler/ausdauer.ts`). */
+  dauerzehrung: z.number().min(0.5).max(1).optional(),
   vorher: Kennung.optional(),
 }).refine(t => ['anzeige', 'welt'].includes(t.beruehrt) || !!t.messung, 'wer einen geprüften Wert berührt, nennt die Messung');
 export const Techniken = z.array(Technik).min(1)

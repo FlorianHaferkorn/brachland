@@ -81,10 +81,10 @@ index 8c231ed0953528feade4b6a3c1904cd4d65ca421..101a4a9ff3edf2a1dd8f9fb89d0bf661
  | `world/freitreppe.ts` | D740 · Stufen und Rampen vor Türen über dem Gelände. |
  | `world/haussitz.ts` | D712 · Antritt auf festen, trockenen Boden und vorhandenes Fundament begrenzen. |
 diff --git a/src/data/schema.ts b/src/data/schema.ts
-index 1670efb94b576c5b0691b915813fb423261e2cce..a9020cadb7162a77d7f97ac7e2eb7f254b2dc242 100644
+index 2b608602db4fa0f61618c47fed5993d3f7a1b5e6..d5168e609cb3fdfb2835344fbc06ce2a6b0a8821 100644
 --- a/src/data/schema.ts
 +++ b/src/data/schema.ts
-@@ -2067,6 +2067,7 @@ export const Kleintiere = z.object({
+@@ -2069,6 +2069,7 @@ export const Kleintiere = z.object({
    schrecktempo: z.number().positive().describe('m/s; wer schneller herankommt, schreckt das Tier auf'),
    beruhigungS: z.number().positive(),
    dauerS: z.number().positive().describe('so lange hält die Marke'),
@@ -92,7 +92,7 @@ index 1670efb94b576c5b0691b915813fb423261e2cce..a9020cadb7162a77d7f97ac7e2eb7f25
  }).strict();
  
  /**
-@@ -2294,6 +2295,17 @@ export const GegnerDaten = z.object({
+@@ -2296,6 +2297,17 @@ export const GegnerDaten = z.object({
    .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
  export type GegnerDaten = z.infer<typeof GegnerDaten>;
  
@@ -635,7 +635,7 @@ index ec655596e9996b6ff5f652c92c3a22452b7f4b27..48283b48030e71c6c0c8b079230235f5
  
  /** Gehaltene Tasten werden nach Wechsel oder Fokusverlust erst mit einem neuen Druck scharf. */
 diff --git a/src/main.tsx b/src/main.tsx
-index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437b071cff9 100644
+index 0b5b87ddf742f9e5c6b25de19d27a85cb059e8ae..f6ce1601f29b527ec060a181f45b9cf249accdd1 100644
 --- a/src/main.tsx
 +++ b/src/main.tsx
 @@ -29,9 +29,9 @@ import { Stockanzeige } from './ui/Stockanzeige.js';
@@ -654,8 +654,8 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
  import { BUENDEL_AN, falle, hebeAuf, naechstesBuendel, vomTraeger } from './spiel/buendel.js';
  import { FUNDE_AN, nimmFunde } from './spiel/funde.js';
  import { fehlendeWaffen, FUNDWAFFEN_AN, nimmWaffen, uebergabe, waffeInDerNaehe } from './spiel/fundwaffen.js';
--import { freieEinsicht, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
-+import { freieEinsicht, griffwerte, kampftechnik, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
+-import { dauerzehrung, freieEinsicht, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
++import { dauerzehrung, freieEinsicht, griffwerte, kampftechnik, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
  import { benutzeNaehe } from './ui/benutzeNaehe.js';
  import { benutzeTechniken } from './ui/benutzeTechniken.js';
  import REINIGEN_ROH from '../content/reinigen.json';
@@ -753,7 +753,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
    );
  
    /** Stand mit Änderung, aktueller Position und dem Team in Speicherform. */
-@@ -1400,7 +1417,7 @@ function App() {
+@@ -1403,7 +1420,7 @@ function App() {
    }, [sichere]);
    /** Tausch bei den Bewohnern (D899, `?tausch=1`). */
    const beiTausch = useCallback((id: string) => {
@@ -762,7 +762,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
      if (neu) sichere(neu, teamRef.current);
    }, [sichere]);
    /**
-@@ -1464,8 +1481,11 @@ function App() {
+@@ -1467,8 +1484,11 @@ function App() {
      return () => clearInterval(takt);
    }, [welt, !stand, mulde]);
    const einzeltiere = useMemo(() => {
@@ -776,7 +776,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
        const [x, z] = nachMetern(ort, welt.bbox);
        return { ...tier, x, z, drehung: blick * Math.PI / 180 };
      });
-@@ -1479,9 +1499,10 @@ function App() {
+@@ -1482,9 +1502,10 @@ function App() {
      return { id, ab: ende && [ende.x, ende.z] as const, ziel: magd ? nachMetern([magd[0], magd[1]], welt.bbox) : platz, platz, anweg: anweg.map(p => nachMetern(p, welt.bbox)),
        blick: bach.blick * Math.PI / 180, ruht: !!weltKampf, folgt: wolfFolgt, onDa: () => { wolfFolgt.current = false; setMulde(m => ({ ...m, wolfDa: true })); } };
    }, [welt, stand?.gereinigt, stand?.begegnungen, stand?.auftraege, mulde.wolfDa, weltKampf]);
@@ -789,7 +789,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
      [gereinigte, regionGeheilt, revierstand]);
  
    // Den früheren Starter erst erzeugen, wenn der noch nicht umgestellte Regentenpfad ihn braucht.
-@@ -1509,6 +1530,10 @@ function App() {
+@@ -1512,6 +1533,10 @@ function App() {
        return starteWeltkampf({ id: v.id, wild: v, wildtierOrt: [x, z], aufstellung: ['fuchs'],
          beute: {}, stufe: v.stufe, nacht: false, marionette: true });
      }
@@ -800,7 +800,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
      const befallen = istBefallen(v.id);
      const art = v.id === STUECK?.wolf.id ? STUECK.wolf.gegnerart : befallen && nordhang?.has(v.id) ? 'myzelmolch'
        : wildbegegnungsArt(v.kreatur, AKTIVE_REGION, befallen, regentenvorbereitung, giltAuftrag(auftragstiere, v.kreatur, befallen));
-@@ -1802,6 +1827,33 @@ function App() {
+@@ -1805,6 +1830,33 @@ function App() {
      sichere({}, team);
    }, [stand, team, sichere]);
  
@@ -834,7 +834,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
    const molchkampfhilfe = useMemo(() =>
      !MESSADRESSE && stand && weltKampf?.wild && weltKampf.aufstellung[0] === 'myzelmolch'
        ? fahlmoosMolchhinweis(stand, weltKampf.wild.id) : undefined, [stand, weltKampf]);
-@@ -1837,8 +1889,10 @@ function App() {
+@@ -1840,8 +1892,10 @@ function App() {
      setQuittung({ text: `${lohn.reviere.length === 1 ? 'Ein Revier ist' : `${lohn.reviere.length} Reviere sind`} zur Ruhe gekommen · ${
        Object.entries(lohn.gibt).map(([g, n]) => `${n}× ${GEGENSTAENDE.get(g)?.name ?? g}`).join(', ')}` });
    }, [rasten, sichere]);
@@ -846,7 +846,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
    trinkeRef.current = () => {
      const s = standRef.current;
      if (!FLASCHE_AN || !s || !menueFrei.current() || menueSchalter.aktiv() || rastSchreibt.current || gleitet || tauchlage.current !== 'land') return;
-@@ -1848,10 +1902,32 @@ function App() {
+@@ -1851,10 +1905,32 @@ function App() {
        return;
      }
      lebensvorrat.current = schluck.leben;
@@ -879,7 +879,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
    const nimmHeilmittel = (id: string) => {
      const s = standRef.current, w = GEGENSTAENDE.get(id)?.wirkung;
      if (!s || w?.art !== 'heilung' || rastSchreibt.current) return;
-@@ -1905,19 +1981,22 @@ function App() {
+@@ -1908,19 +1984,22 @@ function App() {
      vertrieben: tier => {
        const neu = standRef.current && vertreibeKleintier(standRef.current, tier);
        if (!neu) return;
@@ -903,7 +903,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
    const inGriffweite = benutzeNaehe<'buendel' | 'waffe'>((BUENDEL_AN || FUNDWAFFEN_AN) && !MESSADRESSE, () => {
      const s = standRef.current, o = spielerort();
      if (!s || !o) return null;
-@@ -1925,13 +2004,45 @@ function App() {
+@@ -1928,13 +2007,45 @@ function App() {
      return BUENDEL_AN && naechstesBuendel(s, { region: AKTIVE_REGION, x: o.x, z: o.z }) ? 'buendel' : null;
    });
    const buendelangebot = !!inGriffweite && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
@@ -950,7 +950,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
    const regentendialog = regentAktiv && regentenoptionen.length && regentenwahl?.regent === REGENT_ID
      ? regentenwahl : null;
    const dialogId = REGION && welt && stand && !fehler
-@@ -2071,10 +2182,11 @@ function App() {
+@@ -2074,10 +2185,11 @@ function App() {
          zuwanderer={stand.reviere.zuwanderer}
          einzeltiere={einzeltiere}
          eimer={eimer.anschluss} begleiter={begleiter}
@@ -963,7 +963,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
          onBegegnung={KLEINTIERE_AN ? begegne : beginneKampf}
          naehe={naehe}
          regent={regent}
-@@ -2104,10 +2216,13 @@ function App() {
+@@ -2107,10 +2219,13 @@ function App() {
          wildtierOrt={weltKampf?.wildtierOrt}
          kampfStand={kampfStand} weltleben={weltleben} lebensvorrat={KAMPFPLATZ ? undefined : lebensvorrat}
          kampfAbschluss={weltKampf?.abschluss}
@@ -979,7 +979,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
          kampfNacht={weltKampf?.nacht}
          kampfRichtung={stand.richtungskampf !== false}
          spielerSprung={spielerSprung}
-@@ -2189,7 +2304,7 @@ function App() {
+@@ -2192,7 +2307,7 @@ function App() {
            {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
              kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
              beutel={menueWeltFrei ? stand.beutel : undefined} gegenstaende={GEGENSTAENDE}>
@@ -988,7 +988,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
                onTrinken={menueWeltFrei ? () => trinkeRef.current() : undefined} />}
            </Spielerwerte>}
            {hatTauchzeug && ortHudFrei && !menuepause && (
-@@ -2312,6 +2427,8 @@ function App() {
+@@ -2315,6 +2430,8 @@ function App() {
                  ?? fahlmoosKapitelweg(MESSADRESSE ? undefined : AKTIVE_REGION, stand,
                    () => molchweg(REVIERWELT, REVIERREGELN, stand))}
                beutel={stand.beutel}
@@ -997,7 +997,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
                heilmittel={FLASCHE_AN && !gleitet && tauchlage.current === 'land' ? { leben: lebensvorrat.current, nimm: nimmHeilmittel } : undefined}
                fragmente={stand.fragmente}
                besuchteOrte={stand.orte}
-@@ -2337,6 +2454,16 @@ function App() {
+@@ -2340,6 +2457,16 @@ function App() {
                bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
              }}>{inGriffweite === 'waffe' ? 'Mitnehmen' : 'Bündel aufheben'}<span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span></button>
            )}
@@ -1014,7 +1014,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
            {kleintierangebot && (
              <button ref={kleintierknopf} type="button" disabled={kleintier.anzeige.lage !== 'bereit'} onClick={kleintier.greife}
                className="brach-knopf haupt" style={{
-@@ -2388,7 +2515,7 @@ function App() {
+@@ -2391,7 +2518,7 @@ function App() {
                beutel={TECHNIKEN_AN ? { ...stand.beutel, einsicht: freieEinsicht(stand, EINSICHTQUELLEN) } : stand.beutel}
                waffenStufen={stand.waffenStufen ?? KEINE_STUFEN} fehlt={fehlt}
                onSchmiede={schmiede}
@@ -1023,7 +1023,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
                onTausch={beiTausch}
                abends={bewohnerAbends}
                kopfgeld={ortOffen === 'dorf-wirt' ? lager.map(l => {
-@@ -2429,7 +2556,7 @@ function App() {
+@@ -2432,7 +2559,7 @@ function App() {
                    {heilweg && ' ' + heilweg}
                  </div>
                  {lage === 'bereit' && (
@@ -1032,7 +1032,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
                  )}
                  {lage === 'bereit' && (
                    <button type="button" ref={regentenwahlknopf} onClick={oeffneRegentenwahl} className="brach-knopf">
-@@ -2462,15 +2589,15 @@ function App() {
+@@ -2465,15 +2592,15 @@ function App() {
                <div className="brach-matt">
                  {REGENTENTEXTE?.begegnung}
                </div>
@@ -1052,7 +1052,7 @@ index 980853d7eacacb08c926fbd6b8e29fad53c7086b..d7f6cef99304cb734853cc538ef9f437
                <button type="button" ref={regentAktiv && !regentendialog ? regentenwahlknopf : undefined}
                  onClick={oeffneRegentenwahl} className="brach-knopf">
                  Aktion wählen<span aria-hidden="true"> · {ortsTastenhinweis()}</span>
-@@ -2484,7 +2611,7 @@ function App() {
+@@ -2487,7 +2614,7 @@ function App() {
                name={regentDaten.name}
                aktionen={regentenoptionen}
                bereit={regentenwahlBereit}
@@ -1347,15 +1347,15 @@ index cc05e5b58e1a63421b2a3345b3dfefbe2bd441ce..f385915e49368940a53c633c3dde9064
   * Abweichung von der Wirklichkeit (D398): Ein Sud schließt keine Wunde in einer Sekunde. Er tut es dem Spiel zuliebe.
   *
 diff --git a/src/spiel/techniken.ts b/src/spiel/techniken.ts
-index b4e769d45747f77458f216a64518b5a34613e3a5..8d2db1f643d730cd2dafd594a3969c7e5d98051f 100644
+index 8eed2643715cbb81a3bc1466c661695f20f03e1d..b7f98cc847653338b392d4668a858465b5aceb76 100644
 --- a/src/spiel/techniken.ts
 +++ b/src/spiel/techniken.ts
 @@ -21,7 +21,7 @@ export const TECHNIKEN_AN = schalterAn('techniken');
  export const TECHNIKEN = Techniken.parse(TECHNIKEN_ROH);
  const JE = OEKONOMIE_ROH.erfahrung;
  /** Was heute wirkt. Der Rest wartet auf Messung oder Einbau (Ledger G-206). */
--export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick']);
-+export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick', 'nachsetzen', 'wechsel-im-fluss', 'zweite-beigabe']);
+-export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick', 'langer-atem']);
++export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick', 'nachsetzen', 'wechsel-im-fluss', 'zweite-beigabe', 'langer-atem']);
  /** So heißt die Zeile im Ortsfenster, `lernen:<technik>`. */
  const VOR = 'lernen:';
  

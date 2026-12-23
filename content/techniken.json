@@ -102,8 +102,9 @@
     "kosten": 2,
     "beruehrt": "traversal",
     "wirkung": "Schwimmen und Klettern zehren weniger Ausdauer.",
-    "messung": "tools/traversal_wege.py Teil 4 neu rechnen (Grundgrenzen 17,8 m Wasser, Wandhöhe)",
-    "wert": "src/spieler/ausdauer.ts KLETTERN_JE_SEK, Schwimmen 9/s"
+    "messung": "tools/traversal_wege.py Teil 2: 23,7 statt 17,8 m Wasser, 18,3 statt 13,75 m Wand, keine Werkzeugstrecke entfällt",
+    "wert": "src/spieler/ausdauer.ts KLETTERN_JE_SEK, Schwimmen 9/s",
+    "dauerzehrung": 0.75
   },
   {
     "id": "zweite-beigabe",

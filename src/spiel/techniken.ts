@@ -21,7 +21,7 @@ export const TECHNIKEN_AN = schalterAn('techniken');
 export const TECHNIKEN = Techniken.parse(TECHNIKEN_ROH);
 const JE = OEKONOMIE_ROH.erfahrung;
 /** Was heute wirkt. Der Rest wartet auf Messung oder Einbau (Ledger G-206). */
-export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick']);
+export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick', 'langer-atem']);
 /** So heißt die Zeile im Ortsfenster, `lernen:<technik>`. */
 const VOR = 'lernen:';
 
@@ -57,6 +57,10 @@ export function kampftechnik(s: Pick<Spielstand, 'gelernt'>): Technik['kampf'] {
 /** D914: Plätze für Kräuter in der Flasche. */
 export const beigabePlaetze = (s: Pick<Spielstand, 'gelernt'>): number =>
   Math.max(OEKONOMIE_ROH.brauen.beigabePlaetze, ...TECHNIKEN.filter(t => kann(t.id, s)).map(t => t.beigabePlaetze ?? 0));
+
+/** D917: Anteil der laufenden Zehrung beim Klettern, Schwimmen und Waten. */
+export const dauerzehrung = (s: Pick<Spielstand, 'gelernt'>): number =>
+  Math.min(1, ...TECHNIKEN.filter(t => kann(t.id, s)).map(t => t.dauerzehrung ?? 1));
 
 /** Was noch zum Ausgeben da ist. */
 export const freieEinsicht = (s: Lernstand, q: Quellen): number =>

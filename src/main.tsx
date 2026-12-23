@@ -82,7 +82,7 @@ import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
 import { BUENDEL_AN, falle, hebeAuf, naechstesBuendel, vomTraeger } from './spiel/buendel.js';
 import { FUNDE_AN, nimmFunde } from './spiel/funde.js';
 import { fehlendeWaffen, FUNDWAFFEN_AN, nimmWaffen, uebergabe, waffeInDerNaehe } from './spiel/fundwaffen.js';
-import { freieEinsicht, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
+import { dauerzehrung, freieEinsicht, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
 import { benutzeNaehe } from './ui/benutzeNaehe.js';
 import { benutzeTechniken } from './ui/benutzeTechniken.js';
 import REINIGEN_ROH from '../content/reinigen.json';
@@ -1371,6 +1371,9 @@ function App() {
     const dazu = neu.map(f => GEGENSTAENDE.get(f.gegenstand)?.name ?? f.gegenstand).join(', ');
     setQuittung(alt => ({ text: alt ? `${alt.text} · ${dazu}` : `Dazu: ${dazu}` }));
   }, [stand?.auftraege, stand?.waffenStufen, sichere]);
+  // D917: Langer Atem. Auch nach einem Kampf neu setzen, dort ersetzt ein gebrochener Block den Zustand.
+  const zehrung = TECHNIKEN_AN && stand ? dauerzehrung(stand) : 1;
+  useEffect(() => { ausdauer.current = { ...ausdauer.current, dauerzehrung: zehrung }; }, [zehrung, weltKampf]);
   // D915: Was bei der Stelle liegt, kommt in den Beutel, sobald der Text weggelegt ist.
   useEffect(() => {
     const s = FUNDE_AN && !MESSADRESSE && !fragment ? standRef.current : null, fund = s && nimmFunde(s, FRAGMENTE.values(), GEGENSTAENDE);
