@@ -6,7 +6,7 @@
  * (glättet das fertige Bild), `taa` (Verlauf aus D721 in voller Auflösung, kennt die Bewegung der Spielfigur).
  * Vorgabe: aus. `msaa*` wirkt über `MSAA` in `echt.ts`, `taa` über `HOCHSKALIERUNG_AN`.
  */
-import { FramebufferTexture, ShaderChunk, type Material, type Mesh, type Object3D, type WebGLRenderer } from 'three';
+import { FramebufferTexture, RGFormat, ShaderChunk, UnsignedByteType, type Material, type Mesh, type Object3D, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
 
 export interface Kanten { msaa: 0 | 2 | 4; smaa: boolean; taa: boolean }
@@ -59,6 +59,11 @@ export async function ladeSmaa() {
   const { SMAAPass } = await import('three/examples/jsm/postprocessing/SMAAPass.js');
   const pass = new SMAAPass();
   pass.renderToScreen = true;
+  // three rechnet beide Zwischenbilder mit 16 Bit je Kanal. Die Kanten sind nur 0 oder 1, die Gewichte liegen zwischen 0 und 1;
+  // die Vorlage nimmt deshalb 8 Bit. Bei 2880 × 1800 spart das zwei Drittel der bewegten Daten.
+  const { _edgesRT: kanten, _weightsRT: gewichte } = pass as unknown as Record<'_edgesRT' | '_weightsRT', WebGLRenderTarget>;
+  kanten.texture.type = gewichte.texture.type = UnsignedByteType;
+  kanten.texture.format = RGFormat;
   let bild: FramebufferTexture | null = null;
   return {
     zeichne(gl: WebGLRenderer, breite: number, hoehe: number): void {
