@@ -8,6 +8,20 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 27 — Kräuter für die Sudflasche (D907), 23.12.2026
+
+**Commit:** Betreff „D907“.
+**Für den Mac:** wie Paket 25, derselbe Patch. **Bis zum Einspielen ändert sich im Spiel nichts.**
+**Was sich mit dem Patch ändert** (nur `?flasche=1`, Vorgabe aus): An 30 Stellen steht „Schafgarbe pflücken“ und Ähnliches. Im Beutel kommt ein Kraut in die volle Flasche, es wirkt nach jedem Schluck bis zur nächsten Rast.
+Fichtenspitzen: Ausdauer 15 % schneller. Baldrian: im Griff kein Mehrschaden. Schafgarbe: jeder Schluck heilt 10 % nach, auch im Kampf. Neue Felder `gepflueckt` und `flasche.beigabe` im Spielstand, alte Stände laden unverändert.
+**Geprüft:** `make check` grün, hier 247 Testbefehle, in der Kopie mit Patch 248, je 5 Tore. In Chromium mit Softwaregrafik und Patch: Schafgarbe gepflückt, in die Flasche gegeben, getrunken, Leben steigt danach weiter, auch im Kampf gegen den Flussvater. Keine Konsolenfehler.
+**Nicht geprüft:** Fichtenspitzen und Baldrian im Browser, die anderen 29 Stellen im Bild, Gamepad, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/echtzeit.ts` (Nachheilung im Trinken), `src/kampf/Kampfplatz.tsx`, `src/scenes/RegionsSzene.tsx` (je eine Eigenschaft).
+**Am M1 zu prüfen** (nach dem Patch, `?flasche=1`):
+1. Vom Spielstart die nächste Schafgarbe suchen: Findet man sie ohne sichtbare Pflanze überhaupt?
+2. Fichtenspitzen in die Flasche, trinken, dann klettern oder kämpfen: Merkt man die schnellere Ausdauer?
+**Bewusst nicht gemacht:** sichtbare Pflanzen an den Stellen (Modell und Szene, Mac, G-203), Birkenporling (hat im Echtzeitkampf nichts zu verkürzen), Aschefeld (steht noch hinter seinem Schalter).
+
 ## Paket 26 — Kleidung tragen (D906), 23.12.2026
 
 **Commit:** Betreff „D906“.

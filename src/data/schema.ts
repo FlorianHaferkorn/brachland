@@ -1052,6 +1052,17 @@ export type BelohnungsRang = typeof BELOHNUNGS_RAENGE[number];
 const Kennung = z.string().regex(/^[a-z0-9-]+$/);
 const MengeJeRang = z.record(z.enum(BELOHNUNGS_RAENGE), z.number().int().min(0).max(12));
 
+/** D907: Wo Kräuter wachsen. Die Stellen rechnet `tools/sammelstellen.ts` aus dem Gelände. */
+export const Sammelstellen = z.object({
+  /** Stellen je Kraut und Region, die das Werkzeug sucht, und ihr Mindestabstand. */
+  jeRegion: z.number().int().min(1).max(20), abstandM: z.number().min(20),
+  reichweiteM: z.number().min(1).max(5),
+  /** Stück je Ernte; danach steht dort `nachRasten` Rasten lang nichts. */
+  menge: z.number().int().min(1).max(10), nachRasten: z.number().int().min(1).max(20),
+  stellen: z.array(z.object({ id: Kennung, region: Kennung, gegenstand: Kennung, ort: z.tuple([z.number(), z.number()]) })),
+}).refine(d => new Set(d.stellen.map(s => s.id)).size === d.stellen.length, 'doppelte ID');
+export type Sammelstellen = z.infer<typeof Sammelstellen>;
+
 export const Belohnungen = z.object({
   /** Mengenware: ein Gegenstand, die Menge hängt an der Sprosse (0 = auf dieser Sprosse nicht vergeben). */
   mengen: z.record(z.enum(BELOHNUNGS_KATEGORIEN), z.array(z.object({
@@ -1146,6 +1157,8 @@ export const Oekonomie = z.object({
       werte: z.record(z.string(), z.number()),
       dauerSek: z.number().int().min(10).max(900),
     })),
+    /** So lange heilt ein Schluck mit `nachheilung` nach. */
+    nachheilungSek: z.number().int().min(1).max(60),
     /** Plätze für Beigaben in der Flasche (eine Technik kann einen zweiten öffnen). */
     beigabePlaetze: z.number().int().min(1).max(2),
   }),
@@ -2548,7 +2561,11 @@ export const SpielstandDaten = z.object({
   flasche: z.object({
     rast: z.number().int().min(0), getrunken: z.number().int().min(0),
     schlucke: z.number().int().min(0), staerke: z.number().int().min(0),
+    /** D907: Kraut in der Flasche, gilt bis zur nächsten Rast. */
+    beigabe: z.object({ gegenstand: kennung, rast: z.number().int().min(0) }).optional(),
   }).optional(),
+  /** D907: gepflückte Sammelstellen mit der Zahl der Rasten in diesem Augenblick (`src/spiel/kraeuter.ts`). */
+  gepflueckt: z.record(z.string(), z.number().int().min(0)).optional(),
   /** D906: getragenes Kleidungsstück (`src/spiel/kleidung.ts`). */
   kleidung: kennung.optional(),
   letzteZuflucht: z.string().optional(),

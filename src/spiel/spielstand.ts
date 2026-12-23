@@ -155,7 +155,11 @@ export interface Spielstand {
    * D900: Sudflasche. `getrunken` gilt nur für die Rast `rast` (`reviere.rasten`), danach ist sie wieder voll;
    * `schlucke` und `staerke` zählen den Ausbau bei der Magd. Ohne Versionssprung.
    */
-  flasche?: { rast: number; getrunken: number; schlucke: number; staerke: number };
+  flasche?: { rast: number; getrunken: number; schlucke: number; staerke: number;
+    /** D907: Kraut in der Flasche, gilt nur für die Rast `rast`. */
+    beigabe?: { gegenstand: string; rast: number } };
+  /** D907: gepflückte Sammelstellen → Zahl der Rasten in diesem Augenblick. Ohne Versionssprung. */
+  gepflueckt?: Record<string, number>;
   /** D906: getragenes Kleidungsstück, ein Platz. Es bleibt im Beutel. Ohne Versionssprung. */
   kleidung?: string;
   /** Zuletzt benutzte Zuflucht (D179): Dort wacht man nach einer Niederlage auf. */

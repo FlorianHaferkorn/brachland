@@ -521,7 +521,7 @@ keine Technik schaltet ein Grundverb frei. Das passt; es wäre verletzt, sobald 
 | Beigabe | Wirkung (5 Minuten nach dem Schluck) | Wofür |
 |---|---|---|
 | Fichtenspitzen | Ausdauer erholt sich 15 % schneller | lange Wege, Rudel |
-| Baldrianwurzel | im Griff 10 Punkte weniger verwundbar, Ausdauer erholt sich 10 % langsamer | Reinigen |
+| Baldrianwurzel | im Griff nicht verwundbarer als sonst (D907; vorher 10 Punkte weniger und 10 % langsamere Ausdauer) | Reinigen |
 | Schafgarbe | jeder Schluck heilt zehn Sekunden nach (+10 %) | lange Kämpfe |
 | Birkenporling | Befallswirkungen halten 30 % kürzer | Regent, Verhärtete |
 

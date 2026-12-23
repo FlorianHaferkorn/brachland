@@ -106,16 +106,21 @@ function passeDetailzeilenAn(detail: HTMLElement, rahmen: HTMLDivElement) {
 /** D902: Heilmittel direkt aus dem Beutel, `?flasche=1`. */
 export interface Heilmittelgriff { /** Anteil am vollen Leben, 0…1. */ leben: number; nimm: (id: string) => void }
 
+/** D907: ein Kraut in die volle Flasche geben, `?flasche=1`. `lage` ist `null`, wo es nichts zu tun gibt. */
+export interface Krautgriff { lage: (id: string) => 'geht' | 'drin' | 'belegt' | 'angetrunken' | 'fehlt' | null; wirkung: (id: string) => string | undefined; gib: (id: string) => void }
+const KRAUTWORT = { geht: 'In die Flasche geben', drin: 'Ist in der Flasche', belegt: 'In der Flasche ist schon ein Kraut', angetrunken: 'Erst nach der nächsten Rast', fehlt: '' };
+
 /** D906: Kleidung an- und ausziehen, `?kleidung=1`. */
 export interface Kleidungsgriff { getragen?: string; tragbar: (id: string) => boolean; ziehe: (id: string) => void }
 
-export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmittel, kleidung }: {
+export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmittel, kleidung, kraut }: {
   beutel: Readonly<Record<string, number>>;
   gegenstaende: ReadonlyMap<string, Gegenstand>;
   auswahl?: string;
   onAuswahl: (id: string | undefined) => void;
   heilmittel?: Heilmittelgriff;
   kleidung?: Kleidungsgriff;
+  kraut?: Krautgriff;
 }) {
   const titelId = useId();
   const liste = useRef<HTMLDivElement>(null);
@@ -166,6 +171,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
 
   if (!aktiv) return <div ref={liste} tabIndex={-1}>Der Beutel ist leer.</div>;
   const info = gegenstandsinfo(aktiv.g);
+  const krautlage = kraut?.lage(aktiv.g.id);
   return (
     <div className="feldbuch-beutel">
       <div ref={liste} role="group" aria-label="Gegenstände" data-menue-scrollziel="" className="feldbuch-beutelliste">
@@ -195,12 +201,17 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
       <section ref={detail} id={titelId} aria-label="Ausgewählter Gegenstand" data-menue-leseziel="" data-menue-scrollziel="detail" tabIndex={0}
         className="feldbuch-beuteldetail">
         <h2 className="feldbuch-lesetitel">{aktiv.g.name}</h2>
-        <p className="feldbuch-wirkung">{info.wirkung}</p>
+        <p className="feldbuch-wirkung">{krautlage && kraut!.wirkung(aktiv.g.id) || info.wirkung}</p>
         {info.kontext && <p className="feldbuch-kontext">
           {kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Du trägst es.' : 'Ein Kleidungsstück zur Zeit.' : heilmittel && aktiv.g.wirkung.art === 'heilung' ? `Für dich, außerhalb des Kampfs. ${info.kontext}` : info.kontext}</p>}
         {heilmittel && aktiv.g.wirkung.art === 'heilung' && (
           <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} disabled={heilmittel.leben >= 1} onClick={() => heilmittel.nimm(aktiv.g.id)}>
             {heilmittel.leben >= 1 ? 'Du bist unverletzt' : `Selbst nehmen · Leben ${Math.round(heilmittel.leben * 100)} %`}
+          </button>
+        )}
+        {krautlage && krautlage !== 'fehlt' && (
+          <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} disabled={krautlage !== 'geht'} onClick={() => kraut!.gib(aktiv.g.id)}>
+            {KRAUTWORT[krautlage]}
           </button>
         )}
         {kleidung?.tragbar(aktiv.g.id) && (

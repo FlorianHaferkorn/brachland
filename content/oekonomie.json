@@ -222,10 +222,9 @@
       },
       {
         "gegenstand": "baldrianwurzel",
-        "wirkung": "ruhige Hand: im Griff weniger verwundbar, Ausdauer erholt sich langsamer",
+        "wirkung": "ruhige Hand: im Griff nicht verwundbarer als sonst",
         "werte": {
-          "verwundbarImGriff": -0.1,
-          "ausdauerErholung": -0.1
+          "verwundbarImGriff": -0.25
         },
         "dauerSek": 300
       },
@@ -246,6 +245,7 @@
         "dauerSek": 300
       }
     ],
+    "nachheilungSek": 10,
     "beigabePlaetze": 1
   },
   "erfahrung": {

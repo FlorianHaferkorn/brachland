@@ -6,7 +6,7 @@ import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js'
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -448,6 +448,14 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
       kenne('brauen.beigaben', [bg.gegenstand]);
       const g = gegenstaende.find((x: any) => x.id === bg.gegenstand);
       if (g && !(g.wirkung.art === 'zutat' && g.wirkung.fuer === 'beigabe')) meldeB(`brauen.beigaben: '${bg.gegenstand}' ist keine Beigabe`);
+    }
+    // D907: Sammelstellen — nur Beigaben, bekannte Regionen, Lage in der Region.
+    const ss = Sammelstellen.safeParse(JSON.parse(readFileSync('content/sammelstellen.json', 'utf8')));
+    if (!ss.success) meldeB(`sammelstellen.json: ${ss.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+    else for (const s of ss.data.stellen) {
+      if (!d.brauen.beigaben.some(b => b.gegenstand === s.gegenstand)) meldeB(`sammelstellen ${s.id}: '${s.gegenstand}' ist keine Beigabe`);
+      const bbox = existsSync(`content/regions/${s.region}.json`) && JSON.parse(readFileSync(`content/regions/${s.region}.json`, 'utf8')).bbox;
+      if (!bbox || s.ort[0] < bbox[0] || s.ort[0] > bbox[2] || s.ort[1] < bbox[1] || s.ort[1] > bbox[3]) meldeB(`sammelstellen ${s.id}: liegt nicht in '${s.region}'`);
     }
     // D403: Baukasten — Schema, Preise, Zeug-Grundstücke.
     const wb = Waffenbaukasten.safeParse(JSON.parse(readFileSync('content/waffenteile.json', 'utf8')));
