@@ -130,7 +130,8 @@ import { bestimmeHofhaeuser } from '../world/hofhaeuser.js';
 import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofgruenwahl.js';
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
-import { HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { himmelslicht } from '../world/sonnenlauf.js';
+import { SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
 import { HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -475,6 +476,8 @@ const TAGESLAUF: { zeit: number; name: string }[] = [
   { zeit: 0.52, name: 'nebelmorgen' },
   { zeit: 0.78, name: 'abendrot' },
 ];
+if (MITTAG_AN) TAGESLAUF.splice(2, 2, { zeit: .31, name: 'nebelmorgen' }, { zeit: .39, name: 'tag' },
+  { zeit: .53, name: 'mittag' }, { zeit: .68, name: 'klartag' });
 
 function mischeFarbe(a: string, b: string, t: number): string {
   return '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
@@ -498,17 +501,18 @@ export function stimmungBei(zeit: number): Stimmung {
 
   const A = STIMMUNG[a.name], B = STIMMUNG[b.name];
   const z = (x: number, y: number) => x + (y - x) * f;
+  const lauf = SONNENLAUF_AN ? himmelslicht(t) : null;
   return {
     himmel: mischeFarbe(A.himmel, B.himmel, f),
     nebel: mischeFarbe(A.nebel, B.nebel, f),
     nebelNah: z(A.nebelNah, B.nebelNah),
     nebelFern: z(A.nebelFern, B.nebelFern),
     sonne: mischeFarbe(A.sonne, B.sonne, f),
-    sonneStaerke: z(A.sonneStaerke, B.sonneStaerke),
+    sonneStaerke: z(A.sonneStaerke, B.sonneStaerke) * (lauf?.staerke ?? 1),
     umgebung: mischeFarbe(A.umgebung, B.umgebung, f),
     umgebungStaerke: z(A.umgebungStaerke, B.umgebungStaerke),
     // Der Sonnenstand wandert mit — das ist der Teil, den man als Bewegung sieht.
-    sonnenstand: [
+    sonnenstand: lauf?.stand ?? [
       z(A.sonnenstand[0], B.sonnenstand[0]),
       z(A.sonnenstand[1], B.sonnenstand[1]),
       z(A.sonnenstand[2], B.sonnenstand[2]),
@@ -518,7 +522,7 @@ export function stimmungBei(zeit: number): Stimmung {
     fenster: z(A.fenster ?? 0, B.fenster ?? 0),
     zenit: mischeFarbe(A.zenit, B.zenit, f),
     horizont: mischeFarbe(A.horizont, B.horizont, f),
-    scheibe: z(A.scheibe, B.scheibe),
+    scheibe: z(A.scheibe, B.scheibe) * (lauf?.scheibe ?? 1),
     hof: z(A.hof, B.hof),
     randFarbe: mischeFarbe(A.randFarbe, B.randFarbe, f),
     randStaerke: z(A.randStaerke, B.randStaerke),
