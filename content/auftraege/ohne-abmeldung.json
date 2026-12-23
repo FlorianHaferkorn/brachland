@@ -1,0 +1,15 @@
+{
+  "id": "ohne-abmeldung",
+  "region": "aschefeld",
+  "geber": "werkstor-pfoertnerin",
+  "titel": "Ohne Abmeldung",
+  "text": "Bei mir stimmt die Zahl nicht. Elf herein, zehn hinaus, seit ich hier sitze. Sehen Sie an der Stechuhr nach, drüben bei den Werkhallen. Wenn da auch elf stehen, liegt es wenigstens nicht an mir.",
+  "ziel": {
+    "art": "finde",
+    "fragment": "stechuhr"
+  },
+  "belohnung": {
+    "gaskartusche": 1,
+    "kraeutersud": 1
+  }
+}

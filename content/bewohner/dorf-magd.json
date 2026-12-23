@@ -1,0 +1,524 @@
+{
+  "id": "dorf-magd",
+  "ort": "dorf-magd",
+  "gespraech": "magd",
+  "stand": "D864, 22.12.2026. Schöpfstelle beim Unterstand am Talweg nach story (D809). Schlaf im Schuppen ist Annahme. Wege mit tools/mess/wegsuche.ts geprüft.",
+  "tempo": {
+    "leer": 1.2,
+    "beladen": 0.9
+  },
+  "plaetze": {
+    "bach": {
+      "wo": "Schöpfstelle am Bach",
+      "ort": [
+        47.732814,
+        12.080672
+      ],
+      "blick": 180
+    },
+    "waschplatz": {
+      "wo": "Flache Stelle am Bach, zwei Schritte daneben",
+      "ort": [
+        47.732807,
+        12.080693
+      ],
+      "blick": 180
+    },
+    "oberhalb": {
+      "wo": "Bach oberhalb, weg vom Übergang",
+      "ort": [
+        47.732824,
+        12.080111
+      ],
+      "blick": 180
+    },
+    "alte": {
+      "wo": "Neben der Alten",
+      "ort": [
+        47.732842,
+        12.080835
+      ],
+      "blick": -80
+    },
+    "ausblick": {
+      "wo": "Wegrand mit Blick zum Fels",
+      "ort": [
+        47.732934,
+        12.080445
+      ],
+      "blick": 130
+    },
+    "schuppen": {
+      "wo": "Vor dem Unterstand am Talweg",
+      "ort": [
+        47.732272,
+        12.081412
+      ],
+      "blick": 180
+    },
+    "drueben": {
+      "wo": "am Bach, auf der Seite zur Mulde",
+      "ort": [
+        47.732779,
+        12.080679
+      ],
+      "blick": -43
+    }
+  },
+  "wege": [
+    {
+      "von": "bach",
+      "nach": "alte",
+      "punkte": []
+    },
+    {
+      "von": "bach",
+      "nach": "waschplatz",
+      "punkte": []
+    },
+    {
+      "von": "bach",
+      "nach": "ausblick",
+      "punkte": [
+        [
+          47.732878,
+          12.080573
+        ]
+      ]
+    },
+    {
+      "von": "bach",
+      "nach": "schuppen",
+      "punkte": [
+        [
+          47.732773,
+          12.080838
+        ],
+        [
+          47.73267,
+          12.081169
+        ],
+        [
+          47.732607,
+          12.081447
+        ],
+        [
+          47.732461,
+          12.0815
+        ]
+      ]
+    },
+    {
+      "von": "bach",
+      "nach": "oberhalb",
+      "punkte": [
+        [
+          47.732869,
+          12.080573
+        ],
+        [
+          47.732874,
+          12.080378
+        ]
+      ]
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "meidet",
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-unterwegs"
+        }
+      ],
+      "bloecke": [
+        {
+          "ab": 0.18,
+          "stationen": [
+            {
+              "platz": "oberhalb",
+              "tut": "schoepfen",
+              "dauer": 40,
+              "last": "voll"
+            },
+            {
+              "platz": "schuppen",
+              "tut": "abstellen",
+              "dauer": 30,
+              "last": "leer"
+            }
+          ]
+        },
+        {
+          "ab": 0.32,
+          "stationen": [
+            {
+              "platz": "schuppen",
+              "tut": "drinnen"
+            }
+          ]
+        },
+        {
+          "ab": 0.76,
+          "stationen": [
+            {
+              "platz": "oberhalb",
+              "tut": "schoepfen",
+              "dauer": 40,
+              "last": "voll"
+            },
+            {
+              "platz": "schuppen",
+              "tut": "abstellen",
+              "dauer": 30,
+              "last": "leer"
+            }
+          ]
+        },
+        {
+          "ab": 0.9,
+          "stationen": [
+            {
+              "platz": "schuppen",
+              "tut": "drinnen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nach-rein",
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-rein"
+        }
+      ],
+      "bloecke": [
+        {
+          "ab": 0.22,
+          "stationen": [
+            {
+              "platz": "oberhalb",
+              "tut": "schoepfen",
+              "dauer": 36,
+              "last": "voll"
+            },
+            {
+              "platz": "alte",
+              "tut": "abstellen",
+              "dauer": 24,
+              "last": "leer"
+            },
+            {
+              "platz": "ausblick",
+              "tut": "schauen",
+              "dauer": 20,
+              "last": "leer"
+            }
+          ]
+        },
+        {
+          "ab": 0.86,
+          "stationen": [
+            {
+              "platz": "schuppen",
+              "tut": "drinnen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nach-tot",
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-tot"
+        }
+      ],
+      "bloecke": [
+        {
+          "ab": 0.22,
+          "stationen": [
+            {
+              "platz": "waschplatz",
+              "tut": "waschen"
+            }
+          ]
+        },
+        {
+          "ab": 0.46,
+          "stationen": [
+            {
+              "platz": "bach",
+              "tut": "schoepfen",
+              "dauer": 30,
+              "last": "voll"
+            },
+            {
+              "platz": "alte",
+              "tut": "abstellen",
+              "dauer": 22,
+              "last": "voll"
+            },
+            {
+              "platz": "bach",
+              "tut": "schmecken",
+              "dauer": 16,
+              "last": "voll"
+            },
+            {
+              "platz": "schuppen",
+              "tut": "abstellen",
+              "dauer": 20,
+              "last": "leer"
+            },
+            {
+              "platz": "bach",
+              "tut": "waschen",
+              "dauer": 24,
+              "last": "leer"
+            },
+            {
+              "platz": "ausblick",
+              "tut": "schauen",
+              "dauer": 18,
+              "last": "leer"
+            }
+          ]
+        },
+        {
+          "ab": 0.86,
+          "stationen": [
+            {
+              "platz": "schuppen",
+              "tut": "drinnen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.22,
+          "stationen": [
+            {
+              "platz": "bach",
+              "tut": "schoepfen",
+              "dauer": 34,
+              "last": "voll"
+            },
+            {
+              "platz": "bach",
+              "tut": "schmecken",
+              "dauer": 12,
+              "last": "leer"
+            },
+            {
+              "platz": "bach",
+              "tut": "schauen",
+              "dauer": 16,
+              "last": "leer"
+            }
+          ]
+        },
+        {
+          "ab": 0.36,
+          "stationen": [
+            {
+              "platz": "bach",
+              "tut": "schoepfen",
+              "dauer": 30,
+              "last": "voll"
+            },
+            {
+              "platz": "alte",
+              "tut": "abstellen",
+              "dauer": 22,
+              "last": "voll"
+            },
+            {
+              "platz": "bach",
+              "tut": "schmecken",
+              "dauer": 16,
+              "last": "voll"
+            },
+            {
+              "platz": "schuppen",
+              "tut": "abstellen",
+              "dauer": 20,
+              "last": "leer"
+            },
+            {
+              "platz": "bach",
+              "tut": "waschen",
+              "dauer": 24,
+              "last": "leer"
+            },
+            {
+              "platz": "ausblick",
+              "tut": "schauen",
+              "dauer": 18,
+              "last": "leer"
+            }
+          ]
+        },
+        {
+          "ab": 0.86,
+          "stationen": [
+            {
+              "platz": "schuppen",
+              "tut": "drinnen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "geleit": {
+    "wer": "dorf-magd",
+    "weg": [
+      [
+        47.732814,
+        12.080672
+      ],
+      [
+        47.732852,
+        12.080592
+      ],
+      [
+        47.732897,
+        12.080458
+      ],
+      [
+        47.732978,
+        12.080218
+      ]
+    ],
+    "ab": 60,
+    "vor": 0,
+    "hoerweite": 12,
+    "kehrtUm": 28,
+    "tempo": 4.3,
+    "tempoHeim": 1.2,
+    "pause": 6,
+    "saetze": [
+      {
+        "beiMeter": 20,
+        "sagt": "Die Alte hat heut früh schon gefragt, warum ich so lang brauch. Ich hab gesagt, weil der Bach so wenig hat."
+      }
+    ],
+    "abschied": "Da können Sie ihn hinstellen. Danke.",
+    "ruf": "Langsam, das schwappt!",
+    "abbruch": "Dann lassen Sie ihn halt stehen, ich hol ihn nachher.",
+    "nachMerker": "traegt-mit",
+    "neben": {
+      "abstand": 1.1,
+      "meidet": "dorf-bursche",
+      "beiMeter": 8
+    }
+  },
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "waffe"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Tun Sie das bitte weg."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "taetigkeit",
+          "eine": [
+            "waschen"
+          ]
+        },
+        {
+          "art": "merker",
+          "merker": "wolf-tot",
+          "vorHeute": true
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Ich komm gleich, ich bin gleich fertig."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-rein"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Bleibt der jetzt da drüben? Von mir aus, solang er da bleibt."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-unterwegs",
+          "vorHeute": true
+        }
+      ],
+      "zeilen": [
+        {
+          "tut": "Sie schaut kurz auf und trägt den Eimer weiter."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "taetigkeit",
+          "eine": [
+            "schoepfen",
+            "schmecken"
+          ]
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Obacht, die Steine sind nass."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "taetigkeit",
+          "eine": [
+            "schauen"
+          ]
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Da hinten zieht es zu. Und ich hab Wäsche draußen."
+        }
+      ]
+    }
+  ]
+}

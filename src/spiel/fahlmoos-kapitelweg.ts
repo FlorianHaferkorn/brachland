@@ -49,7 +49,7 @@ export function fahlmoosKapitelweg(
 
   const gelegeweg = fahlmoosHeilhinweis(HINTERAUER.id, stand);
   if (gelegeweg) return { titel: texte.heilung.titel, text: gelegeweg };
-  if (heilung === 'wahl') return texte.heilung.erstStellen;
+  if (heilung === 'wahl') return texte.heilung.wahl;
 
   const etappe = ETAPPEN.find(e => e.auftrag.id === naechster?.auftrag.id);
   if (!naechster || !etappe) {

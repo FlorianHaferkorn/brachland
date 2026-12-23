@@ -1,0 +1,109 @@
+{
+  "id": "dorf-bursche",
+  "ort": "dorf-bursche",
+  "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
+  "plaetze": {
+    "bach": {
+      "wo": "am Bach beim Unterstand",
+      "ort": [
+        47.732901,
+        12.080512
+      ],
+      "blick": 120
+    },
+    "beim-wolf": {
+      "wo": "beim Wolf, drei Schritte vor ihm",
+      "ort": [
+        47.732773,
+        12.080565
+      ],
+      "blick": -105
+    }
+  },
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "getrunken",
+          "wer": "dorf-bursche"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Ich war heut um vier schon wach und gar nicht müde. Hören Sie das auch, wie laut der Bach ist?"
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-rein",
+          "bei": "dorf-magd"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Der läuft Ihnen ja nach! Ich hab ihn schon am Weg gehört, ganz gleichmäßig. Darf man den anfassen?"
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-tot",
+          "bei": "dorf-magd",
+          "vorHeute": true
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Die Magd ist seit der Früh am Bach. Ich hab sie plätschern hören, da war es noch dunkel. Also, fast."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "wolf-tot",
+          "bei": "dorf-magd"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Waren Sie das, mit dem Wolf? Ich wollt da ja auch einmal hinauf. Also, nicht allein."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "merker",
+          "merker": "eimer-unterwegs",
+          "bei": "dorf-magd",
+          "vorHeute": true
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Die Magd ist grad weg. Wie sie Sie gehört hat, da hat sie es auf einmal eilig gehabt. Haben Sie gestritten?"
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Sie bluten ja! Oder ist das gar nicht von Ihnen? Soll ich wen holen?"
+        }
+      ]
+    }
+  ]
+}

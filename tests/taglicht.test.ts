@@ -1,4 +1,4 @@
-/** D746: Die Sonne von `klartag` muss es am Ort geben (47,7° Nord), und ohne Schalter bleibt der Tag unverändert. */
+/** D746: Die Sonne von `klartag` muss es am Ort geben (47,7° Nord), und seit D754 ist sie ohne Schalter die des Tages. */
 import assert from 'node:assert/strict';
 import { STIMMUNG } from '../src/world/stimmung.js';
 
@@ -12,5 +12,5 @@ assert(Math.abs(deklination(STIMMUNG.klartag.sonnenstand)) < SCHIEFE);
 assert(Math.abs(deklination(STIMMUNG.klartaghof.sonnenstand)) < SCHIEFE);
 // Gegenprobe: Die bisherige Tagessonne ist dort unmöglich.
 assert(deklination(STIMMUNG.zielbild.sonnenstand) > SCHIEFE);
-assert.equal(STIMMUNG.tag, STIMMUNG.zielbild);
+assert.equal(STIMMUNG.tag, STIMMUNG.klartag);
 console.log('Sonnenstände geprüft, Deklination klartag', deklination(STIMMUNG.klartag.sonnenstand).toFixed(1));

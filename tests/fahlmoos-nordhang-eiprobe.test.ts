@@ -22,6 +22,7 @@ import { Auftrag, Kreatur, Oekonomie, Region, Revierkarte } from '../src/data/sc
 import {
   blickAuf, kannReinigen, loeseBlock, neueMarke, puffere, REINIGEN, ruesteAus, SCHRITT, setzeBlockAn, simuliere,
 } from '../src/kampf/echtzeit.js';
+import { giltAuftrag } from '../src/spiel/aufnahmebruecke.js';
 import { baueKampfwelt, wildbegegnungsArt, type GegnerArt } from '../src/kampf/gegnerregister.js';
 import { kampfbericht } from '../src/kampf/kampfende.js';
 import { drueckeReinigen } from '../src/kampf/markengriff.js';
@@ -83,7 +84,7 @@ function ausMain<T>(name: string, kontext: Record<string, unknown>): T {
   const js = ts.transpileModule(`${anweisung.getText(quelle)}\n${name};`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  return runInNewContext(js, { useCallback: (f: unknown) => f, ...kontext }) as T;
+  return runInNewContext(js, { useCallback: (f: unknown) => f, STUECK: null, ...kontext }) as T;
 }
 
 test('Die Karte macht 1/2 vor dem Nordhang-Ausflug und die Rückkehr zur Eiprobe lesbar', () => {
@@ -201,7 +202,7 @@ test('Eine echte Nordhangreinigung ergänzt 1/2 und bleibt bei der Rückkehr im 
     gereinigte: new Set(nord.gereinigt), nordhang, AKTIVE_REGION: oental.id,
     MARIONETTE, fadenwirt: marionettenLage(nord, oental.id),
     istBefallen: (id: string) => wildZustand(vorkommenSaatId(id), flussvater.befall, false) === 'befallen',
-    wildbegegnungsArt, regentenvorbereitung: false, auftragstiere: new Set(), regentenTeam: () => {},
+    wildbegegnungsArt, regentenvorbereitung: false, giltAuftrag, auftragstiere: { jagd: new Set(), pflege: new Set() }, regentenTeam: () => {},
     starteWeltkampf: (daten: { aufstellung: GegnerArt[] }) => { aufstellung = daten.aufstellung; return true; },
   });
   equal(beginne(donor, x, z), false, 'Vor dem Rastabschluss bleibt der Molch frei');

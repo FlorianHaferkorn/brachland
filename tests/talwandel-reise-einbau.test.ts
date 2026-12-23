@@ -1,4 +1,5 @@
 import { neueTauchluft } from '../src/spieler/tauchen.js';
+import { ausStand, mitVorrat, sturz, VOLL } from '../src/kampf/lebensvorrat.js';
 import { BEWEGUNG } from '../src/spieler/tempo.js';
 import { STANDARD_HELD } from '../src/spieler/held.js';
 /** Spielaufrufer der Reise an echten React-Commits, mit isolierten Hüllen und Cache. */
@@ -285,7 +286,7 @@ async function profil(mitAltemStand = false, fremdeZuflucht = false, startstand 
       REVIERWELT: revierwelt,
       REGION: undefined as typeof oental | undefined, AKTIVE_REGION: oental.id, REGENT_ID: regent.id,
       ORTE: new Map([[saal.id, saal], [torfstadel.id, torfstadel], [hinterauer.id, hinterauer]]), REGENTEN: new Map([[regent.id, regent]]),
-      MESSADRESSE: false, ABSETZEN: undefined, ORTSPARAMETER: new URLSearchParams(location.search), LEERER_STAND,
+      MESSADRESSE: false, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, ABSETZEN: undefined, ORTSPARAMETER: new URLSearchParams(location.search), LEERER_STAND,
       seitennavigation, ablage, location, sessionStorage, URL, URLSearchParams, console, performance, nachbarAn,
       REGIONEN: regionen, AUFTRAEGE: moorauftraege, GEGENSTAENDE: proben,
       schliesseOrtsfenster: () => {}, lehrbeginn: () => undefined, setzeHeldWahl: () => {}, aktiverPlatz: () => 1,
@@ -532,8 +533,16 @@ for (const wehrwahl of ['unentschieden', 'sieg', 'reinigen'] as const) {
     await act(() => p.sicht().findeFragment(kartenfund.id));
     await act(async () => { await p.sicht().schreibende(); });
     strictEqual((await angebot())[0].lage, 'erfuellt');
-    await act(() => p.sicht().holeAuftrag(kartenauftrag.id));
+    // D887: Zwei Klicks vor dem Neuzeichnen zahlen einmal aus, und ein alter Knopf nimmt nichts erneut an.
+    const beutelVorher = (await p.laden()).beutel;
+    const alt = p.sicht();
+    await act(() => { alt.holeAuftrag(kartenauftrag.id); alt.holeAuftrag(kartenauftrag.id); });
+    await act(() => { alt.holeAuftrag(kartenauftrag.id); alt.nimmAuftrag(kartenauftrag.id); });
     await act(async () => { await p.sicht().schreibende(); });
+    const nachher = await p.laden();
+    strictEqual(nachher.auftraege[kartenauftrag.id], 'abgeholt');
+    for (const [id, n] of Object.entries(kartenauftrag.belohnung))
+      strictEqual((nachher.beutel[id] ?? 0) - (beutelVorher[id] ?? 0), n, id);
     strictEqual((await angebot())[0].auftrag.id, eiauftrag.id);
     strictEqual((await p.laden()).auftraege[eiauftrag.id], undefined);
     await act(() => p.sicht().nimmAuftrag(eiauftrag.id));

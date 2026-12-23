@@ -15,7 +15,7 @@
  */
 import type { Clipmarken } from '../data/schema.js';
 
-export interface Kettenmarke { einstieg?: number; kettenpose?: number; halt?: number }
+export interface Kettenmarke { einstieg?: number; kettenpose?: number; halt?: number; kontakt?: number }
 
 const zahl = (x: unknown): number | undefined => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined);
 
@@ -28,12 +28,13 @@ export function leseClipmarken(roh: unknown): Map<string, Kettenmarke> {
   if (!r.clips || typeof r.clips !== 'object') return aus;
   for (const [name, m] of Object.entries(r.clips)) {
     if (!m || typeof m !== 'object') continue;
-    const einstieg = zahl(m.einstieg), kette = zahl(m.kette), halt = zahl(m.halt);
-    if (einstieg === undefined && kette === undefined && halt === undefined) continue;
+    const einstieg = zahl(m.einstieg), kette = zahl(m.kette), halt = zahl(m.halt), kontakt = zahl(m.kontakt);
+    if (einstieg === undefined && kette === undefined && halt === undefined && kontakt === undefined) continue;
     const marke: Kettenmarke = {};
     if (einstieg !== undefined) marke.einstieg = einstieg / jeSek;
     if (kette !== undefined) marke.kettenpose = kette / jeSek;
     if (halt !== undefined) marke.halt = halt / jeSek;
+    if (kontakt !== undefined) marke.kontakt = kontakt / jeSek;
     aus.set(name, marke);
   }
   return aus;

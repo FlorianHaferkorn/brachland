@@ -45,6 +45,11 @@ pruefe('Ecke: die weiter überschrittene Seite', randSeite(101, -105, 100, 100) 
 pruefe('Œntal: im Norden das Fahlmoos', nachbarAn(oental, 'nord') === 'fahlmoos');
 pruefe('Œntal: im Westen nichts', nachbarAn(oental, 'west') === null && nachbarAn(oental, null) === null);
 pruefe('Fahlmoos: im Süden zurück', nachbarAn(fahlmoos, 'sued') === 'oental');
+// ADR-0023: Das Aschefeld liegt hinter einem Schalter. Wer schon drin ist, kommt ohne ihn wieder heraus.
+pruefe('Fahlmoos: im Osten ohne Schalter nichts', nachbarAn(fahlmoos, 'ost', '') === null && nachbarAn(fahlmoos, 'ost', '?aschefeld=0') === null);
+pruefe('Fahlmoos: im Osten mit Schalter das Aschefeld', nachbarAn(fahlmoos, 'ost', '?region=fahlmoos&aschefeld=1') === 'aschefeld');
+pruefe('Aschefeld: zurück immer', nachbarAn(lies('aschefeld'), 'west', '') === 'fahlmoos');
+pruefe('Der Schalter überlebt den Übergang', adresseFuer('aschefeld', '?region=fahlmoos&aschefeld=1') === '?region=aschefeld&aschefeld=1');
 
 console.log('\n3. Ankunft\n');
 {

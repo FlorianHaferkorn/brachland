@@ -68,7 +68,7 @@ if PROBE:
         if _nur and _c['name'] not in _nur.split(','):
             continue
         waffenclips.CLIPS[_c['name']] = (_c['grund'], _c['art'], [
-            (b, {k: tuple(v) if isinstance(v, list) else v for k, v in p.items()}) for b, p in _c['schluessel']])
+            (b, p if isinstance(p, str) else {k: tuple(v) if isinstance(v, list) else v for k, v in p.items()}) for b, p in _c['schluessel']])
         waffenclips.ACHSE[_c['name']] = _c['achse']
         if _c['achse'] == 'axt':
             waffenclips.TREFFER[_c['name']] = tuple(_c['treffer'])

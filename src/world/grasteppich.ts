@@ -30,7 +30,7 @@ import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenber
 import { gesperrt } from './bauwerke.js';
 import { krautbestand, offeneErde } from './hofkraut.js';
 import { PALETTE } from './palette.js';
-import { WELTLOOK_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -74,7 +74,7 @@ export const NAH_ZELLE = 0.07;
  * und dünnere Halme (Faktor `NAH_BREITE_ECHT`). Dahinter übernimmt der 30-m-Teppich mit 15 cm (D266).
  * D747: 8 auf 7,6 m; die gut 9 % weniger Halme zahlen das Hofkraut, der 30-m-Teppich läuft darunter ohnehin durch.
  */
-export const NAH_HALB_ECHT = 7.6;
+export const NAH_HALB_ECHT = HOFKRAUT_AN ? 7.6 : 8;
 export const NAH_ZELLE_ECHT = 0.045;
 const NAH_BREITE_ECHT = 0.7;
 /** Uferabschnitt um die D531-Fahrt. Kern und Auslauf gelten im Feld und im Shader. */
@@ -228,7 +228,7 @@ export function baueGrasteppich(
   const wegsohle = (talsaum || moorsaum) && feld.feldwegrelief ? baueHalmsohle(feld, FELD_TEXEL * texel) : undefined;
   // Das tiefere Blattwerk trägt den Bestand. Die gröbere Verteilung reduziert
   // Nah- und Mittelringlast, während der Fernring die bestehende Auflösung hält.
-  const wiesenraster = wiesenbild && innen === 0 ? (halb < TEPPICH_HALB ? 1.32 : 1.24) : 1;
+  const wiesenraster = wiesenbild && innen === 0 ? (HOFKRAUT_AN ? (halb < TEPPICH_HALB ? 1.32 : 1.24) : (halb < TEPPICH_HALB ? 1.24 : 1.15)) : 1;
   // Ein Horst zeichnet Dutzende Blätter. Im Nahfeld schließen kleinere Jungpflanzen die Lücken.
   const pflanzabstand = innen > 0 ? .81 : halb < TEPPICH_HALB ? .29 : .38;
   const zelle = (wiesengras ? pflanzabstand : grundZelle * wiesenraster) / Math.sqrt(Math.max(0.1, faktor));
@@ -880,7 +880,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   }
   const mesh = kachelnAn ? gruppe : gruppe.children[0]!;
   mesh.name = nurWiesenbereich ? 'Grasteppich-Milbinger-Foto' : innen > 0 ? 'Grasteppich-fern' : halb === TEPPICH_HALB ? 'Grasteppich' : 'Grasteppich-nah';
-  const vorlauf = nurWiesenbereich || ORTS_BILDTAKT_AN ? new THREE.Mesh(teile[0].mesh.geometry.clone(), material) : undefined;
+  const vorlauf = nurWiesenbereich || ORTS_BILDTAKT_AN || WELTPROGRAMME_AN ? new THREE.Mesh(teile[0].mesh.geometry.clone(), material) : undefined;
   if (vorlauf) {
     // Three bindet das Shaderprogramm auch bei null Instanzen. Damit landet
     // das erste Warten auf den Treiber beim Szenenstart und keine Karte im Bild.

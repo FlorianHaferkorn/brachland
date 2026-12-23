@@ -296,3 +296,9 @@ ziel=.cache/bilder/D712-Rendervergleich/nachlauf
 node tools/mess/figur-engine.mjs "$glb" tools/mess/figur-licht.json "$ziel"
 blender -b -t 5 --factory-startup -Y --python-exit-code 1 -P tools/mess/figur-cycles.py -- "$glb" tools/mess/figur-licht.json "$ziel" 24
 ```
+
+## D760 · Grundlage der Spielfassung (`duo03`)
+
+`duo03/brachgaengerin.glb` ist `duo02` mit Kopf, Haar und Kragen der Codex-Studie „Scantransfer“ (Standmodell vom 20.12.2026, 21:14 Uhr, ohne Skelett). `node tools/kopfstudie.mjs <Standmodell.glb>` rechnet das Standmodell aus der Ruhepose in die Bindepose zurück und überträgt die Gewichte. `node tools/heldfein.mjs` baut daraus die Spielfassung.
+
+`duo03/spuerfuchs-endwirt.glb` ist die Codex-Fassung „Referenz 01“ vom 20.12.2026: dieselben 64.569 Dreiecke und 98 Gelenke wie der bisherige Endwirt, dazu gebackene Farb-, Normalen- und Rauheitsbilder für Fell, Myzel, Trockenhaut und Lamellen. Sie ist noch nicht im Spiel.

@@ -17,7 +17,7 @@
  */
 import { RENNEN } from '../src/spieler/tempo.js';
 import {
-  SPIELERIN, KEILER, GRATHORN, WOLF, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
+  SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
   neuerKaempfer, blickAuf, puffere, setzeBlockAn, loeseBlock, ruesteAus, simuliere, frei, naechsterSchlag,
   neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
   type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte,
@@ -40,7 +40,7 @@ export const PROFILE: Profil[] = [
 ];
 /** Aufstellungen: einzeln und zu zweit (wie `?kampf=1` bzw. `?kampf=wolf`). */
 export const GEGNER: Record<string, KampfWerte[]> = {
-  kapsel: [UEBUNGSGEGNER], keiler: [KEILER], grathorn: [GRATHORN], wolf: [WOLF], fuchs: [FUCHS], gams: [GAMS],
+  kapsel: [UEBUNGSGEGNER], keiler: [KEILER], grathorn: [GRATHORN], wolf: [WOLF], fuchs: [FUCHS], gams: [GAMS], wachwolf: [WACHWOLF],
   'keiler+grathorn': [KEILER, GRATHORN], 'wolf+wolf': [WOLF, WOLF], 'wolf+fuchs': [WOLF, FUCHS], 'gams+gams': [GAMS, GAMS], wegelagerer: [WEGELAGERER], 'wegelagerer+wolf': [WEGELAGERER, WOLF], 'wolf+wolf+wolf': [WOLF, WOLF, WOLF],
 };
 
@@ -194,12 +194,32 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       if (spiel > f.spiel) { f.spiel = spiel; f.reserve = s.ausdauer.wert - n.kosten >= s.werte.rolle.kosten; }
     }
   };
+  // Die Entscheidungen des Bots stehen vor der Schleife (D880): In jedem Teilschritt neu angelegt,
+  // kosteten sie messbar Laufzeit, weil tsx jeder benannten Funktion beim Anlegen einen Namen einträgt.
+  let lebend = alle;
+  // D376: Will er dieses Tier reinigen? `sicher` nur den Letzten.
+  const will = (k: Kaempfer) => !!w.marke && istBefallen(k) && (k.zustand !== 'verhaertet' || !!w.marke.reinkultur)
+    && (markenSpiel!.modus === 'immer' || lebend.length === 1);
+  const toetet = (a: 'schwer' | 'leicht', g: Kaempfer) => naechsterSchlag(s, a).schlag.schaden * (s.schadenFaktor ?? 1) >= g.leben - 1e-9;
+  const passtSchwer = (g: Kaempfer, rand: number) => {
+    const sw = naechsterSchlag(s, 'schwer').schlag;
+    const r = g.phase === 'erholung' ? g.schlag.erholung - g.zeit : g.phase === 'betaeubt' ? (g.betaeubtFuer ?? g.werte.betaeubt) - g.zeit : 0;
+    return r > Math.max(0, rand - sw.reichweite * 0.9) / 4.5 + sw.vorlauf;
+  };
+  const hieb = (lauf: boolean, art: 'schwer' | 'leicht', naechster: Kaempfer['schlag'], g: Kaempfer, rand: number, rest: number) => {
+    const neu = s.puffer?.art !== art;      // er hält die Taste, bis der Schlag beginnt — ein Hieb, nicht zwanzig
+    puffere(s, art);
+    if (opt.ereignis && neu) {
+      opt.ereignis({ t, art: 'hieb', schlag: (lauf ? WAFFEN[waffe].lauf : naechster).name ?? '', schwer: art === 'schwer', rand, rest, zielPhase: g.phase, lauf });
+      const f = fenster.get(g.id); if (f) f.hiebe++;
+    }
+  };
   while (t < 120 && s.phase !== 'gefallen' && alle.some(kaempft)) {
     // Wahrnehmen: ein neuer Angriff (erster Schlag, nicht die Kette) → Rolle nach der Reaktionszeit.
     alle.forEach((g, i) => {
       if (g.schwung === gesehen[i]) return;
       // D174: Gegen Menschen pariert der Bot auch den Nachhieb — er kommt aus einer anderen Linie.
-      if (g.phase === 'vorlauf' && (g.schlag === g.werte.schlag || (p.parade && g.werte.mensch))) {
+      if (g.phase === 'vorlauf' && (g.schlag === g.werte.schlag || g.schlag === g.werte.wache?.aufbaeumen || (p.parade && g.werte.mensch))) {
         const patzt = z.r() < p.patzer;
         if (p.parade && !g.schlag.durch) {
           // Parieren heisst: das Ende des Vorlaufs treffen, nicht nur reagieren. Fehler ± Streuung.
@@ -216,7 +236,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       gesehen[i] = g.schwung;
     });
     // Ziel: wer gerade angreift, sonst der nächste Lebende.
-    const lebend = alle.filter(kaempft);
+    lebend = alle.filter(kaempft);
     if (opt.nachsetzen) s.rennt = false;
     if (opt.ereignis) fuehreFenster(lebend);
     const naechster = lebend.reduce((a, b) =>
@@ -231,9 +251,6 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     const ax = a.x - s.x, az = a.z - s.z, ad = Math.hypot(ax, az) || 1;
     // D376: Im Kanal sieht er den Angriff kommen — lösen, dann greift die Rolle unten.
     if (w.marke && s.phase === 'reinigen' && t >= rolleUm) loeseReinigen(w);
-    // D376: Will er dieses Tier reinigen? `sicher` nur den Letzten.
-    const will = (k: typeof g) => !!w.marke && istBefallen(k) && (k.zustand !== 'verhaertet' || !!w.marke.reinkultur)
-      && (markenSpiel!.modus === 'immer' || lebend.length === 1);
     // D407 `abbruch`: Der Angriff, auf den die Rolle wartete, ist geplatzt — und er hat es gesehen.
     if (opt.abbruch && rolleUm < Infinity && a.id === angreifer
         && (a.phase === 'gefallen' || (a.phase === 'betaeubt' && a.zeit >= p.reaktion))) rolleUm = Infinity;
@@ -286,35 +303,36 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       // der Bot von D171 wartete dort bis zur Zeitgrenze. Hingehen, wie ein Mensch es täte. Nur mit `aufgabe`.
       s.blick = blickAuf(s.x, s.z, g.x, g.z);
       s.x += dx / d * 4.5 * SCHRITT; s.z += dz / d * 4.5 * SCHRITT;
+    } else if (g.werte.wache && g.posten && g.phase === 'bereit' && frei(s)
+        && Math.hypot(s.x - g.posten.x, s.z - g.posten.z) > g.werte.wache.linie - 0.5) {
+      // D791: Jenseits der Wachlinie geschieht nichts — wer kämpfen will, geht wieder hinein.
+      const px = g.posten.x - s.x, pz = g.posten.z - s.z, pd = Math.hypot(px, pz) || 1;
+      s.blick = blickAuf(s.x, s.z, g.posten.x, g.posten.z);
+      s.x += px / pd * 4.5 * SCHRITT; s.z += pz / pd * 4.5 * SCHRITT;
     } else if (frei(s) || s.phase === 'erholung') {
       if (frei(s)) s.blick = blickAuf(s.x, s.z, g.x, g.z);
       // D426 `gnadenlos`: Wer aufgab, wehrt sich nicht — er steht offen, bis er geht.
       const ergeben = g.aufgegeben !== undefined && g.phase === 'bereit';
-      const offen = g.phase === 'erholung' && g.folge.length === 0 || g.phase === 'betaeubt' || (lauert && g.phase === 'bereit') || ergeben;
+      const offen = g.phase === 'erholung' && g.folge.length === 0 || g.phase === 'betaeubt' || (lauert && g.phase === 'bereit') || ergeben || (istLahm(g) && g.phase === 'bereit');
       // D181: Mit einem standfesten Schlag (Axt) greift er auch an, wenn der Gegner gerade ausholt und
       // der eigene Hieb vorher ankommt — der Treffer wirft ihn aus dem Vorlauf.
       const vorher = naechsterSchlag(s, 'leicht').schlag;
       const durch = !!vorher.standfest && !!vorher.wirft && g.phase === 'vorlauf' && g.schlag.vorlauf - g.zeit > vorher.vorlauf + 0.05;
       // Wie lange er noch offen steht — ein Mensch schlägt nur, wenn der Schlag vorher ankommt.
       const rest = !offen ? 0 : g.phase === 'erholung' ? g.schlag.erholung - g.zeit
-        : g.phase === 'betaeubt' ? (g.betaeubtFuer ?? g.werte.betaeubt) - g.zeit : ergeben ? AUFGABE.frist - (g.aufgegeben ?? 0) : (w.atem ?? 0);
+        : g.phase === 'betaeubt' ? (g.betaeubtFuer ?? g.werte.betaeubt) - g.zeit : ergeben ? AUFGABE.frist - (g.aufgegeben ?? 0) : istLahm(g) ? 9 : (w.atem ?? 0);
       const restD = durch ? g.schlag.vorlauf - g.zeit : rest;
       // D189: Mit vollem Funken schlägt er schwer, sobald der Schlag ins Fenster passt (Flutstoss).
       // D189: Mit vollem Funken schwer — aber nur, wenn der schwere Schlag ins Fenster passt; sonst leicht
       // weiter (erste Fassung wartete auf ein grosses Fenster und schlug gar nicht mehr: Axt 100 → 27 %).
-      const schwerPasst = (s.ladung ?? 0) >= 1 && (() => {
-        const sw = naechsterSchlag(s, 'schwer').schlag;
-        const r = g.phase === 'erholung' ? g.schlag.erholung - g.zeit : g.phase === 'betaeubt' ? (g.betaeubtFuer ?? g.werte.betaeubt) - g.zeit : 0;
-        return r > Math.max(0, rand - sw.reichweite * 0.9) / 4.5 + sw.vorlauf;
-      })();
+      const schwerPasst = (s.ladung ?? 0) >= 1 && passtSchwer(g, rand);
       let art: 'schwer' | 'leicht' = g.phase === 'betaeubt' || schwerPasst ? 'schwer' : 'leicht';
       // D407 `sanft`: Wer reinigen will, führt nicht den Schlag, der tötet — statt schwer leicht, statt
       // mitten in der Kette lieber den ersten (schwächsten) abwarten. Tötet auch der, bleibt nur er.
-      const toetet = (a: 'schwer' | 'leicht') => naechsterSchlag(s, a).schlag.schaden * (s.schadenFaktor ?? 1) >= g.leben - 1e-9;
       let wartet = false;
       if (opt.sanft && will(g)) {
-        if (art === 'schwer' && toetet('schwer')) art = 'leicht';
-        if (toetet('leicht') && naechsterSchlag(s, 'leicht').kombo !== 0) wartet = true;
+        if (art === 'schwer' && toetet('schwer', g)) art = 'leicht';
+        if (toetet('leicht', g) && naechsterSchlag(s, 'leicht').kombo !== 0) wartet = true;
       }
       const naechster = naechsterSchlag(s, art).schlag;
       const reich = (naechster.reichweite + (opt.reichweite === 'schritt' && !(lauert && g.phase === 'bereit') ? naechster.schritt ?? 0 : 0)) * (ergeben ? 0.7 : 0.9); // D426: wer zurückweicht, ist beim Treffen weiter weg
@@ -331,17 +349,9 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       const wund = !!w.marke && will(g) && g.leben <= w.marke.werte.wundAb * g.werte.lebenMax;
       // D407 `haltung`: Ein wundes Tier doch schlagen, wenn der Schlag es nicht tötet und die Haltung bricht —
       // dann liegt es betäubt, und der Griff hält den Rest der Betäubung obendrauf.
-      const bricht = wund && !!opt.haltung && g.phase !== 'betaeubt' && !toetet(art)
+      const bricht = wund && !!opt.haltung && g.phase !== 'betaeubt' && !toetet(art, g)
         && g.haltung - naechster.haltungsschaden * (s.schadenFaktor ?? 1) <= 0;
       const schont = wund && !bricht;
-      const hieb = (lauf: boolean) => {
-        const neu = s.puffer?.art !== art;      // er hält die Taste, bis der Schlag beginnt — ein Hieb, nicht zwanzig
-        puffere(s, art);
-        if (opt.ereignis && neu) {
-          opt.ereignis({ t, art: 'hieb', schlag: (lauf ? WAFFEN[waffe].lauf : naechster).name ?? '', schwer: art === 'schwer', rand, rest: restD, zielPhase: g.phase, lauf });
-          const f = fenster.get(g.id); if (f) f.hiebe++;
-        }
-      };
       // D407 `nachsetzen: 'lauf'`: Der Hieb aus dem Stand kommt zu spät — rennen und den Laufangriff setzen.
       const lauf = WAFFEN[waffe].lauf;
       // Nur, wenn der Weg das Hindernis ist (`rand > reich`) — nicht als Ersatz für einen schweren Schlag, der nicht passt.
@@ -350,14 +360,14 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
         && !(opt.sanft && will(g) && lauf.schaden * (s.schadenFaktor ?? 1) >= g.leben - 1e-9)
         && rest > Math.max(0, rand - lauf.reichweite * 0.9) / RENNEN + lauf.vorlauf;
       if (schont || wartet) { /* warten, bis es sich verausgabt hat — dann greift der Zweig oben */ }
-      else if ((offen || durch) && reicht && rand <= reich) hieb(false);
+      else if ((offen || durch) && reicht && rand <= reich) hieb(false, art, naechster, g, rand, restD);
       else if (!frei(s)) { /* in der Erholung: nicht nachsetzen, sie läuft aus */ }
       // Nachsetzen, wenn er offen steht; sonst stehen und auf das Telegraf warten. (Zurückweichen
       // gab es in der ersten Fassung — der Gegner rückte nach, schlug nie, 90 s Patt.)
       else if (offen && reicht && frei(s)) { const v = 4.5 * SCHRITT; s.x += dx / d * v; s.z += dz / d * v; }
       else if (laufPasst) {
         s.rennt = true;
-        if (rand <= lauf.reichweite * 0.9) hieb(true);
+        if (rand <= lauf.reichweite * 0.9) hieb(true, art, naechster, g, rand, restD);
         else { const v = Math.min(RENNEN * SCHRITT, rand - lauf.reichweite * 0.9 + 0.02); s.x += dx / d * v; s.z += dz / d * v; }
       }
     }

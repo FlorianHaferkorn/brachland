@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { abstandZumRing, baueHausplanum, baueWegabstand, type Ring } from '../src/world/hausplanum.js';
-import { AUFTRITT, STEIGUNG, baueFreitreppe, stufenzahl } from '../src/world/freitreppe.js';
+import type { Ring } from '../src/world/hausplanum.js';
 import { Color } from 'three';
-import { baueKachelGeometrie, type HoehenFeld } from '../src/world/lod.js';
+import type { HoehenFeld } from '../src/world/lod.js';
+
+// D750 ist seit D754 nur mit Schalter an; das Raster liest ihn beim Laden.
+Object.defineProperty(globalThis, 'location', { value: { search: '?hofferne=1' }, configurable: true });
+const { abstandZumRing, baueHausplanum, baueWegabstand } = await import('../src/world/hausplanum.js');
+const { AUFTRITT, STEIGUNG, baueFreitreppe, stufenzahl } = await import('../src/world/freitreppe.js');
+const { baueKachelGeometrie } = await import('../src/world/lod.js');
 
 const haus = (x: number, z: number, b = 10, t = 8): Ring => [[x, z], [x + b, z], [x + b, z + t], [x, z + t], [x, z]];
 const eintrag = (ring: Ring) => ({ ring, punkte: ring as [number, number][] });

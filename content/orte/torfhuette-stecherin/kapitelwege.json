@@ -50,9 +50,9 @@
   },
   "heilung": {
     "titel": "Reinkulturen am Gelege einsetzen",
-    "erstStellen": {
-      "titel": "Die Brutmutter stellen",
-      "text": "Geht von der Torfhütte erst westwärts um die tiefen Gräben, dann südwärts zum Gelege. Stellt die Brutmutter. Nach dem Sieg könnt ihr die Reinkulturen einsetzen."
+    "wahl": {
+      "titel": "Zur Brutmutter am Gelege",
+      "text": "Geht von der Torfhütte erst westwärts um die tiefen Gräben, dann südwärts zum Gelege. Dort könnt ihr die Brutmutter mit den Reinkulturen reinigen oder sie stellen. Nach einem Sieg lassen sich die Reinkulturen auch später einsetzen."
     },
     "unvollstaendig": {
       "titel": "Fehlende Reinkulturen am Gelege",

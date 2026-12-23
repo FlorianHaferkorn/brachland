@@ -1,5 +1,6 @@
 /** D307: echte Hofhäuser, getrennte Schalterprozesse und Bodenkontakt am Hang. */
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
 let ok = 0, fehler = 0;
 function pruefe(name: string, gut: boolean, info = '') {
@@ -288,33 +289,51 @@ interface Stand {
 }
 // D752 kürzt überbreite Firste auch in den Vorstufen. Diese Reihe vergleicht historische Stände und läuft ohne ihn,
 // der Endzustand der vermessenen Häuser wird unten mit ihm gegengeprüft.
-const lauf = (query: string): Stand => JSON.parse(execFileSync(process.execPath,
-  ['--import', 'tsx', '--input-type=module', '--eval', kind],
-  { encoding: 'utf8', env: { ...process.env, D307_BODEN_QUERY: query.includes('winkeldach=') ? query : query + '&winkeldach=0' } }));
-const bisher = lauf(''), aus = lauf('&hofboden=0'), an = lauf('&hofboden=1');
-const verfall = lauf('&hofboden=1&hofverfall=1');
-const ranke = lauf('&hofboden=1&hofverfall=1&hofranke=1');
-const ruine = lauf('&hofboden=1&hofverfall=1&hofranke=1&hofruine=1');
-const spur = lauf('&hofboden=1&hofverfall=1&hofranke=1&hofruine=1&hofeinsturz=1');
-const ziel = lauf('&hofboden=1&hofverfall=1&hofranke=1&hofruine=1&hofeinsturz=1&hofziel=1');
-const dachbruch = lauf('&hofboden=1&hofverfall=1&hofranke=1&hofruine=1&hofeinsturz=1&hofziel=1&hofdachbruch=1');
+/** So viele Schalterprozesse laufen nebeneinander; `tools/testlauf.py` rechnet sie auf seine Plätze an (D880). */
+const ZUGLEICH = Number(process.env.TEST_PLAETZE) || 2;
+let frei = ZUGLEICH;
+const wartend: (() => void)[] = [];
+const starte = promisify(execFile);
+const lauf = async (query: string): Promise<Stand> => {
+  if (frei > 0) frei--; else await new Promise<void>(weiter => wartend.push(weiter));
+  try {
+    const { stdout } = await starte(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', kind],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, D307_BODEN_QUERY: query.includes('winkeldach=') ? query : query + '&winkeldach=0' } });
+    return JSON.parse(stdout);
+  } finally { const weiter = wartend.shift(); if (weiter) weiter(); else frei++; }
+};
 const zielbildQuery = '&hofboden=1&hofverfall=1&hofranke=1&hofruine=1&hofeinsturz=1&hofziel=1&hofdachbruch=1&hoflicht=1&stimmung=hofdachbruch&zieltreue=1';
-const zieltreue = lauf(zielbildQuery);
-const verlauf = lauf(zielbildQuery + '&verfallverlauf=1');
-const ortsprobe = lauf(zielbildQuery + '&verfallverlauf=1&ortsalterung=1');
-const silhouette = lauf(zielbildQuery + '&verfallverlauf=1&ortsalterung=1&hofsilhouette=1');
-const westprobe = lauf(zielbildQuery + '&verfallverlauf=1&ortsalterung=1&hofsilhouette=1&westverfall=1');
-const westdetail = lauf(zielbildQuery + '&verfallverlauf=1&ortsalterung=1&hofsilhouette=1&westverfall=1&westdetail=1');
 const westdachQuery = zielbildQuery + '&verfallverlauf=1&ortsalterung=1&hofsilhouette=1&westverfall=1&westdetail=1&westdach=1';
-const westdach = lauf(westdachQuery);
-const westfassade = lauf(westdachQuery + '&westfassade=1');
 const milbingerQuery = westdachQuery + '&westfassade=1&westanschluss=1&wohnwegquerschnitt=1&milbingerbelag=1&milbingeroben=1';
-const milbingerVorher = lauf(milbingerQuery), milbingerMasse = lauf(milbingerQuery + '&milbingermasse=1');
 const milbingerDetailQuery = milbingerQuery + '&milbingermasse=1&milbingerdetail=1';
-const milbingerDetail = lauf(milbingerDetailQuery);
-const milbingerAusgeliefert = lauf(milbingerDetailQuery + '&winkeldach=1');
-const milbingerBoden = lauf(milbingerDetailQuery + '&milbingerboden=1');
-const milbingerSubstanz = lauf(milbingerDetailQuery + '&milbingerboden=1&milbingerrand=1&milbingersubstanz=1');
+const [
+  bisher, aus, an, verfall, ranke, ruine, spur, ziel, dachbruch,
+  zieltreue, verlauf, ortsprobe, silhouette, westprobe, westdetail, westdach, westfassade, milbingerVorher, milbingerMasse, milbingerDetail, milbingerAusgeliefert, milbingerBoden, milbingerSubstanz,
+] = await Promise.all([
+  lauf(''),
+  lauf('&hofboden=0'),
+  lauf('&hofboden=1'),
+  lauf('&hofboden=1&hofverfall=1'),
+  lauf('&hofboden=1&hofverfall=1&hofranke=1'),
+  lauf('&hofboden=1&hofverfall=1&hofranke=1&hofruine=1'),
+  lauf('&hofboden=1&hofverfall=1&hofranke=1&hofruine=1&hofeinsturz=1'),
+  lauf('&hofboden=1&hofverfall=1&hofranke=1&hofruine=1&hofeinsturz=1&hofziel=1'),
+  lauf('&hofboden=1&hofverfall=1&hofranke=1&hofruine=1&hofeinsturz=1&hofziel=1&hofdachbruch=1'),
+  lauf(zielbildQuery),
+  lauf(zielbildQuery + '&verfallverlauf=1'),
+  lauf(zielbildQuery + '&verfallverlauf=1&ortsalterung=1'),
+  lauf(zielbildQuery + '&verfallverlauf=1&ortsalterung=1&hofsilhouette=1'),
+  lauf(zielbildQuery + '&verfallverlauf=1&ortsalterung=1&hofsilhouette=1&westverfall=1'),
+  lauf(zielbildQuery + '&verfallverlauf=1&ortsalterung=1&hofsilhouette=1&westverfall=1&westdetail=1'),
+  lauf(westdachQuery),
+  lauf(westdachQuery + '&westfassade=1'),
+  lauf(milbingerQuery),
+  lauf(milbingerQuery + '&milbingermasse=1'),
+  lauf(milbingerDetailQuery),
+  lauf(milbingerDetailQuery + '&winkeldach=1'),
+  lauf(milbingerDetailQuery + '&milbingerboden=1'),
+  lauf(milbingerDetailQuery + '&milbingerboden=1&milbingerrand=1&milbingersubstanz=1'),
+]);
 pruefe('Drei Schalterläufe erhalten alle Weltgrundrisse', bisher.eingabeErhalten && aus.eingabeErhalten && an.eingabeErhalten);
 pruefe('Echte Hofauswahl bleibt auf acht Wohnhäuser begrenzt', an.auswahl.map(h => h.gebaeudeIndex).join() === '297,301,307,308,320,344,345,346');
 pruefe('Ohne Probe keine aktiven Zugangsuniforms', bisher.uniforms.zahl === 0 && aus.uniforms.zahl === 0);

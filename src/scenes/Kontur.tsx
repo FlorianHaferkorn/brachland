@@ -52,6 +52,11 @@ import { ortsnaehe } from '../world/ortlicht.js';
 import { AO_NORMAL_GLSL } from '../world/aonormale.js';
 import { TAA_MASKE_GLSL } from '../world/taamaske.js';
 import { VOLUMENNEBEL_FRAGMENT } from '../world/volumennebel.js';
+import { HOCH_AUSGABE, SCHAERFE, HOCHSKALIERUNG_AN, HOCH_FRAGMENT, SKALA, versatzfolge, versetzeKamera } from '../world/hochskalierung.js';
+
+/** D721: Beide Verfahren lösen einen Verlauf auf; mit Hochskalierung ersetzt deren Pass die TAA aus D268. */
+const VERLAUF_AN = TAA_AN || HOCHSKALIERUNG_AN;
+const VERSATZFOLGE = HOCHSKALIERUNG_AN ? versatzfolge(SKALA) : 8;
 
 /** D560: Kasten des Volumennebels in Weltmetern (Mitte x/z, halbe Kante, Unter- und Oberkante y). */
 export interface NebelKasten { x: number; z: number; halb: number; unten: number; oben: number; farbe: readonly [number, number, number] }
@@ -571,13 +576,6 @@ const TAA_AUSGABE = /* glsl */`
 export const HDR_PRUEFPFADE = { scheitel: SCHEITEL, tiefe: TIEFE_GLSL, hell: HELL_FRAGMENT,
   schacht: SCHACHT_FRAGMENT, weich: WEICH_FRAGMENT, komposition: FRAGMENT, verlauf: TAA_FRAGMENT };
 
-/** Halton-Folge (Basis 2 und 3), Teilbildpunkt-Versatz in −0,5…0,5. */
-function halton(i: number, basis: number): number {
-  let f = 1, r = 0;
-  while (i > 0) { f /= basis; r += f * (i % basis); i = Math.floor(i / basis); }
-  return r - 0.5;
-}
-
 // Nur Grünteile aus dem ersten Ladeumkreis nehmen am Materialvorlauf teil.
 const startGruen = new WeakMap<THREE.Scene, Map<string, THREE.Object3D | null>>();
 
@@ -591,7 +589,7 @@ export function meldeGruenVorlauf(szene: THREE.Scene, name: string, teil: THREE.
 }
 
 export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius = 8,
-  bloom = 0, schacht = 0, sonne, sonnenFarbe = '#ffffff', nebel }: {
+  bloom = 0, schacht = 0, sonne, sonnenFarbe = '#ffffff', nebel, figur, gier }: {
   an: boolean; felsAtmosphaere?: boolean; staerke?: number; schwelle?: number;
   /** Verdeckungsstaerke als Exponent; 0 = aus. */
   ao?: number; aoRadius?: number;
@@ -600,6 +598,8 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
   sonne?: readonly [number, number, number]; sonnenFarbe?: THREE.ColorRepresentation;
   /** D560: Volumennebel mit Lichtbahnen; ohne Kasten aus. */
   nebel?: NebelKasten | null;
+  /** D721: Spielfigur und ihre Blickrichtung für die Hochskalierung. */
+  figur?: React.RefObject<THREE.Object3D | null>; gier?: React.RefObject<number>;
 }) {
   const { gl, scene, camera, size } = useThree();
   const dpr = gl.getPixelRatio();
@@ -608,11 +608,13 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
   schacht = sonne ? (SCHACHT_ADRESSE ?? schacht) : 0;
   const hellAn = bloom > 0 || schacht > 0;
   const nebelAn = !!nebel;
-  const passAn = an || aoAn || hellAn || nebelAn;
+  const passAn = an || aoAn || hellAn || nebelAn || HOCHSKALIERUNG_AN;
 
   // HUD-Aktualisierungen können ein neues Größenobjekt mit denselben Maßen liefern.
   // Nur eine Änderung der Pixelmaße macht die Verlaufsbilder ungültig.
-  const b = Math.max(1, Math.round(size.width * dpr)), h = Math.max(1, Math.round(size.height * dpr));
+  const vollB = Math.max(1, Math.round(size.width * dpr)), vollH = Math.max(1, Math.round(size.height * dpr));
+  // D721: Szene, Verdeckung, Lichtschächte und Nebel rechnen klein; Verlauf und Ausgabe behalten die volle Auflösung.
+  const b = Math.max(1, Math.round(vollB * SKALA)), h = Math.max(1, Math.round(vollH * SKALA));
   const ziel = useMemo(() => {
     const rt = new THREE.WebGLRenderTarget(b, h, {
       type: THREE.HalfFloatType,
@@ -622,14 +624,15 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     const aoZiel = new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 2)), Math.max(1, Math.round(h / 2)), { format: THREE.RedFormat, depthBuffer: false });
     const viertel = () => new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 4)), Math.max(1, Math.round(h / 4)),
       { depthBuffer: false, type: THREE.HalfFloatType });
-    const voll = () => new THREE.WebGLRenderTarget(b, h, { type: THREE.HalfFloatType, depthBuffer: false });
+    const klein = () => new THREE.WebGLRenderTarget(b, h, { type: THREE.HalfFloatType, depthBuffer: false });
+    const voll = () => new THREE.WebGLRenderTarget(vollB, vollH, { type: THREE.HalfFloatType, depthBuffer: false });
     return {
       rt, aoZiel, hell: viertel(), weich: viertel(), schacht: viertel(),
       nebel: new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 2)), Math.max(1, Math.round(h / 2)), { depthBuffer: false, type: THREE.HalfFloatType }),
       // D268: TAA — Komposition und zwei Verlaufsbilder (Ping-Pong); sonst gar nicht angelegt.
-      komp: TAA_AN ? voll() : null, verlauf: TAA_AN ? [voll(), voll()] as const : null,
+      komp: VERLAUF_AN ? klein() : null, verlauf: VERLAUF_AN ? [voll(), voll()] as const : null,
     };
-  }, [b, h]);
+  }, [b, h, vollB, vollH]);
   useEffect(() => () => {
     ziel.rt.depthTexture?.dispose(); ziel.rt.dispose(); ziel.aoZiel.dispose();
     ziel.hell.dispose(); ziel.weich.dispose(); ziel.schacht.dispose(); ziel.nebel.dispose();
@@ -639,6 +642,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
   const taa = useMemo(() => ({
     index: 0, bild: 0, erste: true,
     vorherVP: new THREE.Matrix4(), jetztVP: new THREE.Matrix4(),
+    figur: new THREE.Matrix4(), figurVorher: new THREE.Matrix4(),
   }), [ziel]);
 
   const quad = useMemo(() => {
@@ -647,7 +651,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       defines: AFRAME_AN || KUWAHARA_AN ? { MALFILTER: 1 } : {},
       vertexShader: SCHEITEL, fragmentShader: FRAGMENT.replace('__TIEFE__', TIEFE_GLSL)
         .replace('__AO_FEINANTEIL__', BLATTVERLAUF_AN ? '1.0' : '0.85')
-        .replace('__AUSGABETON__', TAA_AN ? '' : ausgabeton),
+        .replace('__AUSGABETON__', VERLAUF_AN ? '' : ausgabeton),
       uniforms: {
         tFarbe: { value: null }, tTiefe: { value: null }, tAO: { value: null },
         uTexel: { value: new THREE.Vector2() }, uTexelAO: { value: new THREE.Vector2() },
@@ -717,7 +721,18 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     };
     const bild = vollbild(material), aoBild = vollbild(aoMaterial);
     const kam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    const taaMaterial = TAA_AN ? new THREE.ShaderMaterial({
+    const taaMaterial = HOCHSKALIERUNG_AN ? new THREE.ShaderMaterial({
+      vertexShader: SCHEITEL, fragmentShader: HOCH_FRAGMENT(HDR_GLSL, TIEFE_GLSL),
+      uniforms: {
+        tAktuell: { value: null }, tVerlauf: { value: null }, tTiefe: { value: null },
+        uNah: { value: 0.2 }, uFern: { value: 1000 }, uTexel: { value: new THREE.Vector2() },
+        uTanHalb: { value: new THREE.Vector2(1, 1) }, uKameraWelt: { value: new THREE.Matrix4() },
+        uVorherVP: { value: new THREE.Matrix4() }, uErste: { value: 1 },
+        uKlein: { value: new THREE.Vector2(1, 1) }, uGross: { value: new THREE.Vector2(1, 1) }, uVersatz: { value: new THREE.Vector2() },
+        uFigur: { value: new THREE.Vector3(0, -1e5, 0) }, uFigurBewegung: { value: new THREE.Matrix4() },
+      },
+      depthTest: false, depthWrite: false,
+    }) : TAA_AN ? new THREE.ShaderMaterial({
       vertexShader: SCHEITEL, fragmentShader: TAA_FRAGMENT.replace('__TIEFE__', TIEFE_GLSL)
         .replace('__TAA_MASKE__', BLATTVERLAUF_AN ? TAA_MASKE_GLSL : '')
         .replace('__TAA_FEIN__', BLATTVERLAUF_AN ? /* glsl */ `
@@ -759,8 +774,8 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       },
       depthTest: false, depthWrite: false,
     }) : null;
-    const ausgabeMaterial = TAA_AN ? new THREE.ShaderMaterial({
-      vertexShader: SCHEITEL, fragmentShader: TAA_AUSGABE.replace('__AUSGABETON__', ausgabeton), uniforms: { tQuelle: { value: null } },
+    const ausgabeMaterial = VERLAUF_AN ? new THREE.ShaderMaterial({
+      vertexShader: SCHEITEL, fragmentShader: HOCHSKALIERUNG_AN ? HOCH_AUSGABE(SCHAERFE, ausgabeton) : TAA_AUSGABE.replace('__AUSGABETON__', ausgabeton), uniforms: { tQuelle: { value: null } },
       depthTest: false, depthWrite: false,
     }) : null;
     return { dreieck, material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, nebelMaterial, bild, aoBild,
@@ -775,7 +790,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     quad.taaMaterial?.dispose(); quad.ausgabeMaterial?.dispose();
   }, [quad]);
   const sonnenFarbeLinear = useMemo(() => new THREE.Color(sonnenFarbe), [sonnenFarbe]);
-  const hilf = useMemo(() => ({ v: new THREE.Vector3(), vor: new THREE.Vector3(), licht: null as THREE.DirectionalLight | null, nebelBild: 0, farbe: new THREE.Color() }), []);
+  const hilf = useMemo(() => ({ v: new THREE.Vector3(), vor: new THREE.Vector3(), licht: null as THREE.DirectionalLight | null, nebelBild: 0, schachtWarm: false, farbe: new THREE.Color() }), []);
 
   // Nach dem Geländeaufbau auch die seitlichen Startansichten einmal mit dem echten
   // Licht und dem Farbraum des Hauptpasses zeichnen. Ein Pixel genügt für Programme,
@@ -845,13 +860,13 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     gl.info.reset();
     if (!passAn) { gl.setRenderTarget(null); zeichneNachSpiegel(gl, scene, camera); return; }
     const k = camera as THREE.PerspectiveCamera;
-    const taaAn = !!(TAA_AN && ziel.komp && ziel.verlauf && quad.taaBild && quad.ausgabeBild);
+    const taaAn = !!(VERLAUF_AN && ziel.komp && ziel.verlauf && quad.taaBild && quad.ausgabeBild);
     gl.setRenderTarget(ziel.rt);
     if (taaAn) {
       // Teilbildpunkt-Versatz der Projektion für dieses Bild; danach zurück, damit nichts ausserhalb
       // (Zielsuche, Culling in anderen Systemen) die verschobene Matrix sieht.
-      const s = (taa.bild % 8) + 1;
-      k.setViewOffset(ziel.rt.width, ziel.rt.height, halton(s, 2), halton(s, 3), ziel.rt.width, ziel.rt.height);
+      const versatz = versetzeKamera(k, ziel.rt.width, ziel.rt.height, taa.bild % VERSATZFOLGE);
+      if (HOCHSKALIERUNG_AN) quad.taaMaterial?.uniforms.uVersatz.value.set(...versatz);
     }
     zeichneNachSpiegel(gl, scene, camera);
     if (taaAn) { k.clearViewOffset(); taa.jetztVP.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); }
@@ -884,7 +899,9 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       uh.uSeiten.value = k.aspect;
       gl.setRenderTarget(ziel.hell);
       gl.render(quad.hellBild, quad.kam);
-      if (schacht > 0 && schachtSichtbar > 0) {
+      // D724: Der erste Durchgang übersetzt das Programm. Ohne ihn stand das Bild still, sobald die Sonne ins Blickfeld kam.
+      if (schacht > 0 && (schachtSichtbar > 0 || !hilf.schachtWarm)) {
+        hilf.schachtWarm = true;
         quad.schachtMaterial.uniforms.tHell.value = ziel.hell.texture;
         gl.setRenderTarget(ziel.schacht);
         gl.render(quad.schachtBild, quad.kam);
@@ -957,6 +974,18 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       ut.uKameraWelt.value.copy(k.matrixWorld);
       ut.uVorherVP.value.copy(taa.vorherVP);
       ut.uErste.value = taa.erste ? 1 : 0;
+      if (HOCHSKALIERUNG_AN) {
+        ut.uKlein.value.set(ziel.rt.width, ziel.rt.height);
+        ut.uGross.value.set(jetzt.width, jetzt.height);
+        const f = figur?.current;
+        if (f) {
+          // Lage der Figur nur aus Ort und Gier: Gangbild und Umhang bleiben eine Sache der Begrenzung im Shader.
+          taa.figur.makeRotationY(gier?.current ?? 0).setPosition(f.position);
+          ut.uFigur.value.copy(f.position);
+          ut.uFigurBewegung.value.copy(taa.figur).invert().premultiply(taa.erste ? taa.figur : taa.figurVorher);
+          taa.figurVorher.copy(taa.figur);
+        }
+      }
       gl.setRenderTarget(jetzt);
       gl.render(quad.taaBild!, quad.kam);
       quad.ausgabeMaterial.uniforms.tQuelle.value = jetzt.texture;

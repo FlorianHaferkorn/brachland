@@ -1,0 +1,15 @@
+{
+  "id": "die-zweite-anlage",
+  "region": "fahlmoos",
+  "geber": "filzenkontor-schreiberin",
+  "titel": "Die zweite Anlage",
+  "text": "Auf meiner Liste fehlt ein Datum. Westlich von hier liegt Anlage zwei im Torf, ein Kasten aus Werksblech. Lesen Sie mir das Schild ab. Öffnen brauchen Sie ihn nicht. Noch nicht.",
+  "ziel": {
+    "art": "finde",
+    "fragment": "brutkasten-zwei"
+  },
+  "belohnung": {
+    "kohlensaeure": 1,
+    "kraeutersud": 1
+  }
+}

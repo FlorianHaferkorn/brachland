@@ -15,6 +15,8 @@ export const WELTLOOK_AN = an('weltlook') ||
   (typeof window !== 'undefined' && window.location === globalThis.location && !zielort && suche.get('weltlook') !== '0');
 const weltteil = (name: string) => WELTLOOK_AN && suche.get(name) !== '0';
 export const WELTVERFALL_AN = weltteil('weltverfall');
+/** D724: Programme, die sonst erst im Gang übersetzt werden, beim Laden zeichnen; `?programmvorlauf=0` zeigt die Hänger. */
+export const WELTPROGRAMME_AN = weltteil('ortsvorlauf') && suche.get('programmvorlauf') !== '0';
 /** D540: Der reguläre Weltstandard zeigt den Zustand Jahrzehnte nach dem Kollaps. */
 export const KOLLAPS_AN = WELTVERFALL_AN && suche.get('kollaps') !== '0';
 export const GARTENVERFALL_AN = (WELTVERFALL_AN && suche.get('gartenverfall') !== '0') || an('gartenverfall');
@@ -26,14 +28,14 @@ export const WELTZIELBAU_AN = weltteil('lookfels');
 export const ORTSHAUS_AN = suche.get('ortshaus') !== '0';
 /** D741: Durchlicht der Gräser und klares Becken in der Felsmulde; `?felslaub=0` zeigt den Stand davor. */
 export const FELSLAUB_AN = suche.get('felslaub') !== '0';
-/** D746: Tageslicht nach den freigegebenen Zielbildern D373 und D386. Vorgabe aus, bis die Leitung entschieden hat; `?taglicht=1` zeigt es. */
-export const TAGLICHT_AN = suche.get('taglicht') === '1';
+/** D746: Tageslicht nach den freigegebenen Zielbildern D373 und D386. Vorgabe seit D754 (Freigabe durch Flo, 22.12.2026); `?taglicht=0` zeigt den alten Goldnebel. */
+export const TAGLICHT_AN = suche.get('taglicht') !== '0';
 /** D744: Kronenkarten nach der mittleren Blattstellung beleuchtet, Verdeckung im Ortslicht nur einmal gezählt; `?kronenlicht=0` zeigt den Stand davor. */
 export const KRONENLICHT_AN = suche.get('kronenlicht') !== '0';
 /** D743: Verlassene Höfe und Vorgärten wachsen zu; `?hofnarbe=0` zeigt den kahlen Stand davor. */
 export const HOFNARBE_AN = suche.get('hofnarbe') !== '0';
-/** D747: Nesselherde, trockenes Gras und offene Erde an verlassenen Höfen; `?hofkraut=0` zeigt den Stand davor. */
-export const HOFKRAUT_AN = suche.get('hofkraut') !== '0';
+/** D747: Nesselherde, trockenes Gras und offene Erde an verlassenen Höfen; Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hofkraut=1` zeigt es. */
+export const HOFKRAUT_AN = suche.get('hofkraut') === '1';
 /** D748: graugrüne Silberweide (`?weidenton=0` zeigt das alte satte Grün). */
 export const WEIDENTON_AN = suche.get('weidenton') !== '0';
 /** D742: Feinzeichnung im gebackenen Ortsboden; `?bodenfein=0` zeigt den Stand davor. */
@@ -42,12 +44,12 @@ export const BODENFEIN_AN = suche.get('bodenfein') !== '0';
 export const AO_LICHT_AN = suche.get('aolicht') !== '0';
 /** D752: Winkelhäuser tragen je Flügel ein Dach statt eines Rechtecks über freiem Boden; `?winkeldach=0` zeigt den Stand davor. */
 export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
-/** D753: Rinne, Fallrohr, Sparren- und Pfettenköpfe sowie Laube an Winkelhäusern. `?winkeldetail=0` lässt sie weg. */
-export const WINKELDETAIL_AN = suche.get('winkeldetail') !== '0';
+/** D753: Rinne, Fallrohr, Sparren- und Pfettenköpfe sowie Laube an Winkelhäusern. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?winkeldetail=1` zeigt sie. */
+export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1';
 /** D751: Kirchen mit Schiff und Turm statt eines Dachs bis zur Turmspitze, Dächer höchstens 50° steil; `?kirchen=0` zeigt den Stand davor. */
 export const KIRCHEN_AN = suche.get('kirchen') !== '0';
-/** D750: Hofboden trägt hinter dem Halmring den Ton des Altgrases, vor der Wand liegt ein dunkler Traufstreifen; `?hofferne=0` zeigt den blassen Stand davor. */
-export const HOFFERNE_AN = suche.get('hofferne') !== '0';
+/** D750: Hofboden trägt hinter dem Halmring den Ton des Altgrases, vor der Wand liegt ein dunkler Traufstreifen; Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hofferne=1` zeigt es. */
+export const HOFFERNE_AN = suche.get('hofferne') === '1';
 /** D740: Grundstück und Sockel gemeinsam geformt; `hausplanum=0` zeigt den Haussitz bis D712. */
 export const HAUSPLANUM_AN = suche.get('hausplanum') !== '0';
 export const BOESCHUNG_AN = an('boeschung');
@@ -208,6 +210,9 @@ export const DUNST_FAKTOR_URL = Number(suche.get('dunst')) > 0 ? Number(suche.ge
 export const FELS_BILDTAKT_AN = LOOK_FELS_AN && suche.get('felstakt') !== '0';
 /** Gemeinsame Arbeit für ortsfeste Pflanzen und ihre Sichtprüfung auf begehbaren Ortsrouten. */
 export const ORTS_BILDTAKT_AN = FELS_BILDTAKT_AN || an('ortstakt');
+/** D730: Bewohner, Bodenkacheln und Hausgruppen einzeln auf Sicht prüfen, `teilsicht=1` auch im normalen Spiel. Keine
+ * Vorgabe: An der Felsmulde kein Gewinn im Median, dafür zweimal längere Spitzen (p95 54 → 65 ms). */
+export const TEILSICHT_AN = ORTS_BILDTAKT_AN || (WELTLOOK_AN && suche.get('teilsicht') === '1');
 /** Scan-Kronen nur in der Zielbild-Felsmulde. 0 zeigt D475 (Rahmenkarten), 1 D478, 2 die Büschel D480. */
 const scanStufe = suche.get('scanbaeume') ?? '2';
 const gebackeneKronen = LOOK_FELS_AN || WELTZIELBAU_AN;

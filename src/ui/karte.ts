@@ -199,20 +199,26 @@ export interface Kartenlayout {
   nebeneinander: boolean;
   kartenspalte: number;
   kante: number;
+  textbreite: number;
 }
 
 export const KARTENABSTAND = 20;
 export const KARTENTEXTBREITE = 340;
+/** In niedrigen Fenstern steht der Wegtext schmaler daneben, statt die Karte nach unten zu schieben. */
+const TEXTBREITE_SCHMAL = 240, NIEDRIG = 300;
 
 /** Die Spaltenbreite bleibt unabhängig von der gemessenen Höhe der Legende. */
 export function kartenlayout(breite: number, hoehe: number, fuss: number, mitText: boolean): Kartenlayout {
-  const nebeneinander = mitText && breite >= 300 + KARTENABSTAND + KARTENTEXTBREITE;
+  const breit = breite >= 300 + KARTENABSTAND + KARTENTEXTBREITE;
+  const niedrig = !breit && hoehe < NIEDRIG && breite >= 200 + KARTENABSTAND + TEXTBREITE_SCHMAL;
+  const nebeneinander = mitText && (breit || niedrig);
+  const textbreite = niedrig ? Math.max(TEXTBREITE_SCHMAL, Math.min(KARTENTEXTBREITE, Math.round(breite / 2))) : KARTENTEXTBREITE;
   const kartenspalte = Math.max(3, Math.min(460,
-    breite - (nebeneinander ? KARTENTEXTBREITE + KARTENABSTAND : 0)));
+    breite - (nebeneinander ? textbreite + KARTENABSTAND : 0)));
   const maxKante = kartenspalte - 2; // der Canvas-Rahmen gehört zur Spalte
   // In sehr niedrigen Fenstern bleibt die Karte lesbar und der ganze Inhalt scrollbar.
   const kante = Math.max(Math.min(140, maxKante), Math.min(maxKante, Math.floor(hoehe - fuss - 2)));
-  return { nebeneinander, kartenspalte, kante };
+  return { nebeneinander, kartenspalte, kante, textbreite };
 }
 
 export type Menueeingabe = 'schliessen' | 'abbrechen' | 'bestaetigen' | 'zurueck' | 'vor' |

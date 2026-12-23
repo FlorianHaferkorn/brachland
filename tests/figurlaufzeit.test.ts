@@ -15,7 +15,7 @@
  */
 import { abklingKurve, abklingTempo, abklingWert, neueTraegheit, starteUebergang, wendeAn } from '../src/figur/inertial.js';
 import { falte, federSchritt, neueFeder, schwingSchritt } from '../src/figur/feder.js';
-import { hiebClipzeit, uebergangsDauer, type Bewegungsart, type Hiebmarken } from '../src/figur/kette.js';
+import { hiebClipzeit, satzZeit, trefferClipName, uebergangsDauer, type Bewegungsart, type Hiebmarken } from '../src/figur/kette.js';
 import { leseClipmarken } from '../src/figur/clipmarken.js';
 import { nachfahren, RIG_MENSCH, spurKnochen, teileSpuren } from '../src/figur/ebenen.js';
 import { beckenSenkung, begrenzeNormale, bodenNormale, fuehreStandfuss, neuerStandfuss, zweiGelenk } from '../src/figur/fussboden.js';
@@ -169,6 +169,31 @@ pruefe('Schalter: Einstellung figurfein, Standard an, ?figurfein=0 schaltet ab',
     hiebClipzeit('vorlauf', 0, s, { ...ohne, einstieg: 0.4 }, true, KOMBO_AB) === 0
     && nah(hiebClipzeit('erholung', s.erholung * 0.5, s, { ...ohne, kettenpose: 0.1 }, false, KOMBO_AB), alt('erholung', s.erholung * 0.5)));
 
+  // D782: Mit Kontaktmarke steht die Waffe beim Schadensbeginn beim Gegner; der Durchschwung läuft im Tempo des Hiebs weiter.
+  const k: Hiebmarken = { ...mit, kontakt: 8 / 24 };
+  pruefe('Kontakt: Vorlauf endet und Aktiv beginnt dort, Aktiv läuft Durchzug − Scheitel weit',
+    nah(hiebClipzeit('vorlauf', s.vorlauf, s, k, false, KOMBO_AB), 8 / 24) && nah(hiebClipzeit('aktiv', 0, s, k, false, KOMBO_AB), 8 / 24)
+    && nah(hiebClipzeit('aktiv', s.aktiv, s, k, false, KOMBO_AB), 11 / 24) && nah(hiebClipzeit('erholung', s.erholung * KOMBO_AB, s, k, false, KOMBO_AB), 14 / 24));
+  let weiter = true, vorK = -1;
+  for (const [ph, d] of [['vorlauf', s.vorlauf], ['aktiv', s.aktiv], ['erholung', s.erholung]] as const) for (let i = 0; i <= 40; i++) {
+    const c = hiebClipzeit(ph, (d * i) / 40, s, k, true, KOMBO_AB);
+    if (c < vorK - 1e-12) weiter = false;
+    vorK = c;
+  }
+  pruefe('Kontakt: Clipzeit läuft auch so nie rückwärts', weiter && vorK > k.dauer * 0.99);
+
+  pruefe('Treffer-Clip (A-55): nur beim Haltungsbruch der Rückstoss, sonst der kurze Treffer',
+    trefferClipName('betaeubt') === 'Kampf_Rueckstoss' && ['zucken', 'bereit', 'erholung'].every(p => trefferClipName(p) === 'HitRecieve'));
+
+  {
+    const s = { vorlauf: 0.6, aktiv: 0.2 };
+    pruefe('Tiersatz (D787): beim Schaden (Beginn aktiv) ist der Satz fertig', satzZeit('aktiv', 0, s).zeit === s.aktiv && Math.abs(satzZeit('vorlauf', 0.6 - 1e-9, s).zeit - s.aktiv) < 1e-6);
+    pruefe('… er beginnt eine Aktivdauer vorher, das Ausholen ist bis dahin voll', satzZeit('vorlauf', 0.4, s).phase === 'aktiv' && satzZeit('vorlauf', 0.4, s).zeit < 1e-9
+      && Math.abs(satzZeit('vorlauf', 0.4 - 1e-9, s).zeit - s.vorlauf) < 1e-6 && satzZeit('vorlauf', 0, s).zeit === 0);
+    pruefe('… bei kurzem Vorlauf höchstens die Hälfte, andere Phasen unverändert', satzZeit('vorlauf', 0.1, { vorlauf: 0.3, aktiv: 0.4 }).phase === 'vorlauf'
+      && satzZeit('erholung', 0.1, s).zeit === 0.1 && satzZeit('erholung', 0.1, s).phase === 'erholung');
+  }
+
   const u = FIGUR.uebergang;
   const d = (a: Bewegungsart, b: Bewegungsart) => uebergangsDauer(a, b, u);
   pruefe('Dauern je Übergangsart aus den Daten: Hut → Hieb, Kette, Hieb → Hut, Hieb → Rolle, Treffer → Hut',
@@ -193,11 +218,13 @@ pruefe('Schalter: Einstellung figurfein, Standard an, ?figurfein=0 schaltet ab',
     const gut = m.einstieg! < hm.scheitel && m.kettenpose! > hm.durchzug && m.kettenpose! < hm.dauer
       && nah(hiebClipzeit('erholung', sl.erholung * KOMBO_AB, sl, hm, false, KOMBO_AB), m.kettenpose!, 1e-9)
       && nah(hiebClipzeit('vorlauf', 0, sl, hm, true, KOMBO_AB), m.einstieg!, 1e-9)
-      && nah(hiebClipzeit('vorlauf', sl.vorlauf, sl, hm, true, KOMBO_AB), hm.scheitel, 1e-9)
-      && nah(hiebClipzeit('aktiv', sl.aktiv, sl, hm, true, KOMBO_AB), hm.durchzug, 1e-9);
+      && hm.kontakt !== undefined
+      && nah(hiebClipzeit('vorlauf', sl.vorlauf, sl, hm, true, KOMBO_AB), hm.kontakt, 1e-9)
+      && nah(hiebClipzeit('aktiv', 0, sl, hm, true, KOMBO_AB), hm.kontakt, 1e-9)
+      && hiebClipzeit('aktiv', sl.aktiv, sl, hm, true, KOMBO_AB) < m.kettenpose!;
     if (!gut) fehlt.push(`${art}/${sl.name} (${sl.clip})`);
   }
-  pruefe('Jeder Schlag von Klinge, Axt und Saufeder kettet über seine Marken: Kettenpose bei KOMBO_AB, Einstieg im Ausholen, Scheitel und Durchzug unberührt', fehlt.length === 0, fehlt.join('; '));
+  pruefe('Jeder Schlag von Klinge, Axt und Saufeder kettet über seine Marken: Kettenpose bei KOMBO_AB, Einstieg im Ausholen, Kontakt beim Schadensbeginn', fehlt.length === 0, fehlt.join('; '));
 }
 
 // ---- 3. Ebenen -------------------------------------------------------------------------------------------------

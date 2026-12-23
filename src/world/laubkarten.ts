@@ -26,6 +26,7 @@ import { FesteNetzgruppe } from './kachelgruppen.js';
 import { LAUB_FEIN, MIPS_ERHALT, MSAA, PINSEL_AN, WALDWUCHS_AN, WEHRUFER_AN, WEIDENTON_AN } from './echt.js';
 import { ladeRgba, leereKarte, setzeAlphaMips } from './alphamips.js';
 import { pinselTextur, PINSEL_BAND_GLSL } from './pinsel.js';
+import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
 
 export type KartenArt = 'laub' | 'nadel' | 'weide';
 
@@ -314,6 +315,7 @@ function baueKartenMaterial(art: ArtWerte, vorausrechnen: boolean, paket = false
       .replace('#include <alphatest_fragment>', LAUB_FEIN
         ? 'float fern = smoothstep(15.0, 45.0, length(vViewPosition));\n  diffuseColor.a = min(1.0, diffuseColor.a * mix(1.0, 1.7, fern));\n#include <alphatest_fragment>'
         : '#include <alphatest_fragment>')
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>' + (NAHLAUB_AN ? nahlaubGlsl('1.0') : ''))
       // D269: Farbbänder statt weichem Verlauf (nach allen Lichtern, vor der Ausgabe).
       .replace('#include <opaque_fragment>', PINSEL_AN ? PINSEL_BAND_GLSL + '\n#include <opaque_fragment>' : '#include <opaque_fragment>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

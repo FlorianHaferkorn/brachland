@@ -162,5 +162,24 @@ console.log('\n9. Brutmutter aus content/ — Frost ist der Engpass, das alte Te
   pruefe('Giftbiss zehrt einen Anteil, keine Punktzahl', dot.proRunde > 0 && dot.proRunde <= 0.25);
 }
 
+console.log('\n10. Werksleib aus content/ — Wasser und Sporen öffnen, ohne beide geht nichts (D886)\n');
+{
+  const lies = (pfad: string) => JSON.parse(readFileSync(new URL(`../content/${pfad}.json`, import.meta.url), 'utf8'));
+  const w = lies('regenten/werksleib');
+  const werksleib = () => erstelle({
+    id: w.id, name: w.name, elemente: w.phasen[0].elemente, zustand: 'rein',
+    maxKp: w.werte.kp, ang: w.werte.ang, ver: w.werte.ver, ini: w.werte.ini,
+    moves: w.moves.map((id: string) => lies(`moves/${id}`)), phasen: w.phasen,
+  });
+  // Sim 22.12.2026 (600 Kämpfe): Konter 60 %, Œntal-Team 38 %, Moor-Team 6 %, ohne Wasser und Sporen 0 %.
+  const gegen = (els: string[]) => quote(s => kampf(macheTeam(els, s), werksleib(), s).sieg);
+  const konter = gegen(['wasser', 'sporen', 'holz', 'stein', 'frost', 'wasser']);
+  const oental = gegen(['sporen', 'alt-tech', 'holz', 'stein', 'frost', 'wasser']);
+  imBereich('Konter-Team (Wasser, Sporen)', konter, 50, 75);
+  pruefe('das Œntal-Team hat es schwerer', konter - oental > 10, `(${konter.toFixed(0)} % vs ${oental.toFixed(0)} %)`);
+  imBereich('das Moor-Team (Frost) hilft hier nicht', gegen(['frost', 'stein', 'alt-tech', 'sporen', 'frost', 'holz']), 0, 20);
+  imBereich('ohne Wasser und Sporen kaum zu schaffen', gegen(['stein', 'alt-tech', 'holz', 'frost', 'faeulnis', 'stein']), 0, 10);
+}
+
 console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen\n`);
 process.exit(fail ? 1 : 0);

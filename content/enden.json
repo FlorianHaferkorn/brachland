@@ -1,0 +1,345 @@
+{
+  "stand": "D801, 22.12.2026: Rechnung nach A-27 (5), entschieden mit D399. Ort und Vorgabe offen (A-59), deshalb aus. Mit ?enden=1 spielbar.",
+  "aktiv": false,
+  "mindestAnteil": 0.6,
+  "ort": {
+    "id": "steigrohr",
+    "region": "fahlmoos",
+    "name": "Das Steigrohr",
+    "ort": [
+      47.787764,
+      12.054102
+    ],
+    "blick": 49,
+    "still": "Ein Rohr aus Werksstahl, das im Torf steht wie ein Schornstein ohne Haus. Es ist warm. Wer das Ohr anlegt, hört weit unten etwas zählen. Solange im Tal und im Moor noch jemand antwortet, hört es Ihnen nicht zu.",
+    "offen": "Im Rohr ist es still geworden. Unten, im Werksleib, hat das Zählen aufgehört, und etwas wartet auf den nächsten Satz. Ihr Arm weiß, wie man schreibt. Was Sie sagen, gilt für alles, was wächst."
+  },
+  "voraussetzung": [
+    {
+      "art": "regent",
+      "regent": "flussvater"
+    },
+    {
+      "art": "regent",
+      "regent": "brutmutter"
+    }
+  ],
+  "enden": [
+    {
+      "id": "zurueckdrehen",
+      "name": "Zurückdrehen",
+      "fraktion": "enklave",
+      "knopf": "Es soll werden wie früher",
+      "verschlossen": "Niemand aus den Häusern hat Ihnen gesagt, wie es früher war.",
+      "faeden": [
+        {
+          "region": "oental",
+          "wege": [
+            {
+              "alle": [
+                {
+                  "art": "auftrag",
+                  "auftrag": "die-letzte-kerbe"
+                }
+              ]
+            },
+            {
+              "alle": [
+                {
+                  "art": "regent",
+                  "regent": "flussvater"
+                }
+              ],
+              "nicht": [
+                {
+                  "art": "heile",
+                  "regent": "flussvater"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "region": "fahlmoos",
+          "wege": [
+            {
+              "alle": [
+                {
+                  "art": "auftrag",
+                  "auftrag": "der-graben-zieht-nicht"
+                }
+              ]
+            },
+            {
+              "alle": [
+                {
+                  "art": "regent",
+                  "regent": "brutmutter"
+                }
+              ],
+              "nicht": [
+                {
+                  "art": "heile",
+                  "regent": "brutmutter"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "bilder": [
+        "Das Leuchten geht zuerst. Es geht aus wie ein Licht in einem Haus, in dem jemand schlafen will.",
+        "Im Fahlmoos läuft die Pumpe. Loferer steht daneben und hört, dass nichts mehr dagegen atmet. Die Weiden am Damm sind im Mai braun.",
+        "Auf der Terrasse wird gesät. Es wächst, was in den Säcken war, und nur das. Im August kommt der Kalk, wie früher. Im September kommt die Rechnung, wie früher.",
+        "Ihr Arm ist wieder ein Arm. Nachts legen Sie manchmal das Ohr auf den Boden. Es ist wirklich niemand da."
+      ]
+    },
+    {
+      "id": "uebernehmen",
+      "name": "Übernehmen",
+      "fraktion": "erbe",
+      "knopf": "Es soll gehorchen",
+      "verschlossen": "Niemand hat Ihnen erklärt, wem Ihr Arm gehört.",
+      "faeden": [
+        {
+          "region": "oental",
+          "wege": [
+            {
+              "alle": [
+                {
+                  "art": "regent",
+                  "regent": "flussvater"
+                }
+              ],
+              "nicht": [
+                {
+                  "art": "heile",
+                  "regent": "flussvater"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "region": "fahlmoos",
+          "wege": [
+            {
+              "alle": [
+                {
+                  "art": "regent",
+                  "regent": "brutmutter"
+                }
+              ],
+              "nicht": [
+                {
+                  "art": "heile",
+                  "regent": "brutmutter"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "bilder": [
+        "Das Zählen beginnt wieder, und diesmal zählt es laut. Bei elf hält es an und wartet auf Sie.",
+        "Im Stau dreht sich nichts mehr, was nicht soll. Das Wasser steht so hoch, wie es auf der Liste steht. Der Bote trägt zum ersten Mal schmutzige Stiefel und merkt es nicht.",
+        "Die Felder kommen im Frühjahr auf den Tag. Die Tiere kommen auch. Sie stehen am Zaun in einer Reihe, bis jemand sagt, dass sie gehen dürfen.",
+        "Man grüßt Sie überall. Niemand fragt, ob Sie es noch sind, der antwortet."
+      ]
+    },
+    {
+      "id": "vollenden",
+      "name": "Vollenden",
+      "fraktion": "moenche",
+      "knopf": "Es soll zu Ende wachsen",
+      "verschlossen": "Niemand hat Ihnen gezeigt, wie man wartet.",
+      "faeden": [
+        {
+          "region": "oental",
+          "wege": [
+            {
+              "alle": [
+                {
+                  "art": "heile",
+                  "regent": "flussvater"
+                }
+              ],
+              "nicht": [
+                {
+                  "art": "misstraut",
+                  "anzahl": 40,
+                  "gewichte": {
+                    "getoetet": 1,
+                    "gereinigt": 0.25
+                  },
+                  "unberuehrtMindestens": 0.5
+                }
+              ]
+            },
+            {
+              "alle": [
+                {
+                  "art": "heile",
+                  "regent": "flussvater"
+                },
+                {
+                  "art": "auftrag",
+                  "auftrag": "was-im-heft-steht"
+                }
+              ]
+            },
+            {
+              "alle": [
+                {
+                  "art": "heile",
+                  "regent": "flussvater"
+                },
+                {
+                  "art": "finde",
+                  "fragment": "jagdhuette"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "region": "fahlmoos",
+          "wege": [
+            {
+              "alle": [
+                {
+                  "art": "heile",
+                  "regent": "brutmutter"
+                }
+              ],
+              "nicht": [
+                {
+                  "art": "misstraut",
+                  "anzahl": 40,
+                  "gewichte": {
+                    "getoetet": 1,
+                    "gereinigt": 0.25
+                  },
+                  "unberuehrtMindestens": 0.5
+                }
+              ]
+            },
+            {
+              "alle": [
+                {
+                  "art": "heile",
+                  "regent": "brutmutter"
+                },
+                {
+                  "art": "auftrag",
+                  "auftrag": "was-schon-geschluepft-ist"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "bilder": [
+        "Es wird nicht hell und nicht dunkel. Unten legt etwas den Stift weg.",
+        "Im Moor schlüpft es, eins nach dem anderen, ohne Hilfe. Die Kraniche stehen dazwischen, als wären sie nie fort gewesen.",
+        "Auf der Terrasse steht die Magd bis zu den Knöcheln im Bach und merkt, dass er sie meint. Manche gehen fort. Die meisten bleiben, und im Herbst sieht man es an den Händen.",
+        "Der Zähler legt den letzten Kiesel. Er sieht Ihnen zum ersten Mal ins Gesicht. Es ist noch eines, nur nicht mehr allein Ihres."
+      ]
+    }
+  ],
+  "aschefeld": {
+    "ort": {
+      "id": "schreibstelle",
+      "region": "aschefeld",
+      "name": "Die Schreibstelle",
+      "ort": [
+        47.795919,
+        12.120472
+      ],
+      "blick": 30,
+      "still": "An der Wand des Kesselhauses hängt ein Kasten mit einem Schlitz, so breit wie eine Karte. Darüber leuchtet: ANWESEND 1. Dahinter wird gezählt, man hört es durch das Blech. Solange hier, im Moor und im Tal noch jemand antwortet, bleibt der Schlitz zu.",
+      "offen": "Das Zählen hat aufgehört. Die Blende um den Schlitz ist hochgeklappt, dahinter ist eine runde Öffnung. Auf der Anzeige steht: VERLÄNGERUNG? Eine Tastatur gibt es nicht. Ihr Arm passt hinein, elf Millimeter Spiel auf jeder Seite."
+    },
+    "voraussetzung": [
+      {
+        "art": "regent",
+        "regent": "werksleib"
+      }
+    ],
+    "faeden": {
+      "zurueckdrehen": [
+        {
+          "alle": [
+            {
+              "art": "auftrag",
+              "auftrag": "kies-ohne-rechnung"
+            }
+          ]
+        },
+        {
+          "alle": [
+            {
+              "art": "regent",
+              "regent": "werksleib"
+            }
+          ],
+          "nicht": [
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            }
+          ]
+        }
+      ],
+      "uebernehmen": [
+        {
+          "alle": [
+            {
+              "art": "regent",
+              "regent": "werksleib"
+            }
+          ],
+          "nicht": [
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            }
+          ]
+        }
+      ],
+      "vollenden": [
+        {
+          "alle": [
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            }
+          ],
+          "nicht": [
+            {
+              "art": "misstraut",
+              "anzahl": 40,
+              "gewichte": {
+                "getoetet": 1,
+                "gereinigt": 0.25
+              },
+              "unberuehrtMindestens": 0.5
+            }
+          ]
+        },
+        {
+          "alle": [
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            },
+            {
+              "art": "auftrag",
+              "auftrag": "die-elfte-zeile"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

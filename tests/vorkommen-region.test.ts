@@ -53,6 +53,9 @@ const bericht = (region: string, art: 'gereinigt' | 'getoetet' | 'umgangen', geg
 const auftragsziel = Auftrag.parse(lies('content/auftraege/ein-gelege-ohne-fahl.json')).ziel;
 const oeffneMitSpuren = (roh: unknown) => oeffne(roh, ergaenzeStand);
 
+const MIT_ASCHEFELD = Object.entries(lies('content/vorkommen-kollisionen.json') as Record<string, string[]>)
+  .filter(([, regionen]) => regionen.includes('aschefeld')).map(([id]) => id);
+
 test('sämtliche realen Kollisionen aus Wild- und Rückkehrbestand sind getrennt und behalten Position, Stufe und Saat', () => {
   const altA = [...oental.wild, ...oental.rueckkehr], altB = [...fahlmoos.wild, ...fahlmoos.rueckkehr];
   const kennungenA = new Set(altA.map(v => v.id));
@@ -65,8 +68,10 @@ test('sämtliche realen Kollisionen aus Wild- und Rückkehrbestand sind getrennt
     neu.forEach((v, i) => {
       const ursprung = alt[i];
       deepStrictEqual({ ...v, id: vorkommenSaatId(v.id) }, ursprung);
-      equal(vorkommenRegion(v.id), kollidierend.includes(ursprung.id) ? heimisch : undefined);
-      if (!kollidierend.includes(ursprung.id)) equal(v, ursprung);
+      // Seit D886 auch Kennungen, die es im Aschefeld noch einmal gibt.
+      const getrennt = kollidierend.includes(ursprung.id) || MIT_ASCHEFELD.includes(ursprung.id);
+      equal(vorkommenRegion(v.id), getrennt ? heimisch : undefined);
+      if (!getrennt) equal(v, ursprung);
     });
   }
 });

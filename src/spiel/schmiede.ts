@@ -5,7 +5,13 @@
  * Waffe bleibt dieselbe Klasse mit denselben Fenstern (ADR-0008), sie trifft nur härter. Die Kosten
  * steigen, und der Herzfunke (selten) steckt ab Stufe 2 drin: Wer die Axt auf 3 will, muss am
  * Almsteig gewesen sein.
+ *
+ * D882: Material von Getöteten (`content/oekonomie.json`, A-28 Punkt 1) ist ein zweiter Preis neben Harz und Herzfunke.
+ * Ganz ablösen geht erst, wenn es Verhärtete in der Welt gibt: Ohne sie hat der Härtling für Stufe 3 keine Quelle, und
+ * der Herzfunke verlöre seinen einzigen Zweck.
  */
+import OEKONOMIE_ROH from '../../content/oekonomie.json';
+
 /** `speer` seit D183 — ältere Stände haben ihn nicht, darum überall `?? 0`. */
 export type WaffenStufen = { klinge: number; axt: number; speer?: number;
   /** D188: eingesetzter Kernfunke — gilt für jede Waffe (die Marke trägt ihn, nicht der Stahl). */
@@ -25,6 +31,18 @@ export function angebot(waffe: Schmiedewaffe, jetzt = 0): Angebot | null {
     : stufe === 2 ? { harzverband: 2, herzfunke: 1 } : { harzverband: 3, herzfunke: 2 };
   const name = `${WAFFENNAME[waffe]} ${['geschärft', 'gehärtet', 'meisterlich'][stufe - 1]}`;
   return { waffe, stufe, preis, name };
+}
+
+/** Derselbe Schritt, mit Material von Getöteten bezahlt (D882). */
+export function materialangebot(waffe: Schmiedewaffe, jetzt = 0): Angebot | null {
+  const a = angebot(waffe, jetzt), m = OEKONOMIE_ROH.schmiede.find(s => s.stufe === a?.stufe);
+  if (!a || !m) return null;
+  return { ...a, preis: Object.fromEntries(Object.entries(m.preis).filter((e): e is [string, number] => typeof e[1] === 'number')) };
+}
+
+/** Was die Schmiedin für diesen Beutel nimmt. Material zuerst: Es taugt zu nichts anderem, Harz heilt auch. */
+export function waehleAngebot(waffe: Schmiedewaffe, jetzt: number, beutel: Record<string, number>): Angebot | null {
+  return [materialangebot(waffe, jetzt), angebot(waffe, jetzt)].find(a => a && bezahlbar(a, beutel)) ?? null;
 }
 
 /** D188: Kernfunke einsetzen — erst, wenn der Regent besiegt ist; kostet Harz für die Fassung. */

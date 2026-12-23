@@ -1,0 +1,47 @@
+{
+  "hinweis": "Muster für neue Bewohner (D865), geprüft in tests/bewohner.test.ts. Kein Spielinhalt.",
+  "bewohner": {
+    "id": "muster-schmied", "ort": "muster-schmied", "gespraech": "muster-schmied", "stand": "Muster",
+    "tempo": { "leer": 1.2, "beladen": 0.9 },
+    "plaetze": {
+      "esse": { "wo": "an der Esse", "ort": [0, 0], "blick": 90 },
+      "bank": { "wo": "auf der Bank", "ort": [6, 2], "blick": 0 }
+    },
+    "wege": [{ "von": "esse", "nach": "bank", "punkte": [[3, 0]] }],
+    "ablaeufe": [
+      { "id": "nach-dem-riemen", "wenn": [{ "art": "merker", "merker": "riemen-gebracht", "vorHeute": true }],
+        "bloecke": [{ "ab": 0, "stationen": [{ "platz": "bank", "tut": "sitzen" }] }] },
+      { "id": "alltag", "bloecke": [
+        { "ab": 0, "stationen": [{ "platz": "esse", "tut": "drinnen" }] },
+        { "ab": 0.25, "stationen": [{ "platz": "esse", "tut": "stehen", "dauer": 90 }, { "platz": "bank", "tut": "sitzen", "dauer": 30 }] },
+        { "ab": 0.8, "stationen": [{ "platz": "esse", "tut": "drinnen" }] }] }
+    ],
+    "bemerkungen": [
+      { "wenn": [{ "art": "waffe" }], "zeilen": [{ "sagt": "Wischen Sie die ab, bevor Sie sie wegstecken." }] }
+    ]
+  },
+  "gespraech": {
+    "id": "muster-schmied", "stand": "Muster",
+    "bezuege": { "auftraege": {}, "begegnungen": {}, "fragmente": {} },
+    "merker": { "riemen-gebracht": "Der Brachgänger hat ihm beim Riemen geholfen." },
+    "einstiege": [
+      { "wenn": [{ "art": "merker", "merker": "riemen-gebracht", "vorHeute": true }], "knoten": "danach", "einmal": true },
+      { "wenn": [{ "art": "gespraeche", "max": 0 }], "knoten": "erstes" },
+      { "knoten": "arbeitet" }
+    ],
+    "listen": { "fragen": [{ "text": "„Was wird das?“", "nach": "werkstueck" }] },
+    "knoten": {
+      "erstes": {
+        "fassungen": [{ "zeilen": [{ "tut": "Er zieht an einem Riemen und schaut nicht auf." }, { "sagt": "Halten Sie das Ende einmal fest. Fester." }] }],
+        "antworten": [{ "text": "[Festhalten.]", "nach": "geholfen", "folgen": [{ "art": "merke", "merker": "riemen-gebracht" }] }],
+        "liste": "fragen"
+      },
+      "geholfen": { "fassungen": [{ "zeilen": [{ "sagt": "Passt. Der hält jetzt bis zum Winter." }] }], "liste": "fragen" },
+      "werkstueck": { "fassungen": [
+        { "zeilen": [{ "sagt": "Eine Schnalle, für den Wirt. Die alte hat er im Heu verloren." }] },
+        { "zeilen": [{ "sagt": "Immer noch die Schnalle. Der Dorn ist mir abgebrochen." }] }] },
+      "danach": { "fassungen": [{ "zeilen": [{ "sagt": "Der Riemen sitzt. Setzen Sie sich, die Bank ist warm." }] }], "liste": "fragen" },
+      "arbeitet": { "still": true, "fassungen": [{ "zeilen": [{ "tut": "Er nickt und feilt weiter." }] }], "liste": "fragen" }
+    }
+  }
+}

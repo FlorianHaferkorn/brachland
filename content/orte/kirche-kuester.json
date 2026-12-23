@@ -1,0 +1,13 @@
+{
+  "id": "kirche-kuester",
+  "region": "aschefeld",
+  "art": "bewohner",
+  "name": "Der Küster",
+  "ort": [
+    47.804018,
+    12.116892
+  ],
+  "text": "Er kehrt Asche vom Kirchhof, ein Eimer ist schon voll. Morgen kann er wieder anfangen. Zum Gießen ist sie gut, sagt er, die Dahlien waren noch nie so hoch.",
+  "figur": "bauer",
+  "blick": 90
+}

@@ -17,6 +17,7 @@
  * heute — Menü-Dokument §8 Phase 0.1); der Kampfton ist neu und hat kein „heute“.
  */
 import { audiogeraet } from './audiogeraet.js';
+import { meldeUntertitel } from './untertitel.js';
 import { ORTS_BILDTAKT_AN } from '../world/echt.js';
 import ROH from '../../content/kampfton.json';
 import type { Kampfton as KampftonDaten } from '../data/schema.js';
@@ -157,6 +158,12 @@ function lade(datei: string): void {
     .catch(() => { puffer.set(datei, 'fehlt'); });
 }
 
+/** D824: Ausgang des Effekte-Busses für erzeugte Klänge; `null`, solange der Ton nicht entsperrt ist. */
+export function effekteAusgang(): { ctx: AudioContext; bus: AudioNode } | null {
+  const c = kontext();
+  return c && bus && c.state === 'running' ? { ctx: c, bus } : null;
+}
+
 /** Alle Dateien vorladen — beim Betreten des Kampfplatzes, damit der erste Hieb nicht stumm bleibt. */
 export function ladeKampfton(): void {
   if (!kontext()) return;
@@ -165,6 +172,10 @@ export function ladeKampfton(): void {
 
 /** Ein Ereignis hörbar machen; `verzoegerung` in s (der Schritt am Ende der Rolle). */
 export function spieleKampfton(e: KampfEreignis, verzoegerung = 0): void {
+  // D821: auch ohne Ton (stumm, ohne Gerät) lesbar.
+  if (e.art === 'parade') meldeUntertitel('Klirren — pariert', 4);
+  else if (e.art === 'block') meldeUntertitel('Dumpfer Schlag — abgefangen', 4);
+  else if (e.art === 'erlitten') meldeUntertitel('Treffer — du wirst getroffen', 4);
   const c = kontext();
   if (!c || !bus || c.state !== 'running') return;
   const plan = planeKlang(e, Math.random, zuletzt);

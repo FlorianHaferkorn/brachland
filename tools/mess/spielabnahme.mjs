@@ -27,7 +27,7 @@ const ZEITLIMIT = 30_000;
 const KURZFAELLE = ['start', 'magd', 'fund', 'rast', 'speicherfehler', 'editor', 'hinreise', 'rueckreise', 'offline', 'brutmutter', 'reinigung', 'spaetheilung', 'verlauf', 'ankunftsfehler',
   'reiseneustart', 'sitzungsfehler', 'regentenwahl', 'torfstadel', 'hinterauer',
   'talrast', 'aufwachreise', 'torfkern', 'altproben', 'wegkarte', 'ankunftszuflucht'];
-const FAELLE = [...KURZFAELLE, 'moorkader', 'moorweiter', 'eimischweg', 'eirast', 'eiersatz', 'eiaufbruch', 'eisuche', 'eiheimweg', 'eiabgabe', 'moorgelege', 'moorkapitel', 'wirtwechsel', 'stadelabbruch', 'molchschutz', 'nordmolch', 'weltabriss', 'startpad', 'wehrwechsel', 'wildabstand', 'dienstkarte', 'altadresse', 'wehrpad', 'wehrtasten', 'kartenfokus', 'feldbuch-gross', 'feldbuch-klein', 'stadelwandel', 'mooraufbruch', 'moorgrenze', 'moorheimkehr', 'wehrsieg', 'siegrast', 'heilrast', 'molchzug', 'molchrest', 'molchsperre', 'beckenoffline', 'zieloffline', 'sitzungslesefehler', 'moorproben', 'schmalekarte', 'menuepause', 'menue-pad', 'torfweg', 'tageslauf', 'beckenweg', 'molchrueckkehr', 'aufwachfehler', 'aufwachschreibung', 'beckenrast', 'beckenabbruch', 'regentenwahl-pad', 'heimkehr', 'umweltsturz', 'sturzschreibung', 'werkstor', 'oental-antritt', 'wirt-fokus', 'wirt-pad-akkord', 'fund-pad-rueckkehr', 'talweg-steuerung', 'spind', 'spind-zu', 'menue-seiten', 'platzwechsel', 'tauchgang', 'tauchrast', 'spindweg', 'leerstart', 'hinterauer-bericht', 'zweittab', 'zweitreise', 'wehrfurt', 'teichlot', 'moorfurt', 'moorlot', 'doppelsperre', 'kulturweg', 'werkbericht', 'bote-heimkehr', 'fundposition', 'offlineheimkehr', 'offlinealtstand', 'offlineneuerstand', 'zweittaboffline'];
+const FAELLE = [...KURZFAELLE, 'moorkader', 'moorweiter', 'eimischweg', 'eirast', 'eiersatz', 'eiaufbruch', 'eisuche', 'eiheimweg', 'eiabgabe', 'moorgelege', 'moorkapitel', 'wirtwechsel', 'stadelabbruch', 'molchschutz', 'nordmolch', 'weltabriss', 'startpad', 'wehrwechsel', 'wildabstand', 'dienstkarte', 'altadresse', 'wehrpad', 'wehrtasten', 'kartenfokus', 'feldbuch-gross', 'feldbuch-klein', 'stadelwandel', 'mooraufbruch', 'moorgrenze', 'moorheimkehr', 'wehrsieg', 'siegrast', 'heilrast', 'molchzug', 'molchrest', 'molchsperre', 'beckenoffline', 'zieloffline', 'sitzungslesefehler', 'moorproben', 'schmalekarte', 'menuepause', 'menue-pad', 'torfweg', 'tageslauf', 'beckenweg', 'molchrueckkehr', 'aufwachfehler', 'aufwachschreibung', 'beckenrast', 'beckenabbruch', 'regentenwahl-pad', 'heimkehr', 'umweltsturz', 'sturzschreibung', 'werkstor', 'oental-antritt', 'wirt-fokus', 'wirt-pad-akkord', 'fund-pad-rueckkehr', 'talweg-steuerung', 'spind', 'spind-zu', 'menue-seiten', 'menue-tasten', 'wirt-tasten', 'platzwechsel', 'tauchgang', 'tauchrast', 'spindweg', 'leerstart', 'hinterauer-bericht', 'zweittab', 'zweitreise', 'wehrfurt', 'teichlot', 'moorfurt', 'moorlot', 'doppelsperre', 'kulturweg', 'werkbericht', 'bote-heimkehr', 'fundposition', 'offlineheimkehr', 'offlinealtstand', 'offlineneuerstand', 'zweittaboffline'];
 const TYPEN = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json',
@@ -434,7 +434,7 @@ async function pruefdaten() {
         ...staende.wehrsieg.spiel, beutel: { ...staende.wehrsieg.spiel.beutel, kraeutersud: 2 },
       }),
       wehrtasten: staende.wehrsieg, wehrpad: staende.wehrsieg, kartenfokus: staende.kulturweg, spindweg: staende['spind-zu'], zweittab: staende['wirt-fokus'],
-      zweittaboffline: staende['wirt-fokus'], zweitreise: staende.hinreise, leerstart: staende.wegkarte, platzwechsel: staende.wegkarte, 'menue-seiten': staende.wegkarte, 'menue-pad': staende.wegkarte, menuepause: staende.wegkarte, schmalekarte: staende.wegkarte, zieloffline: staende.hinreise, sitzungslesefehler: staende.hinreise, doppelsperre: staende.hinreise, beckenabbruch: staende.beckenrast, torfweg: staende.hinreise, tageslauf: staende.hinreise,
+      zweittaboffline: staende['wirt-fokus'], zweitreise: staende.hinreise, leerstart: staende.wegkarte, platzwechsel: staende.wegkarte, 'menue-seiten': staende.wegkarte, 'menue-pad': staende.wegkarte, 'menue-tasten': staende.wegkarte, 'wirt-tasten': staende['wirt-fokus'], menuepause: staende.wegkarte, schmalekarte: staende.wegkarte, zieloffline: staende.hinreise, sitzungslesefehler: staende.hinreise, doppelsperre: staende.hinreise, beckenabbruch: staende.beckenrast, torfweg: staende.hinreise, tageslauf: staende.hinreise,
       aufwachfehler: staende.molchrueckkehr, aufwachschreibung: staende.molchrueckkehr,
       umweltsturz: staende.molchrueckkehr, sturzschreibung: staende.molchrueckkehr,
       ankunftszuflucht: staende.aufwachreise, offlineheimkehr: staende.moorgrenze },
@@ -451,7 +451,7 @@ async function pruefdaten() {
 }
 
 /** Nur Dateien aus dem vorhandenen Build. Auch Browseranfragen an Fremdhosts enden hier. */
-async function bereitstellen(dist, verlaufcache) {
+export async function bereitstellen(dist, verlaufcache, anschluss = 0) {
   const wurzel = await realpath(dist);
   for (const datei of ['index.html', 'sw.js', 'manifest.webmanifest']) {
     assert((await stat(resolve(wurzel, datei))).isFile(), 'Produktionsbuild fehlt: ' + datei);
@@ -492,7 +492,7 @@ async function bereitstellen(dist, verlaufcache) {
     }
   });
   server.on('connect', (_anfrage, socket) => socket.destroy());
-  server.listen(0, HOST);
+  server.listen(anschluss, HOST);
   await once(server, 'listening');
   ursprung = 'http://' + HOST + ':' + server.address().port;
   return {
@@ -512,7 +512,7 @@ function browserSpeicher(ursprung, schluessel, huelle, zweite = []) {
   }] }] };
 }
 
-function liesFassungen(seite, schluessel) {
+export function liesFassungen(seite, schluessel) {
   return seite.evaluate(async ({ bank, version, laden, schluessel }) => {
     const db = await new Promise((ok, fehler) => {
       const oeffnen = indexedDB.open(bank, version);
@@ -533,7 +533,7 @@ function liesFassungen(seite, schluessel) {
 }
 
 /** Wartet auf veröffentlichte Daten, ohne einen erfolgreichen Commit aus einer Wartezeit abzuleiten. */
-async function warteFassungen(seite, daten, passt, beschreibung, zeitlimit = ZEITLIMIT) {
+export async function warteFassungen(seite, daten, passt, beschreibung, zeitlimit = ZEITLIMIT) {
   const ende = Date.now() + zeitlimit;
   do {
     const fassungen = await liesFassungen(seite, daten.schluessel);
@@ -557,7 +557,7 @@ async function naechstenPutAbbrechen(seite, key, methode = 'put') {
   }, { key, methode, bank: DATENBANK, laden: LADEN });
 }
 
-const spielbar = async seite => {
+export const spielbar = async seite => {
   await seite.getByRole('button', { name: 'Menü', exact: true }).waitFor();
   await seite.locator('canvas').first().waitFor();
 };
@@ -1334,6 +1334,102 @@ const laeufe = {
     await reiter('karte').waitFor();
     await seite.keyboard.press('Escape');
     await spielfeldFrei();
+  },
+
+  /** D823 · Nur Tastatur: jedes Register und jede Unterseite öffnen, alle Knöpfe per Tab erreichen, Fokus sichtbar. */
+  async 'menue-tasten'({ seite, oeffne }) {
+    await oeffne(); await spielbar(seite);
+    const taste = t => seite.keyboard.press(t);
+    const dialog = seite.getByRole('dialog');
+    const rundgang = async ansicht => {
+      await seite.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))));
+      const soll = await dialog.evaluate(d => {
+        let n = 0;
+        for (const el of d.querySelectorAll('button:not(:disabled), input:not(:disabled), summary, a[href]')) {
+          const r = el.getBoundingClientRect();
+          if (r.width && r.height && getComputedStyle(el).visibility !== 'hidden') el.dataset.rundgang = String(n++);
+        }
+        return n;
+      });
+      const erreicht = new Set(), blind = [];
+      for (let i = 0; i < soll * 2 + 8 && erreicht.size < soll; i++) {
+        await taste('Tab');
+        const f = await seite.evaluate(() => {
+          const el = document.activeElement, s = getComputedStyle(el);
+          return { drin: !!el.closest('[role=dialog]'), nr: el.dataset.rundgang,
+            sichtbar: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 || s.boxShadow !== 'none',
+            name: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 40) };
+        });
+        assert(f.drin, ansicht + ': der Fokus verlässt den Dialog bei „' + f.name + '“');
+        if (f.nr === undefined) continue;
+        erreicht.add(f.nr);
+        if (!f.sichtbar) blind.push(f.name);
+      }
+      assert.equal(erreicht.size, soll, ansicht + ': per Tab erreichte Bedienelemente');
+      assert.deepEqual([...new Set(blind)], [], ansicht + ': Fokus ohne sichtbaren Rahmen');
+      console.log('Tastatur', ansicht, erreicht.size + '/' + soll);
+      await dialog.evaluate(d => d.querySelectorAll('[data-rundgang]').forEach(el => delete el.dataset.rundgang));
+    };
+    const aufFokus = async sel => {
+      // Nach einem Seitenwechsel sperrt das Feldbuch Eingaben für zwei Bilder.
+      await seite.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))));
+      const gesehen = [];
+      for (let i = 0; i < 40; i++) {
+        const [da, name] = await seite.evaluate(s => [document.activeElement.matches(s),
+          document.activeElement.tagName + ':' + (document.activeElement.dataset.menueFokus ?? document.activeElement.textContent.trim().slice(0, 20))], sel);
+        if (da) return;
+        gesehen.push(name);
+        await taste('Tab');
+      }
+      assert.fail('Per Tab nicht erreichbar: ' + sel + ' · Weg: ' + gesehen.slice(0, 14).join(' | '));
+    };
+    await taste('Escape');
+    await seite.locator('[data-menue-reiter="karte"]:focus').waitFor({ timeout: 5000 });
+    for (const reiter of ['karte', 'beutel', 'heft']) {
+      await aufFokus('[data-menue-reiter="' + reiter + '"]');
+      await taste('Enter');
+      await seite.locator('[data-menue-reiter="' + reiter + '"][aria-pressed="true"]').waitFor();
+      await rundgang(reiter);
+    }
+    for (const unter of ['spielstaende', 'einstellungen', 'steuerung']) {
+      await aufFokus('[data-menue-fokus="' + unter + '"]');
+      await taste('Enter');
+      // „Steuerung“ öffnet die Einstellungen und setzt den Fokus gleich auf die Belegung.
+      await seite.locator('[data-menue-fokus="' + (unter === 'steuerung' ? 'steuerung' : 'zurueck') + '"]:focus').waitFor({ timeout: 3000 });
+      await rundgang(unter);
+      await taste('Escape');
+      await seite.locator('[data-menue-fokus="' + unter + '"]:focus').waitFor({ timeout: 3000 });
+    }
+    await taste('Escape');
+    await seite.getByRole('dialog').waitFor({ state: 'hidden', timeout: 5000 });
+    await seite.locator('main[aria-label="Spielfeld"]:focus').waitFor({ timeout: 5000 });
+  },
+
+  /** D823 · Nur Tastatur: Wirt ansprechen, Auftrag annehmen und abgeben, schliessen. */
+  async 'wirt-tasten'({ seite, oeffne, daten }) {
+    await oeffne(); await spielbar(seite);
+    const taste = t => seite.keyboard.press(t);
+    const dialog = seite.getByRole('dialog', { name: daten.wirt.name, exact: true });
+    await seite.locator('[data-ort="dorf-wirt"]').waitFor();
+    for (const ende of ['Escape', 'Enter']) {
+      await taste('f');
+      await dialog.locator('button:focus').waitFor();
+      if (ende === 'Escape') {
+        for (const [aktion, lage] of [['Annehmen', 'angenommen'], ['Abschließen', 'abgeholt']]) {
+          for (let i = 0; i < 12 && await seite.evaluate(() => document.activeElement.textContent.trim()) !== aktion; i++) await taste('Tab');
+          assert.equal(await seite.evaluate(() => document.activeElement.textContent.trim()), aktion);
+          await taste('Enter');
+          await warteFassungen(seite, daten, ([h]) => h?.spiel.auftraege['die-letzte-kerbe'] === lage, 'Auftragsstand beim Wirt');
+        }
+        await taste('Escape');
+      } else {
+        for (let i = 0; i < 12 && !(await seite.evaluate(() => document.activeElement.textContent)).includes('Schließen'); i++) await taste('Tab');
+        await dialog.locator('button:focus').filter({ hasText: 'Schließen' }).waitFor({ timeout: 3000 });
+        await taste('Enter');
+      }
+      await dialog.waitFor({ state: 'hidden' });
+      await seite.locator('[data-ort="dorf-wirt"]:focus').waitFor();
+    }
   },
 
   async tauchgang({ seite, oeffne, daten }) {
@@ -3662,7 +3758,8 @@ async function main() {
   } finally { await server.schliesse(); }
 }
 
-main().catch(fehler => {
+// Beim Einbinden durch `kapitelreise.ts` nur die Helfer liefern, keinen Lauf starten.
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main().catch(fehler => {
   console.error(fehler.message);
   process.exitCode = 1;
 });

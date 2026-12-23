@@ -1,0 +1,14 @@
+{
+  "id": "moosrain-grabenmeister",
+  "region": "fahlmoos",
+  "art": "bewohner",
+  "name": "Loferer, Grabenmeister",
+  "ort": [
+    47.788168,
+    12.065533
+  ],
+  "text": "Er steht mit dem Spaten am trockenen Rand und sieht dem Wasser zu, wie es nicht abläuft. Sein Vater hat hier Kartoffeln gebaut. Er sagt: Das war einmal Land.",
+  "figur": "bauer",
+  "blick": 21,
+  "gang": 3
+}

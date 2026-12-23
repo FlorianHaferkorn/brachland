@@ -147,6 +147,8 @@ export interface KampfProps {
   seed?: number;
   /** Fangbar? Verwachsene und Regenten sind es nicht. */
   fangbar?: boolean;
+  /** D881: Auftragstier. Der Fang reinigt es und lässt es frei, auch bei vollem Team. */
+  reinigt?: boolean;
   /** Aussehen je Kämpfer-ID. Fehlt es, bleibt die Bühne leer und es gibt nur Text. */
   bild?: (kaempferId: string) => KaempferBild | null;
   /** Beutel: Gegenstand-ID zu Anzahl. Ohne Beutel gibt es keinen Gegenstand-Knopf. */
@@ -164,11 +166,12 @@ export interface KampfProps {
 }
 
 export function Kampfbildschirm({
-  team: einstieg, gegner, seed = 1, fangbar = true, bild, beutel, onVerbraucht, narbeFuer, onEnde,
+  team: einstieg, gegner, seed = 1, fangbar: insTeam = true, reinigt = false, bild, beutel, onVerbraucht, narbeFuer, onEnde,
 }: KampfProps) {
   // Beim Öffnen zählt das erste lebende Tier. Danach gehört der aktive Platz
   // diesem Kampf, auch wenn ein Beutelzug die übergeordnete Szene neu zeichnet.
   const [team] = useState(einstieg);
+  const fangbar = insTeam || reinigt;
   const [, neuZeichnen] = useState(0);
   const rahmen = useRef<HTMLDivElement>(null);
   const rueckfokus = useRef<'wechsel' | 'beutel' | null>(null);
@@ -509,7 +512,7 @@ export function Kampfbildschirm({
               color: fangbar ? FARBE.signal : '#4a544f',
             }}>
             {fangbar
-              ? `Fangen — ${Math.round(Math.min(0.95, fangchance(gegner) + fangBonus) * 100)} %`
+              ? `${reinigt ? 'Reinigen' : 'Fangen'} — ${Math.round(Math.min(0.95, fangchance(gegner) + fangBonus) * 100)} %`
               : 'nicht fangbar'}
           </button>
           <button data-kampf-ausloeser="beutel" onClick={() => setBeutelOffen(true)}
@@ -614,7 +617,7 @@ export function Kampfbildschirm({
             fontSize: 18, fontWeight: 600,
           }}>
             {ende === 'sieg' ? 'Gegner besiegt'
-              : ende === 'gefangen' ? `${gegner.name} ist jetzt bei dir`
+              : ende === 'gefangen' ? reinigt ? `${gegner.name} ist wieder rein` : `${gegner.name} ist jetzt bei dir`
               : ende === 'flucht' ? 'Zurückgezogen'
               : 'Niederlage'}
           </div>

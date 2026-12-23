@@ -1,7 +1,7 @@
 import { torfstadelWandel } from './spiel/torfstadel-wandel.js';
 import { fahlmoosRueckmeldungAmOrt } from './spiel/fahlmoos-rueckmeldung.js';
 import type { Platzwechsel } from './spiel/spielplatz.js';
-import { fahlmoosAuftragstaten, fahlmoosHeilhinweis } from './spiel/fahlmoos-heilweg.js';
+import { fahlmoosHeilhinweis } from './spiel/fahlmoos-heilweg.js';
 import { mooruebergang } from './spiel/mooruebergang.js';
 import { fahlmoosKapitelweg } from './spiel/fahlmoos-kapitelweg.js';
 import { fahlmoosHeimwegVorOrt, fahlmoosNordhangweg } from './spiel/fahlmoos-wegtext.js';
@@ -20,6 +20,9 @@ import { WEITE_WEIT } from './scenes/sichtweiten.js';
 import { Witterung } from './ui/Witterung.js';
 import { Spielerwerte } from './ui/Spielerwerte.js';
 import './ui/Spielerwerte.css';
+import './ui/Weltoberflaeche.css';
+import { Untertitel } from './ui/Untertitel.js';
+import { taktUmwelt } from './ton/umwelt.js';
 import './ui/Spielmenue.css';
 import { Kampfanzeige, type KampfStand } from './ui/Kampfanzeige.js';
 import { Stockanzeige } from './ui/Stockanzeige.js';
@@ -28,13 +31,23 @@ import { abgeschaltet } from './scenes/abschalter.js';
 import type { Stoecke } from './spieler/steuerung.js';
 import { neueAusdauer, type Ausdauer } from './spieler/ausdauer.js';
 import type { Vorkommen } from './world/vorkommen.js';
-import { KREATUREN, REGENTEN, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN,
+import { KREATUREN, REGENTEN, GEGENSTAENDE, BEWOHNER, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN, ENDEN, STUECK,
          REVIERWELT, REVIERREGELN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
 import { NARBE, type Ort } from './data/schema.js';
 import { stationVon } from './spiel/wanderfiguren.js';
+import { MULDE_ANFANG, muldenschritt, stueckausgang, stueckstimme, stuecktiere } from './spiel/stueck.js';
+import { benutzeEimer, EIMERWORT } from './spieler/benutzeEimer.js';
+import { endenAktiv, endenlage, entscheidungReif } from './spiel/enden.js';
+import { Abspann } from './ui/Abspann.js';
+import { auftragstiereAus, brueckeAktiv, giltAuftrag, wirdGereinigt } from './spiel/aufnahmebruecke.js';
+import { auftragstatenAus, tatenAus } from './spiel/auftragstaten.js';
 import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, reviereBeiRast } from './spiel/fahlmoos-zuwanderung.js';
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
+import { Bemerkung, Gespraech } from './ui/Gespraech.js';
+import { benutzeBewohner, mitUhr, schlafe, stelleUhr, UHR } from './bewohner/benutzeBewohner.js';
+import { BEWOHNER_AN } from './bewohner/gang.js';
+import { TAG_SEKUNDEN } from './bewohner/uhr.js';
 import { OrtsEingabe, ortsFokus, ortsTastenhinweis } from './ui/ortsEingabe.js';
 import { Aufwachdialog } from './ui/Aufwachdialog.js';
 import { starteAufwachPad } from './ui/aufwachbedienung.js';
@@ -45,16 +58,17 @@ import { RegentenDialog } from './ui/RegentenDialog.js';
 import { RegentenPad } from './ui/regentenPad.js';
 import { RegentenEingabe, regentenAktionen, type Regentenaktion, type RegentenAuswahl } from './ui/regentenEingabe.js';
 import { Stube } from './ui/Stube.js';
-import { beiGeber, type Taten } from './spiel/auftraege.js';
+import { beiGeber } from './spiel/auftraege.js';
 import { auftragsmarke } from './spiel/auftragspeilung.js';
 import { protokollAmRegenten, protokollNachAnsprache } from './spiel/regentenprotokoll.js';
-import { fehlende, regentAbgeschlossen, regentenfortschritt, regentenlage, wildZustand } from './spiel/heilung.js';
+import { fehlende, regentAbgeschlossen, regentenfortschritt, regentenlage, idAnteil, wildZustand } from './spiel/heilung.js';
 import { Menue } from './ui/Menue.js';
 import { fokussiereSpielfeld, MenueSchalter } from './ui/menueSchalter.js';
 import { besteReittier, REITPROBE, type Reitkandidat } from './spiel/reiten.js';
 import { gleiterFrei as gleiterOffen, GLEIT_VERHAELTNIS } from './spieler/gleiten.js';
 import { BEWEGUNG } from './spieler/tempo.js';
 import { koerperFolge } from './spieler/bewegung.js';
+import { ausStand, mitVorrat, sturz, VOLL } from './kampf/lebensvorrat.js';
 import { reitsitz } from './world/kreaturgestalt.js';
 import { erfahrungAusSieg, gutschrift, mutationBei } from './spiel/fortschritt.js';
 import { beute } from './spiel/gegenstaende.js';
@@ -64,11 +78,11 @@ import type { KaempferBild } from './ui/Kampfbuehne.js';
 import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
-import { angebot, bezahlbar, bezahle, KEINE_STUFEN } from './spiel/schmiede.js';
+import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
 import { GEGNER_ARTEN, wildbegegnungsArt, type GegnerArt } from './kampf/gegnerregister.js';
 import { neuerKampfabschluss, type Kampfabschluss, type Kampfmeldung } from './kampf/kampfabschluss.js';
-import { folgenDerBegegnung, teileBeute, SCHMIEDE_WAEHRUNG } from './spiel/begegnungen.js';
+import { folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG } from './spiel/begegnungen.js';
 import { markenFassung, markenLadung } from './spiel/marke.js';
 import { setzeHeldWahl, STANDARD_HELD } from './spieler/held.js';
 import { beobachteSpeicher, reisebeleg, fremderStand, speicherproblem, aktiverPlatz, wechsleSpielplatz, starteLeerenSpielplatz, ladeStand, schreibeBestaetigt, LEERER_STAND, letzteMeldungen,
@@ -79,7 +93,7 @@ import { lokaleVorkommenVermerke, vorkommenSaatId } from './world/vorkommen-id.j
 import { ergaenzeOentalProben } from './spiel/oental-probenstand.js';
 import { istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.js';
 import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/tauchzeug-spind.js';
-import { oentalAuftragstaten, oentalWegtext } from './spiel/oental-wegtext.js';
+import { oentalWegtext } from './spiel/oental-wegtext.js';
 import { AKTIVE_REGION, adresseFuer, ankunft, inRegion, nachbarAn, type Seite } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
@@ -126,14 +140,9 @@ const REGENTENTEXTE = REGENTEN.get(REGENT_ID)?.ortstexte;
 const REGENTENKARTE = {
   position: 'fixed', right: 'max(16px, env(safe-area-inset-right, 0px))',
   bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
-  background: '#101a17f2', border: '1px solid #43584e', borderRadius: 12,
   padding: 14, display: 'flex', flexDirection: 'column', gap: 9,
-  width: 'min(265px, 72vw)', boxSizing: 'border-box', maxHeight: 'calc(100dvh - 100px)',
+  width: 'min(265px, 72vw)', maxHeight: 'calc(100dvh - 100px)',
   overflowY: 'auto', textAlign: 'center',
-} as const;
-const REGENTENKNOPF = {
-  minHeight: 40, padding: '4px 12px', borderRadius: 8, fontSize: 13,
-  color: '#dceae3', background: '#202e26', border: '1px solid #53675b',
 } as const;
 /** Was in dieser Region streift, liegt und wohnt. Alles andere steht in fremden Metern. */
 const HIESIGE_KREATUREN = STREUNENDE.filter(k => REGION?.kreaturen.includes(k.id));
@@ -141,6 +150,10 @@ const HIESIGE_FRAGMENTE = inRegion(FRAGMENTE.values(), AKTIVE_REGION);
 const HIESIGE_ORTE = inRegion(ORTE.values(), AKTIVE_REGION);
 const HIESIGE_AUFTRAEGE = inRegion(AUFTRAEGE, AKTIVE_REGION);
 const HIESIGE_WANDERFIGUREN = inRegion(WANDERFIGUREN, AKTIVE_REGION);
+const AUFNAHMEBRUECKE = brueckeAktiv(typeof location === 'undefined' ? '' : location.search);
+/** D801: Ort der Entscheidung, Vorgabe aus (`content/enden.json` `aktiv`, zur Probe `?enden=1`). */
+const ENDORT: Ort | null = endenAktiv(ENDEN, typeof location === 'undefined' ? '' : location.search) && ENDEN.ort.region === AKTIVE_REGION
+  ? { id: ENDEN.ort.id, region: ENDEN.ort.region, art: 'bewohner', name: ENDEN.ort.name, ort: ENDEN.ort.ort, blick: ENDEN.ort.blick, text: ENDEN.ort.still } : null;
 /**
  * Kampf Stufe 1 (ADR-0007): `?kampf=1` stellt zwei Übungsgegner vor den
  * Startpunkt. Hinter einem Schalter, bis Fassade und Gegnerbestand stehen.
@@ -156,8 +169,9 @@ const KAMPF_LISTE = (KAMPF_PARAM ?? '').split(',').filter((a): a is GegnerArt =>
 const RUDEL = KAMPF_PARAM === 'rudel';
 const KAMPFPLATZ = KAMPF_PARAM === '1' || RUDEL || KAMPF_LISTE.length > 0;
 const KAMPF_AUFSTELLUNG: readonly GegnerArt[] = RUDEL ? ['wolf', 'wolf', 'wolf']
-  : KAMPF_LISTE.length === 1 ? [KAMPF_LISTE[0], KAMPF_LISTE[0]]
-  : KAMPF_LISTE.length > 1 ? KAMPF_LISTE.slice(0, 3) : ['keiler', 'grathorn'];
+  // D791: Eine Wachlinie steht allein an ihrem Posten.
+  : KAMPF_LISTE.length === 1 && KAMPF_LISTE[0] !== 'wachwolf' ? [KAMPF_LISTE[0], KAMPF_LISTE[0]]
+  : KAMPF_LISTE.length > 0 ? KAMPF_LISTE.slice(0, 3) : ['keiler', 'grathorn'];
 
 /**
  * Absetzpunkt aus der Adresse: `?absetzen=x,z` in Weltmetern.
@@ -198,7 +212,6 @@ const MESSADRESSE = ['absetzen', 'kampf', 'stimmung', 'kamera', 'zeit', 'ansicht
 /** `?waffenstufe=3`: beide Waffen auf dieser Stufe (Messlauf, D178). */
 const WAFFENSTUFE_PROBE = (() => { const w = new URLSearchParams(location.search).get('waffenstufe'); return w === null ? undefined : { klinge: Number(w), axt: Number(w), speer: Number(w) }; })();
 /** Länge eines Spieltags in Sekunden (D178): 24 Minuten, ein Abend dauert damit gut 5. */
-const TAG_SEKUNDEN = 24 * 60;
 /**
  * Ist am Lager jemand? Bis D177 stand ein Sieg in `besiegt` und galt für immer; seit D178 zählt die
  * Zeit in `lagerSieg`. Ein alter Eintrag in `besiegt` ohne Zeit gilt als lange her.
@@ -336,8 +349,8 @@ function App() {
   const hatTauchzeug = (stand?.beutel[BEWEGUNG.kaelte.anzug] ?? 0) > 0;
   const tauchlage = useRef<Tauchlage>('land');
   const speichereStand = useCallback<typeof schreibeImDokument>((s, opt) =>
-    speichereImDokument((s.beutel[BEWEGUNG.kaelte.anzug] ?? 0) > 0
-      ? { ...s, tauchluft: tauchluft.current } : s, opt), []);
+    speichereImDokument(mitUhr((s.beutel[BEWEGUNG.kaelte.anzug] ?? 0) > 0
+      ? { ...s, tauchluft: tauchluft.current } : s), opt), []);
   const [lehrblick, setLehrblick] = useState<number>();
   const [aufwachziel, setAufwachziel] = useState<{ ort: string; region: string } | null>(null);
   const aufwachFahrt = useRef(false);
@@ -357,6 +370,7 @@ function App() {
   const ortdialog = useRef<HTMLDivElement>(null);
   const aufwachdialog = useRef<HTMLDivElement>(null);
   const protokollknopf = useRef<HTMLButtonElement>(null);
+  const eimerknopf = useRef<HTMLButtonElement>(null);
   const regentenwahlknopf = useRef<HTMLButtonElement>(null);
   const regentenRueckkehr = useRef(false);
   const [regententasten] = useState(() => new RegentenEingabe());
@@ -377,7 +391,10 @@ function App() {
       ?.querySelectorAll<HTMLButtonElement | HTMLAnchorElement>('button, a[data-aufwachaktion]') ?? []),
     () => document.activeElement,
   ));
+  /** D864: Weggehen aus einem Gespräch hält das Gedächtnis fest. */
+  const gespraechEnde = useRef(() => {});
   const schliesseOrtsfenster = useCallback(() => {
+    gespraechEnde.current();
     orttasten.schliesst();
     setOrtOffen(null);
   }, [orttasten]);
@@ -438,7 +455,7 @@ function App() {
   useEffect(() => fundtasten.binde(window, schliesseFundtext, () => !aufwachdialog.current), [fundtasten, schliesseFundtext]);
   useEffect(() => {
     const aktionsknopf = () => ortsOderReiseknopf(
-      ortknopf.current ?? protokollknopf.current ?? regentenwahlknopf.current, reiseknopf.current, document.activeElement);
+      ortknopf.current ?? protokollknopf.current ?? regentenwahlknopf.current ?? eimerknopf.current, reiseknopf.current, document.activeElement);
     const regentenangebot = () => !!regentenwahlknopf.current && aktionsknopf() === regentenwahlknopf.current;
     return orttasten.binde(window, {
       fundAktiv: () => !aufwachdialog.current && fundtasten.istAktiv(),
@@ -495,6 +512,8 @@ function App() {
   /** Stand des Echtzeitkampfs für die Anzeige. Nur mit `?kampf=1` belegt. */
   const kampfStand = useRef<KampfStand | null>(null);
   const weltleben = useRef<{ wert: number; maximum: number } | null>(null);
+  /** D780: Lebensvorrat der Spielfigur als Anteil, über Begegnungen und Neuladen hinweg. */
+  const lebensvorrat = useRef(VOLL);
   /** Erfahrung je Teamplatz. Parallel zum Team, weil `Kaempfer` sie nicht kennt. */
   const erfahrungRef = useRef<number[]>([]);
 
@@ -737,6 +756,8 @@ function App() {
         : ergaenzeOentalProben(geladen ?? LEERER_STAND);
       setLehrblick(anfang && s.position[0] === anfang[0] && s.position[1] === anfang[1] ? beginn?.blick : undefined);
       tauchluft.current = neueTauchluft(s.tauchluft);
+      lebensvorrat.current = ausStand(s.leben);
+      if (BEWOHNER_AN && !MESSADRESSE) setTageszeit(stelleUhr(s));
       setStand(s);
       // D175: Figur aus dem Stand; bei Messadressen die Vorgabe, damit kein Editor den Lauf anhält.
       if (s.held) setzeHeldWahl(s.held);
@@ -840,7 +861,7 @@ function App() {
   }) : []), [unberuehrtAnteil, stand?.fragmente, stand?.regenten, stand?.geheilt, stand?.auftraege, stand?.besiegt, stand?.gefangen, stand?.gereinigt, stand?.begegnungen]);
   /** Ort oder Wanderfigur zu einer ID aus der Szene. */
   const ortVon = useCallback((id: string | null): Ort | undefined =>
-    (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) : undefined), [figurOrte]);
+    (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) ?? (ENDORT?.id === id ? ENDORT : undefined) : undefined), [figurOrte]);
 
   /**
    * Zufluchten und Bewohner in Weltkoordinaten.
@@ -851,7 +872,7 @@ function App() {
    */
   const ortsmarken = useMemo(
     () => (welt
-      ? [...HIESIGE_ORTE, ...figurOrte].map(o => ({ id: o.id, art: o.art, ort: nachMetern(o.ort, welt.bbox), figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends }))
+      ? [...HIESIGE_ORTE, ...figurOrte, ...(ENDORT ? [ENDORT] : [])].map(o => ({ id: o.id, art: o.art, ort: nachMetern(o.ort, welt.bbox), figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends }))
       : []),
     [welt, figurOrte],
   );
@@ -904,8 +925,14 @@ function App() {
     || !!reiseanfrage || !!regentenwahl || reist || !!aufwachziel;
   useEffect(() => {
     if (!tageslauf || menuepause) return;
-    const id = setInterval(() => setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1), 2000);
-    return () => clearInterval(id);
+    if (BEWOHNER_AN) UHR.schritt(0, performance.now());
+    const id = setInterval(() => {
+      if (!BEWOHNER_AN) { setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1); return; }
+      // D864: Dieselbe Uhr für Licht und Bewohner, gespeichert im Stand.
+      UHR.schritt(2, performance.now());
+      setTageszeit(UHR.tageszeit);
+    }, 2000);
+    return () => { clearInterval(id); UHR.halte(); };
   }, [tageslauf, menuepause]);
   useEffect(() => {
     if (menuepause || KAMPFPLATZ || (MESSADRESSE && !LAGER_PROBE) || !stand || begegnung || regentKampf || regentenvorbereitung) return;
@@ -1003,6 +1030,7 @@ function App() {
     // Eine zweite Niederlagemeldung vor dem nächsten Spieler-Frame nutzt denselben Sprung.
     if (wartenderSprung && punkt.every((wert, i) => wert === wartenderSprung[i])) return true;
     spielerSprung.current = punkt;
+    lebensvorrat.current = VOLL;
     if (!MESSADRESSE) sichereRef.current?.({}, teamRef.current);
     setHinweis(`${zusatz}Du wachst in ${z.name} auf. Irgendwer hat dich hergebracht.`);
     return true;
@@ -1040,11 +1068,16 @@ function App() {
     const st0 = standRef.current;
     const rahmen = { begegnung: alt.id, region: AKTIVE_REGION, zeit: Date.now(), vorkommen: alt.wild?.id };
     const folgen = st0 && bericht ? folgenDerBegegnung(st0, bericht, rahmen) : null;
+    // D882: Was die Getöteten hinterlassen. Nur beim Sieg, wie jede Beute.
+    const material = sieg && folgen ? materialVonGetoeteten(folgen.ereignisse) : {};
+    const funde = (was: Record<string, number>) => Object.entries(was).map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}`).join(', ');
     const sichereFolgen = () => {
       if (!folgen || !st0) return;
       const { gereinigt, besiegt, marke } = folgen.stand;
       const gesehen = alt.wild ? [...new Set([...st0.gesehen, alt.wild.kreatur])] : st0.gesehen;
-      sichereRef.current?.({ gereinigt, besiegt, marke, gesehen,
+      const beutel = { ...st0.beutel };
+      for (const [g, n] of Object.entries(material)) beutel[g] = (beutel[g] ?? 0) + n;
+      sichereRef.current?.({ gereinigt, besiegt, marke, gesehen, beutel,
         ...(alt.marionette ? { marionette: folgen.stand.marionette } : {}) }, teamRef.current);
       for (const e of folgen.ereignisse) meldeBegegnungRef.current(e);
     };
@@ -1074,7 +1107,10 @@ function App() {
       if (!sieg) nachNiederlage(zusatz, zusatz || 'Du hast dich zurückgezogen.');
       else {
         sichereFolgen();
-        setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.' : null);
+        // Der Wolf des Stücks bleibt nicht im Revier, er geht mit (D798). Die kurze Meldung verschwindet von selbst.
+        if (folgen?.gereinigt && alt.id === STUECK?.wolf.id) setQuittung({ text: 'Der Wolf ist gereinigt.' });
+        else setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.'
+          : funde(material) ? `Du nimmst: ${funde(material)}.` : null);
       }
       return;
     }
@@ -1094,11 +1130,12 @@ function App() {
     // D379: Material nur von Getöteten — was ein Gereinigter getragen hätte, bleibt bei ihm (`teileBeute`).
     const doppelt = Object.fromEntries(Object.entries(alt.beute).map(([g, n]) => [g, n * mal]));
     const istMaterial = (g: string) => SCHMIEDE_WAEHRUNG.has(g) || GEGENSTAENDE.get(g)?.wirkung.art === 'material';
-    const erbeutet = bericht ? teileBeute(doppelt, bericht, istMaterial) : doppelt;
+    const erbeutet: Record<string, number> = { ...(bericht ? teileBeute(doppelt, bericht, istMaterial) : doppelt) };
+    for (const [g, n] of Object.entries(material)) erbeutet[g] = (erbeutet[g] ?? 0) + n;
     for (const [g, n] of Object.entries(erbeutet)) beutel[g] = (beutel[g] ?? 0) + n;
     sichereRef.current?.({ lagerSieg: { ...(st.lagerSieg ?? {}), [alt.id]: Date.now() }, beutel,
       gereinigt: st.gereinigt, besiegt: st.besiegt, marke: st.marke }, teamRef.current);
-    const liste = Object.entries(erbeutet).map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}`).join(', ');
+    const liste = funde(erbeutet);
     // D416 → D417: je Gegner eine Begegnung an die Reviere — nach dem Sichern, damit die Updater aufeinander aufbauen.
     for (const e of folgen?.ereignisse ?? []) meldeBegegnungRef.current(e);
     setHinweis(`Das Lager ist still.${reinText} ${liste ? `Du nimmst: ${liste}.` : 'Es bleibt nichts zu nehmen.'}`);
@@ -1115,11 +1152,14 @@ function App() {
     const grund = art === 'sturz' ? 'Der Sturz war zu tief.' : 'Das Wasser hat dich ausgekühlt.';
     const kampf = weltKampfRef.current;
     if (szenenkampf && (szenenkampf.abschluss.durchUmweltBeendet() || (kampf && kampf !== szenenkampf))) return;
-    const folge = koerperFolge(leben, kampf ? 'welt' : KAMPFPLATZ ? 'platz' : null);
+    // D780: Der Sturz zieht vom Vorrat ab; `leben` ist bei ihm, was ein voller Körper davon übrig hätte.
+    if (art === 'sturz' && !KAMPFPLATZ) lebensvorrat.current = sturz(lebensvorrat.current, 1 - leben);
+    const rest = art === 'sturz' && !KAMPFPLATZ ? lebensvorrat.current : leben;
+    const folge = koerperFolge(rest, kampf ? 'welt' : KAMPFPLATZ ? 'platz' : null);
     if (folge === 'niederlage' && kampf) kampfVorbei(kampf, { art: 'umwelt' }, `${grund} `);
     else if (folge === 'aufwachen') { if (!wacheAuf(`${grund} `)) setHinweis(grund); }
-    else if (leben <= 0) setHinweis(grund);
-    else if (art === 'sturz') setHinweis(leben < 0.5 ? 'Hart aufgekommen. Das hat geschadet.' : 'Hart aufgekommen.');
+    else if (rest <= 0) setHinweis(grund);
+    else if (art === 'sturz') setHinweis(rest < 0.5 ? 'Hart aufgekommen. Das hat geschadet.' : 'Hart aufgekommen.');
     else setHinweis('Die Kälte zieht in die Glieder. Raus aus dem tiefen Wasser.');
   }, [wacheAuf, kampfVorbei]);
   /** D417: die Marke für den Kampf in der Welt; abgeleitet, nicht gespeichert (`spiel/marke.ts`). */
@@ -1185,7 +1225,7 @@ function App() {
   const standMit = useCallback((alt: Spielstand, aenderung: Partial<Spielstand>, teamJetzt: Kaempfer[]): Spielstand => {
       const p = spielerRef.current?.position;
       const sprung = spielerSprung.current;
-      return {
+      return mitVorrat({
         ...alt,
         ...aenderung,
         position: sprung ? [sprung[0], sprung[1]] : p ? [p.x, p.z] : alt.position,
@@ -1202,7 +1242,7 @@ function App() {
             zustand: k.zustand,
           };
         }),
-      };
+      } satisfies Spielstand, KAMPFPLATZ ? alt.leben : lebensvorrat.current);
   }, []);
   /** Ein Fundstück lesen: einmalig, sofort gespeichert, sichtbar bis zum Wegtippen. */
   const findeFragment = useCallback((id: string) => {
@@ -1259,8 +1299,8 @@ function App() {
     const st = standRef.current;
     if (!st) return;
     const stufen = st.waffenStufen ?? KEINE_STUFEN;
-    const a = angebot(waffe, stufen[waffe]);
-    if (!a || !bezahlbar(a, st.beutel)) return;
+    const a = waehleAngebot(waffe, stufen[waffe] ?? 0, st.beutel);
+    if (!a) return;
     sichere({ beutel: bezahle(a, st.beutel), waffenStufen: { ...stufen, [waffe]: a.stufe } }, teamRef.current);
     setHinweis(`${a.name} — sie trifft jetzt härter.`);
   }, [sichere]);
@@ -1274,7 +1314,7 @@ function App() {
    */
   const oeffneOrt = useCallback((id: string) => {
     const bisher = standRef.current;
-    setErstsatz(bisher && !MESSADRESSE ? lehrankunft(AKTIVE_REGION, id, bisher.orte) : undefined);
+    setErstsatz(bisher && !MESSADRESSE && !STUECK ? lehrankunft(AKTIVE_REGION, id, bisher.orte) : undefined);
     setOrtOffen(id);
     setStand(alt => {
       if (!alt) return alt;
@@ -1308,8 +1348,40 @@ function App() {
   const regionGeheilt = !!stand?.geheilt?.includes(REGENT_ID);
   const gereinigte = useMemo(() => lokaleVorkommenVermerke(stand?.gereinigt ?? [], AKTIVE_REGION), [stand?.gereinigt]);
   const revierstand = stand?.reviere;
+  // D809: Was sich nach der Entscheidung ändert, geschieht außer Sicht.
+  const [mulde, setMulde] = useState(MULDE_ANFANG);
+  /** D798: Der gereinigte Wolf geht gerade nach; bis er da ist, wechselt das Stück seinen Platz nicht. */
+  const wolfFolgt = useRef(false), muldeGeprueft = useRef(false);
+  useEffect(() => {
+    if (!STUECK || !welt || !stand || (mulde.verlassen && mulde.wolfDa)) return;
+    const stueck = STUECK, [mx, mz] = nachMetern(stueck.wolf.mulde.ort, welt.bbox);
+    const schritt = (geladen: boolean) => {
+      const s = standRef.current, p = spielerRef.current?.position, [x, z] = geladen || !p ? s?.position ?? [NaN, NaN] : [p.x, p.z];
+      if (s) setMulde(m => muldenschritt(stueck, s, m, Math.hypot(x - mx, z - mz), { folgt: wolfFolgt.current, geladen }));
+    };
+    // D871: Ein Stand, der fern der Mulde geladen wird, gilt sofort. Sonst stellten sich die Leute vor seinen Augen um.
+    if (!muldeGeprueft.current) { muldeGeprueft.current = true; schritt(true); }
+    const takt = setInterval(schritt, 1000, false);
+    return () => clearInterval(takt);
+  }, [welt, !stand, mulde]);
+  const einzeltiere = useMemo(() => {
+    if (!STUECK || !welt || !stand || STUECK.region !== AKTIVE_REGION) return undefined;
+    return stuecktiere(STUECK, stand, mulde).map(({ ort, blick, ...tier }) => {
+      const [x, z] = nachMetern(ort, welt.bbox);
+      return { ...tier, x, z, drehung: blick * Math.PI / 180 };
+    });
+  }, [welt, stand?.gereinigt, stand?.besiegt, mulde]);
+  const begleiter = useMemo(() => {
+    if (!STUECK || !welt || !stand || mulde.wolfDa || STUECK.region !== AKTIVE_REGION || stueckausgang(STUECK, stand) !== 'gereinigt'
+      || stand.auftraege?.[STUECK.auftrag.id] === 'abgeholt') return undefined;
+    const { id, bach, anweg } = STUECK.wolf, magd = BEWOHNER.get(STUECK.uebergabe.wer)?.plaetze[STUECK.uebergabe.platz]?.ort;
+    const ende = stand.begegnungen?.filter(b => b.gegnerId === id && b.art === 'gereinigt').at(-1);
+    const platz = nachMetern(bach.ort, welt.bbox);
+    return { id, ab: ende && [ende.x, ende.z] as const, ziel: magd ? nachMetern([magd[0], magd[1]], welt.bbox) : platz, platz, anweg: anweg.map(p => nachMetern(p, welt.bbox)),
+      blick: bach.blick * Math.PI / 180, ruht: !!weltKampf, folgt: wolfFolgt, onDa: () => { wolfFolgt.current = false; setMulde(m => ({ ...m, wolfDa: true })); } };
+  }, [welt, stand?.gereinigt, stand?.begegnungen, stand?.auftraege, mulde.wolfDa, weltKampf]);
   const istBefallen = useCallback((id: string) => !gereinigte.has(id) && !regionGeheilt
-    && (istZugvorkommen(id, AKTIVE_REGION, revierstand)
+    && (id === STUECK?.wolf.id || !!STUECK?.nachTod.some(t => t.id === id) || istZugvorkommen(id, AKTIVE_REGION, revierstand)
       || wildZustand(vorkommenSaatId(id), REGENTEN.get(REGENT_ID)?.befall ?? 0, regionGeheilt) === 'befallen'),
     [gereinigte, regionGeheilt, revierstand]);
 
@@ -1322,8 +1394,7 @@ function App() {
     sichere({}, start);
   }, [team, sichere]);
 
-  const auftragstiere = useMemo(() => new Set(HIESIGE_AUFTRAEGE.flatMap(a =>
-    stand?.auftraege[a.id] === 'angenommen' && a.ziel.art === 'besiege' ? [a.ziel.kreatur] : [])), [stand?.auftraege]);
+  const auftragstiere = useMemo(() => auftragstiereAus(HIESIGE_AUFTRAEGE, stand?.auftraege ?? {}, AUFNAHMEBRUECKE), [stand?.auftraege]);
   const kampfWaffenStufen = useMemo(() => WAFFENSTUFE_PROBE ?? (stand?.waffenStufen && {
     ...stand.waffenStufen, funke: undefined,
   }), [stand?.waffenStufen]);
@@ -1337,8 +1408,8 @@ function App() {
         beute: {}, stufe: v.stufe, nacht: false, marionette: true });
     }
     const befallen = istBefallen(v.id);
-    const art = befallen && nordhang?.has(v.id) ? 'myzelmolch'
-      : wildbegegnungsArt(v.kreatur, AKTIVE_REGION, befallen, regentenvorbereitung, auftragstiere.has(v.kreatur));
+    const art = v.id === STUECK?.wolf.id ? STUECK.wolf.gegnerart : befallen && nordhang?.has(v.id) ? 'myzelmolch'
+      : wildbegegnungsArt(v.kreatur, AKTIVE_REGION, befallen, regentenvorbereitung, giltAuftrag(auftragstiere, v.kreatur, befallen));
     if (art === 'runde') {
       regentenTeam();
       setBegegnung({ v, gegner: baueKaempfer(v.kreatur, v.stufe, befallen ? 'befallen' : 'rein') });
@@ -1383,8 +1454,9 @@ function App() {
     }
     // Beute. Der Wurf haengt an der Vorkommens-ID, ist also je Kreatur fest —
     // Neuladen und noch einmal kaempfen bringt nicht denselben Fund zweimal.
-    let saat = vorkommenSaatId(v.id).length * 2654435761;
-    const wurf = () => { saat = (saat * 1103515245 + 12345) & 0x7fffffff; return saat / 0x7fffffff; };
+    // D882: Bis dahin zählte nur die Länge der ID, alle Tiere mit gleich langer ID trugen dasselbe.
+    let zug = 0;
+    const wurf = () => idAnteil(`beute:${vorkommenSaatId(v.id)}:${zug++}`);
     const g = beute([...GEGENSTAENDE.values()], wurf);
     const beutelNeu = { ...stand.beutel };
     if (g) { beutelNeu[g.id] = (beutelNeu[g.id] ?? 0) + 1; meldungen.push(`${g.name} gefunden`); }
@@ -1402,6 +1474,13 @@ function App() {
     const gegner = begegnung?.gegner;
     setBegegnung(null);
     if (!v || !gegner || !stand) return;
+
+    if (ende === 'gefangen' && wirdGereinigt(auftragstiere, v.kreatur, istBefallen(v.id))) {
+      // D881: Der Auftrag will das Tier rein und am Leben, nicht im Team.
+      setHinweis(`${KREATUREN.get(v.kreatur)?.linie ?? v.kreatur} gereinigt.`);
+      sichere({ gereinigt: [...stand.gereinigt, v.id], gesehen: [...new Set([...stand.gesehen, v.kreatur])] }, team);
+      return;
+    }
 
     if (ende === 'gefangen') {
       if (team.length >= TEAM_MAX) {
@@ -1435,7 +1514,7 @@ function App() {
       return;
     }
     sichere({ gesehen: [...new Set([...stand.gesehen, v.kreatur])] }, team);
-  }, [begegnung, stand, team, sichere, belohne]);
+  }, [begegnung, stand, team, sichere, belohne, auftragstiere, istBefallen]);
 
   /**
    * Rasten: Team auf volle KP.
@@ -1460,7 +1539,7 @@ function App() {
     // D417: Die Marke füllt sich an der Zuflucht. Team, Marke und Aufwachort
     // gehen bis zur Bestätigung ausschließlich in die Paar-Schreibung.
     const marke = { ladung: ladungNachRast({ ladung: markenLadung(stand), fassung: markenFassung(stand), zuflucht: true, ruhig: false }, REVIERREGELN) };
-    const erholung = { marke, letzteZuflucht: ort.id, team: standMit(stand, {}, voll).team };
+    const erholung = { marke, letzteZuflucht: ort.id, team: standMit(stand, {}, voll).team, leben: VOLL };
     void speichereStand(vorher, {
       rast: true,
       erholung,
@@ -1477,6 +1556,7 @@ function App() {
           ...(geschrieben.tauchluft ? { tauchluft: tauchluft.current } : {}),
           ...(geschrieben.talwandel === true ? { talwandel: true as const } : {}),
         };
+        lebensvorrat.current = VOLL;
         if (standRef.current) {
           const jetzt = standMit(standRef.current, {}, teamRef.current);
           const erholt = uebernimmRastErholung(jetzt, vorher, geschrieben);
@@ -1486,24 +1566,15 @@ function App() {
           standRef.current = { ...erholt, ...bestaetigt };
         }
         setStand(alt => alt && { ...uebernimmRastErholung(alt, vorher, geschrieben), ...bestaetigt });
+        if (BEWOHNER_AN) setTageszeit(schlafe());
         setRastmeldung({ ort: ort.id, stand: geschrieben });
       },
     }).finally(() => { rastSchreibt.current = false; });
   }, [standMit, ortOffen, schliesseOrtsfenster]);
 
   /** Was der Spieler getan hat — die einzige Quelle für den Auftragsfortschritt. */
-  const taten = useMemo<Taten>(() => fahlmoosAuftragstaten(AKTIVE_REGION, {
-    besiegt: stand?.besiegt ?? [],
-    gefangen: stand?.gefangen ?? [],
-    // D417: echte Reinigungen aus dem Echtzeitkampf. Migration v3 hat die alten `gefangen` übernommen
-    // (bis D417 zählte das Aufnehmen, D375) — neues Aufnehmen im Rundenkampf zählt nicht mehr (A-39).
-    gereinigt: stand?.gereinigt ?? [],
-    fragmente: stand?.fragmente ?? [],
-    regenten: stand?.regenten ?? [],
-    geheilt: stand?.geheilt ?? [],
-  }), [stand]);
-
-  const auftragstaten = useMemo(() => oentalAuftragstaten(AKTIVE_REGION, taten), [taten]);
+  const taten = useMemo(() => tatenAus(AKTIVE_REGION, stand ?? {}), [stand]);
+  const auftragstaten = useMemo(() => auftragstatenAus(AKTIVE_REGION, stand ?? {}, AUFNAHMEBRUECKE), [stand]);
   const bewohnerAbends = tageszeit >= 0.74 || tageszeit < 0.2;
 
   /** Die Karte folgt derselben Auftragslage wie das Ortsfenster. */
@@ -1533,7 +1604,8 @@ function App() {
 
   const nimmAuftrag = useCallback((id: string) => {
     const aktuell = standRef.current;
-    if (!aktuell) return;
+    // Ein zweiter Klick vor dem Neuzeichnen darf nichts zurücksetzen (D887).
+    if (!aktuell || aktuell.auftraege[id]) return;
     sichere({ auftraege: { ...aktuell.auftraege, [id]: 'angenommen' } });
     setHinweis(null);
     setQuittung({ text: `Auftrag angenommen: ${AUFTRAEGE.find(a => a.id === id)?.titel ?? id}` });
@@ -1542,7 +1614,8 @@ function App() {
   /** Belohnung abholen. Erst hier ist ein Auftrag zu Ende — nicht beim letzten Schlag. */
   const holeAuftrag = useCallback((id: string) => {
     const aktuell = standRef.current;
-    if (!aktuell) return;
+    // Ein zweiter Klick vor dem Neuzeichnen darf nicht noch einmal auszahlen (D887).
+    if (!aktuell || aktuell.auftraege[id] !== 'angenommen') return;
     const a = AUFTRAEGE.find(x => x.id === id);
     if (!a) return;
     const beutelNeu = { ...aktuell.beutel };
@@ -1555,6 +1628,16 @@ function App() {
     setHinweis(null);
     setQuittung({ text: teile.length ? `${a.titel} erledigt · ${teile.join(', ')}` : `${a.titel} erledigt` });
   }, [sichere]);
+
+  /** Bewohner mit Tageslauf und Gespräch (D864, `?bewohner=1`). Alles Weitere in `src/bewohner/`. */
+  const meter = useMemo(() => (welt ? (ll: readonly [number, number]) => nachMetern([ll[0], ll[1]], welt.bbox) : undefined), [welt]);
+  const bewohner = benutzeBewohner({ mulde, imKampf: begegnung !== null || regentKampf !== null || !!weltKampf, stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
+    still: menuepause || begegnung !== null || regentKampf !== null || !!weltKampf || KAMPFPLATZ, sichere, nimmAuftrag, holeAuftrag, onEnde: schliesseOrtsfenster });
+  gespraechEnde.current = bewohner.schliesse;
+  const eimer = benutzeEimer({ eimer: stand?.eimer, fragmente: stand?.fragmente, auftrag: STUECK ? stand?.auftraege[STUECK.auftrag.id] : undefined,
+    meter, hiesig: STUECK?.region === AKTIVE_REGION, sichere, hinweis: text => setQuittung({ text }) });
+  const marken = useMemo(() => (bewohner.gaenge.size ? ortsmarken.map(o => ({ ...o, tag: bewohner.gaenge.get(o.id) })) : ortsmarken),
+    [ortsmarken, bewohner.gaenge]);
 
   // Erneute Prüfung beim Auslösen. Ein alter Knopf darf außerhalb der
   // Reichweite weder einen Fund liefern noch Kulturen verbrauchen.
@@ -1630,6 +1713,23 @@ function App() {
     !MESSADRESSE && stand && weltKampf?.wild && weltKampf.aufstellung[0] === 'myzelmolch'
       ? fahlmoosMolchhinweis(stand, weltKampf.wild.id) : undefined, [stand, weltKampf]);
   const imKampf = begegnung !== null || regentKampf !== null;
+
+  // D822: Tastatur und Pad haben keinen Klick auf die Meldung. Wer das Feldbuch öffnet, hat sie gesehen.
+  useEffect(() => { if (menueOffen) setHinweis(null); }, [menueOffen]);
+
+  // D821: Umgebungston und Schritte hängen an keinem Bildtakt.
+  const tonStill = useRef(false); tonStill.current = menuepause || imKampf;
+  useEffect(() => {
+    if (!welt) return;
+    const raster = { biome: welt.biome, ...regionsMasse(welt.bbox) };
+    let letzte = performance.now();
+    const takt = window.setInterval(() => {
+      const jetzt = performance.now(), dtS = (jetzt - letzte) / 1000;
+      letzte = jetzt;
+      taktUmwelt({ raster, position: spielerRef.current?.position, tageszeit: tageszeitRef.current, still: tonStill.current, dtS, region: AKTIVE_REGION });
+    }, 60);
+    return () => window.clearInterval(takt);
+  }, [welt]);
   // Erst außerhalb des Ortsfensters kann die Bestätigung gelesen werden.
   // Reiseknöpfe und Speicherwarnungen haben eigene Zustände und keine Frist.
   const kurzeMeldung = menuepause || imKampf || hinweis || rastmeldung ? null : quittung;
@@ -1799,6 +1899,8 @@ function App() {
         spielerRef={spielerRef}
         kreaturen={HIESIGE_KREATUREN}
         zuwanderer={stand.reviere.zuwanderer}
+        einzeltiere={einzeltiere}
+        eimer={eimer.anschluss} begleiter={begleiter}
         verbraucht={verbraucht}
         befallen={istBefallen}
         fadenwirt={fadenwirt === 'aktiv' ? MARIONETTE.id : undefined}
@@ -1816,21 +1918,21 @@ function App() {
         fundstellen={fundstellen}
         gelesen={gelesen}
         onFund={findeFragment}
-        orte={ortsmarken}
+        orte={marken}
         onOrtNah={setOrtNah}
         startPosition={ABSETZEN?.ort ?? (stand.region === AKTIVE_REGION ? stand.position
           : ankunft(REGION, stand.region, regionsMasse(welt.bbox).breite, regionsMasse(welt.bbox).tiefe))}
         startBlick={ABSETZEN?.blick ?? lehrblick}
         ausdauer={ausdauer} sprintAktiv={sprintAktiv}
         reittier={reittier}
-        angehalten={imKampf || menuepause}
+        angehalten={imKampf || (menuepause && !bewohner.offen)}
         fernland={fernland}
         meldeRand={meldeRand}
         stoecke={stoecke}
         kampfplatz={KAMPFPLATZ || !!weltKampf}
         kampfAufstellung={weltKampf?.aufstellung ?? KAMPF_AUFSTELLUNG}
         wildtierOrt={weltKampf?.wildtierOrt}
-        kampfStand={kampfStand} weltleben={weltleben}
+        kampfStand={kampfStand} weltleben={weltleben} lebensvorrat={KAMPFPLATZ ? undefined : lebensvorrat}
         kampfAbschluss={weltKampf?.abschluss}
         kampfEnde={weltKampf ? (sieg, bericht) => kampfVorbei(weltKampf, { art: 'regulaer', sieg, bericht }) : undefined}
         kampfRueckzug={weltKampf?.wild && weltKampf.aufstellung.length === 1
@@ -1866,6 +1968,7 @@ function App() {
           <Kampfbildschirm
             team={kampfTeam}
             gegner={regentKampf ?? begegnung!.gegner}
+            reinigt={!regentKampf && wirdGereinigt(auftragstiere, begegnung!.v.kreatur, istBefallen(begegnung!.v.id))}
             fangbar={regentenvorbereitung && !regentKampf && team.length < TEAM_MAX && (KREATUREN.get(begegnung!.v.kreatur)?.fangbar ?? false)}
             bild={bild}
             beutel={stand.beutel}
@@ -1912,6 +2015,7 @@ function App() {
           </div>}
 
           <Witterung naehe={naehe} />
+          <Untertitel />
           {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
             kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
             beutel={menueWeltFrei ? stand.beutel : undefined} gegenstaende={GEGENSTAENDE} />}
@@ -1925,23 +2029,15 @@ function App() {
               Das Verhältnis steht dabei, weil es die einzige Zahl ist, aus der
               sich abschätzen lässt, ob der nächste Grat noch zu erreichen ist. */}
           {gleitet && (
-            <div style={{
-              position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)',
-              background: '#131c19cc', border: '1px solid #3fd9a0', borderRadius: 4,
-              color: '#3fd9a0', padding: '4px 12px', font: '12px/1.3 system-ui, sans-serif',
-              letterSpacing: '.06em', pointerEvents: 'none',
-            }}>
-              GLEITFLUG · {GLEIT_VERHAELTNIS}:1 · tippen zum Einklappen
+            <div className="brach-tafel brach-meldung" style={{ top: 12, pointerEvents: 'none' }}>
+              Gleitflug · {GLEIT_VERHAELTNIS}:1 · tippen zum Einklappen
             </div>
           )}
 
           {/* Bestehende Reitprobe für alte Spielstände. */}
           {REITPROBE && reittierKandidat && (
-            <button onClick={() => setImSattel(v => !v)} style={{
-              position: 'fixed', right: 8, bottom: 'calc(env(safe-area-inset-bottom, 8px) + 34px)',
-              zIndex: 12, minHeight: 34, padding: '0 12px', borderRadius: 8, fontSize: 11,
-              background: '#131c19cc', border: `1px solid ${imSattel ? '#3fd9a0' : '#2a3632'}`,
-              color: imSattel ? '#3fd9a0' : '#9fb0a8',
+            <button className={imSattel ? 'brach-knopf haupt' : 'brach-knopf'} onClick={() => setImSattel(v => !v)} style={{
+              position: 'fixed', right: 8, bottom: 'calc(env(safe-area-inset-bottom, 8px) + 34px)', zIndex: 12,
             }}>
               {imSattel ? 'absitzen' : `${reittierKandidat.name} reiten`}
             </button>
@@ -1954,27 +2050,23 @@ function App() {
             <div inert={!fundtext} onClick={schliesseFundtext} style={{
               visibility: fundtext ? 'visible' : 'hidden',
               position: 'fixed', inset: 0, zIndex: 30, display: 'grid', placeItems: 'center',
-              background: '#0a0f0dcc', padding: 24,
+              background: '#090e0bb3', padding: 'clamp(10px, 3vw, 24px)',
             }}>
-              <div role="dialog" aria-labelledby="fundtext-titel" aria-describedby="fundtext-inhalt" style={{
-                maxWidth: 420, background: '#131c19', border: '1px solid #2a3632',
-                borderRadius: 12, padding: '18px 20px',
+              <div role="dialog" aria-labelledby="fundtext-titel" aria-describedby="fundtext-inhalt" className="brach-tafel" style={{
+                maxWidth: 440, maxHeight: '100%', overflowY: 'auto', padding: '18px 20px',
               }}>
-                <div id="fundtext-titel" style={{ color: '#9db0a6', fontSize: 15, fontWeight: 600, marginBottom: 10 }}>
+                <div id="fundtext-titel" className="brach-titel" style={{ marginBottom: 10 }}>
                   {fundtext?.titel ?? '…'}
                 </div>
-                <div id="fundtext-inhalt" style={{ color: '#8b9a93', fontSize: 14, lineHeight: 1.6 }}>
+                <div id="fundtext-inhalt" style={{ font: '1rem/1.6 Georgia, serif' }}>
                   {fundtext?.text ?? '…'}
                 </div>
-                {istErsterLehrfund(fragment) && <p style={{ color: '#c4d2cb', fontSize: '0.875rem', margin: '12px 0 0' }}>
+                {istErsterLehrfund(fragment) && <p style={{ color: 'var(--brach-matt)', fontSize: '0.875rem', margin: '12px 0 0' }}>
                   Nach dem Lesen findest du Kampf, Sprint und Kamera im Feldbuch unter „Steuerung“.
                 </p>}
-                <div style={{ color: '#9db0a6', fontSize: 11, marginTop: 14, textAlign: 'right' }}>
+                <div className="brach-matt" style={{ fontSize: 12, marginTop: 14, textAlign: 'right' }}>
                   {fundtext && `${gelesen.size} von ${FUNDTEXTE.size} Fundstücken · Eingabe / Esc / Pad A`}{' '}
-                  <button ref={fundWeiter} type="button" style={{
-                    color: '#d8e3dd', background: '#202e26', border: '1px solid #53675b',
-                    borderRadius: 6, padding: '6px 12px', marginLeft: 8,
-                  }}>Weiter</button>
+                  <button ref={fundWeiter} type="button" className="brach-knopf haupt" style={{ marginLeft: 8 }}>Weiter</button>
                 </div>
               </div>
             </div>
@@ -1991,17 +2083,16 @@ function App() {
               if (!menueFrei.current()) return;
               ueberKnopf.current = true;
               menueSchalter.anfordern(true, setMenueOffen);
-            }} style={{
+            }} className="brach-knopf" style={{
               position: 'fixed', top: 'calc(env(safe-area-inset-top, 8px) + 4px)', left: 8,
-              zIndex: 20, width: 44, height: 44, borderRadius: 10,
+              zIndex: 20, width: 44, height: 44, padding: 0,
               display: 'grid', placeItems: 'center', gap: 0,
-              background: '#131c19cc', border: '1px solid #2a3632', color: '#9fb0a8',
             }}>
               <span style={{ display: 'block', lineHeight: 0 }}>
                 {[0, 1, 2].map(i => (
                   <span key={i} style={{
                     display: 'block', width: 17, height: 2, borderRadius: 1,
-                    background: '#9fb0a8', marginTop: i ? 4 : 0,
+                    background: 'currentColor', marginTop: i ? 4 : 0,
                   }} />
                 ))}
               </span>
@@ -2056,29 +2147,44 @@ function App() {
             />
           )}
 
+          {eimer.angebot && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && (
+            <button ref={eimerknopf} type="button" onClick={() => { if (eimer.angebot && !fundtasten.istAktiv()) eimer.tu(eimer.angebot); }}
+              className={eimer.angebot === 'abstellen' ? 'brach-knopf' : 'brach-knopf haupt'} style={{
+                position: 'fixed', left: '50%', transform: 'translateX(-50%)',
+                bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
+              }}>
+              {EIMERWORT[eimer.angebot]}
+              <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
+            </button>
+          )}
           {/* Ort in Reichweite. Ein Knopf, kein Automatismus — siehe `Orte` in der Szene. */}
           {ortAngebot && (
             <button ref={ortknopf} data-ort={ortAngebot.id} type="button" onClick={() => {
               if (fundtasten.istAktiv() || kampfLaeuftRef.current || !orttasten.beginne()) return;
               ortRueckkehr.current = ortAngebot.id;
               oeffneOrt(ortAngebot.id);
-            }} style={{
+              bewohner.sprichAn(ortAngebot.id);
+            }} className="brach-knopf haupt" style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
-              minHeight: 40, padding: '0 18px', borderRadius: 9, fontSize: 13,
-              background: '#131c19ee', border: '1px solid #3fd9a0', color: '#3fd9a0',
             }}>
               {ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
-              <span aria-hidden="true"> · {ortsTastenhinweis()}</span>
+              <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
             </button>
           )}
 
-          {innenOrt?.innen && <Stube ort={innenOrt} tageszeit={tageszeit} spindOffen={spind?.offen} />}
-          {ortOffen && innenOrt && (
+          {bewohner.offen && innenOrt && <Gespraech ref={ortdialog} gespraech={bewohner.offen}
+            onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
+          {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
+          {!bewohner.offen && innenOrt?.innen && <Stube ort={innenOrt} tageszeit={tageszeit} spindOffen={spind?.offen} />}
+          {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
+            reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
+            onSchliessen={schliesseOrtsfenster} />}
+          {ortOffen && innenOrt && innenOrt !== ENDORT && !bewohner.offen && (
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}
-              erstsatz={torfstadelWandel(innenOrt.id, stand, REVIERWELT, REVIERREGELN)?.ortstext
+              erstsatz={(STUECK && stueckstimme(STUECK, stand, innenOrt.id, UHR.stand)) ?? torfstadelWandel(innenOrt.id, stand, REVIERWELT, REVIERREGELN)?.ortstext
                 ?? fahlmoosRueckmeldungAmOrt(innenOrt.id, stand) ?? fahlmoosHeilhinweis(innenOrt.id, stand) ?? erstsatz}
               innen={drinnen}
               auftraege={beiGeber(AUFTRAEGE, ortOffen, stand.auftraege, auftragstaten)}
@@ -2118,24 +2224,21 @@ function App() {
             const heilweg = fahlmoosHeilhinweis(r.id, stand);
             const fehlt = fehlende(r, heil).map(id => GEGENSTAENDE.get(id)?.name ?? id);
             return (
-              <div style={REGENTENKARTE}>
-                <div style={{ color: '#3fd9a0', fontSize: 13, fontWeight: 600 }}>
+              <div className="brach-tafel" style={REGENTENKARTE}>
+                <div className="brach-titel">
                   {lage === 'geheilt' ? r.ortstexte.geheilt : r.ortstexte.protokoll}
                 </div>
-                <div style={{ color: '#b7c8c0', fontSize: 12, lineHeight: 1.45 }}>
+                <div className="brach-matt">
                   {lage === 'geheilt' ? r.ortstexte.rueckkehr
                     : lage === 'bereit' ? 'Alle drei Reinkulturen sind dabei.'
                     : `Es fehlt noch: ${fehlt.join(', ')}.`}
                   {heilweg && ' ' + heilweg}
                 </div>
                 {lage === 'bereit' && (
-                  <button onClick={() => waehleRegentenaktion('umschreiben')} style={{
-                    minHeight: 40, padding: '0 20px', borderRadius: 9, fontSize: 13,
-                    background: 'transparent', border: '1px solid #3fd9a0', color: '#3fd9a0',
-                  }}>Reinkulturen einsetzen</button>
+                  <button className="brach-knopf haupt" onClick={() => waehleRegentenaktion('umschreiben')}>Reinkulturen einsetzen</button>
                 )}
                 {lage === 'bereit' && (
-                  <button type="button" ref={regentenwahlknopf} onClick={oeffneRegentenwahl} style={REGENTENKNOPF}>
+                  <button type="button" ref={regentenwahlknopf} onClick={oeffneRegentenwahl} className="brach-knopf">
                     Aktion wählen<span aria-hidden="true"> · {ortsTastenhinweis()}</span>
                   </button>
                 )}
@@ -2144,7 +2247,7 @@ function App() {
                     const aktuell = standRef.current;
                     const id = aktuell && protokollNachAnsprache(aktuell, r, beimRegenten());
                     if (id) findeFragment(id);
-                  }} style={REGENTENKNOPF}>
+                  }} className="brach-knopf">
                     {protokoll === 'gelesen' ? 'Protokoll erneut lesen'
                       : amWehrGeblieben ? 'Flussvater ansprechen' : 'Protokoll am Wehr lesen'}
                     <span aria-hidden="true"> · {ortsTastenhinweis()}</span>
@@ -2158,29 +2261,24 @@ function App() {
               in die Reichweite nur einblenden. Außerhalb bleibt auch der Fokus gesperrt. */}
           {regent && !regentErledigt && (
             <div inert={!regentAktiv || !!regentendialog}
-              style={{ ...REGENTENKARTE, visibility: regentAktiv && !regentendialog ? 'visible' : 'hidden' }}>
-              <div style={{ color: '#efac8c', fontSize: 15, fontWeight: 600 }}>
+              className="brach-tafel" style={{ ...REGENTENKARTE, visibility: regentAktiv && !regentendialog ? 'visible' : 'hidden' }}>
+              <div className="brach-titel gefahr">
                 {REGENTEN.get(REGENT_ID)?.name}
               </div>
-              <div style={{ color: '#b7c8c0', fontSize: 12, lineHeight: 1.45 }}>
+              <div className="brach-matt">
                 {REGENTENTEXTE?.begegnung}
               </div>
-              <button onClick={() => waehleRegentenaktion('stellen')} style={{
-                ...REGENTENKNOPF, background: '#32231f', borderColor: '#b8745a', color: '#ffc8ad',
-              }}>Stellen</button>
+              <button className="brach-knopf gefahr" onClick={() => waehleRegentenaktion('stellen')}>Stellen</button>
               {kannReinigen && (
-                <button type="button" onClick={() => waehleRegentenaktion('reinigen')} style={{
-                  minHeight: 44, padding: '6px 16px', borderRadius: 9, fontSize: 13,
-                  background: '#162d23', border: '1px solid #3fd9a0', color: '#65e6b6',
-                }}>
+                <button type="button" className="brach-knopf haupt" onClick={() => waehleRegentenaktion('reinigen')}>
                   Mit Reinkulturen reinigen
-                  <span style={{ display: 'block', fontSize: 11, color: '#bdcec4' }}>Verbraucht alle drei Proben</span>
+                  <small>Verbraucht alle drei Proben</small>
                 </button>
               )}
-              {!regentenvorbereitung && <button style={REGENTENKNOPF}
+              {!regentenvorbereitung && <button className="brach-knopf"
                 onClick={() => waehleRegentenaktion('vorbereiten')}>Regentenkampf vorbereiten</button>}
               <button type="button" ref={regentAktiv && !regentendialog ? regentenwahlknopf : undefined}
-                onClick={oeffneRegentenwahl} style={REGENTENKNOPF}>
+                onClick={oeffneRegentenwahl} className="brach-knopf">
                 Aktion wählen<span aria-hidden="true"> · {ortsTastenhinweis()}</span>
               </button>
             </div>
@@ -2198,24 +2296,18 @@ function App() {
           )}
 
           {regentenvorbereitung && !regentendialog && <button onClick={() => setRegentenvorbereitung(false)}
-            style={{...REGENTENKNOPF, position: 'fixed', left: 8, bottom: 146, zIndex: 21}}>Regentenvorbereitung beenden</button>}
+            className="brach-knopf" style={{position: 'fixed', left: 8, bottom: 146, zIndex: 21}}>Regentenvorbereitung beenden</button>}
           {rastmeldung && !andererStand && !schreibfehler && !reist && !aufwachziel && (
-            <div role="status" style={{
-              position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 10px)',
-              left: '50%', transform: 'translateX(-50%)', zIndex: 20, pointerEvents: 'none',
-              background: '#131c19ee', border: '1px solid #43584e', borderRadius: 8,
-              padding: '6px 12px', color: '#cfe0d8', fontSize: 13,
+            <div role="status" className="brach-tafel brach-meldung" style={{
+              top: 'calc(env(safe-area-inset-top, 0px) + 10px)', pointerEvents: 'none',
             }}><span>Ausgeruht.</span>{stadelRasttext && <span> {stadelRasttext}</span>}</div>
           )}
 
           {(molchkampfhilfe || hinweis || kurzeMeldung) && (
             <div ref={hinweisfeld} tabIndex={-1} role="status"
-              onClick={molchkampfhilfe ? undefined : () => hinweis ? setHinweis(null) : setQuittung(null)} style={{
-              position: 'fixed', top: molchkampfhilfe
-                ? 'calc(env(safe-area-inset-top, 8px) + 120px)' : 'calc(env(safe-area-inset-top, 8px) + 44px)',
-              left: '50%', transform: 'translateX(-50%)', zIndex: 20,
-              background: '#131c19ee', border: '1px solid #2a3632', borderRadius: 8,
-              padding: '7px 12px', color: '#3fd9a0', fontSize: 12, maxWidth: '80vw',
+              onClick={molchkampfhilfe ? undefined : () => hinweis ? setHinweis(null) : setQuittung(null)} className="brach-tafel brach-meldung" style={{
+              top: molchkampfhilfe
+                ? 'calc(env(safe-area-inset-top, 8px) + 120px)' : 'calc(env(safe-area-inset-top, 8px) + 56px)',
               pointerEvents: molchkampfhilfe ? 'none' : undefined,
             }}>{molchkampfhilfe ?? hinweis ?? kurzeMeldung?.text}
               {!molchkampfhilfe && reiseangebot && !reiseanfrage && (
@@ -2226,12 +2318,9 @@ function App() {
                   reiseRueckkehr.current = reiseangebot;
                   setReiseBereit(false);
                   setReiseanfrage(reiseangebot);
-                }} style={{
-                  display: 'block', margin: '6px auto 0', background: '#1d2a26', color: '#3fd9a0',
-                  border: '1px solid #3fd9a0', borderRadius: 6, padding: '4px 10px', fontSize: 12,
-                }}>
+                }} className="brach-knopf haupt" style={{ display: 'block', margin: '6px auto 0' }}>
                   Hinüber ins {REGIONEN.get(reiseangebot.nach)?.name ?? reiseangebot.nach}
-                  <span aria-hidden="true"> · {ortsTastenhinweis()}</span>
+                  <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
                 </button>
               )}
             </div>

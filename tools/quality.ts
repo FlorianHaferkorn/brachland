@@ -5,6 +5,7 @@
  * Läuft in CI und blockt den Merge. Jede Schwelle ist begründet und änderbar —
  * aber nur bewusst, nicht im Vorbeigehen.
  */
+import { heldGrenze, kreaturVerstoesse, SKELETT } from './figurentor.js';
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { effektivitaet, schadensfaktor, ELEMENTE, BAND } from '../src/data/schema.js';
@@ -412,7 +413,8 @@ if (existsSync('public/figuren/held')) {
     // und Sprint mit 48 Bildern/s, weil der Fuss dort nur 0,10–0,21 s steht) und drei Trage-Huten. `Run_Paket` und
     // `Roll_Paket` (die abgelösten Paketclips, rund 30 KB) bleiben für den Vergleich am M1 und als Rückweg; die fünf
     // UAL2-Klingenclips bleiben, bis D458 die Gegner umgestellt hat. Das Gesamtbudget ist seit D286 nur Warnung.
-    const grenze = f === 'held-clips.glb' ? 1400 : f.includes('-leicht') ? 650 : 1300;
+    // D715: Die Nahstufe der Hauptfigur ist namentlich geführt (`figurentor.ts`), alle übrigen Gestalten bleiben bei 1.300 KB.
+    const grenze = heldGrenze(f);
     if (kb > grenze) stop('Held', `${f}: ${kb.toFixed(0)} KB über Budget ${grenze} KB`);
     console.log(`  · [Held] ${f}: ${kb.toFixed(0)} KB`);
   }
@@ -549,36 +551,18 @@ const KORRIDOR: Record<string, { min: number; max: number }> = {
     };
     // D713: Ein Skelett-Modell mit eigenem Lader (`Marionette.tsx`) wird nie mit einem Anbau gefasst (G-131 greift
     // dort nicht). Namentlich geführt, damit kein anderes Modell am Tor vorbeikommt; der Deckel ist gemessen.
-    const SKELETT = new Set(['spuerfuchs-endwirt.glb']);
+    // D715: Liste, Deckel je Datei und Bilderlaubnis stehen in `figurentor.ts`, die Gegenprobe in `tests/figurentor.test.ts`.
     const starr = dateien.filter(f => !SKELETT.has(f));
     const skelette = dateien.filter(f => SKELETT.has(f));
     klassen['Kreatur (Modell)'] = starr.map(f => glbTris(join('public/creatures', f)));
     if (skelette.length) klassen['Kreatur (Skelett)'] = skelette.map(f => glbTris(join('public/creatures', f)));
-    const ERLAUBT = new Set(['POSITION', 'NORMAL', 'COLOR_0', 'JOINTS_0', 'WEIGHTS_0']);
-    for (const f of skelette) {
-      const g = kopf(f);
-      if (!g.skins?.length || !g.animations?.length) stop('Kreaturen', `${f} ohne Skin oder Animation — dann gehört es in die starre Klasse`);
-      for (const m of g.meshes ?? []) for (const p of m.primitives ?? []) {
-        const fremd = Object.keys(p.attributes ?? {}).filter(k => !ERLAUBT.has(k));
-        if (fremd.length || !p.attributes?.JOINTS_0 || !p.attributes?.WEIGHTS_0)
-          stop('Kreaturen', `${f}: Skelett-Teil mit ${Object.keys(p.attributes ?? {}).sort().join('+')} — Gelenke und Gewichte sind Pflicht, erlaubt ist ${[...ERLAUBT].join('+')}`);
-      }
-    }
     /**
-     * Genau POSITION und COLOR_0, sonst nichts (G-131). Der Anbau (D128) wird mit
+     * Starre Kreaturen: genau POSITION und COLOR_0, sonst nichts (G-131). Der Anbau (D128) wird mit
      * dem Koerper zu einer Geometrie gefasst, und `mergeGeometries` verlangt
      * gleiche Attribute: Ein TEXCOORD_0 am Koerper — neun Poly-Modelle brachten
      * es mit — liess die Szene still auf den Koerper ohne Anbau zurueckfallen.
      */
-    for (const f of starr) {
-      const buf = readFileSync(join('public/creatures', f));
-      const g = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
-      for (const m of g.meshes ?? []) for (const p of m.primitives ?? []) {
-        const attr = Object.keys(p.attributes ?? {}).sort().join('+');
-        if (attr !== 'COLOR_0+POSITION')
-          stop('Kreaturen', `${f} traegt ${attr} — erlaubt ist COLOR_0+POSITION, sonst verliert die Szene den Anbau (G-131)`);
-      }
-    }
+    for (const f of dateien) for (const v of kreaturVerstoesse(f, kopf(f), statSync(join('public/creatures', f)).size / 1024)) stop('Kreaturen', v);
   }
   const region = readdirSync('public/world').map(f => join('public/world', f))
     .find(f => f.endsWith('.json') && JSON.parse(readFileSync(f, 'utf8')).welt);

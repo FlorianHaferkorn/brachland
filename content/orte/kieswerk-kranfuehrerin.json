@@ -1,0 +1,14 @@
+{
+  "id": "kieswerk-kranfuehrerin",
+  "region": "aschefeld",
+  "art": "bewohner",
+  "name": "Estner, Kranführerin",
+  "ort": [
+    47.773829,
+    12.128704
+  ],
+  "text": "Sie isst im Stehen ein Brot und hört dem Förderband zu. Läuft wieder, sagt sie mit vollem Mund. Angeschaltet hat es keiner. Mögen Sie auch eins? Ist aber bloß Schmalz.",
+  "figur": "baeuerin",
+  "blick": 60,
+  "gang": 3
+}
