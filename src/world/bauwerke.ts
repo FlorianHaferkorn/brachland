@@ -15,12 +15,13 @@
  * Achsen: glTF ist Y-oben. Blender (X, Y, Z) wird zu (X, Z, −Y); der Terrainexport hat das Gelaende
  * als (x, −z, y) geschrieben — also ist das GLB im Weltraster, sobald es am Ursprung (x, h0, z) steht.
  */
+import { stueckAktiv } from '../spiel/stueck.js';
 import { z } from 'zod';
 import REGISTER from '../../public/bauten/register.json';
 import ZIEL_REGISTER from '../../public/bauten-ziel/register.json';
 import STAEMME from '../../public/bauten/staemme.json';
 import { AKTIVE_REGION } from '../spiel/region.js';
-import { ZIELORT } from '../spiel/zielort.js';
+import { ORTSPARAMETER, ZIELORT } from '../spiel/zielort.js';
 import { LOOK_FELS_AN, WELTZIELBAU_AN } from './echt.js';
 
 export const Terrasse = z.object({ x: z.number(), z: z.number(), rInnen: z.number().positive(), rAussen: z.number().positive() });
@@ -48,7 +49,7 @@ export const Bauwerk = z.object({
     x: z.number(), z: z.number(),
     props: z.number().nonnegative(), streu: z.number().nonnegative(), haeuser: z.number().nonnegative().default(0),
   }).optional(),
-  dateien: z.array(z.enum(['bauten', 'gruen', 'wasser', 'boden', 'pflanzen', 'schatten', 'baeume', 'bergruecken', 'fernhang', 'bueschel'])),
+  dateien: z.array(z.enum(['bauten', 'gruen', 'wasser', 'boden', 'pflanzen', 'schatten', 'baeume', 'bergruecken', 'fernhang', 'bueschel', 'zweige'])),
   objekte: z.record(z.array(z.string())).optional(),
   /** Ordner unter `public/`: `bauten` (Szenenbau) oder `bauten-ziel` (Zielbild-Szene, D448, `?lookfels=1`). */
   ordner: z.enum(['bauten', 'bauten-ziel']).default('bauten'),
@@ -101,8 +102,11 @@ export const staemmeVon = (name: string) => { const b = BAUWERKE.find(x => x.nam
 /**
  * Der Nebel endet je Stimmung spaetestens bei rund 420 m. Mit 650 m wird eine
  * bis zu 150 m breite Blender-Szene geladen, bevor ihr naher Rand sichtbar wird.
+ *
+ * D733: Im Stück („Der Eimer“) führt der Weg sicher zur Felsmulde, 938 m vom Start am Bach. Sie lädt dort gleich mit; sonst
+ * stünde das Bild unterwegs beim ersten Zeichnen ihrer Pflanzen.
  */
-export const BAUWERK_LADE_RADIUS = 650;
+export const BAUWERK_LADE_RADIUS = ORTSPARAMETER.get('stueck') === '1' && ORTSPARAMETER.get('bauvorlauf') !== '0' ? 1100 : 650;
 
 /** Nur Szenen im sichtbaren Umkreis montieren; entscheidend ist der Spieler, nicht die Kamera. */
 export function sichtbareBauwerke(x: number, z: number, radius = BAUWERK_LADE_RADIUS): Bauwerk[] {
@@ -116,6 +120,8 @@ export function sichtbareBauwerke(x: number, z: number, radius = BAUWERK_LADE_RA
 /** Alle Terrassen der Region — Vorgabe fuer `baueHoehenfeld`. */
 export const TERRASSEN: Terrasse[] = BAUWERKE.flatMap(b => (b.terrasse ? [b.terrasse] : []));
 
+const STUECK_AN = stueckAktiv(typeof location === 'undefined' ? '' : location.search);
+
 /**
  * Liegt (x, z) in einer Freihaltung? `props`: Baeume und Buesche der Engine, `streu`: Bodendecker.
  * Die Blender-Szene bringt ihre eigene Vegetation mit; zwei Waelder an einer Stelle sind einer zu viel.
@@ -126,7 +132,8 @@ export function gesperrt(x: number, z: number, art: 'props' | 'streu' | 'haeuser
     const r = art === 'props' ? f.props : art === 'streu' ? f.streu : f.haeuser;
     if (r > 0 && (x - f.x) * (x - f.x) + (z - f.z) * (z - f.z) < r * r) return true;
   }
-  return false;
+  // D756: der Schlammfleck mit den zwei Spuren, nur im Stück „Der Eimer“.
+  return STUECK_AN && art !== 'haeuser' && Math.hypot(x + 206, z - 166) < 2.5;
 }
 
 declare const __ZIELBODENDATEIEN__: Readonly<Record<string, string>>;

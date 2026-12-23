@@ -63,6 +63,16 @@ export function haengeMipVersatzEin(versatz = ORTSPARAMETER.get('mipversatz') ==
 ` + ShaderChunk.common;
 }
 
+const messwert = (name: string, von: number, bis: number, vorgabe: number): number => {
+  const n = Number(ORTSPARAMETER.get(name) ?? NaN);
+  return n >= von && n <= bis ? n : vorgabe;
+};
+/** Wie viel stärker das neue Bild in Bewegung zählt. Jedes Umrechnen des Verlaufs zeichnet weich, dünne Stiele verblassen
+ * im Schwenk. Mehr neues Bild heisst weniger Umrechnungen, aber auch mehr Flimmern. Messparameter `?neuanteil=1…8`. */
+const NEUANTEIL = messwert('neuanteil', 1, 8, 1.6);
+/** Schmalheit des Kerns, mit dem das kleine Bild auf den Ausgabepixel gerechnet wird. Messparameter `?kern=1…8`. */
+const KERN = messwert('kern', 1, 8, 2.4);
+
 /**
  * `tAktuell`: Einzelbild (klein, linear). `tVerlauf`: voller Verlauf, Alpha trägt die Sichttiefe in Metern.
  * `uVersatz`: Versatz dieses Bilds in kleinen Pixeln (x nach rechts, y nach oben).
@@ -119,7 +129,7 @@ export const HOCH_FRAGMENT = (hdr: string, tiefe: string) => /* glsl */`
       if (!hdrEndlich(roh)) continue;
       vec3 c = stauche(roh);
       vec2 d = rest + vec2(float(i), float(j));
-      float g = exp(-2.4 * dot(d, d));
+      float g = exp(-${KERN.toFixed(2)} * dot(d, d));
       summe += c * g; gewicht += g;
       lo = min(lo, c); hi = max(hi, c); m1 += c; m2 += c * c; zahl += 1.0;
     }
@@ -151,7 +161,7 @@ export const HOCH_FRAGMENT = (hdr: string, tiefe: string) => /* glsl */`
     // Nur eine nahe Probe kennt dieses Ausgabepixel. Die übrigen Bilder tragen wenig bei.
     vec2 fern = rest * (uGross / uKlein);
     float treffer = exp(-1.2 * dot(fern, fern));
-    float a = mix(0.02, 0.12, treffer) * mix(1.6, 1.0, still);
+    float a = mix(0.02, 0.12, treffer) * mix(${NEUANTEIL.toFixed(2)}, 1.0, still);
     // Frisch aufgedeckter Hintergrund: Die Tiefe des Vorbilds passt nicht zur erwarteten.
     float aufgedeckt = smoothstep(0.05, 0.2, (vor.w - altTiefe) / max(vor.w, 0.001)) * smoothstep(0.25, 1.0, bewegung);
     a = mix(a, 0.6, aufgedeckt);

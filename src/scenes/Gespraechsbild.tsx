@@ -18,7 +18,7 @@ export function Gespraechsbild({ spieler, hoeheAn }: { spieler: React.RefObject<
     const fenster = partner && document.querySelector('[role="dialog"][data-knoten]')?.getBoundingClientRect();
     if (partner && fenster && spieler.current) {
       const s = spieler.current.position;
-      const andere = [...LAGE.figuren, ...LAGE.tiere]
+      const andere = [...LAGE.figuren, ...LAGE.begleiter]
         .filter(([id, f]) => id !== LAGE.gespraech && Math.hypot(f.x - s.x, f.z - s.z) < DABEI_M)
         .map(([, f]) => f)
         .sort((a, b) => Math.hypot(a.x - partner.x, a.z - partner.z) - Math.hypot(b.x - partner.x, b.z - partner.z));

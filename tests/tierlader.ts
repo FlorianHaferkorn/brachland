@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { ziehHaare } from '../src/world/haarzug.js';
 
 export async function lade(datei: string) {
   const roh = await readFile(process.env[datei] ?? new URL(`../public/creatures/${datei}.glb`, import.meta.url));
@@ -14,5 +15,7 @@ export async function lade(datei: string) {
   const rest = roh.subarray(20 + laenge), vorn = Buffer.alloc(20);
   roh.copy(vorn, 0, 0, 20); vorn.writeUInt32LE(20 + text.length + rest.length, 8); vorn.writeUInt32LE(text.length, 12);
   const daten = Uint8Array.from(Buffer.concat([vorn, text, rest]));
-  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(daten.buffer, '');
+  const modell = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(daten.buffer, '');
+  ziehHaare(modell.scene);   // wie im Spiel (D859)
+  return modell;
 }

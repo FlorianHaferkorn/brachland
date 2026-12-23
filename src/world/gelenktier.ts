@@ -2,9 +2,10 @@
  * D763/D764: Tiere mit Gelenken in Welt und Kampf. Eine Instanz führt Clips und Bodenlage; Geometrie und Material teilen sich
  * alle Tiere einer Art. Der Gang folgt dem zurückgelegten Weg, nicht der Uhr — deshalb rutschen die Füsse bei keinem Tempo.
  */
-import { AnimationMixer, Group, Mesh, Quaternion, Vector3, type AnimationAction, type AnimationClip, type Object3D } from 'three';
+import { AnimationMixer, Group, Mesh, Quaternion, SkinnedMesh, Vector3, type Skeleton, type AnimationAction, type AnimationClip, type Object3D } from 'three';
 import { clone as klonSkelett } from 'three/addons/utils/SkeletonUtils.js';
 import { befallSchwund, brichBefall } from './befallschwund.js';
+import { ziehHaare } from './haarzug.js';
 import { bauePfotenhalt, type Lauf } from './pfotenhalt.js';
 import { baueUmsehen } from './tierblick.js';
 
@@ -30,6 +31,8 @@ export interface Gelenkart {
   /** D845: Nase am Boden: im Schritt ein Clip mit derselben Fussfolge, im Stehen der Ausschnitt eines Clips um `mitte` Sekunden
    *  (zu 80 %, denn beim Trinken liegt die Schnauze unter dem Boden, auf dem es steht). */
   spur?: { geht: string; steht: string; mitte: number };
+  /** D857: Hinsetzen. Der Clip läuft einmal bis `ab` Sekunden, von da an im Kreis. */
+  sitz?: { clip: string; ab: number };
   /** D845: Gelenke, die Kopf und Ohren tragen, von hinten nach vorn. Ohne sie kein Blick und kein Umsehen. */
   hals?: readonly string[];
   /** D845: Läufe, deren Pfoten am Boden ihren Ort halten. */
@@ -47,6 +50,8 @@ const NEIGUNG_MAX = .6;
 const BLENDE = .18;
 /** Unter diesem Tempo macht ein gesundes Tier kürzere Schritte statt langsamerer; so steht es beim Anhalten schon fast. */
 const VOLLER_SCHRITT = .9;
+/** Ab diesem Tempo (m/s) gilt ein Ortswechsel als Umsetzen. Eine feste Strecke hielte den Galopp bei langsamen Bildern für einen Sprung. */
+const SPRUNGTEMPO = 16;
 /** So weit dreht es den Kopf zur Seite, hebt und senkt ihn (Bogenmass). */
 const BLICK = { gier: 1.15, hoch: .4, tief: .5 };
 const OBEN = new Vector3(0, 1, 0), achse = new Vector3(), qa = new Quaternion(), qb = new Quaternion(), qc = new Quaternion();
@@ -72,9 +77,24 @@ export function baueStufen(art: Gelenkart, wurzel: Object3D) {
   };
 }
 
+/**
+ * D858: `SkeletonUtils.clone` gibt jedem Netz ein eigenes Skelett mit eigener Knochentextur, der Wolf trägt sechs gleiche. Netze ohne
+ * Schatten (Haarkarten) laden ihre erst mitten im Hauptbild hoch. Gleiche Knochen und Bindung teilen sich deshalb ein Skelett; am Bild ändert das nichts.
+ */
+export function teileSkelett(wurzel: Object3D) {
+  const eins: Skeleton[] = [];
+  wurzel.traverse(o => {
+    if (!(o instanceof SkinnedMesh)) return;
+    const s = o.skeleton, gleich = eins.find(e => e.bones.length === s.bones.length && e.bones.every((b, i) => b === s.bones[i] && e.boneInverses[i].equals(s.boneInverses[i])));
+    if (gleich) o.skeleton = gleich; else eins.push(s);
+  });
+  return eins.length;
+}
+
 export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: number, z: number) => number, befallen = true) {
+  ziehHaare(vorlage.scene);
   const objekt = new Group(), modell = klonSkelett(vorlage.scene);
-  objekt.name = art.name; objekt.rotation.order = 'YXZ'; objekt.add(modell);
+  objekt.name = art.name; objekt.rotation.order = 'YXZ'; objekt.add(modell); teileSkelett(modell);
   const teile: Record<string, Object3D> = {};
   modell.traverse(o => {
     if (!(o instanceof Mesh)) return;
@@ -99,8 +119,8 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
   }
   const einfach: Gangart[] = [{ clip: 'Walk', ab: 0, weite: art.schritt }, ...(art.lauf ? [art.lauf] : [])], G = art.gaenge ?? { krank: einfach, gesund: einfach, rueck: null };
   const gangclips = new Set([...G.krank, ...G.gesund, ...(G.rueck ? [G.rueck] : [])].flatMap(g => (g.streck ? [g.clip, g.streck.clip] : [g.clip])));
-  for (const n of ['Idle', 'Attack', 'Idle_HitReact_Left', 'Idle_HitReact_Right', 'Death', ...gangclips, ...[art.lauer, art.scheu, art.erwacht, art.spur?.geht, art.spur?.steht].filter(n => n !== undefined)]) if (!aktionen.has(n)) throw new Error(`Clip fehlt (${art.name}): ${n}`);
-  let phase = 0, uhr = 0, tempo = 0, stufe = 0, scheu = false, rueckwaerts = false, nick = 0, roll = 0, neu = true;
+  for (const n of ['Idle', 'Attack', 'Idle_HitReact_Left', 'Idle_HitReact_Right', 'Death', ...gangclips, ...[art.lauer, art.scheu, art.erwacht, art.spur?.geht, art.spur?.steht, art.sitz?.clip].filter(n => n !== undefined)]) if (!aktionen.has(n)) throw new Error(`Clip fehlt (${art.name}): ${n}`);
+  let phase = 0, uhr = 0, tempo = 0, stufe = 0, scheu = false, rueckwaerts = false, nick = 0, roll = 0, neu = true, zuletzt = '';
   // Stehclip von aussen (`AmWasser`), Blickziel, Verwandlung nach der Reinigung.
   let stand: string | null = null, standAb = 0, ort: { x: number; y?: number; z: number } | null = null, wandel = -1, schwund: ReturnType<typeof befallSchwund> | null = null;
   const hals = (art.hals ?? []).map(n => { const o = modell.getObjectByName(n); if (!o) throw new Error(`Gelenk fehlt (${art.name}): ${n}`); return { o, ruhe: o.quaternion.clone() }; });
@@ -138,7 +158,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
     setzeAbstand(d: number) { const f = istFern(d, fern, art.fernAb); if (f !== fern) { fern = f; zeige(); } },
     /** `tat` mit `zeit` in Anteilen des Clips führt der Kampf; ohne Angabe entscheidet der Weg zwischen Stehen und Gehen. */
     zeichne(l: Readonly<Tierlage>, dt: number, tat?: string, zeit = 0, skala = 1) {
-      const weg = neu ? 0 : Math.hypot(l.x - zuvor.x, l.z - zuvor.z), sprung = weg > .5;
+      const weg = neu ? 0 : Math.hypot(l.x - zuvor.x, l.z - zuvor.z), sprung = weg > Math.max(.5, SPRUNGTEMPO * dt);
       // D844: Geht es gegen seine Blickrichtung, laufen die Läufe rückwärts.
       const zurueck = (l.x - zuvor.x) * Math.sin(l.kurs) + (l.z - zuvor.z) * Math.cos(l.kurs) > weg * .5;
       zuvor.x = l.x; zuvor.z = l.z; uhr += dt;
@@ -162,11 +182,15 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
       if (schwund && !schwund.schritt(dt)) { schwund.loese(); schwund = null; }
       const steht = scheu && art.scheu ? art.scheu : (krank || scheu) && art.lauer ? art.lauer : wandel >= 0 ? art.erwacht! : stand ?? 'Idle';
       const ziel = tat ?? (geht ? gang.clip : steht);
+      // Kommt es aus einer anderen Bewegung zurück, setzt es sich neu hin oder beugt sich neu zum Wasser.
+      if (ziel === stand && zuletzt !== stand) standAb = uhr; zuletzt = ziel;
       zielwert.clear(); zielwert.set(ziel, 1); if (!tat && geht && kurz < 1) { zielwert.set(ziel, kurz); zielwert.set('Idle', 1 - kurz); }
       if (!tat && geht && st && weit) { zielwert.set(ziel, 1 - weit); zielwert.set(st.clip, weit); }
       if (!tat && art.spur && kopf.nase > .01) for (const [von, nach, tief] of [[art.gaenge?.gesund[0].clip, art.spur.geht, 1], ['Idle', art.spur.steht, .8]] as const) { const w = von && zielwert.get(von); if (von && w && nach !== stand) { zielwert.set(von, w * (1 - kopf.nase * tief)); zielwert.set(nach, w * kopf.nase * tief); } }
       // Eine Tat des Kampfes wirkt sofort nach ihrer Uhr, nur das Gewicht blendet.
-      const schritt = neu ? 1 : Math.min(1, dt / (art.gaenge && !tat ? .25 : BLENDE));
+      // Aus dem Sitzen steht es in einer halben Sekunde auf.
+      const auf = !tat && !!art.sitz && ziel !== art.sitz.clip && aktionen.get(art.sitz.clip)!.weight > 0;
+      const schritt = neu ? 1 : Math.min(1, dt / (auf ? .5 : art.gaenge && !tat ? .25 : BLENDE));
       let summe = 0;
       for (const [name, a] of aktionen) { const soll = zielwert.get(name) ?? 0; a.weight += Math.sign(soll - a.weight) * Math.min(schritt, Math.abs(soll - a.weight)); summe += a.weight; }
       for (const [name, a] of aktionen) {
@@ -175,7 +199,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
         if (name === tat) a.time = Math.min(.9999, Math.max(0, zeit)) * dauer;
         else if (gangclips.has(name) || name === art.spur?.geht) a.time = phase * dauer;
         else if (name === art.erwacht) { if (wandel >= 0) a.time = Math.min(.9999, wandel / dauer) * dauer; }
-        else if (name === stand) a.time = (uhr - standAb) % dauer;
+        else if (name === stand) { const u = uhr - standAb, ab = name === art.sitz?.clip ? art.sitz.ab : 0; a.time = u < ab ? u : ab + (u - ab) % (dauer - ab); }
         else if (name === art.spur?.steht) a.time = art.spur.mitte + 1.6 * Math.sin(uhr * .6);
         else if (name === 'Idle' || name === art.lauer || name === art.scheu) a.time = uhr % dauer;
       }
@@ -190,7 +214,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
         else if (ort) {
           const dx = ort.x - l.x, dz = ort.z - l.z, d = Math.hypot(dx, dz), w = Math.atan2(-dx, -dz) - l.kurs;
           if (d > .3) { gier = klemme(Math.atan2(Math.sin(w), Math.cos(w)), -BLICK.gier, BLICK.gier); if (ort.y !== undefined) neig = klemme(Math.atan2(ort.y - l.y - .75 * skala, d), -BLICK.tief, BLICK.hoch); }
-        } else if (!krank && !scheu && wandel < 0 && (geht || ziel === 'Idle')) { const u = umsehen.schau(dt, stufe === 0); gier = u.gier; neig = u.nick; nase = u.nase; }
+        } else if (!krank && !scheu && wandel < 0 && (geht || ziel === 'Idle' || ziel === art.sitz?.clip)) { const u = umsehen.schau(dt, stufe === 0); gier = u.gier; neig = u.nick; nase = ziel === art.sitz?.clip ? 0 : u.nase; }
         // Krank dreht der Kopf mit fester Geschwindigkeit, gesund schnell an und weich aus.
         const folge = (ist: number, soll: number, rate: number) => (neu ? soll : krank ? ist + klemme(soll - ist, -1.6 * dt, 1.6 * dt) : ist + klemme((soll - ist) * Math.min(1, dt * rate), -4 * dt, 4 * dt));
         kopf.gier = folge(kopf.gier, gier, 6); kopf.nick = folge(kopf.nick, neig, 6); kopf.nase = folge(kopf.nase, nase, 3.2);

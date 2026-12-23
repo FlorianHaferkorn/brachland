@@ -5,6 +5,7 @@
  *   backe(atlas, stoff) je Bildpunkt Farbe, Rauheit und Höhe; die Normale folgt aus der Höhe im Tangentenraum von three.js
  *   faserzug(…)         Rauschen entlang des Strichs gemittelt: gerichtete Haare statt Flecken
  */
+import { packe } from '../../src/world/haarzug.ts';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { klemme, misch, streu } from './formnetz.mjs';
@@ -158,7 +159,7 @@ export async function haarkarten(B, spalten, zeilen, male, { qualitaet = 72 } = 
   const SS = 2, W = B * SS, fw = W / spalten, fh = W / zeilen, rgb = new Float32Array(W * W).fill(0), al = new Float32Array(W * W);
   for (let z = 0; z < zeilen; z++) for (let s = 0; s < spalten; s++) for (const h of male(s, z)) {
     const n = 64; for (let i = 0; i <= n; i++) {
-      const t = i / n, k = Math.min(h.punkte.length - 2, Math.floor(t * (h.punkte.length - 1))), q = t * (h.punkte.length - 1) - k, A = h.punkte[k], C = h.punkte[k + 1], x = (s + klemme(misch(A[0], C[0], q), .02, .98)) * fw, y = (z + 1 - klemme(misch(A[1], C[1], q), .01, .985)) * fh, r = Math.max(.7, h.dick * fw * (typeof h.lauf === 'function' ? h.lauf(t) : 1 - .85 * t));
+      const t = i / n, k = Math.min(h.punkte.length - 2, Math.floor(t * (h.punkte.length - 1))), q = t * (h.punkte.length - 1) - k, rund = j => { const [a, b, c, e] = [k - 1, k, k + 1, k + 2].map(i => h.punkte[klemme(i, 0, h.punkte.length - 1)][j]); return b + .5 * q * (c - a + q * (2 * a - 5 * b + 4 * c - e + q * (3 * (b - c) + e - a))); }, x = (s + klemme(rund(0), .02, .98)) * fw, y = (z + 1 - klemme(rund(1), .01, .985)) * fh, r = Math.max(.7, h.dick * fw * (typeof h.lauf === 'function' ? h.lauf(t) : 1 - .85 * t));
       for (let Y = Math.floor(y - r - 1); Y <= y + r + 1; Y++) for (let X = Math.floor(x - r - 1); X <= x + r + 1; X++) { if (X < s * fw || X >= (s + 1) * fw || Y < z * fh || Y >= (z + 1) * fh) continue; const d = Math.hypot(X + .5 - x, Y + .5 - y), a = klemme(r - d + .5); if (a <= 0) continue; const o = Y * W + X, c = h.hell * (.55 + .45 * Math.sqrt(1 - Math.min(1, d / (r + .5)) ** 2)) * misch(h.wurzel ?? .45, 1, Math.min(1, t * 1.8)) * (h.band ? h.band(t) : 1); rgb[o] = misch(rgb[o], c, a); al[o] = Math.max(al[o], a); }
     }
   }
@@ -181,10 +182,19 @@ export function windung(n, doppelt) {
 function grob(we) {
   const aus = we.map(v => Math.round(v * 32) / 32); for (let i = 0; i < aus.length; i += 4) { let m = i; for (let k = i + 1; k < i + 4; k++) if (aus[k] > aus[m]) m = k; aus[m] += 1 - (aus[i] + aus[i + 1] + aus[i + 2] + aus[i + 3]); } return aus;
 }
+/** Haarkarten als Wurzeln (D859): ein Punkt je Karte, räumlich sortiert, damit sich Nachbarn gleichen. Der Index ist nur Form, gezogen wird im Browser. */
+function haarwurzeln(d, wurzeln, klassen, raster, acc) {
+  assert(klassen.length <= 16 && wurzeln.length < 65536);
+  const platz = w => { let m = 0; const q = w.p.map(v => Math.round((v + 2) * 48)); for (let b = 9; b >= 0; b--) for (const v of q) m = m * 2 + (v >> b & 1); return m; }, W = wurzeln.map(w => [platz(w), w]).sort((a, b) => a[0] - b[0]).map(x => x[1]), k = W.map(packe), n = W.length, idx = Array.from({ length: Math.ceil(n / 3) * 3 }, (_, i) => (i < n ? i : i - n));
+  return d.createPrimitive().setIndices(acc('SCALAR', Uint16Array.from(idx))).setAttribute('POSITION', acc('VEC3', Float32Array.from(W.flatMap(w => w.p), v => Math.round(v * raster) / raster)))
+    .setAttribute('JOINTS_0', acc('VEC4', Uint8Array.from(W.flatMap(w => w.g[0])))).setAttribute('WEIGHTS_0', acc('VEC4', Float32Array.from(grob(W.flatMap(w => w.g[1])))))
+    .setAttribute('COLOR_0', acc('VEC3', Uint8Array.from(k.flatMap(x => x.ton))).setNormalized(true)).setAttribute('_HAAR', acc('VEC4', Uint8Array.from(k.flatMap(x => x.haar)))).setAttribute('_MASS', acc('VEC4', Uint8Array.from(k.flatMap(x => x.mass)))).setExtras({ klassen });
+}
 export function schreibe(d, elter, skin, liste) {
   const puffer = d.getRoot().listBuffers()[0], acc = (typ, feld) => d.createAccessor().setBuffer(puffer).setType(typ).setArray(feld), tex = new Map(); let summe = 0;
   const bild = (b, n) => { if (!tex.has(b)) tex.set(b, d.createTexture(n).setImage(new Uint8Array(b)).setMimeType('image/webp')); return tex.get(b); };
-  for (const { name, netz: n, rau = 1, doppelt = false, bilder: b, maske, farben = true, raster = 8192, uvB } of liste) {
+  for (const { name, netz: n, rau = 1, doppelt = false, bilder: b, maske, farben = true, raster = 8192, uvB, wurzeln, klassen } of liste) {
+    if (wurzeln) { const p = haarwurzeln(d, wurzeln, klassen, raster, acc).setMaterial(d.createMaterial(name).setRoughnessFactor(rau).setMetallicFactor(0).setDoubleSided(doppelt).setBaseColorTexture(bild(b.farbe, name + '_farbe')).setAlphaMode('MASK').setAlphaCutoff(maske)); elter.addChild(d.createNode(name).setMesh(d.createMesh(name).addPrimitive(p)).setSkin(skin)); const z = wurzeln.reduce((s, w) => s + (klassen[w.klasse].knick ? 4 : 2), 0); summe += z; console.log(`${name}: ${wurzeln.length} Wurzeln, im Browser ${z} Dreiecke`); continue; }
     const gedreht = windung(n, doppelt), ecken = n.pos.length / 3; assert(ecken < 65536 && n.idx.every(i => i < ecken) && [...n.pos.slice(0), ...n.nor.slice(0), ...n.we.slice(0)].every(Number.isFinite), name); assert(!b || n.uv.length === ecken * 2, name + ' uv');
     const m = d.createMaterial(name).setRoughnessFactor(rau).setMetallicFactor(0).setDoubleSided(doppelt);
     if (b?.farbe) m.setBaseColorTexture(bild(b.farbe, name + '_farbe')); if (b?.normal) m.setNormalTexture(bild(b.normal, name + '_normal')); if (b?.rau) m.setMetallicRoughnessTexture(bild(b.rau, name + '_rauheit'));
@@ -230,8 +240,19 @@ export function karte(net, p, n, strich, lang, breit, hub, farbe, g, feld, { fal
   for (const [t, h, hell] of W) for (const e of [-1, 1]) { const o = [0, 1, 2].map(k => p[k] - n[k] * tief + strich[k] * lang * t + n[k] * lang * h + q[k] * breit * .5 * e); o[1] = Math.max(o[1] - lang * fall * t * t, unten + (1 - t) * .003); eckeUV(net, o, einheit([0, 1, 2].map(k => n[k] + q[k] * e * .35 + strich[k] * .15 * t)), farbe.map(v => v * hell), g, [(s + .5 + e * .49) / S, (z + 1 - .01 - t * .98) / Z]); }
   for (const a of knick ? [0, 2] : [0]) net.idx.push(ab + a, ab + a + 2, ab + a + 1, ab + a + 1, ab + a + 2, ab + a + 3);
 }
-/** Streut `zahl` Stellen gleichmässig nach Dichte über ein Netz und ruft `setze({p, n, c, g})`. */
-export function streue(N, zahl, dicht, wuerfel, setze) {
+/** Streut `zahl` Stellen gleichmässig nach Dichte über ein Netz und ruft `setze({p, n, c, g})`. Mit `abstand` hält jede Stelle Abstand zu den schon gesetzten: keine Löcher, keine Haufen. */
+export function streue(N, zahl, dicht, wuerfel, setze, { abstand = false } = {}) {
+  if (abstand) {
+    const alle = []; let ganz = 0; streue(N, zahl * 4, (p, n) => dicht(p, n), wuerfel, x => alle.push(x)); for (let i = alle.length - 1; i > 0; i--) { const j = Math.floor(wuerfel() * (i + 1)); [alle[i], alle[j]] = [alle[j], alle[i]]; }
+    for (let t = 0; t < N.idx.length; t += 3) { const [a, b, c] = [0, 1, 2].map(k => N.idx.slice(t + k, t + k + 1)[0] * 3), P = N.pos, e = [0, 1, 2].map(k => P[b + k] - P[a + k]), f = [0, 1, 2].map(k => P[c + k] - P[a + k]); ganz += Math.hypot(...quer(e, f)) / 2 * Math.max(0, dicht([0, 1, 2].map(k => (P[a + k] + P[b + k] + P[c + k]) / 3), [N.nor[a], N.nor[a + 1], N.nor[a + 2]])); }
+    const Z = .04, gitter = new Map(), fertig = new Set(), zelle = p => p.map(v => Math.floor(v / Z)); let k = 0;
+    for (const weit of [1, .85, .7, .55, .4, 0]) for (const x of alle) {
+      if (k >= zahl) return; if (fertig.has(x)) continue; const d = Math.min(Z, weit * Math.sqrt(ganz / zahl / Math.max(1e-3, dicht(x.p, x.n)))), [X, Y, W] = zelle(x.p); let frei = true;
+      for (let a = -1; a < 2 && frei; a++) for (let b = -1; b < 2 && frei; b++) for (let c = -1; c < 2 && frei; c++) for (const y of gitter.get(`${X + a},${Y + b},${W + c}`) ?? []) if (Math.hypot(y.p[0] - x.p[0], y.p[1] - x.p[1], y.p[2] - x.p[2]) < d && mal(y.n, x.n) > 0) { frei = false; break; }
+      if (!frei) continue; const s = `${X},${Y},${W}`; if (!gitter.has(s)) gitter.set(s, []); gitter.get(s).push(x); fertig.add(x); setze(x, k++);
+    }
+    return;
+  }
   const T = N.idx.length / 3, summe = new Float64Array(T); let s = 0; const V = (f, i) => [f[i * 3], f[i * 3 + 1], f[i * 3 + 2]];
   for (let t = 0; t < T; t++) { const [a, b, c] = [0, 1, 2].map(k => V(N.pos, N.idx[t * 3 + k])), e = b.map((v, k) => v - a[k]), f = c.map((v, k) => v - a[k]), m = a.map((v, k) => (v + b[k] + c[k]) / 3), nn = V(N.nor, N.idx[t * 3]); s += Math.hypot(...quer(e, f)) * Math.max(0, dicht(m, nn)); summe[t] = s; }
   let t = 0;

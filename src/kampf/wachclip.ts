@@ -76,6 +76,23 @@ function waehle(g: Kaempfer, v: number, gehalten: boolean): Wachbild | null {
 }
 
 /**
+ * D940: Ein Treffer in die Ansage. Er bricht sie nicht (nur Wurf, Parade und Haltungsbruch tun das), darum sah es aus, als
+ * spüre der Wolf nichts. Jetzt reisst es den Kopf in Schlagrichtung weg und hoch; nach `dauer` s ist er zurück, und vor dem
+ * Satz klingt es aus (`aus` s), damit der Biss pünktlich und gerade ankommt. Grad auf Hals und Kopf zusammen, über dem Clip;
+ * `leib` (Grad) und `weg` (m) nehmen den Rumpf über stehenden Läufen mit, denn von hinten verdeckt die Spielfigur oft den Kopf.
+ * Den Clip zurückzuspulen war im Bild nicht zu sehen, er hält die Ausholpose 0,25 s lang. Nur Bild — eine Verzögerung in der
+ * Regel ist gemessen und verworfen: ab 0,06 s nahm blindes Hämmern mit der Klinge weniger Schaden als heute.
+ */
+export const ZUCKEN = { gier: 34, nick: -16, roll: 14, leib: 10, weg: 0.08, dauer: 0.26, aus: 0.12 } as const;
+/** Stärke 0…1 zu diesem Augenblick: schnell da (nach einem Drittel), langsamer zurück. */
+export function zuckStaerke(g: Kaempfer): number {
+  const s = g.schlag, u = g.seitTreffer / ZUCKEN.dauer;
+  // Der Treffer muss in diese Ansage gefallen sein, nicht in das, was davor war.
+  if (!g.werte.wache || g.phase !== 'vorlauf' || g.seitTreffer > g.zeit || u >= 1) return 0;
+  const bisSatz = s.vorlauf - Math.min(s.aktiv, s.vorlauf / 2) - g.zeit;
+  return 6.75 * u * (1 - u) * (1 - u) * Math.max(0, Math.min(1, bisSatz / ZUCKEN.aus));
+}
+/**
  * Der Satz: wie weit (m) der Leib über den Clip hinaus nach vorn geht. Die Regel trifft bis 2,2 m, das Maul reicht im
  * Clip gut 1,3 m vor die Mitte — der Rest ist der Sprung, nach dem wirklichen Abstand, damit der Biss dort ankommt, wo
  * er schadet. Beim Sprung verlassen die Pfoten den Boden; benannte Vereinfachung: Der Leib gleitet dabei 0,05–0,1 s.
@@ -99,3 +116,11 @@ export function fuehreSatz(a: Satz, g: Kaempfer, abstand: number, radius: number
   } else if (g.phase !== 'erholung') a.weite *= Math.exp(-SATZ.abkling * dt);
   return a.weite;
 }
+
+/**
+ * D799: Auf dem fein gezeichneten Fell (`tierfein`) deckt volles Leuchten die Haare zu, Kopf und Schulter werden eine Farbfläche.
+ * Die Ansage tragen dort Haltung, Bodenfächer und Richtungszeichen; das Leuchten (`glut`) färbt nur noch.
+ * D943: Im Licht von `klartag` war er mit 1,2 fast einfarbig orange oder blau; 0,25 lässt das Fell stehen und tönt noch erkennbar.
+ * D940: Beim Treffer zuckt der Wolf; ein volles Aufblitzen deckte genau diese 120 ms weiss zu (`blitz`). Beide mal Fellfarbe.
+ */
+export const IM_FELL = { glut: 0.25, blitz: 0.5 };

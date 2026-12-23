@@ -32,7 +32,7 @@ import { MILBINGERDETAIL_AN, MILBINGERSUBSTANZ_AN, WEHRUFER_AN, WELTLOOK_AN } fr
 import { OBERFLAECHEN_GLSL } from './oberflaechen.js';
 import { BODEN_POM_AN, BODEN_POM_GLSL, BODEN_POM_LICHT_GLSL, BODEN_POM_PARS, FELS_POM_GLSL, FELS_POM_PARS } from './bodenpom.js';
 import { BODENFEIN_AN, BODEN_POM_SCHATTEN_AN, FELS_POM_AN } from './echt.js';
-import { GEWAESSER_ECHT, GRAS_ECHT, GRAS_VIEL, HOF_AN, HOFKRAUT_AN, HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN } from './echt.js';
+import { GEWAESSER_ECHT, GRAS_ECHT, GRAS_VIEL, HOF_AN, HOFFERNE_AN, HOFKRAUT_AN, HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN } from './echt.js';
 
 /**
  * Himmelsanteil des Geländes um ein Set-Piece (D171, `tools/himmelboden.ts`): ein Raster von
@@ -295,6 +295,35 @@ export function uferstein(m: THREE.MeshStandardMaterial) {
   };
 }
 
+/** D755: Gebackene Felsen der Felsmulde tragen 1024 Bildpunkte auf mehreren Metern und verwaschen aus der Nähe.
+ * Der Fels-Scan legt Korn und Risse darüber, die gebackene Farbe mit Flechten und Moos bleibt. */
+export function felskorn(m: THREE.MeshStandardMaterial) {
+  if (DETAIL_AUS) return;
+  ladeScans(GRASNARBE_AN ? 'grasnarbe' : 'wiese');
+  m.customProgramCacheKey = () => 'felskorn-755';
+  m.onBeforeCompile = shader => {
+    shader.uniforms.uFelsFarbe = SCAN.fels.farbe;
+    shader.uniforms.uFelsNormal = SCAN.fels.normal;
+    shader.fragmentShader = 'uniform sampler2D uFelsFarbe, uFelsNormal;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 steinP = (cameraPosition - vViewPosition * mat3(viewMatrix)) / 1.1;
+        vec3 steinN = inverseTransformDirection(normalize(vNormal), viewMatrix);
+        vec3 achsen = pow(abs(steinN), vec3(4.));
+        achsen /= dot(achsen, vec3(1.));
+        vec3 korn = texture2D(uFelsFarbe, steinP.zy).rgb * achsen.x + texture2D(uFelsFarbe, steinP.xz).rgb * achsen.y + texture2D(uFelsFarbe, steinP.xy).rgb * achsen.z;
+        // Die gebackene Farbe trägt Schatten in sich, das Ortslicht gibt sie ein zweites Mal dazu. Halbe Spreizung um den Mittelton.
+        float felston = max(dot(diffuseColor.rgb, vec3(.3, .59, .11)), .004);
+        diffuseColor.rgb = mix(vec3(felston) * vec3(1.12, .99, .78), diffuseColor.rgb, .7) * pow(felston / .13, -.5);
+        diffuseColor.rgb *= mix(vec3(1.), korn * 3.2, .5);
+      `)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 kx = texture2D(uFelsNormal, steinP.zy).xy * 2. - 1., ky = texture2D(uFelsNormal, steinP.xz).xy * 2. - 1., kz = texture2D(uFelsNormal, steinP.xy).xy * 2. - 1.;
+        vec3 kornrelief = vec3(0., kx.yx) * achsen.x + vec3(ky.x, 0., ky.y) * achsen.y + vec3(kz, 0.) * achsen.z;
+        normal = normalize(normal + mat3(viewMatrix) * (kornrelief - steinN * dot(steinN, kornrelief)) * .7);
+      `);
+  };
+}
+
 export const GRASNARBE_AN = (WELTLOOK_AN || WEHRUFER_AN) && !DETAIL_AUS;
 export const GRASNARBEN_ALBEDO = SCAN.grasnarbe.farbe;
 
@@ -305,6 +334,11 @@ vec2 scanZweit(vec2 uv) { return SCAN_DREH * uv + vec2(0.37, 0.71); }
 float scanMischung(vec2 ort) { return smoothstep(.38, .62, bodenRauschen(ort * .07 + 3.3)); }
 vec3 narbenWurzelton(vec3 albedo) { return albedo * vec3(1.09, 1.23, 1.16); }
 `;
+
+/** D732: `?normalgrad=1` liest die Bodennormalen wie früher mit eigenen Ableitungen (Vergleich). */
+const NORMALE_GRAD = ORTSPARAMETER.get('normalgrad') === '1';
+const NORMALE_A = NORMALE_GRAD ? 'textureGrad(t, uv, ax, ay)' : 'texture2D(t, uv)';
+const NORMALE_B = NORMALE_GRAD ? 'textureGrad(t, zweit, bx, by)' : 'texture2D(t, zweit)';
 
 const SCAN_PARS_GLSL = /* glsl */ `
 uniform sampler2D uWieseFarbe;
@@ -340,25 +374,25 @@ vec3 scanAufWelt(vec3 t, vec3 basisW) {
   return normalize(vec3(t.x + basisW.x, abs(t.z) * basisW.y, t.y + basisW.z));
 }
 
-// Ableitungen vor der Materialwahl: Auch an einer Biomgrenze bleibt der
-// Filterfußabdruck beider gedrehten Lagen derselbe wie bei voller Abtastung.
+// D732: Die Grafikkarte bildet dieselben Ableitungen selbst, das ist am M1 rund 3 ms billiger als textureGrad.
+// Am Rand einer übersprungenen Lage kann der Filter danebenliegen; dort geht ihr Gewicht gegen null.
 vec3 scanNormalenbeitrag(sampler2D t, vec2 uv, float wechsel, vec3 basis, float gewicht, float nah) {
   vec2 zweit = scanZweit(uv);
-  vec2 ax = dFdx(uv), ay = dFdy(uv), bx = dFdx(zweit), by = dFdy(zweit);
+  ${NORMALE_GRAD ? 'vec2 ax = dFdx(uv), ay = dFdy(uv), bx = dFdx(zweit), by = dFdy(zweit);' : ''}
   if (gewicht == 0.0 || nah == 0.0) return vec3(0.0);
 #ifdef BODENSCAN
   if (wechsel == 0.0) {
-    vec3 a = textureGrad(t, uv, ax, ay).xyz * 2.0 - 1.0;
+    vec3 a = ${NORMALE_A}.xyz * 2.0 - 1.0;
     return scanAufWelt(normalize(a), basis) * gewicht;
   }
   if (wechsel == 1.0) {
-    vec3 b = textureGrad(t, zweit, bx, by).xyz * 2.0 - 1.0;
+    vec3 b = ${NORMALE_B}.xyz * 2.0 - 1.0;
     b.xy = transpose(SCAN_DREH) * b.xy;
     return scanAufWelt(normalize(b), basis) * gewicht;
   }
 #endif
-  vec3 a = textureGrad(t, uv, ax, ay).xyz * 2.0 - 1.0;
-  vec3 b = textureGrad(t, zweit, bx, by).xyz * 2.0 - 1.0;
+  vec3 a = ${NORMALE_A}.xyz * 2.0 - 1.0;
+  vec3 b = ${NORMALE_B}.xyz * 2.0 - 1.0;
   b.xy = transpose(SCAN_DREH) * b.xy;
   return scanAufWelt(normalize(mix(a, b, wechsel)), basis) * gewicht;
 }
@@ -464,6 +498,9 @@ ${HOFKRAUT_AN ? `#ifdef USE_COLOR
     float duerre = .22 + .34 * smoothstep(.34, .66, bodenRauschen(vWeltPos.xz * .23 + 5.0));
     float helle = clamp(2.0 * dot(sWiese.rgb, vec3(.3, .59, .11)), .55, 1.45);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.158, .116, .066) * helle, brache * duerre * scanGewicht.x);
+    ${HOFFERNE_AN ? `// D750: Hinter dem Halmring fehlen die Halme, nicht das Gras. Der Boden übernimmt ihren Ton, auf dürren Flecken schwächer.
+    float altgras = smoothstep(9.0, 29.0, length(vViewPosition)) * (1.24 - 1.12 * duerre);
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(.60, .63, .40), brache * altgras * scanGewicht.x);` : ''}
   }
 #endif` : ''}
 #ifdef WIESENBEREICH

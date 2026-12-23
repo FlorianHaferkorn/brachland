@@ -30,7 +30,7 @@ export function baueLidschlag(figur: THREE.Object3D, zufall: () => number = Math
   });
   if (!formen.has('Lidschluss')) return null;
   const setze = (name: string, w: number) => { for (const l of formen.get(name) ?? []) l.werte[l.i] = w; };
-  let zeit = -2.4, bisSprung = 1.2, seitSprung = 1, zoegernd = 0;
+  let zeit = -2.4, bisSprung = 1.2, seitSprung = 1, zoegernd = 0, bisRegung = -1;
   const von = [0, 0], nach = [0, 0], jetzt = [0, 0], ist = new Map<Ausdruck, number>(), soll = new Map<Ausdruck, number>();
   return {
     /** Wählt einen Ausdruck für ein Gespräch, `null` entspannt das Gesicht. Der Wechsel dauert rund eine halbe Sekunde. */
@@ -44,7 +44,11 @@ export function baueLidschlag(figur: THREE.Object3D, zufall: () => number = Math
     },
     /** Kurzes Zögern vor einer Antwort: Blick senken, Lidschlag, Lippen zusammenpressen, dann löst sich beides. */
     zoegere(dauer = 1.1) { this.sieh(.12, -.6, dauer); soll.set('Lippen', .8); zoegernd = dauer; },
-    schritt(dt: number) {
+    /** `gespraech`: Die Figur spricht gerade mit der Spielfigur. Sie zögert kurz vor dem ersten Satz, danach geht alle 5 bis 10 s der Blick weg oder sie zögert noch einmal (D920). */
+    schritt(dt: number, gespraech = false) {
+      if (!gespraech) bisRegung = -1;
+      else if (bisRegung < 0) { bisRegung = 5 + 5 * zufall(); this.zoegere(); }
+      else if ((bisRegung -= dt) <= 0) { bisRegung = 5 + 5 * zufall(); if (zufall() < .6) this.sieh(zufall() < .5 ? -.7 : .7, -.25, 1 + .8 * zufall()); else this.zoegere(.9); }
       if (zoegernd > 0 && (zoegernd -= dt) <= 0) soll.set('Lippen', 0);
       zeit += dt; bisSprung -= dt; seitSprung += dt;
       if (zeit >= ZU + HALT + AUF) zeit = -(2.4 + 3.6 * zufall());

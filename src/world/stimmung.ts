@@ -7,7 +7,8 @@
  * reicht `STIMMUNG` weiter.
  */
 import { PALETTE } from './palette.js';
-import { TAGLICHT_AN } from './echt.js';
+import { HAUFENWOLKEN_AN, TAGLICHT_AN } from './echt.js';
+import { AKTIVE_REGION } from '../spiel/region.js';
 
 /**
  * Tageszeiten als Schlüsselbilder eines durchgehenden Laufs.
@@ -438,9 +439,12 @@ STIMMUNG.klartag = {
   umgebung: '#77726a', umgebungStaerke: 3.8,
   nebelNah: 45, nebelFern: 900,
 };
+if (HAUFENWOLKEN_AN) for (const s of [STIMMUNG.zielbildfels, STIMMUNG.klartag]) { s.zenit = '#4f7484'; s.wolken = .57; }
 /** Mittagssonne (194°, 24,5°) für die Abnahme des Hofs gegen D373; die Studie rechnet mit 195° und 14°. */
 STIMMUNG.klartaghof = { ...STIMMUNG.klartag, sonnenstand: STIMMUNG.zielbildfels.sonnenstand };
-if (TAGLICHT_AN) STIMMUNG.tag = STIMMUNG.klartag;
+/** D754: Über dem nassen Moor steht der Dunst nah wie bisher. Mit 900 m Sicht verlor es ihn. */
+STIMMUNG.klartagmoor = { ...STIMMUNG.klartag, nebelNah: STIMMUNG.zielbild.nebelNah, nebelFern: STIMMUNG.zielbild.nebelFern };
+if (TAGLICHT_AN) STIMMUNG.tag = AKTIVE_REGION === 'fahlmoos' ? STIMMUNG.klartagmoor : STIMMUNG.klartag;
 /**
  * Probe D218: **weitsicht** — `zielbild` mit fast dreifacher Sichtweite (Ledger A-12, Option b).
  * **Nicht im Tageslauf**, nur per `?stimmung=weitsicht`. Soulframe (ADR-0012) staffelt über

@@ -30,6 +30,8 @@ export interface FussZustand {
   rechts: number;
   /** Wirkung 0…1, blendet beim Abheben und Landen weich. */
   an: number;
+  /** Lage der sechs Beinknochen aus dem Clip, bevor die Korrektur sie ändert. */
+  clip?: THREE.Quaternion[];
 }
 
 export const neuerFussZustand = (): FussZustand => ({ becken: 0, links: 0, rechts: 0, an: 0 });
@@ -90,6 +92,19 @@ export function zweiKnochen(a: THREE.Object3D, b: THREE.Object3D, c: THREE.Objec
   c.updateMatrixWorld(true);
 }
 
+const beinliste = (k: BeinKnochen) => [k.ol, k.ul, k.fl, k.or, k.ur, k.fr];
+
+/**
+ * D926: Beine auf die Clip-Lage zurück, **vor** dem Mixer aufrufen. three.js schreibt einen Knochen nur, wenn sich sein
+ * Clipwert ändert. Steht ein Bein im Clip still (Hände waschen), blieb sonst die Korrektur des letzten Bilds stehen und
+ * die nächste kam obendrauf, bis das Bein nach rund einer Sekunde wegkippte.
+ */
+export function loeseFuesse(k: BeinKnochen, z: FussZustand): void {
+  if (!z.clip) return;
+  beinliste(k).forEach((b, i) => { b?.quaternion.copy(z.clip![i]!); });
+  z.clip = undefined;
+}
+
 /**
  * Füsse auf den Boden setzen. `figur` ist die Wurzel des Modells (wird um die Hüftsenkung
  * verschoben), `hoeheAn` die Geländehöhe, `aktiv` false im Sattel oder ohne Bodenkontakt.
@@ -99,6 +114,7 @@ export function setzeFuesse(
   z: FussZustand, dt: number, aktiv: boolean,
 ): void {
   if (!k.ol || !k.ul || !k.fl || !k.or || !k.ur || !k.fr) return;
+  z.clip = beinliste(k).map((b, i) => (z.clip?.[i] ?? new THREE.Quaternion()).copy(b!.quaternion));
   // Weltabfragen aktualisieren die jeweilige Elternkette. Die komplette Figur samt
   // Haut- und Schattenhüllen schreibt der Renderer nach der fertigen Pose fort.
   figur.position.y = 0;

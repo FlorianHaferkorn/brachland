@@ -15,7 +15,7 @@ export const WOLF_K7_FEIN: Gelenkart = { ...WOLF_K7, datei: '/creatures/k7-wolf-
     gesund: [{ clip: 'Walk', ab: 0, weite: 1.04 }, { clip: 'Trab', ab: 1.9, weite: 1.6 }, GALOPP],
     rueck: { clip: 'Rueckwaerts', ab: 0, weite: .3 },
   },
-  scheu: 'Scheu', erwacht: 'Schuetteln', spur: { geht: 'Spur', steht: 'AmWasser', mitte: 5 }, hals: ['Neck1', 'Neck2', 'Neck3'],
+  scheu: 'Scheu', erwacht: 'Schuetteln', spur: { geht: 'Spur', steht: 'AmWasser', mitte: 5 }, sitz: { clip: 'Sitzen', ab: 1.4 }, hals: ['Neck1', 'Neck2', 'Neck3'],
   laeufe: ['L', 'R'].flatMap(s => [
     { gelenke: ['FrontUpperLeg' + s, 'FrontLowerLeg' + s], fuss: 'IKFrontLeg' + s, pfote: 'FF' + s },
     { gelenke: ['BackLeg' + s, 'BackUpperLeg' + s, 'BackLowerLeg' + s], fuss: 'IKBackLeg' + s, pfote: 'FFB' + s },

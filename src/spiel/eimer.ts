@@ -70,6 +70,14 @@ export const wasserlage = (r: Eimerregeln, e: Eimerstand | undefined): Wasserlag
 /** Abgeben nur aus der Hand oder neben sich abgestellt, und nur, wenn es sich lohnt. */
 export const gibAb = (r: Eimerregeln, e: Eimerstand | undefined, tag: number): Eimerstand | undefined =>
   imSpiel(e) && e.fuellung >= r.genug ? { wo: 'abgegeben', fuellung: e.fuellung, tag } : e;
+/**
+ * Was „Stellen Sie den Eimer hin“ tut (D873): Reicht das Wasser, ist es abgegeben. Ist kaum noch etwas drin, steht der
+ * Eimer trotzdem da und nicht mehr in der Hand; trinken kann davon niemand.
+ */
+export const stelleHin = (r: Eimerregeln, e: Eimerstand, wo: Punkt, tag: number): Eimerstand => {
+  const ab = gibAb(r, e, tag)!;
+  return ab === e ? stelleAb(e, wo) : ab;
+};
 export const schuetteAus = (e: Eimerstand | undefined, tag: number): Eimerstand | undefined =>
   imSpiel(e) ? { wo: 'ausgeschuettet', fuellung: 0, tag } : e;
 

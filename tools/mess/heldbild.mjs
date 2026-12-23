@@ -19,6 +19,7 @@ const { outputFiles } = await build({
     import { MeshoptDecoder } from 'meshoptimizer';
     import { haengeAgxLookEin } from '../../src/scenes/tonwert.ts';
     import { legeGestaltAn, STANDARD_HELD } from '../../src/spieler/held.ts';
+    import { bewohnerClips } from '../../src/spieler/bewohnerclips.ts';
     haengeAgxLookEin();
     const r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = T.CustomToneMapping; r.toneMappingExposure = 2 ** .55;
@@ -35,13 +36,13 @@ const { outputFiles } = await build({
       Object.assign(l.shadow.camera, { left: -1.3, right: 1.3, bottom: -1.3, top: 1.3, near: 1, far: 10 });
       szene.add(l, l.target);
     }
-    let figur, clips, mixer;
+    let figur, bank, clips, mixer;
     window.lade = async (pfad, haar) => {
-      clips ??= (await lader.loadAsync('/clips.glb')).animations;
+      bank ??= (await lader.loadAsync('/clips.glb')).animations;
       if (figur) szene.remove(figur);
-      figur = (await lader.loadAsync(pfad)).scene;
-      const [art, farbe] = haar.split(':');
-      legeGestaltAn(figur, { ...STANDARD_HELD, haar: art, haarfarbe: farbe ?? STANDARD_HELD.haarfarbe }, 'oberflaeche');
+      const modell = await lader.loadAsync(pfad); figur = modell.scene; clips = bewohnerClips(bank, modell.animations);
+      const [art, farbe, haut] = haar.split(':');
+      legeGestaltAn(figur, { ...STANDARD_HELD, haar: art, haarfarbe: farbe ?? STANDARD_HELD.haarfarbe, haut: +(haut ?? STANDARD_HELD.haut) }, 'oberflaeche');
       szene.add(figur); mixer = new T.AnimationMixer(figur);
     };
     const SICHT = {
@@ -80,7 +81,7 @@ try {
   const liste = modelle.split(',').map(x => x.split('='));
   await s.route('**/*', async r => {
     const p = new URL(r.request().url()).pathname, m = liste.find(([n]) => p === '/' + n + '.glb');
-    if (p === '/clips.glb') return r.fulfill({ body: await readFile('public/figuren/held/held-clips.glb') });
+    if (p === '/clips.glb') return r.fulfill({ body: await readFile(process.env.CLIPS ?? 'public/figuren/held/held-clips.glb') });
     if (m) return r.fulfill({ body: await readFile(resolve(m[1])) });
     return r.fulfill({ body: '<!doctype html><body></body>', contentType: 'text/html' });
   });

@@ -3901,6 +3901,150 @@ Der Boden kostet demnach rund 13 ms im Dorf und 24 ms an der Felsmulde. **Die An
 sichtbar 31,3 / 35,4; ohne Lücken in der Narbe 30,9 / 33,3; Rauschen und Lücken weg 30,3 / 29,7; ohne Boden 11,4 / 13,5 ms. Kein einzelner Eingriff hebt sich von der
 Streuung ab.
 
+**Paarvergleich** (`--profil --rang --sonde --boden --ersatz <json>`): Jeder Fall läuft achtmal im Wechsel mit einer unveränderten Kopie des Bodenprogramms. Erwärmung und
+Fremdlast treffen damit beide Seiten gleich. Felsmulde im Stand, Gewinn in ms (Median der acht Paare, in Klammern die mittleren sechs):
+
+| Was am Boden wegfällt | Gewinn |
+|---|---:|
+| nichts (Streuung) | 0,1 (−0,1 bis 1,8) |
+| der ganze Boden | 15,3 (14,8 bis 16,3) |
+| Detailnormalen | 4,7 (4,6 bis 4,9) |
+| Relief-Suche | 4,2 (3,7 bis 4,8) |
+| zweite Scanlage | 3,0 (2,5 bis 3,1) |
+| Rauschen | 3,0 (2,8 bis 3,1) |
+| Relief-Eigenschatten; Umgebungslicht | 0,0; 0,0 |
+
+Kürzungen, die das Bild nicht ändern sollen, zwei getrennte Läufe. Der zweite lief bei höherer Fremdlast (Kopie 44 bis 46 statt 32 bis 33 ms):
+
+| Kürzung | Lauf 1 | Lauf 2 |
+|---|---:|---:|
+| Normalen ohne `textureGrad` | 2,1 | 3,3 |
+| Farbscans ohne `textureGrad` | 2,0 | mit Normalen 3,5 |
+| Korn und Fransen nur, wo sichtbar | 1,5 | 1,4; mit Normalen 3,1 |
+| Normalen, Farbscans und Korn | – | 3,0 |
+| Relief-Suche mit fester Mipstufe (D728) | 0,4 | mit den drei anderen 3,4 |
+| Rauschen mit geteilten Ecken; Normalen unter 2 % Gewicht weg | −0,1; −0,2 | – |
+| Filterung 4 statt 8, mit den ersten drei | – | 3,4 |
+
+Die Gewinne addieren sich nicht: Neben den Normalen bringt keine weitere Kürzung etwas Messbares. D728 bleibt verworfen.
+
 **D731, Beckenspiegel im Stand.** Die Probe im Stand wartet auf die Grafikkarte und braucht über 80 ms je Bild. Dabei zeichnen alte und neue Regel gleich oft (Spiegel 4,23 gegen
 4,35 ms, je 76 Aufrufe). Ein Gewinn ist also nicht belegt, darum ist D731 ein Schalter (`?beckenhalt=1`) und keine Vorgabe.
 
+## D732 — Bodennormalen ohne eigene Ableitungen
+
+Stand 23.12.2026. Die Normalen der Bodenscans lesen mit `texture2D` statt `textureGrad`; die Grafikkarte bildet dabei dieselben Ableitungen. `?normalgrad=1` = alt.
+
+**Im Stand** (Felsmulde, Paarvergleich oben): 2,1 und 3,3 ms je Bild weniger.
+
+| Wehr im Gang, zwei Läufe im Wechsel | Median ms | p95 ms | Spitze ms | Bilder > 50 ms |
+|---|---:|---:|---:|---:|
+| alt | 47,0 / 48,1 | 58,5 / 58,1 | 106 / 104 | 98 / 144 |
+| neu | 46,3 / 46,1 | 50,7 / 51,5 | 95 / 85 | 32 / 58 |
+
+Fremdlast 51 bis 67 %. Der Gang an der Felsmulde ist nicht auswertbar: Fremdlast 45 bis 85 %, und unterwegs wurden bis zu fünf Programme übersetzt (Bilder mit 0,2 bis
+0,6 s CPU). Sie kamen mit dem gemeinsamen Stand dazu und fehlen im Vorlauf aus D724.
+
+**Bild** (`.cache/bilder/D732/`, beide Fassungen im selben Augenblick gezeichnet): Hof, Wehr und Dorf haben keinen Bildpunkt mit mehr als 4 von 255 Abweichung, die Felsmulde
+0,015 %.
+
+## D733 — Bauwerke vor dem Losgehen zeichnen
+
+Stand 23.12.2026. Der Vorlauf aus D724 endete oft, bevor die Dateien der Felsmulde da waren. Beckenwasser, Laubstreu, Efeu und Kräuter kamen dann erst beim ersten
+Blick auf die Grafikkarte. Jetzt wartet der Vorlauf, bis alle Bauwerksteile im Umkreis des Starts stehen, längstens 15 s. `?bauvorlauf=0` = alt. Dichte 2, je zwei
+Läufe im Wechsel, Fremdlast 32 bis 50 %.
+
+| Längstes Bild, ms (unterwegs übersetzte Programme) | alt | neu |
+|---|---:|---:|
+| Felsmulde, erster Durchgang | 399 (5) / 67 (0) | 186 (1) / 70 (0) |
+| Felsmulde, Endfassung | 67 (0) / 67 (0) | 66 (0) / 66 (0) |
+| Weg zur Mulde, Endfassung | 78 (0) / 368 (1) | 80 (0) / 78 (0) |
+| Felsmulde, Wiederholung | 69 (0) / 320 (4) | 68 (0) / 71 (0) |
+| Weg zur Mulde, Wiederholung | 367 (1) / 102 (0) | 79 (0) / 79 (0) |
+
+Der alte Stand hängt vom Zufall ab, ob die Dateien rechtzeitig eintreffen. Das eine Programm im ersten Durchgang war das Beckenwasser, dessen Himmelsspiegelung nach dem
+Vorlauf dazukam; die Endfassung zeichnet es dann noch einmal. Median und p95 ändern sich nicht (Felsmulde 36, Weg 26 B/s).
+
+**Das Stück ab dem Bach** (`?stueck=1`): Die Felsmulde liegt 938 m vom Start und damit außerhalb des Ladeumkreises von 650 m. Im Stück gilt jetzt 1.100 m. Nach dem Laden
+stehen ihre Programme bereit (122 und 126 statt 112 und 109). Ladezeit neu 15,9 / 12,4 s, alt 20,9 / 9,0 s: Die Streuung ist größer als ein möglicher Aufschlag. Der ganze
+Weg vom Bach zur Mulde in einem Lauf ist nicht gemessen.
+
+**Verworfen:** Programme beim Einhängen mit `compileAsync` vorab übersetzen. Danach übersetzte das Spiel unterwegs nichts mehr, die Hänger blieben aber gleich lang (351 und
+364 gegen 338 ms). Die Zeit steckt im ersten Zeichnen, nicht im Übersetzen.
+
+## D734 — Rechenzeit zerlegt, Gelenktiere beim Laden zeichnen
+
+Stand 23.12.2026, gemeinsamer Stand 08bc43d mit D733. `strecken.mjs --profil --bau <ordner>` teilt die Skriptzeit im Gang jetzt nach Bereichen auf. Ein einfacher
+WebGL-Aufruf, der länger als 1,5 ms steht, zählt als Warten: Der Befehlspuffer ist voll, die Grafikkarte kommt nicht nach.
+
+| Felsmulde, `stueck=1`, ms je Bild im Gang (Profil läuft mit) | 2880 × 1800 | 1440 × 900 |
+|---|---:|---:|
+| Warten auf die Grafikkarte | 21,6 | 0,8 |
+| Zeichenaufrufe absetzen | 6,1 | 6,2 |
+| Schatten | 2,1 | 2,0 |
+| Szene durchsehen | 2,1 | 2,0 |
+| Spiel (`RegionsSzene`) | 2,0 | 1,2 |
+| Lagen rechnen | 1,0 | 1,0 |
+| Browser und Speicher | 1,6 | 0,8 |
+| React | 0,4 | 0,2 |
+| Übriges | 1,7 | 1,1 |
+
+Bei einem Viertel der Bildpunkte verschwindet das Warten, der Rest bleibt gleich. Die Spalte „CPU ms“ der Streckenläufe enthält dieses Warten und ist deshalb keine
+Rechenzeit. Zuerst begrenzt also die Zahl der Bildpunkte, darunter das Skript mit rund 14 ms im Profil.
+
+**Weniger Bildpunkte ohne Hochskalierung** (Felsmulde, `stueck=1`, zwei Läufe, Fremdlast 29 bis 35 %):
+
+| Kantenlänge | Median B/s | p95 ms |
+|---|---:|---:|
+| 80 % | 42,0 / 40,5 | 33,1 / 36,0 |
+| 70 % | 54,3 / 47,4 | 33,5 / 35,0 |
+| 50 % | 84,0 / 75,8 | 33,4 / 28,7 |
+
+**Ortstabelle** (im Gang, Dichte 2, je zwei Läufe, ohne die Änderung unten):
+
+| Ort | Median B/s | Median ms | p95 ms | längstes Bild ms | Fremdlast |
+|---|---:|---:|---:|---:|---:|
+| Bach (Stück) | 26,2 / 22,2 | 38,1 / 45,1 | 53,5 / 49,6 | 177 / 87 | 56 / 68 % |
+| Dorf | 26,0 / 25,8 | 38,5 / 38,8 | 50,0 / 52,2 | 322 / 149 | 45 / 51 % |
+| Weg zur Mulde (Stück) | 23,3 / 22,9 | 42,9 / 43,6 | 60,9 / 58,2 | 515 / 436 | 49 / 55 % |
+| Felsmulde (Stück) | 27,2 / 31,4 | 36,7 / 31,8 | 54,9 / 53,5 | 246 / 250 | 55 / 62 % |
+| Wehr | 23,0 / 23,5 | 43,4 / 42,6 | 50,7 / 50,7 | 84 / 77 | 60 / 61 % |
+| Hof | 26,7 / 25,0 | 37,5 / 40,0 | 52,8 / 53,6 | 128 / 232 | 46 / 49 % |
+| Talweg | 27,8 / 28,2 | 36,0 / 35,5 | 53,1 / 52,8 | 75 / 74 | 48 / 39 % |
+| Felsmulde, hin und her | 20,9 / 21,1 | 47,9 / 47,4 | 70,1 / 68,1 | 149 / 141 | 70 / 70 % |
+| Fahlmoos | 24,4 / 24,6 | 40,9 / 40,7 | 52,7 / 52,6 | 80 / 89 | 37 / 42 % |
+
+**Gelenktiere.** Wolf und Molch kommen erst in Sichtweite in die Szene, ihre Stufen liegen als unsichtbare Netze daneben. Beim ersten Auftauchen stand das Bild: am Weg 515 und
+436 ms, an der Mulde 246 und 250 ms. Der Vorlauf zeichnet jede Gelenktierart der Region jetzt beim Laden einmal winzig mit. An der Mulde ist das längste Bild danach 78 und
+72 ms, unterwegs wird nichts mehr übersetzt. `?bauvorlauf=0` = alt.
+
+## D735–D737 — Was nicht im Bild ist, wird nicht gezeichnet
+
+Stand 23.12.2026, auf 4245653, noch ohne `klartag` als Vorgabe. Bewohner und Flussvater liefen ohne Sichtprüfung (D735), Farn, Sträucher und Totholz standen als ganze Bündel
+rund um die Kamera im Bild (D736), und die Kugel um ein 12-m-Pflanzenfeld berührt nahe der Kamera fast immer das Bild (D737). Alle drei prüfen jetzt genauer.
+
+**Bild.** Derselbe Augenblick mit alter und neuer Prüfung an Mulde (zwei Richtungen), Weg, Bach und Dorf, Schatten jeweils neu gerechnet, dazu je Ort 24 Blicke in Sprüngen von 75°.
+In jedem Blick weichen weniger als 0,0005 % der 5,2 Mio. Bildpunkte um mehr als 4 von 255 ab, die größte Einzelabweichung ist 21. Ob diese Punkte Rauschen sind, ist offen: im Stand
+unterscheiden sich zwei gleiche Bilder um höchstens 5, für den Schwenk fehlt die Gegenprobe. Bildpaare: `.cache/bilder/D735/`.
+
+| Felsmulde, `stueck=1`, je zwei Läufe im Wechsel | Median B/s | Mittel B/s | p95 ms | Spitze ms | CPU ms | Aufrufe | Mio. Dreiecke | Fremdlast |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| mit Bildschirmtakt, alt | 30,5 / 30,5 | 35,2 / 35,1 | 34,9 / 34,9 | 50 / 50 | 10,4 / 10,5 | 1.171 / 1.174 | 3,55 / 3,55 | 36 / 29 % |
+| mit Bildschirmtakt, neu | 31,0 / 31,2 | 37,1 / 37,1 | 34,7 / 34,7 | 49 / 267 | 7,6 / 7,8 | 700 / 704 | 2,55 / 2,55 | 26 / 33 % |
+| ungedeckelt, alt | 32,7 / 26,3 | 31,1 / 27,2 | 52,2 / 51,9 | 72 / 81 | 30,4 / 35,6 | 1.177 / 1.165 | 3,50 / 3,50 | 34 / 35 % |
+| ungedeckelt, neu | 27,2 / 27,2 | 26,7 / 26,7 | 67,9 / 64,2 | 89 / 114 | 35,5 / 35,2 | 687 / 675 | 2,61 / 2,49 | 32 / 59 % |
+
+Ungedeckelt ist p95 schlechter, auch in einer früheren Reihe (35 → 45 ms bei gleichem Median): Nach dem Losgehen wechseln sich Bilder um 60 ms mit solchen unter 25 ms ab, im neuen
+Stand länger. Mit Bildschirmtakt, wie im Spiel, tritt das nicht auf. Vermutung: Der Browser staut ungedeckelt Bilder an; geprüft ist das nicht. Der eine Hänger von 267 ms kam in
+einem von zwei Läufen, ohne neues Programm; seine Ursache ist offen.
+
+**Weg zur Mulde, was bremst** (ungedeckelt, je zwei Läufe, Fremdlast 38 bis 67 %):
+
+| Fall | Median B/s | p95 ms | Mio. Dreiecke |
+|---|---:|---:|---:|
+| neu | 23,8 / 20,7 | 88 / 72 | 3,91 / 3,55 |
+| ohne Schatten | 23,0 / 22,6 | 97 / 76 | 2,18 / 2,07 |
+| Schattenkarte 1024 | 21,0 / 21,3 | 56 / 71 | 3,57 / 3,58 |
+| ohne Bäume | 25,3 / 25,3 | 54 / 54 | 0,66 / 0,66 |
+
+1,6 Mio. Dreiecke Schatten weniger ändern den Median nicht. Dreiecke und Schatten sind am Weg also nicht die Bremse; auch ganz ohne Bäume bleiben rund 40 ms.

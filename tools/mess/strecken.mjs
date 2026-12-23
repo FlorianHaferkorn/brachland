@@ -6,11 +6,13 @@
  * --bilder nimmt nach dem Lauf in einem eigenen Durchgang Standbilder am Start auf (nie während der Messung).
  * --profil misst statt der Bildzeiten: GPU- und CPU-Zeit je Durchgang im Stand (nach jedem Durchgang wird auf die GPU
  *   gewartet) und das JavaScript-Profil im Gang. Für lesbare Namen mit `vite build --sourcemap` bauen und --bau <ordner> angeben.
+ *   Die Aufteilung trennt Warten auf die Grafikkarte von echter Arbeit (Schatten, Zeichenaufrufe, Szene, Spiel, React).
  * --profil --gruppen 14 schaltet statt des Gangs die 14 dreiecksreichsten Gruppen einzeln ab und trennt Geometrie von Fläche.
  *   Mit --geometrie laufen dabei alle Gruppen in einem Ausschnitt von einem Pixel: Es zählen nur Eckpunkte, Aufrufe und Schatten.
  *   Der Zusatz &messaniso=N in einer Variante stellt die anisotrope Filterung aller Bodenscans zur Laufzeit um.
  * --profil --rang --sonde misst echte Bildzeiten im Stand ohne Zwischenwarten: ohne je eine Familie, Boden abgewandelt, volles Bild und ein Bildpunkt.
- *   Mit --boden --ersatz <json> gehen eigene Fälle [[Name, [alt, neu], …], …] ins Bodenprogramm, jeder direkt neben einer unveränderten Kopie.
+ *   Mit --boden --ersatz <json> gehen eigene Fälle [[Name, [alt, neu], …], …] ins Bodenprogramm, jeder achtmal im Wechsel mit einer unveränderten Kopie.
+ *   ["#filter", N] als Paar stellt dazu die anisotrope Filterung der Bodenscans auf N.
  *   Mit --boden dazu das Bodenprogramm, das an immer späteren Stellen endet. Frühe Zeilen fallen zu niedrig aus, solange die Grafikkarte kalt ist.
  * --profil --fest liest die Zeitmesser der Grafikkarte je Durchgang und die Skriptzeit: wie im Spiel, bei einem Bildpunkt, bei einem Dreieck je Aufruf,
  *   ohne Schatten, ohne Spiegel und ohne je eine Familie. Die Zeitmesser der Durchgänge überlappen sich: nicht addieren, nur Zeilen vergleichen.
@@ -187,6 +189,7 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang, sonde, fest, e
         ['Boden unverändert kopiert', () => tausche(boden, 'kopie')], ['Boden bricht sofort ab', () => tausche(boden, 'frueh')], ['Boden leeres Fragmentprogramm', () => tausche(boden, 'leer')], ['Boden Ecken außerhalb', () => tausche(boden, 'weg')], ['Boden einfach', () => vereinfache(o => boden.has(o))],
         ...[['Boden zuletzt', 900], ['Boden nach Häusern, vor Pflanzen', .4], ['Boden zuerst', -400]].map(([n, lage]) => [n, () => { for (const o of boden) { merkLage.set(o, o.renderOrder); o.renderOrder = lage; } }]),
         ['Himmel, Fernland, Zwischenland zuletzt', () => { for (const [o] of alle) if (o.renderOrder <= -499) { merkLage.set(o, o.renderOrder); o.renderOrder = 950; } }]];
+      let paare2 = null;
       if (bodenteile) { // Woraus besteht die Bodenfläche? Nur die Kacheln mit dem großen Bodenprogramm.
         const kacheln = new Set([...boden].filter(o => /brachland-boden/.test([].concat(o.material)[0].customProgramCacheKey()))), umbau = new Map();
         let falle = 0; const mit = (f, fall = falle++) => () => { for (const o of kacheln) { const m = o.material, key = `${fall}|${m.uuid}`; /* je Fall eigen: gleicher Funktionstext hieß früher gleiches Programm */ if (!umbau.has(key)) { const n = m.clone(), nr = umbau.size; n.onBeforeRender = m.onBeforeRender; n.defines = { ...m.defines }; n.onBeforeCompile = (sh, g) => { m.onBeforeCompile(sh, g); sh.fragmentShader = f(sh.fragmentShader); }; n.customProgramCacheKey = () => `bodenteil-${nr}-${m.customProgramCacheKey()}`; umbau.set(key, n); } o.material = umbau.get(key); } };
@@ -197,7 +200,7 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang, sonde, fest, e
         nachher = () => { if (gefiltert) stelle(8); for (const o of kacheln) o.receiveShadow = true; };
         console.log('gefilterte Bilder', bilder.size, 'Kacheln', kacheln.size);
         const ersetze = paare => mit(f => paare.reduce((s, [alt, neu]) => { if (!s.includes(alt)) throw Error('Stelle im Shader fehlt: ' + alt); return s.replaceAll(alt, () => neu); }, f));
-        if (ersatz) faelle2.splice(1, Infinity, ['ohne Bodenkacheln', () => aus(kacheln)], ...ersatz.flatMap(([n, ...paare]) => [['unverändert kopiert', ersetze([])], [n, ersetze(paare)]]));
+        if (ersatz) { const kopie = ersetze([]); paare2 = [['ohne Bodenkacheln', () => aus(kacheln), kopie], ['unverändert (Streuung)', ersetze([]), kopie], ...ersatz.map(([n, ...paare]) => { const filter = paare.find(q => q[0] === '#filter'), f = ersetze(paare.filter(q => q !== filter)); return [n, () => { f(); if (filter) stelle(filter[1]); }, kopie]; })]; faelle2.length = 1; }
         else faelle2.splice(1, Infinity, ['ohne Bodenkacheln', () => aus(kacheln)], ['zuletzt gezeichnet', () => { for (const o of kacheln) { merkLage.set(o, o.renderOrder); o.renderOrder = 900; } }], ['unverändert kopiert', mit(f => f)],
           ...[4, 2, 1].map(n => [`Filterung ${n} statt 8`, () => stelle(n)]), ['Scans ohne eigene Ableitung', mit(scan('texture(t, u)'))], ['Scans einfarbig', mit(scan('vec4(.5, .5, .9, .5)'))],
           ['ohne Detailnormalen', mit(teil('float detailNah', 'normal = normalize(normal);'))], ['ohne Kornrelief', mit(teil('vec2 kornOrt', 'float detailNah'))],
@@ -236,7 +239,10 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang, sonde, fest, e
         r.render = huelle; r.shadowMap.render = dunkel; schlicht.dispose(); return { ...gesamt, zeilen, abbruch, familien, tafel }; }
       frei = true; for (const [, f] of liste) { f(); await intervall(2); stelleZurueck(); }
       for (const runde of [liste, [...liste].reverse()]) for (const [n, f] of runde) { f(); zeilen.push([`Bildzeit | ${n}`, 0, await intervall(32), 0, 0, 0]); stelleZurueck(); }
-      frei = false; for (const n of teilklone.values()) n.dispose(); schlicht.dispose(); return { ...gesamt, zeilen, abbruch, familien }; }
+      const paare = []; // Fall und Kopie direkt im Wechsel (AB, BA, …): Erwärmung und Fremdlast treffen beide gleich.
+      if (paare2) { for (const [, f] of paare2) { f(); await intervall(2); stelleZurueck(); }
+        for (const [n, f, kopie] of paare2) { const werte = []; for (let i = 0; i < 8; i++) { const z = {}; for (const k of i % 2 ? ['alt', 'neu'] : ['neu', 'alt']) { (k === 'neu' ? f : kopie)(); z[k] = await intervall(20); stelleZurueck(); } werte.push(z); } paare.push([n, werte]); } }
+      frei = false; for (const n of teilklone.values()) n.dispose(); schlicht.dispose(); return { ...gesamt, zeilen, abbruch, familien, paare }; }
     // Was lädt jedes Bild nach?
     const last = {}; for (const f of ['texImage2D', 'texSubImage2D', 'texSubImage3D', 'bufferData', 'bufferSubData', 'generateMipmap', 'useProgram', 'uniformMatrix4fv']) { const q = gl[f]; gl[f] = function (...a) { if (aktiv) { const e = last[f] ??= [0, 0]; e[0]++; const d = a.find(x => x?.byteLength); if (d) e[1] += d.byteLength; } return q.apply(this, a); }; }
     ohnePixel = true;
@@ -341,6 +347,9 @@ async function profil(seite, name, punkte, blick, fehler) {
       console.log([f.name, f.netze, f.gesehen, zahl(f.ecken), zahl(f.dreiecke), (f.attribute / 1048576).toFixed(0), v.reduce((q, [k, x]) => q + k * x.ecken, 0) / n | 0, wert('nur ' + f.name), wert('ohne ' + f.name), wert('übrige einfach, echt: ' + f.name), wert('einfach: ' + f.name), f.beispiele].join(' | ')); }
     for (const n of [...new Set(d.zeilen.map(z => z[0]))].filter(n => n.startsWith('nur '))) console.log(`${n}: ${wert(n)} ms, davon CPU ${d.zeilen.filter(z => z[0] === n).map(z => z[5].toFixed(1)).join(' / ')}, Aufrufe ${d.zeilen.find(z => z[0] === n)[3].toFixed(0)}, Tsd. Dreiecke ${d.zeilen.find(z => z[0] === n)[4].toFixed(0)}`);
     for (const n of [...new Set(d.zeilen.map(z => z[0]))].filter(n => n.startsWith('Bildzeit'))) console.log(`${n} | ${wert(n)} ms`);
+    if (d.paare?.length) { const mitte = l => { const s = [...l].sort((a, b) => a - b); return (s[s.length - 1 >> 1] + s[s.length >> 1]) / 2; };
+      console.log('Paarvergleich am Boden | Kopie ms | Fall ms | Gewinn ms (Median der 8 Paare) | mittlere sechs Paare von … bis');
+      for (const [n, l] of d.paare) { const g = l.map(z => z.alt - z.neu).sort((a, b) => a - b); console.log([n, mitte(l.map(z => z.alt)).toFixed(1), mitte(l.map(z => z.neu)).toFixed(1), mitte(g).toFixed(1), `${g[1].toFixed(1)} … ${g[6].toFixed(1)}`].join(' | ')); } }
     if (d.tafel) { const gaenge = [...new Set(d.tafel.flatMap(z => Object.keys(z.gpu)))], paar = (n, f) => d.tafel.filter(z => z.name === n).map(z => (f(z) ?? 0).toFixed(1)).join(' / ');
       console.log(`GPU-Laufzeit ms (überlappt, nicht addieren) | ${gaenge.join(' | ')} | Skript | Bildzeit`);
       for (const n of new Set(d.tafel.map(z => z.name))) console.log([n, ...gaenge.map(g => paar(n, z => z.gpu[g])), paar(n, z => z.skript), paar(n, z => z.wand)].join(' | '));
@@ -377,6 +386,7 @@ async function profil(seite, name, punkte, blick, fehler) {
     const ms = profile.timeDeltas[i] / 1000, gesehen = new Set(); eigen.set(namen.get(id), (eigen.get(namen.get(id)) ?? 0) + ms);
     for (let k = id; knoten.has(k); k = eltern.get(k)) { const n = namen.get(k); if (!gesehen.has(n)) { gesehen.add(n); gesamt.set(n, (gesamt.get(n) ?? 0) + ms); } }
   });
+  teileAuf(profile, namen, eltern, route.bilder.length);
   const bilder = route.bilder.length, zeige = (titel, m, n) => { console.log(titel); for (const [k, ms] of [...m].sort((a, b) => b[1] - a[1]).slice(0, n)) console.log(`  ${(ms / bilder).toFixed(2)}  ${k}`); };
   // Lange Bilder einzeln: Ein Bild reicht von einem Aufruf der Spielschleife bis zum nächsten, samt allem dazwischen.
   const inSchleife = new Map(), schleife = id => { if (!inSchleife.has(id)) { const n = namen.get(id) ?? '', e = eltern.get(id); inSchleife.set(id, /^loop @react-three/.test(n) || (e !== undefined && schleife(e))); } return inSchleife.get(id); };
@@ -386,6 +396,26 @@ async function profil(seite, name, punkte, blick, fehler) {
     const top = (m, z) => [...m].sort((a, b) => b[1] - a[1]).filter(([k]) => !/^\(root|^loop |^update @react-three/.test(k)).slice(0, z).map(([k, d]) => `${d.toFixed(0)} ${k}`).join(' · ');
     console.log(`Bild ${n}: ${ms.toFixed(0)} ms\n  selbst: ${top(e, 6)}\n  gesamt: ${top(g, 16)}`); }
   zeige(`Eigenzeit je Bild (ms), ${bilder} Bilder`, eigen, 28); zeige('Gesamtzeit je Bild (ms)', gesamt, 45);
+}
+
+/** D734. Teilt die Skriptzeit im Gang auf. Ein einfacher WebGL-Aufruf, der länger als 1,5 ms am Stück steht, rechnet nicht, sondern wartet auf die Grafikkarte. */
+function teileAuf(profile, namen, eltern, bilder) {
+  const NATIV = /^(uniform|bind|active|draw|tex|buffer|enable|disable|clear|blit|vertexAttrib|useProgram|viewport|scissor|depth|blend|color|cull|frontFace|framebuffer|invalidate|generateMipmap|copy|stencil|polygonOffset|pixelStorei|delete|create)\w*$/;
+  const UEBERSETZEN = /^(getProgram|getShader|linkProgram|compileShader|getUniform|getActive|getAttrib)\w*$/, art = new Map(), summe = new Map();
+  const bereich = id => { if (art.has(id)) return art.get(id);
+    const kette = []; for (let k = id; k !== undefined; k = eltern.get(k)) kette.push(namen.get(k) ?? '');
+    const hat = r => kette.some(n => r.test(n)), schleife = kette.findIndex(n => /^update @react-three/.test(n)), abnehmer = schleife > 0 ? kette[schleife - 1] : '';
+    const selbst = kette[0];
+    const a = selbst === '(idle)' ? 'Leerlauf' : /^\((program|garbage)/.test(selbst) ? 'Browser und Speicher' : UEBERSETZEN.test(selbst) ? 'Programme übersetzen'
+      : hat(/^render three\/build\/three\.module\.js:8937$/) ? 'Schatten' : hat(/world\/felsmuldenbecken/) ? 'Beckenspiegel'
+      : hat(/^projectObject /) ? 'Szene durchsehen' : hat(/^updateMatrixWorld /) ? 'Lagen rechnen' : hat(/^renderObjects? /) ? 'Zeichenaufrufe absetzen' : hat(/scenes\/Kontur/) ? 'Übriges Hauptbild und Nachbearbeitung'
+      : hat(/react-dom|scheduler|react-reconciler/) ? 'React' : abnehmer ? 'Spiel: ' + abnehmer.replace(/^.*?((?:scenes|world|spieler|spiel|kampf|bewohner|tiere|ui)\/[\w.-]+).*$/, '$1') : 'Sonstiges';
+    art.set(id, a); return a; };
+  const dazu = (a, ms) => summe.set(a, (summe.get(a) ?? 0) + ms), lauf = profile.samples;
+  for (let i = 0; i < lauf.length;) { let j = i, ms = 0; while (j < lauf.length && lauf[j] === lauf[i]) ms += profile.timeDeltas[j++] / 1000;
+    dazu(NATIV.test(namen.get(lauf[i]) ?? '') && ms > 1.5 ? 'Warten auf die Grafikkarte' : bereich(lauf[i]), ms); i = j; }
+  console.log(`Aufteilung im Gang je Bild (ms), ${bilder} Bilder`);
+  for (const [a, ms] of [...summe].sort((x, y) => y[1] - x[1])) if (ms / bilder >= .02) console.log(`  ${(ms / bilder).toFixed(2)}  ${a}`);
 }
 
 /** Im Browser: gleichmäßiger Schwenk ohne Ortswechsel. Reine Drehung lässt sich ohne Tiefe exakt zurückrechnen. */

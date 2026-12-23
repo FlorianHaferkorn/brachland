@@ -8,7 +8,7 @@ import { bemerkung } from '../src/bewohner/bemerkungen.js';
 import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
 import { aufWeg, GELEIT_ANFANG, geleitschritt, type Geleitlauf } from '../src/bewohner/geleit.js';
 import { antworte, beginne, type Schritt } from '../src/bewohner/gespraech.js';
-import { BRAUCHT_HAENDE, getrunken, gibAb, haelt, nimmAuf, ruck, schoepfe, schuetteAus, stelleAb, trage, vorHandtat, wasserlage, weichtVor } from '../src/spiel/eimer.js';
+import { BRAUCHT_HAENDE, getrunken, gibAb, stelleHin, haelt, nimmAuf, ruck, schoepfe, schuetteAus, stelleAb, trage, vorHandtat, wasserlage, weichtVor } from '../src/spiel/eimer.js';
 import { ergaenzeStand } from '../src/spiel/spielstand.js';
 
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
@@ -158,6 +158,31 @@ test('Leer heimgekommen: noch einmal gehen oder den Rest hinstellen, nie eine Sa
     assert.equal(rest.lauf!.knoten, knoten);
     assert(rest.wirkungen.some(w => w.art === 'auftrag' && w.tat === 'abschliessen'));
   }
+});
+test('D873: Fast leer hingestellt steht er auf dem Boden, aus der Hand ist er in jedem Fall', () => {
+  const rest = stelleHin(r, { wo: 'hand', fuellung: .2 }, [3, 4], .6);
+  assert.deepEqual(rest, { wo: 'steht', fuellung: .2, ort: [3, 4] });
+  assert.deepEqual(getrunken(r, rest, 9), []);
+  assert.equal(stelleHin(r, voll, [3, 4], .6).wo, 'abgegeben');
+});
+test('D874: Nach dem Reinigen sieht sie den fast leeren Eimer, sagt es einmal und nimmt ihn trotzdem', () => {
+  const rest: Eimerstand = { wo: 'hand', fuellung: .2 };
+  const sagt = (x: Schritt) => x.lauf!.fassung.zeilen.map(z => z.sagt ?? '').join(' ');
+  for (const [wahl, wort] of [['Meinen Sie mich', /nicht mehr drin/], ['tut keinem', /nichts mehr drin/]] as const) {
+    const a = jetzt(rest, 'rein'), x = waehle(beginne(magd, a), wahl, a), v = jetzt(voll, 'rein');
+    assert.match(sagt(x), wort);
+    assert.doesNotMatch(sagt(waehle(beginne(magd, v), wahl, v)), wort, 'beim vollen Eimer nicht');
+    assert(x.wirkungen.some(w => w.art === 'wasser' && w.tat === 'abgeben'));
+    const steht = stelleHin(r, rest, [0, 0], .5);
+    assert.notEqual(beginne(magd, jetzt(steht, 'rein', x.gedaechtnis, .6, true)).lauf!.knoten, 'rest-nachgereicht', 'er steht schon da');
+  }
+  // Mitten in der Übergabe weggegangen: Der Eimer ist noch in der Hand.
+  const x = beginne(magd, jetzt(rest, 'rein')), b = jetzt(rest, 'rein', x.gedaechtnis, .6, true), spaeter = beginne(magd, b);
+  assert.equal(spaeter.lauf!.knoten, 'rest-nachgereicht');
+  const hin = waehle(spaeter, 'hinstellen', b);
+  assert.equal(hin.lauf, null);
+  assert.deepEqual(hin.wirkungen, [{ art: 'wasser', tat: 'abgeben' }]);
+  assert(hin.gedaechtnis.merker['eimer-steht'] !== undefined);
 });
 test('Weggegangen, ohne abzugeben: Sie fragt noch einmal nach', () => {
   const a = jetzt(voll, 'rein'), x = beginne(magd, a);

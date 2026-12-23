@@ -123,6 +123,7 @@ function profil() {
     ownerDocument: { ...dokument, defaultView: dom.window }, addEventListener() {}, removeEventListener() {} };
   let wurzel: ReturnType<typeof createRoot> | undefined;
 
+  const kampf = { current: false };
   async function laden() {
     if (wurzel) await act(() => wurzel?.unmount());
     const seitennavigation = neueSeitennavigation(() => {});
@@ -153,6 +154,7 @@ function profil() {
       })) ?? false,
       einstieg: geladen.stand, AKTIVE_REGION: geladen.stand.region, MESSADRESSE: false, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
       menueSchalter: { aktiv: () => false }, orttasten: { aktiv: () => false }, fundtasten: { oeffne: () => {} },
+      kampfLaeuftRef: kampf, weltKampfRef: { current: null },
       setErstsatz: () => {}, setOrtOffen: () => {}, lehrankunft: () => undefined, HIESIGE_WANDERFIGUREN: [],
       setFragment: () => {}, aufwachSperre: { current: false }, ausstehendeUmweltniederlage: { current: null },
       ankunftOffen: false, ankunftFehler: false, zeige: (sicht: Sicht) => { sichtbar = sicht; },
@@ -163,7 +165,7 @@ function profil() {
   }
 
   return {
-    laden, versuche, sperren: (anzahl = 1) => { verweigerteAuftraege = anzahl; }, navigationen: () => navigationen,
+    kampf, laden, versuche, sperren: (anzahl = 1) => { verweigerteAuftraege = anzahl; }, navigationen: () => navigationen,
     fassungen: (platz: Platz) => ['aktuell', 'rast'].map(f => structuredClone(roh.get(`platz-${platz}/${f}`))),
     async stand(platz: Platz) {
       const l = await ladePlatz(ablage, platz, ergaenzeStand, undefined, true);
@@ -240,6 +242,20 @@ test('Still-Autosave wiederholt eine verweigerte Vollschreibung mit den neuen Ma
   deepStrictEqual(reload.sicht().stand.position, position);
   deepStrictEqual(reload.sicht().stand.fragmente, [fund]);
   strictEqual(reload.sicht().stand.beutel.kraeutersud, 1);
+});
+
+test('Ein Fund am Weg wartet, bis der Kampf vorbei ist (D941)', async t => {
+  const p = profil();
+  t.after(() => p.ende());
+  const a = await p.laden();
+  p.kampf.current = true;
+  await act(() => a.sicht().findeFragment(fund));
+  await warte(a);
+  deepStrictEqual(a.sicht().stand.fragmente.includes(fund), false);
+  p.kampf.current = false;
+  await act(() => a.sicht().findeFragment(fund));
+  await warte(a);
+  deepStrictEqual((await p.stand(1)).fragmente.includes(fund), true);
 });
 
 async function pruefePlatzwechsel() {
