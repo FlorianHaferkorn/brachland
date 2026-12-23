@@ -147,6 +147,11 @@ export interface Spielstand {
   /** D899: Reviere, die ihren Lohn für die Ruhe schon gegeben haben. Ohne Versionssprung. */
   ruhelohn?: string[];
   /**
+   * D904: Kleintiere, die ein Auftrag loswerden will und die weggelaufen sind. Eigenes Feld, weil `besiegt` als Töten zählt
+   * (Reviere, Zähler der Mönche, Bewohner). Fehlt in Ständen davor.
+   */
+  vertrieben?: string[];
+  /**
    * D900: Sudflasche. `getrunken` gilt nur für die Rast `rast` (`reviere.rasten`), danach ist sie wieder voll;
    * `schlucke` und `staerke` zählen den Ausbau bei der Magd. Ohne Versionssprung.
    */

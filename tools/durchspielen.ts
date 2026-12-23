@@ -162,7 +162,13 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
     if (weg.has(tier.id)) return false;
     const krank = befallen(region, tier.id);
     const art = wildbegegnungsArt(tier.kreatur, region, krank, vorbereitung, giltAuftrag(gejagt, tier.kreatur, krank));
-    const ohneKampf = !!systeme && krank && !vorbereitung && !gejagt.jagd.has(tier.kreatur) && systeme.ohneKampf(tier.kreatur, region);
+    const jagd = gejagt.jagd.has(tier.kreatur), klein = !!systeme && !vorbereitung && systeme.ohneKampf(tier.kreatur, region);
+    // D904: Ein Auftragstier, das nur weg soll, läuft davon. Wer lieber reinigt, reinigt.
+    if (klein && jagd && (tod || !krank)) {
+      weg.add(tier.id); aendere({ vertrieben: [...lauf.stand.vertrieben ?? [], tier.id] });
+      return true;
+    }
+    const ohneKampf = klein && krank;
     if ((!art && !ohneKampf) || (ohneKampf && tod)) return false;
     weg.add(tier.id);
     if (systeme) aendere(systeme.bereite(lauf.stand));

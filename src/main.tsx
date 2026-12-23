@@ -82,7 +82,7 @@ import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
 import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
 import { ausbauBei, baueAus, FLASCHE_AN, flascheninhalt, nimm, trinke } from './spiel/sudflasche.js';
 import { Sudflasche } from './ui/Sudflasche.js';
-import { istKleintier, KLEINTIERE_AN, reinigeKleintier } from './spiel/kleintiere.js';
+import { istKleintier, KLEINTIERE_AN, reinigeKleintier, vertreibeKleintier } from './spiel/kleintiere.js';
 import { benutzeKleintier } from './ui/benutzeKleintier.js';
 import { aktionenVon, tastenVon } from './spieler/eingabe.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
@@ -1236,9 +1236,9 @@ function App() {
   const verbraucht = useMemo(
     () => lokaleVorkommenVermerke([
       ...(fadenwirt === 'erloschen' ? [MARIONETTE.id] : []),
-      ...(stand?.gefangen ?? []), ...(stand?.besiegt ?? []), ...(weltKampf?.wild ? [weltKampf.wild.id] : []),
+      ...(stand?.gefangen ?? []), ...(stand?.besiegt ?? []), ...(stand?.vertrieben ?? []), ...(weltKampf?.wild ? [weltKampf.wild.id] : []),
     ], AKTIVE_REGION),
-    [stand?.gefangen, stand?.besiegt, weltKampf?.wild, fadenwirt],
+    [stand?.gefangen, stand?.besiegt, stand?.vertrieben, weltKampf?.wild, fadenwirt],
   );
 
   /** Stand mit Änderung, aktueller Position und dem Team in Speicherform. */
@@ -1814,7 +1814,7 @@ function App() {
     setQuittung({ text: TAUCHZEUG_ENTNOMMEN });
   };
   const ortAngebot = ortHudFrei && !ortOffen ? ortVon(ortNah) : undefined;
-  // D901: Vögel und Kleintiere nehmen die Marke ohne Kampf an. Jagdaufträge und die Regentenvorbereitung gehen vor.
+  // D901: Vögel und Kleintiere nehmen die Marke ohne Kampf an. D904: Will ein Auftrag sie los sein, genügt Losrennen.
   const kleintier = benutzeKleintier(KLEINTIERE_AN, {
     spieler: spielerRef,
     frei: () => menueFrei.current() && !menueSchalter.aktiv() && !rastSchreibt.current,
@@ -1826,15 +1826,22 @@ function App() {
       for (const e of neu.ereignisse) meldeBegegnungRef.current(e);
       setQuittung({ text: `${KREATUREN.get(tier.kreatur)?.stufen[0].name ?? tier.kreatur} gereinigt · Marke ${neu.stand.marke.ladung} von ${markenFassung({ ...standRef.current!, ...neu.stand })}` });
     },
+    vertrieben: tier => {
+      const neu = standRef.current && vertreibeKleintier(standRef.current, tier);
+      if (!neu) return;
+      sichere(neu, teamRef.current);
+      setQuittung({ text: `${KREATUREN.get(tier.kreatur)?.stufen[0].name ?? tier.kreatur} vertrieben` });
+    },
   });
   const { melde: meldeKleintier } = kleintier;
   const begegne = useCallback((v: Vorkommen, x: number, z: number) => {
-    if (regentenvorbereitung || nordhang?.has(v.id) || auftragstiere.jagd.has(v.kreatur) || !istBefallen(v.id) || !istKleintier(v.kreatur, AKTIVE_REGION)) {
+    const jagd = auftragstiere.jagd.has(v.kreatur), gesund = !istBefallen(v.id);
+    if (regentenvorbereitung || nordhang?.has(v.id) || (jagd ? !KLEINTIERE_AN || gereinigte.has(v.id) : gesund) || !istKleintier(v.kreatur, AKTIVE_REGION)) {
       return beginneKampf(v, x, z);
     }
-    meldeKleintier(v.id, v.kreatur, x, z);
+    meldeKleintier(v.id, v.kreatur, x, z, { jagd, gesund });
     return false;
-  }, [regentenvorbereitung, nordhang, auftragstiere, istBefallen, beginneKampf, meldeKleintier]);
+  }, [regentenvorbereitung, nordhang, auftragstiere, istBefallen, gereinigte, beginneKampf, meldeKleintier]);
   const kleintierangebot = kleintier.anzeige.lage !== 'fern' && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
   const reiseangebot = sichtbaresReiseangebot(uebergang, hinweis,
     !ortHudFrei || !!ortOffen || !!ortAngebot || regentNah || regentenvorbereitung || (diagnose && schalterOffen));
@@ -2249,6 +2256,7 @@ function App() {
               }}>
               {kleintier.anzeige.lage === 'bereit' ? <>Marke auflegen<span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span></>
                 : kleintier.anzeige.lage === 'haelt' ? 'Stillhalten'
+                  : kleintier.anzeige.lage === 'jagbar' ? 'Losrennen verscheucht es'
                   : kleintier.anzeige.lage === 'leer' ? 'Die Marke ist leer' : 'Aufgeschreckt. Kurz warten'}
             </button>
           )}

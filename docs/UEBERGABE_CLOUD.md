@@ -8,6 +8,23 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 24 — Auftragstiere verscheuchen (D904), 23.12.2026
+
+**Commit:** Betreff „D904“.
+**Was sich ändert** (nur `?kleintiere=1`, Vorgabe aus): Die Sporenhähne für „Was am Zaun frisst“ und der Trafomarder für „Harz für die Esse“ gehen nicht mehr in den Rundenkampf.
+Auf das Tier zurennen verscheucht es, das zählt für den Auftrag. Reinigen zählt weiter. Neues Feld `vertrieben` im Spielstand, alte Stände laden unverändert.
+Das Tempo der Figur wird jetzt über 0,5 s gemessen. Vorher konnte ein langsames Bild ein Tier aufschrecken, obwohl man ging.
+**Neuer Stand des Patches:** `docs/patches/cloud-einbau.patch` enthält jetzt auch das Weglaufen. Ohne Patch ist das Tier sofort fort.
+**Geprüft:** `make check` grün, hier 244 Testbefehle, in der Kopie mit Patch 245, je 5 Tore. In Chromium mit Softwaregrafik und Patch: Hinweis erscheint, der Hahn läuft weg, der Spielstand führt ihn, keine Tötung, kein Fehler in der Konsole.
+Dafür war die Schwelle in der Kopie auf 0,6 m/s gesenkt, weil die Figur dort in Echtzeit nie Renntempo erreicht.
+**Nicht geprüft:** Verscheuchen mit der echten Schwelle von 5 m/s im Browser, Trafomarder im Browser, Aussehen der Flucht, Spielgefühl. Eine Laufbewegung für beide Tiere fehlt, sie gleiten.
+**Berührte fremde Dateien, nur im Patch:** `src/scenes/RegionsSzene.tsx` (Flucht in `Kreaturen`, eine Eigenschaft durchreichen).
+**Am M1 zu prüfen** (`?kleintiere=1`, Auftrag bei Hof Tremmel angenommen):
+1. Gehend an einen Sporenhahn heran: Steht „Losrennen verscheucht es“ da, und bleibt er stehen?
+2. Losrennen: Läuft er weg (mit Patch), steht „vertrieben“ da, zählt das Heft hoch?
+3. Einen befallenen Hahn langsam angehen und die Marke auflegen: Zählt auch das?
+**Bewusst nicht gemacht:** Texte der beiden Aufträge (A-80). Neu notiert ist G-205: Die Regenten laufen noch im Rundenkampf, das ist das nächste Paket.
+
 ## Paket 23 — Trinken im Kampf (D903), 23.12.2026
 
 **Commit:** Betreff „D903“.

@@ -24,6 +24,7 @@ export function tatenAus(region: string, stand: Partial<Taten>): Taten {
   const regent = REGENT_DER_REGION.get(region);
   return fahlmoosAuftragstaten(region, {
     besiegt: stand.besiegt ?? [], gefangen: stand.gefangen ?? [], gereinigt: stand.gereinigt ?? [],
+    ...(stand.vertrieben?.length ? { vertrieben: stand.vertrieben } : {}),
     fragmente: stand.fragmente ?? [], regenten: stand.regenten ?? [], geheilt: stand.geheilt ?? [],
     ...(regent && stand.geheilt?.includes(regent.id) ? { alleRein: true as const } : {}),
   });

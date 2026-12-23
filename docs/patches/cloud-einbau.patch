@@ -1,5 +1,5 @@
 diff --git a/content/_INDEX.md b/content/_INDEX.md
-index 023907c86a4161ae84c9c588f05b823988451511..c8a30980419911e68b025d595e77ec71f453bd33 100644
+index 023907c86a4161ae84c9c588f05b823988451511..d373bff09e5db9ca20427cf5c9cd73d209eea04d 100644
 --- a/content/_INDEX.md
 +++ b/content/_INDEX.md
 @@ -59,6 +59,7 @@ owns: *.json
@@ -10,6 +10,15 @@ index 023907c86a4161ae84c9c588f05b823988451511..c8a30980419911e68b025d595e77ec71
  | `vorkommen-kollisionen.json` | D617 · Regionen mit historisch gemeinsamen Vorkommenskennungen. |
  | `einstellungen.json` | D394: die 18 Einstellungen mit einfachem Wert, die vor dem ersten Fremdtest stehen müssen (Qualitätsstufe, Auflösung, Schatten, Vegetation, Sichtweite, Vollbild, Helligkeit, HUD-Grösse, Lautstärke, Maus, Rennen, Tastensymbole, Lehrhinweise, Richtungskampf, Signalfarbe, Textgrösse) — je mit Werten, Standard, Stufenwerten und heutigem URL-Schalter; Schema `Einstellungen`. **Noch von keinem Code gelesen** (Store nicht gebaut); Herleitung in `../docs/design/BRACHLAND_Menue-und-Einstellungen_v1.md` §6 | **D415:** +3 (S): `blocken-modus`, `gamepad-totzone-links`/`-rechts`; `url` nur noch bei `sichtweite` (mit `urlWerte` 1/1.6/2) — `?schatten=`, `?gras=`, `?belichtung=` messen etwas anderes (Schattenstärke, Realismusschalter, absolute Belichtung) und übersteuern die Einstellung deshalb nicht; neuer Block `automatik` (Qualitätsvorschlag, Arbeitswerte ohne Messlauf). Gelesen von `../src/spiel/einstellungen.ts`. **D427:** +2 (S): `lautstaerke-effekte` (Effekte-Bus des Kampftons, 100 %) und `kamerawackeln` (Zugänglichkeit, 0/50/100 % = aus/gering/voll, Standard 100 %, `?wackeln=`). **D457:** +1 (S): `figurfein` (Zugänglichkeit, Schalter, Standard an, `?figurfein=0`) — schaltet die Bewegungs-Laufzeit `../src/figur/` ab |
  | `belegung.json` | D415: **Aktionen und Standardbelegung** (Schema `Belegung`) — 31 Aktionen mit Kontext, Tastatur/Maus wie vor D415 (ausser Blick heben/senken T/G statt R/F, F = Reinigen/Ansprechen), Gamepad-Grundbelegung fest, `geteilt` (die vier Pfeile, Bestand D174, mit Begründung), `sperre` (Browsertasten), `doppel` (B tippen/halten). `verdrahtet: false` bei `reinigen`, `interagieren`, `geraet`. Gelesen von `../src/spieler/eingabe.ts`; `npm run validate` prüft: keine ungeduldete Kollision
+@@ -69,7 +70,7 @@ owns: *.json
+ | `waffenfamilien.json` | D405: **Plan der Waffenfamilien** — acht Familien (drei Bestand, fünf Entwurf) und zwei zurückgestellte, je mit Spielgefühl, Abgrenzung, Verhältnis zum Reinigen, Gewichtsanker, vorhandenen und fehlenden Clips, Messbedarf, Erwerb, Aufwand; dazu `fernkampf` (Bogen, Armbrust, drei Geschosse, Regeln) als ungeprüfter Entwurf zu ADR-0019. **Keine Kampfwerte** — die stehen für den Bestand in `waffen/`. Schema `Waffenfamilienplan`; Herleitung `../docs/design/BRACHLAND_Waffen-Baukasten_v1.md` §11–§12 |
+ | `wirken.json` | D405: **Wirken der Marke als Entwurf** — sieben Funktionen der Armklammer (Lesen, Rufen, Stillen, Stoss, Binden, Schirm, Nachhall), jede kostet Markenladungen und verlangt Markenstufe und Einsicht; `beruehrt`/`messung` wie bei den Techniken. Schema `Wirken`; das Spiel liest die Datei nicht. Herleitung ebd. §13 **D410:** Jeder Eintrag trägt `status`; es gelten nur noch Lesen und Rufen (Sensor, Rückruf), fünf sind `ersetzt` mit `ersetztDurch` — nichts gelöscht |
+ | `verhaertete.json` | D898: feste Plätze der Verhärteten mit Tier, Stufe, Lage und Faktoren auf Leben und Schaden. Regeln `../src/spiel/verhaertete.ts`, geprüft von `validate`. |
+-| `kleintiere.json` | D901: Arten, die die Marke ohne Kampf annehmen, dazu Schrecktempo, Beruhigung und Dauer des Griffs. Regeln in `../src/spiel/kleintiere.ts`. |
++| `kleintiere.json` | D901: Arten, die die Marke ohne Kampf annehmen, dazu Schrecktempo, Beruhigung, Dauer des Griffs und Flucht (D904). Regeln in `../src/spiel/kleintiere.ts`. |
+ | `bewegung.json` | D412: **Bewegungswerte der Figur** nach den Entscheidungen D411 — Laufschritt 4,2 und Rennen 8,5 m/s (`rennenProbe` 7,0 / 8,5 für `?renntempo=` am M1), Reiten 5 / 13, Klettern 1,0 m/s bei 13,75 m Reichweite, Gleiter 3 : 1 und 4 m/s, Fall (schadlos bis 4,5 m, tödlich ab 15 m, Rolle 0,5 mit Rollfenster 0,3 s seit D413, Endgeschwindigkeit 53 m/s), Kälteuhr (240 / 600 s, Anzug = `tauchzeug`); **Entwurf, von keinem Code gelesen:** `tauchen` (2,25 m/s, Luft als Vorrat) und `tragtier` (das letzte verwilderte Tragtier des Försterhofs, 450–500 kg, `kampfwerte: null`; seit D413 liest `../src/spiel/reiten.ts` seine Masse für `traegt()`). Jeder Block mit `real`, `warum`, `quelle`; Schema `Bewegung` prüft Reihenfolgen und die Traglast, `validate` die Querverweise. Gelesen von `../src/spieler/tempo.ts`, `ausdauer.ts`, `gleiten.ts`, `bewegung.ts`, `../src/spiel/reiten.ts` |
+ | `kampfton.json` | D427: **Kampfton** — elf Bänder (Schwung leicht/schwer, Treffer Fell/Rinde/Stoff/Metall, Block, Parade, Rolle, Schritt, Griff) mit je 2–3 Dateien unter `../public/ton/kampf/`, Grundpegel und Streuung (± Pegel, ± Halbtöne); Oberfläche je Gegner (Tiere Fell, Wurzelkeiler und Übungspfosten Rinde, Menschen und Spielerin Stoff, gedeckte Linie Metall — Setzung), Pegel erlittener Treffer nach Schaden, Abspielrate 0,6–1,6. Tonhöhe und Pegel nach Masse aus `gewicht.json` `ton`. Schema `Kampfton`; `validate` prüft Datei und Herkunft. Gelesen von `../src/ton/kampfton.ts` |
+ | `gewicht.json` | D420: **Gewicht spürbar machen — nur Darstellung, kein Kampfwert.** Physik des Schlags (Leistung 600 W, Zweihand ×1,4, Bogen 120°, Stossweg 0,6 m, Bremsmoment 60 N·m, Unterarm 0,3 m — Überschläge), Körper je Waffe (Klinge, Axt, Saufeder aus dem Baukasten-Referenzbau; Hirschfänger, Langes Messer aus dem Modell D414), Massen der Gegner (Jagdverband), Trefferstopp 30–120 ms nach Impuls, Kamerastoss, Reaktion (Δv = J/m), Ton, Halt im Clip. Jeder Block `real`/`warum`/`quelle`. Schema `Gewicht`, gelesen von `../src/kampf/gewicht.ts`; im Spiel noch nicht verdrahtet |
 diff --git a/content/belegung.json b/content/belegung.json
 index ea56d1bc1057f50150def6e83ef930582e7afb2a..3f09b604bdcec9e78a4fcf82d484a852f210f162 100644
 --- a/content/belegung.json
@@ -23,6 +32,18 @@ index ea56d1bc1057f50150def6e83ef930582e7afb2a..3f09b604bdcec9e78a4fcf82d484a852
      { "id": "geraet", "name": "Gerät einsetzen", "kontext": "immer", "tasten": ["KeyR"], "pad": ["Pad:LT"], "verdrahtet": false },
      { "id": "umschau", "name": "Kamera: Umschau", "kontext": "immer", "tasten": ["KeyC"], "pad": [], "verdrahtet": true },
      { "id": "ansicht", "name": "Kamera: Abstand", "kontext": "immer", "tasten": ["KeyV"], "pad": [], "verdrahtet": true },
+diff --git a/content/kleintiere.json b/content/kleintiere.json
+index f905b3ea09b44c691d2b6c9e1b23bc03a46b8c3c..1f4af98ce1cd3c14a6453427e772bd8205a0563e 100644
+--- a/content/kleintiere.json
++++ b/content/kleintiere.json
+@@ -2,5 +2,6 @@
+   "arten": ["alpenmurmel", "firnhase", "linsenuhu", "myzelmolch", "schneehuhn", "sporenhahn", "trafomarder"],
+   "schrecktempo": 5,
+   "beruhigungS": 6,
+-  "dauerS": 2
++  "dauerS": 2,
++  "flucht": { "tempo": 6, "dauerS": 6 }
+ }
 diff --git a/content/trinken.json b/content/trinken.json
 new file mode 100644
 index 0000000000000000000000000000000000000000..cbfb2be4fb9fa25b9cfa3a1cb49fccb945735bd5
@@ -48,10 +69,18 @@ index f39721de5d19e55a0331f0ba4e931be56b6e17b4..14b03d8f447a87c59501843e083e681b
      "fernland": "tsx tools/fernland.ts",
      "zaehlen": "node tools/zaehlen.mjs",
 diff --git a/src/data/schema.ts b/src/data/schema.ts
-index 828cf4db838d4dc66e02c079b1a4d40a25195f87..ef05eba60a545ecd7bd0646c38108c7a2c01966e 100644
+index 6e143964eb2610070e3b7ea11687d67aa3b117ca..22e14ea82a5665ec74827436a28ada41cb707abc 100644
 --- a/src/data/schema.ts
 +++ b/src/data/schema.ts
-@@ -2247,6 +2247,17 @@ export const GegnerDaten = z.object({
+@@ -2020,6 +2020,7 @@ export const Kleintiere = z.object({
+   schrecktempo: z.number().positive().describe('m/s; wer schneller herankommt, schreckt das Tier auf'),
+   beruhigungS: z.number().positive(),
+   dauerS: z.number().positive().describe('so lange hält die Marke'),
++  flucht: z.object({ tempo: z.number().positive().describe('m/s'), dauerS: z.number().positive() }).strict().describe('D904: so läuft ein verscheuchtes Tier davon'),
+ }).strict();
+ 
+ /**
+@@ -2247,6 +2248,17 @@ export const GegnerDaten = z.object({
    .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
  export type GegnerDaten = z.infer<typeof GegnerDaten>;
  
@@ -325,10 +354,15 @@ index a89e83384d0028be765e83d32b9b2cf3dae1463b..fc5d8d43b8842bbbe52484f99a7aaa91
      const stopp = trefferstoppVon(neu);
      if (stopp > 0) w.stopp = stopp;
 diff --git a/src/main.tsx b/src/main.tsx
-index 1827e4b0d39f14a2e8c89ed57eded3fa3c4bcc5c..32883fef09602d590deed43b095a83b1e5a47c42 100644
+index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a0207fa7ea2 100644
 --- a/src/main.tsx
 +++ b/src/main.tsx
-@@ -86,6 +86,7 @@ import { istKleintier, KLEINTIERE_AN, reinigeKleintier } from './spiel/kleintier
+@@ -82,10 +82,11 @@ import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
+ import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
+ import { ausbauBei, baueAus, FLASCHE_AN, flascheninhalt, nimm, trinke } from './spiel/sudflasche.js';
+ import { Sudflasche } from './ui/Sudflasche.js';
+-import { istKleintier, KLEINTIERE_AN, reinigeKleintier, vertreibeKleintier } from './spiel/kleintiere.js';
++import { istKleintier, KLEINTIERE, KLEINTIERE_AN, reinigeKleintier, vertreibeKleintier } from './spiel/kleintiere.js';
  import { benutzeKleintier } from './ui/benutzeKleintier.js';
  import { aktionenVon, tastenVon } from './spieler/eingabe.js';
  import { MARIONETTE, marionettenLage } from './spiel/befall.js';
@@ -363,7 +397,24 @@ index 1827e4b0d39f14a2e8c89ed57eded3fa3c4bcc5c..32883fef09602d590deed43b095a83b1
    wildtierOrt?: readonly [number, number];
    abschluss: Kampfabschluss;
  }
-@@ -1391,8 +1396,11 @@ function App() {
+@@ -1233,12 +1238,14 @@ function App() {
+   const gelesen = useMemo(() => new Set(stand?.fragmente ?? []), [stand?.fragmente]);
+ 
+   const fadenwirt = marionettenLage(stand, AKTIVE_REGION);
++  // D904: Ein verscheuchtes Tier zählt sofort, läuft aber noch ein Stück, bevor es aus der Welt verschwindet.
++  const [flieht, setFlieht] = useState<ReadonlySet<string>>(new Set());
+   const verbraucht = useMemo(
+     () => lokaleVorkommenVermerke([
+       ...(fadenwirt === 'erloschen' ? [MARIONETTE.id] : []),
+-      ...(stand?.gefangen ?? []), ...(stand?.besiegt ?? []), ...(stand?.vertrieben ?? []), ...(weltKampf?.wild ? [weltKampf.wild.id] : []),
++      ...(stand?.gefangen ?? []), ...(stand?.besiegt ?? []), ...(stand?.vertrieben ?? []).filter(id => !flieht.has(id)), ...(weltKampf?.wild ? [weltKampf.wild.id] : []),
+     ], AKTIVE_REGION),
+-    [stand?.gefangen, stand?.besiegt, stand?.vertrieben, weltKampf?.wild, fadenwirt],
++    [stand?.gefangen, stand?.besiegt, stand?.vertrieben, flieht, weltKampf?.wild, fadenwirt],
+   );
+ 
+   /** Stand mit Änderung, aktueller Position und dem Team in Speicherform. */
+@@ -1391,8 +1398,11 @@ function App() {
      return () => clearInterval(takt);
    }, [welt, !stand, mulde]);
    const einzeltiere = useMemo(() => {
@@ -377,7 +428,7 @@ index 1827e4b0d39f14a2e8c89ed57eded3fa3c4bcc5c..32883fef09602d590deed43b095a83b1
        const [x, z] = nachMetern(ort, welt.bbox);
        return { ...tier, x, z, drehung: blick * Math.PI / 180 };
      });
-@@ -1406,9 +1414,10 @@ function App() {
+@@ -1406,9 +1416,10 @@ function App() {
      return { id, ab: ende && [ende.x, ende.z] as const, ziel: magd ? nachMetern([magd[0], magd[1]], welt.bbox) : platz, platz, anweg: anweg.map(p => nachMetern(p, welt.bbox)),
        blick: bach.blick * Math.PI / 180, ruht: !!weltKampf, folgt: wolfFolgt, onDa: () => { wolfFolgt.current = false; setMulde(m => ({ ...m, wolfDa: true })); } };
    }, [welt, stand?.gereinigt, stand?.begegnungen, stand?.auftraege, mulde.wolfDa, weltKampf]);
@@ -390,7 +441,7 @@ index 1827e4b0d39f14a2e8c89ed57eded3fa3c4bcc5c..32883fef09602d590deed43b095a83b1
      [gereinigte, regionGeheilt, revierstand]);
  
    // Den früheren Starter erst erzeugen, wenn der noch nicht umgestellte Regentenpfad ihn braucht.
-@@ -1433,6 +1442,10 @@ function App() {
+@@ -1433,6 +1444,10 @@ function App() {
        return starteWeltkampf({ id: v.id, wild: v, wildtierOrt: [x, z], aufstellung: ['fuchs'],
          beute: {}, stufe: v.stufe, nacht: false, marionette: true });
      }
@@ -401,7 +452,7 @@ index 1827e4b0d39f14a2e8c89ed57eded3fa3c4bcc5c..32883fef09602d590deed43b095a83b1
      const befallen = istBefallen(v.id);
      const art = v.id === STUECK?.wolf.id ? STUECK.wolf.gegnerart : befallen && nordhang?.has(v.id) ? 'myzelmolch'
        : wildbegegnungsArt(v.kreatur, AKTIVE_REGION, befallen, regentenvorbereitung, giltAuftrag(auftragstiere, v.kreatur, befallen));
-@@ -1761,7 +1774,7 @@ function App() {
+@@ -1761,7 +1776,7 @@ function App() {
      setQuittung({ text: `${lohn.reviere.length === 1 ? 'Ein Revier ist' : `${lohn.reviere.length} Reviere sind`} zur Ruhe gekommen · ${
        Object.entries(lohn.gibt).map(([g, n]) => `${n}× ${GEGENSTAENDE.get(g)?.name ?? g}`).join(', ')}` });
    }, [rasten, sichere]);
@@ -410,7 +461,7 @@ index 1827e4b0d39f14a2e8c89ed57eded3fa3c4bcc5c..32883fef09602d590deed43b095a83b1
    const trinkeRef = useRef(() => {});
    trinkeRef.current = () => {
      const s = standRef.current;
-@@ -1776,6 +1789,18 @@ function App() {
+@@ -1776,6 +1791,18 @@ function App() {
      standRef.current = { ...s, ...schluck.stand };
      sichere(schluck.stand, teamRef.current);
    };
@@ -429,7 +480,36 @@ index 1827e4b0d39f14a2e8c89ed57eded3fa3c4bcc5c..32883fef09602d590deed43b095a83b1
    const nimmHeilmittel = (id: string) => {
      const s = standRef.current, w = GEGENSTAENDE.get(id)?.wirkung;
      if (!s || w?.art !== 'heilung' || rastSchreibt.current) return;
-@@ -1985,6 +2010,7 @@ function App() {
+@@ -1829,19 +1856,22 @@ function App() {
+     vertrieben: tier => {
+       const neu = standRef.current && vertreibeKleintier(standRef.current, tier);
+       if (!neu) return;
++      setFlieht(f => new Set([...f, tier.id]));
++      window.setTimeout(() => setFlieht(f => new Set([...f].filter(id => id !== tier.id))), KLEINTIERE.flucht.dauerS * 1000);
+       sichere(neu, teamRef.current);
+       setQuittung({ text: `${KREATUREN.get(tier.kreatur)?.stufen[0].name ?? tier.kreatur} vertrieben` });
+     },
+   });
+   const { melde: meldeKleintier } = kleintier;
+   const begegne = useCallback((v: Vorkommen, x: number, z: number) => {
++    if (flieht.has(v.id)) return false;
+     const jagd = auftragstiere.jagd.has(v.kreatur), gesund = !istBefallen(v.id);
+     if (regentenvorbereitung || nordhang?.has(v.id) || (jagd ? !KLEINTIERE_AN || gereinigte.has(v.id) : gesund) || !istKleintier(v.kreatur, AKTIVE_REGION)) {
+       return beginneKampf(v, x, z);
+     }
+     meldeKleintier(v.id, v.kreatur, x, z, { jagd, gesund });
+     return false;
+-  }, [regentenvorbereitung, nordhang, auftragstiere, istBefallen, gereinigte, beginneKampf, meldeKleintier]);
++  }, [regentenvorbereitung, nordhang, auftragstiere, istBefallen, gereinigte, flieht, beginneKampf, meldeKleintier]);
+   const kleintierangebot = kleintier.anzeige.lage !== 'fern' && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
+   const reiseangebot = sichtbaresReiseangebot(uebergang, hinweis,
+     !ortHudFrei || !!ortOffen || !!ortAngebot || regentNah || regentenvorbereitung || (diagnose && schalterOffen));
+@@ -1988,10 +2018,11 @@ function App() {
+         zuwanderer={stand.reviere.zuwanderer}
+         einzeltiere={einzeltiere}
+         eimer={eimer.anschluss} begleiter={begleiter}
+-        verbraucht={verbraucht}
++        verbraucht={verbraucht} flieht={flieht}
          befallen={istBefallen}
          fadenwirt={fadenwirt === 'aktiv' ? MARIONETTE.id : undefined}
          marionettenkampf={weltKampf?.marionette}
@@ -437,7 +517,7 @@ index 1827e4b0d39f14a2e8c89ed57eded3fa3c4bcc5c..32883fef09602d590deed43b095a83b1
          onBegegnung={KLEINTIERE_AN ? begegne : beginneKampf}
          naehe={naehe}
          regent={regent}
-@@ -2018,6 +2044,7 @@ function App() {
+@@ -2025,6 +2056,7 @@ function App() {
          kampfRueckzug={weltKampf?.wild && weltKampf.aufstellung.length === 1
            ? meldung => kampfVorbei(weltKampf, meldung) : undefined}
          kampfMarke={kampfMarke}
@@ -445,7 +525,7 @@ index 1827e4b0d39f14a2e8c89ed57eded3fa3c4bcc5c..32883fef09602d590deed43b095a83b1
          kampfNacht={weltKampf?.nacht}
          kampfRichtung={stand.richtungskampf !== false}
          spielerSprung={spielerSprung}
-@@ -2099,7 +2126,7 @@ function App() {
+@@ -2106,7 +2138,7 @@ function App() {
            {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
              kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
              beutel={menueWeltFrei ? stand.beutel : undefined} gegenstaende={GEGENSTAENDE}>
@@ -455,10 +535,60 @@ index 1827e4b0d39f14a2e8c89ed57eded3fa3c4bcc5c..32883fef09602d590deed43b095a83b1
            </Spielerwerte>}
            {hatTauchzeug && ortHudFrei && !menuepause && (
 diff --git a/src/scenes/RegionsSzene.tsx b/src/scenes/RegionsSzene.tsx
-index 5d35357f4721990a55b87c7471c1f75162012102..6860016b7b1ed72916eb905d89e5e4e0f3d05f38 100644
+index 5d35357f4721990a55b87c7471c1f75162012102..003431ecd0e6060a5211ff95604817583c0c383c 100644
 --- a/src/scenes/RegionsSzene.tsx
 +++ b/src/scenes/RegionsSzene.tsx
-@@ -6910,6 +6910,7 @@ export interface RegionsSzeneProps {
+@@ -156,6 +156,7 @@ import { baueKleiderfall } from '../spieler/kleiderfall.js';
+ import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
+ import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
+ import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
++import { KLEINTIERE } from '../spiel/kleintiere.js';
+ import { GELENKARTEN, Gelenktier, Tiervorlauf, tiervorlauf } from './Gelenktier.js';
+ import { baueTragehaltung } from '../spieler/tragehaltung.js';
+ import { Eimertraeger, freieHaende, type Handlage } from './Eimertraeger.js';
+@@ -2503,7 +2504,7 @@ export interface Begleitauftrag {
+ }
+ const _sicht = new THREE.Vector3();
+ 
+-function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, rand, hoeheAn, kollision, begleiter }: {
++function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, kollision, begleiter }: {
+   begleiter?: Begleitauftrag;
+   vorkommen: Vorkommen[];
+   ziel: React.RefObject<THREE.Object3D | null>;
+@@ -2519,6 +2520,8 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
+   onBegegnung?: (v: Vorkommen, x: number, z: number) => boolean;
+   /** Bereits gefangen oder besiegt — steht nicht mehr in der Welt. */
+   verbraucht?: ReadonlySet<string>;
++  /** D904: verscheuchte Tiere, sie rennen vom Spieler weg, bis sie aus der Welt genommen werden. */
++  flieht?: ReadonlySet<string>;
+   rand: { farbe: string; staerke: number };
+ }) {
+   const uebrig = useMemo(
+@@ -2592,6 +2595,14 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
+         continue;
+       }
+       const dSpieler = Math.hypot(p.x - l.x, p.z - l.z);
++      if (flieht?.has(v.id)) {
++        const dreh = Math.atan2(p.x - l.x, p.z - l.z) - l.kurs;
++        l.kurs += Math.atan2(Math.sin(dreh), Math.cos(dreh)) * Math.min(1, schritt * 8);
++        const weit = KLEINTIERE.flucht.tempo * schritt;
++        [l.x, l.z] = kollision.schiebeRaus(l.x - Math.sin(l.kurs) * weit, l.z - Math.cos(l.kurs) * weit);
++        l.y = hoeheAn(l.x, l.z); l.tempo = 1; l.gang += (1 - l.gang) * Math.min(1, schritt * 8);
++        continue;
++      }
+       if (BLEIBT_STEHEN.has(v.kreatur) || v.ruht) { l.tempo = 0; }
+       else if (dSpieler < LAUF_AUFMERKEN) {
+         l.tempo = 0;
+@@ -6804,6 +6815,8 @@ export interface RegionsSzeneProps {
+   begleiter?: Begleitauftrag;
+   /** Bereits gefangene oder besiegte Vorkommen. */
+   verbraucht?: ReadonlySet<string>;
++  /** D904: verscheuchte Tiere auf der Flucht. */
++  flieht?: ReadonlySet<string>;
+   fadenwirt?: string;
+   befallen?: (id: string) => boolean;
+   onBegegnung?: (v: Vorkommen, x: number, z: number) => boolean;
+@@ -6910,6 +6923,7 @@ export interface RegionsSzeneProps {
    /** Wer auf dem Platz steht (D169/D170): zwei Arten, je Platz eine. */
    kampfAufstellung?: readonly GegnerArt[];
    marionettenkampf?: boolean;
@@ -466,7 +596,7 @@ index 5d35357f4721990a55b87c7471c1f75162012102..6860016b7b1ed72916eb905d89e5e4e0
    wildtierOrt?: readonly [number, number];
    /** Begegnung in der Welt (D175): Ausgang melden statt neu aufstellen; seit D417 mit Bericht je Gegner. */
    kampfEnde?: (sieg: boolean, bericht: Kampfbericht) => void;
-@@ -6917,6 +6918,8 @@ export interface RegionsSzeneProps {
+@@ -6917,6 +6931,8 @@ export interface RegionsSzeneProps {
    kampfRueckzug?: (meldung: Extract<Kampfmeldung, { art: 'rueckzug' }>) => void;
    /** D417: Marke aus dem Spielstand (Ladungen, Fassung, Reinkultur) — ohne Angabe eine volle (Übungsplatz). */
    kampfMarke?: { ladung: number; fassung: number; reinkultur?: boolean };
@@ -475,8 +605,12 @@ index 5d35357f4721990a55b87c7471c1f75162012102..6860016b7b1ed72916eb905d89e5e4e0
    /** Schmiedestufen der Waffen (D177). */
    waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein' };
    /** Begegnung bei Nacht (D179). */
-@@ -6937,7 +6940,7 @@ export function RegionsSzene({
-   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, eimer, begleiter, befallen, verbraucht, onBegegnung, naehe,
+@@ -6934,10 +6950,10 @@ export interface RegionsSzeneProps {
+ 
+ export function RegionsSzene({
+   welt: rohWelt, tageszeit = 0.26, spielerRef, onMessung,
+-  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, eimer, begleiter, befallen, verbraucht, onBegegnung, naehe,
++  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
    regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
    talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
 -  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
@@ -484,7 +618,7 @@ index 5d35357f4721990a55b87c7471c1f75162012102..6860016b7b1ed72916eb905d89e5e4e0
  }: RegionsSzeneProps) {
    useLayoutEffect(() => {
      if (angehalten && sprintAktiv) sprintAktiv.current = false;
-@@ -7332,7 +7335,7 @@ export function RegionsSzene({
+@@ -7332,7 +7348,7 @@ export function RegionsSzene({
            <Kampfplatz ziel={ref} gier={gier} feld={feld} kollision={kollision}
                        ausdauer={kraft} gesperrt={kampfSperre} stand={kampfStand} figur={kampfFigur}
                        waffenwahl={waffenwahl} rollenzustand={rollenzustand} lebensvorrat={lebensvorrat}
@@ -493,6 +627,15 @@ index 5d35357f4721990a55b87c7471c1f75162012102..6860016b7b1ed72916eb905d89e5e4e0
                        abschluss={kampfAbschluss}
                        onRueckzug={kampfRueckzug} rueckzugSichtweite={kampfRueckzug ? KREATUR_SICHT : undefined}
                        key={kampfAbschluss?.kennung ?? (kampfEnde ? `welt-${kampfAufstellung?.join(',')}` : 'platz')} />
+@@ -7369,7 +7385,7 @@ export function RegionsSzene({
+       {vorkommen.length > 0 && (
+         <>{BAUVORLAUF_AN && <Tiervorlauf arten={gelenkarten} />}
+         <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
+-                   naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht}
++                   naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht} flieht={flieht}
+                    rand={randlicht}
+                    hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} kollision={kollision} /></>
+       )}
 diff --git a/src/spiel/sudflasche.ts b/src/spiel/sudflasche.ts
 index 44a92e06f257d6ebf53a42415751411c781b125c..17d0e131d72c1b7de305e9687a2b0b7a40d0983e 100644
 --- a/src/spiel/sudflasche.ts
@@ -520,17 +663,17 @@ index ab447323f64b546e6fc7f2cd2edcc5c8f2b0aec5..3875e894914524f42d404ea9337b67c9
      </button>
    );
 diff --git a/tests/_INDEX.md b/tests/_INDEX.md
-index 00fbb325f4fa7da6935a4a3624d93de6b2f9b268..353d2d30a10f7e5018782e63032372e6f8d94f4e 100644
+index 32d195f974c9e99c03ebb523b6dcb726898271dd..6ae2e9cf217b9814f6b29935f609e44a9b06c55a 100644
 --- a/tests/_INDEX.md
 +++ b/tests/_INDEX.md
-@@ -306,6 +306,7 @@ owns: *.test.ts
- | `verhaertete.test.ts` | D898: Plätze im Tal frei und zu Fuß erreichbar, Marke greift nur mit Reinkultur, Härtling nur vom Getöteten, Speicherrunde. |
+@@ -307,6 +307,7 @@ owns: *.test.ts
  | `tausch.test.ts` | D899: Preise genau, einmal je Rast auch nach dem Laden, kein endloses Vermehren, ruhiges Revier zahlt einmal, Reinkulturen reichen für die Verhärteten im Tal. |
  | `sudflasche.test.ts` | D900: Heilung je Schluck, voll nach der Rast und nicht nach dem Laden, loser Sud springt ein, Ausbau wie die Überschlagsrechnung, unsinnige Zahlen bleiben in den Grenzen. |
+ | `kleintiere.test.ts` | D901: herangehen, greifen, stillhalten, aufschrecken, abbrechen; Buchung wie nach einem Kampf und nur einmal; am echten Bestand bleiben nur Biber und Otter ohne Handlung. D904: Verscheuchen erfüllt den Jagdauftrag, zählt nicht als Tötung und übersteht das Speichern. |
 +| `trinken.test.ts` | D903: Trinken im Kampf. Schluck nach 1 s, Absetzen durch Rolle abkürzbar, Treffer davor kostet den Schluck, Taste in Welt und Kampf, Bot mit und ohne Lücke |
- | `kleintiere.test.ts` | D901: herangehen, greifen, stillhalten, aufschrecken, abbrechen; Buchung wie nach einem Kampf und nur einmal; am echten Bestand bleiben nur Biber und Otter ohne Handlung. |
  | `gesamtlauf.test.ts` | D902: Aufträge, Marke, Rast, Reviere, Schmiede, Tausch, Flasche, Kleintiere und Verhärtete zugleich über drei Regionen; keine Sackgasse, haltbarer Spielstand, Töten und Reinigen lohnen sich beide. |
  | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
+ | `testlauf_test.py` | D880, D892: Der Prüflauf verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
 diff --git a/tests/fahlmoos-nordhang-eiprobe.test.ts b/tests/fahlmoos-nordhang-eiprobe.test.ts
 index ea04c07e90eefdbf8b4e24d0f77d106a86880439..daabcc3a3e8c2e8ef87e484350658f05aa529fb9 100644
 --- a/tests/fahlmoos-nordhang-eiprobe.test.ts

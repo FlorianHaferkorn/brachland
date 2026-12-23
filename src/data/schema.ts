@@ -2510,6 +2510,8 @@ export const SpielstandDaten = z.object({
   /** D899: Tausch je Rast und bezahlte Reviere (`src/spiel/tausch.ts`). */
   getauscht: z.record(z.string(), z.number().int().min(0)).optional(),
   ruhelohn: z.array(kennung).optional(),
+  /** D904: für einen Auftrag verscheuchte Kleintiere, Format wie `besiegt` (`src/spiel/kleintiere.ts`). */
+  vertrieben: z.array(kennung).optional(),
   /** D900: Sudflasche (`src/spiel/sudflasche.ts`). */
   flasche: z.object({
     rast: z.number().int().min(0), getrunken: z.number().int().min(0),
