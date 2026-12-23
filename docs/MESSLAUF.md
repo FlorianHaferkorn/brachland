@@ -3948,3 +3948,27 @@ Fremdlast 51 bis 67 %. Der Gang an der Felsmulde ist nicht auswertbar: Fremdlast
 **Bild** (`.cache/bilder/D732/`, beide Fassungen im selben Augenblick gezeichnet): Hof, Wehr und Dorf haben keinen Bildpunkt mit mehr als 4 von 255 Abweichung, die Felsmulde
 0,015 %.
 
+## D733 — Bauwerke vor dem Losgehen zeichnen
+
+Stand 23.12.2026. Der Vorlauf aus D724 endete oft, bevor die Dateien der Felsmulde da waren. Beckenwasser, Laubstreu, Efeu und Kräuter kamen dann erst beim ersten
+Blick auf die Grafikkarte. Jetzt wartet der Vorlauf, bis alle Bauwerksteile im Umkreis des Starts stehen, längstens 15 s. `?bauvorlauf=0` = alt. Dichte 2, je zwei
+Läufe im Wechsel, Fremdlast 32 bis 50 %.
+
+| Längstes Bild, ms (unterwegs übersetzte Programme) | alt | neu |
+|---|---:|---:|
+| Felsmulde, erster Durchgang | 399 (5) / 67 (0) | 186 (1) / 70 (0) |
+| Felsmulde, Endfassung | 67 (0) / 67 (0) | 66 (0) / 66 (0) |
+| Weg zur Mulde, Endfassung | 78 (0) / 368 (1) | 80 (0) / 78 (0) |
+| Felsmulde, Wiederholung | 69 (0) / 320 (4) | 68 (0) / 71 (0) |
+| Weg zur Mulde, Wiederholung | 367 (1) / 102 (0) | 79 (0) / 79 (0) |
+
+Der alte Stand hängt vom Zufall ab, ob die Dateien rechtzeitig eintreffen. Das eine Programm im ersten Durchgang war das Beckenwasser, dessen Himmelsspiegelung nach dem
+Vorlauf dazukam; die Endfassung zeichnet es dann noch einmal. Median und p95 ändern sich nicht (Felsmulde 36, Weg 26 B/s).
+
+**Das Stück ab dem Bach** (`?stueck=1`): Die Felsmulde liegt 938 m vom Start und damit außerhalb des Ladeumkreises von 650 m. Im Stück gilt jetzt 1.100 m. Nach dem Laden
+stehen ihre Programme bereit (122 und 126 statt 112 und 109). Ladezeit neu 15,9 / 12,4 s, alt 20,9 / 9,0 s: Die Streuung ist größer als ein möglicher Aufschlag. Der ganze
+Weg vom Bach zur Mulde in einem Lauf ist nicht gemessen.
+
+**Verworfen:** Programme beim Einhängen mit `compileAsync` vorab übersetzen. Danach übersetzte das Spiel unterwegs nichts mehr, die Hänger blieben aber gleich lang (351 und
+364 gegen 338 ms). Die Zeit steckt im ersten Zeichnen, nicht im Übersetzen.
+

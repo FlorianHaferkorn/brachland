@@ -2146,6 +2146,16 @@ function HofFichtenVorlauf({ material }: { material: THREE.MeshStandardMaterial 
  */
 const VORLAUF_ARTEN = [['laubbaum', 1], ['nadelbaum', 0], ['farn', 0], ['totholz', 0]] as const;
 const VORLAUF_JE_BILD = 12, VORLAUF_RUHE_MS = 500, VORLAUF_FRIST_MS = 15000;
+/**
+ * D733. Die Dateien der Bauwerke kamen oft erst nach dem Vorlauf an und standen dann beim ersten Blick 0,15 bis 0,4 s. Der
+ * Vorlauf wartet deshalb, bis alle Teile im Umkreis des Starts stehen (längstens VORLAUF_FRIST_MS). `?bauvorlauf=0` = alt.
+ */
+const BAUVORLAUF_AN = WELTPROGRAMME_AN && !istAus('bauwerke') && BAUWERKE.length > 0 && ORTSPARAMETER.get('bauvorlauf') !== '0';
+const bauteile = { erwartet: BAUVORLAUF_AN ? Infinity : 0, da: 0 };
+function BauteilDa() {
+  useEffect(() => { bauteile.da++; }, []);
+  return null;
+}
 function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNadel, baumTiefeNadel }: {
   wind: THREE.MeshStandardMaterial; farnWind: THREE.MeshStandardMaterial; baumWind: THREE.MeshStandardMaterial;
   baumTiefe?: THREE.MeshDepthMaterial; baumWindNadel: THREE.MeshStandardMaterial; baumTiefeNadel?: THREE.MeshDepthMaterial;
@@ -2175,15 +2185,17 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
       return;
     }
     let anzahl = 0;
+    // Kommt die Himmelsspiegelung des Wassers später dazu, ist es ein neues Programm.
+    const kennung = (m: THREE.Material) => m.uuid + ((m as THREE.MeshStandardMaterial).envMap ? 'u' : '-');
     const pruefe = (o: THREE.Object3D) => {
       if (anzahl >= VORLAUF_JE_BILD) return;
       const instanzen = o instanceof THREE.InstancedMesh;
       if (o instanceof THREE.Mesh && (o.visible || instanzen) && o.layers.test(kamera.layers)) {
         const a = (o.geometry as THREE.BufferGeometry).attributes;
         const art = [instanzen && !!o.instanceColor, instanzen, o.receiveShadow, o.castShadow, a.color?.itemSize, !!a.uv, !!a.uv1, !!a.tangent].join();
-        const offen = ([] as THREE.Material[]).concat(o.material).filter(m => m && !s.gesehen.has(m.uuid + art));
+        const offen = ([] as THREE.Material[]).concat(o.material).filter(m => m && !s.gesehen.has(kennung(m) + art));
         if (offen.length) {
-          for (const m of offen) s.gesehen.add(m.uuid + art);
+          for (const m of offen) s.gesehen.add(kennung(m) + art);
           const { visible, frustumCulled } = o, zahl = instanzen ? o.count : 0;
           if (!visible || frustumCulled) {
             anzahl++;
@@ -2199,7 +2211,7 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
     if (anzahl) s.neu = jetzt;
     // Die Suspense-Grenze liefert die Netze erst, wenn alle Dateien da sind; vier Bilder decken Haupt- und Schattenpass.
     if (gruppe.current && gruppe.current.children.length > VORLAUF_ARTEN.length) s.bilder++;
-    if ((s.bilder < 4 || jetzt - s.neu < VORLAUF_RUHE_MS) && jetzt < s.frist) return;
+    if ((s.bilder < 4 || bauteile.da < bauteile.erwartet || jetzt - s.neu < VORLAUF_RUHE_MS) && jetzt < s.frist) return;
     s.fertig = true;
     setChunks([]);
     meldeFertig('weltprogramme');
@@ -3083,6 +3095,7 @@ const Bauwerke = memo(function Bauwerke({ rand, ziel, feld, tageszeit }: {
     letzte.current.set(p.x, p.z);
     const nah = sichtbareBauwerke(p.x, p.z);
     if (PROGRAMMVORLAUF_AN) erwarteStartgruen(szene, nah.filter(b => b.dateien.includes('gruen')).map(b => b.name));
+    if (bauteile.erwartet === Infinity) bauteile.erwartet = nah.reduce((n, b) => n + b.dateien.length, 0);
     setzeSichtbar(nah);
   });
   return (
@@ -3104,6 +3117,7 @@ const Bauwerke = memo(function Bauwerke({ rand, ziel, feld, tageszeit }: {
                 : teil === 'bueschel' || teil === 'baeume' ? (SCAN_BAEUME_AN && !istAus('kronen') && teil === (SCAN_BUESCHEL_AN && b.dateien.includes('bueschel') ? 'bueschel' : 'baeume') && <BauwerkBaeume bauwerk={b} teil={teil} hoehe={bauwerkHoehe(b, hoeheAn)} />)
                 : teil === 'pflanzen' ? (istAus('pflanzen') ? null : <BauwerkPflanzen bauwerk={b} hoehe={bauwerkHoehe(b, hoeheAn)} />)
                 : <Bauwerkteil bauwerk={b} teil={teil} rand={rand} feld={feld} ziel={ziel} />}
+              <BauteilDa />
             </Suspense>
           ))}
         </group>
