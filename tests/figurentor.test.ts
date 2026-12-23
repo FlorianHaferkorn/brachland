@@ -10,7 +10,7 @@ const skelett = (bilder: boolean, ...mehr: string[]): GlbKopf => ({ skins: [{}],
 // Held: nur die geführte Datei darf über 1.300 KB, und nie über 3.000 KB.
 assert.equal(heldGrenze('w-waldlaeufer-fein.glb'), 3000);
 for (const f of ['w-waldlaeufer.glb', 'm-waldlaeufer-fein.glb', 'w-bauer-fein.glb', 'w-waldlaeufer-fein2.glb']) assert.equal(heldGrenze(f), 1300, f);
-assert.equal(heldGrenze('m-bauer-leicht.glb'), 650); assert.equal(heldGrenze('held-clips.glb'), 1400);
+assert.equal(heldGrenze('m-bauer-leicht.glb'), 650); assert.equal(heldGrenze('held-clips.glb'), 1400); assert.equal(heldGrenze('w-magd-fern.glb'), 250); assert.equal(heldGrenze('w-bauer-fein.glb'), 1300, 'D920: Der eigene Deckel gilt nur für die Datei der Magd');
 // Die Nahstufe steht nicht im Installationsbestand: Das Ausschlussmuster in vite.config.ts erfasst sie.
 const muster = readFileSync('vite.config.ts', 'utf8').match(/globIgnores: \[[^\]]*?'\*\*\/figuren\/held\/\[mw\]-\*\.glb'/);
 assert(muster, 'vite.config.ts schliesst die Gestalten nicht mehr aus');
@@ -27,6 +27,15 @@ assert.equal(kreaturVerstoesse('k7-wolf-gelenk.glb', skelett(true, 'TEXCOORD_0')
 assert.equal(kreaturVerstoesse('flussvater-wehr.glb', skelett(true, 'TEXCOORD_0'), 1431).length, 1);
 assert.equal(kreaturVerstoesse('flussvater-wehr.glb', skelett(true, 'TEXCOORD_1'), 1000).length, 1);
 assert.equal(kreaturVerstoesse('flussvater-wehr.glb', { meshes: [teil('POSITION', 'COLOR_0')] }, 1000).length, 2);
+
+// Haarwurzeln (D859): nur in der geführten Datei, nur vollständig und nur mit Gelenken.
+const wurzel = ['COLOR_0', 'JOINTS_0', 'POSITION', 'WEIGHTS_0', '_HAAR', '_MASS'];
+const mitHaar = (...a: string[]): GlbKopf => ({ skins: [{}], animations: [{}], meshes: [teil(...a)] });
+assert.deepEqual(kreaturVerstoesse('k7-wolf-fein.glb', mitHaar(...wurzel), 1000), []);
+assert.equal(kreaturVerstoesse('spuerfuchs-marionette.glb', mitHaar(...wurzel), 1000).length, 1);
+for (const fehlt of ['JOINTS_0', 'WEIGHTS_0', '_HAAR', '_MASS'])
+  assert.equal(kreaturVerstoesse('k7-wolf-fein.glb', mitHaar(...wurzel.filter(k => k !== fehlt)), 1000).length, 1, fehlt);
+assert.equal(kreaturVerstoesse('k7-wolf-fein.glb', mitHaar(...wurzel, '_FREMD'), 1000).length, 1);
 
 // Echte Dateien: bestehen, und der Deckel liegt höchstens 8 % über dem Messwert.
 const kopf = (p: string): GlbKopf => { const b = readFileSync(p); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')); };

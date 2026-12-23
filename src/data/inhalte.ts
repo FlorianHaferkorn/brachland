@@ -13,6 +13,8 @@ import { FLUSSVATER_PROTOKOLL } from '../spiel/regentenprotokoll.js';
 import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Bewohner, Gespraech, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie, Stueck } from './schema.js';
 import { baueRevierwelt, regelnAus } from '../spiel/reviere.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
+import { endenImAschefeld } from '../spiel/enden.js';
+import { schalterAn } from '../spiel/region.js';
 import ENDEN_ROH from '../../content/enden.json';
 import EIMER_ROH from '../../content/stueck/der-eimer.json';
 import { stueckAktiv } from '../spiel/stueck.js';
@@ -81,7 +83,9 @@ export const GESPRAECHE = lade(gespraechRoh, Gespraech, 'Gespräch');
 /** D375: Fraktionsfiguren mit Stationen (Story-Bibel v2 §5). Wo sie steht, sagt `spiel/wanderfiguren.ts`. */
 export const WANDERFIGUREN = [...lade(wanderfigurRoh, Wanderfigur, 'Wanderfigur').values()];
 /** D801: die drei Enden, ihre Fäden und der Ort der Entscheidung. Rechnung in `spiel/enden.ts`. */
-export const ENDEN = Enden.parse(ENDEN_ROH);
+const ENDEN_DATEN = Enden.parse(ENDEN_ROH);
+/** Mit `?aschefeld=1` fällt die Entscheidung am Werksleib (ADR-0023), sonst am Steigrohr. */
+export const ENDEN = schalterAn('aschefeld') ? endenImAschefeld(ENDEN_DATEN) : ENDEN_DATEN;
 
 /**
  * D416: Reviere aller Regionen und die Regeln daran (`spiel/reviere.ts`). Die Karten tragen keine `id`, sondern eine

@@ -86,9 +86,16 @@
  {
   "datei": "held/w-waldlaeufer-fein.glb",
   "rolle": "Brachgängerin, Spielfassung (D760)",
-  "autor": "BRACHLAND-Eigenbau auf Quaternius, MPFB 2.0.18 (MakeHuman, Data Collection AB, Joel Palmius, Jonas Hauquier), thunk3d.scanner und Alexander Antipov",
-  "lizenz": "CC BY 4.0 (Kopf), übrige Teile CC0",
-  "quelle": "Kopf stark verändert nach „Human“ von thunk3d.scanner (sketchfab.com/3d-models/human-ba56b4630f77467f9df8beec32772860) und „Female Head Textured“ von Alexander Antipov (sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6) auf dem CC0-Grundnetz von MPFB, Kopfform, Mimik und Augen seit D773 aus Grundnetz und Formzielen von MPFB (CC0) mit tools/menschkopf.mjs, Hautfarbe aus dem eigenen Zielbild G-150 mit Poren der Studie, Kragen eigene Arbeit, Haar aus tools/haarbau.mjs berechnet; aus assets/referenz/duo03/brachgaengerin.glb mit tools/heldfein.mjs verringert; übrige Frisuren und Skelett aus assets/referenz/brachgaengerin.glb"
+  "autor": "BRACHLAND-Eigenbau auf Quaternius, MPFB 2.0.18 (MakeHuman, Data Collection AB, Joel Palmius, Jonas Hauquier), thunk3d.scanner, Alexander Antipov und Google (GNM Head)",
+  "lizenz": "CC BY 4.0 (Kopf), Apache 2.0 (Kopfform), übrige Teile CC0",
+  "quelle": "Kopf stark verändert nach „Human“ von thunk3d.scanner (sketchfab.com/3d-models/human-ba56b4630f77467f9df8beec32772860) und „Female Head Textured“ von Alexander Antipov (sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6) auf dem CC0-Grundnetz von MPFB, Mimik und Augen seit D773 aus Grundnetz und Formzielen von MPFB (CC0) mit tools/menschkopf.mjs, Kopfform seit D779 mit dem statistischen Kopfmodell GNM Head v4 von Google (github.com/google/GNM, Apache 2.0) aus zwei eigenen Bildern einer frei erfundenen Frau berechnet (tools/gesicht; Bilder am 22.12.2026 von Flo mit Googles Bild-KI erzeugt, Herkunftssiegel C2PA in der Datei, docs/bilder/zielbild/g150-brachgaengerin-vorn-02.jpg und -schraeg-02.jpg), kein Scan und kein Foto einer wirklichen Person, Hautfarbe aus denselben beiden Bildern, verdeckte Stellen aus der Studie, Kragen eigene Arbeit, Haar aus tools/haarbau.mjs berechnet; aus assets/referenz/duo03/brachgaengerin.glb mit tools/heldfein.mjs verringert; übrige Frisuren und Skelett aus assets/referenz/brachgaengerin.glb"
+ },
+ {
+  "datei": "held/w-magd-fein.glb und held/w-magd-fern.glb",
+  "rolle": "Magd, nah und fern (D920)",
+  "autor": "BRACHLAND-Eigenbau auf Quaternius, MPFB 2.0.18 (MakeHuman, Data Collection AB, Joel Palmius, Jonas Hauquier), thunk3d.scanner, Alexander Antipov und Google (GNM Head)",
+  "lizenz": "CC BY 4.0 (Kopf), Apache 2.0 (Kopfform), übrige Teile CC0",
+  "quelle": "Kopf stark verändert nach „Human“ von thunk3d.scanner (sketchfab.com/3d-models/human-ba56b4630f77467f9df8beec32772860) und „Female Head Textured“ von Alexander Antipov (sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6) auf dem CC0-Grundnetz von MPFB, Mimik und Augen seit D773 aus Grundnetz und Formzielen von MPFB (CC0) mit tools/menschkopf.mjs, Kopfform seit D779 mit dem statistischen Kopfmodell GNM Head v4 von Google (github.com/google/GNM, Apache 2.0) aus zwei eigenen Bildern einer frei erfundenen Frau berechnet (tools/gesicht; Bilder am 22.12.2026 von Flo mit Googles Bild-KI erzeugt, Herkunftssiegel C2PA in der Datei, docs/bilder/zielbild/g150-magd-vorn-01.jpg und -profil-01.jpg), kein Scan und kein Foto einer wirklichen Person, Hautfarbe aus denselben beiden Bildern, verdeckte Stellen aus der Studie, Kleidung, Stiefel, Hände und Stoffe eigene Arbeit (tools/magdteile.mjs, tools/magdkleid.mjs, Stoffsimulation tools/kleidbau.py), Haar aus tools/haarbau.mjs berechnet, Bewegungen am Bach von Hand gesetzt (assets/clips/magd-bach.json); gebaut mit FIGUR=magd tools/heldfein.mjs, die ferne Fassung mit tools/fernfigur.mjs; Skelett aus assets/referenz/brachgaengerin.glb"
  },
  {
   "datei": "held/held-clips.glb",

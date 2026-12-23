@@ -1,0 +1,64 @@
+{
+  "id": "aschefeld",
+  "name": "Aschefeld",
+  "realeGrundlage": "Raubling: Papierwerk mit Betriebsdeponie, Rangierbahnhof, Kieswerk am Inn",
+  "bbox": [
+    47.769,
+    12.08,
+    47.805,
+    12.133
+  ],
+  "regent": "werksleib",
+  "kreaturen": [
+    "k7-wolf",
+    "kiemenbiber",
+    "moderotter",
+    "sporenhahn",
+    "spuerfuchs",
+    "wurzelkeiler"
+  ],
+  "konzentrate": [],
+  "traversal": "Klettern",
+  "zielSpielzeit": 4,
+  "verborgeneOrte": [
+    {
+      "id": "messstab",
+      "name": "Messstab in der Halde",
+      "ort": [
+        47.797739,
+        12.124655
+      ],
+      "verhaerteter": "wurzelkeiler",
+      "spur": "gelaende",
+      "fragment": "messstab"
+    },
+    {
+      "id": "zulauf",
+      "name": "Zulauf am Pumpwerk",
+      "ort": [
+        47.80218,
+        12.125527
+      ],
+      "verhaerteter": "moderotter",
+      "spur": "gelaende",
+      "fragment": "zulauf"
+    },
+    {
+      "id": "zugmeldebuch",
+      "name": "Schuppen am Gleis",
+      "ort": [
+        47.784054,
+        12.107197
+      ],
+      "verhaerteter": "spuerfuchs",
+      "spur": "gelaende",
+      "fragment": "zugmeldebuch"
+    }
+  ],
+  "nachbarn": [
+    {
+      "region": "fahlmoos",
+      "seite": "west"
+    }
+  ]
+}

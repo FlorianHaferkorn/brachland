@@ -866,7 +866,11 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
   const stueck = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8')));
   if (fragmente.some((f: any) => stueck.fragmente.some(x => x.id === f.id)) || auftragIds.has(stueck.auftrag.id)) meldeL('der-eimer.json: Kennung doppelt vergeben');
   for (const id of [stueck.auftrag.geber, ...Object.keys(stueck.rueckkehr), ...Object.keys(stueck.plaetze)]) if (!orte.some((o: any) => o.id === id && o.region === stueck.region)) meldeL(`der-eimer.json: Ort '${id}' fehlt`);
-  for (const [id, p] of Object.entries(stueck.plaetze)) if (!existsSync(`content/bewohner/${id}.json`) || !JSON.parse(readFileSync(`content/bewohner/${id}.json`, 'utf8')).plaetze?.[p.platz]) meldeL(`der-eimer.json: Platz '${p.platz}' fehlt in content/bewohner/${id}.json`);
+  for (const [id, p] of Object.entries(stueck.plaetze)) for (const platz of [p.platz, ...(p.beimWolf ? [p.beimWolf] : [])]) if (!existsSync(`content/bewohner/${id}.json`) || !JSON.parse(readFileSync(`content/bewohner/${id}.json`, 'utf8')).plaetze?.[platz]) meldeL(`der-eimer.json: Platz '${platz}' fehlt in content/bewohner/${id}.json`);
+  {
+    const u = stueck.uebergabe, wer = existsSync(`content/bewohner/${u.wer}.json`) ? JSON.parse(readFileSync(`content/bewohner/${u.wer}.json`, 'utf8')) : {};
+    if (!wer.gespraech || !wer.plaetze?.[u.platz] || !JSON.parse(readFileSync(`content/gespraeche/${wer.gespraech}.json`, 'utf8')).knoten[u.knoten]) meldeL(`der-eimer.json: Übergabe zeigt auf '${u.wer}/${u.platz}/${u.knoten}', das gibt es nicht`);
+  }
   for (const t of [...stueck.eimer?.trinken ?? [], ...(stueck.geleit ? [stueck.geleit] : [])]) if (!existsSync(`content/bewohner/${t.wer}.json`)) meldeL(`der-eimer.json: Bewohner '${t.wer}' fehlt`);
   const eimerziel = stueck.auftrag.ziel;
   if (eimerziel.art !== 'finde' || !stueck.fragmente.some(f => f.id === eimerziel.fragment)) meldeL('der-eimer.json: Ziel ist kein eigenes Fundstück');

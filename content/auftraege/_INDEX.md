@@ -60,6 +60,17 @@ Auftrag nicht fertig wird.
 | `wer-wirklich-kommt.json` | dorf-bursche | **D392, Linie F4.** Fundstück `mulde-im-heu` im Stadel am Hangweg lesen, nach `schritte-auf-der-strasse`. Der Bruder des Burschen hat dort umgedreht. `lohn`: aufwertung-1, wissen; Platzhalter |
 | `was-im-heft-steht.json` | dorf-alte | **D392, Linie F5.** Fundstück `opferstock` in der Kirche am Nordhang lesen, nach `die-zahl-am-morgen`. Die Alte zählt für die Mönche. `lohn`: marke, wissen; Platzhalter |
 | `was-am-werkstor-haengt.json` | dorf-schmied | **D392, Linie F6.** Fundstück `werkstor-aushang` lesen, nach `harz-fuer-die-esse`. Elf Armklammern, zehn zurück: woher die Marke kommt. `lohn`: aufwertung-2, wissen; Platzhalter |
+| `das-kesselbuch.json` | gleis-heizer | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `finde` `kesselbuch` |
+| `wo-der-dachs-war.json` | gleis-heizer | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `finde` `dachsbau`, nach `das-kesselbuch` |
+| `feuer-aus.json` | gleis-heizer | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `regent` `werksleib`, nach `wo-der-dachs-war` |
+| `kalter-ofen.json` | gleis-heizer | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `heile` `werksleib`, nach `wo-der-dachs-war` |
+| `ohne-abmeldung.json` | werkstor-pfoertnerin | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `finde` `stechuhr` |
+| `fassung-null.json` | werkstor-pfoertnerin | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `finde` `stammkarte`, nach `ohne-abmeldung` |
+| `jemand-muss-unterschreiben.json` | werkstor-pfoertnerin | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `regent` `werksleib`, nach `fassung-null` |
+| `kies-ohne-rechnung.json` | kieswerk-kranfuehrerin | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `finde` `wiegezettel` |
+| `der-baut-an.json` | kieswerk-kranfuehrerin | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `regent` `werksleib`, nach `kies-ohne-rechnung` |
+| `die-elfte-zeile.json` | kirche-kuester | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `finde` `sterbebuch` |
+| `einmal-laeuten.json` | kirche-kuester | **Aschefeld** (D886, hinter `?aschefeld=1`). Ziel `heile` `werksleib`, nach `die-elfte-zeile` |
 
 ## Die fünf Zielarten
 

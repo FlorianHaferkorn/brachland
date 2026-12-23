@@ -7,8 +7,9 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { Taetigkeit } from '../data/schema.js';
-import { LAGE, type Tagesgang } from '../bewohner/gang.js';
+import { LAGE, type Gang } from '../bewohner/gang.js';
 import { HELD_KNOCHEN } from '../spieler/held.js';
+import { eimerInHand } from '../spieler/bewohnerclips.js';
 import { baueEimer, EIMER_HAENGT } from './Wassereimer.js';
 
 /** Näher bleibt sie stehen und sieht her. */
@@ -18,9 +19,13 @@ const VERSETZT_AB = 30;
 const AUFHOLEN = 1.3, DREHEN = 3.5;
 /** Schrittweite: `Walk` passt bei Zeitfaktor 0,7 zu 1,0 m/s (`MENSCH_WALK_RATE`). */
 const GANG_JE_MS = 0.7;
+/** Schneller läuft sie, statt zu gehen. Wie beim Brachgänger passt `Run` bei Zeitfaktor 1 zu 6,5 m/s. */
+const LAUFEN_AB = 2.4, LAUF_JE_MS = 1 / 6.5;
 const EIMER_SICHT = 70;
 
-interface Clips { idle: THREE.AnimationAction; ruhig: THREE.AnimationAction; walk: THREE.AnimationAction; aktiv: THREE.AnimationAction }
+interface Clips { idle: THREE.AnimationAction; ruhig: THREE.AnimationAction; walk: THREE.AnimationAction; lauf: THREE.AnimationAction; aktiv: THREE.AnimationAction;
+  /** D921: eigene Bewegungen, wenn das Modell sie mitbringt. */
+  taten?: Record<string, THREE.AnimationAction | undefined>; walkEimer?: THREE.AnimationAction; idleEimer?: THREE.AnimationAction }
 const _p = new THREE.Vector3(), _h = new THREE.Vector3();
 const dreheZu = (ist: number, soll: number, schritt: number) => {
   const d = Math.atan2(Math.sin(soll - ist), Math.cos(soll - ist));
@@ -37,11 +42,11 @@ export function blickImGespraech(gier: number, von: { x: number; z: number }, dt
 }
 const BEIM_ABSTELLEN: readonly Taetigkeit[] = ['schoepfen', 'waschen', 'abstellen', 'schmecken', 'sitzen'];
 
-export function useTagesgang(tag: Tagesgang | undefined, id: string, figur: THREE.Object3D, gruppe: RefObject<THREE.Group | null>,
+export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Object3D, gruppe: RefObject<THREE.Group | null>,
   clips: Clips, wechsle: (a: THREE.AnimationAction, dauer: number) => void, hoeheAn: (x: number, z: number) => number,
   spieler: RefObject<THREE.Object3D | null>) {
   const eimer = useMemo(() => (tag ? baueEimer() : null), [tag]);
-  const lauf = useRef({ x: NaN, z: NaN, halt: 0, satt: false });
+  const lauf = useRef({ x: NaN, z: NaN, halt: 0, satt: false, tempo: 0, tut: '' as string, fertig: false });
   useEffect(() => {
     const g = gruppe.current;
     if (g && tag) g.name = 'bewohner:' + id;
@@ -53,26 +58,37 @@ export function useTagesgang(tag: Tagesgang | undefined, id: string, figur: THRE
   const haende = useMemo(() => [HELD_KNOCHEN.hand, HELD_KNOCHEN.handL].map(n => figur.getObjectByName(n)), [figur]);
   if (!tag) return null;
   return (g: THREE.Group, dt: number) => {
-    const a = tag.jetzt(performance.now()), l = lauf.current, s = spieler.current?.position;
+    const jetzt = performance.now(), a = LAGE.fuehrung.get(id)?.(jetzt) ?? tag.jetzt(jetzt), l = lauf.current, s = spieler.current?.position;
     const drinnen = a.tut === 'drinnen';
-    if (!(Math.hypot(a.x - l.x, a.z - l.z) < VERSETZT_AB)) { l.x = a.x; l.z = a.z; }
+    // Vor den Augen des Spielers wird niemand versetzt, nach einem Geleit etwa geht er zurück.
+    const gesehen = !!s && Math.hypot(s.x - l.x, s.z - l.z) < EIMER_SICHT;
+    if (!(Math.hypot(a.x - l.x, a.z - l.z) < (gesehen ? VERSETZT_AB * 4 : VERSETZT_AB))) { l.x = a.x; l.z = a.z; }
     const imGespraech = LAGE.gespraech === id;
     const d = s ? Math.hypot(s.x - l.x, s.z - l.z) : Infinity;
     if (d > HALT_AB * 1.6) { l.satt = false; l.halt = 0; }
     if (!drinnen && !l.satt && d < HALT_AB) { l.halt += dt; if (l.halt > HALT_S) l.satt = true; }
-    const haelt = imGespraech || (!drinnen && d < HALT_AB && !l.satt);
+    const haelt = !a.gefuehrt && (imGespraech || (!drinnen && d < HALT_AB && !l.satt));
     const wx = a.x - l.x, wz = a.z - l.z, weit = Math.hypot(wx, wz);
     const tempo = Math.max(a.tempo, 1) * (weit > .6 ? AUFHOLEN : 1);
     const schritt = haelt ? 0 : Math.min(weit, tempo * dt);
     const geht = schritt > 1e-5 && (a.tut === 'gehen' || weit > .05);
+    l.tempo += ((dt > 0 ? schritt / dt : 0) - l.tempo) * Math.min(1, dt * 6);
     if (schritt > 0 && weit > 0) { l.x += wx / weit * schritt; l.z += wz / weit * schritt; }
-    const soll = haelt && s ? Math.atan2(-(s.x - l.x), -(s.z - l.z)) : geht ? Math.atan2(-wx, -wz) : a.drehung;
+    const soll = !a.blickt && (haelt || (a.gefuehrt && !geht)) && s ? Math.atan2(-(s.x - l.x), -(s.z - l.z)) : geht ? Math.atan2(-wx, -wz) : a.drehung;
     g.rotation.y = dreheZu(g.rotation.y, soll, DREHEN * dt);
     g.parent!.getWorldPosition(_p);
     g.position.set(l.x - _p.x, hoeheAn(l.x, l.z) - _p.y, l.z - _p.z);
     g.visible = !drinnen;
-    clips.walk.timeScale = GANG_JE_MS * tempo;
-    wechsle(geht ? clips.walk : a.tut === 'stehen' || haelt ? clips.idle : clips.ruhig, .35);
+    // Wer geführt wird, richtet sich nach dem Spieler: Der Clip folgt dem wirklichen Tempo.
+    const v = a.gefuehrt ? Math.max(.6, l.tempo) : tempo, laeuft = a.gefuehrt && v > LAUFEN_AB;
+    const beladen = a.last !== 'keine' && !BEIM_ABSTELLEN.includes(a.tut), gang = beladen && clips.walkEimer || clips.walk, stand = beladen && clips.idleEimer || clips.idle;
+    gang.timeScale = GANG_JE_MS * v;
+    clips.lauf.timeScale = LAUF_JE_MS * v;
+    // Eine Tat läuft so oft, wie sie soll; danach oder wenn jemand vor ihr steht, steht sie ruhig.
+    const tat = geht || haelt ? undefined : clips.taten?.[a.tut];
+    if (l.tut !== a.tut) { l.tut = a.tut; l.fertig = false; }
+    if (tat && tat === clips.aktiv && tat.paused) l.fertig = true;
+    wechsle(geht ? (laeuft ? clips.lauf : gang) : tat && !l.fertig ? tat : a.tut === 'stehen' || haelt || stand === clips.idleEimer ? stand : clips.ruhig, tat ? .6 : .35);
     LAGE.figuren.set(id, { x: l.x, z: l.z, tut: haelt && a.tut === 'gehen' ? 'stehen' : a.tut, platz: a.platz });
 
     if (!eimer) return;
@@ -87,7 +103,12 @@ export function useTagesgang(tag: Tagesgang | undefined, id: string, figur: THRE
         // Griff in der Hand, der Eimer hängt lotrecht: Die Gruppe dreht nur um y.
         g.worldToLocal(hand.getWorldPosition(_h));
         e.position.set(_h.x, Math.max(.02, _h.y - EIMER_HAENGT), _h.z);
-      } else e.position.set(i ? -.34 : .34, 0, -.42);
+      } else {
+        e.position.set(i ? -.34 : .34, 0, -.42);
+        // D921: Beim Schöpfen nimmt sie den rechten Eimer am Griff und taucht ihn ein.
+        const s = clips.taten?.schoepfen, w = !i && s && s === clips.aktiv && hand ? eimerInHand(s.time) : 0;
+        if (w) { g.worldToLocal(hand!.getWorldPosition(_h)); _h.y -= EIMER_HAENGT; e.position.lerp(_h, w); }
+      }
     });
   };
 }

@@ -1,0 +1,11 @@
+{
+  "id": "winterhaar",
+  "name": "Winterhaar",
+  "wirkung": {
+    "art": "komponente"
+  },
+  "imKampf": false,
+  "beuteChance": 0,
+  "beschreibung": "Ein Büschel grauer Haare vom Eingang eines Dachsbaus. Kein Faden Fahl daran.",
+  "gewicht": 0.02
+}

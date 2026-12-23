@@ -9,7 +9,7 @@ import { glatt, klemme, misch } from './formnetz.mjs';
 const T = Math.PI * 2, X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), V = (...a) => new Vector3(...a), Q = () => new Quaternion();
 const FUSS = { vl: ['.L', true], vr: ['.R', true], hl: ['.L', false], hr: ['.R', false] };
 /** Weite je Umlauf in Metern und Dauer in Sekunden. `src/world/wolf-bewegung.ts` führt dieselben Weiten, `tests/tiergelenke.test.ts` prüft sie. */
-export const GANG = { Walk: { weite: 1.04, dauer: .74 }, Spur: { weite: 1.04, dauer: .74 }, Wachgang: { weite: .9, dauer: .643 }, Trab: { weite: 1.6, dauer: .53 }, Rueckwaerts: { weite: -.3, dauer: .6 }, Hinken: { weite: .6, dauer: .857 } };
+export const GANG = { Walk: { weite: 1.04, dauer: .74 }, Spur: { weite: 1.04, dauer: .74 }, Wachgang: { weite: .9, dauer: .643 }, Trab: { weite: 1.6, dauer: .53 }, Rueckwaerts: { weite: -.3, dauer: .6 }, Hinken: { weite: .6, dauer: .857 }, Gallop: { weite: 2, dauer: .417 }, Jagd: { weite: 3.6, dauer: .327 } };
 
 /** Stützstellen [Zeit, Wert] mit weichem Übergang. */
 const spur = (...L) => t => { for (let i = 1; i < L.length; i++) if (t <= L[i][0]) return misch(L[i - 1][1], L[i][1], glatt(L[i - 1][0], L[i][0], t)); return L.at(-1)[1]; };
@@ -42,11 +42,12 @@ function grund(P, d, clip) {
   return G;
 }
 
+const RUTE_RADIUS = [.090, .085, .080, .070, .065];   // Umfang der Rute an Tail2 bis Tail6, Fell zusammengedrückt
 const KETTE = { hals: ['Neck1', 'Neck2', 'Neck3'], rute: ['Tail1', 'Tail2', 'Tail3', 'Tail4', 'Tail5', 'Tail6'] };
 /**
  * Stellt eine Haltung. Alles ist Abweichung von der Grundhaltung, Winkel im Bogenmass, Wege in Metern:
  * `rumpf` {x,y,z,nick,gier,roll} um die Hüfte, `brust` {nick,gier,roll}, `hals` [drei Nicken], `halsgier`, `kopf` {nick,gier,roll}, `ohr`,
- * `rute` {nick,gier} (nick > 0 senkt sie und klemmt sie ein), `schulter` {l,r: [y,z]}, je Pfote {x,y,z,kipp}.
+ * `rute` {nick,gier,liegt} (nick > 0 senkt sie und klemmt sie ein, `liegt` 0…1 legt sie auf den Boden), `schulter` {l,r: [y,z]}, je Pfote {x,y,z,kipp} und hinten `ferse` (> 0 legt das Sprunggelenk zum Boden).
  */
 function stelle(P, G, h, mess) {
   for (const [n, o] of P.obj) { o.position.copy(G.ruhe.get(n)[0]); o.quaternion.copy(G.ruhe.get(n)[1]); } P.boden.updateMatrixWorld(true);
@@ -60,10 +61,15 @@ function stelle(P, G, h, mess) {
   { const p = P.ort('Head'); for (const n of ['Head', 'Ear1.L', 'Ear1.R']) { P.drehUm(n, p, X, k.nick ?? 0); P.drehUm(n, p, Y, k.gier ?? 0); P.drehUm(n, p, Z, k.roll ?? 0); } }
   const o = h.ohr ?? 0, [ol, or] = Array.isArray(o) ? o : [o, o]; for (const [n, w, s] of [['Ear1.L', ol, 1], ['Ear1.R', or, -1]]) { const q = P.lage('Head').multiply(G.kopfLage ??= P.lage('Head').invert()); P.drehe(n, X.clone().applyQuaternion(q), w); P.drehe(n, Z.clone().applyQuaternion(q), s * w * .35); }
   KETTE.rute.forEach((n, i) => { P.drehe(n, X, (ru.nick ?? 0) * [.42, .26, .14, .08, .05, .05][i]); P.drehe(n, Y, (ru.gier ?? 0) * .3 * Math.cos((ru.phase ?? 0) - i * .55)); });
+  // Der Boden hält jedes Glied der Rute auf der Höhe seines Umfangs. Darüber hängt sie, wie `nick` sie stellt; bei `liegt` = 1 ruht sie ganz auf.
+  if (ru.liegt !== undefined) for (let i = 0; i < 5; i++) {
+    const A = P.ort(KETTE.rute[i]), w = P.ort(KETTE.rute[i + 1]).sub(A), l = w.length(), ruht = RUTE_RADIUS[i] - A.y, y = klemme(misch(Math.max(w.y, ruht), ruht, ru.liegt), -l * .95, l * .95);
+    const k = Math.sqrt(l * l - y * y) / (Math.hypot(w.x, w.z) || 1e-6); P.richte(KETTE.rute[i], w, V(w.x * k, y, w.z * k));
+  }
   for (const [f, B] of Object.entries(G.bein)) {
     const v = h[f] ?? {}, kipp = Q().setFromAxisAngle(X, v.kipp ?? 0), versatz = V(v.x ?? 0, v.y ?? 0, v.z ?? 0), fuss = B.fuss.clone().sub(B.zeh).applyQuaternion(kipp).add(B.zeh).add(versatz);   // der Fuss dreht um die Zehen
     P.stelleWelt(B.ik, fuss, kipp.clone().multiply(B.fussLage));
-    const Ziel = B.vorn ? fuss : B.sprung.clone().applyAxisAngle(X, (v.kipp ?? 0) * .55 + .5 * (v.z ?? 0)).add(fuss);
+    const Ziel = B.vorn ? fuss : B.sprung.clone().applyAxisAngle(X, (v.kipp ?? 0) * .55 + .5 * (v.z ?? 0) + (v.ferse ?? 0)).add(fuss);
     const A = P.ort(B.a), weg = Ziel.clone().sub(A), l = klemme(weg.length(), Math.abs(B.l1 - B.l2) + .002, B.l1 + B.l2 - .0015); mess[f] = Math.max(mess[f] ?? 0, Math.abs(weg.length() - l));   // zu weit gestreckt oder zu eng gefaltet
     weg.normalize();
     const p = B.pol.clone().addScaledVector(weg, -B.pol.dot(weg)).normalize(), a = (B.l1 ** 2 - B.l2 ** 2 + l * l) / (2 * l), K = A.clone().addScaledVector(weg, a).addScaledVector(p, Math.sqrt(Math.max(0, B.l1 ** 2 - a * a)));
@@ -73,10 +79,10 @@ function stelle(P, G, h, mess) {
 }
 
 /** Pfote im Umlauf: am Boden gleitet sie mit dem Untergrund, in der Luft holt sie aus und zieht vor dem Aufsetzen schon zurück. */
-function pfote(p, start, weite, stand, hub, { rolle = .5, vor = 0, steif = 0 } = {}) {
+function pfote(p, start, weite, stand, hub, { rolle = .5, vor = 0, steif = 0, zug = 1 } = {}) {
   let q = p - start; q -= Math.floor(q); const halb = weite * stand / 2, sg = Math.sign(weite);
   if (q < stand) { const u = q / stand; return { z: vor + misch(-halb, halb, u), y: 0, kipp: sg > 0 ? -rolle * glatt(.72, 1, u) : 0, u: u * .5 }; }
-  const u = (q - stand) / (1 - stand), m = weite * (1 - stand), u2 = u * u, u3 = u2 * u, z = halb * (2 * u3 - 3 * u2 + 1) - halb * (3 * u2 - 2 * u3) + m * (u3 - 2 * u2 + u) + m * (u3 - u2);
+  const u = (q - stand) / (1 - stand), m = weite * (1 - stand) * zug, u2 = u * u, u3 = u2 * u, z = halb * (2 * u3 - 3 * u2 + 1) - halb * (3 * u2 - 2 * u3) + m * (u3 - 2 * u2 + u) + m * (u3 - u2);
   const hoch = steif ? glatt(0, .3, u) * glatt(1, .72, u) : Math.sin(Math.PI * u ** .85) ** 1.15;
   return { z: vor + z, y: hub * hoch, kipp: sg > 0 ? -rolle * glatt(.5, 0, u) - rolle * 1.2 * Math.sin(Math.PI * u) * (1 - steif * .6) + .10 * glatt(.7, .95, u) * glatt(1, .93, u) : -.12 * Math.sin(Math.PI * u), u: .5 + u * .5 };
 }
@@ -116,6 +122,15 @@ function gang(name) {
     return { rumpf: { x: .022 * faellt - .008, y: -.050 - .030 * faellt, nick: -.035 * faellt + .020 * hoch, roll: -.050 * faellt + .015 }, becken: { roll: .03 * Math.sin(T * (p - .05)) }, brust: { nick: -.05 * faellt + .03 * hoch, roll: -.045 * faellt },
       schulter: { l: blatt(vl, .30, .004), r: blatt(vr, .32, .020) }, hals: [-.52 * faellt - .30 * hoch, -.38 * faellt - .26 * hoch, -.10], kopf: { nick: .54 * faellt + .44 * hoch, roll: .05 * faellt }, ohr: [-.65, -.45], rute: { nick: 1.1 + .03 * auf },
       hl, hr, vr, vl: { ...vl, y: vl.y + .014, kipp: vl.kipp - .34 } };
+  };
+  // Galopp in zwei Weiten mit derselben Fussfolge, damit sie sich mischen: hinten links, hinten rechts, vorn links, vorn rechts.
+  // Nach dem Abstoss hinten fliegt er gestreckt, nach dem Abheben vorn gesammelt; der Rücken streckt und krümmt sich im selben Takt.
+  if (name === 'Gallop' || name === 'Jagd') return p => {
+    const j = name === 'Jagd' ? 1 : 0, S = misch(.29, .19, j), o = { rolle: misch(.75, .95, j), zug: misch(.55, .34, j) }, f = (mitte, hub, vor) => pfote(p, mitte - S / 2, weite, S, hub, { ...o, vor });
+    const hl = f(.62, misch(.15, .20, j), -.07), hr = f(.75, misch(.15, .20, j), -.05), vl = f(1.12, misch(.18, .24, j), .05), vr = f(1.33, misch(.18, .24, j), .03);
+    const krumm = -Math.cos(T * (p - .97)), hoch = Math.cos(T * (p - .95)), rn = misch(.035, .065, j) * krumm + misch(.01, -.01, j), bn = -misch(.075, .150, j) * krumm, H = [misch(-.34, -.50, j), misch(-.16, -.12, j), -.04], hk = H[0] + H[1] + H[2];
+    return { rumpf: { y: misch(-.045, -.070, j) + misch(.018, .024, j) * hoch, nick: rn }, becken: { roll: .035 * Math.sin(T * (p - .68)), gier: .03 * Math.sin(T * (p - .68)) }, brust: { nick: bn, roll: -.03 * Math.sin(T * (p - .22)) },
+      schulter: { l: blatt(vl, .22, .010), r: blatt(vr, .22, .010) }, hals: [H[0] - (rn + bn) * .7, H[1], H[2]], kopf: { nick: -hk - (rn + bn) * .3 - misch(.10, .04, j) }, ohr: misch(-.25, -.60, j), rute: { nick: misch(-.30, -.52, j) - .10 * krumm, gier: .10, phase: T * p }, hl, hr, vl, vr };
   };
   if (name === 'Trab') return p => {
     const o = { rolle: .75 }, hl = pfote(p, 0, weite, .42, .115, o), vr = pfote(p, .01, weite, .42, .125, { ...o, vor: .035 }), hr = pfote(p, .5, weite, .42, .115, o), vl = pfote(p, .51, weite, .42, .125, { ...o, vor: .035 }), f = Math.cos(2 * T * (p - .21));
@@ -162,6 +177,15 @@ const TAT = {
   Schuetteln: [1.6, 30, null, t => {
     const w = (von, bis, ph) => glatt(von, von + .16, t) * glatt(bis, bis - .30, t) * Math.sin(T * 4.5 * t - ph), k = w(.06, 1.15, 0), b = w(.18, 1.32, .9), h = w(.32, 1.46, 1.9), e = glatt(0, .15, t) * glatt(1.6, 1.3, t);
     return { rumpf: { y: -.035 * e }, becken: { roll: .16 * h }, brust: { roll: .30 * b - .16 * h, nick: -.05 * e }, hals: [-.34 * e, -.16 * e, -.05 * e], halsroll: .34 * k, kopf: { nick: .22 * e, roll: .46 * k }, ohr: [-.35 * e - .5 * k, -.35 * e + .5 * k], rute: { nick: .22 * e, gier: 1.1 * Math.abs(w(.45, 1.6, 0)), phase: T * 4.5 * t } };
+  }],
+  // Hinsetzen (bis 1,4 s): Er setzt hinten links und rechts nacheinander unter, senkt die Kruppe und stützt sich auf gerade Vorderläufe.
+  // Ab 1,4 s sitzt er, das Sprunggelenk am Boden, und atmet; von dort läuft der Clip im Kreis.
+  Sitzen: [3.4, 12, null, t => {
+    const s = glatt(.12, 1.25, t), l = glatt(.10, .46, t), re = glatt(.42, .80, t), f = glatt(.30, 1.05, t), nach = t < 1.4 ? .010 * Math.sin(Math.PI * klemme((t - 1.05) / .35)) : 0, atem = t > 1.4 ? Math.sin(T * (t - 1.4) / 2) : 0;
+    // Der Weg der Pfote endet, bevor sie aufsetzt: Sonst hält sie der Pfotenhalt (D845) kurz vor ihrem Platz fest.
+    const hinten = (w, n) => { const weg = glatt(.08, .88, w); return { x: .035 * n * weg, y: .050 * Math.sin(Math.PI * w), z: -.55 * weg, kipp: .55 * f - .5 * Math.sin(Math.PI * w), ferse: 1.30 * f + .275 * weg }; };
+    return { rumpf: { y: -.68 * s - nach, z: -.14 * s + .05 * Math.sin(Math.PI * s), nick: .918 * s }, brust: { nick: .10 * s + .006 * atem }, hals: [-.10 * s, -.04 * s, 0], kopf: { nick: -.84 * s - .004 * atem }, ohr: .12 * s,
+      rute: { nick: -2.5 * s, gier: .30 * s, liegt: glatt(.70, 1.25, t) }, hl: hinten(l, -1), hr: hinten(re, 1) };
   }],
   // Am Wasser: Er steht, senkt die Brust, trinkt drei Züge lang, hebt den Kopf und horcht. Die Schnauze taucht 4 cm unter seine Standhöhe.
   AmWasser: [12, 11, null, t => {

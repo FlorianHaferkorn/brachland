@@ -148,6 +148,9 @@ assert.equal(baueLidschlag(new THREE.Group()), null);
   assert(weit > .2 && weit <= .76, 'Blickweite ' + weit); assert(spruenge > 20, 'Blicksprünge ' + spruenge); assert(mitte > .7 * schritte, 'Blick meist nach vorn: ' + mitte / schritte);
   leben.zeige('Laecheln', .8); for (let i = 0; i < 120; i++) leben.schritt(1 / 60); assert(Math.abs(werte[form.Laecheln!]! - .8) < .01);
   leben.zeige(null); for (let i = 0; i < 180; i++) leben.schritt(1 / 60); assert.equal(werte[form.Laecheln!], 0);
+  leben.sieh(.8, 0, 1); for (let i = 0; i < 30; i++) leben.schritt(1 / 60); assert(Math.abs(werte[form.BlickSeite!]! - .8) < .01, 'Wegsehen'); for (let i = 0; i < 40; i++) leben.schritt(1 / 60); assert(Math.abs(werte[form.BlickSeite!]!) < .4, 'Blick kehrt zurück');
+  { let weg = 0; for (let i = 0; i < 60 * 60; i++) { leben.schritt(1 / 60, true); if (Math.abs(werte[form.BlickSeite!]!) > .6) weg++; } assert(weg > 60 && weg < 60 * 30, 'Im Gespräch sieht sie zeitweise weg: ' + weg); for (let i = 0; i < 600; i++) leben.schritt(1 / 60); }
+  leben.zoegere(); for (let i = 0; i < 30; i++) leben.schritt(1 / 60); assert(werte[form.BlickHoch!]! < -.55, 'Zögern senkt den Blick');
   const v = new THREE.Vector3(), farbe = kopf.geometry.attributes.color!, ruhe = new THREE.Vector3(); let bewegt = 0; werte.fill(0);
   for (let i = 0; i < farbe.count; i++) { werte[form.BlickSeite!] = 0; kopf.getVertexPosition(i, ruhe); werte[form.BlickSeite!] = 1; const d = kopf.getVertexPosition(i, v).distanceTo(ruhe); if (d > .0005) { bewegt++; assert(farbe.getW(i) > .25 && farbe.getW(i) < .75, 'Blick bewegt Haut'); assert(d < .004); } }
   assert(bewegt > 200, 'Augäpfel stehen still'); werte.fill(0);

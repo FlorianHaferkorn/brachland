@@ -4,6 +4,7 @@
  *   node tools/tiere/vorschau-karten.mjs <modell.glb> <ziel.png> "seite@Schritt:0.5,kopf" [breite=900] [licht=trueb|studio|abend] [ohne=Netz+Netz] [fern=1]
  * `nah=7 mitte=x/y/z halb=2` setzt eine Kamera mit Perspektive: Abstand, Zielpunkt und halbe Bildhöhe in Metern.
  */
+import { readFile } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
@@ -41,7 +42,8 @@ const bilder = [];
 for (const e of liste.split(',')) {
   const [sicht, was = ''] = e.split('@'), [clip, zeit = 0] = was.split(':'), N = netze(clip, +zeit), lo = [9, 9, 9], hi = [-9, -9, -9]; for (const n of N) for (let i = 0; i < n.p.length; i++) { lo[i % 3] = Math.min(lo[i % 3], n.p[i]); hi[i % 3] = Math.max(hi[i % 3], n.p[i]); }
   const mitte = wahl.mitte ? wahl.mitte.split('/').map(Number) : lo.map((v, k) => (v + hi[k]) / 2), gross = Math.hypot(...hi.map((v, k) => v - lo[k])); let halb = wahl.halb ? +wahl.halb : gross * .36; if (sicht === 'kopf' || sicht === 'brust') { const k = N[0].p; let z0 = 9; for (let i = 0; i < k.length; i += 3) z0 = Math.min(z0, k[i + 2]); const t = sicht === 'kopf' ? .1 : .3, s = [0, 0, 0, 0]; for (let i = 0; i < k.length; i += 3) if (k[i + 2] < z0 + gross * t * 1.4 && k[i + 2] > z0 + (t - .1) * gross) { s[0] += k[i]; s[1] += k[i + 1]; s[2] += k[i + 2]; s[3]++; } for (let j = 0; j < 3; j++) mitte[j] = s[j] / s[3]; halb = gross * (sicht === 'kopf' ? .115 : .2); }
-  const vor = einheit(BLICK[sicht]), re = einheit(quer([0, 1, 0], vor)), ho = quer(vor, re), so = einheit(LICHT.s), sr = einheit(quer([0, 1, 0], so)), sh = quer(so, sr), hv = einheit(so.map((v, k) => v + vor[k])), mass = H / 2 / halb;
+  // `kamera=<json>` aus `zielkamera.ts` ersetzt die Blickrichtung; `mitte`, `halb` und `nah` stehen in derselben Datei.
+  const KAM = wahl.kamera ? JSON.parse(await readFile(wahl.kamera, 'utf8')) : null, vor = KAM?.vor ?? einheit(BLICK[sicht]), re = KAM?.re ?? einheit(quer([0, 1, 0], vor)), ho = KAM?.ho ?? quer(vor, re), so = einheit(LICHT.s), sr = einheit(quer([0, 1, 0], so)), sh = quer(so, sr), hv = einheit(so.map((v, k) => v + vor[k])), mass = H / 2 / halb;
   const proj = (p, r, u, f, w, h, m, fern = 0) => { const o = new Float32Array(p.length); for (let i = 0; i < p.length; i += 3) { const x = p[i] - mitte[0], y = p[i + 1] - mitte[1], z = p[i + 2] - mitte[2]; const naeher = fern ? fern / Math.max(.05, fern - x * f[0] - y * f[1] - z * f[2]) : 1; o[i] = w / 2 + (x * r[0] + y * r[1] + z * r[2]) * m * naeher; o[i + 1] = h / 2 - (x * u[0] + y * u[1] + z * u[2]) * m * naeher; o[i + 2] = -(x * f[0] + y * f[1] + z * f[2]); } return o; };
   const boden = { p: new Float32Array([-9, lo[1], -9, 9, lo[1], -9, 9, lo[1], 9, -9, lo[1], 9]), nn: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), f: new Float32Array(12).fill(LICHT.boden), uv: null, idx: [0, 2, 1, 0, 3, 2], m: { r: .6, f: [1, 1, 1, 1], maske: 0 } };
   const T = 1500, ms = T / gross / 1.1, licht = new Float32Array(T * T).fill(1e9); for (const n of N) raster(n, proj(n.p, sr, sh, so, T, T, ms), T, T, licht);

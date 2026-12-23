@@ -8,14 +8,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { AUFTRAEGE, BEWOHNER, GESPRAECHE, ORTE, STUECK } from '../data/inhalte.js';
 import type { Fassung, Gespraechsantwort } from '../data/schema.js';
 import { lage as auftragslage, type Taten } from '../spiel/auftraege.js';
-import { getrunken, gibAb, schuetteAus, wasserlage } from '../spiel/eimer.js';
+import { getrunken, schuetteAus, stelleHin, wasserlage, weichtVor } from '../spiel/eimer.js';
+import { erwartetSpieler, stehtBeimWolf, stueckausgang, uebergabeziel, wolfUnterwegs, wolfWeichtVor, type Muldenstand } from '../spiel/stueck.js';
 import type { Spielstand } from '../spiel/spielstand.js';
 import type { Augenblick } from './bedingungen.js';
 import { bemerkung } from './bemerkungen.js';
-import { BEWOHNER_AN, LAGE, Tagesgang } from './gang.js';
-import { hoere, mitBewohner, vonBewohner } from './gedaechtnis.js';
+import { baueGeleitgang, Standgang } from './fuehrung.js';
+import { BEWOHNER_AN, LAGE, Tagesgang, type Gang } from './gang.js';
+import { hoere, merke, mitBewohner, vonBewohner } from './gedaechtnis.js';
 import { antworte, beende, beginne, type Gespraechslauf, type Schritt } from './gespraech.js';
-import type { Punkt } from './tageslauf.js';
+import type { Aufenthalt, Punkt } from './tageslauf.js';
 import { Spieluhr } from './uhr.js';
 
 /** Näher als so viele Meter fällt eine Bemerkung; weiter weg hört man sie nicht. */
@@ -24,6 +26,14 @@ const ANZEIGE_MS = 6500;
 /** Aufwachen nach der Rast: in der Dämmerung, wenn die Ersten hinausgehen. */
 const MORGEN = 0.26;
 
+/** Ab so vielen Metern hat sie den Wolf auf dem Weg im Blick. */
+const SIEHT_IHN = 45;
+
+/** Wer ein Stück mitgegangen ist, tut es nicht noch einmal. Vermerk unter den Merkern wie `einstieg:…`. */
+const MITGEGANGEN = 'geleit:vorbei';
+/** So lange nach dem Gespräch gilt die Zusage noch (Spieltage): Nach dem Laden am nächsten Tag läuft niemand los. */
+const ZUSAGE = .1;
+
 /** Eine Uhr je Seite. Sie gehört zum Spielstand, nicht zu einer Ansicht. */
 export const UHR = new Spieluhr(MORGEN);
 
@@ -31,7 +41,7 @@ export const UHR = new Spieluhr(MORGEN);
 export const mitUhr = (s: Spielstand): Spielstand =>
   (BEWOHNER_AN ? { ...s, bewohner: { ...s.bewohner, uhr: UHR.stand, je: s.bewohner?.je ?? {} } } : s);
 
-export interface OffenesGespraech { id: string; name: string; lauf: Gespraechslauf }
+export interface OffenesGespraech { id: string; name: string; lauf: Gespraechslauf; /** Fenster rechts: Links im Bild geschieht gerade etwas (D868). */ rechts?: boolean }
 
 export function benutzeBewohner(p: {
   stand: Spielstand | null;
@@ -41,6 +51,9 @@ export function benutzeBewohner(p: {
   meter: ((ll: Punkt) => Punkt) | undefined;
   spieler: RefObject<{ position: { x: number; z: number } } | null>;
   still: boolean;
+  imKampf: boolean;
+  /** Der Spieler hat die Mulde verlassen, der Gereinigte ist am Bach (D871). */
+  mulde: Muldenstand;
   sichere: (a: Partial<Spielstand>) => void;
   nimmAuftrag: (id: string) => void;
   holeAuftrag: (id: string) => void;
@@ -51,12 +64,15 @@ export function benutzeBewohner(p: {
   const offenRef = useRef(offen); offenRef.current = offen;
   const [satz, setSatz] = useState<{ name: string; zeile: Fassung['zeilen'][number] } | null>(null);
   const letzte = useRef(new Map<string, number>());
+  /** Zwei Schritte bei der Übergabe (D868). */
+  const schritte = useRef(new Map<string, Aufenthalt>());
 
   const augenblick = useCallback((id: string): Augenblick => {
-    const { standRef, taten } = jetzt.current, s = standRef.current;
+    const { standRef, taten, mulde } = jetzt.current, s = standRef.current;
     const ort = LAGE.figuren.get(id), tag = UHR.jetzt(performance.now()), eimer = STUECK?.eimer;
     return {
       ...(eimer && { wasser: { lage: wasserlage(eimer, s?.eimer), getrunken: getrunken(eimer, s?.eimer, tag) } }),
+      wolfUnterwegs: !!STUECK && !!s && wolfUnterwegs(STUECK, s, mulde.wolfDa),
       welt: { fragmente: s?.fragmente ?? [], regenten: s?.regenten ?? [], geheilt: s?.geheilt ?? [], auftraege: s?.auftraege ?? {},
         besiegt: s?.besiegt ?? [], gereinigt: s?.gereinigt ?? [], begegnungen: s?.begegnungen ?? [] },
       auftrag: a => { const x = AUFTRAEGE.find(y => y.id === a); return x && s ? auftragslage(x, s.auftraege, taten) : 'gesperrt'; },
@@ -75,7 +91,9 @@ export function benutzeBewohner(p: {
         sichere({ beutel });
       } else if (w.art === 'wasser') {
         const e = standRef.current?.eimer;
-        if (STUECK?.eimer && e) sichere({ eimer: w.tat === 'abgeben' ? gibAb(STUECK.eimer, e, UHR.stand) : schuetteAus(e, UHR.stand) });
+        const f = LAGE.figuren.get(id), sp = jetzt.current.spieler.current?.position;
+        const wo: Punkt = f && sp ? [(f.x + sp.x) / 2, (f.z + sp.z) / 2] : [sp?.x ?? 0, sp?.z ?? 0];
+        if (STUECK?.eimer && e) sichere({ eimer: w.tat === 'abgeben' ? stelleHin(STUECK.eimer, e, wo, UHR.stand) : schuetteAus(e, UHR.stand) });
       } else if (w.tat === 'annehmen') nimmAuftrag(w.auftrag);
       else if (w.tat === 'beenden') sichere({ auftraege: { ...standRef.current?.auftraege, [w.auftrag]: 'abgeholt' } });
       else if (standRef.current?.auftraege[w.auftrag] !== 'abgeholt') holeAuftrag(w.auftrag);
@@ -84,7 +102,15 @@ export function benutzeBewohner(p: {
   /** Das Gedächtnis läuft im Fenster mit; der Stand im Zustand von React kommt erst ein Bild später nach. */
   const setze = useCallback((id: string, name: string, s: Schritt) => {
     schreibe(id, s);
-    const neu = s.lauf ? { id, name, lauf: s.lauf } : null;
+    const neu: OffenesGespraech | null = s.lauf ? { id, name, lauf: s.lauf, rechts: offenRef.current?.rechts } : null, { spieler, meter } = jetzt.current;
+    const f = LAGE.figuren.get(id), sp = spieler.current?.position, u = STUECK?.uebergabe;
+    if (!neu) schritte.current.delete(id);
+    else if (STUECK && u && f && sp && meter && id === u.wer && neu.lauf.knoten === u.knoten) {
+      const wolf = meter(STUECK.wolf.bach.ort), [x, z] = uebergabeziel(STUECK, [f.x, f.z], [sp.x, sp.z], wolf);
+      // Vom Spieler zur Magd gesehen sitzt der Wolf links: Dann gehört das Fenster nach rechts, sonst verdeckt es ihn.
+      neu.rechts = (f.x - sp.x) * (wolf[1] - sp.z) - (f.z - sp.z) * (wolf[0] - sp.x) < 0;
+      schritte.current.set(id, { x, z, drehung: 0, tut: 'gehen', last: 'keine', platz: 'uebergabe', tempo: u.tempo, gefuehrt: true });
+    }
     offenRef.current = neu;
     LAGE.gespraech = neu && id;
     setOffen(neu);
@@ -108,17 +134,79 @@ export function benutzeBewohner(p: {
     const o = offenRef.current;
     if (!o) return;
     schreibe(o.id, beende({ ...augenblick(o.id), gedaechtnis: o.lauf.gedaechtnis }));
+    schritte.current.delete(o.id);
     offenRef.current = null; LAGE.gespraech = null;
     setOffen(null);
   }, [augenblick, schreibe]);
 
   const gaenge = useMemo(() => {
-    const m = new Map<string, Tagesgang>();
+    const m = new Map<string, Gang>();
     if (BEWOHNER_AN && p.meter) for (const b of BEWOHNER.values()) {
       if (b.ablaeufe.length && ORTE.get(b.ort)?.region === p.region) m.set(b.ort, new Tagesgang(b, UHR, p.meter, () => augenblick(b.id)));
     }
+    // Im Stück stehen die anderen am Bach. Kommt der Gereinigte nach, treten sie an ihn heran (D868).
+    if (STUECK && p.meter && STUECK.region === p.region) for (const [id, { platz, beimWolf }] of Object.entries(STUECK.plaetze)) {
+      const b = BEWOHNER.get(id);
+      if (!b || m.has(id)) continue;
+      const stueck = STUECK, wo = (name: string, tritt: number) => {
+        const { ort, blick } = b.plaetze[name];
+        return { ort: p.meter!(ort), drehung: blick * Math.PI / 180, platz: name, tritt };
+      };
+      const sonst = wo(platz, 1), beim = beimWolf && wo(beimWolf, 1);
+      m.set(id, new Standgang(() => {
+        const { standRef, mulde } = jetzt.current, s = standRef.current;
+        return beim && s && stehtBeimWolf(stueck, s, mulde.verlassen, id, weichtVor(stueck, s, UHR.stand), UHR.stand) ? beim : sonst;
+      }, m.size * 9));
+    }
     return m;
   }, [p.meter, p.region, augenblick]);
+
+  /** Wer ein Stück mitgeht: der Bursche aus dem Stück, die Magd aus ihren eigenen Daten (D869, D870). */
+  useEffect(() => {
+    const meter = p.meter;
+    if (!BEWOHNER_AN || !meter) return;
+    const geleite = [...(STUECK?.geleit && STUECK.region === p.region ? [STUECK.geleit] : []),
+      ...[...BEWOHNER.values()].flatMap(b => (b.geleit && gaenge.has(b.ort) ? [b.geleit] : []))];
+    const wo = (id: string): Punkt | undefined => { const f = LAGE.figuren.get(id); return f && [f.x, f.z]; };
+    const je = new Map(geleite.map(g => [g.wer, baueGeleitgang(g, g.weg.map(meter), {
+      spieler: () => { const s = jetzt.current.spieler.current?.position; return s && [s.x, s.z]; },
+      figur: wo,
+      imKampf: () => jetzt.current.imKampf,
+      ruht: () => offenRef.current !== null || (jetzt.current.still && !jetzt.current.imKampf),
+      bereit: () => {
+        const s = jetzt.current.standRef.current, m = vonBewohner(s?.bewohner, g.wer).merker;
+        if (!s || m[MITGEGANGEN] !== undefined) return false;
+        if (g.nachMerker) return m[g.nachMerker] !== undefined && UHR.stand - m[g.nachMerker] < ZUSAGE;
+        return !!STUECK && s.auftraege[STUECK.auftrag.id] === 'angenommen' && !stueckausgang(STUECK, s);
+      },
+      sagt: text => setSatz({ name: ORTE.get(BEWOHNER.get(g.wer)!.ort)?.name ?? g.wer, zeile: { sagt: text } }),
+      vorbei: () => {
+        const alt = jetzt.current.standRef.current?.bewohner;
+        jetzt.current.sichere({ bewohner: mitBewohner(alt, UHR.stand, g.wer, merke(vonBewohner(alt, g.wer), MITGEGANGEN, UHR.stand)) });
+      },
+    })]));
+    const wer = new Set([...je.keys(), ...(STUECK ? [STUECK.uebergabe.wer] : [])]);
+    // Bis zur Übergabe bleibt sie mit den Eimern am Bach, nur nachts ist sie im Haus.
+    const u = STUECK?.uebergabe, platz = u && BEWOHNER.get(u.wer)?.plaetze[u.platz];
+    const warte = (ms: number): Aufenthalt | undefined => {
+      const { standRef, mulde } = jetzt.current, s = standRef.current;
+      if (!STUECK || !u || !platz || !s || !erwartetSpieler(STUECK, s, mulde.verlassen) || gaenge.get(u.wer)?.jetzt(ms).tut === 'drinnen') return undefined;
+      const [x, z] = meter(platz.ort), wolf = LAGE.tiere.get(STUECK.wolf.id);
+      const da: Aufenthalt = { x, z, drehung: platz.blick * Math.PI / 180, tut: 'schoepfen', last: 'leer', platz: u.platz, tempo: 1.2 };
+      // Kommt der Wolf den Weg herunter, sieht sie ihm entgegen, auch am Spieler vorbei (D872). Die Eimer bleiben stehen.
+      return wolf && !mulde.wolfDa && Math.hypot(wolf.x - x, wolf.z - z) < SIEHT_IHN
+        ? { ...da, drehung: Math.atan2(-(wolf.x - x), -(wolf.z - z)), blickt: true } : da;
+    };
+    for (const id of wer) LAGE.fuehrung.set(id, ms => schritte.current.get(id) ?? je.get(id)?.(ms) ?? (id === u?.wer ? warte(ms) : undefined));
+    if (STUECK && STUECK.region === p.region) {
+      const stueck = STUECK, wolf = meter(stueck.wolf.bach.ort);
+      LAGE.scheu.set(stueck.wolf.id, { unter: stueck.wolf.weicht.unter, wen: () => {
+        const s = jetzt.current.standRef.current;
+        return s && wolfWeichtVor(stueck, weichtVor(stueck, s, UHR.stand), wolf, LAGE.figuren, Infinity);
+      } });
+    }
+    return () => { for (const id of wer) LAGE.fuehrung.delete(id); if (STUECK) LAGE.scheu.delete(STUECK.wolf.id); };
+  }, [p.meter, p.region, gaenge]);
 
   useEffect(() => {
     if (!BEWOHNER_AN || p.still || !p.stand) return;
@@ -130,7 +218,7 @@ export function benutzeBewohner(p: {
         const d = Math.hypot(f.x - s.x, f.z - s.z);
         if (d < beste && BEWOHNER.has(id)) { naechster = id; beste = d; }
       }
-      if (!naechster) return;
+      if (!naechster || LAGE.figuren.get(naechster)?.platz === 'geleit') return;
       const b = BEWOHNER.get(naechster)!, a = augenblick(naechster), f = bemerkung(b, a, letzte.current.get(naechster));
       if (!f) return;
       letzte.current.set(naechster, a.tag);

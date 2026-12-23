@@ -1,0 +1,14 @@
+{
+  "id": "ascheregen",
+  "name": "Ascheregen",
+  "element": "brand",
+  "band": "utility",
+  "effekte": [
+    {
+      "art": "genauigkeit",
+      "stufen": -1,
+      "ziel": "gegner"
+    }
+  ],
+  "beschreibung": "Heiße Flocken aus dem Abzug. Danach sieht man eine Weile schlecht."
+}

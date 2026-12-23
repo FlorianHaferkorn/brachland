@@ -1,7 +1,8 @@
 /**
  * BRACHLAND — Gespräch mit einem Bewohner (D864, ADR-0022)
  *
- * Unten links und schmal: Die Kamera stellt beide Figuren in die Mitte, dort darf auch bei drei Antworten nichts liegen. Eine Replik nach der anderen, am Ende die Antworten. Tastatur, Maus
+ * Unten links und schmal: Die Kamera stellt beide Figuren in die Mitte, dort darf auch bei drei Antworten nichts liegen. Rechts, wenn
+ * links im Bild etwas geschieht (D868). Eine Replik nach der anderen, am Ende die Antworten. Tastatur, Maus
  * und Pad laufen über `ortsEingabe.ts`, wie bei jedem Ortsfenster. Kursiv ist, was man sieht.
  */
 import { useLayoutEffect, useRef, useState, type Ref } from 'react';
@@ -23,7 +24,7 @@ export function Gespraech({ ref, gespraech, onAntwort, onSchliessen }: {
   onAntwort: (a: Gespraechsantwort) => void;
   onSchliessen: () => void;
 }) {
-  const { name, lauf } = gespraech;
+  const { name, lauf, rechts } = gespraech;
   const [stelle, setStelle] = useState({ lauf, i: 0 });
   // Neuer Knoten: wieder bei der ersten Replik. Im selben Durchgang, damit kein altes Bild aufblitzt.
   const i = stelle.lauf === lauf ? stelle.i : 0;
@@ -31,7 +32,7 @@ export function Gespraech({ ref, gespraech, onAntwort, onSchliessen }: {
   const knoepfe = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { knoepfe.current?.querySelector('button')?.focus({ preventScroll: true }); }, [lauf, i]);
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 30, display: 'grid', placeItems: 'end start', boxSizing: 'border-box',
+    <div style={{ position: 'fixed', inset: 0, zIndex: 30, display: 'grid', placeItems: rechts ? 'end' : 'end start', boxSizing: 'border-box',
       padding: 'clamp(12px, 3vw, 24px)', paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 5vh, 56px))' }}>
       <div ref={ref} className="brach-tafel" role="dialog" aria-modal="true" aria-labelledby="gespraech-name" aria-describedby="gespraech-text"
         data-knoten={lauf.knoten} style={{ width: 'min(100%, 420px)', maxHeight: '60dvh', overflowY: 'auto', padding: 'clamp(14px, 2.4vw, 22px)' }}>

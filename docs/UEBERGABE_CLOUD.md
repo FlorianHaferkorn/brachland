@@ -8,6 +8,103 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 12 — Wege im Aschefeld (D891), 22.12.2026
+
+**Commit:** Betreff „D891: Wege im Aschefeld geprüft“. Basis `leitung/gemeinsam` bafdd02.
+
+**Was sich ändert:** neues Messwerkzeug `tools/mess/aschefeldweg-probe.ts`. Im Spiel nichts.
+**Geprüft:** 17 von 17 Zielen von der Blockstelle aus erreichbar, Gegenprobe mit Mauer und tiefem Wasser bestanden.
+**Nicht geprüft:** im Browser gelaufen, Tiere am Weg, ob sich die Strecken (meist 1,4 bis 2,6 km) gut anfühlen.
+**Am M1 zu prüfen:** mit `?region=aschefeld&aschefeld=1` von der Blockstelle zum Werkstor laufen (rund 1,9 km).
+**Bewusst nicht gemacht:** kein Test im Prüflauf, er würde ihn um rund 27 s Rechenzeit verlängern.
+
+## Paket 11 — Sprachprobe, dritte Fassung (A-80), 22.12.2026
+
+**Commit:** Betreff „A-80: Sprachprobe als kurze Gespräche“.
+
+**Was sich ändert:** drei Probetexte als Gespräch in der [Sprachprobe](design/BRACHLAND_Sprachprobe_v1.md). Im Spiel nichts.
+**Geprüft:** ein KI-Lektor ohne Kenntnis der Absicht. **Nicht geprüft:** Flos Urteil, ein Muttersprachler.
+**Für den Unterbau:** Aufträge brauchen Rede und Gegenrede statt eines Textfelds, siehe ADR-0022.
+**Am M1 zu prüfen:** nichts.
+**Bewusst nicht gemacht:** Nr. 4 bis 10, erst muss die Richtung stimmen.
+
+## Paket 10 — Sprechprobe und zehn Texte neu (D890), 22.12.2026
+
+**Commit:** Betreff „D890: Sprechprobe gegen echte Dialogzeilen“.
+
+**Was sich ändert:** neues Werkzeug `tools/sprechprobe.py` und die zweite Fassung der [Sprachprobe](design/BRACHLAND_Sprachprobe_v1.md). Im Spiel nichts.
+**Geprüft:** Eichung an echten Dialogen, Sachtexten und der abgelehnten Fassung. **Nicht geprüft:** Flos Urteil steht aus (A-80).
+**Am M1 zu prüfen:** nichts. Wer das Werkzeug nutzt, lädt einmal 476 MB in `.cache`.
+**Bewusst nicht gemacht:** Aschefeld und Gesprächsentwurf umschreiben, erst nach dem Urteil.
+
+## Paket 9 — Wanderfiguren nach der Heilung (D889), 22.12.2026
+
+**Commit:** Betreff „D889: Wanderfiguren ziehen nach der Heilung weiter“.
+
+**Was sich ändert:** Ist eine Region geheilt, stehen ihre Wanderfiguren an der Station für danach, auch wenn man ein Fundstück ausgelassen hat.
+**Geprüft:** zwei neue Fälle in `tests/wanderfiguren.test.ts`, `make check` grün. **Nicht geprüft:** im Spiel.
+**Am M1 zu prüfen:** nichts Eigenes.
+**Bewusst nicht gemacht:** nichts bewusst ausgelassen.
+
+## Paket 8 — Widersprüche in Bestandstexten (D888), 22.12.2026
+
+**Commit:** Betreff „D888: Sieben Widersprüche in Bestandstexten behoben“.
+
+**Was sich ändert:** sieben Sätze in Aufträgen, einem Ort und bei zwei Wanderfiguren. Ziele, Belohnungen und IDs bleiben.
+
+**Geprüft:** Ein KI-Leser hat alle Texte von Œntal und Fahlmoos gelesen und Wege und Bestände nachgerechnet. `make check` grün.
+**Nicht geprüft:** im Spiel, und durch einen Menschen.
+
+**Am M1 zu prüfen:** nichts Eigenes.
+
+**Bewusst nicht gemacht:** drei Fälle, die unter A-84 stehen, und der Text des Wirts, der in der Sprachprobe wartet (A-80).
+
+## Paket 7 — Aufträge zahlen einmal aus, Aschefeld-Texte berichtigt (D887), 22.12.2026
+
+**Commit:** Betreff „D887: Aufträge zahlen nur einmal aus“.
+
+**Was sich ändert:** Ein Klick auf einen veralteten Knopf im Ortsfenster zahlt die Belohnung nicht noch einmal aus und setzt
+einen erledigten Auftrag nicht zurück. Im Aschefeld stimmen Wege, Mengen und Reihenfolge der Texte jetzt überein.
+
+**Geprüft:** neuer Fall in `tests/talwandel-reise-einbau.test.ts`, ohne die Behebung rot. `make check` grün.
+**Nicht geprüft:** im Spiel mit Maus oder Pad.
+
+**Berührte gemeinsame Datei:** `src/main.tsx`, zwei Zeilen in `nimmAuftrag` und `holeAuftrag`.
+
+**Am M1 zu prüfen:** Einen Auftrag annehmen, erfüllen und beim Abholen schnell doppelt klicken. Der Beutel wächst einmal.
+
+**Bewusst nicht gemacht:** nichts bewusst ausgelassen.
+
+## Paket 6 — Aschefeld hinter dem Schalter (D885, D886), 22.12.2026
+
+**Commit:** Betreff „D885, D886: Aschefeld als dritte Region hinter ?aschefeld=1“.
+
+**Was sich ändert:** Mit `?aschefeld=1` führt die Ostkante des Fahlmooses ins Aschefeld, und die Entscheidung über das Ende
+fällt am Werksleib. Ohne Schalter ist die Kante zu wie bisher und die Entscheidung bleibt am Steigrohr.
+[ADR-0023](adr/0023-aschefeld-als-dritte-region.md), [Entwurf](design/BRACHLAND_Aschefeld_v1.md).
+
+**Auch ohne Schalter anders:** Drei Wildschweine in Œntal und Fahlmoos haben eine Regionskennung bekommen, weil es sie im
+Aschefeld noch einmal gibt. Alte Spielstände laufen über das vorhandene Verfahren (D617).
+
+**Geprüft:** Durchspieler über drei Regionen (60 Läufe, keine neue Sackgasse, alle Enden, Speichern und Laden).
+Regent in 600 Kämpfen je Team. In Chromium: Region startet ohne Fehler, Regent lässt sich ansprechen, Übergang ohne
+Schalter zu, mit Schalter offen, zurück immer offen. `make check` grün.
+
+**Nicht geprüft:** Aussehen, Bildrate, Begehbarkeit der Wege, der Echtzeitkampf gegen Wölfe am Werk, die Texte durch einen Menschen.
+
+**Berührte fremde Dateien:** keine in `src/scenes/`, `src/world/`, `src/figur/`, `src/kampf/`.
+
+**Für die Mac-Stränge:** Der Werksleib nimmt die Platzhalterform für Regenten ohne Modell und wippt wie ein Wels im Wasser
+(`Regentenort` in `src/scenes/RegionsSzene.tsx`). Er steht an Land, das Eintauchen passt dort nicht.
+
+**Am M1 zu prüfen:**
+1. `?region=aschefeld&aschefeld=1&zeit=0.5&absetzen=1043,-960,0` öffnen. Steht der Regent auf dem Boden?
+2. Von dort zu Fuß zum Werkstor (1196 / −909) und zur Kapelle am Werkszaun (1014 / −580). Kommt man durch?
+3. `?region=fahlmoos&aschefeld=1&absetzen=1978,0,-90`, nach Osten laufen, hinüberreisen, zurückreisen.
+4. Bildrate auf dem Werksgelände notieren.
+
+**Bewusst nicht gemacht:** Modelle, eigene Tiere, Schlote und Gleise (G-200, brauchen Blender oder Freigaben).
+
 ## Paket 5 — Gespräche für fünf Bewohner, Entwurf (D884), 22.12.2026
 
 **Commit:** Betreff „D884: Gespräche für fünf Bewohner, Entwurf“.

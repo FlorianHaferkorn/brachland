@@ -4,7 +4,7 @@
  */
 import {
   SPIELERIN, WOLF, WACHWOLF, SCHRITT, PARADE,
-  neuerKaempfer, blickAuf, simuliere, setzeBlockAn, loeseBlock, setzeReinigenAn, neueMarke,
+  neuerKaempfer, blickAuf, simuliere, setzeBlockAn, setzeSchlagAn, loeseBlock, setzeReinigenAn, neueMarke,
   reinigenFenster, kannReinigen, istLahm, REINIGEN, type Kampfwelt, type Kaempfer,
 } from '../src/kampf/echtzeit.js';
 import { neuerWildrueckzug } from '../src/kampf/wildrueckzug.js';
@@ -130,6 +130,22 @@ function pariere(w: Kampfwelt): boolean {
   lauf(w, 8, () => { if (g.phase !== 'bereit') angriffe++; });
   pruefe('lahm greift sie nicht mehr an', istLahm(g) && angriffe === 0 && s.leben === s.werte.lebenMax);
   pruefe('lahm ist sie greifbar', reinigenFenster(REINIGEN, g));
+}
+
+// D793: Aus einer Kette heraus stirbt sie nicht; erst wenn sie wieder steht und hinkt.
+{
+  const { w, s, g } = welt(1.6);
+  g.phase = 'betaeubt'; g.zeit = 0; g.betaeubtFuer = 4;
+  for (let i = 0; i < 12; i++) { s.ausdauer.wert = 100; s.phase = 'bereit'; s.blick = blickAuf(s.x, s.z, g.x, g.z); setzeSchlagAn(s); lauf(w, 0.3); }
+  pruefe('zwölf Hiebe in eine Betäubung töten nicht', (g.phase as string) !== 'gefallen' && g.leben === 1, `${g.phase} ${g.leben}`);
+  s.phase = 'bereit'; s.x = 0; s.z = 9;
+  lauf(w, 6);
+  const [x, z] = [g.x, g.z];
+  lauf(w, 1);
+  pruefe('sie steht wieder auf und hinkt weiter', !!g.hinkt && (g.phase as string) === 'bereit' && Math.abs(Math.hypot(g.x - x, g.z - z) - W.hinken) < 0.1);
+  s.x = g.x; s.z = g.z + 1.2; s.blick = blickAuf(s.x, s.z, g.x, g.z); s.ausdauer.wert = 100; s.phase = 'bereit';
+  setzeSchlagAn(s); lauf(w, 0.5);
+  pruefe('dann tötet ein einziger Hieb', (g.phase as string) === 'gefallen');
 }
 
 // Rückzug: erst wer drin war und hinaustritt.

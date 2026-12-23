@@ -42,6 +42,15 @@ Felsgrate. Die Welt liefert die Orte umsonst; sie mussten nur belegt werden.
 | `schoepfwerk.json` | bach | 47.789246, 12.060987 | **Pumpentagebuch, letzte Seite** — Fahlmoos (D800). Pumpentagebuch vom Schöpfwerk; Ziel von `der-graben-zieht-nicht` |
 | `leere-schalen.json` | bach | 47.793827, 12.047885 | **Elf Schalen, nach Größe gelegt** — Fahlmoos (D800). Elf Schalen auf dem Brett der Eizählerin; Ziel von `was-schon-geschluepft-ist` |
 | `brutkasten-zwei.json` | bunker | 47.775052, 12.039595 | **Anlage zwei, Abnahmeprotokoll** — Fahlmoos (D800). Abnahmeprotokoll der zweiten Brutanlage; Ziel von `die-zweite-anlage` |
+| `stechuhr.json` | bunker | 47.795631, 12.123247 | **Stechuhr, Tor 1** — **Aschefeld** (D886, hinter `?aschefeld=1`) |
+| `kesselbuch.json` | bunker | 47.79927, 12.119225 | **Kesselbuch, Kessel 2** — **Aschefeld** (D886, hinter `?aschefeld=1`) |
+| `dachsbau.json` | steinbruch | 47.797405, 12.122335 | **Röhre am Fuß der Halde** — **Aschefeld** (D886, hinter `?aschefeld=1`) |
+| `stammkarte.json` | bunker | 47.794333, 12.123784 | **Stammkarte, Fassung null** — **Aschefeld** (D886, hinter `?aschefeld=1`) |
+| `wiegezettel.json` | steinbruch | 47.773784, 12.129294 | **Wiegezettel am Förderband** — **Aschefeld** (D886, hinter `?aschefeld=1`) |
+| `sterbebuch.json` | ruine | 47.804351, 12.116476 | **Sterbebuch, vorletzte Seite** — **Aschefeld** (D886, hinter `?aschefeld=1`) |
+| `messstab.json` | steinbruch | 47.797739, 12.124655 | **Messstab in der Halde** — **Aschefeld** (D886, hinter `?aschefeld=1`); **verborgener Ort** |
+| `zulauf.json` | bach | 47.80218, 12.125527 | **Zulauf am Pumpwerk** — **Aschefeld** (D886, hinter `?aschefeld=1`); **verborgener Ort** |
+| `zugmeldebuch.json` | hof | 47.784054, 12.107197 | **Zugmeldebuch** — **Aschefeld** (D886, hinter `?aschefeld=1`); **verborgener Ort** |
 | `stollenmund.json` | ruine | 47.73038, 12.07810 | **Am Stollenmund** |
 | `oberstollen.json` | ruine | 47.73342, 12.06773 | **Am oberen Mundloch** — D375, Reinkultur West: 963 m hoch unter dem Grat, Ziel von `was-am-stollen-steht` |
 | `saatkammer.json` | hof | 47.72308, 12.08712 | **In der Saatkammer** — D375, Reinkultur Süd: Hof am Südhang, Ziel von `nach-vorher-schmecken` |

@@ -1,7 +1,7 @@
 /**
  * Gestalten so, wie das Spiel sie zeigt: Loader, `legeGestaltAn` und Clipbank wie in `RegionsSzene`, ohne Welt.
  *   node tools/mess/heldbild.mjs <ziel> "<name>=<pfad.glb>[,…]" "<ansicht>[@Clip:zeit[:Lidschluss]][,…]" [haar]
- * Ansichten: kopf, schraeg (22 Grad, dort fallen volle Wangen auf, D777), profil, drei, hinten, stand, ruecken, seite, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung, Dichte 2 wie im Spiel: Die Bilder sind doppelt so gross wie die Masse unten.
+ * `haar` darf eine Farbe tragen (`Long:#3a2c24`). Ansichten: kopf, schraeg (22 Grad, dort fallen volle Wangen auf, D777), profil, drei, hinten, stand, ruecken, seite, hand (rechte Hand von Nahem), brust, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung, Dichte 2 wie im Spiel: Die Bilder sind doppelt so gross wie die Masse unten.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -19,6 +19,7 @@ const { outputFiles } = await build({
     import { MeshoptDecoder } from 'meshoptimizer';
     import { haengeAgxLookEin } from '../../src/scenes/tonwert.ts';
     import { legeGestaltAn, STANDARD_HELD } from '../../src/spieler/held.ts';
+    import { bewohnerClips } from '../../src/spieler/bewohnerclips.ts';
     haengeAgxLookEin();
     const r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = T.CustomToneMapping; r.toneMappingExposure = 2 ** .55;
@@ -35,12 +36,13 @@ const { outputFiles } = await build({
       Object.assign(l.shadow.camera, { left: -1.3, right: 1.3, bottom: -1.3, top: 1.3, near: 1, far: 10 });
       szene.add(l, l.target);
     }
-    let figur, clips, mixer;
+    let figur, bank, clips, mixer;
     window.lade = async (pfad, haar) => {
-      clips ??= (await lader.loadAsync('/clips.glb')).animations;
+      bank ??= (await lader.loadAsync('/clips.glb')).animations;
       if (figur) szene.remove(figur);
-      figur = (await lader.loadAsync(pfad)).scene;
-      legeGestaltAn(figur, { ...STANDARD_HELD, haar }, 'oberflaeche');
+      const modell = await lader.loadAsync(pfad); figur = modell.scene; clips = bewohnerClips(bank, modell.animations);
+      const [art, farbe, haut] = haar.split(':');
+      legeGestaltAn(figur, { ...STANDARD_HELD, haar: art, haarfarbe: farbe ?? STANDARD_HELD.haarfarbe, haut: +(haut ?? STANDARD_HELD.haut) }, 'oberflaeche');
       szene.add(figur); mixer = new T.AnimationMixer(figur);
     };
     const SICHT = {
@@ -49,6 +51,7 @@ const { outputFiles } = await build({
       hinten: [[0, 1.60, -.02], [0, .02, 1.65], .40, 672, 848],
       ruecken: [[0, .90, 0], [0, .1, 5], 1.95, 640, 1100], seite: [[0, .90, 0], [5, .1, 0], 1.95, 640, 1100],
       halb: [[0, 1.25, 0], [-1.4, .2, -2.4], 1.0, 800, 800], schuh: [[0, .18, 0], [-.8, .35, -1.3], .5, 800, 600],
+      hand: [[0, .8, 0], [-.45, .25, -1], .30, 800, 700], brust: [[0, 1.36, 0], [-.5, .1, -1.9], .62, 800, 800],
       spiel: [[0, 1.15, 0], [.6, .9, 3.4], 2.2, 1000, 700],
     };
     window.bild = (name, clip, zeit, lid = 0) => {
@@ -60,6 +63,7 @@ const { outputFiles } = await build({
       // Der Kopf wandert mit der Pose; die Kopfansichten folgen ihm.
       const m = new T.Vector3(...mitte);
       if (mitte[1] > 1.4) { const k = figur.getObjectByName('Head').getWorldPosition(new T.Vector3()); m.set(k.x, k.y + .075, k.z); }
+      if (name === 'hand') figur.getObjectByName('middle_01_r').getWorldPosition(m);
       kamera.position.copy(m).add(new T.Vector3(...weg)); kamera.lookAt(m);
       kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(hoehe / 2 / Math.hypot(...weg))); kamera.aspect = b / h;
       kamera.updateProjectionMatrix(); r.setSize(b, h, false); r.render(szene, kamera);
@@ -77,7 +81,7 @@ try {
   const liste = modelle.split(',').map(x => x.split('='));
   await s.route('**/*', async r => {
     const p = new URL(r.request().url()).pathname, m = liste.find(([n]) => p === '/' + n + '.glb');
-    if (p === '/clips.glb') return r.fulfill({ body: await readFile('public/figuren/held/held-clips.glb') });
+    if (p === '/clips.glb') return r.fulfill({ body: await readFile(process.env.CLIPS ?? 'public/figuren/held/held-clips.glb') });
     if (m) return r.fulfill({ body: await readFile(resolve(m[1])) });
     return r.fulfill({ body: '<!doctype html><body></body>', contentType: 'text/html' });
   });

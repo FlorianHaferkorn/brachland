@@ -1,0 +1,126 @@
+"""
+D920: Stoffsimulation zu tools/kleidbau.mjs. Jacke und Schürze fallen auf dem bewegten Körper, bis sie ruhig hängen.
+
+  m1-sperre.sh blender -b --factory-startup -P tools/kleidbau.py -- <ordner> [bilder=70]
+
+Der Schnitt ist die Ruheform (rest_shape_key): Er ist länger und weiter als die Startlage, der Überschuss wird zu Falten.
+Ausgabe je Teil: <teil>-aus.f32, Meter, y hoch, vorn -z, in der Endhaltung.
+"""
+import bpy, json, os, sys, time
+import numpy as np
+
+arg = sys.argv[sys.argv.index('--') + 1:]
+ordner = arg[0]
+bilder = int(next((a[7:] for a in arg if a.startswith('bilder=')), 70))
+bpy.ops.wm.read_factory_settings(use_empty=True)
+szene = bpy.context.scene
+szene.frame_start, szene.frame_end = 1, bilder
+szene.gravity = (0, 0, -9.81)
+
+STOFF = {
+    # Gewicht kg/m2, Zug, Druck, Scherung, Biegung, Reibung: Strickwolle ist schwer und weich, Leinen leichter und steifer.
+    'jacke': dict(masse=.42, zug=15, druck=10, scher=5, bieg=3, reib=20, abstand=.006),
+    # D923: Segeltuch ist dicht und steif, es wirft wenige grosse Falten. Das Schultertuch ist dünner und alt.
+    # `luft`: Mit der Vorgabe 2 fällt eine Ecke von 0,1 g höchstens 5 cm/s, das Tuch hängt sich dann nie aus und bleibt geknüllt.
+    'feldjacke': dict(masse=.52, zug=30, druck=16, scher=10, bieg=40, reib=10, abstand=.006, luft=.08),
+    'schultertuch': dict(masse=.36, zug=22, druck=10, scher=7, bieg=14, reib=10, abstand=.005, luft=.08),
+    # Die Kapuze liegt auf dem Schultertuch: der Abstand zur Jacke lässt ihm Platz.
+    'kapuze': dict(masse=.40, zug=22, druck=9, scher=6, bieg=8, reib=10, abstand=.012, luft=.08),
+    'schuerze': dict(masse=.30, zug=20, druck=14, scher=9, bieg=.9, reib=9, abstand=.005),
+}
+
+
+def blender(P):
+    return np.stack([P[..., 0], -P[..., 2], P[..., 1]], -1)
+
+
+def objekt(name, info, lagen, ruhe=None):
+    netz = bpy.data.meshes.new(name)
+    netz.from_pydata(lagen[0].tolist(), [], info['F'])
+    netz.update()
+    o = bpy.data.objects.new(name, netz)
+    szene.collection.objects.link(o)
+    for i, l in enumerate(lagen):
+        k = o.shape_key_add(name=f'b{i}', from_mix=False)
+        k.interpolation = 'KEY_LINEAR'
+        k.data.foreach_set('co', l.astype(np.float32).ravel())
+    if ruhe is not None:
+        k = o.shape_key_add(name='schnitt', from_mix=False)
+        k.data.foreach_set('co', ruhe.astype(np.float32).ravel())
+    sk = netz.shape_keys
+    sk.use_relative = False
+    n = len(lagen)
+    f = [sk.key_blocks[i].frame for i in range(n)]
+    for bild, wert in ((1, f[0]), (n, f[n - 1])):
+        sk.eval_time = wert
+        sk.keyframe_insert('eval_time', frame=bild)
+    ak = sk.animation_data.action
+    kurven = ak.fcurves if hasattr(ak, 'fcurves') else [k for s in ak.layers[0].strips for b in s.channelbags for k in b.fcurves]
+    for k in kurven:
+        for p in k.keyframe_points:
+            p.interpolation = 'LINEAR'
+    return o
+
+
+def lies(name):
+    info = json.load(open(os.path.join(ordner, name + '.json')))
+    P = np.fromfile(os.path.join(ordner, name + '.f32'), dtype=np.float32).reshape(-1, info['z'], 3)
+    return info, blender(P)
+
+
+info, lagen = lies('koerper')
+koerper = objekt('koerper', info, lagen)
+m = koerper.modifiers.new('Kontakt', 'COLLISION')
+koerper.collision.thickness_outer = .003
+koerper.collision.thickness_inner = .03
+koerper.collision.cloth_friction = 12
+stoffe = {}
+for name, w in STOFF.items():
+    if not os.path.exists(os.path.join(ordner, name + '.json')):
+        continue
+    info, lagen = lies(name)
+    o = objekt(name, info, lagen, blender(np.array(info['schnitt'], dtype=np.float32)))
+    g = o.vertex_groups.new(name='halt')
+    for i, h in enumerate(info['halt']):
+        if h > .01:
+            g.add([i], float(h), 'REPLACE')
+    c = o.modifiers.new('Stoff', 'CLOTH')
+    s, k = c.settings, c.collision_settings
+    s.quality = 7
+    s.mass = w['masse'] * (.0001 if name == 'schuerze' else .0002)  # Masse je Ecke: rund zwei bzw. ein Quadratzentimeter Fläche
+    s.tension_stiffness = s.tension_stiffness_max = w['zug']
+    s.compression_stiffness = s.compression_stiffness_max = w['druck']
+    s.shear_stiffness = s.shear_stiffness_max = w['scher']
+    s.bending_stiffness = s.bending_stiffness_max = w['bieg']
+    s.tension_damping = s.compression_damping = s.shear_damping = 6
+    s.air_damping = w.get('luft', 2)
+    s.vertex_group_mass = 'halt'
+    s.pin_stiffness = 2
+    s.rest_shape_key = o.data.shape_keys.key_blocks['schnitt']
+    k.collision_quality = 3
+    k.distance_min = w['abstand']
+    k.friction = w['reib']
+    k.use_self_collision = True
+    k.self_distance_min = .0035
+    c.point_cache.frame_start, c.point_cache.frame_end = 1, bilder
+    if name in ('jacke', 'feldjacke'):  # Schürze und Schultertuch liegen auf der Jacke.
+        o.modifiers.new('Kontakt', 'COLLISION')
+        o.collision.thickness_outer = .004
+        o.collision.cloth_friction = 9
+    stoffe[name] = o
+
+t0 = time.time()
+for f in range(1, bilder + 1):
+    szene.frame_set(f)
+    dg = bpy.context.evaluated_depsgraph_get()
+    if f % 10 == 0 or f == bilder:
+        for name, o in stoffe.items():
+            e = o.evaluated_get(dg)
+            P = np.empty(len(e.data.vertices) * 3, dtype=np.float32)
+            e.data.vertices.foreach_get('co', P)
+            P = P.reshape(-1, 3)
+            print(f'Bild {f} {name}: z {P[:, 2].min():.3f}..{P[:, 2].max():.3f} endlich {np.isfinite(P).all()} {time.time() - t0:.0f} s', flush=True)
+            np.stack([P[:, 0], P[:, 2], -P[:, 1]], -1).astype(np.float32).tofile(os.path.join(ordner, name + '-aus.f32'))
+    if time.time() - t0 > 150:
+        print('Zeitgrenze bei Bild', f, flush=True)
+        break

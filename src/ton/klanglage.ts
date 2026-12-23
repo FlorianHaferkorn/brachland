@@ -7,8 +7,10 @@ import type { Biom } from '../world/osm.js';
 
 export interface Klanglage {
   wind: number; blaetter: number; wasser: number; voegel: number; grillen: number; froesche: number;
+  /** D824: Häuser ringsum (0…1) — Holzhacken, Hühner, Stimmen. */
+  dorf: number;
 }
-export const STILL: Klanglage = { wind: 0, blaetter: 0, wasser: 0, voegel: 0, grillen: 0, froesche: 0 };
+export const STILL: Klanglage = { wind: 0, blaetter: 0, wasser: 0, voegel: 0, grillen: 0, froesche: 0, dorf: 0 };
 
 /** Ab hier (m) ist Wasser nicht mehr zu hören. */
 export const WASSER_WEITE = 70;
@@ -61,6 +63,7 @@ export function klanglage(r: Raster, x: number, z: number, tageszeit: number): K
     voegel: vogelzeit * Math.min(1, anteil(wald) * 1.6 + anteil(offen) * 0.4),
     grillen: nacht || abend > 0.5 ? Math.min(1, anteil(offen) + anteil(wald) * 0.3) : 0,
     froesche: nacht || abend > 0.5 ? Math.min(1, anteil(moor) * 1.5 + nah * 0.5) : 0,
+    dorf: Math.min(1, anteil(siedlung) * 2),
   };
 }
 
@@ -88,6 +91,7 @@ export class Schrittzaehler {
 /** Die eine Zeile, die den Ort am deutlichsten beschreibt — für die Untertitel. */
 export function klangbeschreibung(l: Klanglage): string | undefined {
   if (l.wasser > 0.25) return 'Wasser rauscht in der Nähe';
+  if (l.dorf > 0.5) return 'Stimmen und Holzhacken im Dorf';
   if (l.froesche > 0.4) return 'Frösche quaken';
   if (l.grillen > 0.4) return 'Grillen zirpen';
   if (l.voegel > 0.5) return 'Vögel rufen';

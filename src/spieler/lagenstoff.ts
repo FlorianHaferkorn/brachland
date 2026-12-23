@@ -2,6 +2,8 @@
  * D760: Mehrere gekachelte Stoffe in einem Zeichenaufruf. `tools/heldfein.mjs` legt die Bilder als senkrechten Stapel
  * quadratischer Lagen ins Modell, das Eckfeld `_lage` nennt die Lage. Daraus wird je Kanal eine Bildreihe
  * (`DataArrayTexture`): Jede Lage kachelt und verkleinert für sich, ohne Farbe aus der Nachbarlage.
+ * Der Bruchteil von `_lage` rückt die Tiefe entlang des Blicks nach hinten (0,3 = 6 cm, D920): Die Hose liegt so auch dann hinter
+ * der Schürze, wenn sich das Knie beim Beugen durch das Tuch schiebt. Das Bild der Ecke bleibt, nur die Verdeckung ändert sich.
  */
 import * as THREE from 'three';
 
@@ -41,7 +43,10 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
     Object.assign(sh.uniforms, { lagenFarbe: { value: farbe }, lagenNormale: { value: normale }, lagenRau: { value: rau } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float _lage;\nvarying vec2 vStoffUv;\nvarying float vLage;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStoffUv = uv; vLage = _lage;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStoffUv = uv; vLage = _lage;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        float zurueck = .2 * (_lage - floor(_lage + .5));
+        if (zurueck > .001) { vec4 hinten = projectionMatrix * vec4(mvPosition.xyz * (1. + zurueck / length(mvPosition.xyz)), 1.); gl_Position.z = hinten.z / hinten.w * gl_Position.w; }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2DArray lagenFarbe, lagenNormale, lagenRau;
@@ -62,6 +67,6 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
         normal = normalize(T * (mass * karte.x * faceDirection) + B * (${gruen.toFixed(1)} * mass * karte.y * faceDirection) + normal * karte.z);
       }`);
   };
-  mat.customProgramCacheKey = () => 'brachland-lagenstoff-v1';
+  mat.customProgramCacheKey = () => 'brachland-lagenstoff-v2';
   mat.needsUpdate = true;
 }

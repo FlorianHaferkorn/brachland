@@ -37,6 +37,13 @@ export function endenlage(enden: Enden, w: Weltstand, anteil?: (region: string) 
   });
 }
 
+/** Die Enden mit der Entscheidung am Werksleib statt am Steigrohr (ADR-0023). Ohne den Block bleibt alles, wie es ist. */
+export function endenImAschefeld(enden: Enden): Enden {
+  const a = enden.aschefeld;
+  return a ? { ...enden, ort: a.ort, voraussetzung: [...enden.voraussetzung, ...a.voraussetzung],
+    enden: enden.enden.map(e => ({ ...e, faeden: [...e.faeden, { region: a.ort.region, wege: a.faeden[e.id] }] })) } : enden;
+}
+
 /** Vorgabe aus den Daten; `?enden=1` und `?enden=0` übersteuern sie für Proben. */
 export const endenAktiv = (enden: Pick<Enden, 'aktiv'>, suche: string): boolean => {
   const wahl = new URLSearchParams(suche).get('enden');

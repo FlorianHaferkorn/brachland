@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Enden } from '../src/data/schema.js';
-import { endenAktiv, endenlage, entscheidungReif, noetigeFaeden } from '../src/spiel/enden.js';
+import { endenAktiv, endenImAschefeld, endenlage, entscheidungReif, noetigeFaeden } from '../src/spiel/enden.js';
 import type { Weltstand } from '../src/spiel/wanderfiguren.js';
 
 const enden = Enden.parse(JSON.parse(readFileSync('content/enden.json', 'utf8')));
@@ -72,5 +72,25 @@ test('A-27 (5): Vollenden und Übernehmen halten in keiner Region zugleich', () 
       assert.equal(haelt.length, 2);
       assert(haelt.includes('zurueckdrehen'));
     }
+  }
+});
+
+const umgezogen = endenImAschefeld(enden), drei = [...beide, 'werksleib'];
+const offenDrei = (z: Partial<Weltstand>) => endenlage(umgezogen, stand({ regenten: drei, ...z }), () => 1).filter(l => l.offen).map(l => l.ende.id).sort();
+
+test('ADR-0023: Mit dem Aschefeld zieht die Entscheidung um, ohne den Block nicht', () => {
+  assert.equal(enden.ort.region, 'fahlmoos');
+  assert.equal(umgezogen.ort.region, 'aschefeld');
+  assert(entscheidungReif(enden, stand({})) && !entscheidungReif(umgezogen, stand({})), 'erst der Werksleib');
+  assert(entscheidungReif(umgezogen, stand({ regenten: drei })));
+  assert.deepEqual(umgezogen.enden.map(e => e.faeden.length), [3, 3, 3]);
+  assert.equal(noetigeFaeden(umgezogen, 3), 2);
+  assert.equal(endenImAschefeld({ ...enden, aschefeld: undefined }).ort.region, 'fahlmoos');
+});
+
+test('ADR-0023: Zwei von drei entscheiden, gemischt gespielt steht immer etwas offen', () => {
+  for (let maske = 0; maske < 8; maske++) {
+    const geheilt = drei.filter((_, i) => maske & 1 << i);
+    assert.deepEqual(offenDrei({ geheilt }), geheilt.length >= 2 ? ['vollenden'] : ['uebernehmen', 'zurueckdrehen'], geheilt.join());
   }
 });

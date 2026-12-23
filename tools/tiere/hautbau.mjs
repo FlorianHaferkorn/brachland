@@ -5,6 +5,7 @@
  *   backe(atlas, stoff) je Bildpunkt Farbe, Rauheit und Höhe; die Normale folgt aus der Höhe im Tangentenraum von three.js
  *   faserzug(…)         Rauschen entlang des Strichs gemittelt: gerichtete Haare statt Flecken
  */
+import { packe } from '../../src/world/haarzug.ts';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { klemme, misch, streu } from './formnetz.mjs';
@@ -158,14 +159,16 @@ export async function haarkarten(B, spalten, zeilen, male, { qualitaet = 72 } = 
   const SS = 2, W = B * SS, fw = W / spalten, fh = W / zeilen, rgb = new Float32Array(W * W).fill(0), al = new Float32Array(W * W);
   for (let z = 0; z < zeilen; z++) for (let s = 0; s < spalten; s++) for (const h of male(s, z)) {
     const n = 64; for (let i = 0; i <= n; i++) {
-      const t = i / n, k = Math.min(h.punkte.length - 2, Math.floor(t * (h.punkte.length - 1))), q = t * (h.punkte.length - 1) - k, A = h.punkte[k], C = h.punkte[k + 1], x = (s + klemme(misch(A[0], C[0], q), .02, .98)) * fw, y = (z + 1 - klemme(misch(A[1], C[1], q), .01, .985)) * fh, r = Math.max(.7, h.dick * fw * (typeof h.lauf === 'function' ? h.lauf(t) : 1 - .85 * t));
+      const t = i / n, k = Math.min(h.punkte.length - 2, Math.floor(t * (h.punkte.length - 1))), q = t * (h.punkte.length - 1) - k, rund = j => { const [a, b, c, e] = [k - 1, k, k + 1, k + 2].map(i => h.punkte[klemme(i, 0, h.punkte.length - 1)][j]); return b + .5 * q * (c - a + q * (2 * a - 5 * b + 4 * c - e + q * (3 * (b - c) + e - a))); }, x = (s + klemme(rund(0), .02, .98)) * fw, y = (z + 1 - klemme(rund(1), .01, .985)) * fh, r = Math.max(.7, h.dick * fw * (typeof h.lauf === 'function' ? h.lauf(t) : 1 - .85 * t));
       for (let Y = Math.floor(y - r - 1); Y <= y + r + 1; Y++) for (let X = Math.floor(x - r - 1); X <= x + r + 1; X++) { if (X < s * fw || X >= (s + 1) * fw || Y < z * fh || Y >= (z + 1) * fh) continue; const d = Math.hypot(X + .5 - x, Y + .5 - y), a = klemme(r - d + .5); if (a <= 0) continue; const o = Y * W + X, c = h.hell * (.55 + .45 * Math.sqrt(1 - Math.min(1, d / (r + .5)) ** 2)) * misch(h.wurzel ?? .45, 1, Math.min(1, t * 1.8)) * (h.band ? h.band(t) : 1); rgb[o] = misch(rgb[o], c, a); al[o] = Math.max(al[o], a); }
     }
   }
   // Farbe unter den durchsichtigen Rand ziehen, sonst entstehen dunkle Säume.
-  const mittel = [...rgb].reduce((s, v, i) => s + (al[i] > .5 ? v : 0), 0) / al.reduce((s, a) => s + (a > .5), 0), bild = Buffer.alloc(W * W * 4);
-  for (let i = 0; i < W * W; i++) { const v = Math.round(255 * srgb(klemme(al[i] > 0 ? rgb[i] : mittel))); bild.set([v, v, v, Math.round(255 * al[i])], i * 4); }
-  return sharp(bild, { raw: { width: W, height: W, channels: 4 } }).resize(B, B, { kernel: 'cubic' }).webp({ quality: qualitaet, alphaQuality: 70, effort: 5 }).toBuffer();
+  const mittel = [...rgb].reduce((s, v, i) => s + (al[i] > .5 ? v : 0), 0) / al.reduce((s, a) => s + (a > .5), 0), farbe = Buffer.alloc(W * W), deckung = Buffer.alloc(W * W);
+  for (let i = 0; i < W * W; i++) { farbe[i] = Math.round(255 * srgb(klemme(al[i] > 0 ? rgb[i] : mittel))); deckung[i] = Math.round(255 * al[i]); }
+  // Getrennt verkleinern und die Farbe unter der Deckung 0 behalten: Sonst steht dort Schwarz, und die Verkleinerungsstufen ziehen es ab einigen Metern ins Fell.
+  const [f, d] = await Promise.all([farbe, deckung].map(b => sharp(b, { raw: { width: W, height: W, channels: 1 } }).resize(B, B, { kernel: 'cubic' }).extractChannel(0).raw().toBuffer())), bild = Buffer.alloc(B * B * 4); for (let i = 0; i < B * B; i++) bild.set([f[i], f[i], f[i], d[i]], i * 4);
+  return sharp(bild, { raw: { width: B, height: B, channels: 4 } }).webp({ quality: qualitaet, alphaQuality: 70, effort: 5, exact: true }).toBuffer();
 }
 
 /** Dreht Dreiecke um, deren Wicklung gegen die Eckennormalen steht. Bei doppelseitigem Stoff kippt der Renderer sonst die Normale und die Fläche wird falsch beleuchtet; einseitig fehlt sie ganz. Einseitig nur bei klarem Widerspruch, sonst rissen Falten auf. */
@@ -179,10 +182,19 @@ export function windung(n, doppelt) {
 function grob(we) {
   const aus = we.map(v => Math.round(v * 32) / 32); for (let i = 0; i < aus.length; i += 4) { let m = i; for (let k = i + 1; k < i + 4; k++) if (aus[k] > aus[m]) m = k; aus[m] += 1 - (aus[i] + aus[i + 1] + aus[i + 2] + aus[i + 3]); } return aus;
 }
+/** Haarkarten als Wurzeln (D859): ein Punkt je Karte, räumlich sortiert, damit sich Nachbarn gleichen. Der Index ist nur Form, gezogen wird im Browser. */
+function haarwurzeln(d, wurzeln, klassen, raster, acc) {
+  assert(klassen.length <= 16 && wurzeln.length < 65536);
+  const platz = w => { let m = 0; const q = w.p.map(v => Math.round((v + 2) * 48)); for (let b = 9; b >= 0; b--) for (const v of q) m = m * 2 + (v >> b & 1); return m; }, W = wurzeln.map(w => [platz(w), w]).sort((a, b) => a[0] - b[0]).map(x => x[1]), k = W.map(packe), n = W.length, idx = Array.from({ length: Math.ceil(n / 3) * 3 }, (_, i) => (i < n ? i : i - n));
+  return d.createPrimitive().setIndices(acc('SCALAR', Uint16Array.from(idx))).setAttribute('POSITION', acc('VEC3', Float32Array.from(W.flatMap(w => w.p), v => Math.round(v * raster) / raster)))
+    .setAttribute('JOINTS_0', acc('VEC4', Uint8Array.from(W.flatMap(w => w.g[0])))).setAttribute('WEIGHTS_0', acc('VEC4', Float32Array.from(grob(W.flatMap(w => w.g[1])))))
+    .setAttribute('COLOR_0', acc('VEC3', Uint8Array.from(k.flatMap(x => x.ton))).setNormalized(true)).setAttribute('_HAAR', acc('VEC4', Uint8Array.from(k.flatMap(x => x.haar)))).setAttribute('_MASS', acc('VEC4', Uint8Array.from(k.flatMap(x => x.mass)))).setExtras({ klassen });
+}
 export function schreibe(d, elter, skin, liste) {
   const puffer = d.getRoot().listBuffers()[0], acc = (typ, feld) => d.createAccessor().setBuffer(puffer).setType(typ).setArray(feld), tex = new Map(); let summe = 0;
   const bild = (b, n) => { if (!tex.has(b)) tex.set(b, d.createTexture(n).setImage(new Uint8Array(b)).setMimeType('image/webp')); return tex.get(b); };
-  for (const { name, netz: n, rau = 1, doppelt = false, bilder: b, maske, farben = true, raster = 8192, uvB } of liste) {
+  for (const { name, netz: n, rau = 1, doppelt = false, bilder: b, maske, farben = true, raster = 8192, uvB, wurzeln, klassen } of liste) {
+    if (wurzeln) { const p = haarwurzeln(d, wurzeln, klassen, raster, acc).setMaterial(d.createMaterial(name).setRoughnessFactor(rau).setMetallicFactor(0).setDoubleSided(doppelt).setBaseColorTexture(bild(b.farbe, name + '_farbe')).setAlphaMode('MASK').setAlphaCutoff(maske)); elter.addChild(d.createNode(name).setMesh(d.createMesh(name).addPrimitive(p)).setSkin(skin)); const z = wurzeln.reduce((s, w) => s + (klassen[w.klasse].knick ? 4 : 2), 0); summe += z; console.log(`${name}: ${wurzeln.length} Wurzeln, im Browser ${z} Dreiecke`); continue; }
     const gedreht = windung(n, doppelt), ecken = n.pos.length / 3; assert(ecken < 65536 && n.idx.every(i => i < ecken) && [...n.pos.slice(0), ...n.nor.slice(0), ...n.we.slice(0)].every(Number.isFinite), name); assert(!b || n.uv.length === ecken * 2, name + ' uv');
     const m = d.createMaterial(name).setRoughnessFactor(rau).setMetallicFactor(0).setDoubleSided(doppelt);
     if (b?.farbe) m.setBaseColorTexture(bild(b.farbe, name + '_farbe')); if (b?.normal) m.setNormalTexture(bild(b.normal, name + '_normal')); if (b?.rau) m.setMetallicRoughnessTexture(bild(b.rau, name + '_rauheit'));

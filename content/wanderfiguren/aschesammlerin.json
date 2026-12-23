@@ -1,0 +1,44 @@
+{
+  "id": "aschesammlerin",
+  "region": "aschefeld",
+  "fraktion": "moenche",
+  "name": "Die Aschesammlerin",
+  "figur": "wanderin",
+  "stationen": [
+    {
+      "wo": "Am Kirchhof",
+      "ort": [
+        47.80391,
+        12.11712
+      ],
+      "blick": 30,
+      "text": "Sie siebt Asche in ein Tuch und redet dabei mit dem Küster über Dahlien. Als Sie dazukommen, reden die beiden weiter. Nach einer Weile hält sie Ihnen das Sieb hin. Es sind Knochen drin, kleine, von Mäusen.",
+      "bis": {
+        "art": "finde",
+        "fragment": "sterbebuch"
+      }
+    },
+    {
+      "wo": "Auf der Halde",
+      "ort": [
+        47.797144,
+        12.124172
+      ],
+      "blick": -120,
+      "text": "Sie sitzt barfuß im Gras, wo es warm ist. Der Zähler hat mir von Ihnen erzählt, sagt sie, er hat eine Zahl gesagt. Ich hab sie vergessen. Passen Sie auf, da vorn bricht man ein.",
+      "bis": {
+        "art": "regent",
+        "regent": "werksleib"
+      }
+    },
+    {
+      "wo": "Vor dem Kesselhaus",
+      "ort": [
+        47.796342,
+        12.120619
+      ],
+      "blick": 160,
+      "text": "Sie hat das Sieb umgedreht und sitzt darauf. Da drüben fragt Sie gleich einer was, sagt sie. Sie müssen nicht antworten. Dann muss sie husten, länger, und winkt ab, als Sie näher kommen."
+    }
+  ]
+}

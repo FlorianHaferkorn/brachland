@@ -41,7 +41,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { baueHoehenfeld, baueKachelraster, lodFuerAbstand, baueKachelGeometrie,
          hoeheAufFlaeche, spiegelAufFlaeche, aufsatzboden, type HoehenFeld, type Kachel } from '../world/lod.js';
 import { benutzeSteuerung, type Stoecke } from '../spieler/steuerung.js';
-import { BEWOHNER_AN, LAGE, type Tagesgang } from '../bewohner/gang.js';
+import { BEWOHNER_AN, LAGE, type Gang as Bewohnergang } from '../bewohner/gang.js';
 import { blickImGespraech, useTagesgang } from './tagesfigur.js';
 import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spieler/blickneigung.js';
 import { aktionenVon } from '../spieler/eingabe.js';
@@ -104,7 +104,7 @@ import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_NAH } from '../kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -146,11 +146,17 @@ import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_V
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { GELENKARTEN, Gelenktier } from './Gelenktier.js';
+import { baueTragehaltung } from '../spieler/tragehaltung.js';
+import { Eimertraeger, freieHaende, type Handlage } from './Eimertraeger.js';
+import { begleitschritt, neuerBegleiter, type Begleiter, type Begleitphase } from '../spieler/begleiter.js';
+import type { Eimeranschluss } from '../spieler/benutzeEimer.js';
 import { Flussvater, type Wehrlage } from './Flussvater.js';
 import { TIERFEIN } from '../world/gelenktier.js';
 import { wehrlager } from '../world/wehrlager.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
-import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerWahl } from '../spieler/held.js';
+import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
+import { useNahfigur } from './nahfigur.js';
+import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
@@ -2437,7 +2443,19 @@ function laufWuerfel(id: string): () => number {
   return () => { h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
 }
 
-function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, rand, hoeheAn, kollision }: {
+/** D798: der gereinigte Wolf des Stücks geht nach. Orte in Metern; `ab`: wo der Kampf endete. */
+export interface Begleitauftrag {
+  id: string; ab?: readonly [number, number];
+  ziel: readonly [number, number]; platz: readonly [number, number]; blick: number; anweg: readonly (readonly [number, number])[];
+  ruht: boolean;
+  /** Wahr, solange er unterwegs ist: Das Stück setzt ihn dann nicht um. */
+  folgt: React.RefObject<boolean>;
+  onDa: () => void;
+}
+const _sicht = new THREE.Vector3();
+
+function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, rand, hoeheAn, kollision, begleiter }: {
+  begleiter?: Begleitauftrag;
   vorkommen: Vorkommen[];
   ziel: React.RefObject<THREE.Object3D | null>;
   gier: React.RefObject<number>;
@@ -2461,19 +2479,22 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
   const [nah, setNah] = useState<Vorkommen[]>([]);
   const auswahl = useRef(nah);
   // Eine bestätigte Entnahme gilt sofort, auch wenn die vorige Nahwahl noch im State steht.
-  const bestandAktuell = useMemo(() => new Set(uebrig), [uebrig]);
-  const nahAktuell = useMemo(() => nah.filter(v => bestandAktuell.has(v)), [nah, bestandAktuell]);
+  // Verglichen wird die Kennung (D857): Bekommt ein Tier nur einen neuen Platz, bleibt es im Bild und wird nicht neu gebaut.
+  const bestandAktuell = useMemo(() => new Map(uebrig.map(v => [v.id, v])), [uebrig]);
+  const nahAktuell = useMemo(() => nah.flatMap(v => bestandAktuell.get(v.id) ?? []), [nah, bestandAktuell]);
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
-  useEffect(() => { letzte.current.set(NaN, NaN, NaN); }, [uebrig]);
+  useEffect(() => { letzte.current.set(NaN, NaN, NaN); }, [uebrig, begleiter?.id]);
   // Sperre nach einer Begegnung: Nach einem Rückzug steht der Spieler noch neben der
   // Kreatur. Ohne Abstandssperre startet der Kampf im nächsten Bild erneut.
   const sperre = useRef<THREE.Vector3 | null>(null);
   const naechste = useRef<{ id: string; x: number; z: number; kreatur: string } | null>(null);
   const laeufe = useRef(new Map<string, Lauf>());
   const wuerfel = useRef(new Map<string, () => number>());
+  const begleitlauf = useRef<{ id: string; b: Begleiter; phase: Begleitphase } | null>(null);
   const laufVon = (v: Vorkommen): Lauf => {
     let l = laeufe.current.get(v.id);
-    if (!l) {
+    // D798, D868: Bekommt dasselbe Tier einen anderen Platz, beginnt es dort — nicht, solange es selbst dorthin geht.
+    if (!l || (v.id !== begleiter?.id && (l.x0 !== v.position[0] || l.z0 !== v.position[2]))) {
       l = { x: v.position[0], y: v.position[1], z: v.position[2], kurs: v.drehung,
             tempo: 0, gang: 0, bis: 0, x0: v.position[0], z0: v.position[2] };
       laeufe.current.set(v.id, l);
@@ -2499,8 +2520,29 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
     for (const v of nahAktuell) {
       const l = laufVon(v);
       const w = wuerfel.current.get(v.id)!;
+      if (begleiter && v.id === begleiter.id) {
+        let f = begleitlauf.current;
+        if (f?.id !== v.id) {
+          if (begleiter.ab) [l.x, l.z] = begleiter.ab;
+          f = begleitlauf.current = { id: v.id, b: neuerBegleiter(l.x, l.z, l.kurs), phase: 'folgt' };
+        }
+        const imBild = (x: number, z: number) => {
+          _sicht.set(x, hoeheAn(x, z) + 0.6, z).project(state.camera);
+          return _sicht.z < 1 && Math.abs(_sicht.x) < 1.1 && Math.abs(_sicht.y) < 1.1;
+        };
+        const vor = f.phase;
+        f.phase = begleitschritt(f.b, vor, { spieler: [p.x, p.z], ziel: begleiter.ziel, platz: begleiter.platz, blick: begleiter.blick,
+          ruht: begleiter.ruht, anweg: begleiter.anweg, sieht: imBild, leute: () => [...LAGE.figuren.values()].map(o => [o.x, o.z] as const) }, schritt);
+        l.kurs = f.b.blick;   // D856: Der Begleiter dreht schon mit eigener Grenze.
+        l.x = f.b.x; l.z = f.b.z; l.y = hoeheAn(l.x, l.z); l.tempo = f.b.tempo > 0 ? 1 : 0;
+        l.gang += (l.tempo - l.gang) * Math.min(1, schritt * 3);
+        begleiter.folgt.current = f.phase !== 'steht';
+        if (f.phase === 'steht') LAGE.tiere.delete(v.id); else LAGE.tiere.set(v.id, l);
+        if (f.phase === 'steht' && vor !== 'steht') { l.x0 = l.x; l.z0 = l.z; begleiter.onDa(); }
+        continue;
+      }
       const dSpieler = Math.hypot(p.x - l.x, p.z - l.z);
-      if (BLEIBT_STEHEN.has(v.kreatur)) { l.tempo = 0; }
+      if (BLEIBT_STEHEN.has(v.kreatur) || v.ruht) { l.tempo = 0; }
       else if (dSpieler < LAUF_AUFMERKEN) {
         l.tempo = 0;
         const zielKurs = Math.atan2(-(p.x - l.x), -(p.z - l.z));
@@ -2537,7 +2579,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
     // `NaN < x` ist ebenfalls false, hier fuehrt das zum richtigen Ergebnis.
     if (!(letzte.current.distanceTo(p) < KREATUR_NEUBEWERTUNG)) {
       letzte.current.copy(p);
-      const neu = uebrig.filter(v =>
+      const neu = uebrig.filter(v => v.id === begleiter?.id ||
         Math.hypot(v.position[0] - p.x, v.position[2] - p.z) <= KREATUR_SICHT);
       // Auch bei unverändertem Modellbestand die nächste Kreatur neu bestimmen.
       if (neu.length !== auswahl.current.length || neu.some((v, i) => v !== auswahl.current[i])) {
@@ -2602,7 +2644,10 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
             drehung={v.drehung} mutation={v.mutation} befallen={krank} skalierung={skala} />
         </Suspense>;
         const art = GELENKARTEN[v.kreatur];
-        if (art) return <Gelenktier key={v.id} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}>{bestand}</Gelenktier>;
+        // D868: Der Gereinigte am Bach weicht vor der Magd. Es bleibt beim Ankommen dasselbe Tier (D857); den Versatz löst `Gelenktier` mit dem Lauf.
+        const scheu = v.ruht ? LAGE.scheu.get(v.id) : undefined;
+        if (art) return <Gelenktier key={v.id} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}
+          weichtVor={scheu?.wen} weichtUnter={scheu?.unter} steht={v.ruht ? () => art.sitz?.clip ?? null : undefined}>{bestand}</Gelenktier>;
         return v.id === fadenwirt ? <Marionette key={v.id} lauf={lauf} hoeheAn={hoeheAn}>{bestand}</Marionette> : bestand;
       })}
     </>
@@ -2782,7 +2827,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   ortId: string;
   figur: string; blick: number;
   /** D864: eigener Tagesablauf statt Wegstück und Abendgang. */
-  tag?: Tagesgang;
+  tag?: Bewohnergang;
   /** Meldet die Weltlage der Figur (D178) — für das Ansprechen. */
   melde?: (x: number, z: number) => void;
   /** Tagesroutine (D177): Weltpunkt, zu dem der Bewohner geht, solange `unterwegs`. */
@@ -2799,10 +2844,10 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   // D176: Bewohner als leichte Gestalten der neuen Figuren (`*-leicht.glb`), geklont — mehrere
   // Bewohner teilen eine Datei. `?bewohner=alt` zeigt die alten Figuren.
   const hg = BEWOHNER_ALT ? null : bewohnerWahl(figur, blick, farben, ortId);
-  const g1 = useGLTF(hg ? `/figuren/held/${hg.koerper}-${hg.kleid}-leicht.glb` : `/figuren/${figur}.glb`);
+  const g1 = useGLTF(hg ? bewohnerPfad(hg) : `/figuren/${figur}.glb`);
   const g2 = useGLTF(hg ? HELD_CLIPS : `/figuren/${figur}.glb`);
   const scene = useMemo(() => (hg ? klonSkelett(g1.scene) : g1.scene), [g1.scene, !!hg]);
-  const animations = hg ? g2.animations : g1.animations;
+  const animations = useMemo(() => hg ? bewohnerClips(g2.animations, g1.animations) : g1.animations, [g1.animations, g2.animations, !!hg]);
   const { material, setzeRollen } = useMemo(() => baueWindMaterial({
     amplitude: 0, randFarbe: new THREE.Color(0), randStaerke: 0,
   }), []);
@@ -2843,10 +2888,13 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     const finde = (n: string) => animations.find(c => c.name === n) ?? animations[0];
     // Neue Figuren: Arme verschränkt statt Idle_Neutral, ein Nicken statt Winken (UAL2).
     const idle = mixer.clipAction(finde('Idle')), ruhig = mixer.clipAction(finde(hg ? 'Idle_Ruhig' : 'Idle_Neutral'));
-    const wink = mixer.clipAction(finde(hg ? 'Gruss' : 'Wave')), walk = mixer.clipAction(finde('Walk'));
+    const wink = mixer.clipAction(finde(hg ? 'Gruss' : 'Wave')), walk = mixer.clipAction(finde('Walk')), lauf = mixer.clipAction(finde('Run'));
     wink.setLoop(THREE.LoopOnce, 1); wink.clampWhenFinished = false;
     walk.timeScale = MENSCH_WALK_RATE;
-    return { idle, ruhig, wink, walk, aktiv: idle as THREE.AnimationAction };
+    // D921: Schöpfen, Waschen, Kosten und das Tragen, wenn das Modell die Clips mitbringt.
+    const eigen = (n: string) => { const c = animations.find(a => a.name === n); return c && mixer.clipAction(c); };
+    const taten = Object.fromEntries(Object.entries(TATCLIPS).map(([tat, w]) => { const a = eigen(w.clip); a?.setLoop(THREE.LoopRepeat, w.mal); if (a) { a.clampWhenFinished = true; a.timeScale = w.tempo; } return [tat, a]; }));
+    return { idle, ruhig, wink, walk, lauf, taten, walkEimer: eigen('Walk' + TRAGEND), idleEimer: eigen('Idle' + TRAGEND), aktiv: idle as THREE.AnimationAction };
   }, [mixer, animations]);
   // G-137: Idle im Effekt starten, nicht im useMemo — siehe `SpielerFigur`.
   useEffect(() => {
@@ -2861,6 +2909,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     clips.aktiv = ziel;
   };
   const gruppe = useRef<THREE.Group>(null);
+  // D920: Die feine Fassung lädt erst in der Nähe und sitzt auf demselben Skelett.
+  const nahfigur = useNahfigur(bewohnerNahPfad(hg), hg, scene, gruppe, SCHATTENHUELLEN_EBENE);
   const gewinkt = useRef(false);
   /**
    * Zustand des Wegstücks: `t` ist die Lage auf dem Stück (0 = am Haus, `gang`
@@ -2966,6 +3016,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
     }
     if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
+    if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId);
     if (schuerze.current && g) {
       // Nahbereich einschließlich Schatten. In der Ferne nur bei Sicht auf den Wirt.
       g.getWorldPosition(_meldeV);
@@ -2990,7 +3041,7 @@ export type OrtsArt = 'zuflucht' | 'bewohner';
 export interface Ortsmarke {
   id: string; art: OrtsArt; position: [number, number, number];
   /** D864: Bewohner mit eigenem Tagesablauf. */
-  tag?: Tagesgang;
+  tag?: Bewohnergang;
   /** Figur aus der Menschenkette (D143) — Bewohner mit Modell statt Silhouette. */
   figur?: string;
   /** Blickrichtung in Grad wie `?absetzen=`. */
@@ -4652,6 +4703,8 @@ type Laufschritt = {
   bremst: boolean;
   kurve: boolean;
   sprintbahn?: boolean;
+  /** D797: Was gerade eine freie Hand braucht; Sprünge und Stürze gezählt. */
+  haende: Handlage;
 };
 
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
@@ -4964,6 +5017,7 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
       // Bach wird zum Hindernis, weil man nicht mittendrin abspringen kann.
       if (amBoden && !watet && !(mitTauchzeug && schwimmt) && reicht(ausdauer.current, SPRUNG_KOSTEN)) {
         abgesprungen = true;
+        sw.haende.spruenge++;
         steigen.current = ABSPRUNG;
         ausdauer.current = verbrauche(ausdauer.current, SPRUNG_KOSTEN);
       }
@@ -5028,7 +5082,7 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
           rollen.verbrauche(e0.rolleUm);
         }
         const schaden = fallschaden(-steigen.current, gerollt);
-        if (schaden > 0) onKoerper?.('sturz', 1 - schaden);
+        if (schaden > 0) { sw.haende.stuerze++; onKoerper?.('sturz', 1 - schaden); }
         // D458: Landezustand aus demselben Aufprall — weich unter der schadlosen Höhe, hart darüber, Rolle mit der
         // Rolltaste (D413). Die Figur liest ihn (`SpielerFigur`); ins Wasser landet niemand hart.
         if (landung?.current && !watet) meldeLandung(landung.current, fallhoeheAus(-steigen.current), BEWEGUNG.fall.schadlosBis, gerollt, FIGUR.landung);
@@ -5074,6 +5128,7 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
     sw.wasser.linie = spiegel - p.y;
     sw.wasser.untergetaucht = t.gang.modus !== 'oberflaeche';
     sw.wasser.schwimmt = schwimmt;
+    sw.haende.tat = klettert.current ? 'klettern' : schwimmt ? 'schwimmen' : gleitet ? 'gleiten' : reitet.current ? 'reiten' : null;
     kampfbewegung.boden = !inLuft && !abgesprungen && !schwimmt && !sw.wasser.untergetaucht
       && !klettert.current && !gleitet && !reitet.current && bodenkontakt(p.y, boden, steigen.current);
     if (sprintAktiv) sprintAktiv.current = istBodensprint(
@@ -5424,6 +5479,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   const { scene, animations: eigeneClips } = useGLTF(held ? gestaltPfad(wahl!) : '/figuren/wanderin.glb');
   const heldClips = useGLTF(held ? HELD_CLIPS : '/figuren/wanderin.glb').animations;
   const animations = held ? heldClips : eigeneClips;
+  const trage = useMemo(() => (held ? baueTragehaltung(scene, heldClips, 'l') : null), [held, scene, heldClips]);
   const alteWaffenClips = useWaffenClips();
   const waffenClips = held ? KEINE_CLIPS : alteWaffenClips;
   /** Sitzhoehe aus dem Modell (`ReittierModell` schreibt sie), sonst aus der Silhouette. */
@@ -5768,6 +5824,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     }
     // Die vorige Wasserpose darf weder den Mixer noch die Inertialisierung im Landpfad beeinflussen.
     schwimmclip?.loesen();
+    trage?.loese();
     if (wasserGruppe.current && wasserHaltung.current.gewicht > 0) {
       wasserGruppe.current.position.set(0, 0, 0);
       wasserGruppe.current.rotation.set(0, 0, 0, 'YXZ');
@@ -6156,6 +6213,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     else sohle?.loeseStand();
     // Auch die letzte Korrektur der Stiefel gehört zur fertigen Pose des Bildes.
     if (fein) lz!.traegheit.ende();
+    // D924: Zuletzt der Arm mit dem Eimer, damit keine Blende von der Haltung ausgeht.
+    trage?.schritt(dt, schritt.current.haende.traegt);
     gleiteAxt();
 
     if (reittier) {
@@ -6234,6 +6293,8 @@ const SICHT_PUFFER = 0.35;
  * Bodenfächer des Gegners liegt frei. Eingeblendet über 0,35 s, damit L kein Schnitt ist.
  */
 const SCHULTER = { hoch: 0.25, zumZiel: 0.4, blende: 0.35 };
+/** D796: `?kampfkamera=nah` — nähere Kamera im Zweikampf; Vorgabe bleibt die weite, bis Flo den Vergleich gesehen hat. */
+const KAMPFKAMERA_NAH = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kampfkamera') === 'nah';
 
 /** D788: Das übrige Bild nach dem Anhalten dauert 1 ms statt Stunden (`spieler/pausenuhr.ts`). */
 function Pausenuhr() {
@@ -6278,6 +6339,9 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
    * zwischen 35 % und 100 %. Im Kampf liest man so Waffe, Pose und Linie; beim Wandern bleibt es aus.
    */
   const zoom = useRef(1);
+  const zweikampf = useRef(0);
+  /** Bildwinkel ausserhalb des Zweikampfs, beim ersten Bild gemerkt. */
+  const grundwinkel = useRef<number | null>(null);
   /**
    * Umschau (D185): C schaltet die Kamera um die Figur — hinten, von vorn, von der Seite. Nur der
    * Blick dreht; die Steuerung bleibt an der Figur. `?umschau=180` für die Bildprüfung (Grad).
@@ -6360,7 +6424,16 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     const g = gier.current - nachlauf.current + SPIEGEL_GRAD * Math.PI / 180 + umschau.current;
     const blickY = p.y + GROESSE.kameraBlickHoehe;
     zoom.current += (zoomZiel.current - zoom.current) * Math.min(1, dt * 5);
-    const weit = GROESSE.kameraAbstand * zoom.current;
+    const nahSoll = KAMPFKAMERA_NAH ? zweikampfAnteil(fokus && Math.hypot(fokus.x - p.x, fokus.z - p.z), kf?.gegner ?? 0) : 0;
+    zweikampf.current += (nahSoll - zweikampf.current) * Math.min(1, dt * ZWEIKAMPF.zug);
+    const nah = zweikampf.current;
+    if (KAMPFKAMERA_NAH && !KAMERA_MESSLAUF) {
+      const pc = camera as THREE.PerspectiveCamera;
+      grundwinkel.current ??= pc.fov;
+      const winkel = nah < 0.001 ? grundwinkel.current : grundwinkel.current + (ZWEIKAMPF.winkel - grundwinkel.current) * nah;
+      if (Math.abs(pc.fov - winkel) > 0.01) { pc.fov = winkel; pc.updateProjectionMatrix(); }
+    }
+    const weit = GROESSE.kameraAbstand * zoom.current * (1 - (1 - ZWEIKAMPF.arm) * nah);
     // D781: Steigt das Gelände hinter der Figur, schaut die Kamera von weiter oben, statt an sie heranzufahren.
     const hangSoll = hangHebung({
       x: p.x, z: p.z, blickY, gier: g, neigung: neigung.current.winkel, weit, max: NEIGUNG_MAX,
@@ -6447,7 +6520,8 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     if (m < 0.001) { schulterKuerzung.current = 0; camera.lookAt(p.x, blickY, p.z); wackle(); return; }
     // Rechts der Blickrichtung (−sin g, −cos g) ist (cos g, −sin g) — dieselbe Achse wie `seit`.
     // D790: Bei nahem Ziel weiter hinaus, sonst steht es hinter dem eigenen Rücken; weich, auch beim Zielwechsel.
-    const soll = fokus ? schulterSeite(Math.hypot(fokus.x - p.x, fokus.z - p.z), arm) : SCHULTER_NAH;
+    const soll = fokus ? schulterSeite(Math.hypot(fokus.x - p.x, fokus.z - p.z), arm,
+      SCHULTER_FREI + (ZWEIKAMPF.frei - SCHULTER_FREI) * nah, SCHULTER_BREIT + (ZWEIKAMPF.breit - SCHULTER_BREIT) * nah) : SCHULTER_NAH;
     seite.current += (soll - seite.current) * Math.min(1, dt * 4);
     const sx = Math.cos(g) * seite.current * m, sz = -Math.sin(g) * seite.current * m;
     // D192: Mit Versatz und mit Ziel neu prüfen — der Versatz kann die Kamera in einen Stamm schieben,
@@ -6462,11 +6536,11 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     const ra = arm - Math.min(schulterKuerzung.current, Math.max(0, arm - KAMERA_MIN));
     camera.position.set(p.x + ux * ra, blickY + uy * ra, p.z + uz * ra);
     camera.position.x += sx; camera.position.z += sz; camera.position.y += SCHULTER.hoch * m;
-    const f = blickZiel.current, a = SCHULTER.zumZiel * m;
+    const f = blickZiel.current, a = SCHULTER.zumZiel * m, mit = 0.5 + (ZWEIKAMPF.rahmen - 0.5) * nah;
     camera.lookAt(
-      p.x + sx * 0.5 + (f.x - p.x) * a,
+      p.x + sx * mit + (f.x - p.x) * a,
       blickY + (f.y - blickY) * a,
-      p.z + sz * 0.5 + (f.z - p.z) * a,
+      p.z + sz * mit + (f.z - p.z) * a,
     );
     wackle();
   });
@@ -6617,6 +6691,9 @@ export interface RegionsSzeneProps {
   zuwanderer?: readonly ZuwanderndesVorkommen[];
   /** D809: einzelne Tiere an festem Platz, die nicht aus der Spawn-Regel kommen. */
   einzeltiere?: readonly Einzeltier[];
+  /** D797: der volle Eimer. D798: wer der Spielfigur nachgeht. */
+  eimer?: Eimeranschluss;
+  begleiter?: Begleitauftrag;
   /** Bereits gefangene oder besiegte Vorkommen. */
   verbraucht?: ReadonlySet<string>;
   fadenwirt?: string;
@@ -6652,7 +6729,7 @@ export interface RegionsSzeneProps {
   onFund?: (id: string) => void;
   /** Zufluchten und Bewohner in Weltkoordinaten (x, z). */
   orte?: { id: string; art: OrtsArt; ort: [number, number]; figur?: string; blick?: number;
-           gang?: number; farben?: Partial<Record<RollenSlot, string>>; abends?: string; tag?: Tagesgang }[];
+           gang?: number; farben?: Partial<Record<RollenSlot, string>>; abends?: string; tag?: Bewohnergang }[];
   /** ID des nächsten Ortes in Reichweite, oder null. Nur bei Wechsel gerufen. */
   onOrtNah?: (id: string | null) => void;
   /** Persistierter, nach erfolgreicher Rast veröffentlichter Wert. Nur die Spielprobe liest ihn. */
@@ -6749,7 +6826,7 @@ export interface RegionsSzeneProps {
 
 export function RegionsSzene({
   welt: rohWelt, tageszeit = 0.26, spielerRef, onMessung,
-  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, befallen, verbraucht, onBegegnung, naehe,
+  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, eimer, begleiter, befallen, verbraucht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
   fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
@@ -6786,7 +6863,7 @@ export function RegionsSzene({
   }, [tageszeit, geheilt, tallicht]);
   const neigung = useRef(neuerBlick());
   const schritt = useRef<Laufschritt>({
-    phase: 0, tempo: 0, laufwinkel: 0, bremst: false, kurve: false, wasser: trockeneWasserbewegung(),
+    phase: 0, tempo: 0, laufwinkel: 0, bremst: false, kurve: false, wasser: trockeneWasserbewegung(), haende: freieHaende(),
   });
   /** D458: Landezustand — `Spieler` schreibt beim Aufsetzen, `SpielerFigur` spielt den Clip. */
   const landung = useRef<Landung>(neueLandung());
@@ -7150,11 +7227,13 @@ export function RegionsSzene({
         </Suspense>
       ) : (
         <FreieSpieleraktionen lebensvorrat={lebensvorrat} weltleben={weltleben} ziel={ref} gier={gier} feld={feld} kollision={kollision}
-          ausdauer={kraft} gesperrt={kampfSperre} figur={kampfFigur} waffenwahl={waffenwahl} rollenzustand={rollenzustand}
+          ausdauer={kraft} gesperrt={kampfSperre} figur={kampfFigur} waffenwahl={waffenwahl} waffeWeg={eimer?.waffeWeg} rollenzustand={rollenzustand}
           waffenStufen={waffenStufen} richtung={kampfRichtung}
           freieEingabe={() => !angehalten && !reitetRef.current && freieKampfBewegung.current.boden
             ? freieKampfBewegung.current : null} />
       )}
+      {eimer && <Eimertraeger anschluss={eimer} ziel={ref} gier={gier} schritt={schritt} kampf={kampfFigur} imKampf={!!kampfplatz}
+        hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />}
       {funde.length > 0 && (
         <Fundstellen orte={funde} ziel={ref} gelesen={gelesen ?? LEER} onFund={onFund} />
       )}
@@ -7175,7 +7254,7 @@ export function RegionsSzene({
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />
       )}
       {vorkommen.length > 0 && (
-        <Kreaturen vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
+        <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
                    naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht}
                    rand={randlicht}
                    hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} kollision={kollision} />

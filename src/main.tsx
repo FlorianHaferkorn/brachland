@@ -31,11 +31,12 @@ import { abgeschaltet } from './scenes/abschalter.js';
 import type { Stoecke } from './spieler/steuerung.js';
 import { neueAusdauer, type Ausdauer } from './spieler/ausdauer.js';
 import type { Vorkommen } from './world/vorkommen.js';
-import { KREATUREN, REGENTEN, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN, ENDEN, STUECK,
+import { KREATUREN, REGENTEN, GEGENSTAENDE, BEWOHNER, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN, ENDEN, STUECK,
          REVIERWELT, REVIERREGELN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
 import { NARBE, type Ort } from './data/schema.js';
 import { stationVon } from './spiel/wanderfiguren.js';
-import { muldeVerlassen, stueckstimme, stuecktiere } from './spiel/stueck.js';
+import { MULDE_ANFANG, muldenschritt, stueckausgang, stueckstimme, stuecktiere } from './spiel/stueck.js';
+import { benutzeEimer, EIMERWORT } from './spieler/benutzeEimer.js';
 import { endenAktiv, endenlage, entscheidungReif } from './spiel/enden.js';
 import { Abspann } from './ui/Abspann.js';
 import { auftragstiereAus, brueckeAktiv, giltAuftrag, wirdGereinigt } from './spiel/aufnahmebruecke.js';
@@ -369,6 +370,7 @@ function App() {
   const ortdialog = useRef<HTMLDivElement>(null);
   const aufwachdialog = useRef<HTMLDivElement>(null);
   const protokollknopf = useRef<HTMLButtonElement>(null);
+  const eimerknopf = useRef<HTMLButtonElement>(null);
   const regentenwahlknopf = useRef<HTMLButtonElement>(null);
   const regentenRueckkehr = useRef(false);
   const [regententasten] = useState(() => new RegentenEingabe());
@@ -453,7 +455,7 @@ function App() {
   useEffect(() => fundtasten.binde(window, schliesseFundtext, () => !aufwachdialog.current), [fundtasten, schliesseFundtext]);
   useEffect(() => {
     const aktionsknopf = () => ortsOderReiseknopf(
-      ortknopf.current ?? protokollknopf.current ?? regentenwahlknopf.current, reiseknopf.current, document.activeElement);
+      ortknopf.current ?? protokollknopf.current ?? regentenwahlknopf.current ?? eimerknopf.current, reiseknopf.current, document.activeElement);
     const regentenangebot = () => !!regentenwahlknopf.current && aktionsknopf() === regentenwahlknopf.current;
     return orttasten.binde(window, {
       fundAktiv: () => !aufwachdialog.current && fundtasten.istAktiv(),
@@ -1105,7 +1107,9 @@ function App() {
       if (!sieg) nachNiederlage(zusatz, zusatz || 'Du hast dich zurückgezogen.');
       else {
         sichereFolgen();
-        setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.'
+        // Der Wolf des Stücks bleibt nicht im Revier, er geht mit (D798). Die kurze Meldung verschwindet von selbst.
+        if (folgen?.gereinigt && alt.id === STUECK?.wolf.id) setQuittung({ text: 'Der Wolf ist gereinigt.' });
+        else setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.'
           : funde(material) ? `Du nimmst: ${funde(material)}.` : null);
       }
       return;
@@ -1345,24 +1349,37 @@ function App() {
   const gereinigte = useMemo(() => lokaleVorkommenVermerke(stand?.gereinigt ?? [], AKTIVE_REGION), [stand?.gereinigt]);
   const revierstand = stand?.reviere;
   // D809: Was sich nach der Entscheidung ändert, geschieht außer Sicht.
-  const [muldeWeg, setMuldeWeg] = useState(false);
+  const [mulde, setMulde] = useState(MULDE_ANFANG);
+  /** D798: Der gereinigte Wolf geht gerade nach; bis er da ist, wechselt das Stück seinen Platz nicht. */
+  const wolfFolgt = useRef(false), muldeGeprueft = useRef(false);
   useEffect(() => {
-    if (!STUECK || !welt || !stand || muldeWeg) return;
-    const [mx, mz] = nachMetern(STUECK.wolf.mulde.ort, welt.bbox);
-    const takt = setInterval(() => {
-      const p = spielerRef.current?.position;
-      const s = standRef.current;
-      if (p && s && STUECK && muldeVerlassen(STUECK, s, Math.hypot(p.x - mx, p.z - mz))) setMuldeWeg(true);
-    }, 1000);
+    if (!STUECK || !welt || !stand || (mulde.verlassen && mulde.wolfDa)) return;
+    const stueck = STUECK, [mx, mz] = nachMetern(stueck.wolf.mulde.ort, welt.bbox);
+    const schritt = (geladen: boolean) => {
+      const s = standRef.current, p = spielerRef.current?.position, [x, z] = geladen || !p ? s?.position ?? [NaN, NaN] : [p.x, p.z];
+      if (s) setMulde(m => muldenschritt(stueck, s, m, Math.hypot(x - mx, z - mz), { folgt: wolfFolgt.current, geladen }));
+    };
+    // D871: Ein Stand, der fern der Mulde geladen wird, gilt sofort. Sonst stellten sich die Leute vor seinen Augen um.
+    if (!muldeGeprueft.current) { muldeGeprueft.current = true; schritt(true); }
+    const takt = setInterval(schritt, 1000, false);
     return () => clearInterval(takt);
-  }, [welt, !stand, muldeWeg]);
+  }, [welt, !stand, mulde]);
   const einzeltiere = useMemo(() => {
     if (!STUECK || !welt || !stand || STUECK.region !== AKTIVE_REGION) return undefined;
-    return stuecktiere(STUECK, stand, muldeWeg).map(({ ort, blick, ...tier }) => {
+    return stuecktiere(STUECK, stand, mulde).map(({ ort, blick, ...tier }) => {
       const [x, z] = nachMetern(ort, welt.bbox);
       return { ...tier, x, z, drehung: blick * Math.PI / 180 };
     });
-  }, [welt, stand?.gereinigt, stand?.besiegt, muldeWeg]);
+  }, [welt, stand?.gereinigt, stand?.besiegt, mulde]);
+  const begleiter = useMemo(() => {
+    if (!STUECK || !welt || !stand || mulde.wolfDa || STUECK.region !== AKTIVE_REGION || stueckausgang(STUECK, stand) !== 'gereinigt'
+      || stand.auftraege?.[STUECK.auftrag.id] === 'abgeholt') return undefined;
+    const { id, bach, anweg } = STUECK.wolf, magd = BEWOHNER.get(STUECK.uebergabe.wer)?.plaetze[STUECK.uebergabe.platz]?.ort;
+    const ende = stand.begegnungen?.filter(b => b.gegnerId === id && b.art === 'gereinigt').at(-1);
+    const platz = nachMetern(bach.ort, welt.bbox);
+    return { id, ab: ende && [ende.x, ende.z] as const, ziel: magd ? nachMetern([magd[0], magd[1]], welt.bbox) : platz, platz, anweg: anweg.map(p => nachMetern(p, welt.bbox)),
+      blick: bach.blick * Math.PI / 180, ruht: !!weltKampf, folgt: wolfFolgt, onDa: () => { wolfFolgt.current = false; setMulde(m => ({ ...m, wolfDa: true })); } };
+  }, [welt, stand?.gereinigt, stand?.begegnungen, stand?.auftraege, mulde.wolfDa, weltKampf]);
   const istBefallen = useCallback((id: string) => !gereinigte.has(id) && !regionGeheilt
     && (id === STUECK?.wolf.id || !!STUECK?.nachTod.some(t => t.id === id) || istZugvorkommen(id, AKTIVE_REGION, revierstand)
       || wildZustand(vorkommenSaatId(id), REGENTEN.get(REGENT_ID)?.befall ?? 0, regionGeheilt) === 'befallen'),
@@ -1587,7 +1604,8 @@ function App() {
 
   const nimmAuftrag = useCallback((id: string) => {
     const aktuell = standRef.current;
-    if (!aktuell) return;
+    // Ein zweiter Klick vor dem Neuzeichnen darf nichts zurücksetzen (D887).
+    if (!aktuell || aktuell.auftraege[id]) return;
     sichere({ auftraege: { ...aktuell.auftraege, [id]: 'angenommen' } });
     setHinweis(null);
     setQuittung({ text: `Auftrag angenommen: ${AUFTRAEGE.find(a => a.id === id)?.titel ?? id}` });
@@ -1596,7 +1614,8 @@ function App() {
   /** Belohnung abholen. Erst hier ist ein Auftrag zu Ende — nicht beim letzten Schlag. */
   const holeAuftrag = useCallback((id: string) => {
     const aktuell = standRef.current;
-    if (!aktuell) return;
+    // Ein zweiter Klick vor dem Neuzeichnen darf nicht noch einmal auszahlen (D887).
+    if (!aktuell || aktuell.auftraege[id] !== 'angenommen') return;
     const a = AUFTRAEGE.find(x => x.id === id);
     if (!a) return;
     const beutelNeu = { ...aktuell.beutel };
@@ -1612,9 +1631,11 @@ function App() {
 
   /** Bewohner mit Tageslauf und Gespräch (D864, `?bewohner=1`). Alles Weitere in `src/bewohner/`. */
   const meter = useMemo(() => (welt ? (ll: readonly [number, number]) => nachMetern([ll[0], ll[1]], welt.bbox) : undefined), [welt]);
-  const bewohner = benutzeBewohner({ stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
+  const bewohner = benutzeBewohner({ mulde, imKampf: begegnung !== null || regentKampf !== null || !!weltKampf, stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
     still: menuepause || begegnung !== null || regentKampf !== null || !!weltKampf || KAMPFPLATZ, sichere, nimmAuftrag, holeAuftrag, onEnde: schliesseOrtsfenster });
   gespraechEnde.current = bewohner.schliesse;
+  const eimer = benutzeEimer({ eimer: stand?.eimer, fragmente: stand?.fragmente, auftrag: STUECK ? stand?.auftraege[STUECK.auftrag.id] : undefined,
+    meter, hiesig: STUECK?.region === AKTIVE_REGION, sichere, hinweis: text => setQuittung({ text }) });
   const marken = useMemo(() => (bewohner.gaenge.size ? ortsmarken.map(o => ({ ...o, tag: bewohner.gaenge.get(o.id) })) : ortsmarken),
     [ortsmarken, bewohner.gaenge]);
 
@@ -1705,7 +1726,7 @@ function App() {
     const takt = window.setInterval(() => {
       const jetzt = performance.now(), dtS = (jetzt - letzte) / 1000;
       letzte = jetzt;
-      taktUmwelt({ raster, position: spielerRef.current?.position, tageszeit: tageszeitRef.current, still: tonStill.current, dtS });
+      taktUmwelt({ raster, position: spielerRef.current?.position, tageszeit: tageszeitRef.current, still: tonStill.current, dtS, region: AKTIVE_REGION });
     }, 60);
     return () => window.clearInterval(takt);
   }, [welt]);
@@ -1879,6 +1900,7 @@ function App() {
         kreaturen={HIESIGE_KREATUREN}
         zuwanderer={stand.reviere.zuwanderer}
         einzeltiere={einzeltiere}
+        eimer={eimer.anschluss} begleiter={begleiter}
         verbraucht={verbraucht}
         befallen={istBefallen}
         fadenwirt={fadenwirt === 'aktiv' ? MARIONETTE.id : undefined}
@@ -2125,6 +2147,16 @@ function App() {
             />
           )}
 
+          {eimer.angebot && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && (
+            <button ref={eimerknopf} type="button" onClick={() => { if (eimer.angebot && !fundtasten.istAktiv()) eimer.tu(eimer.angebot); }}
+              className={eimer.angebot === 'abstellen' ? 'brach-knopf' : 'brach-knopf haupt'} style={{
+                position: 'fixed', left: '50%', transform: 'translateX(-50%)',
+                bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
+              }}>
+              {EIMERWORT[eimer.angebot]}
+              <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
+            </button>
+          )}
           {/* Ort in Reichweite. Ein Knopf, kein Automatismus — siehe `Orte` in der Szene. */}
           {ortAngebot && (
             <button ref={ortknopf} data-ort={ortAngebot.id} type="button" onClick={() => {
