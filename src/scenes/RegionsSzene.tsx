@@ -24,6 +24,7 @@ import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueFallKachel, senkeP
 import { mitRegionslicht } from '../world/regionslicht.js';
 import { useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
+import { gibKampfsicht, KAMPFSICHT, KAMPFSICHT_AN, kampfsicht } from '../world/kampfsicht.js';
 import { betteWehrblockEin } from '../world/wehrblock.js';
 import { useGLTF } from '@react-three/drei';
 import { baueBewohnerzeichen, BEWOHNERZEICHEN_ANKER, BEWOHNERZEICHEN_MASS } from '../ui/bewohnerzeichen.js';
@@ -3398,6 +3399,7 @@ function BauwerkBaeume({ bauwerk, teil, hoehe }: { bauwerk: Bauwerk; teil: 'bues
       }
     });
     for (const m of kopien.values()) ortlicht?.(m, m.alphaTest > 0 ? 'krone' : 'fest');
+    gibKampfsicht(klon);
     return { objekt: klon, tiefen, kopien };
   }, [scene, bueschel, ortlicht]);
   useEffect(() => () => {
@@ -3738,6 +3740,7 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
         begrenzeStarresNetz(o);
       }
     });
+    gibKampfsicht(klon);
     return { objekt: klon, materialien, karten, kerne, rohr };
   }, [scene, bauwerk, teil, ortlicht, feld, hauptkamera, ziel]);
   useEffect(() => {
@@ -6400,6 +6403,13 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     };
     schulter.current += ((fokus ? 1 : 0) - schulter.current) * Math.min(1, dt / SCHULTER.blende);
     if (fokus) blickZiel.current.set(fokus.x, fokus.y, fokus.z);
+    if (KAMPFSICHT_AN && !KAMERA_MESSLAUF) {
+      // D941: ohne Aufschaltung zählt nur die Figur; der Gegner kommt mit der Schulterblende dazu.
+      kampfsicht.kamera = camera;
+      kampfsicht.staerke += (((kf?.gegner ?? 0) > 0 ? 1 : 0) - kampfsicht.staerke) * Math.min(1, dt * KAMPFSICHT.zug);
+      kampfsicht.figur.set(p.x, p.y + KAMPFSICHT.figur, p.z);
+      kampfsicht.gegner.copy(kampfsicht.figur).lerp(blickZiel.current, schulter.current);
+    }
     // Die Kamera kreist auf einer Kugel um den Blickpunkt auf Brusthöhe: `gier`
     // dreht herum, `neigung` hebt und senkt. Bei Neigung 0 steht sie waagerecht
     // hinter dem Spieler, bei NEIGUNG_MAX fast senkrecht darüber.

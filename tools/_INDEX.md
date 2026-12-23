@@ -273,7 +273,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/moorweg-probe.ts` | D665 · Tritte und Begegnungsradien auf den realen Moordaten. |
 | `mess/spielweg.mjs` | D644 · Gehen per Tastatur und Maus, Positionskontrolle und Unterbrechungen. |
 | `mess/wolfkampf.mjs` | D809 · Wolf der Felsmulde nur über HUD und Tastatur reinigen oder töten. Genutzt von `mess/kapitelreise.ts --stueck`. |
-| `mess/kapitelreise.ts` | D802 · Spielt einen Kapitelweg aus `mess/reisen/*.json` ab der Figurwahl in Etappen unter fünf Minuten, nur über Tastatur und Maus. Jede Etappe setzt den Browserspeicher der vorigen fort. D873: Schritte `frisch`, `neuladen`; nach dem Wolf schreibt er mit, wo Wolf und Leute gezeichnet werden (`spur-*.json`). |
+| `mess/kapitelreise.ts` | D802 · Spielt einen Kapitelweg aus `mess/reisen/*.json` ab der Figurwahl in Etappen unter fünf Minuten, nur über Tastatur und Maus. Jede Etappe setzt den Browserspeicher der vorigen fort. D873: Schritte `frisch`, `neuladen`; nach dem Wolf schreibt er mit, wo Wolf und Leute gezeichnet werden (`spur-*.json`). D799: `langsam: true` geht, statt zu rennen (voller Eimer). |
 | `mess/bewohnerprobe.ts` | D864 · Gespräche, Tageslauf, Waffe, Morgen danach und Bildzeit im gebauten Spiel, je Fall mit vorbereitetem Stand. |
 | `mess/magdprobe.ts` | D920 · Feine Magd im gebauten Spiel: Bilder beim Schöpfen, Tragen und Waschen, Wechsel nah gegen fern bei 18 m, Bildzeit mit und ohne ihre feine Datei neben Brachgängerin und feinem Wolf. |
 | `mess/terrassenraster.ts` | D862 · Höhe, Wasser, Hindernisse und Wege eines Ausschnitts als JSON, Grundlage der Fußwege. |
