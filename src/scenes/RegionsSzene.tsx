@@ -2434,7 +2434,7 @@ function laufWuerfel(id: string): () => number {
 /** D798: der gereinigte Wolf des Stücks geht nach. Orte in Metern; `ab`: wo der Kampf endete. */
 export interface Begleitauftrag {
   id: string; ab?: readonly [number, number];
-  ziel: readonly [number, number]; platz: readonly [number, number]; blick: number;
+  ziel: readonly [number, number]; platz: readonly [number, number]; blick: number; anweg: readonly (readonly [number, number])[];
   ruht: boolean;
   /** Wahr, solange er unterwegs ist: Das Stück setzt ihn dann nicht um. */
   folgt: React.RefObject<boolean>;
@@ -2520,11 +2520,12 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
         };
         const vor = f.phase;
         f.phase = begleitschritt(f.b, vor, { spieler: [p.x, p.z], ziel: begleiter.ziel, platz: begleiter.platz, blick: begleiter.blick,
-          ruht: begleiter.ruht, zuSehen: imBild(f.b.x, f.b.z) || imBild(...begleiter.platz) }, schritt);
+          ruht: begleiter.ruht, anweg: begleiter.anweg, sieht: imBild, leute: () => [...LAGE.figuren.values()].map(o => [o.x, o.z] as const) }, schritt);
         l.kurs = f.b.blick;   // D856: Der Begleiter dreht schon mit eigener Grenze.
         l.x = f.b.x; l.z = f.b.z; l.y = hoeheAn(l.x, l.z); l.tempo = f.b.tempo > 0 ? 1 : 0;
         l.gang += (l.tempo - l.gang) * Math.min(1, schritt * 3);
         begleiter.folgt.current = f.phase !== 'steht';
+        if (f.phase === 'steht') LAGE.tiere.delete(v.id); else LAGE.tiere.set(v.id, l);
         if (f.phase === 'steht' && vor !== 'steht') { l.x0 = l.x; l.z0 = l.z; begleiter.onDa(); }
         continue;
       }

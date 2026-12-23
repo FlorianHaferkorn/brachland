@@ -32,11 +32,11 @@ test('der Ausgang folgt aus dem Stand', () => {
 const gesagt = (t: number) => ({ je: { 'dorf-magd': { merker: { 'wolf-tot': t } } } });
 
 test('jede Stimme klingt je Ausgang anders, und vorher sagt niemand etwas', () => {
-  const spaeter = { ...tot, bewohner: gesagt(.4) };
+  const spaeter = { ...tot, bewohner: gesagt(.4) }, danach = { ...rein, auftraege: { [s.auftrag.id]: 'abgeholt' } };
   for (const ort of Object.keys(s.rueckkehr)) {
     assert.equal(stueckstimme(s, leer, ort, 1.3), undefined);
     assert.ok(stueckstimme(s, spaeter, ort, 1.3));
-    assert.notEqual(stueckstimme(s, spaeter, ort, 1.3), stueckstimme(s, rein, ort, 1.3));
+    assert.notEqual(stueckstimme(s, spaeter, ort, 1.3), stueckstimme(s, danach, ort, 1.3));
   }
   assert.equal(stueckstimme(s, tot, 'gibt-es-nicht', 1.3), undefined);
 });
@@ -51,7 +51,7 @@ test('gewechselt wird nur nach der Entscheidung und außer Sicht', () => {
 });
 
 test('gereinigt geht der Wolf an den Bach, tot kommen die drei Hasen herunter', () => {
-  const orte = (stand: Stueckstand, weg: boolean) => stuecktiere(s, stand, weg).map(t => [t.id, t.ort]);
+  const orte = (stand: Stueckstand, weg: boolean) => stuecktiere(s, stand, { verlassen: weg, wolfDa: weg }).map(t => [t.id, t.ort]);
   assert.deepEqual(orte(leer, false), [[s.wolf.id, s.wolf.mulde.ort]]);
   assert.deepEqual(orte(rein, false), [[s.wolf.id, s.wolf.mulde.ort]]);
   assert.deepEqual(orte(rein, true), [[s.wolf.id, s.wolf.bach.ort]]);

@@ -74,7 +74,7 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
     const geht = schritt > 1e-5 && (a.tut === 'gehen' || weit > .05);
     l.tempo += ((dt > 0 ? schritt / dt : 0) - l.tempo) * Math.min(1, dt * 6);
     if (schritt > 0 && weit > 0) { l.x += wx / weit * schritt; l.z += wz / weit * schritt; }
-    const soll = (haelt || (a.gefuehrt && !geht)) && s ? Math.atan2(-(s.x - l.x), -(s.z - l.z)) : geht ? Math.atan2(-wx, -wz) : a.drehung;
+    const soll = !a.blickt && (haelt || (a.gefuehrt && !geht)) && s ? Math.atan2(-(s.x - l.x), -(s.z - l.z)) : geht ? Math.atan2(-wx, -wz) : a.drehung;
     g.rotation.y = dreheZu(g.rotation.y, soll, DREHEN * dt);
     g.parent!.getWorldPosition(_p);
     g.position.set(l.x - _p.x, hoeheAn(l.x, l.z) - _p.y, l.z - _p.z);

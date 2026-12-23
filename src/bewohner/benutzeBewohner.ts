@@ -8,8 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { AUFTRAEGE, BEWOHNER, GESPRAECHE, ORTE, STUECK } from '../data/inhalte.js';
 import type { Fassung, Gespraechsantwort } from '../data/schema.js';
 import { lage as auftragslage, type Taten } from '../spiel/auftraege.js';
-import { getrunken, gibAb, schuetteAus, wasserlage, weichtVor } from '../spiel/eimer.js';
-import { erwartetSpieler, stehtBeimWolf, stueckausgang, uebergabeziel, wolfWeichtVor } from '../spiel/stueck.js';
+import { getrunken, schuetteAus, stelleHin, wasserlage, weichtVor } from '../spiel/eimer.js';
+import { erwartetSpieler, stehtBeimWolf, stueckausgang, uebergabeziel, wolfUnterwegs, wolfWeichtVor, type Muldenstand } from '../spiel/stueck.js';
 import type { Spielstand } from '../spiel/spielstand.js';
 import type { Augenblick } from './bedingungen.js';
 import { bemerkung } from './bemerkungen.js';
@@ -25,6 +25,9 @@ const HOERWEITE = 7;
 const ANZEIGE_MS = 6500;
 /** Aufwachen nach der Rast: in der Dämmerung, wenn die Ersten hinausgehen. */
 const MORGEN = 0.26;
+
+/** Ab so vielen Metern hat sie den Wolf auf dem Weg im Blick. */
+const SIEHT_IHN = 45;
 
 /** Wer ein Stück mitgegangen ist, tut es nicht noch einmal. Vermerk unter den Merkern wie `einstieg:…`. */
 const MITGEGANGEN = 'geleit:vorbei';
@@ -49,8 +52,8 @@ export function benutzeBewohner(p: {
   spieler: RefObject<{ position: { x: number; z: number } } | null>;
   still: boolean;
   imKampf: boolean;
-  /** Der Spieler hat die Mulde nach der Entscheidung verlassen: Der Gereinigte ist am Bach. */
-  muldeWeg: boolean;
+  /** Der Spieler hat die Mulde verlassen, der Gereinigte ist am Bach (D871). */
+  mulde: Muldenstand;
   sichere: (a: Partial<Spielstand>) => void;
   nimmAuftrag: (id: string) => void;
   holeAuftrag: (id: string) => void;
@@ -65,10 +68,11 @@ export function benutzeBewohner(p: {
   const schritte = useRef(new Map<string, Aufenthalt>());
 
   const augenblick = useCallback((id: string): Augenblick => {
-    const { standRef, taten } = jetzt.current, s = standRef.current;
+    const { standRef, taten, mulde } = jetzt.current, s = standRef.current;
     const ort = LAGE.figuren.get(id), tag = UHR.jetzt(performance.now()), eimer = STUECK?.eimer;
     return {
       ...(eimer && { wasser: { lage: wasserlage(eimer, s?.eimer), getrunken: getrunken(eimer, s?.eimer, tag) } }),
+      wolfUnterwegs: !!STUECK && !!s && wolfUnterwegs(STUECK, s, mulde.wolfDa),
       welt: { fragmente: s?.fragmente ?? [], regenten: s?.regenten ?? [], geheilt: s?.geheilt ?? [], auftraege: s?.auftraege ?? {},
         besiegt: s?.besiegt ?? [], gereinigt: s?.gereinigt ?? [], begegnungen: s?.begegnungen ?? [] },
       auftrag: a => { const x = AUFTRAEGE.find(y => y.id === a); return x && s ? auftragslage(x, s.auftraege, taten) : 'gesperrt'; },
@@ -87,7 +91,9 @@ export function benutzeBewohner(p: {
         sichere({ beutel });
       } else if (w.art === 'wasser') {
         const e = standRef.current?.eimer;
-        if (STUECK?.eimer && e) sichere({ eimer: w.tat === 'abgeben' ? gibAb(STUECK.eimer, e, UHR.stand) : schuetteAus(e, UHR.stand) });
+        const f = LAGE.figuren.get(id), sp = jetzt.current.spieler.current?.position;
+        const wo: Punkt = f && sp ? [(f.x + sp.x) / 2, (f.z + sp.z) / 2] : [sp?.x ?? 0, sp?.z ?? 0];
+        if (STUECK?.eimer && e) sichere({ eimer: w.tat === 'abgeben' ? stelleHin(STUECK.eimer, e, wo, UHR.stand) : schuetteAus(e, UHR.stand) });
       } else if (w.tat === 'annehmen') nimmAuftrag(w.auftrag);
       else if (w.tat === 'beenden') sichere({ auftraege: { ...standRef.current?.auftraege, [w.auftrag]: 'abgeholt' } });
       else if (standRef.current?.auftraege[w.auftrag] !== 'abgeholt') holeAuftrag(w.auftrag);
@@ -148,8 +154,8 @@ export function benutzeBewohner(p: {
       };
       const sonst = wo(platz, 1), beim = beimWolf && wo(beimWolf, 1);
       m.set(id, new Standgang(() => {
-        const { standRef, muldeWeg } = jetzt.current, s = standRef.current;
-        return beim && s && stehtBeimWolf(stueck, s, muldeWeg, id, weichtVor(stueck, s, UHR.stand), UHR.stand) ? beim : sonst;
+        const { standRef, mulde } = jetzt.current, s = standRef.current;
+        return beim && s && stehtBeimWolf(stueck, s, mulde.verlassen, id, weichtVor(stueck, s, UHR.stand), UHR.stand) ? beim : sonst;
       }, m.size * 9));
     }
     return m;
@@ -183,10 +189,13 @@ export function benutzeBewohner(p: {
     // Bis zur Übergabe bleibt sie mit den Eimern am Bach, nur nachts ist sie im Haus.
     const u = STUECK?.uebergabe, platz = u && BEWOHNER.get(u.wer)?.plaetze[u.platz];
     const warte = (ms: number): Aufenthalt | undefined => {
-      const { standRef, muldeWeg } = jetzt.current, s = standRef.current;
-      if (!STUECK || !u || !platz || !s || !erwartetSpieler(STUECK, s, muldeWeg) || gaenge.get(u.wer)?.jetzt(ms).tut === 'drinnen') return undefined;
-      const [x, z] = meter(platz.ort);
-      return { x, z, drehung: platz.blick * Math.PI / 180, tut: 'schoepfen', last: 'leer', platz: u.platz, tempo: 1.2 };
+      const { standRef, mulde } = jetzt.current, s = standRef.current;
+      if (!STUECK || !u || !platz || !s || !erwartetSpieler(STUECK, s, mulde.verlassen) || gaenge.get(u.wer)?.jetzt(ms).tut === 'drinnen') return undefined;
+      const [x, z] = meter(platz.ort), wolf = LAGE.tiere.get(STUECK.wolf.id);
+      const da: Aufenthalt = { x, z, drehung: platz.blick * Math.PI / 180, tut: 'schoepfen', last: 'leer', platz: u.platz, tempo: 1.2 };
+      // Kommt der Wolf den Weg herunter, sieht sie ihm entgegen, auch am Spieler vorbei (D872). Die Eimer bleiben stehen.
+      return wolf && !mulde.wolfDa && Math.hypot(wolf.x - x, wolf.z - z) < SIEHT_IHN
+        ? { ...da, drehung: Math.atan2(-(wolf.x - x), -(wolf.z - z)), blickt: true } : da;
     };
     for (const id of wer) LAGE.fuehrung.set(id, ms => schritte.current.get(id) ?? je.get(id)?.(ms) ?? (id === u?.wer ? warte(ms) : undefined));
     if (STUECK && STUECK.region === p.region) {

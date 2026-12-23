@@ -269,6 +269,46 @@
             "art": "merker",
             "merker": "wolf-rein"
           }
+        },
+        {
+          "art": "wolfUnterwegs"
+        }
+      ],
+      "knoten": "rein-wartet"
+    },
+    {
+      "wenn": [
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "gereinigt"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "wolfUnterwegs"
+        }
+      ],
+      "knoten": "rein-wartet-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "gereinigt"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
         }
       ],
       "knoten": "nach-rein"
@@ -1638,6 +1678,32 @@
         }
       ]
     },
+    "rein-wartet": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut den Weg hinauf."
+            },
+            {
+              "sagt": "Da kommt noch wer."
+            }
+          ]
+        }
+      ]
+    },
+    "rein-wartet-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut weiter den Weg hinauf."
+            }
+          ]
+        }
+      ]
+    },
     "nach-rein": {
       "fassungen": [
         {
@@ -1907,7 +1973,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Haben Sie kurz Zeit? Der große muss ein Stück den Weg hinauf, da holt ihn der Wirt ab, und mir tut das Kreuz weh."
+              "sagt": "Haben Sie kurz Zeit? Der große Eimer muss den Weg hinauf, da holt ihn der Wirt ab. Mir tut das Kreuz weh."
             }
           ]
         }
@@ -1928,7 +1994,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Den da. Ein Stück hinauf, ich geh mit."
+              "sagt": "Den da. Ich geh mit."
             }
           ]
         }

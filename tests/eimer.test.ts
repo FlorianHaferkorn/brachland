@@ -8,7 +8,7 @@ import { bemerkung } from '../src/bewohner/bemerkungen.js';
 import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
 import { aufWeg, GELEIT_ANFANG, geleitschritt, type Geleitlauf } from '../src/bewohner/geleit.js';
 import { antworte, beginne, type Schritt } from '../src/bewohner/gespraech.js';
-import { BRAUCHT_HAENDE, getrunken, gibAb, haelt, nimmAuf, ruck, schoepfe, schuetteAus, stelleAb, trage, vorHandtat, wasserlage, weichtVor } from '../src/spiel/eimer.js';
+import { BRAUCHT_HAENDE, getrunken, gibAb, stelleHin, haelt, nimmAuf, ruck, schoepfe, schuetteAus, stelleAb, trage, vorHandtat, wasserlage, weichtVor } from '../src/spiel/eimer.js';
 import { ergaenzeStand } from '../src/spiel/spielstand.js';
 
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
@@ -158,6 +158,12 @@ test('Leer heimgekommen: noch einmal gehen oder den Rest hinstellen, nie eine Sa
     assert.equal(rest.lauf!.knoten, knoten);
     assert(rest.wirkungen.some(w => w.art === 'auftrag' && w.tat === 'abschliessen'));
   }
+});
+test('D873: Fast leer hingestellt steht er auf dem Boden, aus der Hand ist er in jedem Fall', () => {
+  const rest = stelleHin(r, { wo: 'hand', fuellung: .2 }, [3, 4], .6);
+  assert.deepEqual(rest, { wo: 'steht', fuellung: .2, ort: [3, 4] });
+  assert.deepEqual(getrunken(r, rest, 9), []);
+  assert.equal(stelleHin(r, voll, [3, 4], .6).wo, 'abgegeben');
 });
 test('Weggegangen, ohne abzugeben: Sie fragt noch einmal nach', () => {
   const a = jetzt(voll, 'rein'), x = beginne(magd, a);

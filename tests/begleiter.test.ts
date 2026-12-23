@@ -1,5 +1,5 @@
 /** D792 — Nachgehen: die ganze Strecke Felsmulde → Bach, gehend, rennend, mit Halt und Umkehr. */
-import { ANKUNFT, BEGLEITER, begleitschritt, folge, neuerBegleiter, type Begleitphase, type Begleitumstand } from '../src/spieler/begleiter.js';
+import { ANKUNFT, anmarsch, BEGLEITER, begleitschritt, folge, neuerBegleiter, type Begleitphase, type Begleitumstand } from '../src/spieler/begleiter.js';
 import { RENNEN } from '../src/spieler/tempo.js';
 
 let bestanden = 0, gescheitert = 0;
@@ -64,7 +64,7 @@ for (const [name, tempo] of [['gehend', 4.5], ['rennend', RENNEN]] as const) {
   for (const [dauer, v, grad] of weg) for (let i = 0; i < dauer / DT; i++) {
     const g = grad * Math.PI / 180, vor = { ...b };
     if (grad >= 0) { s.x -= Math.sin(g) * v * DT; s.z -= Math.cos(g) * v * DT; folge(b, s.x, s.z, DT); }
-    else phase = begleitschritt(b, phase, { spieler: [s.x, s.z], ziel: [s.x, s.z], platz: [s.x + 6, s.z], blick: -1.83, zuSehen: true }, DT);
+    else phase = begleitschritt(b, phase, { spieler: [s.x, s.z], ziel: [s.x, s.z], platz: [s.x + 6, s.z], blick: -1.83, anweg: [], leute: () => [], sieht: () => true }, DT);
     const d = Math.hypot(b.x - vor.x, b.z - vor.z), ab = b.blick - vor.blick, schief = Math.atan2(vor.x - b.x, vor.z - b.z) - b.blick;
     ruck = Math.max(ruck, Math.abs(b.tempo - vor.tempo) / DT); dreht = Math.max(dreht, Math.abs(Math.atan2(Math.sin(ab), Math.cos(ab))) / DT);
     if (d > 0.01) quer = Math.max(quer, Math.abs(Math.atan2(Math.sin(schief), Math.cos(schief))));
@@ -109,15 +109,16 @@ for (const dt of [DT, 0.1]) for (const v of [4.2, RENNEN]) {
   // Sie kämpft: Er bremst aus vollem Lauf und läuft dabei nicht auf sie auf.
   const c = neuerBegleiter(0, 40); let q = 0, naechst = Infinity;
   for (let t = 0; t < 6; t += dt) { q -= v * dt; folge(c, 0, q, dt); }
-  for (let t = 0; t < 4; t += dt) { begleitschritt(c, 'folgt', { spieler: [0, q], ziel: [0, -900], platz: [5, -905], blick: 0, zuSehen: true, ruht: true }, dt); naechst = Math.min(naechst, Math.hypot(c.x, c.z - q)); }
+  for (let t = 0; t < 4; t += dt) { begleitschritt(c, 'folgt', { spieler: [0, q], ziel: [0, -900], platz: [5, -905], blick: 0, anweg: [], leute: () => [], sieht: () => true, ruht: true }, dt); naechst = Math.min(naechst, Math.hypot(c.x, c.z - q)); }
   pruefe(`${name}: hält an, wenn sie kämpft`, c.tempo === 0 && naechst > 11.5, naechst.toFixed(1));
 }
 
 {
   // D798: ganzer Weg mit Ankunft. Die Spielfigur geht zur Magd und bleibt dort; sein Platz liegt 14,6 m daneben.
   const PLATZ: [number, number] = [-58, 33];
+  const ANWEG: [number, number][] = [[-90, 49], [-66, 48]];
   const u = (s: { x: number; z: number }, x: Partial<Begleitumstand> = {}): Begleitumstand =>
-    ({ spieler: [s.x, s.z], ziel: BACH, platz: PLATZ, blick: 0.17, zuSehen: true, ...x });
+    ({ spieler: [s.x, s.z], ziel: BACH, platz: PLATZ, blick: 0.17, anweg: ANWEG, leute: () => [], sieht: () => true, ...x });
   for (const tempo of [4.2, 8.5]) {
     const s = { x: MULDE[0], z: MULDE[1] }, b = neuerBegleiter(s.x + 8, s.z + 4);
     let phase: Begleitphase = 'folgt', groessterSchritt = 0, t = 0; const folge3: string[] = ['folgt'];
@@ -134,12 +135,27 @@ for (const dt of [DT, 0.1]) for (const v of [4.2, RENNEN]) {
   const fern = { x: 100, z: 0 };
   const a = neuerBegleiter(0, 0);
   pruefe('verloren, aber im Bild: Er kommt weiter nach', begleitschritt(a, 'folgt', u(fern), DT) === 'folgt' && Math.hypot(a.x, a.z) < 1);
-  pruefe('verloren und ausser Sicht: Er wartet am Bach', begleitschritt(a, 'folgt', u(fern, { zuSehen: false }), DT) === 'steht' && a.x === PLATZ[0]);
+  pruefe('verloren und ausser Sicht: Er wartet am Bach', begleitschritt(a, 'folgt', u(fern, { sieht: () => false }), DT) === 'steht' && a.x === PLATZ[0]);
   const n = neuerBegleiter(0, 0);
-  pruefe('ausser Sicht, aber nah: kein Sprung', begleitschritt(n, 'folgt', u({ x: ANKUNFT.verloren - 1, z: 0 }, { zuSehen: false }), DT) === 'folgt' && Math.hypot(n.x, n.z) < 1);
+  pruefe('ausser Sicht, aber nah: kein Sprung', begleitschritt(n, 'folgt', u({ x: ANKUNFT.verloren - 1, z: 0 }, { sieht: () => false }), DT) === 'folgt' && Math.hypot(n.x, n.z) < 1);
   const r = neuerBegleiter(0, 0);
   for (let i = 0; i < 120; i++) begleitschritt(r, 'folgt', u({ x: 40, z: 0 }, { ruht: true }), DT);
   pruefe('während sie kämpft, wartet er', r.x === 0 && r.z === 0 && r.tempo === 0);
+
+  // D873: Sie steht bei der Magd und schaut auf seinen Platz, er ist verloren gegangen. Früher sprang er dann nie.
+  const beiIhr = { x: BACH[0], z: BACH[1] }, v = neuerBegleiter(-300, 300);
+  let phase = begleitschritt(v, 'folgt', u(beiIhr, { sieht: (x, z) => x === PLATZ[0] && z === PLATZ[1] }), DT), t = DT;
+  pruefe('verloren, sein Platz im Bild: Er kommt am Anfang des letzten Wegs herein', phase === 'zumPlatz' && Math.hypot(v.x - ANWEG[0][0], v.z - ANWEG[0][1]) < 1, `${v.x} ${v.z}`);
+  while (phase !== 'steht' && t < 60) { phase = begleitschritt(v, phase, u(beiIhr), DT); t += DT; }
+  pruefe('und ist nach höchstens 25 s da', phase === 'steht' && t < 25, t.toFixed(1));
+  // Selbst wenn alles im Bild ist, kommt er an, nur zu Fuss.
+  const z = neuerBegleiter(-300, 300);
+  for (phase = 'folgt', t = 0; phase !== 'steht' && t < 90; t += DT) phase = begleitschritt(z, phase, u(beiIhr), DT);
+  pruefe('immer im Bild: Er kommt gelaufen, sie hängt nicht fest', phase === 'steht' && t < 60, t.toFixed(1));
+
+  const imWeg = anmarsch({ x: -90, z: 60 }, u(beiIhr, { leute: () => [[-66, 39.75]] }));
+  pruefe('steht jemand auf dem kurzen Weg, geht er aussen herum', imWeg.length === 2 && imWeg[0][0] === ANWEG[1][0], JSON.stringify(imWeg));
+  pruefe('ist frei, geht er gerade', anmarsch({ x: -90, z: 60 }, u(beiIhr)).length === 1);
 }
 
 console.log(`${bestanden} bestanden, ${gescheitert} fehlgeschlagen`);
