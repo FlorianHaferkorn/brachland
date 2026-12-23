@@ -71,6 +71,8 @@ import { baueBaum, begrenzeBaumgruppe, verdichteBaumkrone, weltKronenform } from
 import { WOLKEN_VORGABE, baueHimmel, setzeHimmel, HIMMEL_PHYSIK_AN } from '../world/himmel.js';
 import { koppleStimmung, mischeAtmosphaere, ATMOSPHAERE_VORGABE } from '../world/atmosphaere.js';
 import { haengeMipVersatzEin } from '../world/hochskalierung.js';
+import { haengeDeckungEin } from '../world/kantenglaettung.js';
+import { haengeFigurschattenEin } from '../world/figurschatten.js';
 import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
@@ -326,6 +328,7 @@ haengeAgxLookEin(typeof location !== 'undefined'
 // D204: Nebel mit Auslauf und Höhendunst — wie der Look vor dem ersten Material einhängen.
 haengeNebelEin();
 haengeMipVersatzEin();
+haengeDeckungEin();
 /** Sonnenschatten nur dort rechnen, wo er ein sichtbares Bild erreicht (Werfer, Kartenfenster, abgewandte Flächen).
  * D729: auch im normalen Spiel, bis dahin nur in den Ortsbildern. `?schattentakt=0` zeigt den alten Weg. */
 const PCF_SPAR_AN = (ORTS_BILDTAKT_AN || ECHT || WELTLOOK_AN) && ORTSPARAMETER.get('schattentakt') !== '0';
@@ -347,6 +350,16 @@ const SCHATTENKARTE = (() => {
   const [a, h] = (roh ?? '').split(',').map(Number);
   return { aufloesung: Number.isFinite(a) && a >= 512 ? a : SCHATTEN_AUFLOESUNG, halb: Number.isFinite(h) && h >= 20 ? h : 250 };
 })();
+
+/** Tiefenversatz der Schattenkarte in Metern entlang des Lichts. Er hält den Boden frei von Selbstschatten, lässt aber auch den Schatten
+ * weg, den ein Bein direkt über der Sohle wirft. Messparameter `?schattenversatz=0.1`; Vorgabe unverändert -0,0008 von 700 m. */
+const SCHATTENVERSATZ = (() => {
+  const n = Number(ORTSPARAMETER.get('schattenversatz') ?? NaN);
+  return n >= 0 && n <= 2 ? n : .56;
+})();
+/** Ende des Schattenraums der Sonne; die Nahebene liegt bei 0,5 m (Vorgabe von three). */
+const SCHATTENFERNE = 700;
+haengeFigurschattenEin(SCHATTENFERNE - .5, SCHATTENVERSATZ);
 
 /** `?schattenart=basic|percentage|soft|variance` — Messparameter für den Schattenfilter (D464); Vorgabe `percentage`. */
 const SCHATTENART: 'basic' | 'percentage' | 'soft' | 'variance' = (() => {
@@ -4456,7 +4469,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
         shadow-camera-left={-SCHATTENKARTE.halb} shadow-camera-right={SCHATTENKARTE.halb}
         shadow-camera-top={SCHATTENKARTE.halb} shadow-camera-bottom={-SCHATTENKARTE.halb}
         shadow-camera-layers-mask={1 | (1 << SCHATTENHUELLEN_EBENE)}
-        shadow-camera-far={700} shadow-bias={-0.0008}
+        shadow-camera-far={SCHATTENFERNE} shadow-bias={-SCHATTENVERSATZ / SCHATTENFERNE}
         shadow-intensity={schatten}
       />
     </>
