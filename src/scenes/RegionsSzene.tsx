@@ -47,6 +47,7 @@ import { baueHoehenfeld, baueKachelraster, lodFuerAbstand, baueKachelGeometrie,
          hoeheAufFlaeche, spiegelAufFlaeche, aufsatzboden, type HoehenFeld, type Kachel } from '../world/lod.js';
 import { benutzeSteuerung, type Stoecke } from '../spieler/steuerung.js';
 import { BEWOHNER_AN, LAGE, type Gang as Bewohnergang } from '../bewohner/gang.js';
+import { Gespraechsbild } from './Gespraechsbild.js';
 import { blickImGespraech, useTagesgang } from './tagesfigur.js';
 import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spieler/blickneigung.js';
 import { aktionenVon } from '../spieler/eingabe.js';
@@ -2566,6 +2567,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
           ruht: begleiter.ruht, anweg: begleiter.anweg, sieht: imBild, leute: () => [...LAGE.figuren.values()].map(o => [o.x, o.z] as const) }, schritt);
         l.kurs = f.b.blick;   // D856: Der Begleiter dreht schon mit eigener Grenze.
         l.x = f.b.x; l.z = f.b.z; l.y = hoeheAn(l.x, l.z); l.tempo = f.b.tempo > 0 ? 1 : 0;
+        LAGE.begleiter.set(v.id, l);
         l.gang += (l.tempo - l.gang) * Math.min(1, schritt * 3);
         begleiter.folgt.current = f.phase !== 'steht';
         if (f.phase === 'steht') LAGE.tiere.delete(v.id); else LAGE.tiere.set(v.id, l);
@@ -7299,6 +7301,7 @@ export function RegionsSzene({
           bestaetigt={talwandelBestaetigt} onTrocken={setBeckenNahTrocken}
           weite={qualitaet.weite} rechteckig={beckenFern} />}
       {pegellatte && <FesteNetze><primitive object={pegellatte.netz} /></FesteNetze>}
+      <Gespraechsbild spieler={ref} hoeheAn={(x, z) => trittflaeche(feld).hoehe(x, z)} />
       <Spieler feld={feld} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
                ziel={ref} gier={gier} neigung={neigung}
                schritt={schritt} kollision={kollision} ausdauer={kraft} sprintAktiv={sprintAktiv}
