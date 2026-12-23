@@ -8,6 +8,17 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919 und D1100–D1149, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 46 — Rückkehrgespräche, Gesamtlauf mit Gesprächen, Bemerkungen (D1103, D1105), 23.12.2026
+
+**Commit:** Betreff „D1103“. Sichtbar nur mit `?bewohner=1`, das Aschefeld zusätzlich mit `?aschefeld=1`.
+**Was sich ändert:** Wer mit erreichtem Ziel zu einem der 16 Auftraggeber geht (alle außer der Magd), spricht mit ihm, bekommt dort den Lohn und kann den nächsten Auftrag annehmen. 40 Aufträge, 183 Gesprächsstellen. Zwei Auftragstexte sind berichtigt (`eine-fuer-den-hof`, `einmal-laeuten`). Elf Bewohner sagen im Vorbeigehen etwas (26 Sätze), damit tun es alle 17.
+**Geprüft:** `make check` grün. Jeder Weg durch jedes Gespräch in jeder Lage der Ziele endet, zahlt genau einmal und nimmt nur Offenes an. Der simulierte Gesamtlauf führt die Gespräche mit; am Ende sind dieselben Aufträge erledigt wie ohne. Ein unabhängiger KI-Leser nannte 46 Punkte, die meisten sind eingearbeitet.
+Im Browser mit Softwarebild beim Wirt: annehmen, Fundstück lesen, abholen, Folgeauftrag annehmen.
+**Nicht geprüft:** ob der Ton trifft (das entscheidet Flo), Aussehen des Gesprächsfensters. Die 26 Bemerkungen hat kein unabhängiger Leser gesehen. Der Browserdurchgang bis zu den Enden (`tools/mess/endendurchgang.ts`, D1104) ist angefangen und hat noch kein Ende erreicht.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:** (1) `?bewohner=1`, beim Wirt „Was der Tresen weiß“ annehmen, am Absetzbecken das Fundstück lesen, zurück zum Wirt: Gespräch, zwei Belohnungen, Folgeauftrag. (2) Dasselbe, aber mitten im Gespräch weggehen: Der Lohn steht danach im Ortsfenster.
+**Bewusst nicht gemacht:** Vom Leser nicht übernommen: Radiergummi des Küsters bleibt, das Hinken des Warts bleibt. Wer die zwei Molche oder das Murmeltier schon vor der Bitte gereinigt hat, sagt trotzdem „Ich suche die zwei“ und kann danach gleich abholen; eine eigene Antwort bräuchte eine neue Bedingung im Schema.
+
 ## Paket 45 — Gespräche und Tage für die übrigen neun Auftraggeber (D1102), 23.12.2026
 
 **Commit:** Betreff „D1102“. Sichtbar nur mit `?bewohner=1`, die vier im Aschefeld zusätzlich mit `?aschefeld=1`.

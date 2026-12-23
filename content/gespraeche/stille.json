@@ -1,8 +1,28 @@
 {
   "id": "stille",
-  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „was-schon-geschluepft-ist“; sonst gilt das Ortsfenster.",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „was-schon-geschluepft-ist“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 2 Aufträge.",
   "merker": {},
   "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-schon-geschluepft-ist",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-schalen-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "wer-zurueckkommt",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-spur-da"
+    },
     {
       "wenn": [
         {
@@ -155,6 +175,193 @@
               "tut": "Sie zeigt auf Ihre eigenen Fußstapfen. Auf denen sollen Sie auch wieder zurückgehen."
             }
           ]
+        }
+      ]
+    },
+    "nach-schalen-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut Ihnen auf die Hände, erst auf die eine, dann auf die andere."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Die Hände umdrehen. Sie sind leer.]",
+          "nach": "nach-schalen-leer"
+        },
+        {
+          "text": "„Ich habe nichts angefasst.“",
+          "nach": "nach-schalen-leer"
+        }
+      ]
+    },
+    "nach-schalen-leer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie greift hinter sich ins Schilf und gibt Ihnen einen Torfkern, in ein Tuch gewickelt, und eine Flasche Wasser. Das Tuch will sie wiederhaben."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-schon-geschluepft-ist",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Von welchem Tier ist die Feder?“",
+          "nach": "nach-schalen-feder"
+        },
+        {
+          "text": "[Ihr das Tuch zurückgeben und leise gehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-schalen-feder": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "heile",
+              "regent": "brutmutter"
+            }
+          ],
+          "zeilen": [
+            {
+              "tut": "Sie schreibt in den Schlamm: War vor dem Moor da. Dann zieht sie Sie am Ärmel ein Stück weiter und zeigt auf eine Spur, drei lange Zehen nach vorn."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "brutmutter"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "tut": "Sie schreibt in den Schlamm: War vor dem Moor da. Wenn die Brutwärme aufhört, kommt es vielleicht wieder."
+            },
+            {
+              "tut": "Das „vielleicht“ streicht sie durch. Dann schreibt sie es noch einmal hin."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich sage es Ihnen, wenn die Wärme aufhört.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "brutmutter"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "wer-zurueckkommt",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Ein Kranich?“",
+          "nach": "nach-spur-nickt",
+          "wenn": [
+            {
+              "art": "heile",
+              "regent": "brutmutter"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "wer-zurueckkommt",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "[Leise weggehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-spur-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hält Ihnen den Arm hin, dass Sie stehen bleiben. Vor Ihren Stiefeln ist eine Spur im Schlamm, drei lange Zehen nach vorn."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ein Kranich?“",
+          "nach": "nach-spur-nickt"
+        },
+        {
+          "text": "[Sich hinhocken und die Spur anschauen.]",
+          "nach": "nach-spur-hocken"
+        }
+      ]
+    },
+    "nach-spur-hocken": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hockt sich dazu. In den Abdrücken steht noch nicht einmal Wasser."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ein Kranich?“",
+          "nach": "nach-spur-nickt"
+        }
+      ]
+    },
+    "nach-spur-nickt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie nickt, dreimal, viermal. Dann sucht sie in ihrer Tasche und gibt Ihnen eine Wurzel, die scharf riecht, und eine Flasche Wasser."
+            },
+            {
+              "tut": "Neben die Spur schreibt sie: Einer. Bitte außen herum."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "wer-zurueckkommt",
+          "tat": "abschliessen"
         }
       ]
     },

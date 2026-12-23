@@ -91,5 +91,35 @@
         }
       ]
     }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "trocken-bis-zum-fruehjahr",
+          "lage": "abgeholt"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Beim Acker steht bloß noch eine Lacke."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.44
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Außen herum. Da ist frisch gestochen."
+        }
+      ]
+    }
   ]
 }

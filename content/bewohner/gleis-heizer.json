@@ -63,5 +63,61 @@
         }
       ]
     }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "feuer-aus",
+          "lage": "abgeholt"
+        },
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.5
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Heute bin ich erst um sieben aufgewacht. Um sieben!"
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "nicht",
+          "b": {
+            "art": "regent",
+            "regent": "werksleib"
+          }
+        },
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Haben Sie es auch klopfen hören, heute früh?"
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.4,
+          "bis": 0.74
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Heben Sie die Füße, da liegt noch eine Schwelle quer."
+        }
+      ]
+    }
   ]
 }

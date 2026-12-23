@@ -24,6 +24,14 @@ Zwei Dateien je Bewohner, kein Code. Lauffähiges Muster: `../../tests/vorlagen/
 Eine Antwort, deren Ziel gerade nichts Neues zu sagen hat, steht nicht zur Wahl. Darum bekommt jede Frage, die öfter
 gestellt werden soll, mehrere Fassungen.
 
+## Rückkehrgespräch (D1103)
+
+Ein Einstieg mit `{ "art": "auftrag", "auftrag": …, "lage": "erfuellt" }`, vor allen anderen Einstiegen, führt auf
+`nach-<kürzel>-da`. Der Knoten, in dem gedankt wird, trägt die Folge `abschliessen` und nennt den Lohn. Wer vorher
+weggeht, holt ihn im Ortsfenster ab. Der Folgeauftrag kommt aus dem Gespräch, als Antwort mit `annehmen`; ist sein Ziel
+schon erreicht, springt eine zweite Antwort in sein Rückkehrgespräch. Absagen brauchen dann dieselbe Bedingung wie die
+Zusage, sonst sagt der Spieler ab, was er schon getan hat. Geprüft in `../../tests/rueckkehrgespraeche.test.ts`.
+
 ## Bedingungen (`wenn`, alle müssen gelten)
 
 `merker` (`vorHeute` = erst am nächsten Morgen, `bei` = im Gedächtnis eines anderen), `gespraeche`, `pause`, `tageszeit`, `taetigkeit`,

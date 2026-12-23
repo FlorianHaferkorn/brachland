@@ -86,5 +86,34 @@
         }
       ]
     }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Unfälle bitte am Tor melden. Also bei mir."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.74
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Bei mir stehen Sie noch als drinnen."
+        }
+      ]
+    }
   ]
 }

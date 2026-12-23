@@ -148,5 +148,35 @@
         }
       ]
     }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-am-stollen-steht",
+          "lage": "abgeholt"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Vier Dübel! Das hab ich gestern gleich dem Vorarbeiter erzählt, und der hat gesagt, es waren drei."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.8
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Mein Knie sagt, morgen regnet es. Gestern hat es das auch schon gesagt."
+        }
+      ]
+    }
   ]
 }

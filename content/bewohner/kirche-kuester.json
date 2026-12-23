@@ -86,5 +86,35 @@
         }
       ]
     }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "einmal-laeuten",
+          "lage": "abgeholt"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Haben Sie es gehört? Es war, also, es war zweimal. Mir ist das Seil ausgekommen."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.76
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Nicht da herein, bitte, da hab ich gerade gekehrt."
+        }
+      ]
+    }
   ]
 }

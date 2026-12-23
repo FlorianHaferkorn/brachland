@@ -1,8 +1,28 @@
 {
   "id": "wart",
-  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 7 (A-80). Führt einmal zum Auftrag „was-noch-drin-liegt“; sonst gilt das Ortsfenster.",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 7 (A-80). Führt einmal zum Auftrag „was-noch-drin-liegt“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 2 Aufträge.",
   "merker": {},
   "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-noch-drin-liegt",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-mauer-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-am-stollen-steht",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-tafel-da"
+    },
     {
       "wenn": [
         {
@@ -142,6 +162,274 @@
           "zeilen": [
             {
               "sagt": "Jaja, die läuft nicht weg. Hoffe ich halt."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-mauer-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da sind Sie ja! Und, steht sie noch, die Mauer?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die steht. Da wackelt nichts.“",
+          "nach": "nach-mauer-steht"
+        },
+        {
+          "text": "„Es ist ein Loch drin, so groß wie eine Faust.“",
+          "nach": "nach-mauer-loch"
+        }
+      ]
+    },
+    "nach-mauer-steht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Und da hat der Vorarbeiter gesagt, die hält keine zwei Winter! An einem Vormittag haben wir die hochgezogen, zu viert."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ein Loch ist drin, so groß wie eine Faust.“",
+          "nach": "nach-mauer-loch"
+        }
+      ]
+    },
+    "nach-mauer-loch": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ein Loch! Und da sieht man hinein? Liegt das Seil weit hinten?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Nein, gleich dahinter.“",
+          "nach": "nach-mauer-haken"
+        }
+      ]
+    },
+    "nach-mauer-haken": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann warten Sie einmal, das haben wir gleich."
+            },
+            {
+              "tut": "Es dauert dann doch. Als er zurückkommt, hinkt er und hat Seil, Geschirr und Eisen über der Schulter."
+            },
+            {
+              "sagt": "Mit dem Fleischhaken! Stück für Stück durch das Loch. Bloß meine Brotzeitdose, die geht nicht durch."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-noch-drin-liegt",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wie kommt man an die Dose?“",
+          "nach": "nach-mauer-dose"
+        },
+        {
+          "text": "„Und der obere Stollen?“",
+          "nach": "nach-mauer-oben",
+          "wenn": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-am-stollen-steht",
+              "lage": "offen"
+            }
+          ]
+        },
+        {
+          "text": "„Danke für das Seil.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-mauer-dose": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Mit der Stange, für den Schlussstein. Die hat mein Vorarbeiter, und der rückt sie nicht heraus, der hat mir früher schon die Brotzeit mit der Uhr gestoppt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und der obere Stollen?“",
+          "nach": "nach-mauer-oben",
+          "wenn": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-am-stollen-steht",
+              "lage": "offen"
+            }
+          ]
+        },
+        {
+          "text": "„Guten Appetit trotzdem.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-mauer-oben": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, wenn Sie das Seil schon haben! Der obere Stollen ist offen, der liegt gleich unterm Grat. Da hängt eine Tafel, und ich möchte wissen, ob man die noch lesen kann."
+            },
+            {
+              "sagt": "Entweder die Wand hinauf oder den alten Almweg außen herum."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich schaue sie mir an.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "finde",
+                "fragment": "oberstollen"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-am-stollen-steht",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Die kann man noch lesen. Ich war schon oben.“",
+          "nach": "nach-tafel-lesbar",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "oberstollen"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-am-stollen-steht",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Heute nicht mehr.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-tafel-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Grüß Gott! Kann man sie noch lesen?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ja, jedes Wort.“",
+          "nach": "nach-tafel-lesbar"
+        },
+        {
+          "text": "„Drinnen fehlt ein Kanister.“",
+          "nach": "nach-tafel-kanister"
+        }
+      ]
+    },
+    "nach-tafel-kanister": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Drinnen? Von drinnen hab ich gar nichts gesagt."
+            },
+            {
+              "sagt": "Die Tafel hab ich gemeint."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die kann man noch lesen.“",
+          "nach": "nach-tafel-lesbar"
+        }
+      ]
+    },
+    "nach-tafel-lesbar": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die hab ich selber aufgehängt, mit vier Dübeln! Drei hätten auch gereicht."
+            },
+            {
+              "sagt": "Und die Ampulle da, die hab ich in der Jacke gefunden, die muss von oben sein. Nehmen Sie die mit, und zwei Verbände."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-am-stollen-steht",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wie lange war die schon in Ihrer Jacke?“",
+          "nach": "nach-tafel-jacke"
+        },
+        {
+          "text": "[Die Ampulle einstecken.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-tafel-jacke": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Achtzehn Jahre halt. Das ist die für den Sonntag, die hab ich nicht so oft an."
             }
           ]
         }

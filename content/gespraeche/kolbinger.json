@@ -1,8 +1,48 @@
 {
   "id": "kolbinger",
-  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „das-kesselbuch“; sonst gilt das Ortsfenster.",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „das-kesselbuch“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 4 Aufträge.",
   "merker": {},
   "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "das-kesselbuch",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-buch-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "wo-der-dachs-war",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-dachs-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "feuer-aus",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-feuer-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "kalter-ofen",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-kalt-da"
+    },
     {
       "wenn": [
         {
@@ -226,6 +266,603 @@
         {
           "text": "„Und seitdem ist im Werk alles aus?“",
           "nach": "klopfen"
+        }
+      ]
+    },
+    "nach-buch-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das Buch, liegt das noch dort?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ja. Ihr letzter Eintrag ist vom 22. Oktober.“",
+          "nach": "nach-buch-eintrag"
+        },
+        {
+          "text": "„Nach Ihnen hat einer weitergeschrieben. Jeden Tag Druck 11.“",
+          "nach": "nach-buch-weiter"
+        }
+      ]
+    },
+    "nach-buch-eintrag": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Feuer aus um 5.40 Uhr. Den Schlüssel hab ich beim Pförtner abgegeben, der hat noch gefragt, ob ich einen Schnaps mag."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Darunter geht es weiter. Jeden Tag Druck 11.“",
+          "nach": "nach-buch-weiter"
+        }
+      ]
+    },
+    "nach-buch-weiter": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Druck elf? Nein. Das geht nicht, da muss ja einer schaufeln."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Drei Bücher liegen noch daneben. Auch voll.“",
+          "nach": "nach-buch-voll"
+        }
+      ]
+    },
+    "nach-buch-voll": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Drei."
+            },
+            {
+              "tut": "Er legt die Feile weg."
+            },
+            {
+              "sagt": "Das Speisewasser kriegen Sie, das hab ich versprochen. Das ist noch das gute, das hat keinen Kalk gemacht."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "das-kesselbuch",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wer war denn sonst noch im Kesselhaus?“",
+          "nach": "nach-buch-dachs"
+        },
+        {
+          "text": "„Vielleicht ein Kollege.“",
+          "nach": "nach-buch-kollege"
+        }
+      ]
+    },
+    "nach-buch-kollege": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Huber ist gestorben, und der andere mag nicht einmal seinen eigenen Ofen einheizen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und sonst war da keiner?“",
+          "nach": "nach-buch-dachs"
+        },
+        {
+          "text": "[Ihn überlegen lassen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-buch-dachs": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ein Dachs. Der hat unterm Kesselhaus gewohnt, wegen der Wärme, dem hab ich immer die Rinden hingelegt."
+            },
+            {
+              "sagt": "Sein Eingang müsste am Fuß der Halde sein, vom Werkstor aus am Zaun entlang. Wenn da noch Haare dranhängen, nehmen Sie eine Tüte mit. Nur so."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich schaue nach.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "finde",
+                "fragment": "dachsbau"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "wo-der-dachs-war",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Da war ich schon. Am Eingang hängt Winterhaar.“",
+          "nach": "nach-dachs-haar",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "dachsbau"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "wo-der-dachs-war",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Ein Dachs schaufelt keine Kohle.“",
+          "nach": "nach-buch-nein"
+        }
+      ]
+    },
+    "nach-buch-nein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein. Das weiß ich auch."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-dachs-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Waren Sie an der Halde?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Am Eingang hängt noch Winterhaar.“",
+          "nach": "nach-dachs-haar"
+        },
+        {
+          "text": "„Die Röhre geht zum Kesselhaus und wird immer breiter.“",
+          "nach": "nach-dachs-roehre"
+        }
+      ]
+    },
+    "nach-dachs-haar": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Grau, gell? Im Oktober ist der immer so dick gewesen, dass er beim Hineingehen stecken geblieben ist."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die Röhre geht zum Kesselhaus und wird immer breiter.“",
+          "nach": "nach-dachs-roehre"
+        }
+      ]
+    },
+    "nach-dachs-roehre": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Freilich geht die da hinüber, da war es ja warm. Aber breiter, wie breit denn?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Viel zu breit für einen Dachs.“",
+          "nach": "nach-dachs-breit"
+        }
+      ]
+    },
+    "nach-dachs-breit": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich bin damals einfach heimgegangen. Dem hab ich ja nicht sagen können, dass jetzt keiner mehr heizt."
+            },
+            {
+              "sagt": "Haar war auch noch da, gell? Das behalten Sie. Ich hab bloß wissen wollen, ob es noch eins gibt."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "wo-der-dachs-war",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann ist er das im Kesselhaus.“",
+          "nach": "nach-dachs-feuer"
+        },
+        {
+          "text": "[Sich zu ihm setzen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-dachs-feuer": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "werksleib"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Ja. Dann klopft es morgen in der Früh auch nicht mehr."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "werksleib"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Gehen Sie hin und machen Sie das Feuer aus. Ich würde ja mitgehen, aber bis ich über die Gleise bin, ist es Abend."
+            },
+            {
+              "sagt": "Und wenn es anders geht als mit Gewalt, dann, na ja. Das sehen Sie dann schon."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich mache es aus.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "werksleib"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "feuer-aus",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Es ist schon aus.“",
+          "nach": "nach-feuer-aus",
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "werksleib"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "feuer-aus",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das muss ein anderer machen.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "werksleib"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-feuer-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie waren drüben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das Feuer ist aus.“",
+          "nach": "nach-feuer-aus"
+        },
+        {
+          "text": "„Ja. Klopfen wird es jetzt nicht mehr.“",
+          "nach": "nach-feuer-klopfen"
+        }
+      ]
+    },
+    "nach-feuer-klopfen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein. Aber ich bin immer davon aufgewacht. Jetzt brauche ich einen Wecker."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das Feuer ist aus.“",
+          "nach": "nach-feuer-aus"
+        }
+      ]
+    },
+    "nach-feuer-aus": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Um wie viel Uhr?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das habe ich nicht aufgeschrieben.“",
+          "nach": "nach-feuer-uhr"
+        },
+        {
+          "text": "„Vorhin.“",
+          "nach": "nach-feuer-uhr"
+        }
+      ]
+    },
+    "nach-feuer-uhr": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das muss man aber aufschreiben."
+            },
+            {
+              "tut": "Er macht die Werkzeugkiste auf und holt zwei Verbände heraus."
+            },
+            {
+              "sagt": "Die sind für Sie. Man verbrennt sich da drüben ja so leicht."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "feuer-aus",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und der Dachs?“",
+          "nach": "nach-feuer-rinden",
+          "wenn": [
+            {
+              "art": "auftrag",
+              "auftrag": "kalter-ofen",
+              "lage": "offen"
+            }
+          ]
+        },
+        {
+          "text": "„Dann schreiben Sie: am Abend.“",
+          "nach": "nach-feuer-abend"
+        }
+      ]
+    },
+    "nach-feuer-abend": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Am Abend. Na ja. Beim alten Schichtführer hätte es das nicht gegeben."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-feuer-rinden": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Dem hab ich versprochen, dass ich im Herbst wieder Rinden bringe. Das war halt so dahergeredet."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "werksleib"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Dem hab ich versprochen, dass ich im Herbst wieder Rinden bringe. Das war halt so dahergeredet."
+            },
+            {
+              "sagt": "Wenn es drüben kalt bleibt, sagen Sie mir Bescheid."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich sage Bescheid.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "werksleib"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "kalter-ofen",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Es ist kalt. Und unterm Kessel liegt frisches Laub.“",
+          "nach": "nach-kalt-laub",
+          "wenn": [
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "kalter-ofen",
+              "tat": "annehmen"
+            }
+          ]
+        }
+      ]
+    },
+    "nach-kalt-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist es kalt drüben?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Kalt. Und unterm Kessel liegt frisches Laub.“",
+          "nach": "nach-kalt-laub"
+        },
+        {
+          "text": "„Die Rohre knacken noch.“",
+          "nach": "nach-kalt-knacken"
+        }
+      ]
+    },
+    "nach-kalt-knacken": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das ist bloß das Eisen, das zieht sich zusammen. Bis morgen ist das fertig."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Unterm Kessel liegt frisches Laub.“",
+          "nach": "nach-kalt-laub"
+        }
+      ]
+    },
+    "nach-kalt-laub": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das zieht er rückwärts hinein, und die Hälfte bleibt ihm am Eingang liegen. Da hab ich ihm immer nachgekehrt."
+            },
+            {
+              "sagt": "Das Akkuherz ist für Sie. Und ich muss jetzt schauen, ob ich noch einen Käse daheim hab."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "kalter-ofen",
+          "tat": "abschliessen"
         }
       ]
     },

@@ -86,5 +86,50 @@
         }
       ]
     }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "So kommen Sie mir nicht an die Brote!"
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-baut-an",
+          "lage": "abgeholt"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Der Haufen ist immer noch da! Ich hab schon dreimal geschaut."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "nicht",
+          "b": {
+            "art": "regent",
+            "regent": "werksleib"
+          }
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Nicht unter das Band stellen! Da fällt immer was herunter."
+        }
+      ]
+    }
   ]
 }

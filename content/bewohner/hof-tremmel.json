@@ -91,5 +91,34 @@
         }
       ]
     }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "So gehen Sie mir nicht in den Stall."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.8
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Tor zu!"
+        }
+      ]
+    }
   ]
 }

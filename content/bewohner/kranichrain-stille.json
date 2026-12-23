@@ -96,5 +96,35 @@
         }
       ]
     }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "wer-zurueckkommt",
+          "lage": "abgeholt"
+        }
+      ],
+      "zeilen": [
+        {
+          "tut": "Sie hält zwei Finger hoch und zeigt dann ins Schilf."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.18,
+          "bis": 0.8
+        }
+      ],
+      "zeilen": [
+        {
+          "tut": "Sie legt den Finger an die Lippen und geht einen Schritt zur Seite, dass Sie vorbeikönnen."
+        }
+      ]
+    }
   ]
 }

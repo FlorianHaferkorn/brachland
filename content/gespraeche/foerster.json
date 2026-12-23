@@ -1,8 +1,28 @@
 {
   "id": "foerster",
-  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 6 (A-80). Führt einmal zum Auftrag „ein-schwieriger-nachbar“; sonst gilt das Ortsfenster.",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 6 (A-80). Führt einmal zum Auftrag „ein-schwieriger-nachbar“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 2 Aufträge.",
   "merker": {},
   "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "bis-zur-kante",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-fels-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "ein-schwieriger-nachbar",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-keiler-da"
+    },
     {
       "wenn": [
         {
@@ -184,6 +204,177 @@
           "zeilen": [
             {
               "sagt": "Ist recht. Ich setze derweil noch einmal nach."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-fels-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Haben Sie es gefunden, das am Felsband? Zeigt es irgendwo hin?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Den Hang hinauf, vom Tal weg.“",
+          "nach": "nach-fels-hinauf"
+        },
+        {
+          "text": "„Drei Kerben sind auch dabei.“",
+          "nach": "nach-fels-kerben"
+        }
+      ]
+    },
+    "nach-fels-kerben": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Drei Nächte also. Und kein Feuer, das hätte man von hier gesehen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der Pfeil zeigt den Hang hinauf.“",
+          "nach": "nach-fels-hinauf"
+        }
+      ]
+    },
+    "nach-fels-hinauf": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann ist er aus meinem Revier draußen."
+            },
+            {
+              "sagt": "Da oben zieht es, nehmen Sie den Zunder mit. Und einen Verband."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "bis-zur-kante",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wissen Sie, wer das war?“",
+          "nach": "nach-fels-wer"
+        },
+        {
+          "text": "„Soll ich ihm nachgehen?“",
+          "nach": "nach-fels-nach"
+        }
+      ]
+    },
+    "nach-fels-wer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da müssten Sie wen anderen fragen."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-fels-nach": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wenn einer einen Pfeil macht, dann will er, dass man ihm nachgeht. Oder er will, dass man in die Richtung schaut. Bei uns waren die Wilderer auch nicht dumm."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-keiler-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da drüben ist einer gegangen, und da hinten ein anderer. Jeder für sich, so gehört sich das."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann ist der Befall heraus.“",
+          "nach": "nach-keiler-halfter"
+        },
+        {
+          "text": "„Und die Tannen?“",
+          "nach": "nach-keiler-tannen"
+        }
+      ]
+    },
+    "nach-keiler-tannen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Stehen. Zwei sind schief, aber da kann der Keiler nichts dafür, da war es schon dunkel beim Setzen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und das Ross?“",
+          "nach": "nach-keiler-halfter"
+        }
+      ]
+    },
+    "nach-keiler-halfter": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das Halfter hab ich gleich mitgenommen. Fetten müsste man es noch."
+            },
+            {
+              "sagt": "Das Ross geht weit herum, wo es heute steht, weiß ich nicht. Befallen ist es auch. Bevor das nicht heraus ist, lässt es sich kein Halfter anlegen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "ein-schwieriger-nachbar",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wie heißt es?“",
+          "nach": "nach-keiler-name"
+        },
+        {
+          "text": "„Danke für das Halfter.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-keiler-name": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Liesl. Aber hören tut es da nicht drauf."
             }
           ]
         }

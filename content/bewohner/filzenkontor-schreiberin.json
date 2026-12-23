@@ -86,5 +86,34 @@
         }
       ]
     }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Bitte nicht auf die Liste tropfen."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.76
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Gehen Sie bitte links vorbei. Rechts muss ich noch zählen."
+        }
+      ]
+    }
   ]
 }

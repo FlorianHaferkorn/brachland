@@ -68,5 +68,53 @@
         }
       ]
     }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Waschen Sie das nicht im Graben aus, das brennt! Vorn an der Hütte steht ein Eimer."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "wenn-die-brutwaerme-nachlaesst",
+          "lage": "abgeholt"
+        },
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.45
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Heute früh hat es einen Nebel gehabt, so einen richtig kalten. Den haben wir ewig nicht gehabt."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.74
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Auf den Brettern bleiben! Das dritte wackelt."
+        }
+      ]
+    }
   ]
 }

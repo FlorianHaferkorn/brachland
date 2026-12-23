@@ -1,8 +1,28 @@
 {
   "id": "bursche",
-  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 5 (A-80). Führt einmal zum Auftrag „wer-wirklich-kommt“; sonst gilt das Ortsfenster.",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 5 (A-80). Führt einmal zum Auftrag „wer-wirklich-kommt“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 2 Aufträge.",
   "merker": {},
   "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "schritte-auf-der-strasse",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-fuechse-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "wer-wirklich-kommt",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-stadel-da"
+    },
     {
       "wenn": [
         {
@@ -200,6 +220,221 @@
           "zeilen": [
             {
               "sagt": "Ja. Das denk ich auch."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-fuechse-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie hab ich schon von der Straße her gehört. Sie treten mit dem linken Fuß fester auf, wissen Sie das?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die Füchse kommen nicht mehr.“",
+          "nach": "nach-fuechse-weg"
+        },
+        {
+          "text": "„Und die Füchse?“",
+          "nach": "nach-fuechse-hoeren"
+        }
+      ]
+    },
+    "nach-fuechse-hoeren": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nichts. Also, vorhin hab ich gemeint, da ist einer, aber das war bloß der Wirt, der hat eine Kiste abgestellt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die kommen nicht mehr.“",
+          "nach": "nach-fuechse-weg"
+        }
+      ]
+    },
+    "nach-fuechse-weg": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Alle vier? Dann hört man jetzt ja, wenn wirklich einer kommt."
+            },
+            {
+              "sagt": "Da, zwei Flaschen Wasser. Das ist von ganz oben, da bin ich selber hinaufgestiegen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "schritte-auf-der-strasse",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Auf wen warten Sie denn?“",
+          "nach": "nach-fuechse-wen"
+        },
+        {
+          "text": "„Schlafen Sie gut.“",
+          "nach": "nach-fuechse-schlafen"
+        }
+      ]
+    },
+    "nach-fuechse-wen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Auf keinen. Ich hab es bloß so gesagt."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-fuechse-schlafen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Also, probieren kann ich es ja."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-stadel-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Waren Sie im Stadel?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Da hat einer im Heu geschlafen.“",
+          "nach": "nach-stadel-heu"
+        },
+        {
+          "text": "„Der Spieß liegt noch dort. Er ist gebrochen.“",
+          "nach": "nach-stadel-spiess"
+        }
+      ]
+    },
+    "nach-stadel-heu": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Hab ich es mir doch gedacht! Der schläft da, wenn es ihm zu spät wird."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Sein Spieß liegt noch dort. Er ist gebrochen.“",
+          "nach": "nach-stadel-spiess"
+        }
+      ]
+    },
+    "nach-stadel-spiess": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Schaft, oder? Weil die Spitze, die war gut, die hab ich ja selber geschliffen."
+            },
+            {
+              "sagt": "Den Schaft hätte man auch anschauen müssen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Vier Füchse sind hinein, und keiner heraus.“",
+          "nach": "nach-stadel-spuren"
+        },
+        {
+          "text": "„Im Heu ist einer gelegen, mit dem Kopf zum Hang.“",
+          "nach": "nach-stadel-hang"
+        }
+      ]
+    },
+    "nach-stadel-spuren": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Irgendwo müssen die wieder heraus sein. Hinten vielleicht. Haben Sie hinten geschaut?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Nein. Aber im Heu ist einer gelegen, mit dem Kopf zum Hang.“",
+          "nach": "nach-stadel-hang"
+        }
+      ]
+    },
+    "nach-stadel-hang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Zum Hang."
+            },
+            {
+              "sagt": "Dann wollte er in der Früh hinauf und gar nicht zum Wasser. Dann hab ich die ganze Zeit in die falsche Richtung gehorcht."
+            },
+            {
+              "sagt": "Den Verband und den Sud nehmen Sie. Das hab ich für ihn hergerichtet, aber ich kann noch mal was machen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "wer-wirklich-kommt",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Rufen Sie halt einmal hinauf.“",
+          "nach": "nach-stadel-rufen"
+        },
+        {
+          "text": "[Mit ihm zum Hang hinaufhorchen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-stadel-rufen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, nachher. Wenn der Wind weg ist."
             }
           ]
         }

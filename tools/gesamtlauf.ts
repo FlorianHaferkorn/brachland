@@ -9,13 +9,21 @@
  * Im Œntal kommt nach jeder Rast ein Mensch aus einem Wegelager dazu. Verhärtete stehen da wie mit dem Patch D898.
  * Seit D913 dazu: Kräuter und Bruchstücke pflücken, Dauersude kochen, Techniken lernen, Kleidung anziehen, sterben und das
  * Bündel holen, und mit der Schmiedin nur über Waffen reden, die man gefunden hat.
+ * Seit D1103 redet der Lauf mit den Auftraggebern: Gespräch vor Ortsfenster, zufällige Antworten, mal geht er mittendrin.
+ * Jeder folgt dabei seinem Tag, die Uhr läuft weiter.
  * Nicht enthalten: Wege, Kampfausgang. Der Verlust je Kampf ist gewürfelt.
  *
  *     npx tsx tools/gesamtlauf.ts [Läufe]
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Auftrag, Fragment, Gegenstand, Oekonomie, Regent, Region, ReinigenDaten, Revierkarte } from '../src/data/schema.js';
+import { Auftrag, Bewohner, Fragment, Gegenstand, Gespraech, Oekonomie, Regent, Region, ReinigenDaten, Revierkarte } from '../src/data/schema.js';
+import type { Augenblick } from '../src/bewohner/bedingungen.js';
+import { Tagesgang } from '../src/bewohner/gang.js';
+import { mitBewohner, vonBewohner } from '../src/bewohner/gedaechtnis.js';
+import { antworte, beende, beginne, hatAnliegen, type Schritt } from '../src/bewohner/gespraech.js';
+import { Spieluhr } from '../src/bewohner/uhr.js';
+import { holeAb, nimmAn } from '../src/spiel/auftraege.js';
 import { materialVonGetoeteten } from '../src/spiel/begegnungen.js';
 import { falle, hebeAuf, vomTraeger } from '../src/spiel/buendel.js';
 import { koche, sudeBei, vitalwerte } from '../src/spiel/dauersude.js';
@@ -51,6 +59,12 @@ const BEIGABEN = OEKONOMIE.brauen.beigaben.map(b => b.gegenstand);
 const FRAGMENTE = alle('fragmente').map(f => Fragment.parse(f));
 const AXT = OEKONOMIE.fundwaffen.waffen.find(f => f.waffe === 'axt')!;
 
+const LEUTE = new Map(alle('bewohner').map(b => Bewohner.parse(b)).map(b => [b.ort, b])), REDEN = new Map(alle('gespraeche').map(g => Gespraech.parse(g)).map(g => [g.id, g]));
+const AUFTRAG = new Map(QUELLEN.auftraege.map(x => [x.id, x]));
+const AUFTRAEGE_JE = new Map(QUELLEN.auftraege.map(x => [x.geber, QUELLEN.auftraege.filter(y => y.geber === x.geber)]));
+/** So oft spricht man jemanden ohne Ortsfenster (die Magd) an, bis er sein Anliegen loswird. */
+const ANLAEUFE = 12;
+
 /** Ohne Fänge: Wer fängt, spielt den alten Rundenkampf und lässt die übrigen Tiere stehen. */
 export const SPIELWEISEN: readonly Wesen[] = [
   { name: 'tötet alles', toetet: 1, faengt: 0, regent: 'sieg', kaempfe: 2500, zuerst: 'jagen' },
@@ -63,13 +77,67 @@ export interface Gesamtlauf extends Lauf {
   /** Verstöße gegen das, was immer gelten muss. */
   fehler: string[];
   schlucke: number; tauschgeschaefte: number; tode: number;
+  /** Gespräche, davon mittendrin verlassen; Aufträge, die im Gespräch angenommen und abgeholt wurden. */
+  reden: { gespraeche: number; abgebrochen: number; angenommen: string[]; abgeholt: string[]; knoten: Set<string> };
 }
 
 /** `ohneBuch`: Gegenprobe, der Tausch der Schmiedin bleibt zu wie vor D902. */
-export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBuch = false, ohneFunde = false): Gesamtlauf {
+export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBuch = false, ohneFunde = false, stumm = false): Gesamtlauf {
   const fehler = new Set<string>();
   let leben = 1, uhr = 1, schlucke = 0, tauschgeschaefte = 0, tode = 0, ort = { x: 0, z: 0 }, a = saat * 7919;
   const wurf = () => { a = (Math.imul(a, 1103515245) + 12345) >>> 0; return (a >>> 8) / 16777216; };
+
+  // Eigene Würfel, damit derselbe Lauf mit und ohne Gespräche vergleichbar bleibt.
+  let rw = saat * 104729;
+  const redewurf = () => { rw = (Math.imul(rw, 1103515245) + 12345) >>> 0; return (rw >>> 8) / 16777216; };
+  const spieluhr = new Spieluhr(.26), gaenge = new Map<string, Tagesgang>();
+  const reden: Gesamtlauf['reden'] = { gespraeche: 0, abgebrochen: 0, angenommen: [], abgeholt: [], knoten: new Set() };
+  const sprich: Systeme['sprich'] = (stand, geber, lageVon) => {
+    const b = LEUTE.get(geber), d = REDEN.get(b?.gespraech ?? '');
+    let s = stand;
+    if (!b || !d) { fehler.add(`${geber} hat kein Gespräch`); return { stand: {}, fenster: true }; }
+    const [sued, west, nord, ost] = QUELLEN.regionen.find(r => r.id === stand.region)!.bbox;
+    const augenblick = (): Augenblick => ({
+      welt: { fragmente: s.fragmente, regenten: s.regenten, geheilt: s.geheilt, auftraege: s.auftraege, besiegt: s.besiegt, gereinigt: s.gereinigt, begegnungen: s.begegnungen ?? [] },
+      auftrag: id => (AUFTRAG.has(id) ? lageVon(id, s) : 'gesperrt'), gedaechtnis: vonBewohner(s.bewohner, b.id), andere: x => vonBewohner(s.bewohner, x),
+      tag: spieluhr.stand, jetztMs: uhr, waffe: redewurf() < .1, tut: 'stehen',
+    });
+    const schreibe = (x: Schritt) => {
+      s = { ...s, bewohner: mitBewohner(s.bewohner, spieluhr.stand, b.id, x.gedaechtnis) };
+      if (x.lauf) reden.knoten.add(`${d.id}/${x.lauf.knoten}`);
+      for (const w of x.wirkungen) {
+        if (w.art === 'gib') { s = { ...s, beutel: { ...s.beutel, [w.gegenstand]: (s.beutel[w.gegenstand] ?? 0) + w.anzahl } }; continue; }
+        if (w.art !== 'auftrag') continue;
+        const l = lageVon(w.auftrag, s), soll = w.tat === 'annehmen' ? 'offen' : 'erfuellt';
+        // Wie `main.tsx`: Zweimal annehmen oder abholen tut nichts, bleibt aber ein Fehler im Gespräch.
+        if (l !== soll) { fehler.add(`${d.id}: ${w.tat} „${w.auftrag}“, das ist ${l}`); continue; }
+        s = { ...s, ...(w.tat === 'annehmen' ? nimmAn(s, w.auftrag) : holeAb(s, AUFTRAG.get(w.auftrag)!)) };
+        (w.tat === 'annehmen' ? reden.angenommen : reden.abgeholt).push(w.auftrag);
+      }
+    };
+    const gang = gaenge.get(geber) ?? new Tagesgang(b, spieluhr, ([lat, lon]) => [(lon - west) / (ost - west) * 4000, (nord - lat) / (nord - sued) * 4000], augenblick);
+    gaenge.set(geber, gang);
+    for (let n = 0; n < ANLAEUFE; n++) {
+      // Der Weg hierher: ein paar Minuten bis ein halber Tag.
+      spieluhr.stelle(spieluhr.stand + .01 + redewurf() * .5);
+      const wo = gang.jetzt(0), a = (): Augenblick => ({ ...augenblick(), tut: wo.tut, platz: wo.platz });
+      if (!Number.isFinite(wo.x + wo.z)) fehler.add(`${geber} steht nirgends`);
+      if (b.fenster && !hatAnliegen(d, a())) return { stand: s, fenster: true };
+      reden.gespraeche++;
+      let x = beginne(d, a());
+      schreibe(x);
+      for (let k = 0; x.lauf; k++) {
+        if (k > 40) { fehler.add(`${d.id}: Gespräch ohne Ende`); break; }
+        const danach = { ...a(), gedaechtnis: x.gedaechtnis };
+        if (redewurf() < .06) { reden.abgebrochen++; schreibe(beende(danach)); break; }
+        x = antworte(d, x.lauf.antworten[Math.floor(redewurf() * x.lauf.antworten.length)], danach);
+        schreibe(x);
+      }
+      if (!b.fenster && AUFTRAEGE_JE.get(geber)!.every(x => !['offen', 'erfuellt'].includes(lageVon(x.id, s)))) break;
+    }
+    if (b.fenster) fehler.add(`${geber}: das Ortsfenster öffnet nach ${ANLAEUFE} Gesprächen nicht`);
+    return { stand: s, fenster: false };
+  };
 
   const pruefe = (s: Spielstand) => {
     for (const [g, n] of Object.entries(s.beutel)) {
@@ -114,6 +182,7 @@ export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBu
   };
 
   const systeme: Systeme = {
+    ...(!stumm && { sprich }),
     ohneKampf: istKleintier,
     bereite: s => {
       let neu = s;
@@ -166,9 +235,9 @@ export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBu
       pruefe(neu);
       return neu;
     },
-    felder: ['beutel', 'marke', 'reviere', 'waffenStufen', 'getauscht', 'ruhelohn', 'flasche', 'begegnungen', 'gepflueckt', 'gebraut', 'gelernt', 'kleidung', 'buendel', 'funde'],
+    felder: ['beutel', 'marke', 'reviere', 'waffenStufen', 'getauscht', 'ruhelohn', 'flasche', 'begegnungen', 'gepflueckt', 'gebraut', 'gelernt', 'kleidung', 'buendel', 'funde', 'bewohner'],
   };
-  return { ...spieleDurch(bestand, wesen, saat, undefined, undefined, systeme), fehler: [...fehler], schlucke, tauschgeschaefte, tode };
+  return { ...spieleDurch(bestand, wesen, saat, undefined, undefined, systeme), fehler: [...fehler], schlucke, tauschgeschaefte, tode, reden };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
@@ -187,7 +256,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
         waffen: WAFFEN.map(x => mittel(l => l.stand.waffenStufen?.[x] ?? 0)), flasche: [mittel(l => flascheninhalt(l.stand).hoechstens), mittel(l => flascheninhalt(l.stand).staerke * 100)],
         vital: [mittel(l => vitalwerte(l.stand).leben), mittel(l => vitalwerte(l.stand).ausdauer)], techniken: mittel(l => l.stand.gelernt?.length ?? 0), einsichtUebrig: mittel(l => freieEinsicht(l.stand, QUELLEN)),
         tode: mittel(l => l.tode), buendelDraussen: mittel(l => l.stand.buendel?.length ?? 0), ohneWaffe: mittel(l => fehlendeWaffen(l.stand).length),
-        schlucke: mittel(l => l.schlucke), tausch: mittel(l => l.tauschgeschaefte), enden: [...new Set(alleLaeufe.flatMap(l => [...l.enden]))],
+        schlucke: mittel(l => l.schlucke), gespraeche: mittel(l => l.reden.gespraeche), abgebrochen: mittel(l => l.reden.abgebrochen),
+        imGespraech: [mittel(l => l.reden.angenommen.length), mittel(l => l.reden.abgeholt.length)], gedaechtnisKB: mittel(l => JSON.stringify(l.stand.bewohner ?? {}).length / 1024), tausch: mittel(l => l.tauschgeschaefte), enden: [...new Set(alleLaeufe.flatMap(l => [...l.enden]))],
       });
       console.log('  übrig:', Object.entries(rest).sort((x, y) => y[1] - x[1]).map(([g, n]) => `${g} ${Math.round(n * 10) / 10}`).join(', '));
     }

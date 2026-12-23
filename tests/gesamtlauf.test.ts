@@ -1,4 +1,4 @@
-/** D902, D913: alle Systeme zugleich über drei Regionen. */
+/** D902, D913, D1103: alle Systeme zugleich über drei Regionen. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ladeBestand } from '../tools/durchspielen.js';
@@ -61,4 +61,20 @@ test('D913: Wachsen, Lernen und Sterben greifen ineinander', () => {
   assert(mittel('reinigt alles', l => vital(l).ausdauer) > 0 && mittel('tötet alles', l => vital(l).leben) > 0);
   // Ausdauer kommt nur aus dem Abwurf (A-28 (8b)). Auch der Jäger bekommt ihn, sobald er eine Region heilt (D908).
   for (const l of laeufe.get('tötet alles')!) if (!l.stand.geheilt.length) assert.equal(vital(l).ausdauer, 0);
+});
+
+test('D1103: Gespräche und Tagesabläufe ändern nichts daran, was man schaffen und behalten kann', () => {
+  const knoten = new Set<string>(), abgeholt = new Set<string>(), angenommen = new Set<string>();
+  for (const wesen of SPIELWEISEN) for (const [i, l] of laeufe.get(wesen.name)!.entries()) {
+    l.reden.knoten.forEach(k => knoten.add(k)); l.reden.abgeholt.forEach(x => abgeholt.add(x)); l.reden.angenommen.forEach(x => angenommen.add(x));
+    assert(l.reden.abgebrochen > 0 && l.reden.abgeholt.length > 25, 'meistens im Gespräch, manchmal im Fenster');
+    if (i >= 4) continue;
+    // Derselbe Lauf nur mit dem Ortsfenster: dieselben Aufträge, dieselben offenen.
+    const stumm = spieleAlles(bestand, wesen, i + 1, false, false, true);
+    assert.deepEqual([stumm.reden.gespraeche, stumm.stand.bewohner], [0, undefined]);
+    assert.deepEqual(l.offen, stumm.offen);
+    assert.deepEqual(Object.keys(l.stand.auftraege).sort(), Object.keys(stumm.stand.auftraege).sort());
+  }
+  assert.equal(abgeholt.size, 41, 'jeder Auftrag wurde irgendwann im Gespräch abgeholt');
+  console.log(`Gespräche: ${knoten.size} Knoten, ${angenommen.size} Aufträge im Gespräch angenommen, ${abgeholt.size} abgeholt`);
 });

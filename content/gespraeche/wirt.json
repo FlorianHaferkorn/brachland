@@ -1,8 +1,28 @@
 {
   "id": "wirt",
-  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 1 (A-80). Führt einmal zum Auftrag „was-der-tresen-weiss“; sonst gilt das Ortsfenster.",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 1 (A-80). Führt einmal zum Auftrag „was-der-tresen-weiss“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 2 Aufträge.",
   "merker": {},
   "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-der-tresen-weiss",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-tafel-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-letzte-kerbe",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-kerbe-da"
+    },
     {
       "wenn": [
         {
@@ -213,6 +233,372 @@
           "zeilen": [
             {
               "sagt": "Nein, nein. Deswegen hab ich das auch nicht erzählt."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-tafel-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Und? Waren Sie drin? Vom Werk ist sie, hab ich recht?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Vom Werk, ja. Baden verboten steht auch drauf.“",
+          "nach": "nach-tafel-recht"
+        },
+        {
+          "text": "„Von dem vom Dienstag war nichts zu sehen.“",
+          "nach": "nach-tafel-dienstag"
+        }
+      ]
+    },
+    "nach-tafel-dienstag": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja."
+            },
+            {
+              "sagt": "Und die Tafel?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die ist vom Werk.“",
+          "nach": "nach-tafel-recht"
+        }
+      ]
+    },
+    "nach-tafel-recht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Hab ich es nicht gesagt! Einer hat nämlich auf die Gemeinde gewettet, um drei Runden. Der wischt mir jetzt eine Woche lang den Tresen."
+            },
+            {
+              "sagt": "Da, nehmen Sie das Glas mit dem Datum. Das hab ich im Keller gehabt, das Wasser ist noch von vor dem Stau. Nicht trinken, ich hab bloß das eine."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-der-tresen-weiss",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und der andere, der vom Dienstag?“",
+          "nach": "nach-tafel-jacke"
+        },
+        {
+          "text": "„Kann ich sonst noch was tun?“",
+          "nach": "nach-tafel-bitte",
+          "wenn": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-letzte-kerbe",
+              "lage": "offen"
+            }
+          ]
+        }
+      ]
+    },
+    "nach-tafel-jacke": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Seine Jacke lasse ich noch hängen. Die stört ja keinen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Kann ich sonst noch was tun?“",
+          "nach": "nach-tafel-bitte",
+          "wenn": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-letzte-kerbe",
+              "lage": "offen"
+            }
+          ]
+        },
+        {
+          "text": "[Nichts mehr sagen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-tafel-bitte": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "flussvater"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Nein."
+            },
+            {
+              "sagt": "Also, eins noch. Wie das Wasser da war, hat die Pegelwartin jeden Tag eine höhere Zahl hingeschrieben, und bei mir war immer dieselbe Stufe nass."
+            },
+            {
+              "sagt": "Nach Osten hinaus, an der Hangkante, da hängt eine Pegellatte an einem Laternenmast. Lesen Sie die einmal ab. Aber sagen Sie es dann mir und nicht denen drüben im Saal."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "flussvater"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Nein."
+            },
+            {
+              "sagt": "Also, wenn Sie eh unterwegs sind: Die Pegelwartin schreibt jeden Tag eine höhere Zahl an die Wand, und bei mir ist immer dieselbe Stufe nass."
+            },
+            {
+              "sagt": "Nach Osten hinaus, an der Hangkante, da hängt eine Pegellatte an einem Laternenmast. Lesen Sie die einmal ab. Aber sagen Sie es dann mir und nicht denen drüben im Saal."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich lese sie ab.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "finde",
+                "fragment": "pegellatte"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-letzte-kerbe",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das habe ich schon. Neunzehn Kerben, alle gleich hoch.“",
+          "nach": "nach-kerbe-neunzehn",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "pegellatte"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-letzte-kerbe",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Fragen Sie sie doch selbst.“",
+          "nach": "nach-tafel-selbst"
+        }
+      ]
+    },
+    "nach-tafel-selbst": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein, nein. Die hat die Kreide in der Hand, da sage ich nichts."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-kerbe-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Und? Aber leise, die im Saal haben gute Ohren."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Neunzehn Kerben, alle auf derselben Höhe.“",
+          "nach": "nach-kerbe-neunzehn"
+        },
+        {
+          "text": "„Darüber ist das Eisen trocken.“",
+          "nach": "nach-kerbe-trocken"
+        }
+      ]
+    },
+    "nach-kerbe-trocken": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ganz trocken? Auch bei dem Regen in der letzten Woche?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ja. Die letzten neunzehn Kerben sind gleich hoch.“",
+          "nach": "nach-kerbe-neunzehn"
+        }
+      ]
+    },
+    "nach-kerbe-neunzehn": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "flussvater"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Neunzehn Tage. Und die hat jeden Morgen was Höheres hingeschrieben."
+            },
+            {
+              "sagt": "Nein, gewusst hab ich das nicht. Aber die Stufe halt, die war auch immer gleich nass."
+            },
+            {
+              "sagt": "Da, zwei Flaschen Sud. Die haben Sie aber nicht von mir."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "flussvater"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Neunzehn Tage. Und die schreibt jeden Morgen was Höheres hin."
+            },
+            {
+              "sagt": "Nein, gewusst hab ich das nicht. Aber die Stufe halt, die ist auch immer gleich nass."
+            },
+            {
+              "sagt": "Da, zwei Flaschen Sud. Die haben Sie aber nicht von mir."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-letzte-kerbe",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Warum macht sie das?“",
+          "nach": "nach-kerbe-warum"
+        },
+        {
+          "text": "„Das müssen die anderen erfahren.“",
+          "nach": "nach-kerbe-andere"
+        }
+      ]
+    },
+    "nach-kerbe-warum": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "flussvater"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich nicht. Aber solange sie eine neue Zahl gehabt hat, sind am Abend alle gekommen."
+            },
+            {
+              "sagt": "Sagen Sie es halt nicht gleich herum."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "flussvater"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich nicht. Aber solange sie eine neue Zahl hat, kommen am Abend alle."
+            },
+            {
+              "sagt": "Sagen Sie es halt nicht gleich herum."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Von mir erfährt es keiner.“",
+          "nach": "ende"
+        },
+        {
+          "text": "„Das müssen die anderen erfahren.“",
+          "nach": "nach-kerbe-andere"
+        }
+      ]
+    },
+    "nach-kerbe-andere": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Freilich müssen die das. Bloß nicht heute, heute gibt es Suppe."
             }
           ]
         }

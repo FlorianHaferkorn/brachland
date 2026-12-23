@@ -1,8 +1,38 @@
 {
   "id": "pfoertnerin",
-  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „ohne-abmeldung“; sonst gilt das Ortsfenster.",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „ohne-abmeldung“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 3 Aufträge.",
   "merker": {},
   "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "ohne-abmeldung",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-karten-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "fassung-null",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-null-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "jemand-muss-unterschreiben",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-ablehnen-da"
+    },
     {
       "wenn": [
         {
@@ -220,6 +250,435 @@
             },
             {
               "tut": "Sie schreibt die Uhrzeit hin und macht einen Haken."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-karten-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie haben gezählt?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Elf Karten. Auf einer steht nur KOMMEN.“",
+          "nach": "nach-karten-elf"
+        },
+        {
+          "text": "„Die Uhr geht sieben Minuten vor.“",
+          "nach": "nach-karten-uhr"
+        }
+      ]
+    },
+    "nach-karten-uhr": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich. Das ziehe ich bei jedem ab."
+            },
+            {
+              "sagt": "Und die Karten?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Elf. Auf einer steht nur KOMMEN.“",
+          "nach": "nach-karten-elf"
+        }
+      ]
+    },
+    "nach-karten-elf": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann liegt es nicht an mir."
+            },
+            {
+              "sagt": "Aber wer sich nicht abmeldet, der ist noch da. Achtzehn Jahre ohne Pause, das ist gar nicht erlaubt."
+            },
+            {
+              "sagt": "Hier, Kartusche und Kräutersud. Das steht im Buch als Besucherverpflegung."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "ohne-abmeldung",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was machen Sie jetzt?“",
+          "nach": "nach-karten-jetzt"
+        },
+        {
+          "text": "„Dann melde ich mich ab.“",
+          "nach": "nach-karten-ab"
+        }
+      ]
+    },
+    "nach-karten-ab": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Danke. Sie sind der Erste seit langem, der das von selber macht."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-karten-jetzt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Jetzt brauche ich etwas zum Vergleichen. In der Verwaltung liegt die Stammkarte, im Erdgeschoss. Das ist von mir aus die andere Richtung, von den Hallen weg."
+            },
+            {
+              "sagt": "Lesen Sie, was draufsteht. Behalten können Sie sie auch, ich hab schon zweimal angefragt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich hole sie.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "finde",
+                "fragment": "stammkarte"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "fassung-null",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Die habe ich schon. 72 Stunden, verlängern nur mit Unterschrift.“",
+          "nach": "nach-null-stunden",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "stammkarte"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "fassung-null",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Brauche ich dafür einen Schein?“",
+          "nach": "nach-karten-schein",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "finde",
+                "fragment": "stammkarte"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-karten-schein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja."
+            },
+            {
+              "tut": "Sie stempelt einen Zettel, bläst drauf und behält ihn dann selber."
+            },
+            {
+              "sagt": "Der bleibt bei mir."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gut, dann gehe ich.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "fassung-null",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das ist mir zu umständlich.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-null-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Was steht auf der Karte?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gültig für 72 Stunden. Verlängern nur mit Unterschrift.“",
+          "nach": "nach-null-stunden"
+        },
+        {
+          "text": "„Hinten sind die Verlängerungen abgehakt. Unterschrieben hat keiner.“",
+          "nach": "nach-null-haken"
+        }
+      ]
+    },
+    "nach-null-stunden": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "72 Stunden. Das wären drei Tage."
+            },
+            {
+              "sagt": "Und die Verlängerung?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Lauter Haken, und nirgends eine Unterschrift.“",
+          "nach": "nach-null-haken"
+        }
+      ]
+    },
+    "nach-null-haken": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ein Haken ist keine Unterschrift. Das hab ich jedem Lieferanten gesagt."
+            },
+            {
+              "tut": "Sie blättert in ihrem Besucherbuch zurück, ziemlich weit."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "fassung-null",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wer hätte unterschreiben müssen?“",
+          "nach": "nach-null-wer"
+        },
+        {
+          "text": "[Die Karte einstecken.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-null-wer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das ist nicht meine Abteilung. Aber einer muss die Verlängerung ja ablehnen. Gehen Sie hinein und stellen Sie den Werksleib. Ihr Besucherschein liegt bei mir, der gilt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann lehne ich ab.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "werksleib"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "jemand-muss-unterschreiben",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Da verlängert keiner mehr. Ich war schon drin.“",
+          "nach": "nach-ablehnen-abgelehnt",
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "werksleib"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "jemand-muss-unterschreiben",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Da gehe ich nicht hinein.“",
+          "nach": "nach-null-aus",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "werksleib"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-null-aus": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann trage ich Sie nur bis zum Tor ein."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-ablehnen-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wann sind Sie wieder heraus?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das weiß ich nicht genau.“",
+          "nach": "nach-ablehnen-genau"
+        },
+        {
+          "text": "„Verlängert wird nicht mehr.“",
+          "nach": "nach-ablehnen-abgelehnt"
+        }
+      ]
+    },
+    "nach-ablehnen-genau": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann schreibe ich ‚ungefähr‘. Ungern."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ungefähr reicht. Verlängert wird nicht mehr.“",
+          "nach": "nach-ablehnen-abgelehnt"
+        }
+      ]
+    },
+    "nach-ablehnen-abgelehnt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Also abgelehnt. Wer hat abgelehnt, das muss ich dazuschreiben."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "jemand-muss-unterschreiben",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich.“",
+          "nach": "nach-ablehnen-ich"
+        },
+        {
+          "text": "„Schreiben Sie: der Elfte.“",
+          "nach": "nach-ablehnen-elfte"
+        }
+      ]
+    },
+    "nach-ablehnen-ich": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich. Gut."
+            },
+            {
+              "tut": "Sie schreibt es genau so hin."
+            },
+            {
+              "sagt": "Die Batterie ist vom Weidezaun, da steht keine Kuh mehr. Nehmen Sie die mit."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-ablehnen-elfte": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie blättert ganz nach vorn, zu der Zeile, in der nur eine Uhrzeit steht, und schaut auf Ihren Arm."
+            },
+            {
+              "sagt": "Dann müssten Sie sich aber auch noch abmelden. Und die Batterie und den Verband hier mitnehmen, das liegt unter Ihrer Nummer."
             }
           ]
         }

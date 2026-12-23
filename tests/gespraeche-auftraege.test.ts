@@ -1,4 +1,7 @@
-/** D919: Die sieben Auftragsgespräche — jeder Weg endet, die Zusage nimmt den richtigen Auftrag an, keines versperrt das Ortsfenster. */
+/**
+ * D919, D1102: die Auftragsgespräche — jeder Weg endet, die Zusage nimmt den richtigen Auftrag an, keines versperrt das
+ * Ortsfenster. Die Rückkehr (Knoten `nach-…`, D1103) prüft `rueckkehrgespraeche.test.ts`.
+ */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -52,12 +55,12 @@ for (const [id, quest, geber, schon] of LISTE) test(`${id}: alle Wege enden, die
   assert(zusagen > 0, 'keine Zusage möglich');
   assert(absagen > 0, 'keine Absage möglich');
   assert(wege < 200);
-  assert.deepEqual([...besucht].sort(), Object.keys(d.knoten).filter(k => k !== 'still').sort());
+  assert.deepEqual([...besucht].sort(), Object.keys(d.knoten).filter(k => k !== 'still' && !k.startsWith('nach-')).sort());
 
   const still = (z: Partial<Augenblick>) => assert.equal(beginne(d, lage(quest, z)).lauf!.knoten, 'still');
   // Wer einmal weggeht, bekommt beim nächsten Mal wieder das Fenster mit allen Aufträgen und dem Tausch.
   still({ gedaechtnis: beende({ ...a, gedaechtnis: beginne(d, a).gedaechtnis }).gedaechtnis });
-  for (const l of ['gesperrt', 'angenommen', 'erfuellt', 'abgeholt'] as const) still({ auftrag: () => l });
+  for (const l of ['gesperrt', 'angenommen', 'abgeholt'] as const) still({ auftrag: () => l });
   if (schon.fragmente || schon.regenten) still({ welt: { ...WELT, ...schon } });
 });
 

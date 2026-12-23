@@ -1,8 +1,28 @@
 {
   "id": "kuester",
-  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „die-elfte-zeile“; sonst gilt das Ortsfenster.",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „die-elfte-zeile“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 2 Aufträge.",
   "merker": {},
   "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-elfte-zeile",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-zeile-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "einmal-laeuten",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-glocke-da"
+    },
     {
       "wenn": [
         {
@@ -206,6 +226,272 @@
               "tut": "Er nimmt den Eimer nicht mit."
             }
           ]
+        }
+      ]
+    },
+    "nach-zeile-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie haben hineingeschaut."
+            },
+            {
+              "sagt": "Also, es pressiert nicht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„In der elften Zeile steht nur ein Datum, mit Bleistift.“",
+          "nach": "nach-zeile-datum"
+        },
+        {
+          "text": "„Zehn Einträge sind ordentlich ausgefüllt.“",
+          "nach": "nach-zeile-zehn"
+        }
+      ]
+    },
+    "nach-zeile-zehn": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, die gieße ich alle. Den Zehnten nicht, den hat seine Frau heimgeholt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„In der elften steht nur ein Datum, mit Bleistift.“",
+          "nach": "nach-zeile-datum"
+        }
+      ]
+    },
+    "nach-zeile-datum": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Welches?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Man kann es kaum lesen. Da ist oft radiert worden.“",
+          "nach": "nach-zeile-radiert"
+        }
+      ]
+    },
+    "nach-zeile-radiert": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das Papier ist da auch recht dünn."
+            },
+            {
+              "tut": "Er sucht in der Kitteltasche nach einem Taschentuch, und ein Radiergummi fällt heraus. Den hebt er schnell auf."
+            },
+            {
+              "sagt": "Das Quellwasser, also, das ist für Sie. Weihwasser hab ich keins mehr."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-elfte-zeile",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Lassen Sie die Zeile doch leer.“",
+          "nach": "nach-zeile-leer"
+        },
+        {
+          "text": "„Läuten Sie eigentlich noch?“",
+          "nach": "nach-zeile-laeuten"
+        }
+      ]
+    },
+    "nach-zeile-leer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Geht das? Da müsste ich nachschauen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Läuten Sie eigentlich noch?“",
+          "nach": "nach-zeile-laeuten"
+        },
+        {
+          "text": "[Ihn weiterkehren lassen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-zeile-laeuten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wenn einer gestorben ist, oder wenn einer heimkommt."
+            },
+            {
+              "sagt": "Der Kolbinger sagt, unterm Kesselhaus hat einmal ein Dachs gewohnt. Wenn der wieder heimkommt, also, dann würde ich läuten."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich sage Ihnen Bescheid.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "werksleib"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "einmal-laeuten",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Dann läuten Sie. Er ist wieder da.“",
+          "nach": "nach-glocke-abend",
+          "wenn": [
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "einmal-laeuten",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Für einen Dachs?“",
+          "nach": "nach-zeile-dachs",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "werksleib"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-zeile-dachs": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Für die Schwiegermutter vom Kolbinger haben wir auch geläutet, und die war bloß auf Kur."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gut, ich sage Bescheid.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "einmal-laeuten",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "[Ihn weiterkehren lassen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-glocke-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist er, also, ist er wieder daheim?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ja. Er ist wieder ein Dachs.“",
+          "nach": "nach-glocke-abend"
+        },
+        {
+          "text": "„Haben Sie schon geläutet?“",
+          "nach": "nach-glocke-seil"
+        }
+      ]
+    },
+    "nach-glocke-seil": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein, nein. Ich hab bloß das Seil schon einmal heruntergelassen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann läuten Sie. Er ist wieder ein Dachs.“",
+          "nach": "nach-glocke-abend"
+        }
+      ]
+    },
+    "nach-glocke-abend": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann mache ich das, wenn alle daheim sind. Einmal, oder? Für einen Dachs langt einmal."
+            },
+            {
+              "sagt": "Und das Wasser und den Sud nehmen Sie, bitte. Ich muss jetzt noch, also, ich muss mir die Hände waschen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "einmal-laeuten",
+          "tat": "abschliessen"
         }
       ]
     },
