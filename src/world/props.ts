@@ -8,15 +8,34 @@
  * ohne dass Positionen gespeichert werden müssen. Wichtig für die Offline-PWA —
  * ~40.000 Props als JSON wären mehrere Megabyte, der Seed ist eine Zahl.
  */
+import type { HofbauLage } from './hofbau.js';
+import { schieberhausKoerper } from './schieberhaus.js';
 import * as THREE from 'three';
 import { PALETTE } from './palette.js';
 import BAEUME_REGISTER from '../../public/props/baeume.json';
-import type { Weltdaten, Biom } from './osm.js';
+import { feldwegSpurversatz, istKiesfeldweg } from './feldwegrelief.js';
+import { fahrbahnbreite, type Weltdaten, type Biom } from './osm.js';
 import type { TerrainErgebnis } from './terrain.js';
+import { AKTIVE_REGION } from '../spiel/region.js';
 import { MASSSTAB } from './terrain.js';
+import { bestimmeHof, hofDeckung, hofRandProps, hofEingangFrei } from './hofplatz.js';
+import { bestimmeHofhaeuser, hofhausZugangFrei } from './hofhaeuser.js';
+import { hofbodenZugang } from './hofboden.js';
+import { HAUSFRONT_AN, HOF_AN, REFERENZHAUS_AN, HOF_HAEUSER_AN, HOF_BODEN_AN, WALDWUCHS_AN, WELTVERFALL_AN } from './echt.js';
 
-export type PropArt = 'nadelbaum' | 'laubbaum' | 'busch' | 'findling' | 'grasbuschel' | 'totholz'
+export type PropArt = 'nadelbaum' | 'laubbaum' | 'busch' | 'findling' | 'totholz'
                     | 'blume' | 'pilz' | 'farn';
+
+/**
+ * D366: Die Grasbüschel-Props (Scan-Blattkarten `gras_scan_*`, D234) sind entfernt — sie standen als grosse,
+ * flache, hellgrüne Blattkarten einzeln über Wiese, Weg und Waldboden (Flo, 21.11.2026: „gefallen mir so
+ * überhaupt nicht"). Die Wiese tragen Grasteppich (`grasteppich.ts`) und Streuschicht (`streuung.ts`).
+ *
+ * `leerwurf` steht in `DICHTE` an der alten Stelle der Grasbüschel und würfelt deren Lage weiter, ohne etwas zu
+ * setzen: Alle Arten teilen einen Zufallsstrom, ohne die Würfe stünde jeder Baum, Busch und Farn hinter dem
+ * ersten Gras-Eintrag an einem anderen Ort (geprüft: die übrigen 315.744 Instanzen bleiben bitgleich).
+ */
+type DichteEintrag = PropArt | 'leerwurf';
 
 /**
  * Props je Hektar und Biom.
@@ -30,28 +49,28 @@ export type PropArt = 'nadelbaum' | 'laubbaum' | 'busch' | 'findling' | 'grasbus
  * und damit als Wald lesbar, aber weiter licht. Der nächste Hebel wären
  * Fernattrappen statt voller Modelle (Ledger G-15), nicht noch mehr Dichte.
  */
-export const DICHTE: Record<Biom, Partial<Record<PropArt, number>>> = {
+export const DICHTE: Record<Biom, Partial<Record<DichteEintrag, number>>> = {
   // D212/D216: Farn als Waldunterwuchs, in Beständen (`farnBestand`). Gesät werden 700/ha, stehen
   // bleiben rund 45 % — im Bestand bis 700/ha (ein Stock je 14 m²), dazwischen nackter Boden.
   // Gleichverteilt (D212, 350/ha) las sich aus Spielerhöhe als vereinzelte Pflanze, nicht als Farn.
   // D236: Totholz im Wald 8 → 30/ha, im Gebüsch neu 6/ha — Äste, Stümpfe und Wurzeln (D230/D233) an der Waldkante.
-  wald:      { nadelbaum: 95, laubbaum: 32, busch: 26, totholz: 30, grasbuschel: 30, pilz: 14, blume: 4, farn: 700 },
-  gebuesch:  { busch: 55, nadelbaum: 6, findling: 5, grasbuschel: 34, blume: 9, farn: 25, totholz: 6 },
-  // D235: Wiese 40 → 250 Grasbüschel/ha (Scan-Büschel, D234) — mit dem dichten Nahteppich die echte Wiese.
-  wiese:     { grasbuschel: 250, busch: 3, laubbaum: 1.2, blume: 22 },
-  acker:     { grasbuschel: 8, blume: 2 },
-  fels:      { findling: 18, busch: 4, nadelbaum: 1.6, grasbuschel: 6 },
+  wald:      { nadelbaum: 95, laubbaum: 32, busch: 26, totholz: 30, leerwurf: 30, pilz: 14, blume: 4, farn: 700 },
+  gebuesch:  { busch: 55, nadelbaum: 6, findling: 5, leerwurf: 34, blume: 9, farn: 25, totholz: 6 },
+  // D235: Wiese 40 → 250 Grasbüschel/ha (Scan-Büschel, D234); seit D366 nur noch Leerwürfe (siehe oben).
+  wiese:     { leerwurf: 250, busch: 3, laubbaum: 1.2, blume: 22 },
+  acker:     { leerwurf: 8, blume: 2 },
+  fels:      { findling: 18, busch: 4, nadelbaum: 1.6, leerwurf: 6 },
   wasser:    {},
   // Siedlung: siehe den Block unter dieser Tabelle. Kurz — ein bayerisches Dorf ist
   // nicht leerer als die Wiese daneben, sondern anders bewachsen: weniger Horstgras,
   // deutlich mehr Holz.
-  siedlung:  { laubbaum: 22, nadelbaum: 3, busch: 34, grasbuschel: 20, blume: 14, totholz: 3 },
-  industrie: { busch: 4, totholz: 3, grasbuschel: 9 },
-  ruine:     { busch: 9, totholz: 5, findling: 5, grasbuschel: 14, blume: 3 },
-  unbekannt: { grasbuschel: 10 },
+  siedlung:  { laubbaum: 22, nadelbaum: 3, busch: 34, leerwurf: 20, blume: 14, totholz: 3 },
+  industrie: { busch: 4, totholz: 3, leerwurf: 9 },
+  ruine:     { busch: 9, totholz: 5, findling: 5, leerwurf: 14, blume: 3 },
+  unbekannt: { leerwurf: 10 },
   // G-143: Hochmoor — Bulten aus Wollgras und Pfeifengras, Latschen und Heide als Busch, einzelne
   // Spirken und Moorbirken, viel totes Holz. Kein Farn, kein geschlossener Bestand. Erstwert, am M1 prüfen.
-  moor:      { grasbuschel: 160, busch: 22, nadelbaum: 5, laubbaum: 3, totholz: 10, blume: 6 },
+  moor:      { leerwurf: 160, busch: 22, nadelbaum: 5, laubbaum: 3, totholz: 10, blume: 6 },
 };
 
 /**
@@ -105,7 +124,7 @@ export const DICHTE: Record<Biom, Partial<Record<PropArt, number>>> = {
  */
 export const SICHTWEITE: Record<PropArt, number> = {
   nadelbaum: 420, laubbaum: 420, findling: 300,
-  busch: 180, totholz: 160, grasbuschel: 90,
+  busch: 180, totholz: 160,
   // Eine Blume ist 25 cm hoch und ein Pilz 15 — jenseits von 45 m sind sie
   // weniger als ein Pixel und kosten trotzdem einen ganzen Draw Call je Chunk.
   blume: 55, pilz: 45,
@@ -114,8 +133,8 @@ export const SICHTWEITE: Record<PropArt, number> = {
 };
 
 /** Ab dieser Neigung wächst nichts mehr — verhindert Bäume an Felswänden. */
-const MAX_NEIGUNG_GRAD: Partial<Record<PropArt, number>> = {
-  nadelbaum: 38, laubbaum: 32, busch: 45, totholz: 35, grasbuschel: 40, findling: 60,
+const MAX_NEIGUNG_GRAD: Partial<Record<DichteEintrag, number>> = {
+  nadelbaum: 38, laubbaum: 32, busch: 45, totholz: 35, leerwurf: 40, findling: 60,
   blume: 35, pilz: 30, farn: 42,
 };
 
@@ -125,6 +144,8 @@ export interface PropInstanz {
   variante: number;
   position: [number, number, number];
   drehung: number;
+  /** Lokales Gefälle von liegendem Holz in Längs- und Querrichtung, im Bogenmaß. */
+  bodenwinkel?: [number, number];
   skalierung: number;
 }
 
@@ -148,8 +169,8 @@ export function mulberry(seed: number) {
  * Ein Raster über die Grundriss-Hüllen macht aus 172.000 × 2.033 Vergleichen einen
  * Durchlauf; erst wenn die Hülle passt, wird das Polygon geprüft.
  */
-function hausTest(
-  welt: Weltdaten, terrain: TerrainErgebnis,
+export function hausTest(
+  welt: Weltdaten, terrain: Pick<TerrainErgebnis, 'breiteMeter' | 'tiefeMeter'>, kantenAbstand = 0,
 ): (x: number, z: number) => boolean {
   const [sued, west, nord, ost] = welt.bbox;
   const zuWelt = (lat: number, lon: number): [number, number] => [
@@ -157,7 +178,7 @@ function hausTest(
     ((nord - lat) / (nord - sued) - 0.5) * terrain.tiefeMeter,
   ];
   /** Abstand zur Wand, den ein Prop mindestens hält. */
-  const RAND = 0.7;
+  const RAND = Math.max(0.7, kantenAbstand);
   const RASTER = 32;
   const huellen = welt.gebaeude.map(g => {
     const p = g.punkte.map(([lat, lon]) => zuWelt(lat, lon));
@@ -187,8 +208,46 @@ function hausTest(
         if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) drin = !drin;
       }
       if (drin) return true;
+      // D297: Die bisherige Hüllenerweiterung allein hält noch keinen Abstand
+      // zur echten Wand. Nur die Probe fragt zusätzlich die Grundrisskanten ab.
+      if (kantenAbstand > 0) for (let a = 0, b = p.length - 1; a < p.length; b = a++) {
+        const [ax, az] = p[b], [bx, bz] = p[a];
+        const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+        const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+        if ((x - ax - t * dx) ** 2 + (z - az - t * dz) ** 2 < kantenAbstand ** 2) return true;
+      }
     }
     return false;
+  };
+}
+
+/**
+ * D297: schmaler Pflege-/Gehstreifen am Gebäudesockel in Siedlungen.
+ * Der tatsächliche Nutzungszustand des Hauses ist hier nicht verfügbar; deshalb
+ * ist dies ausdrücklich eine Siedlungsprobe, keine Zuordnung „bewohnt“ je Haus.
+ * Raster und Kantenprüfung werden einmal beim Bau vorbereitet, nicht pro Bild.
+ */
+export function hausfrontPflegeTest(
+  welt: Weltdaten, terrain: Pick<TerrainErgebnis, 'breiteMeter' | 'tiefeMeter'>,
+): (x: number, z: number) => boolean {
+  const amHaus = hausTest(welt, terrain, 1.6);
+  const amSockel = HOF_BODEN_AN ? hausTest(welt, terrain, .38) : amHaus;
+  const hof = HOF_AN ? bestimmeHof(welt, terrain) : null;
+  const hofHaeuser = HOF_HAEUSER_AN ? bestimmeHofhaeuser(welt, terrain, hof) : null;
+  const n = welt.aufloesung;
+  return (x, z) => {
+    const bodenProbe = HOF_BODEN_AN && hof && Math.hypot(x-hof.mitte[0],z-hof.mitte[1]) < 38;
+    if (bodenProbe && hofHaeuser) {
+      if (hofhausZugangFrei(x,z,hofHaeuser) || hofbodenZugang(x,z,hofHaeuser) > .15 || amSockel(x,z)) return true;
+      const rest = .18 + .68 * (.5 + .5 * Math.sin(x*12.9898+z*7.233));
+      return hofDeckung(x,z,hof) > rest;
+    }
+    if (hofHaeuser ? hofhausZugangFrei(x,z,hofHaeuser) : REFERENZHAUS_AN && hofEingangFrei(x,z,hof)) return true;
+    const i = Math.max(0, Math.min(n - 1, Math.round((z / terrain.tiefeMeter + 0.5) * (n - 1))));
+    const j = Math.max(0, Math.min(n - 1, Math.round((x / terrain.breiteMeter + 0.5) * (n - 1))));
+    // Gleiche Ortsmaske wie der Kies; am Rand bleiben einzelne Horste stehen.
+    const rest = 0.12 + 0.76 * (0.5 + 0.5 * Math.sin(x * 12.9898 + z * 7.233));
+    return hofDeckung(x, z, hof) > rest || (welt.biome[i][j] === 'siedlung' && amHaus(x, z));
   };
 }
 
@@ -206,45 +265,124 @@ function hausTest(
  * Rechteck gegen Rechteck prüft und die LOD-Kacheln braucht — zwei verschiedene
  * Fragen, darum zwei Funktionen.
  */
+export interface Feldrain {
+  /** Abstand zum äußeren Radlauf. Negativ ist innerhalb des alten Fahrbereichs. */
+  rand: number;
+  radabstand: number;
+  kies: boolean;
+  osmWeg?: number;
+}
+
+export interface WegTest {
+  (x: number, z: number): boolean;
+  zurWegkante?: (x: number, z: number) => number;
+  zumFeldrain?: (x: number, z: number) => Feldrain | undefined;
+}
+
 export function wegTest(
   welt: Weltdaten, terrain: Pick<TerrainErgebnis, 'breiteMeter' | 'tiefeMeter'>,
-): (x: number, z: number) => boolean {
+  /** Dieselbe Sockelmaske erreicht so auch den Grasteppich über dessen Wegprädikat. */
+  mitHausfrontPflege = HAUSFRONT_AN,
+  /** Örtlicher Wuchs darf den Pflegestreifen besiedeln. Wegsegmente bleiben gesperrt. */
+  pflegeAusnahme?: (x: number, z: number) => boolean,
+  /** Aufgebrochene Randbuchten dürfen im Grasteppich besiedelt werden. */
+  randbewuchs?: (x: number, z: number, quer: number) => boolean,
+  mitHangsaum = false,
+  breiteVon = fahrbahnbreite,
+  feldweg?: (weg: Weltdaten['wege'][number]) => boolean,
+): WegTest {
+  const pflege = mitHausfrontPflege ? hausfrontPflegeTest(welt, terrain) : null;
   const [sued, west, nord, ost] = welt.bbox;
   /** Abstand zur Wegkante, den ein Prop mindestens hält. */
   const RAND = 0.6;
   const RASTER = 32;
-  const segmente: { ax: number; az: number; bx: number; bz: number; halb: number }[] = [];
+  const segmente: { ax: number; az: number; bx: number; bz: number; halb: number; brache?: boolean; radkante?: number; kies?: boolean; osmWeg?: number }[] = [];
   for (const w of welt.wege) {
+    const breite = breiteVon(w);
+    // Gleiche Radstellung wie vPfadprofil im Wegmaterial. Die äußeren 32 cm
+    // nehmen die Reifenbreite und den seitlich schwankenden Spurverlauf auf.
+    const kies = !!feldweg && istKiesfeldweg(w);
+    const radkante = feldweg?.(w) ? Math.min(.73, .52 * breite / 2) + .32 : undefined;
+    const brache = !!randbewuchs && (w.quelle?.oberflaeche
+      ? ['asphalt', 'concrete', 'paving_stones', 'paved'].includes(w.quelle.oberflaeche)
+      : breite >= 3.8 && w.art !== 'track');
     const p = w.punkte.map(([lat, lon]) => [
       ((lon - west) / (ost - west) - 0.5) * terrain.breiteMeter,
       ((nord - lat) / (nord - sued) - 0.5) * terrain.tiefeMeter,
     ] as [number, number]);
     for (let k = 0; k < p.length - 1; k++)
       segmente.push({ ax: p[k][0], az: p[k][1], bx: p[k + 1][0], bz: p[k + 1][1],
-                      halb: w.breite / 2 + RAND });
+                      halb: breite / 2 + RAND, brache, radkante, osmWeg: w.quelle?.osmId, kies });
+  }
+  // Gehäufter, bestehender Segmentindex: kein zusätzlicher Bild- oder Texeltest.
+  const wehr = welt.gebaeude.find(g => schieberhausKoerper(g.punkte));
+  const dach = wehr && schieberhausKoerper(wehr.punkte);
+  if (dach) {
+    const [a,b] = dach.grundriss.slice(2,4).map(([lat,lon]) => [
+      ((lon-west)/(ost-west)-.5)*terrain.breiteMeter, ((nord-lat)/(nord-sued)-.5)*terrain.tiefeMeter]);
+    const dx=b[0]-a[0], dz=b[1]-a[1], l=Math.hypot(dx,dz);
+    const ax=a[0]+dx*.47, az=a[1]+dz*.47;
+    segmente.push({ax,az,bx:ax+dz/l*5.2,bz:az-dx/l*5.2,halb:2.25});
   }
   const eimer = new Map<string, number[]>();
+  const raineimer = new Set<number[]>();
   segmente.forEach((s, i) => {
-    const x0 = Math.floor((Math.min(s.ax, s.bx) - s.halb) / RASTER);
-    const x1 = Math.floor((Math.max(s.ax, s.bx) + s.halb) / RASTER);
-    const z0 = Math.floor((Math.min(s.az, s.bz) - s.halb) / RASTER);
-    const z1 = Math.floor((Math.max(s.az, s.bz) + s.halb) / RASTER);
+    const radius = s.halb + (mitHangsaum ? 15 : 0);
+    const x0 = Math.floor((Math.min(s.ax, s.bx) - radius) / RASTER);
+    const x1 = Math.floor((Math.max(s.ax, s.bx) + radius) / RASTER);
+    const z0 = Math.floor((Math.min(s.az, s.bz) - radius) / RASTER);
+    const z1 = Math.floor((Math.max(s.az, s.bz) + radius) / RASTER);
     for (let cx = x0; cx <= x1; cx++)
       for (let cz = z0; cz <= z1; cz++) {
         const k = `${cx}:${cz}`;
-        const l = eimer.get(k); if (l) l.push(i); else eimer.set(k, [i]);
+        let l = eimer.get(k);
+        if (!l) { l = []; eimer.set(k, l); }
+        l.push(i);
+        if (s.radkante !== undefined) raineimer.add(l);
       }
   });
-  return (x, z) => {
-    for (const i of eimer.get(`${Math.floor(x / RASTER)}:${Math.floor(z / RASTER)}`) ?? []) {
-      const s = segmente[i];
-      const dx = s.bx - s.ax, dz = s.bz - s.az;
-      const l2 = dx * dx + dz * dz;
-      const t = l2 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2)) : 0;
-      if (Math.hypot(x - s.ax - t * dx, z - s.az - t * dz) < s.halb) return true;
+  const nah = (x: number, z: number) => eimer.get(`${Math.floor(x / RASTER)}:${Math.floor(z / RASTER)}`);
+  const zurAchse = (s: typeof segmente[number], x: number, z: number) => {
+    const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz;
+    const t = l2 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2)) : 0;
+    return Math.hypot(x - s.ax - t * dx, z - s.az - t * dz);
+  };
+  const test: WegTest = (x, z) => {
+    if (pflege?.(x, z) && !pflegeAusnahme?.(x, z)) return true;
+    for (const i of nah(x, z) ?? []) {
+      const s = segmente[i], rand = zurAchse(s, x, z);
+      if (rand < s.halb && !(s.brache && randbewuchs?.(x, z, rand / (s.halb - RAND)))) return true;
     }
     return false;
   };
+  if (mitHangsaum) test.zurWegkante = (x, z) => {
+    let abstand = 15;
+    for (const i of nah(x, z) ?? []) {
+      const s = segmente[i];
+      abstand = Math.min(abstand, zurAchse(s, x, z) - s.halb + RAND);
+    }
+    return abstand;
+  };
+  if (feldweg) test.zumFeldrain = (x, z) => {
+    const teile = nah(x, z);
+    if (!teile || !raineimer.has(teile)) return undefined;
+    let rain = 2.5, naechster: typeof segmente[number] | undefined;
+    for (const i of teile) {
+      const s = segmente[i], abstand = zurAchse(s, x, z);
+      if (s.radkante === undefined) {
+        if (abstand < s.halb + .5) return undefined;
+      } else if (abstand - s.radkante < rain) {
+        rain = abstand - s.radkante;
+        naechster = s;
+      }
+    }
+    if (!naechster || pflege?.(x, z)) return undefined;
+    const s = naechster, radkante = s.radkante!;
+    const seite = Math.sign((s.bx - s.ax) * (z - s.az) - (s.bz - s.az) * (x - s.ax)) * (rain + radkante);
+    const radabstand = Math.abs(Math.abs(seite + feldwegSpurversatz(x, z)) - (radkante - .32));
+    return { rand: rain, radabstand, kies: !!s.kies, osmWeg: s.osmWeg };
+  };
+  return test;
 }
 
 /** Wertrauschen 0…1 in der Ebene, deterministisch aus der Lage (kein Zufallsstrom). */
@@ -271,8 +409,53 @@ export function farnBestand(x: number, z: number): number {
   return Math.min(1, Math.max(0, (n - 0.42) / 0.2));
 }
 
+/** Nachbarbäume teilen einen Standort. Alter und Hang erzeugen Bestände mit eigener Wuchshöhe. */
+function gehoelzSkala(art: 'nadelbaum' | 'laubbaum' | 'busch', biom: Biom, x: number, z: number, neigung: number): number {
+  const bestand = lageRauschen(x / 46 + 18.3, z / 46 - 72.1);
+  const aufwuchs = lageRauschen(x / 13 - 54.2, z / 13 + 19.7);
+  const lage = bestand * 0.76 + aufwuchs * 0.24;
+  const hang = THREE.MathUtils.smoothstep(neigung, 14, 42);
+  const knapp = biom === 'fels' || biom === 'moor';
+  return art === 'busch'
+    ? (0.77 + 0.42 * lage) * (knapp ? 0.78 : 1) * (1 - 0.1 * hang)
+    : (0.84 + 0.31 * lage) * (knapp ? 0.88 : 1) * (1 - 0.08 * hang);
+}
+
+/**
+ * Die adulte Fichte behält in den höheren Waldlagen einen größeren Anteil, die Rotbuche
+ * erhält im Tal einen höheren Anteil. Naturverjüngung hat eigene Holz- und Triebnetze.
+ * Offener Torf bleibt baumarm. Auf kartiertem Moorrand wächst die Moorbirke.
+ */
+export function baumAmStandort(art: 'laubbaum' | 'nadelbaum', variante: number, biom: Biom,
+  x: number, z: number, gipfelanteil: number, waldrand: boolean, bergmischwald = false): { art: 'laubbaum' | 'nadelbaum'; variante: number; mass: number } | null {
+  const saat = Math.imul(Math.round(x * 32), 73856093) ^ Math.imul(Math.round(z * 32), 19349663);
+  const alter = streu(saat);
+  const boden = lageRauschen(x / 47 + 13, z / 47 - 27);
+  const lucke = lageRauschen(x / 24 + 17.7, z / 24 - 31.4);
+  if (biom === 'moor') {
+    if (!waldrand && (art === 'nadelbaum' || boden < .61 || alter > .27)) return null;
+    if (waldrand && art === 'nadelbaum' && alter < .18)
+      return { art, variante: 4, mass: .55 + .55 * boden };
+    if (!waldrand || alter < .34 + .22 * lucke)
+      return { art: 'laubbaum', variante: 6, mass: .75 + .47 * boden };
+    return { art: 'laubbaum', variante: 5, mass: .78 + .36 * boden };
+  }
+  if (art === 'nadelbaum' && biom === 'wald' && alter > .55 + .30 * gipfelanteil + .12 * boden) art = 'laubbaum';
+  // AELF Traunstein: im Bergmischwald Wechsel von Fichte, Tanne und Buche.
+  // Auf demselben frischen Standort findet die Schattenbaumart Tanne auch als Jungwuchs Platz.
+  const tanne = bergmischwald && art === 'nadelbaum' && biom === 'wald' && gipfelanteil < .76 && boden > .37
+    && streu(saat ^ 0x508ef51) < .24;
+  if (alter < .10 + .26 * lucke && biom !== 'siedlung') {
+    const wuchs = streu(saat ^ 0x7f31af);
+    return { art, variante: tanne ? 6 : 4, mass: tanne ? .58 + .56 * wuchs : .53 + 1.05 * wuchs };
+  }
+  if (tanne) return { art, variante: 5, mass: .78 + .22 * alter };
+  return { art, variante, mass: .91 + .21 * alter };
+}
+
 export function verteileProps(
-  welt: Weltdaten, terrain: TerrainErgebnis, seed = 1,
+  welt: Weltdaten, terrain: TerrainErgebnis, seed = 1, hoefe: readonly HofbauLage[] = [],
+  wildbestand?: (props: readonly PropInstanz[], frei: (x: number, z: number) => boolean) => void,
 ): PropInstanz[] {
   const zufall = mulberry(seed);
   const n = welt.aufloesung;
@@ -280,7 +463,12 @@ export function verteileProps(
   const zellTiefe = terrain.tiefeMeter / (n - 1);
   const hektarJeZelle = (zellBreite * zellTiefe * MASSSTAB.stauchung ** 2) / 10_000;
   const imHaus = hausTest(welt, terrain);
-  const aufWeg = wegTest(welt, terrain);
+  const aufWeg = wegTest(welt, terrain, false);
+  // Die ursprüngliche Wegsperre bestimmt, wann der gemeinsame Zufallsstrom weiterläuft.
+  // Nur eine geänderte Straße darf den Bestand in ihrer unmittelbaren Umgebung ändern.
+  const bestandsweg = welt.wege.some(w => fahrbahnbreite(w) !== w.breite)
+    ? wegTest(welt, terrain, false, undefined, undefined, false, w => w.breite) : aufWeg;
+  const pflege = HAUSFRONT_AN ? hausfrontPflegeTest(welt, terrain) : null;
 
   const props: PropInstanz[] = [];
 
@@ -299,7 +487,7 @@ export function verteileProps(
       );
       const neigung = Math.atan(dh / (zellBreite || 1)) * 180 / Math.PI;
 
-      for (const [art, jeHektar] of Object.entries(dichte) as [PropArt, number][]) {
+      for (const [art, jeHektar] of Object.entries(dichte) as [DichteEintrag, number][]) {
         if (neigung > (MAX_NEIGUNG_GRAD[art] ?? 90)) continue;
         const erwartet = jeHektar * hektarJeZelle;
         // Nachkommaanteil als Wahrscheinlichkeit — sonst verschwinden seltene Props ganz
@@ -311,23 +499,91 @@ export function verteileProps(
           // die wuchsen durch die Hauswand. Die Verteilung kannte Gebäude nicht.
           if (imHaus(x, z)) continue;
           // Und 4.975 standen auf dem Belag, darunter 1.488 Fichten (G-84).
-          if (aufWeg(x, z)) continue;
+          if (bestandsweg(x, z)) continue;
+          // D366: Leerwurf der entfernten Grasbüschel — drei Instanzwürfe wie eine gesetzte Instanz, nichts setzen.
+          if (art === 'leerwurf') { zufall(); zufall(); zufall(); continue; }
+          // Nur niedrigen Bewuchs zurücknehmen; Bäume, Findlinge und Totholz bleiben.
+          // Die drei Instanzwürfe mitnehmen, damit spätere Pflanzen denselben Seed behalten.
+          if (pflege && (art === 'farn' || art === 'busch' || art === 'blume' || art === 'pilz') && pflege(x, z)) {
+            zufall(); zufall(); zufall();
+            continue;
+          }
           // Farn in Beständen (D216): die Schwelle aus der Lage, nicht aus dem Zufallsstrom.
           if (art === 'farn' && lageRauschen(x * 3.1, z * 3.1) > farnBestand(x, z)) {
             zufall(); zufall(); zufall();   // Strom wie bei einer gesetzten Instanz weiterdrehen
             continue;
           }
+          const variante = Math.floor(zufall() * (art === 'totholz' ? 9 : variantenZahl(art)));
+          const drehung = zufall() * Math.PI * 2;
+          let skalierung = 0.75 + zufall() * 0.6;
+          if (bestandsweg !== aufWeg && aufWeg(x, z)) continue;
+          if (WALDWUCHS_AN && (art === 'laubbaum' || art === 'nadelbaum' || art === 'busch')) {
+            skalierung *= gehoelzSkala(art, biom, x, z, neigung);
+          }
+          let gesetzteArt: PropArt = art, gesetzteVariante = variante;
+          if (WELTVERFALL_AN && (art === 'laubbaum' || art === 'nadelbaum')) {
+            const waldrand = biom === 'moor' && [[i-1,j],[i+1,j],[i,j-1],[i,j+1]].some(([u,v]) => welt.biome[u]?.[v] === 'wald');
+            const lage = (welt.hoehen[i][j] - welt.hoeheMin) / Math.max(1, welt.hoeheMax - welt.hoeheMin);
+            const baum = baumAmStandort(art, variante, biom, x, z, lage, waldrand, AKTIVE_REGION === 'oental');
+            if (!baum) continue;
+            gesetzteArt = baum.art; gesetzteVariante = baum.variante; skalierung *= baum.mass;
+            // Die frühe Moorbirke wird im räumlichen Größenfeld 3–6 m hoch.
+            if (baum.art === 'laubbaum' && baum.variante === 6) {
+              const hoehe = blenderBaum('buche', 6, 'nah')!.hoehe;
+              skalierung = Math.max(3 / hoehe, Math.min(6 / hoehe, skalierung));
+            }
+          }
           props.push({
-            art,
-            variante: Math.floor(zufall() * variantenZahl(art)),
+            art: gesetzteArt,
+            variante: gesetzteVariante,
             position: [x, terrain.hoeheAn(x, z), z],
-            drehung: zufall() * Math.PI * 2,
-            skalierung: 0.75 + zufall() * 0.6,
+            drehung,
+            skalierung,
           });
+          // Ausläufer und aufkommende Jungsträucher wachsen am Saum der Mutterpflanze.
+          // Ihr eigener Seed lässt den alten Weltbestand an exakt denselben Orten.
+          if (art === 'busch' && WELTVERFALL_AN) {
+            const saat = Math.imul(Math.round(x * 32), 73856093) ^ Math.imul(Math.round(z * 32), 19349663);
+            const saum = lageRauschen(x / 32 + 14, z / 32 - 51);
+            if (saum < (biom === 'gebuesch' || biom === 'ruine' ? .31 : .49)) continue;
+            const wurf = mulberry(saat), zahl = 2 + Math.floor(wurf() * 3);
+            for (let k = 0; k < zahl; k++) {
+              const richtung = drehung + (wurf() - .5) * 2.4;
+              const abstand = .85 + k * .80 + wurf() * 1.65;
+              const px = x + Math.cos(richtung) * abstand, pz = z + Math.sin(richtung) * abstand;
+              const artDort = terrain.biomAn(px, pz);
+              if (artDort !== biom || imHaus(px, pz) || aufWeg(px, pz) || pflege?.(px, pz)) continue;
+              const h = terrain.hoeheAn(px, pz);
+              if (Math.abs(h - terrain.hoeheAn(x, z)) > abstand * .84) continue;
+              props.push({ art, variante: Math.floor(wurf() * variantenZahl(art)),
+                position: [px, h, pz], drehung: wurf() * 2 * Math.PI,
+                skalierung: skalierung * (.44 + .40 * wurf()) * (1 - .08 * k) });
+            }
+          }
         }
       }
     }
   }
+  wildbestand?.(props, (x, z) => !imHaus(x, z) && !aufWeg(x, z) && !pflege?.(x, z));
+  for (const hof of hoefe) {
+    const c = Math.cos(hof.drehung), s = Math.sin(hof.drehung);
+    for (const [i, baum] of (hof.zielbaeume ?? []).entries()) {
+      const [u, v] = baum.ort, quer = hof.querSpiegeln ? v : -v;
+      const x = hof.ort[0] + c * u + s * quer, z = hof.ort[2] - s * u + c * quer;
+      if (imHaus(x, z) || aufWeg(x, z)) continue;
+      // Niedriger Laubjungwuchs hat die mehrstämmige Form der vorhandenen Buschmodelle.
+      const art = baum.wuchs === 'gebuesch' ? 'busch' : baum.wuchs === 'jungfichte' ? 'nadelbaum' : 'laubbaum';
+      const variante = WELTVERFALL_AN && baum.wuchs === 'jungfichte' ? 4 : Math.abs(hof.saat + i) % variantenZahl(art);
+      const modellhoehe = art === 'busch' ? VARIANTEN.busch[variante].hoehe
+        : blenderBaum(art === 'nadelbaum' ? 'fichte' : 'buche', variante, 'nah')?.hoehe;
+      if (!modellhoehe) continue;
+      const winkel = baum.drehung ?? mulberry(hof.saat + i)() * 2 * Math.PI;
+      props.push({ art, variante, position: [x, terrain.hoeheAn(x, z), z],
+        drehung: hof.drehung + (hof.querSpiegeln ? -winkel : winkel), skalierung: baum.hoehe / modellhoehe });
+    }
+  }
+  if (HOF_AN) props.push(...hofRandProps(bestimmeHof(welt, terrain), terrain.hoeheAn,
+    (x, z) => imHaus(x, z) || aufWeg(x, z)));
   return props;
 }
 
@@ -384,16 +640,6 @@ export const VARIANTEN: Record<PropArt, Variante[]> = {
     { textur: 'farn', datei: 'farn_scan_c',    hoehe: 0.56 },
     { textur: 'farn', datei: 'farn_scan_b',    hoehe: 0.68 },
   ],
-  // D234: gescannte Grasbüschel (Poly Haven `grass_medium_02`, CC0, `tools/phprops.ts`) auf die Höhen
-  // der prozeduralen; Blattkarten mit Alpha. Die prozeduralen bleiben in `propbau.ts` (Rückfall).
-  grasbuschel: [
-    { datei: 'gras_scan_a',    hoehe: 0.18, textur: 'gras' },
-    { datei: 'gras_scan_b',    hoehe: 0.24, textur: 'gras' },
-    { datei: 'gras_scan_c',    hoehe: 0.34, textur: 'gras' },
-    { datei: 'gras_scan_d',    hoehe: 0.48, textur: 'gras' },
-    { datei: 'gras_scan_e',    hoehe: 0.62, textur: 'gras' },
-    { datei: 'gras_scan_f',    hoehe: 0.85, textur: 'gras' },
-  ],
   // D230: bemooste Steine (Poly Haven `rock_moss_set_01/02`, CC0), auf die Höhen der alten Varianten.
   findling: [
     { datei: 'findling_scan_a', hoehe: 0.45, textur: 'fels-moos-2' },
@@ -416,6 +662,8 @@ export const VARIANTEN: Record<PropArt, Variante[]> = {
     { datei: 'totholz_scan_wurzelstock',  hoehe: 1.2,  textur: 'wurzelstock' },
     { datei: 'totholz_scan_wurzelstrang', hoehe: 0.19, textur: 'wurzelstrang' },
     { datei: 'totholz_scan_wurzel_einzel', hoehe: 0.18, textur: 'wurzel-einzel' },
+    { datei: 'totholz_bruchstamm', hoehe: .62, textur: 'bruchstamm' },
+    { datei: 'totholz_moderstamm', hoehe: .2904, textur: 'moderholz' },
   ],
   blume: [
     { datei: 'blume_gelb',     hoehe: 0.26 },
@@ -467,12 +715,23 @@ export const PROZEDURALE_VARIANTEN: Partial<Record<PropArt, number>> = {
  * Datei statt `baueBaum`; fehlt er, bleibt der prozedurale Baum (D40). Die Liste kommt aus dem
  * Werkzeug, nicht von Hand (G-129).
  */
-export interface BlenderBaum { art: 'buche' | 'fichte'; variante: number; stufe: 'nah' | 'mittel' | 'fern'; datei: string; hoehe: number; dreiecke: number }
-export const BLENDER_BAEUME: BlenderBaum[] = (BAEUME_REGISTER as { baeume: BlenderBaum[] }).baeume;
+export interface BlenderBaum {
+  art: 'buche' | 'fichte'; variante: number; stufe: 'nah' | 'mittel' | 'fern'; datei: string; hoehe: number; dreiecke: number;
+  /** D364: Brusthöhendurchmesser (1,3 m) am gebauten Netz, Meter — gemessen vom Maßstab-Tor. */
+  bhd?: number;
+  /** D367: Fernstufe als Impostor (Atlas `public/material/<datei>-farbe/-normal.webp`). */
+  impostor?: { breite: number; hoehe: number; unten: number; ansichten: number; zelle: [number, number] };
+}
+type Baumform = 'buche' | 'fichte' | 'jungbuche' | 'jungfichte' | 'moorbirke' | 'jungmoorbirke' | 'weisstanne' | 'jungweisstanne';
+const baumgruppen: Record<Baumform, ['fichte' | 'buche', number]> = {
+  buche: ['buche', 0], fichte: ['fichte', 0], jungbuche: ['buche', 4], jungfichte: ['fichte', 4], moorbirke: ['buche', 5],
+  jungmoorbirke: ['buche', 6], weisstanne: ['fichte', 5], jungweisstanne: ['fichte', 6],
+};
+export const BLENDER_BAEUME: BlenderBaum[] = (BAEUME_REGISTER.baeume as (Omit<BlenderBaum, 'art'> & { art: Baumform })[])
+  .map(b => ({ ...b, art: baumgruppen[b.art][0], variante: baumgruppen[b.art][1] + b.variante }));
+const baumdateien = new Map(BLENDER_BAEUME.map(b => [`${b.art}:${b.variante}:${b.stufe}`, b]));
 export function blenderBaum(art: 'buche' | 'fichte', variante: number, stufe: 'nah' | 'mittel' | 'fern'): BlenderBaum | null {
-  const je = BLENDER_BAEUME.filter(b => b.art === art && b.stufe === stufe);
-  if (!je.length) return null;
-  return je[variante % je.length];
+  return baumdateien.get(`${art}:${variante}:${stufe}`) ?? baumdateien.get(`${art}:${variante % 4}:${stufe}`) ?? null;
 }
 
 /** Wie viele Varianten eine Art hat — Datei oder Rechenvorschrift. */
@@ -497,7 +756,6 @@ const TON_STREUUNG: Record<PropArt, { hell: number; warm: number }> = {
   nadelbaum:   { hell: 0.16, warm: 0.10 },
   laubbaum:    { hell: 0.18, warm: 0.16 },
   busch:       { hell: 0.20, warm: 0.18 },
-  grasbuschel: { hell: 0.22, warm: 0.20 },
   findling:    { hell: 0.16, warm: 0.08 },
   totholz:     { hell: 0.16, warm: 0.12 },
   blume:       { hell: 0.14, warm: 0.06 },
@@ -543,7 +801,7 @@ export function propTon(
 /** Reale Zielhöhe je Art in Metern — nur noch für die Fernattrappe. */
 export const ZIELHOEHE: Record<PropArt, number> = {
   nadelbaum: 22, laubbaum: 14, busch: 1.6, findling: 1.1, totholz: 0.9,
-  grasbuschel: 0.35, blume: 0.26, pilz: 0.18, farn: 0.7,
+  blume: 0.26, pilz: 0.18, farn: 0.7,
 };
 
 export const propPfad = (datei: string) => `/props/${datei}.glb`;
@@ -559,7 +817,6 @@ export const propPfad = (datei: string) => `/props/${datei}.glb`;
  *   nadelbaum    146          9    16,2x
  *   laubbaum     191         20     9,5x
  *   totholz      160         11    14,1x
- *   grasbuschel  109          6    17,2x
  * ```
  *
  * Mit voller Modellqualität bis zur Sichtweite kostet der dichteste Standort
@@ -567,13 +824,36 @@ export const propPfad = (datei: string) => `/props/${datei}.glb`;
  * als Silhouette ist der Unterschied zwischen Kenney-Fichte und Kegel ohnehin
  * marginal — die Art Direction lebt von Umrissen (ADR-0002).
  */
-export function attrappeGeometrie(art: PropArt): THREE.BufferGeometry {
-  const g = propGeometrie(art);
+export function attrappeGeometrie(art: PropArt, variante = 0): THREE.BufferGeometry {
+  const liegend = art === 'totholz' && variante >= 9;
+  const g = liegend ? new THREE.BufferGeometry() : propGeometrie(art);
+  if (liegend) {
+    // Gleiche Länge und Höhe wie die Scans. In fünf Stützringen sind Krümmung
+    // und Verjüngung auch beim Auslaufen ins ferne Sammelbündel sichtbar.
+    const bruch = variante === 9;
+    const ringe = bruch
+      ? [[-2.065,.13,.30,.15],[-1.03,.18,-.14,.20],[0,.35,.08,.19],[1.03,.21,.11,.21],[2.065,.14,.23,.17]]
+      : [[-1.57,.20,-.01,.07],[-.79,.15,0,.12],[0,.11,.03,.11],[.79,.12,.01,.10],[1.57,.14,.03,.07]];
+    const pos: number[] = [], ind: number[] = [];
+    ringe.forEach(([x,y,z,r], i) => {
+      for (let j = 0; j < 5; j++) {
+        const w = j * Math.PI * .4;
+        pos.push(x,y+Math.cos(w)*r,z+Math.sin(w)*r);
+        if (!i) continue;
+        const a = i*5+j, b = i*5+(j+1)%5;
+        ind.push(a-5,b-5,a,b-5,b,a);
+      }
+    });
+    for (let j = 1; j < 4; j++) ind.push(0,j+1,j,20,20+j,21+j);
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setIndex(ind);
+    g.computeVertexNormals();
+  }
   g.computeBoundingBox();
   const bb = g.boundingBox!;
   const hoehe = bb.max.y - bb.min.y || 1;
-  const faktor = ZIELHOEHE[art] / hoehe;
-  g.translate(0, -bb.min.y, 0);
+  const faktor = liegend ? 1 : ZIELHOEHE[art] / hoehe;
+  if (!liegend) g.translate(0, -bb.min.y, 0);
   g.scale(faktor, faktor, faktor);
 
   const farbe = new THREE.Color(PROP_FARBE[art]);
@@ -617,11 +897,6 @@ export function propGeometrie(art: PropArt): THREE.BufferGeometry {
       const g = new THREE.CylinderGeometry(0.14, 0.2, 3.4, 5);
       g.rotateZ(Math.PI * 0.42);
       g.translate(0, 0.35, 0);
-      return g;
-    }
-    case 'grasbuschel': {
-      const g = new THREE.ConeGeometry(0.3, 0.9, 4);
-      g.translate(0, 0.45, 0);
       return g;
     }
     case 'blume': {

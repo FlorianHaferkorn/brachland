@@ -1,0 +1,7 @@
+{
+  "grundlage": "Wasserbloecke im gebackenen Stauwehr-Modell, Geländepegel und örtliche Bachrichtung aus dem OSM-Band. Ausdehnung und Tempo der Nachläufe sind Annahmen für den sichtbaren Abfluss.",
+  "bloecke": [
+    { "mitte": [1114.04, 846.91], "halbbreite": 1.35, "unterkante": 42.31, "oberkante": 44.30, "richtung": [0.97249, -0.23292] },
+    { "mitte": [1145.02, 847.93], "halbbreite": 1.18, "unterkante": 41.40, "oberkante": 43.14, "richtung": [0.98165, -0.19070] }
+  ]
+}

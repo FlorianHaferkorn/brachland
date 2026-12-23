@@ -1,6 +1,7 @@
 /** Unterbrochene Baum-LOD-Blenden behalten Deckung und benoetigen hoechstens drei Stufen. */
 import assert from 'node:assert/strict';
-import { EZ_BLEND_DAUER, EZ_STUFEN, ezGewichte, ezIntervall, ezWechsel } from '../src/scenes/ezlod.js';
+import { BoxGeometry, BufferAttribute, BufferGeometry, InstancedMesh, MeshBasicMaterial, Scene } from 'three';
+import { EZ_BLEND_DAUER, EZ_STUFEN, EzPufferlager, ezGewichte, ezIntervall, ezWechsel, setzeEzBelegung, teileEzIndizes } from '../src/scenes/ezlod.js';
 import type { EzStufe, EzVerlauf } from '../src/scenes/ezlod.js';
 
 const nahe = (a: number, b: number) => Math.abs(a - b) < 1e-10;
@@ -46,3 +47,51 @@ for (let i = 1; i <= 1000; i++) {
   vorher = ziel;
 }
 console.log('EZ-LOD: unterbrochene und 1000 schnelle Wechsel, Deckung und Zeitgrenzen geprueft.');
+
+// Wiederholte Zellwechsel behalten dieselben GPU-Objekte einschließlich ihrer VAOs.
+const entsorgt: number[] = [];
+const lager = new EzPufferlager<string, number>(3, 24, p => entsorgt.push(p));
+lager.lagere('buche:nah', 12, 1);
+lager.lagere('buche:nah', 4, 2);
+lager.lagere('buche:fern', 6, 3);
+assert.equal(lager.hole('buche:nah', 13), undefined);
+assert.equal(lager.hole('fichte:nah', 3), undefined);
+for (let wechsel = 0; wechsel < 100; wechsel++) {
+  assert.equal(lager.hole('buche:nah', 3), 2);
+  lager.lagere('buche:nah', 4, 2);
+}
+assert.deepEqual(entsorgt, []);
+lager.lagere('fichte:nah', 10, 4);
+assert.deepEqual(entsorgt, [1]);
+lager.lagere('buche:fern', 30, 5);
+assert.deepEqual(entsorgt, [1, 5]);
+lager.lagere('klein', 1, 6);
+assert.deepEqual(entsorgt, [1, 5, 3]);
+lager.leere();
+lager.leere();
+assert.deepEqual(entsorgt, [1, 5, 3, 2, 4, 6]);
+
+// Bei schneller Wiederbelegung sind beide Schattenwerfer im selben Bild wieder sichtbar.
+const szene = new Scene(), geo = new BoxGeometry(), material = new MeshBasicMaterial();
+const paar = { stamm: new InstancedMesh(geo, material, 7), laub: new InstancedMesh(geo, material, 7) };
+szene.add(paar.stamm, paar.laub);
+for (const anzahl of [7, 0, 2, 0, 0, 1]) {
+  setzeEzBelegung(paar, anzahl);
+  const sichtbar: number[] = [];
+  szene.traverseVisible(o => { if (o instanceof InstancedMesh) sichtbar.push(o.count); });
+  assert.deepEqual(sichtbar, anzahl ? [anzahl, anzahl] : []);
+  assert.equal(paar.stamm.count, anzahl);
+  assert.equal(paar.laub.count, anzahl);
+}
+paar.stamm.dispose(); paar.laub.dispose(); geo.dispose(); material.dispose();
+
+// Zwei verschiedene Samen dürfen ihre Dreiecksfolge nur bei exakter Übereinstimmung teilen.
+const mitIndex = (werte: Uint16Array | Uint32Array) => new BufferGeometry().setIndex(new BufferAttribute(werte, 1));
+const links = mitIndex(new Uint16Array([0, 1, 2])), gleich = mitIndex(new Uint16Array([0, 1, 2]));
+const anders = mitIndex(new Uint16Array([0, 2, 1])), breit = mitIndex(new Uint32Array([0, 1, 2]));
+const leer = new BufferGeometry();
+teileEzIndizes([links, gleich, anders, breit, leer]);
+assert.equal(gleich.index, links.index);
+assert.notEqual(anders.index, links.index);
+assert.notEqual(breit.index, links.index);
+assert.equal(leer.index, null);

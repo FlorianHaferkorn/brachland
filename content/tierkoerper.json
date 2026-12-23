@@ -1,0 +1,146 @@
+{
+  "stand": "06.12.2026 (D593)",
+  "lies": "Bauplan der Tierkörper für den Bauweg D593 (`tools/tierkoerper.py`, `tools/tierframe.py`, `tools/tierspiel.py`): erst das Skelett aus realen Massen, dann Muskeln und Knochenpunkte als Formen, weich verschmolzen (Signed Distance Field, glattes Minimum mit Radius je Form), Fellmasse als Versatz der Fläche je Zone. Keine Spielwerte, nur Bau. Achsen im Tier: +X Kopf, +Y links, +Z oben, Boden z = 0, Meter. Punkte mit y > 0 sind die linke Seite; `seite: true` spiegelt eine Form auf rechts. Eine neue Art (Grathorn, Wurzelkeiler) braucht nur einen neuen Eintrag unter `arten`.",
+  "quellen": {
+    "csanyi2023": "Csányi, E., Sándor, B. & Sándor, Gy. (2023): Morphometric measurements of red foxes (Vulpes vulpes) in Somogy County, Hungary. Hungarian Small Game Bulletin 15: 11–21, doi:10.17243/mavk.2023.011 — 200 Füchse; Fähe adult: Widerrist 40,9 ± 0,26 cm, Hinterlauf 35,8 cm, Rute 36,6 cm, Schädel (TSL) 144,0 mm; Rüde: 43,6 cm, 37,7 cm, 38,6 cm, 152,3 mm",
+    "praeparat": "Commons „Vulpes vulpes skeleton (black background)“, Kirill Tsukanov, CC0 (`docs/referenz/tiere-quellen.json` spuerfuchs-09) — Knochenlängen in Bildpunkten am Präparat gemessen (Gelenkmitte zu Gelenkmitte), nur Verhältnisse",
+    "seitenfoto": "Commons „Red fox 2025 05 30“, Alexis Lours, CC BY 4.0 (spuerfuchs-07) — stehende Fähe rechtwinklig: Höhen von Ellbogen, Karpus, Sprunggelenk, Brusttiefe, Umriss; Kopf zur Kamera gedreht (Kopfumriss nicht messbar)",
+    "referenz": "`docs/referenz/REFERENZ_TIERE.md` §R2.3 (Schulterhöhe 35–50 cm, Heptner & Naumov; Kopf-Rumpf, Wandeler & Lüps 1993) und Messblatt D443",
+    "fellfotos": "spuerfuchs-03/-04/-07/-08 (Commons, Lizenzen in `docs/referenz/tiere-quellen.json`): Fellmasse als Umrissabstand geschätzt; Haarlänge in cm ist in der Literatur dieser Quellen nicht belegt (REFERENZ_TIERE §R2.3)"
+  },
+  "arten": {
+    "spuerfuchs": {
+      "name": "Rotfuchs (Spürfuchs)",
+      "widerrist": 0.38,
+      "widerristWarum": "Fähe Csányi 2023 40,9 cm, Spanne 35–50 cm (referenz); 0,38 m ist der Wert des Spielfuchses seit D384 (×0,93 der ungarischen Fähe, im Rahmen der Art) — das Kampfskelett bestimmt die Grösse im Spiel ohnehin über den Abstand der Pfoten",
+      "voxel": 0.0018,
+      "skelett": {
+        "quelle": "Gelenkmitten im Stand; Höhen aus dem Seitenfoto (Ellbogen 0,20 m, Karpus 0,06–0,07 m, Sprunggelenk 0,12–0,13 m, Brustunterkante ≈ 0,21 m bei 0,38 m Widerrist), Längen nach dem Präparat skaliert auf Oberarm 0,121 m",
+        "punkte": {
+          "widerrist": [0.205, 0.0, 0.350],
+          "schulterblatt": [0.212, 0.046, 0.322],
+          "schulter": [0.268, 0.056, 0.268],
+          "ellbogen": [0.168, 0.056, 0.200],
+          "olekranon": [0.148, 0.052, 0.213],
+          "karpus": [0.172, 0.055, 0.068],
+          "fessel_v": [0.180, 0.055, 0.024],
+          "zehe_v": [0.195, 0.055, 0.014],
+          "huefthoecker": [-0.048, 0.044, 0.320],
+          "huefte": [-0.080, 0.052, 0.288],
+          "sitzbein": [-0.150, 0.042, 0.284],
+          "knie": [-0.055, 0.060, 0.168],
+          "schienbein": [-0.116, 0.059, 0.142],
+          "sprung": [-0.178, 0.058, 0.115],
+          "fersenhoecker": [-0.198, 0.056, 0.126],
+          "fessel_h": [-0.168, 0.058, 0.030],
+          "zehe_h": [-0.145, 0.058, 0.014]
+        },
+        "knochen": {
+          "schulterblatt": ["schulterblatt", "schulter"],
+          "oberarm": ["schulter", "ellbogen"],
+          "unterarm": ["ellbogen", "karpus"],
+          "mittelhand": ["karpus", "fessel_v"],
+          "oberschenkel": ["huefte", "knie"],
+          "unterschenkel": ["knie", "sprung"],
+          "mittelfuss": ["sprung", "fessel_h"]
+        },
+        "praeparatPixel": { "schaedel": 327, "schulterblatt": 181, "oberarm": 272, "unterarm": 354, "oberschenkel": 297, "unterschenkel": 345, "mittelfuss": 195 },
+        "praeparatWarum": "Verhältnisse zum Oberarm aus dem Präparat. Abweichung benannt (D398): der Unterarm misst am Präparat ×1,30 des Oberarms, am Seitenfoto liegt der Karpus aber 6–7 cm über dem Boden — die Stütze steht schräg zur Kamera (verkürzter Oberarm). Hier ×1,10 (Elle/Speiche beim Hund ≈ Oberarm); geprüft wird Unterarm nur gegen 1,0–1,35",
+        "pruefung": { "toleranz": 0.15, "ausgenommen": ["unterarm"] }
+      },
+      "ketten": {
+        "warum": "Mittellinien der Teile für Strich, Zonen und Landmarken des Kampfskeletts (`tierspiel.py` LANDMARKEN): Läufe von der Gelenkmitte an (vl: Schulter, Ellbogen, Karpus, Fessel, Zehe; hl: Hüfte, Knie, Schienbein, Sprunggelenk, Fessel, Zehe). Rumpf, Kopf, Lunte und Gehöre wie D443 (Messblatt). Je Punkt x, y, z, Halbmesser in der Bahnebene, quer.",
+        "rumpf": [[-0.20, 0, 0.318, 0.036, 0.036], [-0.14, 0, 0.318, 0.060, 0.055], [-0.04, 0, 0.325, 0.056, 0.056], [0.05, 0, 0.310, 0.068, 0.064], [0.16, 0, 0.292, 0.080, 0.066], [0.235, 0, 0.312, 0.072, 0.056], [0.278, 0, 0.345, 0.060, 0.050], [0.305, 0, 0.375, 0.052, 0.045]],
+        "kopf": [[0.310, 0, 0.418, 0.050, 0.045], [0.360, 0, 0.410, 0.050, 0.052], [0.415, 0, 0.378, 0.036, 0.029], [0.455, 0, 0.358, 0.026, 0.019], [0.490, 0, 0.352, 0.015, 0.013]],
+        "vl": [[0.268, 0.056, 0.268, 0.030, 0.022], [0.168, 0.056, 0.200, 0.020, 0.016], [0.172, 0.055, 0.068, 0.011, 0.010], [0.180, 0.055, 0.024, 0.010, 0.010], [0.195, 0.055, 0.014, 0.010, 0.012]],
+        "hl": [[-0.080, 0.052, 0.288, 0.036, 0.026], [-0.055, 0.060, 0.168, 0.020, 0.016], [-0.116, 0.059, 0.142, 0.014, 0.012], [-0.178, 0.058, 0.115, 0.011, 0.010], [-0.168, 0.058, 0.030, 0.010, 0.010], [-0.145, 0.058, 0.014, 0.010, 0.012]],
+        "schwanz": [[-0.185, 0, 0.318, 0.026, 0.026], [-0.208, 0, 0.262, 0.020, 0.020], [-0.240, 0, 0.192, 0.019, 0.019], [-0.274, 0, 0.124, 0.017, 0.017], [-0.298, 0, 0.076, 0.013, 0.013], [-0.312, 0, 0.054, 0.007, 0.007]],
+        "ohr": [[0.345, 0.040, 0.452, 0.0034, 0.030], [0.370, 0.050, 0.518, 0.0031, 0.025], [0.398, 0.058, 0.572, 0.0028, 0.006]]
+      },
+      "formen": [
+        { "name": "Brustkorb", "gruppe": "rumpf", "art": "ellipsoid", "m": [0.130, 0, 0.286], "r": [0.125, 0.056, 0.071], "k": 0.04 },
+        { "name": "Vorbrust", "gruppe": "rumpf", "art": "ellipsoid", "m": [0.250, 0, 0.248], "r": [0.034, 0.036, 0.046], "k": 0.04 },
+        { "name": "Bauch", "gruppe": "rumpf", "art": "ellipsoid", "m": [-0.025, 0, 0.292], "r": [0.092, 0.047, 0.052], "k": 0.05 },
+        { "name": "Becken", "gruppe": "rumpf", "art": "ellipsoid", "m": [-0.100, 0, 0.294], "r": [0.066, 0.043, 0.046], "k": 0.045 },
+        { "name": "Rückenlinie", "gruppe": "rumpf", "art": "kette", "punkte": [[0.300, 0, 0.372, 0.026, 0.024], [0.240, 0, 0.334, 0.024, 0.026], [0.170, 0, 0.338, 0.020, 0.028], [0.050, 0, 0.336, 0.018, 0.028], [-0.060, 0, 0.330, 0.018, 0.030], [-0.150, 0, 0.312, 0.020, 0.026], [-0.180, 0, 0.300, 0.018, 0.020]], "ref": [0, 1, 0], "k": 0.04 },
+        { "name": "Hals", "gruppe": "hals", "art": "kegel", "a": [0.222, 0, 0.314], "b": [0.314, 0, 0.398], "ra": 0.054, "rb": 0.040, "k": 0.045 },
+        { "name": "Kehle", "gruppe": "hals", "art": "kegel", "a": [0.255, 0, 0.278], "b": [0.330, 0, 0.372], "ra": 0.030, "rb": 0.026, "k": 0.03 },
+        { "name": "Kopf", "gruppe": "kopf", "art": "kette", "punkte": "kopf", "ref": [0, 1, 0], "k": 0.012, "laengs": 0.6 },
+        { "name": "Kaumuskel", "gruppe": "kopf", "art": "ellipsoid", "m": [0.358, 0.044, 0.383], "r": [0.032, 0.018, 0.025], "k": 0.014, "seite": true },
+        { "name": "Ohr", "gruppe": "kopf", "art": "kette", "punkte": "ohr", "ref": [1, 0, 0], "k": 0.006, "seite": true },
+        { "name": "Schulterblatt mit Grätenmuskeln", "gruppe": "muskel", "art": "spindel", "a": [0.198, 0.044, 0.338], "b": [0.270, 0.054, 0.262], "breit": 0.032, "quer": 0.015, "k": 0.035, "seite": true },
+        { "name": "Trizeps", "gruppe": "muskel", "art": "spindel", "a": [0.212, 0.048, 0.300], "b": [0.150, 0.052, 0.214], "breit": 0.030, "quer": 0.023, "k": 0.032, "seite": true },
+        { "name": "Armkopfmuskel", "gruppe": "muskel", "art": "kegel", "a": [0.300, 0.026, 0.380], "b": [0.262, 0.056, 0.258], "ra": 0.016, "rb": 0.019, "k": 0.03, "seite": true },
+        { "name": "Brustmuskel", "gruppe": "muskel", "art": "spindel", "a": [0.262, 0.020, 0.238], "b": [0.190, 0.050, 0.205], "breit": 0.026, "quer": 0.020, "k": 0.035, "seite": true },
+        { "name": "Oberarm", "gruppe": "knochen", "art": "kegel", "a": [0.268, 0.056, 0.268], "b": [0.168, 0.056, 0.200], "ra": 0.021, "rb": 0.016, "k": 0.025, "seite": true },
+        { "name": "Unterarm", "gruppe": "knochen", "art": "kegel", "a": [0.168, 0.056, 0.200], "b": [0.172, 0.055, 0.068], "ra": 0.0135, "rb": 0.0085, "k": 0.008, "seite": true },
+        { "name": "Unterarmstrecker", "gruppe": "muskel", "art": "spindel", "a": [0.178, 0.057, 0.196], "b": [0.176, 0.056, 0.110], "breit": 0.013, "quer": 0.012, "k": 0.008, "seite": true },
+        { "name": "Ellbogenhöcker", "gruppe": "knochenpunkt", "art": "kugel", "m": [0.149, 0.052, 0.212], "r": 0.0105, "k": 0.006, "seite": true },
+        { "name": "Karpus", "gruppe": "knochenpunkt", "art": "ellipsoid", "m": [0.173, 0.055, 0.068], "r": [0.011, 0.0095, 0.012], "k": 0.005, "seite": true },
+        { "name": "Erbsenbein", "gruppe": "knochenpunkt", "art": "kugel", "m": [0.162, 0.055, 0.066], "r": 0.0055, "k": 0.004, "seite": true },
+        { "name": "Mittelhand", "gruppe": "knochen", "art": "kegel", "a": [0.172, 0.055, 0.066], "b": [0.180, 0.055, 0.024], "ra": 0.0085, "rb": 0.0085, "k": 0.004, "seite": true },
+        { "name": "Beugesehne vorn", "gruppe": "sehne", "art": "kegel", "a": [0.164, 0.055, 0.060], "b": [0.172, 0.055, 0.026], "ra": 0.0045, "rb": 0.004, "k": 0.004, "seite": true },
+        { "name": "Pfote vorn", "gruppe": "pfote", "art": "ellipsoid", "m": [0.186, 0.055, 0.013], "r": [0.019, 0.015, 0.011], "k": 0.006, "seite": true },
+        { "name": "Kruppe", "gruppe": "muskel", "art": "spindel", "a": [-0.030, 0.034, 0.316], "b": [-0.130, 0.040, 0.300], "breit": 0.030, "quer": 0.024, "k": 0.04, "seite": true },
+        { "name": "Hintere Oberschenkelmuskeln", "gruppe": "muskel", "art": "spindel", "a": [-0.150, 0.044, 0.288], "b": [-0.098, 0.056, 0.178], "breit": 0.033, "quer": 0.022, "k": 0.035, "seite": true },
+        { "name": "Quadrizeps", "gruppe": "muskel", "art": "spindel", "a": [-0.074, 0.054, 0.276], "b": [-0.056, 0.059, 0.194], "breit": 0.018, "quer": 0.017, "k": 0.03, "seite": true },
+        { "name": "Kniefalte", "gruppe": "haut", "art": "spindel", "a": [-0.005, 0.040, 0.256], "b": [-0.044, 0.054, 0.200], "breit": 0.007, "quer": 0.008, "k": 0.04, "seite": true },
+        { "name": "Oberschenkel", "gruppe": "knochen", "art": "kegel", "a": [-0.080, 0.052, 0.288], "b": [-0.055, 0.060, 0.168], "ra": 0.022, "rb": 0.017, "k": 0.025, "seite": true },
+        { "name": "Kniescheibe", "gruppe": "knochenpunkt", "art": "kugel", "m": [-0.047, 0.060, 0.173], "r": 0.0085, "k": 0.006, "seite": true },
+        { "name": "Unterschenkel", "gruppe": "knochen", "art": "kegel", "a": [-0.055, 0.060, 0.168], "b": [-0.178, 0.058, 0.115], "ra": 0.0135, "rb": 0.0085, "k": 0.008, "seite": true },
+        { "name": "Wadenmuskel", "gruppe": "muskel", "art": "spindel", "a": [-0.080, 0.058, 0.178], "b": [-0.145, 0.057, 0.142], "breit": 0.017, "quer": 0.015, "k": 0.015, "seite": true },
+        { "name": "Achillessehne", "gruppe": "sehne", "art": "kegel", "a": [-0.130, 0.057, 0.150], "b": [-0.198, 0.056, 0.127], "ra": 0.0045, "rb": 0.0055, "k": 0.006, "seite": true },
+        { "name": "Fersenhöcker", "gruppe": "knochenpunkt", "art": "kugel", "m": [-0.199, 0.056, 0.126], "r": 0.0075, "k": 0.004, "seite": true },
+        { "name": "Sprunggelenk", "gruppe": "knochenpunkt", "art": "ellipsoid", "m": [-0.180, 0.058, 0.113], "r": [0.012, 0.0095, 0.011], "k": 0.005, "seite": true },
+        { "name": "Mittelfuss", "gruppe": "knochen", "art": "kegel", "a": [-0.180, 0.058, 0.110], "b": [-0.168, 0.058, 0.030], "ra": 0.0085, "rb": 0.0085, "k": 0.004, "seite": true },
+        { "name": "Beugesehne hinten", "gruppe": "sehne", "art": "kegel", "a": [-0.190, 0.058, 0.100], "b": [-0.177, 0.058, 0.034], "ra": 0.0045, "rb": 0.004, "k": 0.004, "seite": true },
+        { "name": "Pfote hinten", "gruppe": "pfote", "art": "ellipsoid", "m": [-0.156, 0.058, 0.013], "r": [0.018, 0.015, 0.011], "k": 0.006, "seite": true },
+        { "name": "Lunte", "gruppe": "schwanz", "art": "kette", "punkte": "schwanz", "ref": [0, 1, 0], "k": 0.008, "teil": "schwanz", "anschluss": 0.012 }
+      ],
+      "zehen": {
+        "warum": "Vier Zehen und der Sohlenballen je Pfote wie D443 Runde 9 (spuerfuchs-07, -10); Lage relativ zur Zehe der Kette",
+        "versatz": [[0.014, 0.0058, 0.0085], [0.014, -0.0058, 0.0085], [0.006, 0.0140, 0.0085], [0.006, -0.0140, 0.0085]],
+        "r": [0.0105, 0.0052, 0.0075],
+        "ballen": { "versatz": [-0.010, 0, 0.0075], "r": [0.009, 0.011, 0.0065] },
+        "k": 0.004
+      },
+      "fell": {
+        "quelle": "fellfotos",
+        "warum": "Fellmasse = Abstand Umriss–Haut, nicht Haarlänge: das Haar liegt an (≈ 0,6 der Länge). Haarlängen am Fuchs real 2–6 cm je Zone (Auftrag 06.12.2026; in den Literaturquellen ohne Zahl), Lunte im Seitenfoto 8–9 cm Durchmesser bei ≈ 4 cm Rübe. Versatz des Distanzfelds: Furchen füllen sich wie echtes Fell, der Umriss trägt Halskrause, Lunte und Hosen. Die Lunte bekommt ihr Fell für sich (`teil`), sonst wüchse sie mit dem Hinterlauf zusammen.",
+        "grund": 0.019,
+        "zonen": [
+          { "name": "Rücken", "m": [0.06, 0, 0.36], "r": 0.12, "dicke": 0.024 },
+          { "name": "Halskrause", "m": [0.275, 0.0, 0.370], "r": 0.075, "dicke": 0.034 },
+          { "name": "Halsseite", "m": [0.265, 0.045, 0.335], "r": 0.055, "dicke": 0.030, "seite": true },
+          { "name": "Brustlatz", "m": [0.275, 0, 0.270], "r": 0.060, "dicke": 0.024 },
+          { "name": "Backenbart", "m": [0.362, 0.050, 0.372], "r": 0.030, "dicke": 0.020, "seite": true },
+          { "name": "Kopf", "m": [0.390, 0, 0.400], "r": 0.060, "dicke": 0.005 },
+          { "name": "Schnauze", "m": [0.470, 0, 0.356], "r": 0.040, "dicke": 0.002 },
+          { "name": "Ohr", "m": [0.372, 0.050, 0.520], "r": 0.050, "dicke": 0.0015, "seite": true },
+          { "name": "Bauch", "m": [0.000, 0, 0.225], "r": 0.075, "dicke": 0.013 },
+          { "name": "Hosen", "m": [-0.160, 0.060, 0.232], "r": 0.048, "dicke": 0.026, "seite": true },
+          { "name": "Schenkel innen", "m": [-0.110, 0.0, 0.185], "r": 0.045, "dicke": 0.003, "warum": "Innenseite der Keulen kurz behaart; sonst wüchsen die Hosen über die Mitte zusammen und rissen im Gang (Riss-Messung D593)" },
+          { "name": "Achsel innen", "m": [0.170, 0.0, 0.170], "r": 0.040, "dicke": 0.004 },
+          { "name": "Oberarm", "m": [0.200, 0.060, 0.215], "r": 0.040, "dicke": 0.011, "seite": true },
+          { "name": "Lauf vorn", "m": [0.174, 0.055, 0.080], "r": 0.090, "dicke": 0.004, "seite": true },
+          { "name": "Lauf hinten", "m": [-0.170, 0.058, 0.070], "r": 0.080, "dicke": 0.004, "seite": true },
+          { "name": "Pfote vorn", "m": [0.190, 0.055, 0.012], "r": 0.030, "dicke": 0.002, "seite": true },
+          { "name": "Pfote hinten", "m": [-0.150, 0.058, 0.012], "r": 0.030, "dicke": 0.002, "seite": true },
+          { "name": "Unterschenkel", "m": [-0.115, 0.060, 0.150], "r": 0.040, "dicke": 0.008, "seite": true }
+        ],
+        "teile": {
+          "schwanz": { "grund": 0.026, "wurzel": 0.016, "mitte": 0.031, "spitze": 0.020 }
+        },
+        "strich": { "tiefe": 0.0, "quer": 420, "laengs": 45, "warum": "Feinform als Verschiebung: Strähnenrillen längs des Strichs, in die Normale gebacken. Abgeschaltet (Tiefe 0): die Rillen kommen aus einer Projektion auf den Ortsvektor und zeichnen auf gewölbter Haut Höhenlinien wie eine Holzmaserung (Bild D593, Probe mit 0,9 mm) — offen A-69" }
+      },
+      "naht": {
+        "warum": "Messstellen für das Nahtmass (Kerbtiefe, Knick) vorher/nachher — Lage (x, z) im Tierkörper und Halbmesser; gemessen wird die nach aussen gewandte Seitenhaut in dieser Röhre (y nur zur Orientierung)",
+        "stellen": {
+          "achsel": { "m": [0.205, 0.055, 0.215], "r": 0.045 },
+          "kniefalte": { "m": [-0.035, 0.055, 0.205], "r": 0.045 },
+          "halsansatz": { "m": [0.262, 0.030, 0.330], "r": 0.060 }
+        }
+      }
+    }
+  }
+}

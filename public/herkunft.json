@@ -1,5 +1,26 @@
 [
  {
+  "datei": "material/heft-papier.webp, material/heft-blech.webp",
+  "rolle": "Papier und Blechrahmen des Hefts",
+  "autor": "ambientCG (Paper 003, Metal Plates 013), Bearbeitung BRACHLAND",
+  "lizenz": "CC0",
+  "quelle": "[ambientCG](https://ambientcg.com/view?id=Paper003)"
+ },
+ {
+  "datei": "schrift/caveat-latin-500-normal.woff2",
+  "rolle": "Handschrift im Heft (Namen, Überschriften)",
+  "autor": "Impallari Type",
+  "lizenz": "OFL 1.1",
+  "quelle": "[Fontsource Caveat](https://fontsource.org/fonts/caveat)"
+ },
+ {
+  "datei": "material/biberstein-farbe.webp, material/biberstein-normal.webp",
+  "rolle": "Gestein der Biberklause, Farbe und geschätzte Normale",
+  "autor": "Edelmauswaldgeist, Bearbeitung BRACHLAND",
+  "lizenz": "CC0",
+  "quelle": "[Biberklause Brannenburg 2](https://commons.wikimedia.org/wiki/File:Biberklause_Brannenburg_2.jpg), Ortsfoto der Nagelfluh"
+ },
+ {
   "datei": "spuerfuchs.glb",
   "rolle": "Spürfuchs",
   "autor": "Quaternius",
@@ -42,11 +63,46 @@
   "quelle": "dasselbe Modell, Skelett und Clips der Quelle (Animated Animal Pack, „Deer“: Idle, Walk, Gallop, Attack_Headbutt, HitReact links/rechts, Death)"
  },
  {
-  "datei": "kampf/waffen.glb",
-  "rolle": "Schwert und Axt der Wanderin (D173)",
-  "autor": "Quaternius",
+  "datei": "kampf/grathorn-zb.glb",
+  "rolle": "Grathorn nach dem Zielbild (D576), befallen, nur mit ?tiere=zielbild",
+  "autor": "Körper und Karten: eigene Arbeit (BRACHLAND, tools/tierframe.py → tools/tierspiel.py); Skelett und Clips: Quaternius",
   "lizenz": "CC0",
-  "quelle": "Medieval Weapons Pack („Sword“, „Axe“, OBJ), gedreht, skaliert und im Griff zentriert mit tools/waffenbau.py"
+  "quelle": "Körper aus dem Zielbild gebacken (Farbe/Normal/Rauheit 1024², WebP), Skelett und sieben Clips aus kampf/grathorn.glb (Animated Animal Pack, „Stag“), Gelenke an die neue Anatomie gerückt, tools/tierspiel_pack.ts"
+ },
+ {
+  "datei": "kampf/spuerfuchs-zb.glb",
+  "rolle": "Spürfuchs nach dem Zielbild (D576), befallen, nur mit ?tiere=zielbild",
+  "autor": "Körper und Karten: eigene Arbeit (BRACHLAND, tools/tierframe.py → tools/tierspiel.py); Skelett und Clips: Quaternius",
+  "lizenz": "CC0",
+  "quelle": "wie Grathorn, Skelett und Clips aus kampf/spuerfuchs.glb („Fox“)"
+ },
+ {
+  "datei": "kampf/wurzelkeiler-zb.glb",
+  "rolle": "Wurzelkeiler nach dem Zielbild (D591), befallen, nur mit ?tiere=zielbild",
+  "autor": "Körper und Karten: eigene Arbeit (BRACHLAND, tools/tierframe.py → tools/tierspiel.py); Skelett und Clips: Quaternius",
+  "lizenz": "CC0",
+  "quelle": "Körper aus dem Zielbild gebacken; Skelett und sieben Clips aus kampf/k7-wolf.glb („Wolf“, Animated Animal Pack) — der Keiler hat kein eigenes Rig (A-64 (1)), Gelenke an die Anatomie des Keilers gerückt, tools/tierspiel_pack.ts"
+ },
+ {
+  "datei": "kampf/waffen.glb (alle Knoten: Klinge, Klinge3, Axt, Axt3, Speer, Speer3 seit D421; Hirschfaenger, Messer, Raeucherkanne seit D414)",
+  "rolle": "Waffenmodelle der Hauptfigur und der Gegner (D414, D421)",
+  "autor": "eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC0",
+  "quelle": "aus Grundformen gebaut mit tools/waffenmodelle.py, in die Datei gelegt mit tools/waffenmodelle_pack.mjs; keine fremde Vorlage, keine Textur; D429: Axt als Zweihand-Fällaxt neu (Kopf 1,41 kg, Hickorystiel 0,68 kg, zwei Griffpunkte); D575: Formen nach dem Zielbild tools/waffenframe.py (bau_*, eigene Arbeit), mit Normalen und UV, Stoff aus den Karten material/waffen-*.webp (siehe dort); D595: Schliff, Axtkopf, Lederwicklungen als Band, Fasen neu gebaut (eigene Arbeit). Form- und Massreferenzen nur gemessen, nichts übernommen: Smithsonian 3D (3d-api.si.edu, CC0) am 06.12.2026 nach Axt, Schwert, Messer, Speer, Dolch, Beil durchsucht — keine passenden Scans (nur Statuen und Alltagsgerät; die Open-Access-API mit DEMO_KEY gab „OVER_RATE_LIMIT“, 3d.si.edu antwortete 403; ein Schlüssel verlangt eine Anmeldung, D454); stattdessen Masse aus Cleveland Museum of Art Open Access (CC0, ohne Konto): Hunting Sword 1916.1686 (Klinge 52,9 cm, Griff 11,6 cm), 1916.1492 (56,5 / 14 cm), 1916.1626 (Vorbild seit D575); Axtschliff nach *An Ax to Grind* (USDA Forest Service 1999, gemeinfrei)"
+ },
+ {
+  "datei": "kampf/waffen-d421.glb",
+  "rolle": "D575: Stand der Waffenmodelle vor D575 (D421/D429, flach, ohne Karten) — nur mit ?waffen=d421 geladen, zum Vergleich",
+  "autor": "eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC0",
+  "quelle": "unveränderte Kopie der waffen.glb vor D575"
+ },
+ {
+  "datei": "kampf/waffenteile.glb (Knoten Teil_axt_kopf_*, Teil_axt_schaft_*, Gestalt_axt_*)",
+  "rolle": "D596: Teilebibliothek — ein Modell je Waffenteil (vier Axtköpfe, zwei Stiele) und die Gestalten (Wicklung, Brand, Kerben, Hofzeichen, Schmiedmarke), zur Laufzeit zusammengesetzt (src/kampf/teilwaffe.ts)",
+  "autor": "eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC0",
+  "quelle": "aus Grundformen gebaut mit tools/teilmodelle.py (Hilfen aus tools/waffenmodelle.py, Stoffe aus tools/waffenstoffe.py), gepackt mit tools/teilmodelle_pack.mjs; keine fremde Vorlage. Masse und Schwerpunkt je Teil gegen content/waffenteile.json; Dichten wie D595 (Stahl 7,85, Hickory 0,81, Esche 0,69 g/cm³ — Wood Handbook FPL-GTR-282, gemeinfrei, nur Zahlen); Kabelfarben braun/schwarz/grau nach DIN EN 60446 (nur die Farbfolge) D599: Bartaxt mit langem, geschwungenem Bart (Schneide 18 cm), Hammerfacetten 0,5–0,8 mm, neue Gestalt beschlag (Ziernägel Messing/Kupfer, Knoten Gestalt_axt_beschlag_*); Messing F0 (0,910 0,778 0,423) und Kupfer F0 (0,955 0,638 0,538) nach physicallybased.info, gealtert × 0,7."
  },
  {
   "datei": "held/m-waldlaeufer.glb, held/m-bauer.glb, held/w-waldlaeufer.glb, held/w-bauer.glb",
@@ -61,6 +117,13 @@
   "autor": "Quaternius",
   "lizenz": "CC0",
   "quelle": "Universal Animation Library 2 (Schwertkombos, Block, Rückstoss, Taumeln) und die Clips der alten Wanderin (Quaternius-Rig, eigene Waffenclips), übertragen mit tools/heldbau.py"
+ },
+ {
+  "datei": "held/held-clips.glb (Clips Messer_*, Geraet_Blasebalg; seit D429 Axt_*, Axt_Hieb statt Axe_Overhead)",
+  "rolle": "Langes Messer und Räucherkanne (D414), Zweihand-Fällaxt (D429); D452: Körper von Axt_Hieb/Axt_Schwer von Hand nachgezogen nach Messwerten (Becken, Rumpfneigung, Zeiten) aus dem Commons-Video *Wood cleaving - 2016* (CC BY-SA 4.0, Jarek Tuszyński) — Zahlen als Vorlage, keine Pose übernommen",
+  "autor": "eigene Arbeit (BRACHLAND), Rig Quaternius",
+  "lizenz": "CC0",
+  "quelle": "Schlüsselbilder in tools/waffenclips.py auf der alten Wanderin (public/figuren/wanderin.glb), über die Weltformel auf die Hauptfigur mit tools/clipnachbau.py, eingefügt mit tools/clipnachbau.mjs D456: alle Clips aus Schlüsselbildern neu gebaut (eigene Arbeit, tools/waffenclips.py), dazu Klinge_Hieb_A/B, Klinge_Schwer, Klinge_Lauf, Klinge_Block, Hirsch_*, Koerper_* — Vorlagen: Fechtbücher (Liechtenauer/Ringeck, Meyer; gemeinfrei) und USDA *An Ax to Grind*; keine fremde Animation; 45 Clips, 1024 KB D460: Fortbewegung (Koerper_Gang, _Laufschritt = Run, _Sprint, _Anlauf, _Abstoppen, _Wenden_*, _Kehrt_*, _Rolle = Roll, _Sprung_*, _Klettern, _Schwimmen) und Trage-Huten (Axt_Trage, Speer_Trage, Messer_Trage) — eigene Arbeit, gerechnet in tools/waffenclips.py nach Kennwerten der Ganganalyse (Zahlen als Anker, keine fremde Animation); Run_Paket, Roll_Paket sind die umbenannten Paketclips (Quaternius, CC0); 68 Clips, 1339 KB"
  },
  {
   "datei": "held/m-waldlaeufer-leicht.glb, held/m-bauer-leicht.glb, held/w-waldlaeufer-leicht.glb, held/w-bauer-leicht.glb",
@@ -243,5 +306,187 @@
   "autor": "Quaternius",
   "lizenz": "CC0",
   "quelle": "Teile aus poly.pizza qJ2gsTUBHL (Rumpf, Beine, Füße) und ZwF0K7WBmu (Kopf, „Adventurer“), Ultimate Modular Women"
+ },
+ {
+  "datei": "bewohner/wirt.glb",
+  "rolle": "Der Wirt, Zielbild-Niveau (D577/D590, hinter ?bewohner=neu bzw. \"an\" in public/figuren/bewohner/register.json)",
+  "autor": "MakeHuman-Team (Grundnetz, Makro-, Gesichts- und Zufallsziele, Rig-Gewichte, 2–3 gemischte Hautkarten, Augen, Brauen, Wimpern über MPFB 2.0.18, CC0); Hautrelief und Farbunruhe im Gesicht aus dem Kopfscan „Infinite, 3D Head Scan“ von Lee Perry-Smith (Infinite-Realities, CC BY 3.0, als Hochpass aufs Gesicht projiziert — die Form des Gesichts stammt nicht aus dem Scan); Stoffscans Poly Haven: colormass, Rico Cilliers u. a. (rough_linen, caban, poly_wool_herringbone, wool_boucle, brown_leather, fabric_leather_02, hessian_380); Skelett Quaternius (UE-Mannequin der Hauptfigur); Zusammenbau, Kleidung, Haar- und Bartkarten, Hornhaut, Tränenrand eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC BY 3.0 (Scananteil), sonst CC0",
+  "quelle": "MakeHuman System Assets (static.makehumancommunity.org, CC0) und MPFB-Grundnetz (CC0; das Add-on selbst GPL-3, liegt nicht im Repo); Kopfscan aus dem three.js-Beispielordner (examples/models/gltf/LeePerrySmith, Lizenzdatei dort: CC BY 3.0, Infinite-Realities, „Based on a work at www.triplegangers.com“); polyhaven.com/a/rough_linen, /caban, /poly_wool_herringbone, /wool_boucle, /brown_leather, /fabric_leather_02, /hessian_380; gebaut mit tools/bewohnerbau.py (D590), gepackt mit tools/bewohnerpack.ts. Kein Gesicht einer echten Person nachgebaut, kein Einar, kein MetaHuman, nichts gekauft"
+ },
+ {
+  "datei": "bewohner/alte.glb",
+  "rolle": "Die Alte am Zaun, Zielbild-Niveau (D577/D590, hinter ?bewohner=neu bzw. \"an\" in public/figuren/bewohner/register.json)",
+  "autor": "MakeHuman-Team (Grundnetz, Makro-, Gesichts- und Zufallsziele, Rig-Gewichte, 2–3 gemischte Hautkarten, Augen, Brauen, Wimpern über MPFB 2.0.18, CC0); Hautrelief und Farbunruhe im Gesicht aus dem Kopfscan „Infinite, 3D Head Scan“ von Lee Perry-Smith (Infinite-Realities, CC BY 3.0, als Hochpass aufs Gesicht projiziert — die Form des Gesichts stammt nicht aus dem Scan); Stoffscans Poly Haven: colormass, Rico Cilliers u. a. (rough_linen, caban, poly_wool_herringbone, wool_boucle, brown_leather, fabric_leather_02, hessian_380); Skelett Quaternius (UE-Mannequin der Hauptfigur); Zusammenbau, Kleidung, Haar- und Bartkarten, Hornhaut, Tränenrand eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC BY 3.0 (Scananteil), sonst CC0",
+  "quelle": "MakeHuman System Assets (static.makehumancommunity.org, CC0) und MPFB-Grundnetz (CC0; das Add-on selbst GPL-3, liegt nicht im Repo); Kopfscan aus dem three.js-Beispielordner (examples/models/gltf/LeePerrySmith, Lizenzdatei dort: CC BY 3.0, Infinite-Realities, „Based on a work at www.triplegangers.com“); polyhaven.com/a/rough_linen, /caban, /poly_wool_herringbone, /wool_boucle, /brown_leather, /fabric_leather_02, /hessian_380; gebaut mit tools/bewohnerbau.py (D590), gepackt mit tools/bewohnerpack.ts. Kein Gesicht einer echten Person nachgebaut, kein Einar, kein MetaHuman, nichts gekauft"
+ },
+ {
+  "datei": "bewohner/bursche.glb",
+  "rolle": "Der Bursche, Zielbild-Niveau (D577/D590, hinter ?bewohner=neu bzw. \"an\" in public/figuren/bewohner/register.json)",
+  "autor": "MakeHuman-Team (Grundnetz, Makro-, Gesichts- und Zufallsziele, Rig-Gewichte, 2–3 gemischte Hautkarten, Augen, Brauen, Wimpern über MPFB 2.0.18, CC0); Hautrelief und Farbunruhe im Gesicht aus dem Kopfscan „Infinite, 3D Head Scan“ von Lee Perry-Smith (Infinite-Realities, CC BY 3.0, als Hochpass aufs Gesicht projiziert — die Form des Gesichts stammt nicht aus dem Scan); Stoffscans Poly Haven: colormass, Rico Cilliers u. a. (rough_linen, caban, poly_wool_herringbone, wool_boucle, brown_leather, fabric_leather_02, hessian_380); Skelett Quaternius (UE-Mannequin der Hauptfigur); Zusammenbau, Kleidung, Haar- und Bartkarten, Hornhaut, Tränenrand eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC BY 3.0 (Scananteil), sonst CC0",
+  "quelle": "MakeHuman System Assets (static.makehumancommunity.org, CC0) und MPFB-Grundnetz (CC0; das Add-on selbst GPL-3, liegt nicht im Repo); Kopfscan aus dem three.js-Beispielordner (examples/models/gltf/LeePerrySmith, Lizenzdatei dort: CC BY 3.0, Infinite-Realities, „Based on a work at www.triplegangers.com“); polyhaven.com/a/rough_linen, /caban, /poly_wool_herringbone, /wool_boucle, /brown_leather, /fabric_leather_02, /hessian_380; gebaut mit tools/bewohnerbau.py (D590), gepackt mit tools/bewohnerpack.ts. Kein Gesicht einer echten Person nachgebaut, kein Einar, kein MetaHuman, nichts gekauft"
+ },
+ {
+  "datei": "bewohner/foerster.glb",
+  "rolle": "Der Förster, Zielbild-Niveau (D577/D590, hinter ?bewohner=neu bzw. \"an\" in public/figuren/bewohner/register.json)",
+  "autor": "MakeHuman-Team (Grundnetz, Makro-, Gesichts- und Zufallsziele, Rig-Gewichte, 2–3 gemischte Hautkarten, Augen, Brauen, Wimpern über MPFB 2.0.18, CC0); Hautrelief und Farbunruhe im Gesicht aus dem Kopfscan „Infinite, 3D Head Scan“ von Lee Perry-Smith (Infinite-Realities, CC BY 3.0, als Hochpass aufs Gesicht projiziert — die Form des Gesichts stammt nicht aus dem Scan); Stoffscans Poly Haven: colormass, Rico Cilliers u. a. (rough_linen, caban, poly_wool_herringbone, wool_boucle, brown_leather, fabric_leather_02, hessian_380); Skelett Quaternius (UE-Mannequin der Hauptfigur); Zusammenbau, Kleidung, Haar- und Bartkarten, Hornhaut, Tränenrand eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC BY 3.0 (Scananteil), sonst CC0",
+  "quelle": "MakeHuman System Assets (static.makehumancommunity.org, CC0) und MPFB-Grundnetz (CC0; das Add-on selbst GPL-3, liegt nicht im Repo); Kopfscan aus dem three.js-Beispielordner (examples/models/gltf/LeePerrySmith, Lizenzdatei dort: CC BY 3.0, Infinite-Realities, „Based on a work at www.triplegangers.com“); polyhaven.com/a/rough_linen, /caban, /poly_wool_herringbone, /wool_boucle, /brown_leather, /fabric_leather_02, /hessian_380; gebaut mit tools/bewohnerbau.py (D590), gepackt mit tools/bewohnerpack.ts. Kein Gesicht einer echten Person nachgebaut, kein Einar, kein MetaHuman, nichts gekauft"
+ },
+ {
+  "datei": "bewohner/magd.glb",
+  "rolle": "Die Magd vom Unterhof, Zielbild-Niveau (D577/D590, hinter ?bewohner=neu bzw. \"an\" in public/figuren/bewohner/register.json)",
+  "autor": "MakeHuman-Team (Grundnetz, Makro-, Gesichts- und Zufallsziele, Rig-Gewichte, 2–3 gemischte Hautkarten, Augen, Brauen, Wimpern über MPFB 2.0.18, CC0); Hautrelief und Farbunruhe im Gesicht aus dem Kopfscan „Infinite, 3D Head Scan“ von Lee Perry-Smith (Infinite-Realities, CC BY 3.0, als Hochpass aufs Gesicht projiziert — die Form des Gesichts stammt nicht aus dem Scan); Stoffscans Poly Haven: colormass, Rico Cilliers u. a. (rough_linen, caban, poly_wool_herringbone, wool_boucle, brown_leather, fabric_leather_02, hessian_380); Skelett Quaternius (UE-Mannequin der Hauptfigur); Zusammenbau, Kleidung, Haar- und Bartkarten, Hornhaut, Tränenrand eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC BY 3.0 (Scananteil), sonst CC0",
+  "quelle": "MakeHuman System Assets (static.makehumancommunity.org, CC0) und MPFB-Grundnetz (CC0; das Add-on selbst GPL-3, liegt nicht im Repo); Kopfscan aus dem three.js-Beispielordner (examples/models/gltf/LeePerrySmith, Lizenzdatei dort: CC BY 3.0, Infinite-Realities, „Based on a work at www.triplegangers.com“); polyhaven.com/a/rough_linen, /caban, /poly_wool_herringbone, /wool_boucle, /brown_leather, /fabric_leather_02, /hessian_380; gebaut mit tools/bewohnerbau.py (D590), gepackt mit tools/bewohnerpack.ts. Kein Gesicht einer echten Person nachgebaut, kein Einar, kein MetaHuman, nichts gekauft"
+ },
+ {
+  "datei": "bewohner/werkfrau.glb",
+  "rolle": "Die Frau am Werkstor (Schmiedin), Zielbild-Niveau (D577/D590, hinter ?bewohner=neu bzw. \"an\" in public/figuren/bewohner/register.json)",
+  "autor": "MakeHuman-Team (Grundnetz, Makro-, Gesichts- und Zufallsziele, Rig-Gewichte, 2–3 gemischte Hautkarten, Augen, Brauen, Wimpern über MPFB 2.0.18, CC0); Hautrelief und Farbunruhe im Gesicht aus dem Kopfscan „Infinite, 3D Head Scan“ von Lee Perry-Smith (Infinite-Realities, CC BY 3.0, als Hochpass aufs Gesicht projiziert — die Form des Gesichts stammt nicht aus dem Scan); Stoffscans Poly Haven: colormass, Rico Cilliers u. a. (rough_linen, caban, poly_wool_herringbone, wool_boucle, brown_leather, fabric_leather_02, hessian_380); Skelett Quaternius (UE-Mannequin der Hauptfigur); Zusammenbau, Kleidung, Haar- und Bartkarten, Hornhaut, Tränenrand eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC BY 3.0 (Scananteil), sonst CC0",
+  "quelle": "MakeHuman System Assets (static.makehumancommunity.org, CC0) und MPFB-Grundnetz (CC0; das Add-on selbst GPL-3, liegt nicht im Repo); Kopfscan aus dem three.js-Beispielordner (examples/models/gltf/LeePerrySmith, Lizenzdatei dort: CC BY 3.0, Infinite-Realities, „Based on a work at www.triplegangers.com“); polyhaven.com/a/rough_linen, /caban, /poly_wool_herringbone, /wool_boucle, /brown_leather, /fabric_leather_02, /hessian_380; gebaut mit tools/bewohnerbau.py (D590), gepackt mit tools/bewohnerpack.ts. Kein Gesicht einer echten Person nachgebaut, kein Einar, kein MetaHuman, nichts gekauft"
+ },
+ {
+  "datei": "bewohner/baeuerin.glb",
+  "rolle": "Tremmel, Hofbesitzerin, Zielbild-Niveau (D577/D590, hinter ?bewohner=neu bzw. \"an\" in public/figuren/bewohner/register.json)",
+  "autor": "MakeHuman-Team (Grundnetz, Makro-, Gesichts- und Zufallsziele, Rig-Gewichte, 2–3 gemischte Hautkarten, Augen, Brauen, Wimpern über MPFB 2.0.18, CC0); Hautrelief und Farbunruhe im Gesicht aus dem Kopfscan „Infinite, 3D Head Scan“ von Lee Perry-Smith (Infinite-Realities, CC BY 3.0, als Hochpass aufs Gesicht projiziert — die Form des Gesichts stammt nicht aus dem Scan); Stoffscans Poly Haven: colormass, Rico Cilliers u. a. (rough_linen, caban, poly_wool_herringbone, wool_boucle, brown_leather, fabric_leather_02, hessian_380); Skelett Quaternius (UE-Mannequin der Hauptfigur); Zusammenbau, Kleidung, Haar- und Bartkarten, Hornhaut, Tränenrand eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC BY 3.0 (Scananteil), sonst CC0",
+  "quelle": "MakeHuman System Assets (static.makehumancommunity.org, CC0) und MPFB-Grundnetz (CC0; das Add-on selbst GPL-3, liegt nicht im Repo); Kopfscan aus dem three.js-Beispielordner (examples/models/gltf/LeePerrySmith, Lizenzdatei dort: CC BY 3.0, Infinite-Realities, „Based on a work at www.triplegangers.com“); polyhaven.com/a/rough_linen, /caban, /poly_wool_herringbone, /wool_boucle, /brown_leather, /fabric_leather_02, /hessian_380; gebaut mit tools/bewohnerbau.py (D590), gepackt mit tools/bewohnerpack.ts. Kein Gesicht einer echten Person nachgebaut, kein Einar, kein MetaHuman, nichts gekauft"
+ },
+ {
+  "datei": "bewohner/arbeiter.glb",
+  "rolle": "Der Arbeiter (Steinbruch/Torf), Zielbild-Niveau (D577/D590, hinter ?bewohner=neu bzw. \"an\" in public/figuren/bewohner/register.json)",
+  "autor": "MakeHuman-Team (Grundnetz, Makro-, Gesichts- und Zufallsziele, Rig-Gewichte, 2–3 gemischte Hautkarten, Augen, Brauen, Wimpern über MPFB 2.0.18, CC0); Hautrelief und Farbunruhe im Gesicht aus dem Kopfscan „Infinite, 3D Head Scan“ von Lee Perry-Smith (Infinite-Realities, CC BY 3.0, als Hochpass aufs Gesicht projiziert — die Form des Gesichts stammt nicht aus dem Scan); Stoffscans Poly Haven: colormass, Rico Cilliers u. a. (rough_linen, caban, poly_wool_herringbone, wool_boucle, brown_leather, fabric_leather_02, hessian_380); Skelett Quaternius (UE-Mannequin der Hauptfigur); Zusammenbau, Kleidung, Haar- und Bartkarten, Hornhaut, Tränenrand eigene Arbeit (BRACHLAND)",
+  "lizenz": "CC BY 3.0 (Scananteil), sonst CC0",
+  "quelle": "MakeHuman System Assets (static.makehumancommunity.org, CC0) und MPFB-Grundnetz (CC0; das Add-on selbst GPL-3, liegt nicht im Repo); Kopfscan aus dem three.js-Beispielordner (examples/models/gltf/LeePerrySmith, Lizenzdatei dort: CC BY 3.0, Infinite-Realities, „Based on a work at www.triplegangers.com“); polyhaven.com/a/rough_linen, /caban, /poly_wool_herringbone, /wool_boucle, /brown_leather, /fabric_leather_02, /hessian_380; gebaut mit tools/bewohnerbau.py (D590), gepackt mit tools/bewohnerpack.ts. Kein Gesicht einer echten Person nachgebaut, kein Einar, kein MetaHuman, nichts gekauft"
+ },
+ {
+  "datei": "material/haut-poren.webp",
+  "rolle": "Porenkachel der Bewohnerhaut (D590), Normalenkarte 256², ~29 KB, im Spiel über die gebackene Normale gelegt (src/spieler/hautmaterial.ts)",
+  "autor": "Lee Perry-Smith / Infinite-Realities (nach einem Werk auf triplegangers.com)",
+  "lizenz": "CC BY 3.0",
+  "quelle": "Verschiebungskarte des Kopfscans „Infinite, 3D Head Scan“ (three.js-Beispielordner examples/models/gltf/LeePerrySmith), Wangenstück als Hochpass, kachelbar gemacht und zur Normalen gerechnet mit tools/hautporen.py"
+ },
+ {
+  "datei": "oental-lod2.json",
+  "rolle": "Gebäudedachmaße aus CityGML, auf Trauf- und Firsthöhe, Dachform und Firstrichtung verdichtet und den OSM-Grundrissen zugeordnet. D331 ergänzt die aus Firstendpunkten berechnete Richtung für 508, 510 und 512 sowie die Dachkörpermaße für 512. D340 übernimmt die Dachflächen und Teilbauten für 410, 413, 444, 506, 507, 509, 511 und 513 aus Kachel 732_5290. D503 ergänzt die vier Dachpolygone, Wandabschlüsse und den Grundriss für Gebäude 70 aus derselben Kachel. Die Dachfarben stammen aus Dachpixeln der Orthophotos (D291). tools/lod2import.py erzeugt die Daten.",
+  "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
+  "lizenz": "CC BY 4.0",
+  "quelle": "3D-Gebäudemodelle LoD2 (OpenData), Kacheln 728–732 / 5288–5292 (UTM 32), abgerufen 15.11.2026, für D331 Kachel 732_5290 am 19.11.2026. Digitale Orthophotos DOP20 (WMS by_dop20c, OpenData), 121 Kacheln à 256 m, abgerufen 15.11.2026"
+ },
+ {
+  "datei": "content/regions/oental.json, nahhoehen",
+  "rolle": "D340. DGM1-Kachel 732_5290, ins lokale Spielraster resampelt, in Zentimetern relativ zum lokalen Datum gespeichert",
+  "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
+  "lizenz": "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · bearbeitet",
+  "quelle": "[DGM1 OpenData](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1)"
+ },
+ {
+  "datei": "oental-fern-sued.json",
+  "rolle": "D345. 25 DGM1-Kacheln zum Fernraster des südöstlichen Hangs resampelt und auf Meter gerundet. Erzeugt mit npm run fernland -- oental --dgm1-sued.",
+  "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
+  "lizenz": "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · bearbeitet",
+  "quelle": "[DGM1 OpenData](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1)"
+ },
+ {
+  "datei": "oental-fern-ring.json",
+  "rolle": "D349. 100 DGM1-Kacheln (E 726–735, N 5286–5295) auf 277² Punkte im Fernraster-Ring resampelt und auf Meter gerundet, 0 % Lücken. Erzeugt mit npm run fernland -- oental --dgm1-ring.",
+  "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
+  "lizenz": "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · bearbeitet",
+  "quelle": "[DGM1 OpenData](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1)"
+ },
+ {
+  "datei": "fahlmoos-fern-ring.json",
+  "rolle": "D351. 100 DGM1-Kacheln (E 724–733, N 5292–5301) auf 277² Punkte im Fernraster-Ring resampelt und auf Meter gerundet, 0 % Lücken. Erzeugt mit npm run fernland -- fahlmoos --dgm1-ring.",
+  "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
+  "lizenz": "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · bearbeitet",
+  "quelle": "[DGM1 OpenData](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1)"
+ },
+ {
+  "datei": "fahlmoos-torfhuetten-lod2.json",
+  "rolle": "D537. Zwei LoD2-Gebäude der Moorstation. Grundrisse und Dachflächen nach WGS84 umgerechnet, Höhen relativ zum jeweiligen Gebäudesockel. Zuordnung über die OSM-Hütten im Spielbestand.",
+  "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
+  "lizenz": "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · bearbeitet",
+  "quelle": "[LoD2-Kachel 728_5296](https://download1.bayernwolke.de/a/lod2/citygml/728_5296.gml), abgerufen 02.12.2026"
+ },
+ {
+  "datei": "fahlmoos-lod2.json",
+  "rolle": "D538. LoD2-Dachmaße und -formen von 514 Gebäuden in Reihenfolge der OSM-Grundrisse. UTM 32 in WGS84 umgerechnet. Erzeugt mit python3 tools/lod2import.py --region fahlmoos --ohne-dop.",
+  "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
+  "lizenz": "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · bearbeitet",
+  "quelle": "[LoD2 OpenData](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2), Kacheln 726/728/730 × 5294/5296/5298, abgerufen 02.12.2026"
+ },
+ {
+  "datei": "bauten/milbinger-kleinwagen.glb",
+  "rolle": "Verlassener Kompaktwagen",
+  "autor": "tevy",
+  "lizenz": "CC0 1.0",
+  "quelle": "[Five-Door Hatchback](https://tevy.dev/models/hatchback), v1 LOD1. Quelle mit tools/kompaktwagen-pack.mjs für WebGL gepackt. Rost, Schmutz und veränderte Glasoberflächen entstehen im Spiel."
+ },
+ {
+  "datei": "bauten-ziel/felsmulde-bueschel.glb",
+  "rolle": "Scan-Bäume der Felsmulde, Stamm und gebackene Büschelkarten aus Originalblättern und Ästen",
+  "autor": "Rob Tuytel (Scan), Rico Cilliers und Rob Tuytel (Aufbereitung)",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Island Tree 01](https://polyhaven.com/a/island_tree_01) und [Island Tree 02](https://polyhaven.com/a/island_tree_02), glTF 2K. Lagen aus der eigenen Zielbild-Szene, Spielaufbereitung mit tools/laubbueschel/scanbacken.mjs."
+ },
+ {
+  "datei": "bauten-ziel/felsmulde-fernhang.glb",
+  "rolle": "D481. Vorderer Waldhang aus regionalem Höhenraster, auf den gestalteten Kamm angehoben. Digitales Orthophoto desselben Gebiets im Œntal aufgelöst und für Ferndunst farblich bearbeitet",
+  "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de (DOP20 und DGM1), BRACHLAND (Bearbeitung)",
+  "lizenz": "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · bearbeitet",
+  "quelle": "[DOP20 OpenData, Layer by_dop20c](https://geoservices.bayern.de/od/wms/dop/v1/dop20?SERVICE=WMS&REQUEST=GetCapabilities), abgerufen 26.11.2026, 47,717549–47,737671° N und 12,071884–12,080966° O. Gelände abgeleitet aus dem vorhandenen [DGM1-Spielraster](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1)."
+ },
+ {
+  "datei": "bauten-ziel/felsmulde-bergruecken.glb",
+  "rolle": "Vier gestaffelte Fernrücken, Farbverlauf und Waldsilhouette",
+  "autor": "BRACHLAND",
+  "lizenz": "Eigene Gestaltung",
+  "quelle": "Eigene Blender-Szene aus tools/stilframes.py (Runde 4), aufbereitet mit tools/bergrueckenexport.py."
+ },
+ {
+  "datei": "props/totholz_bruchstamm.glb",
+  "rolle": "Liegender Bruchstamm in Originalgröße, 760 Dreiecke",
+  "autor": "Jenelle van Heerden und Rico Cilliers",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit tools/phprops.ts."
+ },
+ {
+  "datei": "material/bruchstamm-farbe.webp",
+  "rolle": "Bruchstamm, Farbkarte",
+  "autor": "Jenelle van Heerden und Rico Cilliers",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit tools/phprops.ts."
+ },
+ {
+  "datei": "material/bruchstamm-normal.webp",
+  "rolle": "Bruchstamm, Normalenkarte",
+  "autor": "Jenelle van Heerden und Rico Cilliers",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit tools/phprops.ts."
+ },
+ {
+  "datei": "props/totholz_moderstamm.glb",
+  "rolle": "Liegender Moderstamm in Originalgröße, 758 Dreiecke",
+  "autor": "Rob Tuytel",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), Spielaufbereitung mit tools/phprops.ts."
+ },
+ {
+  "datei": "material/moderholz-farbe.webp",
+  "rolle": "Moderstamm, Farbkarte",
+  "autor": "Rob Tuytel",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), Spielaufbereitung mit tools/phprops.ts."
+ },
+ {
+  "datei": "material/moderholz-normal.webp",
+  "rolle": "Moderstamm, Normalenkarte",
+  "autor": "Rob Tuytel",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), Spielaufbereitung mit tools/phprops.ts."
  }
 ]

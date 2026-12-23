@@ -1,0 +1,616 @@
+{
+ "stand": "D579, 05.12.2026 — 73 Aufnahmen, alle CC0 (Herkunft je Datei in assets/HERKUNFT.md, Abschnitt „Bodenton (D579)“). Gewählt nach Paketbeschreibung, Hüllkurve und Klangmitte, nicht nach Gehör (Cloud ohne Lautsprecher) — am M1 anhören.",
+ "ordner": "ton/boden",
+ "untergrund": {
+  "wasser": {
+   "flachAb": 0.03,
+   "tiefAb": 0.3
+  },
+  "biom": {
+   "fels": "stein",
+   "wald": "laub",
+   "gebuesch": "laub",
+   "wiese": "gras",
+   "acker": "erde",
+   "wasser": "kies",
+   "siedlung": "gras",
+   "industrie": "kies",
+   "ruine": "kies",
+   "unbekannt": "gras",
+   "moor": "schlamm"
+  },
+  "wegOberflaeche": {
+   "asphalt": "asphalt",
+   "concrete": "asphalt",
+   "concrete:plates": "asphalt",
+   "paved": "asphalt",
+   "paving_stones": "stein",
+   "sett": "stein",
+   "cobblestone": "stein",
+   "unhewn_cobblestone": "stein",
+   "rock": "stein",
+   "gravel": "kies",
+   "fine_gravel": "kies",
+   "compacted": "kies",
+   "pebblestone": "kies",
+   "unpaved": "erde",
+   "ground": "erde",
+   "dirt": "erde",
+   "earth": "erde",
+   "sand": "erde",
+   "mud": "schlamm",
+   "grass": "gras",
+   "grass_paver": "gras",
+   "wood": "holz"
+  },
+  "wegart": {
+   "motorway": "asphalt",
+   "trunk": "asphalt",
+   "primary": "asphalt",
+   "secondary": "asphalt",
+   "tertiary": "asphalt",
+   "unclassified": "asphalt",
+   "residential": "asphalt",
+   "service": "asphalt",
+   "cycleway": "asphalt",
+   "track": "erde",
+   "path": "erde",
+   "footway": "erde"
+  },
+  "wegStandard": "erde",
+  "aufbruchAb": 0.55,
+  "aufbruchKlasse": "kies",
+  "narbeAb": 0.6,
+  "haus": {
+   "ruine": "kies",
+   "verwachsen": "laub",
+   "instandgesetzt": "holz",
+   "ohne": "holz"
+  },
+  "nass": {
+   "nassAb": 0.3,
+   "schlammAb": 0.65,
+   "weich": [
+    "erde",
+    "gras"
+   ]
+  },
+  "zelle": 0.5,
+  "zellenMax": 4096
+ },
+ "staerke": {
+  "masseBezug": 70,
+  "spielfigurMasse": 70,
+  "fuss": {
+   "grund": 0.3,
+   "jeTempo": 0.25,
+   "bezug": 0.65
+  },
+  "landungBezug": 2.0,
+  "rolleBezug": 3.0,
+  "bremsenBezug": 4.0,
+  "min": 0.15,
+  "max": 4
+ },
+ "ereignis": {
+  "schrittlaenge": [
+   [
+    0,
+    0.5
+   ],
+   [
+    1.4,
+    0.72
+   ],
+   [
+    4.2,
+    1.35
+   ],
+   [
+    8.5,
+    2.1
+   ]
+  ],
+  "ikGilt": 0.8,
+  "tempoMin": 0.3,
+  "bremsen": {
+   "ab": 4.0,
+   "auf": 1.2,
+   "binnen": 0.8
+  },
+  "landungAb": 0.35,
+  "reichweite": 60
+ },
+ "ton": {
+  "baender": {
+   "gras-schritt": {
+    "dateien": [
+     "gras-schritt-1.ogg",
+     "gras-schritt-2.ogg",
+     "gras-schritt-3.ogg"
+    ],
+    "pegel": 0.22,
+    "streuPegel": 0.15,
+    "streuHalbton": 1.2
+   },
+   "gras-rolle": {
+    "dateien": [
+     "gras-rolle-1.ogg",
+     "gras-rolle-2.ogg"
+    ],
+    "pegel": 0.24,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "gras-landung": {
+    "dateien": [
+     "gras-landung-1.ogg",
+     "gras-landung-2.ogg"
+    ],
+    "pegel": 0.32,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "laub-schritt": {
+    "dateien": [
+     "laub-schritt-1.ogg",
+     "laub-schritt-2.ogg",
+     "laub-schritt-3.ogg"
+    ],
+    "pegel": 0.24,
+    "streuPegel": 0.15,
+    "streuHalbton": 1.2
+   },
+   "laub-rolle": {
+    "dateien": [
+     "laub-rolle-1.ogg",
+     "laub-rolle-2.ogg"
+    ],
+    "pegel": 0.26,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "laub-landung": {
+    "dateien": [
+     "laub-landung-1.ogg",
+     "laub-landung-2.ogg"
+    ],
+    "pegel": 0.34,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "erde-schritt": {
+    "dateien": [
+     "erde-schritt-1.ogg",
+     "erde-schritt-2.ogg",
+     "erde-schritt-3.ogg"
+    ],
+    "pegel": 0.26,
+    "streuPegel": 0.15,
+    "streuHalbton": 1.2
+   },
+   "erde-rolle": {
+    "dateien": [
+     "erde-rolle-1.ogg",
+     "erde-rolle-2.ogg"
+    ],
+    "pegel": 0.27,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "erde-landung": {
+    "dateien": [
+     "erde-landung-1.ogg",
+     "erde-landung-2.ogg"
+    ],
+    "pegel": 0.36,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "schlamm-schritt": {
+    "dateien": [
+     "schlamm-schritt-1.ogg",
+     "schlamm-schritt-2.ogg",
+     "schlamm-schritt-3.ogg"
+    ],
+    "pegel": 0.27,
+    "streuPegel": 0.15,
+    "streuHalbton": 1.2
+   },
+   "schlamm-rolle": {
+    "dateien": [
+     "schlamm-rolle-1.ogg",
+     "schlamm-rolle-2.ogg"
+    ],
+    "pegel": 0.29,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "schlamm-landung": {
+    "dateien": [
+     "schlamm-landung-1.ogg",
+     "schlamm-landung-2.ogg"
+    ],
+    "pegel": 0.38,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "kies-schritt": {
+    "dateien": [
+     "kies-schritt-1.ogg",
+     "kies-schritt-2.ogg"
+    ],
+    "pegel": 0.28,
+    "streuPegel": 0.15,
+    "streuHalbton": 1.2
+   },
+   "kies-rolle": {
+    "dateien": [
+     "kies-rolle-1.ogg"
+    ],
+    "pegel": 0.3,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "kies-landung": {
+    "dateien": [
+     "kies-landung-1.ogg",
+     "kies-landung-2.ogg"
+    ],
+    "pegel": 0.4,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "asphalt-schritt": {
+    "dateien": [
+     "asphalt-schritt-1.ogg",
+     "asphalt-schritt-2.ogg",
+     "asphalt-schritt-3.ogg"
+    ],
+    "pegel": 0.27,
+    "streuPegel": 0.15,
+    "streuHalbton": 1.2
+   },
+   "asphalt-rolle": {
+    "dateien": [
+     "asphalt-rolle-1.ogg",
+     "asphalt-rolle-2.ogg"
+    ],
+    "pegel": 0.29,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "asphalt-landung": {
+    "dateien": [
+     "asphalt-landung-1.ogg",
+     "asphalt-landung-2.ogg"
+    ],
+    "pegel": 0.38,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "holz-schritt": {
+    "dateien": [
+     "holz-schritt-1.ogg",
+     "holz-schritt-2.ogg",
+     "holz-schritt-3.ogg"
+    ],
+    "pegel": 0.3,
+    "streuPegel": 0.15,
+    "streuHalbton": 1.2
+   },
+   "holz-rolle": {
+    "dateien": [
+     "holz-rolle-1.ogg",
+     "holz-rolle-2.ogg"
+    ],
+    "pegel": 0.32,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "holz-landung": {
+    "dateien": [
+     "holz-landung-1.ogg",
+     "holz-landung-2.ogg"
+    ],
+    "pegel": 0.42,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "stein-schritt": {
+    "dateien": [
+     "stein-schritt-1.ogg",
+     "stein-schritt-2.ogg",
+     "stein-schritt-3.ogg"
+    ],
+    "pegel": 0.27,
+    "streuPegel": 0.15,
+    "streuHalbton": 1.2
+   },
+   "stein-rolle": {
+    "dateien": [
+     "stein-rolle-1.ogg",
+     "stein-rolle-2.ogg"
+    ],
+    "pegel": 0.29,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "stein-landung": {
+    "dateien": [
+     "stein-landung-1.ogg",
+     "stein-landung-2.ogg"
+    ],
+    "pegel": 0.38,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "wasser-flach-schritt": {
+    "dateien": [
+     "wasser-flach-schritt-1.ogg",
+     "wasser-flach-schritt-2.ogg",
+     "wasser-flach-schritt-3.ogg"
+    ],
+    "pegel": 0.33,
+    "streuPegel": 0.15,
+    "streuHalbton": 1.2
+   },
+   "wasser-flach-rolle": {
+    "dateien": [
+     "wasser-flach-rolle-1.ogg",
+     "wasser-flach-rolle-2.ogg"
+    ],
+    "pegel": 0.35,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "wasser-flach-landung": {
+    "dateien": [
+     "wasser-flach-landung-1.ogg",
+     "wasser-flach-landung-2.ogg"
+    ],
+    "pegel": 0.46,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "wasser-tief-schritt": {
+    "dateien": [
+     "wasser-tief-schritt-1.ogg",
+     "wasser-tief-schritt-2.ogg",
+     "wasser-tief-schritt-3.ogg"
+    ],
+    "pegel": 0.36,
+    "streuPegel": 0.15,
+    "streuHalbton": 1.2
+   },
+   "wasser-tief-rolle": {
+    "dateien": [
+     "wasser-tief-rolle-1.ogg"
+    ],
+    "pegel": 0.38,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "wasser-tief-landung": {
+    "dateien": [
+     "wasser-tief-landung-1.ogg",
+     "wasser-tief-landung-2.ogg"
+    ],
+    "pegel": 0.5,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "schnee-schritt": {
+    "dateien": [
+     "schnee-schritt-1.ogg",
+     "schnee-schritt-2.ogg",
+     "schnee-schritt-3.ogg"
+    ],
+    "pegel": 0.26,
+    "streuPegel": 0.15,
+    "streuHalbton": 1.2
+   },
+   "schnee-rolle": {
+    "dateien": [
+     "schnee-rolle-1.ogg"
+    ],
+    "pegel": 0.27,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   },
+   "schnee-landung": {
+    "dateien": [
+     "schnee-landung-1.ogg",
+     "schnee-landung-2.ogg"
+    ],
+    "pegel": 0.36,
+    "streuPegel": 0.15,
+    "streuHalbton": 0.8
+   }
+  },
+  "exponent": 0.8,
+  "tonExponent": 0.1,
+  "masseExponent": 0.15,
+  "rate": {
+   "min": 0.7,
+   "max": 1.4
+  },
+  "stillUnter": 0.2
+ },
+ "effekte": {
+  "arten": {
+   "staub": {
+    "anzahl": 3,
+    "groesse": 0.22,
+    "wachsen": 0.45,
+    "hoch": 0.25,
+    "weit": 0.45,
+    "schwere": 0.04,
+    "bremse": 3,
+    "leben": 1.4,
+    "deckkraft": 0.24,
+    "farbe": "boden",
+    "hell": 0.15,
+    "flach": false
+   },
+   "spritzer": {
+    "anzahl": 5,
+    "groesse": 0.07,
+    "wachsen": 0.08,
+    "hoch": 1.5,
+    "weit": 0.6,
+    "schwere": 1,
+    "bremse": 0.6,
+    "leben": 0.55,
+    "deckkraft": 0.5,
+    "farbe": "#a7aea8",
+    "hell": 0,
+    "flach": false
+   },
+   "matsch": {
+    "anzahl": 3,
+    "groesse": 0.05,
+    "wachsen": 0.02,
+    "hoch": 0.9,
+    "weit": 0.4,
+    "schwere": 1,
+    "bremse": 0.8,
+    "leben": 0.45,
+    "deckkraft": 0.85,
+    "farbe": "boden",
+    "hell": 0,
+    "flach": false
+   },
+   "ring": {
+    "anzahl": 1,
+    "groesse": 0.22,
+    "wachsen": 0.8,
+    "hoch": 0,
+    "weit": 0,
+    "schwere": 0,
+    "bremse": 0,
+    "leben": 1.4,
+    "deckkraft": 0.35,
+    "farbe": "#b9c1bd",
+    "hell": 0,
+    "flach": true
+   },
+   "laub": {
+    "anzahl": 2,
+    "groesse": 0.06,
+    "wachsen": 0,
+    "hoch": 1.0,
+    "weit": 0.5,
+    "schwere": 0.35,
+    "bremse": 2.5,
+    "leben": 1.3,
+    "deckkraft": 0.9,
+    "farbe": "#6a5436",
+    "hell": 0,
+    "flach": false
+   },
+   "schneestaub": {
+    "anzahl": 3,
+    "groesse": 0.16,
+    "wachsen": 0.3,
+    "hoch": 0.5,
+    "weit": 0.5,
+    "schwere": 0.12,
+    "bremse": 2.5,
+    "leben": 1.0,
+    "deckkraft": 0.45,
+    "farbe": "#e4e8ea",
+    "hell": 0,
+    "flach": false
+   }
+  },
+  "je": {
+   "gras": {
+    "teilchen": [],
+    "abdruck": false,
+    "farbe": "#5d6142"
+   },
+   "laub": {
+    "teilchen": [
+     "laub"
+    ],
+    "abdruck": false,
+    "farbe": "#5e4a32"
+   },
+   "erde": {
+    "teilchen": [
+     "staub"
+    ],
+    "abdruck": false,
+    "farbe": "#6e5d48"
+   },
+   "schlamm": {
+    "teilchen": [
+     "matsch",
+     "ring"
+    ],
+    "abdruck": true,
+    "farbe": "#463b2e"
+   },
+   "kies": {
+    "teilchen": [
+     "staub"
+    ],
+    "abdruck": false,
+    "farbe": "#8a8373"
+   },
+   "asphalt": {
+    "teilchen": [
+     "staub"
+    ],
+    "abdruck": false,
+    "farbe": "#6f6d68"
+   },
+   "holz": {
+    "teilchen": [],
+    "abdruck": false,
+    "farbe": "#6b5a45"
+   },
+   "stein": {
+    "teilchen": [],
+    "abdruck": false,
+    "farbe": "#7d7a72"
+   },
+   "wasser-flach": {
+    "teilchen": [
+     "spritzer",
+     "ring"
+    ],
+    "abdruck": false,
+    "farbe": "#5f645c"
+   },
+   "wasser-tief": {
+    "teilchen": [
+     "spritzer",
+     "ring"
+    ],
+    "abdruck": false,
+    "farbe": "#5f645c"
+   },
+   "schnee": {
+    "teilchen": [
+     "schneestaub"
+    ],
+    "abdruck": true,
+    "farbe": "#d9dde0"
+   }
+  },
+  "abdruck": {
+   "laenge": 0.26,
+   "breite": 0.1,
+   "leben": 45,
+   "deckkraft": 0.42,
+   "max": 48,
+   "dunkel": 0.4
+  },
+  "poolMax": 192
+ },
+ "real": "Ein Schritt klingt nach dem, worauf er tritt, und wird mit dem Tempo lauter: Die Aufsetzgeschwindigkeit des Fusses wächst mit dem Lauftempo (Gehen rund 0,6 m/s, Laufen über 1 m/s), die Energie mit Masse mal Geschwindigkeit zum Quadrat, der Schalldruck mit ihrer Wurzel — daher Stärke = √(Masse/Bezug) · v/v_Bezug. Eine Landung trifft mit √(2 g h) auf (1 m Fall: 4,4 m/s); eine Rolle verteilt die Energie über den Rücken und klingt länger und dumpfer. Staub steigt nur von trockenem, losem oder zerriebenem Boden (Feldweg, Schotterbett, verwitterter Asphalt), nicht von Gras, Holz oder Fels und nicht von nassem Boden; Laub wird nur aufgewirbelt, wo Laub liegt (Wald, Gebüsch); im Wasser spritzt es und Ringe laufen aus; Schlamm, Schnee und nasse Erde behalten den Abdruck, fester Boden nicht. Schrittlänge über Tempo nach üblichen Gangmessungen (Gehen 0,7 m bei 1,4 m/s, Laufen 1,3–1,4 m bei 4 m/s, Sprint um 2 m).",
+ "warum": "Flo 05.12.2026 (D579): Bodenerkennung mit eigenen Effekten und Geräuschen. Wenige ruhige Formen nach ADR-0018 — höchstens drei bis fünf Teilchen je Schritt, weich, kein Funkenflug; gedeckte Stofffarben je Klasse (Staub von Asphalt grau, von Kies kalkgrau, von Erde braun; die Biomfarbe der Welt taugt nicht, unter dem Weg liegt Wiese), im Szenenlicht beleuchtet, damit die Stimmung (Dämmerung, Nebel) sie färbt; nie die Signalfarbe. Ein Pool, zwei InstancedMesh, kein Objekt je Schritt. Wenn die Fuss-IK (figurfein, D457) läuft, setzt sie die Schritte; sonst die Strecke nach Schrittlänge. Spritzer und Ring von flachem und tiefem Wasser gleich, im tiefen nur stärker.",
+ "quelle": "Klassen: src/spiel/untergrund.ts — Biom aus world/osm.ts BIOME über lod.ts biom(), Weg aus Weltdaten.wege art und quelle.oberflaeche (OSM highway/surface), Aufbruch aus world/strassenbrache.ts strassenaufbruch, Grasnarbe aus feldwegNarbe, Wasser aus lod.ts wasserTiefe, Nässe aus lod.ts nass (wasserfeld.ts nasseAn), Haus aus Weltdaten.gebaeude punkte und hausnutzung.zustand. Masse der Spielfigur 70 kg: Setzung (Erwachsene mit Gepäck). Aufsetzgeschwindigkeit und Schrittlänge: Überschläge aus üblichen Gangmessungen, nicht einzeln belegt. Aufnahmen: assets/HERKUNFT.md."
+}

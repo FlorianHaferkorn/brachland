@@ -1,0 +1,62 @@
+{
+  "id": "pegelwartin",
+  "region": "oental",
+  "entwurf": "F1",
+  "name": "Die Pegelwartin",
+  "fraktion": "enklave",
+  "wanderfigur": "pegelwartin",
+  "auftraege": [
+    "die-letzte-kerbe"
+  ],
+  "fragmente": [
+    "pegellatte",
+    "tuer-im-schlamm",
+    "stauwehr"
+  ],
+  "zweige": [
+    {
+      "id": "gemeldet",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-letzte-kerbe"
+        }
+      ],
+      "endgueltig": true,
+      "bedeutet": "Ausgang c: Die Latte ist dem Wirt gemeldet. Brannburg weiß, dass sie gelogen hat; der Wirt spricht für die Enklave."
+    },
+    {
+      "id": "geheilt",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "heile",
+          "regent": "flussvater"
+        }
+      ],
+      "endgueltig": true,
+      "bedeutet": "Ausgang b: geheilt. Letzte Zahl, Strich darunter; sie verzeiht es nicht, die Enklave schon."
+    },
+    {
+      "id": "tuer-zu",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "regent",
+          "regent": "flussvater"
+        }
+      ],
+      "ohne": [
+        {
+          "art": "heile",
+          "regent": "flussvater"
+        }
+      ],
+      "bedeutet": "Ausgang a: Flussvater getötet, nicht geheilt. Sie hat, was sie wollte, und bleibt vor der Tür. Kippt, wenn doch geheilt wird."
+    }
+  ],
+  "fehlt": [
+    "Zerstören: die Tür an Station 3 gegen ihren Willen öffnen — die Tür ist kein Gegenstand der Welt (Quests v1 §9.4)."
+  ]
+}

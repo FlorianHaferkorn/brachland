@@ -1,0 +1,23 @@
+{
+  "art": "spuerfuchs",
+  "quelle": "Wikimedia Commons, „Red fox 2025 05 30“, Alexis Lours, CC BY 4.0, 1920 × 1280 (lokal .cache/referenz/tiere/spuerfuchs-07.jpg, Register docs/referenz/tiere-quellen.json)",
+  "stand": "06.12.2026 (D593)",
+  "warum": "Seitenumriss eines stehenden Rotfuchses von Hand am Foto abgenommen (Bildpunkte des Originals). Der Kopf ist zur Kamera gedreht und darum nicht messbar; der Umriss schliesst über den Halsansatz zur Brust. Fell gehört zum Umriss — gemessen wird die Silhouette, die man im Spiel sieht.",
+  "richtung": 1,
+  "boden_y": 1155,
+  "ruecken_y": 520,
+  "ruecken_warum": "Oberkante der Rückenlinie samt Fell, Mittel der Umrisspunkte x 650–950 (512, 517, 522, 530)",
+  "pfote_vorn_x": 1105,
+  "ausgenommen": ["kopf"],
+  "ausgenommenWarum": "Kopf zur Kamera gedreht (Foto), Seitenumriss des Kopfes fehlt",
+  "umriss": [
+    [160, 1130], [180, 1020], [240, 940], [300, 860], [355, 760], [410, 660], [440, 610], [490, 555], [540, 520],
+    [650, 512], [750, 517], [850, 522], [950, 530], [1010, 515], [1060, 490], [1090, 470],
+    [1102, 650], [1103, 750], [1085, 800],
+    [1080, 900], [1075, 1000], [1080, 1100], [1110, 1145], [1150, 1155],
+    [990, 1150], [975, 1065], [965, 950], [950, 825],
+    [900, 800], [800, 775], [675, 765], [670, 780], [640, 860],
+    [590, 920], [575, 1000], [600, 1100], [625, 1150], [480, 1160], [460, 1130], [455, 1030], [460, 945], [470, 860],
+    [420, 895], [375, 950], [340, 1010], [265, 1070], [200, 1145]
+  ]
+}

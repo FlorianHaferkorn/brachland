@@ -50,6 +50,9 @@ if (fall === 'vorbereitet' || fall === 'fallback' || fall === 'geste-zuerst') {
   };
   geste('keydown');
   assert.equal(kontexte, 1, 'nach Geste genau ein Kontext');
+  const { audiogeraet } = await import('../src/ton/audiogeraet.js');
+  assert.ok(audiogeraet(), 'Auch ein zweiter Verbraucher erhält das Audiogerät');
+  assert.equal(kontexte, 1, 'Lager und weitere Verbraucher teilen sich das Gerät');
   assert.equal(versuche, fall === 'fallback' ? 2 : 1, 'Fallback versucht Kontextanlage erneut');
   assert.equal(starts, 3, 'zwei Oszillatoren und eine Quelle werden einmal gestartet');
   assert.equal(resumes, 1);

@@ -1,0 +1,31 @@
+{
+  "id": "foerster",
+  "region": "oental",
+  "entwurf": "F8",
+  "name": "Der Förster und der Verkeilte",
+  "fraktion": "moenche",
+  "auftraege": [
+    "bis-zur-kante",
+    "ein-schwieriger-nachbar"
+  ],
+  "fragmente": [
+    "felsband",
+    "jagdhuette"
+  ],
+  "zweige": [
+    {
+      "id": "nachbar-gereinigt",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "ein-schwieriger-nachbar"
+        }
+      ],
+      "bedeutet": "Die Keiler am Hang sind gereinigt, das Halfter ist da. Was in der Hütte sitzt, ist noch nicht gebaut."
+    }
+  ],
+  "fehlt": [
+    "Ausgang a/b/c an der Hütte (Tür zu lassen, reinigen, töten): Der Verkeilte ist als Gegner nicht angelegt (Quests v1 §9.11, D389)."
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "id": "bote",
+  "region": "oental",
+  "entwurf": "F3",
+  "name": "Der Bote",
+  "fraktion": "erbe",
+  "wanderfigur": "bote-erbe",
+  "auftraege": [
+    "was-danach-waechst"
+  ],
+  "fragmente": [
+    "werkstor-aushang"
+  ],
+  "zweige": [
+    {
+      "id": "zu-ende-geschrieben",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "heile",
+          "regent": "flussvater"
+        }
+      ],
+      "endgueltig": true,
+      "bedeutet": "Ausgang b: „Das war nicht der Handel.“ Das Erbe wartet, die Tür ist angelehnt."
+    },
+    {
+      "id": "handel-gehalten",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "regent",
+          "regent": "flussvater"
+        }
+      ],
+      "ohne": [
+        {
+          "art": "heile",
+          "regent": "flussvater"
+        }
+      ],
+      "bedeutet": "Ausgang a: Regent besiegt, nicht geheilt — Übernehmen steht offen."
+    },
+    {
+      "id": "weiss-es-schon",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "finde",
+          "fragment": "werkstor-aushang"
+        }
+      ],
+      "ohne": [
+        {
+          "art": "regent",
+          "regent": "flussvater"
+        }
+      ],
+      "bedeutet": "Ausgang c: den Aushang gelesen, bevor er kommt. Er weiß, dass man es weiß."
+    }
+  ],
+  "fehlt": [
+    "Zerstören: ihn angreifen — der Bote ist kein Gegner im Kampf; nur Menschen an Wegelagern sind es (D426)."
+  ]
+}

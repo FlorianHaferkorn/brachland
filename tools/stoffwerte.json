@@ -1,0 +1,52 @@
+{
+ "_zweck": "D594: Stoffwerte der Bewohnerkleidung für die Stoffsimulation in tools/bewohnerstoff.py. Flächengewicht und Dicke sind reale Werte mit Quelle; Spannung, Biegung, Scherung und Reibung sind Blender-Stoffparameter (eigene Einheiten), abgeleitet aus den Blender-Voreinstellungen (Baumwolle, Jeans, Leder) und nach Dicke und Steifigkeit des Gewebes eingeordnet. Die Masse je Vertex rechnet die Simulation aus Flächengewicht, Fläche und Vertexzahl, bezogen auf die Blender-Voreinstellung Baumwolle (0,3 kg je Vertex bei ~150 g/m² und ~1,5 cm Kantenlänge) — Blender rechnet nicht in SI-Federkonstanten, darum nur das Verhältnis der Stoffe untereinander physikalisch, nicht der absolute Wert (benannt in D594).",
+ "_bezug": { "g_m2": 150, "masse_vertex_kg": 0.3, "kante_m": 0.015, "quelle": "Blender-Handbuch, Physik › Stoff › Voreinstellung Cotton (Masse 0,3 kg, Spannung 15, Biegung 0,5)" },
+ "stoffe": {
+  "leinen": {
+   "name": "Hemdleinen, handgewebt, mittel",
+   "g_m2": 190, "dicke_mm": 0.45,
+   "quelle": "Leinen für Hemden und Kleider 160–200 g/m² (canvasetc.com, linen fabric weights and gsm); Bauernleinen eher am oberen Ende",
+   "spannung": 25, "druck": 25, "scherung": 10, "biegung": 1.2,
+   "reibung_haut": 0.45, "reibung": 5, "daempfung": 5
+  },
+  "loden": {
+   "name": "Walkloden (gewalkte Wolle)",
+   "g_m2": 385, "dicke_mm": 2.0,
+   "quelle": "Walkloden 380–385 g/m² (leinenlodge.de, Walkloden Meterware), schwerer Loden bis 510 g/m² (noahny.com, Loden dense wool)",
+   "spannung": 35, "druck": 35, "scherung": 20, "biegung": 8,
+   "reibung_haut": 0.55, "reibung": 7, "daempfung": 8
+  },
+  "wolle": {
+   "name": "Wollgewebe (Fischgrat, Hosen- und Rockstoff)",
+   "g_m2": 340, "dicke_mm": 0.9,
+   "quelle": "Händlerangaben für Hosen-/Mantelwollgewebe 300–450 g/m² (Walkstoff-Vergleich beste-testsieger.de nennt 350–620 g/m² für dichtere Ware); nicht einzeln belegt, Mitte gewählt",
+   "spannung": 25, "druck": 25, "scherung": 12, "biegung": 3,
+   "reibung_haut": 0.5, "reibung": 6, "daempfung": 6
+  },
+  "strick": {
+   "name": "Handstrick Wolle (Strickjacke)",
+   "g_m2": 420, "dicke_mm": 3.0,
+   "quelle": "Grobes Wollgestrick 350–500 g/m² (Händlerangaben, nicht einzeln belegt); Gestrick dehnt sich, darum kleine Spannung",
+   "spannung": 8, "druck": 6, "scherung": 4, "biegung": 2,
+   "reibung_haut": 0.6, "reibung": 8, "daempfung": 8
+  },
+  "rupfen": {
+   "name": "Rupfen (Jute-/Hanfsackleinen)",
+   "g_m2": 330, "dicke_mm": 1.0,
+   "quelle": "Jute-Hessian 320–325 g/m² (fabricsgalore.co.uk, Hessian; Händlerangaben 325 GSM), schwere Ware 10–12 oz/yd ≈ 340–410 g/m²",
+   "spannung": 45, "druck": 45, "scherung": 25, "biegung": 6,
+   "reibung_haut": 0.6, "reibung": 8, "daempfung": 6
+  },
+  "rindleder": {
+   "name": "Rindleder, pflanzlich gegerbt, ~1,8 mm (Schmiedeschurz)",
+   "g_m2": 1600, "dicke_mm": 1.8,
+   "quelle": "Dichte von Leder ~0,86–0,95 g/cm³ (Lehrbuchwert, nicht einzeln belegt) × 1,8 mm ≈ 1,6 kg/m²; Steifigkeit nach Blender-Voreinstellung Leather (Spannung 80, Biegung 150)",
+   "spannung": 80, "druck": 80, "scherung": 80, "biegung": 150,
+   "reibung_haut": 0.4, "reibung": 5, "daempfung": 25
+  }
+ },
+ "mehrweite_m": {
+  "_quelle": "Bewegungs- und Bequemlichkeitszugabe am Umfang (Brust Hemd 8–12 cm, Jacke 12–16 cm, Hose Hüfte 4–6 cm) nach üblichen Schnittkonstruktionstabellen; radial ≈ Umfangszugabe / 2π",
+  "hemd": 0.016, "jacke": 0.022, "hose": 0.012, "weste": 0.012, "bluse": 0.014
+ }
+}

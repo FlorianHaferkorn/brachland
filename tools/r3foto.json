@@ -1,0 +1,34 @@
+{
+  "zweck": "D600: R3 (Kopf : Schliffband, helle Kopfpixel) aus echten Fotos unter Tages-/Raumlicht, Messvorlage fuer tools/teilbild.py `himmel`. Fotos lokal unter .cache/referenz/waffen/ (quellen.json dort), nicht im Repo.",
+  "methode": "Ausschnitt `kasten` (Pixel im Originalfoto), darin Polygone `kopf` (grosszuegig, ohne Gras/Stiel per Farbfilter: gruen G - max(R,B) > 10, orange R - B > 45) und `band` (Schliffband). L = 0,299 R + 0,587 G + 0,114 B (sRGB, wie PIL `L` und teilbild.py). Kopf = Kopf-Polygon ohne Band. hell_kopf = Anteil Kopfpixel mit L > 0,8 x Median Band; hell_stahl = dasselbe ueber Kopf + Band (die Zahl, die teilbild.py seit D596 `hell_anteil` nennt).",
+  "fotos": {
+    "t1": {"datei": "faellaxt-commons-takunawan.jpg", "klasse": "schwarz", "licht": "draussen, bedeckt, Gras/Baum", "was": "vorderer Doppelkopf, neu, schwarz geschmiedet, Schliff blank",
+           "kasten": [176, 1856, 816, 2384],
+           "kopf": [[40,70],[110,40],[170,140],[240,190],[250,240],[400,240],[540,200],[580,165],[615,300],[600,450],[555,495],[470,480],[330,420],[240,385],[140,375],[60,410],[28,330]],
+           "band": [[[105,38],[125,60],[85,150],[65,260],[70,390],[50,412],[28,330],[35,200],[60,90]],
+                    [[575,165],[600,200],[615,300],[600,450],[560,497],[535,490],[560,440],[572,330],[565,230],[548,190]]]},
+    "t3": {"datei": "faellaxt-commons-takunawan.jpg", "klasse": "schwarz", "licht": "draussen, bedeckt, Gras/Baum", "was": "rechter Kopf, neu, schwarz geschmiedet",
+           "kasten": [1280, 1712, 1744, 2080],
+           "kopf": [[18,200],[40,110],[150,95],[230,80],[330,40],[400,30],[440,120],[420,220],[330,270],[250,300],[150,340],[80,350],[40,290]],
+           "band": [[[50,100],[78,98],[62,150],[52,220],[60,300],[88,348],[65,356],[28,310],[18,220],[26,140]]]},
+    "t2": {"datei": "faellaxt-commons-takunawan.jpg", "klasse": "altbestand", "licht": "draussen, bedeckt, Gras/Baum", "was": "mittlerer Kopf, abgegriffen grau, Schliff matt und schmal",
+           "kasten": [672, 1776, 1152, 2112],
+           "kopf": [[35,110],[70,108],[230,110],[300,62],[420,40],[445,60],[470,200],[462,272],[330,290],[200,300],[40,282]],
+           "band": [[[418,38],[446,46],[472,200],[466,274],[446,276],[452,200],[432,80]]]},
+    "g1": {"datei": "faellaxt-commons-gross-cc0.jpg", "klasse": "altbestand", "licht": "drinnen, Fliesenboden, Tageslicht vom Fenster", "was": "gebrauchte Fällaxt, Kopf blank-grau mit Lackresten",
+           "kasten": [720, 544, 1104, 800],
+           "kopf": [[30,40],[330,38],[350,50],[360,130],[352,210],[325,225],[185,180],[60,180],[28,170]],
+           "band": [[[318,40],[345,45],[358,130],[350,210],[325,225],[318,160],[320,90]]]}
+  },
+  "ergebnis": {
+    "t1": {"kopf_band": 0.595, "hell_kopf": 0.054, "hell_stahl": 0.18, "band_flaeche": 0.18, "L_kopf": 89.3, "L_band": 150.0},
+    "t3": {"kopf_band": 0.399, "hell_kopf": 0.05, "hell_stahl": 0.102, "band_flaeche": 0.073, "L_kopf": 55.3, "L_band": 138.6},
+    "t2": {"kopf_band": 0.71, "hell_kopf": 0.316, "hell_stahl": 0.332, "band_flaeche": 0.033, "L_kopf": 88.9, "L_band": 125.2},
+    "g1": {"kopf_band": 0.754, "hell_kopf": 0.418, "hell_stahl": 0.471, "band_flaeche": 0.118, "L_kopf": 151.6, "L_band": 201.1}
+  },
+  "modell_d598_himmel": {
+    "quelle": "tools/teilbild.py nah 32 himmel auf dem D598-Atlas (06.12.2026); grau = ohne `himmel` (Einheitslicht D595/D596)",
+    "stufe1": {"himmel": {"kopf_band": 0.583, "hell_kopf": 0.117, "hell_stahl": 0.184}, "grau": {"kopf_band": 0.507, "hell_kopf": 0.082, "hell_stahl": 0.154}},
+    "stufe3": {"himmel": {"kopf_band": 0.606, "hell_kopf": 0.072, "hell_stahl": 0.14}, "grau": {"kopf_band": 0.52, "hell_kopf": 0.033, "hell_stahl": 0.105}}
+  }
+}

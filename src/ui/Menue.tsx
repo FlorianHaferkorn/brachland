@@ -1,497 +1,368 @@
 /**
- * BRACHLAND — Menü: Karte, Beutel, Team, Verzeichnis
+ * BRACHLAND — das Menü in einem Guss (D573, nach D574): Heft · Karte · Beutel · System
  *
- * ## Warum vier Reiter in **einer** Datei
+ * **Ein Menü statt zwei.** Bis D573 gab es das Menü (Karte/Beutel/Heft, flache Kopfleiste) und daneben den
+ * Pausenbildschirm (D571). Jetzt ist die Pause der Reiter **System** (`Pausenbildschirm.tsx`). Esc/Start öffnet das
+ * Menü auf System, der Menüknopf auf der Karte; die echte Pause aus D571 bleibt, wie sie ist (`spiel/spielphase.ts`).
  *
- * Bis heute gab es keine Oberfläche ausserhalb des Kampfes: kein Menü, keine
- * Karte, keinen Beutel in der Welt, keine Teamordnung, kein Verzeichnis (G-101).
- * Vier Dinge, die man einzeln bauen könnte — und dann hätte man vier
- * Oberflächen, die sich in Rahmen, Eingabe und Spielstandanbindung unterscheiden.
- * Sie teilen hier bewusst einen Rahmen, eine Schliessgeste und einen Zustand.
+ * **Bedienung** an einer Stelle (`menueTaste`): Reiter mit **Q / E** (Gamepad LB / RB), Unterreiter mit **Z / C**
+ * (LT / RT, nur das Heft hat welche), Liste mit ↑ / ↓ (W / S, Steuerkreuz) — der Fokus wählt, A/Enter löst aus, → geht
+ * in die Seite (Einstellungen), ← / B / Esc zurück zur Liste, Esc / B aus der Liste schliesst. Solange das Menü offen
+ * ist, erreicht **kein** Tastendruck das Spiel (Erfassungsphase am `window`, wie D571), Loslassen geht durch.
  *
- * ## Was hier **nicht** hineingehört
- *
- * Schnellreise. Bei 4 km Kantenlänge ist der Weg der Inhalt der Region; ein
- * Sprung dorthin nähme ihr das Einzige, was sie hat.
- *
- * ## Bedienung
- *
- * Ein Knopf oben links, zusätzlich `Escape` auf der Tastatur. Der Knopf ist
- * absichtlich gross (44 px): Die linke Bildhälfte ist der virtuelle Stick
- * (`steuerung.ts`), und ein Menüknopf, den man beim Loslaufen trifft, wäre
- * schlimmer als keiner. Er sitzt deshalb oben, wo der Daumen nicht wischt.
+ * **Aussehen** (`menueStil.tsx`, Zusatz Flo 05.12.2026): wenig Rahmen, viel Welt. Das Menü liegt links, die Welt lebt
+ * dahinter weiter (`Menuewelt.tsx`, Kamera an der Figur, Spielzeit steht), zum Menü hin unscharf und dunkel. Papier nur
+ * zum Lesen (Heft, Karte). Öffnen und Schliessen blenden (0,26 / 0,2 s), Reiterwechsel gleitet aus der Richtung des
+ * Blätterns. Töne beim Blättern gibt es nicht — es liegt kein passender freier Ton im Bestand (A-62).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Weltdaten } from '../world/osm.js';
-import type { Kaempfer } from '../engine/battle.js';
-import type { Gegenstand, NarbenArt } from '../data/schema.js';
-// Im Bündel, nicht per fetch: Die Nennung muss auch im Flugmodus da sein, und
-// `herkunft.json` liegt nicht im Precache (nur js/css/html/glb, D82).
-import HERKUNFT from '../../public/herkunft.json';
-import { KREATUREN, GEGENSTAENDE, FRAGMENTE, ORTE, ausKaempferId, nachMetern }
+import { GEGENSTAENDE, FRAGMENTE, ORTE, AUFTRAEGE, WANDERFIGUREN, FIGURENLINIEN, nachMetern }
   from '../data/inhalte.js';
-import { wendeAn, wirktAuf } from '../spiel/gegenstaende.js';
-import { verschiebe, zustandsAnzeige } from '../spiel/team.js';
-import { zeichneKarte, zeichneMarken, type Kartenmarke } from './karte.js';
+import { heftSeiten, notizbuch } from '../spiel/notizbuch.js';
+import { menueTaste, naechsterReiter, MENUE_REITER, type MenueReiter, type PhasenZustand } from '../spiel/spielphase.js';
+import { aktionenVon } from '../spieler/eingabe.js';
+import { ladeMenueton, spieleMenueton } from '../ton/menueton.js';
+import { HeftBuch } from './HeftBuch.js';
+import { SystemReiter } from './Pausenbildschirm.js';
+import { zeichneFlurkarte, zeichneFlurmarken } from './flurkarte.js';
+import type { Kartenmarke } from './karte.js';
+import { Liste, MENUE_STIL } from './menueStil.js';
 
-export type Reiter = 'karte' | 'beutel' | 'team' | 'verzeichnis';
+export type Reiter = MenueReiter;
 
 export interface MenueProps {
   welt: Weltdaten;
-  team: Kaempfer[];
+  /** Region (Name steht über der Karte). */
+  region: string;
   beutel: Record<string, number>;
   /** Gelesene Fundstücke — die Leseliste. */
   fragmente: string[];
-  /** Gesehene Kreaturen-IDs (Art, nicht Vorkommen). */
-  gesehen: string[];
-  /** Gefangene Vorkommen-IDs. Die Art steht vor dem ersten `#`. */
-  gefangen: string[];
   besuchteOrte: string[];
+  /** D572 (Heft): Aufträge mit Stand — ein angenommener steht unter seinem Geber. */
+  auftraege?: Readonly<Record<string, string>>;
+  /** D572 (Heft): festgehaltene Zweige der Figurenlinien (`stand.linien`). */
+  linien?: Readonly<Record<string, string>>;
+  /** D572 (Heft): schon aufgeschlagene Notizen (`stand.heftGesehen`) und der Rückruf, der neue dazuschreibt. */
+  heftGesehen?: readonly string[];
+  onHeftGesehen?: (schluessel: string[]) => void;
   /** Weltposition des Spielers. */
   spieler: [number, number];
   /** Verfolgtes Auftragsziel, falls eines gesetzt ist. */
   ziel?: { x: number; z: number; name: string };
-  narbeFuer?: (kaempferId: string) => { art: NarbenArt; wert: number } | undefined;
-  onTeam: (neu: Kaempfer[], vertauscht: [number, number]) => void;
-  onVerbraucht: (gegenstandId: string) => void;
-  /** Nach einer Gegenstandswirkung — der Aufrufer muss die KP sichern. */
-  onGeaendert: () => void;
+  /** Mit welchem Reiter das Menü aufgeht (Esc/Start: System, Menüknopf: Karte). */
+  start: Reiter;
+  /** Spielphase (D571) — für „Fortsetzen“, Meldungen und ob es wirken kann. */
+  zustand: PhasenZustand;
+  kann: boolean;
+  /** Ort · Tageszeit für Kopf und System. */
+  ort: string;
+  tageszeit: string;
+  imKampf: boolean;
+  /** Schliessen = Fortsetzen (nach der Blende). */
   onSchliessen: () => void;
-  /** Charakter-Editor öffnen (D175). */
+  /** Charakter-Editor öffnen (D175) — System → Figur. */
   onFigur?: () => void;
+  /** D592: System → Zum Titel / Beenden. */
+  onZumTitel?: () => void;
+  onBeenden?: () => void;
+  /** D355: Richtungskampf an oder aus — System → Einstellungen. */
+  richtung?: boolean;
+  onRichtung?: (an: boolean) => void;
 }
 
-const FARBE = {
-  // Vollständig deckend, nicht `f2`. Bei 95 % schienen die Team-Zeilen, der
-  // Beuteltext und der Steuerungshinweis der Welt durch — auf einem Bildschirmfoto
-  // gut sichtbar, und in Bewegung noch schlechter, weil sich darunter etwas rührt.
-  grund: '#0d1210',
-  feld: '#131c19',
-  rand: '#2a3632',
-  akzent: '#3fd9a0',
-  /** Befall — dieselbe eine Signalfarbe wie in der Kampfanzeige (`BattleScreen`). */
-  signal: '#3fd9a0',
-  text: '#9fb0a8',
-  matt: '#6f8079',
-  aus: '#5c6b64',
-};
+const REITER_NAME: Record<Reiter, string> = { heft: 'Heft', karte: 'Karte', beutel: 'Beutel', system: 'System' };
 
-const REITER: [Reiter, string][] = [
-  ['karte', 'Karte'],
-  ['beutel', 'Beutel'],
-  ['team', 'Team'],
-  ['verzeichnis', 'Verzeichnis'],
-];
+/** Fokussierbares in der Seite, in Lesereihenfolge. */
+const BEDIENBAR = 'button:not([disabled]), input:not([disabled]), select:not([disabled])';
 
 export function Menue(p: MenueProps) {
-  const [reiter, setReiter] = useState<Reiter>('karte');
-  const [meldung, setMeldung] = useState<string | null>(null);
-  /** Gegenstand, für den gerade ein Ziel gewählt wird. */
-  const [wartetAufZiel, setWartetAufZiel] = useState<Gegenstand | null>(null);
+  const [reiter, setReiter] = useState<Reiter>(p.start);
+  const [richtung, setRichtung] = useState<1 | -1>(1);
+  const [schliesst, setSchliesst] = useState(false);
+  const wurzel = useRef<HTMLDivElement>(null);
+  const unter = useRef<((schritt: 1 | -1) => void) | null>(null);
 
+  const schliesse = useCallback(() => {
+    if (!p.kann && p.zustand.phase === 'pausiert') return;
+    setSchliesst(true);
+  }, [p.kann, p.zustand.phase]);
+  // Blende zu Ende, dann wirklich zu (Fortsetzen); ohne Bewegung (reduzierte Bewegung) sofort.
+  const zu = useRef(p.onSchliessen); zu.current = p.onSchliessen;
+  // D592: Töne (A-62 (3), `ton/menueton.ts`) — Öffnen beim Aufbau, Schliessen mit der Blende, Blättern je Reiterwechsel.
+  useEffect(() => { ladeMenueton(); spieleMenueton('oeffnen'); }, []);
+  const ersterReiter = useRef(true);
+  useEffect(() => { if (ersterReiter.current) { ersterReiter.current = false; return; } spieleMenueton('reiter'); }, [reiter]);
   useEffect(() => {
-    const auf = (e: KeyboardEvent) => { if (e.key === 'Escape') p.onSchliessen(); };
-    window.addEventListener('keydown', auf);
-    return () => window.removeEventListener('keydown', auf);
-  }, [p.onSchliessen]);
+    if (!schliesst) return;
+    spieleMenueton('schliessen');
+    const ruhig = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const t = setTimeout(() => zu.current(), ruhig ? 0 : 200);
+    return () => clearTimeout(t);
+  }, [schliesst]);
+  const blaettere = (schritt: 1 | -1) => { setRichtung(schritt); setReiter(r => naechsterReiter(r, schritt)); };
 
-  const benutze = useCallback((g: Gegenstand, ziel: Kaempfer, platz: number) => {
-    const w = wendeAn(g, ziel, p.narbeFuer?.(ziel.id));
-    setMeldung(w.meldung);
-    if (!w.gewirkt) return;
-    p.onVerbraucht(g.id);
-    p.onGeaendert();
-    setWartetAufZiel(null);
-    void platz;
-  }, [p]);
+  // Nach jedem Reiterwechsel steht der Fokus auf dem gewählten Eintrag der Liste.
+  useEffect(() => {
+    const t = requestAnimationFrame(() => {
+      const w = wurzel.current;
+      const ziel = w?.querySelector<HTMLElement>('[data-zone="liste"] .mn-eintrag[aria-selected="true"]:not([disabled])')
+        ?? w?.querySelector<HTMLElement>('[data-zone="liste"] .mn-eintrag:not([disabled])');
+      ziel?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(t);
+  }, [reiter]);
 
+  // Tasten: alles abfangen, was das Spiel sonst sähe; eine Stelle für Reiter, Liste und Seite.
+  const lage = useRef({ schliesse, schliesst });
+  lage.current = { schliesse, schliesst };
+  useEffect(() => {
+    const runter = (e: KeyboardEvent) => {
+      e.stopImmediatePropagation();
+      const w = wurzel.current;
+      if (!w || lage.current.schliesst) return;
+      const t = menueTaste(e.code, e.key, aktionenVon(e.code));
+      if (!t) return;
+      const a = document.activeElement instanceof HTMLElement && w.contains(document.activeElement) ? document.activeElement : null;
+      const seite = w.querySelector<HTMLElement>('[data-zone="seite"]');
+      const inSeite = !!a && !!seite?.contains(a);
+      const listenEintraege = [...w.querySelectorAll<HTMLElement>('[data-zone="liste"] .mn-eintrag:not([disabled])')];
+      const gewaehlt = () => w.querySelector<HTMLElement>('[data-zone="liste"] .mn-eintrag[aria-selected="true"]:not([disabled])') ?? listenEintraege[0];
+      const pad = e.code.startsWith('Pad:');
+      const regler = a instanceof HTMLInputElement && a.type === 'range' ? a : null;
+      const fertig = () => e.preventDefault();
+
+      if (t === 'reiterVor' || t === 'reiterZurueck') { blaettere(t === 'reiterVor' ? 1 : -1); fertig(); return; }
+      if (t === 'unterVor' || t === 'unterZurueck') { unter.current?.(t === 'unterVor' ? 1 : -1); spieleMenueton('reiter'); fertig(); return; }
+      if (t === 'umschalten' || t === 'zurueck') {
+        if (inSeite) gewaehlt()?.focus(); else lage.current.schliesse();
+        fertig(); return;
+      }
+      if (t === 'bestaetigen') { (a ?? gewaehlt())?.click(); spieleMenueton('bestaetigen'); fertig(); return; }
+      if (regler && (t === 'links' || t === 'rechts')) {
+        // Tastaturpfeile ändert der Regler selbst; das Steuerkreuz schiebt ihn hier um einen Schritt.
+        if (!pad) return;
+        const schritt = Number(regler.step) || 1;
+        const neu = Math.min(Number(regler.max), Math.max(Number(regler.min), Number(regler.value) + (t === 'rechts' ? schritt : -schritt)));
+        // React hört auf das native `input`-Ereignis; der Wert muss am Prototyp gesetzt werden.
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(regler, String(neu));
+        regler.dispatchEvent(new Event('input', { bubbles: true }));
+        fertig(); return;
+      }
+      if (t === 'hoch' || t === 'runter') {
+        if (regler && !pad) return;
+        const schritt = t === 'runter' ? 1 : -1;
+        spieleMenueton('wandern');
+        if (inSeite && seite) {
+          const bedienbar = [...seite.querySelectorAll<HTMLElement>(BEDIENBAR)];
+          // Eine Zeile mit mehreren Knöpfen (An/Aus) zählt als ein Halt: zur nächsten Zeile springen.
+          const zeile = (el: HTMLElement) => el.closest('.mn-wahl') ?? el;
+          const halte = bedienbar.filter((el, i) => i === 0 || zeile(el) !== zeile(bedienbar[i - 1]));
+          const i = halte.findIndex(el => zeile(el) === zeile(a!));
+          const ziel = halte[i + schritt];
+          if (ziel) (ziel.closest('.mn-wahl')?.querySelector<HTMLElement>('[aria-pressed="true"]:not([disabled])') ?? ziel).focus();
+          else if (a === seite || !halte.length) seite.scrollBy({ top: schritt * 90 });
+        } else if (listenEintraege.length) {
+          const i = a ? listenEintraege.indexOf(a) : listenEintraege.indexOf(gewaehlt());
+          listenEintraege[Math.max(0, Math.min(listenEintraege.length - 1, (i < 0 ? 0 : i + schritt)))].focus();
+        }
+        fertig(); return;
+      }
+      if (t === 'rechts') {
+        if (inSeite) {
+          const zeile = a!.closest('.mn-wahl');
+          const knoepfe = zeile ? [...zeile.querySelectorAll<HTMLElement>(BEDIENBAR)] : [];
+          knoepfe[knoepfe.indexOf(a!) + 1]?.focus();
+        } else if (seite) (seite.querySelector<HTMLElement>(BEDIENBAR) ?? seite).focus({ preventScroll: true });
+        fertig(); return;
+      }
+      if (t === 'links') {
+        if (inSeite) {
+          const zeile = a!.closest('.mn-wahl');
+          const knoepfe = zeile ? [...zeile.querySelectorAll<HTMLElement>(BEDIENBAR)] : [];
+          const i = knoepfe.indexOf(a!);
+          if (i > 0) knoepfe[i - 1].focus(); else gewaehlt()?.focus();
+        }
+        fertig(); return;
+      }
+    };
+    window.addEventListener('keydown', runter, true);
+    return () => window.removeEventListener('keydown', runter, true);
+  }, []);
+
+  const stil = useMemo(() => <style>{MENUE_STIL}</style>, []);
   return (
-    <div style={{
-      // z-60, nicht 40: Die Bildratenanzeige in `main.tsx` liegt auf **50** (sie
-      // muss im Kampf über der Gegnerkarte stehen) und lag damit quer über der
-      // Reiterzeile. Der Kampfbildschirm liegt auf 40 — das Menü darf ihn nicht
-      // verdecken, tut es aber auch nicht: Im Kampf gibt es keinen Menüknopf.
-      position: 'fixed', inset: 0, zIndex: 60, background: FARBE.grund,
-      display: 'flex', flexDirection: 'column',
-      paddingTop: 'env(safe-area-inset-top, 0px)',
-      paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-    }}>
-      {/* Kopfzeile: Reiter links, Schliessen rechts. Schliessen ist immer an
-          derselben Stelle — in einem Menü, das man mitten im Gelände aufmacht,
-          ist der schnelle Rückweg die wichtigste Taste. */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 4, padding: '6px 8px',
-        borderBottom: `1px solid ${FARBE.rand}`, flexWrap: 'wrap',
-      }}>
-        {REITER.map(([id, text]) => (
-          <button key={id} onClick={() => { setReiter(id); setWartetAufZiel(null); setMeldung(null); }}
-            style={{
-              minHeight: 34, padding: '4px 11px', borderRadius: 7, fontSize: 12,
-              background: reiter === id ? '#1f2b27' : 'transparent',
-              border: `1px solid ${reiter === id ? FARBE.rand : 'transparent'}`,
-              color: reiter === id ? FARBE.akzent : FARBE.matt,
-            }}>{text}</button>
-        ))}
-        {p.onFigur && <button onClick={p.onFigur} style={{
-          minHeight: 34, padding: '4px 11px', borderRadius: 7, fontSize: 12, marginLeft: 'auto',
-          background: 'transparent', border: '1px solid transparent', color: FARBE.matt,
-        }}>Figur</button>}
-        <button onClick={p.onSchliessen} style={{
-          marginLeft: p.onFigur ? 0 : 'auto', minHeight: 34, minWidth: 44, borderRadius: 7,
-          background: 'transparent', border: `1px solid ${FARBE.rand}`,
-          color: FARBE.text, fontSize: 15,
-        }}>✕</button>
+    <div ref={wurzel} className="mn" role="dialog" aria-modal="true" aria-label="Menü" data-schliesst={schliesst ? '1' : '0'}>
+      {stil}
+      <div className="mn-unschaerfe" />
+      <div className="mn-dunkel" />
+      <div className="mn-spalte">
+        <div className="mn-kopf">
+          <div className="mn-reiter" role="tablist" aria-label="Reiter">
+            <span className="mn-taste" title="Taste Q, Gamepad LB">Q</span>
+            {MENUE_REITER.map(r => (
+              <button key={r} role="tab" aria-selected={r === reiter} tabIndex={-1}
+                onClick={() => { setRichtung(MENUE_REITER.indexOf(r) >= MENUE_REITER.indexOf(reiter) ? 1 : -1); setReiter(r); }}>
+                {REITER_NAME[r]}
+              </button>
+            ))}
+            <span className="mn-taste" title="Taste E, Gamepad RB">E</span>
+          </div>
+          <div className="mn-lage">{p.ort} · {p.tageszeit}</div>
+        </div>
+        <div className="mn-strich" />
+        <div key={reiter} className="mn-gleit" data-von={richtung} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          {reiter === 'heft' && <Heft {...p} unter={unter} />}
+          {reiter === 'karte' && <KartenReiter {...p} />}
+          {reiter === 'beutel' && <BeutelReiter {...p} />}
+          {reiter === 'system' && <SystemReiter zustand={p.zustand} kann={p.kann} ort={p.ort} tageszeit={p.tageszeit}
+            imKampf={p.imKampf} onFortsetzen={schliesse} richtung={p.richtung} onRichtung={p.onRichtung} onFigur={p.onFigur}
+            onZumTitel={p.onZumTitel} onBeenden={p.onBeenden} />}
+        </div>
+        <div className="mn-fuss">
+          <span><span className="mn-taste">↑</span><span className="mn-taste">↓</span> wählen</span>
+          <span><span className="mn-taste">Enter</span> öffnen</span>
+          <span><span className="mn-taste">Esc</span> zurück</span>
+          <button className="mn-zu" onClick={schliesse} disabled={!p.kann && p.zustand.phase === 'pausiert'} style={{ marginLeft: 'auto' }}>
+            Schliessen
+          </button>
+        </div>
       </div>
-
-      <div style={{ flex: 1, overflowY: 'auto', padding: 10 }}>
-        {reiter === 'karte' && <KartenReiter {...p} />}
-        {reiter === 'beutel' && (
-          <BeutelReiter {...p} wartetAufZiel={wartetAufZiel}
-            onWaehle={setWartetAufZiel} onBenutze={benutze} />
-        )}
-        {reiter === 'team' && <TeamReiter {...p} />}
-        {reiter === 'verzeichnis' && <VerzeichnisReiter {...p} />}
-      </div>
-
-      {meldung && (
-        <div onClick={() => setMeldung(null)} style={{
-          padding: '8px 12px', borderTop: `1px solid ${FARBE.rand}`,
-          color: FARBE.akzent, fontSize: 12,
-        }}>{meldung}</div>
-      )}
     </div>
   );
 }
 
 // ------------------------------------------------------------------ Karte
 
+/**
+ * Karte als alte Flurkarte in Tinte mit Nachträgen in Bleistift (`flurkarte.ts`, D578) auf Papier. Links die Liste dessen, was eingezeichnet ist — wählen
+ * legt einen Messingring auf die Stelle. Nur Selbstgefundenes (wie seit D83): besuchte Orte, gelesene Fundstücke,
+ * das verfolgte Ziel, der eigene Standort ohne Blickrichtung.
+ */
 function KartenReiter(p: MenueProps) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [kante, setKante] = useState(320);
+  const blatt = useRef<HTMLCanvasElement>(null);
+  const grund = useRef<{ canvas: HTMLCanvasElement; px: number; breite: number; tiefe: number } | null>(null);
+  const huelle = useRef<HTMLDivElement>(null);
+  const [kante, setKante] = useState(0);
+  const [wahl, setWahl] = useState<string>('du');
+  const [schrift, setSchrift] = useState(0);
 
-  const marken = useMemo<Kartenmarke[]>(() => {
-    const m: Kartenmarke[] = [];
-    // Nur **besuchte** Orte und **gelesene** Fundstücke. Eine Karte, die alles
-    // verrät, ersetzt das Suchen; eine, die nichts zeigt, ersetzt gar nichts.
+  const marken = useMemo(() => {
+    const m: (Kartenmarke & { id: string })[] = [{ id: 'du', x: p.spieler[0], z: p.spieler[1], art: 'spieler', name: 'Ich' }];
+    // Nur **besuchte** Orte und **gelesene** Fundstücke. Eine Karte, die alles verrät, ersetzt das Suchen.
     for (const id of p.besuchteOrte) {
       const o = ORTE.get(id);
       if (!o) continue;
       const [x, z] = nachMetern(o.ort, p.welt.bbox);
-      m.push({ x, z, art: o.art === 'zuflucht' ? 'zuflucht' : 'ort', name: o.name });
+      m.push({ id: `ort:${id}`, x, z, art: o.art === 'zuflucht' ? 'zuflucht' : 'ort', name: o.name });
     }
+    if (p.ziel) m.push({ id: 'ziel', x: p.ziel.x, z: p.ziel.z, art: 'ziel', name: p.ziel.name });
     for (const id of p.fragmente) {
       const f = FRAGMENTE.get(id);
       if (!f) continue;
       const [x, z] = nachMetern(f.ort, p.welt.bbox);
-      m.push({ x, z, art: 'fund', name: f.titel });
+      m.push({ id: `fund:${id}`, x, z, art: 'fund', name: f.titel });
     }
-    if (p.ziel) m.push({ x: p.ziel.x, z: p.ziel.z, art: 'ziel', name: p.ziel.name });
-    m.push({ x: p.spieler[0], z: p.spieler[1], art: 'spieler' });
     return m;
   }, [p.besuchteOrte, p.fragmente, p.ziel, p.spieler, p.welt.bbox]);
 
   useEffect(() => {
-    const c = canvas.current;
-    if (!c) return;
+    const el = huelle.current;
+    if (!el) return;
+    const messe = () => setKante(Math.max(200, Math.floor(Math.min(el.clientWidth - 36, Math.max(260, el.clientHeight - 120), 900))));
+    messe();
+    const ro = new ResizeObserver(messe);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // Handschrift erst nach dem Laden der Schrift richtig — dann neu zeichnen.
+  useEffect(() => { let an = true; void document.fonts?.ready.then(() => { if (an) setSchrift(s => s + 1); }); return () => { an = false; }; }, []);
+
+  useEffect(() => {
+    const c = blatt.current;
+    if (!c || !kante) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const px = Math.round(kante * dpr);
+    // Grundblatt einmal je Grösse (Höhenlinien kosten), Marken jedes Mal darüber.
+    if (!grund.current || grund.current.px !== px) {
+      const g = document.createElement('canvas');
+      g.width = px; g.height = px;
+      const gctx = g.getContext('2d');
+      if (!gctx) return;
+      const m = zeichneFlurkarte(gctx, p.welt, px);
+      grund.current = { canvas: g, px, breite: m.breiteMeter, tiefe: m.tiefeMeter };
+    }
     c.width = px; c.height = px;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    const { breiteMeter, tiefeMeter } = zeichneKarte(ctx, p.welt, px);
-    zeichneMarken(ctx, marken, px, breiteMeter, tiefeMeter);
-  }, [p.welt, marken, kante]);
+    const gr = grund.current;
+    ctx.drawImage(gr.canvas, 0, 0);
+    const i = marken.findIndex(m => m.id === wahl);
+    zeichneFlurmarken(ctx, marken, px, gr.breite, gr.tiefe, i < 0 ? null : i);
+  }, [p.welt, marken, kante, wahl, schrift]);
 
-  useEffect(() => {
-    const messe = () => setKante(Math.min(window.innerWidth - 28, window.innerHeight - 150, 460));
-    messe();
-    window.addEventListener('resize', messe);
-    return () => window.removeEventListener('resize', messe);
-  }, []);
-
+  const eintraege = marken.map(m => ({
+    id: m.id, text: m.name ?? '',
+    leise: m.art === 'spieler' ? 'hier' : m.art === 'zuflucht' ? 'Zuflucht' : m.art === 'ziel' ? 'Ziel' : m.art === 'fund' ? 'gelesen' : 'Ort',
+  }));
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-      <canvas ref={canvas} style={{
-        width: kante, height: kante, borderRadius: 8, border: `1px solid ${FARBE.rand}`,
-      }} />
-      <div style={{
-        display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center',
-        fontSize: 11, color: FARBE.matt,
-      }}>
-        <Legende farbe="#3fd9a0" text="du" />
-        <Legende farbe="#7fc8a0" text="Zuflucht" />
-        <Legende farbe="#c8a86b" text="Ort" />
-        <Legende farbe="#8a93c8" text={`Fundstück (${p.fragmente.length} von ${FRAGMENTE.size})`} />
-        {p.ziel && <Legende farbe="#e0743f" text={p.ziel.name} />}
-      </div>
-      <div style={{ fontSize: 11, color: FARBE.aus, textAlign: 'center', maxWidth: 380 }}>
-        Eingezeichnet ist nur, was du selbst gefunden hast. Kein Schnellreisen —
-        der Weg ist die Region.
+    <div className="mn-koerper">
+      <Liste name="Auf der Karte" eintraege={eintraege} wahl={wahl} onWahl={setWahl} />
+      <div ref={huelle} className="mn-seite" data-zone="seite" tabIndex={-1} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+        <div className="mn-papierblatt" style={{
+          padding: '12px 18px 16px', boxSizing: 'border-box', color: '#2f2a24',
+          background: `#cbbb96 url(${import.meta.env.BASE_URL ?? '/'}material/heft-papier.webp) 0 0 / 512px`, backgroundBlendMode: 'multiply',
+          boxShadow: 'inset 0 0 40px rgba(96, 66, 30, .38), 0 8px 26px rgba(0,0,0,.5)',
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, width: kante || undefined }}>
+            {/* Gedruckt: der Blattkopf der alten Flurkarte. In Bleistift darüber: der Name, den das Tal heute trägt. */}
+            <span style={{ fontSize: 15, letterSpacing: 3, textTransform: 'uppercase', color: '#3a3226' }}>Flurkarte</span>
+            <span style={{ fontFamily: '"Heft Hand", "Caveat", cursive', fontWeight: 500, fontSize: 30, color: '#47464a' }}>{p.region}</span>
+          </div>
+          <canvas ref={blatt} style={{ width: kante || 1, height: kante || 1, display: 'block', marginTop: 4 }} />
+          <div style={{ fontSize: 16, fontStyle: 'italic', color: '#6a5c48', marginTop: 6, width: kante || undefined }}>
+            Gedruckt ist, wie es war. Mit Bleistift dazu, was ich selbst gesehen habe — der Rest stimmt nicht mehr überall.
+          </div>
+        </div>
       </div>
     </div>
   );
 }
-
-const Legende = ({ farbe, text }: { farbe: string; text: string }) => (
-  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-    <span style={{ width: 8, height: 8, borderRadius: 4, background: farbe }} />{text}
-  </span>
-);
 
 // ----------------------------------------------------------------- Beutel
 
-interface BeutelProps extends MenueProps {
-  wartetAufZiel: Gegenstand | null;
-  onWaehle: (g: Gegenstand | null) => void;
-  onBenutze: (g: Gegenstand, ziel: Kaempfer, platz: number) => void;
-}
-
-function BeutelReiter(p: BeutelProps) {
-  const vorrat = Object.entries(p.beutel).filter(([, n]) => n > 0);
-
+function BeutelReiter(p: MenueProps) {
+  const vorrat = Object.entries(p.beutel).filter(([id, n]) => n > 0 && GEGENSTAENDE.has(id));
+  const [wahl, setWahl] = useState<string | null>(vorrat[0]?.[0] ?? null);
+  const g = wahl ? GEGENSTAENDE.get(wahl) : undefined;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <Abschnitt titel="Gegenstände">
-        {vorrat.length === 0 && <Leer text="Der Beutel ist leer." />}
-        {vorrat.map(([id, n]) => {
-          const g = GEGENSTAENDE.get(id);
-          if (!g) return null;
-          const gewaehlt = p.wartetAufZiel?.id === id;
-          return (
-            <div key={id} style={{
-              border: `1px solid ${gewaehlt ? FARBE.akzent : FARBE.rand}`,
-              borderRadius: 8, padding: 9, background: FARBE.feld,
-            }}>
-              <button onClick={() => p.onWaehle(gewaehlt ? null : g)} style={{
-                width: '100%', textAlign: 'left', background: 'transparent',
-                border: 'none', color: FARBE.text, padding: 0, minHeight: 34,
-              }}>
-                <div style={{ fontSize: 13 }}>
-                  {g.name} <span style={{ color: FARBE.matt }}>×{n}</span>
-                </div>
-                <div style={{ fontSize: 11, color: FARBE.matt, marginTop: 2 }}>{g.beschreibung}</div>
-              </button>
-              {/* Ziel wählen erst nach dem Antippen: Ein Sud, der beim ersten
-                  Tippen auf Platz 1 geht, ist im Zweifel am falschen Tier. */}
-              {gewaehlt && (
-                <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {p.team.length === 0 && <Leer text="Kein Team." />}
-                  {p.team.map((k, i) => {
-                    const geht = wirktAuf(g, k);
-                    return (
-                      <button key={i} disabled={!geht}
-                        onClick={() => p.onBenutze(g, k, i)}
-                        style={{
-                          minHeight: 36, borderRadius: 7, padding: '4px 9px', fontSize: 12,
-                          textAlign: 'left', background: geht ? '#1f2b27' : 'transparent',
-                          border: `1px solid ${FARBE.rand}`,
-                          color: geht ? FARBE.akzent : FARBE.aus,
-                        }}>
-                        {k.name} — {Math.max(0, k.kp)}/{k.maxKp} KP
-                        {!geht && <span style={{ color: FARBE.aus }}> · wirkt hier nicht</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </Abschnitt>
-
-      {/* Die Leseliste. `main.tsx` und `spielstand.ts` versprechen sie seit
-          Wochen im Kommentar („Leseliste im Beutel") — es gab sie nie, und ein
-          weggetipptes Fundstück war endgültig weg (G-101). */}
-      <Abschnitt titel={`Fundstücke — ${p.fragmente.length} von ${FRAGMENTE.size}`}>
-        {p.fragmente.length === 0 && <Leer text="Noch nichts gefunden." />}
-        {p.fragmente.map(id => {
-          const f = FRAGMENTE.get(id);
-          if (!f) return null;
-          return (
-            <details key={id} style={{
-              border: `1px solid ${FARBE.rand}`, borderRadius: 8,
-              padding: '7px 9px', background: FARBE.feld,
-            }}>
-              <summary style={{ fontSize: 12, color: FARBE.text, cursor: 'pointer', minHeight: 24 }}>
-                {f.titel}
-              </summary>
-              <div style={{ fontSize: 12, color: FARBE.matt, marginTop: 6, lineHeight: 1.5 }}>
-                {f.text}
-              </div>
-            </details>
-          );
-        })}
-      </Abschnitt>
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------- Team
-
-function TeamReiter(p: MenueProps) {
-  // Warum die Reihenfolge zählt, steht im Text und nicht nur im Code: Platz 1
-  // zieht zuerst ein, und ein Wechsel kostet den Zug.
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ fontSize: 11, color: FARBE.aus, marginBottom: 2 }}>
-        Platz 1 zieht in jeden Kampf zuerst ein. Ein Wechsel im Kampf kostet den Zug —
-        die Reihenfolge hier spart ihn.
+    <div className="mn-koerper">
+      <Liste name="Beutel" leer="Leer. Ein Faden, ein paar Krümel."
+        eintraege={vorrat.map(([id, n]) => ({ id, text: GEGENSTAENDE.get(id)!.name, leise: `×${n}` }))}
+        wahl={wahl} onWahl={setWahl} />
+      <div className="mn-seite mn-dunkelseite" data-zone="seite" tabIndex={-1}>
+        {g ? (
+          <>
+            <h2 className="mn-titel" style={{ textTransform: 'none', letterSpacing: 0.5, fontSize: 30 }}>{g.name}</h2>
+            <p className="mn-vorwort">{p.beutel[wahl!]} Stück im Beutel</p>
+            <p style={{ margin: 0 }}>{g.beschreibung}</p>
+          </>
+        ) : <p className="mn-vorwort">Was man trägt, steht hier. Im Moment trägt man nichts.</p>}
       </div>
-      {p.team.length === 0 && <Leer text="Kein Team." />}
-      {p.team.map((k, i) => {
-        const a = ausKaempferId(k.id);
-        const kr = KREATUREN.get(a.kreatur);
-        const anteil = k.maxKp > 0 ? Math.max(0, k.kp) / k.maxKp : 0;
-        const zu = zustandsAnzeige(k.zustand, k.narbe);
-        return (
-          <div key={i} style={{
-            display: 'flex', alignItems: 'center', gap: 8,
-            border: `1px solid ${FARBE.rand}`, borderRadius: 8,
-            padding: 8, background: FARBE.feld,
-          }}>
-            <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11, color: FARBE.aus, width: 16 }}>
-              {i + 1}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, color: k.kp > 0 ? FARBE.text : '#6b5450' }}>
-                {k.name} <span style={{ color: FARBE.matt, fontSize: 11 }}>Stufe {a.stufe}</span>
-                {zu && (
-                  <span style={{ color: zu.signal ? FARBE.signal : '#c8a86b', fontSize: 11 }}> · {zu.kurz}</span>
-                )}
-              </div>
-              {zu && <div style={{ fontSize: 10, color: FARBE.aus }}>{zu.lang}</div>}
-              <div style={{ fontSize: 11, color: FARBE.matt }}>
-                {Math.max(0, k.kp)}/{k.maxKp} KP
-                {kr && <span style={{ color: FARBE.aus }}> · {kr.elemente.join(', ')}</span>}
-              </div>
-              <div style={{
-                height: 3, borderRadius: 2, marginTop: 4, background: '#26302c',
-              }}>
-                <div style={{
-                  width: `${anteil * 100}%`, height: '100%', borderRadius: 2,
-                  background: anteil > 0.5 ? FARBE.akzent : anteil > 0.2 ? '#c8a86b' : '#d98b6b',
-                }} />
-              </div>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-              <Pfeil an={i > 0} text="▲"
-                onClick={() => p.onTeam(verschiebe(p.team, i, i - 1), [i, i - 1])} />
-              <Pfeil an={i < p.team.length - 1} text="▼"
-                onClick={() => p.onTeam(verschiebe(p.team, i, i + 1), [i, i + 1])} />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-const Pfeil = ({ an, text, onClick }: { an: boolean; text: string; onClick: () => void }) => (
-  <button disabled={!an} onClick={onClick} style={{
-    minWidth: 38, minHeight: 26, borderRadius: 6, fontSize: 11,
-    background: an ? '#1f2b27' : 'transparent',
-    border: `1px solid ${an ? FARBE.rand : '#1a221f'}`,
-    color: an ? FARBE.akzent : '#333d39',
-  }}>{text}</button>
-);
-
-// ------------------------------------------------------------ Verzeichnis
-
-function VerzeichnisReiter(p: MenueProps) {
-  // `gefangen` trägt Vorkommen-IDs, nicht Arten. Die Art steht davor — dieselbe
-  // Zerlegung wie in `vorkommen.ts`.
-  const gefangeneArten = useMemo(
-    () => new Set(p.gefangen.map(id => id.split('#')[0])),
-    [p.gefangen],
-  );
-  const gesehen = useMemo(() => new Set(p.gesehen), [p.gesehen]);
-  const alle = useMemo(() => [...KREATUREN.values()], []);
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-      <div style={{ fontSize: 11, color: FARBE.aus, marginBottom: 2 }}>
-        {gefangeneArten.size} gefangen · {gesehen.size} gesehen · {alle.length} in dieser Region
-      </div>
-      {alle.map(k => {
-        const hat = gefangeneArten.has(k.id);
-        const sah = gesehen.has(k.id);
-        return (
-          <div key={k.id} style={{
-            display: 'flex', alignItems: 'baseline', gap: 8,
-            border: `1px solid ${FARBE.rand}`, borderRadius: 7,
-            padding: '6px 9px', background: FARBE.feld,
-            opacity: sah || hat ? 1 : 0.42,
-          }}>
-            <span style={{ fontSize: 13, color: hat ? FARBE.akzent : sah ? FARBE.text : FARBE.aus }}>
-              {sah || hat ? k.stufen[0].name : '— — —'}
-            </span>
-            {(sah || hat) && (
-              <span style={{ fontSize: 11, color: FARBE.matt }}>
-                {k.elemente.join(', ')} · {k.merkmal}
-              </span>
-            )}
-            <span style={{ marginLeft: 'auto', fontSize: 10, color: FARBE.aus }}>
-              {hat ? 'gefangen' : sah ? 'gesehen' : ''}
-            </span>
-          </div>
-        );
-      })}
-      <Herkunft />
     </div>
   );
 }
 
 /**
- * Herkunft der Fremdmodelle — die Namensnennung, die CC BY verlangt (D127).
- *
- * Gebündelt aus `public/herkunft.json`, das `npm run herkunft` aus
- * `assets/HERKUNFT.md` schreibt; das Qualitätstor hält beide gleich. Steht am
- * Ende des Verzeichnisses, eingeklappt: Wer eine Kreatur nachschlägt, findet
- * darunter, wessen Tier sie einmal war. Alles Übrige — Häuser, Attrappen,
- * Bäume, Figur — ist prozedural und hat keine Herkunft ausser dieser.
+ * Das Heft (D572, Quests v1 §2.3, A-27 (1)): wörtlich, was gesagt, gesehen und gelesen wurde — nach Person, Ort und
+ * Fundstück (`spiel/notizbuch.ts` `heftSeiten`), gezeigt als Notizbuch der Welt (`HeftBuch.tsx`). Kein Ziel, keine
+ * Zählung, keine Marke. Die Herkunft der Modelle steht seit D573 unter System.
  */
-function Herkunft() {
-  const [offen, setOffen] = useState(false);
-  const liste: { rolle: string; autor: string; lizenz: string; quelle: string }[] = HERKUNFT;
-  return (
-    <div style={{ marginTop: 10, borderTop: `1px solid ${FARBE.rand}`, paddingTop: 8 }}>
-      <button onClick={() => setOffen(o => !o)} style={{
-        background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
-        fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', color: FARBE.aus,
-      }}>
-        {offen ? '▾' : '▸'} Herkunft der Modelle
-      </button>
-      {offen && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6, fontSize: 11, color: FARBE.matt }}>
-          {liste.map(e => (
-            <div key={e.rolle}>
-              <span style={{ color: FARBE.text }}>{e.rolle}</span> — {e.autor}, {e.lizenz}
-              <span style={{ color: FARBE.aus }}> · {e.quelle.split(',')[0]}</span>
-            </div>
-          ))}
-          <div style={{ color: FARBE.aus, marginTop: 4 }}>
-            Alle Modelle bearbeitet: Farbe an den Vertex, Leuchtdichte in die Palette, gedreht und genormt.
-            Häuser, Pflanzen, Felsen und die Figur sind prozedural (BRACHLAND).
-            CC BY 3.0: creativecommons.org/licenses/by/3.0
-          </div>
-        </div>
-      )}
-    </div>
-  );
+function Heft(p: MenueProps & { unter: React.MutableRefObject<((schritt: 1 | -1) => void) | null> }) {
+  const seiten = useMemo(() => heftSeiten(notizbuch(
+    { fragmente: p.fragmente, orte: p.besuchteOrte, auftraege: p.auftraege ?? {}, linien: p.linien ?? {} },
+    { fragmente: [...FRAGMENTE.values()], orte: [...ORTE.values()], auftraege: AUFTRAEGE, figuren: WANDERFIGUREN, linien: FIGURENLINIEN },
+  )), [p.fragmente, p.besuchteOrte, p.auftraege, p.linien]);
+  return <HeftBuch seiten={seiten} gesehen={p.heftGesehen} onGesehen={p.onHeftGesehen} unter={p.unter} />;
 }
 
-// ----------------------------------------------------------------- Bausteine
-
-const Abschnitt = ({ titel, children }: { titel: string; children: React.ReactNode }) => (
-  <section style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-    <h2 style={{
-      margin: 0, fontSize: 11, fontWeight: 500, letterSpacing: 0.4,
-      textTransform: 'uppercase', color: FARBE.aus,
-    }}>{titel}</h2>
-    {children}
-  </section>
-);
-
-const Leer = ({ text }: { text: string }) => (
-  <div style={{ fontSize: 12, color: FARBE.aus, padding: '4px 0' }}>{text}</div>
-);

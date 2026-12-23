@@ -11,6 +11,14 @@
  * Kein React-State je Bild.
  */
 import { useEffect, useRef } from 'react';
+import { PALETTE } from '../world/palette.js';
+import { einstellungen } from '../spiel/einstellungen.js';
+import { leseKampfanzeigen } from '../spiel/anzeigen.js';
+
+/** D417: die eine Signalfarbe (ADR-0018) — dieselbe wie die Zielmarke und die Marke am Unterarm (D383). */
+const SIGNAL = PALETTE.befall.signal;
+/** So viele Rauten zeigt die Ladungsreihe höchstens (Fassung 4 + 2 je Regent + Stufen). */
+const RAUTEN = 12;
 
 export interface KampfStand {
   leben: number;
@@ -39,6 +47,12 @@ export interface KampfStand {
    * kommende Linie seines Schlags und ob gerade das Paradefenster offen ist. `null` ohne Menschenziel.
    */
   linien?: { eigen?: string; deckung?: string; kommt?: string; parade: boolean } | null;
+  /**
+   * D417: die Marke — Ladungen und Fassung, ob ein Griff möglich ist (`kampf/markengriff.ts` `reinigenLage`:
+   * `nah` niedergerungen und in Reichweite, `greifbar` F greift jetzt, `kanal` im Griff) und der Fortschritt
+   * am Tier 0…1. `null` ohne Marke.
+   */
+  marke?: { ladung: number; fassung: number; stufe: 'kanal' | 'greifbar' | 'nah' | 'aus'; fortschritt: number | null } | null;
 }
 
 /** So lange glüht der rote Rand nach einem Treffer nach (D171). */
@@ -67,6 +81,11 @@ export function Kampfanzeige({ stand }: { stand: React.RefObject<KampfStand | nu
   const wurzel = useRef<HTMLDivElement>(null);
   const rand = useRef<HTMLDivElement>(null);
   const raute = useRef<HTMLDivElement>(null);
+  const markeReihe = useRef<HTMLDivElement>(null);
+  const markeFort = useRef<HTMLDivElement>(null);
+  const markeFortRahmen = useRef<HTMLDivElement>(null);
+  const markeHinweis = useRef<HTMLDivElement>(null);
+  const tasten = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let laeuft = true;
@@ -78,12 +97,15 @@ export function Kampfanzeige({ stand }: { stand: React.RefObject<KampfStand | nu
       const s = stand.current;
       if (s) {
         const t = ms / 1000;
+        // D573: jede Anzeige einzeln abschaltbar (System → Anzeigen), je Bild gelesen — wirkt sofort.
+        const an = leseKampfanzeigen(einstellungen());
         if (eigen.current) {
           const a = Math.max(0, s.leben / s.lebenMax);
           eigen.current.style.width = `${(a * 100).toFixed(1)}%`;
-          eigen.current.style.background = a < 0.3 ? '#8d5148' : '#9c7d62';
+          eigen.current.style.background = a < 0.3 && an.warnung ? '#8d5148' : '#9c7d62';
+          (eigen.current.parentElement as HTMLElement).style.visibility = an.leben ? 'visible' : 'hidden';
         }
-        if (zielHuelle.current) zielHuelle.current.style.opacity = s.ziel ? '1' : '0';
+        if (zielHuelle.current) zielHuelle.current.style.opacity = s.ziel && an.gegner ? '1' : '0';
         if (s.ziel && zielLeben.current && zielHaltung.current) {
           zielLeben.current.style.width = `${(Math.max(0, s.ziel.leben / s.ziel.lebenMax) * 100).toFixed(1)}%`;
           const h = Math.max(0, s.ziel.haltung / s.ziel.haltungMax);
@@ -94,7 +116,7 @@ export function Kampfanzeige({ stand }: { stand: React.RefObject<KampfStand | nu
         if (s.getroffen !== getroffen) { if (getroffen >= 0 && s.getroffen > getroffen) randAb = t; getroffen = s.getroffen; }
         if (rand.current) {
           const alter = t - randAb;
-          rand.current.style.opacity = alter < RAND_DAUER ? String((1 - alter / RAND_DAUER) * 0.85) : '0';
+          rand.current.style.opacity = alter < RAND_DAUER && an.rand ? String((1 - alter / RAND_DAUER) * 0.85) : '0';
         }
         if (wurzel.current) {
           wurzel.current.dataset.ich = `${s.phase}${s.schlag ? `:${s.schlag}` : ''} ${Math.round(s.leben)}`;
@@ -102,7 +124,7 @@ export function Kampfanzeige({ stand }: { stand: React.RefObject<KampfStand | nu
         }
         if (raute.current) {
           const l = s.linien;
-          raute.current.style.opacity = l ? '1' : '0';
+          raute.current.style.opacity = l && an.linien ? '1' : '0';
           for (const feld of Array.from(raute.current.children) as HTMLElement[]) {
             const n = feld.dataset.linie;
             feld.style.background = l && l.kommt === n ? (l.parade ? '#e0b050' : '#a0452f')
@@ -112,13 +134,33 @@ export function Kampfanzeige({ stand }: { stand: React.RefObject<KampfStand | nu
         }
         if (funke.current && funkeRahmen.current) {
           const l = s.ladung;
-          funkeRahmen.current.style.display = l == null ? 'none' : 'block';
+          funkeRahmen.current.style.display = l == null || !an.funke ? 'none' : 'block';
           if (l != null) {
             funke.current.style.width = `${(Math.min(1, l) * 100).toFixed(1)}%`;
             funke.current.style.background = l >= 1 ? '#7fd4ff' : '#3f86b8';
             funkeRahmen.current.style.boxShadow = l >= 1 ? '0 0 8px #7fd4ff' : 'none';
           }
         }
+        // D417: Marke — Rauten für die Ladungen, ein dünner Balken für den Griff, ein leiser Hinweis.
+        const mk = s.marke;
+        if (markeReihe.current) {
+          markeReihe.current.style.display = mk && an.marke ? 'flex' : 'none';
+          if (mk) (Array.from(markeReihe.current.children) as HTMLElement[]).forEach((r, i) => {
+            r.style.display = i < Math.min(RAUTEN, mk.fassung) ? 'block' : 'none';
+            r.style.background = i < Math.floor(mk.ladung + 1e-9) ? SIGNAL : 'transparent';
+          });
+        }
+        if (markeFortRahmen.current && markeFort.current) {
+          const f = mk?.fortschritt;
+          markeFortRahmen.current.style.opacity = f != null && (f > 0 || mk?.stufe === 'kanal') ? '1' : '0';
+          markeFort.current.style.width = `${(Math.min(1, f ?? 0) * 100).toFixed(1)}%`;
+        }
+        if (markeHinweis.current) {
+          const st = mk?.stufe ?? 'aus';
+          markeHinweis.current.textContent = st === 'kanal' ? 'im Griff — K löst' : st === 'greifbar' ? 'F — greifen' : st === 'nah' ? 'niedergerungen' : '';
+          markeHinweis.current.style.opacity = st === 'greifbar' || st === 'kanal' ? '0.95' : st === 'nah' ? '0.45' : '0';
+        }
+        if (tasten.current && !OHNE_HILFE) tasten.current.style.display = an.tasten ? '' : 'none';
         if (zaehler.current) zaehler.current.textContent = `${s.gegnerUebrig}/${s.gegnerGesamt} · ${s.waffe}`;
         // Meldungszeit kommt aus der Canvas-Uhr, die Anzeige hat ihre eigene —
         // deshalb auf den Wechsel reagieren statt die Zeiten zu vergleichen.
@@ -126,7 +168,7 @@ export function Kampfanzeige({ stand }: { stand: React.RefObject<KampfStand | nu
         if (meldung.current) {
           const alter = t - meldungAb;
           meldung.current.textContent = s.meldung;
-          meldung.current.style.opacity = s.ruhig ? '1' : s.meldung && alter < MELDUNG_DAUER
+          meldung.current.style.opacity = !an.meldung ? '0' : s.ruhig ? '1' : s.meldung && alter < MELDUNG_DAUER
             ? String(Math.min(1, (MELDUNG_DAUER - alter) / 0.4)) : '0';
         }
       }
@@ -176,11 +218,29 @@ export function Kampfanzeige({ stand }: { stand: React.RefObject<KampfStand | nu
         bottom: 'calc(env(safe-area-inset-bottom, 8px) + 68px)',
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
       }}>
-        <div style={balken(132, 5)}><div ref={eigen} style={{ ...fuellung, background: '#9c7d62' }} /></div>
+        {/* D417: Die Marke liegt über dem Lebensbalken, nicht in der Spalte — nichts Bestehendes verrutscht.
+            Rauten rechts neben dem Balken (Ladungen), darüber Hinweis und Fortschritt des Griffs. Eine Farbe, nichts blinkt. */}
+        <div style={{ position: 'relative' }}>
+          <div style={balken(132, 5)}><div ref={eigen} style={{ ...fuellung, background: '#9c7d62' }} /></div>
+          <div ref={markeReihe} title="Marke — Ladungen; Rast füllt sie" style={{
+            position: 'absolute', left: 'calc(100% + 9px)', top: -2, display: 'none', gap: 5, height: 9, alignItems: 'center',
+          }}>
+            {Array.from({ length: RAUTEN }, (_, i) => (
+              <div key={i} style={{ width: 6, height: 6, transform: 'rotate(45deg)', border: `1px solid ${SIGNAL}`, opacity: 0.85 }} />
+            ))}
+          </div>
+          <div style={{
+            position: 'absolute', bottom: 'calc(100% + 5px)', left: '50%', transform: 'translateX(-50%)',
+            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, whiteSpace: 'nowrap',
+          }}>
+            <div ref={markeHinweis} style={{ ...text, color: SIGNAL, opacity: 0, transition: 'opacity 200ms ease' }} />
+            <div ref={markeFortRahmen} style={{ ...balken(132, 3), opacity: 0, transition: 'opacity 200ms ease' }}><div ref={markeFort} style={{ ...fuellung, width: '0%', background: SIGNAL }} /></div>
+          </div>
+        </div>
         {/* D188: Kernfunke — voll heisst: der nächste schwere Schlag (I) entlädt ihn */}
         <div ref={funkeRahmen} title="Wasserfunke — voll: I entlädt ihn" style={{ ...balken(132, 4), display: 'none' }}><div ref={funke} style={{ ...fuellung, background: '#3f86b8' }} /></div>
-        <div style={{ ...text, opacity: 0.7, display: OHNE_HILFE ? 'none' : undefined }}>
-          J leicht · I schwer · Shift+J im Lauf · K Rolle · U/RMT Block · Pfeile/Maus Linie · L Ziel · V nah · C Ansicht · Q/E · 1/2/3 Waffe · <span ref={zaehler} />
+        <div ref={tasten} style={{ ...text, opacity: 0.7, display: OHNE_HILFE ? 'none' : undefined }}>
+          J leicht · I schwer · Shift+J im Lauf · K Rolle · U/RMT Block · F Reinigen · Pfeile/Maus Linie · L Ziel · V nah · C Ansicht · Q/E · 1/2/3 Waffe · <span ref={zaehler} />
         </div>
       </div>
     </div>

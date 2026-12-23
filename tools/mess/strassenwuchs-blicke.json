@@ -1,0 +1,59 @@
+{
+  "regionen": [
+    {
+      "region": "oental",
+      "proben": [
+        {
+          "id": "sulzbergstrasse",
+          "ort": "-353.74,-923.78,144",
+          "art": "strasse",
+          "bildExtra": "region=oental&zeit=.26&kontur=0&fov=55&kamera=-353.608,237.319,-922.438,-361.683,236.801,-918.435"
+        }
+      ]
+    },
+    {
+      "region": "fahlmoos",
+      "proben": [
+        {
+          "id": "fahlmoos-bankett",
+          "ort": "1256.05,188.28,0",
+          "art": "strasse",
+          "bildExtra": "region=fahlmoos&zeit=.26&kontur=0&fov=55&kamera=1257.389,8.016,191.144,1253.532,7.059,199.639"
+        }
+      ]
+    }
+  ],
+  "fahrt": {
+    "start": [
+      -353.74,
+      -923.78,
+      144
+    ],
+    "punkte": [
+      [
+        -353.608,
+        237.319,
+        -922.438,
+        -361.683,
+        236.801,
+        -918.435
+      ],
+      [
+        -356.844,
+        237.437,
+        -918.611,
+        -364.167,
+        237.291,
+        -915.296
+      ]
+    ],
+    "bilder": 70,
+    "fov": 55,
+    "schalter": {
+      "region": "oental",
+      "zeit": ".26",
+      "kontur": "0",
+      "probenweg": "30052189"
+    }
+  }
+}

@@ -11,25 +11,31 @@
  * beheben konnte sie es nicht, und sie kostete 112.000 Dreiecke auf Meshes, die
  * nie gecullt werden.
  *
- * Je Kachel gebaut, mit **derselben LOD-Stufe wie die Kachel darunter**, ist die
- * Frage weg statt gedeckt: Das Band liegt auf genau dem Dreieck, das dort
- * gezeichnet wird. Übrig bleibt der Sprung an der Naht zwischen zwei Kacheln
- * verschiedener Stufe — dafür, und nur dafür, gibt es noch eine schmale Schürze.
+ * Lose Wege werden an den Bodendreiecken und Kachelgrenzen geteilt. Dadurch
+ * folgt die Deckschicht quer und längs dem Gelände, auf jeder LOD-Stufe.
+ * Gebaute Straßen und Gewässer nutzen bei hohen Nahtsprüngen eine Schürze.
  *
  * Nebenwirkung, die genauso wichtig ist: Bänder werden jetzt wie das Gelände
  * nach Entfernung ausgeblendet.
  */
 import * as THREE from 'three';
+import { GARTENVERFALL_AN, GEWAESSER_ECHT, WEHRUFER_AN, WELTLOOK_AN, HAUSFRONT_AN, KOLLAPS_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from './echt.js';
+import type { Strassenkulisse, WohnwegQuerschnitt } from '../data/schema.js';
+import { gewaesserTiefe, randAbstand, TEICH_UFER } from './wasserfeld.js';
 import { PALETTE } from './palette.js';
-import type { Weltdaten } from './osm.js';
+import { fahrbahnbreite, type Weltdaten } from './osm.js';
 import { MASSSTAB, WEG_TEILUNG, orientierteHuelle } from './terrain.js';
-import { KACHEL, LOD_STUFEN, hoeheAufFlaeche, spiegelAufFlaeche,
+import { istHofZielhaus } from './hofplatz.js';
+import { baueBruchholz } from './bruchholz.js';
+import { schneideAsphaltbruch } from './asphaltbruch.js';
+import { mulberry } from './props.js';
+import { querschnittGrenzen, querschnittKanten, schneideEcke, teileAmBodenraster, WEG_UEBER_GRUND } from './strassenquerschnitt.js';
+import { KACHEL, LOD_STUFEN, FELDWEG_TEILE, hoeheAufFlaeche, spiegelAufFlaeche,
          type HoehenFeld, type Kachel } from './lod.js';
 
 /** Wie hoch die Wasserfläche über dem Gelände liegt. */
 const WASSER_UEBER_GRUND = 0.06;
-/** Wie hoch das Wegband über dem Gelände liegt, damit nichts durchblitzt. */
-const WEG_UEBER_GRUND = 0.12;
+export { WEG_UEBER_GRUND };
 
 /**
  * Ab diesem Gefälle je Teilstück wird aus dem liegenden Band eine stehende Fläche.
@@ -49,14 +55,26 @@ const NAHT_MAX = 2.5;
 /** Ein fertig zerlegtes Teilstück eines Bandes, in Weltkoordinaten. */
 export interface Bandstueck {
   ax: number; az: number; bx: number; bz: number;
+  /** Ursprung der Straße, auch wenn am Knoten mehrere OSM-Wege dieselben Weltkoordinaten haben. */
+  osmWeg?: number;
   /** Halbe Breite quer zur Laufrichtung. */
   nx: number; nz: number;
+  /** Gemeinsamer Querschnitt zweier Wegstücke am OSM-Knick. */
+  anfangsQuer?: readonly [number, number]; endQuer?: readonly [number, number];
   /** Lauflänge in Metern an beiden Enden — wird zu `uv.y`. */
   v1: number; v2: number;
   /** Steht dieses Stück als Wasserfall? Einmal entschieden, nie neu. */
   fall: boolean;
+  /** Für Flächenfreihaltung erhalten, durch die Querschnittprobe gezeichnet. */
+  querschnitt?: true;
+  /** Fließachse mal Geschwindigkeit, Tiefenmaß und Wasserklasse (0 klar, 1 humos, 2 Moorgraben). */
+  wasserlauf?: readonly [number, number, number, number];
+  /** Kartierter Entwässerungsgraben. Bäche behalten ihr eigenes Ufer. */
+  graben?: true;
   /** Belag des Wegs — Farbe und Oberfläche. Bei Gewässern undefiniert. */
   belag?: Wegbelag;
+  /** Kartierter Belag, soweit ein passendes Material zur Verfügung steht. */
+  weltbelag?: Wegbelag;
 }
 
 /**
@@ -79,6 +97,16 @@ export interface Wegbelag {
   rinne: number;
   /** Wie stark der Rand ausfranst. Asphalt hat eine Kante, ein Pfad nicht. */
   franse: number;
+  /** Straßenverfall des gewählten OSM-Abschnitts. */
+  verfall?: number;
+  /** Böschung zwischen Fahrbahndecke und angrenzender Wiese. */
+  bodensaum?: boolean;
+  /** Loser Belag. Ohne Quellenangabe gilt die Wegklasse. */
+  erdpfad?: boolean;
+  /** Kartierter Asphalt oder gebundene Straßenklasse ohne genauere Belagsangabe. */
+  asphalt?: boolean;
+  /** Halbe Wegbreite und freie Endstationen in Metern, -1 an angeschlossenen Enden. */
+  pfadprofil?: [number, number, number];
 }
 
 export const WEGBELAG: Record<string, Wegbelag> = {
@@ -102,6 +130,31 @@ export const WEGBELAG: Record<string, Wegbelag> = {
 /** Für eine Klasse, die in WEGBELAG fehlt — sichtbar neutral, nicht heimlich. */
 const BELAG_STANDARD: Wegbelag = { farbe: PALETTE.weg.standard, rinne: 0.2, franse: 0.6 };
 
+const KIESBELAEGE = new Set(['gravel', 'fine_gravel', 'compacted']);
+const ERDBELAEGE = new Set(['ground', 'dirt', 'unpaved', 'mud', 'grass']);
+const GEBUNDENE_BELAEGE = new Set(['asphalt', 'concrete', 'paved', 'paving_stones', 'sett', 'cobblestone', 'wood']);
+
+function belagNachQuelle(belag: Wegbelag, oberflaeche?: string): Wegbelag {
+  if (!oberflaeche) return belag;
+  if (KIESBELAEGE.has(oberflaeche)) {
+    return { ...belag, farbe: PALETTE.weg.service, franse: .72, erdpfad: true };
+  }
+  if (ERDBELAEGE.has(oberflaeche)) {
+    return { ...belag, farbe: belag.franse >= .8 ? belag.farbe : PALETTE.weg.track,
+      franse: Math.max(1, belag.franse), erdpfad: true };
+  }
+  if (GEBUNDENE_BELAEGE.has(oberflaeche)) {
+    // Ein befestigter Fußweg bleibt schmal. Der Belag darf keine Erdspur zeichnen.
+    return { ...belag, farbe: belag.franse >= .3 ? PALETTE.weg.cycleway : belag.farbe,
+      rinne: 0, franse: Math.min(.25, belag.franse), erdpfad: false };
+  }
+  return belag;
+}
+
+function istErdpfad(belag?: Wegbelag): boolean {
+  return !!belag && !belag.bodensaum && (belag.erdpfad ?? belag.franse >= .8);
+}
+
 /** Welche Klassen in den Weltdaten keinen Eintrag haben. Für Werkzeuge. */
 export const belagFehlt = new Set<string>();
 
@@ -110,6 +163,16 @@ function belagFuer(art: string): Wegbelag {
   if (b) return b;
   belagFehlt.add(art);
   return BELAG_STANDARD;
+}
+
+/** Das Wuchsfeld und der Belag lesen dieselbe Gewichtung der losen Deckschicht. */
+export function wegoberflaeche(weg: Weltdaten['wege'][number], zustand?: Strassenkulisse['wege'][number]): Wegbelag {
+  const basis = belagFuer(weg.art);
+  const oberflaeche = weg.quelle?.oberflaeche;
+  const belag = zustand ? { ...basis, verfall: zustand.verfall, bodensaum: zustand.bodensaum }
+    : belagNachQuelle(basis, oberflaeche);
+  const asphalt = oberflaeche ? oberflaeche === 'asphalt' : basis.franse < .3;
+  return { ...belag, asphalt };
 }
 
 /**
@@ -124,14 +187,22 @@ export interface Garten {
   ecken: [number, number][];
   /** Richtung der Beetreihen — dieselbe Achse wie der First des Hauses. */
   achse: number;
+  /** Das Vorfeld der Einsturzspur hat seinen eigenen, aufgelassenen Garten. */
+  verwildert?: true;
+  /** Weltposition des Hauses bestimmt die fehlenden Latten und Zaunfelder. */
+  zerfallssaat?: number;
 }
 
 /** Alles, was auf dem Gelände aufliegt, nach Kachel sortiert. */
 export interface Bandsatz {
+  /** Halbbreite und freie Enden der unbefestigten Regionalwege. */
+  pfadsaum?: true;
   wege: Map<string, Bandstueck[]>;
+  /** Lose Wege, deren Korridor über die eigene Kachel hinausragt. */
+  erdpfadeUeberhang?: Map<string, Bandstueck[]>;
   baeche: Map<string, Bandstueck[]>;
   faelle: Map<string, Bandstueck[]>;
-  teiche: Map<string, { punkte: [number, number][] }[]>;
+  teiche: Map<string, { spiegel: number; tiefe: number; humus: number; ecken: number[] }[]>;
   /** Indizes in `welt.gebaeude` je Kachel — Häuser fallen mit der Entfernung weg. */
   gebaeude: Map<string, number[]>;
   gaerten: Map<string, Garten[]>;
@@ -155,6 +226,28 @@ function einsortieren<T>(karte: Map<string, T[]>, ix: number, iz: number, wert: 
   if (liste) liste.push(wert); else karte.set(k, [wert]);
 }
 
+function querEcken(st: Bandstueck): readonly [number, number, number, number] {
+  return [st.anfangsQuer?.[0] ?? st.nx, st.anfangsQuer?.[1] ?? st.nz,
+    st.endQuer?.[0] ?? st.nx, st.endQuer?.[1] ?? st.nz];
+}
+
+/** Rechnet mit den fertig verbundenen Wegknicken. Die Gehrung kann überstehen. */
+function erdpfadeAnKachelraendern(feld: HoehenFeld, wege: Bandsatz['wege']): Map<string, Bandstueck[]> {
+  const ueberhaenge = new Map<string, Bandstueck[]>();
+  for (const [k, stuecke] of wege) for (const st of stuecke) {
+    if (!istErdpfad(st.weltbelag ?? st.belag) || st.querschnitt) continue;
+    const [anx, anz, bnx, bnz] = querEcken(st);
+    const [x0, z0] = kachelAn(feld, Math.min(st.ax - Math.abs(anx), st.bx - Math.abs(bnx)),
+      Math.min(st.az - Math.abs(anz), st.bz - Math.abs(bnz)));
+    const [x1, z1] = kachelAn(feld, Math.max(st.ax + Math.abs(anx), st.bx + Math.abs(bnx)),
+      Math.max(st.az + Math.abs(anz), st.bz + Math.abs(bnz)));
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      if (schluessel(ix, iz) !== k) einsortieren(ueberhaenge, ix, iz, st);
+    }
+  }
+  return ueberhaenge;
+}
+
 /**
  * Linien und Wege einmal in Teilstücke zerlegen und den Kacheln zuordnen.
  *
@@ -162,11 +255,13 @@ function einsortieren<T>(karte: Map<string, T[]>, ix: number, iz: number, wert: 
  * OSM-Stützpunkte liegen oft dutzende Meter auseinander, und ein Band, das nur an
  * den Enden aufs Gelände gelegt wird, schneidet dazwischen durch Kuppen.
  *
- * Zugeordnet wird nach der **Mitte** des Teilstücks. Ein Stück kann damit ein Stück
- * weit in die Nachbarkachel ragen; bei 4 m Teilung und 64 m Kacheln sind das
- * höchstens 2 m, und die Naht behandelt die Schürze.
+ * Zugeordnet wird nach der Mitte des Teilstücks. Bei losen Wegen zeichnet jede
+ * Nachbarkachel ihren Überhang auf der jeweils sichtbaren Geländestufe.
  */
-export function zerlegeBaender(welt: Weltdaten, feld: HoehenFeld): Bandsatz {
+export function zerlegeBaender(
+  welt: Weltdaten, feld: HoehenFeld, strassen?: ReadonlyMap<number, Strassenkulisse['wege'][number]>,
+  bewohnteOrte?: readonly (readonly [number, number])[], moor = false, talwege = false,
+): Bandsatz {
   const [sued, west, nord, ost] = welt.bbox;
   const zuWelt = (lat: number, lon: number): [number, number] => [
     ((lon - west) / (ost - west) - 0.5) * feld.breiteMeter,
@@ -177,35 +272,89 @@ export function zerlegeBaender(welt: Weltdaten, feld: HoehenFeld): Bandsatz {
     gebaeude: new Map(), gaerten: new Map(),
   };
 
+  // Auch eine Einmündung in der Mitte eines zweiten OSM-Wegs ist kein freies Ende.
+  const anschluesse = new Set<string>();
+  if (moor || talwege) {
+    satz.pfadsaum = true;
+    const gesehen = new Set<string>();
+    for (const weg of welt.wege) for (const [i, punkt] of weg.punkte.entries()) {
+      const key = punkt.join(',');
+      if (gesehen.has(key) || (i > 0 && i < weg.punkte.length - 1)) anschluesse.add(key);
+      gesehen.add(key);
+    }
+  }
+
   const zerlegen = (
     punkte: readonly [number, number][], breite: number,
     ziel: Map<string, Bandstueck[]>, fallZiel: Map<string, Bandstueck[]> | null,
-    belag?: Wegbelag,
+    belag?: Wegbelag, versatz = 0, profil?: WohnwegQuerschnitt, weltbelag?: Wegbelag, wasserart?: string, osmWeg?: number,
   ) => {
     const halbe = breite / (2 * MASSSTAB.stauchung);
     const halbeFall = Math.max(0.8, halbe);
+    const grenzen = profil && querschnittGrenzen(profil);
+    const querKanten = profil && querschnittKanten(profil, breite);
+    const pfadprofil = weltbelag?.pfadprofil;
     let laengs = 0;
+    let voriges: Bandstueck | undefined;
+    let vorFrei = 0;
     for (let k = 0; k < punkte.length - 1; k++) {
       const [ax, az] = zuWelt(...punkte[k]);
       const [bx, bz] = zuWelt(...punkte[k + 1]);
       const dx = bx - ax, dz = bz - az;
-      const len = Math.hypot(dx, dz) || 1;
+      const len = Math.hypot(dx, dz);
+      if (!len) continue;
+      const querX = -dz / len * versatz, querZ = dx / len * versatz;
       const teile = Math.max(1, Math.ceil(len / WEG_TEILUNG));
-      for (let t = 0; t < teile; t++) {
-        const t1 = t / teile, t2 = (t + 1) / teile;
-        const x1 = ax + dx * t1, z1 = az + dz * t1;
-        const x2 = ax + dx * t2, z2 = az + dz * t2;
+      const schnitte = grenzen && Array.from({ length: teile + 1 }, (_, i) => i / teile);
+      if (schnitte && grenzen) {
+        for (const s of grenzen) {
+          const t = (s - laengs) / len;
+          if (t > 0 && t < 1 && !schnitte.some(a => Math.abs(a - t) < 1e-8)) schnitte.push(t);
+        }
+        schnitte.sort((a, b) => a - b);
+      }
+      const stuecke = schnitte ? schnitte.length - 1 : teile;
+      for (let i = 0; i < stuecke; i++) {
+        const t1 = schnitte?.[i] ?? i / teile, t2 = schnitte?.[i + 1] ?? (i + 1) / teile;
+        const x1 = ax + dx * t1 + querX, z1 = az + dz * t1 + querZ;
+        const x2 = ax + dx * t2 + querX, z2 = az + dz * t2 + querZ;
         // Der Wasserfall wird auf der feinen Fläche entschieden — der einen, die
         // sich mit der Kameraentfernung nicht ändert.
-        const fall = fallZiel !== null
-          && (hoeheAufFlaeche(feld, x1, z1) - hoeheAufFlaeche(feld, x2, z2))
-             / Math.max(1, len / teile) >= WASSERFALL_AB;
+        const gefaelle = fallZiel ? (hoeheAufFlaeche(feld, x1, z1) - hoeheAufFlaeche(feld, x2, z2))
+          / Math.max(1, len / teile) : 0;
+        const fall = fallZiel !== null && gefaelle >= WASSERFALL_AB;
         const b = halbe === 0 ? halbeFall : (fall ? halbeFall : halbe);
         const stueck: Bandstueck = {
           ax: x1, az: z1, bx: x2, bz: z2,
           nx: (-dz / len) * b, nz: (dx / len) * b,
-          v1: laengs + len * t1, v2: laengs + len * t2, fall, belag,
+          v1: laengs + len * t1, v2: laengs + len * t2, fall, belag, weltbelag, osmWeg,
         };
+        if (wasserart) {
+          const graben = wasserart === 'ditch' || wasserart === 'drain';
+          if (graben) stueck.graben = true;
+          const tempo = (graben ? .16 : .44) + Math.min(.95, Math.max(0, gefaelle)*5.5);
+          const humus = feld.biom(x1 + 3*stueck.nx,z1 + 3*stueck.nz) === 'moor'
+            || feld.biom(x1 - 3*stueck.nx,z1 - 3*stueck.nz) === 'moor';
+          stueck.wasserlauf = [dx/len*tempo, dz/len*tempo, gewaesserTiefe(wasserart), moor && graben ? 2 : humus ? 1 : 0];
+        }
+        const station = (stueck.v1 + stueck.v2) / 2;
+        if (grenzen && querKanten && profil && station >= grenzen[0] && station <= grenzen[1]) {
+          stueck.querschnitt = true;
+          // Der Gartenabgleich behält einen konservativen Korridor.
+          const ausladung = Math.max(...[querKanten(stueck.v1), querKanten(stueck.v2)].flat().map(Math.abs))
+            + Math.max(0, ...[...profil.gehwege, ...profil.zufahrten]
+              .filter(r => r.von <= stueck.v2 && r.bis >= stueck.v1).map(r => 'breite' in r ? r.breite : r.tiefe));
+          stueck.nx = -dz/len * ausladung;
+          stueck.nz = dx/len * ausladung;
+        }
+        // Die innere Kurvenkante überlappt, wenn beide Stücke ihren eigenen
+        // Rechteckabschluss behalten. Beide bekommen denselben Rand in Weltmetern.
+        const frei = (stueck.v2 - stueck.v1) * (stuecke === 1 ? .49 : .98);
+        if (i === 0 && voriges && belag && !voriges.querschnitt && !stueck.querschnitt) {
+          verbindeWegknick(voriges, stueck, ax, az, halbe, versatz, Math.min(vorFrei, frei));
+        }
+        voriges = stueck;
+        vorFrei = frei;
         const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
         /**
          * **Was ausserhalb der Region liegt, wird nicht gebaut** (D162).
@@ -234,23 +383,101 @@ export function zerlegeBaender(welt: Weltdaten, feld: HoehenFeld): Bandsatz {
       }
       laengs += len;
     }
+    if (pfadprofil && pfadprofil[2] === 0) pfadprofil[2] = laengs;
   };
 
-  for (const linie of welt.linien) zerlegen(linie.punkte, linie.breite, satz.baeche, satz.faelle);
-  for (const weg of welt.wege) zerlegen(weg.punkte, weg.breite, satz.wege, null, belagFuer(weg.art));
+  for (const linie of welt.linien) zerlegen(linie.punkte, linie.breite, satz.baeche, satz.faelle,
+    undefined, 0, undefined, undefined, linie.art);
+  for (const weg of welt.wege) {
+    const basis = belagFuer(weg.art);
+    const zustand = weg.quelle && strassen?.get(weg.quelle.osmId);
+    const profil = STRASSENPROFIL_AN ? zustand?.profil : undefined;
+    const weltbelag = wegoberflaeche(weg, zustand);
+    // Ein unbekannter Zusatz wie asphalt:lanes darf einen Track nicht zum Erdweg machen.
+    const quelle = weg.quelle?.oberflaeche;
+    const loseQuelle = !quelle || KIESBELAEGE.has(quelle) || ERDBELAEGE.has(quelle);
+    const talpfad = talwege && loseQuelle && !zustand?.querschnitt;
+    if ((talpfad || (moor && weltbelag.franse >= .8)) && weg.punkte.length >= 2 && istErdpfad(weltbelag)) {
+      if (talpfad && weg.art !== 'path' && weg.art !== 'footway' && weg.art !== 'cycleway') {
+        weltbelag.rinne = Math.max(.45, weltbelag.rinne);
+      }
+      weltbelag.pfadprofil = [(profil?.breite ?? fahrbahnbreite(weg)) / (2 * MASSSTAB.stauchung),
+        anschluesse.has(weg.punkte[0].join(',')) ? -1 : 0,
+        anschluesse.has(weg.punkte[weg.punkte.length-1].join(',')) ? -1 : 0];
+    }
+    const belag = zustand ? weltbelag : basis;
+    zerlegen(weg.punkte, profil?.breite ?? fahrbahnbreite(weg), satz.wege, null, belag, profil?.versatz,
+      WOHNWEGQUERSCHNITT_AN ? zustand?.querschnitt : undefined,
+      weltbelag, undefined, weg.quelle?.osmId);
+  }
+  satz.erdpfadeUeberhang = erdpfadeAnKachelraendern(feld, satz.wege);
 
   // Nach den Wegen, weil die Gartenprüfung sie braucht: Ein Beet auf der
   // Dorfstraße ist schlimmer als kein Beet.
-  gebaeudeUndGaerten(welt, feld, zuWelt, satz);
+  gebaeudeUndGaerten(welt, feld, zuWelt, satz, bewohnteOrte);
 
-  for (const teich of feld.teiche) {
-    if (teich.punkte.length < 3) continue;
-    let mx = 0, mz = 0;
-    for (const [x, z] of teich.punkte) { mx += x; mz += z; }
-    const [ix, iz] = kachelAn(feld, mx / teich.punkte.length, mz / teich.punkte.length);
-    einsortieren(satz.teiche, ix, iz, teich);
-  }
+  for (const teich of feld.teiche) verteileStillwasser(feld, satz, teich);
   return satz;
+}
+
+/** Kartierte Stillgewässer überspannen im Fahlmoos bis zu sieben Kacheln.
+ * Ein gemeinsamer, LOD-unabhängiger Spiegel, echte Innenpunkte für die Tiefe
+ * und getrennte Kachelteile verhindern unsichtbares Wasser und Pegelsprünge. */
+function verteileStillwasser(feld: HoehenFeld, satz: Bandsatz, teich: HoehenFeld['teiche'][number]): void {
+  const ring = teich.punkte;
+  if (ring.length < 3) return;
+  const spiegel = teich.spiegel ?? Math.min(...ring.map(([x,z]) => spiegelAufFlaeche(feld,x,z)));
+  if (!Number.isFinite(spiegel)) return;
+  const moorrand = ring.filter(([x,z]) => feld.biom(x+6,z) === 'moor' || feld.biom(x-6,z) === 'moor'
+    || feld.biom(x,z+6) === 'moor' || feld.biom(x,z-6) === 'moor').length;
+  const humus = Math.min(1, moorrand * 2 / ring.length);
+  const x0 = -feld.breiteMeter/2, z0 = -feld.tiefeMeter/2;
+  const raster = { ursprung: [x0,z0] as [number,number], schritt: KACHEL/4 };
+  const teile = new Map<string, number[]>();
+  const abstaende = new Map<string, number>();
+  const ufer = (x: number,z: number) => {
+    const id = Math.round(x*1000)+':'+Math.round(z*1000);
+    let u = abstaende.get(id);
+    if (u === undefined) {
+      u = 1 - Math.min(1,randAbstand(x,z,ring)/TEICH_UFER);
+      abstaende.set(id,u);
+    }
+    return u;
+  };
+  const umriss = ring.map(([x,z]) => new THREE.Vector2(x,z));
+  for (const [a,b,c] of THREE.ShapeUtils.triangulateShape(umriss,[])) {
+    teileAmBodenraster([c,b,a].map(i=>[umriss[i].x,umriss[i].y]), raster, poly => {
+      if (poly.length < 3) return;
+      const x = poly.reduce((v,p)=>v+p[0],0)/poly.length, z = poly.reduce((v,p)=>v+p[1],0)/poly.length;
+      if (Math.abs(x)>-x0 || Math.abs(z)>-z0) return;
+      const [ix,iz] = kachelAn(feld,x,z), id = schluessel(ix,iz);
+      let ecken = teile.get(id);
+      if (!ecken) {
+        ecken = []; teile.set(id,ecken);
+        einsortieren(satz.teiche,ix,iz,{spiegel,tiefe:teich.tiefe,humus,ecken});
+      }
+      const punkte = poly.map(([px,pz])=>[px,pz,ufer(px,pz)]);
+      const mitte = ufer(x,z);
+      const rand: number[][] = [];
+      let randWechselt = false;
+      for (let i=0; i<punkte.length; i++) {
+        const a = punkte[i], b = punkte[(i+1)%punkte.length];
+        const mx = (a[0]+b[0])/2, mz = (a[1]+b[1])/2, m = ufer(mx,mz);
+        rand.push(a);
+        // Die gemeinsame Diagonale zwischen zwei Uferpunkten ist innen nass.
+        // Im tiefen Wasser genügt die Originalfläche mit wenigen Dreiecken.
+        if (Math.abs(m - (a[2]+b[2])/2) > .035) rand.push([mx,mz,m]);
+        if (Math.abs(mitte-a[2]) > .035 || Math.abs(mitte-m) > .035) randWechselt = true;
+      }
+      const ursprung = randWechselt ? [x,z,mitte] : rand[0];
+      const von = randWechselt ? 0 : 1, bis = randWechselt ? rand.length : rand.length-1;
+      for (let i=von;i<bis;i++) {
+        const a = rand[i], b = rand[(i+1)%rand.length];
+        if (Math.abs((a[0]-ursprung[0])*(b[1]-ursprung[1])-(a[1]-ursprung[1])*(b[0]-ursprung[0])) > 1e-8)
+          ecken.push(...ursprung,...a,...b);
+      }
+    });
+  }
 }
 
 /**
@@ -279,18 +506,19 @@ const GARTEN_TIEFEN = [7, 5, 3.5, 2.4];
 const GARTEN_BREITE_MAX = 13;
 /** Über diesen Höhenunterschied auf der Parzelle steht kein Beet mehr. */
 const GARTEN_STEIGUNG = 2.0;
+const GARTEN_PFLEGE_RADIUS = 25;
 
 /**
  * Gebäude den Kacheln zuordnen und dahinter Gärten setzen.
  *
- * Die Parzelle liegt auf der **Rückseite** — der Balkon sitzt auf `+v`, der Garten
- * also auf `-v`. Verworfen wird sie, wenn sie in ein anderes Gebäude ragt oder auf
- * zu steilem Gelände liegt; beides prüft ein Raster über die Grundriss-Hüllen,
- * damit aus 2.033 × 2.033 Vergleichen ein Durchlauf wird.
+ * Die Parzelle liegt auf der vom Balkon abgewandten Seite. Ein Raster
+ * beschränkt die Überlappungsprüfung auf benachbarte Grundrisse. Für die
+ * Weltfassung prüft die Platzierung Wege, Gefälle und Wasser vor der Pflege.
  */
 function gebaeudeUndGaerten(
   welt: Weltdaten, feld: HoehenFeld,
   zuWelt: (lat: number, lon: number) => [number, number], satz: Bandsatz,
+  bewohnteOrte?: readonly (readonly [number, number])[],
 ): void {
   const huellen = welt.gebaeude.map(g => {
     const p = g.punkte.map(([lat, lon]) => zuWelt(lat, lon));
@@ -328,12 +556,12 @@ function gebaeudeUndGaerten(
    * der halben Bandbreite als Aufschlag. Grob genug, um konservativ zu sein: Im
    * Zweifel fällt ein Garten weg, statt auf der Straße zu liegen.
    */
-  const aufWeg = (minX: number, maxX: number, minZ: number, maxZ: number) => {
+  const aufBand = (karte: Map<string, Bandstueck[]>, minX: number, maxX: number, minZ: number, maxZ: number) => {
     const [kx0, kz0] = kachelAn(feld, minX, minZ);
     const [kx1, kz1] = kachelAn(feld, maxX, maxZ);
     for (let cx = kx0 - 1; cx <= kx1 + 1; cx++)
       for (let cz = kz0 - 1; cz <= kz1 + 1; cz++)
-        for (const st of satz.wege.get(schluessel(cx, cz)) ?? []) {
+        for (const st of karte.get(schluessel(cx, cz)) ?? []) {
           const halbe = Math.hypot(st.nx, st.nz) + 0.6;
           if (Math.min(st.ax, st.bx) - halbe < maxX && Math.max(st.ax, st.bx) + halbe > minX
            && Math.min(st.az, st.bz) - halbe < maxZ && Math.max(st.az, st.bz) + halbe > minZ)
@@ -365,7 +593,7 @@ function gebaeudeUndGaerten(
       const bx0 = Math.min(...xs), bx1 = Math.max(...xs);
       const bz0 = Math.min(...zs), bz1 = Math.max(...zs);
       if (stoerer(bx0, bx1, bz0, bz1, i)) continue;
-      if (aufWeg(bx0, bx1, bz0, bz1)) continue;
+      if (aufBand(satz.wege, bx0, bx1, bz0, bz1)) continue;
 
       let hoch = -Infinity, tief = Infinity;
       for (const [x, z] of [...ecken, [(xs[0] + xs[2]) / 2, (zs[0] + zs[2]) / 2] as [number, number]]) {
@@ -374,7 +602,35 @@ function gebaeudeUndGaerten(
       }
       if (hoch - tief > GARTEN_STEIGUNG) continue;
 
-      einsortieren(satz.gaerten, kx, kz, { ecken, achse: hu.achse });
+      if (bewohnteOrte) {
+        // Bäche und Fallsäume können schmaler als ein Meter sein. Das Band
+        // prüft auch den Zwischenraum des Probenrasters für stehende Gewässer.
+        if (aufBand(satz.baeche, bx0, bx1, bz0, bz1) || aufBand(satz.faelle, bx0, bx1, bz0, bz1)) continue;
+        const uStufen = Math.ceil(halb * 2), vStufen = Math.ceil(tiefe);
+        let nass = false;
+        for (let v = 0; v <= vStufen && !nass; v++) for (let u = 0; u <= uStufen; u++) {
+          if (feld.wasserTiefe(...hu.welt(mitte - halb + 2 * halb * u / uStufen, v0 - tiefe * v / vStufen)) > 0) {
+            nass = true;
+            break;
+          }
+        }
+        if (nass) continue;
+
+      }
+
+      const garten: Garten = { ecken, achse: hu.achse };
+      if (istHofZielhaus(i, h.p)) {
+        garten.verwildert = true;
+      } else if (bewohnteOrte) {
+        const gepflegt = g.hausnutzung ? g.hausnutzung.zustand === 'instandgesetzt'
+          : g.fassade?.stufe !== undefined ? g.fassade.stufe === 0
+          : bewohnteOrte.some(([x, z]) => (x - mx)**2 + (z - mz)**2 <= GARTEN_PFLEGE_RADIUS**2);
+        if (!gepflegt) {
+          garten.verwildert = true;
+          garten.zerfallssaat = (Math.imul(Math.floor(mx * 32), 73856093) ^ Math.imul(Math.floor(mz * 32), 19349663)) >>> 0;
+        }
+      }
+      einsortieren(satz.gaerten, kx, kz, garten);
       return;
     }
   });
@@ -386,6 +642,143 @@ function naht(feld: HoehenFeld, x: number, z: number, y: number, lod: number,
   if (lod >= LOD_STUFEN.length - 1) return 0;
   const luft = y - hoehe(feld, x, z, LOD_STUFEN[lod + 1].schritt);
   return luft < NAHT_AB ? 0 : Math.min(luft, NAHT_MAX);
+}
+
+/** Schnitt der parallelen Randgeraden; sehr enge Kehren auf die vorhandene Stücklänge begrenzen. */
+function verbindeWegknick(vor: Bandstueck, nach: Bandstueck, x: number, z: number,
+  halbe: number, versatz: number, frei: number): void {
+  if (!(halbe > 0)) return;
+  const nx = (vor.nx + nach.nx) / halbe, nz = (vor.nz + nach.nz) / halbe;
+  const norm = Math.hypot(nx, nz);
+  if (norm < 1e-6) return; // Eine genau umkehrende Mittelachse hat keine gemeinsame Außenseite.
+  const cosHalb = Math.min(1, norm * .5), sinHalb = Math.sqrt(1 - cosHalb * cosHalb);
+  // Kurze OSM-Abschnitte können an beiden Enden abknicken. Bis zur Mitte
+  // reicht höchstens die halbe Länge. Bei längeren Abschnitten mit mehreren
+  // Teilstücken genügt es, die jeweils nächste Unterteilung freizuhalten.
+  const faktor = Math.min(1 / cosHalb, 2, frei / (Math.max(sinHalb, 1e-6) * (halbe + Math.abs(versatz))));
+  const kx = nx / norm * faktor, kz = nz / norm * faktor;
+  const quer = [kx * halbe, kz * halbe] as const;
+  vor.endQuer = nach.anfangsQuer = quer;
+  vor.bx = nach.ax = x + kx * versatz;
+  vor.bz = nach.az = z + kz * versatz;
+}
+
+/** Schließt die letzten 28 Prozent jeder Fahrbahnhälfte auf dem jeweiligen
+ * Geländedreieck an. Die volle Deckung in der Mitte behält die bisherige Ebene. */
+function schliesseWegsaum(feld: HoehenFeld, schritt: number, positionen: number[], uvs: number[]): number {
+  const ecken: number[][] = [];
+  const pos = positionen.splice(-18), uv = uvs.splice(-12);
+  for (let i = 0; i < 6; i++) ecken.push([pos[3*i], pos[3*i+2], pos[3*i+1], uv[2*i], uv[2*i+1]]);
+  const raster = { ursprung: [-feld.breiteMeter/2, -feld.tiefeMeter/2] as [number,number], schritt };
+  let anzahl = 0;
+  const schreibe = (polygon: number[][], seite: number) => {
+    for (let i = 1; i + 1 < polygon.length; i++) {
+      const [a,b,c] = [polygon[0], polygon[i], polygon[i+1]];
+      if ((b[1]-a[1])*(c[0]-a[0]) - (b[0]-a[0])*(c[1]-a[1]) <= 1e-8) continue;
+      for (const [x,z,y,u,v] of [a,b,c]) {
+        const rand = THREE.MathUtils.clamp((u*seite-.72)/.28, 0, 1);
+        const h = rand ? THREE.MathUtils.lerp(y, hoeheAufFlaeche(feld,x,z,schritt) + .009, rand) : y;
+        positionen.push(x,h,z);
+        uvs.push(u,v);
+      }
+      anzahl += 3;
+    }
+  };
+  for (const i of [0,3]) {
+    const dreieck = ecken.slice(i,i+3);
+    schreibe(schneideEcke(schneideEcke(dreieck, e => e[3]+.72), e => .72-e[3]), 0);
+    for (const seite of [-1,1]) {
+      const rand = schneideEcke(dreieck, e => seite*e[3]-.72);
+      if (rand.length >= 3) teileAmBodenraster(rand, raster, stueck => schreibe(stueck, seite));
+    }
+  }
+  return anzahl;
+}
+
+interface ErdpfadRaster {
+  ursprung: [number, number];
+  schritt: number;
+  links: number;
+  oben: number;
+  hoeheAn: (x: number, z: number) => number;
+  ohneRadspur?: (x: number, z: number) => number;
+  normaleAn?: (x:number,z:number) => [number,number,number];
+}
+
+function baueErdpfadRaster(feld: HoehenFeld, kachel: Kachel, schritt: number): ErdpfadRaster {
+  const ursprung: [number, number] = [-feld.breiteMeter / 2, -feld.tiefeMeter / 2];
+  const links = ursprung[0] + kachel.ix * KACHEL, oben = ursprung[1] + kachel.iz * KACHEL;
+  // An der Grenzlinie kann die Dreieckssuche einen Stützpunkt außerhalb
+  // erreichen. Beide Nachbarreihen sind im Höhenpuffer berücksichtigt.
+  const reihe = KACHEL / schritt + 3;
+  const stuetzhoehen = new Float64Array(reihe * reihe).fill(NaN);
+  const mitPuffer = { ...feld, hoehe(x: number, z: number) {
+    const iz = Math.round((z - oben) / schritt) + 1, ix = Math.round((x - links) / schritt) + 1;
+    const i = iz * reihe + ix;
+    const h = stuetzhoehen[i];
+    return Number.isNaN(h) ? (stuetzhoehen[i] = feld.hoehe(x, z)) : h;
+  } };
+  const ohneSpur = feld.feldwegrelief && { ...mitPuffer, feldwegrelief:undefined };
+  return { ursprung, schritt, links, oben, hoeheAn: (x, z) => hoeheAufFlaeche(mitPuffer, x, z, schritt),
+    ohneRadspur: ohneSpur && ((x,z)=>hoeheAufFlaeche(ohneSpur,x,z,schritt)) };
+}
+
+/** Das gleiche Halbmeter-Dreieck wie die Rinne darunter. Die Eckhöhen werden
+ * beim ersten Besuch aus dem groben Boden und dem metrischen Abtrag ermittelt. */
+function feldwegraster(raster: ErdpfadRaster, feld: HoehenFeld): ErdpfadRaster {
+  const meter = raster.schritt/FELDWEG_TEILE, reihe = KACHEL/meter + 5;
+  const ecken = new Float64Array(reihe**2).fill(NaN);
+  const puffer = { ...feld, hoehe(x: number,z: number) {
+    const ix = Math.round((x-raster.links)/meter)+2, iz = Math.round((z-raster.oben)/meter)+2;
+    const i=iz*reihe+ix, h=ecken[i];
+    return Number.isNaN(h) ? (ecken[i]=raster.hoeheAn(x,z)) : h;
+  } };
+  const hoeheAn = (x:number,z:number) => hoeheAufFlaeche(puffer,x,z,meter);
+  return { ...raster, schritt:meter, hoeheAn, normaleAn(x,z) {
+    // Entlang des Zuschnitts entstehen sehr kleine Dreiecke. Ihre Flächennormale
+    // würde dieselbe Böschung in wechselnd helle und dunkle Facetten zerlegen.
+    const nx = hoeheAn(x-meter,z)-hoeheAn(x+meter,z);
+    const nz = hoeheAn(x,z-meter)-hoeheAn(x,z+meter);
+    const laenge = Math.hypot(nx,2*meter,nz);
+    return [nx/laenge,2*meter/laenge,nz/laenge];
+  } };
+}
+
+/** Dünne Schicht auf genau den Bodendreiecken dieser Kachel und Entfernungsstufe. */
+function legeErdpfadAn(
+  raster: ErdpfadRaster, umrisse: number[][][], positionen: number[], uvs: number[], hub?:number[], radnormalen?: number[],
+): number {
+  const start = positionen.length;
+  for (let umriss of umrisse) {
+    // Vorspringende Teile baut die Nachbarkachel mit ihrem eigenen Höhenraster.
+    const { links, oben } = raster;
+    if (umriss.some(([x]) => x < links)) umriss = schneideEcke(umriss, e => e[0] - links);
+    if (umriss.some(([x]) => x > links + KACHEL)) umriss = schneideEcke(umriss, e => links + KACHEL - e[0]);
+    if (umriss.some(([, z]) => z < oben)) umriss = schneideEcke(umriss, e => e[1] - oben);
+    if (umriss.some(([, z]) => z > oben + KACHEL)) umriss = schneideEcke(umriss, e => oben + KACHEL - e[1]);
+    if (umriss.length < 3) continue;
+    teileAmBodenraster(umriss, raster, polygon => {
+      if (polygon.length < 3) return;
+      const hoehen = polygon.map(([x, z]) => raster.hoeheAn(x, z) + .015);
+      const radial = hub && raster.ohneRadspur && polygon.map(([x,z],i)=>Math.round(1000*(hoehen[i]-.015-raster.ohneRadspur!(x,z))));
+      const normalen = radnormalen && raster.normaleAn && polygon.map(([x,z])=>raster.normaleAn!(x,z));
+      for (let i = 1; i + 1 < polygon.length; i++) {
+        const [a, b, c] = [polygon[0], polygon[i], polygon[i+1]];
+        if ((b[1]-a[1])*(c[0]-a[0]) - (b[0]-a[0])*(c[1]-a[1]) <= 1e-8) continue;
+        for (const j of [0, i, i+1]) {
+          const [x, z, u, v] = polygon[j];
+          if (normalen) {
+            const [nx,ny,nz] = normalen[j], k = positionen.length;
+            radnormalen![k]=nx; radnormalen![k+1]=ny; radnormalen![k+2]=nz;
+          }
+          if (radial) hub![positionen.length/3]=radial[j];
+          positionen.push(x, hoehen[j], z);
+          uvs.push(u, v);
+        }
+      }
+    });
+  }
+  return (positionen.length - start) / 3;
 }
 
 /**
@@ -403,9 +796,57 @@ function liegendesBand(
   positionen: number[], uvs: number[],
   /** Nur für Wege: Farbe und Oberfläche je Vertex. */
   farben?: number[], belaege?: number[],
+  erdpfadKachel?: Kachel, wasserlauf?: number[],
+  aufgabe?: { werte: number[]; schichten: number[]; lies: (osmWeg: number | undefined, x: number, z: number) => number },
+  pfadprofile?: number[], feldweghub?: number[], radnormalen?: number[],
 ): void {
   const s = LOD_STUFEN[Math.min(lod, LOD_STUFEN.length - 1)].schritt;
+  let erdpfadRaster: ErdpfadRaster | undefined;
+  let radRaster: ErdpfadRaster | undefined;
   for (const st of stuecke) {
+    const anfang = positionen.length;
+    const [anx, anz, bnx, bnz] = querEcken(st);
+    // An sehr engen Kehren kann das Viereck konkav werden. Seine Innendiagonale
+    // muss auf der Decke bleiben, sonst überlappt sie sich selbst.
+    const lx = st.bx - bnx - (st.ax - anx), lz = st.bz - bnz - (st.az - anz);
+    const rx = st.bx + bnx - (st.ax + anx), rz = st.bz + bnz - (st.az + anz);
+    const gehrung = st.anfangsQuer || st.endQuer;
+    const konkav = gehrung && (anz*lx - anx*lz <= 0 || bnz*rx - bnx*rz <= 0);
+    const belag = (erdpfadKachel ? st.weltbelag : undefined) ?? st.belag;
+    if (erdpfadKachel && istErdpfad(belag) && farben && belaege) {
+      const al = [st.ax - anx, st.az - anz, -1, st.v1], ar = [st.ax + anx, st.az + anz, 1, st.v1];
+      const bl = [st.bx - bnx, st.bz - bnz, -1, st.v2], br = [st.bx + bnx, st.bz + bnz, 1, st.v2];
+      // Das gerade Band hat affine Koordinaten über die volle Breite. Ein
+      // gemeinsames Viereck vermeidet doppelte Schnitte im selben Bodendreieck.
+      const umrisse = !gehrung ? [[al, ar, br, bl]]
+        : konkav ? [[al, ar, br], [al, br, bl]] : [[al, ar, bl], [ar, br, bl]];
+      erdpfadRaster ??= baueErdpfadRaster(feld, erdpfadKachel, s);
+      const radrelief = lod === 0 && feld.feldwegrelief?.umfasst((st.ax+st.bx)/2,(st.az+st.bz)/2,
+        Math.hypot(st.bx-st.ax,st.bz-st.az)/2+Math.hypot(st.nx,st.nz));
+      if (radrelief) radRaster ??= feldwegraster(erdpfadRaster,feld);
+      const ecken = legeErdpfadAn(radrelief ? radRaster! : erdpfadRaster, umrisse, positionen, uvs, radrelief ? feldweghub : undefined, radrelief ? radnormalen : undefined);
+      belagSchreiben(belag, ecken, farben, belaege);
+      if (pfadprofile) {
+        const profil = belag?.pfadprofil;
+        for (let i = 0; i < ecken; i++) pfadprofile.push(profil?.[0] ?? 0, profil?.[1] ?? -1, profil?.[2] ?? -1);
+      }
+      if (aufgabe) {
+        // Pflege ändert sich über Dutzende Meter. Auf der höchstens vier Meter langen Teilung genügen
+        // die beiden Enden, auch wenn am Hang viele Bodendreiecke durchs Band laufen.
+        const pfad = belag?.pfadprofil;
+        const von = pfad ? aufgabe.lies(st.osmWeg, st.ax, st.az) : 0;
+        const bis = pfad ? aufgabe.lies(st.osmWeg, st.bx, st.bz) : 0;
+        for (let j = anfang; j < positionen.length; j += 3) {
+          const t = (uvs[j / 3 * 2 + 1] - st.v1) / (st.v2 - st.v1);
+          const verfall = pfad ? von + t * (bis - von)
+            : belag && belag.franse < .85 ? aufgabe.lies(st.osmWeg, positionen[j], positionen[j+2]) : 0;
+          aufgabe.werte.push(verfall);
+          aufgabe.schichten.push(-1);
+        }
+      }
+      continue;
+    }
+
     /**
      * Höhe an **jeder Ecke**, nicht auf der Mittellinie.
      *
@@ -419,30 +860,45 @@ function liegendesBand(
      * Wasser bekommt beide Ränder auf die **tiefere** Seite: Ein Bach ist quer
      * waagerecht, und die höhere Böschung darf im Hang stecken.
      */
-    const yl1 = hoehe(feld, st.ax - st.nx, st.az - st.nz, s);
-    const yr1 = hoehe(feld, st.ax + st.nx, st.az + st.nz, s);
-    const yl2 = hoehe(feld, st.bx - st.nx, st.bz - st.nz, s);
-    const yr2 = hoehe(feld, st.bx + st.nx, st.bz + st.nz, s);
+    const yl1 = hoehe(feld, st.ax - anx, st.az - anz, s);
+    const yr1 = hoehe(feld, st.ax + anx, st.az + anz, s);
+    const yl2 = hoehe(feld, st.bx - bnx, st.bz - bnz, s);
+    const yr2 = hoehe(feld, st.bx + bnx, st.bz + bnz, s);
     const [l1, r1, l2, r2] = quer
       ? [Math.min(yl1, yr1), Math.min(yl1, yr1), Math.min(yl2, yr2), Math.min(yl2, yr2)]
       : [yl1, yr1, yl2, yr2];
     const al = l1 + ueber, ar = r1 + ueber, bl = l2 + ueber, br = r2 + ueber;
-    positionen.push(
-      st.ax - st.nx, al, st.az - st.nz,  st.ax + st.nx, ar, st.az + st.nz,
-      st.bx - st.nx, bl, st.bz - st.nz,
-      st.ax + st.nx, ar, st.az + st.nz,  st.bx + st.nx, br, st.bz + st.nz,
-      st.bx - st.nx, bl, st.bz - st.nz,
-    );
-    // u = quer, -1 am linken Rand bis +1 am rechten. v = Meter in Laufrichtung.
-    uvs.push(-1, st.v1,  1, st.v1,  -1, st.v2,   1, st.v1,  1, st.v2,  -1, st.v2);
-    if (farben && belaege) belagSchreiben(st, 6, farben, belaege);
+    if (konkav) {
+      positionen.push(
+        st.ax - anx, al, st.az - anz,  st.ax + anx, ar, st.az + anz,
+        st.bx + bnx, br, st.bz + bnz,
+        st.ax - anx, al, st.az - anz,  st.bx + bnx, br, st.bz + bnz,
+        st.bx - bnx, bl, st.bz - bnz,
+      );
+      uvs.push(-1, st.v1, 1, st.v1, 1, st.v2, -1, st.v1, 1, st.v2, -1, st.v2);
+    } else {
+      positionen.push(
+        st.ax - anx, al, st.az - anz,  st.ax + anx, ar, st.az + anz,
+        st.bx - bnx, bl, st.bz - bnz,
+        st.ax + anx, ar, st.az + anz,  st.bx + bnx, br, st.bz + bnz,
+        st.bx - bnx, bl, st.bz - bnz,
+      );
+      uvs.push(-1, st.v1, 1, st.v1, -1, st.v2, 1, st.v1, 1, st.v2, -1, st.v2);
+    }
+    const bodensaum = belag?.bodensaum === true;
+    const asphalt = st.weltbelag?.asphalt ?? false;
+    const bruch = aufgabe && asphalt && !bodensaum && !konkav && lod < 2
+      ? schneideAsphaltbruch(st, feld, s, positionen, uvs, aufgabe.lies) : undefined;
+    const ecken = bodensaum ? schliesseWegsaum(feld, s, positionen, uvs) : bruch?.length ?? 6;
+    if (farben && belaege) belagSchreiben(belag, ecken, farben, belaege);
 
     // Schürze nur gegen die Naht zur nächstgröberen Kachel. Innerhalb der eigenen
     // Kachel gibt es nichts zu decken — dort ist die Abweichung null.
     for (const seite of [-1, 1]) {
-      const px = st.ax + st.nx * seite, pz = st.az + st.nz * seite;
-      const qx = st.bx + st.nx * seite, qz = st.bz + st.nz * seite;
-      const y1 = seite < 0 ? al : ar, y2 = seite < 0 ? bl : br;
+      const px = st.ax + anx * seite, pz = st.az + anz * seite;
+      const qx = st.bx + bnx * seite, qz = st.bz + bnz * seite;
+      const saumAbtrag = bodensaum ? ueber - .009 : 0;
+      const y1 = (seite < 0 ? al : ar) - saumAbtrag, y2 = (seite < 0 ? bl : br) - saumAbtrag;
       const s1 = naht(feld, px, pz, y1, lod, hoehe);
       const s2 = naht(feld, qx, qz, y2, lod, hoehe);
       if (s1 <= 0 && s2 <= 0) continue;
@@ -454,7 +910,16 @@ function liegendesBand(
         px, y1 - s1, pz,  qx, y2 - s2, qz,  qx, y2, qz,
       );
       uvs.push(u, st.v1,  u, st.v1,  u, st.v2,   u, st.v1,  u, st.v2,  u, st.v2);
-      if (farben && belaege) belagSchreiben(st, 6, farben, belaege);
+      if (farben && belaege) belagSchreiben(belag, 6, farben, belaege);
+    }
+    if (aufgabe) for (let j = anfang; j < positionen.length; j += 3) {
+      aufgabe.werte.push(belag && belag.franse < .85 ? aufgabe.lies(st.osmWeg, positionen[j], positionen[j+2]) : 0);
+      aufgabe.schichten.push(bruch?.[(j - anfang) / 3] ?? (asphalt ? 0 : -1));
+    }
+    if (pfadprofile) for (let j = anfang; j < positionen.length; j += 3) pfadprofile.push(0, -1, -1);
+    if (wasserlauf) {
+      const lauf = st.wasserlauf ?? [0,0,.6,0];
+      for (let i=anfang; i<positionen.length; i+=3) wasserlauf.push(...lauf);
     }
   }
 }
@@ -471,13 +936,14 @@ function linear(hex: string): [number, number, number] {
 
 const FARBCACHE = new Map<string, [number, number, number]>();
 
-function belagSchreiben(st: Bandstueck, n: number, farben: number[], belaege: number[]): void {
-  const b = st.belag ?? BELAG_STANDARD;
+function belagSchreiben(quellbelag: Wegbelag | undefined, n: number, farben: number[], belaege: number[]): void {
+  const b = quellbelag ?? BELAG_STANDARD;
   let f = FARBCACHE.get(b.farbe);
   if (!f) { f = linear(b.farbe); FARBCACHE.set(b.farbe, f); }
   for (let i = 0; i < n; i++) {
     farben.push(f[0], f[1], f[2]);
     belaege.push(b.rinne, b.franse);
+    if (STRASSENVERFALL_AN) belaege.push(b.verfall ?? 0);
   }
 }
 
@@ -492,18 +958,41 @@ function fertig(positionen: number[], uvs: number[]): THREE.BufferGeometry | nul
 }
 
 export function baueWegKachel(
-  feld: HoehenFeld, satz: Bandsatz, kachel: Kachel, lod: number,
+  feld: HoehenFeld, satz: Bandsatz, kachel: Kachel, lod: number, erdpfadeAmBoden = true,
+  aufgabeFuer?: (osmWeg: number | undefined, x: number, z: number) => number,
 ): THREE.BufferGeometry | null {
-  const stuecke = satz.wege.get(schluessel(kachel.ix, kachel.iz));
-  if (!stuecke) return null;
+  const k = schluessel(kachel.ix, kachel.iz);
+  const eigene = satz.wege.get(k);
+  const ueberhang = erdpfadeAmBoden ? satz.erdpfadeUeberhang?.get(k) : undefined;
+  if (!eigene && !ueberhang) return null;
+  const stuecke = ueberhang ? [...(eigene ?? []), ...ueberhang] : eigene!;
   const positionen: number[] = [], uvs: number[] = [];
   const farben: number[] = [], belaege: number[] = [];
-  liegendesBand(feld, stuecke, lod, WEG_UEBER_GRUND, hoeheAufFlaeche, false,
-                positionen, uvs, farben, belaege);
+  const radnormalen = lod === 0 && feld.feldwegrelief ? [] as number[] : undefined;
+  const feldweghub = feld.feldwegrelief ? [] as number[] : undefined;
+  const pfadprofile = satz.pfadsaum ? [] as number[] : undefined;
+  const aufgabe = aufgabeFuer && { werte: [] as number[], schichten: [] as number[], lies: aufgabeFuer };
+  liegendesBand(feld, WOHNWEGQUERSCHNITT_AN ? stuecke.filter(s => !s.querschnitt) : stuecke,
+                lod, WEG_UEBER_GRUND, hoeheAufFlaeche, false,
+                positionen, uvs, farben, belaege, erdpfadeAmBoden ? kachel : undefined, undefined, aufgabe, pfadprofile, feldweghub, radnormalen);
   const g = fertig(positionen, uvs);
   if (!g) return null;
+  if (radnormalen?.length) {
+    const n = g.getAttribute('normal');
+    for (let k=0;k<radnormalen.length;k+=3)
+      if (radnormalen[k] !== undefined) n.setXYZ(k/3,radnormalen[k],radnormalen[k+1],radnormalen[k+2]);
+  }
+  if (feldweghub) {
+    feldweghub.length = positionen.length/3;
+    g.setAttribute('aFeldwegHub',new THREE.Int16BufferAttribute(feldweghub,1));
+  }
   g.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
-  g.setAttribute('belag', new THREE.Float32BufferAttribute(belaege, 2));
+  g.setAttribute('belag', new THREE.Float32BufferAttribute(belaege, STRASSENVERFALL_AN ? 3 : 2));
+  if (pfadprofile) g.setAttribute('pfadprofil', new THREE.Float32BufferAttribute(pfadprofile, 3));
+  if (aufgabe) {
+    g.setAttribute('aufgabe', new THREE.Float32BufferAttribute(aufgabe.werte, 1));
+    g.setAttribute('bruchschicht', new THREE.Int8BufferAttribute(aufgabe.schichten, 1));
+  }
   return g;
 }
 
@@ -515,54 +1004,21 @@ export function baueWasserKachel(
   const teiche = satz.teiche.get(k);
   if (!stuecke && !teiche) return null;
   const positionen: number[] = [], uvs: number[] = [];
-  const s = LOD_STUFEN[Math.min(lod, LOD_STUFEN.length - 1)].schritt;
+  const wasserlauf: number[] = [];
   if (stuecke) {
-    liegendesBand(feld, stuecke, lod, WASSER_UEBER_GRUND, spiegelAufFlaeche, true, positionen, uvs);
+    liegendesBand(feld, stuecke, lod, WASSER_UEBER_GRUND, spiegelAufFlaeche, true,
+      positionen, uvs, undefined, undefined, undefined, wasserlauf);
   }
-  for (const teich of teiche ?? []) {
-    const p = teich.punkte;
-    // Ein Teich ist waagerecht. Der Spiegel liegt auf dem tiefsten Punkt des Ufers:
-    // höher liefe er über, tiefer bliebe ein Rand trockener Grube stehen.
-    let spiegel = Infinity;
-    for (const [x, z] of p) spiegel = Math.min(spiegel, spiegelAufFlaeche(feld, x, z, s));
-    if (!Number.isFinite(spiegel)) continue;
-
-    const UFER = 7;
-    const uWert = (x: number, z: number): number => {
-      let best = Infinity;
-      for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-        const [x1, z1] = p[j], [x2, z2] = p[i];
-        const dx = x2 - x1, dz = z2 - z1;
-        const lq = dx * dx + dz * dz;
-        const t = lq > 0 ? Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / lq)) : 0;
-        best = Math.min(best, Math.hypot(x1 + dx * t - x, z1 + dz * t - z));
-      }
-      return 1 - Math.min(1, best / UFER);
-    };
-
-    // Umlaufsinn umdrehen: `triangulateShape` normalisiert den Außenring, und der
-    // ergibt in three.js mit Y nach oben eine Normale nach unten (G-72).
-    const punkte2d = p.map(([x, z]) => new THREE.Vector2(x, z));
-    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(punkte2d, [])) {
-      for (const idx of [c, b, a]) {
-        const v = punkte2d[idx];
-        positionen.push(v.x, spiegel, v.y);
-        uvs.push(uWert(v.x, v.y), 0);
-      }
-    }
-    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-      const [x1, z1] = p[j], [x2, z2] = p[i];
-      const s1 = Math.min(NAHT_MAX, Math.max(0, spiegel - hoeheAufFlaeche(feld, x1, z1, s)));
-      const s2 = Math.min(NAHT_MAX, Math.max(0, spiegel - hoeheAufFlaeche(feld, x2, z2, s)));
-      if (s1 < NAHT_AB && s2 < NAHT_AB) continue;
-      positionen.push(
-        x1, spiegel, z1,  x1, spiegel - s1, z1,  x2, spiegel, z2,
-        x1, spiegel - s1, z1,  x2, spiegel - s2, z2,  x2, spiegel, z2,
-      );
-      for (let n = 0; n < 6; n++) uvs.push(0.72, 0);
+  for (const {spiegel, tiefe, humus, ecken} of teiche ?? []) {
+    for (let i=0; i<ecken.length; i+=3) {
+      positionen.push(ecken[i],spiegel,ecken[i+1]);
+      uvs.push(ecken[i+2],0);
+      wasserlauf.push(0,0,tiefe,humus);
     }
   }
-  return fertig(positionen, uvs);
+  const netz = fertig(positionen, uvs);
+  netz?.setAttribute('wasserlauf', new THREE.Float32BufferAttribute(wasserlauf,4));
+  return netz;
 }
 
 /**
@@ -634,7 +1090,8 @@ export function baueFallKachel(
   if (!stuecke) return null;
   const s = LOD_STUFEN[Math.min(lod, LOD_STUFEN.length - 1)].schritt;
   const enden = fallEndenVon(satz);
-  const positionen: number[] = [], uvs: number[] = [];
+  const positionen: number[] = [], uvs: number[] = [], wasserlauf: number[] = [], fallsaum: number[] = [];
+  const durchgehend = WELTLOOK_AN && GEWAESSER_ECHT && !WEHRUFER_AN;
 
   // Ketten: das Ende eines Stücks ist der Anfang des nächsten.
   const ketten: Bandstueck[][] = [];
@@ -646,7 +1103,7 @@ export function baueFallKachel(
   }
 
   for (const kette of ketten) {
-    const knoten: { x: number; z: number; nx: number; nz: number; y: number }[] = [];
+    const knoten: { x: number; z: number; nx: number; nz: number; y: number; station: number; lauf: readonly number[] }[] = [];
     for (let i = 0; i < kette.length; i++) {
       const st = kette[i];
       const naechstes = kette[i + 1];
@@ -664,7 +1121,7 @@ export function baueFallKachel(
         }
         const kopf = t === 0 && !enden.enden.has(endeKey(x, z));
         const fuss = t === teile && !naechstes && !enden.anfaenge.has(endeKey(x, z));
-        const hub = kopf ? FALL_HUB.kopf : fuss ? FALL_HUB.fuss : FALL_HUB.lauf;
+        const hub = durchgehend ? WASSER_UEBER_GRUND : kopf ? FALL_HUB.kopf : fuss ? FALL_HUB.fuss : FALL_HUB.lauf;
         /**
          * Spiegel an **beiden Streifenkanten**, nicht auf der Mittellinie (D162).
          *
@@ -683,11 +1140,15 @@ export function baueFallKachel(
          */
         const yl = spiegelAufFlaeche(feld, x - nx, z - nz, s);
         const yr = spiegelAufFlaeche(feld, x + nx, z + nz, s);
-        knoten.push({ x, z, nx, nz, y: Math.min(yl, yr) + hub });
+        knoten.push({ x, z, nx, nz, y: Math.min(yl, yr) + hub, station: st.v1 + (st.v2 - st.v1) * f,
+          lauf: st.wasserlauf ?? [0,0,.6,0] });
       }
     }
-    if (knoten.length < 2 || knoten[0].y - knoten[knoten.length - 1].y < 0.3) continue;
+    if (knoten.length < 2 || (!durchgehend && knoten[0].y - knoten[knoten.length - 1].y < 0.3)) continue;
 
+    const erstes = kette[0], letztes = kette[kette.length-1];
+    const beginn = enden.enden.has(endeKey(erstes.ax,erstes.az)) ? -Infinity : erstes.v1;
+    const ende = enden.anfaenge.has(endeKey(letztes.bx,letztes.bz)) ? Infinity : letztes.v2;
     let v = 0;
     for (let i = 1; i < knoten.length; i++) {
       const o = knoten[i - 1], u = knoten[i];
@@ -697,10 +1158,20 @@ export function baueFallKachel(
         o.x - o.nx, o.y, o.z - o.nz,  o.x + o.nx, o.y, o.z + o.nz,  u.x - u.nx, u.y, u.z - u.nz,
         o.x + o.nx, o.y, o.z + o.nz,  u.x + u.nx, u.y, u.z + u.nz,  u.x - u.nx, u.y, u.z - u.nz,
       );
-      uvs.push(-1, vo,  1, vo,  -1, v,   1, vo,  1, v,  -1, v);
+      const anfang = durchgehend ? o.station : vo, bis = durchgehend ? u.station : v;
+      uvs.push(-1, anfang, 1, anfang, -1, bis, 1, anfang, 1, bis, -1, bis);
+      if (durchgehend) for (const punkt of [o,o,u,o,u,u]) {
+        wasserlauf.push(...punkt.lauf);
+        fallsaum.push(Math.min(1, (punkt.station-beginn)/1.8, (ende-punkt.station)/2.5));
+      }
     }
   }
-  return fertig(positionen, uvs);
+  const netz = fertig(positionen, uvs);
+  if (durchgehend && netz) {
+    netz.setAttribute('wasserlauf', new THREE.Float32BufferAttribute(wasserlauf,4));
+    netz.setAttribute('fallsaum', new THREE.Float32BufferAttribute(fallsaum,1));
+  }
+  return netz;
 }
 
 /**
@@ -739,6 +1210,230 @@ function linearAus(rgb: number[]): [number, number, number] {
   return [k(rgb[0]), k(rgb[1]), k(rgb[2])];
 }
 
+type Gartenpunkt = [number, number, number];
+type Gartendreieck = (a: Gartenpunkt, b: Gartenpunkt, c: Gartenpunkt, ton: Gartenpunkt) => void;
+type Gartenflaeche = (a: Gartenpunkt, b: Gartenpunkt, c: Gartenpunkt, d: Gartenpunkt, ton: Gartenpunkt) => void;
+const gartenFarbe = (farbe: THREE.Color): Gartenpunkt => [farbe.r, farbe.g, farbe.b];
+
+const BEETTOENE = [
+  new THREE.Color(PALETTE.biom.wasser).multiplyScalar(.92),
+  new THREE.Color(PALETTE.haus.sparren).lerp(new THREE.Color(PALETTE.biom.wasser), .38),
+  new THREE.Color(PALETTE.biom.wasser).lerp(new THREE.Color(PALETTE.biom.wald), .30),
+].map(gartenFarbe);
+const WUCHSTOENE = [PALETTE.attrappe.busch, PALETTE.biom.wald, PALETTE.attrappe.farn, PALETTE.biom.acker]
+  .map(ton => gartenFarbe(new THREE.Color(ton)));
+const VERGRAUTES_HOLZ = [[104, 100, 84], [84, 79, 63], [125, 117, 97]].map(linearAus);
+const ROSTSTAHL = [[93, 62, 42], [126, 87, 57], [82, 77, 55]].map(linearAus);
+const BROMBEERTON = [[78, 105, 61], [109, 123, 75], [61, 89, 46], [86, 109, 65]].map(linearAus);
+
+function gartenKoordinaten(garten: Garten, boden: (x: number, z: number) => number) {
+  const [a, b, , d] = garten.ecken;
+  const breite = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const tiefe = Math.hypot(d[0] - a[0], d[1] - a[1]);
+  const punkt = (u: number, v: number, h: number): Gartenpunkt => {
+    const x = a[0] + (b[0] - a[0]) * u / breite + (d[0] - a[0]) * v / tiefe;
+    const z = a[1] + (b[1] - a[1]) * u / breite + (d[1] - a[1]) * v / tiefe;
+    return [x, boden(x, z) + h, z];
+  };
+  return { breite, tiefe, punkt };
+}
+
+/** Die aufgegebene Parzelle bleibt an Wegekies und Resten ihres Zauns ablesbar.
+ * Das höhere Gestrüpp wächst in wenigen Gruppen an diesen Störungen. */
+function baueGartenbrache(garten: Garten, saat: number, lod: number, boden: (x: number, z: number) => number,
+  dreieck: Gartendreieck, flaeche: Gartenflaeche): void {
+  const { breite, tiefe, punkt } = gartenKoordinaten(garten, boden);
+  const zufall = mulberry(saat);
+  const gruppe = .24 + zufall() * .52;
+  const offen = zufall() < .5 ? 1 : -1;
+  const faulesHolz = (fuss: Gartenpunkt, kopf: Gartenpunkt, breite: number, dicke: number, muster: number) => {
+    const anfang = new THREE.Vector3(...fuss);
+    const achse = new THREE.Vector3(...kopf).sub(anfang).normalize();
+    const quer = new THREE.Vector3(Math.abs(achse.y) > .9 ? 1 : 0, Math.abs(achse.y) > .9 ? 0 : 1, 0).cross(achse).normalize();
+    const hoch = new THREE.Vector3().crossVectors(achse, quer);
+    const ende = new THREE.Vector3(...kopf);
+    const ring = [[-.5, -.43], [.34, -.5], [.5, -.21], [.38, .5], [-.46, .40]];
+    const von = ring.map(([x, y]) => anfang.clone().addScaledVector(quer, x * breite).addScaledVector(hoch, y * dicke).toArray());
+    const bis = ring.map(([x, y], i) => ende.clone().addScaledVector(quer, x * breite * .82)
+      .addScaledVector(hoch, y * dicke * .84).addScaledVector(achse, -.025 * ((i * 3 + muster) % 4)).toArray());
+    for (let i = 0; i < ring.length; i++) {
+      const j = (i + 1) % ring.length;
+      flaeche(von[i], von[j], bis[j], bis[i], VERGRAUTES_HOLZ[(muster + i) % 3]);
+      dreieck(kopf, bis[i], bis[j], VERGRAUTES_HOLZ[(muster + i + 2) % 3]);
+      dreieck(fuss, von[j], von[i], VERGRAUTES_HOLZ[(muster + i + 1) % 3]);
+    }
+  };
+
+  // Auf der schadhaftesten Seite bleibt nur ein einseitig ausgebrochener Pfosten.
+  const rand = [[.22, tiefe * gruppe], [breite * .26, tiefe - .22], [breite * .72, tiefe - .22],
+    [breite - .22, tiefe * (.30 + gruppe * .38)]];
+  const hoehen = rand.map(() => .19 + zufall() * .56);
+  for (const [i, [u, v]] of rand.entries()) {
+    const h = hoehen[i];
+    if (i === (saat & 3) || lod >= 3 && i % 2 !== 0) continue;
+    if (lod >= 2) {
+      flaeche(punkt(u - .045, v, -.032), punkt(u + .043, v, -.032),
+        punkt(u + .066, v + .024, h * .90), punkt(u - .018, v + .018, h), VERGRAUTES_HOLZ[i % 3]);
+      flaeche(punkt(u + .043, v, -.033), punkt(u - .045, v, -.033),
+        punkt(u - .018, v + .018, h), punkt(u + .066, v + .024, h * .90), VERGRAUTES_HOLZ[i % 3]);
+      continue;
+    }
+    faulesHolz(punkt(u, v, -.052), punkt(u + (.034 + i * .011) * offen, v - .082, h),
+      .105, .096, saat + i);
+  }
+  if (lod >= 2) return;
+
+  const uRiegel = breite * (.22 + gruppe * .36);
+  // Ein Riegel ist am Pfosten hängengeblieben, ein weiterer liegt im Bodenbewuchs.
+  const laenge = Math.min(1.38, breite * .25);
+  const vRiegel = tiefe - .24;
+  const rechts = uRiegel + laenge;
+  const riegelhoehe = .07 + hoehen[1] * .58;
+  if ((saat & 3) !== 1) {
+    faulesHolz(punkt(breite * .26 + .021 * offen, vRiegel - .014, riegelhoehe),
+      punkt(breite * .26 + laenge * .73, vRiegel - .35, .033), .132, .068, saat + 541);
+  }
+  if (lod === 0) {
+    faulesHolz(punkt(uRiegel, vRiegel - .57, .025), punkt(rechts, vRiegel - .88, .021), .15, .052, saat + 771);
+  }
+
+  // Die Trittspur ist nur noch in getrennten Kieslinsen auf dem Boden sichtbar.
+  const uWeg = breite * (offen > 0 ? .27 : .74);
+  for (let l = 0; l < 4; l++) {
+    const u = uWeg + (zufall() - .5) * .32, v = tiefe * (.16 + .22 * l);
+    const mitte = punkt(u, v, .051);
+    const randPunkte = Array.from({ length: 6 }, (_, i) => {
+      const phi = i * Math.PI / 3;
+      const r = Math.min(.22 + zufall() * .22, u - .06, breite - u - .06, (v - .06) / 1.07, (tiefe - v - .06) / 1.07);
+      return punkt(u + Math.cos(phi) * r, v + Math.sin(phi) * r * 1.07, .023);
+    });
+    for (let i = 0; i < randPunkte.length; i++) {
+      dreieck(mitte, randPunkte[i], randPunkte[(i + 1) % randPunkte.length], BEETTOENE[i % BEETTOENE.length]);
+    }
+  }
+
+  // Die Ruten biegen nach außen. Jede Blattfahne hat eine Mittelrippe mit sichtbarem Knick.
+  const nester = offen < 0 ? [[breite * .26, tiefe * .34], [breite * .41, tiefe * .63]]
+    : [[breite * .71, tiefe * .30], [breite * .59, tiefe * .70]];
+  for (const [u, v] of nester) {
+    const phase = zufall() * Math.PI * 2;
+    const gross = .70 + zufall() * .41;
+    const radius = Math.min(.95, breite * .20, tiefe * .26);
+    const anzahl = lod === 0 ? 6 : 4;
+    for (let n = 0; n < 6; n++) {
+      const phi = phase + n * 2.4 + (zufall() - .5) * .52;
+      const cos = Math.cos(phi), sin = Math.sin(phi);
+      const l = (.54 + zufall() * .46) * radius, h = (.57 + zufall() * .49) * gross;
+      const rute = (s: number, q: number, y: number) => punkt(u + cos * s - sin * q, v + sin * s + cos * q, y);
+      if (n >= anzahl) continue;
+      const mitte = rute(l * .52, 0, h);
+      flaeche(rute(0, -.018, -.012), rute(0, .018, -.012), rute(l * .52, .012, h), rute(l * .52, -.012, h), VERGRAUTES_HOLZ[1]);
+      dreieck(mitte, rute(l * .52, .020, h), rute(l, 0, h * .48), VERGRAUTES_HOLZ[1]);
+      for (let blatt = 0; blatt < 3; blatt++) {
+        const s = l * [.28, .52, .76][blatt], y = h * [.28 / .52, 1, .74][blatt];
+        const w = .085 + radius * .15;
+        const q = ((n + blatt) % 2 === 0 ? -1 : 1) * w;
+        const basis = rute(s, 0, y), spitze = rute(s + .14, q, y - .07);
+        const rippe = rute(s + .029, q * .61, y + .044);
+        const blattDreieck: Gartendreieck = (p, r, t, ton) => q > 0 ? dreieck(p, r, t, ton) : dreieck(p, t, r, ton);
+        const aussen = rute(s - .041, q * .80, y), innen = rute(s + .061, q * .19, y + .009);
+        const ton = BROMBEERTON[(n + blatt) % 4], licht = BROMBEERTON[(n + blatt + 1) % 4];
+        blattDreieck(basis, rippe, aussen, ton);
+        blattDreieck(rippe, spitze, aussen, ton);
+        blattDreieck(basis, innen, rippe, licht);
+        blattDreieck(rippe, innen, spitze, licht);
+      }
+    }
+  }
+
+  if (lod === 0 && (saat >>> 4) % 6 === 0) {
+    // Knapp aus dem Boden ragender, eingedrückter verzinkter Futtertrog.
+    const u = breite * (.38 + gruppe * .28), v = tiefe * .42;
+    const durchmesser = .37 + zufall() * .11;
+    const mitte = punkt(u, v, -.01);
+    const ring = Array.from({ length: 9 }, (_, i) => {
+      const phi = i / 9 * Math.PI * 2;
+      const px = Math.cos(phi) * durchmesser, pz = Math.sin(phi) * durchmesser * .60;
+      const hoch = .22 + (i % 3) * .031 + px * .18;
+      return [punkt(u + px, v + pz, hoch), punkt(u + px * .96, v + pz * .94, hoch - .027),
+        punkt(u + px * .74, v + pz * .74, -.024)];
+    });
+    for (let i = 0; i < ring.length; i++) {
+      const [a0, a1, a2] = ring[i], [b0, b1, b2] = ring[(i + 1) % ring.length];
+      flaeche(a0, a2, b2, b0, ROSTSTAHL[i % 3]);
+      flaeche(a0, b0, b1, a1, ROSTSTAHL[1]);
+      flaeche(a1, b1, b2, a2, ROSTSTAHL[(i + 2) % 3]);
+      dreieck(mitte, a2, b2, BEETTOENE[1]);
+    }
+  }
+}
+
+/** Reste der Beetreihen, Austriebe an den Einfassungen und liegendes Bruchholz im Hausbatch. */
+function baueGartenverfall(garten: Garten, saat: number, lod: number, boden: (x: number, z: number) => number,
+  dreieck: Gartendreieck, flaeche: Gartenflaeche): void {
+  if (lod >= 3) return;
+  const { breite, tiefe, punkt } = gartenKoordinaten(garten, boden);
+  const zufall = mulberry(saat);
+  const laenge = breite * (.47 + zufall() * .28), start = (breite - laenge) * (.24 + zufall() * .49);
+  const reihen = tiefe > 3.4 && zufall() > .21 ? [tiefe * .34, tiefe * .72] : [tiefe * .58];
+  for (const mitte of reihen) {
+    const teile = Math.ceil(laenge / 1.15);
+    const rippe = Array.from({ length: teile + 1 }, (_, i) => {
+      const u = start + i / teile * laenge;
+      const v = mitte + (zufall() - .5) * .28;
+      const ende = i === 0 || i === teile;
+      const halb = ende ? .12 : .27 + zufall() * .22;
+      return [punkt(u, v - halb, .026), punkt(u, v, ende ? .03 : .075 + zufall() * .095),
+        punkt(u, v + halb * (.78 + zufall() * .44), .028)];
+    });
+    for (let i = 0; i < teile; i++) {
+      const [a0, a1, a2] = rippe[i], [b0, b1, b2] = rippe[i + 1];
+      flaeche(a0, b0, b1, a1, BEETTOENE[Math.floor(zufall() * BEETTOENE.length)]);
+      flaeche(a1, b1, b2, a2, BEETTOENE[Math.floor(zufall() * BEETTOENE.length)]);
+    }
+  }
+  if (lod >= 2) return;
+
+  // Gleiches Saatmuster für beide Nahstufen. Vier größere Horste am Rand und zwischen den Beeten.
+  const seite = zufall() < .5 ? 1 : -1;
+  const horste = [[.82, tiefe * .66], [breite - .82, tiefe * .77],
+    [breite * (.30 + .16 * zufall()), tiefe - .65], [breite * (.57 + .13 * zufall()), tiefe * .48]];
+  for (const [u, v] of horste) {
+    const kamm = .23 + zufall() * .39, ausladung = .19 + zufall() * .23;
+    const [x, y, z] = punkt(u, v, .016), richtung = zufall() * Math.PI * 2;
+    const anzahl = lod === 0 ? 8 : 5;
+    for (let i = 0; i < 8; i++) {
+      const winkel = richtung + i * 2.4 + (zufall() - .5) * .37;
+      const cos = Math.cos(winkel), sin = Math.sin(winkel);
+      const h = kamm * (.49 + zufall() * .60), l = ausladung * (.55 + zufall() * .45);
+      const halb = .032 + zufall() * .058;
+      const ton = WUCHSTOENE[Math.floor(zufall() * WUCHSTOENE.length)];
+      if (i >= anzahl) continue;
+      const blatt = (s: number, q: number, hoch: number): Gartenpunkt =>
+        [x + cos * s - sin * q, y + hoch, z + sin * s + cos * q];
+      const fuss = blatt(l * .08, 0, 0), spitze = blatt(l, 0, h * .79);
+      const links = blatt(l * .43, -halb, h * .68), mitte = blatt(l * .49, 0, h);
+      const rechts = blatt(l * .47, halb, h * .73);
+      dreieck(fuss, mitte, links, ton); dreieck(links, mitte, spitze, ton);
+      dreieck(fuss, rechts, mitte, ton); dreieck(mitte, rechts, spitze, ton);
+      dreieck(fuss, links, rechts, ton); dreieck(links, spitze, rechts, ton);
+    }
+  }
+  if (seite > 0) {
+    // Ein abgebrochener Zaunriegel ist zur Parzelle gefallen. Beide Enden haben Bodenkontakt.
+    const u = start + laenge * (.26 + zufall() * .27);
+    const rand = tiefe - .38;
+    const ende = u + Math.min(1.48, laenge * .30);
+    if (lod === 0) {
+      baueBruchholz((a0, b0, c0, ton) => dreieck(a0, b0, c0, gartenFarbe(ton)),
+        punkt(u, rand, .039), punkt(ende, rand - .51, .045), .18, .074, saat, true);
+    } else {
+      flaeche(punkt(u, rand - .093, .076), punkt(ende, rand - .59, .079),
+        punkt(ende - .04, rand - .43, .082), punkt(u + .03, rand + .09, .076), BEETTOENE[1]);
+    }
+  }
+}
+
 /**
  * Ein Garten je Kachel: Zaun aus Pfosten und zwei Riegeln, dahinter drei Beete.
  *
@@ -750,12 +1445,17 @@ function linearAus(rgb: number[]): [number, number, number] {
  * man in einen 1,05 m hohen Zaunpfosten nicht hinein.
  */
 export function baueGartenKachel(
-  feld: HoehenFeld, satz: Bandsatz, kachel: Kachel, lod: number,
+  feld: HoehenFeld, satz: Bandsatz, kachel: Kachel, lod: number, verfall = GARTENVERFALL_AN, kollaps = KOLLAPS_AN,
 ): THREE.BufferGeometry | null {
   const gaerten = satz.gaerten.get(schluessel(kachel.ix, kachel.iz));
   if (!gaerten) return null;
   const s = LOD_STUFEN[Math.min(lod, LOD_STUFEN.length - 1)].schritt;
   const positionen: number[] = [], farben: number[] = [];
+
+  const dreieck: Gartendreieck = (a, b, c, f) => {
+    positionen.push(...a, ...b, ...c);
+    farben.push(...f, ...f, ...f);
+  };
 
   const flaeche = (
     a: [number, number, number], b: [number, number, number],
@@ -781,11 +1481,63 @@ export function baueGartenKachel(
   };
 
   const zaunF = linearAus(ZAUN), erdeF = linearAus(ERDE), krautF = linearAus(KRAUT);
+  const altholz = [linearAus([99, 96, 84]), linearAus([117, 112, 99]), linearAus([78, 74, 65])];
 
   for (const garten of gaerten) {
     const cos = Math.cos(garten.achse), sin = Math.sin(garten.achse);
     const e = garten.ecken;
     const boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z, s);
+
+    if (garten.verwildert) {
+      // Nur ein Teil der Garteneinfassung steht noch. Material und Kachelbatch bleiben dieselben.
+      const ortssaat = garten.zerfallssaat;
+      if (verfall && kollaps && ortssaat !== undefined) {
+        baueGartenbrache(garten, ortssaat, lod, boden, dreieck, flaeche);
+        continue;
+      }
+      const verschiebung = (ortssaat ?? 0) % 53;
+      for (let seite = 0; seite < 4; seite++) {
+        if (ortssaat !== undefined && (ortssaat >>> (seite * 3) & 7) === 0) continue;
+        const [ax, az] = e[seite], [bx, bz] = e[(seite + 1) % 4];
+        const len = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / len, tz = (bz - az) / len;
+        const punkt = (u: number, y: number, sperre = 0): [number, number, number] => {
+          const x = ax + u * tx - sperre * tz, z = az + u * tz + sperre * tx;
+          return [x, boden(x, z) + y, z];
+        };
+        const zaun = (a: [number, number, number], b: [number, number, number],
+          c: [number, number, number], d: [number, number, number], ton: number) => {
+          flaeche(a, b, c, d, altholz[ton]);
+          flaeche(b, a, d, c, altholz[ton]);
+        };
+        const felder = Math.ceil(len / 2.35);
+        for (let k = 0; k < felder; k++) {
+          const u = k / felder * len, v = (k + 1) / felder * len;
+          if (ortssaat !== undefined && (k * 17 + seite * 5 + verschiebung) % 10 < 3) continue;
+          const [px, py, pz] = punkt(u, -.025);
+          kasten(px, pz, py, .048, .055, .47 + ((k + seite * 5) % 7) * .065, cos, sin, altholz[(k + 1) % 3]);
+          if ((k * 3 + seite) % 5 !== 3) {
+            const ab = .06 + (k + seite * 7) % 3 * .05, bis = v - ((k + seite) % 3 === 1 ? .36 : .05);
+            const y1 = .28 + (k + 2 * seite) % 4 * .047, y2 = y1 + ((k * 5 + seite) % 7 - 3) * .049;
+            zaun(punkt(u + ab, y1), punkt(bis, y2), punkt(bis - .02, y2 + .11), punkt(u + ab, y1 + .11), (k + 2) % 3);
+          }
+        }
+        const latten = Math.floor(len / (ortssaat === undefined ? .37 : .57));
+        for (let k = 1; k < latten; k++) {
+          const seed = (k * 37 + seite * 19 + verschiebung) % 53;
+          if (seed < 16 || (seite === 1 && k <= 2)) continue;
+          if (ortssaat !== undefined && lod >= 2 && seed % 2 === 0) continue;
+          const u = k / latten * len + (seed % 11 - 5) * .014;
+          const h = .44 + (seed % 23) * .016, breite = .064 + (seed % 7) * .011;
+          const neigung = (seed % 17 - 8) * .019;
+          const a = punkt(u - breite, .035, -.033), b = punkt(u + breite, .01, -.033);
+          const c = punkt(u + neigung + breite * .85, h - .025, seed * .002 - .038);
+          const d = punkt(u + neigung - breite, h, seed * .002 - .04);
+          zaun(a, b, c, d, seed % 3);
+        }
+      }
+      if (verfall && ortssaat !== undefined) baueGartenverfall(garten, ortssaat, lod, boden, dreieck, flaeche);
+      continue;
+    }
 
     // Zaun: Pfosten alle 2,4 m, zwei Riegel dazwischen.
     for (let i = 0; i < 4; i++) {
@@ -853,6 +1605,10 @@ export function baueGartenKachel(
   // `mergeGeometries` verlangt dieselben Attribute: Ein Beet hat keine Fenster,
   // also Glut 0 (D134). Ohne die Zeile fiel die ganze Hauskachel still aus dem Bild.
   g.setAttribute('glut', new THREE.Float32BufferAttribute(new Float32Array(positionen.length / 3), 1));
+  // D284: dieselbe Pflicht für die Materialrolle der Hausscans — Beete sind „keine“ (4).
+  g.setAttribute('rolle', new THREE.Float32BufferAttribute(new Float32Array(positionen.length / 3).fill(4), 1));
+  g.setAttribute('zustand', new THREE.Float32BufferAttribute(new Float32Array(positionen.length / 3 * 2), 2));
+  if (HAUSFRONT_AN) g.setAttribute('raumUv', new THREE.Float32BufferAttribute(new Float32Array(positionen.length), 3));
   g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;

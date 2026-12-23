@@ -1,0 +1,382 @@
+{
+  "regionen": [
+    {
+      "region": "oental",
+      "proben": [
+        {
+          "id": "weiher",
+          "art": "landschaft",
+          "ort": "140.73,-1550.05,0",
+          "bildExtra": "&region=oental&kamera=142.46,49.43,-1549.10,155.59,45.95,-1541.85&fov=53&zeit=.26&kontur=0"
+        },
+        {
+          "id": "biberklause",
+          "art": "landschaft",
+          "ort": "1806.8,701.3,0",
+          "bildExtra": "&region=oental&kamera=1806.8,48.9,701.3,1809.64,53.35,694.51&fov=53&zeit=.26&kontur=0"
+        },
+        {
+          "id": "wehrwald",
+          "art": "landschaft",
+          "ort": "1045,885,304",
+          "bildExtra": "&region=oental&kamera=1046,44.8,884,1070,45.4,877&fov=53&zeit=.26&kontur=0&ziel=stauwehr"
+        },
+        {
+          "id": "offenwiese",
+          "art": "landschaft",
+          "ort": "1100.88,-1123.76,315",
+          "bildExtra": "&region=oental&kamera=1101.6,25.58,-1124.5,1106.5,24.34,-1129.5&fov=53&zeit=.26&kontur=0"
+        },
+        {
+          "id": "oental-fichte",
+          "art": "wald",
+          "ort": "409.89,247.50,0",
+          "bildExtra": "&region=oental&kamera=409.89,151.96,244.50,409.89,165.29,206.15&fov=51&zeit=.26&kontur=0"
+        },
+        {
+          "id": "oental-eckbruch103",
+          "art": "haus",
+          "ort": "-485.65,-742.21,0",
+          "bildExtra": "&region=oental&kamera=-482.55,249.91,-742.16,-470.05,248.63,-741.97&fov=44&zeit=0.26&kontur=0"
+        },
+        {
+          "id": "oental-kopf21",
+          "art": "haus",
+          "ort": "1936.33,1061.6,0",
+          "bildExtra": "&region=oental&zeit=.36&kontur=0&fov=47&kamera=1937.83,28.46,1059.35,1940.5,30.57,1055.36"
+        },
+        {
+          "id": "oental-werkbeton70",
+          "art": "haus",
+          "ort": "1079,865,0",
+          "bildExtra": "&region=oental&zeit=.36&kontur=0&fov=47&kamera=1081,43.79,863,1087.2,45.68,850.2"
+        },
+        {
+          "id": "bruchstamm",
+          "art": "wald",
+          "ort": "367.45,-415.18,-121.91",
+          "bildExtra": "&region=oental&kamera=369.01,117.96,-414.21,372.92,116.47,-411.78&fov=49&zeit=.26&kontur=0"
+        },
+        {
+          "id": "moderstamm",
+          "art": "wald",
+          "ort": "358.59,-400.95,-27.13",
+          "bildExtra": "&region=oental&kamera=359.43,119.91,-402.58,361.52,118.16,-406.68&fov=49&zeit=.26&kontur=0"
+        },
+        {
+          "id": "wurzel",
+          "art": "wald",
+          "ort": "391.13,-391.52,-9.05",
+          "bildExtra": "&region=oental&kamera=391.42,113.90,-393.33,392.14,112.62,-397.88&fov=49&zeit=.26&kontur=0"
+        },
+        {
+          "id": "steine-0",
+          "art": "landschaft",
+          "ort": "-1669.35,1348.18,0",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=54&kamera=-1669.85,668.07,1346.58,-1670.4,666.88,1343.98"
+        },
+        {
+          "id": "steine-1",
+          "art": "landschaft",
+          "ort": "-195.35,-96.43,0",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=54&kamera=-195.85,228.71,-98.03,-196.4,226.6,-100.63"
+        },
+        {
+          "id": "steine-2",
+          "art": "landschaft",
+          "ort": "-50.92,-116.14,0",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=54&kamera=-51.42,191.54,-117.74,-51.97,188.97,-120.34"
+        },
+        {
+          "id": "felsruecken",
+          "art": "landschaft",
+          "ort": "1105.42,870.7,0",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=54&kamera=1106.22,48.2,872.53,1110.58,54.8,882.63"
+        },
+        {
+          "id": "felskammer",
+          "art": "landschaft",
+          "ort": "1809.6,701,0",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=64&kamera=1809.6,51.25,698,1809.8,53.35,694.51"
+        },
+        {
+          "id": "kammer-innen",
+          "art": "landschaft",
+          "ort": "1809.55,700.4,0",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=66&kamera=1809.55,53.40,694.84,1808.2,53.40,691.88"
+        },
+        {
+          "id": "wiesenhorst",
+          "art": "landschaft",
+          "ort": "1100.88,-1123.76,315",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=49&kamera=1101.6,25.58,-1124.5,1103.56,24.32,-1126.08"
+        },
+        {
+          "id": "waldstamm",
+          "art": "landschaft",
+          "ort": "363.88,-380.99,21.51",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=49&kamera=363.21,118.83,-382.71,361.52,118.16,-386.99"
+        },
+        {
+          "id": "oental-garage1145",
+          "art": "haus",
+          "ort": "1347.73,-373.2,0",
+          "bildExtra": "&region=oental&zeit=.29&kontur=0&fov=56&kamera=1346.05,34.6,-375.44,1345.34,34.51,-380.9"
+        },
+        {
+          "id": "streukante",
+          "art": "wald",
+          "ort": "921.36,-881.97,0",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=49&kamera=921.36,40.67,-883.37,921.36,39.06,-887.27"
+        },
+        {
+          "id": "gras-streu",
+          "art": "wald",
+          "ort": "960.03,-1461.48,0",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=49&kamera=960.03,19.1,-1462.88,960.03,17.80,-1466.78"
+        },
+        {
+          "id": "fluss-0",
+          "art": "fluss",
+          "ort": "740.31,1156.00,0.00",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=56&kamera=740.3,56.86,1154,743.3,55.12,1150.89"
+        },
+        {
+          "id": "fluss-34",
+          "art": "fluss",
+          "ort": "837.46,1099.42,0.00",
+          "bildExtra": "&region=oental&zeit=.26&kontur=0&fov=56&kamera=836.02,55.36,1098.04,835.84,52.64,1093.73"
+        },
+        {
+          "id": "oental-garagentor1145",
+          "art": "haus",
+          "ort": "1342.1,-375.9,0",
+          "bildExtra": "&region=oental&zeit=.29&kontur=0&fov=52&kamera=1343,34.74,-377,1344.8,34.38,-380.4"
+        }
+      ]
+    },
+    {
+      "region": "fahlmoos",
+      "proben": [
+        {
+          "id": "moorsee",
+          "art": "landschaft",
+          "ort": "649.39,-1003.76,0",
+          "bildExtra": "&region=fahlmoos&kamera=647.83,9.54,-1002.54,636,7.47,-993.32&fov=53&zeit=.26&kontur=0"
+        },
+        {
+          "id": "moorsee-sued",
+          "art": "landschaft",
+          "ort": "-306.11,505.31,0",
+          "bildExtra": "&region=fahlmoos&kamera=-307.72,15.41,504.15,-319.89,13.35,495.39&fov=53&zeit=.26&kontur=0"
+        },
+        {
+          "id": "fahlmoos-typ-wald",
+          "art": "wald",
+          "ort": "1462.94,-1483.76,135",
+          "bildExtra": "&region=fahlmoos&kamera=1462.52,7.47,-1483.34,1424.76,6.42,-1445.58&fov=48&zeit=0.26&kontur=0"
+        },
+        {
+          "id": "fahlmoos-eckbruch276",
+          "art": "haus",
+          "ort": "1570.79,-550.5,0",
+          "bildExtra": "&region=fahlmoos&kamera=1568.29,7.7,-548.68,1558.19,10.43,-541.31&fov=44&zeit=0.39&kontur=0"
+        },
+        {
+          "id": "fahlmoos-kopf276",
+          "art": "haus",
+          "ort": "1564.01,-544.14,0",
+          "bildExtra": "&region=fahlmoos&zeit=.36&kontur=0&fov=47&kamera=1561.51,8.06,-543.11,1557.08,9.78,-541.26"
+        },
+        {
+          "id": "bruchstueck",
+          "art": "wald",
+          "ort": "1141.49,-983.39,-168.72",
+          "bildExtra": "&region=fahlmoos&kamera=1141.85,6.98,-981.59,1142.75,5.62,-977.08&fov=49&zeit=.26&kontur=0"
+        },
+        {
+          "id": "fahlmoos-garage130",
+          "art": "haus",
+          "ort": "1631.71,-171.37,0",
+          "bildExtra": "&region=fahlmoos&zeit=.29&kontur=0&fov=56&kamera=1628.91,7.6,-171.31,1624.05,7.77,-173.91"
+        }
+      ]
+    }
+  ],
+  "kammerfahrt": {
+    "start": [
+      1809.9,
+      702.4,
+      0
+    ],
+    "bilder": 90,
+    "fov": 65,
+    "schalter": {
+      "region": "oental",
+      "zeit": ".26",
+      "kontur": "0"
+    },
+    "punkte": [
+      [
+        1811.55,
+        51.4,
+        699.0,
+        1809.55,
+        53.15,
+        694.13
+      ],
+      [
+        1810.65,
+        52.46,
+        696.92,
+        1809.22,
+        53.3,
+        693.72
+      ],
+      [
+        1810.1,
+        53.35,
+        695.63,
+        1809.02,
+        53.4,
+        692.58
+      ],
+      [
+        1809.46,
+        53.47,
+        693.97,
+        1808.1,
+        53.5,
+        691.9
+      ]
+    ]
+  },
+  "weiherfahrt": {
+    "start": [
+      140.73,
+      -1550.05,
+      0.0
+    ],
+    "bilder": 56,
+    "fov": 53.0,
+    "schalter": {
+      "region": "oental",
+      "zeit": ".26",
+      "kontur": "0"
+    },
+    "punkte": [
+      [
+        142.46,
+        49.43,
+        -1549.1,
+        155.59,
+        45.95,
+        -1541.85
+      ],
+      [
+        142.808,
+        49.43,
+        -1549.73,
+        155.938,
+        45.95,
+        -1542.48
+      ]
+    ]
+  },
+  "holzfahrt": {
+    "start": [
+      1564.01,
+      -544.14,
+      0.0
+    ],
+    "bilder": 50,
+    "fov": 47.0,
+    "schalter": {
+      "region": "fahlmoos",
+      "zeit": ".36",
+      "kontur": "0"
+    },
+    "punkte": [
+      [
+        1561.51,
+        8.06,
+        -543.11,
+        1557.08,
+        9.78,
+        -541.26
+      ],
+      [
+        1561.703,
+        8.06,
+        -542.649,
+        1557.273,
+        9.78,
+        -540.799
+      ]
+    ]
+  },
+  "wiesenfahrt": {
+    "start": [
+      1100.88,
+      -1123.76,
+      315.0
+    ],
+    "bilder": 50,
+    "fov": 49.0,
+    "schalter": {
+      "region": "oental",
+      "zeit": ".26",
+      "kontur": "0"
+    },
+    "punkte": [
+      [
+        1101.6,
+        25.58,
+        -1124.5,
+        1103.56,
+        24.32,
+        -1126.08
+      ],
+      [
+        1101.161,
+        25.58,
+        -1125.045,
+        1103.121,
+        24.32,
+        -1126.625
+      ]
+    ]
+  },
+  "betonfahrt": {
+    "start": [
+      1342.1,
+      -375.9,
+      0.0
+    ],
+    "bilder": 50,
+    "fov": 52.0,
+    "schalter": {
+      "region": "oental",
+      "zeit": ".29",
+      "kontur": "0"
+    },
+    "punkte": [
+      [
+        1343.0,
+        34.74,
+        -377.0,
+        1344.8,
+        34.38,
+        -380.4
+      ],
+      [
+        1342.47,
+        34.74,
+        -377.281,
+        1344.27,
+        34.38,
+        -380.681
+      ]
+    ]
+  }
+}

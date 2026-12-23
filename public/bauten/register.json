@@ -118,7 +118,6 @@
    "objekte": {
     "bauten": [
      "Steg",
-     "Weide0_Holz",
      "Weide1_Holz",
      "Weide2_Holz",
      "Weide3_Holz",
@@ -131,7 +130,6 @@
      "Weide5_Holz"
     ],
     "gruen": [
-     "Weide0_Krone",
      "Weide1_Krone",
      "Weide2_Krone",
      "Weide3_Krone",
@@ -173,7 +171,6 @@
      "Farn33",
      "Farn34",
      "Farn35",
-     "Farn36",
      "Farn37",
      "Farn38",
      "Farn39",

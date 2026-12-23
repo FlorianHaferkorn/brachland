@@ -1,0 +1,43 @@
+{
+  "id": "hof708",
+  "name": "Einfirsthof 708 – Wohngiebel",
+  "region": "oental",
+  "ursprung": { "x": 238, "z": 231 },
+  "h0": 174.04976180770518,
+  "zielbild": {
+    "freigabe": "D378",
+    "werkzeug": "tools/hausframe.py",
+    "modus": "bau und stil",
+    "bild": "docs/bilder/zielbild/d373-zielbild-haus.jpg",
+    "terrain": ".cache/blender/hof708",
+    "hinweis": "D373 ist der durch D378 freigegebene Hausmaßstab. Die Studie entsteht aus dem Blender-Skript; eine gespeicherte .blend ist für dieses Haus nicht hinterlegt. Die Spielkamera ist gemäß D487/D490 auf das eingepasste Haus ausgerichtet. Ein Originalfoto der Fassade liegt nicht vor."
+  },
+  "kameras": [
+    { "name": "haus", "ort": [-37.82114, -2.00289, 6.2499981923], "blick": [-7.48858, -3.56349, 3.9004981923], "brennweite": 30, "sensor": 36 }
+  ],
+  "sonne": { "azimut": 195, "hoehe": 14 },
+  "laufzeit": { "start": [189, 231, -94], "bildstart": [189, 231, -94], "kamerastellen": 5 },
+  "spiel": {
+    "stimmung": "zielbildhof",
+    "messstimmungNurKamera": true,
+    "schalterVorher": ["echt=1", "zeit=.26", "hofbau=0"],
+    "schalterNachher": ["echt=1", "zeit=.26", "hofbau=1"],
+    "ordner": "bauten"
+  },
+  "bauteile": [
+    { "id": "einfirsthof", "art": "wand", "weg": "spielbestand", "datei": "hof-708.glb", "hinweis": "Hofbaukasten, Haus 708 aus content/hofbauten.json, mit gemessener Firstrichtung und gespiegelter Querachse." },
+    { "id": "vorhang", "art": "streu", "weg": "spielbestand", "datei": "hof-708-vorhang.glb" },
+    { "id": "hofboden", "art": "boden", "weg": "engine" }
+  ],
+  "quellen": [
+    { "name": "Poly Haven, Material- und Pflanzenscans, HDRI", "lizenz": "CC0", "imSpiel": true },
+    { "name": "OpenStreetMap-Mitwirkende, Grundriss Gebäude 708", "lizenz": "ODbL", "imSpiel": true },
+    { "name": "Bayerische Vermessungsverwaltung, DGM1", "lizenz": "CC BY 4.0", "imSpiel": true }
+  ],
+  "abnahme": {
+    "toleranz": { "mittel": 0.05, "unter02": 0.10, "ueber07": 0.05, "rb_licht": 0.08, "rb_schatten": 0.05, "saett": 0.08, "himmel": 0.05 },
+    "bildrate": { "min": 60, "format": "1440x900", "dpr": 1 },
+    "budget": { "dateienMB": 60, "dreieckeMio": 1.3, "aufrufe": 2000 }
+  },
+  "protokoll": []
+}

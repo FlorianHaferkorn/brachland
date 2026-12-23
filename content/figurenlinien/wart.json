@@ -1,0 +1,80 @@
+{
+  "id": "wart",
+  "region": "oental",
+  "entwurf": "F9",
+  "name": "Der Wart und sein Vorarbeiter",
+  "fraktion": "keine",
+  "auftraege": [
+    "was-noch-drin-liegt",
+    "was-am-stollen-steht"
+  ],
+  "fragmente": [
+    "stollenmund",
+    "oberstollen",
+    "bruchkante"
+  ],
+  "zweige": [
+    {
+      "id": "vorarbeiter-tot",
+      "art": "zerstoert",
+      "wenn": [
+        {
+          "art": "begegnung",
+          "ausgang": "getoetet",
+          "kreatur": "wegelagerer",
+          "lager": "lager-bruchweg"
+        }
+      ],
+      "bedeutet": "Mensch getötet: Der Wart fragt nie wieder nach ihm. Die Linie ist zu Ende.",
+      "heft": {
+        "quelle": "Der Mann am Bruchweg",
+        "wo": "Lager am Bruchweg",
+        "text": "Er hatte die Stange für den Schlussstein. Er hat aufgegeben, und er ist trotzdem nicht mehr aufgestanden."
+      }
+    },
+    {
+      "id": "beide-verschont",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "begegnung",
+          "ausgang": "verschont",
+          "kreatur": "wegelagerer",
+          "lager": "lager-bruchweg"
+        },
+        {
+          "art": "begegnung",
+          "ausgang": "gereinigt",
+          "kreatur": "k7-wolf",
+          "lager": "lager-bruchweg"
+        }
+      ],
+      "endgueltig": true,
+      "bedeutet": "Wolf gereinigt, Mensch verschont: Er gibt die Stange und sagt, warum zugemauert wurde; der Wolf bleibt bei ihm."
+    },
+    {
+      "id": "wolf-tot",
+      "art": "ausgang",
+      "wenn": [
+        {
+          "art": "begegnung",
+          "ausgang": "verschont",
+          "kreatur": "wegelagerer",
+          "lager": "lager-bruchweg"
+        },
+        {
+          "art": "begegnung",
+          "ausgang": "getoetet",
+          "kreatur": "k7-wolf",
+          "lager": "lager-bruchweg"
+        }
+      ],
+      "endgueltig": true,
+      "bedeutet": "Wolf getötet, Mensch verschont: Er gibt die Stange und schweigt."
+    }
+  ],
+  "fehlt": [
+    "Sperre des West-Auftrags nach dem Töten (was-am-stollen-steht): erst, wenn die Reinkultur auch im Regal am Oberstollen liegt — sonst wäre katalysator-v3 verloren (Regel 5; validate lehnt es ab).",
+    "Vertreiben (Flucht) und die Stange im Lager sind nicht gebaut (Quests v1 §9.5)."
+  ]
+}

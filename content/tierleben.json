@@ -1,0 +1,58 @@
+{
+  "stand": "D591, 06.12.2026",
+  "lies": "Gelesen von src/figur/tierleben.ts (Atmung, Schwanz als Federkette, Ohren, Leerlauf mit Saat, LOD nach Bildgrösse), geprüft von tests/tierleben.test.ts, angewandt in src/kampf/Kampfplatz.tsx auf die Zielbild-Tiere (`?tiere=zielbild`, aus mit `?tierleben=0`). Nur Darstellung: wirkt nicht auf Kampfwerte, Trefferkapseln oder Tempo. Zeiten in s, Frequenzen in Hz, Hub in m (Spielmassstab des Modells), Winkel in Grad. Schwanzwinkel: Grad unter der Rückenlinie nach hinten (0 = waagerecht nach hinten, 90 = lotrecht hinab), je Glied von der Wurzel zur Spitze.",
+  "anstrengung": {
+    "anstieg": 5,
+    "erholung": 30,
+    "laufAb": 1.2,
+    "vollBei": 5.0,
+    "kampf": 0.8,
+    "real": "Atemfrequenz und Atemzugvolumen steigen mit der Belastung innerhalb weniger Sekunden und fallen danach in zwei Phasen ab: eine schnelle (Halbwert etwa 30 s) und eine langsame über Minuten (Sauerstoffschuld).",
+    "warum": "Ein Zustand 0…1: Ziel aus dem Tempo (ab `laufAb` m/s, voll bei `vollBei`) und aus dem Kampf (Vorlauf und Aktiv: `kampf`); er folgt mit `anstieg` hinauf und `erholung` (Zeitkonstante der schnellen Phase) hinab. Die langsame Phase ist weggelassen — im Kampf von 1–3 min sieht man sie nicht.",
+    "quelle": "Erholung der Ventilation nach Belastung: schnelle Komponente mit Zeitkonstante 30–60 s (Lehrbuchwert der Leistungsphysiologie, z. B. Wasserman et al., Principles of Exercise Testing; aus dem Gedächtnis, nicht nachgeschlagen)"
+  },
+  "lesbarkeit": 1.5,
+  "regel": {
+    "dauer": { "gewicht": 3.0, "kopfSenken": 2.8, "kopfHeben": 1.8, "ohr": 0.4, "sichern": 2.4 },
+    "kette": 0.55,
+    "traegheitGrad": 2400,
+    "warum": "Eigene Setzung, am Bild zu prüfen: Leerlauf-Ereignisse dauern einen bis zwei Atemzüge (Äsen, Winden, Sichern; ein Ohrzucken 0,4 s). Kette 0,55: jedes Glied übernimmt gut die Hälfte der Auslenkung des vorigen, so läuft die Welle sichtbar zur Spitze, ohne aufzuschaukeln. Trägheit: bei 1 g Bremsung (≈ 10 m/s²) und Trägheit 0,1 schlägt die Fuchsspitze ≈ 24 000 °/s² an — mit 4,6 Hz Eigenfrequenz ≈ 30° Auslenkung."
+  },
+  "lesbarkeitWarum": "BENANNT (D398): Der Hub der Atmung ist ×1,5 gegen den gerechneten Wert — auf 2–6 m und im Fell (die Spitzen dämpfen die Bewegung der Haut) fiele der echte Hub von 3–4 mm unter einen Bildpunkt. Rate und Verlauf bleiben echt.",
+  "arten": {
+    "grathorn": {
+      "atem": { "ruheHz": 0.27, "lastHz": 1.0, "ruheTiefe": 0.004, "lastTiefe": 0.009, "einAnteil": 0.4 },
+      "schwanz": { "glieder": ["Tail1", "Tail2", "Tail3"], "ruheGrad": [40, 62, 72], "erregtGrad": [-5, 10, 25], "hz": [3.2, 4.0, 5.0], "daempfung": 0.35, "traegheit": 0.05, "gangGrad": 4 },
+      "ohren": null,
+      "hals": { "hz": 1.6, "daempfung": 0.5, "traegheit": 0.012 },
+      "leerlauf": { "pauseMittel": 3.5, "kopfSenkenGrad": 24, "kopfHebenGrad": 10, "gewichtGrad": 2.0, "sichernGrad": 14, "sichernGier": 25, "gewichte": { "gewicht": 3, "kopfSenken": 3, "kopfHeben": 1, "ohr": 0, "sichern": 2 } },
+      "real": "Alpensteinbock (Bock 80–100 kg): kurzer, dunkler Wedel, im Stand an den Spiegel gelegt; bei Erregung und Flucht hebt er sich. Äst und sichert im Wechsel: Kopf tief, dann hoch, Blick in die Runde.",
+      "quelle": "Atemfrequenz Ziege adult 15–40/min (UC Davis, CVET Vital Signs 06/2024; Cornell-Tabelle 28 (15–40)) — Wildtier in Ruhe am unteren Rand: 16/min = 0,27 Hz; nach Galopp 60/min. Atemzugvolumen ≈ 10 ml/kg (Säuger) ≈ 0,9 l; bewegte Fläche Brustkorb + Flanke ≈ 0,25 m² → Hub ≈ 3,6 mm (Überschlag), unter Last ×2,5"
+    },
+    "spuerfuchs": {
+      "atem": { "ruheHz": 0.33, "lastHz": 2.2, "ruheTiefe": 0.0032, "lastTiefe": 0.0055, "einAnteil": 0.4 },
+      "schwanz": { "glieder": ["Tail1", "Tail2", "Tail3", "Tail4", "Tail5", "Tail6", "Tail7", "Tail8"], "ruheGrad": [30, 42, 52, 58, 60, 58, 53, 46], "erregtGrad": [-15, -10, -5, 0, 5, 8, 8, 6], "hz": [2.2, 2.4, 2.7, 3.0, 3.3, 3.7, 4.1, 4.6], "daempfung": 0.22, "traegheit": 0.10, "gangGrad": 7 },
+      "ohren": { "links": ["Ear1L", "Ear2L"], "rechts": ["Ear1R", "Ear2R"], "zuckGrad": 22, "zuckDauer": 0.18, "hz": 6.0, "daempfung": 0.3, "traegheit": 0.02, "vornGrad": 12 },
+      "hals": { "hz": 2.2, "daempfung": 0.45, "traegheit": 0.010 },
+      "leerlauf": { "pauseMittel": 2.6, "kopfSenkenGrad": 16, "kopfHebenGrad": 8, "gewichtGrad": 1.6, "sichernGrad": 10, "sichernGier": 35, "gewichte": { "gewicht": 2, "kopfSenken": 3, "kopfHeben": 1, "ohr": 4, "sichern": 3 } },
+      "real": "Rotfuchs (5–8 kg): die Lunte hängt im Stand in flachem Bogen, die Spitze knapp über dem Boden; im Lauf waagerecht als Steuer, bei Erregung gehoben. Ohren zucken einzeln nach Geräuschen, beim Sichern beide nach vorn. Nach Anstrengung hechelt er (flach und schnell).",
+      "quelle": "Atemfrequenz Hund 18–34/min (Merck Veterinary Manual, Resting Respiratory Rates, Fielder, rev. 09/2022) → Fuchs in Ruhe 20/min = 0,33 Hz; Hecheln bis über 200/min, hier 130/min (2,2 Hz) als Mittel zwischen Atmen und Hecheln. Hub: Atemzugvolumen ≈ 10 ml/kg × 6 kg auf ≈ 0,05 m² ≈ 1,2 mm, auf das Spielmodell (×2,63, D576) ≈ 3,2 mm; Hecheln ist flach — Last nur ×1,7"
+    },
+    "wurzelkeiler": {
+      "atem": { "ruheHz": 0.25, "lastHz": 0.9, "ruheTiefe": 0.004, "lastTiefe": 0.010, "einAnteil": 0.4 },
+      "schwanz": { "glieder": ["Tail1", "Tail2", "Tail3", "Tail4", "Tail5", "Tail6", "Tail7", "Tail8"], "ruheGrad": [55, 70, 80, 85, 87, 88, 88, 88], "erregtGrad": [-70, -55, -35, -20, -10, -5, 0, 0], "hz": [3.0, 3.3, 3.6, 4.0, 4.4, 4.8, 5.2, 5.6], "daempfung": 0.3, "traegheit": 0.06, "gangGrad": 9 },
+      "ohren": { "links": ["Ear1L", "Ear2L"], "rechts": ["Ear1R", "Ear2R"], "zuckGrad": 14, "zuckDauer": 0.22, "hz": 4.5, "daempfung": 0.35, "traegheit": 0.015, "vornGrad": 8 },
+      "hals": { "hz": 1.4, "daempfung": 0.6, "traegheit": 0.008 },
+      "leerlauf": { "pauseMittel": 3.0, "kopfSenkenGrad": 20, "kopfHebenGrad": 8, "gewichtGrad": 2.4, "sichernGrad": 9, "sichernGier": 20, "gewichte": { "gewicht": 3, "kopfSenken": 4, "kopfHeben": 1, "ohr": 2, "sichern": 2 } },
+      "real": "Keiler (80–120 kg): der Pürzel hängt, die Quaste schwingt beim Traben; auf der Flucht steht er steil (jagdlich: „mit hochgestelltem Pürzel“). Kopf tief beim Brechen und Wühlen, hebt ihn zum Winden. Kurzer, schwerer Hals — schwingt kaum nach.",
+      "quelle": "Atemfrequenz Schwein in Ruhe 8–18/min (Hobby Farms, Livestock Health Monitoring) → 15/min = 0,25 Hz; Merck nennt 32–58/min (andere Messgrundlage, Widerspruch benannt). Hub wie Grathorn (≈ 100 kg, Rumpf tonnenförmig)"
+    }
+  },
+  "lod": {
+    "pixel": 170,
+    "hysterese": 0.15,
+    "real": "Ab welcher Bildgrösse LOD1 (≈ 25–40 % der Dreiecke) nicht mehr auffällt.",
+    "warum": "Empfehlung aus A-64 (4) (Soulframe nennt keine Werte): Umschalten nach der Höhe des Tiers im Bild statt nach festem Abstand — gleich für jede Bildschirmhöhe und jedes Sichtfeld. 170 px bei 1080 Zeilen ≈ Grathorn auf 7 m, Fuchs auf 6 m (Kamera 50°). Hysterese ±15 %, damit es an der Schwelle nicht flackert. Am M1 messen und nachstellen."
+  },
+  "warum": "D591 (Flo 06.12.2026: „die Tiere müssen sich bewegen, Atmung muss man sehen, der Schwanz ist nicht einfach immer waagrecht“). Atmung als Formschlüssel `atmen` am Netz (Brustkorb und Flanke, Rücken fest), Schwanz als gedämpfte Federkette je Glied (Wurzel steif und schnell, Spitze weich und träge — die Welle läuft zur Spitze), angetrieben von Beschleunigung und Wende des Rumpfs und vom Takt des Gangs. Leerlauf nach Zufall mit Saat je Tier (dieselbe Saat, dieselbe Folge)."
+}

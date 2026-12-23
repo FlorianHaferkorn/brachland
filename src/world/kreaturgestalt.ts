@@ -250,6 +250,56 @@ function bauSchlange(hell: THREE.Color, dunkel: THREE.Color, h: number) {
   return teile;
 }
 
+/** Zusammenhängende Kreuzotter-Silhouette für den Weltauftritt der Brutmutter. */
+export function baueBrutmutterSilhouette(): THREE.BufferGeometry {
+  const kurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-.09, .16, -.72), new THREE.Vector3(-.19, .10, -.45),
+    new THREE.Vector3(.13, .11, -.22), new THREE.Vector3(.21, .12, .05),
+    new THREE.Vector3(-.22, .095, .24), new THREE.Vector3(-.24, .056, .44),
+    new THREE.Vector3(.07, .034, .61), new THREE.Vector3(.22, .004, .75),
+  ]);
+  const laengs = 56, quer = 12;
+  const rohr = new THREE.TubeGeometry(kurve, laengs, 1, quer, false);
+  const position = rohr.getAttribute('position');
+  const farben = new Float32Array(position.count * 3);
+  const bauch = new THREE.Color('#716047'), ruecken = new THREE.Color('#4a4733');
+  const zeichnung = new THREE.Color('#24291e');
+  const punkt = new THREE.Vector3(), farbe = new THREE.Color();
+  for (let ring = 0; ring <= laengs; ring++) {
+    const t = ring / laengs;
+    const mitte = kurve.getPointAt(t);
+    const radius = (.058 + .093 * Math.sin(Math.PI * t) ** 2) * (1 - THREE.MathUtils.smoothstep(t, .64, 1) * .98);
+    const zickzack = (1 - Math.abs(2 * ((t * 13) % 1) - 1)) * .34;
+    for (let bogen = 0; bogen <= quer; bogen++) {
+      const i = ring * (quer + 1) + bogen;
+      punkt.fromBufferAttribute(position, i).sub(mitte);
+      const dorsalseite = THREE.MathUtils.smoothstep(punkt.y, -.1, .6);
+      const muster = THREE.MathUtils.smoothstep(punkt.y, .77 - zickzack, .92 - zickzack);
+      farbe.copy(bauch).lerp(ruecken, dorsalseite).lerp(zeichnung, muster * .95);
+      farbe.toArray(farben, i * 3);
+      punkt.multiplyScalar(radius);
+      punkt.y *= .7;
+      punkt.add(mitte);
+      position.setXYZ(i, punkt.x, punkt.y, punkt.z);
+    }
+  }
+  rohr.setAttribute('color', new THREE.BufferAttribute(farben, 3));
+  rohr.computeVertexNormals();
+  const kopf = new THREE.SphereGeometry(1, 12, 8).scale(.094, .056, .123).rotateY(-.33);
+  const koerper = rohr.toNonIndexed();
+  const teile = [koerper, teil(kopf, ruecken, -.064, .165, -.755)];
+  for (const seite of [-1, 1]) {
+    teile.push(teil(new THREE.SphereGeometry(.012, 8, 6), zeichnung, -.064 + seite * .073, .18, -.82));
+  }
+  const ergebnis = mergeGeometries(teile, false);
+  rohr.dispose();
+  kopf.dispose();
+  for (const geometrie of teile) geometrie.dispose();
+  if (!ergebnis) throw new Error('Brutmutter-Silhouette konnte nicht zusammengeführt werden.');
+  ergebnis.computeBoundingSphere();
+  return ergebnis;
+}
+
 /**
  * Farben des Befalls.
  *
@@ -893,10 +943,10 @@ export function baueAnbau(kreatur: string, koerper: THREE.BufferGeometry, mutati
 }
 
 /** Koerper plus Anbau aus der geladenen Datei — fuer Welt, Reittier (D145) und Kampf (D169). */
-export function kreaturGeometrie(scene: THREE.Object3D, kreatur: string, mutation: number): THREE.BufferGeometry | null {
+export function kreaturGeometrie(scene: THREE.Object3D, kreatur: string, mutation: number, befallen = true): THREE.BufferGeometry | null {
   let g: THREE.BufferGeometry | null = null;
   scene.traverse(o => { if (!g && (o as THREE.Mesh).isMesh) g = (o as THREE.Mesh).geometry; });
-  if (!g || !MIT_ANBAU.has(kreatur)) return g;
+  if (!g || !befallen || !MIT_ANBAU.has(kreatur)) return g;
   const koerper = g as THREE.BufferGeometry;
   // Der Anbau kommt ohne Normalen und UV (D107: das Modell hat keine), sonst
   // verweigert `mergeGeometries` — gleiche Attribute sind Pflicht. Seit D128
