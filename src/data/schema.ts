@@ -1808,6 +1808,8 @@ export const Technik = z.object({
   messung: z.string().max(160).optional(),
   /** Der berührte Wert, falls es ihn schon gibt (Datei und Feld). */
   wert: z.string().max(120).optional(),
+  /** D910: Werte aus `content/reinigen.json`, die mit dieser Technik gelten. */
+  reinigen: z.object({ behaltBeiTreffer: z.number().min(0).max(1), verfallJeSekunde: z.number().min(0) }).partial().strict().optional(),
   vorher: Kennung.optional(),
 }).refine(t => ['anzeige', 'welt'].includes(t.beruehrt) || !!t.messung, 'wer einen geprüften Wert berührt, nennt die Messung');
 export const Techniken = z.array(Technik).min(1)

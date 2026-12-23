@@ -45,7 +45,10 @@
     "vorher": "wundblick",
     "wirkung": "Ein Treffer im Griff nimmt weniger vom Fortschritt.",
     "messung": "tools/reinigensim.ts 1000 gegner und empfohlen",
-    "wert": "content/reinigen.json behaltBeiTreffer (heute 0,5)"
+    "wert": "content/reinigen.json behaltBeiTreffer (heute 0,5)",
+    "reinigen": {
+      "behaltBeiTreffer": 0.9
+    }
   },
   {
     "id": "zweiter-griff",
@@ -55,7 +58,10 @@
     "beruehrt": "kampfwert",
     "wirkung": "Der Fortschritt am Tier verfällt nicht mehr, solange der Kampf dauert.",
     "messung": "tools/reinigensim.ts 1000 gegner, Profil müde",
-    "wert": "content/reinigen.json verfallJeSekunde (heute 0,02)"
+    "wert": "content/reinigen.json verfallJeSekunde (heute 0,02)",
+    "reinigen": {
+      "verfallJeSekunde": 0
+    }
   },
   {
     "id": "faehrte",

@@ -10,7 +10,7 @@
  */
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import TECHNIKEN_ROH from '../../content/techniken.json';
-import { Techniken, type Auftrag, type Region } from '../data/schema.js';
+import { Techniken, type Auftrag, type Region, type Technik } from '../data/schema.js';
 import { schalterAn } from './region.js';
 import { istLeergetoetet, istRuhig, revierZustaende, type Revierregeln, type Revierwelt } from './reviere.js';
 import { istNachgewachsen, type Stelle } from './kraeuter.js';
@@ -21,7 +21,7 @@ export const TECHNIKEN_AN = schalterAn('techniken');
 export const TECHNIKEN = Techniken.parse(TECHNIKEN_ROH);
 const JE = OEKONOMIE_ROH.erfahrung;
 /** Was heute wirkt. Der Rest wartet auf Messung oder Einbau (Ledger G-206). */
-export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'faehrte', 'sammlerblick']);
+export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick']);
 /** So heißt die Zeile im Ortsfenster, `lernen:<technik>`. */
 const VOR = 'lernen:';
 
@@ -41,6 +41,12 @@ export function verdient(s: Lernstand, q: Quellen): number {
 }
 
 export const kann = (technik: string, s: Pick<Spielstand, 'gelernt'>): boolean => !!s.gelernt?.includes(technik);
+
+/** Was die gelernten Techniken am Griff der Marke ändern (D910). `undefined`, wenn nichts. */
+export function griffwerte(s: Pick<Spielstand, 'gelernt'>): Technik['reinigen'] {
+  const w = TECHNIKEN.filter(t => t.reinigen && kann(t.id, s)).map(t => t.reinigen);
+  return w.length ? Object.assign({}, ...w) : undefined;
+}
 
 /** Was noch zum Ausgeben da ist. */
 export const freieEinsicht = (s: Lernstand, q: Quellen): number =>

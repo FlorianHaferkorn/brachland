@@ -81,10 +81,10 @@ index f591a493faf5b80bca626b3daaa42695a32b606c..de0319a0f8b61683280524684a628d59
  | `world/freitreppe.ts` | D740 · Stufen und Rampen vor Türen über dem Gelände. |
  | `world/haussitz.ts` | D712 · Antritt auf festen, trockenen Boden und vorhandenes Fundament begrenzen. |
 diff --git a/src/data/schema.ts b/src/data/schema.ts
-index 85c0409541996da11d3075b582fc7fbc64cec3db..dcc3898ed8b1d821742246000b4f13b9ec7c29d4 100644
+index fe99f512b52c4a2090966b527ef292b853c31acc..10ee5b9183c5360b545f9b50c17200a1e1d0edd3 100644
 --- a/src/data/schema.ts
 +++ b/src/data/schema.ts
-@@ -2041,6 +2041,7 @@ export const Kleintiere = z.object({
+@@ -2043,6 +2043,7 @@ export const Kleintiere = z.object({
    schrecktempo: z.number().positive().describe('m/s; wer schneller herankommt, schreckt das Tier auf'),
    beruhigungS: z.number().positive(),
    dauerS: z.number().positive().describe('so lange hält die Marke'),
@@ -92,7 +92,7 @@ index 85c0409541996da11d3075b582fc7fbc64cec3db..dcc3898ed8b1d821742246000b4f13b9
  }).strict();
  
  /**
-@@ -2268,6 +2269,17 @@ export const GegnerDaten = z.object({
+@@ -2270,6 +2271,17 @@ export const GegnerDaten = z.object({
    .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
  export type GegnerDaten = z.infer<typeof GegnerDaten>;
  
@@ -111,7 +111,7 @@ index 85c0409541996da11d3075b582fc7fbc64cec3db..dcc3898ed8b1d821742246000b4f13b9
   * D905: Ein Regent im Echtzeitkampf (`content/regentenkampf/`, Regeln in `src/spiel/regentenkampf.ts`). Name, Ort, Elemente und
   * Phasenschwellen bleiben in `content/regenten/`; hier stehen Körper, Schläge und Takt. Reichweiten zählen ab Körpermitte.
 diff --git a/src/kampf/Kampfplatz.tsx b/src/kampf/Kampfplatz.tsx
-index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..7a8d4d830d388af11bd33aaa799f035b2eedea78 100644
+index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..5e51a68d5ecbe34b047238b86386e54531bb3e9a 100644
 --- a/src/kampf/Kampfplatz.tsx
 +++ b/src/kampf/Kampfplatz.tsx
 @@ -37,7 +37,7 @@ import {
@@ -179,7 +179,7 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..7a8d4d830d388af11bd33aaa799f035b
    PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
    const freiInWelt = freieEingabe !== undefined;
    const aktiveFreieEingabe = useRef(freieEingabe);
-@@ -737,14 +761,29 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -737,14 +761,30 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
    /** D458: Standorte der Posenprobe (`?posenprobe=1`). */
    const probe = useRef<{ x: number; z: number; blick: number }[] | null>(null);
    const absicht = useRef({ schlag: null as 'leicht' | 'schwer' | null, rolle: false, zielen: false, wechsel: 0 as -1 | 0 | 1,
@@ -193,6 +193,7 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..7a8d4d830d388af11bd33aaa799f035b
 +  /** Marke und Sudflasche (D903) einer neuen Welt: aus dem Stand (Begegnung) oder voll (Übungsplatz, jede Runde). */
    const setzeMarke = (w: Kampfwelt) => {
      w.marke = neueMarke();
++    if (kleidung?.marke) w.marke.werte = { ...w.marke.werte, ...kleidung.marke }; // D910: gelernte Techniken
 +    griffDrin.current = 0;
      w.marke.ladung = marke ? marke.ladung : fassung;
      w.marke.reinkultur = marke?.reinkultur;
@@ -211,7 +212,7 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..7a8d4d830d388af11bd33aaa799f035b
    };
    /**
     * Der Übungsplatz wartet auf die erste Eingabe (D168). Vorher lief er schon während des Ladens,
-@@ -823,6 +862,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -823,6 +863,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
          if (aktion === 'waffe_tausch') { a.waffe = 'tausch'; if (!freiInWelt) ev?.preventDefault(); }
          // D417: F / Gamepad X. Dieselbe Taste heisst in der Welt „Ansprechen“ — im Kampf gilt nur Reinigen.
          if (!freiInWelt && aktion === 'reinigen') a.reinigen = true;
@@ -220,7 +221,7 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..7a8d4d830d388af11bd33aaa799f035b
          // Umschalten (Einstellung `blocken-modus`): der Kampf ist der einzige Besitzer des Blocks.
          if (aktion === 'block' && einstellungen().wert('blocken-modus') === 'umschalten') {
            umgeschaltet.blocken = halteZustand('umschalten', umgeschaltet.blocken, true, true);
-@@ -1034,13 +1075,21 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -1034,13 +1076,21 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
      const dt = Math.min(rohDt, 0.1) * ZEITLUPE;
      const jetzt = kampfUhr(dt);
      if (!welt.current) {
@@ -245,7 +246,7 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..7a8d4d830d388af11bd33aaa799f035b
        if (GALERIE && !freiInWelt) {
          // Die Gegner nah heran (2,4 m vor die Figur — in Reichweite jedes Schlags, D190, nebeneinander), damit Gegneransicht und Treffer zu sehen sind.
          const sp = welt.current.spielerin, [fx, fz] = vorwaerts(sp.blick);
-@@ -1179,6 +1228,17 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -1179,6 +1229,17 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
        if (GRIFF_MELDUNG[antwort]) melde(GRIFF_MELDUNG[antwort]);
      }
  
@@ -263,7 +264,7 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..7a8d4d830d388af11bd33aaa799f035b
      // ---- Zielaufschaltung zieht den Blick
      const zielK = w.ziel ? w.gegner.find(g => g.id === w.ziel) : undefined;
      if (zielK) {
-@@ -1196,7 +1256,16 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -1196,7 +1257,16 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
      };
      zeichnung?.spritzer.schritt(dt);
      const warRolle = s.phase === 'rolle';
@@ -281,7 +282,7 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..7a8d4d830d388af11bd33aaa799f035b
      if (!warRolle && s.phase === 'rolle') rollen?.verbrauche(rollendruck.current);
      // Was die Schläge und Rollen gekostet haben, geht in die gemeinsame Kasse. Nur das — erholen
      // lässt sie `Spieler` (`ausdauerFremd`).
-@@ -1219,6 +1288,14 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -1219,6 +1289,14 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
        w.marke.ereignisse.length = 0;
      }
  
@@ -296,7 +297,7 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..7a8d4d830d388af11bd33aaa799f035b
      // D427: Kamerastoss und Ton nach Wucht (`gewicht.ts`); der stärkste Stoss im Bild zählt.
      let stossGesetzt: Kamerastoss | null = null, stossErlitten: Kamerastoss | null = null;
      let trefferVon: KampfFigur['trefferVon'] = null;
-@@ -1307,12 +1384,18 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -1307,12 +1385,18 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
          onRueckzug,
        );
      }
@@ -315,7 +316,7 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..7a8d4d830d388af11bd33aaa799f035b
        welt.current.spielerin.ausdauerFremd = true;
        welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
        setzeMarke(welt.current);
-@@ -1328,7 +1411,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -1328,7 +1412,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
        const t0 = performance.now();
        w.gegner.forEach((g, i) => {
          zeichnung.puppen[i].gehalten = w.marke?.ziel === g.id;
@@ -331,7 +332,7 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..7a8d4d830d388af11bd33aaa799f035b
        });
        if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
          const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
-@@ -1419,7 +1510,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -1419,7 +1511,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
          leben: s.leben, lebenMax: s.werte.lebenMax, phase: s.phase,
          ziel: zk ? {
            leben: zk.leben, lebenMax: zk.werte.lebenMax,
@@ -498,7 +499,7 @@ index a89e83384d0028be765e83d32b9b2cf3dae1463b..9fe4fe2a7c85de019bcd50e8f9dd613c
      const stopp = trefferstoppVon(neu);
      if (stopp > 0) w.stopp = stopp;
 diff --git a/src/main.tsx b/src/main.tsx
-index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707018a24ec 100644
+index a637dfe7c2bd376660acd449693f47a4696d5c99..0a471c5718c26ed5e7e84a7cd505468da8ef191a 100644
 --- a/src/main.tsx
 +++ b/src/main.tsx
 @@ -29,9 +29,9 @@ import { Stockanzeige } from './ui/Stockanzeige.js';
@@ -513,7 +514,12 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
           REVIERWELT, REVIERREGELN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
  import { NARBE, type Ort } from './data/schema.js';
  import { stationVon } from './spiel/wanderfiguren.js';
-@@ -83,12 +83,17 @@ import { freieEinsicht, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techn
+@@ -79,16 +79,21 @@ import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
+ import { HeldEditor } from './ui/HeldEditor.js';
+ import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
+ import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
+-import { freieEinsicht, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
++import { freieEinsicht, griffwerte, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
  import { benutzeTechniken } from './ui/benutzeTechniken.js';
  import REINIGEN_ROH from '../content/reinigen.json';
  import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
@@ -736,7 +742,7 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
    const nimmHeilmittel = (id: string) => {
      const s = standRef.current, w = GEGENSTAENDE.get(id)?.wirkung;
      if (!s || w?.art !== 'heilung' || rastSchreibt.current) return;
-@@ -1837,26 +1913,59 @@ function App() {
+@@ -1837,26 +1913,60 @@ function App() {
      vertrieben: tier => {
        const neu = standRef.current && vertreibeKleintier(standRef.current, tier);
        if (!neu) return;
@@ -783,10 +789,11 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
 +  const getrageneWerte = KLEIDUNG_AN && stand ? kleidungswerte(stand, GEGENSTAENDE) : undefined, kraut = kraeuter.wirkt;
 +  const vital = FLASCHE_AN && stand?.gebraut ? vitalwerte(stand) : undefined, mehrLeben = vital?.leben ?? 0, mehrAusdauer = vital?.ausdauer ?? 0;
 +  useEffect(() => { ausdauer.current = { ...ausdauer.current, max: AUSDAUER_MAX + mehrAusdauer }; }, [mehrAusdauer]);
++  const markenwerte = useMemo(() => TECHNIKEN_AN && stand ? griffwerte(stand) : undefined, [stand?.gelernt]);
 +  const kampfwerte = useMemo(() => {
-+    const k = getrageneWerte ?? (kraut || mehrLeben ? OHNE_KLEIDUNG : undefined);
-+    return k && { schaden: k.schaden, erholung: k.erholung * (kraut?.erholung ?? 1), griff: k.griff + (kraut?.griff ?? 0), leben: mehrLeben };
-+  }, [mehrLeben, getrageneWerte?.schaden, getrageneWerte?.erholung, getrageneWerte?.griff, kraut]);
++    const k = getrageneWerte ?? (kraut || mehrLeben || markenwerte ? OHNE_KLEIDUNG : undefined);
++    return k && { schaden: k.schaden, erholung: k.erholung * (kraut?.erholung ?? 1), griff: k.griff + (kraut?.griff ?? 0), leben: mehrLeben, marke: markenwerte };
++  }, [markenwerte, mehrLeben, getrageneWerte?.schaden, getrageneWerte?.erholung, getrageneWerte?.griff, kraut]);
    const kleintierangebot = kleintier.anzeige.lage !== 'fern' && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
    const reiseangebot = sichtbaresReiseangebot(uebergang, hinweis,
      !ortHudFrei || !!ortOffen || !!ortAngebot || regentNah || regentenvorbereitung || (diagnose && schalterOffen));
@@ -798,7 +805,7 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
    const regentendialog = regentAktiv && regentenoptionen.length && regentenwahl?.regent === REGENT_ID
      ? regentenwahl : null;
    const dialogId = REGION && welt && stand && !fehler
-@@ -1996,10 +2105,11 @@ function App() {
+@@ -1996,10 +2106,11 @@ function App() {
          zuwanderer={stand.reviere.zuwanderer}
          einzeltiere={einzeltiere}
          eimer={eimer.anschluss} begleiter={begleiter}
@@ -811,7 +818,7 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
          onBegegnung={KLEINTIERE_AN ? begegne : beginneKampf}
          naehe={naehe}
          regent={regent}
-@@ -2029,10 +2139,13 @@ function App() {
+@@ -2029,10 +2140,13 @@ function App() {
          wildtierOrt={weltKampf?.wildtierOrt}
          kampfStand={kampfStand} weltleben={weltleben} lebensvorrat={KAMPFPLATZ ? undefined : lebensvorrat}
          kampfAbschluss={weltKampf?.abschluss}
@@ -827,7 +834,7 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
          kampfNacht={weltKampf?.nacht}
          kampfRichtung={stand.richtungskampf !== false}
          spielerSprung={spielerSprung}
-@@ -2114,7 +2227,7 @@ function App() {
+@@ -2114,7 +2228,7 @@ function App() {
            {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
              kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
              beutel={menueWeltFrei ? stand.beutel : undefined} gegenstaende={GEGENSTAENDE}>
@@ -836,7 +843,7 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
                onTrinken={menueWeltFrei ? () => trinkeRef.current() : undefined} />}
            </Spielerwerte>}
            {hatTauchzeug && ortHudFrei && !menuepause && (
-@@ -2237,6 +2350,8 @@ function App() {
+@@ -2237,6 +2351,8 @@ function App() {
                  ?? fahlmoosKapitelweg(MESSADRESSE ? undefined : AKTIVE_REGION, stand,
                    () => molchweg(REVIERWELT, REVIERREGELN, stand))}
                beutel={stand.beutel}
@@ -845,7 +852,7 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
                heilmittel={FLASCHE_AN && !gleitet && tauchlage.current === 'land' ? { leben: lebensvorrat.current, nimm: nimmHeilmittel } : undefined}
                fragmente={stand.fragmente}
                besuchteOrte={stand.orte}
-@@ -2256,6 +2371,16 @@ function App() {
+@@ -2256,6 +2372,16 @@ function App() {
                <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
              </button>
            )}
@@ -862,7 +869,7 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
            {kleintierangebot && (
              <button ref={kleintierknopf} type="button" disabled={kleintier.anzeige.lage !== 'bereit'} onClick={kleintier.greife}
                className="brach-knopf haupt" style={{
-@@ -2307,7 +2432,7 @@ function App() {
+@@ -2307,7 +2433,7 @@ function App() {
                beutel={TECHNIKEN_AN ? { ...stand.beutel, einsicht: freieEinsicht(stand, EINSICHTQUELLEN) } : stand.beutel}
                waffenStufen={stand.waffenStufen ?? KEINE_STUFEN}
                onSchmiede={schmiede}
@@ -871,7 +878,7 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
                onTausch={beiTausch}
                abends={bewohnerAbends}
                kopfgeld={ortOffen === 'dorf-wirt' ? lager.map(l => {
-@@ -2348,7 +2473,7 @@ function App() {
+@@ -2348,7 +2474,7 @@ function App() {
                    {heilweg && ' ' + heilweg}
                  </div>
                  {lage === 'bereit' && (
@@ -880,7 +887,7 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
                  )}
                  {lage === 'bereit' && (
                    <button type="button" ref={regentenwahlknopf} onClick={oeffneRegentenwahl} className="brach-knopf">
-@@ -2381,15 +2506,15 @@ function App() {
+@@ -2381,15 +2507,15 @@ function App() {
                <div className="brach-matt">
                  {REGENTENTEXTE?.begegnung}
                </div>
@@ -900,7 +907,7 @@ index a637dfe7c2bd376660acd449693f47a4696d5c99..7d871d15dfea0a4807f14b02ef5b3707
                <button type="button" ref={regentAktiv && !regentendialog ? regentenwahlknopf : undefined}
                  onClick={oeffneRegentenwahl} className="brach-knopf">
                  Aktion wählen<span aria-hidden="true"> · {ortsTastenhinweis()}</span>
-@@ -2403,7 +2528,7 @@ function App() {
+@@ -2403,7 +2529,7 @@ function App() {
                name={regentDaten.name}
                aktionen={regentenoptionen}
                bereit={regentenwahlBereit}

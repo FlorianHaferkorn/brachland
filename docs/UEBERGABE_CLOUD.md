@@ -8,6 +8,17 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 30 — Ruhige Hand und Zweiter Griff (D910), 23.12.2026
+
+**Commit:** Betreff „D910“.
+**Für den Mac:** wie Paket 25, derselbe Patch. Ohne ihn lassen sich beide Techniken mit `?techniken=1` lernen, tun aber nichts.
+**Was sich ändert** (nur `?techniken=1`, Vorgabe aus): Ruhige Hand behält nach einem Treffer im Griff 90 statt 50 % des Fortschritts, Zweiter Griff schaltet den Verfall ab.
+**Geprüft:** `make check` grün, hier 249 Testbefehle, in der Kopie mit Patch 250, je 5 Tore. Bot mit 300 Kämpfen je Zelle, Zahlen in D910. In Chromium mit Softwaregrafik und Patch: Der Kampf gegen den Wolf rechnet mit den gelernten Werten, ohne Techniken mit den bisherigen.
+**Nicht geprüft:** ein ganzer Reinigungskampf im Browser, Spielgefühl.
+**Berührte fremde Datei, nur im Patch:** `src/kampf/Kampfplatz.tsx` (eine Zeile beim Aufbau der Marke).
+**Am M1 zu prüfen** (nach dem Patch): Zweiter Griff lernen und zwei Tiere reinigen. Merkt man, dass der Fortschritt stehen bleibt?
+**Bewusst nicht gemacht:** Preis der Ruhigen Hand senken (D402 ist bestätigt, erst Spielzahlen abwarten).
+
 ## Paket 29 — Einsicht und drei Techniken (D909), 23.12.2026
 
 **Commit:** Betreff „D909“.

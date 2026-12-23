@@ -5,9 +5,11 @@ import { test } from 'node:test';
 import { Auftrag, Oekonomie, Region, Revierkarte } from '../src/data/schema.js';
 import type { Stelle } from '../src/spiel/kraeuter.js';
 import { baueRevierwelt, regelnAus } from '../src/spiel/reviere.js';
+import { GRATHORN, KEILER, REINIGEN } from '../src/kampf/echtzeit.js';
+import { HEILER, PROFILE, kampf } from '../tools/kampfbot.js';
 import { oeffne, verpacke } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
-import { bekanntePflanze, faehrte, faehrtentext, freieEinsicht, kann, lernbar, lerne, TECHNIKEN, verdient, WIRKT } from '../src/spiel/techniken.js';
+import { bekanntePflanze, faehrte, faehrtentext, freieEinsicht, griffwerte, kann, lernbar, lerne, TECHNIKEN, verdient, WIRKT } from '../src/spiel/techniken.js';
 
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 const alle = (ordner: string) => readdirSync(ordner).filter(f => f.endsWith('.json')).map(f => lies(`${ordner}/${f}`));
@@ -37,11 +39,11 @@ test('Œntal und Fahlmoos zusammen geben genug für alle elf Techniken', () => {
 
 test('Lernen kostet Einsicht, einmal, und bietet nur an, was wirkt', () => {
   let s = stand({ regenten: ['flussvater'] });
-  assert.deepEqual(lernbar(stand(), Q).map(z => [z.id, z.kann]), [...WIRKT].map(id => [`lernen:${id}`, false]));
+  assert.deepEqual(lernbar(stand(), Q).map(z => [z.id, z.kann]), [...WIRKT].filter(id => id !== 'ruhige-hand').map(id => [`lernen:${id}`, false]));
   s = { ...s, ...lerne('lernen:wundblick', s, Q)! };
   assert.equal(freieEinsicht(s, Q), 1);
   assert.equal(lerne('lernen:wundblick', s, Q), null);
-  assert.equal(lerne('lernen:ruhige-hand', s, Q), null, 'wirkt noch nicht');
+  assert.equal(lerne('lernen:nachsetzen', s, Q), null, 'wirkt noch nicht');
   s = { ...s, ...lerne('lernen:faehrte', s, Q)! };
   assert.equal(lerne('lernen:sammlerblick', s, Q), null, 'keine Einsicht mehr');
   assert.deepEqual([kann('faehrte', s), kann('sammlerblick', s)], [true, false]);
@@ -74,4 +76,17 @@ test('Der Spielstand behält Gelerntes, alte Stände laden ohne', () => {
   const runde = (s: Spielstand) => (oeffne(JSON.parse(JSON.stringify(verpacke(s))), ergaenzeStand) as unknown as { huelle: { spiel: Spielstand } }).huelle.spiel;
   assert.deepEqual(runde(stand({ gelernt: ['wundblick'] })).gelernt, ['wundblick']);
   assert.equal(kann('wundblick', runde(stand())), false);
+});
+
+test('D910: Ruhige Hand erst nach Wundblick; beide Techniken helfen beim Reinigen und machen es nicht sicher', () => {
+  let s = stand({ regenten: ['flussvater', 'brutmutter', 'werksleib'] });
+  assert.equal(lerne('lernen:ruhige-hand', s, Q), null);
+  assert.equal(griffwerte(s), undefined);
+  for (const id of ['wundblick', 'ruhige-hand', 'zweiter-griff']) s = { ...s, ...lerne(`lernen:${id}`, s, Q)! };
+  assert.deepEqual(griffwerte(s), { behaltBeiTreffer: 0.9, verfallJeSekunde: 0 });
+  assert.equal(freieEinsicht(s, Q), 0);
+  const siege = (werte: object) => Array.from({ length: 80 }, (_, i) => kampf([KEILER, GRATHORN], 'klinge', PROFILE[1], i + 1, undefined, 1, undefined,
+    { modus: 'immer', werte: { ...REINIGEN, ...werte } }, HEILER)).filter(e => e.sieg).length;
+  const ohne = siege({}), mit = siege(griffwerte(s)!);
+  assert(mit > ohne && mit < 78, `${mit} statt ${ohne} von 80`);
 });
