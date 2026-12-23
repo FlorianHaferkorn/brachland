@@ -26,7 +26,7 @@ import { giltAuftrag } from '../src/spiel/aufnahmebruecke.js';
 import { baueKampfwelt, wildbegegnungsArt, type GegnerArt } from '../src/kampf/gegnerregister.js';
 import { kampfbericht } from '../src/kampf/kampfende.js';
 import { drueckeReinigen } from '../src/kampf/markengriff.js';
-import { beiGeber, lage, werteZiel } from '../src/spiel/auftraege.js';
+import { beiGeber, holeAb, lage, werteZiel } from '../src/spiel/auftraege.js';
 import { folgenDerBegegnung } from '../src/spiel/begegnungen.js';
 import { fahlmoosKapitelweg } from '../src/spiel/fahlmoos-kapitelweg.js';
 import { fahlmoosAuftragstaten } from '../src/spiel/fahlmoos-heilweg.js';
@@ -253,7 +253,7 @@ test('Eine echte Nordhangreinigung ergänzt 1/2 und bleibt bei der Rückkehr im 
 
   let abgeholt = rueckkehr;
   const holeAuftrag = ausMain<(id: string) => void>('holeAuftrag', {
-    standRef: { current: rueckkehr }, AUFTRAEGE: auftraege, GEGENSTAENDE: new Map([[eiprobe.id, eiprobe]]),
+    standRef: { current: rueckkehr }, holeAb, AUFTRAEGE: auftraege, GEGENSTAENDE: new Map([[eiprobe.id, eiprobe]]),
     sichere: (aenderung: Partial<Spielstand>) => { abgeholt = laden({ ...rueckkehr, ...aenderung }); },
     setHinweis: () => {}, setQuittung: () => {},
   });

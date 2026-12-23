@@ -8,6 +8,25 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 14 — „Der Eimer“ in jeder Reihenfolge (D894), 23.12.2026
+
+**Commit:** Betreff „D894“.
+
+**Was sich ändert:** Ein Fehler aus D887 ist behoben, meinem eigenen Paket. Wer das Wasser oder den Wolf vor der Bitte der Magd
+erledigt hatte, konnte „Der kleine Eimer“ nicht beenden. Jetzt nimmt sie es an und zahlt einmal.
+**Geprüft:** 5.000 zufällige Läufe durch das Stück ohne Sackgasse, mit Neuladen an jeder Stelle; 600 ab alten Spielständen; ohne Stück
+3.000 Läufe mit dem Saat-Auftrag. Alle Aufträge, beide Regionen, das Aschefeld und alle drei Enden: 200 Läufe wie bei D881.
+**Nicht geprüft:** Wege, Kampf und Bild; die React-Haken selbst (der Durchspieler bildet ihre Wirkung nach).
+**Gemeldet, nicht geändert (gehört dem Stück und dem Gesprächsunterbau):**
+- A-85: Mit `?stueck=1` ist das Œntal nicht heilbar, weil der Saat-Auftrag der Magd fehlt.
+- Wer der Magd mehrmals absagt, hört die Bitte erst nach drei Spieltagen wieder (72 Minuten oder drei Rasten). Beim Saat-Auftrag
+  72 von 3.000 Läufen. Vorschlag: eine Antwort „Wegen der Kammer …“ in den Alltagsknoten, solange der Auftrag offen ist.
+- Ein Stand, der den Fehler zwischen D887 und D894 schon hatte, bleibt darin hängen. Dafür gibt es keine Reparatur, nur ein neues Spiel.
+**Am M1 zu prüfen:** `?stueck=1`, neues Spiel, ohne Gespräch zur Felsmulde, Eimer lesen, zurück zur Magd. Sie nimmt es an, der Auftrag ist erledigt.
+**Berührte fremde Dateien:** `src/main.tsx` (`nimmAuftrag`, `holeAuftrag`).
+Vier Tests, die diese Funktionen aus `main.tsx` ausschneiden, bekommen `nimmAn` und `holeAb` mitgereicht; ihre Prüfungen sind unverändert.
+**Bewusst nicht gemacht:** A-85 und die Wartezeit ändern, weil beides im Stück liegt.
+
 ## Paket 13 — Tor misst das Spiel, vergessene Tests fallen auf (D892, D893), 23.12.2026
 
 **Commit:** Betreff „D892, D893“. Basis `leitung/gemeinsam` 5cf18d3.
