@@ -1,8 +1,10 @@
 /**
- * D1022: Wasser am Körper des Flussvaters. Zwei Netze, je ein Zeichenaufruf, beide im Raum des Tiers:
+ * D1022: Wasser am Körper des Flussvaters. Vier Netze, je ein Zeichenaufruf, alle im Raum des Tiers:
  *   Saum   Schaum entlang der Linie, an der die Haut den Wasserspiegel schneidet. Die Linie wird je Bild aus den Spanten des
  *          Rumpfs und der Haltung gerechnet: Hebt er den Kopf, wandert sie mit, ohne Berührung verschwindet sie.
  *   Fäden  Wasser, das aus den Filterbögen läuft. Tropfen fallen beschleunigt (Weg = ½·g·t²), der Faden reisst dabei auf.
+ *   Schwall Wasser und Schlamm, die ein Schlag aufwirft (D1024): Tropfen auf Wurfbahnen, nur für zwei Sekunden sichtbar.
+ *   Spritzer kleine Tropfen, wo ein Faden auf Wasser oder Rücken schlägt (D1023).
  * Spanten und Ansatzpunkte stehen in der Modelldatei (`userData.wasser`), geschrieben von `tools/tiere/welsfein.mjs`.
  */
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshStandardMaterial, Raycaster, Sphere, Vector3, type Object3D, type SkinnedMesh } from 'three';
@@ -13,6 +15,9 @@ export interface Wasserdaten { spanten: number[][]; gelenke: [string, number][][
 export const WELSKUGEL = new Sphere(new Vector3(0, .6, -.5), 6);
 /** Wasserspiegel über dem Ursprung des Tiers, solange die Szene keinen gemessenen liefert (Ursprung 1,1 m über dem Bett). */
 export const SPIEGEL = -.1;
+/** Aufschlag: Ort im Raum des Tiers, Richtung (Radiant, 0 = nach vorn, positiv links), Fächer ±, Wurftempo von … bis (m/s), Anteil der Tropfen, Schlamm 0…1. */
+export interface Wurf { ort: [number, number, number]; richtung: number; faecher: number; tempo: [number, number]; anteil: number; schlamm: number }
+const TROPFEN = 260;
 const RINGE = [[-.05, .0], [.04, 1], [.16, .8], [.46, 0]] as const, G = 9.81;
 const RAUSCHEN = /* glsl */ `
 float wwHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -58,7 +63,7 @@ export function nasserGlanz(m: MeshStandardMaterial): MeshStandardMaterial {
 
 export function welswasser(haut: SkinnedMesh, daten: Wasserdaten) {
   const { spanten, gelenke, faeden } = daten, N = spanten.length, R = RINGE.length, namen = haut.skeleton.bones.map(b => b.name), nr = (n: string) => namen.indexOf(n);
-  const gewicht = gelenke.map(l => l.map(([n, w]) => [nr(n), w] as const)), uhr = { value: 0 }, nass = { value: 1 }, unruhe = { value: 1 };
+  const gewicht = gelenke.map(l => l.map(([n, w]) => [nr(n), w] as const)), uhr = { value: 0 }, nass = { value: 1 }, unruhe = { value: 1 }, spiegelhoehe = { value: SPIEGEL };
   // ---- Saum: je Seite ein Band aus vier Reihen
   const ort = new BufferAttribute(new Float32Array(N * 2 * R * 3), 3), kraft = new BufferAttribute(new Float32Array(N * 2 * R), 1), lauf = new BufferAttribute(new Float32Array(N * 2 * R * 2), 2), oben = new BufferAttribute(new Float32Array(N * 2 * R * 3), 3), index: number[] = [];
   for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) for (let r = 0; r < R; r++) { const e = (s * N + i) * R + r; lauf.setXY(e, spanten[i][0], RINGE[r][0] + s * 7); oben.setXYZ(e, 0, 1, 0); if (i < N - 1 && r < R - 1) { const [a, b] = s ? [e + 1, e] : [e, e + 1]; index.push(a, b, a + R, b, b + R, a + R); } }
@@ -91,27 +96,67 @@ export function welswasser(haut: SkinnedMesh, daten: Wasserdaten) {
       float dichte = nass * (.45 + .9 * puls) * vFaden.z, schmal = smoothstep(.15, .75, quer * (.6 + .7 * dichte)); diffuseColor.a = clamp(schmal * smoothstep(reiss * .70, reiss * .70 + .2, tropf + .30 * dichte - .12) * dichte, 0., .72); if (diffuseColor.a < .02) discard;`);
   };
   const strom = new Mesh(fg, fm); strom.name = 'Wasserfaeden'; fg.boundingSphere = WELSKUGEL; strom.renderOrder = 4;
+  // ---- Spritzer: Wo ein Faden aufkommt, springen Tropfen hoch und fallen zurück; je Faden `SP` Stück mit eigenem Takt
+  const SP = 5, hg = new InstancedBufferGeometry(), fuss = new InstancedBufferAttribute(new Float32Array(faeden.length * SP * 4), 4), saat = new InstancedBufferAttribute(new Float32Array(faeden.length * SP * 3), 3); for (let i = 0; i < saat.count; i++) saat.setXYZ(i, (i * .618034 + .13) % 1, (i * .7548777 + .41) % 1, (i * .5698403 + .77) % 1);
+  hg.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); hg.setAttribute('normal', new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3)); hg.setIndex([0, 1, 2, 1, 3, 2]); hg.setAttribute('fuss', fuss); hg.setAttribute('saat', saat); hg.instanceCount = saat.count;
+  const hm = new MeshStandardMaterial({ color: '#c9d0cd', roughness: .35, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide });
+  hm.onBeforeCompile = sh => {
+    sh.uniforms.uhr = uhr; sh.uniforms.nass = nass;
+    sh.vertexShader = 'uniform float uhr; uniform float nass; attribute vec4 fuss; attribute vec3 saat; varying vec4 vTropf;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
+      // Rücksprung mit einem Fünftel bis Drittel des Aufpralltempos; die Flugdauer folgt daraus.
+      float auf = sqrt(${(2 * G).toFixed(2)} * max(fuss.w, .01)) * mix(.18, .34, saat.y), dauer = 2. * auf / ${G.toFixed(2)}, zug = uhr / (dauer + .12) + saat.x, t = fract(zug) * (dauer + .12), w = 6.2832 * fract(saat.z + floor(zug) * .381966);
+      vec3 tempo = vec3(cos(w) * auf * .55, auf - ${G.toFixed(2)} * t, sin(w) * auf * .55), mitte = fuss.xyz + vec3(tempo.x * t, auf * t - ${(G / 2).toFixed(3)} * t * t, tempo.z * t), auge = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - mitte;
+      float da = step(t, dauer) * step(.25, fuss.w) * smoothstep(.02, .35, nass), dick = mix(.007, .020, saat.z * saat.z) * da; vTropf = vec4(position.xy, saat.x, t / dauer);
+      vec3 transformed = mitte + normalize(cross(tempo, auge) + 1e-5) * position.x * dick + normalize(tempo + 1e-5) * position.y * dick * (1.1 + .5 * length(tempo));`);
+    sh.fragmentShader = 'varying vec4 vTropf;\n' + RAUSCHEN + sh.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+      diffuseColor.a = smoothstep(.0, .4, 1. - dot(vTropf.xy, vTropf.xy) - .5 * wwRauschen(vTropf.xy * 3. + vTropf.z * 41.)) * (.75 - .35 * vTropf.w); if (diffuseColor.a < .02) discard;`);
+  };
+  const spritzer = new Mesh(hg, hm); spritzer.name = 'Spritzer'; hg.boundingSphere = WELSKUGEL; spritzer.receiveShadow = true; spritzer.renderOrder = 4;
+  // ---- Schwall: Tropfen auf Wurfbahnen, längs zur Flugrichtung gestreckt
+  const wg = new InstancedBufferGeometry(), start = new InstancedBufferAttribute(new Float32Array(TROPFEN * 4), 4), wurf = new InstancedBufferAttribute(new Float32Array(TROPFEN * 4), 4), flug = { value: 9 };
+  wg.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); wg.setAttribute('normal', new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3)); wg.setIndex([0, 1, 2, 1, 3, 2]); wg.setAttribute('start', start); wg.setAttribute('wurf', wurf); wg.instanceCount = TROPFEN;
+  const wm = new MeshStandardMaterial({ color: '#c3cbc8', roughness: .3, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide });
+  wm.onBeforeCompile = sh => {
+    sh.uniforms.flug = flug; sh.uniforms.spiegelhoehe = spiegelhoehe;
+    sh.vertexShader = 'uniform float flug; uniform float spiegelhoehe; attribute vec4 start; attribute vec4 wurf; varying vec3 vTropf;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
+      vec3 mitte = start.xyz + wurf.xyz * flug - vec3(0., ${(G / 2).toFixed(3)} * flug * flug, 0.), tempo = wurf.xyz - vec3(0., ${G.toFixed(2)} * flug, 0.), auge = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - mitte;
+      float da = step(spiegelhoehe - .04, mitte.y) * smoothstep(2., 1.3, flug), dick = start.w * (1. + .5 * flug) * da; vTropf = vec3(position.xy, wurf.w);
+      vec3 transformed = mitte + normalize(cross(tempo, auge) + 1e-5) * position.x * dick + normalize(tempo + 1e-5) * position.y * dick * (1.1 + .42 * length(tempo));`);
+    sh.fragmentShader = 'uniform float flug; varying vec3 vTropf;\n' + RAUSCHEN + sh.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+      float rund = 1. - dot(vTropf.xy, vTropf.xy), zerfall = wwRauschen(vTropf.xy * 4.5 + vTropf.z * 53. + flug * 2.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .066, .040), step(1., vTropf.z) * .85);
+      diffuseColor.a = smoothstep(.0, .35, rund - zerfall * (.35 + .5 * flug)) * .62; if (diffuseColor.a < .02) discard;`);
+  };
+  const schwall = new Mesh(wg, wm); schwall.name = 'Schwall'; wg.boundingSphere = new Sphere(new Vector3(0, .6, -.5), 14); schwall.visible = false; schwall.receiveShadow = true; schwall.renderOrder = 5;
   const zurueck = new Matrix4(), M = new Matrix4(), v = new Vector3(), m = new Vector3(), quer = new Vector3(), hoch = new Vector3(), mitte = new Float32Array(N * 2), breite = new Float32Array(N), kopf = new Float32Array(N);
   /** Haltung am Spant: gewichtete Gelenke der letzten Zeichnung, zurück in den Raum des Tiers. */
   const haltung = (l: readonly (readonly [number, number])[]) => { M.elements.fill(0); const B = haut.skeleton.boneMatrices!; for (const [j, w] of l) for (let x = 0; x < 16; x++) M.elements[x] += B[j * 16 + x] * w; return M.premultiply(zurueck); };
   return {
-    saum, strom,
+    saum, strom, spritzer, schwall,
+    /** Ein Schlag trifft Wasser oder Ufer. */
+    wirf(quellen: Wurf[]) {
+      let i = 0; const zufall = (k: number) => { const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+      quellen.forEach((q, nr) => { const bis = nr === quellen.length - 1 ? TROPFEN : Math.min(TROPFEN, i + Math.round(q.anteil * TROPFEN)); for (; i < bis; i++) { const w = q.richtung + (zufall(1) * 2 - 1) * q.faecher, hoch = .35 + .75 * zufall(2) ** 1.4, v = q.tempo[0] + (q.tempo[1] - q.tempo[0]) * zufall(3), z = .35 * zufall(4), q2 = (zufall(8) - .5) * 1.1;
+        start.setXYZW(i, q.ort[0] - Math.sin(w) * z + Math.cos(q.richtung) * q2, q.ort[1], q.ort[2] - Math.cos(w) * z - Math.sin(q.richtung) * q2, .006 + .026 * zufall(5) ** 3); wurf.setXYZW(i, -Math.sin(w) * Math.cos(hoch) * v, Math.sin(hoch) * v, -Math.cos(w) * Math.cos(hoch) * v, zufall(6) + (zufall(7) < q.schlamm ? 1 : 0)); } });
+      start.needsUpdate = wurf.needsUpdate = true; flug.value = 0;
+    },
     /** `traeger` ist die Gruppe, in der beide Netze hängen; `stand` der Wasserstand darin bei z = −4 und z = 3; `lauf` 0…1 das Wasser in den Bögen. */
     schritt(dt: number, traeger: Object3D, stand: number[], triefen: number, unruh: number) {
-      if (!haut.skeleton.boneMatrices) return; const pegel = (z: number) => stand[0] + (stand[1] - stand[0]) * (z + 4) / 7; uhr.value = (uhr.value + dt) % 3600; nass.value = triefen; unruhe.value = unruh; zurueck.copy(traeger.matrixWorld).invert();
+      if (!haut.skeleton.boneMatrices) return; const pegel = (z: number) => stand[0] + (stand[1] - stand[0]) * (z + 4) / 7; uhr.value = (uhr.value + dt) % 3600; nass.value = triefen; unruhe.value = unruh; flug.value += dt; schwall.visible = flug.value < 2; spiegelhoehe.value = stand[0]; zurueck.copy(traeger.matrixWorld).invert();
       for (let i = 0; i < N; i++) {
         const s = spanten[i], H = haltung(gewicht[i]); m.set(0, s[1], s[0]).applyMatrix4(H); quer.set(1, 0, 0).transformDirection(H); hoch.set(0, 1, 0).transformDirection(H); mitte[i * 2] = m.x; mitte[i * 2 + 1] = m.z;
         const spiegel = pegel(m.z), dy = (spiegel - m.y) / Math.max(.3, hoch.y), b = breite[i] = spantbreite(s, dy); kopf[i] = m.y + hoch.y * s[3];
         const stark = Math.min(1, b / .12) * (1 - .55 * Math.min(1, Math.max(0, (i / (N - 1) - .12) * 1.6)));
-        for (let d = 0; d < 2; d++) { const f = d ? 1 : -1; RINGE.forEach(([w, k], r) => { const e = (d * N + i) * R + r, aus = f * (b + w * (b > 0 ? 1 : 0)); ort.setXYZ(e, m.x + quer.x * aus + hoch.x * dy, spiegel + .012 + (r === 1 ? .02 * unruh * stark : 0), m.z + quer.z * aus + hoch.z * dy); kraft.setX(e, k * stark); }); }
+        // Die Strömung staut sich am Kopf: Dort liegt der Schaum breiter als an der Flanke.
+        const bug = 1 + 1.1 * Math.exp(-i / (N * .16));
+        for (let d = 0; d < 2; d++) { const f = d ? 1 : -1; RINGE.forEach(([w, k], r) => { const e = (d * N + i) * R + r, aus = f * (b + w * (r > 1 ? bug : 1) * (b > 0 ? 1 : 0)); ort.setXYZ(e, m.x + quer.x * aus + hoch.x * dy, spiegel + .012 + (r === 1 ? .02 * unruh * stark : 0), m.z + quer.z * aus + hoch.z * dy); kraft.setX(e, k * stark); }); }
       }
       ort.needsUpdate = kraft.needsUpdate = true;
       const B = haut.skeleton.boneMatrices; faeden.forEach(([n, x, y, z, lang], i) => { M.fromArray(B, nr(n) * 16).premultiply(zurueck); v.set(x, y, z).applyMatrix4(M);
         // Landet auf dem Rücken, sonst auf dem Wasser.
         let grund = pegel(v.z); for (let j = 0; j < N - 1; j++) if ((v.z - mitte[j * 2 + 1]) * (v.z - mitte[j * 2 + 3]) <= 0) { const q = Math.abs(v.x - mitte[j * 2]) / spanten[j][2]; if (q < 1) grund = Math.max(grund, kopf[j] - spanten[j][3] * (1 - Math.sqrt(1 - q * q))); break; }
-        ab.setXYZW(i, v.x, v.y, v.z, Math.max(0, Math.min(lang, v.y - grund))); }); ab.needsUpdate = true;
-      strom.visible = triefen > .02;
+        const fall = Math.max(0, Math.min(lang, v.y - grund)), trifft = v.y - fall < grund + .02 ? fall : 0; ab.setXYZW(i, v.x, v.y, v.z, fall); for (let k = 0; k < SP; k++) fuss.setXYZW(i * SP + k, v.x, v.y - fall + .01, v.z, trifft); }); ab.needsUpdate = fuss.needsUpdate = true;
+      strom.visible = spritzer.visible = triefen > .02;
     },
-    loese() { sg.dispose(); sm.dispose(); fg.dispose(); fm.dispose(); },
+    loese() { sg.dispose(); sm.dispose(); fg.dispose(); fm.dispose(); wg.dispose(); wm.dispose(); hg.dispose(); hm.dispose(); },
   };
 }

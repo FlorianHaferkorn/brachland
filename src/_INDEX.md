@@ -130,7 +130,7 @@ owns: *.ts, *.tsx
 | `spiel/befall.ts` | G-150 · Abgestorbener Wirt am Abzweig im Œntal, frühere Stände und Talheilung. |
 | `scenes/Marionette.tsx` | G-150 · Geteiltes Spürfuchsmodell in der Landschaft und im Kampf. |
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
-| `scenes/Flussvater.tsx` | D762 · Flussvater am abgesenkten Wehr. |
+| `scenes/Flussvater.tsx` | D762, D1024 · Flussvater am abgesenkten Wehr; in der feinen Fassung Bewegungen zu den Phasen des Regentenkampfs (`kampf`), der Arm fällt in die Zielrichtung. |
 | `world/spuerfuchs-bewegung.ts` | G-150 · Schrittlänge, Standwende, Pfotenauflage und Schnappen des Endwirts. |
 | `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. D858: ein Skelett je Tier. |
 | `world/tierblick.ts` | D845 · Wohin ein gesundes Tier schaut, wenn es nichts zu tun hat: geradeaus, zur Seite, Nase am Boden. |
@@ -139,7 +139,7 @@ owns: *.ts, *.tsx
 | `world/befallschwund.ts` | D845, D848, D970 · Befall bricht beim Reinigen in Brocken ab, die fallen, mit der tiefsten Ecke aufliegen und nach 12 s einsinken. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
 | `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. |
-| `world/welswasser.ts` | D1021, D1022 · Flussvater: Himmelsglanz der nassen Haut, matt leuchtende Fruchtkörper, Schaumsaum entlang der Schnittlinie von Haut und Spiegel, ablaufende Fäden aus den Bögen. |
+| `world/welswasser.ts` | D1021–D1024 · Flussvater: Himmelsglanz der nassen Haut, matt leuchtende Fruchtkörper, Schaumsaum entlang der Schnittlinie von Haut und Spiegel, ablaufende Fäden aus den Bögen mit Spritzern am Fuss, Schwall beim Aufschlag. |
 | `world/zurueckweichen.ts` | D844 · Ein Tier weicht vor einer Person einzelne Schritte zurück und behält sie im Blick. |
 | `world/wolf-bewegung.ts` | D764 · K7-Wolf als Gelenktier. |
 | `spiel/begegnungen.ts` | D417: `folgenDerBegegnung` (Bericht → `gereinigt`, `besiegt` nur Tiere, Markenladung), `teileBeute` (D379: Material nur vom Anteil der Getöteten), `SCHMIEDE_WAEHRUNG` (aus `schmiede.ts` abgeleitet); die Ereignisse je Gegner (`Begegnung` aus `reviere.ts`) gibt `main.tsx` an `meldeBegegnungRef` (D416 `vermerkeBegegnung`). Rein |

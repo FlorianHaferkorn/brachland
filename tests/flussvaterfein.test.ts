@@ -1,34 +1,60 @@
 /**
- * D1020–D1022: Der Flussvater in der feinen Fassung (`?tierfein=1`): Grundform, Atmung, Trägheit und Wasser am Körper.
+ * D1020–D1024: Der Flussvater in der feinen Fassung (`?tierfein=1`): Grundform, Atmung, Trägheit, Wasser am Körper und Bewegungen im Echtzeitkampf.
  * Ein anderes Modell prüfen: `env flussvater-fein=<pfad.glb> npx tsx --test tests/flussvaterfein.test.ts`. Am Stand D843 scheitert die Datei.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AnimationMixer, Group, MeshStandardMaterial, Quaternion, ShaderLib, Vector3, type WebGLRenderer, type WebGLProgramParametersWithUniforms, type AnimationClip, type Object3D, type SkinnedMesh } from 'three';
+import { existsSync, readFileSync } from 'node:fs';
+import { AnimationMixer, Group, MeshStandardMaterial, Quaternion, Ray, ShaderLib, Vector3, type WebGLRenderer, type WebGLProgramParametersWithUniforms, type AnimationClip, type Object3D, type SkinnedMesh } from 'three';
 import { lade } from './tierlader.js';
 
-const { armzug, WEHRCLIP, ZEITMASS } = await import('../src/scenes/Flussvater.js'), { nasserGlanz, welswasser, WELSKUGEL } = await import('../src/world/welswasser.js');
+const { armzug, drehe, fallmass, kampfclip, kampfzusatz, WEHRCLIP, ZEITMASS, zielzug } = await import('../src/scenes/Flussvater.js'), { nasserGlanz, welswasser, WELSKUGEL } = await import('../src/world/welswasser.js');
 const modell = await lade('flussvater-fein'), { scene, animations } = modell, netz = (n: string) => scene.getObjectByName(n) as SkinnedMesh, haut = netz('Haut');
-const alle = ['Haut', 'Augen', 'Befall'].map(netz), LAGEN = Object.values(WEHRCLIP);
+const KIEFER = scene.getObjectByName('Kiefer')!.quaternion.clone(), alle = ['Haut', 'Augen', 'Befall'].map(netz), LAGEN = Object.values(WEHRCLIP);
 function stelle(s: Object3D, clips: AnimationClip[], name: string) {
   const mixer = new AnimationMixer(s), clip = clips.find(c => c.name === name)!; mixer.clipAction(clip).play();
   return { dauer: clip.duration, bei(t: number) { mixer.setTime(t); s.updateMatrixWorld(true); haut.skeleton.update(); }, ende() { mixer.stopAllAction(); } };
 }
+const misch = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Stärkstes Gelenk je Ecke. */
 const gelenk = (n: SkinnedMesh, i: number) => { const { skinIndex: j, skinWeight: w } = n.geometry.attributes; let b = 0; for (let k = 1; k < 4; k++) if (w.getComponent(i, k) > w.getComponent(i, b)) b = k; return n.skeleton.bones[j.getComponent(i, b)].name; };
 
-test('D1020 Barteln: so lang wie zwei Köpfe breit, an der Wurzel armdick, über dem Wasser getragen', () => {
-  const p = stelle(scene, animations, 'Stauen'); p.bei(0); const v = new Vector3(), kopf = [9, -9];
-  for (let i = 0; i < haut.geometry.attributes.position.count; i++) { if (gelenk(haut, i) !== 'Kopf') continue; haut.getVertexPosition(i, v).applyMatrix4(haut.matrixWorld); if (v.z < -3.4 && Math.abs(v.x) < .75) { kopf[0] = Math.min(kopf[0], v.x); kopf[1] = Math.max(kopf[1], v.x); } }
-  for (const L of ['L', 'R']) {
-    const punkte: Vector3[] = []; for (let i = 0; i < haut.geometry.attributes.position.count; i++) if (gelenk(haut, i).startsWith('Bartel') && gelenk(haut, i).endsWith('_' + L)) punkte.push(haut.getVertexPosition(i, v).clone().applyMatrix4(haut.matrixWorld));
-    // Weg über die Mitten: von der Wurzel zum jeweils nächsten ungesehenen Ring.
-    const wurzel = scene.getObjectByName('Bartel_' + L)!.getWorldPosition(new Vector3()); let ort = wurzel.clone(), lang = 0; const rest = new Set(punkte);
-    while (rest.size) { let naechster: Vector3 | null = null, d = .32; for (const q of rest) { const w = q.distanceTo(ort); if (w < .09) rest.delete(q); else if (w < d) { d = w; naechster = q; } } if (!naechster) break; const ring = punkte.filter(q => q.distanceTo(naechster!) < .10), m = ring.reduce((s, q) => s.add(q), new Vector3()).divideScalar(ring.length); lang += m.distanceTo(ort); ort = m; }
-    assert(lang > 1.7 * (kopf[1] - kopf[0]), `Bartel ${L}: ${lang.toFixed(2)} m, Kopf ${(kopf[1] - kopf[0]).toFixed(2)} m breit`);
-    const nah = punkte.filter(q => q.distanceTo(wurzel) < .16); let dick = 0; for (const a of nah) for (const b of nah) if (Math.abs(a.y - b.y) > dick && Math.hypot(a.x - b.x, a.z - b.z) < .05) dick = Math.abs(a.y - b.y); assert(dick > .10, `Bartel ${L} an der Wurzel ${(dick * 100).toFixed(1)} cm dick`);
-    assert(Math.max(...punkte.map(q => q.y)) > .1, 'über dem Wasserspiegel');
-  }
+/** Mittellinie einer Bartel von der Wurzel zur Spitze in der laufenden Haltung: Orte, Weg bis dorthin und Dicke. */
+function bartel(L: string) {
+  const v = new Vector3(), punkte: Vector3[] = [], P = haut.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const g = gelenk(haut, i); if (g.startsWith('Bartel') && g.endsWith('_' + L)) punkte.push(haut.getVertexPosition(i, v).clone().applyMatrix4(haut.matrixWorld)); }
+  // Über die Mitten: zum jeweils nächsten ungesehenen Ring.
+  const m = [scene.getObjectByName('Bartel_' + L)!.getWorldPosition(new Vector3())], weg = [0], rest = new Set(punkte);
+  while (rest.size) { const ort = m[m.length - 1]; let naechster: Vector3 | null = null, d = .32; for (const q of rest) { const w = q.distanceTo(ort); if (w < .075) rest.delete(q); else if (w < d) { d = w; naechster = q; } } if (!naechster) break; const ring = punkte.filter(q => q.distanceTo(naechster!) < .085), o = ring.reduce((s, q) => s.add(q), new Vector3()).divideScalar(ring.length); weg.push(weg[weg.length - 1] + o.distanceTo(ort)); m.push(o); }
+  const lang = weg[weg.length - 1], quer: number[][] = Array.from({ length: 10 }, () => []);
+  // Dicke: grösster Abstand zweier Ecken desselben Rings, quer zur Bahn.
+  for (const q of punkte) { let nah = 9, s = 0, r0 = new Vector3(); for (let i = 1; i < m.length; i++) { const r = m[i].clone().sub(m[i - 1]), t = Math.min(1, Math.max(0, q.clone().sub(m[i - 1]).dot(r) / r.lengthSq())), w = q.distanceTo(m[i - 1].clone().addScaledVector(r, t)); if (w < nah) { nah = w; r0 = r.normalize(); s = (weg[i - 1] + t * (weg[i] - weg[i - 1])) / lang; } } let breit = 0; for (const o of punkte) { const w = o.distanceTo(q); if (w < .16 && w > breit && Math.abs(o.clone().sub(q).dot(r0)) < .3 * w) breit = w; } quer[Math.min(9, Math.floor(s * 10))].push(breit); }
+  return { m, weg, lang, dick: quer.map(l => l.sort((a, b) => a - b)[l.length >> 1] ?? 0) };
+}
+
+test('D1023 Barteln wie in Studie 02: an der Wurzel ein Zwölftel der Maulbreite, stark verjüngt, die rechte hängt bis ans Wasser, die linke steigt, beide Spitzen rollen ein', () => {
+  const p = stelle(scene, animations, 'Wehrhaltung'); p.bei(0); const v = new Vector3(), P = haut.geometry.attributes.position; let maul = 0; for (let i = 0; i < P.count; i++) if (gelenk(haut, i) === 'Kiefer') maul = Math.max(maul, 2 * Math.abs(haut.getVertexPosition(i, v).applyMatrix4(haut.matrixWorld).x));
+  // Am Zielbild gemessen, in Maulbreiten: Wurzel .08, nach einem Zehntel der Länge .06, Mitte .045 bis .049 (also rund .78 davon), Spitze .02.
+  const mist: string[] = [], masse: string[] = [`Maul ${maul.toFixed(2)} m`];
+  for (const L of ['R', 'L']) { const b = bartel(L), y = b.m.map(q => q.y), tief = Math.min(...y), hoch = Math.max(...y), wo = b.weg[y.indexOf(L === 'R' ? tief : hoch)] / b.lang, spitze = y[y.length - 1];
+    masse.push(`${L}: ${b.lang.toFixed(2)} m lang, dick ${b.dick.map(d => (d * 100).toFixed(1)).join('/')} cm, Wurzel ${y[0].toFixed(2)}, tiefster ${tief.toFixed(2)}, höchster ${hoch.toFixed(2)}, Wende bei ${(wo * 100).toFixed(0)} %, Spitze ${spitze.toFixed(2)}`);
+    if (b.lang < 1.4 * maul) mist.push(`${L} zu kurz`); if (b.dick[1] / maul > .085 || b.dick[1] / maul < .04) mist.push(`${L} Wurzel ${(b.dick[1] / maul).toFixed(3)} der Maulbreite`); if (b.dick[5] > .82 * b.dick[1] || b.dick[9] > .35 * b.dick[1]) mist.push(`${L} verjüngt sich zu wenig`);
+    if (L === 'R' && (tief < -.25 || tief > .12 || wo < .3 || wo > .75 || spitze < tief + .2)) mist.push('R hängt nicht bis ans Wasser und rollt ein'); if (L === 'L' && (hoch < y[0] + .3 || wo < .35 || wo > .85 || spitze > hoch - .25)) mist.push('L steigt nicht und rollt ein'); }
+  // Kinnbarteln: weiche Fäden, unregelmässig lang. Jeder ist ein eigenes kleines, langes Teil, das ganz am Kiefer hängt (kurze breite Teile sind Stücke der Hautabwicklung).
+  const I = haut.geometry.index!, zu = Array.from({ length: P.count }, (_, i) => i), kopf = (i: number): number => { while (zu[i] !== i) i = zu[i] = zu[zu[i]]; return i; }; for (let t = 0; t < I.count; t += 3) for (const k of [1, 2]) zu[kopf(I.getX(t + k))] = kopf(I.getX(t));
+  const teile = new Map<number, number[]>(); for (let i = 0; i < P.count; i++) { const k = kopf(i); if (!teile.has(k)) teile.set(k, []); teile.get(k)!.push(i); }
+  const faeden = [...teile.values()].filter(l => l.length > 40 && l.length < 160 && l.every(i => gelenk(haut, i) === 'Kiefer')).map(l => { const q = l.map(i => new Vector3().fromBufferAttribute(P, i)), y = q.map(e => e.y), oben = Math.max(...y), unten = Math.min(...y), mitte = q.filter(e => Math.abs(e.y - misch(oben, unten, .55)) < (oben - unten) * .07); return { lang: oben - unten, dick: Math.max(...mitte.map(a => Math.max(...mitte.map(b => Math.abs(a.x - b.x))))) }; }).filter(f => f.lang > 2.2 * f.dick);
+  masse.push(`Kinn: ${faeden.map(f => `${(f.lang * 100).toFixed(0)}/${(f.dick * 100).toFixed(1)}`).join(', ')} cm lang/dick`); console.log(masse.join('\n'));
+  if (faeden.length < 4) mist.push(`nur ${faeden.length} Kinnbarteln`); else { const l = faeden.map(f => f.lang); if (Math.max(...l) < 1.5 * Math.min(...l)) mist.push('Kinnbarteln gleich lang'); if (faeden.some(f => f.dick > .055)) mist.push('Kinnbarteln zu dick'); }
+  p.ende(); assert.equal(mist.length, 0, mist.join('; '));
+});
+
+test('D1023 Wurzelvorhang: Aussen an beiden Armen hängen dichte Strähnen bis auf Wasser oder Ufer, keine Stäbe in der Luft', () => {
+  const p = stelle(scene, animations, 'Wehrhaltung'); p.bei(0); const B = netz('Befall'), v = new Vector3(); B.skeleton.update(); const P = B.geometry.attributes.position, I = B.geometry.index!, W = Array.from({ length: P.count }, (_, i) => B.getVertexPosition(i, v).applyMatrix4(B.matrixWorld).clone());
+  // Von vorn gesehen: Welcher Teil der Fläche aussen am Arm, vom Wasser bis einen Meter darüber, ist bedeckt?
+  for (const [seite, x0, x1] of [['rechts', 1.05, 1.75], ['links', -1.55, -.95]] as const) { const S = 28, H = 24, voll = new Uint8Array(S * H);
+    for (let t = 0; t < I.count; t += 3) { const [a, b, c] = [0, 1, 2].map(k => W[I.getX(t + k)]), n = 6; if (Math.max(a.x, b.x, c.x) < x0 || Math.min(a.x, b.x, c.x) > x1 || Math.min(a.y, b.y, c.y) > .9) continue; for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, w = j / n, x = a.x * (1 - u - w) + b.x * u + c.x * w, y = a.y * (1 - u - w) + b.y * u + c.y * w, s = Math.floor((x - x0) / (x1 - x0) * S), h = Math.floor((y + .05) / .95 * H); if (s >= 0 && s < S && h >= 0 && h < H) voll[h * S + s] = 1; } }
+    const anteil = (h0: number, h1: number) => { let z = 0; for (let h = h0; h < h1; h++) for (let s = 0; s < S; s++) z += voll[h * S + s]; return z / S / (h1 - h0); }, unten = anteil(0, H / 3), oben = anteil(H / 3 * 2, H); console.log(`Vorhang ${seite}: ${(oben * 100).toFixed(0)} % oben, ${(unten * 100).toFixed(0)} % am Wasser`);
+    assert(oben > .9 && unten > .8, `${seite}: ${(oben * 100).toFixed(0)} % oben, ${(unten * 100).toFixed(0)} % am Wasser bedeckt`); }
   p.ende();
 });
 
@@ -86,4 +112,95 @@ test('D1022 Wassersaum liegt an der Haut, wo der Spiegel sie schneidet; Fäden e
   }
   // Hebt er den Kopf aus dem Wasser, bleibt dort kein Schaum in der Luft stehen.
   const p = stelle(scene, animations, 'Wehrhaltung'); p.bei(1); w.schritt(1 / 60, traeger, [-.9, -.9], 1, 1); const k = w.saum.geometry.attributes.kraft; let vorn = 0; for (let e = 0; e < 4 * 6; e++) vorn = Math.max(vorn, k.getX(e)); assert(vorn < .05, 'Schaum vor dem gehobenen Kopf'); p.ende(); w.loese();
+});
+
+test('D1023 Haltung: Im Stand steht das Maul nur einen Spalt offen, der linke Bogen liegt deutlich unter dem rechten', () => {
+  const p = stelle(scene, animations, 'Wehrhaltung'), n = 32, v = new Vector3(), B = netz('Befall'); let offen = 0; for (let i = 0; i < n; i++) { p.bei(p.dauer * i / n); offen += scene.getObjectByName('Kiefer')!.quaternion.angleTo(KIEFER) * 57.3 / n; }
+  p.bei(0); B.skeleton.update(); const hoch = { L: -9, R: -9 }; for (let i = 0; i < B.geometry.attributes.position.count; i++) { const g = gelenk(B, i); if (!g.startsWith('Filterbogen')) continue; const s = g.slice(-1) as 'L' | 'R'; hoch[s] = Math.max(hoch[s], B.getVertexPosition(i, v).applyMatrix4(B.matrixWorld).y); } p.ende();
+  assert(offen < 2.6, `Kiefer im Mittel ${offen.toFixed(1)}° offen`); assert(hoch.R - hoch.L > .75, `Bögen ${hoch.R.toFixed(2)} und ${hoch.L.toFixed(2)} m hoch`);
+});
+
+test('D1023 Arme: Beide Bögen sind Schalen, zur Mitte und nach vorn ausgehöhlt, hinten dick', () => {
+  const g = netz('Befall').geometry, I = g.index!, P = g.attributes.position, zu = Array.from({ length: P.count }, (_, i) => i), kopf = (i: number): number => { while (zu[i] !== i) i = zu[i] = zu[zu[i]]; return i; };
+  for (let t = 0; t < I.count; t += 3) for (const k of [1, 2]) zu[kopf(I.getX(t + k))] = kopf(I.getX(t));
+  // Die Arme selbst sind die beiden grössten Teile (oder eines); Ecken an Kartennähten zählen über ihren Ort zusammen.
+  const ort = new Map<string, number>(); for (let i = 0; i < P.count; i++) { const s = [0, 1, 2].map(k => Math.round(P.getComponent(i, k) * 2e3)).join(); const o = ort.get(s); if (o === undefined) ort.set(s, i); else zu[kopf(i)] = kopf(o); }
+  const menge = new Map<number, number>(); for (let t = 0; t < I.count; t += 3) { const k = kopf(I.getX(t)); menge.set(k, (menge.get(k) ?? 0) + 1); } const kern = new Set([...menge].filter(([, n]) => n > 1500).map(([k]) => k)); assert(kern.size, 'kein Armkern');
+  const A = new Vector3(), B = new Vector3(), C = new Vector3(), H = new Vector3(), weite = (o: Vector3, r: Vector3) => { const s = new Ray(o, r.clone().normalize()); let d = 9; for (let t = 0; t < I.count; t += 3) { if (!kern.has(kopf(I.getX(t)))) continue; if (s.intersectTriangle(A.fromBufferAttribute(P, I.getX(t)), B.fromBufferAttribute(P, I.getX(t + 1)), C.fromBufferAttribute(P, I.getX(t + 2)), false, H)) d = Math.min(d, H.distanceTo(o)); } return d; };
+  for (const [seite, achse, r] of [['rechts', new Vector3(1.77, 1.16, -1.58), new Vector3(-.54, 0, -.84)], ['links', new Vector3(-1.46, .72, -1.80), new Vector3(.52, -.12, -.84)]] as const) { const vorn = weite(achse, r), hinten = weite(achse, r.clone().negate()); assert(vorn < .55 * hinten && hinten > .2 && hinten < .6, `${seite}: Achse bis Höhle ${(vorn * 100).toFixed(0)} cm, bis Rücken ${(hinten * 100).toFixed(0)} cm`); }
+});
+
+/** Schlagdaten des Echtzeitkampfs (D905). Die Datei kommt mit dem gemeinsamen Stand; bis dahin: `env regentenkampf=<pfad.json>`. */
+const KAMPFDATEI = process.env.regentenkampf ?? 'content/regentenkampf/flussvater.json', kampfda = existsSync(KAMPFDATEI), zeiten = (haut.userData.kampf ?? {}) as Record<string, number[]>, trage = () => assert(Object.keys(zeiten).length, 'Datei ohne Kampfbewegungen');
+/** Haltung im Kampf wie im Spiel: Bewegung als Zusatz auf die Wehrhaltung, ohne Atmung (Stelle 0). */
+function kampflage(name: string) {
+  const mixer = new AnimationMixer(scene), zusatz = kampfzusatz(animations, zeiten).get(name)!, g = mixer.clipAction(animations.find(c => c.name === 'Wehrhaltung')!).play(), a = mixer.clipAction(zusatz).play(); g.paused = a.paused = true;
+  const dauer = zeiten[name].reduce((s, v) => s + v, 0); return { dauer, clip: zusatz, bei(t: number) { a.time = t; mixer.update(0); scene.updateMatrixWorld(true); haut.skeleton.update(); }, ende() { mixer.stopAllAction(); } };
+}
+/** Ort einer Bindelage-Stelle am Gelenk. */
+const an = (n: string, p: Vector3) => { const i = haut.skeleton.bones.findIndex(b => b.name === n); return p.clone().applyMatrix4(haut.skeleton.boneInverses[i]).applyMatrix4(haut.skeleton.bones[i].matrixWorld); };
+/** Messstellen: Aussenbug und Scheitel der Arme, Schnauze, Schwanzende. */
+const STELLE = { armR: ['Filterbogen_R', new Vector3(1.95, 1.1, -1.6)], armL: ['Filterbogen_L', new Vector3(-1.75, .75, -1.6)], kopf: ['Kopf', new Vector3(0, -.45, -4.5)], bugR: ['Filterbogen_R', new Vector3(.9, 1.9, -1.98)], bugL: ['Filterbogen_L', new Vector3(-.76, 1.05, -2.1)], schwanz: ['Schwanzflosse', new Vector3(0, -.5, 3.6)] } as const satisfies Record<string, readonly [string, Vector3]>;
+const hoehe = (k: keyof typeof STELLE) => an(STELLE[k][0], STELLE[k][1]).y;
+const TRIFFT: Record<string, (keyof typeof STELLE)[]> = { Wehrschlag_R: ['armR'], Wehrschlag_L: ['armL'], Wehrschlag_S: ['schwanz'], Stauwelle: ['kopf', 'bugR', 'bugL'], Schlickgriff: ['armR', 'armL'] };
+const zumMove = (move: string) => Object.keys(zeiten).filter(n => n.split('_')[0].toLowerCase() === move);
+
+test('D1024 Kampf: Jede Bewegung dauert so lange wie ihre Kampfdaten, für jeden Schlag gibt es mindestens eine', { skip: !kampfda && 'content/regentenkampf fehlt in diesem Zweig' }, () => {
+  trage(); const k = JSON.parse(readFileSync(KAMPFDATEI, 'utf8'));
+  for (const s of k.schlaege) { const n = zumMove(s.move); assert(n.length, `${s.move} ohne Bewegung`); for (const c of n) { assert.deepEqual(zeiten[c], [s.vorlauf, s.aktiv, s.erholung], c); assert(Math.abs(animations.find(a => a.name === c)!.duration - s.vorlauf - s.aktiv - s.erholung) < .002, `${c}: Länge`); } }
+  for (const [c, soll] of [['Betaeubt', k.betaeubt], ['Umschalten', k.umschalten]] as const) { assert.deepEqual(zeiten[c], [soll]); assert(Math.abs(animations.find(a => a.name === c)!.duration - soll) < .002, `${c}: Länge`); }
+});
+
+test('D1024 Kampf: Der Aufschlag liegt auf dem Ende der Ansage, vorher steht nichts unten', () => {
+  trage();
+  const mist: string[] = [];
+  for (const [name, teile] of Object.entries(TRIFFT)) { const p = kampflage(name), v: number = zeiten[name][0];
+    for (const teil of teile) { const lauf: number[] = []; for (let i = 0; i <= (v + .12) * 240; i++) { p.bei(i / 240); lauf.push(hoehe(teil)); }
+      // Aufschlag: nach dem höchsten Stand zum ersten Mal ganz unten.
+      const unten = Math.min(...lauf), oben = Math.max(...lauf), gipfel = lauf.indexOf(oben), wann = lauf.findIndex((y, i) => i > gipfel && y < unten + .03) / 240;
+      if (Math.abs(wann - v) > .025) mist.push(`${name}, ${teil}: unten bei ${wann.toFixed(3)} s statt ${v}`); if (oben - unten < .6) mist.push(`${name}, ${teil}: nur ${(oben - unten).toFixed(2)} m Fallhöhe`); if (teil === 'schwanz' && oben - lauf[0] < .5) mist.push(`Schwanz hebt sich nur ${(oben - lauf[0]).toFixed(2)} m`); }
+    p.ende(); }
+  assert.equal(mist.length, 0, mist.join('; '));
+  // Klärstrom: Kein Schlag, die Kiemen gehen am Ende der Ansage auf und das Maul zu.
+  const p = kampflage('Klaerstrom'), v: number = zeiten.Klaerstrom[0], offen = (n: string, t: number) => { p.bei(0); const q = scene.getObjectByName(n)!.quaternion.clone(); p.bei(t); return q.angleTo(scene.getObjectByName(n)!.quaternion) * 57.3; };
+  assert(offen('Kiefer', v * .6) > 12 && offen('Kiefer', v) < 2, 'Maul'); for (const n of ['Kiemendeckel_L', 'Kiemendeckel_R']) assert(offen(n, v * .9) < 4 && offen(n, v) > 20, n); p.ende();
+});
+
+test('D1024 Kampf: Schon in der Mitte der Ansage sind die Bewegungen auseinanderzuhalten', () => {
+  trage(); const bild = Object.fromEntries(Object.keys(zeiten).map(n => { const p = kampflage(n); p.bei(zeiten[n].length > 1 ? zeiten[n][0] * .55 : .5); const o = (Object.keys(STELLE) as (keyof typeof STELLE)[]).map(k => an(STELLE[k][0], STELLE[k][1])); o.push(an('Kiefer', new Vector3(0, -.75, -4.4))); p.ende(); return [n, o]; }));
+  const p = kampflage('Stauwelle'); p.bei(0); bild.Ruhe = (Object.keys(STELLE) as (keyof typeof STELLE)[]).map(k => an(STELLE[k][0], STELLE[k][1])); bild.Ruhe.push(an('Kiefer', new Vector3(0, -.75, -4.4))); p.ende();
+  const namen = Object.keys(bild), nah: string[] = []; for (let i = 0; i < namen.length; i++) for (let j = i + 1; j < namen.length; j++) { const weit = Math.max(...bild[namen[i]].map((v, k) => v.distanceTo(bild[namen[j]][k]))); if (weit < .3) nah.push(`${namen[i]} und ${namen[j]}: ${weit.toFixed(2)} m`); }
+  assert.equal(nah.length, 0, nah.join('; '));
+});
+
+test('D1024 Kampf: Beschleunigungen passen zur Masse, nichts taucht unter das Bett, Anfang und Ende sind die Wehrhaltung', () => {
+  trage(); const v = new Vector3(), mist = new Map<string, string>();
+  for (const name of Object.keys(zeiten)) { const p = kampflage(name), T = p.dauer, dt = 1 / 60, hin: number = zeiten[name].length > 1 ? zeiten[name][0] : 0;
+    for (const s of p.clip.tracks) for (const e of [0, s.times.length - 1]) { const w = Math.hypot(...[0, 1, 2].map(k => s.values[e * 4 + k])) * 114.6; if (w > .3) mist.set(name + s.name, `${name}: ${s.name} ${e ? 'endet' : 'beginnt'} ${w.toFixed(1)}° neben der Wehrhaltung`); }
+    // Tempozuwachs entlang der Bahn. Freier Fall eines Stabs um sein Ende gibt an der Spitze 14,7 m/s²; die Arme dürfen mit Kraft gut das Doppelte.
+    for (const [k, grenze] of [['armR', 34], ['armL', 34], ['bugR', 36], ['bugL', 36], ['kopf', 18], ['schwanz', 22]] as const) { const o: Vector3[] = [], w: number[] = []; for (let i = 0; i <= T / dt; i++) { p.bei(i * dt); o.push(an(STELLE[k][0], STELLE[k][1])); } for (let i = 2; i < o.length - 2; i++) w[i] = o[i + 2].distanceTo(o[i - 2]) / (4 * dt);
+      // Aufprall und Rückprall ausgenommen: Dort bremst das Ufer, nicht der Muskel. Das Beben im Phasenwechsel ist kleiner als die Messlücke.
+      for (let i = 6; i < o.length - 6; i++) { const t = i * dt; if (hin ? t > hin - .11 && t < hin + zeiten[name][1] + .14 : t > .38 && t < .95) continue; const b = Math.abs(w[i + 4] - w[i - 4]) / (8 * dt); if (b > grenze) { const s = name + k, zuvor = +(mist.get(s)?.match(/([\d.]+) m\/s/)?.[1] ?? 0); if (b > zuvor) mist.set(s, `${name}, ${k} bei ${t.toFixed(2)} s: ${b.toFixed(1)} m/s²`); } } }
+    for (const t of hin ? [hin * .5, hin, hin + zeiten[name][1], hin + zeiten[name][1] + .4] : [.5, .7, 1.2, 1.7]) { p.bei(t); let tief = 9; for (let i = 0; i < haut.geometry.attributes.position.count; i += 2) tief = Math.min(tief, haut.getVertexPosition(i, v).applyMatrix4(haut.matrixWorld).y); if (tief < -1.16) mist.set(name + t, `${name} bei ${t.toFixed(2)} s: ${tief.toFixed(2)} m, unter dem Bett`);
+      for (const n of alle) for (let i = 0; i < n.geometry.attributes.position.count; i += 5) { const w = n.getVertexPosition(i, v).applyMatrix4(n.matrixWorld).distanceTo(WELSKUGEL.center); if (w > WELSKUGEL.radius) mist.set(name + n.name, `${name}: ${n.name} ${w.toFixed(2)} m vor der Mitte, ausserhalb der Sichthülle`); } }
+    p.ende(); }
+  assert.equal(mist.size, 0, [...mist.values()].join('; '));
+});
+
+test('D1024 Kampf: Rechts und links schlägt der Arm, der dort liegt, nach hinten der Schwanz; der Aufschlag liegt im Trefferwinkel', () => {
+  trage(); const k = (grad: number, phase = 'vorlauf', zeit = 0) => ({ move: 'wehrschlag', phase, zeit, achse: .4, ziel: .4 + grad / 57.296 });
+  assert.equal(kampfclip(k(60), zeiten)!.name, 'Wehrschlag_L'); assert.equal(kampfclip(k(-60), zeiten)!.name, 'Wehrschlag_R'); assert.equal(kampfclip(k(170), zeiten)!.name, 'Wehrschlag_S'); assert.equal(kampfclip(k(60, 'aktiv', .05), zeiten, 'Wehrschlag_R')!.name, 'Wehrschlag_R', 'Seite wechselt im Schlag');
+  assert(Math.abs(kampfclip(k(0, 'erholung', .3), zeiten, 'Wehrschlag_R')!.t - .85 - .14 - .3) < 1e-6); assert.equal(kampfclip({ ...k(0), phase: 'bereit' }, zeiten), null);
+  assert.equal(kampfclip({ ...k(0), phase: 'betaeubt', dauer: 2.6 }, zeiten)!.name, 'Umschalten'); assert.equal(kampfclip({ ...k(0), phase: 'betaeubt', dauer: 2.4 }, zeiten)!.name, 'Betaeubt');
+  // Wie weit der Arm fällt, bis er aufschlägt, folgt dem Ufer in der Zielrichtung; gebaut ist der Schlag für 70°.
+  const fall = haut.userData.fall; for (const L of ['L', 'R']) { assert(Math.abs(fallmass(fall, 'Wehrschlag_' + L, 70 / 57.296) - 1) < .25, 'gebaute Richtung'); for (const g of [25, 60, 95, 125]) { const w = fallmass(fall, 'Wehrschlag_' + L, g / 57.296) * fall[L].w * 57.296; assert(w > 15 && w < 100, `Arm ${L} fällt bei ${g}° um ${w.toFixed(0)}°`); } } assert.equal(fallmass(fall, 'Stauwelle', 1), 1);
+  // Der Arm fällt gegenüber dem Rumpf in der Ebene, die durch die Zielrichtung geht, höchstens 12° daneben, und kommt auf der Seite des Ziels auf.
+  // Wo genau er aufkommt, steht nur in der Ausgabe: noch immer quer zum Leib, gleich wohin gezielt wird (Paket Reichweite).
+  const B = netz('Befall'), P = B.geometry.attributes.position, v = new Vector3(), orte: string[] = [], daneben: string[] = [];
+  for (const grad of [-120, -90, -60, -35, 35, 60, 90, 120]) { const name: string = kampfclip(k(grad), zeiten)!.name, L: string = name.slice(-1), arm = 'Filterbogen_' + L, g = scene.getObjectByName(arm)!, p = kampflage(name), hoch = new Vector3(0, 1, 0), q = new Quaternion(); p.bei(0); const ruhe = g.quaternion.clone(), mitte = new Vector3(...(L === 'R' ? [1.45, 1.35, -1.75] : [-1.3, .95, -1.75]));
+    for (let e = g.parent; e && e !== scene; e = e.parent) q.premultiply(e.quaternion); hoch.applyQuaternion(q.invert()); p.bei(zeiten[name][0]); drehe(g, ruhe, hoch, zielzug(name, grad / 57.296, 0).arme); const liegt = g.quaternion.clone(); g.quaternion.copy(ruhe); scene.updateMatrixWorld(true); const vor = an(arm, mitte); g.quaternion.copy(liegt); scene.updateMatrixWorld(true); B.skeleton.update();
+    const weg: Vector3 = an(arm, mitte).sub(vor), r = grad / 57.296, laengs = -weg.x * Math.sin(r) - weg.z * Math.cos(r), quer = Math.abs(-weg.x * Math.cos(r) + weg.z * Math.sin(r));
+    const unten: Vector3[] = []; for (let i = 0; i < P.count; i += 2) if (gelenk(B, i) === arm) unten.push(B.getVertexPosition(i, v).applyMatrix4(B.matrixWorld).clone()); const schulter = g.getWorldPosition(new Vector3()), ort = unten.filter(e => Math.hypot(e.x - schulter.x, e.z - schulter.z) > .8).sort((a, b) => a.y - b.y).slice(0, 60).reduce((s, e) => s.add(e), new Vector3()).divideScalar(60).sub(schulter), wo = Math.atan2(-ort.x, -ort.z) * 57.296;
+    orte.push(`${grad}°: fällt ${(laengs * 100).toFixed(0)} cm hin, ${(quer * 100).toFixed(0)} cm quer, kommt bei ${wo.toFixed(0)}° auf`); if (quer > .2 * weg.length() || laengs < 0) daneben.push(`${grad}° Fall ${(quer / weg.length()).toFixed(2)}`); if (Math.sign(wo) !== Math.sign(grad)) daneben.push(`${grad}° Ort ${wo.toFixed(0)}°`); p.ende(); }
+  console.log(orte.join('\n')); assert.equal(daneben.length, 0, daneben.join('; '));
 });

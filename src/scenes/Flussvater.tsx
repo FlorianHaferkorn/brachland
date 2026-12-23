@@ -6,9 +6,9 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
-import { AnimationMixer, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3, type AnimationAction, type Group, type Object3D } from 'three';
+import { AnimationMixer, AnimationUtils, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Group, type Object3D } from 'three';
 import { TIERFEIN, teileSkelett } from '../world/gelenktier.js';
-import { nasserGlanz, SPIEGEL, wasserstand, welswasser, WELSKUGEL, type Wasserdaten } from '../world/welswasser.js';
+import { nasserGlanz, SPIEGEL, wasserstand, welswasser, WELSKUGEL, type Wasserdaten, type Wurf } from '../world/welswasser.js';
 import { useWasserUmgebung } from './WasserUmgebung.js';
 
 /**
@@ -29,7 +29,7 @@ const ANGELEGT = 1.15;
 function armgelenk(scene: Object3D, name: string) {
   const o = scene.getObjectByName(name)!, q = new Quaternion();
   for (let e = o.parent; e && e !== scene; e = e.parent) q.premultiply(e.quaternion);
-  return { o, ruhe: o.quaternion.clone(), quer: new Vector3(1, 0, 0).applyQuaternion(q.invert()) };
+  q.invert(); return { o, ruhe: o.quaternion.clone(), quer: new Vector3(1, 0, 0).applyQuaternion(q), hoch: new Vector3(0, 1, 0).applyQuaternion(q) };
 }
 const neigung = new Quaternion();
 /**
@@ -47,7 +47,92 @@ export const ZEITMASS: Record<Wehrlage, number> = { fern: .62, nah: .78, geheilt
 const MESSEN = [.2, 1.5, 5, 12];
 const TROCKEN = new MeshStandardMaterial();
 
-export function Flussvater({ lage }: { lage: React.RefObject<Wehrlage> }): ReactNode {
+/**
+ * D1024: Lage im Echtzeitkampf (D905, `content/regentenkampf/flussvater.json`). `zeit` zählt ab Beginn der Phase, `dauer` ist die Länge einer
+ * Betäubung; `ziel` und `achse` sind Blickwinkel wie in `src/kampf/echtzeit.ts` (positiv nach links).
+ */
+export interface Wehrkampf { move: string; phase: string; zeit: number; dauer?: number; ziel: number; achse: number }
+/** Ansage, Treffer und Ausklang je Bewegung in Sekunden, aus der Modelldatei (`userData.kampf`). */
+export type Kampfzeiten = Record<string, number[]>;
+const GRAD = Math.PI / 180, SEITE = 70 * GRAD, HINTEN = 125 * GRAD, klemme = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const wende = (w: number) => Math.atan2(Math.sin(w), Math.cos(w));
+/** Kampfbewegungen als Zusatz auf die laufende Wehrhaltung: Nur bewegte Gelenke, alles andere atmet weiter. */
+export const kampfzusatz = (animations: AnimationClip[], zeiten: Kampfzeiten) => new Map(Object.keys(zeiten).map(n => [n, AnimationUtils.makeClipAdditive(animations.find(c => c.name === n)!.clone())]));
+/**
+ * Bewegung und Stelle darin. Nach vorn und zur Seite schlägt der Arm, der dort liegt, nach hinten der Schwanz; die Wahl steht mit der Ansage fest
+ * (`vorher`), auch wenn das Ziel danach wandert.
+ */
+export function kampfclip(k: Wehrkampf, zeiten: Kampfzeiten, vorher = ''): { name: string; t: number } | null {
+  if (k.phase === 'gefallen') return { name: 'Betaeubt', t: Math.min(k.zeit, 1.1) };
+  if (k.phase === 'betaeubt') return { name: Math.abs((k.dauer ?? 0) - zeiten.Umschalten[0]) < .05 ? 'Umschalten' : 'Betaeubt', t: k.zeit };
+  const nr = ['vorlauf', 'aktiv', 'erholung'].indexOf(k.phase); if (nr < 0) return null;
+  const rel = wende(k.ziel - k.achse), stamm = k.move.charAt(0).toUpperCase() + k.move.slice(1);
+  const name = stamm in zeiten ? stamm : vorher.startsWith(stamm + '_') && (nr > 0 || k.zeit > .05) ? vorher : `${stamm}_${Math.abs(rel) > HINTEN ? 'S' : rel > 0 ? 'L' : 'R'}`, z = zeiten[name];
+  return z ? { name, t: z.slice(0, nr).reduce((a, b) => a + b, 0) + Math.min(k.zeit, z[nr]) } : null;
+}
+/** Drehung um die Hochachse, die eine Bewegung aus ihrer gebauten Richtung ins Ziel dreht: Arme, Schwanz, Kopf. Näher als 25° vor dem Kopf läge er selbst im Weg. */
+export function zielzug(name: string, ziel: number, achse: number): { arme: number; schwanz: number; kopf: number } {
+  const rel = wende(ziel - achse);
+  if (name === 'Wehrschlag_L') return { arme: klemme(rel, 25 * GRAD, HINTEN) - SEITE, schwanz: 0, kopf: 0 };
+  if (name === 'Wehrschlag_R') return { arme: klemme(rel, -HINTEN, -25 * GRAD) + SEITE, schwanz: 0, kopf: 0 };
+  if (name === 'Wehrschlag_S') return { arme: 0, schwanz: klemme(wende(rel - Math.PI), -.4, .4), kopf: 0 };
+  if (name === 'Stauwelle') return { arme: klemme(rel, -SEITE, SEITE) * .5, schwanz: 0, kopf: klemme(rel, -SEITE, SEITE) * .16 };
+  return { arme: 0, schwanz: 0, kopf: 0 };
+}
+/** Was ein Aufschlag aufwirft. Der Arm reicht gut drei Meter weit, der Schwall trägt den Schlag bis an den Rand seiner Reichweite. */
+function wuerfe(name: string, k: Wehrkampf | null | undefined): Wurf[] {
+  const z = zielzug(name, k?.ziel ?? 0, k?.achse ?? 0), seite = (f: number, w: number, tempo: [number, number], faecher: number, schlamm: number, weit = 1.8): Wurf => ({ ort: [.6 * f - Math.sin(w) * weit, 0, -1.5 - Math.cos(w) * weit], richtung: w, faecher, tempo, anteil: .5, schlamm });
+  if (name === 'Wehrschlag_L') return [seite(-1, z.arme + SEITE, [3, 7], .6, .5)];
+  if (name === 'Wehrschlag_R') return [seite(1, z.arme - SEITE, [3, 7], .6, .35)];
+  if (name === 'Wehrschlag_S') return [{ ort: [Math.sin(z.schwanz) * 3.2, -.05, 3.4], richtung: Math.PI + z.schwanz, faecher: .8, tempo: [2.5, 6], anteil: 1, schlamm: .1 }];
+  if (name === 'Stauwelle') return [{ ort: [0, -.05, -4.3], richtung: z.kopf * 3, faecher: .75, tempo: [4, 10], anteil: .5, schlamm: .05 }, { ...seite(1, -.6 + z.arme, [3, 8], .5, .1, 2), anteil: .25 }, seite(-1, .6 + z.arme, [3, 8], .5, .2, 2)];
+  if (name === 'Schlickgriff') return [seite(1, -Math.PI / 2, [3, 7.5], 1.5, .85), seite(-1, Math.PI / 2, [3, 7.5], 1.5, .85)];
+  if (name === 'Klaerstrom') return [1, -1].map(f => ({ ort: [.7 * f, -.05, -2.7] as [number, number, number], richtung: -f * 1.45, faecher: 1.4, tempo: [3, 9] as [number, number], anteil: .5, schlamm: .15 }));
+  return [seite(1, -1.1, [1.5, 4], .7, .3), seite(-1, 1.1, [1.5, 4], .7, .5)];
+}
+/** Dreht den Zusatz eines Gelenks (alles seit `ruhe`) um die Hochachse des Tiers; `hoch` ist diese Achse im Raum des Elterngelenks. */
+const zusatz = new Quaternion(), quer = new Quaternion(), achse = new Vector3();
+/** Fallwinkel der Arme bis zum Aufschlag, gebaut (`w`) und je Zielrichtung in Grad (`tafel`), aus der Modelldatei (`userData.fall`). */
+export type Fallmass = Record<string, { w: number; tafel: [number, number][] }>;
+/** Wie weit der Arm in Richtung `rel` fällt, gemessen am gebauten Schlag. */
+export function fallmass(fall: Fallmass | undefined, name: string, rel: number): number {
+  const f = name.startsWith('Wehrschlag') ? fall?.[name.slice(-1)] : undefined; if (!f) return 1; const g = Math.abs(rel) / GRAD, t = f.tafel; let i = 1; while (i < t.length - 1 && g > t[i][0]) i++;
+  const [a, b] = [t[i - 1], t[i]]; return (a[1] + (b[1] - a[1]) * klemme((g - a[0]) / (b[0] - a[0]), 0, 1)) / f.w;
+}
+export function drehe(o: Object3D, ruhe: Quaternion, hoch: Vector3, w: number, kipp?: Vector3, mass = 1): void {
+  zusatz.copy(o.quaternion).multiply(quer.copy(ruhe).invert());
+  // Nur der Fall ins Ziel wird gestreckt oder gekürzt, nicht das Ausholen: Wie weit ein Arm fällt, bis er aufschlägt, hängt vom Ufer in dieser Richtung ab.
+  if (kipp && mass !== 1) { const c = Math.min(1, Math.abs(zusatz.w)), l = Math.sqrt(1 - c * c), f = zusatz.w < 0 ? -1 : 1; if (l > 1e-4) { achse.set(zusatz.x, zusatz.y, zusatz.z).multiplyScalar(f / l); const g = achse.dot(kipp); if (g > 0) zusatz.setFromAxisAngle(achse, 2 * Math.acos(c) * (1 + (mass - 1) * g)); } }
+  quer.setFromAxisAngle(hoch, w); o.quaternion.copy(quer).multiply(zusatz).multiply(quer.invert()).multiply(ruhe);
+}
+
+/** Laufende Kampfbewegungen: Jede bekommt ihren Anteil weich, abgebrochene klingen aus. */
+function kampfspiel(mixer: AnimationMixer, animations: AnimationClip[], zeiten: Kampfzeiten | undefined, fall: Fallmass | undefined, scene: Object3D, wirf: (w: Wurf[]) => void) {
+  if (!zeiten) return null;
+  const wehr = animations.find(c => c.name === WEHRCLIP.nah)!, stand = (n: string) => { const s = wehr.tracks.find(t => t.name === n + '.quaternion'); return s ? new Quaternion().fromArray(s.values as unknown as number[]) : scene.getObjectByName(n)!.quaternion.clone(); };
+  const gelenk = (n: string) => ({ ...armgelenk(scene, n), ruhe: stand(n) }), teile = { arme: ['Filterbogen_L', 'Filterbogen_R'].map((n, i) => { const g = gelenk(n); return { ...g, kipp: g.quer.clone().multiplyScalar(-Math.cos(SEITE)).addScaledVector(g.quer.clone().cross(g.hoch), (i ? -1 : 1) * Math.sin(SEITE)) }; }), schwanz: gelenk('Schwanz_1'), kopf: gelenk('Kopf') };
+  const lauf = new Map([...kampfzusatz(animations, zeiten)].map(([n, clip]) => { const a = mixer.clipAction(clip); a.paused = true; return [n, { a, w: 0 }]; }));
+  let name = '', platsch = 0;
+  return {
+    /** Vor dem Mischer: Stelle und Anteil setzen. Die Stelle kommt aus dem Kampf, nicht aus der eigenen Uhr, so trifft der Schlag auch nach einem Trefferstopp auf den Punkt. */
+    stelle(k: Wehrkampf | null | undefined, dt: number) {
+      const c = k ? kampfclip(k, zeiten, name) : null; platsch *= Math.exp(-dt * 1.6);
+      if (c) { const vor = lauf.get(c.name)!.a, hin = zeiten[c.name].length > 1 ? zeiten[c.name][0] : .5; if (name === c.name && vor.time < hin && c.t >= hin) { platsch = 1; if (c.name !== 'Umschalten') wirf(wuerfe(c.name, k)); } vor.time = c.t; }
+      name = c?.name ?? '';
+      for (const [n, l] of lauf) { l.w += ((n === name ? 1 : 0) - l.w) * (1 - Math.exp(-dt * 14)); if (l.w < 1e-3) { if (n !== name) { if (l.w) l.a.stop(); l.w = 0; } } else { l.a.play(); l.a.paused = true; } l.a.setEffectiveWeight(l.w); }
+      return platsch;
+    },
+    /** Nach dem Mischer: ins Ziel drehen. */
+    ziele(k: Wehrkampf | null | undefined) {
+      if (!k || !name) return; const z = zielzug(name, k.ziel, k.achse);
+      if (name === 'Wehrschlag_L' || name === 'Wehrschlag_R') { const i = name === 'Wehrschlag_L' ? 0 : 1, g = teile.arme[i]; drehe(g.o, g.ruhe, g.hoch, z.arme, g.kipp, fallmass(fall, name, wende(k.ziel - k.achse))); } else if (z.arme) for (const g of teile.arme) drehe(g.o, g.ruhe, g.hoch, z.arme);
+      if (z.schwanz || z.kopf) { const [v, a] = zeiten[name], T = zeiten[name].reduce((s, x) => s + x, 0), t = lauf.get(name)!.a.time, q = (x: number) => { const y = klemme(x, 0, 1); return y * y * (3 - 2 * y); }, huelle = q(t / (.55 * v)) * q((T - .1 - t) / (T - v - a - .2));
+        for (const [g, w] of [[teile.schwanz, z.schwanz], [teile.kopf, z.kopf]] as const) if (w) g.o.quaternion.premultiply(quer.setFromAxisAngle(g.hoch, w * huelle)); }
+    },
+  };
+}
+
+export function Flussvater({ lage, kampf }: { lage: React.RefObject<Wehrlage>; /** D1024: ohne Kampf leer. */ kampf?: React.RefObject<Wehrkampf | null> }): ReactNode {
   const { scene, animations } = useGLTF(FLUSSVATER_MODELL);
   const spiel = useMemo(() => {
     const mixer = new AnimationMixer(scene), aktionen = new Map<Wehrlage, AnimationAction>();
@@ -59,10 +144,11 @@ export function Flussvater({ lage }: { lage: React.RefObject<Wehrlage> }): React
     const befall = scene.getObjectByName('Befall'), arme = befall ? ['Filterbogen_L', 'Filterbogen_R'].map(n => armgelenk(scene, n)) : [];
     // D1022: Nur die neue Fassung trägt Spanten; ohne sie bleibt alles, wie es war.
     const haut = scene.getObjectByName('Haut'), daten = haut?.userData.wasser as Wasserdaten | undefined; if (daten) teileSkelett(scene);
+    const wasser = daten ? welswasser(haut as SkinnedMesh, daten) : null;
     return { mixer, aktionen, jetzt: null as Wehrlage | null, befall, arme, schwund: 0, zug: { auf: 0, tempo: 0 }, triefen: 0, seit: 0, stand: [SPIEGEL, SPIEGEL],
       gewichte: { fern: { auf: 0, tempo: 0 }, nah: { auf: 0, tempo: 0 }, geheilt: { auf: 0, tempo: 0 } } as Record<Wehrlage, Armzug>,
       stoffe: daten ? [haut, befall].map(o => nasserGlanz((o as Mesh).material as MeshStandardMaterial)) : [],
-      wasser: daten ? welswasser(haut as SkinnedMesh, daten) : null };
+      wasser, kampf: wasser && kampfspiel(mixer, animations, haut?.userData.kampf as Kampfzeiten | undefined, haut?.userData.fall as Fallmass | undefined, scene, wasser.wirf) };
   }, [scene, animations]);
   useEffect(() => {
     scene.traverse(o => {
@@ -79,7 +165,7 @@ export function Flussvater({ lage }: { lage: React.RefObject<Wehrlage> }): React
   useWasserUmgebung(spiel.stoffe[0] ?? TROCKEN, !!spiel.stoffe[0]); useWasserUmgebung(spiel.stoffe[1] ?? TROCKEN, !!spiel.stoffe[1]);
   const gruppe = useRef<Group>(null);
   useFrame((_, dt) => {
-    const soll = lage.current;
+    const soll = kampf?.current && lage.current !== 'geheilt' ? 'nah' : lage.current;
     if (soll !== spiel.jetzt) {
       if (spiel.wasser) {
         // D1022: Alle Lagen laufen mit, ihre Anteile wechseln mit derselben Trägheit wie die Arme. So hebt er den Kopf in rund drei Sekunden statt in 1,2.
@@ -95,7 +181,9 @@ export function Flussvater({ lage }: { lage: React.RefObject<Wehrlage> }): React
     }
     for (const a of spiel.arme) a.o.quaternion.copy(a.ruhe);
     if (spiel.wasser) for (const [l, a] of spiel.aktionen) { armzug(spiel.gewichte[l], l === soll ? 1 : 0, dt); a.setEffectiveWeight(Math.max(0, spiel.gewichte[l].auf)); }
+    const platsch = spiel.kampf?.stelle(kampf?.current, dt) ?? 0;
     spiel.mixer.update(Math.min(dt, .1));
+    spiel.kampf?.ziele(kampf?.current);
     if (!spiel.befall) return;
     armzug(spiel.zug, soll === 'fern' ? 0 : 1, dt);
     spiel.schwund = soll === 'geheilt' ? Math.min(1, spiel.schwund + dt / SCHWUND) : 0;
@@ -106,13 +194,13 @@ export function Flussvater({ lage }: { lage: React.RefObject<Wehrlage> }): React
     }
     if (!spiel.wasser || !gruppe.current) return;
     // Beim Heben läuft das Wasser aus dem Wurzelwerk, danach tropft es nach. Angelegt liegen die Bögen im Wasser und geben keines ab.
-    spiel.triefen = Math.max(spiel.triefen * Math.exp(-dt / 9), Math.min(1, Math.max(0, spiel.zug.tempo) * 2.2));
+    spiel.triefen = Math.max(spiel.triefen * Math.exp(-dt / 9), platsch, Math.min(1, Math.max(0, spiel.zug.tempo) * 2.2));
     const vorher = spiel.seit; spiel.seit += dt;
     if (MESSEN.some(t => vorher < t && spiel.seit >= t)) spiel.stand = wasserstand(szene, gruppe.current) ?? spiel.stand;
-    spiel.wasser.schritt(Math.min(dt, .1), gruppe.current, spiel.stand, (1 - spiel.schwund) * spiel.zug.auf * (.34 + .66 * spiel.triefen), soll === 'geheilt' ? .45 : soll === 'nah' ? 1 : .75);
+    spiel.wasser.schritt(Math.min(dt, .1), gruppe.current, spiel.stand, (1 - spiel.schwund) * spiel.zug.auf * (.34 + .66 * spiel.triefen), (soll === 'geheilt' ? .45 : soll === 'nah' ? 1 : .75) + platsch);
   });
   return <group ref={gruppe}>
     <primitive object={scene} dispose={null} />
-    {spiel.wasser && <><primitive object={spiel.wasser.saum} dispose={null} /><primitive object={spiel.wasser.strom} dispose={null} /></>}
+    {spiel.wasser && <><primitive object={spiel.wasser.saum} dispose={null} /><primitive object={spiel.wasser.strom} dispose={null} /><primitive object={spiel.wasser.spritzer} dispose={null} /><primitive object={spiel.wasser.schwall} dispose={null} /></>}
   </group>;
 }
