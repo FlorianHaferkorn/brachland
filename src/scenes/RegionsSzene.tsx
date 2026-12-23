@@ -163,7 +163,7 @@ import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
 import { trittflaeche } from '../world/trittflaeche.js';
 import { baueNahwasser, type Wehrwasser } from '../world/wehrwasser.js';
-import { setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
+import { loeseFuesse, setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
 import { PosenTraegheit, Koerperfein, sammleKnochen, elternkarte, teileClip, messeGang, type FeinEingabe } from '../figur/laufzeit.js';
 import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { gangStufen, type Gang } from '../figur/fortbewegung.js';
@@ -2994,6 +2994,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
         g.rotation.y = b + (w.richtung < 0 && clips.aktiv === clips.walk ? Math.PI : 0);
       }
     }
+    if (fussBeine) loeseFuesse(fussBeine, fuss.current);
     mixer.update(Math.min(dt, 0.1));
     if (fussBeine && FUESSE_AN && g && p) {
       const wp = g.getWorldPosition(_meldeV);
