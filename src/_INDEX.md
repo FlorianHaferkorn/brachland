@@ -291,6 +291,7 @@ owns: *.ts, *.tsx
 | `ton/stuecklage.ts` | D824: rein — Nähe zur Felsmulde und Ereignisse des Wolfs (Heulen, Knurren, Hecheln, Ausgang). `../tests/stuecklage.test.ts` |
 | `ui/gespraechsbild.ts` | D825: rein — um wie viel das Bild im Gespräch rückt, damit das Fenster niemanden verdeckt. `../tests/gespraechsbild.test.ts` |
 | `spieler/gespraechskamera.ts` | D933: rein — Platz der nahen Gesprächskamera neben der eigenen Schulter und der Bogen dorthin, `?gespraechsnah=1`. Gesetzt in `scenes/Gespraechskamera.tsx`. `../tests/gespraechskamera.test.ts` |
+| `spieler/sprechen.ts` | D934: rein — Mundstellung aus den Buchstaben des gezeigten Satzes. Gesetzt in `spieler/lidschlag.ts`, nur mit `?gespraechsnah=1`. `../tests/sprechen.test.ts` |
 | `scenes/Gespraechsbild.tsx` | D825: misst Figuren und Fenster, setzt den Versatz der Kamera. |
 | `ton/stueckklang.ts` | D824: die erzeugten Klänge des Stücks (Wolf, Reinigen, Dorf, Mulde), auch offline renderbar. |
 | `ton/stueckton.ts` | D824: Wolf im Kampf über den Effekte-Bus; meldet, ob die Tiere ringsum schweigen. |

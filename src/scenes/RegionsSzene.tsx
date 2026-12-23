@@ -3078,7 +3078,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
     }
     if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
-    if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId);
+    if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId, GESPRAECHSNAH_AN && LAGE.gespraech === ortId ? LAGE.satz : null);
     if (schuerze.current && g) {
       // Nahbereich einschließlich Schatten. In der Ferne nur bei Sicht auf den Wirt.
       g.getWorldPosition(_meldeV);

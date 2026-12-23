@@ -45,13 +45,13 @@ export const FIGUREN = {
       knoten: { mass: [1.1, 1.1, 1.12], schub: [0, .014, -.008] } } },
   magd: { alt: .62, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/magd.json', iris: { innen: [92, 58, 28], aussen: [58, 40, 24], leder: [134, 118, 110] },
     // Haar streng zurück, wenig Welle, graue Strähnen, grosser Knoten auf Augenhöhe. Ansatz an beiden Bildern gemessen, wie `ANSATZ` in `haarbau.mjs`.
-    mimik: ['Lippen'], haar: { kappe: .16, stapel: .45, hub: .5, voll: .5, welle: .42, je: 11, ab: .42, lang: .6, kraus: 150, wurzel: .16, ruhig: .7, ohr: 9, grau: .3, scheitel: 3, luft: 0, ansatz: [[0, 72, -7], [15, 72, -9], [30, 68, -12], [41, 63, -16], [50, 56, -21], [56, 42, -24], [60, 29, -27], [63, 16, -32], [65, 3, -41], [67, -9, -56]], knoten: { mass: [1.05, 1.05, 1.1], schub: [0, .034, .004] } } },
+    mimik: ['Lippen', 'Offen', 'Rund'], haar: { kappe: .16, stapel: .45, hub: .5, voll: .5, welle: .42, je: 11, ab: .42, lang: .6, kraus: 150, wurzel: .16, ruhig: .7, ohr: 9, grau: .3, scheitel: 3, luft: 0, ansatz: [[0, 72, -7], [15, 72, -9], [30, 68, -12], [41, 63, -16], [50, 56, -21], [56, 42, -24], [60, 29, -27], [63, 16, -32], [65, 3, -41], [67, -9, -56]], knoten: { mass: [1.05, 1.05, 1.1], schub: [0, .034, .004] } } },
   // D929: noch ohne eigene Kleidung und Körper. `kranz` = kurzes Haar (`haarkurz.mjs`), sonst Frisur mit Knoten.
-  bursche: { alt: .1, geschlecht: 'male', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/bursche.json', halskorn: .45, straehnen: 21, stich: [.95, .7, .59], ohr: { 'trans-down': 0.35, 'wing-incr': 0.92, 'scale-vert-decr': 0.44 }, iris: { innen: [98, 101, 97], aussen: [60, 62, 60], leder: [146, 128, 120] },
+  bursche: { alt: .1, geschlecht: 'male', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/bursche.json', mimik: ['Offen', 'Rund'], halskorn: .45, straehnen: 21, stich: [.95, .7, .59], ohr: { 'trans-down': 0.35, 'wing-incr': 0.92, 'scale-vert-decr': 0.44 }, iris: { innen: [98, 101, 97], aussen: [60, 62, 60], leder: [146, 128, 120] },
     haar: { kranz: [[60, -21], [77, -21], ...KRANZ.slice(2)], lang: [.062, .022, .008], stand: [.024, .007, .0015], wirr: .42, locke: .7, legen: .55, kamm: [-.8, 0, -.3], breit: .0056, karten: 1650, ansatz: [[0, 79, -12], [14, 78, -12], [28, 75, -15], [42, 69, -21], [53, 62, -28], [61, 53, -35], [65, 43, -39], [67, 28, -40], [70, 19, -49], [70, 4, -54], [71, -11, -57], [71, -19, -62]] } }, // Spitzen gemessen, Wurzeln 5 mm darüber
-  wirt: { alt: .75, geschlecht: 'male', kraft: 'averagemuscle', gewicht: 'maxweight', netz: 'assets/kopf/wirt.json', halskorn: .3, stich: [.88, .62, .54], ohr: { 'trans-down': 0.41, 'wing-incr': 0.97, 'scale-vert-incr': 0.05 }, iris: { innen: [84, 63, 47], aussen: [60, 47, 38], leder: [150, 130, 120] },
+  wirt: { alt: .75, geschlecht: 'male', kraft: 'averagemuscle', gewicht: 'maxweight', netz: 'assets/kopf/wirt.json', mimik: ['Offen', 'Rund'], halskorn: .3, stich: [.88, .62, .54], ohr: { 'trans-down': 0.41, 'wing-incr': 0.97, 'scale-vert-incr': 0.05 }, iris: { innen: [84, 63, 47], aussen: [60, 47, 38], leder: [150, 130, 120] },
     haar: { kranz: [[60, -20], [77, -20], ...KRANZ.slice(2)], lang: [.062, .036, .014], stand: [.013, .0085, .003], wirr: .3, zurueck: 1, kamm: [-.55, 0, 0], grau: .5, tief: .62, karten: 1650, ansatz: [[0, 88, -20], [14, 88, -22], [28, 85, -34], [42, 79, -45], [53, 72, -58], [61, 64, -61], [65, 49, -51], [66, 34, -43], [68, 21, -44], [70, 11, -48], [73, -3, -55], [74, -16, -58]] } }, // gemessen: Geheimratsecken bis 6 cm hinter die Pupille
-  alte: { alt: 1, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/alte.json', halskorn: .45, zeichnung: 1, stich: [.95, .685, .58], ohr: { 'trans-down': 0.37, 'wing-incr': 0.72, 'scale-vert-incr': 0.01 }, iris: { innen: [104, 98, 88], aussen: [82, 76, 70], leder: [153, 132, 122] },
+  alte: { alt: 1, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/alte.json', mimik: ['Offen', 'Rund'], halskorn: .45, zeichnung: 1, stich: [.95, .685, .58], ohr: { 'trans-down': 0.37, 'wing-incr': 0.72, 'scale-vert-incr': 0.01 }, iris: { innen: [104, 98, 88], aussen: [82, 76, 70], leder: [153, 132, 122] },
     haar: { hell: 1, nacken: .45, kappe: .16, stapel: .45, hub: .55, voll: .5, welle: .5, je: 11, ab: .42, lang: .6, kraus: 80, wurzel: .16, ruhig: .7, ohr: 9, saum: 110, scheitel: 3, luft: 0, ansatz: [[0, 84, -14], [14, 83, -15], [28, 80, -20], [42, 77, -27], [51, 71, -32], [58, 59, -34], [63, 47, -36], [65, 36, -38], [68, 26, -42], [70, 12, -50], [72, -3, -54], [73, -17, -57]], knoten: { mass: [1, 1, 1.05], schub: [0, .02, .004] } } },
 };
 export const NAME = process.env.FIGUR ?? 'brachgaengerin', FIGUR = FIGUREN[NAME]; assert(FIGUR, 'Unbekannte Figur ' + NAME);
@@ -105,7 +105,9 @@ const AUSDRUCK = {
   Laecheln: { 'mouth-corner-puller': .5, 'eye-left-slit': .18, 'eye-right-slit': .18 },
   Ernst: { 'eyebrows-left-down': .6, 'eyebrows-right-down': .6, 'mouth-compression': .3, 'eye-left-slit': .15, 'eye-right-slit': .15 },
   Sorge: { 'eyebrows-left-inner-up': .7, 'eyebrows-right-inner-up': .7, 'mouth-depression': .25 },
-  Lippen: { 'mouth-compression': .9, 'mouth-retraction': .15 }, // zusammengepresst, bevor die Magd antwortet (D920)
+  // Sprechen (D934): Der Kiefer geht beim lautesten A rund 9 mm auf, bei O und U kommen die Lippen vor.
+  Offen: { 'mouth-open': .3 }, Rund: { 'mouth-pursing': .6, 'mouth-protusion': .35 },
+  Lippen: { 'mouth-compression': .45 }, /* Doppelt so stark und breit gezogen sah es wie Schmunzeln aus (D934). */ // zusammengepresst, bevor die Magd antwortet (D920)
 };
 export const SPIELORT = p => [-p[0] / 1000, 1.6524 + p[1] / 1000, -.076 - p[2] / 1000];
 
@@ -150,7 +152,7 @@ export function baueKopf(alt, plan = FIGUR) {
   const quelle = new Map(); F.forEach(q => q.forEach(i => quelle.set(i, [i]))); F.forEach((q, f) => { q.forEach((a, j) => quelle.set(a1.kante(a, q[(j + 1) % 4]), [a, q[(j + 1) % 4]])); quelle.set(a1.ab + f, q); });
   const ecke = (i, u) => {
     const s = i + '/' + u; if (merk.has(s)) return merk.get(s); const nr = aus.pos.length / 3; merk.set(s, nr);
-    const p = a2.X[i], z = z2.X[i], no = eins(N[i]), nz = eins(NZ[i]), g = new Map(); aus.pos.push(...p); aus.nor.push(...no); aus.uv.push(...u1.X[u]); aus.far.push(1, 1, 1); aus.lid.push(...sub(z, p)); aus.lidn.push(...sub(nz, no)); for (const f of F2) { aus.mimik.push(...sub(f.X[i], p)); aus.mimikn.push(...sub(eins(f.N[i]), no)); }
+    const p = a2.X[i], z = z2.X[i], no = eins(N[i]), nz = eins(NZ[i]), g = new Map(); aus.pos.push(...p); aus.nor.push(...no); aus.uv.push(...u1.X[u]); aus.far.push(...(u1.X[u][0] > .7 && u1.X[u][1] > .862 ? [.42, .26, .26] : [1, 1, 1])); /* Innenseite der Lippen im Schatten */ aus.lid.push(...sub(z, p)); aus.lidn.push(...sub(nz, no)); for (const f of F2) { aus.mimik.push(...sub(f.X[i], p)); aus.mimikn.push(...sub(eins(f.N[i]), no)); }
     for (const q of quelle.get(i)) { const b = gewicht(q); if (!b) continue; b.e.forEach((e, j) => { for (let k = 0; k < 4; k++) g.set(alt.gel[4 * e + k], (g.get(alt.gel[4 * e + k]) ?? 0) + Math.max(0, b.w[j]) * alt.gew[4 * e + k]); }); }
     const v = [...g].sort((a, b) => b[1] - a[1]).slice(0, 4), su = v.reduce((a, b) => a + b[1], 0); assert(su > 0, 'Ecke ohne Gewicht'); for (let k = 0; k < 4; k++) { aus.gel.push(v[k]?.[0] ?? 0); aus.gew.push((v[k]?.[1] ?? 0) / su); } return nr;
   };
@@ -167,7 +169,24 @@ export function baueKopf(alt, plan = FIGUR) {
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const o of gitter.get(((g[0] + a) * 512 + g[1] + b) * 512 + g[2] + c) ?? []) nimm(o);
     if (nah.length < 8 || nah[7][0] > ZELLE) { nah.length = 0; paare.forEach(nimm); } // weit vom Kopf oder Rand der Zelle: alle prüfen
     let W = 0; const d = [0, 0, 0], z = new Array(3 + 3 * MIMIK.length).fill(0), r = nah[0][0] + .0015; for (const [l, o] of nah) { const g = Math.exp(-((l / r) ** 2)); W += g; for (let k = 0; k < 3; k++) d[k] += g * o.d[k]; for (let k = 0; k < z.length; k++) z[k] += g * o.z[k]; } const m = z.map(v => v / W); return { ort: p.map((v, k) => v + d[k] / W), lid: m.slice(0, 3), mimik: m.slice(3) }; };
-  return { netz: aus, augen: augen.map(a => ({ mitte: SPIELORT(a.mitte), radius: a.radius / 1000, streuung: a.streuung })), verschiebe, plan: n, lidkante: n.lidkante.map(i => ({ i, p: a2.X[i], zu: z2.X[i] })), rest: n.rest };
+  return { netz: aus, augen: augen.map(a => ({ mitte: SPIELORT(a.mitte), radius: a.radius / 1000, streuung: a.streuung })), verschiebe, plan: n, lidkante: n.lidkante.map(i => ({ i, p: a2.X[i], zu: z2.X[i] })), lippen: n.lippen.map(i => ({ p: a2.X[i], weg: F2.flatMap(f => sub(f.X[i], a2.X[i])) })), rest: n.rest };
+}
+
+/**
+ * D934: Dunkle Mundhöhle und obere Zahnreihe hinter den Lippen, gewölbt wie sie. Beide stehen fest am Schädel: Beim Sprechen geht nur der Kiefer.
+ * Ohne sie sähe man durch den offenen Mund in den leeren Kopf. UV zeigt auf einen Punkt im Augenweiss, die Farbe steht in den Ecken.
+ */
+export function baueMund(lippen, gelenk, uv = [.12, .5]) {
+  const aus = { pos: [], nor: [], uv: [], far: [], gel: [], gew: [], idx: [], lid: [], lidn: [], mimik: [], mimikn: [] }, leer = new Array(3 * MIMIK.length).fill(0);
+  const halb = Math.max(...lippen.map(({ p }) => Math.abs(p[0]))), y0 = lippen.reduce((s, { p }) => s + p[1], 0) / lippen.length, vorn = Math.min(...lippen.map(({ p }) => p[2])), hinten = Math.max(...lippen.map(({ p }) => p[2]));
+  const winkel = s => lippen.reduce((m, l) => l.p[0] * s > m.p[0] * s ? l : m).weg; // Der Rand der Höhle geht mit dem Mundwinkel, sonst stäche er beim Lächeln durch.
+  const flaeche = (breit, spalten, reihen, tiefe, farbe, schale = false) => { const ab = aus.pos.length / 3;
+    reihen.forEach((dy, r) => { for (let c = 0; c <= spalten; c++) { const w = 2 * c / spalten - 1, rand = schale && Math.abs(w) === 1, u = schale && !rand ? w * 1.2 : w, x = u * breit, k = x / halb; aus.pos.push(x, y0 + (rand ? .3 * dy : dy), vorn + (hinten - vorn) * k * k + (rand ? .0012 : tiefe)); aus.nor.push(...eins([(schale ? -.7 : .7) * u, 0, -1])); aus.uv.push(...uv); aus.far.push(...farbe(r, c, Math.abs(u))); aus.gel.push(gelenk, 0, 0, 0); aus.gew.push(1, 0, 0, 0); aus.lid.push(0, 0, 0); aus.lidn.push(0, 0, 0); aus.mimik.push(...(rand ? winkel(Math.sign(w)) : leer)); aus.mimikn.push(...leer);
+      if (r && c) { const q = ab + r * (spalten + 1) + c, o = q - spalten - 1; aus.idx.push(o - 1, o, q, o - 1, q, q - 1); } } }); };
+  flaeche(halb * .99, 8, [.011, -.002, -.015], .011, () => [.10, .035, .035], true); // Seitlich bis an die Lippen: Schräg von der Seite sah man sonst am Rand vorbei.
+  // Zähne: oben Zahnfleisch, zur Seite dunkler, jede zweite Spalte eine Fuge.
+  flaeche(halb * .68, 12, [.004, .0005, -.0055], .0072, (r, c, u) => { const h = .72 * (c % 2 ? 1 : .78) * (1 - .6 * u); return r ? [.92 * h, .98 * h, h] : [.5 * h, .2 * h, .2 * h]; });
+  return aus;
 }
 
 /**

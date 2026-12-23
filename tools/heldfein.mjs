@@ -22,7 +22,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import sharp from 'sharp';
 import { ansatzabstand, ansatzmass, baueHaar, hebeKnoten, laufeAus, senkeKappe, haarbild, FELDER, VOLL } from './haarbau.mjs';
 import { baueKurzhaar } from './haarkurz.mjs';
-import { baueAugen, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
+import { baueAugen, baueMund, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
 import { augenbild, brauenhoehe, narbenabstand, zielhaut } from './menschhaut.mjs';
 import { raster } from './kleidbau.mjs';
 import { unterKragen } from './magdteile.mjs';
@@ -115,11 +115,12 @@ function verringere(n, dreiecke) {
 /** Unbenutzte Ecken fallen weg. */
 function raeume(n) {
   const neu = new Map(), aus = leer();
-  if (n.lid) { aus.lid = []; aus.lidn = []; } if (n.lage) aus.lage = []; if (n.steh) aus.steh = [];
+  if (n.lid) { aus.lid = []; aus.lidn = []; } if (n.lage) aus.lage = []; if (n.steh) aus.steh = []; if (n.mimik) { aus.mimik = []; aus.mimikn = []; }
+  const M = 3 * MIMIK.length; // Ohne diese beiden Felder verloren Magd, Alte, Bursche und Wirt alle Ausdrücke (D934).
   for (const i of n.idx) {
     if (!neu.has(i)) {
       neu.set(i, neu.size);
-      for (const [k, b] of [['pos', 3], ['nor', 3], ['uv', 2], ['far', 3], ['gel', 4], ['gew', 4], ...(n.lid ? [['lid', 3], ['lidn', 3]] : []), ...(n.lage ? [['lage', 1]] : []), ...(n.steh ? [['steh', 3]] : [])])
+      for (const [k, b] of [['pos', 3], ['nor', 3], ['uv', 2], ['far', 3], ['gel', 4], ['gew', 4], ...(n.lid ? [['lid', 3], ['lidn', 3]] : []), ...(n.lage ? [['lage', 1]] : []), ...(n.steh ? [['steh', 3]] : []), ...(n.mimik ? [['mimik', M], ['mimikn', M]] : [])])
         for (let j = 0; j < b; j++) aus[k].push(n[k][i * b + j]);
     }
     aus.idx.push(neu.get(i));
@@ -272,7 +273,7 @@ async function merke(name, eingaben, baue) {
   const wert = await baue(); mkdirSync(ordner, { recursive: true }); writeFileSync(datei, serialize(wert)); return wert;
 }
 const kopfknoten = studie.getRoot().listNodes().find(k => k.getName() === 'Kopf'), altkopf = lies(kopfknoten.getMesh().listPrimitives()[0], kopfknoten.getMesh()); let gebaut; const echt = () => gebaut ??= baueKopf(altkopf);
-const neukopf = await merke('kopf', [altkopf], () => { const { netz, augen, lidkante } = echt(); return { netz, augen, lidkante }; });
+const neukopf = await merke('kopf', [altkopf], () => { const { netz, augen, lidkante, lippen } = echt(); return { netz, augen, lidkante, lippen }; });
 const kopfgelenk = haut.listJoints().findIndex(g => g.getName() === 'Head');
 const ziehe = async (n, lid) => Object.assign(n, await merke('mit' + lid, [n.pos, altkopf.pos], () => { const { verschiebe } = echt(); for (let i = 0; i < n.pos.length; i += 3) { const v = verschiebe(n.pos.slice(i, i + 3)); for (let k = 0; k < 3; k++) { n.pos[i + k] = v.ort[k]; if (lid) n.lid[i + k] = v.lid[k]; } if (lid) (n.mimik ??= []).push(...v.mimik); } return lid ? { pos: n.pos, lid: n.lid, mimik: n.mimik } : { pos: n.pos }; }));
 /** Hals an den Körper der Figur: Magd unter ihren Kragensteg; beim Mann rückt der Halsansatz 2 cm tiefer, sein Kragen ist weiter (`KRAGENMASS`). Die Alte trägt keinen Kragen. */
@@ -552,8 +553,10 @@ async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wand
   }
   if (maske) m.setAlphaMode('MASK').setAlphaCutoff(maske);
   const acc = (typ, feld) => basis.createAccessor().setBuffer(puffer).setType(typ).setArray(feld);
+  // Orte auf 2^-16 m (höchstens 0,008 mm daneben): Runde Zweierbrüche packen meshopt ein Drittel kleiner als volle Kommazahlen (D934).
+  const orte = f => Float32Array.from(f, v => Math.round(v * 65536) / 65536);
   const p = basis.createPrimitive().setMaterial(m).setIndices(acc('SCALAR', n.pos.length / 3 < 65535 ? Uint16Array.from(n.idx) : Uint32Array.from(n.idx)));
-  p.setAttribute('POSITION', acc('VEC3', Float32Array.from(n.pos)));
+  p.setAttribute('POSITION', acc('VEC3', orte(n.pos)));
   p.setAttribute('NORMAL', acc('VEC3', Float32Array.from(n.nor)));
   if (m.getBaseColorTexture() || m.getNormalTexture()) p.setAttribute('TEXCOORD_0', acc('VEC2', Float32Array.from(n.uv)));
   if (web) { const [w, h] = m.getBaseColorTexture().getSize(); p.setAttribute('TEXCOORD_1', acc('VEC2', Float32Array.from(massspur(n, w, h)))); }
@@ -567,11 +570,11 @@ async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wand
   p.setAttribute('WEIGHTS_0', acc('VEC4', Float32Array.from(n.gew)));
   const netz = basis.createMesh(name).addPrimitive(p);
   if (n.lid) {
-    p.addTarget(basis.createPrimitiveTarget('Lidschluss').setAttribute('POSITION', acc('VEC3', Float32Array.from(n.lid)))
+    p.addTarget(basis.createPrimitiveTarget('Lidschluss').setAttribute('POSITION', acc('VEC3', orte(n.lid)))
       .setAttribute('NORMAL', acc('VEC3', Float32Array.from(n.lidn))));
-    const b = 3 * MIMIK.length, z = n.pos.length / 3, // Unter 0,03 mm und 1,5 Grad null, der Rest auf 0,01 mm und 1/64 gerundet: Die Formen packen auf ein Drittel, zu sehen ist es nicht.
+    const b = 3 * MIMIK.length, z = n.pos.length / 3, // Unter 0,03 mm und 1,5 Grad null, der Rest auf 2^-16 m und 1/64 gerundet: Die Formen packen auf ein Drittel, zu sehen ist es nicht.
       wahl = (f, q, raster, klein) => Float32Array.from({ length: 3 * z }, (_, i) => { const o = b * Math.floor(i / 3) + 3 * q; return Math.hypot(f[o], f[o + 1], f[o + 2]) < klein ? 0 : Math.round(f[o + i % 3] / raster) * raster; });
-    if (n.mimik) MIMIK.forEach((name, q) => p.addTarget(basis.createPrimitiveTarget(name).setAttribute('POSITION', acc('VEC3', wahl(n.mimik, q, 1e-5, 3e-5))).setAttribute('NORMAL', acc('VEC3', wahl(n.mimikn, q, 1 / 64, .026)))));
+    if (n.mimik) MIMIK.forEach((name, q) => p.addTarget(basis.createPrimitiveTarget(name).setAttribute('POSITION', acc('VEC3', wahl(n.mimik, q, 2 ** -16, 3e-5))).setAttribute('NORMAL', acc('VEC3', wahl(n.mimikn, q, 1 / 64, .026)))));
     const namen = ['Lidschluss', ...(n.mimik ? MIMIK : [])]; netz.setExtras({ targetNames: namen }).setWeights(namen.map(() => 0));
   }
   held.addChild(basis.createNode(name).setMesh(netz).setSkin(haut));
@@ -766,7 +769,7 @@ function kopfteil(t, art, [x, y, w, h], [u0, v0, u1, v1], farbe = true) {
     const T = [0, 0, 0]; let m = 0; for (let y = 900; y < 1300; y += 4) for (let x = 330; x < 690; x += 4) { m++; for (let k = 0; k < 3; k++) T[k] += felder.farbe[3 * (y * AB + x) + k]; }
     await maleHaende(magdhand.haende, magdhand.orte, felder, AB, T.map((v, k) => v / m * [.97, 1.06, 1.1][k]), PLATZ, NEU ? .4 : 1); kopfteil(teil('Haende/MI_Regular_Female'), 1, [0, 0, AB, AH], [0, 0, 1, 1]);
   }
-  const augen = teil('Augapfel_L'), HALB = 13; setze('farbe', augenbild(440, 440 / (2 * HALB)), 1064, 840, 440, 440); for (let y = 840; y < 858; y++) for (let x = 1064; x < 1082; x++) felder.farbe.set([148, 114, 104], 3 * (y * AB + x)); // Ecke: Tränenfilm
+  const augen = teil('Augapfel_L'), HALB = 13; if (MIMIK.includes('Offen')) dazu(augen.n, baueMund(neukopf.lippen, kopfgelenk)); setze('farbe', augenbild(440, 440 / (2 * HALB)), 1064, 840, 440, 440); for (let y = 840; y < 858; y++) for (let x = 1064; x < 1082; x++) felder.farbe.set([148, 114, 104], 3 * (y * AB + x)); // Ecke: Tränenfilm
   const fuelle = (x, y, w, h, rau) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) felder.rau.set([255, Math.round(rau * 255), 0], (j * AB + i) * 3); };
   fuelle(1050, 826, 468, 468, .16); fuelle(1050, 1320, 200, 400, .6);
   kopfteil(augen, .5, [1064, 840, 440, 440], [0, 0, 1, 1]);

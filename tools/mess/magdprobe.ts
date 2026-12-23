@@ -15,6 +15,7 @@
  * haarrand  harter gegen weichen Haarrand (D932): Bilder, Kriechen der Kanten nur mit der Figur im Bild, Bildzeit
  * gang      Gehen und Rennen der Brachgängerin, alte gegen neue Kleidung; `--held=` ist hier die alte Fassung (D923)
  * tafel     alle fünf Figuren ganz, vorn und im Profil, gleiche Kamera, `klartag`; der Wirt in seiner Stube (D932)
+ * mimik     jede Gesichtsform einzeln bei Magd, Alter und Bursche (D934)
  * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
  * bildzeit  Brachgängerin, Magd und feiner Wolf zusammen im Bild, ohne Bildschirmtakt: ohne, mit, mit, ohne feine Magd. „Ohne“ sperrt nur ihre Datei
  */
@@ -233,6 +234,18 @@ const FAELLE: Record<string, () => Promise<void>> = {
     for (const [n, blick] of [['ganz', { weg: [0, .03, 1], ab: 2.6, fov: 40, tief: .5 }], ...PORTRAET.map(([n, weg]) => [n, { weg, ab: 1.3, fov: 25 }] as const)] as const) { await w.evaluate((b: unknown) => { (window as any).__stube = b; }, blick); await w.waitForTimeout(600); await w.locator('canvas').last().screenshot({ path: `${ziel}/tafel-wirt-${n}.png` }); }
     await b.close();
   },
+  /** D934: Jede Form des Gesichts einzeln, voll ausgeschlagen, aus der Nähe. Gesetzt unmittelbar vor dem Zeichnen, sonst überschriebe sie der Lidschlag. */
+  async mimik() {
+    const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); await s.waitForTimeout(6000);
+    for (const wer of ['magd', 'alte', 'bursche']) {
+      await blicke(s, { wer, kopf: true, weg: [-.45, 0, 1], ab: .62, fov: 32 });
+      for (const form of ['Ruhe', 'Laecheln', 'Ernst', 'Sorge', 'Lippen', 'Offen', 'Rund']) {
+        const da = await s.evaluate(([w, f]: string[]) => { let k: any; (window as any).__figur(w).getObjectByName('Nahfigur')?.traverse((o: any) => { if (o.name === 'Kopf') k = o; }); if (!k) return false; k.onBeforeRender = () => { k.morphTargetInfluences.fill(0); const i = k.morphTargetDictionary[f!]; if (i !== undefined) k.morphTargetInfluences[i] = 1; }; return f === 'Ruhe' || f! in k.morphTargetDictionary; }, [wer, form]);
+        if (!da) { melde('fehlt', wer, form); continue; } await s.waitForTimeout(180); await s.screenshot({ path: `${ziel}/mimik-${wer}-${form}.png`, clip: { x: 420, y: 120, width: 600, height: 660 } });
+      }
+    }
+    await b.close();
+  },
   /** D933: Bildzeit im offenen Gespräch ohne Bildschirmtakt, Spielkamera gegen Nahkamera, hin und zurück. */
   async gespraechzeit() {
     const wolf = meter(STUECK.wolf.bach.ort); let ort: [number, number] | null = null;
@@ -250,9 +263,9 @@ const FAELLE: Record<string, () => Promise<void>> = {
     for (const [art, zusatz] of [['alt', ''], ['nah', '&gespraechsnah=1']] as const) {
       s = await lade(b, amBach([x - wolf[0], z - wolf[1]]), false, '&stimmung=klartag' + zusatz); await warteNah(s); await s.waitForTimeout(2500);
       const lage = () => s.evaluate(() => { let k: any; (window as any).__szene.traverse((q: any) => { if (q.isPerspectiveCamera) k ??= q; }); const h = (window as any).__figur('magd').getObjectByName('Head').matrixWorld.elements; return { fenster: !!document.querySelector('[role="dialog"][data-knoten]'), kopf: h.slice(12, 15).map((v: number) => +v.toFixed(2)), kamera: k && [k.position.x, k.position.y, k.position.z, k.fov].map((v: number) => +v.toFixed(2)) }; });
-      await s.screenshot({ path: `${ziel}/kamera-${art}-0.png` }); const f = film(s, `kamera-${art}`, 11); await s.waitForTimeout(400); await s.keyboard.press('KeyF');
+      await s.screenshot({ path: `${ziel}/kamera-${art}-0.png` }); const f = film(s, `kamera-${art}`, 13); await s.waitForTimeout(400); await s.keyboard.press('KeyF');
       for (const [i, w] of [[1, 450], [2, 450], [3, 1600]] as const) { await s.waitForTimeout(w); await s.screenshot({ path: `${ziel}/kamera-${art}-${i}.png` }); } melde(art, await lage());
-      await s.keyboard.press('Enter'); await s.waitForTimeout(2000); await s.screenshot({ path: `${ziel}/kamera-${art}-4.png` }); await s.keyboard.press('Escape'); await s.waitForTimeout(2000); await s.screenshot({ path: `${ziel}/kamera-${art}-5.png` }); melde(art, 'danach', await lage()); await f; await s.context().close();
+      await s.keyboard.press('Enter'); await s.waitForTimeout(1200); await s.screenshot({ path: `${ziel}/kamera-${art}-4.png` }); await s.waitForTimeout(2600); await s.keyboard.press('Escape'); await s.waitForTimeout(2000); await s.screenshot({ path: `${ziel}/kamera-${art}-5.png` }); melde(art, 'danach', await lage()); await f; await s.context().close();
     }
     await b.close();
   },
