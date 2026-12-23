@@ -15,7 +15,8 @@
  */
 import * as THREE from 'three';
 import { ABFLUSS_KORN, ABFLUSS_WAND, ABFLUSS_WAND_VERTEX } from './hausabfluss.js';
-import { BAUWELT_AN, WELTVERFALL_AN, WELTLOOK_AN, HAUS_ECHT, HAUSFRONT_AN, HOF_AN, HAUS_SHADER_SPAR_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN } from './echt.js';
+import { AUSBAU_FARBE } from './hausausbau.js';
+import { HAUSAUSBAU_AN, BAUWELT_AN, WELTVERFALL_AN, WELTLOOK_AN, HAUS_ECHT, HAUSFRONT_AN, HOF_AN, HAUS_SHADER_SPAR_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN } from './echt.js';
 import { bueschelTextur } from './laubkarten.js';
 import { HAUSFRONT_PARS, HAUSFRONT_FARBE } from './hausfront.js';
 import { hofTextur, hofUniforms, HOF_HAUS_PARS, HOF_HAUS_FARBE, HOF_HAUS_NORMAL } from './hofmaterial.js';
@@ -984,7 +985,9 @@ float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.
   }
   ${HAUS_SHADER_SPAR_AN ? `vec2 scanGradX = dFdx(scanP), scanGradY = dFdy(scanP);
   if (scanR < 3.5 && !hofVoll) diffuseColor.rgb *= scanLiesGrad(uScanFarbe, scanP, scanR, scanGradX, scanGradY).rgb * 2.0;` : ''}
-${nahrelief ? 'diffuseColor.rgb *= 1.0 - fugenschatten*.39;' : ''}
+  ${HAUSAUSBAU_AN ? `// Der Putzscan wiederholt sich alle paar Meter; seine Flecken treten zurück, die großen Lagen kommen aus AUSBAU_FARBE.
+  if (scanR < .5) diffuseColor.rgb = mix(vColor.rgb, diffuseColor.rgb, .14);` : ''}
+${nahrelief ? `diffuseColor.rgb *= 1.0 - fugenschatten*${HAUSAUSBAU_AN ? '(scanR < .5 ? .06 : .39)' : '.39'};` : ''}
 ${BAUWELT_AN ? verfall : ''}
 ${moor ? MOOR_HUETTEN_FARBE : ''}
 ${deckziegel ? 'diffuseColor.rgb *= ziegelLicht;' : ''}
@@ -1030,6 +1033,7 @@ ${WELTLOOK_AN && BAUWELT_AN ? /* glsl */ `
     diffuseColor.rgb *= mix(vec3(1),vec3(.90,.77,.64)*(.98+.25*ton-.52*kerbe),nah);
     blockFlanke = (.58*smoothstep(.72,.93,lage) - .55*(1.0-smoothstep(.04,.25,lage)))*nah;
   }` : ''}
+${HAUSAUSBAU_AN && BAUWELT_AN ? AUSBAU_FARBE : ''}
 ${deckziegel ? WERKSTOFF_FARBE : ''}
 ${pom ? POM_FUGE : ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -1055,7 +1059,7 @@ ${deckziegel ? 'if (stoffAnteil > .003) normal = normalize(normal + stoffRelief)
 ${putzbruch ? 'normal = substratNormale(normal, vViewPosition, -.019*wandAusbruch*(1.0-efeuDeckung)*(1.0-smoothstep(.025,.075,verfallPixel)), faceDirection);' : ''}
 ${substrat ? 'normal = substratNormale(normal, vViewPosition, fassadenRelief * (1.0 - smoothstep(9.0,32.0,length(vViewPosition))), faceDirection);' : ''}`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  if (scanR > 1.5 && scanR < 2.5) roughnessFactor = ${nahrelief ? '.80 + .16*fugenschatten' : '0.72'};
+  if (scanR > 1.5 && scanR < 2.5) roughnessFactor = ${HAUSAUSBAU_AN ? '.95' : nahrelief ? '.80 + .16*fugenschatten' : '0.72'};
 ${moor ? 'if (scanR > 1.5 && scanR < 2.5) roughnessFactor = mix(.87,.98,moorMoos);' : ''}
 ${HOF_AN ? 'if (scanR < 3.5) roughnessFactor = mix(roughnessFactor, clamp(hofArm.g, 0.5, 1.0), hofHausAnteil);' : ''}${BAUWELT_AN ? '\n  roughnessFactor = mix(roughnessFactor, 0.65, efeuDeckung);' : ''}
   ${deckziegel ? 'roughnessFactor = mix(roughnessFactor,stoffRauheit,stoffAnteil);' : ''}
@@ -1136,7 +1140,7 @@ ${HOF_ZIELTREUE_AN ? /* glsl */ `
   totalEmissiveRadiance += uGlutFarbe * (vGlut * uGlut);
 `);
   };
-  material.customProgramCacheKey = () => 'brachland-haus-glut-v2' + (moor ? '-moor' : '') + (abfluss ? '-rohr' : '') + (scans ? '-scans' : '') + (pom && scans ? '-pom' : nahrelief ? '-nahrelief' : '') + (BAUWELT_AN ? '-verfall' : '') + (WELTVERFALL_AN ? '-weltverfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
+  material.customProgramCacheKey = () => 'brachland-haus-glut-v2' + (HAUSAUSBAU_AN ? '-ausbau' : '') + (moor ? '-moor' : '') + (abfluss ? '-rohr' : '') + (scans ? '-scans' : '') + (pom && scans ? '-pom' : nahrelief ? '-nahrelief' : '') + (BAUWELT_AN ? '-verfall' : '') + (WELTVERFALL_AN ? '-weltverfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
   if (milbinger) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + '-milbingerdetail' + (substrat ? '-substrat' : '');

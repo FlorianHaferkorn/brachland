@@ -25,6 +25,7 @@ import { mitRegionslicht } from '../world/regionslicht.js';
 import { uferlicht } from '../world/uferlicht.js';
 import { LICHTUNG_AN, lichteBaeume, stammfuss } from '../world/lichtung.js';
 import { Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
+import { aufSteg } from '../world/bachsteg.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
 import { useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
@@ -53,7 +54,7 @@ import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spiel
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
 import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STREU_NACHZIEHEN, STREU_RADIUS as KLEIN_STREU_RADIUS } from '../world/streuung.js';
-import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
+import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
 import { BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
@@ -98,6 +99,8 @@ import { baueMoorgrabensaum } from '../world/moorgraben.js';
 import { lageDerKlause, baueKammer, type Klause } from '../world/biberklause.js';
 import { felsoberflaeche, entsorgeFelsoberflaeche } from '../world/felsoberflaeche.js';
 import { findeKlippen, baueKlippenGeometrie, KLIPPEN_VARIANTEN, type Klippe } from '../world/klippen.js';
+import { setzeFenstersammler, type Fensterplatz } from '../world/hausausbau.js';
+import { Hausnahschicht } from './Hausnahschicht.js';
 import { baueHausMaterial } from '../world/hausmaterial.js';
 import { baueWasserMaterial, baueWegMaterial, type WasserReflexProbe } from '../world/bandmaterial.js';
 import { baueStrassenkulissen } from '../world/strassenkulisse.js';
@@ -132,8 +135,9 @@ import { bestimmeHofhaeuser } from '../world/hofhaeuser.js';
 import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofgruenwahl.js';
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
+import { baueMargeriten } from '../world/margeriten.js';
 import { himmelslicht } from '../world/sonnenlauf.js';
-import { SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { HAUSAUSBAU_AN, SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
 import { HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -1175,6 +1179,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
   const hausPuffer = useRef<Kachelpuffer>(new Map());
   /** D358: Efeukarten je Hauskachel; `stand` zählt Änderungen, die Schicht baut danach neu. */
+  const fensterplaetze = useRef({ je: new Map<string, Fensterplatz[]>(), stand: 0 });
   const efeuKarten = useRef({ je: new Map<string, EfeuKarte[]>(), stand: 0 });
   const bandPuffer = useRef(new Map<string, { quellen: THREE.BufferGeometry[]; geometrien: THREE.BufferGeometry[] }>());
   const [teile, setTeile] = useState<{ weg: THREE.BufferGeometry[];
@@ -1220,6 +1225,8 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     // D290: LoD2-Silhouette je Gebäude (gleiche Reihenfolge wie `welt.gebaeude`; nur für die Region, zu der die Datei passt).
     const karten: EfeuKarte[] = [];
     if (EFEUKARTEN_AN) setzeEfeuSammler(kk => { karten.push(kk); });
+    const fenster: Fensterplatz[] = [];
+    if (HAUSAUSBAU_AN) setzeFenstersammler(f => { fenster.push(f); });
     const geb = baueGebaeude(welt, boden, indizes.map(i => {
       const g = welt.gebaeude[i];
       // D291: Fassaden-Steckbrief, dessen Punkt im Grundriss liegt.
@@ -1230,6 +1237,11 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
       mitte: HOF_UNIFORM.mitte.value.toArray(),
       vorne: [-HOF_UNIFORM.achse.value.y, HOF_UNIFORM.achse.value.x],
     } : undefined), moor);
+    if (HAUSAUSBAU_AN) {
+      setzeFenstersammler(null);
+      fensterplaetze.current.je.set(`${k.ix}:${k.iz}`, fenster);
+      fensterplaetze.current.stand++;
+    }
     if (EFEUKARTEN_AN) {
       setzeEfeuSammler(null);
       const feld = `${k.ix}:${k.iz}`;
@@ -1394,6 +1406,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     {teile.haus.map((g, i) => (
       <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} castShadow receiveShadow />
     ))}
+    {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
   </FesteNetze>;
 }
@@ -3278,7 +3291,7 @@ function BauwerkFernruecken({ bauwerk, teil }: { bauwerk: Bauwerk; teil: 'bergru
             .replace('#include <color_fragment>', `#include <color_fragment>
               float tal = smoothstep(115., 900., vHangTiefe);
               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .20, .195), .34 * tal);
-              ${MULDENSTOFF_AN ? '// D755: Warmer Dunst wie im Zielbild statt blauer Kante.\n float fernhell = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(fernhell, .2, .35) * vec3(.98, .86, .58), .85);' : ''}
+              ${MULDENSTOFF_AN ? '// D755: Warmer Dunst wie im Zielbild statt blauer Kante.\n float fernhell = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(fernhell, .165, .35) * vec3(.98, .88, .60), .85);' : ''}
             `);
         };
         material.customProgramCacheKey = () => 'fernhang-dop-566';
@@ -3538,8 +3551,13 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
       m.side = THREE.DoubleSide;
       if (m.transparent || m.alphaTest > 0 || m.map) { m.transparent = false; m.alphaTest = Math.max(m.alphaTest, 0.5); m.depthWrite = true; }
       if (basis.name === 'Laubstreu') laubumriss(m);
-      // D755: Altes Efeulaub ist dunkler als der Scan; gemessen am Zielbild 26/22/15 gegen 37/39/17.
-      if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde' && basis.name.startsWith('Efeu')) m.color.multiply(new THREE.Color(.48, .34, .72));
+      // D755: Zwischen dichtem Efeulaub kommt wenig Himmelslicht an, im Schatten steht er deshalb fast schwarz. In der Sonne
+      // bleibt er grün. Gemessen am Zielbild im Schatten 28/24/16.
+      if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde' && basis.name.startsWith('Efeu')) {
+        m.color.multiply(new THREE.Color(.92, .80, .84));
+        m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vec3(.52, .43, .80);'); };
+        m.customProgramCacheKey = () => 'efeu-755';
+      }
       ortlicht?.(m, basis.name.startsWith('Efeu') ? 'blatt' : 'halm');
       kopien.set(basis, m);
       return m;
@@ -3593,6 +3611,13 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
         gruppe.add(feld); felder.push({ mesh: feld, kugeln, mitte: feld.boundingSphere!.center.clone(), anzahl: idx.length, basis, orte, reihenfolge, belegung: reihenfolge.slice(), abstand2: new Float64Array(idx.length), sortiert: false, entfernung: 0, rang: felder.length });
       }
     });
+    if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde') {
+      const boden: THREE.Vector3[] = [];
+      for (const { mesh } of felder) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m4); boden.push(new THREE.Vector3().setFromMatrixPosition(m4)); }
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .8 });
+      const blueten = baueMargeriten(boden, bauwerk.ursprung, m);
+      kopien.set(m, m); gruppe.add(blueten);
+    }
     gibKampfsicht(gruppe, m => !m.name.startsWith('Efeu'));
     return { objekt: gruppe, felder, nachAbstand: [...felder], kopien };
   }, [scene, ortlicht]);
@@ -3774,12 +3799,12 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
           if (NORMAL_MESSLAUF !== null && basis.normalMap) probe.normalScale.setScalar(NORMAL_MESSLAUF);
           if (ufer) uferstein(probe);
           else if (stoff) {
-            // Das gebackene Relief ist doppelt so tief wie im Zielbild: Fugen standen schwarz, Steine lasen sich als Knollen.
-            if (/^(Mauer|Stuetzmauer)/.test(o.name)) { probe.normalScale.setScalar(/^MauerB/.test(o.name) ? .8 : .5); probe.color.setScalar(1.4); }
+            if (/^(Mauer|Stuetzmauer)/.test(o.name)) { probe.color.setScalar(1.4); mauerton(probe, wandachse(o.geometry as THREE.BufferGeometry, o.matrixWorld)); }
             else if (/moos|Moos/.test(o.name)) probe.color.setRGB(2.4, 2.0, 1.7);
-            else if (/^Fels/.test(o.name)) felskorn(probe);
+            else if (/^Fels/.test(o.name)) felskorn(probe, /^Fels0$/.test(o.name));
           }
           if (nass) uferlicht(probe);
+          if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde') ruhigerSchatten(probe);
           ortlicht?.(probe);
           kerne.push(probe);
           o.material = probe;
@@ -4957,7 +4982,7 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
       sw.tempo = 0;
       return;
     }
-    const tiefe = wasserAmStart?.watTiefe ?? wasserfeld.wasserTiefe(p.x, p.z);
+    const tiefe = wasserAmStart?.watTiefe ?? (aufSteg(feld, p.x, p.z) ? 0 : wasserfeld.wasserTiefe(p.x, p.z));
     const lauf = sprint.current;
     let rohX = blickX * e.vor + Math.cos(g) * e.seit;
     let rohZ = blickZ * e.vor - Math.sin(g) * e.seit;
@@ -5125,7 +5150,7 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
     // und der Tiefgang zieht sie so weit hinunter, dass nur Kopf und Schultern
     // herausschauen. Weich nachgeführt, sonst schnellt sie am Ufer hoch.
     const wehrlot = nahwasser(p.x, p.z, boden);
-    const tiefeHier = wehrlot?.watTiefe ?? wasserfeld.wasserTiefe(p.x, p.z);
+    const tiefeHier = wehrlot?.watTiefe ?? (aufSteg(feld, p.x, p.z) ? 0 : wasserfeld.wasserTiefe(p.x, p.z));
     const gemessen = wehrlot === undefined ? undefined
       : mitTauchzeug || imTauchgang ? lotAn(p.x, p.z, boden, tiefeHier, wehrlot?.pegelY) : null;
     const spiegel = gemessen ? gemessen.schwimmY + SCHWIMM_TIEFGANG
