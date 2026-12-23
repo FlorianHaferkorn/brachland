@@ -47,7 +47,7 @@ legeGestaltAn(scene, STANDARD_HELD, 'oberflaeche');
 // Haarkarten: `haarbau.mjs` baut sie bis 19 mm breit, breiter wären es Platten. Kappe und Knoten sind geschlossene Flächen und zählen nicht.
 {
   const haar = netze.find(o => o.name === 'Haar_Long')!, idx = haar.geometry.index!, e = [0, 1, 2].map(() => new THREE.Vector3());
-  let breit = 0, karten = 0, falsch = 0; const nn = haar.geometry.attributes.normal, n = new THREE.Vector3(), g = new THREE.Vector3(); const uv = haar.geometry.attributes.uv, mat = haar.material as THREE.MeshStandardMaterial, versatz = mat.map!;
+  let breit = 0, karten = 0, falsch = 0; const nn = haar.geometry.attributes.normal, n = new THREE.Vector3(), g = new THREE.Vector3(); const uv = haar.geometry.attributes.uv, [mat, rand] = haar.material as unknown as THREE.MeshStandardMaterial[], versatz = mat.map!;
   versatz.updateMatrix(); const feld = (i: number) => new THREE.Vector2(uv.getX(i), uv.getY(i)).applyMatrix3(versatz.matrix).x * 8;
   for (let i = 0; i < idx.count; i += 3) {
     e.forEach((v, k) => v.fromBufferAttribute(haar.geometry.attributes.position, idx.getX(i + k)));
@@ -58,6 +58,7 @@ legeGestaltAn(scene, STANDARD_HELD, 'oberflaeche');
     if (g.crossVectors(e[1].sub(e[0]), e[2].sub(e[0])).dot(n) < 0) falsch++;
   }
   assert(karten > 12000, `nur ${karten} Kartendreiecke`); assert.equal(breit, 0, `Haar: ${breit} Dreiecke breiter als 19,5 mm`); assert(mat.alphaTest > .3, 'Karten ohne Ausschnitt');
+  assert(rand!.transparent && !rand!.depthWrite && rand!.alphaTest < .1 && haar.geometry.groups.length === 2, 'D932: weicher Haarrand fehlt');
   // Beidseitiges Material dreht die Normale der Rückseite um: Verkehrt gewickelte Karten werden schwarz oder glänzen silbern.
   assert(falsch < karten * .03, `${falsch} von ${karten} Kartendreiecken verkehrt gewickelt`);
   // Das Strähnenbild deckt am Ansatz mehr als an der Spitze, einzelne Haare bleiben licht.

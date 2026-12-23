@@ -61,7 +61,7 @@ const BEWOHNER_GESTALT: Record<string, { koerper: 'm' | 'w'; kleid: 'waldlaeufer
  */
 const FEINE_BEWOHNER: Partial<Record<string, { figur: string; datei: string; haut: number; haarfarbe: string }>> = {
   'dorf-magd': { figur: 'magd', datei: 'w-magd', haut: .28, haarfarbe: '#38322c' },
-  'dorf-bursche': { figur: 'bursche', datei: 'm-bursche', haut: .28, haarfarbe: '#4a3828' },
+  'dorf-bursche': { figur: 'bursche', datei: 'm-bursche', haut: .28, haarfarbe: '#453b31' },
   'dorf-wirt': { figur: 'wirt', datei: 'm-wirt', haut: .28, haarfarbe: '#5e5146' },
   'dorf-alte': { figur: 'alte', datei: 'w-alte', haut: .28, haarfarbe: '#8d867a' },
 };
@@ -539,6 +539,25 @@ export function legeGestaltAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail
 }
 
 /**
+ * D932: Haarkarten enden hart an ihrer Deckschwelle und stehen ohne Kantenglättung als Treppen da. Ein zweiter Durchgang
+ * derselben Karten zeichnet die dünnen Ränder darüber, halbdurchsichtig und ohne Tiefe: Die harte Fläche verdeckt weiter
+ * richtig, die Spitzen laufen aus. `?haarrand=0` zeigt den harten Rand zum Vergleich.
+ */
+function weicherHaarrand(m: THREE.Mesh, hart: THREE.MeshStandardMaterial): void {
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('haarrand') === '0') return;
+  const weich = hart.clone();
+  weich.userData = { haarrand: true };
+  weich.transparent = true; weich.depthWrite = false; weich.forceSinglePass = true;
+  weich.alphaTest = .03; weich.alphaToCoverage = false; hart.alphaTest = HAARSCHWELLE;
+  figurShader(weich, null, null, false, true);
+  const anzahl = m.geometry.index?.count ?? m.geometry.getAttribute('position').count;
+  m.geometry.clearGroups(); m.geometry.addGroup(0, anzahl, 0); m.geometry.addGroup(0, anzahl, 1);
+  m.material = [hart, weich];
+}
+/** Ab dieser Deckung zählt eine Haarkarte als feste Fläche, darunter als weicher Rand. */
+const HAARSCHWELLE = .5;
+
+/**
  * Wahl auf ein geladenes Gestalt-Modell legen: Frisur/Bart sichtbar, Haut und Haar getönt. Klont
  * die Materialien beim ersten Mal — mehrere Figuren aus derselben Datei teilen sonst die Farbe.
  */
@@ -572,12 +591,14 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
       if (/Hair/.test(mn)) {
         mat.color.copy(haar);
         if (n.startsWith('Haar_')) {
+          if (mat.userData.haarrand) { mat.color.multiplyScalar(4.3); figurShader(mat, null, null, false, true); continue; }
           mat.roughness = Math.max(mat.roughness, mat.alphaTest ? .74 : .79);
           // D760: Haarkarten der feinen Fassung. Die Deckung glättet ihre Kanten mit dem vorhandenen MSAA.
           mat.alphaToCoverage = mat.alphaTest > 0;
           // Das Strähnenbild trägt nur Helligkeit und mittelt linear rund 0,4. Ohne Ausgleich läge das Haar weit unter der gewählten Farbe.
           if (mat.alphaTest) mat.color.multiplyScalar(4.3);
           figurShader(mat, null, null, false, true);
+          if (mat.alphaTest && !Array.isArray(m.material)) weicherHaarrand(m, mat);
           continue;
         }
       }

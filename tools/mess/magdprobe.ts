@@ -12,6 +12,10 @@
  * wechselrest  wie `wechsel` für Bursche und Alte am Bach (D929)
  * paar      Bursche, Alte und Wirt im Spiel ohne und mit den neuen Modellen, gleiche Kamera (D929)
  * kanten    Haar von Magd, Bursche und Alter ohne Glättung, mit `?kanten=msaa4` und `smaa` (D739); kantenzeit misst die Bildzeit dazu
+ * haarrand  harter gegen weichen Haarrand (D932): Bilder, Kriechen der Kanten nur mit der Figur im Bild, Bildzeit
+ * gang      Gehen und Rennen der Brachgängerin, alte gegen neue Kleidung; `--held=` ist hier die alte Fassung (D923)
+ * tafel     alle fünf Figuren ganz, vorn und im Profil, gleiche Kamera, `klartag`; der Wirt in seiner Stube (D932)
+ * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
  * bildzeit  Brachgängerin, Magd und feiner Wolf zusammen im Bild, ohne Bildschirmtakt: ohne, mit, mit, ohne feine Magd. „Ohne“ sperrt nur ihre Datei
  */
 import { execFileSync } from 'node:child_process';
@@ -190,6 +194,87 @@ const FAELLE: Record<string, () => Promise<void>> = {
       const z: number[] = await s.evaluate(() => new Promise(ok => { const t: number[] = []; let v = performance.now(); const f = (n: number) => { t.push(n - v); v = n; if (t.length < 700) requestAnimationFrame(f); else ok(t.slice(1).sort((x, y) => x - y)); }; requestAnimationFrame(f); }));
       melde('Bildzeit', art, 'Median', z[z.length >> 1]!.toFixed(2), 'ms, 95 %', z[Math.floor(z.length * .95)]!.toFixed(2), 'ms', await bildlast(s)); await s.context().close(); }
     ersatz = null; await c.close();
+  },
+  /** D932: Kleidung der Spielfigur im Gehen und Rennen, klarer Tag, Kamera läuft schräg hinten und seitlich mit. `--held=<glb>` ist hier die alte Fassung. */
+  async gang() {
+    if (!HELDNEU) throw new Error('--held=<glb> (alte Fassung) fehlt');
+    const b = await starte(false), wolf = meter(STUECK.wolf.bach.ort);
+    for (const art of ['alt', 'neu']) {
+      ersatz = art === 'alt' ? HELDNEU : null;
+      // Auf der offenen Wiese beginnen, im Wald davor war die Figur schwarz.
+      for (const [gangart, weg, start] of [['gehen', [.75, .12, -1], [-32, 25]], ['rennen', [1, .1, -.25], [-46, 36]]] as const) {
+      const s = await lade(b, amBach([...start]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForTimeout(4000);
+      const ort = () => s.evaluate(() => { const g = (window as any).__figur('held'); return { x: g.parent.position.x, z: g.parent.position.z, gier: g.rotation.y }; });
+        const p = await ort(); if (gangart === 'rennen') await s.keyboard.down('ShiftLeft'); await blicke(s, { wer: 'held', weg, hoch: .95, ab: 3 });
+        const lauf = laufeBrowserSpielweg(s, { blick: p.gier, punkte: [[p.x, p.z], [wolf[0] - 3, wolf[1] + 3.4]] } as any, { zeitlimitMs: 7000 } as any).then((x: any) => x.fehler ?? 'angekommen', (f: Error) => f.message);
+        await s.waitForTimeout(1200); const v = await ort(), t = Date.now(); await film(s, `gang-${gangart}-${art}`, 4); const n = await ort(); melde(gangart, art, (Math.hypot(n.x - v.x, n.z - v.z) / (Date.now() - t) * 1000).toFixed(2), 'm/s', String(await lauf).slice(0, 80)); if (gangart === 'rennen') await s.keyboard.up('ShiftLeft'); await s.context().close();
+      }
+    }
+    ersatz = null; await b.close();
+  },
+  /** D932: die fünf feinen Figuren im klaren Tag aus der Sicht ihrer Vorlagen: ganze Figur, Gesicht von vorn und im Halbprofil. Der Wirt steht in seiner Stube mit deren Licht. */
+  async tafel() {
+    const b = await starte(false), wirt = meter(JSON.parse(readFileSync('content/orte/dorf-wirt.json', 'utf8')).ort), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForTimeout(6000);
+    await s.evaluate(() => (window as any).__szene.traverse((o: any) => { if (o.userData.tier) o.traverse((q: any) => { q.visible = false; }); })); // Der Wolf stand vor dem Burschen.
+    for (const wer of ['held', ...FEINE]) {
+      await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(100);
+      await blicke(s, { wer, weg: [0, .03, 1], hoch: .88, ab: 5.4, fov: 22 }); await s.waitForTimeout(500); await s.screenshot({ path: `${ziel}/tafel-${wer}-ganz.png` });
+      for (const [n, weg] of PORTRAET) { await blicke(s, { wer, kopf: true, weg, ab: 1.8, fov: 18 }); await s.waitForTimeout(350); await s.screenshot({ path: `${ziel}/tafel-${wer}-${n}.png` }); }
+      await s.evaluate(() => { (window as any).__starr = null; }); await blicke(s, null);
+    }
+    await s.context().close(); const w = await lade(b, stand(.45, [wirt[0] + 1, wirt[1] + 1])); await w.waitForTimeout(3000);
+    // Die Stube hat eine eigene Szene. Alle Szenen teilen den Prototyp, darüber lässt sich auch ihre Kamera stellen.
+    await w.evaluate(() => { const g = window as any; Object.getPrototypeOf(g.__szene).onBeforeRender = function (_r: any, sz: any, k: any) {
+      if (!g.__stube || !k.isPerspectiveCamera) return; let kopf: any; sz.traverse((o: any) => { if (o.isBone && o.name === 'Head') kopf ??= o; }); if (!kopf) return; kopf.updateWorldMatrix(true, false);
+      const h = kopf.matrixWorld.elements, { weg, ab, fov, tief = 0 } = g.__stube, n = Math.hypot(h[8], h[10]), v = [h[8] / n, h[10] / n], l = Math.hypot(...weg as number[]), p = [h[12] + v[0]! * .04, h[13] + .075 - tief, h[14] + v[1]! * .04];
+      k.position.set(p[0]! + (v[0]! * weg[2] - v[1]! * weg[0]) / l * ab, p[1]! + weg[1] / l * ab, p[2]! + (v[1]! * weg[2] + v[0]! * weg[0]) / l * ab); k.fov = fov; k.filmOffset = 0; k.clearViewOffset(); /* Die Stube rückt das Bild neben das Gesprächsfenster. */ k.lookAt(...p as [number, number, number]); k.updateMatrixWorld(true); }; });
+    await w.keyboard.press('KeyF'); await w.waitForTimeout(6000);
+    await w.evaluate(() => { const c = [...document.querySelectorAll('canvas')].at(-1)!; for (const e of document.querySelectorAll<HTMLElement>('body *')) if (!e.contains(c) && e !== c) e.style.visibility = 'hidden'; else { e.style.filter = 'none'; e.style.backdropFilter = 'none'; } c.style.visibility = 'visible'; });
+    for (const [n, blick] of [['ganz', { weg: [0, .03, 1], ab: 2.6, fov: 40, tief: .5 }], ...PORTRAET.map(([n, weg]) => [n, { weg, ab: 1.3, fov: 25 }] as const)] as const) { await w.evaluate((b: unknown) => { (window as any).__stube = b; }, blick); await w.waitForTimeout(600); await w.locator('canvas').last().screenshot({ path: `${ziel}/tafel-wirt-${n}.png` }); }
+    await b.close();
+  },
+  /** D933: Bildzeit im offenen Gespräch ohne Bildschirmtakt, Spielkamera gegen Nahkamera, hin und zurück. */
+  async gespraechzeit() {
+    const wolf = meter(STUECK.wolf.bach.ort); let ort: [number, number] | null = null;
+    for (const art of ['alt', 'nah', 'nah', 'alt']) {
+      const b = await starte(true); if (!ort) { const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); ort = await s.evaluate(() => { const e = (window as any).__figur('magd').matrixWorld.elements; return [e[12] + e[8] * -1.3, e[14] + e[10] * -1.3]; }) as [number, number]; await s.context().close(); }
+      const s = await lade(b, amBach([ort[0] - wolf[0], ort[1] - wolf[1]]), false, '&stimmung=klartag' + (art === 'nah' ? '&gespraechsnah=1' : '')); await warteNah(s); await s.waitForTimeout(2500); await s.keyboard.press('KeyF'); await s.waitForTimeout(3500);
+      const offen = await s.evaluate(() => !!document.querySelector('[role="dialog"][data-knoten]')), z: number[] = await s.evaluate(() => new Promise(ok => { const t: number[] = []; let v = performance.now(); const f = (n: number) => { t.push(n - v); v = n; if (t.length < 400) requestAnimationFrame(f); else ok(t.slice(1).sort((x, y) => x - y)); }; requestAnimationFrame(f); }));
+      melde('Bildzeit im Gespräch', art, offen ? '' : 'FENSTER ZU', 'Median', z[z.length >> 1]!.toFixed(2), 'ms, 95 %', z[Math.floor(z.length * .95)]!.toFixed(2), 'ms'); await b.close();
+    }
+  },
+  /** D933: Gespräch mit der Magd, erst wie bisher, dann mit `?gespraechsnah=1`: Bilder mit Fenster vor, während und nach dem Gespräch, dazu ein Film von der Hinfahrt bis zum Weggehen und die Bildzeit am Bildschirmtakt. */
+  async gespraech() {
+    const b = await starte(false), wolf = meter(STUECK.wolf.bach.ort); let s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s);
+    const [x, z] = await s.evaluate(() => { const e = (window as any).__figur('magd').matrixWorld.elements; return [e[12] + e[8] * -1.3, e[14] + e[10] * -1.3]; }) as [number, number]; await s.context().close();
+    for (const [art, zusatz] of [['alt', ''], ['nah', '&gespraechsnah=1']] as const) {
+      s = await lade(b, amBach([x - wolf[0], z - wolf[1]]), false, '&stimmung=klartag' + zusatz); await warteNah(s); await s.waitForTimeout(2500);
+      const lage = () => s.evaluate(() => { let k: any; (window as any).__szene.traverse((q: any) => { if (q.isPerspectiveCamera) k ??= q; }); const h = (window as any).__figur('magd').getObjectByName('Head').matrixWorld.elements; return { fenster: !!document.querySelector('[role="dialog"][data-knoten]'), kopf: h.slice(12, 15).map((v: number) => +v.toFixed(2)), kamera: k && [k.position.x, k.position.y, k.position.z, k.fov].map((v: number) => +v.toFixed(2)) }; });
+      await s.screenshot({ path: `${ziel}/kamera-${art}-0.png` }); const f = film(s, `kamera-${art}`, 11); await s.waitForTimeout(400); await s.keyboard.press('KeyF');
+      for (const [i, w] of [[1, 450], [2, 450], [3, 1600]] as const) { await s.waitForTimeout(w); await s.screenshot({ path: `${ziel}/kamera-${art}-${i}.png` }); } melde(art, await lage());
+      await s.keyboard.press('Enter'); await s.waitForTimeout(2000); await s.screenshot({ path: `${ziel}/kamera-${art}-4.png` }); await s.keyboard.press('Escape'); await s.waitForTimeout(2000); await s.screenshot({ path: `${ziel}/kamera-${art}-5.png` }); melde(art, 'danach', await lage()); await f; await s.context().close();
+    }
+    await b.close();
+  },
+  /** D932: weicher Haarrand aus und an, ohne Kantenglättung, klarer Tag. Gesicht formatfüllend und aus Gesprächsweite, dazu das Kriechen bei wandernder Kamera (Mass wie in `kanten`) und die Bildzeit am Gesicht. */
+  async haarrand() {
+    for (const [art, zusatz] of [['hart', '&haarrand=0&stimmung=klartag'], ['weich', '&stimmung=klartag']] as const) {
+      const b = await starte(false), s = await lade(b, amBach([5, 5]), false, zusatz); await leinwand(s); await s.waitForFunction((l: string[]) => l.every(n => (window as any).__szene.getObjectByName('bewohner:dorf-' + n)?.getObjectByName('Nahfigur')?.visible), FEINE, { timeout: 25_000 }).catch(() => melde('ACHTUNG', art, 'nicht alle fein')); await s.waitForTimeout(1500);
+      for (const wer of ['held', ...FEINE]) {
+        await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(100);
+        for (const [n, weg] of PORTRAET) { await blicke(s, { wer, kopf: true, weg, ab: 1.8, fov: 14 }); await s.waitForTimeout(350); await s.screenshot({ path: `${ziel}/rand-${art}-${wer}-${n}.png` }); }
+        // Nur die Figur vor gleichem Grund: Hinter der Magd stand Wald, dessen Laub kroch stärker als ihr Haar.
+        await s.evaluate((wer: string) => { const w = window as any, f = w.__figur(wer), da = new Set(); f.traverse((o: any) => da.add(o)); w.__weg = []; w.__szene.traverse((o: any) => { if ((o.isMesh || o.isPoints || o.isSprite || o.isLine) && !da.has(o)) { w.__weg.push([o, o.layers.mask]); o.layers.mask = 0; } }); }, wer);
+        const reihe: Buffer[] = []; for (let i = 0; i < 9; i++) { const a = -.6 + i * .00175; await blicke(s, { wer, kopf: true, weg: [Math.sin(a), .12, Math.cos(a)], ab: 3.6, fov: 45 }); await s.waitForTimeout(90); reihe.push(await s.screenshot()); }
+        writeFileSync(`${ziel}/rand-${art}-${wer}-weit.png`, reihe[0]!); const roh = await Promise.all(reihe.map(q => sharp(q).extract({ left: 675, top: 385, width: 90, height: 90 }).greyscale().raw().toBuffer())); let sum = 0, stark = 0, n = 0;
+        for (let k = 1; k < 8; k++) for (let i = 0; i < roh[0]!.length; i++) { const d = Math.abs(roh[k - 1]![i]! - 2 * roh[k]![i]! + roh[k + 1]![i]!); sum += d; if (d > 40) stark++; n++; }
+        melde('Haarrand', art, wer, 'Kriechen', (sum / n).toFixed(2), 'springende Punkte', (100 * stark / n).toFixed(2) + ' %'); await s.evaluate(() => { const w = window as any; w.__starr = null; for (const [o, m] of w.__weg) o.layers.mask = m; }); await blicke(s, null);
+      }
+      await b.close();
+    }
+    const messe = async (art: string, zusatz: string) => { const b = await starte(true), s = await lade(b, amBach([5, 5]), false, zusatz); await warteNah(s); await blicke(s, { wer: 'magd', kopf: true, weg: [-.55, .1, 1], ab: 1.2, fov: 45 }); await s.waitForTimeout(4000);
+      const z: number[] = await s.evaluate(() => new Promise(ok => { const t: number[] = []; let v = performance.now(); const f = (n: number) => { t.push(n - v); v = n; if (t.length < 600) requestAnimationFrame(f); else ok(t.slice(1).sort((x, y) => x - y)); }; requestAnimationFrame(f); })); melde('Bildzeit am Gesicht', art, 'Median', z[z.length >> 1]!.toFixed(2), 'ms, 95 %', z[Math.floor(z.length * .95)]!.toFixed(2), 'ms'); await b.close(); };
+    for (const art of ['hart', 'weich', 'weich', 'hart']) await messe(art, art === 'hart' ? '&haarrand=0' : '');
   },
   /** Nah gegen fern bei 17,5 m für die übrigen Bewohner, jede Figur für das Bildpaar angehalten. */
   async wechselrest() {

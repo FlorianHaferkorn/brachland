@@ -40,7 +40,7 @@ const MAGDZIEL = { Jacke: 8800, Halsbund: 1500, Knoepfe: 220, Schuerze: 5600, Ba
 const DORFZIEL = {
   bursche: { Hemd: 8600, Hemdkragen: 1400, Hose: 6600, UmschlagL: 640, UmschlagR: 640, Guertel: 620, AermelL: 860, AermelR: 860, Stiefel: 3400, Sohle: 700, Senkel: 700, Knoepfe: 260, Stiche: 700, Haende: 4800 },
   wirt: { Hemd: 5400, Weste: 5400, Hemdkragen: 1400, Hose: 6200, UmschlagL: 300, UmschlagR: 300, Westenkante0: 900, Westenkante1: 380, Westenkante2: 380, Guertel: 560, Stiefel: 3400, Sohle: 700, Senkel: 700, Knoepfe: 500, Stiche: 500, Haende: 3600 },
-  alte: { Jacke: 7800, Bund: 2600, BundL: 460, BundR: 460, Unterrock: 1500, Rock: 5200, Rockbund: 480, Oberteil: 760, Struempfe: 800, Stiefel: 3900, Sohle: 760, Senkel: 1500, Knoepfe: 300, Haende: 3600 },
+  alte: { Jacke: 7800, Bund: 2600, BundL: 460, BundR: 460, Unterrock: 1500, Rock: 5200, Rockbund: 480, Oberteil: 1100, Struempfe: 800, Stiefel: 3900, Sohle: 760, Senkel: 1500, Knoepfe: 300, Haende: 3600 },
 }[NAME];
 /** Weg vom Kopf der Brachgängerin zum Kopf des Männerskeletts. Der Bau rechnet bis zum Schluss an ihrem Ort, dort liegen alle Höhen von Gesicht, Hals und Haar. */
 const WEG_MANN = MANN ? [0, .0502, .0065] : [0, 0, 0], rueckeP = (P, v) => P.map((x, i) => x + v * WEG_MANN[i % 3]);
@@ -442,13 +442,26 @@ function nackenRein(n, stoff) {
   }
   console.log('Nacken unter den Stoff', zahl, 'Ecken, höchstens', (1000 * weit).toFixed(1), 'mm');
   /** Hinten und seitlich braucht es unter dem Stoff keine Haut. Zwischen zwei Maschenreihen stach sie trotzdem durch (D929). `bis` = erste Ecke, die bleibt. */
-  return bis => { const vor = n.idx.length, tief = (i, um) => { if (i >= bis) return false; const p = n.pos.slice(3 * i, 3 * i + 3); return (p[2] > .005 || NAME === 'alte' && Math.abs(p[0]) > .08 && p[2] > -.06) && p[1] < (oben.get(seite(p)) ?? 0) - um; }; n.idx = n.idx.filter((_, q) => { const t = q - q % 3; const e = n.idx.slice(t, t + 3); return !(e.every(i => tief(i, .009)) || e.some(i => tief(i, n.pos[3 * i + 2] < .05 ? .014 : MANN ? -.002 /* Dahinter steht der Kragen noch 2 cm höher. */ : .004))); }); console.log('Haut unter dem Stoff fort', (vor - n.idx.length) / 3, 'Dreiecke'); };
+  return bis => { const vor = n.idx.length, tief = (i, um) => { if (i >= bis) return false; const p = n.pos.slice(3 * i, 3 * i + 3); return (NAME === 'alte' ? p[2] > .05 /* Vorn und seitlich liegt ihre Haut unter dem Stoff (`hautDrunter`), am runden Ausschnitt riss das Entfernen Zacken. */ : p[2] > .005) && p[1] < (oben.get(seite(p)) ?? 0) - um; }; n.idx = n.idx.filter((_, q) => { const t = q - q % 3; const e = n.idx.slice(t, t + 3); return !(e.every(i => tief(i, .009)) || e.some(i => tief(i, n.pos[3 * i + 2] < .05 ? .014 : MANN ? -.002 /* Dahinter steht der Kragen noch 2 cm höher. */ : .004))); }); console.log('Haut unter dem Stoff fort', (vor - n.idx.length) / 3, 'Dreiecke'); };
+}
+/** D932: Haut unter dem Halsausschnitt 4 mm unter den Stoff legen und mit seinen Gelenken bewegen. Am Hals trug sie eigene Gewichte und stach mit gesenkten Armen in Zacken durch. */
+function hautDrunter(n, s) {
+  const S = Array.from({ length: s.pos.length / 3 }, (_, i) => s.pos.slice(3 * i, 3 * i + 3)), D = [], sub = (a, b) => a.map((v, k) => v - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; let zahl = 0;
+  for (let i = 0; i < s.idx.length; i += 3) { const e = [0, 1, 2].map(k => s.idx[i + k]), [a, b, c] = e.map(q => S[q]), u = sub(b, a), v = sub(c, a), f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...f); if (l < 1e-10) continue; const m = f.map(x => x / l); if (dot(m, [0, 1, 2].map(k => s.nor[3 * e[0] + k])) < 0) continue; D.push({ e, a, u, v, m }); }
+  for (let i = 0; i < n.pos.length / 3; i++) {
+    const p = n.pos.slice(3 * i, 3 * i + 3); if (p[1] > 1.56 || p[1] < 1.3) continue; let best = null;
+    for (const d of D) { const w = sub(p, d.a), h = dot(w, d.m); if (Math.abs(h) > .025 || best && Math.abs(h) > Math.abs(best.h)) continue; const uu = dot(d.u, d.u), uv = dot(d.u, d.v), vv = dot(d.v, d.v), wu = dot(w, d.u), wv = dot(w, d.v), N = uu * vv - uv * uv, x = (vv * wu - uv * wv) / N, y = (uu * wv - uv * wu) / N; if (x < -.02 || y < -.02 || x + y > 1.02) continue; best = { h, d, b: [1 - x - y, x, y] }; }
+    if (!best) continue; const { h, d, b } = best; if (h > -.004) for (let k = 0; k < 3; k++) n.pos[3 * i + k] -= d.m[k] * (h + .004);
+    const g = new Map(); d.e.forEach((q, j) => { for (let k = 0; k < 4; k++) if (s.gew[4 * q + k]) g.set(s.gel[4 * q + k], (g.get(s.gel[4 * q + k]) ?? 0) + Math.max(0, b[j]) * s.gew[4 * q + k]); }); const l = [...g].sort((x, y) => y[1] - x[1]).slice(0, 4), r = l.reduce((x, q) => x + q[1], 0); for (let k = 0; k < 4; k++) { n.gel[4 * i + k] = l[k]?.[0] ?? 0; n.gew[4 * i + k] = (l[k]?.[1] ?? 0) / r; } zahl++;
+  }
+  console.log('Haut unter dem Ausschnitt', zahl, 'Ecken');
 }
 if (DORF) { // Kleidung am Kopf der Vorlage ausrichten, siehe `WEG_MANN`.
   const m = await bewohnerkleid(NAME, process.env.KLEID); for (const n of m.teile.values()) { n.pos = rueckeP(n.pos, -1); delete n.steh; } const { posiere } = m; m.posiere = n => posiere({ ...n, pos: rueckeP(n.pos, 1) });
   m.haende.g.P = m.haende.g.P.map(p => rueckeP(p, -1)); m.orte = new Map([...m.orte].map(([k, p]) => [k, rueckeP(p, -1)])); nimm(m, DORFZIEL, (_, l) => DORF[l][1], DORF);
   let hautFort;
   { const hole = re => teile.get([...teile.keys()].find(k => re.test(k))); const stoff = hole(/^(Hemd|Jacke)\//); assert(stoff, 'Oberteil fehlt: ' + [...teile.keys()].join(', ')); hautFort = nackenRein(hole(/^Kopf\//).n, stoff.n); }
+  if (NAME === 'alte') hautDrunter(teile.get([...teile.keys()].find(k => k.startsWith('Kopf/'))).n, teile.get([...teile.keys()].find(k => k.startsWith('Oberteil/'))).n);
   if (MANN) { const { n } = teile.get([...teile.keys()].find(k => k.startsWith('Kopf/'))); brustAb = brustbein(n, m.traeger, WEG_MANN, haut.listJoints().map(g => g.getName()), NAME === 'wirt' ? 1.365 : undefined); vormKragen?.push(...n.pos.slice(3 * brustAb)); }
   hautFort(brustAb);
 } else if (MAGD) { const [schluessel, { n: beine }] = [...teile].find(([k]) => k.startsWith('Female_Ranger_Legs/')); teile.delete(schluessel); nimm(await magdkleid(beine, process.env.KLEID), MAGDZIEL, (name, l) => name === 'Hose' ? 1 : LAGEN[l][1], LAGEN); }
@@ -646,6 +659,14 @@ const TON = MAGD ? [.8, .8, .8] : [.5, .73, 1.09], straehnen = gruppe('Haargrund
   const n = straehnen.n, { n: k, zahl } = KURZ ? baueKurzhaar(kopfroh, FIGUR.haar) : baueHaar(kopfroh, grundroh, knotenroh, FIGUR.haar), z = k.pos.length / 3; console.log('Haarkarten', zahl);
   for (let i = 0; i < n.pos.length / 3; i++) { // Kappe und Knoten tragen Strähnen entlang der Höhe, dunkler als die Karten darüber.
     n.uv[2 * i] = (VOLL + .04 + .92 * (Math.atan2(n.pos[3 * i], -n.pos[3 * i + 2]) / Math.PI * 2.5 + 5) % 1 * .92) / FELDER; n.uv[2 * i + 1] = Math.min(.99, Math.max(.01, (n.pos[3 * i + 1] - 1.55) / .24)); n.far.fill(.72, 3 * i, 3 * i + 3);
+  }
+  if (!KURZ) { // D932: Die Kappe endete am Ansatz als gerader Schnitt. Auf den letzten 11 mm läuft sie aus (Deckkraft der Eckfarbe), darüber liegen die Strähnen.
+    const ort = i => [0, 1, 2].map(q => Math.round(n.pos[3 * i + q] * 1e4)).join(), kanten = new Map(), rand = [];
+    for (let i = 0; i < n.idx.length; i++) { const e = [ort(n.idx[i]), ort(n.idx[i - i % 3 + (i + 1) % 3])]; if (e[0] === e[1]) continue; const s = e.sort().join('|'); kanten.set(s, (kanten.get(s) ?? 0) + 1); }
+    for (const [s, zahl] of kanten) if (zahl === 1) rand.push(s.split('|').map(o => o.split(',').map(v => v / 1e4)));
+    const zurStrecke = (p, [a, b]) => { const d = b.map((v, q) => v - a[q]), w = p.map((v, q) => v - a[q]), t = Math.min(1, Math.max(0, w.reduce((x, v, q) => x + v * d[q], 0) / (d.reduce((x, v) => x + v * v, 0) || 1))); return Math.hypot(...w.map((v, q) => v - t * d[q])); };
+    assert(rand.length > 20, 'Rand der Haarkappe nicht gefunden'); n.art = Array.from({ length: n.pos.length / 3 }, (_, i) => { const p = [0, 1, 2].map(q => n.pos[3 * i + q]); let nah = 9; for (const r of rand) nah = Math.min(nah, zurStrecke(p, r)); return stufe(0, .011, nah); });
+    k.art ??= new Array(z).fill(1); console.log('Haarkappe', rand.length, 'Randkanten,', n.art.filter(v => v < 1).length, 'von', n.art.length, 'Ecken laufen aus');
   }
   dazu(n, { ...k, gel: Array.from({ length: 4 * z }, (_, i) => KURZ ? i % 4 ? 0 : kopfgelenk : n.gel[i % 4]), gew: Array.from({ length: 4 * z }, (_, i) => KURZ ? +!(i % 4) : n.gew[i % 4]) });
   for (let i = 0; i < n.far.length; i++) n.far[i] = Math.min(1, n.far[i] * TON[i % 3]);

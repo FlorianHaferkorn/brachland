@@ -57,6 +57,13 @@ function mitgezogen(vor, k, weit = .05) {
   return { ...k, P: k.P.map((p, i) => { if (am.has(i)) return p; const g = nah(p); if (!g.length) return p; let s = 0, v = [0, 0, 0]; for (const [d, j] of g) { const w = 1 / (d + .002) ** 2; s += w; v = plus(v, R[j].d, w); } return plus(p, v, stufe(weit, .004, g[0][0]) / s); }) };
 }
 /** Schneidet Flächen heraus, deren Mitte `weg` erfüllt. */
+/** Vierecke in je vier teilen. Entlang der groben Körperflächen geschnitten stand der Halsausschnitt in Zacken (D932). */
+function vierteln(t) {
+  const P = t.P.map(p => [...p]), N = t.N.map(n => [...n]), G = t.G.map(g => g), neu = new Map();
+  const mitte = ids => { const s = [...ids].sort((a, b) => a - b).join(); if (neu.has(s)) return neu.get(s); const m = new Map(), n = ids.length; for (const i of ids) for (const [k, w] of t.G[i]) m.set(k, (m.get(k) ?? 0) + w / n);
+    P.push([0, 1, 2].map(k => ids.reduce((x, i) => x + t.P[i][k], 0) / n)); N.push(eins([0, 1, 2].map(k => ids.reduce((x, i) => x + t.N[i][k], 0)))); const g = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), l = g.reduce((x, e) => x + e[1], 0); G.push(g.map(([k, w]) => [k, w / l])); neu.set(s, P.length - 1); return P.length - 1; };
+  return { P, N, G, F: t.F.flatMap(q => { const z = mitte(q), k = q.map((a, i) => mitte([a, q[(i + 1) % q.length]])); return q.map((a, i) => [a, k[i], z, k[(i + q.length - 1) % q.length]]); }) };
+}
 function schneide(k, weg) { const f = k.F.map((_, i) => i).filter(i => !weg([0, 1, 2].map(c => k.F[i].reduce((s, e) => s + k.P[e][c], 0) / k.F[i].length), i)), v = verdichte(f.map(i => k.F[i]), k.P); return { P: v.P, F: v.F, G: v.von.map(i => k.G[i]), karte: f.map(i => k.karte[i]) }; }
 
 // ---- Schnürstiefel. Je Stütze: Vorderkante (z, y), Hinterkante bzw. Sohle (z, y), halbe Breite.
@@ -156,8 +163,9 @@ export async function bewohnerkleid(name, ordner = 'assets/kleid/' + name) {
     stiche.push(...naht(U.ort, (s, f) => [.2 + .017 * (2 * s - 1), .5 + .022 * (2 * f - 1)], 4)); // gestopfte Stelle
     const spann = spannweite(her(U).P.filter(p => p[1] > 1.03)), bd = band(Array.from({ length: 81 }, (_, i) => { const w = -Math.PI + i / 80 * 2 * Math.PI, r = spann(1.052, w) + .001; return { p: [Math.sin(w) * r, 1.056, .02 - Math.cos(w) * r], n: [Math.sin(w), 0, -Math.cos(w)] }; }), .042); lege('Rockbund', bd, gewichteVon(bd.P, t), L('Leinen'), p => fR(p).map(v => v * 1.1), .3);
     // Schwarzes Oberteil im offenen Ausschnitt und Strümpfe: Träger der Kleidung, wenige Millimeter über der Haut.
-    const huelle = (teil, wahl, weit, lage, farbe, runden, tief) => { const v = verdichte(t.F.filter(q => wahl([0, 1, 2].map(k => q.reduce((x, i) => x + t.P[i][k], 0) / 4))), t.P), k = saum(glatterRand({ P: v.P.map((p, i) => plus(p, t.N[v.von[i]], weit)), F: v.F, G: v.von.map(i => t.G[i]), karte: v.F.map(q => q.map(i => [Math.atan2(v.P[i][0], -(v.P[i][2] - .02)) * .15, v.P[i][1]])) }, runden), .0018, .006); lege(teil, k, k.G, lage, farbe, tief); };
-    huelle('Oberteil', c => c[1] > 1.02 && Math.abs(c[0]) < .13 && c[2] < .02 + .04 * stufe(1.45, 1.48, c[1]) && c[1] < 1.462 + 1.1 * Math.max(0, Math.abs(c[0]) - .045), .006, L('Hemd'), matt(T.oben, .05, .3, 4), 16, p => .3 * stufe(1.4, 1.33, p[1]));
+    const huelle = (teil, wahl, weit, lage, farbe, runden, tief) => { const fein = vierteln(t), v = verdichte(fein.F.filter(q => wahl([0, 1, 2].map(k => q.reduce((x, i) => x + fein.P[i][k], 0) / 4))), fein.P), k = saum(glatterRand({ P: v.P.map((p, i) => plus(p, fein.N[v.von[i]], weit)), F: v.F, G: v.von.map(i => fein.G[i]), karte: v.F.map(q => q.map(i => [Math.atan2(v.P[i][0], -(v.P[i][2] - .02)) * .15, v.P[i][1]])) }, runden), .0018, .006); lege(teil, k, k.G, lage, farbe, tief); };
+    // D932: Über den Schultern läuft es rund um den Hals. Vorher hörte es dort auf, hinter dem Kragen lagen ein schwarzer Zipfel und Haut.
+    huelle('Oberteil', c => c[1] > (c[2] < .02 ? 1.02 : 1.36) && c[1] < 1.53 && Math.abs(c[0]) < .13 && Math.hypot(c[0], (c[2] - .018) * (c[2] > .018 ? 1.5 : 1.25)) > .076, .008, L('Hemd'), matt(T.oben, .05, .3, 4), 40, p => .3 * stufe(1.4, 1.33, p[1]));
     huelle('Struempfe', c => c[1] < .52 && c[1] > .13, .004, L('Hemd'), matt(T.strumpf, .05, .3, 7), 4, .3); stiefel();
   }
   const kn = verbinde(knoepfe), grund = teile.get(name === 'wirt' ? 'Weste' : name === 'alte' ? 'Jacke' : 'Hemd'); if (kn.F.length) { const P = []; for (let i = 0; i < grund.steh.length; i += 3) P.push(grund.steh.slice(i, i + 3)); const ecken = P.map((_, i) => [0, 1, 2, 3].map(k => [[...nr].find(([, v]) => v === grund.gel[4 * i + k])?.[0], grund.gew[4 * i + k]]).filter(e => e[1] > 1e-3)), k = { nah: raster(P), G: ecken }; auf('Knoepfe', kn, k, L('Leder'), () => zu(T.knopf)); }
