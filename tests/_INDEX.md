@@ -49,7 +49,7 @@ owns: *.test.ts
 | Fortbewegungs-Clips in der Laufzeit: Tempo am Aufstandspunkt, drei Gangarten, Schrittabgleich, Sprung, Lande-Rolle, Wenden im Stand (D461) | `gangclips.test.ts` → `../src/figur/fortbewegung.ts`, `sprung.ts`, `wende.ts`, `landung.ts`, `laufzeit.ts`, `../content/figurlaufzeit.json`, `../public/figuren/held/held-clips.glb` |
 | Kampfton: Bänder, Dateien, Herkunft, Tonhöhe und Pegel nach Masse, Variation (D427) | `kampfton.test.ts` → `../src/ton/kampfton.ts`, `../content/kampfton.json` |
 | Schwierigkeit prüfen (ganze Kämpfe mit Reaktionszeit) | `kampfbot.test.ts` → `../tools/kampfbot.ts` |
-| Tiere mit Gelenken (D762–D764, D840–D859, D960–D967) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
+| Tiere mit Gelenken (D762–D764, D840–D859, D960–D974) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
 | Lage des Flussvaters im Bach (D843) | `wehrlager.test.ts` | Längs im Bett, nahe der Mitte, Kopf gegen die Strömung, in sechs Richtungen. |
 | Zurückweichen vor einer Person (D844) | `zurueckweichen.test.ts` | Genau drei Schritte mit Halt dazwischen, Blick bleibt auf ihr, schräger Ausweg, ohne Platz geducktes Stehen. |
 | Brachgängerin, Spielfassung (D760) | `heldfein.test.ts` | Netze, Skelett, Frisuren, Haarbänder ohne Platten, Schattenhülle und Lidschluss der verringerten Hauptfigur. |
@@ -163,6 +163,8 @@ owns: *.test.ts
 | `hauspom.test.ts` | D365: POM-Gewicht nach Abstand/Winkel, Lagenzahl 8–24, Strahlschleife (ebene Fläche ohne Versatz, voller Versatz bei überall tief, Stufenkante getroffen), Shadertext (feste Schleifengrenze, Umleitung der Weltlage). |
 | `bodenpom.test.ts` | D559: Boden-POM — Gewicht nach Abstand, Blickhöhe und Hangneigung, Lagenzahl, Schutt tiefer als Laub/Erde, Shadertext (feste Schleifengrenze, Ableitungen vor der Verzweigung, alle drei Scan-UVs folgen). D563/D564: Schattenstrahl im Lichtpfad, Fels-Höhe triplanar, Fels-Versatz auf allen Projektionen. |
 | `volumennebel.test.ts` | D560: Nebeldichte nach der Höhenformel des Zielbilds, Henyey-Greenstein über die Kugel normiert, Shadertext (feste Schrittzahl, Schattenvergleich, Werte aus dem Zielbild). |
+| `figurgrenze.test.ts` | D735: Hüllkugel je Netz im Weltmass, Sichtprüfung vor und hinter der Kamera, Ruhe und Rückbau. |
+| `instanzsicht.test.ts` | D736: Gekürzte Pflanzenbündel über eine volle Umdrehung: Nichts Sichtbares fehlt, Ort und Farbe bleiben zusammen, zwei wechselnde Kameras packen nicht dauernd um, Rückbau. D737: Feldprüfung gegen den Vergleich je Pflanze. |
 | `hochskalierung.test.ts` | D721: Vorzeichen und Umlauf des Teilbildversatzes gegen die echte Projektion, Schalter und Mip-Makro. |
 | `bodenloch.test.ts` | D722: Nur Bodenblöcke am gebackenen Zielboden tragen das Programm mit `discard`; Blockwahl am Lochrand. |
 | `wandlage.test.ts` | D387 („Putzkorn“): rechnet mit 32-Bit-Zahlen nach, wie weit die Wandkoordinate springt, wenn die Wandnormale aus Bildschirm-Ableitungen der Weltlage kommt (2 m: über 1 m, 10 m: Dezimeter, 40 m: mehr als ein Pixel), und sperrt den Rückfall in `hausmaterial.ts`/`hauspom.ts` (Normale aus dem Eckenattribut, Flächenart gerundet, Verfallsrauschen bandbegrenzt). |
@@ -183,6 +185,7 @@ owns: *.test.ts
 | `torfstadel-wandel.test.ts` | D674 · Heilung, fehlende Tiere, Bericht und Rast am Torfstadel. |
 | `spiegelland-weg.test.ts` | D676 · Lage an der Bernauer Achen, Gelände und fehlender Brückenbelag. |
 | `nahlaub.test.ts` | D727 · Nahes Laub fällt weg, Holz und Schatten bleiben. |
+| `bodenzeichen.test.ts` | D943 · Warnzeichen liegen am Hang auf dem Boden und decken sich mit der Trefferfläche. |
 | `kampfsicht.test.ts` | D941 · Laub und Mauer lösen sich nur vor den Kämpfenden auf. |
 | `weidensicht.test.ts` | D677 · Blick auf die Figur durch nahe Blätter der Wehrweiden. |
 | `wehrfang.test.ts` | D678 · Beide Anmarschwege mit Tierbewegung und Wassertiefen. |
@@ -234,6 +237,8 @@ owns: *.test.ts
 | `hausplanum.test.ts` | D740 · Bauplatz am Hang, Böschung unter 1 : 1, Wege unverändert, Stufenmaß; D750 · Traufstreifen nur an der Wand. |
 | `kirche.test.ts` | D751 · Kirchendaten passen zum Grundriss, Turmspitze auf amtlicher Höhe, kein Dach steiler als 50°. |
 | `winkeldach.test.ts` | D752 · Winkelhaus zerfällt in Flügel, Dach folgt dem Grundriss, Wand und Dach schließen; D753 Rinne, Sparren und Laube nur im Freien. |
+| `lichtung.test.ts` | D756: Altbäume weichen aus der Lichtung, Jungbäume bleiben am Fußpunkt, liegendes Holz auf dem Boden. |
+| `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
 | `laubstreu.test.ts` | D742 · Falllaub behält Mitte, Länge und Lage, Oberseite nach oben, geknickt. |
 | `durchlicht.test.ts` | D741 · Durchlicht greift in three.js, Rückwurf plus Durchlass bleibt unter dem einfallenden Licht. |

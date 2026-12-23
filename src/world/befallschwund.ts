@@ -40,7 +40,7 @@ export function brichBefall(g: BufferGeometry): Bruch {
   const r = { index: new BufferAttribute(neu, 1), stufen, ecken: Uint32Array.from(ecken), ab, bruchindex: new BufferAttribute(eigen, 1) }; brueche.set(g, r); return r;
 }
 
-interface Stueck { p: Vector3; v: Vector3; q: Quaternion; achse: Vector3; dreh: number; halb: Vector3; dicke: Vector3; liegt: number; ziel: Quaternion | null; boden: number }
+interface Stueck { p: Vector3; v: Vector3; q: Quaternion; achse: Vector3; dreh: number; halb: Vector3; dicke: Vector3; liegt: number; ziel: Quaternion | null; boden: number; fuss: number; fest: number }
 const S = new Matrix4(), a = new Vector3(), b = new Vector3(), qd = new Quaternion(), EINS = new Vector3(1, 1, 1);
 const streu = (i: number, k: number) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -75,10 +75,12 @@ export function befallSchwund(netz: Mesh, hoeheAn: (x: number, z: number) => num
     // Nur die Ecken dieses Brockens gehen zur Karte.
     for (const w of [zp, zn]) { (w as BufferAttribute).addUpdateRange(von * 3, (bis - von) * 3); w.needsUpdate = true; }
     const weg = dicke.clone().setY(0); if (weg.lengthSq() < .05) weg.set(streu(i, 1) - .5, 0, streu(i, 2) - .5); weg.normalize();
-    stuecke[i] = { p: mitte, v: weg.multiplyScalar(.35 + .75 * streu(i, 3)).setY(.1 + .5 * streu(i, 4)), q: new Quaternion(), achse: new Vector3(streu(i, 5) - .5, .3 * (streu(i, 6) - .5), streu(i, 7) - .5).normalize(), dreh: 1.5 + 5 * streu(i, 8), halb, dicke, liegt: -1, ziel: null, boden: 0 };
+    stuecke[i] = { p: mitte, v: weg.multiplyScalar(.35 + .75 * streu(i, 3)).setY(.1 + .5 * streu(i, 4)), q: new Quaternion(), achse: new Vector3(streu(i, 5) - .5, .3 * (streu(i, 6) - .5), streu(i, 7) - .5).normalize(), dreh: 1.5 + 5 * streu(i, 8), halb, dicke, liegt: -1, ziel: null, boden: 0, fuss: 0, fest: 0 };
   };
   /** Halbe Höhe des gedrehten Brockens über seiner Mitte; das Drittel gleicht aus, dass eine gewölbte Kruste ihren Quader nicht füllt. */
   const stuetze = (s: Stueck) => { a.copy(s.dicke).applyQuaternion(s.q); const y = Math.abs(a.y); return s.halb.x * y * .67 + Math.min(s.halb.y, s.halb.z) * Math.sqrt(1 - y * y); };
+  /** D970: Abstand der Mitte von der tiefsten Ecke, wenn der Brocken in `ziel` auf dem Hang liegt. Einmal je Brocken beim Aufschlag; der Quader allein liess dicke Klumpen 6 cm über dem Boden schweben. */
+  const auflage = (i: number, ziel: Quaternion, hang: Vector3) => { const P = gn.attributes.position; let t = Infinity; for (let e = ab[i]; e < ab[i + 1]; e++) t = Math.min(t, b.fromBufferAttribute(P, e).applyQuaternion(ziel).dot(hang)); return -t / Math.max(.3, Math.abs(hang.y)); };
   return {
     netz: fall,
     setze(anteil: number) {
@@ -93,13 +95,14 @@ export function befallSchwund(netz: Mesh, hoeheAn: (x: number, z: number) => num
         if (s.liegt < 0) {
           s.v.y -= G * dt; s.p.addScaledVector(s.v, dt);
           if (s.ziel) s.q.slerp(s.ziel, Math.min(1, dt * 14)); else s.q.premultiply(qd.setFromAxisAngle(s.achse, s.dreh * dt));
-          s.boden = hoeheAn(s.p.x, s.p.z); const tief = s.boden + stuetze(s);
+          s.boden = hoeheAn(s.p.x, s.p.z); if (s.ziel) s.fest = Math.min(1, s.fest + dt * 6);
+          const quader = stuetze(s), tief = s.boden + quader + (s.fuss - quader) * s.fest;
           if (s.p.y < tief) {
             s.p.y = tief; s.v.set(s.v.x * .45, s.v.y < -.8 ? -s.v.y * PRALL : 0, s.v.z * .45);
             if (!s.ziel) {   // Aufgeschlagen: Die flache Seite legt sich auf den Hang.
-              const e = .12, hang = new Vector3(hoeheAn(s.p.x - e, s.p.z) - hoeheAn(s.p.x + e, s.p.z), 2 * e, hoeheAn(s.p.x, s.p.z - e) - hoeheAn(s.p.x, s.p.z + e)).normalize(); a.copy(s.dicke).applyQuaternion(s.q); if (a.y < 0) hang.negate(); s.ziel = qd.setFromUnitVectors(a, hang).clone().multiply(s.q);
+              const e = .12, hang = new Vector3(hoeheAn(s.p.x - e, s.p.z) - hoeheAn(s.p.x + e, s.p.z), 2 * e, hoeheAn(s.p.x, s.p.z - e) - hoeheAn(s.p.x, s.p.z + e)).normalize(); const auf = hang.clone(); a.copy(s.dicke).applyQuaternion(s.q); if (a.y < 0) hang.negate(); s.ziel = qd.setFromUnitVectors(a, hang).clone().multiply(s.q); s.fuss = auflage(i, s.ziel, auf) - .01;   // einen Zentimeter in der Erde
             }
-            if (s.v.lengthSq() < .0025 && s.q.angleTo(s.ziel) < .02) s.liegt = 0;
+            if (s.fest === 1 && s.v.lengthSq() < .0025 && s.q.angleTo(s.ziel) < .02) s.liegt = 0;
           }
         } else { s.liegt += dt; if (s.liegt < LIEGT) continue; s.p.y -= dt * (s.halb.x * 2 + .05) / SINKT; if (s.liegt > LIEGT + SINKT) { stuecke[i] = null; gelenke[i].matrixWorld.makeScale(0, 0, 0); continue; } }
         gelenke[i].matrixWorld.compose(s.p, s.q, EINS);

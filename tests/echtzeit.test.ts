@@ -263,6 +263,10 @@ let schlaegeAusVoll = 0, rollenAusVoll = 0;
   vorn.phase = 'gefallen';
   pruefe('ein gefallenes Ziel wird übersprungen', waehleZiel(s, alle)?.id === 'schraeg', waehleZiel(s, alle)?.id);
   schraeg.phase = 'gefallen';
+  pruefe('steht im Kegel niemand, zählt der nahe im Rücken (D942)', waehleZiel(s, alle)?.id === 'hinten', waehleZiel(s, alle)?.id);
+  hinten.z = ZIELEN.rundum + 0.5;
+  pruefe('im Rücken nur aus der Nähe', waehleZiel(s, alle) === null);
+  hinten.z = 3; hinten.phase = 'gefallen';
   pruefe('jenseits der Reichweite wird nichts aufgeschaltet', waehleZiel(s, alle) === null);
 }
 

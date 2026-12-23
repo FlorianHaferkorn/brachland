@@ -2540,6 +2540,8 @@ export const Bewegung = z.object({
   }).strict().refine(l => l.rennen > l.gehen, 'Rennen muss schneller sein als der Laufschritt')
     .refine(l => l.rennenProbe.includes(l.rennen), 'rennenProbe enthält den Standard nicht')
     .refine(l => l.rennenProbe.every(r => r > l.gehen), 'ein Probewert liegt nicht über dem Laufschritt'),
+  /** D942: Wie schnell die Figur ein aufgeschaltetes Ziel höchstens umrundet; darunter gilt `mindest` in m/s. */
+  umkreisen: z.object({ gradJeSekunde: z.number().positive().max(360), mindest: Tempo, ...Benannt }).strict(),
   reiten: z.object({ gehen: Tempo, rennen: Tempo, ...Benannt }).strict()
     .refine(r => r.rennen > r.gehen, 'Reiten im Galopp muss schneller sein als im Schritt'),
   klettern: z.object({

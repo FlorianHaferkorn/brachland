@@ -42,7 +42,7 @@ function grund(P, d, clip) {
   return G;
 }
 
-const RUTE_RADIUS = [.090, .085, .080, .070, .065];   // Umfang der Rute an Tail2 bis Tail6, Fell zusammengedrückt
+export const RUTE_RADIUS = [.094, .102, .112, .104, .088, .070, .054];   // Umfang der Rute an Tail2 bis Tail8, Fell zusammengedrückt
 const KETTE = { hals: ['Neck1', 'Neck2', 'Neck3'], rute: ['Tail1', 'Tail2', 'Tail3', 'Tail4', 'Tail5', 'Tail6'] };
 /**
  * Stellt eine Haltung. Alles ist Abweichung von der Grundhaltung, Winkel im Bogenmass, Wege in Metern:
@@ -183,8 +183,8 @@ const TAT = {
   Sitzen: [3.4, 12, null, t => {
     const s = glatt(.12, 1.25, t), l = glatt(.10, .46, t), re = glatt(.42, .80, t), f = glatt(.30, 1.05, t), nach = t < 1.4 ? .010 * Math.sin(Math.PI * klemme((t - 1.05) / .35)) : 0, atem = t > 1.4 ? Math.sin(T * (t - 1.4) / 2) : 0;
     // Der Weg der Pfote endet, bevor sie aufsetzt: Sonst hält sie der Pfotenhalt (D845) kurz vor ihrem Platz fest.
-    const hinten = (w, n) => { const weg = glatt(.08, .88, w); return { x: .035 * n * weg, y: .050 * Math.sin(Math.PI * w), z: -.55 * weg, kipp: .55 * f - .5 * Math.sin(Math.PI * w), ferse: 1.30 * f + .275 * weg }; };
-    return { rumpf: { y: -.68 * s - nach, z: -.14 * s + .05 * Math.sin(Math.PI * s), nick: .918 * s }, brust: { nick: .10 * s + .006 * atem }, hals: [-.10 * s, -.04 * s, 0], kopf: { nick: -.84 * s - .004 * atem }, ohr: .12 * s,
+    const hinten = (w, n) => { const weg = glatt(.08, .88, w); return { x: .035 * n * weg, y: .050 * Math.sin(Math.PI * w), z: -.55 * weg, kipp: .55 * f - .5 * Math.sin(Math.PI * w), ferse: 1.25 * f + .275 * weg }; };
+    return { rumpf: { y: -.66 * s - nach, z: -.14 * s + .05 * Math.sin(Math.PI * s), nick: .918 * s }, brust: { nick: .10 * s + .006 * atem }, hals: [-.10 * s, -.04 * s, 0], kopf: { nick: -.84 * s - .004 * atem }, ohr: .12 * s,
       rute: { nick: -2.5 * s, gier: .30 * s, liegt: glatt(.70, 1.25, t) }, hl: hinten(l, -1), hr: hinten(re, 1) };
   }],
   // Am Wasser: Er steht, senkt die Brust, trinkt drei Züge lang, hebt den Kopf und horcht. Die Schnauze taucht 4 cm unter seine Standhöhe.

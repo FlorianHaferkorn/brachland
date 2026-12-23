@@ -67,6 +67,10 @@ pruefe('Stamm zwischen Figur und Gegner: Arm bleibt lang statt auf 1,3 m zu fall
   armMitSicht({ ...basis, versperrt: stamm(0, -2, 0.5) }) === 6);
 pruefe('Einziehen hart', kuerzungSchritt(0, 3, 1 / 60) === 3);
 pruefe('Ausfahren weich', kuerzungSchritt(3, 0, 1 / 60) > 2.8 && kuerzungSchritt(3, 0, 1) === 0);
+// D943: Mit freier Sicht im Kampf hält nur das Gelände (`hart`) sofort auf.
+pruefe('freie Sicht: Stamm zieht weich ein', kuerzungSchritt(0, 3, 1 / 60, undefined, 0) > 0.1 && kuerzungSchritt(0, 3, 1 / 60, undefined, 0) < 0.4);
+pruefe('freie Sicht: Gelände bleibt hart', kuerzungSchritt(0, 3, 1 / 60, undefined, 2) === 2 && kuerzungSchritt(0, 3, 1 / 60, undefined, 9) === 3);
+{ let k = 0; for (let i = 0; i < 60; i++) k = kuerzungSchritt(k, 3, 1 / 60, undefined, 0); pruefe('freie Sicht: nach 1 s eingezogen', k > 2.9 && k <= 3, k.toFixed(2)); }
 
 // D781: Hang hinter der Figur hebt die Kamera, statt sie heranzuziehen — nur so weit wie nötig.
 {

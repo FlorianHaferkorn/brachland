@@ -4017,3 +4017,34 @@ Rechenzeit. Zuerst begrenzt also die Zahl der Bildpunkte, darunter das Skript mi
 **Gelenktiere.** Wolf und Molch kommen erst in Sichtweite in die Szene, ihre Stufen liegen als unsichtbare Netze daneben. Beim ersten Auftauchen stand das Bild: am Weg 515 und
 436 ms, an der Mulde 246 und 250 ms. Der Vorlauf zeichnet jede Gelenktierart der Region jetzt beim Laden einmal winzig mit. An der Mulde ist das längste Bild danach 78 und
 72 ms, unterwegs wird nichts mehr übersetzt. `?bauvorlauf=0` = alt.
+
+## D735–D737 — Was nicht im Bild ist, wird nicht gezeichnet
+
+Stand 23.12.2026, auf 4245653, noch ohne `klartag` als Vorgabe. Bewohner und Flussvater liefen ohne Sichtprüfung (D735), Farn, Sträucher und Totholz standen als ganze Bündel
+rund um die Kamera im Bild (D736), und die Kugel um ein 12-m-Pflanzenfeld berührt nahe der Kamera fast immer das Bild (D737). Alle drei prüfen jetzt genauer.
+
+**Bild.** Derselbe Augenblick mit alter und neuer Prüfung an Mulde (zwei Richtungen), Weg, Bach und Dorf, Schatten jeweils neu gerechnet, dazu je Ort 24 Blicke in Sprüngen von 75°.
+In jedem Blick weichen weniger als 0,0005 % der 5,2 Mio. Bildpunkte um mehr als 4 von 255 ab, die größte Einzelabweichung ist 21. Ob diese Punkte Rauschen sind, ist offen: im Stand
+unterscheiden sich zwei gleiche Bilder um höchstens 5, für den Schwenk fehlt die Gegenprobe. Bildpaare: `.cache/bilder/D735/`.
+
+| Felsmulde, `stueck=1`, je zwei Läufe im Wechsel | Median B/s | Mittel B/s | p95 ms | Spitze ms | CPU ms | Aufrufe | Mio. Dreiecke | Fremdlast |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| mit Bildschirmtakt, alt | 30,5 / 30,5 | 35,2 / 35,1 | 34,9 / 34,9 | 50 / 50 | 10,4 / 10,5 | 1.171 / 1.174 | 3,55 / 3,55 | 36 / 29 % |
+| mit Bildschirmtakt, neu | 31,0 / 31,2 | 37,1 / 37,1 | 34,7 / 34,7 | 49 / 267 | 7,6 / 7,8 | 700 / 704 | 2,55 / 2,55 | 26 / 33 % |
+| ungedeckelt, alt | 32,7 / 26,3 | 31,1 / 27,2 | 52,2 / 51,9 | 72 / 81 | 30,4 / 35,6 | 1.177 / 1.165 | 3,50 / 3,50 | 34 / 35 % |
+| ungedeckelt, neu | 27,2 / 27,2 | 26,7 / 26,7 | 67,9 / 64,2 | 89 / 114 | 35,5 / 35,2 | 687 / 675 | 2,61 / 2,49 | 32 / 59 % |
+
+Ungedeckelt ist p95 schlechter, auch in einer früheren Reihe (35 → 45 ms bei gleichem Median): Nach dem Losgehen wechseln sich Bilder um 60 ms mit solchen unter 25 ms ab, im neuen
+Stand länger. Mit Bildschirmtakt, wie im Spiel, tritt das nicht auf. Vermutung: Der Browser staut ungedeckelt Bilder an; geprüft ist das nicht. Der eine Hänger von 267 ms kam in
+einem von zwei Läufen, ohne neues Programm; seine Ursache ist offen.
+
+**Weg zur Mulde, was bremst** (ungedeckelt, je zwei Läufe, Fremdlast 38 bis 67 %):
+
+| Fall | Median B/s | p95 ms | Mio. Dreiecke |
+|---|---:|---:|---:|
+| neu | 23,8 / 20,7 | 88 / 72 | 3,91 / 3,55 |
+| ohne Schatten | 23,0 / 22,6 | 97 / 76 | 2,18 / 2,07 |
+| Schattenkarte 1024 | 21,0 / 21,3 | 56 / 71 | 3,57 / 3,58 |
+| ohne Bäume | 25,3 / 25,3 | 54 / 54 | 0,66 / 0,66 |
+
+1,6 Mio. Dreiecke Schatten weniger ändern den Median nicht. Dreiecke und Schatten sind am Weg also nicht die Bremse; auch ganz ohne Bäume bleiben rund 40 ms.

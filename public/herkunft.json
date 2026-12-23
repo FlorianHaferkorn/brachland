@@ -357,6 +357,13 @@
   "quelle": "Poly Haven [Island Tree 01](https://polyhaven.com/a/island_tree_01) und [Island Tree 02](https://polyhaven.com/a/island_tree_02), glTF 2K. Lagen aus der eigenen Zielbild-Szene, Spielaufbereitung mit tools/laubbueschel/scanbacken.mjs."
  },
  {
+  "datei": "bauten-ziel/felsmulde-zweige.glb",
+  "rolle": "Scan-Bäume der Felsmulde, Stamm, vereinfachte Äste und Zweigkarten mit Normalkarte aus acht Originalblättern (D755, tools/laubbueschel/zweigbacken.mjs)",
+  "autor": "Rob Tuytel (Scan), Rico Cilliers und Rob Tuytel (Aufbereitung)",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Island Tree 01](https://polyhaven.com/a/island_tree_01) und [Island Tree 02](https://polyhaven.com/a/island_tree_02), glTF 2K. Lagen aus der eigenen Zielbild-Szene, Spielaufbereitung mit tools/laubbueschel/scanbacken.mjs."
+ },
+ {
   "datei": "bauten-ziel/felsmulde-fernhang.glb",
   "rolle": "D481. Vorderer Waldhang aus regionalem Höhenraster, auf den gestalteten Kamm angehoben. Digitales Orthophoto desselben Gebiets im Œntal aufgelöst und für Ferndunst farblich bearbeitet",
   "autor": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de (DOP20 und DGM1), BRACHLAND (Bearbeitung)",

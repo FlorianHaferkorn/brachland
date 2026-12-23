@@ -217,6 +217,14 @@ export const TEILSICHT_AN = ORTS_BILDTAKT_AN || (WELTLOOK_AN && suche.get('teils
 const scanStufe = suche.get('scanbaeume') ?? '2';
 const gebackeneKronen = LOOK_FELS_AN || WELTZIELBAU_AN;
 export const SCAN_BUESCHEL_AN = gebackeneKronen && scanStufe === '2';
+/** D755: Mauern, Moos und Felsen der Felsmulde nach dem Zielbild. Vorgabe aus (Bildregel); `?muldenstoff=1`. */
+export const MULDENSTOFF_AN = suche.get('muldenstoff') === '1';
+/** D757: Kaustik im Felsmuldenbecken und nasse Ufersteine. Vorgabe aus (Bildregel); `?uferlicht=1`. */
+export const UFERLICHT_AN = suche.get('uferlicht') === '1';
+/** D755: Haufenwolken mit Sonnenseite und Schattenbauch, Blau dazwischen. Vorgabe aus (Bildregel); `?haufenwolken=1`. */
+export const HAUFENWOLKEN_AN = suche.get('haufenwolken') === '1';
+/** D755: dichte, bewegte Kronen aus Zweigkarten statt 115 Büschelkarten je Baum. Vorgabe aus (Bildregel); `?kronendicht=1`. */
+export const KRONENDICHT_AN = SCAN_BUESCHEL_AN && suche.get('kronendicht') === '1';
 export const SCAN_BAEUME_AN = gebackeneKronen && (scanStufe === '1' || SCAN_BUESCHEL_AN);
 export const ECHT = an('echt') || MALEREI || HOF_AN || AFRAME_AN;
 /** Einzelschalter: `?x=1` schaltet ein, `?x=0` nimmt ihn aus `?echt=1` heraus. */
