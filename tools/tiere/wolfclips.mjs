@@ -42,11 +42,12 @@ function grund(P, d, clip) {
   return G;
 }
 
+const RUTE_RADIUS = [.090, .085, .080, .070, .065];   // Umfang der Rute an Tail2 bis Tail6, Fell zusammengedrückt
 const KETTE = { hals: ['Neck1', 'Neck2', 'Neck3'], rute: ['Tail1', 'Tail2', 'Tail3', 'Tail4', 'Tail5', 'Tail6'] };
 /**
  * Stellt eine Haltung. Alles ist Abweichung von der Grundhaltung, Winkel im Bogenmass, Wege in Metern:
  * `rumpf` {x,y,z,nick,gier,roll} um die Hüfte, `brust` {nick,gier,roll}, `hals` [drei Nicken], `halsgier`, `kopf` {nick,gier,roll}, `ohr`,
- * `rute` {nick,gier} (nick > 0 senkt sie und klemmt sie ein), `schulter` {l,r: [y,z]}, je Pfote {x,y,z,kipp}.
+ * `rute` {nick,gier,liegt} (nick > 0 senkt sie und klemmt sie ein, `liegt` 0…1 legt sie auf den Boden), `schulter` {l,r: [y,z]}, je Pfote {x,y,z,kipp} und hinten `ferse` (> 0 legt das Sprunggelenk zum Boden).
  */
 function stelle(P, G, h, mess) {
   for (const [n, o] of P.obj) { o.position.copy(G.ruhe.get(n)[0]); o.quaternion.copy(G.ruhe.get(n)[1]); } P.boden.updateMatrixWorld(true);
@@ -60,10 +61,15 @@ function stelle(P, G, h, mess) {
   { const p = P.ort('Head'); for (const n of ['Head', 'Ear1.L', 'Ear1.R']) { P.drehUm(n, p, X, k.nick ?? 0); P.drehUm(n, p, Y, k.gier ?? 0); P.drehUm(n, p, Z, k.roll ?? 0); } }
   const o = h.ohr ?? 0, [ol, or] = Array.isArray(o) ? o : [o, o]; for (const [n, w, s] of [['Ear1.L', ol, 1], ['Ear1.R', or, -1]]) { const q = P.lage('Head').multiply(G.kopfLage ??= P.lage('Head').invert()); P.drehe(n, X.clone().applyQuaternion(q), w); P.drehe(n, Z.clone().applyQuaternion(q), s * w * .35); }
   KETTE.rute.forEach((n, i) => { P.drehe(n, X, (ru.nick ?? 0) * [.42, .26, .14, .08, .05, .05][i]); P.drehe(n, Y, (ru.gier ?? 0) * .3 * Math.cos((ru.phase ?? 0) - i * .55)); });
+  // Der Boden hält jedes Glied der Rute auf der Höhe seines Umfangs. Darüber hängt sie, wie `nick` sie stellt; bei `liegt` = 1 ruht sie ganz auf.
+  if (ru.liegt !== undefined) for (let i = 0; i < 5; i++) {
+    const A = P.ort(KETTE.rute[i]), w = P.ort(KETTE.rute[i + 1]).sub(A), l = w.length(), ruht = RUTE_RADIUS[i] - A.y, y = klemme(misch(Math.max(w.y, ruht), ruht, ru.liegt), -l * .95, l * .95);
+    const k = Math.sqrt(l * l - y * y) / (Math.hypot(w.x, w.z) || 1e-6); P.richte(KETTE.rute[i], w, V(w.x * k, y, w.z * k));
+  }
   for (const [f, B] of Object.entries(G.bein)) {
     const v = h[f] ?? {}, kipp = Q().setFromAxisAngle(X, v.kipp ?? 0), versatz = V(v.x ?? 0, v.y ?? 0, v.z ?? 0), fuss = B.fuss.clone().sub(B.zeh).applyQuaternion(kipp).add(B.zeh).add(versatz);   // der Fuss dreht um die Zehen
     P.stelleWelt(B.ik, fuss, kipp.clone().multiply(B.fussLage));
-    const Ziel = B.vorn ? fuss : B.sprung.clone().applyAxisAngle(X, (v.kipp ?? 0) * .55 + .5 * (v.z ?? 0)).add(fuss);
+    const Ziel = B.vorn ? fuss : B.sprung.clone().applyAxisAngle(X, (v.kipp ?? 0) * .55 + .5 * (v.z ?? 0) + (v.ferse ?? 0)).add(fuss);
     const A = P.ort(B.a), weg = Ziel.clone().sub(A), l = klemme(weg.length(), Math.abs(B.l1 - B.l2) + .002, B.l1 + B.l2 - .0015); mess[f] = Math.max(mess[f] ?? 0, Math.abs(weg.length() - l));   // zu weit gestreckt oder zu eng gefaltet
     weg.normalize();
     const p = B.pol.clone().addScaledVector(weg, -B.pol.dot(weg)).normalize(), a = (B.l1 ** 2 - B.l2 ** 2 + l * l) / (2 * l), K = A.clone().addScaledVector(weg, a).addScaledVector(p, Math.sqrt(Math.max(0, B.l1 ** 2 - a * a)));
@@ -171,6 +177,15 @@ const TAT = {
   Schuetteln: [1.6, 30, null, t => {
     const w = (von, bis, ph) => glatt(von, von + .16, t) * glatt(bis, bis - .30, t) * Math.sin(T * 4.5 * t - ph), k = w(.06, 1.15, 0), b = w(.18, 1.32, .9), h = w(.32, 1.46, 1.9), e = glatt(0, .15, t) * glatt(1.6, 1.3, t);
     return { rumpf: { y: -.035 * e }, becken: { roll: .16 * h }, brust: { roll: .30 * b - .16 * h, nick: -.05 * e }, hals: [-.34 * e, -.16 * e, -.05 * e], halsroll: .34 * k, kopf: { nick: .22 * e, roll: .46 * k }, ohr: [-.35 * e - .5 * k, -.35 * e + .5 * k], rute: { nick: .22 * e, gier: 1.1 * Math.abs(w(.45, 1.6, 0)), phase: T * 4.5 * t } };
+  }],
+  // Hinsetzen (bis 1,4 s): Er setzt hinten links und rechts nacheinander unter, senkt die Kruppe und stützt sich auf gerade Vorderläufe.
+  // Ab 1,4 s sitzt er, das Sprunggelenk am Boden, und atmet; von dort läuft der Clip im Kreis.
+  Sitzen: [3.4, 12, null, t => {
+    const s = glatt(.12, 1.25, t), l = glatt(.10, .46, t), re = glatt(.42, .80, t), f = glatt(.30, 1.05, t), nach = t < 1.4 ? .010 * Math.sin(Math.PI * klemme((t - 1.05) / .35)) : 0, atem = t > 1.4 ? Math.sin(T * (t - 1.4) / 2) : 0;
+    // Der Weg der Pfote endet, bevor sie aufsetzt: Sonst hält sie der Pfotenhalt (D845) kurz vor ihrem Platz fest.
+    const hinten = (w, n) => { const weg = glatt(.08, .88, w); return { x: .035 * n * weg, y: .050 * Math.sin(Math.PI * w), z: -.55 * weg, kipp: .55 * f - .5 * Math.sin(Math.PI * w), ferse: 1.30 * f + .275 * weg }; };
+    return { rumpf: { y: -.68 * s - nach, z: -.14 * s + .05 * Math.sin(Math.PI * s), nick: .918 * s }, brust: { nick: .10 * s + .006 * atem }, hals: [-.10 * s, -.04 * s, 0], kopf: { nick: -.84 * s - .004 * atem }, ohr: .12 * s,
+      rute: { nick: -2.5 * s, gier: .30 * s, liegt: glatt(.70, 1.25, t) }, hl: hinten(l, -1), hr: hinten(re, 1) };
   }],
   // Am Wasser: Er steht, senkt die Brust, trinkt drei Züge lang, hebt den Kopf und horcht. Die Schnauze taucht 4 cm unter seine Standhöhe.
   AmWasser: [12, 11, null, t => {

@@ -1,0 +1,8 @@
+[
+  {"gehe": "dorf-magd", "annehmen": ["der-kleine-eimer"]},
+  {"fund": "zwei-spuren-im-schlamm"},
+  {"fund": "eimer-am-becken"},
+  {"gehe": "dorf-magd", "abschliessen": ["der-kleine-eimer"]},
+  {"gehe": "dorf-bursche"},
+  {"gehe": "dorf-alte"}
+]

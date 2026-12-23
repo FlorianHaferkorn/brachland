@@ -60,12 +60,12 @@ const BEWOHNER_GESTALT: Record<string, { koerper: 'm' | 'w'; kleid: 'waldlaeufer
 export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Record<string, string>>, ortId?: string): HeldWahl | null {
   const g = BEWOHNER_GESTALT[figur];
   if (!g) return null;
-  const saat = Math.abs(Math.round(blick * 7919 + figur.length * 104729));
+  const saat = Math.abs(Math.round(blick * 7919 + figur.length * 104729)), fein = HELDFEIN && ortId === 'dorf-magd' && figur === 'magd';
   const haare: Haar[] = g.koerper === 'm' ? ['Buzzed', 'SimpleParted', 'Kahl', 'Long'] : ['Long', 'Buns', 'BuzzedFemale', 'SimpleParted'];
   return {
     name: figur, geschlecht: g.koerper, koerper: g.koerper, kleid: g.kleid,
-    haar: haare[saat % haare.length], bart: g.koerper === 'm' && saat % 3 === 0,
-    haut: ((saat >> 3) % 10) / 12, haarfarbe: g.alt ? '#8a8580' : farben?.haar ?? HAARFARBEN[(saat >> 5) % 5],
+    haar: fein ? 'Long' : haare[saat % haare.length], bart: g.koerper === 'm' && saat % 3 === 0,
+    haut: fein ? .28 : ((saat >> 3) % 10) / 12, haarfarbe: fein ? '#3a2f27' : g.alt ? '#8a8580' : farben?.haar ?? HAARFARBEN[(saat >> 5) % 5],
     // D177: die Jackenfarbe aus dem Inhalt tönt die Kleidung — jeder Bewohner bleibt erkennbar.
     kleidfarbe: farben?.oberteil,
     gesichtsprofil: ortId === 'dorf-magd' && figur === 'magd' ? 'magd'
@@ -81,6 +81,14 @@ export const STANDARD_HELD: HeldWahl = {
 
 /** `?heldfein=1` zeigt die Studie aus D760. Nicht die Vorgabe: Haar und Brauen sind beim Verringern zerfallen. */
 const HELDFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('heldfein') === '1';
+/** D176: Bewohner tragen die leichten Gestalten; hinter `?heldfein=1` hat die Magd ihr eigenes leichtes Modell samt Bewegungen (D920, `tools/fernfigur.mjs`). */
+export function bewohnerPfad(w: Pick<HeldWahl, 'koerper' | 'kleid' | 'gesichtsprofil'>): string {
+  return HELDFEIN && w.gesichtsprofil === 'magd' ? '/figuren/held/w-magd-fern.glb' : `/figuren/held/${w.koerper}-${w.kleid}-leicht.glb`;
+}
+/** D920: feine Fassung für die Nähe (`src/scenes/nahfigur.ts`, Stube). `null` heisst, das leichte Modell gilt überall. */
+export function bewohnerNahPfad(w: Pick<HeldWahl, 'gesichtsprofil'> | null): string | null {
+  return HELDFEIN && w?.gesichtsprofil === 'magd' ? '/figuren/held/w-magd-fein.glb' : null;
+}
 /** D760: Die Brachgängerin (Waldläuferin) hat ein eigenes Modell aus `tools/heldfein.mjs`. */
 export function gestaltPfad(w: Pick<HeldWahl, 'koerper' | 'kleid'>): string {
   const fein = HELDFEIN && w.koerper === 'w' && w.kleid === 'waldlaeufer' ? '-fein' : '';
@@ -244,14 +252,15 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   }
   if (brauenton) ((mat.userData.brauen ??= { value: new THREE.Color() }) as { value: THREE.Color }).value.copy(brauenton);
   const haut = !!ton;
-  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v1' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v3' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v3' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v4' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
     let f = sh.fragmentShader;
     if (haar) {
       // Haarkarten sind glatte Flächen: Im Streiflicht glänzten sie am Scheitel silbern, wo echte Strähnen einander verdecken.
-      const karten = mat.alphaTest ? '.3' : '.74';
+      // Die geschlossene Kopfhaut darunter (letztes Achtel des Strähnenbilds) glänzt noch weniger (D922).
+      const karten = mat.alphaTest ? '(vMapUv.x > .875 ? .06 : .3)' : '.74';
       // Strähnen im Binderaum. Zwei ungleich breite, geschwungene Lagen.
       // Unterhalb der Pixelauflösung beide Lagen getrennt ausblenden.
       sh.vertexShader = sh.vertexShader
@@ -274,6 +283,8 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
             float strich = umfang * 133. + .44 * sin(207.34512 * umfang + 2. * p.y);
             diffuseColor.rgb *= 1. + deckung * (.057 * haarFaser(strich) + .038 * haarFaser(243. * umfang + .8 * sin(119.38052 * umfang)));
           }`)
+        // Karten hinter dem Scheitel zeigen ihre Unterseite. Umgedreht wären ihre Normalen schwarz (D922), die Wölbung des Kopfs trägt das Licht.
+        .replace('#include <normal_fragment_begin>', mat.alphaTest ? '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif' : '#include <normal_fragment_begin>')
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
           material.specularColor *= ${karten};
           material.specularColorBlended *= ${karten};
@@ -304,7 +315,11 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
       ton *= helligkeit / max(dot(ton, vec3(.2126, .7152, .0722)), .001);
       diffuseColor.rgb = ton * clamp(hautL / ${HAUT_MITTEL.toFixed(3)}, ${brauenton ? '0.04' : '0.35'}, 1.8);
       ${brauenton ? `// D760: Der Kopfatlas trägt Haut (1), Augen und Mund (0,5) und Brauen (0) in einem Netz.
-      diffuseColor.rgb = vColor.a > .75 ? diffuseColor.rgb : vColor.a > .25 ? bildfarbe : brauenTon;` : ''}`);
+      diffuseColor.rgb = vColor.a > .75 ? diffuseColor.rgb : vColor.a > .25 ? bildfarbe : brauenTon;
+      // D922: Haarwurzeln und Stoppeln sind auf die Haut gemalt. Zwischen ihnen glänzt nichts, sonst steht am Ansatz im Streiflicht ein heller Streif.
+      float hautglanz = vColor.a > .75 ? mix(.12, 1., smoothstep(.22, .62, hautL / ${HAUT_MITTEL.toFixed(3)})) : 1.;` : ''}`);
+      if (brauenton) f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        material.specularColor *= hautglanz; material.specularColorBlended *= hautglanz; material.specularF90 *= hautglanz;`);
     }
     if (brauenton) {
       // D771: Streulicht in der Haut. Rot läuft an der Schattengrenze weiter als Grün und Blau, die Wange endet sonst hart wie Ton.
@@ -411,6 +426,26 @@ function teileKnochenpalette(mesh: THREE.SkinnedMesh, skelette: THREE.Skeleton[]
     return;
   }
   skelette.push(eigen);
+}
+
+/**
+ * D920: Netze eines zweiten Modells mit demselben Skelett an die Knochen von `traeger` hängen. Beide bewegen sich dann
+ * gleich. Die Bindematrizen bleiben die des Netzes, die Lage der Gruppe spielt beim Skinning keine Rolle. `null`, wenn Knochen fehlen.
+ */
+export function bindeAnSkelett(quelle: THREE.Object3D, traeger: THREE.Object3D): THREE.Group | null {
+  const netze: THREE.SkinnedMesh[] = [], neu = new Map<THREE.Skeleton, THREE.Skeleton>(), knochen = new Map<string, THREE.Bone>(), aus = new THREE.Group();
+  traeger.traverse(o => { if (o instanceof THREE.Bone) knochen.set(o.name, o); });
+  quelle.traverse(o => { if (o instanceof THREE.SkinnedMesh) netze.push(o); });
+  for (const m of netze) {
+    if (!neu.has(m.skeleton)) {
+      const ziel = m.skeleton.bones.map(b => knochen.get(b.name));
+      if (ziel.some(b => !b)) return null;
+      neu.set(m.skeleton, new THREE.Skeleton(ziel as THREE.Bone[], m.skeleton.boneInverses));
+    }
+    m.skeleton = neu.get(m.skeleton)!;
+    aus.add(m);
+  }
+  return netze.length ? aus : null;
 }
 
 /** Unbewegte Hautteile liegen direkt im Raum ihres Elternknotens. Dessen Weltinverse
