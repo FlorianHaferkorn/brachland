@@ -167,6 +167,7 @@ owns: *.test.ts
 | `strom.test.mjs` | Akkustand und Netzteil aus festen `pmset`-Ausgaben, Schwellen für die Drosselwarnung der Messwerkzeuge. |
 | `instanzsicht.test.ts` | D736: Gekürzte Pflanzenbündel über eine volle Umdrehung: Nichts Sichtbares fehlt, Ort und Farbe bleiben zusammen, zwei wechselnde Kameras packen nicht dauernd um, Rückbau. D737: Feldprüfung gegen den Vergleich je Pflanze. |
 | `figurschatten.test.ts` | D1060: Tiefenversatz der Figuren gegen die echte Schattenkamera, Grenze und Abschaltung. |
+| `bildstapel.test.ts` | D1062: Grenze der wartenden Bilder, Freigabe nach Fertigmeldung, kein Stillstand bei verlorenem Kontext. |
 | `kantenglaettung.test.ts` | D739: Auswahl der Glättung, Vorgabe aus, Kantendeckung nur an ausgestanzten Karten, Schnittstelle zum three-Baustein. |
 | `hochskalierung.test.ts` | D721: Vorzeichen und Umlauf des Teilbildversatzes gegen die echte Projektion, Schalter und Mip-Makro. |
 | `bodenloch.test.ts` | D722: Nur Bodenblöcke am gebackenen Zielboden tragen das Programm mit `discard`; Blockwahl am Lochrand. |

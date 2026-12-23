@@ -34,6 +34,8 @@ import { useGLTF } from '@react-three/drei';
 import { baueBewohnerzeichen, BEWOHNERZEICHEN_ANKER, BEWOHNERZEICHEN_MASS } from '../ui/bewohnerzeichen.js';
 import { MIT_MODELL, reitsitz, kreaturGeometrie, baueBrutmutterSilhouette }
   from '../world/kreaturgestalt.js';
+import { Stapelgrenze } from './Stapelgrenze.js';
+import { liesStapel } from '../world/bildstapel.js';
 import { Kontur, erwarteStartgruen, meldeGruenVorlauf, konturAn, aoStaerke, aoReichweite } from './Kontur.js';
 import { WasserUmgebung, WasserSzeneProbe, useWasserUmgebung } from './WasserUmgebung.js';
 import { EzBaumProbe, meldeEzGruppenwechsel, uebernimmtEzVariante } from './EzBaumProbe.js';
@@ -572,6 +574,8 @@ const BODEN_TEILKACHELN_AN = ORTSPARAMETER.get('bodenkacheln') === '1';
 /** D738: Der Boden hat das teuerste Programm und lag bisher unter Gras und Laub schon fertig gerechnet. `?bodenspaet=1` zeichnet ihn
  * nach allem Undurchsichtigen, `2` legt vorher nur seine Tiefe an, damit auch Pflanzen hinter einer Kuppe wegfallen. */
 const BODEN_SPAET = ORTSPARAMETER.get('bodenspaet');
+/** D1062: höchstens so viele Bilder vor der Grafikkarte warten lassen, 0 = keine Grenze. */
+const BILDSTAPEL = liesStapel(ORTSPARAMETER.get('stapel'));
 const BODEN_RANG = BODEN_SPAET === '1' || BODEN_SPAET === '2' ? 500 : 0;
 // Am Wehr umschloss ein einziges Haus- und Gartenbündel den ganzen Sichtkreis.
 // Die Teilung betrifft nur das Zeichnen. Auswahl, Bauhöhe und LOD bleiben gleich.
@@ -7275,6 +7279,7 @@ export function RegionsSzene({
       gl={{ antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance' }}
     >
       <Pausenuhr />
+      {BILDSTAPEL > 0 && <Stapelgrenze grenze={BILDSTAPEL} />}
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
         sonne: s.sonne, sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof,
         atmosphaere: s.atmosphaere }}>
