@@ -37,6 +37,7 @@ function stutz(name: Clip, t: number, i: number): boolean {
  * Einwärts gezeichnete Clips können erst danach geblendet werden. Fellhub und Gelenkphase bleiben erhalten. */
 export function fuchsClipAmOrt(clip: AnimationClip, name: Clip): AnimationClip {
   const neu = clip.clone();
+  if (gangVon(clip)) return neu;
   const pos = neu.tracks.find(t => t.name === 'Becken.position');
   const rot = neu.tracks.find(t => t.name === 'Becken.quaternion');
   if (!pos || !rot) throw new Error('Bau06 benötigt die Becken-TR-Spuren');
@@ -70,6 +71,9 @@ export function fuchsClipAmOrt(clip: AnimationClip, name: Clip): AnimationClip {
 }
 
 interface Pose { clip: Clip; zeit: number }
+/** D981: Gang auf der Stelle, von `tools/tiere/fuchsclips.mjs` als `extras.gang` an den Clip geschrieben: Weite je Umlauf (m), Dauer (s), Standanteil, Aufsetzzeit je Bein. Ohne ihn gilt der Vertrag von Bau06. */
+interface Gang { weite: number; dauer: number; stand: number; start: readonly number[] }
+const gangVon = (clip: AnimationClip | undefined) => clip?.userData.gang as Gang | undefined;
 
 export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn: (x: number,z: number) => number) {
   const objekt = new Group();
@@ -122,7 +126,7 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
     const oben = knochen(o), unten = knochen(u), zeh = knochen(f);
     const p0 = oben.getWorldPosition(new Vector3()), p1 = unten.getWorldPosition(new Vector3()), p2 = zeh.getWorldPosition(new Vector3());
     return { oben, unten, zeh, sohle: p2.y * skala, laenge: (p0.distanceTo(p1) + p1.distanceTo(p2)) * skala,
-      halt: neuerStandfuss(), ziel: new Vector3() };
+      halt: neuerStandfuss(), ziel: new Vector3(), clip: undefined as [Quaternion, Quaternion, Quaternion] | undefined };
   });
   const mixer = new AnimationMixer(modell);
   const aktionen = new Map<Clip, AnimationAction>();
@@ -131,6 +135,13 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
     if (!clip) throw new Error('Bau06-Clip fehlt: ' + name);
     aktionen.set(name, mixer.clipAction(fuchsClipAmOrt(clip,name)).setLoop(LoopOnce,1).play());
     aktionen.get(name)!.paused = true;
+  }
+  const gang = Object.fromEntries(CLIPS.map(n => [n, gangVon(vorlage.animations.find(c => c.name === n))])) as Record<Clip, Gang | undefined>;
+  function steht(p: Pose, i: number): boolean {
+    const g = gang[p.clip];
+    if (!g) return stutz(p.clip, p.zeit, i);
+    const q = p.zeit / g.dauer - g.start[i];
+    return q - Math.floor(q) < g.stand;
   }
   objekt.add(koerper);
   koerper.add(modell);
@@ -176,8 +187,9 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
         wende = undefined;
         sichtkurs = l.kurs;
         const clip = weg / Math.max(dt, .001) > .72 * skala ? 'Trab' : 'Schritt';
-        gangphase = (gangphase + weg / (skala * BAHNTEMPO[clip] * TAKT[clip])) % 1;
-        wechseln(clip, TAKT[clip] * (1 + gangphase));
+        const g = gang[clip];
+        gangphase = (gangphase + weg / (skala * (g?.weite ?? BAHNTEMPO[clip] * TAKT[clip]))) % 1;
+        wechseln(clip, g ? g.dauer * gangphase : TAKT[clip] * (1 + gangphase));
       } else {
         const abweichung = normalisiere(l.kurs - sichtkurs);
         // Bau06 hat nur die positive Wende. Eine negative Wende bekommt keinen falschen Blick-/Fadenzug.
@@ -208,7 +220,10 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
       if (zuvor && altgewicht) probe(zuvor, altgewicht);
       probe(pose, 1-altgewicht);
       if (zusatz) { kiefer.quaternion.copy(kieferRuhe); hals.quaternion.copy(halsRuhe); }
+      // D983: Im Stand schreibt der Mixer die Beine nicht neu. Ohne die Rückgabe käme die Hangneigung jedes Bild obendrauf, bis die Pfoten senkrecht hängen (wie D926).
+      if (gang.Schritt) for (const b of fuesse) if (b.clip) { b.oben.quaternion.copy(b.clip[0]); b.unten.quaternion.copy(b.clip[1]); b.zeh.quaternion.copy(b.clip[2]); }
       mixer.update(0);
+      if (gang.Schritt) for (const b of fuesse) { b.clip ??= [new Quaternion(), new Quaternion(), new Quaternion()]; b.clip[0].copy(b.oben.quaternion); b.clip[1].copy(b.unten.quaternion); b.clip[2].copy(b.zeh.quaternion); }
       zusatz = schnappen > 0;
       if (zusatz) {
         kieferRuhe.copy(kiefer.quaternion); halsRuhe.copy(hals.quaternion);
@@ -234,15 +249,17 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
       const kontaktpose = zuvor && altgewicht > .5 ? zuvor : pose;
       for (const [i,bein] of fuesse.entries()) {
         bein.zeh.getWorldPosition(p);
-        const steht = stutz(kontaktpose.clip, kontaktpose.zeit, i);
-        fuehreStandfuss(bein.halt, p.x, p.z, steht ? 0 : .03, dt, fusswerte);
+        const traegt = steht(kontaktpose, i);
+        fuehreStandfuss(bein.halt, p.x, p.z, traegt ? 0 : .03, dt, fusswerte);
         const x = p.x + bein.halt.ox, z = p.z + bein.halt.oz;
         const grund = hoeheAn(x,z);
-        const hub = steht ? 0 : Math.max(0, p.y-l.y-bein.sohle);
+        const hub = traegt ? 0 : Math.max(0, p.y-l.y-bein.sohle);
         bein.ziel.set(x, Number.isFinite(grund) ? grund + bein.sohle + hub : p.y, z);
         bein.oben.getWorldPosition(q);
         const dy = q.y - bein.ziel.y, quer2 = (q.x-x)**2 + (q.z-z)**2;
-        if (dy > 0) senken = Math.max(senken, dy - Math.sqrt(Math.max(0,(bein.laenge-.002)**2-quer2)));
+        // Ein gerechneter Gang streckt den Mittelfuss und senkt den Rumpf selbst: Dort gilt die Beinlänge der augenblicklichen Haltung.
+        const lang = gang[kontaktpose.clip] ? bein.unten.getWorldPosition(richtung).distanceTo(q) + richtung.distanceTo(p) : bein.laenge - .002;
+        if (dy > 0) senken = Math.max(senken, dy - Math.sqrt(Math.max(0,lang**2-quer2)));
       }
       koerper.position.y = -Math.min(.075 * skala, senken);
       objekt.updateMatrixWorld(true);
