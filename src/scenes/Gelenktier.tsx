@@ -71,3 +71,27 @@ export function Gelenktier({ art, lauf, hoeheAn, befallen, skalierung, weichtVor
   });
   return pose ? <primitive object={pose.objekt} dispose={null} /> : children;
 }
+
+/** D734: Arten, deren Netze der Programmvorlauf beim Laden noch zeichnen muss. */
+export const tiervorlauf = { offen: 0 };
+/**
+ * Zeichnet jede Gelenktierart beim Laden einmal winzig vor der Kamera, mit allen Stufen, Befall und Glanz. Sonst stand das Bild beim ersten
+ * Auftauchen des Wolfs 0,24 bis 0,5 s. Die Stoffe gehören der Vorlage und gelten für jedes spätere Tier derselben Art.
+ */
+export function Tiervorlauf({ arten }: { arten: readonly Gelenkart[] }) {
+  const [fertig, setFertig] = useState(0);
+  useEffect(() => { tiervorlauf.offen = arten.length - fertig; return () => { tiervorlauf.offen = 0; }; }, [arten, fertig]);
+  return <>{fertig < arten.length && <EinTiervorlauf key={arten[fertig].datei} art={arten[fertig]} weiter={() => setFertig(n => n + 1)} />}</>;
+}
+function EinTiervorlauf({ art, weiter }: { art: Gelenkart; weiter: () => void }) {
+  const pose = useGelenktier(art, true, eben), bilder = useRef(0);
+  useFrame(({ camera }) => {
+    if (!pose) return;
+    const o = pose.objekt;
+    camera.getWorldDirection(o.position).multiplyScalar(12).add(camera.position); o.scale.setScalar(.001);
+    o.traverse(n => { n.visible = true; });
+    if (++bilder.current === 4) weiter();
+  }, .9);
+  return pose ? <primitive object={pose.objekt} dispose={null} /> : null;
+}
+const eben: Boden = () => 0;
