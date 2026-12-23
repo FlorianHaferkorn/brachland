@@ -2,6 +2,7 @@
  * node tools/mess/lichtfahrt.mjs <neue.json> [port]             Ortslicht aus/an
  * node tools/mess/lichtfahrt.mjs <neue.json> <alt> <neu>        zwei Ports, beide mit Ortslicht
  * node tools/mess/lichtfahrt.mjs --film <neuer-Ordner> <port>   ein Stand mit Ortslicht
+ * MESS_ZUSATZ='&kronendicht=1' hängt Schalter an die Adresse.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -139,7 +140,7 @@ try {
     const fehler = [], anfragen = [];
     seite.on('pageerror', e => fehler.push(e.message));
     seite.on('console', m => { if (m.type() === 'error') fehler.push(m.text()); });
-    const url = 'http://127.0.0.1:' + ort + '/?absetzen=-814,597.2,-101&echt=1&lookfels=1&stimmung=zielbildfels&zeit=0.26&ortlicht=' + Number(an);
+    const url = 'http://127.0.0.1:' + ort + '/?absetzen=-814,597.2,-101&echt=1&lookfels=1&stimmung=zielbildfels&zeit=0.26&ortlicht=' + Number(an) + (process.env.MESS_ZUSATZ ?? '');
     if (film) {
       seite.on('response', r => { if (/bauten-ziel|ortlicht|felsmulde/.test(r.url())) anfragen.push([r.url(), r.status()]); });
       await seite.clock.install();

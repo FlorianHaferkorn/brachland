@@ -22,6 +22,10 @@ import { baueTerrain, baueGebaeude, GROESSE, type TerrainErgebnis } from '../wor
 import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueFallKachel, senkePegel, type Pegelsenke,
          baueGartenKachel, type Bandsatz } from '../world/baender.js';
 import { mitRegionslicht } from '../world/regionslicht.js';
+import { uferlicht } from '../world/uferlicht.js';
+import { LICHTUNG_AN, lichteBaeume, stammfuss } from '../world/lichtung.js';
+import { Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
+import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
 import { useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
 import { gibKampfsicht, mitKampfsicht, KAMPFSICHT, KAMPFSICHT_AN, kampfsicht } from '../world/kampfsicht.js';
@@ -48,7 +52,7 @@ import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spiel
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
 import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STREU_NACHZIEHEN, STREU_RADIUS as KLEIN_STREU_RADIUS } from '../world/streuung.js';
-import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
+import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
 import { BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
@@ -125,7 +129,7 @@ import { bestimmeHofhaeuser } from '../world/hofhaeuser.js';
 import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofgruenwahl.js';
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
-import { HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
 import { HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -2778,7 +2782,7 @@ function Fundstellen({ orte, ziel, gelesen, onFund }: {
 
   return (
     <>
-      {nah.map(o => o.leseabstandAmBauwerk !== undefined ? null : (
+      {nah.map(o => o.leseabstandAmBauwerk !== undefined || STUECKSACHEN.has(o.id) ? null : (
         <group key={o.id} position={o.position}>
           <mesh geometry={stein} material={steinMat} castShadow receiveShadow />
           {!gelesen.has(o.id) && (
@@ -3170,7 +3174,7 @@ const Bauwerke = memo(function Bauwerke({ rand, ziel, feld, tageszeit }: {
                   && <BauwerkFernruecken bauwerk={b} teil={teil} />)
                 : teil === 'boden' ? <BauwerkBoden bauwerk={b} feld={feld} />
                 : teil === 'schatten' ? <BauwerkSchatten bauwerk={b} />
-                : teil === 'bueschel' || teil === 'baeume' ? (SCAN_BAEUME_AN && !istAus('kronen') && teil === (SCAN_BUESCHEL_AN && b.dateien.includes('bueschel') ? 'bueschel' : 'baeume') && <BauwerkBaeume bauwerk={b} teil={teil} hoehe={bauwerkHoehe(b, hoeheAn)} />)
+                : teil === 'bueschel' || teil === 'baeume' || teil === 'zweige' ? (SCAN_BAEUME_AN && !istAus('kronen') && teil === (KRONENDICHT_AN && b.dateien.includes('zweige') ? 'zweige' : SCAN_BUESCHEL_AN && b.dateien.includes('bueschel') ? 'bueschel' : 'baeume') && <BauwerkBaeume bauwerk={b} teil={teil} hoehe={bauwerkHoehe(b, hoeheAn)} />)
                 : teil === 'pflanzen' ? (istAus('pflanzen') ? null : <BauwerkPflanzen bauwerk={b} hoehe={bauwerkHoehe(b, hoeheAn)} />)
                 : <Bauwerkteil bauwerk={b} teil={teil} rand={rand} feld={feld} ziel={ziel} />}
               <BauteilDa />
@@ -3221,6 +3225,7 @@ function BauwerkFernruecken({ bauwerk, teil }: { bauwerk: Bauwerk; teil: 'bergru
             .replace('#include <color_fragment>', `#include <color_fragment>
               float tal = smoothstep(115., 900., vHangTiefe);
               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .20, .195), .34 * tal);
+              ${MULDENSTOFF_AN ? '// D755: Warmer Dunst wie im Zielbild statt blauer Kante.\n float fernhell = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(fernhell, .2, .35) * vec3(.98, .86, .58), .85);' : ''}
             `);
         };
         material.customProgramCacheKey = () => 'fernhang-dop-566';
@@ -3291,6 +3296,7 @@ function BauwerkBoden({ bauwerk, feld }: { bauwerk: Bauwerk; feld: HoehenFeld })
       };
       m.customProgramCacheKey = () => `brachland-zielboden-rand-${b.radius}-${rand}`;
       zielbodenfein(m);
+      if (UFERLICHT_AN && bauwerk.name === 'felsmulde') uferlicht(m);
       ortlicht?.(m);
       o.material = m;
     });
@@ -3391,10 +3397,11 @@ function scanBlattlicht(material: THREE.MeshStandardMaterial) {
 }
 
 /** Die Scan-Stämme und -Kronen teilen Netze und Texturen über alle Lagen des Zielbilds. */
-function BauwerkBaeume({ bauwerk, teil, hoehe }: { bauwerk: Bauwerk; teil: 'bueschel' | 'baeume'; hoehe: number }) {
+function BauwerkBaeume({ bauwerk, teil, hoehe }: { bauwerk: Bauwerk; teil: 'bueschel' | 'baeume' | 'zweige'; hoehe: number }) {
   const ortlicht = useOrtlicht(bauwerk, hoehe);
   const { scene } = useGLTF(bauwerkPfad(bauwerk, teil));
-  const bueschel = teil === 'bueschel';
+  const bueschel = teil !== 'baeume';
+  useFrame(({ clock }) => { if (teil === 'zweige') KRONENZEIT.value = clock.elapsedTime; });
   const { objekt, tiefen, kopien } = useMemo(() => {
     const kopien = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
     const kopie = (m: THREE.MeshStandardMaterial) => {
@@ -3403,6 +3410,13 @@ function BauwerkBaeume({ bauwerk, teil, hoehe }: { bauwerk: Bauwerk; teil: 'bues
     };
     const klon = scene.clone(true);
     const tiefen = new Map<THREE.Material, THREE.MeshDepthMaterial>();
+    if (LICHTUNG_AN && bauwerk.name === 'felsmulde') {
+      const netze: THREE.InstancedMesh[] = [];
+      klon.traverse(o => { if (o instanceof THREE.InstancedMesh) netze.push(o); });
+      const fuesse = new Map<THREE.Object3D | null, THREE.Vector3>();
+      for (const n of netze) if (!Array.isArray(n.material) && /^island_tree_\d+-Holz$/.test(n.material.name)) fuesse.set(n.parent, stammfuss(n.geometry));
+      for (const n of netze) { const f = fuesse.get(n.parent); if (f) lichteBaeume(n, f, bauwerk.ursprung); }
+    }
     klon.traverse(o => {
       if (!(o instanceof THREE.Mesh)) return;
       o.castShadow = true;
@@ -3416,7 +3430,7 @@ function BauwerkBaeume({ bauwerk, teil, hoehe }: { bauwerk: Bauwerk; teil: 'bues
           m.depthWrite = true;
           m.side = THREE.DoubleSide;
           if (bueschel) {
-            const tiefe = tiefen.get(m) ?? scanBlattlicht(m);
+            const tiefe = tiefen.get(m) ?? (teil === 'zweige' ? kronenzweig(m) : scanBlattlicht(m));
             tiefen.set(m, tiefe);
             o.customDepthMaterial = tiefe;
           }
@@ -3426,7 +3440,7 @@ function BauwerkBaeume({ bauwerk, teil, hoehe }: { bauwerk: Bauwerk; teil: 'bues
     for (const m of kopien.values()) ortlicht?.(m, m.alphaTest > 0 ? 'krone' : 'fest');
     gibKampfsicht(klon);
     return { objekt: klon, tiefen, kopien };
-  }, [scene, bueschel, ortlicht]);
+  }, [scene, teil, bueschel, ortlicht, bauwerk]);
   useEffect(() => () => {
     for (const tiefe of tiefen.values()) tiefe.dispose();
     for (const m of kopien.values()) m.dispose();
@@ -3471,6 +3485,8 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
       m.side = THREE.DoubleSide;
       if (m.transparent || m.alphaTest > 0 || m.map) { m.transparent = false; m.alphaTest = Math.max(m.alphaTest, 0.5); m.depthWrite = true; }
       if (basis.name === 'Laubstreu') laubumriss(m);
+      // D755: Altes Efeulaub ist dunkler als der Scan; gemessen am Zielbild 26/22/15 gegen 37/39/17.
+      if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde' && basis.name.startsWith('Efeu')) m.color.multiply(new THREE.Color(.48, .34, .72));
       ortlicht?.(m, basis.name.startsWith('Efeu') ? 'blatt' : 'halm');
       kopien.set(basis, m);
       return m;
@@ -3696,10 +3712,19 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
         && !(o instanceof THREE.InstancedMesh) && basis instanceof THREE.MeshStandardMaterial && !laub) {
         o.material = basis;
         const ufer = bauwerk.name === 'felsmulde' && /^(Becken|Stein)$/.test(o.name);
-        if (ufer || ortlicht || (NORMAL_MESSLAUF !== null && basis.normalMap)) {
+        const stoff = MULDENSTOFF_AN && bauwerk.name === 'felsmulde' && !ufer;
+        const nass = UFERLICHT_AN && bauwerk.name === 'felsmulde' && /^(Becken|Stein|Kiesel|Hof)$/.test(o.name);
+        if (ufer || stoff || nass || ortlicht || (NORMAL_MESSLAUF !== null && basis.normalMap)) {
           const probe = basis.clone();
           if (NORMAL_MESSLAUF !== null && basis.normalMap) probe.normalScale.setScalar(NORMAL_MESSLAUF);
           if (ufer) uferstein(probe);
+          else if (stoff) {
+            // Das gebackene Relief ist doppelt so tief wie im Zielbild: Fugen standen schwarz, Steine lasen sich als Knollen.
+            if (/^(Mauer|Stuetzmauer)/.test(o.name)) { probe.normalScale.setScalar(/^MauerB/.test(o.name) ? .8 : .5); probe.color.setScalar(1.4); }
+            else if (/moos|Moos/.test(o.name)) probe.color.setRGB(2.4, 2.0, 1.7);
+            else if (/^Fels/.test(o.name)) felskorn(probe);
+          }
+          if (nass) uferlicht(probe);
           ortlicht?.(probe);
           kerne.push(probe);
           o.material = probe;
@@ -7263,6 +7288,7 @@ export function RegionsSzene({
           freieEingabe={() => !angehalten && !reitetRef.current && freieKampfBewegung.current.boden
             ? freieKampfBewegung.current : null} />
       )}
+      {eimer && <Suspense fallback={null}><Stuecksachen feld={feld} orte={funde} /></Suspense>}
       {eimer && <Eimertraeger anschluss={eimer} ziel={ref} gier={gier} schritt={schritt} kampf={kampfFigur} imKampf={!!kampfplatz}
         hoeheAn={trittflaeche(feld).hoehe} />}
       {funde.length > 0 && (

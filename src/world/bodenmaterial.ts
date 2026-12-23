@@ -295,6 +295,35 @@ export function uferstein(m: THREE.MeshStandardMaterial) {
   };
 }
 
+/** D755: Gebackene Felsen der Felsmulde tragen 1024 Bildpunkte auf mehreren Metern und verwaschen aus der Nähe.
+ * Der Fels-Scan legt Korn und Risse darüber, die gebackene Farbe mit Flechten und Moos bleibt. */
+export function felskorn(m: THREE.MeshStandardMaterial) {
+  if (DETAIL_AUS) return;
+  ladeScans(GRASNARBE_AN ? 'grasnarbe' : 'wiese');
+  m.customProgramCacheKey = () => 'felskorn-755';
+  m.onBeforeCompile = shader => {
+    shader.uniforms.uFelsFarbe = SCAN.fels.farbe;
+    shader.uniforms.uFelsNormal = SCAN.fels.normal;
+    shader.fragmentShader = 'uniform sampler2D uFelsFarbe, uFelsNormal;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 steinP = (cameraPosition - vViewPosition * mat3(viewMatrix)) / 1.1;
+        vec3 steinN = inverseTransformDirection(normalize(vNormal), viewMatrix);
+        vec3 achsen = pow(abs(steinN), vec3(4.));
+        achsen /= dot(achsen, vec3(1.));
+        vec3 korn = texture2D(uFelsFarbe, steinP.zy).rgb * achsen.x + texture2D(uFelsFarbe, steinP.xz).rgb * achsen.y + texture2D(uFelsFarbe, steinP.xy).rgb * achsen.z;
+        // Die gebackene Farbe trägt Schatten in sich, das Ortslicht gibt sie ein zweites Mal dazu. Halbe Spreizung um den Mittelton.
+        float felston = max(dot(diffuseColor.rgb, vec3(.3, .59, .11)), .004);
+        diffuseColor.rgb = mix(vec3(felston) * vec3(1.12, .99, .78), diffuseColor.rgb, .7) * pow(felston / .13, -.5);
+        diffuseColor.rgb *= mix(vec3(1.), korn * 3.2, .5);
+      `)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 kx = texture2D(uFelsNormal, steinP.zy).xy * 2. - 1., ky = texture2D(uFelsNormal, steinP.xz).xy * 2. - 1., kz = texture2D(uFelsNormal, steinP.xy).xy * 2. - 1.;
+        vec3 kornrelief = vec3(0., kx.yx) * achsen.x + vec3(ky.x, 0., ky.y) * achsen.y + vec3(kz, 0.) * achsen.z;
+        normal = normalize(normal + mat3(viewMatrix) * (kornrelief - steinN * dot(steinN, kornrelief)) * .7);
+      `);
+  };
+}
+
 export const GRASNARBE_AN = (WELTLOOK_AN || WEHRUFER_AN) && !DETAIL_AUS;
 export const GRASNARBEN_ALBEDO = SCAN.grasnarbe.farbe;
 
