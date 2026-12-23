@@ -1,0 +1,14 @@
+[
+  { "id": "jagdhuette", "region": "oental", "kreatur": "wurzelkeiler", "gegnerart": "keiler", "stufe": 14,
+    "ort": [47.73874, 12.0714], "blick": 40, "platz": "jagdhuette", "leben": 2, "schaden": 1.3 },
+  { "id": "quelltopf", "region": "oental", "kreatur": "grathorn", "gegnerart": "grathorn", "stufe": 24,
+    "ort": [47.72716, 12.05913], "blick": -90, "platz": "quelltopf", "leben": 2, "schaden": 1.3 },
+  { "id": "uferweg-vorn", "region": "oental", "kreatur": "wurzelkeiler", "gegnerart": "keiler", "stufe": 14,
+    "ort": [47.73021, 12.09337], "blick": 0, "platz": "uferweg", "leben": 2, "schaden": 1.3 },
+  { "id": "uferweg-hinten", "region": "oental", "kreatur": "spuerfuchs", "gegnerart": "fuchs", "stufe": 16,
+    "ort": [47.72758, 12.09403], "blick": 0, "platz": "uferweg", "leben": 2.5, "schaden": 1.4 },
+  { "id": "messstab", "region": "aschefeld", "kreatur": "wurzelkeiler", "gegnerart": "keiler", "stufe": 26,
+    "ort": [47.79768, 12.12475], "blick": 0, "platz": "messstab", "leben": 2, "schaden": 1.3 },
+  { "id": "zugmeldebuch", "region": "aschefeld", "kreatur": "spuerfuchs", "gegnerart": "fuchs", "stufe": 22,
+    "ort": [47.78405, 12.10706], "blick": 90, "platz": "zugmeldebuch", "leben": 2.5, "schaden": 1.4 }
+]

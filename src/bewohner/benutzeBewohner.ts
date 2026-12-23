@@ -186,11 +186,11 @@ export function benutzeBewohner(p: {
       },
     })]));
     const wer = new Set([...je.keys(), ...(STUECK ? [STUECK.uebergabe.wer] : [])]);
-    // Bis zur Übergabe bleibt sie mit den Eimern am Bach, nur nachts ist sie im Haus.
+    // Bis zur Übergabe bleibt sie mit den Eimern am Bach. Abends geht sie ihren gewohnten Weg ins Haus (D876).
     const u = STUECK?.uebergabe, platz = u && BEWOHNER.get(u.wer)?.plaetze[u.platz];
     const warte = (ms: number): Aufenthalt | undefined => {
       const { standRef, mulde } = jetzt.current, s = standRef.current;
-      if (!STUECK || !u || !platz || !s || !erwartetSpieler(STUECK, s, mulde.verlassen) || gaenge.get(u.wer)?.jetzt(ms).tut === 'drinnen') return undefined;
+      if (!STUECK || !u || !platz || !s || !erwartetSpieler(STUECK, s, mulde.verlassen) || gaenge.get(u.wer)?.heim?.(ms)) return undefined;
       const [x, z] = meter(platz.ort), wolf = LAGE.tiere.get(STUECK.wolf.id);
       const da: Aufenthalt = { x, z, drehung: platz.blick * Math.PI / 180, tut: 'schoepfen', last: 'leer', platz: u.platz, tempo: 1.2 };
       // Kommt der Wolf den Weg herunter, sieht sie ihm entgegen, auch am Spieler vorbei (D872). Die Eimer bleiben stehen.

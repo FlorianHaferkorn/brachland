@@ -8,11 +8,11 @@
  * Nicht enthalten: Wege, Kollision, Kampfausgang und Zeit. Fundstücke gelten als erreichbar (das prüfen die Wegtests),
  * Kämpfe als gewonnen. Wegelager sind nach ihrer Ruhe wieder besetzt; wer darauf warten muss, steht in `wartet`.
  *
- *     npx tsx tools/durchspielen.ts [Läufe]
+ *     npx tsx tools/durchspielen.ts [Läufe] [--stueck]
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Auftrag, Enden, Fragment, Kreatur, Regent, Region } from '../src/data/schema.js';
+import { Auftrag, Enden, Fragment, Kreatur, Regent, Region, Stueck } from '../src/data/schema.js';
 import { wildbegegnungsArt } from '../src/kampf/gegnerregister.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { auftragstiereAus, giltAuftrag, wirdGereinigt, type Auftragstiere } from '../src/spiel/aufnahmebruecke.js';
@@ -31,6 +31,9 @@ const alle = <T>(ordner: string, schema: { parse: (x: unknown) => T }): T[] =>
     .map(n => schema.parse(lies(`content/${ordner}/${n}`)));
 
 export const AUFTRAEGE = alle('auftraege', Auftrag);
+/** Wie `inhalte.ts` mit `?stueck=1`: Wer am Bach steht, hat nur den einen Auftrag. */
+const STUECK = Stueck.parse(lies('content/stueck/der-eimer.json'));
+export const AUFTRAEGE_IM_STUECK = [STUECK.auftrag, ...AUFTRAEGE.filter(a => !(a.geber in STUECK.plaetze))];
 const FRAGMENTE = alle('fragmente', Fragment), KREATUREN = new Map(alle('creatures', Kreatur).map(k => [k.id, k]));
 const REGENTEN = new Map(alle('regenten', Regent).map(r => [r.region, r]));
 /** Wie in `main.tsx`. */
@@ -109,7 +112,7 @@ function zufall(saat: number): () => number {
 }
 
 export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
-  tatenAus: (region: string, stand: Spielstand) => Taten = auftragstatenAus): Lauf {
+  tatenAus: (region: string, stand: Spielstand) => Taten = auftragstatenAus, auftraege: readonly Auftrag[] = AUFTRAEGE): Lauf {
   const wuerfel = zufall(saat);
   const waehle = <T>(liste: readonly T[]): T => liste[Math.floor(wuerfel() * liste.length)];
   const lauf: Lauf = { stand: { ...structuredClone(LEERER_STAND), region: 'oental' }, offen: [], wartet: {}, enden: new Set(), endenVorgabe: new Set(), speicherfehler: [] };
@@ -119,7 +122,7 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
 
   const lagen = (region: string) => {
     const t = tatenAus(region, lauf.stand);
-    return AUFTRAEGE.filter(a => a.region === region).map(a => ({ a, lage: lage(a, lauf.stand.auftraege, t) }));
+    return auftraege.filter(a => a.region === region).map(a => ({ a, lage: lage(a, lauf.stand.auftraege, t) }));
   };
   /** Bei allen Bewohnern der Region annehmen und abholen, bis sich nichts mehr bewegt. */
   const besuche = (region: string, auswahl: () => boolean = () => true) => {
@@ -137,7 +140,7 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
   const geheilt = (region: string) => lauf.stand.geheilt.includes(REGENTEN.get(region)!.id);
   const befallen = (region: string, id: string) => !geheilt(region)
     && wildZustand(vorkommenSaatId(id), REGENTEN.get(region)!.befall, false) === 'befallen';
-  const auftragstiere = (region: string) => auftragstiereAus(AUFTRAEGE.filter(a => a.region === region), lauf.stand.auftraege);
+  const auftragstiere = (region: string) => auftragstiereAus(auftraege.filter(a => a.region === region), lauf.stand.auftraege);
 
   /** Ein Kampf nach den Regeln der Welt. Falsch, wenn das Tier sich gerade nicht stellt. */
   const kaempfe = (region: string, tier: Tier, gejagt: Auftragstiere, vorbereitung: boolean, tod: boolean): boolean => {
@@ -162,7 +165,7 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
     const neu = regentenfortschritt(r, lauf.stand, wie);
     if (neu) aendere(neu);
   };
-  const lese = (region: string, anteil = 1) => aendere({ fragmente: [...new Set([...lauf.stand.fragmente,
+  const lese = (region: string, anteil = 1) => aendere({ fragmente: [...new Set([...lauf.stand.fragmente, ...(auftraege.includes(STUECK.auftrag) && region === STUECK.region ? STUECK.fragmente.map(f => f.id) : []),
     ...FRAGMENTE.filter(f => f.region === region && wuerfel() < anteil).map(f => f.id)])] });
   const pruefeEnden = () => {
     for (const e of endenlage(ENDEN, lauf.stand)) if (e.offen) lauf.enden.add(e.ende.id);
@@ -185,8 +188,8 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
   /** Die Proben sammeln und den Regenten so früh wie möglich reinigen; nichts sonst. */
   const heileSofort = (region: string) => {
     const r = REGENTEN.get(region)!, noetig = new Set<string>();
-    const nimm = (id: string) => { const a = AUFTRAEGE.find(x => x.id === id)!; noetig.add(id); if (a.vorher) nimm(a.vorher); };
-    for (const a of AUFTRAEGE) if (a.region === region && a.ziel.art !== 'regent' && r.reinkulturen.some(k => a.belohnung[k])) nimm(a.id);
+    const nimm = (id: string) => { const a = auftraege.find(x => x.id === id)!; noetig.add(id); if (a.vorher) nimm(a.vorher); };
+    for (const a of auftraege) if (a.region === region && a.ziel.art !== 'regent' && r.reinkulturen.some(k => a.belohnung[k])) nimm(a.id);
     for (let runde = 0; runde < 6 && !geheilt(region); runde++) {
       for (const { a, lage: l } of lagen(region)) {
         if (!noetig.has(a.id)) continue;
@@ -264,11 +267,11 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   void ladeBestand().then(bestand => {
-    const laeufe = Number(process.argv[2] ?? 40);
+    const laeufe = Number(process.argv[2] ?? 40), auftraege = process.argv.includes('--stueck') ? AUFTRAEGE_IM_STUECK : AUFTRAEGE;
     for (const w of WESEN) {
       const offen: Record<string, number> = {}, wartet: Record<string, number> = {}, enden: Record<string, number> = {}, fehler = new Set<string>();
       for (let s = 1; s <= laeufe; s++) {
-        const l = spieleDurch(bestand, w, s);
+        const l = spieleDurch(bestand, w, s, undefined, auftraege);
         for (const id of l.offen) offen[id] = (offen[id] ?? 0) + 1;
         for (const [id, n] of Object.entries(l.wartet)) wartet[id] = Math.max(wartet[id] ?? 0, n);
         for (const e of l.enden) enden[e] = (enden[e] ?? 0) + 1;

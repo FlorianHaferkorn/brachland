@@ -20,6 +20,7 @@ import { z } from 'zod';
 import REGISTER from '../../public/bauten/register.json';
 import ZIEL_REGISTER from '../../public/bauten-ziel/register.json';
 import STAEMME from '../../public/bauten/staemme.json';
+import ZIELKOERPER from '../../public/bauten-ziel/koerper.json';
 import { AKTIVE_REGION } from '../spiel/region.js';
 import { ORTSPARAMETER, ZIELORT } from '../spiel/zielort.js';
 import { LOOK_FELS_AN, WELTZIELBAU_AN } from './echt.js';
@@ -94,9 +95,21 @@ export const BAUWERKE = bauwerkeAmOrt();
  */
 const Kreis = z.tuple([z.number(), z.number(), z.number().positive()]);
 const STAEMME_JE_SZENE = z.record(z.array(Kreis)).parse(STAEMME);
-// Die Zielbild-Szene (D448) bringt keine Bäume mit (Kronen: `Rahmenkronen.tsx`), also auch keine Stämme zum Anstossen.
+// Die Körper der Zielbild-Szene (D448) stehen in `SZENEN_KOERPER` (D944).
 const staemmeVonBau = (b: Bauwerk) => (b.ordner === 'bauten' ? STAEMME_JE_SZENE[b.name] ?? [] : []);
 export const SZENEN_STAEMME: readonly (readonly [number, number, number])[] = BAUWERKE.flatMap(staemmeVonBau);
+/**
+ * D944: Mauern, Felsen und Stämme der Zielbild-Szenen als `[x, z, oben]` in Weltmetern, geschnitten von `tools/szenenkoerper.ts`.
+ * Bis dahin gingen Figur und Wolf in der Felsmulde durch jede Mauer.
+ */
+const KOERPER_JE_SZENE = z.record(z.array(z.tuple([z.number(), z.number(), z.number()]))).parse(ZIELKOERPER);
+/** Mit Geländehöhe stehen die Oberkanten, wo das Spiel die Szene aufstellt (`bauwerkHoehe`); ohne sie bis 22 cm daneben. */
+export const szenenKoerper = (hoeheAn?: (x: number, z: number) => number): (readonly [number, number, number])[] => BAUWERKE.flatMap(b => {
+  if (b.ordner !== 'bauten-ziel') return [];
+  const m = b.boden?.mitte ?? { x: 0, y: 0 }, fuss = (hoeheAn?.(b.ursprung.x + m.x, b.ursprung.z - m.y) ?? b.h0) - (b.boden?.zt ?? 0);
+  return (KOERPER_JE_SZENE[b.name] ?? []).map(([x, z, oben]) => [x, z, oben + fuss] as const);
+});
+export const SZENEN_KOERPER = szenenKoerper();
 export const staemmeVon = (name: string) => { const b = BAUWERKE.find(x => x.name === name); return b ? staemmeVonBau(b) : STAEMME_JE_SZENE[name] ?? []; };
 
 /**

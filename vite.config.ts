@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { modellpacken } from './tools/modellpacken.js';
 
 const ezQuelle = fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url));
 const ezTexturen = fileURLToPath(new URL('./src/world/eztexturen.ts', import.meta.url));
@@ -47,6 +48,7 @@ export default defineConfig({
       },
     },
     react(),
+    modellpacken(),   // D895: vor VitePWA, dessen Liste die Prüfsummen der fertigen Dateien enthält
     VitePWA({
       registerType: 'autoUpdate',
       // `includeAssets: ['world/*.json']` stand hier und war schon damals

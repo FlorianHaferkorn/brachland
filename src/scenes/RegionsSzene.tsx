@@ -71,6 +71,8 @@ import { baueBaum, begrenzeBaumgruppe, verdichteBaumkrone, weltKronenform } from
 import { WOLKEN_VORGABE, baueHimmel, setzeHimmel, HIMMEL_PHYSIK_AN } from '../world/himmel.js';
 import { koppleStimmung, mischeAtmosphaere, ATMOSPHAERE_VORGABE } from '../world/atmosphaere.js';
 import { haengeMipVersatzEin } from '../world/hochskalierung.js';
+import { haengeDeckungEin } from '../world/kantenglaettung.js';
+import { haengeFigurschattenEin } from '../world/figurschatten.js';
 import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
@@ -83,7 +85,7 @@ import { BAUM_UEBERBLEND, UEBERBLEND_BAND, impostorGeometrie, impostorMaterial }
 import { PALETTE } from '../world/palette.js';
 import { HOFDUNST } from '../world/volumennebel.js';
 import type { NebelKasten } from './Kontur.js';
-import { BAUWERKE, bauwerkPfad, sichtbareBauwerke, type Bauwerk } from '../world/bauwerke.js';
+import { BAUWERKE, bauwerkPfad, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
 import { randSeite, type Seite } from '../spiel/region.js';
 import { haengeAgxLookEin } from './tonwert.js';
 import { begrenzeSonnenwerfer, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
@@ -110,7 +112,7 @@ import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil } from '../kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -130,7 +132,8 @@ import { bestimmeHofhaeuser } from '../world/hofhaeuser.js';
 import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofgruenwahl.js';
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
-import { HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { himmelslicht } from '../world/sonnenlauf.js';
+import { SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
 import { HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -325,6 +328,7 @@ haengeAgxLookEin(typeof location !== 'undefined'
 // D204: Nebel mit Auslauf und Höhendunst — wie der Look vor dem ersten Material einhängen.
 haengeNebelEin();
 haengeMipVersatzEin();
+haengeDeckungEin();
 /** Sonnenschatten nur dort rechnen, wo er ein sichtbares Bild erreicht (Werfer, Kartenfenster, abgewandte Flächen).
  * D729: auch im normalen Spiel, bis dahin nur in den Ortsbildern. `?schattentakt=0` zeigt den alten Weg. */
 const PCF_SPAR_AN = (ORTS_BILDTAKT_AN || ECHT || WELTLOOK_AN) && ORTSPARAMETER.get('schattentakt') !== '0';
@@ -346,6 +350,16 @@ const SCHATTENKARTE = (() => {
   const [a, h] = (roh ?? '').split(',').map(Number);
   return { aufloesung: Number.isFinite(a) && a >= 512 ? a : SCHATTEN_AUFLOESUNG, halb: Number.isFinite(h) && h >= 20 ? h : 250 };
 })();
+
+/** Tiefenversatz der Schattenkarte in Metern entlang des Lichts. Er hält den Boden frei von Selbstschatten, lässt aber auch den Schatten
+ * weg, den ein Bein direkt über der Sohle wirft. Messparameter `?schattenversatz=0.1`; Vorgabe unverändert -0,0008 von 700 m. */
+const SCHATTENVERSATZ = (() => {
+  const n = Number(ORTSPARAMETER.get('schattenversatz') ?? NaN);
+  return n >= 0 && n <= 2 ? n : .56;
+})();
+/** Ende des Schattenraums der Sonne; die Nahebene liegt bei 0,5 m (Vorgabe von three). */
+const SCHATTENFERNE = 700;
+haengeFigurschattenEin(SCHATTENFERNE - .5, SCHATTENVERSATZ);
 
 /** `?schattenart=basic|percentage|soft|variance` — Messparameter für den Schattenfilter (D464); Vorgabe `percentage`. */
 const SCHATTENART: 'basic' | 'percentage' | 'soft' | 'variance' = (() => {
@@ -475,6 +489,8 @@ const TAGESLAUF: { zeit: number; name: string }[] = [
   { zeit: 0.52, name: 'nebelmorgen' },
   { zeit: 0.78, name: 'abendrot' },
 ];
+if (MITTAG_AN) TAGESLAUF.splice(2, 2, { zeit: .31, name: 'nebelmorgen' }, { zeit: .39, name: 'tag' },
+  { zeit: .53, name: 'mittag' }, { zeit: .68, name: 'klartag' });
 
 function mischeFarbe(a: string, b: string, t: number): string {
   return '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
@@ -498,17 +514,18 @@ export function stimmungBei(zeit: number): Stimmung {
 
   const A = STIMMUNG[a.name], B = STIMMUNG[b.name];
   const z = (x: number, y: number) => x + (y - x) * f;
+  const lauf = SONNENLAUF_AN ? himmelslicht(t) : null;
   return {
     himmel: mischeFarbe(A.himmel, B.himmel, f),
     nebel: mischeFarbe(A.nebel, B.nebel, f),
     nebelNah: z(A.nebelNah, B.nebelNah),
     nebelFern: z(A.nebelFern, B.nebelFern),
     sonne: mischeFarbe(A.sonne, B.sonne, f),
-    sonneStaerke: z(A.sonneStaerke, B.sonneStaerke),
+    sonneStaerke: z(A.sonneStaerke, B.sonneStaerke) * (lauf?.staerke ?? 1),
     umgebung: mischeFarbe(A.umgebung, B.umgebung, f),
     umgebungStaerke: z(A.umgebungStaerke, B.umgebungStaerke),
     // Der Sonnenstand wandert mit — das ist der Teil, den man als Bewegung sieht.
-    sonnenstand: [
+    sonnenstand: lauf?.stand ?? [
       z(A.sonnenstand[0], B.sonnenstand[0]),
       z(A.sonnenstand[1], B.sonnenstand[1]),
       z(A.sonnenstand[2], B.sonnenstand[2]),
@@ -518,7 +535,7 @@ export function stimmungBei(zeit: number): Stimmung {
     fenster: z(A.fenster ?? 0, B.fenster ?? 0),
     zenit: mischeFarbe(A.zenit, B.zenit, f),
     horizont: mischeFarbe(A.horizont, B.horizont, f),
-    scheibe: z(A.scheibe, B.scheibe),
+    scheibe: z(A.scheibe, B.scheibe) * (lauf?.scheibe ?? 1),
     hof: z(A.hof, B.hof),
     randFarbe: mischeFarbe(A.randFarbe, B.randFarbe, f),
     randStaerke: z(A.randStaerke, B.randStaerke),
@@ -4452,7 +4469,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
         shadow-camera-left={-SCHATTENKARTE.halb} shadow-camera-right={SCHATTENKARTE.halb}
         shadow-camera-top={SCHATTENKARTE.halb} shadow-camera-bottom={-SCHATTENKARTE.halb}
         shadow-camera-layers-mask={1 | (1 << SCHATTENHUELLEN_EBENE)}
-        shadow-camera-far={700} shadow-bias={-0.0008}
+        shadow-camera-far={SCHATTENFERNE} shadow-bias={-SCHATTENVERSATZ / SCHATTENFERNE}
         shadow-intensity={schatten}
       />
     </>
@@ -5069,7 +5086,7 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
       const RAND = 1.5;
       const halbB = feld.breiteMeter / 2 - RAND;
       const halbT = feld.tiefeMeter / 2 - RAND;
-      const [kx, kz] = kollision.schiebeRaus(p.x + dx, p.z + dz);
+      const [kx, kz] = kollision.schiebeRaus(p.x + dx, p.z + dz, p.y);
       const gx = Math.max(-halbB, Math.min(halbB, kx));
       const gz = Math.max(-halbT, Math.min(halbT, kz));
       // Welche Kante, sagt der Übergang zur Nachbarregion (ADR-0014).
@@ -6135,8 +6152,11 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       clips.walk.timeScale = Math.max(0.8, Math.min(2.4, tempo / 1.7));
       clips.run.timeScale = Math.max(0.8, Math.min(1.8, tempo / 6.5));
       // D457: `?zeitlupe=` (Messadresse, D427) verlangsamt auch die Figur — ohne Schalter Faktor 1, nichts anders.
+      // D945: Beine auf die Clip-Lage zurück wie bei den Bewohnern (D926); in den Trage-Clips stehen ihre Kanäle still.
+      loeseFuesse(beine, fuss.current);
       mixer.update(Math.min(dt, 0.1) * ZEITLUPE);
     } else {
+      fuss.current.clip = undefined; // nach einem Wechsel des Schalters keine alte Lage auflegen
       // ---- D457: Laufzeit der Bewegung. Die Wahl oben (Clip nach Phase und Tempo) bleibt; anders ist, **wie**
       // gewechselt und gemischt wird: harter Wechsel + abklingender Versatz statt Kreuzblende, Gehen und Rennen
       // nach Tempo gemischt im selben Schritt, Waffenhaltung über dem Gang.
@@ -6626,11 +6646,10 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     camera.position.set(p.x + ux * ra, blickY + uy * ra, p.z + uz * ra);
     camera.position.x += sx; camera.position.z += sz; camera.position.y += SCHULTER.hoch * m;
     const f = blickZiel.current, a = SCHULTER.zumZiel * m, mit = 0.5 + (ZWEIKAMPF.rahmen - 0.5) * nah;
-    camera.lookAt(
-      p.x + sx * mit + (f.x - p.x) * a,
-      blickY + (f.y - blickY) * a,
-      p.z + sz * mit + (f.z - p.z) * a,
-    );
+    const lx = p.x + sx * mit + (f.x - p.x) * a, ly = blickY + (f.y - blickY) * a, lz = p.z + sz * mit + (f.z - p.z) * a, k = camera.position;
+    // D944: In der nahen Kampfkamera bleiben die Füsse im Bild, auch wenn der Gegner höher steht.
+    const tief = nah < 0.001 ? ly : ly + nah * (blickMitFuessen(k.y, ly, Math.hypot(lx - k.x, lz - k.z), p.y, Math.hypot(p.x - k.x, p.z - k.z), (camera as THREE.PerspectiveCamera).fov) - ly);
+    camera.lookAt(lx, tief, lz);
     wackle();
   });
   return null;
@@ -7129,7 +7148,7 @@ export function RegionsSzene({
     });
   }, [welt, terrain, basisfeld, feld, beckenProbe, beckenAktiv, strassenmaske, hoflagen, lod2, klause, strassenwuchs]);
   const { kollision, siedlungsreste } = useMemo(() => {
-    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden);
+    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe));
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
     feldtest.ergaenze(restHindernisse(orte));
     if (klause) feldtest.ergaenze(klause.sperren);

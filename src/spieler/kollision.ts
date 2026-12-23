@@ -13,7 +13,7 @@ import type { PropArt, PropInstanz } from '../world/props.js';
 import { imPolygon, type Weltdaten } from '../world/osm.js';
 import { schieberhausKoerper } from '../world/schieberhaus.js';
 import { hochrunstSturz, hochrunstWandteile, istHochrunst } from '../world/hochrunst.js';
-import { gesperrt, SZENEN_STAEMME } from '../world/bauwerke.js';
+import { gesperrt, SZENEN_KOERPER, SZENEN_STAEMME } from '../world/bauwerke.js';
 
 /** Stammradius je Art in Metern, wird mit der Instanzskalierung multipliziert. */
 const RADIUS: Partial<Record<PropArt, number>> = {
@@ -29,10 +29,17 @@ const ZELLE = 8;
 /** Halbe Schulterbreite der Figur. */
 export const SPIELER_RADIUS = 0.35;
 
+/** D944: Säulen im 0,4-m-Raster (`tools/szenenkoerper.ts`), so breit, dass eine Mauer keine Zähne hat. */
+const KOERPER_RADIUS = 0.25;
+/** So viel höher als die Füsse ist noch eine Stufe, kein Hindernis (kniehoch, wie `GEH_VON` im Werkzeug, abzüglich Raster). */
+const STUFE = 0.35;
+
 interface Hindernis {
   x: number; z: number; r: number;
   /** Liegender Stamm: seine horizontale Längsachse und halbe Schaftlänge. */
   schaft?: { dx: number; dz: number; halb: number };
+  /** D944: Oberkante (Weltmeter) von Mauer, Fels oder Stamm einer Zielbild-Szene; andere Hindernisse gelten in jeder Höhe. */
+  oben?: number;
 }
 
 interface Grundriss {
@@ -42,8 +49,12 @@ interface Grundriss {
 }
 
 export interface Kollisionsfeld {
-  /** Schiebt eine Position aus allen überlappenden Hindernissen heraus. */
-  schiebeRaus(x: number, z: number): [number, number];
+  /**
+   * Schiebt eine Position aus allen überlappenden Hindernissen heraus. Wer mit den Füssen (`fuss`, Weltmeter) auf
+   * oder über einem Körper der Zielbild-Szenen ist, kommt darüber (D944): die Kante der Stützmauer hinunter, im Sprung über eine
+   * niedrige Mauer. Die Kamera übergeht sie mit `Infinity`: In der Mulde stehen sie so eng, dass ihr Arm sonst springt.
+   */
+  schiebeRaus(x: number, z: number, fuss?: number): [number, number];
   anzahl: number;
   gebaeude: number;
   /** D789: Lichte Höhe, falls (x, z) unter einem Türsturz liegt — darüber steht Wand. Nur die Kamera fragt. */
@@ -125,6 +136,7 @@ export function baueKollision(
    */
   szenenStaemme: readonly (readonly [number, number, number])[] = SZENEN_STAEMME,
   hochrunstOffen = false,
+  koerper: readonly (readonly [number, number, number])[] = szenenStaemme === SZENEN_STAEMME ? SZENEN_KOERPER : [],
 ): Kollisionsfeld & { ergaenze(koerper: readonly (readonly [number, number, number])[]): void } {
   const raster = new Map<number, Hindernis[]>();
   const bauten = new Map<number, Grundriss[]>();
@@ -170,6 +182,12 @@ export function baueKollision(
     }
   }
   ergaenze(szenenStaemme);
+  for (const [x, z, oben] of koerper) {
+    const k = schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE)), h: Hindernis = { x, z, r: KOERPER_RADIUS, oben };
+    const liste = raster.get(k);
+    if (liste) liste.push(h); else raster.set(k, [h]);
+    anzahl++;
+  }
 
   return {
     ergaenze,
@@ -178,7 +196,7 @@ export function baueKollision(
     sturzHoehe(x, z) {
       return grundrisse.stuerze.find(s => vonWandAbruecken(x, z, s.g))?.hoehe ?? null;
     },
-    schiebeRaus(x, z) {
+    schiebeRaus(x, z, fuss = -Infinity) {
       const ix = Math.floor(x / ZELLE), iz = Math.floor(z / ZELLE);
       // Zwei Durchgänge: Wer zwischen zwei Stämmen steckt, wird sonst in den
       // zweiten hineingeschoben, während er aus dem ersten herauskommt.
@@ -189,6 +207,7 @@ export function baueKollision(
             const liste = raster.get(schluessel(ix + dx, iz + dz));
             if (!liste) continue;
             for (const h of liste) {
+              if (h.oben !== undefined && fuss > h.oben - STUFE) continue;
               let hx = h.x, hz = h.z;
               if (h.schaft) {
                 const { dx: sx, dz: sz, halb } = h.schaft;

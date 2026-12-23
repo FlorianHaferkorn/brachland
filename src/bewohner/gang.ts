@@ -7,7 +7,7 @@
  */
 import type { Bewohner, Taetigkeit } from '../data/schema.js';
 import { zuTagesbeginn, type Augenblick } from './bedingungen.js';
-import { ablaufVon, aufenthalt, baueFahrplan, type Aufenthalt, type Fahrplan, type Punkt } from './tageslauf.js';
+import { ablaufVon, aufenthalt, baueFahrplan, gehtHeim, type Aufenthalt, type Fahrplan, type Punkt } from './tageslauf.js';
 import { TAG_SEKUNDEN, type Spieluhr } from './uhr.js';
 
 const suche = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
@@ -30,7 +30,11 @@ export const LAGE = {
 };
 
 /** Was die Szene von einem Bewohner braucht, der sich selbst bewegt. */
-export interface Gang { jetzt(jetztMs: number): Aufenthalt }
+export interface Gang {
+  jetzt(jetztMs: number): Aufenthalt;
+  /** Geht er gerade ins Haus oder ist schon darin (D876)? */
+  heim?(jetztMs: number): boolean;
+}
 
 export class Tagesgang implements Gang {
   private tag = NaN;
@@ -40,6 +44,10 @@ export class Tagesgang implements Gang {
 
   /** Der Ablauf von heute; für Anzeige und Prüfung. */
   get ablauf(): string | undefined { return this.plan?.ablauf; }
+  heim(jetztMs: number): boolean {
+    this.jetzt(jetztMs);
+    return gehtHeim(this.plan!, (this.uhr.jetzt(jetztMs) - this.tag) * TAG_SEKUNDEN);
+  }
   jetzt(jetztMs: number): Aufenthalt {
     const t = this.uhr.jetzt(jetztMs), heute = Math.floor(t);
     if (heute !== this.tag || !this.plan) {
