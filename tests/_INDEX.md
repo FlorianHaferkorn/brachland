@@ -286,6 +286,7 @@ owns: *.test.ts
 | `strecken.test.ts` | 26 Prüfungen (D390). Schema `Strecke`: fünf bis acht Stationen, erste kampffrei, Bild oder Fundstück je Station, Werkzeugweg nennt sein Werkzeug, unbekannte Lektion/Feld abgelehnt; über die echten Dateien: jede Lektion kommt vor, Reihenfolge aus D381 (erster Kampf → Reinigen → Rast → Kampf am Tor), jeder Gegner hat eine Datei in `content/gegner` |
 | `fuehrung.test.ts` | D868–D870 · Platz des Wolfs am Bach und Auslöser der Magd, wer an ihn herantritt, Bursche und Magd gehen wirklich mit. D871–D873: Platzwechsel beim Verlassen der Mulde, Warten auf den Wolf, sein letztes Wegstück. |
 | `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |
+| `gespraeche-auftraege.test.ts` | D919 · Sieben Auftragsgespräche: alle Wege enden, Zusage nimmt den richtigen Auftrag an, zweites Ansprechen und erledigte Aufträge geben das Ortsfenster frei. |
 | `bewohner.test.ts` | D862, D863 · Gespräch, Gedächtnis, Tageslauf, Uhr, Spielstand; Rückkehr in vier Ausgängen, 60 Zufallsläufe ohne wörtliche Wiederholung. |
 | `vorlagen/bewohner-eimer.json` | D862 · Platzhalter-IDs für das Stück „Der Eimer“. |
 | `wanderfiguren.test.ts` | 24 Tests (D375, D392: Zähler der Mönche `eingriffe` — Töten und Reinigen zählen gleich, Regent nicht, Schwelle). Station einer Fraktionsfigur aus dem Weltstand: weiterziehen, verpassen, `ab` vor dem Erscheinen, fort nach der letzten; über die echten Dateien: jede Station ist in irgendeinem Verlauf erreichbar |

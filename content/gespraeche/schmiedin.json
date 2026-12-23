@@ -1,0 +1,250 @@
+{
+  "id": "schmiedin",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 2 (A-80). Führt einmal zum Auftrag „der-kern-im-stau“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-kern-im-stau",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "regent",
+            "regent": "flussvater"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Fichte. Jetzt schauen Sie sich das an, der hat den Stiel mit Fichte verkeilt. Das hält doch keinen Tag."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich hätte eine Klinge zum Schärfen.“",
+          "nach": "klinge"
+        },
+        {
+          "text": "„Was nimmt man denn sonst?“",
+          "nach": "esche"
+        }
+      ]
+    },
+    "esche": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Für den Stiel Esche und für den Keil Hainbuche. Und nicht das, was gerade neben dem Ofen liegt."
+            },
+            {
+              "sagt": "Was haben Sie denn da am Arm?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das war schon immer da.“",
+          "nach": "arm"
+        },
+        {
+          "text": "„Nichts.“",
+          "nach": "nichts"
+        }
+      ]
+    },
+    "klinge": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Legen Sie sie zu den anderen."
+            },
+            {
+              "sagt": "Was haben Sie denn da am Arm?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das war schon immer da.“",
+          "nach": "arm"
+        },
+        {
+          "text": "„Nichts.“",
+          "nach": "nichts"
+        }
+      ]
+    },
+    "nichts": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann ziehen Sie halt den Ärmel drüber, wenn es nichts ist."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Schauen Sie es sich ruhig an.“",
+          "nach": "arm"
+        },
+        {
+          "text": "[Den Ärmel herunterziehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "arm": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das ist genietet, das war nicht schon immer da. Aber sauber gemacht."
+            },
+            {
+              "sagt": "Mein Vater hat einen gekannt, der hat auch so eins gehabt. Der hat sich ein Glas hingehalten, da war Draht drin, und danach ist es ihm besser gegangen."
+            },
+            {
+              "sagt": "Ich hab das als Kind einmal gesehen, da bin ich gleich wieder raus."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was für ein Glas?“",
+          "nach": "glas"
+        },
+        {
+          "text": "„Wer war das?“",
+          "nach": "wer"
+        }
+      ]
+    },
+    "wer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Einer vom Werk. Bei uns hat der nur der Lange geheißen, und meine Mutter hat ihn nicht zum Essen dabehalten. Das hat sie sonst mit jedem gemacht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was war das für ein Glas?“",
+          "nach": "glas"
+        }
+      ]
+    },
+    "glas": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Mei, ein Glas halt, so groß wie ein Ei. Das Vieh im Stauwehr soll auch eins haben, in der Brust. Wenn Sie da sowieso hinwollen, bringen Sie mir das mit."
+            },
+            {
+              "sagt": "Aber in einem Stück! Dann gieße ich es in Harz, dass der Draht nicht bricht, und Sie können es hinhalten."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wie komme ich da dran?“",
+          "nach": "dran"
+        },
+        {
+          "text": "„Das bringe ich Ihnen.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "der-kern-im-stau",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das lasse ich lieber.“",
+          "nach": "lieber"
+        }
+      ]
+    },
+    "dran": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da fragen Sie die Falsche. Ich mache Hacken."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gut, ich bringe es Ihnen.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "der-kern-im-stau",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das lasse ich lieber.“",
+          "nach": "lieber"
+        }
+      ]
+    },
+    "lieber": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Auch recht. Die Klinge ist bis morgen fertig."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie nickt, ohne die Feile abzusetzen."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

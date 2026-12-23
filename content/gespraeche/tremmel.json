@@ -1,0 +1,193 @@
+{
+  "id": "tremmel",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 3 (A-80). Führt einmal zum Auftrag „streuner“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "streuner",
+          "lage": "offen"
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Gut, dass Sie da sind. Halten Sie mal."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich wollte eigentlich nur nach dem Weg fragen.“",
+          "nach": "gleich"
+        },
+        {
+          "text": "[Mit anfassen.]",
+          "nach": "fest"
+        }
+      ]
+    },
+    "gleich": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, gleich. Am Rand, und fest."
+            },
+            {
+              "sagt": "Jetzt ist da wieder die ganze Nacht Luft drangekommen, das kann ich alles auf den Mist fahren."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wer macht denn so was?“",
+          "nach": "haehne"
+        }
+      ]
+    },
+    "fest": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Am Rand, und fest. Sehen Sie, Sie können das."
+            },
+            {
+              "sagt": "Jetzt ist da wieder die ganze Nacht Luft drangekommen, das kann ich alles auf den Mist fahren."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wer macht denn so was?“",
+          "nach": "haehne"
+        }
+      ]
+    },
+    "haehne": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sporenhähne. Drei sind es. Ein normaler Gockel schläft um die Zeit, aber die nicht, die kommen, sobald es dunkel ist, seit hinten der Zaun liegt."
+            },
+            {
+              "sagt": "Den wollte ich im Herbst schon richten."
+            },
+            {
+              "sagt": "Ein bisschen weiter rüber. Ja, da."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Soll ich die erschlagen?“",
+          "nach": "erschlagen"
+        },
+        {
+          "text": "„Und wo kommen die her?“",
+          "nach": "woher"
+        }
+      ]
+    },
+    "erschlagen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Von mir aus reicht es, wenn die einmal richtig erschrecken."
+            },
+            {
+              "sagt": "Ich war gestern mit der Gabel draußen, da hat der eine kurz geschaut und dann weitergefressen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich kümmere mich darum.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "streuner",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Und wo kommen die her?“",
+          "nach": "woher"
+        }
+      ]
+    },
+    "woher": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Genau da, wo Sie stehen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich kümmere mich darum.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "streuner",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Ich muss weiter.“",
+          "nach": "weiter"
+        }
+      ]
+    },
+    "weiter": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann lassen Sie los. Nein, langsam! So."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut kurz her und arbeitet weiter."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

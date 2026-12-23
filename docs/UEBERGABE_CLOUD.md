@@ -8,6 +8,20 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 39 — Sieben Gespräche, die zu Aufträgen führen (D919), 23.12.2026
+
+**Commit:** Betreff „D919“. Ohne den Patch ändert sich im Spiel nichts; mit ihm nur unter `?bewohner=1`.
+**Was sich ändert:** `content/gespraeche/` hat jetzt Wirt, Schmiedin, Tremmel, die Alte, Bursche, Förster und Wart. Der [Patch](patches/cloud-einbau.patch) verknüpft sie und führt am Bewohner das Feld `fenster` ein: Das Gespräch kommt einmal, solange der Auftrag offen ist, sonst öffnet das Ortsfenster. Im Stück gilt immer das Ortsfenster. Tremmel und Wart bekommen dafür eine Datei in `content/bewohner/`.
+**Geprüft:** Ein Test geht jeden möglichen Gesprächsverlauf durch: Jeder endet, jede Zusage nimmt genau den richtigen Auftrag an, jede Figur lässt sich auch ablehnen. `make check` grün, mit und ohne Patch.
+**Nicht geprüft:** Aussehen, Kamera und Tempo der Gespräche; ob sie sich gut lesen, wenn Zeile für Zeile weitergeklickt wird.
+**Berührte fremde Dateien (nur im Patch):** `src/bewohner/gespraech.ts`, `src/bewohner/benutzeBewohner.ts`, `src/data/schema.ts`, `content/bewohner/`, `tests/stueck.test.ts`.
+**Am M1 zu prüfen (nach dem Einspielen, `?bewohner=1`):**
+1. Neues Spiel, bei Tag zum Wirt, „Ansprechen“: Es kommt das Gespräch mit der Jacke. „Ich gehe hin.“ wählen, im Heft steht „Was der Tresen weiß“.
+2. Den Wirt noch einmal ansprechen: Es kommt das gewohnte Ortsfenster mit Aufträgen.
+3. Bei Tremmel mitten im Gespräch mit Esc weggehen und neu ansprechen: Der Auftrag „Was am Zaun frisst“ steht im Ortsfenster.
+4. Mit `?stueck=1` den Wirt ansprechen: wie bisher, kein neues Gespräch.
+**Bewusst nicht gemacht:** Tagesabläufe für die sieben (brauchen Wege, die am Mac im Spiel angesehen werden müssen); die Magd (Mac).
+
 ## Paket 38 — Texte im freigegebenen Ton (D918), 23.12.2026
 
 **Commit:** Betreff „D918“ (zwei Commits). Wirkt sofort, kein Schalter: Flo hat den Ton am 23.12.2026 freigegeben (A-80).

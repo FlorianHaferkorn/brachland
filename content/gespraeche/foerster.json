@@ -1,0 +1,205 @@
+{
+  "id": "foerster",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 6 (A-80). Führt einmal zum Auftrag „ein-schwieriger-nachbar“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "ein-schwieriger-nachbar",
+          "lage": "offen"
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sehen Sie die Stecken da? Da waren gestern überall Tannen dran."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Rehe?“",
+          "nach": "rehe"
+        },
+        {
+          "text": "„Wer war das?“",
+          "nach": "keiler"
+        }
+      ]
+    },
+    "rehe": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Rehe beißen die Spitzen ab, die graben nichts aus."
+            },
+            {
+              "sagt": "Das sind Keiler, drei, und alle miteinander. So was hab ich noch nie gesehen, ein Keiler geht für sich."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann schießen Sie sie doch.“",
+          "nach": "schiessen"
+        },
+        {
+          "text": "„Und was kann ich da tun?“",
+          "nach": "befall"
+        }
+      ]
+    },
+    "keiler": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Keiler, drei, und alle miteinander. So was hab ich noch nie gesehen, ein Keiler geht für sich."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann schießen Sie sie doch.“",
+          "nach": "schiessen"
+        },
+        {
+          "text": "„Und was kann ich da tun?“",
+          "nach": "befall"
+        }
+      ]
+    },
+    "schiessen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das hat man früher gemacht. Da war es danach wochenlang still im Hang, das muss ich nicht noch einmal haben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was kann ich da tun?“",
+          "nach": "befall"
+        }
+      ]
+    },
+    "befall": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Eine gesunde Sau wühlt auch, aber die geht irgendwann wieder. Die drei hören nicht auf, das kommt vom Befall."
+            },
+            {
+              "sagt": "Kriegt man den mit dem Ding da raus, das Sie am Arm haben?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wenn sie mich hinlassen.“",
+          "nach": "halfter"
+        },
+        {
+          "text": "„Das weiß ich nicht.“",
+          "nach": "weiss-nicht"
+        }
+      ]
+    },
+    "weiss-nicht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Probieren müsste man es halt. Außen herumgehen und warten, bis sie müde sind. So mache ich es mit dem Wirt auch."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gut, ich probiere es.“",
+          "nach": "halfter"
+        },
+        {
+          "text": "„Lieber nicht.“",
+          "nach": "nein"
+        }
+      ]
+    },
+    "halfter": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann machen Sie das. Ich hab noch ein Halfter daheim hängen, das können Sie haben."
+            },
+            {
+              "sagt": "Und ich sage Ihnen auch, wo das Ross dazu herumläuft. Das ist das letzte vom Hof, aber das lässt keinen mehr hin."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Abgemacht.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "ein-schwieriger-nachbar",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Ich überlege es mir.“",
+          "nach": "nein"
+        }
+      ]
+    },
+    "nein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist recht. Ich setze derweil noch einmal nach."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hebt kurz die Hand."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

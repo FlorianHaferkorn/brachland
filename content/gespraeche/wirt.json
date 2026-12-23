@@ -1,0 +1,234 @@
+{
+  "id": "wirt",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 1 (A-80). Führt einmal zum Auftrag „was-der-tresen-weiss“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-der-tresen-weiss",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "absetzbecken"
+          }
+        },
+        {
+          "art": "tageszeit",
+          "von": 0.3,
+          "bis": 0.7
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Zu ist. Um sechs mache ich auf."
+            },
+            {
+              "sagt": "Ja, jetzt kommen Sie halt rein und machen Sie die Tür zu, es zieht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Bekomme ich was zu trinken?“",
+          "nach": "tee"
+        },
+        {
+          "text": "„Wem gehört die Jacke da?“",
+          "nach": "jacke"
+        }
+      ]
+    },
+    "tee": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Vor sechs gibt es nichts, sonst hocken mir um drei schon alle da. Einen Tee können Sie haben, der kostet nichts."
+            },
+            {
+              "sagt": "Aufpassen, der Henkel ist locker."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wem gehört die Jacke da?“",
+          "nach": "jacke"
+        },
+        {
+          "text": "[Den Tee trinken und wieder gehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "jacke": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die ist von einem, der ist draußen am Absetzbecken. Da liegt eine Tafel im Wasser, eine große, und wir streiten schon ewig, was draufsteht."
+            },
+            {
+              "sagt": "Der eine sagt, die ist von der Gemeinde, der andere sagt, vom Werk, und einer hat erst jetzt mitgekriegt, dass wir überhaupt ein Becken haben, und der wohnt seit vierzig Jahren da."
+            },
+            {
+              "sagt": "Da hab ich halt gesagt, dann soll einer hinschwimmen und nachschauen, dann ist eine Ruhe."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und?“",
+          "nach": "dienstag"
+        },
+        {
+          "text": "„Und wer hat recht?“",
+          "nach": "recht"
+        }
+      ]
+    },
+    "recht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich natürlich. Das ist vom Werk, das sieht man doch schon an der Schrift. Also, was man von oben halt sieht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und der von der Jacke?“",
+          "nach": "dienstag"
+        }
+      ]
+    },
+    "dienstag": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Am Dienstag ist er hin."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Heute ist Freitag.“",
+          "nach": "freitag"
+        },
+        {
+          "text": "„Wie kommt man da hin?“",
+          "nach": "weg"
+        }
+      ]
+    },
+    "freitag": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich schon, was heute ist."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wie kommt man da hin?“",
+          "nach": "weg"
+        },
+        {
+          "text": "[Den Tee austrinken.]",
+          "nach": "austrinken"
+        }
+      ]
+    },
+    "austrinken": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er nimmt die Tasse und spült sie, obwohl noch etwas drin war."
+            }
+          ]
+        }
+      ]
+    },
+    "weg": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Über den Hang, bis am Waldrand die Feldscheune kommt. Von da runter ans Wasser zum Schuppen, und gleich dahinter ist das Becken."
+            },
+            {
+              "sagt": "Sie müssen auf der Schuppenseite reingehen, da kommt man an die Tafel hin."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich gehe hin.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-der-tresen-weiss",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Heute nicht mehr.“",
+          "nach": "nicht"
+        }
+      ]
+    },
+    "nicht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein, nein. Deswegen hab ich das auch nicht erzählt."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er nickt und wischt weiter."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

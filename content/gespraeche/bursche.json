@@ -1,0 +1,221 @@
+{
+  "id": "bursche",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 5 (A-80). Führt einmal zum Auftrag „wer-wirklich-kommt“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "wer-wirklich-kommt",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "mulde-im-heu"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er steht an der Hangkante. Im Wasser schlägt etwas, und er hebt die Hand, man soll still sein."
+            },
+            {
+              "sagt": "Haben Sie das gehört?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das war ein Ast.“",
+          "nach": "ast"
+        },
+        {
+          "text": "„Ja. Was war das?“",
+          "nach": "was"
+        }
+      ]
+    },
+    "ast": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Kann sein."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Warten Sie auf jemanden?“",
+          "nach": "warten"
+        }
+      ]
+    },
+    "was": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Weiß ich nicht. Ein Ast, denk ich. Die klingen immer so."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Warten Sie auf jemanden?“",
+          "nach": "warten"
+        }
+      ]
+    },
+    "warten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein. Also, mein Bruder ist den Uferweg runter, aber der kommt schon wieder. Der hat den Spieß vom Vater dabei."
+            },
+            {
+              "sagt": "Ich hab ihm den noch geschliffen, am Abend vorher."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wann war das?“",
+          "nach": "wann"
+        }
+      ]
+    },
+    "wann": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Vor drei Tagen."
+            },
+            {
+              "tut": "Unten schlägt es wieder. Diesmal sagt er nichts."
+            },
+            {
+              "sagt": "In der Nacht sind die Füchse die Straße rauf, bis vor die Tür. Und dann sind sie umgedreht und auch da runter."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wo könnte er sein?“",
+          "nach": "wo"
+        },
+        {
+          "text": "[Neben ihm stehen bleiben.]",
+          "nach": "wo"
+        }
+      ]
+    },
+    "wo": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Über dem Uferweg steht ein Stadel, auf halbem Weg zum Wehr. Da liegt Heu drin."
+            },
+            {
+              "sagt": "Wenn es ihm zu spät geworden ist, dann hat er da geschlafen, das hätte ich auch so gemacht. Das sieht man ja, wenn im Heu einer gelegen ist."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich schaue nach.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "wer-wirklich-kommt",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Kommen Sie mit?“",
+          "nach": "mit"
+        },
+        {
+          "text": "„Dann kommt er sicher bald.“",
+          "nach": "bald"
+        }
+      ]
+    },
+    "mit": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich? Nein, das geht nicht, ich muss ja, wenn er kommt, und dann ist keiner da."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich schaue nach.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "wer-wirklich-kommt",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Dann warten Sie hier.“",
+          "nach": "bald"
+        }
+      ]
+    },
+    "bald": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Das denk ich auch."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schaut zum Wasser hinunter."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

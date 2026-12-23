@@ -1,0 +1,163 @@
+{
+  "id": "wart",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 7 (A-80). Führt einmal zum Auftrag „was-noch-drin-liegt“; sonst gilt das Ortsfenster.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-noch-drin-liegt",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "stollenmund"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Grüß Gott! Der Bruch ist zu, seit achtzehn Jahren schon, aber anschauen können Sie ihn gern, da kommt ja sonst keiner."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was machen Sie dann hier?“",
+          "nach": "wart"
+        },
+        {
+          "text": "„Haben Sie hier noch Werkzeug? Ein Seil?“",
+          "nach": "seil"
+        }
+      ]
+    },
+    "wart": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich bin der Wart. In der Früh gehe ich einmal außen herum, dann mache ich Brotzeit, dann gehe ich noch einmal."
+            },
+            {
+              "sagt": "Und wenn ein Stein auf dem Weg liegt, dann tu ich den weg. Das glauben Sie gar nicht, was da im Frühjahr alles runterkommt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Haben Sie hier noch Werkzeug? Ein Seil?“",
+          "nach": "seil"
+        },
+        {
+          "text": "„Dann will ich nicht aufhalten.“",
+          "nach": "aufhalten"
+        }
+      ]
+    },
+    "aufhalten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ach was, Sie halten mich nicht auf. Vor zehn geh ich eh nicht los."
+            }
+          ]
+        }
+      ]
+    },
+    "seil": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ein Seil, ja freilich, Seil und Eisen, das liegt alles im unteren Stollen."
+            },
+            {
+              "sagt": "Wir haben am Freitag gesagt, das räumen wir am Montag aus, und am Montag hat es geheißen, zumauern, und zwar gleich. Meine Brotzeitdose ist auch noch drin."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Bekommt man die Mauer auf?“",
+          "nach": "mauer"
+        }
+      ]
+    },
+    "mauer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Mit der Stange. Da ist oben ein Schlussstein, wenn der heraußen ist, geht der Rest auch."
+            },
+            {
+              "sagt": "Aber die Stange hat mein Vorarbeiter mitgenommen, der sitzt jetzt am Bruchweg und kassiert von jedem, der durchwill. Der hat mir früher die Schicht eingeteilt!"
+            },
+            {
+              "sagt": "Schauen Sie halt einmal, ob die Mauer überhaupt noch hält. Außen herum geht es bei mir, aber da hinunter mag das Knie nicht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich schaue nach.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-noch-drin-liegt",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Vielleicht später.“",
+          "nach": "spaeter"
+        }
+      ]
+    },
+    "spaeter": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Jaja, die läuft nicht weg. Hoffe ich halt."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er grüßt und geht weiter seine Runde."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
