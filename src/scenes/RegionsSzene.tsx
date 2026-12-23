@@ -24,6 +24,7 @@ import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueFallKachel, senkeP
 import { mitRegionslicht } from '../world/regionslicht.js';
 import { useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
+import { gibKampfsicht, KAMPFSICHT, KAMPFSICHT_AN, kampfsicht } from '../world/kampfsicht.js';
 import { betteWehrblockEin } from '../world/wehrblock.js';
 import { useGLTF } from '@react-three/drei';
 import { baueBewohnerzeichen, BEWOHNERZEICHEN_ANKER, BEWOHNERZEICHEN_MASS } from '../ui/bewohnerzeichen.js';
@@ -145,7 +146,7 @@ import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
 import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429, merkeHalter, haengeWiederAn } from '../kampf/waffenhand.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
-import { GELENKARTEN, Gelenktier } from './Gelenktier.js';
+import { GELENKARTEN, Gelenktier, Tiervorlauf, tiervorlauf } from './Gelenktier.js';
 import { baueTragehaltung } from '../spieler/tragehaltung.js';
 import { Eimertraeger, freieHaende, type Handlage } from './Eimertraeger.js';
 import { begleitschritt, neuerBegleiter, type Begleiter, type Begleitphase } from '../spieler/begleiter.js';
@@ -162,7 +163,7 @@ import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
 import { trittflaeche } from '../world/trittflaeche.js';
 import { baueNahwasser, type Wehrwasser } from '../world/wehrwasser.js';
-import { setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
+import { loeseFuesse, setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
 import { PosenTraegheit, Koerperfein, sammleKnochen, elternkarte, teileClip, messeGang, type FeinEingabe } from '../figur/laufzeit.js';
 import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { gangStufen, type Gang } from '../figur/fortbewegung.js';
@@ -2152,6 +2153,16 @@ function HofFichtenVorlauf({ material }: { material: THREE.MeshStandardMaterial 
  */
 const VORLAUF_ARTEN = [['laubbaum', 1], ['nadelbaum', 0], ['farn', 0], ['totholz', 0]] as const;
 const VORLAUF_JE_BILD = 12, VORLAUF_RUHE_MS = 500, VORLAUF_FRIST_MS = 15000;
+/**
+ * D733. Die Dateien der Bauwerke kamen oft erst nach dem Vorlauf an und standen dann beim ersten Blick 0,15 bis 0,4 s. Der
+ * Vorlauf wartet deshalb, bis alle Teile im Umkreis des Starts stehen (längstens VORLAUF_FRIST_MS). `?bauvorlauf=0` = alt.
+ */
+const BAUVORLAUF_AN = WELTPROGRAMME_AN && !istAus('bauwerke') && BAUWERKE.length > 0 && ORTSPARAMETER.get('bauvorlauf') !== '0';
+const bauteile = { erwartet: BAUVORLAUF_AN ? Infinity : 0, da: 0 };
+function BauteilDa() {
+  useEffect(() => { bauteile.da++; }, []);
+  return null;
+}
 function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNadel, baumTiefeNadel }: {
   wind: THREE.MeshStandardMaterial; farnWind: THREE.MeshStandardMaterial; baumWind: THREE.MeshStandardMaterial;
   baumTiefe?: THREE.MeshDepthMaterial; baumWindNadel: THREE.MeshStandardMaterial; baumTiefeNadel?: THREE.MeshDepthMaterial;
@@ -2181,15 +2192,17 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
       return;
     }
     let anzahl = 0;
+    // Kommt die Himmelsspiegelung des Wassers später dazu, ist es ein neues Programm.
+    const kennung = (m: THREE.Material) => m.uuid + ((m as THREE.MeshStandardMaterial).envMap ? 'u' : '-');
     const pruefe = (o: THREE.Object3D) => {
       if (anzahl >= VORLAUF_JE_BILD) return;
       const instanzen = o instanceof THREE.InstancedMesh;
       if (o instanceof THREE.Mesh && (o.visible || instanzen) && o.layers.test(kamera.layers)) {
         const a = (o.geometry as THREE.BufferGeometry).attributes;
         const art = [instanzen && !!o.instanceColor, instanzen, o.receiveShadow, o.castShadow, a.color?.itemSize, !!a.uv, !!a.uv1, !!a.tangent].join();
-        const offen = ([] as THREE.Material[]).concat(o.material).filter(m => m && !s.gesehen.has(m.uuid + art));
+        const offen = ([] as THREE.Material[]).concat(o.material).filter(m => m && !s.gesehen.has(kennung(m) + art));
         if (offen.length) {
-          for (const m of offen) s.gesehen.add(m.uuid + art);
+          for (const m of offen) s.gesehen.add(kennung(m) + art);
           const { visible, frustumCulled } = o, zahl = instanzen ? o.count : 0;
           if (!visible || frustumCulled) {
             anzahl++;
@@ -2205,7 +2218,7 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
     if (anzahl) s.neu = jetzt;
     // Die Suspense-Grenze liefert die Netze erst, wenn alle Dateien da sind; vier Bilder decken Haupt- und Schattenpass.
     if (gruppe.current && gruppe.current.children.length > VORLAUF_ARTEN.length) s.bilder++;
-    if ((s.bilder < 4 || jetzt - s.neu < VORLAUF_RUHE_MS) && jetzt < s.frist) return;
+    if ((s.bilder < 4 || bauteile.da < bauteile.erwartet || tiervorlauf.offen > 0 || jetzt - s.neu < VORLAUF_RUHE_MS) && jetzt < s.frist) return;
     s.fertig = true;
     setChunks([]);
     meldeFertig('weltprogramme');
@@ -2993,6 +3006,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
         g.rotation.y = b + (w.richtung < 0 && clips.aktiv === clips.walk ? Math.PI : 0);
       }
     }
+    if (fussBeine) loeseFuesse(fussBeine, fuss.current);
     mixer.update(Math.min(dt, 0.1));
     if (fussBeine && FUESSE_AN && g && p) {
       const wp = g.getWorldPosition(_meldeV);
@@ -3134,6 +3148,7 @@ const Bauwerke = memo(function Bauwerke({ rand, ziel, feld, tageszeit }: {
     letzte.current.set(p.x, p.z);
     const nah = sichtbareBauwerke(p.x, p.z);
     if (PROGRAMMVORLAUF_AN) erwarteStartgruen(szene, nah.filter(b => b.dateien.includes('gruen')).map(b => b.name));
+    if (bauteile.erwartet === Infinity) bauteile.erwartet = nah.reduce((n, b) => n + b.dateien.length, 0);
     setzeSichtbar(nah);
   });
   return (
@@ -3155,6 +3170,7 @@ const Bauwerke = memo(function Bauwerke({ rand, ziel, feld, tageszeit }: {
                 : teil === 'bueschel' || teil === 'baeume' ? (SCAN_BAEUME_AN && !istAus('kronen') && teil === (SCAN_BUESCHEL_AN && b.dateien.includes('bueschel') ? 'bueschel' : 'baeume') && <BauwerkBaeume bauwerk={b} teil={teil} hoehe={bauwerkHoehe(b, hoeheAn)} />)
                 : teil === 'pflanzen' ? (istAus('pflanzen') ? null : <BauwerkPflanzen bauwerk={b} hoehe={bauwerkHoehe(b, hoeheAn)} />)
                 : <Bauwerkteil bauwerk={b} teil={teil} rand={rand} feld={feld} ziel={ziel} />}
+              <BauteilDa />
             </Suspense>
           ))}
         </group>
@@ -3398,6 +3414,7 @@ function BauwerkBaeume({ bauwerk, teil, hoehe }: { bauwerk: Bauwerk; teil: 'bues
       }
     });
     for (const m of kopien.values()) ortlicht?.(m, m.alphaTest > 0 ? 'krone' : 'fest');
+    gibKampfsicht(klon);
     return { objekt: klon, tiefen, kopien };
   }, [scene, bueschel, ortlicht]);
   useEffect(() => () => {
@@ -3738,6 +3755,7 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
         begrenzeStarresNetz(o);
       }
     });
+    gibKampfsicht(klon);
     return { objekt: klon, materialien, karten, kerne, rohr };
   }, [scene, bauwerk, teil, ortlicht, feld, hauptkamera, ziel]);
   useEffect(() => {
@@ -6400,6 +6418,13 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     };
     schulter.current += ((fokus ? 1 : 0) - schulter.current) * Math.min(1, dt / SCHULTER.blende);
     if (fokus) blickZiel.current.set(fokus.x, fokus.y, fokus.z);
+    if (KAMPFSICHT_AN && !KAMERA_MESSLAUF) {
+      // D941: ohne Aufschaltung zählt nur die Figur; der Gegner kommt mit der Schulterblende dazu.
+      kampfsicht.kamera = camera;
+      kampfsicht.staerke += (((kf?.gegner ?? 0) > 0 ? 1 : 0) - kampfsicht.staerke) * Math.min(1, dt * KAMPFSICHT.zug);
+      kampfsicht.figur.set(p.x, p.y + KAMPFSICHT.figur, p.z);
+      kampfsicht.gegner.copy(kampfsicht.figur).lerp(blickZiel.current, schulter.current);
+    }
     // Die Kamera kreist auf einer Kugel um den Blickpunkt auf Brusthöhe: `gier`
     // dreht herum, `neigung` hebt und senkt. Bei Neigung 0 steht sie waagerecht
     // hinter dem Spieler, bei NEIGUNG_MAX fast senkrecht darüber.
@@ -7064,6 +7089,9 @@ export function RegionsSzene({
         (x, z) => hoeheAufFlaeche(feld, x, z))),
     [grundvorkommen, zuwanderer, einzeltiere, regionsinhalt?.id, kreaturen, feld, kollision, verbraucht],
   );
+  // D734: welche Gelenktiere der Vorlauf zeichnet. Der Text hält die Liste stabil, wenn nur einzelne Tiere wechseln.
+  const gelenktiere = Object.keys(GELENKARTEN).filter(k => vorkommen.some(v => v.kreatur === k)).join();
+  const gelenkarten = useMemo(() => gelenktiere.split(',').filter(Boolean).map(k => GELENKARTEN[k]), [gelenktiere]);
 
   const senke = useMemo<Pegelsenke | null>(
     () => (regent && (geheilt || GEHEILT_ANSICHT) ? { x: regent.ort[0], z: regent.ort[1], ...HEIL_PEGEL } : null),
@@ -7240,10 +7268,11 @@ export function RegionsSzene({
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />
       )}
       {vorkommen.length > 0 && (
+        <>{BAUVORLAUF_AN && <Tiervorlauf arten={gelenkarten} />}
         <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
                    naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht}
                    rand={randlicht}
-                   hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} kollision={kollision} />
+                   hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} kollision={kollision} /></>
       )}
       <Kamera ziel={ref} gier={gier} neigung={neigung} feld={feld} kollision={kollision} kampf={kampfFigur} />
       <EzBaumProbe ziel={ref} lokal={HOF_GRUEN_AN} milbinger={MILBINGERLICHT_AN && !!wiesenbereich} />

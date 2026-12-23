@@ -2,7 +2,7 @@
 import {
   SPIELERIN, WACHWOLF, WOLF, SCHRITT, blickAuf, neuerKaempfer, setzeSchlagAn, simuliere, type Kampfwelt,
 } from '../src/kampf/echtzeit.js';
-import { SATZ, WACHCLIP, fuehreSatz, neuerSatz, wachBild } from '../src/kampf/wachclip.js';
+import { SATZ, WACHCLIP, fuehreSatz, neuerSatz, wachBild, zuckStaerke } from '../src/kampf/wachclip.js';
 
 let bestanden = 0, gescheitert = 0;
 const pruefe = (name: string, gut: boolean, info = '') => {
@@ -34,6 +34,29 @@ const W = WACHWOLF.wache!;
   pruefe('beide Bisse spielen den Biss', clips.size === 1 && clips.has('Biss'), [...clips].join());
   pruefe('beide Treffer mit dem Maul vorn', treffer === 2 && vorn, `${treffer}`);
   pruefe('kein Rücksprung im Schlag', !zurueck);
+}
+// D940: Ein Hieb in die Ansage reisst den Kopf weg — sofort zu sehen, ohne Sprung, und vor dem Satz ist er wieder gerade.
+for (const bei of [0.05, 0.12, 0.2, 0.28, 0.39]) {
+  const { w, g } = welt();
+  setzeSchlagAn(g);
+  let meist = 0, sprung = 0, letzte = 0, imSatz = 0;
+  for (let t = 0; g.phase === 'vorlauf'; t += SCHRITT) {
+    if (t >= bei && t < bei + SCHRITT) g.seitTreffer = 0;
+    simuliere(w, SCHRITT);
+    const k = zuckStaerke(g);
+    if (g.phase === 'vorlauf' && g.zeit >= WACHWOLF.schlag.vorlauf - WACHWOLF.schlag.aktiv) imSatz = Math.max(imSatz, k);
+    meist = Math.max(meist, k); sprung = Math.max(sprung, Math.abs(k - letzte)); letzte = k;
+  }
+  // Unmittelbar vor dem Satz (0,4 s) bleibt nichts mehr übrig: Der Biss ist schon unterwegs.
+  if (bei < 0.3) pruefe(`Hieb bei ${bei} s: Kopf wird weggerissen`, meist > (bei <= 0.2 ? 0.9 : 0.25), meist.toFixed(2));
+  pruefe(`Hieb bei ${bei} s: kein Sprung`, sprung < 0.22, sprung.toFixed(2));
+  pruefe(`Hieb bei ${bei} s: im Satz gerade`, imSatz < 1e-9, `${imSatz}`);
+}
+{
+  const { g } = welt(); setzeSchlagAn(g); g.zeit = 0.05; g.seitTreffer = 0.1;
+  pruefe('ein Treffer vor der Ansage zuckt nicht nach', zuckStaerke(g) === 0);
+  const wolf = neuerKaempfer('w', WOLF, 0, 0, 0); setzeSchlagAn(wolf); wolf.zeit = 0.2; wolf.seitTreffer = 0.08;
+  pruefe('nur die Wachlinie', zuckStaerke(wolf) === 0);
 }
 // Der Satz bringt das Maul an die Figur, wo die Regel trifft, und springt nicht.
 for (const abstand of [1, 1.6, 2]) {

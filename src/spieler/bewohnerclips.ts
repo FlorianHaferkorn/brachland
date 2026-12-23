@@ -40,5 +40,5 @@ export const eimerInHand = (t: number): number => { const s = (a: number, b: num
 export const TATCLIPS: Readonly<Record<string, { clip: string; mal: number; tempo: number }>> = {
   schoepfen: { clip: 'Koerper_Schoepfen', mal: 1, tempo: .75 },
   waschen: { clip: 'Koerper_Haendewaschen', mal: Infinity, tempo: .9 },
-  schmecken: { clip: 'Koerper_Trinken', mal: 1, tempo: .9 },
+  schmecken: { clip: 'Koerper_Kosten', mal: 1, tempo: 1 },
 };

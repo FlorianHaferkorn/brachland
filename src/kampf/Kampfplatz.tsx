@@ -45,7 +45,7 @@ import { drueckeReinigen, rolleImGriff, reinigenLage, GRIFF_MELDUNG } from './ma
 import { kampfbericht, KREATUR_DER_ART, type Kampfbericht } from './kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from './kampfabschluss.js';
 import { neuerWildrueckzug } from './wildrueckzug.js';
-import { WACHCLIP, fuehreSatz, neuerSatz, wachBild, type Satz, type Wachbild } from './wachclip.js';
+import { WACHCLIP, fuehreSatz, neuerSatz, wachBild, zuckStaerke, ZUCKEN, type Satz, type Wachbild } from './wachclip.js';
 import { useMarionette } from '../scenes/Marionette.js';
 import { useGelenktier } from '../scenes/Gelenktier.js';
 import { MOLCH, molchTat } from '../world/molch-bewegung.js';
@@ -78,7 +78,7 @@ import { Koerperfein, PosenTraegheit, elternkarte, fussKnoten, messeGang, sammle
 import { figurfeinAn } from '../figur/schalter.js';
 import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { hangLage, RIG_VIERBEINER, tierGang } from '../figur/vierbeiner.js';
-import { ansagePose, leereZusatz, neuerZusatz, schuettelPose, sturzVerlauf, taumelPose, wendeSchritt, type Zusatz } from '../figur/ansage.js';
+import { ansagePose, leereZusatz, neuerZusatz, schuettelPose, seitenZeichen, sturzVerlauf, taumelPose, wendeSchritt, type Zusatz } from '../figur/ansage.js';
 import { ansageProfil, GEGNERBILD } from '../figur/gegnerwerte.js';
 import { hiebClipzeit, satzZeit, type Hiebmarken } from '../figur/kette.js';
 import { leseClipmarken } from '../figur/clipmarken.js';
@@ -376,6 +376,8 @@ interface Puppe {
   blitz: number;
   /** Von welcher Seite der letzte Treffer kam (D173) — wählt `Idle_HitReact_Left`/`_Right`. */
   seite: 'Left' | 'Right';
+  /** D940: Wohin ein Treffer den Kopf reisst: +1 nach seiner Linken, −1 nach seiner Rechten. */
+  zuckSeite?: number;
   art: GegnerArt;
   /** D795: Clip der Wachlinie in diesem Bild (`wachclip.ts`), `null` = wie jedes Tier; `gehalten`: im Griff der Marke. */
   wach?: Wachbild | null;
@@ -678,7 +680,14 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     }
     const rig = rigFuer(obj, v.clips);
     rig.befall = obj.getObjectByName('Befall');
-    if (TIERFEIN && kreatur === 'k7-wolf') rig.stufe = baueStufen(WOLF_IM_SPIEL, obj);
+    if (TIERFEIN && kreatur === 'k7-wolf') {
+      rig.stufe = baueStufen(WOLF_IM_SPIEL, obj);
+      // D940: Das Leuchten folgt der Fellzeichnung statt als glatte Fläche darüberzuliegen.
+      for (const n of ['Fell', 'Haare', 'Fell_fern']) {
+        const f = (obj.getObjectByName(n) as THREE.SkinnedMesh | undefined)?.material as THREE.MeshStandardMaterial | undefined;
+        if (f?.map) { f.emissiveMap = f.map; f.needsUpdate = true; }
+      }
+    }
     return { obj, koerper: fell as THREE.SkinnedMesh | null, material, rig, setzeZeit: (_t: number) => {} };
   }
   const w = baueWindMaterial({ fell: kreatur === 'k7-wolf', amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6 });
@@ -1273,6 +1282,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
           // Seite des Angreifers im Blick des Getroffenen: rechts ist (−vz, vx) zur Vorwärtsrichtung.
           const g = w.gegner[i], [fx, fz] = vorwaerts(g.blick);
           pu.seite = (s.x - g.x) * -fz + (s.z - g.z) * fx > 0 ? 'Right' : 'Left';
+          // D940: weg von der Seite, auf der die Klinge ankommt; ein Hieb von oben oder unten weg von der Spielerin.
+          pu.zuckSeite = -seitenZeichen(e.linie) || (pu.seite === 'Right' ? 1 : -1);
           if (e.von === 'spielerin' && (e.schaden > 0 || e.geblockt)) {
             // D427: Bild des Treffers nach Wucht — Reaktion des Leibs, Kamerastoss, Ton.
             const ziel = bauplan(pu.art);
@@ -1691,6 +1702,12 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     leereZusatz(zu);
     l.position.set(0, 0, -fuehreSatz(pu.satz, g, Math.hypot(sp.x - g.x, sp.z - g.z), sp.werte.radius, dt)); l.rotation.set(0, 0, 0);
   }
+  const zuck = wach ? zuckStaerke(g) : 0;
+  if (zuck > 0) {
+    const zs = pu.zuckSeite ?? 1;
+    zu.kopfGier += zs * ZUCKEN.gier * GRAD * zuck; zu.kopfNick += ZUCKEN.nick * GRAD * zuck; zu.kopfRoll += zs * ZUCKEN.roll * GRAD * zuck;
+    zu.rumpfGier += zs * ZUCKEN.leib * GRAD * zuck; zu.rumpfX -= zs * ZUCKEN.weg * zuck;
+  }
   // D427: Antwort des Leibs auf den Treffer nach Impuls (Δv = J / m): kippt und gibt vom Angreifer weg nach,
   // schnell (ein Viertel der Dauer) und klingt aus. Auf die Pose der Phase addiert, im Raum der Gruppe.
   const re = pu.reaktion;
@@ -1725,7 +1742,8 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     l.position.y += ha.hub;
   }
   // Aufblitzen beim Treffer — 120 ms, über allem anderen.
-  if (jetzt - pu.blitz < 120) m.emissive.copy(FARBE.treffer).multiplyScalar(0.9);
+  if (pu.rig?.stufe) m.emissive.multiplyScalar(GLUT_IM_FELL);
+  if (jetzt - pu.blitz < 120) m.emissive.copy(FARBE.treffer).multiplyScalar(pu.rig?.stufe ? BLITZ_IM_FELL : 0.9);
   if (pu.rig) {
     if (mitRig) spieleRigFein(pu, g, v, jetzt, dt, hoeheAn, sp);
     else {
@@ -1744,6 +1762,13 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   }
 }
 const HANG = { hub: 0, nick: 0, roll: 0 };
+/**
+ * D799: Auf dem fein gezeichneten Fell (`tierfein`) deckt volles Leuchten die Haare zu, Kopf und Schulter werden eine Farbfläche.
+ * Die Ansage tragen dort Haltung, Bodenfächer und Richtungszeichen; das Leuchten färbt nur noch.
+ */
+const GLUT_IM_FELL = 1.2;
+/** D940: Beim Treffer zuckt der Wolf; ein volles Aufblitzen deckte genau diese 120 ms weiss zu. Beide Werte mal Fellfarbe. */
+const BLITZ_IM_FELL = 0.5;
 
 /** D795: Der eigene Clip der Wachlinie — ausser sie zuckt im Stehen oder Gehen unter einem Treffer. */
 const wachJetzt = (pu: Puppe, g: Kaempfer, jetzt: number): Wachbild | null => (g.phase === 'bereit' && jetzt - pu.blitz < 450 ? null : pu.wach ?? null);

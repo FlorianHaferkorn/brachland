@@ -110,9 +110,10 @@ export function unterKragen(p) {
 }
 /** Schiebt einen Punkt vor alle Flächen, bis er `min` davor liegt. */
 export function raus(p, flaechen, min) { for (let r = 0; r < 3; r++) for (const f of flaechen) { const g = (f.nah ??= raster(f.P))(p, 4); let t = 0, n = [0, 0, 0], s = 0; for (const [d, i] of g) { const w = 1 / (d + .003); s += w; t += w * dot(sub(p, f.P[i]), f.N[i]); n = n.map((v, k) => v + w * f.N[i][k]); } const e = eins(n); if (g[0][0] < .04 && t / s < min) p = p.map((v, k) => v + e[k] * (min - t / s)); } return p; }
-/** Hemdbrust: Träger der Kleidung vorn oben, 5 mm über der Haut, mit schmalem Ausschnitt. */
+/** Hemdbrust: Träger der Kleidung vorn oben, 5 mm über der Haut, mit schmalem Ausschnitt. Nur so breit, wie der Ausschnitt sie zeigt:
+ * An der Schulter stach sie bei gehobenen Armen als schwarzer Schlitz durch die Jacke. Am Halsansatz endet sie, sonst liegt je ein Stofffleck auf dem Hals. */
 export function hemdbrust(t) {
-  const F = t.F.filter(q => { const m = [0, 1, 2].map(k => q.reduce((s, i) => s + t.P[i][k], 0) / 4); return m[1] > 1.32 && m[1] < 1.497 && Math.abs(m[0]) < .15 && !(m[2] < .02 && Math.abs(m[0]) < .5 * (m[1] - 1.425)); }), nr = new Map(), P = [], von = [];
+  const F = t.F.filter(q => { const m = [0, 1, 2].map(k => q.reduce((s, i) => s + t.P[i][k], 0) / 4); return m[1] > 1.32 && m[1] < 1.497 && Math.abs(m[0]) < .09 && !(m[2] < .02 && Math.abs(m[0]) < .5 * (m[1] - 1.425)) && !(m[1] > 1.44 && Math.hypot(m[0], m[2] - .034) < .078); }), nr = new Map(), P = [], von = [];
   const G = F.map(q => q.map(i => nr.get(i) ?? (nr.set(i, P.length), von.push(i), P.push(t.P[i].map((v, k) => v + t.N[i][k] * .005)), P.length - 1)));
   return { P, F: G, karte: G.map(q => q.map(i => [P[i][0], P[i][1]])), G: von.map(i => t.G[i]) };
 }
