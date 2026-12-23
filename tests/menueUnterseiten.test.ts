@@ -390,7 +390,7 @@ test('Nur ein anderer belegter Platz ist fortsetzbar. B oder Escape bricht ab un
   assert.equal(ui.wurzel.querySelector('button[data-menue-fokus="fortsetzen-2"]'), null);
   for (const abbruch of ['Pad:B:tippen', 'Escape']) {
     await ui.down('Pad:A');
-    assert.match(ui.wurzel.textContent, /Du wechselst von Platz 1 zu Platz 3.*Fahlmoos/);
+    assert.match(ui.wurzel.textContent, /Sie wechseln von Platz 1 zu Platz 3.*Fahlmoos/);
     assert.equal(ui.fokus(), 'Abbrechen');
     await ui.bildfolge();
     await ui.down('Pad:A', true);

@@ -8,7 +8,7 @@
   },
   "imKampf": false,
   "beuteChance": 0,
-  "beschreibung": "Wer was gebracht hat und wo es herkam: Hof, Flurstück, Zahl der Federn. Die letzte Seite ist die Karte, die keiner gezeichnet hat.",
+  "beschreibung": "Wer was gebracht hat und von wo: Hof, Flurstück, Zahl der Federn. Damit findet man die Höfe auch ohne Karte.",
   "einmalig": true,
   "gewicht": 0.4
 }

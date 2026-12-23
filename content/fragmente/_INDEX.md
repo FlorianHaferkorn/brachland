@@ -18,6 +18,11 @@ owns: *.json
 | Verstehen, wie die Story aufgebaut ist | `../../docs/design/BRACHLAND_Story-Struktur_v1.md` |
 | Sehen, wie ein Fund im Spiel wirkt | `../../src/scenes/RegionsSzene.tsx` (`Fundstellen`) |
 
+## Was dort liegt (D915)
+
+`fund` nennt Gegenstand und Menge, die man nach dem Lesen mitnimmt (`?funde=1`, `../../src/spiel/funde.ts`). Die Summen je Sorte
+stehen in `../oekonomie.json` (`regionen.oental.einmalig`), `npm run validate` hält beides gegeneinander.
+
 ## Wo sie liegen
 
 Alle Orte kommen aus den OSM-Daten der Region — Ruinen, Bunker-Silos, Steinbrüche,

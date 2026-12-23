@@ -17,8 +17,8 @@ export function benutzeKraeuter(an: boolean, p: {
   const lauf = useRef<{ w: Krautwirkung; seit: number } | null>(null);
   const [nah, setNah] = useState<Stelle | null>(null);
   const [wirkt, setWirkt] = useState<Krautwirkung | null>(null);
-  /** Ein Schluck mit Kraut: Die Wirkung beginnt von vorn. */
-  const trinke = useCallback((kraut: string | undefined) => {
+  /** Ein Schluck mit Kräutern: Die Wirkung beginnt von vorn. */
+  const trinke = useCallback((kraut: readonly string[] | undefined) => {
     const w = krautwirkung(kraut);
     if (!w) return;
     lauf.current = { w, seit: 0 };

@@ -1,0 +1,756 @@
+{
+  "id": "werkstor",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „das-stehende-wasser“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 4 Aufträge.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "das-stehende-wasser",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-wehr-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-im-stau-liegt",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-stau-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-danach-waechst",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-danach-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-runde",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-runde-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "das-stehende-wasser",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "stauwehr"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hebt einen Finger und horcht."
+            },
+            {
+              "sagt": "Moment. Jetzt müsste er an der Halle vorbeikommen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wer?“",
+          "nach": "hund"
+        },
+        {
+          "text": "[Warten.]",
+          "nach": "hund"
+        }
+      ]
+    },
+    "hund": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Hund. Der ist heute spät dran, sonst kann ich die Uhr nach ihm stellen."
+            },
+            {
+              "sagt": "Sind Sie wegen dem Zulauf da?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was ist mit dem Zulauf?“",
+          "nach": "zulauf"
+        },
+        {
+          "text": "„Nein, ich gehe nur vorbei.“",
+          "nach": "vorbei"
+        }
+      ]
+    },
+    "vorbei": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann sind Sie der Erste. Sonst war schon jeder wegen dem Zulauf da, und erklärt hat ihn mir auch jeder. Der Letzte hat gemeint, das ist der Biber."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was ist mit dem Zulauf?“",
+          "nach": "zulauf"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "zulauf": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der geht rückwärts, seit dem Frühjahr. Ich hab die erste Pumpe getauscht und dann die zweite, da hab ich mir den Daumen eingezwickt, und er geht immer noch rückwärts."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wasser läuft nicht rückwärts.“",
+          "nach": "holz"
+        },
+        {
+          "text": "„Woran kann das liegen?“",
+          "nach": "wehr"
+        }
+      ]
+    },
+    "holz": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das hab ich auch gesagt. Dann hab ich ein Stück Holz hineingeworfen, und das ist mir davongeschwommen, zum Wehr hin. Nach einer Weile ist es ein Stück zurückgekommen und dann wieder fort."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was ist am Wehr?“",
+          "nach": "wehr"
+        }
+      ]
+    },
+    "wehr": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich eben nicht. Das Wasser kommt vom Stauwehr, das ist nordwestlich vom Tor. Da müsste einmal einer hingehen und schauen, was los ist, und es mir dann sagen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das mache ich.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "das-stehende-wasser",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Warum gehen Sie nicht selbst?“",
+          "nach": "selbst"
+        }
+      ]
+    },
+    "selbst": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Weil mir dann eine Runde fehlt. Ich schreibe auf, wann der Hund kommt, das mache ich jeden Tag."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gut, ich gehe hin.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "das-stehende-wasser",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Dafür habe ich keine Zeit.“",
+          "nach": "keine-zeit"
+        }
+      ]
+    },
+    "keine-zeit": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist recht."
+            },
+            {
+              "sagt": "Jetzt hab ich den Hund verpasst."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-wehr-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Waren Sie am Wehr? Aber bitte keine Vermutung."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Davor liegt etwas Großes im Wasser.“",
+          "nach": "nach-wehr-gross"
+        },
+        {
+          "text": "„Die Schieber sind alle offen.“",
+          "nach": "nach-wehr-schieber"
+        }
+      ]
+    },
+    "nach-wehr-schieber": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Offen hab ich sie auch im Buch stehen. Dann müsste es ja ablaufen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Es liegt etwas Großes davor.“",
+          "nach": "nach-wehr-gross"
+        }
+      ]
+    },
+    "nach-wehr-gross": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ein Baum?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Nein. Die Äste treiben außen herum, und das Wasser hebt und senkt sich dort.“",
+          "nach": "nach-wehr-schnauft"
+        }
+      ]
+    },
+    "nach-wehr-schnauft": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Es hebt sich."
+            },
+            {
+              "tut": "Sie zeichnet mit dem Stift eine Welle in den Rand, dann noch eine."
+            },
+            {
+              "sagt": "Das hab ich auch in meinen Zahlen. Rauf und runter, und keiner hat es mir geglaubt. Der Letzte hat gesagt, das ist der Biber."
+            },
+            {
+              "sagt": "Für Sie hab ich zwei Flaschen Quellwasser da und zweimal Kräutersud."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "das-stehende-wasser",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Kann man das wegbringen?“",
+          "nach": "nach-wehr-weg"
+        },
+        {
+          "text": "[Sie weiterrechnen lassen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-wehr-weg": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "flussvater"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Das ist jetzt komisch. Der Zulauf geht nämlich wieder in die richtige Richtung."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "flussvater"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Holen Sie es heraus, oder machen Sie es meinetwegen kleiner. Wenn der Zulauf danach wieder läuft, hab ich richtig gerechnet."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich versuche es.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "flussvater"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-im-stau-liegt",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Darum habe ich mich schon gekümmert.“",
+          "nach": "nach-stau-laeuft",
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "flussvater"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-im-stau-liegt",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das ist mir zu groß.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "flussvater"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-stau-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Er läuft wieder. Ich hab ein Holz hineingeworfen, und es ist nicht mehr zurückgekommen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann haben Sie richtig gerechnet.“",
+          "nach": "nach-stau-laeuft"
+        },
+        {
+          "text": "„Und die Pumpen?“",
+          "nach": "nach-stau-pumpen"
+        }
+      ]
+    },
+    "nach-stau-pumpen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die erste geht, die zweite geht auch. Die hätte ich also gar nicht tauschen müssen, und den Daumen hätte ich mir auch nicht einzwicken müssen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Aber gerechnet haben Sie richtig.“",
+          "nach": "nach-stau-laeuft"
+        }
+      ]
+    },
+    "nach-stau-laeuft": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Meine Rechnung stimmt, bis auf vier Zentimeter. Da muss ich noch einmal drübergehen."
+            },
+            {
+              "sagt": "Das Akkuherz war für eine dritte Pumpe, die brauche ich jetzt nicht mehr. Nehmen Sie es mit, und das andere da auch."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-im-stau-liegt",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ist es damit vorbei?“",
+          "nach": "nach-stau-vorbei"
+        },
+        {
+          "text": "[Sie weiterrechnen lassen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-stau-vorbei": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "heile",
+              "regent": "flussvater"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Das wollte ich Sie fragen. Vorher hat es noch nach ihm gerochen, und jetzt riecht es bloß nach nassem Laub."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "flussvater"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Es riecht noch nach ihm. Im Handbuch steht, was da hin muss, wo er gelegen ist: reines Saatgut, reines Wasser und der Katalysator, der liegt im Steinbruch."
+            },
+            {
+              "sagt": "Wenn Sie das machen, erzählen Sie mir, was sich tut. Ich schreibe mit."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich sage Ihnen Bescheid.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "flussvater"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-danach-waechst",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das ist schon gemacht. Es raschelt wieder am Ufer.“",
+          "nach": "nach-danach-schreibt",
+          "wenn": [
+            {
+              "art": "heile",
+              "regent": "flussvater"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-danach-waechst",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das wird mir zu viel.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "flussvater"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-danach-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Moment, ich brauche eine neue Seite."
+            },
+            {
+              "sagt": "So. Jetzt erzählen Sie."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der Dunst über dem Stau ist aufgerissen.“",
+          "nach": "nach-danach-dunst"
+        },
+        {
+          "text": "„Am Ufer raschelt es wieder.“",
+          "nach": "nach-danach-schreibt"
+        }
+      ]
+    },
+    "nach-danach-dunst": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Aufgerissen. Und sonst?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Am Ufer raschelt es wieder.“",
+          "nach": "nach-danach-schreibt"
+        }
+      ]
+    },
+    "nach-danach-schreibt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schreibt mit und drückt dabei ziemlich fest auf."
+            },
+            {
+              "sagt": "Unter Vorkommnisse hab ich achtzehn Jahre lang ‚keine‘ geschrieben. Jetzt reicht mir die Zeile nicht."
+            },
+            {
+              "sagt": "Eine Reinkultur hab ich noch, und Quellwasser. Das steht Ihnen zu, das hab ich nachgeschaut."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-danach-waechst",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann nehmen Sie zwei.“",
+          "nach": "nach-danach-zwei"
+        },
+        {
+          "text": "[Warten, bis sie fertig ist.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-danach-zwei": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann stimmt aber die Seitenzahl nicht mehr."
+            },
+            {
+              "sagt": "Ach was. Zwei."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-runde-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der eine ist wieder da. Zum Tor herein, links am Kesselhaus vorbei, wie früher. Und dann ist er stehen geblieben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und dann?“",
+          "nach": "nach-runde-liegt"
+        },
+        {
+          "text": "[Warten.]",
+          "nach": "nach-runde-liegt"
+        }
+      ]
+    },
+    "nach-runde-liegt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Hingelegt hat er sich. Mitten auf den Weg."
+            },
+            {
+              "sagt": "Der Sud ist für Sie, und die Reinkultur auch. Die hab ich eigentlich für die Hunde aufgehoben."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-runde",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und die anderen?“",
+          "nach": "nach-runde-andere"
+        },
+        {
+          "text": "„Dann ist er jetzt abgestellt.“",
+          "nach": "nach-runde-abgestellt"
+        }
+      ]
+    },
+    "nach-runde-andere": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die gehen um ihn herum. Drei Sekunden länger brauchen sie jetzt, das hab ich aufgeschrieben."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-runde-abgestellt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein. Der hat sich ja selber hingelegt."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut auf die Uhr und dann wieder durchs Tor."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

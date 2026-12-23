@@ -1,7 +1,113 @@
 {
   "id": "dorf-wirt",
   "ort": "dorf-wirt",
-  "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
+  "gespraech": "wirt",
+  "fenster": true,
+  "stand": "D864, 22.12.2026: Bemerkungen und Auftragsgespräch (D919); Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd. Tageslauf D1100, Wege aus tools/bewohnerwege.ts.",
+  "tempo": {
+    "leer": 1.2,
+    "beladen": 0.9
+  },
+  "plaetze": {
+    "tuer": {
+      "wo": "vor dem Wirtshaus",
+      "ort": [
+        47.738902,
+        12.090796
+      ],
+      "blick": -52
+    },
+    "bachweg": {
+      "wo": "am Weg über dem Bach",
+      "ort": [
+        47.739126,
+        12.089834
+      ],
+      "blick": 60
+    },
+    "bachkurve": {
+      "wo": "wo der Weg zum Bach abgeht",
+      "ort": [
+        47.739198,
+        12.089848
+      ],
+      "blick": 60
+    },
+    "bach": {
+      "wo": "am Bach hinter dem Saal",
+      "ort": [
+        47.739261,
+        12.089741
+      ],
+      "blick": 90
+    }
+  },
+  "wege": [
+    {
+      "von": "tuer",
+      "nach": "bachweg",
+      "punkte": [
+        [
+          47.7389716,
+          12.0907007
+        ],
+        [
+          47.7390435,
+          12.0903535
+        ],
+        [
+          47.7390255,
+          12.0903
+        ]
+      ]
+    },
+    {
+      "von": "bachweg",
+      "nach": "bachkurve",
+      "punkte": []
+    },
+    {
+      "von": "bachkurve",
+      "nach": "bach",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.07,
+          "stationen": [
+            {
+              "platz": "bach",
+              "tut": "schoepfen",
+              "last": "voll"
+            }
+          ]
+        },
+        {
+          "ab": 0.13,
+          "stationen": [
+            {
+              "platz": "tuer",
+              "tut": "abstellen",
+              "last": "voll"
+            }
+          ]
+        },
+        {
+          "ab": 0.21,
+          "stationen": [
+            {
+              "platz": "tuer",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "bemerkungen": [
     {
       "wenn": [
@@ -93,5 +199,6 @@
         }
       ]
     }
-  ]
+  ],
+  "drinnen": true
 }

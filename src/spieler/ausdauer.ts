@@ -64,6 +64,8 @@ export interface Ausdauer {
   wert: number;
   /** Höchstwert, ohne Angabe AUSDAUER_MAX. Dauersude heben ihn (D908); Kosten und Erholung bleiben. */
   max?: number;
+  /** Anteil der laufenden Zehrung, ohne Angabe 1. Langer Atem senkt ihn (D917); Einmalkosten wie Sprung und Hieb bleiben. */
+  dauerzehrung?: number;
   /** Sekunden seit der letzten Zehrung. */
   seitZehrung: number;
   /** Am Nullpunkt gewesen und noch nicht über ERHOLT_AB zurück. */
@@ -103,7 +105,7 @@ export function schritt(a: Ausdauer, dt: number, zehrungJeSek = 0, erholung = 1)
   if (dt <= 0) return a;
 
   if (zehrungJeSek > 0) {
-    const wert = Math.max(0, a.wert - zehrungJeSek * dt);
+    const wert = Math.max(0, a.wert - zehrungJeSek * (a.dauerzehrung ?? 1) * dt);
     return { ...a, wert, seitZehrung: 0, erschoepft: a.erschoepft || wert <= 0 };
   }
 

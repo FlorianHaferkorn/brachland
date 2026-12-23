@@ -8,14 +8,18 @@ import { ziehHaareSanft } from '../world/haarzug.js';
 import { baueZurueckweichen, WOLF_WEICHT } from '../world/zurueckweichen.js';
 import { MOLCH } from '../world/molch-bewegung.js';
 import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
+import { mitVideoclips } from '../spieler/videoclips.js';
 
 /** Arten, die in der Welt mit Gelenken laufen. */
 export const GELENKARTEN: Readonly<Record<string, Gelenkart>> = { myzelmolch: MOLCH, 'k7-wolf': WOLF_IM_SPIEL };
 const vorlagen = new Map<string, Promise<GLTF>>();
-function ladeVorlage(datei: string) {
+function ladeVorlage({ datei, clips }: Gelenkart) {
   let v = vorlagen.get(datei);
   if (!v) {
-    v = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(datei).then(async modell => { await ziehHaareSanft(modell.scene); return modell; }).catch(fehler => { vorlagen.delete(datei); throw fehler; });
+    const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    v = Promise.all([lader.loadAsync(datei), clips ? lader.loadAsync(clips) : null]).then(async ([modell, neu]) => {
+      await ziehHaareSanft(modell.scene); if (neu) modell.animations = mitVideoclips(modell.animations, neu.animations); return modell;
+    }).catch(fehler => { vorlagen.delete(datei); throw fehler; });
     vorlagen.set(datei, v);
   }
   return v;
@@ -29,7 +33,7 @@ export function useGelenktier(art: Gelenkart, aktiv: boolean, hoeheAn: Boden, be
   useEffect(() => {
     if (!aktiv) return;
     let offen = true, eigene: ReturnType<typeof baueGelenktier> | undefined;
-    void ladeVorlage(art.datei).then(modell => {
+    void ladeVorlage(art).then(modell => {
       if (!offen) return;
       // Gleich im richtigen Zustand: Krank gebaut und danach geheilt, schüttelte ein längst gereinigtes Tier den Befall noch einmal ab.
       eigene = baueGelenktier(art, modell, (x, z) => boden.current(x, z), krank.current);

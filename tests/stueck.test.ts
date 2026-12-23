@@ -107,8 +107,10 @@ test('eine Quelle: Plätze stehen nur bei den Bewohnern, die Magd spricht nur in
   for (const [id, p] of Object.entries(s.plaetze)) {
     const b = Bewohner.parse(JSON.parse(readFileSync(`content/bewohner/${id}.json`, 'utf8')));
     assert.ok(b.plaetze[p.platz], `${id}: ${p.platz}`);
-    assert.equal(!!b.gespraech, p.text === undefined, `${id}: Gespräch oder Ortstext, nicht beides`);
-    if (b.gespraech) assert.equal(s.rueckkehr[id], undefined);
+    // D919: Mit `fenster` gilt im Stück das Ortsfenster, also der Ortstext.
+    const spricht = !!b.gespraech && !b.fenster;
+    assert.equal(spricht, p.text === undefined, `${id}: Gespräch oder Ortstext, nicht beides`);
+    if (spricht) assert.equal(s.rueckkehr[id], undefined);
   }
 });
 

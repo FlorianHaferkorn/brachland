@@ -157,9 +157,13 @@ export interface Spielstand {
    */
   flasche?: { rast: number; getrunken: number; schlucke: number; staerke: number;
     /** D907: Kraut in der Flasche, gilt nur für die Rast `rast`. */
-    beigabe?: { gegenstand: string; rast: number } };
+    beigabe?: { gegenstand: string; rast: number; dazu?: string } };
   /** D907: gepflückte Sammelstellen → Zahl der Rasten in diesem Augenblick. Ohne Versionssprung. */
   gepflueckt?: Record<string, number>;
+  /** D911: Bündel, die nach einem Tod draußen liegen oder getragen werden. Ohne Versionssprung. */
+  buendel?: import('./buendel.js').Buendel[];
+  /** D915: Fundstücke, deren Fund schon im Beutel war (`funde.ts`). */
+  funde?: string[];
   /** D909: gelernte Techniken. Die verdiente Einsicht folgt aus dem Stand und wird nicht gespeichert. Ohne Versionssprung. */
   gelernt?: string[];
   /** D908: gekochte Dauersude, jeder mit dem Gegner, dessen Mark oder Abwurf darin ist. Ohne Versionssprung. */

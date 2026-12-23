@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Gegenstand } from '../data/schema.js';
+import { PEGELBUCH, ZEICHNUNGEN } from './kartenwissen.js';
 
 const prozentFormat = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 2 });
 const zahlenFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
@@ -63,7 +64,8 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
       return { wirkung: werte.join(' · ') || 'Kleidungsstück', kontext: 'Entwurfswerte · Auswahl zur Ansicht' };
     }
     case 'waffe': return { wirkung: `Waffenfund · ${WAFFE[w.waffe]}.` };
-    case 'wissen': return { wirkung: WISSEN[w.form], kontext: 'Wissen · Inhalt in der Beschreibung' };
+    case 'wissen': return { wirkung: WISSEN[w.form], kontext: g.id === PEGELBUCH || ZEICHNUNGEN.some(z => z.gegenstand === g.id)
+      ? 'Eingezeichnet auf der Karte.' : 'Wissen · Inhalt in der Beschreibung' };
     case 'zugang': return { wirkung: VERSCHLUSS[w.oeffnet] ? `Zugehöriger Ort: ${VERSCHLUSS[w.oeffnet]}.` : 'Fund zu einem Verschluss.' };
   }
 }
@@ -108,7 +110,7 @@ export interface Heilmittelgriff { /** Anteil am vollen Leben, 0…1. */ leben: 
 
 /** D907: ein Kraut in die volle Flasche geben, `?flasche=1`. `lage` ist `null`, wo es nichts zu tun gibt. */
 export interface Krautgriff { lage: (id: string) => 'geht' | 'drin' | 'belegt' | 'angetrunken' | 'fehlt' | null; wirkung: (id: string) => string | undefined; gib: (id: string) => void }
-const KRAUTWORT = { geht: 'In die Flasche geben', drin: 'Ist in der Flasche', belegt: 'In der Flasche ist schon ein Kraut', angetrunken: 'Erst nach der nächsten Rast', fehlt: '' };
+const KRAUTWORT = { geht: 'In die Flasche geben', drin: 'Ist in der Flasche', belegt: 'Kein Platz mehr für ein Kraut', angetrunken: 'Erst nach der nächsten Rast', fehlt: '' };
 
 /** D906: Kleidung an- und ausziehen, `?kleidung=1`. */
 export interface Kleidungsgriff { getragen?: string; tragbar: (id: string) => boolean; ziehe: (id: string) => void }
@@ -215,10 +217,10 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
         <h2 className="feldbuch-lesetitel">{aktiv.g.name}</h2>
         <p className="feldbuch-wirkung">{krautlage && kraut!.wirkung(aktiv.g.id) || info.wirkung}</p>
         {info.kontext && <p className="feldbuch-kontext">
-          {kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Du trägst es.' : 'Ein Kleidungsstück zur Zeit.' : heilmittel && aktiv.g.wirkung.art === 'heilung' ? `Für dich, außerhalb des Kampfs. ${info.kontext}` : info.kontext}</p>}
+          {kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Sie tragen es.' : 'Ein Kleidungsstück zur Zeit.' : heilmittel && aktiv.g.wirkung.art === 'heilung' ? `Für Sie, außerhalb des Kampfs. ${info.kontext}` : info.kontext}</p>}
         {heilmittel && aktiv.g.wirkung.art === 'heilung' && (
           <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} disabled={heilmittel.leben >= 1} onClick={() => heilmittel.nimm(aktiv.g.id)}>
-            {heilmittel.leben >= 1 ? 'Du bist unverletzt' : `Selbst nehmen · Leben ${Math.round(heilmittel.leben * 100)} %`}
+            {heilmittel.leben >= 1 ? 'Sie sind unverletzt' : `Selbst nehmen · Leben ${Math.round(heilmittel.leben * 100)} %`}
           </button>
         )}
         {krautlage && krautlage !== 'fehlt' && (

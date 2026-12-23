@@ -16,7 +16,7 @@
         12.046815
       ],
       "blick": -19,
-      "text": "Er kennt den Boten aus dem Tal, sie teilen sich ein Paar saubere Stiefel, sagt er, und lacht nicht. Er fragt nach dem Wehr. Er schreibt die Antwort auf, bevor Sie sie geben.",
+      "text": "Den Boten aus dem Tal kennt er. „Wir haben zu zweit ein Paar saubere Stiefel“, sagt er und verzieht keine Miene. Dann fragt er, wie es am Wehr war. Die Antwort hat er schon aufgeschrieben, bevor Sie etwas sagen.",
       "bis": {
         "art": "finde",
         "fragment": "brutkasten-zwei"
@@ -29,7 +29,7 @@
         12.053767
       ],
       "blick": -19,
-      "text": "Er hält einen Schlüssel, der in kein Schloss passt. Nummer elf, sagt er, ist kein Schlüssel. Nummer elf ist ein Arm. Er sieht höflich an Ihrem vorbei.",
+      "text": "Er hat einen Schlüssel in der Hand, der nirgends passt. „Nummer elf ist auch gar kein Schlüssel“, sagt er. „Nummer elf ist ein Arm.“ Auf Ihren schaut er dabei höflich nicht.",
       "bis": {
         "art": "regent",
         "regent": "brutmutter"
@@ -42,7 +42,7 @@
         12.054436
       ],
       "blick": -51,
-      "text": "Er legt die flache Hand auf den Torf, und darunter hört das Pochen auf. Dann nimmt er sie weg, und es beginnt wieder. Er sagt: Sehen Sie? Es will nur wissen, wem es gehört.",
+      "text": "Er legt die flache Hand auf den Torf, und das Pochen darunter hört auf. Er nimmt sie weg, und es geht wieder los. „Sehen Sie? Das will bloß wissen, wem es gehört.“",
       "ab": {
         "art": "regent",
         "regent": "brutmutter"
@@ -59,7 +59,7 @@
         12.053767
       ],
       "blick": -19,
-      "text": "Die Liste ist geschlossen. Zu Ende geschrieben, sagt er, wie im Tal, oder nicht wie im Tal. Weiter unten gibt es eine Anlage, die keiner abgenommen hat. Dort fragt man Sie noch einmal."
+      "text": "Die Liste hat er zugeklappt. „Das wäre erledigt“, sagt er, „egal, wie es im Tal ausgegangen ist. Weiter unten gibt es noch eine Anlage, die hat nie jemand abgenommen. Da fragt man Sie noch einmal.“"
     }
   ]
 }

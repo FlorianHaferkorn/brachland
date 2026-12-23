@@ -1,14 +1,14 @@
 {
-  "hinweg": "Vom Gelege führt der Rückweg erst nordwärts um die tiefen Gräben, dann ostwärts zur Torfhütte am Wirtschaftsweg.",
-  "annehmen": "Nehmt bei Hinterauer „Wenn die Brutwärme nachlässt“ an und berichtet ihr vom Gelege.",
-  "berichten": "Berichtet Hinterauer, dass die Brutwärme nachgelassen hat.",
+  "hinweg": "Vom Gelege gehen Sie nach Norden, bis die tiefen Gräben aufhören, dann rechts hinüber zur Torfhütte am Wirtschaftsweg.",
+  "annehmen": "Nehmen Sie bei Hinterauer „Wenn die Brutwärme nachlässt“ an und berichten Sie ihr vom Gelege.",
+  "berichten": "Berichten Sie Hinterauer, dass die Brutwärme nachgelassen hat.",
   "begegnung": "Hinterauer zieht einen Stiefel aus dem Schlamm. „Sie waren drüben am Gelege?“",
   "nachfrage": "„Und? Ist der Torf da drüben noch warm?“",
   "antwort": "„Die Brutwärme hat nachgelassen, sagen Sie. Dann will ich einmal wieder hinhören.“",
   "heimkehr": {
     "titel": "Über den Torfstadel ins Œntal",
-    "torfstadel": "Geht von Hinterauers Torfhütte erst westwärts um die tiefen Gräben, dann südwärts bis zum Torfstadel am Filzenrand.",
-    "grenze": "Folgt vom Stadel dem Wirtschaftsweg nach Südosten. Haltet euch an der Gabel rechts zur Straße. Geht auf ihr kurz ostwärts, dann schräg rechts zum Südrand. Wählt „Hinüber ins Œntal“ und bestätigt die Reise.",
-    "oental": "Geht im Œntal vom Nordrand südwestwärts zum Hang. Haltet euch dort erst westwärts, dann wieder südwestwärts zur Kirche am Nordhang. Dort könnt ihr rasten."
+    "torfstadel": "Gehen Sie von Hinterauers Torfhütte nach Westen um die tiefen Gräben herum und dann links am Filzenrand entlang zum Torfstadel.",
+    "grenze": "Folgen Sie vom Stadel dem Wirtschaftsweg nach Südosten. An der Gabel rechts zur Straße, auf ihr ein kurzes Stück nach Osten und dann schräg rechts zum Südrand. Wählen Sie „Hinüber ins Œntal“ und bestätigen Sie die Reise.",
+    "oental": "Halten Sie sich im Œntal vom Nordrand nach Südwesten bis zum Hang. Gehen Sie rechts am Hang entlang und dann hinauf zur Kirche am Nordhang. Dort können Sie rasten."
   }
 }

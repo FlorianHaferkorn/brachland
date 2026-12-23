@@ -70,6 +70,9 @@ function betrete(d: Gespraech, id: string, a: Augenblick, wirkungen: Wirkung[]):
     gedaechtnis: g, wirkungen };
 }
 
+/** D919: Hat er gerade etwas zu besprechen, oder bliebe es beim letzten, stillen Einstieg? */
+export const hatAnliegen = (d: Gespraech, a: Augenblick): boolean => beginne(d, a).lauf?.knoten !== d.einstiege.at(-1)!.knoten;
+
 /** Den Bewohner ansprechen. Er antwortet immer, und sei es mit einer Geste. */
 export function beginne(d: Gespraech, augenblick: Augenblick): Schritt {
   const a = { ...augenblick, bezuege: d.bezuege };

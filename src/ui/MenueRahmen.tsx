@@ -124,7 +124,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
   async function setzePlatzFort(ziel: Extract<SpielstandFrage, { aktion: 'fortsetzen' }>) {
     const fortsetzen = p.onPlatzFortsetzen;
     if (!fortsetzen || p.aktiverPlatz() !== ziel.quelle) {
-      setMeldung({ ok: false, text: 'Die Platzwahl hat sich geändert. Wähle den Zielplatz erneut.' });
+      setMeldung({ ok: false, text: 'Die Platzwahl hat sich geändert. Wählen Sie den Zielplatz erneut.' });
       setPlaetze(null);
       setStandVersion(n => n + 1);
       planeFokus('zurueck');
@@ -134,7 +134,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
     schreibend.current = true;
     setFortsetzFehler(undefined);
     setWarte(true);
-    let grund = `Platz ${ziel.platz} konnte nicht geladen werden. Versuche es erneut.`;
+    let grund = `Platz ${ziel.platz} konnte nicht geladen werden. Versuchen Sie es erneut.`;
     try {
       const ergebnis = await fortsetzen(ziel.platz);
       if (ergebnis.ok) return; // Der Host navigiert. Die alte Ansicht bleibt bis dahin gesperrt.
@@ -162,7 +162,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
     const quelle = p.aktiverPlatz();
     if (!starten || quelle !== ziel.quelle
       || !plaetze?.some(k => k.platz === ziel.platz && istLeererZielplatz(k, quelle))) {
-      setMeldung({ ok: false, text: 'Die Platzwahl hat sich geändert. Wähle den Zielplatz erneut.' });
+      setMeldung({ ok: false, text: 'Die Platzwahl hat sich geändert. Wählen Sie den Zielplatz erneut.' });
       setPlaetze(null);
       setStandVersion(n => n + 1);
       planeFokus('zurueck');
@@ -172,7 +172,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
     schreibend.current = true;
     setLeerstartFehler(undefined);
     setWarte(true);
-    let grund = `Auf Platz ${ziel.platz} konnte kein neues Spiel gestartet werden. Versuche es erneut.`;
+    let grund = `Auf Platz ${ziel.platz} konnte kein neues Spiel gestartet werden. Versuchen Sie es erneut.`;
     try {
       const ergebnis = await starten(ziel.platz);
       if (ergebnis.ok) return; // Der Host navigiert. Die alte Ansicht bleibt bis dahin gesperrt.
@@ -207,7 +207,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
     setWarte(false);
     setMeldung(ok
       ? { ok, text: frage.aktion === 'neu' ? 'Neues Spiel vorbereitet.' : 'Spielstand gelöscht.' }
-      : { ok, text: 'Aktion fehlgeschlagen. Du kannst es erneut versuchen.' });
+      : { ok, text: 'Aktion fehlgeschlagen. Sie können es erneut versuchen.' });
     if (ok) {
       setPlaetze(null);
       setStandVersion(n => n + 1);

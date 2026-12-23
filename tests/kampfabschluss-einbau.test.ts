@@ -115,6 +115,7 @@ const beschriebeneAufrufer = ts.transpileModule(`
     const erfahrungRef = useRef([]);
     const sichereRef = useRef(null);
     const ankunftOffen = false, ankunftFehler = false;
+    const liegenRef = { current: null };
     ${[
       'standRef', 'aufwachziel', 'aufwachFahrt', 'aufwachSperre', 'aufwachFehler', 'hinweis', 'weltKampf', 'weltKampfRef', 'kampfStand',
       'ausstehendeUmweltniederlage', 'umweltniederlage', 'lagerRuhe', 'spielerSprung', 'kampfLaeuftRef', 'sichereStillRef',

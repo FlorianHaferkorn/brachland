@@ -68,6 +68,8 @@ owns: *.test.ts
 | Reinigen (Marke): Fenster, Griff, Kosten, Risiko, Dauer je Gegner ändern | `reinigen.test.ts` → `../content/reinigen.json`, `../content/gegner/*.json` (`reinigen`), `../src/kampf/echtzeit.ts`, `../tools/reinigensim.ts` |
 | Wachlinie (K7-Wolf im „Eimer“, D791): Takt, Linie, Parade stellt, Aufbäumen beim Reinigen, lahm, Rückzug ändern | `wachlinie.test.ts` → `../content/gegner/wachwolf.json` (`wache`), `../src/kampf/echtzeit.ts`, `../src/kampf/wildrueckzug.ts` |
 | Nachgehen des gereinigten Wolfs (D792, D856, D963): Abstand, Halt, Umkehr, Tempo- und Drehgrenzen ändern | `begleiter.test.ts` → `../src/spieler/begleiter.ts` |
+| Bewegungen nach Aufnahmen (D953): Auswahl der Parade, Dauern und Knoten wie die Vorgabe | `videoclips.test.ts` |
+| Gehgrenze und Klettern (D954): Wiesenhang vor der Felsmulde wird gelaufen, Fels geklettert | `klettern.test.ts` → `../src/spieler/klettern.ts` |
 | Vollen Eimer tragen (D797): verschütten, abstellen, aufnehmen, füllen | `eimertragen.test.ts` → `../src/spieler/eimertragen.ts` |
 | Körpertrennung im Kampf (D794): Figur und Gegner stecken nicht ineinander, Rolle taucht durch | `koerpertrennung.test.ts` → `../src/kampf/echtzeit.ts` `trenneKoerper` |
 | Bild der Wachlinie (D795): richtiger Clip je Phase, Maul vorn beim Schaden, Zusammenbruch einmal und ganz, Hämmern tötet nicht | `wachclip.test.ts` → `../src/kampf/wachclip.ts`, `../src/kampf/echtzeit.ts` |
@@ -249,7 +251,8 @@ owns: *.test.ts
 | `winkeldach.test.ts` | D752 · Winkelhaus zerfällt in Flügel, Dach folgt dem Grundriss, Wand und Dach schließen; D753 Rinne, Sparren und Laube nur im Freien. |
 | `lichtung.test.ts` | D756: Altbäume weichen aus der Lichtung, Jungbäume bleiben am Fußpunkt, liegendes Holz auf dem Boden. |
 | `muldenhang.test.ts` | D755: Westhang der Felsmulde verbuscht, Mulde und Wege bleiben frei, gleicher Seed gleicher Hang. |
-| `bachplatz.test.ts` | D1081: Bett und Spiegel am Bachplatz, freie Plätze der Figuren, Lagen der Steine und des Zauns; D1082: Wasserkante endet im Ufer, nicht in der Luft. |
+| `bachplatz.test.ts` | D1081: Bett und Spiegel am Bachplatz, freie Plätze der Figuren, Lagen der Steine und des Zauns; D1082: Wasserkante endet im Ufer, nicht in der Luft; D1083: Bodennetz und Höhenfunktion stimmen neben dem Bett überein. |
+| `ankunftsblende.test.ts` | D1084: Blende bleibt zu, solange Boden oder Aufsätze fehlen, hält Mindest- und Höchstzeit, ein zweiter Sprung beginnt von vorn. |
 | `bachsteg.test.ts` | D1080: Bohlen liegen über dem Gelände, flache Stufe, Netze geschlossen und nach außen. |
 | `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
 | `sonnenlauf.test.ts` | D758: Sonne läuft von Ost über Süd nach West, trifft das freigegebene Tageslicht um 0,39, Licht springt nur im Dunkeln. |
@@ -290,6 +293,8 @@ owns: *.test.ts
 | `strecken.test.ts` | 26 Prüfungen (D390). Schema `Strecke`: fünf bis acht Stationen, erste kampffrei, Bild oder Fundstück je Station, Werkzeugweg nennt sein Werkzeug, unbekannte Lektion/Feld abgelehnt; über die echten Dateien: jede Lektion kommt vor, Reihenfolge aus D381 (erster Kampf → Reinigen → Rast → Kampf am Tor), jeder Gegner hat eine Datei in `content/gegner` |
 | `fuehrung.test.ts` | D868–D870 · Platz des Wolfs am Bach und Auslöser der Magd, wer an ihn herantritt, Bursche und Magd gehen wirklich mit. D871–D873: Platzwechsel beim Verlassen der Mulde, Warten auf den Wolf, sein letztes Wegstück. |
 | `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |
+| `bewohner-alltag.test.ts` | D1100, D1102 · Tagesabläufe in allen drei Regionen: jeder Fußweg ist in der Welt frei, niemand springt oder verschwindet, Uhrzeiten passen zu den Texten; „Abholen“ zeigt auf den Geber. |
+| `gespraeche-auftraege.test.ts` | D919, D1102 · Sechzehn Auftragsgespräche: alle Wege enden, Zusage nimmt den richtigen Auftrag an, zweites Ansprechen und erledigte Aufträge geben das Ortsfenster frei. |
 | `bewohner.test.ts` | D862, D863 · Gespräch, Gedächtnis, Tageslauf, Uhr, Spielstand; Rückkehr in vier Ausgängen, 60 Zufallsläufe ohne wörtliche Wiederholung. |
 | `vorlagen/bewohner-eimer.json` | D862 · Platzhalter-IDs für das Stück „Der Eimer“. |
 | `wanderfiguren.test.ts` | 24 Tests (D375, D392: Zähler der Mönche `eingriffe` — Töten und Reinigen zählen gleich, Regent nicht, Schwelle). Station einer Fraktionsfigur aus dem Weltstand: weiterziehen, verpassen, `ab` vor dem Erscheinen, fort nach der letzten; über die echten Dateien: jede Station ist in irgendeinem Verlauf erreichbar |
@@ -322,8 +327,13 @@ owns: *.test.ts
 | `kraeuter.test.ts` | D907: pflücken, ruhen, Traglast, ein Kraut je Rast in die volle Flasche, loser Sud ohne Kraut, Wirkungswerte, Spielstand, Stellen je Region. → `../src/spiel/kraeuter.ts`, `../src/spiel/sudflasche.ts` |
 | `dauersude.test.ts` | D908: Mark und Abwurf, jedes Teil einmal, Höchstwert, Ausdauer über 100, einmalige Wurzeln, Spielstand, Bot mit und ohne Sude. → `../src/spiel/dauersude.ts` |
 | `techniken.test.ts` | D909: Einsicht aus dem Spielstand, Lernen, Fährte, Sammlerblick, Speicherrunde. → `../src/spiel/techniken.ts` |
+| `buendel.test.ts` | D911: Bündel beim Tod: liegen lassen, aufheben, vom Befall getragen, 3.000 Zufallsschritte ohne Verlust, Speicherrunde. → `../src/spiel/buendel.ts` |
+| `funde.test.ts` | D915: Funde bei den Fundstücken, Eichsiegel in der Marke, alte Stände |
+| `fundwaffen.test.ts` | D912: Start nur mit der Klinge, Axt am Bruch trocken und zu Fuß erreichbar, abseits des Lagers, Saufeder vom Förster, geschärfte Waffen alter Stände bleiben. → `../src/spiel/fundwaffen.ts` |
 | `trinken.test.ts` | D903: Trinken im Kampf. Schluck nach 1 s, Absetzen durch Rolle abkürzbar, Treffer davor kostet den Schluck, Taste in Welt und Kampf, Bot mit und ohne Lücke |
-| `gesamtlauf.test.ts` | D902: Aufträge, Marke, Rast, Reviere, Schmiede, Tausch, Flasche, Kleintiere und Verhärtete zugleich über drei Regionen; keine Sackgasse, haltbarer Spielstand, Töten und Reinigen lohnen sich beide. |
+| `kampftechniken.test.ts` | D914: Nachsetzen nach der Parade, Waffenwechsel in der Erholung |
+| `gesamtlauf.test.ts` | D902: Aufträge, Marke, Rast, Reviere, Schmiede, Tausch, Flasche, Kleintiere und Verhärtete zugleich über drei Regionen; keine Sackgasse, haltbarer Spielstand, Töten und Reinigen lohnen sich beide. D1103: dasselbe mit Gesprächen, Tagesabläufen und abgebrochenen Gesprächen. |
+| `rueckkehrgespraeche.test.ts` | D1103: jedes Rückkehrgespräch über die echten Auftragsregeln in jeder Lage der Ziele. Jeder Weg endet, zahlt genau einmal und nimmt nur Offenes an; kein Knoten ist tot. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
 | `testlauf_test.py` | D880, D892: Der Prüflauf verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
 | `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
@@ -331,6 +341,7 @@ owns: *.test.ts
 | `hausmessung.test.ts` | D893: Umgedrehte Flächen fallen auf, sich berührende Körper nicht; die Lochprobe sieht fehlende Wände und Dächer. |
 | `beutelZeilen.test.ts` | Beutelbeschreibungen bleiben am Anfang und Ende zwischen ganzen Schriftzeilen. |
 | `beutelkontext.test.ts` | Gegenstandstexte gegen Rundenkampf, Schmiede, Traversal und reine Funddaten. |
+| `kartenwissen.test.ts` | D916: Almweg auf dem Wegenetz, Wasserstände, ohne Blatt keine Zeichnung |
 | `kartenlayout.test.ts` | D632 · Text und Legende auf kleinen Karten, Reiter, Fokus und Scrollschritte. |
 | `klanglage.test.ts` | D821 · Ortsklang je Biom und Tageszeit, Schrittfolge, Regler, Untertitel-Sperrzeit. |
 | `stuecklage.test.ts` | D824 · Felsmulde passt zur Ortsakte, Ereignisse des Wolfs, Dorfklang. |
@@ -360,6 +371,7 @@ owns: *.test.ts
 | `reiten.test.ts` | 42 Tests für Reiten und Wasserfeld (D413: Tragen nach Tragfähigkeit — kein Wildtier trägt, das Tragtier schon, 140 kg nicht tragfähig; die alte Regel geprüft als Probe hinter `?reitprobe=1`). Hält fest, dass die Watbreite die **Linienbreite** ist (4 m) und nicht die Rasterweite (15,6 m) — genau diese Verwechslung hat `../tools/wassercheck.ts` im ersten Anlauf ruiniert |
 | `ortverfahren.test.ts` | D459, Verfahren Ort für Ort (`../tools/ortlogik.ts`): Akte Felsmulde ergibt Kamera, Bildwinkel und Absetzpunkt aus D445 und den Sonnenstand von `zielbildfels`; Abnahme an den Ledgerwerten D445–D448 (vorher: Helligkeit, Sättigung, Himmel; nach D448: Helligkeit, Fläche unter 0,2 und über 0,7 — A-46), Toleranzgrenze, Magenta und schwarzes Bild; Bildraten-Ausgabe lesen, Engpass Welt/Geometrie/Pixel (D450); zehn Schritte, nur Schritt 5 geht zurück, höchstens zwei Nachstellschritte, keine absoluten Pfade |
 | `ortsnetze.test.ts` | D566 prüft Export aller fünf prozeduralen Orte, Lesbarkeit, Lage und Größe sowie Erkennung beschädigter Zwischendateien. |
+| `fuchsfein.test.ts` | D980–D988: Marionette hinter `?tierfein=1` gegen Zielbild Studie 06 (Kopf, Ohren, Lunte, Bogenhöhe am verformten Netz), Gang über der Welt (Umläufe je Sekunde, stehende Pfoten, Pfoten im Stand am Hang), Vorgriff des fernen Vorderlaufs, gebrochenes Rot, weisse Lunte, Fäden ohne Leuchten, Schulterhut, Krallen. Gegenprobe an anderer Datei: `env spuerfuchs-marionette=<datei.glb> npx tsx tests/fuchsfein.test.ts`. |
 
 ## Warum kein Framework
 

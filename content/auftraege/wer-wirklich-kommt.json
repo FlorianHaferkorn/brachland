@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "dorf-bursche",
   "titel": "Wer wirklich kommt",
-  "text": "Mein Bruder ist den Uferweg hinunter, mit dem Spieß vom Vater. Die Füchse sind seiner Spur nachgegangen, nicht unserer. Am Hangweg steht ein Stadel, auf halbem Weg zum Wehr. Sehen Sie nach, ob im Heu einer gelegen hat.",
+  "text": "Mein Bruder ist den Uferweg hinunter, mit dem Spieß vom Vater. Den hab ich ihm noch geschliffen. Die Füchse sind auch da runter, ihm nach, glaub ich. Am Hangweg steht ein Stadel, auf halbem Weg zum Wehr. Können Sie nachschauen, ob da im Heu einer gelegen ist?",
   "ziel": {"art": "finde", "fragment": "mulde-im-heu"},
   "belohnung": {"harzverband": 1, "kraeutersud": 1},
   "vorher": "schritte-auf-der-strasse",

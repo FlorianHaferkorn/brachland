@@ -6,6 +6,7 @@
     12.08282
   ],
   "titel": "Am Hofsilo",
-  "text": "Der Bauer ist geblieben. Er sagt, die Tiere kommen zurück, nur anders. Er sagt das, als wäre es eine gute Nachricht.",
-  "fundstelle": "bunker"
+  "text": "Am Silo hängt ein Zettel für die Nachbarn: Ich gehe nicht mit hinauf. Vier Hühner sind schon wieder da. Sie schauen anders aus als vorher, aber den Weg in den Stall haben sie noch gewusst.",
+  "fundstelle": "bunker",
+  "fund": { "gegenstand": "federstahl", "menge": 1 }
 }

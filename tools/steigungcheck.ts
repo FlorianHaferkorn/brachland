@@ -26,7 +26,7 @@ import { baueHoehenfeld, hoeheAufFlaeche } from '../src/world/lod.js';
 import { BEWEGUNG } from '../src/spieler/tempo.js';
 
 /** Aus `RegionsSzene.tsx` — bewusst hier gespiegelt, weil das Modul React lädt. */
-const GEHEN_MAX_GRAD = 40;
+import { GEHEN_MAX_GRAD } from '../src/spieler/klettern.js';
 const STEIGUNG_MAX = Math.tan(GEHEN_MAX_GRAD * Math.PI / 180);
 const TAST_WEITE = 1.4;
 /** Kletterreichweite aus voller Ausdauer, seit D412 aus `content/bewegung.json` (13,75 m, unverändert). */
@@ -122,5 +122,5 @@ console.log('  Steilste Richtung je Standort, in Grad');
 console.log(`    Median ${q(0.5)}°   ·   80. Perzentil ${q(0.8)}°   ·   95. ${q(0.95)}°   ·   Maximum ${q(1)}°`);
 console.log('');
 console.log(`  Zum Vergleich: Klippen entstehen ab ${41}° (KLIPPE_AB_GRAD). Die Grenze`);
-console.log(`  liegt bei ${GEHEN_MAX_GRAD}° und damit knapp darunter — wo eine Felsplatte steht,`);
+console.log(`  liegt bei ${GEHEN_MAX_GRAD}° und damit gleichauf (D954) — wo eine Felsplatte steht,`);
 console.log('  muss geklettert werden, und nur da.');

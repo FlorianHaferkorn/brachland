@@ -72,7 +72,7 @@ for (const [weg, besiegt] of [
     const amSuedrand = { ...anDerGabel, position: [0, moormasse.tiefe / 2] as [number, number] };
     const grenzweg = karte(amSuedrand)!;
     equal(grenzweg.titel, 'Hinüber ins Œntal');
-    match(grenzweg.text, /Hinüber ins Œntal.*Bestätigt die Reise.*Kirche am Nordhang/);
+    match(grenzweg.text, /Hinüber ins Œntal.*Bestätigen Sie die Reise.*Kirche am Nordhang/);
     doesNotMatch(grenzweg.text, /Torfhütte|Wirtschaftsweg/);
 
     const angekommen = { ...amSuedrand, region: oental.id, position: ankunft(oental, fahlmoos.id, talmasse.breite, talmasse.tiefe) };

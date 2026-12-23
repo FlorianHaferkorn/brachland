@@ -30,7 +30,7 @@ export function steuerungshinweise(speicher: Pick<EinstellungsSpeicher, 'wert'>)
     const modus = id === 'rennen' ? speicher.wert('rennen-modus')
       : id === 'block' ? speicher.wert('blocken-modus') : undefined;
     const hinweis = modus === 'umschalten' ? 'Umschalten · Einmal auslösen zum Einschalten, erneut auslösen zum Ausschalten.'
-      : modus === 'halten' ? 'Halten · Wirkt, solange du die Eingabe hältst.'
+      : modus === 'halten' ? 'Halten · Wirkt, solange Sie die Eingabe halten.'
         : id === 'zielen' ? 'In der freien Welt geht die Kamera hinter die Figur zurück.' : undefined;
     return {
       id, name: id === 'rennen' ? 'Sprint' : name,

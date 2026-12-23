@@ -16,6 +16,8 @@ export const TIERFEIN = typeof location !== 'undefined' && new URLSearchParams(l
  *  D852 `streck`: Zwischen `von` und `bis` m/s mischt sie sich in einen Clip mit gleicher Fussfolge und grösserer Weite. Schneller heisst dann weiter springen, nicht öfter. */
 export interface Gangart { clip: string; ab: number; weite: number; streck?: { clip: string; weite: number; von: number; bis: number } }
 export interface Gelenkart {
+  /** D953: Datei mit Clips, die gleichnamige aus `datei` ersetzen. */
+  clips?: string;
   name: string;
   datei: string;
   /** Netze der Nahstufe ohne Befall; dazu gehören `<erstes>_fern`, `Befall` und `Befall_fern`. */

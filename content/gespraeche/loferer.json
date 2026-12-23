@@ -1,0 +1,452 @@
+{
+  "id": "loferer",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „der-graben-zieht-nicht“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 2 Aufträge.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-graben-zieht-nicht",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-heft-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "trocken-bis-zum-fruehjahr",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-pumpe-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-graben-zieht-nicht",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "schoepfwerk"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hat Schlamm bis an die Ellbogen."
+            },
+            {
+              "sagt": "Jetzt hab ich ihn zweimal ausgeputzt, den Graben, bis zu der Weide hinter. Und er zieht immer noch nicht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Vielleicht ist er zu flach.“",
+          "nach": "gefaelle"
+        },
+        {
+          "text": "„Zieht der überhaupt noch einmal?“",
+          "nach": "pumpe"
+        }
+      ]
+    },
+    "gefaelle": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der hat Gefälle. Zwei Meter auf den Kilometer, das hab ich im Frühjahr noch einmal mit der Schlauchwaage nachgemessen. Mein Onkel hat das andere Ende gehalten und dabei geraucht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und warum läuft er dann nicht?“",
+          "nach": "pumpe"
+        }
+      ]
+    },
+    "pumpe": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Früher hat ihm die Pumpe geholfen, drüben am Schöpfwerk. Die hat mein Vater gehabt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wer hat sie jetzt?“",
+          "nach": "keiner"
+        },
+        {
+          "text": "„Ist die Pumpe kaputt?“",
+          "nach": "keiner"
+        }
+      ]
+    },
+    "keiner": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er kratzt sich den Schlamm vom Unterarm."
+            },
+            {
+              "sagt": "Er hat das alles aufgeschrieben. Wie lang sie läuft und wie hoch das Wasser steht, jeden Tag. Das Heft liegt noch dort, am großen Graben westlich von hier, in einer Blechdose."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Haben Sie es gelesen?“",
+          "nach": "oktober"
+        }
+      ]
+    },
+    "oktober": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Bis zum Oktober."
+            },
+            {
+              "sagt": "Es geht bloß um die letzte Seite. Ob da steht, dass die Pumpe hin war. Dann wüsste ich, ob ich Teile brauche."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich lese sie für Sie.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "der-graben-zieht-nicht",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das sollten Sie selbst lesen.“",
+          "nach": "selbst"
+        },
+        {
+          "text": "[Eine Weile neben ihm stehen und dann gehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "selbst": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Im Winter vielleicht, wenn der Graben zu ist."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-heft-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie waren am Schöpfwerk."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die Pumpe war nicht kaputt.“",
+          "nach": "nach-heft-pumpe"
+        },
+        {
+          "text": "„Soll ich Ihnen sagen, was drinsteht?“",
+          "nach": "nach-heft-sagen"
+        }
+      ]
+    },
+    "nach-heft-sagen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er sticht erst den Soden fertig ab."
+            },
+            {
+              "sagt": "Bloß das mit der Pumpe."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die war nicht kaputt.“",
+          "nach": "nach-heft-pumpe"
+        }
+      ]
+    },
+    "nach-heft-pumpe": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das Sieb vielleicht. Das hat sich bei uns immer zugesetzt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das hat er ausgebaut. Es war sauber.“",
+          "nach": "nach-heft-sieb"
+        },
+        {
+          "text": "„Er hat unten im Schacht etwas schnaufen gehört.“",
+          "nach": "nach-heft-schnaufen"
+        }
+      ]
+    },
+    "nach-heft-sieb": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, das hat er immer als Erstes gemacht."
+            },
+            {
+              "sagt": "Und dann?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann hat er unten etwas schnaufen gehört.“",
+          "nach": "nach-heft-schnaufen"
+        }
+      ]
+    },
+    "nach-heft-schnaufen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Schnaufen."
+            },
+            {
+              "tut": "Er schaut in den Graben, bis das Wasser wieder klar ist."
+            },
+            {
+              "sagt": "Den Branntkalk können Sie haben. Der war für den Schacht."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-graben-zieht-nicht",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Schalten Sie sie wieder ein?“",
+          "nach": "nach-heft-jetzt"
+        },
+        {
+          "text": "[Noch eine Weile bei ihm stehen bleiben.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-heft-jetzt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Den Diesel hab ich schon hergerichtet. Aber ich mag sie erst einschalten, wenn das weg ist, was da schnauft. Das liegt in den Filzen, westlich von hier."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich kümmere mich darum.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "brutmutter"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "trocken-bis-zum-fruehjahr",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Da schnauft nichts mehr.“",
+          "nach": "nach-pumpe-an",
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "brutmutter"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "trocken-bis-zum-fruehjahr",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das kann ich nicht versprechen.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "brutmutter"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-pumpe-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie läuft. Auf den zweiten Zug ist sie angesprungen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und der Pegel?“",
+          "nach": "nach-pumpe-pegel"
+        },
+        {
+          "text": "„Schreiben Sie es wieder auf?“",
+          "nach": "nach-pumpe-schreibt"
+        }
+      ]
+    },
+    "nach-pumpe-pegel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Vier Zentimeter ist er schon herunten. Bei der Weide sieht man wieder den Rand."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Schreiben Sie es auf?“",
+          "nach": "nach-pumpe-schreibt"
+        }
+      ]
+    },
+    "nach-pumpe-schreibt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "In sein Heft. Da sind noch Seiten frei gewesen."
+            },
+            {
+              "sagt": "Und die zwei Verbände sind für Sie. Beim Wasser reißt man sich immer was auf."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "trocken-bis-zum-fruehjahr",
+          "tat": "abschliessen"
+        }
+      ]
+    },
+    "nach-pumpe-an": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann schalte ich sie heute noch ein."
+            },
+            {
+              "tut": "Er lehnt den Spaten an, nimmt ihn wieder und lehnt ihn noch einmal an."
+            },
+            {
+              "sagt": "Da, zwei Verbände. Beim Wasser reißt man sich immer was auf."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "trocken-bis-zum-fruehjahr",
+          "tat": "abschliessen"
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schaut in den Graben und sticht einen Soden ab."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

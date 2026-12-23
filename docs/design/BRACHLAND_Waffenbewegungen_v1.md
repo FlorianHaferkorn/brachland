@@ -1413,3 +1413,30 @@ im Stand (auf der Stelle) stört.
 
 Prüfbilder (SwiftShader 640×360, Formprüfung, keine Look-Abnahme; gleiche Kamera, „vorher“ derselbe Build mit
 `?figurfein=0`): `.cache/bilder/D461/rennen_vorher_nachher.png` (Rennen 8,5 m/s, je drei Bilder), `.cache/bilder/D461/sprung_vorher_nachher.png` (Sprung aus Rennen und Stand: Abdruck und Flughaltung statt Gang/Stand in der Luft), `.cache/bilder/D461/wenden_vorher_nachher.png` (Q gehalten im Stand: Füsse bleiben stehen und treten um, drei Wenden in der Folge). Die Bilder sind nicht bildgenau synchron (rund 1 Bild/s, Phase des Schritts zufällig).
+
+## 11. D953: Bewegungen nach echten Aufnahmen, zweiter Anlauf (23.12.2026)
+
+Flo, 23.12.2026: „suche videos für alle bewegungen und mache es damit“, danach „finde mehr und bessere Videos oder nimm andere
+Spiele als Basis“. Alles liegt hinter `?videoclips=1` (Wolf zusätzlich `?tierfein=1`); die Vorgabe bleibt alt. Trefferzeiten und
+Clipdauern sind Kampfwerte und unverändert (`../../tests/videoclips.test.ts`). Aufnahmen liegen nur lokal, im Repo stehen die
+daraus abgelesenen Schlüsselposen (`../../tools/videoclips.json`).
+
+| Quelle | Lizenz, Urheber | Genutzt für |
+|---|---|---|
+| Wikimedia Commons, „Tameshigiri“ | CC0, Jan Weiss | `Klinge_Schwer` (schräger Hieb mit beiden Händen), `Klinge_Hieb_B` (steigende Rückhand, auf eine Hand übertragen) |
+| [Touché, University of Bath](https://doi.org/10.15125/BATH-00754) | CC BY 4.0, Javier Dehesa, Andrew Vidler, Christof Lutteroth, Julian Padget | `Klinge_Block`, `Klinge_Parade_Tief`, `Klinge_Parade_Rechts` |
+| US Army, TF-25 „Bayonet Training“ (1938), archive.org | gemeinfrei | `Speer_Weit`: Rumpfbeuge, Abdruck des hinteren Beins, Knie über dem Fuss |
+| DVIDS 872371, 45th Security Forces, Samuel Becker | gemeinfrei | K7-Wolf: `Gallop`, `Jagd`, `Biss` |
+
+**Gemessen am Schutzhund (30 Bilder/s, genau von der Seite) gegen unseren Wolf in `Jagd`:** Ein Sprung dauert 0,30 s (bei uns
+0,327 s). Der Kopf schwingt um 28 Grad, bei uns um 3; der Rumpf nickt um 6 bis 12 Grad, bei uns um 2. Neu sind es 32 und 12 Grad.
+Beim Absprung hebt sich der Rumpf in 0,17 s um 27 Grad, die Vorderpfoten sind angezogen; unser Biss blieb am Boden.
+
+**Grenzen:** Die Bath-Aufnahmen sind Paraden, keine Hiebe; die Hiebaufnahmen darin haben eine verrutschte Waffenmarke und fallen aus.
+Der lange Stoss der Vorlage tritt mit dem hinteren Fuss durch (2,2 m). Unsere Figur bleibt am Ort, darum ein Ausfall über den vorderen
+Fuss. `Axt_Schwer` stimmt mit dem Spaltvideo aus §7 schon überein (D452) und bleibt.
+
+**Bewegungen anderer Spiele:** Frei lizenziert (CC0) sind Quaternius, KayKit und Mesh2Motion; an Standbildern beurteilt liegen sie unter
+unseren eigenen Clips, dazu ist ein Teil unserer alten Clips schon Quaternius. 0 A.D. steht unter CC BY-SA 3.0 (Weitergabe unter gleicher
+Lizenz). Epic-Inhalte sind an die Unreal Engine gebunden, für Mixamo ist die Auslieferung als lesbare Webdatei ungeklärt.
+Bewegungen aus Soulframe und anderen geschützten Spielen werden nicht übernommen (ADR-0007, ADR-0013).

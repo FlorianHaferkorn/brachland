@@ -1,0 +1,119 @@
+{
+  "id": "werkstor-pfoertnerin",
+  "ort": "werkstor-pfoertnerin",
+  "gespraech": "pfoertnerin",
+  "fenster": true,
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "tempo": {
+    "leer": 1.2,
+    "beladen": 0.96
+  },
+  "plaetze": {
+    "tor": {
+      "wo": "vor dem Pförtnerhaus",
+      "ort": [
+        47.795189,
+        12.122537
+      ],
+      "blick": 180
+    },
+    "strasse": {
+      "wo": "an der Werkstraße",
+      "ort": [
+        47.7953238,
+        12.1225372
+      ],
+      "blick": 0
+    },
+    "eck": {
+      "wo": "am Eck vom Pförtnerhaus",
+      "ort": [
+        47.795189,
+        12.1223768
+      ],
+      "blick": 90
+    }
+  },
+  "wege": [
+    {
+      "von": "tor",
+      "nach": "strasse",
+      "punkte": []
+    },
+    {
+      "von": "tor",
+      "nach": "eck",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.2,
+          "stationen": [
+            {
+              "platz": "tor",
+              "tut": "stehen",
+              "dauer": 100
+            },
+            {
+              "platz": "strasse",
+              "tut": "schauen",
+              "dauer": 20
+            },
+            {
+              "platz": "tor",
+              "tut": "stehen",
+              "dauer": 60
+            },
+            {
+              "platz": "eck",
+              "tut": "schauen",
+              "dauer": 20
+            }
+          ]
+        },
+        {
+          "ab": 0.74,
+          "stationen": [
+            {
+              "platz": "tor",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Unfälle bitte am Tor melden. Also bei mir."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.74
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Bei mir stehen Sie noch als drinnen."
+        }
+      ]
+    }
+  ]
+}

@@ -39,6 +39,7 @@ export async function ladeGehwelt(region: string): Promise<Gehwelt> {
     return { schub: w.schub, hoehe: w.basisHoehe, tiefe: w.wasserTiefe, aufWeg: w.istWeg,
       tiere: w.wildpunkte, halbB: w.halbB, halbT: w.halbT };
   }
+  if (region === 'aschefeld') return (await (await import('./aschefeldweg-probe.js')).ladeAschefeld()).gehwelt;
   assert.equal(region, 'fahlmoos', 'Unbekannte Region ' + region);
   const { ladeMoorweg } = await import('./moorweg-probe.js');
   const w = await ladeMoorweg();

@@ -12,11 +12,12 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { Auftrag, Enden, Fragment, Kreatur, Regent, Region, Stueck } from '../src/data/schema.js';
 import { wildbegegnungsArt } from '../src/kampf/gegnerregister.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { auftragstiereAus, giltAuftrag, wirdGereinigt, type Auftragstiere } from '../src/spiel/aufnahmebruecke.js';
-import { lage, type Taten } from '../src/spiel/auftraege.js';
+import { lage, type Lage as Auftragslage, type Taten } from '../src/spiel/auftraege.js';
 import { auftragstatenAus } from '../src/spiel/auftragstaten.js';
 import { endenImAschefeld, endenlage } from '../src/spiel/enden.js';
 import { regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
@@ -97,6 +98,8 @@ export interface Systeme {
   nachher: (stand: Spielstand, region: string, tier: Tier, ausgang: 'getoetet' | 'gereinigt') => Partial<Spielstand>;
   /** Eine Runde durch die Siedlung. */
   besuche: (stand: Spielstand, wuerfel: () => number) => Partial<Spielstand>;
+  /** D1103: Den Geber ansprechen, bevor das Ortsfenster drankommt. `fenster`: Darf man danach im Fenster annehmen und abholen? */
+  sprich?: (stand: Spielstand, geber: string, lageVon: (id: string, stand: Spielstand) => Auftragslage) => { stand: Partial<Spielstand>; fenster: boolean };
   /** Was außer den Taten nach dem Laden gleich sein muss. */
   felder: readonly (keyof Spielstand)[];
 }
@@ -114,6 +117,9 @@ export interface Lauf {
   /** Unterschiede nach Speichern und Laden. */
   speicherfehler: string[];
 }
+
+/** So, wie es in der Datei steht. */
+const roh = (x: unknown): unknown => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 
 function zufall(saat: number): () => number {
   let a = saat >>> 0;
@@ -142,8 +148,17 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
   const besuche = (region: string, auswahl: () => boolean = () => true) => {
     for (let bewegt = true; bewegt;) {
       bewegt = false;
-      for (const { a, lage: l } of lagen(region)) {
-        if ((l !== 'offen' && l !== 'erfuellt') || !auswahl()) continue;
+      for (const { a, lage: vorher } of lagen(region)) {
+        if ((vorher !== 'offen' && vorher !== 'erfuellt') || !auswahl()) continue;
+        let l: Auftragslage = vorher;
+        if (systeme?.sprich) {
+          const lageVon = (id: string, s: Spielstand) => lage(auftraege.find(x => x.id === id)!, s.auftraege, tatenAus(region, s));
+          const r = systeme.sprich(lauf.stand, a.geber, lageVon);
+          aendere(r.stand);
+          l = lageVon(a.id, lauf.stand);
+          if (l !== vorher) bewegt = true;
+          if (!r.fenster || (l !== 'offen' && l !== 'erfuellt')) continue;
+        }
         const beutel = { ...lauf.stand.beutel };
         if (l === 'erfuellt') for (const [id, n] of Object.entries(a.belohnung)) beutel[id] = (beutel[id] ?? 0) + n;
         aendere({ beutel, auftraege: { ...lauf.stand.auftraege, [a.id]: l === 'offen' ? 'angenommen' : 'abgeholt' } });
@@ -210,7 +225,8 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
         lauf.speicherfehler.push('Taten ändern sich');
       }
       for (const f of systeme?.felder ?? []) {
-        if (JSON.stringify(alt[f]) !== JSON.stringify(r.stand[f])) lauf.speicherfehler.push(`${f} ändert sich`);
+        // Gleich heißt gleicher Inhalt; die Reihenfolge der Schlüssel darf der Prüfer beim Laden ordnen.
+        if (!isDeepStrictEqual(roh(alt[f]), roh(r.stand[f]))) lauf.speicherfehler.push(`${f} ändert sich`);
       }
     }
   };

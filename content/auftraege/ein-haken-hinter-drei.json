@@ -3,7 +3,7 @@
   "region": "fahlmoos",
   "geber": "filzenkontor-schreiberin",
   "titel": "Ein Haken hinter drei",
-  "text": "Anlage drei brütet ohne Aufsicht. Das ist kein Zustand. Stellen Sie die Brutmutter, dann hört sie wieder auf jemanden. Was Sie danach mit den drei Proben tun, trage ich ein, aber ich frage nicht.",
+  "text": "Anlage drei brütet ohne Aufsicht. Das geht so nicht. Stellen Sie die Brutmutter, dann hört sie auch wieder auf jemanden. Und wenn Sie danach etwas mit den drei Proben machen, sagen Sie es mir bitte, ich muss das eintragen. Für den Grund gibt es keine Spalte.",
   "ziel": {
     "art": "regent",
     "regent": "brutmutter"
