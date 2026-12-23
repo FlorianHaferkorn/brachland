@@ -363,6 +363,39 @@ test('K7-Wolf, D974: breite Ohren, im ruhigen Stand zeigt die Nase schräg nach 
   assert(grad > 18 && grad < 27, `Nase ${grad.toFixed(0)}° unter der Waagerechten (vorher 10°)`);
 });
 
+test('K7-Wolf, D975: Läufe oben ocker und unten hell, helle Wange unter dunklem Band, kein Schopf aus der Halsfalte', async () => {
+  const { scene } = await lade('k7-wolf-fein'), g = (scene.getObjectByName('Haare') as SkinnedMesh).geometry, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color;
+  const karten = teileVon(g).map(({ ecken }) => { const m = (A: typeof P) => [0, 1, 2].map(k => ecken.reduce((s, i) => s + A.getComponent(i, k), 0) / ecken.length); return { ort: m(P), ton: m(C), wurzel: ecken[0] }; });
+  const mittel = (name: string, wo: (x: number, y: number, z: number) => boolean) => { const t = karten.filter(k => wo(Math.abs(k.ort[0]), k.ort[1], k.ort[2])); assert(t.length > 7, `${name}: nur ${t.length} Karten`); const c = [0, 1, 2].map(i => t.reduce((s, k) => s + k.ton[i], 0) / t.length); return { hell: .2126 * c[0] + .7152 * c[1] + .0722 * c[2], warm: c[0] / c[2] }; };
+  const oben = mittel('Schienbein', (_, y, z) => z > .08 && z < .42 && y > .36 && y < .46), unten = mittel('Mittelfuss', (_, y, z) => z > .2 && z < .45 && y > .10 && y < .22);
+  const wange = mittel('Wange', (x, y, z) => x > .10 && Math.abs(y - .853) < .03 && Math.abs(z + .915) < .03), band = mittel('Band', (x, y, z) => x > .10 && Math.abs(y - .905) < .025 && Math.abs(z + .90) < .05);
+  const innen = karten.filter(({ wurzel: i }) => P.getY(i) > .62 && P.getY(i) < .95 && P.getZ(i) > -.84 && P.getZ(i) < -.58 && Math.abs(P.getX(i)) > .06 && N.getX(i) * Math.sign(P.getX(i)) < 0).length;
+  assert(unten.hell > 1.25 * oben.hell, `Mittelfuss zu Schienbein ${(unten.hell / oben.hell).toFixed(2)} (vorher 0,81)`); assert(oben.warm > 1.12 * unten.warm, `Wärme oben ${oben.warm.toFixed(2)}, unten ${unten.warm.toFixed(2)}`);
+  assert(wange.hell > 1.5 * band.hell, `Wange zu Band ${(wange.hell / band.hell).toFixed(2)} (vorher 1,18)`); assert(innen < 6, `${innen} Karten zeigen aus der Halsfalte nach innen (vorher 46)`);
+});
+
+test('K7-Wolf, D976: kurze, hoch gewölbte Pfoten mit kurzen Krallen', async () => {
+  const { scene } = await lade('k7-wolf-fein'), P = (n: string) => (scene.getObjectByName(n) as SkinnedMesh).geometry.attributes.position, fell = P('Fell'), horn = P('Glanz'); let spitze = 9, ruecken = 0, kralle = 9;
+  for (let i = 0; i < fell.count; i++) if (fell.getZ(i) < -.60 && fell.getY(i) < .13 && Math.abs(Math.abs(fell.getX(i)) - .147) < .09) { spitze = Math.min(spitze, fell.getZ(i)); if (fell.getZ(i) < -.64 && fell.getZ(i) > -.67) ruecken = Math.max(ruecken, fell.getY(i)); }
+  for (let i = 0; i < horn.count; i++) if (horn.getY(i) < .06 && horn.getZ(i) < -.5) kralle = Math.min(kralle, horn.getZ(i));
+  const H = P('Haare'), C = (scene.getObjectByName('Haare') as SkinnedMesh).geometry.attributes.color, ende: number[] = []; for (let i = 0; i < H.count; i++) if (H.getZ(i) > .5 && H.getY(i) < .20) ende.push(.2126 * C.getX(i) + .7152 * C.getY(i) + .0722 * C.getZ(i));
+  const spitzenton = ende.reduce((a, b) => a + b, 0) / ende.length; assert(ende.length > 50 && spitzenton < .17, `Rutenspitze ${spitzenton.toFixed(2)} hell (vorher 0,21)`);
+  const lang = -.592 - spitze, vor = spitze - kralle;
+  assert(lang < .105 && ruecken > .090, `Pfote ${(lang * 100).toFixed(1)} cm vor dem Zehengelenk, Rücken ${(ruecken * 100).toFixed(1)} cm hoch (vorher 11,6 und 8,6 cm)`); assert(vor > .004 && vor < .024, `Krallen stehen ${(vor * 100).toFixed(1)} cm vor (vorher 1,4 cm)`);
+});
+
+test('K7-Wolf, D977: Gewebe im Befall ist lederbraun mit ockerfarbenen dünnen Stellen, nicht orange', async () => {
+  const C = ((await lade('k7-wolf-fein')).scene.getObjectByName('Befall_fern') as SkinnedMesh).geometry.attributes.color, warm: number[] = [];   // Die Fernstufe trägt das gemittelte Bild als Eckenfarbe.
+  for (let i = 0; i < C.count; i++) if (C.getZ(i) > .01) warm.push(C.getX(i) / C.getZ(i));
+  assert(warm.length > 1000 && wert(warm, .5) > 1.9 && wert(warm, .5) < 2.4, `Rot zu Blau ${wert(warm, .5).toFixed(2)} (Zielbild 2,1 bis 2,3)`); assert(wert(warm, .9) < 3.3, `wärmste Stellen ${wert(warm, .9).toFixed(2)} (vorher 4,33)`); assert(wert(warm, .9) > 1.15 * wert(warm, .5), 'dünne Stellen heben sich ab');
+});
+
+test('K7-Wolf, D978: Bügel und Klammern sind helles, kühles Metall', async () => {
+  const { scene } = await lade('k7-wolf-fein'), ton = (n: string, wo: (y: number, z: number) => boolean) => { const g = (scene.getObjectByName(n) as SkinnedMesh).geometry.attributes, aus: { hell: number; warm: number }[] = []; for (let i = 0; i < g.color.count; i++) if (wo(g.position.getY(i), g.position.getZ(i))) { const c = [0, 1, 2].map(k => g.color.getComponent(i, k)); aus.push({ hell: .2126 * c[0] + .7152 * c[1] + .0722 * c[2], warm: c[0] / c[2] }); } return aus; };
+  const buegel = ton('Glanz', (y, z) => y > .8 && z > -.66 && z < -.05).map(t => t.hell); assert(buegel.length > 500 && wert(buegel, .5) > .055 && wert(buegel, .9) > .17, `Bügel ${wert(buegel, .5).toFixed(3)}, Kanten ${wert(buegel, .9).toFixed(3)} (vorher 0,032 und 0,113)`);
+  const klammern = ton('Befall_fern', y => y > .6).filter(t => t.warm < 1.65 && t.hell > .10).length; assert(klammern > 40, `${klammern} helle, kühle Ecken (vorher 18)`);
+});
+
 test('K7-Wolf, D965: vier Bügel greifen schräg nach hinten über das Rückgrat', async () => {
   const { scene } = await lade('k7-wolf-fein'), g = (scene.getObjectByName('Glanz') as SkinnedMesh).geometry, I = g.index!, P = g.attributes.position, zu = Array.from({ length: P.count }, (_, i) => i);
   const kopf = (i: number): number => { while (zu[i] !== i) i = zu[i] = zu[zu[i]]; return i; };
