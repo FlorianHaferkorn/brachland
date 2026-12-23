@@ -12,9 +12,11 @@
 /**
  * Meter und Sekunden. Er geht an, wenn sie weiter als `weit` ist, und kommt bei `halt` zum Stehen. D856: Anlaufen, Bremsen (m/s²)
  * und Drehen (rad/s) haben Grenzen; vorher sprang das Tempo mit jedem Spurpunkt um 3 m/s, und er kehrte in einem Bild um.
+ * D963: Im Lauf dreht er nur so schnell, wie es die Fliehkraft zulässt (`quer`, m/s²). Abweichung (D398): 16 sind 1,6 g, ein
+ * Wolf hält wohl eher 1 g. Mit 1 g fiele er hinter einer rennenden Spielerin an jeder scharfen Ecke 5 bis 9 m zurück.
  */
 export const BEGLEITER = {
-  halt: 12, weit: 14, tempo: 11, spur: 1, schleife: 2, antritt: 7, bremse: 8, dreht: 5,
+  halt: 12, weit: 14, tempo: 11, spur: 1, schleife: 2, antritt: 7, bremse: 8, dreht: 4, quer: 16,
 } as const;
 
 export interface Begleiter {
@@ -39,6 +41,9 @@ function merke(b: Begleiter, x: number, z: number): void {
   b.spur.push([x, z]);
 }
 
+/** So weit schaut er auf der Spur voraus: Die Wende liegt dann je zur Hälfte vor und hinter der Ecke (D963). */
+const vorblick = (b: Begleiter) => 0.6 + b.tempo * 0.1;
+
 /** Weg vom Tier entlang der Spur bis zu ihr, und der Punkt, der darauf `weit` Meter voraus liegt. */
 function spurVoraus(b: Begleiter, sx: number, sz: number, weit: number): { rest: number; x: number; z: number } {
   let x = b.x, z = b.z, rest = 0, vx = sx, vz = sz;
@@ -53,10 +58,10 @@ function spurVoraus(b: Begleiter, sx: number, sz: number, weit: number): { rest:
 /** Tempo, aus dem er auf `weg` Metern noch zum Stehen kommt. */
 const bremstempo = (weg: number) => Math.sqrt(2 * BEGLEITER.bremse * Math.max(0, weg));
 
-/** Dreht um höchstens `dreht` je Sekunde. Liefert den Winkel, der noch fehlt. */
+/** Dreht um höchstens `dreht` je Sekunde, im Lauf langsamer (`quer`). Liefert den Winkel, der noch fehlt. */
 function wende(b: Begleiter, blick: number, dt: number): number {
   const ab = Math.atan2(Math.sin(blick - b.blick), Math.cos(blick - b.blick));
-  b.blick += Math.sign(ab) * Math.min(Math.abs(ab), BEGLEITER.dreht * dt);
+  b.blick += Math.sign(ab) * Math.min(Math.abs(ab), Math.min(BEGLEITER.dreht, BEGLEITER.quer / Math.max(b.tempo, 0.1)) * dt);
   return ab;
 }
 
@@ -93,7 +98,7 @@ export function folge(b: Begleiter, sx: number, sz: number, dt: number): void {
   });
   b.spur.splice(0, ab);
   // Je weiter zurück, desto schneller: Trab, dann Galopp, immer so, dass er vor ihr noch zum Stehen kommt.
-  const voraus = spurVoraus(b, sx, sz, 1 + b.tempo * 0.2);
+  const voraus = spurVoraus(b, sx, sz, vorblick(b));
   lenke(b, voraus.x, voraus.z, Math.min(BEGLEITER.tempo, bremstempo(Math.min(voraus.rest, abstand) - BEGLEITER.halt)), dt);
   rueckeVor(b, dt);
 }
@@ -156,7 +161,7 @@ export function begleitschritt(b: Begleiter, phase: Begleitphase, u: Begleitumst
     if (!amZiel) { folge(b, sx, sz, dt); return 'folgt'; }
     einbiegen();
   }
-  const voraus = spurVoraus(b, px, pz, 1 + b.tempo * 0.2), weit = voraus.rest;
+  const voraus = spurVoraus(b, px, pz, vorblick(b)), weit = voraus.rest;
   // Am Platz bleibt er stehen und wendet sich dann erst um.
   if (weit < 1e-6) { b.x = px; b.z = pz; b.spur = []; lenke(b, px, pz, 0, dt); return Math.abs(wende(b, u.blick, dt * 0.5)) < 0.02 && b.tempo === 0 ? da() : 'zumPlatz'; }
   const gang = weit > ANKUNFT.verloren ? BEGLEITER.tempo : weit > ANKUNFT.gangAb ? ANKUNFT.trab : ANKUNFT.gang;

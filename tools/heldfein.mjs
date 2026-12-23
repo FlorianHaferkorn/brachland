@@ -439,6 +439,7 @@ const srgb = v => Math.round(255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 
  * `held.ts` legt den gewählten Hautton über die Zeichnung. Das Hautbild der Studie trägt aber schon die richtige Farbe samt
  * Sommersprossen und Rötungen. Deshalb wird die Formel des Shaders hier umgekehrt: Beim Vorgabeton 0,4 kommt genau das Bild
  * der Studie heraus, andere Töne verschieben es. `ziel` = mittlere Farbe (linear), auf die das Bild vorher gebracht wird.
+ * Danach nimmt der Shader den Rotstich des Prüfstands heraus (`HAUT_AUSGLEICH` in held.ts, D925); hier bleibt er drin.
  */
 const HAUTTON = ['#e8bda0', '#4e3224'].map(h => [1, 3, 5].map(i => linear(parseInt(h.slice(i, i + 2), 16)))).reduce((a, b) => a.map((v, k) => v * .6 + b[k] * .4));
 const WL = [.2126, .7152, .0722], ZK = [1.7, .85, .46], hell3 = c => dot(c, WL);
