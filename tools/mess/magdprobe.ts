@@ -110,7 +110,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
   async wechsel() {
     const b = await starte(false), s = await lade(b, stand(.27, [-57.5, 14.5])); await leinwand(s); await warteNah(s);
     for (const [name, weg] of [['schraeg', [-.8, .12, 1]], ['ruecken', [.3, .12, -1]]] as const) {
-      await blicke(s, { weg, hoch: 1, ab: 17.5, fest: true }); await s.waitForTimeout(300); const bild: Buffer[] = [];
+      await blicke(s, { weg, hoch: 1, ab: 17.5, fest: true }); await s.waitForTimeout(2500) /* Bäume im neuen Blickfeld laden nach */; const bild: Buffer[] = [];
       // Die Magd steht still, Gras und Wasser nicht: Das zweite Nahbild zeigt, wie viel davon kommt.
       await s.evaluate(() => { (window as any).__starr = {}; }); await s.waitForTimeout(120);
       for (const art of ['nah', 'nah2', 'fern']) { await s.evaluate((nah: boolean) => { const g = (window as any).__szene.getObjectByName('bewohner:dorf-magd'); g.traverse((o: any) => { if (o.name === 'Nahfigur') o.visible = nah; if (o.name === 'Fernfigur_Feet') o.visible = !nah; }); }, art !== 'fern'); await s.waitForTimeout(80); bild.push(await s.screenshot({ path: `${ziel}/wechsel-${name}-${art}.png` })); }

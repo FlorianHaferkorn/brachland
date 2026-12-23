@@ -1,6 +1,7 @@
 /** D920: die Magd hinter `?heldfein=1`: nah und fern gegen Skelett, Namen und Bewegungen, die das Spiel erwartet, dazu der Wechsel dazwischen. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import sharp from 'sharp';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
@@ -8,7 +9,7 @@ import { HAUT_AUSGLEICH, SONNENSEITE, bewohnerNahPfad, bewohnerPfad, bewohnerWah
 import { baueLidschlag } from '../src/spieler/lidschlag.js';
 import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
 import { loeseFuesse, neuerFussZustand, setzeFuesse } from '../src/spieler/fussik.js';
-import { bewohnerClips, TATCLIPS, TRAGEND } from '../src/spieler/bewohnerclips.js';
+import { bewohnerClips, EIMER_LINKS, TATCLIPS, TRAGEND } from '../src/spieler/bewohnerclips.js';
 import { kuerzeSonnenlicht } from '../src/scenes/sonnenschatten.js';
 import { NAH, zeigtNah } from '../src/scenes/nahfigur.js';
 
@@ -40,6 +41,12 @@ assert(kopf.morphTargetInfluences![lippen]! > .7, 'Zögern presst die Lippen zus
 scene.updateMatrixWorld(true);
 const strahl = new THREE.Raycaster(), vorn = (x: number, y: number) => { strahl.set(new THREE.Vector3(x, y, -1), new THREE.Vector3(0, 0, 1)); const t = strahl.intersectObjects(sichtbar.filter(o => !o.name.startsWith('Haar_')), false)[0], m = t?.object as THREE.SkinnedMesh | undefined; return !m ? '' : m.name === 'Kopf' ? 'Haut' : ['Strick', 'Rippe', 'Leinen', 'Hemd', 'Gummi', 'Hose'][Math.round(m.geometry.getAttribute('_lage').getX(t!.face!.a))]; };
 for (const [x, y, soll] of [[0, 1.48, 'Haut'], [0, 1.15, 'Leinen'], [.05, .8, 'Leinen'], [-.1, 1.36, 'Leinen'], [-.15, 1.36, 'Strick'], [.3, 1.418, 'Strick'], [.11, .25, 'Gummi'], [-.11, .25, 'Gummi'], [.6, 1.418, 'Haut'], [-.6, 1.418, 'Haut']] as const) assert.equal(vorn(x, y), soll, `bei ${x}/${y}`);
+// Der Hemdkragen läuft vorn als V zusammen, die Spitzen liegen aussen (Vorlage). Er endete 3 cm neben der Mitte als senkrechte Stufe neben blanker Haut.
+for (const x of [-1, 1]) for (const [weit, y] of [[.02, 1.452], [.066, 1.432]] as const) assert.equal(vorn(x * weit, y), 'Hemd', `Kragen bei ${x * weit}/${y}`);
+
+{ // Hose und Jackenbund liegen in der Tiefe hinter der Schürze, sonst stechen sie beim Hocken hindurch.
+  const k = sichtbar.find(o => o.name === 'Magd_Kleid_Feet')!.geometry, l = k.getAttribute('_lage'), o = k.getAttribute('position'); let bund = 0; for (let i = 0; i < l.count; i++) if (Math.floor(l.getX(i) + .5) < 2 && o.getY(i) < .96) { bund++; assert(l.getX(i) % 1 > .25, `Jackenbund ohne Versatz bei ${o.getY(i)}`); } assert(bund > 100, 'Jackenbund fehlt');
+}
 
 // Bewegung: keine Ecke verlässt den Körper, die Stiefel stehen auf dem Boden.
 const p = new THREE.Vector3(), mixer = new THREE.AnimationMixer(scene);
@@ -56,6 +63,16 @@ for (const [name, unten] of [['Idle', .03], ['Idle_Ruhig', .03], ['Walk', .08], 
 // Fern: ein leichtes Netz aus ihrer eigenen Hülle, mit ihren Bewegungen. Nah und fern tragen dieselben Knochen, der Wechsel ändert die Haltung nicht.
 const fern = await lade('w-magd-fern.glb'), leicht: THREE.SkinnedMesh[] = []; fern.scene.traverse(o => { if (o instanceof THREE.SkinnedMesh) leicht.push(o); });
 assert.deepEqual(leicht.map(o => o.name).sort(), ['Fernfigur_Feet', 'Schattenhuelle']); leicht.sort((a, b) => a.name < b.name ? -1 : 1); assert(leicht[0]!.geometry.index!.count / 3 <= 9000); assert(leicht[1]!.geometry.index!.count / 3 <= 4000);
+{ // Die Träger der Schürze heben sich auch von fern von der Jacke ab, sonst springen sie beim Wechsel hell heraus.
+  const g = leicht[0]!.geometry, o = g.getAttribute('position'), c = g.getAttribute('color'), hell: number[] = []; for (let i = 0; i < o.count; i++) { const x = Math.abs(o.getX(i)), y = o.getY(i); if (y > 1.34 && y < 1.42 && x > .04 && x < .13) hell.push(.2126 * c.getX(i) + .7152 * c.getY(i) + .0722 * c.getZ(i)); }
+  hell.sort((a, b) => b - a); assert(hell[12]! > .2, `Träger fern zu dunkel: ${hell[12]}`); assert(hell[hell.length >> 1]! < .1, `Jacke fern zu hell: ${hell[hell.length >> 1]}`);
+}
+{ // Zwischen den Inseln des Hautbilds steht Haut statt Weiss: Aus der Entfernung mischte die Grafikkarte das Weiss als helle Punkte in die Finger. Nur das Feld der Brauen (1050/1320, 200 × 400) bleibt weiss.
+  const roh = readFileSync('public/figuren/held/w-magd-fein.glb'), n = roh.readUInt32LE(12), j = JSON.parse(roh.subarray(20, 20 + n).toString()), b = j.bufferViews[j.images.find((q: { name?: string }) => q.name === 'Kopf Farbe').bufferView];
+  const { data, info } = await sharp(roh.subarray(28 + n + (b.byteOffset ?? 0), 28 + n + (b.byteOffset ?? 0) + b.byteLength)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let weiss = 0; for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) { const i = 3 * (y * info.width + x); if (data[i]! > 245 && data[i + 1]! > 245 && data[i + 2]! > 245 && !(x > 1040 && x < 1260 && y > 1310 && y < 1730)) weiss++; }
+  assert(weiss < 200, `${weiss} weisse Bildpunkte im Hautbild`);
+}
 // Beim Vereinfachen fielen schon einmal beide Unterarme weg, im Netz wie im Schatten.
 for (const o of [huelle, ...leicht]) { const p = o.geometry.getAttribute('position'), ix = o.geometry.index!; for (const s of [-1, 1]) { let n = 0; for (let i = 0; i < ix.count; i += 3) if (s * p.getX(ix.getX(i)) > .55) n++; assert(n > 80, `${o.name}: nur ${n} Dreiecke an einer Hand`); } }
  assert(baueSohlenkontakt(fern.scene), 'Sohlenkontakt fern');
@@ -77,6 +94,13 @@ assert(bank.some(c => c.name === 'Walk' + TRAGEND) && bank.some(c => c.name === 
   const m = new THREE.AnimationMixer(f), sohle = baueSohlenkontakt(f)!, z = neuerFussZustand(), hang = (x: number) => .2 * x, q = new THREE.Quaternion(), vor = new THREE.Quaternion(); let sprung = 0; m.clipAction(bank.find(c => c.name === 'Koerper_Haendewaschen')!).play();
   for (let i = 0; i < 300; i++) { loeseFuesse(beine, z); m.update(1 / 60); sohle.liesSchritt(); setzeFuesse(beine, f, hang, z, 1 / 60, true); sohle.setze(hang); beine.or.getWorldQuaternion(q); if (i > 40) sprung = Math.max(sprung, q.angleTo(vor)); vor.copy(q); }
   assert(sprung < .02, `Bein springt beim Waschen um ${(sprung * 57.3).toFixed(0)} Grad`);
+}
+{ // D928: Der linke Eimer steht frei neben der hockenden Magd, die Schürze hing 6 cm tief darin. Radius 10,6 cm am Boden bis 14,2 cm am Rand.
+  const f = (await lade('w-magd-fern.glb')).scene, b = bindeAnSkelett((await lade('w-magd-fein.glb')).scene, f)!, g = new THREE.Group(), m = new THREE.AnimationMixer(f), q = new THREE.Vector3(); g.add(f, b);
+  const kleider: THREE.SkinnedMesh[] = []; g.traverse(o => { if (o instanceof THREE.SkinnedMesh && /_Kleid_Feet|Fernfigur_Feet/.test(o.name)) kleider.push(o); }); assert.equal(kleider.length, 2);
+  const drin = (weg: number) => { let n = 0; for (const { clip } of Object.values(TATCLIPS)) { const c = bank.find(x => x.name === clip)!; m.stopAllAction(); m.clipAction(c).reset().play(); for (let s = 0; s < c.duration; s += .8) { m.setTime(s); g.updateMatrixWorld(true);
+    for (const o of kleider) for (let i = 0; i < o.geometry.attributes.position!.count; i += 5) { o.getVertexPosition(i, q).applyMatrix4(o.matrixWorld); if (q.y > 0 && q.y < .3 && Math.hypot(q.x + weg, q.z + .42) < .106 + .036 * q.y / .29) n++; } } } return n; };
+  assert.equal(drin(EIMER_LINKS), 0, 'Schürze steckt im linken Eimer'); assert(drin(.34) > 0, 'Prüfung greift nicht');
 }
 const zweit = await lade('w-magd-fein.glb'), gebunden = bindeAnSkelett(zweit.scene, fern.scene); assert(gebunden, 'Knochen fehlen');
 fern.scene.position.set(3, 1, -2); fern.scene.rotation.y = 1.1; const wurzel = new THREE.Group(); wurzel.add(fern.scene, gebunden);
