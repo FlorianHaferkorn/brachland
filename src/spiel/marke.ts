@@ -4,9 +4,9 @@
  * **Was gespeichert wird:** nur `marke.ladung` (Ladungen jetzt) und `gereinigt` (IDs der Gereinigten, wie
  * `besiegt` im Format `kreatur:…`). **Was abgeleitet wird** (Spielstand-Grundsatz, `spielstand.ts` Kopf):
  *
- * - **Läuterung** (D393, `content/oekonomie.json` `marke.laeuterung`): 1 je gereinigtem Tier. Verhärtete
- *   (5) und Regenten (15) gibt es im Echtzeitkampf noch nicht; ihre IDs würden mit `verhaertet:` bzw.
- *   `regent:` beginnen und sind hier schon so gezählt.
+ * - **Läuterung** (D393, `content/oekonomie.json` `marke.laeuterung`): 1 je gereinigtem Tier, 5 je Verhärtetem
+ *   (IDs mit `verhaertet:`, `spiel/verhaertete.ts`). Regenten (15) gibt es im Echtzeitkampf noch nicht; ihre IDs würden
+ *   mit `regent:` beginnen und sind hier schon so gezählt.
  * - **Markenstufe**: Zahl der erreichten Schwellen (25 / 60 / 110 / 170).
  * - **Fassung**: 4 + 2 je besiegtem Regent (`content/reinigen.json`, D379) + 1 je Markenstufe (D393).
  *

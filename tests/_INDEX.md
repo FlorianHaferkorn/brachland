@@ -164,7 +164,10 @@ owns: *.test.ts
 | `bodenpom.test.ts` | D559: Boden-POM — Gewicht nach Abstand, Blickhöhe und Hangneigung, Lagenzahl, Schutt tiefer als Laub/Erde, Shadertext (feste Schleifengrenze, Ableitungen vor der Verzweigung, alle drei Scan-UVs folgen). D563/D564: Schattenstrahl im Lichtpfad, Fels-Höhe triplanar, Fels-Versatz auf allen Projektionen. |
 | `volumennebel.test.ts` | D560: Nebeldichte nach der Höhenformel des Zielbilds, Henyey-Greenstein über die Kugel normiert, Shadertext (feste Schrittzahl, Schattenvergleich, Werte aus dem Zielbild). |
 | `figurgrenze.test.ts` | D735: Hüllkugel je Netz im Weltmass, Sichtprüfung vor und hinter der Kamera, Ruhe und Rückbau. |
+| `strom.test.mjs` | Akkustand und Netzteil aus festen `pmset`-Ausgaben, Schwellen für die Drosselwarnung der Messwerkzeuge. |
 | `instanzsicht.test.ts` | D736: Gekürzte Pflanzenbündel über eine volle Umdrehung: Nichts Sichtbares fehlt, Ort und Farbe bleiben zusammen, zwei wechselnde Kameras packen nicht dauernd um, Rückbau. D737: Feldprüfung gegen den Vergleich je Pflanze. |
+| `figurschatten.test.ts` | D1060: Tiefenversatz der Figuren gegen die echte Schattenkamera, Grenze und Abschaltung. |
+| `kantenglaettung.test.ts` | D739: Auswahl der Glättung, Vorgabe aus, Kantendeckung nur an ausgestanzten Karten, Schnittstelle zum three-Baustein. |
 | `hochskalierung.test.ts` | D721: Vorzeichen und Umlauf des Teilbildversatzes gegen die echte Projektion, Schalter und Mip-Makro. |
 | `bodenloch.test.ts` | D722: Nur Bodenblöcke am gebackenen Zielboden tragen das Programm mit `discard`; Blockwahl am Lochrand. |
 | `wandlage.test.ts` | D387 („Putzkorn“): rechnet mit 32-Bit-Zahlen nach, wie weit die Wandkoordinate springt, wenn die Wandnormale aus Bildschirm-Ableitungen der Weltlage kommt (2 m: über 1 m, 10 m: Dezimeter, 40 m: mehr als ein Pixel), und sperrt den Rückfall in `hausmaterial.ts`/`hauspom.ts` (Normale aus dem Eckenattribut, Flächenart gerundet, Verfallsrauschen bandbegrenzt). |
@@ -241,6 +244,7 @@ owns: *.test.ts
 | `winkeldach.test.ts` | D752 · Winkelhaus zerfällt in Flügel, Dach folgt dem Grundriss, Wand und Dach schließen; D753 Rinne, Sparren und Laube nur im Freien. |
 | `lichtung.test.ts` | D756: Altbäume weichen aus der Lichtung, Jungbäume bleiben am Fußpunkt, liegendes Holz auf dem Boden. |
 | `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
+| `sonnenlauf.test.ts` | D758: Sonne läuft von Ost über Süd nach West, trifft das freigegebene Tageslicht um 0,39, Licht springt nur im Dunkeln. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
 | `laubstreu.test.ts` | D742 · Falllaub behält Mitte, Länge und Lage, Oberseite nach oben, geknickt. |
 | `durchlicht.test.ts` | D741 · Durchlicht greift in three.js, Rückwurf plus Durchlass bleibt unter dem einfallenden Licht. |
@@ -251,7 +255,7 @@ owns: *.test.ts
 | `endwirt-abnahme.test.mjs` | Endwirt-Prüfer mit bestätigter Zielaufschaltung, Siegmeldung, Schreibung beim Rückzug, geschütztem Platz und V1-Archivmigration. Läuft in `npm test` ohne Browser. |
 | `altstaende.test.mjs` | D712 · Lesbare frühere Spielstände, neue Versionen und konkurrierender Import oder Neustart. |
 | `spielweg.test.mjs` | D644 · Eingaben im Browsergang, Lesehalte, Kurs- und Stillstandskontrolle. |
-| `oental-antritt.test.ts` | D644 · Gelände, begehbare Korridore und Reihenfolge der Interaktionen im Œntal. |
+| `oental-antritt.test.ts` | D644 · Gelände, begehbare Korridore und Reihenfolge der Interaktionen im Œntal; Hang, Wasser und Hindernisse an Plätzen und Wegen der Leute am Bach (D877). |
 | `torfspur.test.mjs` | D618 · Zuordnung von Bildzeiten zu Geländegrenzen und Schreibvorgängen. |
 | `fahlmoos-heilweg.test.ts` | D613 · Früher Kartenfund, früher Sieg, Abholungen bei Hinterauer und Rückkehr. |
 | `auftragspeilung.test.ts` | D613 · Abholbereite Aufträge und Kartenwechsel. |
@@ -299,13 +303,18 @@ owns: *.test.ts
 | `spielplatzwechsel.test.ts` | D648 · Belegte Plätze, Schreibfolge, Rast, Fehlversuche und Neustart. |
 | `menueUnterseiten.test.ts` | D647 · Reiterwechsel, Eingabefokus und Rückfragen der Unterseiten. |
 | `material.test.ts` | D882: Material nur von Getöteten, fester Wurf je Tier, Rate am echten Bestand, beide Wege zahlen etwas aus. |
+| `verhaertete.test.ts` | D898: Plätze im Tal frei und zu Fuß erreichbar, Marke greift nur mit Reinkultur, Härtling nur vom Getöteten, Speicherrunde. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
-| `testlauf_test.py` | D880: Der Prüflauf verschluckt keinen Fehler und lässt keinen Befehl aus. |
+| `testlauf_test.py` | D880, D892: Der Prüflauf verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
+| `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
+| `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |
+| `hausmessung.test.ts` | D893: Umgedrehte Flächen fallen auf, sich berührende Körper nicht; die Lochprobe sieht fehlende Wände und Dächer. |
 | `beutelZeilen.test.ts` | Beutelbeschreibungen bleiben am Anfang und Ende zwischen ganzen Schriftzeilen. |
 | `beutelkontext.test.ts` | Gegenstandstexte gegen Rundenkampf, Schmiede, Traversal und reine Funddaten. |
 | `kartenlayout.test.ts` | D632 · Text und Legende auf kleinen Karten, Reiter, Fokus und Scrollschritte. |
 | `klanglage.test.ts` | D821 · Ortsklang je Biom und Tageszeit, Schrittfolge, Regler, Untertitel-Sperrzeit. |
 | `stuecklage.test.ts` | D824 · Felsmulde passt zur Ortsakte, Ereignisse des Wolfs, Dorfklang. |
+| `gespraechsbild.test.ts` | D825 · Gegenüber und Begleiter liegen neben dem Gesprächsfenster. |
 | `torfanlauf.test.mjs` | D633 · Ortsfenster, Zeitbezug und Kontrollläufe auf Weg 40. |
 | `talwandel-rast.test.ts` | D605 · Abbruch und Wiederholung der Rast, Autosave während des Schreibens, Altstand und Fehlerfälle. |
 | `wiederaufnahme.test.ts` | D603 und D608 · Veraltete Verläufe, Dokumentwechsel, Reiseabsicht, Region vor dem Spielimport, Editor, Altstand, Rast, Lesefehler, Adressvorrang und Vorladen beim Leerstart. |

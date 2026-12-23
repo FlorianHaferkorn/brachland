@@ -99,6 +99,13 @@ export function baueFahrplan(b: Bewohner, ablauf: Bewohner['ablaeufe'][number], 
   return { ablauf: ablauf.id, abschnitte };
 }
 
+/** Im Haus oder auf dem Weg dorthin (D876). */
+export function gehtHeim(f: Fahrplan, sekunde: number): boolean {
+  const s = ((sekunde % TAG_SEKUNDEN) + TAG_SEKUNDEN) % TAG_SEKUNDEN, i = f.abschnitte.findLastIndex(a => a.von <= s);
+  const a = f.abschnitte[Math.max(0, i)], n = f.abschnitte[(Math.max(0, i) + 1) % f.abschnitte.length];
+  return a.tut === 'drinnen' || (a.tut === 'gehen' && n.tut === 'drinnen');
+}
+
 const BLICK = Math.PI / 180;
 /** Wo und wie er zu dieser Sekunde des Tages ist. */
 export function aufenthalt(b: Bewohner, f: Fahrplan, sekunde: number, meter: (ll: Punkt) => Punkt): Aufenthalt {

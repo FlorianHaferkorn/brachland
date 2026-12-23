@@ -4,7 +4,7 @@
   {"fund": "hasen-vor-der-mulde"},
   {"wolf": "toeten"},
   {"fund": "eimer-am-becken"},
-  {"gehe": "dorf-magd", "ausgang": "getoetet", "abschliessen": ["der-kleine-eimer"]},
+  {"gehe": "dorf-magd", "ausgang": "getoetet", "abschliessen": ["der-kleine-eimer"], "antworten": ["hinstellen"]},
   {"gehe": "dorf-bursche", "ausgang": "getoetet"},
   {"gehe": "dorf-alte", "ausgang": "getoetet"}
 ]

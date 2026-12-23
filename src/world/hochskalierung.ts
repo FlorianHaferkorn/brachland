@@ -10,6 +10,7 @@
  */
 import { ShaderChunk, type PerspectiveCamera } from 'three';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
+import { KANTEN } from './kantenglaettung.js';
 
 export function liesSkala(roh: string | null, vorgabe: number): number {
   const n = roh === null ? NaN : Number(roh);
@@ -18,7 +19,8 @@ export function liesSkala(roh: string | null, vorgabe: number): number {
 
 /** Anteil der Kantenlänge, mit dem die Szene gezeichnet wird; 1 = aus. */
 export const SKALA = liesSkala(ORTSPARAMETER.get('skala'), 1);
-export const HOCHSKALIERUNG_AN = SKALA < 1;
+/** `?kanten=taa` (D739) nutzt denselben Verlauf in voller Auflösung zur Kantenglättung. */
+export const HOCHSKALIERUNG_AN = SKALA < 1 || KANTEN.taa;
 
 /** Zahl der Teilbildstellungen: acht je Ausgabepixel, damit jedes in einem Umlauf gleich viele Proben sieht. */
 export function versatzfolge(skala: number): number {

@@ -8,9 +8,11 @@ import { Vector3, type Camera, type Material, type MeshStandardMaterial, type Ob
  * zwischen beiden, dazu alles bis etwa 3 m vor dem Auge (D944, vorher 1,9: ein Stamm 1 m vor der Kamera schwärzte das halbe Bild). Nur das Farbbild; Schatten, Spiegelung und Kollision bleiben ganz.
  * Radien sind Meter in der Tiefe der Kämpfenden, also im Bild überall gleich breit. Die Vorgabe des Spiels glättet keine Kanten:
  * Das Punktraster bleibt sichtbar, darum ist der Rand nur 0,3 m breit (D943, vorher 0,75). Mit TAA wechselt es je Bild und mittelt sich.
+ * Auch vor dem Auge ist der Rand schmal (D946, vorher 1,4 m): Ein Stamm quer im Bild lag sonst ganz im Raster. Über die Abtastpunkte von MSAA
+ * wäre der Übergang glatt, aber der Nebel nimmt dort die Tiefe des Stamms und fehlt dahinter; bei doppelter Punktdichte lohnt es nicht.
  */
 export const KAMPFSICHT = {
-  innen: 1.15, aussen: 1.45, davorAb: 0.45, davorGanz: 1.1, augeGanz: 1.6, augeAb: 3,
+  innen: 1.15, aussen: 1.45, davorAb: 0.45, davorGanz: 1.1, augeGanz: 2.6, augeAb: 3,
   /** Mitte des Körpers über dem Boden. */
   figur: 0.95, zug: 3,
 } as const;
@@ -56,7 +58,7 @@ export function mitKampfsicht(material: MeshStandardMaterial): void {
       && insBild(kampfsicht.figur, kamera, a) && insBild(kampfsicht.gegner, kamera, b) ? kampfsicht.staerke : 0;
   };
   const vorher = material.onBeforeCompile, schluessel = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => schluessel + '-kampfsicht-3';
+  material.customProgramCacheKey = () => schluessel + '-kampfsicht-4';
   material.onBeforeCompile = function (shader, gl) {
     vorher.call(this, shader, gl);
     shader.uniforms.uKampfA = { value: a }; shader.uniforms.uKampfB = { value: b }; shader.uniforms.uKampfsicht = staerke; shader.uniforms.uKampfBild = bild;

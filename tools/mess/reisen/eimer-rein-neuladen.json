@@ -1,7 +1,9 @@
 [
   {"gehe": "dorf-magd", "annehmen": ["der-kleine-eimer"]},
+  {"fund": "hasen-vor-der-mulde"},
   {"wolf": "reinigen", "frisch": true},
   {"fund": "eimer-am-becken"},
-  {"neuladen": 450},
-  {"gehe": "dorf-magd", "abschliessen": ["der-kleine-eimer"], "antworten": ["Er tut keinem"]}
+  {"neuladen": 40},
+  {"neuladen": 870},
+  {"gehe": "dorf-magd", "abschliessen": ["der-kleine-eimer"], "antworten": ["großen Eimer", "unterwegs gefunden", "kleinen auch"]}
 ]

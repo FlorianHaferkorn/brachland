@@ -5,6 +5,7 @@
   "schwelle": 0.35,
   "wundAb": 0.35,
   "halten": 1.2,
+  "haltenRudel": 1.2,
   "loesen": 0.2,
   "nachhall": 0.4,
   "behaltBeiTreffer": 0.5,

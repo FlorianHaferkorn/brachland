@@ -31,7 +31,7 @@ ZEITEN = WURZEL / 'node_modules' / '.cache' / 'testlauf-zeiten.json'
 GRENZE_S = 600
 ALLEIN = re.compile(r'playwright|chromium|hoftest|createServer|listen\(|4269|performance\.now')
 # Startwerte in Sekunden, solange keine eigene Messung vorliegt.
-LANG = {'hofbodenintegration': 40, 'kampfbot': 35, 'moorabschluss': 32, 'typecheck': 16, 'wehrkampf': 15, 'geometrie': 12, 'kampfprotokoll': 12}
+LANG = {'hofbodenintegration': 40, 'kampfbot': 35, 'moorabschluss': 32, 'typecheck': 16, 'wehrkampf': 15, 'geometrie': 42, 'kampfprotokoll': 12}
 # Tests, die selbst mehrere Prozesse nebeneinander starten: so viele Plätze belegen sie.
 BREIT = {'hofbodenintegration': 2}
 
@@ -123,6 +123,14 @@ def fuehre_aus(befehle: list[str], plaetze: int) -> list[Ergebnis]:
     return ergebnisse
 
 
+def vergessene(tests: list[str]) -> list[str]:
+    """Testdateien, die kein Befehl der Kette nennt (D892). Zwei liefen so tagelang nie mit."""
+    genannt = {wort for befehl in tests for wort in befehl.split()}
+    ordner = WURZEL / 'tests'
+    dateien = {d.relative_to(WURZEL).as_posix() for muster in ('*.test.*', '*_test.py') for d in ordner.rglob(muster)}
+    return sorted(dateien - genannt)
+
+
 def main() -> int:
     skripte = json.loads((WURZEL / 'package.json').read_text(encoding='utf-8'))['scripts']
     zusatz = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -135,6 +143,9 @@ def main() -> int:
     befehle = [*tests, *tore]
     if len(set(befehle)) != len(befehle):
         print('Ein Befehl steht doppelt in der Kette:', *sorted({b for b in befehle if befehle.count(b) > 1}), sep='\n  ')
+        return 1
+    if fehlend := vergessene(tests):
+        print('Testdateien ohne Platz in der Kette (package.json, scripts.test):', *fehlend, sep='\n  ')
         return 1
     try:
         zeiten = json.loads(ZEITEN.read_text(encoding='utf-8'))

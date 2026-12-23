@@ -58,7 +58,7 @@ import { RegentenDialog } from './ui/RegentenDialog.js';
 import { RegentenPad } from './ui/regentenPad.js';
 import { RegentenEingabe, regentenAktionen, type Regentenaktion, type RegentenAuswahl } from './ui/regentenEingabe.js';
 import { Stube } from './ui/Stube.js';
-import { beiGeber } from './spiel/auftraege.js';
+import { beiGeber, holeAb, nimmAn } from './spiel/auftraege.js';
 import { auftragsmarke } from './spiel/auftragspeilung.js';
 import { protokollAmRegenten, protokollNachAnsprache } from './spiel/regentenprotokoll.js';
 import { fehlende, regentAbgeschlossen, regentenfortschritt, regentenlage, idAnteil, wildZustand } from './spiel/heilung.js';
@@ -988,9 +988,20 @@ function App() {
     const weg = () => jetztSichern('pagehide');
     const takt = setInterval(() => jetztSichern('zeit'), 60_000);
     if (zeitprobe) return () => clearInterval(takt);
+    // D826: Beim Neuladen reicht `pagehide` nicht — das Schreiben ist asynchron und die Seite dann weg. Wer
+    // stehen bleibt, dessen Ort wird deshalb gleich gesichert.
+    let vorhin = { x: NaN, z: NaN }, gesichert = vorhin;
+    const halt = setInterval(() => {
+      const p = spielerRef.current?.position;
+      if (!p) return;
+      const steht = Math.hypot(p.x - vorhin.x, p.z - vorhin.z) < .2;
+      vorhin = { x: p.x, z: p.z };
+      if (Number.isNaN(gesichert.x)) gesichert = vorhin;
+      else if (steht && Math.hypot(p.x - gesichert.x, p.z - gesichert.z) > 2) { gesichert = vorhin; jetztSichern('zeit'); }
+    }, 1000);
     document.addEventListener('visibilitychange', sicht);
     window.addEventListener('pagehide', weg);
-    return () => { clearInterval(takt); document.removeEventListener('visibilitychange', sicht); window.removeEventListener('pagehide', weg); };
+    return () => { clearInterval(takt); clearInterval(halt); document.removeEventListener('visibilitychange', sicht); window.removeEventListener('pagehide', weg); };
   }, []);
   // D415: Verlorener WebGL-Kontext wird gemeldet statt still zu sterben. three.js ruft selbst
   // `preventDefault()` und baut nach `webglcontextrestored` wieder auf; hier nur die Meldung. Die
@@ -1075,7 +1086,7 @@ function App() {
       if (!folgen || !st0) return;
       const { gereinigt, besiegt, marke } = folgen.stand;
       const gesehen = alt.wild ? [...new Set([...st0.gesehen, alt.wild.kreatur])] : st0.gesehen;
-      const beutel = { ...st0.beutel };
+      const beutel = { ...folgen.stand.beutel };
       for (const [g, n] of Object.entries(material)) beutel[g] = (beutel[g] ?? 0) + n;
       sichereRef.current?.({ gereinigt, besiegt, marke, gesehen, beutel,
         ...(alt.marionette ? { marionette: folgen.stand.marionette } : {}) }, teamRef.current);
@@ -1604,28 +1615,19 @@ function App() {
   const [gleitet, setGleitet] = useState(false);
 
   const nimmAuftrag = useCallback((id: string) => {
-    const aktuell = standRef.current;
-    // Ein zweiter Klick vor dem Neuzeichnen darf nichts zurücksetzen (D887).
-    if (!aktuell || aktuell.auftraege[id]) return;
-    sichere({ auftraege: { ...aktuell.auftraege, [id]: 'angenommen' } });
+    const neu = standRef.current && nimmAn(standRef.current, id);
+    if (!neu) return;
+    sichere(neu);
     setHinweis(null);
     setQuittung({ text: `Auftrag angenommen: ${AUFTRAEGE.find(a => a.id === id)?.titel ?? id}` });
   }, [sichere]);
 
   /** Belohnung abholen. Erst hier ist ein Auftrag zu Ende — nicht beim letzten Schlag. */
   const holeAuftrag = useCallback((id: string) => {
-    const aktuell = standRef.current;
-    // Ein zweiter Klick vor dem Neuzeichnen darf nicht noch einmal auszahlen (D887).
-    if (!aktuell || aktuell.auftraege[id] !== 'angenommen') return;
-    const a = AUFTRAEGE.find(x => x.id === id);
-    if (!a) return;
-    const beutelNeu = { ...aktuell.beutel };
-    const teile: string[] = [];
-    for (const [gid, n] of Object.entries(a.belohnung)) {
-      beutelNeu[gid] = (beutelNeu[gid] ?? 0) + n;
-      teile.push(`${n}× ${GEGENSTAENDE.get(gid)?.name ?? gid}`);
-    }
-    sichere({ auftraege: { ...aktuell.auftraege, [id]: 'abgeholt' }, beutel: beutelNeu });
+    const a = AUFTRAEGE.find(x => x.id === id), neu = a && standRef.current && holeAb(standRef.current, a);
+    if (!a || !neu) return;
+    const teile = Object.entries(a.belohnung).map(([gid, n]) => `${n}× ${GEGENSTAENDE.get(gid)?.name ?? gid}`);
+    sichere(neu);
     setHinweis(null);
     setQuittung({ text: teile.length ? `${a.titel} erledigt · ${teile.join(', ')}` : `${a.titel} erledigt` });
   }, [sichere]);
