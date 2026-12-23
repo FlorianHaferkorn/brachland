@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Color } from 'three';
 import { baueWinkeldach, DACH_REICHWEITE, ueberhang, zerlegeGrundriss } from '../src/world/winkeldach.js';
+import { baueWinkeldetails } from '../src/world/winkeldetail.js';
 
 const L: [number, number][] = [[0, 0], [30, 0], [30, 10], [10, 10], [10, 28], [0, 28], [0, 0]];
 const wand = new Color(), deckung = new Color(), untersicht = new Color(), stirn = new Color();
@@ -31,4 +32,27 @@ test('D752: das Dach folgt dem Grundriss, Wand und Dach schließen aneinander', 
   for (let u = .5; u < 30; u++) for (let v = .5; v < 28; v++)
     if (v < 10 || u < 10) assert.ok(hoehe(u, v) > 6.2, `Loch bei ${u}/${v}`);
   for (const p of punkte) if (p.farbe === wand) assert.ok(p.y <= hoehe(p.u, p.v) + .15 || p.y === 6);
+});
+
+test('D753: Rinne, Sparren und Laube hängen nur an freien Dachkanten', () => {
+  const form = { traufe: 6, first: 9, neigung: () => .4, ueber: 1, ueberGiebel: 1.8, dick: .2, walm: false, flach: false };
+  const sparren = new Color(), blech = new Color(), dunkel = new Color(), brett = new Color();
+  for (const spiegel of [1, -1]) {
+    const ring = L.map(([u, v]): [number, number] => [u, v * spiegel]), punkte: { u: number; v: number; y: number; farbe: Color }[] = [];
+    let falsch = 0;
+    baueWinkeldetails(ring, zerlegeGrundriss(ring), form, (u, v) => [u, v], (a, b, c, e, farbe, n) => {
+      for (const p of [a, b, c, e]) punkte.push({ u: p[0], y: p[1], v: p[2], farbe });
+      if (!Number.isFinite(n[0] + n[1] + n[2]) || Math.hypot(...n) < .9) falsch++;
+    }, { wohnhaus: true, laube: 3.4, grund: () => 0, sparren, blech, dunkel, bretter: [brett] });
+    assert.equal(falsch, 0);
+    for (const f of [sparren, blech, dunkel, brett]) assert.ok(punkte.some(p => p.farbe === f));
+    for (const p of punkte) {
+      assert.ok(Number.isFinite(p.u + p.v + p.y) && p.y >= 0 && p.y < 9);
+      // Rinne und Laube stehen im Freien; nur Balkenköpfe greifen ein Stück in die Wand.
+      const v = p.v * spiegel, drin = p.u > .2 && v > .2 && (p.u < 9.8 && v < 27.8 || p.u < 29.8 && v < 9.8);
+      if (p.farbe === blech || p.farbe === dunkel) assert.ok(!drin, `${p.u}/${p.v} steckt im Haus`);
+      assert.ok(ueberhang({ u0: p.u, u1: p.u, v0: p.v, v1: p.v }, ring) < DACH_REICHWEITE);
+    }
+    assert.ok(Math.min(...punkte.filter(p => p.farbe === blech).map(p => p.y)) < .2, 'Das Fallrohr reicht bis zum Boden');
+  }
 });

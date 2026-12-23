@@ -8,7 +8,7 @@
 import type { Color } from 'three';
 import type { HausQuad } from './hausbauteil.js';
 
-type Lage = readonly [number, number];
+export type Lage = readonly [number, number];
 type Punkt = [number, number, number];
 
 export interface Fluegel {
@@ -24,7 +24,7 @@ export const DACH_REICHWEITE = 2.6;
 /** Vorsprünge bis zu dieser Tiefe deckt das Dach des Flügels mit. */
 const VORSPRUNG = 1.9;
 
-function imRing(u: number, v: number, ring: readonly Lage[]): boolean {
+export function imRing(u: number, v: number, ring: readonly Lage[]): boolean {
   let innen = false;
   for (let k = 0; k < ring.length - 1; k++) {
     const [au, av] = ring[k], [bu, bv] = ring[k + 1];
@@ -154,10 +154,10 @@ export interface Winkeldach {
   traufe: number; first: number; neigung: (spannweite: number) => number; ueber: number; ueberGiebel: number; dick: number; walm: boolean; flach: boolean;
 }
 
-interface Dachteil { f: Fluegel; a0: number; a1: number; q0: number; q1: number; m: number; steigung: number; first: number; e0: number; e1: number }
+export interface Dachteil { f: Fluegel; a0: number; a1: number; q0: number; q1: number; m: number; steigung: number; first: number; e0: number; e1: number }
 
 /** Dachflächen je Flügel im eigenen System: a läuft am First entlang, q quer dazu. */
-function dachteile(fluegel: readonly Fluegel[], d: Winkeldach): Dachteil[] {
+export function dachteile(fluegel: readonly Fluegel[], d: Winkeldach): Dachteil[] {
   return fluegel.map(f => {
     const [a, b, c, e] = f.laengsU ? [f.u0, f.u1, f.v0, f.v1] : [f.v0, f.v1, f.u0, f.u1];
     const halb = (e - c) / 2 + d.ueber, steigung = d.flach ? .15 / halb : Math.min(d.neigung(e - c), Math.max(.05, (d.first - d.traufe) / halb));

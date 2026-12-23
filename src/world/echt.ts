@@ -42,6 +42,8 @@ export const BODENFEIN_AN = suche.get('bodenfein') !== '0';
 export const AO_LICHT_AN = suche.get('aolicht') !== '0';
 /** D752: Winkelhäuser tragen je Flügel ein Dach statt eines Rechtecks über freiem Boden; `?winkeldach=0` zeigt den Stand davor. */
 export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
+/** D753: Rinne, Fallrohr, Sparren- und Pfettenköpfe sowie Laube an Winkelhäusern. `?winkeldetail=0` lässt sie weg. */
+export const WINKELDETAIL_AN = suche.get('winkeldetail') !== '0';
 /** D751: Kirchen mit Schiff und Turm statt eines Dachs bis zur Turmspitze, Dächer höchstens 50° steil; `?kirchen=0` zeigt den Stand davor. */
 export const KIRCHEN_AN = suche.get('kirchen') !== '0';
 /** D750: Hofboden trägt hinter dem Halmring den Ton des Altgrases, vor der Wand liegt ein dunkler Traufstreifen; `?hofferne=0` zeigt den blassen Stand davor. */

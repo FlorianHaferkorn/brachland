@@ -17,10 +17,12 @@ import * as THREE from 'three';
 import type { Weltdaten, Biom, LoD2Koerper } from './osm.js';
 import { imPolygon } from './osm.js';
 import { PALETTE } from './palette.js';
-import { HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
+import { HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WINKELDETAIL_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
 import { baueBetontor, baueBlockwand, type HausReferenz, type HausQuad } from './hausbauteil.js';
 import { baueTraufspur, type Traufmaske } from './traufspur.js';
 import { baueWinkeldach, DACH_REICHWEITE, ueberhang, wandrichtung, zerlegeGrundriss } from './winkeldach.js';
+import type { Winkeldach } from './winkeldach.js';
+import { baueWinkeldetails } from './winkeldetail.js';
 import { baueKirche, kirchendaten, plausiblesDach } from './kirche.js';
 import { baueSchieberhaus, schieberhausKoerper, SCHIEBERHAUS_BETON, BRUCHBETON } from './schieberhaus.js';
 import { baueHochrunst, istHochrunst, hochrunstTraufe, HOCHRUNST_MATERIAL } from './hochrunst.js';
@@ -2227,10 +2229,16 @@ export function baueGebaeude(
           const haupt = fluegel[0], spanne = haupt.laengsU ? haupt.v1 - haupt.v0 : haupt.u1 - haupt.u0;
           // Gemessene Dachhöhe auf den Hauptflügel bezogen, höchstens 40°: Der höchste Punkt kann ein Aufbau sein.
           const gemessen = Math.min(.84, (firstH - traufe) / (spanne / 2 + ueber));
-          const hoeheAuf = baueWinkeldach(ring, fluegel, { traufe, first: firstH, ueber, ueberGiebel, dick: .22,
+          const dachform: Winkeldach = { traufe, first: firstH, ueber, ueberGiebel, dick: .22,
             neigung: s => echt2 ? gemessen : 2 * (s <= 14 ? steil : s >= 34 ? .11 : steil + (.11 - steil) * (s - 14) / 20),
-            flach: !!echt2 && (echt2.d === 1000 || echt2.d === 2100), walm: !!echt2 && (echt2.d === 3200 || echt2.d === 3300) },
-          wand.welt, quadNach, { deckung: dachFarbe, untersicht: SCHALUNG_TOENE[1], stirn: TUER, wand: Number.isFinite(holzAb) ? SCHALUNG : WAND });
+            flach: !!echt2 && (echt2.d === 1000 || echt2.d === 2100), walm: !!echt2 && (echt2.d === 3200 || echt2.d === 3300) };
+          const hoeheAuf = baueWinkeldach(ring, fluegel, dachform, wand.welt, quadNach, { deckung: dachFarbe, untersicht: SCHALUNG_TOENE[1], stirn: TUER, wand: Number.isFinite(holzAb) ? SCHALUNG : WAND });
+          const wohnwinkel = !NUTZBAU.has(g.art) && spanne <= 16 && ebenen <= 3;
+          if (WINKELDETAIL_AN && !garage && spanne >= 4) baueWinkeldetails(ring, fluegel, dachform, wand.welt, quadNach, {
+            wohnhaus: wohnwinkel,
+            // Eine Laube an jedem zweiten Wohnhaus: Winklige Häuser sind oft Ortsblöcke, und die haben selten eine.
+            laube: ebenen >= 2 && wohnwinkel && g.fassade?.laube !== 'keine' && glutHash(p[0][0], 7.53, p[0][1]) < .5 ? boden + (ebenen - 1) * geschoss + .6 : undefined,
+            grund: (x, z) => terrain.hoeheAn(x, z), sparren: SPARREN, blech: RINNE, dunkel: SCHALUNG_TOENE[0], bretter: SCHALUNG_TOENE });
           if (!garage && spanne >= 4) {
             const sb = Math.min(.55, Math.max(.30, spanne * .035)), lage = haupt.laengsU ? haupt.u0 + (haupt.u1 - haupt.u0) * .32 : haupt.v0 + (haupt.v1 - haupt.v0) * .32;
             const quer = (haupt.laengsU ? haupt.v0 + haupt.v1 : haupt.u0 + haupt.u1) / 2 - Math.max(sb + .25, spanne * .1);
