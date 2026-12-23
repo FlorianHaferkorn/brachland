@@ -126,7 +126,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
               return (
                 <button key={t.id} type="button" disabled={!t.kann} onClick={() => erledige(() => onTausch(t.id))} style={{
                   ...AKTION, textAlign: 'left', color: t.kann ? GOLD : NEBENTEXT, cursor: t.kann ? 'pointer' : 'default',
-                }}>{liste(t.gibt, false)}<div style={{ fontSize: 11, opacity: 0.8 }}>
+                }}>{t.name ?? liste(t.gibt, false)}<div style={{ fontSize: 11, opacity: 0.8 }}>
                   {t.ruht ? 'Wieder nach der nächsten Rast' : `für ${liste(t.nimmt, true)}`}</div></button>
               );
             })}

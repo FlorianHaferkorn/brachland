@@ -1108,6 +1108,8 @@ export const Oekonomie = z.object({
   }),
   /** Die Sudflasche: füllt sich an der Rast, wächst über Zutaten. */
   flasche: z.object({
+    /** Ort-ID des Bewohners, der sie ausbaut. */
+    bei: Kennung,
     schlucke: z.object({ start: z.number().int().min(1), max: z.number().int().min(1), preis: Preis }),
     staerke: z.object({ start: z.number().gt(0).max(1), jeStufe: z.number().gt(0).max(0.3), stufen: z.number().int().min(1).max(4), preis: Preis }),
   }).refine(f => f.schlucke.max >= f.schlucke.start, 'max ≥ start'),
@@ -2498,6 +2500,11 @@ export const SpielstandDaten = z.object({
   /** D899: Tausch je Rast und bezahlte Reviere (`src/spiel/tausch.ts`). */
   getauscht: z.record(z.string(), z.number().int().min(0)).optional(),
   ruhelohn: z.array(kennung).optional(),
+  /** D900: Sudflasche (`src/spiel/sudflasche.ts`). */
+  flasche: z.object({
+    rast: z.number().int().min(0), getrunken: z.number().int().min(0),
+    schlucke: z.number().int().min(0), staerke: z.number().int().min(0),
+  }).optional(),
   letzteZuflucht: z.string().optional(),
   /** D416 (v3): gemeldete Begegnungen mit Lage; das Revier folgt aus der Lage. */
   begegnungen: z.array(z.object({

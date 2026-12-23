@@ -16,7 +16,7 @@ export const TAUSCH_AN = schalterAn('tausch');
 
 type Menge = Readonly<Record<string, number>>;
 export interface Tausch { id: string; bei: string; gibt: Menge; nimmt: Menge; braucht?: string; jeRast: boolean }
-export interface Tauschzeile extends Tausch { kann: boolean; /** Bis zur nächsten Rast vergeben. */ ruht: boolean }
+export interface Tauschzeile extends Tausch { /** Statt der Warenliste, wenn es keine Ware ist (Ausbau, D900). */ name?: string; kann: boolean; /** Bis zur nächsten Rast vergeben. */ ruht: boolean }
 type Tauschstand = Pick<Spielstand, 'beutel' | 'reviere' | 'getauscht'>;
 
 const menge = (roh: object): Menge => Object.fromEntries(Object.entries(roh).filter((e): e is [string, number] => typeof e[1] === 'number'));

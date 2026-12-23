@@ -144,6 +144,7 @@ owns: *.ts, *.tsx
 | `spiel/begegnungen.ts` | D417: `folgenDerBegegnung` (Bericht → `gereinigt`, `besiegt` nur Tiere, Markenladung), `teileBeute` (D379: Material nur vom Anteil der Getöteten), `SCHMIEDE_WAEHRUNG` (aus `schmiede.ts` abgeleitet); die Ereignisse je Gegner (`Begegnung` aus `reviere.ts`) gibt `main.tsx` an `meldeBegegnungRef` (D416 `vermerkeBegegnung`). Rein |
 | `spiel/verhaertete.ts` | D898: Verhärtete an festen Plätzen aus `content/verhaertete.json` (`verhaerteteIn`, `verhaerteterZu`), `verhaerte` macht aus dem ersten Gegner den Verhärteten. |
 | `spiel/tausch.ts` | D899: Tausch bei den Bewohnern (`tauscheBei`, `tausche`) und einmaliger Lohn je ruhigem Revier (`ruhelohn`), beides aus `content/oekonomie.json`, im Spiel mit `?tausch=1` (`TAUSCH_AN`). |
+| `spiel/sudflasche.ts` | D900: Sudflasche, Heilung zwischen den Kämpfen (`flascheninhalt`, `trinke`) und ihr Ausbau bei der Magd (`ausbauBei`, `baueAus`), Zahlen aus `content/oekonomie.json`, im Spiel mit `?flasche=1` (`FLASCHE_AN`). |
 | `spiel/speicherformat.ts` | D415: Hülle `{ format, version, geschrieben, spiel }`, Migrationskette (`MIGRATIONEN[n]` hebt n → n + 1; 1 → 2 ist die Hülle), `oeffne`/`ladePlatz`/`schreibePlatz` über eine `Ablage`, Unlesbares und Neueres unter `sicherung/` aufbewahrt statt verworfen, Export/Import mit FNV-1a-Prüfsumme, `KOMMT_MIT_V3` (Felder, die noch kein Code schreibt). Rein (`../tests/speicherformat.test.ts`) **D416:** Version 3 (`MIGRATIONEN[2]`: `begegnungen`, `reviere`). **D417:** Version 4 (`MIGRATIONEN[3]`: `gereinigt` aus `gefangen`, `marke`), `KOMMT_MIT_V3` heisst jetzt `KOMMT_SPAETER` und nennt die Eingriffe nicht mehr. |
 | `spiel/einstellungen.ts` | D415: Einstellungs-Speicher aus `../content/einstellungen.json` — `wert`/`quelle`/`setze`/`zuruecksetzen`/`abonniere`, Rangfolge **Adresse › gespeichert › Stufe › Standard**, `localStorage` `brachland.einstellungen` getrennt vom Spielstand; `einstellungen()` ist der eine Speicher der Seite. Rein bis auf diesen Zugriff (`../tests/einstellungen.test.ts`) |
 | `spiel/qualitaetsvorschlag.ts` | D415: Qualitätsstufe aus übergebenen Geräte-Kennwerten (`schlageStufeVor`: Renderer-Name, WebGPU-Pfad, Kerne, Handy) und nach dem p95 der Bildzeit (`passeNachBildzeit`); Regeln als Arbeitswerte in `../content/einstellungen.json` `automatik`, ohne Messlauf. `leseGeraet` liest im Browser, unverdrahtet |
@@ -428,6 +429,7 @@ owns: *.ts, *.tsx
 | `ui/Spielerwerte.css` | D712 · Gemeinsame Anzeige für Leben, Ausdauer, Sprint und Beutel. |
 | `ui/Spielerwerte.tsx` | D712 · Leben und Ausdauer in der Welt und im Echtzeitkampf. |
 | `ui/MenueBeutel.tsx` | D712 · Beutelauswahl und Gegenstandswirkung. |
+| `ui/Sudflasche.tsx` | D900 · Schlucke der Sudflasche unter den Lebenswerten, zugleich Knopf zum Trinken. |
 | `world/hausplanum.ts` | D740 · Bauplätze: Gelände und Fußbodenhöhe jedes Hauses gemeinsam, Wege und Gewässer unberührt. |
 | `world/freitreppe.ts` | D740 · Stufen und Rampen vor Türen über dem Gelände. |
 | `world/haussitz.ts` | D712 · Antritt auf festen, trockenen Boden und vorhandenes Fundament begrenzen. |

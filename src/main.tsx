@@ -80,6 +80,9 @@ import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
 import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
 import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
+import { ausbauBei, baueAus, FLASCHE_AN, flascheninhalt, trinke } from './spiel/sudflasche.js';
+import { Sudflasche } from './ui/Sudflasche.js';
+import { aktionenVon, tastenVon } from './spieler/eingabe.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
 import { GEGNER_ARTEN, wildbegegnungsArt, type GegnerArt } from './kampf/gegnerregister.js';
 import { neuerKampfabschluss, type Kampfabschluss, type Kampfmeldung } from './kampf/kampfabschluss.js';
@@ -1310,7 +1313,7 @@ function App() {
   }, [sichere]);
   /** Tausch bei den Bewohnern (D899, `?tausch=1`). */
   const beiTausch = useCallback((id: string) => {
-    const neu = standRef.current && tausche(id, standRef.current, istOhneWirkung);
+    const neu = standRef.current && ((TAUSCH_AN ? tausche(id, standRef.current, istOhneWirkung) : null) ?? (FLASCHE_AN ? baueAus(id, standRef.current) : null));
     if (neu) sichere(neu, teamRef.current);
   }, [sichere]);
   /**
@@ -1744,6 +1747,29 @@ function App() {
     setQuittung({ text: `${lohn.reviere.length === 1 ? 'Ein Revier ist' : `${lohn.reviere.length} Reviere sind`} zur Ruhe gekommen · ${
       Object.entries(lohn.gibt).map(([g, n]) => `${n}× ${GEGENSTAENDE.get(g)?.name ?? g}`).join(', ')}` });
   }, [rasten, sichere]);
+  // D900: Trinken nur in der freien Welt, mit festem Boden unter den Füßen. Im Kampf fehlen Haltung und Dauer (`src/kampf/`).
+  const trinkeRef = useRef(() => {});
+  trinkeRef.current = () => {
+    const s = standRef.current;
+    if (!FLASCHE_AN || !s || !menueFrei.current() || menueSchalter.aktiv() || rastSchreibt.current || gleitet || tauchlage.current !== 'land') return;
+    const schluck = trinke(s, lebensvorrat.current);
+    if (schluck.art !== 'getrunken') {
+      setQuittung({ text: schluck.art === 'heil' ? 'Du bist unverletzt.' : 'Die Sudflasche ist leer. Bei der nächsten Rast wird sie voll.' });
+      return;
+    }
+    lebensvorrat.current = schluck.leben;
+    // Gleich nachziehen: Ein zweiter Druck vor dem nächsten Bild zählt sonst denselben Schluck noch einmal.
+    standRef.current = { ...s, ...schluck.stand };
+    sichere(schluck.stand, teamRef.current);
+  };
+  useEffect(() => {
+    if (!FLASCHE_AN) return;
+    const taste = (e: KeyboardEvent) => {
+      if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && aktionenVon(e.code).includes('trinken')) trinkeRef.current();
+    };
+    window.addEventListener('keydown', taste);
+    return () => window.removeEventListener('keydown', taste);
+  }, []);
   const ortHudFrei = !aufwachziel && !imKampf && !weltKampf && !KAMPFPLATZ && !menueOffen && !heldEditorSichtbar && !fragment;
   const innenOrt = ortHudFrei ? ortVon(ortOffen) : undefined;
   const spindImSpiel = !MESSADRESSE && !ORTSPARAMETER.has('stube');
@@ -2027,7 +2053,10 @@ function App() {
           <Untertitel />
           {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
             kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
-            beutel={menueWeltFrei ? stand.beutel : undefined} gegenstaende={GEGENSTAENDE} />}
+            beutel={menueWeltFrei ? stand.beutel : undefined} gegenstaende={GEGENSTAENDE}>
+            {FLASCHE_AN && !KAMPFPLATZ && <Sudflasche inhalt={flascheninhalt(stand)} taste={tastenVon('trinken')[0]?.replace(/^Key/, '')}
+              onTrinken={menueWeltFrei ? () => trinkeRef.current() : undefined} />}
+          </Spielerwerte>}
           {hatTauchzeug && ortHudFrei && !menuepause && (
             <Tauchanzeige luft={tauchluft} lage={tauchlage} rast={ortAngebot?.art === 'zuflucht'} />
           )}
@@ -2205,7 +2234,7 @@ function App() {
               beutel={stand.beutel}
               waffenStufen={stand.waffenStufen ?? KEINE_STUFEN}
               onSchmiede={schmiede}
-              tausche={TAUSCH_AN ? tauscheBei(innenOrt.id, stand, istOhneWirkung) : undefined}
+              tausche={[...(TAUSCH_AN ? tauscheBei(innenOrt.id, stand, istOhneWirkung) : []), ...(FLASCHE_AN ? ausbauBei(innenOrt.id, stand) : [])]}
               onTausch={beiTausch}
               abends={bewohnerAbends}
               kopfgeld={ortOffen === 'dorf-wirt' ? lager.map(l => {

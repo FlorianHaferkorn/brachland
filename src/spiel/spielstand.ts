@@ -146,6 +146,11 @@ export interface Spielstand {
   getauscht?: Record<string, number>;
   /** D899: Reviere, die ihren Lohn für die Ruhe schon gegeben haben. Ohne Versionssprung. */
   ruhelohn?: string[];
+  /**
+   * D900: Sudflasche. `getrunken` gilt nur für die Rast `rast` (`reviere.rasten`), danach ist sie wieder voll;
+   * `schlucke` und `staerke` zählen den Ausbau bei der Magd. Ohne Versionssprung.
+   */
+  flasche?: { rast: number; getrunken: number; schlucke: number; staerke: number };
   /** Zuletzt benutzte Zuflucht (D179): Dort wacht man nach einer Niederlage auf. */
   letzteZuflucht?: string;
   /**

@@ -191,6 +191,18 @@ Ob getötete Tiere nachwachsen, ist offen (A-28.5). Die Rechnung nimmt an: nein.
 | **Köder** | Fangchance +15 | lockt Tiere von einer Stelle weg — das Werkzeug des Umgehers (D385) | — |
 | **Netzschlinge** | Fangchance +35 | hält ein niedergerungenes Tier für einen Griff: ein sicheres Fenster zum Reinigen | — |
 
+**D900:** Die Sudflasche ist gebaut, hinter `?flasche=1`, vorerst nur außerhalb des Kampfs. Lose Kräutersude (Belohnungen) füllen einen Schluck
+nach, wenn sie leer ist. Gemessen mit `tools/flaschensim.ts`, Einzelkämpfe bis zur Niederlage, Median aus 100 Reisen, Klinge, Spieler aufmerksam/müde:
+
+| Tier | ohne Flasche | am Anfang | voll ausgebaut |
+|---|---|---|---|
+| Fuchs | 12 / 8 | 26 / 17 | 40 oder mehr / 34 |
+| Wolf | 6 / 2 | 13 / 4 | 30 / 6 |
+| Keiler | 11 / 5 | 23 / 11 | 40 oder mehr / 23 |
+| Grathorn | 7 / 2 | 14 / 4 | 31 / 9 |
+
+Voll ausgebaut ist sie für aufmerksame Spieler sehr stark. Ob das zu viel ist, zeigt erst das Spielen (G-203).
+
 Die Wirkungen in den Dateien sind **nicht** geändert (Rundenkampf-Tests hängen daran); die rechte Spalte ist Entwurf.
 Jede Echtzeitwirkung ist ein Kampfwert und braucht Messung (Kampfbot), bevor sie gilt.
 

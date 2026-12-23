@@ -8,6 +8,24 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 20 — Sudflasche (D900), 23.12.2026
+
+**Commit:** Betreff „D900“.
+**Was sich ändert:** Nur mit `?flasche=1`, Vorgabe aus. Unter den Lebenswerten steht „Sud 3/3“. H, Steuerkreuz hoch oder ein Klick darauf heilt 35 %, voll wird sie an
+jeder Rast. Ist sie leer, wird loser Kräutersud aus dem Beutel getrunken. Bei der Magd steht im Abschnitt „Tausch“ der Ausbau für Setzlinge und Quellwasser.
+Ohne Schalter tut die Taste H nichts; sie steht als neue Aktion `trinken` in `content/belegung.json`.
+**Geprüft:** `make check` hier grün, 237 Testbefehle und 5 Tore. In Chromium mit Softwaregrafik: dreimal trinken (20, 55, 90, 100 %), danach „Du bist unverletzt.“, beide Ausbauten bei der Magd,
+alles im Spielstand nachgelesen; ohne Schalter keine Anzeige und keine Wirkung. Kein Fehler in der Konsole.
+**Nicht geprüft:** Rasten im Browser mit anschließend voller Flasche (nur im Test), Gamepad, Aussehen der Zeile, Spielgefühl.
+**Berührte fremde Dateien:** keine in den Ordnern des Macs. `src/main.tsx`: ein Tastenhörer, eine Funktion, die Zeile in der Anzeige, die Tauschliste. `src/ui/Spielerwerte.tsx`, `src/ui/Ortsfenster.tsx`: je eine kleine Erweiterung.
+**Für den Mac:** Trinken im Kampf fehlt noch. `trinke(stand, leben)` in `src/spiel/sudflasche.ts` rechnet Vorrat und Heilung; der Kampf braucht dazu eine Haltung mit Dauer, die ein Treffer abbricht (G-203).
+**Am M1 zu prüfen** (`?flasche=1`):
+1. Verletzt aus einem Kampf gehen und H drücken: Steigt der Balken, sinkt die Zahl der Schlucke?
+2. Drei Schlucke trinken, an einer Zuflucht rasten: Steht wieder 3/3 da?
+3. Mit zwei Setzlingen zur Magd gehen und ausbauen.
+4. Mit Steuerkreuz hoch trinken.
+**Bewusst nicht gemacht:** Trinken im Kampf (gehört dem Mac), Harzverband und Quellwasser direkt benutzen, Beigaben. Siehe G-203.
+
 ## Paket 19 — Tausch und ruhige Reviere (D899), 23.12.2026
 
 **Commit:** Betreff „D899“.

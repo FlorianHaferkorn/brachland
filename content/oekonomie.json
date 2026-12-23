@@ -71,6 +71,7 @@
     }
   },
   "flasche": {
+    "bei": "dorf-magd",
     "schlucke": {
       "start": 3,
       "max": 6,
