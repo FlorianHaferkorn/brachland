@@ -7,6 +7,7 @@
  */
 import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import type { Gespraechsantwort, Replik } from '../data/schema.js';
+import { LAGE } from '../bewohner/gang.js';
 import type { OffenesGespraech } from '../bewohner/benutzeBewohner.js';
 
 const KNOPF = { width: '100%', textAlign: 'left', boxShadow: 'none', fontSize: 15 } as const;
@@ -31,6 +32,7 @@ export function Gespraech({ ref, gespraech, onAntwort, onSchliessen }: {
   const letzte = i >= lauf.fassung.zeilen.length - 1;
   const knoepfe = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { knoepfe.current?.querySelector('button')?.focus({ preventScroll: true }); }, [lauf, i]);
+  useLayoutEffect(() => { const sagt = lauf.fassung.zeilen[i]?.sagt; LAGE.satz = sagt ? { text: sagt } : null; return () => { LAGE.satz = null; }; }, [lauf, i]);
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 30, display: 'grid', placeItems: rechts ? 'end' : 'end start', boxSizing: 'border-box',
       padding: 'clamp(12px, 3vw, 24px)', paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 5vh, 56px))' }}>

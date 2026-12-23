@@ -41,14 +41,17 @@ import WEGELAGERER_ROH from '../../content/gegner/wegelagerer.json';
 import SPEERMANN_ROH from '../../content/gegner/speermann.json';
 import AXTMANN_ROH from '../../content/gegner/axtmann.json';
 import AUFGABE_ROH from '../../content/aufgabe.json';
-import { AufgabeDaten } from '../data/schema.js';
+import TRINKEN_ROH from '../../content/trinken.json';
+import { AufgabeDaten, TrinkenDaten } from '../data/schema.js';
 import { neueAusdauer, reicht, schritt as ausdauerSchritt, verbrauche, type Ausdauer } from '../spieler/ausdauer.js';
 // D427: Trefferstopp nach Wucht. `gewicht.ts` nimmt aus diesem Modul nur Typen — kein Kreis zur Laufzeit.
 import { schlagWucht, trefferImpuls, trefferstopp } from './gewicht.js';
 
 export type Phase = 'bereit' | 'vorlauf' | 'aktiv' | 'erholung' | 'rolle' | 'block' | 'betaeubt' | 'zucken' | 'gefallen'
   /** D376: Die Spielerin kanalisiert die Marke auf einen gebundenen Gegner — nur mit `Kampfwelt.marke`. */
-  | 'reinigen';
+  | 'reinigen'
+  /** D903: Die Spielerin trinkt aus der Sudflasche — nur mit `Kampfwelt.flasche`. */
+  | 'trinken';
 
 /**
  * Linien (ADR-0009 Stufe 2, D174): woher ein Schlag kommt. Block und Deckung gelten je Linie — gegen
@@ -686,7 +689,7 @@ export function verarbeitePuffer(k: Kaempfer): boolean {
  * ausholt, hat sich festgelegt.
  */
 export function kannRollen(k: Kaempfer): boolean {
-  if (k.phase !== 'bereit' && k.phase !== 'erholung') return false;
+  if (k.phase !== 'bereit' && k.phase !== 'erholung' && !setztAb(k)) return false;
   if (k.werte.rolle.dauer <= 0) return false;
   return reicht(k.ausdauer, k.werte.rolle.kosten);
 }
@@ -843,7 +846,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
     // entladener Funke geht durch die gedeckte Linie (D190: sonst entlud er nie gegen Menschen).
     if (!flut && z.deckung && linie === z.deckung && !s.durch && z.phase !== 'betaeubt' && blocktFrontal(z, a)) {
       const kosten = s.schaden * DECKUNG_KOSTEN;
-      a.ausdauer = reicht(a.ausdauer, kosten) ? verbrauche(a.ausdauer, kosten) : { wert: 0, seitZehrung: 0, erschoepft: true };
+      a.ausdauer = reicht(a.ausdauer, kosten) ? verbrauche(a.ausdauer, kosten) : { ...a.ausdauer, wert: 0, seitZehrung: 0, erschoepft: true };
       raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: false, toedlich: false, ausgewichen: false,
         geblockt: true, gedeckt: true, linie });
       continue;
@@ -861,7 +864,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
       }
       const kosten = s.haltungsschaden * BLOCK.kosten;
       const haelt = reicht(z.ausdauer, kosten);
-      z.ausdauer = haelt ? verbrauche(z.ausdauer, kosten) : { wert: 0, seitZehrung: 0, erschoepft: true };
+      z.ausdauer = haelt ? verbrauche(z.ausdauer, kosten) : { ...z.ausdauer, wert: 0, seitZehrung: 0, erschoepft: true };
       if (!haelt) betaeube(z);
       z.stoss = { x: dx / d * (s.rueckstoss ?? 0.2) * BLOCK.rueckstoss, z: dz / d * (s.rueckstoss ?? 0.2) * BLOCK.rueckstoss, rest: STOSS_DAUER };
       raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: !haelt, toedlich: false, ausgewichen: false, geblockt: true, linie });
@@ -929,13 +932,14 @@ function phasenDauer(k: Kaempfer): number {
     case 'rolle': return w.rolle.dauer;
     case 'betaeubt': return k.betaeubtFuer ?? w.betaeubt;
     case 'zucken': return w.zucken ?? 0;
+    case 'trinken': return TRINKEN.bisSchluck + TRINKEN.absetzen;
     default: return Infinity;
   }
 }
 
 const NAECHSTE: Partial<Record<Phase, Phase>> = {
   vorlauf: 'aktiv', aktiv: 'erholung', erholung: 'bereit', rolle: 'bereit', betaeubt: 'bereit',
-  zucken: 'bereit',
+  zucken: 'bereit', trinken: 'bereit',
 };
 
 /** Weiterschieben einer Position durch Kollision und Gelände — die Szene reicht ihre ein. */
@@ -1340,6 +1344,81 @@ export interface Kampfwelt {
    * rechnet wie vor D426 (der Kampfbot ohne `aufgabe`, damit ältere Tabellen nachrechenbar bleiben).
    */
   aufgabe?: boolean;
+  /** D903: Die Sudflasche. Ohne sie gibt es die Handlung nicht, und der Kampf rechnet wie zuvor. */
+  flasche?: Kampfflasche;
+}
+
+// ------------------------------------------------------------------ Trinken (D903)
+
+/**
+ * Trinken im Kampf: Ein Druck setzt die Flasche an. Nach `bisSchluck` s ist der Schluck unten und heilt, danach setzt sie
+ * noch `absetzen` s ab; das darf eine Rolle abkürzen, das Ansetzen nicht. Wer trinkt, steht und deckt nicht. Ein Treffer
+ * vor dem Schluck reißt sie heraus und heilt nichts; mit `verschuettet` ist der Schluck dann auch weg.
+ *
+ * Werte: `content/trinken.json`, Messreihe `tools/trinksim.ts`.
+ */
+export const TRINKEN: TrinkenDaten = TrinkenDaten.parse(TRINKEN_ROH);
+
+export interface Kampfflasche {
+  schlucke: number;
+  /** Heilung je Schluck, Anteil am vollen Leben. */
+  staerke: number;
+  /** Ist der laufende Schluck schon unten? `null`, wenn sie nicht trinkt. */
+  unten: boolean | null;
+  /** Was geschah. Die Szene (oder der Bot) liest und leert die Liste und bucht im Spielstand. */
+  ereignisse: ('getrunken' | 'gestoert' | 'verschuettet')[];
+  /** D907: Kraut in der Flasche. Die ersten `schlucke` Schlucke heilen über `dauerS` um `anteil` nach; `offen` ist der Rest davon. */
+  nachheilung?: { anteil: number; dauerS: number; schlucke: number; offen: number };
+}
+export const neueFlasche = (schlucke: number, staerke: number): Kampfflasche => ({ schlucke, staerke, unten: null, ereignisse: [] });
+
+/** Der Schluck ist unten, sie setzt nur noch ab. */
+function setztAb(k: Kaempfer): boolean {
+  return k.phase === 'trinken' && k.zeit >= TRINKEN.bisSchluck;
+}
+
+export type Trinkantwort = 'begonnen' | 'trinkt-schon' | 'keine-flasche' | 'heil' | 'leer' | 'beschaeftigt';
+
+/** Kurze Meldung für die Kampfanzeige, in der Sprache von `GRIFF_MELDUNG`. */
+export const TRINK_MELDUNG: Record<Trinkantwort, string> = {
+  begonnen: '', 'trinkt-schon': '', 'keine-flasche': '', heil: 'unverletzt', leer: 'Flasche leer', beschaeftigt: 'erst ausschwingen',
+};
+
+/** Die eine Eingabe. Aus dem Stand oder der abbrechbaren Erholung, sonst sagt sie, warum nicht. */
+export function setzeTrinkenAn(w: Kampfwelt): Trinkantwort {
+  const f = w.flasche, s = w.spielerin;
+  if (!f) return 'keine-flasche';
+  if (s.phase === 'trinken') return 'trinkt-schon';
+  const abbrechbar = s.phase === 'erholung' && s.zeit >= s.schlag.erholung * KOMBO_AB;
+  if (s.phase !== 'bereit' && !abbrechbar) return 'beschaeftigt';
+  if (s.leben >= s.werte.lebenMax) return 'heil';
+  if (f.schlucke < 1) return 'leer';
+  s.phase = 'trinken'; s.zeit = 0; s.puffer = null; s.kombo = 0; s.komboOffen = 0;
+  f.unten = false;
+  return 'begonnen';
+}
+
+/** Ein Teilschritt der Flasche, nach den Treffern: Ein Treffer im selben Schritt kommt dem Schluck zuvor. */
+function schrittTrinken(s: Kaempfer, f: Kampfflasche, dt: number): void {
+  const n = f.nachheilung;
+  if (n && n.offen > 0 && s.phase !== 'gefallen') {
+    const jetzt = Math.min(n.offen, n.anteil * dt / n.dauerS);
+    n.offen -= jetzt;
+    s.leben = Math.min(s.werte.lebenMax, s.leben + jetzt * s.werte.lebenMax);
+  }
+  if (f.unten === null) return;
+  if (!f.unten) {
+    if (s.phase !== 'trinken') {
+      if (TRINKEN.verschuettet) { f.schlucke--; if (n && n.schlucke > 0) n.schlucke--; }
+      f.ereignisse.push(TRINKEN.verschuettet ? 'verschuettet' : 'gestoert');
+    } else if (s.zeit >= TRINKEN.bisSchluck) {
+      f.unten = true; f.schlucke--;
+      s.leben = Math.min(s.werte.lebenMax, s.leben + f.staerke * s.werte.lebenMax);
+      if (n && n.schlucke > 0) { n.schlucke--; n.offen = n.anteil; }
+      f.ereignisse.push('getrunken');
+    }
+  }
+  if (s.phase !== 'trinken') f.unten = null;
 }
 
 // ------------------------------------------------------------------ Reinigen (D376)
@@ -1682,6 +1761,7 @@ export function simuliere(w: Kampfwelt, dt: number, schiebe?: Schieber): Treffer
       }
       schrittReinigen(w, w.marke, h);
     }
+    if (w.flasche) schrittTrinken(w.spielerin, w.flasche, h);
     // D427: nach Wucht statt einheitlich 60 ms (D423).
     const stopp = trefferstoppVon(neu);
     if (stopp > 0) w.stopp = stopp;

@@ -39,6 +39,8 @@ import { useGLTF } from '@react-three/drei';
 import { baueBewohnerzeichen, BEWOHNERZEICHEN_ANKER, BEWOHNERZEICHEN_MASS } from '../ui/bewohnerzeichen.js';
 import { MIT_MODELL, reitsitz, kreaturGeometrie, baueBrutmutterSilhouette }
   from '../world/kreaturgestalt.js';
+import { Stapelgrenze } from './Stapelgrenze.js';
+import { liesStapel } from '../world/bildstapel.js';
 import { Kontur, erwarteStartgruen, meldeGruenVorlauf, konturAn, aoStaerke, aoReichweite } from './Kontur.js';
 import { WasserUmgebung, WasserSzeneProbe, useWasserUmgebung } from './WasserUmgebung.js';
 import { EzBaumProbe, meldeEzGruppenwechsel, uebernimmtEzVariante } from './EzBaumProbe.js';
@@ -53,6 +55,7 @@ import { baueHoehenfeld, baueKachelraster, lodFuerAbstand, baueKachelGeometrie,
 import { benutzeSteuerung, type Stoecke } from '../spieler/steuerung.js';
 import { BEWOHNER_AN, LAGE, type Gang as Bewohnergang } from '../bewohner/gang.js';
 import { Gespraechsbild } from './Gespraechsbild.js';
+import { Gespraechskamera, GESPRAECHSNAH_AN } from './Gespraechskamera.js';
 import { blickImGespraech, useTagesgang } from './tagesfigur.js';
 import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spieler/blickneigung.js';
 import { aktionenVon } from '../spieler/eingabe.js';
@@ -155,7 +158,7 @@ import { baueWeiher } from '../world/weiher.js';
 import { istAus } from './abschalter.js';
 import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
-import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt } from '../kampf/Kampfplatz.js';
+import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentenbild, type Regentengegner } from '../kampf/Kampfplatz.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from '../kampf/kampfabschluss.js';
 import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
@@ -164,6 +167,7 @@ import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
 import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
+import { KLEINTIERE } from '../spiel/kleintiere.js';
 import { GELENKARTEN, Gelenktier, Tiervorlauf, tiervorlauf } from './Gelenktier.js';
 import { baueTragehaltung } from '../spieler/tragehaltung.js';
 import { Eimertraeger, freieHaende, type Handlage } from './Eimertraeger.js';
@@ -182,6 +186,7 @@ import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
 import { trittflaeche, trittnetz } from '../world/trittflaeche.js';
 import { baueNahwasser, type Wehrwasser } from '../world/wehrwasser.js';
 import { loeseFuesse, setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
+import { findeLiegende, legeAufBoden } from '../figur/niederlage.js';
 import { PosenTraegheit, Koerperfein, sammleKnochen, elternkarte, teileClip, messeGang, type FeinEingabe } from '../figur/laufzeit.js';
 import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { gangStufen, type Gang } from '../figur/fortbewegung.js';
@@ -225,6 +230,7 @@ import { buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet
 import { regionaleVorkommen, vorkommenSaatId } from '../world/vorkommen-id.js';
 import { einzelvorkommen, type Einzeltier, verteileKreaturen, rueckkehrVorkommen, type Vorkommen, type KreaturSpawn } from '../world/vorkommen.js';
 import { mitZuwanderndenVorkommen, type ZuwanderndesVorkommen } from '../world/zuwandernde-vorkommen.js';
+import type { Kleidungswerte } from '../spiel/kleidung.js';
 import { neueAusdauer, reicht, verbrauche, schritt as ausdauerSchritt,
          KLETTERN_JE_SEK, SPRUNG_KOSTEN, type Ausdauer as Ausdauerzustand } from '../spieler/ausdauer.js';
 import { REITEN_GEHEN, REITEN_RENNEN, REIT_MAX_GRAD } from '../spiel/reiten.js';
@@ -498,7 +504,7 @@ const TAGESLAUF: { zeit: number; name: string }[] = [
   { zeit: 0.78, name: 'abendrot' },
 ];
 if (MITTAG_AN) TAGESLAUF.splice(2, 2, { zeit: .31, name: 'nebelmorgen' }, { zeit: .39, name: 'tag' },
-  { zeit: .53, name: 'mittag' }, { zeit: .68, name: 'klartag' });
+  { zeit: .53, name: 'mittag' }, { zeit: .68, name: 'nachmittag' });
 
 function mischeFarbe(a: string, b: string, t: number): string {
   return '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
@@ -580,6 +586,8 @@ const BODEN_TEILKACHELN_AN = ORTSPARAMETER.get('bodenkacheln') === '1';
 /** D738: Der Boden hat das teuerste Programm und lag bisher unter Gras und Laub schon fertig gerechnet. `?bodenspaet=1` zeichnet ihn
  * nach allem Undurchsichtigen, `2` legt vorher nur seine Tiefe an, damit auch Pflanzen hinter einer Kuppe wegfallen. */
 const BODEN_SPAET = ORTSPARAMETER.get('bodenspaet');
+/** D1062: höchstens so viele Bilder vor der Grafikkarte warten lassen, 0 = keine Grenze. */
+const BILDSTAPEL = liesStapel(ORTSPARAMETER.get('stapel'));
 const BODEN_RANG = BODEN_SPAET === '1' || BODEN_SPAET === '2' ? 500 : 0;
 // Am Wehr umschloss ein einziges Haus- und Gartenbündel den ganzen Sichtkreis.
 // Die Teilung betrifft nur das Zeichnen. Auswahl, Bauhöhe und LOD bleiben gleich.
@@ -2480,6 +2488,8 @@ export interface Naehe {
   /** Richtung relativ zum Blick in Radiant. 0 = geradeaus, positiv = rechts. */
   winkel: number;
   kreatur: string;
+  /** D909: Blickrichtung für den Pfeil zur Pflanze (`ui/Witterung.tsx`). */
+  gier?: number;
 }
 /** So weit muss man sich nach einer Begegnung entfernen, bevor die nächste zählt. */
 const SPERRE_BIS = 14;
@@ -2528,7 +2538,7 @@ export interface Begleitauftrag {
 }
 const _sicht = new THREE.Vector3();
 
-function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, rand, hoeheAn, kollision, begleiter }: {
+function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, kollision, begleiter }: {
   begleiter?: Begleitauftrag;
   vorkommen: Vorkommen[];
   ziel: React.RefObject<THREE.Object3D | null>;
@@ -2544,6 +2554,8 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
   onBegegnung?: (v: Vorkommen, x: number, z: number) => boolean;
   /** Bereits gefangen oder besiegt — steht nicht mehr in der Welt. */
   verbraucht?: ReadonlySet<string>;
+  /** D904: verscheuchte Tiere, sie rennen vom Spieler weg, bis sie aus der Welt genommen werden. */
+  flieht?: ReadonlySet<string>;
   rand: { farbe: string; staerke: number };
 }) {
   const uebrig = useMemo(
@@ -2618,6 +2630,14 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
         continue;
       }
       const dSpieler = Math.hypot(p.x - l.x, p.z - l.z);
+      if (flieht?.has(v.id)) {
+        const dreh = Math.atan2(p.x - l.x, p.z - l.z) - l.kurs;
+        l.kurs += Math.atan2(Math.sin(dreh), Math.cos(dreh)) * Math.min(1, schritt * 8);
+        const weit = KLEINTIERE.flucht.tempo * schritt;
+        [l.x, l.z] = kollision.schiebeRaus(l.x - Math.sin(l.kurs) * weit, l.z - Math.cos(l.kurs) * weit);
+        l.y = hoeheAn(l.x, l.z); l.tempo = 1; l.gang += (1 - l.gang) * Math.min(1, schritt * 8);
+        continue;
+      }
       if (BLEIBT_STEHEN.has(v.kreatur) || v.ruht) { l.tempo = 0; }
       else if (dSpieler < LAUF_AUFMERKEN) {
         l.tempo = 0;
@@ -2684,6 +2704,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
     // mitdrehen, sonst zeigt er nach dem ersten Blickwechsel ins Leere.
     if (naehe?.current) {
       const n = naehe.current;
+      n.gier = gier.current;
       const z = naechste.current;
       if (!z) { n.abstand = Infinity; n.winkel = 0; n.kreatur = ''; }
       else {
@@ -3103,7 +3124,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
     }
     if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
-    if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId);
+    if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId, GESPRAECHSNAH_AN && LAGE.gespraech === ortId ? LAGE.satz : null);
     if (schuerze.current && g) {
       // Nahbereich einschließlich Schatten. In der Ferne nur bei Sicht auf den Wirt.
       g.getWorldPosition(_meldeV);
@@ -4030,6 +4051,7 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf }: {
     let naechster: string | null = null, beste = ORT_AB;
     for (const o of orte) {
       const f = o.tag && LAGE.figuren.get(o.id);
+      if (f && f.zu) continue;
       const [ox, oz] = f ? [f.x, f.z] : lage.current.get(o.id) ?? [o.position[0], o.position[2]];
       const d = Math.hypot(ox - p.x, oz - p.z);
       if (d < beste) { beste = d; naechster = o.id; }
@@ -4255,7 +4277,9 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah }: {
+function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
+  /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
+  kampf?: React.RefObject<Regentenbild | null>;
   ort: [number, number, number];
   /** D843: feste Drehung längs im Bach; ohne sie taucht er und wendet sich ganz zum Spieler (D243). */
   lager?: number;
@@ -4265,6 +4289,7 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah }: {
   geheilt: boolean;
   ziel: React.RefObject<THREE.Object3D | null>;
   onNah?: (nah: boolean) => void;
+  hoeheAn?: (x: number, z: number) => number;
 }) {
   const bodenliegend = WELTLOOK_AN && kreatur === 'brutmutter';
   const silhouette = useMemo(() => bodenliegend && gestalt ? baueBrutmutterSilhouette() : null, [bodenliegend, gestalt]);
@@ -4281,6 +4306,7 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah }: {
   const uhr = useRef(0);
 
   const tauchen = useRef(1);
+  const hub = useRef<number | null>(null);
   const wehrlage = useRef<Wehrlage>('fern');
   const blick = useRef<number | null>(null);
 
@@ -4310,6 +4336,18 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah }: {
       const zu = lager === undefined || blick.current === null ? 0 : Math.atan2(Math.sin(blick.current - lager), Math.cos(blick.current - lager));
       gruppe.current.rotation.y = lager === undefined ? (blick.current ?? 0) + Math.sin(uhr.current * 0.22) * 0.12
         : lager + Math.max(-.12, Math.min(.12, zu)) + Math.sin(uhr.current * .22) * .02;
+      const k = kampf?.current;
+      if (k) {
+        // D905: Platzhalter, bis es Bewegungen gibt. Er hebt sich beim Ausholen, lehnt sich ins Ziel und sackt offen weg.
+        const g = gruppe.current, zug = (soll: number, ist: number) => ist + (soll - ist) * Math.min(1, dt * 8);
+        const neigt = Math.atan2(Math.sin(k.ziel - k.achse), Math.cos(k.ziel - k.achse));
+        const holtAus = k.phase === 'vorlauf' || k.phase === 'aktiv', offen = k.phase === 'betaeubt' || k.phase === 'gefallen';
+        g.position.x = k.x; g.position.z = k.z;
+        g.position.y = zug(darstellung[1] + (hoeheAn && !lager ? hoeheAn(k.x, k.z) - hoeheAn(ort[0], ort[2]) : 0) + (holtAus ? .35 * k.anteil : offen ? -.3 : 0), hub.current ?? g.position.y);
+        hub.current = g.position.y;
+        g.rotation.y = k.achse + (holtAus ? Math.max(-.14, Math.min(.14, neigt)) * k.anteil : 0);
+        g.rotation.z = zug(offen ? .14 : 0, g.rotation.z);
+      } else { hub.current = null; gruppe.current.rotation.z = 0; }
     }
     if (!p || !onNah) return;
     const nah = abstand <= REGENT_AB;
@@ -4842,8 +4880,10 @@ type Laufschritt = {
 };
 
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
-function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
+function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
                    gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
+  /** D906: Faktor der Kleidung auf die Erholung der Ausdauer. */
+  erholung?: number;
   wehrwasser?: Wehrwasser;
   beckenRahmen?: BeckenRahmen;
   beckenStufe?: Beckenstufe;
@@ -5252,7 +5292,7 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
       klettert.current ? KLETTERN_JE_SEK
       : schwimmt ? (mitTauchzeug ? 0 : SCHWIMMEN_JE_SEK)
       : watet && laenge > 0.1 ? WATEN_JE_SEK
-      : 0);
+      : 0, erholung);
 
     // Schrittfrequenz aus der tatsächlichen Geschwindigkeit: Wer rennt, macht
     // schnellere Schritte, nicht dieselben Schritte schneller hintereinander.
@@ -5497,7 +5537,8 @@ function trageAmKoerper(scene: THREE.Object3D, w: Record<'klinge' | 'axt' | 'spe
   const lagen = {
     speer: { knochen: ['spine_03', 'Chest'], ...(held ? SPEERTRAGE
       : { dir: [-0.36, 0.93, 0], mitte: [0.0, 1.28, 0.16], auf: 0.55 } as const) },
-    axt: { knochen: ['spine_03', 'Chest'], dir: [0.42, 0.9, 0], mitte: [0.0, 1.22, 0.2], auf: 0.36 },
+    // D923: Dicke Kleidung (Kapuze) bringt ihren Abstand im Modell mit, sonst steckt der Stiel im Stoff.
+    axt: { knochen: ['spine_03', 'Chest'], dir: [0.42, 0.9, 0], mitte: [0.0, 1.22, (scene.userData.axtTiefe as number | undefined) ?? 0.2], auf: 0.36 },
     klinge: { knochen: ['pelvis', 'Hips'], dir: [0.1, -0.94, 0.32], mitte: [-0.2, 0.86, 0.06], auf: 0.25 },
   } as const;
   scene.updateMatrixWorld(true);
@@ -5672,6 +5713,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // Gestartet wird Idle im Effekt unten, nicht hier (G-137).
     return { idle, walk, run, schlag, axt, rolle, treffer, tod, aktiv: idle as THREE.AnimationAction };
   }, [mixer, animations]);
+  const liegende = useMemo(() => (held ? findeLiegende(scene) : null), [held, scene]);
   /**
    * D457: Laufzeit der Bewegung (`src/figur/`) — Inertialisierung der Wechsel, Gang ans Tempo gekoppelt, Ebenen,
    * Körper über den Clips. Nur für die Gestalten mit dem Skelett `RIG_MENSCH`; die alte Wanderin (`?figur=alt`)
@@ -6320,7 +6362,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         e.steht = art === 'stand' || art === 'hut';
         // (D458: in der Landung steht sie nicht ruhig — kein Atemhub über dem Federn.)
         e.hoeheAn = FUESSE_AN ? hoeheAn : undefined;
-        e.fuesse = fusskontaktErlaubt && sitz.current < 0.01;
+        // D951: Im Fall stehen keine Füsse mehr, der ganze Leib liegt auf (`figur/niederlage.ts`).
+        e.fuesse = fusskontaktErlaubt && sitz.current < 0.01 && art !== 'fall';
         // Standfüsse halten nicht, wo die Füsse das Tempo nicht abdecken (Rennen ohne Sprintclip): Halten und Loslassen
         // im Wechsel wäre ein Stottern, schlimmer als das Gleiten.
         e.halten = art !== 'rolle' && art !== 'fall' && art !== 'treffer' && art !== 'luft' && Math.abs(L.messung.gleiten) < 0.05;
@@ -6369,6 +6412,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       }
     } else if (reiter.current) {
       reiter.current.position.y = 0;
+      if (fein && liegende && hoeheAn && art === 'fall') legeAufBoden(liegende, reiter.current, hoeheAn);
     }
     const g = gruppe.current;
     // Der Landpfad hat die sichtbare Hüfte bereits gesetzt. Die Wasserpose dreht um das Weltlot,
@@ -6846,6 +6890,8 @@ export interface RegionsSzeneProps {
   begleiter?: Begleitauftrag;
   /** Bereits gefangene oder besiegte Vorkommen. */
   verbraucht?: ReadonlySet<string>;
+  /** D904: verscheuchte Tiere auf der Flucht. */
+  flieht?: ReadonlySet<string>;
   fadenwirt?: string;
   befallen?: (id: string) => boolean;
   onBegegnung?: (v: Vorkommen, x: number, z: number) => boolean;
@@ -6952,6 +6998,9 @@ export interface RegionsSzeneProps {
   /** Wer auf dem Platz steht (D169/D170): zwei Arten, je Platz eine. */
   kampfAufstellung?: readonly GegnerArt[];
   marionettenkampf?: boolean;
+  kampfVerhaertet?: { leben: number; schaden: number };
+  /** D905: Der Regent dieser Region kämpft in Echtzeit (`?regenten=1`). */
+  regentenkampf?: Omit<Regentengegner, 'ort' | 'bild'>;
   wildtierOrt?: readonly [number, number];
   /** Begegnung in der Welt (D175): Ausgang melden statt neu aufstellen; seit D417 mit Bericht je Gegner. */
   kampfEnde?: (sieg: boolean, bericht: Kampfbericht) => void;
@@ -6959,6 +7008,10 @@ export interface RegionsSzeneProps {
   kampfRueckzug?: (meldung: Extract<Kampfmeldung, { art: 'rueckzug' }>) => void;
   /** D417: Marke aus dem Spielstand (Ladungen, Fassung, Reinkultur) — ohne Angabe eine volle (Übungsplatz). */
   kampfMarke?: { ladung: number; fassung: number; reinkultur?: boolean };
+  /** D903: Sudflasche für den Kampf in der Welt. */
+  /** D906: getragene Kleidung (`spiel/kleidung.ts`), nur mit `?kleidung=1`. */
+  kleidung?: Readonly<Kleidungswerte>;
+  kampfFlasche?: { schlucke: number; staerke: number; onSchluck: () => void; nachheilung?: { anteil: number; dauerS: number; schlucke: number } };
   /** Schmiedestufen der Waffen (D177). */
   waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein' };
   /** Begegnung bei Nacht (D179). */
@@ -6976,10 +7029,10 @@ export interface RegionsSzeneProps {
 
 export function RegionsSzene({
   welt: rohWelt, tageszeit = 0.26, spielerRef, onMessung,
-  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, eimer, begleiter, befallen, verbraucht, onBegegnung, naehe,
+  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
-  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
+  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
 }: RegionsSzeneProps) {
   useLayoutEffect(() => {
     if (angehalten && sprintAktiv) sprintAktiv.current = false;
@@ -7256,6 +7309,11 @@ export function RegionsSzene({
     [regent, regentLager, feld],
   );
 
+  const regentenbild = useRef<Regentenbild | null>(null);
+  const regentengegner = useMemo(() => (regentenkampf && regentOrt
+    ? { ...regentenkampf, bild: regentenbild, ort: { x: regentOrt[0], z: regentOrt[2], achse: regentLager?.drehung ?? 0 } } : undefined), [regentenkampf, regentOrt, regentLager]);
+  useEffect(() => { if (!regentengegner) regentenbild.current = null; }, [regentengegner]);
+
   const funde = useMemo(
     () => (fundstellen ?? []).map(f => ({
       id: f.id,
@@ -7322,6 +7380,7 @@ export function RegionsSzene({
       gl={{ antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance' }}
     >
       <Pausenuhr />
+      {BILDSTAPEL > 0 && <Stapelgrenze grenze={BILDSTAPEL} />}
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
         sonne: s.sonne, sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof,
         atmosphaere: s.atmosphaere }}>
@@ -7366,7 +7425,7 @@ export function RegionsSzene({
           weite={qualitaet.weite} rechteckig={beckenFern} />}
       {pegellatte && <FesteNetze><primitive object={pegellatte.netz} /></FesteNetze>}
       <Gespraechsbild spieler={ref} hoeheAn={(x, z) => trittflaeche(feld).hoehe(x, z)} />
-      <Spieler feld={feld} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
+      <Spieler erholung={kleidung?.erholung} feld={feld} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
                ziel={ref} gier={gier} neigung={neigung}
                schritt={schritt} kollision={kollision} ausdauer={kraft} sprintAktiv={sprintAktiv}
                reitet={reitetRef} gleiterFrei={gleiterRef} onGleiten={onGleiten}
@@ -7379,7 +7438,7 @@ export function RegionsSzene({
           <Kampfplatz ziel={ref} gier={gier} feld={feld} kollision={kollision}
                       ausdauer={kraft} gesperrt={kampfSperre} stand={kampfStand} figur={kampfFigur}
                       waffenwahl={waffenwahl} rollenzustand={rollenzustand} lebensvorrat={lebensvorrat}
-                      zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
+                      zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} verhaertet={kampfVerhaertet} regent={regentengegner} kleidung={kleidung} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} flasche={kampfFlasche} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
                       abschluss={kampfAbschluss}
                       onRueckzug={kampfRueckzug} rueckzugSichtweite={kampfRueckzug ? KREATUR_SICHT : undefined}
                       key={kampfAbschluss?.kennung ?? (kampfEnde ? `welt-${kampfAufstellung?.join(',')}` : 'platz')} />
@@ -7409,7 +7468,7 @@ export function RegionsSzene({
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} lager={regentLager?.drehung} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} />
+        <Regentenort ort={regentOrt} lager={regentLager?.drehung} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />
@@ -7417,11 +7476,12 @@ export function RegionsSzene({
       {vorkommen.length > 0 && (
         <>{BAUVORLAUF_AN && <Tiervorlauf arten={gelenkarten} />}
         <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
-                   naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht}
+                   naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht} flieht={flieht}
                    rand={randlicht}
                    hoeheAn={trittflaeche(feld).hoehe} kollision={kollision} /></>
       )}
       <Kamera ziel={ref} gier={gier} neigung={neigung} feld={feld} kollision={kollision} kampf={kampfFigur} />
+      {GESPRAECHSNAH_AN && !KAMERA_MESSLAUF && <Gespraechskamera spieler={ref} versperrt={() => kameraVersperrt(kollision, (x, z) => hoeheAufFlaeche(feld, x, z))} />}
       <EzBaumProbe ziel={ref} lokal={HOF_GRUEN_AN} milbinger={MILBINGERLICHT_AN && !!wiesenbereich} />
       {LOOK_FELS_AN && !istAus('kronen') && !(SCAN_BAEUME_AN && BAUWERKE.some(b => b.name === 'felsmulde' && (b.dateien.includes('baeume') || (SCAN_BUESCHEL_AN && b.dateien.includes('bueschel'))))) && <Suspense fallback={null}><Rahmenkronen hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} /></Suspense>}
       {/* D210: Bloom und Lichtschaechte (ADR-0012, Hebel 6); `?bloom=0`, `?schacht=0` zum Vergleich. */}

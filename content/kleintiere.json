@@ -2,5 +2,6 @@
   "arten": ["alpenmurmel", "firnhase", "linsenuhu", "myzelmolch", "schneehuhn", "sporenhahn", "trafomarder"],
   "schrecktempo": 5,
   "beruhigungS": 6,
-  "dauerS": 2
+  "dauerS": 2,
+  "flucht": { "tempo": 6, "dauerS": 6 }
 }

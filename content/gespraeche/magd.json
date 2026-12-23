@@ -194,6 +194,160 @@
           "lage": "voll"
         },
         {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "getoetet"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-bringen-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "voll"
+        },
+        {
+          "art": "finde",
+          "fragment": "eimer"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "ausgang",
+            "begegnung": "wolf",
+            "was": "gereinigt"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-bringen-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "leer"
+        },
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "getoetet"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-leer-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "leer"
+        },
+        {
+          "art": "finde",
+          "fragment": "eimer"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "ausgang",
+            "begegnung": "wolf",
+            "was": "gereinigt"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-tot"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-geht"
+          }
+        }
+      ],
+      "knoten": "wasser-leer-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "voll"
+        },
+        {
           "art": "auftrag",
           "auftrag": "mulde",
           "lage": "abgeholt"
@@ -1149,6 +1303,94 @@
         }
       ]
     },
+    "wasser-bringen-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie deutet auf den Boden neben sich."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Den Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "ausgang",
+              "begegnung": "wolf",
+              "was": "getoetet"
+            }
+          ],
+          "nach": "nach-tot",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            }
+          ]
+        },
+        {
+          "text": "[Den Eimer hinstellen.]",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "ausgang",
+                "begegnung": "wolf",
+                "was": "getoetet"
+              }
+            }
+          ],
+          "nach": "nach-umgangen",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            }
+          ]
+        },
+        {
+          "text": "[Das Wasser ausschütten.]",
+          "wenn": [
+            {
+              "art": "ausgang",
+              "begegnung": "wolf",
+              "was": "getoetet"
+            }
+          ],
+          "nach": "ausgeschuettet",
+          "folgen": [
+            {
+              "art": "merke",
+              "merker": "wolf-tot"
+            }
+          ]
+        },
+        {
+          "text": "[Das Wasser ausschütten.]",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "ausgang",
+                "begegnung": "wolf",
+                "was": "getoetet"
+              }
+            }
+          ],
+          "nach": "ausgeschuettet",
+          "folgen": [
+            {
+              "art": "merke",
+              "merker": "wolf-geht"
+            }
+          ]
+        }
+      ]
+    },
     "wasser-leer": {
       "fassungen": [
         {
@@ -1169,6 +1411,49 @@
           "zeilen": [
             {
               "sagt": "Der war aber einmal voller, oder?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich gehe noch einmal.“",
+          "nach": "leer-nochmal"
+        },
+        {
+          "text": "[Hinstellen, was noch da ist.]",
+          "wenn": [
+            {
+              "art": "ausgang",
+              "begegnung": "wolf",
+              "was": "getoetet"
+            }
+          ],
+          "nach": "rest-tot"
+        },
+        {
+          "text": "[Hinstellen, was noch da ist.]",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "ausgang",
+                "begegnung": "wolf",
+                "was": "getoetet"
+              }
+            }
+          ],
+          "nach": "rest-geht"
+        }
+      ]
+    },
+    "wasser-leer-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie kippt den Eimer zu sich her und schaut hinein."
             }
           ]
         }

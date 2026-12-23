@@ -24,4 +24,7 @@ const gesehen = new WeakSet<THREE.Material>();
 assert.equal(deckeKarten(szene, gesehen), 1);
 assert(karte.alphaToCoverage && !stein.alphaToCoverage && !glas.alphaToCoverage);
 assert.equal(deckeKarten(szene, gesehen), 0, 'zweiter Durchgang übersetzt nichts neu');
+// Die Zwischenbilder von SMAA sind in three privat. Heißen sie einmal anders, soll das hier auffallen und nicht im Spiel.
+const { SMAAPass } = await import('three/examples/jsm/postprocessing/SMAAPass.js');
+assert('_edgesRT' in SMAAPass.prototype || /this\._edgesRT = .*[^]*this\._weightsRT = /.test(SMAAPass.toString()));
 console.log('kantenglaettung: ok');

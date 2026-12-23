@@ -8,6 +8,8 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+**Eingebaut am 23.12.2026 (D948):** Der Sammelpatch aus Paket 23 bis 29 ist drin, die Patchdatei ist gelöscht. Hinweise auf `cloud-einbau.patch` unten sind Geschichte.
+
 ## Paket 29 — Einsicht und drei Techniken (D909), 23.12.2026
 
 **Commit:** Betreff „D909“.

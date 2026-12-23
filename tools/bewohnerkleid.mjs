@@ -7,7 +7,7 @@ import { gewichte, ladeSkelett, mische, normalen, raster, spannweite, traeger, v
 import { BEWOHNER, masse, trenneBeine } from './bewohnerschnitt.mjs';
 import { buegle, glatterRand, haende, knopf, krume, lade, mischeFarbe, raender, saum, zu } from './magdkleid.mjs';
 import { kartenflaeche, naht, stueck } from './gaengerkleid.mjs';
-import { band, gewichteVon, hemdkragen, netz, richteAus, verbinde } from './magdteile.mjs';
+import { band, gewichteVon, hebeKragen, hemdkragen, netz, richteAus, saumRein, unterBlatt, verbinde } from './magdteile.mjs';
 
 const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const sub = (a, b) => a.map((v, k) => v - b[k]), plus = (a, b, t = 1) => a.map((v, k) => v + b[k] * t), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], laenge = a => Math.hypot(...a), eins = a => { const l = laenge(a) || 1; return a.map(v => v / l); };
@@ -20,8 +20,8 @@ export const BEWOHNERLAGEN = {
   wirt: [['Hemd', .11], ['Hose', .14], ['Leder', .28], ['Leinen', .12], ['Metall', .2]],
   alte: [['Strick', .12], ['Rippe', .12], ['Leder', .28], ['Leinen', .13], ['Hemd', .1]],
 };
-/** Kragen und Hals gegenüber der Magd: Halsweite, Höhe, `eng` siehe `hemdkragen`. Der Männerkopf sitzt 5 cm höher auf dem Skelett, sein Halsansatz 3 cm. */
-export const KRAGENMASS = { bursche: { m: 1.06, dy: .045, eng: 1 }, wirt: { m: 1.08, dy: .043, eng: 1 } };
+/** Kragen und Hals gegenüber der Magd: Halsweite, Höhe, `eng` und `ende` siehe `hemdkragen`. Der Männerkopf sitzt 5 cm höher auf dem Skelett, sein Halsansatz 3 cm. */
+export const KRAGENMASS = { bursche: { m: 1.06, dy: .045, eng: 1, ende: .5 }, wirt: { m: 1.08, dy: .043, eng: 1, ende: .38 } };
 /** Gemessen an Flos Ganzbildern (23.12.2026): erste Fassung zeigte die Hose 2,4-mal, das Hemd 1,3-mal so hell. Kohlegrau bleibt heller als im Foto (dort 1,7 %), sonst wird es im Spielschatten schwarz. */
 const FARBEN = {
   bursche: { hemd: '#978b78', hose: '#443a30', flick: ['#7d6f56', '#5a4c3a'], leder: '#4b372a', guertel: '#3b2519', knopf: '#c2b8a3', garn: '#8d7d61' },
@@ -57,6 +57,13 @@ function mitgezogen(vor, k, weit = .05) {
   return { ...k, P: k.P.map((p, i) => { if (am.has(i)) return p; const g = nah(p); if (!g.length) return p; let s = 0, v = [0, 0, 0]; for (const [d, j] of g) { const w = 1 / (d + .002) ** 2; s += w; v = plus(v, R[j].d, w); } return plus(p, v, stufe(weit, .004, g[0][0]) / s); }) };
 }
 /** Schneidet Flächen heraus, deren Mitte `weg` erfüllt. */
+/** Vierecke in je vier teilen. Entlang der groben Körperflächen geschnitten stand der Halsausschnitt in Zacken (D932). */
+function vierteln(t) {
+  const P = t.P.map(p => [...p]), N = t.N.map(n => [...n]), G = t.G.map(g => g), neu = new Map();
+  const mitte = ids => { const s = [...ids].sort((a, b) => a - b).join(); if (neu.has(s)) return neu.get(s); const m = new Map(), n = ids.length; for (const i of ids) for (const [k, w] of t.G[i]) m.set(k, (m.get(k) ?? 0) + w / n);
+    P.push([0, 1, 2].map(k => ids.reduce((x, i) => x + t.P[i][k], 0) / n)); N.push(eins([0, 1, 2].map(k => ids.reduce((x, i) => x + t.N[i][k], 0)))); const g = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), l = g.reduce((x, e) => x + e[1], 0); G.push(g.map(([k, w]) => [k, w / l])); neu.set(s, P.length - 1); return P.length - 1; };
+  return { P, N, G, F: t.F.flatMap(q => { const z = mitte(q), k = q.map((a, i) => mitte([a, q[(i + 1) % q.length]])); return q.map((a, i) => [a, k[i], z, k[(i + q.length - 1) % q.length]]); }) };
+}
 function schneide(k, weg) { const f = k.F.map((_, i) => i).filter(i => !weg([0, 1, 2].map(c => k.F[i].reduce((s, e) => s + k.P[e][c], 0) / k.F[i].length), i)), v = verdichte(f.map(i => k.F[i]), k.P); return { P: v.P, F: v.F, G: v.von.map(i => k.G[i]), karte: f.map(i => k.karte[i]) }; }
 
 // ---- Schnürstiefel. Je Stütze: Vorderkante (z, y), Hinterkante bzw. Sohle (z, y), halbe Breite.
@@ -127,7 +134,7 @@ export async function bewohnerkleid(name, ordner = 'assets/kleid/' + name) {
     const oben = spitz + .004, un = m.bund + .012; haut([stueck(H.ort, (s, f) => [(s - .5) * .032, un + (oben - un) * f], (s) => .0026 + .0006 * Math.abs(2 * s - 1), 4, 30)], H, 0, p => fH(p).map(v => v * 1.04), 'Leiste');
     for (let y = oben - .012; y > un; y -= .082) { const o = am(H, 0, y, .003); if (o) knoepfe.push(knopf(o.p, o.n)); }
     // Kragen im Mass der Magd gerechnet und zurückgelegt.
-    const K = KRAGENMASS[name], M = .034, zur = p => [p[0] / K.m, p[1] - K.dy, M + (p[2] - M) / K.m], aus = p => [p[0] * K.m, p[1] + K.dy, M + (p[2] - M) * K.m], Hb = her(H), f = { P: Hb.P.map(zur), N: normalen(Hb.F, Hb.P) }; return { H, kragen: weitere => { const kr = hemdkragen([f, ...weitere.map(w => { const b = her(w); return { P: b.P.map(zur), N: normalen(b.F, b.P) }; })], f, K.eng), g = { ...kr, P: kr.P.map(aus) }; lege('Hemdkragen', g, gewichteVon(g.P, t), 0, p => fH(p).map(v => v * 1.03)); } };
+    const K = KRAGENMASS[name], M = .034, zur = p => [p[0] / K.m, p[1] - K.dy, M + (p[2] - M) / K.m], aus = p => [p[0] * K.m, p[1] + K.dy, M + (p[2] - M) * K.m], Hb = her(H), f = { P: Hb.P.map(zur), N: normalen(Hb.F, Hb.P) }; return { H, kragen: weitere => { const kr = hemdkragen([f, ...weitere.map(w => { const b = her(w); return { P: b.P.map(zur), N: normalen(b.F, b.P) }; })], f, K), g = { ...kr, P: kr.P.map(aus) }; const offen = hebeKragen(g, ['Hemd', 'Leiste', 'Weste'].map(e => teile.get(e)).filter(Boolean)); if (offen) console.log('Kragen: noch', offen, 'Ecken davor'); for (const e of ['Hemd', 'Weste']) { const n = teile.get(e); if (n) n.idx = saumRein(n); } lege('Hemdkragen', g, gewichteVon(g.P, t), 0, p => fH(p).map(v => v * 1.03)); } };
   };
 
   if (name === 'bursche') {
@@ -156,8 +163,10 @@ export async function bewohnerkleid(name, ordner = 'assets/kleid/' + name) {
     stiche.push(...naht(U.ort, (s, f) => [.2 + .017 * (2 * s - 1), .5 + .022 * (2 * f - 1)], 4)); // gestopfte Stelle
     const spann = spannweite(her(U).P.filter(p => p[1] > 1.03)), bd = band(Array.from({ length: 81 }, (_, i) => { const w = -Math.PI + i / 80 * 2 * Math.PI, r = spann(1.052, w) + .001; return { p: [Math.sin(w) * r, 1.056, .02 - Math.cos(w) * r], n: [Math.sin(w), 0, -Math.cos(w)] }; }), .042); lege('Rockbund', bd, gewichteVon(bd.P, t), L('Leinen'), p => fR(p).map(v => v * 1.1), .3);
     // Schwarzes Oberteil im offenen Ausschnitt und Strümpfe: Träger der Kleidung, wenige Millimeter über der Haut.
-    const huelle = (teil, wahl, weit, lage, farbe, runden, tief) => { const v = verdichte(t.F.filter(q => wahl([0, 1, 2].map(k => q.reduce((x, i) => x + t.P[i][k], 0) / 4))), t.P), k = saum(glatterRand({ P: v.P.map((p, i) => plus(p, t.N[v.von[i]], weit)), F: v.F, G: v.von.map(i => t.G[i]), karte: v.F.map(q => q.map(i => [Math.atan2(v.P[i][0], -(v.P[i][2] - .02)) * .15, v.P[i][1]])) }, runden), .0018, .006); lege(teil, k, k.G, lage, farbe, tief); };
-    huelle('Oberteil', c => c[1] > 1.02 && Math.abs(c[0]) < .13 && c[2] < .02 + .04 * stufe(1.45, 1.48, c[1]) && c[1] < 1.462 + 1.1 * Math.max(0, Math.abs(c[0]) - .045), .006, L('Hemd'), matt(T.oben, .05, .3, 4), 16, p => .3 * stufe(1.4, 1.33, p[1]));
+    const huelle = (teil, wahl, weit, lage, farbe, runden, tief) => { const fein = vierteln(t), v = verdichte(fein.F.filter(q => wahl([0, 1, 2].map(k => q.reduce((x, i) => x + fein.P[i][k], 0) / 4))), fein.P), k = saum(glatterRand({ P: v.P.map((p, i) => plus(p, fein.N[v.von[i]], weit)), F: v.F, G: v.von.map(i => fein.G[i]), karte: v.F.map(q => q.map(i => [Math.atan2(v.P[i][0], -(v.P[i][2] - .02)) * .15, v.P[i][1]])) }, runden), .0018, .006); lege(teil, k, k.G, lage, farbe, tief); };
+    // D932: Über den Schultern läuft es rund um den Hals. Vorher hörte es dort auf, hinter dem Kragen lagen ein schwarzer Zipfel und Haut.
+    huelle('Oberteil', c => c[1] > (c[2] < .02 ? 1.02 : 1.36) && c[1] < 1.53 && Math.abs(c[0]) < .13 && Math.hypot(c[0], (c[2] - .018) * (c[2] > .018 ? 1.5 : 1.25)) > .076, .008, L('Hemd'), matt(T.oben, .05, .3, 4), 40, p => .3 * stufe(1.4, 1.33, p[1]));
+    { const n = teile.get('Oberteil'), vor = n.idx.length, jb = her(J); n.idx = unterBlatt(n, { P: jb.P, F: jb.F.filter(q => jb.P[q[0]][1] > 1.3 && jb.P[q[0]][1] < 1.468 && jb.P[q[0]][2] > .06 && Math.abs(jb.P[q[0]][0]) < .2) }); console.log('Oberteil unter der Jacke fort', (vor - n.idx.length) / 3, 'Dreiecke'); } // Am Schulterblatt stach es als schwarze Flecken durch den Strick (D935).
     huelle('Struempfe', c => c[1] < .52 && c[1] > .13, .004, L('Hemd'), matt(T.strumpf, .05, .3, 7), 4, .3); stiefel();
   }
   const kn = verbinde(knoepfe), grund = teile.get(name === 'wirt' ? 'Weste' : name === 'alte' ? 'Jacke' : 'Hemd'); if (kn.F.length) { const P = []; for (let i = 0; i < grund.steh.length; i += 3) P.push(grund.steh.slice(i, i + 3)); const ecken = P.map((_, i) => [0, 1, 2, 3].map(k => [[...nr].find(([, v]) => v === grund.gel[4 * i + k])?.[0], grund.gew[4 * i + k]]).filter(e => e[1] > 1e-3)), k = { nah: raster(P), G: ecken }; auf('Knoepfe', kn, k, L('Leder'), () => zu(T.knopf)); }

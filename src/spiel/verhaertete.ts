@@ -8,7 +8,7 @@
  * Die ID beginnt mit `verhaertet:`, so zählt `marke.ts` die Läuterung. Für Aufträge zählt ein Verhärteter nicht als
  * gewöhnliches Tier seiner Art. Die Heilung der Region erreicht ihn nicht: Er ist über die Rückführung hinaus.
  *
- * In der Welt steht er erst mit dem Einbau am Mac (`docs/UEBERGABE_CLOUD.md`, Paket 18). Ohne three.js und React.
+ * In der Welt steht er nur mit `?verhaertete=1`, Vorgabe aus. Ohne three.js und React.
  */
 import VERHAERTETE_ROH from '../../content/verhaertete.json';
 import { Verhaertete, type Verhaerteter } from '../data/schema.js';

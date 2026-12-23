@@ -235,8 +235,8 @@ export const MULDENSTOFF_AN = suche.get('muldenstoff') === '1';
 export const UFERLICHT_AN = suche.get('uferlicht') === '1';
 /** D758: Sonne und Mond auf ihrer wirklichen Bahn. Fehlerbehebung, deshalb Vorgabe an; `?sonnenlauf=0` zeigt die alten Punkte. */
 export const SONNENLAUF_AN = typeof location === 'undefined' || new URLSearchParams(location.search).get('sonnenlauf') !== '0';
-/** D758: Nebelmorgen am Morgen statt um 12:30 Uhr, dafür Mittag und Nachmittag. Vorgabe aus (Bildregel); `?mittag=1`. */
-export const MITTAG_AN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mittag') === '1';
+/** D758: Nebelmorgen am Morgen statt um 12:30 Uhr, dafür Mittag und Nachmittag. Von Flo freigegeben, Vorgabe an; `?mittag=0` und das alte Licht `?taglicht=0` zeigen vorher. */
+export const MITTAG_AN = TAGLICHT_AN && suche.get('mittag') !== '0';
 /** D755: Haufenwolken mit Sonnenseite und Schattenbauch, Blau dazwischen. Vorgabe aus (Bildregel); `?haufenwolken=1`. */
 export const HAUFENWOLKEN_AN = suche.get('haufenwolken') === '1';
 /** D755: dichte, bewegte Kronen aus Zweigkarten statt 115 Büschelkarten je Baum. Vorgabe aus (Bildregel); `?kronendicht=1`. */

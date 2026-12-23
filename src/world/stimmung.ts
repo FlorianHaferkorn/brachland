@@ -449,6 +449,9 @@ STIMMUNG.klartaghof = { ...STIMMUNG.klartag, sonnenstand: STIMMUNG.zielbildfels.
 /** D754: Über dem nassen Moor steht der Dunst nah wie bisher. Mit 900 m Sicht verlor es ihn. */
 STIMMUNG.klartagmoor = { ...STIMMUNG.klartag, nebelNah: STIMMUNG.zielbild.nebelNah, nebelFern: STIMMUNG.zielbild.nebelFern };
 if (TAGLICHT_AN) STIMMUNG.tag = AKTIVE_REGION === 'fahlmoos' ? STIMMUNG.klartagmoor : STIMMUNG.klartag;
+/** D758: Der Nachmittag hat das Licht des Vormittags, die Sonne steht woanders. Über dem Moor bleibt der Dunst auch mittags nah. */
+STIMMUNG.nachmittag = STIMMUNG.tag;
+if (AKTIVE_REGION === 'fahlmoos') STIMMUNG.mittag = { ...STIMMUNG.mittag, nebelNah: STIMMUNG.zielbild.nebelNah, nebelFern: STIMMUNG.zielbild.nebelFern };
 /**
  * Probe D218: **weitsicht** — `zielbild` mit fast dreifacher Sichtweite (Ledger A-12, Option b).
  * **Nicht im Tageslauf**, nur per `?stimmung=weitsicht`. Soulframe (ADR-0012) staffelt über

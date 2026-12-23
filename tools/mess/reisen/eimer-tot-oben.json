@@ -2,7 +2,7 @@
   {"gehe": "dorf-magd", "annehmen": ["der-kleine-eimer"]},
   {"wolf": "toeten"},
   {"fund": "eimer-am-becken"},
-  {"gehe": "dorf-magd", "abschliessen": ["der-kleine-eimer"], "antworten": ["großen Eimer", "stand oben"]},
+  {"gehe": "dorf-magd", "abschliessen": ["der-kleine-eimer"], "antworten": ["Eimer hinstellen", "Hinstellen, was", "stand oben"]},
   {"gehe": "unterstand-mitte", "raste": true},
-  {"gehe": "dorf-magd", "antworten": ["Tragen", "Warten"]}
+  {"gehe": "dorf-magd", "antworten": ["Eimer hinstellen", "Tragen", "Warten"]}
 ]

@@ -110,12 +110,22 @@
     "dorf-alte": {
       "platz": "bach",
       "text": "Sie zählt die Schritte zum Wasser und kommt jedes Mal auf eine andere Zahl. Gestern, sagt sie, hatte die Magd noch zwei Eimer.",
-      "beimWolf": "beim-wolf"
+      "beimWolf": "beim-wolf",
+      "abend": {
+        "platz": "tuer",
+        "ab": 0.81,
+        "bis": 0.19
+      }
     },
     "dorf-bursche": {
       "platz": "bach",
       "text": "Er trägt der Alten das Wasser und redet dabei weiter. Gestern war ich ein Stück oben, wegen Holz. Da hört man den Wolf. Also, bellen tut er nicht, nur gehen, und immer gleich schnell. Obacht, das schwappt.",
-      "beimWolf": "beim-wolf"
+      "beimWolf": "beim-wolf",
+      "abend": {
+        "platz": "tuer",
+        "ab": 0.85,
+        "bis": 0.19
+      }
     }
   },
   "eimer": {

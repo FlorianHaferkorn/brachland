@@ -29,6 +29,8 @@ export interface Aufenthalt {
   gefuehrt?: true;
   /** Schaut in `drehung`, auch wenn der Spieler vor ihr steht oder sie anspricht (D872). */
   blickt?: true;
+  /** Im Haus und nicht anzusprechen (D878). */
+  zu?: true;
 }
 
 const abstand = (a: Punkt, b: Punkt) => Math.hypot(a[0] - b[0], a[1] - b[1]);

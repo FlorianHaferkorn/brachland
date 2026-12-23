@@ -647,7 +647,9 @@ export const Stueck = z.object({
    */
   plaetze: z.record(z.string(), z.object({ platz: z.string(), text: z.string().max(400).optional(),
     /** D868: Platz am Tag, an dem der Gereinigte nachgekommen ist. Von dort tritt er bis auf `vertraut` an den Wolf heran. */
-    beimWolf: z.string().optional() }).strict()),
+    beimWolf: z.string().optional(),
+    /** D878: Ab `ab` geht er zu diesem Platz und ist dort im Haus, ab `bis` kommt er zurück. Anteile des Tages. */
+    abend: z.object({ platz: z.string(), ab: z.number().min(.5).max(1), bis: z.number().min(0).max(.5) }).strict().optional() }).strict()),
   eimer: Eimer.optional(),
   geleit: Geleit.optional(),
   /** Was herunterkommt, wenn der Wolf tot ist. */
@@ -2041,6 +2043,7 @@ export const Kleintiere = z.object({
   schrecktempo: z.number().positive().describe('m/s; wer schneller herankommt, schreckt das Tier auf'),
   beruhigungS: z.number().positive(),
   dauerS: z.number().positive().describe('so lange hält die Marke'),
+  flucht: z.object({ tempo: z.number().positive().describe('m/s'), dauerS: z.number().positive() }).strict().describe('D904: so läuft ein verscheuchtes Tier davon'),
 }).strict();
 
 /**
@@ -2267,6 +2270,17 @@ export const GegnerDaten = z.object({
     'reinigen nur bei Tieren (mit elemente) oder freiwillig befallenen Menschen (D385)')
   .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
 export type GegnerDaten = z.infer<typeof GegnerDaten>;
+
+/** D903: Trinken im Kampf (`content/trinken.json`). Zeiten in Sekunden. */
+export const TrinkenDaten = z.object({
+  /** Vom Ansetzen bis der Schluck unten ist. Bis dahin bricht ein Treffer ab. */
+  bisSchluck: z.number().gt(0).max(4),
+  /** Danach, durch eine Rolle abkürzbar. */
+  absetzen: z.number().min(0).max(2),
+  /** Kostet ein abgebrochener Schluck trotzdem? */
+  verschuettet: z.boolean(),
+});
+export type TrinkenDaten = z.infer<typeof TrinkenDaten>;
 
 /**
  * D905: Ein Regent im Echtzeitkampf (`content/regentenkampf/`, Regeln in `src/spiel/regentenkampf.ts`). Name, Ort, Elemente und

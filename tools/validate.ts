@@ -6,7 +6,7 @@ import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js'
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -148,6 +148,9 @@ for (const f of readdirSync('content/gegner').filter(f => f.endsWith('.json'))) 
 
 console.log('\nReinigen (D376):');
 {
+  const t = TrinkenDaten.safeParse(JSON.parse(readFileSync('content/trinken.json', 'utf8')));
+  if (t.success) { console.log('  ✓ trinken.json'); ok++; }
+  else { console.log(`  ✗ trinken.json: ${t.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++; }
   const r = ReinigenDaten.safeParse(JSON.parse(readFileSync('content/reinigen.json', 'utf8')));
   if (r.success) { console.log('  ✓ reinigen.json'); ok++; }
   else { console.log(`  ✗ reinigen.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++; }
@@ -905,7 +908,7 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
   const stueck = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8')));
   if (fragmente.some((f: any) => stueck.fragmente.some(x => x.id === f.id)) || auftragIds.has(stueck.auftrag.id)) meldeL('der-eimer.json: Kennung doppelt vergeben');
   for (const id of [stueck.auftrag.geber, ...Object.keys(stueck.rueckkehr), ...Object.keys(stueck.plaetze)]) if (!orte.some((o: any) => o.id === id && o.region === stueck.region)) meldeL(`der-eimer.json: Ort '${id}' fehlt`);
-  for (const [id, p] of Object.entries(stueck.plaetze)) for (const platz of [p.platz, ...(p.beimWolf ? [p.beimWolf] : [])]) if (!existsSync(`content/bewohner/${id}.json`) || !JSON.parse(readFileSync(`content/bewohner/${id}.json`, 'utf8')).plaetze?.[platz]) meldeL(`der-eimer.json: Platz '${platz}' fehlt in content/bewohner/${id}.json`);
+  for (const [id, p] of Object.entries(stueck.plaetze)) for (const platz of [p.platz, ...(p.beimWolf ? [p.beimWolf] : []), ...(p.abend ? [p.abend.platz] : [])]) if (!existsSync(`content/bewohner/${id}.json`) || !JSON.parse(readFileSync(`content/bewohner/${id}.json`, 'utf8')).plaetze?.[platz]) meldeL(`der-eimer.json: Platz '${platz}' fehlt in content/bewohner/${id}.json`);
   {
     const u = stueck.uebergabe, wer = existsSync(`content/bewohner/${u.wer}.json`) ? JSON.parse(readFileSync(`content/bewohner/${u.wer}.json`, 'utf8')) : {};
     if (!wer.gespraech || !wer.plaetze?.[u.platz] || !JSON.parse(readFileSync(`content/gespraeche/${wer.gespraech}.json`, 'utf8')).knoten[u.knoten]) meldeL(`der-eimer.json: Übergabe zeigt auf '${u.wer}/${u.platz}/${u.knoten}', das gibt es nicht`);

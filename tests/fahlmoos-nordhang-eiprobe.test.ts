@@ -28,6 +28,7 @@ import { kampfbericht } from '../src/kampf/kampfende.js';
 import { drueckeReinigen } from '../src/kampf/markengriff.js';
 import { beiGeber, holeAb, lage, werteZiel } from '../src/spiel/auftraege.js';
 import { folgenDerBegegnung } from '../src/spiel/begegnungen.js';
+import { verhaerteterZu } from '../src/spiel/verhaertete.js';
 import { fahlmoosKapitelweg } from '../src/spiel/fahlmoos-kapitelweg.js';
 import { fahlmoosAuftragstaten } from '../src/spiel/fahlmoos-heilweg.js';
 import { molchweg, nordhangMolche, reviereBeiRast } from '../src/spiel/fahlmoos-zuwanderung.js';
@@ -201,7 +202,7 @@ test('Eine echte Nordhangreinigung ergänzt 1/2 und bleibt bei der Rückkehr im 
     ausstehendeUmweltniederlage: bereit, aufwachSperre: bereit, KAMPFPLATZ: false,
     gereinigte: new Set(nord.gereinigt), nordhang, AKTIVE_REGION: oental.id,
     MARIONETTE, fadenwirt: marionettenLage(nord, oental.id),
-    istBefallen: (id: string) => wildZustand(vorkommenSaatId(id), flussvater.befall, false) === 'befallen',
+    verhaerteterZu, istBefallen: (id: string) => wildZustand(vorkommenSaatId(id), flussvater.befall, false) === 'befallen',
     wildbegegnungsArt, regentenvorbereitung: false, giltAuftrag, auftragstiere: { jagd: new Set(), pflege: new Set() }, regentenTeam: () => {},
     starteWeltkampf: (daten: { aufstellung: GegnerArt[] }) => { aufstellung = daten.aufstellung; return true; },
   });

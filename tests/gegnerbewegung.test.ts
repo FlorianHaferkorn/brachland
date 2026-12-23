@@ -19,6 +19,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
+import { lade } from './tierlader.js';
 import { beinRest, hangLage, paarHoehe, RIG_VIERBEINER, rumpfHoeheBei, rumpfLage, seitLage, tierGang } from '../src/figur/vierbeiner.js';
 import { ansagePose, ansageSpannung, schuettelHz, schuettelPose, seitenZeichen, sturzVerlauf, taumelHz, taumelPose, wendeSchritt } from '../src/figur/ansage.js';
 import { ansageProfil, GEGNERBILD } from '../src/figur/gegnerwerte.js';
@@ -165,6 +166,29 @@ const gemessen: string[] = [];
       Math.abs(z1 - z0 - soll) < 0.03 && gespannt.every((f, i) => Math.hypot(f.x - eben[i].x, f.z - eben[i].z) < 0.02 && Math.abs(f.ueber) < 0.02),
       `Becken ${((z1 - z0) * 100).toFixed(1)} cm; Läufe ${gespannt.map((f, i) => (Math.hypot(f.x - eben[i].x, f.z - eben[i].z) * 100).toFixed(1)).join(' ')}; Höhe ${gespannt.map(f => (f.ueber * 100).toFixed(1)).join(' ')}`);
   }
+}
+
+// D1048: Ein ganzer Biss im Takt der Regel (Stand, Vorlauf, Schlag, Erholung, Stand). Die Haut der Pfote hängt an einem
+// eigenen Ast der Wurzel; ohne `pfoten` riss sie bis 28 cm vom Lauf ab und stand 13 cm im Boden.
+for (const [datei, stand, biss, hang = 0] of [...TIERE.filter(t => t !== 'nebelgams' && t !== 'grathorn').map(t => [`kampf/${t}`, 'Idle', 'Attack']), ['k7-wolf-fein', 'Lauern', 'Attack'], ['k7-wolf-fein', 'Lauern', 'Biss'], ['kampf/nebelgams', 'Idle', 'Walk'], ['kampf/grathorn', 'Idle', 'Walk'], ['k7-wolf-fein', 'Lauern', 'Attack', 20], ['k7-wolf-fein', 'Lauern', 'Biss', -20]] as [string, string, string, number?][]) {
+  const g = await lade(datei as never) as unknown as { scene: THREE.Object3D; animations: THREE.AnimationClip[] }, name = `${datei} ${biss}${hang ? ` am Hang ${hang}°` : ''}`, plan = RIG_VIERBEINER.beine, hoehe = (_x: number, z: number) => -z * Math.tan(hang * GRAD);
+  const leib = new THREE.Group(); leib.add(g.scene); const v = new THREE.Vector3(), knochen = sammleKnochen(g.scene), ast = plan.map(b => g.scene.getObjectByName(b.pfote!)!), unter = plan.map(b => g.scene.getObjectByName(b.unter)!);
+  pruefe(`${name}: die Pfoten hängen an einem eigenen Ast`, ast.every(a => !!a?.children.length) && ast.every((a, i) => !unter[i].getObjectById(a.id)));
+  leib.updateMatrixWorld(true); const an = ast.map((a, i) => unter[i].worldToLocal(a.getWorldPosition(new THREE.Vector3()))), hoch = ast.map(a => a.children[0].getWorldPosition(v).y);
+  const fein = new Koerperfein(g.scene, RIG_VIERBEINER, fussKnoten(g.scene, RIG_VIERBEINER).map(() => 0), { drehen: vw.drehen, vier: vw, pfoten: true }), tr = new PosenTraegheit(knochen), mixer = new THREE.AnimationMixer(g.scene);
+  const s = { vorlauf: .5, aktiv: .1 }; let luecke = 0, tief = 0, weg = 0, clip = ''; const ort: THREE.Vector3[] = [];
+  for (const [c, phase, dauer] of [[stand, 'bereit', .5], [biss, 'vorlauf', .5], [biss, 'aktiv', .1], [biss, 'erholung', .6], [stand, 'vorlauf', .5]] as const) for (let i = 0; i < dauer * 60; i++) {
+    const a = mixer.clipAction(g.animations.find(x => x.name === c)!); if (c !== clip) { mixer.stopAllAction(); a.reset().play(); if (clip) tr.wechsel(.1); clip = c; }
+    mixer.update(1 / 60); tr.nachMixer(1 / 60);
+    const e: FeinEingabe = { gier: 0, tempo: 0, rennen: 4, straff: .5, fokus: null, steht: true, hoeheAn: hoehe, fuesse: true, halten: false, staerke: 1, weite: 1, zusatz: ansagePose(ansageProfil('wolf'), phase, i / 60, s, 'links') };
+    const l = fein.schritt(1 / 60, e); leib.rotation.set(l.nicken, l.huefte, l.rollen); fein.knochen(1 / 60, e); tr.ende(); leib.updateMatrixWorld(true);
+    ast.forEach((p, k) => { const o = p.getWorldPosition(new THREE.Vector3()); luecke = Math.max(luecke, o.distanceTo(unter[k].localToWorld(v.copy(an[k])))); p.children[0].getWorldPosition(v); if (!hang || c !== stand || phase !== 'bereit') tief = Math.min(tief, v.y - hoehe(v.x, v.z) - hoch[k]);
+      // Stehende Pfote: im Ausholen über dem Standclip darf der Körper wandern, sie nicht.
+      if (c === stand && phase === 'vorlauf') { if (i === 12) ort[k] = o.clone(); else if (i > 12) weg = Math.max(weg, Math.hypot(o.x - ort[k].x, o.z - ort[k].z)); } });
+  }
+  pruefe(`${name}: Pfote sitzt am Lauf (unter 1 cm)`, luecke < .01, `${(luecke * 100).toFixed(1)} cm`);
+  pruefe(`${name}: keine Pfote im Boden (unter ${hang ? 5 : 1.5} cm)`, tief > (hang ? -.05 : -.015), `${(tief * 100).toFixed(1)} cm`);
+  pruefe(`${name}: beim Ausholen im Stand bleibt die Pfote stehen (unter 2 cm)`, weg < .02, `${(weg * 100).toFixed(1)} cm`);
 }
 
 // ---- 3. Gang ans Tempo -----------------------------------------------------------------------------------------

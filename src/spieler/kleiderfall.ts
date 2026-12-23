@@ -11,7 +11,11 @@ function saumGeometrie(original: THREE.BufferGeometry): THREE.BufferGeometry {
   if (vorhanden) return vorhanden;
   const geo = original.clone();
   geo.computeBoundingBox();
-  const box = geo.boundingBox!, pos = geo.getAttribute('position'), normal = geo.getAttribute('normal');
+  const pos = geo.getAttribute('position'), normal = geo.getAttribute('normal');
+  // D923: Liegt die Jacke mit Hose und Stiefeln in einem Netz, nennt `_saum`, was mitschwingt (über 0) und wonach sich der Saum bemisst (1, die Jacke).
+  const saum = geo.getAttribute('_saum') as THREE.BufferAttribute | undefined;
+  let box = geo.boundingBox!;
+  if (saum) { box = new THREE.Box3(); const ecke = new THREE.Vector3(); for (let i = 0; i < pos.count; i++) if (saum.getX(i) > .99) box.expandByPoint(ecke.fromBufferAttribute(pos, i)); }
   const h = box.max.y - box.min.y;
   const rueck = new THREE.Vector3(), seite = new THREE.Vector3(), punkt = new THREE.Vector3();
   const n = new THREE.Vector3(), t = new THREE.Vector3(), b = new THREE.Vector3();
@@ -37,6 +41,7 @@ function saumGeometrie(original: THREE.BufferGeometry): THREE.BufferGeometry {
   for (let art = 0; art < 6; art++) {
     const xyz = new Float32Array(pos.count * 3), normalen = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
+      if (saum && saum.getX(i) < .5) continue;
       punkt.fromBufferAttribute(pos, i);
       versatz(punkt, art, rueck).toArray(xyz, i * 3);
       maxima[art] = Math.max(maxima[art], rueck.length());
@@ -60,10 +65,16 @@ function saumGeometrie(original: THREE.BufferGeometry): THREE.BufferGeometry {
   return geo;
 }
 
+function mitSaum(figur: THREE.Object3D): THREE.SkinnedMesh | undefined {
+  let netz: THREE.SkinnedMesh | undefined;
+  figur.traverse(o => { if (o instanceof THREE.SkinnedMesh && o.geometry.getAttribute('_saum')) netz = o; });
+  return netz;
+}
+
 export function baueKleiderfall(figur: THREE.Object3D) {
   if (!an) return null;
   const rock = figur.getObjectByName('Female_Ranger_Body') ?? figur.getObjectByName('Male_Ranger_Body')
-    ?? figur.getObjectByName('Female_Peasant_Body') ?? figur.getObjectByName('Male_Peasant_Body');
+    ?? figur.getObjectByName('Female_Peasant_Body') ?? figur.getObjectByName('Male_Peasant_Body') ?? mitSaum(figur);
   if (!(rock instanceof THREE.SkinnedMesh)) return null;
   const original = rock.geometry;
   if (original.morphAttributes.position?.length) return null;
