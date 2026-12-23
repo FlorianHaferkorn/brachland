@@ -18,11 +18,20 @@
  */
 import { useEffect, useRef } from 'react';
 import type { Naehe } from '../scenes/RegionsSzene.js';
+import { peilung } from '../spieler/peilung.js';
+import type { Spur } from './benutzeTechniken.js';
 
 /** Weiter entfernte Kreaturen zeigt die Anzeige nicht — sonst führt sie quer durchs Tal. */
 const REICHWEITE = 260;
 
-export function Witterung({ naehe }: { naehe: React.RefObject<Naehe> }) {
+export function Witterung({ naehe, spur, ort }: {
+  naehe: React.RefObject<Naehe>;
+  /** D909: Fährte und Sammlerblick, erst wenn gelernt. */
+  spur?: React.RefObject<Spur>; ort?: () => { x: number; z: number } | undefined;
+}) {
+  const spurHuelle = useRef<HTMLDivElement>(null);
+  const spurText = useRef<HTMLSpanElement>(null);
+  const spurPfeil = useRef<HTMLSpanElement>(null);
   const huelle = useRef<HTMLDivElement>(null);
   const pfeil = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLSpanElement>(null);
@@ -48,13 +57,24 @@ export function Witterung({ naehe }: { naehe: React.RefObject<Naehe> }) {
           if (text.current && neu !== letzterText) { text.current.textContent = neu; letzterText = neu; }
         }
       }
+      const u = spur?.current, o = ort?.();
+      if (spurHuelle.current && spurText.current && spurPfeil.current) {
+        const q = u?.pflanze, d = q && o ? Math.hypot(q.x - o.x, q.z - o.z) : null;
+        const zeile = [u?.revier, q && d !== null ? `${q.name} ${Math.round(d)} m` : ''].filter(Boolean).join(' · ');
+        if (spurText.current.textContent !== zeile) spurText.current.textContent = zeile;
+        spurHuelle.current.style.opacity = zeile ? '1' : '0';
+        // Die Blickrichtung liefert die Szene (`gier`). Ohne sie bleibt nur der Abstand.
+        const gier = (n as { gier?: number } | null)?.gier;
+        spurPfeil.current.style.display = q && o && gier !== undefined ? 'inline-block' : 'none';
+        if (q && o && gier !== undefined) spurPfeil.current.style.transform = `rotate(${peilung(o.x, o.z, q.x, q.z, gier)}rad)`;
+      }
       requestAnimationFrame(schritt);
     };
     const id = requestAnimationFrame(schritt);
     return () => { laeuft = false; cancelAnimationFrame(id); };
-  }, [naehe]);
+  }, [naehe, spur, ort]);
 
-  return (
+  return (<>
     <div ref={huelle} style={{
       position: 'fixed', left: '50%', transform: 'translateX(-50%)',
       bottom: 'calc(env(safe-area-inset-bottom, 8px) + 30px)',
@@ -77,5 +97,10 @@ export function Witterung({ naehe }: { naehe: React.RefObject<Naehe> }) {
         letterSpacing: 0.3, minWidth: 42,
       }}>—</span>
     </div>
-  );
+    {spur && <div ref={spurHuelle} style={{
+      position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'calc(env(safe-area-inset-bottom, 8px) + 6px)',
+      zIndex: 10, pointerEvents: 'none', opacity: 0, transition: 'opacity 400ms ease', whiteSpace: 'nowrap',
+      font: '11px/1.4 ui-monospace, monospace', color: '#e2d9c4', textShadow: '0 1px 2px #000',
+    }}><span ref={spurText} /><span ref={spurPfeil} style={{ display: 'none', marginLeft: 6 }}>↑</span></div>}
+  </>);
 }
