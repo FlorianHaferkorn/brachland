@@ -1,9 +1,11 @@
 /** D720. Ungedeckelte Bildzeiten auf fünf festen Strecken im regulären Spiel (Weltstandard, ohne Ortsprofil).
  * node tools/mess/strecken.mjs --port 4181 [--strecke wehr]… [--variante "name=&schalter=wert"]… [--dichte 2] [--laeufe 1]
- *   [--gedeckelt] [--fenster] [--bilder <ordner>] [--json <datei>] [--vorlauf 20] [--dauer 20]
+ *   [--spieler] [--gedeckelt] [--fenster] [--bilder <ordner>] [--json <datei>] [--vorlauf 20] [--dauer 20]
  * Der Gang endet am letzten Punkt oder nach --dauer Sekunden. Der Vorlauf endet, wenn Programme, Texturen und Netze 3 s gleich bleiben.
  * Mehrere Varianten laufen je Strecke abwechselnd (A B, dann B A). Zeiten aus rAF, CPU aus der Bildschleife von fiber.
  * Die letzte Spalte nennt Akkustand und Netzteil. --fenster misst im sichtbaren Browserfenster statt ohne Fenster.
+ * --spieler ist die Messvorschrift (D1061): Google Chrome im sichtbaren Fenster mit Bildschirmtakt, ohne Sonderschalter. Dann zählt das Mittel;
+ *   der Median springt zwischen 60, 30 und 20 B/s. Ohne --spieler stapelt der Browser bis zu 30 Bilder: „CPU ms“ ist dann vor allem Warten.
  * --bilder nimmt nach dem Lauf in einem eigenen Durchgang Standbilder am Start auf (nie während der Messung).
  * --profil misst statt der Bildzeiten: GPU- und CPU-Zeit je Durchgang im Stand (nach jedem Durchgang wird auf die GPU
  *   gewartet) und das JavaScript-Profil im Gang. Für lesbare Namen mit `vite build --sourcemap` bauen und --bau <ordner> angeben.
@@ -41,7 +43,8 @@ export const STRECKEN = {
   wehr: { region: 'oental', punkte: [...antritt.slice(wehrAb, wehrAb + 3), [1076, 880], [1076, 908], [1084, 920], [1104, 944]] },
   hof: { region: 'oental', punkte: messroute('hofwest').punkte },
   talweg: { region: 'oental', punkte: antritt.slice(0, 7) },
-  felsmulde: { region: 'oental', punkte: [[-814, 597.2], [-775, 604.8], [-800, 600], [-775, 604.8]] },
+  // Bis 23.12.2026 ab −814/597,2; dort steht seit D945 fester Fels.
+  felsmulde: { region: 'oental', punkte: [[-808, 601], [-775, 602], [-800, 601.2], [-775, 602]] },
   fahlmoos: { region: 'fahlmoos', punkte: messroute('ort:fahlmoos').punkte },
   // „Das Stück“ (`content/stueck/der-eimer.json`, D809): Schöpfstelle am Bach → Felsmulde → zurück, gemessen in drei Abschnitten.
   // Der Wolf steht bei −790/594, also auf `stueck-mulde`; Leute, Wolf und Hasen erscheinen nur mit `--variante "stueck=&stueck=1"`.
@@ -55,7 +58,7 @@ export const STRECKEN = {
 const { values: w } = parseArgs({ options: {
   port: { type: 'string', default: '4181' }, strecke: { type: 'string', multiple: true }, variante: { type: 'string', multiple: true },
   dichte: { type: 'string', default: '2' }, laeufe: { type: 'string', default: '1' }, vorlauf: { type: 'string', default: '20' }, dauer: { type: 'string', default: '20' },
-  gedeckelt: { type: 'boolean' }, fenster: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, sonde: { type: 'boolean' }, fest: { type: 'boolean' }, ersatz: { type: 'string' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
+  spieler: { type: 'boolean' }, gedeckelt: { type: 'boolean' }, fenster: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, sonde: { type: 'boolean' }, fest: { type: 'boolean' }, ersatz: { type: 'string' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
 } });
 const namen = w.strecke ?? Object.keys(STRECKEN);
 for (const n of namen) if (!STRECKEN[n]) throw Error('Unbekannte Strecke ' + n);
@@ -65,7 +68,7 @@ const gelesen = readdirSync(new URL('../../content/fragmente', import.meta.url))
   .flatMap(f => { const d = json('../../content/fragmente/' + f); return (Array.isArray(d) ? d : d.fragmente ?? [d]).map(e => e.id).filter(Boolean); });
 
 const { chromium } = await playwright();
-const browser = await chromium.launch({ headless: !w.fenster, args: ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist',
+const browser = await chromium.launch(w.spieler ? { headless: false, channel: 'chrome' } : { headless: !w.fenster, args: ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist',
   '--disable-background-networking', ...(w.gedeckelt ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit'])] });
 
 /** Im Browser: wartet, bis 3 s lang nichts mehr nachgeladen wird, höchstens `grenze` ms. */
@@ -499,7 +502,7 @@ async function lauf(name, zusatz, bild, variante = '') {
     const seite = await kontext.newPage(), fehler = [];
   if (w.rang) await seite.addInitScript(() => { const q = WebGL2RenderingContext.prototype.shaderSource, merk = window.__shadertext = new WeakMap(); WebGL2RenderingContext.prototype.shaderSource = function (h, t) { merk.set(h, t); return q.call(this, h, t); }; });
     seite.on('pageerror', e => fehler.push(e.message));
-    seite.on('console', m => { if (m.type() === 'error') fehler.push(m.text()); });
+    seite.on('console', m => { if (m.type() === 'error' && !/favicon\.ico$/.test(m.location().url)) fehler.push(m.text()); });
     const adresse = `http://127.0.0.1:${w.port}/?region=${region}&absetzen=${a.join(',')},${blick * 180 / Math.PI}&zeit=.26${zusatz}`;
     await seite.goto(adresse, { waitUntil: 'domcontentloaded' });
     await seite.waitForFunction(() => window.__szene && document.body.textContent.includes('Ladezeit'), null, { timeout: 150000 });
@@ -543,9 +546,11 @@ async function lauf(name, zusatz, bild, variante = '') {
         } } }, 5000, pass.store);
     });
     await bereiteSpielweg(seite, { punkte, blick, fahrbahnAb: 1 }, Number(w.dauer) * 1000);
+    if (w.spieler) { await seite.bringToFront(); await seite.evaluate(() => { window.__verdeckt = document.hidden; document.addEventListener('visibilitychange', () => { window.__verdeckt = true; }); }); }
     const vorher = kerne();
     const route = await laufeSpielweg(seite, 65000);
     const last = belegt(vorher, kerne());
+    if (w.spieler && await seite.evaluate(() => window.__verdeckt)) throw Error(name + ': Fenster war verdeckt, Lauf ungültig');
     const m = await seite.evaluate(() => { const { cpu, zahlen, puffer, neu } = window.__strecke; return { cpu, zahlen, puffer, neu }; });
     if (route.fehler && !/unvollständig/.test(route.fehler)) throw Error(name + ': ' + route.fehler);
     if (fehler.length) throw Error(name + ': ' + [...new Set(fehler)].slice(0, 5).join('\n'));

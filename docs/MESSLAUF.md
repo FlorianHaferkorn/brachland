@@ -4049,7 +4049,66 @@ einem von zwei Läufen, ohne neues Programm; seine Ursache ist offen.
 
 1,6 Mio. Dreiecke Schatten weniger ändern den Median nicht. Dreiecke und Schatten sind am Weg also nicht die Bremse; auch ganz ohne Bäume bleiben rund 40 ms.
 
-## Achtung: Seit dem 22.12.2026 misst der Rechner gedrosselt
+## D1061 — Messvorschrift: messen, was ein Spieler sieht
+
+23.12.2026. **Vorschrift:** `m1-sperre.sh node tools/mess/strecken.mjs --spieler --port <port> --strecke <ort> --laeufe 2`. Das ist Google Chrome im sichtbaren Fenster mit Bildschirmtakt,
+1440 × 900 bei Dichte 2, ohne Sonderschalter. Es zählt das **Mittel** in B/s und p95; der Median springt mit dem Takt zwischen 60, 30 und 20 B/s. Alt und neu laufen im selben Bau im Wechsel,
+Fremdlast und Strom stehen in der Zeile. Wird das Fenster verdeckt, bricht der Lauf ab. Über 55 B/s zusätzlich ohne Takt messen, weil der Bildschirm bei 60 deckelt.
+
+**Es gibt keine Regelung, die uns Leistung kostet.** Direkt nach schwerer Last sah das Dorf eine halbe Sekunde lang nach 15 statt 24 ms je Bild aus. Fertig wurde in dieser Zeit kein Bild mehr als sonst
+(Dorf, ohne Fenster und Takt, je halbe Sekunde):
+
+| | ms je Bild laut Skript | Grafikzeit je Bild | wartende Bilder | fertige Bilder je s | Auslastung |
+|---|---:|---:|---:|---:|---:|
+| Dauerlast | 24,8 bis 25,3 | 46,9 | 29 bis 30 | 39 bis 40 | 100 % |
+| erste 0,5 s nach Last | **16,2** | 46,9 | 18 → 30 | **38** | 100 % |
+| danach | 25,1 | 46,9 | 30 | 40 | 100 % |
+
+Ohne Bildschirmtakt stapelt der Browser bis zu 30 fertig beauftragte Bilder. Schwere Bilder passen weniger hinein; werden sie wieder leicht, füllt das Skript den Stapel schnell auf. Gemessen wurde
+das Beauftragen, nicht das Fertigwerden. (Die Grafikzeiten zweier Bilder überlappen sich, deshalb 47 ms bei 25 ms Abstand.)
+
+| Dauerlast, ms je Bild | ohne Fenster, ohne Takt | Fenster, ohne Takt | Fenster, mit Takt | **Chrome, Fenster, mit Takt** |
+|---|---:|---:|---:|---:|
+| Dorf | 25 bis 26 | 24,9 | 26 bis 27 | **24,9** |
+| Felsmulde | 33 bis 35 | 34 | 36 bis 37 | **32,3** |
+| wartende Bilder | 30 | nicht gezählt | 4 bis 5 | 4 bis 5 |
+| Skript je Bild, Dorf und Mulde | nur Warten | nur Warten | 6 und 8 | **5 und 6** |
+
+- **Ein Spieler bekommt dasselbe, was wir messen:** im Stand rund 40 B/s im Dorf und 31 an der Felsmulde. Die alten Dauerlast-Werte ohne Fenster bleiben brauchbar.
+- **Das Skript bremst nicht.** Es braucht 5 bis 6 ms. Die Spalte „CPU ms“ früherer Läufe war fast nur Warten auf die Grafikkarte. Bis 100 B/s zählt also allein die Grafikarbeit: im Dorf 25 auf 10 ms, an der
+  Felsmulde 32 auf 10 ms.
+- **Nebenbefund:** Mit Takt liegen 4 bis 5 Bilder im Stapel. Eine Eingabe erscheint damit grob 0,1 Sekunden später (Dorf 100 bis 125 ms, Mulde 130 bis 160 ms, gerechnet, nicht gemessen).
+- **Ungültig:** Vergleiche aus der ersten halben Sekunde nach Last. Das betrifft die Zeittabelle zu D738.
+
+**Ortstabelle nach dieser Vorschrift** (Stand `d1da160`, 23.12.2026, 10:23 bis 11:28 Uhr, im Gang, je zwei Läufe, Akku 80 %, 60 W). 100 B/s heißt 10 ms je Bild:
+
+| Ort | Mittel B/s | ms je Bild | p95 ms | Bilder > 50 ms | längstes Bild ms | Skript ms | nötig bis 10 ms | Fremdlast |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Dorf | 36,8 / 37,0 | 27,1 | 34,9 | 1 / 1 | 100 | 6 | −63 % | 42 / 33 % |
+| Felsmulde (Stück) | 34,4 / 36,3 | 28,3 | 34,9 | 7 / 0 | 417 | 7 | −65 % | 32 / 40 % |
+| Talweg | 32,0 / 32,2 | 31,2 | 35,2 | 7 / 4 | 52 | 5 | −68 % | 83 / 74 % |
+| Fahlmoos | 31,3 / 32,4 | 31,4 | 48,0 / 35,0 | 13 / 3 | 184 | 7 | −68 % | 58 / 49 % |
+| Bach (Stück) | 28,0 / 29,1 | 35,0 | 50,2 | 40 / 28 | 52 | 7 | −71 % | 35 / 18 % |
+| Hof | 28,0 / 28,9 | 35,1 | 50,2 | 41 / 25 | 250 | 6 | −72 % | 60 / 57 % |
+| Wehr | 27,8 / 27,8 | 36,0 | 50,2 | 31 / 32 | 433 | 6 | −72 % | 61 / 72 % |
+| Weg zur Mulde (Stück) | 26,5 / 27,0 | 37,4 | 50,9 | 57 / 49 | 52 | 7 | −73 % | 49 / 32 % |
+
+Die Felsmulde hin und her fehlt hier noch. Die alte Muldenstrecke begann bei −814/597, dort steht seit D945 fester Fels; sie beginnt jetzt bei −808/601.
+Die Bildrate schwankt mit dem Bildschirmtakt zwischen 16,7, 33,3 und 50 ms, daher stehen p95 und Median auf diesen Stufen.
+
+**Netzteil, Akku, Fenster** (Median unter Dauerlast in ms, derselbe Bau, Arbeitsstand kurz vor `3fef48a`, im Stand):
+
+| | 20 W, 6–9 % | 60 W, 36–40 % | 60 W, 68–71 % | 60 W, 80 %, ohne Fenster | 60 W, 80 %, sichtbares Fenster |
+|---|---:|---:|---:|---:|---:|
+| Fremdlast (über 1 Minute) | unbekannt | 5 bis 9 | 29 bis 43 | 17 | 28 |
+| Dorf | 32,6 | 24,4 / 24,1 | 27,0 / 26,8 | 26,4 | 26,5 |
+| Weg | 61,1 | 51,3 / 50,7 | 58,3 / 58,7 | 55,3 | 52,9 |
+| Felsmulde | – | – | – | 39,3 | 38,6 |
+
+- **Netzteil:** 20 W haben wahrscheinlich gebremst, Dorf 17 bis 26 %, Weg 4 bis 17 %. Ein Teil davon kann Fremdlast sein, sie wurde beim Lauf mit 20 W nicht mitgeschrieben.
+- **Akkustand und fehlendes Fenster:** kein Einfluss erkennbar. **Fremdlast:** kostet zwischen den 60-W-Läufen 11 % im Dorf und 14 % am Weg.
+
+### Erster Befund und Gegenlauf (Deutung überholt)
 
 Befund vom 23.12.2026. Das Messgerät (MacBook Pro 13, M1) hängt an einem Netzteil mit 20 W, der Akku steht laut Systemprotokoll seit mindestens 22.12., 18:23 Uhr, bei 6 bis 10 % und
 lädt kaum. Im Stand, ungedeckelt, Mittel je halbe Sekunde in ms:
@@ -4094,6 +4153,8 @@ gerechnet, wo später Laub und Figuren davor stehen. Mit dem Schalter schreibt d
 
 **Bild:** praktisch gleich. An der Felsmulde höchstens 0,001 % der Bildpunkte über 4 von 255, größte Abweichung 45 im Schwenk; Weg, Bach und Dorf 8 bis 12.
 
+**Die folgenden Zeiten sind ungültig (D1061):** Sie stammen aus der ersten halben Sekunde nach Vorlast, dort misst man das Beauftragen und nicht das Fertigwerden. Neu messen.
+
 **Zeit** (Akku 9 %, Netzteil 20 W; jeweils in den ersten 0,45 s nach 2 s Vorlast, vier Durchgänge im Wechsel, Median und Spanne in ms; „Kopie“ ist der alte Stand ein zweites Mal und
 zeigt das Rauschen):
 
@@ -4126,6 +4187,9 @@ fertige Bild), `taa` (Verlauf aus D721 in voller Auflösung).
 
 TAA beruhigt als einziges Verfahren das Bodenmuster. Es kennt aber nur die Bewegung der Kamera und der Spielfigur; Bewohner, Tiere und Gegner ziehen nach. Dafür bräuchte jede Figur einen
 Bewegungspuffer.
+
+**Haar aus der Nähe** (gemessen von `figuren`, 23.12.2026, Bach, `?heldfein=1`, Anteil springender Bildpunkte am Kopf bei langsam wandernder Kamera, ohne / SMAA / MSAA 4×): Magd 2,85 / 1,48 / 0,39 %,
+Bursche 1,59 / 1,41 / 1,11 %, Alte 0,18 / 0,07 / 0,06 %. Bildzeit vor der Magd, ohne Bildschirmtakt, Mittel der Mediane aus zwei Läufen: 15,85 / 17,15 / 19,80 ms.
 
 **Empfehlung:** SMAA oder MSAA 4×, je nach Bildzeit. Die ist noch nicht gemessen. SMAA kostet eine Kopie des Bilds und drei Durchgänge, unabhängig von der Szene; MSAA 4× kostete an der
 Felsmulde früher 4 B/s (D450, bei 1920 × 1080). Bilder: `.cache/bilder/D739-kanten/` (`lupe.png`, `lupe-mulde.jpg`, `bogen-*`). Es sind verschiedene Seitenaufrufe, Haltung und Wind stimmen nicht überein.
