@@ -1,5 +1,5 @@
 /**
- * G-200. Sucht im Aschefeld den Fußweg vom Ankunftsort zu jedem Ort, Fundstück und zum Werksleib (D891).
+ * G-200. Sucht im Aschefeld den Fußweg vom Ankunftsort zu jedem Ort, Fundstück, Verhärteten (D898) und zum Werksleib (D891).
  *
  *   node --import tsx tools/mess/aschefeldweg-probe.ts [--gegenprobe]
  *
@@ -23,6 +23,7 @@ export async function ladeAschefeld() {
   const { region, welt, feld, nachWelt: punkt } = await ladeSpielwelt(REGION, 'aschefeld=1');
   const { restHindernisse, verteileSiedlungsreste } = await import('../../src/world/siedlungsreste.js');
   const { Ort, Regent } = await import('../../src/data/schema.js');
+  const { verhaerteteIn } = await import('../../src/spiel/verhaertete.js');
   const { hoeheAufFlaeche } = await import('../../src/world/lod.js');
   const { baueTerrain } = await import('../../src/world/terrain.js');
   const { KOLLAPS_AN } = await import('../../src/world/echt.js');
@@ -48,6 +49,7 @@ export async function ladeAschefeld() {
     ...orte.map(o => ({ id: o.id, punkt: punkt(o.ort), radius: RADIUS.orte })),
     ...alle('fragmente').map(f => ({ id: f.id, punkt: punkt(f.ort!), radius: RADIUS.fragmente })),
     { id: regent.id, punkt: punkt(regent.ort), radius: RADIUS.regent },
+    ...verhaerteteIn(REGION).map(v => ({ id: v.id, punkt: punkt(v.ort), radius: RADIUS.fragmente })),
   ];
   const start = orte.find(o => o.id === ANKUNFT)!;
   const [ax, az] = start.aufwachen ?? [2, 2];

@@ -279,7 +279,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/bewohnerprobe.ts` | D864 · Gespräche, Tageslauf, Waffe, Morgen danach und Bildzeit im gebauten Spiel, je Fall mit vorbereitetem Stand. |
 | `mess/magdprobe.ts` | D920 · Feine Magd im gebauten Spiel: Bilder beim Schöpfen, Tragen und Waschen, Wechsel nah gegen fern bei 18 m, Bildzeit mit und ohne ihre feine Datei neben Brachgängerin und feinem Wolf. |
 | `mess/terrassenraster.ts` | D862 · Höhe, Wasser, Hindernisse und Wege eines Ausschnitts als JSON, Grundlage der Fußwege. |
-| `mess/aschefeldweg-probe.ts` | D891 · Fußwege im Aschefeld zu allen Orten, Fundstücken und zum Regenten; `--gegenprobe`. |
+| `mess/aschefeldweg-probe.ts` | D891 · Fußwege im Aschefeld zu allen Orten, Fundstücken, Verhärteten (D898) und zum Regenten; `--gegenprobe`. |
 | `mess/wegsuche.ts` | D802 · Kürzester begehbarer Weg auf den Kollisionen und Höhen des Spiels, 2-m-Raster. |
 | `mess/oental-antritt.mjs` | D644 · Spielbare Folge ab Figurwahl, Funde, Gespräche und bestätigte Rast bis zur Auswahl am Wehr. |
 | `mess/oental-antritt-punkte.json` | D644 · Wegpunkte und Aktionsradien auf dem Landweg im Œntal. |

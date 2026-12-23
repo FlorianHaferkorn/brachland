@@ -1075,7 +1075,7 @@ function App() {
       if (!folgen || !st0) return;
       const { gereinigt, besiegt, marke } = folgen.stand;
       const gesehen = alt.wild ? [...new Set([...st0.gesehen, alt.wild.kreatur])] : st0.gesehen;
-      const beutel = { ...st0.beutel };
+      const beutel = { ...folgen.stand.beutel };
       for (const [g, n] of Object.entries(material)) beutel[g] = (beutel[g] ?? 0) + n;
       sichereRef.current?.({ gereinigt, besiegt, marke, gesehen, beutel,
         ...(alt.marionette ? { marionette: folgen.stand.marionette } : {}) }, teamRef.current);

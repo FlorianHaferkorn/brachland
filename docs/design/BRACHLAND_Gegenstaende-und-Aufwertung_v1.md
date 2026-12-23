@@ -783,7 +783,7 @@ Kein Bildpaar: Am Bild der Welt ändert sich nichts.
 | # | Was fehlt | Wo |
 |---|---|---|
 | 22 | Die Marke steht nicht im Stand (`markenLadung`, `KOMMT_SPAETER`): `ladungNachRast` hat noch keinen Leser; eine Rast im Freien gibt es nicht (nur an Zufluchten) | `Spielstand`, `main.tsx` `raste`, Kampfplatz |
-| 23 | Nachwachsen und Verhärtung in der Welt: `verteileKreaturen` kennt nur „verbraucht“ (`besiegt` ∪ `gefangen`), keine Zuwanderer und keinen nachgezogenen Verhärteten; Verhärtete gibt es im Echtzeitkampf nicht | `src/world/vorkommen.ts`, `RegionsSzene.tsx` `Kreaturen` |
+| 23 | Nachwachsen und Verhärtung in der Welt: `verteileKreaturen` kennt nur „verbraucht“ (`besiegt` ∪ `gefangen`), keine Zuwanderer und keinen nachgezogenen Verhärteten; Verhärtete gibt es im Echtzeitkampf nicht. **D898:** feste Plätze, Kampf und Folgen sind da, der Einbau liegt als Patch bereit (G-201); der nachgezogene Verhärtete fehlt weiter | `src/world/vorkommen.ts`, `RegionsSzene.tsx` `Kreaturen` |
 | 24 | Der Kampf meldet keine Begegnung je Tier (`meldeBegegnungRef`): heute zählen nur `besiegt`/`gefangen` des Rundenkampfs | D417 |
 | 25 | Die einmalige Gabe des ruhigen Reviers (Setzling, Reinprobe) wird nicht vergeben | `main.tsx` `raste`, `oekonomie.json` `ruhigesRevier` |
 | 26 | Feste Vorkommen (`trafomarder:fest`) und Rückkehrer (`:heil:`) zählen keinem Revier, solange niemand `vorkommenLage` übergibt | `main.tsx` |

@@ -8,6 +8,25 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 18 — Verhärtete (D898), 23.12.2026
+
+**Commit:** Betreff „D898“.
+**Was sich ändert:** Der Härtling für die dritte Waffenstufe hatte keine Quelle, die Reinkultur im Kampf keinen Zweck. Beides hängt an den Verhärteten,
+und die gab es nur auf dem Papier. Fertig sind sechs Plätze als Daten, die Kampfwerte, der Verbrauch der Reinkultur, der sichere Härtling und die
+Läuterung. **Im Spiel ändert sich damit noch nichts:** Tiere in der Welt brauchen `src/scenes/` und `src/kampf/`.
+**Für den Mac:** `git apply docs/patches/D898-verhaertete-einbau.patch`, danach `make check`, dann die Patchdatei und ihre Zeile im Index löschen.
+Der Patch hängt die Tiere an die vorhandenen `einzeltiere` und reicht `verhaertet` bis `Kampfplatz` durch, alles hinter `?verhaertete=1`, Vorgabe aus.
+**Geprüft:** `make check` hier grün, 235 Testbefehle und 5 Tore; dieselben 235 und 5 auch in der Kopie mit Patch. Die Kopie gebaut und in Chromium mit Softwaregrafik neben dem Keiler am Bannwald gestartet: ohne Schalter kein Tier; mit
+Schalter ohne Reinkultur beginnt der Kampf und F meldet „verhärtet — ohne Reinkultur greift sie nicht“; mit Reinkultur „erst niederringen“. Kein Fehler in der Konsole.
+**Nicht geprüft:** ein ganzer Kampf im Browser, Aussehen, Spielgefühl, Bildrate. Ein Verhärteter sieht heute aus wie ein befallenes Tier.
+**Berührte fremde Dateien:** keine in den Ordnern des Macs. `src/main.tsx`: eine Zeile, der Beutel kommt nach dem Kampf aus den Folgen.
+**Am M1 zu prüfen** (nach dem Patch, `?verhaertete=1`):
+1. Vom Stadel am Hangweg Richtung Wehr gehen. Nach rund 230 m steht ein Wurzelkeiler. Kommt man auf dem 15 m breiten Streifen an ihm vorbei?
+2. Ihn ohne Reinkultur töten: Meldung mit Härtling, er bleibt weg, auch nach dem Neuladen.
+3. Den Keiler an der Hütte im Bannwald mit Reinkultur reinigen: drei Ladungen und eine Reinkultur weniger, er bleibt friedlich stehen.
+4. Grathorn am Quelltopf: Ist der Kampf zu lang? Der Bot braucht 50 bis 65 s.
+**Bewusst nicht gemacht:** Kirchturm und Zulauf (Biber und Otter haben keine Kampfwerte), ein eigenes Aussehen, neue Texte (A-80).
+
 ## Paket 17 — Prüflauf schneller (D897), 23.12.2026
 
 **Commit:** Betreff „D897“.

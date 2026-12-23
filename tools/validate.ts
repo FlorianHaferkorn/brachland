@@ -4,8 +4,9 @@ import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
+import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -862,6 +863,18 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
   for (const e of enden.enden) for (const f of e.faeden)
     for (const w of f.wege) for (const b of [...w.alle, ...(w.nicht ?? [])]) pruefeBedingung(`Ende '${e.id}' in ${f.region}`, b, f.region);
   console.log(`  ✓ Enden: ${enden.enden.map(e => e.name).join(', ')} (${enden.aktiv ? 'offen' : 'hinter Schalter'})`);
+  // Verhärtete (D898): lebende Art, passende Kampfwerte, und wer an einem verborgenen Ort steht, ist der dort genannte.
+  const verhaertete = Verhaertete.parse(JSON.parse(readFileSync('content/verhaertete.json', 'utf8')));
+  for (const v of verhaertete) {
+    const r = regionen.find((x: any) => x.id === v.region), wo = `verhaertete.json '${v.id}'`;
+    if (!r?.kreaturen.includes(v.kreatur)) meldeL(`${wo}: '${v.kreatur}' lebt nicht in '${v.region}'`);
+    if (KREATUR_DER_ART[v.gegnerart] !== v.kreatur) meldeL(`${wo}: Gegnerart '${v.gegnerart}' gehört nicht zu '${v.kreatur}'`);
+    const o = r?.verborgeneOrte?.find((x: any) => x.id === v.platz);
+    if (!o && v.platz !== 'uferweg') meldeL(`${wo}: Platz '${v.platz}' gibt es nicht`);
+    if (o && (o.verhaerteter !== v.kreatur || Math.hypot((o.ort[0] - v.ort[0]) * 111_320, (o.ort[1] - v.ort[1]) * 74_900) > 30)) meldeL(`${wo}: passt nicht zum verborgenen Ort '${o.id}'`);
+  }
+  const ohnePlatz = regionen.flatMap((r: any) => r.verborgeneOrte ?? []).filter((o: any) => !verhaertete.some(v => v.platz === o.id));
+  console.log(`  ✓ Verhärtete: ${verhaertete.length} Plätze${ohnePlatz.length ? `, offen: ${ohnePlatz.map((o: any) => `${o.id} (${o.verhaerteter})`).join(', ')}` : ''}`);
   // Das Stück (D809): Kennungen dürfen den normalen Bestand nicht überschreiben, jeder Verweis zeigt auf Vorhandenes.
   const stueck = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8')));
   if (fragmente.some((f: any) => stueck.fragmente.some(x => x.id === f.id)) || auftragIds.has(stueck.auftrag.id)) meldeL('der-eimer.json: Kennung doppelt vergeben');

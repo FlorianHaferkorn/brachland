@@ -796,6 +796,18 @@ weiterhin, wenn er beide reinigen will (7 %), wie in D407 benannt.
 Töten bringt eine Waffenstufe mehr, Reinigen zwei Ladungen in der Marke. Keine Spielweise bleibt ohne Meisterklinge, und wildes Jagen lohnt
 nicht: Ab 22 Chitinspänen fehlt Federstahl, den nur Menschen geben. Kein Wert geändert.
 
+**Verhärtete D898** (23.12.2026, Heiler-Bot, Klinge ohne Stufe, volle Marke mit Reinkultur, 150 Kämpfe je Zeile, `tools/kampfbot.ts`). Siege und Dauer eines Siegs:
+
+| Tier | Faktoren Leben / Schaden | aufmerksam töten | aufmerksam reinigen | müde töten | müde reinigen |
+|---|---|---|---|---|---|
+| Wurzelkeiler | 2 / 1,3 | 97 %, 38 s | 90 %, 57 s | 78 %, 36 s | 41 %, 57 s |
+| Grathorn | 2 / 1,3 | 99 %, 50 s | 94 %, 65 s | 27 %, 43 s | 7 %, 62 s |
+| Spürfuchs | 2,5 / 1,4 | 100 %, 38 s | 100 %, 41 s | 89 %, 10 s | 71 %, 16 s |
+
+Mit Leben ×2,5 dauert das Grathorn 66 bis 72 s und fällt auf 80 und 76 %, deshalb bleibt es bei ×2. Der K7-Wolf (2 / 1,3) steht an keinem Platz:
+müde gewinnt ihn der Bot in 9 % der Kämpfe. Ob man am Uferweg auf 15 m Breite unbemerkt vorbeikommt, ist nicht
+geprüft: Das Tier geht umher, und der Kampf beginnt unter 4,5 m.
+
 ### Offen (Ledger A-24)
 
 1. Gams: 4,0 s in drei Griffen zu 1,6 s (bestätigt, D395). **D407:** Die Tötungszeit 40,7 s war zur Hälfte ein
