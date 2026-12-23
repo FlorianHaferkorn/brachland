@@ -243,6 +243,7 @@ owns: *.test.ts
 | `kirche.test.ts` | D751 · Kirchendaten passen zum Grundriss, Turmspitze auf amtlicher Höhe, kein Dach steiler als 50°. |
 | `winkeldach.test.ts` | D752 · Winkelhaus zerfällt in Flügel, Dach folgt dem Grundriss, Wand und Dach schließen; D753 Rinne, Sparren und Laube nur im Freien. |
 | `lichtung.test.ts` | D756: Altbäume weichen aus der Lichtung, Jungbäume bleiben am Fußpunkt, liegendes Holz auf dem Boden. |
+| `muldenhang.test.ts` | D755: Westhang der Felsmulde verbuscht, Mulde und Wege bleiben frei, gleicher Seed gleicher Hang. |
 | `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
 | `sonnenlauf.test.ts` | D758: Sonne läuft von Ost über Süd nach West, trifft das freigegebene Tageslicht um 0,39, Licht springt nur im Dunkeln. |
 | `hausausbau.test.ts` | D759: Läden sitzen beidseits des Fensters und klappen nach außen, Umlaufsinn, Flügeltiefe, Dachfarben ohne Violett. |

@@ -38,7 +38,7 @@ export function setzeFenstersammler(s: ((f: Fensterplatz) => void) | null): void
 export const meldeFenster = (f: Fensterplatz): void => { sammler?.(f); };
 
 /** Übliche Anstriche an Läden im Alpenvorland, nach Häufigkeit; dazu ungestrichenes Holz. */
-const ANSTRICHE = ['#64805a', '#64805a', '#557356', '#8a4a3a', '#7d6449', '#6d828a'];
+const ANSTRICHE = ['#6d7d61', '#6d7d61', '#5f7059', '#83503f', '#7d6449', '#6f7f84'];
 export function ladenanstrich(saat: number): THREE.Color {
   return new THREE.Color(ANSTRICHE[Math.min(ANSTRICHE.length - 1, Math.floor(saat * ANSTRICHE.length))]);
 }
@@ -58,7 +58,7 @@ export function ziegelfarbe(luftbild: string, saat: number): THREE.Color {
   const n = parseInt(luftbild.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
   const rot = THREE.MathUtils.smoothstep(r / Math.max(1, (g + b) / 2), 1.04, 1.3);
   const hell = (r + g + b) / 765;
-  return new THREE.Color('#5a544c').lerp(new THREE.Color('#7a4c39'), rot).multiplyScalar(.82 + .28 * hell + .16 * (saat - .5));
+  return new THREE.Color('#5a544c').lerp(new THREE.Color('#74503f'), rot).multiplyScalar(.82 + .28 * hell + .16 * (saat - .5));
 }
 
 /** Tiefe eines Hausflügels aus Fläche und Umfang. Das umschließende Rechteck überschätzt sie bei Winkelhäusern stark. */
@@ -70,6 +70,33 @@ export function fluegeltiefe(p: readonly (readonly [number, number])[]): number 
   }
   const halb = umfang / 2;
   return (halb - Math.sqrt(Math.max(0, halb * halb - 4 * Math.abs(flaeche)))) / 2;
+}
+
+type Punkt2 = readonly [number, number];
+const netze = new WeakMap<object, Map<string, Punkt2[]>>();
+const MASCHE = 40;
+/** Nächster Punkt des Wegenetzes im Umkreis von 40 m; Eingänge liegen dort, wo man ankommt. Das Netz wird je Welt einmal gebaut. */
+export function naechsteStrasse(wege: readonly { punkte: readonly Punkt2[] }[], zuWelt: (a: number, b: number) => Punkt2, x: number, z: number): Punkt2 | null {
+  let netz = netze.get(wege);
+  if (!netz) {
+    netz = new Map();
+    for (const { punkte } of wege) for (let i = 1; i < punkte.length; i++) {
+      const a = zuWelt(...punkte[i - 1]), b = zuWelt(...punkte[i]), n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3));
+      for (let k = 0; k <= n; k++) {
+        const p: Punkt2 = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], schluessel = `${Math.floor(p[0] / MASCHE)}:${Math.floor(p[1] / MASCHE)}`;
+        const feld = netz.get(schluessel);
+        if (feld) feld.push(p); else netz.set(schluessel, [p]);
+      }
+    }
+    netze.set(wege, netz);
+  }
+  let beste: Punkt2 | null = null, weite = MASCHE * MASCHE;
+  const ix = Math.floor(x / MASCHE), iz = Math.floor(z / MASCHE);
+  for (let i = ix - 1; i <= ix + 1; i++) for (let k = iz - 1; k <= iz + 1; k++) for (const p of netz.get(`${i}:${k}`) ?? []) {
+    const d = (p[0] - x) ** 2 + (p[1] - z) ** 2;
+    if (d < weite) { weite = d; beste = p; }
+  }
+  return beste;
 }
 
 /** Sammelt Quader und Vierecke, Ecken in Metern, von außen gesehen gegen den Uhrzeigersinn. */
@@ -216,7 +243,37 @@ export const AUSBAU_FARBE = /* glsl */ `
       // Kalk wird in Lagen gestrichen: helle Felder, warme Ausbesserungen, feine Haarrisse nur in der Nähe.
       float lage = verfallFein(ausbauM * vec2(.8, 1.3) + 21.0, 1.3);
       diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(.98, .93, .84), vec3(1.24, 1.20, 1.10), .55 * gross + .45 * lage), frei);
+      // Wandfuß: Spritzwasser und aufsteigende Feuchte dunkeln den Kalk, Algen färben ihn grün.
+      vec2 wandM = vec2(ausbauM.x, vHausPos.y);
+      float zug = verfallRauschen(wandM * vec2(.62, .4) + 11.0), krume = verfallFein(wandM * 3.4 + 2.0, 3.4);
+      float spritz = 1.0 - smoothstep(.12, .95, vHoehe - .55 * (zug - .35) + .22 * (krume - .5));
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(.60, .57, .46), .85 * spritz * frei);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .095, .048), spritz * smoothstep(.42, .72, krume * .5 + zug * .5) * .5 * frei);
+      if (vStufe > .5) {
+        // Abgeplatzter Putz am Fuß zeigt das Ziegelmauerwerk. 25 x 6,5 cm mit 1 cm Fuge, halber Versatz je Schar.
+        float splitter = verfallFein(wandM * vec2(9.0, 12.0), 12.0);
+        float haft = .52 * zug + .30 * krume + .22 * splitter - .52 - .34 * smoothstep(.10, 1.1, vHoehe) + .05 * vStufe;
+        float bruch = smoothstep(0.0, .025, haft) * frei;
+        if (bruch > 0.0) {
+          vec2 stein = wandM / vec2(.26, .075);
+          float schar = floor(stein.y); stein.x += .5 * mod(schar, 2.0);
+          vec2 rand = min(fract(stein), 1.0 - fract(stein)) * vec2(.26, .075);
+          float schaerfe = max(.004, verfallPixel);
+          float fuge = 1.0 - smoothstep(.005, .005 + schaerfe, min(rand.x, rand.y));
+          float brand = verfallHash(vec2(floor(stein.x), schar));
+          vec3 ziegel = mix(vec3(.20, .105, .068), vec3(.29, .175, .12), brand) * (.72 + .5 * krume);
+          ziegel = mix(ziegel, vec3(.23, .21, .17), fuge * (1.0 - smoothstep(.02, .06, verfallPixel)));
+          // Die Putzkante steht 2 cm vor und wirft einen schmalen Schatten in die Ausbruchstelle.
+          ziegel *= .55 + .45 * smoothstep(.01, .055, haft);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ziegel * mix(1.0, .62, spritz), bruch);
+        }
+      }
     }
+  } else if (scanR < 3.5) {
+    // Der Sockel aus Bruchstein und Mörtel ist grau, nicht schwarz; unten setzt er Moos an.
+    float sockelmoos = verfallFein(vec2(vHausPos.x + vHausPos.z, vHausPos.y) * vec2(1.1, 2.3), 2.3);
+    diffuseColor.rgb = mix(diffuseColor.rgb * 1.7, vec3(.135, .125, .10), .4);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .088, .040), smoothstep(.45, .75, sockelmoos) * .55);
   } else if (scanR > 4.5) {
     // Ungeputzte Scheiben: Staub und Kalkränder fangen Licht, sonst liest sich jedes Fenster als schwarzes Loch.
     vec2 scheibe = vec2(vHausPos.x + vHausPos.z, vHausPos.y);
@@ -224,3 +281,74 @@ export const AUSBAU_FARBE = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.125, .128, .112), .18 + .62 * staub * staub);
   }
 `;
+
+/** Laube des Inntaler Hauses: Boden auf Balkenköpfen, Brüstung aus gesägten Brettern. Maße in Metern. */
+export interface Laubenplatz {
+  /** Beginn und Ende entlang der Wand. */
+  von: number; bis: number;
+  /** Oberkante des Bodens; auf Höhe der Geschossdecke. */
+  y: number;
+  tiefe: number;
+  /** Mitte des Fensters, unter dem die Füllung der Balkontür sitzt, mit Unterkante und Breite. */
+  tuer?: { u: number; bis: number; breite: number };
+  /** Verfallsstufe 0 bis 2. */
+  stufe: number; saat: number;
+}
+export const BRUESTUNG = .95, LAUBENPLATZ = .55;
+/** Balkentiefe endet unter dem Dachvorsprung, sonst stünde die Laube im Regen. Ohne genug Vorsprung keine Laube. */
+export const laubentiefe = (dachvorsprung: number): number => {
+  const t = Math.min(1.05, dachvorsprung - .12);
+  return t >= LAUBENPLATZ ? t : 0;
+};
+
+type Kasten = (u0: number, u1: number, y0: number, y1: number, v0: number, v1: number, farbe: THREE.Color) => void;
+export function baueSchaulaube(kasten: Kasten, l: Laubenplatz, toene: readonly THREE.Color[]): number {
+  let h = Math.floor(l.saat * 4294967295) | 1, bretter = 0;
+  const wurf = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+  const { von, bis, y, tiefe } = l, dunkel = toene[0], hell = toene[toene.length - 1], weit = bis - von;
+  // Deckenbalken stehen als Köpfe vor und tragen den Boden, rund alle 1,6 m.
+  const koepfe = Math.max(2, Math.round(weit / 1.6) + 1);
+  for (let i = 0; i < koepfe; i++) {
+    const u = von + .12 + (weit - .24) * i / (koepfe - 1);
+    kasten(u - .08, u + .08, y - .27, y - .05, .0, tiefe - .10, dunkel);
+  }
+  kasten(von, bis, y - .05, y, .0, tiefe, toene[1]);
+  kasten(von - .03, bis + .03, y - .13, y + .05, tiefe - .04, tiefe + .03, dunkel);
+  const pfosten = Math.max(1, Math.round(weit / 2.6));
+  for (let i = 0; i <= pfosten; i++) {
+    const u = von + .05 + (weit - .1) * i / pfosten;
+    kasten(u - .05, u + .05, y, y + BRUESTUNG, tiefe - .10, tiefe, dunkel);
+  }
+  const lauf = (a: number, b: number) => {
+    kasten(a, b, y + BRUESTUNG, y + BRUESTUNG + .06, tiefe - .12, tiefe + .05, hell);
+    kasten(a, b, y + .10, y + .17, tiefe - .07, tiefe - .02, dunkel);
+  };
+  // An aufgegebenen Häusern fehlt ein Feld samt Handlauf, einzelne Bretter fehlen überall mit dem Alter.
+  const luecke = l.stufe >= 2 && pfosten > 1 ? Math.floor(wurf() * pfosten) : -1;
+  for (let f = 0; f < pfosten; f++) {
+    const a = von + .05 + (weit - .1) * f / pfosten, b = von + .05 + (weit - .1) * (f + 1) / pfosten;
+    if (f === luecke) continue;
+    lauf(a, b);
+    const zahl = Math.max(2, Math.round((b - a) / .19)), schritt = (b - a) / zahl;
+    for (let i = 0; i < zahl; i++) {
+      const ton = toene[Math.floor(wurf() * toene.length)], fehlt = wurf() < .09 * l.stufe, kurz = wurf() < .06 * l.stufe;
+      if (fehlt) continue;
+      const u = a + (i + .5) * schritt;
+      kasten(u - schritt * .39, u + schritt * .39, y + .06, y + BRUESTUNG - (kurz ? .35 : .02), tiefe - .02, tiefe + .012, ton);
+      bretter++;
+    }
+  }
+  for (const [u, s] of [[von, 1], [bis, -1]] as const) {
+    kasten(Math.min(u, u + s * .06), Math.max(u, u + s * .06), y + BRUESTUNG, y + BRUESTUNG + .06, .0, tiefe - .12, hell);
+    for (let i = 0, zahl = Math.max(2, Math.round(tiefe / .2)); i < zahl; i++) {
+      const v = tiefe * (i + .5) / zahl;
+      kasten(Math.min(u + s * .01, u + s * .04), Math.max(u + s * .01, u + s * .04), y + .06, y + BRUESTUNG, v - .07, v + .07, toene[(i * 2) % toene.length]);
+    }
+  }
+  if (l.tuer) {
+    const { u, bis: oben, breite } = l.tuer, r = breite / 2;
+    kasten(u - r - .09, u + r + .09, y, oben - .16, .0, .035, dunkel);
+    for (const s of [-1, 1]) kasten(u + s * r / 2 - r / 2 + .05, u + s * r / 2 + r / 2 - .05, y + .14, oben - .28, .035, .06, toene[2]);
+  }
+  return bretter;
+}

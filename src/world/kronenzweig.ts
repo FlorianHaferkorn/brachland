@@ -1,5 +1,5 @@
 /**
- * D755: Dichte Kronen der Felsmulde. Die Zweigkarten (`tools/laubbueschel/zweigbacken.mjs`) tragen je rund 90 Blätter mit
+ * D755: Dichte Kronen der Felsmulde. Die Zweigkarten (`tools/laubbueschel/zweigbacken.mjs`) tragen je rund 130 Blätter mit
  * eigener Normale. Licht fällt über die gewölbte Krone ein, das einzelne Blatt glänzt, und der Wind bewegt das Laub.
  */
 import * as THREE from 'three';
@@ -22,28 +22,20 @@ const WIND = /* glsl */`#include <begin_vertex>
 
 /** Kleine Mipstufen mitteln Lücken und Blätter; ohne Ausgleich fiele fernes Laub unter die Schwelle und die Krone würde licht. */
 const DECKUNG = /* glsl */`
-  // Vier halb so große Zweige je Karte statt eines großen: Die Blätter messen dann 6 statt 12 cm, ohne ein Dreieck mehr.
-  // Jeder Teil nimmt einen anderen der 16 Zweige. Der Sprung an den Nähten braucht die Ableitung der stetigen Lage.
-  vec2 laubplatz = vMapUv * 8.;
-  vec2 laubfeld = floor(laubplatz);
-  vec2 laubzweig = mod(laubfeld + vec2(2., 1.) * floor(laubfeld * .5) + vec2(3., 0.) * mod(laubfeld.yx, 2.), 4.);
-  vec2 laubUv = (laubzweig + fract(laubplatz)) * .25, laubDx = dFdx(vMapUv) * 2., laubDy = dFdy(vMapUv) * 2.;
-  vec4 sampledDiffuseColor = textureGrad(map, laubUv, laubDx, laubDy);
-  // Der große Zweig bleibt als Umriss stehen, sonst enden die Ränder der Krone in lauter runden Büscheln.
-  sampledDiffuseColor.a *= smoothstep(.10, .30, textureLod(map, vMapUv, 5.).a);
-  diffuseColor *= sampledDiffuseColor;
-  vec2 laubtexel = vMapUv * 2. * vec2(textureSize(map, 0));
+  // Jede Karte zeigt einen ganzen Zweig mit 10 cm langen, spitzen Blättern (zweigbacken.mjs), die Ränder enden in Trieben.
+  diffuseColor *= texture2D(map, vMapUv);
+  vec2 laubtexel = vMapUv * vec2(textureSize(map, 0));
   float laubmip = max(0., .5 * log2(max(dot(dFdx(laubtexel), dFdx(laubtexel)), dot(dFdy(laubtexel), dFdy(laubtexel)))));
   diffuseColor.a *= 1. + .13 * laubmip;
   // Von der Kante gesehen zöge eine Karte Schlieren. Sie blendet aus, die gekreuzten Nachbarn tragen die Krone.
   vec3 laubflaeche = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
-  diffuseColor.a *= smoothstep(.16, .42, abs(dot(laubflaeche, normalize(vViewPosition))));`;
+  diffuseColor.a *= smoothstep(.20, .50, abs(dot(laubflaeche, normalize(vViewPosition))));`;
 
 export function kronenzweig(m: THREE.MeshStandardMaterial): THREE.MeshDepthMaterial {
   // Sommerlaub wirft rund 5 % Grün zurück; der Scan ist Herbstlaub mit doppelt so hellem Gelbgrün.
-  m.color.setRGB(1.65, 1.36, .74);
-  // Der Scan glänzt wie nass; bei 15 m Abstand mittelt sich das zu grauen Flecken.
-  m.roughness = .92;
+  m.color.setRGB(1.58, 1.36, .70);
+  // Einzelne Blätter blitzen in der Sonne auf. Mehr Glanz mittelt sich ab 15 m zu grauen Flecken.
+  m.roughness = .74;
   if (m.map) { m.map.anisotropy = 8; m.map.needsUpdate = true; }
   m.onBeforeCompile = sh => {
     sh.uniforms.uKronenzeit = KRONENZEIT;
@@ -57,8 +49,6 @@ export function kronenzweig(m: THREE.MeshStandardMaterial): THREE.MeshDepthMater
         #ifdef USE_NORMALMAP_TANGENTSPACE
           tbn[2] = normal;
         #endif`)
-      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps
-        .replaceAll('texture2D( normalMap, vNormalMapUv )', 'textureGrad(normalMap, laubUv, laubDx, laubDy)'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
           // Sonne durch das Blatt: gelbgrün, nur wo sie hinkommt (directLight trägt nach der Schleife den Schatten).
@@ -67,7 +57,7 @@ export function kronenzweig(m: THREE.MeshStandardMaterial): THREE.MeshDepthMater
           reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.95, 1.05, .45) * (NUM_DIR_LIGHTS == 1 ? directLight.color : directionalLights[0].color) * laubdurch;
         #endif`);
   };
-  m.customProgramCacheKey = () => 'kronenzweig-755b';
+  m.customProgramCacheKey = () => 'kronenzweig-755d';
   const tiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: m.alphaTest });
   tiefe.onBeforeCompile = sh => {
     // Gut die Hälfte der Karten wirft Schatten. Alle zusammen schlössen das Dach, die Lichtflecken am Boden fehlten.

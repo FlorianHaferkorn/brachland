@@ -986,8 +986,8 @@ float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.
   ${HAUS_SHADER_SPAR_AN ? `vec2 scanGradX = dFdx(scanP), scanGradY = dFdy(scanP);
   if (scanR < 3.5 && !hofVoll) diffuseColor.rgb *= scanLiesGrad(uScanFarbe, scanP, scanR, scanGradX, scanGradY).rgb * 2.0;` : ''}
   ${HAUSAUSBAU_AN ? `// Der Putzscan wiederholt sich alle paar Meter; seine Flecken treten zurück, die großen Lagen kommen aus AUSBAU_FARBE.
-  if (scanR < .5) diffuseColor.rgb = mix(vColor.rgb, diffuseColor.rgb, .32);` : ''}
-${nahrelief ? 'diffuseColor.rgb *= 1.0 - fugenschatten*.39;' : ''}
+  if (scanR < .5) diffuseColor.rgb = mix(vColor.rgb, diffuseColor.rgb, .14);` : ''}
+${nahrelief ? `diffuseColor.rgb *= 1.0 - fugenschatten*${HAUSAUSBAU_AN ? '(scanR < .5 ? .06 : .39)' : '.39'};` : ''}
 ${BAUWELT_AN ? verfall : ''}
 ${moor ? MOOR_HUETTEN_FARBE : ''}
 ${deckziegel ? 'diffuseColor.rgb *= ziegelLicht;' : ''}

@@ -53,7 +53,7 @@ import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spiel
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
 import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STREU_NACHZIEHEN, STREU_RADIUS as KLEIN_STREU_RADIUS } from '../world/streuung.js';
-import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
+import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
 import { BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
@@ -3289,7 +3289,7 @@ function BauwerkFernruecken({ bauwerk, teil }: { bauwerk: Bauwerk; teil: 'bergru
             .replace('#include <color_fragment>', `#include <color_fragment>
               float tal = smoothstep(115., 900., vHangTiefe);
               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .20, .195), .34 * tal);
-              ${MULDENSTOFF_AN ? '// D755: Warmer Dunst wie im Zielbild statt blauer Kante.\n float fernhell = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(fernhell, .2, .35) * vec3(.98, .86, .58), .85);' : ''}
+              ${MULDENSTOFF_AN ? '// D755: Warmer Dunst wie im Zielbild statt blauer Kante.\n float fernhell = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(fernhell, .165, .35) * vec3(.98, .88, .60), .85);' : ''}
             `);
         };
         material.customProgramCacheKey = () => 'fernhang-dop-566';
@@ -3549,8 +3549,13 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
       m.side = THREE.DoubleSide;
       if (m.transparent || m.alphaTest > 0 || m.map) { m.transparent = false; m.alphaTest = Math.max(m.alphaTest, 0.5); m.depthWrite = true; }
       if (basis.name === 'Laubstreu') laubumriss(m);
-      // D755: Altes Efeulaub ist dunkler als der Scan; gemessen am Zielbild 26/22/15 gegen 37/39/17.
-      if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde' && basis.name.startsWith('Efeu')) m.color.multiply(new THREE.Color(.48, .34, .72));
+      // D755: Zwischen dichtem Efeulaub kommt wenig Himmelslicht an, im Schatten steht er deshalb fast schwarz. In der Sonne
+      // bleibt er grün. Gemessen am Zielbild im Schatten 28/24/16.
+      if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde' && basis.name.startsWith('Efeu')) {
+        m.color.multiply(new THREE.Color(.92, .80, .84));
+        m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vec3(.52, .43, .80);'); };
+        m.customProgramCacheKey = () => 'efeu-755';
+      }
       ortlicht?.(m, basis.name.startsWith('Efeu') ? 'blatt' : 'halm');
       kopien.set(basis, m);
       return m;
@@ -3791,12 +3796,12 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
           if (NORMAL_MESSLAUF !== null && basis.normalMap) probe.normalScale.setScalar(NORMAL_MESSLAUF);
           if (ufer) uferstein(probe);
           else if (stoff) {
-            // Das gebackene Relief ist doppelt so tief wie im Zielbild: Fugen standen schwarz, Steine lasen sich als Knollen.
-            if (/^(Mauer|Stuetzmauer)/.test(o.name)) { probe.normalScale.setScalar(/^MauerB/.test(o.name) ? .8 : .5); probe.color.setScalar(1.4); }
+            if (/^(Mauer|Stuetzmauer)/.test(o.name)) { probe.color.setScalar(1.4); mauerton(probe, wandachse(o.geometry as THREE.BufferGeometry, o.matrixWorld)); }
             else if (/moos|Moos/.test(o.name)) probe.color.setRGB(2.4, 2.0, 1.7);
-            else if (/^Fels/.test(o.name)) felskorn(probe);
+            else if (/^Fels/.test(o.name)) felskorn(probe, /^Fels0$/.test(o.name));
           }
           if (nass) uferlicht(probe);
+          if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde') ruhigerSchatten(probe);
           ortlicht?.(probe);
           kerne.push(probe);
           o.material = probe;

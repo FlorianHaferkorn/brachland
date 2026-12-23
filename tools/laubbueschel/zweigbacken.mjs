@@ -1,5 +1,5 @@
 // D755: Dichte Zweigkarten für die 13 Bäume der Felsmulde. Backt aus den acht Blattscans (island_tree_01, CC0) 16 Zweige mit
-// je rund 90 Blättern und Normalen und setzt sie dorthin, wo im Scan die Blätter sitzen. Ohne Blender.
+// je rund 130 spitzen Blättern (10 cm) und Normalen und setzt sie dorthin, wo im Scan die Blätter sitzen. Ohne Blender.
 //   node tools/laubbueschel/zweigbacken.mjs [ausgabe.glb]
 // Liest felsmulde-baeume.glb (Blattlagen, Blattscans) und felsmulde-bueschel.glb (Stämme, Äste, Baumlagen).
 import { NodeIO } from '@gltf-transform/core';
@@ -42,10 +42,12 @@ for (let s = 0; s < SB * SH; s++) {
 const gut = blaetter.filter(b => b.n > 9000);
 if (gut.length < 5) throw Error('Zu wenige Blattscans: ' + gut.length);
 
+const mittelton = [0, 0, 0]; { let n = 0; for (let i = 0; i < SB * SH; i += 7) if (gut.some(b => b.nr === marke[i])) { n++; for (let d = 0; d < 3; d++) mittelton[d] += S[3 * i + d]; } for (let d = 0; d < 3; d++) mittelton[d] /= n; }
+
 // --- Zweige zeichnen: 4 × 4 Kacheln, doppelt so fein gerechnet
 const KACHEL = 512, FEIN = 2, K = KACHEL * FEIN, N = 4, KANTE = KACHEL * N;
 const farbe = Buffer.alloc(KANTE * KANTE * 4), normale = Buffer.alloc(KANTE * KANTE * 3);
-const BLATT = .2;             // Blattlänge je Kachelbreite
+const BLATT = .165;           // Blattlänge je Kachelbreite: rund 10 cm
 for (let k = 0; k < N * N; k++) {
   const rgb = new Float32Array(K * K * 3), nor = new Float32Array(K * K * 3), z = new Float32Array(K * K).fill(-9), da = new Uint8Array(K * K);
   const setze = (x, y, t, c, n) => {
@@ -59,29 +61,45 @@ for (let k = 0; k < N * N; k++) {
   const blatt = (fuss, achse, laenge) => {
     const b = gut[Math.floor(zufall() * gut.length)], hoch = b.y1 - b.y0, breit = b.x1 - b.x0;
     const seite = norm(kreuz(achse, norm([zw(-.5, .5), zw(-.2, .9), 1]))), auf = kreuz(seite, achse);
-    const ton = zw(.82, 1.14), kruemmung = zw(.1, .5), falte = zw(.15, .4), schritte = Math.ceil(laenge * K * 1.7);
+    const ton = zw(.55, 1.35), kruemmung = zw(.1, .5), falte = zw(.15, .4), schritte = Math.ceil(laenge * K * 1.7);
+    // Umriss eiförmig-lanzettlich mit ausgezogener Spitze, Breite rund 42 % der Länge. Farbe und Adern kommen aus der Mitte des
+    // Blattscans; dessen Flecken sind Herbstschäden und treten zur mittleren Blattfarbe zurück.
     for (let a = 0; a <= schritte; a++) for (let c = 0; c <= schritte * .6; c++) {
-      const v = a / schritte, u = c / (schritte * .6), sx = Math.round(b.x0 + u * breit), sy = Math.round(b.y1 - v * hoch), si = sy * SB + sx;
-      if (marke[si] !== b.nr) continue;
-      const q = (u - .5) * breit / hoch, w = -kruemmung * v * v * .5 + falte * Math.abs(q);
+      const v = a / schritte, q = (c / (schritte * .6) - .5) * .5, halb = .235 * Math.sin(Math.PI * v ** .78) * (1 - .30 * v);
+      if (Math.abs(q) > halb) continue;
+      const sx = Math.round((b.x0 + b.x1) / 2 + q / .25 * breit * .26), sy = Math.round(b.y1 - (.22 + .52 * v) * hoch), si = sy * SB + sx;
+      const f = [0, 1, 2].map(d => marke[si] === b.nr ? .45 * S[3 * si + d] + .55 * mittelton[d] : mittelton[d]);
+      const ader = Math.abs(q) < .012 ? 1.18 : 1;
+      const w = -kruemmung * v * v * .5 + falte * Math.abs(q);
       const p = plus(plus(plus(fuss, achse, v * laenge), seite, q * laenge), auf, w * laenge);
       let n = norm(plus(plus(auf, achse, kruemmung * v), seite, -falte * Math.sign(q)));
       const hinten = n[2] < 0; if (hinten) n = n.map(e => -e);
       const hell = ton * (hinten ? 1.08 : 1);
-      setze(p[0], p[1], p[2], [S[3 * si] * hell, S[3 * si + 1] * hell, S[3 * si + 2] * hell * (hinten ? 1.15 : 1)], n);
+      setze(p[0], p[1], p[2], [f[0] * hell * ader, f[1] * hell * ader, f[2] * hell * ader * (hinten ? 1.15 : 1)], n);
     }
   };
-  const stamm = [[zw(.44, .56), .03, 0], [zw(.42, .58), zw(.52, .62), zw(-.05, .05)]];
+  const stamm = [[zw(.44, .56), .03, 0], [zw(.40, .60), zw(.68, .78), zw(-.05, .05)]];
   ast(...stamm, .008);
-  const triebe = 12 + Math.floor(zufall() * 3);
-  for (let t = 0; t < triebe; t++) {
-    const f = .08 + .92 * t / (triebe - 1), von = plus(stamm[0], plus(stamm[1], stamm[0], -1), f), rechts = t % 2 ? 1 : -1, letzter = t === triebe - 1;
-    const bis = plus(von, norm([letzter ? zw(-.3, .3) : rechts * zw(.7, 1), zw(.45, .9), zw(-.7, .7)]), zw(.16, .33));
-    ast(von, bis, .005);
-    const r = norm(plus(bis, von, -1)), wirtel = 7;
-    for (let q = 0; q < wirtel; q++) {
-      const w = 2 * Math.PI * (q + zw(-.2, .2)) / wirtel, a = norm(kreuz(r, [.31, .2, .93])), b = kreuz(r, a), am = q < 5 ? 1 : zw(.45, .8);
-      blatt(plus(von, plus(bis, von, -1), am), norm(plus(plus(plus([0, 0, 0], r, zw(.35, .9)), a, Math.cos(w)), b, Math.sin(w))), BLATT * zw(.72, 1.08));
+  // Haupttrieb, wechselständige Seitentriebe, daran kurze Triebe mit zweizeilig gestellten Blättern. Jedes Blatt sitzt an Holz.
+  const belaube = (von, bis, zahl) => {
+    const r = norm(plus(bis, von, -1)), quer = norm(kreuz(r, [zw(-.3, .3), zw(-.3, .3), 1]));
+    for (let q = 0; q <= zahl; q++) {
+      const am = (q + .6) / (zahl + .6), s = q % 2 ? 1 : -1, spitze = q === zahl;
+      blatt(plus(von, plus(bis, von, -1), am), norm(plus(plus(plus([0, 0, 0], r, spitze ? 1 : zw(.45, .8)), quer, spitze ? 0 : s * zw(.6, 1)), [0, 0, 1], zw(-.8, .8))), BLATT * zw(.7, 1.1) * (1 - .15 * am));
+    }
+  };
+  const seiten = 9 + Math.floor(zufall() * 3);
+  for (let t = 0; t < seiten; t++) {
+    const f = .10 + .90 * t / (seiten - 1), von = plus(stamm[0], plus(stamm[1], stamm[0], -1), f), rechts = t % 2 ? 1 : -1, letzter = t === seiten - 1;
+    const weite = zw(.26, .52) * (1 - .55 * Math.abs(f - .40));
+    const bis = plus(von, norm([letzter ? zw(-.3, .3) : rechts * zw(.7, 1), zw(.05, .75), zw(-.4, .4)]), weite);
+    ast(von, bis, .0045);
+    belaube(plus(von, plus(bis, von, -1), .35), bis, 4);
+    const r = norm(plus(bis, von, -1)), quer = norm(kreuz(r, [0, 0, 1]));
+    for (let k2 = 0; k2 < 2; k2++) {
+      const an = plus(von, plus(bis, von, -1), .28 + .34 * k2 + zw(-.05, .05)), s = k2 % 2 ? 1 : -1;
+      const ende = plus(an, norm(plus(plus(r, quer, s * zw(.6, 1)), [0, 0, 1], zw(-.5, .5))), zw(.13, .23));
+      ast(an, ende, .003); belaube(an, ende, 3);
     }
   }
   // Auf die Zielgröße mitteln, Rand mit Laubfarbe füllen

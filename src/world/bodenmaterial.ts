@@ -297,16 +297,17 @@ export function uferstein(m: THREE.MeshStandardMaterial) {
 
 /** D755: Gebackene Felsen der Felsmulde tragen 1024 Bildpunkte auf mehreren Metern und verwaschen aus der Nähe.
  * Der Fels-Scan legt Korn und Risse darüber, die gebackene Farbe mit Flechten und Moos bleibt. */
-export function felskorn(m: THREE.MeshStandardMaterial) {
+export function felskorn(m: THREE.MeshStandardMaterial, rot = false) {
   if (DETAIL_AUS) return;
   ladeScans(GRASNARBE_AN ? 'grasnarbe' : 'wiese');
-  m.customProgramCacheKey = () => 'felskorn-755b';
+  m.customProgramCacheKey = () => 'felskorn-755d' + (rot ? '-rot' : '');
   m.onBeforeCompile = shader => {
     shader.uniforms.uFelsFarbe = SCAN.fels.farbe;
     shader.uniforms.uFelsNormal = SCAN.fels.normal;
     shader.fragmentShader = 'uniform sampler2D uFelsFarbe, uFelsNormal;\n' + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
-        vec3 steinP = (cameraPosition - vViewPosition * mat3(viewMatrix)) / 1.1;
+        // Ganze Kacheln abziehen: Bei 800 m Abstand zum Nullpunkt fehlen der Texturlage sonst Nachkommastellen.
+        vec3 steinP = ((cameraPosition - 1.1 * floor(cameraPosition / 1.1)) - vViewPosition * mat3(viewMatrix)) / 1.1;
         vec3 steinN = inverseTransformDirection(normalize(vNormal), viewMatrix);
         vec3 achsen = pow(abs(steinN), vec3(4.));
         achsen /= dot(achsen, vec3(1.));
@@ -318,7 +319,7 @@ export function felskorn(m: THREE.MeshStandardMaterial) {
         if (achsen.z > 0.) korn += textureGrad(uFelsFarbe, steinP.xy, steinDx.xy, steinDy.xy).rgb * achsen.z;
         // Die gebackene Farbe trägt Schatten in sich, das Ortslicht gibt sie ein zweites Mal dazu. Halbe Spreizung um den Mittelton.
         float felston = max(dot(diffuseColor.rgb, vec3(.3, .59, .11)), .004);
-        diffuseColor.rgb = mix(vec3(felston) * vec3(1.22, .97, .78), diffuseColor.rgb, .7) * pow(felston / .13, -.5);
+        diffuseColor.rgb = mix(vec3(felston) * ${rot ? 'vec3(1.50, .90, .80)' : 'vec3(1.22, .97, .78)'}, diffuseColor.rgb, ${rot ? '.45' : '.7'}) * pow(felston / .13, -.5);
         diffuseColor.rgb *= mix(vec3(1.), korn * 3.2, .5);
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -330,6 +331,58 @@ export function felskorn(m: THREE.MeshStandardMaterial) {
         normal = normalize(normal + mat3(viewMatrix) * (kornrelief - steinN * dot(steinN, kornrelief)) * .7);
       `);
   };
+}
+
+/**
+ * D755: three.js dreht die fünf Schattenproben je Bildpunkt gegeneinander. Unter dichtem Laub liegt ein ganzer Fels im
+ * Halbschatten, und die Drehung stand dort als Gitter mit zwei Bildpunkten Weite auf dem Stein. Hier dreht sich nichts.
+ */
+export function ruhigerSchatten(m: THREE.MeshStandardMaterial) {
+  const rauschen = 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;';
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
+  if (!chunk.includes(rauschen)) throw Error('Schattenfilter: three.js hat die Drehung der Proben umbenannt');
+  const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => schluessel + '-ruhig';
+  m.onBeforeCompile = (shader, renderer) => {
+    vorher.call(m, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', () => chunk.replaceAll(rauschen, 'float phi = 1.1;'));
+  };
+}
+
+/** D755: Bruchsteine einer Mauer stammen aus mehreren Lagen: Jeder Fleck von etwa Steingröße bekommt einen eigenen warmen oder kühlen Ton. */
+export function mauerton(m: THREE.MeshStandardMaterial, achse: THREE.Vector3) {
+  m.customProgramCacheKey = () => 'mauerton-755b';
+  m.onBeforeCompile = shader => {
+    shader.uniforms.uMauerachse = { value: achse };
+    shader.fragmentShader = `
+      uniform vec3 uMauerachse;
+      float tonwurf(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float tonfeld(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(mix(tonwurf(i), tonwurf(i + vec3(1,0,0)), f.x), mix(tonwurf(i + vec3(0,1,0)), tonwurf(i + vec3(1,1,0)), f.x), f.y),
+          mix(mix(tonwurf(i + vec3(0,0,1)), tonwurf(i + vec3(1,0,1)), f.x), mix(tonwurf(i + vec3(0,1,1)), tonwurf(i + vec3(1,1,1)), f.x), f.y), f.z); }
+    ` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 mauerP = cameraPosition - vViewPosition * mat3(viewMatrix);
+      float einzel = tonfeld(mauerP * vec3(3.1, 5.6, 3.1)), lage = tonfeld(mauerP * .8);
+      diffuseColor.rgb *= mix(vec3(.80, .82, .86), vec3(1.24, 1.13, .98), smoothstep(.22, .78, .62 * einzel + .38 * lage));
+      // Mörtelfugen sind im Bild dunkel gebacken; ein Teil davon ist Schatten, den das Ortslicht noch einmal gibt.
+      float mauerhell = max(dot(diffuseColor.rgb, vec3(.3, .59, .11)), .004);
+      diffuseColor.rgb *= pow(mauerhell / .16, -.22);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      // Die gebackene Normale gleicht die Facetten des ausgedünnten Netzes aus und braucht dafür ihre volle Stärke. Zu tief
+      // stehen die Fugen trotzdem; deshalb rückt das fertige Relief ein Stück zur Wandebene.
+      float zurWand = dot(inverseTransformDirection(normal, viewMatrix), uMauerachse);
+      normal = normalize(mix(normal, sign(zurWand) * (viewMatrix * vec4(uMauerachse, 0.)).xyz, .45 * smoothstep(.15, .6, abs(zurWand))));
+      `);
+  };
+}
+
+/** Waagrechte Richtung, in die eine Mauer schaut: Hauptachse ihrer Normalen (Vorder- und Rückseite zählen gleich). */
+export function wandachse(g: THREE.BufferGeometry, lage: THREE.Matrix4): THREE.Vector3 {
+  const n = g.getAttribute('normal'), v = new THREE.Vector3();
+  let xx = 0, zz = 0, xz = 0;
+  for (let i = 0; i < n.count; i += 3) { v.fromBufferAttribute(n, i).transformDirection(lage); xx += v.x * v.x; zz += v.z * v.z; xz += v.x * v.z; }
+  const w = .5 * Math.atan2(2 * xz, xx - zz);
+  return new THREE.Vector3(Math.cos(w), 0, Math.sin(w));
 }
 
 export const GRASNARBE_AN = (WELTLOOK_AN || WEHRUFER_AN) && !DETAIL_AUS;

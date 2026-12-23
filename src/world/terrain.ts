@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import type { Weltdaten, Biom, LoD2Koerper } from './osm.js';
 import { imPolygon } from './osm.js';
 import { PALETTE } from './palette.js';
-import { fluegeltiefe, ladenanstrich, meldeFenster, vergraut, ziegelfarbe, type Ladenfluegel } from './hausausbau.js';
+import { baueSchaulaube, laubentiefe, fluegeltiefe, ladenanstrich, meldeFenster, naechsteStrasse, vergraut, ziegelfarbe, type Ladenfluegel } from './hausausbau.js';
 import { HAUSAUSBAU_AN, HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WINKELDETAIL_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
 import { baueBetontor, baueBlockwand, type HausReferenz, type HausQuad } from './hausbauteil.js';
 import { baueTraufspur, type Traufmaske } from './traufspur.js';
@@ -946,13 +946,18 @@ export function baueGebaeude(
      * an einer Garage sofort als Fehler auffällt.
      */
     let tuerWand = referenzHaus ? -1 : 0, tuerEignung = 0;
+    // D759: Der Eingang liegt an der Seite, an der man ankommt. Das wiegt 28 m Wandlänge auf, wie bei den instandgesetzten Häusern.
+    const ankunft = HAUSAUSBAU_AN && !referenzHaus && !nutzung && !profil ? naechsteStrasse(welt.wege, zuWelt, mx0, mz0) : null;
+    const ankunftWeite = ankunft ? Math.hypot(ankunft[0] - mx0, ankunft[1] - mz0) : 0;
     for (let k = 0; k < p.length - 1; k++) {
       const l = Math.hypot(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1]);
       const front = referenzHaus ? ((p[k+1][1]-p[k][1])*hausReferenz!.vorne[0] - (p[k+1][0]-p[k][0])*hausReferenz!.vorne[1]) / l : 1;
       const e = hausReferenz?.eingang;
       const aufWand = e === undefined || (e !== null && Math.abs(((e[0]-p[k][0])*(p[k+1][1]-p[k][1])-(e[1]-p[k][1])*(p[k+1][0]-p[k][0]))/l)<.03);
       const eignung = reparatur && l > 2.5
-        ? l + 28 * strassenSeite((p[k+1][1]-p[k][1])/l, -(p[k+1][0]-p[k][0])/l) : l;
+        ? l + 28 * strassenSeite((p[k+1][1]-p[k][1])/l, -(p[k+1][0]-p[k][0])/l)
+        : ankunft && ankunftWeite > 1 && l > 3
+          ? l + 28 * ((p[k+1][1]-p[k][1]) * (ankunft[0]-mx0) - (p[k+1][0]-p[k][0]) * (ankunft[1]-mz0)) / (l * ankunftWeite) : l;
       if (profil && l > 2.4 && Math.hypot((p[k][0]+p[k+1][0])*.5-profil.zugang[0],(p[k][1]+p[k+1][1])*.5-profil.zugang[1]) < .65) {
         tuerWand = k;
         break;
@@ -988,6 +993,10 @@ export function baueGebaeude(
     // D759: Auch die großen Häuser im Ort (Wirt, Pfarrhof, Geschäftshaus) tragen Läden und Fensterbänke.
     const ortshaus = HAUSAUSBAU_AN && !wohnhaus && !garage && !NUTZBAU.has(g.art) && g.art !== 'church' && g.art !== 'chapel'
       && fluegeltiefe(p) <= 27 && ebenen <= 4;
+    // D759: Etwa sechs von zehn mehrgeschossigen Häusern mit genug Dachvorsprung tragen eine Laube an der Eingangsseite.
+    const schaulaubeTiefe = HAUSAUSBAU_AN && (wohnhaus || ortshaus) && !referenzHaus && !ruinenHaus && !profil && ebenen >= 2
+      && glutHash(mx0, 7.67, mz0) < .6 ? laubentiefe(Math.min(1.4, .3 + klein * .08)) : 0;
+    let schaulaubeSteht = false;
     const ladenton = HAUSAUSBAU_AN && !g.fassade?.laeden ? ladenanstrich(glutHash(mx0, 7.59, mz0)) : LADEN;
     // Nach Jahrzehnten bleibt bei einem Teil der aufgegebenen Mauerwerksbauten
     // nur die tragende Hülle. Fenster, Innenkante und Schutt liegen im selben Netz.
@@ -1412,7 +1421,7 @@ export function baueGebaeude(
       const milbingerWand = milbingerHaus && wohnhaus && !stallWand;
       const betontor = fertigarage && k===tuerWand && lochLaenge >= tuerBreite+.6;
       const bruchRand = Math.min(.49, (lochLaenge-tuerBreite)*.42);
-      const tuerVertieft = betontor || referenzHaus || ((fassadenbaukasten || milbingerWand) && !stallWand && lochLaenge >= tuerBreite + .6);
+      const tuerVertieft = betontor || referenzHaus || ((fassadenbaukasten || milbingerWand || (HAUSAUSBAU_AN && (wohnhaus || ortshaus) && !ruinenHaus)) && !stallWand && lochLaenge >= tuerBreite + .6);
       const durchfeuchtet = k === weltSchadWand;
       const weltSchalung = !!tragwerk && durchfeuchtet && !amtlich && !stallWand && wohnhaus
         && klein >= 4.5 && lochLaenge >= 5.2 && glutHash(mx0 + 21.3, h, mz0 - .2) < (kollapsHaus ? .76 : .57);
@@ -1793,8 +1802,25 @@ export function baueGebaeude(
         } else if (!milbingerBoden && !fertigarage) band(boden, 0.34, 0.05, SOCKEL);
         for (let e = 1; e < ebenen; e++) {
           if (fassadenWand && e === ebenen - 1 && Number.isFinite(holzAb)) continue;
+          // D759: Das Band trug die Dachfarbe und damit das Ziegelbild, von nahem ein grün gestreifter Streifen.
+          // Wo das Holz beginnt, liegt der Schwellbalken; zwischen zwei Putzgeschossen läuft der Putz durch.
+          if (HAUSAUSBAU_AN) { if (Math.abs(boden + e * geschoss - holzAb) < .3 && !putzbruch) band(holzAb - .10, .19, .07, SPARREN); continue; }
           if (!putzbruch || e < ebenen - 1) band(boden + e * geschoss - .07, .14, .07, DACH);
         }
+      }
+
+      // D759: Laube über dem Eingang. Sie nimmt der alten Laube an der Traufe und dem Vordach den Platz.
+      if (schaulaubeTiefe && k === tuerWand && wandLaenge >= 6.5 && !spalt && !putzbruch && !einsturz && !stallWand) {
+        const weit = wandLaenge <= 13 ? wandLaenge - .7 : Math.max(6, wandLaenge * .52);
+        const von = Math.max(.35, Math.min(wandLaenge - .35 - weit, eingangU - weit / 2)), bis = von + weit;
+        // Balkontür: das Fenster, das der Laubenmitte am nächsten liegt, bekommt unten eine Füllung.
+        const achsen = Array.from({ length: anzahl }, (_, i) => (i + .5) / anzahl * wandLaenge).filter(u => !fensterEntfaellt(ebenen - 1, u));
+        const u = achsen.sort((a, b) => Math.abs(a - (von + bis) / 2) - Math.abs(b - (von + bis) / 2))[0];
+        baueSchaulaube(fassadenKasten(quadNach, [x1, z1], [(x2 - x1) / wandLaenge, (z2 - z1) / wandLaenge], [wx, wz]), {
+          von, bis, y: boden + (ebenen - 1) * geschoss + .02, tiefe: schaulaubeTiefe, stufe: stufeJetzt, saat: glutHash(mx0, 7.61, mz0),
+          tuer: u === undefined ? undefined : { u, bis: fensterUnterkante(ebenen - 1), breite: breiteF },
+        }, SCHALUNG_TOENE);
+        schaulaubeSteht = true;
       }
 
       // Haustür
@@ -1878,7 +1904,7 @@ export function baueGebaeude(
          * Kopfbänder heller — sie stehen im Licht, das die Untersicht nicht
          * bekommt. Zehn Dreiecke.
          */
-        if (wohnhaus) {
+        if (wohnhaus && !schaulaubeSteht) {
           const dx = (x2 - x1) / wandLaenge, dz = (z2 - z1) / wandLaenge;
           const P = (a: number, y: number, vor: number): [number, number, number] =>
             [cx + dx * a + wx * vor, y, cz + dz * a + wz * vor];
@@ -3137,7 +3163,7 @@ export function baueGebaeude(
      * Balkon zu halten. Jetzt wird die Tiefe auf den Überstand begrenzt, und wo
      * weniger als 0,5 m bleiben, gibt es keinen Balkon.
      */
-    if (ebenen >= 2 && Math.max(breite, tiefe) >= 6 && g.fassade?.laube !== 'keine') {
+    if (!schaulaubeSteht && ebenen >= 2 && Math.max(breite, tiefe) >= 6 && g.fassade?.laube !== 'keine') {
       /** Liegt der Punkt im Grundriss? Der Ring ist geschlossen (letzter = erster). */
       const imGrundriss = (x: number, z: number) => {
         let drin = false;

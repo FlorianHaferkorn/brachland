@@ -1,7 +1,7 @@
 /** D759: Läden sitzen beidseits des Fensters, klappen nach außen auf und zeigen ihre Vorderseite; Dächer sind nicht rosa. */
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { fensterGeometrie, fluegeltiefe, ladenGeometrie, ladenMatrix, ziegelfarbe, FENSTER_BREITE, FENSTER_HOEHE, type Fensterplatz } from '../src/world/hausausbau.js';
+import { baueSchaulaube, laubentiefe, fensterGeometrie, fluegeltiefe, naechsteStrasse, ladenGeometrie, ladenMatrix, ziegelfarbe, FENSTER_BREITE, FENSTER_HOEHE, type Fensterplatz } from '../src/world/hausausbau.js';
 
 for (const w of [0, 1, 2.4, 4]) {
   const n = [Math.sin(w), Math.cos(w)] as const, rechts = [n[1], -n[0]];
@@ -29,6 +29,25 @@ for (const c of ['#e7aca5', '#a89aa4', '#a5a3aa', '#91a9cc', '#cc8b8e']) {
   assert.ok(f.r >= f.g && f.g >= f.b, `${c} ergibt ${f.getHexString()}`);
 }
 assert.ok(ziegelfarbe('#cc8b8e', .5).r / ziegelfarbe('#cc8b8e', .5).b > 1.5 * ziegelfarbe('#a5a3aa', .5).r / ziegelfarbe('#a5a3aa', .5).b, 'Tonziegel bleibt röter als graue Deckung');
+{
+  const toene = ['#111111', '#222222', '#333333', '#444444', '#555555'].map(f => new THREE.Color(f));
+  const teile: number[][] = [], platz = { von: 1, bis: 9, y: 3, tiefe: 1, saat: .37, tuer: { u: 5, bis: 4.05, breite: .9 } };
+  const zahl = baueSchaulaube((...k) => { teile.push(k.slice(0, 6) as number[]); }, { ...platz, stufe: 0 }, toene);
+  assert.ok(zahl >= 38 && zahl <= 46, `${zahl} Bretter auf 8 m`);
+  for (const [u0, u1, y0, y1, v0, v1] of teile) {
+    assert.ok(u1 > u0 && y1 > y0 && v1 > v0, 'Kasten mit Inhalt');
+    assert.ok(u0 >= .9 && u1 <= 9.1 && v0 >= 0 && v1 <= 1.06 && y0 >= 2.7 && y1 <= 4.05, 'bleibt am Platz');
+  }
+  const alt = baueSchaulaube(() => {}, { ...platz, stufe: 2 }, toene);
+  assert.ok(alt < zahl * .8, 'an aufgegebenen Häusern fehlen Bretter');
+  assert.equal(laubentiefe(.5), 0); assert.ok(laubentiefe(1.1) > .9 && laubentiefe(3) <= 1.05);
+}
 console.log('hausausbau: Läden, Fenster und Dachfarben stimmen');
+{
+  const wege = [{ punkte: [[0, 0], [0, 60]] as [number, number][] }], welt = (a: number, b: number): [number, number] => [a, b];
+  const p = naechsteStrasse(wege, welt, 12, 30);
+  assert.ok(p && p[0] === 0 && Math.abs(p[1] - 30) <= 1.5, 'Eingang schaut zum nächsten Punkt des Wegs');
+  assert.equal(naechsteStrasse(wege, welt, 300, 30), null, 'ohne Weg in der Nähe entscheidet die Wandlänge');
+}
 assert.ok(Math.abs(fluegeltiefe([[0, 0], [30, 0], [30, 10], [0, 10]]) - 10) < 1e-6, 'Rechteck behält seine Tiefe');
 assert.ok(fluegeltiefe([[0, 0], [40, 0], [40, 12], [12, 12], [12, 39], [0, 39]]) < 13, 'Winkelhaus zählt nach Flügel, nicht nach Hülle');

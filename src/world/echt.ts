@@ -36,7 +36,7 @@ export const KRONENLICHT_AN = suche.get('kronenlicht') !== '0';
 /** D743: Verlassene Höfe und Vorgärten wachsen zu; `?hofnarbe=0` zeigt den kahlen Stand davor. */
 export const HOFNARBE_AN = suche.get('hofnarbe') !== '0';
 /** D747: Nesselherde, trockenes Gras und offene Erde an verlassenen Höfen; Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hofkraut=1` zeigt es. */
-export const HOFKRAUT_AN = suche.get('hofkraut') === '1';
+export const HOFKRAUT_AN = suche.get('hofkraut') === '1' || suche.get('hausausbau') === '1' && suche.get('hofkraut') !== '0';
 /** D748: graugrüne Silberweide (`?weidenton=0` zeigt das alte satte Grün). */
 export const WEIDENTON_AN = suche.get('weidenton') !== '0';
 /** D742: Feinzeichnung im gebackenen Ortsboden; `?bodenfein=0` zeigt den Stand davor. */
