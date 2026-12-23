@@ -240,8 +240,19 @@ export function karte(net, p, n, strich, lang, breit, hub, farbe, g, feld, { fal
   for (const [t, h, hell] of W) for (const e of [-1, 1]) { const o = [0, 1, 2].map(k => p[k] - n[k] * tief + strich[k] * lang * t + n[k] * lang * h + q[k] * breit * .5 * e); o[1] = Math.max(o[1] - lang * fall * t * t, unten + (1 - t) * .003); eckeUV(net, o, einheit([0, 1, 2].map(k => n[k] + q[k] * e * .35 + strich[k] * .15 * t)), farbe.map(v => v * hell), g, [(s + .5 + e * .49) / S, (z + 1 - .01 - t * .98) / Z]); }
   for (const a of knick ? [0, 2] : [0]) net.idx.push(ab + a, ab + a + 2, ab + a + 1, ab + a + 1, ab + a + 2, ab + a + 3);
 }
-/** Streut `zahl` Stellen gleichmässig nach Dichte über ein Netz und ruft `setze({p, n, c, g})`. */
-export function streue(N, zahl, dicht, wuerfel, setze) {
+/** Streut `zahl` Stellen gleichmässig nach Dichte über ein Netz und ruft `setze({p, n, c, g})`. Mit `abstand` hält jede Stelle Abstand zu den schon gesetzten: keine Löcher, keine Haufen. */
+export function streue(N, zahl, dicht, wuerfel, setze, { abstand = false } = {}) {
+  if (abstand) {
+    const alle = []; let ganz = 0; streue(N, zahl * 4, (p, n) => dicht(p, n), wuerfel, x => alle.push(x)); for (let i = alle.length - 1; i > 0; i--) { const j = Math.floor(wuerfel() * (i + 1)); [alle[i], alle[j]] = [alle[j], alle[i]]; }
+    for (let t = 0; t < N.idx.length; t += 3) { const [a, b, c] = [0, 1, 2].map(k => N.idx.slice(t + k, t + k + 1)[0] * 3), P = N.pos, e = [0, 1, 2].map(k => P[b + k] - P[a + k]), f = [0, 1, 2].map(k => P[c + k] - P[a + k]); ganz += Math.hypot(...quer(e, f)) / 2 * Math.max(0, dicht([0, 1, 2].map(k => (P[a + k] + P[b + k] + P[c + k]) / 3), [N.nor[a], N.nor[a + 1], N.nor[a + 2]])); }
+    const Z = .04, gitter = new Map(), fertig = new Set(), zelle = p => p.map(v => Math.floor(v / Z)); let k = 0;
+    for (const weit of [1, .85, .7, .55, .4, 0]) for (const x of alle) {
+      if (k >= zahl) return; if (fertig.has(x)) continue; const d = Math.min(Z, weit * Math.sqrt(ganz / zahl / Math.max(1e-3, dicht(x.p, x.n)))), [X, Y, W] = zelle(x.p); let frei = true;
+      for (let a = -1; a < 2 && frei; a++) for (let b = -1; b < 2 && frei; b++) for (let c = -1; c < 2 && frei; c++) for (const y of gitter.get(`${X + a},${Y + b},${W + c}`) ?? []) if (Math.hypot(y.p[0] - x.p[0], y.p[1] - x.p[1], y.p[2] - x.p[2]) < d && mal(y.n, x.n) > 0) { frei = false; break; }
+      if (!frei) continue; const s = `${X},${Y},${W}`; if (!gitter.has(s)) gitter.set(s, []); gitter.get(s).push(x); fertig.add(x); setze(x, k++);
+    }
+    return;
+  }
   const T = N.idx.length / 3, summe = new Float64Array(T); let s = 0; const V = (f, i) => [f[i * 3], f[i * 3 + 1], f[i * 3 + 2]];
   for (let t = 0; t < T; t++) { const [a, b, c] = [0, 1, 2].map(k => V(N.pos, N.idx[t * 3 + k])), e = b.map((v, k) => v - a[k]), f = c.map((v, k) => v - a[k]), m = a.map((v, k) => (v + b[k] + c[k]) / 3), nn = V(N.nor, N.idx[t * 3]); s += Math.hypot(...quer(e, f)) * Math.max(0, dicht(m, nn)); summe[t] = s; }
   let t = 0;

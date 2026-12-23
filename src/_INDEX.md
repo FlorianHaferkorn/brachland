@@ -223,8 +223,7 @@ owns: *.ts, *.tsx
 | `kampf/wachclip.ts` | D795: Clip und Stelle im Clip der Wachlinie (K7-Wolf) nach Phase der Regel, Satz nach vorn nach Abstand; fehlt ein Clip, zeichnet `Kampfplatz.tsx` wie bei jedem Tier. Renderfrei |
 | `kampf/wildrueckzug.ts` | D687 · Rückzug aus einem Einzelkampf mit einem freilaufenden Tier. |
 | `kampf/echtzeit.ts` `denkeWache` | D791 · Wachlinie: hält eine Grenze statt zu jagen (Daten `content/gegner/wachwolf.json` `wache`), Aufbäumen aus jedem Griff der Marke, lahm ab 25 %. |
-| `spieler/begleiter.ts` | D792 · Nachgehen: der gereinigte Wolf folgt der Spur der Spielfigur (12–20 m), renderfrei. D856: Tempo, Bremsweg und Drehung mit festen Grenzen. D798: `begleitschritt` bis zu seinem Platz am Bach; die Szene (`Kreaturen` in `RegionsSzene.tsx`) ruft ihn. |
-| `spieler/begleiter.ts` | D792 · Nachgehen: der gereinigte Wolf folgt der Spur der Spielfigur (12–20 m), renderfrei. D798: `begleitschritt` bis zu seinem Platz am Bach; die Szene (`Kreaturen` in `RegionsSzene.tsx`) ruft ihn. D873: letztes Stück auf `wolf.anweg` um die Leute herum, Einholen am Anfang dieses Wegs. |
+| `spieler/begleiter.ts` | D792 · Nachgehen: der gereinigte Wolf folgt der Spur der Spielfigur (12–20 m), renderfrei. D856, D963: Tempo, Bremsweg, Drehung und Fliehkraft in der Kurve mit festen Grenzen. D798: `begleitschritt` bis zu seinem Platz am Bach; die Szene (`Kreaturen` in `RegionsSzene.tsx`) ruft ihn. D873: letztes Stück auf `wolf.anweg` um die Leute herum, Einholen am Anfang dieses Wegs. |
 | `spieler/eimertragen.ts` | D797 · Den vollen Eimer tragen: Verschütten, Abstellen, Angebot der Aktionstaste, renderfrei auf `spiel/eimer.ts`. |
 | `spieler/benutzeEimer.ts` | D797 · Anschluss für `main.tsx`: Eimer je Bild außerhalb von React, Sichern in groben Schritten. |
 | `kampf/kampfabschluss.ts` | D620 · Sichert den letzten Bericht einer Begegnung auch bei Umweltniederlage genau einmal. |
