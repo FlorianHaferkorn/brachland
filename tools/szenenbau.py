@@ -187,7 +187,75 @@ def mat_pflaster(name='Pflaster', ebene='boden', skala=1.3, moos=0.9, hoehe=None
     moosmischung(nt, b, mix, 2, (-100, 350), staerke=moos, hoehe=hoehe)
     return m
 
-def mat_boden(wiese=None):
+def boeschungsraster(terrain):
+    """Vier Gewichte je DEM-Punkt, abgelegt durch terrainexport.ts."""
+    datei = os.path.join(OBJDIR, 'boeschung.rgba')
+    if not terrain or not os.path.isfile(datei):
+        return False
+    with open(os.path.join(OBJDIR, 'terrain.json')) as f:
+        meta = json.load(f)
+    with open(datei, 'rb') as f:
+        werte = f.read()
+    halb, schritt = meta['groesse'] * .5, meta['schritt']
+    n = round(2 * halb / schritt) + 1
+    if len(werte) != n * n * 4:
+        raise ValueError('Böschungsraster passt nicht zum Gelände')
+    merkmalsdatei = os.path.join(OBJDIR, 'bodenmerkmale.rg')
+    if not os.path.isfile(merkmalsdatei):
+        raise ValueError('Bodenmerkmale fehlen. terrainexport.ts erneut mit --boeschung ausführen.')
+    with open(merkmalsdatei, 'rb') as f:
+        merkmale = f.read()
+    if len(merkmale) != n * n * 2:
+        raise ValueError('Bodenmerkmale passen nicht zum Gelände')
+    for raster, namen in (
+        (werte, ('Felsband', 'Hangschutt', 'Hangmoos', 'Ufersaum')),
+        (merkmale, ('Felsbiom', 'Nassbett')),
+    ):
+        attribute = [terrain.data.attributes.new(name, 'FLOAT', 'POINT') for name in namen]
+        for v in terrain.data.vertices:
+            x, z = round((v.co.x + halb) / schritt), round((halb - v.co.y) / schritt)
+            if not 0 <= x < n or not 0 <= z < n:
+                raise ValueError('Geländepunkt außerhalb des Böschungsrasters')
+            k = (z * n + x) * len(namen)
+            for kanal, attr in enumerate(attribute):
+                attr.data[v.index].value = raster[k + kanal] / 255
+    print('Böschungsraster:', n, '×', n, 'DEM-Punkte')
+    return True
+
+def boeschungsbewuchs(terrain, stein, schilf=None):
+    """Wenige sichtbare Körper ergänzen die gebackene Oberfläche."""
+    schutt = terrain.data.attributes.get('Hangschutt')
+    ufer = terrain.data.attributes.get('Ufersaum')
+    if schutt is None or ufer is None:
+        return
+    belegt = set()
+    bm = bmesh.new() if schilf else None
+    steine = roehricht = 0
+    for v in terrain.data.vertices:
+        x, y, z = v.co
+        if math.hypot(x, y) > 34:
+            continue
+        zelle = (math.floor(x / 2), math.floor(y / 2))
+        if zelle in belegt:
+            continue
+        seed = zelle[0] * 31991 + zelle[1] * 7717
+        rnd = random.Random(seed)
+        if bm and rnd.random() < .17 * ufer.data[v.index].value:
+            schilf_bm(bm, x, y, z - .04, seed, n=7, hoehe=rnd.uniform(.55, 1.28))
+            roehricht += 1
+        elif rnd.random() < .27 * schutt.data[v.index].value:
+            s = rnd.uniform(.12, .32)
+            o = block('Hanggeroell', (x, y, z + s * .12), (s, s * .76, s * .58), seed, .26, 1)
+            setze(o, stein)
+            steine += 1
+        else:
+            continue
+        belegt.add(zelle)
+    if bm:
+        fertig('Ufergruppen', bm, (0, 0, 0), schilf, False)
+    print('Böschungsbewuchs:', steine, 'Steine und', roehricht, 'Schilfgruppen')
+
+def mat_boden(wiese=None, boeschung=False):
     """Boden nach Biom (Vertexfarbe). `wiese` = (dunkel, mitte, hell) ersetzt die Wiesenrampe —
     die Auwiese am Stauwehr ist nass und dunkler als der trockene Hang der Felsmulde."""
     wiese = wiese or ((0.17, 0.19, 0.06), BODEN_WIESE, (0.45, 0.40, 0.16))
@@ -214,6 +282,36 @@ def mat_boden(wiese=None):
     mix2 = neu(nt, 'ShaderNodeMix', (-500, 0), data_type='RGBA'); link(nt, felsf, 'Value', mix2, 'Factor'); link(nt, mix1, 2, mix2, 6); link(nt, fels, 'Color', mix2, 7)
     mix3 = neu(nt, 'ShaderNodeMix', (-350, -150), data_type='RGBA'); link(nt, schlammf, 'Result', mix3, 'Factor'); link(nt, mix2, 2, mix3, 6); mix3.inputs[7].default_value = (0.10, 0.085, 0.06, 1)
     mix2 = mix3
+    if boeschung:
+        # Blau wechselt beim Mischen von Wald zu Wasser durch den alten Felswert.
+        # Separate Datenkanäle halten Schlamm am Bachbett und Fels am Hang.
+        felsbiom = neu(nt, 'ShaderNodeAttribute', (-1200, -700)); felsbiom.attribute_name = 'Felsbiom'
+        nassbett = neu(nt, 'ShaderNodeAttribute', (-1200, -1000)); nassbett.attribute_name = 'Nassbett'
+        link(nt, felsbiom, 'Fac', felsf, 1)
+        link(nt, nassbett, 'Fac', mix3, 'Factor')
+        rau = neu(nt, 'ShaderNodeValue', (-600, 1800))
+        rau.outputs['Value'].default_value = .95
+        for i, (name, ton, kraft, rauheit) in enumerate((
+            ('Felsband', BODEN_FELS, .78, .81),
+            ('Hangschutt', (0.25, 0.21, 0.15), .66, .88),
+            ('Hangmoos', (0.12, 0.18, 0.055), .65, .94),
+            ('Ufersaum', (0.105, 0.083, 0.052), .60, .76),
+        )):
+            maske = neu(nt, 'ShaderNodeAttribute', (-900, 950 + i * 190)); maske.attribute_name = name
+            faktor = neu(nt, 'ShaderNodeMath', (-620, 950 + i * 190), operation='MULTIPLY')
+            faktor.inputs[1].default_value = kraft
+            link(nt, maske, 'Fac', faktor, 0)
+            mische = neu(nt, 'ShaderNodeMix', (-350 + i * 180, 730), data_type='RGBA')
+            link(nt, faktor, 'Value', mische, 'Factor')
+            link(nt, mix2, 2, mische, 6)
+            mische.inputs[7].default_value = (*ton, 1)
+            mix2 = mische
+            rauMix = neu(nt, 'ShaderNodeMix', (-420 + i * 160, 1800), data_type='FLOAT')
+            link(nt, faktor, 'Value', rauMix, 0)
+            link(nt, rau, 0, rauMix, 2)
+            rauMix.inputs[3].default_value = rauheit
+            rau = rauMix
+        link(nt, rau, 0, b, 'Roughness')
     bump = neu(nt, 'ShaderNodeBump', (0, -400)); bump.inputs['Strength'].default_value = 0.3; bump.inputs['Distance'].default_value = 0.15
     n3 = neu(nt, 'ShaderNodeTexNoise', (-400, -600)); n3.inputs['Scale'].default_value = 6; n3.inputs['Detail'].default_value = 8; link(nt, tex, 'Object', n3, 'Vector'); link(nt, n3, 'Fac', bump, 'Height'); link(nt, bump, 'Normal', b, 'Normal')
     moosmischung(nt, b, mix2, 2, (-100, 350), staerke=0.6)
@@ -877,6 +975,8 @@ def gras(ter, halm, ausschluss, dichte):
     """Grasbueschel per Geometry Nodes: Dichte aus der Vertexgruppe (Biom, Abstand, Hof ausgespart)."""
     vg = ter.vertex_groups.new(name='gras')
     farbe = ter.data.color_attributes.get('Color') if ter.data.color_attributes else None
+    hangfels = ter.data.attributes.get('Felsband')
+    hangschutt = ter.data.attributes.get('Hangschutt')
     for v in ter.data.vertices:
         d = math.hypot(v.co.x + 4, v.co.y)
         w = max(0.0, 1.0 - max(0.0, d - 30) / 40)
@@ -886,6 +986,8 @@ def gras(ter, halm, ausschluss, dichte):
             elif c[1] < 0.45: w *= 0.6        # Waldboden: lichter
         for ax, ay, ar in ausschluss:
             if math.hypot(v.co.x - ax, v.co.y - ay) < ar: w = 0.0
+        if hangfels is not None and hangschutt is not None:
+            w *= 1 - .8 * max(hangfels.data[v.index].value, hangschutt.data[v.index].value * .55)
         if w > 0: vg.add([v.index], w, 'REPLACE')
     ng = bpy.data.node_groups.new('GrasGN', 'GeometryNodeTree')
     ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
@@ -1251,7 +1353,7 @@ def bauen():
     if hs: loch_im_fernen(hs, 160.0)   # OSM-Haeuser im Nahbereich sind Kaesten — die Szene bringt ihre eigenen Bauten
     # Auwiese am Stauwehr: nass, dunkler, gruener als der trockene Hang (s6/s7 lasen als Stroh)
     AU = SZENE == 'stauwehr'
-    m_boden = mat_boden(((0.09, 0.12, 0.035), (0.15, 0.19, 0.06), (0.28, 0.27, 0.11)) if AU else None)
+    m_boden = mat_boden(((0.09, 0.12, 0.035), (0.15, 0.19, 0.06), (0.28, 0.27, 0.11)) if AU else None, boeschungsraster(ter))
     m_fels, m_stein, m_platte = mat_fels('Fels', 1.3), mat_fels('Stein', 0.9, 5.0), mat_fels('Platte', 1.2)
     m_kern, nt, out = material('Kern'); bk = prinzip(nt, MOERTEL, 0.95); link(nt, bk, 'BSDF', out, 'Surface')
     m_rinde, m_laub, m_wasser = mat_rinde(), mat_laub(), mat_wasser()
@@ -1271,6 +1373,7 @@ def bauen():
              nadel=m_nadel, gras=m_gras, farn=m_farn, efeu=m_efeu)
     kam, gras_aus = (szene_felsmulde if SZENE == 'felsmulde' else szene_stauwehr)(M, ter, was)
 
+    boeschungsbewuchs(ter, m_fels, m_gras if AU else None)
     halm = grashalm(m_gras)
     gras(ter, halm, gras_aus, 3.0 if SCHNELL else 9.0)
 
@@ -1293,4 +1396,14 @@ def bauen():
     print('gerendert', OUT_PNG)
 
 if __name__ == '__main__':
-    bauen()
+    if '--boeschungsprobe' in ARGS:
+        saeubern()
+        terrain = importiere('terrain')
+        if not boeschungsraster(terrain):
+            raise ValueError('terrainexport.ts mit --boeschung ausführen')
+        setze(terrain, mat_boden(boeschung=True))
+        roehricht = mat_laub('Röhricht', (0.13, 0.20, 0.06), (0.30, 0.33, 0.12), 0.5, 0.0)
+        boeschungsbewuchs(terrain, mat_fels(), roehricht)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(OUT_BLEND))
+    else:
+        bauen()

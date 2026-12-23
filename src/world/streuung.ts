@@ -8,36 +8,29 @@
  * Diese Schicht ist bewusst **kein** Prop-System: Sie wird nicht gespeichert, nicht
  * gechunkt und nicht auf Entfernung sortiert. Sie existiert nur im Nahbereich, wird
  * beim Gehen nachgezogen und ist über die Weltposition deterministisch — derselbe
- * Fleck trägt bei jedem Besuch dieselben Büschel.
+ * Fleck trägt bei jedem Besuch dieselben Steine und Äste.
+ *
+ * D366: Die Grasbüschel dieser Schicht (sechs breite, gebogene Halme, 18–48 cm hoch, bis 17 cm breit, auch auf
+ * Wegen und am Hof-Vorfeld) sind entfernt — sie lasen als grosse, flache, hellgrüne Blattkarten (Flo, 21.11.2026:
+ * „mach mal die grashalme bitte weg“). Gras tragen jetzt nur der Grasteppich (`grasteppich.ts`, feine Einzelhalme).
  */
 import * as THREE from 'three';
 import { gesperrt } from './bauwerke.js';
 import { PALETTE } from './palette.js';
+import { BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
+import { boeschungsmaske } from './boeschung.js';
 import type { Biom } from './osm.js';
-import type { HoehenFeld } from './lod.js';
+import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 
 /** Radius, in dem gestreut wird. Darüber übernehmen die echten Props. */
 export const STREU_RADIUS = 22;
-/** Büschel je Quadratmeter auf voller Dichte. */
-export const STREU_JE_QM = 2.40;
-/** Obergrenze der Grasinstanzen. */
-export const STREU_MAX = 5200;
-/** Kleinzeug ist seltener als Gras — Steine liegen nicht flächendeckend. */
+/** Steine und Äste je Quadratmeter auf voller Dichte — sie liegen nicht flächendeckend. */
 export const KLEIN_JE_QM = 0.22;
 export const KLEIN_MAX = 900;
 /** Ab dieser Bewegung wird nachgezogen. Bei 7 m/s knapp einmal je Sekunde. */
 export const STREU_NACHZIEHEN = 6;
 
-/**
- * Dichtefaktor je Biom. Fels und Wasser bleiben grasfrei — dort wäre Gras schlicht
- * falsch, und der Kontrast macht die Biome überhaupt erst lesbar.
- */
-const DICHTE: Record<Biom, number> = {
-  wiese: 1.0, gebuesch: 0.8, wald: 0.55, acker: 0.35, ruine: 0.45,
-  siedlung: 0.25, industrie: 0.15, fels: 0.12, unbekannt: 0.3, wasser: 0, moor: 0.7,
-};
-
-/** Kleinzeug verteilt sich anders als Gras: viel auf Fels und in Ruinen, wenig auf der Wiese. */
+/** Kleinzeug je Biom: viel auf Fels und in Ruinen, wenig auf der Wiese. */
 const KLEIN_DICHTE: Record<Biom, number> = {
   fels: 1.0, ruine: 0.9, wald: 0.7, gebuesch: 0.5, industrie: 0.5,
   acker: 0.25, wiese: 0.22, siedlung: 0.3, unbekannt: 0.3, wasser: 0, moor: 0.35,
@@ -51,77 +44,6 @@ function hash(x: number, y: number, k: number): number {
 }
 
 /**
- * Ein Büschel aus sechs gebogenen Halmen — 36 Dreiecke (D121; davor fünf
- * flache Zacken mit 10).
- *
- * Feingliedriger als die erste Fassung (drei breite Klingen): schmalere Halme,
- * unterschiedlich hoch, leicht auseinanderfallend. Ein Büschel soll aus Halmen
- * bestehen, nicht aus Zacken.
- *
- * Die Vertex-Farbe läuft von dunkel am Fuß zu hell an der Spitze. Das ersetzt die
- * Textur, die es hier bewusst nicht gibt (ADR-0002): Ohne den Verlauf wäre jedes
- * Büschel ein einfarbiger Fleck und würde sich vom Boden nicht absetzen.
- */
-export function baueBueschelGeometrie(): THREE.BufferGeometry {
-  const pos: number[] = [];
-  const col: number[] = [];
-  const fuss = new THREE.Color(PALETTE.streu.grasFuss);
-  const spitze = new THREE.Color(PALETTE.streu.grasSpitze);
-
-  /**
-   * Seit D121 **sechs gebogene Halme** statt fünf flacher Zacken: Jeder Halm ist
-   * ein Viereck bis zur halben Höhe und ein Dreieck bis zur Spitze, in der
-   * Mitte nach aussen geknickt. Der Knick ist der Unterschied — ein gerader
-   * Zacken liest sich von oben als Stern, ein geknickter Halm als Gras, weil
-   * seine Spitze über den Fuss hinausragt und der Umriss eine Kurve wird.
-   * Dieselbe Bauart wie die Grasbüschel-Attrappen (`propbau.ts`), damit die
-   * beiden Systeme eine Pflanze sind. 36 statt 10 Dreiecke je Büschel; bei
-   * 5.200 Büscheln im Nahring sind das +135.000 Dreiecke, nach G-111 unter der
-   * Messschwelle — die Aufrufe bleiben bei einem.
-   */
-  const mitte = fuss.clone().lerp(spitze, 0.45);
-  const HALME = 6;
-  const F = (c: THREE.Color) => [c.r, c.g, c.b];
-  for (let i = 0; i < HALME; i++) {
-    const w = (i / HALME) * Math.PI * 2 + hash(i, 7, 3) * 0.6;
-    const breite = 0.03 + hash(i, 11, 5) * 0.025;
-    const dx = Math.cos(w) * breite, dz = Math.sin(w) * breite;
-    const hoehe = 0.55 + hash(i, 13, 9) * 0.45;
-    // Neigung: in der Mitte wenig, an der Spitze mehr — der Halm biegt sich.
-    const n1 = 0.06 + hash(i, 17, 2) * 0.06, n2 = 0.22 + hash(i, 19, 4) * 0.16;
-    const fx = Math.cos(w) * 0.035, fz = Math.sin(w) * 0.035;
-    const a: [number, number, number] = [fx - dx, 0, fz - dz];
-    const b: [number, number, number] = [fx + dx, 0, fz + dz];
-    const m1: [number, number, number] = [fx + Math.cos(w) * n1 - dx * 0.7, hoehe * 0.5, fz + Math.sin(w) * n1 - dz * 0.7];
-    const m2: [number, number, number] = [fx + Math.cos(w) * n1 + dx * 0.7, hoehe * 0.5, fz + Math.sin(w) * n1 + dz * 0.7];
-    const c: [number, number, number] = [fx + Math.cos(w) * n2, hoehe, fz + Math.sin(w) * n2];
-    // Vorder- und Rückseite mit umgekehrter Wicklung — deshalb braucht das
-    // Material KEIN DoubleSide: Aus jeder Blickrichtung ist genau eine vorne.
-    for (const seite of [1, -1]) {
-      const [p, q] = seite > 0 ? [a, b] : [b, a];
-      const [r, s] = seite > 0 ? [m1, m2] : [m2, m1];
-      pos.push(...p, ...q, ...s, ...p, ...s, ...r, ...r, ...s, ...c);
-      col.push(...F(fuss), ...F(fuss), ...F(mitte), ...F(fuss), ...F(mitte), ...F(mitte), ...F(mitte), ...F(mitte), ...F(spitze));
-    }
-  }
-
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-
-  // Normalen senkrecht nach oben statt aus der Geometrie berechnet.
-  //
-  // `computeVertexNormals()` gäbe Halmen waagerechte Normalen — die bekommen von
-  // einer tief stehenden Sonne und einem Himmelslicht fast nichts ab und rendern als
-  // schwarze Zacken. Nach oben zeigende Normalen lassen die Büschel dasselbe Licht
-  // aufnehmen wie der Boden, auf dem sie stehen.
-  const hoch: number[] = [];
-  for (let i = 0; i < pos.length / 3; i++) hoch.push(0, 1, 0);
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(hoch, 3));
-  return g;
-}
-
-/**
  * Kleinzeug: Steine, Äste, Wurzelstücke — 5 Formen in einer Geometrie ist zu teuer,
  * also eine gemischte Form, die je nach Drehung und Stauchung mal Stein, mal Ast wirkt.
  *
@@ -129,96 +51,152 @@ export function baueBueschelGeometrie(): THREE.BufferGeometry {
  * als Ast. Die Instanz entscheidet über die Skalierung, nicht die Geometrie.
  */
 export function baueKleinzeugGeometrie(): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(0.5, 0).toNonIndexed();
+  const g = new THREE.IcosahedronGeometry(0.5, 0);
   const stein = new THREE.Color(PALETTE.streu.stein);
-  const n = g.getAttribute('position').count;
+  const punkt = g.getAttribute('position');
+  const n = punkt.count;
   const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { col[i*3] = stein.r; col[i*3+1] = stein.g; col[i*3+2] = stein.b; }
+  for (let i = 0; i < n; i++) {
+    let ton = 1;
+    if (GELAENDEBILD_AN) {
+      // Eine schräge Bruchfläche und eine angeschlagene Flanke aus demselben
+      // Grundkörper. Alle Instanzen behalten dieselben 20 Dreiecke.
+      const x = punkt.getX(i), y = punkt.getY(i), z = punkt.getZ(i);
+      const flanke = 1.0 + .23 * y + .17 * z;
+      const bruch = Math.min(y, .27 + .23 * x - .16 * z);
+      punkt.setXYZ(i, x * flanke + .17 * y, bruch, z * (1 - .27 * x));
+      ton = .76 + .31 * (bruch + .5);
+    }
+    col[i * 3] = stein.r * ton;
+    col[i * 3 + 1] = stein.g * ton;
+    col[i * 3 + 2] = stein.b * ton;
+  }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
+  if (GELAENDEBILD_AN) {
+    // Abgeriebene Flanken behalten ihre Bruchrichtung, empfangen aber Licht
+    // an den Kanten. Die ungeteilten großen Dreiecke lasen als schwarze Platten.
+    const normale = g.getAttribute('normal');
+    const flanke = new THREE.Vector3(), rundung = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      flanke.fromBufferAttribute(normale, i);
+      rundung.fromBufferAttribute(punkt, i).normalize();
+      flanke.lerp(rundung, .65).normalize();
+      normale.setXYZ(i, flanke.x, flanke.y, flanke.z);
+    }
+  }
   return g;
 }
 
-/**
- * Material der Streuschicht — mit Wind.
- *
- * Der Wind sitzt im Vertex-Shader, nicht in der CPU: 5.000 Instanzen je Bild neu zu
- * berechnen wäre der teuerste Teil der ganzen Szene. Die Biegung wächst quadratisch
- * mit der Halmhöhe, also bewegt sich die Spitze und der Fuß bleibt stehen.
- *
- * Die Phase kommt aus der Weltposition der Instanz. Ohne sie schwingt die ganze
- * Wiese im Gleichtakt — das sieht sofort nach Computer aus. Mit ihr läuft eine Böe
- * als Welle über das Feld.
- */
-export function baueStreuMaterial(amplitude = 0.16): {
-  material: THREE.MeshStandardMaterial;
-  setzeZeit(t: number): void;
-} {
-  const zeit = { value: 0 };
-  const material = new THREE.MeshStandardMaterial({
-    vertexColors: true, flatShading: false, roughness: 1, metalness: 0,
-    side: THREE.FrontSide,
-  });
-
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uZeit = zeit;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uZeit;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        {
-          // Instanzposition steckt in der vierten Spalte der Instanzmatrix.
-          vec3 wurzel = instanceMatrix[3].xyz;
-          float phase = wurzel.x * 0.11 + wurzel.z * 0.085;
-          float hoehe = clamp(transformed.y, 0.0, 1.0);
-          float biegung = hoehe * hoehe * ${amplitude.toFixed(3)};
-          // Zwei Frequenzen: eine tragende Böe, eine feine Unruhe darüber.
-          float boe = sin(uZeit * 0.9 + phase) * 0.7 + sin(uZeit * 2.3 + phase * 1.7) * 0.3;
-          transformed.x += boe * biegung;
-          transformed.z += cos(uZeit * 0.7 + phase * 1.3) * biegung * 0.45;
-        }`);
-  };
-  material.customProgramCacheKey = () => 'brachland-streu-wind-v1';
-
-  return { material, setzeZeit: (t) => { zeit.value = t; } };
-}
-
 const hilfe = new THREE.Object3D();
-
-/**
- * Füllt die Instanzmatrizen für die Umgebung von (mx, mz) und gibt die Anzahl zurück.
- *
- * Gerastert in Zellen von 2 m: So hängt das Ergebnis nur von der Weltposition ab,
- * nicht davon, von wo aus gestreut wurde — sonst würden die Büschel bei jedem
- * Nachziehen umherspringen.
- */
-export function streueUmgebung(
-  feld: HoehenFeld, mx: number, mz: number, mesh: THREE.InstancedMesh, faktor = 1,
-): number {
-  return streue(feld, mx, mz, mesh, DICHTE, STREU_JE_QM * faktor, STREU_MAX, 0, (h1, h2, h3) => {
-    const hoehe = 0.18 + h1 * 0.30;
-    hilfe.rotation.set(0, h2 * Math.PI * 2, 0);
-    hilfe.scale.set(0.9 + h3 * 0.7, hoehe, 0.9 + h3 * 0.7);
-  });
+/** D292: Ton je Instanz als Faktor auf die Steinfarbe der Geometrie (three multipliziert Instanz- und Eckfarbe). */
+/** Eine gegabelte, geknickte Holzachse und vier gewölbte Buchenblätter auf
+ * 50 × 20 cm Waldboden. Dreidimensionale Nahstreu über der gebackenen Laubdecke. */
+export function baueWaldzweig(): THREE.BufferGeometry {
+  const pos: number[] = [], farbe: number[] = [];
+  const dreieck = (a: THREE.Vector3,b: THREE.Vector3,c: THREE.Vector3,ton: THREE.Color) => {
+    for (const p of [a,b,c]) { pos.push(p.x,p.y,p.z); farbe.push(ton.r,ton.g,ton.b); }
+  };
+  const punkte = [[-.25,.020,-.07],[-.10,.026,-.025],[.04,.034,.01],[.22,.013,.043],
+    [.09,.047,.095],[.15,.023,.14],[-.065,.044,-.08]].map(p=>new THREE.Vector3(...p));
+  const holz = new THREE.Color('#655745');
+  for (const [von,bis,dick,duenn] of [[0,1,.015,.013],[1,2,.013,.010],[2,3,.010,.004],
+    [2,4,.008,.006],[4,5,.006,.003],[1,6,.007,.003]]) {
+    const a=punkte[von], b=punkte[bis], n=b.clone().sub(a).normalize();
+    const u=n.clone().cross(new THREE.Vector3(0,1,0)).normalize(), v=n.clone().cross(u);
+    const rand = (p: THREE.Vector3,r: number,i: number) => p.clone()
+      .addScaledVector(u,r*Math.cos(i*Math.PI/2)).addScaledVector(v,r*Math.sin(i*Math.PI/2));
+    for (let i=0;i<4;i++) {
+      const l=rand(a,dick,i), r=rand(a,dick,i+1), o=rand(b,duenn,i), t=rand(b,duenn,i+1);
+      dreieck(l,r,o,holz); dreieck(r,t,o,holz);
+    }
+  }
+  for (const [x,z,laenge,az,ton] of [[-.20,.045,.089,.46,0x966d42],[-.08,.12,.071,-.8,0x72583d],
+    [.12,-.07,.099,.93,0xa27e49],[.01,-.038,.077,-.47,0x77633d]]) {
+    const c=new THREE.Color(ton);
+    const ort=(u: number,v: number,y: number) => new THREE.Vector3(
+      x+laenge*(u*Math.cos(az)-v*Math.sin(az)),y,z+laenge*(u*Math.sin(az)+v*Math.cos(az)));
+    const a=ort(-.5,0,.006), b=ort(.47,0,.014), r=ort(.01,.27,.021), l=ort(-.03,-.21,.016), m=ort(.04,0,.005);
+    dreieck(a,r,m,c);dreieck(m,r,b,c);c.multiplyScalar(.84);dreieck(a,m,l,c);dreieck(m,b,l,c);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(farbe,3));
+  geo.computeVertexNormals();
+  return geo;
 }
+
+const AST_FAKTOR = (() => {
+  const a = new THREE.Color(PALETTE.streu.ast), s = new THREE.Color(PALETTE.streu.stein);
+  return new THREE.Color(a.r / s.r, a.g / s.g, a.b / s.b);
+})();
+const kleinTon = new THREE.Color();
 
 /** Steine, Äste, Wurzelstücke — flach und klein, ohne Wind. */
 export function streueKleinzeug(
-  feld: HoehenFeld, mx: number, mz: number, mesh: THREE.InstancedMesh, faktor = 1,
+  feld: HoehenFeld, mx: number, mz: number, mesh: THREE.InstancedMesh, faktor = 1, waldholz?: THREE.InstancedMesh,
 ): number {
-  return streue(feld, mx, mz, mesh, KLEIN_DICHTE, KLEIN_JE_QM * faktor, KLEIN_MAX, 991, (h1, h2, h3) => {
+  let zweige = 0;
+  const steine = streue(feld, mx, mz, mesh, KLEIN_DICHTE, KLEIN_JE_QM * faktor, KLEIN_MAX, 991, (h1, h2, h3) => {
     // Unter 0,45 wird der Körper zum Ast gestreckt, darüber zum flachen Stein gestaucht.
-    const ast = h1 < 0.45;
-    const gr = 0.10 + h3 * 0.22;
-    hilfe.rotation.set(ast ? Math.PI * 0.5 : h1 * 0.3, h2 * Math.PI * 2, h3 * 0.4);
+    const schutt = BOESCHUNG_AN
+      ? boeschungsmaske(feld, hilfe.position.x, hilfe.position.z, hilfe.position.y)[1] : 0;
+    const ast = h1 < 0.45 * (1 - .78 * schutt);
+    const r = (h2 * 7.31) % 1;
+    const gr = GELAENDEBILD_AN && !ast ? .085 + h3 * h3 * .28 : .10 + h3 * .22;
+    hilfe.rotation.set(ast ? Math.PI * .5 : GELAENDEBILD_AN ? (h1 - .72) * .75 : h1 * .3,
+      h2 * Math.PI * 2, GELAENDEBILD_AN && !ast ? (h3 - .5) * .65 : h3 * .4);
+    if (ast && waldholz && zweige < waldholz.instanceMatrix.count && feld.biom(hilfe.position.x,hilfe.position.z)==='wald') {
+      const {x,z} = hilfe.position, ax = Math.cos(h2*2*Math.PI), az = -Math.sin(h2*2*Math.PI);
+      const neigung=(feld.hoehe(x+.25*ax,z+.25*az)-feld.hoehe(x-.25*ax,z-.25*az))/.5;
+      const quer=(feld.hoehe(x-.25*az,z+.25*ax)-feld.hoehe(x+.25*az,z-.25*ax))/.5;
+      hilfe.rotation.set(-Math.atan(quer),h2*2*Math.PI,Math.atan(neigung),'YXZ');
+      hilfe.scale.set(.74+h3*.49,.88+r*.24,.80+r*.37);
+      hilfe.updateMatrix();
+      waldholz.setMatrixAt(zweige++,hilfe.matrix);
+      return false;
+    }
     if (ast) hilfe.scale.set(gr * 0.28, gr * 2.6, gr * 0.28);
+    else if (GELAENDEBILD_AN)
+      hilfe.scale.set(gr * (1.14 + .48 * r), gr * (.57 + .57 * h1), gr * (.83 + .54 * (1 - r)));
     else hilfe.scale.set(gr * 1.4, gr * 0.55, gr * 1.2);
+    /**
+     * D292: Äste in Holzfarbe, Steine mit Helligkeitsstreuung, beide zu gut einem Drittel im Boden. Vorher lagen
+     * graue, scharfkantige Körper obenauf und lasen im Bild als weisse Glasscherben (Ledger A-19).
+     */
+    if (ast) kleinTon.copy(AST_FAKTOR).multiplyScalar(0.72 + r * 0.3);
+    else if (GELAENDEBILD_AN) {
+      // Die Eckfarben enthalten bereits die gedämpfte Gesteinsalbedo.
+      // Der zweite Faktor bildet Streuung zwischen Kieseln und ihren Erdresten ab.
+      const hell = .56 + r * .37;
+      const warm = (h1 - .72) * .32;
+      kleinTon.setRGB(hell * (1.06 + warm), hell, hell * (.95 - warm));
+    }
+    else { const hell = 0.16 + r * 0.1; kleinTon.setRGB(hell * 1.04, hell, hell * 0.9); }
+    if (!ast && feld.feldwegrelief?.umfasst(hilfe.position.x, hilfe.position.z, 1)) {
+      const {x,z} = hilfe.position;
+      const halb = gr * .44, yaw = h2 * Math.PI * 2;
+      const dx = Math.cos(yaw) * halb, dz = -Math.sin(yaw) * halb;
+      const laengs = (hoeheAufFlaeche(feld,x+dx,z+dz) - hoeheAufFlaeche(feld,x-dx,z-dz)) / (2*halb);
+      const quer = (hoeheAufFlaeche(feld,x-dz,z+dx) - hoeheAufFlaeche(feld,x+dz,z-dx)) / (2*halb);
+      hilfe.rotation.set(-Math.atan(quer),yaw,Math.atan(laengs),'YXZ');
+      hilfe.position.y = hoeheAufFlaeche(feld,x,z) + hilfe.scale.y * (.015 + .075 * r);
+    } else if (GELAENDEBILD_AN && !ast) hilfe.position.y -= hilfe.scale.y * (.20 + .19 * r);
+    else hilfe.position.y -= (ast ? gr * 0.28 : gr * 0.55) * 0.5 * 0.4;
+    return kleinTon;
   });
+  if (waldholz) {
+    waldholz.count = zweige;
+    waldholz.instanceMatrix.needsUpdate = true;
+    waldholz.computeBoundingSphere();
+  }
+  return steine;
 }
 
 function streue(
   feld: HoehenFeld, mx: number, mz: number, mesh: THREE.InstancedMesh,
   dichte: Record<Biom, number>, jeQm: number, max: number, salz: number,
-  form: (h1: number, h2: number, h3: number) => void,
+  form: (h1: number, h2: number, h3: number) => THREE.Color | false | void,
 ): number {
   const ZELLE = 2;
   const jeZelle = jeQm * ZELLE * ZELLE;
@@ -249,8 +227,10 @@ function streue(
         if (d > r * 0.75 && hash(ix, iz, b + 3) < (d - r * 0.75) / (r * 0.25)) continue;
 
         hilfe.position.set(x, feld.hoehe(x, z), z);
-        form(hash(ix, iz, b + 4), hash(ix, iz, b + 5), hash(ix, iz, b + 6));
+        const ton = form(hash(ix, iz, b + 4), hash(ix, iz, b + 5), hash(ix, iz, b + 6));
+        if (ton === false) continue;
         hilfe.updateMatrix();
+        if (ton) mesh.setColorAt(n, ton);
         mesh.setMatrixAt(n++, hilfe.matrix);
       }
     }

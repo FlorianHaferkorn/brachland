@@ -1,9 +1,11 @@
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ORTSPARAMETER } from './spiel/zielort.js';
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { entpackeWelt, type Weltdaten } from './world/osm.js';
 import { holeWeltdaten } from './world/weltladen.js';
 import type { Fernland } from './world/fernland.js';
+import { FERNRING_AN, MILBINGERFERN_AN } from './world/echt.js';
 import { RegionsSzene, TAGESZEITEN, QUALITAET_STANDARD,
          type Messwerte, type Qualitaet, type Naehe } from './scenes/RegionsSzene.js';
 import { WEITE_WEIT } from './scenes/sichtweiten.js';
@@ -15,17 +17,20 @@ import { abgeschaltet } from './scenes/abschalter.js';
 import type { Stoecke } from './spieler/steuerung.js';
 import { neueAusdauer, type Ausdauer } from './spieler/ausdauer.js';
 import type { Vorkommen } from './world/vorkommen.js';
-import { KREATUREN, REGENTEN, GEGENSTAENDE, FRAGMENTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN,
-         baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
-import { NARBE } from './data/schema.js';
+import { KREATUREN, REGENTEN, GEGENSTAENDE, FRAGMENTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN,
+         REVIERWELT, REVIERREGELN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
+import { NARBE, type Ort } from './data/schema.js';
+import { stationVon } from './spiel/wanderfiguren.js';
+import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, werteRastAus, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import { Stube } from './ui/Stube.js';
 import { beiGeber, type Taten } from './spiel/auftraege.js';
 import { fehlende, heile, heillage, wildZustand } from './spiel/heilung.js';
 import { Menue } from './ui/Menue.js';
-import { verschiebe, zustandsAnzeige } from './spiel/team.js';
-import { besteReittier, warumNicht, type Reitkandidat } from './spiel/reiten.js';
+import { besteReittier, REITPROBE, type Reitkandidat } from './spiel/reiten.js';
 import { gleiterFrei as gleiterOffen, GLEIT_VERHAELTNIS } from './spieler/gleiten.js';
+import { BEWEGUNG } from './spieler/tempo.js';
+import { koerperFolge } from './spieler/bewegung.js';
 import { reitsitz } from './world/kreaturgestalt.js';
 import { erfahrungAusSieg, gutschrift, mutationBei } from './spiel/fortschritt.js';
 import { beute } from './spiel/gegenstaende.js';
@@ -35,11 +40,15 @@ import type { KaempferBild } from './ui/Kampfbuehne.js';
 import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
-import { angebot, bezahlbar, bezahle, KEINE_STUFEN, FUNKE_PREIS, FUNKE_REGENT } from './spiel/schmiede.js';
+import { angebot, bezahlbar, bezahle, KEINE_STUFEN } from './spiel/schmiede.js';
 import type { GegnerArt } from './kampf/Kampfplatz.js';
+import { KREATUR_DER_ART, type Kampfbericht } from './kampf/kampfende.js';
+import { folgenDerBegegnung, teileBeute, SCHMIEDE_WAEHRUNG } from './spiel/begegnungen.js';
+import { markenFassung, markenLadung } from './spiel/marke.js';
 import { setzeHeldWahl, STANDARD_HELD } from './spieler/held.js';
-import { ladeStand, speichereStand, LEERER_STAND,
+import { ladeStand, speichereStand, LEERER_STAND, letzteMeldungen,
          type Spielstand, type TeamEintrag } from './spiel/spielstand.js';
+import { MELDUNG_KONTEXT, MELDUNG_KONTEXT_ZURUECK, sollSichern } from './spiel/spielphase.js';
 import { benutzeBildrate } from './spiel/bildrate.js';
 import { AKTIVE_REGION, adresseFuer, ankunft, inRegion, nachbarAn, type Seite } from './spiel/region.js';
 
@@ -64,6 +73,7 @@ const HIESIGE_KREATUREN = STREUNENDE.filter(k => REGION?.kreaturen.includes(k.id
 const HIESIGE_FRAGMENTE = inRegion(FRAGMENTE.values(), AKTIVE_REGION);
 const HIESIGE_ORTE = inRegion(ORTE.values(), AKTIVE_REGION);
 const HIESIGE_AUFTRAEGE = inRegion(AUFTRAEGE, AKTIVE_REGION);
+const HIESIGE_WANDERFIGUREN = inRegion(WANDERFIGUREN, AKTIVE_REGION);
 /**
  * Kampf Stufe 1 (ADR-0007): `?kampf=1` stellt zwei Übungsgegner vor den
  * Startpunkt. Hinter einem Schalter, bis Fassade und Gegnerbestand stehen.
@@ -97,7 +107,7 @@ const KAMPF_AUFSTELLUNG: readonly KampfArt[] = RUDEL ? ['wolf', 'wolf', 'wolf']
  * Ungültige Eingaben ergeben `null`, also den normalen Spielstand.
  */
 const ABSETZEN: { ort: [number, number]; blick: number } | null = (() => {
-  const roh = new URLSearchParams(location.search).get('absetzen');
+  const roh = ORTSPARAMETER.get('absetzen');
   if (!roh) return null;
   const [x, z, grad] = roh.split(',').map(Number);
   if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
@@ -119,7 +129,7 @@ function mutationVon(v: Vorkommen): number {
  * zeigt den Wechsel. Messwerkzeug wie `absetzen`; ohne Angabe beginnt er mit vollen KP.
  */
 const REGENT_PHASE = Number(new URLSearchParams(location.search).get('regent')) || 0;
-const MESSADRESSE = ['absetzen', 'kampf', 'stimmung', 'kamera', 'zeit', 'ansicht', 'regent'].some(k => new URLSearchParams(location.search).has(k));
+const MESSADRESSE = ['absetzen', 'kampf', 'stimmung', 'kamera', 'zeit', 'ansicht', 'regent'].some(k => ORTSPARAMETER.has(k));
 /** `?waffenstufe=3`: beide Waffen auf dieser Stufe (Messlauf, D178). */
 const WAFFENSTUFE_PROBE = (() => { const w = new URLSearchParams(location.search).get('waffenstufe'); return w === null ? undefined : { klinge: Number(w), axt: Number(w), speer: Number(w) }; })();
 /** Länge eines Spieltags in Sekunden (D178): 24 Minuten, ein Abend dauert damit gut 5. */
@@ -158,6 +168,40 @@ const WEGELAGER: {
     meldung: 'Eine Klinge, eine Axt am Steig, und ein Wolf dazwischen. Das ist kein Zufall.', beute: { kraeutersud: 2, herzfunke: 1 }, stufe: 16 },
 ];
 
+/** Nur die Anzeige abgleichen, wenn der Renderer neue Zählwerte meldet. */
+function neueMessquelle() {
+  let letzter: Messwerte | null = null;
+  const hoerer = new Set<() => void>();
+  return {
+    lies: () => letzter,
+    melde: (m: Messwerte) => { letzter = m; for (const h of hoerer) h(); },
+    abonniere: (h: () => void) => { hoerer.add(h); return () => { hoerer.delete(h); }; },
+  };
+}
+
+function Messanzeige({ quelle, umschalten }: { quelle: ReturnType<typeof neueMessquelle>; umschalten: () => void }) {
+  const messung = useSyncExternalStore(quelle.abonniere, quelle.lies);
+  if (!messung) return null;
+  return <div onClick={umschalten} style={{
+    position: 'fixed', top: 'env(safe-area-inset-top, 8px)', right: 8, zIndex: 10,
+    fontFamily: 'ui-monospace, monospace', fontSize: 11, lineHeight: 1.5,
+    color: messung.bps < 30 ? '#d98b6b' : '#5c8f76', textAlign: 'right',
+    background: '#0d121099', padding: '4px 7px', borderRadius: 6,
+  }}>
+    {messung.bps.toFixed(0)} B/s<br />
+    {Math.round(messung.dreiecke).toLocaleString('de')} Dreiecke<br />
+    {messung.aufrufe} Aufrufe<br />
+    {messung.objekte.toLocaleString('de')} Objekte<br />
+    {messung.ladezeit === null ? 'lädt …' : `Ladezeit ${messung.ladezeit.toFixed(1)} s`}
+    {/* Was fehlt, muss im Bildschirmfoto stehen: Safari zeigt nur den
+        Hostnamen, nicht die Abfrage — eine Messung ohne die Angabe,
+        was abgeschaltet war, ist keine Messung. */}
+    {abgeschaltet().length > 0 && (
+      <><br /><span style={{ color: '#d98b6b' }}>ohne {abgeschaltet().join(' ')}</span></>
+    )}
+  </div>;
+}
+
 function App() {
   const [welt, setWelt] = useState<Weltdaten | null>(null);
   /** Kulisse jenseits der Region. `null` heisst „nicht da" und ist kein Fehler. */
@@ -173,7 +217,7 @@ function App() {
    * den Standard zurück; ein Tippfehler soll die Szene nicht anhalten.
    */
   const [tageszeit, setTageszeit] = useState(() => {
-    const roh = Number(new URLSearchParams(location.search).get('zeit'));
+    const roh = Number(ORTSPARAMETER.get('zeit'));
     return Number.isFinite(roh) && roh >= 0 && roh < 1 ? roh : 0.26;
   });
   /**
@@ -188,7 +232,7 @@ function App() {
     const id = setInterval(() => setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1), 2000);
     return () => clearInterval(id);
   }, [tageslauf]);
-  const [messung, setMessung] = useState<Messwerte | null>(null);
+  const [messquelle] = useState(neueMessquelle);
   // `?weite=1|1.6|2` (D247): Sichtweite für den Vergleich am M1 vorwählen, ohne das Messmenü.
   const [qualitaet, setQualitaet] = useState<Qualitaet>(() => {
     const w = Number(new URLSearchParams(location.search).get('weite'));
@@ -210,6 +254,9 @@ function App() {
   // `?stube=<ortId>` öffnet das Ortsfenster samt Raum gleich beim Start (D242) — zum Ansehen.
   const [ortOffen, setOrtOffen] = useState<string | null>(() => new URLSearchParams(location.search).get('stube'));
   /** Sitzt der Spieler auf? Nicht im Spielstand — beim Laden steht man wieder am Boden. */
+  // Die Regenten haben bislang ausschließlich ein Rundenmodell. Ihre Vorbereitung
+  // öffnet man am Regentenort. Im Revier gilt der Echtzeitkampf mit der Marke.
+  const [regentenvorbereitung, setRegentenvorbereitung] = useState(false);
   const [imSattel, setImSattel] = useState(false);
   /** Menü offen? Nicht im Spielstand — ein Spiel startet nie im Menü. */
   const [menueOffen, setMenueOffen] = useState(false);
@@ -247,8 +294,15 @@ function App() {
   // die Datei, sieht der Rand aus wie vor D85, statt dass das Spiel nicht startet.
   useEffect(() => {
     if (!REGION) return;
-    holeWeltdaten(`/world/${REGION.id}-fern.json`)
-      .then(d => setFernland(d as Fernland))
+    const grund = holeWeltdaten(`/world/${REGION.id}-fern.json`) as Promise<Fernland>;
+    // D351: Ring je Region, wo es eine Datei gibt; sonst D345-Südausschnitt im Œntal.
+    const detailDatei = FERNRING_AN ? `/world/${REGION.id}-fern-ring.json`
+      : MILBINGERFERN_AN && REGION.id === 'oental' ? '/world/oental-fern-sued.json' : null;
+    const sued = detailDatei
+      ? (holeWeltdaten(detailDatei) as Promise<Fernland>).catch(() => undefined)
+      : undefined;
+    Promise.all([grund, sued])
+      .then(([daten, detail]) => setFernland(detail ? { ...daten, detail } : daten))
       .catch(() => setFernland(null));
   }, []);
 
@@ -284,15 +338,14 @@ function App() {
     location.search = adresseFuer(nach, location.search);
   }, []);
 
-  // Spielstand laden, sonst neu anfangen. Beides ergibt am Ende ein Team.
+  // Spielstand laden, sonst neu anfangen. Das frühere Regententeam gehört zum Spielstand.
   useEffect(() => {
     let abgebrochen = false;
     ladeStand().then(geladen => {
       if (abgebrochen) return;
-      const s = geladen ?? {
-        ...LEERER_STAND,
-        team: [{ kreatur: START_KREATUR, stufe: 3, erfahrung: 0, kp: 0 }],
-      };
+      // D415: Migriert, Rückfall auf die Rast, Sicherung aufbewahrt, Speicher gesperrt — nie mehr still.
+      if (letzteMeldungen.length) setHinweis(letzteMeldungen[0]);
+      const s = geladen ?? LEERER_STAND;
       setStand(s);
       // D175: Figur aus dem Stand; bei Messadressen die Vorgabe, damit kein Editor den Lauf anhält.
       if (s.held) setzeHeldWahl(s.held);
@@ -300,29 +353,12 @@ function App() {
       erfahrungRef.current = s.team.map(e => e.erfahrung ?? 0);
       setTeam(s.team.map(e => {
         const k = baueKaempfer(e.kreatur, e.stufe, e.zustand ?? 'rein');
-        if (e.kp > 0) k.kp = Math.min(e.kp, k.maxKp);
+        if (Number.isFinite(e.kp)) k.kp = Math.max(0, Math.min(e.kp, k.maxKp));
         return k;
       }));
     });
     return () => { abgebrochen = true; };
   }, []);
-
-  // Silhouetten einmal je Kreatur — 19 Geometrien statt einer je Vorkommen.
-  const gestalten = useMemo(() => {
-    const karte = new Map<string, THREE.BufferGeometry>();
-    // Je Kreatur eine Gestalt **je Mutation**: Der Pilzfächer wächst mit, und genau
-    // daran soll man auf Entfernung sehen, wie weit eine Kreatur ist.
-    for (const k of KREATUREN.values())
-      for (let m = 0; m < k.stufen.length; m++)
-        karte.set(`${k.id}:${m}`,
-          baueKreaturGeometrie(k.basisRig, k.elemente, m, k.ursprung, saatAusId(k.id)));
-    return karte;
-  }, []);
-  const gestalt = useCallback((id: string, mutation = 0) =>
-    gestalten.get(`${id}:${mutation}`) ?? gestalten.get(`${id}:0`)
-    ?? gestalten.values().next().value!,
-    [gestalten],
-  );
 
   /**
    * Aussehen je Kämpfer-ID für die Kampfbühne.
@@ -381,9 +417,31 @@ function App() {
    * hängt an der Ausdehnung der Region, nicht am Inhalt.
    */
   const fundstellen = useMemo(
-    () => (welt ? HIESIGE_FRAGMENTE.map(f => ({ id: f.id, ort: nachMetern(f.ort, welt.bbox) })) : []),
+    () => (welt ? HIESIGE_FRAGMENTE.map(f => ({ id: f.id, ort: nachMetern(f.ort, welt.bbox), leseabstandAmBauwerk: f.leseabstandAmBauwerk })) : []),
     [welt],
   );
+
+  /**
+   * Wanderfiguren (D375, Story-Bibel v2 §5): Jede steht an der Station, die der Spielstand ergibt
+   * (`spiel/wanderfiguren.ts`), und wird dort wie ein Bewohner gezeigt und angesprochen — ein Satz,
+   * kein Auftrag. Mehr tut das Spiel mit ihnen noch nicht. Bewusst keine `ORTE`: Sie verschieben
+   * weder den Bewohnt-Radius der Häuser (D289) noch erscheinen sie auf der Karte.
+   *
+   * Abhängig nur von den vier Feldern, an denen eine Station hängt — `stand` wechselt bei jedem
+   * Speichern, und jede neue Liste baut die Marken der Szene neu.
+   */
+  const figurOrte = useMemo<Ort[]>(() => (stand ? HIESIGE_WANDERFIGUREN.flatMap(f => {
+    // D416: Der Zähler „vertraut“ nur, solange genug Reviere unberührt sind (`misstraut` an seiner Station).
+    // D417: `gereinigt` steht seit Migration v4 im Stand (vorher reichte `gefangen` durch, D375).
+    const i = stationVon(f, { ...stand, unberuehrtAnteil: unberuehrtAnteilVon(REVIERWELT, stand) });
+    if (i === null) return [];
+    const s = f.stationen[i];
+    return [{ id: `wanderfigur-${f.id}`, region: f.region, art: 'bewohner' as const, name: f.name,
+              ort: s.ort, text: s.text, figur: f.figur, blick: s.blick, farben: f.farben }];
+  }) : []), [stand?.fragmente, stand?.regenten, stand?.geheilt, stand?.auftraege, stand?.besiegt, stand?.gefangen, stand?.gereinigt, stand?.begegnungen]);
+  /** Ort oder Wanderfigur zu einer ID aus der Szene. */
+  const ortVon = (id: string | null): Ort | undefined =>
+    (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) : undefined);
 
   /**
    * Zufluchten und Bewohner in Weltkoordinaten.
@@ -394,9 +452,9 @@ function App() {
    */
   const ortsmarken = useMemo(
     () => (welt
-      ? HIESIGE_ORTE.map(o => ({ id: o.id, art: o.art, ort: nachMetern(o.ort, welt.bbox), figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben }))
+      ? [...HIESIGE_ORTE, ...figurOrte].map(o => ({ id: o.id, art: o.art, ort: nachMetern(o.ort, welt.bbox), figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends }))
       : []),
-    [welt],
+    [welt, figurOrte],
   );
 
   /**
@@ -411,9 +469,9 @@ function App() {
     return [{ ...l, x: x + l.versatz[0], z: z + l.versatz[1] }];
   }) : []), [welt]);
   const lagerstellenOffen = useMemo(() => (stand ? lager.filter(l => lagerOffen(stand, l.id)) : []), [lager, stand]);
-  const [weltKampf, setWeltKampf] = useState<{ id: string; aufstellung: readonly GegnerArt[]; beute: Record<string, number>; stufe: number; nacht: boolean } | null>(null);
+  const [weltKampf, setWeltKampf] = useState<{ id: string; aufstellung: readonly GegnerArt[]; beute: Record<string, number>; stufe: number; nacht: boolean; wild?: Vorkommen; wildtierOrt?: readonly [number, number] } | null>(null);
   useEffect(() => {
-    if (KAMPFPLATZ || (MESSADRESSE && !LAGER_PROBE) || !stand) return;
+    if (KAMPFPLATZ || (MESSADRESSE && !LAGER_PROBE) || !stand || begegnung || regentKampf || regentenvorbereitung) return;
     const id = setInterval(() => {
       const p = spielerRef.current?.position;
       if (!p || weltKampf) return;
@@ -430,7 +488,7 @@ function App() {
       }
     }, 500);
     return () => clearInterval(id);
-  }, [lager, stand, weltKampf]);
+  }, [lager, stand, weltKampf, begegnung, regentKampf, regentenvorbereitung]);
   const lagerRuhe = useRef(new Set<string>());
   const standRef = useRef(stand); standRef.current = stand;
   const weltRef = useRef(welt); weltRef.current = welt;
@@ -438,58 +496,136 @@ function App() {
   const spielerSprung = useRef<[number, number, number?] | null>(null);
   const tageszeitRef = useRef(tageszeit); tageszeitRef.current = tageszeit;
   const teamRef = useRef(team); teamRef.current = team;
-  const sichereRef = useRef<((a: Partial<Spielstand>, t: Kaempfer[]) => void) | null>(null);
+  const sichereRef = useRef<((a: Partial<Spielstand>, t: Kaempfer[], rast?: boolean) => void) | null>(null);
   const weltKampfRef = useRef(weltKampf);
   weltKampfRef.current = weltKampf;
-  const kampfVorbei = useCallback((sieg: boolean) => {
+  /** Läuft irgendein Kampf? Für das Sichern beim Verbergen (D415: nie im Kampf, Doc §7.1). */
+  const kampfLaeuftRef = useRef(false);
+  const sichereStillRef = useRef<(() => void) | null>(null);
+  kampfLaeuftRef.current = begegnung !== null || regentKampf !== null || weltKampf !== null;
+
+  // D415: Sichern bei `visibilitychange → hidden` und `pagehide` (letzte Gelegenheit vor dem Schliessen)
+  // und alle 60 s die Position — nie im Kampf, nie bei Messadressen (die setzen die Figur von Hand ab).
+  // Die echte Pause beim Verbergen ist entschieden (A-29 (1)), aber nicht verdrahtet: Ohne
+  // Pausenbildschirm mit „Fortsetzen“ stünde das Spiel danach still (`spiel/spielphase.ts`). Die
+  // Bildschleife hält der Browser in einem verborgenen Tab ohnehin an.
+  useEffect(() => {
+    if (MESSADRESSE) return;
+    const jetztSichern = (anlass: 'verborgen' | 'pagehide' | 'zeit') => {
+      if (!standRef.current || !sollSichern(anlass, kampfLaeuftRef.current)) return;
+      sichereStillRef.current?.();
+    };
+    const sicht = () => { if (document.visibilityState === 'hidden') jetztSichern('verborgen'); };
+    const weg = () => jetztSichern('pagehide');
+    const takt = setInterval(() => jetztSichern('zeit'), 60_000);
+    document.addEventListener('visibilitychange', sicht);
+    window.addEventListener('pagehide', weg);
+    return () => { clearInterval(takt); document.removeEventListener('visibilitychange', sicht); window.removeEventListener('pagehide', weg); };
+  }, []);
+  // D415: Verlorener WebGL-Kontext wird gemeldet statt still zu sterben. three.js ruft selbst
+  // `preventDefault()` und baut nach `webglcontextrestored` wieder auf; hier nur die Meldung. Die
+  // Ereignisse steigen nicht auf — die Erfassungsphase am `window` sieht sie trotzdem.
+  useEffect(() => {
+    const verloren = () => setHinweis(MELDUNG_KONTEXT);
+    const zurueck = () => setHinweis(MELDUNG_KONTEXT_ZURUECK);
+    window.addEventListener('webglcontextlost', verloren, true);
+    window.addEventListener('webglcontextrestored', zurueck, true);
+    return () => { window.removeEventListener('webglcontextlost', verloren, true); window.removeEventListener('webglcontextrestored', zurueck, true); };
+  }, []);
+  /**
+   * D179: Aufwachen in der letzten Zuflucht — mit vollem Leben, ohne Beute. Seit D412 auch nach
+   * einem tödlichen Sturz oder wenn die Kälte im tiefen Wasser das Leben aufgebraucht hat; gibt
+   * zurück, ob es eine Zuflucht gab.
+   */
+  const wacheAuf = useCallback((zusatz = '') => {
+    const zid = standRef.current?.letzteZuflucht ?? ZUFLUCHT_PROBE;
+    const z = zid ? ORTE.get(zid) : undefined;
+    const wd = weltRef.current;
+    if (!z || !wd) return false;
+    const [x, zz] = nachMetern(z.ort, wd.bbox);
+    const [ax, az] = z.aufwachen ?? [2, 2];
+    // D183: Blick zur Hütte — wer aufwacht, sieht zuerst, wo er ist (0 = −Z, positiv nach links).
+    spielerSprung.current = [x + ax, zz + az, Math.atan2(ax, az)];
+    setHinweis(`${zusatz}Du wachst in ${z.name} auf. Irgendwer hat dich hergebracht.`);
+    return true;
+  }, []);
+  const kampfVorbei = useCallback((sieg: boolean, zusatz = '', bericht?: Kampfbericht) => {
     // Aus einer Ref gelesen, nicht im Updater: StrictMode ruft Updater doppelt — Beute und
     // `besiegt` kämen sonst zweimal in den Stand.
     const alt = weltKampfRef.current;
+    // D413: Ref sofort leeren — ein zweiter Ruf vor dem nächsten Rendern (Sturz und Kampfende im
+    // selben Augenblick) findet dann keinen Kampf mehr und tut nichts.
+    weltKampfRef.current = null;
     setWeltKampf(null);
     if (!alt) return;
-    if (!sieg) {
-      lagerRuhe.current.add(alt.id);
-      // D179: Niederlage heisst Aufwachen in der letzten Zuflucht — mit vollem Leben, ohne Beute.
-      const zid = standRef.current?.letzteZuflucht ?? ZUFLUCHT_PROBE;
-      const z = zid ? ORTE.get(zid) : undefined;
-      const wd = weltRef.current;
-      if (z && wd) {
-        const [x, zz] = nachMetern(z.ort, wd.bbox);
-        const [ax, az] = z.aufwachen ?? [2, 2];
-        // D183: Blick zur Hütte — wer aufwacht, sieht zuerst, wo er ist (0 = −Z, positiv nach links).
-        spielerSprung.current = [x + ax, zz + az, Math.atan2(ax, az)];
-        setHinweis(`Du wachst in ${z.name} auf. Irgendwer hat dich hergebracht.`);
-      } else setHinweis('Zurückgeschlagen — sie warten noch.');
+    // D417: Wer getötet und wer gereinigt ist, gilt auch nach einer Niederlage — und die Ladung der
+    // Marke ist verbraucht. Jedes Ende geht als Begegnung an die Reviere (D416, `meldeBegegnungRef`, unten).
+    const st0 = standRef.current;
+    const folgen = st0 && bericht ? folgenDerBegegnung(st0, bericht, {
+      begegnung: alt.id, region: AKTIVE_REGION, zeit: Date.now(), vorkommen: alt.wild?.id,
+    }) : null;
+    if (alt.wild) {
+      if (folgen && st0) {
+        sichereRef.current?.({ gereinigt: folgen.stand.gereinigt, besiegt: folgen.stand.besiegt, marke: folgen.stand.marke,
+          gesehen: [...new Set([...st0.gesehen, alt.wild.kreatur])] }, teamRef.current);
+        for (const e of folgen.ereignisse) meldeBegegnungRef.current(e);
+      }
+      if (!sieg) { if (!wacheAuf(zusatz)) setHinweis(zusatz || 'Du hast dich zurückgezogen.'); }
+      else setHinweis(folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.' : null);
       return;
     }
-    const st = standRef.current;
+    const reinText = (folgen?.gereinigt ? ` ${folgen.gereinigt === 1 ? 'Ein Tier ist' : `${folgen.gereinigt} Tiere sind`} gereinigt.` : '')
+      // D426: wer aufgab und ging
+      + (folgen?.verschont ? ` ${folgen.verschont === 1 ? 'Einer hat aufgegeben und ist gegangen' : `${folgen.verschont} haben aufgegeben und sind gegangen`}.` : '');
+    if (!sieg) {
+      lagerRuhe.current.add(alt.id);
+      if (folgen) {
+        sichereRef.current?.({ gereinigt: folgen.stand.gereinigt, besiegt: folgen.stand.besiegt, marke: folgen.stand.marke }, teamRef.current);
+        for (const e of folgen.ereignisse) meldeBegegnungRef.current(e);
+      }
+      // D179: Niederlage heisst Aufwachen in der letzten Zuflucht — mit vollem Leben, ohne Beute.
+      if (!wacheAuf(`${zusatz}${reinText.trim() ? `${reinText.trim()} ` : ''}`)) setHinweis(`${zusatz}Zurückgeschlagen — sie warten noch.${reinText}`);
+      return;
+    }
+    const st = folgen?.stand ?? st0;
     if (!st || !lagerOffen(st, alt.id)) return;
     const beutel = { ...st.beutel };
     const mal = alt.nacht ? 2 : 1;
-    for (const [g, n] of Object.entries(alt.beute)) beutel[g] = (beutel[g] ?? 0) + n * mal;
-    // D177: Erfahrung wie nach einem Kampf in der Welt — für den ersten stehenden Kämpfer im Team
-    // (dieselbe Regel wie `belohne`: Wechseln hat seinen Preis). Wer mitgekommen ist, lernt zuzusehen.
-    const tm = teamRef.current;
-    const i = Math.max(0, tm.findIndex(k => k.kp > 0));
-    const k = tm[i];
-    let stufenText = '';
-    let teamNeu = tm;
-    if (k) {
-      const a = ausKaempferId(k.id);
-      const kr = KREATUREN.get(a.kreatur);
-      const auf = gutschrift(a.stufe, erfahrungRef.current[i] ?? 0, erfahrungAusSieg(alt.stufe, 0), kr?.stufen.length ?? 1);
-      erfahrungRef.current[i] = auf.erfahrung;
-      if (auf.gestiegen > 0) {
-        const neu = baueKaempfer(a.kreatur, auf.stufe, k.zustand);
-        neu.kp = Math.max(1, Math.round(neu.maxKp * (k.maxKp > 0 ? k.kp / k.maxKp : 1)));
-        teamNeu = [...tm]; teamNeu[i] = neu; setTeam(teamNeu);
-        stufenText = auf.mutiert ? ` ${k.name} wird zu ${neu.name}.` : ` ${neu.name} erreicht Stufe ${auf.stufe}.`;
-      }
-    }
-    sichereRef.current?.({ lagerSieg: { ...(st.lagerSieg ?? {}), [alt.id]: Date.now() }, beutel }, teamNeu);
-    const liste = Object.entries(alt.beute).map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n * mal}`).join(', ');
-    setHinweis(`Das Lager ist still. Du nimmst: ${liste}.${stufenText}`);
-  }, []);
+    // D379: Material nur von Getöteten — was ein Gereinigter getragen hätte, bleibt bei ihm (`teileBeute`).
+    const doppelt = Object.fromEntries(Object.entries(alt.beute).map(([g, n]) => [g, n * mal]));
+    const istMaterial = (g: string) => SCHMIEDE_WAEHRUNG.has(g) || GEGENSTAENDE.get(g)?.wirkung.art === 'material';
+    const erbeutet = bericht ? teileBeute(doppelt, bericht, istMaterial) : doppelt;
+    for (const [g, n] of Object.entries(erbeutet)) beutel[g] = (beutel[g] ?? 0) + n;
+    sichereRef.current?.({ lagerSieg: { ...(st.lagerSieg ?? {}), [alt.id]: Date.now() }, beutel,
+      gereinigt: st.gereinigt, besiegt: st.besiegt, marke: st.marke }, teamRef.current);
+    const liste = Object.entries(erbeutet).map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}`).join(', ');
+    // D416 → D417: je Gegner eine Begegnung an die Reviere — nach dem Sichern, damit die Updater aufeinander aufbauen.
+    for (const e of folgen?.ereignisse ?? []) meldeBegegnungRef.current(e);
+    setHinweis(`Das Lager ist still.${reinText} ${liste ? `Du nimmst: ${liste}.` : 'Es bleibt nichts zu nehmen.'}`);
+  }, [wacheAuf]);
+  /**
+   * D412: Folgen für den Körper aus der Bewegung (`spieler/bewegung.ts`) — Sturz und Kälte. Leben
+   * gibt es ausserhalb des Kampfs noch nicht; deshalb hat nur „aufgebraucht“ eine Folge, alles
+   * darunter ist ein Hinweis. D413: In einem laufenden Kampf in der Welt endet er als Niederlage
+   * über `kampfVorbei` (die Figur springt nicht mitten aus dem Kampf in die Zuflucht); auf dem
+   * Übungsplatz bleibt es beim Hinweis. Entschieden von `koerperFolge` in `spieler/bewegung.ts`.
+   * Arbeitswerte, nicht am M1 gespielt.
+   */
+  const koerperFolgeMelden = useCallback((art: 'sturz' | 'kaelte', leben: number) => {
+    const grund = art === 'sturz' ? 'Der Sturz war zu tief.' : 'Das Wasser hat dich ausgekühlt.';
+    const folge = koerperFolge(leben, weltKampfRef.current ? 'welt' : KAMPFPLATZ ? 'platz' : null);
+    if (folge === 'niederlage') kampfVorbei(false, `${grund} `);
+    else if (folge === 'aufwachen') { if (!wacheAuf(`${grund} `)) setHinweis(grund); }
+    else if (leben <= 0) setHinweis(grund);
+    else if (art === 'sturz') setHinweis(leben < 0.5 ? 'Hart aufgekommen. Das hat geschadet.' : 'Hart aufgekommen.');
+    else setHinweis('Die Kälte zieht in die Glieder. Raus aus dem tiefen Wasser.');
+  }, [wacheAuf, kampfVorbei]);
+  /** D417: Kampfende aus der Szene — mit Bericht je Gegner (getötet / gereinigt, Markenladung). */
+  const kampfEndeMelden = useCallback((sieg: boolean, bericht: Kampfbericht) => kampfVorbei(sieg, '', bericht), [kampfVorbei]);
+  /** D417: die Marke für den Kampf in der Welt; abgeleitet, nicht gespeichert (`spiel/marke.ts`). */
+  const kampfMarke = useMemo(() => (stand && weltKampf ? {
+    ladung: markenLadung(stand), fassung: markenFassung(stand), reinkultur: (stand.beutel.reinkultur ?? 0) > 0,
+  } : undefined), [stand, weltKampf]);
 
   /**
    * Das Team als Reitkandidaten — Bauform und Mutation je Platz.
@@ -517,7 +653,9 @@ function App() {
   const reittier = useMemo(() => {
     if (!imSattel || !reittierKandidat) return null;
     const skala = 1 + reittierKandidat.mutation * 0.2;
-    const geo = gestalt(reittierKandidat.kreatur, reittierKandidat.mutation).clone();
+    const k = KREATUREN.get(reittierKandidat.kreatur);
+    if (!k) return null;
+    const geo = baueKreaturGeometrie(k.basisRig, k.elemente, reittierKandidat.mutation, k.ursprung, saatAusId(k.id));
     geo.scale(skala, skala, skala);
     // Sitz aus der Geometrie lesen, nicht aus einer Konstanten: `RIG_HOEHE`
     // stand auf 1, die Silhouette ist bei Mutation 2 gemessen 2,28 m hoch und
@@ -527,7 +665,7 @@ function App() {
     // Art und Stufe dazu (D145): Die Szene laedt damit das Modell; Silhouette
     // und Sitzhoehe bleiben der Rueckfall fuer Arten ohne Datei.
     return { geometrie: geo, hoehe: sitz.hoehe, kreatur: reittierKandidat.kreatur, mutation: reittierKandidat.mutation };
-  }, [imSattel, reittierKandidat, gestalt]);
+  }, [imSattel, reittierKandidat]);
 
   // Wer sein Reittier verliert (Tausch, Niederlage), sitzt nicht weiter auf nichts.
   useEffect(() => { if (!reittierKandidat) setImSattel(false); }, [reittierKandidat]);
@@ -546,15 +684,14 @@ function App() {
   }, []);
 
   const verbraucht = useMemo(
-    () => new Set([...(stand?.gefangen ?? []), ...(stand?.besiegt ?? [])]),
-    [stand],
+    () => new Set([...(stand?.gefangen ?? []), ...(stand?.besiegt ?? []), ...(weltKampf?.wild ? [weltKampf.wild.id] : [])]),
+    [stand?.gefangen, stand?.besiegt, weltKampf?.wild],
   );
 
-  const sichere = useCallback((aenderung: Partial<Spielstand>, teamJetzt: Kaempfer[]) => {
-    setStand(alt => {
-      if (!alt) return alt;
+  /** Stand mit Änderung, aktueller Position und dem Team in Speicherform. */
+  const standMit = useCallback((alt: Spielstand, aenderung: Partial<Spielstand>, teamJetzt: Kaempfer[]): Spielstand => {
       const p = spielerRef.current?.position;
-      const neu: Spielstand = {
+      return {
         ...alt,
         ...aenderung,
         position: p ? [p.x, p.z] : alt.position,
@@ -572,11 +709,40 @@ function App() {
           };
         }),
       };
-      void speichereStand(neu);
+  }, []);
+  /** `rast` (D415, A-29 (7)): auch die Fassung der letzten Rast schreiben, auf die das Laden zurückfällt. */
+  const sichere = useCallback((aenderung: Partial<Spielstand>, teamJetzt: Kaempfer[], rast = false) => {
+    setStand(alt => {
+      if (!alt) return alt;
+      const neu = standMit(alt, aenderung, teamJetzt);
+      void speichereStand(neu, { rast });
       return neu;
     });
-  }, []);
+  }, [standMit]);
   sichereRef.current = sichere;
+  /**
+   * D416 → D417, **Haken für den Kampf:** je Tier am Ende einer Begegnung `meldeBegegnungRef.current({ art: 'getoetet' |
+   * 'gereinigt' | 'umgangen', gegnerId, region, x, z, zeit })` rufen. Schreibt die Meldung in `stand.begegnungen`
+   * (`spiel/reviere.ts` `vermerkeBegegnung`); das Revier folgt aus der Lage. Dieselbe Meldung zweimal zählt einmal —
+   * der Updater darf unter StrictMode doppelt laufen. Seit D417 ruft `kampfVorbei` es je Gegner (`spiel/begegnungen.ts`
+   * `folgenDerBegegnung`, gleiche ID wie in `gereinigt`/`besiegt`).
+   */
+  const meldeBegegnungRef = useRef<(e: Begegnung) => void>(() => {});
+  meldeBegegnungRef.current = (e: Begegnung) => setStand(alt => {
+    if (!alt) return alt;
+    const neu = vermerkeBegegnung(alt, e);
+    if (neu !== alt) void speichereStand(neu);
+    return neu;
+  });
+  /**
+   * D415: Nur schreiben, ohne React-Zustand — für das Sichern beim Verbergen und alle 60 s. Über
+   * `setStand` liefe jedes Mal die ganze Szene mit neuen Props durch (`verbraucht`, Aufträge …); die
+   * Position steht ohnehin bei jeder nächsten Tat neu im Stand.
+   */
+  sichereStillRef.current = () => {
+    const alt = standRef.current;
+    if (alt) void speichereStand(standMit(alt, {}, teamRef.current));
+  };
 
   /** Schmiede (D177): Beute aus dem Beutel gegen die nächste Waffenstufe. */
   const schmiede = useCallback((waffe: 'klinge' | 'axt' | 'speer') => {
@@ -588,16 +754,6 @@ function App() {
     sichere({ beutel: bezahle(a, st.beutel), waffenStufen: { ...stufen, [waffe]: a.stufe } }, teamRef.current);
     setHinweis(`${a.name} — sie trifft jetzt härter.`);
   }, [sichere]);
-  // D188: Kernfunke einsetzen (Schmiedin). Gilt für alle Waffen — die Marke trägt ihn.
-  const funkeEinsetzen = useCallback(() => {
-    const st = standRef.current;
-    if (!st || !bezahlbar({ waffe: 'klinge', stufe: 0, name: '', preis: FUNKE_PREIS }, st.beutel)) return;
-    const beutel = { ...st.beutel };
-    for (const [g, n] of Object.entries(FUNKE_PREIS)) beutel[g] = (beutel[g] ?? 0) - n;
-    sichere({ beutel, waffenStufen: { ...(st.waffenStufen ?? KEINE_STUFEN), funke: 'wasser' } }, teamRef.current);
-    setHinweis('Der Kern sitzt. Die Marke am Unterarm wird kalt, wenn du zuschlägst — Wasserfunke (schwerer Schlag, wenn er voll ist).');
-  }, [sichere]);
-
   /**
    * Ort aufmachen — und ihn dabei als besucht vermerken.
    *
@@ -609,8 +765,14 @@ function App() {
   const oeffneOrt = useCallback((id: string) => {
     setOrtOffen(id);
     setStand(alt => {
-      if (!alt || alt.orte.includes(id)) return alt;
-      const neu = { ...alt, orte: [...alt.orte, id] };
+      if (!alt) return alt;
+      // D392: Bei einer Wanderfigur zusätzlich die Station vermerken (`wanderfigur-<id>:<n>`) — das Heft
+      // (`spiel/notizbuch.ts`) hält fest, was sie **dort** gesagt hat, auch wenn sie längst weitergezogen ist.
+      const figur = HIESIGE_WANDERFIGUREN.find(f => `wanderfigur-${f.id}` === id);
+      const station = figur ? stationVon(figur, { ...alt, unberuehrtAnteil: unberuehrtAnteilVon(REVIERWELT, alt) }) : null;
+      const dazu = [id, ...(station === null ? [] : [`${id}:${station}`])].filter(x => !alt.orte.includes(x));
+      if (dazu.length === 0) return alt;
+      const neu = { ...alt, orte: [...alt.orte, ...dazu] };
       void speichereStand(neu);
       return neu;
     });
@@ -621,7 +783,7 @@ function App() {
    *
    * Genommen wird der **erste angenommene** Auftrag mit einem Ziel, das einen Ort
    * in der Welt hat — heute sind das `finde` (Fundstück) und `regent`. `besiege`
-   * und `fange` bekommen keine Marke: Kreaturen stehen nicht still, und eine
+   * und `reinige` bekommen keine Marke: Kreaturen stehen nicht still, und eine
    * Marke, die ins Leere zeigt, ist schlimmer als keine.
    */
   const auftragsziel = useMemo(() => {
@@ -653,36 +815,41 @@ function App() {
     });
   }, []);
 
-  /**
-   * Teamreihenfolge ändern.
-   *
-   * **Beide** Listen müssen dieselbe Bewegung machen: das Team und `erfahrungRef`,
-   * das daneben liegt, weil die Engine keinen Fortschritt kennt. Getrennt bewegt,
-   * trüge nach dem Umsortieren die falsche Kreatur die falsche Erfahrung — und
-   * man sähe es erst beim nächsten Stufenaufstieg. Deshalb dieselbe Funktion für
-   * beide (`spiel/team.ts`).
-   */
-  const ordneTeam = useCallback((neu: Kaempfer[], [von, nach]: [number, number]) => {
-    erfahrungRef.current = verschiebe(erfahrungRef.current, von, nach);
-    setTeam(neu);
-    sichere({}, neu);
-  }, [sichere]);
-
-  /** Nach einer Gegenstandswirkung ausserhalb des Kampfes: KP festhalten. */
-  const sichereTeam = useCallback(() => {
-    setTeam(t => {
-      const kopie = [...t];
-      sichere({}, kopie);
-      return kopie;
-    });
-  }, [sichere]);
-
   const regionGeheilt = !!stand?.geheilt?.includes(REGENT_ID);
-  const beginneKampf = useCallback((v: Vorkommen) => {
-    // Vor der Heilung ist ein Teil der Wildlinge befallen, danach keiner (D241).
-    const zustand = wildZustand(v.id, REGENTEN.get(REGENT_ID)?.befall ?? 0, regionGeheilt);
-    setBegegnung({ v, gegner: baueKaempfer(v.kreatur, v.stufe, zustand) });
-  }, [regionGeheilt]);
+  const gereinigte = useMemo(() => new Set(stand?.gereinigt), [stand?.gereinigt]);
+  const istBefallen = useCallback((id: string) => !gereinigte.has(id)
+    && wildZustand(id, REGENTEN.get(REGENT_ID)?.befall ?? 0, regionGeheilt) === 'befallen', [gereinigte, regionGeheilt]);
+
+  // Den früheren Starter erst erzeugen, wenn der noch nicht umgestellte Regentenpfad ihn braucht.
+  const regentenTeam = useCallback(() => {
+    if (team.length) return;
+    const start = [baueKaempfer(START_KREATUR, 3, 'rein')];
+    erfahrungRef.current = [0];
+    setTeam(start);
+    sichere({}, start);
+  }, [team, sichere]);
+
+  const auftragstiere = useMemo(() => new Set(HIESIGE_AUFTRAEGE.flatMap(a =>
+    stand?.auftraege[a.id] === 'angenommen' && a.ziel.art === 'besiege' ? [a.ziel.kreatur] : [])), [stand?.auftraege]);
+  const kampfWaffenStufen = useMemo(() => WAFFENSTUFE_PROBE ?? (stand?.waffenStufen && {
+    ...stand.waffenStufen, funke: undefined,
+  }), [stand?.waffenStufen]);
+  const beginneKampf = useCallback((v: Vorkommen, x: number, z: number) => {
+    if (kampfLaeuftRef.current || KAMPFPLATZ || gereinigte.has(v.id)) return false;
+    const befallen = istBefallen(v.id);
+    const art = KAMPF_ARTEN.find(a => KREATUR_DER_ART[a] === v.kreatur);
+    // Bestehende Jagdaufträge müssen auch für Arten ohne Echtzeit-Kampfprofil abschließbar sein.
+    if (regentenvorbereitung || (!art && auftragstiere.has(v.kreatur))) {
+      regentenTeam();
+      setBegegnung({ v, gegner: baueKaempfer(v.kreatur, v.stufe, befallen ? 'befallen' : 'rein') });
+      return true;
+    }
+    if (art && befallen) {
+      setWeltKampf({ id: v.id, wild: v, wildtierOrt: [x, z], aufstellung: [art], beute: {}, stufe: v.stufe, nacht: false });
+      return true;
+    }
+    return false;
+  }, [istBefallen, gereinigte, regentenvorbereitung, auftragstiere, regentenTeam]);
 
   const beendeKampf = useCallback((ende: KampfEnde) => {
     const v = begegnung?.v;
@@ -735,6 +902,7 @@ function App() {
   const belohne = useCallback((v: Vorkommen): string[] => {
     if (!stand) return [];
     const meldungen: string[] = [];
+    let teamDanach = team;
     const i = Math.max(0, team.findIndex(k => k.kp > 0));
     const k = team[i];
     if (k) {
@@ -749,7 +917,7 @@ function App() {
         const anteil = k.maxKp > 0 ? k.kp / k.maxKp : 1;
         const neu = baueKaempfer(a.kreatur, auf.stufe, k.zustand);
         neu.kp = Math.max(1, Math.round(neu.maxKp * anteil));
-        const kopie = [...team]; kopie[i] = neu; setTeam(kopie);
+        teamDanach = [...team]; teamDanach[i] = neu; setTeam(teamDanach);
         meldungen.push(auf.mutiert
           ? `${k.name} wird zu ${neu.name}`
           : `${neu.name} erreicht Stufe ${auf.stufe}`);
@@ -767,7 +935,7 @@ function App() {
       besiegt: [...stand.besiegt, v.id],
       gesehen: [...new Set([...stand.gesehen, v.kreatur])],
       beutel: beutelNeu,
-    }, team);
+    }, teamDanach);
     return meldungen;
   }, [stand, team, sichere]);
 
@@ -786,17 +954,25 @@ function App() {
     if (!stand) return;
     const voll = team.map(k => { k.kp = k.maxKp; return k; });
     setTeam([...voll]);
-    setHinweis(voll.length ? 'Ausgeruht. Das Team ist wieder bei Kräften.' : 'Ausgeruht.');
+    setHinweis('Ausgeruht.');
     // D179: Hier wacht man auf, wenn ein Wegelager einen schlägt.
     const hier = ortOffen;
     setOrtOffen(null);
-    sichere(hier ? { letzteZuflucht: hier } : {}, voll);
+    // D416: Die Rast wertet die Reviere aus (leergetötet, Verhärtung, Nachwachsen) und hält das Ergebnis im Stand.
+    // In der Welt setzt es noch niemand um — `verteileKreaturen` hat keinen Haken für Zuwanderer und Verhärtete.
+    const rast = werteRastAus(REVIERWELT, stand, REVIERREGELN, { geheilt: !!stand.geheilt?.includes(REGENT_ID) });
+    // D417 (Reinigen v1 §4 A3, D379): Die Rast in der Zuflucht füllt die Marke auf ihre Fassung (`ladungNachRast`, D416).
+    const marke = { ladung: ladungNachRast({ ladung: markenLadung(stand), fassung: markenFassung(stand), zuflucht: true, ruhig: false }, REVIERREGELN) };
+    sichere({ reviere: rast.reviere, marke, ...(hier ? { letzteZuflucht: hier } : {}) }, voll, true);
   }, [stand, team, sichere, ortOffen]);
 
   /** Was der Spieler getan hat — die einzige Quelle für den Auftragsfortschritt. */
   const taten = useMemo<Taten>(() => ({
     besiegt: stand?.besiegt ?? [],
     gefangen: stand?.gefangen ?? [],
+    // D417: echte Reinigungen aus dem Echtzeitkampf. Migration v3 hat die alten `gefangen` übernommen
+    // (bis D417 zählte das Aufnehmen, D375) — neues Aufnehmen im Rundenkampf zählt nicht mehr (A-39).
+    gereinigt: stand?.gereinigt ?? [],
     fragmente: stand?.fragmente ?? [],
     regenten: stand?.regenten ?? [],
     geheilt: stand?.geheilt ?? [],
@@ -877,20 +1053,20 @@ function App() {
 
   const imKampf = begegnung !== null || regentKampf !== null;
   // Raum hinter dem Ortsfenster (D242): Solange er offen ist, steht die Welt.
-  const innenOrt = ortOffen ? ORTE.get(ortOffen) : undefined;
+  const innenOrt = ortVon(ortOffen);
   const drinnen = !!innenOrt?.innen;
   const kampfTeam: Team = { kaempfer: team, aktiv: Math.max(0, team.findIndex(k => k.kp > 0)) };
 
   return (
     <>
       <RegionsSzene
-        welt={welt} tageszeit={tageszeit} onMessung={setMessung}
+        welt={welt} tageszeit={tageszeit} onMessung={messquelle.melde}
         lagerstellen={lagerstellenOffen}
         qualitaet={qualitaet}
         spielerRef={spielerRef}
         kreaturen={HIESIGE_KREATUREN}
-        gestalt={gestalt}
         verbraucht={verbraucht}
+        befallen={istBefallen}
         onBegegnung={beginneKampf}
         naehe={naehe}
         regent={regent}
@@ -898,6 +1074,8 @@ function App() {
         onRegentNah={setRegentNah}
         gleiterFrei={gleiterFrei}
         onGleiten={setGleitet}
+        anzug={(stand.beutel[BEWEGUNG.kaelte.anzug] ?? 0) > 0}
+        onKoerper={koerperFolgeMelden}
         fundstellen={fundstellen}
         gelesen={gelesen}
         onFund={findeFragment}
@@ -914,11 +1092,14 @@ function App() {
         stoecke={stoecke}
         kampfplatz={KAMPFPLATZ || !!weltKampf}
         kampfAufstellung={weltKampf?.aufstellung ?? KAMPF_AUFSTELLUNG}
+        wildtierOrt={weltKampf?.wildtierOrt}
         kampfStand={kampfStand}
-        kampfEnde={weltKampf ? kampfVorbei : undefined}
+        kampfEnde={weltKampf ? kampfEndeMelden : undefined}
+        kampfMarke={kampfMarke}
         kampfNacht={weltKampf?.nacht}
+        kampfRichtung={stand.richtungskampf !== false}
         spielerSprung={spielerSprung}
-        waffenStufen={WAFFENSTUFE_PROBE ?? stand?.waffenStufen}
+        waffenStufen={kampfWaffenStufen}
       />
       {!imKampf && !menueOffen && <Stockanzeige stoecke={stoecke} />}
 
@@ -945,7 +1126,7 @@ function App() {
           <Kampfbildschirm
             team={kampfTeam}
             gegner={regentKampf ?? begegnung!.gegner}
-            fangbar={!regentKampf && (KREATUREN.get(begegnung!.v.kreatur)?.fangbar ?? false)}
+            fangbar={regentenvorbereitung && !regentKampf && (KREATUREN.get(begegnung!.v.kreatur)?.fangbar ?? false)}
             bild={bild}
             beutel={stand.beutel}
             onVerbraucht={verbrauche}
@@ -1009,11 +1190,8 @@ function App() {
             </div>
           )}
 
-          {/* Auf- und Absitzen. Der Knopf steht nur da, wenn es ein Reittier gibt —
-              ein dauerhaft grauer Knopf erklärt nichts, ein Hinweis beim Versuch
-              schon. Deshalb liegt die Erklärung (`warumNicht`) im Teamfenster,
-              nicht hier. */}
-          {reittierKandidat && (
+          {/* Bestehende Reitprobe für alte Spielstände. */}
+          {REITPROBE && reittierKandidat && (
             <button onClick={() => setImSattel(v => !v)} style={{
               position: 'fixed', right: 8, bottom: 'calc(env(safe-area-inset-bottom, 8px) + 34px)',
               zIndex: 12, minHeight: 34, padding: '0 12px', borderRadius: 8, fontSize: 11,
@@ -1086,39 +1264,34 @@ function App() {
           {menueOffen && (
             <Menue
               onFigur={() => { setMenueOffen(false); setEditorOffen(true); }}
+              richtung={stand.richtungskampf !== false}
+              onRichtung={an => { const neu = { ...stand, richtungskampf: an }; setStand(neu); void speichereStand(neu); }}
               welt={welt}
-              team={team}
               beutel={stand.beutel}
               fragmente={stand.fragmente}
-              gesehen={stand.gesehen}
-              gefangen={stand.gefangen}
               besuchteOrte={stand.orte}
               spieler={[spielerRef.current?.position.x ?? 0, spielerRef.current?.position.z ?? 0]}
               ziel={auftragsziel}
-              narbeFuer={narbeFuer}
-              onTeam={ordneTeam}
-              onVerbraucht={verbrauche}
-              onGeaendert={sichereTeam}
               onSchliessen={() => setMenueOffen(false)}
             />
           )}
 
           {/* Ort in Reichweite. Ein Knopf, kein Automatismus — siehe `Orte` in der Szene. */}
-          {ortNah && !ortOffen && ORTE.get(ortNah) && (
+          {ortNah && !ortOffen && ortVon(ortNah) && (
             <button onClick={() => oeffneOrt(ortNah)} style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
               minHeight: 40, padding: '0 18px', borderRadius: 9, fontSize: 13,
               background: '#131c19ee', border: '1px solid #3fd9a0', color: '#3fd9a0',
             }}>
-              {ORTE.get(ortNah)!.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
+              {ortVon(ortNah)!.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
             </button>
           )}
 
           {innenOrt?.innen && <Stube ort={innenOrt} tageszeit={tageszeit} />}
-          {ortOffen && ORTE.get(ortOffen) && (
+          {ortOffen && ortVon(ortOffen) && (
             <Ortsfenster
-              ort={ORTE.get(ortOffen)!}
+              ort={ortVon(ortOffen)!}
               innen={drinnen}
               auftraege={beiGeber(AUFTRAEGE, ortOffen, stand.auftraege, taten)}
               onRasten={raste}
@@ -1127,8 +1300,6 @@ function App() {
               beutel={stand.beutel}
               waffenStufen={stand.waffenStufen ?? KEINE_STUFEN}
               onSchmiede={schmiede}
-              onFunke={funkeEinsetzen}
-              funkeFrei={stand.regenten.includes(FUNKE_REGENT.wasser) && !stand.waffenStufen?.funke}
               abends={tageszeit >= 0.74 || tageszeit < 0.2}
               kopfgeld={ortOffen === 'dorf-wirt' ? lager.map(l => {
                 const p = spielerRef.current?.position;
@@ -1195,6 +1366,8 @@ function App() {
                 Das Wasser steht. Er wartet nicht, aber er kommt auch nicht.
               </div>
               <button onClick={() => {
+                regentenTeam();
+                setRegentenvorbereitung(false);
                 const r = baueRegent(REGENT_ID);
                 if (REGENT_PHASE > 0) r.kp = kpVorPhase(r, REGENT_PHASE);
                 setRegentKampf(r);
@@ -1202,35 +1375,19 @@ function App() {
                 minHeight: 40, padding: '0 20px', borderRadius: 9, fontSize: 13,
                 background: 'transparent', border: '1px solid #c4553f', color: '#c4553f',
               }}>Stellen</button>
+              {!regentenvorbereitung && <button onClick={() => {
+                regentenTeam();
+                setRegentenvorbereitung(true);
+              }}>Regentenkampf vorbereiten</button>}
             </div>
           )}
 
-          {/* Team — ohne diese Anzeige weiß niemand, womit er in den nächsten Kampf geht. */}
+          {regentenvorbereitung && <button onClick={() => setRegentenvorbereitung(false)}
+            style={{position: 'fixed', left: 8, bottom: 72, zIndex: 21}}>Regentenvorbereitung beenden</button>}
           <div style={{
             position: 'fixed', left: 8, bottom: 'calc(env(safe-area-inset-bottom, 8px) + 34px)',
             display: 'flex', flexDirection: 'column', gap: 3, zIndex: 10, pointerEvents: 'none',
           }}>
-            {team.map((k, i) => (
-              <div key={i} style={{
-                fontFamily: 'ui-monospace, monospace', fontSize: 11,
-                color: k.kp > 0 ? '#9fb0a8' : '#6b5450',
-                background: '#0d121099', padding: '2px 6px', borderRadius: 5,
-              }}>
-                {k.name} <span style={{ color: '#6f8079' }}>S{ausKaempferId(k.id).stufe}</span>
-                {' '}{Math.max(0, k.kp)}/{k.maxKp}
-                {/* Befall in der Signalfarbe (D244): Er zehrt im nächsten Kampf, das soll man vorher sehen. */}
-                {k.zustand === 'befallen' && <span style={{ color: '#3fd9a0' }}> · {zustandsAnzeige(k.zustand)!.kurz}</span>}
-              </div>
-            ))}
-            {/* Warum kein Reittier? Ein Satz, und nur solange es einen gibt. Eine
-                Fähigkeit, die nicht auslöst und nicht sagt warum, liest sich als
-                Fehler — deshalb steht der Grund da, wo das Team steht. */}
-            {team.length > 0 && !reittierKandidat && warumNicht(kandidaten) && (
-              <div style={{
-                fontSize: 10, color: '#5c6b64', background: '#0d121099',
-                padding: '2px 6px', borderRadius: 5, maxWidth: 220,
-              }}>{warumNicht(kandidaten)}</div>
-            )}
             {/* Beutel draussen: Was drin ist, und ob es sich lohnt stehenzubleiben. */}
             {Object.entries(stand.beutel).filter(([, n]) => n > 0).length > 0 && (
               <div style={{
@@ -1259,26 +1416,7 @@ function App() {
             </div>
           )}
 
-          {messung && (
-            <div onClick={() => setSchalterOffen(o => !o)} style={{
-              position: 'fixed', top: 'env(safe-area-inset-top, 8px)', right: 8, zIndex: 10,
-              fontFamily: 'ui-monospace, monospace', fontSize: 11, lineHeight: 1.5,
-              color: messung.bps < 30 ? '#d98b6b' : '#5c8f76', textAlign: 'right',
-              background: '#0d121099', padding: '4px 7px', borderRadius: 6,
-            }}>
-              {messung.bps.toFixed(0)} B/s<br />
-              {Math.round(messung.dreiecke).toLocaleString('de')} Dreiecke<br />
-              {messung.aufrufe} Aufrufe<br />
-              {messung.objekte.toLocaleString('de')} Objekte<br />
-              {messung.ladezeit === null ? 'lädt …' : `Ladezeit ${messung.ladezeit.toFixed(1)} s`}
-              {/* Was fehlt, muss im Bildschirmfoto stehen: Safari zeigt nur den
-                  Hostnamen, nicht die Abfrage — eine Messung ohne die Angabe,
-                  was abgeschaltet war, ist keine Messung. */}
-              {abgeschaltet().length > 0 && (
-                <><br /><span style={{ color: '#d98b6b' }}>ohne {abgeschaltet().join(' ')}</span></>
-              )}
-            </div>
-          )}
+          <Messanzeige quelle={messquelle} umschalten={() => setSchalterOffen(o => !o)} />
 
           {/* Qualitätsschalter liegen jetzt hinter der Messanzeige: Sie sind ein
               Diagnosewerkzeug, kein Teil des Spiels — siehe Ledger G-20. */}

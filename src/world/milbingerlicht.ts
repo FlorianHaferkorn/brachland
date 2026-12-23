@@ -1,0 +1,92 @@
+import * as THREE from 'three';
+import { HEMI_BODEN, type Stimmung } from './stimmung.js';
+
+/** Das Licht folgt der hellen Wolkenöffnung des vorhandenen Alpen-HDRIs. */
+export const MILBINGER_TAGESLICHT = {
+  sonnenstand: new THREE.Vector3(45.4, 66.9, -58.1),
+  sonne: new THREE.Color('#fff0dc'),
+  himmel: new THREE.Color('#bacbd6'),
+  erde: new THREE.Color('#837769'),
+  dunst: new THREE.Color('#a6b2af'),
+  nebelNah: 27,
+  nebelFern: 210,
+  direkt: 2.45,
+  hemisphaere: 1.32,
+  umfeld: .66,
+  belichtung: 1.65,
+  schatten: .90,
+  wolkenDrehung: 88 / 360,
+} as const;
+
+/** Bedecktes Œntal vor der Heilung. Die hellste Wolkenpartie gibt die Lichtrichtung vor. */
+export const MILBINGER_WOLKENLICHT = {
+  sonnenstand: new THREE.Vector3(47, 59, -60),
+  sonne: new THREE.Color('#fff2df'),
+  himmel: new THREE.Color('#abb5ba'),
+  erde: new THREE.Color('#776d5f'),
+  dunst: new THREE.Color('#999f9b'),
+  nebelNah: 23,
+  nebelFern: 198,
+  direkt: 1.42,
+  hemisphaere: 1.63,
+  umfeld: .60,
+  belichtung: 1.52,
+  schatten: .65,
+  wolkenDrehung: 42 / 360,
+} as const;
+
+/** Einfirsthof 708, Sonne aus hausframe.py (Azimut 195°, Höhe 14°).
+ * Blender Y zeigt nach Norden, die Spielwelt hat Süden auf +Z. */
+export const MODELLHOF_LICHT = {
+  sonnenstand: new THREE.Vector3(-25.11, 24.19, 93.73),
+  sonne: new THREE.Color(1, .66, .38),
+  himmel: new THREE.Color('#a7a29a'), erde: new THREE.Color('#82786a'),
+  dunst: new THREE.Color('#a69c8b'), nebelNah: 57, nebelFern: 600,
+  direkt: 3.8, hemisphaere: 1.85, umfeld: .65,
+  belichtung: 1.95, schatten: .96,
+} as const;
+
+const leuchtdichte = (farbe: THREE.Color) => .2126 * farbe.r + .7152 * farbe.g + .0722 * farbe.b;
+
+/** Streulicht im offenen Tal. Die Himmelsfarbe wechselt bei gleicher Leuchtdichte.
+ * Wie viel Licht der Boden zurückwirft, hängt vom Sonnenstand und seiner diffusen Reflexion ab. */
+function tallicht(himmel: THREE.Color, erde: THREE.Color, sonne: THREE.Color,
+  sinHoehe: number, direkt: number, hemisphaere: number, schatten: number) {
+  const tag = THREE.MathUtils.smoothstep(direkt, .45, 1.65);
+  const streulicht = new THREE.Color('#b6c8da');
+  streulicht.multiplyScalar(leuchtdichte(himmel) / leuchtdichte(streulicht));
+  const oben = himmel.clone().lerp(streulicht, .70 * tag);
+  const einfall = sonne.clone().multiplyScalar(direkt * Math.max(0, sinHoehe) / hemisphaere).add(oben);
+  const reflexion = THREE.MathUtils.clamp(leuchtdichte(einfall) * .17,
+    leuchtdichte(erde), leuchtdichte(erde) + .065);
+  const unten = erde.clone().lerp(einfall.multiplyScalar(reflexion / Math.max(1e-6, leuchtdichte(einfall))), .80 * tag);
+  return { himmel: oben, erde: unten, schatten: schatten + (1 - schatten) * .34 * tag };
+}
+
+/** Der Ortsübergang interpoliert zwischen bereits abgestimmten Lichtquellen. */
+export function mitTalOrtslicht<T extends Pick<typeof MILBINGER_TAGESLICHT,
+  'himmel' | 'erde' | 'sonne' | 'sonnenstand'> & { direkt: number; hemisphaere: number; schatten: number }>(licht: T) {
+  const gestreut = tallicht(licht.himmel, licht.erde, licht.sonne,
+    licht.sonnenstand.y / licht.sonnenstand.length(), licht.direkt, licht.hemisphaere, licht.schatten);
+  // Bei geschlossener Wolkendecke erreicht mehr diffuses Licht die Fassade unter der Traufe.
+  const diffusanteil = licht.hemisphaere / (licht.hemisphaere + licht.direkt);
+  return { ...licht, ...gestreut, hemisphaere: licht.hemisphaere * (1 + .24 * diffusanteil) };
+}
+
+export function mitTallicht(s: Stimmung): Stimmung {
+  if (s.sonneStaerke <= .45) return s;
+  const tag = THREE.MathUtils.smoothstep(s.sonneStaerke, .45, 1.65);
+  const klar = 1 - THREE.MathUtils.smoothstep(s.atmosphaere?.dunstTiefe ?? .04, .03, .05);
+  const licht = tallicht(new THREE.Color(s.umgebung), new THREE.Color(s.hemiBoden ?? HEMI_BODEN),
+    new THREE.Color(s.sonne), s.sonnenstand[1] / Math.hypot(...s.sonnenstand),
+    s.sonneStaerke, s.umgebungStaerke, s.schatten ?? 1);
+  return { ...s, umgebung: '#' + licht.himmel.getHexString(), hemiBoden: '#' + licht.erde.getHexString(),
+    schatten: licht.schatten, nebelFern: s.nebelFern * (1 + .16 * tag * klar) };
+}
+
+/** Volles Ortslicht am Straßenraum, weicher Auslauf zur übrigen Region und bei Nacht. */
+export function milbingerLichtanteil(rahmen: THREE.Vector4, x: number, z: number, sonnenstaerke: number): number {
+  const dx = Math.max(0, rahmen.x - x, x - rahmen.z), dz = Math.max(0, rahmen.y - z, z - rahmen.w);
+  return (1 - THREE.MathUtils.smoothstep(Math.hypot(dx, dz), 11, 56))
+    * THREE.MathUtils.smoothstep(sonnenstaerke, .85, 1.8);
+}
