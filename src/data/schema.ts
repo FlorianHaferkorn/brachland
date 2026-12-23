@@ -2549,6 +2549,8 @@ export const SpielstandDaten = z.object({
     rast: z.number().int().min(0), getrunken: z.number().int().min(0),
     schlucke: z.number().int().min(0), staerke: z.number().int().min(0),
   }).optional(),
+  /** D906: getragenes Kleidungsstück (`src/spiel/kleidung.ts`). */
+  kleidung: kennung.optional(),
   letzteZuflucht: z.string().optional(),
   /** D416 (v3): gemeldete Begegnungen mit Lage; das Revier folgt aus der Lage. */
   begegnungen: z.array(z.object({

@@ -106,12 +106,16 @@ function passeDetailzeilenAn(detail: HTMLElement, rahmen: HTMLDivElement) {
 /** D902: Heilmittel direkt aus dem Beutel, `?flasche=1`. */
 export interface Heilmittelgriff { /** Anteil am vollen Leben, 0…1. */ leben: number; nimm: (id: string) => void }
 
-export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmittel }: {
+/** D906: Kleidung an- und ausziehen, `?kleidung=1`. */
+export interface Kleidungsgriff { getragen?: string; tragbar: (id: string) => boolean; ziehe: (id: string) => void }
+
+export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmittel, kleidung }: {
   beutel: Readonly<Record<string, number>>;
   gegenstaende: ReadonlyMap<string, Gegenstand>;
   auswahl?: string;
   onAuswahl: (id: string | undefined) => void;
   heilmittel?: Heilmittelgriff;
+  kleidung?: Kleidungsgriff;
 }) {
   const titelId = useId();
   const liste = useRef<HTMLDivElement>(null);
@@ -193,10 +197,15 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
         <h2 className="feldbuch-lesetitel">{aktiv.g.name}</h2>
         <p className="feldbuch-wirkung">{info.wirkung}</p>
         {info.kontext && <p className="feldbuch-kontext">
-          {heilmittel && aktiv.g.wirkung.art === 'heilung' ? `Für dich, außerhalb des Kampfs. ${info.kontext}` : info.kontext}</p>}
+          {kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Du trägst es.' : 'Ein Kleidungsstück zur Zeit.' : heilmittel && aktiv.g.wirkung.art === 'heilung' ? `Für dich, außerhalb des Kampfs. ${info.kontext}` : info.kontext}</p>}
         {heilmittel && aktiv.g.wirkung.art === 'heilung' && (
           <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} disabled={heilmittel.leben >= 1} onClick={() => heilmittel.nimm(aktiv.g.id)}>
             {heilmittel.leben >= 1 ? 'Du bist unverletzt' : `Selbst nehmen · Leben ${Math.round(heilmittel.leben * 100)} %`}
+          </button>
+        )}
+        {kleidung?.tragbar(aktiv.g.id) && (
+          <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} onClick={() => kleidung.ziehe(aktiv.g.id)}>
+            {kleidung.getragen === aktiv.g.id ? 'Ausziehen' : 'Anziehen'}
           </button>
         )}
         <div ref={beschreibungsrahmen} className="feldbuch-beschreibungsrahmen">

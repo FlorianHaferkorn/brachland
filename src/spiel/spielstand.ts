@@ -156,6 +156,8 @@ export interface Spielstand {
    * `schlucke` und `staerke` zählen den Ausbau bei der Magd. Ohne Versionssprung.
    */
   flasche?: { rast: number; getrunken: number; schlucke: number; staerke: number };
+  /** D906: getragenes Kleidungsstück, ein Platz. Es bleibt im Beutel. Ohne Versionssprung. */
+  kleidung?: string;
   /** Zuletzt benutzte Zuflucht (D179): Dort wacht man nach einer Niederlage auf. */
   letzteZuflucht?: string;
   /**

@@ -8,6 +8,21 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 26 — Kleidung tragen (D906), 23.12.2026
+
+**Commit:** Betreff „D906“.
+**Für den Mac:** wie Paket 25, derselbe Patch. **Bis zum Einspielen ändert sich im Spiel nichts.**
+**Was sich mit dem Patch ändert** (nur `?kleidung=1`, Vorgabe aus): Im Beutel steht bei der Chitinweste „Anziehen“. Getragen kostet jeder Treffer 15 % weniger Leben, die Ausdauer erholt sich 10 % langsamer.
+Mit `?tausch=1` dazu tauscht die Schmiedin sie gegen 20 Chitinspäne und 2 Federstahl. Neues Feld `kleidung` im Spielstand, alte Stände laden unverändert.
+**Geprüft:** `make check` grün, hier 246 Testbefehle, in der Kopie mit Patch 247, je 5 Tore. In Chromium mit Softwaregrafik und Patch: angezogen, im Spielstand, ein Treffer des Flussvaters für 32 kostet 27.
+Bot mit 200 Kämpfen je Zelle, Zahlen in D906.
+**Nicht geprüft:** Tausch der Weste im Browser, Gamepad im Beutel, Aussehen, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/Kampfplatz.tsx` und `src/scenes/RegionsSzene.tsx` (je eine Eigenschaft). Im Branch: `src/ui/MenueBeutel.tsx`, `src/ui/Menue.tsx` (ein Knopf), `src/spieler/ausdauer.ts` (ein Faktor, Vorgabe 1).
+**Am M1 zu prüfen** (nach dem Patch, `?kleidung=1&tausch=1`):
+1. Weste bei der Schmiedin tauschen, anziehen, gegen einen Wolf kämpfen: Merkt man die trägere Ausdauer?
+2. Ausziehen und denselben Wolf noch einmal: Ist der Unterschied der Rede wert?
+**Bewusst nicht gemacht:** sichtbare Kleidung (Modell, Mac), Beigaben der Sudflasche (die Kräuter wachsen noch nirgends, G-203).
+
 ## Paket 25 — Regenten in Echtzeit (D905), 23.12.2026
 
 **Commit:** Betreff „D905“.

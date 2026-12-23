@@ -93,9 +93,9 @@ export function reicht(a: Ausdauer, kosten = 0): boolean {
  *
  * `zehrungJeSek` ist die laufende Zehrung der aktuellen Handlung (0 = nichts).
  * Rückgabe ist ein neuer Zustand; der alte bleibt unangetastet, damit die Funktion
- * ohne Seiteneffekt testbar ist.
+ * ohne Seiteneffekt testbar ist. `erholung` ist der Faktor aus der Kleidung (D906).
  */
-export function schritt(a: Ausdauer, dt: number, zehrungJeSek = 0): Ausdauer {
+export function schritt(a: Ausdauer, dt: number, zehrungJeSek = 0, erholung = 1): Ausdauer {
   if (dt <= 0) return a;
 
   if (zehrungJeSek > 0) {
@@ -106,7 +106,7 @@ export function schritt(a: Ausdauer, dt: number, zehrungJeSek = 0): Ausdauer {
   const seitZehrung = a.seitZehrung + dt;
   if (seitZehrung < RUHE_BIS) return { ...a, seitZehrung };
 
-  const wert = Math.min(AUSDAUER_MAX, a.wert + ERHOLUNG_JE_SEK * dt);
+  const wert = Math.min(AUSDAUER_MAX, a.wert + ERHOLUNG_JE_SEK * erholung * dt);
   // Die Sperre fällt erst, wenn wieder genug da ist, um etwas damit anzufangen.
   const erschoepft = a.erschoepft && wert < AUSDAUER_MAX * ERHOLT_AB;
   return { wert, seitZehrung, erschoepft };
