@@ -53,10 +53,10 @@ export const VARIANTEN: Record<string, ReinigenWerte> = {
   formel: REINIGEN,
   // A — Gnadengriff: erst unter 25 % Leben, ein einziger Kanal von 3 s, die Marke hält bis zum Ende;
   // ein Treffer löscht alles.
-  gnadengriff: { ...REINIGEN, schwelle: 0.25, wundAb: 0.25, halten: 60, grunddauer: 3, lebenJeSekunde: 1e9,
+  gnadengriff: { ...REINIGEN, schwelle: 0.25, wundAb: 0.25, halten: 60, haltenRudel: 60, grunddauer: 3, lebenJeSekunde: 1e9,
     behaltBeiTreffer: 0, verfallJeSekunde: 0.5 },
   // C — Binden ab dem ersten Haltungsbruch: keine Lebensschwelle, die Marke hält bis zum Ende.
-  binden: { ...REINIGEN, schwelle: 1, halten: 60, grunddauer: 1.5, lebenJeSekunde: 30 },
+  binden: { ...REINIGEN, schwelle: 1, halten: 60, haltenRudel: 60, grunddauer: 1.5, lebenJeSekunde: 30 },
 };
 /** Diese Varianten rechnen ohne die Werte je Gegner — sonst überstimmte `reinigen.dauer` ihre eigene Dauer. */
 export const NACH_FORMEL = new Set(['formel', 'gnadengriff', 'binden']);

@@ -1387,6 +1387,15 @@ export function reinigungsHalten(werte: ReinigenWerte, z: Kaempfer): number {
   return z.werte.reinigen?.halten ?? werte.halten;
 }
 
+/**
+ * Wie lange die Marke jetzt hält (D896): Steht noch ein anderer im Kampf, höchstens `haltenRudel` — ein
+ * längerer Griff passt nicht in die Atempause der Meute, und der Nächste beisst in den Kanal.
+ */
+function griffdauer(w: Kampfwelt, z: Kaempfer): number {
+  const werte = w.marke!.werte, halten = reinigungsHalten(werte, z);
+  return w.gegner.some(g => g !== z && imKampf(g)) ? Math.min(halten, werte.haltenRudel) : halten;
+}
+
 /** Wie viele volle Griffe eine Reinigung dieses Tiers mindestens braucht (ohne Treffer, ohne Verfall, ohne Betäubungsrest). */
 export function reinigungsGriffe(werte: ReinigenWerte, z: Kaempfer): number {
   return Math.ceil(reinigungsDauer(werte, z) / reinigungsHalten(werte, z) - 1e-9);
@@ -1449,7 +1458,7 @@ export function setzeReinigenAn(w: Kampfwelt, zielId: string | null = w.ziel): b
   // D791: Bei der Wachlinie zählt nur der Griff selbst — sonst hielte der Haken über den ersten Griff hinaus.
   const rest = z.phase === 'betaeubt' && !z.werte.wache ? Math.max(0, (z.betaeubtFuer ?? z.werte.betaeubt) - z.zeit) : 0;
   z.gestellt = false;
-  z.phase = 'betaeubt'; z.zeit = 0; z.folge = []; z.betaeubtFuer = rest + reinigungsHalten(m.werte, z);
+  z.phase = 'betaeubt'; z.zeit = 0; z.folge = []; z.betaeubtFuer = rest + griffdauer(w, z);
   m.ereignisse.push({ art: 'begonnen', ziel: z.id });
   return true;
 }

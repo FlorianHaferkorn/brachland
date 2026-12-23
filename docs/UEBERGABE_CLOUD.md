@@ -8,6 +8,21 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 16 — Balance: Reinigen im Rudel (D896), 23.12.2026
+
+**Commit:** Betreff „D896“.
+**Was sich ändert:** Solange ein zweiter Gegner kämpft, hält die Marke ein Tier höchstens 1,2 s statt bis zu 1,6 s. Zwei Wölfe zu reinigen
+gelingt dem aufmerksamen Bot in 91 statt 66 % der Kämpfe, drei in 62 statt 25 %. Einzelne Tiere und „Der Eimer“ bleiben gleich.
+**Geprüft:** alle Gegner einzeln mit drei Waffen und drei Spielerprofilen, sechs Rudel, Beute und Fortschritt über 200 Durchläufe. Zahlen in
+`design/BRACHLAND_Reinigen_v1.md` §6 „Nachmessung D896“.
+**Nicht geprüft:** Spielgefühl. Der Bot ist kein Mensch.
+**Berührte fremde Dateien:** `src/kampf/echtzeit.ts` (neue Funktion `griffdauer`, eine Aufrufstelle in `setzeReinigenAn`).
+**Am M1 zu prüfen:** `?kampf=wolf` (zwei Wölfe), einen niederringen und reinigen, während der andere lauert: Der Griff endet, bevor der zweite beißt.
+**Benannt, nicht geändert:**
+- Mit der Axt dauert Reinigen oft doppelt so lang wie Töten (Grathorn 16,8 gegen 49,3 s), den Fuchs reinigt sie kaum. Das ist die Schere aus D426.
+- Der Wachwolf braucht einzeln 26,0 s zum Reinigen gegen 12,6 s zum Töten (aufmerksam, Klinge, 100 Kämpfe). Seine Werte gehören dem Mac.
+- Wer alles reinigt, liegt beim Zähler knapp über der Schwelle. D422 will echte Spielzahlen abwarten.
+
 ## Paket 15 — Modelle verlustfrei gepackt (D895), 23.12.2026
 
 **Commit:** Betreff „D895“. Enthält `leitung/gemeinsam` c4448cd und neuer.
