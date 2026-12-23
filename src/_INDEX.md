@@ -388,6 +388,7 @@ owns: *.ts, *.tsx
 | `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
 | `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 30 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
+| `world/bachsteg.ts` | D1080: zwei Bohlen auf Flachsteinen über den Bach, Maße, Lage und Netze (`?stueck=1`). |
 | `scenes/Stuecksachen.tsx` | D756: großer Eimer am Becken, drei Hasen und Spuren im Schlamm für „Der Eimer“, statt der Fundsäulen (`?stueck=1`). |
 | `world/lichtung.ts` | D756: Lichtung um den Wolfsposten: Altbäume weichen, Jungwuchs und liegendes Holz bleiben (`?stueck=1`). |
 | `world/kronenzweig.ts` | D755: Laub der dichten Felsmuldenkronen: gewölbtes Licht, Durchlicht, Wind, Schatten (`?kronendicht=1`). |

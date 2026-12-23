@@ -25,6 +25,7 @@ import { mitRegionslicht } from '../world/regionslicht.js';
 import { uferlicht } from '../world/uferlicht.js';
 import { LICHTUNG_AN, lichteBaeume, stammfuss } from '../world/lichtung.js';
 import { Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
+import { aufSteg } from '../world/bachsteg.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
 import { useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
@@ -4979,7 +4980,7 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
       sw.tempo = 0;
       return;
     }
-    const tiefe = wasserAmStart?.watTiefe ?? wasserfeld.wasserTiefe(p.x, p.z);
+    const tiefe = wasserAmStart?.watTiefe ?? (aufSteg(feld, p.x, p.z) ? 0 : wasserfeld.wasserTiefe(p.x, p.z));
     const lauf = sprint.current;
     let rohX = blickX * e.vor + Math.cos(g) * e.seit;
     let rohZ = blickZ * e.vor - Math.sin(g) * e.seit;
@@ -5147,7 +5148,7 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
     // und der Tiefgang zieht sie so weit hinunter, dass nur Kopf und Schultern
     // herausschauen. Weich nachgeführt, sonst schnellt sie am Ufer hoch.
     const wehrlot = nahwasser(p.x, p.z, boden);
-    const tiefeHier = wehrlot?.watTiefe ?? wasserfeld.wasserTiefe(p.x, p.z);
+    const tiefeHier = wehrlot?.watTiefe ?? (aufSteg(feld, p.x, p.z) ? 0 : wasserfeld.wasserTiefe(p.x, p.z));
     const gemessen = wehrlot === undefined ? undefined
       : mitTauchzeug || imTauchgang ? lotAn(p.x, p.z, boden, tiefeHier, wehrlot?.pegelY) : null;
     const spiegel = gemessen ? gemessen.schwimmY + SCHWIMM_TIEFGANG
