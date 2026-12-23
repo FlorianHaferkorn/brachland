@@ -329,6 +329,7 @@ owns: *.test.ts
 | `hausmessung.test.ts` | D893: Umgedrehte Flächen fallen auf, sich berührende Körper nicht; die Lochprobe sieht fehlende Wände und Dächer. |
 | `beutelZeilen.test.ts` | Beutelbeschreibungen bleiben am Anfang und Ende zwischen ganzen Schriftzeilen. |
 | `beutelkontext.test.ts` | Gegenstandstexte gegen Rundenkampf, Schmiede, Traversal und reine Funddaten. |
+| `kartenwissen.test.ts` | D916: Almweg auf dem Wegenetz, Wasserstände, ohne Blatt keine Zeichnung |
 | `kartenlayout.test.ts` | D632 · Text und Legende auf kleinen Karten, Reiter, Fokus und Scrollschritte. |
 | `klanglage.test.ts` | D821 · Ortsklang je Biom und Tageszeit, Schrittfolge, Regler, Untertitel-Sperrzeit. |
 | `stuecklage.test.ts` | D824 · Felsmulde passt zur Ortsakte, Ereignisse des Wolfs, Dorfklang. |

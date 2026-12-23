@@ -8,6 +8,18 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 36 — Flurkarte und Pegelbuch (D916), 23.12.2026
+
+**Commit:** Betreff „D916“. Wirkt ohne Patch, hinter `?funde=1`.
+**Was sich ändert:** Am zugemauerten Stollenmund liegt die Flurkarte, an der Pegellatte das Pegelbuch. Wer sie hat, sieht auf der Karte im Feldbuch den alten Almweg mit dem Kreuz am Lawinenstrich und die Wasserstände unter der Flutlinie.
+**Geprüft:** `make check` grün, hier 261 Testbefehle, in der Kopie mit Patch 263, je 5 Tore. In Chromium mit Softwaregrafik: beide Blätter nachgereicht, Almweg, Kreuz und Wasserfläche auf der Karte zu sehen, Hinweis „Eingezeichnet auf der Karte.“ im Beutel, keine Konsolenfehler.
+**Nicht geprüft:** ob man den Almweg im Spiel nach der Karte findet.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:**
+1. Mit `?funde=1` die Texte am Stollenmund (47.73038, 12.0781) und an der Pegellatte (47.73872, 12.09362) lesen, dann Escape und Karte: Sind Weg und Wasserlinie gut zu lesen?
+2. Dem Almweg nach der Karte bis zum Oberstollen folgen.
+**Bewusst nicht gemacht:** Wartungsblatt K7, es zeigt etwas in der Kampfanzeige am Wolf; Fundtexte nennen die Blätter nicht (A-80).
+
 ## Paket 35 — Funde bei den Fundstücken (D915), 23.12.2026
 
 **Commit:** Betreff „D915“. Wirkt ohne Patch, hinter `?funde=1`.

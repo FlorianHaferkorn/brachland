@@ -1229,6 +1229,16 @@ export const Oekonomie = z.object({
 });
 export type Oekonomie = z.infer<typeof Oekonomie>;
 
+// ------------------------------------------------------- Kartenzeichnungen (D916)
+
+/** Was ein gefundenes Blatt in die Karte im Feldbuch einträgt (`content/kartenzeichnungen.json`). */
+export const Kartenzeichnung = z.object({
+  gegenstand: Kennung, region: Kennung, legende: z.string().min(1).max(40),
+  kreuz: z.tuple([z.number(), z.number()]).optional(),
+  linie: z.array(z.tuple([z.number(), z.number()])).min(2),
+}).strict();
+export type Kartenzeichnung = z.infer<typeof Kartenzeichnung>;
+
 // ------------------------------------------------------- Reviere (D416)
 
 /**

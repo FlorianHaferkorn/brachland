@@ -9,6 +9,7 @@ import { GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, REGIONEN, WANDERFIGUREN, nach
   from '../data/inhalte.js';
 import { KARTENABSTAND, kartenlayout,
   zeichneKarte, zeichneMarken, type Kartenmarke } from './karte.js';
+import { kartenwissen, wissenslegende, zeichneKartenwissen } from './kartenwissen.js';
 import { aktiverPlatz, plaetze } from '../spiel/spielstand.js';
 import { INNENABSTAND, MENUEFARBE as FARBE, MenueRahmen, type Reiter } from './MenueRahmen.js';
 import type { LeerenPlatzStarten, PlatzFortsetzen, SpielstandAktionen } from './MenueUnterseiten.js';
@@ -112,6 +113,10 @@ function KartenReiter(p: MenueProps) {
     return m;
   }, [p.besuchteOrte, p.fragmente, p.ziel, p.spieler, p.welt.bbox, p.region]);
 
+  // D916: Flurkarte und Pegelbuch zeichnen ein, was auf ihnen steht.
+  const wissen = useMemo(() => kartenwissen(p.beutel, p.region ? REGIONEN.get(p.region) : undefined, p.welt.hoeheMin),
+    [p.beutel, p.region, p.welt]);
+
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
@@ -121,8 +126,9 @@ function KartenReiter(p: MenueProps) {
     const ctx = c.getContext('2d');
     if (!ctx) return;
     const { breiteMeter, tiefeMeter } = zeichneKarte(ctx, p.welt, px, regionsMasse(p.welt.bbox));
+    zeichneKartenwissen(ctx, p.welt, px, wissen);
     zeichneMarken(ctx, marken, px, breiteMeter, tiefeMeter);
-  }, [p.welt, marken, kante]);
+  }, [p.welt, marken, kante, wissen]);
 
   return (
     <div ref={raster} style={{
@@ -169,6 +175,7 @@ function KartenReiter(p: MenueProps) {
             <Legende farbe="#7fc8a0" text="Zuflucht" />
             <Legende farbe="#c8a86b" text="Ort" />
             <Legende farbe="#8a93c8" text={`Fundstück (${marken.filter(m => m.art === 'fund').length} von ${[...FRAGMENTE.values()].filter(f => !p.region || f.region === p.region).length})`} />
+            {wissenslegende(wissen).map(l => <Legende key={l.text} {...l} />)}
             {p.ziel && <Legende id="karten-auftragsziel" farbe="#e0743f" text={p.ziel.name} lesefokus />}
           </div>
           <div id="karten-lesehinweis" className="feldbuch-kartenhinweis" style={{ fontSize: 11, color: FARBE.text, lineHeight: 1.4 }}>

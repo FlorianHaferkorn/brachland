@@ -4,6 +4,7 @@ import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
+import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
 import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
@@ -392,6 +393,14 @@ const fragmentIds = new Set(fragmente.map((f: any) => f.id));
   for (const [region, r] of Object.entries<any>(rechnung)) for (const g of ['chitinspan', 'federstahl', 'eichsiegel', 'setzling', 'reinprobe']) {
     const summe = mitFund.filter((f: any) => f.region === region && f.fund.gegenstand === g).reduce((n: number, f: any) => n + f.fund.menge, 0);
     if (summe !== (r.einmalig[g] ?? 0)) schlecht.push(`${region}: ${summe} ${g} bei Fundstücken, die Ökonomie rechnet mit ${r.einmalig[g] ?? 0}`);
+  }
+  // D916: Jede Zeichnung gehört zu einem Blatt, das es gibt, und liegt samt Kreuz in ihrer Region.
+  const blaetter = Kartenzeichnung.array().safeParse(JSON.parse(readFileSync('content/kartenzeichnungen.json', 'utf8')));
+  if (!blaetter.success) schlecht.push(`kartenzeichnungen.json: ${blaetter.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  else for (const b of blaetter.data) {
+    const g = gegenstaende.find((x: any) => x.id === b.gegenstand), r = regionen.find((x: any) => x.id === b.region);
+    if (g?.wirkung.form !== 'karte') schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' ist keine Karte`);
+    if (!r || [...b.linie, ...b.kreuz ? [b.kreuz] : []].some(([la, lo]) => la < r.bbox[0] || la > r.bbox[2] || lo < r.bbox[1] || lo > r.bbox[3])) schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' liegt nicht in '${b.region}'`);
   }
   for (const s of schlecht) console.log(`  ✗ Fund ${s}`);
   if (schlecht.length) fehler += schlecht.length;

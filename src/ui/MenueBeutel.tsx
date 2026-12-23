@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Gegenstand } from '../data/schema.js';
+import { PEGELBUCH, ZEICHNUNGEN } from './kartenwissen.js';
 
 const prozentFormat = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 2 });
 const zahlenFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
@@ -63,7 +64,8 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
       return { wirkung: werte.join(' · ') || 'Kleidungsstück', kontext: 'Entwurfswerte · Auswahl zur Ansicht' };
     }
     case 'waffe': return { wirkung: `Waffenfund · ${WAFFE[w.waffe]}.` };
-    case 'wissen': return { wirkung: WISSEN[w.form], kontext: 'Wissen · Inhalt in der Beschreibung' };
+    case 'wissen': return { wirkung: WISSEN[w.form], kontext: g.id === PEGELBUCH || ZEICHNUNGEN.some(z => z.gegenstand === g.id)
+      ? 'Eingezeichnet auf der Karte.' : 'Wissen · Inhalt in der Beschreibung' };
     case 'zugang': return { wirkung: VERSCHLUSS[w.oeffnet] ? `Zugehöriger Ort: ${VERSCHLUSS[w.oeffnet]}.` : 'Fund zu einem Verschluss.' };
   }
 }
