@@ -7,10 +7,11 @@
  * Der Grasteppich liest denselben Bestand und tritt unter dem Kraut zurück. Lage je Meterzelle aus dem Seed.
  */
 import type { Biom } from './osm.js';
+import { HAUSAUSBAU_AN } from './echt.js';
 import { haeufung } from './streukarten.js';
 
 /** Bis hier steht Kraut; ab 80 % davon schrumpft es zum Rand hin. */
-export const KRAUT_WEIT = 18;
+export const KRAUT_WEIT = HAUSAUSBAU_AN ? 30 : 18;
 /** Bis hier das volle Netz, dahinter die Fernstufe. */
 export const KRAUT_NAH = 6;
 export const KRAUTARTEN = ['nessel_a', 'nessel_b', 'kraut_a', 'kraut_b'] as const;
@@ -30,7 +31,8 @@ const weich = (a: number, b: number, v: number) => { const t = Math.min(1, Math.
 
 /** Dichte des Krautherds 0 bis 1. Zur Wand hin nimmt sie zu, unter dem Dachüberstand bleibt es trocken. */
 export function krautbestand(x: number, z: number, wand: number): number {
-  const naehrstoff = .16 * (1 - weich(1.5, 7, wand));
+  // D759: Der Streifen unter der Traufe wird nie gemäht und bekommt das Dachwasser; dort schließt sich das Kraut.
+  const naehrstoff = .16 * (1 - weich(1.5, 7, wand)) + (HAUSAUSBAU_AN ? .13 * (1 - weich(1.0, 1.9, wand)) : 0);
   return weich(.47, .62, .7 * haeufung(x - 84.54, z - 237.18, 6.5) + .3 * haeufung(x - 12.7, z + 48.1, 2.1) + naehrstoff)
     * weich(.5, 1.2, wand);
 }

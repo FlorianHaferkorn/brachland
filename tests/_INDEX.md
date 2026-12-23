@@ -56,6 +56,9 @@ owns: *.test.ts
 | Figuren im Qualitätstor (D715) | `figurentor.test.ts` | Gegenprobe: Ausnahmen für Grösse, UV, Bilder und Haarwurzeln gelten nur für geführte Dateien; Nahstufe steht nicht im Precache. |
 | Bewegungen der Bewohner (D921) | `bewohnerclips.test.ts` | Lockere Hände ohne Waffe, Tragen mit Eimern, Eimer an der Hand beim Schöpfen; die gemeinsame Clipbank bleibt unverändert. |
 | Magd nah und fern (D920) | `magdfein.test.ts` | Netze, Skelett, Gewichte, Bewegungen, Lippen und Lider der feinen Magd; ihr Fernmodell trägt dieselben Knochen, der Wechsel verschiebt nichts. |
+| Bursche, Wirt und Alte nah und fern (D929) | `bewohnerfein.test.ts` | Netze, Skelett, Gewichte, Kleidung und Haut an den richtigen Stellen, Hosenbeine nur am eigenen Bein, Bewegungen und Fernmodell der drei. Kommt mit den Modellen in die Testkette, vorher mit `FIGUREN=<ordner>` auf Proben |
+| Ladeschlange der feinen Figuren (D929) | `ladeschlange.test.ts` | Nie zwei zugleich, die nächste zuerst, ein Ladefehler hält die übrigen nicht auf; die gemeinsame Haarkarte liegt einmal auf der Karte und wird mit der letzten Figur frei; übersetzt wird für das Ziel der Hauptkamera (D930) |
+| Aufwachen ferner Leute (D930) | `aufwachen.test.ts` | Feine Bewohner nach der Ruhe ferner Leute (D735): Kleidung und Haar springen im ersten Bild nicht und decken sich mit einem Zwilling, der nie ruhte; die Sichtkugel fasst jede Ecke. |
 | Trage-Haltung (D924) | `tragehaltung.test.ts` | Nur die gewählte Seite trägt, der freie Arm schwingt weiter, nach dem Lösen steht genau die laufende Bewegung. |
 | Figuren im Qualitätstor (D715) | `figurentor.test.ts` | Gegenprobe: Ausnahmen für Grösse, UV und Bilder gelten nur für geführte Dateien; Nahstufe steht nicht im Precache. |
 | Reinigen im Spiel: Taste, Anzeige, Kampfende, Folgen, Marke im Stand, Migration v3 (D417) | `marionette.test.ts` | Endwirt im Œntal, Griff und Verbrauch, ältere Stände, Auftragswertung, Talheilung und Bewegung des ausgelieferten Modells. |
@@ -243,8 +246,11 @@ owns: *.test.ts
 | `kirche.test.ts` | D751 · Kirchendaten passen zum Grundriss, Turmspitze auf amtlicher Höhe, kein Dach steiler als 50°. |
 | `winkeldach.test.ts` | D752 · Winkelhaus zerfällt in Flügel, Dach folgt dem Grundriss, Wand und Dach schließen; D753 Rinne, Sparren und Laube nur im Freien. |
 | `lichtung.test.ts` | D756: Altbäume weichen aus der Lichtung, Jungbäume bleiben am Fußpunkt, liegendes Holz auf dem Boden. |
+| `muldenhang.test.ts` | D755: Westhang der Felsmulde verbuscht, Mulde und Wege bleiben frei, gleicher Seed gleicher Hang. |
+| `bachsteg.test.ts` | D1080: Bohlen liegen über dem Gelände, flache Stufe, Netze geschlossen und nach außen. |
 | `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
 | `sonnenlauf.test.ts` | D758: Sonne läuft von Ost über Süd nach West, trifft das freigegebene Tageslicht um 0,39, Licht springt nur im Dunkeln. |
+| `hausausbau.test.ts` | D759: Läden sitzen beidseits des Fensters und klappen nach außen, Umlaufsinn, Flügeltiefe, Dachfarben ohne Violett. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
 | `laubstreu.test.ts` | D742 · Falllaub behält Mitte, Länge und Lage, Oberseite nach oben, geknickt. |
 | `durchlicht.test.ts` | D741 · Durchlicht greift in three.js, Rückwurf plus Durchlass bleibt unter dem einfallenden Licht. |
@@ -325,6 +331,8 @@ owns: *.test.ts
 | `klanglage.test.ts` | D821 · Ortsklang je Biom und Tageszeit, Schrittfolge, Regler, Untertitel-Sperrzeit. |
 | `stuecklage.test.ts` | D824 · Felsmulde passt zur Ortsakte, Ereignisse des Wolfs, Dorfklang. |
 | `gespraechsbild.test.ts` | D825 · Gegenüber und Begleiter liegen neben dem Gesprächsfenster. |
+| `startregion.test.ts` | D827 · `start.ts` legt die Region nicht vor dem Umstellen der Adresse fest. |
+| `bauwerkstand.test.ts` | D828 · Bauwerksteile tragen den Stand ihrer Datei in der Adresse. |
 | `torfanlauf.test.mjs` | D633 · Ortsfenster, Zeitbezug und Kontrollläufe auf Weg 40. |
 | `talwandel-rast.test.ts` | D605 · Abbruch und Wiederholung der Rast, Autosave während des Schreibens, Altstand und Fehlerfälle. |
 | `wiederaufnahme.test.ts` | D603 und D608 · Veraltete Verläufe, Dokumentwechsel, Reiseabsicht, Region vor dem Spielimport, Editor, Altstand, Rast, Lesefehler, Adressvorrang und Vorladen beim Leerstart. |

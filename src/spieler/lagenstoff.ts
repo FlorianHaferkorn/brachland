@@ -30,12 +30,25 @@ function bildreihe(t: THREE.Texture | null): THREE.DataArrayTexture | null {
   return reihe;
 }
 
+/** Bildreihen der Lagenstoffe unter `o` vorab anlegen, je Bild eine: In einem Zug kostete das bis zu 17 ms (D930). `lagenShader` findet sie danach fertig vor. */
+export async function bereiteLagen(o: THREE.Object3D, warte: () => Promise<boolean>): Promise<boolean> {
+  const bilder = new Set<THREE.Texture>();
+  o.traverse(k => { if (k instanceof THREE.Mesh) for (const m of [k.material].flat() as THREE.MeshStandardMaterial[]) if (m.name === 'Brachland Lagenstoff') for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) bilder.add(t); });
+  for (const t of bilder) { if (!await warte()) return false; bildreihe(t); }
+  return true;
+}
+
+const vonMaterial = new WeakMap<THREE.Material, THREE.DataArrayTexture[]>();
+/** Bildreihen eines umgestellten Materials: Sie hängen nur am Schattierer, wer vorlädt oder freigibt, findet sie hier (D929). */
+export const lagenbilder = (mat: THREE.Material): readonly THREE.DataArrayTexture[] => vonMaterial.get(mat) ?? [];
+
 /** Material eines Netzes mit `_lage` auf Bildreihen umstellen. Wiederholte Aufrufe ändern nichts. */
 export function lagenShader(mat: THREE.MeshStandardMaterial): void {
   if (mat.userData.lagenstoff) return;
   const farbe = bildreihe(mat.map), normale = bildreihe(mat.normalMap), rau = bildreihe(mat.roughnessMap);
   if (!farbe || !normale || !rau) return;
   mat.userData.lagenstoff = true;
+  vonMaterial.set(mat, [farbe, normale, rau]);
   // Der Lader dreht ohne Tangentenfeld die grüne Richtung der Normalenkarte über das Vorzeichen um.
   const gruen = Math.sign(mat.normalScale.y) || 1;
   mat.map = mat.normalMap = mat.roughnessMap = mat.metalnessMap = null;

@@ -2,6 +2,7 @@
  * Maßstab und Geländesitz aller Häuser beider Regionen (G-153), an der gebauten Geometrie gemessen.
  *
  * `npx tsx tools/haussitzcheck.ts [oental|fahlmoos] [--liste] [--ohne]`
+ * `--ausbau` misst den Hausausbau D759 mit (Türen zur Straße).
  * `--ohne` rechnet ohne Hausplanum (Stand D712), `--liste` nennt die schlechtesten Häuser mit Index und Ort.
  *
  * Gezählt wird je Gebäude mit mindestens einem Messpunkt über der Grenze:
@@ -12,7 +13,7 @@
 import { readFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
-(globalThis as { location?: unknown }).location = { search: '?weltlook=1' + (args.includes('--ohne') ? '&hausplanum=0' : '') };
+(globalThis as { location?: unknown }).location = { search: '?weltlook=1' + (args.includes('--ohne') ? '&hausplanum=0' : '') + (args.includes('--ausbau') ? '&hausausbau=1' : '') };
 const { entpackeWelt } = await import('../src/world/osm.js');
 const { aufsatzboden, baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js');
 const { baueGebaeude, HAUSSITZPROBE } = await import('../src/world/terrain.js');

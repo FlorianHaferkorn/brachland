@@ -68,7 +68,9 @@ const { outputFiles } = await build({
       kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(hoehe / 2 / Math.hypot(...weg))); kamera.aspect = b / h;
       kamera.updateProjectionMatrix(); r.setSize(b, h, false); r.render(szene, kamera);
       r.info.autoReset = true;
-      return [r.domElement.toDataURL('image/png').split(',')[1], r.info.render.triangles, r.info.render.calls];
+      // Haarkanten schreiben ihre Deckung in den Alphakanal. Als PNG kämen sie zu hell heraus und stünden in jeder Bildtafel weiss umrandet da (D929).
+      const flach = Object.assign(document.createElement('canvas'), { width: r.domElement.width, height: r.domElement.height }), stift = flach.getContext('2d'); stift.fillStyle = '#000'; stift.fillRect(0, 0, flach.width, flach.height); stift.drawImage(r.domElement, 0, 0);
+      return [flach.toDataURL('image/png').split(',')[1], r.info.render.triangles, r.info.render.calls];
     };` },
   bundle: true, write: false, platform: 'browser', target: 'es2022', format: 'iife', logLevel: 'error',
 });
