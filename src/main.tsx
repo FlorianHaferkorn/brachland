@@ -79,7 +79,9 @@ import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
 import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
+import { BUENDEL_AN, falle, hebeAuf, vomTraeger } from './spiel/buendel.js';
 import { freieEinsicht, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
+import { benutzeBuendel } from './ui/benutzeBuendel.js';
 import { benutzeTechniken } from './ui/benutzeTechniken.js';
 import REINIGEN_ROH from '../content/reinigen.json';
 import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
@@ -385,6 +387,7 @@ function App() {
   const protokollknopf = useRef<HTMLButtonElement>(null);
   const eimerknopf = useRef<HTMLButtonElement>(null);
   const kleintierknopf = useRef<HTMLButtonElement>(null);
+  const buendelknopf = useRef<HTMLButtonElement>(null);
   const regentenwahlknopf = useRef<HTMLButtonElement>(null);
   const regentenRueckkehr = useRef(false);
   const [regententasten] = useState(() => new RegentenEingabe());
@@ -469,7 +472,7 @@ function App() {
   useEffect(() => fundtasten.binde(window, schliesseFundtext, () => !aufwachdialog.current), [fundtasten, schliesseFundtext]);
   useEffect(() => {
     const aktionsknopf = () => ortsOderReiseknopf(
-      ortknopf.current ?? protokollknopf.current ?? regentenwahlknopf.current ?? eimerknopf.current ?? kleintierknopf.current, reiseknopf.current, document.activeElement);
+      ortknopf.current ?? protokollknopf.current ?? regentenwahlknopf.current ?? eimerknopf.current ?? buendelknopf.current ?? kleintierknopf.current, reiseknopf.current, document.activeElement);
     const regentenangebot = () => !!regentenwahlknopf.current && aktionsknopf() === regentenwahlknopf.current;
     return orttasten.binde(window, {
       fundAktiv: () => !aufwachdialog.current && fundtasten.istAktiv(),
@@ -516,7 +519,7 @@ function App() {
     : undefined, [rastmeldung]);
   const spielerRef = useRef<THREE.Object3D>(null);
   const spielerort = useCallback(() => spielerRef.current?.position, []);
-  const spur = benutzeTechniken(TECHNIKEN_AN, { regent: REGENT_ID, welt: REVIERWELT, regeln: REVIERREGELN, stand: () => standRef.current, ort: spielerort,
+  const spur = benutzeTechniken(TECHNIKEN_AN || BUENDEL_AN, { techniken: TECHNIKEN_AN, buendel: BUENDEL_AN, regent: REGENT_ID, welt: REVIERWELT, regeln: REVIERREGELN, stand: () => standRef.current, ort: spielerort,
     nachWelt: ort => nachMetern(ort, REGION!.bbox), name: g => GEGENSTAENDE.get(g)?.name ?? g, pflanzen: FLASCHE_AN });
   const naehe = useRef<Naehe>({ abstand: Infinity, winkel: 0, kreatur: '' });
   // Ausdauer liegt hier und nicht in der Szene, weil beide sie brauchen: die Szene
@@ -1035,6 +1038,8 @@ function App() {
    * einem tödlichen Sturz oder wenn die Kälte im tiefen Wasser das Leben aufgebraucht hat; gibt
    * zurück, ob es eine Zuflucht gab.
    */
+  /** D911: Was beim Tod liegen bleibt, bevor die Figur in der Zuflucht steht. Gibt den Satz dazu zurück. */
+  const liegenRef = useRef<(() => string) | null>(null);
   const wacheAuf = useCallback((zusatz = '') => {
     const zid = standRef.current?.letzteZuflucht ?? ZUFLUCHT_PROBE;
     const z = zid ? ORTE.get(zid) : undefined;
@@ -1044,6 +1049,7 @@ function App() {
       if (MESSADRESSE || standRef.current?.region !== AKTIVE_REGION) return false;
       if (aufwachSperre.current) return true;
       aufwachSperre.current = true;
+      liegenRef.current?.();
       try {
         const verlauf = verlaufFuerAufwachen(history.state, location, {
           platz: aktiverPlatz(), region: AKTIVE_REGION, zuflucht: z.id,
@@ -1057,10 +1063,11 @@ function App() {
     const wartenderSprung = spielerSprung.current;
     // Eine zweite Niederlagemeldung vor dem nächsten Spieler-Frame nutzt denselben Sprung.
     if (wartenderSprung && punkt.every((wert, i) => wert === wartenderSprung[i])) return true;
+    const liegt = liegenRef.current?.() ?? '';
     spielerSprung.current = punkt;
     lebensvorrat.current = VOLL;
     if (!MESSADRESSE) sichereRef.current?.({}, teamRef.current);
-    setHinweis(`${zusatz}Du wachst in ${z.name} auf. Irgendwer hat dich hergebracht.`);
+    setHinweis(`${zusatz}Du wachst in ${z.name} auf. Irgendwer hat dich hergebracht.${liegt}`);
     return true;
   }, []);
   useEffect(() => {
@@ -1322,6 +1329,35 @@ function App() {
       void speichereStand(standMit(alt, {}, teamRef.current), { nurPosition: true });
     }
   };
+
+  const mengentext = (was: Record<string, number>) => Object.entries(was).map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}`).join(', ');
+  liegenRef.current = BUENDEL_AN && !MESSADRESSE ? () => {
+    const p = spielerRef.current?.position;
+    if (!p) return '';
+    const ort = { region: AKTIVE_REGION, x: p.x, z: p.z }, jetzt = Date.now();
+    const vorher = standRef.current?.buendel, neues = standRef.current && falle(standRef.current, ort, GEGENSTAENDE.values(), jetzt).buendel;
+    setStand(alt => {
+      const neu = alt && falle(alt, ort, GEGENSTAENDE.values(), jetzt);
+      if (neu && neu !== alt) void speichereStand(neu);
+      return neu;
+    });
+    return neues && neues.length > (vorher?.length ?? 0) ? ` Wo du gefallen bist, liegt noch: ${mengentext(neues.at(-1)!.inhalt)}.` : '';
+  } : null;
+  const hebeBuendelAuf = useCallback(() => {
+    const s = standRef.current, p = spielerRef.current?.position;
+    if (!s || !p || rastSchreibt.current || !menueFrei.current()) return;
+    const fund = hebeAuf(s, { region: AKTIVE_REGION, x: p.x, z: p.z }, GEGENSTAENDE.values());
+    if (fund) sichere(fund.stand, teamRef.current);
+    setQuittung({ text: fund ? `Dein Bündel: ${mengentext(fund.genommen)}` : 'Der Beutel ist voll.' });
+  }, [sichere]);
+  // Der Träger ist getötet oder gereinigt: Die Meldung an die Reviere sagt, wo.
+  const begegnungen = stand?.begegnungen, draussen = stand?.buendel;
+  useEffect(() => {
+    const fund = BUENDEL_AN && !MESSADRESSE && standRef.current ? vomTraeger(standRef.current, GEGENSTAENDE.values()) : null;
+    if (!fund) return;
+    sichere(fund.stand, teamRef.current);
+    setQuittung({ text: `Es trug dein Bündel: ${mengentext(fund.genommen) || 'kein Platz, es liegt am Boden'}` });
+  }, [begegnungen, draussen, sichere]);
 
   /** Schmiede (D177): Beute aus dem Beutel gegen die nächste Waffenstufe. */
   const schmiede = useCallback((waffe: 'klinge' | 'axt' | 'speer') => {
@@ -1850,7 +1886,9 @@ function App() {
     meldeKleintier(v.id, v.kreatur, x, z, { jagd, gesund });
     return false;
   }, [regentenvorbereitung, nordhang, auftragstiere, istBefallen, gereinigte, beginneKampf, meldeKleintier]);
-  const kleintierangebot = kleintier.anzeige.lage !== 'fern' && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
+  const buendelNah = benutzeBuendel(BUENDEL_AN && !MESSADRESSE, () => standRef.current, spielerort);
+  const buendelangebot = buendelNah && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
+  const kleintierangebot = !buendelangebot && kleintier.anzeige.lage !== 'fern' && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
   const reiseangebot = sichtbaresReiseangebot(uebergang, hinweis,
     !ortHudFrei || !!ortOffen || !!ortAngebot || regentNah || regentenvorbereitung || (diagnose && schalterOffen));
   const reisedialog = reiseanfrage && (reist || reiseanfrage === reiseangebot) ? reiseanfrage : null;
@@ -2109,7 +2147,7 @@ function App() {
             </div>
           </div>}
 
-          <Witterung naehe={naehe} spur={TECHNIKEN_AN ? spur : undefined} ort={spielerort} />
+          <Witterung naehe={naehe} spur={TECHNIKEN_AN || BUENDEL_AN ? spur : undefined} ort={spielerort} />
           <Untertitel />
           {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
             kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
@@ -2255,6 +2293,12 @@ function App() {
               {EIMERWORT[eimer.angebot]}
               <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
             </button>
+          )}
+          {buendelangebot && (
+            <button ref={buendelknopf} type="button" onClick={hebeBuendelAuf} className="brach-knopf haupt" style={{
+              position: 'fixed', left: '50%', transform: 'translateX(-50%)',
+              bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
+            }}>Bündel aufheben<span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span></button>
           )}
           {kleintierangebot && (
             <button ref={kleintierknopf} type="button" disabled={kleintier.anzeige.lage !== 'bereit'} onClick={kleintier.greife}

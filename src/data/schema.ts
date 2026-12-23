@@ -1166,6 +1166,8 @@ export const Oekonomie = z.object({
     /** Plätze für Beigaben in der Flasche (eine Technik kann einen zweiten öffnen). */
     beigabePlaetze: z.number().int().min(1).max(2),
   }),
+  /** D911: Bündel beim Tod (`src/spiel/buendel.ts`): Griffweite, Umkreis des Trägers, wann es wieder am Boden liegt. */
+  tod: z.object({ aufhebenM: z.number().min(1).max(10), traegerM: z.number().min(50).max(600), liegtWiederNachRasten: z.number().int().min(1).max(10) }),
   /**
    * D400 — Erfahrung: Einsicht aus Figurenlinien, seit D909 auch je verborgenem Ort, je Auftrag, der auf einen anderen
    * folgt, und je Regent (`src/spiel/techniken.ts`). Nie aus Kämpfen gegen gewöhnliche Tiere.
@@ -2575,6 +2577,9 @@ export const SpielstandDaten = z.object({
   }).optional(),
   /** D907: gepflückte Sammelstellen mit der Zahl der Rasten in diesem Augenblick (`src/spiel/kraeuter.ts`). */
   gepflueckt: z.record(z.string(), z.number().int().min(0)).optional(),
+  /** D911: Bündel, die nach einem Tod draußen sind (`src/spiel/buendel.ts`). */
+  buendel: z.array(z.object({ region: kennung, x: z.number().finite(), z: z.number().finite(), inhalt: z.record(kennung, z.number().int().positive()),
+    getragen: z.object({ seit: z.number().finite(), rast: z.number().int().nonnegative() }).optional() })).optional(),
   /** D909: gelernte Techniken (`src/spiel/techniken.ts`). */
   gelernt: z.array(kennung).optional(),
   /** D908: gekochte Dauersude, jeder mit dem Gegner, dessen Teil darin ist (`src/spiel/dauersude.ts`). */

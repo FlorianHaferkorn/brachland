@@ -1,11 +1,14 @@
-/** Anschluss der gelernten Techniken an die Anzeige (D909, `?techniken=1`): einmal je Sekunde Revier und Pflanze. */
+/** Anschluss an die Zeile unter der Witterung, einmal je Sekunde: Revier und Pflanze (D909, `?techniken=1`), Bündel (D911, `?buendel=1`). */
 import { useEffect, useRef } from 'react';
+import { naechstesBuendel } from '../spiel/buendel.js';
 import { stellenIn } from '../spiel/kraeuter.js';
 import { bekanntePflanze, faehrte, faehrtentext, kann } from '../spiel/techniken.js';
 import { revierZustaende, type Revierregeln, type Revierwelt } from '../spiel/reviere.js';
 import type { Spielstand } from '../spiel/spielstand.js';
 
-export interface Spur { revier?: string; pflanze?: { name: string; x: number; z: number } }
+export interface Spur { revier?: string; /** Wohin der Pfeil zeigt. */ ziel?: { name: string; x: number; z: number } }
+/** So weit weiß man noch, wo man gefallen ist. */
+const BUENDEL_BIS = 400;
 const TAKT_MS = 1000;
 
 export function benutzeTechniken(an: boolean, p: {
@@ -14,6 +17,7 @@ export function benutzeTechniken(an: boolean, p: {
   nachWelt: (ort: [number, number]) => [number, number]; name: (gegenstand: string) => string;
   /** Pflanzen gibt es nur, wo man sie auch pflücken kann. */
   pflanzen: boolean;
+  techniken: boolean; buendel: boolean;
 }) {
   const jetzt = useRef(p); jetzt.current = p;
   const spur = useRef<Spur>({});
@@ -24,9 +28,10 @@ export function benutzeTechniken(an: boolean, p: {
       const q = jetzt.current, s = q.stand(), o = q.ort();
       if (!s || !o) { spur.current = {}; return; }
       if (s !== fuer) { fuer = s; zustaende = undefined; }
-      const f = kann('faehrte', s) ? faehrte(q.welt, q.regeln, s, o.x, o.z, s.geheilt.includes(q.regent), zustaende ??= revierZustaende(q.welt, s)) : null;
-      const b = q.pflanzen && kann('sammlerblick', s) ? bekanntePflanze(stellenIn(s.region, q.nachWelt), s, o.x, o.z) : null;
-      spur.current = { ...(f ? { revier: faehrtentext(f) } : {}), ...(b ? { pflanze: { name: q.name(b.stelle.gegenstand), x: b.stelle.x, z: b.stelle.z } } : {}) };
+      const f = q.techniken && kann('faehrte', s) ? faehrte(q.welt, q.regeln, s, o.x, o.z, s.geheilt.includes(q.regent), zustaende ??= revierZustaende(q.welt, s)) : null;
+      const d = q.buendel ? naechstesBuendel(s, { region: s.region, x: o.x, z: o.z }, BUENDEL_BIS)?.buendel : undefined;
+      const b = !d && q.techniken && q.pflanzen && kann('sammlerblick', s) ? bekanntePflanze(stellenIn(s.region, q.nachWelt), s, o.x, o.z) : null;
+      spur.current = { ...(f ? { revier: faehrtentext(f) } : {}), ...(d ? { ziel: { name: 'Dein Bündel', x: d.x, z: d.z } } : b ? { ziel: { name: q.name(b.stelle.gegenstand), x: b.stelle.x, z: b.stelle.z } } : {}) };
     }, TAKT_MS);
     return () => clearInterval(takt);
   }, [an]);

@@ -26,7 +26,7 @@ const REICHWEITE = 260;
 
 export function Witterung({ naehe, spur, ort }: {
   naehe: React.RefObject<Naehe>;
-  /** D909: Fährte und Sammlerblick, erst wenn gelernt. */
+  /** D909: Fährte und Sammlerblick, erst wenn gelernt. D911: das Bündel. */
   spur?: React.RefObject<Spur>; ort?: () => { x: number; z: number } | undefined;
 }) {
   const spurHuelle = useRef<HTMLDivElement>(null);
@@ -59,7 +59,7 @@ export function Witterung({ naehe, spur, ort }: {
       }
       const u = spur?.current, o = ort?.();
       if (spurHuelle.current && spurText.current && spurPfeil.current) {
-        const q = u?.pflanze, d = q && o ? Math.hypot(q.x - o.x, q.z - o.z) : null;
+        const q = u?.ziel, d = q && o ? Math.hypot(q.x - o.x, q.z - o.z) : null;
         const zeile = [u?.revier, q && d !== null ? `${q.name} ${Math.round(d)} m` : ''].filter(Boolean).join(' · ');
         if (spurText.current.textContent !== zeile) spurText.current.textContent = zeile;
         spurHuelle.current.style.opacity = zeile ? '1' : '0';

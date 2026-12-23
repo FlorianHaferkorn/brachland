@@ -249,6 +249,11 @@
     "nachheilungSek": 10,
     "beigabePlaetze": 1
   },
+  "tod": {
+    "aufhebenM": 4,
+    "traegerM": 250,
+    "liegtWiederNachRasten": 3
+  },
   "erfahrung": {
     "jeOrt": 1,
     "jeFolgeauftrag": 1,

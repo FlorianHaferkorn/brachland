@@ -328,6 +328,7 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
     ${['standMit', 'sichere', 'findeFragment', 'nimmAuftrag', 'holeAuftrag', 'regentenTeam', 'nordhang', 'fadenwirt', 'beginneKampf',
       'beendeKampf', 'waehleRegentenaktion', 'beendeRegent', 'wacheAuf', 'kampfVorbei', 'raste'].map(holeQuelle).join('\n')}
     const sichereRef = { current: sichere };
+    const liegenRef = { current: null };
     const meldeBegegnungRef = { current(e) {
       setStand(alt => {
         const neu = vermerkeBegegnung(alt, e);

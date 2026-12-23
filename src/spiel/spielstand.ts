@@ -160,6 +160,8 @@ export interface Spielstand {
     beigabe?: { gegenstand: string; rast: number } };
   /** D907: gepflückte Sammelstellen → Zahl der Rasten in diesem Augenblick. Ohne Versionssprung. */
   gepflueckt?: Record<string, number>;
+  /** D911: Bündel, die nach einem Tod draußen liegen oder getragen werden. Ohne Versionssprung. */
+  buendel?: import('./buendel.js').Buendel[];
   /** D909: gelernte Techniken. Die verdiente Einsicht folgt aus dem Stand und wird nicht gespeichert. Ohne Versionssprung. */
   gelernt?: string[];
   /** D908: gekochte Dauersude, jeder mit dem Gegner, dessen Mark oder Abwurf darin ist. Ohne Versionssprung. */

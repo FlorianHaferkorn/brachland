@@ -8,6 +8,18 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 31 — Bündel beim Tod (D911), 23.12.2026
+
+**Commit:** Betreff „D911“. Wirkt ohne Patch; der Patch ist nur an die neuen Zeilen in `src/main.tsx` angepasst.
+**Was sich ändert** (nur `?buendel=1`, Vorgabe aus): Wer fällt, lässt Chitinspan und Federstahl liegen und kann sie mit F wieder aufheben. Beim zweiten Tod trägt sie ein Tier in der Nähe, nach drei Rasten liegen sie wieder da. Neues Feld `buendel` im Spielstand, alte Stände laden unverändert.
+**Geprüft:** `make check` grün, hier 250 Testbefehle, in der Kopie mit Patch 251, je 5 Tore. In Chromium mit Softwaregrafik: am Bruchweg erschlagen worden, sieben Span bleiben dort, der Sud bleibt im Beutel, Aufwachen im Saal mit Hinweis; an den Ort zurückgesetzt und aufgehoben. Keine Konsolenfehler.
+**Nicht geprüft:** der Träger im Browser (nur im Test), Tod in einer anderen Region als der Zuflucht, Gamepad, Spielgefühl.
+**Berührte fremde Dateien:** keine. In drei Einbautests kam eine Attrappe für den neuen Haken dazu, keine Prüfung hat sich geändert.
+**Am M1 zu prüfen** (`?buendel=1`):
+1. Mit Chitinspan im Beutel am Bruchweg verlieren und zurückgehen: Findet man das Bündel ohne Modell?
+2. Vorher noch einmal fallen, dann ein Tier in der Nähe töten: Ist klar, warum das Bündel zurückkommt?
+**Bewusst nicht gemacht:** Modell und Zeichen am Träger (G-207), Marke auf der Karte (die Karte zeigt keine Ziele, D399).
+
 ## Paket 30 — Ruhige Hand und Zweiter Griff (D910), 23.12.2026
 
 **Commit:** Betreff „D910“.

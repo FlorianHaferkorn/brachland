@@ -140,6 +140,7 @@ const aufrufer = ts.transpileModule(`
     const standRef = useRef(stand);
     standRef.current = stand;
     const spielerRef = useRef(null), spielerSprung = useRef(null);
+    const liegenRef = { current: null };
     const [ortOffen, setOrtOffen] = useState(null);
     const schliesseOrtsfenster = () => setOrtOffen(null);
     const regentenvorbereitung = false, setRegentenvorbereitung = () => {}, beimRegenten = () => true;
