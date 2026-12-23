@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AnimationMixer, Vector3, type SkinnedMesh } from 'three';
 import { lade } from './tierlader.js';
-import { MOLCH_FEIN, MOLCH_SCHWIMMT, baueMolch, molchImWasser } from '../src/world/molch-bewegung.js';
+import { MOLCH_FEIN, MOLCH_SCHWIMMT, baueMolch, haeuteDurchlicht, molchImWasser } from '../src/world/molch-bewegung.js';
 
 const { scene, animations } = await lade('myzelmolch-fein');
 const netz = (n: string) => { const o = scene.getObjectByName(n) as SkinnedMesh | undefined; assert(o?.isSkinnedMesh, 'Netz fehlt: ' + n); return o; };
@@ -37,14 +37,20 @@ test('Kein Dreieck liegt gegen seine Eckennormalen: Die Häute des Befalls werde
   }
 });
 
-test('Grundform: lange Zehen, flacher Schwanz mit Saum, flache Rippenfurchen', () => {
+test('Grundform: lange Zehen, schlanke Läufe, flacher Schwanz mit Saum, Hals ohne Kante, sichtbare Rippenfurchen', () => {
   stelle('Idle', .1); const K = netz('Koerper');
   for (const [b, soll] of [['vl', .24], ['vr', .24], ['hl', .24], ['hr', .24]] as const) { const F = ecken(K, new RegExp('^Fuss_' + b)), lang = Math.max(spanne(F, 'z')[2], spanne(F, 'x')[2]); assert(lang > soll && lang < .40, `Fuss ${b}: ${lang.toFixed(3)} m`); }
   // Hinterer Schwanz: höher als breit, oben und unten eine Kante.
   const S = ecken(K, /^Schwanz[45]$/), scheibe = S.filter(p => Math.abs(p.z - .87) < .035); assert(spanne(scheibe, 'y')[2] / spanne(scheibe, 'x')[2] > 1.1, `Schwanz: ${spanne(scheibe, 'y')[2].toFixed(3)} hoch, ${spanne(scheibe, 'x')[2].toFixed(3)} breit`);
   // Furchen: Wie weit liegt eine Ecke der Flanke unter dem Mittel ihrer Umgebung (7 cm längs, 3 cm hoch)? Die Nachbarn dürfen ausserhalb des Streifens liegen, sonst misst der Rand die Verjüngung zur Hüfte mit.
   const L = ecken(K, /^(Rumpf|Brust|Becken)/).filter(p => p.x < 0), F = L.filter(p => p.y > .32 && p.y < .40 && p.z > -.26 && p.z < .04), tief = F.map(p => { const N = L.filter(q => Math.abs(q.z - p.z) < .035 && Math.abs(q.y - p.y) < .015); return p.x - N.reduce((s, q) => s + q.x, 0) / N.length; }).sort((x, y) => x - y);
-  assert(tief[Math.floor(tief.length * .97)] < .0055, `Furchentiefe ${(tief[Math.floor(tief.length * .97)] * 1000).toFixed(1)} mm`);
+  const furche = tief[Math.floor(tief.length * .97)]; assert(furche > .0020 && furche < .0055, `Furchentiefe ${(furche * 1000).toFixed(1)} mm`);
+  // Unterarm: mittlere Dicke quer zum Knochen in der Mitte des Glieds, im Zielbild 8 bis 11 cm.
+  for (const b of ['vl', 'vr']) { const U = ort('Unter_' + b), A = ort('Fuss_' + b).sub(U), l = A.length(); A.normalize(); const q = ecken(K, new RegExp(`^(Unter|Fuss)_${b}`)).map(p => p.sub(U)).filter(p => p.dot(A) > .42 * l && p.dot(A) < .66 * l).map(p => p.addScaledVector(A, -p.dot(A)).length()), d = 2 * q.reduce((s, x) => s + x, 0) / q.length; assert(d > .08 && d < .112, `Unterarm ${b}: ${d.toFixed(3)} m`); }
+  // Vom Kopf zum Rumpf: keine Stufe im Rücken, keine Taille.
+  const H = ecken(K, /^(Kopf|Kiefer|Kehle|Hals|Brust|Rumpf)/).filter(p => p.y > .38), schnitt = (z: number, k: 'x' | 'y') => spanne(H.filter(p => Math.abs(p.z - z) < .02), k), kopf = schnitt(-.84, 'x')[2];
+  for (let z = -.80; z < -.55; z += .04) { const stufe = schnitt(z, 'y')[1] - schnitt(z + .04, 'y')[1]; assert(stufe < .0205, `Stufe im Nacken bei ${z.toFixed(2)}: ${(stufe * 1000).toFixed(0)} mm`); }
+  assert(schnitt(-.64, 'x')[2] > kopf * .87, `Hals ${schnitt(-.64, 'x')[2].toFixed(3)} m, Kopf ${kopf.toFixed(3)} m`);
 });
 
 test('Gänge: Jeder Fuss steht in der Stützphase, Schulter und Becken drehen gegeneinander', () => {
@@ -76,8 +82,25 @@ test('Gewicht: Krank liegt der Bauch tiefer und schleift im Gang, der Fächer he
 
 test('Im Spiel: Krank schleppt und lauert er, beim Reinigen schüttelt er den Befall ab', async () => {
   const molch = baueMolch(await lade('myzelmolch-fein'), () => 0, true, MOLCH_FEIN), l = { x: 0, y: 0, z: 0, kurs: 0 }, bild = (t: number, tempo = 0) => { for (let i = 0; i < t * 60; i++) { l.z -= tempo / 60; molch.zeichne(l, 1 / 60); } molch.objekt.updateMatrixWorld(true); };
-  const hoehe = () => molch.objekt.getObjectByName('Becken')!.getWorldPosition(new Vector3()).y;
+  const hoehe = () => molch.objekt.getObjectByName('Brust')!.getWorldPosition(new Vector3()).y;
   bild(1); const krank = hoehe(); bild(1, .5); assert(hoehe() < krank); bild(1);
   const befall = molch.objekt.getObjectByName('Befall')!; assert(befall.visible); molch.setzeBefall(false); bild(1); assert(befall.visible); bild(2); assert(!befall.visible); assert(hoehe() > krank + .04, `${krank.toFixed(3)} → ${hoehe().toFixed(3)} m`);
   molch.loese();
+});
+
+test('Riss „Schwer“: Der Schwanz setzt kräftig und hoch an, hinter der Rumpfmitte bleibt die Flanke unter dem Fächer frei', () => {
+  stelle('Lauern', .1); const K = ecken(netz('Koerper'), /^(Rumpf|Brust|Becken|Schwanz)/), B = ecken(netz('Befall'));
+  const dicke = (z: number, breit = .03) => spanne(K.filter(p => Math.abs(p.z - z) < breit && Math.abs(p.x) < .2), 'y'), rumpf = dicke(-.15)[2];
+  // Im Zielbild 0,52 der Rumpfhöhe an der Wurzel (z = 0,52) und 0,26 bis 0,32 auf halber Länge.
+  const wurzel = dicke(.52)[2] / rumpf, mitte = dicke(.72)[2] / rumpf; assert(wurzel > .47 && wurzel < .62, `Schwanzwurzel ${wurzel.toFixed(2)} der Rumpfhöhe`); assert(mitte > .27 && mitte < .42, `Schwanzmitte ${mitte.toFixed(2)}`);
+  assert(dicke(.36)[1] > .44, `Schwanzansatz ${dicke(.36)[1].toFixed(3)} m hoch`);
+  // Er trägt ihn: Bei z = 0,9 liegt die Mitte in beiden Rissen 11 bis 13 cm hoch.
+  const lage = (dicke(.9)[0] + dicke(.9)[1]) / 2; assert(lage > .10 && lage < .145, `Schwanz hinten auf ${lage.toFixed(3)} m`);
+  const unten = Math.min(...B.filter(p => p.z > .10 && p.z < .32).map(p => p.y)); assert(unten > .34, `Fächer reicht über der Hüfte bis ${unten.toFixed(3)} m`);
+});
+
+test('Durchlicht: Die Datei nennt die Häute, der Eingriff greift in die Lichtrechnung von three', () => {
+  const m = netz('Befall').material as unknown as { userData: { haut?: number[] }; onBeforeCompile: (s: object) => void }; assert.equal(m.userData.haut?.length, 2); haeuteDurchlicht(scene);
+  const s = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <shadowmap_vertex>', fragmentShader: '#include <lights_physical_pars_fragment>\n#include <lights_fragment_begin>' }; m.onBeforeCompile(s);
+  assert(s.uniforms.uHaut); assert.match(s.vertexShader, /shadowWorldNormal = - shadowWorldNormal/); assert.match(s.fragmentShader, /#define RE_Direct hautlicht/); assert.match(s.fragmentShader, /hautFarbe = uHaut/); assert.match(s.fragmentShader, /RE_Direct\( directLight/);
 });

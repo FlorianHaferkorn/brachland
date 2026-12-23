@@ -1,4 +1,5 @@
 /** D763: Der Myzelmolch als Gelenktier und seine Zuordnung von Kampfphase zu Clip. */
+import { ShaderChunk, Vector3, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
 import type { Kaempfer } from '../kampf/echtzeit.js';
 import { TIERFEIN, baueGelenktier, type Gelenkart } from './gelenktier.js';
 
@@ -26,6 +27,35 @@ export const MOLCH_SCHWIMMT = { clip: 'Schwimmen', weite: .85, /** Ab dieser Was
 export const molchImWasser = (spiegel: number, grund: number, skala = 1): { schwimmt: boolean; hoehe: number } => {
   const schwimmt = spiegel - grund > MOLCH_SCHWIMMT.ab * skala; return { schwimmt, hoehe: schwimmt ? spiegel - MOLCH_SCHWIMMT.tiefgang * skala : grund };
 };
+/**
+ * D1005: Dünne Häute lassen Licht durch. Trifft die Sonne die abgewandte Seite, scheint ein Teil gelblich hindurch, am Saum mehr als an der
+ * Wurzel; andere Häute und Häuser werfen weiter Schatten darauf. Kein zweiter Durchgang, je Lampe ein Skalarprodukt mehr. Wo in der Karte die
+ * Häute liegen, steht in der Datei (`haut`). Aufrufen, bevor das Tier das erste Mal gezeichnet wird.
+ */
+export function haeuteDurchlicht(vorlage: Object3D, staerke = .8) {
+  const m = (vorlage.getObjectByName('Befall') as Mesh | undefined)?.material as MeshStandardMaterial | undefined, haut = m?.userData.haut as [number, number] | undefined;
+  if (!m || !haut || m.userData.durchlicht) return; m.userData.durchlicht = true;
+  m.onBeforeCompile = s => {
+    s.uniforms.uHaut = { value: new Vector3(haut[0], haut[1], staerke) };
+    // Der Versatz gegen Schattenflecken geht immer zur Sonne hin, sonst verschattet sich eine Haut auf der Rückseite selbst.
+    s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', () => ShaderChunk.shadowmap_vertex.replace('vec4 shadowWorldPosition;', `vec4 shadowWorldPosition;
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  if ( dot( shadowWorldNormal, vec3( directionalShadowMatrix[ 0 ][ 0 ][ 2 ], directionalShadowMatrix[ 0 ][ 1 ][ 2 ], directionalShadowMatrix[ 0 ][ 2 ][ 2 ] ) ) > 0. ) shadowWorldNormal = - shadowWorldNormal;
+#endif`));
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+uniform vec3 uHaut;
+vec3 hautFarbe = vec3( 0. );
+void hautlicht( const in IncidentLight licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus ) {
+  RE_Direct_Physical( licht, ort, n, blick, lack, stoff, aus );
+  aus.directDiffuse += saturate( - dot( n, licht.direction ) ) * licht.color * hautFarbe * BRDF_Lambert( stoff.diffuseContribution );
+}
+#undef RE_Direct
+#define RE_Direct hautlicht`).replace('#include <lights_fragment_begin>', () => `float hautT = ( vMapUv.y - uHaut.x ) / ( uHaut.y - uHaut.x );
+if ( hautT > 0. && hautT < 1. ) hautFarbe = uHaut.z * smoothstep( .05, .8, hautT ) * mix( vec3( 1., .74, .34 ), vec3( 1., .92, .72 ), hautT );
+` + ShaderChunk.lights_fragment_begin.replace('dot(geometryNormal, directLight.direction) > 0.0', 'hautFarbe.r > 0. || dot(geometryNormal, directLight.direction) > 0.0'));
+  };
+  m.customProgramCacheKey = () => 'molch-haut'; m.needsUpdate = true;
+}
 export const MOLCH = TIERFEIN ? MOLCH_FEIN : MOLCH_ALT;
 export type Molchtat = 'Attack' | 'Idle_HitReact_Left' | 'Idle_HitReact_Right' | 'Death';
 /** Bilder des Angriffs in Anteilen: bis hier holt er aus, bis hier schnappt er zu (`CLIPS.Attack`). */

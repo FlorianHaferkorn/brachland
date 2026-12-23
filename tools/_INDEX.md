@@ -123,7 +123,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `tiere/wolffein.mjs` | D841: K7-Wolf, feine Fassung → `public/creatures/k7-wolf-fein.glb`. Reines Node, rund eine halbe Minute. `NUR_CLIPS=1` rechnet nur die Bewegungen neu (zum Messen, nicht zum Ausliefern) |
 | `tiere/wolfauge.mjs` | D960: gemeinsames Werkzeug für `wolffein.mjs`: Augapfel und Lider des K7-Wolfs aus der am Zielbild gemessenen Lidkurve, dazu Lidstrich, Iris und Haarrichtung um das Auge. Kein eigener Aufruf |
 | `tiere/wolfclips.mjs` | D845: Bewegungen des K7-Wolfs aus Haltung und Pfotenführung (Gänge, Biss, Haken, Aufbäumen, Scheu, Schütteln, am Wasser; D846: Hinken, Zusammenbruch; D852: Galopp und Jagd; D857: Sitzen). Kein eigener Aufruf |
-| `tiere/molchfein.mjs` | D842, D1000–D1003: Myzelmolch, feine Fassung → `public/creatures/myzelmolch-fein.glb`. Reines Node, rund 20 s |
+| `tiere/molchfein.mjs` | D842, D1000–D1005: Myzelmolch, feine Fassung → `public/creatures/myzelmolch-fein.glb`. Reines Node, rund 20 s |
 | `tiere/molchclips.mjs` | D1001: Haltung und Bewegungen des Myzelmolchs aus Rumpfwelle und Fussführung (Gänge krank und gesund, Schwimmen, Lauern, Abschütteln, Schnappen). Kein eigener Aufruf |
 | `tiere/welsfein.mjs` | D843: Flussvater, feine Fassung nach den Rissen der Studie, liegt auf dem Bachbett auf → `public/creatures/flussvater-fein.glb`. Reines Node, rund 30 s |
 | `tiere/umriss.mjs` | D841: **Stimmt die Grundform?** Legt den Seitenumriss eines Modells im Clip über den abgelesenen Umriss des Zielbilds, nennt Deckung in Prozent und Abweichung in cm je Körperteil. Vor jeder Oberfläche laufen lassen |
