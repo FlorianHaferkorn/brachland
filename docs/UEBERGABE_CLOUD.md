@@ -8,6 +8,16 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 12 — Wege im Aschefeld (D891), 22.12.2026
+
+**Commit:** Betreff „D891: Wege im Aschefeld geprüft“. Basis `leitung/gemeinsam` bafdd02.
+
+**Was sich ändert:** neues Messwerkzeug `tools/mess/aschefeldweg-probe.ts`. Im Spiel nichts.
+**Geprüft:** 17 von 17 Zielen von der Blockstelle aus erreichbar, Gegenprobe mit Mauer und tiefem Wasser bestanden.
+**Nicht geprüft:** im Browser gelaufen, Tiere am Weg, ob sich die Strecken (meist 1,4 bis 2,6 km) gut anfühlen.
+**Am M1 zu prüfen:** mit `?region=aschefeld&aschefeld=1` von der Blockstelle zum Werkstor laufen (rund 1,9 km).
+**Bewusst nicht gemacht:** kein Test im Prüflauf, er würde ihn um rund 27 s Rechenzeit verlängern.
+
 ## Paket 11 — Sprachprobe, dritte Fassung (A-80), 22.12.2026
 
 **Commit:** Betreff „A-80: Sprachprobe als kurze Gespräche“.
