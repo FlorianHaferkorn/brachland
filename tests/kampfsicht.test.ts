@@ -29,7 +29,7 @@ test('Der Schnitt sitzt einmal im Shader, der alte Eingriff läuft weiter', () =
   const { sh, material, alt } = aufbau();
   equal(sh.fragmentShader.match(/uKampfsicht > 0\.001/g)?.length, 1);
   match(sh.fragmentShader, /#include <clipping_planes_fragment>\s+if \(uKampfsicht/);
-  equal(alt(), 1); match(material.customProgramCacheKey(), /-kampfsicht-2$/);
+  equal(alt(), 1); match(material.customProgramCacheKey(), /-kampfsicht-3$/);
 });
 test('Nur die Spielkamera im Kampf', () => {
   const { kamera, zeichne } = aufbau();

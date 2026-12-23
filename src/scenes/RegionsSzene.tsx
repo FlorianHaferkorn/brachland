@@ -82,7 +82,7 @@ import { BAUM_UEBERBLEND, UEBERBLEND_BAND, impostorGeometrie, impostorMaterial }
 import { PALETTE } from '../world/palette.js';
 import { HOFDUNST } from '../world/volumennebel.js';
 import type { NebelKasten } from './Kontur.js';
-import { BAUWERKE, bauwerkPfad, sichtbareBauwerke, type Bauwerk } from '../world/bauwerke.js';
+import { BAUWERKE, bauwerkPfad, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
 import { randSeite, type Seite } from '../spiel/region.js';
 import { haengeAgxLookEin } from './tonwert.js';
 import { begrenzeSonnenwerfer, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
@@ -109,7 +109,7 @@ import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil } from '../kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -5067,7 +5067,7 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
       const RAND = 1.5;
       const halbB = feld.breiteMeter / 2 - RAND;
       const halbT = feld.tiefeMeter / 2 - RAND;
-      const [kx, kz] = kollision.schiebeRaus(p.x + dx, p.z + dz);
+      const [kx, kz] = kollision.schiebeRaus(p.x + dx, p.z + dz, p.y);
       const gx = Math.max(-halbB, Math.min(halbB, kx));
       const gz = Math.max(-halbT, Math.min(halbT, kz));
       // Welche Kante, sagt der Übergang zur Nachbarregion (ADR-0014).
@@ -6133,8 +6133,11 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       clips.walk.timeScale = Math.max(0.8, Math.min(2.4, tempo / 1.7));
       clips.run.timeScale = Math.max(0.8, Math.min(1.8, tempo / 6.5));
       // D457: `?zeitlupe=` (Messadresse, D427) verlangsamt auch die Figur — ohne Schalter Faktor 1, nichts anders.
+      // D945: Beine auf die Clip-Lage zurück wie bei den Bewohnern (D926); in den Trage-Clips stehen ihre Kanäle still.
+      loeseFuesse(beine, fuss.current);
       mixer.update(Math.min(dt, 0.1) * ZEITLUPE);
     } else {
+      fuss.current.clip = undefined; // nach einem Wechsel des Schalters keine alte Lage auflegen
       // ---- D457: Laufzeit der Bewegung. Die Wahl oben (Clip nach Phase und Tempo) bleibt; anders ist, **wie**
       // gewechselt und gemischt wird: harter Wechsel + abklingender Versatz statt Kreuzblende, Gehen und Rennen
       // nach Tempo gemischt im selben Schritt, Waffenhaltung über dem Gang.
@@ -6624,11 +6627,10 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     camera.position.set(p.x + ux * ra, blickY + uy * ra, p.z + uz * ra);
     camera.position.x += sx; camera.position.z += sz; camera.position.y += SCHULTER.hoch * m;
     const f = blickZiel.current, a = SCHULTER.zumZiel * m, mit = 0.5 + (ZWEIKAMPF.rahmen - 0.5) * nah;
-    camera.lookAt(
-      p.x + sx * mit + (f.x - p.x) * a,
-      blickY + (f.y - blickY) * a,
-      p.z + sz * mit + (f.z - p.z) * a,
-    );
+    const lx = p.x + sx * mit + (f.x - p.x) * a, ly = blickY + (f.y - blickY) * a, lz = p.z + sz * mit + (f.z - p.z) * a, k = camera.position;
+    // D944: In der nahen Kampfkamera bleiben die Füsse im Bild, auch wenn der Gegner höher steht.
+    const tief = nah < 0.001 ? ly : ly + nah * (blickMitFuessen(k.y, ly, Math.hypot(lx - k.x, lz - k.z), p.y, Math.hypot(p.x - k.x, p.z - k.z), (camera as THREE.PerspectiveCamera).fov) - ly);
+    camera.lookAt(lx, tief, lz);
     wackle();
   });
   return null;
@@ -7127,7 +7129,7 @@ export function RegionsSzene({
     });
   }, [welt, terrain, basisfeld, feld, beckenProbe, beckenAktiv, strassenmaske, hoflagen, lod2, klause, strassenwuchs]);
   const { kollision, siedlungsreste } = useMemo(() => {
-    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden);
+    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe));
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
     feldtest.ergaenze(restHindernisse(orte));
     if (klause) feldtest.ergaenze(klause.sperren);

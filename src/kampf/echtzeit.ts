@@ -564,6 +564,8 @@ export interface Kaempfer {
   ausgang?: 'gereinigt' | 'verschont';
   /** D426: Sekunden seit der Aufgabe (erster Haltungsbruch eines Menschen); ohne Angabe kämpft er. */
   aufgegeben?: number;
+  /** D944: Umgeht gerade ein Hindernis: Seite, Meter bis zum Seitenwechsel, Länge dieses Versuchs, Kurs (rad). */
+  umweg?: { seite: 1 | -1; rest: number; weg: number; kurs: number };
 }
 
 export function neuerKaempfer(id: string, werte: KampfWerte, x: number, z: number, blick = 0, y = 0): Kaempfer {
@@ -1071,9 +1073,7 @@ export function denkeGegner(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schi
   // `halt`. Das Tor hatte nur achsparallel geprüft; gefunden erst im Bild (D166).
   if (d - s.werte.radius > halt + 0.01) {
     const schrittweite = Math.min((g.werte.tempo ?? GEGNER_KI.tempo) * dt, d - s.werte.radius - halt);
-    let nx = g.x + (dx / d) * schrittweite, nz = g.z + (dz / d) * schrittweite;
-    if (schiebe) [nx, nz] = schiebe(nx, nz);
-    g.x = nx; g.z = nz;
+    geheUm(g, (dx / d) * schrittweite, (dz / d) * schrittweite, schiebe);
   } else if (Math.abs(winkelDiff(g.blick, ziel)) < GEGNER_KI.zielt) {
     setzeSchlagAn(g);
   }
@@ -1120,11 +1120,48 @@ function denkeWache(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber): v
   }
 }
 
-/** Ein Schritt in der Ebene, durch Kollision und Gelände geschoben. */
+/**
+ * D944: Unter `ab` (Anteil des Schritts) steht ein Gegner vor etwas und geht daran entlang, bis `probe` Meter geradeaus frei
+ * sind. Nach `weg` Metern versucht er die andere Seite, dann doppelt so weit.
+ */
+const UMWEG = { ab: 0.35, frei: 0.6, probe: 0.8, weg: 12 } as const;
+/**
+ * Ein Schritt in der Ebene, durch Kollision und Gelände geschoben. Ohne Umweg blieb der Wolf vor einem Stein der Mauerkrone
+ * drei Sekunden stehen: Er lief stur geradeaus. Ohne Hindernis ist der Schritt derselbe wie immer.
+ */
 function geheUm(g: Kaempfer, vx: number, vz: number, schiebe?: Schieber): void {
-  let nx = g.x + vx, nz = g.z + vz;
-  if (schiebe) [nx, nz] = schiebe(nx, nz);
-  g.x = nx; g.z = nz;
+  if (!schiebe) { g.x += vx; g.z += vz; return; }
+  const laenge = Math.hypot(vx, vz); if (laenge < 1e-9) return;
+  /** Schritt in Richtung `w` (rad): Ziel und Anteil, der in diese Richtung bleibt. */
+  const nach = (w: number): [number, number, number] => {
+    const rx = Math.cos(w) * laenge, rz = Math.sin(w) * laenge, [x, z] = schiebe(g.x + rx, g.z + rz);
+    return [x, z, ((x - g.x) * rx + (z - g.z) * rz) / (laenge * laenge)];
+  };
+  /** Von `ab` aus zur Seite drehen, bis es geht: Schritt, neuer Kurs, Zahl der Drehungen zu 30°. */
+  const entlang = (ab: number, seite: number) => {
+    for (let n = 0; n < 12; n++) { const kurs = ab + seite * n * Math.PI / 6, r = nach(kurs); if (r[2] >= UMWEG.frei) return { r, kurs, n }; }
+    return null;
+  };
+  const geradeaus = Math.atan2(vz, vx);
+  let schritt: readonly number[] = nach(geradeaus);
+  // Zu Fuss abgegangen: Ein einziger Sprung landete hinter der dünnen Mauer und meldete „frei“.
+  const freiVoraus = () => {
+    let x = g.x, z = g.z;
+    for (let n = 0; n < UMWEG.probe * 10; n++) [x, z] = schiebe(x + vx / laenge / 10, z + vz / laenge / 10);
+    return Math.hypot(x - g.x - vx / laenge * UMWEG.probe, z - g.z - vz / laenge * UMWEG.probe) < 0.1;
+  };
+  if (g.umweg && freiVoraus()) delete g.umweg;
+  if (!g.umweg && schritt[2] < UMWEG.ab) {
+    const seite = (entlang(geradeaus, -1)?.n ?? 99) < (entlang(geradeaus, 1)?.n ?? 99) ? -1 : 1;
+    g.umweg = { seite, rest: UMWEG.weg, weg: UMWEG.weg, kurs: geradeaus + seite * Math.PI / 2 };
+  }
+  if (g.umweg) {
+    // Hand an der Wand: von der Wandseite des letzten Kurses aus suchen, dann geht es auch um Vorsprünge vom Ziel weg.
+    const u = g.umweg, e = entlang(u.kurs - u.seite * Math.PI / 2, u.seite);
+    if (e) { schritt = e.r; u.kurs = e.kurs; }
+    if ((u.rest -= laenge) <= 0) { u.seite = u.seite > 0 ? -1 : 1; u.kurs += Math.PI; u.rest = u.weg *= 2; }
+  }
+  g.x = schritt[0]; g.z = schritt[1];
 }
 
 /**
