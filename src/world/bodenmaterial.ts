@@ -311,7 +311,10 @@ export function felskorn(m: THREE.MeshStandardMaterial) {
         vec3 achsen = pow(abs(steinN), vec3(4.));
         achsen /= dot(achsen, vec3(1.));
         vec3 korn = texture2D(uFelsFarbe, steinP.zy).rgb * achsen.x + texture2D(uFelsFarbe, steinP.xz).rgb * achsen.y + texture2D(uFelsFarbe, steinP.xy).rgb * achsen.z;
-        diffuseColor.rgb *= mix(vec3(1.), korn * 3.2, .75);
+        // Die gebackene Farbe trägt Schatten in sich, das Ortslicht gibt sie ein zweites Mal dazu. Halbe Spreizung um den Mittelton.
+        float felston = max(dot(diffuseColor.rgb, vec3(.3, .59, .11)), .004);
+        diffuseColor.rgb = mix(vec3(felston) * vec3(1.12, .99, .78), diffuseColor.rgb, .7) * pow(felston / .13, -.5);
+        diffuseColor.rgb *= mix(vec3(1.), korn * 3.2, .5);
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 kx = texture2D(uFelsNormal, steinP.zy).xy * 2. - 1., ky = texture2D(uFelsNormal, steinP.xz).xy * 2. - 1., kz = texture2D(uFelsNormal, steinP.xy).xy * 2. - 1.;

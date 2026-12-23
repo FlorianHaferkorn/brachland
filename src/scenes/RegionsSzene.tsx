@@ -3206,7 +3206,7 @@ function BauwerkFernruecken({ bauwerk, teil }: { bauwerk: Bauwerk; teil: 'bergru
             .replace('#include <color_fragment>', `#include <color_fragment>
               float tal = smoothstep(115., 900., vHangTiefe);
               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .20, .195), .34 * tal);
-              ${MULDENSTOFF_AN ? '// D755: Warmer Dunst wie im Zielbild statt blauer Kante.\n float fernhell = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(fernhell, .2, .35) * vec3(1.18, 1.04, .72), .85);' : ''}
+              ${MULDENSTOFF_AN ? '// D755: Warmer Dunst wie im Zielbild statt blauer Kante.\n float fernhell = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(fernhell, .2, .35) * vec3(.98, .86, .58), .85);' : ''}
             `);
         };
         material.customProgramCacheKey = () => 'fernhang-dop-566';
@@ -3458,6 +3458,8 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
       m.side = THREE.DoubleSide;
       if (m.transparent || m.alphaTest > 0 || m.map) { m.transparent = false; m.alphaTest = Math.max(m.alphaTest, 0.5); m.depthWrite = true; }
       if (basis.name === 'Laubstreu') laubumriss(m);
+      // D755: Altes Efeulaub ist dunkler als der Scan; gemessen am Zielbild 26/22/15 gegen 37/39/17.
+      if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde' && basis.name.startsWith('Efeu')) m.color.multiply(new THREE.Color(.48, .34, .72));
       ortlicht?.(m, basis.name.startsWith('Efeu') ? 'blatt' : 'halm');
       kopien.set(basis, m);
       return m;
