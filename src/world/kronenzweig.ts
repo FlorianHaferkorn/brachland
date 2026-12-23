@@ -60,11 +60,11 @@ export function kronenzweig(m: THREE.MeshStandardMaterial): THREE.MeshDepthMater
   m.customProgramCacheKey = () => 'kronenzweig-755d';
   const tiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: m.alphaTest });
   tiefe.onBeforeCompile = sh => {
-    // Gut die Hälfte der Karten wirft Schatten. Alle zusammen schlössen das Dach, die Lichtflecken am Boden fehlten.
+    // Drei von acht Karten werfen Schatten. Alle zusammen schlössen das Dach; im Zielbild fällt die Sonne in Flecken auf Mauer und Boden.
     sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
       vec2 laubkachel = floor(vMapUv * 4.);
-      if (fract(.7548777 * laubkachel.x + .5698403 * laubkachel.y) > .56) discard;`);
+      if (fract(.7548777 * laubkachel.x + .5698403 * laubkachel.y) > .38) discard;`);
   };
-  tiefe.customProgramCacheKey = () => 'kronenzweig-755-schatten';
+  tiefe.customProgramCacheKey = () => 'kronenzweig-755b-schatten';
   return tiefe;
 }

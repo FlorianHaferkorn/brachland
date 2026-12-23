@@ -142,8 +142,13 @@ export function* bereiteKachelpuffer(alt: Kachelpuffer, sammlung: Kachelsammlung
   return neu;
 }
 
+/** Gruppe der Fensterlaibungen und Sprossen (D759): Ihr Schatten ist schmaler als ein Punkt der Schattenkarte. */
+export const FEINTEILE = 'hausfein';
 export function geometrienAusKachelpuffern(puffer: Kachelpuffer): BufferGeometry[] {
-  return Array.from(puffer.values(), g => g.geometrie);
+  return Array.from(puffer, ([schluessel, g]) => {
+    if (schluessel.startsWith(FEINTEILE + ':')) g.geometrie.userData.ohneSchatten = true;
+    return g.geometrie;
+  });
 }
 
 

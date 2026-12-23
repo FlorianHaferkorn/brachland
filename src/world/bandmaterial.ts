@@ -13,7 +13,7 @@
  * - `uv.y` ist die Strecke in Metern flussabwärts. Daraus laufen die Wellen.
  */
 import { FELDWEG_FERNE_GLSL, FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
-import { WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
+import { BACHPLATZ_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
 import STAUWEHR_STROEMUNG from '../../content/stauwehr-stroemung.json';
 import WEG_SCANS from '../../public/material/weg-scans.json';
 import * as THREE from 'three';
@@ -150,7 +150,8 @@ const GEWAESSER_WELLEN = /* glsl */ `
     float k = cos(vBand.y*15.3 - querlauf*2.1 + paket*5.7 - zeit*9.4);
     neigung = strom * rinne * (w*(.024+.060*riffle)*gross + k*.055*riffle*fein)
       + quer * sin(vBand.y*2.7 + vBand.x*3.4 - zeit*1.6)*.024*riffle*gross;
-    neigung *= clamp(tempoWasser*1.7,.32,1.5);
+    neigung *= clamp(tempoWasser*1.7,.32,1.5);${BACHPLATZ_AN ? `
+    neigung *= 1. + .9 * step(abs(wp.x+85.),36.)*step(abs(wp.y-22.),9.);` : ''}
     if (kiesarm) {
       vec2 fluss = vec2(vBand.y,vBand.x*1.95+querlauf);
       float zug = bandRauschen(fluss*vec2(.89,2.4)-vec2(zeit*.64,0.));
@@ -384,6 +385,13 @@ float wehrAnteil(vec3 p) {
   float schaum = smoothstep(.51,.81,wirbel) * smoothstep(.08,.58,ufer) * smoothstep(0.0,1.0,vFallsaum);
   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.39,.43,.42),schaum*.63);` : ''}
   diffuseColor.a *= smoothstep(0.0, 0.28, ufer);
+  ${mitFlussachse ? `// D1081: Schaum unter den Stufen; so schnell fließt nur stürzendes Wasser.
+  if (kiesarm && tempoWasser > 2.4) {
+    vec2 lauf = gewaesser.xy / tempoWasser, ort = vec2(dot(vWasserPos.xz, lauf) * 3.1 - zeit * 2.6, dot(vWasserPos.xz, vec2(-lauf.y, lauf.x)) * 8.5);
+    float schaum = smoothstep(2.4, 3.4, tempoWasser) * smoothstep(.40, .72, .65 * bandRauschen(ort) + .35 * bandRauschen(ort * 2.7));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.50, .54, .52), schaum * .85);
+    diffuseColor.a = max(diffuseColor.a, schaum * .8);
+  }` : ''}
 `)
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
   ${standort ? GEWAESSER_WELLEN : `  // Zwei Wellenzüge unterschiedlicher Länge und Geschwindigkeit. Der zweite läuft
@@ -488,7 +496,9 @@ ${BACH_ECHT ? `  // D274: Spitzen der Spiegelung weich begrenzen (Reinhard auf d
     // Nur helle Reflexe abrollen. Das Spiegelbild im Schatten behält
     // seine Zeichnung, eine helle Lichtung wird nicht zum weißen Band.
     float spitze = max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
-    outgoingLight /= 1.+6.2*max(0.,spitze-.075);
+${BACHPLATZ_AN ? `    // D1081: Am Bachplatz liegt der Bach frei unter dem Himmel; dort darf er spiegeln, sonst liest er sich als trockener Kies.
+    float amPlatz = step(abs(vWasserPos.x+85.),36.)*step(abs(vWasserPos.z-22.),9.);
+    outgoingLight /= 1.+mix(6.2,1.5,amPlatz)*max(0.,spitze-.075);` : '    outgoingLight /= 1.+6.2*max(0.,spitze-.075);'}
     float streuung = 1.0-exp(-1.18*dicke);
     outgoingLight += reflectedLight.indirectDiffuse * streuung * .8;
     deckung = 1.-(1.-reflexion)*exp(-.90*dicke);

@@ -20,7 +20,7 @@
       "name": "Mariahilf und St. Johann Nepomuk am Nordhang",
       "gebaeudeIndex": 102,
       "osmEcke": [47.7490146, 12.0776392],
-      "schiff": { "giebel": [7, 6], "ende": [0, 5], "chor": [], "wand": 5.6, "neigung": 46 },
+      "schiff": { "giebel": [7, 6], "ende": [5, 0], "chor": [], "wand": 5.6, "neigung": 46 },
       "anbauten": [[1, 2, 3, 4]],
       "turm": { "reiter": 2.3, "helm": "spitz", "schaft": 0.68, "portal": false }
     },

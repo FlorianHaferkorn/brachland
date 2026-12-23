@@ -200,7 +200,7 @@ owns: *.ts, *.tsx
 | `world/ruinenschutt.ts` | D314: deterministisch gestreute Ziegelfragmente, Bruchsteine und Splitterbretter im Hauspuffer. Geländeauflage und Freihaltung werden je Stück geprüft. |
 | `world/bruchholz.ts` | D316: Balken mit gesplitterten Stirnflächen, Längsfugen und 72 Dreiecken im vorhandenen Hauspuffer. |
 | `world/hoftruemmer.ts` | Sparren, Schindeln und verkeilte Dachreste an der offenen Decke von Haus 308. D321 verbindet ausgerissene Schalung und abgeplatzte Putzkante über ein gemeinsames Bruchprofil. |
-| `world/hausindex.ts` | D305: wortgleiche Float32-Ecken nach Normalberechnung zusammenlegen; exakt gleiche Dreieckfolge, alle Attribute und harte Kanten erhalten. |
+| `world/hausindex.ts` | D305: wortgleiche Float32-Ecken nach Normalberechnung zusammenlegen; exakt gleiche Dreieckfolge, alle Attribute und harte Kanten erhalten. `trenneFeinteile` (D759) löst Fensterlaibungen und Sprossen als eigene Geometrie heraus. |
 | `world/laubenkasten.ts` | D306: getrennte offene Holzkästen, Erdfläche und geschlossene Laub-/Blütenkörper aus lokalem Seed. D336 ergänzt Halter und eine Bepflanzung mit Laub. |
 | `world/hausbauteil.ts` | D303: Fassadenkörper im gemeinsamen Hausmesh und Vereinfachung gerader Grundrissstücke. D335 ergänzt geneigte Fensterbänke und Fallrohre mit durchgehendem Rohrquerschnitt. |
 | `world/hausfront.ts` | D297: `?echt=1&hausfront=1`, Materialpass für Kalkputz, verwitterte Bretter, Dach und Fenster; eine zuschaltbare Gesamtprobe. |
@@ -253,7 +253,7 @@ owns: *.ts, *.tsx
 | `world/winkeldetail.ts` | D753 Rinne, Fallrohr, Sparren- und Pfettenköpfe, Laube an freien Dachkanten der Winkelhäuser. |
 | `world/traufspur.ts` | Unterbrochene Rinne, Fallrohr, Feuchte, Kies und Bewuchs aus Traufkante und Terrainhöhe. |
 | `world/hausabfluss.ts` | Fallrohr, Putzfeuchte und Auswaschung teilen dieselbe örtliche Traufe und Ablauflinie. |
-| `world/trittflaeche.ts` | Trittfläche aus gerenderten Fahrbahn- und Borddreiecken und Gelände. D606 ergänzt das Lot für Wassergeometrie. |
+| `world/trittflaeche.ts` | Trittfläche aus gerenderten Fahrbahn- und Borddreiecken und Gelände. D606 ergänzt das Lot für Wassergeometrie. Trennung der Feinteile ohne Verlust. |
 | `spieler/wirt-schuerze.ts` | D711: Arbeitsschürze des Wirts, passt ihren Fall an Becken, Tunika und Hose an. |
 | `spieler/kleiderfall.ts` | D492: Richtungsabhängige Saumformen für die Tuniken von Spielfigur, Bewohnern und menschlichen Gegnern. Die Gewichte folgen der Bewegung jedes Trägers mit einer gedämpften Feder. |
 | `spieler/bewohnergesicht.ts` | D709 · Getrennte Gesichtsformen von Magd, Wart und Wirt mit gemeinsamen Hautgewichten. |
@@ -401,7 +401,10 @@ owns: *.ts, *.tsx
 | `world/bodenmaterial.ts` | Seit D201 glatt schattiert (Normalen aus dem Höhenfeld, `lod.ts`), Fels und Schutt nach Hangneigung; `?bodenkantig=1` stellt das alte Flat Shading für den Vergleich her. Bodenmaterial mit prozeduraler Oberflächenvariation im Shader — zwei Oktaven Rauschen aus der Weltposition, null Bytes Textur; D157: gefiltertes Normalenrelief von 8 mm |
 | `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
-| `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 30 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
+| `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
+| `world/bachplatz.ts` | D1081: Bett, Stufen und Schöpfbecken des Bachs am Unterstand, renderfrei (`?stueck=1`). |
+| `world/bachplatzbau.ts` | D1081: Lagen von Stufenblöcken, Kies, Kniesteinen, Durchlass, Zaunrest und Bewuchs, renderfrei. |
+| `scenes/Bachplatz.tsx` | D1081: zeichnet diese Lagen, Platten sind Trittfläche. |
 | `world/bachsteg.ts` | D1080: zwei Bohlen auf Flachsteinen über den Bach, Maße, Lage und Netze (`?stueck=1`). |
 | `scenes/Stuecksachen.tsx` | D756: großer Eimer am Becken, drei Hasen und Spuren im Schlamm für „Der Eimer“, statt der Fundsäulen (`?stueck=1`). |
 | `world/lichtung.ts` | D756: Lichtung um den Wolfsposten: Altbäume weichen, Jungwuchs und liegendes Holz bleiben (`?stueck=1`). |
@@ -410,8 +413,8 @@ owns: *.ts, *.tsx
 | `world/uferlicht.ts` | D757: Kaustik am Grund und Nassrand der Ufersteine im Felsmuldenbecken (`?uferlicht=1`). |
 | `world/sonnenlauf.ts` | D758: Bahn von Sonne und Vollmond nach Breitengrad, Jahreszeit und Uhr; liefert Richtung, Lichtanteil und Sichtbarkeit der Scheibe. |
 | `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |
-| `scenes/Hausnahschicht.tsx` | D759: zeichnet die nächsten 200 Fenster samt Läden als drei `InstancedMesh`. |
-| `world/margeriten.ts` | D755: Margeriten an drei Stellen der Felsmulde (`?muldenstoff=1`). |
+| `scenes/Hausnahschicht.tsx` | D759: zeichnet die nächsten 140 Fenster samt Läden bis 32 m als drei `InstancedMesh`. |
+| `world/margeriten.ts` | D755: Margeriten und Schafgarbe in der Felsmulde (`?muldenstoff=1`). |
 | `world/szenenprops.ts` | D232: `propsWieSzene` — Props mit Seed 1, Höhenfeld und Freihaltung der Bauwerke, genau wie die Szene. Werkzeuge und Messkameras nutzen diese Funktion statt `verteileProps` direkt |
 | `world/strassengehoelz.ts` | Versetzt vorhandene regionale Sträucher und Jungbäume in offene Straßenbankette. Schützt Fahrspur, Zugänge, Torf, Steilhänge und belegte Stammplätze. |
 | `world/streuung.ts` | Nahfeld-Streuschicht: deterministische Steine und Äste im 22-m-Umkreis, beim Gehen nachgezogen. Antwort auf „0 Props im 10-m-Umkreis“. D366: die Grasbüschel (sechs breite gebogene Halme, D121/D336, Hof-Vorfeldhorste D308ff.) sind entfernt — Gras trägt nur noch der Grasteppich. |

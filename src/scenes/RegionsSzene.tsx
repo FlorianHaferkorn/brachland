@@ -26,6 +26,10 @@ import { uferlicht } from '../world/uferlicht.js';
 import { LICHTUNG_AN, lichteBaeume, stammfuss } from '../world/lichtung.js';
 import { Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
 import { aufSteg } from '../world/bachsteg.js';
+import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
+import { ZAUNKREISE } from '../world/bachplatzbau.js';
+import { stueckAktiv } from '../spiel/stueck.js';
+import { Bachplatz } from './Bachplatz.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
 import { useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
@@ -127,8 +131,8 @@ import { BLENDER_BAEUME, chunkeProps, propGeometrie, attrappeGeometrie, propPfad
          VARIANTEN, type PropArt, type PropChunk, type PropInstanz, blenderBaum, wegTest } from '../world/props.js';
 import { baueLaubkarten, schrumpfeHuelle, kartenArtFuer, LAUBKARTEN_AN, waldtriebTextur, type KartenArt } from '../world/laubkarten.js';
 import { richteHofPropEin } from '../world/hofmaterial.js';
-import { indexiereHausGeometrie } from '../world/hausindex.js';
-import { FesteNetzgruppe, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel } from '../world/kachelgruppen.js';
+import { indexiereHausGeometrie, trenneFeinteile } from '../world/hausindex.js';
+import { FEINTEILE, FesteNetzgruppe, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel } from '../world/kachelgruppen.js';
 import { Hangprofil, begrenzeBauwerk, begrenzeStraeucher } from '../world/hangsicht.js';
 import { ladeStauwehrSchatten, nutzeStauwehrSchatten, passendeStauwehrfelder, teileStauwehrnetz } from '../world/stauwehrfelder.js';
 import type { Kachelpuffer, Kachelsammlung } from '../world/kachelgruppen.js';
@@ -1322,6 +1326,11 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
           }
           if (!gestaffelt && budget-- <= 0) continue;
           g = bauen(feld, satz, k, lod);
+          if (g && art === 'haus' && HAUSAUSBAU_AN && HAUS_PUFFER) {
+            const roh = g, { koerper, fein } = trenneFeinteile(roh);
+            g = koerper;
+            if (fein) { g.userData.fein = HAUS_KOMPAKT_AN || WEHR_ZELLEN ? indexiereHausGeometrie(fein) : fein; roh.dispose(); }
+          }
           // Vor dem Cache, auch für Gärten: mergeGeometries verlangt einheitliche Indizes.
           // Normalen sind bereits fertig; nur vollständig identische Eckattribute teilen Speicher.
           if (g && (HAUS_KOMPAKT_AN || WEHR_ZELLEN) && (art === 'haus' || art === 'garten')) {
@@ -1338,6 +1347,8 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
         // GPU-Puffer auch dann, wenn nur die Zaun- und Beetgeometrie ersetzt wird.
         if (HAUS_PUFFER && (art === 'haus' || art === 'garten')) {
           sammleKachel(hausGruppen, k, g, HOF_BILDFLUSS_AN || FELS_BILDTAKT_AN ? art : 'haus', (WEHR_ZELLEN || TEILSICHT_AN) ? 2 : 4);
+          // D759: Ab 220 m ist eine Fasche schmaler als ein Bildpunkt.
+          if (lod <= 1 && g.userData.fein) sammleKachel(hausGruppen, k, g.userData.fein, FEINTEILE, 2);
         }
         else sammeln[art === 'garten' ? 'haus' : art].push(g);
       }
@@ -1412,7 +1423,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     {teile.wasser.map((g, i) => <mesh key={`b${i}`} geometry={g} material={wasserMaterial} />)}
     {teile.fall.map((g, i) => <mesh key={`f${i}`} geometry={g} material={fallMaterial} />)}
     {teile.haus.map((g, i) => (
-      <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} castShadow receiveShadow />
+      <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} castShadow={!g.userData.ohneSchatten} receiveShadow />
     ))}
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
@@ -3301,21 +3312,24 @@ function BauwerkFernruecken({ bauwerk, teil }: { bauwerk: Bauwerk; teil: 'bergru
         // DOP20 im Atlas des vordersten Kamms. Dunkle Waldgruppen heben
         // sich über die Wiesen. Die drei weißen Fernstreifen bleiben unverformt.
         material.onBeforeCompile = shader => {
-          shader.vertexShader = 'uniform sampler2D uHang; varying float vHangTiefe;\n' + shader.vertexShader
+          shader.vertexShader = 'uniform sampler2D uHang; varying float vHangTiefe; varying vec2 vHangOrt;\n' + shader.vertexShader
             .replace('#include <begin_vertex>', `#include <begin_vertex>
               float wald = 1. - smoothstep(.042, .12, textureLod(uHang, vMapUv, 1.).g);
               transformed.y += wald * (7.5 + 2.5 * sin(position.z * .83 + position.x * .27));
-              vHangTiefe = length(position.xz);
+              vHangTiefe = length(position.xz); vHangOrt = position.xz;
             `);
           shader.uniforms.uHang = { value: material.map };
-          shader.fragmentShader = 'varying float vHangTiefe;\n' + shader.fragmentShader
+          shader.fragmentShader = 'varying float vHangTiefe; varying vec2 vHangOrt;\n' + shader.fragmentShader
             .replace('#include <color_fragment>', `#include <color_fragment>
               float tal = smoothstep(115., 900., vHangTiefe);
               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .20, .195), .34 * tal);
-              ${MULDENSTOFF_AN ? '// D755: Warmer Dunst wie im Zielbild statt blauer Kante.\n float fernhell = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(fernhell, .165, .35) * vec3(.98, .88, .60), .85);' : ''}
+              ${MULDENSTOFF_AN ? `// D755: Wie im Zielbild wird das Tal nach unten dunkler und wärmer, darüber hellt der Dunst auf. Wolkenlücken legen weiche Lichtflecken darauf.
+              float fernhell = dot(diffuseColor.rgb, vec3(.3, .59, .11)), ferne = smoothstep(150., 1100., vHangTiefe);
+              float luecke = .5 + .5 * sin(vHangOrt.x * .017 + 1.3 * sin(vHangOrt.y * .011)) * sin(vHangOrt.y * .023 + 1.1);
+              diffuseColor.rgb = mix(fernhell, .165, .35) * mix(vec3(.80, .58, .22) * mix(.72, 1.25, luecke), vec3(.92, .78, .54), ferne);` : ''}
             `);
         };
-        material.customProgramCacheKey = () => 'fernhang-dop-566';
+        material.customProgramCacheKey = () => 'fernhang-dop-755';
       }
       o.material = material;
     });
@@ -7083,7 +7097,7 @@ export function RegionsSzene({
     ? hofbauLagen(regionsinhalt.id, welt, aufsatzboden(rohfeld)) : [], [regionsinhalt, welt, rohfeld]);
   const klause = useMemo(() => WELTLOOK_AN && !istAus('fels') && regionsinhalt?.id === 'oental'
     ? lageDerKlause(welt.bbox, rohfeld) : undefined, [welt, rohfeld, regionsinhalt]);
-  const ortsfeld = useMemo(() => {
+  const ortsfeldRoh = useMemo(() => {
     const terrassen = mitHofterrassen(rohfeld, hoflagen);
     const abfluss = ORTSHAUS_AN && istMilbingerRegion(welt) ? abflussRelief : undefined;
     if (!klause) return abfluss ? { ...terrassen, feinrelief: abfluss } : terrassen;
@@ -7092,6 +7106,10 @@ export function RegionsSzene({
       versatz: (x: number,z: number) => klause.relief.umfasst(x,z,0) ? klause.relief.versatz(x,z) : abfluss?.versatz(x,z) ?? 0,
     } };
   }, [rohfeld, hoflagen, welt, klause]);
+  // D1081: Bachbett am Unterstand, nur im Stück.
+  const ortsfeld = useMemo(() => WELTLOOK_AN && regionsinhalt?.id === 'oental' && typeof location !== 'undefined' && stueckAktiv(location.search)
+    ? mitBachplatz(ortsfeldRoh, hoeheAufFlaeche) : ortsfeldRoh, [ortsfeldRoh, regionsinhalt]);
+  const bachplatz = 'bachplatz' in ortsfeld ? ortsfeld.bachplatz as Bachplatzbett : undefined;
   const basisfeld = useMemo(() => {
     const talwege = regionsinhalt?.id === 'oental' && ORTSPARAMETER.get('oentalnatur') !== '0';
     if ((!talwege && !moor) || ORTSPARAMETER.get('weltlook') === '0'
@@ -7231,8 +7249,9 @@ export function RegionsSzene({
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
     feldtest.ergaenze(restHindernisse(orte));
     if (klause) feldtest.ergaenze(klause.sperren);
+    if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
     return { kollision: feldtest, siedlungsreste: orte };
-  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden]);
+  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz]);
 
 
   // Ohne Startposition steht der Spieler im Ursprung (y = 0) — im Œntal sind das
@@ -7430,6 +7449,7 @@ export function RegionsSzene({
             ? freieKampfBewegung.current : null} />
       )}
       {eimer && <Suspense fallback={null}><Stuecksachen feld={feld} orte={funde} /></Suspense>}
+      {bachplatz && <Suspense fallback={null}><Bachplatz feld={feld} platz={bachplatz} ziel={ref} /></Suspense>}
       {eimer && <Eimertraeger anschluss={eimer} ziel={ref} gier={gier} schritt={schritt} kampf={kampfFigur} imKampf={!!kampfplatz}
         hoeheAn={trittflaeche(feld).hoehe} />}
       {funde.length > 0 && (

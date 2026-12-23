@@ -1,7 +1,7 @@
 /**
  * BRACHLAND — Bohlen über den Bach am Unterstand (D1080)
  *
- * Der Weg der Magd zum Schuppen quert bei x −58,4, z 23,1 einen halben Meter breiten, 0,8 m tiefen Bach. Wer dort täglich
+ * Der Weg der Magd zum Schuppen quert bei x −58,2, z 23,8 den Bach (Bett: `bachplatz.ts`). Wer dort täglich
  * mit zwei Eimern geht, legt sich etwas hin: zwei gespaltene Bohlen, an beiden Ufern auf einem flachen Stein.
  * Maße in Metern. Die Oberseite ist Trittfläche für Magd, Spieler und Wolf, das Gelände bleibt unverändert.
  */
@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mulberry } from './props.js';
 
 /** Mitte der Bohlen und Laufrichtung (Einheitsvektor), aus dem Weg `bach → schuppen` der Magd. */
-export const STEG = { x: -58.35, z: 23.18, dx: .2545, dz: .9671, lang: 2.4, breit: .27, dick: .07, fuge: .035 };
+export const STEG = { x: -58.196, z: 23.762, dx: .2545, dz: .9671, lang: 2.6, breit: .27, dick: .07, fuge: .035 };
 
 /** Gespaltene Bohle entlang +z, Oberseite bei y = 0: Kanten folgen der Faser, Enden ungleich, Mitte leicht ausgetreten. */
 export function bohle(saat: number, lang = STEG.lang, breit = STEG.breit, dick = STEG.dick): THREE.BufferGeometry {
@@ -69,6 +69,19 @@ export function flachstein(saat: number, breit: number, tief: number, hoch: numb
   g.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3));
   g.computeVertexNormals();
   return g;
+}
+
+/** Der Felsscan ist voller blauer und gelber Flechten. Ein Bachstein ist blank gewaschen: Die Zeichnung bleibt, die Farbe kommt vom Material. */
+export function steingrau(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  m.onBeforeCompile = s => {
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `
+  // Die Schichtung des Scans liest sich auf einem halben Meter Stein wie Holz: halber Kontrast um den örtlichen Mittelwert.
+  vec3 scan = mix(texture2D(map, vMapUv, 5.).rgb, texture2D(map, vMapUv).rgb, .45);
+  diffuseColor.rgb *= mix(vec3(dot(scan, vec3(.30, .52, .18))), scan, .14) * 1.15 + .03;`);
+  };
+  m.normalScale.setScalar(.45);
+  m.customProgramCacheKey = () => 'bachstein2';
+  return m;
 }
 
 /** Lage der Bohlen und Auflagersteine. Die Bohlen liegen in einer Ebene, die nirgends unter das Gelände taucht. */
