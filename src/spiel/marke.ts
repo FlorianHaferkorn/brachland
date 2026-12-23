@@ -7,6 +7,7 @@
  * - **Läuterung** (D393, `content/oekonomie.json` `marke.laeuterung`): 1 je gereinigtem Tier, 5 je Verhärtetem
  *   (IDs mit `verhaertet:`, `spiel/verhaertete.ts`). Regenten (15) gibt es im Echtzeitkampf noch nicht; ihre IDs würden
  *   mit `regent:` beginnen und sind hier schon so gezählt.
+ *   Dazu 5 je Eichsiegel im Beutel (D915, `content/gegenstaende/eichsiegel.json`). Es bleibt dort, verbraucht wird es nicht.
  * - **Markenstufe**: Zahl der erreichten Schwellen (25 / 60 / 110 / 170).
  * - **Fassung**: 4 + 2 je besiegtem Regent (`content/reinigen.json`, D379) + 1 je Markenstufe (D393).
  *
@@ -22,6 +23,7 @@
  * Renderfrei: `tests/markengriff.test.ts`.
  */
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
+import EICHSIEGEL from '../../content/gegenstaende/eichsiegel.json';
 import REINIGEN_ROH from '../../content/reinigen.json';
 import { Oekonomie, ReinigenDaten } from '../data/schema.js';
 import { fassung, markenStufe } from './oekonomie.js';
@@ -34,21 +36,22 @@ export interface Markenstand {
   gereinigt: readonly string[];
   regenten: readonly string[];
   marke: { ladung: number };
+  beutel?: Readonly<Record<string, number>>;
 }
 
-export function laeuterung(s: Pick<Markenstand, 'gereinigt'>): number {
+export function laeuterung(s: Pick<Markenstand, 'gereinigt' | 'beutel'>): number {
   const l = OEKONOMIE.marke.laeuterung;
-  let summe = 0;
+  let summe = (s.beutel?.[EICHSIEGEL.id] ?? 0) * EICHSIEGEL.wirkung.laeuterung;
   for (const id of s.gereinigt) summe += id.startsWith('regent:') ? l.regent : id.startsWith('verhaertet:') ? l.verhaerteter : l.tier;
   return summe;
 }
 
-export function stufeDerMarke(s: Pick<Markenstand, 'gereinigt'>): number {
+export function stufeDerMarke(s: Pick<Markenstand, 'gereinigt' | 'beutel'>): number {
   return markenStufe(laeuterung(s), OEKONOMIE);
 }
 
 /** Wie viele Ladungen die Marke fasst. */
-export function markenFassung(s: Pick<Markenstand, 'gereinigt' | 'regenten'>): number {
+export function markenFassung(s: Pick<Markenstand, 'gereinigt' | 'regenten' | 'beutel'>): number {
   return fassung(laeuterung(s), s.regenten.length, REINIGEN.fassung, OEKONOMIE);
 }
 
@@ -58,7 +61,7 @@ export function markenLadung(s: Markenstand): number {
 }
 
 /** Rast (Reinigen v1 §4 A3, D379): Die Marke füllt sich auf ihre Fassung. */
-export function fuelleMarke(s: Pick<Markenstand, 'gereinigt' | 'regenten'>): { ladung: number } {
+export function fuelleMarke(s: Pick<Markenstand, 'gereinigt' | 'regenten' | 'beutel'>): { ladung: number } {
   return { ladung: markenFassung(s) };
 }
 

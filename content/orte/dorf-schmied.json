@@ -5,9 +5,9 @@
   "art": "bewohner",
   "name": "Die Schmiedin",
   "ort": [47.73533, 12.09172],
-  "text": "Die Esse ist kalt, der Amboss nicht. Wer Harz und Funken bringt, bekommt eine Schneide, die hält.",
+  "text": "Die Esse ist kalt, also arbeitet sie mit der Feile. „Bringen Sie mir Harz und Funken“, sagt sie, „dann mache ich Ihnen eine Schneide, die hält.“",
   "figur": "werkfrau",
   "blick": -169,
   "schmied": true,
-  "textAbend": "Die Esse glüht noch nach. Sie trinkt am Amboss, nicht am Tresen — der Amboss hört besser zu."
+  "textAbend": "Die Esse ist kalt geblieben. Sie sitzt mit ihrem Glas am Amboss. „Im Wirtshaus reden sie mir zu viel“, sagt sie."
 }

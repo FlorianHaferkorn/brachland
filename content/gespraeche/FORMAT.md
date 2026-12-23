@@ -4,6 +4,7 @@ Zwei Dateien je Bewohner, kein Code. Lauffähiges Muster: `../../tests/vorlagen/
 
 1. `content/bewohner/<id>.json`: Plätze, Fußwege, Tagesabläufe, Bemerkungen. `ort` ist die ID aus `content/orte/` (`art: bewohner`).
 2. `content/gespraeche/<id>.json`: das Gespräch. `gespraech` in der ersten Datei nennt seine ID.
+   `fenster: true` dort heißt: Passt kein Einstieg außer dem letzten, öffnet das Ortsfenster (D919). Nötig, sobald er Aufträge vergibt oder tauscht. `drinnen: true` zeigt dabei seine Stube.
 3. Beide Dateien in die Tabelle ihres `_INDEX.md` eintragen, dann `npm run validate` und `tests/bewohner.test.ts`.
 
 ## Gespräch
@@ -22,6 +23,14 @@ Zwei Dateien je Bewohner, kein Code. Lauffähiges Muster: `../../tests/vorlagen/
 
 Eine Antwort, deren Ziel gerade nichts Neues zu sagen hat, steht nicht zur Wahl. Darum bekommt jede Frage, die öfter
 gestellt werden soll, mehrere Fassungen.
+
+## Rückkehrgespräch (D1103)
+
+Ein Einstieg mit `{ "art": "auftrag", "auftrag": …, "lage": "erfuellt" }`, vor allen anderen Einstiegen, führt auf
+`nach-<kürzel>-da`. Der Knoten, in dem gedankt wird, trägt die Folge `abschliessen` und nennt den Lohn. Wer vorher
+weggeht, holt ihn im Ortsfenster ab. Der Folgeauftrag kommt aus dem Gespräch, als Antwort mit `annehmen`; ist sein Ziel
+schon erreicht, springt eine zweite Antwort in sein Rückkehrgespräch. Absagen brauchen dann dieselbe Bedingung wie die
+Zusage, sonst sagt der Spieler ab, was er schon getan hat. Geprüft in `../../tests/rueckkehrgespraeche.test.ts`.
 
 ## Bedingungen (`wenn`, alle müssen gelten)
 

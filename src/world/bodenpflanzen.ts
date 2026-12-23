@@ -19,9 +19,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import KARTEN from '../../public/material/boden-karten.json';
 import type { Biom } from './osm.js';
-import { farnBestand } from './props.js';
+import { farnBestand, type WegTest } from './props.js';
 import { haeufung, kronenDeckung, naechsteKrone, type BaumRaster } from './streukarten.js';
+import { BODENLICHT_AN } from './echt.js';
 import { kachelGeometrie, kartenMaterial } from './efeukarten.js';
+import { mitDurchlicht } from './ortlicht.js';
 
 /** Radius, in dem Bodenpflanzen stehen; ab 75 % davon schrumpfen sie zum Rand hin. */
 export const BODEN_NAH = 40;
@@ -74,6 +76,11 @@ function waehle(wurf: number, gewichte: readonly number[]): number {
  * Matrizen der ortsfesten Saat. Die Auswahl im Kreis und die Zeichenreihenfolge bleiben gleich. */
 type Zellpflanze = { art: keyof BodenMatrizen; kachel: number; matrix: THREE.Matrix4 };
 export type BodenpflanzenCache = Map<number, Map<number, Zellpflanze[]>>;
+
+/** D1083: Jungfichten und Brombeeren wuchsen aus Straßen und Radspuren; gemieden war nur der Trittpfad. */
+export const pflanzensperre = (aufWeg: Pick<WegTest, 'zurWegkante'> & ((x: number, z: number) => boolean), tritt?: (x: number, z: number) => number) =>
+  // `aufWeg` allein schließt den Pflegestreifen am Haus ein; am Wegsaum soll es weiter wachsen.
+  (x: number, z: number): number => (aufWeg.zurWegkante ? aufWeg.zurWegkante(x, z) < .15 : aufWeg(x, z)) ? 1 : tritt?.(x, z) ?? 0;
 
 // D573. Die sichtbare Auswahl bleibt synchron. Der Vorlauf berechnet nur
 // fehlende Zellen im nächsten Rand und erzeugt keine zusätzlichen Instanzen.
@@ -235,6 +242,8 @@ export function buschGeometrie(kachel: number): THREE.BufferGeometry {
 export function bodenMaterial(atlas: 'bodenflach' | 'bodenbusch'): THREE.MeshStandardMaterial {
   const m = kartenMaterial(atlas, atlas === 'bodenflach' ? 0.5 : 0.6);
   const karten = m.onBeforeCompile;
+  // D1083: Die gekreuzten Karten sind senkrecht; mit ihrer Wandnormale stand jeder Trieb fast schwarz auf der besonnten Wiese.
+  const laub = BODENLICHT_AN && atlas === 'bodenbusch';
   m.onBeforeCompile = (shader, renderer) => {
     karten.call(m, shader, renderer);
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
@@ -243,8 +252,9 @@ export function bodenMaterial(atlas: 'bodenflach' | 'bodenbusch'): THREE.MeshSta
   vec3 bodenOrt = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   transformed *= 1.0 - smoothstep(${(BODEN_NAH * 0.75).toFixed(1)}, ${BODEN_NAH.toFixed(1)}, distance(bodenOrt, cameraPosition));
 #endif`);
+    if (laub) shader.fragmentShader = mitDurchlicht(shader.fragmentShader, true);
   };
-  m.customProgramCacheKey = () => `boden-${atlas}`;
+  m.customProgramCacheKey = () => `boden-${atlas}${laub ? '-laub' : ''}`;
   m.alphaToCoverage = true;
   return m;
 }

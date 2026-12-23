@@ -86,7 +86,7 @@ import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } 
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
 import { Hofkraut } from './Hofkraut.js';
 import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
-import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
+import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, pflanzensperre, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte } from '../world/efeukarten.js';
 import { baueWindMaterial, rindenLadekarten, windAusHoehe, setzeHimmelStaerke, type RollenSlot, type RindenArt } from '../world/windmaterial.js';
 import { BAUM_UEBERBLEND, UEBERBLEND_BAND, impostorGeometrie, impostorMaterial } from '../world/impostor.js';
@@ -179,6 +179,9 @@ import { wehrlager } from '../world/wehrlager.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
 import { useNahfigur } from './nahfigur.js';
+import { STEIGUNG_MAX, wandVoraus } from '../spieler/klettern.js';
+import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
+import { DECKUNGSCLIP, VIDEO_HELD } from '../spieler/videoclips.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
@@ -225,6 +228,7 @@ const BEWOHNER_ALT = new URLSearchParams(location.search).get('bewohner') === 'a
 const KEINE_CLIPS: THREE.AnimationClip[] = [];
 import type { KampfStand } from '../ui/Kampfanzeige.js';
 import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, gelaendeGeladen, meldeFertig, ladezeit } from './ladezeit.js';
+import { ANKUNFTSBLENDE, ANKUNFTSBLENDE_AN, BLENDE_FRIST_MS } from './ankunftsblende.js';
 import { TERRAIN_SICHT, NEUAUFBAU_AB, WEITE_WEIT, ATTRAPPE_AB, PROP_NEUBEWERTUNG } from './sichtweiten.js';
 import { buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet, waehleProps, type Findlingsbild, type PropAnkerCache, type PropStufe } from './propauswahl.js';
 import { regionaleVorkommen, vorkommenSaatId } from '../world/vorkommen-id.js';
@@ -787,6 +791,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
     const nah = sichtbareBauwerke(p.x, p.z)
       .sort((a, b) => Math.hypot(a.ursprung.x - p.x, a.ursprung.z - p.z) - Math.hypot(b.ursprung.x - p.x, b.ursprung.z - p.z))[0];
     setzeBodenHimmel(nah?.name ?? null);
+    if (ANKUNFTSBLENDE.zu) ANKUNFTSBLENDE.meldeTeil('boden', letzte.current.distanceTo(p) < NEUAUFBAU_AB);
     const baender = nachlauf.baender;
     if (KACHELNACHLAUF_AN && nachlauf.bodenFertig && nachlauf.baenderFertig && baender) {
       // Boden und Aufsätze bleiben bis zur gemeinsamen Freigabe auf ihrer alten Höhe.
@@ -795,7 +800,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
         for (const g of lauf.current.vorgeladen) g.dispose();
         lauf.current = null;
       }
-      const frist = performance.now() + KACHEL_FRIST_MS;
+      const frist = performance.now() + (ANKUNFTSBLENDE.zu ? BLENDE_FRIST_MS : KACHEL_FRIST_MS);
       if (!lauf.current) {
         if (!nachlauf.pegelNeu && letzte.current.distanceTo(p) < NEUAUFBAU_AB) return;
         nachlauf.pegelNeu = false;
@@ -803,7 +808,8 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
         const auswahl = kachelauswahl(kacheln, anker, beckenLod0);
         const vorgeladen: THREE.BufferGeometry[] = [];
         const vorladen: KachelVorladen = g => {
-          if (!upload.current?.ladeGrossenPuffer(g)) return false;
+          // Hinter der Blende stört kein Ruckler: Dann lädt die Bildausgabe die Puffer in einem Zug.
+          if (ANKUNFTSBLENDE.zu || !upload.current?.ladeGrossenPuffer(g)) return false;
           vorgeladen.push(g);
           return true;
         };
@@ -940,6 +946,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
     const weg = wegTest(welt, feld, undefined, undefined, randbewuchs, HANGWIESE_AN || moor || talflur, undefined, feldweg);
     return moor ? mitMoorhuettenboden(weg, welt, feld) : weg;
   }, [welt, feld, randbewuchs, moor, talflur, strassen]);
+  const bodenSperre = useMemo(() => pflanzensperre(aufWeg, feld.trittweg?.deckung), [aufWeg, feld]);
   const streuStandort = useMemo(() => {
     if ((!moor && !talflur) || !aufWeg.zurWegkante) return undefined;
     return wegstreuStandort(aufWeg.zurWegkante, feld.wasserTiefe, talflur ? wiesenbereich?.rahmen : undefined);
@@ -1068,7 +1075,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
       <LodTerrain zwischen={zwischen} abfluss={abfluss} moor={moor} feld={feld} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf}
                   wiesenbereich={wiesenbereich} beckenLod0={beckenLod0} becken={becken} beckenMaterial={wasserMaterial} beckenLive={beckenLive} />
       {STREU_AN && kronen && <StreuSchicht hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} standort={streuStandort} />}
-      {BODEN_AN && kronen && <BodenSchicht trittweg={feld.trittweg} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
+      {BODEN_AN && kronen && <BodenSchicht gesperrt={bodenSperre} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
 
       {krautort && <Suspense fallback={null}><Hofkraut ort={krautort} ziel={ziel} /></Suspense>}
       <LodBaender welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
@@ -1404,8 +1411,9 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
   }, [nachlauf, baue]);
 
   useFrame(() => {
-    if (KACHELNACHLAUF_AN && nachlauf.bodenFertig && nachlauf.baenderFertig && nachlauf.baender) return;
     const p = ziel.current?.position;
+    if (p && ANKUNFTSBLENDE.zu) ANKUNFTSBLENDE.meldeTeil('baender', letzte.current.distanceTo(p) < NEUAUFBAU_AB);
+    if (KACHELNACHLAUF_AN && nachlauf.bodenFertig && nachlauf.baenderFertig && nachlauf.baender) return;
     if (!p || letzte.current.distanceTo(p) < NEUAUFBAU_AB) return;
     fülleKachelbau(baue(kachelauswahl(kacheln, p, beckenLod0), false, p), Infinity)?.();
   });
@@ -1575,13 +1583,13 @@ function StreuSchicht({ hoeheAn, biomAn, ziel, baeume, standort }: {
 let bodenFlachMaterial: THREE.MeshStandardMaterial | null = null;
 let bodenBuschMaterial: THREE.MeshStandardMaterial | null = null;
 
-function BodenSchicht({ hoeheAn, biomAn, ziel, baeume, trittweg }: {
-  trittweg?: HoehenFeld['trittweg'];
+function BodenSchicht({ hoeheAn, biomAn, ziel, baeume, gesperrt }: {
+  gesperrt: (x: number, z: number) => number;
   hoeheAn: (x: number, z: number) => number; biomAn: TerrainErgebnis['biomAn'];
   ziel: React.RefObject<THREE.Object3D | null>; baeume: BaumRaster;
 }) {
   const zellcache = useMemo(() => BODENZELLEN_MERKEN || WEHR_BODENPUFFER ? new Map() as BodenpflanzenCache : undefined,
-    [baeume, biomAn, hoeheAn, trittweg]);
+    [baeume, biomAn, hoeheAn, gesperrt]);
   const [matrizen, setMatrizen] = useState<BodenMatrizen>({ flach: [[], [], [], []], busch: [[], [], [], []] });
   const fenster = useMemo(() => ({mitte: new THREE.Vector2(Infinity, Infinity), zuletzt: -Infinity,
     vorrat: undefined as BodenVorrat | undefined, vorlauf: null as ReturnType<typeof bodenVorlauf> | null}), [zellcache]);
@@ -1597,11 +1605,11 @@ function BodenSchicht({ hoeheAn, biomAn, ziel, baeume, trittweg }: {
       if (Math.hypot(fenster.mitte.x - p.x, fenster.mitte.y - p.z) >= 8) {
         fenster.mitte.set(p.x, p.z);
         setMatrizen(ausVorrat(fenster.vorrat, p.x, p.z, BODEN_NAH + 8)
-          ?? bodenMatrizen(p.x, p.z, BODEN_NAH + 8, hoeheAn, biomAn, baeume, zellcache, trittweg?.deckung));
+          ?? bodenMatrizen(p.x, p.z, BODEN_NAH + 8, hoeheAn, biomAn, baeume, zellcache, gesperrt));
         // Acht Meter bis zum Nachziehen plus vier Meter für das Prüfintervall.
         // Auch beim Versetzen wird der sichtbare Kreis stets vollständig erzeugt.
         if (WEHR_BODENPUFFER && zellcache) fenster.vorlauf = bodenVorlauf(p.x, p.z, BODEN_NAH + 20,
-          hoeheAn, biomAn, baeume, zellcache, trittweg?.deckung);
+          hoeheAn, biomAn, baeume, zellcache, gesperrt);
         return;
       }
     }
@@ -4793,8 +4801,6 @@ const KLETTERN_VOR = 0.55;
  * sich das Rauschen heraus und übrig bleibt die Geländeform.
  */
 const TAST_WEITE = 1.4;
-/** Erst ab dieser Stufenhöhe wird geklettert — darunter steigt man einfach hoch. */
-const KLETTER_STUFE = 0.9;
 /**
  * Steiler als das geht zu Fuß nicht mehr.
  *
@@ -4804,11 +4810,9 @@ const KLETTER_STUFE = 0.9;
  * könnte. Eine Kletterfähigkeit einzubauen, ohne das zu ändern, hätte eine Taste
  * für etwas ergänzt, das man ohnehin schon konnte.
  *
- * 40° liegt knapp unter `KLIPPE_AB_GRAD` (41°). Damit gilt: Wo eine Felsplatte
- * steht, muss geklettert werden — und nur da.
+ * Die Grenze selbst (`STEIGUNG_MAX`) steht seit D954 in `spieler/klettern.ts` und ist
+ * gleich `KLIPPE_AB_GRAD`: Wo eine Felsplatte steht, muss geklettert werden — und nur da.
  */
-const GEHEN_MAX_GRAD = 40;
-const STEIGUNG_MAX = Math.tan(GEHEN_MAX_GRAD * Math.PI / 180);
 const REIT_STEIGUNG_MAX = Math.tan(REIT_MAX_GRAD * Math.PI / 180);
 
 /**
@@ -4977,7 +4981,9 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     if (sprintAktiv) sprintAktiv.current = false;
     const p = ziel.current?.position;
     if (!p) return;
+    ANKUNFTSBLENDE.schritt(performance.now());
     if (sprung?.current) {
+      if (ANKUNFTSBLENDE_AN) ANKUNFTSBLENDE.schliesse(performance.now());
       const [sx, sz, sb] = sprung.current;
       sprung.current = null;
       schritt.current.laufwinkel = 0;
@@ -5007,7 +5013,7 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     kampfbewegung.seit = e0.seit;
     kampfbewegung.rennen = e0.rennen;
     // D864: Im Gespräch läuft das Bild weiter, die Spielfigur steht.
-    const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null;
+    const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null || ANKUNFTSBLENDE.zu;
     const zielt = kampfZielt?.current ?? false;
     const e = sperre ? { ...e0, vor: 0, seit: 0, springen: false, rennen: false } : e0;
     if (sperre) e0.springen = false;
@@ -5085,16 +5091,13 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
 
     const grenze = reitet.current ? REIT_STEIGUNG_MAX : STEIGUNG_MAX;
 
-    // Klettern: nach vorne drücken, eine Wand vor sich, Ausdauer übrig. Der
-    // Schwellwert ist beim Weiterklettern niedriger als beim Ansetzen — sonst
-    // bricht der Aufstieg an jedem Absatz ab und die Figur fällt zurück.
+    // Klettern: nach vorne drücken, eine Wand vor sich (`spieler/klettern.ts`), Ausdauer übrig.
     //
     // Im Sattel und im Wasser wird nicht geklettert: Beides sind Zustände, in
     // denen man keine Hand frei hat.
-    const schwelle = klettert.current ? -0.25 : KLETTER_STUFE;
     klettert.current = !reitet.current && !watet && !schwimmt
-      && laenge > 0.3 && e.vor > 0.3 && stufe > schwelle
-      && steigung > STEIGUNG_MAX && reicht(ausdauer.current);
+      && laenge > 0.3 && e.vor > 0.3
+      && wandVoraus(klettert.current, steigung, stufe) && reicht(ausdauer.current);
 
     // ---- Gleiten -----------------------------------------------------------
     // Muss VOR der waagerechten Bewegung stehen: Am Gleiter gilt ein eigenes
@@ -5637,7 +5640,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   /** Geländehöhe für die Füsse (D214). Ohne sie bleiben die Füsse, wo der Clip sie hinsetzt. */
   hoeheAn?: (x: number, z: number) => number;
   /** Schmiedestufen (D178): Stufe 1–2 heller geschliffen, Stufe 3 ein anderes Modell. */
-  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein' };
+  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein'; fehlt?: readonly string[] };
   /** Kampfzustand (D167): Schlag, Rolle, Treffer, Fall als Clip. Ohne Kampf null. */
   kampf?: React.RefObject<KampfFigur | null>;
   schritt: React.RefObject<Laufschritt>;
@@ -5654,7 +5657,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   const wahl = useHeldWahl();
   const held = !!wahl && !ALTE_FIGUR;
   const { scene, animations: eigeneClips } = useGLTF(held ? gestaltPfad(wahl!) : '/figuren/wanderin.glb');
-  const heldClips = useGLTF(held ? HELD_CLIPS : '/figuren/wanderin.glb').animations;
+  const heldClips = nutzeVideoclips(useGLTF(held ? HELD_CLIPS : '/figuren/wanderin.glb').animations, VIDEO_HELD);
   const animations = held ? heldClips : eigeneClips;
   const trage = useMemo(() => (held ? baueTragehaltung(scene, heldClips, 'l') : null), [held, scene, heldClips]);
   const alteWaffenClips = useWaffenClips();
@@ -6058,7 +6061,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D184: Was nicht in der Hand ist, hängt am Körper — Speer und Axt über Kreuz am Rücken, Klinge am Gürtel.
     for (const art of ['klinge', 'axt', 'speer'] as const) {
       const r = waffen.ruecken[art];
-      if (r) r.visible = !reittier && handwaffe !== art;
+      if (r) r.visible = !reittier && handwaffe !== art && !waffenStufen?.fehlt?.includes(art);
     }
     const { phase, tempo, wasser } = schritt.current;
     const wasserpose = wasserHaltung.current;
@@ -6095,7 +6098,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         // keinen Griff-Clip (offen, D414); der gehobene Arm ist die nächste vorhandene Haltung.
         const w = k.waffe ?? 'klinge';
         const griff = k.phase === 'reinigen' ? aktionen(GRIFFCLIP, true) : null;
-        const b = griff ?? aktionen(BLOCKCLIP[w], true)!;
+        const b = griff ?? (w === 'klinge' && k.deckungsart ? aktionen(DECKUNGSCLIP[k.deckungsart], true) : null) ?? aktionen(BLOCKCLIP[w], true)!;
         // Die Deckung hebt doppelt so schnell, wie der Clip sie zeigt (D173); der Griff läuft, wie er gebaut ist.
         b.clampWhenFinished = true; b.timeScale = griff ? 1 : 2;
         ziel = b; blende = 0.06; art = 'block';
@@ -7012,7 +7015,7 @@ export interface RegionsSzeneProps {
   kleidung?: Readonly<Kleidungswerte>;
   kampfFlasche?: { schlucke: number; staerke: number; onSchluck: () => void; nachheilung?: { anteil: number; dauerS: number; schlucke: number } };
   /** Schmiedestufen der Waffen (D177). */
-  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein' };
+  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein'; fehlt?: readonly string[] };
   /** Begegnung bei Nacht (D179). */
   kampfNacht?: boolean;
   /** D355: Richtungskampf an/aus aus dem Spielstand. */

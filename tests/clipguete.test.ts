@@ -55,6 +55,7 @@ function pruefe(name: string, ok: boolean, hinweis = '') {
 }
 const DATEI = process.env.GLB ?? 'public/figuren/held/held-clips.glb';
 const FREMD = !!process.env.GLB;          // eine andere Datei: nur messen, was sie trägt
+const DAZU = process.env.DAZU;            // D953: Clips dieser Datei ersetzen die gleichnamigen, wie `spieler/videoclips.ts`
 const BERICHT = !!process.env.BERICHT;
 
 const marken = Clipmarken.parse(JSON.parse(readFileSync('content/clipmarken.json', 'utf8')));
@@ -96,7 +97,7 @@ const lies = (a: { getCount(): number; getElementSize(): number; getElement(i: n
   return f;
 };
 const clips = new Map<string, THREE.AnimationClip>();
-for (const a of doc.getRoot().listAnimations()) {
+for (const a of [...doc.getRoot().listAnimations(), ...(DAZU ? (await io.read(DAZU)).getRoot().listAnimations() : [])]) {
   const spuren: THREE.KeyframeTrack[] = [];
   for (const c of a.listChannels()) {
     const s = c.getSampler()!, ziel = c.getTargetNode()!.getName(), pfad = c.getTargetPath();
@@ -477,6 +478,6 @@ if (!FREMD) for (const [alt, neu] of [['Run', 'Koerper_Laufschritt'], ['Roll', '
 if (BERICHT) console.log('  ' + zeilen.join('\n  '));
 void BODEN;
 
-console.log(`\nBewegung — ${Object.keys(marken.clips).length} Clips mit Marken (${DATEI})`);
+console.log(`\nBewegung — ${Object.keys(marken.clips).length} Clips mit Marken (${DATEI}${DAZU ? ` + ${DAZU}` : ''})`);
 console.log(`${bestanden} bestanden, ${gefallen} fehlgeschlagen`);
 if (gefallen) process.exit(1);

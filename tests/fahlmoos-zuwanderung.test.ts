@@ -213,7 +213,7 @@ test('Karte zählt nur bestätigte Rasten und zeigt ausschließlich erreichbare,
   ok(nachNah.includes('350') && !nachNah.includes('240') && nachNah.includes('1/2'));
   const nachFern = weg({ ...dritt, gereinigt: [fern.id] });
   ok(nachFern.includes('240') && !nachFern.includes('350') && nachFern.includes('1/2'));
-  ok(weg({ ...dritt, gereinigt: [nah.id, fern.id] }).includes('Holt bei Hinterauer'));
+  ok(weg({ ...dritt, gereinigt: [nah.id, fern.id] }).includes('Holen Sie bei Hinterauer'));
   ok(weg({ ...start, geheilt: ['flussvater'] }).includes('keine mehr'));
   ok(weg({ ...start, gefangen: start.besiegt, besiegt: [] }).includes('zurück ins Œntal'));
 });

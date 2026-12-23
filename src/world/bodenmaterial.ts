@@ -18,7 +18,7 @@
  */
 import { FELDWEG_FERNE_GLSL } from './feldwegrelief.js';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
-import { BACHPLATZ_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
+import { BACHPLATZ_AN, BODENLICHT_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
 import * as THREE from 'three';
 import { BAUWERKE } from './bauwerke.js';
 import { auswaschungGlsl, abflussUhr } from './hausabfluss.js';
@@ -541,7 +541,15 @@ ${BODEN_POM_GLSL}
   vec4 sWald = scanLesen(uWaldbodenFarbe, uvWald, scanWechsel, true);
   vec4 sSchutt = scanLesen(uSchuttFarbe, uvSchutt, scanWechsel, true);
 #endif
-  // Auch eine ungewichtete Felshöhe kann das Maximum der Höhenmischung
+${BODENLICHT_AN ? `  // D1083: Die Scans wiederholen sich alle paar Meter. Am flachen Blick reihten sich die Kacheln zu Rippen quer über den Hang;
+  // ab 18 m laufen sie deshalb in ihren Mittelton aus (Fels ab 35 m), die Flecken kommen dort aus dem ortsfesten Rauschen.
+  float kachelferne = smoothstep(18.0, 60.0, length(vViewPosition)), felsferne = smoothstep(35.0, 120.0, length(vViewPosition));
+  if (kachelferne > 0.0) {
+    sWiese = mix(sWiese, textureLod(uWieseFarbe, vec2(.5), 16.0), .9 * kachelferne);
+    sWald = mix(sWald, textureLod(uWaldbodenFarbe, vec2(.5), 16.0), .9 * kachelferne);
+    sSchutt = mix(sSchutt, textureLod(uSchuttFarbe, vec2(.5), 16.0), .9 * kachelferne);
+  }
+` : ''}  // Auch eine ungewichtete Felshöhe kann das Maximum der Höhenmischung
   // anheben. Nur überspringen, wenn eine andere Höhe sicher über 0,6 liegt
   // (maximale Scan-Höhe bei Gewicht null, mit Reserve für die Achsenmischung).
   vec3 hoehen = scanGewicht.xyz + vec3(sWiese.a, sWald.a, sSchutt.a) * 0.6;
@@ -552,7 +560,8 @@ ${FELS_POM_GLSL}
     sFels = textureGrad(uFelsFarbe, felsUv.zy, felsDx.zy, felsDy.zy) * felsAchse.x
           + textureGrad(uFelsFarbe, felsUv.xz, felsDx.xz, felsDy.xz) * felsAchse.y
           + textureGrad(uFelsFarbe, felsUv.xy, felsDx.xy, felsDy.xy) * felsAchse.z;
-  }
+${BODENLICHT_AN ? `    sFels = mix(sFels, textureLod(uFelsFarbe, vec2(.5), 16.0), .8 * felsferne);
+` : ''}  }
   vec4 scanHoehe = scanGewicht + vec4(sWiese.a, sWald.a, sSchutt.a, sFels.a) * 0.6;
   float scanOben = max(max(scanHoehe.x, scanHoehe.y), max(scanHoehe.z, scanHoehe.w)) - 0.25;
   scanGewicht = max(scanHoehe - scanOben, 0.0) * step(0.001, scanGewicht);
@@ -708,17 +717,22 @@ const SUBSTRAT_BODEN = /* glsl */ `
 
 const DETAIL_GLSL = /* glsl */ `
   float detailNah = 1.0 - smoothstep(80.0, 180.0, length(vViewPosition));
-  vec3 detailW = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, scanGewicht.x, detailNah)
+${BODENLICHT_AN ? `  float lagenNah = detailNah * step(kachelferne, .999);
+  vec3 lagenN = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, scanGewicht.x, lagenNah)
+              + scanNormalenbeitrag(uWaldbodenNormal, uvWald, scanWechsel, scanBasis, scanGewicht.y, lagenNah)
+              + scanNormalenbeitrag(uSchuttNormal, uvSchutt, scanWechsel, scanBasis, scanGewicht.z, lagenNah);
+  vec3 detailW = mix(lagenN, scanBasis * (scanGewicht.x + scanGewicht.y + scanGewicht.z), kachelferne);
+` : `  vec3 detailW = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, scanGewicht.x, detailNah)
                + scanNormalenbeitrag(uWaldbodenNormal, uvWald, scanWechsel, scanBasis, scanGewicht.y, detailNah)
                + scanNormalenbeitrag(uSchuttNormal, uvSchutt, scanWechsel, scanBasis, scanGewicht.z, detailNah);
-  if (detailNah > 0.0 && scanGewicht.w > 0.0) {
+`}  if (detailNah > 0.0 && scanGewicht.w > 0.0) {
     vec3 tX = textureGrad(uFelsNormal, felsUv.zy, felsDx.zy, felsDy.zy).xyz * 2.0 - 1.0;
     vec3 tY = textureGrad(uFelsNormal, felsUv.xz, felsDx.xz, felsDy.xz).xyz * 2.0 - 1.0;
     vec3 tZ = textureGrad(uFelsNormal, felsUv.xy, felsDx.xy, felsDy.xy).xyz * 2.0 - 1.0;
     tX = vec3(tX.xy + scanBasis.zy, abs(tX.z) * scanBasis.x);
     tY = vec3(tY.xy + scanBasis.xz, abs(tY.z) * scanBasis.y);
     tZ = vec3(tZ.xy + scanBasis.xy, abs(tZ.z) * scanBasis.z);
-    detailW += normalize(tX.zyx * felsAchse.x + tY.xzy * felsAchse.y + tZ.xyz * felsAchse.z) * scanGewicht.w;
+    detailW += ${BODENLICHT_AN ? 'mix(' : ''}normalize(tX.zyx * felsAchse.x + tY.xzy * felsAchse.y + tZ.xyz * felsAchse.z)${BODENLICHT_AN ? ', scanBasis, .8 * felsferne)' : ''} * scanGewicht.w;
   }
   if (detailNah > 0.0) normal += mat3(viewMatrix) * (normalize(detailW) - scanBasis) * detailNah;
   normal = normalize(normal);

@@ -24,7 +24,7 @@ test('Nach beiden Wegen zum Flussvater leitet die Karte über die Kirche bis zum
   for (const besiegt of [[], ['regent:flussvater']]) {
     const stand = { ...tal, besiegt };
     match(weg(stand, 3000)!.text, /Werkstor.*Westufer.*Saal.*Kirche am Nordhang/);
-    match(weg({ ...stand, orte: [kirche.id] }, 220)!.text, /Nordosten.*ostwärts/);
+    match(weg({ ...stand, orte: [kirche.id] }, 220)!.text, /Nordosten.*nach Osten/);
     match(weg(stand, 2)!.text, /Hinüber ins Fahlmoos/);
   }
 });
@@ -43,7 +43,7 @@ test('Nach dem Bericht im Moor führt der Rückweg am Nordrand zur Kirche und en
     ...tal, geheilt: [oental.regent, moor.regent], letzteZuflucht: 'torfstadel',
     auftraege: { ...tal.auftraege, 'wenn-die-brutwaerme-nachlaesst': 'abgeholt' },
   };
-  match(weg(heim, ANKUNFT_ABSTAND)!.text, /westwärts.*Kirche am Nordhang/);
+  match(weg(heim, ANKUNFT_ABSTAND)!.text, /Südwesten bis zum Hang.*rechts am Hang.*Kirche am Nordhang/);
   equal(weg(heim, 550), undefined);
   equal(weg({ ...heim, letzteZuflucht: kirche.id }, 218), undefined);
 });

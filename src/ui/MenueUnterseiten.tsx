@@ -154,12 +154,12 @@ export function MenueSpielstandFrage({ frage, wartet, fehler, abbrechen, bestaet
     <section style={{ ...ZEILE, display: 'block', maxWidth: 460, padding: 18 }}>
       <h2 id="spielstand-frage" style={{ marginTop: 0 }}>{titel}</h2>
       <p id="spielstand-folge">{fortsetzen
-        ? `Du wechselst von Platz ${frage.quelle} zu Platz ${frage.platz}.${frage.region ? ` Zuletzt angezeigt: ${frage.region}.` : ''}`
+        ? `Sie wechseln von Platz ${frage.quelle} zu Platz ${frage.platz}.${frage.region ? ` Zuletzt angezeigt: ${frage.region}.` : ''}`
         : leerstart
-          ? `Auf Platz ${frage.platz} ein neues Spiel beginnen? Dein bisheriges Spiel bleibt auf Platz ${frage.quelle}.`
+          ? `Auf Platz ${frage.platz} ein neues Spiel beginnen? Ihr bisheriges Spiel bleibt auf Platz ${frage.quelle}.`
           : <>{neu ? 'Ist der Platz belegt, wird der bisherige Stand durch ein neues Spiel ersetzt.'
           : 'Dadurch wird der Spielstand auf diesem Platz gelöscht.'}{' '}
-          {frage.stufe === 1 ? 'Möchtest du fortfahren?' : 'Bestätige die Aktion für diesen Platz.'}</>}</p>
+          {frage.stufe === 1 ? 'Möchten Sie fortfahren?' : 'Bestätigen Sie die Aktion für diesen Platz.'}</>}</p>
       {fehler && <p id="spielstand-fehler" role="alert" style={{ color: '#ffceb9' }}>{fehler}</p>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <button type="button" style={MENUEKNOPF} data-menue-fokus="abbrechen" disabled={wartet}

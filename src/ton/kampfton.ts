@@ -175,7 +175,7 @@ export function spieleKampfton(e: KampfEreignis, verzoegerung = 0): void {
   // D821: auch ohne Ton (stumm, ohne Gerät) lesbar.
   if (e.art === 'parade') meldeUntertitel('Klirren — pariert', 4);
   else if (e.art === 'block') meldeUntertitel('Dumpfer Schlag — abgefangen', 4);
-  else if (e.art === 'erlitten') meldeUntertitel('Treffer — du wirst getroffen', 4);
+  else if (e.art === 'erlitten') meldeUntertitel('Treffer — Sie werden getroffen', 4);
   const c = kontext();
   if (!c || !bus || c.state !== 'running') return;
   const plan = planeKlang(e, Math.random, zuletzt);

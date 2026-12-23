@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "dorf-wirt",
   "titel": "Was der Tresen weiß",
-  "text": "Der letzte hier hat vom Absetzbecken geredet und kam nicht wieder. Gehen Sie über den Hang nach Nordwesten zur Feldscheune am Waldrand, dann nordostwärts zum Schuppen am Nordufer. Von dort geht es nordwestwärts zum Absetzbecken. Gehen Sie vom Südostufer ins Wasser, bis Sie die Tafel lesen können. Ich zahle in Tee.",
+  "text": "Im Absetzbecken liegt eine Tafel, und wir streiten schon ewig, was draufsteht. Am Dienstag ist einer hin und nicht mehr gekommen. Über den Hang zur Feldscheune am Waldrand, runter zum Schuppen am Nordufer, gleich dahinter ist das Absetzbecken. Auf der Schuppenseite ins Wasser, dann können Sie die Tafel lesen.",
   "ziel": { "art": "finde", "fragment": "absetzbecken" },
   "belohnung": { "kraeutersud": 2, "wasserprobe-quell": 1 }
 }

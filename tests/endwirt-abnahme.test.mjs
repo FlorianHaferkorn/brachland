@@ -119,7 +119,7 @@ test('der Rückzugsbeobachter sichert den Ort beim Übergang und verlangt die ec
     cancelAnimationFrame: () => {},
   });
   try {
-    const meldung = 'Du hast den Kampf verlassen.';
+    const meldung = 'Sie haben den Kampf verlassen.';
     const spur = beobachteEndwirtRueckzug(figur, meldung);
     hud = null;
     status = [{ textContent: 'Andere Meldung' }];

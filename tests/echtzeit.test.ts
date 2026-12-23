@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
  * `UEBUNGSGEGNER` dreht, bekommt hier gesagt, ob das Spiel dabei kaputtgeht.
  */
 import {
-  WACHWOLF, denkeGegner,
+  WACHWOLF, denkeGegner, randAbstand,
   SPIELERIN, UEBUNGSGEGNER, SCHRITT, ZIELEN,
   neuerKaempfer, setzeSchlagAn, setzeRolleAn, kannSchlagen, kannRollen,
   imBogen, loeseTreffer, schrittKaempfer, simuliere, waehleZiel, blickAuf, vorwaerts,
@@ -1005,6 +1005,16 @@ console.log(`  Leichte Kette (mit Abbruch)          ${kettenWerte}`);
     const s = neuerKaempfer('s', SPIELERIN, 0, 0, 0), g = neuerKaempfer('g', werte, 0, -6, Math.PI); let t = 0; g.posten = { x: 0, z: 0 };
     while (t < 10 && g.phase === 'bereit') { g.seitSchlag += SCHRITT; denkeGegner(g, s, SCHRITT, aus(kreise)); t += SCHRITT; }
     pruefe(`${art} kommt um: ${name}`, t < 10, `${t.toFixed(1)} s, bei ${g.x.toFixed(1)}/${g.z.toFixed(1)}`);
+  }
+}
+{ // D952: Nach dem tödlichen Biss tritt der Gegner von der Liegenden zurück, statt in ihr zu stehen.
+  for (const [art, werte] of [['Wolf', WOLF], ['Wachwolf', WACHWOLF], ['Wegelagerer', WEGELAGERER]] as const) for (const abstand of [0, 0.4, 1.2, 6]) {
+    const s = neuerKaempfer('s', SPIELERIN, 0, 0, 0), g = neuerKaempfer('g', werte, 0, -abstand, Math.PI);
+    s.leben = 0; s.phase = 'gefallen';
+    const w: Kampfwelt = { spielerin: s, gegner: [g], ziel: null }; let groesster = 0;
+    for (let t = 0; t < 4; t += SCHRITT) { const x = g.x, z = g.z; simuliere(w, SCHRITT); groesster = Math.max(groesster, Math.hypot(g.x - x, g.z - z) / SCHRITT); }
+    pruefe(`${art} aus ${abstand} m räumt die Gefallene`, randAbstand(s, g) >= 1.49 && s.phase === 'gefallen', `Rand ${randAbstand(s, g).toFixed(2)} m`);
+    pruefe(`${art} aus ${abstand} m geht dabei ruhig`, groesster <= 1.2 && (abstand < 6 || Math.abs(g.z + 6) < 1e-6), `${groesster.toFixed(2)} m/s`);
   }
 }
 console.log(`\n${bestanden} bestanden, ${gefallen} fehlgeschlagen`);

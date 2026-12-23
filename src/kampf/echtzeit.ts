@@ -343,8 +343,22 @@ export const PARADE = 0.15;
 export const DECKUNG_KOSTEN = 0.5;
 export const PARADE_BETAEUBT = 0.45;
 
-/** Waffe wechseln — nur aus dem Stand, nie mitten im Schlag oder in der Rolle. */
+/** D914: Was gelernte Techniken im Kampf ändern (`content/techniken.json` `kampf`). Ohne Angabe wie bisher. */
+export interface Kampftechnik {
+  /** Nachsetzen: Nach einer Parade trifft der nächste leichte Schlag die Haltung so viel härter, wenn er rechtzeitig sitzt. */
+  haltungNachParade?: number; nachParadeS?: number;
+  /** Wechsel im Fluss: Die Waffe lässt sich auch in der Erholung wechseln. */
+  wechselInErholung?: boolean;
+}
+
+/** Waffe wechseln — aus dem Stand, mit der Technik auch in der Erholung, nie mitten im Schlag oder in der Rolle. */
 export function ruesteAus(k: Kaempfer, art: WaffenArt): boolean {
+  if (k.phase === 'erholung' && k.technik?.wechselInErholung) {
+    // Die Erholung des alten Schlags läuft zu Ende (`k.schlag` bleibt), die Kette beginnt mit der neuen Waffe von vorn.
+    k.werte = { ...k.werte, schlag: WAFFEN[art].schlag };
+    k.kombo = -1; k.waffe = art;
+    return true;
+  }
   if (k.phase !== 'bereit') return false;
   k.werte = { ...k.werte, schlag: WAFFEN[art].schlag };
   k.schlag = WAFFEN[art].schlag;
@@ -542,6 +556,10 @@ export interface Kaempfer {
   gelesen?: Linie[];
   /** Schadensfaktor der geschmiedeten Waffe (D177, `spiel/schmiede.ts`); ohne Angabe 1. */
   schadenFaktor?: number;
+  /** D914: gelernte Techniken der Spielfigur. */
+  technik?: Kampftechnik;
+  /** D914: Sekunden, die nach einer Parade noch zum Nachsetzen bleiben. */
+  nachsatz?: number;
   /** Dauer der laufenden Betäubung, wenn sie nicht `werte.betaeubt` ist (Parade, D173). */
   betaeubtFuer?: number;
   /** D182: Sekunden seit dem letzten Wurf (`wirft`) — darunter `WURF_SPERRE` wirft ihn nichts. */
@@ -857,6 +875,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
         // D791: Die Wachlinie lebt vom Takt — pariert hakt sie, und die Marke findet sie offen.
         betaeube(a, a.werte.wache?.haken ?? PARADE_BETAEUBT);
         if (a.werte.wache) a.gestellt = true;
+        if (z.technik?.haltungNachParade) z.nachsatz = z.technik.nachParadeS ?? 2;
         if (z.element) z.ladung = Math.min(1, (z.ladung ?? 0) + LADUNG.parade);
         raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: false, toedlich: false, ausgewichen: false,
           geblockt: true, pariert: true, linie });
@@ -881,7 +900,9 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
     // D795: Und nur, wenn die Spielerin vorher von ihr abgelassen hat (`ablassen`) — blindes Weiterhämmern tötete sie
     // sonst 0,1–1,3 s nach dem Aufstehen, das war keine Entscheidung.
     if (z.werte.wache && (!z.hinkt || z.seitTreffer < z.werte.wache.ablassen)) z.leben = Math.max(1, z.leben);
-    z.haltung -= s.haltungsschaden * f * (stein ? BRUCH.haltung : 1);
+    const nachgesetzt = (a.nachsatz ?? 0) > 0 && !istSchwer(s);
+    z.haltung -= s.haltungsschaden * f * (stein ? BRUCH.haltung : 1) * (nachgesetzt ? a.technik?.haltungNachParade ?? 1 : 1);
+    if (nachgesetzt) a.nachsatz = 0;
     if (stein && z.werte.mensch) { z.deckung = undefined; z.gelesen = []; }
     // D174: Ein Mensch liest — dreimal dieselbe Linie, dann deckt er sie; sonst wechselt er weg.
     if (z.werte.mensch && linie && z.aufgegeben === undefined) {
@@ -983,6 +1004,7 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   const w = k.werte;
   k.seitTreffer += dt;
   if (k.seitWurf !== undefined) k.seitWurf += dt;
+  if (k.nachsatz) k.nachsatz = Math.max(0, k.nachsatz - dt);
   k.seitSchlag += dt;
   // Die Uhr des Puffers steht, solange der eigene Schwung läuft und noch nicht abbrechbar ist (D171,
   // im Bild gefunden): Bei der Axt lagen 0,77 s zwischen Druck und Abbruchpunkt — ein Druck im
@@ -1060,7 +1082,8 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
  * die Lücke, in die eine Seitwärtsrolle fällt.
  */
 export function denkeGegner(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber, darf = true, platz?: number): void {
-  if (g.phase === 'gefallen' || s.phase === 'gefallen') return;
+  if (g.phase === 'gefallen') return;
+  if (s.phase === 'gefallen') { raeumeGefallene(g, s, dt, schiebe); return; }
   if (g.aufgegeben !== undefined) { weicheZurueck(g, s, dt, schiebe); return; }
   if (g.werte.wache) { denkeWache(g, s, dt, schiebe); return; }
   const dx = s.x - g.x, dz = s.z - g.z;
@@ -1681,6 +1704,25 @@ export function imKampf(k: Kaempfer): boolean {
 export function gibAuf(k: Kaempfer): void {
   k.aufgegeben = 0; k.folge = []; k.deckung = undefined; k.gelesen = []; k.puffer = null;
 }
+
+/**
+ * D952: Der Kampf ist entschieden. Wer noch dort steht, wo die Gefallene liegt, tritt zurück, sie im Blick, statt in ihr
+ * zu stehen. Ohne Einfluss auf den Ausgang: Geschlagen ist sie da schon.
+ */
+function raeumeGefallene(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber): void {
+  if (g.phase !== 'bereit') return;
+  const dx = s.x - g.x, dz = s.z - g.z, d = Math.hypot(dx, dz), [bx, bz] = vorwaerts(g.blick);
+  const tief = LIEGEN.halb - randAbstand(s, g);
+  if (tief <= 1e-3) return;
+  if (d > 1e-6) drehe(g, blickAuf(g.x, g.z, s.x, s.z), GEGNER_KI.drehrate, dt);
+  const w = Math.min(LIEGEN.rueckzug * dt, tief), n = d > 1e-6 ? 1 / d : 0;
+  geheUm(g, (n ? -dx * n : -bx) * w, (n ? -dz * n : -bz) * w, schiebe);
+}
+/**
+ * `halb`: freier Rand um ihre Mitte, m. Die Liegende reicht 0,92 m weit (Hand, gemessen am Clip `Death`), die Schnauze des
+ * Wolfs ragt 0,5 m über seine Trefferpille hinaus (gemessen am Modell), dazu etwas Luft. `rueckzug`: ruhiger Schritt, m/s.
+ */
+const LIEGEN = { halb: 1.5, rueckzug: 1.1 };
 
 /** Wer aufgab, weicht zurück, die Spielerin im Blick, bis er `abstand` m von ihrem Rand steht. */
 function weicheZurueck(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber): void {

@@ -16,7 +16,7 @@ import { bemerkung } from './bemerkungen.js';
 import { Abendgang, baueGeleitgang, Standgang } from './fuehrung.js';
 import { BEWOHNER_AN, LAGE, Tagesgang, type Gang } from './gang.js';
 import { hoere, merke, mitBewohner, vonBewohner } from './gedaechtnis.js';
-import { antworte, beende, beginne, type Gespraechslauf, type Schritt } from './gespraech.js';
+import { antworte, beende, beginne, hatAnliegen, type Gespraechslauf, type Schritt } from './gespraech.js';
 import type { Aufenthalt, Punkt } from './tageslauf.js';
 import { Spieluhr } from './uhr.js';
 
@@ -119,8 +119,10 @@ export function benutzeBewohner(p: {
 
   /** Ansprechen. Falsch, wenn dieser Ort kein Gespräch hat — dann gilt das alte Ortsfenster. */
   const sprichAn = useCallback((id: string): boolean => {
-    const d = BEWOHNER_AN ? GESPRAECHE.get(BEWOHNER.get(id)?.gespraech ?? '') : undefined;
-    if (!d) return false;
+    const b = BEWOHNER_AN ? BEWOHNER.get(id) : undefined, d = GESPRAECHE.get(b?.gespraech ?? '');
+    if (!b || !d) return false;
+    // D919: Sonst wären seine übrigen Aufträge, Tausch und Schmiede nicht mehr erreichbar.
+    if (b.fenster && (STUECK || !hatAnliegen(d, augenblick(id)))) return false;
     setSatz(null);
     setze(id, ORTE.get(BEWOHNER.get(id)!.ort)?.name ?? id, beginne(d, augenblick(id)));
     return true;

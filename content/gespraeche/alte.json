@@ -1,0 +1,424 @@
+{
+  "id": "alte",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 4 (A-80). Führt einmal zum Auftrag „was-im-heft-steht“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 2 Aufträge.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-zahl-am-morgen",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-hasen-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-im-heft-steht",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-heft-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-im-heft-steht",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "opferstock"
+          }
+        },
+        {
+          "art": "tageszeit",
+          "von": 0.22,
+          "bis": 0.74
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Gehen Sie ein Stück auf die Seite, Sie stehen mir genau davor."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Vor was?“",
+          "nach": "hasen"
+        },
+        {
+          "text": "[Zur Seite gehen.]",
+          "nach": "danke"
+        }
+      ]
+    },
+    "danke": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Siebzehn. Gestern waren es mehr, aber gestern war auch kein Wind."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wofür zählen Sie die?“",
+          "nach": "wofuer"
+        },
+        {
+          "text": "[Mitzählen.]",
+          "nach": "mitzaehlen"
+        }
+      ]
+    },
+    "hasen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Vor den Hasen. Siebzehn. Gestern waren es mehr, aber gestern war auch kein Wind."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wofür zählen Sie die?“",
+          "nach": "wofuer"
+        },
+        {
+          "text": "[Mitzählen.]",
+          "nach": "mitzaehlen"
+        }
+      ]
+    },
+    "mitzaehlen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Fangen Sie links an, beim Pfosten. Und den mit dem halben Ohr nicht doppelt, der läuft immer herum."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wofür zählen Sie die?“",
+          "nach": "wofuer"
+        },
+        {
+          "text": "[Bis zum Ende zählen und gehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "wofuer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das mache ich schon immer. Früher hab ich es auch aufgeschrieben, aber das geht nicht mehr, ich sehe bloß noch in die Weite gut."
+            },
+            {
+              "sagt": "Jetzt schreibt es ein anderer auf. Das Heft liegt drüben in der Kirche am Nordhang, im Opferstock. Da wirft ja keiner mehr was rein, höchstens Schrauben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wer schreibt das auf?“",
+          "nach": "wer"
+        }
+      ]
+    },
+    "wer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dem hab ich das Zählen einmal gezeigt."
+            },
+            {
+              "sagt": "Könnten Sie da hinten reinschauen, auf der letzten Seite? Ob von meinen Zahlen welche dabei sind. Für mich ist das zu weit."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich schaue nach.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-im-heft-steht",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Soll ich ihm was ausrichten?“",
+          "nach": "ausrichten"
+        },
+        {
+          "text": "„Das ist mir auch zu weit.“",
+          "nach": "zu-weit"
+        }
+      ]
+    },
+    "ausrichten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein. Der ist da nie, wenn man kommt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich schaue nach.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-im-heft-steht",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Vielleicht ein andermal.“",
+          "nach": "zu-weit"
+        }
+      ]
+    },
+    "zu-weit": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, der Hang zieht sich."
+            },
+            {
+              "sagt": "Achtzehn."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-hasen-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Neunzehn. Zwei davon ganz oben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das sind die zwei Firnhasen.“",
+          "nach": "nach-hasen-stimmt"
+        },
+        {
+          "text": "[Zum Hang hinaufschauen.]",
+          "nach": "nach-hasen-schauen"
+        }
+      ]
+    },
+    "nach-hasen-schauen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Weiter links. Beim Geröll."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann stimmt die Zahl wieder.“",
+          "nach": "nach-hasen-stimmt"
+        }
+      ]
+    },
+    "nach-hasen-stimmt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja."
+            },
+            {
+              "sagt": "Den Köder hab ich wieder eingesammelt, den hat keiner angerührt. Nehmen Sie den mit."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-zahl-am-morgen",
+          "tat": "abschliessen"
+        }
+      ]
+    },
+    "nach-heft-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie waren drüben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„In dem Heft stehen nur Datum und Zahl.“",
+          "nach": "nach-heft-zahlen"
+        },
+        {
+          "text": "„Auf der letzten Seite stehen ganze Sätze.“",
+          "nach": "nach-heft-satz"
+        }
+      ]
+    },
+    "nach-heft-zahlen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Datum links, Zahl rechts. So hab ich es ihm gezeigt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die Zahlen werden kleiner, seit dem Frühjahr schneller.“",
+          "nach": "nach-heft-kleiner"
+        }
+      ]
+    },
+    "nach-heft-satz": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sätze hab ich ihm nicht gezeigt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Es ist dieselbe Schrift wie bei den Zahlen.“",
+          "nach": "nach-heft-kleiner"
+        }
+      ]
+    },
+    "nach-heft-kleiner": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie sagt lange nichts und bewegt dabei die Lippen."
+            },
+            {
+              "sagt": "Dann ist er noch da."
+            },
+            {
+              "sagt": "Da, Quellwasser, das hat mir der Bursche gebracht. Der Zunder gehört auch dazu."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-im-heft-steht",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wer ist er denn?“",
+          "nach": "nach-heft-wer"
+        },
+        {
+          "text": "„Soll ich ihm etwas ausrichten?“",
+          "nach": "nach-heft-sagen"
+        }
+      ]
+    },
+    "nach-heft-wer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Einer, der nie eine Mütze aufhat."
+            },
+            {
+              "sagt": "Achtzehn."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-heft-sagen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dass es hier siebzehn waren."
+            },
+            {
+              "sagt": "Nein. Achtzehn."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie bewegt die Lippen und schaut an Ihnen vorbei."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

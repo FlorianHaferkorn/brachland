@@ -6,6 +6,7 @@
     12.0781
   ],
   "titel": "Am Stollenmund",
-  "text": "Sie haben den Stollen zugemauert, nicht verschlossen. Wer zumauert, will nicht wiederkommen. Die Werkzeuge liegen noch drin.",
-  "fundstelle": "ruine"
+  "text": "Der Stollen ist zugemauert, die Fugen sind sauber verstrichen, da wackelt nichts. Durch ein faustgroßes Loch sieht man das Werkzeug liegen, Seil und Eisen. Oben in der Mitte sitzt ein Schlussstein.",
+  "fundstelle": "ruine",
+  "fund": { "gegenstand": "flurkarte-west", "menge": 1 }
 }

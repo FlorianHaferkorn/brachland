@@ -3,7 +3,7 @@
   "region": "fahlmoos",
   "geber": "moosrain-grabenmeister",
   "titel": "Der Graben zieht nicht",
-  "text": "Mein Vater hat am Schöpfwerk Buch geführt, bis er nicht mehr heimkam. Es liegt westlich von hier am großen Graben, in einer Blechdose. Lesen Sie die letzte Seite. Ich will wissen, ob die Pumpe kaputt war oder das Wasser.",
+  "text": "Mein Vater hat am Schöpfwerk Buch geführt, jeden Tag, und dann ist er einmal nicht mehr heimgekommen. Das Buch liegt noch dort, westlich von hier am großen Graben, in einer Blechdose. Können Sie mir die letzte Seite lesen? Ob die Pumpe hin war oder ob es am Wasser gelegen hat.",
   "ziel": {
     "art": "finde",
     "fragment": "schoepfwerk"

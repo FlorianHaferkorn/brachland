@@ -3,6 +3,7 @@
   "region": "oental",
   "ort": [47.74678, 12.08377],
   "titel": "Auf dem Grund",
-  "text": "Eine Emailletafel, mit der Schrift nach oben im Schlamm. ABSETZBECKEN 4 — ZULAUF NUR NACH FREIGABE. Darunter, in anderer Schrift und tiefer eingeschlagen: FREIGABE ERFOLGT SELBSTTÄTIG AB 09/41. Die Zahl ist nachträglich überschlagen worden. Es ist nicht zu erkennen, was vorher dastand.",
-  "fundstelle": "weiher"
+  "text": "Auf dem Grund liegt eine Emailletafel, die Schrift nach oben. ABSETZBECKEN 4. EINLEITEN NUR NACH SCHRIFTLICHER FREIGABE DURCH DIE BETRIEBSLEITUNG. BADEN VERBOTEN. Darunter ist ein Blech angenietet: FREIGABE ERFOLGT SELBSTTÄTIG AB 09/41. Die Zahl ist über eine ältere geschlagen, die man nicht mehr lesen kann.",
+  "fundstelle": "weiher",
+  "fund": { "gegenstand": "eichsiegel", "menge": 1 }
 }

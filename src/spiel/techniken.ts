@@ -10,7 +10,7 @@
  */
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import TECHNIKEN_ROH from '../../content/techniken.json';
-import { Techniken, type Auftrag, type Region } from '../data/schema.js';
+import { Techniken, type Auftrag, type Region, type Technik } from '../data/schema.js';
 import { schalterAn } from './region.js';
 import { istLeergetoetet, istRuhig, revierZustaende, type Revierregeln, type Revierwelt } from './reviere.js';
 import { istNachgewachsen, type Stelle } from './kraeuter.js';
@@ -21,7 +21,7 @@ export const TECHNIKEN_AN = schalterAn('techniken');
 export const TECHNIKEN = Techniken.parse(TECHNIKEN_ROH);
 const JE = OEKONOMIE_ROH.erfahrung;
 /** Was heute wirkt. Der Rest wartet auf Messung oder Einbau (Ledger G-206). */
-export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'faehrte', 'sammlerblick']);
+export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick', 'nachsetzen', 'wechsel-im-fluss', 'zweite-beigabe', 'langer-atem']);
 /** So heißt die Zeile im Ortsfenster, `lernen:<technik>`. */
 const VOR = 'lernen:';
 
@@ -42,14 +42,34 @@ export function verdient(s: Lernstand, q: Quellen): number {
 
 export const kann = (technik: string, s: Pick<Spielstand, 'gelernt'>): boolean => !!s.gelernt?.includes(technik);
 
+/** Was die gelernten Techniken am Griff der Marke ändern (D910). `undefined`, wenn nichts. */
+export function griffwerte(s: Pick<Spielstand, 'gelernt'>): Technik['reinigen'] {
+  const w = TECHNIKEN.filter(t => t.reinigen && kann(t.id, s)).map(t => t.reinigen);
+  return w.length ? Object.assign({}, ...w) : undefined;
+}
+
+/** D914: Was die gelernten Techniken im Kampf ändern. `undefined`, wenn nichts. */
+export function kampftechnik(s: Pick<Spielstand, 'gelernt'>): Technik['kampf'] {
+  const w = TECHNIKEN.filter(t => t.kampf && kann(t.id, s)).map(t => t.kampf);
+  return w.length ? Object.assign({}, ...w) : undefined;
+}
+
+/** D914: Plätze für Kräuter in der Flasche. */
+export const beigabePlaetze = (s: Pick<Spielstand, 'gelernt'>): number =>
+  Math.max(OEKONOMIE_ROH.brauen.beigabePlaetze, ...TECHNIKEN.filter(t => kann(t.id, s)).map(t => t.beigabePlaetze ?? 0));
+
+/** D917: Anteil der laufenden Zehrung beim Klettern, Schwimmen und Waten. */
+export const dauerzehrung = (s: Pick<Spielstand, 'gelernt'>): number =>
+  Math.min(1, ...TECHNIKEN.filter(t => kann(t.id, s)).map(t => t.dauerzehrung ?? 1));
+
 /** Was noch zum Ausgeben da ist. */
 export const freieEinsicht = (s: Lernstand, q: Quellen): number =>
   Math.max(0, verdient(s, q) - TECHNIKEN.filter(t => kann(t.id, s)).reduce((a, t) => a + t.kosten, 0));
 
-/** Was man an der Rast lernen kann. Fehlt die Technik davor, steht sie nicht da. */
+/** Was man an der Rast lernen kann. Fehlt die Technik davor, steht sie nicht da. Gibt es die davor im Spiel noch nicht, zählt sie nicht. */
 export function lernbar(s: Lernstand, q: Quellen): Tauschzeile[] {
   const frei = freieEinsicht(s, q);
-  return TECHNIKEN.filter(t => WIRKT.has(t.id) && !kann(t.id, s) && (!t.vorher || kann(t.vorher, s))).map(t => ({
+  return TECHNIKEN.filter(t => WIRKT.has(t.id) && !kann(t.id, s) && (!t.vorher || !WIRKT.has(t.vorher) || kann(t.vorher, s))).map(t => ({
     id: VOR + t.id, bei: VOR, gibt: {}, nimmt: { einsicht: t.kosten }, jeRast: false, ruht: false, kann: frei >= t.kosten,
     name: `${t.name}: ${t.wirkung}`,
   }));

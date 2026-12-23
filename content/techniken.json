@@ -15,7 +15,11 @@
     "beruehrt": "kampfwert",
     "wirkung": "Nach einer Parade trifft der nächste leichte Schlag die Haltung härter.",
     "messung": "tools/kampfbot.ts, Profil parierend, alle Gegner, 1.000 Kämpfe je Zeile",
-    "wert": "src/kampf/echtzeit.ts Parade (D173)"
+    "wert": "src/kampf/echtzeit.ts Parade (D173)",
+    "kampf": {
+      "haltungNachParade": 2,
+      "nachParadeS": 2
+    }
   },
   {
     "id": "wechsel-im-fluss",
@@ -26,7 +30,10 @@
     "vorher": "linie-lesen",
     "wirkung": "Die zweite Waffe lässt sich in der Erholung eines Schlags ziehen statt nur im Stand.",
     "messung": "tools/kampfbot.ts mit Waffenwechsel, je Waffenpaar",
-    "wert": "content/waffen/*.json erholung (unverändert, neues Fenster)"
+    "wert": "content/waffen/*.json erholung (unverändert, neues Fenster)",
+    "kampf": {
+      "wechselInErholung": true
+    }
   },
   {
     "id": "wundblick",
@@ -45,7 +52,10 @@
     "vorher": "wundblick",
     "wirkung": "Ein Treffer im Griff nimmt weniger vom Fortschritt.",
     "messung": "tools/reinigensim.ts 1000 gegner und empfohlen",
-    "wert": "content/reinigen.json behaltBeiTreffer (heute 0,5)"
+    "wert": "content/reinigen.json behaltBeiTreffer (heute 0,5)",
+    "reinigen": {
+      "behaltBeiTreffer": 0.9
+    }
   },
   {
     "id": "zweiter-griff",
@@ -55,7 +65,10 @@
     "beruehrt": "kampfwert",
     "wirkung": "Der Fortschritt am Tier verfällt nicht mehr, solange der Kampf dauert.",
     "messung": "tools/reinigensim.ts 1000 gegner, Profil müde",
-    "wert": "content/reinigen.json verfallJeSekunde (heute 0,02)"
+    "wert": "content/reinigen.json verfallJeSekunde (heute 0,02)",
+    "reinigen": {
+      "verfallJeSekunde": 0
+    }
   },
   {
     "id": "faehrte",
@@ -89,8 +102,9 @@
     "kosten": 2,
     "beruehrt": "traversal",
     "wirkung": "Schwimmen und Klettern zehren weniger Ausdauer.",
-    "messung": "tools/traversal_wege.py Teil 4 neu rechnen (Grundgrenzen 17,8 m Wasser, Wandhöhe)",
-    "wert": "src/spieler/ausdauer.ts KLETTERN_JE_SEK, Schwimmen 9/s"
+    "messung": "tools/traversal_wege.py Teil 2: 23,7 statt 17,8 m Wasser, 18,3 statt 13,75 m Wand, keine Werkzeugstrecke entfällt",
+    "wert": "src/spieler/ausdauer.ts KLETTERN_JE_SEK, Schwimmen 9/s",
+    "dauerzehrung": 0.75
   },
   {
     "id": "zweite-beigabe",
@@ -101,6 +115,7 @@
     "vorher": "sammlerblick",
     "wirkung": "Die Flasche trägt zwei Beigaben statt einer.",
     "messung": "tools/oekonomiesim.ts und Kampfbot mit den Beigabe-Werten",
-    "wert": "content/oekonomie.json brauen.beigabePlaetze"
+    "wert": "content/oekonomie.json brauen.beigabePlaetze",
+    "beigabePlaetze": 2
   }
 ]

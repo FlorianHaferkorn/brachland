@@ -21,12 +21,14 @@ const aktiv = typeof location === 'undefined' || new URLSearchParams(location.se
  * D741: Gräser und Kräuter der Felsmulde. Three dreht die Normale beidseitiger Blätter zum Betrachter; im Streiflicht
  * lag damit jeder zweite Halm im Dunkeln. Ein Horst zeigt der Sonne aber seine ganze Oberseite, und ein Blatt lässt
  * etwa so viel Licht durch, wie es zurückwirft, nur gelbgrüner (Blattgrün schluckt Rot und Blau). Schatten bleiben erhalten.
+ * D1083: `gegenlicht` rechnet das Durchlicht auch dort, wo das Blatt der Sonne den Rücken zeigt. Ohne es überspringt
+ * `kuerzeSonnenlicht` genau diese Stellen; Gras und Kraut der Felsmulde bleiben so, wie Flo sie kennt.
  */
-export function mitDurchlicht(fragment: string): string {
+export function mitDurchlicht(fragment: string, gegenlicht = false): string {
   const direkt = 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );';
   const pbr = THREE.ShaderChunk.lights_physical_pars_fragment;
   if (!pbr.includes(direkt)) throw Error('Durchlicht: three.js hat die direkte Beleuchtung umbenannt');
-  return fragment
+  return (gegenlicht ? '#define GEGENLICHT\n' : '') + fragment
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal = normalize(normal + .85 * (viewMatrix * vec4(0., 1., 0., 0.)).xyz);`)
     .replace('#include <lights_physical_pars_fragment>', pbr.replace(direkt, direkt + `

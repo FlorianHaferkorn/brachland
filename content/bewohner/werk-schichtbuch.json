@@ -1,0 +1,110 @@
+{
+  "id": "werk-schichtbuch",
+  "ort": "werk-schichtbuch",
+  "gespraech": "werkstor",
+  "fenster": true,
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "tempo": {
+    "leer": 1.2,
+    "beladen": 0.96
+  },
+  "plaetze": {
+    "tor": {
+      "wo": "vor dem Werkstor",
+      "ort": [
+        47.72243,
+        12.09895
+      ],
+      "blick": 70
+    },
+    "zulauf": {
+      "wo": "am Zulauf",
+      "ort": [
+        47.7225374,
+        12.0989096
+      ],
+      "blick": 90
+    }
+  },
+  "wege": [
+    {
+      "von": "tor",
+      "nach": "zulauf",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.2,
+          "stationen": [
+            {
+              "platz": "tor",
+              "tut": "stehen",
+              "dauer": 120
+            },
+            {
+              "platz": "zulauf",
+              "tut": "schauen",
+              "dauer": 35
+            }
+          ]
+        },
+        {
+          "ab": 0.76,
+          "stationen": [
+            {
+              "platz": "tor",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Im Buch gibt es eine Spalte für Verletzte. Muss ich die ausfüllen?"
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-im-stau-liegt",
+          "lage": "abgeholt"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Der Zulauf hat heute gestimmt. Zweimal hintereinander!"
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.76,
+          "bis": 0.95
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Jetzt kommt keiner mehr. Ich bleibe noch bis zur vollen Stunde."
+        }
+      ]
+    }
+  ]
+}

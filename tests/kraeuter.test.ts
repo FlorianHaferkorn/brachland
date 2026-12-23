@@ -6,7 +6,7 @@ import { istNachgewachsen, naechsteStelle, pfluecke, SAMMELSTELLEN, type Stelle 
 import { masseAus } from '../src/spiel/reviere.js';
 import { oeffne, verpacke } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
-import { beigabeIn, beigabelage, gibBei, krautwirkung, trinke } from '../src/spiel/sudflasche.js';
+import { beigabelage, beigabenIn, gibBei, krautwirkung, trinke } from '../src/spiel/sudflasche.js';
 
 const stand = (neu: Partial<Spielstand> = {}): Spielstand => ({ ...LEERER_STAND, ...neu });
 const rast = (s: Spielstand, n = 1): Spielstand => ({ ...s, reviere: { ...s.reviere, rasten: s.reviere.rasten + n } });
@@ -39,19 +39,30 @@ test('Ein Kraut in die volle Flasche, bis zur nächsten Rast', () => {
   assert.equal(beigabelage('birkenporling', s), 'fehlt', 'wirkt im Echtzeitspiel noch nicht');
   s = { ...s, ...gibBei('fichtenspitzen', s)! };
   assert.equal(s.beutel.fichtenspitzen, 1);
-  assert.equal(beigabeIn(s), 'fichtenspitzen');
+  assert.deepEqual(beigabenIn(s), ['fichtenspitzen']);
   assert.equal(beigabelage('fichtenspitzen', s), 'drin');
   assert.equal(gibBei('schafgarbe', s), null);
   const schluck = trinke(s, 0.4);
-  assert.ok(schluck.art === 'getrunken' && schluck.kraut === 'fichtenspitzen');
+  assert.ok(schluck.art === 'getrunken' && schluck.kraut?.[0] === 'fichtenspitzen');
   s = { ...s, ...schluck.stand };
-  assert.equal(beigabeIn(s), 'fichtenspitzen', 'auch nach dem ersten Schluck');
+  assert.deepEqual(beigabenIn(s), ['fichtenspitzen'], 'auch nach dem ersten Schluck');
   s = rast(s);
-  assert.equal(beigabeIn(s), undefined);
+  assert.deepEqual(beigabenIn(s), []);
   assert.equal(beigabelage('schafgarbe', s), 'geht');
   const ohne = trinke(s, 0.4);
   assert.ok(ohne.art === 'getrunken' && ohne.kraut === undefined);
   assert.equal(beigabelage('schafgarbe', { ...s, ...ohne.stand }), 'angetrunken');
+});
+
+test('D914: Mit der Technik passt ein zweites Kraut in die Flasche, ein drittes nicht', () => {
+  let s = stand({ beutel: { fichtenspitzen: 2, schafgarbe: 1, baldrianwurzel: 1 }, gelernt: ['zweite-beigabe'] });
+  s = { ...s, ...gibBei('fichtenspitzen', s)! };
+  assert.equal(beigabelage('fichtenspitzen', s), 'drin', 'nicht zweimal dasselbe');
+  s = { ...s, ...gibBei('schafgarbe', s)! };
+  assert.deepEqual([beigabenIn(s), s.beutel.schafgarbe ?? 0, beigabelage('baldrianwurzel', s)], [['fichtenspitzen', 'schafgarbe'], 0, 'belegt']);
+  const schluck = trinke(s, 0.4), w = schluck.art === 'getrunken' ? krautwirkung(schluck.kraut)! : null;
+  assert.deepEqual([w?.erholung, w?.nachheilung, w?.griff, w?.dauerS], [1.15, 0.1, 0, 300]);
+  assert.deepEqual(beigabenIn(rast(s)), []);
 });
 
 test('Der lose Sud aus dem Beutel hat kein Kraut', () => {
@@ -79,7 +90,7 @@ test('Der Spielstand behält Ernte und Beigabe, alte Stände laden ohne', () => 
   let s = stand();
   s = { ...s, ...pfluecke(FICHTE, s, KRAEUTER)!.stand };
   s = runde({ ...s, ...gibBei('fichtenspitzen', s)! });
-  assert.equal(beigabeIn(s), 'fichtenspitzen');
+  assert.deepEqual(beigabenIn(s), ['fichtenspitzen']);
   assert.deepEqual(s.gepflueckt, { f: 0 });
   assert.equal(runde(stand({ flasche: { rast: 0, getrunken: 1, schlucke: 0, staerke: 0 } })).flasche?.beigabe, undefined);
 });
