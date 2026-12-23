@@ -149,17 +149,30 @@ export const BOT_D407: BotOptionen = { reichweite: 'schritt' };
 /** D407: der Heiler — Bot D407, der den tödlichen Schlag an einem befallenen Tier schont und die Haltung nutzt. */
 export const HEILER: BotOptionen = { ...BOT_D407, sanft: true, haltung: true };
 
+/**
+ * D897: Alle Felder, die ein Kämpfer erst im Kampf bekommt, stehen von Anfang an da. Kommen sie je nach Verlauf in
+ * anderer Reihenfolge dazu, hat jeder Kämpfer einen anderen Bauplan, und jeder Zugriff wird langsam (44 → 24 s für
+ * 7.560 Kämpfe, gleiche Ergebnisse). Ein fehlendes Feld kostet nur Tempo.
+ */
+const KAMPFFELDER: Partial<Record<keyof Kaempfer, undefined>> = {
+  waffe: undefined, element: undefined, ladung: undefined, entladung: undefined, rennt: undefined, ausdauerFremd: undefined,
+  stoss: undefined, linie: undefined, ohneLinien: undefined, schlagLinie: undefined, deckung: undefined, gelesen: undefined,
+  schadenFaktor: undefined, betaeubtFuer: undefined, seitWurf: undefined, zustand: undefined, reinigung: undefined,
+  posten: undefined, gestellt: undefined, hinkt: undefined, bricht: undefined, ausgang: undefined, aufgegeben: undefined,
+};
+const vollstaendig = (k: Kaempfer): Kaempfer => ({ ...KAMPFFELDER, ...k });
+
 export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, saat: number,
                       beobachte?: (e: Einschlag) => void, schadenFaktor = 1, element?: 'wasser' | 'stein', markenSpiel?: MarkenSpiel,
                       opt: BotOptionen = {}): Ergebnis {
   const z = zufall(saat);
-  const s = neuerKaempfer('s', SPIELERIN, 0, 0, 0);
+  const s = vollstaendig(neuerKaempfer('s', SPIELERIN, 0, 0, 0));
   ruesteAus(s, waffe);
   s.schadenFaktor = schadenFaktor;
   if (element) { s.element = element; s.ladung = 0; }
   const alle = aufstellung.map((werte, i) => {
     const winkel = (z.r() - 0.5) * 1.2 + (i ? 0.9 : 0);
-    const k = neuerKaempfer(`g${i}`, werte, -Math.sin(winkel) * (8 + 2 * i), -Math.cos(winkel) * (8 + 2 * i), 0);
+    const k = vollstaendig(neuerKaempfer(`g${i}`, werte, -Math.sin(winkel) * (8 + 2 * i), -Math.cos(winkel) * (8 + 2 * i), 0));
     k.blick = blickAuf(k.x, k.z, 0, 0);
     return k;
   });

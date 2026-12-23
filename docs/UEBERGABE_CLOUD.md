@@ -8,6 +8,18 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 17 — Prüflauf schneller (D897), 23.12.2026
+
+**Commit:** Betreff „D897“.
+**Was sich ändert:** `make check` braucht im Container 152 statt 180 s (549 statt 645 s CPU) bei gleich vielen Prüfungen: 234 Testbefehle, 5 Tore.
+Der Kampfbot rechnet dieselben Kämpfe in gut der halben Zeit, die Höhenabfrage am Bauplatz ist rund doppelt so schnell. Die nutzt auch das Spiel
+beim Laden; wie viel das am M1 ausmacht, ist nicht gemessen.
+**Geprüft:** Kampfbot vorher und nachher bei 200 Kämpfen je Zeile gleich (126 Zeilen). Höhe, Wandabstand und Wegabstand an je 400.000 Stellen in
+Œntal, Fahlmoos und Aschefeld bitgleich. Ausgabe des Geometrie-Tors gleich.
+**Berührte fremde Dateien:** `src/world/hausplanum.ts` (`baueHausplanum`, `baueWegabstand`, `formbar` in `baueWeltplanum`). Kein Wert geändert.
+**Am M1 zu prüfen:** `time make check` vorher und nachher.
+**Bewusst nicht gemacht:** `tests/hofbodenintegration.test.ts` startet 23 Prozesse, weil jeder andere Schalter hat. Zusammenlegen hieße, die Prüfung umzubauen.
+
 ## Paket 16 — Balance: Reinigen im Rudel (D896), 23.12.2026
 
 **Commit:** Betreff „D896“.
