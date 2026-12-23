@@ -277,6 +277,8 @@ owns: *.ts, *.tsx
 | `ton/klanglage.ts` | D821: rein — Biomraster und Tageszeit → Pegel für Wind, Blätter, Wasser, Vögel, Grillen, Frösche; `Schrittzaehler` (Schrittfolge aus dem Weg). `../tests/klanglage.test.ts` |
 | `ton/umwelt.ts` | D821: Umgebungston und Schritte aus WebAudio, alle 60 ms aus `main.tsx`, ohne Bildtakt. Regler `lautstaerke-umgebung`. |
 | `ton/stuecklage.ts` | D824: rein — Nähe zur Felsmulde und Ereignisse des Wolfs (Heulen, Knurren, Hecheln, Ausgang). `../tests/stuecklage.test.ts` |
+| `ui/gespraechsbild.ts` | D825: rein — um wie viel das Bild im Gespräch rückt, damit das Fenster niemanden verdeckt. `../tests/gespraechsbild.test.ts` |
+| `scenes/Gespraechsbild.tsx` | D825: misst Figuren und Fenster, setzt den Versatz der Kamera. |
 | `ton/stueckklang.ts` | D824: die erzeugten Klänge des Stücks (Wolf, Reinigen, Dorf, Mulde), auch offline renderbar. |
 | `ton/stueckton.ts` | D824: Wolf im Kampf über den Effekte-Bus; meldet, ob die Tiere ringsum schweigen. |
 | `ton/untertitel.ts` | D821: Melder für Geräusch-Untertitel, je Zeile eine Sperrzeit. Anzeige `ui/Untertitel.tsx`. |

@@ -42,6 +42,7 @@ import { baueHoehenfeld, baueKachelraster, lodFuerAbstand, baueKachelGeometrie,
          hoeheAufFlaeche, spiegelAufFlaeche, aufsatzboden, type HoehenFeld, type Kachel } from '../world/lod.js';
 import { benutzeSteuerung, type Stoecke } from '../spieler/steuerung.js';
 import { BEWOHNER_AN, LAGE, type Gang as Bewohnergang } from '../bewohner/gang.js';
+import { Gespraechsbild } from './Gespraechsbild.js';
 import { blickImGespraech, useTagesgang } from './tagesfigur.js';
 import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spieler/blickneigung.js';
 import { aktionenVon } from '../spieler/eingabe.js';
@@ -2520,6 +2521,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
         const dk = f.b.blick - l.kurs;
         l.kurs += Math.atan2(Math.sin(dk), Math.cos(dk)) * Math.min(1, schritt * 6);
         l.x = f.b.x; l.z = f.b.z; l.y = hoeheAn(l.x, l.z); l.tempo = f.b.tempo > 0 ? 1 : 0;
+        LAGE.tiere.set(v.id, l);
         l.gang += (l.tempo - l.gang) * Math.min(1, schritt * 3);
         begleiter.folgt.current = f.phase !== 'steht';
         if (f.phase === 'steht' && vor !== 'steht') { l.x0 = l.x; l.z0 = l.z; begleiter.onDa(); }
@@ -7179,6 +7181,7 @@ export function RegionsSzene({
           bestaetigt={talwandelBestaetigt} onTrocken={setBeckenNahTrocken}
           weite={qualitaet.weite} rechteckig={beckenFern} />}
       {pegellatte && <FesteNetze><primitive object={pegellatte.netz} /></FesteNetze>}
+      <Gespraechsbild spieler={ref} hoeheAn={(x, z) => trittflaeche(feld).hoehe(x, z)} />
       <Spieler feld={feld} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
                ziel={ref} gier={gier} neigung={neigung}
                schritt={schritt} kollision={kollision} ausdauer={kraft} sprintAktiv={sprintAktiv}
