@@ -6,7 +6,7 @@
  * und der Schulterversatz zählt mit — eine Kamera, die erst durch den Versatz in einem Stamm steht,
  * wird nicht genommen.
  */
-import { armMitSicht, freieLaenge, hangHebung, gierNachlauf, GIER_SPRUNG, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt, schulterSeite, SCHULTER_NAH, SCHULTER_BREIT, ZWEIKAMPF, zweikampfAnteil } from '../src/kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, gierNachlauf, GIER_SPRUNG, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt, schulterSeite, SCHULTER_NAH, SCHULTER_BREIT, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen } from '../src/kampf/sichtlinie.js';
 
 let ok = 0, fehler = 0;
 function pruefe(was: string, gut: boolean, info = '') {
@@ -129,5 +129,11 @@ pruefe('freie Sicht: Gelände bleibt hart', kuerzungSchritt(0, 3, 1 / 60, undefi
   pruefe('fern aus, dazwischen weich', zweikampfAnteil(9, 1) === 0 && zweikampfAnteil(7, 1) === 0.5);
 }
 
+{ // D944: Wolf 3,6 m höher und 5 m weg, Kamera 5 m hinter und 2,2 m über der Figur (Hangfilm, Sekunde 13,8).
+  const w = 46, unten = (ly: number) => (Math.atan2(-2.2, 5) - Math.atan2(ly - 2.2, 7)) / (w * Math.PI / 360);
+  const vorher = 1.4 + 0.4 * (3.6 + .7 - 1.4), ly = blickMitFuessen(2.2, vorher, 7, 0, 5, w);
+  pruefe('Wolf oben: Füsse vorher draussen, jetzt im Bild', unten(vorher) < -1 && unten(ly) > -0.9, `${unten(vorher).toFixed(2)} → ${unten(ly).toFixed(2)}`);
+  pruefe('ebener Boden: Blick unverändert', blickMitFuessen(2.6, 1.2, 6, 0, 5.2, w) === 1.2);
+}
 console.log(`\n${ok} bestanden, ${fehler} fehlgeschlagen\n`);
 process.exit(fehler > 0 ? 1 : 0);

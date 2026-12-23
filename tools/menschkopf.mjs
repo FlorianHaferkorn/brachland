@@ -44,7 +44,7 @@ export const FIGUREN = {
       knoten: { mass: [1.1, 1.1, 1.12], schub: [0, .014, -.008] } } },
   magd: { alt: .62, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/magd.json', iris: { innen: [92, 58, 28], aussen: [58, 40, 24], leder: [134, 118, 110] },
     // Haar streng zurück, wenig Welle, graue Strähnen, grosser Knoten auf Augenhöhe. Ansatz an beiden Bildern gemessen, wie `ANSATZ` in `haarbau.mjs`.
-    mimik: ['Lippen'], haar: { kappe: .16, stapel: .45, hub: .5, voll: .5, welle: .42, je: 11, ab: .42, lang: .6, kraus: 150, grau: .3, scheitel: 3, luft: 3, ansatz: [[0, 72, -7], [15, 72, -9], [30, 68, -12], [41, 63, -16], [50, 56, -21], [56, 42, -24], [60, 29, -27], [63, 16, -32], [65, 3, -41], [67, -9, -56]], knoten: { mass: [1.05, 1.05, 1.1], schub: [0, .034, .004] } } },
+    mimik: ['Lippen'], haar: { kappe: .16, stapel: .45, hub: .5, voll: .5, welle: .42, je: 11, ab: .42, lang: .6, kraus: 150, wurzel: .16, ruhig: .7, ohr: 9, grau: .3, scheitel: 3, luft: 0, ansatz: [[0, 72, -7], [15, 72, -9], [30, 68, -12], [41, 63, -16], [50, 56, -21], [56, 42, -24], [60, 29, -27], [63, 16, -32], [65, 3, -41], [67, -9, -56]], knoten: { mass: [1.05, 1.05, 1.1], schub: [0, .034, .004] } } },
 };
 export const NAME = process.env.FIGUR ?? 'brachgaengerin', FIGUR = FIGUREN[NAME]; assert(FIGUR, 'Unbekannte Figur ' + NAME);
 /** Ecken, an denen zwei Bildinseln zusammenstossen: Lidkante (Gesicht/Lidtasche) und Lippenlinie (Gesicht/Mundhöhle). */

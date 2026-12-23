@@ -52,8 +52,10 @@ export function laufeAus(grund, kopf, ansatz) {
     let s = 0, h = 0; for (const [c, w] of nah) { const g = 1 / (1e-6 + 1 - c); s += g; h += g * w; } h /= s; const t = Math.max(weich(-1, 17, m), weich(ende - 12, ende, az)), n = h + .0004 + Math.max(0, r - h) * t; if (n < r) for (let k = 0; k < 3; k++) grund[i + k] = MITTE[k] + u[k] * n;
   }
 }
-/** Vorgaben je Figur: Höhe der Lagen übereinander (`stapel`), Bündelhöhe, Fülle, Welle (Faktoren), lose Locken je Seite, Anteil grauer Karten, Scheitel in Grad, Abstand der dichten Lagen vom Ansatz in Grad, `ab` = lose Locken erst ab diesem Anteil des Wegs von der Schläfe zum Nacken, `lang` = ihre Länge (Faktor), `kraus` = Zahl kurzer krauser Härchen über dem Umriss. */
-const FRISUR = { stapel: 1, hub: 1, voll: 1, welle: 1, je: 25, grau: 0, scheitel: -11, luft: 0, ab: 0, lang: 1, kraus: 0 };
+/** Vorgaben je Figur: Höhe der Lagen übereinander (`stapel`), Bündelhöhe, Fülle, Welle (Faktoren), lose Locken je Seite, Anteil grauer Karten, Scheitel in Grad, Abstand der dichten Lagen vom Ansatz in Grad, `ab` = lose Locken erst ab diesem Anteil des Wegs von der Schläfe zum Nacken, `lang` = ihre Länge (Faktor), `kraus` = Zahl kurzer krauser Härchen über dem Umriss, `wurzel` = so viel der Bildhöhe überspringen die vorderen Karten: Im Strähnenbild beginnen die Haare versetzt, auf einer 15 cm langen Karte blieben am Ansatz
+ * sonst 1 bis 2 cm Kappe als glattes Band frei. `ruhig` = so viel des Helligkeits- und Wölbungsunterschieds zwischen den Karten fällt weg: Voll lesen sie sich in der Sonne als Tonwülste. `ohr` = so viele Grad reicht das
+ * Haar zwischen Schläfe und Ohr tiefer als die Kappe der Studie, sonst steht dort nackte Haut. */
+const FRISUR = { stapel: 1, hub: 1, voll: 1, welle: 1, je: 25, grau: 0, scheitel: -11, luft: 0, ab: 0, lang: 1, kraus: 0, wurzel: 0, ruhig: 0, ohr: 0 };
 export function baueHaar(kopf, grund, knoten, { saat = 7, bahnen, ...eigene } = {}) { // `bahnen`: Liste, die Mittellinie, Querrichtung und halbe Breite jeder Karte aufnimmt (Haarprobe mit echten Strähnen).
   const art = { ...FRISUR, ...eigene }; let z = saat; const zufall = () => { z = z * 1664525 + 1013904223 >>> 0; return z / 4294967296; }, um = b => (zufall() * 2 - 1) * b;
   // Kopfhaut als Abstand je Richtung (3°-Raster, danach geglättet), aus Kopf und Unterhaar.
@@ -66,20 +68,20 @@ export function baueHaar(kopf, grund, knoten, { saat = 7, bahnen, ...eigene } = 
   for (let n = 0; n < 40; n++) for (let e = 0; e < NE; e++) for (let a = 0; a < NA; a++) if (!R[e * NA + a]) { let s = 0, m = 0; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = R[Math.min(NE - 1, Math.max(0, e + j)) * NA + (a + i + NA) % NA]; if (v) { s += v; m++; } } if (m) R[e * NA + a] = s / m; }
   const haut = d => { const el = (Math.asin(Math.max(-1, Math.min(1, d[1]))) / G + 90) / 3 - .5, az = (Math.atan2(d[0], -d[2]) / G + 180) / 3 - .5, e0 = Math.floor(el), a0 = Math.floor(az), fe = el - e0, fa = az - a0;
     const w = (e, a) => R[Math.min(NE - 1, Math.max(0, e)) * NA + (a + 2 * NA) % NA]; return (w(e0, a0) * (1 - fa) + w(e0, a0 + 1) * fa) * (1 - fe) + (w(e0 + 1, a0) * (1 - fa) + w(e0 + 1, a0 + 1) * fa) * fe; };
-  const gemessen = ansatzwinkel(art.ansatz), linie = az => { const m = gemessen(az > 180 ? az - 360 : az); if (m !== null) return m; let s = 0; const a = Math.floor((az + 180) / 3); for (let k = -2; k <= 2; k++) s += Math.min(60, ansatz[(a + k + 2 * NA) % NA]) / 5; return s; };
+  const gemessen = ansatzwinkel(art.ansatz), linie = az => { const m = gemessen(az > 180 ? az - 360 : az); if (m !== null) return m; let s = 0; const a = Math.floor((az + 180) / 3); for (let k = -2; k <= 2; k++) s += Math.min(60, ansatz[(a + k + 2 * NA) % NA]) / 5; return s - art.ohr * weich(60, 74, Math.abs(az)) * weich(103, 90, Math.abs(az)); };
   const kn = [0, 0, 0]; for (let i = 0; i < knoten.length; i++) kn[i % 3] += knoten[i] / (knoten.length / 3);
 
   const aus = { pos: [], nor: [], uv: [], far: [], idx: [] };
   /** Karte entlang einer Bahn. `halb(s)` halbe Breite, `roll` kippt sie um die Bahn, `quer` ersetzt die Querrichtung. */
-  let nr = 0; const grau = p => { const x = Math.sin(++nr * 91.7 + saat) * 43758.5453; return art.grau && x - Math.floor(x) < art.grau * (.4 + 1.8 * weich(.02, -.06, p[2] - MITTE[2])) ? 1.7 : 1; }; // Grau kommt zuerst an Ansatz und Schläfen, hinten bleibt das Haar dunkel.
+  let nr = 0; const grau = p => { const x = Math.sin(++nr * 91.7 + saat) * 43758.5453; return art.grau && x - Math.floor(x) < art.grau * (.4 + 1.8 * weich(.02, -.06, p[2] - MITTE[2])) ? 1.7 - .45 * art.ruhig : 1; }; // Grau kommt zuerst an Ansatz und Schläfen, hinten bleibt das Haar dunkel.
   const karte = (bahn, muster, halb, ton, { roll = 0, quer, kopfform = .62, v0 = 0, v1 = 1 } = {}) => {
-    const weiss = grau(bahn[0]), farbe = weiss > 1 ? [1, 1.13, 1.28] : [1, 1, 1]; ton *= weiss; const ab = aus.pos.length / 3, n = bahn.length, merk = bahnen && { p: [], q: [], h: [], ton }; if (merk) bahnen.push(merk);
+    ton = .74 + (ton - .74) * (1 - art.ruhig); const weiss = grau(bahn[0]), farbe = weiss > 1 ? [1, 1.13, 1.28] : [1, 1, 1]; ton *= weiss; const ab = aus.pos.length / 3, n = bahn.length, merk = bahnen && { p: [], q: [], h: [], ton }; if (merk) bahnen.push(merk);
     bahn.forEach((p, i) => {
       const s = i / (n - 1), t = eins(sub(bahn[Math.min(n - 1, i + 1)], bahn[Math.max(0, i - 1)])), a = eins(sub(p, MITTE));
       let q = quer ? quer(i, t) : eins(kreuz(t, a)); if (roll) { const b = kreuz(t, q); q = eins(q.map((v, k) => v * Math.cos(roll) + b[k] * Math.sin(roll))); }
       let m = eins(kreuz(q, t)); if (dot(m, a) < 0) m = m.map(v => -v); const h = halb(s); if (merk) { merk.p.push(p); merk.q.push(q); merk.h.push(h); }
       for (const v of [-1, 1]) {
-        aus.pos.push(...plus(p, q, v * h)); aus.nor.push(...eins(m.map((x, k) => (1 - kopfform) * x + kopfform * a[k] + v * .28 * q[k])));
+        aus.pos.push(...plus(p, q, v * h)); aus.nor.push(...eins(m.map((x, k) => (1 - kopfform) * x + kopfform * a[k] + v * .28 * (1 - .8 * art.ruhig) * q[k])));
         aus.uv.push((muster + .5 + v * .48) / FELDER, v0 + (v1 - v0) * (.005 + .99 * s)); aus.far.push(...farbe.map(f => f * ton * (.72 + .28 * weich(0, .3, s))));
       }
       if (i) { // Vorderseite dorthin, wohin die Normale zeigt: Beidseitiges Material dreht sie sonst um, das Haar wird schwarz oder silbern.
@@ -112,18 +114,18 @@ export function baueHaar(kopf, grund, knoten, { saat = 7, bahnen, ...eigene } = 
     const rand = i % 5 < 3; let az, el, seite;
     if (rand) { az = -150 + 300 * ((i * .618034) % 1); seite = az < SCHEITEL ? -1 : 1; el = linie(az) + (l ? 9 * zufall() * l : 1.2 * zufall()) + art.luft * weich(100, 60, Math.abs(az)); }
     else { seite = i % 2 ? 1 : -1; const lauf = zufall(); el = linie(0) + 1 + (144 - linie(0)) * lauf; az = SCHEITEL * (1 - lauf) + seite * (1 + (3 + 30 * weich(.35, 1, lauf)) * zufall()); if (el > 90) { el = 180 - el; az = 180 - az; if (az > 180) az -= 360; } }
-    karte(zug(az, el, seite, hoch + .0025 * zufall(), st, { welle: wel, locker: l / 2, dicht: l === 2 ? 1.2 : 1 }), l === 2 ? 3 + i % 2 : i % 3, s => breit * (.75 + .25 * zufall()) * (.7 + .3 * weich(0, .2, s)) * (1 - .35 * weich(.7, 1, s)), (i % 6 === 0 ? .92 : .58 + .1 * l) + um(.08) + zu(az, el).hell * l / 2, { roll: um(l ? .08 + .24 * weich(25, 75, Math.abs(az)) : .06) });
+    karte(zug(az, el, seite, hoch + .0025 * zufall(), st, { welle: wel, locker: l / 2, dicht: l === 2 ? 1.2 : 1 }), l === 2 ? 3 + i % 2 : i % 3, s => breit * (.75 + .25 * zufall()) * (.7 + .3 * weich(0, .2, s)) * (1 - .35 * weich(.7, 1, s)), (i % 6 === 0 ? .92 : .58 + .1 * l) + um(.08) + zu(az, el).hell * l / 2, { v0: rand ? art.wurzel * weich(110, 70, Math.abs(az)) : 0, roll: um(l ? .08 + .24 * weich(25, 75, Math.abs(az)) : .06) });
   }
   // Hinterkopf: vom Wirbel gerade hinab zum Knoten, sonst liegt dort die Kappe frei. Winkel über 90° beginnen vor dem Wirbel und schliessen den Scheitel.
   for (let i = 0; i < 46; i++) { const az = 180 + um(62), seite = az < 180 ? 1 : -1; karte(zug(az > 180 ? az - 360 : az, 48 + 66 * zufall(), seite, .003 + .006 * zufall(), 12, { welle: .003, voll: .8 }), i % 5, s => .0082 * (.6 + .4 * weich(0, .2, s)), (i % 6 === 0 ? .95 : .66) + um(.1), { roll: um(.2) }); }
   // Am Scheitel beginnen die Haare knapp jenseits der Linie und fallen zur eigenen Seite: Das schliesst die Linie wie bei echtem Haar, frei lag dort die Kappe als Streifen (D776).
   for (let i = 0; i < 34; i++) {
     const seite = i % 2 ? 1 : -1, lauf = (((i >> 1) + zufall()) / 17) ** 1.7, el0 = linie(SCHEITEL) + .4 + (134 - linie(SCHEITEL)) * lauf, ueber = SCHEITEL * (1 - lauf) - seite * (1.5 + 3.5 * zufall()); let az = ueber, el = el0; if (el > 90) { el = 180 - el; az = 180 - az; if (az > 180) az -= 360; }
-    karte(zug(az, el, seite, .0042 + .0028 * zufall(), 14, { welle: .0066, voll: .85, dicht: 1.1 }), i % 4 ? i % 3 : 3 + (i >> 2) % 2, s => .0084 * (.7 + .3 * zufall()) * (.7 + .3 * weich(0, .2, s)) * (1 - .3 * weich(.75, 1, s)), .74 + um(.14), { roll: um(.12) });
+    karte(zug(az, el, seite, (.0042 + .0028 * zufall()) * (1 - .5 * art.ruhig), 14, { welle: .0066, voll: .85, dicht: 1.1 }), i % 4 ? i % 3 : 3 + (i >> 2) % 2, s => .0084 * (.7 + .3 * zufall()) * (.7 + .3 * weich(0, .2, s)) * (1 - .3 * weich(.75, 1, s)), .74 + um(.14), { roll: um(.12) });
   }
   zaehle('Zug');
   // Ansatz: dünne, lockere Karten knapp vor der Haargrenze, damit sie ausläuft statt als Kante zu stehen.
-  for (let i = 0; i < 128; i++) { const az = -172 + 344 * ((i * .618034) % 1), seite = az < SCHEITEL ? -1 : 1; karte(zug(az, linie(az) - (i % 3 ? 1.5 : 3.6) * weich(130, 95, Math.abs(az)) + 4 * zufall(), seite, .0008 + .003 * zufall(), 9, { welle: .0015, voll: .75, ende: .45 + .25 * zufall() + .3 * weich(60, 20, Math.abs(az)) }), i % 3 ? 3 + i % 2 : 5 + (i >> 2) % 2, s => .0066 * (.55 + .45 * weich(0, .3, s)), .86 + um(.14), { roll: um(.06 + .09 * weich(25, 75, Math.abs(az))) }); }
+  for (let i = 0; i < 128; i++) { const az = -172 + 344 * ((i * .618034) % 1), seite = az < SCHEITEL ? -1 : 1; karte(zug(az, linie(az) - (i % 3 ? 1.5 : 3.6) * weich(130, 95, Math.abs(az)) + 4 * zufall(), seite, .0008 + .003 * zufall(), 9, { welle: .0015, voll: .75, ende: .45 + .25 * zufall() + .3 * weich(60, 20, Math.abs(az)) }), i % 3 ? 3 + i % 2 : 5 + (i >> 2) % 2, s => .0066 * (.55 + .45 * weich(0, .3, s)), .86 + um(.14), { v0: art.wurzel * (.5 + .5 * (i % 4) / 3) * weich(110, 70, Math.abs(az)), roll: um(.06 + .09 * weich(25, 75, Math.abs(az))) }); }
   zaehle('Ansatz');
   // Knoten: Karten, die ihn umwickeln.
   // Halbmesser je Richtung aus der Knotenform, sonst bleibt sie oben als glatte Kappe frei.

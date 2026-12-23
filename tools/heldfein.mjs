@@ -695,15 +695,27 @@ function kopfteil(t, art, [x, y, w, h], [u0, v0, u1, v1], farbe = true) {
   const fuelle = (x, y, w, h, rau) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) felder.rau.set([255, Math.round(rau * 255), 0], (j * AB + i) * 3); };
   fuelle(1050, 826, 468, 468, .16); fuelle(1050, 1320, 200, 400, .6);
   kopfteil(augen, .5, [1064, 840, 440, 440], [0, 0, 1, 1]);
-  const brauen = teil('Brauen und Wimpern'); for (let i = 0; i < brauen.n.far.length; i += 3) { const l = (brauen.n.far[i] + brauen.n.far[i + 1] + brauen.n.far[i + 2]) / 3 / hell; [.8, 1.05, 1.25].forEach((ton, q) => { brauen.n.far[i + q] = .5 * Math.min(1, l * ton); }); } kopfteil(brauen, 0, [1150, 1500, 1, 1], [0, 0, 1, 1]);
+  const brauen = teil('Brauen und Wimpern'); for (let i = 0; i < brauen.n.far.length; i += 3) { const l = (brauen.n.far[i] + brauen.n.far[i + 1] + brauen.n.far[i + 2]) / 3 / hell; const auf = MAGD && brauen.n.pos[i + 1] > 1.6624 ? 1.9 : 1; [.8, 1.05, 1.25].forEach((ton, q) => { brauen.n.far[i + q] = .5 * auf * Math.min(1, l * ton); }); } // Brauen der Magd so hell wie die gemalten darunter, sonst zerfallen sie am Ende in schwarze Punkte (D928).
+  kopfteil(brauen, 0, [1150, 1500, 1, 1], [0, 0, 1, 1]);
 }
+/** Unbemalter Grund im Hautbild ist weiss. Aus der Entfernung mischt die Grafikkarte ihn in die Ränder, Finger und Handgelenke bekamen helle Punkte (D920).
+ *  Darum läuft die Farbe der Inseln `WEIT` Bildpunkte über ihren Rand hinaus, dahinter steht ihr Mittel. Das weisse Feld der Brauen bleibt, dort zählt nur die Eckfarbe. */
+function fuelleGrund(b, frei, WEIT = 48) {
+  const weiss = o => b[3 * o] === 255 && b[3 * o + 1] === 255 && b[3 * o + 2] === 255, sperre = o => { const x = o % AB, y = (o - x) / AB; return x >= frei[0] && x < frei[0] + frei[2] && y >= frei[1] && y < frei[1] + frei[3]; };
+  const zu = new Uint8Array(AB * AH), T = [0, 0, 0]; let rand = [], m = 0;
+  for (let o = 0; o < zu.length; o++) if (sperre(o)) zu[o] = 2; else if (!weiss(o)) { zu[o] = 1; m++; for (let k = 0; k < 3; k++) T[k] += b[3 * o + k]; }
+  for (let o = 0; o < zu.length; o++) if (zu[o] === 1) rand.push(o);
+  for (let r = 0; r < WEIT; r++) { const neu = []; for (const o of rand) { const x = o % AB; for (const [n, gut] of [[o - 1, x > 0], [o + 1, x < AB - 1], [o - AB, o >= AB], [o + AB, o < zu.length - AB]]) if (gut && !zu[n]) { zu[n] = 1; for (let k = 0; k < 3; k++) b[3 * n + k] = b[3 * o + k]; neu.push(n); } } rand = neu; }
+  for (let o = 0; o < zu.length; o++) if (!zu[o]) for (let k = 0; k < 3; k++) b[3 * o + k] = Math.round(T[k] / m);
+}
+if (EIGEN) fuelleGrund(felder.farbe, [1050, 1320, 200, 400]);
 const fertig = async (daten, w, h, name, guete) => basis.createTexture(name).setMimeType('image/webp').setImage(new Uint8Array(await sharp(daten, { raw: { width: w, height: h, channels: 3 } }).webp({ quality: guete, smartSubsample: true }).toBuffer()));
 const kopfbild = { farbe: await fertig(felder.farbe, AB, AH, 'Kopf Farbe', 87), normale: await fertig(felder.normale, AB, AH, 'Kopf Normale', 80), rau: await fertig(felder.rau, AB, AH, 'Kopf Rauheit', 78) };
 
 // ---- Kleidung: gekachelte Stoffe vertragen keinen Atlas. Sie liegen als Stapel 512 × (512 · Lagen) in der Datei,
 // `src/spieler/lagenstoff.ts` macht daraus eine Bildreihe mit eigener Wiederholung je Lage.
 const LG = 512, kleid = leer(), stapel = { farbe: [], normale: [], rau: [] }; kleid.lage = [];
-if (MAGD) { LAGEN.forEach(([art]) => { for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe }))) stapel[k].push(b); }); for (const k of magdhand.teile.keys()) { const { n } = teil(k); dazu(kleid, k === 'Hose' ? { ...n, lage: n.lage.map(l => l + .3) } : n); } } // Bruchteil: Tiefenversatz hinter die Schürze, siehe `lagenstoff.ts`
+if (MAGD) { LAGEN.forEach(([art]) => { for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe }))) stapel[k].push(b); }); for (const k of magdhand.teile.keys()) { const { n } = teil(k); dazu(kleid, k === 'Hose' ? { ...n, lage: n.lage.map(l => l + .3) } : k === 'Jacke' ? { ...n, lage: n.lage.map((l, i) => l + .3 * stufe(1.03, .97, n.pos[3 * i + 1])) } : n); } } // Bruchteil: Tiefenversatz hinter die Schürze, siehe `lagenstoff.ts`. Der Bund der Jacke stach beim Hocken 4 cm weit an der Hüfte hindurch (D928).
 if (NEU) { for (const [art] of GAENGERLAGEN) for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe }))) stapel[k].push(b); for (const k of magdhand.teile.keys()) dazu(kleid, teil(k).n); }
 if (!MAGD) for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs', 'BL_Taschenklappe/Brachland · Wollköper', 'Innenkapuze'], ['Fettleder', 'Female_Ranger_Feet', 'BL_Taschenklappe/Brachland · gewalktes Leder'], ['Leinen', 'Kragen'], ['Ranger', 'Female_Ranger_Arms/MI_Ranger'], ['Holz', 'BL_Faltmass'], ['Messing', 'BL_Taschenklappe/Brachland · mattes Messing']].filter(([k]) => !NEU || k !== 'Ranger')) {
   const lage = stapel.farbe.length; let mat;

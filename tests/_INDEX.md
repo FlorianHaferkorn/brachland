@@ -49,7 +49,7 @@ owns: *.test.ts
 | Fortbewegungs-Clips in der Laufzeit: Tempo am Aufstandspunkt, drei Gangarten, Schrittabgleich, Sprung, Lande-Rolle, Wenden im Stand (D461) | `gangclips.test.ts` → `../src/figur/fortbewegung.ts`, `sprung.ts`, `wende.ts`, `landung.ts`, `laufzeit.ts`, `../content/figurlaufzeit.json`, `../public/figuren/held/held-clips.glb` |
 | Kampfton: Bänder, Dateien, Herkunft, Tonhöhe und Pegel nach Masse, Variation (D427) | `kampfton.test.ts` → `../src/ton/kampfton.ts`, `../content/kampfton.json` |
 | Schwierigkeit prüfen (ganze Kämpfe mit Reaktionszeit) | `kampfbot.test.ts` → `../tools/kampfbot.ts` |
-| Tiere mit Gelenken (D762–D764, D840–D859, D960–D967) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
+| Tiere mit Gelenken (D762–D764, D840–D859, D960–D974) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
 | Lage des Flussvaters im Bach (D843) | `wehrlager.test.ts` | Längs im Bett, nahe der Mitte, Kopf gegen die Strömung, in sechs Richtungen. |
 | Zurückweichen vor einer Person (D844) | `zurueckweichen.test.ts` | Genau drei Schritte mit Halt dazwischen, Blick bleibt auf ihr, schräger Ausweg, ohne Platz geducktes Stehen. |
 | Brachgängerin, Spielfassung (D760) | `heldfein.test.ts` | Netze, Skelett, Frisuren, Haarbänder ohne Platten, Schattenhülle und Lidschluss der verringerten Hauptfigur. |
@@ -163,11 +163,15 @@ owns: *.test.ts
 | `hauspom.test.ts` | D365: POM-Gewicht nach Abstand/Winkel, Lagenzahl 8–24, Strahlschleife (ebene Fläche ohne Versatz, voller Versatz bei überall tief, Stufenkante getroffen), Shadertext (feste Schleifengrenze, Umleitung der Weltlage). |
 | `bodenpom.test.ts` | D559: Boden-POM — Gewicht nach Abstand, Blickhöhe und Hangneigung, Lagenzahl, Schutt tiefer als Laub/Erde, Shadertext (feste Schleifengrenze, Ableitungen vor der Verzweigung, alle drei Scan-UVs folgen). D563/D564: Schattenstrahl im Lichtpfad, Fels-Höhe triplanar, Fels-Versatz auf allen Projektionen. |
 | `volumennebel.test.ts` | D560: Nebeldichte nach der Höhenformel des Zielbilds, Henyey-Greenstein über die Kugel normiert, Shadertext (feste Schrittzahl, Schattenvergleich, Werte aus dem Zielbild). |
+| `figurgrenze.test.ts` | D735: Hüllkugel je Netz im Weltmass, Sichtprüfung vor und hinter der Kamera, Ruhe und Rückbau. |
+| `instanzsicht.test.ts` | D736: Gekürzte Pflanzenbündel über eine volle Umdrehung: Nichts Sichtbares fehlt, Ort und Farbe bleiben zusammen, zwei wechselnde Kameras packen nicht dauernd um, Rückbau. D737: Feldprüfung gegen den Vergleich je Pflanze. |
 | `hochskalierung.test.ts` | D721: Vorzeichen und Umlauf des Teilbildversatzes gegen die echte Projektion, Schalter und Mip-Makro. |
 | `bodenloch.test.ts` | D722: Nur Bodenblöcke am gebackenen Zielboden tragen das Programm mit `discard`; Blockwahl am Lochrand. |
 | `wandlage.test.ts` | D387 („Putzkorn“): rechnet mit 32-Bit-Zahlen nach, wie weit die Wandkoordinate springt, wenn die Wandnormale aus Bildschirm-Ableitungen der Weltlage kommt (2 m: über 1 m, 10 m: Dezimeter, 40 m: mehr als ein Pixel), und sperrt den Rückfall in `hausmaterial.ts`/`hauspom.ts` (Normale aus dem Eckenattribut, Flächenart gerundet, Verfallsrauschen bandbegrenzt). |
 | `fenstertiefe.test.ts` | D296: erzeugte Hausgeometrie bei 0°/37°, Fenster an allen vier Fassaden; Frontstrahlen passieren die Fassadenebene und treffen Scheiben 18 cm dahinter, schräge Strahlen die nach innen gerichtete Laibung; vollständige Attribute, endliche Normalen, keine entarteten Dreiecke, Glut nur auf Scheiben |
 | `staemme.test.ts` | G-136: Jede Blender-Szene hat Stämme im Kollisionsfeld (≥ 100, alle im Freihalte-Radius, also richtige Achsenlage), der Stauwehr-Stamm aus dem Lock-On-Video ist bekannt und verdeckt die Sicht, `public/bauten/staemme.json` passt zu den GLB |
+| `szenenkoerper.test.ts` | D944: Mauern, Felsen und Stämme der Felsmulde halten auf, der Bogen lässt durch, Wolfsplatz und Becken bleiben zu Fuss erreichbar, von der Mauerkante kommt man hinunter und im Sprung hinüber, die Kamera übergeht die Körper, `../public/bauten-ziel/koerper.json` passt zu den GLB |
+| `tragebeine.test.ts` | D945: Beine der Spielfigur stehen in `Axt_Trage`, `Messer_Trage`, `Speer_Trage` und `Idle` auf 10 und 30 % Gefälle, mit und ohne `?figurfein=0`; ohne Rücksetzung klappt ein Bein hoch |
 | `fortschritt.test.ts` | 20 Tests. Anlass: Die erste Kurve machte Kreaturen bei der Mutation **schwächer** (L13 = 184 KP, L14 = 162 KP). Hält jetzt Monotonie und die Zahl der Kämpfe je Mutation fest |
 | `ausdauer.test.ts` | 22 Tests. Hält die Kletterhöhe als **Rechnung** fest (bis D412 16/s × 2,2 m/s, seither rund 7,3/s × 1,0 m/s = 13,75 m gegen 14 m Klippe; Tempo aus `tempo.ts`, nicht mehr abgeschrieben) und die Hysterese am Nullpunkt. D412: Hysterese- und Ruheprobe laufen jetzt bis zum Nullpunkt aus der Rate (vorher feste 7 s bzw. 4 s) |
 | `bewegung.test.ts` | 62 Tests (D412, D413: +12 für Rollfenster und die Folge im Kampf). Fallschaden am Aufprall (Sprung und Gleiterlandung schadlos, 4,5 / 9,75 / 15 m, Rolle halbiert, tödlich hilft keine Rolle), Endgeschwindigkeit 53 m/s (500 m Fall in der Bildschleife nachgestellt), Kälteuhr (4 / 7 / 10 min, Ufer, Anzug, Kapelle knapp, Kirchturm ohne Anzug nicht), Tempi aus D411 (Rennen unter dem Weltrekord, Sprungweite 9,4 m), `?renntempo=` lässt nur Probewerte zu; Schema und Traglast des Tragtiers (Entwurf) |
@@ -235,6 +239,8 @@ owns: *.test.ts
 | `hausplanum.test.ts` | D740 · Bauplatz am Hang, Böschung unter 1 : 1, Wege unverändert, Stufenmaß; D750 · Traufstreifen nur an der Wand. |
 | `kirche.test.ts` | D751 · Kirchendaten passen zum Grundriss, Turmspitze auf amtlicher Höhe, kein Dach steiler als 50°. |
 | `winkeldach.test.ts` | D752 · Winkelhaus zerfällt in Flügel, Dach folgt dem Grundriss, Wand und Dach schließen; D753 Rinne, Sparren und Laube nur im Freien. |
+| `lichtung.test.ts` | D756: Altbäume weichen aus der Lichtung, Jungbäume bleiben am Fußpunkt, liegendes Holz auf dem Boden. |
+| `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
 | `laubstreu.test.ts` | D742 · Falllaub behält Mitte, Länge und Lage, Oberseite nach oben, geknickt. |
 | `durchlicht.test.ts` | D741 · Durchlicht greift in three.js, Rückwurf plus Durchlass bleibt unter dem einfallenden Licht. |

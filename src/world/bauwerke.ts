@@ -15,10 +15,12 @@
  * Achsen: glTF ist Y-oben. Blender (X, Y, Z) wird zu (X, Z, −Y); der Terrainexport hat das Gelaende
  * als (x, −z, y) geschrieben — also ist das GLB im Weltraster, sobald es am Ursprung (x, h0, z) steht.
  */
+import { stueckAktiv } from '../spiel/stueck.js';
 import { z } from 'zod';
 import REGISTER from '../../public/bauten/register.json';
 import ZIEL_REGISTER from '../../public/bauten-ziel/register.json';
 import STAEMME from '../../public/bauten/staemme.json';
+import ZIELKOERPER from '../../public/bauten-ziel/koerper.json';
 import { AKTIVE_REGION } from '../spiel/region.js';
 import { ORTSPARAMETER, ZIELORT } from '../spiel/zielort.js';
 import { LOOK_FELS_AN, WELTZIELBAU_AN } from './echt.js';
@@ -48,7 +50,7 @@ export const Bauwerk = z.object({
     x: z.number(), z: z.number(),
     props: z.number().nonnegative(), streu: z.number().nonnegative(), haeuser: z.number().nonnegative().default(0),
   }).optional(),
-  dateien: z.array(z.enum(['bauten', 'gruen', 'wasser', 'boden', 'pflanzen', 'schatten', 'baeume', 'bergruecken', 'fernhang', 'bueschel'])),
+  dateien: z.array(z.enum(['bauten', 'gruen', 'wasser', 'boden', 'pflanzen', 'schatten', 'baeume', 'bergruecken', 'fernhang', 'bueschel', 'zweige'])),
   objekte: z.record(z.array(z.string())).optional(),
   /** Ordner unter `public/`: `bauten` (Szenenbau) oder `bauten-ziel` (Zielbild-Szene, D448, `?lookfels=1`). */
   ordner: z.enum(['bauten', 'bauten-ziel']).default('bauten'),
@@ -93,9 +95,21 @@ export const BAUWERKE = bauwerkeAmOrt();
  */
 const Kreis = z.tuple([z.number(), z.number(), z.number().positive()]);
 const STAEMME_JE_SZENE = z.record(z.array(Kreis)).parse(STAEMME);
-// Die Zielbild-Szene (D448) bringt keine Bäume mit (Kronen: `Rahmenkronen.tsx`), also auch keine Stämme zum Anstossen.
+// Die Körper der Zielbild-Szene (D448) stehen in `SZENEN_KOERPER` (D944).
 const staemmeVonBau = (b: Bauwerk) => (b.ordner === 'bauten' ? STAEMME_JE_SZENE[b.name] ?? [] : []);
 export const SZENEN_STAEMME: readonly (readonly [number, number, number])[] = BAUWERKE.flatMap(staemmeVonBau);
+/**
+ * D944: Mauern, Felsen und Stämme der Zielbild-Szenen als `[x, z, oben]` in Weltmetern, geschnitten von `tools/szenenkoerper.ts`.
+ * Bis dahin gingen Figur und Wolf in der Felsmulde durch jede Mauer.
+ */
+const KOERPER_JE_SZENE = z.record(z.array(z.tuple([z.number(), z.number(), z.number()]))).parse(ZIELKOERPER);
+/** Mit Geländehöhe stehen die Oberkanten, wo das Spiel die Szene aufstellt (`bauwerkHoehe`); ohne sie bis 22 cm daneben. */
+export const szenenKoerper = (hoeheAn?: (x: number, z: number) => number): (readonly [number, number, number])[] => BAUWERKE.flatMap(b => {
+  if (b.ordner !== 'bauten-ziel') return [];
+  const m = b.boden?.mitte ?? { x: 0, y: 0 }, fuss = (hoeheAn?.(b.ursprung.x + m.x, b.ursprung.z - m.y) ?? b.h0) - (b.boden?.zt ?? 0);
+  return (KOERPER_JE_SZENE[b.name] ?? []).map(([x, z, oben]) => [x, z, oben + fuss] as const);
+});
+export const SZENEN_KOERPER = szenenKoerper();
 export const staemmeVon = (name: string) => { const b = BAUWERKE.find(x => x.name === name); return b ? staemmeVonBau(b) : STAEMME_JE_SZENE[name] ?? []; };
 
 /**
@@ -119,6 +133,8 @@ export function sichtbareBauwerke(x: number, z: number, radius = BAUWERK_LADE_RA
 /** Alle Terrassen der Region — Vorgabe fuer `baueHoehenfeld`. */
 export const TERRASSEN: Terrasse[] = BAUWERKE.flatMap(b => (b.terrasse ? [b.terrasse] : []));
 
+const STUECK_AN = stueckAktiv(typeof location === 'undefined' ? '' : location.search);
+
 /**
  * Liegt (x, z) in einer Freihaltung? `props`: Baeume und Buesche der Engine, `streu`: Bodendecker.
  * Die Blender-Szene bringt ihre eigene Vegetation mit; zwei Waelder an einer Stelle sind einer zu viel.
@@ -129,7 +145,8 @@ export function gesperrt(x: number, z: number, art: 'props' | 'streu' | 'haeuser
     const r = art === 'props' ? f.props : art === 'streu' ? f.streu : f.haeuser;
     if (r > 0 && (x - f.x) * (x - f.x) + (z - f.z) * (z - f.z) < r * r) return true;
   }
-  return false;
+  // D756: der Schlammfleck mit den zwei Spuren, nur im Stück „Der Eimer“.
+  return STUECK_AN && art !== 'haeuser' && Math.hypot(x + 206, z - 166) < 2.5;
 }
 
 declare const __ZIELBODENDATEIEN__: Readonly<Record<string, string>>;

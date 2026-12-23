@@ -135,8 +135,8 @@ owns: *.ts, *.tsx
 | `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. D858: ein Skelett je Tier. |
 | `world/tierblick.ts` | D845 · Wohin ein gesundes Tier schaut, wenn es nichts zu tun hat: geradeaus, zur Seite, Nase am Boden. |
 | `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. D859: Läufe behalten beim Überblenden ihre Länge. |
-| `world/haarzug.ts` | D859 · Haarkarten beim Laden aus Wurzeln aufziehen, im Spiel über mehrere Bilder verteilt (`ziehHaareSanft`); `packe` nutzen die Bauwerkzeuge unter `../tools/tiere/`. |
-| `world/befallschwund.ts` | D845, D848 · Befall bricht beim Reinigen in Brocken ab, die fallen, liegen bleiben und nach 12 s einsinken. |
+| `world/haarzug.ts` | D859, D972 · Haarkarten beim Laden aus Wurzeln aufziehen, im Spiel über mehrere Bilder verteilt (`ziehHaareSanft`) und vor allem anderen gezeichnet; `packe` nutzen die Bauwerkzeuge unter `../tools/tiere/`. |
+| `world/befallschwund.ts` | D845, D848, D970 · Befall bricht beim Reinigen in Brocken ab, die fallen, mit der tiefsten Ecke aufliegen und nach 12 s einsinken. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
 | `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. |
 | `world/zurueckweichen.ts` | D844 · Ein Tier weicht vor einer Person einzelne Schritte zurück und behält sie im Blick. |
@@ -198,6 +198,8 @@ owns: *.ts, *.tsx
 | `world/hauspom.ts` | D365: Parallax Occlusion Mapping an den Hauswänden (`?pom=0` aus): verschiebt die Weltlage in der Wandebene (`#define vHausPos pomPos`), damit alle Farbschichten desselben Versatzes folgen; Höhe aus der Schicht, die das Pixel färbt (Haus-, Hof-, Zielatlas). 8–24 Lagen + 5 Verfeinerungen, bis 25 m, ab 7° über der Wand. `POM`-Werte und CPU-Gegenstück für `../tests/hauspom.test.ts`. D387: Tangentenraum aus `vHausNormal`, nicht aus Ableitungen der Weltlage. |
 | `world/bodenpom.ts` | D559: Parallax Occlusion Mapping am Boden (`?bodenpom=0` aus): Strahl durch die Höhe im Alpha der planaren Bodenscans (Wiese/Grasnarbe, Waldboden, Schutt), danach folgen `uvWiese`/`uvWald`/`uvSchutt` dem Versatz. 4–12 Lagen + 3 Verfeinerungen, bis 10 m, nur auf Gelände unter ~37°, schwache Schichten (<20 %) aus dem Strahl. `BODEN_POM`-Werte für `../tests/bodenpom.test.ts`. D563: Eigenschatten im Relief zur Sonne (`?pomschatten=1`, Vorgabe aus). D564: Relief am triplanaren Fels (`FELS_POM`, `?felspom=0` aus). |
 | `world/volumennebel.ts` | D560: Volumennebel mit Lichtbahnen über der Felsmulde (`?volnebel=0` aus): Hofdunst des Zielbilds (Kasten 100 m, 0,0009/m · exp(−h/12 m), g = 0,5), Strahl je Pixel in halber Auflösung mit 24 Proben, Sichtbarkeit aus der Schattenkarte der Sonne, nur Sonnen-Einfachstreuung. Pass in `scenes/Kontur.tsx`, Kasten aus `RegionsSzene.tsx` (`felsNebel`). Werte für `../tests/volumennebel.test.ts`. |
+| `world/figurgrenze.ts` | D735: Bewohner und Flussvater mit fester Kugel gegen Haupt- und Schattenkamera prüfen, in der Ferne ruhen lassen. `?figurgrenze=0` = alt. |
+| `world/instanzsicht.ts` | D736: Farn-, Strauch- und Totholzbündel auf die Instanzen im Bild kürzen. `?instanzsicht=0` = alt. D737: 12-m-Pflanzenfelder nur zeichnen, wenn eine Pflanze darin im Bild steht. `?feldsicht=0` = alt. |
 | `world/hochskalierung.ts` | D721: Zeitliche Hochskalierung (`?skala=0.4…1`, Vorgabe 1 = aus): Teilbildversatz der Kamera, Verrechnung mit dem Verlauf, Mip-Versatz der Flächentexturen (`?mipversatz=0`) und Nachschärfung (`?schaerfe=0…1`). Den Durchgang zeichnet `scenes/Kontur.tsx`. |
 | `world/fensterraum.ts` | D297: analytischer Parallaxenraum hinter Fensterquads, Möbelquader und je Scheibe variierte Leinenvorhänge; Shader ohne neue Texturen/Meshes. |
 | `world/bandmaterial.ts` | Wasser und Wege: weiche Ränder, Strömung, Gischt und Spurrinnen im Shader. Ruhiges Wasser nutzt Absorption/Fresnel und gedämpfte Himmelsreflexion; optionale lokale Szenenreflexion für die Stauwehrprobe (D255), Transmission zum Vergleich. D346 ergänzt Sediment und verzweigte Randrisse im Querschnitt. |
@@ -381,6 +383,10 @@ owns: *.ts, *.tsx
 | `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
 | `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m, nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
+| `scenes/Stuecksachen.tsx` | D756: großer Eimer am Becken, drei Hasen und Spuren im Schlamm für „Der Eimer“, statt der Fundsäulen (`?stueck=1`). |
+| `world/lichtung.ts` | D756: Lichtung um den Wolfsposten: Altbäume weichen, Jungwuchs und liegendes Holz bleiben (`?stueck=1`). |
+| `world/kronenzweig.ts` | D755: Laub der dichten Felsmuldenkronen: gewölbtes Licht, Durchlicht, Wind, Schatten (`?kronendicht=1`). |
+| `world/uferlicht.ts` | D757: Kaustik am Grund und Nassrand der Ufersteine im Felsmuldenbecken (`?uferlicht=1`). |
 | `world/szenenprops.ts` | D232: `propsWieSzene` — Props mit Seed 1, Höhenfeld und Freihaltung der Bauwerke, genau wie die Szene. Werkzeuge und Messkameras nutzen diese Funktion statt `verteileProps` direkt |
 | `world/strassengehoelz.ts` | Versetzt vorhandene regionale Sträucher und Jungbäume in offene Straßenbankette. Schützt Fahrspur, Zugänge, Torf, Steilhänge und belegte Stammplätze. |
 | `world/streuung.ts` | Nahfeld-Streuschicht: deterministische Steine und Äste im 22-m-Umkreis, beim Gehen nachgezogen. Antwort auf „0 Props im 10-m-Umkreis“. D366: die Grasbüschel (sechs breite gebogene Halme, D121/D336, Hof-Vorfeldhorste D308ff.) sind entfernt — Gras trägt nur noch der Grasteppich. |

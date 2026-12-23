@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
  * `UEBUNGSGEGNER` dreht, bekommt hier gesagt, ob das Spiel dabei kaputtgeht.
  */
 import {
+  WACHWOLF, denkeGegner,
   SPIELERIN, UEBUNGSGEGNER, SCHRITT, ZIELEN,
   neuerKaempfer, setzeSchlagAn, setzeRolleAn, kannSchlagen, kannRollen,
   imBogen, loeseTreffer, schrittKaempfer, simuliere, waehleZiel, blickAuf, vorwaerts,
@@ -991,6 +992,19 @@ console.log(`  Leichte Kette (mit Abbruch)          ${kettenWerte}`);
     pruefe('Vorgabe: Richtungskampf an', !w.spielerin.ohneLinien && !w.gegner[0].ohneLinien);
     w.richtung = false; simuliere(w, SCHRITT);
     pruefe('richtung=false schaltet alle Kämpfer um', !!w.spielerin.ohneLinien && !!w.gegner[0].ohneLinien);
+  }
+}
+{ // D944: Ein Stein oder ein Mauerstück zwischen Gegner und Spielerin hält ihn nicht fest.
+  const aus = (kreise: [number, number, number][]) => (x: number, z: number): [number, number] => {
+    for (let n = 0; n < 2; n++) for (const [kx, kz, r] of kreise) { const d = Math.hypot(x - kx, z - kz); if (d < r && d > 1e-9) { x = kx + (x - kx) / d * r; z = kz + (z - kz) / d * r; } }
+    return [x, z];
+  };
+  const stein = [[-.2, -3, .6], [.2, -3, .6], [0, -2.7, .6]] as [number, number, number][];
+  const mauer = Array.from({ length: 9 }, (_, i): [number, number, number] => [-1.6 + i * .4, -3, .6]);
+  for (const [name, kreise] of [['Stein', stein], ['Mauerstück von 3 m', mauer]] as const) for (const [art, werte] of [['Wachwolf', WACHWOLF], ['Wegelagerer', WEGELAGERER]] as const) {
+    const s = neuerKaempfer('s', SPIELERIN, 0, 0, 0), g = neuerKaempfer('g', werte, 0, -6, Math.PI); let t = 0; g.posten = { x: 0, z: 0 };
+    while (t < 10 && g.phase === 'bereit') { g.seitSchlag += SCHRITT; denkeGegner(g, s, SCHRITT, aus(kreise)); t += SCHRITT; }
+    pruefe(`${art} kommt um: ${name}`, t < 10, `${t.toFixed(1)} s, bei ${g.x.toFixed(1)}/${g.z.toFixed(1)}`);
   }
 }
 console.log(`\n${bestanden} bestanden, ${gefallen} fehlgeschlagen`);
