@@ -293,6 +293,48 @@
           }
         },
         {
+          "art": "platz",
+          "platz": "schuppen"
+        }
+      ],
+      "knoten": "rein-nachts"
+    },
+    {
+      "wenn": [
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "gereinigt"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
+          "art": "platz",
+          "platz": "schuppen"
+        }
+      ],
+      "knoten": "rein-nachts-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "ausgang",
+          "begegnung": "wolf",
+          "was": "gereinigt"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "wolf-rein"
+          }
+        },
+        {
           "art": "wolfUnterwegs"
         }
       ],
@@ -1390,6 +1432,17 @@
         }
       ]
     },
+    "rest-dazu": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Stellen Sie ihn dazu. Ist ja eh fast leer."
+            }
+          ]
+        }
+      ]
+    },
     "wasser-danke": {
       "fassungen": [
         {
@@ -1757,6 +1810,44 @@
         }
       ]
     },
+    "rein-nachts": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist das mit dem Wasser? Ich seh ja die Hand vor den Augen nicht. Kommen Sie in der Früh an den Bach."
+            }
+          ]
+        }
+      ]
+    },
+    "rein-nachts-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "taetigkeit",
+              "eine": [
+                "drinnen"
+              ]
+            }
+          ],
+          "zeilen": [
+            {
+              "tut": "Die Tür vom Schuppen bleibt zu."
+            }
+          ]
+        },
+        {
+          "zeilen": [
+            {
+              "tut": "Sie zeigt zum Schuppen und geht weiter."
+            }
+          ]
+        }
+      ]
+    },
     "nach-rein": {
       "fassungen": [
         {
@@ -2025,6 +2116,66 @@
           "art": "merke",
           "merker": "eimer-oben"
         }
+      ],
+      "antworten": [
+        {
+          "text": "[Den kleinen auch hinstellen.]",
+          "wenn": [
+            {
+              "art": "wasser",
+              "lage": "leer"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-steht"
+              }
+            }
+          ],
+          "nach": "rest-dazu",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            },
+            {
+              "art": "merke",
+              "merker": "eimer-steht"
+            }
+          ]
+        },
+        {
+          "text": "[Den kleinen auch hinstellen.]",
+          "wenn": [
+            {
+              "art": "wasser",
+              "lage": "voll"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-steht"
+              }
+            }
+          ],
+          "nach": "wasser-danke",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            },
+            {
+              "art": "merke",
+              "merker": "eimer-steht"
+            }
+          ]
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
       ]
     },
     "eimer-unterwegs": {
@@ -2045,6 +2196,66 @@
           "art": "merke",
           "merker": "eimer-unterwegs"
         }
+      ],
+      "antworten": [
+        {
+          "text": "[Den kleinen auch hinstellen.]",
+          "wenn": [
+            {
+              "art": "wasser",
+              "lage": "leer"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-steht"
+              }
+            }
+          ],
+          "nach": "rest-dazu",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            },
+            {
+              "art": "merke",
+              "merker": "eimer-steht"
+            }
+          ]
+        },
+        {
+          "text": "[Den kleinen auch hinstellen.]",
+          "wenn": [
+            {
+              "art": "wasser",
+              "lage": "voll"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-steht"
+              }
+            }
+          ],
+          "nach": "wasser-danke",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            },
+            {
+              "art": "merke",
+              "merker": "eimer-steht"
+            }
+          ]
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
       ]
     },
     "eimer-geschwiegen": {
@@ -2064,6 +2275,66 @@
         {
           "art": "merke",
           "merker": "eimer-geschwiegen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Den kleinen auch hinstellen.]",
+          "wenn": [
+            {
+              "art": "wasser",
+              "lage": "leer"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-steht"
+              }
+            }
+          ],
+          "nach": "rest-dazu",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            },
+            {
+              "art": "merke",
+              "merker": "eimer-steht"
+            }
+          ]
+        },
+        {
+          "text": "[Den kleinen auch hinstellen.]",
+          "wenn": [
+            {
+              "art": "wasser",
+              "lage": "voll"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "eimer-steht"
+              }
+            }
+          ],
+          "nach": "wasser-danke",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            },
+            {
+              "art": "merke",
+              "merker": "eimer-steht"
+            }
+          ]
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
         }
       ]
     },

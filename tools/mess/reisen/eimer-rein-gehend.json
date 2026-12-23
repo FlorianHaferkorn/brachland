@@ -1,0 +1,9 @@
+[
+  {"gehe": "dorf-magd", "annehmen": ["der-kleine-eimer"]},
+  {"fund": "hasen-vor-der-mulde"},
+  {"wolf": "reinigen", "frisch": true},
+  {"fund": "eimer-am-becken"},
+  {"gehe": "dorf-magd", "langsam": true, "abschliessen": ["der-kleine-eimer"], "antworten": ["großen Eimer", "stand oben", "kleinen auch"]},
+  {"gehe": "unterstand-mitte", "raste": true},
+  {"gehe": "dorf-magd", "antworten": ["Tragen", "Warten"]}
+]
