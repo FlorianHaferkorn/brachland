@@ -2495,6 +2495,9 @@ export const SpielstandDaten = z.object({
   held: z.object({ name: z.string() }).passthrough().nullable(),
   waffenStufen: z.object({ klinge: z.number(), axt: z.number() }).passthrough(),
   lagerSieg: z.record(z.string(), z.number().finite()),
+  /** D899: Tausch je Rast und bezahlte Reviere (`src/spiel/tausch.ts`). */
+  getauscht: z.record(z.string(), z.number().int().min(0)).optional(),
+  ruhelohn: z.array(kennung).optional(),
   letzteZuflucht: z.string().optional(),
   /** D416 (v3): gemeldete Begegnungen mit Lage; das Revier folgt aus der Lage. */
   begegnungen: z.array(z.object({

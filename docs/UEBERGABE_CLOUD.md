@@ -8,6 +8,22 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 19 — Tausch und ruhige Reviere (D899), 23.12.2026
+
+**Commit:** Betreff „D899“.
+**Was sich ändert:** Nur mit `?tausch=1`, Vorgabe aus. Im Fenster der Alten, des Försters und des Wirts steht ein Abschnitt „Tausch“. Ein Revier, das
+durch Reinigen zur Ruhe gekommen ist, gibt an der nächsten Rast einmal Setzling und Reinprobe, mit kurzer Meldung. Zwei Reinproben tauscht die Alte
+gegen eine Reinkultur, und die braucht man für Verhärtete (Paket 18).
+**Geprüft:** `make check` hier grün, 236 Testbefehle und 5 Tore. In Chromium mit Softwaregrafik: Tausch beim Förster (1 Span weniger, 2 Köder mehr, danach „Wieder nach der
+nächsten Rast“), Lohn für ein ruhiges Revier beim Laden, beides im Spielstand nachgelesen; ohne Schalter kein Abschnitt. Kein Fehler in der Konsole.
+**Nicht geprüft:** Rasten im Browser mit anschließendem Lohn, Bedienung mit dem Gamepad, Aussehen des Fensters am M1, ob das Tempo der Belohnung sich gut anfühlt.
+**Berührte fremde Dateien:** keine in den Ordnern des Macs. `src/main.tsx`: ein Aufruf, ein Effekt, zwei Eigenschaften am Ortsfenster. `src/ui/Ortsfenster.tsx`: ein Abschnitt.
+**Am M1 zu prüfen** (`?tausch=1`):
+1. Mit einem Chitinspan zum Förster gehen, tauschen, rasten, noch einmal tauschen.
+2. In einem Revier genug Tiere reinigen und keines töten (Terrasse beim Dorf 2, Nordhang 4, Quelltopf 12), dann an einer Zuflucht rasten: Kommt die Meldung nach „Ausgeruht.“?
+3. Den Abschnitt mit dem Gamepad anwählen und auslösen.
+**Bewusst nicht gemacht:** Fundorte für Lieferbuch und Zettel (Texte warten auf A-80), Chitinweste (Kleidung wirkt noch nicht), Sudflasche. Siehe G-202.
+
 ## Paket 18 — Verhärtete (D898), 23.12.2026
 
 **Commit:** Betreff „D898“.

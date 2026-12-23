@@ -348,7 +348,7 @@ Die Texte stehen als `beschreibung` in den Daten.
 | 4 | ~~**Reviere gibt es nicht als Daten** — Grenzen, Zählung gereinigt/getötet, Zustand ruhig/leer~~ **D416:** Daten (`content/reviere/`, Schema `Revierkarte`), Zählung und Zustand (`src/spiel/reviere.ts`), Spielstand v3; offen ist, was die Welt daraus macht (§14.6) | ~~Schema `Region`, Spielstand~~ §14 |
 | 5 | Heilung im Echtzeitkampf: Flasche, Verband, Herzfunke — jede Wirkung ein Kampfwert, erst messen | `src/kampf/echtzeit.ts`, `tools/kampfbot.ts` |
 | 6 | Tod: Bündel am Ort, Aufnahme durch den Befall | Spielstand, Kampfplatz |
-| 7 | Tausch-Fenster je Bewohner; „je Rast“ zählen | `src/ui/`, `Ort.dienst` kennt nur die Schmiede |
+| 7 | ~~Tausch-Fenster je Bewohner; „je Rast“ zählen~~ **D899**, hinter `?tausch=1`; zwei Wissensstücke ohne Fundort, Kleidung ohne Wirkung (G-202) | `src/spiel/tausch.ts`, `src/ui/Ortsfenster.tsx` |
 | 8 | Werkzeuge wirken: Klettern-Grundwert, Tauchen, Gleiter-Schalter, Bindung (Traversal v2 §8) | `src/world/`, `src/spiel/reiten.ts` |
 | 9 | Fundwaffen: Besitz je Waffe im Spielstand (heute alle drei ab Start) | `Spielstand.waffenStufen` |
 | 10 | Zeug: Platz im Spielstand, Werte im Kampf — jede Zahl ungeprüft | Schema, `echtzeit.ts` |

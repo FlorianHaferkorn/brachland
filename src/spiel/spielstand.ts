@@ -142,6 +142,10 @@ export interface Spielstand {
    * dort wieder jemand — das Kopfgeld-Brett beim Wirt zeigt, wo. Ohne Versionssprung.
    */
   lagerSieg: Record<string, number>;
+  /** D899: bei welcher Rast (`reviere.rasten`) ein Tausch „einmal je Rast“ zuletzt lief, je Tausch-ID. Ohne Versionssprung. */
+  getauscht?: Record<string, number>;
+  /** D899: Reviere, die ihren Lohn für die Ruhe schon gegeben haben. Ohne Versionssprung. */
+  ruhelohn?: string[];
   /** Zuletzt benutzte Zuflucht (D179): Dort wacht man nach einer Niederlage auf. */
   letzteZuflucht?: string;
   /**

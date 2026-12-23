@@ -79,6 +79,7 @@ import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
 import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
+import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
 import { GEGNER_ARTEN, wildbegegnungsArt, type GegnerArt } from './kampf/gegnerregister.js';
 import { neuerKampfabschluss, type Kampfabschluss, type Kampfmeldung } from './kampf/kampfabschluss.js';
@@ -208,6 +209,8 @@ function mutationVon(v: Vorkommen): number {
  * zeigt den Wechsel. Messwerkzeug wie `absetzen`; ohne Angabe beginnt er mit vollen KP.
  */
 const REGENT_PHASE = Number(new URLSearchParams(location.search).get('regent')) || 0;
+/** Kleidung hat noch keine Wirkung im Kampf, darum tauscht sie niemand (D899). */
+const istOhneWirkung = (g: string) => GEGENSTAENDE.get(g)?.wirkung.art === 'zeug';
 const MESSADRESSE = ['absetzen', 'kampf', 'stimmung', 'kamera', 'zeit', 'ansicht', 'regent'].some(k => ORTSPARAMETER.has(k));
 /** `?waffenstufe=3`: beide Waffen auf dieser Stufe (Messlauf, D178). */
 const WAFFENSTUFE_PROBE = (() => { const w = new URLSearchParams(location.search).get('waffenstufe'); return w === null ? undefined : { klinge: Number(w), axt: Number(w), speer: Number(w) }; })();
@@ -1305,6 +1308,11 @@ function App() {
     sichere({ beutel: bezahle(a, st.beutel), waffenStufen: { ...stufen, [waffe]: a.stufe } }, teamRef.current);
     setHinweis(`${a.name} — sie trifft jetzt härter.`);
   }, [sichere]);
+  /** Tausch bei den Bewohnern (D899, `?tausch=1`). */
+  const beiTausch = useCallback((id: string) => {
+    const neu = standRef.current && tausche(id, standRef.current, istOhneWirkung);
+    if (neu) sichere(neu, teamRef.current);
+  }, [sichere]);
   /**
    * Ort aufmachen — und ihn dabei als besucht vermerken.
    *
@@ -1727,6 +1735,15 @@ function App() {
   const kurzeMeldung = menuepause || imKampf || hinweis || rastmeldung ? null : quittung;
   useEffect(() => kurzeMeldung ? planeMeldungsende(kurzeMeldung, setQuittung, window) : undefined, [kurzeMeldung]);
   useEffect(() => { if (hinweis || rastmeldung) setQuittung(null); }, [hinweis, rastmeldung]);
+  // D899: Die Rast entscheidet auch hier. Beim Laden läuft es ebenso, damit ein Abbruch nach der Rast nichts kostet.
+  const rasten = stand?.reviere.rasten;
+  useEffect(() => {
+    const lohn = TAUSCH_AN && !MESSADRESSE && standRef.current ? ruhelohn(REVIERWELT, REVIERREGELN, standRef.current) : null;
+    if (!lohn) return;
+    sichere(lohn.stand, teamRef.current);
+    setQuittung({ text: `${lohn.reviere.length === 1 ? 'Ein Revier ist' : `${lohn.reviere.length} Reviere sind`} zur Ruhe gekommen · ${
+      Object.entries(lohn.gibt).map(([g, n]) => `${n}× ${GEGENSTAENDE.get(g)?.name ?? g}`).join(', ')}` });
+  }, [rasten, sichere]);
   const ortHudFrei = !aufwachziel && !imKampf && !weltKampf && !KAMPFPLATZ && !menueOffen && !heldEditorSichtbar && !fragment;
   const innenOrt = ortHudFrei ? ortVon(ortOffen) : undefined;
   const spindImSpiel = !MESSADRESSE && !ORTSPARAMETER.has('stube');
@@ -2188,6 +2205,8 @@ function App() {
               beutel={stand.beutel}
               waffenStufen={stand.waffenStufen ?? KEINE_STUFEN}
               onSchmiede={schmiede}
+              tausche={TAUSCH_AN ? tauscheBei(innenOrt.id, stand, istOhneWirkung) : undefined}
+              onTausch={beiTausch}
               abends={bewohnerAbends}
               kopfgeld={ortOffen === 'dorf-wirt' ? lager.map(l => {
                 const p = spielerRef.current?.position;
