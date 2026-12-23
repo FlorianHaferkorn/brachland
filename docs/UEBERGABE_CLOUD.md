@@ -8,6 +8,22 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 13 — Tor misst das Spiel, vergessene Tests fallen auf (D892, D893), 23.12.2026
+
+**Commit:** Betreff „D892, D893“. Basis `leitung/gemeinsam` 5cf18d3.
+
+**Was sich ändert:** Der Prüflauf bricht sofort ab, wenn eine Testdatei in keinem Befehl der Kette steht. Das Geometrie-Tor
+misst Häuser und Wasser so, wie das Spiel sie zeigt, und trennt Baufehler von Verfall. Im Spiel ändert sich nichts.
+**Für Strang welt:** [Liste der Häuser](HAEUSER_BAUFEHLER.md). Wird das Tor nach einem Umbau rot, ist ein Befund neu oder größer.
+Nach einer Reparatur `npm run geometrie -- oental --bestand`. Bitte neue Fehler nicht damit wegschreiben.
+**Hinweis zur Ladezeit:** Rund 10 von 17 s Hausbau (alle Häuser, Node) gehen in `baueHausbewuchs`, vor allem in Höhenabfragen je Blatt.
+**Geprüft:** Gegenprobe, ein aus dem Bestand entfernter Befund macht das Tor rot; Kantenbilanz an sechs umgedrehten Seiten.
+**Nicht geprüft:** wie die Häuser im Bild aussehen, ob das hohe Wasser gewollt ist, Laufzeit am M1 (hier 42 statt 12 s, eigener Prozess).
+**Am M1 zu prüfen:** `time npm run geometrie`; danach Haus 35 (1511, 956), Haus 1851 (364, −513) und das Wasser bei 668, 1210 ansehen.
+**Berührte fremde Dateien:** keine in `src/`. `tools/geometrie.ts`, `tools/testlauf.py`, `package.json` (ein Test mehr).
+**Bewusst nicht gemacht:** Häuser reparieren (Strang welt); Fahlmoos und Aschefeld im Prüflauf (Zeit); `tools/mess/blender-referenz01.test.mjs`
+liegt außerhalb von `tests/` und läuft weiter nur von Hand.
+
 ## Paket 12 — Wege im Aschefeld (D891), 22.12.2026
 
 **Commit:** Betreff „D891: Wege im Aschefeld geprüft“. Basis `leitung/gemeinsam` bafdd02.
