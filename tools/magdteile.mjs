@@ -91,7 +91,8 @@ export function baender(jacke, schuerze, ecken) {
  * `g150-magd-vorn-01.jpg`). Er endete als senkrechte Stufe über einem waagrechten Stück Haut. */
 const KRAGENMITTE = .034, OFFEN = .4, SPITZE = .27;
 const kragenlauf = b => { const vorn = stufe(.62, 1, b), v = stufe(.66, 1, b); return { vorn, v, y0: 1.508 - .018 * stufe(.1, .55, b) - .036 * stufe(.5, 1, b) - .011 * v, h: .033 - .028 * v, r: .0605 + .003 * vorn }; };
-export function hemdkragen(unten, brust) {
+/** `eng` 0–1: Der Bruch bleibt am Hals, nur das Blatt legt sich auf die Schulter. Ohne das schob der breite Schulteransatz der Männer den ganzen Kragen 3 cm vom Hals (D929). */
+export function hemdkragen(unten, brust, eng = 0) {
   const M = KRAGENMITTE, W = 88, R = [];
   for (let i = 0; i <= W; i++) {
     const u = i / W * 2 - 1, b = Math.abs(u), w = Math.PI + u * (Math.PI - OFFEN), a0 = w > Math.PI ? w - 2 * Math.PI : w, { vorn, v, y0, h, r } = kragenlauf(b), a = a0 - Math.sign(a0) * SPITZE * v, r0 = r + .004 * Math.sin(a) ** 2 + .0012 * Math.sin(9 * u);
@@ -102,14 +103,17 @@ export function hemdkragen(unten, brust) {
   }
   const g = wende(ringe(R, false, (i, j) => [i / W * .44, j * .011])); // Das Blatt liegt auf Hemd und Jacke auf.
   { // Vorn liegt der Steg auf der Hemdbrust. Je Spalte rückt er als Ganzes vor, der Weg läuft weich zu den Seiten aus.
-    let vor = Array.from({ length: W + 1 }, (_, i) => { const m = [0, 0, 0]; if (Math.abs(i / W * 2 - 1) > .6) for (let j = 0; j < 5; j++) { const p = g.P[i * 10 + j], d = sub(raus(p, [brust], .0015), p); if (Math.hypot(...d) > Math.hypot(...m)) d.forEach((v, k) => { m[k] = v; }); } return m; });
+    let vor = Array.from({ length: W + 1 }, (_, i) => { const m = [0, 0, 0]; if (Math.abs(i / W * 2 - 1) > .6 + .28 * eng) for (let j = 0; j < 5; j++) { const p = g.P[i * 10 + j], d = sub(raus(p, [brust], .0015), p); if (Math.hypot(...d) > Math.hypot(...m)) d.forEach((v, k) => { m[k] = v; }); } return m; });
     for (let r = 0; r < 8; r++) vor = vor.map((d, i) => { const a = vor[i - 1] ?? d, b = vor[i + 1] ?? d; return d.map((v, k) => .4 * v + .3 * (a[k] + b[k])); });
     g.P = g.P.map((p, i) => p.map((v, k) => v + vor[Math.floor(i / 10)][k])); }
   const roh = g.P; let D = roh.map((p, i) => i % 10 > 4 ? raus(p, unten, i % 10 === 9 ? .003 : .0055).map((v, k) => v - p[k]) : [0, 0, 0]);
   // Steifer Stoff: Er überspannt die Träger, statt sich an jeder Kante einzeln anzulegen.
   for (let r = 0; r < 14; r++) D = D.map((d, i) => { const a = D[i - 10] ?? d, b = D[i + 10] ?? d, m = d.map((v, k) => (a[k] + b[k]) / 2); return Math.hypot(...m) > Math.hypot(...d) ? d.map((v, k) => .3 * v + .7 * m[k]) : d.map((v, k) => .8 * v + .2 * m[k]); });
   D = D.map((d, i) => i % 10 === 9 ? D[i - 3] : i % 10 === 8 ? D[i - 1] : d); // Die Unterseite geht mit der Oberseite, sonst stösst sie als dunkle Zacke hindurch.
-  g.P = roh.map((p, i) => p.map((v, k) => v + D[i][k])); return g;
+  g.P = roh.map((p, i) => p.map((v, k) => v + D[i][k]));
+  // Nach dem Glätten noch einmal: Wo das Blatt eng anliegt, stach die Schulter hindurch. Weich über die Nachbarn, die Unterseite geht mit.
+  if (eng) for (let r = 0; r < 3; r++) { let E = g.P.map((p, i) => i % 10 > 4 && i % 10 < 8 ? raus(p, unten, .004).map((v, k) => v - p[k]) : [0, 0, 0]); for (let s = 0; s < 3; s++) E = E.map((d, i) => { const a = E[i - 10] ?? d, b = E[i + 10] ?? d, m = d.map((v, k) => (a[k] + b[k]) / 2); return Math.hypot(...m) > Math.hypot(...d) ? d.map((v, k) => .4 * v + .6 * m[k]) : d; }); E = E.map((d, i) => i % 10 === 9 ? E[i - 3] : i % 10 === 8 ? E[i - 1] : d); g.P = g.P.map((p, i) => p.map((v, k) => v + eng * E[i][k])); }
+  return g;
 }
 /** Haut unter dem Kragensteg: Der Steg umschliesst den Hals eng, was sonst durch den Stoff stiesse, rückt 2,5 mm nach innen. Vorn im Ausschnitt und 2 cm über dem Kragen bleibt der Hals, wie er ist. */
 export function unterKragen(p) {

@@ -22,7 +22,8 @@ export interface KampfStand {
   leben: number;
   lebenMax: number;
   phase: string;
-  ziel: { leben: number; lebenMax: number; haltung: number; haltungMax: number; phase: string } | null;
+  ziel: { leben: number; lebenMax: number; haltung: number; haltungMax: number; phase: string;
+    /** D909: Mensch oder Tier. Fehlt es, bleibt der Wundstrich aus. */ mensch?: boolean } | null;
   gegnerUebrig: number;
   gegnerGesamt: number;
   /** Phase@Abstand je Gegner — nur für `tools/mess/kampf.mjs`, steht als data-Attribut am Knoten. */
@@ -67,9 +68,12 @@ const fuellung: React.CSSProperties = { height: '100%', width: '100%' };
 /** D189: In der Galerie trägt die Leiste die Bedienung — die Tastenzeile wäre doppelt. */
 const OHNE_HILFE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('galerie');
 
-export function Kampfanzeige({ stand, eigenesLeben = true }: {
+export function Kampfanzeige({ stand, eigenesLeben = true, wundAb }: {
   stand: React.RefObject<KampfStand | null>; eigenesLeben?: boolean;
+  /** D909 „Wundblick“: Anteil am vollen Leben, ab dem die Marke greifen kann. */
+  wundAb?: number;
 }) {
+  const wundstrich = useRef<HTMLDivElement>(null);
   const eigen = useRef<HTMLDivElement>(null);
   const funke = useRef<HTMLDivElement>(null);
   const funkeRahmen = useRef<HTMLDivElement>(null);
@@ -102,6 +106,11 @@ export function Kampfanzeige({ stand, eigenesLeben = true }: {
           eigen.current.style.background = a < 0.3 ? '#8d5148' : '#9c7d62';
         }
         if (zielHuelle.current) zielHuelle.current.style.opacity = s.ziel ? '1' : '0';
+        if (wundstrich.current && wundAb !== undefined) {
+          const zeigt = s.ziel?.mensch === false && !!s.marke;
+          wundstrich.current.style.opacity = zeigt ? '1' : '0';
+          wundstrich.current.style.background = zeigt && s.ziel!.leben <= wundAb * s.ziel!.lebenMax ? SIGNAL : '#f3f0e6';
+        }
         if (s.ziel && zielLeben.current && zielHaltung.current) {
           zielLeben.current.style.width = `${(Math.max(0, s.ziel.leben / s.ziel.lebenMax) * 100).toFixed(1)}%`;
           const h = Math.max(0, s.ziel.haltung / s.ziel.haltungMax);
@@ -171,7 +180,7 @@ export function Kampfanzeige({ stand, eigenesLeben = true }: {
     };
     const id = requestAnimationFrame(schritt);
     return () => { laeuft = false; cancelAnimationFrame(id); };
-  }, [stand]);
+  }, [stand, wundAb]);
 
   const text: React.CSSProperties = {
     font: '11px/1.2 system-ui, sans-serif', color: '#c9bfae', letterSpacing: 0.3,
@@ -190,7 +199,10 @@ export function Kampfanzeige({ stand, eigenesLeben = true }: {
         transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', gap: 3,
         alignItems: 'center', opacity: 0, transition: 'opacity 200ms ease',
       }}>
-        <div style={balken(220, 6)}><div ref={zielLeben} style={{ ...fuellung, background: '#a0654f' }} /></div>
+        <div style={{ position: 'relative' }}>
+          <div style={balken(220, 6)}><div ref={zielLeben} style={{ ...fuellung, background: '#a0654f' }} /></div>
+          {wundAb !== undefined && <div ref={wundstrich} data-wund="" style={{ position: 'absolute', left: `${wundAb * 100}%`, top: -2, width: 2, height: 12, opacity: 0 }} />}
+        </div>
         <div style={balken(220, 3)}><div ref={zielHaltung} style={{ ...fuellung, background: '#b89a5a' }} /></div>
         {/* Linienraute (D174): grau gedeckt, rot kommt (gelb im Paradefenster), weisser Rand eigene Linie */}
         <div ref={raute} style={{ position: 'relative', width: 46, height: 46, marginTop: 4, opacity: 0 }}>

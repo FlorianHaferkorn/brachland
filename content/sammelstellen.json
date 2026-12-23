@@ -1,0 +1,274 @@
+{
+  "jeRegion": 5,
+  "abstandM": 250,
+  "reichweiteM": 2.5,
+  "menge": 2,
+  "nachRasten": 2,
+  "bruchstuecke": 6,
+  "stellen": [
+    {
+      "id": "fahlmoos-baldrianwurzel-1",
+      "region": "fahlmoos",
+      "gegenstand": "baldrianwurzel",
+      "ort": [47.793599, 12.057836]
+    },
+    {
+      "id": "fahlmoos-baldrianwurzel-2",
+      "region": "fahlmoos",
+      "gegenstand": "baldrianwurzel",
+      "ort": [47.771142, 12.0501]
+    },
+    {
+      "id": "fahlmoos-baldrianwurzel-3",
+      "region": "fahlmoos",
+      "gegenstand": "baldrianwurzel",
+      "ort": [47.783597, 12.071756]
+    },
+    {
+      "id": "fahlmoos-baldrianwurzel-4",
+      "region": "fahlmoos",
+      "gegenstand": "baldrianwurzel",
+      "ort": [47.781404, 12.047061]
+    },
+    {
+      "id": "fahlmoos-baldrianwurzel-5",
+      "region": "fahlmoos",
+      "gegenstand": "baldrianwurzel",
+      "ort": [47.792803, 12.044092]
+    },
+    {
+      "id": "fahlmoos-fichtenspitzen-1",
+      "region": "fahlmoos",
+      "gegenstand": "fichtenspitzen",
+      "ort": [47.775119, 12.053112]
+    },
+    {
+      "id": "fahlmoos-fichtenspitzen-2",
+      "region": "fahlmoos",
+      "gegenstand": "fichtenspitzen",
+      "ort": [47.803554, 12.048432]
+    },
+    {
+      "id": "fahlmoos-fichtenspitzen-3",
+      "region": "fahlmoos",
+      "gegenstand": "fichtenspitzen",
+      "ort": [47.79212, 12.069924]
+    },
+    {
+      "id": "fahlmoos-fichtenspitzen-4",
+      "region": "fahlmoos",
+      "gegenstand": "fichtenspitzen",
+      "ort": [47.7851, 12.03982]
+    },
+    {
+      "id": "fahlmoos-fichtenspitzen-5",
+      "region": "fahlmoos",
+      "gegenstand": "fichtenspitzen",
+      "ort": [47.782426, 12.064576]
+    },
+    {
+      "id": "fahlmoos-schafgarbe-1",
+      "region": "fahlmoos",
+      "gegenstand": "schafgarbe",
+      "ort": [47.793151, 12.057916]
+    },
+    {
+      "id": "fahlmoos-schafgarbe-2",
+      "region": "fahlmoos",
+      "gegenstand": "schafgarbe",
+      "ort": [47.770794, 12.046907]
+    },
+    {
+      "id": "fahlmoos-schafgarbe-3",
+      "region": "fahlmoos",
+      "gegenstand": "schafgarbe",
+      "ort": [47.783492, 12.038963]
+    },
+    {
+      "id": "fahlmoos-schafgarbe-4",
+      "region": "fahlmoos",
+      "gegenstand": "schafgarbe",
+      "ort": [47.79448, 12.041478]
+    },
+    {
+      "id": "fahlmoos-schafgarbe-5",
+      "region": "fahlmoos",
+      "gegenstand": "schafgarbe",
+      "ort": [47.774372, 12.061625]
+    },
+    {
+      "id": "oental-baldrianwurzel-1",
+      "region": "oental",
+      "gegenstand": "baldrianwurzel",
+      "ort": [47.728376, 12.083702]
+    },
+    {
+      "id": "oental-baldrianwurzel-2",
+      "region": "oental",
+      "gegenstand": "baldrianwurzel",
+      "ort": [47.749642, 12.0808]
+    },
+    {
+      "id": "oental-baldrianwurzel-3",
+      "region": "oental",
+      "gegenstand": "baldrianwurzel",
+      "ort": [47.732895, 12.103583]
+    },
+    {
+      "id": "oental-baldrianwurzel-4",
+      "region": "oental",
+      "gegenstand": "baldrianwurzel",
+      "ort": [47.717624, 12.093644]
+    },
+    {
+      "id": "oental-baldrianwurzel-5",
+      "region": "oental",
+      "gegenstand": "baldrianwurzel",
+      "ort": [47.740033, 12.090425]
+    },
+    {
+      "id": "oental-enzianwurzel-1",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.744894, 12.062496]
+    },
+    {
+      "id": "oental-enzianwurzel-2",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.715902, 12.05722]
+    },
+    {
+      "id": "oental-enzianwurzel-3",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.72814, 12.072508]
+    },
+    {
+      "id": "oental-enzianwurzel-4",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.732792, 12.056026]
+    },
+    {
+      "id": "oental-enzianwurzel-5",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.717261, 12.071332]
+    },
+    {
+      "id": "oental-enzianwurzel-6",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.724354, 12.057806]
+    },
+    {
+      "id": "oental-fichtenspitzen-1",
+      "region": "oental",
+      "gegenstand": "fichtenspitzen",
+      "ort": [47.729137, 12.079226]
+    },
+    {
+      "id": "oental-fichtenspitzen-2",
+      "region": "oental",
+      "gegenstand": "fichtenspitzen",
+      "ort": [47.749458, 12.067574]
+    },
+    {
+      "id": "oental-fichtenspitzen-3",
+      "region": "oental",
+      "gegenstand": "fichtenspitzen",
+      "ort": [47.719026, 12.106529]
+    },
+    {
+      "id": "oental-fichtenspitzen-4",
+      "region": "oental",
+      "gegenstand": "fichtenspitzen",
+      "ort": [47.740268, 12.088914]
+    },
+    {
+      "id": "oental-fichtenspitzen-5",
+      "region": "oental",
+      "gegenstand": "fichtenspitzen",
+      "ort": [47.731279, 12.103989]
+    },
+    {
+      "id": "oental-meisterwurz-1",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.745488, 12.061746]
+    },
+    {
+      "id": "oental-meisterwurz-2",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.715602, 12.057194]
+    },
+    {
+      "id": "oental-meisterwurz-3",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.729912, 12.069216]
+    },
+    {
+      "id": "oental-meisterwurz-4",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.71961, 12.069805]
+    },
+    {
+      "id": "oental-meisterwurz-5",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.727279, 12.055844]
+    },
+    {
+      "id": "oental-meisterwurz-6",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.734633, 12.0599]
+    },
+    {
+      "id": "oental-schafgarbe-1",
+      "region": "oental",
+      "gegenstand": "schafgarbe",
+      "ort": [47.748817, 12.077591]
+    },
+    {
+      "id": "oental-schafgarbe-2",
+      "region": "oental",
+      "gegenstand": "schafgarbe",
+      "ort": [47.719417, 12.107049]
+    },
+    {
+      "id": "oental-schafgarbe-3",
+      "region": "oental",
+      "gegenstand": "schafgarbe",
+      "ort": [47.729591, 12.081609]
+    },
+    {
+      "id": "oental-schafgarbe-4",
+      "region": "oental",
+      "gegenstand": "schafgarbe",
+      "ort": [47.742378, 12.055818]
+    },
+    {
+      "id": "oental-schafgarbe-5",
+      "region": "oental",
+      "gegenstand": "schafgarbe",
+      "ort": [47.739185, 12.098093]
+    }
+  ]
+}

@@ -10,7 +10,7 @@
  * auseinanderläuft, fällt es beim Start auf statt mitten im Kampf.
  */
 import { FLUSSVATER_PROTOKOLL } from '../spiel/regentenprotokoll.js';
-import { Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Bewohner, Gespraech, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie, Stueck } from './schema.js';
+import { Kreatur, Move, Regent, Regentenkampf, Gegenstand, Fragment, Ort, Auftrag, Region, Bewohner, Gespraech, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie, Stueck } from './schema.js';
 import { baueRevierwelt, regelnAus } from '../spiel/reviere.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import { endenImAschefeld } from '../spiel/enden.js';
@@ -26,6 +26,7 @@ type Roh = Record<string, unknown>;
 const moveRoh = import.meta.glob('../../content/moves/*.json', { eager: true, import: 'default' }) as Roh;
 const kreaturRoh = import.meta.glob('../../content/creatures/*.json', { eager: true, import: 'default' }) as Roh;
 const regentRoh = import.meta.glob('../../content/regenten/*.json', { eager: true, import: 'default' }) as Roh;
+const regentkampfRoh = import.meta.glob('../../content/regentenkampf/*.json', { eager: true, import: 'default' }) as Roh;
 const gegenstandRoh = import.meta.glob('../../content/gegenstaende/*.json', { eager: true, import: 'default' }) as Roh;
 const fragmentRoh = import.meta.glob('../../content/fragmente/*.json', { eager: true, import: 'default' }) as Roh;
 const ortRoh = import.meta.glob('../../content/orte/*.json', { eager: true, import: 'default' }) as Roh;
@@ -53,6 +54,8 @@ function lade<T>(roh: Roh, schema: { parse: (x: unknown) => T }, was: string): M
 export const MOVES = lade(moveRoh, Move, 'Move');
 export const KREATUREN = lade(kreaturRoh, Kreatur, 'Kreatur');
 export const REGENTEN = lade(regentRoh, Regent, 'Regent');
+/** D905: Körper, Schläge und Takt der Regenten im Echtzeitkampf. */
+export const REGENTENKAEMPFE = lade(regentkampfRoh, Regentenkampf, 'Regentenkampf');
 export const GEGENSTAENDE = lade(gegenstandRoh, Gegenstand, 'Gegenstand');
 export const FRAGMENTE = lade(fragmentRoh, Fragment, 'Fragment');
 /** D809: „Der Eimer“, nur mit `?stueck=1`. Fundstücke und Auftrag stehen dann im normalen Bestand. */

@@ -77,7 +77,7 @@ Alle Werte sind **Arbeitswerte aus der Bot-Messung**, nicht am Gerät gespielt (
   ausweichen — bei jedem kann man patzen.
 - **Andere Gegner:** Wer nicht gehalten wird, greift normal an (Angriffsrecht D167). Der Griff passt in die Atempause;
   wer ihn überzieht, wird getroffen (×1,25, Fortschritt halbiert).
-- **Regenten (Entwurf, nicht gebaut):** nur mit vollständigem Satz Reinkulturen (Bibel §6). Vorschlag: Der Regent ist
+- **Regenten (erledigt mit D905: gereinigt wird am Ort, nicht im Kampf; der folgende Entwurf gilt nicht mehr):** nur mit vollständigem Satz Reinkulturen (Bibel §6). Vorschlag: Der Regent ist
   `verhaertet` mit eigener Dauer je Phase; jede Phase endet mit einem Griff statt mit dem Phasensturz, und zwischen den
   Griffen ruft er Befallene. Braucht eigene Messung, sobald es einen Regenten im Echtzeitkampf gibt.
 

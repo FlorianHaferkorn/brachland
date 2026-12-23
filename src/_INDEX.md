@@ -143,6 +143,14 @@ owns: *.ts, *.tsx
 | `world/wolf-bewegung.ts` | D764 · K7-Wolf als Gelenktier. |
 | `spiel/begegnungen.ts` | D417: `folgenDerBegegnung` (Bericht → `gereinigt`, `besiegt` nur Tiere, Markenladung), `teileBeute` (D379: Material nur vom Anteil der Getöteten), `SCHMIEDE_WAEHRUNG` (aus `schmiede.ts` abgeleitet); die Ereignisse je Gegner (`Begegnung` aus `reviere.ts`) gibt `main.tsx` an `meldeBegegnungRef` (D416 `vermerkeBegegnung`). Rein |
 | `spiel/verhaertete.ts` | D898: Verhärtete an festen Plätzen aus `content/verhaertete.json` (`verhaerteteIn`, `verhaerteterZu`), `verhaerte` macht aus dem ersten Gegner den Verhärteten. |
+| `spiel/tausch.ts` | D899: Tausch bei den Bewohnern (`tauscheBei`, `tausche`) und einmaliger Lohn je ruhigem Revier (`ruhelohn`), beides aus `content/oekonomie.json`, im Spiel mit `?tausch=1` (`TAUSCH_AN`). |
+| `spiel/sudflasche.ts` | D900: Sudflasche, Heilung zwischen den Kämpfen (`flascheninhalt`, `trinke`) und ihr Ausbau bei der Magd (`ausbauBei`, `baueAus`), Zahlen aus `content/oekonomie.json`, im Spiel mit `?flasche=1` (`FLASCHE_AN`). |
+| `spiel/kleintiere.ts` | D901: Vögel und Kleintiere ohne Kampf reinigen (`istKleintier`, `naehere`, `reinigeKleintier`), gebucht wie nach einem Kampf; D904: Auftragstiere durch Losrennen verscheuchen (`vertreibeKleintier`); im Spiel mit `?kleintiere=1` (`KLEINTIERE_AN`). |
+| `spiel/regentenkampf.ts` | D905: Regenten im Echtzeitkampf (`baueRegentenkampf`, `simuliereRegent`), rechnet mit `kampf/echtzeit.ts`; Werte in `content/regentenkampf/`. Im Spiel erst mit dem Patch und `?regenten=1` |
+| `spiel/kleidung.ts` | D906: ein Kleidungsstück tragen (`ziehe`, `kleidungswerte`); Knopf im Beutel über `Kleidungsgriff`. Im Spiel erst mit dem Patch und `?kleidung=1` |
+| `spiel/kraeuter.ts` | D907: Sammelstellen, pflücken und nachwachsen. Die Beigabe selbst steht in `spiel/sudflasche.ts` (`gibBei`, `krautwirkung`). Im Spiel erst mit dem Patch und `?flasche=1` |
+| `spiel/dauersude.ts` | D908: Dauersude der Alten (`sudeBei`, `koche`), Teile aus besiegten und gereinigten Verhärteten und Regenten, `vitalwerte`. Im Spiel erst mit dem Patch und `?flasche=1` |
+| `spiel/techniken.ts` | D909: Einsicht (folgt aus dem Stand), Lernen an der Rast, Fährte und Sammlerblick als reine Regeln. `?techniken=1`; Anschluss an die Anzeige in `ui/benutzeTechniken.ts` |
 | `spiel/speicherformat.ts` | D415: Hülle `{ format, version, geschrieben, spiel }`, Migrationskette (`MIGRATIONEN[n]` hebt n → n + 1; 1 → 2 ist die Hülle), `oeffne`/`ladePlatz`/`schreibePlatz` über eine `Ablage`, Unlesbares und Neueres unter `sicherung/` aufbewahrt statt verworfen, Export/Import mit FNV-1a-Prüfsumme, `KOMMT_MIT_V3` (Felder, die noch kein Code schreibt). Rein (`../tests/speicherformat.test.ts`) **D416:** Version 3 (`MIGRATIONEN[2]`: `begegnungen`, `reviere`). **D417:** Version 4 (`MIGRATIONEN[3]`: `gereinigt` aus `gefangen`, `marke`), `KOMMT_MIT_V3` heisst jetzt `KOMMT_SPAETER` und nennt die Eingriffe nicht mehr. |
 | `spiel/einstellungen.ts` | D415: Einstellungs-Speicher aus `../content/einstellungen.json` — `wert`/`quelle`/`setze`/`zuruecksetzen`/`abonniere`, Rangfolge **Adresse › gespeichert › Stufe › Standard**, `localStorage` `brachland.einstellungen` getrennt vom Spielstand; `einstellungen()` ist der eine Speicher der Seite. Rein bis auf diesen Zugriff (`../tests/einstellungen.test.ts`) |
 | `spiel/qualitaetsvorschlag.ts` | D415: Qualitätsstufe aus übergebenen Geräte-Kennwerten (`schlageStufeVor`: Renderer-Name, WebGPU-Pfad, Kerne, Handy) und nach dem p95 der Bildzeit (`passeNachBildzeit`); Regeln als Arbeitswerte in `../content/einstellungen.json` `automatik`, ohne Messlauf. `leseGeraet` liest im Browser, unverdrahtet |
@@ -321,6 +329,7 @@ owns: *.ts, *.tsx
 | `bewohner/gang.ts` | D864 · Schalter `BEWOHNER_AN`, `Tagesgang` je Figur, `LAGE` zwischen Szene und Oberfläche. |
 | `bewohner/benutzeBewohner.ts` | D864 · Einziger Anschluss für `main.tsx`: Uhr, Gespräch, Bemerkungen, Speichern. |
 | `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. |
+| `scenes/vorladen.ts`, `scenes/bildarbeiter.ts` | D930 · Bilder im Nebenprozess aufbereiten und Programme für das wirkliche Zeichenziel übersetzen, damit Laden und erstes Zeigen nicht stocken. |
 | `scenes/nahfigur.ts` | D920 · Feines Modell eines Bewohners erst in der Nähe laden, an dasselbe Skelett binden und gegen das leichte tauschen, ohne Sprung in der Bewegung. |
 | `scenes/Wassereimer.ts` | D864 · Zwei Blecheimer mit blauem Garn, ein Netz, ein Material. |
 | `scenes/Eimertraeger.tsx` | D797 · Der Eimer an der linken Hand der Spielfigur oder abgestellt am Boden. |
@@ -387,12 +396,17 @@ owns: *.ts, *.tsx
 | `world/bodenmaterial.ts` | Seit D201 glatt schattiert (Normalen aus dem Höhenfeld, `lod.ts`), Fels und Schutt nach Hangneigung; `?bodenkantig=1` stellt das alte Flat Shading für den Vergleich her. Bodenmaterial mit prozeduraler Oberflächenvariation im Shader — zwei Oktaven Rauschen aus der Weltposition, null Bytes Textur; D157: gefiltertes Normalenrelief von 8 mm |
 | `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
-| `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m, nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
+| `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 30 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
+| `world/bachsteg.ts` | D1080: zwei Bohlen auf Flachsteinen über den Bach, Maße, Lage und Netze (`?stueck=1`). |
 | `scenes/Stuecksachen.tsx` | D756: großer Eimer am Becken, drei Hasen und Spuren im Schlamm für „Der Eimer“, statt der Fundsäulen (`?stueck=1`). |
 | `world/lichtung.ts` | D756: Lichtung um den Wolfsposten: Altbäume weichen, Jungwuchs und liegendes Holz bleiben (`?stueck=1`). |
 | `world/kronenzweig.ts` | D755: Laub der dichten Felsmuldenkronen: gewölbtes Licht, Durchlicht, Wind, Schatten (`?kronendicht=1`). |
+| `world/muldenhang.ts` | D755: Sträucher und junge Buchen am Hang über der Felsmulde, eigener Zufallsstrom (`?muldenstoff=1`). |
 | `world/uferlicht.ts` | D757: Kaustik am Grund und Nassrand der Ufersteine im Felsmuldenbecken (`?uferlicht=1`). |
 | `world/sonnenlauf.ts` | D758: Bahn von Sonne und Vollmond nach Breitengrad, Jahreszeit und Uhr; liefert Richtung, Lichtanteil und Sichtbarkeit der Scheibe. |
+| `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |
+| `scenes/Hausnahschicht.tsx` | D759: zeichnet die nächsten 200 Fenster samt Läden als drei `InstancedMesh`. |
+| `world/margeriten.ts` | D755: Margeriten an drei Stellen der Felsmulde (`?muldenstoff=1`). |
 | `world/szenenprops.ts` | D232: `propsWieSzene` — Props mit Seed 1, Höhenfeld und Freihaltung der Bauwerke, genau wie die Szene. Werkzeuge und Messkameras nutzen diese Funktion statt `verteileProps` direkt |
 | `world/strassengehoelz.ts` | Versetzt vorhandene regionale Sträucher und Jungbäume in offene Straßenbankette. Schützt Fahrspur, Zugänge, Torf, Steilhänge und belegte Stammplätze. |
 | `world/streuung.ts` | Nahfeld-Streuschicht: deterministische Steine und Äste im 22-m-Umkreis, beim Gehen nachgezogen. Antwort auf „0 Props im 10-m-Umkreis“. D366: die Grasbüschel (sechs breite gebogene Halme, D121/D336, Hof-Vorfeldhorste D308ff.) sind entfernt — Gras trägt nur noch der Grasteppich. |
@@ -432,6 +446,8 @@ owns: *.ts, *.tsx
 | `ui/Spielerwerte.css` | D712 · Gemeinsame Anzeige für Leben, Ausdauer, Sprint und Beutel. |
 | `ui/Spielerwerte.tsx` | D712 · Leben und Ausdauer in der Welt und im Echtzeitkampf. |
 | `ui/MenueBeutel.tsx` | D712 · Beutelauswahl und Gegenstandswirkung. |
+| `ui/Sudflasche.tsx` | D900 · Schlucke der Sudflasche unter den Lebenswerten, zugleich Knopf zum Trinken. |
+| `ui/benutzeKleintier.ts` | D901 · Anschluss der Kleintiere an die Szene: sammelt nahe Tiere, misst das Tempo der Figur, führt den Griff. |
 | `world/hausplanum.ts` | D740 · Bauplätze: Gelände und Fußbodenhöhe jedes Hauses gemeinsam, Wege und Gewässer unberührt. |
 | `world/freitreppe.ts` | D740 · Stufen und Rampen vor Türen über dem Gelände. |
 | `world/haussitz.ts` | D712 · Antritt auf festen, trockenen Boden und vorhandenes Fundament begrenzen. |

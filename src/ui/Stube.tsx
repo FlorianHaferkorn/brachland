@@ -11,6 +11,7 @@
  */
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
+import { baueLidschlag } from '../spieler/lidschlag.js';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -117,13 +118,15 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
   const g2 = useGLTF(wahl ? HELD_CLIPS : `/figuren/${figur}.glb`);
   const scene = useMemo(() => klonSkelett(g1.scene), [g1.scene]);
   const schuerze = useRef<ReturnType<typeof baueWirtSchuerze>>(null);
+  const lid = useMemo(() => baueLidschlag(scene), [scene]); // Nur die feinen Fassungen haben Lider (D929).
   useEffect(() => {
     if (wahl) legeGestaltAn(scene, wahl);
     scene.traverse(o => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
     });
-    if (ortId === 'dorf-wirt' && wahl) schuerze.current = baueWirtSchuerze(scene);
+    // Die Schürze ist auf den Körper der leichten Gestalt geschnitten; der feine Wirt trägt seine Weste (D929).
+    if (ortId === 'dorf-wirt' && wahl && !bewohnerNahPfad(wahl)) schuerze.current = baueWirtSchuerze(scene);
     return () => { schuerze.current?.loese(); schuerze.current = null; };
   }, [scene, wahl, ortId]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
@@ -133,7 +136,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
     if (c) mixer.clipAction(c).play();
     return () => { mixer.stopAllAction(); };
   }, [mixer, g1.animations, g2.animations, wahl]);
-  useFrame((_, dt) => { mixer.update(dt); schuerze.current?.passeAn(); });
+  useFrame((_, dt) => { mixer.update(dt); schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1)); });
   // Die Gestalten schauen nach −z; `drehung` 0 heisst im Raum: zur Tür, also +π.
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;
 }

@@ -11,6 +11,10 @@ const skelett = (bilder: boolean, ...mehr: string[]): GlbKopf => ({ skins: [{}],
 assert.equal(heldGrenze('w-waldlaeufer-fein.glb'), 3000);
 for (const f of ['w-waldlaeufer.glb', 'm-waldlaeufer-fein.glb', 'w-bauer-fein.glb', 'w-waldlaeufer-fein2.glb']) assert.equal(heldGrenze(f), 1300, f);
 assert.equal(heldGrenze('m-bauer-leicht.glb'), 650); assert.equal(heldGrenze('held-clips.glb'), 1400); assert.equal(heldGrenze('w-magd-fern.glb'), 250); assert.equal(heldGrenze('w-bauer-fein.glb'), 1300, 'D920: Der eigene Deckel gilt nur für die Datei der Magd');
+// D929: je ein eigener Deckel für genau drei Dateien, keine allgemeine Anhebung.
+for (const f of ['m-bursche-fein.glb', 'm-wirt-fein.glb', 'w-alte-fein.glb']) assert(heldGrenze(f) <= 2700 && heldGrenze(f) > 1300, f);
+for (const f of ['w-bursche-fein.glb', 'm-foerster-fein.glb', 'm-bauer-fein.glb']) assert.equal(heldGrenze(f), 1300, f);
+for (const f of ['m-bursche-fern.glb', 'm-wirt-fern.glb', 'w-alte-fern.glb']) assert.equal(heldGrenze(f), 250, f);
 // Die Nahstufe steht nicht im Installationsbestand: Das Ausschlussmuster in vite.config.ts erfasst sie.
 const muster = readFileSync('vite.config.ts', 'utf8').match(/globIgnores: \[[^\]]*?'\*\*\/figuren\/held\/\[mw\]-\*\.glb'/);
 assert(muster, 'vite.config.ts schliesst die Gestalten nicht mehr aus');

@@ -558,3 +558,15 @@ test('K7-Wolf, D859: Beim Überblenden behält jeder Lauf seine Länge, auch zwi
     for (const m of mass) assert(m.lang - m.kurz < .008, `Wolf ${k}, ${m.q.pfote}: ${m.kurz.toFixed(3)} bis ${m.lang.toFixed(3)} m`); w.loese();
   }
 });
+
+test('D1042: Begleitwolf und frei laufende Tiere stehen auf dem gezeichneten Boden, nicht auf dem Gelände darunter', async () => {
+  const { baueGelenktier } = await import('../src/world/gelenktier.js'), { WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), { trittflaeche, trittnetz } = await import('../src/world/trittflaeche.js'), { BufferGeometry, BufferAttribute, Matrix4 } = await import('three'), { readFileSync } = await import('node:fs');
+  // Zielboden wie in der Felsmulde: 20 cm über dem Gelände.
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(Float32Array.from([-9, 0, -9, 9, 0, -9, 9, 0, 9, -9, 0, 9]), 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
+  const feld = { breiteMeter: 1000, tiefeMeter: 1000, hoehe: () => 0 } as never, ab = trittflaeche(feld).anmelden([trittnetz(g, new Matrix4().makeTranslation(0, .2, 0))], true);
+  const w = baueGelenktier(WOLF_K7_FEIN, await lade('k7-wolf-fein'), trittflaeche(feld).hoehe, false), l = { x: 0, y: 0, z: 0, kurs: 0 }; for (let i = 0; i < 90; i++) w.zeichne(l, 1 / 60); w.objekt.updateMatrixWorld(true);
+  for (const { pfote } of WOLF_K7_FEIN.laeufe!) { const y = w.objekt.getObjectByName(pfote)!.getWorldPosition(new Vector3()).y; assert(y > .2 && y < .27, `${pfote} bei ${y.toFixed(3)} m, Boden bei 0,2 m`); }
+  w.loese(); ab();
+  // Die Welt gibt ihren Tieren genau diese Fläche.
+  const szene = readFileSync('src/scenes/RegionsSzene.tsx', 'utf8'), ruf = szene.slice(szene.indexOf('<Kreaturen begleiter')); assert.match(ruf.slice(0, ruf.indexOf('/>')), /hoeheAn=\{trittflaeche\(feld\)\.hoehe\}/);
+});

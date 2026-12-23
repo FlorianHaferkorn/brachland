@@ -5,10 +5,12 @@
  * Fundstellen in `content/stueck/der-eimer.json`; gezeichnet wird nur mit `?stueck=1`.
  */
 import { useGLTF } from '@react-three/drei';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
+import { bohle, flachstein, legeSteg, stegLagen } from '../world/bachsteg.js';
+import { trittflaeche, trittnetz } from '../world/trittflaeche.js';
 import { baueEimer } from './Wassereimer.js';
 
 /** Diese Fundstellen zeigen die Sache selbst, keine Fundsäule. */
@@ -26,7 +28,7 @@ const SCHUH = [[0, .055, .042, .075], [0, -.085, .032, .04]];
 
 export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly Fundort[] }) {
   const { scene: hase } = useGLTF('/creatures/firnhase.glb');
-  const { gruppe, entsorge } = useMemo(() => {
+  const { gruppe, tritt, entsorge } = useMemo(() => {
     const gruppe = new THREE.Group(), weg: { dispose(): void }[] = [];
     const boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
     const lot = (x: number, z: number, aus = new THREE.Vector3()) =>
@@ -108,8 +110,43 @@ export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly 
       lege(ring, [[spur.x + s * .9 + c * .4, spur.z + c * .9 - s * .4, 0], [spur.x + s * .86 - c * .4, spur.z + c * .86 + s * .4, 0]]);
       weg.push(nass);
     }
-    return { gruppe, entsorge: () => { for (const w of weg) w.dispose(); } };
+    // D1080: Bohlen über den Bach auf dem Weg der Magd zum Schuppen.
+    const tritt: THREE.BufferGeometry[] = [];
+    if (am) {
+      const lader = new THREE.TextureLoader();
+      const stoff = (name: string, farbe: string, relief: number) => {
+        const [map, normalMap] = ['farbe', 'normal'].map(art => {
+          const t = lader.load(`/material/${name}-${art}.webp`);
+          t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+          if (art === 'farbe') t.colorSpace = THREE.SRGBColorSpace;
+          weg.push(t);
+          return t;
+        });
+        const m = new THREE.MeshStandardMaterial({ map, normalMap, color: farbe, vertexColors: true, roughness: .9 });
+        m.normalScale.setScalar(relief);
+        weg.push(m);
+        return m;
+      };
+      const holz = stoff('moderholz', '#e2d3bd', .45), stein = stoff('fels', '#d8d2c6', 1), lagen = stegLagen(boden);
+      const lege = (g: THREE.BufferGeometry, m: THREE.Material, lage: THREE.Matrix4) => {
+        const netz = new THREE.Mesh(g, m);
+        netz.matrixAutoUpdate = false; netz.matrix.copy(lage);
+        netz.castShadow = netz.receiveShadow = true;
+        gruppe.add(netz); weg.push(g);
+        const flaeche = trittnetz(g, lage);
+        tritt.push(flaeche); weg.push(flaeche);
+      };
+      lagen.bohlen.forEach((l, i) => lege(bohle(1080 + i), holz, l));
+      lagen.steine.forEach((l, i) => lege(flachstein(1090 + i, .92, .46, .30), stein, l));
+    }
+    return { gruppe, tritt, entsorge: () => { for (const w of weg) w.dispose(); } };
   }, [feld, orte, hase]);
+  // Füße, Wolf und Eimer stehen auf den Bohlen, nicht im Bach.
+  useLayoutEffect(() => {
+    if (!tritt.length) return;
+    const ab = trittflaeche(feld).anmelden(tritt, true), hebeAuf = legeSteg(feld);
+    return () => { ab(); hebeAuf(); };
+  }, [tritt, feld]);
   useEffect(() => entsorge, [entsorge]);
   return <primitive object={gruppe} />;
 }
