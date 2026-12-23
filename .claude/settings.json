@@ -7,5 +7,13 @@
       "Bash(python3 scripts/check_index.py:*)",
       "Bash(python scripts/check_index.py:*)"
     ]
+  },
+  "enabledPlugins": {
+    "pbip@power-bi-agentic-development": false,
+    "semantic-models@power-bi-agentic-development": false,
+    "tabular-editor@power-bi-agentic-development": false,
+    "fabric-skills@fabric-collection": false,
+    "powerbi-authoring@fabric-collection": false,
+    "vercel@claude-plugins-official": false
   }
 }
