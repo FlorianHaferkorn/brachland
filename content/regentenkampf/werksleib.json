@@ -1,0 +1,117 @@
+{
+  "id": "werksleib",
+  "koerper": {
+    "radius": 0.95,
+    "halbLaenge": 1.3,
+    "hoehe": 2.2
+  },
+  "fest": false,
+  "tempo": 1.9,
+  "leine": 10,
+  "drehrate": 1.3,
+  "leben": 950,
+  "haltung": 300,
+  "haltungErholung": 18,
+  "haltungRuhe": 2.5,
+  "betaeubt": 2.2,
+  "umschalten": 2.8,
+  "wach": 16,
+  "pausen": [
+    1.3,
+    1.1,
+    0.95
+  ],
+  "schlaege": [
+    {
+      "move": "kesselschlag",
+      "winkel": [
+        0,
+        40
+      ],
+      "phasen": [
+        1,
+        3
+      ],
+      "vorlauf": 0.8,
+      "aktiv": 0.14,
+      "erholung": 0.4,
+      "reichweite": 4.0,
+      "halbwinkelGrad": 36,
+      "schaden": 16,
+      "haltungsschaden": 26,
+      "nachdrehen": 0.8,
+      "kette": [
+        {
+          "vorlauf": 0.6,
+          "aktiv": 0.14,
+          "erholung": 1.25,
+          "reichweite": 4.2,
+          "halbwinkelGrad": 40,
+          "schaden": 22,
+          "haltungsschaden": 34,
+          "nachdrehen": 0.6
+        }
+      ]
+    },
+    {
+      "move": "schwelbrand",
+      "winkel": [
+        0,
+        180
+      ],
+      "phasen": [
+        1,
+        3
+      ],
+      "vorlauf": 1.15,
+      "aktiv": 0.16,
+      "erholung": 1.0,
+      "reichweite": 4.2,
+      "halbwinkelGrad": 180,
+      "schaden": 14,
+      "haltungsschaden": 20,
+      "nachdrehen": 0,
+      "durch": true
+    },
+    {
+      "move": "glutatem",
+      "winkel": [
+        0,
+        30
+      ],
+      "phasen": [
+        1,
+        3
+      ],
+      "vorlauf": 1.1,
+      "aktiv": 0.26,
+      "erholung": 1.6,
+      "reichweite": 7.5,
+      "halbwinkelGrad": 30,
+      "schaden": 26,
+      "haltungsschaden": 34,
+      "nachdrehen": 0.35,
+      "durch": true
+    },
+    {
+      "move": "deponiegas",
+      "winkel": [
+        0,
+        180
+      ],
+      "phasen": [
+        3,
+        3
+      ],
+      "vorlauf": 1.8,
+      "aktiv": 0.2,
+      "erholung": 2.0,
+      "reichweite": 9.5,
+      "halbwinkelGrad": 180,
+      "schaden": 36,
+      "haltungsschaden": 44,
+      "nachdrehen": 0,
+      "durch": true
+    }
+  ]
+}

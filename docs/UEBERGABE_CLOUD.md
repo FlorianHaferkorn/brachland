@@ -8,6 +8,28 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 25 — Regenten in Echtzeit (D905), 23.12.2026
+
+**Commit:** Betreff „D905“.
+**Für den Mac:** `git apply docs/patches/cloud-einbau.patch`, danach `make check`, dann die Patchdatei und ihre Zeile im Index löschen. Der Patch enthält D898, D903, D904 und D905.
+**Bis zum Einspielen ändert sich im Spiel nichts.**
+**Was sich mit dem Patch ändert** (nur `?regenten=1`, Vorgabe aus): „Stellen“ beginnt am Regentenort den Echtzeitkampf statt des Rundenkampfs. Drei Phasen, eigene Schläge je Regent, Ansage als Bogen am Boden.
+Rot blinkend heißt: nicht blocken, sondern rollen. Tierteam und „Regentenkampf vorbereiten“ entfallen dort. Wer weggeht, bricht ab; wer fällt, wacht in der Zuflucht auf. Reinigen mit den drei Reinkulturen geht wie bisher am Ort.
+**Geprüft:** `make check` grün, hier 245 Testbefehle, in der Kopie mit Patch 246, je 5 Tore.
+Bot mit 200 Kämpfen je Zelle, Zahlen in D905, kein Kampf ohne Ende. In Chromium mit Softwaregrafik und Patch am Flussvater: Ansage und Treffer mit den echten Werten;
+beide Phasenwechsel, Sieg, Siegtext und Eintrag im Spielstand mit einer Fassung, die nur 60 statt 900 Leben hat; Rückzug, zweites Stellen und Aufwachen im Saal nach einer
+Niederlage, ebenfalls mit für die Probe geänderten Werten. Kein Fehler in der Konsole.
+**Nicht geprüft:** ein ganzer Kampf mit echten Werten im Browser, Brutmutter und Werksleib im Browser, Gamepad, Aussehen, Bildrate, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/Kampfplatz.tsx` (Eigenschaft `regent`), `src/scenes/RegionsSzene.tsx` (`Regentenort` folgt dem Kampf). `src/kampf/echtzeit.ts` ist für D905 unverändert.
+**Am M1 zu prüfen** (nach dem Patch, `?regenten=1&flasche=1`):
+1. Am Stauwehr „Stellen“ drücken und neben dem Flussvater stehen: Kommt der Wehrschlag zur Seite, und passt der Bogen am Boden dazu?
+2. In der dritten Phase im Wasser stehen, bis „Klärstrom: raus aus dem Wasser“ erscheint, und ans Ufer laufen: Bleibt man heil? Mit `&regent=2` beginnt der Kampf kurz davor.
+3. Rund 25 m weglaufen: Endet der Kampf mit dem Rückzugstext, und lässt er sich neu beginnen?
+4. Verlieren: Wacht man in der Zuflucht auf?
+5. Brutmutter und Werksleib je einmal: Gehen sie einem nach, ohne im Boden zu stecken?
+6. Ist es zu leicht oder zu schwer? Werte in `content/regentenkampf/`, danach `npx tsx tools/regentsim.ts 200`.
+**Bewusst nicht gemacht:** Bewegungen und Modelle (Mac), Ruf von Befallenen zwischen den Phasen (erst muss der Einzelkampf am M1 stimmen), neue Texte (A-80; die Phasenmeldungen kommen aus `content/regenten/`).
+
 ## Paket 24 — Auftragstiere verscheuchen (D904), 23.12.2026
 
 **Commit:** Betreff „D904“.

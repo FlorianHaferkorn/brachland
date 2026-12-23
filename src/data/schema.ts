@@ -1858,6 +1858,7 @@ export const Regent = z.object({
 })
 .refine(r => r.phasen.slice(0, -1).every(p => p.elemente.length === 1),
   { message: 'Zweites Element nur in der Schlussphase erlaubt' });
+export type Regent = z.infer<typeof Regent>;
 
 // ------------------------------------------------------------------ Region
 
@@ -2246,6 +2247,37 @@ export const GegnerDaten = z.object({
     'reinigen nur bei Tieren (mit elemente) oder freiwillig befallenen Menschen (D385)')
   .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
 export type GegnerDaten = z.infer<typeof GegnerDaten>;
+
+/**
+ * D905: Ein Regent im Echtzeitkampf (`content/regentenkampf/`, Regeln in `src/spiel/regentenkampf.ts`). Name, Ort, Elemente und
+ * Phasenschwellen bleiben in `content/regenten/`; hier stehen Körper, Schläge und Takt. Reichweiten zählen ab Körpermitte.
+ */
+const Regentenhieb = SchlagKern.omit({ kosten: true, reichweite: true, name: true, linie: true, hieb: true })
+  .extend({ reichweite: z.number().positive().max(15).describe('Meter ab Körpermitte') });
+export const Regentenkampf = z.object({
+  id: Kennung,
+  koerper: z.object({ radius: z.number().positive(), halbLaenge: z.number().nonnegative(), hoehe: z.number().positive() }).strict(),
+  fest: z.boolean().describe('liegt fest und wendet nicht'),
+  tempo: z.number().positive().max(6).optional().describe('m/s, nur wer nicht festliegt'),
+  leine: z.number().positive().optional().describe('Meter um seinen Ort, weiter geht er nicht'),
+  drehrate: z.number().positive().max(4).optional().describe('rad/s, nur wer nicht festliegt'),
+  leben: z.number().positive(),
+  haltung: z.number().positive(), haltungErholung: z.number().nonnegative(), haltungRuhe: z.number().nonnegative(),
+  betaeubt: z.number().positive().describe('Sekunden nach einem Haltungsbruch'),
+  umschalten: z.number().positive().describe('Sekunden, die er beim Phasenwechsel offen steht'),
+  wach: z.number().positive().describe('Meter, ab denen er angreift'),
+  pausen: z.array(z.number().positive()).min(2).max(4).describe('Sekunden zwischen zwei Angriffen, je Phase'),
+  schlaege: z.array(Regentenhieb.extend({
+    move: Kennung.describe('aus content/moves, steht auch bei den moves des Regenten'),
+    winkel: z.tuple([z.number().min(0), z.number().max(180)]).describe('wo die Figur stehen muss, Grad zur Körperachse, 0 = vor dem Kopf'),
+    phasen: z.tuple([z.number().int().min(1), z.number().int().max(4)]).describe('von, bis'),
+    abstand: z.number().nonnegative().optional().describe('erst ab so vielen Metern bis zum Körper'),
+    nurImWasser: z.literal(true).optional().describe('trifft nur, wer im Wasser steht'),
+    kette: z.array(Regentenhieb.strict()).optional(),
+  }).strict()).min(3).max(6),
+}).strict().refine(r => [r.tempo, r.leine, r.drehrate].every(w => (w === undefined) === r.fest), 'entweder fest oder mit tempo, leine und drehrate')
+  .refine(r => r.pausen.every((_, i) => r.schlaege.filter(s => s.phasen[0] <= i + 1 && s.phasen[1] >= i + 1).length >= 2), 'je Phase mindestens zwei Schläge');
+export type Regentenkampf = z.infer<typeof Regentenkampf>;
 
 /**
  * D426: Aufgabe menschlicher Gegner beim ersten Haltungsbruch (`content/aufgabe.json`, gelesen von

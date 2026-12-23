@@ -1,8 +1,8 @@
 diff --git a/content/_INDEX.md b/content/_INDEX.md
-index 023907c86a4161ae84c9c588f05b823988451511..d373bff09e5db9ca20427cf5c9cd73d209eea04d 100644
+index 18492cee3284b7b3cd17a8f7b64c425df8fd0609..ff46be38147a96aced257da19bec75554ea5f3cf 100644
 --- a/content/_INDEX.md
 +++ b/content/_INDEX.md
-@@ -59,6 +59,7 @@ owns: *.json
+@@ -60,6 +60,7 @@ owns: *.json
  | `massstab.json` | D352: reale Referenzmaße mit Quelle (Efeublatt, Figur, Bordhöhe, Baumhöhen), Schema `MassReferenz`; `../tools/massstab.ts` prüft die gebaute Geometrie dagegen, `../src/world/hausbewuchs.ts` liest die Efeugrösse daraus. Neue Zeile: Spanne, Quelle, `belegt`. |
  | `aufgabe.json` | D426: Menschen geben beim ersten Haltungsbruch auf — Rückzug 0,8 m/s (Rückwärtsgehen), bis 5 m vom Rand der Spielerin, nach 6 s ab dem Bruch gehen sie (verschont); bis dahin kann sie ihn noch töten. Schema `AufgabeDaten`, gelesen von `../src/kampf/echtzeit.ts`. Wer nicht aufgibt, trägt `mensch.gibtAuf: false` in `gegner/*.json` (Standard: Menschen geben auf, Tiere nie). Arbeitswerte, nicht am M1 gespielt |
  | `reinigen.json` | D376: Werte der Kampfhandlung „Reinigen“ (Story-Bibel v2 §2) — Reichweite, Schwelle/wund, Griffdauer (`halten`), Kanaldauer nach Tiergrösse, Lösen, Verfall, Verwundbarkeit, Markenladung und Fassung, Verhärtete, Band der Griffzahl (`griffe`, D389); Schema `ReinigenDaten`. Die Dauer je Tier steht seit D389 in `gegner/*.json` (`reinigen`), die Grössenformel hier gilt nur noch für Gegner ohne eigenen Block. Hinter dem Schalter `Kampfwelt.marke`, im Spiel noch nicht verdrahtet. Messreihe: `../docs/design/BRACHLAND_Reinigen_v1.md` |
@@ -10,7 +10,7 @@ index 023907c86a4161ae84c9c588f05b823988451511..d373bff09e5db9ca20427cf5c9cd73d2
  | `vorkommen-kollisionen.json` | D617 · Regionen mit historisch gemeinsamen Vorkommenskennungen. |
  | `einstellungen.json` | D394: die 18 Einstellungen mit einfachem Wert, die vor dem ersten Fremdtest stehen müssen (Qualitätsstufe, Auflösung, Schatten, Vegetation, Sichtweite, Vollbild, Helligkeit, HUD-Grösse, Lautstärke, Maus, Rennen, Tastensymbole, Lehrhinweise, Richtungskampf, Signalfarbe, Textgrösse) — je mit Werten, Standard, Stufenwerten und heutigem URL-Schalter; Schema `Einstellungen`. **Noch von keinem Code gelesen** (Store nicht gebaut); Herleitung in `../docs/design/BRACHLAND_Menue-und-Einstellungen_v1.md` §6 | **D415:** +3 (S): `blocken-modus`, `gamepad-totzone-links`/`-rechts`; `url` nur noch bei `sichtweite` (mit `urlWerte` 1/1.6/2) — `?schatten=`, `?gras=`, `?belichtung=` messen etwas anderes (Schattenstärke, Realismusschalter, absolute Belichtung) und übersteuern die Einstellung deshalb nicht; neuer Block `automatik` (Qualitätsvorschlag, Arbeitswerte ohne Messlauf). Gelesen von `../src/spiel/einstellungen.ts`. **D427:** +2 (S): `lautstaerke-effekte` (Effekte-Bus des Kampftons, 100 %) und `kamerawackeln` (Zugänglichkeit, 0/50/100 % = aus/gering/voll, Standard 100 %, `?wackeln=`). **D457:** +1 (S): `figurfein` (Zugänglichkeit, Schalter, Standard an, `?figurfein=0`) — schaltet die Bewegungs-Laufzeit `../src/figur/` ab |
  | `belegung.json` | D415: **Aktionen und Standardbelegung** (Schema `Belegung`) — 31 Aktionen mit Kontext, Tastatur/Maus wie vor D415 (ausser Blick heben/senken T/G statt R/F, F = Reinigen/Ansprechen), Gamepad-Grundbelegung fest, `geteilt` (die vier Pfeile, Bestand D174, mit Begründung), `sperre` (Browsertasten), `doppel` (B tippen/halten). `verdrahtet: false` bei `reinigen`, `interagieren`, `geraet`. Gelesen von `../src/spieler/eingabe.ts`; `npm run validate` prüft: keine ungeduldete Kollision
-@@ -69,7 +70,7 @@ owns: *.json
+@@ -70,7 +71,7 @@ owns: *.json
  | `waffenfamilien.json` | D405: **Plan der Waffenfamilien** — acht Familien (drei Bestand, fünf Entwurf) und zwei zurückgestellte, je mit Spielgefühl, Abgrenzung, Verhältnis zum Reinigen, Gewichtsanker, vorhandenen und fehlenden Clips, Messbedarf, Erwerb, Aufwand; dazu `fernkampf` (Bogen, Armbrust, drei Geschosse, Regeln) als ungeprüfter Entwurf zu ADR-0019. **Keine Kampfwerte** — die stehen für den Bestand in `waffen/`. Schema `Waffenfamilienplan`; Herleitung `../docs/design/BRACHLAND_Waffen-Baukasten_v1.md` §11–§12 |
  | `wirken.json` | D405: **Wirken der Marke als Entwurf** — sieben Funktionen der Armklammer (Lesen, Rufen, Stillen, Stoss, Binden, Schirm, Nachhall), jede kostet Markenladungen und verlangt Markenstufe und Einsicht; `beruehrt`/`messung` wie bei den Techniken. Schema `Wirken`; das Spiel liest die Datei nicht. Herleitung ebd. §13 **D410:** Jeder Eintrag trägt `status`; es gelten nur noch Lesen und Rufen (Sensor, Rückruf), fünf sind `ersetzt` mit `ersetztDurch` — nichts gelöscht |
  | `verhaertete.json` | D898: feste Plätze der Verhärteten mit Tier, Stufe, Lage und Faktoren auf Leben und Schaden. Regeln `../src/spiel/verhaertete.ts`, geprüft von `validate`. |
@@ -56,23 +56,23 @@ index 0000000000000000000000000000000000000000..cbfb2be4fb9fa25b9cfa3a1cb49fccb9
 +  "verschuettet": true
 +}
 diff --git a/package.json b/package.json
-index f39721de5d19e55a0331f0ba4e931be56b6e17b4..14b03d8f447a87c59501843e083e681be5c843a2 100644
+index 16311196e9355afbe63fe55214fa9989df494223..f44f6688ba12ac632a79686b4f053319ec754d54 100644
 --- a/package.json
 +++ b/package.json
 @@ -23,7 +23,7 @@
      "quality": "tsx tools/quality.ts",
      "last": "tsx tools/lastcheck.ts",
      "vorkommen": "tsx tools/vorkommencheck.ts",
--    "test": "tsx tests/battle.test.ts && tsx tests/echtzeit.test.ts && tsx tests/waffenclips.test.ts && tsx tests/waffenmodelle.test.ts && tsx tests/axtgriff.test.ts && tsx tests/clipguete.test.ts && tsx tests/heldmaterial.test.ts && tsx tests/kampfbot.test.ts D171 && tsx tests/kampfbot.test.ts D407 && tsx tests/kampfprotokoll.test.ts && tsx tests/reinigen.test.ts && tsx tests/markengriff.test.ts && tsx tests/aufgabe.test.ts && tsx tests/schmiede.test.ts && tsx tests/peilung.test.ts && tsx tests/sichtlinie.test.ts && tsx tests/tonwert.test.ts && tsx tests/nebel.test.ts && tsx tests/staemme.test.ts && tsx tests/wehrwald.test.ts && node tests/wehrspur.test.mjs && tsx tests/wehrbett.test.ts && tsx tests/wehrbett.test.ts --welt && tsx tests/wehrwald.test.ts --welt && tsx tests/seggen.test.ts && tsx tests/uferholz.test.ts stauwehr && tsx tests/uferholz.test.ts oental && tsx tests/uferholz.test.ts fahlmoos && tsx tests/kies.test.ts && tsx tests/roehricht.test.ts && tsx tests/bachbett.test.ts && tsx tests/bachbett.test.ts fahlmoos && tsx tests/fenstertiefe.test.ts && tsx tests/hausfront.test.ts && tsx tests/hauspom.test.ts && tsx tests/bodenpom.test.ts && tsx tests/volumennebel.test.ts && tsx tests/wandlage.test.ts && tsx tests/referenzhaus.test.ts && tsx tests/hofhaeuser.test.ts && tsx tests/hausindex.test.ts && tsx tests/kachelgruppen.test.ts && tsx tests/spiegelausschnitt.test.ts && tsx tests/spiegelschatten.test.ts && tsx tests/hausspar.test.ts && tsx tests/laubenkasten.test.ts && tsx tests/hofbodenintegration.test.ts && tsx tests/hofbodenkontakt.test.ts && tsx tests/hofboden.test.ts && tsx tests/hofsockel.test.ts && tsx tests/strassenquerschnitt.test.ts && tsx tests/strassenwuchs.test.ts && tsx tests/fernring.test.ts && tsx tests/efeuwuchs.test.ts && tsx tests/streukarten.test.ts && tsx tests/atmosphaere.test.ts && tsx tests/bodenpflanzen.test.ts && tsx tests/hofbau.test.ts && tsx tests/hoftrittplatten.test.ts && tsx tests/hofplatz.test.ts && tsx tests/hofgruen.test.ts && tsx tests/grasreihen.test.mjs && tsx tests/grasreihen.test.mjs stauwehr && tsx tests/hofstrauch.test.ts && tsx tests/fortschritt.test.ts && tsx tests/ausdauer.test.ts && tsx tests/auftraege.test.ts && tsx tests/oental-frueher-sieg.test.ts && tsx tests/wanderfiguren.test.ts && tsx tests/notizbuch.test.ts && tsx tests/oekonomie.test.ts && tsx tests/baukasten.test.ts && tsx tests/gewicht.test.ts && tsx tests/trefferwucht.test.ts && tsx tests/figurlaufzeit.test.ts && tsx tests/gegnerbewegung.test.ts && tsx tests/gangclips.test.ts && tsx tests/kampfton.test.ts && tsx tests/geraete.test.ts && tsx tests/strecken.test.ts && tsx tests/lehrstrecke-einstieg.test.ts && tsx tests/fundtextEingabe.test.ts && tsx tests/reiten.test.ts && tsx tests/zustaende.test.ts && tsx tests/gleiten.test.ts && tsx tests/bewegung.test.ts && tsx tests/siedlung.test.ts && tsx tests/menue.test.ts && tsx tests/speicherformat.test.ts && tsx tests/speicherersatz-abbruch.test.ts && tsx tests/reviere.test.ts && tsx tests/einstellungen.test.ts && tsx tests/blickneigung.test.ts && node --import tsx --test tests/altstaende.test.mjs tests/endwirt-abnahme.test.mjs && tsx tests/eingabe.test.ts && tsx tests/ortsEingabe.test.ts && tsx tests/reiseEingabe.test.ts && tsx tests/regentenEingabe.test.ts && tsx tests/regentenPad.test.ts && tsx tests/aufwachdialog.test.ts && tsx tests/kampfabschluss.test.ts && tsx tests/kampfabschluss-einbau.test.ts && tsx tests/bewohnerzeichen.test.ts && node --import tsx --test tests/positionsschreibung-platzwechsel.test.ts && node --import tsx --test tests/mooruebergang.test.ts && node --import tsx --test tests/torfstadel-wandel.test.ts && node --import tsx --test tests/spiegelland-weg.test.ts && node --import tsx --test tests/weidensicht.test.ts tests/kampfsicht.test.ts tests/bodenzeichen.test.ts tests/szenenkoerper.test.ts tests/tragebeine.test.ts && node --import tsx --test --experimental-test-isolation=none tests/wehrkampf.test.ts tests/wehrfang.test.ts tests/oental-antritt.test.ts tests/pegellatte.test.ts && node --import tsx --test tests/wehrfang-anschluss.test.mjs && node --import tsx --test tests/regionsstand-wiederaufnahme.test.ts && node --import tsx --test tests/werkstor-heimkehr.test.ts && node --import tsx --test tests/kampfmenue-eingabe.test.ts && node --import tsx --test tests/wehrblock.test.ts && node --import tsx --test --experimental-test-isolation=none tests/moorabschluss.test.ts tests/fahlmoos-ressourcen.test.ts tests/moorbegegnung.test.mjs tests/moorweg.test.mjs tests/moorfang.test.ts tests/wildrueckzug.test.ts && node --import tsx --test tests/spiegelland-bruecke.test.ts && node --import tsx --test tests/wildrueckzug-abschluss.test.ts && node --import tsx --test tests/offline-weltdaten.test.ts && node --import tsx --test tests/heldeditor-eingabe.test.ts && node --import tsx --test tests/fahlmoos-rueckkehr-wegtext.test.ts && node --import tsx --test tests/gamepad-wechsel.test.ts && node --import tsx --test tests/spiegelland-anschluss.test.ts && node tests/wehrpause.test.mjs && node --import tsx --test tests/fahlmoos-nordhang-eiprobe.test.ts && node tests/wehrdialog.test.mjs && node --import tsx --test tests/spiegelland-wegprobe.test.ts && node --import tsx --test tests/wehr-rastabbruch.test.ts && node --import tsx --test tests/bote-nach-fahlmoos.test.ts && node --import tsx --test tests/spiegelland-terrain.test.ts && node --import tsx --test tests/brutgelege.test.ts && tsx tests/oental-wegtext.test.ts && tsx tests/fahlmoos-einstieg.test.ts && tsx tests/fahlmoos-wegtext.test.ts && tsx tests/oental-probenstand.test.ts && tsx tests/vorkommen-region.test.ts && node tests/spielweg.test.mjs && node tests/torfspur.test.mjs && tsx tests/fahlmoos-heilweg.test.ts && tsx tests/fahlmoos-rueckmeldung.test.ts && tsx tests/fahlmoos-kapitelweg.test.ts && tsx tests/auftragspeilung.test.ts && tsx tests/myzelmolch-reinigung.test.ts && tsx tests/absetzbecken.test.ts && tsx tests/schwimmpose.test.ts && node tests/hofaufnahme.test.mjs && tsx tests/fahlmoos-molchauftrag.test.ts && node tests/hofspur.test.mjs && tsx tests/regentenfortschritt.test.ts && tsx tests/regentenprotokoll.test.ts && tsx tests/oental-saal.test.ts && tsx tests/wasserlot.test.ts && tsx tests/wasserhimmel.test.ts && tsx tests/spielphase.test.ts && tsx tests/propauswahl.test.ts && tsx tests/ezlod.test.ts && tsx tests/ezblattschatten.test.ts && tsx tests/lagerton.test.ts && tsx tests/lagerton-gesamt.test.ts && tsx tests/bautenpack.test.ts && tsx tests/heilung.test.ts && tsx tests/stube.test.ts && tsx tests/talwandel-reise-einbau.test.ts && tsx tests/fahlmoos-probenstand.test.ts && tsx tests/fahlmoos-zuwanderung.test.ts && tsx tests/zuwandernde-vorkommen.test.ts && tsx tests/zuwanderung-speicher.test.ts && tsx tests/menueSchalter.test.ts && tsx tests/wehrwasser.test.ts && tsx tests/tauch-nahwasser.test.ts && tsx tests/tauchen.test.ts && tsx tests/tauchlot-oental.test.ts && tsx tests/tauchluft-rast.test.ts && tsx tests/tauchanzeige.test.ts && tsx tests/tauchzeug-spind.test.ts && tsx tests/spielplatzwechsel.test.ts && tsx tests/menueUnterseiten.test.ts && tsx tests/kartenlayout.test.ts && node tests/torfanlauf.test.mjs && tsx tests/talwandel-rast.test.ts && tsx tests/wiederaufnahme.test.ts && tsx tests/region.test.ts && tsx tests/weltbau.test.ts && node tests/siedlungsreste.test.mjs && tsx tests/impostor.test.ts && tsx tests/felskammer.test.ts && tsx tests/ortverfahren.test.ts && tsx tests/ortsnetze.test.ts && node --test tests/gangwache.test.mjs tests/lichtgang.test.mjs && node tests/hofwertung.test.mjs && node --import tsx --test tests/enden.test.ts tests/auftragsbestand.test.ts && node --import tsx --test tests/klanglage.test.ts && tsx tests/hochskalierung.test.ts && tsx tests/bodenloch.test.ts && tsx tests/heldfein.test.ts && tsx tests/tiergelenke.test.ts && tsx tests/figurentor.test.ts && tsx tests/kachelupload.test.ts && tsx tests/waffenhand.test.ts && node --import tsx --test --test-concurrency=1 tests/freieaktionen.test.ts tests/kampfwechsel.test.ts tests/speertragepose.test.ts tests/bahnwendung.test.ts tests/spielerwerte.test.ts tests/haustuerstandort.test.ts tests/haussitz.test.ts tests/hausplanum.test.ts tests/atlasrand.test.ts tests/durchlicht.test.ts tests/laubstreu.test.ts tests/zwischenland.test.ts tests/lebensvorrat.test.ts tests/spielabnahme-offline.test.mjs && tsx tests/pausenuhr.test.ts && tsx tests/tuersturz.test.ts && tsx tests/nahlaub.test.ts && tsx tests/taglicht.test.ts && tsx tests/marionette.test.ts && node --import tsx --test tests/figurenmaterial.test.mjs tests/figurenmaterial-kanaele.test.mjs tests/figurenvergleich-spiel.test.mjs tests/beutelZeilen.test.ts tests/beutelkontext.test.ts && python3 tests/testlauf_test.py && node --import tsx --test tests/durchspielen.test.ts && node --import tsx --test tests/material.test.ts && tsx tests/wachlinie.test.ts && node --import tsx --test tests/bewohner.test.ts && node --import tsx --test tests/eimer.test.ts && tsx tests/begleiter.test.ts && tsx tests/eimertragen.test.ts && tsx tests/wehrlager.test.ts && tsx tests/zurueckweichen.test.ts && tsx tests/hofkraut.test.ts && tsx tests/koerpertrennung.test.ts && tsx tests/wachclip.test.ts && tsx tests/beckenspiegel.test.ts && node --import tsx --test tests/fuehrung.test.ts && tsx tests/stueck.test.ts && tsx tests/stuecklage.test.ts && tsx tests/bewohnerclips.test.ts && tsx tests/magdfein.test.ts && tsx tests/tragehaltung.test.ts && tsx tests/kirche.test.ts && tsx tests/winkeldach.test.ts && tsx tests/figurgrenze.test.ts && tsx tests/instanzsicht.test.ts && tsx tests/lichtung.test.ts && tsx tests/uferlicht.test.ts && tsx tests/gespraechsbild.test.ts && tsx tests/sonnenlauf.test.ts && tsx tests/kantenglaettung.test.ts && tsx tests/figurschatten.test.ts && node tests/strom.test.mjs && node --import tsx --test tests/verhaertete.test.ts && tsx tests/hausmessung.test.ts && tsx tests/stueck-durchspielen.test.ts && tsx tests/modellpacken.test.ts && node --import tsx --test tests/tausch.test.ts && node --import tsx --test tests/sudflasche.test.ts && node --import tsx --test tests/kleintiere.test.ts && node --import tsx --test tests/gesamtlauf.test.ts",
-+    "test": "tsx tests/battle.test.ts && tsx tests/echtzeit.test.ts && tsx tests/waffenclips.test.ts && tsx tests/waffenmodelle.test.ts && tsx tests/axtgriff.test.ts && tsx tests/clipguete.test.ts && tsx tests/heldmaterial.test.ts && tsx tests/kampfbot.test.ts D171 && tsx tests/kampfbot.test.ts D407 && tsx tests/kampfprotokoll.test.ts && tsx tests/reinigen.test.ts && tsx tests/markengriff.test.ts && tsx tests/aufgabe.test.ts && tsx tests/schmiede.test.ts && tsx tests/peilung.test.ts && tsx tests/sichtlinie.test.ts && tsx tests/tonwert.test.ts && tsx tests/nebel.test.ts && tsx tests/staemme.test.ts && tsx tests/wehrwald.test.ts && node tests/wehrspur.test.mjs && tsx tests/wehrbett.test.ts && tsx tests/wehrbett.test.ts --welt && tsx tests/wehrwald.test.ts --welt && tsx tests/seggen.test.ts && tsx tests/uferholz.test.ts stauwehr && tsx tests/uferholz.test.ts oental && tsx tests/uferholz.test.ts fahlmoos && tsx tests/kies.test.ts && tsx tests/roehricht.test.ts && tsx tests/bachbett.test.ts && tsx tests/bachbett.test.ts fahlmoos && tsx tests/fenstertiefe.test.ts && tsx tests/hausfront.test.ts && tsx tests/hauspom.test.ts && tsx tests/bodenpom.test.ts && tsx tests/volumennebel.test.ts && tsx tests/wandlage.test.ts && tsx tests/referenzhaus.test.ts && tsx tests/hofhaeuser.test.ts && tsx tests/hausindex.test.ts && tsx tests/kachelgruppen.test.ts && tsx tests/spiegelausschnitt.test.ts && tsx tests/spiegelschatten.test.ts && tsx tests/hausspar.test.ts && tsx tests/laubenkasten.test.ts && tsx tests/hofbodenintegration.test.ts && tsx tests/hofbodenkontakt.test.ts && tsx tests/hofboden.test.ts && tsx tests/hofsockel.test.ts && tsx tests/strassenquerschnitt.test.ts && tsx tests/strassenwuchs.test.ts && tsx tests/fernring.test.ts && tsx tests/efeuwuchs.test.ts && tsx tests/streukarten.test.ts && tsx tests/atmosphaere.test.ts && tsx tests/bodenpflanzen.test.ts && tsx tests/hofbau.test.ts && tsx tests/hoftrittplatten.test.ts && tsx tests/hofplatz.test.ts && tsx tests/hofgruen.test.ts && tsx tests/grasreihen.test.mjs && tsx tests/grasreihen.test.mjs stauwehr && tsx tests/hofstrauch.test.ts && tsx tests/fortschritt.test.ts && tsx tests/ausdauer.test.ts && tsx tests/auftraege.test.ts && tsx tests/oental-frueher-sieg.test.ts && tsx tests/wanderfiguren.test.ts && tsx tests/notizbuch.test.ts && tsx tests/oekonomie.test.ts && tsx tests/baukasten.test.ts && tsx tests/gewicht.test.ts && tsx tests/trefferwucht.test.ts && tsx tests/figurlaufzeit.test.ts && tsx tests/gegnerbewegung.test.ts && tsx tests/gangclips.test.ts && tsx tests/kampfton.test.ts && tsx tests/geraete.test.ts && tsx tests/strecken.test.ts && tsx tests/lehrstrecke-einstieg.test.ts && tsx tests/fundtextEingabe.test.ts && tsx tests/reiten.test.ts && tsx tests/zustaende.test.ts && tsx tests/gleiten.test.ts && tsx tests/bewegung.test.ts && tsx tests/siedlung.test.ts && tsx tests/menue.test.ts && tsx tests/speicherformat.test.ts && tsx tests/speicherersatz-abbruch.test.ts && tsx tests/reviere.test.ts && tsx tests/einstellungen.test.ts && tsx tests/blickneigung.test.ts && node --import tsx --test tests/altstaende.test.mjs tests/endwirt-abnahme.test.mjs && tsx tests/eingabe.test.ts && tsx tests/ortsEingabe.test.ts && tsx tests/reiseEingabe.test.ts && tsx tests/regentenEingabe.test.ts && tsx tests/regentenPad.test.ts && tsx tests/aufwachdialog.test.ts && tsx tests/kampfabschluss.test.ts && tsx tests/kampfabschluss-einbau.test.ts && tsx tests/bewohnerzeichen.test.ts && node --import tsx --test tests/positionsschreibung-platzwechsel.test.ts && node --import tsx --test tests/mooruebergang.test.ts && node --import tsx --test tests/torfstadel-wandel.test.ts && node --import tsx --test tests/spiegelland-weg.test.ts && node --import tsx --test tests/weidensicht.test.ts tests/kampfsicht.test.ts tests/bodenzeichen.test.ts tests/szenenkoerper.test.ts tests/tragebeine.test.ts && node --import tsx --test --experimental-test-isolation=none tests/wehrkampf.test.ts tests/wehrfang.test.ts tests/oental-antritt.test.ts tests/pegellatte.test.ts && node --import tsx --test tests/wehrfang-anschluss.test.mjs && node --import tsx --test tests/regionsstand-wiederaufnahme.test.ts && node --import tsx --test tests/werkstor-heimkehr.test.ts && node --import tsx --test tests/kampfmenue-eingabe.test.ts && node --import tsx --test tests/wehrblock.test.ts && node --import tsx --test --experimental-test-isolation=none tests/moorabschluss.test.ts tests/fahlmoos-ressourcen.test.ts tests/moorbegegnung.test.mjs tests/moorweg.test.mjs tests/moorfang.test.ts tests/wildrueckzug.test.ts && node --import tsx --test tests/spiegelland-bruecke.test.ts && node --import tsx --test tests/wildrueckzug-abschluss.test.ts && node --import tsx --test tests/offline-weltdaten.test.ts && node --import tsx --test tests/heldeditor-eingabe.test.ts && node --import tsx --test tests/fahlmoos-rueckkehr-wegtext.test.ts && node --import tsx --test tests/gamepad-wechsel.test.ts && node --import tsx --test tests/spiegelland-anschluss.test.ts && node tests/wehrpause.test.mjs && node --import tsx --test tests/fahlmoos-nordhang-eiprobe.test.ts && node tests/wehrdialog.test.mjs && node --import tsx --test tests/spiegelland-wegprobe.test.ts && node --import tsx --test tests/wehr-rastabbruch.test.ts && node --import tsx --test tests/bote-nach-fahlmoos.test.ts && node --import tsx --test tests/spiegelland-terrain.test.ts && node --import tsx --test tests/brutgelege.test.ts && tsx tests/oental-wegtext.test.ts && tsx tests/fahlmoos-einstieg.test.ts && tsx tests/fahlmoos-wegtext.test.ts && tsx tests/oental-probenstand.test.ts && tsx tests/vorkommen-region.test.ts && node tests/spielweg.test.mjs && node tests/torfspur.test.mjs && tsx tests/fahlmoos-heilweg.test.ts && tsx tests/fahlmoos-rueckmeldung.test.ts && tsx tests/fahlmoos-kapitelweg.test.ts && tsx tests/auftragspeilung.test.ts && tsx tests/myzelmolch-reinigung.test.ts && tsx tests/absetzbecken.test.ts && tsx tests/schwimmpose.test.ts && node tests/hofaufnahme.test.mjs && tsx tests/fahlmoos-molchauftrag.test.ts && node tests/hofspur.test.mjs && tsx tests/regentenfortschritt.test.ts && tsx tests/regentenprotokoll.test.ts && tsx tests/oental-saal.test.ts && tsx tests/wasserlot.test.ts && tsx tests/wasserhimmel.test.ts && tsx tests/spielphase.test.ts && tsx tests/propauswahl.test.ts && tsx tests/ezlod.test.ts && tsx tests/ezblattschatten.test.ts && tsx tests/lagerton.test.ts && tsx tests/lagerton-gesamt.test.ts && tsx tests/bautenpack.test.ts && tsx tests/heilung.test.ts && tsx tests/stube.test.ts && tsx tests/talwandel-reise-einbau.test.ts && tsx tests/fahlmoos-probenstand.test.ts && tsx tests/fahlmoos-zuwanderung.test.ts && tsx tests/zuwandernde-vorkommen.test.ts && tsx tests/zuwanderung-speicher.test.ts && tsx tests/menueSchalter.test.ts && tsx tests/wehrwasser.test.ts && tsx tests/tauch-nahwasser.test.ts && tsx tests/tauchen.test.ts && tsx tests/tauchlot-oental.test.ts && tsx tests/tauchluft-rast.test.ts && tsx tests/tauchanzeige.test.ts && tsx tests/tauchzeug-spind.test.ts && tsx tests/spielplatzwechsel.test.ts && tsx tests/menueUnterseiten.test.ts && tsx tests/kartenlayout.test.ts && node tests/torfanlauf.test.mjs && tsx tests/talwandel-rast.test.ts && tsx tests/wiederaufnahme.test.ts && tsx tests/region.test.ts && tsx tests/weltbau.test.ts && node tests/siedlungsreste.test.mjs && tsx tests/impostor.test.ts && tsx tests/felskammer.test.ts && tsx tests/ortverfahren.test.ts && tsx tests/ortsnetze.test.ts && node --test tests/gangwache.test.mjs tests/lichtgang.test.mjs && node tests/hofwertung.test.mjs && node --import tsx --test tests/enden.test.ts tests/auftragsbestand.test.ts && node --import tsx --test tests/klanglage.test.ts && tsx tests/hochskalierung.test.ts && tsx tests/bodenloch.test.ts && tsx tests/heldfein.test.ts && tsx tests/tiergelenke.test.ts && tsx tests/figurentor.test.ts && tsx tests/kachelupload.test.ts && tsx tests/waffenhand.test.ts && node --import tsx --test --test-concurrency=1 tests/freieaktionen.test.ts tests/kampfwechsel.test.ts tests/speertragepose.test.ts tests/bahnwendung.test.ts tests/spielerwerte.test.ts tests/haustuerstandort.test.ts tests/haussitz.test.ts tests/hausplanum.test.ts tests/atlasrand.test.ts tests/durchlicht.test.ts tests/laubstreu.test.ts tests/zwischenland.test.ts tests/lebensvorrat.test.ts tests/spielabnahme-offline.test.mjs && tsx tests/pausenuhr.test.ts && tsx tests/tuersturz.test.ts && tsx tests/nahlaub.test.ts && tsx tests/taglicht.test.ts && tsx tests/marionette.test.ts && node --import tsx --test tests/figurenmaterial.test.mjs tests/figurenmaterial-kanaele.test.mjs tests/figurenvergleich-spiel.test.mjs tests/beutelZeilen.test.ts tests/beutelkontext.test.ts && python3 tests/testlauf_test.py && node --import tsx --test tests/durchspielen.test.ts && node --import tsx --test tests/material.test.ts && tsx tests/wachlinie.test.ts && node --import tsx --test tests/bewohner.test.ts && node --import tsx --test tests/eimer.test.ts && tsx tests/begleiter.test.ts && tsx tests/eimertragen.test.ts && tsx tests/wehrlager.test.ts && tsx tests/zurueckweichen.test.ts && tsx tests/hofkraut.test.ts && tsx tests/koerpertrennung.test.ts && tsx tests/wachclip.test.ts && tsx tests/beckenspiegel.test.ts && node --import tsx --test tests/fuehrung.test.ts && tsx tests/stueck.test.ts && tsx tests/stuecklage.test.ts && tsx tests/bewohnerclips.test.ts && tsx tests/magdfein.test.ts && tsx tests/tragehaltung.test.ts && tsx tests/kirche.test.ts && tsx tests/winkeldach.test.ts && tsx tests/figurgrenze.test.ts && tsx tests/instanzsicht.test.ts && tsx tests/lichtung.test.ts && tsx tests/uferlicht.test.ts && tsx tests/gespraechsbild.test.ts && tsx tests/sonnenlauf.test.ts && tsx tests/kantenglaettung.test.ts && tsx tests/figurschatten.test.ts && node tests/strom.test.mjs && node --import tsx --test tests/verhaertete.test.ts && tsx tests/hausmessung.test.ts && tsx tests/stueck-durchspielen.test.ts && tsx tests/modellpacken.test.ts && node --import tsx --test tests/tausch.test.ts && node --import tsx --test tests/sudflasche.test.ts && node --import tsx --test tests/trinken.test.ts && node --import tsx --test tests/kleintiere.test.ts && node --import tsx --test tests/gesamtlauf.test.ts",
+-    "test": "tsx tests/battle.test.ts && tsx tests/echtzeit.test.ts && tsx tests/waffenclips.test.ts && tsx tests/waffenmodelle.test.ts && tsx tests/axtgriff.test.ts && tsx tests/clipguete.test.ts && tsx tests/heldmaterial.test.ts && tsx tests/kampfbot.test.ts D171 && tsx tests/kampfbot.test.ts D407 && tsx tests/kampfprotokoll.test.ts && tsx tests/reinigen.test.ts && tsx tests/markengriff.test.ts && tsx tests/aufgabe.test.ts && tsx tests/schmiede.test.ts && tsx tests/peilung.test.ts && tsx tests/sichtlinie.test.ts && tsx tests/tonwert.test.ts && tsx tests/nebel.test.ts && tsx tests/staemme.test.ts && tsx tests/wehrwald.test.ts && node tests/wehrspur.test.mjs && tsx tests/wehrbett.test.ts && tsx tests/wehrbett.test.ts --welt && tsx tests/wehrwald.test.ts --welt && tsx tests/seggen.test.ts && tsx tests/uferholz.test.ts stauwehr && tsx tests/uferholz.test.ts oental && tsx tests/uferholz.test.ts fahlmoos && tsx tests/kies.test.ts && tsx tests/roehricht.test.ts && tsx tests/bachbett.test.ts && tsx tests/bachbett.test.ts fahlmoos && tsx tests/fenstertiefe.test.ts && tsx tests/hausfront.test.ts && tsx tests/hauspom.test.ts && tsx tests/bodenpom.test.ts && tsx tests/volumennebel.test.ts && tsx tests/wandlage.test.ts && tsx tests/referenzhaus.test.ts && tsx tests/hofhaeuser.test.ts && tsx tests/hausindex.test.ts && tsx tests/kachelgruppen.test.ts && tsx tests/spiegelausschnitt.test.ts && tsx tests/spiegelschatten.test.ts && tsx tests/hausspar.test.ts && tsx tests/laubenkasten.test.ts && tsx tests/hofbodenintegration.test.ts && tsx tests/hofbodenkontakt.test.ts && tsx tests/hofboden.test.ts && tsx tests/hofsockel.test.ts && tsx tests/strassenquerschnitt.test.ts && tsx tests/strassenwuchs.test.ts && tsx tests/fernring.test.ts && tsx tests/efeuwuchs.test.ts && tsx tests/streukarten.test.ts && tsx tests/atmosphaere.test.ts && tsx tests/bodenpflanzen.test.ts && tsx tests/hofbau.test.ts && tsx tests/hoftrittplatten.test.ts && tsx tests/hofplatz.test.ts && tsx tests/hofgruen.test.ts && tsx tests/grasreihen.test.mjs && tsx tests/grasreihen.test.mjs stauwehr && tsx tests/hofstrauch.test.ts && tsx tests/fortschritt.test.ts && tsx tests/ausdauer.test.ts && tsx tests/auftraege.test.ts && tsx tests/oental-frueher-sieg.test.ts && tsx tests/wanderfiguren.test.ts && tsx tests/notizbuch.test.ts && tsx tests/oekonomie.test.ts && tsx tests/baukasten.test.ts && tsx tests/gewicht.test.ts && tsx tests/trefferwucht.test.ts && tsx tests/figurlaufzeit.test.ts && tsx tests/gegnerbewegung.test.ts && tsx tests/gangclips.test.ts && tsx tests/kampfton.test.ts && tsx tests/geraete.test.ts && tsx tests/strecken.test.ts && tsx tests/lehrstrecke-einstieg.test.ts && tsx tests/fundtextEingabe.test.ts && tsx tests/reiten.test.ts && tsx tests/zustaende.test.ts && tsx tests/gleiten.test.ts && tsx tests/bewegung.test.ts && tsx tests/siedlung.test.ts && tsx tests/menue.test.ts && tsx tests/speicherformat.test.ts && tsx tests/speicherersatz-abbruch.test.ts && tsx tests/reviere.test.ts && tsx tests/einstellungen.test.ts && tsx tests/blickneigung.test.ts && node --import tsx --test tests/altstaende.test.mjs tests/endwirt-abnahme.test.mjs && tsx tests/eingabe.test.ts && tsx tests/ortsEingabe.test.ts && tsx tests/reiseEingabe.test.ts && tsx tests/regentenEingabe.test.ts && tsx tests/regentenPad.test.ts && tsx tests/aufwachdialog.test.ts && tsx tests/kampfabschluss.test.ts && tsx tests/kampfabschluss-einbau.test.ts && tsx tests/bewohnerzeichen.test.ts && node --import tsx --test tests/positionsschreibung-platzwechsel.test.ts && node --import tsx --test tests/mooruebergang.test.ts && node --import tsx --test tests/torfstadel-wandel.test.ts && node --import tsx --test tests/spiegelland-weg.test.ts && node --import tsx --test tests/weidensicht.test.ts tests/kampfsicht.test.ts tests/bodenzeichen.test.ts tests/szenenkoerper.test.ts tests/tragebeine.test.ts && node --import tsx --test --experimental-test-isolation=none tests/wehrkampf.test.ts tests/wehrfang.test.ts tests/oental-antritt.test.ts tests/pegellatte.test.ts && node --import tsx --test tests/wehrfang-anschluss.test.mjs && node --import tsx --test tests/regionsstand-wiederaufnahme.test.ts && node --import tsx --test tests/werkstor-heimkehr.test.ts && node --import tsx --test tests/kampfmenue-eingabe.test.ts && node --import tsx --test tests/wehrblock.test.ts && node --import tsx --test --experimental-test-isolation=none tests/moorabschluss.test.ts tests/fahlmoos-ressourcen.test.ts tests/moorbegegnung.test.mjs tests/moorweg.test.mjs tests/moorfang.test.ts tests/wildrueckzug.test.ts && node --import tsx --test tests/spiegelland-bruecke.test.ts && node --import tsx --test tests/wildrueckzug-abschluss.test.ts && node --import tsx --test tests/offline-weltdaten.test.ts && node --import tsx --test tests/heldeditor-eingabe.test.ts && node --import tsx --test tests/fahlmoos-rueckkehr-wegtext.test.ts && node --import tsx --test tests/gamepad-wechsel.test.ts && node --import tsx --test tests/spiegelland-anschluss.test.ts && node tests/wehrpause.test.mjs && node --import tsx --test tests/fahlmoos-nordhang-eiprobe.test.ts && node tests/wehrdialog.test.mjs && node --import tsx --test tests/spiegelland-wegprobe.test.ts && node --import tsx --test tests/wehr-rastabbruch.test.ts && node --import tsx --test tests/bote-nach-fahlmoos.test.ts && node --import tsx --test tests/spiegelland-terrain.test.ts && node --import tsx --test tests/brutgelege.test.ts && tsx tests/oental-wegtext.test.ts && tsx tests/fahlmoos-einstieg.test.ts && tsx tests/fahlmoos-wegtext.test.ts && tsx tests/oental-probenstand.test.ts && tsx tests/vorkommen-region.test.ts && node tests/spielweg.test.mjs && node tests/torfspur.test.mjs && tsx tests/fahlmoos-heilweg.test.ts && tsx tests/fahlmoos-rueckmeldung.test.ts && tsx tests/fahlmoos-kapitelweg.test.ts && tsx tests/auftragspeilung.test.ts && tsx tests/myzelmolch-reinigung.test.ts && tsx tests/absetzbecken.test.ts && tsx tests/schwimmpose.test.ts && node tests/hofaufnahme.test.mjs && tsx tests/fahlmoos-molchauftrag.test.ts && node tests/hofspur.test.mjs && tsx tests/regentenfortschritt.test.ts && tsx tests/regentenprotokoll.test.ts && tsx tests/oental-saal.test.ts && tsx tests/wasserlot.test.ts && tsx tests/wasserhimmel.test.ts && tsx tests/spielphase.test.ts && tsx tests/propauswahl.test.ts && tsx tests/ezlod.test.ts && tsx tests/ezblattschatten.test.ts && tsx tests/lagerton.test.ts && tsx tests/lagerton-gesamt.test.ts && tsx tests/bautenpack.test.ts && tsx tests/heilung.test.ts && tsx tests/stube.test.ts && tsx tests/talwandel-reise-einbau.test.ts && tsx tests/fahlmoos-probenstand.test.ts && tsx tests/fahlmoos-zuwanderung.test.ts && tsx tests/zuwandernde-vorkommen.test.ts && tsx tests/zuwanderung-speicher.test.ts && tsx tests/menueSchalter.test.ts && tsx tests/wehrwasser.test.ts && tsx tests/tauch-nahwasser.test.ts && tsx tests/tauchen.test.ts && tsx tests/tauchlot-oental.test.ts && tsx tests/tauchluft-rast.test.ts && tsx tests/tauchanzeige.test.ts && tsx tests/tauchzeug-spind.test.ts && tsx tests/spielplatzwechsel.test.ts && tsx tests/menueUnterseiten.test.ts && tsx tests/kartenlayout.test.ts && node tests/torfanlauf.test.mjs && tsx tests/talwandel-rast.test.ts && tsx tests/wiederaufnahme.test.ts && tsx tests/region.test.ts && tsx tests/weltbau.test.ts && node tests/siedlungsreste.test.mjs && tsx tests/impostor.test.ts && tsx tests/felskammer.test.ts && tsx tests/ortverfahren.test.ts && tsx tests/ortsnetze.test.ts && node --test tests/gangwache.test.mjs tests/lichtgang.test.mjs && node tests/hofwertung.test.mjs && node --import tsx --test tests/enden.test.ts tests/auftragsbestand.test.ts && node --import tsx --test tests/klanglage.test.ts && tsx tests/hochskalierung.test.ts && tsx tests/bodenloch.test.ts && tsx tests/heldfein.test.ts && tsx tests/tiergelenke.test.ts && tsx tests/figurentor.test.ts && tsx tests/kachelupload.test.ts && tsx tests/waffenhand.test.ts && node --import tsx --test --test-concurrency=1 tests/freieaktionen.test.ts tests/kampfwechsel.test.ts tests/speertragepose.test.ts tests/bahnwendung.test.ts tests/spielerwerte.test.ts tests/haustuerstandort.test.ts tests/haussitz.test.ts tests/hausplanum.test.ts tests/atlasrand.test.ts tests/durchlicht.test.ts tests/laubstreu.test.ts tests/zwischenland.test.ts tests/lebensvorrat.test.ts tests/spielabnahme-offline.test.mjs && tsx tests/pausenuhr.test.ts && tsx tests/tuersturz.test.ts && tsx tests/nahlaub.test.ts && tsx tests/taglicht.test.ts && tsx tests/marionette.test.ts && node --import tsx --test tests/figurenmaterial.test.mjs tests/figurenmaterial-kanaele.test.mjs tests/figurenvergleich-spiel.test.mjs tests/beutelZeilen.test.ts tests/beutelkontext.test.ts && python3 tests/testlauf_test.py && node --import tsx --test tests/durchspielen.test.ts && node --import tsx --test tests/material.test.ts && tsx tests/wachlinie.test.ts && node --import tsx --test tests/bewohner.test.ts && node --import tsx --test tests/eimer.test.ts && tsx tests/begleiter.test.ts && tsx tests/eimertragen.test.ts && tsx tests/wehrlager.test.ts && tsx tests/zurueckweichen.test.ts && tsx tests/hofkraut.test.ts && tsx tests/koerpertrennung.test.ts && tsx tests/wachclip.test.ts && tsx tests/beckenspiegel.test.ts && node --import tsx --test tests/fuehrung.test.ts && tsx tests/stueck.test.ts && tsx tests/stuecklage.test.ts && tsx tests/bewohnerclips.test.ts && tsx tests/magdfein.test.ts && tsx tests/tragehaltung.test.ts && tsx tests/kirche.test.ts && tsx tests/winkeldach.test.ts && tsx tests/figurgrenze.test.ts && tsx tests/instanzsicht.test.ts && tsx tests/lichtung.test.ts && tsx tests/uferlicht.test.ts && tsx tests/gespraechsbild.test.ts && tsx tests/sonnenlauf.test.ts && tsx tests/kantenglaettung.test.ts && tsx tests/figurschatten.test.ts && node tests/strom.test.mjs && node --import tsx --test tests/verhaertete.test.ts && tsx tests/hausmessung.test.ts && tsx tests/stueck-durchspielen.test.ts && tsx tests/modellpacken.test.ts && node --import tsx --test tests/tausch.test.ts && node --import tsx --test tests/sudflasche.test.ts && node --import tsx --test tests/kleintiere.test.ts && node --import tsx --test tests/regentenkampf.test.ts && node --import tsx --test tests/gesamtlauf.test.ts",
++    "test": "tsx tests/battle.test.ts && tsx tests/echtzeit.test.ts && tsx tests/waffenclips.test.ts && tsx tests/waffenmodelle.test.ts && tsx tests/axtgriff.test.ts && tsx tests/clipguete.test.ts && tsx tests/heldmaterial.test.ts && tsx tests/kampfbot.test.ts D171 && tsx tests/kampfbot.test.ts D407 && tsx tests/kampfprotokoll.test.ts && tsx tests/reinigen.test.ts && tsx tests/markengriff.test.ts && tsx tests/aufgabe.test.ts && tsx tests/schmiede.test.ts && tsx tests/peilung.test.ts && tsx tests/sichtlinie.test.ts && tsx tests/tonwert.test.ts && tsx tests/nebel.test.ts && tsx tests/staemme.test.ts && tsx tests/wehrwald.test.ts && node tests/wehrspur.test.mjs && tsx tests/wehrbett.test.ts && tsx tests/wehrbett.test.ts --welt && tsx tests/wehrwald.test.ts --welt && tsx tests/seggen.test.ts && tsx tests/uferholz.test.ts stauwehr && tsx tests/uferholz.test.ts oental && tsx tests/uferholz.test.ts fahlmoos && tsx tests/kies.test.ts && tsx tests/roehricht.test.ts && tsx tests/bachbett.test.ts && tsx tests/bachbett.test.ts fahlmoos && tsx tests/fenstertiefe.test.ts && tsx tests/hausfront.test.ts && tsx tests/hauspom.test.ts && tsx tests/bodenpom.test.ts && tsx tests/volumennebel.test.ts && tsx tests/wandlage.test.ts && tsx tests/referenzhaus.test.ts && tsx tests/hofhaeuser.test.ts && tsx tests/hausindex.test.ts && tsx tests/kachelgruppen.test.ts && tsx tests/spiegelausschnitt.test.ts && tsx tests/spiegelschatten.test.ts && tsx tests/hausspar.test.ts && tsx tests/laubenkasten.test.ts && tsx tests/hofbodenintegration.test.ts && tsx tests/hofbodenkontakt.test.ts && tsx tests/hofboden.test.ts && tsx tests/hofsockel.test.ts && tsx tests/strassenquerschnitt.test.ts && tsx tests/strassenwuchs.test.ts && tsx tests/fernring.test.ts && tsx tests/efeuwuchs.test.ts && tsx tests/streukarten.test.ts && tsx tests/atmosphaere.test.ts && tsx tests/bodenpflanzen.test.ts && tsx tests/hofbau.test.ts && tsx tests/hoftrittplatten.test.ts && tsx tests/hofplatz.test.ts && tsx tests/hofgruen.test.ts && tsx tests/grasreihen.test.mjs && tsx tests/grasreihen.test.mjs stauwehr && tsx tests/hofstrauch.test.ts && tsx tests/fortschritt.test.ts && tsx tests/ausdauer.test.ts && tsx tests/auftraege.test.ts && tsx tests/oental-frueher-sieg.test.ts && tsx tests/wanderfiguren.test.ts && tsx tests/notizbuch.test.ts && tsx tests/oekonomie.test.ts && tsx tests/baukasten.test.ts && tsx tests/gewicht.test.ts && tsx tests/trefferwucht.test.ts && tsx tests/figurlaufzeit.test.ts && tsx tests/gegnerbewegung.test.ts && tsx tests/gangclips.test.ts && tsx tests/kampfton.test.ts && tsx tests/geraete.test.ts && tsx tests/strecken.test.ts && tsx tests/lehrstrecke-einstieg.test.ts && tsx tests/fundtextEingabe.test.ts && tsx tests/reiten.test.ts && tsx tests/zustaende.test.ts && tsx tests/gleiten.test.ts && tsx tests/bewegung.test.ts && tsx tests/siedlung.test.ts && tsx tests/menue.test.ts && tsx tests/speicherformat.test.ts && tsx tests/speicherersatz-abbruch.test.ts && tsx tests/reviere.test.ts && tsx tests/einstellungen.test.ts && tsx tests/blickneigung.test.ts && node --import tsx --test tests/altstaende.test.mjs tests/endwirt-abnahme.test.mjs && tsx tests/eingabe.test.ts && tsx tests/ortsEingabe.test.ts && tsx tests/reiseEingabe.test.ts && tsx tests/regentenEingabe.test.ts && tsx tests/regentenPad.test.ts && tsx tests/aufwachdialog.test.ts && tsx tests/kampfabschluss.test.ts && tsx tests/kampfabschluss-einbau.test.ts && tsx tests/bewohnerzeichen.test.ts && node --import tsx --test tests/positionsschreibung-platzwechsel.test.ts && node --import tsx --test tests/mooruebergang.test.ts && node --import tsx --test tests/torfstadel-wandel.test.ts && node --import tsx --test tests/spiegelland-weg.test.ts && node --import tsx --test tests/weidensicht.test.ts tests/kampfsicht.test.ts tests/bodenzeichen.test.ts tests/szenenkoerper.test.ts tests/tragebeine.test.ts && node --import tsx --test --experimental-test-isolation=none tests/wehrkampf.test.ts tests/wehrfang.test.ts tests/oental-antritt.test.ts tests/pegellatte.test.ts && node --import tsx --test tests/wehrfang-anschluss.test.mjs && node --import tsx --test tests/regionsstand-wiederaufnahme.test.ts && node --import tsx --test tests/werkstor-heimkehr.test.ts && node --import tsx --test tests/kampfmenue-eingabe.test.ts && node --import tsx --test tests/wehrblock.test.ts && node --import tsx --test --experimental-test-isolation=none tests/moorabschluss.test.ts tests/fahlmoos-ressourcen.test.ts tests/moorbegegnung.test.mjs tests/moorweg.test.mjs tests/moorfang.test.ts tests/wildrueckzug.test.ts && node --import tsx --test tests/spiegelland-bruecke.test.ts && node --import tsx --test tests/wildrueckzug-abschluss.test.ts && node --import tsx --test tests/offline-weltdaten.test.ts && node --import tsx --test tests/heldeditor-eingabe.test.ts && node --import tsx --test tests/fahlmoos-rueckkehr-wegtext.test.ts && node --import tsx --test tests/gamepad-wechsel.test.ts && node --import tsx --test tests/spiegelland-anschluss.test.ts && node tests/wehrpause.test.mjs && node --import tsx --test tests/fahlmoos-nordhang-eiprobe.test.ts && node tests/wehrdialog.test.mjs && node --import tsx --test tests/spiegelland-wegprobe.test.ts && node --import tsx --test tests/wehr-rastabbruch.test.ts && node --import tsx --test tests/bote-nach-fahlmoos.test.ts && node --import tsx --test tests/spiegelland-terrain.test.ts && node --import tsx --test tests/brutgelege.test.ts && tsx tests/oental-wegtext.test.ts && tsx tests/fahlmoos-einstieg.test.ts && tsx tests/fahlmoos-wegtext.test.ts && tsx tests/oental-probenstand.test.ts && tsx tests/vorkommen-region.test.ts && node tests/spielweg.test.mjs && node tests/torfspur.test.mjs && tsx tests/fahlmoos-heilweg.test.ts && tsx tests/fahlmoos-rueckmeldung.test.ts && tsx tests/fahlmoos-kapitelweg.test.ts && tsx tests/auftragspeilung.test.ts && tsx tests/myzelmolch-reinigung.test.ts && tsx tests/absetzbecken.test.ts && tsx tests/schwimmpose.test.ts && node tests/hofaufnahme.test.mjs && tsx tests/fahlmoos-molchauftrag.test.ts && node tests/hofspur.test.mjs && tsx tests/regentenfortschritt.test.ts && tsx tests/regentenprotokoll.test.ts && tsx tests/oental-saal.test.ts && tsx tests/wasserlot.test.ts && tsx tests/wasserhimmel.test.ts && tsx tests/spielphase.test.ts && tsx tests/propauswahl.test.ts && tsx tests/ezlod.test.ts && tsx tests/ezblattschatten.test.ts && tsx tests/lagerton.test.ts && tsx tests/lagerton-gesamt.test.ts && tsx tests/bautenpack.test.ts && tsx tests/heilung.test.ts && tsx tests/stube.test.ts && tsx tests/talwandel-reise-einbau.test.ts && tsx tests/fahlmoos-probenstand.test.ts && tsx tests/fahlmoos-zuwanderung.test.ts && tsx tests/zuwandernde-vorkommen.test.ts && tsx tests/zuwanderung-speicher.test.ts && tsx tests/menueSchalter.test.ts && tsx tests/wehrwasser.test.ts && tsx tests/tauch-nahwasser.test.ts && tsx tests/tauchen.test.ts && tsx tests/tauchlot-oental.test.ts && tsx tests/tauchluft-rast.test.ts && tsx tests/tauchanzeige.test.ts && tsx tests/tauchzeug-spind.test.ts && tsx tests/spielplatzwechsel.test.ts && tsx tests/menueUnterseiten.test.ts && tsx tests/kartenlayout.test.ts && node tests/torfanlauf.test.mjs && tsx tests/talwandel-rast.test.ts && tsx tests/wiederaufnahme.test.ts && tsx tests/region.test.ts && tsx tests/weltbau.test.ts && node tests/siedlungsreste.test.mjs && tsx tests/impostor.test.ts && tsx tests/felskammer.test.ts && tsx tests/ortverfahren.test.ts && tsx tests/ortsnetze.test.ts && node --test tests/gangwache.test.mjs tests/lichtgang.test.mjs && node tests/hofwertung.test.mjs && node --import tsx --test tests/enden.test.ts tests/auftragsbestand.test.ts && node --import tsx --test tests/klanglage.test.ts && tsx tests/hochskalierung.test.ts && tsx tests/bodenloch.test.ts && tsx tests/heldfein.test.ts && tsx tests/tiergelenke.test.ts && tsx tests/figurentor.test.ts && tsx tests/kachelupload.test.ts && tsx tests/waffenhand.test.ts && node --import tsx --test --test-concurrency=1 tests/freieaktionen.test.ts tests/kampfwechsel.test.ts tests/speertragepose.test.ts tests/bahnwendung.test.ts tests/spielerwerte.test.ts tests/haustuerstandort.test.ts tests/haussitz.test.ts tests/hausplanum.test.ts tests/atlasrand.test.ts tests/durchlicht.test.ts tests/laubstreu.test.ts tests/zwischenland.test.ts tests/lebensvorrat.test.ts tests/spielabnahme-offline.test.mjs && tsx tests/pausenuhr.test.ts && tsx tests/tuersturz.test.ts && tsx tests/nahlaub.test.ts && tsx tests/taglicht.test.ts && tsx tests/marionette.test.ts && node --import tsx --test tests/figurenmaterial.test.mjs tests/figurenmaterial-kanaele.test.mjs tests/figurenvergleich-spiel.test.mjs tests/beutelZeilen.test.ts tests/beutelkontext.test.ts && python3 tests/testlauf_test.py && node --import tsx --test tests/durchspielen.test.ts && node --import tsx --test tests/material.test.ts && tsx tests/wachlinie.test.ts && node --import tsx --test tests/bewohner.test.ts && node --import tsx --test tests/eimer.test.ts && tsx tests/begleiter.test.ts && tsx tests/eimertragen.test.ts && tsx tests/wehrlager.test.ts && tsx tests/zurueckweichen.test.ts && tsx tests/hofkraut.test.ts && tsx tests/koerpertrennung.test.ts && tsx tests/wachclip.test.ts && tsx tests/beckenspiegel.test.ts && node --import tsx --test tests/fuehrung.test.ts && tsx tests/stueck.test.ts && tsx tests/stuecklage.test.ts && tsx tests/bewohnerclips.test.ts && tsx tests/magdfein.test.ts && tsx tests/tragehaltung.test.ts && tsx tests/kirche.test.ts && tsx tests/winkeldach.test.ts && tsx tests/figurgrenze.test.ts && tsx tests/instanzsicht.test.ts && tsx tests/lichtung.test.ts && tsx tests/uferlicht.test.ts && tsx tests/gespraechsbild.test.ts && tsx tests/sonnenlauf.test.ts && tsx tests/kantenglaettung.test.ts && tsx tests/figurschatten.test.ts && node tests/strom.test.mjs && node --import tsx --test tests/verhaertete.test.ts && tsx tests/hausmessung.test.ts && tsx tests/stueck-durchspielen.test.ts && tsx tests/modellpacken.test.ts && node --import tsx --test tests/tausch.test.ts && node --import tsx --test tests/sudflasche.test.ts && node --import tsx --test tests/kleintiere.test.ts && node --import tsx --test tests/regentenkampf.test.ts && node --import tsx --test tests/trinken.test.ts && node --import tsx --test tests/gesamtlauf.test.ts",
      "world": "tsx tools/buildworld.ts",
      "fernland": "tsx tools/fernland.ts",
      "zaehlen": "node tools/zaehlen.mjs",
 diff --git a/src/data/schema.ts b/src/data/schema.ts
-index 6e143964eb2610070e3b7ea11687d67aa3b117ca..22e14ea82a5665ec74827436a28ada41cb707abc 100644
+index 046e4b2444868feeceb954efe6a314d58ef33ae4..5330ba88fd63d499d2a809a2460869501742b325 100644
 --- a/src/data/schema.ts
 +++ b/src/data/schema.ts
-@@ -2020,6 +2020,7 @@ export const Kleintiere = z.object({
+@@ -2021,6 +2021,7 @@ export const Kleintiere = z.object({
    schrecktempo: z.number().positive().describe('m/s; wer schneller herankommt, schreckt das Tier auf'),
    beruhigungS: z.number().positive(),
    dauerS: z.number().positive().describe('so lange hält die Marke'),
@@ -80,7 +80,7 @@ index 6e143964eb2610070e3b7ea11687d67aa3b117ca..22e14ea82a5665ec74827436a28ada41
  }).strict();
  
  /**
-@@ -2247,6 +2248,17 @@ export const GegnerDaten = z.object({
+@@ -2248,6 +2249,17 @@ export const GegnerDaten = z.object({
    .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
  export type GegnerDaten = z.infer<typeof GegnerDaten>;
  
@@ -96,10 +96,10 @@ index 6e143964eb2610070e3b7ea11687d67aa3b117ca..22e14ea82a5665ec74827436a28ada41
 +export type TrinkenDaten = z.infer<typeof TrinkenDaten>;
 +
  /**
-  * D426: Aufgabe menschlicher Gegner beim ersten Haltungsbruch (`content/aufgabe.json`, gelesen von
-  * `src/kampf/echtzeit.ts`). Wer aufgibt, greift nicht mehr an und weicht zurück; die Spielerin kann ihn bis zum Ende
+  * D905: Ein Regent im Echtzeitkampf (`content/regentenkampf/`, Regeln in `src/spiel/regentenkampf.ts`). Name, Ort, Elemente und
+  * Phasenschwellen bleiben in `content/regenten/`; hier stehen Körper, Schläge und Takt. Reichweiten zählen ab Körpermitte.
 diff --git a/src/kampf/Kampfplatz.tsx b/src/kampf/Kampfplatz.tsx
-index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..ba7de13270b0db1a5c086a5a1cb2b1de3aa0629d 100644
+index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..52690f539020cc8690d2a1bc73b1ef8171fb2397 100644
 --- a/src/kampf/Kampfplatz.tsx
 +++ b/src/kampf/Kampfplatz.tsx
 @@ -37,7 +37,7 @@ import {
@@ -111,25 +111,28 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..ba7de13270b0db1a5c086a5a1cb2b1de
  } from './echtzeit.js';
  import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
  import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
-@@ -54,6 +54,8 @@ import { baueStufen, teileSkelett, TIERFEIN } from '../world/gelenktier.js';
+@@ -54,6 +54,9 @@ import { baueStufen, teileSkelett, TIERFEIN } from '../world/gelenktier.js';
  import { ziehHaare, ziehHaareSanft } from '../world/haarzug.js';
  import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
  import { MARIONETTE } from '../spiel/befall.js';
-+import type { Verhaerteter } from '../data/schema.js';
++import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
++import { amKoerper, baueRegentenkampf, simuliereRegent, type Regentenlauf } from '../spiel/regentenkampf.js';
 +import { verhaerte } from '../spiel/verhaertete.js';
  import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
  import { PALETTE } from '../world/palette.js';
  import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
-@@ -423,6 +425,8 @@ type PlatzProps = {
+@@ -423,6 +426,10 @@ type PlatzProps = {
    /** Aktuelle Position des einzelnen freilaufenden Tieres beim Übergang in den Kampf. */
    wildtierOrt?: readonly [number, number];
    marionette?: boolean;
 +  /** D898: Der erste Gegner ist ein Verhärteter mit diesen Faktoren. */
 +  verhaertet?: Pick<Verhaerteter, 'leben' | 'schaden'>;
++  /** D905: Kampf gegen einen Regenten. Die Aufstellung ist dann ein leerer Platz (`kapsel`), seinen Leib zeichnet `Regentenort`. */
++  regent?: Regentengegner;
    /**
     * Begegnung in der Welt (D175): kein Übungsplatz — es beginnt sofort (ohne erste Taste) und endet
     * einmal. Statt neu aufzustellen, meldet der Platz den Ausgang — seit D417 mit Bericht je Gegner
-@@ -437,6 +441,8 @@ type PlatzProps = {
+@@ -437,6 +444,8 @@ type PlatzProps = {
     * eine volle Marke, die jede Runde neu voll ist.
     */
    marke?: { ladung: number; fassung: number; reinkultur?: boolean };
@@ -138,18 +141,26 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..ba7de13270b0db1a5c086a5a1cb2b1de
    /** Stufen aus der Schmiede (D177). */
    waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein' };
    /** Nachts stärker (D179, `naechtlich`). */
-@@ -707,8 +713,8 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
+@@ -707,8 +716,16 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
    return { obj, koerper: koerper as THREE.SkinnedMesh | null, material, rig, setzeZeit: w.setzeZeit };
  }
  
 -function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, marionette, leiber, rigs, onEnde, abschluss,
 -  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
-+function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, marionette, verhaertet, leiber, rigs, onEnde, abschluss,
++/** D905. `phase` (1, 2) beginnt kurz vor dieser Schwelle, zum Ansehen. */
++export interface Regentengegner { daten: Regent; kampf: Regentenkampf; ort: { x: number; z: number; achse: number }; phase?: number; name: (move: string) => string; bild: React.RefObject<Regentenbild | null> }
++/** Was `Regentenort` vom Kampf wissen muss. */
++export interface Regentenbild { x: number; z: number; achse: number; ziel: number; phase: Kaempfer['phase']; anteil: number }
++/** So weit (m, über `wach` hinaus) und so lange (s) entfernt gilt der Kampf als verlassen. */
++const REGENT_RUECKZUG = { weit: 8, dauer: 1.5 };
++const REGENT_WASSER = 0.15;
++
++function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, marionette, verhaertet, regent, leiber, rigs, onEnde, abschluss,
 +  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, flasche, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
    PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
    const freiInWelt = freieEingabe !== undefined;
    const aktiveFreieEingabe = useRef(freieEingabe);
-@@ -737,14 +743,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -737,14 +754,26 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
    /** D458: Standorte der Posenprobe (`?posenprobe=1`). */
    const probe = useRef<{ x: number; z: number; blick: number }[] | null>(null);
    const absicht = useRef({ schlag: null as 'leicht' | 'schwer' | null, rolle: false, zielen: false, wechsel: 0 as -1 | 0 | 1,
@@ -164,10 +175,21 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..ba7de13270b0db1a5c086a5a1cb2b1de
      w.marke.ladung = marke ? marke.ladung : fassung;
      w.marke.reinkultur = marke?.reinkultur;
 +    if (flasche) w.flasche = neueFlasche(flasche.schlucke, flasche.staerke);
++  };
++  const regentenlauf = useRef<Regentenlauf | null>(null);
++  const regentFern = useRef(0);
++  /** Die Marke greift bei ihm nicht: Er wird am Ort mit den Reinkulturen gereinigt (`spiel/heilung.ts`). */
++  const stelleRegent = (r: Regentengegner, x: number, z: number, blick: number): Kampfwelt => {
++    const k = baueRegentenkampf(r.kampf, r.daten, r.ort, { x, z, blick }, (Date.now() % 1e6) + 1, r.name);
++    if (r.phase) k.welt.gegner[0].leben = r.daten.phasen[r.phase].abKpAnteil * r.kampf.leben + 1;
++    if (r.phase === 2) { k.lauf.phase = 1; k.welt.gegner[0].werte = { ...k.welt.gegner[0].werte, elemente: k.lauf.elemente[1] }; }
++    if (flasche) k.welt.flasche = neueFlasche(flasche.schlucke, flasche.staerke);
++    regentenlauf.current = k.lauf;
++    return k.welt;
    };
    /**
     * Der Übungsplatz wartet auf die erste Eingabe (D168). Vorher lief er schon während des Ladens,
-@@ -823,6 +830,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -823,6 +852,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
          if (aktion === 'waffe_tausch') { a.waffe = 'tausch'; if (!freiInWelt) ev?.preventDefault(); }
          // D417: F / Gamepad X. Dieselbe Taste heisst in der Welt „Ansprechen“ — im Kampf gilt nur Reinigen.
          if (!freiInWelt && aktion === 'reinigen') a.reinigen = true;
@@ -176,18 +198,26 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..ba7de13270b0db1a5c086a5a1cb2b1de
          // Umschalten (Einstellung `blocken-modus`): der Kampf ist der einzige Besitzer des Blocks.
          if (aktion === 'block' && einstellungen().wert('blocken-modus') === 'umschalten') {
            umgeschaltet.blocken = halteZustand('umschalten', umgeschaltet.blocken, true, true);
-@@ -1034,7 +1043,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -1034,13 +1065,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
      const dt = Math.min(rohDt, 0.1) * ZEITLUPE;
      const jetzt = kampfUhr(dt);
      if (!welt.current) {
 -      welt.current = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette); welt.current.spielerin.ausdauerFremd = true;
-+      welt.current = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette);
++      welt.current = regent ? stelleRegent(regent, p.x, p.z, gier.current) : baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette);
 +      if (verhaertet) verhaerte(welt.current, verhaertet);
 +      welt.current.spielerin.ausdauerFremd = true;
        welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
        // D417: Die Marke ist im echten Kampf an — ohne Druck auf F rechnet der Kampf wie vorher
        // (`tests/reinigen.test.ts`: eine unbenutzte Marke ändert keinen Teilschritt).
-@@ -1179,6 +1190,12 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+-      if (!freiInWelt) setzeMarke(welt.current);
++      if (!freiInWelt && !regent) setzeMarke(welt.current);
+       if (marionette) meldung.current = { text: MARIONETTE.text, seit: jetzt };
+-      welt.current.friedlich = GALERIE;
++      if (!regent) welt.current.friedlich = GALERIE;
+       if (GALERIE && !freiInWelt) {
+         // Die Gegner nah heran (2,4 m vor die Figur — in Reichweite jedes Schlags, D190, nebeneinander), damit Gegneransicht und Treffer zu sehen sind.
+         const sp = welt.current.spielerin, [fx, fz] = vorwaerts(sp.blick);
+@@ -1179,6 +1212,12 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
        if (GRIFF_MELDUNG[antwort]) melde(GRIFF_MELDUNG[antwort]);
      }
  
@@ -200,7 +230,25 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..ba7de13270b0db1a5c086a5a1cb2b1de
      // ---- Zielaufschaltung zieht den Blick
      const zielK = w.ziel ? w.gegner.find(g => g.id === w.ziel) : undefined;
      if (zielK) {
-@@ -1219,6 +1236,14 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -1196,7 +1235,16 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+     };
+     zeichnung?.spritzer.schritt(dt);
+     const warRolle = s.phase === 'rolle';
+-    const ereignisse: Treffer[] = los.current ? simuliere(w, dt, schiebe) : [];
++    const rl = regent && regentenlauf.current;
++    let ereignisse: Treffer[] = [];
++    if (los.current && rl) {
++      const schritt = simuliereRegent(w, rl, dt, { schiebe, imWasser: (x, z) => feld.wasserTiefe(x, z) > REGENT_WASSER });
++      ereignisse = schritt.treffer;
++      for (const e of schritt.ereignisse) {
++        if (e.art === 'phase') melde(`${regent.daten.name} ${regent.daten.phasen[e.phase].verhalten}`);
++        else if (rl.laufend?.daten.nurImWasser) melde(`${regent.name(e.move)}: raus aus dem Wasser`);
++      }
++    } else if (los.current) ereignisse = simuliere(w, dt, schiebe);
+     if (!warRolle && s.phase === 'rolle') rollen?.verbrauche(rollendruck.current);
+     // Was die Schläge und Rollen gekostet haben, geht in die gemeinsame Kasse. Nur das — erholen
+     // lässt sie `Spieler` (`ausdauerFremd`).
+@@ -1219,6 +1267,14 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
        w.marke.ereignisse.length = 0;
      }
  
@@ -215,7 +263,18 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..ba7de13270b0db1a5c086a5a1cb2b1de
      // D427: Kamerastoss und Ton nach Wucht (`gewicht.ts`); der stärkste Stoss im Bild zählt.
      let stossGesetzt: Kamerastoss | null = null, stossErlitten: Kamerastoss | null = null;
      let trefferVon: KampfFigur['trefferVon'] = null;
-@@ -1313,6 +1338,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+@@ -1307,12 +1363,18 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+         onRueckzug,
+       );
+     }
++    if (rl && onRueckzug && abschluss && ende.current === null) {
++      const weit = amKoerper(rl, w.gegner[0], s.x, s.z).rand > rl.daten.wach + REGENT_RUECKZUG.weit;
++      regentFern.current = weit && frei(s) ? regentFern.current + rohDt : 0;
++      if (regentFern.current > REGENT_RUECKZUG.dauer) abschluss.meldeRueckzug(() => welt.current === w && ende.current === null, onRueckzug);
++    }
+     if (onEnde && ende.current !== null && jetzt - ende.current > 1500 && !gemeldet.current) {
+       gemeldet.current = true;
+       onEnde(s.phase !== 'gefallen', kampfbericht(w, aufstellung));
      }
      if (!onEnde && ende.current !== null && jetzt - ende.current > NEUSTART * 1000) {
        welt.current = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette);
@@ -223,6 +282,22 @@ index 3a427dd7c21b625abef37d2909c4c9d2cbacafea..ba7de13270b0db1a5c086a5a1cb2b1de
        welt.current.spielerin.ausdauerFremd = true;
        welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
        setzeMarke(welt.current);
+@@ -1328,7 +1390,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
+       const t0 = performance.now();
+       w.gegner.forEach((g, i) => {
+         zeichnung.puppen[i].gehalten = w.marke?.ziel === g.id;
++        // D905: Der Regent schlägt zur Seite, ohne sich zu drehen. Der Bogen am Boden zeigt, wohin.
++        const achse = g.blick;
++        if (rl && (g.phase === 'vorlauf' || g.phase === 'aktiv')) g.blick = rl.ziel;
+         zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s, r3f.camera.position);
++        if (!rl) return;
++        zeichnung.puppen[i].leib.visible = false;
++        g.blick = achse;
++        regent.bild.current = { x: g.x, z: g.z, achse, ziel: rl.ziel, phase: g.phase,
++          anteil: g.phase === 'vorlauf' ? Math.min(1, g.zeit / g.schlag.vorlauf) : g.phase === 'aktiv' ? 1 : 0 };
+       });
+       if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
+         const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
 diff --git a/src/kampf/echtzeit.ts b/src/kampf/echtzeit.ts
 index a89e83384d0028be765e83d32b9b2cf3dae1463b..fc5d8d43b8842bbbe52484f99a7aaa91e1d999bb 100644
 --- a/src/kampf/echtzeit.ts
@@ -354,9 +429,18 @@ index a89e83384d0028be765e83d32b9b2cf3dae1463b..fc5d8d43b8842bbbe52484f99a7aaa91
      const stopp = trefferstoppVon(neu);
      if (stopp > 0) w.stopp = stopp;
 diff --git a/src/main.tsx b/src/main.tsx
-index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a0207fa7ea2 100644
+index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..28e0007ca49bd073a9b3b5d774b9e9c0fe1bb998 100644
 --- a/src/main.tsx
 +++ b/src/main.tsx
+@@ -31,7 +31,7 @@ import { abgeschaltet } from './scenes/abschalter.js';
+ import type { Stoecke } from './spieler/steuerung.js';
+ import { neueAusdauer, type Ausdauer } from './spieler/ausdauer.js';
+ import type { Vorkommen } from './world/vorkommen.js';
+-import { KREATUREN, REGENTEN, GEGENSTAENDE, BEWOHNER, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN, ENDEN, STUECK,
++import { KREATUREN, REGENTEN, REGENTENKAEMPFE, MOVES, GEGENSTAENDE, BEWOHNER, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN, ENDEN, STUECK,
+          REVIERWELT, REVIERREGELN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
+ import { NARBE, type Ort } from './data/schema.js';
+ import { stationVon } from './spiel/wanderfiguren.js';
 @@ -82,10 +82,11 @@ import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
  import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
  import { ausbauBei, baueAus, FLASCHE_AN, flascheninhalt, nimm, trinke } from './spiel/sudflasche.js';
@@ -379,25 +463,30 @@ index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a02
  import { Tauchanzeige } from './ui/Tauchanzeige.js';
  import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
  import { neueRastschreibung, uebernimmRastErholung } from './spiel/rastschreibung.js';
-@@ -293,6 +294,9 @@ interface Umweltniederlage {
+@@ -293,6 +294,13 @@ interface Umweltniederlage {
    ersatztext: string;
  }
  
 +/** D898: Verhärtete an festen Plätzen, nur mit `?verhaertete=1`. */
 +const VERHAERTETE = schalterAn('verhaertete') ? verhaerteteIn(AKTIVE_REGION) : [];
 +
++/** D905: Regenten im Echtzeitkampf statt im Rundenkampf, nur mit `?regenten=1`. Das Tierteam entfällt dort. */
++const REGENTEN_ECHTZEIT = schalterAn('regenten');
++const offeneRegentenaktionen = (...a: Parameters<typeof regentenAktionen>) => regentenAktionen(...a).filter(x => !REGENTEN_ECHTZEIT || x !== 'vorbereiten');
++
  interface Weltkampf {
    id: string;
    aufstellung: readonly GegnerArt[];
-@@ -301,6 +305,7 @@ interface Weltkampf {
+@@ -301,6 +309,8 @@ interface Weltkampf {
    nacht: boolean;
    wild?: Vorkommen;
    marionette?: boolean;
 +  verhaertet?: { leben: number; schaden: number };
++  regent?: string;
    wildtierOrt?: readonly [number, number];
    abschluss: Kampfabschluss;
  }
-@@ -1233,12 +1238,14 @@ function App() {
+@@ -1233,12 +1243,14 @@ function App() {
    const gelesen = useMemo(() => new Set(stand?.fragmente ?? []), [stand?.fragmente]);
  
    const fadenwirt = marionettenLage(stand, AKTIVE_REGION);
@@ -414,7 +503,7 @@ index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a02
    );
  
    /** Stand mit Änderung, aktueller Position und dem Team in Speicherform. */
-@@ -1391,8 +1398,11 @@ function App() {
+@@ -1391,8 +1403,11 @@ function App() {
      return () => clearInterval(takt);
    }, [welt, !stand, mulde]);
    const einzeltiere = useMemo(() => {
@@ -428,7 +517,7 @@ index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a02
        const [x, z] = nachMetern(ort, welt.bbox);
        return { ...tier, x, z, drehung: blick * Math.PI / 180 };
      });
-@@ -1406,9 +1416,10 @@ function App() {
+@@ -1406,9 +1421,10 @@ function App() {
      return { id, ab: ende && [ende.x, ende.z] as const, ziel: magd ? nachMetern([magd[0], magd[1]], welt.bbox) : platz, platz, anweg: anweg.map(p => nachMetern(p, welt.bbox)),
        blick: bach.blick * Math.PI / 180, ruht: !!weltKampf, folgt: wolfFolgt, onDa: () => { wolfFolgt.current = false; setMulde(m => ({ ...m, wolfDa: true })); } };
    }, [welt, stand?.gereinigt, stand?.begegnungen, stand?.auftraege, mulde.wolfDa, weltKampf]);
@@ -441,7 +530,7 @@ index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a02
      [gereinigte, regionGeheilt, revierstand]);
  
    // Den früheren Starter erst erzeugen, wenn der noch nicht umgestellte Regentenpfad ihn braucht.
-@@ -1433,6 +1444,10 @@ function App() {
+@@ -1433,6 +1449,10 @@ function App() {
        return starteWeltkampf({ id: v.id, wild: v, wildtierOrt: [x, z], aufstellung: ['fuchs'],
          beute: {}, stufe: v.stufe, nacht: false, marionette: true });
      }
@@ -452,7 +541,41 @@ index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a02
      const befallen = istBefallen(v.id);
      const art = v.id === STUECK?.wolf.id ? STUECK.wolf.gegnerart : befallen && nordhang?.has(v.id) ? 'myzelmolch'
        : wildbegegnungsArt(v.kreatur, AKTIVE_REGION, befallen, regentenvorbereitung, giltAuftrag(auftragstiere, v.kreatur, befallen));
-@@ -1761,7 +1776,7 @@ function App() {
+@@ -1726,6 +1746,33 @@ function App() {
+     sichere({}, team);
+   }, [stand, team, sichere]);
+ 
++  /** D905: „Stellen“ beginnt mit `?regenten=1` den Echtzeitkampf. Alles andere läuft über `waehleRegentenaktion`. */
++  const amRegenten = (aktion: Regentenaktion, auswahl: RegentenAuswahl | null = null) => {
++    const r = REGENTEN.get(REGENT_ID), st = standRef.current;
++    if (!REGENTEN_ECHTZEIT || aktion !== 'stellen') { waehleRegentenaktion(aktion, auswahl); return; }
++    if (!r || !st || !regentenAktionen(r, st, false).includes(aktion) || !regententasten.ausloesen(auswahl, beimRegenten(auswahl))) return;
++    if (auswahl) { regentenPad.schliesse(); orttasten.schliesst(); setRegentenwahl(null); }
++    if (!starteWeltkampf({ id: `regent:${REGENT_ID}`, regent: REGENT_ID, aufstellung: ['kapsel'], beute: {}, stufe: 1, nacht: false })) regententasten.nachCommit();
++  };
++  // Nach einem Rückzug ändert sich der Spielstand nicht. Ohne diese Freigabe ließe er sich kein zweites Mal stellen.
++  useLayoutEffect(() => regententasten.nachCommit(), [regententasten, weltKampf]);
++  /** D905: Sieg und Rückzug am Regenten. Die Niederlage läuft wie bei jedem Kampf über `kampfVorbei` (Aufwachen in der Zuflucht). */
++  const regentenkampfVorbei = (alt: Weltkampf, meldung: Kampfmeldung) => {
++    const r = REGENTEN.get(alt.regent ?? '');
++    if (!r || weltKampfRef.current !== alt) return;
++    if (meldung.art !== 'rueckzug' && !(meldung.art === 'regulaer' && meldung.sieg)) { kampfVorbei(alt, meldung, `${r.ortstexte.rueckzug} `); return; }
++    if (!alt.abschluss.uebernimm(meldung)) return;
++    weltKampfRef.current = null;
++    setWeltKampf(null);
++    const st = standRef.current, neu = meldung.art !== 'rueckzug' && st ? regentenfortschritt(r, st, 'sieg') : null;
++    setHinweis(neu ? r.ortstexte.sieg : r.ortstexte.rueckzug);
++    if (neu) sichere(neu);
++  };
++  const regentenkampf = useMemo(() => {
++    const daten = REGENTEN.get(weltKampf?.regent ?? ''), kampf = REGENTENKAEMPFE.get(weltKampf?.regent ?? '');
++    return daten && kampf ? { daten, kampf, phase: REGENT_PHASE < daten.phasen.length ? REGENT_PHASE : 0, name: (id: string) => MOVES.get(id)?.name ?? id } : undefined;
++  }, [weltKampf?.regent]);
++
+   const molchkampfhilfe = useMemo(() =>
+     !MESSADRESSE && stand && weltKampf?.wild && weltKampf.aufstellung[0] === 'myzelmolch'
+       ? fahlmoosMolchhinweis(stand, weltKampf.wild.id) : undefined, [stand, weltKampf]);
+@@ -1761,7 +1808,7 @@ function App() {
      setQuittung({ text: `${lohn.reviere.length === 1 ? 'Ein Revier ist' : `${lohn.reviere.length} Reviere sind`} zur Ruhe gekommen · ${
        Object.entries(lohn.gibt).map(([g, n]) => `${n}× ${GEGENSTAENDE.get(g)?.name ?? g}`).join(', ')}` });
    }, [rasten, sichere]);
@@ -461,7 +584,7 @@ index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a02
    const trinkeRef = useRef(() => {});
    trinkeRef.current = () => {
      const s = standRef.current;
-@@ -1776,6 +1791,18 @@ function App() {
+@@ -1776,6 +1823,18 @@ function App() {
      standRef.current = { ...s, ...schluck.stand };
      sichere(schluck.stand, teamRef.current);
    };
@@ -480,7 +603,7 @@ index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a02
    const nimmHeilmittel = (id: string) => {
      const s = standRef.current, w = GEGENSTAENDE.get(id)?.wirkung;
      if (!s || w?.art !== 'heilung' || rastSchreibt.current) return;
-@@ -1829,19 +1856,22 @@ function App() {
+@@ -1829,26 +1888,29 @@ function App() {
      vertrieben: tier => {
        const neu = standRef.current && vertreibeKleintier(standRef.current, tier);
        if (!neu) return;
@@ -504,7 +627,15 @@ index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a02
    const kleintierangebot = kleintier.anzeige.lage !== 'fern' && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
    const reiseangebot = sichtbaresReiseangebot(uebergang, hinweis,
      !ortHudFrei || !!ortOffen || !!ortAngebot || regentNah || regentenvorbereitung || (diagnose && schalterOffen));
-@@ -1988,10 +2018,11 @@ function App() {
+   const reisedialog = reiseanfrage && (reist || reiseanfrage === reiseangebot) ? reiseanfrage : null;
+   const regentAktiv = regentNah && ortHudFrei && !ortOffen && !reisedialog;
+   const regentDaten = REGENTEN.get(REGENT_ID);
+-  const regentenoptionen = regentDaten && stand ? regentenAktionen(regentDaten, stand, regentenvorbereitung) : [];
++  const regentenoptionen = regentDaten && stand ? offeneRegentenaktionen(regentDaten, stand, regentenvorbereitung) : [];
+   const regentendialog = regentAktiv && regentenoptionen.length && regentenwahl?.regent === REGENT_ID
+     ? regentenwahl : null;
+   const dialogId = REGION && welt && stand && !fehler
+@@ -1988,10 +2050,11 @@ function App() {
          zuwanderer={stand.reviere.zuwanderer}
          einzeltiere={einzeltiere}
          eimer={eimer.anschluss} begleiter={begleiter}
@@ -517,15 +648,22 @@ index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a02
          onBegegnung={KLEINTIERE_AN ? begegne : beginneKampf}
          naehe={naehe}
          regent={regent}
-@@ -2025,6 +2056,7 @@ function App() {
-         kampfRueckzug={weltKampf?.wild && weltKampf.aufstellung.length === 1
+@@ -2021,10 +2084,12 @@ function App() {
+         wildtierOrt={weltKampf?.wildtierOrt}
+         kampfStand={kampfStand} weltleben={weltleben} lebensvorrat={KAMPFPLATZ ? undefined : lebensvorrat}
+         kampfAbschluss={weltKampf?.abschluss}
+-        kampfEnde={weltKampf ? (sieg, bericht) => kampfVorbei(weltKampf, { art: 'regulaer', sieg, bericht }) : undefined}
+-        kampfRueckzug={weltKampf?.wild && weltKampf.aufstellung.length === 1
++        regentenkampf={regentenkampf}
++        kampfEnde={weltKampf ? (sieg, bericht) => (weltKampf.regent ? regentenkampfVorbei : kampfVorbei)(weltKampf, { art: 'regulaer', sieg, bericht }) : undefined}
++        kampfRueckzug={weltKampf?.regent ? meldung => regentenkampfVorbei(weltKampf, meldung) : weltKampf?.wild && weltKampf.aufstellung.length === 1
            ? meldung => kampfVorbei(weltKampf, meldung) : undefined}
          kampfMarke={kampfMarke}
 +        kampfFlasche={kampfFlasche}
          kampfNacht={weltKampf?.nacht}
          kampfRichtung={stand.richtungskampf !== false}
          spielerSprung={spielerSprung}
-@@ -2106,7 +2138,7 @@ function App() {
+@@ -2106,7 +2171,7 @@ function App() {
            {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
              kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
              beutel={menueWeltFrei ? stand.beutel : undefined} gegenstaende={GEGENSTAENDE}>
@@ -534,10 +672,57 @@ index f49fb4f4a22ad99368afa88832e15f2ffa8b28c0..fa68c2638c1f4f909fa9443dce0d4a02
                onTrinken={menueWeltFrei ? () => trinkeRef.current() : undefined} />}
            </Spielerwerte>}
            {hatTauchzeug && ortHudFrei && !menuepause && (
+@@ -2340,7 +2405,7 @@ function App() {
+                   {heilweg && ' ' + heilweg}
+                 </div>
+                 {lage === 'bereit' && (
+-                  <button className="brach-knopf haupt" onClick={() => waehleRegentenaktion('umschreiben')}>Reinkulturen einsetzen</button>
++                  <button className="brach-knopf haupt" onClick={() => amRegenten('umschreiben')}>Reinkulturen einsetzen</button>
+                 )}
+                 {lage === 'bereit' && (
+                   <button type="button" ref={regentenwahlknopf} onClick={oeffneRegentenwahl} className="brach-knopf">
+@@ -2373,15 +2438,15 @@ function App() {
+               <div className="brach-matt">
+                 {REGENTENTEXTE?.begegnung}
+               </div>
+-              <button className="brach-knopf gefahr" onClick={() => waehleRegentenaktion('stellen')}>Stellen</button>
++              <button className="brach-knopf gefahr" onClick={() => amRegenten('stellen')}>Stellen</button>
+               {kannReinigen && (
+-                <button type="button" className="brach-knopf haupt" onClick={() => waehleRegentenaktion('reinigen')}>
++                <button type="button" className="brach-knopf haupt" onClick={() => amRegenten('reinigen')}>
+                   Mit Reinkulturen reinigen
+                   <small>Verbraucht alle drei Proben</small>
+                 </button>
+               )}
+-              {!regentenvorbereitung && <button className="brach-knopf"
+-                onClick={() => waehleRegentenaktion('vorbereiten')}>Regentenkampf vorbereiten</button>}
++              {!regentenvorbereitung && !REGENTEN_ECHTZEIT && <button className="brach-knopf"
++                onClick={() => amRegenten('vorbereiten')}>Regentenkampf vorbereiten</button>}
+               <button type="button" ref={regentAktiv && !regentendialog ? regentenwahlknopf : undefined}
+                 onClick={oeffneRegentenwahl} className="brach-knopf">
+                 Aktion wählen<span aria-hidden="true"> · {ortsTastenhinweis()}</span>
+@@ -2395,7 +2460,7 @@ function App() {
+               name={regentDaten.name}
+               aktionen={regentenoptionen}
+               bereit={regentenwahlBereit}
+-              onAktion={aktion => waehleRegentenaktion(aktion, regentendialog)}
++              onAktion={aktion => amRegenten(aktion, regentendialog)}
+               onAbbrechen={schliesseRegentenwahl}
+             />
+           )}
 diff --git a/src/scenes/RegionsSzene.tsx b/src/scenes/RegionsSzene.tsx
-index 5d35357f4721990a55b87c7471c1f75162012102..003431ecd0e6060a5211ff95604817583c0c383c 100644
+index 5d35357f4721990a55b87c7471c1f75162012102..5b04b90882a1e85834f9d7bbfbb6965771a0b7f3 100644
 --- a/src/scenes/RegionsSzene.tsx
 +++ b/src/scenes/RegionsSzene.tsx
+@@ -147,7 +147,7 @@ import { baueWeiher } from '../world/weiher.js';
+ import { istAus } from './abschalter.js';
+ import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
+ import type { WaffenArt } from '../kampf/echtzeit.js';
+-import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt } from '../kampf/Kampfplatz.js';
++import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentenbild, type Regentengegner } from '../kampf/Kampfplatz.js';
+ import type { Kampfbericht } from '../kampf/kampfende.js';
+ import type { Kampfabschluss, Kampfmeldung } from '../kampf/kampfabschluss.js';
+ import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
 @@ -156,6 +156,7 @@ import { baueKleiderfall } from '../spieler/kleiderfall.js';
  import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
  import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
@@ -579,7 +764,53 @@ index 5d35357f4721990a55b87c7471c1f75162012102..003431ecd0e6060a5211ff9560481758
        if (BLEIBT_STEHEN.has(v.kreatur) || v.ruht) { l.tempo = 0; }
        else if (dSpieler < LAUF_AUFMERKEN) {
          l.tempo = 0;
-@@ -6804,6 +6815,8 @@ export interface RegionsSzeneProps {
+@@ -4213,7 +4224,9 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
+   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
+ }
+ 
+-function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah }: {
++function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
++  /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
++  kampf?: React.RefObject<Regentenbild | null>;
+   ort: [number, number, number];
+   /** D843: feste Drehung längs im Bach; ohne sie taucht er und wendet sich ganz zum Spieler (D243). */
+   lager?: number;
+@@ -4223,6 +4236,7 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah }: {
+   geheilt: boolean;
+   ziel: React.RefObject<THREE.Object3D | null>;
+   onNah?: (nah: boolean) => void;
++  hoeheAn?: (x: number, z: number) => number;
+ }) {
+   const bodenliegend = WELTLOOK_AN && kreatur === 'brutmutter';
+   const silhouette = useMemo(() => bodenliegend && gestalt ? baueBrutmutterSilhouette() : null, [bodenliegend, gestalt]);
+@@ -4239,6 +4253,7 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah }: {
+   const uhr = useRef(0);
+ 
+   const tauchen = useRef(1);
++  const hub = useRef<number | null>(null);
+   const wehrlage = useRef<Wehrlage>('fern');
+   const blick = useRef<number | null>(null);
+ 
+@@ -4268,6 +4283,18 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah }: {
+       const zu = lager === undefined || blick.current === null ? 0 : Math.atan2(Math.sin(blick.current - lager), Math.cos(blick.current - lager));
+       gruppe.current.rotation.y = lager === undefined ? (blick.current ?? 0) + Math.sin(uhr.current * 0.22) * 0.12
+         : lager + Math.max(-.12, Math.min(.12, zu)) + Math.sin(uhr.current * .22) * .02;
++      const k = kampf?.current;
++      if (k) {
++        // D905: Platzhalter, bis es Bewegungen gibt. Er hebt sich beim Ausholen, lehnt sich ins Ziel und sackt offen weg.
++        const g = gruppe.current, zug = (soll: number, ist: number) => ist + (soll - ist) * Math.min(1, dt * 8);
++        const neigt = Math.atan2(Math.sin(k.ziel - k.achse), Math.cos(k.ziel - k.achse));
++        const holtAus = k.phase === 'vorlauf' || k.phase === 'aktiv', offen = k.phase === 'betaeubt' || k.phase === 'gefallen';
++        g.position.x = k.x; g.position.z = k.z;
++        g.position.y = zug(darstellung[1] + (hoeheAn && !lager ? hoeheAn(k.x, k.z) - hoeheAn(ort[0], ort[2]) : 0) + (holtAus ? .35 * k.anteil : offen ? -.3 : 0), hub.current ?? g.position.y);
++        hub.current = g.position.y;
++        g.rotation.y = k.achse + (holtAus ? Math.max(-.14, Math.min(.14, neigt)) * k.anteil : 0);
++        g.rotation.z = zug(offen ? .14 : 0, g.rotation.z);
++      } else { hub.current = null; gruppe.current.rotation.z = 0; }
+     }
+     if (!p || !onNah) return;
+     const nah = abstand <= REGENT_AB;
+@@ -6804,6 +6831,8 @@ export interface RegionsSzeneProps {
    begleiter?: Begleitauftrag;
    /** Bereits gefangene oder besiegte Vorkommen. */
    verbraucht?: ReadonlySet<string>;
@@ -588,15 +819,17 @@ index 5d35357f4721990a55b87c7471c1f75162012102..003431ecd0e6060a5211ff9560481758
    fadenwirt?: string;
    befallen?: (id: string) => boolean;
    onBegegnung?: (v: Vorkommen, x: number, z: number) => boolean;
-@@ -6910,6 +6923,7 @@ export interface RegionsSzeneProps {
+@@ -6910,6 +6939,9 @@ export interface RegionsSzeneProps {
    /** Wer auf dem Platz steht (D169/D170): zwei Arten, je Platz eine. */
    kampfAufstellung?: readonly GegnerArt[];
    marionettenkampf?: boolean;
 +  kampfVerhaertet?: { leben: number; schaden: number };
++  /** D905: Der Regent dieser Region kämpft in Echtzeit (`?regenten=1`). */
++  regentenkampf?: Omit<Regentengegner, 'ort' | 'bild'>;
    wildtierOrt?: readonly [number, number];
    /** Begegnung in der Welt (D175): Ausgang melden statt neu aufstellen; seit D417 mit Bericht je Gegner. */
    kampfEnde?: (sieg: boolean, bericht: Kampfbericht) => void;
-@@ -6917,6 +6931,8 @@ export interface RegionsSzeneProps {
+@@ -6917,6 +6949,8 @@ export interface RegionsSzeneProps {
    kampfRueckzug?: (meldung: Extract<Kampfmeldung, { art: 'rueckzug' }>) => void;
    /** D417: Marke aus dem Spielstand (Ladungen, Fassung, Reinkultur) — ohne Angabe eine volle (Übungsplatz). */
    kampfMarke?: { ladung: number; fassung: number; reinkultur?: boolean };
@@ -605,7 +838,7 @@ index 5d35357f4721990a55b87c7471c1f75162012102..003431ecd0e6060a5211ff9560481758
    /** Schmiedestufen der Waffen (D177). */
    waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein' };
    /** Begegnung bei Nacht (D179). */
-@@ -6934,10 +6950,10 @@ export interface RegionsSzeneProps {
+@@ -6934,10 +6968,10 @@ export interface RegionsSzeneProps {
  
  export function RegionsSzene({
    welt: rohWelt, tageszeit = 0.26, spielerRef, onMessung,
@@ -614,20 +847,41 @@ index 5d35357f4721990a55b87c7471c1f75162012102..003431ecd0e6060a5211ff9560481758
    regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
    talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
 -  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
-+  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
++  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
  }: RegionsSzeneProps) {
    useLayoutEffect(() => {
      if (angehalten && sprintAktiv) sprintAktiv.current = false;
-@@ -7332,7 +7348,7 @@ export function RegionsSzene({
+@@ -7209,6 +7243,11 @@ export function RegionsSzene({
+     [regent, regentLager, feld],
+   );
+ 
++  const regentenbild = useRef<Regentenbild | null>(null);
++  const regentengegner = useMemo(() => (regentenkampf && regentOrt
++    ? { ...regentenkampf, bild: regentenbild, ort: { x: regentOrt[0], z: regentOrt[2], achse: regentLager?.drehung ?? 0 } } : undefined), [regentenkampf, regentOrt, regentLager]);
++  useEffect(() => { if (!regentengegner) regentenbild.current = null; }, [regentengegner]);
++
+   const funde = useMemo(
+     () => (fundstellen ?? []).map(f => ({
+       id: f.id,
+@@ -7332,7 +7371,7 @@ export function RegionsSzene({
            <Kampfplatz ziel={ref} gier={gier} feld={feld} kollision={kollision}
                        ausdauer={kraft} gesperrt={kampfSperre} stand={kampfStand} figur={kampfFigur}
                        waffenwahl={waffenwahl} rollenzustand={rollenzustand} lebensvorrat={lebensvorrat}
 -                      zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
-+                      zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} verhaertet={kampfVerhaertet} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} flasche={kampfFlasche} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
++                      zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} verhaertet={kampfVerhaertet} regent={regentengegner} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} flasche={kampfFlasche} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
                        abschluss={kampfAbschluss}
                        onRueckzug={kampfRueckzug} rueckzugSichtweite={kampfRueckzug ? KREATUR_SICHT : undefined}
                        key={kampfAbschluss?.kennung ?? (kampfEnde ? `welt-${kampfAufstellung?.join(',')}` : 'platz')} />
-@@ -7369,7 +7385,7 @@ export function RegionsSzene({
+@@ -7361,7 +7400,7 @@ export function RegionsSzene({
+       )}
+       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
+       {regent && regentOrt && (
+-        <Regentenort ort={regentOrt} lager={regentLager?.drehung} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} />
++        <Regentenort ort={regentOrt} lager={regentLager?.drehung} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+       )}
+       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
+         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />
+@@ -7369,7 +7408,7 @@ export function RegionsSzene({
        {vorkommen.length > 0 && (
          <>{BAUVORLAUF_AN && <Tiervorlauf arten={gelenkarten} />}
          <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
@@ -663,13 +917,13 @@ index ab447323f64b546e6fc7f2cd2edcc5c8f2b0aec5..3875e894914524f42d404ea9337b67c9
      </button>
    );
 diff --git a/tests/_INDEX.md b/tests/_INDEX.md
-index 32d195f974c9e99c03ebb523b6dcb726898271dd..6ae2e9cf217b9814f6b29935f609e44a9b06c55a 100644
+index 206b4db573a48d79f489b350ae0bfaccba548aa8..168aa4c25f2d0e15f429652d5acabf87feebc3ea 100644
 --- a/tests/_INDEX.md
 +++ b/tests/_INDEX.md
-@@ -307,6 +307,7 @@ owns: *.test.ts
- | `tausch.test.ts` | D899: Preise genau, einmal je Rast auch nach dem Laden, kein endloses Vermehren, ruhiges Revier zahlt einmal, Reinkulturen reichen für die Verhärteten im Tal. |
+@@ -308,6 +308,7 @@ owns: *.test.ts
  | `sudflasche.test.ts` | D900: Heilung je Schluck, voll nach der Rast und nicht nach dem Laden, loser Sud springt ein, Ausbau wie die Überschlagsrechnung, unsinnige Zahlen bleiben in den Grenzen. |
  | `kleintiere.test.ts` | D901: herangehen, greifen, stillhalten, aufschrecken, abbrechen; Buchung wie nach einem Kampf und nur einmal; am echten Bestand bleiben nur Biber und Otter ohne Handlung. D904: Verscheuchen erfüllt den Jagdauftrag, zählt nicht als Tötung und übersteht das Speichern. |
+ | `regentenkampf.test.ts` | D905: keine Phase wird übersprungen, der Flussvater wendet nicht, die anderen bleiben an der Leine, Wahl nach Winkel, Abstand und Wasser, gleiche Saat gleicher Kampf; Fairness je Regent mit und ohne Flasche. → `../src/spiel/regentenkampf.ts`, `../tools/regentsim.ts` |
 +| `trinken.test.ts` | D903: Trinken im Kampf. Schluck nach 1 s, Absetzen durch Rolle abkürzbar, Treffer davor kostet den Schluck, Taste in Welt und Kampf, Bot mit und ohne Lücke |
  | `gesamtlauf.test.ts` | D902: Aufträge, Marke, Rast, Reviere, Schmiede, Tausch, Flasche, Kleintiere und Verhärtete zugleich über drei Regionen; keine Sackgasse, haltbarer Spielstand, Töten und Reinigen lohnen sich beide. |
  | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
@@ -810,7 +1064,7 @@ index 0000000000000000000000000000000000000000..3bc7f2fa412664017fbe964eed9a440d
 +  assert.ok(sofort.gestoert > 0.5, `${sofort.gestoert}`);
 +});
 diff --git a/tools/_INDEX.md b/tools/_INDEX.md
-index f44f73e54c45592be7d86c531ff7c3ae52f9a0d7..d5e2699f6e8b9e12288848278ec6fc325ead7d80 100644
+index da8e6474015b92f2d1217c5fb834b2e59f2f647a..4d77e858c7d021b1571d1f27f75395d60fa99df0 100644
 --- a/tools/_INDEX.md
 +++ b/tools/_INDEX.md
 @@ -169,6 +169,7 @@ owns: *.ts, *.mjs, *.py, *.sh
@@ -820,7 +1074,7 @@ index f44f73e54c45592be7d86c531ff7c3ae52f9a0d7..d5e2699f6e8b9e12288848278ec6fc32
 +| `trinksim.ts` | D903: Was ein Schluck mitten im Kampf bringt. Bot beginnt mit 40 % Leben, vier Dauern, mit Lücke und blind; `npx tsx tools/trinksim.ts [kaempfe] [leben] [verschuettet]` |
  | `durchspielen.ts` | D881: `npx tsx tools/durchspielen.ts [Läufe]` spielt Aufträge, Regenten, Enden und Speichern mit fünf Spielweisen durch und nennt Sackgassen |
  | `kampfbot.ts` | D171: spielt ganze Kämpfe gegen jede Aufstellung und Waffe mit Reaktionszeit (aufmerksam 0,25 s, müde 0,40 s, Patzer) und druckt Siege, Zeit, erlittenen Schaden. `npx tsx tools/kampfbot.ts 200` **D407:** `BotOptionen` (letzter Parameter von `kampf()`, ohne Angabe Bot D171 Kampf für Kampf): `reichweite: 'schritt'` (Vorschritt zählt, nicht gegen Lauernde), `sanft`/`haltung` (Heiler), `aufgabe` (Mensch gibt beim Haltungsbruch auf — seit D426 schaltet die Option die Regel `Kampfwelt.aufgabe` an, der Bot verschont; ohne sie rechnet die Kampfwelt ohne Aufgabe wie vor D426), `gnadenlos` (D426: tötet auch den, der aufgab), `nachsetzen: 'lauf'`, `abbruch`, `ereignis` (Protokoll); Voreinstellungen `BOT_D171`, `BOT_D407`, `HEILER`. `npx tsx tools/kampfbot.ts 1000 schritt` misst mit dem korrigierten Bot |
- | `flaschensim.ts` | D900: Wie viele Einzelkämpfe der Kampfbot zwischen zwei Rasten durchhält, ohne Sudflasche, mit ihr und voll ausgebaut. `npx tsx tools/flaschensim.ts [reisen] [waffe]`, 100 Reisen dauern rund eine Minute. |
+ | `regentsim.ts` | D905: Bot gegen die drei Regenten im Echtzeitkampf, drei Waffen, drei Spielweisen, mit und ohne Flasche; druckt Siege, Dauer, Phase der Niederlage und Trefferquote je Schlag. `npx tsx tools/regentsim.ts 200 [regent]` |
 diff --git a/tools/kampfbot.ts b/tools/kampfbot.ts
 index 59fe4e9b2c90c2d4c7719c7ffc2b80e59991c948..18d89964816f705dabafe944d0e60136c50dbf07 100644
 --- a/tools/kampfbot.ts
@@ -948,19 +1202,19 @@ index 0000000000000000000000000000000000000000..41baf13833b7112fe27578a30118e711
 +  }
 +}
 diff --git a/tools/validate.ts b/tools/validate.ts
-index 91f4c8af6765b988dad32a041e91acc3e46aa037..68fb37a04036fb13dffec43d077eb4064309964a 100644
+index 600009e6f7014eb01703aeb0e01cec491ee1c7b3..93471a3898d35cb21aec4ad06d3d7867fada8d21 100644
 --- a/tools/validate.ts
 +++ b/tools/validate.ts
 @@ -6,7 +6,7 @@ import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js'
  import { Bewohner, Gespraech } from '../src/data/schema.js';
  import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
  import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
--import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
-+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
++import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
           effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
  
  let ok = 0, fehler = 0;
-@@ -134,6 +134,9 @@ for (const f of readdirSync('content/gegner').filter(f => f.endsWith('.json')))
+@@ -148,6 +148,9 @@ for (const f of readdirSync('content/gegner').filter(f => f.endsWith('.json')))
  
  console.log('\nReinigen (D376):');
  {

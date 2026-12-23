@@ -6,7 +6,7 @@ import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js'
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -124,6 +124,20 @@ const waffen = pruefe<any>('content/waffen', WaffenDaten);
 }
 console.log('\nGegner:');
 const gegnerDaten = pruefe<any>('content/gegner', GegnerDaten);
+console.log('\nRegenten im Echtzeitkampf (D905):');
+{
+  // Jeder Regent hat genau einen Satz, jeder Schlag darin steht auch bei seinen Moves, und je Phase gibt es eine Pause.
+  const saetze = pruefe<Regentenkampf>('content/regentenkampf', Regentenkampf);
+  for (const r of regenten) if (!saetze.some(k => k.id === r.id)) { console.log(`  ✗ Regent '${r.id}' ohne content/regentenkampf/${r.id}.json`); fehler++; }
+  for (const k of saetze) {
+    const r = regenten.find((x: any) => x.id === k.id);
+    if (!r) { console.log(`  ✗ regentenkampf/${k.id}: den Regenten gibt es nicht`); fehler++; continue; }
+    const fremd = k.schlaege.filter(s => !r.moves.includes(s.move)).map(s => s.move);
+    if (fremd.length) { console.log(`  ✗ regentenkampf/${k.id}: ${fremd.join(', ')} steht nicht bei den moves`); fehler++; }
+    if (k.pausen.length !== r.phasen.length) { console.log(`  ✗ regentenkampf/${k.id}: ${k.pausen.length} Pausen, ${r.phasen.length} Phasen`); fehler++; }
+    if (new Set(k.schlaege.map(s => s.move)).size !== k.schlaege.length) { console.log(`  ✗ regentenkampf/${k.id}: ein Schlag steht doppelt`); fehler++; }
+  }
+}
 console.log('\nStrecken:');
 const strecken = pruefe<any>('content/strecken', Strecke);
 // Wie bei den Waffen: Dateiname = id, `echtzeit.ts` importiert über den Namen.
