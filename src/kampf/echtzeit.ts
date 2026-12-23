@@ -1060,7 +1060,8 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
  * die Lücke, in die eine Seitwärtsrolle fällt.
  */
 export function denkeGegner(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber, darf = true, platz?: number): void {
-  if (g.phase === 'gefallen' || s.phase === 'gefallen') return;
+  if (g.phase === 'gefallen') return;
+  if (s.phase === 'gefallen') { raeumeGefallene(g, s, dt, schiebe); return; }
   if (g.aufgegeben !== undefined) { weicheZurueck(g, s, dt, schiebe); return; }
   if (g.werte.wache) { denkeWache(g, s, dt, schiebe); return; }
   const dx = s.x - g.x, dz = s.z - g.z;
@@ -1681,6 +1682,25 @@ export function imKampf(k: Kaempfer): boolean {
 export function gibAuf(k: Kaempfer): void {
   k.aufgegeben = 0; k.folge = []; k.deckung = undefined; k.gelesen = []; k.puffer = null;
 }
+
+/**
+ * D952: Der Kampf ist entschieden. Wer noch dort steht, wo die Gefallene liegt, tritt zurück, sie im Blick, statt in ihr
+ * zu stehen. Ohne Einfluss auf den Ausgang: Geschlagen ist sie da schon.
+ */
+function raeumeGefallene(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber): void {
+  if (g.phase !== 'bereit') return;
+  const dx = s.x - g.x, dz = s.z - g.z, d = Math.hypot(dx, dz), [bx, bz] = vorwaerts(g.blick);
+  const tief = LIEGEN.halb - randAbstand(s, g);
+  if (tief <= 1e-3) return;
+  if (d > 1e-6) drehe(g, blickAuf(g.x, g.z, s.x, s.z), GEGNER_KI.drehrate, dt);
+  const w = Math.min(LIEGEN.rueckzug * dt, tief), n = d > 1e-6 ? 1 / d : 0;
+  geheUm(g, (n ? -dx * n : -bx) * w, (n ? -dz * n : -bz) * w, schiebe);
+}
+/**
+ * `halb`: freier Rand um ihre Mitte, m. Die Liegende reicht 0,92 m weit (Hand, gemessen am Clip `Death`), die Schnauze des
+ * Wolfs ragt 0,5 m über seine Trefferpille hinaus (gemessen am Modell), dazu etwas Luft. `rueckzug`: ruhiger Schritt, m/s.
+ */
+const LIEGEN = { halb: 1.5, rueckzug: 1.1 };
 
 /** Wer aufgab, weicht zurück, die Spielerin im Blick, bis er `abstand` m von ihrem Rand steht. */
 function weicheZurueck(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber): void {
