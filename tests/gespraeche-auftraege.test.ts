@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { Gespraech, type Gespraechsantwort } from '../src/data/schema.js';
+import { Bewohner, Gespraech, type Gespraechsantwort } from '../src/data/schema.js';
 import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
-import { antworte, beende, beginne, type Schritt } from '../src/bewohner/gespraech.js';
+import { antworte, beende, beginne, hatAnliegen, type Schritt } from '../src/bewohner/gespraech.js';
 import type { Augenblick } from '../src/bewohner/bedingungen.js';
 
 /** Uhrzeit eines neuen Spiels, aus der Quelle gelesen, damit eine Änderung dort hier auffällt. */
@@ -55,4 +55,15 @@ for (const [id, quest, geber, schon] of LISTE) test(`${id}: alle Wege enden, die
 test('Der Wirt hat vor sechs zu, die Alte zählt bei Tag: nachts gilt das Ortsfenster', () => {
   for (const [id, quest] of LISTE.filter(([x]) => x === 'wirt' || x === 'alte'))
     assert.equal(beginne(Gespraech.parse(lies(`content/gespraeche/${id}.json`)), lage(quest, { tag: .9 })).lauf!.knoten, 'still');
+});
+
+test('Verknüpft mit Fenster: Anliegen nur beim ersten Mal, danach sind Aufträge und Tausch erreichbar', () => {
+  for (const [id, quest, geber] of LISTE) {
+    const b = Bewohner.parse(lies(`content/bewohner/${geber}.json`)), d = Gespraech.parse(lies(`content/gespraeche/${id}.json`)), a = lage(quest);
+    assert.deepEqual([b.gespraech, b.fenster], [id, true]);
+    assert.equal(hatAnliegen(d, a), true);
+    assert.equal(hatAnliegen(d, { ...a, gedaechtnis: beginne(d, a).gedaechtnis }), false);
+  }
+  const quelle = readFileSync('src/bewohner/benutzeBewohner.ts', 'utf8');
+  assert.match(quelle, /if \(b\.fenster && \(STUECK \|\| !hatAnliegen\(d, augenblick\(id\)\)\)\) return false;/);
 });

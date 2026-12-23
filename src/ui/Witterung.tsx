@@ -64,7 +64,7 @@ export function Witterung({ naehe, spur, ort }: {
         if (spurText.current.textContent !== zeile) spurText.current.textContent = zeile;
         spurHuelle.current.style.opacity = zeile ? '1' : '0';
         // Die Blickrichtung liefert die Szene (`gier`). Ohne sie bleibt nur der Abstand.
-        const gier = (n as { gier?: number } | null)?.gier;
+        const gier = n?.gier;
         spurPfeil.current.style.display = q && o && gier !== undefined ? 'inline-block' : 'none';
         if (q && o && gier !== undefined) spurPfeil.current.style.transform = `rotate(${peilung(o.x, o.z, q.x, q.z, gier)}rad)`;
       }

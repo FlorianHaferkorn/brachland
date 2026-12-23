@@ -21,7 +21,7 @@ export const TECHNIKEN_AN = schalterAn('techniken');
 export const TECHNIKEN = Techniken.parse(TECHNIKEN_ROH);
 const JE = OEKONOMIE_ROH.erfahrung;
 /** Was heute wirkt. Der Rest wartet auf Messung oder Einbau (Ledger G-206). */
-export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick', 'langer-atem']);
+export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick', 'nachsetzen', 'wechsel-im-fluss', 'zweite-beigabe', 'langer-atem']);
 /** So heißt die Zeile im Ortsfenster, `lernen:<technik>`. */
 const VOR = 'lernen:';
 

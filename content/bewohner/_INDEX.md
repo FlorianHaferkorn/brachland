@@ -26,5 +26,5 @@ owns: *.json
 | `dorf-wirt.json` | holt vor Tag Wasser am Bach, sonst vor dem Haus; Bemerkungen; verneint und gibt es doch |
 | `dorf-foerster.json` | Waldrand, Pflanzung, Haus; Bemerkungen; der Wald ist jemand |
 | `dorf-schmied.json` | Werkstatt, Holz, Hofweg; Bemerkungen; Maß und Werkstoff |
-| `hof-tremmel.json` | Tremmel: Hof, Futter, hinterer Zaun; nur Tageslauf |
-| `steinbruch-wart.json` | Der Wart: zwei Runden um den Bruch, dazwischen Brotzeit; nur Tageslauf |
+| `hof-tremmel.json` | Tremmel: Hof, Futter, hinterer Zaun; Auftragsgespräch (`fenster`) |
+| `steinbruch-wart.json` | Der Wart: zwei Runden um den Bruch, dazwischen Brotzeit; Auftragsgespräch (`fenster`) |

@@ -6,7 +6,7 @@
  *
  * Voll ist sie nach jeder Rast. Das wird nicht geschrieben, sondern folgt aus `reviere.rasten`; so kann die Rast es
  * nicht vergessen. Ist sie leer, füllt ein loser Kräutersud aus dem Beutel einen Schluck nach. Die Magd vergrößert und
- * verstärkt sie. Im Kampf trinkt noch niemand: Dafür braucht es Haltung, Dauer und Messung in `src/kampf/`.
+ * verstärkt sie. Im Kampf gilt eine eigene Regel mit Dauer und Risiko (`kampf/echtzeit.ts`, D903).
  *
  * Abweichung von der Wirklichkeit (D398): Ein Sud schließt keine Wunde in einer Sekunde. Er tut es dem Spiel zuliebe.
  *

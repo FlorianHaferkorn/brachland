@@ -1,7 +1,9 @@
 {
   "id": "steinbruch-wart",
   "ort": "steinbruch-wart",
-  "stand": "D1100, 23.12.2026: nur Tageslauf.",
+  "gespraech": "wart",
+  "fenster": true,
+  "stand": "D1100, 23.12.2026: Auftragsgespräch D919, Tageslauf D1100, Wege aus tools/bewohnerwege.ts.",
   "tempo": {
     "leer": 1,
     "beladen": 0.8

@@ -28,7 +28,7 @@
     { "id": "waffe_tausch", "name": "Nächste Waffe", "kontext": "immer", "tasten": ["Tab"], "pad": ["Pad:Y"], "verdrahtet": true },
     { "id": "reinigen", "name": "Reinigen (Markengriff)", "kontext": "kampf", "tasten": ["KeyF"], "pad": ["Pad:X"], "verdrahtet": true },
     { "id": "interagieren", "name": "Ort öffnen oder ansprechen", "kontext": "welt", "tasten": ["KeyF"], "pad": ["Pad:X"], "verdrahtet": true },
-    { "id": "trinken", "name": "Aus der Sudflasche trinken", "kontext": "welt", "tasten": ["KeyH"], "pad": ["Pad:Hoch"], "verdrahtet": true },
+    { "id": "trinken", "name": "Aus der Sudflasche trinken", "kontext": "immer", "tasten": ["KeyH"], "pad": ["Pad:Hoch"], "verdrahtet": true },
     { "id": "geraet", "name": "Gerät einsetzen", "kontext": "immer", "tasten": ["KeyR"], "pad": ["Pad:LT"], "verdrahtet": false },
     { "id": "umschau", "name": "Kamera: Umschau", "kontext": "immer", "tasten": ["KeyC"], "pad": [], "verdrahtet": true },
     { "id": "ansicht", "name": "Kamera: Abstand", "kontext": "immer", "tasten": ["KeyV"], "pad": [], "verdrahtet": true },

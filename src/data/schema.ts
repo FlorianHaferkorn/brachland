@@ -791,6 +791,10 @@ export const Bewohner = z.object({
   ort: z.string(),
   /** Ohne Gespräch und Tageslauf bleibt der Bewohner, wie er war, und lässt nur Bemerkungen fallen. */
   gespraech: z.string().optional(),
+  /** D919: Passt kein Einstieg außer dem letzten, öffnet das Ortsfenster mit Aufträgen und Tausch. Im Stück immer. */
+  fenster: z.boolean().optional(),
+  /** D919: Das Gespräch findet in seiner Stube statt (`Ort.innen`), nicht vor der Tür. */
+  drinnen: z.boolean().optional(),
   stand: z.string().describe('Herkunft der Figur und Annahmen'),
   /** Schritttempo in m/s mit leeren und mit vollen Händen. */
   tempo: z.object({ leer: z.number().min(.5).max(1.8), beladen: z.number().min(.5).max(1.5) }).strict().default({ leer: 1.2, beladen: .9 }),
@@ -2070,6 +2074,7 @@ export const Kleintiere = z.object({
   schrecktempo: z.number().positive().describe('m/s; wer schneller herankommt, schreckt das Tier auf'),
   beruhigungS: z.number().positive(),
   dauerS: z.number().positive().describe('so lange hält die Marke'),
+  flucht: z.object({ tempo: z.number().positive().describe('m/s'), dauerS: z.number().positive() }).strict().describe('D904: so läuft ein verscheuchtes Tier davon'),
 }).strict();
 
 /**
@@ -2296,6 +2301,17 @@ export const GegnerDaten = z.object({
     'reinigen nur bei Tieren (mit elemente) oder freiwillig befallenen Menschen (D385)')
   .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
 export type GegnerDaten = z.infer<typeof GegnerDaten>;
+
+/** D903: Trinken im Kampf (`content/trinken.json`). Zeiten in Sekunden. */
+export const TrinkenDaten = z.object({
+  /** Vom Ansetzen bis der Schluck unten ist. Bis dahin bricht ein Treffer ab. */
+  bisSchluck: z.number().gt(0).max(4),
+  /** Danach, durch eine Rolle abkürzbar. */
+  absetzen: z.number().min(0).max(2),
+  /** Kostet ein abgebrochener Schluck trotzdem? */
+  verschuettet: z.boolean(),
+});
+export type TrinkenDaten = z.infer<typeof TrinkenDaten>;
 
 /**
  * D905: Ein Regent im Echtzeitkampf (`content/regentenkampf/`, Regeln in `src/spiel/regentenkampf.ts`). Name, Ort, Elemente und

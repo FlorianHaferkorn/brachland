@@ -18,5 +18,5 @@ owns: *.json
 | Datei | Inhalt |
 |---|---|
 | `FORMAT.md` | Datenformat für Bewohner und Gespräch, Schritt für Schritt |
-| `wirt.json`, `schmiedin.json`, `tremmel.json`, `alte.json`, `bursche.json`, `foerster.json`, `wart.json` | D919 · je ein Gespräch, das zu einem Auftrag führt; einmal je Spielstand, danach das Ortsfenster. Angeschlossen erst mit `../../docs/patches/cloud-einbau.patch` |
+| `wirt.json`, `schmiedin.json`, `tremmel.json`, `alte.json`, `bursche.json`, `foerster.json`, `wart.json` | D919 · je ein Gespräch, das zu einem Auftrag führt; einmal je Spielstand, danach das Ortsfenster. Angeschlossen über `fenster` in `../bewohner/` |
 | `magd.json` | Die Magd: Ankunft, Bitte, Rückkehr in vier Ausgängen, der Eimer mit drei Antworten, die Morgen danach, Saatkammer. Was sie verschweigt, steht in keinem Text |

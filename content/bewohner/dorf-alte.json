@@ -1,7 +1,9 @@
 {
   "id": "dorf-alte",
   "ort": "dorf-alte",
-  "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd. Tageslauf D1100, Wege aus tools/bewohnerwege.ts.",
+  "gespraech": "alte",
+  "fenster": true,
+  "stand": "D864, 22.12.2026: Bemerkungen und Auftragsgespräch (D919); Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd. Tageslauf D1100, Wege aus tools/bewohnerwege.ts.",
   "plaetze": {
     "bach": {
       "wo": "am Bach beim Unterstand",

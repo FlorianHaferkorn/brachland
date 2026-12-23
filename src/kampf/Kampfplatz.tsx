@@ -37,7 +37,7 @@ import {
   SPIELERIN, UEBUNGSGEGNER, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
   puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
   WAFFEN, ruesteAus, wechsleZiel, type WaffenArt, istSchwer, KOMBO_AB,
-  type Kampfwelt, type Kaempfer, type Treffer, neueMarke,
+  type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG,
 } from './echtzeit.js';
 import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
 import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
@@ -54,6 +54,10 @@ import { baueStufen, teileSkelett, TIERFEIN } from '../world/gelenktier.js';
 import { ziehHaare, ziehHaareSanft } from '../world/haarzug.js';
 import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
+import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
+import { amKoerper, baueRegentenkampf, simuliereRegent, type Regentenlauf } from '../spiel/regentenkampf.js';
+import { verhaerte } from '../spiel/verhaertete.js';
+import type { Kleidungswerte } from '../spiel/kleidung.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
 import { PALETTE } from '../world/palette.js';
 import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
@@ -72,7 +76,7 @@ import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { gestaltPfad, HELD_CLIPS, legeGestaltAn, type HeldWahl } from '../spieler/held.js';
 import { aktionenVon, aktiv, halteZustand, tastenVon, umgeschaltet, type Haltemodus } from '../spieler/eingabe.js';
 import { gleicheAb, merke, type Abgleich } from './lebensvorrat.js';
-import { freieWaffenwahl, kampfEntschieden, neuerKampfdruck, rollrichtung, unterbrichFreieAktion, WAFFENFOLGE } from './freieaktionen.js';
+import { freieWaffenwahl, kampfEntschieden, neuerKampfdruck, naechsteWaffe, rollrichtung, unterbrichFreieAktion } from './freieaktionen.js';
 import type { Rollenzustand } from './rollenvorrang.js';
 import { padAchsen, verwerfePadTipp } from '../spieler/gamepad.js';
 import { einstellungen } from '../spiel/einstellungen.js';
@@ -423,6 +427,12 @@ type PlatzProps = {
   /** Aktuelle Position des einzelnen freilaufenden Tieres beim Übergang in den Kampf. */
   wildtierOrt?: readonly [number, number];
   marionette?: boolean;
+  /** D898: Der erste Gegner ist ein Verhärteter mit diesen Faktoren. */
+  verhaertet?: Pick<Verhaerteter, 'leben' | 'schaden'>;
+  /** D905: Kampf gegen einen Regenten. Die Aufstellung ist dann ein leerer Platz (`kapsel`), seinen Leib zeichnet `Regentenort`. */
+  regent?: Regentengegner;
+  /** D906: getragene Kleidung. Die Erholung der Ausdauer rechnet `Spieler`. */
+  kleidung?: Readonly<Kleidungswerte>;
   /**
    * Begegnung in der Welt (D175): kein Übungsplatz — es beginnt sofort (ohne erste Taste) und endet
    * einmal. Statt neu aufzustellen, meldet der Platz den Ausgang — seit D417 mit Bericht je Gegner
@@ -437,8 +447,11 @@ type PlatzProps = {
    * eine volle Marke, die jede Runde neu voll ist.
    */
   marke?: { ladung: number; fassung: number; reinkultur?: boolean };
+  /** D903: die Sudflasche aus dem Spielstand. `onSchluck` bucht einen verbrauchten Schluck. Ohne Angabe trinkt niemand. */
+  flasche?: { schlucke: number; staerke: number; onSchluck: () => void;
+    /** D907: `kampf/echtzeit.ts` `Kampfflasche.nachheilung`. */ nachheilung?: { anteil: number; dauerS: number; schlucke: number } };
   /** Stufen aus der Schmiede (D177). */
-  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein' };
+  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein'; /** D912: noch nicht gefunden. */ fehlt?: readonly string[] };
   /** Nachts stärker (D179, `naechtlich`). */
   nacht?: boolean;
   /** D355: Richtungskampf an (Vorgabe) oder aus. `?richtung=0` schaltet ihn für Messläufe ab. */
@@ -707,8 +720,19 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
   return { obj, koerper: koerper as THREE.SkinnedMesh | null, material, rig, setzeZeit: w.setzeZeit };
 }
 
-function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, marionette, leiber, rigs, onEnde, abschluss,
-  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
+/** D905. `phase` (1, 2) beginnt kurz vor dieser Schwelle, zum Ansehen. */
+export interface Regentengegner { daten: Regent; kampf: Regentenkampf; ort: { x: number; z: number; achse: number }; phase?: number; name: (move: string) => string; bild: React.RefObject<Regentenbild | null> }
+/** Was `Regentenort` vom Kampf wissen muss. */
+export interface Regentenbild { x: number; z: number; achse: number; ziel: number; phase: Kaempfer['phase']; anteil: number }
+/** So weit (m, über `wach` hinaus) und so lange (s) entfernt gilt der Kampf als verlassen. */
+const REGENT_RUECKZUG = { weit: 8, dauer: 1.5 };
+const REGENT_WASSER = 0.15;
+
+const fuelle = (f: { schlucke: number; staerke: number; nachheilung?: { anteil: number; dauerS: number; schlucke: number } }) =>
+  ({ ...neueFlasche(f.schlucke, f.staerke), ...(f.nachheilung ? { nachheilung: { ...f.nachheilung, offen: 0 } } : {}) });
+
+function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, marionette, verhaertet, regent, kleidung, leiber, rigs, onEnde, abschluss,
+  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, flasche, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
   PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
   const freiInWelt = freieEingabe !== undefined;
   const aktiveFreieEingabe = useRef(freieEingabe);
@@ -737,14 +761,30 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   /** D458: Standorte der Posenprobe (`?posenprobe=1`). */
   const probe = useRef<{ x: number; z: number; blick: number }[] | null>(null);
   const absicht = useRef({ schlag: null as 'leicht' | 'schwer' | null, rolle: false, zielen: false, wechsel: 0 as -1 | 0 | 1,
-                           waffe: null as WaffenArt | 'tausch' | null, linie: null as Linie | null, reinigen: false });
+                           waffe: null as WaffenArt | 'tausch' | null, linie: null as Linie | null, reinigen: false, trinken: false });
   /** D417: Fassung für die Anzeige (abgeleitet im Spielstand, `spiel/marke.ts`). */
   const fassung = marke?.fassung ?? neueMarke().ladung;
-  /** Die Marke einer neuen Welt: aus dem Stand (Begegnung) oder voll (Übungsplatz, jede Runde). */
+  /** D906/D907: was Kleidung und Kraut gerade zur Verwundbarkeit im Griff beitragen. Ein Schluck mitten im Kampf ändert es. */
+  const griffDrin = useRef(0);
+  /** Marke und Sudflasche (D903) einer neuen Welt: aus dem Stand (Begegnung) oder voll (Übungsplatz, jede Runde). */
   const setzeMarke = (w: Kampfwelt) => {
     w.marke = neueMarke();
+    if (kleidung?.marke) w.marke.werte = { ...w.marke.werte, ...kleidung.marke }; // D910: gelernte Techniken
+    griffDrin.current = 0;
     w.marke.ladung = marke ? marke.ladung : fassung;
     w.marke.reinkultur = marke?.reinkultur;
+    if (flasche) w.flasche = fuelle(flasche);
+  };
+  const regentenlauf = useRef<Regentenlauf | null>(null);
+  const regentFern = useRef(0);
+  /** Die Marke greift bei ihm nicht: Er wird am Ort mit den Reinkulturen gereinigt (`spiel/heilung.ts`). */
+  const stelleRegent = (r: Regentengegner, x: number, z: number, blick: number): Kampfwelt => {
+    const k = baueRegentenkampf(r.kampf, r.daten, r.ort, { x, z, blick }, (Date.now() % 1e6) + 1, r.name);
+    if (r.phase) k.welt.gegner[0].leben = r.daten.phasen[r.phase].abKpAnteil * r.kampf.leben + 1;
+    if (r.phase === 2) { k.lauf.phase = 1; k.welt.gegner[0].werte = { ...k.welt.gegner[0].werte, elemente: k.lauf.elemente[1] }; }
+    if (flasche) k.welt.flasche = fuelle(flasche);
+    regentenlauf.current = k.lauf;
+    return k.welt;
   };
   /**
    * Der Übungsplatz wartet auf die erste Eingabe (D168). Vorher lief er schon während des Ladens,
@@ -823,6 +863,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         if (aktion === 'waffe_tausch') { a.waffe = 'tausch'; if (!freiInWelt) ev?.preventDefault(); }
         // D417: F / Gamepad X. Dieselbe Taste heisst in der Welt „Ansprechen“ — im Kampf gilt nur Reinigen.
         if (!freiInWelt && aktion === 'reinigen') a.reinigen = true;
+        // D903: H / Steuerkreuz hoch. In der Welt trinkt `main.tsx` ohne Regel, hier gilt die aus `echtzeit.ts`.
+        if (!freiInWelt && aktion === 'trinken') a.trinken = true;
         // Umschalten (Einstellung `blocken-modus`): der Kampf ist der einzige Besitzer des Blocks.
         if (aktion === 'block' && einstellungen().wert('blocken-modus') === 'umschalten') {
           umgeschaltet.blocken = halteZustand('umschalten', umgeschaltet.blocken, true, true);
@@ -1034,13 +1076,21 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     const dt = Math.min(rohDt, 0.1) * ZEITLUPE;
     const jetzt = kampfUhr(dt);
     if (!welt.current) {
-      welt.current = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette); welt.current.spielerin.ausdauerFremd = true;
+      welt.current = regent ? stelleRegent(regent, p.x, p.z, gier.current) : baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette);
+      if (verhaertet) verhaerte(welt.current, verhaertet);
+      welt.current.spielerin.ausdauerFremd = true;
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
       // D417: Die Marke ist im echten Kampf an — ohne Druck auf F rechnet der Kampf wie vorher
       // (`tests/reinigen.test.ts`: eine unbenutzte Marke ändert keinen Teilschritt).
-      if (!freiInWelt) setzeMarke(welt.current);
+      if (!freiInWelt && !regent) setzeMarke(welt.current);
+      if (kleidung?.leben && !freiInWelt) {
+        const sp = welt.current.spielerin; // D908: Dauersude
+        sp.werte = { ...sp.werte, lebenMax: sp.werte.lebenMax + kleidung.leben };
+        sp.leben = sp.werte.lebenMax;
+      }
+      if (kleidung && !freiInWelt) for (const g of welt.current.gegner) g.schadenFaktor = (g.schadenFaktor ?? 1) * kleidung.schaden;
       if (marionette) meldung.current = { text: MARIONETTE.text, seit: jetzt };
-      welt.current.friedlich = GALERIE;
+      if (!regent) welt.current.friedlich = GALERIE;
       if (GALERIE && !freiInWelt) {
         // Die Gegner nah heran (2,4 m vor die Figur — in Reichweite jedes Schlags, D190, nebeneinander), damit Gegneransicht und Treffer zu sehen sind.
         const sp = welt.current.spielerin, [fx, fz] = vorwaerts(sp.blick);
@@ -1122,15 +1172,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const wahl = a.waffe;
       a.waffe = null;
       if (freiInWelt && frei(s)) {
-        const neu = freieWaffenwahl(bisher, gezogen.current, wahl);
+        const neu = freieWaffenwahl(bisher, gezogen.current, wahl, waffenStufen?.fehlt);
         if (neu.waffe === bisher || ruesteAus(s, neu.waffe)) {
           gezogen.current = neu.gezogen;
           waffeWahl.current = neu.waffe;
           if (waffenwahl) waffenwahl.current = neu.waffe;
         }
       } else if (!freiInWelt) {
-        const art = wahl === 'tausch' ? WAFFENFOLGE[bisher] : wahl;
-        if (art !== bisher) {
+        const art = wahl === 'tausch' ? naechsteWaffe(bisher, waffenStufen?.fehlt) : wahl;
+        if (art !== bisher && !waffenStufen?.fehlt?.includes(art)) {
           if (ruesteAus(s, art)) {
             waffeWahl.current = art;
             if (waffenwahl) waffenwahl.current = art;
@@ -1153,6 +1203,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     s.rennt = (bewegung?.rennen ?? rennt) && (vor !== 0 || seit !== 0);
     // Gepuffert (D171): ausgeführt im nächsten Teilschritt, in dem es geht — auch aus der Erholung.
     if (a.linie) { s.linie = a.linie; a.linie = null; }
+    s.technik = kleidung?.technik; // D914
     s.schadenFaktor = schadenFaktor(waffenStufen?.[s.waffe ?? 'klinge'] ?? 0);
     s.element = waffenStufen?.funke ?? FUNKE_PROBE;
     if (a.schlag) { puffere(s, a.schlag); a.schlag = null; }
@@ -1179,6 +1230,17 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       if (GRIFF_MELDUNG[antwort]) melde(GRIFF_MELDUNG[antwort]);
     }
 
+    const griffNeu = kleidung?.griff ?? 0;
+    if (w.marke && griffDrin.current !== griffNeu) {
+      w.marke.werte = { ...w.marke.werte, verwundbar: w.marke.werte.verwundbar + griffNeu - griffDrin.current };
+      griffDrin.current = griffNeu;
+    }
+    if (a.trinken) {
+      a.trinken = false;
+      const antwort = TRINK_MELDUNG[setzeTrinkenAn(w)];
+      if (antwort) melde(antwort);
+    }
+
     // ---- Zielaufschaltung zieht den Blick
     const zielK = w.ziel ? w.gegner.find(g => g.id === w.ziel) : undefined;
     if (zielK) {
@@ -1196,7 +1258,16 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     };
     zeichnung?.spritzer.schritt(dt);
     const warRolle = s.phase === 'rolle';
-    const ereignisse: Treffer[] = los.current ? simuliere(w, dt, schiebe) : [];
+    const rl = regent && regentenlauf.current;
+    let ereignisse: Treffer[] = [];
+    if (los.current && rl) {
+      const schritt = simuliereRegent(w, rl, dt, { schiebe, imWasser: (x, z) => feld.wasserTiefe(x, z) > REGENT_WASSER });
+      ereignisse = schritt.treffer;
+      for (const e of schritt.ereignisse) {
+        if (e.art === 'phase') melde(`${regent.daten.name} ${regent.daten.phasen[e.phase].verhalten}`);
+        else if (rl.laufend?.daten.nurImWasser) melde(`${regent.name(e.move)}: raus aus dem Wasser`);
+      }
+    } else if (los.current) ereignisse = simuliere(w, dt, schiebe);
     if (!warRolle && s.phase === 'rolle') rollen?.verbrauche(rollendruck.current);
     // Was die Schläge und Rollen gekostet haben, geht in die gemeinsame Kasse. Nur das — erholen
     // lässt sie `Spieler` (`ausdauerFremd`).
@@ -1217,6 +1288,14 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         else if (e.art === 'getroffen') melde('Griff gebrochen');
       }
       w.marke.ereignisse.length = 0;
+    }
+
+    if (w.flasche) {
+      for (const e of w.flasche.ereignisse) {
+        if (e !== 'getrunken') melde(e === 'verschuettet' ? 'verschüttet' : 'nicht getrunken');
+        if (e !== 'gestoert') flasche?.onSchluck();
+      }
+      w.flasche.ereignisse.length = 0;
     }
 
     // D427: Kamerastoss und Ton nach Wucht (`gewicht.ts`); der stärkste Stoss im Bild zählt.
@@ -1307,12 +1386,18 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         onRueckzug,
       );
     }
+    if (rl && onRueckzug && abschluss && ende.current === null) {
+      const weit = amKoerper(rl, w.gegner[0], s.x, s.z).rand > rl.daten.wach + REGENT_RUECKZUG.weit;
+      regentFern.current = weit && frei(s) ? regentFern.current + rohDt : 0;
+      if (regentFern.current > REGENT_RUECKZUG.dauer) abschluss.meldeRueckzug(() => welt.current === w && ende.current === null, onRueckzug);
+    }
     if (onEnde && ende.current !== null && jetzt - ende.current > 1500 && !gemeldet.current) {
       gemeldet.current = true;
       onEnde(s.phase !== 'gefallen', kampfbericht(w, aufstellung));
     }
     if (!onEnde && ende.current !== null && jetzt - ende.current > NEUSTART * 1000) {
       welt.current = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette);
+      if (verhaertet) verhaerte(welt.current, verhaertet);
       welt.current.spielerin.ausdauerFremd = true;
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
       setzeMarke(welt.current);
@@ -1328,7 +1413,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const t0 = performance.now();
       w.gegner.forEach((g, i) => {
         zeichnung.puppen[i].gehalten = w.marke?.ziel === g.id;
+        // D905: Der Regent schlägt zur Seite, ohne sich zu drehen. Der Bogen am Boden zeigt, wohin.
+        const achse = g.blick;
+        if (rl && (g.phase === 'vorlauf' || g.phase === 'aktiv')) g.blick = rl.ziel;
         zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s, r3f.camera.position);
+        if (!rl) return;
+        zeichnung.puppen[i].leib.visible = false;
+        g.blick = achse;
+        regent.bild.current = { x: g.x, z: g.z, achse, ziel: rl.ziel, phase: g.phase,
+          anteil: g.phase === 'vorlauf' ? Math.min(1, g.zeit / g.schlag.vorlauf) : g.phase === 'aktiv' ? 1 : 0 };
       });
       if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
         const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
@@ -1419,7 +1512,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         leben: s.leben, lebenMax: s.werte.lebenMax, phase: s.phase,
         ziel: zk ? {
           leben: zk.leben, lebenMax: zk.werte.lebenMax,
-          haltung: zk.haltung, haltungMax: zk.werte.haltungMax, phase: zk.phase,
+          haltung: zk.haltung, haltungMax: zk.werte.haltungMax, phase: zk.phase, mensch: !!zk.werte.mensch,
         } : null,
         gegnerUebrig: w.gegner.filter(g => g.phase !== 'gefallen').length,
         gegnerGesamt: w.gegner.length,

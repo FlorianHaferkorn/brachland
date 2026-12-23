@@ -16,7 +16,8 @@ export const KLEIDUNG_AN = schalterAn('kleidung');
 /** Faktoren für den Kampf, 1 = unverändert. `griff` gilt für das Mehr an Schaden, solange die Marke aufliegt. */
 export interface Kleidungswerte { schaden: number; erholung: number; griff: number;
   /** D908: Zuschlag aus Dauersuden auf das volle Leben. */ leben?: number;
-  /** D910: Was gelernte Techniken am Griff der Marke ändern. */ marke?: { behaltBeiTreffer?: number; verfallJeSekunde?: number } }
+  /** D910: Was gelernte Techniken am Griff der Marke ändern. */ marke?: { behaltBeiTreffer?: number; verfallJeSekunde?: number };
+  /** D914: Was gelernte Techniken im Kampf ändern. */ technik?: { haltungNachParade?: number; nachParadeS?: number; wechselInErholung?: boolean } }
 export const OHNE_KLEIDUNG: Readonly<Kleidungswerte> = { schaden: 1, erholung: 1, griff: 0 };
 const GELESEN = ['schadenErlitten', 'ausdauerErholung', 'verwundbarImGriff'] as const;
 
