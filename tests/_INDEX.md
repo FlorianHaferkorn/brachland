@@ -316,6 +316,7 @@ owns: *.test.ts
 | `stuecklage.test.ts` | D824 · Felsmulde passt zur Ortsakte, Ereignisse des Wolfs, Dorfklang. |
 | `gespraechsbild.test.ts` | D825 · Gegenüber und Begleiter liegen neben dem Gesprächsfenster. |
 | `startregion.test.ts` | D827 · `start.ts` legt die Region nicht vor dem Umstellen der Adresse fest. |
+| `bauwerkstand.test.ts` | D828 · Bauwerksteile tragen den Stand ihrer Datei in der Adresse. |
 | `torfanlauf.test.mjs` | D633 · Ortsfenster, Zeitbezug und Kontrollläufe auf Weg 40. |
 | `talwandel-rast.test.ts` | D605 · Abbruch und Wiederholung der Rast, Autosave während des Schreibens, Altstand und Fehlerfälle. |
 | `wiederaufnahme.test.ts` | D603 und D608 · Veraltete Verläufe, Dokumentwechsel, Reiseabsicht, Region vor dem Spielimport, Editor, Altstand, Rast, Lesefehler, Adressvorrang und Vorladen beim Leerstart. |
