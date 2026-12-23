@@ -17,8 +17,8 @@ const BEINE = [['.L', true], ['.R', true], ['.L', false], ['.R', false]];
  * mit kurzer Flugphase. `mitte`: Ort der Pfote in der Standmitte gegen das Becken, `spur`: halbe Spurbreite; Füchse setzen die Pfoten fast auf eine Linie.
  */
 export const GANG = {
-  Schritt: { weite: .44, dauer: .90, stand: .67, start: [.25, .75, 0, .5], mitte: [-.330, -.054], spur: .036, hub: [.046, .034] },
-  Trab: { weite: .95, dauer: .33, stand: .33, start: [.5, 0, 0, .5], mitte: [-.315, -.025], spur: .03, hub: [.062, .05] },
+  Schritt: { weite: .44, dauer: .90, stand: .67, aus: .27, start: [.22, .72, 0, .5], mitte: [-.345, -.058], spur: .036, hub: [.042, .034] },
+  Trab: { weite: .95, dauer: .33, stand: .33, start: [.5, 0, 0, .5], mitte: [-.345, -.025], spur: .03, hub: [.062, .05] },
 };
 
 function puppe(d) {
@@ -33,13 +33,13 @@ function puppe(d) {
   return { obj, knoten, boden, g, ort, lage, drehe, lege, richte, stelleLage };
 }
 
-/** Pfote im Umlauf, Weg nach hinten positiv: am Boden genau mit dem Untergrund, in der Luft mit stetiger Geschwindigkeit nach vorn. */
-function pfote(p, start, { weite, stand }, hub, vorn) {
+/** Pfote im Umlauf, Weg nach hinten positiv: am Boden genau mit dem Untergrund, in der Luft mit stetiger Geschwindigkeit nach vorn. `aus`: so weit greift die Vorderpfote über den Aufsetzpunkt hinaus, als Anteil des Standwegs. */
+function pfote(p, start, { weite, stand, aus = .22 }, hub, vorn) {
   let q = p - start; q -= Math.floor(q); const halb = weite * stand / 2;
   // `kipp`: Neigung des Mittelfusses gegen die Ruhe, negativ = Ferse oder Handwurzel hebt sich nach vorn über die Zehen.
   if (q < stand) { const u = q / stand; return { z: misch(-halb, halb, u), y: 0, kipp: .10 * glatt(.45, 0, u) - .42 * glatt(.78, 1, u), zeh: 0, steht: true }; }
   // Die Pfote holt früh aus, schwebt weit vorn und tastet sich dann auf den Boden zurück: der vorsichtige Gang des Zielbilds.
-  const u = (q - stand) / (1 - stand), m = weite * (1 - stand), vor = -halb - .22 * weite * stand, s = .62, bogen = (a, b, ta, tb, t) => a * (2 * t ** 3 - 3 * t * t + 1) + b * (3 * t * t - 2 * t ** 3) + ta * (t ** 3 - 2 * t * t + t) + tb * (t ** 3 - t * t);
+  const u = (q - stand) / (1 - stand), m = weite * (1 - stand), vor = -halb - (vorn ? aus : .22) * weite * stand, s = .62, bogen = (a, b, ta, tb, t) => a * (2 * t ** 3 - 3 * t * t + 1) + b * (3 * t * t - 2 * t ** 3) + ta * (t ** 3 - 2 * t * t + t) + tb * (t ** 3 - t * t);
   const z = u < s ? bogen(halb, vor, m * s, 0, u / s) : bogen(vor, -halb, 0, m * (1 - s), (u - s) / (1 - s));
   const falte = Math.sin(Math.PI * klemme(u / .66)) ** 1.2;   // Handwurzel und Sprunggelenk falten sich im Vorziehen und strecken sich vor dem Aufsetzen
   return { z, y: hub * (Math.sin(Math.PI * klemme(u / .8)) ** 1.1 + .28 * glatt(.45, .75, u) * glatt(1, .8, u)), kipp: -.42 * glatt(.45, 0, u) - (vorn ? 1.05 : .62) * falte + .10 * glatt(.72, 1, u) - .30 * glatt(.45, .68, u) * glatt(1, .8, u), zeh: -(vorn ? .8 : .55) * falte };
@@ -77,8 +77,9 @@ export function schreibeGang(d, [ruheclip, ruhezeit, vorschub], bilder = { Schri
   const bein = BEINE.map(([s, vorn]) => { const n = (vorn ? ['Oberarm', 'Unterarm', 'Vordermittelfuss', 'Vorderzehen'] : ['Oberschenkel', 'Unterschenkel', 'Hintermittelfuss', 'Hinterzehen']).map(k => k + s), [A, B, E, F] = n.map(P.ort), w = E.clone().sub(A).normalize(), k = B.clone().sub(A); return { s, vorn, n, pol: k.sub(w.clone().multiplyScalar(k.dot(w))).normalize(), fuss: F, mittel: E.clone().sub(F), mittelLage: P.lage(n[2]), zehLage: P.lage(n[3]), seite: Math.sign(F.x) }; });
 
   /** Stellt die Haltung zum Umlaufanteil `p`; Rückgabe: grösster Rest der Stützbeine in Metern. */
+  let greif = 0;   // so viel fehlt dem vorgreifenden Vorderlauf im Schritt; auch dafür senkt sich der Rumpf
   function stelle(name, p, senke = 0) {
-    let rest = 0;
+    let rest = 0; greif = 0;
     const G = GANG[name], trab = name === 'Trab', welle = (k, ab) => Math.sin(T * (k * p - ab)), F = bein.map((b, i) => pfote(p, G.start[i], G, G.hub[b.vorn ? 0 : 1], b.vorn));
     for (const [n, o] of P.obj) { o.position.copy(ruhe.get(n)[0]); o.quaternion.copy(ruhe.get(n)[1]); } P.boden.updateMatrixWorld(true);
     // Rumpf: tief kurz nach jedem Aufsetzen, hoch über dem tragenden Bein. Im Trab federt er einmal je Diagonale und schwebt dazwischen.
@@ -95,8 +96,8 @@ export function schreibeGang(d, [ruheclip, ruhezeit, vorschub], bilder = { Schri
     bein.forEach((b, i) => {
       const f = F[i], ziel = V(b.seite * G.spur, b.fuss.y + f.y, becken.z + G.mitte[b.vorn ? 0 : 1] + f.z);
       // Das Schulterblatt schwingt mit der Pfote und gleitet im Vorgreifen an der Rippenwand nach vorn unten; es trägt gut ein Drittel der Schrittweite.
-      if (b.vorn) { const n = 'Schulterblatt' + b.s, vor = klemme(-f.z / .15, -1, 1); P.drehe(n, X, vor * (vor > 0 ? .16 : .34)); P.lege(n, P.ort(n).add(V(0, -.020 * Math.max(0, vor) ** 2, -.026 * vor))); }
-      const r = setzeBein(P, b, ziel, Q().setFromAxisAngle(X, f.kipp - f.z * .5)); if (f.steht) rest = Math.max(rest, r);
+      if (b.vorn) { const n = 'Schulterblatt' + b.s, vor = klemme(-f.z / .15, -1, 1); P.drehe(n, X, vor * (vor > 0 ? .28 : .34)); P.lege(n, P.ort(n).add(V(0, -.026 * Math.max(0, vor) ** 2, -(vor > 0 ? .036 : .026) * vor))); }
+      const r = setzeBein(P, b, ziel, Q().setFromAxisAngle(X, f.kipp - f.z * .5)); if (f.steht) rest = Math.max(rest, r); else if (b.vorn && !trab) greif = Math.max(greif, r - .005);
       P.stelleLage(b.n[3], Q().setFromAxisAngle(X, f.zeh).multiply(b.zehLage));
     });
     return rest;
@@ -105,7 +106,7 @@ export function schreibeGang(d, [ruheclip, ruhezeit, vorschub], bilder = { Schri
     const N = bilder[name], a = wurzel.listAnimations().find(x => x.getName() === name), spur = new Map();
     for (const c of a.listChannels()) { const s = c.getSampler(); c.dispose(); s.dispose(); }
     // Absenkung je Bild, dann über drei Nachbarn das Grösste und geglättet, damit der Rumpf nicht stufig fällt.
-    let senke = Array.from({ length: N }, (_, i) => { let q = 0; for (let k = 0; k < 8; k++) { const r = stelle(name, i / N, q); if (r < 2e-4) break; q += r * 1.3 + 2e-4; } return q; });
+    let senke = Array.from({ length: N }, (_, i) => { let q = 0; for (let k = 0; k < 8; k++) { const r = Math.max(stelle(name, i / N, q), greif); if (r < 2e-4) break; q += r * 1.3 + 2e-4; } return q; });
     const um = (f, i) => f[(i + N) % N]; senke = senke.map((_, i) => Math.max(um(senke, i - 1), senke[i], um(senke, i + 1))); for (let k = 0; k < 2; k++) senke = senke.map((v, i) => (um(senke, i - 1) + 2 * v + um(senke, i + 1)) / 4); senke = senke.map(v => v * 1.08 + .0012);
     let rest = 0;
     for (let i = 0; i <= N; i++) { rest = Math.max(rest, stelle(name, i === N ? 0 : i / N, senke[i % N])); for (const [n, o] of P.obj) { if (!P.knoten.has(n)) continue; const e = spur.get(n) ?? { t: [], o: [] }, q = o.quaternion.toArray(); spur.set(n, e); e.t.push(...o.position.toArray()); if (e.o.length && e.o.slice(-4).reduce((s, x, j) => s + x * q[j], 0) < 0) q.forEach((x, j) => { q[j] = -x; }); e.o.push(...q); } }
