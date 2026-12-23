@@ -89,7 +89,7 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
     if (l.tut !== a.tut) { l.tut = a.tut; l.fertig = false; }
     if (tat && tat === clips.aktiv && tat.paused) l.fertig = true;
     wechsle(geht ? (laeuft ? clips.lauf : gang) : tat && !l.fertig ? tat : a.tut === 'stehen' || haelt || stand === clips.idleEimer ? stand : clips.ruhig, tat ? .6 : .35);
-    LAGE.figuren.set(id, { x: l.x, z: l.z, tut: haelt && a.tut === 'gehen' ? 'stehen' : a.tut, platz: a.platz });
+    LAGE.figuren.set(id, { x: l.x, z: l.z, tut: haelt && a.tut === 'gehen' ? 'stehen' : a.tut, platz: a.platz, zu: a.zu });
 
     if (!eimer) return;
     const traegt = a.last !== 'keine' && !BEIM_ABSTELLEN.includes(a.tut);

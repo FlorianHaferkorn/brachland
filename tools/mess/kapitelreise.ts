@@ -16,6 +16,8 @@ import { bereitstellen, liesFassungen, spielbar, warteFassungen } from './spiela
 import { playwright } from './pw.mjs';
 // @ts-expect-error ebenso
 import { warteAufSpielszene } from './spielabnahme-offline.mjs';
+// @ts-expect-error ebenso
+import { alsPad } from './padschicht.mjs';
 import { ladeGehwelt, sucheWeg, laenge, type Gehwelt } from './wegsuche.js';
 import { schluessel } from '../../src/spiel/speicherformat.js';
 
@@ -50,6 +52,8 @@ const { values: wahl } = parseArgs({ options: {
   weg: { type: 'string' }, dist: { type: 'string', default: 'dist' }, sekunden: { type: 'string', default: '270' },
   neu: { type: 'boolean', default: false }, anschluss: { type: 'string', default: '41873' },
   stueck: { type: 'boolean', default: false }, schalter: { type: 'string', default: '' }, ohnetakt: { type: 'boolean', default: false },
+  /** D879: alles über ein nachgebildetes Pad spielen (`padschicht.mjs`). */
+  pad: { type: 'boolean', default: false },
 } });
 assert(wahl.weg, '--weg fehlt');
 // Haltedatei: beendet eine Etappenschleife an der Grenze, ohne die laufende Etappe zu verlieren.
@@ -63,6 +67,9 @@ const lauf = existsSync(laufDatei) ? JSON.parse(readFileSync(laufDatei, 'utf8'))
   : { schritt: 0, etappen: 0, sekunden: 0, meter: 0, ereignisse: [] as unknown[] };
 const beginn = Date.now(), frist = beginn + Number(wahl.sekunden) * 1000;
 const daten = { schluessel: [schluessel(1, 'aktuell'), schluessel(1, 'rast')] };
+let pad: { fehlt: Map<string, number>; druecke: (knopf: any) => Promise<void> } | null = null;
+/** Klick auf einen Knopf im Fenster, mit `--pad` über Steuerkreuz und A. */
+const klick = (knopf: any, mehr?: object): Promise<void> => pad ? pad.druecke(knopf) : knopf.click(mehr);
 const melde = (art: string, inhalt: unknown = '') => {
   const zeile = { etappe: lauf.etappen, schritt: lauf.schritt, s: Math.round((Date.now() - beginn) / 1000), art, inhalt };
   lauf.ereignisse.push(zeile);
@@ -273,7 +280,7 @@ async function rede(seite: Page, id: string, s: Schritt) {
   }
   const druecke = async (a: string, name: string, ziel: string) => {
     if ((await spiel(seite)).auftraege[a] === ziel) return;
-    await dialog.getByText(AUFTRAEGE.get(a)!.titel, { exact: true }).locator('..').getByRole('button', { name, exact: true }).click({ timeout: 8000 });
+    await klick(dialog.getByText(AUFTRAEGE.get(a)!.titel, { exact: true }).locator('..').getByRole('button', { name, exact: true }), { timeout: 8000 });
     await warte(seite, ([h]) => h?.spiel.auftraege[a] === ziel, name + ' ' + a);
     melde(name, a);
   };
@@ -281,7 +288,7 @@ async function rede(seite: Page, id: string, s: Schritt) {
   for (const a of s.abschliessen ?? []) await druecke(a, 'Abschließen', 'abgeholt');
   for (const a of s.danach ?? []) await druecke(a, 'Annehmen', 'angenommen');
   if (s.raste) {
-    await dialog.getByRole('button', { name: 'Rasten', exact: true }).click();
+    await klick(dialog.getByRole('button', { name: 'Rasten', exact: true }));
     await warte(seite, f => f.every(h => h?.spiel.letzteZuflucht === id && (!s.talwandel || h.spiel.talwandel)), 'Rast ' + id);
     melde('Rast', id);
   } else {
@@ -524,8 +531,9 @@ try {
   await kontext.addInitScript('globalThis.__name = f => f');
   const seite = await kontext.newPage();
   seite.on('pageerror', (e: Error) => melde('Seitenfehler', e.message));
+  if (wahl.pad) pad = await alsPad(seite, { drehrate: 2.4, totzone: .15 });
   await seite.goto(server.ursprung + (STUECK ? '/?stueck=1' + (wahl.schalter && '&' + wahl.schalter) : '/'), { waitUntil: 'domcontentloaded' });
-  if (!lauf.etappen) await seite.getByRole('button', { name: 'Aufbrechen', exact: true }).click();
+  if (!lauf.etappen) await klick(seite.getByRole('button', { name: 'Aufbrechen', exact: true }));
   await spielbar(seite);
   await warte(seite, ([h]) => !!h?.spiel.held, 'Figur bestätigt');
   await warteAufSpielszene(seite);
@@ -556,6 +564,7 @@ try {
   }
   const spur = await seite.evaluate(() => (window as any).__spur ?? null).catch(() => null);
   if (spur) writeFileSync(ablage + '/spur-' + lauf.etappen + '.json', JSON.stringify(spur));
+  if (pad?.fehlt.size) melde('Ohne Padknopf', Object.fromEntries(pad.fehlt));
   lauf.sekunden += Math.round((Date.now() - beginn) / 1000);
   await sichern();
   console.log(lauf.schritt === schritte.length ? 'FERTIG' : 'WEITER', lauf.schritt + '/' + schritte.length, Math.round(lauf.meter) + ' m', lauf.sekunden + ' s');

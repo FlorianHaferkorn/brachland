@@ -18,7 +18,7 @@ export const LAGE = {
   waffe: false,
   /** Im Gespräch läuft das Bild weiter, aber die Spielfigur bleibt stehen. */
   gespraech: null as string | null,
-  figuren: new Map<string, { x: number; z: number; tut: Taetigkeit; platz?: string }>(),
+  figuren: new Map<string, { x: number; z: number; tut: Taetigkeit; platz?: string; zu?: boolean }>(),
   /** Tierischer Begleiter, auch wenn er steht: Das Gesprächsfenster soll ihn nicht verdecken (D825). */
   begleiter: new Map<string, { x: number; z: number }>(),
   /** Wer gerade geführt wird statt seinem Tag zu folgen: Übergabe, Geleit (D868–D870). `undefined` gibt ihn wieder frei. */

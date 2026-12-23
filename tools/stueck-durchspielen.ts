@@ -77,6 +77,8 @@ export function spieleStueck(saat: number, { zuege = 30, stueck = true, von, ...
     if (!oben) fehler('Voller Eimer erscheint fern vom Becken');
     aendere({ eimer: schoepfe(EIMER, undefined, [0, 0], [0, 0]) });
   };
+  /** Nachts ist die Magd im Haus und nur an der Tür zu sprechen (D876). */
+  const nachts = () => tag % 1 >= .92 || tag % 1 < .22;
   const augenblick = (waffe = false): Augenblick => {
     const s = lauf.stand, taten = auftragstatenAus(S.region, s);
     return {
@@ -86,7 +88,7 @@ export function spieleStueck(saat: number, { zuege = 30, stueck = true, von, ...
         gereinigt: s.gereinigt, begegnungen: s.begegnungen ?? [] },
       auftrag: a => (a === AUFTRAG.id ? lage(AUFTRAG, s.auftraege, taten) : 'gesperrt'),
       gedaechtnis: vonBewohner(s.bewohner, WER), andere: x => vonBewohner(lauf.stand.bewohner, x),
-      tag, jetztMs: uhr * 60_000, waffe, tut, platz: 'bach',
+      tag, jetztMs: uhr * 60_000, waffe, ...(nachts() ? { tut: 'drinnen', platz: 'schuppen' } : { tut, platz: 'bach' }),
     };
   };
   const schreibe = (x: Schritt) => {
@@ -159,7 +161,7 @@ export function spieleStueck(saat: number, { zuege = 30, stueck = true, von, ...
     'Wolf gereinigt': { oben: true, tu: () => wolf('gereinigt') },
     'Wolf überstanden': { oben: true, tu: () => wolf('verschont') },
     'Wolf kommt an': { oben: false, tu: () => { folgt = false; takt(); } },
-    'Abend werden': { oben: null, tu: () => { tag = Math.max(tag, Math.floor(tag) + .8); } },
+    'Abend werden': { oben: null, tu: () => { tag = Math.max(tag, Math.floor(tag) + (w() < .3 ? .93 : .8)); } },
     neuladen: { oben: null, tu: neuladen },
     rasten: { oben: null, tu: () => { tag = Math.floor(tag) + 1.26; } },
   };
@@ -174,6 +176,8 @@ export function spieleStueck(saat: number, { zuege = 30, stueck = true, von, ...
       if (runde > 4) { tag = Math.floor(tag) + 1.26; lauf.gewartet = true; }
       folgt = false; takt(); uhr += 5; tag += .05;
       rede(a => a.find(x => BITTE.has(x.nach)) ?? a.find(x => /hinstellen|tut keinem/i.test(x.text)) ?? a.find(x => x.nach !== ENDE) ?? a[0]);
+      // Wer nachts klopft, wird auf den Morgen verwiesen und rastet.
+      if (nachts()) tag = Math.floor(tag + .5) + .26;
     }
   };
   lauf.weg.push('| aufräumen'); raeumeAuf();

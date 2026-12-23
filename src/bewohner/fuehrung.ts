@@ -5,10 +5,11 @@
  * geht bei der Übergabe zwei Schritte, oder er begleitet den Spieler. Jeder liefert je Bild einen Aufenthalt, die Szene
  * (`tagesfigur.ts`) geht dorthin. Ohne three.js und React; Orte in Metern.
  */
-import type { Geleit } from '../data/schema.js';
+import type { Bewohner, Geleit } from '../data/schema.js';
 import { fortschritt, GELEIT_ANFANG, geleitschritt, nebenher, wegseite, aufWeg, type Geleitlauf } from './geleit.js';
 import type { Gang } from './gang.js';
-import type { Aufenthalt } from './tageslauf.js';
+import { aufenthalt, baueFahrplan, gehtHeim, type Aufenthalt, type Fahrplan } from './tageslauf.js';
+import { TAG_SEKUNDEN, type Spieluhr } from './uhr.js';
 
 type Punkt = readonly [number, number];
 export interface Standplatz { ort: Punkt; /** Bogenmaß wie `Aufenthalt.drehung`. */ drehung: number; platz: string; /** So weit tritt er in Blickrichtung heran. */ tritt: number }
@@ -25,6 +26,35 @@ export class Standgang implements Gang {
     const p = this.platz(), t = (jetztMs / 1000 + this.versatz) % RUNDE;
     const vor = t >= HERAN[0] && t < HERAN[1] ? p.tritt : 0;
     return steht(p.ort[0] - Math.sin(p.drehung) * vor, p.ort[1] - Math.cos(p.drehung) * vor, p);
+  }
+}
+
+/**
+ * Tagsüber ein `Standgang`, abends zu Fuß ins Haus, morgens zurück (D878). Der Weg beginnt dort, wo er an diesem Tag
+ * steht. Wechselt der Platz über Nacht, merkt es niemand: Da ist er im Haus.
+ */
+export class Abendgang implements Gang {
+  private readonly plaene = new Map<string, Fahrplan>();
+  constructor(private readonly b: Bewohner, private readonly abend: { platz: string; ab: number; bis: number },
+    private readonly uhr: Spieluhr, private readonly meter: (ll: Punkt) => Punkt, private readonly platz: () => string, private readonly stand: Gang) {}
+
+  private plan(): Fahrplan {
+    const von = this.platz();
+    let f = this.plaene.get(von);
+    if (!f) {
+      const eine = (platz: string, tut: 'stehen' | 'drinnen') => [{ platz, tut, last: 'keine' as const }];
+      f = baueFahrplan(this.b, { id: 'abend', bloecke: [{ ab: this.abend.bis, stationen: eine(von, 'stehen') },
+        { ab: this.abend.ab, stationen: eine(this.abend.platz, 'drinnen') }] }, this.meter);
+      this.plaene.set(von, f);
+    }
+    return f;
+  }
+  private sekunde(ms: number): number { return (this.uhr.jetzt(ms) % 1) * TAG_SEKUNDEN; }
+  heim(ms: number): boolean { return gehtHeim(this.plan(), this.sekunde(ms)); }
+  jetzt(ms: number): Aufenthalt {
+    const a = aufenthalt(this.b, this.plan(), this.sekunde(ms), this.meter);
+    // Drinnen spricht ihn niemand an: Er hat dafür keine Worte.
+    return a.tut === 'stehen' ? this.stand.jetzt(ms) : a.tut === 'drinnen' ? { ...a, zu: true } : a;
   }
 }
 
