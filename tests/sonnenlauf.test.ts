@@ -1,6 +1,7 @@
 /** D758: Die Sonne läuft von Ost über Süd nach West, trifft das freigegebene Tageslicht und springt nie bei vollem Licht. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { STIMMUNG } from '../src/world/stimmung.js';
 import { himmelslicht, sonnenbahn } from '../src/world/sonnenlauf.js';
 
@@ -31,4 +32,12 @@ test('D758: Das Licht kommt nie von unten und springt nur, wenn es dunkel ist', 
     if (winkel(a.stand, b.stand) > 1) assert.ok(a.staerke < .1 && b.staerke < .1, `Sprung bei ${t}`);
     a = b;
   }
+});
+
+test('D758: Mittag und Nachmittag sind klar, im Fahlmoos bleibt der Dunst nah', () => {
+  assert.ok(STIMMUNG.mittag.nebelFern > STIMMUNG.klartag.nebelFern && STIMMUNG.nachmittag === STIMMUNG.klartag);
+  const code = `import('./src/world/stimmung.ts').then(({ STIMMUNG: s }) => console.log(JSON.stringify([s.mittag.nebelFern, s.nachmittag.nebelFern, s.zielbild.nebelFern])))`;
+  const lauf = spawnSync(process.execPath, ['--import', 'tsx', '-e', `globalThis.location = { search: '?region=fahlmoos' };${code}`], { encoding: 'utf8' });
+  const [mittag, nachmittag, moor] = JSON.parse(lauf.stdout.trim());
+  assert.deepEqual([mittag, nachmittag], [moor, moor]);
 });

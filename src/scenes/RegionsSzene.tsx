@@ -494,7 +494,7 @@ const TAGESLAUF: { zeit: number; name: string }[] = [
   { zeit: 0.78, name: 'abendrot' },
 ];
 if (MITTAG_AN) TAGESLAUF.splice(2, 2, { zeit: .31, name: 'nebelmorgen' }, { zeit: .39, name: 'tag' },
-  { zeit: .53, name: 'mittag' }, { zeit: .68, name: 'klartag' });
+  { zeit: .53, name: 'mittag' }, { zeit: .68, name: 'nachmittag' });
 
 function mischeFarbe(a: string, b: string, t: number): string {
   return '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
