@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "dorf-schmied",
   "titel": "Was am Werkstor hängt",
-  "text": "Mein Vater hat für das Werk Klammern geschmiedet, elf Stück, für Arme. Am Tor hängt die Ausgabeliste noch im Kasten. Sehen Sie nach, wie viele zurückgekommen sind. Wenn es zehn sind, weiß ich, was Sie tragen.",
+  "text": "Mein Vater hat für das Werk Klammern geschmiedet, elf Stück, für den Arm. Die Liste, wer eine gekriegt hat, hängt noch am Werkstor im Kasten. Schauen Sie nach, wie viele zurückgekommen sind. Wenn es zehn sind, dann ist das seine Arbeit, was Sie da tragen.",
   "ziel": {"art": "finde", "fragment": "werkstor-aushang"},
   "belohnung": {"harzverband": 2},
   "vorher": "harz-fuer-die-esse",

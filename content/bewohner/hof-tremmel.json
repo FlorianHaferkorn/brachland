@@ -1,0 +1,124 @@
+{
+  "id": "hof-tremmel",
+  "ort": "hof-tremmel",
+  "gespraech": "tremmel",
+  "fenster": true,
+  "stand": "D1100, 23.12.2026: Auftragsgespräch D919, Tageslauf D1100, Wege aus tools/bewohnerwege.ts.",
+  "tempo": {
+    "leer": 1.3,
+    "beladen": 1
+  },
+  "plaetze": {
+    "hof": {
+      "wo": "auf dem Hof",
+      "ort": [
+        47.72922,
+        12.078889
+      ],
+      "blick": -63
+    },
+    "silo": {
+      "wo": "beim Futter hinter dem Haus",
+      "ort": [
+        47.729119,
+        12.078695
+      ],
+      "blick": 110
+    },
+    "zaun": {
+      "wo": "am hinteren Zaun",
+      "ort": [
+        47.729299,
+        12.079136
+      ],
+      "blick": -80
+    }
+  },
+  "wege": [
+    {
+      "von": "hof",
+      "nach": "silo",
+      "punkte": [
+        [
+          47.7291621,
+          12.0787604
+        ]
+      ]
+    },
+    {
+      "von": "hof",
+      "nach": "zaun",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.2,
+          "stationen": [
+            {
+              "platz": "silo",
+              "tut": "stehen",
+              "dauer": 60
+            },
+            {
+              "platz": "hof",
+              "tut": "stehen",
+              "dauer": 35
+            },
+            {
+              "platz": "zaun",
+              "tut": "schauen",
+              "dauer": 25
+            },
+            {
+              "platz": "hof",
+              "tut": "stehen",
+              "dauer": 35
+            }
+          ]
+        },
+        {
+          "ab": 0.76,
+          "stationen": [
+            {
+              "platz": "hof",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "So gehen Sie mir nicht in den Stall."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.8
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Tor zu!"
+        }
+      ]
+    }
+  ]
+}

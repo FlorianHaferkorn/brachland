@@ -3,7 +3,7 @@
   "region": "aschefeld",
   "geber": "gleis-heizer",
   "titel": "Feuer aus",
-  "text": "Das ist er also. Und ich hab gemeint, der ist längst weg. Gehen Sie hin und machen Sie das Feuer aus. Ich wollte ja mit, aber bis ich über die Gleise bin, ist Abend. Und wenn es anders geht als mit Gewalt, dann, na ja. Sie sehen es dann schon.",
+  "text": "Das ist er also. Und ich hab gemeint, der ist längst weg. Gehen Sie hin und machen Sie das Feuer aus. Ich würde ja mitgehen, aber bis ich über die Gleise bin, ist es Abend. Und wenn es anders geht als mit Gewalt, dann, na ja. Das sehen Sie dann schon.",
   "ziel": {
     "art": "regent",
     "regent": "werksleib"

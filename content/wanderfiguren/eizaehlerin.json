@@ -12,7 +12,7 @@
         12.046013
       ],
       "blick": -143,
-      "text": "Sie sitzt im Halbkreis aus elf Steinen und dreht einen davon um, wenn der Wind wechselt. Sie sagt: Das Tal unten hat er gezählt. Hier zähle ich. Setzen Sie sich, oder gehen Sie leise.",
+      "text": "Sie sitzt zwischen elf Steinen und dreht einen um, sobald der Wind wechselt. „Unten im Tal zählt der andere, hier zähle ich“, sagt sie. „Sie können sich hersetzen. Aber leise, bitte.“",
       "bis": {
         "art": "finde",
         "fragment": "leere-schalen"
@@ -25,7 +25,7 @@
         12.048152
       ],
       "blick": -143,
-      "text": "Sie hat das Brett gelegt, sagt sie, vor vier Wintern. Zehn waren zu früh, weil jemand geholfen hat. Eine war pünktlich. Sie legt Ihnen keinen Rat dazu.",
+      "text": "„Das Brett hab ich hingelegt“, sagt sie, „vor vier Wintern. Bei zehn hat einer nachgeholfen, die sind zu früh gekommen. Die elfte war pünktlich.“ Was Sie jetzt damit anfangen sollen, sagt sie nicht dazu.",
       "bis": {
         "art": "regent",
         "regent": "brutmutter"
@@ -38,7 +38,7 @@
         12.052898
       ],
       "blick": 49,
-      "text": "Sie hält ein Ei ans Ohr und legt es zurück. Es klopft von innen, und niemand hilft. Sie sagt: So geht das. Dann sieht sie Ihren Arm an, wie der andere im Tal.",
+      "text": "Sie hält sich ein Ei ans Ohr und legt es wieder hin. Von innen klopft es. „Da hilft man jetzt nicht“, sagt sie. Dann schaut sie auf Ihren Arm, so wie der andere im Tal.",
       "ab": {
         "art": "heile",
         "regent": "brutmutter"
@@ -60,7 +60,7 @@
         12.045705
       ],
       "blick": -139,
-      "text": "Alle elf Steine liegen mit der nassen Seite nach oben. Sie sagt: Sie waren überall. Das ist das Einzige, was ich Ihnen vorwerfe. Danach zählt sie weiter, ohne Sie."
+      "text": "Die elf Steine liegen alle mit der nassen Seite nach oben. „Sie waren überall“, sagt sie, „das hätte nicht sein müssen.“ Danach zählt sie weiter, und Sie stehen halt daneben."
     }
   ]
 }

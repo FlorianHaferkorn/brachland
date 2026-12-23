@@ -63,3 +63,25 @@ export function indexiereHausGeometrie(g: THREE.BufferGeometry): THREE.BufferGeo
   neu.userData = { ...g.userData };
   return neu;
 }
+
+/** D759: teilt eine Hauskachel in Körper und Feinteile (`userData.feinteile`: Dreiecksnummern). Ohne Feinteile bleibt sie, wie sie ist. */
+export function trenneFeinteile(g: THREE.BufferGeometry): { koerper: THREE.BufferGeometry; fein: THREE.BufferGeometry | null } {
+  const nummern = g.userData.feinteile as readonly number[] | undefined;
+  if (!nummern?.length) return { koerper: g, fein: null };
+  if (g.index) throw new Error('Feinteile werden vor dem Indexieren getrennt.');
+  const gesamt = g.getAttribute('position').count / 3, istFein = new Uint8Array(gesamt);
+  for (const n of nummern) istFein[n] = 1;
+  const teil = (wert: 0 | 1, anzahl: number) => {
+    const neu = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) {
+      const breite = a.itemSize * 3, daten = new Float32Array(anzahl * breite);
+      for (let i = 0, ziel = 0; i < gesamt; i++) if (istFein[i] === wert) {
+        for (let k = 0; k < breite; k++) daten[ziel * breite + k] = a.array[i * breite + k];
+        ziel++;
+      }
+      neu.setAttribute(name, new THREE.BufferAttribute(daten, a.itemSize, a.normalized));
+    }
+    return neu;
+  };
+  return { koerper: teil(0, gesamt - nummern.length), fein: teil(1, nummern.length) };
+}

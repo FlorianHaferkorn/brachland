@@ -35,7 +35,7 @@ const AKTION = {
   background: 'transparent', border: `1px solid ${LINIE}`, color: TEXT,
 } as const;
 
-export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, onAnnehmen, onAbholen, onSchliessen, beutel, waffenStufen, onSchmiede, abends, kopfgeld, spind, onSpindOeffnen, tausche, onTausch }: {
+export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, onAnnehmen, onAbholen, onSchliessen, beutel, waffenStufen, fehlt, onSchmiede, abends, kopfgeld, spind, onSpindOeffnen, tausche, onTausch }: {
   ref?: Ref<HTMLDivElement>;
   ort: Ort;
   /** Ersetzt beim ersten Ansprechen auch die Abendzeile. */
@@ -49,6 +49,8 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
   /** Schmiede (D177). */
   beutel?: Record<string, number>;
   waffenStufen?: WaffenStufen;
+  /** D912: noch nicht gefundene Waffen, die Schmiedin bietet sie nicht an. */
+  fehlt?: readonly string[];
   onSchmiede?: (waffe: 'klinge' | 'axt' | 'speer') => void;
   auftraege: Auftragszeile[];
   onRasten: () => void;
@@ -99,7 +101,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
 
         {ort.schmied && beutel && waffenStufen && onSchmiede && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
-            {(['klinge', 'axt', 'speer'] as const).map(w => {
+            {(['klinge', 'axt', 'speer'] as const).filter(w => !fehlt?.includes(w)).map(w => {
               const a = angebot(w, waffenStufen[w] ?? 0);
               const kann = !!waehleAngebot(w, waffenStufen[w] ?? 0, beutel);
               const preis = [a, materialangebot(w, waffenStufen[w] ?? 0)].flatMap(x => x ? [Object.entries(x.preis)

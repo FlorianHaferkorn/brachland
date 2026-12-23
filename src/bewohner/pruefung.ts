@@ -78,6 +78,7 @@ export function pruefeBewohner(x: Bewohner, b: Bestand): string[] {
   const fehler: string[] = [], melde = (t: string) => fehler.push(`${x.id} · ${t}`);
   const g = x.gespraech ? b.gespraeche.get(x.gespraech) : undefined;
   if (b.orte.get(x.ort)?.art !== 'bewohner') melde(`Ort „${x.ort}“ ist kein Bewohner`);
+  if ((x.fenster || x.drinnen) && !x.gespraech) melde('`fenster` und `drinnen` brauchen ein Gespräch');
   if (x.gespraech && !g) melde(`Gespräch „${x.gespraech}“ fehlt`);
   const merker = g && new Set(Object.keys(g.merker));
   for (const [i, f] of x.bemerkungen.entries()) {

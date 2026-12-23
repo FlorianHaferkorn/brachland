@@ -295,7 +295,7 @@ test('Fangen per Tab und Eingabe braucht eine eigene Bestätigung zum Verlassen.
   for (let i = 0; i < ui.knoepfe().length && name(ui.aktiv()) !== 'Fangen — 20 %'; i++) await druck('Tab');
   assert.equal(name(ui.aktiv()), 'Fangen — 20 %');
   await druck('Enter');
-  assert.equal(ui.lies().ende, tier.name + ' ist jetzt bei dir');
+  assert.equal(ui.lies().ende, tier.name + ' ist jetzt bei Ihnen');
   assert.equal(name(ui.aktiv()), 'Weiter');
   assert.deepEqual(ui.ergebnisse, []);
   await druck('Space');

@@ -1,11 +1,9 @@
 {
   "id": "dorf-alte",
   "ort": "dorf-alte",
-  "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
-  "tempo": {
-    "leer": 0.9,
-    "beladen": 0.7
-  },
+  "gespraech": "alte",
+  "fenster": true,
+  "stand": "D864, 22.12.2026: Bemerkungen und Auftragsgespräch (D919); Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd. Tageslauf D1100, Wege aus tools/bewohnerwege.ts.",
   "plaetze": {
     "bach": {
       "wo": "am Bach beim Unterstand",
@@ -23,6 +21,30 @@
       ],
       "blick": -40
     },
+    "zaun": {
+      "wo": "am Zaun, wo sie zählt",
+      "ort": [
+        47.739513,
+        12.09145
+      ],
+      "blick": 167
+    },
+    "zaunende": {
+      "wo": "am anderen Ende vom Zaun",
+      "ort": [
+        47.739477,
+        12.091597
+      ],
+      "blick": 167
+    },
+    "tresen": {
+      "wo": "vor dem Wirt",
+      "ort": [
+        47.73892,
+        12.090829
+      ],
+      "blick": 128
+    },
     "tuer": {
       "wo": "Tür vom Unterstand am Talweg",
       "ort": [
@@ -31,6 +53,10 @@
       ],
       "blick": 180
     }
+  },
+  "tempo": {
+    "leer": 0.9,
+    "beladen": 0.7
   },
   "wege": [
     {
@@ -95,6 +121,56 @@
           47.732461,
           12.0815
         ]
+      ]
+    },
+    {
+      "von": "zaun",
+      "nach": "zaunende",
+      "punkte": []
+    },
+    {
+      "von": "zaun",
+      "nach": "tresen",
+      "punkte": [
+        [
+          47.7392591,
+          12.091048
+        ],
+        [
+          47.7390255,
+          12.0908076
+        ]
+      ]
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.2,
+          "stationen": [
+            {
+              "platz": "zaun",
+              "tut": "schauen",
+              "dauer": 75
+            },
+            {
+              "platz": "zaunende",
+              "tut": "schauen",
+              "dauer": 40
+            }
+          ]
+        },
+        {
+          "ab": 0.74,
+          "stationen": [
+            {
+              "platz": "tresen",
+              "tut": "stehen"
+            }
+          ]
+        }
       ]
     }
   ],

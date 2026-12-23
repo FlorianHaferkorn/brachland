@@ -1,0 +1,475 @@
+{
+  "id": "schreiberin",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „die-zweite-anlage“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 2 Aufträge.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-zweite-anlage",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-zwei-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "ein-haken-hinter-drei",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-drei-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-zweite-anlage",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "brutkasten-zwei"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie sind da. Seit wann bitte?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Seit eben.“",
+          "nach": "eben"
+        },
+        {
+          "text": "„Was schreiben Sie da?“",
+          "nach": "liste"
+        }
+      ]
+    },
+    "eben": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "„Seit eben“ hab ich nicht. Ich hab Vormittag und Nachmittag."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann das, was gerade ist. Wofür ist die Liste?“",
+          "nach": "liste"
+        },
+        {
+          "text": "[Weitergehen, bevor sie es einträgt.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "liste": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das ist das Moor. Alles in Kammern, und bei jeder steht dabei, wer sie abgenommen hat und wann. Anlage eins stimmt."
+            },
+            {
+              "sagt": "Bei Anlage zwei ist das Datum leer. Das schaut mich seit Wochen so an."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Schreiben Sie halt irgendeins hinein.“",
+          "nach": "irgendeins"
+        },
+        {
+          "text": "„Und wo steht das richtige?“",
+          "nach": "schild"
+        }
+      ]
+    },
+    "irgendeins": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das hat vor mir schon einer gemacht, in Kammer vierzehn. Da haben sie dann im Januar Enteneier gesucht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wo steht das richtige?“",
+          "nach": "schild"
+        }
+      ]
+    },
+    "schild": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Auf dem Schild. Die Anlage zwei ist ein Kasten aus Werksblech, einen guten Kilometer westlich von hier, im Torf eingesunken bis zum Schloss. Wenn Sie es mir ablesen würden?"
+            },
+            {
+              "sagt": "Mit den Handschuhen komme ich da nicht hin."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ziehen Sie sie doch aus.“",
+          "nach": "handschuhe"
+        },
+        {
+          "text": "„Was ist in dem Kasten?“",
+          "nach": "kasten"
+        },
+        {
+          "text": "„Ich lese es Ihnen ab.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-zweite-anlage",
+              "tat": "annehmen"
+            }
+          ]
+        }
+      ]
+    },
+    "handschuhe": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die sind mir so ausgegeben worden. Da müsste ich erst nachschauen, wer das genehmigt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Lassen Sie, ich gehe schon.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-zweite-anlage",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Dann schauen Sie einmal nach.“",
+          "nach": "nachschauen"
+        }
+      ]
+    },
+    "kasten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich nicht, dafür gibt es ein eigenes Formular. Lassen Sie ihn bitte zu, bis das da ist."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich lese nur das Schild.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-zweite-anlage",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das ist mir zu nass.“",
+          "nach": "nass"
+        }
+      ]
+    },
+    "nachschauen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Ich schreibe es mir auf."
+            }
+          ]
+        }
+      ]
+    },
+    "nass": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie lässt das Feld leer und blättert weiter."
+            },
+            {
+              "sagt": "Vielleicht wird es im Sommer trockener."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-zwei-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Haben Sie das Datum?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Es liegt ein Jahr nach der Schließung vom Werk.“",
+          "nach": "nach-zwei-datum"
+        },
+        {
+          "text": "„Auf dem Schild steht auch etwas von einer Klammer, Nummer elf.“",
+          "nach": "nach-zwei-klammer"
+        }
+      ]
+    },
+    "nach-zwei-klammer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut auf Ihren Arm und dann wieder auf die Liste."
+            },
+            {
+              "sagt": "Die Klammer brauche ich nicht. Bitte nur das Datum."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das liegt ein Jahr nach der Schließung vom Werk.“",
+          "nach": "nach-zwei-datum"
+        }
+      ]
+    },
+    "nach-zwei-datum": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Danach? Da war doch gar niemand mehr da, der eine Anlage abnimmt."
+            },
+            {
+              "tut": "Sie schreibt es trotzdem hin, ganz klein."
+            },
+            {
+              "sagt": "Jetzt ist die Zeile voll. Den Kräutersud und die Flasche tragen Sie bitte hier aus."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-zweite-anlage",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und Anlage drei?“",
+          "nach": "nach-zwei-drei"
+        },
+        {
+          "text": "[Ein Kreuz machen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-zwei-drei": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die brütet ohne Aufsicht. Das geht so nicht. Sie müssten die Brutmutter stellen, damit sie wieder auf jemanden hört."
+            },
+            {
+              "sagt": "Und wenn Sie danach etwas mit den drei Proben machen, sagen Sie es mir bitte."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich gehe zu ihr.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "brutmutter"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "ein-haken-hinter-drei",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Ich war schon bei ihr.“",
+          "nach": "nach-drei-haken",
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "brutmutter"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "ein-haken-hinter-drei",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Und wenn ich es nicht mache?“",
+          "nach": "nach-zwei-offen",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "brutmutter"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-zwei-offen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann schreibe ich ‚offen‘ hin. Das steht bei den meisten."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-drei-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Zu Anlage drei. Waren Sie dort?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ja. Es ist erledigt.“",
+          "nach": "nach-drei-haken"
+        },
+        {
+          "text": "„Was schreiben Sie als Grund hin?“",
+          "nach": "nach-drei-grund"
+        }
+      ]
+    },
+    "nach-drei-grund": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dafür gibt es keine Spalte. Ich hab einmal eine dazugezeichnet, mit Bleistift, und dann ist mir das Blatt zurückgegeben worden."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann schreiben Sie nur, dass es erledigt ist.“",
+          "nach": "nach-drei-haken"
+        }
+      ]
+    },
+    "nach-drei-haken": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie macht einen Haken, schaut ihn an und macht ihn noch einmal schöner daneben."
+            },
+            {
+              "sagt": "Jetzt sind es zwei. Das muss ich nachher ausbessern."
+            },
+            {
+              "sagt": "Die Batterie war für Anlage eins, aber die braucht keinen Strom mehr. Bitte nehmen Sie die mit, sonst muss ich sie auch noch aufführen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "ein-haken-hinter-drei",
+          "tat": "abschliessen"
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie macht einen Haken und blättert um."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

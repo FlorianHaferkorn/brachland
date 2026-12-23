@@ -6,7 +6,198 @@ shelf-life-days: 30
 
 Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac. Die Cloud hat keine Grafikkarte:
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
-Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
+Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919 und D1100–D1149, A ab A-80, G ab G-200), nicht hier.
+
+## Paket 46 — Rückkehrgespräche, Gesamtlauf mit Gesprächen, Bemerkungen (D1103, D1105), 23.12.2026
+
+**Commit:** Betreff „D1103“. Sichtbar nur mit `?bewohner=1`, das Aschefeld zusätzlich mit `?aschefeld=1`.
+**Was sich ändert:** Wer mit erreichtem Ziel zu einem der 16 Auftraggeber geht (alle außer der Magd), spricht mit ihm, bekommt dort den Lohn und kann den nächsten Auftrag annehmen. 40 Aufträge, 183 Gesprächsstellen. Zwei Auftragstexte sind berichtigt (`eine-fuer-den-hof`, `einmal-laeuten`). Elf Bewohner sagen im Vorbeigehen etwas (26 Sätze), damit tun es alle 17.
+**Geprüft:** `make check` grün. Jeder Weg durch jedes Gespräch in jeder Lage der Ziele endet, zahlt genau einmal und nimmt nur Offenes an. Der simulierte Gesamtlauf führt die Gespräche mit; am Ende sind dieselben Aufträge erledigt wie ohne. Ein unabhängiger KI-Leser nannte 46 Punkte, die meisten sind eingearbeitet.
+Im Browser mit Softwarebild beim Wirt: annehmen, Fundstück lesen, abholen, Folgeauftrag annehmen.
+**Nicht geprüft:** ob der Ton trifft (das entscheidet Flo), Aussehen des Gesprächsfensters. Die 26 Bemerkungen hat kein unabhängiger Leser gesehen. Der Browserdurchgang bis zu den Enden (`tools/mess/endendurchgang.ts`, D1104) ist angefangen und hat noch kein Ende erreicht.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:** (1) `?bewohner=1`, beim Wirt „Was der Tresen weiß“ annehmen, am Absetzbecken das Fundstück lesen, zurück zum Wirt: Gespräch, zwei Belohnungen, Folgeauftrag. (2) Dasselbe, aber mitten im Gespräch weggehen: Der Lohn steht danach im Ortsfenster.
+**Bewusst nicht gemacht:** Vom Leser nicht übernommen: Radiergummi des Küsters bleibt, das Hinken des Warts bleibt. Wer die zwei Molche oder das Murmeltier schon vor der Bitte gereinigt hat, sagt trotzdem „Ich suche die zwei“ und kann danach gleich abholen; eine eigene Antwort bräuchte eine neue Bedingung im Schema.
+
+## Paket 45 — Gespräche und Tage für die übrigen neun Auftraggeber (D1102), 23.12.2026
+
+**Commit:** Betreff „D1102“. Sichtbar nur mit `?bewohner=1`, die vier im Aschefeld zusätzlich mit `?aschefeld=1`.
+**Was sich ändert:** Frau am Werkstor, Hinterauer, Loferer, Schreiberin, Stille, Kolbinger, Pförtnerin, Estner und Küster führen je ein Gespräch, das zu ihrem ersten Auftrag führt oder abgelehnt werden kann, und gehen tagsüber zwischen zwei oder drei Plätzen. Die Schreiberin stand 21 cm in einem Hindernis und ist um 1,5 m versetzt.
+**Geprüft:** `make check` grün. Jeder Gesprächsverlauf endet, jede Zusage nimmt den richtigen Auftrag an. Jedes Wegstück in beide Richtungen auf den Kollisionen von Œntal, Fahlmoos und Aschefeld, mit Gegenprobe (alte Stelle der Schreiberin: 4 von 18 Stücken gemeldet). Ein unabhängiger KI-Leser fand 25 Stellen, alle sind eingearbeitet.
+**Nicht geprüft:** Aussehen, Gangbild, ob der Ton trifft (das entscheidet Flo).
+**Berührte fremde Dateien:** `tools/mess/wegsuche.ts` (eine Zeile, kennt jetzt das Aschefeld).
+**Am M1 zu prüfen:** (1) `?bewohner=1&region=fahlmoos`, die Stille vom Kranichrain ansprechen: Sie redet nicht, alles steht als Beschreibung. Liest sich das im Fenster? (2) `?bewohner=1&aschefeld=1&region=aschefeld`, Kolbinger am Gleisfeld bis zur Zusage. (3) Loferer am Graben beim Gehen über das weiche Gelände.
+**Bewusst nicht gemacht:** Bemerkungen der neun und Gespräche nach dem Auftrag, steht in G-209.
+
+## Paket 44 — Sammelpatch eingebaut, neue Basis eingezogen (D1101), 23.12.2026
+
+**Commit:** Betreff „D1101“ und die Zusammenführung mit `leitung/gemeinsam` (Stand 1c8b619).
+**Was sich ändert:** Alles, was bisher als Patch lag, steht jetzt im Code, weiter hinter seinen Schaltern, Vorgabe aus. Die Patchdatei ist gelöscht. **Hinweise auf den Patch in den Paketen unten sind Geschichte**, die Prüfschritte dort gelten ohne ihn.
+**Geprüft:** `make check` grün, 271 von 271 Testbefehlen, 5 von 5 Toren. Zusammengeführt nach den Vorgaben des Hauptchats: beide Knöpfe, Bündel vor Kleintier, Kraut zuletzt; `flieht` in den Abhängigkeiten; erst Margeriten, dann `gibKampfsicht`.
+**Nicht geprüft:** Aussehen, Spielgefühl, Bildrate.
+**Berührte fremde Dateien** (nur Zeilen aus dem Patch): `src/kampf/Kampfplatz.tsx`, `src/kampf/echtzeit.ts`, `src/kampf/freieaktionen.ts`, `src/scenes/RegionsSzene.tsx`, `src/bewohner/`, `src/data/schema.ts`.
+**Am M1 zu prüfen:** die Listen der Pakete 30 bis 34 und 39, dazu einmal mit allen Schaltern zusammen: `?bewohner=1&techniken=1&flasche=1&fundwaffen=1&buendel=1&kleintiere=1&verhaertete=1&regenten=1&kleidung=1&tausch=1&funde=1`.
+**Bewusst nicht gemacht:** keine Schalter umgelegt, das entscheidet Flo.
+
+## Paket 43 — Tagesabläufe im Dorf (D1100), 23.12.2026
+
+**Commit:** Betreff „D1100: Tagesabläufe“. Sichtbar nur mit `?bewohner=1`.
+**Was sich ändert:** Alte, Bursche, Förster, Schmiedin, Wirt, Tremmel und Wart haben einen Tag mit gerechneten Fußwegen. Die Marke „Abholen“ folgt auf der Karte dem Geber.
+**Geprüft:** 7 von 7 Tests in `tests/bewohner-alltag.test.ts`, darunter jedes Wegstück in beide Richtungen auf den Kollisionen der Welt; `make check` grün. Im Browser mit Softwarebild standen Magd, Wart und Wirt zur gesetzten Uhrzeit an der gerechneten Stelle, keine Konsolenfehler. Die Marke auf der Karte ist nur im Test geprüft.
+**Nicht geprüft:** Aussehen, Gangbild am Hang, Laufzeit. Jeder mit Tageslauf legt zwei Eimer an, sie bleiben unsichtbar, solange er kein Wasser trägt.
+**Berührte fremde Dateien:** keine. Umbauten an Häusern können einen Weg versperren, dann meldet es der Test und `npx tsx tools/bewohnerwege.ts <id>` rechnet neu.
+**Am M1 zu prüfen:** (1) `?bewohner=1`, um 6:15 Uhr beim Wart am Bruch warten: Er geht seine Runde und kommt nach rund vier Minuten wieder. (2) Kurz vor 18 Uhr bei der Alten am Zaun stehen und ihr zum Wirt folgen. (3) Kreuzen Wege Zäune oder Stufen, die in den Kollisionen fehlen? (4) Der Wirt vor 5 Uhr am Bach hinter dem Saal: Hocken und Eimer.
+**Bewusst nicht gemacht:** Schlaf im Haus und der Förster abends beim Wirt (Gründe im Ledger).
+
+## Paket 42 — Befunde des zweiten Gegenlesers (D918, D919), 23.12.2026
+
+**Commit:** Betreff „D918: Zweites Gegenlesen“. Wirkt sofort, nur Text.
+**Was sich ändert:** 19 Punkte in Aufträgen, Wegen, Gesprächen und Gegenständen. Die wichtigsten: Der Wirtschaftsweg im Fahlmoos biegt scharf rechts ab, der Hinweis sagte „geradeaus“; zur Kirche geht es hinauf; „Ein schwieriger Nachbar“ nennt wieder den Hangwald, „Eine für den Hof“ wieder das Reinigen. Vier Gesprächszeilen passten nicht zu jedem Verlauf. Beim Wart geht es zum Stollen hinauf, das stand schon in der Sprachprobe falsch.
+**Geprüft:** `make check` grün. Ein unabhängiger KI-Leser hat Richtungen und Höhen aus den Weltdaten nachgerechnet.
+**Nicht geprüft:** der Weg über den Nordhang zu Fuß. **Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:** wie Paket 40, dazu der Weg von der Kirche am Nordhang zum Nordrand nach dem Hinweis im Heft.
+**Bewusst nicht gemacht:** nichts bewusst ausgelassen.
+
+## Paket 41 — Beschreibungen der Gegenstände (D918), 23.12.2026
+
+**Commit:** Betreff „D918: Gegenstände“. Wirkt sofort, nur Text; Werte und IDs sind gleich.
+**Was sich ändert:** 29 von 56 Beschreibungen im Beutel ohne Sinnspruch am Ende, dazu „ß“ statt „ss“ in sichtbaren Texten. Beim Wirt und bei der Alten gilt das Gespräch jetzt auch in der ersten Stunde eines neuen Spiels.
+**Geprüft:** `make check` grün. **Nicht geprüft:** Umbruch im Beutel.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:** nichts Eigenes.
+**Bewusst nicht gemacht:** Beschreibungen, die schon passten; der Hinweis des Warts auf die Axt (G-208, erst wenn `?fundwaffen=1` Vorgabe ist).
+
+## Paket 40 — Eine Anrede im ganzen Spiel (D918, A-87), 23.12.2026
+
+**Commit:** Betreff „D918: Anrede“. Wirkt sofort, kein Schalter, nur Text.
+**Was sich ändert:** Weghinweise, Regententexte, Menü und Meldungen sprechen den Spieler mit „Sie“ an; vorher gab es „ihr“, „du“ und „Sie“ nebeneinander. Weghinweise nennen Ufer, Hang, Gräben und Gabel statt mehrerer Himmelsrichtungen hintereinander.
+**Geprüft:** `make check` grün. Die Tests der Weghinweise verlangen weiter jede Station; nur der Wortlaut ist angepasst.
+**Nicht geprüft:** ob ein Mensch mit den neuen Wegen gut hinfindet; Zeilenumbruch der längeren Sätze im Heft.
+**Berührte fremde Dateien:** `src/main.tsx` (nur Meldungstexte), `tools/mess/wehrkampf.mjs`, `tools/mess/endwirt-abnahme.mjs` (suchen die geänderten Meldungen).
+**Am M1 zu prüfen:**
+1. Im Fahlmoos am Südrand ankommen und nur nach dem Hinweis im Heft zum Torfstadel und zu Hinterauer gehen: Stimmen Straße, Gabel und Filzenrand mit dem überein, was man sieht?
+**Bewusst nicht gemacht:** die Magd und das Stück (Mac); Beschreibungen der Gegenstände, dort steht keine Anrede.
+
+## Paket 39 — Sieben Gespräche, die zu Aufträgen führen (D919), 23.12.2026
+
+**Commit:** Betreff „D919“. Ohne den Patch ändert sich im Spiel nichts; mit ihm nur unter `?bewohner=1`.
+**Was sich ändert:** `content/gespraeche/` hat jetzt Wirt, Schmiedin, Tremmel, die Alte, Bursche, Förster und Wart. Der Patch verknüpft sie und führt am Bewohner das Feld `fenster` ein: Das Gespräch kommt einmal, solange der Auftrag offen ist, sonst öffnet das Ortsfenster. Im Stück gilt immer das Ortsfenster. Wirt und Schmiedin reden in ihrer Stube (`drinnen`), die anderen draußen. Tremmel und Wart bekommen dafür eine Datei in `content/bewohner/`.
+**Geprüft:** Ein Test geht jeden möglichen Gesprächsverlauf durch: Jeder endet, jede Zusage nimmt genau den richtigen Auftrag an, jede Figur lässt sich auch ablehnen. Im Browser mit Patch beim Wirt durchgespielt: Zusage steht im Spielstand, beim zweiten Ansprechen kommt das Ortsfenster, keine Fehlermeldung. Dabei fiel auf, dass sein Gespräch erst ab 7:12 Uhr galt, ein neues Spiel aber um 6:15 Uhr beginnt; behoben und im Test. `make check` grün, mit und ohne Patch.
+**Nicht geprüft:** Aussehen, Kamera und Tempo der Gespräche; ob sie sich gut lesen, wenn Zeile für Zeile weitergeklickt wird.
+**Berührte fremde Dateien (nur im Patch):** `src/bewohner/gespraech.ts`, `src/bewohner/benutzeBewohner.ts`, `src/bewohner/pruefung.ts`, `src/data/schema.ts`, `src/main.tsx` (eine Bedingung an der Stube), `content/bewohner/`, `tests/stueck.test.ts`.
+**Am M1 zu prüfen (nach dem Einspielen, `?bewohner=1`):**
+1. Neues Spiel, bei Tag zum Wirt, „Ansprechen“: Es kommt das Gespräch mit der Jacke. „Ich gehe hin.“ wählen, im Heft steht „Was der Tresen weiß“.
+2. Den Wirt noch einmal ansprechen: Es kommt das gewohnte Ortsfenster mit Aufträgen.
+3. Bei Tremmel mitten im Gespräch mit Esc weggehen und neu ansprechen: Der Auftrag „Was am Zaun frisst“ steht im Ortsfenster.
+4. Mit `?stueck=1` den Wirt ansprechen: wie bisher, kein neues Gespräch.
+**Bewusst nicht gemacht:** Tagesabläufe für die sieben (brauchen Wege, die am Mac im Spiel angesehen werden müssen); die Magd (Mac).
+
+## Paket 38 — Texte im freigegebenen Ton (D918), 23.12.2026
+
+**Commit:** Betreff „D918“ (zwei Commits). Wirkt sofort, kein Schalter: Flo hat den Ton am 23.12.2026 freigegeben (A-80).
+**Was sich ändert:** Rund 90 Dateien in `content/`: Fundstücke, Orte bei Tag und Abend, Wanderfiguren, 37 von 41 Aufträgen, die zwölf Bilder der Enden. IDs, Ziele, Codes und Hinweise sind gleich. Texte der Wanderfiguren dürfen 400 statt 240 Zeichen haben.
+**Geprüft:** `make check` grün. Ein unabhängiger KI-Leser fand in Orten, Fundstücken, Wanderfiguren und Enden 20 Punkte, darunter verlorene Weghinweise und Kühe, die es im Spiel nicht gibt; alle eingearbeitet oder bewusst anders gelöst. Kein Mensch hat alle Texte gelesen.
+**Nicht geprüft:** ob längere Texte im Ortsfenster gut aussehen.
+**Berührte fremde Dateien:** keine. Fünf Wegtext-Tests erwarten jetzt Landmarken statt Himmelsrichtungen; geprüft wird weiter jeder Wegpunkt.
+**Am M1 zu prüfen:**
+1. Wanderfigur ansprechen (Zähler, Hof am Stau) und einen Auftrag beim Wirt öffnen: Passt der Text ins Fenster?
+**Bewusst nicht gemacht:** Texte der Magd und das Stück (Mac); Weghinweise und Regententexte (Paket 40); Fundtexte, die schon passten.
+
+## Paket 37 — Langer Atem (D917), 23.12.2026
+
+**Commit:** Betreff „D917“. Wirkt ohne Patch, hinter `?techniken=1`.
+**Was sich ändert:** Die Technik Langer Atem lässt sich an der Rast lernen. Klettern, Schwimmen und Waten zehren dann ein Viertel weniger. Mit Patch wirken damit neun von elf Techniken.
+**Geprüft:** `make check` grün, hier 261 Testbefehle, in der Kopie mit Patch 263, je 5 Tore. In Chromium mit Softwaregrafik im Absetzbecken geschwommen: 0,91 Punkte Ausdauer je Bild ohne, 0,68 mit der Technik, keine Konsolenfehler. Gesamtlauf mit neun Techniken ohne Verstoß.
+**Nicht geprüft:** Klettern im Browser, Spielgefühl.
+**Berührte fremde Dateien:** keine. Die Szene liest den Zustand der Ausdauer schon heute.
+**Am M1 zu prüfen:**
+1. Mit `?techniken=1` Langer Atem lernen und eine hohe Klippe hinaufsteigen: Kommt man jetzt in einem Zug oben an?
+**Bewusst nicht gemacht:** Leiser Tritt, Tiere reagieren in der Welt nicht auf Nähe (G-206); Funde in Fahlmoos und Aschefeld, das Material reicht dort schon.
+
+## Paket 36 — Flurkarte und Pegelbuch (D916), 23.12.2026
+
+**Commit:** Betreff „D916“. Wirkt ohne Patch, hinter `?funde=1`.
+**Was sich ändert:** Am zugemauerten Stollenmund liegt die Flurkarte, an der Pegellatte das Pegelbuch. Wer sie hat, sieht auf der Karte im Feldbuch den alten Almweg mit dem Kreuz am Lawinenstrich und die Wasserstände unter der Flutlinie.
+**Geprüft:** `make check` grün, hier 261 Testbefehle, in der Kopie mit Patch 263, je 5 Tore. In Chromium mit Softwaregrafik: beide Blätter nachgereicht, Almweg, Kreuz und Wasserfläche auf der Karte zu sehen, Hinweis „Eingezeichnet auf der Karte.“ im Beutel, keine Konsolenfehler.
+**Nicht geprüft:** ob man den Almweg im Spiel nach der Karte findet.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:**
+1. Mit `?funde=1` die Texte am Stollenmund (47.73038, 12.0781) und an der Pegellatte (47.73872, 12.09362) lesen, dann Escape und Karte: Sind Weg und Wasserlinie gut zu lesen?
+2. Dem Almweg nach der Karte bis zum Oberstollen folgen.
+**Bewusst nicht gemacht:** Wartungsblatt K7, es zeigt etwas in der Kampfanzeige am Wolf; Fundtexte nennen die Blätter nicht (A-80).
+
+## Paket 35 — Funde bei den Fundstücken (D915), 23.12.2026
+
+**Commit:** Betreff „D915“. Wirkt ohne Patch, hinter `?funde=1`.
+**Was sich ändert:** An 22 Fundstücken im Œntal nimmt man nach dem Lesen etwas mit: Span, Federstahl, Setzlinge, Reinproben, fünf Eichsiegel, das Lieferbuch der Esse und den Harz-Zettel. Ein Eichsiegel zählt 5 Läuterung für die Marke.
+**Geprüft:** `make check` grün, hier 260 Testbefehle, in der Kopie mit Patch 262, je 5 Tore. Gesamtlauf mit 24 Läufen je Spielweise ohne Verstoß. In Chromium mit Softwaregrafik: Ein alter Stand bekam zwei Funde nach, am Hoftor lag der Federstahl nach dem Weglegen des Textes im Beutel, keine Konsolenfehler.
+**Nicht geprüft:** Spielgefühl. Man sieht das Stück am Fundort nicht, nur die Meldung danach.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:**
+1. Mit `?funde=1&tausch=1&flasche=1` starten, zum Hoftor am Fahrweg (47.7328, 12.08381) gehen, den Text lesen und weglegen: „Mitgenommen: Federstahl ×2“.
+2. Einen alten Spielstand laden: Funde zu schon gelesenen Texten kommen in einer Meldung nach.
+**Bewusst nicht gemacht:** neue oder geänderte Texte (A-80); Fahlmoos und Aschefeld, dort fehlt die Rechnung; Einzelstücke ohne Wirkung (G-208).
+
+## Paket 34 — Nachsetzen, Wechsel im Fluss, Zweite Beigabe (D914), 23.12.2026
+
+**Commit:** Betreff „D914“. Wirkt erst mit `docs/patches/cloud-einbau.patch`, dann hinter `?techniken=1` (Kräuter zusätzlich `?flasche=1`).
+**Was sich ändert:** Drei weitere Techniken lassen sich an der Rast lernen und tun etwas, damit acht von elf. Nach einer Parade trifft der erste leichte Schlag die Haltung doppelt. Die Waffe lässt sich auch in der Erholung wechseln. In die Flasche passen zwei Kräuter.
+**Geprüft:** `make check` grün, hier 259 Testbefehle, in der Kopie mit Patch 261, je 5 Tore. Bot mit 200 Kämpfen je Zelle, Zahlen im Ledger unter D914. Gesamtlauf mit acht Techniken ohne Verstoß. In Chromium mit Softwaregrafik: Zwei Kräuter gehen in die Flasche, das dritte wird abgelehnt, keine Konsolenfehler.
+**Nicht geprüft:** Bewegung und Spielgefühl. Nachsetzen und Waffenwechsel nur im Rechenkern, nicht im Browser.
+**Berührte fremde Dateien (nur im Patch):** `src/kampf/echtzeit.ts` (`Kampftechnik`, `ruesteAus`, Parade, Haltungsschaden), `src/kampf/Kampfplatz.tsx` (eine Zeile).
+**Am M1 zu prüfen:**
+1. Patch einspielen, mit `?techniken=1&flasche=1` starten, an der Rast Nachsetzen, Wechsel im Fluss und Zweite Beigabe lernen.
+2. Einen Schlag parieren und sofort leicht zuschlagen: Merkt man, dass der Gegner früher wankt?
+3. Schwer mit der Axt schlagen und im Ausklang mit Tab wechseln: Springt die Bewegung? Die Szene wählt den Ablauf nach der geführten Waffe.
+4. Im Beutel zwei verschiedene Kräuter in die volle Flasche geben, das dritte muss abgelehnt werden.
+**Bewusst nicht gemacht:** Linie lesen, Leiser Tritt und Langer Atem (G-206), sie greifen in die Szene ein.
+
+## Paket 33 — Gesamtlauf mit allen neuen Systemen (D913), 23.12.2026
+
+**Commit:** Betreff „D913“. Wirkt ohne Patch, der Patch bleibt unverändert.
+**Was sich ändert:** Der Gesamtlauf prüft jetzt auch Kräuter, Dauersude, Techniken, Kleidung, Bündel und Fundwaffen gemeinsam. Dabei gefunden und behoben: Die Schmiedin verkaufte die einmalige Chitinweste beliebig oft (betrifft `?kleidung=1` mit `?tausch=1`).
+**Geprüft:** `make check` grün, hier 259 Testbefehle, in der Kopie mit Patch 260, je 5 Tore. Gegenprobe: Ohne die Behebung schlägt der Lauf an.
+**Nicht geprüft:** im Browser. Der Lauf rechnet ohne Wege und mit gewürfeltem Kampfausgang.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:** nichts.
+**Bewusst nicht gemacht:** Überschuss an Einsicht (G-206 Punkt 5), weil sechs Techniken noch fehlen.
+
+## Paket 32 — Fundwaffen (D912), 23.12.2026
+
+**Commit:** Betreff „D912“. Voll wirksam erst mit `docs/patches/cloud-einbau.patch`.
+**Was sich ändert** (nur `?fundwaffen=1`, Vorgabe aus): Man beginnt mit der Klinge. Die Axt liegt am Bruch, die Saufeder gibt der Förster nach „Bis zur Kante“. Die Schmiedin bietet nur an, was man hat.
+**Geprüft:** `make check` grün, hier 259 Testbefehle, in der Kopie mit Patch 260, je 5 Tore. Fußweg vom Wart zur Axt im Test gerechnet. In Chromium mit Softwaregrafik: Axt mitgenommen und im Spielstand, Saufeder nachgereicht; im Kampf am Bruchweg wechselt Tab ohne Axt nichts, mit Axt schon. Keine Konsolenfehler.
+**Nicht geprüft:** die Schmiedin im Browser, das Aussehen der Figur mit nur einer Waffe, Gamepad, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/freieaktionen.ts` (nächste Waffe, die man besitzt), `src/kampf/Kampfplatz.tsx` (Wechsel), `src/scenes/RegionsSzene.tsx` (nicht Gefundenes hängt nicht am Körper).
+**Am M1 zu prüfen** (`?fundwaffen=1`, mit Patch):
+1. Neu beginnen: Hängt nur die Klinge am Körper, und bleibt sie mit Tab und 2/3 in der Hand?
+2. Beim Wart am Bruch nach der Axt suchen: Findet man sie ohne Modell, und fehlt sie in den ersten Kämpfen?
+**Bewusst nicht gemacht:** Axt-Modell an der Fundstelle (Szene), Hinweis des Warts (Sprachwahl offen), übrige einmalige Stücke (G-208).
+
+## Paket 31 — Bündel beim Tod (D911), 23.12.2026
+
+**Commit:** Betreff „D911“. Wirkt ohne Patch; der Patch ist nur an die neuen Zeilen in `src/main.tsx` angepasst.
+**Was sich ändert** (nur `?buendel=1`, Vorgabe aus): Wer fällt, lässt Chitinspan und Federstahl liegen und kann sie mit F wieder aufheben. Beim zweiten Tod trägt sie ein Tier in der Nähe, nach drei Rasten liegen sie wieder da. Neues Feld `buendel` im Spielstand, alte Stände laden unverändert.
+**Geprüft:** `make check` grün, hier 250 Testbefehle, in der Kopie mit Patch 251, je 5 Tore. In Chromium mit Softwaregrafik: am Bruchweg erschlagen worden, sieben Span bleiben dort, der Sud bleibt im Beutel, Aufwachen im Saal mit Hinweis; an den Ort zurückgesetzt und aufgehoben. Keine Konsolenfehler.
+**Nicht geprüft:** der Träger im Browser (nur im Test), Tod in einer anderen Region als der Zuflucht, Gamepad, Spielgefühl.
+**Berührte fremde Dateien:** keine. In drei Einbautests kam eine Attrappe für den neuen Haken dazu, keine Prüfung hat sich geändert.
+**Am M1 zu prüfen** (`?buendel=1`):
+1. Mit Chitinspan im Beutel am Bruchweg verlieren und zurückgehen: Findet man das Bündel ohne Modell?
+2. Vorher noch einmal fallen, dann ein Tier in der Nähe töten: Ist klar, warum das Bündel zurückkommt?
+**Bewusst nicht gemacht:** Modell und Zeichen am Träger (G-207), Marke auf der Karte (die Karte zeigt keine Ziele, D399).
+
+## Paket 30 — Ruhige Hand und Zweiter Griff (D910), 23.12.2026
+
+**Commit:** Betreff „D910“.
+**Für den Mac:** wie Paket 25, derselbe Patch. Ohne ihn lassen sich beide Techniken mit `?techniken=1` lernen, tun aber nichts.
+**Was sich ändert** (nur `?techniken=1`, Vorgabe aus): Ruhige Hand behält nach einem Treffer im Griff 90 statt 50 % des Fortschritts, Zweiter Griff schaltet den Verfall ab.
+**Geprüft:** `make check` grün, hier 249 Testbefehle, in der Kopie mit Patch 250, je 5 Tore. Bot mit 300 Kämpfen je Zelle, Zahlen in D910. In Chromium mit Softwaregrafik und Patch: Der Kampf gegen den Wolf rechnet mit den gelernten Werten, ohne Techniken mit den bisherigen.
+**Nicht geprüft:** ein ganzer Reinigungskampf im Browser, Spielgefühl.
+**Berührte fremde Datei, nur im Patch:** `src/kampf/Kampfplatz.tsx` (eine Zeile beim Aufbau der Marke).
+**Am M1 zu prüfen** (nach dem Patch): Zweiter Griff lernen und zwei Tiere reinigen. Merkt man, dass der Fortschritt stehen bleibt?
+**Bewusst nicht gemacht:** Preis der Ruhigen Hand senken (D402 ist bestätigt, erst Spielzahlen abwarten).
+
+**Eingebaut am 23.12.2026 (D948):** Der Sammelpatch aus Paket 23 bis 29 ist drin, die Patchdatei ist gelöscht. Hinweise auf `cloud-einbau.patch` unten sind Geschichte.
 
 ## Paket 29 — Einsicht und drei Techniken (D909), 23.12.2026
 

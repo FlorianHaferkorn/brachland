@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "dorf-foerster",
   "titel": "Bis zur Kante",
-  "text": "Am Felsband oben hat jemand Zeichen in den Stein gesetzt. Nicht meine. Lesen Sie, was da steht, und sagen Sie mir nur, ob es eine Richtung angibt.",
+  "text": "Oben am Felsband hat jemand was in den Stein geritzt. Von mir ist es nicht, und das ist mein Revier. Könnten Sie nachschauen? Ich muss bloß wissen, ob es irgendwo hinzeigt, dann weiß ich, wo der hin ist.",
   "ziel": { "art": "finde", "fragment": "felsband" },
   "belohnung": { "harzverband": 1, "zunder": 1 }
 }

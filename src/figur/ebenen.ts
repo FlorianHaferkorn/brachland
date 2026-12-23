@@ -22,6 +22,8 @@ export interface BeinPlan {
    * enden ohne Fussknochen); `laufzeit.ts` `fussKnoten` legt ihn an.
    */
   spitze?: boolean;
+  /** D1048: Knochen, an dem die Haut der Pfote hängt, wenn er ein eigener Ast der Wurzel ist. `Koerperfein` führt ihn mit dem Lauf (`FeinOptionen.pfoten`). */
+  pfote?: string;
 }
 
 export interface Rigplan {

@@ -23,6 +23,8 @@ const FIGUREN: Record<string, { datei: string; treffer: (readonly [number, numbe
   wirt: { datei: 'm-wirt', treffer: [[0, 1.51, 'Kopf'], [0, 1.2, 'Magd_Kleid_Feet'], [.13, 1.2, 'Magd_Kleid_Feet'], [-.1, .7, 'Magd_Kleid_Feet'], [.1, .06, 'Magd_Kleid_Feet']] },
   alte: { datei: 'w-alte', treffer: [[0, 1.48, 'Kopf'], [0, 1.2, 'Magd_Kleid_Feet'], [.12, 1.2, 'Magd_Kleid_Feet'], [0, .6, 'Magd_Kleid_Feet'], [.1, .06, 'Magd_Kleid_Feet']] },
 };
+/** Oberkante der Haut in der Bindepose, Meter (D935). */
+const SCHEITEL: Record<string, number> = { bursche: 1.795, wirt: 1.792, alte: 1.74 };
 /** Bilder einer Datei: Name und Prüfsumme. */
 const bilderVon = (f: string) => { const r = readFileSync(f), n = r.readUInt32LE(12), j = JSON.parse(r.subarray(20, 20 + n).toString()); return new Map<string, string>(j.images.map((q: { name: string; bufferView: number }) => { const v = j.bufferViews[q.bufferView], o = 28 + n + (v.byteOffset ?? 0); return [q.name, createHash('sha1').update(r.subarray(o, o + v.byteLength)).digest('hex')]; })); };
 { // Geteilt wird nach Namen: Dahinter muss in jeder Datei dasselbe Bild stehen.
@@ -42,6 +44,9 @@ for (const [figur, { datei, treffer }] of Object.entries(FIGUREN)) {
 
   scene.updateMatrixWorld(true); const strahl = new THREE.Raycaster(), fest = sichtbar.filter(o => !o.name.startsWith('Haar_'));
   for (const [x, y, soll] of treffer) { strahl.set(new THREE.Vector3(x, y, -1), new THREE.Vector3(0, 0, 1)); assert.equal(strahl.intersectObjects(fest, false)[0]?.object.name, soll, `${figur} bei ${x}/${y}`); }
+  { // D935: Der Kopf sitzt tiefer als bei der Brachgängerin, deren langen Hals alle geerbt hatten. Die Schattenhülle ist nah und fern dieselbe: Weicht sie ab, ist das Fernmodell veraltet und der Kopf springt beim Wechsel.
+    const hoch = (o: THREE.SkinnedMesh) => { const P = o.geometry.getAttribute('position'); let h = 0; for (let i = 0; i < P.count; i++) h = Math.max(h, P.getY(i)); return h; }, scheitel = hoch(sichtbar.find(o => o.name === 'Kopf')!);
+    assert(Math.abs(scheitel - SCHEITEL[figur]!) < .004, `${figur}: Scheitel ${scheitel.toFixed(3)} m`); const nah = hoch(huelle), weit = hoch(netzeVon((await lade(`${ORDNER}/${datei}-fern.glb`)).scene).find(o => o.name === 'Schattenhuelle')!); assert(Math.abs(nah - weit) < .001, `${figur}: Fernmodell veraltet, Hülle nah ${nah.toFixed(3)}, fern ${weit.toFixed(3)} m`); }
   // Hosenbeine: Der Stoff hing im ersten Zuschnitt am andern Bein und stand beim Gehen in Zacken.
   if (figur !== 'alte') { const o = sichtbar.find(n => n.name === 'Magd_Kleid_Feet')!, g = o.geometry, P = g.getAttribute('position'), J = g.getAttribute('skinIndex'), W = g.getAttribute('skinWeight'), namen = o.skeleton.bones.map(b => b.name); let fremd = 0;
     for (let i = 0; i < P.count; i++) { if (P.getY(i) > .7) continue; const seite = P.getX(i) < 0 ? '_r' : '_l'; for (let k = 0; k < 4; k++) if (W.getComponent(i, k) > .05 && namen[J.getComponent(i, k)]!.endsWith(seite)) fremd++; } assert.equal(fremd, 0, `${figur}: ${fremd} Ecken hängen am andern Bein`); }

@@ -17,7 +17,11 @@ import * as THREE from 'three';
  *
  * Positionen werden auf 1 mm gerundet, sonst trennt Fliesskomma zwei Ecken, die
  * dieselbe sind.
+ *
+ * Kanten unter `KURZ` zählen nicht als gleichläufig (D1082): Zwei Halme oder Risse, die an derselben Wurzel beginnen,
+ * teilen dort eine Kante von wenigen Millimetern. Umgedreht ist daran nichts, und zu sehen wäre es auch nicht.
  */
+const KURZ = .03;
 export function kantenbilanz(geo: THREE.BufferGeometry) {
   const pos = geo.getAttribute('position');
   const idx = geo.getIndex();
@@ -36,18 +40,24 @@ export function kantenbilanz(geo: THREE.BufferGeometry) {
     return jeVertex[v] = nummer;
   };
   const FAKTOR = 2 ** 26;
+  const ort = new Map<number, number>();
   const gerichtet = new Map<number, number>();
   const zaehle = (u: number, v: number) => { const k = u * FAKTOR + v; gerichtet.set(k, (gerichtet.get(k) ?? 0) + 1); };
   for (let t = 0; t < n; t += 3) {
     const a = schluessel(t), b = schluessel(t + 1), c = schluessel(t + 2);
     if (a === b || b === c || c === a) continue;   // ohne Fläche keine Seite
+    [a, b, c].forEach((nummer, e) => ort.set(nummer, idx ? idx.getX(t + e) : t + e));
     zaehle(a, b); zaehle(b, c); zaehle(c, a);
   }
+  const lang = (u: number, v: number) => {
+    const i = ort.get(u)!, j = ort.get(v)!;
+    return Math.hypot(pos.getX(i) - pos.getX(j), pos.getY(i) - pos.getY(j), pos.getZ(i) - pos.getZ(j)) >= KURZ;
+  };
   let rand = 0, gleichlauf = 0, vielfach = 0;
   for (const [k, anzahl] of gerichtet) {
     const v = k % FAKTOR, u = (k - v) / FAKTOR;
     const zurueck = gerichtet.get(v * FAKTOR + u) ?? 0;
-    if (anzahl - zurueck > 1) gleichlauf += anzahl - zurueck - 1;
+    if (anzahl - zurueck > 1 && lang(u, v)) gleichlauf += anzahl - zurueck - 1;
     if (zurueck === 0) rand += anzahl;              // kein Gegenstück
     if (anzahl + zurueck > 2) vielfach++;
   }

@@ -617,7 +617,7 @@ export function Kampfbildschirm({
             fontSize: 18, fontWeight: 600,
           }}>
             {ende === 'sieg' ? 'Gegner besiegt'
-              : ende === 'gefangen' ? reinigt ? `${gegner.name} ist wieder rein` : `${gegner.name} ist jetzt bei dir`
+              : ende === 'gefangen' ? reinigt ? `${gegner.name} ist wieder rein` : `${gegner.name} ist jetzt bei Ihnen`
               : ende === 'flucht' ? 'Zurückgezogen'
               : 'Niederlage'}
           </div>

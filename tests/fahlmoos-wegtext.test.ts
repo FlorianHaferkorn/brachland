@@ -19,7 +19,7 @@ test('Nach dem Öffnen des Stadels nennt der vorhandene Ortstext den Weiterweg',
   const besuche = ['terrasse-saal', torfstadel.id];
   const weg = fahlmoosWegtext(torfstadel.region, besuche);
   assert.deepEqual(weg, { titel: 'Vom Torfstadel zu Hinterauer', text: torfstadel.text });
-  assert.match(weg.text, /nordwärts.*nordöstlich.*Hinterauer/);
+  assert.match(weg.text, /Norden.*Filzenrand.*rechts.*Torfhütte am Wirtschaftsweg.*Hinterauer/);
   assert.equal(fahlmoosAnkunftshinweis(ankunft.von, torfstadel.region, besuche), undefined);
   assert.deepEqual(fahlmoosWegtext(torfstadel.region, JSON.parse(JSON.stringify(besuche))), weg);
 });

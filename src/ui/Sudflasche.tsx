@@ -8,7 +8,7 @@ export function Sudflasche({ inhalt, taste, onTrinken }: { inhalt: Flascheninhal
       aria-label={`Aus der Sudflasche trinken, ${schlucke} von ${hoechstens} Schlucken${lose ? `, ${lose} im Beutel` : ''}`}
       // Die Leertaste gehört hier dem Knopf. Die Welt würde sie als Sprung lesen.
       onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') e.stopPropagation(); }}>
-      <span>Sud{taste && onTrinken ? <> <kbd>{taste}</kbd></> : null}</span>
+      <span>Sud{taste ? <> <kbd>{taste}</kbd></> : null}</span>
       <span>{schlucke}/{hoechstens}{lose > 0 && ` +${lose}`}</span>
     </button>
   );

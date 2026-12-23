@@ -205,6 +205,12 @@ for name in ('Kirchturm', 'Kapelle'):
     print(f'  {name}: längste Einzelstrecke im Wasser auf dem besten Dächerweg {groesste_luecke(ZIELE[name], True):.0f} m '
           f'(eine Ausdauerleiste trägt {AUSDAUER_MAX / SCHWIMMEN_JE_SEK * SCHWIMMEN_TEMPO:.1f} m)')
 
+# D917: Was die Technik „Langer Atem“ daran ändert. Die Werkzeugstrecken müssen darüber bleiben.
+ATEM = next(t['dauerzehrung'] for t in json.load(open('content/techniken.json', encoding='utf8')) if t['id'] == 'langer-atem')
+WAND = json.load(open('content/bewegung.json', encoding='utf8'))['klettern']['reichweite']
+print(f'  Langer Atem (Zehrung × {ATEM}): {AUSDAUER_MAX / SCHWIMMEN_JE_SEK * SCHWIMMEN_TEMPO / ATEM:.1f} m schwimmen, '
+      f'{WAND / ATEM:.1f} statt {WAND} m klettern')
+
 # ---- 3. Gleiten --------------------------------------------------------------
 print('\n| Von | Nach | Luftlinie m | in der Luft | längster Flug m | Flugzeit s | Rennen (Luftlinie) s |\n|---|---|---|---|---|---|---|')
 for von, nach in (('Enklave (Wirt)', 'Saatkammer'), ('Abstieg (Bursche)', 'Wehr (Flussvater)'), ('Start', 'Saatkammer'),

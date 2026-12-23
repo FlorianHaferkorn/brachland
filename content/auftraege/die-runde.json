@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "werk-schichtbuch",
   "titel": "Die Runde",
-  "text": "Ein paar sind hinaus und laufen jetzt mit den Leuten, die an den Wegen lagern. Nehmen Sie einem von denen das ab, was ihn laufen lässt. Nicht töten — sie sind nicht kaputt, sie sind nur nie abgestellt worden. Wenn einer still steht und die Runde trotzdem weiterläuft, weiß ich, dass es nicht an ihm liegt.",
+  "text": "Ein paar von den Hunden sind hinaus und laufen jetzt mit den Leuten, die an den Wegen lagern. Nehmen Sie einem das ab, was ihn laufen lässt. Aber bringen Sie ihn nicht um. Die sind ja nicht kaputt, die hat bloß nie wer abgestellt. Ich will sehen, ob die Runde ohne ihn weitergeht.",
   "ziel": { "art": "reinige", "kreatur": "k7-wolf", "anzahl": 1 },
   "belohnung": {
     "reinkultur": 1,

@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
-import { bohle, flachstein, legeSteg, stegLagen } from '../world/bachsteg.js';
+import { bohle, flachstein, legeSteg, stegLagen, steingrau } from '../world/bachsteg.js';
 import { trittflaeche, trittnetz } from '../world/trittflaeche.js';
 import { baueEimer } from './Wassereimer.js';
 
@@ -127,7 +127,7 @@ export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly 
         weg.push(m);
         return m;
       };
-      const holz = stoff('moderholz', '#e2d3bd', .45), stein = stoff('fels', '#d8d2c6', 1), lagen = stegLagen(boden);
+      const holz = stoff('moderholz', '#e2d3bd', .45), stein = steingrau(stoff('fels', '#c8c2b5', 1)), lagen = stegLagen(boden);
       const lege = (g: THREE.BufferGeometry, m: THREE.Material, lage: THREE.Matrix4) => {
         const netz = new THREE.Mesh(g, m);
         netz.matrixAutoUpdate = false; netz.matrix.copy(lage);

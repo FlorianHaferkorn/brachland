@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "dorf-wirt",
   "titel": "Die letzte Kerbe",
-  "text": "Die Pegelwartin schreibt jeden Morgen eine höhere Zahl an die Wand. Ich stehe jeden Morgen am selben Fenster und sehe dieselbe Stufe nass. Gehen Sie vom Wirtshaus ostwärts zum Abstieg an der Hangkante und lesen Sie die Pegellatte am Laternenmast. Und sagen Sie es mir, nicht dem Saal.",
+  "text": "Die Pegelwartin schreibt jeden Morgen eine höhere Zahl an die Wand. Ich schau jeden Morgen aus demselben Fenster, und da ist immer dieselbe Stufe nass. Gehen Sie nach Osten bis zur Hangkante und lesen Sie die Pegellatte am Laternenmast. Aber sagen Sie es mir und nicht denen drüben im Saal.",
   "ziel": {"art": "finde", "fragment": "pegellatte"},
   "belohnung": {"kraeutersud": 2},
   "lohn": ["verbrauch", "wissen"]

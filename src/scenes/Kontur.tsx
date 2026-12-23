@@ -87,6 +87,11 @@ const AO_RADIUS_ADRESSE: number | null = (() => {
   return Number.isFinite(n) && n > 0 && n <= 32 ? n : null;
 })();
 
+/** D1064: Die zwölf Proben der Verdeckung streuen über acht Meter; aus der vollen Tiefenkarte gelesen, trifft fast jede am Zwischenspeicher
+ * vorbei. Sie lesen deshalb aus einer Karte, die nur jeden vierten Tiefenwert enthält. Belegt ist das bei 2880 Bildpunkten Breite; in kleinen
+ * Bildern bringt es nichts, dort bleibt die volle Karte. `?aotiefe=1` erzwingt die volle Karte, 2 oder 4 den Abstand. */
+const AO_TIEFE_ADRESSE = [1, 2, 4].find(n => n === Number(ORTSPARAMETER.get('aotiefe'))) ?? null;
+
 /** `?bloom=0` aus, `?bloom=0.2` Staerke (D210). */
 const BLOOM_ADRESSE: number | null = (() => {
   if (typeof location === 'undefined') return null;
@@ -163,6 +168,16 @@ const HDR_GLSL = /* glsl */`
   }
 `;
 
+/** Jeder n-te Tiefenwert in Metern. Ein echter Wert statt eines Mittels: Ein Mittel läge an Kanten zwischen Vorder- und Hintergrund. */
+const GROBTIEFE_FRAGMENT = (abstand: number) => /* glsl */`
+  __TIEFE__
+  void main() {
+    ivec2 ort = min(ivec2(gl_FragCoord.xy) * ${abstand} + ${abstand / 2}, textureSize(tTiefe, 0) - 1);
+    float z = texelFetch(tTiefe, ort, 0).x * 2.0 - 1.0;
+    gl_FragColor = vec4((2.0 * uNah * uFern) / (uFern + uNah - z * (uFern - uNah)));
+  }
+`;
+
 /** Verdeckung aus der Tiefe, in ein halb so grosses Ziel. */
 const AO_FRAGMENT = /* glsl */`
   #include <common>
@@ -172,6 +187,7 @@ const AO_FRAGMENT = /* glsl */`
   uniform float uRuhig;
   uniform float uFrame;   // D275: 0…15, mit TAA je Bild weitergedreht (sonst 0)
   uniform vec2 uAOTexel;
+  uniform highp sampler2D tGrob;
   varying vec2 vUv;
 
   // Sichtraumposition: uv → Sichtstrahl mal Tiefe. z zeigt nach hinten (negativ).
@@ -218,7 +234,7 @@ const AO_FRAGMENT = /* glsl */`
       vec3 S = P + h;
       vec2 suv = (S.xy / -S.z) / uTanHalb * 0.5 + 0.5;
       if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) continue;
-      float zs = meter(suv);
+      float zs = __AO_PROBE__;
       float dz = (-S.z) - zs;                       // > 0: Szene liegt vor der Probe → verdeckt
       float reichweite = smoothstep(0.0, 1.0, uRadius / max(1e-3, abs(-P.z - zs)));
       verdeckt += (dz > 0.03 ? 1.0 : 0.0) * reichweite;
@@ -617,6 +633,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
   const vollB = Math.max(1, Math.round(size.width * dpr)), vollH = Math.max(1, Math.round(size.height * dpr));
   // D721: Szene, Verdeckung, Lichtschächte und Nebel rechnen klein; Verlauf und Ausgabe behalten die volle Auflösung.
   const b = Math.max(1, Math.round(vollB * SKALA)), h = Math.max(1, Math.round(vollH * SKALA));
+  const aoTiefe = AO_TIEFE_ADRESSE ?? (b >= 2400 ? 4 : 1);
   const ziel = useMemo(() => {
     const rt = new THREE.WebGLRenderTarget(b, h, {
       type: THREE.HalfFloatType,
@@ -629,14 +646,14 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     const klein = () => new THREE.WebGLRenderTarget(b, h, { type: THREE.HalfFloatType, depthBuffer: false });
     const voll = () => new THREE.WebGLRenderTarget(vollB, vollH, { type: THREE.HalfFloatType, depthBuffer: false });
     return {
-      rt, aoZiel, hell: viertel(), weich: viertel(), schacht: viertel(),
+      rt, aoZiel, grob: aoTiefe > 1 ? new THREE.WebGLRenderTarget(Math.ceil(b / aoTiefe), Math.ceil(h / aoTiefe), { format: THREE.RedFormat, type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }) : null, hell: viertel(), weich: viertel(), schacht: viertel(),
       nebel: new THREE.WebGLRenderTarget(Math.max(1, Math.round(b / 2)), Math.max(1, Math.round(h / 2)), { depthBuffer: false, type: THREE.HalfFloatType }),
       // D268: TAA — Komposition und zwei Verlaufsbilder (Ping-Pong); sonst gar nicht angelegt.
       komp: VERLAUF_AN ? klein() : null, verlauf: VERLAUF_AN ? [voll(), voll()] as const : null,
     };
-  }, [b, h, vollB, vollH]);
+  }, [b, h, vollB, vollH, aoTiefe]);
   useEffect(() => () => {
-    ziel.rt.depthTexture?.dispose(); ziel.rt.dispose(); ziel.aoZiel.dispose();
+    ziel.rt.depthTexture?.dispose(); ziel.rt.dispose(); ziel.aoZiel.dispose(); ziel.grob?.dispose();
     ziel.hell.dispose(); ziel.weich.dispose(); ziel.schacht.dispose(); ziel.nebel.dispose();
     ziel.komp?.dispose(); ziel.verlauf?.forEach(v => v.dispose());
   }, [ziel]);
@@ -672,11 +689,12 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
         .replace('__AO_NORMALE__', BLATTVERLAUF_AN
           ? 'vec4 flaeche = aoFlaeche(vUv, P, uAOTexel); if (flaeche.a == 0.0) { gl_FragColor = vec4(1.0); return; } vec3 N = flaeche.xyz;'
           : 'vec3 N = normalize(cross(dFdx(P), dFdy(P)));')
+        .replace('__AO_PROBE__', aoTiefe > 1 ? 'texture2D(tGrob, suv).x' : 'meter(suv)')
         .replace('__AO_GUELTIGKEIT__', BLATTVERLAUF_AN ? 'ao = mix(1.0, ao, flaeche.a);' : ''),
       uniforms: {
         tTiefe: { value: null }, uNah: { value: 0.2 }, uFern: { value: 1000 },
         uTanHalb: { value: new THREE.Vector2(1, 1) }, uRadius: { value: aoRadius },
-        uRuhig: { value: AO_RUHIG ? 1 : 0 }, uFrame: { value: 0 }, uAOTexel: { value: new THREE.Vector2(1, 1) },
+        uRuhig: { value: AO_RUHIG ? 1 : 0 }, uFrame: { value: 0 }, uAOTexel: { value: new THREE.Vector2(1, 1) }, tGrob: { value: null },
       },
       depthTest: false, depthWrite: false,
     });
@@ -721,6 +739,8 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       szene.add(netz);
       return szene;
     };
+    const grobMaterial = aoTiefe > 1 ? new THREE.ShaderMaterial({ vertexShader: SCHEITEL, fragmentShader: GROBTIEFE_FRAGMENT(aoTiefe).replace('__TIEFE__', TIEFE_GLSL),
+      uniforms: { tTiefe: { value: null }, uNah: { value: 0.2 }, uFern: { value: 1000 } }, depthTest: false, depthWrite: false }) : null;
     const bild = vollbild(material), aoBild = vollbild(aoMaterial);
     const kam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const taaMaterial = HOCHSKALIERUNG_AN ? new THREE.ShaderMaterial({
@@ -780,14 +800,14 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       vertexShader: SCHEITEL, fragmentShader: HOCHSKALIERUNG_AN ? HOCH_AUSGABE(SCHAERFE, ausgabeton) : TAA_AUSGABE.replace('__AUSGABETON__', ausgabeton), uniforms: { tQuelle: { value: null } },
       depthTest: false, depthWrite: false,
     }) : null;
-    return { dreieck, material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, nebelMaterial, bild, aoBild,
+    return { dreieck, material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, nebelMaterial, bild, aoBild, grobMaterial, grobBild: grobMaterial ? vollbild(grobMaterial) : null,
       hellBild: vollbild(hellMaterial), nebelBild: vollbild(nebelMaterial), schachtBild: vollbild(schachtMaterial), weichBild: vollbild(weichMaterial), kam,
       taaMaterial, ausgabeMaterial,
       taaBild: taaMaterial ? vollbild(taaMaterial) : null, ausgabeBild: ausgabeMaterial ? vollbild(ausgabeMaterial) : null };
-  }, [an, felsAtmosphaere, staerke, schwelle, ao, aoRadius, dpr]);
+  }, [an, felsAtmosphaere, staerke, schwelle, ao, aoRadius, dpr, aoTiefe]);
   useEffect(() => () => {
     quad.dreieck.dispose();
-    quad.material.dispose(); quad.aoMaterial.dispose();
+    quad.material.dispose(); quad.aoMaterial.dispose(); quad.grobMaterial?.dispose();
     quad.hellMaterial.dispose(); quad.schachtMaterial.dispose(); quad.weichMaterial.dispose(); quad.nebelMaterial.dispose();
     quad.taaMaterial?.dispose(); quad.ausgabeMaterial?.dispose();
   }, [quad]);
@@ -889,6 +909,13 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       ua.uAOTexel.value.set(1 / ziel.aoZiel.width, 1 / ziel.aoZiel.height);
       const th = Math.tan(k.fov * Math.PI / 360);
       ua.uTanHalb.value.set(th * k.aspect, th);
+      if (ziel.grob && quad.grobMaterial && quad.grobBild) {
+        const ug = quad.grobMaterial.uniforms;
+        ug.tTiefe.value = ziel.rt.depthTexture; ug.uNah.value = k.near; ug.uFern.value = k.far;
+        gl.setRenderTarget(ziel.grob);
+        gl.render(quad.grobBild, quad.kam);
+        ua.tGrob.value = ziel.grob.texture;
+      }
       gl.setRenderTarget(ziel.aoZiel);
       gl.render(quad.aoBild, quad.kam);
     }

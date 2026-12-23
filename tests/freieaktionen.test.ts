@@ -5,7 +5,7 @@ import {
   frei, loeseBlock, naechsterSchlag, puffere, ruesteAus, setzeBlockAn, simuliere, type Kampfwelt,
 } from '../src/kampf/echtzeit.js';
 import {
-  freieWaffenwahl, kampfEntschieden, rollrichtung, unterbrichFreieAktion,
+  freieWaffenwahl, kampfEntschieden, naechsteWaffe, rollrichtung, unterbrichFreieAktion,
 } from '../src/kampf/freieaktionen.js';
 import { neueAusdauer, verbrauche } from '../src/spieler/ausdauer.js';
 
@@ -101,4 +101,14 @@ test('Waffe und Ausdauer lassen sich in die echte Begegnung übernehmen, die Akt
   neu.gegner[0].phase = 'gefallen';
   assert.equal(kampfEntschieden(neu), true);
   assert.equal(kampfEntschieden(w), false);
+});
+
+test('D912: Was man nicht gefunden hat, lässt sich weder wählen noch durchtauschen', () => {
+  const ohne = ['axt', 'speer'];
+  assert.deepEqual(freieWaffenwahl('klinge', true, 'axt', ohne), { waffe: 'klinge', gezogen: true });
+  assert.deepEqual(freieWaffenwahl('klinge', false, 'speer', ohne), { waffe: 'klinge', gezogen: false });
+  assert.deepEqual(freieWaffenwahl('klinge', true, 'tausch', ohne), { waffe: 'klinge', gezogen: false });
+  assert.deepEqual(freieWaffenwahl('klinge', true, 'tausch', ['axt']), { waffe: 'speer', gezogen: true });
+  assert.deepEqual(freieWaffenwahl('axt', true, 'tausch', ['speer']), { waffe: 'axt', gezogen: false });
+  assert.deepEqual([naechsteWaffe('klinge', ohne), naechsteWaffe('klinge', ['axt']), naechsteWaffe('axt', ['speer']), naechsteWaffe('klinge')], ['klinge', 'speer', 'klinge', 'axt']);
 });
