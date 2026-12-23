@@ -82,6 +82,8 @@ import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
 import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
 import { ausbauBei, baueAus, FLASCHE_AN, flascheninhalt, trinke } from './spiel/sudflasche.js';
 import { Sudflasche } from './ui/Sudflasche.js';
+import { istKleintier, KLEINTIERE_AN, reinigeKleintier } from './spiel/kleintiere.js';
+import { benutzeKleintier } from './ui/benutzeKleintier.js';
 import { aktionenVon, tastenVon } from './spieler/eingabe.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
 import { GEGNER_ARTEN, wildbegegnungsArt, type GegnerArt } from './kampf/gegnerregister.js';
@@ -377,6 +379,7 @@ function App() {
   const aufwachdialog = useRef<HTMLDivElement>(null);
   const protokollknopf = useRef<HTMLButtonElement>(null);
   const eimerknopf = useRef<HTMLButtonElement>(null);
+  const kleintierknopf = useRef<HTMLButtonElement>(null);
   const regentenwahlknopf = useRef<HTMLButtonElement>(null);
   const regentenRueckkehr = useRef(false);
   const [regententasten] = useState(() => new RegentenEingabe());
@@ -461,7 +464,7 @@ function App() {
   useEffect(() => fundtasten.binde(window, schliesseFundtext, () => !aufwachdialog.current), [fundtasten, schliesseFundtext]);
   useEffect(() => {
     const aktionsknopf = () => ortsOderReiseknopf(
-      ortknopf.current ?? protokollknopf.current ?? regentenwahlknopf.current ?? eimerknopf.current, reiseknopf.current, document.activeElement);
+      ortknopf.current ?? protokollknopf.current ?? regentenwahlknopf.current ?? eimerknopf.current ?? kleintierknopf.current, reiseknopf.current, document.activeElement);
     const regentenangebot = () => !!regentenwahlknopf.current && aktionsknopf() === regentenwahlknopf.current;
     return orttasten.binde(window, {
       fundAktiv: () => !aufwachdialog.current && fundtasten.istAktiv(),
@@ -1791,6 +1794,28 @@ function App() {
     setQuittung({ text: TAUCHZEUG_ENTNOMMEN });
   };
   const ortAngebot = ortHudFrei && !ortOffen ? ortVon(ortNah) : undefined;
+  // D901: Vögel und Kleintiere nehmen die Marke ohne Kampf an. Jagdaufträge und die Regentenvorbereitung gehen vor.
+  const kleintier = benutzeKleintier(KLEINTIERE_AN, {
+    spieler: spielerRef,
+    frei: () => menueFrei.current() && !menueSchalter.aktiv() && !rastSchreibt.current,
+    ladung: () => (standRef.current ? markenLadung(standRef.current) : 0),
+    fertig: tier => {
+      const neu = standRef.current && reinigeKleintier(standRef.current, tier, AKTIVE_REGION, Date.now());
+      if (!neu) return;
+      sichere(neu.stand, teamRef.current);
+      for (const e of neu.ereignisse) meldeBegegnungRef.current(e);
+      setQuittung({ text: `${KREATUREN.get(tier.kreatur)?.stufen[0].name ?? tier.kreatur} gereinigt · Marke ${neu.stand.marke.ladung} von ${markenFassung({ ...standRef.current!, ...neu.stand })}` });
+    },
+  });
+  const { melde: meldeKleintier } = kleintier;
+  const begegne = useCallback((v: Vorkommen, x: number, z: number) => {
+    if (regentenvorbereitung || nordhang?.has(v.id) || auftragstiere.jagd.has(v.kreatur) || !istBefallen(v.id) || !istKleintier(v.kreatur, AKTIVE_REGION)) {
+      return beginneKampf(v, x, z);
+    }
+    meldeKleintier(v.id, v.kreatur, x, z);
+    return false;
+  }, [regentenvorbereitung, nordhang, auftragstiere, istBefallen, beginneKampf, meldeKleintier]);
+  const kleintierangebot = kleintier.anzeige.lage !== 'fern' && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
   const reiseangebot = sichtbaresReiseangebot(uebergang, hinweis,
     !ortHudFrei || !!ortOffen || !!ortAngebot || regentNah || regentenvorbereitung || (diagnose && schalterOffen));
   const reisedialog = reiseanfrage && (reist || reiseanfrage === reiseangebot) ? reiseanfrage : null;
@@ -1940,7 +1965,7 @@ function App() {
         befallen={istBefallen}
         fadenwirt={fadenwirt === 'aktiv' ? MARIONETTE.id : undefined}
         marionettenkampf={weltKampf?.marionette}
-        onBegegnung={beginneKampf}
+        onBegegnung={KLEINTIERE_AN ? begegne : beginneKampf}
         naehe={naehe}
         regent={regent}
         geheilt={!!stand?.geheilt?.includes(REGENT_ID)}
@@ -2193,6 +2218,17 @@ function App() {
               }}>
               {EIMERWORT[eimer.angebot]}
               <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
+            </button>
+          )}
+          {kleintierangebot && (
+            <button ref={kleintierknopf} type="button" disabled={kleintier.anzeige.lage !== 'bereit'} onClick={kleintier.greife}
+              className="brach-knopf haupt" style={{
+                position: 'fixed', left: '50%', transform: 'translateX(-50%)',
+                bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
+              }}>
+              {kleintier.anzeige.lage === 'bereit' ? <>Marke auflegen<span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span></>
+                : kleintier.anzeige.lage === 'haelt' ? 'Stillhalten'
+                  : kleintier.anzeige.lage === 'leer' ? 'Die Marke ist leer' : 'Aufgeschreckt. Kurz warten'}
             </button>
           )}
           {/* Ort in Reichweite. Ein Knopf, kein Automatismus — siehe `Orte` in der Szene. */}

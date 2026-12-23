@@ -2012,6 +2012,14 @@ export const Nahhoehen = z.object({
 }), 'Das Höhenraster braucht je Stützpunkt zwei Bytes.');
 export type Nahhoehen = z.infer<typeof Nahhoehen>;
 
+/** D901: Kleintiere, die die Marke ohne Kampf annehmen (`content/kleintiere.json`). */
+export const Kleintiere = z.object({
+  arten: z.array(Kennung).min(1).describe('Kreatur-IDs'),
+  schrecktempo: z.number().positive().describe('m/s; wer schneller herankommt, schreckt das Tier auf'),
+  beruhigungS: z.number().positive(),
+  dauerS: z.number().positive().describe('so lange hält die Marke'),
+}).strict();
+
 /**
  * Ein verborgener Ort (Story-Bibel v2 §3, D375): kein Auftrag nennt ihn, kein Bewohner erwähnt ihn. Man findet ihn
  * über Gelände, Licht oder ein Fundstück. **Nur Datum** — das Spiel setzt den Verhärteten noch nicht; das Fundstück

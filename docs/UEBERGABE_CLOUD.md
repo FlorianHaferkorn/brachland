@@ -8,6 +8,22 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 21 — Kleintiere (D901), 23.12.2026
+
+**Commit:** Betreff „D901“.
+**Was sich ändert:** Nur mit `?kleintiere=1`, Vorgabe aus. An einem befallenen Hahn, Huhn, Hasen, Murmeltier, Uhu, Marder oder Molch im Tal steht „Marke auflegen“. F oder
+Pad X, zwei Sekunden stillhalten, das Tier ist rein und eine Ladung weg. Wer rennt, schreckt es auf. Hase und Murmeltier brauchen für ihre Aufträge keinen Rundenkampf mehr.
+**Geprüft:** `make check` hier grün, 238 Testbefehle und 5 Tore. In Chromium mit Softwaregrafik am Firnhasen (mit angenommenem Auftrag) und am Sporenhahn: Griff, Meldung, Ladung 3 von 4, Eintrag im
+Spielstand; der Knopf verschwindet danach. Ohne Schalter kein Knopf. Kein Fehler in der Konsole.
+**Nicht geprüft:** Aufschrecken durch Rennen im Browser (nur im Test), Abgabe des Auftrags im Browser, Gamepad, Aussehen, Spielgefühl. Die Figur macht beim Auflegen keine Bewegung.
+**Berührte fremde Dateien:** keine in den Ordnern des Macs. `src/main.tsx`: ein Anschluss, ein Knopf, eine Weiche vor `beginneKampf`.
+**Am M1 zu prüfen** (`?kleintiere=1`):
+1. Im Laufschritt an einen Sporenhahn herangehen, F drücken, stehen bleiben: Wird er sichtbar rein?
+2. Auf einen Hahn zurennen: Steht dort „Aufgeschreckt. Kurz warten“?
+3. Während des Griffs weggehen: Bricht er ab, ohne Ladung zu kosten?
+4. Den Auftrag „Die Zahl am Morgen“ mit zwei Firnhasen erfüllen und abgeben.
+**Bewusst nicht gemacht:** Auftrag `streuner` umgestellt (ändert einen Bestandsauftrag), Kiemenbiber und Moderotter (sie sollen sich wehren, ihre Modelle haben keine Bewegungen). Siehe G-204.
+
 ## Paket 20 — Sudflasche (D900), 23.12.2026
 
 **Commit:** Betreff „D900“.
