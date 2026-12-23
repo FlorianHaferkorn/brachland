@@ -39,7 +39,9 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pageshow', ereignis => seitennavigation.seiteZeigen(ereignis.persisted), { capture: true });
   void starteSpiel(location,
     async () => (await import('./spiel/spielstand.js')).leseWiederaufnahmeRegion(),
-    async region => (await import('./data/inhalte.js')).REGIONEN.has(region),
+    // D827: Hier nur die Dateinamen ansehen. `data/inhalte.js` wertet beim Laden die Region aus der Adresse aus;
+    // vor dem Umstellen der Adresse bliebe das Dokument im Œntal, und der Stand liesse sich nicht fortsetzen.
+    async region => `../content/regions/${region}.json` in import.meta.glob('../content/regions/*.json'),
     (adresse, verlauf) => {
       if (seitennavigation.darfSchreiben()) history.replaceState(verlauf, '', adresse);
     },
