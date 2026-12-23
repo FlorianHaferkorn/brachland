@@ -1,119 +1,239 @@
 ---
-last-reviewed: 2026-12-22
+last-reviewed: 2026-12-23
 shelf-life-days: 60
 ---
-# BRACHLAND — Sprachprobe v1: zehn Bestandstexte, dritte Fassung
+# BRACHLAND — Sprachprobe v1: zehn Bestandstexte, vierte Fassung
 
-> **A-80, wartet auf Flos Urteil.** Die erste Fassung hat Flo am 22.12.2026 abgelehnt: „so spricht man nicht“. Sie steht
-> in der Git-Historie. In `content/` ist nichts geändert. IDs, Ziele, Codes und Hinweise bleiben.
+> **A-80, wartet auf Flos Urteil.** Die ersten drei Fassungen hat Flo abgelehnt („so spricht man nicht“, „muss besser gehen“,
+> „muss viel besser“), sie stehen in der Git-Historie. Am 23.12.2026 hat er zugestimmt, zehn Texte im empfohlenen Ton zu
+> schreiben: „Der Ratscher“ für den Alltag, „Wie im Film“ für Schlüsselszenen. In `content/` ist nichts geändert.
 
-**Was an der ersten Fassung falsch war:** verdrehter Satzbau („Umbringen müssen Sie die nicht“), abgehackte Halbsätze
-(„Ist hin“) und Einzelheiten, die nur originell klingen sollten. Jetzt gilt: ganze, einfache Sätze in normaler Reihenfolge,
-wörtliche Rede in Anführungszeichen, keine Mundart.
+**Lesen:** Zeilen mit Gedankenstrich spricht die Figur, kursiv der Spieler, in Klammern steht, was man sieht.
 
-**Gemessen** mit [`tools/sprechprobe.py`](../../tools/sprechprobe.py), Anteil der Wortfolgen, die in echten Dialogzeilen vorkommen:
-echte Dialoge 71 % (60 Proben), Bestand der zehn Texte 52 %, erste Fassung 43 %, neue Fassung der fünf gesprochenen Texte 71 %.
-Die neuen Texte sind mit Hilfe des Werkzeugs geschrieben, der Wert beweist also nicht, dass sie gut sind.
+**Was neu ist:** Jede Figur will selbst etwas oder weicht etwas aus, nach dem Entwurf der Bewohner (D861). Wege haben Landmarken
+statt Himmelsrichtungen. Ein Gegenleser ohne Vorwissen hat den ersten Entwurf geprüft; danach sind wiederholte Muster (Verbot am
+Anfang, kleines Schlussbild am Ende, Zahl als Aufhänger) weitgehend heraus.
 
-**Dritte Fassung, 22.12.2026.** Auch die zweite reichte Flo nicht („muss besser gehen“). Sie war sprachlich richtig, aber jede Figur
-hielt eine fertige Auftragsansage. Nr. 1 bis 3 sind deshalb kurze Gespräche. Regeln dafür: Die Figur ist mit etwas beschäftigt,
-bittet nebenbei, weicht aus. Der Spieler fragt, was ein Fremder fragen würde. Wörter der Gegend ohne Lautschrift („Viech“, „Stadel“,
-„auf die Nacht“, „ich tät“). Vorbild für das Reden ist Ludwig Thomas „Der Wittiber“ (gemeinfrei), daraus ist nichts übernommen.
-Nr. 4 bis 10 stehen noch in der zweiten Fassung.
+**Neu erfunden:** die Jacke, der Dienstag und der Streit beim Wirt; die Fichtenkeile und das eigroße Glas bei der Schmiedin; der
+umgelegte Zaun bei Tremmel; die Brotzeitdose beim Wart; der Briefkasten; „Baden verboten“.
 
-**Neu erfunden:** der Rucksack, der Dienstag, der Weg des Wirts bis zum Schuppen, das leuchtende Glas beim Bekannten des Vaters.
-**Braucht:** den Gesprächs-Unterbau (ADR-0022), denn ein Auftrag hat heute nur ein Textfeld.
+**Braucht:** Nr. 1 bis 7 brauchen den Gesprächs-Unterbau (ADR-0022), denn ein Auftrag hat heute nur ein Textfeld. Nr. 8 bis 10 passen
+sofort. Bewegungen für Nr. 5 baut der Mac.
 
-## 1. Der Wirt, Auftrag `was-der-tresen-weiss` (Wirtshaus)
+## 1. Der Wirt (Wirtshaus, Der Ratscher)
+
+Auftrag `was-der-tresen-weiss`
 
 **Vorher:** Der letzte hier hat vom Absetzbecken geredet und kam nicht wieder. Gehen Sie über den Hang nach Nordwesten zur Feldscheune am Waldrand, dann nordostwärts zum Schuppen am Nordufer. Von dort geht es nordwestwärts zum Absetzbecken. Gehen Sie vom Südostufer ins Wasser, bis Sie die Tafel lesen können. Ich zahle in Tee.
 
-**Dritte Fassung** (kursiv spricht der Spieler):
+**Jetzt:**
 
-— Sie wollen aber nicht auch zum Absetzbecken.
+— Zu ist. Um sechs mache ich auf. Ja, jetzt kommen Sie halt rein und machen Sie die Tür zu, es zieht.
 
-*Wieso auch?*
+*Bekomme ich was zu trinken?*
 
-— Letzte Woche war einer da. Hat seinen Tee getrunken und die ganze Zeit von einer Tafel geredet, die da im Wasser liegt. Auf die Nacht wollte er wieder da sein. Das war am Dienstag.
+— Vor sechs gibt es nichts, sonst hocken mir um drei schon alle da. Einen Tee können Sie haben, der kostet nichts. Aufpassen, der Henkel ist locker.
 
-*Hat keiner nach ihm geschaut?*
+*Wem gehört die Jacke da?*
 
-— Doch, ich. Bis zum Schuppen. Weiter bin ich nicht.
+— Die ist von einem, der ist draußen am Absetzbecken. Da liegt eine Tafel im Wasser, eine große, und wir streiten schon ewig, was draufsteht. Der eine sagt, die ist von der Gemeinde, der andere sagt, vom Werk, und einer hat erst jetzt mitgekriegt, dass wir überhaupt ein Becken haben, und der wohnt seit vierzig Jahren da. Da hab ich halt gesagt, dann soll einer hinschwimmen und nachschauen, dann ist eine Ruhe.
 
-*Wie komme ich da hin?*
+*Und?*
 
-— Über den Hang, bis am Wald ein Stadel kommt. Da runter ans Wasser, zum Schuppen. Gleich dahinter ist es. Und schauen Sie, was auf der Tafel steht. Ich tät schon gern wissen, wegen was der da raus ist. Sein Rucksack steht noch bei mir hinten.
+— Und am Dienstag ist er hin.
 
-## 2. Die Schmiedin, Auftrag `der-kern-im-stau` (Arbeit)
+*Heute ist Freitag.*
+
+— Das weiß ich schon, was heute ist.
+
+*Wie kommt man da hin?*
+
+— Über den Hang, bis am Waldrand die Feldscheune kommt. Von da runter ans Wasser zum Schuppen, und gleich dahinter ist das Becken. Sie müssen auf der Schuppenseite reingehen, da kommt man an die Tafel hin.
+
+## 2. Die Schmiedin (Arbeit)
+
+Auftrag `der-kern-im-stau`
 
 **Vorher:** Das Ding im Stauwehr hat ein Herz aus Glas und Draht. Mein Vater hat so eins gesehen, bei einem, der das Zeichen am Arm trug wie Sie. Wenn es liegt, bringen Sie mir, was in ihm leuchtet. Ich fasse es in Harz, und Ihr Arm tut den Rest. Fragen Sie mich nicht, wie. Ich will es gar nicht wissen.
 
-**Dritte Fassung** (kursiv spricht der Spieler):
+**Jetzt:**
 
-— Moment, ich kann jetzt nicht loslassen. So. Was haben Sie da am Arm?
+— Fichte. Jetzt schauen Sie sich das an, der hat den Stiel mit Fichte verkeilt. Das hält doch keinen Tag.
 
-*Das ist angewachsen.*
+*Ich hätte eine Klinge zum Schärfen.*
 
-— Lassen Sie mal sehen. Mein Vater hat einen gekannt, der hat auch so was gehabt. Der hat sich da immer was drangehalten, aus Glas, mit lauter Draht drin. Geleuchtet hat das.
+— Legen Sie sie zu den anderen. Was haben Sie denn da am Arm?
 
-*Hat das geholfen?*
+*Das war schon immer da.*
 
-— Das weiß ich nicht, da war ich vielleicht sechs. Aber das Viech im Stauwehr hat was in der Brust, das leuchtet genauso. Wenn Sie mir das rausholen, gieß ich es Ihnen in Harz, dann hält es. Rein geh ich da nicht.
+— Das ist genietet, das war nicht schon immer da. Aber sauber gemacht. Mein Vater hat einen gekannt, der hat auch so eins gehabt. Der hat sich ein Glas hingehalten, da war Draht drin, und danach ist es ihm besser gegangen. Ich hab das als Kind einmal gesehen, da bin ich gleich wieder raus.
 
-## 3. Tremmel, Auftrag `streuner` (Arbeit)
+*Was für ein Glas?*
+
+— Mei, ein Glas halt, so groß wie ein Ei. Das Vieh im Stauwehr soll auch eins haben, in der Brust. Wenn Sie da sowieso hinwollen, bringen Sie mir das mit. Aber in einem Stück! Dann gieße ich es in Harz, dass der Draht nicht bricht, und Sie können es hinhalten.
+
+*Und wie komme ich da dran?*
+
+— Da fragen Sie die Falsche. Ich mache Hacken.
+
+## 3. Tremmel (Arbeit)
+
+Auftrag `streuner`
 
 **Vorher:** Drei Sporenhähne gehen nachts an die Silage. Ich verlange nicht, dass Sie sie umbringen — nur dass sie merken, dass hier jemand wohnt. Danach kommen sie nicht wieder.
 
-**Dritte Fassung** (kursiv spricht der Spieler):
+**Jetzt:**
 
-— Sie, halten Sie da mal mit. Die ganze Plane ist wieder auf. Drei Sporenhähne waren das. Die kommen jetzt jede Nacht.
+— Gut, dass Sie da sind. Halten Sie mal.
 
-*Was wollen die da drin?*
+*Ich wollte eigentlich nur nach dem Weg fragen.*
 
-— Ans Futter wollen sie. Und wo Luft hinkommt, schimmelt es mir weg. Gestern bin ich raus mit der Gabel. Der eine hat mich bloß angeschaut.
+— Ja, gleich. Am Rand, und fest. Jetzt ist da wieder die ganze Nacht Luft drangekommen, das kann ich alles auf den Mist fahren.
 
-*Ich kann sie erschlagen.*
+*Wer macht denn so was?*
 
-— Von mir aus. Wenn Sie sie bloß verjagen, ist mir das auch recht. Hauptsache, die kommen nicht wieder. Sonst hab ich im Februar nichts mehr zum Füttern.
+— Sporenhähne. Drei sind es. Ein normaler Gockel schläft um die Zeit, aber die nicht, die kommen, sobald es dunkel ist, seit hinten der Zaun liegt. Den wollte ich im Herbst schon richten. Ein bisschen weiter rüber. Ja, da.
 
-## 4. Fundstück `absetzbecken` (Schild)
+*Soll ich die erschlagen?*
 
-**Vorher:** Eine Emailletafel, mit der Schrift nach oben im Schlamm. ABSETZBECKEN 4 — ZULAUF NUR NACH FREIGABE. Darunter, in anderer Schrift und tiefer eingeschlagen: FREIGABE ERFOLGT SELBSTTÄTIG AB 09/41. Die Zahl ist nachträglich überschlagen worden. Es ist nicht zu erkennen, was vorher dastand.
+— Von mir aus reicht es, wenn die einmal richtig erschrecken. Ich war gestern mit der Gabel draußen, da hat der eine kurz geschaut und dann weitergefressen.
 
-**Neu:** Eine Emailletafel im Schlamm, die Schrift nach oben. ABSETZBECKEN 4. ZULAUF NUR NACH SCHRIFTLICHER FREIGABE DER BETRIEBSLEITUNG. Darunter nachträglich eingeschlagen: FREIGABE ERFOLGT SELBSTTÄTIG AB 09/41. Unter der Zahl steckt eine ältere, die man nicht mehr lesen kann.
+*Und wo kommen die her?*
 
-## 5. Fundstück `stauwehr` (Beobachtung)
+— Genau da, wo Sie stehen.
 
-**Vorher:** Das Wasser steht seit dem Frühjahr. Es steht nicht, weil jemand gestaut hat. Es steht, weil etwas darin liegt, das nicht weg will.
+## 4. Die Alte am Zaun (ausweichend)
 
-**Neu:** Das Wasser steht seit dem Frühjahr so hoch, dabei hat keiner das Wehr zugemacht. Da unten liegt etwas Großes. Die Äste, die angeschwommen kommen, treiben drum herum.
+Auftrag `was-im-heft-steht`
 
-## 6. Fundstück `schoepfwerk` (Arbeitsbuch)
+**Vorher:** In der Kirche am Nordhang liegt ein Heft, in dem einer zählt wie ich. Das Zählen hat er von mir, das andere nicht. Lesen Sie die letzte Seite und sagen Sie mir, ob meine Zahl darin vorkommt. Seinen Namen brauche ich nicht zu hören.
 
-**Vorher:** In einer Blechdose am Grabenrand, trocken geblieben. 4. November: Pumpe läuft, Pegel fällt nicht. 6. November: Pumpe läuft, Pegel steigt. 9. November: Habe die Pumpe abgestellt, um zu hören, was da gegen sie arbeitet. Man hört es besser, wenn sie aus ist. Es atmet ein, wenn wir auspumpen.
+**Jetzt:**
 
-**Neu:** 4. November: Pumpe läuft, Pegel fällt nicht. 6. November: Pumpe läuft, Pegel steigt. Sieb geputzt, war aber nicht verstopft. 9. November: Pumpe ausgemacht. Da unten atmet etwas. Wenn wir pumpen, holt es Luft. Morgen gehe ich mit der Lampe runter. Der Bub bleibt zu Hause.
+— Gehen Sie ein Stück auf die Seite, Sie stehen mir genau davor.
 
-## 7. Ort `dorf-wirt`, bei Tag (Wirtshaus)
+*Vor was?*
 
-**Vorher:** Er wischt den Tresen, an dem seit Wochen keiner sitzt. Wer fragt, was es gibt, bekommt die Antwort, dass es das nicht mehr gibt.
+— Vor den Hasen. Siebzehn. Gestern waren es mehr, aber gestern war auch kein Wind.
 
-**Neu:** Er wischt den Tresen, obwohl keiner da ist. „Bier hab ich keins mehr“, sagt er. „Schnaps auch nicht. Sie können sich aber gern hinsetzen. Nur nicht auf den Stuhl am Fenster, der ist kaputt.“
+*Wofür zählen Sie die?*
 
-## 8. Ort `terrasse-saal` (Hinweis)
+— Das mache ich schon immer. Früher hab ich es auch aufgeschrieben, aber das geht nicht mehr, ich sehe bloß noch in die Weite gut. Jetzt schreibt es ein anderer auf. Das Heft liegt drüben in der Kirche am Nordhang, im Opferstock. Da wirft ja keiner mehr was rein, höchstens Schrauben.
 
-**Vorher:** Pritschen in zwei Reihen, wo einmal Stühle standen. An der Tür hängt eine Liste, wer wann am Wasser wacht. Ein Platz ist frei. Niemand fragt, für wie lange. Der Wirt gegenüber weiß, wo die Pegellatte steht.
+*Wer schreibt das auf?*
 
-**Neu:** Wo früher Stühle waren, stehen jetzt Pritschen in zwei Reihen. An der Tür hängt eine Liste, wer wann am Wasser Wache hat. Am Donnerstag fehlt noch einer. Eine Pritsche ist frei. Wo die Pegellatte steht, weiß der Wirt gegenüber.
+— Dem hab ich das Zählen einmal gezeigt. Könnten Sie da hinten reinschauen, auf der letzten Seite? Ob von meinen Zahlen welche dabei sind. Für mich ist das zu weit.
 
-## 9. Wanderfigur `pegelwartin`, Altes Dorf (Trauer)
+*Soll ich ihm was ausrichten?*
+
+— Nein. Der ist da nie, wenn man kommt.
+
+## 5. Der Bursche (Schlüsselszene, Wie im Film)
+
+Auftrag `wer-wirklich-kommt`
+
+**Vorher:** Mein Bruder ist den Uferweg hinunter, mit dem Spieß vom Vater. Die Füchse sind seiner Spur nachgegangen, nicht unserer. Am Hangweg steht ein Stadel, auf halbem Weg zum Wehr. Sehen Sie nach, ob im Heu einer gelegen hat.
+
+**Jetzt:**
+
+*(Er steht an der Hangkante und schaut hinunter. Im Wasser schlägt etwas. Er hebt die Hand, man soll still sein.)*
+
+— Haben Sie das gehört?
+
+*Das war ein Ast.*
+
+— Ja. Kann sein.
+
+*Warten Sie auf jemanden?*
+
+— Nein. Also, mein Bruder ist den Uferweg runter, aber der kommt schon wieder. Der hat den Spieß vom Vater dabei. Ich hab ihm den noch geschliffen, am Abend vorher.
+
+*Wann war das?*
+
+— Vor drei Tagen.
+
+*(Pause. Unten schlägt es wieder. Diesmal sagt er nichts.)*
+
+— In der Nacht sind die Füchse die Straße rauf, bis vor die Tür. Und dann sind sie umgedreht und auch da runter.
+
+*Wo könnte er sein?*
+
+— Über dem Uferweg steht ein Stadel, auf halbem Weg zum Wehr. Da liegt Heu drin. Wenn es ihm zu spät geworden ist, dann hat er da geschlafen, das hätte ich auch so gemacht. Das sieht man ja, wenn im Heu einer gelegen ist.
+
+*Kommen Sie mit?*
+
+— Ich? Nein, das geht nicht, ich muss ja, wenn er kommt, und dann ist keiner da.
+
+## 6. Der Förster (Arbeit)
+
+Auftrag `ein-schwieriger-nachbar`
+
+**Vorher:** Drei Keiler gehen durch den Hangwald und reißen auf, was ich setze. Schießen will ich sie nicht, der Wald merkt sich das. Nehmen Sie ihnen ab, was sie treibt. Dann gebe ich Ihnen das Halfter und sage Ihnen, wo das letzte Tier vom Hof steht.
+
+**Jetzt:**
+
+— Sehen Sie die Stecken da? Da waren gestern überall Tannen dran.
+
+*Rehe?*
+
+— Rehe beißen die Spitzen ab, die graben nichts aus. Das sind Keiler, drei, und alle miteinander. So was hab ich noch nie gesehen, ein Keiler geht für sich.
+
+*Dann schießen Sie sie doch.*
+
+— Das hat man früher gemacht. Da war es danach wochenlang still im Hang, das muss ich nicht noch einmal haben. Eine gesunde Sau wühlt auch, aber die geht irgendwann wieder. Die drei hören nicht auf, das kommt vom Befall. Kriegt man den mit dem Ding da raus, das Sie am Arm haben?
+
+*Wenn sie mich hinlassen.*
+
+— Dann machen Sie das. Ich hab noch ein Halfter daheim hängen, das können Sie haben, und ich sage Ihnen auch, wo das Ross dazu herumläuft. Das ist das letzte vom Hof, aber das lässt keinen mehr hin.
+
+## 7. Der Wart vom Bruch (einer, der gern redet)
+
+Auftrag `was-noch-drin-liegt`
+
+**Vorher:** Im unteren Stollen liegt unser Geschirr, Seil und Eisen, hinter der Mauer. Die Stange für den Schlussstein hat der, der jetzt am Bruchweg sitzt und Wegzoll nimmt. Er war mein Vorarbeiter. Sehen Sie nach, ob die Mauer noch hält.
+
+**Jetzt:**
+
+— Grüß Gott! Der Bruch ist zu, seit achtzehn Jahren schon, aber anschauen können Sie ihn gern, da kommt ja sonst keiner.
+
+*Und was machen Sie dann hier?*
+
+— Ich bin der Wart. In der Früh gehe ich einmal außen herum, dann mache ich Brotzeit, dann gehe ich noch einmal, und wenn ein Stein auf dem Weg liegt, dann tu ich den weg, das glauben Sie gar nicht, was da im Frühjahr alles runterkommt.
+
+*Haben Sie hier noch Werkzeug? Ein Seil?*
+
+— Ein Seil, ja freilich, Seil und Eisen, das liegt alles im unteren Stollen. Wir haben am Freitag gesagt, das räumen wir am Montag aus, und am Montag hat es geheißen, zumauern, und zwar gleich. Meine Brotzeitdose ist auch noch drin.
+
+*Bekommt man die Mauer auf?*
+
+— Mit der Stange. Da ist oben ein Schlussstein, wenn der heraußen ist, geht der Rest auch. Aber die Stange hat mein Vorarbeiter mitgenommen, der sitzt jetzt am Bruchweg und kassiert von jedem, der durchwill. Der hat mir früher die Schicht eingeteilt! Schauen Sie halt einmal, ob die Mauer überhaupt noch hält. Außen herum geht es bei mir, aber da hinunter mag das Knie nicht.
+
+## 8. Die Pegelwartin (Schlüsselszene, Trauer)
+
+Wanderfigur, Altes Dorf
 
 **Vorher:** Sie steht im Schlamm vor einem Haus und hat die Tür noch nicht aufgemacht. Die Wasserlinie geht ihr bis zur Schulter. Sie sagt: Es ist weg. Mehr wollte ich nicht. Fragen Sie mich nicht, was jetzt wächst.
 
-**Neu:** Sie steht vor einem Haus im Schlamm. An der Wand sieht man noch, wie hoch das Wasser war, es ging ihr bis zur Schulter. „Jetzt ist es weg“, sagt sie. „Das wollte ich ja.“ Sie hat den Schlüssel in der Hand. „Ich geh da gleich rein. Gehen Sie ruhig schon weiter.“
+**Jetzt:**
 
-## 10. Ende „Es soll werden wie früher“, drittes Bild
+Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis zu ihrer Schulter. „Da hat der Briefkasten gehangen“, sagt sie. Hinter dem Fenster ist alles grün zugewachsen. „Ich hab gemeint, wenn es einmal weg ist …“ Sie putzt den Schlüssel am Ärmel ab. „Gehen Sie da drüben, da ist es trockener.“
 
-**Vorher:** Auf der Terrasse wird gesät. Es wächst, was in den Säcken war, und nur das. Im August kommt der Kalk, wie früher. Im September kommt die Rechnung, wie früher.
+## 9. Pumpentagebuch (Arbeitsbuch)
 
-**Neu:** Auf der Terrasse wird wieder gesät. Es wächst das, was in den Säcken war, und sonst nichts. Im August wird gekalkt, so wie früher. Im September kommt die Rechnung.
+Fundstück `schoepfwerk`
+
+**Vorher:** In einer Blechdose am Grabenrand, trocken geblieben. 4. November: Pumpe läuft, Pegel fällt nicht. 6. November: Pumpe läuft, Pegel steigt. 9. November: Habe die Pumpe abgestellt, um zu hören, was da gegen sie arbeitet. Man hört es besser, wenn sie aus ist. Es atmet ein, wenn wir auspumpen.
+
+**Jetzt:**
+
+Ein Heft in einer Blechdose am Grabenrand, trocken geblieben. 4. November: Pumpe läuft seit 6 Uhr, Pegel gleich. 6. November: Pumpe läuft, Pegel 4 cm höher. Sieb ausgebaut, war sauber. 9. November: Pumpe um 14 Uhr abgestellt, am Schacht gehorcht. Geräusch von unten, gleichmäßig, wie Schnaufen. Pumpe wieder an, Schnaufen wird tiefer, Pegel steigt. Diesel reicht noch bis Donnerstag.
+
+## 10. Emailletafel (Schild)
+
+Fundstück `absetzbecken`
+
+**Vorher:** Eine Emailletafel, mit der Schrift nach oben im Schlamm. ABSETZBECKEN 4 — ZULAUF NUR NACH FREIGABE. Darunter, in anderer Schrift und tiefer eingeschlagen: FREIGABE ERFOLGT SELBSTTÄTIG AB 09/41. Die Zahl ist nachträglich überschlagen worden. Es ist nicht zu erkennen, was vorher dastand.
+
+**Jetzt:**
+
+Auf dem Grund liegt eine Emailletafel, die Schrift nach oben. ABSETZBECKEN 4. EINLEITEN NUR NACH SCHRIFTLICHER FREIGABE DURCH DIE BETRIEBSLEITUNG. BADEN VERBOTEN. Darunter ist ein Blech angenietet: FREIGABE ERFOLGT SELBSTTÄTIG AB 09/41. Die Zahl ist über eine ältere geschlagen, die man nicht mehr lesen kann.
