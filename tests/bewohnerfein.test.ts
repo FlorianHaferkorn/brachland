@@ -1,0 +1,60 @@
+/** D929: Bursche, Wirt und die Alte hinter `?heldfein=1`: nah und fern gegen Skelett, Namen, Kleidung und Bewegungen, die das Spiel erwartet. Die Magd prüft `magdfein.test.ts`. */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'meshoptimizer';
+import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, bindeAnSkelett, legeGestaltAn, nutzeSchattenhuelle } from '../src/spieler/held.js';
+import { GETEILTE_BILDER } from '../src/scenes/nahfigur.js';
+import { baueLidschlag } from '../src/spieler/lidschlag.js';
+import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
+
+const ORDNER = process.env.FIGUREN ?? 'public/figuren/held';
+const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+lader.register(parser => { parser.loadTextureImage = async () => new THREE.Texture(); return { name: 'Netzprobe' }; });
+const lade = (p: string) => lader.parseAsync(Uint8Array.from(readFileSync(p)).buffer, '');
+const netzeVon = (o: THREE.Object3D) => { const l: THREE.SkinnedMesh[] = []; o.traverse(n => { if (n instanceof THREE.SkinnedMesh) l.push(n); }); return l; };
+const { animations } = await lade('public/figuren/held/held-clips.glb'), p = new THREE.Vector3();
+
+/** Strahl von vorn: x, y in der Bindepose und das Netz, das dort liegen muss. Haut im Ausschnitt, an Hals und Händen, sonst Kleidung. */
+const FIGUREN: Record<string, { datei: string; treffer: (readonly [number, number, 'Kopf' | 'Magd_Kleid_Feet'])[] }> = {
+  bursche: { datei: 'm-bursche', treffer: [[0, 1.42, 'Kopf'], [0, 1.2, 'Magd_Kleid_Feet'], [.12, 1.3, 'Magd_Kleid_Feet'], [-.1, .7, 'Magd_Kleid_Feet'], [.1, .06, 'Magd_Kleid_Feet']] },
+  wirt: { datei: 'm-wirt', treffer: [[0, 1.51, 'Kopf'], [0, 1.2, 'Magd_Kleid_Feet'], [.13, 1.2, 'Magd_Kleid_Feet'], [-.1, .7, 'Magd_Kleid_Feet'], [.1, .06, 'Magd_Kleid_Feet']] },
+  alte: { datei: 'w-alte', treffer: [[0, 1.48, 'Kopf'], [0, 1.2, 'Magd_Kleid_Feet'], [.12, 1.2, 'Magd_Kleid_Feet'], [0, .6, 'Magd_Kleid_Feet'], [.1, .06, 'Magd_Kleid_Feet']] },
+};
+/** Bilder einer Datei: Name und Prüfsumme. */
+const bilderVon = (f: string) => { const r = readFileSync(f), n = r.readUInt32LE(12), j = JSON.parse(r.subarray(20, 20 + n).toString()); return new Map<string, string>(j.images.map((q: { name: string; bufferView: number }) => { const v = j.bufferViews[q.bufferView], o = 28 + n + (v.byteOffset ?? 0); return [q.name, createHash('sha1').update(r.subarray(o, o + v.byteLength)).digest('hex')]; })); };
+{ // Geteilt wird nach Namen: Dahinter muss in jeder Datei dasselbe Bild stehen.
+  const magd = bilderVon('public/figuren/held/w-magd-fein.glb');
+  for (const { datei } of Object.values(FIGUREN)) for (const name of GETEILTE_BILDER) assert.equal(bilderVon(`${ORDNER}/${datei}-fein.glb`).get(name), magd.get(name), `${datei}: ${name} weicht ab`);
+}
+for (const [figur, { datei, treffer }] of Object.entries(FIGUREN)) {
+  const wahl = bewohnerWahl(figur, 0, undefined, 'dorf-' + figur)!; assert.equal(bewohnerNahPfad(wahl), null, 'ohne Schalter bleibt die leichte Gestalt'); assert.match(bewohnerPfad(wahl), /-leicht\.glb$/);
+  const { scene } = await lade(`${ORDNER}/${datei}-fein.glb`); legeGestaltAn(scene, { ...wahl, haar: 'Long' });
+  const netze = netzeVon(scene), sichtbar = netze.filter(o => o.visible), dreiecke = sichtbar.reduce((s, o) => s + o.geometry.index!.count / 3, 0);
+  assert.equal(new Set(netze.map(o => o.skeleton)).size, 1, figur + ': eine Knochenpalette');
+  assert.deepEqual(sichtbar.map(o => o.name).sort(), ['Haar_Long', 'Kopf', 'Magd_Kleid_Feet'], figur);
+  assert(dreiecke > 40_000 && dreiecke <= 76_000, `${figur}: ${dreiecke} Dreiecke`);
+  for (const o of netze) { const g = o.geometry.getAttribute('skinWeight'); for (let i = 0; i < g.count; i++) assert(Math.abs(g.getX(i) + g.getY(i) + g.getZ(i) + g.getW(i) - 1) < .02, `${figur} ${o.name} Gewichtssumme`); }
+  const huelle = netze.find(o => o.name === 'Schattenhuelle')!; assert(huelle.geometry.index!.count / 3 <= 4000); assert(nutzeSchattenhuelle(scene, 1)); assert.deepEqual(netze.filter(o => o.castShadow).map(o => o.name), ['Schattenhuelle']);
+  assert(baueLidschlag(scene, () => 0), figur + ': Lidschluss fehlt'); assert(baueSohlenkontakt(scene), figur + ': Sohlenkontakt findet keine Stiefel');
+
+  scene.updateMatrixWorld(true); const strahl = new THREE.Raycaster(), fest = sichtbar.filter(o => !o.name.startsWith('Haar_'));
+  for (const [x, y, soll] of treffer) { strahl.set(new THREE.Vector3(x, y, -1), new THREE.Vector3(0, 0, 1)); assert.equal(strahl.intersectObjects(fest, false)[0]?.object.name, soll, `${figur} bei ${x}/${y}`); }
+  // Hosenbeine: Der Stoff hing im ersten Zuschnitt am andern Bein und stand beim Gehen in Zacken.
+  if (figur !== 'alte') { const o = sichtbar.find(n => n.name === 'Magd_Kleid_Feet')!, g = o.geometry, P = g.getAttribute('position'), J = g.getAttribute('skinIndex'), W = g.getAttribute('skinWeight'), namen = o.skeleton.bones.map(b => b.name); let fremd = 0;
+    for (let i = 0; i < P.count; i++) { if (P.getY(i) > .7) continue; const seite = P.getX(i) < 0 ? '_r' : '_l'; for (let k = 0; k < 4; k++) if (W.getComponent(i, k) > .05 && namen[J.getComponent(i, k)]!.endsWith(seite)) fremd++; } assert.equal(fremd, 0, `${figur}: ${fremd} Ecken hängen am andern Bein`); }
+
+  const mixer = new THREE.AnimationMixer(scene);
+  for (const [name, unten] of [['Idle', .03], ['Walk', .08], ['Gruss', .03]] as const) {
+    const clip = animations.find(c => c.name === name)!; assert(clip, name); mixer.stopAllAction(); mixer.clipAction(clip).reset().play(); let tief = Infinity;
+    for (const t of [0, .33, .66]) { mixer.setTime(t * clip.duration); scene.updateMatrixWorld(true); let tiefste = Infinity;
+      for (const o of sichtbar) for (let i = 0; i < o.geometry.attributes.position!.count; i += 7) { o.getVertexPosition(i, p).applyMatrix4(o.matrixWorld); assert(p.y > -.12 && p.y < 2.1 && Math.hypot(p.x, p.z) < 1.2, `${figur} ${name} ${o.name}: ${p.toArray()}`); tiefste = Math.min(tiefste, p.y); }
+      tief = Math.min(tief, Math.abs(tiefste)); }
+    assert(tief < unten, `${figur} ${name}: Sohle ${tief.toFixed(3)} m über dem Boden`);
+  }
+  const fern = (await lade(`${ORDNER}/${datei}-fern.glb`)).scene, leicht = netzeVon(fern).sort((a, b) => a.name < b.name ? -1 : 1); assert.deepEqual(leicht.map(o => o.name), ['Fernfigur_Feet', 'Schattenhuelle']);
+  assert(leicht[0]!.geometry.index!.count / 3 <= 9000); assert(baueSohlenkontakt(fern), figur + ': Sohlenkontakt fern'); assert(bindeAnSkelett((await lade(`${ORDNER}/${datei}-fein.glb`)).scene, fern), figur + ': Knochen fehlen');
+  console.log(`✓ ${figur}: ${dreiecke} Dreiecke, ${sichtbar.length} Netze, Schattenhülle ${huelle.geometry.index!.count / 3}, fern ${leicht[0]!.geometry.index!.count / 3}`);
+}

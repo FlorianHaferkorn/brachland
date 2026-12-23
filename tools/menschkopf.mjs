@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { KRANZ } from './haarbau.mjs';
 
 export const MPFB = process.env.MPFB ?? join(homedir(), 'Library/Application Support/Blender/5.2/extensions/user_default/mpfb/data');
 const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -45,6 +46,13 @@ export const FIGUREN = {
   magd: { alt: .62, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/magd.json', iris: { innen: [92, 58, 28], aussen: [58, 40, 24], leder: [134, 118, 110] },
     // Haar streng zurück, wenig Welle, graue Strähnen, grosser Knoten auf Augenhöhe. Ansatz an beiden Bildern gemessen, wie `ANSATZ` in `haarbau.mjs`.
     mimik: ['Lippen'], haar: { kappe: .16, stapel: .45, hub: .5, voll: .5, welle: .42, je: 11, ab: .42, lang: .6, kraus: 150, wurzel: .16, ruhig: .7, ohr: 9, grau: .3, scheitel: 3, luft: 0, ansatz: [[0, 72, -7], [15, 72, -9], [30, 68, -12], [41, 63, -16], [50, 56, -21], [56, 42, -24], [60, 29, -27], [63, 16, -32], [65, 3, -41], [67, -9, -56]], knoten: { mass: [1.05, 1.05, 1.1], schub: [0, .034, .004] } } },
+  // D929: noch ohne eigene Kleidung und Körper. `kranz` = kurzes Haar (`haarkurz.mjs`), sonst Frisur mit Knoten.
+  bursche: { alt: .1, geschlecht: 'male', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/bursche.json', halskorn: .45, straehnen: 21, stich: [.95, .7, .59], ohr: { 'trans-down': 0.35, 'wing-incr': 0.92, 'scale-vert-decr': 0.44 }, iris: { innen: [98, 101, 97], aussen: [60, 62, 60], leder: [146, 128, 120] },
+    haar: { kranz: [[60, -21], [77, -21], ...KRANZ.slice(2)], lang: [.062, .022, .008], stand: [.024, .007, .0015], wirr: .42, locke: .7, legen: .55, kamm: [-.8, 0, -.3], breit: .0056, karten: 1650, ansatz: [[0, 79, -12], [14, 78, -12], [28, 75, -15], [42, 69, -21], [53, 62, -28], [61, 53, -35], [65, 43, -39], [67, 28, -40], [70, 19, -49], [70, 4, -54], [71, -11, -57], [71, -19, -62]] } }, // Spitzen gemessen, Wurzeln 5 mm darüber
+  wirt: { alt: .75, geschlecht: 'male', kraft: 'averagemuscle', gewicht: 'maxweight', netz: 'assets/kopf/wirt.json', halskorn: .3, stich: [.88, .62, .54], ohr: { 'trans-down': 0.41, 'wing-incr': 0.97, 'scale-vert-incr': 0.05 }, iris: { innen: [84, 63, 47], aussen: [60, 47, 38], leder: [150, 130, 120] },
+    haar: { kranz: [[60, -20], [77, -20], ...KRANZ.slice(2)], lang: [.062, .036, .014], stand: [.013, .0085, .003], wirr: .3, zurueck: 1, kamm: [-.55, 0, 0], grau: .5, tief: .62, karten: 1650, ansatz: [[0, 88, -20], [14, 88, -22], [28, 85, -34], [42, 79, -45], [53, 72, -58], [61, 64, -61], [65, 49, -51], [66, 34, -43], [68, 21, -44], [70, 11, -48], [73, -3, -55], [74, -16, -58]] } }, // gemessen: Geheimratsecken bis 6 cm hinter die Pupille
+  alte: { alt: 1, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/alte.json', halskorn: .45, zeichnung: 1, stich: [.95, .685, .58], ohr: { 'trans-down': 0.37, 'wing-incr': 0.72, 'scale-vert-incr': 0.01 }, iris: { innen: [104, 98, 88], aussen: [82, 76, 70], leder: [153, 132, 122] },
+    haar: { hell: 1, kappe: .16, stapel: .45, hub: .55, voll: .5, welle: .5, je: 11, ab: .42, lang: .6, kraus: 80, wurzel: .16, ruhig: .7, ohr: 9, saum: 110, scheitel: 3, luft: 0, ansatz: [[0, 84, -14], [14, 83, -15], [28, 80, -20], [42, 77, -27], [51, 71, -32], [58, 59, -34], [63, 47, -36], [65, 36, -38], [68, 26, -42], [70, 12, -50], [72, -3, -54], [73, -17, -57]], knoten: { mass: [1, 1, 1.05], schub: [0, .02, .004] } } },
 };
 export const NAME = process.env.FIGUR ?? 'brachgaengerin', FIGUR = FIGUREN[NAME]; assert(FIGUR, 'Unbekannte Figur ' + NAME);
 /** Ecken, an denen zwei Bildinseln zusammenstossen: Lidkante (Gesicht/Lidtasche) und Lippenlinie (Gesicht/Mundhöhle). */
@@ -52,7 +60,7 @@ function saum(n) {
   const wo = u => u[0] > .63 && u[1] > .14 ? 'gesicht' : u[0] > .7 ? 'mund' : u[0] < .16 ? 'lid' : 'hals', an = new Map();
   for (const f of n.koerper) n.F[f].forEach((i, j) => (an.get(i) ?? an.set(i, new Set()).get(i)).add(wo(n.T[n.FT[f][j]])));
   const mit = (a, b) => [...an].filter(([, s]) => s.has(a) && s.has(b)).map(([i]) => i); n.insel = f => wo(n.T[n.FT[f][0]]);
-  n.lidkante = mit('gesicht', 'lid'); n.lippen = mit('gesicht', 'mund'); assert(n.lidkante.length > 40 && n.lippen.length > 20, 'Säume im Grundnetz');
+  n.lidkante = mit('gesicht', 'lid').filter(i => Math.abs(n.P[i][0]) > .05); /* Am Nacken stösst eine Ecke in der Körpermitte an beide Bildinseln, bei der Alten galt sie als Lidwinkel. */ n.lippen = mit('gesicht', 'mund'); assert(n.lidkante.length > 40 && n.lippen.length > 20, 'Säume im Grundnetz');
 }
 /** Kopfform für einen Plan. Ergebnis: `P` in mm, `koerper` die Flächennummern von Kopf, Hals und Ausschnitt. */
 export function formeKopf(plan = FIGUR) {
@@ -61,6 +69,8 @@ export function formeKopf(plan = FIGUR) {
   const s = n.massstab = 31 / Math.abs(L[0]); n.P = n.V.map(v => [v[0] * s, (v[1] - L[1]) * s, (v[2] - L[2] - .12) * s]);
   n.koerper = n.F.map((_, i) => i).filter(i => n.G[i] === 'body' && n.F[i].every(j => n.P[j][1] > -262 && Math.abs(n.P[j][0]) < 125));
   if (plan.netz) for (const [i, p] of Object.entries(JSON.parse(readFileSync(plan.netz, 'utf8')).P)) n.P[i] = p;
+  // Der Löser lässt die Ohren aus (die Google-Fläche hat keine brauchbaren), sie lagen flach am Kopf. `ohr` = Anteile der Ohrformen von MPFB, an der Vorderansicht gemessen (D929).
+  for (const [name, t] of Object.entries(plan.ohr ?? {})) for (const s of ['l', 'r']) for (const [i, d] of ziel(`ears/${s}-ear-${name}`)) n.P[i] = n.P[i].map((v, k) => v + t * n.massstab * d[k]);
   saum(n); return n;
 }
 
@@ -131,7 +141,7 @@ export function baueKopf(alt, plan = FIGUR) {
   const formen = MIMIK.map(name => { const X = P.map(p => [...p]); if (name === 'BlickHoch') for (const i of lidweg.keys()) X[i] = X[i].map((v, k) => v - .25 * (zuPlan[i][k] - v)); // Das Oberlid folgt dem Blick.
     for (const [z, t] of Object.entries(AUSDRUCK[name] ?? {})) for (const [i, d] of ziel('expression/units/caucasian/' + z)) { const w = t * n.massstab / 1000; X[i][0] -= w * d[0]; X[i][1] += w * d[1]; X[i][2] -= w * d[2]; } return X; });
   // Unnötiges fällt weg: tiefe Lidtaschen und die Mundhöhle hinter den Lippen.
-  const lippenZ = Math.min(...n.lippen.map(i => n.P[i][2])), flaechen = n.koerper.filter(f => { const z = Math.min(...n.F[f].map(i => n.P[i][2])), art = n.insel(f); return art === 'lid' ? n.F[f].some(i => n.lidkante.some(j => laenge(sub(n.P[i], n.P[j])) < 2.4)) : art === 'mund' ? z > lippenZ - 3 : !n.F[f].every(i => { const [, y, t] = n.P[i]; return y > 88 || t < -95 && y > 5; }); }); // Scheitel und Hinterkopf liegen unter der Haarkappe
+  const lippenZ = Math.min(...n.lippen.map(i => n.P[i][2])), flaechen = n.koerper.filter(f => { const z = Math.min(...n.F[f].map(i => n.P[i][2])), art = n.insel(f); return art === 'lid' ? n.F[f].some(i => n.lidkante.some(j => laenge(sub(n.P[i], n.P[j])) < 2.4)) : art === 'mund' ? z > lippenZ - 3 : plan.haar?.kranz || !n.F[f].every(i => { const [, y, t] = n.P[i]; return y > 88 || t < -95 && y > 5; }); }); // Scheitel und Hinterkopf liegen unter der Haarkappe. Kurzes Haar hat keine, dort trägt die Kopfhaut den dunklen Grund (D929).
   const F = flaechen.map(f => n.F[f]), FU = flaechen.map(f => n.FT[f]), U = n.T.map((_, i) => uv(i)), a1 = teile(F, P), z1 = teile(F, zuPlan), u1 = teile(FU, U, false), a2 = teile(a1.F, a1.X), z2 = teile(z1.F, z1.X), N = eckennormalen(a2.F, a2.X), NZ = eckennormalen(z2.F, z2.X), F2 = formen.map(X => { const a = teile(F, X), b = teile(a.F, a.X); return { X: b.X, N: eckennormalen(b.F, b.X) }; });
   // Fein nur, wo die Kante es braucht: sichtbares Gesicht und Ohr mit Kanten über 3 mm.
   const fein = flaechen.map((f, q) => { const p = n.F[f].map(i => n.P[i]), m = [0, 1, 2].map(k => p.reduce((s, v) => s + v[k] / 4, 0)), kante = Math.max(...p.map((v, j) => laenge(sub(v, p[(j + 1) % 4])))); return n.insel(f) === 'gesicht' && m[2] > -62 && m[1] < 74 && m[1] > -122 && kante > (Math.abs(m[0]) < 34 && m[1] > -95 && m[1] < 26 ? 3.2 : 5.4); });
