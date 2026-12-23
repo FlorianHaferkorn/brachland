@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AUFTRAEGE, BEWOHNER, GESPRAECHE, ORTE, STUECK } from '../data/inhalte.js';
 import type { Fassung, Gespraechsantwort } from '../data/schema.js';
-import { lage as auftragslage, type Taten } from '../spiel/auftraege.js';
+import { lage as auftragslage, werteZiel, type Taten } from '../spiel/auftraege.js';
 import { getrunken, schuetteAus, stelleHin, wasserlage, weichtVor } from '../spiel/eimer.js';
 import { erwartetSpieler, stehtBeimWolf, stueckausgang, uebergabeziel, wolfUnterwegs, wolfWeichtVor, type Muldenstand } from '../spiel/stueck.js';
 import type { Spielstand } from '../spiel/spielstand.js';
@@ -76,6 +76,7 @@ export function benutzeBewohner(p: {
       welt: { fragmente: s?.fragmente ?? [], regenten: s?.regenten ?? [], geheilt: s?.geheilt ?? [], auftraege: s?.auftraege ?? {},
         besiegt: s?.besiegt ?? [], gereinigt: s?.gereinigt ?? [], begegnungen: s?.begegnungen ?? [] },
       auftrag: a => { const x = AUFTRAEGE.find(y => y.id === a); return x && s ? auftragslage(x, s.auftraege, taten) : 'gesperrt'; },
+      erreicht: a => { const x = AUFTRAEGE.find(y => y.id === a); return !!x && werteZiel(x.ziel, taten).erfuellt; },
       gedaechtnis: vonBewohner(s?.bewohner, id), andere: x => vonBewohner(standRef.current?.bewohner, x),
       tag, jetztMs: Date.now(), waffe: LAGE.waffe, tut: ort?.tut ?? 'stehen', platz: ort?.platz,
     };

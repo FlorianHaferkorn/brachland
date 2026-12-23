@@ -3,7 +3,7 @@
   "ort": "werk-schichtbuch",
   "gespraech": "werkstor",
   "fenster": true,
-  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen aus D1105.",
   "tempo": {
     "leer": 1.2,
     "beladen": 0.96
@@ -74,7 +74,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "Im Buch gibt es eine Spalte für Verletzte. Muss ich die ausfüllen?"
+          "sagt": "War das einer von den Hunden? Sagen Sie es mir lieber gleich."
         }
       ]
     },
@@ -84,16 +84,28 @@
           "art": "auftrag",
           "auftrag": "was-im-stau-liegt",
           "lage": "abgeholt"
+        },
+        {
+          "art": "pause",
+          "minTage": 1
         }
       ],
       "zeilen": [
         {
-          "sagt": "Der Zulauf hat heute gestimmt. Zweimal hintereinander!"
+          "sagt": "Vorhin war ich am Zulauf. Der geht immer noch in die richtige Richtung."
         }
       ]
     },
     {
       "wenn": [
+        {
+          "art": "nicht",
+          "b": {
+            "art": "auftrag",
+            "auftrag": "die-runde",
+            "lage": "abgeholt"
+          }
+        },
         {
           "art": "tageszeit",
           "von": 0.76,
@@ -102,7 +114,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "Jetzt kommt keiner mehr. Ich bleibe noch bis zur vollen Stunde."
+          "sagt": "Auf den Hund warte ich noch. Der müsste gleich an der Halle sein."
         }
       ]
     }

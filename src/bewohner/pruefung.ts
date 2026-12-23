@@ -26,7 +26,7 @@ function bedingungen(b: Bestand, wenn: readonly Bewohnerbedingung[] | undefined,
       return v === undefined ? name : v;
     };
     if (x.art === 'finde') { const f = id('fragmente', x.fragment); if (f !== null && !b.fragmente.has(f)) melde(`${wo}: Fragment „${f}“ fehlt`); }
-    if (x.art === 'auftrag') { const a = id('auftraege', x.auftrag); if (a !== null && !b.auftraege.has(a)) melde(`${wo}: Auftrag „${a}“ fehlt`); }
+    if (x.art === 'auftrag' || x.art === 'erreicht') { const a = id('auftraege', x.auftrag); if (a !== null && !b.auftraege.has(a)) melde(`${wo}: Auftrag „${a}“ fehlt`); }
     if ((x.art === 'regent' || x.art === 'heile') && !b.regenten.has(x.regent)) melde(`${wo}: Regent „${x.regent}“ fehlt`);
     if (x.art === 'ausgang' && bezuege?.begegnungen[x.begegnung] === undefined) melde(`${wo}: Begegnung „${x.begegnung}“ steht nicht in bezuege`);
     else if (x.art === 'ausgang') { const t = bezuege!.begegnungen[x.begegnung]; if (t !== null && !b.begegnungen.has(t)) melde(`${wo}: Tier „${t}“ fehlt`); }

@@ -3,7 +3,7 @@
   "ort": "filzenkontor-schreiberin",
   "gespraech": "schreiberin",
   "fenster": true,
-  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen aus D1105.",
   "tempo": {
     "leer": 1.2,
     "beladen": 0.96
@@ -111,7 +111,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "Gehen Sie bitte links vorbei. Rechts muss ich noch zählen."
+          "sagt": "Bei Kammer neun steht Vormittag und Nachmittag. Beides geht nicht."
         }
       ]
     }

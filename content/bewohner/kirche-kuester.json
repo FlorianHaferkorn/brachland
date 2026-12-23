@@ -3,7 +3,7 @@
   "ort": "kirche-kuester",
   "gespraech": "kuester",
   "fenster": true,
-  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen aus D1105.",
   "tempo": {
     "leer": 1,
     "beladen": 0.8
@@ -94,11 +94,15 @@
           "art": "auftrag",
           "auftrag": "einmal-laeuten",
           "lage": "abgeholt"
+        },
+        {
+          "art": "pause",
+          "minTage": 1
         }
       ],
       "zeilen": [
         {
-          "sagt": "Haben Sie es gehört? Es war, also, es war zweimal. Mir ist das Seil ausgekommen."
+          "sagt": "Geläutet hab ich. Es war, also, es war zweimal, mir ist das Seil ausgekommen."
         }
       ]
     },
@@ -112,7 +116,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "Nicht da herein, bitte, da hab ich gerade gekehrt."
+          "sagt": "Jetzt ist der Eimer schon wieder voll. Und der Wind geht auch wieder herüber."
         }
       ]
     }

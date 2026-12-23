@@ -697,6 +697,8 @@ const Einzelbedingung = z.discriminatedUnion('art', [
   /** Spieltage seit dem letzten Gespräch. Vor dem ersten Gespräch nie wahr. */
   z.object({ art: z.literal('pause'), minTage: z.number().min(0) }).strict(),
   /** Tageszeit 0…1 zyklisch, `von` einschließlich, `bis` ausschließlich. */
+  /** D1106: Ist das Ziel dieses Auftrags schon erreicht, auch wenn noch niemand darum gebeten hat? Gerechnet wie der Auftrag selbst. */
+  z.object({ art: z.literal('erreicht'), auftrag: z.string() }).strict(),
   z.object({ art: z.literal('tageszeit'), von: z.number().min(0).max(1), bis: z.number().min(0).max(1) }).strict(),
   z.object({ art: z.literal('taetigkeit'), eine: z.array(Taetigkeit).min(1) }).strict(),
   z.object({ art: z.literal('platz'), platz: z.string() }).strict(),

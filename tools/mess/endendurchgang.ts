@@ -2,7 +2,7 @@
  * Durchgang im Browser vom Spielbeginn bis zu jedem der drei Enden (D1104).
  *
  *     npx vite build --outDir .cache/dist-lauf --emptyOutDir
- *     node --import tsx tools/mess/endendurchgang.ts [--ende vollenden] [--dist .cache/dist-lauf]
+ *     node --import tsx tools/mess/endendurchgang.ts [--ende vollenden] [--ab 1] [--weiter] [--dist .cache/dist-lauf]
  *
  * Echt bedient werden: Figurwahl, Gespräche, Fundstücke, Reinigen am Regentenort, Speichern und Laden, Entscheidung und
  * Abspann. Übersprungen werden Wege, Kämpfe und die Reise zwischen den Karten: Die Figur wird versetzt, ein Kampfausgang
@@ -10,7 +10,8 @@
  * Aussehen oder Bildrate. Läuft ohne Grafikkarte. Kein Teil von `make check`: Es braucht einen Bau und einen Browser.
  *
  * Je Ende drei Etappen, eine je Karte, jede in einem eigenen Prozess (`ladeGehwelt` verträgt nur eine Karte). Jede beginnt
- * mit dem gespeicherten Stand der vorigen. Ablage: `.cache/endendurchgang/<ende>/`.
+ * mit dem gespeicherten Stand der vorigen; `--ab 1` setzt nach der ersten Karte fort,
+ * `--weiter` zusätzlich nach dem letzten geschafften Schritt. Ablage: `.cache/endendurchgang/<ende>/`.
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -85,7 +86,7 @@ const WEGE: Record<string, Etappe[]> = {
 };
 
 const ENDEN_IDS = ['zurueckdrehen', 'uebernehmen', 'vollenden'] as const;
-const { values: wahl } = parseArgs({ options: { ende: { type: 'string' }, etappe: { type: 'string' }, dist: { type: 'string', default: '.cache/dist-lauf' } } });
+const { values: wahl } = parseArgs({ options: { ende: { type: 'string' }, etappe: { type: 'string' }, ab: { type: 'string', default: '0' }, weiter: { type: 'boolean', default: false }, dist: { type: 'string', default: '.cache/dist-lauf' } } });
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 const ablage = (ende: string) => `.cache/endendurchgang/${ende}`;
 
@@ -93,10 +94,10 @@ if (wahl.etappe === undefined) {
   // Die drei Enden laufen nebeneinander, ihre Etappen nacheinander.
   const namen = wahl.ende ? [wahl.ende] : Object.keys(WEGE);
   const laufe = (ende: string, i: number) => new Promise<number>(ok => spawn(process.execPath,
-    ['--import', 'tsx', process.argv[1], '--ende', ende, '--etappe', String(i), '--dist', wahl.dist!], { stdio: 'inherit' }).on('exit', c => ok(c ?? 1)));
+    ['--import', 'tsx', process.argv[1], '--ende', ende, '--etappe', String(i), '--dist', wahl.dist!, ...(wahl.weiter && i === Number(wahl.ab) ? ['--weiter'] : [])], { stdio: 'inherit' }).on('exit', c => ok(c ?? 1)));
   const ergebnis = await Promise.all(namen.map(async ende => {
     mkdirSync(ablage(ende), { recursive: true });
-    for (let i = 0; i < WEGE[ende].length; i++) if (await laufe(ende, i)) return `${ende}: ABBRUCH in Etappe ${i + 1}`;
+    for (let i = Number(wahl.ab); i < WEGE[ende].length; i++) if (await laufe(ende, i)) return `${ende}: ABBRUCH in Etappe ${i + 1}`;
     return `${ende}: durchgespielt`;
   }));
   console.log('\n' + ergebnis.join('\n'));
@@ -112,8 +113,9 @@ const welt = await ladeGehwelt(etappe.region);
 const ENDEN = endenImAschefeld(Enden.parse(lies('content/enden.json')));
 const LEUTE = new Map(readdirSync('content/bewohner').filter(f => f.endsWith('.json')).map(f => Bewohner.parse(lies('content/bewohner/' + f))).map(b => [b.ort, b]));
 
-const start: Spielstand | null = nr ? lies(`${ablage(ende)}/${nr - 1}.json`) : null;
-if (start) {
+const zwischen: { schritt: number; stand: Spielstand } | null = wahl.weiter ? lies(`${ablage(ende)}/${nr}-zwischen.json`) : null;
+const start: Spielstand | null = zwischen?.stand ?? (nr ? lies(`${ablage(ende)}/${nr - 1}.json`) : null);
+if (start && !zwischen) {
   start.region = etappe.region;
   const bei = etappe.schritte[0], b = 'wer' in bei ? LEUTE.get(bei.wer)! : undefined;
   start.position = [...meter(Object.values(b!.plaetze)[0].ort)] as [number, number];
@@ -196,20 +198,36 @@ async function rede(seite: Seite, wer: string, ziele: [Tat, string][]) {
     rest = await einGespraech(seite, wer, rest);
   }
   const soll = new Map(ziele.map(([tat, id]) => [id, tat === 'annehmen' ? 'angenommen' : 'abgeholt']));
-  await warte(`Spielstand: ${JSON.stringify([...soll])}`, async () => { const s = await stand(seite); return [...soll].every(([id, l]) => s.auftraege[id] === l); }, 20);
+  await warte(`Spielstand: ${JSON.stringify([...soll])}`, async () => { const s = await stand(seite); return [...soll].every(([id, l]) => s.auftraege[id] === l); }, 60);
   melde(`  im Spielstand: ${[...soll].map(x => x.join(' ')).join(', ')}`);
 }
 async function einGespraech(seite: Seite, wer: string, ziele: readonly [Tat, string][]): Promise<readonly [Tat, string][]> {
   const d = Gespraech.parse(lies(`content/gespraeche/${LEUTE.get(wer)!.gespraech}.json`));
   let da = false;
-  // Wer unterwegs ist, ist beim Ankommen schon weiter. Das Versetzen sichert den Stand, der nächste Blick kennt also die neue Uhr.
-  for (let n = 0; n < 8 && !da; n++) {
-    await versetze(seite, platzVon(wer, (await stand(seite)).bewohner?.uhr ?? .26), 2);
-    da = await warte(wer, () => ortsknopf(seite, wer), 9).then(() => true, () => false);
+  // Wer unterwegs ist, ist beim Ankommen schon weiter, und die Uhr im Spielstand geht nach. Darum abwechselnd dort suchen, wo er
+  // nach der Uhr ist, und an seinen Plätzen warten.
+  const orte = Object.values(LEUTE.get(wer)!.plaetze).map(p => meter(p.ort));
+  for (let n = 0; n < 4 + 2 * orte.length && !da; n++) {
+    await versetze(seite, n % 2 ? orte[(n >> 1) % orte.length] : platzVon(wer, (await stand(seite)).bewohner?.uhr ?? .26), 2);
+    da = await warte(wer, async () => await legeWeg(seite) && await ortsknopf(seite, wer), 9).then(() => true, () => false);
   }
   assert(da, `${wer} ist nicht ansprechbar`);
   await klickeOrt(seite, wer);
   let rest = ziele, zuletzt = '';
+  // Kein Anliegen fürs Gespräch: Dann steht der Auftrag im Ortsfenster, wie ohne Bewohner.
+  const [tat, id] = ziele[0], titel = lies(`content/auftraege/${id}.json`).titel, knopf = tat === 'annehmen' ? 'Annehmen' : 'Abschließen';
+  const fenster = await warte(`Gespräch oder Ortsfenster bei ${wer}`, () => seite.evaluate(([titel, knopf]: string[]) => {
+    if (document.querySelector('[data-knoten]')) return 'gespraech';
+    const b = [...document.querySelectorAll('[role=dialog] button')].find(x => x.textContent === knopf && x.parentElement!.textContent!.startsWith(titel)) as HTMLElement | undefined;
+    b?.click();
+    return b ? 'fenster' : null;
+  }, [titel, knopf]), 40);
+  if (fenster === 'fenster') {
+    await warte(`${titel} im Ortsfenster`, async () => (await stand(seite)).auftraege[id] === (tat === 'annehmen' ? 'angenommen' : 'abgeholt'), 60);
+    await warte('Ortsfenster zu', async () => { await seite.keyboard.press('Escape'); return seite.evaluate(() => !document.querySelector('#ort-dialog-titel')); }, 40);
+    melde(`${wer}: im Ortsfenster „${titel}“ ${tat}`);
+    return ziele.slice(1);
+  }
   const weg: string[] = [];
   for (let n = 0; n < 60; n++) {
     const jetzt = await warte(`Gespräch mit ${wer} nach ${weg.join(' → ') || 'dem Ansprechen'}`, () => seite.evaluate((alt: string) => {
@@ -236,16 +254,22 @@ async function einGespraech(seite: Seite, wer: string, ziele: readonly [Tat, str
   return rest;
 }
 
+/**
+ * Auch an Regenten und Bewohnern liegen Fundstücke; ihr Text geht von selbst auf und verdeckt den Knopf. Kommt ein Escape
+ * zu viel, steht stattdessen das Feldbuch offen, auch das wird geschlossen.
+ */
+async function legeWeg(seite: Seite): Promise<boolean> {
+  const offen = await seite.evaluate(() => { if (document.querySelector('.feldbuch-register')) return true; const d = document.querySelector('#fundtext-titel'); return !!d && getComputedStyle(d).visibility === 'visible'; });
+  if (offen) await seite.keyboard.press('Escape');
+  return !offen;
+}
 async function lese(seite: Seite, id: string) {
   const f = lies(`content/fragmente/${id}.json`);
   await versetze(seite, meter(f.ort), 0);
   await warte(`Fundstück ${id}`, () => seite.evaluate((t: string) => { const d = document.querySelector('#fundtext-titel') as HTMLElement | null;
     return !!d && d.textContent === t && getComputedStyle(d).visibility === 'visible'; }, f.titel), 60);
   // Bei zwei Bildern je Sekunde nimmt das Fenster die Taste erst nach ein paar Bildern an: Wie ein Spieler noch einmal drücken.
-  await warte('Fundstück weggelegt', async () => {
-    await seite.keyboard.press('Escape');
-    return seite.evaluate(() => getComputedStyle(document.querySelector('#fundtext-titel')!).visibility === 'hidden');
-  }, 40);
+  await warte('Fundstück weggelegt', () => legeWeg(seite), 40);
   await warte(`${id} im Stand`, async () => (await stand(seite)).fragmente.includes(id), 20);
   melde('Fundstück: ' + f.titel);
 }
@@ -254,12 +278,11 @@ async function reinige(seite: Seite, id: string) {
   const r = lies(`content/regenten/${id}.json`);
   await versetze(seite, meter(r.ort), 6);
   const b = seite.getByRole('button', { name: /Mit Reinkulturen reinigen/ });
-  await b.waitFor({ timeout: 60_000 });
+  await warte('Knopf zum Reinigen', async () => await legeWeg(seite) && await b.isVisible(), 60);
   await seite.screenshot({ path: `${ablage(ende)}/${nr}-${id}.png` });
   await b.click();
   const s = await warte(id + ' geheilt', async () => { const x = await stand(seite); return x.geheilt.includes(id) && x; }, 40);
   assert(r.reinkulturen.every((k: string) => !s.beutel[k]), 'Die Proben sind verbraucht');
-  await seite.keyboard.press('Escape');
   melde(`${r.name} mit den drei Proben gereinigt`);
 }
 
@@ -267,7 +290,7 @@ async function entscheide(seite: Seite, id: (typeof ENDEN_IDS)[number]) {
   const vorher = await stand(seite), offen = endenlage(ENDEN, vorher).filter(l => l.offen).map(l => l.ende.id);
   assert(offen.includes(id), `${id} steht nicht offen, sondern ${offen.join(', ') || 'nichts'}`);
   await versetze(seite, meter(ENDEN.ort.ort), 1.5);
-  await warte(ENDEN.ort.name, () => ortsknopf(seite, ENDEN.ort.id), 40);
+  await warte(ENDEN.ort.name, async () => await legeWeg(seite) && await ortsknopf(seite, ENDEN.ort.id), 40);
   await klickeOrt(seite, ENDEN.ort.id);
   const dialog = seite.getByRole('dialog', { name: ENDEN.ort.name });
   await dialog.getByText(ENDEN.ort.offen, { exact: true }).waitFor();
@@ -299,11 +322,13 @@ try {
   await warte('Spielstand', async () => !!(await stand(seite))?.held);
   await figurVon(seite);
   melde(start ? 'Stand der vorigen Etappe geladen' : 'Neues Spiel begonnen');
-  for (const s of etappe.schritte) {
+  for (const [i, s] of etappe.schritte.entries()) {
+    if (zwischen && i < zwischen.schritt) continue;
     if ('wer' in s) await rede(seite, s.wer, s.ziele);
     else if ('fund' in s) await lese(seite, s.fund);
     else if ('reinige' in s) await reinige(seite, s.reinige);
     else await entscheide(seite, s.ende);
+    writeFileSync(`${ablage(ende)}/${nr}-zwischen.json`, JSON.stringify({ schritt: i + 1, stand: await stand(seite) }));
   }
   assert.deepEqual(fehler, [], 'Fehler auf der Seite');
   await seite.evaluate(() => window.dispatchEvent(new Event('pagehide')));
