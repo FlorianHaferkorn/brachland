@@ -213,6 +213,40 @@ const FAELLE: Record<string, () => Promise<void>> = {
     for (const [n, d] of Object.entries(nah)) assert(d < 2.4, `${n} ${d}`);
     await hoere(s);
   },
+  /** D876: Abends am Bach gewartet: Sie geht heim, statt zu verschwinden. Im Haus wird nichts übergeben, das geht am Morgen. */
+  async nacht() {
+    const mehr = { gereinigt: [STUECK.wolf.id], fragmente: ['eimer-am-becken'], auftraege: { [STUECK.auftrag.id]: 'angenommen' as const }, eimer: { wo: 'hand' as const, fuellung: .7 } };
+    const a = await lade(stand(.875, m([47.732692, 12.080581]), kennt('mulde-zugesagt'), mehr), 'stueck=1&tierfein=1');
+    let vor = await lage(a), sprung = 0;
+    for (let i = 0; i < 150; i++) {
+      await a.waitForTimeout(500);
+      const p = (await lage(a))!;
+      sprung = Math.max(sprung, Math.hypot(p.x - vor!.x, p.z - vor!.z));
+      if (i % 10 === 0) melde('Magd', p);
+      if (i === 6) await a.screenshot({ path: ablage + '/nacht-heimweg.png' });
+      vor = p;
+      if (!p.sichtbar) break;
+    }
+    const tuer = m(MAGD.plaetze.schuppen.ort);
+    melde('Größter Schritt je 0,5 s', sprung.toFixed(2), 'zuletzt', vor);
+    assert.equal(vor!.sichtbar, false); assert(sprung < 2, 'sie springt'); assert(Math.hypot(vor!.x - tuer[0], vor!.z - tuer[1]) < 1.5, 'verschwindet nicht an der Tür');
+    await a.context().close();
+    const s = await lade(stand(.97, [tuer[0] - 1, tuer[1] - 2], kennt('mulde-zugesagt'), mehr), 'stueck=1&tierfein=1');
+    await sprichAn(s); assert.equal(await hoere(s, undefined, 'nacht-schuppen'), 'rein-nachts');
+    await s.keyboard.press('Escape'); await dialogVon(s).waitFor({ state: 'hidden' });
+    const g = await gedaechtnis(s); assert.equal(g?.merker?.['wolf-rein'], undefined);
+    await s.context().close();
+    // Am nächsten Morgen steht sie wieder am Bach und nimmt ihn an.
+    const [x, z] = m(MAGD.plaetze[STUECK.uebergabe.platz].ort), f = await lade(stand(1.27, [x - 2, z + 2], g, mehr), 'stueck=1&tierfein=1');
+    await sprichAn(f); assert.equal(await hoere(f, undefined, 'nacht-am-morgen'), 'nach-rein');
+  },
+  /** D877: Bach von Süden, Magd und Alte an ihren Plätzen. Für das Bildpaar. */
+  async plaetze() {
+    const s = await lade(stand(.3, [-57, 33], kennt()), 'stueck=1&tierfein=1');
+    await s.waitForTimeout(4000);
+    melde('Magd', await lage(s), 'Alte', await lage(s, 'dorf-alte'));
+    await s.screenshot({ path: `${ablage}/plaetze-${wahl.dist}.png` });
+  },
   /** D869: Der Bursche läuft bis zu den Spuren mit. */
   async geleit() {
     const weg = STUECK.geleit!.weg.map(m), s = await lade(stand(.4, [weg[0][0] + 2, weg[0][1] + 2], kennt('mulde-zugesagt'),

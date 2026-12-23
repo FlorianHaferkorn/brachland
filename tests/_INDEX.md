@@ -251,7 +251,7 @@ owns: *.test.ts
 | `endwirt-abnahme.test.mjs` | Endwirt-Prüfer mit bestätigter Zielaufschaltung, Siegmeldung, Schreibung beim Rückzug, geschütztem Platz und V1-Archivmigration. Läuft in `npm test` ohne Browser. |
 | `altstaende.test.mjs` | D712 · Lesbare frühere Spielstände, neue Versionen und konkurrierender Import oder Neustart. |
 | `spielweg.test.mjs` | D644 · Eingaben im Browsergang, Lesehalte, Kurs- und Stillstandskontrolle. |
-| `oental-antritt.test.ts` | D644 · Gelände, begehbare Korridore und Reihenfolge der Interaktionen im Œntal. |
+| `oental-antritt.test.ts` | D644 · Gelände, begehbare Korridore und Reihenfolge der Interaktionen im Œntal; Hang, Wasser und Hindernisse an Plätzen und Wegen der Leute am Bach (D877). |
 | `torfspur.test.mjs` | D618 · Zuordnung von Bildzeiten zu Geländegrenzen und Schreibvorgängen. |
 | `fahlmoos-heilweg.test.ts` | D613 · Früher Kartenfund, früher Sieg, Abholungen bei Hinterauer und Rückkehr. |
 | `auftragspeilung.test.ts` | D613 · Abholbereite Aufträge und Kartenwechsel. |
