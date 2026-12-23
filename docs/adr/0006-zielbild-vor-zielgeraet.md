@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-11-21
+last-reviewed: 2026-12-23
 shelf-life-days: 365
 ---
 # ADR-0006 — Zielbild vor Zielgerät: der Look wird in Blender festgelegt, das Handy ist nachrangig
@@ -67,3 +67,10 @@ haben das Projekt messbar gemacht — und sie halten es jetzt unter dem Anspruch
 Ein Render ist ein Standbild unter Cycles. Was er nicht beweisen kann: Bildrate, Bewegung,
 Sicht aus jeder Richtung (N3). Der Render legt Licht, Palette, Werteaufbau und Motiv-Gattung
 fest; ob die Engine es hält, entscheidet Stufe 2 am Spielbild.
+
+## Nachtrag 23.12.2026 (D754): Tagesstimmung
+
+Die Tagesstimmung ist nicht mehr `zielbild` (Goldnebel, Sonne 42°/13°), sondern `klartag`: Sonne 120°/24,5°, wie sie bei
+47,7° Nord zur Tagundnachtgleiche steht, neutraleres Fülllicht, Dunst erst ab 45 m, Blau zwischen den Wolken. Vorlage sind
+die freigegebenen Zielbilder D373 und D386. Flo am 22.12.2026: „Ja, übernehmen“, nach Standbildern von Hof und Stauwehr.
+Ein Urteil in Bewegung steht aus. `zielbild` bleibt als Messstimmung und mit `?taglicht=0` erhalten.

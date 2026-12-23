@@ -59,7 +59,7 @@ for (const [name, tempo] of [['gehend', 4.5], ['rennend', RENNEN]] as const) {
 }
 // D856: Kein Ruck und keine Wende in einem Bild, auch bei Ecken, Halt, Umkehr und auf dem Weg zum Platz.
 {
-  const s = { x: 0, z: 0 }, b = neuerBegleiter(0, 6); let phase: Begleitphase = 'folgt', ruck = 0, dreht = 0, quer = 0, welle = 0;
+  const s = { x: 0, z: 0 }, b = neuerBegleiter(0, 6); let phase: Begleitphase = 'folgt', ruck = 0, dreht = 0, quer = 0, welle = 0, flieh = 0;
   const weg: [number, number, number][] = [[14, 1.4, 0], [12, 4.2, 20], [12, RENNEN, 20], [8, RENNEN, 110], [5, 0, 110], [14, RENNEN, 290], [5, 0, 290], [30, 0, -1]];
   for (const [dauer, v, grad] of weg) for (let i = 0; i < dauer / DT; i++) {
     const g = grad * Math.PI / 180, vor = { ...b };
@@ -67,12 +67,14 @@ for (const [name, tempo] of [['gehend', 4.5], ['rennend', RENNEN]] as const) {
     else phase = begleitschritt(b, phase, { spieler: [s.x, s.z], ziel: [s.x, s.z], platz: [s.x + 6, s.z], blick: -1.83, anweg: [], leute: () => [], sieht: () => true }, DT);
     const d = Math.hypot(b.x - vor.x, b.z - vor.z), ab = b.blick - vor.blick, schief = Math.atan2(vor.x - b.x, vor.z - b.z) - b.blick;
     ruck = Math.max(ruck, Math.abs(b.tempo - vor.tempo) / DT); dreht = Math.max(dreht, Math.abs(Math.atan2(Math.sin(ab), Math.cos(ab))) / DT);
+    flieh = Math.max(flieh, Math.abs(Math.atan2(Math.sin(ab), Math.cos(ab))) / DT * d / DT);
     if (d > 0.01) quer = Math.max(quer, Math.abs(Math.atan2(Math.sin(schief), Math.cos(schief))));
     // Gleichmässiges Gehen der Figur, gleichmässiges Tempo des Tiers (die letzten zwei Sekunden der ersten Strecken).
     if (v > 0 && grad < 100 && i * DT > dauer - 2) welle = Math.max(welle, Math.abs(b.tempo - v));
   }
   pruefe('läuft an und bremst wie ein Tier', ruck <= BEGLEITER.bremse + 0.01, `${ruck.toFixed(1)} m/s²`);
   pruefe('wendet nicht in einem Bild', dreht <= BEGLEITER.dreht + 0.01, `${dreht.toFixed(1)} rad/s`);
+  pruefe('D963: Fliehkraft in der Kurve bleibt unter 1,7 g', flieh < 17, `${flieh.toFixed(1)} m/s²`);
   pruefe('läuft nie quer oder rückwärts', quer < 1.2, `${(quer * 57.3).toFixed(0)}°`);
   pruefe('hält ihr Tempo ohne Wellen', welle < 0.1, `${welle.toFixed(2)} m/s`);
   pruefe('kommt am Platz an und schaut, wohin er soll', phase === 'steht' && b.tempo === 0, phase);

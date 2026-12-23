@@ -18,7 +18,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import sharp from 'sharp';
 import * as THREE from 'three';
 
-const [ein, aus, hautwert = '.28', haarfarbe = '#3a2f27'] = process.argv.slice(2);
+const [ein, aus, hautwert = '.28', haarfarbe = '#4c443d'] = process.argv.slice(2);
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(ein); await doc.transform(dequantize());
@@ -28,10 +28,10 @@ const huelle = knoten('Schattenhuelle'); assert(huelle, 'Keine Schattenhülle');
 
 const linear = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, LUM = [.2126, .7152, .0722], hell = f => f[0] * LUM[0] + f[1] * LUM[1] + f[2] * LUM[2];
 const farbe = c => new THREE.Color(c).toArray(), haut = new THREE.Color('#e8bda0').lerp(new THREE.Color('#4e3224'), Number(hautwert)).toArray(), haar = farbe(haarfarbe);
-const MITTEL = .22, klemme = (v, a, b) => Math.min(b, Math.max(a, v));
+const MITTEL = .22, AUSGLEICH = [1, 1.28, 1.42] /* wie `HAUT_AUSGLEICH` in held.ts (D925) */, klemme = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Hautton wie im Kopfatlas: Zeichnung der Vorlage bleibt, Helligkeit kommt vom gewählten Ton. */
 function hautton(f) {
-  const l = hell(f), z = [1.7, .85, .46], ton = haut.map((h, k) => h * (.2 + .8 * klemme(f[k] / Math.max(l, .015) / z[k], 0, 3))), n = hell(haut) / Math.max(hell(ton), .001), m = klemme(l / MITTEL, .04, 1.8);
+  const l = hell(f), z = [1.7, .85, .46], ton = haut.map((h, k) => h * (.2 + .8 * klemme(f[k] / Math.max(l, .015) / z[k], 0, 3)) * AUSGLEICH[k]), n = hell(haut) / Math.max(hell(ton), .001), m = klemme(l / MITTEL, .04, 1.8);
   return ton.map(t => t * n * m);
 }
 const bild = async (t, w, h) => { const { data, info } = await sharp(Buffer.from(t.getImage())).resize(w, h, { fit: 'fill' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return (u, v) => { const x = klemme(Math.floor((u - Math.floor(u)) * info.width), 0, info.width - 1), y = klemme(Math.floor((v - Math.floor(v)) * info.height), 0, info.height - 1), i = 4 * (y * info.width + x); return [linear(data[i]), linear(data[i + 1]), linear(data[i + 2]), data[i + 3] / 255]; }; };

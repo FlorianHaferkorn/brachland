@@ -1,0 +1,36 @@
+{
+  "kirchen": [
+    {
+      "name": "Pfarrkirche Mariä Himmelfahrt, Brannburg",
+      "gebaeudeIndex": 3,
+      "osmEcke": [47.7395946, 12.0913397],
+      "schiff": { "giebel": [10, 1], "ende": [2, 5], "chor": [3, 4], "wand": 9.2, "neigung": 48 },
+      "anbauten": [[6, 7, 8, 9]],
+      "turm": { "kante": [12, 13], "helm": "spitz", "schaft": 0.54, "portal": true }
+    },
+    {
+      "name": "St. Margarethen",
+      "gebaeudeIndex": 4,
+      "osmEcke": [47.7253085, 12.0856388],
+      "schiff": { "giebel": [5, 6], "ende": [7, 0], "chor": [8, 9], "wand": 6.4, "neigung": 47 },
+      "anbauten": [],
+      "turm": { "kante": [2, 3], "helm": "treppengiebel", "schaft": 0.68, "portal": false }
+    },
+    {
+      "name": "Mariahilf und St. Johann Nepomuk am Nordhang",
+      "gebaeudeIndex": 102,
+      "osmEcke": [47.7490146, 12.0776392],
+      "schiff": { "giebel": [7, 6], "ende": [0, 5], "chor": [], "wand": 5.6, "neigung": 46 },
+      "anbauten": [[1, 2, 3, 4]],
+      "turm": { "reiter": 2.3, "helm": "spitz", "schaft": 0.68, "portal": false }
+    },
+    {
+      "name": "St. Ägidius",
+      "gebaeudeIndex": 657,
+      "osmEcke": [47.7356637, 12.1078919],
+      "schiff": { "giebel": [0, 1], "ende": [6, 7], "chor": [], "wand": 5.8, "neigung": 46 },
+      "anbauten": [],
+      "turm": { "kante": [3, 4], "helm": "spitz", "schaft": 0.56, "portal": false }
+    }
+  ]
+}

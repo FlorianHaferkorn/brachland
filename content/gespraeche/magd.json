@@ -21,7 +21,8 @@
     "eimer-unterwegs": "Gesagt, er habe unterwegs gelegen (Lüge).",
     "eimer-geschwiegen": "Den Eimer hingestellt und nichts gesagt.",
     "wasser-weg": "Der Brachgänger hat das Wasser vor ihr ausgeschüttet.",
-    "traegt-mit": "Der Spieler trägt ihr am Morgen den Eimer, sie geht neben ihm her (D870)."
+    "traegt-mit": "Der Spieler trägt ihr am Morgen den Eimer, sie geht neben ihm her (D870).",
+    "eimer-steht": "Sie hat den kleinen Eimer nach dem Reinigen hingestellt bekommen, voll oder fast leer."
   },
   "einstiege": [
     {
@@ -199,6 +200,27 @@
         }
       ],
       "knoten": "wasser-nachgereicht"
+    },
+    {
+      "wenn": [
+        {
+          "art": "wasser",
+          "lage": "leer"
+        },
+        {
+          "art": "auftrag",
+          "auftrag": "mulde",
+          "lage": "abgeholt"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "eimer-steht"
+          }
+        }
+      ],
+      "knoten": "rest-nachgereicht"
     },
     {
       "wenn": [
@@ -1337,6 +1359,37 @@
         }
       ]
     },
+    "rest-nachgereicht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist das der kleine? Da sieht man ja den Boden. Lassen Sie ihn gleich da, ich nehm ihn morgen mit."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Den Eimer hinstellen.]",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "wasser",
+              "tat": "abgeben"
+            },
+            {
+              "art": "merke",
+              "merker": "eimer-steht"
+            }
+          ]
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
     "wasser-danke": {
       "fassungen": [
         {
@@ -1783,6 +1836,25 @@
     "rein-wen": {
       "fassungen": [
         {
+          "wenn": [
+            {
+              "art": "wasser",
+              "lage": "leer"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Den Eimer, ja. Viel ist da nicht mehr drin."
+            },
+            {
+              "tut": "Sie wickelt sich die Hände in die Schürze."
+            },
+            {
+              "sagt": "Der Alten trag ich ihren noch hin. Die anderen sollen ihr Wasser selber holen, ich hab genug zu tun."
+            }
+          ]
+        },
+        {
           "zeilen": [
             {
               "sagt": "Den Eimer, ja. Da auf den Stein, ich hol ihn mir dann."
@@ -1800,11 +1872,34 @@
         {
           "art": "wasser",
           "tat": "abgeben"
+        },
+        {
+          "art": "merke",
+          "merker": "eimer-steht"
         }
       ]
     },
     "rein-harmlos": {
       "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "wasser",
+              "lage": "leer"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Das glaub ich schon. Bei der Alten sitzt er ja auch bloß da."
+            },
+            {
+              "tut": "Sie geht außen herum, auf der Seite, wo der Wolf nicht ist."
+            },
+            {
+              "sagt": "Ich hab Hunde nie mögen. Stellen Sie ihn hin, ist eh fast nichts mehr drin."
+            }
+          ]
+        },
         {
           "zeilen": [
             {
@@ -1823,6 +1918,10 @@
         {
           "art": "wasser",
           "tat": "abgeben"
+        },
+        {
+          "art": "merke",
+          "merker": "eimer-steht"
         }
       ]
     },
