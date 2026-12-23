@@ -88,6 +88,8 @@ export function ziehHaare(wurzel: Object3D): void {
   wurzel.traverse(o => {
     const m = o as Mesh; if (!m.isMesh || !m.geometry.attributes._haar) return;
     let g = gezogen.get(m.geometry); if (!g) gezogen.set(m.geometry, g = ziehKarten(m.geometry)); m.geometry = g;
+    // D972: Haar vor allem anderen zeichnen. Lückige Karten zwingen die Grafikkarte sonst, Fell und Gelände dahinter erst fertig zu färben. Klone erben den Wert.
+    m.renderOrder = -1;
   });
 }
 
