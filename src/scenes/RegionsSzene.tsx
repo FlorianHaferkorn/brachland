@@ -225,6 +225,7 @@ const BEWOHNER_ALT = new URLSearchParams(location.search).get('bewohner') === 'a
 const KEINE_CLIPS: THREE.AnimationClip[] = [];
 import type { KampfStand } from '../ui/Kampfanzeige.js';
 import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, gelaendeGeladen, meldeFertig, ladezeit } from './ladezeit.js';
+import { ANKUNFTSBLENDE, ANKUNFTSBLENDE_AN, BLENDE_FRIST_MS } from './ankunftsblende.js';
 import { TERRAIN_SICHT, NEUAUFBAU_AB, WEITE_WEIT, ATTRAPPE_AB, PROP_NEUBEWERTUNG } from './sichtweiten.js';
 import { buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet, waehleProps, type Findlingsbild, type PropAnkerCache, type PropStufe } from './propauswahl.js';
 import { regionaleVorkommen, vorkommenSaatId } from '../world/vorkommen-id.js';
@@ -787,6 +788,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
     const nah = sichtbareBauwerke(p.x, p.z)
       .sort((a, b) => Math.hypot(a.ursprung.x - p.x, a.ursprung.z - p.z) - Math.hypot(b.ursprung.x - p.x, b.ursprung.z - p.z))[0];
     setzeBodenHimmel(nah?.name ?? null);
+    if (ANKUNFTSBLENDE.zu) ANKUNFTSBLENDE.meldeTeil('boden', letzte.current.distanceTo(p) < NEUAUFBAU_AB);
     const baender = nachlauf.baender;
     if (KACHELNACHLAUF_AN && nachlauf.bodenFertig && nachlauf.baenderFertig && baender) {
       // Boden und Aufsätze bleiben bis zur gemeinsamen Freigabe auf ihrer alten Höhe.
@@ -795,7 +797,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
         for (const g of lauf.current.vorgeladen) g.dispose();
         lauf.current = null;
       }
-      const frist = performance.now() + KACHEL_FRIST_MS;
+      const frist = performance.now() + (ANKUNFTSBLENDE.zu ? BLENDE_FRIST_MS : KACHEL_FRIST_MS);
       if (!lauf.current) {
         if (!nachlauf.pegelNeu && letzte.current.distanceTo(p) < NEUAUFBAU_AB) return;
         nachlauf.pegelNeu = false;
@@ -803,7 +805,8 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
         const auswahl = kachelauswahl(kacheln, anker, beckenLod0);
         const vorgeladen: THREE.BufferGeometry[] = [];
         const vorladen: KachelVorladen = g => {
-          if (!upload.current?.ladeGrossenPuffer(g)) return false;
+          // Hinter der Blende stört kein Ruckler: Dann lädt die Bildausgabe die Puffer in einem Zug.
+          if (ANKUNFTSBLENDE.zu || !upload.current?.ladeGrossenPuffer(g)) return false;
           vorgeladen.push(g);
           return true;
         };
@@ -1405,8 +1408,9 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
   }, [nachlauf, baue]);
 
   useFrame(() => {
-    if (KACHELNACHLAUF_AN && nachlauf.bodenFertig && nachlauf.baenderFertig && nachlauf.baender) return;
     const p = ziel.current?.position;
+    if (p && ANKUNFTSBLENDE.zu) ANKUNFTSBLENDE.meldeTeil('baender', letzte.current.distanceTo(p) < NEUAUFBAU_AB);
+    if (KACHELNACHLAUF_AN && nachlauf.bodenFertig && nachlauf.baenderFertig && nachlauf.baender) return;
     if (!p || letzte.current.distanceTo(p) < NEUAUFBAU_AB) return;
     fülleKachelbau(baue(kachelauswahl(kacheln, p, beckenLod0), false, p), Infinity)?.();
   });
@@ -4978,7 +4982,9 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     if (sprintAktiv) sprintAktiv.current = false;
     const p = ziel.current?.position;
     if (!p) return;
+    ANKUNFTSBLENDE.schritt(performance.now());
     if (sprung?.current) {
+      if (ANKUNFTSBLENDE_AN) ANKUNFTSBLENDE.schliesse(performance.now());
       const [sx, sz, sb] = sprung.current;
       sprung.current = null;
       schritt.current.laufwinkel = 0;
@@ -5008,7 +5014,7 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     kampfbewegung.seit = e0.seit;
     kampfbewegung.rennen = e0.rennen;
     // D864: Im Gespräch läuft das Bild weiter, die Spielfigur steht.
-    const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null;
+    const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null || ANKUNFTSBLENDE.zu;
     const zielt = kampfZielt?.current ?? false;
     const e = sperre ? { ...e0, vor: 0, seit: 0, springen: false, rennen: false } : e0;
     if (sperre) e0.springen = false;

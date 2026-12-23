@@ -49,6 +49,7 @@ import { benutzeBewohner, mitUhr, schlafe, stelleUhr, UHR } from './bewohner/ben
 import { BEWOHNER_AN } from './bewohner/gang.js';
 import { TAG_SEKUNDEN } from './bewohner/uhr.js';
 import { OrtsEingabe, ortsFokus, ortsTastenhinweis } from './ui/ortsEingabe.js';
+import { Ankunftsblende } from './ui/Ankunftsblende.js';
 import { Aufwachdialog } from './ui/Aufwachdialog.js';
 import { starteAufwachPad } from './ui/aufwachbedienung.js';
 import { planeMeldungsende } from './ui/rastmeldung.js';
@@ -2151,6 +2152,7 @@ function App() {
         spielerSprung={spielerSprung}
         waffenStufen={kampfWaffenStufen}
       />
+      <Ankunftsblende />
       {!imKampf && !menueOffen && <Stockanzeige stoecke={stoecke} />}
 
       {seite && (
