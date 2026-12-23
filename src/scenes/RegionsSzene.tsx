@@ -3592,6 +3592,7 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
         gruppe.add(feld); felder.push({ mesh: feld, kugeln, mitte: feld.boundingSphere!.center.clone(), anzahl: idx.length, basis, orte, reihenfolge, belegung: reihenfolge.slice(), abstand2: new Float64Array(idx.length), sortiert: false, entfernung: 0, rang: felder.length });
       }
     });
+    gibKampfsicht(gruppe, m => !m.name.startsWith('Efeu'));
     return { objekt: gruppe, felder, nachAbstand: [...felder], kopien };
   }, [scene, ortlicht]);
   useEffect(() => () => { for (const m of kopien.values()) m.dispose(); }, [kopien]);
