@@ -84,6 +84,7 @@ import { Koerperfein, PosenTraegheit, elternkarte, fussKnoten, messeGang, sammle
 import { figurfeinAn } from '../figur/schalter.js';
 import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { hangLage, RIG_VIERBEINER, tierGang } from '../figur/vierbeiner.js';
+import { findeLiegende, legeAufBoden, type Liegende } from '../figur/niederlage.js';
 import { ansagePose, leereZusatz, neuerZusatz, schuettelPose, seitenZeichen, sturzVerlauf, taumelPose, wendeSchritt, type Zusatz } from '../figur/ansage.js';
 import { ansageProfil, GEGNERBILD } from '../figur/gegnerwerte.js';
 import { hiebClipzeit, satzZeit, type Hiebmarken } from '../figur/kette.js';
@@ -203,6 +204,8 @@ interface Rig {
   treffer: number;
   /** D429: Die Fällaxt gleitet durch die rechte Hand, die linke hält das Stielende — nach jedem Mixer-Schritt. */
   gleite?: () => void;
+  /** D951: Auflagepunkte des Menschen, wenn er tot am Boden liegt. */
+  liegende?: Liegende;
   /** D457: Inertialisierung der Clipwechsel (menschliche Gegner), beim ersten Bild angelegt. */
   traegheit?: PosenTraegheit;
   /** D458: die Waffe an der Hand und ihre Lage dort — wer aufgibt (D426), lässt sie fallen; die neue Runde hängt sie zurück. */
@@ -646,6 +649,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
       return cache.get(name)!;
     } };
     if (v.wahl) rig.stoff = baueKleiderfall(obj);
+    rig.liegende = findeLiegende(obj) ?? undefined;
     // D429: Der Axtmann führt die Fällaxt wie die Spielerin — linke Hand am Stielende (`griff_links` aus dem Modell).
     const griffLinks = (waffe.userData as { griff_links?: number }).griff_links;
     const handR = obj.getObjectByName('hand_r'), handL = obj.getObjectByName('hand_l');
@@ -1749,9 +1753,10 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   } else if (g.phase === 'gefallen') {
     // D458: Tiere mit Skelett legt ihr `Death`-Clip selbst auf die Seite (gemessen: Rumpf-Querachse am Clipende
     // senkrecht) — das starre Kippen obendrauf drehte sie auf den Rücken. Mit der feinen Bewegung entfällt es dort;
-    // der starre Leib (Keiler, Kapsel) und der Mensch (sein `Death` knickt nur, das Becken bleibt oben) kippen
-    // beschleunigt statt gleichmässig und federn einmal nach (`sturzVerlauf`).
-    if (!vierRig) {
+    // der starre Leib (Keiler, Kapsel) kippt beschleunigt statt gleichmässig und federt einmal nach (`sturzVerlauf`).
+    // D951: Der Mensch kippt nicht mehr mit — sein `Death` legt ihn schon waagerecht, das Kippen obendrauf steckte ihn
+    // kopfüber in die Erde. Ihn legt unten `legeAufBoden` auf das Gelände.
+    if (!vierRig && !pu.rig?.liegende) {
       const st = GEGNERBILD.sturz;
       const t = fein ? sturzVerlauf(g.zeit, st.dauer, st.prall, st.nach) : Math.min(1, g.zeit / 0.6);
       if (tier) {
@@ -1824,6 +1829,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
       }
       spieleRig(pu, g, v, jetzt, dt);
     }
+    if (pu.rig.liegende && hoeheAn && g.phase === 'gefallen' && !g.ausgang) legeAufBoden(pu.rig.liegende, l, hoeheAn);
     // Während Ansage, Schlag und Zusammenbruch (auch unter dem Griff) bleibt die Stufe, wie sie ist.
     if (pu.rig.stufe) pu.rig.stufe(kamera.distanceTo(pu.gruppe.position), g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'betaeubt', g.ausgang !== 'gereinigt');
     else if (pu.rig.befall) pu.rig.befall.visible = g.ausgang !== 'gereinigt';
