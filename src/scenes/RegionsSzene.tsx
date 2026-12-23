@@ -5455,7 +5455,8 @@ function trageAmKoerper(scene: THREE.Object3D, w: Record<'klinge' | 'axt' | 'spe
   const lagen = {
     speer: { knochen: ['spine_03', 'Chest'], ...(held ? SPEERTRAGE
       : { dir: [-0.36, 0.93, 0], mitte: [0.0, 1.28, 0.16], auf: 0.55 } as const) },
-    axt: { knochen: ['spine_03', 'Chest'], dir: [0.42, 0.9, 0], mitte: [0.0, 1.22, 0.2], auf: 0.36 },
+    // D923: Dicke Kleidung (Kapuze) bringt ihren Abstand im Modell mit, sonst steckt der Stiel im Stoff.
+    axt: { knochen: ['spine_03', 'Chest'], dir: [0.42, 0.9, 0], mitte: [0.0, 1.22, (scene.userData.axtTiefe as number | undefined) ?? 0.2], auf: 0.36 },
     klinge: { knochen: ['pelvis', 'Hips'], dir: [0.1, -0.94, 0.32], mitte: [-0.2, 0.86, 0.06], auf: 0.25 },
   } as const;
   scene.updateMatrixWorld(true);

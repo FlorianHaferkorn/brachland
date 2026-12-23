@@ -41,6 +41,8 @@ const { chromium } = await playwright(), server = await bereitstellen(dist, fals
 const melde = (...t: unknown[]) => console.log(t.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '));
 const starte = (frei: boolean) => chromium.launch({ args: ['--disable-background-networking', '--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist', ...(frei ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] });
 
+/** Ersatzmodell der Spielfigur für den Vergleich, ohne die Datei im Spiel anzufassen (`--held=<glb>`). */
+const HELDNEU = process.argv.find(a => a.startsWith('--held='))?.slice(7); let ersatz: string | null = null;
 async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promise<Page> {
   const kontext = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: server.ursprung, localStorage: [], indexedDB: [{ name: 'brachland', version: 1,
     stores: [{ name: 'spielstand', autoIncrement: false, indexes: [], records: S.map(key => ({ key, value: verpacke(s) })) }] }] }] } });
@@ -50,6 +52,7 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
   await kontext.addInitScript(() => { const w = window as any, P = WebGL2RenderingContext.prototype as any; w.__zaeh = []; for (const n of ['texSubImage2D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'generateMipmap', 'getProgramInfoLog', 'getProgramParameter', 'linkProgram', 'bufferData', 'drawElements', 'getParameter']) { const alt = P[n]; P[n] = function (...a: any[]) { const t = performance.now(), r = alt.apply(this, a), d = performance.now() - t; if (d > 5) { const q = a[a.length - 1]; w.__zaeh.push([Math.round(t), n, +d.toFixed(1), q?.width ? `${q.constructor.name} ${q.width}x${q.height}` : q?.byteLength ? `${q.byteLength} Byte` : a.filter(x => typeof x === 'number').slice(0, 5).join('/')]); } return r; }; } });
   const seite = await kontext.newPage(); seite.on('pageerror', (e: Error) => melde('SEITENFEHLER', e.message));
   let geladen = 0; seite.on('response', (r: any) => { if (r.url().includes(FEIN)) geladen++; }); seite.geladen = () => geladen;
+  if (ersatz) { const pfad = ersatz; await kontext.route('**/w-waldlaeufer-fein.glb', (r: any) => r.fulfill({ path: pfad, contentType: 'model/gltf-binary' })); }
   if (ohneFein) await kontext.route('**/' + FEIN, (r: any) => r.abort());
   await seite.goto(server.ursprung + '/?' + zusatz.replace(/^&(.*)$/, '$1&') + SCHALTER /* Der erste Wert eines Schalters gilt. */, { waitUntil: 'domcontentloaded' });
   await spielbar(seite); await warteAufSpielszene(seite);
@@ -57,18 +60,19 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
   // Eigene Kamera an der Magd: `__blick` = Weg (rechts, hoch, vorn der Figur), Blickhöhe, Abstand. `null` lässt die Spielkamera.
   await seite.evaluate(() => {
     const w = window as any, szene = w.__szene, vor = szene.onBeforeRender; let haupt: any;
+    w.__figur = (wer = 'magd') => wer === 'held' ? szene.children.find((k: any) => k.type === 'Object3D' && k.visible && Number.isFinite(k.children[0]?.rotation.y)).children[0] : szene.getObjectByName('bewohner:dorf-' + wer);
     szene.onBeforeRender = function (r: any, sz: any, k: any, ...x: any[]) {
       vor?.call(this, r, sz, k, ...x); w.__r = r;
       // `__starr` hält alle Knochen und Netze der Magd auf der Lage des ersten Bildes fest.
-      if (w.__starr) { const l = w.__starr.l ??= (() => { const l: any[] = []; szene.getObjectByName('bewohner:dorf-' + (w.__starr.wer ?? 'magd')).traverse((o: any) => l.push([o, o.matrixWorld.clone()])); return l; })(); for (const [o, m] of l) { o.matrixWorld.copy(m); if (o.isSkinnedMesh && o.bindMode === 'attached') o.bindMatrixInverse.copy(m).invert(); } }
+      if (w.__starr) { const l = w.__starr.l ??= (() => { const l: any[] = []; w.__figur(w.__starr.wer).traverse((o: any) => l.push([o, o.matrixWorld.clone()])); return l; })(); for (const [o, m] of l) { o.matrixWorld.copy(m); if (o.isSkinnedMesh && o.bindMode === 'attached') o.bindMatrixInverse.copy(m).invert(); } }
       if (w.__eng && k === haupt && !w.__blick?.fov) { k.fov = w.__fov0; k.updateProjectionMatrix(); w.__eng = false; }
       if (!w.__blick || !k.isPerspectiveCamera) return; haupt ??= k; if (k !== haupt) return; if (!w.__eng) w.__fov0 = k.fov;
       if (w.__blick.kopf) { // Kamera am Kopfgelenk: Dort zeigt das Gesicht nach +z, rechts der Figur ist −x. So passt das Bild auch zu einem geneigten Kopf.
-        const h = szene.getObjectByName('bewohner:dorf-' + (w.__blick.wer ?? 'magd')).getObjectByName('Head').matrixWorld.elements, { weg, ab, fov } = w.__blick, l = Math.hypot(...weg as number[]), n = [0, 4, 8].map(j => Math.hypot(h[j], h[j + 1], h[j + 2])) as [number, number, number];
+        const h = w.__figur(w.__blick.wer).getObjectByName('Head').matrixWorld.elements, { weg, ab, fov } = w.__blick, l = Math.hypot(...weg as number[]), n = [0, 4, 8].map(j => Math.hypot(h[j], h[j + 1], h[j + 2])) as [number, number, number];
         const p = [0, 1, 2].map(i => h[12 + i] + h[4 + i] / n[1] * .075 + h[8 + i] / n[2] * .04) as [number, number, number];
         k.position.set(...[0, 1, 2].map(i => p[i]! + (-h[i] / n[0] * weg[0] + h[4 + i] / n[1] * weg[1] + h[8 + i] / n[2] * weg[2]) / l * ab)); k.lookAt(...p); k.updateMatrixWorld(true); k.fov = fov; k.updateProjectionMatrix(); w.__eng = true; return;
       }
-      const e = szene.getObjectByName('bewohner:dorf-' + (w.__blick.wer ?? 'magd')).matrixWorld.elements, { weg, hoch, ab, fest } = w.__blick, l = Math.hypot(...weg as number[]), a = (w.__blick.lage ??= fest ? [...e] : null) ?? e, p = [a[12], a[13] + hoch, a[14]];
+      const e = w.__figur(w.__blick.wer).matrixWorld.elements, { weg, hoch, ab, fest } = w.__blick, l = Math.hypot(...weg as number[]), a = (w.__blick.lage ??= fest ? [...e] : null) ?? e, p = [a[12], a[13] + hoch, a[14]];
       k.position.set(...[0, 1, 2].map(i => p[i] + (a[i] * weg[0] + a[4 + i] * weg[1] - a[8 + i] * weg[2]) / l * ab)); k.lookAt(p[0], p[1], p[2]); k.updateMatrixWorld(true); if (w.__blick.fov) { k.fov = w.__blick.fov; k.updateProjectionMatrix(); w.__eng = true; }
     };
   });
@@ -168,6 +172,24 @@ const FAELLE: Record<string, () => Promise<void>> = {
       await w.evaluate(() => { const c = [...document.querySelectorAll('canvas')].at(-1)!; for (const e of document.querySelectorAll<HTMLElement>('body *')) if (!e.contains(c) && e !== c) e.style.visibility = 'hidden'; else { e.style.filter = 'none'; e.style.backdropFilter = 'none'; } c.style.visibility = 'visible'; }); await w.waitForTimeout(400); await w.screenshot({ path: `${ziel}/paar-wirt-klar-${art}.png` }); await w.context().close();
     }
     await b.close();
+  },
+  /** D923: Kleidung der Spielfigur alt gegen neu (`--held=<glb>`): vorn, Rücken, Porträt in Vorgabelicht und klarem Tag, ein Lauf mit der Spielkamera, danach die Bildzeit ungedeckelt im Wechsel. */
+  async heldkleid() {
+    if (!HELDNEU) throw new Error('--held=<glb> fehlt');
+    const b = await starte(false), wolf = meter(STUECK.wolf.bach.ort);
+    for (const art of ['alt', 'neu']) for (const licht of ['', 'klartag']) {
+      ersatz = art === 'neu' ? HELDNEU : null; const s = await lade(b, amBach([-14, 12]), false, licht && '&stimmung=' + licht); await leinwand(s); await s.waitForTimeout(4000); const n = `held-${licht || 'vorgabe'}`;
+      for (const [name, blick] of [['vorn', { weg: [-.55, .12, 1], hoch: .95, ab: 3.2 }], ['ruecken', { weg: [.5, .15, -1], hoch: .95, ab: 3.2 }], ['oben', { weg: [-.6, .1, 1], hoch: 1.3, ab: 1.7, fov: 34 }]] as const) { await blicke(s, { wer: 'held', ...blick }); await s.waitForTimeout(700); await s.screenshot({ path: `${ziel}/${n}-${name}-${art}.png` }); }
+      await blicke(s, null); await s.waitForTimeout(400); await s.screenshot({ path: `${ziel}/${n}-spiel-${art}.png` });
+      if (licht) { const p = await s.evaluate(() => { const g = (window as any).__figur('held'); return { x: g.parent.position.x, z: g.parent.position.z, gier: g.rotation.y }; });
+        const lauf = laufeBrowserSpielweg(s, { blick: p.gier, punkte: [[p.x, p.z], [wolf[0] + 4, wolf[1] + 3.4]] } as any, { zeitlimitMs: 20_000 } as any).then((x: any) => x.fehler ?? 'angekommen', (f: Error) => f.message); for (let i = 0; i < 4; i++) { await s.waitForTimeout(450); await s.screenshot({ path: `${ziel}/held-lauf${i}-${art}.png` }); } melde('Lauf', art, await lauf); }
+      await s.context().close();
+    }
+    await b.close(); const c = await starte(true);
+    for (const art of ['alt', 'neu', 'neu', 'alt']) { ersatz = art === 'neu' ? HELDNEU : null; const s = await lade(c, amBach([-14, 12])); await s.waitForTimeout(5000);
+      const z: number[] = await s.evaluate(() => new Promise(ok => { const t: number[] = []; let v = performance.now(); const f = (n: number) => { t.push(n - v); v = n; if (t.length < 700) requestAnimationFrame(f); else ok(t.slice(1).sort((x, y) => x - y)); }; requestAnimationFrame(f); }));
+      melde('Bildzeit', art, 'Median', z[z.length >> 1]!.toFixed(2), 'ms, 95 %', z[Math.floor(z.length * .95)]!.toFixed(2), 'ms', await bildlast(s)); await s.context().close(); }
+    ersatz = null; await c.close();
   },
   /** Nah gegen fern bei 17,5 m für die übrigen Bewohner, jede Figur für das Bildpaar angehalten. */
   async wechselrest() {

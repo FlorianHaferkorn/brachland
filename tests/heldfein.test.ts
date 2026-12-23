@@ -26,17 +26,16 @@ const sichtbar = netze.filter(o => o.visible);
 const dreiecke = sichtbar.reduce((s, o) => s + o.geometry.index!.count / 3, 0);
 assert.equal(new Set(netze.map(o => o.skeleton)).size, 1, 'eine Knochenpalette');
 assert(sichtbar.length <= 5, 'Zeichenaufrufe ' + sichtbar.length);
-assert(dreiecke > 50_000 && dreiecke <= 90_000, 'Dreiecke ' + dreiecke);
+assert(dreiecke > 50_000 && dreiecke <= 76_000, 'Dreiecke ' + dreiecke);
 for (const o of netze) {
   const g = o.geometry.getAttribute('skinWeight');
   for (let i = 0; i < g.count; i++) assert(Math.abs(g.getX(i) + g.getY(i) + g.getZ(i) + g.getW(i) - 1) < .02, o.name + ' Gewichtssumme');
 }
-{ // D769: Das Gewebe der Jacke liegt auf der zweiten UV-Spur in echter Grösse, eine Kachel misst überall rund 12 cm.
-  const jacke = scene.getObjectByName('Female_Ranger_Body') as THREE.SkinnedMesh, mat = jacke.material as THREE.MeshStandardMaterial, uv = jacke.geometry.getAttribute('uv1'), pos = jacke.geometry.getAttribute('position'), idx = jacke.geometry.index!;
-  assert(mat.aoMap && mat.userData.webstoff, 'Gewebekachel'); assert.equal(mat.aoMap.channel, 1);
-  const P = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(jacke.bindMatrix), U = (i: number) => new THREE.Vector2(uv.getX(i), uv.getY(i)).multiply(mat.aoMap!.repeat); let raum = 0, bild = 0;
-  for (let t = 0; t < idx.count; t += 3) { const [a, b, c] = [0, 1, 2].map(k => idx.getX(t + k)), u = U(b).sub(U(a)), v = U(c).sub(U(a)); raum += P(b).sub(P(a)).cross(P(c).sub(P(a))).length(); bild += Math.abs(u.x * v.y - u.y * v.x); }
-  const kachel = Math.sqrt(raum / bild) * scene.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3()).y / 1.6; assert(kachel > .1 && kachel < .14, 'Gewebekachel misst ' + kachel);
+{ // D923: Der Axtstiel liegt auf der Kapuze, statt in ihr zu stecken. Das Modell bringt den Abstand mit, `trageAmKoerper` hängt die Axt danach auf.
+  const tief = scene.userData.axtTiefe as number, p = new THREE.Vector3(); assert(tief > .2 && tief < .27, 'Axtabstand ' + tief); let vor = 0, nah = 0;
+  scene.updateMatrixWorld(true);
+  for (const o of sichtbar) { if (o.name.startsWith('Haar_') || o.name === 'Kopf') continue; const pos = o.geometry.getAttribute('position'); for (let i = 0; i < pos.count; i++) { o.getVertexPosition(i, p).applyMatrix4(o.matrixWorld); if (p.y < 1 || p.y > 1.5 || p.z < .1 || Math.abs(p.x * .9 - (p.y - 1.22) * .42) > .02) continue; nah++; if (p.z > tief - .018) vor++; } }
+  assert(nah > 40, 'Rücken unter dem Stiel fehlt: ' + nah); assert.equal(vor, 0, `${vor} Ecken stecken im Axtstiel`);
 }
 // Jede Frisur der Auswahl ist vorhanden und schliesst die anderen aus.
 for (const haar of ['Buzzed', 'BuzzedFemale', 'SimpleParted', 'Long', 'Buns'] as const) {
@@ -89,7 +88,8 @@ legeGestaltAn(scene, STANDARD_HELD, 'oberflaeche');
 {
   const strahl = new THREE.Raycaster(), vorn = (x: number, y: number) => { strahl.set(new THREE.Vector3(x, y, -1), new THREE.Vector3(0, 0, 1)); return strahl.intersectObjects(sichtbar.filter(o => !o.name.startsWith('Haar_')), false)[0]; };
   scene.updateMatrixWorld(true);
-  for (const y of [1.45, 1.47, 1.49]) assert.equal(vorn(0, y)?.object.name, 'Kopf', `Ausschnitt bei ${y} m verdeckt`);
+  // D923: Das Halstuch schliesst unten enger als der alte Kragen, Haut liegt ab 1,47 m vorn.
+  for (const y of [1.47, 1.49, 1.51]) assert.equal(vorn(0, y)?.object.name, 'Kopf', `Ausschnitt bei ${y} m verdeckt`);
   for (const x of [-.09, .09]) for (const y of [1.4, 1.44]) assert.notEqual(vorn(x, y)?.object.name, 'Kopf', `Haut stösst bei ${x}/${y} m durch die Jacke`);
   // D777: Zwischen Vorderansicht und Profil begrenzte nichts die Wange, sie wurde zur Hamsterbacke. Mass: Tiefe hinter der Hornhaut (z −.076) neben und unter dem Mund, in mm.
   for (const seite of [-1, 1]) for (const [x, y, mindest] of [[50, -60, 10], [55, -60, 18], [60, -50, 24]]) {
@@ -156,9 +156,14 @@ assert.equal(baueLidschlag(new THREE.Group()), null);
   assert(bewegt > 200, 'Augäpfel stehen still'); werte.fill(0);
 }
 
-const stoff = baueKleiderfall(scene)!;
-assert(stoff, 'Jackensaum fehlt');
-stoff.loese();
+// D923: Jacke, Hose und Stiefel liegen in einem Netz. Der Saum schwingt trotzdem, Hose, Hände und alles über der Hüfte bleiben ruhig.
+{
+  const netz = sichtbar.find(o => o.geometry.getAttribute('_saum'))!; assert(netz, 'Saumfeld fehlt'); const saum = netz.geometry.getAttribute('_saum'), pos = netz.geometry.getAttribute('position'), p = new THREE.Vector3(), ruhe = Array.from({ length: pos.count }, (_, i) => netz.getVertexPosition(i, new THREE.Vector3()));
+  const stoff = baueKleiderfall(scene)!, ort = new THREE.Vector3(); assert(stoff, 'Jackensaum fehlt'); stoff.schritt(1 / 60, ort, 0); for (let i = 0; i < 90; i++) { ort.z -= 3 / 60; stoff.schritt(1 / 60, ort, 0); }
+  let weit = 0, tasche = 0; for (let i = 0; i < pos.count; i++) { const d = netz.getVertexPosition(i, p).distanceTo(ruhe[i]!); if (saum.getX(i) < .5) assert(d < 1e-7, 'Hose, Stiefel oder Hand schwingt mit'); else { if (ruhe[i]!.y > 1.2) assert(d < 1e-7, 'Rumpf schwingt mit'); if (saum.getX(i) > .99) weit = Math.max(weit, d); else tasche = Math.max(tasche, d); } }
+  assert(weit > .015 && weit < .09, 'Saum schwingt ' + weit); assert(tasche > .015, 'Taschen und Flicken bleiben stehen: ' + tasche);
+  stoff.loese(); assert.equal(netz.geometry.morphAttributes.position, undefined);
+}
 assert(baueSohlenkontakt(scene), 'Sohlenkontakt findet keine Stiefel');
 // Bewegungen der Spielfigur: keine Ecke verlässt den Körper, die Stiefel stehen im Stand auf dem Boden.
 const p = new THREE.Vector3(), mixer = new THREE.AnimationMixer(scene);
