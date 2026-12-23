@@ -3972,3 +3972,48 @@ Weg vom Bach zur Mulde in einem Lauf ist nicht gemessen.
 **Verworfen:** Programme beim Einhängen mit `compileAsync` vorab übersetzen. Danach übersetzte das Spiel unterwegs nichts mehr, die Hänger blieben aber gleich lang (351 und
 364 gegen 338 ms). Die Zeit steckt im ersten Zeichnen, nicht im Übersetzen.
 
+## D734 — Rechenzeit zerlegt, Gelenktiere beim Laden zeichnen
+
+Stand 23.12.2026, gemeinsamer Stand 08bc43d mit D733. `strecken.mjs --profil --bau <ordner>` teilt die Skriptzeit im Gang jetzt nach Bereichen auf. Ein einfacher
+WebGL-Aufruf, der länger als 1,5 ms steht, zählt als Warten: Der Befehlspuffer ist voll, die Grafikkarte kommt nicht nach.
+
+| Felsmulde, `stueck=1`, ms je Bild im Gang (Profil läuft mit) | 2880 × 1800 | 1440 × 900 |
+|---|---:|---:|
+| Warten auf die Grafikkarte | 21,6 | 0,8 |
+| Zeichenaufrufe absetzen | 6,1 | 6,2 |
+| Schatten | 2,1 | 2,0 |
+| Szene durchsehen | 2,1 | 2,0 |
+| Spiel (`RegionsSzene`) | 2,0 | 1,2 |
+| Lagen rechnen | 1,0 | 1,0 |
+| Browser und Speicher | 1,6 | 0,8 |
+| React | 0,4 | 0,2 |
+| Übriges | 1,7 | 1,1 |
+
+Bei einem Viertel der Bildpunkte verschwindet das Warten, der Rest bleibt gleich. Die Spalte „CPU ms“ der Streckenläufe enthält dieses Warten und ist deshalb keine
+Rechenzeit. Zuerst begrenzt also die Zahl der Bildpunkte, darunter das Skript mit rund 14 ms im Profil.
+
+**Weniger Bildpunkte ohne Hochskalierung** (Felsmulde, `stueck=1`, zwei Läufe, Fremdlast 29 bis 35 %):
+
+| Kantenlänge | Median B/s | p95 ms |
+|---|---:|---:|
+| 80 % | 42,0 / 40,5 | 33,1 / 36,0 |
+| 70 % | 54,3 / 47,4 | 33,5 / 35,0 |
+| 50 % | 84,0 / 75,8 | 33,4 / 28,7 |
+
+**Ortstabelle** (im Gang, Dichte 2, je zwei Läufe, ohne die Änderung unten):
+
+| Ort | Median B/s | Median ms | p95 ms | längstes Bild ms | Fremdlast |
+|---|---:|---:|---:|---:|---:|
+| Bach (Stück) | 26,2 / 22,2 | 38,1 / 45,1 | 53,5 / 49,6 | 177 / 87 | 56 / 68 % |
+| Dorf | 26,0 / 25,8 | 38,5 / 38,8 | 50,0 / 52,2 | 322 / 149 | 45 / 51 % |
+| Weg zur Mulde (Stück) | 23,3 / 22,9 | 42,9 / 43,6 | 60,9 / 58,2 | 515 / 436 | 49 / 55 % |
+| Felsmulde (Stück) | 27,2 / 31,4 | 36,7 / 31,8 | 54,9 / 53,5 | 246 / 250 | 55 / 62 % |
+| Wehr | 23,0 / 23,5 | 43,4 / 42,6 | 50,7 / 50,7 | 84 / 77 | 60 / 61 % |
+| Hof | 26,7 / 25,0 | 37,5 / 40,0 | 52,8 / 53,6 | 128 / 232 | 46 / 49 % |
+| Talweg | 27,8 / 28,2 | 36,0 / 35,5 | 53,1 / 52,8 | 75 / 74 | 48 / 39 % |
+| Felsmulde, hin und her | 20,9 / 21,1 | 47,9 / 47,4 | 70,1 / 68,1 | 149 / 141 | 70 / 70 % |
+| Fahlmoos | 24,4 / 24,6 | 40,9 / 40,7 | 52,7 / 52,6 | 80 / 89 | 37 / 42 % |
+
+**Gelenktiere.** Wolf und Molch kommen erst in Sichtweite in die Szene, ihre Stufen liegen als unsichtbare Netze daneben. Beim ersten Auftauchen stand das Bild: am Weg 515 und
+436 ms, an der Mulde 246 und 250 ms. Der Vorlauf zeichnet jede Gelenktierart der Region jetzt beim Laden einmal winzig mit. An der Mulde ist das längste Bild danach 78 und
+72 ms, unterwegs wird nichts mehr übersetzt. `?bauvorlauf=0` = alt.

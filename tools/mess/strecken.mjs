@@ -6,6 +6,7 @@
  * --bilder nimmt nach dem Lauf in einem eigenen Durchgang Standbilder am Start auf (nie während der Messung).
  * --profil misst statt der Bildzeiten: GPU- und CPU-Zeit je Durchgang im Stand (nach jedem Durchgang wird auf die GPU
  *   gewartet) und das JavaScript-Profil im Gang. Für lesbare Namen mit `vite build --sourcemap` bauen und --bau <ordner> angeben.
+ *   Die Aufteilung trennt Warten auf die Grafikkarte von echter Arbeit (Schatten, Zeichenaufrufe, Szene, Spiel, React).
  * --profil --gruppen 14 schaltet statt des Gangs die 14 dreiecksreichsten Gruppen einzeln ab und trennt Geometrie von Fläche.
  *   Mit --geometrie laufen dabei alle Gruppen in einem Ausschnitt von einem Pixel: Es zählen nur Eckpunkte, Aufrufe und Schatten.
  *   Der Zusatz &messaniso=N in einer Variante stellt die anisotrope Filterung aller Bodenscans zur Laufzeit um.
@@ -385,6 +386,7 @@ async function profil(seite, name, punkte, blick, fehler) {
     const ms = profile.timeDeltas[i] / 1000, gesehen = new Set(); eigen.set(namen.get(id), (eigen.get(namen.get(id)) ?? 0) + ms);
     for (let k = id; knoten.has(k); k = eltern.get(k)) { const n = namen.get(k); if (!gesehen.has(n)) { gesehen.add(n); gesamt.set(n, (gesamt.get(n) ?? 0) + ms); } }
   });
+  teileAuf(profile, namen, eltern, route.bilder.length);
   const bilder = route.bilder.length, zeige = (titel, m, n) => { console.log(titel); for (const [k, ms] of [...m].sort((a, b) => b[1] - a[1]).slice(0, n)) console.log(`  ${(ms / bilder).toFixed(2)}  ${k}`); };
   // Lange Bilder einzeln: Ein Bild reicht von einem Aufruf der Spielschleife bis zum nächsten, samt allem dazwischen.
   const inSchleife = new Map(), schleife = id => { if (!inSchleife.has(id)) { const n = namen.get(id) ?? '', e = eltern.get(id); inSchleife.set(id, /^loop @react-three/.test(n) || (e !== undefined && schleife(e))); } return inSchleife.get(id); };
@@ -394,6 +396,26 @@ async function profil(seite, name, punkte, blick, fehler) {
     const top = (m, z) => [...m].sort((a, b) => b[1] - a[1]).filter(([k]) => !/^\(root|^loop |^update @react-three/.test(k)).slice(0, z).map(([k, d]) => `${d.toFixed(0)} ${k}`).join(' · ');
     console.log(`Bild ${n}: ${ms.toFixed(0)} ms\n  selbst: ${top(e, 6)}\n  gesamt: ${top(g, 16)}`); }
   zeige(`Eigenzeit je Bild (ms), ${bilder} Bilder`, eigen, 28); zeige('Gesamtzeit je Bild (ms)', gesamt, 45);
+}
+
+/** D734. Teilt die Skriptzeit im Gang auf. Ein einfacher WebGL-Aufruf, der länger als 1,5 ms am Stück steht, rechnet nicht, sondern wartet auf die Grafikkarte. */
+function teileAuf(profile, namen, eltern, bilder) {
+  const NATIV = /^(uniform|bind|active|draw|tex|buffer|enable|disable|clear|blit|vertexAttrib|useProgram|viewport|scissor|depth|blend|color|cull|frontFace|framebuffer|invalidate|generateMipmap|copy|stencil|polygonOffset|pixelStorei|delete|create)\w*$/;
+  const UEBERSETZEN = /^(getProgram|getShader|linkProgram|compileShader|getUniform|getActive|getAttrib)\w*$/, art = new Map(), summe = new Map();
+  const bereich = id => { if (art.has(id)) return art.get(id);
+    const kette = []; for (let k = id; k !== undefined; k = eltern.get(k)) kette.push(namen.get(k) ?? '');
+    const hat = r => kette.some(n => r.test(n)), schleife = kette.findIndex(n => /^update @react-three/.test(n)), abnehmer = schleife > 0 ? kette[schleife - 1] : '';
+    const selbst = kette[0];
+    const a = selbst === '(idle)' ? 'Leerlauf' : /^\((program|garbage)/.test(selbst) ? 'Browser und Speicher' : UEBERSETZEN.test(selbst) ? 'Programme übersetzen'
+      : hat(/^render three\/build\/three\.module\.js:8937$/) ? 'Schatten' : hat(/world\/felsmuldenbecken/) ? 'Beckenspiegel'
+      : hat(/^projectObject /) ? 'Szene durchsehen' : hat(/^updateMatrixWorld /) ? 'Lagen rechnen' : hat(/^renderObjects? /) ? 'Zeichenaufrufe absetzen' : hat(/scenes\/Kontur/) ? 'Übriges Hauptbild und Nachbearbeitung'
+      : hat(/react-dom|scheduler|react-reconciler/) ? 'React' : abnehmer ? 'Spiel: ' + abnehmer.replace(/^.*?((?:scenes|world|spieler|spiel|kampf|bewohner|tiere|ui)\/[\w.-]+).*$/, '$1') : 'Sonstiges';
+    art.set(id, a); return a; };
+  const dazu = (a, ms) => summe.set(a, (summe.get(a) ?? 0) + ms), lauf = profile.samples;
+  for (let i = 0; i < lauf.length;) { let j = i, ms = 0; while (j < lauf.length && lauf[j] === lauf[i]) ms += profile.timeDeltas[j++] / 1000;
+    dazu(NATIV.test(namen.get(lauf[i]) ?? '') && ms > 1.5 ? 'Warten auf die Grafikkarte' : bereich(lauf[i]), ms); i = j; }
+  console.log(`Aufteilung im Gang je Bild (ms), ${bilder} Bilder`);
+  for (const [a, ms] of [...summe].sort((x, y) => y[1] - x[1])) if (ms / bilder >= .02) console.log(`  ${(ms / bilder).toFixed(2)}  ${a}`);
 }
 
 /** Im Browser: gleichmäßiger Schwenk ohne Ortswechsel. Reine Drehung lässt sich ohne Tiefe exakt zurückrechnen. */
