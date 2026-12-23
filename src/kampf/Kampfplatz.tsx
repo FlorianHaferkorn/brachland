@@ -73,6 +73,8 @@ import { kameraZustand, kampfUhr, ZEITLUPE } from './kamerazustand.js';
 import { baueSpritzer, SPRITZER_FARBE } from './spritzer.js';
 import { schadenFaktor } from '../spiel/schmiede.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
+import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
+import { deckungsart, VIDEOCLIPS, VIDEO_HELD, VIDEO_WOLF, type Deckungsart } from '../spieler/videoclips.js';
 import { gestaltPfad, HELD_CLIPS, legeGestaltAn, type HeldWahl } from '../spieler/held.js';
 import { aktionenVon, aktiv, halteZustand, tastenVon, umgeschaltet, type Haltemodus } from '../spieler/eingabe.js';
 import { gleicheAb, merke, type Abgleich } from './lebensvorrat.js';
@@ -297,6 +299,8 @@ export interface KampfFigur {
   /** Gesamtdauer von Schlag und Rolle in Sekunden — daran wird der Clip gestreckt. */
   schlagDauer: number;
   rolleDauer: number;
+  /** D953: Parade nach dem Angriff, nur mit `?videoclips=1`. */
+  deckungsart?: Deckungsart;
   /** Blickrichtung der laufenden Rolle, oder null für eine Rolle auf der Stelle. */
   rolleBlick: number | null;
   /** Wie viele Gegner noch stehen (D796: Zweikampfkamera nur gegen einen). */
@@ -526,24 +530,24 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
   const wanderer = useGLTF(gestaltPfad(WEGELAGERER_WAHL));
   const bauerW = useGLTF(gestaltPfad(SPEERMANN_WAHL)), bauerM = useGLTF(gestaltPfad(AXTMANN_WAHL));
   const speer = useMemo(() => baueSpeer(), []);
-  const waffenClips = useGLTF(HELD_CLIPS);
+  const waffenClips = nutzeVideoclips(useGLTF(HELD_CLIPS).animations, VIDEO_HELD), wolfClips = nutzeVideoclips(wolfRig.animations, VIDEO_WOLF);
   const waffenModelle = useGLTF('/figuren/kampf/waffen.glb');
   const leiber = useMemo<Partial<Record<GegnerArt, Leib | null>>>(() => ({
     keiler: leibAus(keiler, 'wurzelkeiler'), grathorn: leibAus(grathorn, 'grathorn'), wolf: leibAus(wolf, 'k7-wolf'),
     fuchs: leibAus(fuchs, 'spuerfuchs'), gams: leibAus(gams, 'nebelgams'), myzelmolch: molch,
   }), [keiler, grathorn, wolf, fuchs, gams, molch]);
   const rigs = useMemo<Partial<Record<GegnerArt, RigVorlage>>>(() => (RIG_AUS ? {} : {
-    wolf: { scene: wolfRig.scene, clips: wolfRig.animations },
+    wolf: { scene: wolfRig.scene, clips: TIERFEIN ? wolfClips : wolfRig.animations },
     grathorn: { scene: grathornRig.scene, clips: grathornRig.animations },
     fuchs: { scene: fuchsRig.scene, clips: fuchsRig.animations },
     gams: { scene: gamsRig.scene, clips: gamsRig.animations },
-    wegelagerer: { scene: wanderer.scene, clips: waffenClips.animations,
+    wegelagerer: { scene: wanderer.scene, clips: waffenClips,
                    waffe: waffenModelle.scene.getObjectByName('Klinge') ?? undefined, wahl: WEGELAGERER_WAHL },
     // D421/D417: Die Speerfrau trägt den Speer aus `waffen.glb` (Saufeder) wie die Spielerin; `baueSpeer` bleibt Rückfall.
-    speermann: { scene: bauerW.scene, clips: waffenClips.animations, waffe: waffenModelle.scene.getObjectByName('Speer') ?? speer, wahl: SPEERMANN_WAHL },
-    axtmann: { scene: bauerM.scene, clips: waffenClips.animations,
+    speermann: { scene: bauerW.scene, clips: waffenClips, waffe: waffenModelle.scene.getObjectByName('Speer') ?? speer, wahl: SPEERMANN_WAHL },
+    axtmann: { scene: bauerM.scene, clips: waffenClips,
                waffe: waffenModelle.scene.getObjectByName('Axt') ?? undefined, wahl: AXTMANN_WAHL },
-  }), [wolfRig, grathornRig, fuchsRig, gamsRig, wanderer, bauerW, bauerM, speer, waffenClips, waffenModelle]);
+  }), [wolfRig, wolfClips, grathornRig, fuchsRig, gamsRig, wanderer, bauerW, bauerM, speer, waffenClips, waffenModelle]);
   return <KampfplatzKern {...props} leiber={leiber} rigs={rigs} />;
 }
 
@@ -1497,6 +1501,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         element: s.element, ladung: s.ladung ?? 0,
         schlagDauer: sl.vorlauf + sl.aktiv + sl.erholung,
         rolleDauer: sw.rolle.dauer,
+        deckungsart: VIDEOCLIPS && s.phase === 'block' ? deckungsart(s, w.gegner, figur.current?.phase === 'block' ? figur.current.deckungsart : undefined) : undefined,
         rolleBlick: s.rolleX !== 0 || s.rolleZ !== 0 ? Math.atan2(-s.rolleX, -s.rolleZ) : null,
         gegner: w.gegner.reduce((n, g) => n + (g.phase === 'gefallen' ? 0 : 1), 0),
         // Gefallen gibt es nichts mehr zu rahmen — die Kamera geht zurück hinter die Figur.

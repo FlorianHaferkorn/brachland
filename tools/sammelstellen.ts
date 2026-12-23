@@ -11,8 +11,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ladeSpielwelt } from './spielwelt.js';
 
-/** Wie `GEHEN_MAX_GRAD` in `src/scenes/RegionsSzene.tsx`, dort nicht exportiert. */
-const GEHEN_MAX_GRAD = 40;
+import { GEHEN_MAX_GRAD } from '../src/spieler/klettern.js';
 
 const [region, schreiben] = process.argv.slice(2);
 if (region !== 'oental' && region !== 'fahlmoos') throw Error('Region oental oder fahlmoos angeben');
