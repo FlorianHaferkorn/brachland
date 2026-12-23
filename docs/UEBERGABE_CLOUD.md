@@ -8,6 +8,23 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 22 — Gesamtlauf, Tausch, Heilmittel (D902), 23.12.2026
+
+**Commit:** Betreff „D902“.
+**Was sich ändert:**
+- `?tausch=1`: Die Schmiedin tauscht Chitinspan gegen Federstahl, sobald „Was am Werkstor hängt“ abgeholt ist. Die Magd tauscht Zunder gegen Harzverband nach „Nach vorher schmecken“.
+- `?flasche=1`: Im Beutel steht bei Harzverband, Quellwasser und Kräutersud der Knopf „Selbst nehmen“ mit dem Leben in Prozent.
+- Ohne Schalter bleibt alles wie vorher.
+**Geprüft:** `make check` hier grün, 244 Testbefehle und 5 Tore. `tools/gesamtlauf.ts` spielt drei Regionen mit allen Systemen zugleich, vier Spielweisen je 6 Läufe: keine neue Sackgasse, kein Speicherfehler.
+In Chromium mit Softwaregrafik und drei Schaltern zugleich: Harzverband hebt das Leben von 20 auf 90 % und ist weg, der Tausch bucht 5 Späne gegen 1 Federstahl. Kein Fehler in der Konsole.
+**Nicht geprüft:** Tausch der Magd im Browser, Gamepad im Beutel, Aussehen, Spielgefühl. Der Gesamtlauf rechnet Verhärtete mit, im Spiel stehen sie erst mit dem Patch aus Paket 18.
+**Berührte fremde Dateien:** keine in den Ordnern des Macs. `src/ui/MenueBeutel.tsx` und `src/ui/Menue.tsx` (Strang Bedienung): eine neue Eigenschaft, ein Knopf.
+**Am M1 zu prüfen** (`?tausch=1&flasche=1`):
+1. Verletzt den Beutel öffnen, Harzverband wählen, „Selbst nehmen“ drücken: Steigt das Leben, sinkt der Vorrat?
+2. Dasselbe nur mit dem Gamepad.
+3. Mit dem abgeholten Auftrag bei der Schmiedin Federstahl tauschen.
+**Bewusst nicht gemacht:** Brand-Tiere im Aschefeld (ohne Modell nur umbenannte Tiere, G-200), neue Fundorte für Lieferbuch und Zettel (brauchen Texte, A-80).
+
 ## Paket 21 — Kleintiere (D901), 23.12.2026
 
 **Commit:** Betreff „D901“.

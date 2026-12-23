@@ -1119,6 +1119,8 @@ export const Oekonomie = z.object({
     gibt: Preis, nimmt: Preis,
     /** Wissensgegenstand, der den Tausch erst öffnet. */
     braucht: Kennung.optional(),
+    /** D902: Auftrag, der ihn ebenso öffnet, sobald er abgeholt ist. Nur zusammen mit `braucht`. */
+    nach: Kennung.optional(),
     jeRast: z.boolean().default(false).describe('höchstens einmal je Rast in der Enklave'),
   })),
   /**

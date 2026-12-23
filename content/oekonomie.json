@@ -97,7 +97,8 @@
       "nimmt": {
         "chitinspan": 5
       },
-      "braucht": "lieferbuch-esse"
+      "braucht": "lieferbuch-esse",
+      "nach": "was-am-werkstor-haengt"
     },
     {
       "bei": "dorf-schmied",
@@ -118,6 +119,7 @@
         "zunder": 1
       },
       "braucht": "zettel-harz-auf-leinen",
+      "nach": "nach-vorher-schmecken",
       "jeRast": true
     },
     {

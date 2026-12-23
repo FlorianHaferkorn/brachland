@@ -56,6 +56,14 @@ export function trinke(s: Flaschenstand, leben: number): Schluck {
   return { art: 'leer' };
 }
 
+/** D902: ein Heilmittel aus dem Beutel nehmen (Harzverband, Quellwasser, loser Sud). `anteil` steht am Gegenstand. */
+export function nimm(id: string, anteil: number, s: Pick<Spielstand, 'beutel'>, leben: number): Schluck {
+  const n = s.beutel[id] ?? 0;
+  if (n < 1) return { art: 'leer' };
+  if (leben >= 1) return { art: 'heil' };
+  return { art: 'getrunken', leben: Math.min(1, leben + anteil), stand: { beutel: { ...s.beutel, [id]: n - 1 } } };
+}
+
 const prozent = (anteil: number) => `${Math.round(anteil * 100)} %`;
 
 /** Was die Magd an der Flasche noch machen kann. Fertig Ausgebautes steht nicht mehr da. */

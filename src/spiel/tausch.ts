@@ -15,24 +15,25 @@ import type { Spielstand } from './spielstand.js';
 export const TAUSCH_AN = schalterAn('tausch');
 
 type Menge = Readonly<Record<string, number>>;
-export interface Tausch { id: string; bei: string; gibt: Menge; nimmt: Menge; braucht?: string; jeRast: boolean }
+export interface Tausch { id: string; bei: string; gibt: Menge; nimmt: Menge; braucht?: string; /** Auftrag, der ihn ebenso öffnet (D902). */ nach?: string; jeRast: boolean }
 export interface Tauschzeile extends Tausch { /** Statt der Warenliste, wenn es keine Ware ist (Ausbau, D900). */ name?: string; kann: boolean; /** Bis zur nächsten Rast vergeben. */ ruht: boolean }
-type Tauschstand = Pick<Spielstand, 'beutel' | 'reviere' | 'getauscht'>;
+type Tauschstand = Pick<Spielstand, 'beutel' | 'reviere' | 'getauscht'> & Partial<Pick<Spielstand, 'auftraege'>>;
 
 const menge = (roh: object): Menge => Object.fromEntries(Object.entries(roh).filter((e): e is [string, number] => typeof e[1] === 'number'));
 
 /** Die ID steht im Spielstand (`getauscht`), sie hängt deshalb an Ort und Ware und nicht an der Reihenfolge der Daten. */
 export const TAUSCHE: readonly Tausch[] = OEKONOMIE_ROH.tausch.map(t => ({
   id: `${t.bei}:${Object.keys(t.gibt).join('+')}`, bei: t.bei, gibt: menge(t.gibt), nimmt: menge(t.nimmt),
-  ...('braucht' in t && t.braucht ? { braucht: t.braucht } : {}), jeRast: 'jeRast' in t && t.jeRast === true,
+  ...('braucht' in t && t.braucht ? { braucht: t.braucht } : {}), ...('nach' in t && t.nach ? { nach: t.nach } : {}), jeRast: 'jeRast' in t && t.jeRast === true,
 }));
 
 /**
- * Was dieser Bewohner gerade tauscht. Fehlt das nötige Wissen, steht das Angebot nicht da.
+ * Was dieser Bewohner gerade tauscht. Fehlt das nötige Wissen, steht das Angebot nicht da. Wissen kommt aus einem Fund
+ * oder, seit D902, vom Bewohner selbst: Wer der Schmiedin oder der Magd geholfen hat, darf auch ohne Fund tauschen.
  * `ohneWirkung` nennt Ware, die im Spiel noch nichts tut (heute die Chitinweste): Dafür nimmt niemand Material.
  */
 export function tauscheBei(ort: string, s: Tauschstand, ohneWirkung: (gegenstand: string) => boolean): Tauschzeile[] {
-  return TAUSCHE.filter(t => t.bei === ort && (!t.braucht || (s.beutel[t.braucht] ?? 0) > 0) && !Object.keys(t.gibt).some(ohneWirkung))
+  return TAUSCHE.filter(t => t.bei === ort && (!t.braucht || (s.beutel[t.braucht] ?? 0) > 0 || (!!t.nach && s.auftraege?.[t.nach] === 'abgeholt')) && !Object.keys(t.gibt).some(ohneWirkung))
     .map(t => {
       const ruht = t.jeRast && s.getauscht?.[t.id] === s.reviere.rasten;
       return { ...t, ruht, kann: !ruht && Object.entries(t.nimmt).every(([g, n]) => (s.beutel[g] ?? 0) >= n) };

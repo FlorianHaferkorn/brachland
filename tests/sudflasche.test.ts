@@ -7,7 +7,7 @@ import { Oekonomie } from '../src/data/schema.js';
 import { flasche } from '../src/spiel/oekonomie.js';
 import { oeffne, verpacke } from '../src/spiel/speicherformat.js';
 import { LEERER_STAND, ergaenzeStand, type Spielstand } from '../src/spiel/spielstand.js';
-import { ausbauBei, baueAus, flascheninhalt, trinke } from '../src/spiel/sudflasche.js';
+import { ausbauBei, baueAus, flascheninhalt, nimm, trinke } from '../src/spiel/sudflasche.js';
 
 const mit = (beutel: Record<string, number> = {}, rasten = 0, f?: Spielstand['flasche']): Spielstand =>
   ({ ...LEERER_STAND, beutel, reviere: { ...LEERER_STAND.reviere, rasten }, ...(f ? { flasche: f } : {}) });
@@ -77,4 +77,12 @@ test('Ohne Ware, am falschen Ort oder mit fremder ID baut niemand', () => {
 test('Unsinnige Zahlen im Stand sprengen die Grenzen nicht', () => {
   const i = flascheninhalt(mit({}, 0, { rast: 0, getrunken: 99, schlucke: 99, staerke: 99 }));
   assert.deepEqual([i.schlucke, i.hoechstens, i.staerke], [0, 6, 0.55]);
+});
+
+test('Heilmittel aus dem Beutel wirken einmal je Stück und nur bei Wunden (D902)', () => {
+  const s = { beutel: { harzverband: 1, quellwasser: 1 } };
+  assert.deepEqual(nimm('harzverband', .7, s, .2), { art: 'getrunken', leben: .2 + .7, stand: { beutel: { harzverband: 0, quellwasser: 1 } } });
+  assert.equal((nimm('quellwasser', 1, s, .2) as { leben: number }).leben, 1);
+  assert.equal(nimm('harzverband', .7, s, 1).art, 'heil');
+  assert.equal(nimm('harzverband', .7, { beutel: {} }, .2).art, 'leer');
 });

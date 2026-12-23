@@ -418,6 +418,7 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
       if (!bewohner.has(t.bei)) meldeB(`oekonomie.json tausch: '${t.bei}' ist kein Bewohner-Ort`);
       kenne(`tausch bei ${t.bei}`, [...Object.keys(t.gibt), ...Object.keys(t.nimmt), ...(t.braucht ? [t.braucht] : [])]);
       if (t.braucht && art(t.braucht) !== 'wissen') meldeB(`oekonomie.json tausch: '${t.braucht}' ist kein Wissen`);
+      if (t.nach && (!t.braucht || !existsSync(`content/auftraege/${t.nach}.json`))) meldeB(`oekonomie.json tausch: 'nach' ${t.nach} braucht einen Auftrag und ein 'braucht'`);
     }
     // D400: Brauen und Techniken.
     kenne('brauen.bossteil', [d.brauen.bossteil.getoetet, d.brauen.bossteil.gereinigt]);

@@ -12,7 +12,7 @@ import { KARTENABSTAND, kartenlayout,
 import { aktiverPlatz, plaetze } from '../spiel/spielstand.js';
 import { INNENABSTAND, MENUEFARBE as FARBE, MenueRahmen, type Reiter } from './MenueRahmen.js';
 import type { LeerenPlatzStarten, PlatzFortsetzen, SpielstandAktionen } from './MenueUnterseiten.js';
-import { BeutelReiter } from './MenueBeutel.js';
+import { BeutelReiter, type Heilmittelgriff } from './MenueBeutel.js';
 import { HeftGespraeche } from './HeftGespraeche.js';
 import { fahlmoosWegtext } from '../spiel/fahlmoos-wegtext.js';
 
@@ -24,6 +24,7 @@ export interface MenueProps {
   region?: string;
   wegtext?: Wegtext;
   beutel: Record<string, number>;
+  heilmittel?: Heilmittelgriff;
   /** Gelesene Fundstücke — die Leseliste. */
   fragmente: string[];
   besuchteOrte: string[];
@@ -50,7 +51,7 @@ export function Menue(p: MenueProps) {
   const [auswahl, setAuswahl] = useState<string>();
   function inhalt(reiter: Reiter) {
     if (reiter === 'karte') return <KartenReiter {...p} />;
-    if (reiter === 'beutel') return <BeutelReiter beutel={p.beutel} gegenstaende={GEGENSTAENDE} auswahl={auswahl} onAuswahl={setAuswahl} />;
+    if (reiter === 'beutel') return <BeutelReiter beutel={p.beutel} gegenstaende={GEGENSTAENDE} auswahl={auswahl} onAuswahl={setAuswahl} heilmittel={p.heilmittel} />;
     return <Heft {...p} />;
   }
 

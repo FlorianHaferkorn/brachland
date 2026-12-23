@@ -80,7 +80,7 @@ import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
 import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
 import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
-import { ausbauBei, baueAus, FLASCHE_AN, flascheninhalt, trinke } from './spiel/sudflasche.js';
+import { ausbauBei, baueAus, FLASCHE_AN, flascheninhalt, nimm, trinke } from './spiel/sudflasche.js';
 import { Sudflasche } from './ui/Sudflasche.js';
 import { istKleintier, KLEINTIERE_AN, reinigeKleintier } from './spiel/kleintiere.js';
 import { benutzeKleintier } from './ui/benutzeKleintier.js';
@@ -1776,6 +1776,15 @@ function App() {
     standRef.current = { ...s, ...schluck.stand };
     sichere(schluck.stand, teamRef.current);
   };
+  const nimmHeilmittel = (id: string) => {
+    const s = standRef.current, w = GEGENSTAENDE.get(id)?.wirkung;
+    if (!s || w?.art !== 'heilung' || rastSchreibt.current) return;
+    const griff = nimm(id, w.anteil, s, lebensvorrat.current);
+    if (griff.art !== 'getrunken') return;
+    lebensvorrat.current = griff.leben;
+    standRef.current = { ...s, ...griff.stand };
+    sichere(griff.stand, teamRef.current);
+  };
   useEffect(() => {
     if (!FLASCHE_AN) return;
     const taste = (e: KeyboardEvent) => {
@@ -2213,6 +2222,7 @@ function App() {
                 ?? fahlmoosKapitelweg(MESSADRESSE ? undefined : AKTIVE_REGION, stand,
                   () => molchweg(REVIERWELT, REVIERREGELN, stand))}
               beutel={stand.beutel}
+              heilmittel={FLASCHE_AN && !gleitet && tauchlage.current === 'land' ? { leben: lebensvorrat.current, nimm: nimmHeilmittel } : undefined}
               fragmente={stand.fragmente}
               besuchteOrte={stand.orte}
               spieler={[spielerRef.current?.position.x ?? 0, spielerRef.current?.position.z ?? 0]}

@@ -93,3 +93,9 @@ test('Wer das ganze Tal zur Ruhe bringt, bekommt genug Reinkulturen für die vie
   assert.equal(s.beutel.reinkultur, Math.floor(tal.length / 2));
   assert(s.beutel.reinkultur >= lies('content/verhaertete.json').filter((v: { region: string }) => v.region === 'oental').length);
 });
+
+test('Statt des Fundes öffnet auch der abgeholte Auftrag den Tausch (D902)', () => {
+  const s = mit({ chitinspan: 5 }), ids = (a: Spielstand['auftraege']) => tauscheBei('dorf-schmied', { ...s, auftraege: a }, ohneWirkung).map(t => t.id);
+  assert.deepEqual(ids({ 'was-am-werkstor-haengt': 'angenommen' }), []);
+  assert.deepEqual(ids({ 'was-am-werkstor-haengt': 'abgeholt' }), ['dorf-schmied:federstahl']);
+});
