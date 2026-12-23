@@ -16,6 +16,8 @@
  *   npx tsx tools/kampfbot.ts [kämpfe=200]
  */
 import { RENNEN } from '../src/spieler/tempo.js';
+import { AUSDAUER_MAX, schritt as ausdauerSchritt } from '../src/spieler/ausdauer.js';
+import type { Kleidungswerte } from '../src/spiel/kleidung.js';
 import {
   SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
   neuerKaempfer, blickAuf, puffere, setzeBlockAn, loeseBlock, ruesteAus, simuliere, frei, naechsterSchlag,
@@ -135,6 +137,10 @@ export interface BotOptionen {
    * Regel (`aufgabe: false`), damit alle Tabellen bis D426 nachrechenbar bleiben. Tiere geben nie auf.
    */
   aufgabe?: boolean;
+  /** D906: getragene Kleidung. Auch mit lauter Einsen rechnet die Ausdauer dann wie im Spiel außerhalb des Kampfkerns. */
+  kleidung?: Kleidungswerte;
+  /** D908: Zuschlag aus Dauersuden. */
+  vital?: { leben: number; ausdauer: number };
   /** D426, nur mit `aufgabe`: Der Bot tötet auch den, der aufgab — der Kampf endet erst, wenn alle gefallen sind. */
   gnadenlos?: boolean;
 }
@@ -177,12 +183,16 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     return k;
   });
   const w: Kampfwelt = { spielerin: s, gegner: alle, ziel: null, aufgabe: !!opt.aufgabe };
+  const kleid = opt.kleidung;
+  if (opt.vital) { s.werte = { ...s.werte, lebenMax: s.werte.lebenMax + opt.vital.leben }; s.leben = s.werte.lebenMax; const max = AUSDAUER_MAX + opt.vital.ausdauer; s.ausdauer = { ...s.ausdauer, max, wert: max }; }
+  if (kleid) { s.ausdauerFremd = true; for (const g of alle) g.schadenFaktor = (g.schadenFaktor ?? 1) * kleid.schaden; }
   // D426: Wer noch zu bekämpfen ist. Ohne `aufgabe` (oder `gnadenlos`) jeder, der nicht gefallen ist — wie vor D426.
   const kaempft = opt.aufgabe && !opt.gnadenlos ? imKampf : (g: Kaempfer) => g.phase !== 'gefallen';
   let kanaele = 0, gebrochen = 0, geloest = 0, brueche = 0;
   if (markenSpiel) {
     // Die Ladung ist hier nicht die Frage (die rechnet die Ökonomie) — genug für jeden im Kampf.
     w.marke = { ...neueMarke(0, markenSpiel.werte ?? REINIGEN), ladung: 99, reinkultur: markenSpiel.reinkultur };
+    if (opt.kleidung?.griff) w.marke.werte = { ...w.marke.werte, verwundbar: w.marke.werte.verwundbar + opt.kleidung.griff };
     if (markenSpiel.zustand) for (const g of alle) g.zustand = markenSpiel.zustand;
   }
   let t = 0, rolleUm = Infinity, blockUm = Infinity, paraden = 0, blocks = 0, treffer = 0, kette = false, angreifer = '', zweite = false, seite = 1;
@@ -410,6 +420,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
           rand: Math.hypot(a.x - s.x, a.z - s.z) });
       }
     }
+    if (kleid) s.ausdauer = ausdauerSchritt(s.ausdauer, SCHRITT, 0, kleid.erholung);
     t += SCHRITT;
   }
   const raus: Ergebnis = { sieg: !alle.some(kaempft), zeit: t, erlitten: s.werte.lebenMax - s.leben, treffer, paraden, blocks, brueche };

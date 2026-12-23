@@ -6,7 +6,7 @@ import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js'
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -124,6 +124,20 @@ const waffen = pruefe<any>('content/waffen', WaffenDaten);
 }
 console.log('\nGegner:');
 const gegnerDaten = pruefe<any>('content/gegner', GegnerDaten);
+console.log('\nRegenten im Echtzeitkampf (D905):');
+{
+  // Jeder Regent hat genau einen Satz, jeder Schlag darin steht auch bei seinen Moves, und je Phase gibt es eine Pause.
+  const saetze = pruefe<Regentenkampf>('content/regentenkampf', Regentenkampf);
+  for (const r of regenten) if (!saetze.some(k => k.id === r.id)) { console.log(`  ✗ Regent '${r.id}' ohne content/regentenkampf/${r.id}.json`); fehler++; }
+  for (const k of saetze) {
+    const r = regenten.find((x: any) => x.id === k.id);
+    if (!r) { console.log(`  ✗ regentenkampf/${k.id}: den Regenten gibt es nicht`); fehler++; continue; }
+    const fremd = k.schlaege.filter(s => !r.moves.includes(s.move)).map(s => s.move);
+    if (fremd.length) { console.log(`  ✗ regentenkampf/${k.id}: ${fremd.join(', ')} steht nicht bei den moves`); fehler++; }
+    if (k.pausen.length !== r.phasen.length) { console.log(`  ✗ regentenkampf/${k.id}: ${k.pausen.length} Pausen, ${r.phasen.length} Phasen`); fehler++; }
+    if (new Set(k.schlaege.map(s => s.move)).size !== k.schlaege.length) { console.log(`  ✗ regentenkampf/${k.id}: ein Schlag steht doppelt`); fehler++; }
+  }
+}
 console.log('\nStrecken:');
 const strecken = pruefe<any>('content/strecken', Strecke);
 // Wie bei den Waffen: Dateiname = id, `echtzeit.ts` importiert über den Namen.
@@ -418,6 +432,7 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
       if (!bewohner.has(t.bei)) meldeB(`oekonomie.json tausch: '${t.bei}' ist kein Bewohner-Ort`);
       kenne(`tausch bei ${t.bei}`, [...Object.keys(t.gibt), ...Object.keys(t.nimmt), ...(t.braucht ? [t.braucht] : [])]);
       if (t.braucht && art(t.braucht) !== 'wissen') meldeB(`oekonomie.json tausch: '${t.braucht}' ist kein Wissen`);
+      if (t.nach && (!t.braucht || !existsSync(`content/auftraege/${t.nach}.json`))) meldeB(`oekonomie.json tausch: 'nach' ${t.nach} braucht einen Auftrag und ein 'braucht'`);
     }
     // D400: Brauen und Techniken.
     kenne('brauen.bossteil', [d.brauen.bossteil.getoetet, d.brauen.bossteil.gereinigt]);
@@ -433,6 +448,14 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
       kenne('brauen.beigaben', [bg.gegenstand]);
       const g = gegenstaende.find((x: any) => x.id === bg.gegenstand);
       if (g && !(g.wirkung.art === 'zutat' && g.wirkung.fuer === 'beigabe')) meldeB(`brauen.beigaben: '${bg.gegenstand}' ist keine Beigabe`);
+    }
+    // D907: Sammelstellen — nur Beigaben, bekannte Regionen, Lage in der Region.
+    const ss = Sammelstellen.safeParse(JSON.parse(readFileSync('content/sammelstellen.json', 'utf8')));
+    if (!ss.success) meldeB(`sammelstellen.json: ${ss.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+    else for (const s of ss.data.stellen) {
+      if (s.einmalig ? !d.brauen.dauersude.some(x => s.gegenstand in x.preis) : !d.brauen.beigaben.some(b => b.gegenstand === s.gegenstand)) meldeB(`sammelstellen ${s.id}: '${s.gegenstand}' passt nicht`);
+      const bbox = existsSync(`content/regions/${s.region}.json`) && JSON.parse(readFileSync(`content/regions/${s.region}.json`, 'utf8')).bbox;
+      if (!bbox || s.ort[0] < bbox[0] || s.ort[0] > bbox[2] || s.ort[1] < bbox[1] || s.ort[1] > bbox[3]) meldeB(`sammelstellen ${s.id}: liegt nicht in '${s.region}'`);
     }
     // D403: Baukasten — Schema, Preise, Zeug-Grundstücke.
     const wb = Waffenbaukasten.safeParse(JSON.parse(readFileSync('content/waffenteile.json', 'utf8')));
@@ -872,6 +895,9 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
     const o = r?.verborgeneOrte?.find((x: any) => x.id === v.platz);
     if (!o && v.platz !== 'uferweg') meldeL(`${wo}: Platz '${v.platz}' gibt es nicht`);
     if (o && (o.verhaerteter !== v.kreatur || Math.hypot((o.ort[0] - v.ort[0]) * 111_320, (o.ort[1] - v.ort[1]) * 74_900) > 30)) meldeL(`${wo}: passt nicht zum verborgenen Ort '${o.id}'`);
+  }
+  for (const art of Kleintiere.parse(JSON.parse(readFileSync('content/kleintiere.json', 'utf8'))).arten) {
+    if (!existsSync(`content/creatures/${art}.json`)) meldeL(`kleintiere.json: '${art}' gibt es nicht`);
   }
   const ohnePlatz = regionen.flatMap((r: any) => r.verborgeneOrte ?? []).filter((o: any) => !verhaertete.some(v => v.platz === o.id));
   console.log(`  ✓ Verhärtete: ${verhaertete.length} Plätze${ohnePlatz.length ? `, offen: ${ohnePlatz.map((o: any) => `${o.id} (${o.verhaerteter})`).join(', ')}` : ''}`);

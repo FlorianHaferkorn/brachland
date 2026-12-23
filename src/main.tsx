@@ -79,6 +79,15 @@ import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
 import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
+import { freieEinsicht, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
+import { benutzeTechniken } from './ui/benutzeTechniken.js';
+import REINIGEN_ROH from '../content/reinigen.json';
+import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
+import { ausbauBei, baueAus, FLASCHE_AN, flascheninhalt, nimm, trinke } from './spiel/sudflasche.js';
+import { Sudflasche } from './ui/Sudflasche.js';
+import { istKleintier, KLEINTIERE_AN, reinigeKleintier, vertreibeKleintier } from './spiel/kleintiere.js';
+import { benutzeKleintier } from './ui/benutzeKleintier.js';
+import { aktionenVon, tastenVon } from './spieler/eingabe.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
 import { GEGNER_ARTEN, wildbegegnungsArt, type GegnerArt } from './kampf/gegnerregister.js';
 import { neuerKampfabschluss, type Kampfabschluss, type Kampfmeldung } from './kampf/kampfabschluss.js';
@@ -135,6 +144,8 @@ const TEAM_MAX = 6;
  */
 const REGION = REGIONEN.get(AKTIVE_REGION);
 const REGENT_ID = REGION?.regent ?? '';
+/** Woraus Einsicht entsteht (D909). */
+const EINSICHTQUELLEN = { auftraege: AUFTRAEGE, regionen: [...REGIONEN.values()] };
 const REGENTENTEXTE = REGENTEN.get(REGENT_ID)?.ortstexte;
 // Seitlich bleibt die Blickachse auf den Regenten frei.
 const REGENTENKARTE = {
@@ -208,6 +219,8 @@ function mutationVon(v: Vorkommen): number {
  * zeigt den Wechsel. Messwerkzeug wie `absetzen`; ohne Angabe beginnt er mit vollen KP.
  */
 const REGENT_PHASE = Number(new URLSearchParams(location.search).get('regent')) || 0;
+/** Kleidung hat noch keine Wirkung im Kampf, darum tauscht sie niemand (D899). */
+const istOhneWirkung = (g: string) => GEGENSTAENDE.get(g)?.wirkung.art === 'zeug';
 const MESSADRESSE = ['absetzen', 'kampf', 'stimmung', 'kamera', 'zeit', 'ansicht', 'regent'].some(k => ORTSPARAMETER.has(k));
 /** `?waffenstufe=3`: beide Waffen auf dieser Stufe (Messlauf, D178). */
 const WAFFENSTUFE_PROBE = (() => { const w = new URLSearchParams(location.search).get('waffenstufe'); return w === null ? undefined : { klinge: Number(w), axt: Number(w), speer: Number(w) }; })();
@@ -371,6 +384,7 @@ function App() {
   const aufwachdialog = useRef<HTMLDivElement>(null);
   const protokollknopf = useRef<HTMLButtonElement>(null);
   const eimerknopf = useRef<HTMLButtonElement>(null);
+  const kleintierknopf = useRef<HTMLButtonElement>(null);
   const regentenwahlknopf = useRef<HTMLButtonElement>(null);
   const regentenRueckkehr = useRef(false);
   const [regententasten] = useState(() => new RegentenEingabe());
@@ -455,7 +469,7 @@ function App() {
   useEffect(() => fundtasten.binde(window, schliesseFundtext, () => !aufwachdialog.current), [fundtasten, schliesseFundtext]);
   useEffect(() => {
     const aktionsknopf = () => ortsOderReiseknopf(
-      ortknopf.current ?? protokollknopf.current ?? regentenwahlknopf.current ?? eimerknopf.current, reiseknopf.current, document.activeElement);
+      ortknopf.current ?? protokollknopf.current ?? regentenwahlknopf.current ?? eimerknopf.current ?? kleintierknopf.current, reiseknopf.current, document.activeElement);
     const regentenangebot = () => !!regentenwahlknopf.current && aktionsknopf() === regentenwahlknopf.current;
     return orttasten.binde(window, {
       fundAktiv: () => !aufwachdialog.current && fundtasten.istAktiv(),
@@ -501,6 +515,9 @@ function App() {
     ? torfstadelWandel(rastmeldung.ort, rastmeldung.stand, REVIERWELT, REVIERREGELN)?.rasttext
     : undefined, [rastmeldung]);
   const spielerRef = useRef<THREE.Object3D>(null);
+  const spielerort = useCallback(() => spielerRef.current?.position, []);
+  const spur = benutzeTechniken(TECHNIKEN_AN, { regent: REGENT_ID, welt: REVIERWELT, regeln: REVIERREGELN, stand: () => standRef.current, ort: spielerort,
+    nachWelt: ort => nachMetern(ort, REGION!.bbox), name: g => GEGENSTAENDE.get(g)?.name ?? g, pflanzen: FLASCHE_AN });
   const naehe = useRef<Naehe>({ abstand: Infinity, winkel: 0, kreatur: '' });
   // Ausdauer liegt hier und nicht in der Szene, weil beide sie brauchen: die Szene
   // zum Zehren, der Balken zum Anzeigen. Nicht im Spielstand — sie ist nach jeder
@@ -1227,9 +1244,9 @@ function App() {
   const verbraucht = useMemo(
     () => lokaleVorkommenVermerke([
       ...(fadenwirt === 'erloschen' ? [MARIONETTE.id] : []),
-      ...(stand?.gefangen ?? []), ...(stand?.besiegt ?? []), ...(weltKampf?.wild ? [weltKampf.wild.id] : []),
+      ...(stand?.gefangen ?? []), ...(stand?.besiegt ?? []), ...(stand?.vertrieben ?? []), ...(weltKampf?.wild ? [weltKampf.wild.id] : []),
     ], AKTIVE_REGION),
-    [stand?.gefangen, stand?.besiegt, weltKampf?.wild, fadenwirt],
+    [stand?.gefangen, stand?.besiegt, stand?.vertrieben, weltKampf?.wild, fadenwirt],
   );
 
   /** Stand mit Änderung, aktueller Position und dem Team in Speicherform. */
@@ -1315,6 +1332,11 @@ function App() {
     if (!a) return;
     sichere({ beutel: bezahle(a, st.beutel), waffenStufen: { ...stufen, [waffe]: a.stufe } }, teamRef.current);
     setHinweis(`${a.name} — sie trifft jetzt härter.`);
+  }, [sichere]);
+  /** Tausch bei den Bewohnern (D899, `?tausch=1`). */
+  const beiTausch = useCallback((id: string) => {
+    const neu = standRef.current && ((TECHNIKEN_AN ? lerne(id, standRef.current, EINSICHTQUELLEN) : null) ?? (TAUSCH_AN ? tausche(id, standRef.current, istOhneWirkung) : null) ?? (FLASCHE_AN ? baueAus(id, standRef.current) : null));
+    if (neu) sichere(neu, teamRef.current);
   }, [sichere]);
   /**
    * Ort aufmachen — und ihn dabei als besucht vermerken.
@@ -1738,6 +1760,47 @@ function App() {
   const kurzeMeldung = menuepause || imKampf || hinweis || rastmeldung ? null : quittung;
   useEffect(() => kurzeMeldung ? planeMeldungsende(kurzeMeldung, setQuittung, window) : undefined, [kurzeMeldung]);
   useEffect(() => { if (hinweis || rastmeldung) setQuittung(null); }, [hinweis, rastmeldung]);
+  // D899: Die Rast entscheidet auch hier. Beim Laden läuft es ebenso, damit ein Abbruch nach der Rast nichts kostet.
+  const rasten = stand?.reviere.rasten;
+  useEffect(() => {
+    const lohn = TAUSCH_AN && !MESSADRESSE && standRef.current ? ruhelohn(REVIERWELT, REVIERREGELN, standRef.current) : null;
+    if (!lohn) return;
+    sichere(lohn.stand, teamRef.current);
+    setQuittung({ text: `${lohn.reviere.length === 1 ? 'Ein Revier ist' : `${lohn.reviere.length} Reviere sind`} zur Ruhe gekommen · ${
+      Object.entries(lohn.gibt).map(([g, n]) => `${n}× ${GEGENSTAENDE.get(g)?.name ?? g}`).join(', ')}` });
+  }, [rasten, sichere]);
+  // D900: Trinken nur in der freien Welt, mit festem Boden unter den Füßen. Im Kampf fehlen Haltung und Dauer (`src/kampf/`).
+  const trinkeRef = useRef(() => {});
+  trinkeRef.current = () => {
+    const s = standRef.current;
+    if (!FLASCHE_AN || !s || !menueFrei.current() || menueSchalter.aktiv() || rastSchreibt.current || gleitet || tauchlage.current !== 'land') return;
+    const schluck = trinke(s, lebensvorrat.current);
+    if (schluck.art !== 'getrunken') {
+      setQuittung({ text: schluck.art === 'heil' ? 'Du bist unverletzt.' : 'Die Sudflasche ist leer. Bei der nächsten Rast wird sie voll.' });
+      return;
+    }
+    lebensvorrat.current = schluck.leben;
+    // Gleich nachziehen: Ein zweiter Druck vor dem nächsten Bild zählt sonst denselben Schluck noch einmal.
+    standRef.current = { ...s, ...schluck.stand };
+    sichere(schluck.stand, teamRef.current);
+  };
+  const nimmHeilmittel = (id: string) => {
+    const s = standRef.current, w = GEGENSTAENDE.get(id)?.wirkung;
+    if (!s || w?.art !== 'heilung' || rastSchreibt.current) return;
+    const griff = nimm(id, w.anteil, s, lebensvorrat.current);
+    if (griff.art !== 'getrunken') return;
+    lebensvorrat.current = griff.leben;
+    standRef.current = { ...s, ...griff.stand };
+    sichere(griff.stand, teamRef.current);
+  };
+  useEffect(() => {
+    if (!FLASCHE_AN) return;
+    const taste = (e: KeyboardEvent) => {
+      if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && aktionenVon(e.code).includes('trinken')) trinkeRef.current();
+    };
+    window.addEventListener('keydown', taste);
+    return () => window.removeEventListener('keydown', taste);
+  }, []);
   const ortHudFrei = !aufwachziel && !imKampf && !weltKampf && !KAMPFPLATZ && !menueOffen && !heldEditorSichtbar && !fragment;
   const innenOrt = ortHudFrei ? ortVon(ortOffen) : undefined;
   const spindImSpiel = !MESSADRESSE && !ORTSPARAMETER.has('stube');
@@ -1759,6 +1822,35 @@ function App() {
     setQuittung({ text: TAUCHZEUG_ENTNOMMEN });
   };
   const ortAngebot = ortHudFrei && !ortOffen ? ortVon(ortNah) : undefined;
+  // D901: Vögel und Kleintiere nehmen die Marke ohne Kampf an. D904: Will ein Auftrag sie los sein, genügt Losrennen.
+  const kleintier = benutzeKleintier(KLEINTIERE_AN, {
+    spieler: spielerRef,
+    frei: () => menueFrei.current() && !menueSchalter.aktiv() && !rastSchreibt.current,
+    ladung: () => (standRef.current ? markenLadung(standRef.current) : 0),
+    fertig: tier => {
+      const neu = standRef.current && reinigeKleintier(standRef.current, tier, AKTIVE_REGION, Date.now());
+      if (!neu) return;
+      sichere(neu.stand, teamRef.current);
+      for (const e of neu.ereignisse) meldeBegegnungRef.current(e);
+      setQuittung({ text: `${KREATUREN.get(tier.kreatur)?.stufen[0].name ?? tier.kreatur} gereinigt · Marke ${neu.stand.marke.ladung} von ${markenFassung({ ...standRef.current!, ...neu.stand })}` });
+    },
+    vertrieben: tier => {
+      const neu = standRef.current && vertreibeKleintier(standRef.current, tier);
+      if (!neu) return;
+      sichere(neu, teamRef.current);
+      setQuittung({ text: `${KREATUREN.get(tier.kreatur)?.stufen[0].name ?? tier.kreatur} vertrieben` });
+    },
+  });
+  const { melde: meldeKleintier } = kleintier;
+  const begegne = useCallback((v: Vorkommen, x: number, z: number) => {
+    const jagd = auftragstiere.jagd.has(v.kreatur), gesund = !istBefallen(v.id);
+    if (regentenvorbereitung || nordhang?.has(v.id) || (jagd ? !KLEINTIERE_AN || gereinigte.has(v.id) : gesund) || !istKleintier(v.kreatur, AKTIVE_REGION)) {
+      return beginneKampf(v, x, z);
+    }
+    meldeKleintier(v.id, v.kreatur, x, z, { jagd, gesund });
+    return false;
+  }, [regentenvorbereitung, nordhang, auftragstiere, istBefallen, gereinigte, beginneKampf, meldeKleintier]);
+  const kleintierangebot = kleintier.anzeige.lage !== 'fern' && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
   const reiseangebot = sichtbaresReiseangebot(uebergang, hinweis,
     !ortHudFrei || !!ortOffen || !!ortAngebot || regentNah || regentenvorbereitung || (diagnose && schalterOffen));
   const reisedialog = reiseanfrage && (reist || reiseanfrage === reiseangebot) ? reiseanfrage : null;
@@ -1908,7 +2000,7 @@ function App() {
         befallen={istBefallen}
         fadenwirt={fadenwirt === 'aktiv' ? MARIONETTE.id : undefined}
         marionettenkampf={weltKampf?.marionette}
-        onBegegnung={beginneKampf}
+        onBegegnung={KLEINTIERE_AN ? begegne : beginneKampf}
         naehe={naehe}
         regent={regent}
         geheilt={!!stand?.geheilt?.includes(REGENT_ID)}
@@ -2017,15 +2109,18 @@ function App() {
             </div>
           </div>}
 
-          <Witterung naehe={naehe} />
+          <Witterung naehe={naehe} spur={TECHNIKEN_AN ? spur : undefined} ort={spielerort} />
           <Untertitel />
           {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
             kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
-            beutel={menueWeltFrei ? stand.beutel : undefined} gegenstaende={GEGENSTAENDE} />}
+            beutel={menueWeltFrei ? stand.beutel : undefined} gegenstaende={GEGENSTAENDE}>
+            {FLASCHE_AN && !KAMPFPLATZ && <Sudflasche inhalt={flascheninhalt(stand)} taste={tastenVon('trinken')[0]?.replace(/^Key/, '')}
+              onTrinken={menueWeltFrei ? () => trinkeRef.current() : undefined} />}
+          </Spielerwerte>}
           {hatTauchzeug && ortHudFrei && !menuepause && (
             <Tauchanzeige luft={tauchluft} lage={tauchlage} rast={ortAngebot?.art === 'zuflucht'} />
           )}
-          {(KAMPFPLATZ || weltKampf) && <Kampfanzeige stand={kampfStand} eigenesLeben={false} />}
+          {(KAMPFPLATZ || weltKampf) && <Kampfanzeige stand={kampfStand} eigenesLeben={false} wundAb={TECHNIKEN_AN && kann('wundblick', stand) ? REINIGEN_ROH.wundAb : undefined} />}
 
           {/* Gleitflug. Nur sichtbar, solange er läuft — eine Anzeige, die immer
               da ist, erklärt nichts über einen Zustand, den man ohnehin spürt.
@@ -2142,6 +2237,7 @@ function App() {
                 ?? fahlmoosKapitelweg(MESSADRESSE ? undefined : AKTIVE_REGION, stand,
                   () => molchweg(REVIERWELT, REVIERREGELN, stand))}
               beutel={stand.beutel}
+              heilmittel={FLASCHE_AN && !gleitet && tauchlage.current === 'land' ? { leben: lebensvorrat.current, nimm: nimmHeilmittel } : undefined}
               fragmente={stand.fragmente}
               besuchteOrte={stand.orte}
               spieler={[spielerRef.current?.position.x ?? 0, spielerRef.current?.position.z ?? 0]}
@@ -2158,6 +2254,18 @@ function App() {
               }}>
               {EIMERWORT[eimer.angebot]}
               <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
+            </button>
+          )}
+          {kleintierangebot && (
+            <button ref={kleintierknopf} type="button" disabled={kleintier.anzeige.lage !== 'bereit'} onClick={kleintier.greife}
+              className="brach-knopf haupt" style={{
+                position: 'fixed', left: '50%', transform: 'translateX(-50%)',
+                bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
+              }}>
+              {kleintier.anzeige.lage === 'bereit' ? <>Marke auflegen<span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span></>
+                : kleintier.anzeige.lage === 'haelt' ? 'Stillhalten'
+                  : kleintier.anzeige.lage === 'jagbar' ? 'Losrennen verscheucht es'
+                  : kleintier.anzeige.lage === 'leer' ? 'Die Marke ist leer' : 'Aufgeschreckt. Kurz warten'}
             </button>
           )}
           {/* Ort in Reichweite. Ein Knopf, kein Automatismus — siehe `Orte` in der Szene. */}
@@ -2196,9 +2304,11 @@ function App() {
               onSpindOeffnen={oeffneSpind}
               onAnnehmen={nimmAuftrag}
               onAbholen={holeAuftrag}
-              beutel={stand.beutel}
+              beutel={TECHNIKEN_AN ? { ...stand.beutel, einsicht: freieEinsicht(stand, EINSICHTQUELLEN) } : stand.beutel}
               waffenStufen={stand.waffenStufen ?? KEINE_STUFEN}
               onSchmiede={schmiede}
+              tausche={[...(TECHNIKEN_AN && innenOrt.art === 'zuflucht' ? lernbar(stand, EINSICHTQUELLEN) : []), ...(TAUSCH_AN ? tauscheBei(innenOrt.id, stand, istOhneWirkung) : []), ...(FLASCHE_AN ? ausbauBei(innenOrt.id, stand) : [])]}
+              onTausch={beiTausch}
               abends={bewohnerAbends}
               kopfgeld={ortOffen === 'dorf-wirt' ? lager.map(l => {
                 const p = spielerRef.current?.position;

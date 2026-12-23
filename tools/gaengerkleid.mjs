@@ -57,16 +57,16 @@ export function kartenflaeche(k, N, weit = .009) {
   };
 }
 /** Aufgesetztes Stück: `ecke(s, t)` gibt die Kartenstelle, `dick(s, t)` den Abstand zum Stoff darunter. Rundum schliesst eine Kante. */
-function stueck(ort, ecke, dick, nu, nv) {
+export function stueck(ort, ecke, dick, nu, nv) {
   const P = [], F = [], karte = [], uv = [], B = nu + 3; let gut = true;
   for (let j = -1; j <= nv + 1; j++) for (let i = -1; i <= nu + 1; i++) { const s = klemme(i / nu), t = klemme(j / nv), rand = i < 0 || j < 0 || i > nu || j > nv, [u, v] = ecke(s, t), o = ort(u, v); if (!o) { gut = false; P.push([0, 0, 0]); } else { let q = plus(o.p, o.n, rand ? -.001 : dick(s, t)); if (rand) q = plus(plus(q, o.um, i < 0 ? -.0008 : i > nu ? .0008 : 0), o.auf, j < 0 ? -.0008 : j > nv ? .0008 : 0); P.push(q); } uv.push([u + (i < 0 ? -.004 : i > nu ? .004 : 0), v + (j < 0 ? -.004 : j > nv ? .004 : 0)]); }
   if (!gut) { console.log('Aufsatz ohne Stoff darunter'); return { P: [], F: [], karte: [] }; }
   for (let j = 0; j + 1 < nv + 3; j++) for (let i = 0; i + 1 < B; i++) { const q = [j * B + i, j * B + i + 1, (j + 1) * B + i + 1, (j + 1) * B + i]; F.push(q); karte.push(q.map(e => uv[e])); }
-  const o = ort(...ecke(.5, .5)), m = F[Math.floor(F.length / 2)], n = kreuz(sub(P[m[1]], P[m[0]]), sub(P[m[3]], P[m[0]])); if (dot(n, o.n) < 0) { F.forEach(q => q.reverse()); karte.forEach(q => q.reverse()); }
+  const o = ort(...ecke(.5, .5)), m = F[((nv + 2) >> 1) * (B - 1) + ((nu + 2) >> 1)], n = kreuz(sub(P[m[1]], P[m[0]]), sub(P[m[3]], P[m[0]])); if (dot(n, o.n) < 0) { F.forEach(q => q.reverse()); karte.forEach(q => q.reverse()); }
   return { P, F, karte };
 }
 /** Stiche rund um ein Stück, 13 mm auseinander, leicht unregelmässig. */
-function naht(ort, ecke, saat) {
+export function naht(ort, ecke, saat) {
   const aus = [], um = []; for (let i = 0; i <= 160; i++) { const w = i / 160 * 4, k = Math.floor(w) % 4, f = w - Math.floor(w); um.push(ecke(...[[f, 0], [1, f], [1 - f, 1], [0, 1 - f]][k])); } let weg = 0, nr = 0;
   for (let i = 0; i < 160; i++) { const d = sub([...um[i + 1], 0], [...um[i], 0]), l = Math.hypot(d[0], d[1]); weg += l; if (weg < .013 || l < 1e-6) continue; weg = 0; nr++; const o = ort(...um[i]); if (!o) continue; const dreh = .5 * (krume([nr * .37, saat, 0], 1, 3) - .5), q = eins(plus(plus([0, 0, 0], o.um, d[1] / l + dreh * d[0] / l), o.auf, -d[0] / l + dreh * d[1] / l)); aus.push(stich(plus(o.p, o.n, .0035), o.n, q)); }
   return aus;

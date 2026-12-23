@@ -17,6 +17,7 @@ import type { Ort, Auftrag } from '../data/schema.js';
 import { angebot, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
 import { GEGENSTAENDE } from '../data/inhalte.js';
 import { zielText, type Fortschritt, type Lage } from '../spiel/auftraege.js';
+import type { Tauschzeile } from '../spiel/tausch.js';
 import type { Spindansicht } from '../spiel/tauchzeug-spind.js';
 
 export interface Auftragszeile {
@@ -34,7 +35,7 @@ const AKTION = {
   background: 'transparent', border: `1px solid ${LINIE}`, color: TEXT,
 } as const;
 
-export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, onAnnehmen, onAbholen, onSchliessen, beutel, waffenStufen, onSchmiede, abends, kopfgeld, spind, onSpindOeffnen }: {
+export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, onAnnehmen, onAbholen, onSchliessen, beutel, waffenStufen, onSchmiede, abends, kopfgeld, spind, onSpindOeffnen, tausche, onTausch }: {
   ref?: Ref<HTMLDivElement>;
   ort: Ort;
   /** Ersetzt beim ersten Ansprechen auch die Abendzeile. */
@@ -53,6 +54,9 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
   onRasten: () => void;
   spind?: Spindansicht;
   onSpindOeffnen?: () => void;
+  /** Tausch bei diesem Bewohner (D899). */
+  tausche?: Tauschzeile[];
+  onTausch?: (id: string) => void;
   onAnnehmen: (id: string) => void;
   onAbholen: (id: string) => void;
   onSchliessen: () => void;
@@ -108,6 +112,22 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
                   {a ? <>{a.name}<div style={{ fontSize: 11, opacity: 0.8 }}>{preis}</div></>
                      : `${WAFFENNAME[w]}: meisterlich — mehr geht nicht`}
                 </button>
+              );
+            })}
+          </div>
+        )}
+
+        {tausche && tausche.length > 0 && beutel && onTausch && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+            <div style={{ color: GOLD, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' }}>{ort.art === 'zuflucht' ? 'Lernen' : 'Tausch'}</div>
+            {tausche.map(t => {
+              const liste = (was: Tauschzeile['gibt'], mitBestand: boolean) => Object.entries(was)
+                .map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}${mitBestand ? ` (${beutel[g] ?? 0})` : ''}`).join(', ');
+              return (
+                <button key={t.id} type="button" disabled={!t.kann} onClick={() => erledige(() => onTausch(t.id))} style={{
+                  ...AKTION, textAlign: 'left', color: t.kann ? GOLD : NEBENTEXT, cursor: t.kann ? 'pointer' : 'default',
+                }}>{t.name ?? liste(t.gibt, false)}<div style={{ fontSize: 11, opacity: 0.8 }}>
+                  {t.ruht ? 'Wieder nach der nächsten Rast' : `für ${liste(t.nimmt, true)}`}</div></button>
               );
             })}
           </div>

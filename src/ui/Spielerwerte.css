@@ -47,6 +47,22 @@
   color: #e4d4ab;
 }
 
+.weltanzeige-flasche {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 1.75rem;
+  padding: .1875rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.weltanzeige-flasche:disabled { cursor: default; opacity: .7; }
+.weltanzeige-flasche:focus-visible { outline: 2px solid #f1d8a1; outline-offset: 2px; }
+
 .weltanzeige-beutel {
   border-top: 1px solid #576257;
   pointer-events: auto;

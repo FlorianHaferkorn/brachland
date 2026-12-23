@@ -275,7 +275,7 @@ function abschluss(w: Spielweise, o: Oekonomie, st: Zwischenstand,
   plus(o.brauen.bossteil.getoetet, bossGetoetet);
   plus(o.brauen.bossteil.gereinigt, bossGereinigt);
   // Einsicht: was in der Welt liegt (schon im Vorrat), die Linien, der Regent — nie ein Kampf.
-  const regentEinsicht = 2;
+  const regentEinsicht = o.erfahrung.jeRegent;
   const linien = Math.min(w.linien, o.erfahrung.linien);
   const einsicht = (vorrat.einsicht ?? 0) + linien * o.erfahrung.jeLinie + regentEinsicht;
   delete vorrat.einsicht;

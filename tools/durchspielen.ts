@@ -42,7 +42,7 @@ const TEAM_MAX = Number(readFileSync(new URL('../src/main.tsx', import.meta.url)
 const ENDEN_VORGABE = Enden.parse(lies('content/enden.json')), ENDEN = endenImAschefeld(ENDEN_VORGABE);
 export const REGIONEN = [...REGENTEN.keys()].sort().reverse();
 
-export interface Tier { id: string; kreatur: string }
+export interface Tier { id: string; kreatur: string; x: number; z: number }
 export type Bestand = Readonly<Record<string, readonly Tier[]>>;
 
 /** Die Tiere aller Karten, wie die Szene sie setzt. */
@@ -57,7 +57,7 @@ export async function ladeBestand(): Promise<Bestand> {
     const tiere = verteileKreaturen(welt, [...KREATUREN.values()].filter(k => region.kreaturen.includes(k.id)),
       (i, j) => [(j / r - .5) * feld.breiteMeter, (i / r - .5) * feld.tiefeMeter],
       (x, z) => hoeheAufFlaeche(feld, x, z), feld.breiteMeter, feld.tiefeMeter);
-    return [id, regionaleVorkommen(tiere, id).map(v => ({ id: v.id, kreatur: v.kreatur }))];
+    return [id, regionaleVorkommen(tiere, id).map(v => ({ id: v.id, kreatur: v.kreatur, x: v.position[0], z: v.position[2] }))];
   }));
 }
 
@@ -87,6 +87,20 @@ export const WESEN: readonly Wesen[] = [
   { name: 'eilt durch', toetet: .5, faengt: 0, regent: 'zufall', kaempfe: 4 },
 ];
 
+/** Was neben Aufträgen und Regenten noch am Spielstand schreibt (D902, `tools/gesamtlauf.ts`). */
+export interface Systeme {
+  /** Nimmt dieses befallene Tier die Marke ohne Kampf an? */
+  ohneKampf: (kreatur: string, region: string) => boolean;
+  /** Vor dem Reinigen: genug Ladung und Leben besorgen. */
+  bereite: (stand: Spielstand) => Partial<Spielstand>;
+  /** Ein Tier ist erledigt; `besiegt` und `gereinigt` stehen schon im Stand. */
+  nachher: (stand: Spielstand, region: string, tier: Tier, ausgang: 'getoetet' | 'gereinigt') => Partial<Spielstand>;
+  /** Eine Runde durch die Siedlung. */
+  besuche: (stand: Spielstand, wuerfel: () => number) => Partial<Spielstand>;
+  /** Was außer den Taten nach dem Laden gleich sein muss. */
+  felder: readonly (keyof Spielstand)[];
+}
+
 export interface Lauf {
   stand: Spielstand;
   /** Nicht mehr abschließbare Aufträge. */
@@ -112,7 +126,7 @@ function zufall(saat: number): () => number {
 }
 
 export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
-  tatenAus: (region: string, stand: Spielstand) => Taten = auftragstatenAus, auftraege: readonly Auftrag[] = AUFTRAEGE): Lauf {
+  tatenAus: (region: string, stand: Spielstand) => Taten = auftragstatenAus, auftraege: readonly Auftrag[] = AUFTRAEGE, systeme?: Systeme): Lauf {
   const wuerfel = zufall(saat);
   const waehle = <T>(liste: readonly T[]): T => liste[Math.floor(wuerfel() * liste.length)];
   const lauf: Lauf = { stand: { ...structuredClone(LEERER_STAND), region: 'oental' }, offen: [], wartet: {}, enden: new Set(), endenVorgabe: new Set(), speicherfehler: [] };
@@ -136,6 +150,7 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
         bewegt = true;
       }
     }
+    if (systeme) aendere(systeme.besuche(lauf.stand, wuerfel));
   };
   const geheilt = (region: string) => lauf.stand.geheilt.includes(REGENTEN.get(region)!.id);
   const befallen = (region: string, id: string) => !geheilt(region)
@@ -147,9 +162,19 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
     if (weg.has(tier.id)) return false;
     const krank = befallen(region, tier.id);
     const art = wildbegegnungsArt(tier.kreatur, region, krank, vorbereitung, giltAuftrag(gejagt, tier.kreatur, krank));
-    if (!art) return false;
+    const jagd = gejagt.jagd.has(tier.kreatur), klein = !!systeme && !vorbereitung && systeme.ohneKampf(tier.kreatur, region);
+    // D904: Ein Auftragstier, das nur weg soll, läuft davon. Wer lieber reinigt, reinigt.
+    if (klein && jagd && (tod || !krank)) {
+      weg.add(tier.id); aendere({ vertrieben: [...lauf.stand.vertrieben ?? [], tier.id] });
+      return true;
+    }
+    const ohneKampf = klein && krank;
+    if ((!art && !ohneKampf) || (ohneKampf && tod)) return false;
     weg.add(tier.id);
-    if (art === 'runde' && !tod) {
+    if (systeme) aendere(systeme.bereite(lauf.stand));
+    const gefangen = lauf.stand.gefangen.length;
+    if (ohneKampf) aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });
+    else if (art === 'runde' && !tod) {
       if (wirdGereinigt(gejagt, tier.kreatur, krank)) aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });
       else if (vorbereitung && KREATUREN.get(tier.kreatur)!.fangbar && fang < TEAM_MAX - 1) {
         fang++; // Ein Platz gehört dem Starter; freilassen lässt sich keines.
@@ -157,6 +182,7 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
       } else { weg.delete(tier.id); return false; } // Rückzug, das Tier bleibt.
     } else if (tod) aendere({ besiegt: [...lauf.stand.besiegt, tier.id] });
     else aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });
+    if (systeme && lauf.stand.gefangen.length === gefangen) aendere(systeme.nachher(lauf.stand, region, tier, tod ? 'getoetet' : 'gereinigt'));
     return true;
   };
   const regent = (region: string, wie: 'sieg' | 'reinigen' | 'umschreiben') => {
@@ -182,6 +208,9 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
       if (JSON.stringify([alt.besiegt, alt.gereinigt, alt.gefangen, alt.geheilt, alt.regenten].map(l => [...l].sort()))
         !== JSON.stringify([r.stand.besiegt, r.stand.gereinigt, r.stand.gefangen, r.stand.geheilt, r.stand.regenten].map(l => [...l].sort()))) {
         lauf.speicherfehler.push('Taten ändern sich');
+      }
+      for (const f of systeme?.felder ?? []) {
+        if (JSON.stringify(alt[f]) !== JSON.stringify(r.stand[f])) lauf.speicherfehler.push(`${f} ändert sich`);
       }
     }
   };

@@ -36,7 +36,7 @@ export const KRONENLICHT_AN = suche.get('kronenlicht') !== '0';
 /** D743: Verlassene Höfe und Vorgärten wachsen zu; `?hofnarbe=0` zeigt den kahlen Stand davor. */
 export const HOFNARBE_AN = suche.get('hofnarbe') !== '0';
 /** D747: Nesselherde, trockenes Gras und offene Erde an verlassenen Höfen; Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hofkraut=1` zeigt es. */
-export const HOFKRAUT_AN = suche.get('hofkraut') === '1';
+export const HOFKRAUT_AN = suche.get('hofkraut') === '1' || suche.get('hausausbau') === '1' && suche.get('hofkraut') !== '0';
 /** D748: graugrüne Silberweide (`?weidenton=0` zeigt das alte satte Grün). */
 export const WEIDENTON_AN = suche.get('weidenton') !== '0';
 /** D742: Feinzeichnung im gebackenen Ortsboden; `?bodenfein=0` zeigt den Stand davor. */
@@ -46,7 +46,9 @@ export const AO_LICHT_AN = suche.get('aolicht') !== '0';
 /** D752: Winkelhäuser tragen je Flügel ein Dach statt eines Rechtecks über freiem Boden; `?winkeldach=0` zeigt den Stand davor. */
 export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
 /** D753: Rinne, Fallrohr, Sparren- und Pfettenköpfe sowie Laube an Winkelhäusern. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?winkeldetail=1` zeigt sie. */
-export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1';
+export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1' || suche.get('hausausbau') === '1';
+/** D759: Dachfarbe, Putz, Läden, Fenstertiefe und Nahschicht der Dorfhäuser. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hausausbau=1` zeigt es. */
+export const HAUSAUSBAU_AN = suche.get('hausausbau') === '1';
 /** D751: Kirchen mit Schiff und Turm statt eines Dachs bis zur Turmspitze, Dächer höchstens 50° steil; `?kirchen=0` zeigt den Stand davor. */
 export const KIRCHEN_AN = suche.get('kirchen') !== '0';
 /** D750: Hofboden trägt hinter dem Halmring den Ton des Altgrases, vor der Wand liegt ein dunkler Traufstreifen; Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hofferne=1` zeigt es. */
@@ -224,8 +226,8 @@ export const MULDENSTOFF_AN = suche.get('muldenstoff') === '1';
 export const UFERLICHT_AN = suche.get('uferlicht') === '1';
 /** D758: Sonne und Mond auf ihrer wirklichen Bahn. Fehlerbehebung, deshalb Vorgabe an; `?sonnenlauf=0` zeigt die alten Punkte. */
 export const SONNENLAUF_AN = typeof location === 'undefined' || new URLSearchParams(location.search).get('sonnenlauf') !== '0';
-/** D758: Nebelmorgen am Morgen statt um 12:30 Uhr, dafür Mittag und Nachmittag. Vorgabe aus (Bildregel); `?mittag=1`. */
-export const MITTAG_AN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mittag') === '1';
+/** D758: Nebelmorgen am Morgen statt um 12:30 Uhr, dafür Mittag und Nachmittag. Von Flo freigegeben, Vorgabe an; `?mittag=0` und das alte Licht `?taglicht=0` zeigen vorher. */
+export const MITTAG_AN = TAGLICHT_AN && suche.get('mittag') !== '0';
 /** D755: Haufenwolken mit Sonnenseite und Schattenbauch, Blau dazwischen. Vorgabe aus (Bildregel); `?haufenwolken=1`. */
 export const HAUFENWOLKEN_AN = suche.get('haufenwolken') === '1';
 /** D755: dichte, bewegte Kronen aus Zweigkarten statt 115 Büschelkarten je Baum. Vorgabe aus (Bildregel); `?kronendicht=1`. */
@@ -422,7 +424,7 @@ export const PINSEL_AN = teil('pinsel') && (MALEREI || an('pinsel'));
 export const KUWAHARA_AN = teil('kuwahara') && (MALEREI || an('kuwahara'));
 
 /** D296: echte Fensteröffnungen mit Laibungen, nur als einzelne Vergleichsprobe. */
-export const FENSTERTIEFE_AN = an('fenstertiefe');
+export const FENSTERTIEFE_AN = an('fenstertiefe') || HAUSAUSBAU_AN;
 
 /** D297: zusammenhängende Material-/Fenster-/Bewuchsprobe im Dorf, einzeln zuschaltbar. */
 export const HAUSFRONT_AN = an('hausfront') || HOF_AN;

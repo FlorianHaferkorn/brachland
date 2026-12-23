@@ -118,7 +118,9 @@ export default defineConfig({
     __WELTSTAND__: JSON.stringify(weltstand()),
     // Jede geänderte Hofdatei bekommt ihren eigenen Schlüssel im Bauwerke-Cache.
     __HOFDATEIEN__: JSON.stringify(dateistaende('public/bauten', name => name.startsWith('hof-') && name.endsWith('.glb'))),
-    __ZIELBODENDATEIEN__: JSON.stringify(dateistaende('public/bauten-ziel', name => name.endsWith('-boden.glb'))),
+    // D828: dasselbe für alle Bauwerksteile, Schlüssel `ordner/datei`.
+    __BAUWERKDATEIEN__: JSON.stringify(Object.fromEntries(['bauten', 'bauten-ziel'].flatMap(ordner =>
+      Object.entries(dateistaende('public/' + ordner, name => name.endsWith('.glb'))).map(([name, stand]) => [`${ordner}/${name}`, stand])))),
   },
   server: { host: true },   // vom Handy im selben WLAN erreichbar
 });

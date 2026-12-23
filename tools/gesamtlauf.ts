@@ -1,0 +1,160 @@
+/**
+ * Gesamtlauf (D902): der Durchspieler (`tools/durchspielen.ts`) mit allem, was sonst noch am Spielstand schreibt.
+ *
+ * Marke und Rast, Reviere und ihr Lohn, Material, Schmiede, Tausch, Sudflasche und Kleintiere waren je für sich geprüft.
+ * Hier laufen sie zusammen über drei Regionen. Zwei Fragen: Zerbricht dabei ein Auftrag oder der Spielstand? Und was
+ * bleibt am Ende übrig, weil es niemand mehr braucht?
+ *
+ * Wer spielt, gibt aus, was er hat: Jeder mögliche Tausch und jeder Ausbau wird mit halber Wahrscheinlichkeit genommen.
+ * Im Œntal kommt nach jeder Rast ein Mensch aus einem Wegelager dazu. Verhärtete stehen da wie mit dem Patch D898.
+ * Nicht enthalten: Wege, Kampfausgang. Der Verlust je Kampf ist gewürfelt.
+ *
+ *     npx tsx tools/gesamtlauf.ts [Läufe]
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { Gegenstand, Oekonomie, Regent, ReinigenDaten, Revierkarte } from '../src/data/schema.js';
+import { materialVonGetoeteten } from '../src/spiel/begegnungen.js';
+import { reviereBeiRast } from '../src/spiel/fahlmoos-zuwanderung.js';
+import { istKleintier } from '../src/spiel/kleintiere.js';
+import { fuelleMarke, laeuterung, markenFassung, markenLadung, stufeDerMarke } from '../src/spiel/marke.js';
+import { baueRevierwelt, regelnAus, vermerkeBegegnung, type Begegnung } from '../src/spiel/reviere.js';
+import { bezahle, KEINE_STUFEN, waehleAngebot, type Schmiedewaffe } from '../src/spiel/schmiede.js';
+import type { Spielstand } from '../src/spiel/spielstand.js';
+import { ausbauBei, baueAus, flascheninhalt, nimm, trinke } from '../src/spiel/sudflasche.js';
+import { REINKULTUR, verhaerteteIn } from '../src/spiel/verhaertete.js';
+import { ruhelohn, TAUSCHE, tausche, tauscheBei } from '../src/spiel/tausch.js';
+import { ladeBestand, spieleDurch, type Bestand, type Lauf, type Systeme, type Wesen } from './durchspielen.js';
+
+const lies = (p: string) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
+const alle = (ordner: string) => readdirSync(new URL(`../content/${ordner}/`, import.meta.url)).filter(n => n.endsWith('.json')).map(n => lies(`content/${ordner}/${n}`));
+
+const WAREN = new Map(alle('gegenstaende').map(g => Gegenstand.parse(g)).map(g => [g.id, g]));
+const REGENT_VON = new Map(alle('regenten').map(r => Regent.parse(r)).map(r => [r.region, r.id]));
+const OEKONOMIE = Oekonomie.parse(lies('content/oekonomie.json')), REGELN = regelnAus(OEKONOMIE);
+const LADUNG = ReinigenDaten.parse(lies('content/reinigen.json')).ladung;
+const WELT = baueRevierwelt(alle('reviere').map(r => Revierkarte.parse(r)), alle('regions').map(r => ({ id: r.id, bbox: r.bbox })));
+const WAFFEN: readonly Schmiedewaffe[] = ['klinge', 'axt', 'speer'];
+/** Wie `istOhneWirkung` im Spiel: Kleidung tut noch nichts. */
+const ohneWirkung = (g: string) => WAREN.get(g)?.wirkung.art === 'zeug';
+
+/** Ohne Fänge: Wer fängt, spielt den alten Rundenkampf und lässt die übrigen Tiere stehen. */
+export const SPIELWEISEN: readonly Wesen[] = [
+  { name: 'tötet alles', toetet: 1, faengt: 0, regent: 'sieg', kaempfe: 2500, zuerst: 'jagen' },
+  { name: 'reinigt alles', toetet: 0, faengt: 0, regent: 'reinigen', kaempfe: 2500, zuerst: 'jagen' },
+  { name: 'halb und halb', toetet: .5, faengt: 0, regent: 'zufall', kaempfe: 500 },
+  { name: 'nur Aufträge', toetet: .5, faengt: 0, regent: 'zufall', kaempfe: 4 },
+];
+
+export interface Gesamtlauf extends Lauf {
+  /** Verstöße gegen das, was immer gelten muss. */
+  fehler: string[];
+  schlucke: number; tauschgeschaefte: number;
+}
+
+/** `ohneBuch`: Gegenprobe, der Tausch der Schmiedin bleibt zu wie vor D902. */
+export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBuch = false): Gesamtlauf {
+  const fehler = new Set<string>();
+  let leben = 1, uhr = 1, schlucke = 0, tauschgeschaefte = 0, a = saat * 7919;
+  const wurf = () => { a = (Math.imul(a, 1103515245) + 12345) >>> 0; return (a >>> 8) / 16777216; };
+
+  const pruefe = (s: Spielstand) => {
+    for (const [g, n] of Object.entries(s.beutel)) {
+      if (!Number.isInteger(n) || n < 0) fehler.add(`Beutel ${g}: ${n}`);
+      if (!WAREN.has(g)) fehler.add(`Beutel kennt ${g} nicht`);
+    }
+    if (s.marke.ladung < 0 || s.marke.ladung > markenFassung(s)) fehler.add(`Marke ${s.marke.ladung} von ${markenFassung(s)}`);
+    const f = flascheninhalt(s);
+    if (f.schlucke < 0 || f.schlucke > f.hoechstens || f.staerke > 1) fehler.add(`Flasche ${JSON.stringify(f)}`);
+    if (!(leben > 0 && leben <= 1)) fehler.add(`Leben ${leben}`);
+    if (new Set(s.gereinigt).size !== s.gereinigt.length) fehler.add('ein Tier zweimal gereinigt');
+  };
+  const mitMaterial = (s: Spielstand, e: Parameters<typeof materialVonGetoeteten>[0]): Spielstand => {
+    const beutel = { ...s.beutel };
+    for (const [g, n] of Object.entries(materialVonGetoeteten(e))) beutel[g] = (beutel[g] ?? 0) + n;
+    return { ...s, beutel };
+  };
+  const raste = (s: Spielstand): Spielstand => {
+    let neu: Spielstand = { ...s, reviere: reviereBeiRast(WELT, REGELN, s, REGENT_VON.get(s.region!)!), marke: { ...s.marke, ...fuelleMarke(s) } };
+    leben = 1;
+    if (flascheninhalt(neu).schlucke !== flascheninhalt(neu).hoechstens) fehler.add('Flasche nach der Rast nicht voll');
+    neu = { ...neu, ...ruhelohn(WELT, REGELN, neu)?.stand };
+    if (ruhelohn(WELT, REGELN, neu)) fehler.add('Revierlohn zweimal');
+    if (s.region === 'oental' && wurf() < wesen.toetet) neu = mitMaterial(neu, [{ art: 'getoetet', gegnerId: 'wegelagerer', mensch: true }]);
+    // Je Rast höchstens ein Verhärteter.
+    const v = wesen.kaempfe < 100 ? undefined : verhaerteteIn(s.region!).find(x => !neu.gereinigt.includes(x.id) && !neu.besiegt.includes(x.id));
+    if (v && wurf() < wesen.toetet) neu = mitMaterial({ ...neu, besiegt: [...neu.besiegt, v.id] }, [{ art: 'getoetet', gegnerId: v.id }]);
+    else if (v && wesen.toetet < 1 && (neu.beutel[REINKULTUR] ?? 0) > 0) {
+      neu = { ...neu, gereinigt: [...neu.gereinigt, v.id], beutel: { ...neu.beutel, [REINKULTUR]: neu.beutel[REINKULTUR] - 1 } };
+    }
+    pruefe(neu);
+    return neu;
+  };
+
+  const systeme: Systeme = {
+    ohneKampf: istKleintier,
+    bereite: s => {
+      let neu = s;
+      if (leben < .5) {
+        const schluck = trinke(neu, leben);
+        if (schluck.art === 'getrunken') { schlucke++; leben = schluck.leben; neu = { ...neu, ...schluck.stand }; }
+        // Quellwasser hebt man für die Flasche auf, bis sie fertig ist.
+        const mittel = [...WAREN.values()].flatMap(g => (g.wirkung.art === 'heilung' && g.id !== 'quellwasser' ? [[g.id, g.wirkung.anteil] as const] : []));
+        for (const [id, anteil] of mittel) {
+          const griff = leben < .5 && wurf() < .3 ? nimm(id, anteil, neu, leben) : null;
+          if (griff?.art === 'getrunken') { leben = griff.leben; neu = { ...neu, ...griff.stand }; }
+        }
+      }
+      if (leben < .5 || markenLadung(neu) < LADUNG) neu = raste(neu);
+      return neu;
+    },
+    nachher: (s, region, tier, ausgang) => {
+      const e: Begegnung = { art: ausgang, gegnerId: tier.id, region, x: tier.x, z: tier.z, zeit: uhr++ };
+      if (!istKleintier(tier.kreatur, region)) leben = Math.max(.05, leben - wurf() * .4);
+      const neu = vermerkeBegegnung({ ...mitMaterial(s, [e]), marke: { ...s.marke, ladung: markenLadung(s) - (ausgang === 'gereinigt' ? LADUNG : 0) } }, e);
+      pruefe(neu);
+      return neu;
+    },
+    besuche: (s, wuerfel) => {
+      let neu = s;
+      for (let runde = 0; runde < 3; runde++) {
+        for (const w of WAFFEN) {
+          const stufen = neu.waffenStufen ?? KEINE_STUFEN, an = waehleAngebot(w, stufen[w] ?? 0, neu.beutel);
+          if (an && wuerfel() < .5) neu = { ...neu, beutel: bezahle(an, neu.beutel), waffenStufen: { ...stufen, [w]: an.stufe } };
+        }
+        for (const bei of new Set([...TAUSCHE.map(t => t.bei), OEKONOMIE.flasche.bei])) {
+          for (const z of [...tauscheBei(bei, neu, ohneWirkung), ...ausbauBei(bei, neu)]) {
+            if (wuerfel() < .5 || (ohneBuch && z.nach)) continue;
+            const danach = tausche(z.id, neu, ohneWirkung) ?? baueAus(z.id, neu);
+            if (danach) { tauschgeschaefte++; neu = { ...neu, ...danach }; }
+          }
+        }
+      }
+      pruefe(neu);
+      return neu;
+    },
+    felder: ['beutel', 'marke', 'reviere', 'waffenStufen', 'getauscht', 'ruhelohn', 'flasche', 'begegnungen'],
+  };
+  return { ...spieleDurch(bestand, wesen, saat, undefined, undefined, systeme), fehler: [...fehler], schlucke, tauschgeschaefte };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  void ladeBestand().then(bestand => {
+    const laeufe = Number(process.argv[2] ?? 10);
+    for (const w of SPIELWEISEN) {
+      const alleLaeufe = Array.from({ length: laeufe }, (_, i) => spieleAlles(bestand, w, i + 1));
+      const mittel = (f: (l: Gesamtlauf) => number) => Math.round(alleLaeufe.reduce((n, l) => n + f(l), 0) / laeufe * 10) / 10;
+      const offen = new Set(alleLaeufe.flatMap(l => l.offen)), rest: Record<string, number> = {};
+      for (const l of alleLaeufe) for (const [g, n] of Object.entries(l.stand.beutel)) if (n) rest[g] = (rest[g] ?? 0) + n / laeufe;
+      console.log(`\n${w.name}: ${laeufe} Läufe`, {
+        fehler: [...new Set(alleLaeufe.flatMap(l => [...l.fehler, ...l.speicherfehler]))], offen: [...offen],
+        getoetet: mittel(l => l.stand.besiegt.length), gereinigt: mittel(l => l.stand.gereinigt.length), rasten: mittel(l => l.stand.reviere.rasten),
+        laeuterung: mittel(l => laeuterung(l.stand)), markenstufe: mittel(l => stufeDerMarke(l.stand)), fassung: mittel(l => markenFassung(l.stand)),
+        ruhigeReviere: mittel(l => l.stand.ruhelohn?.length ?? 0),
+        waffen: WAFFEN.map(x => mittel(l => l.stand.waffenStufen?.[x] ?? 0)), flasche: [mittel(l => flascheninhalt(l.stand).hoechstens), mittel(l => flascheninhalt(l.stand).staerke * 100)],
+        schlucke: mittel(l => l.schlucke), tausch: mittel(l => l.tauschgeschaefte), enden: [...new Set(alleLaeufe.flatMap(l => [...l.enden]))],
+      });
+      console.log('  übrig:', Object.entries(rest).sort((x, y) => y[1] - x[1]).map(([g, n]) => `${g} ${Math.round(n * 10) / 10}`).join(', '));
+    }
+  });
+}

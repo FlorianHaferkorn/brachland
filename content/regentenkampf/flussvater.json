@@ -1,0 +1,105 @@
+{
+  "id": "flussvater",
+  "koerper": {
+    "radius": 0.75,
+    "halbLaenge": 4.2,
+    "hoehe": 1.8
+  },
+  "fest": true,
+  "leben": 900,
+  "haltung": 260,
+  "haltungErholung": 14,
+  "haltungRuhe": 3,
+  "betaeubt": 2.4,
+  "umschalten": 2.6,
+  "wach": 16,
+  "pausen": [
+    1.4,
+    1.1,
+    0.85
+  ],
+  "schlaege": [
+    {
+      "move": "wehrschlag",
+      "winkel": [
+        0,
+        180
+      ],
+      "phasen": [
+        1,
+        3
+      ],
+      "vorlauf": 0.85,
+      "aktiv": 0.14,
+      "erholung": 1.1,
+      "reichweite": 5.2,
+      "halbwinkelGrad": 32,
+      "schaden": 24,
+      "haltungsschaden": 30,
+      "nachdrehen": 0.5
+    },
+    {
+      "move": "stauwelle",
+      "winkel": [
+        0,
+        70
+      ],
+      "phasen": [
+        1,
+        3
+      ],
+      "vorlauf": 1.35,
+      "aktiv": 0.2,
+      "erholung": 1.7,
+      "reichweite": 13,
+      "halbwinkelGrad": 26,
+      "schaden": 32,
+      "haltungsschaden": 40,
+      "nachdrehen": 0.35,
+      "durch": true,
+      "abstand": 1.2,
+      "rueckstoss": 1.5
+    },
+    {
+      "move": "schlickgriff",
+      "winkel": [
+        0,
+        180
+      ],
+      "phasen": [
+        2,
+        3
+      ],
+      "vorlauf": 1.15,
+      "aktiv": 0.16,
+      "erholung": 1.0,
+      "reichweite": 6.4,
+      "halbwinkelGrad": 180,
+      "schaden": 20,
+      "haltungsschaden": 24,
+      "nachdrehen": 0,
+      "durch": true
+    },
+    {
+      "move": "klaerstrom",
+      "winkel": [
+        0,
+        180
+      ],
+      "phasen": [
+        3,
+        3
+      ],
+      "vorlauf": 1.6,
+      "aktiv": 0.2,
+      "erholung": 1.9,
+      "reichweite": 12,
+      "halbwinkelGrad": 180,
+      "schaden": 34,
+      "haltungsschaden": 40,
+      "nachdrehen": 0,
+      "durch": true,
+      "nurImWasser": true
+    }
+  ]
+}

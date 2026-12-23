@@ -37,6 +37,8 @@ export interface Taten {
    * Neu gefangene Tiere bleiben in `gefangen`.
    */
   gereinigt: readonly string[];
+  /** Verscheuchte Kleintiere (D904). Zählt nur bei `besiege`. */
+  vertrieben?: readonly string[];
   /** Gelesene Fragmente. */
   fragmente: readonly string[];
   /** Besiegte Regenten. */
@@ -78,8 +80,9 @@ export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
   switch (ziel.art) {
     // Der Auftrag verlangt verschiedene Vorkommen. Ein wiederholter Bericht zählt einmal.
     case 'besiege':
-      // Wer das Tier gereinigt oder aufgenommen hat, ist es ebenso los (D881). Töten ist nie Bedingung.
-      return gegenTiere(ziel.anzahl, zaehle([...new Set([...t.besiegt, ...t.gereinigt, ...t.gefangen])], ziel.kreatur), t);
+      // Wer das Tier gereinigt, aufgenommen (D881) oder verscheucht hat (D904), ist es ebenso los. Töten ist nie Bedingung.
+      return gegenTiere(ziel.anzahl,
+        zaehle([...new Set([...t.besiegt, ...t.gereinigt, ...t.gefangen, ...t.vertrieben ?? []])], ziel.kreatur), t);
     case 'reinige':
       return gegenTiere(ziel.anzahl, zaehle([...new Set(t.gereinigt)], ziel.kreatur), t);
     case 'finde': {

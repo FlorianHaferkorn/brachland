@@ -149,14 +149,13 @@ export function gesperrt(x: number, z: number, art: 'props' | 'streu' | 'haeuser
   return STUECK_AN && art !== 'haeuser' && Math.hypot(x + 206, z - 166) < 2.5;
 }
 
-declare const __ZIELBODENDATEIEN__: Readonly<Record<string, string>>;
+declare const __BAUWERKDATEIEN__: Readonly<Record<string, string>>;
 
-/** Gebackene Böden neu laden, sobald ihre Bytes sich im CacheFirst-Bestand ändern. */
+/** D828: Jede Datei trägt ihren Stand in der Adresse; sonst behält der CacheFirst-Bestand nach einem Update die alte. */
 export function bauwerkPfad(b: Bauwerk, teil: Bauwerk['dateien'][number]): string {
-  const datei = `${b.name}-${teil}.glb`;
-  const stand = teil === 'boden' && b.ordner === 'bauten-ziel' && typeof __ZIELBODENDATEIEN__ !== 'undefined'
-    ? __ZIELBODENDATEIEN__[datei] : undefined;
-  return `/${b.ordner}/${datei}${stand ? `?v=${stand}` : ''}`;
+  const datei = `${b.ordner}/${b.name}-${teil}.glb`;
+  const stand = typeof __BAUWERKDATEIEN__ !== 'undefined' ? __BAUWERKDATEIEN__[datei] : undefined;
+  return `/${datei}${stand ? `?v=${stand}` : ''}`;
 }
 
 /**

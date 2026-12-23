@@ -8,13 +8,194 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 29 — Einsicht und drei Techniken (D909), 23.12.2026
+
+**Commit:** Betreff „D909“.
+**Was sich ändert** (nur `?techniken=1`, Vorgabe aus): An jeder Zuflucht steht unter „Lernen“, was man für Einsicht lernen kann. Fährte zeigt unter der Witterung das Revier und die nächste Grenze.
+**Für den Mac:** derselbe Patch wie in Paket 25. Erst mit ihm erscheinen der Strich des Wundblicks und der Pfeil zur Pflanze. Sammlerblick braucht zusätzlich `?flasche=1`. Neues Feld `gelernt` im Spielstand, alte Stände laden unverändert.
+**Geprüft:** `make check` grün, hier 249 Testbefehle, in der Kopie mit Patch 250, je 5 Tore. In Chromium mit Softwaregrafik und Patch: Wundblick und Fährte im Saal gelernt, Einsicht abgezogen, Eintrag im Spielstand; Fährte und Pflanze mit Pfeil im Gelände; Wundstrich beim Wolf sichtbar, beim Wegelagerer nicht. Keine Konsolenfehler.
+**Nicht geprüft:** Farbwechsel des Strichs unter 35 % im Browser, ob der Pfeil beim Drehen der Kamera stimmt (gleiche Rechnung wie beim Tierpfeil), Lesbarkeit auf dem Zielgerät, Gamepad, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/scenes/RegionsSzene.tsx` (Blickrichtung in `Naehe`), `src/kampf/Kampfplatz.tsx` (ein Feld: Mensch oder Tier).
+**Am M1 zu prüfen** (nach dem Patch, `?techniken=1&flasche=1`):
+1. Zwei verborgene Orte finden, im Saal Fährte und Sammlerblick lernen: Ist die zweite Zeile unter der Witterung lesbar oder zu viel?
+2. Wundblick lernen und einen Wolf anvisieren (L): Hilft der Strich beim Reinigen?
+**Bewusst nicht gemacht:** Linie lesen (zeigt heute schon jedem alles) und die sieben übrigen, siehe G-206. Text des Sammlerblicks sagt „gebraut“, gemeint ist „gepflückt oder im Beutel“; Texte ruhen bis A-80.
+
+## Paket 28 — Dauersude (D908), 23.12.2026
+
+**Commit:** Betreff „D908“.
+**Für den Mac:** wie Paket 25, derselbe Patch. **Bis zum Einspielen ändert sich im Spiel nichts.**
+**Was sich mit dem Patch ändert** (nur `?flasche=1`, Vorgabe aus): Bei der Alten stehen unter „Tausch“ Marksud (Leben +5) und Bittersud (Ausdauer +5). Je drei Wurzeln und ein Teil eines Verhärteten oder Regenten.
+Zwölf Stellen mit Meisterwurz und Enzian im Œntal, jede einmal. Neues Feld `gebraut` im Spielstand, alte Stände laden unverändert.
+**Geprüft:** `make check` grün, hier 248 Testbefehle, in der Kopie mit Patch 249, je 5 Tore. In Chromium mit Softwaregrafik und Patch: beide Sude bei der Alten gekocht, Wurzeln weg, Eintrag im Spielstand; danach kostet ein Treffer des Flussvaters für 32 nur noch 30 % statt 32 %. Keine Konsolenfehler.
+Bot mit 300 Kämpfen je Zelle, Zahlen in D908.
+**Nicht geprüft:** mehr Ausdauer im Browser (nur im Test), Pflücken von Meisterwurz und Enzian im Browser, ob die Wege nach oben Spaß machen, Gamepad, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/echtzeit.ts` (gebrochener Block behält den Höchstwert der Ausdauer), `src/kampf/Kampfplatz.tsx` (volles Leben). Im Branch: `src/spieler/ausdauer.ts` (Höchstwert je Figur, Vorgabe 100), `src/ui/Spielerwerte.tsx` (Balken).
+**Am M1 zu prüfen** (nach dem Patch, `?flasche=1&verhaertete=1`):
+1. Einen Verhärteten töten oder reinigen, drei Meisterwurz holen, bei der Alten kochen: Versteht man, warum der Sud vorher nicht ging?
+2. Zu einer Enzianstelle hinaufgehen: Kommt man ohne Klettern hin?
+**Bewusst nicht gemacht:** Techniken und Einsicht (G-206), Kochen an der Feuerstelle (erst eine Stelle, damit man sie findet), sichtbare Pflanzen (G-203), neue Texte (A-80).
+
+## Paket 27 — Kräuter für die Sudflasche (D907), 23.12.2026
+
+**Commit:** Betreff „D907“.
+**Für den Mac:** wie Paket 25, derselbe Patch. **Bis zum Einspielen ändert sich im Spiel nichts.**
+**Was sich mit dem Patch ändert** (nur `?flasche=1`, Vorgabe aus): An 30 Stellen steht „Schafgarbe pflücken“ und Ähnliches. Im Beutel kommt ein Kraut in die volle Flasche, es wirkt nach jedem Schluck bis zur nächsten Rast.
+Fichtenspitzen: Ausdauer 15 % schneller. Baldrian: im Griff kein Mehrschaden. Schafgarbe: jeder Schluck heilt 10 % nach, auch im Kampf. Neue Felder `gepflueckt` und `flasche.beigabe` im Spielstand, alte Stände laden unverändert.
+**Geprüft:** `make check` grün, hier 247 Testbefehle, in der Kopie mit Patch 248, je 5 Tore. In Chromium mit Softwaregrafik und Patch: Schafgarbe gepflückt, in die Flasche gegeben, getrunken, Leben steigt danach weiter, auch im Kampf gegen den Flussvater. Keine Konsolenfehler.
+**Nicht geprüft:** Fichtenspitzen und Baldrian im Browser, die anderen 29 Stellen im Bild, Gamepad, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/echtzeit.ts` (Nachheilung im Trinken), `src/kampf/Kampfplatz.tsx`, `src/scenes/RegionsSzene.tsx` (je eine Eigenschaft).
+**Am M1 zu prüfen** (nach dem Patch, `?flasche=1`):
+1. Vom Spielstart die nächste Schafgarbe suchen: Findet man sie ohne sichtbare Pflanze überhaupt?
+2. Fichtenspitzen in die Flasche, trinken, dann klettern oder kämpfen: Merkt man die schnellere Ausdauer?
+**Bewusst nicht gemacht:** sichtbare Pflanzen an den Stellen (Modell und Szene, Mac, G-203), Birkenporling (hat im Echtzeitkampf nichts zu verkürzen), Aschefeld (steht noch hinter seinem Schalter).
+
+## Paket 26 — Kleidung tragen (D906), 23.12.2026
+
+**Commit:** Betreff „D906“.
+**Für den Mac:** wie Paket 25, derselbe Patch. **Bis zum Einspielen ändert sich im Spiel nichts.**
+**Was sich mit dem Patch ändert** (nur `?kleidung=1`, Vorgabe aus): Im Beutel steht bei der Chitinweste „Anziehen“. Getragen kostet jeder Treffer 15 % weniger Leben, die Ausdauer erholt sich 10 % langsamer.
+Mit `?tausch=1` dazu tauscht die Schmiedin sie gegen 20 Chitinspäne und 2 Federstahl. Neues Feld `kleidung` im Spielstand, alte Stände laden unverändert.
+**Geprüft:** `make check` grün, hier 246 Testbefehle, in der Kopie mit Patch 247, je 5 Tore. In Chromium mit Softwaregrafik und Patch: angezogen, im Spielstand, ein Treffer des Flussvaters für 32 kostet 27.
+Bot mit 200 Kämpfen je Zelle, Zahlen in D906.
+**Nicht geprüft:** Tausch der Weste im Browser, Gamepad im Beutel, Aussehen, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/Kampfplatz.tsx` und `src/scenes/RegionsSzene.tsx` (je eine Eigenschaft). Im Branch: `src/ui/MenueBeutel.tsx`, `src/ui/Menue.tsx` (ein Knopf), `src/spieler/ausdauer.ts` (ein Faktor, Vorgabe 1).
+**Am M1 zu prüfen** (nach dem Patch, `?kleidung=1&tausch=1`):
+1. Weste bei der Schmiedin tauschen, anziehen, gegen einen Wolf kämpfen: Merkt man die trägere Ausdauer?
+2. Ausziehen und denselben Wolf noch einmal: Ist der Unterschied der Rede wert?
+**Bewusst nicht gemacht:** sichtbare Kleidung (Modell, Mac), Beigaben der Sudflasche (die Kräuter wachsen noch nirgends, G-203).
+
+## Paket 25 — Regenten in Echtzeit (D905), 23.12.2026
+
+**Commit:** Betreff „D905“.
+**Für den Mac:** `git apply docs/patches/cloud-einbau.patch`, danach `make check`, dann die Patchdatei und ihre Zeile im Index löschen. Der Patch enthält D898, D903, D904 und D905.
+**Bis zum Einspielen ändert sich im Spiel nichts.**
+**Was sich mit dem Patch ändert** (nur `?regenten=1`, Vorgabe aus): „Stellen“ beginnt am Regentenort den Echtzeitkampf statt des Rundenkampfs. Drei Phasen, eigene Schläge je Regent, Ansage als Bogen am Boden.
+Rot blinkend heißt: nicht blocken, sondern rollen. Tierteam und „Regentenkampf vorbereiten“ entfallen dort. Wer weggeht, bricht ab; wer fällt, wacht in der Zuflucht auf. Reinigen mit den drei Reinkulturen geht wie bisher am Ort.
+**Geprüft:** `make check` grün, hier 245 Testbefehle, in der Kopie mit Patch 246, je 5 Tore.
+Bot mit 200 Kämpfen je Zelle, Zahlen in D905, kein Kampf ohne Ende. In Chromium mit Softwaregrafik und Patch am Flussvater: Ansage und Treffer mit den echten Werten;
+beide Phasenwechsel, Sieg, Siegtext und Eintrag im Spielstand mit einer Fassung, die nur 60 statt 900 Leben hat; Rückzug, zweites Stellen und Aufwachen im Saal nach einer
+Niederlage, ebenfalls mit für die Probe geänderten Werten. Kein Fehler in der Konsole.
+**Nicht geprüft:** ein ganzer Kampf mit echten Werten im Browser, Brutmutter und Werksleib im Browser, Gamepad, Aussehen, Bildrate, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/Kampfplatz.tsx` (Eigenschaft `regent`), `src/scenes/RegionsSzene.tsx` (`Regentenort` folgt dem Kampf). `src/kampf/echtzeit.ts` ist für D905 unverändert.
+**Am M1 zu prüfen** (nach dem Patch, `?regenten=1&flasche=1`):
+1. Am Stauwehr „Stellen“ drücken und neben dem Flussvater stehen: Kommt der Wehrschlag zur Seite, und passt der Bogen am Boden dazu?
+2. In der dritten Phase im Wasser stehen, bis „Klärstrom: raus aus dem Wasser“ erscheint, und ans Ufer laufen: Bleibt man heil? Mit `&regent=2` beginnt der Kampf kurz davor.
+3. Rund 25 m weglaufen: Endet der Kampf mit dem Rückzugstext, und lässt er sich neu beginnen?
+4. Verlieren: Wacht man in der Zuflucht auf?
+5. Brutmutter und Werksleib je einmal: Gehen sie einem nach, ohne im Boden zu stecken?
+6. Ist es zu leicht oder zu schwer? Werte in `content/regentenkampf/`, danach `npx tsx tools/regentsim.ts 200`.
+**Bewusst nicht gemacht:** Bewegungen und Modelle (Mac), Ruf von Befallenen zwischen den Phasen (erst muss der Einzelkampf am M1 stimmen), neue Texte (A-80; die Phasenmeldungen kommen aus `content/regenten/`).
+
+## Paket 24 — Auftragstiere verscheuchen (D904), 23.12.2026
+
+**Commit:** Betreff „D904“.
+**Was sich ändert** (nur `?kleintiere=1`, Vorgabe aus): Die Sporenhähne für „Was am Zaun frisst“ und der Trafomarder für „Harz für die Esse“ gehen nicht mehr in den Rundenkampf.
+Auf das Tier zurennen verscheucht es, das zählt für den Auftrag. Reinigen zählt weiter. Neues Feld `vertrieben` im Spielstand, alte Stände laden unverändert.
+Das Tempo der Figur wird jetzt über 0,5 s gemessen. Vorher konnte ein langsames Bild ein Tier aufschrecken, obwohl man ging.
+**Neuer Stand des Patches:** `docs/patches/cloud-einbau.patch` enthält jetzt auch das Weglaufen. Ohne Patch ist das Tier sofort fort.
+**Geprüft:** `make check` grün, hier 244 Testbefehle, in der Kopie mit Patch 245, je 5 Tore. In Chromium mit Softwaregrafik und Patch: Hinweis erscheint, der Hahn läuft weg, der Spielstand führt ihn, keine Tötung, kein Fehler in der Konsole.
+Dafür war die Schwelle in der Kopie auf 0,6 m/s gesenkt, weil die Figur dort in Echtzeit nie Renntempo erreicht.
+**Nicht geprüft:** Verscheuchen mit der echten Schwelle von 5 m/s im Browser, Trafomarder im Browser, Aussehen der Flucht, Spielgefühl. Eine Laufbewegung für beide Tiere fehlt, sie gleiten.
+**Berührte fremde Dateien, nur im Patch:** `src/scenes/RegionsSzene.tsx` (Flucht in `Kreaturen`, eine Eigenschaft durchreichen).
+**Am M1 zu prüfen** (`?kleintiere=1`, Auftrag bei Hof Tremmel angenommen):
+1. Gehend an einen Sporenhahn heran: Steht „Losrennen verscheucht es“ da, und bleibt er stehen?
+2. Losrennen: Läuft er weg (mit Patch), steht „vertrieben“ da, zählt das Heft hoch?
+3. Einen befallenen Hahn langsam angehen und die Marke auflegen: Zählt auch das?
+**Bewusst nicht gemacht:** Texte der beiden Aufträge (A-80). Neu notiert ist G-205: Die Regenten laufen noch im Rundenkampf, das ist das nächste Paket.
+
+## Paket 23 — Trinken im Kampf (D903), 23.12.2026
+
+**Commit:** Betreff „D903“.
+**Für den Mac:** `git apply docs/patches/cloud-einbau.patch`, danach `make check`, dann die Patchdatei und ihre Zeile im Index löschen. Der Patch enthält D903 und die Verhärteten
+aus Paket 18. Der alte Patch zu D898 passte nicht mehr und ist weg. **Bis zum Einspielen ändert sich im Spiel nichts.**
+**Was sich mit dem Patch ändert** (nur `?flasche=1`, Vorgabe aus): H oder Steuerkreuz hoch trinkt auch im Kampf. 1,0 s bis zum Schluck, 0,4 s absetzen. Ein Treffer davor
+verschüttet ihn. Das Absetzen lässt sich wegrollen. Werte in `content/trinken.json`.
+**Geprüft:** `make check` mit Patch in einer Kopie grün, 245 Testbefehle und 5 Tore. Kampfbot mit 300 Kämpfen je Zelle, Zahlen in D903.
+In Chromium mit Softwaregrafik gegen einen befallenen Keiler im Œntal: ein Schluck verschüttet (Flasche 3 auf 2, im Spielstand gebucht), der nächste heilt von 67 auf 100 %. Kein Fehler in der Konsole.
+**Nicht geprüft:** Gamepad im Browser, Aussehen, Spielgefühl. Eine Trinkbewegung fehlt, die Figur steht dabei nur da.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/echtzeit.ts` (Phase `trinken`), `src/kampf/Kampfplatz.tsx` (Taste, Meldung, Buchung), `src/scenes/RegionsSzene.tsx` (eine Eigenschaft durchreichen).
+**Am M1 zu prüfen** (nach dem Patch, `?flasche=1`):
+1. Verletzt gegen einen Wolf nach seinem Biss H drücken: Kommt der Schluck durch, bevor er wieder zubeißt?
+2. Mitten in seinen Anlauf hinein trinken: Steht „verschüttet“ da, und fehlt ein Schluck?
+3. Nach dem Schluck sofort rollen: Geht es ohne Wartezeit?
+4. Fühlt sich eine Sekunde richtig an? Sonst `bisSchluck` ändern und `npx tsx tools/trinksim.ts` neu messen.
+**Bewusst nicht gemacht:** Langsames Gehen beim Trinken (braucht eine Bewegung), Heilmittel aus dem Beutel im Kampf (das Menü ist dort zu).
+
+## Paket 22 — Gesamtlauf, Tausch, Heilmittel (D902), 23.12.2026
+
+**Commit:** Betreff „D902“.
+**Was sich ändert:**
+- `?tausch=1`: Die Schmiedin tauscht Chitinspan gegen Federstahl, sobald „Was am Werkstor hängt“ abgeholt ist. Die Magd tauscht Zunder gegen Harzverband nach „Nach vorher schmecken“.
+- `?flasche=1`: Im Beutel steht bei Harzverband, Quellwasser und Kräutersud der Knopf „Selbst nehmen“ mit dem Leben in Prozent.
+- Ohne Schalter bleibt alles wie vorher.
+**Geprüft:** `make check` hier grün, 244 Testbefehle und 5 Tore. `tools/gesamtlauf.ts` spielt drei Regionen mit allen Systemen zugleich, vier Spielweisen je 6 Läufe: keine neue Sackgasse, kein Speicherfehler.
+In Chromium mit Softwaregrafik und drei Schaltern zugleich: Harzverband hebt das Leben von 20 auf 90 % und ist weg, der Tausch bucht 5 Späne gegen 1 Federstahl. Kein Fehler in der Konsole.
+**Nicht geprüft:** Tausch der Magd im Browser, Gamepad im Beutel, Aussehen, Spielgefühl. Der Gesamtlauf rechnet Verhärtete mit, im Spiel stehen sie erst mit dem Patch aus Paket 18.
+**Berührte fremde Dateien:** keine in den Ordnern des Macs. `src/ui/MenueBeutel.tsx` und `src/ui/Menue.tsx` (Strang Bedienung): eine neue Eigenschaft, ein Knopf.
+**Am M1 zu prüfen** (`?tausch=1&flasche=1`):
+1. Verletzt den Beutel öffnen, Harzverband wählen, „Selbst nehmen“ drücken: Steigt das Leben, sinkt der Vorrat?
+2. Dasselbe nur mit dem Gamepad.
+3. Mit dem abgeholten Auftrag bei der Schmiedin Federstahl tauschen.
+**Bewusst nicht gemacht:** Brand-Tiere im Aschefeld (ohne Modell nur umbenannte Tiere, G-200), neue Fundorte für Lieferbuch und Zettel (brauchen Texte, A-80).
+
+## Paket 21 — Kleintiere (D901), 23.12.2026
+
+**Commit:** Betreff „D901“.
+**Was sich ändert:** Nur mit `?kleintiere=1`, Vorgabe aus. An einem befallenen Hahn, Huhn, Hasen, Murmeltier, Uhu, Marder oder Molch im Tal steht „Marke auflegen“. F oder
+Pad X, zwei Sekunden stillhalten, das Tier ist rein und eine Ladung weg. Wer rennt, schreckt es auf. Hase und Murmeltier brauchen für ihre Aufträge keinen Rundenkampf mehr.
+**Geprüft:** `make check` hier grün, 238 Testbefehle und 5 Tore. In Chromium mit Softwaregrafik am Firnhasen (mit angenommenem Auftrag) und am Sporenhahn: Griff, Meldung, Ladung 3 von 4, Eintrag im
+Spielstand; der Knopf verschwindet danach. Ohne Schalter kein Knopf. Kein Fehler in der Konsole.
+**Nicht geprüft:** Aufschrecken durch Rennen im Browser (nur im Test), Abgabe des Auftrags im Browser, Gamepad, Aussehen, Spielgefühl. Die Figur macht beim Auflegen keine Bewegung.
+**Berührte fremde Dateien:** keine in den Ordnern des Macs. `src/main.tsx`: ein Anschluss, ein Knopf, eine Weiche vor `beginneKampf`.
+**Am M1 zu prüfen** (`?kleintiere=1`):
+1. Im Laufschritt an einen Sporenhahn herangehen, F drücken, stehen bleiben: Wird er sichtbar rein?
+2. Auf einen Hahn zurennen: Steht dort „Aufgeschreckt. Kurz warten“?
+3. Während des Griffs weggehen: Bricht er ab, ohne Ladung zu kosten?
+4. Den Auftrag „Die Zahl am Morgen“ mit zwei Firnhasen erfüllen und abgeben.
+**Bewusst nicht gemacht:** Auftrag `streuner` umgestellt (ändert einen Bestandsauftrag), Kiemenbiber und Moderotter (sie sollen sich wehren, ihre Modelle haben keine Bewegungen). Siehe G-204.
+
+## Paket 20 — Sudflasche (D900), 23.12.2026
+
+**Commit:** Betreff „D900“.
+**Was sich ändert:** Nur mit `?flasche=1`, Vorgabe aus. Unter den Lebenswerten steht „Sud 3/3“. H, Steuerkreuz hoch oder ein Klick darauf heilt 35 %, voll wird sie an
+jeder Rast. Ist sie leer, wird loser Kräutersud aus dem Beutel getrunken. Bei der Magd steht im Abschnitt „Tausch“ der Ausbau für Setzlinge und Quellwasser.
+Ohne Schalter tut die Taste H nichts; sie steht als neue Aktion `trinken` in `content/belegung.json`.
+**Geprüft:** `make check` hier grün, 237 Testbefehle und 5 Tore. In Chromium mit Softwaregrafik: dreimal trinken (20, 55, 90, 100 %), danach „Du bist unverletzt.“, beide Ausbauten bei der Magd,
+alles im Spielstand nachgelesen; ohne Schalter keine Anzeige und keine Wirkung. Kein Fehler in der Konsole.
+**Nicht geprüft:** Rasten im Browser mit anschließend voller Flasche (nur im Test), Gamepad, Aussehen der Zeile, Spielgefühl.
+**Berührte fremde Dateien:** keine in den Ordnern des Macs. `src/main.tsx`: ein Tastenhörer, eine Funktion, die Zeile in der Anzeige, die Tauschliste. `src/ui/Spielerwerte.tsx`, `src/ui/Ortsfenster.tsx`: je eine kleine Erweiterung.
+**Für den Mac:** Trinken im Kampf fehlt noch. `trinke(stand, leben)` in `src/spiel/sudflasche.ts` rechnet Vorrat und Heilung; der Kampf braucht dazu eine Haltung mit Dauer, die ein Treffer abbricht (G-203).
+**Am M1 zu prüfen** (`?flasche=1`):
+1. Verletzt aus einem Kampf gehen und H drücken: Steigt der Balken, sinkt die Zahl der Schlucke?
+2. Drei Schlucke trinken, an einer Zuflucht rasten: Steht wieder 3/3 da?
+3. Mit zwei Setzlingen zur Magd gehen und ausbauen.
+4. Mit Steuerkreuz hoch trinken.
+**Bewusst nicht gemacht:** Trinken im Kampf (gehört dem Mac), Harzverband und Quellwasser direkt benutzen, Beigaben. Siehe G-203.
+
+## Paket 19 — Tausch und ruhige Reviere (D899), 23.12.2026
+
+**Commit:** Betreff „D899“.
+**Was sich ändert:** Nur mit `?tausch=1`, Vorgabe aus. Im Fenster der Alten, des Försters und des Wirts steht ein Abschnitt „Tausch“. Ein Revier, das
+durch Reinigen zur Ruhe gekommen ist, gibt an der nächsten Rast einmal Setzling und Reinprobe, mit kurzer Meldung. Zwei Reinproben tauscht die Alte
+gegen eine Reinkultur, und die braucht man für Verhärtete (Paket 18).
+**Geprüft:** `make check` hier grün, 236 Testbefehle und 5 Tore. In Chromium mit Softwaregrafik: Tausch beim Förster (1 Span weniger, 2 Köder mehr, danach „Wieder nach der
+nächsten Rast“), Lohn für ein ruhiges Revier beim Laden, beides im Spielstand nachgelesen; ohne Schalter kein Abschnitt. Kein Fehler in der Konsole.
+**Nicht geprüft:** Rasten im Browser mit anschließendem Lohn, Bedienung mit dem Gamepad, Aussehen des Fensters am M1, ob das Tempo der Belohnung sich gut anfühlt.
+**Berührte fremde Dateien:** keine in den Ordnern des Macs. `src/main.tsx`: ein Aufruf, ein Effekt, zwei Eigenschaften am Ortsfenster. `src/ui/Ortsfenster.tsx`: ein Abschnitt.
+**Am M1 zu prüfen** (`?tausch=1`):
+1. Mit einem Chitinspan zum Förster gehen, tauschen, rasten, noch einmal tauschen.
+2. In einem Revier genug Tiere reinigen und keines töten (Terrasse beim Dorf 2, Nordhang 4, Quelltopf 12), dann an einer Zuflucht rasten: Kommt die Meldung nach „Ausgeruht.“?
+3. Den Abschnitt mit dem Gamepad anwählen und auslösen.
+**Bewusst nicht gemacht:** Fundorte für Lieferbuch und Zettel (Texte warten auf A-80), Chitinweste (Kleidung wirkt noch nicht), Sudflasche. Siehe G-202.
+
 ## Paket 18 — Verhärtete (D898), 23.12.2026
 
 **Commit:** Betreff „D898“.
 **Was sich ändert:** Der Härtling für die dritte Waffenstufe hatte keine Quelle, die Reinkultur im Kampf keinen Zweck. Beides hängt an den Verhärteten,
 und die gab es nur auf dem Papier. Fertig sind sechs Plätze als Daten, die Kampfwerte, der Verbrauch der Reinkultur, der sichere Härtling und die
 Läuterung. **Im Spiel ändert sich damit noch nichts:** Tiere in der Welt brauchen `src/scenes/` und `src/kampf/`.
-**Für den Mac:** `git apply docs/patches/D898-verhaertete-einbau.patch`, danach `make check`, dann die Patchdatei und ihre Zeile im Index löschen.
+**Für den Mac:** Der Einbau steckt seit Paket 23 in `docs/patches/cloud-einbau.patch`; der frühere Patch passte nicht mehr.
 Der Patch hängt die Tiere an die vorhandenen `einzeltiere` und reicht `verhaertet` bis `Kampfplatz` durch, alles hinter `?verhaertete=1`, Vorgabe aus.
 **Geprüft:** `make check` hier grün, 235 Testbefehle und 5 Tore; dieselben 235 und 5 auch in der Kopie mit Patch. Die Kopie gebaut und in Chromium mit Softwaregrafik neben dem Keiler am Bannwald gestartet: ohne Schalter kein Tier; mit
 Schalter ohne Reinkultur beginnt der Kampf und F meldet „verhärtet — ohne Reinkultur greift sie nicht“; mit Reinkultur „erst niederringen“. Kein Fehler in der Konsole.
