@@ -65,7 +65,7 @@ export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Reco
   return {
     name: figur, geschlecht: g.koerper, koerper: g.koerper, kleid: g.kleid,
     haar: fein ? 'Long' : haare[saat % haare.length], bart: g.koerper === 'm' && saat % 3 === 0,
-    haut: fein ? .28 : ((saat >> 3) % 10) / 12, haarfarbe: fein ? '#3a2f27' : g.alt ? '#8a8580' : farben?.haar ?? HAARFARBEN[(saat >> 5) % 5],
+    haut: fein ? .28 : ((saat >> 3) % 10) / 12, haarfarbe: fein ? '#4c443d' : g.alt ? '#8a8580' : farben?.haar ?? HAARFARBEN[(saat >> 5) % 5],
     // D177: die Jackenfarbe aus dem Inhalt tönt die Kleidung — jeder Bewohner bleibt erkennbar.
     kleidfarbe: farben?.oberteil,
     gesichtsprofil: ortId === 'dorf-magd' && figur === 'magd' ? 'magd'
@@ -121,7 +121,17 @@ export function hautFarbe(haut: number): THREE.Color {
 }
 /** Mittlere Leuchtdichte der Hauttexturen (linear), gemessen im Editorbild — die Zeichnung um 1. */
 const HAUT_MITTEL = 0.22;
+/** Farbausgleich der Kopfatlanten (D925): Sie sind gegen das Zielbild im kühlen Licht des Prüfstands gemischt und dadurch zu rot
+ * (Rückstrahlung Grün zu Rot 0,33 und 0,36). Im Spiel stand die Haut im Schatten ziegelrot. Mit diesem Faktor sind es 0,43 und 0,46;
+ * echte helle Haut liegt um 0,55, dort kippt sie in der Sonne unter der Tonwertkurve ins Sandige. `tools/fernfigur.mjs` rechnet gleich. */
+export const HAUT_AUSGLEICH = [1, 1.28, 1.42] as const;
 
+/** Wie weit Licht in der Haut hinter die Schattengrenze läuft, je Farbe, als Anteil des Krümmungsradius (D925). Rot streut am weitesten, einige Millimeter; auf Wange und
+ * Stirn mit gut 3 cm Radius sind das rund 0,1. Die Werte sind am Bild eingestellt, eine Messquelle liegt nicht vor. Vorher stand Rot auf 0,34: So weit reicht es höchstens an der
+ * Nasenspitze, und die halbe Wange glühte rot, sobald der Streifen nicht mehr abgeschnitten war. */
+const STREUWEITE = [.12, .045, .022];
+/** Bedingung aus `kuerzeSonnenlicht` (`../scenes/sonnenschatten.ts`), die das Hautlicht für seinen Streulichtstreifen erweitert. */
+export const SONNENSEITE = 'dot(geometryNormal, directLight.direction) > 0.0';
 /** Stoffanteil, Erdsaum. Die Metallic-Karte schützt Schnallen und Beschläge. */
 function kleiderwerte(name: string): THREE.Vector2 {
   if (name.includes('_Feet')) return new THREE.Vector2(.12, 1);
@@ -252,7 +262,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   }
   if (brauenton) ((mat.userData.brauen ??= { value: new THREE.Color() }) as { value: THREE.Color }).value.copy(brauenton);
   const haut = !!ton;
-  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v3' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v4' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v3' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v6' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
@@ -311,6 +321,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
       // gewählten Hauttons bleibt dabei unabhängig von der Lippenfarbe.
       vec3 zeichnung = diffuseColor.rgb / max(hautL, 0.015);
       vec3 ton = hautTon * mix(vec3(1.), clamp(zeichnung / vec3(1.70, .85, .46), ${brauenton ? '.0, 3.' : '.44, 1.65'}), .80);
+      ${brauenton ? `ton *= vec3(${HAUT_AUSGLEICH.map(v => v.toFixed(2)).join(', ')});` : ''}
       float helligkeit = dot(hautTon, vec3(.2126, .7152, .0722));
       ton *= helligkeit / max(dot(ton, vec3(.2126, .7152, .0722)), .001);
       diffuseColor.rgb = ton * clamp(hautL / ${HAUT_MITTEL.toFixed(3)}, ${brauenton ? '0.04' : '0.35'}, 1.8);
@@ -328,7 +339,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
         void hautlicht(const in IncidentLight licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus) {
           RE_Direct_Physical(licht, ort, n, blick, lack, stoff, aus);
           if (vColor.a > .75) {
-            const vec3 WEITE = vec3(.34, .12, .06);
+            const vec3 WEITE = vec3(${STREUWEITE.join(', ')});
             float nl = dot(n, licht.direction);
             // Durch (1 + Weite) geteilt bleibt die Lichtmenge über die Kugel gleich: Die Lichtseite verliert, was die Grenze gewinnt.
             vec3 weich = clamp((nl + WEITE) / ((1. + WEITE) * (1. + WEITE)), 0., 1.) - clamp(nl, 0., 1.);
@@ -337,6 +348,9 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
         }
         #undef RE_Direct
         #define RE_Direct hautlicht`);
+      // `kuerzeSonnenlicht` lässt Flächen aus, die von der Sonne wegzeigen. Das Rot läuft aber gerade dort aus: Ohne diesen Streifen
+      // brach es an der Schattengrenze ab und stand als gezackter, orangeroter Saum auf Wange und Nase.
+      f = f.replace('#include <lights_fragment_begin>', () => THREE.ShaderChunk.lights_fragment_begin.replace(SONNENSEITE, `dot(geometryNormal, directLight.direction) > (vColor.a > .75 ? -${STREUWEITE[0]} : 0.0)`));
     }
     sh.fragmentShader = f;
   };

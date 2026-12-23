@@ -4,10 +4,12 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, bindeAnSkelett, legeGestaltAn, nutzeSchattenhuelle } from '../src/spieler/held.js';
+import { HAUT_AUSGLEICH, SONNENSEITE, bewohnerNahPfad, bewohnerPfad, bewohnerWahl, bindeAnSkelett, legeGestaltAn, nutzeSchattenhuelle } from '../src/spieler/held.js';
 import { baueLidschlag } from '../src/spieler/lidschlag.js';
 import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
+import { loeseFuesse, neuerFussZustand, setzeFuesse } from '../src/spieler/fussik.js';
 import { bewohnerClips, TATCLIPS, TRAGEND } from '../src/spieler/bewohnerclips.js';
+import { kuerzeSonnenlicht } from '../src/scenes/sonnenschatten.js';
 import { NAH, zeigtNah } from '../src/scenes/nahfigur.js';
 
 // Ohne Schalter bleibt die leichte Gestalt.
@@ -59,8 +61,23 @@ for (const o of [huelle, ...leicht]) { const p = o.geometry.getAttribute('positi
  assert(baueSohlenkontakt(fern.scene), 'Sohlenkontakt fern');
 const farben = leicht[0]!.geometry.getAttribute('color'), mittel = [0, 1, 2].map(k => { let s = 0; for (let i = 0; i < farben.count; i++) s += farben.getComponent(i, k); return s / farben.count; });
 assert(mittel.every(v => v > .02 && v < .5) && mittel[0]! > mittel[2]!, 'gedeckte, warme Farben: ' + mittel.map(v => v.toFixed(3)));
+assert(readFileSync('tools/fernfigur.mjs', 'utf8').includes(`AUSGLEICH = [${HAUT_AUSGLEICH.join(', ')}]`), 'Haut nah und fern rechnet verschieden');
 const bank = bewohnerClips(animations, fern.animations); for (const { clip } of Object.values(TATCLIPS)) assert(fern.animations.some(c => c.name === clip), clip);
 assert(bank.some(c => c.name === 'Walk' + TRAGEND) && bank.some(c => c.name === 'Idle' + TRAGEND), 'Tragen fehlt');
+{ // D927: Beim Kosten taucht die Hand in den rechten Eimer (Rand 29 cm) und kommt danach am Mund an. Der erste Clip hielt nur die Arme hoch.
+  const f = (await lade('w-magd-fern.glb')).scene, ort = (n: string) => f.getObjectByName(n)!.getWorldPosition(new THREE.Vector3()), c = bank.find(x => x.name === TATCLIPS.schmecken!.clip)!, m = new THREE.AnimationMixer(f); m.clipAction(c).play();
+  let mund = Infinity, tief = Infinity, tauchtBei = 0, kostetBei = 0; for (let s = 0; s < c.duration; s += .05) { m.setTime(s); f.updateMatrixWorld(true); const h = ort('middle_01_r'), d = h.distanceTo(new THREE.Vector3(0, .016, .097).applyMatrix4(f.getObjectByName('Head')!.matrixWorld)); if (d < mund) { mund = d; kostetBei = s; } const y = ort('middle_03_r').y; if (y < tief) { tief = y; tauchtBei = s; } }
+  assert(tief < .3, `Hand taucht nur bis ${tief.toFixed(2)} m`); assert(mund < .08, `Hand bleibt ${mund.toFixed(2)} m vor dem Mund`); assert(tauchtBei < kostetBei, 'erst schöpfen, dann kosten');
+}
+{ // Der Streulichtstreifen der Haut hängt am Wortlaut der Lichtkürzung. Ändert die sich, stünde wieder ein harter roter Saum auf der Wange.
+  kuerzeSonnenlicht(); assert(THREE.ShaderChunk.lights_fragment_begin.includes(SONNENSEITE), 'Lichtkürzung umgeschrieben, Hautlicht nachziehen');
+}
+{ // D926: Beim Waschen stehen die Beine im Clip still. Die Fusskorrektur am Hang darf sich dann nicht von Bild zu Bild aufaddieren.
+  const f = (await lade('w-magd-fern.glb')).scene, k = (n: string) => f.getObjectByName(n)!, beine = { ol: k('thigh_l'), ul: k('calf_l'), fl: k('foot_l'), or: k('thigh_r'), ur: k('calf_r'), fr: k('foot_r') };
+  const m = new THREE.AnimationMixer(f), sohle = baueSohlenkontakt(f)!, z = neuerFussZustand(), hang = (x: number) => .2 * x, q = new THREE.Quaternion(), vor = new THREE.Quaternion(); let sprung = 0; m.clipAction(bank.find(c => c.name === 'Koerper_Haendewaschen')!).play();
+  for (let i = 0; i < 300; i++) { loeseFuesse(beine, z); m.update(1 / 60); sohle.liesSchritt(); setzeFuesse(beine, f, hang, z, 1 / 60, true); sohle.setze(hang); beine.or.getWorldQuaternion(q); if (i > 40) sprung = Math.max(sprung, q.angleTo(vor)); vor.copy(q); }
+  assert(sprung < .02, `Bein springt beim Waschen um ${(sprung * 57.3).toFixed(0)} Grad`);
+}
 const zweit = await lade('w-magd-fein.glb'), gebunden = bindeAnSkelett(zweit.scene, fern.scene); assert(gebunden, 'Knochen fehlen');
 fern.scene.position.set(3, 1, -2); fern.scene.rotation.y = 1.1; const wurzel = new THREE.Group(); wurzel.add(fern.scene, gebunden);
 const m2 = new THREE.AnimationMixer(fern.scene), kniet = bank.find(c => c.name === 'Koerper_Schoepfen')!; m2.clipAction(kniet).play(); m2.setTime(2.2); wurzel.updateMatrixWorld(true);
