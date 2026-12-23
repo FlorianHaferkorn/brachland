@@ -2581,6 +2581,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
         };
         const vor = f.phase;
         f.phase = begleitschritt(f.b, vor, { spieler: [p.x, p.z], ziel: begleiter.ziel, platz: begleiter.platz, blick: begleiter.blick,
+          eng: (x, z) => { const [a, b] = kollision.schiebeRaus(x, z, hoeheAn(x, z)); return Math.hypot(a - x, b - z); },   // D1044
           ruht: begleiter.ruht, anweg: begleiter.anweg, sieht: imBild, leute: () => [...LAGE.figuren.values()].map(o => [o.x, o.z] as const) }, schritt);
         l.kurs = f.b.blick;   // D856: Der Begleiter dreht schon mit eigener Grenze.
         l.x = f.b.x; l.z = f.b.z; l.y = hoeheAn(l.x, l.z); l.tempo = f.b.tempo > 0 ? 1 : 0;
@@ -2619,8 +2620,8 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
         // stehen und sucht sich beim naechsten Aufbruch ein anderes Ziel.
         const [kx, kz] = kollision.schiebeRaus(l.x, l.z);
         if (kx !== l.x || kz !== l.z) { l.x = kx; l.z = kz; l.tempo = 0; l.bis = t + 2 + w() * 3; }
-        l.y = hoeheAn(l.x, l.z);
       }
+      l.y = hoeheAn(l.x, l.z);   // D1042: auch im Stand; der gezeichnete Boden kommt erst mit seinem Bauwerk.
       l.gang += (l.tempo - l.gang) * Math.min(1, schritt * 3);
     }
 
@@ -7372,7 +7373,7 @@ export function RegionsSzene({
         <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
                    naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht}
                    rand={randlicht}
-                   hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} kollision={kollision} /></>
+                   hoeheAn={trittflaeche(feld).hoehe} kollision={kollision} /></>
       )}
       <Kamera ziel={ref} gier={gier} neigung={neigung} feld={feld} kollision={kollision} kampf={kampfFigur} />
       <EzBaumProbe ziel={ref} lokal={HOF_GRUEN_AN} milbinger={MILBINGERLICHT_AN && !!wiesenbereich} />
