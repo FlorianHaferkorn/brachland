@@ -59,7 +59,7 @@ import { RegentenPad } from './ui/regentenPad.js';
 import { RegentenEingabe, regentenAktionen, type Regentenaktion, type RegentenAuswahl } from './ui/regentenEingabe.js';
 import { Stube } from './ui/Stube.js';
 import { beiGeber, holeAb, nimmAn } from './spiel/auftraege.js';
-import { auftragsmarke } from './spiel/auftragspeilung.js';
+import { auftragsmarke, beimGeber } from './spiel/auftragspeilung.js';
 import { protokollAmRegenten, protokollNachAnsprache } from './spiel/regentenprotokoll.js';
 import { fehlende, regentAbgeschlossen, regentenfortschritt, regentenlage, idAnteil, wildZustand } from './spiel/heilung.js';
 import { Menue } from './ui/Menue.js';
@@ -1693,7 +1693,7 @@ function App() {
     });
     if (!ziel) return undefined;
     const [x, z] = nachMetern(ziel.ort, welt.bbox);
-    return { x, z, name: ziel.name };
+    return { x, z, name: ziel.name, geber: ziel.art === 'abholen' ? AUFTRAEGE.find(a => a.id === ziel.auftrag)?.geber : undefined };
   }, [stand, welt, auftragstaten, ortVon, bewohnerAbends]);
 
   /**
@@ -1730,6 +1730,10 @@ function App() {
   const bewohner = benutzeBewohner({ mulde, imKampf: begegnung !== null || regentKampf !== null || !!weltKampf, stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
     still: menuepause || begegnung !== null || regentKampf !== null || !!weltKampf || KAMPFPLATZ, sichere, nimmAuftrag, holeAuftrag, onEnde: schliesseOrtsfenster });
   gespraechEnde.current = bewohner.schliesse;
+  /** Alle zehn Sekunden neu: Der Geber geht im Schritt, die Marke muss nicht zittern. */
+  const zehntel = Math.floor(tageszeit * 144);
+  const auftragsort = useMemo(() => auftragsziel && beimGeber(auftragsziel, bewohner.gaenge, performance.now()),
+    [auftragsziel, bewohner.gaenge, zehntel]);
   const eimer = benutzeEimer({ eimer: stand?.eimer, fragmente: stand?.fragmente, auftrag: STUECK ? stand?.auftraege[STUECK.auftrag.id] : undefined,
     meter, hiesig: STUECK?.region === AKTIVE_REGION, sichere, hinweis: text => setQuittung({ text }) });
   const marken = useMemo(() => (bewohner.gaenge.size ? ortsmarken.map(o => ({ ...o, tag: bewohner.gaenge.get(o.id) })) : ortsmarken),
@@ -2319,7 +2323,7 @@ function App() {
               fragmente={stand.fragmente}
               besuchteOrte={stand.orte}
               spieler={[spielerRef.current?.position.x ?? 0, spielerRef.current?.position.z ?? 0]}
-              ziel={auftragsziel}
+              ziel={auftragsort}
               onSchliessen={() => menueSchalter.anfordern(false, setMenueOffen)}
             />
           )}

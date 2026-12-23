@@ -1,0 +1,150 @@
+{
+  "id": "steinbruch-wart",
+  "ort": "steinbruch-wart",
+  "stand": "D1100, 23.12.2026: nur Tageslauf.",
+  "tempo": {
+    "leer": 1,
+    "beladen": 0.8
+  },
+  "plaetze": {
+    "huette": {
+      "wo": "vor der Hütte",
+      "ort": [
+        47.728149,
+        12.08373
+      ],
+      "blick": -74
+    },
+    "oben": {
+      "wo": "am Weg oberhalb der Hütte",
+      "ort": [
+        47.728508,
+        12.083637
+      ],
+      "blick": -30
+    },
+    "bruch": {
+      "wo": "mit Blick in den Bruch",
+      "ort": [
+        47.728104,
+        12.084492
+      ],
+      "blick": -90
+    },
+    "unten": {
+      "wo": "am Weg unterhalb der Hütte",
+      "ort": [
+        47.72779,
+        12.083931
+      ],
+      "blick": 180
+    }
+  },
+  "wege": [
+    {
+      "von": "huette",
+      "nach": "oben",
+      "punkte": []
+    },
+    {
+      "von": "oben",
+      "nach": "bruch",
+      "punkte": [
+        [
+          47.7284434,
+          12.0838624
+        ]
+      ]
+    },
+    {
+      "von": "bruch",
+      "nach": "unten",
+      "punkte": []
+    },
+    {
+      "von": "unten",
+      "nach": "huette",
+      "punkte": [
+        [
+          47.728138,
+          12.0837556
+        ]
+      ]
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.22,
+          "stationen": [
+            {
+              "platz": "oben",
+              "tut": "schauen",
+              "dauer": 20
+            },
+            {
+              "platz": "bruch",
+              "tut": "schauen",
+              "dauer": 30
+            },
+            {
+              "platz": "unten",
+              "tut": "schauen",
+              "dauer": 20
+            },
+            {
+              "platz": "huette",
+              "tut": "stehen",
+              "dauer": 15
+            }
+          ]
+        },
+        {
+          "ab": 0.38,
+          "stationen": [
+            {
+              "platz": "huette",
+              "tut": "stehen"
+            }
+          ]
+        },
+        {
+          "ab": 0.5,
+          "stationen": [
+            {
+              "platz": "unten",
+              "tut": "schauen",
+              "dauer": 20
+            },
+            {
+              "platz": "bruch",
+              "tut": "schauen",
+              "dauer": 30
+            },
+            {
+              "platz": "oben",
+              "tut": "schauen",
+              "dauer": 20
+            },
+            {
+              "platz": "huette",
+              "tut": "stehen",
+              "dauer": 15
+            }
+          ]
+        },
+        {
+          "ab": 0.72,
+          "stationen": [
+            {
+              "platz": "huette",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

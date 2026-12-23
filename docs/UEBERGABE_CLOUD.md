@@ -6,7 +6,17 @@ shelf-life-days: 30
 
 Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac. Die Cloud hat keine Grafikkarte:
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
-Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
+Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919 und D1100–D1149, A ab A-80, G ab G-200), nicht hier.
+
+## Paket 43 — Tagesabläufe im Dorf (D1100), 23.12.2026
+
+**Commit:** Betreff „D1100: Tagesabläufe“. Sichtbar nur mit `?bewohner=1`.
+**Was sich ändert:** Alte, Bursche, Förster, Schmiedin, Wirt, Tremmel und Wart haben einen Tag mit gerechneten Fußwegen. Die Marke „Abholen“ folgt auf der Karte dem Geber.
+**Geprüft:** 7 von 7 Tests in `tests/bewohner-alltag.test.ts`, darunter jedes Wegstück in beide Richtungen auf den Kollisionen der Welt; `make check` grün. Im Browser mit Softwarebild standen Magd, Wart und Wirt zur gesetzten Uhrzeit an der gerechneten Stelle, keine Konsolenfehler. Die Marke auf der Karte ist nur im Test geprüft.
+**Nicht geprüft:** Aussehen, Gangbild am Hang, Laufzeit. Jeder mit Tageslauf legt zwei Eimer an, sie bleiben unsichtbar, solange er kein Wasser trägt.
+**Berührte fremde Dateien:** keine. Umbauten an Häusern können einen Weg versperren, dann meldet es der Test und `npx tsx tools/bewohnerwege.ts <id>` rechnet neu.
+**Am M1 zu prüfen:** (1) `?bewohner=1`, um 6:15 Uhr beim Wart am Bruch warten: Er geht seine Runde und kommt nach rund vier Minuten wieder. (2) Kurz vor 18 Uhr bei der Alten am Zaun stehen und ihr zum Wirt folgen. (3) Kreuzen Wege Zäune oder Stufen, die in den Kollisionen fehlen? (4) Der Wirt vor 5 Uhr am Bach hinter dem Saal: Hocken und Eimer.
+**Bewusst nicht gemacht:** Schlaf im Haus und der Förster abends beim Wirt (Gründe im Ledger).
 
 ## Paket 42 — Befunde des zweiten Gegenlesers (D918, D919), 23.12.2026
 
