@@ -3901,6 +3901,50 @@ Der Boden kostet demnach rund 13 ms im Dorf und 24 ms an der Felsmulde. **Die An
 sichtbar 31,3 / 35,4; ohne Lücken in der Narbe 30,9 / 33,3; Rauschen und Lücken weg 30,3 / 29,7; ohne Boden 11,4 / 13,5 ms. Kein einzelner Eingriff hebt sich von der
 Streuung ab.
 
+**Paarvergleich** (`--profil --rang --sonde --boden --ersatz <json>`): Jeder Fall läuft achtmal im Wechsel mit einer unveränderten Kopie des Bodenprogramms. Erwärmung und
+Fremdlast treffen damit beide Seiten gleich. Felsmulde im Stand, Gewinn in ms (Median der acht Paare, in Klammern die mittleren sechs):
+
+| Was am Boden wegfällt | Gewinn |
+|---|---:|
+| nichts (Streuung) | 0,1 (−0,1 bis 1,8) |
+| der ganze Boden | 15,3 (14,8 bis 16,3) |
+| Detailnormalen | 4,7 (4,6 bis 4,9) |
+| Relief-Suche | 4,2 (3,7 bis 4,8) |
+| zweite Scanlage | 3,0 (2,5 bis 3,1) |
+| Rauschen | 3,0 (2,8 bis 3,1) |
+| Relief-Eigenschatten; Umgebungslicht | 0,0; 0,0 |
+
+Kürzungen, die das Bild nicht ändern sollen, zwei getrennte Läufe. Der zweite lief bei höherer Fremdlast (Kopie 44 bis 46 statt 32 bis 33 ms):
+
+| Kürzung | Lauf 1 | Lauf 2 |
+|---|---:|---:|
+| Normalen ohne `textureGrad` | 2,1 | 3,3 |
+| Farbscans ohne `textureGrad` | 2,0 | mit Normalen 3,5 |
+| Korn und Fransen nur, wo sichtbar | 1,5 | 1,4; mit Normalen 3,1 |
+| Normalen, Farbscans und Korn | – | 3,0 |
+| Relief-Suche mit fester Mipstufe (D728) | 0,4 | mit den drei anderen 3,4 |
+| Rauschen mit geteilten Ecken; Normalen unter 2 % Gewicht weg | −0,1; −0,2 | – |
+| Filterung 4 statt 8, mit den ersten drei | – | 3,4 |
+
+Die Gewinne addieren sich nicht: Neben den Normalen bringt keine weitere Kürzung etwas Messbares. D728 bleibt verworfen.
+
 **D731, Beckenspiegel im Stand.** Die Probe im Stand wartet auf die Grafikkarte und braucht über 80 ms je Bild. Dabei zeichnen alte und neue Regel gleich oft (Spiegel 4,23 gegen
 4,35 ms, je 76 Aufrufe). Ein Gewinn ist also nicht belegt, darum ist D731 ein Schalter (`?beckenhalt=1`) und keine Vorgabe.
+
+## D732 — Bodennormalen ohne eigene Ableitungen
+
+Stand 23.12.2026. Die Normalen der Bodenscans lesen mit `texture2D` statt `textureGrad`; die Grafikkarte bildet dabei dieselben Ableitungen. `?normalgrad=1` = alt.
+
+**Im Stand** (Felsmulde, Paarvergleich oben): 2,1 und 3,3 ms je Bild weniger.
+
+| Wehr im Gang, zwei Läufe im Wechsel | Median ms | p95 ms | Spitze ms | Bilder > 50 ms |
+|---|---:|---:|---:|---:|
+| alt | 47,0 / 48,1 | 58,5 / 58,1 | 106 / 104 | 98 / 144 |
+| neu | 46,3 / 46,1 | 50,7 / 51,5 | 95 / 85 | 32 / 58 |
+
+Fremdlast 51 bis 67 %. Der Gang an der Felsmulde ist nicht auswertbar: Fremdlast 45 bis 85 %, und unterwegs wurden bis zu fünf Programme übersetzt (Bilder mit 0,2 bis
+0,6 s CPU). Sie kamen mit dem gemeinsamen Stand dazu und fehlen im Vorlauf aus D724.
+
+**Bild** (`.cache/bilder/D732/`, beide Fassungen im selben Augenblick gezeichnet): Hof, Wehr und Dorf haben keinen Bildpunkt mit mehr als 4 von 255 Abweichung, die Felsmulde
+0,015 %.
 

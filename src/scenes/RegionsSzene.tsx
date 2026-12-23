@@ -2434,7 +2434,7 @@ function laufWuerfel(id: string): () => number {
 /** D798: der gereinigte Wolf des Stücks geht nach. Orte in Metern; `ab`: wo der Kampf endete. */
 export interface Begleitauftrag {
   id: string; ab?: readonly [number, number];
-  ziel: readonly [number, number]; platz: readonly [number, number]; blick: number;
+  ziel: readonly [number, number]; platz: readonly [number, number]; blick: number; anweg: readonly (readonly [number, number])[];
   ruht: boolean;
   /** Wahr, solange er unterwegs ist: Das Stück setzt ihn dann nicht um. */
   folgt: React.RefObject<boolean>;
@@ -2467,8 +2467,9 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
   const [nah, setNah] = useState<Vorkommen[]>([]);
   const auswahl = useRef(nah);
   // Eine bestätigte Entnahme gilt sofort, auch wenn die vorige Nahwahl noch im State steht.
-  const bestandAktuell = useMemo(() => new Set(uebrig), [uebrig]);
-  const nahAktuell = useMemo(() => nah.filter(v => bestandAktuell.has(v)), [nah, bestandAktuell]);
+  // Verglichen wird die Kennung (D857): Bekommt ein Tier nur einen neuen Platz, bleibt es im Bild und wird nicht neu gebaut.
+  const bestandAktuell = useMemo(() => new Map(uebrig.map(v => [v.id, v])), [uebrig]);
+  const nahAktuell = useMemo(() => nah.flatMap(v => bestandAktuell.get(v.id) ?? []), [nah, bestandAktuell]);
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
   useEffect(() => { letzte.current.set(NaN, NaN, NaN); }, [uebrig, begleiter?.id]);
   // Sperre nach einer Begegnung: Nach einem Rückzug steht der Spieler noch neben der
@@ -2519,12 +2520,12 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
         };
         const vor = f.phase;
         f.phase = begleitschritt(f.b, vor, { spieler: [p.x, p.z], ziel: begleiter.ziel, platz: begleiter.platz, blick: begleiter.blick,
-          ruht: begleiter.ruht, zuSehen: imBild(f.b.x, f.b.z) || imBild(...begleiter.platz) }, schritt);
-        const dk = f.b.blick - l.kurs;
-        l.kurs += Math.atan2(Math.sin(dk), Math.cos(dk)) * Math.min(1, schritt * 6);
+          ruht: begleiter.ruht, anweg: begleiter.anweg, sieht: imBild, leute: () => [...LAGE.figuren.values()].map(o => [o.x, o.z] as const) }, schritt);
+        l.kurs = f.b.blick;   // D856: Der Begleiter dreht schon mit eigener Grenze.
         l.x = f.b.x; l.z = f.b.z; l.y = hoeheAn(l.x, l.z); l.tempo = f.b.tempo > 0 ? 1 : 0;
         l.gang += (l.tempo - l.gang) * Math.min(1, schritt * 3);
         begleiter.folgt.current = f.phase !== 'steht';
+        if (f.phase === 'steht') LAGE.tiere.delete(v.id); else LAGE.tiere.set(v.id, l);
         if (f.phase === 'steht' && vor !== 'steht') { l.x0 = l.x; l.z0 = l.z; begleiter.onDa(); }
         continue;
       }
@@ -2631,10 +2632,10 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
             drehung={v.drehung} mutation={v.mutation} befallen={krank} skalierung={skala} />
         </Suspense>;
         const art = GELENKARTEN[v.kreatur];
-        // D868: Der Gereinigte am Bach weicht vor der Magd. Der Schlüssel wechselt mit dem Ort, sonst schleppt er den Versatz mit.
+        // D868: Der Gereinigte am Bach weicht vor der Magd. Es bleibt beim Ankommen dasselbe Tier (D857); den Versatz löst `Gelenktier` mit dem Lauf.
         const scheu = v.ruht ? LAGE.scheu.get(v.id) : undefined;
-        if (art) return <Gelenktier key={v.id + (v.ruht ? ':ruht' : '')} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}
-          weichtVor={scheu?.wen} weichtUnter={scheu?.unter}>{bestand}</Gelenktier>;
+        if (art) return <Gelenktier key={v.id} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}
+          weichtVor={scheu?.wen} weichtUnter={scheu?.unter} steht={v.ruht ? () => art.sitz?.clip ?? null : undefined}>{bestand}</Gelenktier>;
         return v.id === fadenwirt ? <Marionette key={v.id} lauf={lauf} hoeheAn={hoeheAn}>{bestand}</Marionette> : bestand;
       })}
     </>

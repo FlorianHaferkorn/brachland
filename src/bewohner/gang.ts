@@ -21,6 +21,8 @@ export const LAGE = {
   figuren: new Map<string, { x: number; z: number; tut: Taetigkeit; platz?: string }>(),
   /** Wer gerade geführt wird statt seinem Tag zu folgen: Übergabe, Geleit (D868–D870). `undefined` gibt ihn wieder frei. */
   fuehrung: new Map<string, (jetztMs: number) => Aufenthalt | undefined>(),
+  /** Wo ein Tier gerade läuft, das jemand erwartet (D872). Die Szene schreibt es nur, solange es unterwegs ist. */
+  tiere: new Map<string, { x: number; z: number }>(),
   /** Tier → wer ihm gerade am nächsten ist von denen, vor denen es zurückweicht, und ab wie vielen Metern (D868). */
   scheu: new Map<string, { wen: () => { x: number; z: number } | null; unter: number }>(),
 };

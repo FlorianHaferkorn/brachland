@@ -1,0 +1,7 @@
+[
+  {"gehe": "dorf-magd", "annehmen": ["der-kleine-eimer"]},
+  {"wolf": "reinigen", "frisch": true},
+  {"fund": "eimer-am-becken"},
+  {"neuladen": 450},
+  {"gehe": "dorf-magd", "abschliessen": ["der-kleine-eimer"], "antworten": ["Er tut keinem"]}
+]

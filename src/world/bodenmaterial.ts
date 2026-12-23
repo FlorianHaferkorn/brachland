@@ -306,6 +306,11 @@ float scanMischung(vec2 ort) { return smoothstep(.38, .62, bodenRauschen(ort * .
 vec3 narbenWurzelton(vec3 albedo) { return albedo * vec3(1.09, 1.23, 1.16); }
 `;
 
+/** D732: `?normalgrad=1` liest die Bodennormalen wie früher mit eigenen Ableitungen (Vergleich). */
+const NORMALE_GRAD = ORTSPARAMETER.get('normalgrad') === '1';
+const NORMALE_A = NORMALE_GRAD ? 'textureGrad(t, uv, ax, ay)' : 'texture2D(t, uv)';
+const NORMALE_B = NORMALE_GRAD ? 'textureGrad(t, zweit, bx, by)' : 'texture2D(t, zweit)';
+
 const SCAN_PARS_GLSL = /* glsl */ `
 uniform sampler2D uWieseFarbe;
 uniform sampler2D uWieseNormal;
@@ -340,25 +345,25 @@ vec3 scanAufWelt(vec3 t, vec3 basisW) {
   return normalize(vec3(t.x + basisW.x, abs(t.z) * basisW.y, t.y + basisW.z));
 }
 
-// Ableitungen vor der Materialwahl: Auch an einer Biomgrenze bleibt der
-// Filterfußabdruck beider gedrehten Lagen derselbe wie bei voller Abtastung.
+// D732: Die Grafikkarte bildet dieselben Ableitungen selbst, das ist am M1 rund 3 ms billiger als textureGrad.
+// Am Rand einer übersprungenen Lage kann der Filter danebenliegen; dort geht ihr Gewicht gegen null.
 vec3 scanNormalenbeitrag(sampler2D t, vec2 uv, float wechsel, vec3 basis, float gewicht, float nah) {
   vec2 zweit = scanZweit(uv);
-  vec2 ax = dFdx(uv), ay = dFdy(uv), bx = dFdx(zweit), by = dFdy(zweit);
+  ${NORMALE_GRAD ? 'vec2 ax = dFdx(uv), ay = dFdy(uv), bx = dFdx(zweit), by = dFdy(zweit);' : ''}
   if (gewicht == 0.0 || nah == 0.0) return vec3(0.0);
 #ifdef BODENSCAN
   if (wechsel == 0.0) {
-    vec3 a = textureGrad(t, uv, ax, ay).xyz * 2.0 - 1.0;
+    vec3 a = ${NORMALE_A}.xyz * 2.0 - 1.0;
     return scanAufWelt(normalize(a), basis) * gewicht;
   }
   if (wechsel == 1.0) {
-    vec3 b = textureGrad(t, zweit, bx, by).xyz * 2.0 - 1.0;
+    vec3 b = ${NORMALE_B}.xyz * 2.0 - 1.0;
     b.xy = transpose(SCAN_DREH) * b.xy;
     return scanAufWelt(normalize(b), basis) * gewicht;
   }
 #endif
-  vec3 a = textureGrad(t, uv, ax, ay).xyz * 2.0 - 1.0;
-  vec3 b = textureGrad(t, zweit, bx, by).xyz * 2.0 - 1.0;
+  vec3 a = ${NORMALE_A}.xyz * 2.0 - 1.0;
+  vec3 b = ${NORMALE_B}.xyz * 2.0 - 1.0;
   b.xy = transpose(SCAN_DREH) * b.xy;
   return scanAufWelt(normalize(mix(a, b, wechsel)), basis) * gewicht;
 }

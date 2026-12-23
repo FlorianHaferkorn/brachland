@@ -35,7 +35,7 @@ import { KREATUREN, REGENTEN, GEGENSTAENDE, BEWOHNER, FRAGMENTE, FUNDTEXTE, ORTE
          REVIERWELT, REVIERREGELN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
 import { NARBE, type Ort } from './data/schema.js';
 import { stationVon } from './spiel/wanderfiguren.js';
-import { muldeVerlassen, stueckausgang, stueckstimme, stuecktiere } from './spiel/stueck.js';
+import { MULDE_ANFANG, muldenschritt, stueckausgang, stueckstimme, stuecktiere } from './spiel/stueck.js';
 import { benutzeEimer, EIMERWORT } from './spieler/benutzeEimer.js';
 import { endenAktiv, endenlage, entscheidungReif } from './spiel/enden.js';
 import { Abspann } from './ui/Abspann.js';
@@ -1107,7 +1107,9 @@ function App() {
       if (!sieg) nachNiederlage(zusatz, zusatz || 'Du hast dich zurückgezogen.');
       else {
         sichereFolgen();
-        setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.'
+        // Der Wolf des Stücks bleibt nicht im Revier, er geht mit (D798). Die kurze Meldung verschwindet von selbst.
+        if (folgen?.gereinigt && alt.id === STUECK?.wolf.id) setQuittung({ text: 'Der Wolf ist gereinigt.' });
+        else setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.'
           : funde(material) ? `Du nimmst: ${funde(material)}.` : null);
       }
       return;
@@ -1347,35 +1349,37 @@ function App() {
   const gereinigte = useMemo(() => lokaleVorkommenVermerke(stand?.gereinigt ?? [], AKTIVE_REGION), [stand?.gereinigt]);
   const revierstand = stand?.reviere;
   // D809: Was sich nach der Entscheidung ändert, geschieht außer Sicht.
-  const [muldeWeg, setMuldeWeg] = useState(false);
+  const [mulde, setMulde] = useState(MULDE_ANFANG);
   /** D798: Der gereinigte Wolf geht gerade nach; bis er da ist, wechselt das Stück seinen Platz nicht. */
-  const wolfFolgt = useRef(false);
+  const wolfFolgt = useRef(false), muldeGeprueft = useRef(false);
   useEffect(() => {
-    if (!STUECK || !welt || !stand || muldeWeg) return;
-    const [mx, mz] = nachMetern(STUECK.wolf.mulde.ort, welt.bbox);
-    const takt = setInterval(() => {
-      const p = spielerRef.current?.position;
-      const s = standRef.current;
-      if (p && s && STUECK && !wolfFolgt.current && muldeVerlassen(STUECK, s, Math.hypot(p.x - mx, p.z - mz))) setMuldeWeg(true);
-    }, 1000);
+    if (!STUECK || !welt || !stand || (mulde.verlassen && mulde.wolfDa)) return;
+    const stueck = STUECK, [mx, mz] = nachMetern(stueck.wolf.mulde.ort, welt.bbox);
+    const schritt = (geladen: boolean) => {
+      const s = standRef.current, p = spielerRef.current?.position, [x, z] = geladen || !p ? s?.position ?? [NaN, NaN] : [p.x, p.z];
+      if (s) setMulde(m => muldenschritt(stueck, s, m, Math.hypot(x - mx, z - mz), { folgt: wolfFolgt.current, geladen }));
+    };
+    // D871: Ein Stand, der fern der Mulde geladen wird, gilt sofort. Sonst stellten sich die Leute vor seinen Augen um.
+    if (!muldeGeprueft.current) { muldeGeprueft.current = true; schritt(true); }
+    const takt = setInterval(schritt, 1000, false);
     return () => clearInterval(takt);
-  }, [welt, !stand, muldeWeg]);
+  }, [welt, !stand, mulde]);
   const einzeltiere = useMemo(() => {
     if (!STUECK || !welt || !stand || STUECK.region !== AKTIVE_REGION) return undefined;
-    return stuecktiere(STUECK, stand, muldeWeg).map(({ ort, blick, ...tier }) => {
+    return stuecktiere(STUECK, stand, mulde).map(({ ort, blick, ...tier }) => {
       const [x, z] = nachMetern(ort, welt.bbox);
       return { ...tier, x, z, drehung: blick * Math.PI / 180 };
     });
-  }, [welt, stand?.gereinigt, stand?.besiegt, muldeWeg]);
+  }, [welt, stand?.gereinigt, stand?.besiegt, mulde]);
   const begleiter = useMemo(() => {
-    if (!STUECK || !welt || !stand || muldeWeg || STUECK.region !== AKTIVE_REGION || stueckausgang(STUECK, stand) !== 'gereinigt'
+    if (!STUECK || !welt || !stand || mulde.wolfDa || STUECK.region !== AKTIVE_REGION || stueckausgang(STUECK, stand) !== 'gereinigt'
       || stand.auftraege?.[STUECK.auftrag.id] === 'abgeholt') return undefined;
-    const { id, bach } = STUECK.wolf, magd = BEWOHNER.get(STUECK.auftrag.geber)?.plaetze.bach?.ort;
+    const { id, bach, anweg } = STUECK.wolf, magd = BEWOHNER.get(STUECK.uebergabe.wer)?.plaetze[STUECK.uebergabe.platz]?.ort;
     const ende = stand.begegnungen?.filter(b => b.gegnerId === id && b.art === 'gereinigt').at(-1);
     const platz = nachMetern(bach.ort, welt.bbox);
-    return { id, ab: ende && [ende.x, ende.z] as const, ziel: magd ? nachMetern([magd[0], magd[1]], welt.bbox) : platz, platz,
-      blick: bach.blick * Math.PI / 180, ruht: !!weltKampf, folgt: wolfFolgt, onDa: () => { wolfFolgt.current = false; setMuldeWeg(true); } };
-  }, [welt, stand?.gereinigt, stand?.begegnungen, stand?.auftraege, muldeWeg, weltKampf]);
+    return { id, ab: ende && [ende.x, ende.z] as const, ziel: magd ? nachMetern([magd[0], magd[1]], welt.bbox) : platz, platz, anweg: anweg.map(p => nachMetern(p, welt.bbox)),
+      blick: bach.blick * Math.PI / 180, ruht: !!weltKampf, folgt: wolfFolgt, onDa: () => { wolfFolgt.current = false; setMulde(m => ({ ...m, wolfDa: true })); } };
+  }, [welt, stand?.gereinigt, stand?.begegnungen, stand?.auftraege, mulde.wolfDa, weltKampf]);
   const istBefallen = useCallback((id: string) => !gereinigte.has(id) && !regionGeheilt
     && (id === STUECK?.wolf.id || !!STUECK?.nachTod.some(t => t.id === id) || istZugvorkommen(id, AKTIVE_REGION, revierstand)
       || wildZustand(vorkommenSaatId(id), REGENTEN.get(REGENT_ID)?.befall ?? 0, regionGeheilt) === 'befallen'),
@@ -1627,7 +1631,7 @@ function App() {
 
   /** Bewohner mit Tageslauf und Gespräch (D864, `?bewohner=1`). Alles Weitere in `src/bewohner/`. */
   const meter = useMemo(() => (welt ? (ll: readonly [number, number]) => nachMetern([ll[0], ll[1]], welt.bbox) : undefined), [welt]);
-  const bewohner = benutzeBewohner({ muldeWeg, imKampf: begegnung !== null || regentKampf !== null || !!weltKampf, stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
+  const bewohner = benutzeBewohner({ mulde, imKampf: begegnung !== null || regentKampf !== null || !!weltKampf, stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
     still: menuepause || begegnung !== null || regentKampf !== null || !!weltKampf || KAMPFPLATZ, sichere, nimmAuftrag, holeAuftrag, onEnde: schliesseOrtsfenster });
   gespraechEnde.current = bewohner.schliesse;
   const eimer = benutzeEimer({ eimer: stand?.eimer, fragmente: stand?.fragmente, auftrag: STUECK ? stand?.auftraege[STUECK.auftrag.id] : undefined,
