@@ -3,10 +3,10 @@
  * die Ecken entstehen beim Laden. Das spart beim K7-Wolf 259 KB; gezeichnet wird dasselbe Netz wie zuvor.
  * `packe` läuft in den Bauwerkzeugen, `ziehHaare` im Spiel. Beide teilen sich Kodierung und Form der Karte.
  */
-import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, type Mesh, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, type Material, type Mesh, type Object3D } from 'three';
 
-/** Was viele Karten gemeinsam haben: Knick in der Mitte, Durchhang, Tiefstmass über dem Boden, Helligkeit der Spitze, Einstich in die Haut. */
-export interface Haarklasse { knick: boolean; fall: number; unten: number; spitze: number; tief: number }
+/** Was viele Karten gemeinsam haben: Knick in der Mitte, Durchhang, Tiefstmass über dem Boden, Helligkeit der Spitze und des Bandes darunter, Einstich in die Haut. */
+export interface Haarklasse { knick: boolean; fall: number; unten: number; spitze: number; tief: number; mitte?: number }
 export interface Haarwurzel { p: readonly number[]; n: readonly number[]; strich: readonly number[]; lang: number; breit: number; hub: number; farbe: readonly number[]; feld: readonly [number, number]; klasse: number }
 /** Grösste Werte der drei Masse: Länge (m), Breite je Länge, Hub je Länge. */
 const MASS = [.24, 1, 1.2] as const, RASTER = 4;
@@ -51,7 +51,7 @@ function* zug(wurzeln: BufferGeometry): Generator<void, BufferGeometry> {
     q[0] = N[1] * s[2] - N[2] * s[1]; q[1] = N[2] * s[0] - N[0] * s[2]; q[2] = N[0] * s[1] - N[1] * s[0];
     p[0] = P.getX(i); p[1] = P.getY(i); p[2] = P.getZ(i); const stufen = k.knick ? 3 : 2, ab = e;
     for (let r = 0; r < stufen; r++) for (let seite = -1; seite < 2; seite += 2) {
-      const t = r / (stufen - 1), h = r === 0 ? 0 : k.knick && r === 1 ? hub * .72 : hub, hell = r === stufen - 1 ? k.spitze : 1;
+      const t = r / (stufen - 1), h = r === 0 ? 0 : k.knick && r === 1 ? hub * .72 : hub, hell = r === stufen - 1 ? k.spitze : r ? k.mitte ?? 1 : 1;
       for (let j = 0; j < 3; j++) pos[e * 3 + j] = p[j] - N[j] * k.tief + s[j] * lang * t + N[j] * lang * h + q[j] * breit * .5 * seite;
       pos[e * 3 + 1] = Math.max(pos[e * 3 + 1] - lang * k.fall * t * t, k.unten + (1 - t) * .003);
       const nx = N[0] + q[0] * seite * .35 + s[0] * .15 * t, ny = N[1] + q[1] * seite * .35 + s[1] * .15 * t, nz = N[2] + q[2] * seite * .35 + s[2] * .15 * t, l = Math.sqrt(nx * nx + ny * ny + nz * nz);
@@ -82,11 +82,29 @@ export function ziehKarten(wurzeln: BufferGeometry): BufferGeometry {
   const z = zug(wurzeln); for (;;) { const s = z.next(); if (s.done) return s.value; }
 }
 
+const gestreut = new WeakSet<Material>(), LICHTENDE = '#include <lights_fragment_end>';
+/**
+ * D1046: Licht im Pelz. Zwischen den Haaren streut das Licht weiter, deshalb ist Fell in der Sonne matter und im Schatten heller als eine
+ * feste Fläche derselben Farbe. Das Modell nennt die beiden Gewichte (Sonne, Umgebung) in `streulicht` seines Materials; ohne sie ändert sich nichts.
+ * Klone erben das Licht: `Material.clone` nimmt `onBeforeCompile` nicht mit.
+ */
+export function streulicht(m: Material): void {
+  const w = m.userData.streulicht as readonly [number, number] | undefined; if (!w || gestreut.has(m)) return;
+  gestreut.add(m); const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey(), klone = m.clone;
+  m.onBeforeCompile = function (shader, renderer) {
+    vorher.call(this, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(LICHTENDE, `${LICHTENDE}\n  reflectedLight.directDiffuse *= ${w[0].toFixed(3)}; reflectedLight.indirectDiffuse *= ${w[1].toFixed(3)};`);
+  };
+  m.customProgramCacheKey = () => `${schluessel}-streulicht-${w.join('-')}`;
+  m.clone = function (this: Material) { const k = klone.call(this); streulicht(k); return k; } as typeof m.clone;
+}
+
 const gezogen = new WeakMap<BufferGeometry, BufferGeometry>();
 /** Ersetzt gepackte Haargeometrien durch die gezogenen. Klone teilen sich das Ergebnis, gerechnet wird einmal je Datei. */
 export function ziehHaare(wurzel: Object3D): void {
   wurzel.traverse(o => {
-    const m = o as Mesh; if (!m.isMesh || !m.geometry.attributes._haar) return;
+    const m = o as Mesh; if (!m.isMesh) return; for (const s of [m.material].flat()) streulicht(s);
+    if (!m.geometry.attributes._haar) return;
     let g = gezogen.get(m.geometry); if (!g) gezogen.set(m.geometry, g = ziehKarten(m.geometry)); m.geometry = g;
     // D972: Haar vor allem anderen zeichnen. Lückige Karten zwingen die Grafikkarte sonst, Fell und Gelände dahinter erst fertig zu färben. Klone erben den Wert.
     m.renderOrder = -1;
