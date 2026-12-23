@@ -3,11 +3,13 @@
  * Karten und Clips trägt und nie mit einem Anbau zusammengelegt wird. Masse stehen in Metern (6,1 m lang, 3,3 m hoch
  * mit Filterbögen), Bodenursprung und Blick (−Z) entsprechen dem starren Modell.
  */
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { AnimationMixer, Mesh, Quaternion, Vector3, type AnimationAction, type Object3D } from 'three';
 import { TIERFEIN } from '../world/gelenktier.js';
+import { begrenzeFigur, FIGURGRENZE_AN, FLUSSVATER_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
+import { ladezeit } from './ladezeit.js';
 
 /**
  * D843: Die feine Fassung liegt auf dem Bett auf, das Wasser reicht bis ans Kinn. Ihr Netz `Befall` trägt nur die Arme mit
@@ -29,10 +31,11 @@ function armgelenk(scene: Object3D, name: string) {
   for (let e = o.parent; e && e !== scene; e = e.parent) q.premultiply(e.quaternion);
   return { o, ruhe: o.quaternion.clone(), quer: new Vector3(1, 0, 0).applyQuaternion(q.invert()) };
 }
-const neigung = new Quaternion();
+const neigung = new Quaternion(), ort = new Vector3();
 
 export function Flussvater({ lage }: { lage: React.RefObject<Wehrlage> }): ReactNode {
   const { scene, animations } = useGLTF(FLUSSVATER_MODELL);
+  const grenze = useRef<Figurgrenze>(null);
   const spiel = useMemo(() => {
     const mixer = new AnimationMixer(scene), aktionen = new Map<Wehrlage, AnimationAction>();
     for (const [l, name] of Object.entries(WEHRCLIP) as [Wehrlage, string][]) {
@@ -50,9 +53,16 @@ export function Flussvater({ lage }: { lage: React.RefObject<Wehrlage> }): React
       // Barteln und Bögen verlassen die Hülle der Ruhepose; es ist genau ein Objekt.
       o.frustumCulled = false;
     });
-    return () => { spiel.mixer.stopAllAction(); spiel.jetzt = null; };
+    // Die Kugel fasst auch aufgestellte Arme und Barteln; sie ersetzt die Hülle der Ruhepose.
+    grenze.current = FIGURGRENZE_AN ? begrenzeFigur(scene, new Vector3(0, 1.5, 0), 7) : null;
+    return () => { grenze.current?.loese(); grenze.current = null; scene.visible = true; spiel.mixer.stopAllAction(); spiel.jetzt = null; };
   }, [scene, spiel]);
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
+    if (grenze.current) {
+      const ruht = ladezeit() !== null && scene.getWorldPosition(ort).distanceTo(camera.position) > FLUSSVATER_WEITE;
+      grenze.current.ruhe(ruht); scene.visible = !ruht;
+      if (ruht) return;
+    }
     const soll = lage.current;
     if (soll !== spiel.jetzt) {
       const neu = spiel.aktionen.get(soll)!.reset().play();

@@ -145,6 +145,8 @@ import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
 import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429, merkeHalter, haengeWiederAn } from '../kampf/waffenhand.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
+import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
+import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { GELENKARTEN, Gelenktier, Tiervorlauf, tiervorlauf } from './Gelenktier.js';
 import { baueTragehaltung } from '../spieler/tragehaltung.js';
 import { Eimertraeger, freieHaende, type Handlage } from './Eimertraeger.js';
@@ -544,6 +546,10 @@ const KACHELPUFFER_AN = (WELTKACHELN_AN || HOF_AN || FELS_BILDTAKT_AN) && typeof
   && ORTSPARAMETER.get('kachelpuffer') !== '0';
 const KACHELNACHLAUF_AN = KACHELPUFFER_AN && (HOF_KACHELNACHLAUF_AN || FELS_BILDTAKT_AN || WELTKACHELN_AN);
 const BODEN_TEILKACHELN_AN = ORTSPARAMETER.get('bodenkacheln') === '1';
+/** D738: Der Boden hat das teuerste Programm und lag bisher unter Gras und Laub schon fertig gerechnet. `?bodenspaet=1` zeichnet ihn
+ * nach allem Undurchsichtigen, `2` legt vorher nur seine Tiefe an, damit auch Pflanzen hinter einer Kuppe wegfallen. */
+const BODEN_SPAET = ORTSPARAMETER.get('bodenspaet');
+const BODEN_RANG = BODEN_SPAET === '1' || BODEN_SPAET === '2' ? 500 : 0;
 // Am Wehr umschloss ein einziges Haus- und Gartenbündel den ganzen Sichtkreis.
 // Die Teilung betrifft nur das Zeichnen. Auswahl, Bauhöhe und LOD bleiben gleich.
 const WEHR_ZELLEN = WEHRUFER_AN && ORTSPARAMETER.get('wehrzellen') !== '0';
@@ -654,6 +660,14 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
   const [material, lochmaterial] = useMemo(() => [false, true].map(loch => mitRegionslicht(baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor,
     !!feld.feldwegrelief, !!feld.bachbett, loch))), [wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett]);
   useEffect(() => () => { material.dispose(); lochmaterial.dispose(); }, [material, lochmaterial]);
+  // Dasselbe Programm wie der Boden, nur ohne Farbe: Beide Durchgänge treffen dadurch bitgleiche Tiefen.
+  const tiefenmaterial = useMemo(() => {
+    if (BODEN_SPAET !== '2') return null;
+    const m = mitRegionslicht(baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor, !!feld.feldwegrelief, !!feld.bachbett, false));
+    m.colorWrite = false;
+    return m;
+  }, [wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett]);
+  useEffect(() => () => tiefenmaterial?.dispose(), [tiefenmaterial]);
 
   const baue: BereiteKacheln = function* (auswahl, gestaffelt, anker, vorladen) {
     // Höchstens so viele Kacheln je Bild neu bauen. Alle 226 auf einmal kosten
@@ -772,10 +786,12 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
 
   return <>
     <FesteNetze trocken>{stufen.map((g, i) => (
-      <mesh ref={TEILSICHT_AN || BODEN_TEILKACHELN_AN ? nutzeKachelbereiche : undefined} key={i} geometry={g} material={beruehrtBodenloch(g) ? lochmaterial : material} receiveShadow castShadow />
+      <mesh ref={TEILSICHT_AN || BODEN_TEILKACHELN_AN ? nutzeKachelbereiche : undefined} key={i} geometry={g} material={beruehrtBodenloch(g) ? lochmaterial : material} renderOrder={BODEN_RANG} receiveShadow castShadow />
     ))}{becken && beckenTeileJeAusgabe?.get(stufen)?.map(k =>
       <Beckenboden key={`${k.ix}:${k.iz}`} kachel={k} feld={becken.feld} material={lochmaterial} />
     )}</FesteNetze>
+    {tiefenmaterial && stufen.map((g, i) => !beruehrtBodenloch(g) &&
+      <mesh key={`tiefe${i}`} name="Boden-Tiefe" geometry={g} material={tiefenmaterial} renderOrder={-10} receiveShadow raycast={() => null} />)}
     {/* D724: Das ausgeschnittene Programm beim Laden übersetzen, nicht erst auf dem Weg zur Felsmulde. */}
     {WELTPROGRAMME_AN && BODENLOCH_MOEGLICH && lochOffen && stufen[0] && <mesh name="Bodenloch-Materialvorlauf" geometry={stufen[0]} material={lochmaterial}
       frustumCulled={false} receiveShadow onAfterRender={(_gl, szene, blick) => {
@@ -789,7 +805,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
 function Beckenboden({ kachel, feld, material }: { kachel: Kachel; feld: HoehenFeld; material: THREE.Material }) {
   const netz = useMemo(() => baueKachelGeometrie(feld, kachel, 0, undefined, true, BOESCHUNG_AN), [feld, kachel]);
   useEffect(() => () => netz.dispose(), [netz]);
-  return <mesh geometry={netz} material={material} receiveShadow castShadow />;
+  return <mesh geometry={netz} material={material} renderOrder={BODEN_RANG} receiveShadow castShadow />;
 }
 
 /** Die Dachmaße sind je Region in derselben Reihenfolge wie ihre kartierten Gebäude. */
@@ -1789,6 +1805,9 @@ function Props({ props, hofBaum = false, milbingerBaum = false, wind, farnWind, 
   );
 }
 
+/** Ab so vielen Pflanzen im Bündel spart das Kürzen mehr, als die Prüfung kostet. */
+const INSTANZSICHT_AB = 24;
+
 /**
  * Alle Attrappen **einer Art** in einem einzigen Aufruf.
  *
@@ -1901,6 +1920,8 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     if (zellCulling || hofStrauch) m.computeBoundingSphere();
     if (HANGSICHT && zellCulling && leichterStrauch) begrenzeStraeucher(m);
     if (HOF_BILDFLUSS_AN && anfang && m.count > 0 && !ezErsetzt) m.visible = true;
+    // Ein Fernbaum hat nur zwei Dreiecke, dort lohnt das Umpacken nicht.
+    if (INSTANZSICHT_AN && !blender && !(HANGSICHT && zellCulling) && m.count >= INSTANZSICHT_AB) return sichteInstanzen(m);
   }, [instanzen, kapazitaet, zellCulling, hofBaum, hofStrauch, rahmen, geo, band, art]);
 
   return (
@@ -2341,6 +2362,8 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
     if (!HOF_BILDSPITZEN_AN) mesh.computeBoundingSphere();
     if (HOF_BILDFLUSS_AN && anfang && mesh.count > 0 && !ezErsetzt) mesh.visible = true;
     if (blender && !ezOriginal && mesh.count > 0) return begrenzeBaumgruppe(mesh, BAUM_UEBERBLEND.value);
+    // D736: Farn, Strauch und Totholz werfen keinen Schatten, ihr Puffer gehört der Kamera allein.
+    if (INSTANZSICHT_AN && !blender && !mesh.castShadow && mesh.count >= INSTANZSICHT_AB) return sichteInstanzen(mesh);
   }, [chunk, hofBaum, leichterStrauch, kapazitaet, blender, ezOriginal, netz]);
 
   // Der Umriss ändert sich beim Wechsel auf die Attrappe; ohne Neuberechnung
@@ -2854,6 +2877,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   useEffect(() => { setzeRollen(farben ?? null); }, [setzeRollen, farben]);
   const stoff = useRef<ReturnType<typeof baueKleiderfall>>(null);
   const schuerze = useRef<ReturnType<typeof baueWirtSchuerze>>(null);
+  const grenze = useRef<Figurgrenze>(null);
   const schuerzenBlick = useMemo(() => {
     if (ortId !== 'dorf-wirt') return null;
     const sicht = new THREE.Frustum(), matrix = new THREE.Matrix4(), huelle = new THREE.Sphere(undefined, 2);
@@ -2870,7 +2894,9 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       if (ortId === 'dorf-wirt') schuerze.current = baueWirtSchuerze(scene);
       const loeseGrenze = TEILSICHT_AN || (WEHRUFER_AN && ORTSPARAMETER.get('wehrfiguren') !== '0')
         ? begrenzeBewohner(scene) : undefined;
+      grenze.current = FIGURGRENZE_AN && !loeseGrenze ? begrenzeFigur(scene, new THREE.Vector3(0, 1, 0), 2.4) : null;
       return () => {
+        grenze.current?.loese(); grenze.current = null;
         schuerze.current?.loese();
         schuerze.current = null;
         loeseGrenze?.();
@@ -3004,6 +3030,13 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
         // Blick in Gehrichtung; im Stand zur Strasse (hin) bzw. zum Haus (zurück).
         g.rotation.y = b + (w.richtung < 0 && clips.aktiv === clips.walk ? Math.PI : 0);
       }
+    }
+    if (g && grenze.current) {
+      // Beim Laden bleibt sie an, sonst fehlten ihre Programme beim ersten Wiedersehen. `tagesgang` setzt `visible` selbst.
+      const ruht = ladezeit() !== null && g.getWorldPosition(_meldeV).distanceTo(kamera.position) > MENSCH_WEITE;
+      grenze.current.ruhe(ruht);
+      if (!tagesgang) g.visible = !ruht; else if (ruht) g.visible = false;
+      if (ruht) { if (melde && !tag) melde(_meldeV.x, _meldeV.z); return; }
     }
     mixer.update(Math.min(dt, 0.1));
     if (fussBeine && FUESSE_AN && g && p) {
@@ -3507,6 +3540,7 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
           feld.count = idx.length;
           feld.boundingSphere = kugeln[0]!;
         }
+        if (FELDSICHT_AN) pruefeFeld(feld);
         gruppe.add(feld); felder.push({ mesh: feld, kugeln, mitte: feld.boundingSphere!.center.clone(), anzahl: idx.length, basis, orte, reihenfolge, belegung: reihenfolge.slice(), abstand2: new Float64Array(idx.length), sortiert: false, entfernung: 0, rang: felder.length });
       }
     });
