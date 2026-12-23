@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AUSDAUER_MAX, type Ausdauer } from '../spieler/ausdauer.js';
+import { hoechstwert, type Ausdauer } from '../spieler/ausdauer.js';
 import type { KampfStand } from './Kampfanzeige.js';
 
 export interface Vorrat { wert: number; maximum: number }
@@ -28,7 +28,7 @@ export function Spielerwerte({ ausdauer, kampf, weltleben, sprintAktiv, beutel, 
       const a = ausdauer.current;
       const vital = kampf ? (k && { wert: k.leben, maximum: k.lebenMax }) : weltleben?.current;
       const neu = { leben: vorratProzent(vital),
-        ausdauer: vorratProzent(a && { wert: a.wert, maximum: AUSDAUER_MAX }),
+        ausdauer: vorratProzent(a && { wert: a.wert, maximum: hoechstwert(a) }),
         erschoepft: a?.erschoepft ?? false, sprint: !kampf && (sprintAktiv?.current ?? false),
       };
       setStand(alt => alt.leben === neu.leben && alt.ausdauer === neu.ausdauer

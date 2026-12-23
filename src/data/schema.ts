@@ -1059,7 +1059,9 @@ export const Sammelstellen = z.object({
   reichweiteM: z.number().min(1).max(5),
   /** Stück je Ernte; danach steht dort `nachRasten` Rasten lang nichts. */
   menge: z.number().int().min(1).max(10), nachRasten: z.number().int().min(1).max(20),
-  stellen: z.array(z.object({ id: Kennung, region: Kennung, gegenstand: Kennung, ort: z.tuple([z.number(), z.number()]) })),
+  /** D908: Stellen je Zutat für Dauersude; dort wächst ein Stück, einmal. */
+  bruchstuecke: z.number().int().min(1).max(12),
+  stellen: z.array(z.object({ id: Kennung, region: Kennung, gegenstand: Kennung, ort: z.tuple([z.number(), z.number()]), einmalig: z.literal(true).optional() })),
 }).refine(d => new Set(d.stellen.map(s => s.id)).size === d.stellen.length, 'doppelte ID');
 export type Sammelstellen = z.infer<typeof Sammelstellen>;
 
@@ -1139,6 +1141,8 @@ export const Oekonomie = z.object({
    * Alle Wirkwerte sind Entwurf und berühren Kampfwerte; sie gelten erst nach Messung (Kampfbot).
    */
   brauen: z.object({
+    /** D908: Wer die Dauersude kocht. */
+    bei: Kennung,
     /** Was ein Boss hinterlässt — je nach Ausgang ein anderes Stück. */
     bossteil: z.object({ getoetet: Kennung, gereinigt: Kennung }),
     dauersude: z.array(z.object({
@@ -2566,6 +2570,8 @@ export const SpielstandDaten = z.object({
   }).optional(),
   /** D907: gepflückte Sammelstellen mit der Zahl der Rasten in diesem Augenblick (`src/spiel/kraeuter.ts`). */
   gepflueckt: z.record(z.string(), z.number().int().min(0)).optional(),
+  /** D908: gekochte Dauersude, jeder mit dem Gegner, dessen Teil darin ist (`src/spiel/dauersude.ts`). */
+  gebraut: z.array(z.object({ sud: kennung, von: kennung })).optional(),
   /** D906: getragenes Kleidungsstück (`src/spiel/kleidung.ts`). */
   kleidung: kennung.optional(),
   letzteZuflucht: z.string().optional(),

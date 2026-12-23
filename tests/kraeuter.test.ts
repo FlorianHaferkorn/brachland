@@ -20,7 +20,7 @@ test('Pflücken gibt eine Ernte, dann ruht die Stelle; der Beutel ist irgendwann
   s = { ...s, ...a.stand };
   assert.equal(pfluecke(FICHTE, s, KRAEUTER), null, 'zweimal am selben Tag');
   assert.equal(naechsteStelle([FICHTE], 1, 0, s), null);
-  assert.equal(istNachgewachsen('f', rast(s, SAMMELSTELLEN.nachRasten - 1)), false);
+  assert.equal(istNachgewachsen(FICHTE, rast(s, SAMMELSTELLEN.nachRasten - 1)), false);
   s = rast(s, SAMMELSTELLEN.nachRasten);
   assert.equal(naechsteStelle([FICHTE], 1, 0, s)?.id, 'f');
   s = rast({ ...s, ...pfluecke(FICHTE, s, KRAEUTER)!.stand }, SAMMELSTELLEN.nachRasten);

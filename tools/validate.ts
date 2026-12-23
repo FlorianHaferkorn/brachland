@@ -453,7 +453,7 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
     const ss = Sammelstellen.safeParse(JSON.parse(readFileSync('content/sammelstellen.json', 'utf8')));
     if (!ss.success) meldeB(`sammelstellen.json: ${ss.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
     else for (const s of ss.data.stellen) {
-      if (!d.brauen.beigaben.some(b => b.gegenstand === s.gegenstand)) meldeB(`sammelstellen ${s.id}: '${s.gegenstand}' ist keine Beigabe`);
+      if (s.einmalig ? !d.brauen.dauersude.some(x => s.gegenstand in x.preis) : !d.brauen.beigaben.some(b => b.gegenstand === s.gegenstand)) meldeB(`sammelstellen ${s.id}: '${s.gegenstand}' passt nicht`);
       const bbox = existsSync(`content/regions/${s.region}.json`) && JSON.parse(readFileSync(`content/regions/${s.region}.json`, 'utf8')).bbox;
       if (!bbox || s.ort[0] < bbox[0] || s.ort[0] > bbox[2] || s.ort[1] < bbox[1] || s.ort[1] > bbox[3]) meldeB(`sammelstellen ${s.id}: liegt nicht in '${s.region}'`);
     }

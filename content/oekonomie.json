@@ -178,6 +178,7 @@
     }
   },
   "brauen": {
+    "bei": "dorf-alte",
     "bossteil": {
       "getoetet": "mark",
       "gereinigt": "abwurf"

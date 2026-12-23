@@ -16,7 +16,7 @@
  *   npx tsx tools/kampfbot.ts [kämpfe=200]
  */
 import { RENNEN } from '../src/spieler/tempo.js';
-import { schritt as ausdauerSchritt } from '../src/spieler/ausdauer.js';
+import { AUSDAUER_MAX, schritt as ausdauerSchritt } from '../src/spieler/ausdauer.js';
 import type { Kleidungswerte } from '../src/spiel/kleidung.js';
 import {
   SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
@@ -139,6 +139,8 @@ export interface BotOptionen {
   aufgabe?: boolean;
   /** D906: getragene Kleidung. Auch mit lauter Einsen rechnet die Ausdauer dann wie im Spiel außerhalb des Kampfkerns. */
   kleidung?: Kleidungswerte;
+  /** D908: Zuschlag aus Dauersuden. */
+  vital?: { leben: number; ausdauer: number };
   /** D426, nur mit `aufgabe`: Der Bot tötet auch den, der aufgab — der Kampf endet erst, wenn alle gefallen sind. */
   gnadenlos?: boolean;
 }
@@ -182,6 +184,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   });
   const w: Kampfwelt = { spielerin: s, gegner: alle, ziel: null, aufgabe: !!opt.aufgabe };
   const kleid = opt.kleidung;
+  if (opt.vital) { s.werte = { ...s.werte, lebenMax: s.werte.lebenMax + opt.vital.leben }; s.leben = s.werte.lebenMax; const max = AUSDAUER_MAX + opt.vital.ausdauer; s.ausdauer = { ...s.ausdauer, max, wert: max }; }
   if (kleid) { s.ausdauerFremd = true; for (const g of alle) g.schadenFaktor = (g.schadenFaktor ?? 1) * kleid.schaden; }
   // D426: Wer noch zu bekämpfen ist. Ohne `aufgabe` (oder `gnadenlos`) jeder, der nicht gefallen ist — wie vor D426.
   const kaempft = opt.aufgabe && !opt.gnadenlos ? imKampf : (g: Kaempfer) => g.phase !== 'gefallen';

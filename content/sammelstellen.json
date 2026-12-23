@@ -4,6 +4,7 @@
   "reichweiteM": 2.5,
   "menge": 2,
   "nachRasten": 2,
+  "bruchstuecke": 6,
   "stellen": [
     {
       "id": "fahlmoos-baldrianwurzel-1",
@@ -126,6 +127,48 @@
       "ort": [47.740033, 12.090425]
     },
     {
+      "id": "oental-enzianwurzel-1",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.744894, 12.062496]
+    },
+    {
+      "id": "oental-enzianwurzel-2",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.715902, 12.05722]
+    },
+    {
+      "id": "oental-enzianwurzel-3",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.72814, 12.072508]
+    },
+    {
+      "id": "oental-enzianwurzel-4",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.732792, 12.056026]
+    },
+    {
+      "id": "oental-enzianwurzel-5",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.717261, 12.071332]
+    },
+    {
+      "id": "oental-enzianwurzel-6",
+      "region": "oental",
+      "gegenstand": "enzianwurzel",
+      "einmalig": true,
+      "ort": [47.724354, 12.057806]
+    },
+    {
       "id": "oental-fichtenspitzen-1",
       "region": "oental",
       "gegenstand": "fichtenspitzen",
@@ -154,6 +197,48 @@
       "region": "oental",
       "gegenstand": "fichtenspitzen",
       "ort": [47.731279, 12.103989]
+    },
+    {
+      "id": "oental-meisterwurz-1",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.745488, 12.061746]
+    },
+    {
+      "id": "oental-meisterwurz-2",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.715602, 12.057194]
+    },
+    {
+      "id": "oental-meisterwurz-3",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.729912, 12.069216]
+    },
+    {
+      "id": "oental-meisterwurz-4",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.71961, 12.069805]
+    },
+    {
+      "id": "oental-meisterwurz-5",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.727279, 12.055844]
+    },
+    {
+      "id": "oental-meisterwurz-6",
+      "region": "oental",
+      "gegenstand": "meisterwurz",
+      "einmalig": true,
+      "ort": [47.734633, 12.0599]
     },
     {
       "id": "oental-schafgarbe-1",

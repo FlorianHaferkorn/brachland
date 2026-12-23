@@ -14,7 +14,8 @@ import type { Spielstand } from './spielstand.js';
 export const KLEIDUNG_AN = schalterAn('kleidung');
 
 /** Faktoren für den Kampf, 1 = unverändert. `griff` gilt für das Mehr an Schaden, solange die Marke aufliegt. */
-export interface Kleidungswerte { schaden: number; erholung: number; griff: number }
+export interface Kleidungswerte { schaden: number; erholung: number; griff: number;
+  /** D908: Zuschlag aus Dauersuden auf das volle Leben. */ leben?: number }
 export const OHNE_KLEIDUNG: Readonly<Kleidungswerte> = { schaden: 1, erholung: 1, griff: 0 };
 const GELESEN = ['schadenErlitten', 'ausdauerErholung', 'verwundbarImGriff'] as const;
 

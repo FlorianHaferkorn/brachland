@@ -11,6 +11,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ladeSpielwelt } from './spielwelt.js';
 
+/** Wie `GEHEN_MAX_GRAD` in `src/scenes/RegionsSzene.tsx`, dort nicht exportiert. */
+const GEHEN_MAX_GRAD = 40;
+
 const [region, schreiben] = process.argv.slice(2);
 if (region !== 'oental' && region !== 'fahlmoos') throw Error('Region oental oder fahlmoos angeben');
 const PFAD = 'content/sammelstellen.json';
@@ -59,9 +62,31 @@ const zuFuss = (a: P, b: P) => {
   }
   return true;
 };
+const meereshoehe = (p: P) => feld.hoehe(...p) + welt.hoeheMin;
+/** Zutaten für Dauersude: einmalig und ohne Rücksicht auf die Nähe zu Leuten. */
+const EINMALIG = new Set(['meisterwurz', 'enzianwurzel']);
+/** Zu Fuß von den Bewohnern aus erreichbar, auf einem 4-m-Raster: bergauf höchstens die Steigung, die die Figur geht, nie durch tiefes Wasser. */
+const RASTER = 4, spalten = Math.floor(feld.breiteMeter / RASTER), zeilen = Math.floor(feld.tiefeMeter / RASTER);
+const mitte = (i: number): P => [(i % spalten + 0.5) * RASTER - feld.breiteMeter / 2, (Math.floor(i / spalten) + 0.5) * RASTER - feld.tiefeMeter / 2];
+const zelle = ([x, z]: P) => Math.min(zeilen - 1, Math.max(0, Math.floor((z + feld.tiefeMeter / 2) / RASTER))) * spalten + Math.min(spalten - 1, Math.max(0, Math.floor((x + feld.breiteMeter / 2) / RASTER)));
+const erreicht = new Uint8Array(spalten * zeilen);
+{
+  const hoehen = Float32Array.from(erreicht, (_, i) => nassTiefe(mitte(i)) > 1.2 ? NaN : feld.hoehe(...mitte(i)));
+  const steil = Math.tan(GEHEN_MAX_GRAD * Math.PI / 180), offen = w.bewohnt.map(q => zelle(q as P));
+  for (const i of offen) erreicht[i] = 1;
+  for (let i = offen.pop(); i !== undefined; i = offen.pop()) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = i % spalten + dx, j = i + dx + dz * spalten;
+    if (x < 0 || x >= spalten || j < 0 || j >= erreicht.length || erreicht[j] || !(hoehen[j] - hoehen[i] <= steil * RASTER)) continue;
+    erreicht[j] = 1; offen.push(j);
+  }
+  console.log(`${region}: ${(erreicht.reduce((a, x) => a + x, 0) / erreicht.length * 100).toFixed(0)} % der Fläche zu Fuß erreichbar`);
+}
 const passt: Record<string, (p: P) => boolean> = {
   fichtenspitzen: p => { const s = Math.min(Infinity, ...umgebung(nadeln, p).map(q => d(p, q))); return s > 1.2 && s < 2.2 && gefaelle(p) < 0.4; },
   baldrianwurzel: p => { const s = zumBach(p); return s > 1.5 && s < 6 && ['wiese', 'gebuesch', 'moor'].includes(feld.biom(...p)) && gefaelle(p) < 0.3; },
+  // Dauersude (D908): Meisterwurz in frischem Gebüsch und am Waldrand über 1000 m, Enzian auf Wiesen über 850 m.
+  meisterwurz: p => meereshoehe(p) > 1000 && ['gebuesch', 'wald'].includes(feld.biom(...p)) && gefaelle(p) < 0.6,
+  enzianwurzel: p => meereshoehe(p) > 850 && feld.biom(...p) === 'wiese' && gefaelle(p) < 0.6,
   schafgarbe: p => feld.biom(...p) === 'wiese' && zumBach(p) > 24 && gefaelle(p) < 0.2,
 };
 const kandidaten: Record<string, { p: P; weg: P }[]> = Object.fromEntries(Object.keys(passt).map(k => [k, []]));
@@ -73,6 +98,7 @@ for (const g of welt.wege) if (['path', 'track', 'footway'].includes(g.art)) for
     const weg: P = [a[0] + (b[0] - a[0]) * s / l, a[1] + (b[1] - a[1]) * s / l];
     const p: P = [weg[0] + quer[0] * seite * (g.breite / 2 + ab), weg[1] + quer[1] * seite * (g.breite / 2 + ab)];
     if (Math.abs(p[0]) > feld.breiteMeter / 2 - rand || Math.abs(p[1]) > feld.tiefeMeter / 2 - rand || nassTiefe(p) > 0.02) continue;
+    if (!erreicht[zelle(p)]) continue;
     for (const k in passt) if (passt[k](p)) kandidaten[k].push({ p, weg });
   }
 }
@@ -81,8 +107,9 @@ const anzahl = daten.jeRegion as number;
 const stellen = Object.entries(kandidaten).flatMap(([gegenstand, liste]) => {
   const gewaehlt: P[] = [];
   const naehe = (p: P) => Math.min(...w.bewohnt.map(q => d(p, q as P)));
-  const reihe = liste.filter(k => { const n = naehe(k.p); return n > 25 && n < 700; });
-  while (gewaehlt.length < anzahl) {
+  const einmalig = EINMALIG.has(gegenstand), soll = einmalig ? daten.bruchstuecke : anzahl;
+  const reihe = einmalig ? liste : liste.filter(k => { const n = naehe(k.p); return n > 25 && n < 700; });
+  while (gewaehlt.length < soll) {
     let bester: P | null = null, wert = -Infinity;
     for (const k of reihe) {
       const v = gewaehlt.length ? Math.min(...gewaehlt.map(q => d(k.p, q))) : -naehe(k.p);
@@ -92,7 +119,7 @@ const stellen = Object.entries(kandidaten).flatMap(([gegenstand, liste]) => {
     gewaehlt.push(bester);
   }
   console.log(`${region} ${gegenstand}: ${liste.length} Kandidaten, ${reihe.length} nah genug, ${gewaehlt.length} gewählt`);
-  return gewaehlt.map((p, i) => ({ id: `${region}-${gegenstand}-${i + 1}`, region, gegenstand,
+  return gewaehlt.map((p, i) => ({ id: `${region}-${gegenstand}-${i + 1}`, region, gegenstand, ...(einmalig ? { einmalig: true } : {}),
     ort: [Number((nord - (p[1] / feld.tiefeMeter + 0.5) * (nord - sued)).toFixed(6)), Number((west + (p[0] / feld.breiteMeter + 0.5) * (ost - west)).toFixed(6))] }));
 });
 if (schreiben === '--schreiben') {

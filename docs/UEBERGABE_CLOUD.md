@@ -8,6 +8,21 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 28 — Dauersude (D908), 23.12.2026
+
+**Commit:** Betreff „D908“.
+**Für den Mac:** wie Paket 25, derselbe Patch. **Bis zum Einspielen ändert sich im Spiel nichts.**
+**Was sich mit dem Patch ändert** (nur `?flasche=1`, Vorgabe aus): Bei der Alten stehen unter „Tausch“ Marksud (Leben +5) und Bittersud (Ausdauer +5). Je drei Wurzeln und ein Teil eines Verhärteten oder Regenten.
+Zwölf Stellen mit Meisterwurz und Enzian im Œntal, jede einmal. Neues Feld `gebraut` im Spielstand, alte Stände laden unverändert.
+**Geprüft:** `make check` grün, hier 248 Testbefehle, in der Kopie mit Patch 249, je 5 Tore. In Chromium mit Softwaregrafik und Patch: beide Sude bei der Alten gekocht, Wurzeln weg, Eintrag im Spielstand; danach kostet ein Treffer des Flussvaters für 32 nur noch 30 % statt 32 %. Keine Konsolenfehler.
+Bot mit 300 Kämpfen je Zelle, Zahlen in D908.
+**Nicht geprüft:** mehr Ausdauer im Browser (nur im Test), Pflücken von Meisterwurz und Enzian im Browser, ob die Wege nach oben Spaß machen, Gamepad, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/echtzeit.ts` (gebrochener Block behält den Höchstwert der Ausdauer), `src/kampf/Kampfplatz.tsx` (volles Leben). Im Branch: `src/spieler/ausdauer.ts` (Höchstwert je Figur, Vorgabe 100), `src/ui/Spielerwerte.tsx` (Balken).
+**Am M1 zu prüfen** (nach dem Patch, `?flasche=1&verhaertete=1`):
+1. Einen Verhärteten töten oder reinigen, drei Meisterwurz holen, bei der Alten kochen: Versteht man, warum der Sud vorher nicht ging?
+2. Zu einer Enzianstelle hinaufgehen: Kommt man ohne Klettern hin?
+**Bewusst nicht gemacht:** Techniken und Einsicht (G-206), Kochen an der Feuerstelle (erst eine Stelle, damit man sie findet), sichtbare Pflanzen (G-203), neue Texte (A-80).
+
 ## Paket 27 — Kräuter für die Sudflasche (D907), 23.12.2026
 
 **Commit:** Betreff „D907“.
