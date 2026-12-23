@@ -514,11 +514,15 @@ export function baueGebaeude(
     zustand.push(bauzustand, abstand);
   };
 
+  /** D759: Laibungen, Faschen und Sprossen. Die Szene zeichnet sie ohne Schattenwurf und nur in der Nähe (`trenneFeinteile`). */
+  let feinteil = false;
+  const feinteile: number[] = [];
   /** Ein Dreieck mit Farbe. */
   const tri = (
     a: [number, number, number], b: [number, number, number], c: [number, number, number],
     f: THREE.Color, blatt?: BlattKoordinaten,
   ) => {
+    if (feinteil) feinteile.push(positionen.length / 9);
     positionen.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
     const toenung = zielHausJetzt ? (f === RAHMEN ? .69 : f === LADEN ? .80 : 1) : 1;
     const bauzustand = alterungJetzt + stufeJetzt + (zielHausJetzt ? 4 : 0) + (bewuchsWandJetzt ? 32 : 0);
@@ -1982,6 +1986,7 @@ export function baueGebaeude(
               ? (y0 >= holzAb ? REFERENZ_HOLZ : reparatur ? RAHMEN : SOCKEL)
               : HAUSAUSBAU_AN && y0 >= holzAb ? SPARREN : wohnhaus || ortshaus ? RAHMEN : SOCKEL;
             // Vier offene Faschenstreifen; kein Quad verdeckt die Aussparung.
+            feinteil = HAUSAUSBAU_AN;
             quadNach(P(-a-r,y0-r,v),P(-a,y0-r,v),P(-a,y1+r,v),P(-a-r,y1+r,v),ton,[nx,0,nz]);
             quadNach(P(a,y0-r,v),P(a+r,y0-r,v),P(a+r,y1+r,v),P(a,y1+r,v),ton,[nx,0,nz]);
             quadNach(P(-a,y0-r,v),P(a,y0-r,v),P(a,y0,v),P(-a,y0,v),ton,[nx,0,nz]);
@@ -1991,6 +1996,7 @@ export function baueGebaeude(
             quadNach(P(a,y0,v),P(a,y0,o),P(a,y1,o),P(a,y1,v),ton,[-dx,0,-dz]);
             quadNach(P(-a,y0,v),P(-a,y0,o),P(a,y0,o),P(a,y0,v),ton,[0,1,0]);
             quadNach(P(-a,y1,o),P(-a,y1,v),P(a,y1,v),P(a,y1,o),ton,[0,-1,0]);
+            feinteil = false;
           } else {
           quad(
             [cx - rx + nx * (o - 0.015), yUnten - r, cz - rz + nz * (o - 0.015)],
@@ -2099,12 +2105,14 @@ export function baueGebaeude(
              * Kreuz in Rahmenfarbe 5 cm breit, Vorhang (helles Leinen) hinter jeder zweiten Wohnhausscheibe als
              * oberes Drittel — ein bewohntes Haus liest sich am Vorhang.
              */
+            feinteil = HAUSAUSBAU_AN;
             const kx = (x2 - x1) / laenge * 0.025, kz = (z2 - z1) / laenge * 0.025, ov = o + 0.006;
             quad([cx - kx + nx * ov, yUnten, cz - kz + nz * ov], [cx + kx + nx * ov, yUnten, cz + kz + nz * ov],
                  [cx + kx + nx * ov, yUnten + hoeheF, cz + kz + nz * ov], [cx - kx + nx * ov, yUnten + hoeheF, cz - kz + nz * ov], RAHMEN);
             const qy = yUnten + hoeheF * 0.6;
             quad([cx - ex + nx * ov, qy - 0.025, cz - ez + nz * ov], [cx + ex + nx * ov, qy - 0.025, cz + ez + nz * ov],
                  [cx + ex + nx * ov, qy + 0.025, cz + ez + nz * ov], [cx - ex + nx * ov, qy + 0.025, cz - ez + nz * ov], RAHMEN);
+            feinteil = false;
             if (!HAUSFRONT_AN && wohnhaus && bewohntHaus && glutHash(cx + 3.1, yUnten, cz) < 0.5) {
               const vo = o + 0.003;
               quad([cx - ex + nx * vo, yUnten + hoeheF * 0.68, cz - ez + nz * vo], [cx + ex + nx * vo, yUnten + hoeheF * 0.68, cz + ez + nz * vo],
@@ -3393,5 +3401,6 @@ export function baueGebaeude(
     }
   }
   geo.setAttribute('normal', new THREE.BufferAttribute(normalen, 3));
+  if (feinteile.length) geo.userData.feinteile = feinteile;
   return geo;
 }

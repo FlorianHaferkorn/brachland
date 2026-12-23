@@ -590,6 +590,7 @@ ${HOFKRAUT_AN ? `#ifdef USE_COLOR
     // D747: Hofboden ist verdichtet und trägt dürres Gras, keine grüne Narbe. Den Siedlungston erkennt man am
     // Verhältnis der Grundfarben; Wiese (r/g .72) und Acker (b/g .39) bleiben, wie sie sind.
     float brache = smoothstep(.88, 1.06, vColor.r / max(.001, vColor.g)) * smoothstep(.55, .75, vColor.b / max(.001, vColor.g));
+    if (brache * scanGewicht.x > 0.0) {
     float duerre = .22 + .34 * smoothstep(.34, .66, bodenRauschen(vWeltPos.xz * .23 + 5.0));
     float helle = clamp(2.0 * dot(sWiese.rgb, vec3(.3, .59, .11)), .55, 1.45);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.158, .116, .066) * helle, brache * duerre * scanGewicht.x);
@@ -598,6 +599,7 @@ ${HOFKRAUT_AN ? `#ifdef USE_COLOR
     ${HOFFERNE_AN ? `// D750: Hinter dem Halmring fehlen die Halme, nicht das Gras. Der Boden übernimmt ihren Ton, auf dürren Flecken schwächer.
     float altgras = smoothstep(9.0, 29.0, length(vViewPosition)) * (1.24 - 1.12 * duerre);
     diffuseColor.rgb *= mix(vec3(1.0), vec3(.60, .63, .40), brache * altgras * scanGewicht.x);` : ''}
+    }
   }
 #endif` : ''}
 #ifdef WIESENBEREICH

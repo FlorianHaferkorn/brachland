@@ -221,17 +221,35 @@ float anstrichRauschen(vec2 p) {
   return m;
 }
 
-/** Schlusslage im Hausmaterial, nach Verfall und Brettfugen; benutzt deren Rauschen und Projektion. */
+/** Wertrauschen ohne Sinus, alle vier Ecken in einem Zug (Streuwert nach Hoskins). Unter der Bandgrenze entfällt die Rechnung
+ * ganz. Gemessen auf `stueck-dorf`: Mit dem Sinusrauschen des Verfalls kostete die Farbe rund 1,4 von 37 B/s. */
+export const AUSBAU_RAUSCHEN = /* glsl */ `
+float ausbauRauschen(vec2 p) {
+  vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
+  vec4 x = fract(vec4(i.x, i.x + 1.0, i.x, i.x + 1.0) * .1031), y = fract(vec4(i.yy, i.yy + 1.0) * .1031), z = x;
+  vec4 d = x * (y + 33.33) + y * (z + 33.33) + z * (x + 33.33);
+  vec4 h = fract((x + y + 2.0 * d) * (z + d));
+  vec2 zeile = mix(h.xz, h.yw, f.x);
+  return mix(zeile.x, zeile.y, f.y);
+}
+float ausbauFein(vec2 p, float dichte) {
+  float breite = verfallPixel * dichte;
+  if (breite > .78) return .5;
+  return mix(ausbauRauschen(p), .5, smoothstep(.26, .78, breite));
+}
+`;
+
+/** Schlusslage im Hausmaterial, nach Verfall und Brettfugen; benutzt deren Bandgrenze und Projektion. */
 export const AUSBAU_FARBE = /* glsl */ `
   if (scanR < 2.5) {
     vec2 ausbauM = vec2(dot(vHausPos, scanT), dot(vHausPos, scanB));
     float frei = 1.0 - efeuDeckung;
-    float gross = verfallRauschen(ausbauM * .21 + 3.0);
+    float gross = ausbauRauschen(ausbauM * .21 + 3.0);
     if (scanR > 1.5) {
       // Umgedeckte Felder, Wasserbahnen in Falllinie, helle Krustenflechten. Alles in Metern, unter vier Pixeln gemittelt.
-      float bahn = verfallFein(ausbauM * vec2(1.7, .13), 1.7);
-      float reihen = verfallFein(ausbauM * vec2(2.1, 3.2), 3.2);
-      float flechte = verfallFein(ausbauM * 6.1 + 9.0, 6.1);
+      float bahn = ausbauFein(ausbauM * vec2(1.7, .13), 1.7);
+      float reihen = ausbauFein(ausbauM * vec2(2.1, 3.2), 3.2);
+      float flechte = ausbauFein(ausbauM * 6.1 + 9.0, 6.1);
       diffuseColor.rgb *= mix(vec3(.70, .72, .73), vec3(1.20, 1.11, 1.02), gross) * (.70 + .36 * bahn + .24 * reihen);
       float kruste = smoothstep(.56, .78, .46 * flechte + .34 * gross + .26 * bahn) * .42;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .26, .20) * (.7 + .6 * flechte), kruste);
@@ -242,18 +260,21 @@ export const AUSBAU_FARBE = /* glsl */ `
       diffuseColor.rgb = mix(diffuseColor.rgb, braun, (.72 - .30 * gross) * frei);
     } else {
       // Kalk wird in Lagen gestrichen: helle Felder, warme Ausbesserungen, feine Haarrisse nur in der Nähe.
-      float lage = verfallFein(ausbauM * vec2(.8, 1.3) + 21.0, 1.3);
+      float lage = ausbauFein(ausbauM * vec2(.8, 1.3) + 21.0, 1.3);
       diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(.98, .93, .84), vec3(1.24, 1.20, 1.10), .55 * gross + .45 * lage), frei);
       // Wandfuß: Spritzwasser und aufsteigende Feuchte dunkeln den Kalk, Algen färben ihn grün.
+      // Über 1,45 m reicht kein Spritzwasser; am bewohnten Haus bleibt dort nichts zu rechnen.
+      if (vHoehe < 1.45 || vStufe > .5) {
       vec2 wandM = vec2(ausbauM.x, vHausPos.y);
-      float zug = verfallRauschen(wandM * vec2(.62, .4) + 11.0), krume = verfallFein(wandM * 3.4 + 2.0, 3.4);
+      float zug = ausbauRauschen(wandM * vec2(.62, .4) + 11.0), krume = ausbauFein(wandM * 3.4 + 2.0, 3.4);
       float spritz = 1.0 - smoothstep(.12, .95, vHoehe - .55 * (zug - .35) + .22 * (krume - .5));
       diffuseColor.rgb *= mix(vec3(1.0), vec3(.60, .57, .46), .85 * spritz * frei);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .095, .048), spritz * smoothstep(.42, .72, krume * .5 + zug * .5) * .5 * frei);
-      if (vStufe > .5) {
+      float haftRest = .52 * zug + .30 * krume - .52 - .34 * smoothstep(.10, 1.1, vHoehe) + .05 * vStufe;
+      if (vStufe > .5 && haftRest > -.22) {
         // Abgeplatzter Putz am Fuß zeigt das Ziegelmauerwerk. 25 x 6,5 cm mit 1 cm Fuge, halber Versatz je Schar.
-        float splitter = verfallFein(wandM * vec2(9.0, 12.0), 12.0);
-        float haft = .52 * zug + .30 * krume + .22 * splitter - .52 - .34 * smoothstep(.10, 1.1, vHoehe) + .05 * vStufe;
+        float splitter = ausbauFein(wandM * vec2(9.0, 12.0), 12.0);
+        float haft = haftRest + .22 * splitter;
         float bruch = smoothstep(0.0, .025, haft) * frei;
         if (bruch > 0.0) {
           vec2 stein = wandM / vec2(.26, .075);
@@ -269,16 +290,17 @@ export const AUSBAU_FARBE = /* glsl */ `
           diffuseColor.rgb = mix(diffuseColor.rgb, ziegel * mix(1.0, .62, spritz), bruch);
         }
       }
+      }
     }
   } else if (scanR < 3.5) {
     // Der Sockel aus Bruchstein und Mörtel ist grau, nicht schwarz; unten setzt er Moos an.
-    float sockelmoos = verfallFein(vec2(vHausPos.x + vHausPos.z, vHausPos.y) * vec2(1.1, 2.3), 2.3);
+    float sockelmoos = ausbauFein(vec2(vHausPos.x + vHausPos.z, vHausPos.y) * vec2(1.1, 2.3), 2.3);
     diffuseColor.rgb = mix(diffuseColor.rgb * 1.7, vec3(.135, .125, .10), .4);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .088, .040), smoothstep(.45, .75, sockelmoos) * .55);
   } else if (scanR > 4.5) {
     // Ungeputzte Scheiben: Staub und Kalkränder fangen Licht, sonst liest sich jedes Fenster als schwarzes Loch.
     vec2 scheibe = vec2(vHausPos.x + vHausPos.z, vHausPos.y);
-    float staub = .55 * verfallRauschen(scheibe * vec2(1.3, .9)) + .45 * verfallFein(scheibe * vec2(9.0, 3.4), 9.0);
+    float staub = .55 * ausbauRauschen(scheibe * vec2(1.3, .9)) + .45 * ausbauFein(scheibe * vec2(9.0, 3.4), 9.0);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.125, .128, .112), .18 + .62 * staub * staub);
   }
 `;

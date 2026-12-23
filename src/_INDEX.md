@@ -200,7 +200,7 @@ owns: *.ts, *.tsx
 | `world/ruinenschutt.ts` | D314: deterministisch gestreute Ziegelfragmente, Bruchsteine und Splitterbretter im Hauspuffer. Geländeauflage und Freihaltung werden je Stück geprüft. |
 | `world/bruchholz.ts` | D316: Balken mit gesplitterten Stirnflächen, Längsfugen und 72 Dreiecken im vorhandenen Hauspuffer. |
 | `world/hoftruemmer.ts` | Sparren, Schindeln und verkeilte Dachreste an der offenen Decke von Haus 308. D321 verbindet ausgerissene Schalung und abgeplatzte Putzkante über ein gemeinsames Bruchprofil. |
-| `world/hausindex.ts` | D305: wortgleiche Float32-Ecken nach Normalberechnung zusammenlegen; exakt gleiche Dreieckfolge, alle Attribute und harte Kanten erhalten. |
+| `world/hausindex.ts` | D305: wortgleiche Float32-Ecken nach Normalberechnung zusammenlegen; exakt gleiche Dreieckfolge, alle Attribute und harte Kanten erhalten. `trenneFeinteile` (D759) löst Fensterlaibungen und Sprossen als eigene Geometrie heraus. |
 | `world/laubenkasten.ts` | D306: getrennte offene Holzkästen, Erdfläche und geschlossene Laub-/Blütenkörper aus lokalem Seed. D336 ergänzt Halter und eine Bepflanzung mit Laub. |
 | `world/hausbauteil.ts` | D303: Fassadenkörper im gemeinsamen Hausmesh und Vereinfachung gerader Grundrissstücke. D335 ergänzt geneigte Fensterbänke und Fallrohre mit durchgehendem Rohrquerschnitt. |
 | `world/hausfront.ts` | D297: `?echt=1&hausfront=1`, Materialpass für Kalkputz, verwitterte Bretter, Dach und Fenster; eine zuschaltbare Gesamtprobe. |
@@ -251,7 +251,7 @@ owns: *.ts, *.tsx
 | `world/winkeldetail.ts` | D753 Rinne, Fallrohr, Sparren- und Pfettenköpfe, Laube an freien Dachkanten der Winkelhäuser. |
 | `world/traufspur.ts` | Unterbrochene Rinne, Fallrohr, Feuchte, Kies und Bewuchs aus Traufkante und Terrainhöhe. |
 | `world/hausabfluss.ts` | Fallrohr, Putzfeuchte und Auswaschung teilen dieselbe örtliche Traufe und Ablauflinie. |
-| `world/trittflaeche.ts` | Trittfläche aus gerenderten Fahrbahn- und Borddreiecken und Gelände. D606 ergänzt das Lot für Wassergeometrie. |
+| `world/trittflaeche.ts` | Trittfläche aus gerenderten Fahrbahn- und Borddreiecken und Gelände. D606 ergänzt das Lot für Wassergeometrie. Trennung der Feinteile ohne Verlust. |
 | `spieler/wirt-schuerze.ts` | D711: Arbeitsschürze des Wirts, passt ihren Fall an Becken, Tunika und Hose an. |
 | `spieler/kleiderfall.ts` | D492: Richtungsabhängige Saumformen für die Tuniken von Spielfigur, Bewohnern und menschlichen Gegnern. Die Gewichte folgen der Bewegung jedes Trägers mit einer gedämpften Feder. |
 | `spieler/bewohnergesicht.ts` | D709 · Getrennte Gesichtsformen von Magd, Wart und Wirt mit gemeinsamen Hautgewichten. |

@@ -128,8 +128,8 @@ import { BLENDER_BAEUME, chunkeProps, propGeometrie, attrappeGeometrie, propPfad
          VARIANTEN, type PropArt, type PropChunk, type PropInstanz, blenderBaum, wegTest } from '../world/props.js';
 import { baueLaubkarten, schrumpfeHuelle, kartenArtFuer, LAUBKARTEN_AN, waldtriebTextur, type KartenArt } from '../world/laubkarten.js';
 import { richteHofPropEin } from '../world/hofmaterial.js';
-import { indexiereHausGeometrie } from '../world/hausindex.js';
-import { FesteNetzgruppe, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel } from '../world/kachelgruppen.js';
+import { indexiereHausGeometrie, trenneFeinteile } from '../world/hausindex.js';
+import { FEINTEILE, FesteNetzgruppe, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel } from '../world/kachelgruppen.js';
 import { Hangprofil, begrenzeBauwerk, begrenzeStraeucher } from '../world/hangsicht.js';
 import { ladeStauwehrSchatten, nutzeStauwehrSchatten, passendeStauwehrfelder, teileStauwehrnetz } from '../world/stauwehrfelder.js';
 import type { Kachelpuffer, Kachelsammlung } from '../world/kachelgruppen.js';
@@ -1318,6 +1318,11 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
           }
           if (!gestaffelt && budget-- <= 0) continue;
           g = bauen(feld, satz, k, lod);
+          if (g && art === 'haus' && HAUSAUSBAU_AN && HAUS_PUFFER) {
+            const roh = g, { koerper, fein } = trenneFeinteile(roh);
+            g = koerper;
+            if (fein) { g.userData.fein = HAUS_KOMPAKT_AN || WEHR_ZELLEN ? indexiereHausGeometrie(fein) : fein; roh.dispose(); }
+          }
           // Vor dem Cache, auch für Gärten: mergeGeometries verlangt einheitliche Indizes.
           // Normalen sind bereits fertig; nur vollständig identische Eckattribute teilen Speicher.
           if (g && (HAUS_KOMPAKT_AN || WEHR_ZELLEN) && (art === 'haus' || art === 'garten')) {
@@ -1334,6 +1339,8 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
         // GPU-Puffer auch dann, wenn nur die Zaun- und Beetgeometrie ersetzt wird.
         if (HAUS_PUFFER && (art === 'haus' || art === 'garten')) {
           sammleKachel(hausGruppen, k, g, HOF_BILDFLUSS_AN || FELS_BILDTAKT_AN ? art : 'haus', (WEHR_ZELLEN || TEILSICHT_AN) ? 2 : 4);
+          // D759: Ab 220 m ist eine Fasche schmaler als ein Bildpunkt.
+          if (lod <= 1 && g.userData.fein) sammleKachel(hausGruppen, k, g.userData.fein, FEINTEILE, 2);
         }
         else sammeln[art === 'garten' ? 'haus' : art].push(g);
       }
@@ -1408,7 +1415,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     {teile.wasser.map((g, i) => <mesh key={`b${i}`} geometry={g} material={wasserMaterial} />)}
     {teile.fall.map((g, i) => <mesh key={`f${i}`} geometry={g} material={fallMaterial} />)}
     {teile.haus.map((g, i) => (
-      <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} castShadow receiveShadow />
+      <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} castShadow={!g.userData.ohneSchatten} receiveShadow />
     ))}
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}

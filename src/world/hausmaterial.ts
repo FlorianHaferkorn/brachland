@@ -15,7 +15,7 @@
  */
 import * as THREE from 'three';
 import { ABFLUSS_KORN, ABFLUSS_WAND, ABFLUSS_WAND_VERTEX } from './hausabfluss.js';
-import { AUSBAU_FARBE } from './hausausbau.js';
+import { AUSBAU_FARBE, AUSBAU_RAUSCHEN } from './hausausbau.js';
 import { HAUSAUSBAU_AN, BAUWELT_AN, WELTVERFALL_AN, WELTLOOK_AN, HAUS_ECHT, HAUSFRONT_AN, HOF_AN, HAUS_SHADER_SPAR_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN } from './echt.js';
 import { bueschelTextur } from './laubkarten.js';
 import { HAUSFRONT_PARS, HAUSFRONT_FARBE } from './hausfront.js';
@@ -77,7 +77,9 @@ float verfallRauschen(vec2 p) {
 // (Schwellen wie substratDetail, oberflaechen.ts).
 float verfallPixel = 0.0;
 float verfallFein(vec2 p, float dichte) {
-  return mix(verfallRauschen(p), 0.5, smoothstep(0.26, 0.78, verfallPixel * dichte));
+  float breite = verfallPixel * dichte;
+  if (breite >= 0.78) return 0.5; // Dort ist der Mittelwert erreicht: gleiches Bild, vier Streuwerte weniger.
+  return mix(verfallRauschen(p), 0.5, smoothstep(0.26, 0.78, breite));
 }
 `;
 const MOOR_HUETTEN_FARBE = /* glsl */ `
@@ -933,7 +935,7 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false,
         if (HOF_ZIEL_AN) shader.uniforms.uPomZiel = { value: hofTextur('ziel-hoehe') };
       }
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + scanPars + (deckziegel ? '\nuniform sampler2D uWerkstoff;\n' : '') + (nahrelief ? '\nuniform sampler2D uBaustoffHoehe;\n' : '') + (zustand ? VERFALL_PARS : '') + (HAUSFRONT_AN ? HAUSFRONT_PARS : '') + (HOF_AN ? HOF_HAUS_PARS : '')
+        .replace('#include <common>', '#include <common>\n' + scanPars + (deckziegel ? '\nuniform sampler2D uWerkstoff;\n' : '') + (nahrelief ? '\nuniform sampler2D uBaustoffHoehe;\n' : '') + (zustand ? VERFALL_PARS + (HAUSAUSBAU_AN ? AUSBAU_RAUSCHEN : '') : '') + (HAUSFRONT_AN ? HAUSFRONT_PARS : '') + (HOF_AN ? HOF_HAUS_PARS : '')
           + (HOF_ZIEL_AN ? /* glsl */ `
 uniform sampler2D uHofZielFarbe, uHofZielNormal;
 float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.18 : .82; }
@@ -1140,7 +1142,7 @@ ${HOF_ZIELTREUE_AN ? /* glsl */ `
   totalEmissiveRadiance += uGlutFarbe * (vGlut * uGlut);
 `);
   };
-  material.customProgramCacheKey = () => 'brachland-haus-glut-v2' + (HAUSAUSBAU_AN ? '-ausbau' : '') + (moor ? '-moor' : '') + (abfluss ? '-rohr' : '') + (scans ? '-scans' : '') + (pom && scans ? '-pom' : nahrelief ? '-nahrelief' : '') + (BAUWELT_AN ? '-verfall' : '') + (WELTVERFALL_AN ? '-weltverfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
+  material.customProgramCacheKey = () => 'brachland-haus-glut-v2' + (HAUSAUSBAU_AN ? '-ausbau2' : '') + (moor ? '-moor' : '') + (abfluss ? '-rohr' : '') + (scans ? '-scans' : '') + (pom && scans ? '-pom' : nahrelief ? '-nahrelief' : '') + (BAUWELT_AN ? '-verfall' : '') + (WELTVERFALL_AN ? '-weltverfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
   if (milbinger) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + '-milbingerdetail' + (substrat ? '-substrat' : '');

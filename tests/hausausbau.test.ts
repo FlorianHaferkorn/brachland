@@ -1,6 +1,7 @@
 /** D759: Läden sitzen beidseits des Fensters, klappen nach außen auf und zeigen ihre Vorderseite; Dächer sind nicht rosa. */
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { trenneFeinteile } from '../src/world/hausindex.js';
 import { baueSchaulaube, laubentiefe, fensterGeometrie, fluegeltiefe, naechsteStrasse, ladenGeometrie, ladenMatrix, ziegelfarbe, FENSTER_BREITE, FENSTER_HOEHE, type Fensterplatz } from '../src/world/hausausbau.js';
 
 for (const w of [0, 1, 2.4, 4]) {
@@ -51,3 +52,16 @@ console.log('hausausbau: Läden, Fenster und Dachfarben stimmen');
 }
 assert.ok(Math.abs(fluegeltiefe([[0, 0], [30, 0], [30, 10], [0, 10]]) - 10) < 1e-6, 'Rechteck behält seine Tiefe');
 assert.ok(fluegeltiefe([[0, 0], [40, 0], [40, 12], [12, 12], [12, 39], [0, 39]]) < 13, 'Winkelhaus zählt nach Flügel, nicht nach Hülle');
+{
+  // Feinteile (D759): Körper und Feinteile ergeben zusammen genau die Ausgangskachel, in gleicher Reihenfolge.
+  const roh = new THREE.BufferGeometry(), eck = Float32Array.from({ length: 5 * 9 }, (_, i) => i);
+  roh.setAttribute('position', new THREE.BufferAttribute(eck, 3));
+  roh.setAttribute('rolle', new THREE.BufferAttribute(Float32Array.from({ length: 15 }, (_, i) => Math.floor(i / 3)), 1));
+  assert.equal(trenneFeinteile(roh).koerper, roh, 'ohne Feinteile bleibt die Kachel dieselbe');
+  roh.userData.feinteile = [1, 3];
+  const { koerper, fein } = trenneFeinteile(roh);
+  const nummern = (g: THREE.BufferGeometry) => [...g.getAttribute('rolle').array].filter((_, i) => i % 3 === 0);
+  assert.deepEqual(nummern(koerper), [0, 2, 4]);
+  assert.deepEqual(nummern(fein!), [1, 3]);
+  assert.deepEqual([...fein!.getAttribute('position').array].slice(0, 9), [...eck.slice(9, 18)]);
+}
