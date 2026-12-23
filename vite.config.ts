@@ -79,7 +79,7 @@ export default defineConfig({
         // D206/D223: `webp` für die Bodenscans unter `material/` (5,1 MB) — ohne sie offline flacher Boden.
         // D427: `ogg` für den Kampfton unter `ton/kampf/` (31 Dateien, 63 KB) — ohne sie offline stumm.
         // Ohne die Kachelgrenzen lässt sich der bereits gespeicherte Grasatlas offline nicht lesen.
-        globPatterns: ['**/*.{js,css,html,glb,webp,ogg}', 'material/gras-horste.json', 'himmel/alps_field_1k.hdr'],
+        globPatterns: ['**/*.{js,css,html,glb,webp,ogg,woff2}', 'material/gras-horste.json', 'himmel/alps_field_1k.hdr'],
         // **Bauwerke (Blender-Szenen) stehen nicht im Precache** (D155): zwei Szenen wiegen
         // schon 40 MB, und mit Stufe 3 werden es Dutzende. Sie werden geladen, wenn der
         // Spieler in ihre Nähe kommt, und dann von der Laufzeitregel unten behalten —

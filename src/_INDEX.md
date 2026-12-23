@@ -15,6 +15,8 @@ owns: *.ts, *.tsx
 |---|---|---|
 | Felskammer, Nagelfluh oder Geröll ändern | `world/biberklause.ts`, `world/felsoberflaeche.ts`, `world/lesesteine.ts` | `engine/` |
 | Eine Farbe ändern, egal wo sie steht | `world/palette.ts` | alles andere |
+| Welche Tasten die Kampfhinweise zeigen, Pad oder Tastatur (D831) | `ui/eingabeart.ts` → `ui/Kampfanzeige.tsx`, `ui/Sudflasche.tsx`; `../tests/eingabeart.test.ts` | `engine/` |
+| Schriftprobe hinter `?schrift=linie` (D830) | `ui/schrift.ts`, `ui/schrift.css` | `engine/` |
 | Wie eine Figur zwischen Clips wechselt, geht, sich neigt, dreht, schaut, auf Treffer antwortet, die Füsse setzt (D457) | `figur/laufzeit.ts` → das reine Modul daneben (`inertial`, `kette`, `fortbewegung`, `fussboden`, `trefferantwort`) → `../content/figurlaufzeit.json` | `kampf/echtzeit.ts` (Regeln bleiben), `spieler/tempo.ts` (Tempo bleibt) |
 | Wie die Spielfigur geht, läuft, sprintet (drei Gangclips nach Tempo), springt, in die Landung rollt und im Stand wendet (D461) | `figur/fortbewegung.ts` `gangStufen`, `figur/sprung.ts`, `figur/wende.ts`, `figur/landung.ts` → `scenes/RegionsSzene.tsx` `SpielerFigur` → `../content/figurlaufzeit.json` (`gang.stufen`, `sprung`, `wenden`, `landung`) | `../content/bewegung.json` (Tempi, Sprung bleiben), `../tools/waffenclips.py` (Clips bleiben), Gegner und Bewohner (`Walk`) |
 | Wie Tiere und Gegner sich über ihren Clips bewegen: Vierbeiner am Hang (Rumpf je Beinpaar), Gang nach gemessenem Cliptempo, Ansage des Angriffs am Körper, Taumeln, Schütteln, Abgang, Aufgabe; Landung der Spielfigur (D458) | `figur/vierbeiner.ts`, `figur/ansage.ts`, `figur/landung.ts` → `kampf/Kampfplatz.tsx` `zeichnePuppe`/`spieleRigFein` → `../content/figurgegner.json` | Regeln (`kampf/echtzeit.ts` — Phasen und Zeiten werden nur gelesen), Clips (`../tools/kampftierbau.py`, `../tools/waffenclips.py`) |
@@ -95,6 +97,8 @@ owns: *.ts, *.tsx
 | `spiel/wiederaufnahme.ts` | D608 · Bindet Reiseabsicht, Schreibfreigabe und Wiederaufnahme an Platz und Dokument. |
 | `spiel/regentenprotokoll.ts` | D609 · Das erste Protokoll am Wehr nach Heilung und Ansprache freigeben. |
 | `ui/ortsEingabe.ts` | D606 · Ortsfenster mit Tastatur und Controller öffnen, bedienen und den Fokus zurückgeben. |
+| `ui/eingabeart.ts` | D831 · Zuletzt benutztes Gerät; Kampfhinweise in Pad- oder Tastaturnamen. |
+| `ui/schrift.ts` | D830 · Schaltet die Schriftprobe `?schrift=linie` ein. |
 | `spiel/lehrstrecke.ts` | D604 · Start am Talweg und erster Satz der Magd aus den geprüften Streckendaten. |
 | `spiel/fahlmoos-einstieg.ts` | D611 · Weg zum Torfstadel nach bestätigter Ankunft. |
 | `spiel/fahlmoos-heilweg.ts` | D613 · Hinterauer und Gelege, alter Siegschlüssel bei der Abholung. |
