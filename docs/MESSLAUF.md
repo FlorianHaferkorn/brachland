@@ -4049,6 +4049,34 @@ einem von zwei Läufen, ohne neues Programm; seine Ursache ist offen.
 
 1,6 Mio. Dreiecke Schatten weniger ändern den Median nicht. Dreiecke und Schatten sind am Weg also nicht die Bremse; auch ganz ohne Bäume bleiben rund 40 ms.
 
+## D1065 — Hochskalierung in Stufen, und die übrigen vier Strecken
+
+23.12.2026, Bau `ca0fa18`, Messvorschrift D1061 (Google Chrome, Bildschirmtakt, 2880 × 1800, Netzteil 60 W). `?skala=` stellt den Anteil der Kantenlänge ein, Vorgabe bleibt 100 %. Je Stufe zwei Läufe zu verschiedenen Zeiten,
+einmal von 100 nach 50, einmal zurück. Mittel in B/s:
+
+| Kantenlänge | Weg | Bach | Felsmulde | Flimmern im Schwenk Weg / Bach / Felsmulde (0,1° je Bild) |
+|---|---:|---:|---:|---:|
+| 100 % | 26,3 / 26,9 | 29,4 / 30,1 | 38,3 / 38,9 | 4,26 / 2,20 / 3,16 |
+| 80 % | 24,9 / 25,1 | 28,4 / 27,4 | 35,0 / 36,8 | 0,98 / 0,66 / 1,05 |
+| 70 % | 28,9 / 28,1 | 32,1 / 27,3 | Abbruch / 40,4 | 0,89 / 0,60 / 0,96 |
+| 50 % | 29,0 / 35,4 | 38,6 / 38,5 | 50,5 / Abbruch | 0,69 / 0,48 / 0,76 |
+
+- **80 % ist langsamer als volle Auflösung, 70 % bringt fast nichts.** Das Hochrechnen kostet mehr oder ebenso viel, wie es spart. Erst 50 % hilft: Bach rund +9, Felsmulde rund +12 B/s, am Weg streuen die Läufe zu stark.
+- **60 B/s hält keine Stufe.** Die Rechnung aus D1063 (13,9 bis 15,4 ms bei halber Kante) gilt ohne Hochrechnen; mit ihm liegt das Bild über 16,7 ms und wartet auf den nächsten Bildschirmtakt.
+- Bilder aus dem Schwenk (Mitte des Bildschirms, echte Bildpunkte): `.cache/bilder/D721-stufen/tafel-*.jpg`. Felsmulde: Kanten ruhiger als heute, Boden bei 50 % etwas weicher. Weg: Kleine Sträucher und gelbe Blüten verblassen in jeder Stufe.
+  Weniger Flimmern heisst deshalb nicht nur bessere Glättung, ein Teil ist verlorene Zeichnung.
+- Beide Abbrüche wieder an derselben Stelle (−789,4 und −789,2 / 585).
+
+**Verdeckung aus grober Tiefe (D1064) auf den übrigen Strecken**, abwechselnd neu, alt, alt, neu, Mittel in B/s:
+
+| | Wehr | Hof | Talweg | Fahlmoos |
+|---|---:|---:|---:|---:|
+| `?aotiefe=1` (vorher) | 31,0 / 31,0 | 28,1 / 30,9 | 35,1 / 35,6 | 31,1 / 30,1 |
+| Vorgabe | **33,7 / 33,6** | 32,5 / 31,1 | **38,9 / 38,8** | **33,3 / 33,9** |
+| Bilder über 50 ms, vorher → nachher | 12, 13 → 6, 3 | 39, 9 → 11, 18 | 2, 2 → 0, 0 | 15, 22 → 9, 7 |
+
+Am Hof lief viel daneben (Last 19 beim Start), die Zahl dort ist nicht belastbar. Das Ziel (100 B/s, p95 10 ms) verfehlen alle Strecken weit: p95 liegt bei 35 bis 49 ms.
+
 ## D1064 — Einzelproben in Hochskalierung, Verdeckung und Boden
 
 23.12.2026, 2880 × 1800, 60 W, Fremdlast 4 bis 8. `strecken.mjs --profil --zerlege --probe` ersetzt eine Stelle am laufenden Programm, je sechsmal im Wechsel mit dem Original, im Stand, ohne Bildschirmtakt. Ein
@@ -4060,14 +4088,14 @@ jetzt eine Karte mit jedem vierten Tiefenwert (`?aotiefe=1` = vorher). Bei wenig
 | | Weg | Bach | Felsmulde |
 |---|---:|---:|---:|
 | im Stand gespart, grobe Karte eingerechnet, ms | 4,2 (3,0 bis 4,7) | – | 2,2 (1,4 bis 2,5) |
-| im Gang vorher, Mittel B/s, zwei Läufe | 27,1 / 27,0 | 28,9 / 28,8 | 36,9 / 37,0 |
-| im Gang nachher | **28,1 / 28,6** | **31,0 / 30,8** | offen, beide Läufe abgebrochen |
-| Bilder über 50 ms, vorher → nachher | 43, 46 → 36, 29 | 29, 24 → 6, 6 | – |
+| im Gang vorher, Mittel B/s, zwei Läufe | 27,1 / 27,0 | 28,9 / 28,8 | 36,2 / 36,3 |
+| im Gang nachher | **28,1 / 28,6** | **31,0 / 30,8** | **39,1 / 39,0** |
+| Bilder über 50 ms, vorher → nachher | 43, 46 → 36, 29 | 29, 24 → 6, 6 | 1, 2 → 0, 1 |
 | Bildabstand im selben Bild, Stufen von 255 | 0,40 | 0,36 | 0,06 |
 | Bildpunkte über 4 / über 12 Stufen | 0,19 / 0,001 % | 0,10 / 0 % | 0 / 0 % |
 
 Beide Fassungen stammen aus demselben Bild (gleiche Tiefe, nur die Verdeckung neu gerechnet). Das Flimmern im Schwenk ist an Weg und Felsmulde gleich (Weg 4,22 → 4,25 und 5,12 → 5,12). Bildpaare:
-`.cache/bilder/D1064/paar-*.jpg`. An der Felsmulde blieb die Figur in beiden neuen Läufen bei −789,4/585 stehen, wie früher schon in 2 von 18 Läufen ohne diese Änderung; ob die höhere Bildrate es häufiger macht, ist offen.
+`.cache/bilder/D1064/paar-*.jpg`. An der Felsmulde blieb die Figur zuvor in zwei Läufen bei −789,4/585 stehen, in der Wiederholung (vier Läufe) nicht; das kam auch ohne diese Änderung vor (2 von 18).
 
 **Boden: ohne sichtbare Änderung nichts zu holen.**
 
