@@ -7,5 +7,6 @@
   ],
   "titel": "Am Hofsilo",
   "text": "Der Bauer ist geblieben. Er sagt, die Tiere kommen zurück, nur anders. Er sagt das, als wäre es eine gute Nachricht.",
-  "fundstelle": "bunker"
+  "fundstelle": "bunker",
+  "fund": { "gegenstand": "federstahl", "menge": 1 }
 }

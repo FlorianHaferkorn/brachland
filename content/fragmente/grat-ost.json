@@ -7,5 +7,6 @@
   ],
   "titel": "Ostwand",
   "text": "An der Wand hängen Seile. Alte Seile, gute Knoten. Wer sie gelegt hat, ist nicht mehr abgestiegen.",
-  "fundstelle": "grat"
+  "fundstelle": "grat",
+  "fund": { "gegenstand": "setzling", "menge": 1 }
 }

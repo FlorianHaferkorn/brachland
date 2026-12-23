@@ -34,7 +34,13 @@ test('Töten und Reinigen lohnen sich beide, jedes auf seine Art', () => {
   assert(mittel('tötet alles', waffen) >= mittel('nur Aufträge', waffen) + 2, 'wer jagt, hat die besseren Waffen');
   assert(mittel('tötet alles', waffen) > mittel('reinigt alles', waffen) + 2);
   const marke = (l: Gesamtlauf) => markenFassung(l.stand), schlucke = (l: Gesamtlauf) => flascheninhalt(l.stand).hoechstens;
-  for (const f of [marke, schlucke]) assert(mittel('reinigt alles', f) >= mittel('tötet alles', f) + 3, 'wer reinigt, hat Marke und Flasche');
+  // D915: Fünf Eichsiegel und vier Setzlinge liegen für jeden in der Welt. Zieltabelle D393: Fassung 7 zu 10, Schlucke 5 zu 6.
+  assert(mittel('reinigt alles', marke) >= mittel('tötet alles', marke) + 3, 'wer reinigt, hat die größere Marke');
+  assert(mittel('reinigt alles', schlucke) >= mittel('tötet alles', schlucke) + 1, 'und die größere Flasche');
+  // Ohne die Funde (Schalter aus) bleibt der Abstand aus D902.
+  const ohneFunde = (i: number) => Array.from({ length: 6 }, (_, k) => spieleAlles(bestand, SPIELWEISEN[i], k + 1, false, true));
+  const jagd = ohneFunde(0), ruhe = ohneFunde(1), schnitt = (l: Gesamtlauf[], f: (x: Gesamtlauf) => number) => l.reduce((n, x) => n + f(x), 0) / l.length;
+  for (const f of [marke, schlucke]) assert(schnitt(ruhe, f) >= schnitt(jagd, f) + 3, 'ohne Funde');
 });
 
 test('Gegenprobe: Ohne den Tausch bei der Schmiedin bringt Jagen weniger', () => {

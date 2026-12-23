@@ -7,5 +7,6 @@
   ],
   "titel": "Nordgrat",
   "text": "Von hier sieht man beide Talseiten. Links steht der Wald noch. Rechts steht er auch — aber er steht anders.",
-  "fundstelle": "grat"
+  "fundstelle": "grat",
+  "fund": { "gegenstand": "reinprobe", "menge": 1 }
 }

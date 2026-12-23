@@ -380,6 +380,23 @@ const bewohner = new Set(orte.filter((o: any) => o.art === 'bewohner').map((o: a
 const gegenstandIds = new Set(gegenstaende.map((g: any) => g.id));
 const kreaturIds = new Set(kreaturen.map((k: any) => k.id));
 const fragmentIds = new Set(fragmente.map((f: any) => f.id));
+{
+  // D915: Was bei den Fundstücken liegt, ist bekannt, Einmaliges liegt nur einmal, und je Region stimmt die Summe mit der Ökonomie.
+  const rechnung = JSON.parse(readFileSync('content/oekonomie.json', 'utf8')).regionen, schlecht: string[] = [];
+  const mitFund = fragmente.filter((f: any) => f.fund);
+  for (const f of mitFund) {
+    const g = gegenstaende.find((x: any) => x.id === f.fund.gegenstand);
+    if (!g) schlecht.push(`${f.id}: '${f.fund.gegenstand}' gibt es nicht`);
+    else if (g.einmalig && (f.fund.menge > 1 || mitFund.some((x: any) => x !== f && x.fund.gegenstand === g.id))) schlecht.push(`${f.id}: '${g.id}' ist einmalig`);
+  }
+  for (const [region, r] of Object.entries<any>(rechnung)) for (const g of ['chitinspan', 'federstahl', 'eichsiegel', 'setzling', 'reinprobe']) {
+    const summe = mitFund.filter((f: any) => f.region === region && f.fund.gegenstand === g).reduce((n: number, f: any) => n + f.fund.menge, 0);
+    if (summe !== (r.einmalig[g] ?? 0)) schlecht.push(`${region}: ${summe} ${g} bei Fundstücken, die Ökonomie rechnet mit ${r.einmalig[g] ?? 0}`);
+  }
+  for (const s of schlecht) console.log(`  ✗ Fund ${s}`);
+  if (schlecht.length) fehler += schlecht.length;
+  else console.log(`  ✓ ${mitFund.length} Funde bei Fundstücken, Summen wie in der Ökonomie`);
+}
 const regentIds = new Set(regenten.map((r: any) => r.id));
 const auftragIds = new Set(auftraege.map((a: any) => a.id));
 

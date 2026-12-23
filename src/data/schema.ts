@@ -224,6 +224,8 @@ export const Fragment = z.object({
    * „ein Bach liegt im Weg" heißt.
    */
   fundstelle: z.enum(['ruine', 'bunker', 'steinbruch', 'grat', 'bach', 'hof', 'weiher']),
+  /** D915: Was dort liegt und mitgenommen wird (`src/spiel/funde.ts`). */
+  fund: z.object({ gegenstand: z.string().regex(/^[a-z0-9-]+$/), menge: z.number().int().min(1).max(4) }).strict().optional(),
 });
 export type Fragment = z.infer<typeof Fragment>;
 
@@ -2587,6 +2589,8 @@ export const SpielstandDaten = z.object({
   }).optional(),
   /** D907: gepflückte Sammelstellen mit der Zahl der Rasten in diesem Augenblick (`src/spiel/kraeuter.ts`). */
   gepflueckt: z.record(z.string(), z.number().int().min(0)).optional(),
+  /** D915: Fundstücke, deren Fund schon im Beutel war (`src/spiel/funde.ts`). */
+  funde: z.array(kennung).optional(),
   /** D911: Bündel, die nach einem Tod draußen sind (`src/spiel/buendel.ts`). */
   buendel: z.array(z.object({ region: kennung, x: z.number().finite(), z: z.number().finite(), inhalt: z.record(kennung, z.number().int().positive()),
     getragen: z.object({ seit: z.number().finite(), rast: z.number().int().nonnegative() }).optional() })).optional(),

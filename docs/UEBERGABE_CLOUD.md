@@ -8,6 +8,18 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 35 — Funde bei den Fundstücken (D915), 23.12.2026
+
+**Commit:** Betreff „D915“. Wirkt ohne Patch, hinter `?funde=1`.
+**Was sich ändert:** An 22 Fundstücken im Œntal nimmt man nach dem Lesen etwas mit: Span, Federstahl, Setzlinge, Reinproben, fünf Eichsiegel, das Lieferbuch der Esse und den Harz-Zettel. Ein Eichsiegel zählt 5 Läuterung für die Marke.
+**Geprüft:** `make check` grün, hier 260 Testbefehle, in der Kopie mit Patch 262, je 5 Tore. Gesamtlauf mit 24 Läufen je Spielweise ohne Verstoß. In Chromium mit Softwaregrafik: Ein alter Stand bekam zwei Funde nach, am Hoftor lag der Federstahl nach dem Weglegen des Textes im Beutel, keine Konsolenfehler.
+**Nicht geprüft:** Spielgefühl. Man sieht das Stück am Fundort nicht, nur die Meldung danach.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:**
+1. Mit `?funde=1&tausch=1&flasche=1` starten, zum Hoftor am Fahrweg (47.7328, 12.08381) gehen, den Text lesen und weglegen: „Mitgenommen: Federstahl ×2“.
+2. Einen alten Spielstand laden: Funde zu schon gelesenen Texten kommen in einer Meldung nach.
+**Bewusst nicht gemacht:** neue oder geänderte Texte (A-80); Fahlmoos und Aschefeld, dort fehlt die Rechnung; Einzelstücke ohne Wirkung (G-208).
+
 ## Paket 34 — Nachsetzen, Wechsel im Fluss, Zweite Beigabe (D914), 23.12.2026
 
 **Commit:** Betreff „D914“. Wirkt erst mit `docs/patches/cloud-einbau.patch`, dann hinter `?techniken=1` (Kräuter zusätzlich `?flasche=1`).

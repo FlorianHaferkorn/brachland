@@ -7,5 +7,6 @@
   ],
   "titel": "Altes Gehöft",
   "text": "Sie haben die Türen offen gelassen. Das macht man nur, wenn man zurückkommen will — oder wenn es keine Rolle mehr spielt.",
-  "fundstelle": "hof"
+  "fundstelle": "hof",
+  "fund": { "gegenstand": "federstahl", "menge": 1 }
 }

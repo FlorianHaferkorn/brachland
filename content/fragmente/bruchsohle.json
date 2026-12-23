@@ -7,5 +7,6 @@
   ],
   "titel": "Auf der Bruchsohle",
   "text": "Die Sohle steht voll Wasser. Darin wächst etwas, das man von oben für Algen hält. Aus der Nähe sieht man die Hüte.",
-  "fundstelle": "steinbruch"
+  "fundstelle": "steinbruch",
+  "fund": { "gegenstand": "chitinspan", "menge": 2 }
 }

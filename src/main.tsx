@@ -80,6 +80,7 @@ import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
 import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
 import { BUENDEL_AN, falle, hebeAuf, naechstesBuendel, vomTraeger } from './spiel/buendel.js';
+import { FUNDE_AN, nimmFunde } from './spiel/funde.js';
 import { fehlendeWaffen, FUNDWAFFEN_AN, nimmWaffen, uebergabe, waffeInDerNaehe } from './spiel/fundwaffen.js';
 import { freieEinsicht, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
 import { benutzeNaehe } from './ui/benutzeNaehe.js';
@@ -1363,10 +1364,21 @@ function App() {
   useEffect(() => {
     const s = FUNDWAFFEN_AN && !MESSADRESSE ? standRef.current : null, neu = s ? uebergabe(s) : [];
     if (!s || !neu.length) return;
-    sichere({ beutel: nimmWaffen(s, neu) }, teamRef.current);
+    const beutel = nimmWaffen(s, neu);
+    // Gleich nachziehen: Ein Fund (D915) im selben Durchlauf schriebe sonst den alten Beutel zurück.
+    standRef.current = { ...s, beutel };
+    sichere({ beutel }, teamRef.current);
     const dazu = neu.map(f => GEGENSTAENDE.get(f.gegenstand)?.name ?? f.gegenstand).join(', ');
     setQuittung(alt => ({ text: alt ? `${alt.text} · ${dazu}` : `Dazu: ${dazu}` }));
   }, [stand?.auftraege, stand?.waffenStufen, sichere]);
+  // D915: Was bei der Stelle liegt, kommt in den Beutel, sobald der Text weggelegt ist.
+  useEffect(() => {
+    const s = FUNDE_AN && !MESSADRESSE && !fragment ? standRef.current : null, fund = s && nimmFunde(s, FRAGMENTE.values(), GEGENSTAENDE);
+    if (!fund) return;
+    standRef.current = { ...s!, ...fund.stand };
+    sichere(fund.stand, teamRef.current);
+    if (Object.keys(fund.genommen).length) setQuittung(alt => ({ text: `${alt ? `${alt.text} · ` : ''}Mitgenommen: ${mengentext(fund.genommen)}` }));
+  }, [fragment, stand?.fragmente, stand?.beutel, sichere]);
   // Der Träger ist getötet oder gereinigt: Die Meldung an die Reviere sagt, wo.
   const begegnungen = stand?.begegnungen, draussen = stand?.buendel;
   useEffect(() => {

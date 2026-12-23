@@ -15,10 +15,11 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Auftrag, Gegenstand, Oekonomie, Regent, Region, ReinigenDaten, Revierkarte } from '../src/data/schema.js';
+import { Auftrag, Fragment, Gegenstand, Oekonomie, Regent, Region, ReinigenDaten, Revierkarte } from '../src/data/schema.js';
 import { materialVonGetoeteten } from '../src/spiel/begegnungen.js';
 import { falle, hebeAuf, vomTraeger } from '../src/spiel/buendel.js';
 import { koche, sudeBei, vitalwerte } from '../src/spiel/dauersude.js';
+import { nimmFunde } from '../src/spiel/funde.js';
 import { fehlendeWaffen, nimmWaffen, uebergabe } from '../src/spiel/fundwaffen.js';
 import { getragen, istTragbar, ziehe } from '../src/spiel/kleidung.js';
 import { pfluecke, SAMMELSTELLEN } from '../src/spiel/kraeuter.js';
@@ -47,6 +48,7 @@ const WAFFEN: readonly Schmiedewaffe[] = ['klinge', 'axt', 'speer'];
 const ohneWirkung = (g: string) => WAREN.get(g)?.wirkung.art === 'zeug' && !istTragbar(g, WAREN);
 const QUELLEN = { auftraege: alle('auftraege').map(a => Auftrag.parse(a)), regionen: alle('regions').map(r => Region.parse(r)) };
 const BEIGABEN = OEKONOMIE.brauen.beigaben.map(b => b.gegenstand);
+const FRAGMENTE = alle('fragmente').map(f => Fragment.parse(f));
 const AXT = OEKONOMIE.fundwaffen.waffen.find(f => f.waffe === 'axt')!;
 
 /** Ohne Fänge: Wer fängt, spielt den alten Rundenkampf und lässt die übrigen Tiere stehen. */
@@ -64,7 +66,7 @@ export interface Gesamtlauf extends Lauf {
 }
 
 /** `ohneBuch`: Gegenprobe, der Tausch der Schmiedin bleibt zu wie vor D902. */
-export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBuch = false): Gesamtlauf {
+export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBuch = false, ohneFunde = false): Gesamtlauf {
   const fehler = new Set<string>();
   let leben = 1, uhr = 1, schlucke = 0, tauschgeschaefte = 0, tode = 0, ort = { x: 0, z: 0 }, a = saat * 7919;
   const wurf = () => { a = (Math.imul(a, 1103515245) + 12345) >>> 0; return (a >>> 8) / 16777216; };
@@ -140,7 +142,8 @@ export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBu
       return neu;
     },
     besuche: (s, wuerfel) => {
-      let neu = { ...s, beutel: nimmWaffen(s, uebergabe(s)) };
+      let neu: Spielstand = { ...s, beutel: nimmWaffen(s, uebergabe(s)) };
+      if (!ohneFunde) neu = { ...neu, ...nimmFunde(neu, FRAGMENTE, WAREN)?.stand };
       // Die Axt liegt 28 m vom Wart: Wer bei ihm war, sieht sie irgendwann.
       if (neu.auftraege['was-noch-drin-liegt'] && wuerfel() < .5) neu = { ...neu, beutel: nimmWaffen(neu, [AXT]) };
       for (let runde = 0; runde < 3; runde++) {
@@ -163,7 +166,7 @@ export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBu
       pruefe(neu);
       return neu;
     },
-    felder: ['beutel', 'marke', 'reviere', 'waffenStufen', 'getauscht', 'ruhelohn', 'flasche', 'begegnungen', 'gepflueckt', 'gebraut', 'gelernt', 'kleidung', 'buendel'],
+    felder: ['beutel', 'marke', 'reviere', 'waffenStufen', 'getauscht', 'ruhelohn', 'flasche', 'begegnungen', 'gepflueckt', 'gebraut', 'gelernt', 'kleidung', 'buendel', 'funde'],
   };
   return { ...spieleDurch(bestand, wesen, saat, undefined, undefined, systeme), fehler: [...fehler], schlucke, tauschgeschaefte, tode };
 }

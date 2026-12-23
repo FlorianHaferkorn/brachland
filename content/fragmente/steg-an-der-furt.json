@@ -4,5 +4,6 @@
   "ort": [47.73641, 12.08902],
   "titel": "Am Steg",
   "text": "Zwei Bohlen über dem Bach, die dritte liegt im Wasser. Im Schlamm am Ufer Abdrücke, in gleichem Abstand gesetzt, hin und zurück, hin und zurück. Am Geländerpfosten ein Blechschild, angenietet: K7 · RUNDE 4 · NICHT ANSPRECHEN. Jemand hat mit dem Messer daruntergeritzt: läuft noch.",
-  "fundstelle": "bach"
+  "fundstelle": "bach",
+  "fund": { "gegenstand": "eichsiegel", "menge": 1 }
 }
