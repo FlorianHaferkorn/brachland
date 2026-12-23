@@ -35,7 +35,7 @@ test('Die bestätigte Südanreise zu den unbekannten Orten nennt einen realen Ra
   const hinweis = fahlmoosAnkunftshinweis(von, fahlmoos.id, ['terrasse-saal']);
   assert.ok(hinweis);
   assert.ok(hinweis.includes(torfstadel.name));
-  assert.match(hinweis, /Straße.*westwärts.*Wirtschaftsweg nach Norden.*Gabel den nördlichen Ast.*Nordwesten.*rasten/);
+  assert.match(hinweis, /Straße.*nach Westen.*Wirtschaftsweg nach Norden.*Gabel.*den nördlichen Ast.*Nordwesten.*rasten/);
   assert.equal(fahlmoosAnkunftshinweis(fahlmoos.id, von, []), undefined);
   assert.equal(fahlmoosAnkunftshinweis(fahlmoos.id, fahlmoos.id, []), undefined);
   assert.equal(fahlmoosAnkunftshinweis('nebelmark', fahlmoos.id, []), undefined);

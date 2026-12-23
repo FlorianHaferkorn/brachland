@@ -35,7 +35,7 @@ export function benutzeTechniken(an: boolean, p: {
       const d = q.buendel ? naechstesBuendel(s, { region: s.region, x: o.x, z: o.z }, BUENDEL_BIS)?.buendel : undefined;
       const w = q.fundwaffen ? waffeInDerNaehe(s, s.region, o, q.nachWelt, WAFFE_BIS) : null;
       const b = !d && !w && q.techniken && q.pflanzen && kann('sammlerblick', s) ? bekanntePflanze(stellenIn(s.region, q.nachWelt), s, o.x, o.z) : null;
-      spur.current = { ...(f ? { revier: faehrtentext(f) } : {}), ...(w ? { ziel: { name: q.name(w.gegenstand), x: w.x, z: w.z } } : d ? { ziel: { name: 'Dein Bündel', x: d.x, z: d.z } } : b ? { ziel: { name: q.name(b.stelle.gegenstand), x: b.stelle.x, z: b.stelle.z } } : {}) };
+      spur.current = { ...(f ? { revier: faehrtentext(f) } : {}), ...(w ? { ziel: { name: q.name(w.gegenstand), x: w.x, z: w.z } } : d ? { ziel: { name: 'Ihr Bündel', x: d.x, z: d.z } } : b ? { ziel: { name: q.name(b.stelle.gegenstand), x: b.stelle.x, z: b.stelle.z } } : {}) };
     }, TAKT_MS);
     return () => clearInterval(takt);
   }, [an]);

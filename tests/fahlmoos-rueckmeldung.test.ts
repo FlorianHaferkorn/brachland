@@ -95,8 +95,8 @@ test('Bericht vor oder nach der Heilung macht denselben Abschluss mit demselben 
   match(fahlmoosRueckmeldungAmOrt(hinterauer.id, frueheHeilung) ?? '', /Sie waren drüben am Gelege/);
   match(fahlmoosRueckmeldungAmOrt(hinterauer.id, spaeteZusage) ?? '', /noch warm/);
   equal(sicht(frueheHeilung).find(e => e.auftrag.id === bericht.id)?.lage, 'offen');
-  match(fahlmoosRueckweg(brutmutter.region, frueheHeilung)?.text ?? '', /Nehmt bei Hinterauer/);
-  match(fahlmoosRueckweg(brutmutter.region, frueheZusage)?.text ?? '', /Berichtet Hinterauer/);
+  match(fahlmoosRueckweg(brutmutter.region, frueheHeilung)?.text ?? '', /Nehmen Sie bei Hinterauer/);
+  match(fahlmoosRueckweg(brutmutter.region, frueheZusage)?.text ?? '', /Berichten Sie Hinterauer/);
   deepStrictEqual(fahlmoosRueckweg(brutmutter.region, spaeteZusage), fahlmoosRueckweg(brutmutter.region, frueheZusage));
   deepStrictEqual(frueheZusage.beutel, frueheHeilung.beutel);
   const gemeldet = laden(abschliessen(frueheZusage, bericht));
@@ -170,16 +170,16 @@ test('Nach Hinterauers bestätigtem Bericht führt die Karte über den Torfstade
     const weg = fahlmoosKapitelweg(fahlmoos.id, stand);
     ok(weg);
     equal(weg.titel, brutmutter.ortstexte.geheilt);
-    match(weg.text, /Vom Gelege.*nordwärts.*Torfhütte/);
+    match(weg.text, /Vom Gelege.*nach Norden.*Gräben.*rechts.*Torfhütte/);
   }
 
   const abgeschlossen = abschliessen(abgabebereit, bericht);
   const weiter = fahlmoosKapitelweg(fahlmoos.id, abgeschlossen);
   ok(weiter);
   equal(weiter.titel, 'Über den Torfstadel ins Œntal');
-  match(weiter.text, /Torfhütte.*westwärts.*Gräben.*südwärts.*Torfstadel am Filzenrand/);
-  match(weiter.text, /Gabel.*rechts.*Straße.*ostwärts.*Südrand.*Hinüber ins Œntal.*Kirche am Nordhang/);
-  ok(!weiter.text.includes('Berichtet Hinterauer'));
+  match(weiter.text, /Torfhütte.*nach Westen.*Gräben.*links am Filzenrand entlang zum Torfstadel/);
+  match(weiter.text, /Gabel.*rechts.*Straße.*nach Osten.*Südrand.*Hinüber ins Œntal.*Kirche am Nordhang/);
+  ok(!weiter.text.includes('Berichten Sie Hinterauer'));
   deepStrictEqual(weiter, fahlmoosKapitelweg(fahlmoos.id, laden(abgeschlossen)));
   equal(fahlmoosKapitelweg(oental.id, abgeschlossen), undefined);
   match(fahlmoosRueckmeldungAmOrt(hinterauer.id, abgeschlossen) ?? '', /hat nachgelassen/);

@@ -1,62 +1,62 @@
 {
   "beiHinterauer": "Bei Hinterauer",
-  "vorherErledigt": "Der Nachweis liegt bereits vor. Nehmt den Auftrag bei Hinterauer an, um die Belohnung abzuholen.",
+  "vorherErledigt": "Den Nachweis haben Sie schon. Nehmen Sie den Auftrag bei Hinterauer an, dann bekommen Sie die Belohnung.",
   "karte": {
     "hinweg": "Von Hinterauer zur Diensthütte Hochrunst",
     "rueckkehr": {
       "titel": "Von Hochrunst zurück zu Hinterauer",
-      "text": "Geht von der Diensthütte erst südöstlich, dann südwärts zur Torfhütte am Wirtschaftsweg. Berichtet Hinterauer von der Karte und holt bei ihr die Regelkarte ab."
+      "text": "Von der Diensthütte geht es nach Südosten hinunter und dann nach Süden zur Torfhütte am Wirtschaftsweg. Berichten Sie Hinterauer von der Karte und holen Sie bei ihr die Regelkarte ab."
     }
   },
   "eiprobe": {
     "hinweg": "Zwei Myzelmolche reinigen",
-    "rasten": "In den Gräben fehlen befallene Molche. Rastet noch {zahl} Mal im Torfstadel. Vom Nordhang können dann Tiere ins Moor ziehen. Befallene Myzelmolche am Nordhang im Œntal könnt ihr auch selbst reinigen.",
-    "eineRast": "Rastet noch einmal im Torfstadel. Dann können Molche vom Nordhang ins Moor ziehen. Befallene Myzelmolche am Nordhang im Œntal könnt ihr auch selbst reinigen.",
-    "nah": "Ein befallener Molch ist ins Moor gezogen. Sucht etwa 240 Meter südöstlich von Hinterauers Torfhütte. Schaut auch in den Gräben östlich der Hütte nach.",
-    "fern": "Sucht den zugewanderten Molch am Wegrand, etwa 350 Meter südöstlich von Hinterauers Torfhütte.",
-    "beide": "Zwei befallene Molche sind ins Moor gezogen. Geht von Hinterauers Torfhütte nach Südosten. Sucht nach etwa 240 und 350 Metern am Wegrand.",
-    "nordhang": "Geht über den Torfstadel und die Südgrenze zurück ins Œntal. Vom Nordrand geht es südwestwärts zum Hang, dann westwärts zur Kirche am Nordhang. {spur} Reinigt die noch fehlenden Molche vor der Heilung des Flussvaters. Kehrt zum Nordrand zurück und wählt „Hinüber ins Fahlmoos“.",
+    "rasten": "In den Gräben fehlen befallene Molche. Rasten Sie noch {zahl} Mal im Torfstadel, dann können Tiere vom Nordhang ins Moor ziehen. Befallene Myzelmolche am Nordhang im Œntal können Sie auch selbst reinigen.",
+    "eineRast": "Rasten Sie noch einmal im Torfstadel, dann können Molche vom Nordhang ins Moor ziehen. Befallene Myzelmolche am Nordhang im Œntal können Sie auch selbst reinigen.",
+    "nah": "Ein befallener Molch ist ins Moor gezogen. Suchen Sie etwa 240 Meter südöstlich von Hinterauers Torfhütte. Schauen Sie auch in den Gräben östlich der Hütte nach.",
+    "fern": "Suchen Sie den zugewanderten Molch am Wegrand, etwa 350 Meter südöstlich von Hinterauers Torfhütte.",
+    "beide": "Zwei befallene Molche sind ins Moor gezogen. Gehen Sie von Hinterauers Torfhütte nach Südosten. Suchen Sie nach etwa 240 und 350 Metern am Wegrand.",
+    "nordhang": "Gehen Sie über den Torfstadel und die Südgrenze zurück ins Œntal. Halten Sie sich vom Nordrand nach Südwesten bis zum Hang und dann rechts am Hang entlang zur Kirche am Nordhang. {spur} Reinigen Sie die noch fehlenden Molche vor der Heilung des Flussvaters. Kehren Sie zum Nordrand zurück und wählen Sie „Hinüber ins Fahlmoos“.",
     "spuren": [
-      { "id": "myzelmolch:14:156", "text": "Sucht etwa 110 Meter nordwestlich der Kirche." },
-      { "id": "myzelmolch:44:159", "text": "Sucht etwa 250 Meter südlich der Kirche, etwas nach Westen versetzt." },
-      { "id": "myzelmolch:29:188", "text": "Sucht etwa 260 Meter ostsüdöstlich der Kirche." },
-      { "id": "myzelmolch:40:143", "text": "Sucht etwa 300 Meter südwestlich der Kirche." },
-      { "id": "myzelmolch:64:150", "text": "Sucht etwa 480 Meter südsüdwestlich der Kirche." },
-      { "id": "myzelmolch:18:94", "text": "Sucht etwa 730 Meter westlich der Kirche." }
+      { "id": "myzelmolch:14:156", "text": "Suchen Sie etwa 110 Meter nordwestlich der Kirche." },
+      { "id": "myzelmolch:44:159", "text": "Suchen Sie etwa 250 Meter südlich der Kirche, etwas nach Westen versetzt." },
+      { "id": "myzelmolch:29:188", "text": "Suchen Sie etwa 260 Meter ostsüdöstlich der Kirche." },
+      { "id": "myzelmolch:40:143", "text": "Suchen Sie etwa 300 Meter südwestlich der Kirche." },
+      { "id": "myzelmolch:64:150", "text": "Suchen Sie etwa 480 Meter südsüdwestlich der Kirche." },
+      { "id": "myzelmolch:18:94", "text": "Suchen Sie etwa 730 Meter westlich der Kirche." }
     ],
-    "nordhangRast": "Rastet vor dem Kampf in der Kirche am Nordhang, um die Marke aufzuladen.",
+    "nordhangRast": "Rasten Sie vor dem Kampf in der Kirche am Nordhang, um die Marke aufzuladen.",
     "nordhangSuche": {
       "titel": "Myzelmolche am Nordhang",
-      "text": "{spur} Reinigt die noch fehlenden Myzelmolche vor der Heilung des Flussvaters."
+      "text": "{spur} Reinigen Sie die noch fehlenden Myzelmolche vor der Heilung des Flussvaters."
     },
-    "nordhangRest": "Wählt am Nordrand „Hinüber ins Fahlmoos“. Reinigt noch einen befallenen Myzelmolch im Moor. Bei leerer Marke rastet im Torfstadel.",
-    "nordhangRueckfahrt": "Wählt am Nordrand „Hinüber ins Fahlmoos“. Holt bei Hinterauer die unbefallene Eiprobe ab.",
+    "nordhangRest": "Wählen Sie am Nordrand „Hinüber ins Fahlmoos“. Reinigen Sie noch einen befallenen Myzelmolch im Moor. Ist die Marke leer, rasten Sie im Torfstadel.",
+    "nordhangRueckfahrt": "Wählen Sie am Nordrand „Hinüber ins Fahlmoos“. Holen Sie bei Hinterauer die unbefallene Eiprobe ab.",
     "keinZuzug": "Im Moor fehlen befallene Molche. Vom Nordhang ziehen keine mehr nach. Eine Rast allein hilft hier nicht weiter.",
     "marke": "Eine Rast im Torfstadel lädt die Marke wieder auf.",
-    "letzteMolche": "Für die Eiprobe braucht ihr jeden noch lebenden befallenen Molch im Moor.",
-    "reinigung": "Reinigt ihn mit der Marke, sobald sie greifen kann.",
-    "ladungFehlt": "Die Markenladung reicht nicht. Zieht euch aus dem Kampf zurück und rastet im Torfstadel.",
+    "letzteMolche": "Für die Eiprobe brauchen Sie jeden noch lebenden befallenen Molch im Moor.",
+    "reinigung": "Reinigen Sie ihn mit der Marke, sobald sie greifen kann.",
+    "ladungFehlt": "Die Marke ist nicht genug geladen. Ziehen Sie sich aus dem Kampf zurück und rasten Sie im Torfstadel.",
     "rueckkehr": {
       "titel": "Zurück zu Hinterauer für die Eiprobe",
-      "text": "Kehrt zur Torfhütte am Wirtschaftsweg zurück. Vom Südrand geht es schräg links zur Straße, dann kurz westwärts bis zum Wirtschaftsweg. Nehmt an der Gabel den nördlichen Ast zum Torfstadel. Haltet euch vom Stadel erst nordwärts, dann nordöstlich. Holt bei Hinterauer die unbefallene Eiprobe ab."
+      "text": "Kehren Sie zur Torfhütte am Wirtschaftsweg zurück. Vom Südrand aus liegt schräg links die Straße. Biegen Sie dort nach Westen ab bis zum Wirtschaftsweg und nehmen Sie an der Gabel den nördlichen Ast zum Torfstadel. Vom Stadel geht es am Filzenrand entlang und dann rechts hinüber zur Hütte. Holen Sie bei Hinterauer die unbefallene Eiprobe ab."
     }
   },
   "torfkern": {
     "hinweg": "Von Hinterauer zum Gelege",
     "rueckkehr": {
       "titel": "Vom Gelege zurück zu Hinterauer",
-      "text": "Geht vom Gelege zuerst nordwärts um die tiefen Gräben, dann ostwärts zur Torfhütte am Wirtschaftsweg. Holt bei Hinterauer den Torfkern ab."
+      "text": "Gehen Sie vom Gelege nach Norden, bis die tiefen Gräben aufhören, dann rechts hinüber zur Torfhütte am Wirtschaftsweg. Holen Sie bei Hinterauer den Torfkern ab."
     }
   },
   "heilung": {
     "titel": "Reinkulturen am Gelege einsetzen",
     "wahl": {
       "titel": "Zur Brutmutter am Gelege",
-      "text": "Geht von der Torfhütte erst westwärts um die tiefen Gräben, dann südwärts zum Gelege. Dort könnt ihr die Brutmutter mit den Reinkulturen reinigen oder sie stellen. Nach einem Sieg lassen sich die Reinkulturen auch später einsetzen."
+      "text": "Gehen Sie von der Torfhütte nach Westen um die tiefen Gräben herum und dann links hinunter zum Gelege. Dort können Sie die Brutmutter mit den Reinkulturen reinigen oder sich ihr stellen. Nach einem Sieg lassen sich die Reinkulturen auch später einsetzen."
     },
     "unvollstaendig": {
       "titel": "Fehlende Reinkulturen am Gelege",
-      "text": "Der Satz für das Gelege ist unvollständig. Am Gelege seht ihr, welche Reinkulturen fehlen."
+      "text": "Es fehlen noch Reinkulturen. Am Gelege sehen Sie, welche."
     }
   },
   "nachHeilung": "Am Gelege kehren Moderottern und Myzelmolche zurück. Der Übergang zurück ins Œntal liegt am Südrand."

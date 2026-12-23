@@ -8,6 +8,17 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 40 — Eine Anrede im ganzen Spiel (D918, A-87), 23.12.2026
+
+**Commit:** Betreff „D918: Anrede“. Wirkt sofort, kein Schalter, nur Text.
+**Was sich ändert:** Weghinweise, Regententexte, Menü und Meldungen sprechen den Spieler mit „Sie“ an; vorher gab es „ihr“, „du“ und „Sie“ nebeneinander. Weghinweise nennen Ufer, Hang, Gräben und Gabel statt mehrerer Himmelsrichtungen hintereinander.
+**Geprüft:** `make check` grün. Die Tests der Weghinweise verlangen weiter jede Station; nur der Wortlaut ist angepasst.
+**Nicht geprüft:** ob ein Mensch mit den neuen Wegen gut hinfindet; Zeilenumbruch der längeren Sätze im Heft.
+**Berührte fremde Dateien:** `src/main.tsx` (nur Meldungstexte), `tools/mess/wehrkampf.mjs`, `tools/mess/endwirt-abnahme.mjs` (suchen die geänderten Meldungen).
+**Am M1 zu prüfen:**
+1. Im Fahlmoos am Südrand ankommen und nur nach dem Hinweis im Heft zum Torfstadel und zu Hinterauer gehen: Stimmen Straße, Gabel und Filzenrand mit dem überein, was man sieht?
+**Bewusst nicht gemacht:** die Magd und das Stück (Mac); Beschreibungen der Gegenstände, dort steht keine Anrede.
+
 ## Paket 39 — Sieben Gespräche, die zu Aufträgen führen (D919), 23.12.2026
 
 **Commit:** Betreff „D919“. Ohne den Patch ändert sich im Spiel nichts; mit ihm nur unter `?bewohner=1`.
@@ -31,7 +42,7 @@ Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200
 **Berührte fremde Dateien:** keine. Fünf Wegtext-Tests erwarten jetzt Landmarken statt Himmelsrichtungen; geprüft wird weiter jeder Wegpunkt.
 **Am M1 zu prüfen:**
 1. Wanderfigur ansprechen (Zähler, Hof am Stau) und einen Auftrag beim Wirt öffnen: Passt der Text ins Fenster?
-**Bewusst nicht gemacht:** Texte der Magd und das Stück (Mac); Weghinweise und Regententexte, dort ist die Anrede offen (A-87); Fundtexte, die schon passten.
+**Bewusst nicht gemacht:** Texte der Magd und das Stück (Mac); Weghinweise und Regententexte (Paket 40); Fundtexte, die schon passten.
 
 ## Paket 37 — Langer Atem (D917), 23.12.2026
 

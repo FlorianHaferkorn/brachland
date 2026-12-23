@@ -523,7 +523,7 @@ test('Leerer Fortschritt bei Hinterauer reicht mit lokalen Fängen bis zur best�
     assert(gegner);
     const ui = await kampfUI(t, { kaempfer: s.team(), aktiv: 0 }, gegner, s.kampfOptionen(), s.lies().beutel);
     await ui.druecke('Fangen — 20 %');
-    assert(ui.lies().ende?.endsWith('ist jetzt bei dir'));
+    assert(ui.lies().ende?.endsWith('ist jetzt bei Ihnen'));
     await ui.druecke('Weiter');
     assert.equal(ui.ergebnis(), 'gefangen');
     await ui.entsorge();
@@ -762,7 +762,7 @@ test('Zwei letzte Molche bleiben mit Rückzug und bestätigter Rast für die Eip
     const punkt = route.punkte[halt.bis];
     s.anOrt(punkt);
     assert(s.beginne(v));
-    assert.match(s.molchhinweis() ?? '', /Eiprobe.*Reinigt ihn mit der Marke/);
+    assert.match(s.molchhinweis() ?? '', /Eiprobe.*Reinigen Sie ihn mit der Marke/);
     const b = await molchKampf(vorkommenSaatId(v.id), punkt, s.lies());
     assert(b.sieg && b.gegner[0].ausgang === 'gereinigt');
     s.wildende(b);

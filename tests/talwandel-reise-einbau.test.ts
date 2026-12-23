@@ -578,7 +578,7 @@ for (const wehrwahl of ['unentschieden', 'sieg', 'reinigen'] as const) {
       match(kartenhinweis(nordstand, [-113.77, -1875.76])?.text ?? '', /Kirche am Nordhang/);
       const amMolch = kartenhinweis(nordstand, [-366.29, -1854.65])?.text ?? '';
       match(amMolch, /nordwestlich der Kirche.*1\/2/);
-      doesNotMatch(amMolch, /Geht im Œntal vom Nordrand/);
+      doesNotMatch(amMolch, /(Geht|Halten Sie sich) im Œntal vom Nordrand/);
       strictEqual(kartenhinweis(nordstand, [662, -694]), undefined);
       const gereinigt = vermerkeBegegnung({
         ...nordstand, gereinigt: [...nordstand.gereinigt, nordmolch.id],

@@ -105,7 +105,7 @@ export function neueSpielplatzbindung(umfeld: Platzumgebung) {
 
   async function schalte(platz: Platz, letzterAuftrag: () => Promise<void>, wahl: Platzwahl): Promise<Platzwechsel> {
     if (!hatLesbareWahl()) return { ok: false, grund: 'Die Platzwahl ist gesperrt. Bitte dieses Spiel neu laden.' };
-    if (!istPlatz(platz) || platz === aktiverPlatz()) return { ok: false, grund: 'Wähle einen anderen Spielstandplatz.' };
+    if (!istPlatz(platz) || platz === aktiverPlatz()) return { ok: false, grund: 'Wählen Sie einen anderen Spielstandplatz.' };
     if (wechselt || abfahrt || laufendeSchreibungen) return { ok: false, grund: 'Es läuft noch eine Speicherung oder ein Platzwechsel.' };
     wechselt = true;
     let neuAngelegt = false;
