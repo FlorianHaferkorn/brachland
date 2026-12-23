@@ -183,6 +183,7 @@ owns: *.test.ts
 | `torfstadel-wandel.test.ts` | D674 · Heilung, fehlende Tiere, Bericht und Rast am Torfstadel. |
 | `spiegelland-weg.test.ts` | D676 · Lage an der Bernauer Achen, Gelände und fehlender Brückenbelag. |
 | `nahlaub.test.ts` | D727 · Nahes Laub fällt weg, Holz und Schatten bleiben. |
+| `bodenzeichen.test.ts` | D943 · Warnzeichen liegen am Hang auf dem Boden und decken sich mit der Trefferfläche. |
 | `kampfsicht.test.ts` | D941 · Laub und Mauer lösen sich nur vor den Kämpfenden auf. |
 | `weidensicht.test.ts` | D677 · Blick auf die Figur durch nahe Blätter der Wehrweiden. |
 | `wehrfang.test.ts` | D678 · Beide Anmarschwege mit Tierbewegung und Wassertiefen. |

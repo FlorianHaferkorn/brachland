@@ -24,7 +24,7 @@ import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueFallKachel, senkeP
 import { mitRegionslicht } from '../world/regionslicht.js';
 import { useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
-import { gibKampfsicht, KAMPFSICHT, KAMPFSICHT_AN, kampfsicht } from '../world/kampfsicht.js';
+import { gibKampfsicht, mitKampfsicht, KAMPFSICHT, KAMPFSICHT_AN, kampfsicht } from '../world/kampfsicht.js';
 import { betteWehrblockEin } from '../world/wehrblock.js';
 import { useGLTF } from '@react-three/drei';
 import { baueBewohnerzeichen, BEWOHNERZEICHEN_ANKER, BEWOHNERZEICHEN_MASS } from '../ui/bewohnerzeichen.js';
@@ -161,7 +161,7 @@ import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutz
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
-import { trittflaeche } from '../world/trittflaeche.js';
+import { trittflaeche, trittnetz } from '../world/trittflaeche.js';
 import { baueNahwasser, type Wehrwasser } from '../world/wehrwasser.js';
 import { loeseFuesse, setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
 import { PosenTraegheit, Koerperfein, sammleKnochen, elternkarte, teileClip, messeGang, type FeinEingabe } from '../figur/laufzeit.js';
@@ -210,7 +210,7 @@ import { mitZuwanderndenVorkommen, type ZuwanderndesVorkommen } from '../world/z
 import { neueAusdauer, reicht, verbrauche, schritt as ausdauerSchritt,
          KLETTERN_JE_SEK, SPRUNG_KOSTEN, type Ausdauer as Ausdauerzustand } from '../spieler/ausdauer.js';
 import { REITEN_GEHEN, REITEN_RENNEN, REIT_MAX_GRAD } from '../spiel/reiten.js';
-import { lenkeSprint, istBodensprint, GEHEN, RENNEN, SCHWERKRAFT, ABSPRUNG, KLETTERN_TEMPO, BEWEGUNG } from '../spieler/tempo.js';
+import { lenkeSprint, istBodensprint, bremseUmkreisen, GEHEN, RENNEN, SCHWERKRAFT, ABSPRUNG, KLETTERN_TEMPO, BEWEGUNG } from '../spieler/tempo.js';
 import { begrenzeFall, bodenkontakt, fallhoeheAus, fallschaden, gerolltBeiLandung, kaelteLeben, kaelteSchritt, neueKaelte } from '../spieler/bewegung.js';
 import { GLEIT_TEMPO, bremse, gleitSchritt, neuerFall, type Fall } from '../spieler/gleiten.js';
 import { neuerTauchgang, schwimmtempo, tauchgangSchritt, tauchlot, tauchschrittGrenze, tauchstartSchritt, type Tauchlage, type Tauchluft } from '../spieler/tauchen.js';
@@ -939,6 +939,9 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
     baumWindTanne.setzeRand(new THREE.Color(rand.farbe), rand.staerke * 0.2);
     baumWindNadel.setzeRand(new THREE.Color(rand.farbe), rand.staerke * 0.2);
   }, [wind, baumWind, baumWindNadel, baumWindTanne, rand]);
+  // D943: Auch Streubäume, Sträucher und Farn geben im Kampf die Sicht frei; Schatten und Fernbilder bleiben.
+  useMemo(() => { if (KAMPFSICHT_AN) for (const m of [wind, farnWind, baumWind, baumWindNadel, baumWindTanne]) mitKampfsicht(m.material); },
+    [wind, farnWind, baumWind, baumWindNadel, baumWindTanne]);
 
   // Die Strömung braucht eine Uhr. Ein Uniform je Bild ist der billigste Weg — die
   // Alternative wäre, die Geometrie zu bewegen, und das wären 200.000 Vertices.
@@ -3294,6 +3297,13 @@ function BauwerkBoden({ bauwerk, feld }: { bauwerk: Bauwerk; feld: HoehenFeld })
     klon.position.y = 0.02;
     return { objekt: klon, geometrien, materialien };
   }, [scene, b.radius, rand, bauwerk, feld, ortlicht]);
+  // D943: Der gezeichnete Boden liegt bis 20 cm über dem Gelände. Füsse, Wolf und Warnzeichen stehen auf ihm, nicht darin.
+  useLayoutEffect(() => {
+    const flaechen: THREE.BufferGeometry[] = [];
+    objekt.updateWorldMatrix(true, true);
+    objekt.traverse(o => { if (o instanceof THREE.Mesh) flaechen.push(trittnetz(o.geometry, o.matrixWorld)); });
+    return trittflaeche(feld).anmelden(flaechen, true);
+  }, [objekt, feld]);
   useEffect(() => () => {
     for (const geometrie of geometrien) geometrie.dispose();
     for (const material of materialien) material.dispose();
@@ -4713,7 +4723,7 @@ type Laufschritt = {
 
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
 function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
-                   gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
+                   gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
   wehrwasser?: Wehrwasser;
   beckenRahmen?: BeckenRahmen;
   beckenStufe?: Beckenstufe;
@@ -4757,6 +4767,8 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
   kampfSperre?: React.RefObject<boolean>;
   /** Ein Ziel ist aufgeschaltet: Der Blick gehört dem Ziel, Q/E und Ziehen drehen nicht (D168). */
   kampfZielt?: React.RefObject<boolean>;
+  /** D942: Wo das aufgeschaltete Ziel steht. */
+  kampfFigur?: React.RefObject<KampfFigur | null>;
   imKampf: boolean;
   freieKampfBewegung: React.RefObject<FreieKampfBewegung>;
   rollenzustand: React.RefObject<Rollenzustand>;
@@ -4960,8 +4972,9 @@ function Spieler({ feld, ziel, gier, neigung, schritt, kollision, ausdauer, spri
     const [fahrX, fahrZ] = gleitet && laenge < 0.05
       ? [blickX, blickZ]
       : [rohX / Math.max(1, laenge), rohZ / Math.max(1, laenge)];
-    const dx = fahrX * tempo * dt;
-    const dz = fahrZ * tempo * dt;
+    let dx = fahrX * tempo * dt, dz = fahrZ * tempo * dt;
+    const zielOrt = zielt && amBoden ? kampfFigur?.current?.fokus : null;
+    if (zielOrt) [dx, dz] = bremseUmkreisen(dx, dz, zielOrt.x - p.x, zielOrt.z - p.z, dt);
 
     // Zu steil heißt: der Schritt findet nicht statt. Nur bergauf und nur mit
     // Bodenkontakt — in der Luft steuert man frei, und bergab rutscht man eben.
@@ -6420,7 +6433,7 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     if (fokus) blickZiel.current.set(fokus.x, fokus.y, fokus.z);
     if (KAMPFSICHT_AN && !KAMERA_MESSLAUF) {
       // D941: ohne Aufschaltung zählt nur die Figur; der Gegner kommt mit der Schulterblende dazu.
-      kampfsicht.kamera = camera;
+      kampfsicht.kamera = camera; kampfsicht.bild++;
       kampfsicht.staerke += (((kf?.gegner ?? 0) > 0 ? 1 : 0) - kampfsicht.staerke) * Math.min(1, dt * KAMPFSICHT.zug);
       kampfsicht.figur.set(p.x, p.y + KAMPFSICHT.figur, p.z);
       kampfsicht.gegner.copy(kampfsicht.figur).lerp(blickZiel.current, schulter.current);
@@ -6495,7 +6508,10 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     const laenge = Math.hypot(q.x - p.x, q.y - blickY, q.z - p.z) || 1;
     const ux = (q.x - p.x) / laenge, uy = (q.y - blickY) / laenge, uz = (q.z - p.z) / laenge;
     const frei = Math.max(KAMERA_MIN, freieLaenge([p.x, blickY, p.z], [q.x, q.y, q.z], versperrt, SICHT_PUFFER));
-    kuerzung.current = kuerzungSchritt(kuerzung.current, Math.max(0, laenge - frei), dt);
+    // D943: Mit freier Sicht hält nur das Gelände die Kamera sofort auf; vor Stämmen und Mauern zieht sie weich ein.
+    const nurBoden = kampfsicht.staerke > 0.5 ? kameraVersperrt({ schiebeRaus: (x, z) => [x, z] }, (x, z) => hoeheAufFlaeche(feld, x, z)) : null;
+    kuerzung.current = kuerzungSchritt(kuerzung.current, Math.max(0, laenge - frei), dt, undefined,
+      nurBoden ? Math.max(0, laenge - Math.max(KAMERA_MIN, freieLaenge([p.x, blickY, p.z], [q.x, q.y, q.z], nurBoden, SICHT_PUFFER))) : undefined);
     const arm = laenge - Math.min(kuerzung.current, Math.max(0, laenge - KAMERA_MIN));
     if (KAMERA_MESSLAUF) {
       // Feste Kamera (Stufe 2): dieselbe Position und Brennweite wie die Blender-Szene, sonst
@@ -6538,12 +6554,13 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     // D192: Mit Versatz und mit Ziel neu prüfen — der Versatz kann die Kamera in einen Stamm schieben,
     // und ein Stamm zwischen Kamera und Ziel verdeckt den Gegner, den man lesen soll. Einziehen hart,
     // Ausfahren weich, wie oben.
-    const sollArm = armMitSicht({
+    const armFuer = (v: typeof versperrt) => armMitSicht({
       blick: [p.x, blickY, p.z], richtung: [ux, uy, uz], versatz: [sx, SCHULTER.hoch * m, sz],
       ziel: fokus ? [fokus.x, fokus.y, fokus.z] : null,
-      min: KAMERA_MIN, max: arm, versperrt,
+      min: KAMERA_MIN, max: arm, versperrt: v,
     });
-    schulterKuerzung.current = kuerzungSchritt(schulterKuerzung.current, Math.max(0, arm - sollArm), dt);
+    schulterKuerzung.current = kuerzungSchritt(schulterKuerzung.current, Math.max(0, arm - armFuer(versperrt)), dt, undefined,
+      nurBoden ? Math.max(0, arm - armFuer(nurBoden)) : undefined);
     const ra = arm - Math.min(schulterKuerzung.current, Math.max(0, arm - KAMERA_MIN));
     camera.position.set(p.x + ux * ra, blickY + uy * ra, p.z + uz * ra);
     camera.position.x += sx; camera.position.z += sz; camera.position.y += SCHULTER.hoch * m;
@@ -7226,7 +7243,7 @@ export function RegionsSzene({
                schritt={schritt} kollision={kollision} ausdauer={kraft} sprintAktiv={sprintAktiv}
                reitet={reitetRef} gleiterFrei={gleiterRef} onGleiten={onGleiten}
                anzug={anzugRef} tauchluft={tauchluft} tauchlage={tauchlage} onKoerper={onKoerper} landung={landung} luft={luft}
-               meldeRand={meldeRand} stoecke={stoecke} kampfSperre={kampfSperre} kampfZielt={kampfZielt} imKampf={!!kampfplatz}
+               meldeRand={meldeRand} stoecke={stoecke} kampfSperre={kampfSperre} kampfZielt={kampfZielt} kampfFigur={kampfFigur} imKampf={!!kampfplatz}
                sprung={spielerSprung} freieKampfBewegung={freieKampfBewegung} rollenzustand={rollenzustand} />
       {kampfplatz ? (
         // Unter `Suspense`: Der Keiler lädt sein Modell. Ohne Grenze hielte das die ganze Szene an.
@@ -7247,7 +7264,7 @@ export function RegionsSzene({
             ? freieKampfBewegung.current : null} />
       )}
       {eimer && <Eimertraeger anschluss={eimer} ziel={ref} gier={gier} schritt={schritt} kampf={kampfFigur} imKampf={!!kampfplatz}
-        hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />}
+        hoeheAn={trittflaeche(feld).hoehe} />}
       {funde.length > 0 && (
         <Fundstellen orte={funde} ziel={ref} gelesen={gelesen ?? LEER} onFund={onFund} />
       )}

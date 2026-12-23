@@ -1,5 +1,5 @@
 /** Gemeinsame Trittfläche der Figuren: Terrain und tatsächlich gezeichnete Straßen-/Gehwegdreiecke. */
-import type { BufferGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, type Matrix4 } from 'three';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 
 const modelle = new WeakMap<BufferGeometry, ReturnType<typeof indiziere>>();
@@ -61,6 +61,20 @@ export function baueWasserlot(wasser: readonly BufferGeometry[], grund: (x: numb
       watTiefe: Math.max(0, pegelY - Math.max(bodenY, trittY ?? bodenY)),
     };
   };
+}
+
+/** D943: Ein verschobenes oder gepacktes Netz als Trittfläche in Weltkoordinaten; nur Lage und Dreiecke. */
+export function trittnetz(g: BufferGeometry, matrix: Matrix4): BufferGeometry {
+  const p = g.getAttribute('position'), lage = new Float32Array(p.count * 3), e = matrix.elements;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    lage[i*3] = e[0]*x + e[4]*y + e[8]*z + e[12];
+    lage[i*3+1] = e[1]*x + e[5]*y + e[9]*z + e[13];
+    lage[i*3+2] = e[2]*x + e[6]*y + e[10]*z + e[14];
+  }
+  const aus = new BufferGeometry();
+  aus.setAttribute('position', new BufferAttribute(lage, 3)); aus.setIndex(g.index);
+  return aus;
 }
 
 function neuerBoden(feld: HoehenFeld) {

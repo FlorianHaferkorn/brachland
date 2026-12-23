@@ -116,3 +116,11 @@ export function fuehreSatz(a: Satz, g: Kaempfer, abstand: number, radius: number
   } else if (g.phase !== 'erholung') a.weite *= Math.exp(-SATZ.abkling * dt);
   return a.weite;
 }
+
+/**
+ * D799: Auf dem fein gezeichneten Fell (`tierfein`) deckt volles Leuchten die Haare zu, Kopf und Schulter werden eine Farbfläche.
+ * Die Ansage tragen dort Haltung, Bodenfächer und Richtungszeichen; das Leuchten (`glut`) färbt nur noch.
+ * D943: Im Licht von `klartag` war er mit 1,2 fast einfarbig orange oder blau; 0,25 lässt das Fell stehen und tönt noch erkennbar.
+ * D940: Beim Treffer zuckt der Wolf; ein volles Aufblitzen deckte genau diese 120 ms weiss zu (`blitz`). Beide mal Fellfarbe.
+ */
+export const IM_FELL = { glut: 0.25, blitz: 0.5 };

@@ -94,9 +94,12 @@ export function freieLaenge(a: Punkt, b: Punkt, versperrt: Versperrt, puffer = 0
 /**
  * D781: Arm einziehen hart, ausfahren weich. Gemerkt wird nur, um wie viel er gekürzt ist — so folgt
  * der Arm ohne eigenen Nachlauf, solange nichts im Weg steht.
+ * D943: Mit `hart` ist nur diese Kürzung (das Gelände) sofort fällig, der Rest zieht weich ein. Für die freie Sicht im Kampf:
+ * Der Stamm löst sich dort auf; hart eingezogen sprang die Kamera im Wald um 3,35 m in einem Bild.
  */
-export function kuerzungSchritt(kuerzung: number, soll: number, dt: number, rate = 2.5): number {
-  return soll >= kuerzung ? soll : kuerzung + (soll - kuerzung) * Math.min(1, dt * rate);
+export function kuerzungSchritt(kuerzung: number, soll: number, dt: number, rate = 2.5, hart = soll, einzug = 5): number {
+  return soll >= kuerzung ? Math.max(Math.min(hart, soll), kuerzung + (soll - kuerzung) * Math.min(1, dt * einzug))
+    : kuerzung + (soll - kuerzung) * Math.min(1, dt * rate);
 }
 
 /**
