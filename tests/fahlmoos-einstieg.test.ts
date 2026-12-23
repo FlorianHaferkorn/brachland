@@ -105,7 +105,7 @@ test('Hinterauer schickt zum Aushang und erkennt ein früher gelesenes Fragment 
 
 test('Ein früher Sieg liegt vor, während gegebene Kulturen weiter einzeln abgeholt werden', () => {
   assert.deepEqual(brut.ziel, { art: 'regent', regent: brutmutter.id });
-  assert.match(brut.text, /Brutmutter.*Westen.*Gräben.*Süden.*Moor.*hinterher wieder zu mir/);
+  assert.match(brut.text, /Brutmutter.*Westen.*Gräben.*Süden.*Moor.*mit ihr fertig sind, kommen Sie wieder zu mir/);
   assert.deepEqual(brut.belohnung, { torfkern: 1 });
   assert.deepEqual([...brutmutter.reinkulturen].sort(),
     [...Object.keys(karte.belohnung), ...Object.keys(gelege.belohnung), ...Object.keys(brut.belohnung)].sort());

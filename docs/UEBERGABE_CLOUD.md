@@ -8,6 +8,15 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 42 — Befunde des zweiten Gegenlesers (D918, D919), 23.12.2026
+
+**Commit:** Betreff „D918: Zweites Gegenlesen“. Wirkt sofort, nur Text.
+**Was sich ändert:** 19 Punkte in Aufträgen, Wegen, Gesprächen und Gegenständen. Die wichtigsten: Der Wirtschaftsweg im Fahlmoos biegt scharf rechts ab, der Hinweis sagte „geradeaus“; zur Kirche geht es hinauf; „Ein schwieriger Nachbar“ nennt wieder den Hangwald, „Eine für den Hof“ wieder das Reinigen. Vier Gesprächszeilen passten nicht zu jedem Verlauf. Beim Wart geht es zum Stollen hinauf, das stand schon in der Sprachprobe falsch.
+**Geprüft:** `make check` grün. Ein unabhängiger KI-Leser hat Richtungen und Höhen aus den Weltdaten nachgerechnet.
+**Nicht geprüft:** der Weg über den Nordhang zu Fuß. **Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:** wie Paket 40, dazu der Weg von der Kirche am Nordhang zum Nordrand nach dem Hinweis im Heft.
+**Bewusst nicht gemacht:** nichts bewusst ausgelassen.
+
 ## Paket 41 — Beschreibungen der Gegenstände (D918), 23.12.2026
 
 **Commit:** Betreff „D918: Gegenstände“. Wirkt sofort, nur Text; Werte und IDs sind gleich.

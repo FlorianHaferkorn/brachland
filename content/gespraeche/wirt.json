@@ -160,17 +160,17 @@
           "nach": "weg"
         },
         {
-          "text": "[Den Tee austrinken.]",
-          "nach": "austrinken"
+          "text": "[Nichts mehr sagen.]",
+          "nach": "schweigen"
         }
       ]
     },
-    "austrinken": {
+    "schweigen": {
       "fassungen": [
         {
           "zeilen": [
             {
-              "tut": "Er nimmt die Tasse und spült sie, obwohl noch etwas drin war."
+              "tut": "Er hängt die Jacke gerade hin und wischt weiter."
             }
           ]
         }

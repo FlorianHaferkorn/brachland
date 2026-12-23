@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "hof-tremmel",
   "titel": "Eine für den Hof",
-  "text": "Wenn Sie eh unterwegs sind: Ein Alpenmurmel hätte ich gern wieder da, ein sauberes. Nicht für den Topf! Die graben die Hänge um, und wo die graben, da rutscht nichts ab. Mein Vater hat das auch gewusst und hat sie trotzdem alle vertrieben, wegen dem bisschen Gras.",
+  "text": "Wenn Sie eh unterwegs sind: Nehmen Sie doch einem Alpenmurmel den Befall ab, dass wieder ein sauberes da ist. Nicht für den Topf! Die graben die Hänge um, und wo die graben, da rutscht nichts ab. Mein Vater hat das auch gewusst und hat sie trotzdem alle vertrieben, wegen dem bisschen Gras.",
   "ziel": { "art": "reinige", "kreatur": "alpenmurmel", "anzahl": 1 },
   "belohnung": {
     "netzschlinge": 1,

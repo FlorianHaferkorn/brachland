@@ -206,7 +206,7 @@ Auftrag `was-noch-drin-liegt`
 
 *Bekommt man die Mauer auf?*
 
-— Mit der Stange. Da ist oben ein Schlussstein, wenn der heraußen ist, geht der Rest auch. Aber die Stange hat mein Vorarbeiter mitgenommen, der sitzt jetzt am Bruchweg und kassiert von jedem, der durchwill. Der hat mir früher die Schicht eingeteilt! Schauen Sie halt einmal, ob die Mauer überhaupt noch hält. Außen herum geht es bei mir, aber da hinunter mag das Knie nicht.
+— Mit der Stange. Da ist oben ein Schlussstein, wenn der heraußen ist, geht der Rest auch. Aber die Stange hat mein Vorarbeiter mitgenommen, der sitzt jetzt am Bruchweg und kassiert von jedem, der durchwill. Der hat mir früher die Schicht eingeteilt! Schauen Sie halt einmal, ob die Mauer überhaupt noch hält. Außen herum geht es bei mir, aber da hinauf mag das Knie nicht.
 
 ## 8. Die Pegelwartin (Schlüsselszene, Trauer)
 
