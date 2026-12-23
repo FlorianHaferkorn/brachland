@@ -4049,6 +4049,41 @@ einem von zwei Läufen, ohne neues Programm; seine Ursache ist offen.
 
 1,6 Mio. Dreiecke Schatten weniger ändern den Median nicht. Dreiecke und Schatten sind am Weg also nicht die Bremse; auch ganz ohne Bäume bleiben rund 40 ms.
 
+## D1064 — Einzelproben in Hochskalierung, Verdeckung und Boden
+
+23.12.2026, 2880 × 1800, 60 W, Fremdlast 4 bis 8. `strecken.mjs --profil --zerlege --probe` ersetzt eine Stelle am laufenden Programm, je sechsmal im Wechsel mit dem Original, im Stand, ohne Bildschirmtakt. Ein
+unveränderter Fall ergibt −1,2 bis +0,6 ms. Die Werte überlappen und addieren sich nicht.
+
+**Verdeckung: Vorgabe geändert.** Ihre zwölf Proben streuen über acht Meter, in der vollen Tiefenkarte also weit auseinander. Dicht beisammen spart das am Weg 3,9 ms, an der Felsmulde 1,4. Die Proben lesen
+jetzt eine Karte mit jedem vierten Tiefenwert (`?aotiefe=1` = vorher). Bei weniger als 2400 Bildpunkten Breite bleibt die volle Karte: Mit `?skala=0.7` war der Zugriff kein Posten (0,1 ms).
+
+| | Weg | Bach | Felsmulde |
+|---|---:|---:|---:|
+| im Stand gespart, grobe Karte eingerechnet, ms | 4,2 (3,0 bis 4,7) | – | 2,2 (1,4 bis 2,5) |
+| im Gang vorher, Mittel B/s, zwei Läufe | 27,1 / 27,0 | 28,9 / 28,8 | 36,9 / 37,0 |
+| im Gang nachher | **28,1 / 28,6** | **31,0 / 30,8** | offen, beide Läufe abgebrochen |
+| Bilder über 50 ms, vorher → nachher | 43, 46 → 36, 29 | 29, 24 → 6, 6 | – |
+| Bildabstand im selben Bild, Stufen von 255 | 0,40 | 0,36 | 0,06 |
+| Bildpunkte über 4 / über 12 Stufen | 0,19 / 0,001 % | 0,10 / 0 % | 0 / 0 % |
+
+Beide Fassungen stammen aus demselben Bild (gleiche Tiefe, nur die Verdeckung neu gerechnet). Das Flimmern im Schwenk ist an Weg und Felsmulde gleich (Weg 4,22 → 4,25 und 5,12 → 5,12). Bildpaare:
+`.cache/bilder/D1064/paar-*.jpg`. An der Felsmulde blieb die Figur in beiden neuen Läufen bei −789,4/585 stehen, wie früher schon in 2 von 18 Läufen ohne diese Änderung; ob die höhere Bildrate es häufiger macht, ist offen.
+
+**Boden: ohne sichtbare Änderung nichts zu holen.**
+
+| Ersparnis in ms | Weg | Felsmulde |
+|---|---:|---:|
+| Bodenkacheln ganz weg | 12,9 | 15,8 |
+| Relief-Suche weg | 3,3 | 2,4 |
+| Detailnormalen weg | 3,2 | 3,3 |
+| zweite Scanlage weg | 0,7 | 1,7 |
+| Farbscans ohne eigene Ableitung, Korn nur wo sichtbar, Mipstufe im Relief, Filterung 4 (fünf Fälle) | −0,2 bis 0,8 | −0,4 bis 0,2 |
+
+**Hochskalierung: Vorarbeit in kleiner Auflösung verworfen.** Grenzen und vorderste Tiefe der neun Nachbarn vorab je kleinem Bildpunkt gerechnet: 26,9 statt 25,4 ms (nacheinander gemessen). Zurückgenommen.
+Der Verlauf kostet bei 70 % an der Felsmulde 4,4 ms, davon acht der neun Farbnachbarn 3,0 und vier der fünf Abgriffe im Vorbild 1,3; die Tiefennachbarn 0,2, die Schärfung 1,0. Weniger Nachbarn ändern das Bild.
+
+**Folge für D1063:** Von der Vermutung „ohne sichtbaren Verlust erreichbar“ sind 2 bis 4 ms eingelöst, die 3 bis 5 ms am Boden sind mit diesen Kürzungen widerlegt.
+
 ## D1063 — Woran die Bildzeit hängt: Bildpunkte, vor allem der Boden
 
 23.12.2026, Stand `d1da160`, `strecken.mjs --profil --zerlege --ab 1`, im Stand, volle Szene (`?stueck=1`), ohne Bildschirmtakt, höchstens zwei Bilder unterwegs, 60 W. Ein leeres Bild braucht
@@ -4097,7 +4132,7 @@ einem von zwei Läufen, ohne neues Programm; seine Ursache ist offen.
 
 **Warum die Hochskalierung bisher wenig bringt** (Felsmulde, `?skala=0.7`): 23,8 statt 26,4 ms. Das Hauptbild wird 5,6 ms billiger, die Nachbearbeitung aber von 6,6 auf 10,4 ms teurer, obwohl sie außer Verlauf und
 Ausgabe nur halb so viele Bildpunkte rechnet. Verlauf und Ausgabe kosten also rund 6 bis 7 ms (gerechnet), etwa so viel, wie alles andere spart. Der Verlauf liest je Bildpunkt der **vollen** Größe neun
-Farben und neun Tiefen aus Bildern mit 16 Bit je Kanal. Diese Vorarbeit gehört in die kleine Auflösung.
+Farben und neun Tiefen aus Bildern mit 16 Bit je Kanal. Die Vermutung, diese Vorarbeit gehöre in die kleine Auflösung, ist widerlegt, siehe D1064.
 
 ## D1062 — Höchstens zwei Bilder vor der Grafikkarte
 

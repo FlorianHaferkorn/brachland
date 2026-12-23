@@ -15,6 +15,8 @@
  *   Der Zusatz &messaniso=N in einer Variante stellt die anisotrope Filterung aller Bodenscans zur Laufzeit um.
  * --profil --rang --sonde misst echte Bildzeiten im Stand ohne Zwischenwarten: ohne je eine Familie, Boden abgewandelt, volles Bild und ein Bildpunkt.
  *   --profil --zerlege trennt die Bildzeit nach Durchgängen und Familien, in voller Auflösung und bei einem Zehntel davon (nur Geometrie und feste Kosten bleiben).
+ *   Mit --kurz nur Durchgänge in voller Größe, für alt gegen neu.
+ *   Mit --probe werden einzelne Stellen der Vollbildpässe abgeschaltet, je sechsmal im Wechsel mit dem Original: Was kostet dort wirklich? Mit --boden --ersatz <json> dasselbe für das Bodenprogramm.
  *   --ab <n> beginnt am n-ten Wegpunkt der Strecke.
  *   Mit --boden --ersatz <json> gehen eigene Fälle [[Name, [alt, neu], …], …] ins Bodenprogramm, jeder achtmal im Wechsel mit einer unveränderten Kopie.
  *   ["#filter", N] als Paar stellt dazu die anisotrope Filterung der Bodenscans auf N.
@@ -60,7 +62,7 @@ export const STRECKEN = {
 const { values: w } = parseArgs({ options: {
   port: { type: 'string', default: '4181' }, strecke: { type: 'string', multiple: true }, variante: { type: 'string', multiple: true },
   dichte: { type: 'string', default: '2' }, laeufe: { type: 'string', default: '1' }, vorlauf: { type: 'string', default: '20' }, dauer: { type: 'string', default: '20' },
-  spieler: { type: 'boolean' }, zerlege: { type: 'boolean' }, ab: { type: 'string', default: '0' }, gedeckelt: { type: 'boolean' }, fenster: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, sonde: { type: 'boolean' }, fest: { type: 'boolean' }, ersatz: { type: 'string' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
+  spieler: { type: 'boolean' }, zerlege: { type: 'boolean' }, kurz: { type: 'boolean' }, probe: { type: 'boolean' }, ab: { type: 'string', default: '0' }, gedeckelt: { type: 'boolean' }, fenster: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, sonde: { type: 'boolean' }, fest: { type: 'boolean' }, ersatz: { type: 'string' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
 } });
 const namen = w.strecke ?? Object.keys(STRECKEN);
 for (const n of namen) if (!STRECKEN[n]) throw Error('Unbekannte Strecke ' + n);
@@ -94,13 +96,13 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang, sonde, fest, e
   let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
   const s = wurzel.getState(), r = s.gl, gl = r.getContext(), info = r.info.render, pixel = new Uint8Array(4), halb = new Float32Array(4);
   let aktiv = false, bilder = 0, zeiten = {}, ohnePixel = false, amHimmel = false, kante = 1, ohneRaster = false, mitSchatten = false, frei = false;
-  const warte = () => { const t = performance.now(); r.getRenderTarget()?.texture.type === 1016 ? gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, halb) : gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return performance.now() - t; };
+  const warte = () => { const t = performance.now(); [1015, 1016].includes(r.getRenderTarget()?.texture.type) ? gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, halb) : gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return performance.now() - t; };
   const buche = (name, cpu, gpu, aufrufe, dreiecke) => { const z = zeiten[name] ??= { cpu: 0, gpu: 0, aufrufe: 0, dreiecke: 0 }; z.cpu += cpu; z.gpu += gpu; z.aufrufe += aufrufe; z.dreiecke += dreiecke; };
   const nenne = (szene, kamera) => {
     if (szene === window.__szene) return kamera === s.camera ? 'Hauptbild' : 'Spiegel';
     const u = szene.children[0]?.material?.uniforms ?? {};
     return u.uRadius ? 'Verdeckung' : u.uSchwelleHell ? 'Lichter' : u.uRichtung ? 'Weichzeichnen' : u.tHell ? 'Lichtschacht' : u.uKasten ? 'Volumennebel'
-      : u.uVorherVP ? 'Verlauf' : u.tBloom ? 'Komposition' : u.tQuelle ? 'Ausgabe' : 'Sonstiges';
+      : u.uVorherVP ? 'Verlauf' : u.tBloom ? 'Komposition' : u.tQuelle ? 'Ausgabe' : u.tTiefe && Object.keys(u).length === 3 ? 'Grobe Tiefe' : 'Sonstiges';
   };
   // gl.finish() wartet in Chrome nicht auf die GPU; nur ein Rücklesen tut es. Dafür ein eigenes Ziel mit einem Bildpunkt.
   const leseziel = gl.createFramebuffer(), lesebild = gl.createRenderbuffer(), altesBild = gl.getParameter(gl.RENDERBUFFER_BINDING), altesZiel = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
@@ -223,7 +225,7 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang, sonde, fest, e
       // Ohne Bildschirmtakt warten bis zu 30 Bilder (D1061). Wer früher zu zählen beginnt, misst noch den vorigen Fall.
       const intervall = async anzahl => { for (let i = 0; i < (spieler ? 8 : 36); i++) await new Promise(requestAnimationFrame); const t = performance.now(); for (let i = 0; i < anzahl; i++) await new Promise(requestAnimationFrame); return (performance.now() - t) / anzahl; }; // Mittel: Bei wenig CPU-Arbeit kommen Bilder stoßweise
       const liste = (bodenteile ? [null] : [null, 1]).flatMap(k => faelle2.filter(([n]) => k === null || /^(wie|ohne (Schatten|Netze|Figuren|Bäume|Häuser|Gras))/.test(n)).map(([n, f]) => [`${k === null ? 'volles Bild' : 'ein Bildpunkt'} | ${n}`, () => { mitSchatten = true; kante = k; f(); }]));
-      if (sonde === 'zerlege') { // Was hängt an Bildpunkten, was an Geometrie, was an den Durchgängen? Jeder Fall lässt etwas weg; die Ersparnisse überlappen und addieren sich nicht.
+      if (/^zerlege/.test(sonde)) { // Was hängt an Bildpunkten, was an Geometrie, was an den Durchgängen? Jeder Fall lässt etwas weg; die Ersparnisse überlappen und addieren sich nicht.
         const wirft = alle.map(([o]) => [o, o.castShadow]), dichte = s.viewport.dpr, neben = Object.keys(gesamt.zeiten).filter(n => !/^(Hauptbild|Schatten|Spiegel)$/.test(n));
         const ruhe = () => { ohnePass = null; for (const [o, an] of wirft) o.castShadow = an; stelleZurueck(); mitSchatten = true; }, nurHaupt = () => { ohnePass = n => n !== 'Hauptbild'; mitSchatten = false; };
         const grob = [['wie im Spiel', () => {}], ['gar nichts gezeichnet', () => { ohnePass = () => true; mitSchatten = false; }], ['ohne Schattenpass', () => { mitSchatten = false; }], ['ohne Hauptbild', () => { ohnePass = n => n === 'Hauptbild'; }],
@@ -231,9 +233,9 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang, sonde, fest, e
           ['ohne Boden und Nachbearbeitung', () => { ohnePass = n => neben.includes(n); aus(fam.get('Boden') ?? []); }], ['ohne Boden, Nachbearbeitung und Schattenpass', () => { ohnePass = n => neben.includes(n); mitSchatten = false; aus(fam.get('Boden') ?? []); }],
           ['Basis, zweites Mal', () => {}]];
         const je = [...fam].flatMap(([k, netze]) => [[`ohne ${k}`, () => aus(netze)], [`nur Hauptbild, nur ${k}`, () => { nurHaupt(); nurDie(new Set(netze)); }]]);
-        const voll = [...grob, ...(gesamt.zeiten.Spiegel ? [['ohne Spiegel', () => { ohnePass = n => n === 'Spiegel'; }]] : []), ...neben.map(n => [`ohne ${n}`, () => { ohnePass = q => q === n; }]), ...je,
+        const voll = sonde === 'zerlege-kurz' ? [...grob, ...neben.map(n => [`ohne ${n}`, () => { ohnePass = q => q === n; }]), ...grob.slice(0, 1)] : [...grob, ...(gesamt.zeiten.Spiegel ? [['ohne Spiegel', () => { ohnePass = n => n === 'Spiegel'; }]] : []), ...neben.map(n => [`ohne ${n}`, () => { ohnePass = q => q === n; }]), ...je,
           ...[...fam].filter(([, netze]) => netze.some(o => o.castShadow)).map(([k, netze]) => [`${k} ohne Schattenwurf`, () => { for (const o of netze) o.castShadow = false; }])];
-        const kurz = grob.filter(([n]) => /^(wie|Basis|nur Hauptbild$)/.test(n)), stufen = [[1, voll], [.7, kurz], [.5, kurz], [.1, [...grob, ...je]]];
+        const kurz = grob.filter(([n]) => /^(wie|Basis|nur Hauptbild$)/.test(n)), stufen = sonde === 'zerlege-kurz' ? [[1, voll]] : [[1, voll], [.7, kurz], [.5, kurz], [.1, [...grob, ...je]]];
         // Eigener Antrieb statt Bildschleife: Der Browser taktet leere Bilder selbst (25 ms), und ohne Takt warten 30 Bilder. Höchstens zwei Bilder sind unterwegs (wie D1062);
         // gezählt wird, was die Grafikkarte fertig meldet. Mitte aus vier Blöcken, damit eine Störung nicht den ganzen Fall verschiebt.
         const unterwegs = [], fertig = [], kanal = new MessageChannel(); let eng = true; s.internal.active = false;
@@ -242,6 +244,35 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang, sonde, fest, e
         const bis = async n => { const ziel = fertig.length + n; while (fertig.length < ziel) await new Promise(f => setTimeout(f, 4)); };
         const takte = async (vor, n) => { await bis(vor); const a = fertig.length - 1; await bis(n); const z = fertig.slice(a, a + n + 1), k = n / 4, bl = [0, 1, 2, 3].map(i => (z[(i + 1) * k] - z[i * k]) / k).sort((x, y) => x - y); return (bl[1] + bl[2]) / 2; };
         const stelleDichte = async x => { wurzel.setState({ setDpr: urDpr }); wurzel.getState().setDpr(x); wurzel.setState({ setDpr: () => {} }); await new Promise(f => setTimeout(f, 2000)); }, urDpr = s.setDpr; // sonst setzt die Leinwand die Dichte beim nächsten Rendern zurück
+        if (sonde === 'zerlege-probe') { // Einzelne Stellen der Vollbildpässe am laufenden Programm ersetzen, je sechsmal im Wechsel mit dem Original.
+          const stoff = {}, ziele = {}, huelle = r.render, geaendert = new Map(), umgestellt = new Map();
+          r.render = function (sz, k) { const n = nenne(sz, k); if (n !== 'Spiegel') { if (n !== 'Hauptbild') stoff[n] = sz.children[0].material; const z = r.getRenderTarget(); if (z) (ziele[n] ??= new Set()).add(z); } return huelle.call(this, sz, k); };
+          const ersetzt = (n, ...paare) => () => { const m = stoff[n]; if (!m) throw Error(`Durchgang fehlt: ${n}`); geaendert.set(m, m.fragmentShader); for (const [a, b] of paare) { if (!m.fragmentShader.includes(a)) throw Error(`Stelle fehlt: ${a}`); m.fragmentShader = m.fragmentShader.replace(a, () => b); } m.needsUpdate = true; };
+          const schmal = n => () => { for (const z of ziele[n]) { umgestellt.set(z, [z.texture.type, z.texture.format]); z.texture.type = 35899; z.texture.format = 1022; z.dispose(); } }; // R11F_G11F_B10F, halb so breit wie RGBA mit 16 Bit
+          const heil = () => { for (const [m, text] of geaendert) { m.fragmentShader = text; m.needsUpdate = true; } geaendert.clear(); for (const [z, [art, format]] of umgestellt) { z.texture.type = art; z.texture.format = format; z.dispose(); } umgestellt.clear(); ruhe(); };
+          const einfarbig = ['void main() {', 'void main() {\n gl_FragColor = vec4(.3, .3, .3, 5.); if (true) return;'], ohne = regel => () => { ohnePass = n => regel.test(n); };
+          frei = true; await bis(6);
+          let paar = null;
+          if (stoff['Grobe Tiefe']) { // Beide Fassungen aus demselben Bild: gleiche Tiefe, gleiche Farbe, nur die Verdeckung neu gerechnet.
+            const B = gl.drawingBufferWidth, H = gl.drawingBufferHeight, bilder = []; let aoSzene, aoKamera, aoZiel; const davor = r.render;
+            const lies = () => { const p = new Uint8Array(B * H * 4); gl.readPixels(0, 0, B, H, gl.RGBA, gl.UNSIGNED_BYTE, p); bilder.push(p); };
+            r.render = function (sz, k) { const n = nenne(sz, k), z = r.getRenderTarget(); if (n === 'Verdeckung') { aoSzene = sz; aoKamera = k; aoZiel = z; } davor.call(this, sz, k);
+              if (n !== 'Komposition' || bilder.length) return; lies(); for (const grob of [true, false]) { if (!grob) ersetzt('Verdeckung', ['texture2D(tGrob, suv).x', 'meter(suv)'])(); r.setRenderTarget(aoZiel); davor.call(this, aoSzene, aoKamera); r.setRenderTarget(z); davor.call(this, sz, k); lies(); } };
+            await bis(4); r.render = davor; heil();
+            const [grob, nochmal, voll] = bilder, alsBild = p => { const l = document.createElement('canvas'); l.width = B; l.height = H; const c = l.getContext('2d'), d = c.createImageData(B, H); for (let y = 0; y < H; y++) d.data.set(p.subarray((H - 1 - y) * B * 4, (H - y) * B * 4), y * B * 4); for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255; c.putImageData(d, 0, 0); return l.toDataURL('image/png'); };
+            const abstand = (a, b) => { let summe = 0, ueber4 = 0, ueber12 = 0, max = 0, hell = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); summe += d; ueber4 += d > 4; ueber12 += d > 12; max = Math.max(max, d); hell += a[i + 1] - b[i + 1]; } const n = a.length / 4; return `mittel ${(summe / n).toFixed(3)}, über 4: ${(ueber4 / n * 100).toFixed(2)} %, über 12: ${(ueber12 / n * 100).toFixed(3)} %, höchstens ${max}, Helligkeit ${(hell / n).toFixed(3)}`; };
+            const diff = grob.map((x, i) => i % 4 === 3 ? 255 : Math.min(255, Math.abs(x - voll[i]) * 8)); console.log(`§ Bildabstand grob gegen grob: ${abstand(grob, nochmal)}`); console.log(`§ Bildabstand grob gegen voll: ${abstand(grob, voll)}`); paar = { grob: alsBild(grob), voll: alsBild(voll), 'unterschied-mal-8': alsBild(diff) }; }
+          const proben = paar && fest ? [] : paare2 ?? [['nichts geändert (Streuung)', () => {}], ['Verdeckung weg', ohne(/^(Verdeckung|Grobe Tiefe)$/)], ...(stoff['Grobe Tiefe'] ? [['Verdeckung: volle statt grober Tiefe', () => { ersetzt('Verdeckung', ['texture2D(tGrob, suv).x', 'meter(suv)'])(); ohnePass = n => n === 'Grobe Tiefe'; }]] : []), ['Verdeckung: 6 statt 12 Proben', ersetzt('Verdeckung', ['i < 12', 'i < 6'])], ['Verdeckung: 1 statt 12 Proben', ersetzt('Verdeckung', ['i < 12', 'i < 1'])],
+            ['Verdeckung: 12 Proben dicht beisammen', ersetzt('Verdeckung', ['float r = uRadius', 'float r = .01 * uRadius'])], ['Komposition einfarbig', ersetzt('Komposition', einfarbig)], ['Hauptbild: Ziel mit 32 statt 64 Bit', schmal('Hauptbild')],
+            ['Lichter, Schacht, Weichzeichnen weg', ohne(/^(Lichter|Lichtschacht|Weichzeichnen)$/)],
+            ...(stoff.Verlauf ? [['Verlauf einfarbig', ersetzt('Verlauf', einfarbig)], ['Verlauf: 1 statt 9 Nachbarn', ersetzt('Verlauf', ['int j = -1; j <= 1', 'int j = 0; j <= 0'], ['int i = -1; i <= 1', 'int i = 0; i <= 0'])],
+              ['Verlauf: 5 statt 9 Nachbarn', ersetzt('Verlauf', ['ivec2 p = clamp(kern', 'if (i * j != 0) continue; ivec2 p = clamp(kern'])], ['Verlauf: Tiefe nur in der Mitte', ersetzt('Verlauf', ['nah = min(nah, texelFetch(tTiefe, p, 0).x);', 'if (i == 0 && j == 0) nah = texelFetch(tTiefe, p, 0).x;'])], ['Verlauf: Vorbild mit 1 statt 5 Abgriffen', ersetzt('Verlauf', ['vec3 alt = liesVerlauf(vorUv);', 'vec3 alt = texture2D(tVerlauf, vorUv).rgb;'])],
+              ['Verlauf: Gewicht ohne exp', ersetzt('Verlauf', ['float g = exp(-2.40 * dot(d, d));', 'float g = 1.0 / (1.0 + 2.4 * dot(d, d));'])], ['Verlauf: Ziele mit 32 statt 64 Bit', schmal('Verlauf')], ['Ausgabe ohne Schärfung', ersetzt('Ausgabe', ['schaerfe(tQuelle, vUv, mitte)', 'mitte'])], ['Ausgabe einfarbig', ersetzt('Ausgabe', einfarbig)]] : [])];
+          for (const [n, f, basis] of proben) { const gewinn = [], grund = [], mitte = l => (l[2] + l[3]) / 2;
+            try { for (let i = 0; i < 6; i++) { const z = {}; for (const k of i % 2 ? ['alt', 'neu'] : ['neu', 'alt']) { heil(); (k === 'neu' ? f : basis)?.(); z[k] = await takte(5, 12); } gewinn.push(z.alt - z.neu); grund.push(z.alt); } }
+            catch (e) { console.log(`§ Probe | ${n} | FEHLER ${e.message}`); continue; }
+            gewinn.sort((a, b) => a - b); grund.sort((a, b) => a - b); const text = `Probe | ${n} | Basis ${mitte(grund).toFixed(1)} | spart ${mitte(gewinn).toFixed(1)} (${gewinn[1].toFixed(1)} … ${gewinn[4].toFixed(1)})`; zeilen.push([text, 0, mitte(gewinn), 0, 0, 0]); console.log('§ ' + text); }
+          heil(); r.render = huelle; frei = eng = false; s.internal.active = true; s.invalidate(); return { ...gesamt, zeilen, abbruch, familien, paar }; }
         frei = true; for (const [, f] of voll) { ruhe(); f(); await bis(2); }
         for (const runde of [stufen, [...stufen].reverse()]) for (const [anteil, faelle3] of runde) { ruhe(); await stelleDichte(dichte * anteil);
           for (const [n, f] of runde === stufen ? faelle3 : [...faelle3].reverse()) { ruhe(); f(); const ms = await takte(5, 24), z = [`${gl.drawingBufferWidth}×${gl.drawingBufferHeight} | ${n}`, 0, ms, info.calls, info.triangles / 1e3, 0]; zeilen.push(z); console.log('§ ' + z.join(' | ')); } }
@@ -366,11 +397,12 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang, sonde, fest, e
 }
 
 async function profil(seite, name, punkte, blick, fehler) {
-  const d = await seite.evaluate(durchgaenge, [Number(w.gruppen), w.geometrie, w.boden, w.rang || w.fest || w.zerlege, w.zerlege ? 'zerlege' : w.sonde || w.fest, w.fest, w.ersatz ? JSON.parse(readFileSync(w.ersatz, 'utf8')) : null, !!w.spieler]);
+  const d = await seite.evaluate(durchgaenge, [Number(w.gruppen), w.geometrie, w.boden, w.rang || w.fest || w.zerlege, w.zerlege ? w.probe ? 'zerlege-probe' : w.kurz ? 'zerlege-kurz' : 'zerlege' : w.sonde || w.fest, w.fest, w.ersatz ? JSON.parse(readFileSync(w.ersatz, 'utf8')) : null, !!w.spieler]);
   console.log(`${name}: Bildschleife im Stand mit Warten ${d.bildMs.toFixed(1)} ms\nDurchgang | CPU ms | GPU-Rest ms | Aufrufe | Tsd. Dreiecke`);
   for (const [n, z] of Object.entries(d.zeiten)) console.log([n, z.cpu.toFixed(2), z.gpu.toFixed(2), z.aufrufe.toFixed(0), (z.dreiecke / 1e3).toFixed(0)].join(' | '));
   if (w.stand) return;
   if (w.zerlege) {
+    if (d.paar && w.bilder) for (const [n, url] of Object.entries(d.paar)) writeFileSync(`${w.bilder}/${name}-${n}.png`, Buffer.from(url.split(',')[1], 'base64'));
     console.log('Familie | Netze im Blick | Tsd. Eckpunkte | Tsd. Dreiecke | Beispiele'); for (const f of d.familien.sort((a, b) => b.dreiecke - a.dreiecke)) console.log([f.name, f.gesehen, (f.ecken / 1e3).toFixed(0), (f.dreiecke / 1e3).toFixed(0), f.beispiele].join(' | '));
     console.log('Bildgröße | Fall | ms je Bild (zwei Ablesungen) | Aufrufe | Tsd. Dreiecke');
     for (const n of [...new Set(d.zeilen.map(z => z[0]))]) { const l = d.zeilen.filter(z => z[0] === n); console.log(`${n} | ${l.map(z => z[2].toFixed(1)).join(' / ')} | ${l[0][3]} | ${l[0][4].toFixed(0)}`); }
