@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type { Taetigkeit } from '../data/schema.js';
 import { LAGE, type Gang } from '../bewohner/gang.js';
 import { HELD_KNOCHEN } from '../spieler/held.js';
-import { eimerInHand } from '../spieler/bewohnerclips.js';
+import { EIMER_LINKS, eimerInHand } from '../spieler/bewohnerclips.js';
 import { baueEimer, EIMER_HAENGT } from './Wassereimer.js';
 
 /** Näher bleibt sie stehen und sieht her. */
@@ -104,7 +104,7 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
         g.worldToLocal(hand.getWorldPosition(_h));
         e.position.set(_h.x, Math.max(.02, _h.y - EIMER_HAENGT), _h.z);
       } else {
-        e.position.set(i ? -.34 : .34, 0, -.42);
+        e.position.set(i ? (clips.taten?.schoepfen ? -EIMER_LINKS : -.34) : .34, 0, -.42);
         // D921: Beim Schöpfen nimmt sie den rechten Eimer am Griff und taucht ihn ein.
         const s = clips.taten?.schoepfen, w = !i && s && s === clips.aktiv && hand ? eimerInHand(s.time) : 0;
         if (w) { g.worldToLocal(hand!.getWorldPosition(_h)); _h.y -= EIMER_HAENGT; e.position.lerp(_h, w); }

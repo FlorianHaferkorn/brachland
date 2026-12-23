@@ -49,7 +49,7 @@ owns: *.test.ts
 | Fortbewegungs-Clips in der Laufzeit: Tempo am Aufstandspunkt, drei Gangarten, Schrittabgleich, Sprung, Lande-Rolle, Wenden im Stand (D461) | `gangclips.test.ts` → `../src/figur/fortbewegung.ts`, `sprung.ts`, `wende.ts`, `landung.ts`, `laufzeit.ts`, `../content/figurlaufzeit.json`, `../public/figuren/held/held-clips.glb` |
 | Kampfton: Bänder, Dateien, Herkunft, Tonhöhe und Pegel nach Masse, Variation (D427) | `kampfton.test.ts` → `../src/ton/kampfton.ts`, `../content/kampfton.json` |
 | Schwierigkeit prüfen (ganze Kämpfe mit Reaktionszeit) | `kampfbot.test.ts` → `../tools/kampfbot.ts` |
-| Tiere mit Gelenken (D762–D764, D840–D859, D960–D967) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
+| Tiere mit Gelenken (D762–D764, D840–D859, D960–D974) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
 | Lage des Flussvaters im Bach (D843) | `wehrlager.test.ts` | Längs im Bett, nahe der Mitte, Kopf gegen die Strömung, in sechs Richtungen. |
 | Zurückweichen vor einer Person (D844) | `zurueckweichen.test.ts` | Genau drei Schritte mit Halt dazwischen, Blick bleibt auf ihr, schräger Ausweg, ohne Platz geducktes Stehen. |
 | Brachgängerin, Spielfassung (D760) | `heldfein.test.ts` | Netze, Skelett, Frisuren, Haarbänder ohne Platten, Schattenhülle und Lidschluss der verringerten Hauptfigur. |
@@ -163,11 +163,18 @@ owns: *.test.ts
 | `hauspom.test.ts` | D365: POM-Gewicht nach Abstand/Winkel, Lagenzahl 8–24, Strahlschleife (ebene Fläche ohne Versatz, voller Versatz bei überall tief, Stufenkante getroffen), Shadertext (feste Schleifengrenze, Umleitung der Weltlage). |
 | `bodenpom.test.ts` | D559: Boden-POM — Gewicht nach Abstand, Blickhöhe und Hangneigung, Lagenzahl, Schutt tiefer als Laub/Erde, Shadertext (feste Schleifengrenze, Ableitungen vor der Verzweigung, alle drei Scan-UVs folgen). D563/D564: Schattenstrahl im Lichtpfad, Fels-Höhe triplanar, Fels-Versatz auf allen Projektionen. |
 | `volumennebel.test.ts` | D560: Nebeldichte nach der Höhenformel des Zielbilds, Henyey-Greenstein über die Kugel normiert, Shadertext (feste Schrittzahl, Schattenvergleich, Werte aus dem Zielbild). |
+| `figurgrenze.test.ts` | D735: Hüllkugel je Netz im Weltmass, Sichtprüfung vor und hinter der Kamera, Ruhe und Rückbau. |
+| `strom.test.mjs` | Akkustand und Netzteil aus festen `pmset`-Ausgaben, Schwellen für die Drosselwarnung der Messwerkzeuge. |
+| `instanzsicht.test.ts` | D736: Gekürzte Pflanzenbündel über eine volle Umdrehung: Nichts Sichtbares fehlt, Ort und Farbe bleiben zusammen, zwei wechselnde Kameras packen nicht dauernd um, Rückbau. D737: Feldprüfung gegen den Vergleich je Pflanze. |
+| `figurschatten.test.ts` | D1060: Tiefenversatz der Figuren gegen die echte Schattenkamera, Grenze und Abschaltung. |
+| `kantenglaettung.test.ts` | D739: Auswahl der Glättung, Vorgabe aus, Kantendeckung nur an ausgestanzten Karten, Schnittstelle zum three-Baustein. |
 | `hochskalierung.test.ts` | D721: Vorzeichen und Umlauf des Teilbildversatzes gegen die echte Projektion, Schalter und Mip-Makro. |
 | `bodenloch.test.ts` | D722: Nur Bodenblöcke am gebackenen Zielboden tragen das Programm mit `discard`; Blockwahl am Lochrand. |
 | `wandlage.test.ts` | D387 („Putzkorn“): rechnet mit 32-Bit-Zahlen nach, wie weit die Wandkoordinate springt, wenn die Wandnormale aus Bildschirm-Ableitungen der Weltlage kommt (2 m: über 1 m, 10 m: Dezimeter, 40 m: mehr als ein Pixel), und sperrt den Rückfall in `hausmaterial.ts`/`hauspom.ts` (Normale aus dem Eckenattribut, Flächenart gerundet, Verfallsrauschen bandbegrenzt). |
 | `fenstertiefe.test.ts` | D296: erzeugte Hausgeometrie bei 0°/37°, Fenster an allen vier Fassaden; Frontstrahlen passieren die Fassadenebene und treffen Scheiben 18 cm dahinter, schräge Strahlen die nach innen gerichtete Laibung; vollständige Attribute, endliche Normalen, keine entarteten Dreiecke, Glut nur auf Scheiben |
 | `staemme.test.ts` | G-136: Jede Blender-Szene hat Stämme im Kollisionsfeld (≥ 100, alle im Freihalte-Radius, also richtige Achsenlage), der Stauwehr-Stamm aus dem Lock-On-Video ist bekannt und verdeckt die Sicht, `public/bauten/staemme.json` passt zu den GLB |
+| `szenenkoerper.test.ts` | D944: Mauern, Felsen und Stämme der Felsmulde halten auf, der Bogen lässt durch, Wolfsplatz und Becken bleiben zu Fuss erreichbar, von der Mauerkante kommt man hinunter und im Sprung hinüber, die Kamera übergeht die Körper, `../public/bauten-ziel/koerper.json` passt zu den GLB |
+| `tragebeine.test.ts` | D945: Beine der Spielfigur stehen in `Axt_Trage`, `Messer_Trage`, `Speer_Trage` und `Idle` auf 10 und 30 % Gefälle, mit und ohne `?figurfein=0`; ohne Rücksetzung klappt ein Bein hoch |
 | `fortschritt.test.ts` | 20 Tests. Anlass: Die erste Kurve machte Kreaturen bei der Mutation **schwächer** (L13 = 184 KP, L14 = 162 KP). Hält jetzt Monotonie und die Zahl der Kämpfe je Mutation fest |
 | `ausdauer.test.ts` | 22 Tests. Hält die Kletterhöhe als **Rechnung** fest (bis D412 16/s × 2,2 m/s, seither rund 7,3/s × 1,0 m/s = 13,75 m gegen 14 m Klippe; Tempo aus `tempo.ts`, nicht mehr abgeschrieben) und die Hysterese am Nullpunkt. D412: Hysterese- und Ruheprobe laufen jetzt bis zum Nullpunkt aus der Rate (vorher feste 7 s bzw. 4 s) |
 | `bewegung.test.ts` | 62 Tests (D412, D413: +12 für Rollfenster und die Folge im Kampf). Fallschaden am Aufprall (Sprung und Gleiterlandung schadlos, 4,5 / 9,75 / 15 m, Rolle halbiert, tödlich hilft keine Rolle), Endgeschwindigkeit 53 m/s (500 m Fall in der Bildschleife nachgestellt), Kälteuhr (4 / 7 / 10 min, Ufer, Anzug, Kapelle knapp, Kirchturm ohne Anzug nicht), Tempi aus D411 (Rennen unter dem Weltrekord, Sprungweite 9,4 m), `?renntempo=` lässt nur Probewerte zu; Schema und Traglast des Tragtiers (Entwurf) |
@@ -183,6 +190,7 @@ owns: *.test.ts
 | `torfstadel-wandel.test.ts` | D674 · Heilung, fehlende Tiere, Bericht und Rast am Torfstadel. |
 | `spiegelland-weg.test.ts` | D676 · Lage an der Bernauer Achen, Gelände und fehlender Brückenbelag. |
 | `nahlaub.test.ts` | D727 · Nahes Laub fällt weg, Holz und Schatten bleiben. |
+| `bodenzeichen.test.ts` | D943 · Warnzeichen liegen am Hang auf dem Boden und decken sich mit der Trefferfläche. |
 | `kampfsicht.test.ts` | D941 · Laub und Mauer lösen sich nur vor den Kämpfenden auf. |
 | `weidensicht.test.ts` | D677 · Blick auf die Figur durch nahe Blätter der Wehrweiden. |
 | `wehrfang.test.ts` | D678 · Beide Anmarschwege mit Tierbewegung und Wassertiefen. |
@@ -248,7 +256,7 @@ owns: *.test.ts
 | `endwirt-abnahme.test.mjs` | Endwirt-Prüfer mit bestätigter Zielaufschaltung, Siegmeldung, Schreibung beim Rückzug, geschütztem Platz und V1-Archivmigration. Läuft in `npm test` ohne Browser. |
 | `altstaende.test.mjs` | D712 · Lesbare frühere Spielstände, neue Versionen und konkurrierender Import oder Neustart. |
 | `spielweg.test.mjs` | D644 · Eingaben im Browsergang, Lesehalte, Kurs- und Stillstandskontrolle. |
-| `oental-antritt.test.ts` | D644 · Gelände, begehbare Korridore und Reihenfolge der Interaktionen im Œntal. |
+| `oental-antritt.test.ts` | D644 · Gelände, begehbare Korridore und Reihenfolge der Interaktionen im Œntal; Hang, Wasser und Hindernisse an Plätzen und Wegen der Leute am Bach (D877). |
 | `torfspur.test.mjs` | D618 · Zuordnung von Bildzeiten zu Geländegrenzen und Schreibvorgängen. |
 | `fahlmoos-heilweg.test.ts` | D613 · Früher Kartenfund, früher Sieg, Abholungen bei Hinterauer und Rückkehr. |
 | `auftragspeilung.test.ts` | D613 · Abholbereite Aufträge und Kartenwechsel. |
@@ -296,13 +304,18 @@ owns: *.test.ts
 | `spielplatzwechsel.test.ts` | D648 · Belegte Plätze, Schreibfolge, Rast, Fehlversuche und Neustart. |
 | `menueUnterseiten.test.ts` | D647 · Reiterwechsel, Eingabefokus und Rückfragen der Unterseiten. |
 | `material.test.ts` | D882: Material nur von Getöteten, fester Wurf je Tier, Rate am echten Bestand, beide Wege zahlen etwas aus. |
+| `verhaertete.test.ts` | D898: Plätze im Tal frei und zu Fuß erreichbar, Marke greift nur mit Reinkultur, Härtling nur vom Getöteten, Speicherrunde. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
-| `testlauf_test.py` | D880: Der Prüflauf verschluckt keinen Fehler und lässt keinen Befehl aus. |
+| `testlauf_test.py` | D880, D892: Der Prüflauf verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
+| `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
+| `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |
+| `hausmessung.test.ts` | D893: Umgedrehte Flächen fallen auf, sich berührende Körper nicht; die Lochprobe sieht fehlende Wände und Dächer. |
 | `beutelZeilen.test.ts` | Beutelbeschreibungen bleiben am Anfang und Ende zwischen ganzen Schriftzeilen. |
 | `beutelkontext.test.ts` | Gegenstandstexte gegen Rundenkampf, Schmiede, Traversal und reine Funddaten. |
 | `kartenlayout.test.ts` | D632 · Text und Legende auf kleinen Karten, Reiter, Fokus und Scrollschritte. |
 | `klanglage.test.ts` | D821 · Ortsklang je Biom und Tageszeit, Schrittfolge, Regler, Untertitel-Sperrzeit. |
 | `stuecklage.test.ts` | D824 · Felsmulde passt zur Ortsakte, Ereignisse des Wolfs, Dorfklang. |
+| `gespraechsbild.test.ts` | D825 · Gegenüber und Begleiter liegen neben dem Gesprächsfenster. |
 | `torfanlauf.test.mjs` | D633 · Ortsfenster, Zeitbezug und Kontrollläufe auf Weg 40. |
 | `talwandel-rast.test.ts` | D605 · Abbruch und Wiederholung der Rast, Autosave während des Schreibens, Altstand und Fehlerfälle. |
 | `wiederaufnahme.test.ts` | D603 und D608 · Veraltete Verläufe, Dokumentwechsel, Reiseabsicht, Region vor dem Spielimport, Editor, Altstand, Rast, Lesefehler, Adressvorrang und Vorladen beim Leerstart. |

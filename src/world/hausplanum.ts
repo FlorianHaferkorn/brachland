@@ -74,6 +74,15 @@ export function abstandZumRing(x: number, z: number, ring: Ring): number {
   return innen ? 0 : Math.sqrt(d2);
 }
 
+/** Bauplatz mit Hüllrechteck. Es schließt ferne Grundrisse aus, bevor `abstandZumRing` jede Wand rechnet (D897). */
+interface Eimerplatz extends Hausplatz { x0: number; x1: number; z0: number; z1: number }
+
+/** Sicher weiter weg als `d`: Der Abstand zum Hüllrechteck ist nie größer als der zum Grundriss. */
+function weiterAls(p: Eimerplatz, x: number, z: number, d: number): boolean {
+  const dx = Math.max(p.x0 - x, 0, x - p.x1), dz = Math.max(p.z0 - z, 0, z - p.z1), r = d + 1e-6;
+  return dx * dx + dz * dz > r * r;
+}
+
 export function baueHausplanum(
   ringe: readonly { ring: Ring; punkte: Weltdaten['gebaeude'][number]['punkte'] }[],
   natur: Hoehe,
@@ -83,7 +92,7 @@ export function baueHausplanum(
   grenze: Hoehe = () => Infinity,
 ): Hausplanum {
   const plaetze = new Map<unknown, Hausplatz>();
-  const eimer = new Map<number, Hausplatz[]>();
+  const eimer = new Map<number, Eimerplatz[]>();
   const schluessel = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
   for (const { ring, punkte } of ringe) {
     if (ring.length < 4) continue;
@@ -100,13 +109,14 @@ export function baueHausplanum(
     }
     if (!(gewicht > 0) || !Number.isFinite(summe)) continue;
     const y = summe / gewicht;
-    const platz: Hausplatz = { ring, y, ueberTiefstem: y - tief,
-      weite: RAND + Math.max(AUSLAUF_MIN, Math.min(AUSLAUF_MAX, AUSLAUF * Math.max(hoch - y, y - tief))) };
-    plaetze.set(punkte, platz);
     const xs = ring.map(q => q[0]), zs = ring.map(q => q[1]);
-    const i1 = Math.floor((Math.max(...xs) + platz.weite) / ZELLE), j1 = Math.floor((Math.max(...zs) + platz.weite) / ZELLE);
-    for (let i = Math.floor((Math.min(...xs) - platz.weite) / ZELLE); i <= i1; i++)
-      for (let j = Math.floor((Math.min(...zs) - platz.weite) / ZELLE); j <= j1; j++) {
+    const platz: Eimerplatz = { ring, y, ueberTiefstem: y - tief,
+      weite: RAND + Math.max(AUSLAUF_MIN, Math.min(AUSLAUF_MAX, AUSLAUF * Math.max(hoch - y, y - tief))),
+      x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+    plaetze.set(punkte, platz);
+    const i1 = Math.floor((platz.x1 + platz.weite) / ZELLE), j1 = Math.floor((platz.z1 + platz.weite) / ZELLE);
+    for (let i = Math.floor((platz.x0 - platz.weite) / ZELLE); i <= i1; i++)
+      for (let j = Math.floor((platz.z0 - platz.weite) / ZELLE); j <= j1; j++) {
         const s = schluessel(i, j), liste = eimer.get(s);
         if (liste) liste.push(platz); else eimer.set(s, [platz]);
       }
@@ -116,7 +126,8 @@ export function baueHausplanum(
     natur,
     wandabstand: (x, z) => {
       let d = Infinity;
-      for (const p of eimer.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE))) ?? []) d = Math.min(d, abstandZumRing(x, z, p.ring));
+      for (const p of eimer.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE))) ?? [])
+        if (!weiterAls(p, x, z, d)) d = Math.min(d, abstandZumRing(x, z, p.ring));
       return d;
     },
     platz: punkte => plaetze.get(punkte),
@@ -126,6 +137,7 @@ export function baueHausplanum(
       // Nachbarn teilen sich den Übergang nach Nähe. An der eigenen Wand zählt nur das eigene Haus.
       let wirkung = 0, summe = 0, gewicht = 0;
       for (const p of liste) {
+        if (weiterAls(p, x, z, p.weite)) continue;
         const d = abstandZumRing(x, z, p.ring);
         if (d >= p.weite) continue;
         const w = 1 - weich((d - RAND) / (p.weite - RAND)), g = w / (.02 + d * d);
@@ -152,14 +164,21 @@ export function baueWegabstand(wege: readonly { punkte: Ring; halb: number }[]):
         if (liste) liste.push(stueck); else eimer.set(s, [stueck]);
       }
   }
+  // `hoehe` fragt dieselbe Stelle zweimal hintereinander (Formbarkeit und Grenze), darum der eine gemerkte Wert (D897).
+  let altX = NaN, altZ = NaN, alt = Infinity;
   return (x, z) => {
+    if (x === altX && z === altZ) return alt;
     let f = Infinity;
     for (const [ax, az, dx, dz, halb] of eimer.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE))) ?? []) {
       const l2 = dx * dx + dz * dz, t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
-      f = Math.min(f, Math.max(0, Math.hypot(x - ax - dx * t, z - az - dz * t) - halb));
+      // Weiter weg als der bisher nächste Weg oder die Reichweite: ändert das Ergebnis nicht.
+      const ex = x - ax - dx * t, ez = z - az - dz * t, r = Math.min(f, WEG_REICHWEITE) + halb + 1e-6;
+      if (ex * ex + ez * ez > r * r) continue;
+      f = Math.min(f, Math.max(0, Math.hypot(ex, ez) - halb));
       if (!f) break;
     }
-    return f < WEG_REICHWEITE ? f : Infinity;
+    altX = x; altZ = z;
+    return alt = f < WEG_REICHWEITE ? f : Infinity;
   };
 }
 
@@ -182,7 +201,11 @@ export function baueWeltplanum(
     x1: nah.ursprung[0] + (nah.breite - 1) * nah.schritt, z1: nah.ursprung[1] + (nah.tiefe - 1) * nah.schritt };
   const formbar = (x: number, z: number) => {
     let f = 1;
-    for (const k of kreise) f = Math.min(f, weich((Math.hypot(x - k.x, z - k.z) - k.r) / 6));
+    for (const k of kreise) {
+      // Ab 6 m außerhalb zählt ein Kreis voll mit 1; die Wurzel lohnt erst darunter (D897).
+      const dx = x - k.x, dz = z - k.z, r = k.r + 6 + 1e-6;
+      if (dx * dx + dz * dz < r * r) f = Math.min(f, weich((Math.hypot(dx, dz) - k.r) / 6));
+    }
     if (raster) f = Math.min(f, weich(Math.max(raster.x0 - x, x - raster.x1, raster.z0 - z, z - raster.z1) / 6));
     if (!f) return 0;
     const q = wasser.querAn(x, z, 5);

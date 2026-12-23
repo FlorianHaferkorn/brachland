@@ -1,22 +1,24 @@
+import { TAA_AN } from './echt.js';
 import { Vector3, type Camera, type Material, type MeshStandardMaterial, type Object3D } from 'three';
 
 /**
  * D941: Freie Sicht im Kampf. In der Felsmulde stehen Bäume, Efeu und Mauer enger als der Kameraarm lang ist: In vier Filmen
  * lag in 54–89 % der Proben Laub, Ast oder Mauer vor Wolf oder Figur (Laubkarten samt ihren Löchern gezählt), mit beiden Kameras. Näher heranfahren hilft
  * gegen Stämme, nicht gegen Laub. Darum löst sich auf, was **vor** Figur und Gegner steht: ein weicher Schlauch um die Strecke
- * zwischen beiden, dazu alles unmittelbar am Auge. Nur das Farbbild; Schatten, Spiegelung und Kollision bleiben ganz.
- * Radien sind Meter in der Tiefe der Kämpfenden, also im Bild überall gleich breit.
+ * zwischen beiden, dazu alles bis etwa 3 m vor dem Auge (D944, vorher 1,9: ein Stamm 1 m vor der Kamera schwärzte das halbe Bild). Nur das Farbbild; Schatten, Spiegelung und Kollision bleiben ganz.
+ * Radien sind Meter in der Tiefe der Kämpfenden, also im Bild überall gleich breit. Die Vorgabe des Spiels glättet keine Kanten:
+ * Das Punktraster bleibt sichtbar, darum ist der Rand nur 0,3 m breit (D943, vorher 0,75). Mit TAA wechselt es je Bild und mittelt sich.
  */
 export const KAMPFSICHT = {
-  innen: 1.15, aussen: 1.9, davorAb: 0.45, davorGanz: 1.1, augeGanz: 0.9, augeAb: 1.9,
+  innen: 1.15, aussen: 1.45, davorAb: 0.45, davorGanz: 1.1, augeGanz: 1.6, augeAb: 3,
   /** Mitte des Körpers über dem Boden. */
   figur: 0.95, zug: 3,
 } as const;
 export const KAMPFSICHT_AN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kampfsicht') === '1';
 
 /** Von der Kamera je Bild gesetzt: Mitte der Figur, Mitte des Gegners (ohne Ziel dieselbe Stelle), Stärke 0…1. */
-export const kampfsicht: { kamera: Camera | null; staerke: number; figur: Vector3; gegner: Vector3 } =
-  { kamera: null, staerke: 0, figur: new Vector3(), gegner: new Vector3() };
+export const kampfsicht: { kamera: Camera | null; staerke: number; bild: number; figur: Vector3; gegner: Vector3 } =
+  { kamera: null, staerke: 0, bild: 0, figur: new Vector3(), gegner: new Vector3() };
 
 const k = KAMPFSICHT, z = (n: number) => n.toFixed(3);
 export const KAMPFSICHT_GLSL = /* glsl */ `
@@ -28,7 +30,7 @@ export const KAMPFSICHT_GLSL = /* glsl */ `
     float ksSchlauch = (1.0 - smoothstep(${z(k.innen)}, ${z(k.aussen)}, length(ksStrahl - ksT * ksAchse) * ksTiefe))
       * smoothstep(${z(k.davorAb)}, ${z(k.davorGanz)}, ksDavor);
     float ksAuge = 1.0 - smoothstep(${z(k.augeGanz)}, ${z(k.augeAb)}, length(vViewPosition));
-    if (uKampfsicht * max(ksSchlauch, ksAuge) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+    if (uKampfsicht * max(ksSchlauch, ksAuge) > fract(52.9829189 * fract(dot(gl_FragCoord.xy + uKampfBild, vec2(0.06711056, 0.00583715))))) discard;
   }
 `;
 
@@ -44,20 +46,21 @@ const fertig = new WeakSet<Material>();
 export function mitKampfsicht(material: MeshStandardMaterial): void {
   if (fertig.has(material)) return;
   fertig.add(material);
-  const a = new Vector3(), b = new Vector3(), staerke = { value: 0 };
+  const a = new Vector3(), b = new Vector3(), staerke = { value: 0 }, bild = { value: 0 };
   const zeichne = material.onBeforeRender;
   material.onBeforeRender = function (gl, szene, kamera, geo, objekt, gruppe) {
     zeichne.call(this, gl, szene, kamera, geo, objekt, gruppe);
     // Jeder Durchgang bekommt seinen eigenen Wert: Die Spiegelkamera sieht den Baum ganz.
+    bild.value = TAA_AN ? (kampfsicht.bild % 8) * 5.588238 : 0;
     staerke.value = kamera === kampfsicht.kamera && kampfsicht.staerke > 0.001
       && insBild(kampfsicht.figur, kamera, a) && insBild(kampfsicht.gegner, kamera, b) ? kampfsicht.staerke : 0;
   };
   const vorher = material.onBeforeCompile, schluessel = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => schluessel + '-kampfsicht-1';
+  material.customProgramCacheKey = () => schluessel + '-kampfsicht-3';
   material.onBeforeCompile = function (shader, gl) {
     vorher.call(this, shader, gl);
-    shader.uniforms.uKampfA = { value: a }; shader.uniforms.uKampfB = { value: b }; shader.uniforms.uKampfsicht = staerke;
-    shader.fragmentShader = 'uniform vec3 uKampfA, uKampfB;\nuniform float uKampfsicht;\n'
+    shader.uniforms.uKampfA = { value: a }; shader.uniforms.uKampfB = { value: b }; shader.uniforms.uKampfsicht = staerke; shader.uniforms.uKampfBild = bild;
+    shader.fragmentShader = 'uniform vec3 uKampfA, uKampfB;\nuniform float uKampfsicht, uKampfBild;\n'
       + shader.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + KAMPFSICHT_GLSL);
   };
   material.needsUpdate = true;

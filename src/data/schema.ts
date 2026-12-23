@@ -2015,6 +2015,26 @@ export type Nahhoehen = z.infer<typeof Nahhoehen>;
  * über Gelände, Licht oder ein Fundstück. **Nur Datum** — das Spiel setzt den Verhärteten noch nicht; das Fundstück
  * (`fragment`) liegt wie jedes andere in der Welt.
  */
+/** Verhärtete an festen Plätzen (D898), Regeln in `src/spiel/verhaertete.ts`. */
+export const Verhaerteter = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  region: z.string(),
+  kreatur: z.string(),
+  /** Kampfwerte im Echtzeitkampf. Kreaturen ohne Gegnerart können hier nicht stehen. */
+  gegnerart: z.enum(['keiler', 'grathorn', 'wolf', 'fuchs', 'gams']),
+  stufe: z.number().int().min(1).max(40),
+  ort: z.tuple([z.number(), z.number()]),
+  blick: z.number(),
+  /** Verborgener Ort der Region oder `uferweg` (D380). */
+  platz: z.string(),
+  /** Faktoren auf Leben, Haltung und Schaden seiner Art. */
+  leben: z.number().min(1).max(4),
+  schaden: z.number().min(1).max(2),
+}).strict();
+export type Verhaerteter = z.infer<typeof Verhaerteter>;
+export const Verhaertete = z.array(Verhaerteter)
+  .refine(a => new Set(a.map(v => v.id)).size === a.length, 'IDs der Verhärteten sind eindeutig');
+
 const VerborgenerOrt = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string().max(40),
@@ -2243,6 +2263,7 @@ export const ReinigenDaten = z.object({
   schwelle: z.number().gt(0).max(1).describe('Lebensanteil, über dem die Marke nicht greift (1 = keine Schwelle)'),
   wundAb: z.number().min(0).max(1).describe('Lebensanteil, ab dem das Ziel auch in der Erholung greifbar ist'),
   halten: z.number().nonnegative().describe('Sekunden, die die Marke ein gegriffenes Ziel am Boden hält (Betäubte zusätzlich den Rest ihrer Betäubung)'),
+  haltenRudel: z.number().positive().describe('D896: höchstens so lange, solange noch ein anderer Gegner kämpft — der Griff muss in die Atempause der Meute passen'),
   loesen: z.number().nonnegative().describe('Sekunden vom Entschluss zu lösen bis die Spielerin frei ist'),
   nachhall: z.number().nonnegative().describe('Sekunden, die ein gehaltenes Ziel nach einem Abbruch höchstens noch benommen bleibt'),
   behaltBeiTreffer: z.number().min(0).max(1).describe('Anteil des Fortschritts, der einen Treffer übersteht'),
@@ -2540,6 +2561,8 @@ export const Bewegung = z.object({
   }).strict().refine(l => l.rennen > l.gehen, 'Rennen muss schneller sein als der Laufschritt')
     .refine(l => l.rennenProbe.includes(l.rennen), 'rennenProbe enthält den Standard nicht')
     .refine(l => l.rennenProbe.every(r => r > l.gehen), 'ein Probewert liegt nicht über dem Laufschritt'),
+  /** D942: Wie schnell die Figur ein aufgeschaltetes Ziel höchstens umrundet; darunter gilt `mindest` in m/s. */
+  umkreisen: z.object({ gradJeSekunde: z.number().positive().max(360), mindest: Tempo, ...Benannt }).strict(),
   reiten: z.object({ gehen: Tempo, rennen: Tempo, ...Benannt }).strict()
     .refine(r => r.rennen > r.gehen, 'Reiten im Galopp muss schneller sein als im Schritt'),
   klettern: z.object({

@@ -14,11 +14,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import testlauf  # noqa: E402
 
 
-def starte(kette: str, tore: dict[str, str] | None = None, grenze: float = 30, zeiten: str | None = None) -> tuple[int, str, list[str]]:
+def starte(kette: str, tore: dict[str, str] | None = None, grenze: float = 30, zeiten: str | None = None,
+           dateien: tuple[str, ...] = ()) -> tuple[int, str, list[str]]:
     tore = tore or {}
     with tempfile.TemporaryDirectory() as ordner:
         wurzel = Path(ordner)
         (wurzel / 'package.json').write_text(json.dumps({'scripts': {'test': kette, **tore}}), encoding='utf-8')
+        for datei in dateien:
+            (wurzel / datei).parent.mkdir(parents=True, exist_ok=True)
+            (wurzel / datei).write_text('', encoding='utf-8')
         ablage = wurzel / 'cache' / 'zeiten.json'
         if zeiten is not None:
             ablage.parent.mkdir()
@@ -59,6 +63,13 @@ class Testlauf(unittest.TestCase):
 
     def test_doppelter_befehl_faellt_auf(self) -> None:
         self.assertEqual(starte('true && true')[0], 1)
+
+    def test_testdatei_ohne_platz_in_der_kette_faellt_auf(self) -> None:
+        dateien = ('tests/da.test.ts', 'tests/da.test.mjs', 'tests/unter/weg.test.ts', 'tests/weg_test.py', 'tests/helfer.ts')
+        code, aus, spur = starte('echo tests/da.test.ts D1 >> spur && true tests/da.test.mjs', dateien=dateien)
+        self.assertEqual((code, spur), (1, []))
+        self.assertEqual([z.strip() for z in aus.splitlines()[1:]], ['tests/unter/weg.test.ts', 'tests/weg_test.py'])
+        self.assertEqual(starte('true tests/da.test.ts', dateien=('tests/da.test.ts',))[0], 0)
 
     def test_kaputte_zeitendatei_stoert_nicht(self) -> None:
         self.assertEqual(starte('true', zeiten='{kaputt')[0], 0)

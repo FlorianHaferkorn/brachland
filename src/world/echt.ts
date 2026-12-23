@@ -7,6 +7,7 @@
  * die Einzelschalter erlauben den Vergleich Stück für Stück.
  */
 import { waehleZielort } from '../spiel/zielort.js';
+import { KANTEN } from './kantenglaettung.js';
 
 const { parameter: suche, ort: zielort } = waehleZielort(typeof location === 'undefined' ? '' : location.search);
 const an = (name: string) => suche.get(name) === '1';
@@ -391,6 +392,7 @@ export const MSAA: number = (() => {
   const n = roh === null ? NaN : Number(roh);
   if ([0, 2, 4, 8].includes(n)) return n;
   // D450: In der Zielbild-Felsmulde glättet TAA allein — MSAA 4× kostete dort 4 B/s (19 → 23 am M1, 1920×1080)
+  if (KANTEN.msaa) return KANTEN.msaa; // D739: `?kanten=msaa2|msaa4`
   return ECHT && !(LOOK_FELS_AN && TAA_AN) ? 4 : 0;
 })();
 

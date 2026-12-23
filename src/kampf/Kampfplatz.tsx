@@ -32,6 +32,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
   SPIELERIN, UEBUNGSGEGNER, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
   puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
@@ -45,7 +46,7 @@ import { drueckeReinigen, rolleImGriff, reinigenLage, GRIFF_MELDUNG } from './ma
 import { kampfbericht, KREATUR_DER_ART, type Kampfbericht } from './kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from './kampfabschluss.js';
 import { neuerWildrueckzug } from './wildrueckzug.js';
-import { WACHCLIP, fuehreSatz, neuerSatz, wachBild, zuckStaerke, ZUCKEN, type Satz, type Wachbild } from './wachclip.js';
+import { WACHCLIP, fuehreSatz, IM_FELL, neuerSatz, wachBild, zuckStaerke, ZUCKEN, type Satz, type Wachbild } from './wachclip.js';
 import { useMarionette } from '../scenes/Marionette.js';
 import { useGelenktier } from '../scenes/Gelenktier.js';
 import { MOLCH, molchTat } from '../world/molch-bewegung.js';
@@ -57,7 +58,8 @@ import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js
 import { PALETTE } from '../world/palette.js';
 import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
 import type { Kollisionsfeld } from '../spieler/kollision.js';
-import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
+import type { HoehenFeld } from '../world/lod.js';
+import { trittflaeche } from '../world/trittflaeche.js';
 import type { KampfStand } from '../ui/Kampfanzeige.js';
 import { kreaturGeometrie, baueAnbau, saatAusId, wolfFell } from '../world/kreaturgestalt.js';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -331,35 +333,14 @@ const FARBE = {
   faecher: new THREE.Color('#d9d2c2'),
 };
 
-/** Ein Kreisausschnitt flach am Boden, Spitze im Ursprung, Mitte in Blickrichtung (−Z). */
-function faecher(radius: number, halbwinkel: number): THREE.BufferGeometry {
-  const g = new THREE.CircleGeometry(radius, 28, Math.PI / 2 - halbwinkel, 2 * halbwinkel);
-  g.rotateX(-Math.PI / 2);
-  return g;
-}
-
 /**
- * Der Fächer eines bestimmten Schlags (D171): Stich schmal und lang, Querhieb breit. Je Schlag
- * einmal gebaut; bis zum Kapselrand eines Menschen gezeichnet, wie das Tor misst.
+ * Der Fächer eines bestimmten Schlags (D171): Stich schmal und lang, Querhieb breit. Bis zum Kapselrand eines Menschen
+ * gezeichnet, wie das Tor misst; seit D943 folgt er dem Gelände.
  */
-const FAECHER = new WeakMap<Schlag, THREE.BufferGeometry>();
-function faecherFuer(s: Schlag): THREE.BufferGeometry {
-  let g = FAECHER.get(s);
-  if (!g) { g = faecher(s.reichweite + SPIELERIN.radius, s.halbwinkel); FAECHER.set(s, g); }
-  return g;
+function legeFaecher(netz: THREE.BufferGeometry, s: Schlag, ort: { x: number; y: number; z: number }, blick: number, hoeheAn: (x: number, z: number) => number): void {
+  legeBodenzeichen(netz, 0, s.reichweite + SPIELERIN.radius, -s.halbwinkel, s.halbwinkel, ort, blick, hoeheAn);
 }
-
-/**
- * D417: Bogen des Reinigungsfortschritts, flach am Boden, beginnend vorn (−Z), im Uhrzeigersinn von oben.
- * In 48 Schritten gebaut und behalten — eine neue Geometrie je Bild kostete das Handy (Stack-Regel).
- */
-const BOEGEN: THREE.RingGeometry[] = [];
-function fortschrittsBogen(f: number): THREE.RingGeometry {
-  const i = Math.max(1, Math.min(48, Math.round(f * 48)));
-  let g = BOEGEN[i];
-  if (!g) { g = new THREE.RingGeometry(0.88, 1, Math.max(3, i), 1, Math.PI / 2, -(i / 48) * Math.PI * 2); g.rotateX(-Math.PI / 2); BOEGEN[i] = g; }
-  return g;
-}
+const faecherNetz = () => bodenzeichenNetz(6, 28);
 /** D417: Ein Gereinigter steht erst still, dann geht er im Schritt davon (Reinigen v1 §2: „aus dem Kampf“). */
 const ABGANG = { warten: 0.9, tempo: 1.1, weit: 14 };
 
@@ -596,7 +577,7 @@ function steilsteStelle(feld: HoehenFeld, x: number, z: number, blick: number): 
   let beste = { x: x + fx * 5, z: z + fz * 5, quer: 0 };
   for (let d = 3.5; d <= 6; d += 0.5) for (let q = -3; q <= -0.5; q += 0.5) {
     const px = x + fx * d + rx * q, pz = z + fz * d + rz * q;
-    const quer = (hoeheAufFlaeche(feld, px + rx * 0.6, pz + rz * 0.6) - hoeheAufFlaeche(feld, px - rx * 0.6, pz - rz * 0.6)) / 1.2;
+    const quer = (trittflaeche(feld).hoehe(px + rx * 0.6, pz + rz * 0.6) - trittflaeche(feld).hoehe(px - rx * 0.6, pz - rz * 0.6)) / 1.2;
     if (Math.abs(quer) > Math.abs(beste.quer)) beste = { x: px, z: pz, quer };
   }
   return beste;
@@ -938,7 +919,6 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const werte = GEGNER_WERTE[gewaehlt];
       const leib = leiber[art] ?? null;
       const vorlage = rigs[art];
-      const bogenGeo = faecherFuer(werte.schlag);
       const gruppe = new THREE.Group();
       const leibGruppe = new THREE.Group();
       let koerper: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
@@ -964,11 +944,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       }
       koerper.castShadow = true; koerper.receiveShadow = true;
       if (!rig) leibGruppe.add(koerper);
-      const bogen = new THREE.Mesh(bogenGeo, new THREE.MeshBasicMaterial({
+      const bogen = new THREE.Mesh(faecherNetz(), new THREE.MeshBasicMaterial({
         color: FARBE.telegraf, transparent: true, opacity: 0, depthWrite: false,
       }));
-      bogen.position.y = 0.06;
-      bogen.renderOrder = 2;
+      bogen.renderOrder = 2; bogen.frustumCulled = false;
       const kranz = new THREE.Group();
       const rauteMat = new THREE.MeshBasicMaterial({ color: '#f3f0e6' });
       for (let k = 0; k < 3; k++) {
@@ -987,10 +966,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     }
     // Der Fächer der Spielerin: sichtbar im Vorlauf blass, im Aktiven hell.
     const schwung = new THREE.Mesh(
-      faecherFuer(WAFFEN.klinge.schlag),
+      faecherNetz(),
       new THREE.MeshBasicMaterial({ color: FARBE.faecher, transparent: true, opacity: 0, depthWrite: false }),
     );
-    schwung.renderOrder = 2;
+    schwung.renderOrder = 2; schwung.frustumCulled = false;
     wurzel.add(schwung);
     // Die Zielmarke über dem aufgeschalteten Gegner.
     const marke = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0),
@@ -1000,12 +979,11 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // D417: Das Zeichen der Marke am Boden um das greifbare Tier — ein dünner Ring in der einen
     // Signalfarbe (`PALETTE.befall.signal`, dieselbe wie die Zielmarke), nicht am Tier selbst. Darin ein
     // Bogen für den Fortschritt der Reinigung (je 1/48 einmal gebaut, nicht je Bild).
-    const ringGeo = new THREE.RingGeometry(0.93, 1, 56); ringGeo.rotateX(-Math.PI / 2);
     const signal = PALETTE.befall.signal;
-    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: signal, transparent: true, opacity: 0, depthWrite: false }));
-    ring.renderOrder = 2; ring.visible = false;
-    const bogen = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: signal, transparent: true, opacity: 0.7, depthWrite: false }));
-    bogen.renderOrder = 3; bogen.visible = false;
+    const ring = new THREE.Mesh(bodenzeichenNetz(1, 56), new THREE.MeshBasicMaterial({ color: signal, transparent: true, opacity: 0, depthWrite: false }));
+    ring.renderOrder = 2; ring.visible = false; ring.frustumCulled = false;
+    const bogen = new THREE.Mesh(bodenzeichenNetz(1, 48), new THREE.MeshBasicMaterial({ color: signal, transparent: true, opacity: 0.7, depthWrite: false }));
+    bogen.renderOrder = 3; bogen.visible = false; bogen.frustumCulled = false;
     wurzel.add(ring, bogen);
     // D190: Elementwirkung sichtbar (Tropfen / Staub, Ring am Boden).
     const spritzer = baueSpritzer();
@@ -1018,8 +996,6 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // Die Geometrie des Keilers gehört dem Modell-Cache (useGLTF), nicht dem Platz.
     zeichnung?.wurzel.traverse(o => {
       if (o instanceof THREE.Mesh) {
-        // Fächer sind je Schlag geteilt (D171) — `dispose` gibt nur den GPU-Speicher frei, beim
-        // nächsten Zeichnen lädt three.js sie neu.
         const geteilt = Object.values(leiber).some(l => l?.geometrie === o.geometry) || (o as THREE.SkinnedMesh).isSkinnedMesh;
         if (!geteilt) o.geometry.dispose();
         (o.material as THREE.Material).dispose();
@@ -1028,7 +1004,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   }, [zeichnung, leiber]);
 
   /** D458: Geländehöhe als eine Funktion je Platz — die Laufzeit der Gegner fragt sie je Fuss. */
-  const hoeheAn = useMemo(() => (x: number, z: number) => hoeheAufFlaeche(feld, x, z), [feld]);
+  const hoeheAn = trittflaeche(feld).hoehe;
 
   const wirt = useMarionette(!!marionette, hoeheAn);
   // D763: Der Molch steht im Kampf einzeln (`gegnerregister.ts`); weitere behielten den starren Leib.
@@ -1384,10 +1360,11 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         gm.gang = zeichnung.puppen.map(pu => (pu.fein ? `${pu.art}: Schritt ${pu.fein.schritt.tempo.toFixed(2)} m/s${pu.fein.galopp ? `, schnell ${pu.fein.galopp.tempo.toFixed(2)} m/s` : ''}` : `${pu.art}: ohne Skelett`));
       }
       const sw = zeichnung.schwung;
-      sw.position.set(s.x, hoeheAufFlaeche(feld, s.x, s.z) + 0.05, s.z);
+      sw.position.set(s.x, trittflaeche(feld).hoehe(s.x, s.z), s.z);
       sw.rotation.y = s.blick;
-      if (sw.geometry !== faecherFuer(s.schlag)) sw.geometry = faecherFuer(s.schlag);
       sw.material.opacity = kameraZustand.vorn || GALERIE ? 0 : s.phase === 'aktiv' ? 0.3 : s.phase === 'vorlauf' ? 0.12 : 0;
+      sw.visible = sw.material.opacity > 0;
+      if (sw.visible) legeFaecher(sw.geometry, s.schlag, sw.position, s.blick, hoeheAn);
       const mk = zeichnung.marke;
       // D189: In Vorder-/Seiten-/Gegneransicht und in der Galerie stünde die Marke gross vor der Kamera.
       mk.visible = !!zk && !kameraZustand.vorn && !GALERIE;
@@ -1403,11 +1380,11 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       ring.visible = zeigen; fort.visible = zeigen && (lage?.fortschritt ?? 0) > 0.005;
       if (zeigen && rk && lage) {
         const r = rk.werte.radius + 0.35 + (rk.werte.halbLaenge ?? 0) * 0.6;
-        const y = hoeheAufFlaeche(feld, rk.x, rk.z) + 0.07;
-        ring.position.set(rk.x, y, rk.z); ring.scale.setScalar(r);
+        ring.position.set(rk.x, trittflaeche(feld).hoehe(rk.x, rk.z), rk.z); fort.position.copy(ring.position);
+        legeBodenzeichen(ring.geometry, r * 0.93, r, -Math.PI, Math.PI, ring.position, 0, hoeheAn, 0.07);
         ring.material.opacity = lage.stufe === 'kanal' ? 0.5 : lage.stufe === 'greifbar' ? 0.34 + 0.1 * Math.sin(jetzt / 320) : 0.14;
-        fort.position.set(rk.x, y + 0.005, rk.z); fort.scale.setScalar(r * 0.86);
-        if (fort.visible) fort.geometry = fortschrittsBogen(lage.fortschritt ?? 0);
+        // D417: Der Fortschritt beginnt vorn (−Z) und läuft von oben gesehen im Uhrzeigersinn.
+        if (fort.visible) legeBodenzeichen(fort.geometry, r * 0.86 * 0.88, r * 0.86, -Math.min(1, lage.fortschritt ?? 0) * Math.PI * 2, 0, ring.position, 0, hoeheAn, 0.075);
       }
     }
 
@@ -1484,12 +1461,11 @@ function abgangWarten(pu: Puppe, g: Kaempfer, fein: boolean): number {
 }
 
 function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: number, z: number) => number, jetzt: number, dt: number, sp: Kaempfer, kamera: THREE.Vector3): void {
-  g.y = hoeheAufFlaeche(feld, g.x, g.z);
+  g.y = trittflaeche(feld).hoehe(g.x, g.z);
   pu.gruppe.position.set(g.x, g.y, g.z);
   pu.gruppe.rotation.y = g.blick;
   const m = pu.koerper.material;
   const s = g.schlag;
-  if (pu.bogen.geometry !== faecherFuer(s)) pu.bogen.geometry = faecherFuer(s);
   m.emissive.setRGB(0, 0, 0);
   pu.bogen.material.opacity = 0;
   const l = pu.leib;
@@ -1533,6 +1509,8 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     pu.bogen.material.opacity = 0.65;
     m.emissive.copy(s.durch ? FARBE.durch : FARBE.telegraf).multiplyScalar(1.0);
   }
+  pu.bogen.visible = pu.bogen.material.opacity > 0;
+  if (pu.bogen.visible) legeFaecher(pu.bogen.geometry, s, g, g.blick, hoeheAn);
   const kp = RIG[pu.art]?.linien ? g : satzZeit(g.phase, g.zeit, s);
   if (kp.phase === 'vorlauf') {
     const t = Math.min(1, kp.zeit / s.vorlauf);
@@ -1662,7 +1640,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
         pu.weg.v = dt > 0 ? schritt / dt : 0;
       }
       const px = g.x + pu.weg.x, pz = g.z + pu.weg.z;
-      pu.gruppe.position.set(px, hoeheAufFlaeche(feld, px, pz), pz);
+      pu.gruppe.position.set(px, trittflaeche(feld).hoehe(px, pz), pz);
       pu.gruppe.rotation.y = pu.wende;
       if (g.ausgang === 'gereinigt') {
         const sch = schuettelPose(g.zeit, zielMasse(bauplan(pu.art)), GEGNERBILD.schuetteln);
@@ -1673,7 +1651,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     } else {
       if (g.zeit > warten) pu.abgang = Math.min(ABGANG.weit, pu.abgang + ABGANG.tempo * dt);
       const [fx, fz] = vorwaerts(g.blick);
-      pu.gruppe.position.set(g.x - fx * pu.abgang, hoeheAufFlaeche(feld, g.x - fx * pu.abgang, g.z - fz * pu.abgang), g.z - fz * pu.abgang);
+      pu.gruppe.position.set(g.x - fx * pu.abgang, trittflaeche(feld).hoehe(g.x - fx * pu.abgang, g.z - fz * pu.abgang), g.z - fz * pu.abgang);
       if (g.zeit > warten) pu.gruppe.rotation.y = g.blick + Math.PI;
       pu.gang?.(g.zeit > warten && pu.abgang < ABGANG.weit ? 0.7 : 0);
     }
@@ -1742,8 +1720,8 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     l.position.y += ha.hub;
   }
   // Aufblitzen beim Treffer — 120 ms, über allem anderen.
-  if (pu.rig?.stufe) m.emissive.multiplyScalar(GLUT_IM_FELL);
-  if (jetzt - pu.blitz < 120) m.emissive.copy(FARBE.treffer).multiplyScalar(pu.rig?.stufe ? BLITZ_IM_FELL : 0.9);
+  if (pu.rig?.stufe) m.emissive.multiplyScalar(IM_FELL.glut);
+  if (jetzt - pu.blitz < 120) m.emissive.copy(FARBE.treffer).multiplyScalar(pu.rig?.stufe ? IM_FELL.blitz : 0.9);
   if (pu.rig) {
     if (mitRig) spieleRigFein(pu, g, v, jetzt, dt, hoeheAn, sp);
     else {
@@ -1762,13 +1740,6 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   }
 }
 const HANG = { hub: 0, nick: 0, roll: 0 };
-/**
- * D799: Auf dem fein gezeichneten Fell (`tierfein`) deckt volles Leuchten die Haare zu, Kopf und Schulter werden eine Farbfläche.
- * Die Ansage tragen dort Haltung, Bodenfächer und Richtungszeichen; das Leuchten färbt nur noch.
- */
-const GLUT_IM_FELL = 1.2;
-/** D940: Beim Treffer zuckt der Wolf; ein volles Aufblitzen deckte genau diese 120 ms weiss zu. Beide Werte mal Fellfarbe. */
-const BLITZ_IM_FELL = 0.5;
 
 /** D795: Der eigene Clip der Wachlinie — ausser sie zuckt im Stehen oder Gehen unter einem Treffer. */
 const wachJetzt = (pu: Puppe, g: Kaempfer, jetzt: number): Wachbild | null => (g.phase === 'bereit' && jetzt - pu.blitz < 450 ? null : pu.wach ?? null);

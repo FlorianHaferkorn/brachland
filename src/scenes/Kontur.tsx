@@ -54,6 +54,8 @@ import { TAA_MASKE_GLSL } from '../world/taamaske.js';
 import { VOLUMENNEBEL_FRAGMENT } from '../world/volumennebel.js';
 import { HOCH_AUSGABE, SCHAERFE, HOCHSKALIERUNG_AN, HOCH_FRAGMENT, SKALA, versatzfolge, versetzeKamera } from '../world/hochskalierung.js';
 
+import { deckeKarten, KANTEN, ladeSmaa } from '../world/kantenglaettung.js';
+
 /** D721: Beide Verfahren lösen einen Verlauf auf; mit Hochskalierung ersetzt deren Pass die TAA aus D268. */
 const VERLAUF_AN = TAA_AN || HOCHSKALIERUNG_AN;
 const VERSATZFOLGE = HOCHSKALIERUNG_AN ? versatzfolge(SKALA) : 8;
@@ -800,6 +802,14 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     richtung: 0, frist: 0, bereitGemeldet: false, fertig: false,
     marke: `ortsvorlauf-${ORTSPARAMETER.get('ziel') ?? 'start'}`,
   } : null, [gl, scene]);
+  // D739: Kantenglättung zum Vergleich; ohne `?kanten=` bleibt alles davon ungenutzt.
+  const glatt = useMemo(() => ({ gesehen: new WeakSet<THREE.Material>(), bild: 0, smaa: null as Awaited<ReturnType<typeof ladeSmaa>> | null }), []);
+  useEffect(() => {
+    if (!KANTEN.smaa) return;
+    let weg = false;
+    void ladeSmaa().then(s => { if (weg) s.weg(); else glatt.smaa = s; });
+    return () => { weg = true; glatt.smaa?.weg(); glatt.smaa = null; };
+  }, [glatt]);
   // Prioritaet 1 uebernimmt das Zeichnen von fiber — auch wenn der Pass aus ist,
   // damit der Vergleich A/B denselben Weg nimmt und nur der Pass fehlt.
   // fiber setzt `gl.info` je `render()` zurueck — nach dem Quad staende im HUD
@@ -858,6 +868,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       vorlauf.fertig = vorlauf.bereitGemeldet && !offen?.size;
     }
     gl.info.reset();
+    if (KANTEN.msaa && glatt.bild++ % 30 === 0) deckeKarten(scene, glatt.gesehen);
     if (!passAn) { gl.setRenderTarget(null); zeichneNachSpiegel(gl, scene, camera); return; }
     const k = camera as THREE.PerspectiveCamera;
     const taaAn = !!(VERLAUF_AN && ziel.komp && ziel.verlauf && quad.taaBild && quad.ausgabeBild);
@@ -994,6 +1005,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       taa.vorherVP.copy(taa.jetztVP);
       taa.index = 1 - taa.index; taa.bild++; taa.erste = false;
     }
+    glatt.smaa?.zeichne(gl, vollB, vollH);
   }, 1);
 
   return null;

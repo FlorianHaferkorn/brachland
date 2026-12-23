@@ -65,7 +65,7 @@ export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Reco
   return {
     name: figur, geschlecht: g.koerper, koerper: g.koerper, kleid: g.kleid,
     haar: fein ? 'Long' : haare[saat % haare.length], bart: g.koerper === 'm' && saat % 3 === 0,
-    haut: fein ? .28 : ((saat >> 3) % 10) / 12, haarfarbe: fein ? '#4c443d' : g.alt ? '#8a8580' : farben?.haar ?? HAARFARBEN[(saat >> 5) % 5],
+    haut: fein ? .28 : ((saat >> 3) % 10) / 12, haarfarbe: fein ? '#38322c' : g.alt ? '#8a8580' : farben?.haar ?? HAARFARBEN[(saat >> 5) % 5],
     // D177: die Jackenfarbe aus dem Inhalt tönt die Kleidung — jeder Bewohner bleibt erkennbar.
     kleidfarbe: farben?.oberteil,
     gesichtsprofil: ortId === 'dorf-magd' && figur === 'magd' ? 'magd'
@@ -130,6 +130,9 @@ export const HAUT_AUSGLEICH = [1, 1.28, 1.42] as const;
  * Stirn mit gut 3 cm Radius sind das rund 0,1. Die Werte sind am Bild eingestellt, eine Messquelle liegt nicht vor. Vorher stand Rot auf 0,34: So weit reicht es höchstens an der
  * Nasenspitze, und die halbe Wange glühte rot, sobald der Streifen nicht mehr abgeschnitten war. */
 const STREUWEITE = [.12, .045, .022];
+/** So viel ihrer Farbigkeit behält Haut im Umgebungslicht (D928). Die Tonwertkurve steigert dunkle Farben: Auf der verschatteten Wange der Magd standen Rot zu Grün 5,2 zu 1, auf der Vorlage 3,0, bei gleichem
+ * Haarton in Sonne und Schatten. Das ist ein Ausgleich fürs Bild, in der Haut selbst passiert es nicht. */
+const SCHATTENFARBE = .72;
 /** Bedingung aus `kuerzeSonnenlicht` (`../scenes/sonnenschatten.ts`), die das Hautlicht für seinen Streulichtstreifen erweitert. */
 export const SONNENSEITE = 'dot(geometryNormal, directLight.direction) > 0.0';
 /** Stoffanteil, Erdsaum. Die Metallic-Karte schützt Schnallen und Beschläge. */
@@ -262,7 +265,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   }
   if (brauenton) ((mat.userData.brauen ??= { value: new THREE.Color() }) as { value: THREE.Color }).value.copy(brauenton);
   const haut = !!ton;
-  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v3' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v6' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v3' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v7' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
@@ -352,6 +355,8 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
       // brach es an der Schattengrenze ab und stand als gezackter, orangeroter Saum auf Wange und Nase.
       f = f.replace('#include <lights_fragment_begin>', () => THREE.ShaderChunk.lights_fragment_begin.replace(SONNENSEITE, `dot(geometryNormal, directLight.direction) > (vColor.a > .75 ? -${STREUWEITE[0]} : 0.0)`));
     }
+    if (brauenton) f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      if (vColor.a > .75) reflectedLight.indirectDiffuse = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(.2126, .7152, .0722))), reflectedLight.indirectDiffuse, ${SCHATTENFARBE});`);
     sh.fragmentShader = f;
   };
   mat.customProgramCacheKey = () => schluessel;

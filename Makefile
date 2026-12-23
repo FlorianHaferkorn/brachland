@@ -18,7 +18,7 @@ help:   ## Verfügbare Targets
 # blockiert, wird abgeschaltet statt befolgt; es wird scharfgeschaltet, sobald die
 # Befunde behoben sind." Sie sind behoben — 0 Blocker bei 2.033 Gebäuden, 87.052
 # Wasservertices und 23 Marken, Grundgesamtheit. Es prüft, was kein anderes Tor
-# prüft: dass Geometrie richtig in der Welt sitzt. Laufzeit seit D880 rund 12 s.
+# prüft: dass Geometrie richtig in der Welt sitzt. Laufzeit seit D893 rund 42 s, es misst den Spielstand.
 #
 # Seit D880 laufen Tests und Tore in einer Warteschlange (tools/testlauf.py) statt nacheinander. Die einzelnen
 # Ziele darunter bleiben für den gezielten Aufruf. `PRUEFPLAETZE=2 make check` belegt höchstens zwei Kerne.

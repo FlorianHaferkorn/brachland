@@ -10,6 +10,7 @@
  */
 import { ShaderChunk, type PerspectiveCamera } from 'three';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
+import { KANTEN } from './kantenglaettung.js';
 
 export function liesSkala(roh: string | null, vorgabe: number): number {
   const n = roh === null ? NaN : Number(roh);
@@ -18,7 +19,8 @@ export function liesSkala(roh: string | null, vorgabe: number): number {
 
 /** Anteil der Kantenlänge, mit dem die Szene gezeichnet wird; 1 = aus. */
 export const SKALA = liesSkala(ORTSPARAMETER.get('skala'), 1);
-export const HOCHSKALIERUNG_AN = SKALA < 1;
+/** `?kanten=taa` (D739) nutzt denselben Verlauf in voller Auflösung zur Kantenglättung. */
+export const HOCHSKALIERUNG_AN = SKALA < 1 || KANTEN.taa;
 
 /** Zahl der Teilbildstellungen: acht je Ausgabepixel, damit jedes in einem Umlauf gleich viele Proben sieht. */
 export function versatzfolge(skala: number): number {
@@ -62,6 +64,16 @@ export function haengeMipVersatzEin(versatz = ORTSPARAMETER.get('mipversatz') ==
 #endif
 ` + ShaderChunk.common;
 }
+
+const messwert = (name: string, von: number, bis: number, vorgabe: number): number => {
+  const n = Number(ORTSPARAMETER.get(name) ?? NaN);
+  return n >= von && n <= bis ? n : vorgabe;
+};
+/** Wie viel stärker das neue Bild in Bewegung zählt. Jedes Umrechnen des Verlaufs zeichnet weich, dünne Stiele verblassen
+ * im Schwenk. Mehr neues Bild heisst weniger Umrechnungen, aber auch mehr Flimmern. Messparameter `?neuanteil=1…8`. */
+const NEUANTEIL = messwert('neuanteil', 1, 8, 1.6);
+/** Schmalheit des Kerns, mit dem das kleine Bild auf den Ausgabepixel gerechnet wird. Messparameter `?kern=1…8`. */
+const KERN = messwert('kern', 1, 8, 2.4);
 
 /**
  * `tAktuell`: Einzelbild (klein, linear). `tVerlauf`: voller Verlauf, Alpha trägt die Sichttiefe in Metern.
@@ -119,7 +131,7 @@ export const HOCH_FRAGMENT = (hdr: string, tiefe: string) => /* glsl */`
       if (!hdrEndlich(roh)) continue;
       vec3 c = stauche(roh);
       vec2 d = rest + vec2(float(i), float(j));
-      float g = exp(-2.4 * dot(d, d));
+      float g = exp(-${KERN.toFixed(2)} * dot(d, d));
       summe += c * g; gewicht += g;
       lo = min(lo, c); hi = max(hi, c); m1 += c; m2 += c * c; zahl += 1.0;
     }
@@ -151,7 +163,7 @@ export const HOCH_FRAGMENT = (hdr: string, tiefe: string) => /* glsl */`
     // Nur eine nahe Probe kennt dieses Ausgabepixel. Die übrigen Bilder tragen wenig bei.
     vec2 fern = rest * (uGross / uKlein);
     float treffer = exp(-1.2 * dot(fern, fern));
-    float a = mix(0.02, 0.12, treffer) * mix(1.6, 1.0, still);
+    float a = mix(0.02, 0.12, treffer) * mix(${NEUANTEIL.toFixed(2)}, 1.0, still);
     // Frisch aufgedeckter Hintergrund: Die Tiefe des Vorbilds passt nicht zur erwarteten.
     float aufgedeckt = smoothstep(0.05, 0.2, (vor.w - altTiefe) / max(vor.w, 0.001)) * smoothstep(0.25, 1.0, bewegung);
     a = mix(a, 0.6, aufgedeckt);
