@@ -4,9 +4,9 @@ shelf-life-days: 60
 ---
 # BRACHLAND — Sprachprobe v1: zehn Bestandstexte, vierte Fassung
 
-> **A-80, wartet auf Flos Urteil.** Die ersten drei Fassungen hat Flo abgelehnt („so spricht man nicht“, „muss besser gehen“,
+> **A-80, freigegeben: Flo am 23.12.2026, „Ton passt, weiter“ (D918).** Die ersten drei Fassungen hat Flo abgelehnt („so spricht man nicht“, „muss besser gehen“,
 > „muss viel besser“), sie stehen in der Git-Historie. Am 23.12.2026 hat er zugestimmt, zehn Texte im empfohlenen Ton zu
-> schreiben: „Der Ratscher“ für den Alltag, „Wie im Film“ für Schlüsselszenen. In `content/` ist nichts geändert.
+> schreiben: „Der Ratscher“ für den Alltag, „Wie im Film“ für Schlüsselszenen. Nr. 8 bis 10 stehen im Spiel.
 
 **Lesen:** Zeilen mit Gedankenstrich spricht die Figur, kursiv der Spieler, in Klammern steht, was man sieht.
 

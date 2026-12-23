@@ -552,7 +552,8 @@ export const Wanderfigur = z.object({
     /** Wo das ist, in zwei, drei Worten — für Notiz und Prüfausgabe, nicht für eine Kartenmarke. */
     wo: z.string().max(40),
     ort: z.tuple([z.number(), z.number()]),
-    text: z.string().max(240),
+    /** Wie bei Fundstücken bis 400 Zeichen (D918): eine Szene mit wörtlicher Rede braucht mehr als einen Satz. */
+    text: z.string().max(400),
     blick: z.number().optional(),
     /** Erst ab hier steht die Figur an dieser Station; vorher ist sie nirgends. */
     ab: Stationsbedingung.optional(),

@@ -23,7 +23,7 @@
       "wo": "Altes Dorf, trockengefallen",
       "ort": [47.72943, 12.09923],
       "blick": 76,
-      "text": "Sie steht im Schlamm vor einem Haus und hat die Tür noch nicht aufgemacht. Die Wasserlinie geht ihr bis zur Schulter. Sie sagt: Es ist weg. Mehr wollte ich nicht. Fragen Sie mich nicht, was jetzt wächst.",
+      "text": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis zu ihrer Schulter. „Da hat der Briefkasten gehangen“, sagt sie. Hinter dem Fenster ist alles grün zugewachsen. „Ich hab gemeint, wenn es einmal weg ist …“ Sie putzt den Schlüssel am Ärmel ab. „Gehen Sie da drüben, da ist es trockener.“",
       "bis": { "art": "heile", "regent": "flussvater" }
     },
     {
