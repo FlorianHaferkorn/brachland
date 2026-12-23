@@ -27,7 +27,7 @@ owns: *.ts, *.tsx
 | Fortschritt, Stufen oder Gegenstände ändern | `spiel/fortschritt.ts`, `spiel/gegenstaende.ts` | data/inhalte.ts, content/gegenstaende/ |
 | Bewegung, Kamera oder Blickneigung ändern | `spieler/steuerung.ts` → `scenes/RegionsSzene.tsx` | spieler/figur.ts |
 | Springen, Schwerkraft, Bodenkontakt ändern | `spieler/tempo.ts` (die Zahlen) → `scenes/RegionsSzene.tsx` (`Spieler`) → `spieler/steuerung.ts` | world/, engine/ |
-| Klettern, Steigungsgrenze, Ausdauer ändern | `../content/bewegung.json` (`klettern`: Tempo, Reichweite) → `spieler/ausdauer.ts` → `scenes/RegionsSzene.tsx` (`STEIGUNG_MAX`) | world/, engine/ |
+| Klettern, Steigungsgrenze, Ausdauer ändern | `../content/bewegung.json` (`klettern`: Tempo, Reichweite) → `spieler/ausdauer.ts` → `spieler/klettern.ts` (`STEIGUNG_MAX`, `wandVoraus`) | world/, engine/ |
 | Reiten: wer trägt, wie schnell, wie steil | `spiel/reiten.ts` → `scenes/RegionsSzene.tsx` (`REIT_STEIGUNG_MAX`) | world/, engine/ |
 | An Gehtempo, Renntempo, Schwerkraft oder Sprunghöhe drehen | Tempi seit D412 in `../content/bewegung.json` (`laufen`, `reiten`), gelesen nur über `spieler/tempo.ts`; Schwerkraft und Absprung in `spieler/tempo.ts` — **nur dort**, sonst driftet es wieder (G-66) | — |
 | Fallschaden, Endgeschwindigkeit, Kälteuhr im Wasser (D412) | `../content/bewegung.json` (`fall`, `kaelte`) → `spieler/bewegung.ts` → `../tests/bewegung.test.ts`; Verdrahtung `scenes/RegionsSzene.tsx` (`Spieler`), Folge `main.tsx` (`koerperFolge`) | world/, engine/ |
@@ -243,6 +243,7 @@ owns: *.ts, *.tsx
 | `kampf/Kampfplatz.tsx` | Stufe 1 im Spiel hinter `?kampf=1`: zwei Kapsel-Übungsgegner, Telegraf als Bodenfächer, Tasten J/K/L, Q/E Zielwechsel, 1/2/Tab Waffe; wartet auf die erste Eingabe. Seit D170 ein Keiler und ein Grathorn (`?kampf=keiler|grathorn|kapsel` für zwei gleiche); seit D169 stehen dort Tiere (Modell aus der Welt, Ausfall und Scharren als Körperbewegung, Taumeln mit Rautenkranz); `?kampf=kapsel` für die Platzhalter. Sperrt `Spieler` über `kampfSperre`, solange Schlag oder Rolle laufen. Schreibt `KampfFigur` (D167): daraus spielt `SpielerFigur` Schlag/Rolle/Treffer/Fall und rahmt `Kamera` das Ziel über die Schulter **D427:** je Treffer der Spielerin `trefferBild` — Reaktion des Leibs (Neigung, Versatz, Taumeln nach Bruch) in `zeichnePuppe`, Kamerastoss `stossGesetzt`/`stossErlitten` in `KampfFigur`, Kampfton (Schwung, Treffer, Block, Parade, Rolle, Griff); rüstet auch die Klinge aus (`waffe` am Treffer) |
 | `kampf/waffenhand.ts` | Lage einer Waffe an `Wrist.R` der Quaternius-Menschen (`WAFFE_AN_HAND`, `haengeAnHand`) — geteilt von der Wanderin (`RegionsSzene`) und dem Wegelagerer (`Kampfplatz`, D174). D429: `gleiteAmStiel` — die Fällaxt gleitet nach jedem Mixer-Schritt durch die rechte Hand, bis ihr Stielende in der linken liegt (Spielerin und Axtmann); `AXT_URSPRUNG_VOR_D429` für die alte Wanderin und die Axt am Rücken |
 | `spieler/ausdauer.ts` | Ausdauer für Klettern und Springen. **Rennen zehrt bewusst nicht** — die Begründung steht in der Datei. Rein und getestet |
+| `spieler/klettern.ts` | Gehgrenze (41°, gleich `KLIPPE_AB_GRAD`) und wann eine Wand geklettert wird (`wandVoraus`, D954). Rein und getestet |
 | `spieler/sohlenkontakt.ts` | Stützpunkte aus den Stiefeln der sichtbaren Spielfigur für die Fußsetzung. |
 | `world/hausprofil.ts` | Maßstäbliche Firstdeckung und Giebelabschluss aus den örtlichen LoD2-Flächen. |
 | `world/schieberhaus.ts` | Betriebsfassade auf dem amtlichen, vierteiligen Dachkörper am Westufer. |
@@ -256,6 +257,8 @@ owns: *.ts, *.tsx
 | `spieler/kleiderfall.ts` | D492: Richtungsabhängige Saumformen für die Tuniken von Spielfigur, Bewohnern und menschlichen Gegnern. Die Gewichte folgen der Bewegung jedes Trägers mit einer gedämpften Feder. |
 | `spieler/bewohnergesicht.ts` | D709 · Getrennte Gesichtsformen von Magd, Wart und Wirt mit gemeinsamen Hautgewichten. |
 | `spieler/held.ts` | Hauptfigur (D175): Wahl aus dem Charakter-Editor (`HeldWahl`: Name, Geschlecht getrennt vom Körper, Kleidung, Frisur, Bart, Haut, Haar), Pfade der Gestalten unter `/figuren/held/`, `legeWahlAn` (Frisur zeigen, Haut/Haar tönen, Materialien je Figur klonen), Knochennamen des neuen Skeletts, kleiner Speicher mit `useHeldWahl` |
+| `spieler/nutzeVideoclips.ts` | D953 · legt mit `?videoclips=1` die Clips nach Aufnahmen über die der Vorgabe |
+| `spieler/videoclips.ts` | D953 · Schalter `?videoclips=1` (Bewegungen nach echten Aufnahmen) und Auswahl der Parade nach dem Angriff (`deckungsart`: tief gegen Bisse, rechts oder hoch gegen Menschen). Nur das Bild, keine Kampfregel. |
 | `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader. |
 | `spieler/bewohnerclips.ts` | D921 · Clipbank für Bewohner mit eigenem Modell: lockere Hände, Gang und Stand mit zwei Eimern, welche Tätigkeit welchen Clip spielt. |
 | `spieler/tragehaltung.ts` | D924 · Eimerhaltung aus der Clipbank über die laufende Bewegung legen, je Hand. Für Spielfigur und Bewohner. |

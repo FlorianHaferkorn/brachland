@@ -172,6 +172,9 @@ import { wehrlager } from '../world/wehrlager.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
 import { useNahfigur } from './nahfigur.js';
+import { STEIGUNG_MAX, wandVoraus } from '../spieler/klettern.js';
+import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
+import { DECKUNGSCLIP, VIDEO_HELD } from '../spieler/videoclips.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
@@ -4773,8 +4776,6 @@ const KLETTERN_VOR = 0.55;
  * sich das Rauschen heraus und übrig bleibt die Geländeform.
  */
 const TAST_WEITE = 1.4;
-/** Erst ab dieser Stufenhöhe wird geklettert — darunter steigt man einfach hoch. */
-const KLETTER_STUFE = 0.9;
 /**
  * Steiler als das geht zu Fuß nicht mehr.
  *
@@ -4784,11 +4785,9 @@ const KLETTER_STUFE = 0.9;
  * könnte. Eine Kletterfähigkeit einzubauen, ohne das zu ändern, hätte eine Taste
  * für etwas ergänzt, das man ohnehin schon konnte.
  *
- * 40° liegt knapp unter `KLIPPE_AB_GRAD` (41°). Damit gilt: Wo eine Felsplatte
- * steht, muss geklettert werden — und nur da.
+ * Die Grenze selbst (`STEIGUNG_MAX`) steht seit D954 in `spieler/klettern.ts` und ist
+ * gleich `KLIPPE_AB_GRAD`: Wo eine Felsplatte steht, muss geklettert werden — und nur da.
  */
-const GEHEN_MAX_GRAD = 40;
-const STEIGUNG_MAX = Math.tan(GEHEN_MAX_GRAD * Math.PI / 180);
 const REIT_STEIGUNG_MAX = Math.tan(REIT_MAX_GRAD * Math.PI / 180);
 
 /**
@@ -5065,16 +5064,13 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
 
     const grenze = reitet.current ? REIT_STEIGUNG_MAX : STEIGUNG_MAX;
 
-    // Klettern: nach vorne drücken, eine Wand vor sich, Ausdauer übrig. Der
-    // Schwellwert ist beim Weiterklettern niedriger als beim Ansetzen — sonst
-    // bricht der Aufstieg an jedem Absatz ab und die Figur fällt zurück.
+    // Klettern: nach vorne drücken, eine Wand vor sich (`spieler/klettern.ts`), Ausdauer übrig.
     //
     // Im Sattel und im Wasser wird nicht geklettert: Beides sind Zustände, in
     // denen man keine Hand frei hat.
-    const schwelle = klettert.current ? -0.25 : KLETTER_STUFE;
     klettert.current = !reitet.current && !watet && !schwimmt
-      && laenge > 0.3 && e.vor > 0.3 && stufe > schwelle
-      && steigung > STEIGUNG_MAX && reicht(ausdauer.current);
+      && laenge > 0.3 && e.vor > 0.3
+      && wandVoraus(klettert.current, steigung, stufe) && reicht(ausdauer.current);
 
     // ---- Gleiten -----------------------------------------------------------
     // Muss VOR der waagerechten Bewegung stehen: Am Gleiter gilt ein eigenes
@@ -5633,7 +5629,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   const wahl = useHeldWahl();
   const held = !!wahl && !ALTE_FIGUR;
   const { scene, animations: eigeneClips } = useGLTF(held ? gestaltPfad(wahl!) : '/figuren/wanderin.glb');
-  const heldClips = useGLTF(held ? HELD_CLIPS : '/figuren/wanderin.glb').animations;
+  const heldClips = nutzeVideoclips(useGLTF(held ? HELD_CLIPS : '/figuren/wanderin.glb').animations, VIDEO_HELD);
   const animations = held ? heldClips : eigeneClips;
   const trage = useMemo(() => (held ? baueTragehaltung(scene, heldClips, 'l') : null), [held, scene, heldClips]);
   const alteWaffenClips = useWaffenClips();
@@ -6074,7 +6070,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         // keinen Griff-Clip (offen, D414); der gehobene Arm ist die nächste vorhandene Haltung.
         const w = k.waffe ?? 'klinge';
         const griff = k.phase === 'reinigen' ? aktionen(GRIFFCLIP, true) : null;
-        const b = griff ?? aktionen(BLOCKCLIP[w], true)!;
+        const b = griff ?? (w === 'klinge' && k.deckungsart ? aktionen(DECKUNGSCLIP[k.deckungsart], true) : null) ?? aktionen(BLOCKCLIP[w], true)!;
         // Die Deckung hebt doppelt so schnell, wie der Clip sie zeigt (D173); der Griff läuft, wie er gebaut ist.
         b.clampWhenFinished = true; b.timeScale = griff ? 1 : 2;
         ziel = b; blende = 0.06; art = 'block';

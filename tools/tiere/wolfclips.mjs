@@ -99,7 +99,8 @@ const SPUR = { rumpf: { y: -.055, z: -.03, nick: -.14 }, brust: { nick: -.07 }, 
 const plus = (a, b) => { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = o[k] === undefined ? v : typeof v === 'number' ? o[k] + v : Array.isArray(v) ? v.map((x, i) => x + (o[k][i] ?? 0)) : plus(o[k], v); return o; };
 const mal = (a, t) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, typeof v === 'number' ? v * t : Array.isArray(v) ? v.map(x => x * t) : mal(v, t)]));
 
-function gang(name) {
+/** D953, Zusatz `video`: Kopf und Rumpf schwingen, wie ein Schutzhund im gestreckten Galopp gemessen ist (`tools/_INDEX.md`, wolfvideo.mjs). */
+function gang(name, video = false) {
   const { weite } = GANG[name];
   // Schritt in Viererfolge: hinten links, vorn links, hinten rechts, vorn rechts. Trab und Rückwärts in Diagonalen.
   if (name === 'Walk' || name === 'Spur') return p => {
@@ -129,6 +130,12 @@ function gang(name) {
     const j = name === 'Jagd' ? 1 : 0, S = misch(.29, .19, j), o = { rolle: misch(.75, .95, j), zug: misch(.55, .34, j) }, f = (mitte, hub, vor) => pfote(p, mitte - S / 2, weite, S, hub, { ...o, vor });
     const hl = f(.62, misch(.15, .20, j), -.07), hr = f(.75, misch(.15, .20, j), -.05), vl = f(1.12, misch(.18, .24, j), .05), vr = f(1.33, misch(.18, .24, j), .03);
     const krumm = -Math.cos(T * (p - .97)), hoch = Math.cos(T * (p - .95)), rn = misch(.035, .065, j) * krumm + misch(.01, -.01, j), bn = -misch(.075, .150, j) * krumm, H = [misch(-.34, -.50, j), misch(-.16, -.12, j), -.04], hk = H[0] + H[1] + H[2];
+    // Rumpf vorn am tiefsten, wenn die Vorderläufe tragen (.22); der Kopf fällt schon beim Abstoss hinten (.02) und steigt, wenn die Läufe sich sammeln.
+    if (video) {
+      const r = -misch(.055, .080, j) * Math.cos(T * (p - .22)), k = -misch(.17, .24, j) * Math.cos(T * (p - .02));
+      return { rumpf: { y: misch(-.045, -.070, j) + misch(.022, .034, j) * hoch, nick: rn + r - bn * .5 }, becken: { roll: .035 * Math.sin(T * (p - .68)), gier: .03 * Math.sin(T * (p - .68)) }, brust: { nick: bn, roll: -.03 * Math.sin(T * (p - .22)) },
+        schulter: { l: blatt(vl, .22, .010), r: blatt(vr, .22, .010) }, hals: [H[0] + k * .75, H[1] + k * .35, H[2]], kopf: { nick: -hk - k * .25 - misch(.10, .04, j) }, ohr: misch(-.25, -.60, j) - .15 * Math.cos(T * (p - .30)), rute: { nick: misch(-.30, -.52, j) - .22 * Math.cos(T * (p - .45)), gier: .10, phase: T * p }, hl, hr, vl, vr };
+    }
     return { rumpf: { y: misch(-.045, -.070, j) + misch(.018, .024, j) * hoch, nick: rn }, becken: { roll: .035 * Math.sin(T * (p - .68)), gier: .03 * Math.sin(T * (p - .68)) }, brust: { nick: bn, roll: -.03 * Math.sin(T * (p - .22)) },
       schulter: { l: blatt(vl, .22, .010), r: blatt(vr, .22, .010) }, hals: [H[0] - (rn + bn) * .7, H[1], H[2]], kopf: { nick: -hk - (rn + bn) * .3 - misch(.10, .04, j) }, ohr: misch(-.25, -.60, j), rute: { nick: misch(-.30, -.52, j) - .10 * krumm, gier: .10, phase: T * p }, hl, hr, vl, vr };
   };
@@ -195,8 +202,18 @@ const TAT = {
   }],
 };
 
-/** Baut alle Clips in das Dokument; gleichnamige alte werden ersetzt. */
-export function wolfclips(d, skin) {
+/** D953: Biss mit Absprung nach dem Schutzhund. Ansage und Trefferzeit bleiben: Er sammelt sich bis 0,5 s, dann hebt der Rumpf in 0,17 s um 27 Grad,
+ * beide Vorderläufe verlassen angezogen den Boden, die Hinterläufe strecken sich durch. Ab 0,75 s fällt er auf die Vorderläufe zurück. */
+const TAT_VIDEO = {
+  Biss: [1.3, 30, 'Lauern', t => {
+    const a = glatt(0, .24, t) * glatt(.58, .49, t), zu = .35 * glatt(.24, .48, t) * a, v = glatt(.49, .64, t) * glatt(1.02, .74, t), fall = glatt(.78, .92, t) * glatt(1.25, .96, t), k = glatt(.5, .57, t) * glatt(.80, .64, t), l = glatt(.48, .60, t) * glatt(.94, .76, t);
+    return { rumpf: { y: -.085 * (a + zu) + .015 * v - .055 * fall, z: .125 * (a + zu) - .20 * v - .06 * fall, nick: -.09 * a + .40 * v - .07 * fall }, brust: { nick: -.13 * a + .10 * v - .05 * fall }, hals: [.36 * a + .16 * v - .22 * fall, -.44 * a + .16 * v, -.20 * a + .10 * v], kopf: { nick: .30 * a - .16 * v - .24 * k + .12 * fall }, ohr: -.85 * Math.max(a, v), rute: { nick: .25 * a - .35 * v + .20 * fall },
+      vl: { y: .52 * l, z: -.16 * glatt(.50, .62, t) * glatt(1.2, .85, t), kipp: -1.15 * l }, vr: { y: .58 * l, z: -.10 * glatt(.49, .6, t) * glatt(1.2, .85, t), kipp: -1.25 * l }, hl: { kipp: -.85 * v }, hr: { kipp: -.75 * v } };
+  }],
+};
+
+/** Baut alle Clips in das Dokument; gleichnamige alte werden ersetzt. Mit `video` nur die Fassungen nach Aufnahmen (D953). */
+export function wolfclips(d, skin, video = false) {
   const P = puppe(d), puffer = d.getRoot().listBuffers()[0], namen = skin.listJoints().map(k => k.getName()), meldung = [];
   const baue = (name, dauer, N, clip, haltung) => {
     const G = grund(P, d, clip), spuren = new Map(namen.map(n => [n, [[], []]])), mess = {};
@@ -206,7 +223,7 @@ export function wolfclips(d, skin) {
     for (const [n, felder] of spuren) felder.forEach((w, k) => { const s = d.createAnimationSampler().setInput(zeit).setInterpolation('LINEAR').setOutput(d.createAccessor().setBuffer(puffer).setType(k ? 'VEC4' : 'VEC3').setArray(Float32Array.from(w))); a.addSampler(s).addChannel(d.createAnimationChannel().setTargetNode(P.knoten.get(n)).setTargetPath(k ? 'rotation' : 'translation').setSampler(s)); });
     const weit = Math.max(...Object.values(mess)); if (weit > .004) meldung.push(`${name}: ${Object.entries(mess).filter(e => e[1] > .004).map(([f, v]) => `${f} ${(v * 1000).toFixed(0)} mm`).join(', ')}`);
   };
-  for (const [n, [dauer, takt, clip, h]] of Object.entries(TAT)) baue(n, dauer, Math.round(dauer * takt), clip, u => h(u * dauer));
-  for (const [n, { dauer }] of Object.entries(GANG)) baue(n, dauer, 24, null, gang(n));
-  console.log(`Clips: ${[...Object.keys(TAT), ...Object.keys(GANG)].join(', ')}${meldung.length ? ' · Läufe erreichen die Pfote nicht: ' + meldung.join(' | ') : ' · alle Pfoten erreicht'}`);
+  for (const [n, [dauer, takt, clip, h]] of Object.entries(video ? TAT_VIDEO : TAT)) baue(n, dauer, Math.round(dauer * takt), clip, u => h(u * dauer));
+  for (const [n, { dauer }] of Object.entries(GANG)) if (!video || n === 'Gallop' || n === 'Jagd') baue(n, dauer, 24, null, gang(n, video));
+  console.log(`Clips: ${(video ? [...Object.keys(TAT_VIDEO), 'Gallop', 'Jagd'] : [...Object.keys(TAT), ...Object.keys(GANG)]).join(', ')}${meldung.length ? ' · Läufe erreichen die Pfote nicht: ' + meldung.join(' | ') : ' · alle Pfoten erreicht'}`);
 }

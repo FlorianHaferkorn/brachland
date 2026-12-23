@@ -41,6 +41,10 @@ owns: *.ts, *.mjs, *.py, *.sh
 | Prüfen, ob Silhouetten ins Budget passen — **und ob man ihnen die Herkunft ansieht** | `gestaltcheck.ts` |
 | Einen Bewegungswert gegen die Wirklichkeit rechnen (Tauchweg, Luft, Sprung, Gleiten, Traglast) | `physik_pruefung.py` → `../docs/design/BRACHLAND_Physik-Pruefung_v1.md` |
 | Eine Bewegung aus einem frei lizenzierten Video ableiten (Schlüsselposen für `waffenclips.py`) | `videoposen.py` → `../docs/design/BRACHLAND_Waffenbewegungen_v1.md` §7 |
+| `videohaltung.py` | D953: 2D-Skelett eines Videos (Apples Vision) samt von Hand abgelesener Klinge → Schlüsselposen im Format von `waffenclips.py`. Fehler gegen das Bild im Mittel 3,9 cm |
+| `aufnahmehaltung.py` | D953: Schwertaufnahmen der University of Bath (CC BY 4.0) → Schlüsselposen; `packe <zip> <npz>`, `baue <npz> <auftrag.json> <probe.json>`, mit `python3 -I` |
+| `videoclips.json` | D953: die fertigen Schlüsselposen mit Quelle je Clip. Bauen: Umgebungsvariable `PROBE` vor `clipnachbau.py` auf diese Datei setzen, dann `clipnachbau.mjs einfuegen` in eine Kopie von `held-clips.glb`, dann `clipauszug.mjs` → `public/figuren/held/held-clips-video.glb` (nur `?videoclips=1`) |
+| `clipauszug.mjs` | D953: nur die genannten Clips einer GLB, ohne Netz und Bilder (131 KB statt 1,4 MB) |
 | Fertiges Motion Capture (CMU) probeweise auf die Hauptfigur übertragen; welche fertigen Bewegungsquellen in den Browser dürfen | `cmuprobe.py` → `../docs/design/BRACHLAND_Waffenbewegungen_v1.md` §8 |
 | Ein Gleitverhältnis wählen, ohne zu raten | `gleitcheck.ts` → `../src/spieler/gleiten.ts` |
 | Entscheiden, ob eine Fähigkeit in dieser Region überhaupt einen Ort hat | `wassercheck.ts` |
@@ -123,6 +127,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `tiere/wolffein.mjs` | D841: K7-Wolf, feine Fassung → `public/creatures/k7-wolf-fein.glb`. Reines Node, rund eine halbe Minute. `NUR_CLIPS=1` rechnet nur die Bewegungen neu (zum Messen, nicht zum Ausliefern) |
 | `tiere/wolfauge.mjs` | D960: gemeinsames Werkzeug für `wolffein.mjs`: Augapfel und Lider des K7-Wolfs aus der am Zielbild gemessenen Lidkurve, dazu Lidstrich, Iris und Haarrichtung um das Auge. Kein eigener Aufruf |
 | `tiere/wolfclips.mjs` | D845: Bewegungen des K7-Wolfs aus Haltung und Pfotenführung (Gänge, Biss, Haken, Aufbäumen, Scheu, Schütteln, am Wasser; D846: Hinken, Zusammenbruch; D852: Galopp und Jagd; D857: Sitzen). Kein eigener Aufruf |
+| `tiere/wolfvideo.mjs` | D953: Galopp, Jagd und Biss des K7-Wolfs nach einem gemeinfreien Schutzhund-Video → `public/creatures/k7-wolf-video.glb`, nur diese drei Clips (`?tierfein=1&videoclips=1`). Nach jedem Neubau von `k7-wolf-fein.glb` erneut starten |
 | `tiere/molchfein.mjs` | D842: Myzelmolch, feine Fassung → `public/creatures/myzelmolch-fein.glb`. Reines Node, rund 20 s |
 | `tiere/welsfein.mjs` | D843: Flussvater, feine Fassung nach den Rissen der Studie, liegt auf dem Bachbett auf → `public/creatures/flussvater-fein.glb`. Reines Node, rund 30 s |
 | `tiere/umriss.mjs` | D841: **Stimmt die Grundform?** Legt den Seitenumriss eines Modells im Clip über den abgelesenen Umriss des Zielbilds, nennt Deckung in Prozent und Abweichung in cm je Körperteil. Vor jeder Oberfläche laufen lassen |

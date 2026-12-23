@@ -35,7 +35,7 @@ import { RENNEN } from '../src/spieler/tempo.js';
 const SCHWERKRAFT = 9.81;
 const ABSPRUNG = 5.4;
 /** Das Renntempo kommt seit D412 aus `content/bewegung.json` (über `tempo.ts`): 8,5 m/s, bis D412 11,0. */
-const GEHEN_MAX_GRAD = 40;
+import { GEHEN_MAX_GRAD } from '../src/spieler/klettern.js';
 /** Scheitelhöhe des Absprungs: v²/2g. Von dort beginnt der Flug. */
 const SPRUNGSCHEITEL = (ABSPRUNG * ABSPRUNG) / (2 * SCHWERKRAFT);
 
