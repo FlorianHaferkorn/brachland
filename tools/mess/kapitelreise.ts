@@ -43,11 +43,13 @@ interface Schritt {
   frisch?: boolean;
   /** D873: so viele Meter Richtung Magd, dann neu laden. */
   neuladen?: number;
+  /** D876: an diesen Punkt am Bach (Meter) laufen, stehen bleiben und so viele Sekunden Bildzeit nehmen. Mit `--ohnetakt`. */
+  bildzeit?: { ort: Punkt; sekunden: number };
 }
 const { values: wahl } = parseArgs({ options: {
   weg: { type: 'string' }, dist: { type: 'string', default: 'dist' }, sekunden: { type: 'string', default: '270' },
   neu: { type: 'boolean', default: false }, anschluss: { type: 'string', default: '41873' },
-  stueck: { type: 'boolean', default: false }, schalter: { type: 'string', default: '' },
+  stueck: { type: 'boolean', default: false }, schalter: { type: 'string', default: '' }, ohnetakt: { type: 'boolean', default: false },
 } });
 assert(wahl.weg, '--weg fehlt');
 // Haltedatei: beendet eine Etappenschleife an der Grenze, ohne die laufende Etappe zu verlieren.
@@ -298,7 +300,7 @@ async function beobachte(seite: Page) {
     let zuletzt = ort(o);
     w.__takt = setInterval(() => {
       const leute = Object.fromEntries(namen.map(n => [n, ort(w.__szene?.getObjectByName('bewohner:' + n)) ?? null]));
-      let nah = 30, wolf = null;
+      let nah = spur.some(e => e.wolf) ? 30 : 80, wolf = null;
       w.__szene?.traverseVisible((k: any) => {
         if (!/wolf/i.test(k.name)) return;
         const p = ort(k), d = Math.hypot(p[0] - zuletzt[0], p[1] - zuletzt[1]);
@@ -320,11 +322,20 @@ async function fuehre(seite: Page, s: Schritt) {
     await laufe(seite, meter(ORTE.get('dorf-magd')!.ort, region), 5, p => d2([p.x, p.z], [x, z]) > s.neuladen!, 'Neuladen');
     await seite.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     await seite.waitForTimeout(700);
+    writeFileSync(ablage + '/spur-vor-laden-' + lauf.schritt + '.json', JSON.stringify(await seite.evaluate(() => (window as any).__spur ?? [])));
     gebunden = null;
     await seite.reload({ waitUntil: 'domcontentloaded' });
     await spielbar(seite); await warteAufSpielszene(seite);
     await beobachte(seite);
     melde('Neu geladen', (await spiel(seite)).position);
+  } else if (s.bildzeit) {
+    const { ort, sekunden } = s.bildzeit;
+    await laufe(seite, ort, 2, p => d2([p.x, p.z], ort) < 3, 'Bildzeit');
+    const z: number[] = await seite.evaluate((ms: number) => new Promise(ok => { const t: number[] = [], t0 = performance.now(); let v = t0;
+      const f = (n: number) => { t.push(n - v); v = n; if (n - t0 < ms) requestAnimationFrame(f); else ok(t.slice(1)); }; requestAnimationFrame(f); }), sekunden * 1000);
+    z.sort((a, b) => a - b);
+    melde('Bildzeit', { median: +z[z.length >> 1].toFixed(1), p95: +z[Math.floor(z.length * .95)].toFixed(1), bilder: z.length });
+    await seite.screenshot({ path: ablage + '/bildzeit.png' });
   } else if (s.gehe) {
     const ort = ORTE.get(s.gehe)!;
     assert.equal(ort.region, region, 'Ort in anderer Region: ' + s.gehe);
@@ -503,7 +514,7 @@ setTimeout(() => { console.log('NOTBREMSE'); process.exit(3); }, Number(wahl.sek
 const { chromium } = await playwright();
 const server = await bereitstellen(wahl.dist, false, Number(wahl.anschluss));
 const browser = await chromium.launch({ args: ['--disable-background-networking', '--use-angle=metal',
-  '--enable-gpu-rasterization', '--ignore-gpu-blocklist'] });
+  '--enable-gpu-rasterization', '--ignore-gpu-blocklist', ...(wahl.ohnetakt ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] });
 let ausgang = 0;
 try {
   const kontext = await browser.newContext({ viewport: { width: 960, height: 540 },

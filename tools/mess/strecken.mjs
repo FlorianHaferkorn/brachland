@@ -1,8 +1,9 @@
 /** D720. Ungedeckelte Bildzeiten auf fünf festen Strecken im regulären Spiel (Weltstandard, ohne Ortsprofil).
  * node tools/mess/strecken.mjs --port 4181 [--strecke wehr]… [--variante "name=&schalter=wert"]… [--dichte 2] [--laeufe 1]
- *   [--gedeckelt] [--bilder <ordner>] [--json <datei>] [--vorlauf 20] [--dauer 20]
+ *   [--gedeckelt] [--fenster] [--bilder <ordner>] [--json <datei>] [--vorlauf 20] [--dauer 20]
  * Der Gang endet am letzten Punkt oder nach --dauer Sekunden. Der Vorlauf endet, wenn Programme, Texturen und Netze 3 s gleich bleiben.
  * Mehrere Varianten laufen je Strecke abwechselnd (A B, dann B A). Zeiten aus rAF, CPU aus der Bildschleife von fiber.
+ * Die letzte Spalte nennt Akkustand und Netzteil. --fenster misst im sichtbaren Browserfenster statt ohne Fenster.
  * --bilder nimmt nach dem Lauf in einem eigenen Durchgang Standbilder am Start auf (nie während der Messung).
  * --profil misst statt der Bildzeiten: GPU- und CPU-Zeit je Durchgang im Stand (nach jedem Durchgang wird auf die GPU
  *   gewartet) und das JavaScript-Profil im Gang. Für lesbare Namen mit `vite build --sourcemap` bauen und --bau <ordner> angeben.
@@ -28,7 +29,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
-import { playwright, messSpeicher } from './pw.mjs';
+import { playwright, messSpeicher, strom, stromText } from './pw.mjs';
 import { bildzeiten } from './bildzeiten.mjs';
 import { bereiteSpielweg, laufeSpielweg, messroute } from './hofwestroute.mjs';
 
@@ -54,7 +55,7 @@ export const STRECKEN = {
 const { values: w } = parseArgs({ options: {
   port: { type: 'string', default: '4181' }, strecke: { type: 'string', multiple: true }, variante: { type: 'string', multiple: true },
   dichte: { type: 'string', default: '2' }, laeufe: { type: 'string', default: '1' }, vorlauf: { type: 'string', default: '20' }, dauer: { type: 'string', default: '20' },
-  gedeckelt: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, sonde: { type: 'boolean' }, fest: { type: 'boolean' }, ersatz: { type: 'string' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
+  gedeckelt: { type: 'boolean' }, fenster: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, sonde: { type: 'boolean' }, fest: { type: 'boolean' }, ersatz: { type: 'string' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
 } });
 const namen = w.strecke ?? Object.keys(STRECKEN);
 for (const n of namen) if (!STRECKEN[n]) throw Error('Unbekannte Strecke ' + n);
@@ -64,7 +65,7 @@ const gelesen = readdirSync(new URL('../../content/fragmente', import.meta.url))
   .flatMap(f => { const d = json('../../content/fragmente/' + f); return (Array.isArray(d) ? d : d.fragmente ?? [d]).map(e => e.id).filter(Boolean); });
 
 const { chromium } = await playwright();
-const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist',
+const browser = await chromium.launch({ headless: !w.fenster, args: ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist',
   '--disable-background-networking', ...(w.gedeckelt ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit'])] });
 
 /** Im Browser: wartet, bis 3 s lang nichts mehr nachgeladen wird, höchstens `grenze` ms. */
@@ -563,16 +564,16 @@ const mitGrenze = arbeit => { let uhr; return Promise.race([arbeit, new Promise(
   console.log('ABGEBROCHEN nach 4 Minuten ohne Ergebnis'); setTimeout(() => process.exit(1), 5000); await browser.close().catch(() => {}); process.exit(1); }, 240000); })]).finally(() => clearTimeout(uhr)); };
 try {
   if (w.bilder) mkdirSync(w.bilder, { recursive: true });
-  console.log('Strecke | Variante | Lauf | Weg m | Median B/s | Mittel B/s | p95 ms | p99 ms | Spitze ms | > 50 ms | CPU ms | Aufrufe | Mio. Dreiecke | CPU belegt');
+  console.log('Strecke | Variante | Lauf | Weg m | Median B/s | Mittel B/s | p95 ms | p99 ms | Spitze ms | > 50 ms | CPU ms | Aufrufe | Mio. Dreiecke | CPU belegt | Akku / Netzteil');
   for (const name of namen) {
     for (let i = 0; i < Number(w.laeufe); i++) for (const [v, zusatz] of i % 2 ? [...varianten].reverse() : varianten) {
       try {
         const m = await mitGrenze(lauf(name, zusatz, undefined, v));
         if (!m) continue;
-        const e = { variante: v, lauf: i + 1, ...m };
+        const e = { variante: v, lauf: i + 1, ...m, strom: strom() };
         ergebnis.push(e);
         console.log([name, v, i + 1, e.meter.toFixed(0), e.medianFps.toFixed(1), e.mittelFps.toFixed(1), e.p95Ms.toFixed(1), e.p99Ms.toFixed(1), e.maxMs.toFixed(1),
-          e.ueber50, e.cpuMs.toFixed(1), e.aufrufe, (e.dreiecke / 1e6).toFixed(2), Math.round(e.last * 100) + ' %'].join(' | '));
+          e.ueber50, e.cpuMs.toFixed(1), e.aufrufe, (e.dreiecke / 1e6).toFixed(2), Math.round(e.last * 100) + ' %', stromText(e.strom)].join(' | '));
         if (e.programme.length) console.log(`  unterwegs übersetzt: ${e.programme.length} Programme in Bildern von ${[...new Set(e.programme.map(q => q[0]))].join(', ')} ms CPU`);
       } catch (f) { process.exitCode = 1; console.log(`${name} | ${v} | ${i + 1} | FEHLER ${f.message.slice(0, 400)}`); }
     }

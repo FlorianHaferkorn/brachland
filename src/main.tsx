@@ -997,9 +997,20 @@ function App() {
     const weg = () => jetztSichern('pagehide');
     const takt = setInterval(() => jetztSichern('zeit'), 60_000);
     if (zeitprobe) return () => clearInterval(takt);
+    // D826: Beim Neuladen reicht `pagehide` nicht — das Schreiben ist asynchron und die Seite dann weg. Wer
+    // stehen bleibt, dessen Ort wird deshalb gleich gesichert.
+    let vorhin = { x: NaN, z: NaN }, gesichert = vorhin;
+    const halt = setInterval(() => {
+      const p = spielerRef.current?.position;
+      if (!p) return;
+      const steht = Math.hypot(p.x - vorhin.x, p.z - vorhin.z) < .2;
+      vorhin = { x: p.x, z: p.z };
+      if (Number.isNaN(gesichert.x)) gesichert = vorhin;
+      else if (steht && Math.hypot(p.x - gesichert.x, p.z - gesichert.z) > 2) { gesichert = vorhin; jetztSichern('zeit'); }
+    }, 1000);
     document.addEventListener('visibilitychange', sicht);
     window.addEventListener('pagehide', weg);
-    return () => { clearInterval(takt); document.removeEventListener('visibilitychange', sicht); window.removeEventListener('pagehide', weg); };
+    return () => { clearInterval(takt); clearInterval(halt); document.removeEventListener('visibilitychange', sicht); window.removeEventListener('pagehide', weg); };
   }, []);
   // D415: Verlorener WebGL-Kontext wird gemeldet statt still zu sterben. three.js ruft selbst
   // `preventDefault()` und baut nach `webglcontextrestored` wieder auf; hier nur die Meldung. Die

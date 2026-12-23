@@ -204,6 +204,8 @@ owns: *.ts, *.tsx
 | `world/volumennebel.ts` | D560: Volumennebel mit Lichtbahnen über der Felsmulde (`?volnebel=0` aus): Hofdunst des Zielbilds (Kasten 100 m, 0,0009/m · exp(−h/12 m), g = 0,5), Strahl je Pixel in halber Auflösung mit 24 Proben, Sichtbarkeit aus der Schattenkarte der Sonne, nur Sonnen-Einfachstreuung. Pass in `scenes/Kontur.tsx`, Kasten aus `RegionsSzene.tsx` (`felsNebel`). Werte für `../tests/volumennebel.test.ts`. |
 | `world/figurgrenze.ts` | D735: Bewohner und Flussvater mit fester Kugel gegen Haupt- und Schattenkamera prüfen, in der Ferne ruhen lassen. `?figurgrenze=0` = alt. |
 | `world/instanzsicht.ts` | D736: Farn-, Strauch- und Totholzbündel auf die Instanzen im Bild kürzen. `?instanzsicht=0` = alt. D737: 12-m-Pflanzenfelder nur zeichnen, wenn eine Pflanze darin im Bild steht. `?feldsicht=0` = alt. |
+| `world/figurschatten.ts` | D1060: Figuren stehen in der groben Schattenkarte etwas breiter und näher am Licht, damit auch Füße und Waden Schatten werfen; `?figurschatten=dicke,wurf,empfang`, 0 schaltet ab. |
+| `world/kantenglaettung.ts` | D739: Kantenglättung zum Vergleich, `?kanten=msaa2\|msaa4\|smaa\|taa` (mit Komma kombinierbar), Vorgabe aus. MSAA mit zentrierter Kantendeckung an allen ausgestanzten Karten, SMAA auf dem fertigen Bild, TAA über den Verlauf aus D721. |
 | `world/hochskalierung.ts` | D721: Zeitliche Hochskalierung (`?skala=0.4…1`, Vorgabe 1 = aus): Teilbildversatz der Kamera, Verrechnung mit dem Verlauf, Mip-Versatz der Flächentexturen (`?mipversatz=0`) und Nachschärfung (`?schaerfe=0…1`). Den Durchgang zeichnet `scenes/Kontur.tsx`. |
 | `world/fensterraum.ts` | D297: analytischer Parallaxenraum hinter Fensterquads, Möbelquader und je Scheibe variierte Leinenvorhänge; Shader ohne neue Texturen/Meshes. |
 | `world/bandmaterial.ts` | Wasser und Wege: weiche Ränder, Strömung, Gischt und Spurrinnen im Shader. Ruhiges Wasser nutzt Absorption/Fresnel und gedämpfte Himmelsreflexion; optionale lokale Szenenreflexion für die Stauwehrprobe (D255), Transmission zum Vergleich. D346 ergänzt Sediment und verzweigte Randrisse im Querschnitt. |
@@ -290,6 +292,8 @@ owns: *.ts, *.tsx
 | `ton/klanglage.ts` | D821: rein — Biomraster und Tageszeit → Pegel für Wind, Blätter, Wasser, Vögel, Grillen, Frösche; `Schrittzaehler` (Schrittfolge aus dem Weg). `../tests/klanglage.test.ts` |
 | `ton/umwelt.ts` | D821: Umgebungston und Schritte aus WebAudio, alle 60 ms aus `main.tsx`, ohne Bildtakt. Regler `lautstaerke-umgebung`. |
 | `ton/stuecklage.ts` | D824: rein — Nähe zur Felsmulde und Ereignisse des Wolfs (Heulen, Knurren, Hecheln, Ausgang). `../tests/stuecklage.test.ts` |
+| `ui/gespraechsbild.ts` | D825: rein — um wie viel das Bild im Gespräch rückt, damit das Fenster niemanden verdeckt. `../tests/gespraechsbild.test.ts` |
+| `scenes/Gespraechsbild.tsx` | D825: misst Figuren und Fenster, setzt den Versatz der Kamera. |
 | `ton/stueckklang.ts` | D824: die erzeugten Klänge des Stücks (Wolf, Reinigen, Dorf, Mulde), auch offline renderbar. |
 | `ton/stueckton.ts` | D824: Wolf im Kampf über den Effekte-Bus; meldet, ob die Tiere ringsum schweigen. |
 | `ton/untertitel.ts` | D821: Melder für Geräusch-Untertitel, je Zeile eine Sperrzeit. Anzeige `ui/Untertitel.tsx`. |
@@ -391,6 +395,7 @@ owns: *.ts, *.tsx
 | `world/lichtung.ts` | D756: Lichtung um den Wolfsposten: Altbäume weichen, Jungwuchs und liegendes Holz bleiben (`?stueck=1`). |
 | `world/kronenzweig.ts` | D755: Laub der dichten Felsmuldenkronen: gewölbtes Licht, Durchlicht, Wind, Schatten (`?kronendicht=1`). |
 | `world/uferlicht.ts` | D757: Kaustik am Grund und Nassrand der Ufersteine im Felsmuldenbecken (`?uferlicht=1`). |
+| `world/sonnenlauf.ts` | D758: Bahn von Sonne und Vollmond nach Breitengrad, Jahreszeit und Uhr; liefert Richtung, Lichtanteil und Sichtbarkeit der Scheibe. |
 | `world/szenenprops.ts` | D232: `propsWieSzene` — Props mit Seed 1, Höhenfeld und Freihaltung der Bauwerke, genau wie die Szene. Werkzeuge und Messkameras nutzen diese Funktion statt `verteileProps` direkt |
 | `world/strassengehoelz.ts` | Versetzt vorhandene regionale Sträucher und Jungbäume in offene Straßenbankette. Schützt Fahrspur, Zugänge, Torf, Steilhänge und belegte Stammplätze. |
 | `world/streuung.ts` | Nahfeld-Streuschicht: deterministische Steine und Äste im 22-m-Umkreis, beim Gehen nachgezogen. Antwort auf „0 Props im 10-m-Umkreis“. D366: die Grasbüschel (sechs breite gebogene Halme, D121/D336, Hof-Vorfeldhorste D308ff.) sind entfernt — Gras trägt nur noch der Grasteppich. |

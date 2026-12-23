@@ -5,12 +5,12 @@ import { Vector3, type Camera, type Material, type MeshStandardMaterial, type Ob
  * D941: Freie Sicht im Kampf. In der Felsmulde stehen Bäume, Efeu und Mauer enger als der Kameraarm lang ist: In vier Filmen
  * lag in 54–89 % der Proben Laub, Ast oder Mauer vor Wolf oder Figur (Laubkarten samt ihren Löchern gezählt), mit beiden Kameras. Näher heranfahren hilft
  * gegen Stämme, nicht gegen Laub. Darum löst sich auf, was **vor** Figur und Gegner steht: ein weicher Schlauch um die Strecke
- * zwischen beiden, dazu alles unmittelbar am Auge. Nur das Farbbild; Schatten, Spiegelung und Kollision bleiben ganz.
+ * zwischen beiden, dazu alles bis etwa 3 m vor dem Auge (D944, vorher 1,9: ein Stamm 1 m vor der Kamera schwärzte das halbe Bild). Nur das Farbbild; Schatten, Spiegelung und Kollision bleiben ganz.
  * Radien sind Meter in der Tiefe der Kämpfenden, also im Bild überall gleich breit. Die Vorgabe des Spiels glättet keine Kanten:
  * Das Punktraster bleibt sichtbar, darum ist der Rand nur 0,3 m breit (D943, vorher 0,75). Mit TAA wechselt es je Bild und mittelt sich.
  */
 export const KAMPFSICHT = {
-  innen: 1.15, aussen: 1.45, davorAb: 0.45, davorGanz: 1.1, augeGanz: 0.9, augeAb: 1.9,
+  innen: 1.15, aussen: 1.45, davorAb: 0.45, davorGanz: 1.1, augeGanz: 1.6, augeAb: 3,
   /** Mitte des Körpers über dem Boden. */
   figur: 0.95, zug: 3,
 } as const;
@@ -56,7 +56,7 @@ export function mitKampfsicht(material: MeshStandardMaterial): void {
       && insBild(kampfsicht.figur, kamera, a) && insBild(kampfsicht.gegner, kamera, b) ? kampfsicht.staerke : 0;
   };
   const vorher = material.onBeforeCompile, schluessel = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => schluessel + '-kampfsicht-2';
+  material.customProgramCacheKey = () => schluessel + '-kampfsicht-3';
   material.onBeforeCompile = function (shader, gl) {
     vorher.call(this, shader, gl);
     shader.uniforms.uKampfA = { value: a }; shader.uniforms.uKampfB = { value: b }; shader.uniforms.uKampfsicht = staerke; shader.uniforms.uKampfBild = bild;
