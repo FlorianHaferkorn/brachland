@@ -1,0 +1,258 @@
+/**
+ * Dächer über winkligen Grundrissen (D752).
+ *
+ * Das gewöhnliche Hausdach deckt das umschließende Rechteck. Bei L-, T- und U-Häusern hing es dadurch über freiem
+ * Boden, im Extrem 34 m weit. Hier wird der Grundriss in Rechtecke zerlegt; jeder Flügel trägt sein eigenes Dach mit
+ * gleicher Traufe und Neigung und läuft bis zur Mitte des Nachbarflügels. Die Kehlen entstehen aus der Durchdringung.
+ */
+import type { Color } from 'three';
+import type { HausQuad } from './hausbauteil.js';
+
+export type Lage = readonly [number, number];
+type Punkt = [number, number, number];
+
+export interface Fluegel {
+  u0: number; u1: number; v0: number; v1: number;
+  /** Der First läuft entlang u. */
+  laengsU: boolean;
+  /** Dieses Ende (kleiner, großer Wert der Firstachse) steckt im Nachbarflügel. */
+  innenA: boolean; innenB: boolean;
+}
+
+/** Weiter als so ragt kein Dach über die Wand hinaus. */
+export const DACH_REICHWEITE = 2.6;
+/** Vorsprünge bis zu dieser Tiefe deckt das Dach des Flügels mit. */
+const VORSPRUNG = 1.9;
+
+export function imRing(u: number, v: number, ring: readonly Lage[]): boolean {
+  let innen = false;
+  for (let k = 0; k < ring.length - 1; k++) {
+    const [au, av] = ring[k], [bu, bv] = ring[k + 1];
+    if ((av > v) !== (bv > v) && u < (bu - au) * (v - av) / (bv - av) + au) innen = !innen;
+  }
+  return innen;
+}
+
+function abstandAussen(u: number, v: number, ring: readonly Lage[]): number {
+  if (imRing(u, v, ring)) return 0;
+  let d = Infinity;
+  for (let k = 0; k < ring.length - 1; k++) {
+    const [au, av] = ring[k], [bu, bv] = ring[k + 1], du = bu - au, dv = bv - av, l2 = du * du + dv * dv;
+    const t = l2 ? Math.max(0, Math.min(1, ((u - au) * du + (v - av) * dv) / l2)) : 0;
+    d = Math.min(d, Math.hypot(u - au - du * t, v - av - dv * t));
+  }
+  return d;
+}
+
+/** Größter Abstand eines Rechtecks vom Grundriss, abgetastet im Meterraster. */
+export function ueberhang(r: { u0: number; u1: number; v0: number; v1: number }, ring: readonly Lage[]): number {
+  let d = 0;
+  const nu = Math.max(2, Math.ceil((r.u1 - r.u0) / 1.5)), nv = Math.max(2, Math.ceil((r.v1 - r.v0) / 1.5));
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++)
+    d = Math.max(d, abstandAussen(r.u0 + (r.u1 - r.u0) * i / nu, r.v0 + (r.v1 - r.v0) * j / nv, ring));
+  return d;
+}
+
+function stuetzen(werte: number[]): number[] {
+  const s = [...werte].sort((a, b) => a - b), aus = [s[0]];
+  for (const w of s) if (w - aus[aus.length - 1] > .7) aus.push(w);
+  aus[aus.length - 1] = Math.max(aus[aus.length - 1], s[s.length - 1]);
+  // Schräge Wände liefern kaum Stützen; große Felder werden deshalb geteilt.
+  return aus.flatMap((w, i) => {
+    const n = i + 1 < aus.length ? Math.max(1, Math.ceil((aus[i + 1] - w) / 4)) : 1;
+    return Array.from({ length: n }, (_, j) => w + (i + 1 < aus.length ? (aus[i + 1] - w) * j / n : 0));
+  });
+}
+
+/** Zerlegt einen Grundriss (Hüllenkoordinaten, geschlossener Ring) in Flügel, größter zuerst. */
+export function zerlegeGrundriss(ring: readonly Lage[], firstLaengsU?: boolean): Fluegel[] {
+  const us = stuetzen(ring.map(p => p[0])), vs = stuetzen(ring.map(p => p[1]));
+  const nu = us.length - 1, nv = vs.length - 1;
+  if (nu < 1 || nv < 1) return [];
+  const offen: boolean[] = [], belegt: boolean[] = [];
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    let treffer = 0;
+    for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++)
+      if (imRing(us[i] + (us[i + 1] - us[i]) * (a + .5) / 5, vs[j] + (vs[j + 1] - vs[j]) * (b + .5) / 5, ring)) treffer++;
+    belegt.push(treffer > 1); offen.push(treffer > 1);
+  }
+  const fluegel: Fluegel[] = [];
+  while (offen.some(Boolean) && fluegel.length < 14) {
+    let beste = 0, i0 = 0, i1 = 0, j0 = 0, j1 = 0;
+    // Größtes Rechteck aus noch ungedeckten Feldern. Lange schmale Reste zählen weniger als kompakte Flügel.
+    for (let a = 0; a < nu; a++) for (let c = 0; c < nv; c++) {
+      let grenze = nu;
+      for (let d = c; d < nv; d++) {
+        let b = a;
+        while (b < grenze && offen[d * nu + b]) b++;
+        grenze = b;
+        if (grenze === a) break;
+        const bu = us[grenze] - us[a], bv = vs[d + 1] - vs[c], wert = bu * bv * Math.min(1, Math.min(bu, bv) / 4);
+        if (wert > beste) { beste = wert; i0 = a; i1 = grenze; j0 = c; j1 = d + 1; }
+      }
+    }
+    if (!beste) break;
+    const frei = (a: number, b: number, c: number, d: number) => {
+      for (let j = c; j < d; j++) for (let i = a; i < b; i++) if (offen[j * nu + i]) return true;
+      return false;
+    };
+    // Kleine Vorsprünge nimmt der Flügel unter sein Dach.
+    const [ku0, ku1, kv0, kv1] = [us[i0], us[i1], vs[j0], vs[j1]];
+    for (let wuchs = true; wuchs;) {
+      wuchs = false;
+      if (i0 > 0 && ku0 - us[i0 - 1] <= VORSPRUNG && frei(i0 - 1, i0, j0, j1)) { i0--; wuchs = true; }
+      if (i1 < nu && us[i1 + 1] - ku1 <= VORSPRUNG && frei(i1, i1 + 1, j0, j1)) { i1++; wuchs = true; }
+      if (j0 > 0 && kv0 - vs[j0 - 1] <= VORSPRUNG && frei(i0, i1, j0 - 1, j0)) { j0--; wuchs = true; }
+      if (j1 < nv && vs[j1 + 1] - kv1 <= VORSPRUNG && frei(i0, i1, j1, j1 + 1)) { j1++; wuchs = true; }
+    }
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) offen[j * nu + i] = false;
+    const r = { u0: us[i0], u1: us[i1], v0: vs[j0], v1: vs[j1] }, bu = r.u1 - r.u0, bv = r.v1 - r.v0;
+    if (!fluegel.length) {
+      const laengsU = firstLaengsU !== undefined && Math.min(bu, bv) / Math.max(bu, bv) > .6 ? firstLaengsU : bu >= bv;
+      fluegel.push({ ...r, laengsU, innenA: false, innenB: false });
+      continue;
+    }
+    // Der Flügel schließt mit seiner Stirn an den längsten berührten Nachbarn an.
+    let seite = '', kante = 0, an: Fluegel | undefined;
+    for (const n of fluegel) {
+      const su = Math.min(r.u1, n.u1) - Math.max(r.u0, n.u0), sv = Math.min(r.v1, n.v1) - Math.max(r.v0, n.v0);
+      for (const [name, liegt, laenge] of [
+        ['u0', Math.abs(r.u0 - n.u1) < .8, sv], ['u1', Math.abs(r.u1 - n.u0) < .8, sv],
+        ['v0', Math.abs(r.v0 - n.v1) < .8, su], ['v1', Math.abs(r.v1 - n.v0) < .8, su]] as const)
+        if (liegt && laenge > kante) { kante = laenge; seite = name; an = n; }
+    }
+    const f: Fluegel = { ...r, laengsU: bu >= bv, innenA: false, innenB: false };
+    if (an) {
+      const quer = seite[0] === 'u', tiefe = quer ? bu : bv, breite = quer ? bv : bu;
+      // Flache Anbauten längs der Traufe behalten ihren First in Längsrichtung, sonst stünde dort ein Quergiebel.
+      if (tiefe > breite * .45) f.laengsU = quer;
+      if (f.laengsU === quer) {
+        const bis = quer ? (an.u0 + an.u1) / 2 : (an.v0 + an.v1) / 2;
+        if (an.laengsU !== f.laengsU) {
+          if (seite === 'u0') f.u0 = bis; else if (seite === 'u1') f.u1 = bis; else if (seite === 'v0') f.v0 = bis; else f.v1 = bis;
+        }
+        if (seite[1] === '0') f.innenA = true; else f.innenB = true;
+      }
+    }
+    fluegel.push(f);
+  }
+  return fluegel;
+}
+
+/** Vorherrschende Wandrichtung im Bogenmaß, unter den vier rechtwinkligen die nächste zur gewünschten Firstrichtung. */
+export function wandrichtung(ring: readonly Lage[], wunsch: number): number {
+  let c = 0, s = 0;
+  for (let k = 0; k < ring.length - 1; k++) {
+    const du = ring[k + 1][0] - ring[k][0], dv = ring[k + 1][1] - ring[k][1], l = Math.hypot(du, dv), w = Math.atan2(dv, du) * 4;
+    c += l * Math.cos(w); s += l * Math.sin(w);
+  }
+  const w = Math.atan2(s, c) / 4, viertel = Math.PI / 2;
+  return w + Math.round((wunsch - w) / viertel) * viertel;
+}
+
+export interface Winkeldach {
+  traufe: number; first: number; neigung: (spannweite: number) => number; ueber: number; ueberGiebel: number; dick: number; walm: boolean; flach: boolean;
+}
+
+export interface Dachteil { f: Fluegel; a0: number; a1: number; q0: number; q1: number; m: number; steigung: number; first: number; e0: number; e1: number }
+
+/** Dachflächen je Flügel im eigenen System: a läuft am First entlang, q quer dazu. */
+export function dachteile(fluegel: readonly Fluegel[], d: Winkeldach): Dachteil[] {
+  return fluegel.map(f => {
+    const [a, b, c, e] = f.laengsU ? [f.u0, f.u1, f.v0, f.v1] : [f.v0, f.v1, f.u0, f.u1];
+    const halb = (e - c) / 2 + d.ueber, steigung = d.flach ? .15 / halb : Math.min(d.neigung(e - c), Math.max(.05, (d.first - d.traufe) / halb));
+    const a0 = a - (f.innenA ? 0 : d.walm ? d.ueber : d.ueberGiebel), a1 = b + (f.innenB ? 0 : d.walm ? d.ueber : d.ueberGiebel);
+    const einzug = d.walm && !d.flach ? Math.min((a1 - a0) / 2 - .05, halb) : 0;
+    return { f, a0, a1, q0: c - d.ueber, q1: e + d.ueber, m: (c + e) / 2, steigung, first: d.traufe + halb * steigung,
+      e0: f.innenA ? 0 : einzug, e1: f.innenB ? 0 : einzug };
+  });
+}
+
+/** Höhe der Dachunterseite über einem Punkt, ohne Dach die Traufe. */
+function dachhoehe(teile: readonly Dachteil[], traufe: number, u: number, v: number): number {
+  let h = traufe;
+  for (const t of teile) {
+    const a = t.f.laengsU ? u : v, q = t.f.laengsU ? v : u;
+    if (a < t.a0 - .01 || a > t.a1 + .01 || q < t.q0 || q > t.q1) continue;
+    const halb = t.m - t.q0;
+    let w = halb - Math.abs(q - t.m);
+    if (t.e0) w = Math.min(w, (a - t.a0) * halb / t.e0);
+    if (t.e1) w = Math.min(w, (t.a1 - a) * halb / t.e1);
+    h = Math.max(h, traufe + Math.max(0, w) * t.steigung);
+  }
+  return h;
+}
+
+export function baueWinkeldach(ring: readonly Lage[], fluegel: readonly Fluegel[], d: Winkeldach,
+  welt: (u: number, v: number) => [number, number], quad: HausQuad,
+  f: { deckung: Color; untersicht: Color; stirn: Color; wand: Color }): (u: number, v: number) => number {
+  const teile = dachteile(fluegel, d);
+  const richtung = (laengs: boolean, a: number, y: number, q: number): Punkt => {
+    const o = welt(0, 0), p = laengs ? welt(a, q) : welt(q, a);
+    return [p[0] - o[0], y, p[1] - o[1]];
+  };
+  for (const t of teile) {
+    const P = (a: number, q: number, y: number): Punkt => { const p = t.f.laengsU ? welt(a, q) : welt(q, a); return [p[0], y, p[1]]; };
+    const N = (a: number, y: number, q: number) => richtung(t.f.laengsU, a, y, q);
+    const f0 = t.a0 + t.e0, f1 = t.a1 - t.e1;
+    for (const [hub, farbe, y] of [[d.dick, f.deckung, 1], [0, f.untersicht, -1]] as const) {
+      const T = d.traufe + hub, F = t.first + hub;
+      for (const q of [t.q0, t.q1]) quad(P(t.a0, q, T), P(t.a1, q, T), P(f1, t.m, F), P(f0, t.m, F), farbe, [0, y, 0]);
+      for (const [a, spitze, e] of [[t.a0, f0, t.e0], [t.a1, f1, t.e1]] as const)
+        if (e) { const A = P(a, t.q0, T); quad(A, P(a, t.q1, T), P(spitze, t.m, F), A, farbe, [0, y, 0]); }
+    }
+    for (const [q, s] of [[t.q0, -1], [t.q1, 1]] as const)
+      quad(P(t.a0, q, d.traufe), P(t.a1, q, d.traufe), P(t.a1, q, d.traufe + d.dick), P(t.a0, q, d.traufe + d.dick), f.stirn, N(0, 0, s));
+    for (const [a, innen, e, s] of [[t.a0, t.f.innenA, t.e0, -1], [t.a1, t.f.innenB, t.e1, 1]] as const) {
+      if (e) quad(P(a, t.q0, d.traufe), P(a, t.q1, d.traufe), P(a, t.q1, d.traufe + d.dick), P(a, t.q0, d.traufe + d.dick), f.stirn, N(s, 0, 0));
+      else if (innen) {
+        // Überragt der Flügel den Nachbarn, schließt eine Wand das Dach dahinter.
+        // 4 cm hinter der Dachkante, damit zwei Flügel, die sich in der Mitte treffen, keine deckungsgleichen Wände bauen.
+        const e = a - s * .04, A = P(e, t.q0, d.traufe + d.dick);
+        quad(A, P(e, t.q1, d.traufe + d.dick), P(e, t.m, t.first + d.dick), A, f.wand, N(s, 0, 0));
+      } else {
+        for (const q of [t.q0, t.q1])
+          quad(P(a, q, d.traufe), P(a, t.m, t.first), P(a, t.m, t.first + d.dick), P(a, q, d.traufe + d.dick), f.stirn, N(s, 0, 0));
+        // Steht vor diesem Giebel ein niedrigerer Flügel, trägt keine Außenwand das Dreieck darüber.
+        const wand = a - s * d.ueberGiebel, tiefe = t.q1 - t.q0;
+        const verdeckt = [.12, .3, .5, .7, .88].some(q => {
+          const u = wand + s * .4, v = t.q0 + tiefe * q;
+          return t.f.laengsU ? imRing(u, v, ring) : imRing(v, u, ring);
+        });
+        if (verdeckt) { const A = P(wand, t.q0, d.traufe); quad(A, P(wand, t.q1, d.traufe), P(wand, t.m, t.first), A, f.wand, N(s, 0, 0)); }
+      }
+    }
+  }
+  // Wandfelder von der Traufe bis zur Dachunterseite. Geteilt wird, wo ein Dach beginnt, endet oder seinen First hat.
+  const umlauf = Math.sign(ring.slice(1).reduce((s, b, k) => s + ring[k][0] * b[1] - b[0] * ring[k][1], 0));
+  for (let k = 0; k < ring.length - 1; k++) {
+    const [au, av] = ring[k], [bu, bv] = ring[k + 1], l = Math.hypot(bu - au, bv - av);
+    if (l < .05) continue;
+    const schnitte = [0, 1];
+    for (const t of teile) for (const [achse, wert] of [
+      ...[t.a0, t.a1, ...(t.e0 ? [t.a0 + t.e0] : []), ...(t.e1 ? [t.a1 - t.e1] : [])].map(w => [t.f.laengsU, w] as const),
+      ...[t.q0, t.m, t.q1].map(w => [!t.f.laengsU, w] as const)]) {
+      const von = achse ? au : av, bis = achse ? bu : bv;
+      const s = Math.abs(bis - von) > .01 ? (wert - von) / (bis - von) : -1;
+      if (s > .001 && s < .999) schnitte.push(s);
+    }
+    schnitte.sort((x, y) => x - y);
+    const n: Punkt = (() => {
+      const o = welt(0, 0), p = welt((bv - av) / l * umlauf, -(bu - au) / l * umlauf);
+      return [p[0] - o[0], 0, p[1] - o[1]];
+    })();
+    for (let i = 0; i + 1 < schnitte.length; i++) {
+      const s = schnitte[i], e = schnitte[i + 1];
+      if (e - s < .002) continue;
+      const S = (q: number): Lage => [au + (bu - au) * q, av + (bv - av) * q];
+      const [sa, ea] = [S(s + (e - s) * .002), S(e - (e - s) * .002)];
+      const h0 = dachhoehe(teile, d.traufe, ...sa), h1 = dachhoehe(teile, d.traufe, ...ea);
+      if (Math.max(h0, h1) - d.traufe < .02) continue;
+      const [x0, z0] = welt(...S(s)), [x1, z1] = welt(...S(e));
+      // Endet das Feld rechts an der Traufe, wäre das erste Dreieck flächenlos und ohne Seite.
+      const A: Punkt = [x0, d.traufe, z0], B: Punkt = [x1, d.traufe, z1], C: Punkt = [x1, h1, z1], D: Punkt = [x0, h0, z0];
+      if (h1 - d.traufe < .005) quad(A, B, D, A, f.wand, n); else if (h0 - d.traufe < .005) quad(A, B, C, A, f.wand, n); else quad(A, B, C, D, f.wand, n);
+    }
+  }
+  return (u, v) => dachhoehe(teile, d.traufe, u, v) + d.dick;
+}

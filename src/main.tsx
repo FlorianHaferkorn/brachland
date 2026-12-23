@@ -1246,7 +1246,8 @@ function App() {
   }, []);
   /** Ein Fundstück lesen: einmalig, sofort gespeichert, sichtbar bis zum Wegtippen. */
   const findeFragment = useCallback((id: string) => {
-    if (menueSchalter.aktiv() || orttasten.aktiv()) return;
+    // D941: Mitten im Kampf hielt der Text das Spiel an. Die Fundstelle meldet sich weiter, gelesen wird danach.
+    if (menueSchalter.aktiv() || orttasten.aktiv() || kampfLaeuftRef.current || weltKampfRef.current) return;
     setStand(alt => {
       if (!alt || alt.fragmente.includes(id)) return alt;
       const neu = standMit(alt, { fragmente: [...alt.fragmente, id] }, teamRef.current);

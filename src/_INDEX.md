@@ -225,8 +225,7 @@ owns: *.ts, *.tsx
 | `kampf/wachclip.ts` | D795: Clip und Stelle im Clip der Wachlinie (K7-Wolf) nach Phase der Regel, Satz nach vorn nach Abstand; fehlt ein Clip, zeichnet `Kampfplatz.tsx` wie bei jedem Tier. Renderfrei |
 | `kampf/wildrueckzug.ts` | D687 · Rückzug aus einem Einzelkampf mit einem freilaufenden Tier. |
 | `kampf/echtzeit.ts` `denkeWache` | D791 · Wachlinie: hält eine Grenze statt zu jagen (Daten `content/gegner/wachwolf.json` `wache`), Aufbäumen aus jedem Griff der Marke, lahm ab 25 %. |
-| `spieler/begleiter.ts` | D792 · Nachgehen: der gereinigte Wolf folgt der Spur der Spielfigur (12–20 m), renderfrei. D856: Tempo, Bremsweg und Drehung mit festen Grenzen. D798: `begleitschritt` bis zu seinem Platz am Bach; die Szene (`Kreaturen` in `RegionsSzene.tsx`) ruft ihn. |
-| `spieler/begleiter.ts` | D792 · Nachgehen: der gereinigte Wolf folgt der Spur der Spielfigur (12–20 m), renderfrei. D798: `begleitschritt` bis zu seinem Platz am Bach; die Szene (`Kreaturen` in `RegionsSzene.tsx`) ruft ihn. D873: letztes Stück auf `wolf.anweg` um die Leute herum, Einholen am Anfang dieses Wegs. |
+| `spieler/begleiter.ts` | D792 · Nachgehen: der gereinigte Wolf folgt der Spur der Spielfigur (12–20 m), renderfrei. D856, D963: Tempo, Bremsweg, Drehung und Fliehkraft in der Kurve mit festen Grenzen. D798: `begleitschritt` bis zu seinem Platz am Bach; die Szene (`Kreaturen` in `RegionsSzene.tsx`) ruft ihn. D873: letztes Stück auf `wolf.anweg` um die Leute herum, Einholen am Anfang dieses Wegs. |
 | `spieler/eimertragen.ts` | D797 · Den vollen Eimer tragen: Verschütten, Abstellen, Angebot der Aktionstaste, renderfrei auf `spiel/eimer.ts`. |
 | `spieler/benutzeEimer.ts` | D797 · Anschluss für `main.tsx`: Eimer je Bild außerhalb von React, Sichern in groben Schritten. |
 | `kampf/kampfabschluss.ts` | D620 · Sichert den letzten Bericht einer Begegnung auch bei Umweltniederlage genau einmal. |
@@ -236,6 +235,9 @@ owns: *.ts, *.tsx
 | `spieler/sohlenkontakt.ts` | Stützpunkte aus den Stiefeln der sichtbaren Spielfigur für die Fußsetzung. |
 | `world/hausprofil.ts` | Maßstäbliche Firstdeckung und Giebelabschluss aus den örtlichen LoD2-Flächen. |
 | `world/schieberhaus.ts` | Betriebsfassade auf dem amtlichen, vierteiligen Dachkörper am Westufer. |
+| `world/kirche.ts` | D751 baut Kirchen aus Schiff, Chor und Turm; begrenzt Dächer aus dem amtlichen Modell auf 50°. |
+| `world/winkeldach.ts` | D752 zerlegt winklige Grundrisse in Flügel und gibt jedem ein eigenes Dach samt Wandanschluss. |
+| `world/winkeldetail.ts` | D753 Rinne, Fallrohr, Sparren- und Pfettenköpfe, Laube an freien Dachkanten der Winkelhäuser. |
 | `world/traufspur.ts` | Unterbrochene Rinne, Fallrohr, Feuchte, Kies und Bewuchs aus Traufkante und Terrainhöhe. |
 | `world/hausabfluss.ts` | Fallrohr, Putzfeuchte und Auswaschung teilen dieselbe örtliche Traufe und Ablauflinie. |
 | `world/trittflaeche.ts` | Trittfläche aus gerenderten Fahrbahn- und Borddreiecken und Gelände. D606 ergänzt das Lot für Wassergeometrie. |
@@ -248,7 +250,7 @@ owns: *.ts, *.tsx
 | `spieler/tragehaltung.ts` | D924 · Eimerhaltung aus der Clipbank über die laufende Bewegung legen, je Hand. Für Spielfigur und Bewohner. |
 | `spieler/lagenstoff.ts` | D760 · Mehrere gekachelte Stoffe in einem Zeichenaufruf: Bildstapel aus dem Modell als Bildreihe, Lage je Ecke. |
 | `spieler/lidschlag.ts` | D760, D773 · Leben im Gesicht der Brachgängerin: Lidschlag, Blicksprünge und Ausdrücke über die Formspuren des Kopfnetzes. |
-| `spieler/fussik.ts` | **Füsse auf dem Boden** (D214): nach dem Mixer Hüfte senken und beide Beine per analytischer Zwei-Knochen-IK auf die Bodenhöhe unter dem jeweiligen Fuss beugen; Fussdrehung des Clips bleibt. Nur am Boden, nicht im Sattel. `?fuesse=0` schaltet ab. **D457:** `zweiKnochen` exportiert; mit `figurfein` setzt `figur/laufzeit.ts` `Koerperfein` die Füsse der Spielfigur (dazu Sohlenneigung, Standfuss, Schrittweite), `setzeFuesse` bleibt für Bewohner und als Weg bei `?figurfein=0` |
+| `spieler/fussik.ts` | **Füsse auf dem Boden** (D214): `loeseFuesse` vor dem Mixer aufrufen (D926), sonst addiert sich die Korrektur bei stillstehenden Beinkanälen auf; nach dem Mixer Hüfte senken und beide Beine per analytischer Zwei-Knochen-IK auf die Bodenhöhe unter dem jeweiligen Fuss beugen; Fussdrehung des Clips bleibt. Nur am Boden, nicht im Sattel. `?fuesse=0` schaltet ab. **D457:** `zweiKnochen` exportiert; mit `figurfein` setzt `figur/laufzeit.ts` `Koerperfein` die Füsse der Spielfigur (dazu Sohlenneigung, Standfuss, Schrittweite), `setzeFuesse` bleibt für Bewohner und als Weg bei `?figurfein=0` |
 | `spiel/reiten.ts` | Wer trägt (nur `quadruped` ab Mutation 2), Reittempo (seit D412 5 / 13 m/s aus `../content/bewegung.json`), Steigungsgrenze im Sattel, und ein Satz dazu, warum es noch nicht geht. Das Reittier aus D411 (Tragtier des Försterhofs) ist nur Entwurf in den Daten. **Seit D413** trägt nur ein tragfähiges Tier aus den Daten (`tragfaehig`, `traegt`), also heute keines — `?reitprobe=1` setzt die alte Regel (`traegtAlteRegel`) für den Test am M1 ein |
 | `spiel/schmiede.ts` | Schmiede (D177): Angebote je Waffe (3 Stufen, Harzverband/Herzfunke), bezahlen, `schadenFaktor` (+12 % je Stufe) — der Echtzeitkampf multipliziert Schaden und Haltungsschaden der Spielerin damit. Rein und getestet |
 | `spiel/belohnung.ts` | D393: löst Belohnungs-Kategorien (`aufwertung-1..4`, `verbrauch`, `werkzeug`, …) aus `content/belohnungen.json` in Gegenstand und Menge auf — `loeseMenge` für Mengenware, `verteile` über alle Vergabestellen, damit kein Unikat zweimal vergeben wird. Rein, vom Spiel noch nicht gelesen |
@@ -295,6 +297,7 @@ owns: *.ts, *.tsx
 | `ui/heldEditorEingabe.ts` | D691 · Steuerkreuz und Bestätigung bei der Figurenwahl. |
 | `ui/kampfmenueEingabe.ts` | D683 · Knopffokus, Richtung und Bestätigung im Kampf. |
 | `world/nahlaub.ts` | D727 · Laub dicht vor der Kamera gerastert ausblenden. |
+| `world/kampfsicht.ts` | D941 · Freie Sicht auf Figur und Gegner durch Laub, Äste und Mauern (`?kampfsicht=1`). |
 | `world/weidensicht.ts` | D677 · Freie Sicht in Kameranähe bei den Wehrweiden. |
 | `world/brutgelege.ts` | D663 · Torfnester mit Wurzeln und Schalen am Gelege der Brutmutter. |
 | `world/pegellatte.ts` | D659 · Alter Pegel am Fundort mit Draht und 19 Kerben. |
@@ -378,7 +381,7 @@ owns: *.ts, *.tsx
 | `world/bodenmaterial.ts` | Seit D201 glatt schattiert (Normalen aus dem Höhenfeld, `lod.ts`), Fels und Schutt nach Hangneigung; `?bodenkantig=1` stellt das alte Flat Shading für den Vergleich her. Bodenmaterial mit prozeduraler Oberflächenvariation im Shader — zwei Oktaven Rauschen aus der Weltposition, null Bytes Textur; D157: gefiltertes Normalenrelief von 8 mm |
 | `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
-| `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m, nur was im Bild steht (`?hofkraut=0` aus). |
+| `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m, nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
 | `world/szenenprops.ts` | D232: `propsWieSzene` — Props mit Seed 1, Höhenfeld und Freihaltung der Bauwerke, genau wie die Szene. Werkzeuge und Messkameras nutzen diese Funktion statt `verteileProps` direkt |
 | `world/strassengehoelz.ts` | Versetzt vorhandene regionale Sträucher und Jungbäume in offene Straßenbankette. Schützt Fahrspur, Zugänge, Torf, Steilhänge und belegte Stammplätze. |
 | `world/streuung.ts` | Nahfeld-Streuschicht: deterministische Steine und Äste im 22-m-Umkreis, beim Gehen nachgezogen. Antwort auf „0 Props im 10-m-Umkreis“. D366: die Grasbüschel (sechs breite gebogene Halme, D121/D336, Hof-Vorfeldhorste D308ff.) sind entfernt — Gras trägt nur noch der Grasteppich. |

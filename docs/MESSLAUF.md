@@ -4048,3 +4048,27 @@ einem von zwei Läufen, ohne neues Programm; seine Ursache ist offen.
 | ohne Bäume | 25,3 / 25,3 | 54 / 54 | 0,66 / 0,66 |
 
 1,6 Mio. Dreiecke Schatten weniger ändern den Median nicht. Dreiecke und Schatten sind am Weg also nicht die Bremse; auch ganz ohne Bäume bleiben rund 40 ms.
+
+## Achtung: Seit dem 22.12.2026 misst der Rechner gedrosselt
+
+Befund vom 23.12.2026. Das Messgerät (MacBook Pro 13, M1) hängt an einem Netzteil mit 20 W, der Akku steht laut Systemprotokoll seit mindestens 22.12., 18:23 Uhr, bei 6 bis 10 % und
+lädt kaum. Im Stand, ungedeckelt, Mittel je halbe Sekunde in ms:
+
+| Abschnitt | Dorf | Weg zur Mulde |
+|---|---|---|
+| ruhig | 26 → 32 (steigend) | 58 bis 60 |
+| doppelt gezeichnet, zuerst \| nach 1 bis 1,5 s | 54 bis 65 \| 32 | 88 bis 97 \| 60 |
+| wieder einfach, erste Sekunde \| danach | 20 bis 30 \| 33 | 38 bis 41 \| 58 |
+| ein Rechenkern dreht mit; Skript +6 ms | 33; 33 | 63; 61 |
+
+Doppelte Arbeit dauert nach gut einer Sekunde kaum länger als einfache, und direkt danach ist die einfache Szene für etwa eine Sekunde um rund ein Drittel schneller. Die Bildzeit folgt unter
+Dauerlast also einer Leistungsregelung und nicht der Arbeit. Mehr Skriptzeit ändert nichts.
+
+- **Folge:** Die Bildzeiten seit dem 22.12. abends sind zu hoch, und eine Ersparnis kann darin verschwinden. Das betrifft auch Aussagen wie „kein Gewinn“ zu D730, zu D735–D737 und
+  zu Schatten und Bäumen am Weg. Gezählte Aufrufe, Dreiecke und Bildvergleiche bleiben gültig.
+- **Vermutung, nicht bewiesen:** Netzteil und leerer Akku begrenzen die Leistung. Hitze meldet das System nicht, der Stromsparmodus ist aus. Beweis wäre derselbe Lauf mit starkem Netzteil
+  und geladenem Akku. Nicht ausgeschlossen ist, dass macOS den Messbrowser ohne Fenster langsamer laufen lässt.
+- **Bis dahin** (Leitung, 23.12.2026): keine Vorgabe und kein Verwerfen allein nach Bildzeit, auch nicht nach früheren „kein Gewinn“-Ergebnissen seit dem 22.12. mittags. Zählungen,
+  Bildvergleiche und Umbauten laufen weiter.
+- **Werkzeuge:** Jedes Messwerkzeug über `tools/mess/pw.mjs` nennt beim Start Akkustand und Netzteil und warnt unter 50 % Akku oder unter 60 W; `strecken.mjs` schreibt beides in jede Zeile.
+  Drosselprobe: `m1-sperre.sh node tools/mess/takt.mjs --port <port>`, mit `--fenster` im sichtbaren Browser.

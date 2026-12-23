@@ -24,6 +24,7 @@ import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueFallKachel, senkeP
 import { mitRegionslicht } from '../world/regionslicht.js';
 import { useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
+import { gibKampfsicht, KAMPFSICHT, KAMPFSICHT_AN, kampfsicht } from '../world/kampfsicht.js';
 import { betteWehrblockEin } from '../world/wehrblock.js';
 import { useGLTF } from '@react-three/drei';
 import { baueBewohnerzeichen, BEWOHNERZEICHEN_ANKER, BEWOHNERZEICHEN_MASS } from '../ui/bewohnerzeichen.js';
@@ -164,7 +165,7 @@ import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
 import { trittflaeche } from '../world/trittflaeche.js';
 import { baueNahwasser, type Wehrwasser } from '../world/wehrwasser.js';
-import { setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
+import { loeseFuesse, setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
 import { PosenTraegheit, Koerperfein, sammleKnochen, elternkarte, teileClip, messeGang, type FeinEingabe } from '../figur/laufzeit.js';
 import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { gangStufen, type Gang } from '../figur/fortbewegung.js';
@@ -339,6 +340,13 @@ const SCHATTENKARTE = (() => {
   const roh = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('schattenkarte');
   const [a, h] = (roh ?? '').split(',').map(Number);
   return { aufloesung: Number.isFinite(a) && a >= 512 ? a : SCHATTEN_AUFLOESUNG, halb: Number.isFinite(h) && h >= 20 ? h : 250 };
+})();
+
+/** Tiefenversatz der Schattenkarte in Metern entlang des Lichts. Er hält den Boden frei von Selbstschatten, lässt aber auch den Schatten
+ * weg, den ein Bein direkt über der Sohle wirft. Messparameter `?schattenversatz=0.1`; Vorgabe unverändert -0,0008 von 700 m. */
+const SCHATTENVERSATZ = (() => {
+  const n = Number(ORTSPARAMETER.get('schattenversatz') ?? NaN);
+  return n >= 0 && n <= 2 ? n : .56;
 })();
 
 /** `?schattenart=basic|percentage|soft|variance` — Messparameter für den Schattenfilter (D464); Vorgabe `percentage`. */
@@ -3038,6 +3046,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       if (!tagesgang) g.visible = !ruht; else if (ruht) g.visible = false;
       if (ruht) { if (melde && !tag) melde(_meldeV.x, _meldeV.z); return; }
     }
+    if (fussBeine) loeseFuesse(fussBeine, fuss.current);
     mixer.update(Math.min(dt, 0.1));
     if (fussBeine && FUESSE_AN && g && p) {
       const wp = g.getWorldPosition(_meldeV);
@@ -3445,6 +3454,7 @@ function BauwerkBaeume({ bauwerk, teil, hoehe }: { bauwerk: Bauwerk; teil: 'bues
       }
     });
     for (const m of kopien.values()) ortlicht?.(m, m.alphaTest > 0 ? 'krone' : 'fest');
+    gibKampfsicht(klon);
     return { objekt: klon, tiefen, kopien };
   }, [scene, bueschel, ortlicht]);
   useEffect(() => () => {
@@ -3786,6 +3796,7 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
         begrenzeStarresNetz(o);
       }
     });
+    gibKampfsicht(klon);
     return { objekt: klon, materialien, karten, kerne, rohr };
   }, [scene, bauwerk, teil, ortlicht, feld, hauptkamera, ziel]);
   useEffect(() => {
@@ -4411,7 +4422,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
         shadow-camera-left={-SCHATTENKARTE.halb} shadow-camera-right={SCHATTENKARTE.halb}
         shadow-camera-top={SCHATTENKARTE.halb} shadow-camera-bottom={-SCHATTENKARTE.halb}
         shadow-camera-layers-mask={1 | (1 << SCHATTENHUELLEN_EBENE)}
-        shadow-camera-far={700} shadow-bias={-0.0008}
+        shadow-camera-far={700} shadow-bias={-SCHATTENVERSATZ / 700}
         shadow-intensity={schatten}
       />
     </>
@@ -6448,6 +6459,13 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     };
     schulter.current += ((fokus ? 1 : 0) - schulter.current) * Math.min(1, dt / SCHULTER.blende);
     if (fokus) blickZiel.current.set(fokus.x, fokus.y, fokus.z);
+    if (KAMPFSICHT_AN && !KAMERA_MESSLAUF) {
+      // D941: ohne Aufschaltung zählt nur die Figur; der Gegner kommt mit der Schulterblende dazu.
+      kampfsicht.kamera = camera;
+      kampfsicht.staerke += (((kf?.gegner ?? 0) > 0 ? 1 : 0) - kampfsicht.staerke) * Math.min(1, dt * KAMPFSICHT.zug);
+      kampfsicht.figur.set(p.x, p.y + KAMPFSICHT.figur, p.z);
+      kampfsicht.gegner.copy(kampfsicht.figur).lerp(blickZiel.current, schulter.current);
+    }
     // Die Kamera kreist auf einer Kugel um den Blickpunkt auf Brusthöhe: `gier`
     // dreht herum, `neigung` hebt und senkt. Bei Neigung 0 steht sie waagerecht
     // hinter dem Spieler, bei NEIGUNG_MAX fast senkrecht darüber.
