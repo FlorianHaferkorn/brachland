@@ -1163,7 +1163,7 @@ function App() {
     if (!sieg) {
       lagerRuhe.current.add(alt.id);
       // D179: Niederlage heisst Aufwachen in der letzten Zuflucht — mit vollem Leben, ohne Beute.
-      nachNiederlage(`${zusatz}${reinText.trim() ? `${reinText.trim()} ` : ''}`, `${zusatz}Zurückgeschlagen — sie warten noch.${reinText}`);
+      nachNiederlage(`${zusatz}${reinText.trim() ? `${reinText.trim()} ` : ''}`, `${zusatz}${alt.regent ? 'Zurückgeschlagen.' : 'Zurückgeschlagen — sie warten noch.'}${reinText}`);
       return;
     }
     const st = folgen?.stand ?? st0;
@@ -1773,7 +1773,7 @@ function App() {
   const regentenkampfVorbei = (alt: Weltkampf, meldung: Kampfmeldung) => {
     const r = REGENTEN.get(alt.regent ?? '');
     if (!r || weltKampfRef.current !== alt) return;
-    if (meldung.art !== 'rueckzug' && !(meldung.art === 'regulaer' && meldung.sieg)) { kampfVorbei(alt, meldung, `${r.ortstexte.rueckzug} `); return; }
+    if (meldung.art !== 'rueckzug' && !(meldung.art === 'regulaer' && meldung.sieg)) { kampfVorbei(alt, meldung); return; }
     if (!alt.abschluss.uebernimm(meldung)) return;
     weltKampfRef.current = null;
     setWeltKampf(null);
