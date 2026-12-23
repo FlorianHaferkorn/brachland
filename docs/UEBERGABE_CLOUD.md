@@ -8,6 +8,108 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 18 — Verhärtete (D898), 23.12.2026
+
+**Commit:** Betreff „D898“.
+**Was sich ändert:** Der Härtling für die dritte Waffenstufe hatte keine Quelle, die Reinkultur im Kampf keinen Zweck. Beides hängt an den Verhärteten,
+und die gab es nur auf dem Papier. Fertig sind sechs Plätze als Daten, die Kampfwerte, der Verbrauch der Reinkultur, der sichere Härtling und die
+Läuterung. **Im Spiel ändert sich damit noch nichts:** Tiere in der Welt brauchen `src/scenes/` und `src/kampf/`.
+**Für den Mac:** `git apply docs/patches/D898-verhaertete-einbau.patch`, danach `make check`, dann die Patchdatei und ihre Zeile im Index löschen.
+Der Patch hängt die Tiere an die vorhandenen `einzeltiere` und reicht `verhaertet` bis `Kampfplatz` durch, alles hinter `?verhaertete=1`, Vorgabe aus.
+**Geprüft:** `make check` hier grün, 235 Testbefehle und 5 Tore; dieselben 235 und 5 auch in der Kopie mit Patch. Die Kopie gebaut und in Chromium mit Softwaregrafik neben dem Keiler am Bannwald gestartet: ohne Schalter kein Tier; mit
+Schalter ohne Reinkultur beginnt der Kampf und F meldet „verhärtet — ohne Reinkultur greift sie nicht“; mit Reinkultur „erst niederringen“. Kein Fehler in der Konsole.
+**Nicht geprüft:** ein ganzer Kampf im Browser, Aussehen, Spielgefühl, Bildrate. Ein Verhärteter sieht heute aus wie ein befallenes Tier.
+**Berührte fremde Dateien:** keine in den Ordnern des Macs. `src/main.tsx`: eine Zeile, der Beutel kommt nach dem Kampf aus den Folgen.
+**Am M1 zu prüfen** (nach dem Patch, `?verhaertete=1`):
+1. Vom Stadel am Hangweg Richtung Wehr gehen. Nach rund 230 m steht ein Wurzelkeiler. Kommt man auf dem 15 m breiten Streifen an ihm vorbei?
+2. Ihn ohne Reinkultur töten: Meldung mit Härtling, er bleibt weg, auch nach dem Neuladen.
+3. Den Keiler an der Hütte im Bannwald mit Reinkultur reinigen: drei Ladungen und eine Reinkultur weniger, er bleibt friedlich stehen.
+4. Grathorn am Quelltopf: Ist der Kampf zu lang? Der Bot braucht 50 bis 65 s.
+**Bewusst nicht gemacht:** Kirchturm und Zulauf (Biber und Otter haben keine Kampfwerte), ein eigenes Aussehen, neue Texte (A-80).
+
+## Paket 17 — Prüflauf schneller (D897), 23.12.2026
+
+**Commit:** Betreff „D897“.
+**Was sich ändert:** `make check` braucht im Container 152 statt 180 s (549 statt 645 s CPU) bei gleich vielen Prüfungen: 234 Testbefehle, 5 Tore.
+Der Kampfbot rechnet dieselben Kämpfe in gut der halben Zeit, die Höhenabfrage am Bauplatz ist rund doppelt so schnell. Die nutzt auch das Spiel
+beim Laden; wie viel das am M1 ausmacht, ist nicht gemessen.
+**Geprüft:** Kampfbot vorher und nachher bei 200 Kämpfen je Zeile gleich (126 Zeilen). Höhe, Wandabstand und Wegabstand an je 400.000 Stellen in
+Œntal, Fahlmoos und Aschefeld bitgleich. Ausgabe des Geometrie-Tors gleich.
+**Berührte fremde Dateien:** `src/world/hausplanum.ts` (`baueHausplanum`, `baueWegabstand`, `formbar` in `baueWeltplanum`). Kein Wert geändert.
+**Am M1 zu prüfen:** `time make check` vorher und nachher.
+**Bewusst nicht gemacht:** `tests/hofbodenintegration.test.ts` startet 23 Prozesse, weil jeder andere Schalter hat. Zusammenlegen hieße, die Prüfung umzubauen.
+
+## Paket 16 — Balance: Reinigen im Rudel (D896), 23.12.2026
+
+**Commit:** Betreff „D896“.
+**Was sich ändert:** Solange ein zweiter Gegner kämpft, hält die Marke ein Tier höchstens 1,2 s statt bis zu 1,6 s. Zwei Wölfe zu reinigen
+gelingt dem aufmerksamen Bot in 91 statt 66 % der Kämpfe, drei in 62 statt 25 %. Einzelne Tiere und „Der Eimer“ bleiben gleich.
+**Geprüft:** alle Gegner einzeln mit drei Waffen und drei Spielerprofilen, sechs Rudel, Beute und Fortschritt über 200 Durchläufe. Zahlen in
+`design/BRACHLAND_Reinigen_v1.md` §6 „Nachmessung D896“.
+**Nicht geprüft:** Spielgefühl. Der Bot ist kein Mensch.
+**Berührte fremde Dateien:** `src/kampf/echtzeit.ts` (neue Funktion `griffdauer`, eine Aufrufstelle in `setzeReinigenAn`).
+**Am M1 zu prüfen:** `?kampf=wolf` (zwei Wölfe), einen niederringen und reinigen, während der andere lauert: Der Griff endet, bevor der zweite beißt.
+**Benannt, nicht geändert:**
+- Mit der Axt dauert Reinigen oft doppelt so lang wie Töten (Grathorn 16,8 gegen 49,3 s), den Fuchs reinigt sie kaum. Das ist die Schere aus D426.
+- Der Wachwolf braucht einzeln 26,0 s zum Reinigen gegen 12,6 s zum Töten (aufmerksam, Klinge, 100 Kämpfe). Seine Werte gehören dem Mac.
+- Wer alles reinigt, liegt beim Zähler knapp über der Schwelle. D422 will echte Spielzahlen abwarten.
+
+## Paket 15 — Modelle verlustfrei gepackt (D895), 23.12.2026
+
+**Commit:** Betreff „D895“. Enthält `leitung/gemeinsam` c4448cd und neuer.
+
+| | vorher | nachher |
+|---|---|---|
+| 97 roh abgelegte Modelle | 10,87 MB | 7,50 MB |
+| Vorab geladen (Workbox) | 48.581 KiB, 246 Dateien | 46.217 KiB, 246 Dateien |
+| Start im Œntal | 32,50 MB, 126 Dateien | 32,17 MB, 126 Dateien |
+| Start im Fahlmoos | 27,09 MB, 116 Dateien | 26,78 MB, 116 Dateien |
+
+Dateigrößen ohne Serverkompression. Der Start ist seit Paket 2 durch neue Inhalte um 4,4 und 3,6 MB gewachsen.
+**Geprüft:** jeder Puffer Byte für Byte, alle 97 Modelle mit dem Lader des Spiels, beide Regionen im Produktionsbau ohne Fehlermeldung,
+Prüfsummen des Offline-Speichers.
+**Nicht geprüft:** Aussehen, Entpackzeit am M1, `npm run dev` bleibt unverändert roh.
+**Am M1 zu prüfen:** `npm run build`, `npm run preview`, Œntal starten: Bäume und Pflanzen stehen wie im Entwicklungsserver.
+**Vorschlag:** Vercel nennt GLB nicht unter den Typen, die es selbst komprimiert (Doku, Stand 08.11.2026). Gzip auf alle vorab geladenen Modelle
+würde weitere Megabyte sparen, braucht aber eine Änderung an den Ladewegen in `src/scenes/` und `src/world/`.
+**Berührte fremde Dateien:** keine. `vite.config.ts` (eine Zeile).
+**Bewusst nicht gemacht:** schon gepackte Modelle neu packen; Bilder verkleinern (nur mit Verlust, D883).
+
+## Paket 14 — „Der Eimer“ in jeder Reihenfolge (D894), 23.12.2026
+
+**Commit:** Betreff „D894“.
+
+**Was sich ändert:** Ein Fehler aus D887 ist behoben, meinem eigenen Paket. Wer das Wasser oder den Wolf vor der Bitte der Magd
+erledigt hatte, konnte „Der kleine Eimer“ nicht beenden. Jetzt nimmt sie es an und zahlt einmal.
+**Geprüft:** 5.000 zufällige Läufe durch das Stück ohne Sackgasse, mit Neuladen an jeder Stelle; 600 ab alten Spielständen; ohne Stück
+3.000 Läufe mit dem Saat-Auftrag. Alle Aufträge, beide Regionen, das Aschefeld und alle drei Enden: 200 Läufe wie bei D881.
+**Nicht geprüft:** Wege, Kampf und Bild; die React-Haken selbst (der Durchspieler bildet ihre Wirkung nach).
+**Gemeldet, nicht geändert (gehört dem Stück und dem Gesprächsunterbau):**
+- A-85: Mit `?stueck=1` ist das Œntal nicht heilbar, weil der Saat-Auftrag der Magd fehlt.
+- Wer der Magd mehrmals absagt, hört die Bitte erst nach drei Spieltagen wieder (72 Minuten oder drei Rasten). Beim Saat-Auftrag
+  72 von 3.000 Läufen. Vorschlag: eine Antwort „Wegen der Kammer …“ in den Alltagsknoten, solange der Auftrag offen ist.
+- Ein Stand, der den Fehler zwischen D887 und D894 schon hatte, bleibt darin hängen. Dafür gibt es keine Reparatur, nur ein neues Spiel.
+**Am M1 zu prüfen:** `?stueck=1`, neues Spiel, ohne Gespräch zur Felsmulde, Eimer lesen, zurück zur Magd. Sie nimmt es an, der Auftrag ist erledigt.
+**Berührte fremde Dateien:** `src/main.tsx` (`nimmAuftrag`, `holeAuftrag`).
+Vier Tests, die diese Funktionen aus `main.tsx` ausschneiden, bekommen `nimmAn` und `holeAb` mitgereicht; ihre Prüfungen sind unverändert.
+**Bewusst nicht gemacht:** A-85 und die Wartezeit ändern, weil beides im Stück liegt.
+
+## Paket 13 — Tor misst das Spiel, vergessene Tests fallen auf (D892, D893), 23.12.2026
+
+**Commit:** Betreff „D892, D893“. Basis `leitung/gemeinsam` 5cf18d3.
+
+**Was sich ändert:** Der Prüflauf bricht sofort ab, wenn eine Testdatei in keinem Befehl der Kette steht. Das Geometrie-Tor
+misst Häuser und Wasser so, wie das Spiel sie zeigt, und trennt Baufehler von Verfall. Im Spiel ändert sich nichts.
+**Für Strang welt:** [Liste der Häuser](HAEUSER_BAUFEHLER.md). Wird das Tor nach einem Umbau rot, ist ein Befund neu oder größer.
+Nach einer Reparatur `npm run geometrie -- oental --bestand`. Bitte neue Fehler nicht damit wegschreiben.
+**Hinweis zur Ladezeit:** Rund 10 von 17 s Hausbau (alle Häuser, Node) gehen in `baueHausbewuchs`, vor allem in Höhenabfragen je Blatt.
+**Geprüft:** Gegenprobe, ein aus dem Bestand entfernter Befund macht das Tor rot; Kantenbilanz an sechs umgedrehten Seiten.
+**Nicht geprüft:** wie die Häuser im Bild aussehen, ob das hohe Wasser gewollt ist, Laufzeit am M1 (hier 42 statt 12 s, eigener Prozess).
+**Am M1 zu prüfen:** `time npm run geometrie`; danach Haus 35 (1511, 956), Haus 1851 (364, −513) und das Wasser bei 668, 1210 ansehen.
+**Berührte fremde Dateien:** keine in `src/`. `tools/geometrie.ts`, `tools/testlauf.py`, `package.json` (ein Test mehr).
+**Bewusst nicht gemacht:** Häuser reparieren (Strang welt); Fahlmoos und Aschefeld im Prüflauf (Zeit); `tools/mess/blender-referenz01.test.mjs`
+liegt außerhalb von `tests/` und läuft weiter nur von Hand.
+
 ## Paket 12 — Wege im Aschefeld (D891), 22.12.2026
 
 **Commit:** Betreff „D891: Wege im Aschefeld geprüft“. Basis `leitung/gemeinsam` bafdd02.

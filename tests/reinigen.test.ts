@@ -25,7 +25,7 @@ import {
   type Kaempfer, type Kampfwelt, type KampfWerte,
 } from '../src/kampf/echtzeit.js';
 import { ReinigenDaten, GegnerDaten } from '../src/data/schema.js';
-import { simuliereZeile, simuliereGegner, bewerte, ohneEigeneWerte, TIERE, ZIELKORRIDOR, type SimZeile } from '../tools/reinigensim.js';
+import { waehleBot, simuliereZeile, simuliereGegner, bewerte, ohneEigeneWerte, TIERE, ZIELKORRIDOR, type SimZeile } from '../tools/reinigensim.js';
 import { PROFILE } from '../tools/kampfbot.js';
 
 let bestanden = 0, gefallen = 0;
@@ -328,6 +328,25 @@ pruefe('die Dauer hängt an der Grösse des Tiers, nicht am Restleben',
   pruefe('zu zweit: gemischt bleibt sicher (≥ 85 % Siege)', g.siege >= 0.85, pct(g.siege));
   pruefe('zu zweit: gemischt reinigt den Letzten', g.gereinigt >= 0.35 && g.gereinigt <= 0.5 + 1e-9, pct(g.gereinigt));
   pruefe('zu zweit: Kanäle werden auch gebrochen (das Risiko ist echt)', r.gebrochen > 0, pct(r.gebrochen));
+}
+
+// ---------------------------------------------------------------- D896: Der Griff im Rudel
+{
+  const griff = (weitere: KampfWerte[]) => {
+    const { w, g } = lage(WOLF, true, weitere);
+    wund(g); inErholung(g);
+    return setzeReinigenAn(w, 'g0') ? g.betaeubtFuer! : NaN;
+  };
+  pruefe('allein hält die Marke den Wolf so lange, wie er es vorgibt (D426)', nah(griff([]), WOLF.reinigen!.halten!), griff([]).toFixed(2));
+  pruefe('steht noch einer, hält sie höchstens `haltenRudel`', nah(griff([WOLF]), W.haltenRudel), griff([WOLF]).toFixed(2));
+  // Gemessen mit dem Heiler (D407): D426 hatte den Wolfsgriff verlängert und nur einzeln nachgemessen; zwei Wölfe
+  // liessen sich danach in 66 statt 89 von 100 Kämpfen reinigen.
+  const pct = (x: number) => `${Math.round(x * 100)} %`;
+  waehleBot('heiler');
+  const r = simuliereZeile('wolf+wolf', 'immer', 60, W), ohne = simuliereZeile('wolf+wolf', 'immer', 60, { ...W, haltenRudel: 60 });
+  waehleBot('d171');
+  pruefe('zwei Wölfe reinigen gelingt dem Aufmerksamen meistens (≥ 80 %)', r.siege >= 0.8, pct(r.siege));
+  pruefe('… und bricht seltener als mit dem langen Griff', r.gebrochen < ohne.gebrochen, `${pct(r.gebrochen)} gegen ${pct(ohne.gebrochen)}`);
 }
 
 console.log(`\nReinigen — ${bestanden} bestanden, ${gefallen} fehlgeschlagen`);

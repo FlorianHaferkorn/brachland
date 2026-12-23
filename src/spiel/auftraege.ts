@@ -149,3 +149,21 @@ export function beiGeber(
     .filter(e => e.lage !== 'gesperrt' && e.lage !== 'abgeholt')
     .sort((x, y) => (rang[x.lage] ?? 9) - (rang[y.lage] ?? 9));
 }
+
+type Gespeichert = Exclude<Auftragsstand, 'unbekannt'>;
+type Auftragsbuch = { auftraege: Readonly<Record<string, Gespeichert>>; beutel: Readonly<Record<string, number>> };
+
+/** Annehmen. `null`, wenn der Auftrag schon läuft oder vorbei ist: Ein zweiter Klick setzt nichts zurück (D887). */
+export const nimmAn = (s: Pick<Auftragsbuch, 'auftraege'>, id: string): { auftraege: Record<string, Gespeichert> } | null =>
+  (s.auftraege[id] ? null : { auftraege: { ...s.auftraege, [id]: 'angenommen' } });
+
+/**
+ * Belohnung abholen, genau einmal (D887). Auch ohne Annahme: Wer das Wasser bringt, bevor er gebeten wurde, bekommt den
+ * Lohn im Gespräch trotzdem (D894). Ob das Ziel erreicht ist, prüft vorher, wer den Knopf oder die Antwort anbietet.
+ */
+export function holeAb(s: Auftragsbuch, a: Auftrag): { auftraege: Record<string, Gespeichert>; beutel: Record<string, number> } | null {
+  if (s.auftraege[a.id] === 'abgeholt') return null;
+  const beutel = { ...s.beutel };
+  for (const [id, n] of Object.entries(a.belohnung)) beutel[id] = (beutel[id] ?? 0) + n;
+  return { auftraege: { ...s.auftraege, [a.id]: 'abgeholt' }, beutel };
+}

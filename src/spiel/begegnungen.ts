@@ -29,6 +29,7 @@ import { idAnteil } from './heilung.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Spielstand } from './spielstand.js';
 import type { Begegnung } from './reviere.js';
+import { REINKULTUR, istVerhaertet } from './verhaertete.js';
 import { FUNKE_PREIS, MAX_STUFE, angebot } from './schmiede.js';
 
 export interface Begegnungsrahmen {
@@ -41,7 +42,7 @@ export interface Begegnungsrahmen {
 }
 
 export interface Folgen {
-  /** `gereinigt`, `besiegt`, `marke` neu; `begegnungen` nicht — die schreibt `vermerkeBegegnung` je Ereignis. */
+  /** `gereinigt`, `besiegt`, `marke`, `beutel` neu; `begegnungen` nicht — die schreibt `vermerkeBegegnung` je Ereignis. */
   stand: Spielstand;
   /**
    * Je Gegner, der aus dem Kampf ging, eine `Begegnung` (Menschen eingeschlossen: `wegelagerer:…`; die Reviere finden
@@ -62,18 +63,22 @@ export function folgenDerBegegnung(stand: Spielstand, b: Kampfbericht, r: Begegn
     return { stand: beendet ? { ...stand, marionette: 'erloschen' } : stand,
       ereignisse: [], getoetet: 0, gereinigt: 0, verschont: 0 };
   }
-  const gereinigt = [...stand.gereinigt], besiegt = [...stand.besiegt];
+  const gereinigt = [...stand.gereinigt], besiegt = [...stand.besiegt], beutel = { ...stand.beutel };
   const ereignisse: Begegnung[] = [];
   let nTot = 0, nRein = 0, nSchon = 0;
   for (const g of b.gegner) {
     if (g.ausgang === 'steht') continue;
     const id = r.vorkommen ?? `${g.kreatur}:${r.begegnung}:${g.platz}:${r.zeit}`;
-    if (g.ausgang === 'gereinigt') { gereinigt.push(id); nRein++; }
+    if (g.ausgang === 'gereinigt') {
+      gereinigt.push(id); nRein++;
+      // D898: Einen Verhärteten reinigt nur eine Reinkultur, und die ist danach verbraucht.
+      if (istVerhaertet(id) && (beutel[REINKULTUR] ?? 0) > 0) beutel[REINKULTUR]--;
+    }
     else if (g.ausgang === 'verschont') nSchon++;
     else { if (!g.mensch) besiegt.push(id); nTot++; }
     ereignisse.push({ art: g.ausgang, gegnerId: id, region: r.region, x: g.x, z: g.z, zeit: r.zeit, ...(g.mensch ? { mensch: true as const } : {}) });
   }
-  const neu: Spielstand = { ...stand, gereinigt, besiegt,
+  const neu: Spielstand = { ...stand, gereinigt, besiegt, beutel,
     marke: b.markenLadung === null ? stand.marke : { ...stand.marke, ladung: b.markenLadung } };
   return { stand: neu, ereignisse, getoetet: nTot, gereinigt: nRein, verschont: nSchon };
 }
@@ -110,14 +115,16 @@ export function teileBeute(beute: Readonly<Record<string, number>>, b: Kampfberi
 }
 
 /**
- * D882: Material je Getötetem aus `oekonomie.json` `beute`. Tiere nach ihrer Chance, Menschen immer. Gereinigte und
+ * D882: Material je Getötetem aus `oekonomie.json` `beute`. Tiere nach ihrer Chance, Menschen und Verhärtete immer. Gereinigte und
  * Verschonte geben nichts, sie leben. Der Wurf hängt an der ID: Neu laden und noch einmal kämpfen ändert ihn nicht.
  */
 export function materialVonGetoeteten(ereignisse: readonly Pick<Begegnung, 'art' | 'gegnerId' | 'mensch'>[]): Record<string, number> {
-  const { tier, mensch } = OEKONOMIE_ROH.beute, neu: Record<string, number> = {};
+  const { tier, mensch, verhaerteter } = OEKONOMIE_ROH.beute, neu: Record<string, number> = {};
   for (const e of ereignisse) {
     if (e.art !== 'getoetet') continue;
     if (e.mensch) neu[mensch.gegenstand] = (neu[mensch.gegenstand] ?? 0) + mensch.menge;
+    // D898: Der Kern eines Verhärteten ist sicher, er kommt nur einmal vor.
+    else if (istVerhaertet(e.gegnerId)) neu[verhaerteter.gegenstand] = (neu[verhaerteter.gegenstand] ?? 0) + verhaerteter.menge;
     else if (idAnteil(`beute:${e.gegnerId}`) < tier.chance) neu[tier.gegenstand] = (neu[tier.gegenstand] ?? 0) + 1;
   }
   return neu;
