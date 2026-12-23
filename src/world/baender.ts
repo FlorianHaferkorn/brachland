@@ -19,7 +19,7 @@
  * nach Entfernung ausgeblendet.
  */
 import * as THREE from 'three';
-import { GARTENVERFALL_AN, GEWAESSER_ECHT, WEHRUFER_AN, WELTLOOK_AN, HAUSFRONT_AN, KOLLAPS_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from './echt.js';
+import { BACHPLATZ_AN, BANDSCHMIEGE_AN, UFERSCHLUSS_AN, GARTENVERFALL_AN, GEWAESSER_ECHT, WEHRUFER_AN, WELTLOOK_AN, HAUSFRONT_AN, KOLLAPS_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from './echt.js';
 import type { Strassenkulisse, WohnwegQuerschnitt } from '../data/schema.js';
 import { gewaesserTiefe, randAbstand, TEICH_UFER } from './wasserfeld.js';
 import { PALETTE } from './palette.js';
@@ -326,7 +326,7 @@ export function zerlegeBaender(
         const gefaelle = fallZiel ? (hoeheAufFlaeche(fallfeld, x1, z1) - hoeheAufFlaeche(fallfeld, x2, z2))
           / Math.max(1, len / teile) : 0;
         const fall = fallZiel !== null && gefaelle >= WASSERFALL_AB
-          && !feld.wehrbett?.profil((x1+x2)/2,(z1+z2)/2);
+          && !feld.wehrbett?.profil((x1+x2)/2,(z1+z2)/2) && !feld.bachbett?.folge?.(x1,z1,x2,z2);
         const b = halbe === 0 ? halbeFall : (fall ? halbeFall : halbe);
         const stueck: Bandstueck = {
           ax: x1, az: z1, bx: x2, bz: z2,
@@ -795,27 +795,43 @@ function bachstreifen(feld:HoehenFeld, st:Bandstueck, bach:Bachstueck,
   const tempo=Math.hypot(st.wasserlauf![0],st.wasserlauf![1]);
   const {a,b,laenge}=bach;
   const mix=(v:number,w:number,t:number)=>v+(w-v)*t;
+  /** Von der inneren Randreihe aus nach außen, bis der Boden den Spiegel erreicht; höchstens 1,2 m über das Band hinaus. */
+  const uferkante=(t:number,nx:number,nz:number,aussen:number,seite:number,innen:number,y:number)=>{
+    const x0=mix(a.x,b.x,t), z0=mix(a.z,b.z,t), weit=Math.abs(aussen-innen)+1.2;
+    for(let s=.1;s<weit;s+=.1) if(hoeheAufFlaeche(feld,x0+(innen+seite*s)*nx,z0+(innen+seite*s)*nz)>=y) return innen+seite*s;
+    return innen+seite*weit;
+  };
   function reihe(t:number) {
-    const f=mix(a.anteil,b.anteil,t), y=mix(mix(anfang,ende,t),mix(a.y,b.y,t),f);
+    const f=mix(a.anteil,b.anteil,t);
+    let y=mix(mix(anfang,ende,t),mix(a.y,b.y,t),f);
     const nx=mix(st.nx/alt,mix(a.nx,b.nx,t),f), nz=mix(st.nz/alt,mix(a.nz,b.nz,t),f);
     const breite=mix(a.halb,b.halb,t), halb=mix(alt,breite+.38,f);
     const mitte=bachmitte(bach,t)*f, bogen=mix(a.bogen,b.bogen,t);
+    // D1082: Zwischen zwei Stützen knickt das Gefälle; die Sehne stünde dort bis zu einem halben Meter über dem Bach.
+    if (UFERSCHLUSS_AN) for (const u of [-.4,0,.4]) {
+      const x=mix(a.x,b.x,t)+(mitte+u*halb)*nx, z=mix(a.z,b.z,t)+(mitte+u*halb)*nz;
+      if (feld.wasserTiefe(x,z)>.1) y=Math.min(y,spiegelAufFlaeche(feld,x,z)+WASSER_UEBER_GRUND);
+    }
     // Ableitung der kubischen Mittellinie in Metern seitlich pro Längsmeter.
     const drift=f*(6*t*(1-t)*(b.mitte-a.mitte)/laenge +
       (1-3*t)*(1-t)*a.drift+(3*t-2)*t*b.drift);
     const dx=nz+drift*nx, dz=-nx+drift*nz;
     const v=tempo/Math.hypot(dx,dz)*mix(1,Math.min(1.34,alt/breite),f);
     return [-1,-.8,-.4,0,.4,.8,1].map(u=>{
-      const q=mitte+u*halb;
+      const q=UFERSCHLUSS_AN && Math.abs(u)===1 ? uferkante(t,nx,nz,mitte+u*halb,u,mitte+.8*u*halb,y) : mitte+u*halb;
       const x=mix(a.x,b.x,t)+q*nx,z=mix(a.z,b.z,t)+q*nz;
-      const tiefe=Math.max(.005,y-hoeheAufFlaeche(feld,x,z));
+      const grund=hoeheAufFlaeche(feld,x,z), tiefe=Math.max(.005,y-grund);
       const kern=Math.max(0,1-(u-.25*bogen)**2);
       const fluss=v*mix(1,(.47+.61*kern)*Math.min(1,.54+tiefe*1.6),f);
-      return [x,y,z,u,mix(a.s,b.s,t),tiefe,dx*fluss,dz*fluss];
+      // D1081: Über eine Stufe stürzt das Wasser; ab 2,4 m/s zeichnet das Material Schaum.
+      const sturz = !BACHPLATZ_AN ? 1 : 1+3.4*Math.min(1,Math.max(0,((a.y-b.y)/laenge-.24)/.4));
+      const rand=UFERSCHLUSS_AN && Math.abs(u)===1;
+      return [x,rand?Math.min(y,grund-.01):y,z,u,mix(a.s,b.s,t),rand?.005:tiefe,dx*fluss*sturz,dz*fluss*sturz];
     });
   }
   let von=reihe(0);
-  const n=Math.ceil(laenge/1.35);
+  // Die Uferlinie folgt dem Boden nur so genau, wie sie abgetastet wird.
+  const n=Math.ceil(laenge/(UFERSCHLUSS_AN ? .6 : 1.35));
   for(let j=1;j<=n;j++){
     const bis=reihe(j/n);
     for(let i=0;i<von.length-1;i++) for(const e of [von[i],von[i+1],bis[i],von[i+1],bis[i+1],bis[i]]){
@@ -968,6 +984,11 @@ function liegendesBand(
       : [yl1, yr1, yl2, yr2];
     const al = l1 + ueber, ar = r1 + ueber, bl = l2 + ueber, br = r2 + ueber;
     if (wasserlauf && lod===0 && st.wasserlauf && !st.graben && feld.bachbett) {
+      const folge=feld.bachbett.folge?.(st.ax,st.az,st.bx,st.bz);
+      if (folge) {
+        for (const b of folge) bachstreifen(feld,st,b,hoehe(feld,b.a.x,b.a.z,s)+ueber,hoehe(feld,b.b.x,b.b.z,s)+ueber,positionen,uvs,wasserlauf);
+        continue;
+      }
       const bach=feld.bachbett.stueck((st.ax+st.bx)/2,(st.az+st.bz)/2);
       if (bach) {
         bachstreifen(feld,st,bach,al,bl,positionen,uvs,wasserlauf);
@@ -978,7 +999,10 @@ function liegendesBand(
       wehrstreifen(feld,st,al,bl,positionen,uvs,wasserlauf);
       continue;
     }
-    if (konkav) {
+    // D1081: Zwischen zwei Querschnitten liegen vier Meter gerades Band. Ragt dort das Gelände durch, folgt das Band ihm.
+    const geschmiegt = BANDSCHMIEGE_AN && !quer && !konkav && lod === 0 && belag?.bodensaum !== true
+      ? schmiege(st, [anx, anz, bnx, bnz], [al, ar, bl, br], (x, z) => hoehe(feld, x, z, s), positionen, uvs) : 0;
+    if (geschmiegt) { /* schon geschrieben */ } else if (konkav) {
       positionen.push(
         st.ax - anx, al, st.az - anz,  st.ax + anx, ar, st.az + anz,
         st.bx + bnx, br, st.bz + bnz,
@@ -997,9 +1021,9 @@ function liegendesBand(
     }
     const bodensaum = belag?.bodensaum === true;
     const asphalt = st.weltbelag?.asphalt ?? false;
-    const bruch = aufgabe && asphalt && !bodensaum && !konkav && lod < 2
+    const bruch = aufgabe && asphalt && !geschmiegt && !bodensaum && !konkav && lod < 2
       ? schneideAsphaltbruch(st, feld, s, positionen, uvs, aufgabe.lies) : undefined;
-    const ecken = bodensaum ? schliesseWegsaum(feld, s, positionen, uvs) : bruch?.length ?? 6;
+    const ecken = bodensaum ? schliesseWegsaum(feld, s, positionen, uvs) : geschmiegt || (bruch?.length ?? 6);
     if (farben && belaege) belagSchreiben(belag, ecken, farben, belaege);
 
     // Schürze nur gegen die Naht zur nächstgröberen Kachel. Innerhalb der eigenen
@@ -1032,6 +1056,29 @@ function liegendesBand(
       for (let i=anfang; i<positionen.length; i+=3) wasserlauf.push(...lauf);
     }
   }
+}
+
+/** Mindestens so weit steht das Band über einer Geländekuppe. */
+const KUPPENLUFT = .045;
+/** Teilt ein Bandstück in halbe Meter, wenn das Gelände es durchstößt. Liefert die Zahl der Ecken oder 0. */
+export function schmiege(st: Pick<Bandstueck, 'ax' | 'az' | 'bx' | 'bz' | 'v1' | 'v2'>, [anx, anz, bnx, bnz]: readonly number[], [al, ar, bl, br]: readonly number[],
+  boden: (x: number, z: number) => number, positionen: number[], uvs: number[]): number {
+  const laengs = Math.max(2, Math.ceil(Math.hypot(st.bx - st.ax, st.bz - st.az) / .5)), quer = Math.max(2, Math.ceil(2 * Math.hypot(anx, anz) / .5));
+  const netz: number[][] = [];
+  let taucht = false;
+  for (let i = 0; i <= laengs; i++) for (let j = 0; j <= quer; j++) {
+    const t = i / laengs, q = 2 * j / quer - 1, nx = anx + (bnx - anx) * t, nz = anz + (bnz - anz) * t;
+    const x = st.ax + (st.bx - st.ax) * t + nx * q, z = st.az + (st.bz - st.az) * t + nz * q;
+    const links = al + (bl - al) * t, rechts = ar + (br - ar) * t, eben = links + (rechts - links) * (q + 1) / 2, grund = boden(x, z) + KUPPENLUFT;
+    if (grund > eben) taucht = true;
+    netz.push([x, Math.max(eben, grund), z, q, st.v1 + (st.v2 - st.v1) * t]);
+  }
+  if (!taucht) return 0;
+  for (let i = 0; i < laengs; i++) for (let j = 0; j < quer; j++) {
+    const a = i * (quer + 1) + j, b = a + quer + 1;
+    for (const k of [a, a + 1, b, a + 1, b + 1, b]) { const [x, y, z, u, v] = netz[k]; positionen.push(x, y, z); uvs.push(u, v); }
+  }
+  return laengs * quer * 6;
 }
 
 /** sRGB-Hex zu linear — three.js rechnet Vertexfarben im linearen Raum. */

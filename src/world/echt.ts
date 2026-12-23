@@ -20,6 +20,8 @@ export const WELTVERFALL_AN = weltteil('weltverfall');
 export const WELTPROGRAMME_AN = weltteil('ortsvorlauf') && suche.get('programmvorlauf') !== '0';
 /** D540: Der reguläre Weltstandard zeigt den Zustand Jahrzehnte nach dem Kollaps. */
 export const KOLLAPS_AN = WELTVERFALL_AN && suche.get('kollaps') !== '0';
+/** Messhilfe für `tools/geometrie.ts`: `?hausheil=1` baut jedes Haus unbeschädigt, auch Ruinen aus `content/`. Trennt gewollte Löcher von Baufehlern. */
+export const HAUS_HEIL = suche.get('hausheil') === '1';
 export const GARTENVERFALL_AN = (WELTVERFALL_AN && suche.get('gartenverfall') !== '0') || an('gartenverfall');
 export const WELTMOBILIAR_AN = (WELTVERFALL_AN && suche.get('weltmobiliar') !== '0') || an('weltmobiliar');
 export const WELTKACHELN_AN = weltteil('kachelnachlauf');
@@ -49,10 +51,15 @@ export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
 export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1' || suche.get('hausausbau') === '1';
 /** D759: Dachfarbe, Putz, Läden, Fenstertiefe und Nahschicht der Dorfhäuser. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hausausbau=1` zeigt es. */
 export const HAUSAUSBAU_AN = suche.get('hausausbau') === '1';
+/** D1081: Straßenband über Kuppen fein geteilt, erdige Uferböschung am Bachplatz. Beides mit dem Stück, das Band auch mit dem Hausausbau. */
+export const BACHPLATZ_AN = suche.get('stueck') === '1';
+/** D1082: Die Wasserkante läuft bis ans Ufer statt frei über dem Boden zu enden. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?uferschluss=1` zeigt es. */
+export const UFERSCHLUSS_AN = BACHPLATZ_AN || suche.get('uferschluss') === '1';
+export const BANDSCHMIEGE_AN = BACHPLATZ_AN || HAUSAUSBAU_AN;
 /** D751: Kirchen mit Schiff und Turm statt eines Dachs bis zur Turmspitze, Dächer höchstens 50° steil; `?kirchen=0` zeigt den Stand davor. */
 export const KIRCHEN_AN = suche.get('kirchen') !== '0';
 /** D750: Hofboden trägt hinter dem Halmring den Ton des Altgrases, vor der Wand liegt ein dunkler Traufstreifen; Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hofferne=1` zeigt es. */
-export const HOFFERNE_AN = suche.get('hofferne') === '1';
+export const HOFFERNE_AN = suche.get('hofferne') === '1' || HAUSAUSBAU_AN && suche.get('hofferne') !== '0';
 /** D740: Grundstück und Sockel gemeinsam geformt; `hausplanum=0` zeigt den Haussitz bis D712. */
 export const HAUSPLANUM_AN = suche.get('hausplanum') !== '0';
 export const BOESCHUNG_AN = an('boeschung');

@@ -87,7 +87,7 @@ const WASSER_TOLERANZ = 0.20;
 const MARKE_RAND = 15;
 
 // Erst die Adresse, dann die Weltmodule: Ihre Schalter sind Konstanten.
-const spiel = await ladeSpielwelt(REGION, REFERENZ ? 'weltverfall=0' : '');
+const spiel = await ladeSpielwelt(REGION, REFERENZ ? 'weltverfall=0&hausheil=1' : '');
 const { welt, feld, boden, nachWelt } = spiel;
 const { spiegelAufFlaeche } = await import('../src/world/lod.js');
 const { abstandZumRing } = await import('../src/world/hausplanum.js');
@@ -173,8 +173,9 @@ function pruefeGebaeude(jeHaus: (i: number, g: Weltdaten['gebaeude'][number], ge
     const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
     const [z0, z1] = [Math.min(...zs), Math.max(...zs)];
     const proben: [number, number][] = [];
-    for (let k = 0; k < punkte.length - 1; k++) {
-      const [ax, az] = punkte[k], [bx, bz] = punkte[k + 1];
+    // Häuser mit Teilkörpern aus LoD2 stehen auf deren Umriss, nicht auf dem aus OSM (D1082).
+    for (const ring of spiel.umrisse(i)) for (let k = 0; k < ring.length - 1; k++) {
+      const [ax, az] = ring[k], [bx, bz] = ring[k + 1];
       const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.5));
       for (let i = 0; i <= n; i++)
         proben.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);

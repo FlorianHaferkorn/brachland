@@ -18,7 +18,7 @@
  */
 import { FELDWEG_FERNE_GLSL } from './feldwegrelief.js';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
-import { WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
+import { BACHPLATZ_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
 import * as THREE from 'three';
 import { BAUWERKE } from './bauwerke.js';
 import { auswaschungGlsl, abflussUhr } from './hausabfluss.js';
@@ -32,7 +32,7 @@ import { MILBINGERDETAIL_AN, MILBINGERSUBSTANZ_AN, WEHRUFER_AN, WELTLOOK_AN } fr
 import { OBERFLAECHEN_GLSL } from './oberflaechen.js';
 import { BODEN_POM_AN, BODEN_POM_GLSL, BODEN_POM_LICHT_GLSL, BODEN_POM_PARS, FELS_POM_GLSL, FELS_POM_PARS } from './bodenpom.js';
 import { BODENFEIN_AN, BODEN_POM_SCHATTEN_AN, FELS_POM_AN } from './echt.js';
-import { GEWAESSER_ECHT, GRAS_ECHT, GRAS_VIEL, HOF_AN, HOFFERNE_AN, HOFKRAUT_AN, HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN } from './echt.js';
+import { GEWAESSER_ECHT, GRAS_ECHT, GRAS_VIEL, HOF_AN, HOFFERNE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, HOF_BODEN_AN, HOF_GRAS_AN, HOF_ORTSALTERUNG_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN } from './echt.js';
 
 /**
  * Himmelsanteil des Geländes um ein Set-Piece (D171, `tools/himmelboden.ts`): ein Raster von
@@ -295,16 +295,23 @@ export function uferstein(m: THREE.MeshStandardMaterial) {
   };
 }
 
+const FLECK_GLSL = /* glsl */ `
+      float tonwurf(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float tonfeld(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(mix(tonwurf(i), tonwurf(i + vec3(1,0,0)), f.x), mix(tonwurf(i + vec3(0,1,0)), tonwurf(i + vec3(1,1,0)), f.x), f.y),
+          mix(mix(tonwurf(i + vec3(0,0,1)), tonwurf(i + vec3(1,0,1)), f.x), mix(tonwurf(i + vec3(0,1,1)), tonwurf(i + vec3(1,1,1)), f.x), f.y), f.z); }
+`;
+
 /** D755: Gebackene Felsen der Felsmulde tragen 1024 Bildpunkte auf mehreren Metern und verwaschen aus der Nähe.
  * Der Fels-Scan legt Korn und Risse darüber, die gebackene Farbe mit Flechten und Moos bleibt. */
 export function felskorn(m: THREE.MeshStandardMaterial, rot = false) {
   if (DETAIL_AUS) return;
   ladeScans(GRASNARBE_AN ? 'grasnarbe' : 'wiese');
-  m.customProgramCacheKey = () => 'felskorn-755d' + (rot ? '-rot' : '');
+  m.customProgramCacheKey = () => 'felskorn-755h' + (rot ? '-rot' : '');
   m.onBeforeCompile = shader => {
     shader.uniforms.uFelsFarbe = SCAN.fels.farbe;
     shader.uniforms.uFelsNormal = SCAN.fels.normal;
-    shader.fragmentShader = 'uniform sampler2D uFelsFarbe, uFelsNormal;\n' + shader.fragmentShader
+    shader.fragmentShader = 'uniform sampler2D uFelsFarbe, uFelsNormal;\n' + FLECK_GLSL + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         // Ganze Kacheln abziehen: Bei 800 m Abstand zum Nullpunkt fehlen der Texturlage sonst Nachkommastellen.
         vec3 steinP = ((cameraPosition - 1.1 * floor(cameraPosition / 1.1)) - vViewPosition * mat3(viewMatrix)) / 1.1;
@@ -319,8 +326,25 @@ export function felskorn(m: THREE.MeshStandardMaterial, rot = false) {
         if (achsen.z > 0.) korn += textureGrad(uFelsFarbe, steinP.xy, steinDx.xy, steinDy.xy).rgb * achsen.z;
         // Die gebackene Farbe trägt Schatten in sich, das Ortslicht gibt sie ein zweites Mal dazu. Halbe Spreizung um den Mittelton.
         float felston = max(dot(diffuseColor.rgb, vec3(.3, .59, .11)), .004);
-        diffuseColor.rgb = mix(vec3(felston) * ${rot ? 'vec3(1.50, .90, .80)' : 'vec3(1.22, .97, .78)'}, diffuseColor.rgb, ${rot ? '.45' : '.7'}) * pow(felston / .13, -.5);
+        diffuseColor.rgb = mix(vec3(felston) * ${rot ? 'vec3(1.58, .87, .81)' : 'vec3(1.22, .97, .78)'}, diffuseColor.rgb, ${rot ? '.45' : '.7'}) * pow(felston / .13, -.5);
         diffuseColor.rgb *= mix(vec3(1.), korn * 3.2, .5);
+        // Schichtung: Das Rauschen ist quer zur Lagerung gestaucht. Vorn liegt die Bank schräg und trägt helle Kalkadern,
+        // die übrigen Blöcke zeigen feine, fast waagrechte Lagen.
+        vec3 felsort = (cameraPosition - vec3(-800., 455., 600.)) - vViewPosition * mat3(viewMatrix);
+        const vec3 bank = ${rot ? 'vec3(.46, .82, -.34)' : 'vec3(.05, .995, .08)'};
+        float quer = dot(felsort, bank);
+        float duenn = tonfeld(felsort * 4.3 + bank * quer * ${rot ? '34.' : '46.'});
+        ${rot ? `// Adern sind die schmalen Grate des Rauschens, dazu Krustenflechten in kleinen hellen Flecken.
+        vec3 zug = felsort * 2.1 + bank * quer * 8. + 1.4 * tonfeld(felsort * 1.2);
+        float grat = 1. - abs(2. * tonfeld(zug) - 1.), feingrat = 1. - abs(2. * tonfeld(zug * 2.6 + 3.) - 1.);
+        float hellung = max(smoothstep(.88, .98, grat), .75 * smoothstep(.86, .97, feingrat)) * smoothstep(.30, .62, tonfeld(felsort * 2.3 + 11.));
+        hellung = max(hellung, .8 * smoothstep(.58, .70, tonfeld(felsort * 24.)) * smoothstep(.46, .64, tonfeld(felsort * 1.6 + 19.)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.29, .27, .25) * (.5 + 1.8 * korn.g), .48 * hellung);`
+          : `float lagen = tonfeld(felsort * 1.7 + bank * quer * 15.);
+        diffuseColor.rgb *= vec3(1.30, 1.27, 1.25) * mix(.66, 1.42, .5 * lagen + .5 * duenn);`}
+        // Moos sitzt oben, wo Regen und Laub liegen bleiben, mit ausgefranstem Rand.
+        float moos = smoothstep(${rot ? '.625, .70' : '.70, .80'}, .55 * steinN.y + .34 * tonfeld(felsort * 1.4 + 7.) + .16 * duenn);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.066, .078, .021) * (.40 + 2.4 * korn.g), .88 * moos);
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 kx = vec2(0.), ky = vec2(0.), kz = vec2(0.);
@@ -351,27 +375,26 @@ export function ruhigerSchatten(m: THREE.MeshStandardMaterial) {
 
 /** D755: Bruchsteine einer Mauer stammen aus mehreren Lagen: Jeder Fleck von etwa Steingröße bekommt einen eigenen warmen oder kühlen Ton. */
 export function mauerton(m: THREE.MeshStandardMaterial, achse: THREE.Vector3) {
-  m.customProgramCacheKey = () => 'mauerton-755b';
+  m.customProgramCacheKey = () => 'mauerton-755c';
   m.onBeforeCompile = shader => {
     shader.uniforms.uMauerachse = { value: achse };
     shader.fragmentShader = `
       uniform vec3 uMauerachse;
-      float tonwurf(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-      float tonfeld(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-        return mix(mix(mix(tonwurf(i), tonwurf(i + vec3(1,0,0)), f.x), mix(tonwurf(i + vec3(0,1,0)), tonwurf(i + vec3(1,1,0)), f.x), f.y),
-          mix(mix(tonwurf(i + vec3(0,0,1)), tonwurf(i + vec3(1,0,1)), f.x), mix(tonwurf(i + vec3(0,1,1)), tonwurf(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      ${FLECK_GLSL}
     ` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec3 mauerP = cameraPosition - vViewPosition * mat3(viewMatrix);
       float einzel = tonfeld(mauerP * vec3(3.1, 5.6, 3.1)), lage = tonfeld(mauerP * .8);
       diffuseColor.rgb *= mix(vec3(.80, .82, .86), vec3(1.24, 1.13, .98), smoothstep(.22, .78, .62 * einzel + .38 * lage));
       // Mörtelfugen sind im Bild dunkel gebacken; ein Teil davon ist Schatten, den das Ortslicht noch einmal gibt.
       float mauerhell = max(dot(diffuseColor.rgb, vec3(.3, .59, .11)), .004);
-      diffuseColor.rgb *= pow(mauerhell / .16, -.22);`)
+      // Wo der Mörtel noch steht, sind die Fugen flach und hell; wo er fehlt, bleiben sie tief.
+      float moertel = smoothstep(.35, .68, .55 * lage + .45 * tonfeld(mauerP * vec3(1.9, 2.7, 1.9) + 5.));
+      diffuseColor.rgb *= pow(mauerhell / .16, mix(-.02, -.42, moertel));`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       // Die gebackene Normale gleicht die Facetten des ausgedünnten Netzes aus und braucht dafür ihre volle Stärke. Zu tief
       // stehen die Fugen trotzdem; deshalb rückt das fertige Relief ein Stück zur Wandebene.
       float zurWand = dot(inverseTransformDirection(normal, viewMatrix), uMauerachse);
-      normal = normalize(mix(normal, sign(zurWand) * (viewMatrix * vec4(uMauerachse, 0.)).xyz, .45 * smoothstep(.15, .6, abs(zurWand))));
+      normal = normalize(mix(normal, sign(zurWand) * (viewMatrix * vec4(uMauerachse, 0.)).xyz, mix(.22, .66, moertel) * smoothstep(.15, .6, abs(zurWand))));
       `);
   };
 }
@@ -487,8 +510,19 @@ const scanGlsl = (alleLagen: string) => /* glsl */ `
   kiesbett = max(kiesbett,vBachkies);
 #endif
   float geschiebe = smoothstep(.08,.75,vNass+.55*(fein-.5)+.28*(grob-.5)) * kiesbett;
+${BACHPLATZ_AN ? `#ifdef BACHKIES
+  // D1081: Die Böschung am Bach ist angeschnittene Erde, kein Fels.
+  float erdufer = step(abs(vWeltPos.x + 85.), 36.) * step(abs(vWeltPos.z - 22.), 9.);
+  float anschnitt = scanGewicht.w * erdufer;
+  scanGewicht.yz += anschnitt * vec2(.35, .65); scanGewicht.w -= anschnitt;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.205, .150, .094) * (.72 + .56 * fein), anschnitt);
+#endif` : ''}
   scanGewicht = mix(scanGewicht,vec4(.0,.11,.89,.0),geschiebe);
   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.238,.20)*(.72+fein*.68),geschiebe);
+${BACHPLATZ_AN ? `#ifdef BACHKIES
+  // Nasser Kies schluckt gut ein Drittel mehr Licht als trockener.
+  diffuseColor.rgb *= 1. - .40 * erdufer * geschiebe * smoothstep(.45, .9, vNass);
+#endif` : ''}
 #ifdef MOORBODEN
   // Der bestehende Lauberde-Scan liefert Fasern zwischen den Moospolstern.
   float torfAnteil = scanGewicht.x * moorAnteil * mix(.82, .22, moorBult);
@@ -559,6 +593,8 @@ ${HOFKRAUT_AN ? `#ifdef USE_COLOR
     float duerre = .22 + .34 * smoothstep(.34, .66, bodenRauschen(vWeltPos.xz * .23 + 5.0));
     float helle = clamp(2.0 * dot(sWiese.rgb, vec3(.3, .59, .11)), .55, 1.45);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.158, .116, .066) * helle, brache * duerre * scanGewicht.x);
+    ${HAUSAUSBAU_AN ? `// D759: Zwischen den Halmen der Vorplätze schließen Moos und kurzer Rasen den Boden; dürre Flecken bleiben braun.
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(.70, .86, .52), brache * (1.15 - 1.5 * duerre) * scanGewicht.x);` : ''}
     ${HOFFERNE_AN ? `// D750: Hinter dem Halmring fehlen die Halme, nicht das Gras. Der Boden übernimmt ihren Ton, auf dürren Flecken schwächer.
     float altgras = smoothstep(9.0, 29.0, length(vViewPosition)) * (1.24 - 1.12 * duerre);
     diffuseColor.rgb *= mix(vec3(1.0), vec3(.60, .63, .40), brache * altgras * scanGewicht.x);` : ''}

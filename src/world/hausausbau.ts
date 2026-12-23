@@ -8,8 +8,9 @@
  */
 import * as THREE from 'three';
 
-export const NAH_RADIUS = 48;
-export const NAH_FENSTER = 200;
+/** Bei 32 m misst eine Lamelle noch zwei Bildpunkte; weiter weg trägt der Hauskörper das Bild allein. */
+export const NAH_RADIUS = 32;
+export const NAH_FENSTER = 140;
 /** Regelmaß des Fensters in `terrain.ts`; andere Größen werden je Instanz gestreckt. */
 export const FENSTER_BREITE = .9, FENSTER_HOEHE = 1.15;
 export const LADEN_DICKE = .04;
@@ -301,7 +302,7 @@ export const laubentiefe = (dachvorsprung: number): number => {
   return t >= LAUBENPLATZ ? t : 0;
 };
 
-type Kasten = (u0: number, u1: number, y0: number, y1: number, v0: number, v1: number, farbe: THREE.Color) => void;
+type Kasten = (u0: number, u1: number, y0: number, y1: number, v0: number, v1: number, farbe: THREE.Color, nurSchau?: boolean) => void;
 export function baueSchaulaube(kasten: Kasten, l: Laubenplatz, toene: readonly THREE.Color[]): number {
   let h = Math.floor(l.saat * 4294967295) | 1, bretter = 0;
   const wurf = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
@@ -334,7 +335,7 @@ export function baueSchaulaube(kasten: Kasten, l: Laubenplatz, toene: readonly T
       const ton = toene[Math.floor(wurf() * toene.length)], fehlt = wurf() < .09 * l.stufe, kurz = wurf() < .06 * l.stufe;
       if (fehlt) continue;
       const u = a + (i + .5) * schritt;
-      kasten(u - schritt * .39, u + schritt * .39, y + .06, y + BRUESTUNG - (kurz ? .35 : .02), tiefe - .02, tiefe + .012, ton);
+      kasten(u - schritt * .39, u + schritt * .39, y + .06, y + BRUESTUNG - (kurz ? .35 : .02), tiefe - .02, tiefe + .012, ton, true);
       bretter++;
     }
   }

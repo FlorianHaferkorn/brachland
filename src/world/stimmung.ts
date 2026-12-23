@@ -7,7 +7,7 @@
  * reicht `STIMMUNG` weiter.
  */
 import { PALETTE } from './palette.js';
-import { HAUFENWOLKEN_AN, TAGLICHT_AN } from './echt.js';
+import { HAUFENWOLKEN_AN, KRONENDICHT_AN, TAGLICHT_AN } from './echt.js';
 import { AKTIVE_REGION } from '../spiel/region.js';
 
 /**
@@ -441,6 +441,8 @@ STIMMUNG.klartag = {
 };
 /** D758: `klartag` um die Mittagszeit. Die Sonne steht mit 42° höher, scheint durch weniger Luft und ist deshalb heller und weißer. */
 STIMMUNG.mittag = { ...STIMMUNG.klartag, sonne: '#ffeacb', sonneStaerke: 5.2, umgebungStaerke: 3.6, nebelFern: 1200 };
+// D755: Die dichten Kronen nehmen dem Boden Himmelslicht. Mit 1,7 lagen 50 % des Bildes im tiefen Schatten, im Zielbild sind es 40 %.
+if (KRONENDICHT_AN) STIMMUNG.zielbildfels.umgebungStaerke = 3.6;
 if (HAUFENWOLKEN_AN) for (const s of [STIMMUNG.zielbildfels, STIMMUNG.klartag, STIMMUNG.mittag]) { s.zenit = '#4f7484'; s.wolken = .57; }
 /** Mittagssonne (194°, 24,5°) für die Abnahme des Hofs gegen D373; die Studie rechnet mit 195° und 14°. */
 STIMMUNG.klartaghof = { ...STIMMUNG.klartag, sonnenstand: STIMMUNG.zielbildfels.sonnenstand };

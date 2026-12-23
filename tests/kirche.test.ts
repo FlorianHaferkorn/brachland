@@ -16,6 +16,10 @@ test('D751: Kirchendaten passen zu Grundriss und amtlicher Höhe', () => {
     const g = welt.gebaeude[k.gebaeudeIndex];
     assert.equal(kirchendaten(g.art, g.punkte), k, k.name);
     const ring = g.punkte.map(([lat, lon]): [number, number] => [(lon - (w + o) / 2) * breit, ((s + n) / 2 - lat) * 111320]);
+    // D1082: `giebel[1]` und `ende[0]` liegen auf derselben Längsseite; vertauscht kreuzen sich die Traufen und das Dach verdreht sich.
+    const [ga, gb] = k.schiff.giebel.map(i => ring[i]), [ea, eb] = k.schiff.ende.map(i => ring[i]);
+    const laengs = (p: number[], q: number[]) => [q[0] - p[0], q[1] - p[1]], [r1, r2] = [laengs(gb, ea), laengs(ga, eb)];
+    assert.ok((r1[0] * r2[0] + r1[1] * r2[1]) / (Math.hypot(...r1) * Math.hypot(...r2)) > .97, `${k.name}: Traufen nicht parallel`);
     const farben = { wand: f.wand, dach: f.dach, helm: f.helm, sockel: f.sockel, glas: f.glas, holz: f.holz, stein: f.stein };
     const hoehe = lod2[k.gebaeudeIndex]!.f;
     let oben = -Infinity, dachOben = -Infinity, flaechen = 0;
