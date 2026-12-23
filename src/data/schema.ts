@@ -1166,6 +1166,10 @@ export const Oekonomie = z.object({
     /** Plätze für Beigaben in der Flasche (eine Technik kann einen zweiten öffnen). */
     beigabePlaetze: z.number().int().min(1).max(2),
   }),
+  /** D912: Wo Axt und Speer herkommen (`src/spiel/fundwaffen.ts`): liegen an einem Ort oder sind Lohn eines Auftrags. */
+  fundwaffen: z.object({ aufhebenM: z.number().min(1).max(10), waffen: z.array(z.object({ waffe: z.enum(['axt', 'speer']), gegenstand: Kennung,
+    region: Kennung.optional(), ort: z.tuple([z.number(), z.number()]).optional(), auftrag: Kennung.optional() })
+    .refine(f => !!(f.region && f.ort) !== !!f.auftrag, 'entweder Ort oder Auftrag')).length(2) }),
   /** D911: Bündel beim Tod (`src/spiel/buendel.ts`): Griffweite, Umkreis des Trägers, wann es wieder am Boden liegt. */
   tod: z.object({ aufhebenM: z.number().min(1).max(10), traegerM: z.number().min(50).max(600), liegtWiederNachRasten: z.number().int().min(1).max(10) }),
   /**

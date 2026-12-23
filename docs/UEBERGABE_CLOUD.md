@@ -8,6 +8,18 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 32 — Fundwaffen (D912), 23.12.2026
+
+**Commit:** Betreff „D912“. Voll wirksam erst mit `docs/patches/cloud-einbau.patch`.
+**Was sich ändert** (nur `?fundwaffen=1`, Vorgabe aus): Man beginnt mit der Klinge. Die Axt liegt am Bruch, die Saufeder gibt der Förster nach „Bis zur Kante“. Die Schmiedin bietet nur an, was man hat.
+**Geprüft:** `make check` grün, hier 259 Testbefehle, in der Kopie mit Patch 260, je 5 Tore. Fußweg vom Wart zur Axt im Test gerechnet. In Chromium mit Softwaregrafik: Axt mitgenommen und im Spielstand, Saufeder nachgereicht; im Kampf am Bruchweg wechselt Tab ohne Axt nichts, mit Axt schon. Keine Konsolenfehler.
+**Nicht geprüft:** die Schmiedin im Browser, das Aussehen der Figur mit nur einer Waffe, Gamepad, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/freieaktionen.ts` (nächste Waffe, die man besitzt), `src/kampf/Kampfplatz.tsx` (Wechsel), `src/scenes/RegionsSzene.tsx` (nicht Gefundenes hängt nicht am Körper).
+**Am M1 zu prüfen** (`?fundwaffen=1`, mit Patch):
+1. Neu beginnen: Hängt nur die Klinge am Körper, und bleibt sie mit Tab und 2/3 in der Hand?
+2. Beim Wart am Bruch nach der Axt suchen: Findet man sie ohne Modell, und fehlt sie in den ersten Kämpfen?
+**Bewusst nicht gemacht:** Axt-Modell an der Fundstelle (Szene), Hinweis des Warts (Sprachwahl offen), übrige einmalige Stücke (G-208).
+
 ## Paket 31 — Bündel beim Tod (D911), 23.12.2026
 
 **Commit:** Betreff „D911“. Wirkt ohne Patch; der Patch ist nur an die neuen Zeilen in `src/main.tsx` angepasst.

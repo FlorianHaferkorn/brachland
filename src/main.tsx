@@ -79,9 +79,10 @@ import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
 import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
-import { BUENDEL_AN, falle, hebeAuf, vomTraeger } from './spiel/buendel.js';
+import { BUENDEL_AN, falle, hebeAuf, naechstesBuendel, vomTraeger } from './spiel/buendel.js';
+import { fehlendeWaffen, FUNDWAFFEN_AN, nimmWaffen, uebergabe, waffeInDerNaehe } from './spiel/fundwaffen.js';
 import { freieEinsicht, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
-import { benutzeBuendel } from './ui/benutzeBuendel.js';
+import { benutzeNaehe } from './ui/benutzeNaehe.js';
 import { benutzeTechniken } from './ui/benutzeTechniken.js';
 import REINIGEN_ROH from '../content/reinigen.json';
 import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
@@ -519,7 +520,7 @@ function App() {
     : undefined, [rastmeldung]);
   const spielerRef = useRef<THREE.Object3D>(null);
   const spielerort = useCallback(() => spielerRef.current?.position, []);
-  const spur = benutzeTechniken(TECHNIKEN_AN || BUENDEL_AN, { techniken: TECHNIKEN_AN, buendel: BUENDEL_AN, regent: REGENT_ID, welt: REVIERWELT, regeln: REVIERREGELN, stand: () => standRef.current, ort: spielerort,
+  const spur = benutzeTechniken(TECHNIKEN_AN || BUENDEL_AN || FUNDWAFFEN_AN, { techniken: TECHNIKEN_AN, buendel: BUENDEL_AN, fundwaffen: FUNDWAFFEN_AN, regent: REGENT_ID, welt: REVIERWELT, regeln: REVIERREGELN, stand: () => standRef.current, ort: spielerort,
     nachWelt: ort => nachMetern(ort, REGION!.bbox), name: g => GEGENSTAENDE.get(g)?.name ?? g, pflanzen: FLASCHE_AN });
   const naehe = useRef<Naehe>({ abstand: Infinity, winkel: 0, kreatur: '' });
   // Ausdauer liegt hier und nicht in der Szene, weil beide sie brauchen: die Szene
@@ -1350,6 +1351,22 @@ function App() {
     if (fund) sichere(fund.stand, teamRef.current);
     setQuittung({ text: fund ? `Dein Bündel: ${mengentext(fund.genommen)}` : 'Der Beutel ist voll.' });
   }, [sichere]);
+  const nimmFundwaffe = () => {
+    const s = standRef.current, p = spielerRef.current?.position;
+    if (!s || !p || !welt || rastSchreibt.current || !menueFrei.current()) return;
+    const f = waffeInDerNaehe(s, AKTIVE_REGION, p, q => nachMetern(q, welt.bbox));
+    if (!f) return;
+    sichere({ beutel: nimmWaffen(s, [f]) }, teamRef.current);
+    setQuittung({ text: `Mitgenommen: ${GEGENSTAENDE.get(f.gegenstand)?.name ?? f.gegenstand}` });
+  };
+  // D912: Lohn des Försters, und was in einem alten Stand schon geschärft ist.
+  useEffect(() => {
+    const s = FUNDWAFFEN_AN && !MESSADRESSE ? standRef.current : null, neu = s ? uebergabe(s) : [];
+    if (!s || !neu.length) return;
+    sichere({ beutel: nimmWaffen(s, neu) }, teamRef.current);
+    const dazu = neu.map(f => GEGENSTAENDE.get(f.gegenstand)?.name ?? f.gegenstand).join(', ');
+    setQuittung(alt => ({ text: alt ? `${alt.text} · ${dazu}` : `Dazu: ${dazu}` }));
+  }, [stand?.auftraege, stand?.waffenStufen, sichere]);
   // Der Träger ist getötet oder gereinigt: Die Meldung an die Reviere sagt, wo.
   const begegnungen = stand?.begegnungen, draussen = stand?.buendel;
   useEffect(() => {
@@ -1465,9 +1482,12 @@ function App() {
   }, [team, sichere]);
 
   const auftragstiere = useMemo(() => auftragstiereAus(HIESIGE_AUFTRAEGE, stand?.auftraege ?? {}, AUFNAHMEBRUECKE), [stand?.auftraege]);
+  // D912: Als Text gemerkt, damit nicht jeder neue Beutel die Figur neu aufsetzt.
+  const fehltText = FUNDWAFFEN_AN && !MESSADRESSE && stand ? fehlendeWaffen(stand).join() : '';
+  const fehlt = useMemo(() => fehltText.split(',').filter(Boolean), [fehltText]);
   const kampfWaffenStufen = useMemo(() => WAFFENSTUFE_PROBE ?? (stand?.waffenStufen && {
-    ...stand.waffenStufen, funke: undefined,
-  }), [stand?.waffenStufen]);
+    ...stand.waffenStufen, funke: undefined, ...(fehlt.length ? { fehlt } : {}),
+  }), [stand?.waffenStufen, fehlt]);
   const nordhang = useMemo(() => nordhangMolche(stand), [stand]);
   const beginneKampf = useCallback((v: Vorkommen, x: number, z: number) => {
     if (menueSchalter.aktiv() || kampfLaeuftRef.current || weltKampfRef.current || ausstehendeUmweltniederlage.current
@@ -1886,8 +1906,13 @@ function App() {
     meldeKleintier(v.id, v.kreatur, x, z, { jagd, gesund });
     return false;
   }, [regentenvorbereitung, nordhang, auftragstiere, istBefallen, gereinigte, beginneKampf, meldeKleintier]);
-  const buendelNah = benutzeBuendel(BUENDEL_AN && !MESSADRESSE, () => standRef.current, spielerort);
-  const buendelangebot = buendelNah && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
+  const inGriffweite = benutzeNaehe<'buendel' | 'waffe'>((BUENDEL_AN || FUNDWAFFEN_AN) && !MESSADRESSE, () => {
+    const s = standRef.current, o = spielerort();
+    if (!s || !o) return null;
+    if (FUNDWAFFEN_AN && welt && waffeInDerNaehe(s, AKTIVE_REGION, o, q => nachMetern(q, welt.bbox))) return 'waffe';
+    return BUENDEL_AN && naechstesBuendel(s, { region: AKTIVE_REGION, x: o.x, z: o.z }) ? 'buendel' : null;
+  });
+  const buendelangebot = !!inGriffweite && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
   const kleintierangebot = !buendelangebot && kleintier.anzeige.lage !== 'fern' && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
   const reiseangebot = sichtbaresReiseangebot(uebergang, hinweis,
     !ortHudFrei || !!ortOffen || !!ortAngebot || regentNah || regentenvorbereitung || (diagnose && schalterOffen));
@@ -2147,7 +2172,7 @@ function App() {
             </div>
           </div>}
 
-          <Witterung naehe={naehe} spur={TECHNIKEN_AN || BUENDEL_AN ? spur : undefined} ort={spielerort} />
+          <Witterung naehe={naehe} spur={TECHNIKEN_AN || BUENDEL_AN || FUNDWAFFEN_AN ? spur : undefined} ort={spielerort} />
           <Untertitel />
           {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
             kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
@@ -2295,10 +2320,10 @@ function App() {
             </button>
           )}
           {buendelangebot && (
-            <button ref={buendelknopf} type="button" onClick={hebeBuendelAuf} className="brach-knopf haupt" style={{
+            <button ref={buendelknopf} type="button" onClick={inGriffweite === 'waffe' ? nimmFundwaffe : hebeBuendelAuf} className="brach-knopf haupt" style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
-            }}>Bündel aufheben<span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span></button>
+            }}>{inGriffweite === 'waffe' ? 'Mitnehmen' : 'Bündel aufheben'}<span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span></button>
           )}
           {kleintierangebot && (
             <button ref={kleintierknopf} type="button" disabled={kleintier.anzeige.lage !== 'bereit'} onClick={kleintier.greife}
@@ -2349,7 +2374,7 @@ function App() {
               onAnnehmen={nimmAuftrag}
               onAbholen={holeAuftrag}
               beutel={TECHNIKEN_AN ? { ...stand.beutel, einsicht: freieEinsicht(stand, EINSICHTQUELLEN) } : stand.beutel}
-              waffenStufen={stand.waffenStufen ?? KEINE_STUFEN}
+              waffenStufen={stand.waffenStufen ?? KEINE_STUFEN} fehlt={fehlt}
               onSchmiede={schmiede}
               tausche={[...(TECHNIKEN_AN && innenOrt.art === 'zuflucht' ? lernbar(stand, EINSICHTQUELLEN) : []), ...(TAUSCH_AN ? tauscheBei(innenOrt.id, stand, istOhneWirkung) : []), ...(FLASCHE_AN ? ausbauBei(innenOrt.id, stand) : [])]}
               onTausch={beiTausch}

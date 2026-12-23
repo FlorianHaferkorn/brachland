@@ -449,6 +449,14 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
       const g = gegenstaende.find((x: any) => x.id === bg.gegenstand);
       if (g && !(g.wirkung.art === 'zutat' && g.wirkung.fuer === 'beigabe')) meldeB(`brauen.beigaben: '${bg.gegenstand}' ist keine Beigabe`);
     }
+    // D912: Fundwaffen — Gegenstand passt zur Waffe, Auftrag und Lage gibt es.
+    for (const f of d.fundwaffen.waffen) {
+      const g = gegenstaende.find((x: any) => x.id === f.gegenstand);
+      if (!(g?.wirkung.art === 'waffe' && g.wirkung.waffe === f.waffe)) meldeB(`fundwaffen: '${f.gegenstand}' ist keine Fundwaffe '${f.waffe}'`);
+      if (f.auftrag && !existsSync(`content/auftraege/${f.auftrag}.json`)) meldeB(`fundwaffen ${f.waffe}: Auftrag '${f.auftrag}' fehlt`);
+      const bbox = f.region && existsSync(`content/regions/${f.region}.json`) && JSON.parse(readFileSync(`content/regions/${f.region}.json`, 'utf8')).bbox;
+      if (f.ort && (!bbox || f.ort[0] < bbox[0] || f.ort[0] > bbox[2] || f.ort[1] < bbox[1] || f.ort[1] > bbox[3])) meldeB(`fundwaffen ${f.waffe}: liegt nicht in '${f.region}'`);
+    }
     // D907: Sammelstellen — nur Beigaben, bekannte Regionen, Lage in der Region.
     const ss = Sammelstellen.safeParse(JSON.parse(readFileSync('content/sammelstellen.json', 'utf8')));
     if (!ss.success) meldeB(`sammelstellen.json: ${ss.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
