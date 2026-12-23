@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-22
+last-reviewed: 2026-12-23
 shelf-life-days: 30
 ---
 # Übergabe des Cloud-Strangs (Branch `claude/cloud-spiel`)
@@ -7,6 +7,16 @@ shelf-life-days: 30
 Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac. Die Cloud hat keine Grafikkarte:
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919 und D1100–D1149, A ab A-80, G ab G-200), nicht hier.
+
+## Paket 49 — Gespräche der neun Wanderfiguren (D1108), 23.12.2026
+
+**Commit:** Betreff „D1108“. Sichtbar nur mit `?bewohner=1`, die drei im Aschefeld zusätzlich mit `?aschefeld=1`. Im Stück bleiben sie beim bisherigen Fenster.
+**Was sich ändert:** Pegelwartin, Zähler, Bote, Dammgeher, Eizählerin, Prüfer, Aschesammlerin, Fuhrmann und Revisor führen an jeder ihrer Stationen ein Gespräch und erkennen den Spieler beim zweiten Mal. Vergeben wird nichts. Der Wirt hat eine Antwort mehr.
+**Geprüft:** `make check` grün. Test über alle 34 Stationen in jeder erreichbaren Weltlage: Jeder Weg endet, kein Knoten ist tot, und jeder Satz aus dem Heft wird auch gesagt. Im Browser mit Softwarebild 22 der 34 Stationen je zweimal angesprochen, keine Seitenfehler, das Gedächtnis steht im Spielstand; ohne Schalter öffnet das alte Fenster. Ein unabhängiger KI-Leser nannte 25 Punkte, alle sind eingearbeitet, einige mit anderem Wortlaut.
+**Nicht geprüft:** ob der Ton trifft (das entscheidet Flo), Kamera und Blick beim Gespräch, Aussehen des Fensters.
+**Berührte fremde Dateien:** `src/bewohner/benutzeBewohner.ts` (neuer Eingang `wanderer`: Name, Gespräch und Platz einer Figur ohne Bewohnerdatei), `src/bewohner/pruefung.ts` (`pruefeWanderfigur`).
+**Am M1 zu prüfen:** (1) `?bewohner=1`, neues Spiel, die Pegelwartin an der Terrasse ansprechen: Stimmt der Abstand der Kamera, schaut sie her? Weggehen, noch einmal ansprechen: anderer Text. (2) Den Zähler am Hof am Stau ebenso. (3) `?bewohner=1&aschefeld=1&region=aschefeld`: den Fuhrmann an der Kapelle ansprechen. (4) Ohne `bewohner`: Es kommt das alte Fenster.
+**Bewusst nicht gemacht:** Die Stationstexte sind unverändert; sie reden vom lebenden Flussvater, wenn man ihn vor dem Fundstück am Wehr besiegt. Die Figuren laufen nicht umher, sie stehen an ihrer Station wie bisher.
 
 ## Paket 48 — Schon erreichte Ziele, Bemerkungen gegengelesen, zwei Balancewerte (D1105 bis D1107), 23.12.2026
 

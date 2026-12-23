@@ -46,18 +46,19 @@ for (const geber of GEBER) test(`${geber}: jeder Auftrag wird im Gespräch zurü
   const seine = AUFTRAEGE.filter(a => a.geber === geber), besucht = new Set<string>();
   // Die vorherigen Aufträge sind abgeholt, dieser ist angenommen.
   const davor = (a: Auftrag): Staende => (a.vorher ? { ...davor(JE.get(a.vorher)!), [a.vorher]: 'abgeholt' } : {});
-  for (const a of seine) for (const mit of teilmengen(seine.filter(x => x !== a))) for (const heil of [false, true]) {
-    // `heil`: Der Regent ist gereinigt, auch wenn kein Auftrag dieses Gebers danach fragt.
+  for (const a of seine) for (const mit of teilmengen(seine.filter(x => x !== a))) for (const heil of [false, true]) for (const gehoert of [false, true]) {
+    // `heil`: Der Regent ist gereinigt, auch wenn kein Auftrag dieses Gebers danach fragt. `gehoert`: Eine Wanderfigur hat davon erzählt (D1108).
+    const andere = () => ({ ...NEUES_GEDAECHTNIS, merker: (gehoert ? { dienstag: .1 } : {}) as Record<string, number> });
     const w = welt([a, ...mit]), t = heil ? { ...w, geheilt: w.regenten } : w, start: Staende = { ...davor(a), [a.id]: 'angenommen' };
     assert.equal(lage(a, start, t), 'erfuellt', a.id);
-    const anfang = beginne(d, augenblick(t, start));
+    const anfang = beginne(d, augenblick(t, start, { andere }));
     assert.match(anfang.lauf!.knoten, /^nach-.*-da$/, a.id);
-    assert.equal(hatAnliegen(d, augenblick(t, start)), true);
+    assert.equal(hatAnliegen(d, augenblick(t, start, { andere })), true);
 
     // Wer immer gleich wieder geht, hört jedes Anliegen einmal. Danach öffnet das Ortsfenster, und dort liegt der Lohn noch.
     let g = NEUES_GEDAECHTNIS, anlaeufe = 0;
-    for (; hatAnliegen(d, augenblick(t, start, { gedaechtnis: g })); anlaeufe++) {
-      const s = beginne(d, augenblick(t, start, { gedaechtnis: g })), weg = beende(augenblick(t, start, { gedaechtnis: s.gedaechtnis }));
+    for (; hatAnliegen(d, augenblick(t, start, { andere, gedaechtnis: g })); anlaeufe++) {
+      const s = beginne(d, augenblick(t, start, { andere, gedaechtnis: g })), weg = beende(augenblick(t, start, { andere, gedaechtnis: s.gedaechtnis }));
       assert.deepEqual([...s.wirkungen, ...weg.wirkungen], []);
       g = weg.gedaechtnis;
       assert(anlaeufe < seine.length + 1, `${a.id}: Fenster versperrt`);
@@ -91,7 +92,7 @@ for (const geber of GEBER) test(`${geber}: jeder Auftrag wird im Gespräch zurü
       besucht.add(k);
       // Ein Knoten mit Antworten in den Daten darf nie auf das nackte „[Gehen.]“ zurückfallen.
       assert.equal(s.lauf.antworten.some(x => x.text === '[Gehen.]'), d.knoten[k].antworten.length === 0, `${k}: keine Antwort passt`);
-      const z = augenblick(t, neu, { gedaechtnis: s.gedaechtnis });
+      const z = augenblick(t, neu, { andere, gedaechtnis: s.gedaechtnis });
       for (const w of s.lauf.antworten) gehe(antworte(d, w, z), neu, [...bisher, k], lohn);
     };
     gehe(anfang, start, [], []);

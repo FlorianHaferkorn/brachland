@@ -131,7 +131,7 @@ Am Werksleib (Aschefeld) entscheidet der Brachgänger, was mit dem Protokoll ges
 - **Erspielt, nicht gewählt:** Ein Ende steht nur offen, wenn die Geschichte seiner Fraktion verfolgt wurde. Jede
   Fraktion hat je Region **eine Figur** mit eigenem Weg (3–5 Stationen, zieht weiter, kann scheitern oder sterben,
   wenn man sie verpasst oder falsch handelt). ~~Kein Dialogbaum:~~ Die Figur spricht, der Spieler handelt (bringen,
-  reinigen, töten, verschweigen). **Seit D860 (ADR-0022)** antwortet er den sechs Bewohnern von Brannburg auch.
+  reinigen, töten, verschweigen). **Seit D860 (ADR-0022)** antwortet er den sechs Bewohnern von Brannburg auch, seit D1108 auch diesen Figuren.
 - **Das Verhalten zählt mit:** Reinigen/Töten-Bilanz und der Umgang mit den Regenten (nach dem Sieg ansprechbar)
   färben, welche Figuren einem trauen.
 - **Wer worauf schaut (D385):** Die Enklave schaut auf den Anteil der Gereinigten (geheilt oder geschlachtet?). Das

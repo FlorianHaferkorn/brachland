@@ -87,5 +87,5 @@ test('Verknüpft mit Fenster: Anliegen nur beim ersten Mal, danach sind Aufträg
     assert.equal(hatAnliegen(d, { ...a, gedaechtnis: beginne(d, a).gedaechtnis }), false);
   }
   const quelle = readFileSync('src/bewohner/benutzeBewohner.ts', 'utf8');
-  assert.match(quelle, /if \(b\.fenster && \(STUECK \|\| !hatAnliegen\(d, augenblick\(id\)\)\)\) return false;/);
+  assert.match(quelle, /if \(b\?\.fenster && \(STUECK \|\| !hatAnliegen\(d, augenblick\(id\)\)\)\) return false;/);
 });

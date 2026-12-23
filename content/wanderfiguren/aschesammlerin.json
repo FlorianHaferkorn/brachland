@@ -4,6 +4,7 @@
   "fraktion": "moenche",
   "name": "Die Aschesammlerin",
   "figur": "wanderin",
+  "gespraech": "aschesammlerin",
   "stationen": [
     {
       "wo": "Am Kirchhof",
