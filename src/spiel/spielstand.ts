@@ -157,7 +157,7 @@ export interface Spielstand {
    */
   flasche?: { rast: number; getrunken: number; schlucke: number; staerke: number;
     /** D907: Kraut in der Flasche, gilt nur für die Rast `rast`. */
-    beigabe?: { gegenstand: string; rast: number } };
+    beigabe?: { gegenstand: string; rast: number; dazu?: string } };
   /** D907: gepflückte Sammelstellen → Zahl der Rasten in diesem Augenblick. Ohne Versionssprung. */
   gepflueckt?: Record<string, number>;
   /** D911: Bündel, die nach einem Tod draußen liegen oder getragen werden. Ohne Versionssprung. */

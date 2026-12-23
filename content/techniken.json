@@ -15,7 +15,11 @@
     "beruehrt": "kampfwert",
     "wirkung": "Nach einer Parade trifft der nächste leichte Schlag die Haltung härter.",
     "messung": "tools/kampfbot.ts, Profil parierend, alle Gegner, 1.000 Kämpfe je Zeile",
-    "wert": "src/kampf/echtzeit.ts Parade (D173)"
+    "wert": "src/kampf/echtzeit.ts Parade (D173)",
+    "kampf": {
+      "haltungNachParade": 2,
+      "nachParadeS": 2
+    }
   },
   {
     "id": "wechsel-im-fluss",
@@ -26,7 +30,10 @@
     "vorher": "linie-lesen",
     "wirkung": "Die zweite Waffe lässt sich in der Erholung eines Schlags ziehen statt nur im Stand.",
     "messung": "tools/kampfbot.ts mit Waffenwechsel, je Waffenpaar",
-    "wert": "content/waffen/*.json erholung (unverändert, neues Fenster)"
+    "wert": "content/waffen/*.json erholung (unverändert, neues Fenster)",
+    "kampf": {
+      "wechselInErholung": true
+    }
   },
   {
     "id": "wundblick",
@@ -107,6 +114,7 @@
     "vorher": "sammlerblick",
     "wirkung": "Die Flasche trägt zwei Beigaben statt einer.",
     "messung": "tools/oekonomiesim.ts und Kampfbot mit den Beigabe-Werten",
-    "wert": "content/oekonomie.json brauen.beigabePlaetze"
+    "wert": "content/oekonomie.json brauen.beigabePlaetze",
+    "beigabePlaetze": 2
   }
 ]

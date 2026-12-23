@@ -7,6 +7,7 @@ import { vitalwerte } from '../src/spiel/dauersude.js';
 import { fehlendeWaffen } from '../src/spiel/fundwaffen.js';
 import { markenFassung } from '../src/spiel/marke.js';
 import { flascheninhalt } from '../src/spiel/sudflasche.js';
+import { WIRKT } from '../src/spiel/techniken.js';
 
 const bestand = await ladeBestand();
 /** D913: 24 statt 6. Mit Axtfund und Kleidung streut die Zahl der Waffenstufen stärker. */
@@ -47,7 +48,7 @@ test('Gegenprobe: Ohne den Tausch bei der Schmiedin bringt Jagen weniger', () =>
 test('D913: Wachsen, Lernen und Sterben greifen ineinander', () => {
   for (const wesen of SPIELWEISEN) for (const l of laeufe.get(wesen.name)!) {
     assert.deepEqual(fehlendeWaffen(l.stand), [], `${wesen.name}: am Ende hat man alle drei Waffen`);
-    assert.equal(l.stand.gelernt?.length, 5, 'alle wirksamen Techniken sind bezahlbar');
+    assert.equal(l.stand.gelernt?.length, WIRKT.size, 'alle wirksamen Techniken sind bezahlbar');
   }
   assert(mittel('tötet alles', l => l.tode) > 0 && mittel('reinigt alles', l => l.tode) > 0, 'der Lauf stirbt auch');
   const vital = (l: Gesamtlauf) => vitalwerte(l.stand);

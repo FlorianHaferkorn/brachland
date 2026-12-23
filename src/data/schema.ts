@@ -1818,6 +1818,10 @@ export const Technik = z.object({
   wert: z.string().max(120).optional(),
   /** D910: Werte aus `content/reinigen.json`, die mit dieser Technik gelten. */
   reinigen: z.object({ behaltBeiTreffer: z.number().min(0).max(1), verfallJeSekunde: z.number().min(0) }).partial().strict().optional(),
+  /** D914: Was sich im Kampf ändert (`kampf/echtzeit.ts`, `Kampftechnik`). */
+  kampf: z.object({ haltungNachParade: z.number().min(1).max(3), nachParadeS: z.number().min(0.5).max(5), wechselInErholung: z.boolean() }).partial().strict().optional(),
+  /** D914: So viele Kräuter trägt die Flasche (`brauen.beigabePlaetze` ohne Technik). */
+  beigabePlaetze: z.number().int().min(2).max(2).optional(),
   vorher: Kennung.optional(),
 }).refine(t => ['anzeige', 'welt'].includes(t.beruehrt) || !!t.messung, 'wer einen geprüften Wert berührt, nennt die Messung');
 export const Techniken = z.array(Technik).min(1)
@@ -2579,7 +2583,7 @@ export const SpielstandDaten = z.object({
     rast: z.number().int().min(0), getrunken: z.number().int().min(0),
     schlucke: z.number().int().min(0), staerke: z.number().int().min(0),
     /** D907: Kraut in der Flasche, gilt bis zur nächsten Rast. */
-    beigabe: z.object({ gegenstand: kennung, rast: z.number().int().min(0) }).optional(),
+    beigabe: z.object({ gegenstand: kennung, rast: z.number().int().min(0), /** D914: das zweite Kraut. */ dazu: kennung.optional() }).optional(),
   }).optional(),
   /** D907: gepflückte Sammelstellen mit der Zahl der Rasten in diesem Augenblick (`src/spiel/kraeuter.ts`). */
   gepflueckt: z.record(z.string(), z.number().int().min(0)).optional(),

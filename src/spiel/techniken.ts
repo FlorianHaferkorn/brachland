@@ -48,14 +48,24 @@ export function griffwerte(s: Pick<Spielstand, 'gelernt'>): Technik['reinigen'] 
   return w.length ? Object.assign({}, ...w) : undefined;
 }
 
+/** D914: Was die gelernten Techniken im Kampf ändern. `undefined`, wenn nichts. */
+export function kampftechnik(s: Pick<Spielstand, 'gelernt'>): Technik['kampf'] {
+  const w = TECHNIKEN.filter(t => t.kampf && kann(t.id, s)).map(t => t.kampf);
+  return w.length ? Object.assign({}, ...w) : undefined;
+}
+
+/** D914: Plätze für Kräuter in der Flasche. */
+export const beigabePlaetze = (s: Pick<Spielstand, 'gelernt'>): number =>
+  Math.max(OEKONOMIE_ROH.brauen.beigabePlaetze, ...TECHNIKEN.filter(t => kann(t.id, s)).map(t => t.beigabePlaetze ?? 0));
+
 /** Was noch zum Ausgeben da ist. */
 export const freieEinsicht = (s: Lernstand, q: Quellen): number =>
   Math.max(0, verdient(s, q) - TECHNIKEN.filter(t => kann(t.id, s)).reduce((a, t) => a + t.kosten, 0));
 
-/** Was man an der Rast lernen kann. Fehlt die Technik davor, steht sie nicht da. */
+/** Was man an der Rast lernen kann. Fehlt die Technik davor, steht sie nicht da. Gibt es die davor im Spiel noch nicht, zählt sie nicht. */
 export function lernbar(s: Lernstand, q: Quellen): Tauschzeile[] {
   const frei = freieEinsicht(s, q);
-  return TECHNIKEN.filter(t => WIRKT.has(t.id) && !kann(t.id, s) && (!t.vorher || kann(t.vorher, s))).map(t => ({
+  return TECHNIKEN.filter(t => WIRKT.has(t.id) && !kann(t.id, s) && (!t.vorher || !WIRKT.has(t.vorher) || kann(t.vorher, s))).map(t => ({
     id: VOR + t.id, bei: VOR, gibt: {}, nimmt: { einsicht: t.kosten }, jeRast: false, ruht: false, kann: frei >= t.kosten,
     name: `${t.name}: ${t.wirkung}`,
   }));

@@ -8,6 +8,20 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 34 — Nachsetzen, Wechsel im Fluss, Zweite Beigabe (D914), 23.12.2026
+
+**Commit:** Betreff „D914“. Wirkt erst mit `docs/patches/cloud-einbau.patch`, dann hinter `?techniken=1` (Kräuter zusätzlich `?flasche=1`).
+**Was sich ändert:** Drei weitere Techniken lassen sich an der Rast lernen und tun etwas, damit acht von elf. Nach einer Parade trifft der erste leichte Schlag die Haltung doppelt. Die Waffe lässt sich auch in der Erholung wechseln. In die Flasche passen zwei Kräuter.
+**Geprüft:** `make check` grün, hier 259 Testbefehle, in der Kopie mit Patch 261, je 5 Tore. Bot mit 200 Kämpfen je Zelle, Zahlen im Ledger unter D914. Gesamtlauf mit acht Techniken ohne Verstoß. In Chromium mit Softwaregrafik: Zwei Kräuter gehen in die Flasche, das dritte wird abgelehnt, keine Konsolenfehler.
+**Nicht geprüft:** Bewegung und Spielgefühl. Nachsetzen und Waffenwechsel nur im Rechenkern, nicht im Browser.
+**Berührte fremde Dateien (nur im Patch):** `src/kampf/echtzeit.ts` (`Kampftechnik`, `ruesteAus`, Parade, Haltungsschaden), `src/kampf/Kampfplatz.tsx` (eine Zeile).
+**Am M1 zu prüfen:**
+1. Patch einspielen, mit `?techniken=1&flasche=1` starten, an der Rast Nachsetzen, Wechsel im Fluss und Zweite Beigabe lernen.
+2. Einen Schlag parieren und sofort leicht zuschlagen: Merkt man, dass der Gegner früher wankt?
+3. Schwer mit der Axt schlagen und im Ausklang mit Tab wechseln: Springt die Bewegung? Die Szene wählt den Ablauf nach der geführten Waffe.
+4. Im Beutel zwei verschiedene Kräuter in die volle Flasche geben, das dritte muss abgelehnt werden.
+**Bewusst nicht gemacht:** Linie lesen, Leiser Tritt und Langer Atem (G-206), sie greifen in die Szene ein.
+
 ## Paket 33 — Gesamtlauf mit allen neuen Systemen (D913), 23.12.2026
 
 **Commit:** Betreff „D913“. Wirkt ohne Patch, der Patch bleibt unverändert.

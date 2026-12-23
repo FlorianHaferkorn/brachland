@@ -39,11 +39,11 @@ test('Œntal und Fahlmoos zusammen geben genug für alle elf Techniken', () => {
 
 test('Lernen kostet Einsicht, einmal, und bietet nur an, was wirkt', () => {
   let s = stand({ regenten: ['flussvater'] });
-  assert.deepEqual(lernbar(stand(), Q).map(z => [z.id, z.kann]), [...WIRKT].filter(id => id !== 'ruhige-hand').map(id => [`lernen:${id}`, false]));
+  assert.deepEqual(lernbar(stand(), Q).map(z => [z.id, z.kann]), TECHNIKEN.filter(t => WIRKT.has(t.id) && !(t.vorher && WIRKT.has(t.vorher))).map(t => t.id).map(id => [`lernen:${id}`, false]));
   s = { ...s, ...lerne('lernen:wundblick', s, Q)! };
   assert.equal(freieEinsicht(s, Q), 1);
   assert.equal(lerne('lernen:wundblick', s, Q), null);
-  assert.equal(lerne('lernen:nachsetzen', s, Q), null, 'wirkt noch nicht');
+  assert.equal(lerne('lernen:leiser-tritt', s, Q), null, 'wirkt noch nicht');
   s = { ...s, ...lerne('lernen:faehrte', s, Q)! };
   assert.equal(lerne('lernen:sammlerblick', s, Q), null, 'keine Einsicht mehr');
   assert.deepEqual([kann('faehrte', s), kann('sammlerblick', s)], [true, false]);

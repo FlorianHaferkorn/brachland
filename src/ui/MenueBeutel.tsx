@@ -108,7 +108,7 @@ export interface Heilmittelgriff { /** Anteil am vollen Leben, 0…1. */ leben: 
 
 /** D907: ein Kraut in die volle Flasche geben, `?flasche=1`. `lage` ist `null`, wo es nichts zu tun gibt. */
 export interface Krautgriff { lage: (id: string) => 'geht' | 'drin' | 'belegt' | 'angetrunken' | 'fehlt' | null; wirkung: (id: string) => string | undefined; gib: (id: string) => void }
-const KRAUTWORT = { geht: 'In die Flasche geben', drin: 'Ist in der Flasche', belegt: 'In der Flasche ist schon ein Kraut', angetrunken: 'Erst nach der nächsten Rast', fehlt: '' };
+const KRAUTWORT = { geht: 'In die Flasche geben', drin: 'Ist in der Flasche', belegt: 'Kein Platz mehr für ein Kraut', angetrunken: 'Erst nach der nächsten Rast', fehlt: '' };
 
 /** D906: Kleidung an- und ausziehen, `?kleidung=1`. */
 export interface Kleidungsgriff { getragen?: string; tragbar: (id: string) => boolean; ziehe: (id: string) => void }
