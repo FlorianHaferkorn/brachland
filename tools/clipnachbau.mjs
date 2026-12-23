@@ -10,11 +10,14 @@
 //   node tools/clipnachbau.mjs einfuegen <neu.glb> <held-clips.glb> [--weg=A,B]   neue Clips (Blender-Export) nach Knotennamen
 //                                                                      einfügen; `--weg` nimmt ersetzte Clips heraus (D429: Axe_Overhead)
 //
+//   node tools/clipnachbau.mjs haltung <ein.glb> <Clip> <Name> <aus.glb>  erstes Bild eines Clips, nur Arme und Hände, als stehende Haltung
+//                                                                      für `einfuegen` (D924: `Haltung_Eimer` aus `Koerper_Eimer`)
+//
 // `einfuegen` prüft zuerst, dass jeder Knoten in beiden Dateien dieselbe Ruhelage hat — sonst bedeuteten
 // dieselben Quaternionen eine andere Haltung, und der Clip wäre verdreht. Gleichnamige Clips werden ersetzt.
 // Danach wie `heldpack.ts`: konstante Skalen- und Verschiebungskanäle weg, `resample`, Meshopt.
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { dedup, dequantize, meshopt, prune, resample } from '@gltf-transform/functions';
 import { PropertyType } from '@gltf-transform/core';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
@@ -104,7 +107,8 @@ if (modus === 'roh') {
     console.error(`Ruhelagen weichen ab — nichts eingefügt: ${abweichend.slice(0, 8).join(', ')}`);
     process.exit(1);
   }
-  const namen = new Set(neu.getRoot().listAnimations().map(a => a.getName()));
+  const nur = arg.find(a => a.startsWith('--nur='))?.slice(6).split(','); // D920: nur diese der neuen Clips
+  const namen = new Set(neu.getRoot().listAnimations().map(a => a.getName()).filter(n => !nur || nur.includes(n)));
   const weg = new Set((arg.find(a => a.startsWith('--weg='))?.slice(6) ?? '').split(',').filter(Boolean));
   // D460: `--takt=Clip:48,…` (Bilder je Sekunde, Beginn bei 0 s), `--um=Alt:Neu,…` (Bestandsclip umbenennen, bevor ein
   // neuer seinen Namen bekommt), `--auch=Clip:Name,…` (den neuen Clip zusätzlich unter einem Bestandsnamen ausliefern —
@@ -133,6 +137,18 @@ if (modus === 'roh') {
   // D429: nur die neuen Clips ausdünnen — `resample` über die ganze Datei nahm bei jedem Einfügen den Bestand noch einmal
   // mit (gemessen: Messer_Quer_B verlor einen Schlüssel); so bleiben die übrigen Clips Wert für Wert gleich.
   await neu.transform(resample({ tolerance: 5e-4 }));
+  // D921: `--haende=Clip:oz,…` je Hand (links, rechts) offen oder zu. Der Bau gibt links die lockere und rechts die greifende Hand aus;
+  // die Fingerachsen beider Seiten sind gespiegelt, also passt (x, −y, −z, w) der einen Seite auf die andere.
+  for (const [name, wie] of paare('haende')) {
+    if (!namen.has(name)) continue;
+    const a = neu.getRoot().listAnimations().find(x => x.getName() === name), finger = /^(thumb|index|middle|ring|pinky)_0\d_([lr])$/, spur = new Map();
+    for (const c of a.listChannels()) { const m = finger.exec(c.getTargetNode()?.getName() ?? ''); if (m && c.getTargetPath() === 'rotation') spur.set(c.getTargetNode().getName(), [c.getSampler(), c.getSampler().getInput(), c.getSampler().getOutput()]); }
+    for (const [knoten, [s]] of spur) {
+      const seite = knoten.at(-1), quelle = wie['lr'.indexOf(seite)] === 'o' ? 'l' : 'r'; if (seite === quelle) continue;
+      const [, zeit, wert] = spur.get(knoten.slice(0, -1) + quelle), f = Float32Array.from(wert.getArray(), (v, i) => i % 4 === 1 || i % 4 === 2 ? -v : v);
+      s.setInput(zeit).setOutput(neu.createAccessor().setType('VEC4').setArray(f).setBuffer(wert.getBuffer()));
+    }
+  }
   const drin = kopiereClips(neu, ziel, namen, takt);
   for (const [quelle, name] of auch) {
     if (!namen.has(quelle)) { console.error(`--auch: ${quelle} ist nicht unter den neuen Clips`); process.exit(1); }
@@ -154,12 +170,30 @@ if (modus === 'roh') {
     }
   }
   // D429: gleiche Zugriffe (konstante Kanäle, gleiche Zeitachsen) zusammenlegen — wie in der Datei aus heldbau.py.
-  await ziel.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR] }), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  // D921: Eine Figur mit Netzen behält ihre Packung aus `heldfein.mjs`; nochmals gerundet bekämen Lagen und Farben Stufen.
+  if (ziel.getRoot().listMeshes().length) { await ziel.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR] }), prune({ propertyTypes: [PropertyType.ACCESSOR], keepLeaves: true, keepAttributes: true })); ziel.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER }); }
+  else await ziel.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR] }), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
   await io.write(arg[1], ziel);
   console.log(`${arg[1]}: ${geprueft} Knoten mit gleicher Ruhelage, ${drin.length} Clips eingefügt (${drin.join(', ')}), ` +
     `${leer} konstante Kanäle weg, ${vorher.toFixed(0)} → ${(statSync(arg[1]).size / 1024).toFixed(0)} KB, ` +
     `${ziel.getRoot().listAnimations().length} Clips`);
+} else if (modus === 'haltung') {
+  const doc = await io.read(arg[0]), wurzel = doc.getRoot(), clip = wurzel.listAnimations().find(a => a.getName() === arg[1]);
+  if (!clip) { console.error(`${arg[0]} trägt keinen Clip ${arg[1]}`); process.exit(1); }
+  await doc.transform(dequantize());
+  const arm = /^(?:clavicle|upperarm|lowerarm|hand)_[lr]$|^(?:thumb|index|middle|ring|pinky)_0\d_[lr]$/, null0 = doc.createAccessor().setType('SCALAR').setArray(new Float32Array([0])).setBuffer(wurzel.listBuffers()[0]);
+  for (const a of wurzel.listAnimations()) if (a !== clip) { for (const c of a.listChannels()) c.dispose(); for (const s of a.listSamplers()) s.dispose(); a.dispose(); }
+  for (const c of clip.listChannels()) {
+    if (c.getTargetPath() !== 'rotation' || !arm.test(c.getTargetNode()?.getName() ?? '')) { c.getSampler()?.dispose(); c.dispose(); continue; }
+    const q = c.getSampler().getOutput().getElement(0, []); // `getElement` rechnet gepackte Werte zurück
+    c.getSampler().setInput(null0).setOutput(doc.createAccessor().setType('VEC4').setArray(new Float32Array(q)).setBuffer(wurzel.listBuffers()[0]));
+  }
+  clip.setName(arg[2]);
+  for (const n of wurzel.listNodes()) if (n.getMesh()) n.setMesh(null);
+  entpacke(doc); await doc.transform(prune({ keepLeaves: true }));
+  await io.write(arg[3], doc);
+  console.log(`${arg[3]}: ${arg[2]} mit ${clip.listChannels().length} Gelenken`);
 } else {
-  console.error('Aufruf: node tools/clipnachbau.mjs roh|figur|einfuegen …');
+  console.error('Aufruf: node tools/clipnachbau.mjs roh|figur|einfuegen|haltung …');
   process.exit(1);
 }

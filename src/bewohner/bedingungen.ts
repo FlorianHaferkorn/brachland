@@ -21,6 +21,8 @@ export interface Augenblick {
   andere?: (id: string) => Bewohnergedaechtnis;
   /** D867: das Wasser aus der Mulde. Fehlt außerhalb des Stücks. */
   wasser?: { lage: Wasserlage; getrunken: readonly string[] };
+  /** D872: Der gereinigte Wolf ist noch auf dem Weg hierher. */
+  wolfUnterwegs?: boolean;
   /** Namen des Gesprächs für fremde IDs; `gespraech.ts` setzt sie ein. */
   bezuege?: Gespraech['bezuege'];
 }
@@ -77,6 +79,7 @@ export function gilt(b: Bewohnerbedingung, a: Augenblick): boolean {
       const id = loese(a, 'begegnungen', b.begegnung);
       return id !== null && ausgangVon(a.welt, id) === b.was;
     }
+    case 'wolfUnterwegs': return !!a.wolfUnterwegs;
     case 'wasser': return (a.wasser?.lage ?? 'keins') === b.lage;
     case 'getrunken': return !!a.wasser?.getrunken.includes(b.wer);
     case 'anteilGereinigt': {

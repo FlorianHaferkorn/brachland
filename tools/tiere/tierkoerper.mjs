@@ -18,9 +18,11 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { netz } from './formnetz.mjs';
 import { anliegend, quer } from './hautbau.mjs';
 
-export async function dateien() {
+/** `bit`: Genauigkeit der Drehungen in den Clips. 12 Bit sind rund 0,05° und sparen ein Viertel der Clipdaten (D857). */
+export async function dateien(bit = 16) {
   await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
-  return new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+  const encoder = { ...MeshoptEncoder, encodeFilterQuat: (werte, n, schritt) => MeshoptEncoder.encodeFilterQuat(werte, n, schritt, bit) };
+  return new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': encoder, 'meshopt.decoder': MeshoptDecoder });
 }
 export function dehnfeld(paare) {
   const n = paare.length, M = Array.from({ length: n + 4 }, () => new Float64Array(n + 7)), r = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

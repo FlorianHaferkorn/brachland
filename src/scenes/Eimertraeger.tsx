@@ -2,7 +2,7 @@
  * BRACHLAND — Der Eimer in der Hand der Spielfigur (D797)
  *
  * Hängt lotrecht an der linken Hand oder steht, wo er abgestellt wurde. Je Bild geht die Lage der Figur durch
- * `trageschritt`. Die Trage-Haltung der Figur gehört dem Strang figuren; bis dahin schwingt der Eimer mit dem Arm.
+ * `trageschritt`. `traegt` sagt der Spielfigur, dass der linke Arm die Trage-Haltung nimmt (D924).
  */
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
@@ -14,8 +14,8 @@ import { HELD_KNOCHEN } from '../spieler/held.js';
 import { baueEimer, EIMER_HAENGT } from './Wassereimer.js';
 
 /** Was `Spieler` über freie Hände weiß; er schreibt es je Bild. */
-export interface Handlage { tat: Handtat | null; spruenge: number; stuerze: number }
-export const freieHaende = (): Handlage => ({ tat: null, spruenge: 0, stuerze: 0 });
+export interface Handlage { tat: Handtat | null; spruenge: number; stuerze: number; /** Schreibt der Eimerträger: Der Eimer hängt an der linken Hand. */ traegt: boolean }
+export const freieHaende = (): Handlage => ({ tat: null, spruenge: 0, stuerze: 0, traegt: false });
 
 /** Der Eimer ist unten enger; der Spiegel aus `baueEimer` liegt bei 82 % Höhe. */
 const HOCH = 0.29, SPIEGEL_BEI = 0.82;
@@ -29,6 +29,7 @@ export function Eimertraeger({ anschluss, ziel, gier, schritt, kampf, imKampf, h
 }) {
   const bau = useMemo(() => { const b = baueEimer(); b.eimer[0].name = 'eimer:spielfigur'; return b; }, []);
   useEffect(() => () => bau.entsorge(), [bau]);
+  useEffect(() => { const h = schritt.current.haende; return () => { h.traegt = false; }; }, [schritt]);
   const alt = useRef<{ spruenge: number; treffer: number; stuerze: number } | null>(null);
   const hand = useRef<THREE.Object3D | null>(null);
   // Nach Bewegung (-1) und Figur: Die Hand steht dann für dieses Bild fest.
@@ -45,6 +46,7 @@ export function Eimertraeger({ anschluss, ziel, gier, schritt, kampf, imKampf, h
     alt.current = zaehler;
     anschluss.melde(n.stand, n.verschuettet, ort, gier.current, tempo < .1);
     const e = n.stand;
+    h.traegt = e?.wo === 'hand';
     netz.visible = e?.wo === 'hand' || e?.wo === 'steht';
     if (!e || !netz.visible) return;
     wasser.visible = e.fuellung > .02;

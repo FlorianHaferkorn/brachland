@@ -39,11 +39,15 @@ interface Schritt {
   ausgang?: 'getoetet' | 'gereinigt';
   /** D799: gehen statt rennen, damit der volle Eimer voll bleibt. */
   langsam?: boolean;
+  /** D873: nur am Anfang einer Etappe beginnen. Ein Etappenwechsel lädt neu, und der Weg zurück soll ein Stück bleiben. */
+  frisch?: boolean;
+  /** D873: so viele Meter Richtung Magd, dann neu laden. */
+  neuladen?: number;
 }
 const { values: wahl } = parseArgs({ options: {
   weg: { type: 'string' }, dist: { type: 'string', default: 'dist' }, sekunden: { type: 'string', default: '270' },
   neu: { type: 'boolean', default: false }, anschluss: { type: 'string', default: '41873' },
-  stueck: { type: 'boolean', default: false },
+  stueck: { type: 'boolean', default: false }, schalter: { type: 'string', default: '' },
 } });
 assert(wahl.weg, '--weg fehlt');
 // Haltedatei: beendet eine Etappenschleife an der Grenze, ohne die laufende Etappe zu verlieren.
@@ -221,6 +225,14 @@ async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) 
 
 /** D864: Gespräch mit einem Bewohner, nur mit Pfeil und Eingabe. Der ganze Wortlaut steht danach im Lauf. */
 async function redeMit(seite: Page, dialog: any, id: string, s: Schritt) {
+  // Der Gereinigte ist noch unterwegs (D872): wegschauen, warten, wieder ansprechen, wie ein Spieler es täte.
+  for (let n = 0; (await dialog.getAttribute('data-knoten'))?.startsWith('rein-wartet'); n++) {
+    assert(n < 15, 'Die Übergabe beginnt nie');
+    melde('Magd wartet', (await dialog.locator('#gespraech-text').innerText()).replaceAll('\n', ' '));
+    if (n < 2) { await seite.waitForTimeout(900); await seite.screenshot({ path: ablage + '/' + String(lauf.schritt).padStart(2, '0') + '-wartet-' + n + '.png' }); }
+    for (; await dialog.isVisible(); await seite.waitForTimeout(400)) await seite.keyboard.press('Escape');
+    await seite.waitForTimeout(3000); await seite.keyboard.press('f'); await dialog.waitFor({ timeout: 8000 });
+  }
   const suche = s.antworten ?? (s.annehmen ? ['gehe hinauf', 'Brauchen Sie etwas', 'tragen Sie da'] : []);
   for (let tiefe = 0; tiefe < 12 && await dialog.isVisible(); tiefe++) {
     melde('Knoten', await dialog.getAttribute('data-knoten'));
@@ -276,11 +288,44 @@ async function rede(seite: Page, id: string, s: Schritt) {
   await dialog.waitFor({ state: 'hidden' });
 }
 
+/** D873: liest zweimal je Sekunde mit, wo der Wolf und die Leute am Bach gezeichnet werden. Nur lesen, nichts eingreifen. */
+async function beobachte(seite: Page) {
+  const figur = await bindeFigur(seite);
+  await figur.evaluate((o: any, namen: string[]) => {
+    const w = window as any, spur: any[] = w.__spur = [], t0 = performance.now();
+    clearInterval(w.__takt);
+    const ort = (x: any) => x && [+x.matrixWorld.elements[12].toFixed(1), +x.matrixWorld.elements[14].toFixed(1)];
+    let zuletzt = ort(o);
+    w.__takt = setInterval(() => {
+      const leute = Object.fromEntries(namen.map(n => [n, ort(w.__szene?.getObjectByName('bewohner:' + n)) ?? null]));
+      let nah = 30, wolf = null;
+      w.__szene?.traverseVisible((k: any) => {
+        if (!/wolf/i.test(k.name)) return;
+        const p = ort(k), d = Math.hypot(p[0] - zuletzt[0], p[1] - zuletzt[1]);
+        if (d < nah) { nah = d; wolf = p; }
+      });
+      if (wolf) zuletzt = wolf;
+      spur.push({ s: +((performance.now() - t0) / 1000).toFixed(1), ich: ort(o), wolf, ...leute,
+        knoten: document.querySelector('[data-knoten]')?.getAttribute('data-knoten') ?? undefined });
+    }, 500);
+  }, Object.keys(STUECK?.plaetze ?? {}));
+}
+
 async function fuehre(seite: Page, s: Schritt) {
-  gehend = !!s.langsam;
   const region = (await spiel(seite)).region as string;
   await stelleWelt(region);
-  if (s.gehe) {
+  gehend = !!s.langsam;
+  if (s.neuladen) {
+    const { x, z } = await probe(await bindeFigur(seite));
+    await laufe(seite, meter(ORTE.get('dorf-magd')!.ort, region), 5, p => d2([p.x, p.z], [x, z]) > s.neuladen!, 'Neuladen');
+    await seite.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await seite.waitForTimeout(700);
+    gebunden = null;
+    await seite.reload({ waitUntil: 'domcontentloaded' });
+    await spielbar(seite); await warteAufSpielszene(seite);
+    await beobachte(seite);
+    melde('Neu geladen', (await spiel(seite)).position);
+  } else if (s.gehe) {
     const ort = ORTE.get(s.gehe)!;
     assert.equal(ort.region, region, 'Ort in anderer Region: ' + s.gehe);
     const halt = (p: any) => p.ort === s.gehe;
@@ -365,6 +410,7 @@ async function fuehre(seite: Page, s: Schritt) {
     const r = await spieleWolf(seite, s.wolf);
     const feld = s.wolf === 'reinigen' ? 'gereinigt' : 'besiegt';
     await warte(seite, ([h]) => h?.spiel[feld].includes(id), 'Wolf ' + s.wolf);
+    await beobachte(seite);
     melde('Wolf ' + s.wolf, { zuege: r.spur.length, leben: r.letztes?.leben });
   } else if (s.enden) {
     await spieleEnden(seite, s.enden);
@@ -467,7 +513,7 @@ try {
   await kontext.addInitScript('globalThis.__name = f => f');
   const seite = await kontext.newPage();
   seite.on('pageerror', (e: Error) => melde('Seitenfehler', e.message));
-  await seite.goto(server.ursprung + (STUECK ? '/?stueck=1' : '/'), { waitUntil: 'domcontentloaded' });
+  await seite.goto(server.ursprung + (STUECK ? '/?stueck=1' + (wahl.schalter && '&' + wahl.schalter) : '/'), { waitUntil: 'domcontentloaded' });
   if (!lauf.etappen) await seite.getByRole('button', { name: 'Aufbrechen', exact: true }).click();
   await spielbar(seite);
   await warte(seite, ([h]) => !!h?.spiel.held, 'Figur bestätigt');
@@ -486,6 +532,7 @@ try {
       const s = schritte[lauf.schritt];
       // Fang und Kampf lassen sich nicht unterbrechen, die gehen nur mit genug Rest los.
       if (!erster && (s.fang || s.molch || s.wolf || s.enden || s.aktion === 'stellen') && Date.now() > frist - 130_000) break;
+      if (!erster && s.frisch) break;
       await fuehre(seite, schritte[lauf.schritt]);
       lauf.schritt++;
       await kontext.storageState({ path: standDatei, indexedDB: true });
@@ -496,6 +543,8 @@ try {
       await seite.screenshot({ path: ablage + '/abbruch.png' }).catch(() => {});
     }
   }
+  const spur = await seite.evaluate(() => (window as any).__spur ?? null).catch(() => null);
+  if (spur) writeFileSync(ablage + '/spur-' + lauf.etappen + '.json', JSON.stringify(spur));
   lauf.sekunden += Math.round((Date.now() - beginn) / 1000);
   await sichern();
   console.log(lauf.schritt === schritte.length ? 'FERTIG' : 'WEITER', lauf.schritt + '/' + schritte.length, Math.round(lauf.meter) + ' m', lauf.sekunden + ' s');

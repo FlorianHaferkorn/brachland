@@ -24,6 +24,7 @@ import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueFallKachel, senkeP
 import { mitRegionslicht } from '../world/regionslicht.js';
 import { useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
+import { gibKampfsicht, KAMPFSICHT, KAMPFSICHT_AN, kampfsicht } from '../world/kampfsicht.js';
 import { betteWehrblockEin } from '../world/wehrblock.js';
 import { useGLTF } from '@react-three/drei';
 import { baueBewohnerzeichen, BEWOHNERZEICHEN_ANKER, BEWOHNERZEICHEN_MASS } from '../ui/bewohnerzeichen.js';
@@ -146,6 +147,7 @@ import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_V
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { GELENKARTEN, Gelenktier } from './Gelenktier.js';
+import { baueTragehaltung } from '../spieler/tragehaltung.js';
 import { Eimertraeger, freieHaende, type Handlage } from './Eimertraeger.js';
 import { begleitschritt, neuerBegleiter, type Begleiter, type Begleitphase } from '../spieler/begleiter.js';
 import type { Eimeranschluss } from '../spieler/benutzeEimer.js';
@@ -153,7 +155,9 @@ import { Flussvater, type Wehrlage } from './Flussvater.js';
 import { TIERFEIN } from '../world/gelenktier.js';
 import { wehrlager } from '../world/wehrlager.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
-import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerWahl } from '../spieler/held.js';
+import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
+import { useNahfigur } from './nahfigur.js';
+import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
@@ -2431,7 +2435,7 @@ function laufWuerfel(id: string): () => number {
 /** D798: der gereinigte Wolf des Stücks geht nach. Orte in Metern; `ab`: wo der Kampf endete. */
 export interface Begleitauftrag {
   id: string; ab?: readonly [number, number];
-  ziel: readonly [number, number]; platz: readonly [number, number]; blick: number;
+  ziel: readonly [number, number]; platz: readonly [number, number]; blick: number; anweg: readonly (readonly [number, number])[];
   ruht: boolean;
   /** Wahr, solange er unterwegs ist: Das Stück setzt ihn dann nicht um. */
   folgt: React.RefObject<boolean>;
@@ -2464,8 +2468,9 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
   const [nah, setNah] = useState<Vorkommen[]>([]);
   const auswahl = useRef(nah);
   // Eine bestätigte Entnahme gilt sofort, auch wenn die vorige Nahwahl noch im State steht.
-  const bestandAktuell = useMemo(() => new Set(uebrig), [uebrig]);
-  const nahAktuell = useMemo(() => nah.filter(v => bestandAktuell.has(v)), [nah, bestandAktuell]);
+  // Verglichen wird die Kennung (D857): Bekommt ein Tier nur einen neuen Platz, bleibt es im Bild und wird nicht neu gebaut.
+  const bestandAktuell = useMemo(() => new Map(uebrig.map(v => [v.id, v])), [uebrig]);
+  const nahAktuell = useMemo(() => nah.flatMap(v => bestandAktuell.get(v.id) ?? []), [nah, bestandAktuell]);
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
   useEffect(() => { letzte.current.set(NaN, NaN, NaN); }, [uebrig, begleiter?.id]);
   // Sperre nach einer Begegnung: Nach einem Rückzug steht der Spieler noch neben der
@@ -2516,12 +2521,12 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
         };
         const vor = f.phase;
         f.phase = begleitschritt(f.b, vor, { spieler: [p.x, p.z], ziel: begleiter.ziel, platz: begleiter.platz, blick: begleiter.blick,
-          ruht: begleiter.ruht, zuSehen: imBild(f.b.x, f.b.z) || imBild(...begleiter.platz) }, schritt);
-        const dk = f.b.blick - l.kurs;
-        l.kurs += Math.atan2(Math.sin(dk), Math.cos(dk)) * Math.min(1, schritt * 6);
+          ruht: begleiter.ruht, anweg: begleiter.anweg, sieht: imBild, leute: () => [...LAGE.figuren.values()].map(o => [o.x, o.z] as const) }, schritt);
+        l.kurs = f.b.blick;   // D856: Der Begleiter dreht schon mit eigener Grenze.
         l.x = f.b.x; l.z = f.b.z; l.y = hoeheAn(l.x, l.z); l.tempo = f.b.tempo > 0 ? 1 : 0;
         l.gang += (l.tempo - l.gang) * Math.min(1, schritt * 3);
         begleiter.folgt.current = f.phase !== 'steht';
+        if (f.phase === 'steht') LAGE.tiere.delete(v.id); else LAGE.tiere.set(v.id, l);
         if (f.phase === 'steht' && vor !== 'steht') { l.x0 = l.x; l.z0 = l.z; begleiter.onDa(); }
         continue;
       }
@@ -2628,10 +2633,10 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
             drehung={v.drehung} mutation={v.mutation} befallen={krank} skalierung={skala} />
         </Suspense>;
         const art = GELENKARTEN[v.kreatur];
-        // D868: Der Gereinigte am Bach weicht vor der Magd. Der Schlüssel wechselt mit dem Ort, sonst schleppt er den Versatz mit.
+        // D868: Der Gereinigte am Bach weicht vor der Magd. Es bleibt beim Ankommen dasselbe Tier (D857); den Versatz löst `Gelenktier` mit dem Lauf.
         const scheu = v.ruht ? LAGE.scheu.get(v.id) : undefined;
-        if (art) return <Gelenktier key={v.id + (v.ruht ? ':ruht' : '')} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}
-          weichtVor={scheu?.wen} weichtUnter={scheu?.unter}>{bestand}</Gelenktier>;
+        if (art) return <Gelenktier key={v.id} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}
+          weichtVor={scheu?.wen} weichtUnter={scheu?.unter} steht={v.ruht ? () => art.sitz?.clip ?? null : undefined}>{bestand}</Gelenktier>;
         return v.id === fadenwirt ? <Marionette key={v.id} lauf={lauf} hoeheAn={hoeheAn}>{bestand}</Marionette> : bestand;
       })}
     </>
@@ -2828,10 +2833,10 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   // D176: Bewohner als leichte Gestalten der neuen Figuren (`*-leicht.glb`), geklont — mehrere
   // Bewohner teilen eine Datei. `?bewohner=alt` zeigt die alten Figuren.
   const hg = BEWOHNER_ALT ? null : bewohnerWahl(figur, blick, farben, ortId);
-  const g1 = useGLTF(hg ? `/figuren/held/${hg.koerper}-${hg.kleid}-leicht.glb` : `/figuren/${figur}.glb`);
+  const g1 = useGLTF(hg ? bewohnerPfad(hg) : `/figuren/${figur}.glb`);
   const g2 = useGLTF(hg ? HELD_CLIPS : `/figuren/${figur}.glb`);
   const scene = useMemo(() => (hg ? klonSkelett(g1.scene) : g1.scene), [g1.scene, !!hg]);
-  const animations = hg ? g2.animations : g1.animations;
+  const animations = useMemo(() => hg ? bewohnerClips(g2.animations, g1.animations) : g1.animations, [g1.animations, g2.animations, !!hg]);
   const { material, setzeRollen } = useMemo(() => baueWindMaterial({
     amplitude: 0, randFarbe: new THREE.Color(0), randStaerke: 0,
   }), []);
@@ -2875,7 +2880,10 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     const wink = mixer.clipAction(finde(hg ? 'Gruss' : 'Wave')), walk = mixer.clipAction(finde('Walk')), lauf = mixer.clipAction(finde('Run'));
     wink.setLoop(THREE.LoopOnce, 1); wink.clampWhenFinished = false;
     walk.timeScale = MENSCH_WALK_RATE;
-    return { idle, ruhig, wink, walk, lauf, aktiv: idle as THREE.AnimationAction };
+    // D921: Schöpfen, Waschen, Kosten und das Tragen, wenn das Modell die Clips mitbringt.
+    const eigen = (n: string) => { const c = animations.find(a => a.name === n); return c && mixer.clipAction(c); };
+    const taten = Object.fromEntries(Object.entries(TATCLIPS).map(([tat, w]) => { const a = eigen(w.clip); a?.setLoop(THREE.LoopRepeat, w.mal); if (a) { a.clampWhenFinished = true; a.timeScale = w.tempo; } return [tat, a]; }));
+    return { idle, ruhig, wink, walk, lauf, taten, walkEimer: eigen('Walk' + TRAGEND), idleEimer: eigen('Idle' + TRAGEND), aktiv: idle as THREE.AnimationAction };
   }, [mixer, animations]);
   // G-137: Idle im Effekt starten, nicht im useMemo — siehe `SpielerFigur`.
   useEffect(() => {
@@ -2890,6 +2898,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     clips.aktiv = ziel;
   };
   const gruppe = useRef<THREE.Group>(null);
+  // D920: Die feine Fassung lädt erst in der Nähe und sitzt auf demselben Skelett.
+  const nahfigur = useNahfigur(bewohnerNahPfad(hg), hg, scene, gruppe, SCHATTENHUELLEN_EBENE);
   const gewinkt = useRef(false);
   /**
    * Zustand des Wegstücks: `t` ist die Lage auf dem Stück (0 = am Haus, `gang`
@@ -2995,6 +3005,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
     }
     if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
+    if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId);
     if (schuerze.current && g) {
       // Nahbereich einschließlich Schatten. In der Ferne nur bei Sicht auf den Wirt.
       g.getWorldPosition(_meldeV);
@@ -3388,6 +3399,7 @@ function BauwerkBaeume({ bauwerk, teil, hoehe }: { bauwerk: Bauwerk; teil: 'bues
       }
     });
     for (const m of kopien.values()) ortlicht?.(m, m.alphaTest > 0 ? 'krone' : 'fest');
+    gibKampfsicht(klon);
     return { objekt: klon, tiefen, kopien };
   }, [scene, bueschel, ortlicht]);
   useEffect(() => () => {
@@ -3728,6 +3740,7 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
         begrenzeStarresNetz(o);
       }
     });
+    gibKampfsicht(klon);
     return { objekt: klon, materialien, karten, kerne, rohr };
   }, [scene, bauwerk, teil, ortlicht, feld, hauptkamera, ziel]);
   useEffect(() => {
@@ -5455,6 +5468,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   const { scene, animations: eigeneClips } = useGLTF(held ? gestaltPfad(wahl!) : '/figuren/wanderin.glb');
   const heldClips = useGLTF(held ? HELD_CLIPS : '/figuren/wanderin.glb').animations;
   const animations = held ? heldClips : eigeneClips;
+  const trage = useMemo(() => (held ? baueTragehaltung(scene, heldClips, 'l') : null), [held, scene, heldClips]);
   const alteWaffenClips = useWaffenClips();
   const waffenClips = held ? KEINE_CLIPS : alteWaffenClips;
   /** Sitzhoehe aus dem Modell (`ReittierModell` schreibt sie), sonst aus der Silhouette. */
@@ -5799,6 +5813,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     }
     // Die vorige Wasserpose darf weder den Mixer noch die Inertialisierung im Landpfad beeinflussen.
     schwimmclip?.loesen();
+    trage?.loese();
     if (wasserGruppe.current && wasserHaltung.current.gewicht > 0) {
       wasserGruppe.current.position.set(0, 0, 0);
       wasserGruppe.current.rotation.set(0, 0, 0, 'YXZ');
@@ -6187,6 +6202,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     else sohle?.loeseStand();
     // Auch die letzte Korrektur der Stiefel gehört zur fertigen Pose des Bildes.
     if (fein) lz!.traegheit.ende();
+    // D924: Zuletzt der Arm mit dem Eimer, damit keine Blende von der Haltung ausgeht.
+    trage?.schritt(dt, schritt.current.haende.traegt);
     gleiteAxt();
 
     if (reittier) {
@@ -6386,6 +6403,13 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     };
     schulter.current += ((fokus ? 1 : 0) - schulter.current) * Math.min(1, dt / SCHULTER.blende);
     if (fokus) blickZiel.current.set(fokus.x, fokus.y, fokus.z);
+    if (KAMPFSICHT_AN && !KAMERA_MESSLAUF) {
+      // D941: ohne Aufschaltung zählt nur die Figur; der Gegner kommt mit der Schulterblende dazu.
+      kampfsicht.kamera = camera;
+      kampfsicht.staerke += (((kf?.gegner ?? 0) > 0 ? 1 : 0) - kampfsicht.staerke) * Math.min(1, dt * KAMPFSICHT.zug);
+      kampfsicht.figur.set(p.x, p.y + KAMPFSICHT.figur, p.z);
+      kampfsicht.gegner.copy(kampfsicht.figur).lerp(blickZiel.current, schulter.current);
+    }
     // Die Kamera kreist auf einer Kugel um den Blickpunkt auf Brusthöhe: `gier`
     // dreht herum, `neigung` hebt und senkt. Bei Neigung 0 steht sie waagerecht
     // hinter dem Spieler, bei NEIGUNG_MAX fast senkrecht darüber.

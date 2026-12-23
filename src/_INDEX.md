@@ -132,9 +132,10 @@ owns: *.ts, *.tsx
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
 | `scenes/Flussvater.tsx` | D762 · Flussvater am abgesenkten Wehr. |
 | `world/spuerfuchs-bewegung.ts` | G-150 · Schrittlänge, Standwende, Pfotenauflage und Schnappen des Endwirts. |
-| `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. |
+| `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. D858: ein Skelett je Tier. |
 | `world/tierblick.ts` | D845 · Wohin ein gesundes Tier schaut, wenn es nichts zu tun hat: geradeaus, zur Seite, Nase am Boden. |
-| `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. |
+| `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. D859: Läufe behalten beim Überblenden ihre Länge. |
+| `world/haarzug.ts` | D859 · Haarkarten beim Laden aus Wurzeln aufziehen, im Spiel über mehrere Bilder verteilt (`ziehHaareSanft`); `packe` nutzen die Bauwerkzeuge unter `../tools/tiere/`. |
 | `world/befallschwund.ts` | D845, D848 · Befall bricht beim Reinigen in Brocken ab, die fallen, liegen bleiben und nach 12 s einsinken. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
 | `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. |
@@ -222,7 +223,8 @@ owns: *.ts, *.tsx
 | `kampf/wachclip.ts` | D795: Clip und Stelle im Clip der Wachlinie (K7-Wolf) nach Phase der Regel, Satz nach vorn nach Abstand; fehlt ein Clip, zeichnet `Kampfplatz.tsx` wie bei jedem Tier. Renderfrei |
 | `kampf/wildrueckzug.ts` | D687 · Rückzug aus einem Einzelkampf mit einem freilaufenden Tier. |
 | `kampf/echtzeit.ts` `denkeWache` | D791 · Wachlinie: hält eine Grenze statt zu jagen (Daten `content/gegner/wachwolf.json` `wache`), Aufbäumen aus jedem Griff der Marke, lahm ab 25 %. |
-| `spieler/begleiter.ts` | D792 · Nachgehen: der gereinigte Wolf folgt der Spur der Spielfigur (12–20 m), renderfrei. D798: `begleitschritt` bis zu seinem Platz am Bach; die Szene (`Kreaturen` in `RegionsSzene.tsx`) ruft ihn. |
+| `spieler/begleiter.ts` | D792 · Nachgehen: der gereinigte Wolf folgt der Spur der Spielfigur (12–20 m), renderfrei. D856: Tempo, Bremsweg und Drehung mit festen Grenzen. D798: `begleitschritt` bis zu seinem Platz am Bach; die Szene (`Kreaturen` in `RegionsSzene.tsx`) ruft ihn. |
+| `spieler/begleiter.ts` | D792 · Nachgehen: der gereinigte Wolf folgt der Spur der Spielfigur (12–20 m), renderfrei. D798: `begleitschritt` bis zu seinem Platz am Bach; die Szene (`Kreaturen` in `RegionsSzene.tsx`) ruft ihn. D873: letztes Stück auf `wolf.anweg` um die Leute herum, Einholen am Anfang dieses Wegs. |
 | `spieler/eimertragen.ts` | D797 · Den vollen Eimer tragen: Verschütten, Abstellen, Angebot der Aktionstaste, renderfrei auf `spiel/eimer.ts`. |
 | `spieler/benutzeEimer.ts` | D797 · Anschluss für `main.tsx`: Eimer je Bild außerhalb von React, Sichern in groben Schritten. |
 | `kampf/kampfabschluss.ts` | D620 · Sichert den letzten Bericht einer Begegnung auch bei Umweltniederlage genau einmal. |
@@ -240,6 +242,8 @@ owns: *.ts, *.tsx
 | `spieler/bewohnergesicht.ts` | D709 · Getrennte Gesichtsformen von Magd, Wart und Wirt mit gemeinsamen Hautgewichten. |
 | `spieler/held.ts` | Hauptfigur (D175): Wahl aus dem Charakter-Editor (`HeldWahl`: Name, Geschlecht getrennt vom Körper, Kleidung, Frisur, Bart, Haut, Haar), Pfade der Gestalten unter `/figuren/held/`, `legeWahlAn` (Frisur zeigen, Haut/Haar tönen, Materialien je Figur klonen), Knochennamen des neuen Skeletts, kleiner Speicher mit `useHeldWahl` |
 | `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader. |
+| `spieler/bewohnerclips.ts` | D921 · Clipbank für Bewohner mit eigenem Modell: lockere Hände, Gang und Stand mit zwei Eimern, welche Tätigkeit welchen Clip spielt. |
+| `spieler/tragehaltung.ts` | D924 · Eimerhaltung aus der Clipbank über die laufende Bewegung legen, je Hand. Für Spielfigur und Bewohner. |
 | `spieler/lagenstoff.ts` | D760 · Mehrere gekachelte Stoffe in einem Zeichenaufruf: Bildstapel aus dem Modell als Bildreihe, Lage je Ecke. |
 | `spieler/lidschlag.ts` | D760, D773 · Leben im Gesicht der Brachgängerin: Lidschlag, Blicksprünge und Ausdrücke über die Formspuren des Kopfnetzes. |
 | `spieler/fussik.ts` | **Füsse auf dem Boden** (D214): nach dem Mixer Hüfte senken und beide Beine per analytischer Zwei-Knochen-IK auf die Bodenhöhe unter dem jeweiligen Fuss beugen; Fussdrehung des Clips bleibt. Nur am Boden, nicht im Sattel. `?fuesse=0` schaltet ab. **D457:** `zweiKnochen` exportiert; mit `figurfein` setzt `figur/laufzeit.ts` `Koerperfein` die Füsse der Spielfigur (dazu Sohlenneigung, Standfuss, Schrittweite), `setzeFuesse` bleibt für Bewohner und als Weg bei `?figurfein=0` |
@@ -289,6 +293,7 @@ owns: *.ts, *.tsx
 | `ui/heldEditorEingabe.ts` | D691 · Steuerkreuz und Bestätigung bei der Figurenwahl. |
 | `ui/kampfmenueEingabe.ts` | D683 · Knopffokus, Richtung und Bestätigung im Kampf. |
 | `world/nahlaub.ts` | D727 · Laub dicht vor der Kamera gerastert ausblenden. |
+| `world/kampfsicht.ts` | D941 · Freie Sicht auf Figur und Gegner durch Laub, Äste und Mauern (`?kampfsicht=1`). |
 | `world/weidensicht.ts` | D677 · Freie Sicht in Kameranähe bei den Wehrweiden. |
 | `world/brutgelege.ts` | D663 · Torfnester mit Wurzeln und Schalen am Gelege der Brutmutter. |
 | `world/pegellatte.ts` | D659 · Alter Pegel am Fundort mit Draht und 19 Kerben. |
@@ -306,6 +311,7 @@ owns: *.ts, *.tsx
 | `bewohner/gang.ts` | D864 · Schalter `BEWOHNER_AN`, `Tagesgang` je Figur, `LAGE` zwischen Szene und Oberfläche. |
 | `bewohner/benutzeBewohner.ts` | D864 · Einziger Anschluss für `main.tsx`: Uhr, Gespräch, Bemerkungen, Speichern. |
 | `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. |
+| `scenes/nahfigur.ts` | D920 · Feines Modell eines Bewohners erst in der Nähe laden, an dasselbe Skelett binden und gegen das leichte tauschen, ohne Sprung in der Bewegung. |
 | `scenes/Wassereimer.ts` | D864 · Zwei Blecheimer mit blauem Garn, ein Netz, ein Material. |
 | `scenes/Eimertraeger.tsx` | D797 · Der Eimer an der linken Hand der Spielfigur oder abgestellt am Boden. |
 | `ui/Gespraech.tsx` | D864 · Gesprächsfenster unten im Bild und Zeile für Bemerkungen. |
@@ -313,7 +319,7 @@ owns: *.ts, *.tsx
 | `spiel/enden.ts` | D801 · Welche der drei Enden offenstehen: Fäden aus `../content/enden.json` gegen den Spielstand, nichts gespeichert. |
 | `spiel/auftragstaten.ts` | D881: leitet aus dem Spielstand ab, was Aufträge einer Region zählen (Brücke, Altstände, geheilte Region). Für `main.tsx` und den Durchspieler. |
 | `spiel/eimer.ts` | D867 · Voller Eimer: schwappen, abstellen, abgeben, ausschütten, wer davon getrunken hat. Rein; Tragen im Bild fehlt noch. |
-| `spiel/stueck.ts` | D809 · „Der Eimer“ hinter `?stueck=1`: Ausgang aus dem Stand, Stimmen danach, welche Tiere wo stehen. Daten in `../content/stueck/der-eimer.json`. |
+| `spiel/stueck.ts` | D809 · „Der Eimer“ hinter `?stueck=1`: Ausgang aus dem Stand, Stimmen danach, welche Tiere wo stehen, `muldenschritt`: wann sich die Leute umstellen und wann der Wolf da ist (D871). Daten in `../content/stueck/der-eimer.json`. |
 | `spiel/aufnahmebruecke.ts` | D804 · A-39 (1): Aufnehmen befallener Tiere ohne Echtzeitkampf als Reinigung zählen. Vorgabe an (D808), `?aufnahme=0` schaltet ab. |
 | `spiel/reviere.ts` | D416: **Reviere als Logik, renderfrei** — `baueRevierwelt` (`revierAn(region, x, z)`, `revierAnGeo`, über alle Regionen, ADR-0020), `vermerkeBegegnung` (Schnittstelle D417), `revierZustaende` (aus `begegnungen` und `besiegt`/`gefangen` über die Zelle der Vorkommen-ID), `istRuhig`/`istUnberuehrt`/`istLeergetoetet`, `ladungNachRast`, `zaehlerStufe`/`unberuehrtAnteil`, `werteRastAus` (leergetötet, Verhärtung, Nachwachsen als zurückgegebene Änderungen). Schwellen aus `content/oekonomie.json` (`../tests/reviere.test.ts`) **D417:** gereinigt zählt `gereinigt` (ohne das Feld weiter `gefangen`); der Echtzeitkampf meldet je Gegner über `main.tsx` `meldeBegegnungRef` |
 | `spiel/notizbuch.ts` | D392: das Heft — was gesagt, gelesen, gesehen wurde, **im Wortlaut** und ohne Ziel (`notizbuch`), abgeleitet aus `fragmente`, `orte`, `auftraege` des Spielstands; `gehoerteStationen` je Wanderfigur. Reines Modul, keine Anzeige. Entwurf `docs/design/BRACHLAND_Quests_v1.md` §2.3 |
