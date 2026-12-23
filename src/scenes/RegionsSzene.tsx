@@ -49,6 +49,7 @@ import { baueHoehenfeld, baueKachelraster, lodFuerAbstand, baueKachelGeometrie,
 import { benutzeSteuerung, type Stoecke } from '../spieler/steuerung.js';
 import { BEWOHNER_AN, LAGE, type Gang as Bewohnergang } from '../bewohner/gang.js';
 import { Gespraechsbild } from './Gespraechsbild.js';
+import { Gespraechskamera, GESPRAECHSNAH_AN } from './Gespraechskamera.js';
 import { blickImGespraech, useTagesgang } from './tagesfigur.js';
 import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spieler/blickneigung.js';
 import { aktionenVon } from '../spieler/eingabe.js';
@@ -3107,7 +3108,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
     }
     if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
-    if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId);
+    if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId, GESPRAECHSNAH_AN && LAGE.gespraech === ortId ? LAGE.satz : null);
     if (schuerze.current && g) {
       // Nahbereich einschließlich Schatten. In der Ferne nur bei Sicht auf den Wirt.
       g.getWorldPosition(_meldeV);
@@ -5516,7 +5517,8 @@ function trageAmKoerper(scene: THREE.Object3D, w: Record<'klinge' | 'axt' | 'spe
   const lagen = {
     speer: { knochen: ['spine_03', 'Chest'], ...(held ? SPEERTRAGE
       : { dir: [-0.36, 0.93, 0], mitte: [0.0, 1.28, 0.16], auf: 0.55 } as const) },
-    axt: { knochen: ['spine_03', 'Chest'], dir: [0.42, 0.9, 0], mitte: [0.0, 1.22, 0.2], auf: 0.36 },
+    // D923: Dicke Kleidung (Kapuze) bringt ihren Abstand im Modell mit, sonst steckt der Stiel im Stoff.
+    axt: { knochen: ['spine_03', 'Chest'], dir: [0.42, 0.9, 0], mitte: [0.0, 1.22, (scene.userData.axtTiefe as number | undefined) ?? 0.2], auf: 0.36 },
     klinge: { knochen: ['pelvis', 'Hips'], dir: [0.1, -0.94, 0.32], mitte: [-0.2, 0.86, 0.06], auf: 0.25 },
   } as const;
   scene.updateMatrixWorld(true);
@@ -7452,6 +7454,7 @@ export function RegionsSzene({
                    hoeheAn={trittflaeche(feld).hoehe} kollision={kollision} /></>
       )}
       <Kamera ziel={ref} gier={gier} neigung={neigung} feld={feld} kollision={kollision} kampf={kampfFigur} />
+      {GESPRAECHSNAH_AN && !KAMERA_MESSLAUF && <Gespraechskamera spieler={ref} versperrt={() => kameraVersperrt(kollision, (x, z) => hoeheAufFlaeche(feld, x, z))} />}
       <EzBaumProbe ziel={ref} lokal={HOF_GRUEN_AN} milbinger={MILBINGERLICHT_AN && !!wiesenbereich} />
       {LOOK_FELS_AN && !istAus('kronen') && !(SCAN_BAEUME_AN && BAUWERKE.some(b => b.name === 'felsmulde' && (b.dateien.includes('baeume') || (SCAN_BUESCHEL_AN && b.dateien.includes('bueschel'))))) && <Suspense fallback={null}><Rahmenkronen hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} /></Suspense>}
       {/* D210: Bloom und Lichtschaechte (ADR-0012, Hebel 6); `?bloom=0`, `?schacht=0` zum Vergleich. */}
