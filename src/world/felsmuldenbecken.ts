@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { FELSLAUB_AN, KRONENLICHT_AN } from './echt.js';
+import { FELSLAUB_AN, KRONENLICHT_AN, MULDENSTOFF_AN } from './echt.js';
+import { BECKEN_HOEHE, UFERZEIT } from './uferlicht.js';
 import { SpiegelEmpfaenger } from './spiegelbild.js';
 
 const BREITE = 720;
@@ -7,7 +8,6 @@ const HOEHE = 450;
 const RASTER = 48;
 const RAND_UV = .062;
 const BECKEN_RAND = new THREE.Vector4(-804.25, 600.45, 3.5, 5.1);
-const BECKEN_HOEHE = 453.24328;
 /** D731: So lange gilt das Spiegelbild bei stehender Kamera, in ms; mit einer Figur im Spiegel kürzer, damit ihre
  * Bewegung nicht ruckt. In Bewegung bleibt es bei jedem zweiten Bild. Nur mit `?beckenhalt=1`, der Gewinn ist nicht belegt. */
 export const BECKENHALT = { ruhe: 250, figur: 100 };
@@ -98,6 +98,7 @@ uniform float uBeckenEingemessen;`)
       dicke += beckenTiefe / sqrt(1.0 - (1.0 - sonnenhoch * sonnenhoch) / 1.777);
     #endif` : ''}
     ${FELSLAUB_AN ? '// D741: Klares Waldwasser streut kaum. Der alte Wert lag über dem Spiegelbild der Mauer und las sich als Milch.\n    outgoingLight += vec3(.0026,.0036,.0022) * (1.0 - exp(-1.3 * dicke));' : 'outgoingLight += vec3(.014,.028,.023) * (1.0 - exp(-1.3 * dicke));'}
+    ${MULDENSTOFF_AN ? '// D755: Die Himmelskarte kennt das Kronendach nicht. Über dem Becken verdeckt es den halben Himmel, gespiegelt wird dort dunkles, warmes Laub.\n    outgoingLight *= vec3(.66, .50, .42);' : ''}
   }
   float cosBlick =`);
     };
@@ -118,6 +119,7 @@ uniform float uBeckenEingemessen;`)
   }
 
   aktualisiere(gl: THREE.WebGLRenderer, szene: THREE.Scene, kamera: THREE.Camera, licht: number): void {
+    UFERZEIT.value = performance.now() / 1000;
     if (!this.eingemessen || !(kamera instanceof THREE.PerspectiveCamera)) return;
     kamera.getWorldPosition(this.position);
     const h = this.rand.min.y;

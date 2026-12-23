@@ -15,6 +15,7 @@
  * Achsen: glTF ist Y-oben. Blender (X, Y, Z) wird zu (X, Z, −Y); der Terrainexport hat das Gelaende
  * als (x, −z, y) geschrieben — also ist das GLB im Weltraster, sobald es am Ursprung (x, h0, z) steht.
  */
+import { stueckAktiv } from '../spiel/stueck.js';
 import { z } from 'zod';
 import REGISTER from '../../public/bauten/register.json';
 import ZIEL_REGISTER from '../../public/bauten-ziel/register.json';
@@ -48,7 +49,7 @@ export const Bauwerk = z.object({
     x: z.number(), z: z.number(),
     props: z.number().nonnegative(), streu: z.number().nonnegative(), haeuser: z.number().nonnegative().default(0),
   }).optional(),
-  dateien: z.array(z.enum(['bauten', 'gruen', 'wasser', 'boden', 'pflanzen', 'schatten', 'baeume', 'bergruecken', 'fernhang', 'bueschel'])),
+  dateien: z.array(z.enum(['bauten', 'gruen', 'wasser', 'boden', 'pflanzen', 'schatten', 'baeume', 'bergruecken', 'fernhang', 'bueschel', 'zweige'])),
   objekte: z.record(z.array(z.string())).optional(),
   /** Ordner unter `public/`: `bauten` (Szenenbau) oder `bauten-ziel` (Zielbild-Szene, D448, `?lookfels=1`). */
   ordner: z.enum(['bauten', 'bauten-ziel']).default('bauten'),
@@ -116,6 +117,8 @@ export function sichtbareBauwerke(x: number, z: number, radius = BAUWERK_LADE_RA
 /** Alle Terrassen der Region — Vorgabe fuer `baueHoehenfeld`. */
 export const TERRASSEN: Terrasse[] = BAUWERKE.flatMap(b => (b.terrasse ? [b.terrasse] : []));
 
+const STUECK_AN = stueckAktiv(typeof location === 'undefined' ? '' : location.search);
+
 /**
  * Liegt (x, z) in einer Freihaltung? `props`: Baeume und Buesche der Engine, `streu`: Bodendecker.
  * Die Blender-Szene bringt ihre eigene Vegetation mit; zwei Waelder an einer Stelle sind einer zu viel.
@@ -126,7 +129,8 @@ export function gesperrt(x: number, z: number, art: 'props' | 'streu' | 'haeuser
     const r = art === 'props' ? f.props : art === 'streu' ? f.streu : f.haeuser;
     if (r > 0 && (x - f.x) * (x - f.x) + (z - f.z) * (z - f.z) < r * r) return true;
   }
-  return false;
+  // D756: der Schlammfleck mit den zwei Spuren, nur im Stück „Der Eimer“.
+  return STUECK_AN && art !== 'haeuser' && Math.hypot(x + 206, z - 166) < 2.5;
 }
 
 declare const __ZIELBODENDATEIEN__: Readonly<Record<string, string>>;
