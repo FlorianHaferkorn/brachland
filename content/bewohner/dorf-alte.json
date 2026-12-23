@@ -2,6 +2,10 @@
   "id": "dorf-alte",
   "ort": "dorf-alte",
   "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
+  "tempo": {
+    "leer": 0.9,
+    "beladen": 0.7
+  },
   "plaetze": {
     "bach": {
       "wo": "am Bach beim Unterstand",
@@ -18,8 +22,82 @@
         12.080578
       ],
       "blick": -40
+    },
+    "tuer": {
+      "wo": "Tür vom Unterstand am Talweg",
+      "ort": [
+        47.732272,
+        12.081431
+      ],
+      "blick": 180
     }
   },
+  "wege": [
+    {
+      "von": "bach",
+      "nach": "tuer",
+      "punkte": [
+        [
+          47.732797,
+          12.080719
+        ],
+        [
+          47.732763,
+          12.080732
+        ],
+        [
+          47.732744,
+          12.080832
+        ],
+        [
+          47.732726,
+          12.081019
+        ],
+        [
+          47.73267,
+          12.081169
+        ],
+        [
+          47.732607,
+          12.081447
+        ],
+        [
+          47.732461,
+          12.0815
+        ]
+      ]
+    },
+    {
+      "von": "beim-wolf",
+      "nach": "tuer",
+      "punkte": [
+        [
+          47.732737,
+          12.080672
+        ],
+        [
+          47.732744,
+          12.080832
+        ],
+        [
+          47.732726,
+          12.081019
+        ],
+        [
+          47.73267,
+          12.081169
+        ],
+        [
+          47.732607,
+          12.081447
+        ],
+        [
+          47.732461,
+          12.0815
+        ]
+      ]
+    }
+  ],
   "bemerkungen": [
     {
       "wenn": [

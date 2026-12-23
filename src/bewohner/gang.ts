@@ -20,7 +20,7 @@ export const LAGE = {
   gespraech: null as string | null,
   /** Was das Gegenüber gerade sagt (D934), ohne Erzählzeile. Das Fenster setzt es je Replik neu, das Gesicht spricht dazu. */
   satz: null as { text: string } | null,
-  figuren: new Map<string, { x: number; z: number; tut: Taetigkeit; platz?: string }>(),
+  figuren: new Map<string, { x: number; z: number; tut: Taetigkeit; platz?: string; zu?: boolean }>(),
   /** Tierischer Begleiter, auch wenn er steht: Das Gesprächsfenster soll ihn nicht verdecken (D825). */
   begleiter: new Map<string, { x: number; z: number }>(),
   /** Wer gerade geführt wird statt seinem Tag zu folgen: Übergabe, Geleit (D868–D870). `undefined` gibt ihn wieder frei. */

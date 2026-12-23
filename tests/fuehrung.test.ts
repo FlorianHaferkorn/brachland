@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { Bewohner, Gespraech, Stueck } from '../src/data/schema.js';
-import { baueGeleitgang, Standgang } from '../src/bewohner/fuehrung.js';
+import { Abendgang, baueGeleitgang, Standgang } from '../src/bewohner/fuehrung.js';
 import { aufWeg, nebenher, wegseite } from '../src/bewohner/geleit.js';
 import { erwartetSpieler, MULDE_ANFANG, muldenschritt, stehtBeimWolf, stueckstimme, stuecktiere, uebergabeziel, wolfUnterwegs, wolfWeichtVor, type Stueckstand } from '../src/spiel/stueck.js';
+import { Spieluhr, TAG_SEKUNDEN } from '../src/bewohner/uhr.js';
 import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
 import { beginne } from '../src/bewohner/gespraech.js';
 import { entpackeWelt } from '../src/world/osm.js';
@@ -206,4 +207,20 @@ test('Was das Gespräch ankündigt, erzählt es nicht selbst', () => {
   assert.deepEqual(k.folgen, [{ art: 'merke', merker: magd.geleit!.nachMerker }]);
   const [x, z] = nebenher([[0, 0], [100, 0]], 50, [50, 0], 1, 1.1);
   assert.deepEqual([x, +z.toFixed(2)], [50, 1.1]);
+});
+
+test('D878: Alte und Bursche gehen abends zu Fuß ins Haus, sind nachts nicht anzusprechen und morgens wieder da', () => {
+  for (const b of [alte, bursche]) for (const platz of ['bach', 'beim-wolf']) {
+    const abend = s.plaetze[b.id].abend!, uhr = new Spieluhr(1), ort = m(b.plaetze[platz].ort), tuer = m(b.plaetze[abend.platz].ort);
+    const g = new Abendgang(b, abend, uhr, m, () => platz, new Standgang(() => ({ ort, drehung: 0, platz, tritt: 1 })));
+    const um = (t: number) => { uhr.stelle(1 + t); return g.jetzt(0); };
+    // Zum ersten Gespräch am Morgen steht der Bursche schon da, sonst fehlt er beim Aufbruch. Die Alte braucht etwas länger.
+    for (const t of [b === bursche ? .26 : .31, .5, .8]) { assert.equal(um(t).tut, 'stehen', `${b.id} ${t}`); assert(d([um(t).x, um(t).z], ort) <= 1.01); assert.equal(g.heim(0), false); }
+    for (const t of [.96, .999, 0, .18]) { const a = um(t); assert.equal(a.tut, 'drinnen'); assert.equal(a.zu, true); assert(d([a.x, a.z], tuer) < .1); assert.equal(g.heim(0), true); }
+    // Dazwischen kein Sprung: nie weiter, als er in der Zeit gehen kann.
+    let vor = um(.8);
+    for (let t = .8; t < .96; t += 1 / TAG_SEKUNDEN) { const a = um(t); assert(d([a.x, a.z], [vor.x, vor.z]) < 2, `${b.id} ${platz} ${t}`); vor = a; }
+    const w = m(s.wolf.bach.ort);
+    for (let t = .8; t < .96; t += .0005) { const a = um(t); assert(d([a.x, a.z], w) > 1.4, `${b.id} läuft durch den Wolf`); }
+  }
 });
