@@ -299,6 +299,7 @@ owns: *.test.ts
 | `material.test.ts` | D882: Material nur von Getöteten, fester Wurf je Tier, Rate am echten Bestand, beide Wege zahlen etwas aus. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
 | `testlauf_test.py` | D880, D892: Der Prüflauf verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
+| `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
 | `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |
 | `hausmessung.test.ts` | D893: Umgedrehte Flächen fallen auf, sich berührende Körper nicht; die Lochprobe sieht fehlende Wände und Dächer. |
 | `beutelZeilen.test.ts` | Beutelbeschreibungen bleiben am Anfang und Ende zwischen ganzen Schriftzeilen. |

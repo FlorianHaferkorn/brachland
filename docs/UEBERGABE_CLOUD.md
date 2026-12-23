@@ -8,6 +8,27 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 15 — Modelle verlustfrei gepackt (D895), 23.12.2026
+
+**Commit:** Betreff „D895“. Enthält `leitung/gemeinsam` c4448cd und neuer.
+
+| | vorher | nachher |
+|---|---|---|
+| 97 roh abgelegte Modelle | 10,87 MB | 7,50 MB |
+| Vorab geladen (Workbox) | 48.581 KiB, 246 Dateien | 46.217 KiB, 246 Dateien |
+| Start im Œntal | 32,50 MB, 126 Dateien | 32,17 MB, 126 Dateien |
+| Start im Fahlmoos | 27,09 MB, 116 Dateien | 26,78 MB, 116 Dateien |
+
+Dateigrößen ohne Serverkompression. Der Start ist seit Paket 2 durch neue Inhalte um 4,4 und 3,6 MB gewachsen.
+**Geprüft:** jeder Puffer Byte für Byte, alle 97 Modelle mit dem Lader des Spiels, beide Regionen im Produktionsbau ohne Fehlermeldung,
+Prüfsummen des Offline-Speichers.
+**Nicht geprüft:** Aussehen, Entpackzeit am M1, `npm run dev` bleibt unverändert roh.
+**Am M1 zu prüfen:** `npm run build`, `npm run preview`, Œntal starten: Bäume und Pflanzen stehen wie im Entwicklungsserver.
+**Vorschlag:** Vercel nennt GLB nicht unter den Typen, die es selbst komprimiert (Doku, Stand 08.11.2026). Gzip auf alle vorab geladenen Modelle
+würde weitere Megabyte sparen, braucht aber eine Änderung an den Ladewegen in `src/scenes/` und `src/world/`.
+**Berührte fremde Dateien:** keine. `vite.config.ts` (eine Zeile).
+**Bewusst nicht gemacht:** schon gepackte Modelle neu packen; Bilder verkleinern (nur mit Verlust, D883).
+
 ## Paket 14 — „Der Eimer“ in jeder Reihenfolge (D894), 23.12.2026
 
 **Commit:** Betreff „D894“.
