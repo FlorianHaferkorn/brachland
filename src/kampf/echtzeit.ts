@@ -453,6 +453,8 @@ export const ZIELEN = {
   reichweite: 18, halbwinkel: 70 * GRAD, drehrate: 7,
   /** Bis zu welchem Winkel der Angreifer beim Aufschalten vorgeht (D168). */
   angreiferWinkel: 110 * GRAD,
+  /** D942: Steht im Kegel niemand, zählt bis hierher (m) auch, wer im Rücken steht. */
+  rundum: 6,
 };
 
 /** Gegnerverhalten des Platzhalters. `abstand` ist der Anteil der Reichweite, auf den er aufrückt. */
@@ -1236,6 +1238,13 @@ export function waehleZiel(von: Kaempfer, kandidaten: readonly Kaempfer[], angre
     if (d > ZIELEN.reichweite || d >= besteD) continue;
     if (Math.abs(winkelDiff(von.blick, blickAuf(von.x, von.z, k.x, k.z))) > ZIELEN.halbwinkel) continue;
     beste = k; besteD = d;
+  }
+  if (beste) return beste;
+  // D942: Der Wolf läuft im Nahkampf hinter die Figur. „kein Ziel“ war dort die falsche Antwort.
+  besteD = ZIELEN.rundum;
+  for (const k of kandidaten) {
+    const d = Math.hypot(k.x - von.x, k.z - von.z);
+    if (k.phase !== 'gefallen' && d <= besteD) { beste = k; besteD = d; }
   }
   return beste;
 }

@@ -73,6 +73,21 @@ export const RENNEN = renntempoAusAdresse(typeof location === 'undefined' ? '' :
  */
 export const KLETTERN_TEMPO = BEWEGUNG.klettern.tempo;
 
+/**
+ * D942: Weg eines Bildes bei aufgeschaltetem Ziel. Quer zum Ziel geht es höchstens `gradJeSekunde` um es herum (nie unter
+ * `mindest` m/s); der Anteil auf das Ziel zu oder von ihm weg bleibt. Mit vollem Laufschritt drehte sich das Bild aus 1–2,5 m
+ * mit 100–180° je Sekunde. `zumX/zumZ`: von der Figur zum Ziel.
+ */
+export function bremseUmkreisen(dx: number, dz: number, zumX: number, zumZ: number, dt: number, u = BEWEGUNG.umkreisen): [number, number] {
+  const d = Math.hypot(zumX, zumZ);
+  if (d < 1e-3 || dt <= 0) return [dx, dz];
+  const rx = zumX / d, rz = zumZ / d, hin = dx * rx + dz * rz, quer = dz * rx - dx * rz;
+  const grenze = Math.max(u.mindest, u.gradJeSekunde * Math.PI / 180 * d) * dt;
+  if (Math.abs(quer) <= grenze) return [dx, dz];
+  const q = Math.sign(quer) * grenze;
+  return [hin * rx - q * rz, hin * rz + q * rx];
+}
+
 /** Schwerkraft in m/s² und Absprunggeschwindigkeit in m/s. */
 export const SCHWERKRAFT = 9.81;
 export const ABSPRUNG = 5.4;

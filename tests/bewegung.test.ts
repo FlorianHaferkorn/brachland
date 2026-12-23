@@ -15,7 +15,7 @@ import {
   FALL_MAX, begrenzeFall, bodenkontakt, fallhoeheAus, fallschaden, gerolltBeiLandung, kaelteLeben, kaelteSchritt, koerperFolge,
   neueKaelte, type Kaelte,
 } from '../src/spieler/bewegung.js';
-import { ABSPRUNG, BEWEGUNG, GEHEN, KLETTERN_TEMPO, RENNEN, SCHWERKRAFT, SPRUNGHOEHE, lenkeSprint, renntempoAusAdresse } from '../src/spieler/tempo.js';
+import { ABSPRUNG, BEWEGUNG, GEHEN, KLETTERN_TEMPO, RENNEN, SCHWERKRAFT, SPRUNGHOEHE, bremseUmkreisen, lenkeSprint, renntempoAusAdresse } from '../src/spieler/tempo.js';
 import { GLEIT_SINKEN, GLEIT_TEMPO } from '../src/spieler/gleiten.js';
 import { REITEN_GEHEN, REITEN_RENNEN } from '../src/spiel/reiten.js';
 import { Bewegung } from '../src/data/schema.js';
@@ -183,6 +183,28 @@ for (const hz of [30, 60, 120]) {
   pruefe(`Sprint erreicht Zieltempo bei ${hz} Hz`, v.x === 0 && v.z === RENNEN);
   for (let i = 0; i < hz; i++) lenkeSprint(v, 0, 0, 1 / hz, true);
   pruefe(`Halt ohne Rücklauf bei ${hz} Hz`, v.x === 0 && v.z === 0);
+}
+
+// D942: Umkreisen eines aufgeschalteten Ziels.
+{
+  const u = BEWEGUNG.umkreisen, dt = 1 / 60, G = Math.PI / 180;
+  for (const d of [0.5, 1, 1.5, 2, 2.6, 4]) {
+    let x = 0, z = d; const w0 = Math.atan2(x, z); let weg = 0;
+    for (let i = 0; i < 30; i++) {
+      // Reiner Seitschritt quer zum Ziel im Ursprung, Abstand gehalten.
+      const h = Math.hypot(x, z), [dx, dz] = bremseUmkreisen(-z / h * GEHEN * dt, x / h * GEHEN * dt, -x, -z, dt);
+      weg += Math.hypot(dx, dz); x += dx; z += dz; const n = Math.hypot(x, z); x *= d / n; z *= d / n;
+    }
+    const soll = Math.min(GEHEN, Math.max(u.mindest, u.gradJeSekunde * G * d));
+    pruefe(`Umkreisen bei ${d} m`, Math.abs(weg / 0.5 - soll) < 0.02 && Math.abs(Math.atan2(x, z) - w0) > 0.1, `${(weg / 0.5).toFixed(2)} m/s`);
+  }
+  for (const v of [1, -1]) {
+    const [dx, dz] = bremseUmkreisen(0, v * GEHEN * dt, 0, 1.2, dt);
+    pruefe(v > 0 ? 'auf das Ziel zu ungebremst' : 'zurückweichen ungebremst', dx === 0 && dz === v * GEHEN * dt);
+  }
+  const [sx, sz] = bremseUmkreisen(0.05, 0.05, 0, 1, dt);
+  pruefe('schräg: nur der Seitanteil wird kürzer', Math.abs(sz - 0.05) < 1e-12 && sx > 0 && sx < 0.05);
+  pruefe('auf dem Ziel stehend kein Fehler', bremseUmkreisen(0.05, 0, 0, 0, dt)[0] === 0.05);
 }
 
 console.log(`\n${ok} bestanden, ${fehler} fehlgeschlagen`);

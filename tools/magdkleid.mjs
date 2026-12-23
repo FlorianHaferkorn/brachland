@@ -49,7 +49,7 @@ export function stoffbild(art, b, { wolken, gewebe }) {
 }
 
 // ---- Farben je Stelle (linear, relativ zu `GRUND`)
-const WOLLE = zu('#6e5f4c'), LEINEN = zu('#97907f'), HEMD = zu('#403d39'), GUMMI = zu('#33352c'), HOSE = zu('#4a4238'), FLICKEN = [zu('#6a6d68'), zu('#7d6a4e')];
+const WOLLE = zu('#6e5f4c'), LEINEN = zu('#97907f'), HEMD = zu('#2d2b28'), GUMMI = zu('#33352c'), HOSE = zu('#4a4238'), FLICKEN = [zu('#6a6d68'), zu('#7d6a4e')];
 const fWolle = p => { const f = .84 + .34 * krume(p, .05, 5), alt = stufe(.55, .8, krume(p, .11, 9)); return mischeFarbe(WOLLE.map(v => v * f), [WOLLE[0] * 1.22, WOLLE[1] * 1.2, WOLLE[2] * 1.12], .5 * alt); };
 /** Schürze: ausgewaschen, unten nass und lehmig, wo sie die Hände abwischt grau. */
 const fLeinen = p => {
@@ -145,7 +145,7 @@ export async function magdkleid(hose, ordner = 'assets/kleid') {
   const ecke = v => { let b = null; roh.schuerze.P.forEach(p => { const w = p[1] * 2 + v * p[0]; if (p[2] < -.02 && (!b || w > b[0])) b = [w, p]; }); return b[1]; }, B = baender({ P: roh.jacke.P, N: NJ }, { P: roh.schuerze.P, N: NS }, [ecke(-1), ecke(1)]); lege('Baender', B, von(B.P), 2, p => fLeinen([p[0], Math.max(.8, p[1]), p[2]]).map(v => v * .92));
   // Der Hemdkragen liegt über Jacke, Bund und Trägern; seine Auflage sind nur deren Aussenseiten.
   const aussen = g => { const N = normalen(g.F, g.P), k = g.P.map((_, i) => i).filter(i => dot(N[i], NJ[nah(g.P[i], 1)[0][1]]) > .3); return { P: k.map(i => g.P[i]), N: k.map(i => N[i]) }; };
-  const hb = saum(glatterRand(hemdbrust(t), 24), .0014, .006), kr = hemdkragen([jackenstoff, { P: hb.P, N: normalen(hb.F, hb.P) }, aussen(hals), aussen(B)]); lege('Hemdkragen', kr, von(kr.P), 3, fHemd); lege('Hemdbrust', hb, hb.G, 3, fHemd);
+  const hb = saum(glatterRand(hemdbrust(t), 24), .0014, .006), brust = { P: hb.P, N: normalen(hb.F, hb.P) }, kr = hemdkragen([jackenstoff, brust, aussen(hals), aussen(B)], brust); lege('Hemdkragen', kr, von(kr.P), 3, fHemd); lege('Hemdbrust', hb, hb.G, 3, fHemd);
   const st = verbinde([-1, 1].map(v => richteAus(stiefel(v), [.111 * v, .1, 0]))), seite = p => p[0] < 0 ? '_l' : '_r';
   lege('Stiefel', st, st.P.map(p => { const f = stufe(.17, .07, p[1]), b = f * stufe(-.075, -.125, p[2]); return [['calf' + seite(p), 1 - f], ['foot' + seite(p), f - b], ['ball' + seite(p), b]].filter(e => e[1] > 1e-3).sort((a, c) => c[1] - a[1]); }), 4, fGummi);
   { // Die Hose steckt in den Stiefeln: unter dem Knie gesammelt, darüber bauscht sie.

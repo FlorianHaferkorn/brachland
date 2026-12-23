@@ -10,6 +10,13 @@
     "warum": "Laufschritt mit Faktor 3 (G-27, D18). Rennen 11 -> 8,5 (D411): unter dem Weltrekord, Faktor 2 zum Laufschritt, zehrt weiter nicht (D55). ?renntempo=7 schaltet zum Vergleich am M1 auf 7,0",
     "quelle": "Physik-Prüfung v1 Q1, Q3, §4.7"
   },
+  "umkreisen": {
+    "gradJeSekunde": 90,
+    "mindest": 1.6,
+    "real": "Seitliche Schritte im Fechten und Boxen um 1,5-2 m/s; seitwärts mit 4,2 m/s um ein Ziel in 1,5 m Abstand wären 160° je Sekunde",
+    "warum": "D942: nur mit aufgeschaltetem Ziel und nur der Anteil quer zu ihm. Vor, zurück und Rolle bleiben. Ab 2,7 m Abstand ist der volle Laufschritt wieder frei",
+    "quelle": "Messung D941 (Kamerafilme), .cache/bilder/D941; Seitschritt geschätzt, nicht belegt"
+  },
   "reiten": {
     "gehen": 5.0,
     "rennen": 13.0,
