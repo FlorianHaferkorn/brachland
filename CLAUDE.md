@@ -153,6 +153,11 @@ mit Median-Kontext 303k, 12 Cache-Brüche über 100k. Jeder Request liest den ga
 Kurze Sitzungen liegen bei 145–225k.
 - Eine Sitzung je Feature bzw. PR-Runde; danach neue Sitzung statt weiterer Themen im selben Thread.
 - Ab etwa 250k Kontext `/compact` oder Sitzungswechsel, nicht weiterlaufen lassen (Richtwert aus der Messung, kein Grenzwert; die automatische Compaction greift laut Docs bei Sonnet 5.5 erst bei etwa 367k).
+- Der Startkontext zählt bei jedem Request mit: gemessen rund 119k Tokens vor der ersten Aktion (7 neue Sitzungen, 22.12.2026).
+  Deshalb sind die Plugins für Power BI, Fabric und Vercel hier aus (`enabledPlugins` in `.claude/settings.json`, 23.12.2026);
+  in den Protokollen seit dem 22.11. rief sie keine Sitzung auf. Rückweg: Zeile entfernen.
+- Kein verkleinertes Kontextfenster (Messung 23.12.2026): Bei 200k bliebe nach einer Compaction kaum Arbeitsraum, sie liefe
+  gerechnet vier- bis fünfmal so oft.
 - ⚠️ UNKLAR: wie das Ultra-Abo Cache-Reads auf das Limit anrechnet; ob 92 % der Tokens auch 92 % der Limit-Last sind, ist nicht belegt.
 
 ### Compliance-Check
