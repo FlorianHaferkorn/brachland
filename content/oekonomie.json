@@ -250,6 +250,9 @@
     "beigabePlaetze": 1
   },
   "erfahrung": {
+    "jeOrt": 1,
+    "jeFolgeauftrag": 1,
+    "jeRegent": 2,
     "jeLinie": 2,
     "linien": 3
   },

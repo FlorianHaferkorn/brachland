@@ -160,6 +160,8 @@ export interface Spielstand {
     beigabe?: { gegenstand: string; rast: number } };
   /** D907: gepflückte Sammelstellen → Zahl der Rasten in diesem Augenblick. Ohne Versionssprung. */
   gepflueckt?: Record<string, number>;
+  /** D909: gelernte Techniken. Die verdiente Einsicht folgt aus dem Stand und wird nicht gespeichert. Ohne Versionssprung. */
+  gelernt?: string[];
   /** D908: gekochte Dauersude, jeder mit dem Gegner, dessen Mark oder Abwurf darin ist. Ohne Versionssprung. */
   gebraut?: { sud: string; von: string }[];
   /** D906: getragenes Kleidungsstück, ein Platz. Es bleibt im Beutel. Ohne Versionssprung. */

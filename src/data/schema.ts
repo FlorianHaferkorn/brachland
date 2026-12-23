@@ -1166,8 +1166,11 @@ export const Oekonomie = z.object({
     /** Plätze für Beigaben in der Flasche (eine Technik kann einen zweiten öffnen). */
     beigabePlaetze: z.number().int().min(1).max(2),
   }),
-  /** D400 — Erfahrung: Einsicht aus Figurenlinien; alles andere über die Belohnungsleiter. */
-  erfahrung: z.object({ jeLinie: z.number().int().min(1).max(4), linien: z.number().int().min(1).max(5) }),
+  /**
+   * D400 — Erfahrung: Einsicht aus Figurenlinien, seit D909 auch je verborgenem Ort, je Auftrag, der auf einen anderen
+   * folgt, und je Regent (`src/spiel/techniken.ts`). Nie aus Kämpfen gegen gewöhnliche Tiere.
+   */
+  erfahrung: z.object({ jeOrt: z.number().int().min(0).max(4), jeFolgeauftrag: z.number().int().min(0).max(4), jeRegent: z.number().int().min(0).max(4), jeLinie: z.number().int().min(1).max(4), linien: z.number().int().min(1).max(5) }),
   /** D400 — Folgen des Tötens, die über die Beute hinausgehen. */
   toeten: z.object({
     /** Ab diesem Anteil getöteter Tiere gilt ein Revier als leer. */
@@ -2570,6 +2573,8 @@ export const SpielstandDaten = z.object({
   }).optional(),
   /** D907: gepflückte Sammelstellen mit der Zahl der Rasten in diesem Augenblick (`src/spiel/kraeuter.ts`). */
   gepflueckt: z.record(z.string(), z.number().int().min(0)).optional(),
+  /** D909: gelernte Techniken (`src/spiel/techniken.ts`). */
+  gelernt: z.array(kennung).optional(),
   /** D908: gekochte Dauersude, jeder mit dem Gegner, dessen Teil darin ist (`src/spiel/dauersude.ts`). */
   gebraut: z.array(z.object({ sud: kennung, von: kennung })).optional(),
   /** D906: getragenes Kleidungsstück (`src/spiel/kleidung.ts`). */

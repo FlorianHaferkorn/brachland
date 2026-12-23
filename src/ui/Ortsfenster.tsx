@@ -119,7 +119,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
 
         {tausche && tausche.length > 0 && beutel && onTausch && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
-            <div style={{ color: GOLD, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' }}>Tausch</div>
+            <div style={{ color: GOLD, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' }}>{ort.art === 'zuflucht' ? 'Lernen' : 'Tausch'}</div>
             {tausche.map(t => {
               const liste = (was: Tauschzeile['gibt'], mitBestand: boolean) => Object.entries(was)
                 .map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}${mitBestand ? ` (${beutel[g] ?? 0})` : ''}`).join(', ');

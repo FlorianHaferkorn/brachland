@@ -8,6 +8,19 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 29 — Einsicht und drei Techniken (D909), 23.12.2026
+
+**Commit:** Betreff „D909“.
+**Was sich ändert** (nur `?techniken=1`, Vorgabe aus): An jeder Zuflucht steht unter „Lernen“, was man für Einsicht lernen kann. Fährte zeigt unter der Witterung das Revier und die nächste Grenze.
+**Für den Mac:** derselbe Patch wie in Paket 25. Erst mit ihm erscheinen der Strich des Wundblicks und der Pfeil zur Pflanze. Sammlerblick braucht zusätzlich `?flasche=1`. Neues Feld `gelernt` im Spielstand, alte Stände laden unverändert.
+**Geprüft:** `make check` grün, hier 249 Testbefehle, in der Kopie mit Patch 250, je 5 Tore. In Chromium mit Softwaregrafik und Patch: Wundblick und Fährte im Saal gelernt, Einsicht abgezogen, Eintrag im Spielstand; Fährte und Pflanze mit Pfeil im Gelände; Wundstrich beim Wolf sichtbar, beim Wegelagerer nicht. Keine Konsolenfehler.
+**Nicht geprüft:** Farbwechsel des Strichs unter 35 % im Browser, ob der Pfeil beim Drehen der Kamera stimmt (gleiche Rechnung wie beim Tierpfeil), Lesbarkeit auf dem Zielgerät, Gamepad, Spielgefühl.
+**Berührte fremde Dateien, nur im Patch:** `src/scenes/RegionsSzene.tsx` (Blickrichtung in `Naehe`), `src/kampf/Kampfplatz.tsx` (ein Feld: Mensch oder Tier).
+**Am M1 zu prüfen** (nach dem Patch, `?techniken=1&flasche=1`):
+1. Zwei verborgene Orte finden, im Saal Fährte und Sammlerblick lernen: Ist die zweite Zeile unter der Witterung lesbar oder zu viel?
+2. Wundblick lernen und einen Wolf anvisieren (L): Hilft der Strich beim Reinigen?
+**Bewusst nicht gemacht:** Linie lesen (zeigt heute schon jedem alles) und die sieben übrigen, siehe G-206. Text des Sammlerblicks sagt „gebraut“, gemeint ist „gepflückt oder im Beutel“; Texte ruhen bis A-80.
+
 ## Paket 28 — Dauersude (D908), 23.12.2026
 
 **Commit:** Betreff „D908“.

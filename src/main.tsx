@@ -79,6 +79,9 @@ import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
 import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
+import { freieEinsicht, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
+import { benutzeTechniken } from './ui/benutzeTechniken.js';
+import REINIGEN_ROH from '../content/reinigen.json';
 import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
 import { ausbauBei, baueAus, FLASCHE_AN, flascheninhalt, nimm, trinke } from './spiel/sudflasche.js';
 import { Sudflasche } from './ui/Sudflasche.js';
@@ -141,6 +144,8 @@ const TEAM_MAX = 6;
  */
 const REGION = REGIONEN.get(AKTIVE_REGION);
 const REGENT_ID = REGION?.regent ?? '';
+/** Woraus Einsicht entsteht (D909). */
+const EINSICHTQUELLEN = { auftraege: AUFTRAEGE, regionen: [...REGIONEN.values()] };
 const REGENTENTEXTE = REGENTEN.get(REGENT_ID)?.ortstexte;
 // Seitlich bleibt die Blickachse auf den Regenten frei.
 const REGENTENKARTE = {
@@ -510,6 +515,9 @@ function App() {
     ? torfstadelWandel(rastmeldung.ort, rastmeldung.stand, REVIERWELT, REVIERREGELN)?.rasttext
     : undefined, [rastmeldung]);
   const spielerRef = useRef<THREE.Object3D>(null);
+  const spielerort = useCallback(() => spielerRef.current?.position, []);
+  const spur = benutzeTechniken(TECHNIKEN_AN, { regent: REGENT_ID, welt: REVIERWELT, regeln: REVIERREGELN, stand: () => standRef.current, ort: spielerort,
+    nachWelt: ort => nachMetern(ort, REGION!.bbox), name: g => GEGENSTAENDE.get(g)?.name ?? g, pflanzen: FLASCHE_AN });
   const naehe = useRef<Naehe>({ abstand: Infinity, winkel: 0, kreatur: '' });
   // Ausdauer liegt hier und nicht in der Szene, weil beide sie brauchen: die Szene
   // zum Zehren, der Balken zum Anzeigen. Nicht im Spielstand — sie ist nach jeder
@@ -1327,7 +1335,7 @@ function App() {
   }, [sichere]);
   /** Tausch bei den Bewohnern (D899, `?tausch=1`). */
   const beiTausch = useCallback((id: string) => {
-    const neu = standRef.current && ((TAUSCH_AN ? tausche(id, standRef.current, istOhneWirkung) : null) ?? (FLASCHE_AN ? baueAus(id, standRef.current) : null));
+    const neu = standRef.current && ((TECHNIKEN_AN ? lerne(id, standRef.current, EINSICHTQUELLEN) : null) ?? (TAUSCH_AN ? tausche(id, standRef.current, istOhneWirkung) : null) ?? (FLASCHE_AN ? baueAus(id, standRef.current) : null));
     if (neu) sichere(neu, teamRef.current);
   }, [sichere]);
   /**
@@ -2101,7 +2109,7 @@ function App() {
             </div>
           </div>}
 
-          <Witterung naehe={naehe} />
+          <Witterung naehe={naehe} spur={TECHNIKEN_AN ? spur : undefined} ort={spielerort} />
           <Untertitel />
           {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
             kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
@@ -2112,7 +2120,7 @@ function App() {
           {hatTauchzeug && ortHudFrei && !menuepause && (
             <Tauchanzeige luft={tauchluft} lage={tauchlage} rast={ortAngebot?.art === 'zuflucht'} />
           )}
-          {(KAMPFPLATZ || weltKampf) && <Kampfanzeige stand={kampfStand} eigenesLeben={false} />}
+          {(KAMPFPLATZ || weltKampf) && <Kampfanzeige stand={kampfStand} eigenesLeben={false} wundAb={TECHNIKEN_AN && kann('wundblick', stand) ? REINIGEN_ROH.wundAb : undefined} />}
 
           {/* Gleitflug. Nur sichtbar, solange er läuft — eine Anzeige, die immer
               da ist, erklärt nichts über einen Zustand, den man ohnehin spürt.
@@ -2296,10 +2304,10 @@ function App() {
               onSpindOeffnen={oeffneSpind}
               onAnnehmen={nimmAuftrag}
               onAbholen={holeAuftrag}
-              beutel={stand.beutel}
+              beutel={TECHNIKEN_AN ? { ...stand.beutel, einsicht: freieEinsicht(stand, EINSICHTQUELLEN) } : stand.beutel}
               waffenStufen={stand.waffenStufen ?? KEINE_STUFEN}
               onSchmiede={schmiede}
-              tausche={[...(TAUSCH_AN ? tauscheBei(innenOrt.id, stand, istOhneWirkung) : []), ...(FLASCHE_AN ? ausbauBei(innenOrt.id, stand) : [])]}
+              tausche={[...(TECHNIKEN_AN && innenOrt.art === 'zuflucht' ? lernbar(stand, EINSICHTQUELLEN) : []), ...(TAUSCH_AN ? tauscheBei(innenOrt.id, stand, istOhneWirkung) : []), ...(FLASCHE_AN ? ausbauBei(innenOrt.id, stand) : [])]}
               onTausch={beiTausch}
               abends={bewohnerAbends}
               kopfgeld={ortOffen === 'dorf-wirt' ? lager.map(l => {
