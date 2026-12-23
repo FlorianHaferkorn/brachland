@@ -1135,6 +1135,8 @@ export const Oekonomie = z.object({
     /** D902: Auftrag, der ihn ebenso öffnet, sobald er abgeholt ist. Nur zusammen mit `braucht`. */
     nach: Kennung.optional(),
     jeRast: z.boolean().default(false).describe('höchstens einmal je Rast in der Enklave'),
+    /** D913: Ein einmaliges Stück. Wer es hat, bekommt es nicht noch einmal angeboten. */
+    einmal: z.boolean().default(false),
   })),
   /**
    * D400 — Brauen: dauerhafte Sude heben einen Vitalwert, Beigaben färben die Flasche bis zur nächsten Rast.

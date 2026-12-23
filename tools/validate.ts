@@ -431,6 +431,7 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
     for (const t of d.tausch) {
       if (!bewohner.has(t.bei)) meldeB(`oekonomie.json tausch: '${t.bei}' ist kein Bewohner-Ort`);
       kenne(`tausch bei ${t.bei}`, [...Object.keys(t.gibt), ...Object.keys(t.nimmt), ...(t.braucht ? [t.braucht] : [])]);
+      if (t.einmal !== Object.keys(t.gibt).some(g => gegenstaende.find((x: any) => x.id === g)?.einmalig)) meldeB(`oekonomie.json tausch bei ${t.bei}: 'einmal' gehört genau zu einmaliger Ware`);
       if (t.braucht && art(t.braucht) !== 'wissen') meldeB(`oekonomie.json tausch: '${t.braucht}' ist kein Wissen`);
       if (t.nach && (!t.braucht || !existsSync(`content/auftraege/${t.nach}.json`))) meldeB(`oekonomie.json tausch: 'nach' ${t.nach} braucht einen Auftrag und ein 'braucht'`);
     }

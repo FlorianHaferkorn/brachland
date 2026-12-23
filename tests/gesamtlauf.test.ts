@@ -1,13 +1,16 @@
-/** D902: alle Systeme zugleich über drei Regionen. */
+/** D902, D913: alle Systeme zugleich über drei Regionen. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ladeBestand } from '../tools/durchspielen.js';
 import { SPIELWEISEN, spieleAlles, type Gesamtlauf } from '../tools/gesamtlauf.js';
+import { vitalwerte } from '../src/spiel/dauersude.js';
+import { fehlendeWaffen } from '../src/spiel/fundwaffen.js';
 import { markenFassung } from '../src/spiel/marke.js';
 import { flascheninhalt } from '../src/spiel/sudflasche.js';
 
 const bestand = await ladeBestand();
-const LAEUFE = 6;
+/** D913: 24 statt 6. Mit Axtfund und Kleidung streut die Zahl der Waffenstufen stärker. */
+const LAEUFE = 24;
 /** Wer im Moor alle befallenen Molche tötet, bekommt keine Eiprobe (A-81). */
 const OHNE_MOLCHE = ['ein-gelege-ohne-fahl', 'was-unter-dem-torf-bruetet', 'wenn-die-brutwaerme-nachlaesst', 'wer-zurueckkommt'];
 const laeufe = new Map<string, Gesamtlauf[]>();
@@ -39,4 +42,16 @@ test('Gegenprobe: Ohne den Tausch bei der Schmiedin bringt Jagen weniger', () =>
   const spaene = (l: Gesamtlauf) => l.stand.beutel.chitinspan ?? 0;
   assert(mittel('tötet alles', spaene) < zu.reduce((n, l) => n + spaene(l), 0) / LAEUFE / 1.5);
   console.log('ohne', zu.map(waffen), zu.map(spaene), 'mit', laeufe.get('tötet alles')!.map(waffen), laeufe.get('tötet alles')!.map(spaene));
+});
+
+test('D913: Wachsen, Lernen und Sterben greifen ineinander', () => {
+  for (const wesen of SPIELWEISEN) for (const l of laeufe.get(wesen.name)!) {
+    assert.deepEqual(fehlendeWaffen(l.stand), [], `${wesen.name}: am Ende hat man alle drei Waffen`);
+    assert.equal(l.stand.gelernt?.length, 5, 'alle wirksamen Techniken sind bezahlbar');
+  }
+  assert(mittel('tötet alles', l => l.tode) > 0 && mittel('reinigt alles', l => l.tode) > 0, 'der Lauf stirbt auch');
+  const vital = (l: Gesamtlauf) => vitalwerte(l.stand);
+  assert(mittel('reinigt alles', l => vital(l).ausdauer) > 0 && mittel('tötet alles', l => vital(l).leben) > 0);
+  // Ausdauer kommt nur aus dem Abwurf (A-28 (8b)). Auch der Jäger bekommt ihn, sobald er eine Region heilt (D908).
+  for (const l of laeufe.get('tötet alles')!) if (!l.stand.geheilt.length) assert.equal(vital(l).ausdauer, 0);
 });

@@ -108,7 +108,8 @@
       "nimmt": {
         "chitinspan": 20,
         "federstahl": 2
-      }
+      },
+      "einmal": true
     },
     {
       "bei": "dorf-magd",

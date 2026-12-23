@@ -8,6 +8,16 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 33 — Gesamtlauf mit allen neuen Systemen (D913), 23.12.2026
+
+**Commit:** Betreff „D913“. Wirkt ohne Patch, der Patch bleibt unverändert.
+**Was sich ändert:** Der Gesamtlauf prüft jetzt auch Kräuter, Dauersude, Techniken, Kleidung, Bündel und Fundwaffen gemeinsam. Dabei gefunden und behoben: Die Schmiedin verkaufte die einmalige Chitinweste beliebig oft (betrifft `?kleidung=1` mit `?tausch=1`).
+**Geprüft:** `make check` grün, hier 259 Testbefehle, in der Kopie mit Patch 260, je 5 Tore. Gegenprobe: Ohne die Behebung schlägt der Lauf an.
+**Nicht geprüft:** im Browser. Der Lauf rechnet ohne Wege und mit gewürfeltem Kampfausgang.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:** nichts.
+**Bewusst nicht gemacht:** Überschuss an Einsicht (G-206 Punkt 5), weil sechs Techniken noch fehlen.
+
 ## Paket 32 — Fundwaffen (D912), 23.12.2026
 
 **Commit:** Betreff „D912“. Voll wirksam erst mit `docs/patches/cloud-einbau.patch`.
