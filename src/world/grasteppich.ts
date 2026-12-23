@@ -28,9 +28,9 @@ import { feldwegNarbe } from './strassenbrache.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenbereich } from './wiesenbereich.js';
 import { gesperrt } from './bauwerke.js';
-import { krautbestand, offeneErde } from './hofkraut.js';
+import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
 import { PALETTE } from './palette.js';
-import { WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -1036,13 +1036,19 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
         const aufgabe = strassenwuchs?.aufgabeFuer(undefined, x, z) ?? 1;
         d = THREE.MathUtils.lerp(.70, .92, aufgabe);
         wuchshoehe = THREE.MathUtils.lerp(.12, .44, aufgabe);
+        if (HAUSAUSBAU_AN) {
+          // D759: Am bewohnten Haus ist die Narbe geschlossen, betreten sind nur einzelne Stellen.
+          const tritt = offeneErde(x, z);
+          d = Math.max(d, .92 - .34 * tritt);
+          wuchshoehe = Math.max(wuchshoehe, .25 - .12 * tritt);
+        }
         // Unter dem Haus wächst nichts, an der Wand hält der Dachüberstand den Boden trocken.
         const wand = feld.hausplanum?.wandabstand(x, z) ?? Infinity;
         if (wand <= 0) d = 0;
         else if (wand < 1.4) { d *= .45 + .39 * wand; wuchshoehe *= .55 + .32 * wand; }
         if (HOFKRAUT_AN) {
           // D747: Unter Nesseln fehlt dem Gras Licht, auf mageren Stellen liegt Erde offen, dazwischen steht dürres Altgras.
-          const kraut = krautbestand(x, z, wand) * aufgabe, erde = offeneErde(x, z) * aufgabe * (1 - kraut);
+          const kraut = krautbestand(x, z, wand) * krautaufgabe(aufgabe, wand), erde = offeneErde(x, z) * aufgabe * (1 - kraut);
           d *= 1 - .25 * kraut - .28 * erde;
           wuchshoehe *= 1 - .20 * kraut - .30 * erde;
           hofduerre = aufgabe * (.45 + .45 * erde) * (1 - .8 * kraut);

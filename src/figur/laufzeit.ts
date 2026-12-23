@@ -212,6 +212,13 @@ interface Bein {
   paar?: 'vorn' | 'hinten'; spitze: boolean; cx: number; cy: number; cz: number;
   /** D458: gestreckte Länge des Beins (Ruhelage) und das Ziel der Sohle in diesem Bild. */
   lang: number; zx: number; zy: number; zz: number;
+  /**
+   * D1048: Pfote an einem eigenen Ast der Wurzel (`IKFrontLegL`…) statt unter dem Unterschenkel: der Ast, der Sohlenpunkt darin
+   * (Ruhelage), Drehung und Lage aus dem Clip (Lage ab der Sohle) und das Ende des Unterschenkels, an dem sie sitzt.
+   */
+  pfote: THREE.Object3D | null; sohle: THREE.Vector3; pq: THREE.Quaternion; ab: THREE.Vector3; ende: THREE.Object3D;
+  /** D1048: kürzester Abstand vom Ansatz zum Ende, enger faltet sich der Lauf nicht (0 ohne `pfote`). */
+  eng: number;
 }
 
 /**
@@ -244,8 +251,12 @@ export function fussKnoten(wurzel: THREE.Object3D, plan: Rigplan): (THREE.Object
 export interface FeinOptionen {
   drehen?: Figurlaufzeit['drehen'];
   vier?: RumpfWerte & { kopfAusgleich: number };
+  /** D1048: Pfoten an einem eigenen Ast (`pfote` im Plan) mit ihrem Lauf führen. Ohne das reisst die Haut, sobald der Rumpf über stehenden Läufen wandert. */
+  pfoten?: boolean;
 }
 
+/** D1048: So viel weiter als ganz gefaltet bleibt ein Tierlauf (m). */
+const ENGE = 0.04;
 const KEIN_ZUSATZ: Zusatz = { rumpfX: 0, rumpfY: 0, rumpfZ: 0, rumpfNick: 0, rumpfRoll: 0, rumpfGier: 0, kopfNick: 0, kopfGier: 0, kopfRoll: 0 };
 
 export interface FeinEingabe {
@@ -354,9 +365,13 @@ export class Koerperfein {
       const ober = k(b.ober), unter = k(b.unter), fuss = fuesse[i];
       if (!ober || !unter || !fuss) return;
       const ruhe = ruheHoehen?.[i] ?? fuss.getWorldPosition(new THREE.Vector3()).y - grund;
+      const pfote = opt?.pfoten && b.pfote ? k(b.pfote) : null;
+      let ende = fuss;
+      if (pfote) { ende = new THREE.Object3D(); ende.position.copy(unter.worldToLocal(pfote.getWorldPosition(new THREE.Vector3()))); unter.add(ende); ende.updateMatrixWorld(true); }
       const po = ober.getWorldPosition(new THREE.Vector3()), pu = unter.getWorldPosition(new THREE.Vector3()), pf = fuss.getWorldPosition(new THREE.Vector3());
       this.beine.push({ ober, unter, fuss, ballen: b.ballen ? k(b.ballen) : null, aufBallen: false, ruhe, halt: neuerStandfuss(), versatz: 0, wx: 0, wz: 0, paar: b.paar, spitze: !!b.spitze, cx: 0, cy: 0, cz: 0,
-        lang: po.distanceTo(pu) + pu.distanceTo(pf), zx: 0, zy: 0, zz: 0 });
+        lang: po.distanceTo(pu) + pu.distanceTo(ende.getWorldPosition(new THREE.Vector3())), zx: 0, zy: 0, zz: 0, pfote, sohle: pfote ? pfote.worldToLocal(pf.clone()) : new THREE.Vector3(), pq: new THREE.Quaternion(), ab: new THREE.Vector3(), ende,
+        eng: pfote ? Math.abs(po.distanceTo(pu) - pu.distanceTo(ende.getWorldPosition(new THREE.Vector3()))) + ENGE : 0 });
     });
     this.versaetze = this.beine.map(() => 0);
     // Rumpflage je Beinpaar nur, wenn beide Paare da sind — sonst der Weg des Menschen.
@@ -534,8 +549,15 @@ export class Koerperfein {
     const an = this.an, glatt = Math.min(1, dt * 12), fw = FIGUR.fuss, g = this.aus.huefte;
     const hx = Math.sin(g), hz = Math.cos(g), rx = Math.cos(g), rz = -Math.sin(g);
     let iv = 0, ih = 0, zv = 0, zh = 0, sl = 0, sr = 0, xl = 0, xr = 0, nl = 0, nr = 0, gurt = 0;
+    let offen = false;
     for (const b of beine) {
       b.fuss.getWorldPosition(_v);
+      // D1048: Die Pfote sagt, wo der Clip auftritt, nicht das Ende des Unterschenkels.
+      if (b.pfote) {
+        b.pfote.getWorldPosition(b.ab); b.pfote.getWorldQuaternion(b.pq); b.pfote.localToWorld(_v.copy(b.sohle));
+        if (b.ab.distanceTo(b.ende.getWorldPosition(_ziel)) > 0.003) offen = true;
+        b.ab.sub(_v);
+      }
       b.cx = _v.x; b.cy = _v.y; b.cz = _v.z;
       fuehreStandfuss(b.halt, _v.x, _v.z, _v.y - grundY - b.ruhe, dt, fw, amBoden && e.halten);
       const zielV = boden && an > 0 ? klemme(boden(_v.x + b.halt.ox, _v.z + b.halt.oz) - mitte, -vw.hubMax, vw.hubMax) : 0;
@@ -555,7 +577,7 @@ export class Koerperfein {
     const nick = this.nickVier * an + zu.rumpfNick + rueck * 0.5, rollen = this.rollVier * an + zu.rumpfRoll - seit;
     const hub = this.becken * an + zu.rumpfY;
     if (Math.abs(nick) + Math.abs(rollen) + Math.abs(hub) + Math.abs(zu.rumpfX) + Math.abs(zu.rumpfZ) < 1e-4) {
-      let ruhig = true;
+      let ruhig = !offen;
       for (const b of beine) if (Math.abs(b.versatz) * an + Math.abs(b.halt.ox) + Math.abs(b.halt.oz) > 0.003 || b.cy - grundY < -0.003) { ruhig = false; break; }
       if (ruhig) return;
     }
@@ -565,25 +587,58 @@ export class Koerperfein {
     const h = gurt / Math.max(1, beine.length), nh = this.nickVier * an, rh = this.rollVier * an;
     figur.position.set(this.grundP.x + zu.rumpfX + h * Math.sin(rh), this.grundP.y + hub + h * (1 - Math.cos(nh)), this.grundP.z + zu.rumpfZ - h * Math.sin(nh));
     figur.updateMatrixWorld(true);
-    if (an <= 0) return;
+    if (an <= 0) {
+      // In der Luft gibt es keinen Boden zu halten, der Lauf reicht trotzdem bis zu seiner Pfote.
+      if (offen) for (const b of beine) if (b.pfote) {
+        _vor.set(0, 0, 1).applyQuaternion(figur.getWorldQuaternion(_q));
+        b.pfote.getWorldQuaternion(b.pq); zweiKnochen(b.ober, b.unter, b.ende, b.pfote.getWorldPosition(_ziel), _vor, 1e-3); this.setzePfote(b);
+      }
+      return;
+    }
     // Ziel je Lauf: seine Stelle aus dem Clip, auf seinem Boden. Höhe der Sohle über dem Boden wie im Clip, aber nie
     // darunter (ein Clip, der duckt, drückt keine Pfote in die Erde).
-    let senken = 0;
+    let senken = 0, heben = 0, spiel = vw.hubMax;
     for (const b of beine) {
       b.zx = b.cx + b.halt.ox * an; b.zz = b.cz + b.halt.oz * an;
       b.zy = grundY + Math.max(0, b.cy - grundY) * an + (b.cy - grundY) * (1 - an) + b.versatz * an;
+      if (b.pfote) {
+        // Sohle auf die Fläche, wie beim Menschen: nur nah am Boden, im Schwung gehört sie dem Clip. Gekippt wird um den Auftritt.
+        const nah = boden ? klemme(1 - (b.cy - grundY) / 0.15, 0, 1) * an : 0;
+        if (nah > 0.02) {
+          const nn = begrenzeNormale(bodenNormale(boden!, b.zx, b.zz), fw.neigungMaxGrad * GRAD);
+          if (nn[1] < 0.9999) {
+            _q.setFromUnitVectors(_auf, _n.set(nn[0], nn[1], nn[2]));
+            if (nah < 1) _q.slerp(_qp.identity(), 1 - nah);
+            b.pq.premultiply(_q); b.ab.applyQuaternion(_q);
+          }
+        }
+        b.zx += b.ab.x; b.zy += b.ab.y; b.zz += b.ab.z;
+      }
       // Reicht der Lauf nicht (Tierläufe stehen im Clip fast gestreckt), gibt der Rumpf nach unten nach — ein Lauf
       // kann sich beugen, aber nicht länger werden.
       b.ober.getWorldPosition(_v);
       const dy = _v.y - b.zy, quer2 = (_v.x - b.zx) ** 2 + (_v.z - b.zz) ** 2, reich = b.lang * 0.995;
-      if (dy > 0.02 && quer2 + dy * dy > reich * reich) senken = Math.max(senken, dy - Math.sqrt(Math.max(0, reich * reich - quer2)));
+      // D1048: Einem Lauf, der weit vorgreift, hilft Absenken nicht (seine Pfote kommt dann zu ihm, `setzePfote`).
+      const nutzen = b.pfote ? klemme((1 - quer2 / (reich * reich)) * 5, 0, 1) : 1;
+      if (dy > 0.02 && quer2 + dy * dy > reich * reich) senken = Math.max(senken, nutzen * (dy - Math.sqrt(Math.max(0, reich * reich - quer2))));
+      // Tiefer, als ein Lauf sich falten kann, sinkt der Rumpf nicht: Der Lauf trägt ihn, statt die Pfote in die Erde zu drücken.
+      if (b.eng > 0 && quer2 < b.eng * b.eng) { const frei = dy - Math.sqrt(b.eng * b.eng - quer2); spiel = Math.min(spiel, Math.max(0, frei)); heben = Math.max(heben, -frei); }
     }
-    if (senken > 1e-4) { figur.position.y -= Math.min(senken, vw.hubMax); figur.updateMatrixWorld(true); }
+    const nach = heben > 0 ? Math.min(heben, vw.hubMax) : -Math.min(senken, spiel);
+    if (Math.abs(nach) > 1e-4) { figur.position.y += nach; figur.updateMatrixWorld(true); }
     _vor.set(0, 0, 1).applyQuaternion(figur.getWorldQuaternion(_q));
     for (const b of beine) {
       _ziel.set(b.zx, b.zy, b.zz);
-      zweiKnochen(b.ober, b.unter, b.fuss, _ziel, _vor, 1e-3);
+      zweiKnochen(b.ober, b.unter, b.ende, _ziel, _vor, 1e-3);
+      if (b.pfote) this.setzePfote(b);
     }
+  }
+
+  /** D1048: Pfote ans Ende ihres Laufs, gedreht wie im Clip. Reicht der Lauf nicht, kommt die Pfote zu ihm: Knochen werden nicht länger. */
+  private setzePfote(b: Bein): void {
+    const p = b.pfote!, eltern = p.parent!;
+    p.quaternion.copy(eltern.getWorldQuaternion(_q).invert().multiply(b.pq));
+    p.position.copy(eltern.worldToLocal(b.ende.getWorldPosition(_v))); p.updateMatrixWorld(true);
   }
 
   /** Füsse auf Höhe und Neigung des Geländes, Becken nach, Standfuss gehalten (`fussboden.ts`, D214). */

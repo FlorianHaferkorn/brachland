@@ -98,7 +98,9 @@ uniform float uBeckenEingemessen;`)
       dicke += beckenTiefe / sqrt(1.0 - (1.0 - sonnenhoch * sonnenhoch) / 1.777);
     #endif` : ''}
     ${FELSLAUB_AN ? '// D741: Klares Waldwasser streut kaum. Der alte Wert lag über dem Spiegelbild der Mauer und las sich als Milch.\n    outgoingLight += vec3(.0026,.0036,.0022) * (1.0 - exp(-1.3 * dicke));' : 'outgoingLight += vec3(.014,.028,.023) * (1.0 - exp(-1.3 * dicke));'}
-    ${MULDENSTOFF_AN ? '// D755: Die Himmelskarte kennt das Kronendach nicht. Über dem Becken verdeckt es den halben Himmel, gespiegelt wird dort dunkles, warmes Laub.\n    outgoingLight *= vec3(.66, .50, .42);' : ''}
+    ${MULDENSTOFF_AN ? `// D755: Gelöste Gerbstoffe aus dem Laub am Grund färben den Tümpel teebraun, der Grund tritt zurück und die Spiegelung trägt das Bild.
+    dicke *= 2.4;
+    outgoingLight *= vec3(1.12, .74, .66);` : ''}
   }
   float cosBlick =`);
     };

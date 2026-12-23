@@ -100,13 +100,14 @@ export function baueBlockwand(quad: HausQuad, start: readonly number[], richtung
   }
 }
 
-/** Keine Einzelmeshes: sechs Flächen je Bauteil mit korrekten Aussennormalen. */
+/** Keine Einzelmeshes: sechs Flächen je Bauteil mit korrekten Aussennormalen. `nurSchau` baut nur Vorder- und Rückseite, für dünne Bretter. */
 export function fassadenKasten(quad: HausQuad, ursprung: readonly number[], richtung: readonly number[], normal: readonly number[]) {
-  return (u0: number, u1: number, y0: number, y1: number, v0: number, v1: number, farbe: Color) => {
+  return (u0: number, u1: number, y0: number, y1: number, v0: number, v1: number, farbe: Color, nurSchau = false) => {
     const P = (u: number, y: number, v: number): Punkt => [ursprung[0] + richtung[0] * u + normal[0] * v, y,
       ursprung[1] + richtung[1] * u + normal[1] * v];
     quad(P(u0,y0,v1),P(u1,y0,v1),P(u1,y1,v1),P(u0,y1,v1),farbe,[normal[0],0,normal[1]]);
     quad(P(u1,y0,v0),P(u0,y0,v0),P(u0,y1,v0),P(u1,y1,v0),farbe,[-normal[0],0,-normal[1]]);
+    if (nurSchau) return;
     quad(P(u0,y0,v0),P(u0,y0,v1),P(u0,y1,v1),P(u0,y1,v0),farbe,[-richtung[0],0,-richtung[1]]);
     quad(P(u1,y0,v1),P(u1,y0,v0),P(u1,y1,v0),P(u1,y1,v1),farbe,[richtung[0],0,richtung[1]]);
     quad(P(u0,y1,v0),P(u0,y1,v1),P(u1,y1,v1),P(u1,y1,v0),farbe,[0,1,0]);

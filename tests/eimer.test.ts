@@ -7,7 +7,7 @@ import type { Augenblick } from '../src/bewohner/bedingungen.js';
 import { bemerkung } from '../src/bewohner/bemerkungen.js';
 import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
 import { aufWeg, GELEIT_ANFANG, geleitschritt, type Geleitlauf } from '../src/bewohner/geleit.js';
-import { antworte, beginne, type Schritt } from '../src/bewohner/gespraech.js';
+import { antworte, beende, beginne, type Schritt } from '../src/bewohner/gespraech.js';
 import { BRAUCHT_HAENDE, getrunken, gibAb, stelleHin, haelt, nimmAuf, ruck, schoepfe, schuetteAus, stelleAb, trage, vorHandtat, wasserlage, weichtVor } from '../src/spiel/eimer.js';
 import { ergaenzeStand } from '../src/spiel/spielstand.js';
 
@@ -157,6 +157,17 @@ test('Leer heimgekommen: noch einmal gehen oder den Rest hinstellen, nie eine Sa
     const rest = waehle(x, 'was noch da ist', a);
     assert.equal(rest.lauf!.knoten, knoten);
     assert(rest.wirkungen.some(w => w.art === 'auftrag' && w.tat === 'abschliessen'));
+  }
+});
+test('D1200: Wer das Gespräch immer wieder abbricht, hat den Eimer noch in der Hand, und sie tut nicht, als hätte sie ihn', () => {
+  for (const [e, knoten] of [[voll, 'wasser-bringen'], [{ wo: 'hand', fuellung: .2 }, 'wasser-leer']] as [Eimerstand, string][]) for (const was of ['tot', 'geht'] as const) {
+    let gd = NEUES_GEDAECHTNIS;
+    for (let i = 0; i < 6; i++) {
+      const x = beginne(magd, jetzt(e, was, gd));
+      assert.equal(x.lauf!.knoten, i < 3 ? knoten : knoten + '-still');
+      assert(x.lauf!.antworten.some(w => /[Hh]instellen/.test(w.text)));
+      gd = beende({ ...jetzt(e, was), gedaechtnis: x.gedaechtnis }).gedaechtnis;
+    }
   }
 });
 test('D873: Fast leer hingestellt steht er auf dem Boden, aus der Hand ist er in jedem Fall', () => {

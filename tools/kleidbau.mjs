@@ -10,7 +10,7 @@
  * Der Stoff fällt um die Haltung aus `Idle`: Die Falten entstehen bei hängenden Armen, so wie die Figur im Gespräch steht. Meter, vorn −z.
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { NodeIO } from '@gltf-transform/core';
@@ -143,7 +143,7 @@ if (process.argv[1]?.endsWith('kleidbau.mjs')) (async () => { // Nicht am Module
   if (art === 'vor') {
     mkdirSync(ordner, { recursive: true }); const lage = (P, G) => { const o = new Float32Array(B * P.length * 3); bilder.forEach((b, f) => P.forEach((p, i) => { const v = new THREE.Vector3(...p).applyMatrix4(mische(G[i], b, s.nr)); o.set([v.x, v.y, v.z], 3 * (f * P.length + i)); })); return Buffer.from(o.buffer); };
     // Unter der Schürze steckt eine Hose: Beine 13 mm stärker.
-    writeFileSync(join(ordner, 'koerper.f32'), lage(fallkoerper.P.map((p, i) => p.map((v, k) => v + (plan ? 0 : .013) * stufe(.97, .88, p[1]) * (Math.abs(p[0]) < .25 ? t.N[i][k] : 0))), fallkoerper.G)); writeFileSync(join(ordner, 'koerper.json'), JSON.stringify({ bilder: B, F: t.F, z: t.P.length, ...(plan ? { guete: 10, kontakt: 4, dauer: 96 } : {}) }));
+    writeFileSync(join(ordner, 'koerper.f32'), lage(fallkoerper.P.map((p, i) => p.map((v, k) => v + (plan ? 0 : .013) * stufe(.97, .88, p[1]) * (i < t.P.length && Math.abs(p[0]) < .25 ? t.N[i][k] : 0))), fallkoerper.G)); writeFileSync(join(ordner, 'koerper.json'), JSON.stringify({ bilder: B, F: fallkoerper.F ?? t.F, z: fallkoerper.P.length, ...(plan ? { guete: 10, kontakt: 4, dauer: 96 } : {}) }));
     for (const [name, k] of Object.entries(teileliste)) { const roh = lage(k.start, k.G); if (plan) vorDieHaut(new Float32Array(roh.buffer), k.start.length); writeFileSync(join(ordner, name + '.f32'), roh); writeFileSync(join(ordner, name + '.json'), JSON.stringify({ F: k.F, z: k.start.length, schnitt: k.schnitt, halt: k.halt })); { // Eine verkehrte Fläche zieht das Teil darüber in dieses hinein (Rock und Strickjacke der Alten).
       let aus = 0, g = 0; if (plan) for (const q of k.F) { const [a, b, c] = q.map(i => k.start[i]), m = [0, 1, 2].map(i => (a[i] + b[i] + c[i]) / 3); if (Math.abs(m[0]) > .17 || m[1] < .92 || m[1] > 1.3) continue; g++; const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]); if ((u[1] * w[2] - u[2] * w[1]) * m[0] + (u[0] * w[1] - u[1] * w[0]) * (m[2] - .018) > 0) aus++; }
       assert(!g || aus > .9 * g, `${name}: nur ${aus} von ${g} Flächen zeigen nach aussen`); }
@@ -153,6 +153,9 @@ if (process.argv[1]?.endsWith('kleidbau.mjs')) (async () => { // Nicht am Module
       const roh = readFileSync(join(ordner, name + '-aus.f32')), P = new Float32Array(roh.buffer, roh.byteOffset, roh.length / 4); assert.equal(P.length, 3 * k.start.length, name);
       let ruhe = k.G.map((g, i) => new THREE.Vector3(P[3 * i], P[3 * i + 1], P[3 * i + 2]).applyMatrix4(mische(g, bilder.at(-1), s.nr).invert()).toArray().map(v => Math.round(v * 1e5) / 1e5));
       if (name !== 'schuerze') Object.assign(k, verfeinere(k, ruhe, !!plan)), ruhe = k.P;
+      if (existsSync(join(ordner, name + '-fein.f32'))) { // Der zweite Gang von `stofffall.mjs` hat die geteilten Flächen selbst fallen lassen.
+        const b = readFileSync(join(ordner, name + '-fein.f32')), Q = new Float32Array(b.buffer, b.byteOffset, b.length / 4); assert.equal(Q.length, 3 * ruhe.length, name + ' fein');
+        ruhe = k.G.map((g, i) => new THREE.Vector3(Q[3 * i], Q[3 * i + 1], Q[3 * i + 2]).applyMatrix4(mische(g, bilder.at(-1), s.nr).invert()).toArray().map(v => Math.round(v * 1e5) / 1e5)); }
       const aus = gzipSync(JSON.stringify({ P: ruhe, F: k.F, G: k.G.map(g => g.map(([b, w]) => [b, Math.round(w * 1e4) / 1e4])), karte: k.karte.map(q => q.map(e => e.map(v => Math.round(v * 1e4) / 1e4))) }), { level: 9 }); writeFileSync(join(ziel, name + '.json.gz'), aus); console.log(name, ruhe.length, 'Ecken', (aus.length / 1024).toFixed(0), 'KB');
     }
   } else if (art === 'uebertrage') { // D929: `uebertrage <teil> <von> <ziel>`: Ein gefallenes Teil einer anderen Figur auf diesen Körper ziehen, gespiegelt, damit die Falten nicht gleich sitzen. Beide Körper haben dieselbe Eckenfolge.

@@ -171,6 +171,15 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
     return () => { aktiv = false; beobachter.disconnect(); };
   }, [aktivId]);
 
+  // Verbraucht oder gesperrt verliert der Aktionsknopf den Fokus; ohne Rückweg stünde das Pad im Leeren.
+  const knopfFokus = useRef(false);
+  useLayoutEffect(() => {
+    const jetzt = document.activeElement;
+    if (!knopfFokus.current || !(jetzt === document.body || jetzt?.matches(':disabled'))) return;
+    knopfFokus.current = false;
+    liste.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+  });
+
   if (!aktiv) return <div ref={liste} tabIndex={-1}>Der Beutel ist leer.</div>;
   const info = gegenstandsinfo(aktiv.g);
   const krautlage = kraut?.lage(aktiv.g.id);
@@ -183,6 +192,8 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
             onBlur={e => { if (e.relatedTarget) zuletztFokussiert.current = null; }}
             onClick={e => {
               e.currentTarget.focus({ preventScroll: true });
+              // Am Pad liegt der Aktionsknopf hinter allen Einträgen: Wer den gewählten noch einmal bestätigt, springt hin.
+              if (g.id === aktivId) detail.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
               onAuswahl(g.id);
             }}
             className="feldbuch-gegenstand">
@@ -201,6 +212,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
           </dl>}
       </div>
       <section ref={detail} id={titelId} aria-label="Ausgewählter Gegenstand" data-menue-leseziel="" data-menue-scrollziel="detail" tabIndex={0}
+        onFocus={e => { knopfFokus.current = e.target.tagName === 'BUTTON'; }}
         className="feldbuch-beuteldetail">
         <h2 className="feldbuch-lesetitel">{aktiv.g.name}</h2>
         <p className="feldbuch-wirkung">{krautlage && kraut!.wirkung(aktiv.g.id) || info.wirkung}</p>

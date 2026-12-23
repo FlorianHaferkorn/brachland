@@ -24,7 +24,7 @@ import { TERRASSEN, terrassiere, gesperrt, type Terrasse } from './bauwerke.js';
 import { baueWasserfeld } from './wasserfeld.js';
 import { baueWiesenrelief } from './wiesenrelief.js';
 import { baueWeltplanum, type Hausplanum } from './hausplanum.js';
-import { baueBachbett } from './bachbett.js';
+import { baueBachbett, type Bachstueck } from './bachbett.js';
 import { baueWehrbett } from './wehrbett.js';
 import { BAUWERKE } from './bauwerke.js';
 import { WELTLOOK_AN, HOFFERNE_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
@@ -86,7 +86,8 @@ export interface HoehenFeld {
   bestandshoehe?: (x: number, z: number) => number;
   /** Zusatzhöhe an den Geländeecken, für den flächengenauen Halmkontakt der Wiese. */
   wiesenrelief?: (x: number, z: number) => number;
-  bachbett?: ReturnType<typeof baueBachbett>;
+  /** `folge` (D1081) liefert feinere Teilstücke für ein Bandstück; leer heißt verrohrt. */
+  bachbett?: ReturnType<typeof baueBachbett> & { folge?(ax: number, az: number, bx: number, bz: number): Bachstueck[] | undefined };
   wehrbett?: ReturnType<typeof baueWehrbett>;
   uferVersatz?: (x: number, z: number) => number;
   /** D740: Bauplätze, die `hoehe` schon enthält — liefert dem Hausbau die Fussbodenhöhe. */

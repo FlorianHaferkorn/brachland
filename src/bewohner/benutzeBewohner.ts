@@ -13,7 +13,7 @@ import { erwartetSpieler, stehtBeimWolf, stueckausgang, uebergabeziel, wolfUnter
 import type { Spielstand } from '../spiel/spielstand.js';
 import type { Augenblick } from './bedingungen.js';
 import { bemerkung } from './bemerkungen.js';
-import { baueGeleitgang, Standgang } from './fuehrung.js';
+import { Abendgang, baueGeleitgang, Standgang } from './fuehrung.js';
 import { BEWOHNER_AN, LAGE, Tagesgang, type Gang } from './gang.js';
 import { hoere, merke, mitBewohner, vonBewohner } from './gedaechtnis.js';
 import { antworte, beende, beginne, hatAnliegen, type Gespraechslauf, type Schritt } from './gespraech.js';
@@ -147,7 +147,7 @@ export function benutzeBewohner(p: {
       if (b.ablaeufe.length && ORTE.get(b.ort)?.region === p.region) m.set(b.ort, new Tagesgang(b, UHR, p.meter, () => augenblick(b.id)));
     }
     // Im Stück stehen die anderen am Bach. Kommt der Gereinigte nach, treten sie an ihn heran (D868).
-    if (STUECK && p.meter && STUECK.region === p.region) for (const [id, { platz, beimWolf }] of Object.entries(STUECK.plaetze)) {
+    if (STUECK && p.meter && STUECK.region === p.region) for (const [id, { platz, beimWolf, abend }] of Object.entries(STUECK.plaetze)) {
       const b = BEWOHNER.get(id);
       if (!b || m.has(id)) continue;
       const stueck = STUECK, wo = (name: string, tritt: number) => {
@@ -155,10 +155,11 @@ export function benutzeBewohner(p: {
         return { ort: p.meter!(ort), drehung: blick * Math.PI / 180, platz: name, tritt };
       };
       const sonst = wo(platz, 1), beim = beimWolf && wo(beimWolf, 1);
-      m.set(id, new Standgang(() => {
+      const wohin = () => {
         const { standRef, mulde } = jetzt.current, s = standRef.current;
         return beim && s && stehtBeimWolf(stueck, s, mulde.verlassen, id, weichtVor(stueck, s, UHR.stand), UHR.stand) ? beim : sonst;
-      }, m.size * 9));
+      }, stand = new Standgang(wohin, m.size * 9);
+      m.set(id, abend ? new Abendgang(b, abend, UHR, p.meter, () => wohin().platz, stand) : stand);
     }
     return m;
   }, [p.meter, p.region, augenblick]);
@@ -177,7 +178,7 @@ export function benutzeBewohner(p: {
       ruht: () => offenRef.current !== null || (jetzt.current.still && !jetzt.current.imKampf),
       bereit: () => {
         const s = jetzt.current.standRef.current, m = vonBewohner(s?.bewohner, g.wer).merker;
-        if (!s || m[MITGEGANGEN] !== undefined) return false;
+        if (!s || m[MITGEGANGEN] !== undefined || gaenge.get(g.wer)?.heim?.(performance.now())) return false;
         if (g.nachMerker) return m[g.nachMerker] !== undefined && UHR.stand - m[g.nachMerker] < ZUSAGE;
         return !!STUECK && s.auftraege[STUECK.auftrag.id] === 'angenommen' && !stueckausgang(STUECK, s);
       },

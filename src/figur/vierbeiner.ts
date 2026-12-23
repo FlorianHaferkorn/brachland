@@ -36,6 +36,7 @@ import type { Rigplan } from './ebenen.js';
  * Die Läufe enden ohne Fussknochen: `…LowerLeg` reicht bis zur Sohle. Der Plan nennt deshalb als `fuss` einen
  * **Hilfspunkt** am Ende von `unter` (`spitze`), den `laufzeit.ts` beim Bau anlegt. Vorn geht die Kette
  * Oberarm → Unterlauf, hinten Unterschenkel → Hintermittelfuss; Schulterblatt und Oberschenkel bleiben dem Clip.
+ * D1048: Die Haut der Pfote hängt nicht daran, sondern an einem eigenen Ast der Wurzel (`pfote`).
  */
 export const RIG_VIERBEINER: Rigplan = {
   becken: 'Back',
@@ -44,10 +45,10 @@ export const RIG_VIERBEINER: Rigplan = {
   halsKette: ['Neck1', 'Neck2', 'Neck3'],
   kopf: 'Head',
   beine: [
-    { ober: 'FrontUpperLegL', unter: 'FrontLowerLegL', fuss: 'FrontLowerLegL_Sohle', paar: 'vorn', spitze: true },
-    { ober: 'FrontUpperLegR', unter: 'FrontLowerLegR', fuss: 'FrontLowerLegR_Sohle', paar: 'vorn', spitze: true },
-    { ober: 'BackUpperLegL', unter: 'BackLowerLegL', fuss: 'BackLowerLegL_Sohle', paar: 'hinten', spitze: true },
-    { ober: 'BackUpperLegR', unter: 'BackLowerLegR', fuss: 'BackLowerLegR_Sohle', paar: 'hinten', spitze: true },
+    { ober: 'FrontUpperLegL', unter: 'FrontLowerLegL', fuss: 'FrontLowerLegL_Sohle', pfote: 'IKFrontLegL', paar: 'vorn', spitze: true },
+    { ober: 'FrontUpperLegR', unter: 'FrontLowerLegR', fuss: 'FrontLowerLegR_Sohle', pfote: 'IKFrontLegR', paar: 'vorn', spitze: true },
+    { ober: 'BackUpperLegL', unter: 'BackLowerLegL', fuss: 'BackLowerLegL_Sohle', pfote: 'IKBackLegL', paar: 'hinten', spitze: true },
+    { ober: 'BackUpperLegR', unter: 'BackLowerLegR', fuss: 'BackLowerLegR_Sohle', pfote: 'IKBackLegR', paar: 'hinten', spitze: true },
   ],
   oberAb: 'Torso',
 };

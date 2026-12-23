@@ -52,8 +52,13 @@ export function baueSchalungsriss(
   const obenLinks = P(t0+breite*.13,start,-.10), obenRechts = P(t1-breite*.21,start,-.085);
   const unten = P(mitte-breite*.065,ende,-.23-druck*.25);
   const untenRechts = P(t1-breite*.32,ende+.16,-.25-druck*.25);
-  quad(obenLinks,obenRechts,untenRechts,unten,farbe,aussen);
-  quad(obenRechts,obenLinks,unten,untenRechts,UNTERSICHT,[-aussen[0],0,-aussen[2]]);
+  // Kurze Reste hängen fast waagerecht. Die Sichtseite steht deshalb quer zum Brett, nicht einfach nach außen,
+  // und beide Seiten teilen dieselbe Diagonale; sonst kippt eine Hälfte (D1082).
+  const haengt = [0, 1, 2].map(i => obenLinks[i] + obenRechts[i] - unten[i] - untenRechts[i]);
+  const anteil = (haengt[0] * aussen[0] + haengt[2] * aussen[2]) / haengt.reduce((s, x) => s + x * x, 0);
+  const sicht: Punkt = [aussen[0] - haengt[0] * anteil, -haengt[1] * anteil, aussen[2] - haengt[2] * anteil];
+  quad(obenLinks,obenRechts,untenRechts,unten,farbe,sicht);
+  quad(untenRechts,obenRechts,obenLinks,unten,UNTERSICHT,[-sicht[0],-sicht[1],-sicht[2]]);
 }
 
 /** D320: versetzte Deckreihen auf der eingesunkenen Dachhaut. */

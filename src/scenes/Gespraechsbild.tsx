@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LAGE } from '../bewohner/gang.js';
+import { NAHBILD } from './Gespraechskamera.js';
 import { aufgezogen, bildversatz, bildweite, type Spanne } from '../ui/gespraechsbild.js';
 
 /** Weiter weg als so gehört niemand mehr zum Gespräch. */
@@ -23,11 +24,13 @@ export function Gespraechsbild({ spieler, hoeheAn }: { spieler: React.RefObject<
         .map(([, f]) => f)
         .sort((a, b) => Math.hypot(a.x - partner.x, a.z - partner.z) - Math.hypot(b.x - partner.x, b.z - partner.z));
       const spannen: Spanne[] = [];
-      for (const f of [partner, ...andere]) {
-        _p.set(f.x, hoeheAn(f.x, f.z) + 1, f.z).applyMatrix4(kamera.matrixWorldInverse);
+      // D933: Von Nahem zählt nur das Gesicht, die anderen stehen dann hinter der Kamera oder im Hintergrund.
+      const nah = NAHBILD.anteil > 0.5;
+      for (const f of nah ? [partner] : [partner, ...andere]) {
+        (nah ? _p.copy(NAHBILD.kopf) : _p.set(f.x, hoeheAn(f.x, f.z) + 1, f.z)).applyMatrix4(kamera.matrixWorldInverse);
         if (_p.z > -0.5) continue;
         // Halbe Körperbreite, quer zur Kamera. Das Bild ist schon verschoben: zurückrechnen.
-        _q.copy(_p).setX(_p.x + 0.5).applyMatrix4(kamera.projectionMatrix);
+        _q.copy(_p).setX(_p.x + (nah ? 0.2 : 0.5)).applyMatrix4(kamera.projectionMatrix);
         _p.applyMatrix4(kamera.projectionMatrix);
         const w = weit.current, gezeigt = (_p.x + 1) / 2 * size.width;
         const mitte = size.width / 2 + (gezeigt + ist.current - size.width / 2) * w, halb = (_q.x - _p.x) / 2 * size.width * w;

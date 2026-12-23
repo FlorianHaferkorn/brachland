@@ -86,6 +86,9 @@ export async function ladeSpielwelt(id: string, schalter = '') {
     }], bewohnt, undefined, moor);
   };
   const baender = () => zerlegeBaender(welt, feld, strassen && new Map(wegdaten.map(w => [w.osmWeg, w] as const)), bewohnt, moor, talwege);
-  return { id, region, welt, feld, boden, bewohnt, ersetzt, baueHaus, baender, kacheln: () => baueKachelraster(feld),
+  /** Grundrisse, auf denen Haus `i` wirklich steht: die Teilkörper aus LoD2, wo es sie gibt, sonst der Umriss aus OSM. */
+  const umrisse = (i: number) => (MILBINGERMASSE_AN && daecher?.[i]?.koerper?.map(k => k.grundriss) || [welt.gebaeude[i].punkte])
+    .map(ring => ring.map(ort => nachMetern([ort[0], ort[1]], welt.bbox)));
+  return { id, region, welt, feld, boden, bewohnt, ersetzt, baueHaus, umrisse, baender, kacheln: () => baueKachelraster(feld),
     nachWelt: (ort: readonly [number, number]) => nachMetern(ort as [number, number], welt.bbox) };
 }

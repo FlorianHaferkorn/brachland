@@ -17,7 +17,7 @@ const sauber = (n: number, v: Vorgaben) => {
 
 test('Jede Reihenfolge lässt sich beenden, keine Bitte um Geschehenes, ein Lohn', () => {
   const knoten = sauber(1200, {});
-  for (const k of ['nach-tot', 'nach-rein', 'nach-umgangen', 'ausgeschuettet', 'rest-tot', 'rest-geht', 'rein-wartet', 'nach-tot-spaeter', 'wasser-nachgereicht']) {
+  for (const k of ['nach-tot', 'nach-rein', 'nach-umgangen', 'ausgeschuettet', 'rest-tot', 'rest-geht', 'rein-wartet', 'nach-tot-spaeter', 'wasser-nachgereicht', 'rein-nachts', 'rein-nachts-still']) {
     assert(knoten.has(k), `nie betreten: ${k}`);
   }
 });

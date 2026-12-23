@@ -194,7 +194,8 @@ export function baueHochrunst(ring: readonly Ort[], fuss: number,
     }
     // Darunter verlaufen längs der Firstachse Latten, dazwischen bleibt beim
     // abgedeckten Windwurf ein echter Blick in das schattige Dach.
-    for(let r=0;r<=7;r++){
+    // Die Firstlatte gehört beiden Seiten und wird nur einmal gebaut (D1082).
+    for(let r=seite<0?0:1;r<=7;r++){
       const u=firstU+(traufU-firstU)*r/7;
       quad(dach(u-.036,anfangV,-.085),dach(u+.036,anfangV,-.085),dach(u+.036,endeV,-.085),dach(u-.036,endeV,-.085),kern,[0,1,0]);
     }

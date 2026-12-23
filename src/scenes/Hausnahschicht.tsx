@@ -11,7 +11,8 @@ export function Hausnahschicht({ quelle, licht }: { quelle: Quelle; licht: (m: T
     const rahmen = licht(anstrichMaterial(.10)), laden = licht(anstrichMaterial(.16));
     return ([[fensterGeometrie(), rahmen], [ladenGeometrie(-1), laden], [ladenGeometrie(1), laden]] as const).map(([g, m]) => {
       const netz = new THREE.InstancedMesh(g, m, NAH_FENSTER);
-      netz.name = 'Hausnahschicht'; netz.count = 0; netz.castShadow = netz.receiveShadow = true;
+      // Den Schatten wirft der einfache Laden im Hauskörper; dieselbe Fläche zweimal in die Schattenkarte kostet nur Zeit.
+      netz.name = 'Hausnahschicht'; netz.count = 0; netz.receiveShadow = true;
       return netz;
     });
   }, [licht]);

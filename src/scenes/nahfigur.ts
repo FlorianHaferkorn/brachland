@@ -68,14 +68,14 @@ export function gibBilderFrei(m: THREE.MeshStandardMaterial): void {
   for (const t of lagenbilder(m)) t.dispose();
 }
 
-export interface Nahfigur { schritt(dt: number, abstand: number, gespraech: boolean): void }
+export interface Nahfigur { schritt(dt: number, abstand: number, gespraech: boolean, satz?: { text: string } | null): void }
 
 export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: THREE.Object3D, gruppe: RefObject<THREE.Group | null>, ebene: number): Nahfigur | null {
   const { gl, camera, scene } = useThree();
-  const stand = useRef<{ laedt: boolean; abstand: number; fein: THREE.Group | null; bereit: boolean; an: boolean; lid: ReturnType<typeof baueLidschlag>; lauf: number }>(null);
+  const stand = useRef<{ laedt: boolean; abstand: number; fein: THREE.Group | null; bereit: boolean; an: boolean; lid: ReturnType<typeof baueLidschlag>; satz: { text: string } | null; lauf: number }>(null);
   useEffect(() => {
     if (pfad) nutzeSchattenhuelle(fern, ebene);
-    const s = stand.current = { laedt: false, abstand: Infinity, fein: null, bereit: false, an: false, lid: null, lauf: 0 } as NonNullable<typeof stand.current>;
+    const s = stand.current = { laedt: false, abstand: Infinity, fein: null, bereit: false, an: false, lid: null, satz: null, lauf: 0 } as NonNullable<typeof stand.current>;
     const raeume = () => {
       s.lauf++; // Ein laufendes Laden bricht damit ab.
       s.fein?.removeFromParent();
@@ -93,7 +93,7 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
     return () => { karte.removeEventListener('webglcontextlost', raeume); karte.removeEventListener('webglcontextrestored', zurueck); raeume(); };
   }, [pfad, fern, ebene, gl]);
   return useMemo(() => pfad && wahl ? {
-    schritt(dt, abstand, gespraech) {
+    schritt(dt, abstand, gespraech, satz = null) {
       const s = stand.current;
       if (!s) return;
       s.abstand = abstand;
@@ -136,6 +136,8 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
       const an = zeigtNah(abstand, s.an);
       if (an !== s.an) { s.an = an; s.fein.visible = an; for (const o of leichteNetze(fern)) o.visible = !an; }
       if (an) s.lid?.schritt(Math.min(dt, .1), gespraech);
+      // Nach `schritt`: Beim ersten Satz zögert sie, der Mund wartet so lange.
+      if (an && satz !== s.satz) { s.satz = satz; s.lid?.sprich(satz?.text ?? null); }
     },
   } : null, [pfad, wahl?.name, fern, gruppe, ebene, gl, camera, scene]);
 }

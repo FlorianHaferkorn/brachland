@@ -8,6 +8,16 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919 und D1100–D1149, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 44 — Sammelpatch eingebaut, neue Basis eingezogen (D1101), 23.12.2026
+
+**Commit:** Betreff „D1101“ und die Zusammenführung mit `leitung/gemeinsam` (Stand 1c8b619).
+**Was sich ändert:** Alles, was bisher als Patch lag, steht jetzt im Code, weiter hinter seinen Schaltern, Vorgabe aus. Die Patchdatei ist gelöscht. **Hinweise auf den Patch in den Paketen unten sind Geschichte**, die Prüfschritte dort gelten ohne ihn.
+**Geprüft:** `make check` grün, 271 von 271 Testbefehlen, 5 von 5 Toren. Zusammengeführt nach den Vorgaben des Hauptchats: beide Knöpfe, Bündel vor Kleintier, Kraut zuletzt; `flieht` in den Abhängigkeiten; erst Margeriten, dann `gibKampfsicht`.
+**Nicht geprüft:** Aussehen, Spielgefühl, Bildrate.
+**Berührte fremde Dateien** (nur Zeilen aus dem Patch): `src/kampf/Kampfplatz.tsx`, `src/kampf/echtzeit.ts`, `src/kampf/freieaktionen.ts`, `src/scenes/RegionsSzene.tsx`, `src/bewohner/`, `src/data/schema.ts`.
+**Am M1 zu prüfen:** die Listen der Pakete 30 bis 34 und 39, dazu einmal mit allen Schaltern zusammen: `?bewohner=1&techniken=1&flasche=1&fundwaffen=1&buendel=1&kleintiere=1&verhaertete=1&regenten=1&kleidung=1&tausch=1&funde=1`.
+**Bewusst nicht gemacht:** keine Schalter umgelegt, das entscheidet Flo.
+
 ## Paket 43 — Tagesabläufe im Dorf (D1100), 23.12.2026
 
 **Commit:** Betreff „D1100: Tagesabläufe“. Sichtbar nur mit `?bewohner=1`.
@@ -50,7 +60,7 @@ Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919 und D1100–D1149, A a
 ## Paket 39 — Sieben Gespräche, die zu Aufträgen führen (D919), 23.12.2026
 
 **Commit:** Betreff „D919“. Ohne den Patch ändert sich im Spiel nichts; mit ihm nur unter `?bewohner=1`.
-**Was sich ändert:** `content/gespraeche/` hat jetzt Wirt, Schmiedin, Tremmel, die Alte, Bursche, Förster und Wart. Der [Patch](patches/cloud-einbau.patch) verknüpft sie und führt am Bewohner das Feld `fenster` ein: Das Gespräch kommt einmal, solange der Auftrag offen ist, sonst öffnet das Ortsfenster. Im Stück gilt immer das Ortsfenster. Wirt und Schmiedin reden in ihrer Stube (`drinnen`), die anderen draußen. Tremmel und Wart bekommen dafür eine Datei in `content/bewohner/`.
+**Was sich ändert:** `content/gespraeche/` hat jetzt Wirt, Schmiedin, Tremmel, die Alte, Bursche, Förster und Wart. Der Patch verknüpft sie und führt am Bewohner das Feld `fenster` ein: Das Gespräch kommt einmal, solange der Auftrag offen ist, sonst öffnet das Ortsfenster. Im Stück gilt immer das Ortsfenster. Wirt und Schmiedin reden in ihrer Stube (`drinnen`), die anderen draußen. Tremmel und Wart bekommen dafür eine Datei in `content/bewohner/`.
 **Geprüft:** Ein Test geht jeden möglichen Gesprächsverlauf durch: Jeder endet, jede Zusage nimmt genau den richtigen Auftrag an, jede Figur lässt sich auch ablehnen. Im Browser mit Patch beim Wirt durchgespielt: Zusage steht im Spielstand, beim zweiten Ansprechen kommt das Ortsfenster, keine Fehlermeldung. Dabei fiel auf, dass sein Gespräch erst ab 7:12 Uhr galt, ein neues Spiel aber um 6:15 Uhr beginnt; behoben und im Test. `make check` grün, mit und ohne Patch.
 **Nicht geprüft:** Aussehen, Kamera und Tempo der Gespräche; ob sie sich gut lesen, wenn Zeile für Zeile weitergeklickt wird.
 **Berührte fremde Dateien (nur im Patch):** `src/bewohner/gespraech.ts`, `src/bewohner/benutzeBewohner.ts`, `src/bewohner/pruefung.ts`, `src/data/schema.ts`, `src/main.tsx` (eine Bedingung an der Stube), `content/bewohner/`, `tests/stueck.test.ts`.
@@ -165,6 +175,8 @@ Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919 und D1100–D1149, A a
 **Berührte fremde Datei, nur im Patch:** `src/kampf/Kampfplatz.tsx` (eine Zeile beim Aufbau der Marke).
 **Am M1 zu prüfen** (nach dem Patch): Zweiter Griff lernen und zwei Tiere reinigen. Merkt man, dass der Fortschritt stehen bleibt?
 **Bewusst nicht gemacht:** Preis der Ruhigen Hand senken (D402 ist bestätigt, erst Spielzahlen abwarten).
+
+**Eingebaut am 23.12.2026 (D948):** Der Sammelpatch aus Paket 23 bis 29 ist drin, die Patchdatei ist gelöscht. Hinweise auf `cloud-einbau.patch` unten sind Geschichte.
 
 ## Paket 29 — Einsicht und drei Techniken (D909), 23.12.2026
 
