@@ -19,6 +19,13 @@ export interface Auftragsmarke extends Zielort {
   name: string;
 }
 
+/** „Abholen“ zeigt auf den Geber selbst, wenn er seinem Tageslauf folgt (D1100). Die Magd steht 880 m von ihrem Hof. */
+export function beimGeber<Z extends { x: number; z: number; geber?: string }>(ziel: Z,
+  gaenge: ReadonlyMap<string, { jetzt(ms: number): { x: number; z: number } }>, ms: number): Z {
+  const wo = ziel.geber === undefined ? undefined : gaenge.get(ziel.geber)?.jetzt(ms);
+  return wo ? { ...ziel, x: wo.x, z: wo.z } : ziel;
+}
+
 /** Nur auf dieser Karte markierbare Ziele. Die Reihenfolge bleibt die Reihenfolge der Inhalte. */
 export function auftragsmarke(
   auftraege: readonly Auftrag[],

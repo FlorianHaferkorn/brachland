@@ -6,6 +6,7 @@
     12.07103
   ],
   "titel": "Unter dem Felsband",
-  "text": "Hier hat einer gewartet. Drei Tage, nach den Kerben zu urteilen. Dann ist er weiter — nach oben, nicht ins Tal.",
-  "fundstelle": "grat"
+  "text": "Unter dem Felsband hat einer gelagert, drei Kerben sind im Stein, für jeden Tag eine. Daneben ist mit derselben Klinge ein Pfeil geritzt. Er zeigt den Hang hinauf, weg vom Tal.",
+  "fundstelle": "grat",
+  "fund": { "gegenstand": "setzling", "menge": 1 }
 }

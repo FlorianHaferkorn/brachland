@@ -138,7 +138,7 @@ test('Ein beim Gelege bereits gültiger Siegschlüssel lässt auch die Torfkern-
 test('Der Wegtext führt vom Gelege zu fehlenden Proben und nach Abholung zurück zum Gelege', () => {
   equal(fahlmoosHeilhinweis(hinterauer.id, neustand), undefined);
   equal(fahlmoosHeilhinweis(brutmutter.id, neustand), undefined);
-  match(brutmutter.ortstexte.sieg, /Hinterauers Aufträge.*Reinkulturen.*Gelege/);
+  match(brutmutter.ortstexte.sieg, /Reinkulturen.*Hinterauers Aufträge.*Gelege/);
   equal(brutmutter.ortstexte.protokoll, 'Gelege der Brutmutter');
   ok(brutmutter.ort);
   ok(hinterauer.ort[0] > brutmutter.ort[0] && hinterauer.ort[1] > brutmutter.ort[1]);
@@ -146,14 +146,14 @@ test('Der Wegtext führt vom Gelege zu fehlenden Proben und nach Abholung zurüc
   const sieg = { ...neustand, regenten: [brutmutter.id] };
   const offen = fahlmoosHeilhinweis(brutmutter.id, sieg);
   ok(offen);
-  match(offen, /Hinterauers Torfhütte.*nordöstlich.*nordwärts.*ostwärts.*Abholung/);
+  match(offen, /Proben.*Hinterauer.*Aufträge.*Torfhütte.*nordöstlich.*Norden.*Gräben.*rechts/);
   equal(fahlmoosHeilhinweis(hinterauer.id, sieg), undefined);
 
   const beutel = { ...neustand.beutel, ...karte.belohnung, ...gelege.belohnung, ...brut.belohnung };
   const bereit = { ...sieg, beutel };
   const rueckweg = fahlmoosHeilhinweis(hinterauer.id, bereit);
   ok(rueckweg);
-  match(rueckweg, /Reinkulturen.*Gelege.*westwärts.*südwärts.*Setzen Sie/);
+  match(rueckweg, /Reinkulturen.*Gelege.*nach Westen.*nach Süden.*Setzen Sie/);
   equal(fahlmoosHeilhinweis(hinterauer.id, { ...neustand, beutel }), undefined);
   equal(fahlmoosHeilhinweis(brutmutter.id, bereit), undefined);
   equal(fahlmoosHeilhinweis('terrasse-saal', bereit), undefined);

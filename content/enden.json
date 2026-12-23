@@ -12,7 +12,7 @@
     ],
     "blick": 49,
     "still": "Ein Rohr aus Werksstahl, das im Torf steht wie ein Schornstein ohne Haus. Es ist warm. Wer das Ohr anlegt, hört weit unten etwas zählen. Solange im Tal und im Moor noch jemand antwortet, hört es Ihnen nicht zu.",
-    "offen": "Im Rohr ist es still geworden. Unten, im Werksleib, hat das Zählen aufgehört, und etwas wartet auf den nächsten Satz. Ihr Arm weiß, wie man schreibt. Was Sie sagen, gilt für alles, was wächst."
+    "offen": "Im Rohr ist es still geworden. Weit unten, im Werksleib, hat das Zählen aufgehört, und jetzt wartet etwas auf den nächsten Satz. Schreiben kann ihn nur Ihr Arm. Was Sie sagen, gilt dann für alles, was hier wächst."
   },
   "voraussetzung": [
     {
@@ -88,10 +88,10 @@
         }
       ],
       "bilder": [
-        "Das Leuchten geht zuerst. Es geht aus wie ein Licht in einem Haus, in dem jemand schlafen will.",
-        "Im Fahlmoos läuft die Pumpe. Loferer steht daneben und hört, dass nichts mehr dagegen atmet. Die Weiden am Damm sind im Mai braun.",
-        "Auf der Terrasse wird gesät. Es wächst, was in den Säcken war, und nur das. Im August kommt der Kalk, wie früher. Im September kommt die Rechnung, wie früher.",
-        "Ihr Arm ist wieder ein Arm. Nachts legen Sie manchmal das Ohr auf den Boden. Es ist wirklich niemand da."
+        "Als Erstes hört das Leuchten auf, unten am Wasser und dann den Hang hinauf. Nach einer Stunde ist es einfach Nacht.",
+        "Im Fahlmoos läuft die Pumpe. Loferer steht eine Zeit lang daneben und horcht, aber es arbeitet nichts mehr dagegen. Dann geht er heim und lässt sie laufen. Die Weiden am Damm sind im Mai braun.",
+        "Auf der Terrasse wird wieder gesät. Es wächst das, was in den Säcken war, und sonst nichts. Im August wird gekalkt, so wie früher. Im September kommt die Rechnung.",
+        "An Ihrem Arm ist alles wieder normal, er ist bloß dünner als der andere. In der Nacht legen Sie manchmal das Ohr auf den Boden. Man hört nichts."
       ]
     },
     {
@@ -141,10 +141,10 @@
         }
       ],
       "bilder": [
-        "Das Zählen beginnt wieder, und diesmal zählt es laut. Bei elf hält es an und wartet auf Sie.",
-        "Im Stau dreht sich nichts mehr, was nicht soll. Das Wasser steht so hoch, wie es auf der Liste steht. Der Bote trägt zum ersten Mal schmutzige Stiefel und merkt es nicht.",
-        "Die Felder kommen im Frühjahr auf den Tag. Die Tiere kommen auch. Sie stehen am Zaun in einer Reihe, bis jemand sagt, dass sie gehen dürfen.",
-        "Man grüßt Sie überall. Niemand fragt, ob Sie es noch sind, der antwortet."
+        "Unten fängt das Zählen wieder an, so laut, dass man es im Boden spürt. Bei elf hört es auf und wartet auf Sie.",
+        "Im Stau rührt sich nichts mehr, was nicht soll. Das Wasser steht auf den Zentimeter so hoch, wie es auf der Liste steht. Der Bote hat zum ersten Mal Dreck an den Stiefeln und merkt es nicht.",
+        "Auf den Feldern geht es im Frühjahr auf den Tag genau los. Die Tiere kommen auch. Sie stehen in einer Reihe am Zaun, bis jemand sagt, dass sie gehen dürfen.",
+        "Man grüßt Sie überall. Im Wirtshaus hört das Reden auf, wenn Sie hereinkommen. Ob Sie das noch sind, der da antwortet, will keiner fragen."
       ]
     },
     {
@@ -240,10 +240,10 @@
         }
       ],
       "bilder": [
-        "Es wird nicht hell und nicht dunkel. Unten legt etwas den Stift weg.",
-        "Im Moor schlüpft es, eins nach dem anderen, ohne Hilfe. Die Kraniche stehen dazwischen, als wären sie nie fort gewesen.",
-        "Auf der Terrasse steht die Magd bis zu den Knöcheln im Bach und merkt, dass er sie meint. Manche gehen fort. Die meisten bleiben, und im Herbst sieht man es an den Händen.",
-        "Der Zähler legt den letzten Kiesel. Er sieht Ihnen zum ersten Mal ins Gesicht. Es ist noch eines, nur nicht mehr allein Ihres."
+        "Unten hört das Schreiben auf. Oben merkt man davon erst einmal nichts, nur die Hunde am Werk bleiben mitten in der Runde stehen.",
+        "Im Moor schlüpft es, eins nach dem anderen, und keiner hilft nach. Die Kraniche sind wieder da und stehen dazwischen herum.",
+        "Auf der Terrasse steht die Magd bis zu den Knöcheln im Bach und will nicht mehr heraus. Manche gehen im Herbst fort. Die meisten bleiben, und denen wächst es schon an den Händen.",
+        "Der Zähler legt den letzten Kiesel hin und schaut Ihnen zum ersten Mal ins Gesicht. Er braucht eine Weile. „Doch“, sagt er, „das sind schon Sie. Halt nicht mehr allein.“"
       ]
     }
   ],

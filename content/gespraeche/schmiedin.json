@@ -1,0 +1,673 @@
+{
+  "id": "schmiedin",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 2 (A-80). Führt einmal zum Auftrag „der-kern-im-stau“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 3 Aufträge.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "harz-fuer-die-esse",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-harz-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-kern-im-stau",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-kern-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-am-werkstor-haengt",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-liste-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-kern-im-stau",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "regent",
+            "regent": "flussvater"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Fichte. Jetzt schauen Sie sich das an, der hat den Stiel mit Fichte verkeilt. Das hält doch keinen Tag."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich hätte eine Klinge zum Schärfen.“",
+          "nach": "klinge"
+        },
+        {
+          "text": "„Was nimmt man denn sonst?“",
+          "nach": "esche"
+        }
+      ]
+    },
+    "esche": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Für den Stiel Esche und für den Keil Hainbuche. Und nicht das, was gerade neben dem Ofen liegt."
+            },
+            {
+              "sagt": "Zeigen Sie einmal her, was Sie da am Arm haben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das war schon immer da.“",
+          "nach": "arm"
+        },
+        {
+          "text": "„Nichts.“",
+          "nach": "nichts"
+        }
+      ]
+    },
+    "klinge": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Legen Sie sie zu den anderen."
+            },
+            {
+              "sagt": "Zeigen Sie einmal her, was Sie da am Arm haben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das war schon immer da.“",
+          "nach": "arm"
+        },
+        {
+          "text": "„Nichts.“",
+          "nach": "nichts"
+        }
+      ]
+    },
+    "nichts": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann ziehen Sie halt den Ärmel drüber, wenn es nichts ist."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Schauen Sie es sich ruhig an.“",
+          "nach": "arm"
+        },
+        {
+          "text": "[Den Ärmel herunterziehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "arm": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das ist genietet, von allein ist das nicht da hingekommen. Aber sauber gemacht."
+            },
+            {
+              "sagt": "Mein Vater hat einen gekannt, der hat auch so eins gehabt. Der hat sich ein Glas hingehalten, da war Draht drin, und danach ist es ihm besser gegangen."
+            },
+            {
+              "sagt": "Ich hab das als Kind einmal gesehen, da bin ich gleich wieder raus."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was für ein Glas?“",
+          "nach": "glas"
+        },
+        {
+          "text": "„Wer war das?“",
+          "nach": "wer"
+        }
+      ]
+    },
+    "wer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Einer vom Werk. Bei uns hat der nur der Lange geheißen, und meine Mutter hat ihn nicht zum Essen dabehalten. Das hat sie sonst mit jedem gemacht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was war das für ein Glas?“",
+          "nach": "glas"
+        }
+      ]
+    },
+    "glas": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Mei, ein Glas halt, so groß wie ein Ei. Das Vieh im Stauwehr soll auch eins haben, in der Brust. Wenn Sie da sowieso hinwollen, bringen Sie mir das mit."
+            },
+            {
+              "sagt": "Aber in einem Stück! Dann gieße ich es in Harz, dass der Draht nicht bricht, und Sie können es hinhalten."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wie komme ich da dran?“",
+          "nach": "dran"
+        },
+        {
+          "text": "„Das bringe ich Ihnen.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "der-kern-im-stau",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das lasse ich lieber.“",
+          "nach": "lieber"
+        }
+      ]
+    },
+    "dran": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da fragen Sie die Falsche. Ich mache Hacken."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gut, ich bringe es Ihnen.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "der-kern-im-stau",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das lasse ich lieber.“",
+          "nach": "lieber"
+        }
+      ]
+    },
+    "lieber": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Auch recht. Dann mache ich da weiter."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-harz-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist der Marder weg? Den Kübel hab ich schon hergerichtet."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der Weg zu den Kiefern ist frei.“",
+          "nach": "nach-harz-frei"
+        },
+        {
+          "text": "„Wozu brauchen Sie das Harz?“",
+          "nach": "nach-harz-wozu"
+        }
+      ]
+    },
+    "nach-harz-wozu": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Zum Anfeuern. Das Holz ist mir den ganzen Winter nass geworden, und mit der Feile allein komme ich nicht weit."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der Weg zu den Kiefern ist frei.“",
+          "nach": "nach-harz-frei"
+        }
+      ]
+    },
+    "nach-harz-frei": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann gehe ich gleich in der Früh, da ist es noch kalt, und das Harz springt sauber vom Stamm."
+            },
+            {
+              "sagt": "Aus dem alten Kübel hab ich noch zwei Verbände gemacht, die nehmen Sie mit. Und beim Schärfen rechne ich Ihnen bloß das Material."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "harz-fuer-die-esse",
+          "tat": "abschliessen"
+        }
+      ]
+    },
+    "nach-kern-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Haben Sie das Glas?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Ihr das Glas geben.]",
+          "nach": "nach-kern-glas",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "flussvater"
+              }
+            }
+          ]
+        },
+        {
+          "text": "„Ich habe es ihm gelassen.“",
+          "nach": "nach-kern-gelassen",
+          "wenn": [
+            {
+              "art": "heile",
+              "regent": "flussvater"
+            }
+          ]
+        },
+        {
+          "text": "„Was wird das, wenn es fertig ist?“",
+          "nach": "nach-kern-fertig"
+        }
+      ]
+    },
+    "nach-kern-fertig": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ein Klotz Harz mit einem Glas drin. Schön wird das nicht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Ihr das Glas geben.]",
+          "nach": "nach-kern-glas",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "flussvater"
+              }
+            }
+          ]
+        },
+        {
+          "text": "„Ich habe es ihm gelassen.“",
+          "nach": "nach-kern-gelassen",
+          "wenn": [
+            {
+              "art": "heile",
+              "regent": "flussvater"
+            }
+          ]
+        }
+      ]
+    },
+    "nach-kern-glas": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hält es gegen das Licht und dreht es langsam."
+            },
+            {
+              "sagt": "Zwei Lagen Draht, dünner als ein Haar, und kein einziger Knick. Das hat einer unter der Lupe gewickelt."
+            },
+            {
+              "sagt": "Das muss jetzt erst trocknen, sonst zieht mir das Harz Blasen. Zwei Verbände gebe ich Ihnen derweil mit."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-kern-im-stau",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Haben Sie sonst noch was?“",
+          "nach": "nach-kern-bitte",
+          "wenn": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-am-werkstor-haengt",
+              "lage": "offen"
+            }
+          ]
+        },
+        {
+          "text": "„Wie lange dauert das?“",
+          "nach": "nach-kern-dauer"
+        }
+      ]
+    },
+    "nach-kern-dauer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Zwei Wochen, wenn es warm ist. Und warm ist es nicht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Haben Sie sonst noch was?“",
+          "nach": "nach-kern-bitte",
+          "wenn": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-am-werkstor-haengt",
+              "lage": "offen"
+            }
+          ]
+        },
+        {
+          "text": "„Dann warte ich.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-kern-gelassen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann hat er es noch. Na ja, herausschneiden hätte ich es auch nicht mögen."
+            },
+            {
+              "sagt": "Das Harz ist schon warm, das geht jetzt halt in die Esse. Zwei Verbände hab ich noch liegen, die nehmen Sie mit."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-kern-im-stau",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Haben Sie sonst noch was?“",
+          "nach": "nach-kern-bitte",
+          "wenn": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-am-werkstor-haengt",
+              "lage": "offen"
+            }
+          ]
+        },
+        {
+          "text": "[Die Verbände einstecken.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-kern-bitte": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Mein Vater hat für das Werk Klammern geschmiedet, elf Stück, für den Arm. Am Werkstor hängt im Kasten noch die Liste, wer eine gekriegt hat."
+            },
+            {
+              "sagt": "Schauen Sie, wie viele zurückgekommen sind."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich zähle nach.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "finde",
+                "fragment": "werkstor-aushang"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-am-werkstor-haengt",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Zehn. Die Liste kenne ich schon.“",
+          "nach": "nach-liste-elfte",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "werkstor-aushang"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-am-werkstor-haengt",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Ein andermal.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-liste-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wie viele sind zurück?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Zehn. Hinter dem elften Namen steht nichts.“",
+          "nach": "nach-liste-elfte"
+        },
+        {
+          "text": "„Unten steht: Eigentum des Werks.“",
+          "nach": "nach-liste-eigentum"
+        }
+      ]
+    },
+    "nach-liste-eigentum": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das haben die überall draufgestempelt. Auf meinem Amboss steht es auch."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Zehn sind zurück. Eine fehlt.“",
+          "nach": "nach-liste-elfte"
+        }
+      ]
+    },
+    "nach-liste-elfte": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie nimmt Ihren Arm und dreht ihn zum Licht."
+            },
+            {
+              "sagt": "Die Nieten sind von innen gesetzt, dass man nirgends hängen bleibt. Das hat er beim Rossgeschirr auch so gemacht."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-am-werkstor-haengt",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Soll ich sie zurückgeben?“",
+          "nach": "nach-liste-zurueck"
+        },
+        {
+          "text": "„Dann ist das seine Arbeit.“",
+          "nach": "nach-liste-arbeit"
+        }
+      ]
+    },
+    "nach-liste-zurueck": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wem denn? Da ist ja keiner mehr, der unterschreibt."
+            },
+            {
+              "sagt": "Lassen Sie mich lieber die zweite Niete nachziehen, die hat Spiel. Und nehmen Sie die zwei Verbände, wenn es doch einmal reibt."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-liste-arbeit": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Und jetzt halten Sie still, die zweite Niete hat Spiel. Da liegen zwei Verbände, die sind für darunter."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie nickt, ohne die Feile abzusetzen."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

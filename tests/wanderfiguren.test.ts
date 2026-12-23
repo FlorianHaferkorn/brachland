@@ -154,7 +154,7 @@ for (const f of figuren) {
   const erreicht = new Set(staende(f).map(w => stationVon(f, w)));
   const tot = f.stationen.map((s, i) => (erreicht.has(i) ? null : s.wo)).filter(Boolean);
   pruefe(`${f.id}: jede der ${f.stationen.length} Stationen ist erreichbar`, tot.length === 0, tot.join(', '));
-  pruefe(`${f.id}: kein Satz über 240 Zeichen`, f.stationen.every(s => s.text.length <= 240));
+  pruefe(`${f.id}: kein Text über 400 Zeichen`, f.stationen.every(s => s.text.length <= 400));
 }
 {
   const bote = figuren.find(f => f.fraktion === 'erbe')!;

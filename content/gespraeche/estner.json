@@ -1,0 +1,461 @@
+{
+  "id": "estner",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „kies-ohne-rechnung“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 2 Aufträge.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "kies-ohne-rechnung",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-zettel-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-baut-an",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-band-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "kies-ohne-rechnung",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "wiegezettel"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Lauter! Bei dem Band versteht man kein Wort."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann schalten Sie es doch ab!“",
+          "nach": "stecker"
+        },
+        {
+          "text": "„Wo geht der ganze Kies hin?“",
+          "nach": "haufen"
+        }
+      ]
+    },
+    "stecker": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Hab ich ja. Und wie das nichts geholfen hat, hab ich die Sicherungen heraus, die liegen da hinten im Eimer. Der Strom muss vom anderen Ende kommen."
+            },
+            {
+              "sagt": "Jetzt esse ich erst einmal."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wo geht der Kies hin?“",
+          "nach": "haufen"
+        }
+      ]
+    },
+    "haufen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wenn ich das wüsste. Am Abend hab ich einen Haufen, und in der Früh hab ich einen kleineren Haufen. Und den Damm soll ich trotzdem fertig machen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was für ein Damm?“",
+          "nach": "damm"
+        },
+        {
+          "text": "„Wer könnte das wissen?“",
+          "nach": "block"
+        }
+      ]
+    },
+    "damm": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der soll bis zur Brücke hinunter, vor dem nächsten Hochwasser. Beim letzten hat mir einer sein Klavier gezeigt, das hat er im Baum gefunden."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wer könnte wissen, wo der Kies hinkommt?“",
+          "nach": "block"
+        }
+      ]
+    },
+    "block": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Am anderen Ende vom Band hängt ein Block mit Wiegezetteln. Da muss draufstehen, wer das bestellt, ohne Empfänger geht bei uns keine Schaufel hinaus."
+            },
+            {
+              "sagt": "Ich mag da nicht hin, solange das von allein läuft. Und passen Sie mit den Ärmeln auf, das Band zieht einen hinein."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich schaue mir die Zettel an.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "kies-ohne-rechnung",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Und wenn mich da einer erwischt?“",
+          "nach": "erwischt"
+        }
+      ]
+    },
+    "erwischt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann fragen Sie ihn gleich, wann er zahlt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gut, ich gehe hin.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "kies-ohne-rechnung",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Der Kies geht mich nichts an.“",
+          "nach": "kies"
+        }
+      ]
+    },
+    "kies": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, dann halt nicht."
+            },
+            {
+              "sagt": "Wollen Sie wenigstens ein Brot?"
+            }
+          ]
+        }
+      ]
+    },
+    "nach-zettel-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wer ist es? Wer bestellt da?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das Kesselhaus. Achtzehn Tonnen jedes Mal.“",
+          "nach": "nach-zettel-kessel"
+        },
+        {
+          "text": "„Auf einem Zettel steht: Der baut an.“",
+          "nach": "nach-zettel-bautan"
+        }
+      ]
+    },
+    "nach-zettel-bautan": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, wer denn? Bei mir hat keiner gefragt!"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das Kesselhaus. Achtzehn Tonnen jedes Mal.“",
+          "nach": "nach-zettel-kessel"
+        }
+      ]
+    },
+    "nach-zettel-kessel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Achtzehn! Und ich hab gemeint, ich kann nicht mehr zählen."
+            },
+            {
+              "sagt": "Da haben Sie den Branntkalk, ohne Kies kann ich den eh nicht brauchen. Und einen Sud, der hilft auch gegen Schmalzbrot."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "kies-ohne-rechnung",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Kann man das Band nicht abdrehen?“",
+          "nach": "nach-zettel-drehen"
+        },
+        {
+          "text": "„Mahlzeit.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-zettel-drehen": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "werksleib"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Das steht ja, seit Neuestem! Von mir ist das nicht, bei mir hat gar nichts geholfen."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "werksleib"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Von hier aus nicht, das hab ich alles probiert. Das müsste einer drüben machen, im Werk."
+            },
+            {
+              "sagt": "Mit achtzehn Tonnen jede Nacht wären wir mit dem Damm schon an der Brücke!"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich drehe es ihm ab.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "werksleib"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "der-baut-an",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das war ich, drüben im Werk. Der Kies bleibt jetzt da.“",
+          "nach": "nach-band-haufen",
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "werksleib"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "der-baut-an",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Und mit dem Kran?“",
+          "nach": "nach-zettel-kran",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "werksleib"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-zettel-kran": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der geht zweiunddreißig Meter weit. Bis zum Werk ist es ein Stück mehr."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gut, dann gehe ich hin.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "der-baut-an",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Dann weiß ich auch nicht weiter.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-band-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Hören Sie das? Nichts! Ich hab mir gleich noch ein Brot gemacht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann bleibt der Kies jetzt da.“",
+          "nach": "nach-band-haufen"
+        },
+        {
+          "text": "„Ist noch eins übrig?“",
+          "nach": "nach-band-brot"
+        }
+      ]
+    },
+    "nach-band-brot": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Freilich. Schmalz, was anderes hab ich nicht."
+            },
+            {
+              "tut": "Sie schneidet es durch und gibt Ihnen die größere Hälfte."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und der Kies bleibt jetzt da?“",
+          "nach": "nach-band-haufen"
+        }
+      ]
+    },
+    "nach-band-haufen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das will ich hoffen! Jetzt hab ich halt keine Ausrede mehr, jetzt muss ich den Damm wirklich bauen."
+            },
+            {
+              "sagt": "Nehmen Sie die Kartusche mit, und das Wasser. Das haben Sie sich verdient."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-baut-an",
+          "tat": "abschliessen"
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hebt das Brot zum Gruß, sie hat den Mund voll."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

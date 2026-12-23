@@ -76,6 +76,8 @@ for (const [id, { platz, text }] of Object.entries(STUECK?.plaetze ?? {})) {
   const p = BEWOHNER.get(id)?.plaetze[platz];
   if (!p) throw new Error(`Stück '${STUECK!.id}': Platz '${platz}' fehlt bei '${id}'.`);
   ORTE.set(id, { ...ort, ort: p.ort, blick: p.blick, ...(text && { text }), gang: 1 });
+  // Im Stück gelten seine Plätze am Bach, nicht der Tageslauf im Dorf (D1100).
+  BEWOHNER.set(id, { ...BEWOHNER.get(id)!, ablaeufe: [] });
 }
 /** D291: Fassaden-Steckbriefe der story-relevanten Gebäude (leer, bis Fotos da sind). */
 export const FASSADEN = lade(fassadeRoh, Fassade, 'Fassade');

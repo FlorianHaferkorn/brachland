@@ -99,15 +99,15 @@ test('Die Karte macht 1/2 vor dem Nordhang-Ausflug und die Rückkehr zur Eiprobe
   const zurueck = laden({ ...alt, gereinigt: [ersterMolch, zweiteReinigung] });
   const nach = karte(zurueck);
   equal(nach?.titel, 'Zurück zu Hinterauer für die Eiprobe');
-  match(nach?.text ?? '', /Südrand.*Straße.*Wirtschaftsweg.*Torfstadel.*nordöstlich.*Eiprobe/);
-  doesNotMatch(nach?.text ?? '', /sucht am Nordhang|noch.*Mal im Torfstadel/i);
+  match(nach?.text ?? '', /Südrand.*Straße.*Wirtschaftsweg.*Torfstadel.*rechts hinüber.*Eiprobe/);
+  doesNotMatch(nach?.text ?? '', /such(t|en Sie) am Nordhang|noch.*Mal im Torfstadel/i);
 });
 
 test('Die Spur wechselt nach jedem verlorenen Tier, bei leerer Marke geht es zuerst zur Kirche', () => {
   const weg = (stand: Spielstand) => fahlmoosNordhangweg(oental.id, { ...stand, region: oental.id }, reviere, [0, -1978]);
   const alt = { ...einMolch, gefangen: fehlendeMolche };
   const leer = weg({ ...alt, marke: { ladung: 0 } })?.text ?? '';
-  match(leer, /Rastet.*Kirche am Nordhang/);
+  match(leer, /Rasten Sie.*Kirche am Nordhang/);
   const entfernt: string[] = [];
   for (const spur of texte.eiprobe.spuren) {
     const noch = { ...alt, gefangen: [...fehlendeMolche, ...entfernt] };
@@ -133,7 +133,7 @@ test('Bei einer Reinigung im Tal und einem verbliebenen Moortier führt die Kart
   });
   equal(nordhangMolche(nach), undefined);
   match(weg(nach)?.text ?? '', /Hinüber ins Fahlmoos.*Myzelmolch.*1\/2/);
-  doesNotMatch(weg(nach)?.text ?? '', /Holt.*Eiprobe/);
+  doesNotMatch(weg(nach)?.text ?? '', /Holen Sie.*Eiprobe/);
   const ohne = { ...nach, gefangen: [...molchdaten.bestand, ...molchdaten.quellen.slice(1).map(q => q.id)] };
   match(weg(ohne)?.text ?? '', /keine mehr/);
   equal(weg({ ...nach, begegnungen: [] }), undefined);
@@ -264,6 +264,6 @@ test('Eine echte Nordhangreinigung ergänzt 1/2 und bleibt bei der Rückkehr im 
   equal(regentenlage(brutmutter, abgeholt), 'unbesiegt');
   const zumGelege: Spielstand = { ...abgeholt, auftraege: { ...abgeholt.auftraege, [kern.id]: 'angenommen' } };
   equal(karte(zumGelege)?.titel, 'Von Hinterauer zum Gelege');
-  match(karte(zumGelege)?.text ?? '', /westwärts.*südwärts.*Brutmutter/);
+  match(karte(zumGelege)?.text ?? '', /Brutmutter.*Westen.*Gräben.*Süden.*Moor/);
   ok(regentenAktionen(brutmutter, zumGelege, false).includes('stellen'));
 });

@@ -1,7 +1,97 @@
 {
   "id": "dorf-schmied",
   "ort": "dorf-schmied",
-  "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
+  "gespraech": "schmiedin",
+  "fenster": true,
+  "stand": "D864, 22.12.2026: Bemerkungen und Auftragsgespräch (D919); Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd. Tageslauf D1100, Wege aus tools/bewohnerwege.ts.",
+  "tempo": {
+    "leer": 1.2,
+    "beladen": 0.9
+  },
+  "plaetze": {
+    "werkstatt": {
+      "wo": "vor der Werkstatt",
+      "ort": [
+        47.735327,
+        12.091717
+      ],
+      "blick": -169
+    },
+    "hofecke": {
+      "wo": "Hofecke, wo das Holz liegt",
+      "ort": [
+        47.735354,
+        12.091517
+      ],
+      "blick": 100
+    },
+    "weg": {
+      "wo": "am Weg vor dem Hof",
+      "ort": [
+        47.735327,
+        12.091944
+      ],
+      "blick": -90
+    }
+  },
+  "wege": [
+    {
+      "von": "werkstatt",
+      "nach": "hofecke",
+      "punkte": [
+        [
+          47.7353245,
+          12.0915822
+        ]
+      ]
+    },
+    {
+      "von": "werkstatt",
+      "nach": "weg",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.22,
+          "stationen": [
+            {
+              "platz": "werkstatt",
+              "tut": "stehen",
+              "dauer": 110
+            },
+            {
+              "platz": "hofecke",
+              "tut": "stehen",
+              "dauer": 22
+            },
+            {
+              "platz": "werkstatt",
+              "tut": "stehen",
+              "dauer": 90
+            },
+            {
+              "platz": "weg",
+              "tut": "schauen",
+              "dauer": 25
+            }
+          ]
+        },
+        {
+          "ab": 0.74,
+          "stationen": [
+            {
+              "platz": "werkstatt",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "bemerkungen": [
     {
       "wenn": [
@@ -59,5 +149,6 @@
         }
       ]
     }
-  ]
+  ],
+  "drinnen": true
 }

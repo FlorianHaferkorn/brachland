@@ -2,6 +2,13 @@ import type { Kampfwelt, WaffenArt } from './echtzeit.js';
 
 export const WAFFENFOLGE: Record<WaffenArt, WaffenArt> = { klinge: 'axt', axt: 'speer', speer: 'klinge' };
 
+/** Die nächste Waffe der Reihe, die man besitzt (D912). Die Klinge hat man immer. */
+export function naechsteWaffe(waffe: WaffenArt, fehlt: readonly string[] = []): WaffenArt {
+  let neu = WAFFENFOLGE[waffe];
+  while (neu !== 'klinge' && fehlt.includes(neu)) neu = WAFFENFOLGE[neu];
+  return neu;
+}
+
 /** Eine leere Aufstellung endet nie als Sieg. */
 export function kampfEntschieden(w: Kampfwelt): boolean {
   return w.gegner.length > 0 && (w.spielerin.phase === 'gefallen' || w.gegner.every(g => g.phase === 'gefallen'));
@@ -22,12 +29,13 @@ export function rollrichtung(blick: number, vor: number, seit: number): [number,
 }
 
 export function freieWaffenwahl(
-  waffe: WaffenArt, gezogen: boolean, eingabe: WaffenArt | 'tausch',
+  waffe: WaffenArt, gezogen: boolean, eingabe: WaffenArt | 'tausch', fehlt: readonly string[] = [],
 ): { waffe: WaffenArt; gezogen: boolean } {
+  if (eingabe !== 'tausch' && fehlt.includes(eingabe)) return { waffe, gezogen };
   if (eingabe !== 'tausch') return { waffe: eingabe, gezogen: !gezogen || waffe !== eingabe };
   if (!gezogen) return { waffe, gezogen: true };
-  if (waffe === 'speer') return { waffe, gezogen: false };
-  return { waffe: WAFFENFOLGE[waffe], gezogen: true };
+  const neu = naechsteWaffe(waffe, fehlt);
+  return neu === 'klinge' ? { waffe, gezogen: false } : { waffe: neu, gezogen: true };
 }
 
 /** Gehaltene Tasten werden nach Wechsel oder Fokusverlust erst mit einem neuen Druck scharf. */

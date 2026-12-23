@@ -5640,7 +5640,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   /** Geländehöhe für die Füsse (D214). Ohne sie bleiben die Füsse, wo der Clip sie hinsetzt. */
   hoeheAn?: (x: number, z: number) => number;
   /** Schmiedestufen (D178): Stufe 1–2 heller geschliffen, Stufe 3 ein anderes Modell. */
-  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein' };
+  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein'; fehlt?: readonly string[] };
   /** Kampfzustand (D167): Schlag, Rolle, Treffer, Fall als Clip. Ohne Kampf null. */
   kampf?: React.RefObject<KampfFigur | null>;
   schritt: React.RefObject<Laufschritt>;
@@ -6061,7 +6061,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D184: Was nicht in der Hand ist, hängt am Körper — Speer und Axt über Kreuz am Rücken, Klinge am Gürtel.
     for (const art of ['klinge', 'axt', 'speer'] as const) {
       const r = waffen.ruecken[art];
-      if (r) r.visible = !reittier && handwaffe !== art;
+      if (r) r.visible = !reittier && handwaffe !== art && !waffenStufen?.fehlt?.includes(art);
     }
     const { phase, tempo, wasser } = schritt.current;
     const wasserpose = wasserHaltung.current;
@@ -7015,7 +7015,7 @@ export interface RegionsSzeneProps {
   kleidung?: Readonly<Kleidungswerte>;
   kampfFlasche?: { schlucke: number; staerke: number; onSchluck: () => void; nachheilung?: { anteil: number; dauerS: number; schlucke: number } };
   /** Schmiedestufen der Waffen (D177). */
-  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein' };
+  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein'; fehlt?: readonly string[] };
   /** Begegnung bei Nacht (D179). */
   kampfNacht?: boolean;
   /** D355: Richtungskampf an/aus aus dem Spielstand. */

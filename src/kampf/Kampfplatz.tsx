@@ -78,7 +78,7 @@ import { deckungsart, VIDEOCLIPS, VIDEO_HELD, VIDEO_WOLF, type Deckungsart } fro
 import { gestaltPfad, HELD_CLIPS, legeGestaltAn, type HeldWahl } from '../spieler/held.js';
 import { aktionenVon, aktiv, halteZustand, tastenVon, umgeschaltet, type Haltemodus } from '../spieler/eingabe.js';
 import { gleicheAb, merke, type Abgleich } from './lebensvorrat.js';
-import { freieWaffenwahl, kampfEntschieden, neuerKampfdruck, rollrichtung, unterbrichFreieAktion, WAFFENFOLGE } from './freieaktionen.js';
+import { freieWaffenwahl, kampfEntschieden, neuerKampfdruck, naechsteWaffe, rollrichtung, unterbrichFreieAktion } from './freieaktionen.js';
 import type { Rollenzustand } from './rollenvorrang.js';
 import { padAchsen, verwerfePadTipp } from '../spieler/gamepad.js';
 import { einstellungen } from '../spiel/einstellungen.js';
@@ -458,7 +458,7 @@ type PlatzProps = {
   flasche?: { schlucke: number; staerke: number; onSchluck: () => void;
     /** D907: `kampf/echtzeit.ts` `Kampfflasche.nachheilung`. */ nachheilung?: { anteil: number; dauerS: number; schlucke: number } };
   /** Stufen aus der Schmiede (D177). */
-  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein' };
+  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein'; /** D912: noch nicht gefunden. */ fehlt?: readonly string[] };
   /** Nachts stärker (D179, `naechtlich`). */
   nacht?: boolean;
   /** D355: Richtungskampf an (Vorgabe) oder aus. `?richtung=0` schaltet ihn für Messläufe ab. */
@@ -777,6 +777,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   /** Marke und Sudflasche (D903) einer neuen Welt: aus dem Stand (Begegnung) oder voll (Übungsplatz, jede Runde). */
   const setzeMarke = (w: Kampfwelt) => {
     w.marke = neueMarke();
+    if (kleidung?.marke) w.marke.werte = { ...w.marke.werte, ...kleidung.marke }; // D910: gelernte Techniken
     griffDrin.current = 0;
     w.marke.ladung = marke ? marke.ladung : fassung;
     w.marke.reinkultur = marke?.reinkultur;
@@ -1179,15 +1180,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const wahl = a.waffe;
       a.waffe = null;
       if (freiInWelt && frei(s)) {
-        const neu = freieWaffenwahl(bisher, gezogen.current, wahl);
+        const neu = freieWaffenwahl(bisher, gezogen.current, wahl, waffenStufen?.fehlt);
         if (neu.waffe === bisher || ruesteAus(s, neu.waffe)) {
           gezogen.current = neu.gezogen;
           waffeWahl.current = neu.waffe;
           if (waffenwahl) waffenwahl.current = neu.waffe;
         }
       } else if (!freiInWelt) {
-        const art = wahl === 'tausch' ? WAFFENFOLGE[bisher] : wahl;
-        if (art !== bisher) {
+        const art = wahl === 'tausch' ? naechsteWaffe(bisher, waffenStufen?.fehlt) : wahl;
+        if (art !== bisher && !waffenStufen?.fehlt?.includes(art)) {
           if (ruesteAus(s, art)) {
             waffeWahl.current = art;
             if (waffenwahl) waffenwahl.current = art;
@@ -1210,6 +1211,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     s.rennt = (bewegung?.rennen ?? rennt) && (vor !== 0 || seit !== 0);
     // Gepuffert (D171): ausgeführt im nächsten Teilschritt, in dem es geht — auch aus der Erholung.
     if (a.linie) { s.linie = a.linie; a.linie = null; }
+    s.technik = kleidung?.technik; // D914
     s.schadenFaktor = schadenFaktor(waffenStufen?.[s.waffe ?? 'klinge'] ?? 0);
     s.element = waffenStufen?.funke ?? FUNKE_PROBE;
     if (a.schlag) { puffere(s, a.schlag); a.schlag = null; }

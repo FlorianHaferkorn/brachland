@@ -5,8 +5,8 @@
   "art": "bewohner",
   "name": "Der Förster",
   "ort": [47.7403, 12.08685],
-  "text": "Sein Revier reicht bis zur Kante, dann hört es auf, seines zu sein. Er sagt nicht, wessen es dahinter ist.",
+  "text": "„Bis zur Kante da vorn ist es mein Revier“, sagt er. „Für das dahinter müssen Sie wen anderen fragen.“ Wen, das sagt er nicht.",
   "figur": "foerster",
   "blick": -125,
-  "textAbend": "Er redet über den Wald, als wäre der ein schwieriger Nachbar. Einer, den man trotzdem grüsst."
+  "textAbend": "Er schimpft über den Wald wie über einen Nachbarn, der die Hecke nicht schneidet. „Grüßen muss man ihn trotzdem“, sagt er."
 }

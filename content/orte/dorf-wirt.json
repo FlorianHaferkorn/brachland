@@ -5,8 +5,8 @@
   "art": "bewohner",
   "name": "Der Wirt",
   "ort": [47.7389, 12.0908],
-  "text": "Er wischt den Tresen, an dem seit Wochen keiner sitzt. Wer fragt, was es gibt, bekommt die Antwort, dass es das nicht mehr gibt.",
+  "text": "Er wischt den Tresen, obwohl keiner da ist. „Bier hab ich keins mehr“, sagt er, „und Schnaps auch nicht, bloß Tee. Sie können sich gern hinsetzen. Nur nicht auf den Stuhl am Fenster, der ist kaputt.“",
   "figur": "wirt",
   "blick": -52,
-  "textAbend": "Abends ist der Tresen voll, und keiner zahlt. Er schenkt trotzdem aus. Wer gewinnt, erzählt es am Brett."
+  "textAbend": "Der Tresen ist voll. Es zahlt keiner, er schenkt trotzdem Tee aus. „Wer was erwischt hat, sagt es mir“, ruft er, „ich schreibe es ans Brett!“"
 }

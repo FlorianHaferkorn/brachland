@@ -25,7 +25,7 @@
         12.124172
       ],
       "blick": -120,
-      "text": "Sie sitzt barfuß im Gras, wo es warm ist. Der Zähler hat mir von Ihnen erzählt, sagt sie, er hat eine Zahl gesagt. Ich hab sie vergessen. Passen Sie auf, da vorn bricht man ein.",
+      "text": "Sie sitzt barfuß im Gras, wo es warm ist. „Der Zähler hat mir von Ihnen erzählt“, sagt sie, „er hat auch eine Zahl gesagt. Die hab ich vergessen. Passen Sie auf, da vorn bricht man ein.“",
       "bis": {
         "art": "regent",
         "regent": "werksleib"
@@ -38,7 +38,7 @@
         12.120619
       ],
       "blick": 160,
-      "text": "Sie hat das Sieb umgedreht und sitzt darauf. Da drüben fragt Sie gleich einer was, sagt sie. Sie müssen nicht antworten. Dann muss sie husten, länger, und winkt ab, als Sie näher kommen."
+      "text": "Sie hat das Sieb umgedreht und sitzt darauf. „Da drüben fragt Sie gleich einer was“, sagt sie. „Sie müssen nicht antworten.“ Dann muss sie husten, länger, und winkt ab, als Sie näher kommen."
     }
   ]
 }
