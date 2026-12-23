@@ -8,6 +8,24 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 23 — Trinken im Kampf (D903), 23.12.2026
+
+**Commit:** Betreff „D903“.
+**Für den Mac:** `git apply docs/patches/cloud-einbau.patch`, danach `make check`, dann die Patchdatei und ihre Zeile im Index löschen. Der Patch enthält D903 und die Verhärteten
+aus Paket 18. Der alte Patch zu D898 passte nicht mehr und ist weg. **Bis zum Einspielen ändert sich im Spiel nichts.**
+**Was sich mit dem Patch ändert** (nur `?flasche=1`, Vorgabe aus): H oder Steuerkreuz hoch trinkt auch im Kampf. 1,0 s bis zum Schluck, 0,4 s absetzen. Ein Treffer davor
+verschüttet ihn. Das Absetzen lässt sich wegrollen. Werte in `content/trinken.json`.
+**Geprüft:** `make check` mit Patch in einer Kopie grün, 245 Testbefehle und 5 Tore. Kampfbot mit 300 Kämpfen je Zelle, Zahlen in D903.
+In Chromium mit Softwaregrafik gegen einen befallenen Keiler im Œntal: ein Schluck verschüttet (Flasche 3 auf 2, im Spielstand gebucht), der nächste heilt von 67 auf 100 %. Kein Fehler in der Konsole.
+**Nicht geprüft:** Gamepad im Browser, Aussehen, Spielgefühl. Eine Trinkbewegung fehlt, die Figur steht dabei nur da.
+**Berührte fremde Dateien, nur im Patch:** `src/kampf/echtzeit.ts` (Phase `trinken`), `src/kampf/Kampfplatz.tsx` (Taste, Meldung, Buchung), `src/scenes/RegionsSzene.tsx` (eine Eigenschaft durchreichen).
+**Am M1 zu prüfen** (nach dem Patch, `?flasche=1`):
+1. Verletzt gegen einen Wolf nach seinem Biss H drücken: Kommt der Schluck durch, bevor er wieder zubeißt?
+2. Mitten in seinen Anlauf hinein trinken: Steht „verschüttet“ da, und fehlt ein Schluck?
+3. Nach dem Schluck sofort rollen: Geht es ohne Wartezeit?
+4. Fühlt sich eine Sekunde richtig an? Sonst `bisSchluck` ändern und `npx tsx tools/trinksim.ts` neu messen.
+**Bewusst nicht gemacht:** Langsames Gehen beim Trinken (braucht eine Bewegung), Heilmittel aus dem Beutel im Kampf (das Menü ist dort zu).
+
 ## Paket 22 — Gesamtlauf, Tausch, Heilmittel (D902), 23.12.2026
 
 **Commit:** Betreff „D902“.
@@ -81,7 +99,7 @@ nächsten Rast“), Lohn für ein ruhiges Revier beim Laden, beides im Spielstan
 **Was sich ändert:** Der Härtling für die dritte Waffenstufe hatte keine Quelle, die Reinkultur im Kampf keinen Zweck. Beides hängt an den Verhärteten,
 und die gab es nur auf dem Papier. Fertig sind sechs Plätze als Daten, die Kampfwerte, der Verbrauch der Reinkultur, der sichere Härtling und die
 Läuterung. **Im Spiel ändert sich damit noch nichts:** Tiere in der Welt brauchen `src/scenes/` und `src/kampf/`.
-**Für den Mac:** `git apply docs/patches/D898-verhaertete-einbau.patch`, danach `make check`, dann die Patchdatei und ihre Zeile im Index löschen.
+**Für den Mac:** Der Einbau steckt seit Paket 23 in `docs/patches/cloud-einbau.patch`; der frühere Patch passte nicht mehr.
 Der Patch hängt die Tiere an die vorhandenen `einzeltiere` und reicht `verhaertet` bis `Kampfplatz` durch, alles hinter `?verhaertete=1`, Vorgabe aus.
 **Geprüft:** `make check` hier grün, 235 Testbefehle und 5 Tore; dieselben 235 und 5 auch in der Kopie mit Patch. Die Kopie gebaut und in Chromium mit Softwaregrafik neben dem Keiler am Bannwald gestartet: ohne Schalter kein Tier; mit
 Schalter ohne Reinkultur beginnt der Kampf und F meldet „verhärtet — ohne Reinkultur greift sie nicht“; mit Reinkultur „erst niederringen“. Kein Fehler in der Konsole.
