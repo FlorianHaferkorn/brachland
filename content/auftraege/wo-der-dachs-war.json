@@ -1,0 +1,15 @@
+{
+  "id": "wo-der-dachs-war",
+  "region": "aschefeld",
+  "geber": "gleis-heizer",
+  "titel": "Wo der Dachs war",
+  "text": "Unterm Kesselhaus hat ein Dachs gewohnt, wegen der Wärme. Dem hab ich immer die Rinden hingelegt. Am Fuß der Halde müsste sein Eingang sein, vom Werkstor aus am Zaun entlang. Nehmen Sie eine Tüte mit, falls noch Haare dranhängen. Nur so.",
+  "ziel": {
+    "art": "finde",
+    "fragment": "dachsbau"
+  },
+  "belohnung": {
+    "winterhaar": 1
+  },
+  "vorher": "das-kesselbuch"
+}

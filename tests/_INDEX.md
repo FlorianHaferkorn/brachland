@@ -49,7 +49,7 @@ owns: *.test.ts
 | Fortbewegungs-Clips in der Laufzeit: Tempo am Aufstandspunkt, drei Gangarten, Schrittabgleich, Sprung, Lande-Rolle, Wenden im Stand (D461) | `gangclips.test.ts` → `../src/figur/fortbewegung.ts`, `sprung.ts`, `wende.ts`, `landung.ts`, `laufzeit.ts`, `../content/figurlaufzeit.json`, `../public/figuren/held/held-clips.glb` |
 | Kampfton: Bänder, Dateien, Herkunft, Tonhöhe und Pegel nach Masse, Variation (D427) | `kampfton.test.ts` → `../src/ton/kampfton.ts`, `../content/kampfton.json` |
 | Schwierigkeit prüfen (ganze Kämpfe mit Reaktionszeit) | `kampfbot.test.ts` → `../tools/kampfbot.ts` |
-| Tiere mit Gelenken (D762–D764, D840–D846) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
+| Tiere mit Gelenken (D762–D764, D840–D853) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
 | Lage des Flussvaters im Bach (D843) | `wehrlager.test.ts` | Längs im Bett, nahe der Mitte, Kopf gegen die Strömung, in sechs Richtungen. |
 | Zurückweichen vor einer Person (D844) | `zurueckweichen.test.ts` | Genau drei Schritte mit Halt dazwischen, Blick bleibt auf ihr, schräger Ausweg, ohne Platz geducktes Stehen. |
 | Brachgängerin, Spielfassung (D760) | `heldfein.test.ts` | Netze, Skelett, Frisuren, Haarbänder ohne Platten, Schattenhülle und Lidschluss der verringerten Hauptfigur. |
@@ -122,6 +122,7 @@ owns: *.test.ts
 | `hofgruen.test.ts` | D299: lokale Baumwahl ohne Verlust/Duplikate oder Seedänderungen; Strauchvarianten bleiben in der Mittelstufe erhalten. |
 | `hofstrauch.test.ts` | D299: deterministische Geometrie/UV, korrekte Meterhöhe und Bodenstand, gültige Attribute und Windgewichte. Prüft auch Gehölzstandorte nach Straßennutzung, Boden, Zugang und vorhandenem Bestand. |
 | `spiegelschatten.test.ts` | D568 prüft diagonale Grenzen des Spiegelbilds und die Reichweite des Schattenfilters. |
+| `beckenspiegel.test.ts` | D731 prüft, wie lange das Spiegelbild der Felsmulde im Stand und in Bewegung stehen bleibt. |
 | `bachbett.test.ts` | D569 prüft beide Regionen, Pegel, Tiefen, Bodenpunkte, Seggen, Kies und unveränderte Gräben, Fälle und Teiche. |
 | `roehricht.test.ts` | D569 prüft in der GLB den Bodenkontakt, das Flachwasser und den gemeinsamen Wind von Schilf und Schatten. |
 | `uferholz.test.ts` | D570 prüft an Wehr, Wiesenbach und Moorbach Bodenkontakt, Wiederholbarkeit und Kamerasprünge des Uferholzes. |
@@ -259,6 +260,7 @@ owns: *.test.ts
 | `wasserhimmel.test.ts` | D643 · Alle sechs Ansichten und alle Filterstufen mit aktuellem Licht, stabilen Ressourcen und Aufräumen. |
 | `wasserlot.test.ts` | D606 · Uferlinie, Sohlen- und Wattiefe in zwei Armen des Wehrbachs aus der Referenzgeometrie prüfen. |
 | `strecken.test.ts` | 26 Prüfungen (D390). Schema `Strecke`: fünf bis acht Stationen, erste kampffrei, Bild oder Fundstück je Station, Werkzeugweg nennt sein Werkzeug, unbekannte Lektion/Feld abgelehnt; über die echten Dateien: jede Lektion kommt vor, Reihenfolge aus D381 (erster Kampf → Reinigen → Rast → Kampf am Tor), jeder Gegner hat eine Datei in `content/gegner` |
+| `fuehrung.test.ts` | D868–D870 · Platz des Wolfs am Bach und Auslöser der Magd, wer an ihn herantritt, Bursche und Magd gehen wirklich mit. |
 | `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |
 | `bewohner.test.ts` | D862, D863 · Gespräch, Gedächtnis, Tageslauf, Uhr, Spielstand; Rückkehr in vier Ausgängen, 60 Zufallsläufe ohne wörtliche Wiederholung. |
 | `vorlagen/bewohner-eimer.json` | D862 · Platzhalter-IDs für das Stück „Der Eimer“. |
@@ -289,6 +291,7 @@ owns: *.test.ts
 | `beutelkontext.test.ts` | Gegenstandstexte gegen Rundenkampf, Schmiede, Traversal und reine Funddaten. |
 | `kartenlayout.test.ts` | D632 · Text und Legende auf kleinen Karten, Reiter, Fokus und Scrollschritte. |
 | `klanglage.test.ts` | D821 · Ortsklang je Biom und Tageszeit, Schrittfolge, Regler, Untertitel-Sperrzeit. |
+| `stuecklage.test.ts` | D824 · Felsmulde passt zur Ortsakte, Ereignisse des Wolfs, Dorfklang. |
 | `torfanlauf.test.mjs` | D633 · Ortsfenster, Zeitbezug und Kontrollläufe auf Weg 40. |
 | `talwandel-rast.test.ts` | D605 · Abbruch und Wiederholung der Rast, Autosave während des Schreibens, Altstand und Fehlerfälle. |
 | `wiederaufnahme.test.ts` | D603 und D608 · Veraltete Verläufe, Dokumentwechsel, Reiseabsicht, Region vor dem Spielimport, Editor, Altstand, Rast, Lesefehler, Adressvorrang und Vorladen beim Leerstart. |

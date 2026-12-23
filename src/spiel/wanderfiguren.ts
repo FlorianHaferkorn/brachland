@@ -86,9 +86,16 @@ export function gilt(b: Stationsbedingung, w: Weltstand): boolean {
  * Sie hat jede Station verlassen, deren `bis` eingetreten ist. An der nächsten steht sie nur, wenn
  * deren `ab` gilt: Der Bote des Erbes etwa erscheint erst nach dem Wandel. Ist auch die letzte
  * Station verlassen, ist die Figur fort.
+ *
+ * D889: Ist die Region geheilt, zählen ausgelassene Fundstücke davor nicht mehr. Sonst warnte der
+ * Dammgeher nach der Heilung weiter vor dem Moor. Ein Sieg allein überspringt nichts.
  */
 export function stationVon(f: Wanderfigur, w: Weltstand): number | null {
   let i = 0;
+  f.stationen.forEach((s, k) => {
+    if (s.ab?.art === 'heile' && gilt(s.ab, w)) i = k;
+    if (s.bis?.art === 'heile' && gilt(s.bis, w)) i = k + 1;
+  });
   while (i < f.stationen.length) {
     const bis = f.stationen[i].bis;
     if (!bis || !gilt(bis, w)) break;

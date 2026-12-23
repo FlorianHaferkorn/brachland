@@ -1,0 +1,14 @@
+{
+  "id": "das-kesselbuch",
+  "region": "aschefeld",
+  "geber": "gleis-heizer",
+  "titel": "Das Kesselbuch",
+  "text": "Die letzte Schicht am Kessel hab ich gefahren. Feuer aus, Buch zu, Schlüssel abgegeben. Schauen Sie nach, was seitdem drinsteht. Es liegt in der langen Halle hinterm Kesselhaus, ganz am anderen Ende. Eine Flasche Speisewasser hab ich mir damals eingesteckt, die geb ich Ihnen dafür.",
+  "ziel": {
+    "art": "finde",
+    "fragment": "kesselbuch"
+  },
+  "belohnung": {
+    "speisewasser-rein": 1
+  }
+}

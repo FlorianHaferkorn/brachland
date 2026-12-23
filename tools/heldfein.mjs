@@ -10,17 +10,25 @@
  * bitgleiche Bindematrizen, `held-clips.glb` spielt unverändert. Alles mit gleichem Material wird ein Netz.
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { deserialize, serialize } from 'node:v8';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP, KHRTextureTransform } from '@gltf-transform/extensions';
 import { prune, quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { ansatzmass, baueHaar, hebeKnoten, senkeKappe, haarbild, FELDER, VOLL } from './haarbau.mjs';
-import { baueAugen, baueKopf, MIMIK } from './menschkopf.mjs';
-import { augenbild, brauenhoehe, zielhaut } from './menschhaut.mjs';
+import { baueAugen, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
+import { augenbild, brauenhoehe, narbenabstand, zielhaut } from './menschhaut.mjs';
+import { unterKragen } from './magdteile.mjs';
+import { handnetz, LAGEN, magdkleid, maleHaende, stoffbild as magdstoff } from './magdkleid.mjs';
 
-const AUSGABE = process.argv[2] ?? 'public/figuren/held/w-waldlaeufer-fein.glb';
+/** D920: `FIGUR=magd` baut die Magd auf demselben Weg: eigener Kopf, eigenes Haar, Kleidung aus `magdkleid.mjs`. Von der Studie bleiben Auge, Braue, Haarkappe und Hose. */
+const MAGD = NAME === 'magd', AUSGABE = process.argv[2] ?? `public/figuren/held/w-${MAGD ? 'magd' : 'waldlaeufer'}-fein.glb`;
+const MAGDZIEL = { Jacke: 8800, Halsbund: 1500, Knoepfe: 220, Schuerze: 5600, Baender: 2200, Hemdkragen: 1300, Hemdbrust: 700, Stiefel: 3600, Hose: 2600, Haende: 5200 };
 /** Zieldreiecke je Netz der Studie. Kopf und Stiefel tragen die Nahansicht, der Rest steht in Spielentfernung. */
 const ZIEL = {
   BL_Jacke: 5600, Kragen: 2600, Female_Ranger_Legs: 4200, Female_Ranger_Feet: 4400, Haargrund: 1900, BL_Halsbeleg: 1900,
@@ -87,11 +95,11 @@ function verringere(n, dreiecke) {
 /** Unbenutzte Ecken fallen weg. */
 function raeume(n) {
   const neu = new Map(), aus = leer();
-  if (n.lid) { aus.lid = []; aus.lidn = []; }
+  if (n.lid) { aus.lid = []; aus.lidn = []; } if (n.lage) aus.lage = [];
   for (const i of n.idx) {
     if (!neu.has(i)) {
       neu.set(i, neu.size);
-      for (const [k, b] of [['pos', 3], ['nor', 3], ['uv', 2], ['far', 3], ['gel', 4], ['gew', 4], ...(n.lid ? [['lid', 3], ['lidn', 3]] : [])])
+      for (const [k, b] of [['pos', 3], ['nor', 3], ['uv', 2], ['far', 3], ['gel', 4], ['gew', 4], ...(n.lid ? [['lid', 3], ['lidn', 3]] : []), ...(n.lage ? [['lage', 1]] : [])])
         for (let j = 0; j < b; j++) aus[k].push(n[k][i * b + j]);
     }
     aus.idx.push(neu.get(i));
@@ -222,35 +230,53 @@ function hoehenfeld(n) {
     for (let y = Math.max(0, Math.ceil(Math.min(...P.map(p => p[1])))); y <= Math.min(H - 1, Math.max(...P.map(p => p[1]))); y++) for (let x = Math.max(0, Math.ceil(Math.min(...P.map(p => p[0])))); x <= Math.min(B - 1, Math.max(...P.map(p => p[0]))); x++) { const u = ((x - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (y - P[0][1])) / D, v = ((P[1][0] - P[0][0]) * (y - P[0][1]) - (x - P[0][0]) * (P[1][1] - P[0][1])) / D; if (u < 0 || v < 0 || u + v > 1) continue; const z = P[0][2] + u * (P[1][2] - P[0][2]) + v * (P[2][2] - P[0][2]); if (z < f[y * B + x]) f[y * B + x] = z; } }
   return (x, y) => { const a = Math.min(B - 1.01, Math.max(0, (x - X0) * 1000)), b = Math.min(H - 1.01, Math.max(0, (y - Y0) * 1000)), i = a | 0, j = b | 0, p = a - i, q = b - j; return (f[j * B + i] * (1 - p) + f[j * B + i + 1] * p) * (1 - q) + (f[(j + 1) * B + i] * (1 - p) + f[(j + 1) * B + i + 1] * p) * q; };
 }
-const istBraue = ([x, y, z]) => y > 1.6595 && y < 1.6925 && z < -.045 && Math.abs(x) > .006 && Math.abs(x) < .058;
-function schlanke(n, flaeche) {
-  const f = new Map(); for (let i = 0; i < n.pos.length; i += 3) { const p = n.pos.slice(i, i + 3); if (!istBraue(p)) continue; const k = Math.floor(Math.abs(p[0]) / BRAUENFELD), g = f.get(k) ?? [0, 0]; g[0] += p[1]; g[1]++; f.set(k, g); }
+/** Braue in der unveränderten Studie: Dort trennt eine Lücke sie von Wimpern und Ansatzhaar. Nach dem Umzug auf den neuen Kopf überlappen die Höhen, einzelne Strähnen rissen (D779). */
+const istBraue = ([x, y]) => y > (Math.abs(x) < .02 ? 1.6554 : 1.6583) && y < 1.6774 && Math.abs(x) < .06;
+function schlanke(n, flaeche, braue) {
+  const f = new Map(); for (let i = 0; i < n.pos.length; i += 3) { const p = n.pos.slice(i, i + 3); if (!braue[i / 3]) continue; const k = Math.floor(Math.abs(p[0]) / BRAUENFELD), g = f.get(k) ?? [0, 0]; g[0] += p[1]; g[1]++; f.set(k, g); }
   brauenlinie = x => { const t = Math.abs(x) / BRAUENFELD - .5, k = Math.floor(t); let s = 0, w = 0; for (let j = -2; j <= 3; j++) { const g = f.get(k + j); if (!g || g[1] < 40) continue; const q = Math.exp(-((t - k - j) ** 2) / 3); s += q * g[0] / g[1]; w += q; } return w > .4 ? s / w : null; };
-  for (let i = 0; i < n.pos.length; i += 3) { const p = n.pos.slice(i, i + 3); if (!istBraue(p)) continue; const m = brauenlinie(p[0]); if (m !== null) { const ab = Math.max(-.0025, Math.min(-.0003, p[2] - flaeche(p[0], p[1]))); const s = Math.abs(p[0]), x = Math.sign(p[0]) * (s < .02 ? s : .02 + (s - .02) * 1.27); n.pos[i] = x; n.pos[i + 1] = zielbraue(x) + (p[1] - m) * (.8 - .3 * stufe(.036, .058, Math.abs(x))); n.pos[i + 2] = flaeche(x, n.pos[i + 1]) + ab; } }
+  for (let i = 0; i < n.pos.length; i += 3) { const p = n.pos.slice(i, i + 3); if (!braue[i / 3]) continue; const m = brauenlinie(p[0]); if (m !== null) { const ab = Math.max(-.0025, Math.min(-.0009, p[2] - flaeche(p[0], p[1]))); const s = Math.abs(p[0]), x = Math.sign(p[0]) * (s < .02 ? s : .02 + (s - .02) * .8); n.pos[i] = x; n.pos[i + 1] = zielbraue(x) + (p[1] - m) * (1 - .3 * stufe(.036, .052, Math.abs(x))); n.pos[i + 2] = flaeche(x, n.pos[i + 1]) + ab; } }
+}
+/** Die Braue zeichnet das Hautbild (D779). Darüber stehen nur ein Drittel der Haare, damit sie von der Seite nicht aufgemalt wirkt; durch die Narbe wächst keines. */
+function lichte(n) {
+  const idx = [], mm = i => [-1000 * n.pos[3 * i], 1000 * (n.pos[3 * i + 1] - 1.6524)]; let nr = 0, letzte = [];
+  for (let t = 0; t < n.idx.length; t += 3) { const e = n.idx.slice(t, t + 3), m = [0, 1].map(k => (mm(e[0])[k] + mm(e[1])[k] + mm(e[2])[k]) / 3); if (!e.some(i => letzte.includes(i))) nr++; letzte = e; if (m[1] < brauenhoehe(m[0]) - 6 || Math.abs(m[0]) < 6 || nr % 3 === 0 && narbenabstand(m) > .85) idx.push(...e); }
+  n.idx = idx; return n;
 }
 /** Neuer Kopf an der Stelle des alten (D772). Haarkappe, Knoten und Brauen der Studie wandern mit der Kopfhaut. */
-const kopfknoten = studie.getRoot().listNodes().find(k => k.getName() === 'Kopf'), neukopf = baueKopf(lies(kopfknoten.getMesh().listPrimitives()[0], kopfknoten.getMesh()));
+/** `ZWISCHEN=<ordner>` hebt Kopfnetz und Hautbild auf: Beim Feilen an Haar und Kleidung spart das rund eine Minute. Der Schlüssel deckt Quelltext, Kopfform und Eingaben ab. */
+async function merke(name, eingaben, baue) {
+  const ordner = process.env.ZWISCHEN; if (!ordner) return baue(); const h = createHash('sha1').update(serialize(eingaben)); for (const d of ['tools/menschkopf.mjs', 'tools/menschhaut.mjs', FIGUR.netz]) h.update(readFileSync(d));
+  const datei = join(ordner, `${NAME}-${name}-${h.digest('hex').slice(0, 16)}.bin`); if (existsSync(datei)) return deserialize(readFileSync(datei));
+  const wert = await baue(); mkdirSync(ordner, { recursive: true }); writeFileSync(datei, serialize(wert)); return wert;
+}
+const kopfknoten = studie.getRoot().listNodes().find(k => k.getName() === 'Kopf'), altkopf = lies(kopfknoten.getMesh().listPrimitives()[0], kopfknoten.getMesh()); let gebaut; const echt = () => gebaut ??= baueKopf(altkopf);
+const neukopf = await merke('kopf', [altkopf], () => { const { netz, augen, lidkante } = echt(); return { netz, augen, lidkante }; });
 const kopfgelenk = haut.listJoints().findIndex(g => g.getName() === 'Head');
-const ziehe = (n, lid) => { for (let i = 0; i < n.pos.length; i += 3) { const v = neukopf.verschiebe(n.pos.slice(i, i + 3)); for (let k = 0; k < 3; k++) { n.pos[i + k] = v.ort[k]; if (lid) n.lid[i + k] = v.lid[k]; } if (lid) (n.mimik ??= []).push(...v.mimik); } };
-const teile = new Map(), protokoll = []; let kopfroh, grundroh, knotenroh, hell = 0;
+const ziehe = async (n, lid) => Object.assign(n, await merke('mit' + lid, [n.pos, altkopf.pos], () => { const { verschiebe } = echt(); for (let i = 0; i < n.pos.length; i += 3) { const v = verschiebe(n.pos.slice(i, i + 3)); for (let k = 0; k < 3; k++) { n.pos[i + k] = v.ort[k]; if (lid) n.lid[i + k] = v.lid[k]; } if (lid) (n.mimik ??= []).push(...v.mimik); } return lid ? { pos: n.pos, lid: n.lid, mimik: n.mimik } : { pos: n.pos }; }));
+const teile = new Map(), protokoll = []; let kopfroh, vormKragen, grundroh, knotenroh, hell = 0;
 for (const k of studie.getRoot().listNodes()) for (const p of k.getMesh()?.listPrimitives() ?? []) {
-  const mat = p.getMaterial(), name = k.getName(); let roh = lies(p, k.getMesh(), mat.getBaseColorFactor());
+  const mat = p.getMaterial(), name = k.getName(); if (MAGD && !/^(Kopf|Augapfel|Brauen|Haar|Knoten|Female_Ranger_Legs)/.test(name)) continue; let roh = lies(p, k.getMesh(), mat.getBaseColorFactor());
   const vorher = roh.idx.length / 3;
   if (name === 'Kopf') { roh = neukopf.netz; kopfroh = roh.pos; } if (name === 'Augapfel_R') continue; if (name === 'Augapfel_L') roh = baueAugen(neukopf, kopfgelenk);
-  if (/^(Haargrund|Knoten|Brauen)/.test(name)) ziehe(roh, name === 'Brauen und Wimpern'); if (name === 'Brauen und Wimpern') schlanke(roh, hoehenfeld(neukopf.netz));
-  if (name === 'Haargrund') { senkeKappe(roh.pos, neukopf.netz.pos); grundroh = roh.pos; } if (name === 'Knoten') { hebeKnoten(roh.pos); knotenroh = roh.pos; }
+  const braue = name === 'Brauen und Wimpern' && Array.from({ length: roh.pos.length / 3 }, (_, i) => istBraue(roh.pos.slice(3 * i, 3 * i + 3)));
+  if (/^(Haargrund|Knoten|Brauen)/.test(name)) await ziehe(roh, !!braue); if (braue) schlanke(roh, hoehenfeld(neukopf.netz), braue);
+  if (name === 'Haargrund') { senkeKappe(roh.pos, neukopf.netz.pos); grundroh = roh.pos; } if (name === 'Knoten') { hebeKnoten(roh.pos, FIGUR.haar?.knoten); knotenroh = roh.pos; }
   if (name === 'Haar_Long') hell = roh.far.reduce((a, b) => a + b, 0) / roh.far.length;
   if (ERSETZT.includes(name)) { protokoll.push([name, mat.getName(), vorher, 0]); continue; }
   let n;
   if (STRAEHNEN[name]) n = baender(roh, STRAEHNEN[name], [0, 1.65, 0], ([, y]) => y < 1.695); // Ansatzhaar der Studie liegt unter den Karten.
   else if (/^(Kopf|Augapfel)/.test(name)) n = roh;
   else n = raeume(verringere(roh, ZIEL[name + '/' + mat.getName()] ?? ZIEL[name] ?? Infinity));
+  if (braue) n = raeume(lichte(n));
   // Die Eckfarbe der Studie halbiert das Jackenbild ein zweites Mal, im Spiellicht blieb davon Schwarz.
   if (name === 'BL_Jacke') n.far = n.far.map((v, i) => Math.min(1, v * [1.32, 1.36, 1.36][i % 3]));
   // Dunkler als in der Studie, sonst steht der Schulterbesatz hellgrau im Licht. Rot : Grün : Blau wie am Kragen (1 : 1,04 : 0,58).
   if (name === 'BL_Kapuze') n.far = n.far.map((_, i) => [.62, .6, .58][i % 3]);
   if (name.startsWith('BL_')) schneide(n);
-  if (/_Legs$|_Feet$/.test(name)) beschmutze(n, name.endsWith('Feet'));
+  if (MAGD && name === 'Kopf') { const frei = i => n.pos[3 * i + 1] > 1.435, idx = []; for (let t = 0; t < n.idx.length; t += 3) if (n.idx.slice(t, t + 3).every(frei)) idx.push(...n.idx.slice(t, t + 3)); n.idx = idx; n = raeume(n); vormKragen = [...n.pos]; for (let i = 0; i < n.pos.length; i += 3) unterKragen(n.pos.slice(i, i + 3)).forEach((v, k) => { n.pos[i + k] = v; }); } // Unter dem Kragen bleibt die Haut innerhalb des Stegs, darunter deckt das Hemd. Gemalt wird die Haut an der freien Lage, sonst rutschten die Bilder am Hals.
+  if (MAGD && name === 'Haargrund') { const m = ansatzmass(FIGUR.haar.ansatz); trenne(n, p => (m(p) ?? 9) - 1.5); n = raeume(n); } // Die Kappe der Studie reichte über den Ansatz in die Schläfe.
+  if (!MAGD && /_Legs$|_Feet$/.test(name)) beschmutze(n, name.endsWith('Feet'));
   protokoll.push([name, mat.getName(), vorher, n.idx.length / 3]);
   teile.set(name + '/' + mat.getName(), { n, mat });
 }
@@ -296,7 +322,7 @@ function bausche(n, runden, dicke, wo) {
   Q = Q.map((p, i) => { const e = eins(N[i]), d = dicke * wo(p); return p.map((v, k) => v + d * e[k]); }); for (let i = 0; i < zu.length; i++) for (let k = 0; k < 3; k++) n.pos[3 * i + k] = Q[zu[i]][k];
 }
 const TIEF = 1.425, OFFEN = .8; // V-Spitze unter der Halsgrube, halbe Breite je Meter Höhe
-{
+if (!MAGD) {
   const jacke = hol('BL_Jacke').n, kopf = hol('Kopf').n, bewegt = [];
   // Unter dem Stoff wich die Haut bis 6 cm zurück. Das Brustbein fällt nach vorn ab, also folgt sie der Jacke mit 9 mm Abstand und trägt deren Gewichte.
   for (let i = 0; i < kopf.pos.length / 3; i++) {
@@ -366,6 +392,13 @@ function verschatte() {
     // Licht, das in der Haut streut, färbt Vertiefungen rot statt grau.
     for (let i = 0; i < z; i++) { if (auge && n.uv[2 * i] < .03 && n.uv[2 * i + 1] < .03) continue; const v = Math.max(auge ? .5 : haut ? .3 : .06, s[i] / m[i]); [haut ? .8 : auge ? .45 : 1.05, haut ? .98 : auge ? .5 : 1.05, haut ? 1.04 : auge ? .5 : 1.05].forEach((e, q) => { n.far[3 * i + q] = (haut ? 1 : n.far[3 * i + q]) * v ** e; }); }
   }
+}
+/** Bildinseln der Hände im Atlas: [x, y, Bildpunkte je UV] für Hand und Unterarm, links und rechts. */
+const PLATZ = [[1544, 8, 2480], [1544, 500, 2480], [1544, 790, 2480], [1544, 1280, 2480]];
+let magdhand; if (MAGD) {
+  const [schluessel, { n: beine }] = [...teile].find(([k]) => k.startsWith('Female_Ranger_Legs/')); teile.delete(schluessel); const m = await magdkleid(beine, process.env.KLEID); magdhand = m;
+  for (const [name, roh] of m.teile) { const n = raeume(verringere(roh, MAGDZIEL[name] ?? Infinity)), lage = n.lage[0], kachel = name === 'Hose' ? 1 : LAGEN[lage][1]; n.uv = n.uv.map(v => v / kachel); protokoll.push([name, LAGEN[lage][0], roh.idx.length / 3, n.idx.length / 3]); teile.set(name + '/' + LAGEN[lage][0], { n, mat: null }); }
+  const h = handnetz(m.haende, 2048, 2048, PLATZ); teile.set('Haende/MI_Regular_Female', { n: raeume(verringere(h, MAGDZIEL.Haende)), mat: null }); protokoll.push(['Haende', 'Haut', h.idx.length / 3, teile.get('Haende/MI_Regular_Female').n.idx.length / 3]);
 }
 verschatte();
 const gruppe = (...schluessel) => {
@@ -439,7 +472,7 @@ function wolken(u, v, saat, fein = 1) {
 
 // ---- Alte sichtbare Netze der Grundlage entfernen, andere Frisuren behalten
 const held = wurzel.listNodes().find(k => k.getName() === 'Held');
-for (const k of wurzel.listNodes()) if (k.getMesh() && (!/^Haar_/.test(k.getName()) || k.getName() === 'Haar_Long')) { k.getMesh().dispose(); k.dispose(); }
+for (const k of wurzel.listNodes()) if (k.getMesh() && (MAGD || !/^Haar_/.test(k.getName()) || k.getName() === 'Haar_Long')) { k.getMesh().dispose(); k.dispose(); }
 
 const puffer = wurzel.listBuffers()[0];
 async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wandel, beidseitig = mat.getDoubleSided(), rau, bilder: eigene, maske, web } = {}) {
@@ -522,7 +555,7 @@ function massspur(n, w, h) {
 }
 
 // ---- Schattenhülle aus den noch getrennten Teilen: grob je Körperteil, Gewichte der Studie (Vorgabe `renderer`: höchstens 4.000)
-const HUELLE = { Kopf: 260, Haargrund: 0, Knoten: 0, BL_Jacke: 760, BL_Kapuze: 260, Kragen: 200, Female_Ranger_Legs: 760, Female_Ranger_Feet: 700, 'Female_Ranger_Arms/MI_Ranger': 200, 'Female_Ranger_Arms/MI_Regular_Female': 300, 'BL_Taschenklappe/Brachland · gewalktes Leder': 180, 'BL_Taschenklappe/Brachland · Wollköper': 160 };
+const HUELLE = MAGD ? { Kopf: 260, Haargrund: 0, Knoten: 0, Jacke: 1100, Schuerze: 700, Hose: 500, Stiefel: 500, Haende: 460 } : { Kopf: 260, Haargrund: 0, Knoten: 0, BL_Jacke: 760, BL_Kapuze: 260, Kragen: 200, Female_Ranger_Legs: 760, Female_Ranger_Feet: 700, 'Female_Ranger_Arms/MI_Ranger': 200, 'Female_Ranger_Arms/MI_Regular_Female': 300, 'BL_Taschenklappe/Brachland · gewalktes Leder': 180, 'BL_Taschenklappe/Brachland · Wollköper': 160 };
 const huelle = leer();
 /** Schnürung, Nähte und Knöpfe werfen keinen erkennbaren Schatten: Inseln unter 4 % der Fläche fallen vor dem Vereinfachen weg. */
 function grossteile(idx, pos) {
@@ -550,8 +583,8 @@ console.log('Schattenhülle', huelle.idx.length / 3, 'Dreiecke'); assert(huelle.
 // ---- Haar: Eckfarbe relativ zur gewählten Haarfarbe (`legeWahlAn` setzt sie als Materialfarbe), leicht entsättigt gegen Kupfer im Licht.
 const TON = [.5, .73, 1.09], straehnen = gruppe('Haargrund', 'Knoten');
 {
-  if (process.env.HAARBAHNEN) { const bahnen = []; baueHaar(kopfroh, grundroh, knotenroh, { je: 80, bahnen }); await writeFile(process.env.HAARBAHNEN, JSON.stringify({ bahnen, grund: { pos: Array.from(straehnen.n.pos), idx: Array.from(straehnen.n.idx) } })); console.log('Haarbahnen', bahnen.length); process.exit(0); }
-  const n = straehnen.n, { n: k, zahl } = baueHaar(kopfroh, grundroh, knotenroh), z = k.pos.length / 3; console.log('Haarkarten', zahl);
+  if (process.env.HAARBAHNEN) { const bahnen = []; baueHaar(kopfroh, grundroh, knotenroh, { ...FIGUR.haar, je: 80, bahnen }); await writeFile(process.env.HAARBAHNEN, JSON.stringify({ bahnen, grund: { pos: Array.from(straehnen.n.pos), idx: Array.from(straehnen.n.idx) } })); console.log('Haarbahnen', bahnen.length); process.exit(0); }
+  const n = straehnen.n, { n: k, zahl } = baueHaar(kopfroh, grundroh, knotenroh, FIGUR.haar), z = k.pos.length / 3; console.log('Haarkarten', zahl);
   for (let i = 0; i < n.pos.length / 3; i++) { // Kappe und Knoten tragen Strähnen entlang der Höhe, dunkler als die Karten darüber.
     n.uv[2 * i] = (VOLL + .04 + .92 * (Math.atan2(n.pos[3 * i], -n.pos[3 * i + 2]) / Math.PI * 2.5 + 5) % 1 * .92) / FELDER; n.uv[2 * i + 1] = Math.min(.99, Math.max(.01, (n.pos[3 * i + 1] - 1.55) / .24)); n.far.fill(.5, 3 * i, 3 * i + 3);
   }
@@ -561,7 +594,7 @@ const TON = [.5, .73, 1.09], straehnen = gruppe('Haargrund', 'Knoten');
 
 // ---- Kopfbild: Haut, Hände, Augen und zwei Farbfelder in einem Atlas 1536 × 2048. `art` sagt dem Shader, was es ist.
 const rohbild = async (t, w, h, aus, ton) => { let s = sharp(Buffer.from(t.getImage())).removeAlpha().toColourspace('srgb'); if (aus) s = s.extract(aus); if (ton) s = s.modulate(ton); return s.resize(w, h, { fit: 'fill' }).raw().toBuffer(); };
-const AB = 1536, AH = 2048, felder = { farbe: Buffer.alloc(AB * AH * 3, 255), normale: Buffer.alloc(AB * AH * 3), rau: Buffer.alloc(AB * AH * 3) };
+const AB = MAGD ? 2048 : 1536, AH = 2048, felder = { farbe: Buffer.alloc(AB * AH * 3, 255), normale: Buffer.alloc(AB * AH * 3), rau: Buffer.alloc(AB * AH * 3) };
 for (let i = 0; i < AB * AH; i++) { felder.normale.set([128, 128, 255], i * 3); felder.rau.set([255, 200, 0], i * 3); }
 const setze = (feld, daten, x, y, w, h) => { for (let j = 0; j < h; j++) daten.copy(felder[feld], ((y + j) * AB + x) * 3, j * w * 3, (j + 1) * w * 3); };
 const teil = k => { const t = [...teile].filter(([n]) => n === k || n.startsWith(k + '/')); assert.equal(t.length, 1, k); teile.delete(t[0][0]); return t[0][1]; };
@@ -612,7 +645,7 @@ function bemale(n, f) {
 /** Abstand jeder Kopfecke zur Haarkappe (bis 14 mm). Je Ecke statt je Bildpunkt: Das Feld ist glatt, die Suche war die halbe Bauzeit. */
 function ansatzweite(n) {
   const Z = .014, m = new Map(), s = (a, b, c) => ((a + 256) * 512 + b + 256) * 512 + c + 256; for (let i = 0; i < grundroh.length; i += 3) { const p = grundroh.slice(i, i + 3), k = s(...p.map(v => Math.floor(v / Z))); (m.get(k) ?? m.set(k, []).get(k)).push(p); }
-  const mass = ansatzmass(); // 1 Grad sind am Ansatz rund 1,9 mm
+  const mass = ansatzmass(FIGUR.haar?.ansatz); // 1 Grad sind am Ansatz rund 1,9 mm
   return Float32Array.from({ length: n.pos.length / 3 }, (_, e) => { const p = n.pos.slice(3 * e, 3 * e + 3), grad = p[1] > 1.63 && p[2] < 0 ? mass(p) : null; if (grad !== null) return Math.min(Z, Math.max(0, .006 - .0019 * grad)); const g = p.map(v => Math.floor(v / Z)); let d = Z; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) for (const q of m.get(s(g[0] + i, g[1] + j, g[2] + k)) ?? []) d = Math.min(d, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])); return d; });
 }
 /** Ansatzhaar auf Stirn und Schläfe. Brauenschatten, Lippenrot und Male trägt seit D772 das Zielbild selbst. */
@@ -624,17 +657,21 @@ function kopfteil(t, art, [x, y, w, h], [u0, v0, u1, v1], farbe = true) {
   if (!farbe) t.n.far.fill(1); dazu(kopfnetz, { ...t.n, lid: t.n.lid ?? new Array(3 * z).fill(0), lidn: t.n.lidn ?? new Array(3 * z).fill(0), mimik: t.n.mimik ?? new Array(3 * MIMIK.length * z).fill(0), mimikn: t.n.mimikn ?? new Array(3 * MIMIK.length * z).fill(0), art: new Array(z).fill(art) });
 }
 {
-  const kopf = teil('Kopf'), hand = teil('Female_Ranger_Arms/MI_Regular_Female'), HU = [.32, .03, .56, .31], HF = [1048, 500, 246, 287];
+  const kopf = teil('Kopf'), hand = MAGD ? null : teil('Female_Ranger_Arms/MI_Regular_Female'), HU = [.32, .03, .56, .31], HF = [1048, 500, 246, 287];
   // Die Hand bekommt die mittlere Farbe der Wangen, sonst sitzt am Ärmel eine fremde Haut.
   const [gb, gh] = kopf.mat.getBaseColorTexture().getSize(), wange = mittelfarbe(await rohbild(kopf.mat.getBaseColorTexture(), 64, 64, { left: Math.round(.86 * gb), top: Math.round(.4 * gh), width: Math.round(.06 * gb), height: Math.round(.05 * gh) }));
-  { const t = kopf.mat.getBaseColorTexture(), roh = await zielhaut(kopf.n, await rohbild(t, gb, gh), gb, gh, [-1, 1].map(q => neukopf.lidkante.map(l => [-1000 * l.p[0], 1000 * (l.p[1] - 1.6524)]).filter(l => l[0] * q > 0))); t.setMimeType('image/png').setImage(new Uint8Array(await sharp(roh, { raw: { width: gb, height: gh, channels: 3 } }).png({ compressionLevel: 1 }).toBuffer())); }
+  assert(!vormKragen || vormKragen.length === kopf.n.pos.length); { const t = kopf.mat.getBaseColorTexture(), vorher = await rohbild(t, gb, gh), kanten = [-1, 1].map(q => neukopf.lidkante.map(l => [-1000 * l.p[0], 1000 * (l.p[1] - 1.6524)]).filter(l => l[0] * q > 0)), frei = vormKragen ? { ...kopf.n, pos: vormKragen } : kopf.n, roh = Buffer.from(await merke('haut', [frei.pos, kopf.n.nor, kopf.n.uv, kopf.n.idx, vorher, kanten], () => zielhaut(frei, vorher, gb, gh, kanten))); t.setMimeType('image/png').setImage(new Uint8Array(await sharp(roh, { raw: { width: gb, height: gh, channels: 3 } }).png({ compressionLevel: 1 }).toBuffer())); }
   for (const [feld, hole] of Object.entries(lagen)) {
     for (const [von, nach] of INSELN) await ausschnitt(feld, kopf.mat[hole](), von, nach);
-    await ausschnitt(feld, hand.mat[hole](), HU, HF, wange);
+    if (hand) await ausschnitt(feld, hand.mat[hole](), HU, HF, wange);
   }
   const stark = kopf.mat.getNormalScale(); if (stark !== 1) for (let i = 0; i < felder.normale.length; i++) if (i % 3 < 2) felder.normale[i] = Math.max(0, Math.min(255, Math.round(128 + (felder.normale[i] - 128) * stark)));
-  kopfinseln(kopf.n); kopfteil(kopf, 1, [0, 0, AB, AH], [0, 0, 1, 1]); kopfteil(hand, 1, HF, HU);
+  kopfinseln(kopf.n); kopfteil(kopf, 1, [0, 0, AB, AH], [0, 0, 1, 1]); if (hand) kopfteil(hand, 1, HF, HU);
   await glaetteKehle(kopf.n); bemale(kopf.n, hautuebergang);
+  if (MAGD) { // Hände in der rechten Spalte des Atlas, Grundton aus Wange und Kiefer des fertigen Hautbilds.
+    const T = [0, 0, 0]; let m = 0; for (let y = 900; y < 1300; y += 4) for (let x = 330; x < 690; x += 4) { m++; for (let k = 0; k < 3; k++) T[k] += felder.farbe[3 * (y * AB + x) + k]; }
+    await maleHaende(magdhand.haende, magdhand.orte, felder, AB, T.map(v => v / m), PLATZ); kopfteil(teil('Haende/MI_Regular_Female'), 1, [0, 0, AB, AH], [0, 0, 1, 1]);
+  }
   const augen = teil('Augapfel_L'), HALB = 13; setze('farbe', augenbild(440, 440 / (2 * HALB)), 1064, 840, 440, 440); for (let y = 840; y < 858; y++) for (let x = 1064; x < 1082; x++) felder.farbe.set([148, 114, 104], 3 * (y * AB + x)); // Ecke: Tränenfilm
   const fuelle = (x, y, w, h, rau) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) felder.rau.set([255, Math.round(rau * 255), 0], (j * AB + i) * 3); };
   fuelle(1050, 826, 468, 468, .16); fuelle(1050, 1320, 200, 400, .6);
@@ -647,7 +684,8 @@ const kopfbild = { farbe: await fertig(felder.farbe, AB, AH, 'Kopf Farbe', 87), 
 // ---- Kleidung: gekachelte Stoffe vertragen keinen Atlas. Sie liegen als Stapel 512 × (512 · Lagen) in der Datei,
 // `src/spieler/lagenstoff.ts` macht daraus eine Bildreihe mit eigener Wiederholung je Lage.
 const LG = 512, kleid = leer(), stapel = { farbe: [], normale: [], rau: [] }; kleid.lage = [];
-for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs', 'BL_Taschenklappe/Brachland · Wollköper', 'Innenkapuze'], ['Fettleder', 'Female_Ranger_Feet', 'BL_Taschenklappe/Brachland · gewalktes Leder'], ['Leinen', 'Kragen'], ['Ranger', 'Female_Ranger_Arms/MI_Ranger'], ['Holz', 'BL_Faltmass'], ['Messing', 'BL_Taschenklappe/Brachland · mattes Messing']]) {
+if (MAGD) { LAGEN.forEach(([art]) => { for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe }))) stapel[k].push(b); }); for (const k of magdhand.teile.keys()) dazu(kleid, teil(k).n); }
+else for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs', 'BL_Taschenklappe/Brachland · Wollköper', 'Innenkapuze'], ['Fettleder', 'Female_Ranger_Feet', 'BL_Taschenklappe/Brachland · gewalktes Leder'], ['Leinen', 'Kragen'], ['Ranger', 'Female_Ranger_Arms/MI_Ranger'], ['Holz', 'BL_Faltmass'], ['Messing', 'BL_Taschenklappe/Brachland · mattes Messing']]) {
   const lage = stapel.farbe.length; let mat;
   for (const n of namen) { const t = teil(n); mat ??= t.mat; dazu(kleid, { ...t.n, lid: undefined, lidn: undefined, mimik: undefined, mimikn: undefined, lage: new Array(t.n.pos.length / 3).fill(lage) }); }
   const ft = mat.getBaseColorTexture(), nt = mat.getNormalTexture(), rt = mat.getMetallicRoughnessTexture(), k = mat.getNormalScale();
@@ -672,7 +710,7 @@ for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs', 'BL_Tasch
   const rb = rt ? await rohbild(rt, LG, LG) : Buffer.alloc(LG * LG * 3, 255); for (let i = 0; i < rb.length; i += 3) { rb[i + 1] = Math.round(rb[i + 1] * mat.getRoughnessFactor()); rb[i + 2] = Math.round(rb[i + 2] * mat.getMetallicFactor()); }
   stapel.rau.push(rb);
 }
-gruppe('BL_Faltmassgelenk');
+if (!MAGD) gruppe('BL_Faltmassgelenk');
 const stapelhoehe = LG * stapel.farbe.length, stoffbild = {}; for (const [k, guete] of [['farbe', 84], ['normale', 80], ['rau', 78]]) stoffbild[k] = await fertig(Buffer.concat(stapel[k]), LG, stapelhoehe, 'Lagen ' + k, guete);
 
 const webbild = async () => { const { hoehe, wolke } = gewebe(FADENBILD, FAEDEN), d = Buffer.alloc(FADENBILD ** 2 * 3); for (let i = 0; i < hoehe.length; i++) d.set([255 * hoehe[i], 255 * wolke[i], 128], 3 * i); return fertig(d, FADENBILD, FADENBILD, 'Gewebe', 62); };
@@ -681,8 +719,8 @@ const vorlage = (rau, metall = 0) => ({ getDoubleSided: () => true, getMetallicF
 const soll = [
   ['Kopf', 'MI_Superhero_Kopfatlas', { n: kopfnetz, mat: vorlage(1) }, { bilder: kopfbild }],
   ['Haar_Long', 'MI_Hair_Straehnen', straehnen, { beidseitig: true, rau: .62, bilder: { farbe: await haarkarte(), normale: null, rau: null }, maske: .4 }],
-  ['Female_Ranger_Body', 'Brachland Segeltuch und Loden', gruppe('BL_Jacke', 'BL_Kapuze', 'BL_Kapuzenfutter', 'BL_Kapuzenfalz_und_Naht', 'BL_Halsbeleg', 'BL_Ellenbogenflicken', 'BL_Flickstiche'), { breite: 1536, wandel: oliv, web: await webbild() }],
-  ['Female_Ranger_Feet', 'Brachland Lagenstoff', { n: kleid, mat: vorlage(1, 1) }, { bilder: stoffbild }],
+  ...(MAGD ? [] : [['Female_Ranger_Body', 'Brachland Segeltuch und Loden', gruppe('BL_Jacke', 'BL_Kapuze', 'BL_Kapuzenfutter', 'BL_Kapuzenfalz_und_Naht', 'BL_Halsbeleg', 'BL_Ellenbogenflicken', 'BL_Flickstiche'), { breite: 1536, wandel: oliv, web: await webbild() }]]),
+  [MAGD ? 'Magd_Kleid_Feet' /* `sohlenkontakt.ts` sucht die Endung */ : 'Female_Ranger_Feet', 'Brachland Lagenstoff', { n: kleid, mat: vorlage(1, 1) }, { bilder: stoffbild }],
 ];
 assert.equal(teile.size, 0, 'Nicht übernommen: ' + [...teile.keys()]);
 let summe = 0;

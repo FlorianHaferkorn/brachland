@@ -202,6 +202,9 @@ export const DUNST_FAKTOR_URL = Number(suche.get('dunst')) > 0 ? Number(suche.ge
 export const FELS_BILDTAKT_AN = LOOK_FELS_AN && suche.get('felstakt') !== '0';
 /** Gemeinsame Arbeit für ortsfeste Pflanzen und ihre Sichtprüfung auf begehbaren Ortsrouten. */
 export const ORTS_BILDTAKT_AN = FELS_BILDTAKT_AN || an('ortstakt');
+/** D730: Bewohner, Bodenkacheln und Hausgruppen einzeln auf Sicht prüfen, `teilsicht=1` auch im normalen Spiel. Keine
+ * Vorgabe: An der Felsmulde kein Gewinn im Median, dafür zweimal längere Spitzen (p95 54 → 65 ms). */
+export const TEILSICHT_AN = ORTS_BILDTAKT_AN || (WELTLOOK_AN && suche.get('teilsicht') === '1');
 /** Scan-Kronen nur in der Zielbild-Felsmulde. 0 zeigt D475 (Rahmenkarten), 1 D478, 2 die Büschel D480. */
 const scanStufe = suche.get('scanbaeume') ?? '2';
 const gebackeneKronen = LOOK_FELS_AN || WELTZIELBAU_AN;

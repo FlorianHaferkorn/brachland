@@ -597,8 +597,16 @@ export const Geleit = z.object({
   weg: z.array(z.tuple([z.number(), z.number()])).min(2),
   ab: z.number().positive(), vor: z.number().min(0), hoerweite: z.number().positive(), kehrtUm: z.number().positive(),
   tempo: z.number().positive(), tempoHeim: z.number().positive(), pause: z.number().positive(),
-  anfang: Satz, saetze: z.array(z.object({ beiMeter: z.number().min(0), sagt: Satz }).strict()),
+  /** Fehlt, wenn schon im Gespräch alles gesagt ist. */
+  anfang: Satz.optional(), saetze: z.array(z.object({ beiMeter: z.number().min(0), sagt: Satz }).strict()),
   abschied: Satz, ruf: Satz, abbruch: Satz,
+  /** Erst nach diesem Merker im eigenen Gedächtnis (D870). Ohne ihn: sobald der Auftrag des Stücks angenommen und nichts entschieden ist. */
+  nachMerker: z.string().optional(),
+  /**
+   * Auf gleicher Höhe neben dem Spieler statt voraus (D870), `abstand` Meter seitlich. Nach `beiMeter` hält sie sich auf
+   * der Seite, die von `meidet` abgewandt ist; davor auf der ihm zugewandten.
+   */
+  neben: z.object({ abstand: z.number().min(.8).max(2), meidet: z.string(), beiMeter: z.number().min(0) }).strict().optional(),
 }).strict().refine(g => g.hoerweite < g.kehrtUm, 'kehrtUm liegt über hoerweite');
 export type Geleit = z.infer<typeof Geleit>;
 
@@ -617,12 +625,27 @@ export const Stueck = z.object({
     mulde: Stueckplatz, bach: Stueckplatz,
     /** Meter bis zur Mulde, ab denen der Gereinigte nachkommt. */
     folgtAb: z.number().positive(),
+    /** D868: Näher als `unter` Meter, und er weicht vor denen, die `weichtVor` nennt. Alle anderen lässt er auf `vertraut` heran. */
+    weicht: z.object({ unter: z.number().positive(), vertraut: z.number().positive() }).strict()
+      .refine(w => w.vertraut < w.unter, 'vertraut liegt unter unter'),
+  }).strict(),
+  /**
+   * D868: In diesem Knoten geht `wer` ein paar Schritte auf den Spieler zu. Sie ist es, die sich dem Wolf nähert.
+   * `seitlich`: um so viele Grad darf sie dabei höchstens zum Wolf hin abweichen.
+   */
+  uebergabe: z.object({
+    wer: z.string(),
+    /** Hier wartet sie von der Reinigung bis zum Gespräch, auf derselben Bachseite wie der Wolf. */
+    platz: z.string(), knoten: z.string(), schritte: z.number().int().min(1).max(4),
+    weite: z.number().min(.4).max(.9), tempo: z.number().min(.5).max(1.5), seitlich: z.number().min(0).max(60),
   }).strict(),
   /**
    * Wer für das Stück woanders steht als im Dorf. `platz` ist ein Platz aus `content/bewohner/<id>.json`, die einzige
    * Quelle für Orte (D866). `text`: was er dort vor der Entscheidung sagt; wer ein Gespräch hat, braucht keinen.
    */
-  plaetze: z.record(z.string(), z.object({ platz: z.string(), text: z.string().max(400).optional() }).strict()),
+  plaetze: z.record(z.string(), z.object({ platz: z.string(), text: z.string().max(400).optional(),
+    /** D868: Platz am Tag, an dem der Gereinigte nachgekommen ist. Von dort tritt er bis auf `vertraut` an den Wolf heran. */
+    beimWolf: z.string().optional() }).strict()),
   eimer: Eimer.optional(),
   geleit: Geleit.optional(),
   /** Was herunterkommt, wenn der Wolf tot ist. */
@@ -783,6 +806,8 @@ export const Bewohner = z.object({
         last: z.enum(['keine', 'leer', 'voll']).default('keine') }).strict()).min(1),
     }).strict()).min(1),
   }).strict()).default([]),
+  /** D870: Er geht ein Stück mit dem Spieler. */
+  geleit: Geleit.optional(),
   /** Im Vorbeigehen, ohne Gespräch. */
   bemerkungen: z.array(Fassung).default([]),
 }).strict();
@@ -818,17 +843,19 @@ export const Endenweg = z.object({
   nicht: z.array(Stationsbedingung).max(4).optional(),
 }).strict();
 
+const Endenort = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/), region: z.string(), name: z.string().max(40),
+  ort: z.tuple([z.number(), z.number()]), blick: z.number().optional(),
+  still: z.string().max(320), offen: z.string().max(320),
+}).strict();
+
 export const Enden = z.object({
   stand: z.string(),
   /** Vorgabe aus, bis A-59 entschieden ist. `?enden=1` öffnet das Finale zur Probe. */
   aktiv: z.boolean(),
   /** Anteil der Regionen, in denen der Faden halten muss (Entwurf A-27.5: drei von fünf). */
   mindestAnteil: z.number().gt(0).max(1),
-  ort: z.object({
-    id: z.string().regex(/^[a-z0-9-]+$/), region: z.string(), name: z.string().max(40),
-    ort: z.tuple([z.number(), z.number()]), blick: z.number().optional(),
-    still: z.string().max(320), offen: z.string().max(320),
-  }).strict(),
+  ort: Endenort,
   /** Erst wenn alles davon gilt, wird entschieden. */
   voraussetzung: z.array(Stationsbedingung).min(1),
   enden: z.array(z.object({
@@ -842,6 +869,19 @@ export const Enden = z.object({
     /** Bildfolge nach der Entscheidung, ein Absatz je Bild. */
     bilder: z.array(z.string().max(300)).min(3).max(6),
   }).strict()).length(3),
+  /**
+   * Umzug der Entscheidung ins Aschefeld (ADR-0023), wirksam mit `?aschefeld=1`: neuer Ort, dazu eine Voraussetzung und
+   * je Ende ein dritter Faden. Namen, Knöpfe und Bilder bleiben, was sie sind.
+   */
+  aschefeld: z.object({
+    ort: Endenort,
+    voraussetzung: z.array(Stationsbedingung).min(1),
+    faeden: z.object({
+      zurueckdrehen: z.array(Endenweg).min(1).max(4),
+      uebernehmen: z.array(Endenweg).min(1).max(4),
+      vollenden: z.array(Endenweg).min(1).max(4),
+    }).strict(),
+  }).strict().optional(),
 }).strict();
 export type Enden = z.infer<typeof Enden>;
 export type Ende = Enden['enden'][number];
@@ -2014,6 +2054,8 @@ export const Region = z.object({
   nachbarn: z.array(z.object({
     region: z.string(),
     seite: z.enum(['nord', 'sued', 'ost', 'west']),
+    /** Übergang nur mit `?<schalter>=1` offen (D885), solange die Nachbarregion nicht freigegeben ist. Zurück geht es immer. */
+    schalter: z.string().regex(/^[a-z]+$/).optional(),
   })).default([]),
 });
 export type Region = z.infer<typeof Region>;

@@ -40,9 +40,15 @@ export function randSeite(x: number, z: number, halbB: number, halbT: number): S
   return x > 0 ? 'ost' : 'west';
 }
 
-/** Die Nachbarregion hinter dieser Kante, sonst `null`. */
-export const nachbarAn = (region: Pick<Region, 'nachbarn'>, seite: Seite | null): string | null =>
-  (seite && region.nachbarn.find(n => n.seite === seite)?.region) ?? null;
+/** Steht dieser Schalter in der Adresse auf 1? Für Regionen, die noch nicht freigegeben sind (ADR-0023). */
+export const schalterAn = (schalter: string, suche: string = typeof location === 'undefined' ? '' : location.search): boolean =>
+  new URLSearchParams(suche).get(schalter) === '1';
+
+/** Die Nachbarregion hinter dieser Kante, sonst `null`. Ein Übergang mit Schalter gilt ohne ihn als Rand der Welt. */
+export function nachbarAn(region: Pick<Region, 'nachbarn'>, seite: Seite | null, suche?: string): string | null {
+  const n = seite ? region.nachbarn.find(x => x.seite === seite) : undefined;
+  return n && (!n.schalter || schalterAn(n.schalter, suche)) ? n.region : null;
+}
 
 /** Dieselbe Adresse, andere Region. Alle übrigen Schalter (`?weite=`, `?kampf=` …) bleiben. */
 export function adresseFuer(region: string, suche: string): string {

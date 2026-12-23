@@ -4,15 +4,16 @@
  */
 import { AnimationMixer, Group, Mesh, Quaternion, Vector3, type AnimationAction, type AnimationClip, type Object3D } from 'three';
 import { clone as klonSkelett } from 'three/addons/utils/SkeletonUtils.js';
-import { befallSchwund } from './befallschwund.js';
+import { befallSchwund, brichBefall } from './befallschwund.js';
 import { bauePfotenhalt, type Lauf } from './pfotenhalt.js';
 import { baueUmsehen } from './tierblick.js';
 
 /** D840: `?tierfein=1` zeigt die Tiere mit gebackenen Karten (`tools/tiere/*fein.mjs`). Vorgabe wird das erst nach Bildabnahme. */
 export const TIERFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tierfein') === '1';
 
-/** Eine Gangart gilt ab `ab` m/s; `weite` ist der Weg je Umlauf des Clips in Metern. */
-export interface Gangart { clip: string; ab: number; weite: number }
+/** Eine Gangart gilt ab `ab` m/s; `weite` ist der Weg je Umlauf des Clips in Metern.
+ *  D852 `streck`: Zwischen `von` und `bis` m/s mischt sie sich in einen Clip mit gleicher Fussfolge und grösserer Weite. Schneller heisst dann weiter springen, nicht öfter. */
+export interface Gangart { clip: string; ab: number; weite: number; streck?: { clip: string; weite: number; von: number; bis: number } }
 export interface Gelenkart {
   name: string;
   datei: string;
@@ -53,6 +54,24 @@ const klemme = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 let zaehler = 0;
 
+/** Zwei Meter Spiel an der Grenze, damit die Stufe nicht flackert. */
+const istFern = (d: number, fern: boolean, ab: number) => d > (fern ? ab - 2 : ab);
+/**
+ * D853: Nah- und Fernstufe für ein Tier, das nicht über `baueGelenktier` läuft (Kampfplatz). `d` ist der Abstand zur Kamera;
+ * mit `halten` bleibt die Stufe, wie sie ist: Kein Netz wechselt, während das Tier ausholt, zubeisst oder am Boden liegt.
+ */
+export function baueStufen(art: Gelenkart, wurzel: Object3D) {
+  const finde = (n: string) => { const o = wurzel.getObjectByName(n); if (!o) throw new Error(`Netz fehlt (${art.name}): ${n}`); return o; };
+  const nah = art.koerper.map(finde), weit = finde(art.koerper[0] + '_fern'), befall = finde('Befall'), befallWeit = finde('Befall_fern');
+  let fern = false;
+  return (d: number, halten: boolean, krank: boolean) => {
+    if (!halten) fern = istFern(d, fern, art.fernAb);
+    for (const o of nah) o.visible = !fern;
+    weit.visible = fern; befall.visible = krank && !fern; befallWeit.visible = krank && fern;
+    return fern;
+  };
+}
+
 export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: number, z: number) => number, befallen = true) {
   const objekt = new Group(), modell = klonSkelett(vorlage.scene);
   objekt.name = art.name; objekt.rotation.order = 'YXZ'; objekt.add(modell);
@@ -72,16 +91,18 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
     teile.Befall.visible = krank && !fern; teile.Befall_fern.visible = krank && fern;
   };
   zeige();
+  // Zerlegt wird beim Laden (rund 20 ms je Vorlage), nicht mitten im Spiel.
+  if (art.erwacht && befallen) brichBefall((teile.Befall as Mesh).geometry);
   const mixer = new AnimationMixer(modell), aktionen = new Map<string, AnimationAction>();
   for (const c of vorlage.animations) {
     const a = mixer.clipAction(c); a.play(); a.weight = 0; a.paused = true; aktionen.set(c.name, a);
   }
   const einfach: Gangart[] = [{ clip: 'Walk', ab: 0, weite: art.schritt }, ...(art.lauf ? [art.lauf] : [])], G = art.gaenge ?? { krank: einfach, gesund: einfach, rueck: null };
-  const gangclips = new Set([...G.krank, ...G.gesund, ...(G.rueck ? [G.rueck] : [])].map(g => g.clip));
+  const gangclips = new Set([...G.krank, ...G.gesund, ...(G.rueck ? [G.rueck] : [])].flatMap(g => (g.streck ? [g.clip, g.streck.clip] : [g.clip])));
   for (const n of ['Idle', 'Attack', 'Idle_HitReact_Left', 'Idle_HitReact_Right', 'Death', ...gangclips, ...[art.lauer, art.scheu, art.erwacht, art.spur?.geht, art.spur?.steht].filter(n => n !== undefined)]) if (!aktionen.has(n)) throw new Error(`Clip fehlt (${art.name}): ${n}`);
   let phase = 0, uhr = 0, tempo = 0, stufe = 0, scheu = false, rueckwaerts = false, nick = 0, roll = 0, neu = true;
   // Stehclip von aussen (`AmWasser`), Blickziel, Verwandlung nach der Reinigung.
-  let stand: string | null = null, standAb = 0, ort: { x: number; y?: number; z: number } | null = null, wandel = -1, schwund: ((anteil: number) => void) | null = null;
+  let stand: string | null = null, standAb = 0, ort: { x: number; y?: number; z: number } | null = null, wandel = -1, schwund: ReturnType<typeof befallSchwund> | null = null;
   const hals = (art.hals ?? []).map(n => { const o = modell.getObjectByName(n); if (!o) throw new Error(`Gelenk fehlt (${art.name}): ${n}`); return { o, ruhe: o.quaternion.clone() }; });
   const pfoten = art.laeufe ? bauePfotenhalt(objekt, art.laeufe) : null;
   const umsehen = baueUmsehen(Math.imul(++zaehler, 0x9e3779b1)), kopf = { gier: 0, nick: 0, nase: 0 };
@@ -99,12 +120,12 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
     });
   };
   const zuvor = { x: 0, z: 0 };
-  return {
+  const tier = {
     objekt,
     /** D845: Fällt der Befall während des Spiels weg, schüttelt sich das Tier und verliert ihn dabei; ein schon geheiltes Tier erscheint gleich ohne. */
     setzeBefall(an: boolean) {
       if (an === krank) return;
-      krank = an; schwund?.(1); schwund = null; wandel = !an && !neu && art.erwacht ? 0 : -1;
+      krank = an; schwund?.loese(); schwund = null; wandel = !an && !neu && art.erwacht ? 0 : -1;
       if (wandel < 0) zeige();
     },
     /** D845: Clip, in dem ein gesundes Tier steht, etwa `AmWasser`. Beginnt beim Setzen von vorn. */
@@ -114,7 +135,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
     /** D844: Geduckt stehen, auch geheilt (vor jemandem, den das Tier scheut). Ohne eigenen Clip bleibt es beim Stehen. */
     setzeScheu(an: boolean) { scheu = an; },
     /** Abstand zur Kamera in Metern. Der Übergang hat zwei Meter Spiel, damit er an der Grenze nicht flackert. */
-    setzeAbstand(d: number) { const f = d > (fern ? art.fernAb - 2 : art.fernAb); if (f !== fern) { fern = f; zeige(); } },
+    setzeAbstand(d: number) { const f = istFern(d, fern, art.fernAb); if (f !== fern) { fern = f; zeige(); } },
     /** `tat` mit `zeit` in Anteilen des Clips führt der Kampf; ohne Angabe entscheidet der Weg zwischen Stehen und Gehen. */
     zeichne(l: Readonly<Tierlage>, dt: number, tat?: string, zeit = 0, skala = 1) {
       const weg = neu ? 0 : Math.hypot(l.x - zuvor.x, l.z - zuvor.z), sprung = weg > .5;
@@ -127,18 +148,22 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
       const reihe = krank ? G.krank : G.gesund, nachHinten = geht && zurueck && !!G.rueck;
       stufe = zurueck ? 0 : reihe.reduce((s, g, i) => (tempo > g.ab * (stufe >= i ? .85 : 1) ? i : s), 0);
       const gang = nachHinten ? G.rueck! : reihe[stufe], kurz = art.gaenge && !krank && !stufe && !nachHinten ? klemme(tempo / VOLLER_SCHRITT, .3, 1) : 1;
+      const st = gang.streck, weit = st ? klemme((tempo - st.von) / (st.bis - st.von), 0, 1) : 0, weite = st ? gang.weite + (st.weite - gang.weite) * weit : gang.weite;
       // Der Rückwärtsgang beginnt immer mit demselben Lauf und endet nach einem Umlauf in der Ausgangsstellung.
       if (nachHinten && !rueckwaerts && geht) phase = 0; if (geht) rueckwaerts = nachHinten;
       if (!geht && scheu) rueckwaerts = false;
-      if (!sprung) phase = (phase + 1 + (zurueck && !nachHinten ? -1 : 1) * (weg / (gang.weite * kurz * skala)) % 1) % 1;
+      if (!sprung) phase = (phase + 1 + (zurueck && !nachHinten ? -1 : 1) * (weg / (weite * kurz * skala)) % 1) % 1;
       if (wandel >= 0) {
         const dauer = aktionen.get(art.erwacht!)!.getClip().duration; wandel += dt; const u = wandel / dauer;
-        if (!fern && u > .2) (schwund ??= befallSchwund(teile.Befall as Mesh))(1 - klemme((u - .2) / .6, 0, 1));
-        if (u >= 1) { wandel = -1; schwund?.(1); schwund = null; zeige(); }
+        if (!fern && u > .2) (schwund ??= befallSchwund(teile.Befall as Mesh, hoeheAn)).setze(1 - klemme((u - .2) / .6, 0, 1));
+        if (u >= 1) { wandel = -1; schwund?.setze(0); zeige(); }
       }
+      // Die Brocken fallen und liegen in Weltmassen; das Tier geht weiter, sie bleiben zurück.
+      if (schwund && !schwund.schritt(dt)) { schwund.loese(); schwund = null; }
       const steht = scheu && art.scheu ? art.scheu : (krank || scheu) && art.lauer ? art.lauer : wandel >= 0 ? art.erwacht! : stand ?? 'Idle';
       const ziel = tat ?? (geht ? gang.clip : steht);
       zielwert.clear(); zielwert.set(ziel, 1); if (!tat && geht && kurz < 1) { zielwert.set(ziel, kurz); zielwert.set('Idle', 1 - kurz); }
+      if (!tat && geht && st && weit) { zielwert.set(ziel, 1 - weit); zielwert.set(st.clip, weit); }
       if (!tat && art.spur && kopf.nase > .01) for (const [von, nach, tief] of [[art.gaenge?.gesund[0].clip, art.spur.geht, 1], ['Idle', art.spur.steht, .8]] as const) { const w = von && zielwert.get(von); if (von && w && nach !== stand) { zielwert.set(von, w * (1 - kopf.nase * tief)); zielwert.set(nach, w * kopf.nase * tief); } }
       // Eine Tat des Kampfes wirkt sofort nach ihrer Uhr, nur das Gewicht blendet.
       const schritt = neu ? 1 : Math.min(1, dt / (art.gaenge && !tat ? .25 : BLENDE));
@@ -180,6 +205,8 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
       pfoten?.halte(dt, geht, !tat && !sprung && !neu && !fern, skala);
       neu = false;
     },
-    loese() { mixer.stopAllAction(); mixer.uncacheRoot(modell); objekt.removeFromParent(); },
+    loese() { schwund?.loese(); schwund = null; mixer.stopAllAction(); mixer.uncacheRoot(modell); objekt.removeFromParent(); },
   };
+  objekt.userData.tier = tier;   // Griff für Messläufe über `window.__szene`
+  return tier;
 }

@@ -135,7 +135,7 @@ owns: *.ts, *.tsx
 | `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. |
 | `world/tierblick.ts` | D845 · Wohin ein gesundes Tier schaut, wenn es nichts zu tun hat: geradeaus, zur Seite, Nase am Boden. |
 | `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. |
-| `world/befallschwund.ts` | D845 · Befall fällt beim Reinigen Stück für Stück ab. |
+| `world/befallschwund.ts` | D845, D848 · Befall bricht beim Reinigen in Brocken ab, die fallen, liegen bleiben und nach 12 s einsinken. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
 | `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. |
 | `world/zurueckweichen.ts` | D844 · Ein Tier weicht vor einer Person einzelne Schritte zurück und behält sie im Blick. |
@@ -276,6 +276,9 @@ owns: *.ts, *.tsx
 | `ton/lagerton.ts` | D602 bindet den Lagerpegel auch ohne laufende Bildschleife an Gesamtlautstärke und Hintergrundschalter. Knistern und gedämpftes Murmeln an besetzten Wegelagern aus WebAudio. Der Kontext wird im Leerlauf vorbereitet und bei Eingabe entsperrt. `bildruhe=1` baut den Klanggraph bei Annäherung an ein hörbares Lager im Leerlauf auf. |
 | `ton/klanglage.ts` | D821: rein — Biomraster und Tageszeit → Pegel für Wind, Blätter, Wasser, Vögel, Grillen, Frösche; `Schrittzaehler` (Schrittfolge aus dem Weg). `../tests/klanglage.test.ts` |
 | `ton/umwelt.ts` | D821: Umgebungston und Schritte aus WebAudio, alle 60 ms aus `main.tsx`, ohne Bildtakt. Regler `lautstaerke-umgebung`. |
+| `ton/stuecklage.ts` | D824: rein — Nähe zur Felsmulde und Ereignisse des Wolfs (Heulen, Knurren, Hecheln, Ausgang). `../tests/stuecklage.test.ts` |
+| `ton/stueckklang.ts` | D824: die erzeugten Klänge des Stücks (Wolf, Reinigen, Dorf, Mulde), auch offline renderbar. |
+| `ton/stueckton.ts` | D824: Wolf im Kampf über den Effekte-Bus; meldet, ob die Tiere ringsum schweigen. |
 | `ton/untertitel.ts` | D821: Melder für Geräusch-Untertitel, je Zeile eine Sperrzeit. Anzeige `ui/Untertitel.tsx`. |
 | `spieler/bewegung.ts` | D412: Fall, Aufprall und Kälte, rein. `begrenzeFall` (Endgeschwindigkeit 53 m/s), `fallschaden` (am **Aufprall**, gleichwertige Höhe v²/2g: schadlos bis 4,5 m, tödlich ab 15 m, Rolle halbiert), `kaelteSchritt`/`kaelteLeben` (tiefes Wasser, Leben sinkt nach 4 min, leer nach 10; Ufer setzt zurück, Anzug hält an). Werte aus `../content/bewegung.json`; gibt Anteile zurück, weil es ausserhalb des Kampfs kein Leben gibt (`tests/bewegung.test.ts`). **D413:** `gerolltBeiLandung` (Rolltaste K in den letzten 0,3 s, gemerkt in `spieler/steuerung.ts` `rolleUm`), `koerperFolge` (tödlich im Kampf in der Welt = Niederlage über `kampfVorbei`, ohne Kampf = Aufwachen, auf dem Übungsplatz = Hinweis) |
 | `spieler/tempo.ts` | Gehen, Rennen, Schwerkraft, Absprung — an **einer** Stelle. **Seit D412** liest es Laufschritt, Rennen (8,5) und Klettertempo (1,0) aus `../content/bewegung.json` und reicht `BEWEGUNG` weiter; `?renntempo=7` schaltet zum Vergleich am M1 (nur Werte aus `laufen.rennenProbe`). Vorher standen dieselben Zahlen in `scenes/RegionsSzene.tsx`, im Ledger D18 und in `tools/masstab.ts`, und alle drei waren verschieden (G-66). Rein, damit die Werkzeuge sie importieren können |
@@ -298,7 +301,8 @@ owns: *.ts, *.tsx
 | `bewohner/bemerkungen.ts` | D862 · Was jemand im Vorbeigehen sagt. Rein. |
 | `bewohner/tageslauf.ts` | D862 · Fahrplan über den Tag und Aufenthalt zu jeder Sekunde. Rein. |
 | `bewohner/pruefung.ts` | D862 · Sackgassen, tote Verweise, unerreichbare Knoten; für `validate` und Test. Rein. |
-| `bewohner/geleit.ts` | D867 · Jemand geht ein Stück mit und redet dabei. Rein, noch nicht in der Szene. |
+| `bewohner/geleit.ts` | D867 · Jemand geht ein Stück mit und redet dabei; `nebenher` für jemanden auf gleicher Höhe (D870). Rein. |
+| `bewohner/fuehrung.ts` | D868–D870 · Wer nicht seinem Tag folgt: fester Platz mit Herantreten, Geleit. Rein; die Übergabe setzt `benutzeBewohner.ts`. |
 | `bewohner/gang.ts` | D864 · Schalter `BEWOHNER_AN`, `Tagesgang` je Figur, `LAGE` zwischen Szene und Oberfläche. |
 | `bewohner/benutzeBewohner.ts` | D864 · Einziger Anschluss für `main.tsx`: Uhr, Gespräch, Bemerkungen, Speichern. |
 | `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. |

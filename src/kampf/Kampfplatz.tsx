@@ -40,6 +40,7 @@ import {
 } from './echtzeit.js';
 import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
 import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
+import { neuerStueckKampf, taktStueckKlang } from '../ton/stueckton.js';
 import { drueckeReinigen, rolleImGriff, reinigenLage, GRIFF_MELDUNG } from './markengriff.js';
 import { kampfbericht, KREATUR_DER_ART, type Kampfbericht } from './kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from './kampfabschluss.js';
@@ -48,6 +49,7 @@ import { WACHCLIP, fuehreSatz, neuerSatz, wachBild, type Satz, type Wachbild } f
 import { useMarionette } from '../scenes/Marionette.js';
 import { useGelenktier } from '../scenes/Gelenktier.js';
 import { MOLCH, molchTat } from '../world/molch-bewegung.js';
+import { baueStufen, TIERFEIN } from '../world/gelenktier.js';
 import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
@@ -183,6 +185,8 @@ interface RigVorlage {
 interface Rig {
   /** D764: Netz des Befalls; ein gereinigtes Tier trägt es nicht mehr. */
   befall?: THREE.Object3D;
+  /** D853: Nah- oder Fernstufe nach Abstand zur Kamera, nur mit `tierfein`. Ersetzt `befall`. */
+  stufe?: ReturnType<typeof baueStufen>;
   stoff?: ReturnType<typeof baueKleiderfall>;
   mixer: THREE.AnimationMixer;
   aktion(name: string): THREE.AnimationAction | null;
@@ -659,12 +663,19 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     const material = (fell.material as THREE.MeshStandardMaterial).clone();
     obj.traverse(o => {
       if (!(o as THREE.SkinnedMesh).isSkinnedMesh) return;
-      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      // Fellkarten werfen keinen Schatten, wie in `gelenktier.ts`: Den Umriss trägt der Körper darunter.
+      o.castShadow = o.name !== 'Haare'; o.receiveShadow = true; o.frustumCulled = false;
       if (o.name.endsWith('_fern')) o.visible = false;
     });
     fell.material = material;
+    // D849: Haarkarten und Krallen liegen über dem Fell. Sie teilen seine Leuchtfarbe, sonst zeigt sich die Ansage nur in den Lücken.
+    if (obj.getObjectByName('Haare')) for (const n of ['Haare', 'Glanz', 'Fell_fern']) {
+      const o = obj.getObjectByName(n) as THREE.SkinnedMesh | undefined;
+      if (o?.isSkinnedMesh) { const m = (o.material as THREE.MeshStandardMaterial).clone(); m.emissive = material.emissive; o.material = m; }
+    }
     const rig = rigFuer(obj, v.clips);
     rig.befall = obj.getObjectByName('Befall');
+    if (TIERFEIN && kreatur === 'k7-wolf') rig.stufe = baueStufen(WOLF_IM_SPIEL, obj);
     return { obj, koerper: fell as THREE.SkinnedMesh | null, material, rig, setzeZeit: (_t: number) => {} };
   }
   const w = baueWindMaterial({ fell: kreatur === 'k7-wolf', amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6 });
@@ -728,7 +739,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   }, [figur, stand]);
   /** D427: zuletzt vertonter Schwung und Phase der Spielerin (Rolle beginnt, Schwung wird aktiv). */
   const tonZustand = useRef({ schwung: -1, phase: 'bereit' as Kaempfer['phase'] });
-  useEffect(() => { ladeKampfton(); }, []);
+  useEffect(() => { ladeKampfton(); neuerStueckKampf(); }, []);
   const ende = useRef<number | null>(null);
   /** D458: Standorte der Posenprobe (`?posenprobe=1`). */
   const probe = useRef<{ x: number; z: number; blick: number }[] | null>(null);
@@ -1012,7 +1023,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   const molchPlatz = aufstellung.indexOf('myzelmolch');
   const molch = useGelenktier(MOLCH, molchPlatz >= 0, hoeheAn);
   const lauf = useRef({ x: 0, y: 0, z: 0, kurs: 0, gang: 1, tempo: 1 });
-  useFrame((_, rohDt) => {
+  useFrame((r3f, rohDt) => {
     const p = ziel.current?.position;
     if (!p) return;
     const bewegung = freieEingabe?.();
@@ -1290,6 +1301,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       spieleKampfton({ art: 'schritt' }, s.werte.rolle.dauer * KAMPFTON.schrittNachRolle);
     }
     tz.phase = s.phase;
+    // D824: Ton zum Wolf (Heulen, Ansage, Griff, Ausgang).
+    if (zeichnung) taktStueckKlang(w.gegner.flatMap((g, i) => (zeichnung.puppen[i]?.art !== 'wolf' ? [] : [{ id: g.id, phase: g.phase,
+      leben: g.leben, lebenMax: g.werte.lebenMax, reinigung: g.reinigung ?? 0, ausgang: g.ausgang,
+      abstand: Math.hypot(g.x - s.x, g.z - s.z), griff: s.phase === 'reinigen' && w.marke?.ziel === g.id }])));
 
     // ---- Übungsplatz neu aufstellen
     // D187: In der Galerie fällt niemand — Leben zurück, bevor das Ende zählt.
@@ -1323,7 +1338,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const t0 = performance.now();
       w.gegner.forEach((g, i) => {
         zeichnung.puppen[i].gehalten = w.marke?.ziel === g.id;
-        zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s);
+        zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s, r3f.camera.position);
       });
       if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
         const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
@@ -1454,7 +1469,7 @@ function abgangWarten(pu: Puppe, g: Kaempfer, fein: boolean): number {
   return ABGANG.warten + (fein && pu.fein && g.ausgang === 'verschont' && RIG[pu.art]?.linien ? GEGNERBILD.abgang.aufgabeHalten : 0);
 }
 
-function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: number, z: number) => number, jetzt: number, dt: number, sp: Kaempfer): void {
+function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: number, z: number) => number, jetzt: number, dt: number, sp: Kaempfer, kamera: THREE.Vector3): void {
   g.y = hoeheAufFlaeche(feld, g.x, g.z);
   pu.gruppe.position.set(g.x, g.y, g.z);
   pu.gruppe.rotation.y = g.blick;
@@ -1708,6 +1723,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   }
   // Aufblitzen beim Treffer — 120 ms, über allem anderen.
   if (jetzt - pu.blitz < 120) m.emissive.copy(FARBE.treffer).multiplyScalar(0.9);
+  if (pu.rig?.stufe) m.emissive.multiplyScalar(GLUT_IM_FELL);
   if (pu.rig) {
     if (mitRig) spieleRigFein(pu, g, v, jetzt, dt, hoeheAn, sp);
     else {
@@ -1719,11 +1735,18 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
       }
       spieleRig(pu, g, v, jetzt, dt);
     }
-    if (pu.rig.befall) pu.rig.befall.visible = g.ausgang !== 'gereinigt';
+    // Während Ansage, Schlag und Zusammenbruch (auch unter dem Griff) bleibt die Stufe, wie sie ist.
+    if (pu.rig.stufe) pu.rig.stufe(kamera.distanceTo(pu.gruppe.position), g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'betaeubt', g.ausgang !== 'gereinigt');
+    else if (pu.rig.befall) pu.rig.befall.visible = g.ausgang !== 'gereinigt';
     pu.rig.stoff?.schritt(dt, pu.gruppe.position, pu.gruppe.rotation.y + pu.leib.rotation.y);
   }
 }
 const HANG = { hub: 0, nick: 0, roll: 0 };
+/**
+ * D799: Auf dem fein gezeichneten Fell (`tierfein`) deckt volles Leuchten die Haare zu, Kopf und Schulter werden eine Farbfläche.
+ * Die Ansage tragen dort Haltung, Bodenfächer und Richtungszeichen; das Leuchten färbt nur noch.
+ */
+const GLUT_IM_FELL = 0.35;
 
 /** D795: Der eigene Clip der Wachlinie — ausser sie zuckt im Stehen oder Gehen unter einem Treffer. */
 const wachJetzt = (pu: Puppe, g: Kaempfer, jetzt: number): Wachbild | null => (g.phase === 'bereit' && jetzt - pu.blitz < 450 ? null : pu.wach ?? null);

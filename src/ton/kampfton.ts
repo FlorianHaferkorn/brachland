@@ -158,6 +158,12 @@ function lade(datei: string): void {
     .catch(() => { puffer.set(datei, 'fehlt'); });
 }
 
+/** D824: Ausgang des Effekte-Busses für erzeugte Klänge; `null`, solange der Ton nicht entsperrt ist. */
+export function effekteAusgang(): { ctx: AudioContext; bus: AudioNode } | null {
+  const c = kontext();
+  return c && bus && c.state === 'running' ? { ctx: c, bus } : null;
+}
+
 /** Alle Dateien vorladen — beim Betreten des Kampfplatzes, damit der erste Hieb nicht stumm bleibt. */
 export function ladeKampfton(): void {
   if (!kontext()) return;

@@ -1107,7 +1107,9 @@ function App() {
       if (!sieg) nachNiederlage(zusatz, zusatz || 'Du hast dich zurückgezogen.');
       else {
         sichereFolgen();
-        setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.'
+        setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt
+          // D798: Der Wolf der Mulde geht mit, statt im Revier zu bleiben.
+          ? alt.wild.id === STUECK?.wolf.id ? 'Das Tier ist gereinigt.' : 'Das Tier ist gereinigt und bleibt im Revier.'
           : funde(material) ? `Du nimmst: ${funde(material)}.` : null);
       }
       return;
@@ -1600,7 +1602,8 @@ function App() {
 
   const nimmAuftrag = useCallback((id: string) => {
     const aktuell = standRef.current;
-    if (!aktuell) return;
+    // Ein zweiter Klick vor dem Neuzeichnen darf nichts zurücksetzen (D887).
+    if (!aktuell || aktuell.auftraege[id]) return;
     sichere({ auftraege: { ...aktuell.auftraege, [id]: 'angenommen' } });
     setHinweis(null);
     setQuittung({ text: `Auftrag angenommen: ${AUFTRAEGE.find(a => a.id === id)?.titel ?? id}` });
@@ -1609,7 +1612,8 @@ function App() {
   /** Belohnung abholen. Erst hier ist ein Auftrag zu Ende — nicht beim letzten Schlag. */
   const holeAuftrag = useCallback((id: string) => {
     const aktuell = standRef.current;
-    if (!aktuell) return;
+    // Ein zweiter Klick vor dem Neuzeichnen darf nicht noch einmal auszahlen (D887).
+    if (!aktuell || aktuell.auftraege[id] !== 'angenommen') return;
     const a = AUFTRAEGE.find(x => x.id === id);
     if (!a) return;
     const beutelNeu = { ...aktuell.beutel };
@@ -1625,7 +1629,7 @@ function App() {
 
   /** Bewohner mit Tageslauf und Gespräch (D864, `?bewohner=1`). Alles Weitere in `src/bewohner/`. */
   const meter = useMemo(() => (welt ? (ll: readonly [number, number]) => nachMetern([ll[0], ll[1]], welt.bbox) : undefined), [welt]);
-  const bewohner = benutzeBewohner({ stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
+  const bewohner = benutzeBewohner({ muldeWeg, imKampf: begegnung !== null || regentKampf !== null || !!weltKampf, stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
     still: menuepause || begegnung !== null || regentKampf !== null || !!weltKampf || KAMPFPLATZ, sichere, nimmAuftrag, holeAuftrag, onEnde: schliesseOrtsfenster });
   gespraechEnde.current = bewohner.schliesse;
   const eimer = benutzeEimer({ eimer: stand?.eimer, fragmente: stand?.fragmente, auftrag: STUECK ? stand?.auftraege[STUECK.auftrag.id] : undefined,
@@ -1720,7 +1724,7 @@ function App() {
     const takt = window.setInterval(() => {
       const jetzt = performance.now(), dtS = (jetzt - letzte) / 1000;
       letzte = jetzt;
-      taktUmwelt({ raster, position: spielerRef.current?.position, tageszeit: tageszeitRef.current, still: tonStill.current, dtS });
+      taktUmwelt({ raster, position: spielerRef.current?.position, tageszeit: tageszeitRef.current, still: tonStill.current, dtS, region: AKTIVE_REGION });
     }, 60);
     return () => window.clearInterval(takt);
   }, [welt]);

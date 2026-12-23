@@ -9,6 +9,7 @@
  */
 import brutmutter from '../../content/regenten/brutmutter.json';
 import flussvater from '../../content/regenten/flussvater.json';
+import werksleib from '../../content/regenten/werksleib.json';
 import { vorkommenSaatId } from '../world/vorkommen-id.js';
 import type { Taten } from './auftraege.js';
 import { mitAufnahmen } from './aufnahmebruecke.js';
@@ -16,7 +17,7 @@ import { fahlmoosAuftragstaten } from './fahlmoos-heilweg.js';
 import { wildZustand } from './heilung.js';
 import { oentalAuftragstaten } from './oental-wegtext.js';
 
-const REGENT_DER_REGION = new Map([brutmutter, flussvater].map(r => [r.region, r]));
+const REGENT_DER_REGION = new Map([brutmutter, flussvater, werksleib].map(r => [r.region, r]));
 
 /** Die Taten selbst, um Altstände ergänzt. Hieran hängen Fähigkeiten wie der Gleiter, nicht an der Auftragssicht darunter. */
 export function tatenAus(region: string, stand: Partial<Taten>): Taten {

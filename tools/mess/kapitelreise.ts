@@ -37,6 +37,8 @@ interface Schritt {
   wolf?: 'reinigen' | 'toeten';
   /** D809: Diesen Ausgang müssen die Worte am Ort widerspiegeln. */
   ausgang?: 'getoetet' | 'gereinigt';
+  /** D799: gehen statt rennen, damit der volle Eimer voll bleibt. */
+  langsam?: boolean;
 }
 const { values: wahl } = parseArgs({ options: {
   weg: { type: 'string' }, dist: { type: 'string', default: 'dist' }, sekunden: { type: 'string', default: '270' },
@@ -97,6 +99,7 @@ const warte = (seite: Page, passt: (f: any[]) => boolean, text: string) => warte
 
 /** Der Stand sichert die Position verzögert. Nach einem Lauf gilt deshalb die schon gebundene Figur weiter. */
 let gebunden: any = null;
+let gehend = false;
 async function bindeFigur(seite: Page) {
   if (gebunden && await gebunden.evaluate((o: any) => o.parent === (window as any).__szene && o.visible).catch(() => false)) return gebunden;
   const stand = await spiel(seite);
@@ -126,7 +129,7 @@ async function laufe(seite: Page, ziel: Punkt, radius: number, fertig: (p: any) 
   let weg: Punkt[] = [], nr = 1;
   const taste = async (an: boolean) => {
     if (w === an) return;
-    if (an) { await seite.keyboard.down('Shift'); await seite.keyboard.down('w'); }
+    if (an) { if (!gehend) await seite.keyboard.down('Shift'); await seite.keyboard.down('w'); }
     else { await seite.keyboard.up('w'); await seite.keyboard.up('Shift'); }
     w = an;
   };
@@ -237,7 +240,9 @@ async function redeMit(seite: Page, dialog: any, id: string, s: Schritt) {
   await dialog.waitFor({ state: 'hidden' });
   for (const [liste, ziel] of [[s.annehmen, 'angenommen'], [s.abschliessen, 'abgeholt']] as const)
     for (const a of liste ?? []) await warte(seite, ([h]) => h?.spiel.auftraege[a] === ziel, ziel + ' ' + a);
-  melde('Gedächtnis', (await spiel(seite)).bewohner?.je?.[id]?.merker ?? {});
+  const danach = await spiel(seite);
+  melde('Gedächtnis', danach.bewohner?.je?.[id]?.merker ?? {});
+  if (danach.eimer) melde('Eimer', danach.eimer);
 }
 
 async function rede(seite: Page, id: string, s: Schritt) {
@@ -272,6 +277,7 @@ async function rede(seite: Page, id: string, s: Schritt) {
 }
 
 async function fuehre(seite: Page, s: Schritt) {
+  gehend = !!s.langsam;
   const region = (await spiel(seite)).region as string;
   await stelleWelt(region);
   if (s.gehe) {

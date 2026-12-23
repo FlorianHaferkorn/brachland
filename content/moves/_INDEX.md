@@ -54,6 +54,7 @@ Deshalb tragen fast alle Moves das Element ihrer Linie — Fremdelement-Moves ko
 | K7 (Zuchtlinie) | `haltebiss` normal · `kuehlrippen` utility · `reifriss` normal · `sterilgang` utility |
 | Flussvater (Regent) | `stauwelle` schwer · `schlickgriff` normal · `klaerstrom` schwer · `wehrschlag` normal |
 | Brutmutter (Regent, D246) | `giftbiss` normal · `brutwaerme` leicht · `gelegeteppich` normal · `moorflut` schwer |
+| Werksleib (Regent, D886) | `glutatem` schwer · `schwelbrand` leicht · `ascheregen` utility · `kesselschlag` normal · `deponiegas` normal. Die ersten drei sind die einzigen Brand-Moves im Bestand |
 
 ## Abweichungen vom Move-System v1
 
