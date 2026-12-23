@@ -20,7 +20,7 @@ index ae36e39f958a79b2999a75ca6e4310447d5fcf20..aedc379b8e3cc66da917c1ddfea20b2b
  | `kampfton.json` | D427: **Kampfton** — elf Bänder (Schwung leicht/schwer, Treffer Fell/Rinde/Stoff/Metall, Block, Parade, Rolle, Schritt, Griff) mit je 2–3 Dateien unter `../public/ton/kampf/`, Grundpegel und Streuung (± Pegel, ± Halbtöne); Oberfläche je Gegner (Tiere Fell, Wurzelkeiler und Übungspfosten Rinde, Menschen und Spielerin Stoff, gedeckte Linie Metall — Setzung), Pegel erlittener Treffer nach Schaden, Abspielrate 0,6–1,6. Tonhöhe und Pegel nach Masse aus `gewicht.json` `ton`. Schema `Kampfton`; `validate` prüft Datei und Herkunft. Gelesen von `../src/ton/kampfton.ts` |
  | `gewicht.json` | D420: **Gewicht spürbar machen — nur Darstellung, kein Kampfwert.** Physik des Schlags (Leistung 600 W, Zweihand ×1,4, Bogen 120°, Stossweg 0,6 m, Bremsmoment 60 N·m, Unterarm 0,3 m — Überschläge), Körper je Waffe (Klinge, Axt, Saufeder aus dem Baukasten-Referenzbau; Hirschfänger, Langes Messer aus dem Modell D414), Massen der Gegner (Jagdverband), Trefferstopp 30–120 ms nach Impuls, Kamerastoss, Reaktion (Δv = J/m), Ton, Halt im Clip. Jeder Block `real`/`warum`/`quelle`. Schema `Gewicht`, gelesen von `../src/kampf/gewicht.ts`; im Spiel noch nicht verdrahtet |
 diff --git a/content/belegung.json b/content/belegung.json
-index ea56d1bc1057f50150def6e83ef930582e7afb2a..3f09b604bdcec9e78a4fcf82d484a852f210f162 100644
+index 4bd3f78767186b6873eaaca029d917620b5b56ba..4d55a281a83ac6a211148de5b4d0bc4c6cf78983 100644
 --- a/content/belegung.json
 +++ b/content/belegung.json
 @@ -28,7 +28,7 @@
@@ -84,28 +84,30 @@ index 7e89e6f21056942f4d6b06f0ccaf690ecca86785..f1527e0b1626ae285147b4635ac1e045
    "bemerkungen": [
      {
 diff --git a/content/bewohner/dorf-schmied.json b/content/bewohner/dorf-schmied.json
-index 1730c34de2b2b4bfa8f8000fed050c6489d58777..ed358a2e694930b3986e94629388e8102e924d2f 100644
+index 1730c34de2b2b4bfa8f8000fed050c6489d58777..5c62f8d8116023a5309a120aa4ef8e7ce9da685f 100644
 --- a/content/bewohner/dorf-schmied.json
 +++ b/content/bewohner/dorf-schmied.json
-@@ -1,6 +1,8 @@
+@@ -1,6 +1,9 @@
  {
    "id": "dorf-schmied",
    "ort": "dorf-schmied",
 +  "gespraech": "schmiedin",
 +  "fenster": true,
++  "drinnen": true,
    "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
    "bemerkungen": [
      {
 diff --git a/content/bewohner/dorf-wirt.json b/content/bewohner/dorf-wirt.json
-index e4e7e22705d6b36ae21f98f5380b36f86f73be18..e8a9fa242ea6324ae27c8e01a9639b3124e6abcf 100644
+index e4e7e22705d6b36ae21f98f5380b36f86f73be18..5712a72dc9655745b0dc721e495760883ba0c9c2 100644
 --- a/content/bewohner/dorf-wirt.json
 +++ b/content/bewohner/dorf-wirt.json
-@@ -1,6 +1,8 @@
+@@ -1,6 +1,9 @@
  {
    "id": "dorf-wirt",
    "ort": "dorf-wirt",
 +  "gespraech": "wirt",
 +  "fenster": true,
++  "drinnen": true,
    "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
    "bemerkungen": [
      {
@@ -136,14 +138,14 @@ index 0000000000000000000000000000000000000000..7de1e5f0de0f9349853b62a50f60d4ac
 +  "stand": "D919, 23.12.2026: nur das Auftragsgespräch; Tageslauf und Bemerkungen fehlen noch."
 +}
 diff --git a/content/gespraeche/FORMAT.md b/content/gespraeche/FORMAT.md
-index 521b0e2340b6cc65b3a1e545d2c23e8b2ad66b84..f0e1c49a6d1941a2805a91eb28bd3766c95e9601 100644
+index 521b0e2340b6cc65b3a1e545d2c23e8b2ad66b84..81944faa53c71cee08432c753cce3ccce374d609 100644
 --- a/content/gespraeche/FORMAT.md
 +++ b/content/gespraeche/FORMAT.md
 @@ -4,6 +4,7 @@ Zwei Dateien je Bewohner, kein Code. Lauffähiges Muster: `../../tests/vorlagen/
  
  1. `content/bewohner/<id>.json`: Plätze, Fußwege, Tagesabläufe, Bemerkungen. `ort` ist die ID aus `content/orte/` (`art: bewohner`).
  2. `content/gespraeche/<id>.json`: das Gespräch. `gespraech` in der ersten Datei nennt seine ID.
-+   `fenster: true` dort heißt: Passt kein Einstieg außer dem letzten, öffnet das Ortsfenster (D919). Nötig, sobald er Aufträge vergibt oder tauscht.
++   `fenster: true` dort heißt: Passt kein Einstieg außer dem letzten, öffnet das Ortsfenster (D919). Nötig, sobald er Aufträge vergibt oder tauscht. `drinnen: true` zeigt dabei seine Stube.
  3. Beide Dateien in die Tabelle ihres `_INDEX.md` eintragen, dann `npm run validate` und `tests/bewohner.test.ts`.
  
  ## Gespräch
@@ -246,20 +248,34 @@ index a71454871887f8d3dda97a698495ae65f39a8847..61719c33aa5def8b9e65b19e3af121c4
  /** Den Bewohner ansprechen. Er antwortet immer, und sei es mit einer Geste. */
  export function beginne(d: Gespraech, augenblick: Augenblick): Schritt {
    const a = { ...augenblick, bezuege: d.bezuege };
+diff --git a/src/bewohner/pruefung.ts b/src/bewohner/pruefung.ts
+index 2f7d94914a79eb2317af17631e2cddfb0a9659c9..5996caaa8f594ca87a274bcc6c1cda309956421b 100644
+--- a/src/bewohner/pruefung.ts
++++ b/src/bewohner/pruefung.ts
+@@ -78,6 +78,7 @@ export function pruefeBewohner(x: Bewohner, b: Bestand): string[] {
+   const fehler: string[] = [], melde = (t: string) => fehler.push(`${x.id} · ${t}`);
+   const g = x.gespraech ? b.gespraeche.get(x.gespraech) : undefined;
+   if (b.orte.get(x.ort)?.art !== 'bewohner') melde(`Ort „${x.ort}“ ist kein Bewohner`);
++  if ((x.fenster || x.drinnen) && !x.gespraech) melde('`fenster` und `drinnen` brauchen ein Gespräch');
+   if (x.gespraech && !g) melde(`Gespräch „${x.gespraech}“ fehlt`);
+   const merker = g && new Set(Object.keys(g.merker));
+   for (const [i, f] of x.bemerkungen.entries()) {
 diff --git a/src/data/schema.ts b/src/data/schema.ts
-index 51d2e3019704a92f9d9d56d871d873bdef915a6a..0f01f37f6afd06bedd4a921abab481bf61b4bf19 100644
+index 51d2e3019704a92f9d9d56d871d873bdef915a6a..6d81c1150dc3daf33fb8f8a2ae6f3491d22c4f59 100644
 --- a/src/data/schema.ts
 +++ b/src/data/schema.ts
-@@ -791,6 +791,8 @@ export const Bewohner = z.object({
+@@ -791,6 +791,10 @@ export const Bewohner = z.object({
    ort: z.string(),
    /** Ohne Gespräch und Tageslauf bleibt der Bewohner, wie er war, und lässt nur Bemerkungen fallen. */
    gespraech: z.string().optional(),
 +  /** D919: Passt kein Einstieg außer dem letzten, öffnet das Ortsfenster mit Aufträgen und Tausch. Im Stück immer. */
 +  fenster: z.boolean().optional(),
++  /** D919: Das Gespräch findet in seiner Stube statt (`Ort.innen`), nicht vor der Tür. */
++  drinnen: z.boolean().optional(),
    stand: z.string().describe('Herkunft der Figur und Annahmen'),
    /** Schritttempo in m/s mit leeren und mit vollen Händen. */
    tempo: z.object({ leer: z.number().min(.5).max(1.8), beladen: z.number().min(.5).max(1.5) }).strict().default({ leer: 1.2, beladen: .9 }),
-@@ -2070,6 +2072,7 @@ export const Kleintiere = z.object({
+@@ -2070,6 +2074,7 @@ export const Kleintiere = z.object({
    schrecktempo: z.number().positive().describe('m/s; wer schneller herankommt, schreckt das Tier auf'),
    beruhigungS: z.number().positive(),
    dauerS: z.number().positive().describe('so lange hält die Marke'),
@@ -267,7 +283,7 @@ index 51d2e3019704a92f9d9d56d871d873bdef915a6a..0f01f37f6afd06bedd4a921abab481bf
  }).strict();
  
  /**
-@@ -2297,6 +2300,17 @@ export const GegnerDaten = z.object({
+@@ -2297,6 +2302,17 @@ export const GegnerDaten = z.object({
    .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
  export type GegnerDaten = z.infer<typeof GegnerDaten>;
  
@@ -810,7 +826,7 @@ index ec655596e9996b6ff5f652c92c3a22452b7f4b27..48283b48030e71c6c0c8b079230235f5
  
  /** Gehaltene Tasten werden nach Wechsel oder Fokusverlust erst mit einem neuen Druck scharf. */
 diff --git a/src/main.tsx b/src/main.tsx
-index 0b5b87ddf742f9e5c6b25de19d27a85cb059e8ae..f6ce1601f29b527ec060a181f45b9cf249accdd1 100644
+index d3637617de32741ec6649a61da94128827cb2a52..1821d4bb1dcf0d92e322ee34a1a54b49347afcfa 100644
 --- a/src/main.tsx
 +++ b/src/main.tsx
 @@ -29,9 +29,9 @@ import { Stockanzeige } from './ui/Stockanzeige.js';
@@ -1189,6 +1205,15 @@ index 0b5b87ddf742f9e5c6b25de19d27a85cb059e8ae..f6ce1601f29b527ec060a181f45b9cf2
            {kleintierangebot && (
              <button ref={kleintierknopf} type="button" disabled={kleintier.anzeige.lage !== 'bereit'} onClick={kleintier.greife}
                className="brach-knopf haupt" style={{
+@@ -2371,7 +2498,7 @@ function App() {
+           {bewohner.offen && innenOrt && <Gespraech ref={ortdialog} gespraech={bewohner.offen}
+             onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
+           {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
+-          {!bewohner.offen && innenOrt?.innen && <Stube ort={innenOrt} tageszeit={tageszeit} spindOffen={spind?.offen} />}
++          {(!bewohner.offen || BEWOHNER.get(bewohner.offen.id)?.drinnen) && innenOrt?.innen && <Stube ort={innenOrt} tageszeit={tageszeit} spindOffen={spind?.offen} />}
+           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
+             reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
+             onSchliessen={schliesseOrtsfenster} />}
 @@ -2391,7 +2518,7 @@ function App() {
                beutel={TECHNIKEN_AN ? { ...stand.beutel, einsicht: freieEinsicht(stand, EINSICHTQUELLEN) } : stand.beutel}
                waffenStufen={stand.waffenStufen ?? KEINE_STUFEN} fehlt={fehlt}
@@ -1625,7 +1650,7 @@ index 225028a1122fa16cb62998bb7e6f05c28f847f9a..2d4ce265aa3ae5acb9122a3ab0cc98b9
  | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
  | `testlauf_test.py` | D880, D892: Der Prüflauf verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
 diff --git a/tests/fahlmoos-nordhang-eiprobe.test.ts b/tests/fahlmoos-nordhang-eiprobe.test.ts
-index 56557cbb1b519854eb5073e30a8f70523aa924de..91a7b56138e740f27d33f5be30c3b6758f326d12 100644
+index 061051cd0205c947bbbfe6fd6c8f9802bba87c1b..405e492402ba7f268f5e5a7983045990c964b4e8 100644
 --- a/tests/fahlmoos-nordhang-eiprobe.test.ts
 +++ b/tests/fahlmoos-nordhang-eiprobe.test.ts
 @@ -28,6 +28,7 @@ import { kampfbericht } from '../src/kampf/kampfende.js';
@@ -1646,7 +1671,7 @@ index 56557cbb1b519854eb5073e30a8f70523aa924de..91a7b56138e740f27d33f5be30c3b675
      starteWeltkampf: (daten: { aufstellung: GegnerArt[] }) => { aufstellung = daten.aufstellung; return true; },
    });
 diff --git a/tests/fahlmoos-ressourcen.test.ts b/tests/fahlmoos-ressourcen.test.ts
-index 91adf6ac25688240c99eb8d983081a1aec93bc38..3d4a9ec9a44494d5c91d9d6e29e11accd66d671b 100644
+index ce856d31d338e4da0b8b24f0581487e47ad31b47..d008ea9594463323752b033ac834259fc863505b 100644
 --- a/tests/fahlmoos-ressourcen.test.ts
 +++ b/tests/fahlmoos-ressourcen.test.ts
 @@ -21,6 +21,7 @@ import { drueckeReinigen, reinigenLage } from '../src/kampf/markengriff.js';
@@ -1694,7 +1719,7 @@ index 4f7dc61701664b1baf3c700a19bad9a8cf71ed8b..a9d112d128e99f91e274bb1c0a25113e
 +  assert.deepEqual([naechsteWaffe('klinge', ohne), naechsteWaffe('klinge', ['axt']), naechsteWaffe('axt', ['speer']), naechsteWaffe('klinge')], ['klinge', 'speer', 'klinge', 'axt']);
 +});
 diff --git a/tests/gespraeche-auftraege.test.ts b/tests/gespraeche-auftraege.test.ts
-index 1924a358f9d9660b1c1e3ffe8f178ea00d6eb19b..0d7224853c39c2bedb0537451e72c6e3fdd2278f 100644
+index 7a2ad189ac8a28198c3344b697de9e9008e0b8c1..67e56cda35bef72a93e6c62136fd1e0fad7e0a3b 100644
 --- a/tests/gespraeche-auftraege.test.ts
 +++ b/tests/gespraeche-auftraege.test.ts
 @@ -2,9 +2,9 @@
@@ -1708,8 +1733,8 @@ index 1924a358f9d9660b1c1e3ffe8f178ea00d6eb19b..0d7224853c39c2bedb0537451e72c6e3
 +import { antworte, beende, beginne, hatAnliegen, type Schritt } from '../src/bewohner/gespraech.js';
  import type { Augenblick } from '../src/bewohner/bedingungen.js';
  
- const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
-@@ -52,3 +52,14 @@ test('Der Wirt hat vor sechs zu, die Alte zählt bei Tag: nachts gilt das Ortsfe
+ /** Uhrzeit eines neuen Spiels, aus der Quelle gelesen, damit eine Änderung dort hier auffällt. */
+@@ -56,3 +56,14 @@ test('Der Wirt hat vor sechs zu, die Alte zählt bei Tag: nachts gilt das Ortsfe
    for (const [id, quest] of LISTE.filter(([x]) => x === 'wirt' || x === 'alte'))
      assert.equal(beginne(Gespraech.parse(lies(`content/gespraeche/${id}.json`)), lage(quest, { tag: .9 })).lauf!.knoten, 'still');
  });

@@ -31,10 +31,10 @@ Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200
 ## Paket 39 — Sieben Gespräche, die zu Aufträgen führen (D919), 23.12.2026
 
 **Commit:** Betreff „D919“. Ohne den Patch ändert sich im Spiel nichts; mit ihm nur unter `?bewohner=1`.
-**Was sich ändert:** `content/gespraeche/` hat jetzt Wirt, Schmiedin, Tremmel, die Alte, Bursche, Förster und Wart. Der [Patch](patches/cloud-einbau.patch) verknüpft sie und führt am Bewohner das Feld `fenster` ein: Das Gespräch kommt einmal, solange der Auftrag offen ist, sonst öffnet das Ortsfenster. Im Stück gilt immer das Ortsfenster. Tremmel und Wart bekommen dafür eine Datei in `content/bewohner/`.
+**Was sich ändert:** `content/gespraeche/` hat jetzt Wirt, Schmiedin, Tremmel, die Alte, Bursche, Förster und Wart. Der [Patch](patches/cloud-einbau.patch) verknüpft sie und führt am Bewohner das Feld `fenster` ein: Das Gespräch kommt einmal, solange der Auftrag offen ist, sonst öffnet das Ortsfenster. Im Stück gilt immer das Ortsfenster. Wirt und Schmiedin reden in ihrer Stube (`drinnen`), die anderen draußen. Tremmel und Wart bekommen dafür eine Datei in `content/bewohner/`.
 **Geprüft:** Ein Test geht jeden möglichen Gesprächsverlauf durch: Jeder endet, jede Zusage nimmt genau den richtigen Auftrag an, jede Figur lässt sich auch ablehnen. Im Browser mit Patch beim Wirt durchgespielt: Zusage steht im Spielstand, beim zweiten Ansprechen kommt das Ortsfenster, keine Fehlermeldung. Dabei fiel auf, dass sein Gespräch erst ab 7:12 Uhr galt, ein neues Spiel aber um 6:15 Uhr beginnt; behoben und im Test. `make check` grün, mit und ohne Patch.
 **Nicht geprüft:** Aussehen, Kamera und Tempo der Gespräche; ob sie sich gut lesen, wenn Zeile für Zeile weitergeklickt wird.
-**Berührte fremde Dateien (nur im Patch):** `src/bewohner/gespraech.ts`, `src/bewohner/benutzeBewohner.ts`, `src/data/schema.ts`, `content/bewohner/`, `tests/stueck.test.ts`.
+**Berührte fremde Dateien (nur im Patch):** `src/bewohner/gespraech.ts`, `src/bewohner/benutzeBewohner.ts`, `src/bewohner/pruefung.ts`, `src/data/schema.ts`, `src/main.tsx` (eine Bedingung an der Stube), `content/bewohner/`, `tests/stueck.test.ts`.
 **Am M1 zu prüfen (nach dem Einspielen, `?bewohner=1`):**
 1. Neues Spiel, bei Tag zum Wirt, „Ansprechen“: Es kommt das Gespräch mit der Jacke. „Ich gehe hin.“ wählen, im Heft steht „Was der Tresen weiß“.
 2. Den Wirt noch einmal ansprechen: Es kommt das gewohnte Ortsfenster mit Aufträgen.
@@ -46,7 +46,7 @@ Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200
 
 **Commit:** Betreff „D918“ (zwei Commits). Wirkt sofort, kein Schalter: Flo hat den Ton am 23.12.2026 freigegeben (A-80).
 **Was sich ändert:** Rund 90 Dateien in `content/`: Fundstücke, Orte bei Tag und Abend, Wanderfiguren, 37 von 41 Aufträgen, die zwölf Bilder der Enden. IDs, Ziele, Codes und Hinweise sind gleich. Texte der Wanderfiguren dürfen 400 statt 240 Zeichen haben.
-**Geprüft:** `make check` grün. Ein unabhängiger KI-Leser fand 20 Punkte, darunter verlorene Weghinweise und Kühe, die es im Spiel nicht gibt; alle eingearbeitet oder bewusst anders gelöst. Kein Mensch hat alle Texte gelesen.
+**Geprüft:** `make check` grün. Ein unabhängiger KI-Leser fand in Orten, Fundstücken, Wanderfiguren und Enden 20 Punkte, darunter verlorene Weghinweise und Kühe, die es im Spiel nicht gibt; alle eingearbeitet oder bewusst anders gelöst. Kein Mensch hat alle Texte gelesen.
 **Nicht geprüft:** ob längere Texte im Ortsfenster gut aussehen.
 **Berührte fremde Dateien:** keine. Fünf Wegtext-Tests erwarten jetzt Landmarken statt Himmelsrichtungen; geprüft wird weiter jeder Wegpunkt.
 **Am M1 zu prüfen:**
