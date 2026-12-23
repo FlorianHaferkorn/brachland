@@ -25,10 +25,15 @@ export function stueckausgang(s: Stueck, stand: Stueckstand): Stueckausgang | nu
   return s.auftrag.ziel.art === 'finde' && stand.fragmente.includes(s.auftrag.ziel.fragment) ? 'umgangen' : null;
 }
 
+const uebergeben = (s: Stueck, stand: Stueckstand): boolean => stand.auftraege?.[s.auftrag.id] === 'abgeholt'
+  || stand.bewohner?.je[s.auftrag.geber]?.merker['wolf-rein'] !== undefined;
+
 /** Was ein Bewohner nach der Rückkehr sagt. Wer zum Ausgang nichts zu sagen hat, behält seinen Ortstext. */
 export function stueckstimme(s: Stueck, stand: Stueckstand, ort: string, tag: number): string | undefined {
   const ausgang = stueckausgang(s, stand), stimme = s.rueckkehr[ort];
   if (!ausgang || !stimme) return undefined;
+  // Vom Wolf am Bach redet erst jemand, wenn die Magd dort war: Vorher ist er noch unterwegs, und sein Aufstehen fehlt (D871).
+  if (ausgang === 'gereinigt' && !uebergeben(s, stand)) return undefined;
   const erst = ausgang === 'getoetet' ? stimme.getoetetErstNach : undefined;
   if (erst) {
     const t = stand.bewohner?.je[erst.bei]?.merker[erst.merker];
@@ -47,12 +52,34 @@ export function muldeVerlassen(s: Stueck, stand: Stueckstand, abstandZurMulde: n
 export interface Stuecktier { id: string; kreatur: string; stufe: number; ort: [number, number]; blick: number; /** Am Bach bleibt er, wo er ist (D868). */ ruht?: true }
 
 /**
+ * D871: Zwei Zeitpunkte. `verlassen`: Der Spieler ist von der Mulde weg, dann stellen sich die Leute am Bach um, außer
+ * Sicht. `wolfDa`: Der Gereinigte ist ihm nachgegangen und sitzt an seinem Platz. Dazwischen wartet die Übergabe.
+ */
+export interface Muldenstand { verlassen: boolean; wolfDa: boolean }
+export const MULDE_ANFANG: Muldenstand = { verlassen: false, wolfDa: false };
+
+/**
+ * Ein Takt. `folgt`: Der Wolf ist gerade unterwegs. `geladen`: der erste Blick auf einen geladenen Stand. Wer den Spieler
+ * fern der Mulde absetzt, setzt auch den Wolf an seinen Platz; gesehen hat es niemand.
+ */
+export function muldenschritt(s: Stueck, stand: Stueckstand, m: Muldenstand, abstandZurMulde: number,
+  { folgt, geladen }: { folgt: boolean; geladen: boolean }): Muldenstand {
+  const verlassen = m.verlassen || muldeVerlassen(s, stand, abstandZurMulde);
+  const wolfDa = m.wolfDa || (verlassen && (geladen || !folgt));
+  return verlassen === m.verlassen && wolfDa === m.wolfDa ? m : { verlassen, wolfDa };
+}
+
+/** Gereinigt, aber noch auf dem Weg, und die Magd hat ihn noch nicht gesehen: So lange beginnt die Übergabe nicht. */
+export const wolfUnterwegs = (s: Stueck, stand: Stueckstand, wolfDa: boolean): boolean =>
+  !wolfDa && stueckausgang(s, stand) === 'gereinigt' && !uebergeben(s, stand);
+
+/**
  * Wer wo steht. Der Gereinigte folgt dem Träger der Klammer an den Bach. Ist der Wolf tot, hält niemand mehr auf, was von
  * oben kommt. Den Toten selbst nimmt die Szene über `besiegt` heraus.
  */
-export function stuecktiere(s: Stueck, stand: Stueckstand, verlassen: boolean): Stuecktier[] {
+export function stuecktiere(s: Stueck, stand: Stueckstand, { verlassen, wolfDa }: Muldenstand): Stuecktier[] {
   const { id, kreatur, stufe, mulde, bach } = s.wolf, ausgang = stueckausgang(s, stand);
-  const wolf = { id, kreatur, stufe, ...(verlassen && ausgang === 'gereinigt' ? { ...bach, ruht: true as const } : mulde) };
+  const wolf = { id, kreatur, stufe, ...(wolfDa && ausgang === 'gereinigt' ? { ...bach, ruht: true as const } : mulde) };
   return verlassen && ausgang === 'getoetet' ? [wolf, ...s.nachTod] : [wolf];
 }
 
@@ -60,23 +87,26 @@ export function stuecktiere(s: Stueck, stand: Stueckstand, verlassen: boolean): 
 
 type Punkt = readonly [number, number];
 const fern = (a: Punkt, b: Punkt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-/** Näher tritt niemand an sein Gegenüber heran. */
-const ARMLAENGE = 1.2;
+/** Näher tritt niemand an sein Gegenüber heran; seitlich vorbei reicht eine Schulterbreite. */
+const ARMLAENGE = 1.2, SCHULTER = .9;
 
 /**
- * Wohin die Magd bei der Übergabe geht: zwei Schritte auf den Spieler zu. Steht er so, dass sie dabei knapp an der Grenze
- * des Wolfs vorbeikäme, hält sie sich etwas zu ihm hin, höchstens um `seitlich` Grad. Kommt der Spieler von der anderen
- * Seite, geht sie vom Wolf weg, und es geschieht nichts.
+ * Wohin die Magd bei der Übergabe geht: zwei Schritte auf den Spieler zu. Käme sie dabei knapp an der Grenze des Wolfs
+ * vorbei oder steht der Spieler zu dicht für zwei Schritte, geht sie schräg an ihm vorbei, höchstens um `seitlich` Grad.
+ * Kommt der Spieler von der anderen Seite, geht sie vom Wolf weg, und es geschieht nichts.
  */
 export function uebergabeziel(s: Stueck, von: Punkt, spieler: Punkt, wolf: Punkt): [number, number] {
-  const u = s.uebergabe, weit = Math.min(u.schritte * u.weite, Math.max(0, fern(von, spieler) - ARMLAENGE));
-  const zu = (p: Punkt) => Math.atan2(p[1] - von[1], p[0] - von[0]), gerade = zu(spieler);
-  const ab = Math.atan2(Math.sin(zu(wolf) - gerade), Math.cos(zu(wolf) - gerade));
+  const u = s.uebergabe, gerade = Math.atan2(spieler[1] - von[1], spieler[0] - von[0]);
   const ort = (grad: number): [number, number] => {
-    const w = gerade + Math.sign(ab) * Math.min(Math.abs(ab), grad * Math.PI / 180);
-    return [von[0] + Math.cos(w) * weit, von[1] + Math.sin(w) * weit];
+    const w = gerade + grad * Math.PI / 180, bei = (r: number): [number, number] => [von[0] + Math.cos(w) * r, von[1] + Math.sin(w) * r];
+    let weit = 0;
+    for (let r = .1; r <= u.schritte * u.weite + 1e-9 && fern(bei(r), spieler) >= (grad ? SCHULTER : ARMLAENGE); r += .1) weit = r;
+    return bei(weit);
   };
-  for (let g = 0; g <= u.seitlich; g += 5) if (fern(ort(g), wolf) < s.wolf.weicht.unter - .2) return ort(g);
+  for (let g = 0; g <= u.seitlich; g += 5) {
+    const nah = [ort(g), ort(-g)].sort((a, b) => fern(a, wolf) - fern(b, wolf))[0];
+    if (fern(nah, wolf) < s.wolf.weicht.unter - .2) return nah;
+  }
   return ort(0);
 }
 

@@ -623,7 +623,9 @@ export const Stueck = z.object({
     /** Kampfwerte aus `content/gegner`. */
     gegnerart: z.enum(['wolf', 'wachwolf']),
     mulde: Stueckplatz, bach: Stueckplatz,
-    /** Meter bis zur Mulde, ab denen der Gereinigte nachkommt. */
+    /** D873: sein letztes Stück bis `bach`, der fernste Punkt zuerst: um die Leute herum, nicht durch den Bach. */
+    anweg: z.array(z.tuple([z.number(), z.number()])).min(1),
+    /** Meter bis zur Mulde, ab denen der Spieler sie verlassen hat: Die Leute am Bach stellen sich um. */
     folgtAb: z.number().positive(),
     /** D868: Näher als `unter` Meter, und er weicht vor denen, die `weichtVor` nennt. Alle anderen lässt er auf `vertraut` heran. */
     weicht: z.object({ unter: z.number().positive(), vertraut: z.number().positive() }).strict()
@@ -705,6 +707,8 @@ const Einzelbedingung = z.discriminatedUnion('art', [
    */
   z.object({ art: z.literal('ausgang'), begegnung: z.string(),
     was: z.enum(['getoetet', 'gereinigt', 'gesehen', 'keiner']) }).strict(),
+  /** D872: Der gereinigte Wolf des Stücks geht noch nach und ist nicht an seinem Platz. */
+  z.object({ art: z.literal('wolfUnterwegs') }).strict(),
   /** Der volle Eimer aus der Mulde (D867). `leer`: noch da, aber zu wenig drin. */
   z.object({ art: z.literal('wasser'), lage: z.enum(['keins', 'voll', 'leer', 'abgegeben', 'ausgeschuettet']) }).strict(),
   /** Hat dieser Bewohner inzwischen vom Wasser der Mulde getrunken? */

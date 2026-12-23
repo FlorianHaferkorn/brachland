@@ -43,6 +43,16 @@ function rest(b: Begleiter): number {
   return weg;
 }
 
+/** `weg` Meter auf der Spur vorwärts. */
+function laufe(b: Begleiter, weg: number): void {
+  while (weg > 1e-9 && b.spur.length) {
+    const [px, pz] = b.spur[0], dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz);
+    if (d > 1e-9) b.blick = Math.atan2(-dx, -dz); // wie `blickAuf`: 0 schaut nach -Z
+    if (d <= weg) { b.x = px; b.z = pz; weg -= d; b.spur.shift(); }
+    else { b.x += dx / d * weg; b.z += dz / d * weg; weg = 0; }
+  }
+}
+
 /** Ein Schritt. `sx`/`sz`: die Spielfigur. */
 export function folge(b: Begleiter, sx: number, sz: number, dt: number): void {
   merke(b, sx, sz);
@@ -55,46 +65,71 @@ export function folge(b: Begleiter, sx: number, sz: number, dt: number): void {
   for (let i = b.spur.length - 1; i > 0; i--) {
     if (Math.hypot(b.spur[i][0] - b.x, b.spur[i][1] - b.z) < BEGLEITER.schleife) { b.spur.splice(0, i); break; }
   }
-  let weg = Math.min(b.tempo * dt, abstand - BEGLEITER.nah);
-  while (weg > 1e-9 && b.spur.length) {
-    const [px, pz] = b.spur[0], dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz);
-    if (d > 1e-9) b.blick = Math.atan2(-dx, -dz); // wie `blickAuf`: 0 schaut nach -Z
-    if (d <= weg) { b.x = px; b.z = pz; weg -= d; b.spur.shift(); }
-    else { b.x += dx / d * weg; b.z += dz / d * weg; weg = 0; }
-  }
+  laufe(b, Math.min(b.tempo * dt, abstand - BEGLEITER.nah));
 }
 
 /**
  * D798: Vom Ende des Kampfs bis zu seinem Platz am Bach. `folgt`: auf der Spur der Spielfigur. `zumPlatz`: Sie ist bei
  * der Magd, er geht das letzte Stück allein. `steht`: angekommen, ab hier gilt der feste Platz des Stücks.
+ *
+ * D873: Das letzte Stück ist ein fester Weg (`anweg`), um die Leute herum und nicht durch den Bach. Er trabt und geht
+ * erst die letzten `gangAb` Meter im Schritt. Wen er verloren hat, den holt er außer Sicht ein: Ist sein Platz gerade im
+ * Bild, taucht er am Anfang dieses Wegs auf und kommt gelaufen. So wartet an der Übergabe niemand länger als ein paar Sekunden.
  */
-export const ANKUNFT = { naheZiel: 25, verloren: 60, gang: 1.4 } as const;
+export const ANKUNFT = { naheZiel: 25, verloren: 60, gang: 1.4, trab: 2.8, gangAb: 8, beiseite: 1.6 } as const;
 export type Begleitphase = 'folgt' | 'zumPlatz' | 'steht';
+type Punkt = readonly [number, number];
 export interface Begleitumstand {
-  spieler: readonly [number, number];
+  spieler: Punkt;
   /** Wohin sie unterwegs ist (die Magd). */
-  ziel: readonly [number, number];
+  ziel: Punkt;
   /** Sein Platz am Bach. */
-  platz: readonly [number, number]; blick: number;
-  /** Ist einer der beiden Orte, sein jetziger oder sein Platz, im Bild? Vor ihren Augen springt er nicht. */
-  zuSehen: boolean;
+  platz: Punkt; blick: number;
+  /** Die letzten Meter bis dorthin, der fernste Punkt zuerst, ohne den Platz selbst. */
+  anweg: readonly Punkt[];
+  /** Wo jetzt jemand steht. */
+  leute: () => readonly Punkt[];
+  /** Ist der Ort im Bild? Vor ihren Augen springt er nicht. */
+  sieht: (x: number, z: number) => boolean;
   /** Sie kämpft: Er wartet. */
   ruht?: boolean;
 }
 
+function abstandZurStrecke(p: Punkt, a: Punkt, b: Punkt): number {
+  const dx = b[0] - a[0], dz = b[1] - a[1], q = dx * dx + dz * dz || 1;
+  const t = Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / q));
+  return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t);
+}
+
+/** Der Rest des Wegs von hier: so spät wie möglich in den `anweg` einbiegen, ohne an jemanden zu geraten. */
+export function anmarsch(b: Pick<Begleiter, 'x' | 'z'>, u: Pick<Begleitumstand, 'anweg' | 'platz' | 'leute'>): [number, number][] {
+  const ganz = [...u.anweg, u.platz].map(([x, z]): [number, number] => [x, z]), leute = u.leute();
+  for (let i = ganz.length - 1; i > 0; i--) {
+    if (leute.every(l => abstandZurStrecke(l, [b.x, b.z], ganz[i]) > ANKUNFT.beiseite)) return ganz.slice(i);
+  }
+  return ganz;
+}
+
 export function begleitschritt(b: Begleiter, phase: Begleitphase, u: Begleitumstand, dt: number): Begleitphase {
+  const einbiegen = () => { b.spur = anmarsch(b, { ...u, leute: () => [...u.leute(), u.spieler] }); };
   const [sx, sz] = u.spieler, [px, pz] = u.platz;
   const da = (): Begleitphase => { b.x = px; b.z = pz; b.blick = u.blick; b.tempo = 0; b.spur = []; return 'steht'; };
   if (phase === 'steht') return da();
-  if (!u.zuSehen && Math.hypot(sx - b.x, sz - b.z) > ANKUNFT.verloren) return da();
+  const amZiel = Math.hypot(sx - u.ziel[0], sz - u.ziel[1]) < ANKUNFT.naheZiel;
+  if (Math.hypot(sx - b.x, sz - b.z) > ANKUNFT.verloren && !u.sieht(b.x, b.z)) {
+    if (!u.sieht(px, pz)) return da();
+    const i = amZiel ? u.anweg.findIndex(([x, z]) => !u.sieht(x, z)) : -1;
+    if (i >= 0) { [b.x, b.z] = u.anweg[i]; einbiegen(); phase = 'zumPlatz'; }
+  }
   if (u.ruht) { b.tempo = 0; return phase; }
   if (phase === 'folgt') {
-    if (Math.hypot(sx - u.ziel[0], sz - u.ziel[1]) >= ANKUNFT.naheZiel) { folge(b, sx, sz, dt); return 'folgt'; }
-    b.spur = [];
+    if (!amZiel) { folge(b, sx, sz, dt); return 'folgt'; }
+    einbiegen();
   }
-  const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz), weg = ANKUNFT.gang * dt;
-  if (d <= Math.max(weg, 0.05)) return da();
-  b.tempo = ANKUNFT.gang; b.blick = Math.atan2(-dx, -dz);
-  b.x += dx / d * weg; b.z += dz / d * weg;
+  const weit = rest(b);
+  b.tempo = weit > ANKUNFT.verloren ? BEGLEITER.tempo : weit > ANKUNFT.gangAb ? ANKUNFT.trab : ANKUNFT.gang;
+  const weg = b.tempo * dt;
+  if (weit <= Math.max(weg, 0.05)) return da();
+  laufe(b, weg);
   return 'zumPlatz';
 }
