@@ -708,7 +708,10 @@ export function baueKachelGeometrie(
         const feldrelief = !ortsrelief && feldweg?.umfasst(x+schritt/2, z+schritt/2, schritt*.71);
         if (ortsrelief || feldrelief) {
           const unterteilung = ortsrelief ? RELIEF_TEILE : FELDWEG_TEILE;
-          const versatz = ortsrelief ? relief!.versatz : feldwegHoehe;
+          // D1083: Eine Zelle am Rand des Ortsreliefs enthält auch Boden daneben. Dort gelten weiter die Radspuren, wie in
+          // `hoeheAufFlaeche`; ohne sie lag das Netz bis 2,8 cm über dem Wegband.
+          const versatz = !ortsrelief ? feldwegHoehe : !feldweg ? relief!.versatz : (px: number, pz: number) =>
+            relief!.umfasst(px, pz, schritt/RELIEF_TEILE) ? relief!.versatz(px, pz) : feldweg.versatz(px, pz);
           // Innerhalb der beiden ursprünglichen Dreiecke linear interpolieren. Die
           // zusätzlichen Randpunkte bleiben auf der gemeinsamen Kante der Nachbarzelle.
           const start = positionen.length / 3, fein = schritt / unterteilung;

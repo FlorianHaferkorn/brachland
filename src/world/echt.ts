@@ -53,6 +53,8 @@ export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1' || suche.get('h
 export const HAUSAUSBAU_AN = suche.get('hausausbau') === '1';
 /** D1081: Straßenband über Kuppen fein geteilt, erdige Uferböschung am Bachplatz. Beides mit dem Stück, das Band auch mit dem Hausausbau. */
 export const BACHPLATZ_AN = suche.get('stueck') === '1';
+/** D1083: Triebe am Waldboden lassen Licht durch, der Bodenscan läuft in der Ferne in seinen Mittelton aus statt Rippen zu zeigen. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?bodenlicht=1` zeigt es (im Stück an). */
+export const BODENLICHT_AN = suche.get('bodenlicht') === '1' || BACHPLATZ_AN && suche.get('bodenlicht') !== '0';
 /** D1082: Die Wasserkante läuft bis ans Ufer statt frei über dem Boden zu enden. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?uferschluss=1` zeigt es. */
 export const UFERSCHLUSS_AN = BACHPLATZ_AN || suche.get('uferschluss') === '1';
 export const BANDSCHMIEGE_AN = BACHPLATZ_AN || HAUSAUSBAU_AN;

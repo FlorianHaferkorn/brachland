@@ -99,3 +99,24 @@ test('D1082: Die Wasserkante endet im Ufer und steht nirgends frei über dem Bod
   }
   assert.ok(ecken > 10000);
 });
+
+test('D1083: Neben dem Bett trägt auch das Bodennetz die Radspuren, der Weg taucht nicht unter', async () => {
+  const { baueFeldwegrelief } = await import('../src/world/feldwegrelief.js');
+  const { baueKachelGeometrie, baueKachelraster } = await import('../src/world/lod.js');
+  const mitSpur = { ...feld, feldwegrelief: baueFeldwegrelief(welt, feld, new Set(), false) };
+  let proben = 0;
+  for (const k of baueKachelraster(mitSpur).filter(k => Math.hypot(k.mitte[0] + 59, k.mitte[1] - 28) < 50)) {
+    const netz = baueKachelGeometrie(mitSpur, k, 0), p = netz.getAttribute('position'), n = netz.getAttribute('normal');
+    for (let i = 0; i < p.count; i += 3) {
+      if (n.getY(i) < .5) continue;
+      const mitte = (a: 'getX' | 'getY' | 'getZ') => (p[a](i) + p[a](i + 1) + p[a](i + 2)) / 3, x = mitte('getX'), z = mitte('getZ');
+      const grund = Math.abs((p.getX(i + 1) - p.getX(i)) * (p.getZ(i + 2) - p.getZ(i)) - (p.getX(i + 2) - p.getX(i)) * (p.getZ(i + 1) - p.getZ(i)));
+      // Nur der Weg am Unterstand; Bett und Schürze der Kachel messen andere Fälle.
+      if (Math.hypot(x + 58, z - 28) > 7 || platz.profil(x, z) || grund < 1e-4) continue;
+      const hoch = mitte('getY') - hoeheAufFlaeche(mitSpur, x, z);
+      proben++;
+      assert.ok(Math.abs(hoch) < .02, `${x.toFixed(2)}/${z.toFixed(2)}: ${(hoch * 100).toFixed(1)} cm`);
+    }
+  }
+  assert.ok(proben > 300, `${proben} Proben`);
+});

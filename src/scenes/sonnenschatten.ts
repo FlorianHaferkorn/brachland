@@ -5,6 +5,7 @@ import { SPIEGELBILD, SPIEGELSICHT } from '../world/spiegelbild.js';
 /** Der direkte Standard-BRDF multipliziert jeden Beitrag mit max(N·L, 0).
  * Rückwärtige Fragmente brauchen deshalb weder die fünf PCF-Proben noch die BRDF.
  * Klarlack verwendet eine eigene Normale und behält den vollständigen Lichtpfad.
+ * `GEGENLICHT` (D1083) setzen Blätter, die Sonne von hinten durchlassen; ohne die Ausnahme blieben sie schwarz.
  */
 export function kuerzeSonnenlicht(): void {
   const quelle = THREE.ShaderChunk.lights_fragment_begin;
@@ -15,11 +16,11 @@ export function kuerzeSonnenlicht(): void {
   if (lichtBei < 0 || beitragBei < 0) return;
   const von = lichtBei + licht.length, bis = beitragBei + beitrag.length;
   THREE.ShaderChunk.lights_fragment_begin = quelle.slice(0, von) + `
-    #if defined( STANDARD ) && defined( SHADOWMAP_TYPE_PCF ) && ! defined( USE_CLEARCOAT )
+    #if defined( STANDARD ) && defined( SHADOWMAP_TYPE_PCF ) && ! defined( USE_CLEARCOAT ) && ! defined( GEGENLICHT )
     if (dot(geometryNormal, directLight.direction) > 0.0) {
     #endif
     ` + quelle.slice(von, bis) + `
-    #if defined( STANDARD ) && defined( SHADOWMAP_TYPE_PCF ) && ! defined( USE_CLEARCOAT )
+    #if defined( STANDARD ) && defined( SHADOWMAP_TYPE_PCF ) && ! defined( USE_CLEARCOAT ) && ! defined( GEGENLICHT )
     }
     #endif
     ` + quelle.slice(bis);

@@ -83,7 +83,7 @@ import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } 
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
 import { Hofkraut } from './Hofkraut.js';
 import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
-import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
+import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, pflanzensperre, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte } from '../world/efeukarten.js';
 import { baueWindMaterial, rindenLadekarten, windAusHoehe, setzeHimmelStaerke, type RollenSlot, type RindenArt } from '../world/windmaterial.js';
 import { BAUM_UEBERBLEND, UEBERBLEND_BAND, impostorGeometrie, impostorMaterial } from '../world/impostor.js';
@@ -932,6 +932,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
     const weg = wegTest(welt, feld, undefined, undefined, randbewuchs, HANGWIESE_AN || moor || talflur, undefined, feldweg);
     return moor ? mitMoorhuettenboden(weg, welt, feld) : weg;
   }, [welt, feld, randbewuchs, moor, talflur, strassen]);
+  const bodenSperre = useMemo(() => pflanzensperre(aufWeg, feld.trittweg?.deckung), [aufWeg, feld]);
   const streuStandort = useMemo(() => {
     if ((!moor && !talflur) || !aufWeg.zurWegkante) return undefined;
     return wegstreuStandort(aufWeg.zurWegkante, feld.wasserTiefe, talflur ? wiesenbereich?.rahmen : undefined);
@@ -1060,7 +1061,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
       <LodTerrain zwischen={zwischen} abfluss={abfluss} moor={moor} feld={feld} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf}
                   wiesenbereich={wiesenbereich} beckenLod0={beckenLod0} becken={becken} beckenMaterial={wasserMaterial} beckenLive={beckenLive} />
       {STREU_AN && kronen && <StreuSchicht hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} standort={streuStandort} />}
-      {BODEN_AN && kronen && <BodenSchicht trittweg={feld.trittweg} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
+      {BODEN_AN && kronen && <BodenSchicht gesperrt={bodenSperre} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
 
       {krautort && <Suspense fallback={null}><Hofkraut ort={krautort} ziel={ziel} /></Suspense>}
       <LodBaender welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
@@ -1567,13 +1568,13 @@ function StreuSchicht({ hoeheAn, biomAn, ziel, baeume, standort }: {
 let bodenFlachMaterial: THREE.MeshStandardMaterial | null = null;
 let bodenBuschMaterial: THREE.MeshStandardMaterial | null = null;
 
-function BodenSchicht({ hoeheAn, biomAn, ziel, baeume, trittweg }: {
-  trittweg?: HoehenFeld['trittweg'];
+function BodenSchicht({ hoeheAn, biomAn, ziel, baeume, gesperrt }: {
+  gesperrt: (x: number, z: number) => number;
   hoeheAn: (x: number, z: number) => number; biomAn: TerrainErgebnis['biomAn'];
   ziel: React.RefObject<THREE.Object3D | null>; baeume: BaumRaster;
 }) {
   const zellcache = useMemo(() => BODENZELLEN_MERKEN || WEHR_BODENPUFFER ? new Map() as BodenpflanzenCache : undefined,
-    [baeume, biomAn, hoeheAn, trittweg]);
+    [baeume, biomAn, hoeheAn, gesperrt]);
   const [matrizen, setMatrizen] = useState<BodenMatrizen>({ flach: [[], [], [], []], busch: [[], [], [], []] });
   const fenster = useMemo(() => ({mitte: new THREE.Vector2(Infinity, Infinity), zuletzt: -Infinity,
     vorrat: undefined as BodenVorrat | undefined, vorlauf: null as ReturnType<typeof bodenVorlauf> | null}), [zellcache]);
@@ -1589,11 +1590,11 @@ function BodenSchicht({ hoeheAn, biomAn, ziel, baeume, trittweg }: {
       if (Math.hypot(fenster.mitte.x - p.x, fenster.mitte.y - p.z) >= 8) {
         fenster.mitte.set(p.x, p.z);
         setMatrizen(ausVorrat(fenster.vorrat, p.x, p.z, BODEN_NAH + 8)
-          ?? bodenMatrizen(p.x, p.z, BODEN_NAH + 8, hoeheAn, biomAn, baeume, zellcache, trittweg?.deckung));
+          ?? bodenMatrizen(p.x, p.z, BODEN_NAH + 8, hoeheAn, biomAn, baeume, zellcache, gesperrt));
         // Acht Meter bis zum Nachziehen plus vier Meter für das Prüfintervall.
         // Auch beim Versetzen wird der sichtbare Kreis stets vollständig erzeugt.
         if (WEHR_BODENPUFFER && zellcache) fenster.vorlauf = bodenVorlauf(p.x, p.z, BODEN_NAH + 20,
-          hoeheAn, biomAn, baeume, zellcache, trittweg?.deckung);
+          hoeheAn, biomAn, baeume, zellcache, gesperrt);
         return;
       }
     }
