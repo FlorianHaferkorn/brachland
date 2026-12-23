@@ -21,7 +21,7 @@ import type { Kleidungswerte } from '../src/spiel/kleidung.js';
 import {
   SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
   neuerKaempfer, blickAuf, puffere, setzeBlockAn, loeseBlock, ruesteAus, simuliere, frei, naechsterSchlag,
-  neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
+  TRINKEN, neueFlasche, setzeTrinkenAn, neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
   type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte,
 } from '../src/kampf/echtzeit.js';
 
@@ -63,6 +63,8 @@ export interface Ergebnis { sieg: boolean; zeit: number; erlitten: number; treff
   /** D426, nur mit `aufgabe`: davon gegangen (verschont) — mit `gnadenlos` die, die er in der Frist nicht mehr erwischte. */
   verschont?: number;
   /** D376, nur mit Marke: gereinigte und getötete Tiere, begonnene Kanäle, davon durch Treffer gebrochen bzw. selbst gelöst. */
+  /** D903, nur mit Flasche: getrunkene und durch Treffer abgebrochene Schlucke. */
+  getrunken?: number; gestoert?: number;
   gereinigt?: number; getoetet?: number; kanaele?: number; gebrochen?: number; geloest?: number }
 
 /** Wer traf die Spielerin, in welcher ihrer Phasen, mit welchem Schlag — für die Diagnose. */
@@ -143,6 +145,13 @@ export interface BotOptionen {
   vital?: { leben: number; ausdauer: number };
   /** D426, nur mit `aufgabe`: Der Bot tötet auch den, der aufgab — der Kampf endet erst, wenn alle gefallen sind. */
   gnadenlos?: boolean;
+  /** D903: Mit wie viel Leben (Anteil) er beginnt. Ohne Angabe voll. */
+  leben?: number;
+  /**
+   * D903: Er hat eine Sudflasche und trinkt, sobald sein Leben höchstens `ab` ist. `luecke`: nur, wenn der Rest
+   * der Erholung (oder Betäubung) und der nächste Vorlauf bei jedem Gegner länger dauern als der Schluck; `sofort`: sobald gerade niemand ausholt.
+   */
+  flasche?: { schlucke: number; staerke: number; ab: number; wann: 'luecke' | 'sofort' };
 }
 
 /** Der Bot von D171/D376 ohne die Zusätze aus D407 — für Vergleiche davor/danach. */
@@ -188,6 +197,8 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   if (kleid) { s.ausdauerFremd = true; for (const g of alle) g.schadenFaktor = (g.schadenFaktor ?? 1) * kleid.schaden; }
   // D426: Wer noch zu bekämpfen ist. Ohne `aufgabe` (oder `gnadenlos`) jeder, der nicht gefallen ist — wie vor D426.
   const kaempft = opt.aufgabe && !opt.gnadenlos ? imKampf : (g: Kaempfer) => g.phase !== 'gefallen';
+  if (opt.leben !== undefined) s.leben = opt.leben * s.werte.lebenMax;
+  if (opt.flasche) w.flasche = neueFlasche(opt.flasche.schlucke, opt.flasche.staerke);
   let kanaele = 0, gebrochen = 0, geloest = 0, brueche = 0;
   if (markenSpiel) {
     // Die Ladung ist hier nicht die Frage (die rechnet die Ökonomie) — genug für jeden im Kampf.
@@ -237,6 +248,12 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       const f = fenster.get(g.id); if (f) f.hiebe++;
     }
   };
+  // D903: Kann er jetzt einen Schluck nehmen, ohne in einen Angriff hinein zu trinken, den er schon sieht?
+  const luft = (k: Kaempfer) => k.phase === 'betaeubt' ? (k.betaeubtFuer ?? k.werte.betaeubt) - k.zeit
+    : k.phase === 'erholung' && k.folge.length === 0 ? k.schlag.erholung - k.zeit : 0;
+  const trinkzeit = () => !!opt.flasche && !!w.flasche && w.flasche.schlucke > 0 && (frei(s) || s.phase === 'erholung')
+    && s.leben <= opt.flasche.ab * s.werte.lebenMax && !lebend.some(k => k.phase === 'vorlauf' || k.phase === 'aktiv')
+    && (opt.flasche.wann === 'sofort' || lebend.every(k => luft(k) + k.werte.schlag.vorlauf > TRINKEN.bisSchluck + 0.1));
   while (t < 120 && s.phase !== 'gefallen' && alle.some(kaempft)) {
     // Wahrnehmen: ein neuer Angriff (erster Schlag, nicht die Kette) → Rolle nach der Reaktionszeit.
     alle.forEach((g, i) => {
@@ -304,6 +321,8 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     } else if (zweite && s.phase === 'rolle' && s.zeit > s.werte.rolle.dauer - 0.1) {
       puffere(s, 'rolle', (-az / ad) * seite, (ax / ad) * seite);
       zweite = false;
+    } else if (trinkzeit() && setzeTrinkenAn(w) === 'begonnen') {
+      // D903: Die Flasche ist angesetzt, mehr geschieht in diesem Teilschritt nicht.
     } else if (w.marke && (frei(s) || s.phase === 'erholung') && lebend.some(k => will(k) && kannReinigen(w, k))
         && s.ausdauer.wert - w.marke.werte.ausdauer >= s.werte.rolle.kosten
         && !lebend.some(k => k.phase === 'vorlauf' || k.phase === 'aktiv')) {
@@ -427,6 +446,10 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   if (opt.aufgabe) {
     raus.aufgegeben = alle.filter(g => g.aufgegeben !== undefined).length;
     raus.verschont = alle.filter(g => g.ausgang === 'verschont').length;
+  }
+  if (w.flasche) {
+    raus.getrunken = w.flasche.ereignisse.filter(e => e === 'getrunken').length;
+    raus.gestoert = w.flasche.ereignisse.length - raus.getrunken;
   }
   if (w.marke) {
     for (const e of w.marke.ereignisse) {

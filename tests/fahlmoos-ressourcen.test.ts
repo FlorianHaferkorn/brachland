@@ -21,6 +21,7 @@ import { drueckeReinigen, reinigenLage } from '../src/kampf/markengriff.js';
 import { holeAb, lage, nimmAn, werteZiel } from '../src/spiel/auftraege.js';
 import { folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG } from '../src/spiel/begegnungen.js';
 import { fahlmoosAuftragstaten } from '../src/spiel/fahlmoos-heilweg.js';
+import { verhaerteterZu } from '../src/spiel/verhaertete.js';
 import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, reviereBeiRast } from '../src/spiel/fahlmoos-zuwanderung.js';
 import { fehlende, regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
 import { MARIONETTE, marionettenLage } from '../src/spiel/befall.js';
@@ -365,7 +366,7 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
     seitennavigation: neueSeitennavigation(() => {}), uebernimmRastErholung,
     useMemo: (f: () => unknown) => f(),
     lage, holeAb, nimmAn, fahlmoosAuftragstaten, nordhangMolche, fahlmoosMolchhinweis, neuerKampfabschluss, regentenAktionen, regentenfortschritt, RegentenEingabe,
-    giltAuftrag, wirdGereinigt, wildbegegnungsArt, wildZustand, vorkommenSaatId, istZugvorkommen, folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG,
+    giltAuftrag, wirdGereinigt, wildbegegnungsArt, wildZustand, vorkommenSaatId, istZugvorkommen, verhaerteterZu, folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG,
     vermerkeBegegnung, ladungNachRast, markenLadung, markenFassung, BEWEGUNG, reviereBeiRast, result: undefined,
     lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
   };
