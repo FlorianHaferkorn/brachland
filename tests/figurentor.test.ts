@@ -28,6 +28,15 @@ assert.equal(kreaturVerstoesse('flussvater-wehr.glb', skelett(true, 'TEXCOORD_0'
 assert.equal(kreaturVerstoesse('flussvater-wehr.glb', skelett(true, 'TEXCOORD_1'), 1000).length, 1);
 assert.equal(kreaturVerstoesse('flussvater-wehr.glb', { meshes: [teil('POSITION', 'COLOR_0')] }, 1000).length, 2);
 
+// Haarwurzeln (D859): nur in der geführten Datei, nur vollständig und nur mit Gelenken.
+const wurzel = ['COLOR_0', 'JOINTS_0', 'POSITION', 'WEIGHTS_0', '_HAAR', '_MASS'];
+const mitHaar = (...a: string[]): GlbKopf => ({ skins: [{}], animations: [{}], meshes: [teil(...a)] });
+assert.deepEqual(kreaturVerstoesse('k7-wolf-fein.glb', mitHaar(...wurzel), 1000), []);
+assert.equal(kreaturVerstoesse('spuerfuchs-marionette.glb', mitHaar(...wurzel), 1000).length, 1);
+for (const fehlt of ['JOINTS_0', 'WEIGHTS_0', '_HAAR', '_MASS'])
+  assert.equal(kreaturVerstoesse('k7-wolf-fein.glb', mitHaar(...wurzel.filter(k => k !== fehlt)), 1000).length, 1, fehlt);
+assert.equal(kreaturVerstoesse('k7-wolf-fein.glb', mitHaar(...wurzel, '_FREMD'), 1000).length, 1);
+
 // Echte Dateien: bestehen, und der Deckel liegt höchstens 8 % über dem Messwert.
 const kopf = (p: string): GlbKopf => { const b = readFileSync(p); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')); };
 for (const [f, { kb: deckel }] of SKELETT) {

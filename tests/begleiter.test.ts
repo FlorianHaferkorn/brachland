@@ -1,5 +1,6 @@
 /** D792 — Nachgehen: die ganze Strecke Felsmulde → Bach, gehend, rennend, mit Halt und Umkehr. */
 import { ANKUNFT, BEGLEITER, begleitschritt, folge, neuerBegleiter, type Begleitphase, type Begleitumstand } from '../src/spieler/begleiter.js';
+import { RENNEN } from '../src/spieler/tempo.js';
 
 let bestanden = 0, gescheitert = 0;
 const pruefe = (name: string, gut: boolean, info = '') => {
@@ -41,12 +42,12 @@ function laufe(tempo: number, punkte: [number, number][], pausen = false) {
   return { b, s, weitester, engster, abseits, stehtBeiHalt };
 }
 
-for (const [name, tempo] of [['gehend', 4.5], ['rennend', 11]] as const) {
+for (const [name, tempo] of [['gehend', 4.5], ['rennend', RENNEN]] as const) {
   const r = laufe(tempo, [MULDE, [-500, 420], [-300, 200], BACH], true);
   const ab = Math.hypot(r.s.x - r.b.x, r.s.z - r.b.z);
   pruefe(`${name}: er kommt mit bis zum Bach`, ab <= BEGLEITER.weit + 0.5, `${ab.toFixed(1)}`);
   pruefe(`${name}: nie mehr als 20 m hinten`, r.weitester <= 20, `${r.weitester.toFixed(1)}`);
-  pruefe(`${name}: drängt nie (nie näher als 12 m im Gehen)`, r.engster >= BEGLEITER.nah - 0.2, `${r.engster.toFixed(1)}`);
+  pruefe(`${name}: drängt nie (nie näher als 12 m im Gehen)`, r.engster >= BEGLEITER.halt - 0.2, `${r.engster.toFixed(1)}`);
   pruefe(`${name}: bleibt auf dem Weg der Spielfigur`, r.abseits <= BEGLEITER.spur + 0.2, `${r.abseits.toFixed(2)}`);
   pruefe(`${name}: steht, wenn sie steht`, r.stehtBeiHalt);
 }
@@ -56,11 +57,60 @@ for (const [name, tempo] of [['gehend', 4.5], ['rennend', 11]] as const) {
   pruefe('nach der Umkehr kein Umweg', r.b.x < 60 && r.weitester <= 70, `x ${r.b.x.toFixed(1)} weit ${r.weitester.toFixed(1)}`);
   pruefe('und wieder im Abstand', Math.hypot(r.s.x - r.b.x, r.s.z - r.b.z) <= BEGLEITER.weit + 0.5);
 }
+// D856: Kein Ruck und keine Wende in einem Bild, auch bei Ecken, Halt, Umkehr und auf dem Weg zum Platz.
+{
+  const s = { x: 0, z: 0 }, b = neuerBegleiter(0, 6); let phase: Begleitphase = 'folgt', ruck = 0, dreht = 0, quer = 0, welle = 0;
+  const weg: [number, number, number][] = [[14, 1.4, 0], [12, 4.2, 20], [12, RENNEN, 20], [8, RENNEN, 110], [5, 0, 110], [14, RENNEN, 290], [5, 0, 290], [30, 0, -1]];
+  for (const [dauer, v, grad] of weg) for (let i = 0; i < dauer / DT; i++) {
+    const g = grad * Math.PI / 180, vor = { ...b };
+    if (grad >= 0) { s.x -= Math.sin(g) * v * DT; s.z -= Math.cos(g) * v * DT; folge(b, s.x, s.z, DT); }
+    else phase = begleitschritt(b, phase, { spieler: [s.x, s.z], ziel: [s.x, s.z], platz: [s.x + 6, s.z], blick: -1.83, zuSehen: true }, DT);
+    const d = Math.hypot(b.x - vor.x, b.z - vor.z), ab = b.blick - vor.blick, schief = Math.atan2(vor.x - b.x, vor.z - b.z) - b.blick;
+    ruck = Math.max(ruck, Math.abs(b.tempo - vor.tempo) / DT); dreht = Math.max(dreht, Math.abs(Math.atan2(Math.sin(ab), Math.cos(ab))) / DT);
+    if (d > 0.01) quer = Math.max(quer, Math.abs(Math.atan2(Math.sin(schief), Math.cos(schief))));
+    // Gleichmässiges Gehen der Figur, gleichmässiges Tempo des Tiers (die letzten zwei Sekunden der ersten Strecken).
+    if (v > 0 && grad < 100 && i * DT > dauer - 2) welle = Math.max(welle, Math.abs(b.tempo - v));
+  }
+  pruefe('läuft an und bremst wie ein Tier', ruck <= BEGLEITER.bremse + 0.01, `${ruck.toFixed(1)} m/s²`);
+  pruefe('wendet nicht in einem Bild', dreht <= BEGLEITER.dreht + 0.01, `${dreht.toFixed(1)} rad/s`);
+  pruefe('läuft nie quer oder rückwärts', quer < 1.2, `${(quer * 57.3).toFixed(0)}°`);
+  pruefe('hält ihr Tempo ohne Wellen', welle < 0.1, `${welle.toFixed(2)} m/s`);
+  pruefe('kommt am Platz an und schaut, wohin er soll', phase === 'steht' && b.tempo === 0, phase);
+}
 // Steht sie neben ihm, rührt er sich nicht.
 {
   const b = neuerBegleiter(0, 0);
   for (let i = 0; i < 300; i++) folge(b, 5, 0, DT);
   pruefe('neben ihm bleibt er stehen', b.x === 0 && b.z === 0 && b.tempo === 0);
+}
+
+// Auch bei Rucklern (0,1 s je Bild): bleibt dran, läuft nicht auf, verlässt die Spur kaum. Neben der Spur ist das Gelände ungeprüft.
+for (const dt of [DT, 0.1]) for (const v of [4.2, RENNEN]) {
+  const ecken: [number, number][] = [[0, 0], [0, -60], [25, -60], [25, -100], [-10, -120], [-10, -200]];
+  const spur: [number, number][] = [[0, 13]], s = { x: 0, z: 0 }, b = neuerBegleiter(0, 13);
+  let neben = 0, nah = Infinity, weit = 0;
+  const pruefeLage = () => {
+    let d = Infinity;
+    for (let i = 1; i < spur.length; i++) {
+      const [ax, az] = spur[i - 1], [cx, cz] = spur[i], q = (cx - ax) ** 2 + (cz - az) ** 2 || 1;
+      const u = Math.min(1, Math.max(0, ((b.x - ax) * (cx - ax) + (b.z - az) * (cz - az)) / q));
+      d = Math.min(d, Math.hypot(b.x - ax - (cx - ax) * u, b.z - az - (cz - az) * u));
+    }
+    neben = Math.max(neben, d); nah = Math.min(nah, Math.hypot(s.x - b.x, s.z - b.z)); weit = Math.max(weit, Math.hypot(s.x - b.x, s.z - b.z));
+  };
+  for (const [ex, ez] of ecken.slice(1)) while (Math.hypot(ex - s.x, ez - s.z) > 1e-6) {
+    const d = Math.hypot(ex - s.x, ez - s.z), w = Math.min(d, v * dt);
+    s.x += (ex - s.x) / d * w; s.z += (ez - s.z) / d * w; spur.push([s.x, s.z]); folge(b, s.x, s.z, dt); pruefeLage();
+  }
+  for (let t = 0; t < 8; t += dt) { folge(b, s.x, s.z, dt); pruefeLage(); }
+  const name = `${v} m/s, Bild ${(dt * 1000).toFixed(0)} ms`;
+  pruefe(`${name}: bleibt auf der Spur`, neben < 0.5, `${neben.toFixed(2)} m`);
+  pruefe(`${name}: Abstand 11,5 bis 22 m`, nah > 11.5 && weit < 22, `${nah.toFixed(1)}–${weit.toFixed(1)}`);
+  // Sie kämpft: Er bremst aus vollem Lauf und läuft dabei nicht auf sie auf.
+  const c = neuerBegleiter(0, 40); let q = 0, naechst = Infinity;
+  for (let t = 0; t < 6; t += dt) { q -= v * dt; folge(c, 0, q, dt); }
+  for (let t = 0; t < 4; t += dt) { begleitschritt(c, 'folgt', { spieler: [0, q], ziel: [0, -900], platz: [5, -905], blick: 0, zuSehen: true, ruht: true }, dt); naechst = Math.min(naechst, Math.hypot(c.x, c.z - q)); }
+  pruefe(`${name}: hält an, wenn sie kämpft`, c.tempo === 0 && naechst > 11.5, naechst.toFixed(1));
 }
 
 {

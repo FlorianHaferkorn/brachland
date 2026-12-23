@@ -49,7 +49,8 @@ import { WACHCLIP, fuehreSatz, neuerSatz, wachBild, type Satz, type Wachbild } f
 import { useMarionette } from '../scenes/Marionette.js';
 import { useGelenktier } from '../scenes/Gelenktier.js';
 import { MOLCH, molchTat } from '../world/molch-bewegung.js';
-import { baueStufen, TIERFEIN } from '../world/gelenktier.js';
+import { baueStufen, teileSkelett, TIERFEIN } from '../world/gelenktier.js';
+import { ziehHaare, ziehHaareSanft } from '../world/haarzug.js';
 import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
@@ -516,7 +517,8 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
   const grathorn = useGLTF('/creatures/grathorn.glb').scene;
   const wolf = useGLTF('/creatures/k7-wolf.glb').scene;
   // Die Kampfvarianten mit Rig (D172). Die statischen bleiben geladen: Sie tragen den Anbau.
-  const wolfRig = useGLTF(WOLF_IM_SPIEL.datei);
+  const wolfRig = useGLTF(WOLF_IM_SPIEL.datei), haare = ziehHaareSanft(wolfRig.scene);
+  if (haare) throw haare; // D859: wie beim Laden warten (Suspense), bis die Haarkarten stehen
   const grathornRig = useGLTF('/creatures/kampf/grathorn.glb');
   const fuchs = useGLTF('/creatures/spuerfuchs.glb').scene, gams = useGLTF('/creatures/nebelgams.glb').scene;
   const fuchsRig = useGLTF('/creatures/kampf/spuerfuchs.glb'), gamsRig = useGLTF('/creatures/kampf/nebelgams.glb');
@@ -660,6 +662,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
   // D764: Ein Modell mit eigenem Fell und Befall behält Netze und Material; nur das Fell blitzt bei Treffern auf.
   const fell = obj.getObjectByName('Fell') as THREE.SkinnedMesh | undefined;
   if (fell?.isSkinnedMesh) {
+    ziehHaare(obj); teileSkelett(obj);
     const material = (fell.material as THREE.MeshStandardMaterial).clone();
     obj.traverse(o => {
       if (!(o as THREE.SkinnedMesh).isSkinnedMesh) return;
