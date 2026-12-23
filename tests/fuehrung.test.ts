@@ -13,6 +13,7 @@ import { entpackeWelt } from '../src/world/osm.js';
 import { baueHoehenfeld } from '../src/world/lod.js';
 import { anmarsch } from '../src/spieler/begleiter.js';
 import { weichtVor } from '../src/spiel/eimer.js';
+import { STEG } from '../src/world/bachsteg.js';
 
 type P = [number, number];
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
@@ -222,5 +223,22 @@ test('D878: Alte und Bursche gehen abends zu Fuß ins Haus, sind nachts nicht an
     for (let t = .8; t < .96; t += 1 / TAG_SEKUNDEN) { const a = um(t); assert(d([a.x, a.z], [vor.x, vor.z]) < 2, `${b.id} ${platz} ${t}`); vor = a; }
     const w = m(s.wolf.bach.ort);
     for (let t = .8; t < .96; t += .0005) { const a = um(t); assert(d([a.x, a.z], w) > 1.4, `${b.id} läuft durch den Wolf`); }
+  }
+});
+
+test('D1201: Wer am Unterstand über den Bach geht, tritt am Ende auf die Bohlen und nicht von der Seite', () => {
+  for (const b of [magd, alte, bursche]) {
+    let drauf = 0;
+    for (const weg of b.wege) {
+      const p = [b.plaetze[weg.von].ort, ...weg.punkte, b.plaetze[weg.nach].ort].map(m);
+      for (let i = 1; i < p.length; i++) for (let t = 0; t <= 1; t += .005) {
+        const x = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t - STEG.x, z = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t - STEG.z;
+        const quer = Math.abs(x * STEG.dz - z * STEG.dx);
+        if (Math.abs(x * STEG.dx + z * STEG.dz) > STEG.lang / 2 || quer > 3) continue;
+        drauf++;
+        assert(quer < STEG.breit / 2, `${b.id} ${weg.von}–${weg.nach}: ${quer.toFixed(2)} m neben der Mitte`);
+      }
+    }
+    assert(drauf > 0, b.id);
   }
 });
