@@ -135,7 +135,7 @@ owns: *.test.ts
 | `wehrbett.test.ts` | D578 vergleicht gepufferte und direkte Höhen bitgenau. D568 prüft die Spielhöhe, die Gewässertiefe und die Trennung von Wegen und Wasser am Stauwehr, mit `--welt` im Weltstandard. D576 prüft Bodenindex, Hang, Nahfläche und unabhängige Sichtfelder. |
 | `wehrspur.test.mjs` | D578 prüft Zeitfenster, überlappende GC-Ereignisse und fehlende oder abgebrochene Speicherungen. |
 | `hofkraut.test.ts` | D747 prüft, dass Hofkraut ortsfest steht, Wege, Wände und gepflegte Höfe frei lässt und reale Wuchshöhen hat. |
-| `taglicht.test.ts` | D746 prüft, dass es die Sonne von `klartag` bei 47,7° Nord gibt und die Vorgabe unverändert bleibt. |
+| `taglicht.test.ts` | D746 prüft, dass es die Sonne von `klartag` bei 47,7° Nord gibt und sie seit D754 die Vorgabe des Tages ist. |
 | `wehrwald.test.ts` | D568/D749 prüft die Standorte der Weltbäume und Weiden am Stauwehr und die Aussaat ringsum. |
 | `spiegelausschnitt.test.ts` | Wasserschicht, Spiegel-Nahgrenze, leere Sicht und bilineare Proben beim TAA-Versatz. D577 prüft zusätzlich getrennte Wasserstücke, Wellen am Fels und einen verdeckten Bach. |
 | `ezblattschatten.test.ts` | D300: gezeichnetes Tiefenmaterial behält trotz three.js-Überschreibung bei Alpha-to-Coverage die Nadel-/Laubschwelle der Farbkarte. Prüft außerdem Feldboxen der Blattkarten und den LOD-Bestand beim Wechsel zwischen Farb- und Schattenkamera. |
@@ -231,7 +231,9 @@ owns: *.test.ts
 | `pausenuhr.test.ts` | D788 · Das übrige Bild nach dem Anhalten dauert 1 ms; kein Kamera- und Figurensprung bei Menü, Fundstück oder Kampfwechsel. |
 | `tuersturz.test.ts` | D789 · Über der Tür der Hochrunst-Hütte ist für die Kamera Wand; darunter bleibt der Weg frei. |
 | `spielerwerte.test.ts` | D712 · Leben, Erschöpfung und ungültige Werte. |
-| `hausplanum.test.ts` | D740 · Bauplatz am Hang, Böschung unter 1 : 1, Wege unverändert, Stufenmaß. |
+| `hausplanum.test.ts` | D740 · Bauplatz am Hang, Böschung unter 1 : 1, Wege unverändert, Stufenmaß; D750 · Traufstreifen nur an der Wand. |
+| `kirche.test.ts` | D751 · Kirchendaten passen zum Grundriss, Turmspitze auf amtlicher Höhe, kein Dach steiler als 50°. |
+| `winkeldach.test.ts` | D752 · Winkelhaus zerfällt in Flügel, Dach folgt dem Grundriss, Wand und Dach schließen; D753 Rinne, Sparren und Laube nur im Freien. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
 | `laubstreu.test.ts` | D742 · Falllaub behält Mitte, Länge und Lage, Oberseite nach oben, geknickt. |
 | `durchlicht.test.ts` | D741 · Durchlicht greift in three.js, Rückwurf plus Durchlass bleibt unter dem einfallenden Licht. |

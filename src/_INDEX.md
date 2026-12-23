@@ -233,6 +233,9 @@ owns: *.ts, *.tsx
 | `spieler/sohlenkontakt.ts` | Stützpunkte aus den Stiefeln der sichtbaren Spielfigur für die Fußsetzung. |
 | `world/hausprofil.ts` | Maßstäbliche Firstdeckung und Giebelabschluss aus den örtlichen LoD2-Flächen. |
 | `world/schieberhaus.ts` | Betriebsfassade auf dem amtlichen, vierteiligen Dachkörper am Westufer. |
+| `world/kirche.ts` | D751 baut Kirchen aus Schiff, Chor und Turm; begrenzt Dächer aus dem amtlichen Modell auf 50°. |
+| `world/winkeldach.ts` | D752 zerlegt winklige Grundrisse in Flügel und gibt jedem ein eigenes Dach samt Wandanschluss. |
+| `world/winkeldetail.ts` | D753 Rinne, Fallrohr, Sparren- und Pfettenköpfe, Laube an freien Dachkanten der Winkelhäuser. |
 | `world/traufspur.ts` | Unterbrochene Rinne, Fallrohr, Feuchte, Kies und Bewuchs aus Traufkante und Terrainhöhe. |
 | `world/hausabfluss.ts` | Fallrohr, Putzfeuchte und Auswaschung teilen dieselbe örtliche Traufe und Ablauflinie. |
 | `world/trittflaeche.ts` | Trittfläche aus gerenderten Fahrbahn- und Borddreiecken und Gelände. D606 ergänzt das Lot für Wassergeometrie. |
@@ -376,7 +379,7 @@ owns: *.ts, *.tsx
 | `world/bodenmaterial.ts` | Seit D201 glatt schattiert (Normalen aus dem Höhenfeld, `lod.ts`), Fels und Schutt nach Hangneigung; `?bodenkantig=1` stellt das alte Flat Shading für den Vergleich her. Bodenmaterial mit prozeduraler Oberflächenvariation im Shader — zwei Oktaven Rauschen aus der Weltposition, null Bytes Textur; D157: gefiltertes Normalenrelief von 8 mm |
 | `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
-| `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m, nur was im Bild steht (`?hofkraut=0` aus). |
+| `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m, nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
 | `world/szenenprops.ts` | D232: `propsWieSzene` — Props mit Seed 1, Höhenfeld und Freihaltung der Bauwerke, genau wie die Szene. Werkzeuge und Messkameras nutzen diese Funktion statt `verteileProps` direkt |
 | `world/strassengehoelz.ts` | Versetzt vorhandene regionale Sträucher und Jungbäume in offene Straßenbankette. Schützt Fahrspur, Zugänge, Torf, Steilhänge und belegte Stammplätze. |
 | `world/streuung.ts` | Nahfeld-Streuschicht: deterministische Steine und Äste im 22-m-Umkreis, beim Gehen nachgezogen. Antwort auf „0 Props im 10-m-Umkreis“. D366: die Grasbüschel (sechs breite gebogene Halme, D121/D336, Hof-Vorfeldhorste D308ff.) sind entfernt — Gras trägt nur noch der Grasteppich. |
