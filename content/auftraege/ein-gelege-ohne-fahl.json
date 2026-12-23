@@ -3,7 +3,7 @@
   "region": "fahlmoos",
   "geber": "torfhuette-stecherin",
   "titel": "Ein Gelege ohne Fahl",
-  "text": "Was in den Gräben schlüpft, kommt schon krank heraus. Aber es muss nicht so bleiben. Suchen Sie in den Gräben östlich der Torfhütte nach befallenen Myzelmolchen und nehmen Sie zweien mit der Marke das Fahl. Lassen Sie die Tiere am Leben. Wenn es nicht wiederkommt, weiß ich, dass es ein Ei gibt, das ihr nicht gehört.",
+  "text": "Was hier schlüpft, ist schon krank, wenn es herauskommt. In den Gräben östlich der Torfhütte sitzen befallene Myzelmolche. Nehmen Sie zweien mit der Marke das Fahl ab, aber lassen Sie die am Leben. Wenn es nicht wiederkommt, dann liegt da irgendwo ein Ei, an dem sie noch nicht war.",
   "ziel": { "art": "reinige", "kreatur": "myzelmolch", "anzahl": 2 },
   "belohnung": {
     "eiprobe-rein": 1

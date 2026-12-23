@@ -263,6 +263,6 @@ test('Eine echte Nordhangreinigung ergänzt 1/2 und bleibt bei der Rückkehr im 
   equal(regentenlage(brutmutter, abgeholt), 'unbesiegt');
   const zumGelege: Spielstand = { ...abgeholt, auftraege: { ...abgeholt.auftraege, [kern.id]: 'angenommen' } };
   equal(karte(zumGelege)?.titel, 'Von Hinterauer zum Gelege');
-  match(karte(zumGelege)?.text ?? '', /westwärts.*südwärts.*Brutmutter/);
+  match(karte(zumGelege)?.text ?? '', /Brutmutter.*Westen.*Gräben.*Süden.*Moor/);
   ok(regentenAktionen(brutmutter, zumGelege, false).includes('stellen'));
 });

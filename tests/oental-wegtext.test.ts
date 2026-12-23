@@ -77,7 +77,7 @@ test('Die Pegellatte führt zum Wirt zurück, auch wenn sie vor der Auftragsanna
   deepStrictEqual(kerbe.ziel, { art: 'finde', fragment: pegellatte.id });
   const gefragt: Spielstand = { ...amSaal, auftraege: { [kerbe.id]: 'angenommen' } };
   equal(abschnitt(gefragt).text, kerbe.text);
-  match(kerbe.text, /ostwärts.*Hangkante.*Pegellatte am Laternenmast/);
+  match(kerbe.text, /Osten.*Hangkante.*Pegellatte am Laternenmast/);
 
   const gelesen = { ...gefragt, fragmente: [pegellatte.id] };
   const vorherGelesen = { ...amSaal, fragmente: [pegellatte.id] };
@@ -232,7 +232,7 @@ test('Der Wirt zeigt den Nordhangweg, nach der Tafel folgt der Rückweg und die 
   for (const ort of [feldscheune, schuppen, absetzbecken]) equal(ort.region, region.id);
   ok(schuppen.ort[0] > feldscheune.ort[0] && schuppen.ort[1] > feldscheune.ort[1]);
   ok(absetzbecken.ort[0] > schuppen.ort[0] && absetzbecken.ort[1] < schuppen.ort[1]);
-  match(nordprobe.text, /Feldscheune am Waldrand.*Schuppen am Nordufer.*nordwestwärts.*Absetzbecken/);
+  match(nordprobe.text, /Feldscheune am Waldrand.*Schuppen am Nordufer.*gleich dahinter.*Absetzbecken.*ins Wasser/);
 
   const angenommen: Spielstand = {
     ...amSaal,

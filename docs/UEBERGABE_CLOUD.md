@@ -8,6 +8,17 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 38 — Texte im freigegebenen Ton (D918), 23.12.2026
+
+**Commit:** Betreff „D918“ (zwei Commits). Wirkt sofort, kein Schalter: Flo hat den Ton am 23.12.2026 freigegeben (A-80).
+**Was sich ändert:** Rund 90 Dateien in `content/`: Fundstücke, Orte bei Tag und Abend, Wanderfiguren, 37 von 41 Aufträgen, die zwölf Bilder der Enden. IDs, Ziele, Codes und Hinweise sind gleich. Texte der Wanderfiguren dürfen 400 statt 240 Zeichen haben.
+**Geprüft:** `make check` grün. Ein unabhängiger KI-Leser fand 20 Punkte, darunter verlorene Weghinweise und Kühe, die es im Spiel nicht gibt; alle eingearbeitet oder bewusst anders gelöst. Kein Mensch hat alle Texte gelesen.
+**Nicht geprüft:** ob längere Texte im Ortsfenster gut aussehen.
+**Berührte fremde Dateien:** keine. Fünf Wegtext-Tests erwarten jetzt Landmarken statt Himmelsrichtungen; geprüft wird weiter jeder Wegpunkt.
+**Am M1 zu prüfen:**
+1. Wanderfigur ansprechen (Zähler, Hof am Stau) und einen Auftrag beim Wirt öffnen: Passt der Text ins Fenster?
+**Bewusst nicht gemacht:** Texte der Magd und das Stück (Mac); Weghinweise und Regententexte, dort ist die Anrede offen (A-87); Fundtexte, die schon passten.
+
 ## Paket 37 — Langer Atem (D917), 23.12.2026
 
 **Commit:** Betreff „D917“. Wirkt ohne Patch, hinter `?techniken=1`.

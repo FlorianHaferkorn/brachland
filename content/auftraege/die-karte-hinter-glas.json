@@ -3,7 +3,7 @@
   "region": "fahlmoos",
   "geber": "torfhuette-stecherin",
   "titel": "Die Karte hinter Glas",
-  "text": "Von hier erst nach Norden, dann nordwestlich zur Diensthütte Hochrunst. Innen am offenen Türflügel hängt die Karte, die laut meinem Großvater das Moor angefangen hat. Lesen Sie die Karte hinter Glas und erzählen Sie mir davon. Ich geh da nicht mehr hin, seit die Tür von innen warm ist.",
+  "text": "Da hängt eine Karte hinter Glas, innen am offenen Türflügel, mit der hat das Moor angefangen, sagt mein Großvater. Lesen Sie die und erzählen Sie mir, was draufsteht? Erst nach Norden, dann links hinüber zur Diensthütte Hochrunst. Ich geh da nicht mehr hin, seit die Tür von innen warm ist.",
   "ziel": { "art": "finde", "fragment": "diensthuette-hochrunst" },
   "belohnung": { "regelkarte-inkubator": 1 }
 }

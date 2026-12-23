@@ -111,7 +111,7 @@ test('Reguläre Reihenfolge: Eiprobe holen, Brutmutter stellen, Torfkern holen u
   match(aufKarte(zweiMolche).text, /Holt bei Hinterauer die unbefallene Eiprobe ab/);
 
   const angenommen = annehmen(abholen(zweiMolche, eiprobe), torfkern);
-  match(aufKarte(angenommen).text, /westwärts.*südwärts.*Brutmutter/);
+  match(aufKarte(angenommen).text, /Brutmutter.*Westen.*Gräben.*Süden.*Moor/);
   ok(brutmutter.ort && brutmutter.ort[0] < hinterauer.ort[0] && brutmutter.ort[1] < hinterauer.ort[1]);
   const sieg = regentenfortschritt(brutmutter, angenommen, 'sieg');
   ok(sieg);

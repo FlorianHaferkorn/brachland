@@ -3,7 +3,7 @@
   "region": "aschefeld",
   "geber": "werkstor-pfoertnerin",
   "titel": "Jemand muss unterschreiben",
-  "text": "72 Stunden. Und ich sitze hier mit dem Buch. Gehen Sie hinein und stellen Sie den Werksleib, einer muss ja die Verlängerung ablehnen. Oder unterschreiben, das ist nicht meine Abteilung. Besucherschein haben Sie.",
+  "text": "72 Stunden. Und ich sitze da mit dem Buch. Gehen Sie hinein und stellen Sie den Werksleib, einer muss die Verlängerung ja ablehnen. Oder unterschreiben, das ist nicht meine Abteilung. Einen Besucherschein haben Sie.",
   "ziel": {
     "art": "regent",
     "regent": "werksleib"
