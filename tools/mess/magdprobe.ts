@@ -15,7 +15,7 @@
  * haarrand  harter gegen weichen Haarrand (D932): Bilder, Kriechen der Kanten nur mit der Figur im Bild, Bildzeit
  * gang      Gehen und Rennen der Brachgängerin, alte gegen neue Kleidung; `--held=` ist hier die alte Fassung (D923)
  * tafel     alle fünf Figuren ganz, vorn und im Profil, gleiche Kamera, `klartag`; der Wirt in seiner Stube (D932)
- * mimik     jede Gesichtsform einzeln bei Magd, Alter und Bursche (D934)
+ * mimik     jede Gesichtsform einzeln bei Magd, Alter, Bursche und Wirt (D934)
  * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
  * bildzeit  Brachgängerin, Magd und feiner Wolf zusammen im Bild, ohne Bildschirmtakt: ohne, mit, mit, ohne feine Magd. „Ohne“ sperrt nur ihre Datei
  */
@@ -89,6 +89,19 @@ const blicke = (s: Page, b: unknown) => s.evaluate((b: unknown) => { (window as 
 const haltung = (s: Page) => s.evaluate(() => { const g = (window as any).__szene.getObjectByName('bewohner:dorf-magd'), y = (n: string) => g.getObjectByName(n).matrixWorld.elements[13] - g.matrixWorld.elements[13], nah = g.getObjectByName('Nahfigur');
   return { kopf: +y('Head').toFixed(2), rechts: +y('hand_r').toFixed(2), links: +y('hand_l').toFixed(2), mund: +Math.max(...['hand_l', 'hand_r'].map(n => { const m = (o: any) => o.matrixWorld.elements, h = m(g.getObjectByName(n)), k = m(g.getObjectByName('Head')); return Math.hypot(h[12] - k[12], h[13] - k[13], h[14] - k[14]); })).toFixed(2), nah: !!nah?.visible, x: +g.matrixWorld.elements[12].toFixed(2), z: +g.matrixWorld.elements[14].toFixed(2) }; });
 const warteNah = (s: Page) => s.waitForFunction(() => (window as any).__szene.getObjectByName('Nahfigur')?.visible, undefined, { timeout: 25_000 });
+
+/** Setzt sich zum Wirt in die Stube und blendet das Fenster aus. Kamera über `__stube`, eine einzelne Gesichtsform über `__form`. */
+async function stube(b: Awaited<ReturnType<typeof starte>>): Promise<Page> {
+  const wirt = meter(JSON.parse(readFileSync('content/orte/dorf-wirt.json', 'utf8')).ort), w = await lade(b, stand(.45, [wirt[0] + 1, wirt[1] + 1])); await w.waitForTimeout(3000);
+  // Die Stube hat eine eigene Szene. Alle Szenen teilen den Prototyp, darüber lässt sich auch ihre Kamera stellen.
+  await w.evaluate(() => { const g = window as any; Object.getPrototypeOf(g.__szene).onBeforeRender = function (_r: any, sz: any, k: any) {
+    if (!g.__stube || !k.isPerspectiveCamera) return; let kopf: any; sz.traverse((o: any) => { if (o.isBone && o.name === 'Head') kopf ??= o; }); if (!kopf) return; if (g.__form) sz.traverse((o: any) => { if (o.name === 'Kopf' && o.morphTargetDictionary) { o.morphTargetInfluences.fill(0); const i = o.morphTargetDictionary[g.__form]; if (i !== undefined) o.morphTargetInfluences[i] = 1; } }); kopf.updateWorldMatrix(true, false);
+    const h = kopf.matrixWorld.elements, { weg, ab, fov, tief = 0 } = g.__stube, n = Math.hypot(h[8], h[10]), v = [h[8] / n, h[10] / n], l = Math.hypot(...weg as number[]), p = [h[12] + v[0]! * .04, h[13] + .075 - tief, h[14] + v[1]! * .04];
+    k.position.set(p[0]! + (v[0]! * weg[2] - v[1]! * weg[0]) / l * ab, p[1]! + weg[1] / l * ab, p[2]! + (v[1]! * weg[2] + v[0]! * weg[0]) / l * ab); k.fov = fov; k.filmOffset = 0; k.clearViewOffset(); /* Die Stube rückt das Bild neben das Gesprächsfenster. */ k.lookAt(...p as [number, number, number]); k.updateMatrixWorld(true); }; });
+  await w.keyboard.press('KeyF'); await w.waitForTimeout(6000);
+  await w.evaluate(() => { const c = [...document.querySelectorAll('canvas')].at(-1)!; for (const e of document.querySelectorAll<HTMLElement>('body *')) if (!e.contains(c) && e !== c) e.style.visibility = 'hidden'; else { e.style.filter = 'none'; e.style.backdropFilter = 'none'; } c.style.visibility = 'visible'; });
+  return w;
+}
 
 /** Nimmt die Spielleinwand in Echtzeit auf und legt einen Film (webm, 30 B/s) ab. */
 async function film(s: Page, name: string, sekunden: number): Promise<void> {
@@ -215,7 +228,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
   },
   /** D932: die fünf feinen Figuren im klaren Tag aus der Sicht ihrer Vorlagen: ganze Figur, Gesicht von vorn und im Halbprofil. Der Wirt steht in seiner Stube mit deren Licht. */
   async tafel() {
-    const b = await starte(false), wirt = meter(JSON.parse(readFileSync('content/orte/dorf-wirt.json', 'utf8')).ort), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForTimeout(6000);
+    const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForTimeout(6000);
     await s.evaluate(() => (window as any).__szene.traverse((o: any) => { if (o.userData.tier) o.traverse((q: any) => { q.visible = false; }); })); // Der Wolf stand vor dem Burschen.
     for (const wer of ['held', ...FEINE]) {
       await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(100);
@@ -223,14 +236,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
       for (const [n, weg] of PORTRAET) { await blicke(s, { wer, kopf: true, weg, ab: 1.8, fov: 18 }); await s.waitForTimeout(350); await s.screenshot({ path: `${ziel}/tafel-${wer}-${n}.png` }); }
       await s.evaluate(() => { (window as any).__starr = null; }); await blicke(s, null);
     }
-    await s.context().close(); const w = await lade(b, stand(.45, [wirt[0] + 1, wirt[1] + 1])); await w.waitForTimeout(3000);
-    // Die Stube hat eine eigene Szene. Alle Szenen teilen den Prototyp, darüber lässt sich auch ihre Kamera stellen.
-    await w.evaluate(() => { const g = window as any; Object.getPrototypeOf(g.__szene).onBeforeRender = function (_r: any, sz: any, k: any) {
-      if (!g.__stube || !k.isPerspectiveCamera) return; let kopf: any; sz.traverse((o: any) => { if (o.isBone && o.name === 'Head') kopf ??= o; }); if (!kopf) return; kopf.updateWorldMatrix(true, false);
-      const h = kopf.matrixWorld.elements, { weg, ab, fov, tief = 0 } = g.__stube, n = Math.hypot(h[8], h[10]), v = [h[8] / n, h[10] / n], l = Math.hypot(...weg as number[]), p = [h[12] + v[0]! * .04, h[13] + .075 - tief, h[14] + v[1]! * .04];
-      k.position.set(p[0]! + (v[0]! * weg[2] - v[1]! * weg[0]) / l * ab, p[1]! + weg[1] / l * ab, p[2]! + (v[1]! * weg[2] + v[0]! * weg[0]) / l * ab); k.fov = fov; k.filmOffset = 0; k.clearViewOffset(); /* Die Stube rückt das Bild neben das Gesprächsfenster. */ k.lookAt(...p as [number, number, number]); k.updateMatrixWorld(true); }; });
-    await w.keyboard.press('KeyF'); await w.waitForTimeout(6000);
-    await w.evaluate(() => { const c = [...document.querySelectorAll('canvas')].at(-1)!; for (const e of document.querySelectorAll<HTMLElement>('body *')) if (!e.contains(c) && e !== c) e.style.visibility = 'hidden'; else { e.style.filter = 'none'; e.style.backdropFilter = 'none'; } c.style.visibility = 'visible'; });
+    await s.context().close(); const w = await stube(b);
     for (const [n, blick] of [['ganz', { weg: [0, .03, 1], ab: 2.6, fov: 40, tief: .5 }], ...PORTRAET.map(([n, weg]) => [n, { weg, ab: 1.3, fov: 25 }] as const)] as const) { await w.evaluate((b: unknown) => { (window as any).__stube = b; }, blick); await w.waitForTimeout(600); await w.locator('canvas').last().screenshot({ path: `${ziel}/tafel-wirt-${n}.png` }); }
     await b.close();
   },
@@ -244,6 +250,8 @@ const FAELLE: Record<string, () => Promise<void>> = {
         if (!da) { melde('fehlt', wer, form); continue; } await s.waitForTimeout(180); await s.screenshot({ path: `${ziel}/mimik-${wer}-${form}.png`, clip: { x: 420, y: 120, width: 600, height: 660 } });
       }
     }
+    await s.context().close(); const w = await stube(b); await w.evaluate(() => { (window as any).__stube = { weg: [-.45, 0, 1], ab: .62, fov: 32 }; });
+    for (const form of ['Ruhe', 'Laecheln', 'Ernst', 'Sorge', 'Offen', 'Rund']) { await w.evaluate((f: string) => { (window as any).__form = f; }, form); await w.waitForTimeout(250); await w.locator('canvas').last().screenshot({ path: `${ziel}/mimik-wirt-${form}.png` }); }
     await b.close();
   },
   /** D933: Bildzeit im offenen Gespräch ohne Bildschirmtakt, Spielkamera gegen Nahkamera, hin und zurück. */
