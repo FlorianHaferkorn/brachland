@@ -95,6 +95,8 @@ import { baueMoorgrabensaum } from '../world/moorgraben.js';
 import { lageDerKlause, baueKammer, type Klause } from '../world/biberklause.js';
 import { felsoberflaeche, entsorgeFelsoberflaeche } from '../world/felsoberflaeche.js';
 import { findeKlippen, baueKlippenGeometrie, KLIPPEN_VARIANTEN, type Klippe } from '../world/klippen.js';
+import { setzeFenstersammler, type Fensterplatz } from '../world/hausausbau.js';
+import { Hausnahschicht } from './Hausnahschicht.js';
 import { baueHausMaterial } from '../world/hausmaterial.js';
 import { baueWasserMaterial, baueWegMaterial, type WasserReflexProbe } from '../world/bandmaterial.js';
 import { baueStrassenkulissen } from '../world/strassenkulisse.js';
@@ -129,8 +131,9 @@ import { bestimmeHofhaeuser } from '../world/hofhaeuser.js';
 import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofgruenwahl.js';
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
+import { baueMargeriten } from '../world/margeriten.js';
 import { himmelslicht } from '../world/sonnenlauf.js';
-import { SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { HAUSAUSBAU_AN, SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
 import { HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -1142,6 +1145,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
   const hausPuffer = useRef<Kachelpuffer>(new Map());
   /** D358: Efeukarten je Hauskachel; `stand` zählt Änderungen, die Schicht baut danach neu. */
+  const fensterplaetze = useRef({ je: new Map<string, Fensterplatz[]>(), stand: 0 });
   const efeuKarten = useRef({ je: new Map<string, EfeuKarte[]>(), stand: 0 });
   const bandPuffer = useRef(new Map<string, { quellen: THREE.BufferGeometry[]; geometrien: THREE.BufferGeometry[] }>());
   const [teile, setTeile] = useState<{ weg: THREE.BufferGeometry[];
@@ -1187,6 +1191,8 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     // D290: LoD2-Silhouette je Gebäude (gleiche Reihenfolge wie `welt.gebaeude`; nur für die Region, zu der die Datei passt).
     const karten: EfeuKarte[] = [];
     if (EFEUKARTEN_AN) setzeEfeuSammler(kk => { karten.push(kk); });
+    const fenster: Fensterplatz[] = [];
+    if (HAUSAUSBAU_AN) setzeFenstersammler(f => { fenster.push(f); });
     const geb = baueGebaeude(welt, boden, indizes.map(i => {
       const g = welt.gebaeude[i];
       // D291: Fassaden-Steckbrief, dessen Punkt im Grundriss liegt.
@@ -1197,6 +1203,11 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
       mitte: HOF_UNIFORM.mitte.value.toArray(),
       vorne: [-HOF_UNIFORM.achse.value.y, HOF_UNIFORM.achse.value.x],
     } : undefined), moor);
+    if (HAUSAUSBAU_AN) {
+      setzeFenstersammler(null);
+      fensterplaetze.current.je.set(`${k.ix}:${k.iz}`, fenster);
+      fensterplaetze.current.stand++;
+    }
     if (EFEUKARTEN_AN) {
       setzeEfeuSammler(null);
       const feld = `${k.ix}:${k.iz}`;
@@ -1361,6 +1372,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     {teile.haus.map((g, i) => (
       <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} castShadow receiveShadow />
     ))}
+    {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
   </FesteNetze>;
 }
@@ -3533,6 +3545,13 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
         gruppe.add(feld); felder.push({ mesh: feld, kugeln, mitte: feld.boundingSphere!.center.clone(), anzahl: idx.length, basis, orte, reihenfolge, belegung: reihenfolge.slice(), abstand2: new Float64Array(idx.length), sortiert: false, entfernung: 0, rang: felder.length });
       }
     });
+    if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde') {
+      const boden: THREE.Vector3[] = [];
+      for (const { mesh } of felder) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m4); boden.push(new THREE.Vector3().setFromMatrixPosition(m4)); }
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .8 });
+      const blueten = baueMargeriten(boden, bauwerk.ursprung, m);
+      kopien.set(m, m); gruppe.add(blueten);
+    }
     return { objekt: gruppe, felder, nachAbstand: [...felder], kopien };
   }, [scene, ortlicht]);
   useEffect(() => () => { for (const m of kopien.values()) m.dispose(); }, [kopien]);

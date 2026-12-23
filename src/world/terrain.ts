@@ -17,7 +17,8 @@ import * as THREE from 'three';
 import type { Weltdaten, Biom, LoD2Koerper } from './osm.js';
 import { imPolygon } from './osm.js';
 import { PALETTE } from './palette.js';
-import { HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WINKELDETAIL_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
+import { fluegeltiefe, ladenanstrich, meldeFenster, vergraut, ziegelfarbe, type Ladenfluegel } from './hausausbau.js';
+import { HAUSAUSBAU_AN, HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WINKELDETAIL_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
 import { baueBetontor, baueBlockwand, type HausReferenz, type HausQuad } from './hausbauteil.js';
 import { baueTraufspur, type Traufmaske } from './traufspur.js';
 import { baueWinkeldach, DACH_REICHWEITE, ueberhang, wandrichtung, zerlegeGrundriss } from './winkeldach.js';
@@ -399,7 +400,8 @@ export function baueGebaeude(
   const KASTEN = new THREE.Color(PALETTE.haus.kasten);
   const BRENNHOLZ = new THREE.Color(PALETTE.haus.holz);
   const SPARREN = new THREE.Color(PALETTE.haus.sparren);
-  const RINNE = new THREE.Color(PALETTE.haus.rinne);
+  // Alte Zinkrinnen sind stumpf graubraun; der helle Ton der Palette spiegelt im Schatten als blauer Strich.
+  const RINNE = new THREE.Color(HAUSAUSBAU_AN ? '#5f5c55' : PALETTE.haus.rinne);
   /**
    * Fünf Töne der Schalung, ±16 %. Ein Brett neben einem gleichfarbigen Brett
    * ist keins — erst der Tonwechsel macht aus der Fläche eine Schalung. Die
@@ -983,6 +985,10 @@ export function baueGebaeude(
     // kam auf 1.502 Dreiecke — zwei über dem Deckel — und ist im Bestand ein
     // Wohnblock, kein Bauernhaus.
     const wohnhaus = (!garage && !NUTZBAU.has(g.art) && klein <= 16 && breite <= 26 && ebenen <= 3) || einfirst;
+    // D759: Auch die großen Häuser im Ort (Wirt, Pfarrhof, Geschäftshaus) tragen Läden und Fensterbänke.
+    const ortshaus = HAUSAUSBAU_AN && !wohnhaus && !garage && !NUTZBAU.has(g.art) && g.art !== 'church' && g.art !== 'chapel'
+      && fluegeltiefe(p) <= 27 && ebenen <= 4;
+    const ladenton = HAUSAUSBAU_AN && !g.fassade?.laeden ? ladenanstrich(glutHash(mx0, 7.59, mz0)) : LADEN;
     // Nach Jahrzehnten bleibt bei einem Teil der aufgegebenen Mauerwerksbauten
     // nur die tragende Hülle. Fenster, Innenkante und Schutt liegen im selben Netz.
     const schale = kollapsHaus && !garage && g.art !== 'roof' && g.art !== 'greenhouse' && ebenen <= 3 && p.length <= 18
@@ -1947,7 +1953,7 @@ export function baueGebaeude(
             const a=breiteF/2, y0=yUnten, y1=yUnten+hoeheF, v=0.025;
             const ton = fassadenWand || milbingerWand
               ? (y0 >= holzAb ? REFERENZ_HOLZ : reparatur ? RAHMEN : SOCKEL)
-              : wohnhaus ? RAHMEN : SOCKEL;
+              : HAUSAUSBAU_AN && y0 >= holzAb ? SPARREN : wohnhaus || ortshaus ? RAHMEN : SOCKEL;
             // Vier offene Faschenstreifen; kein Quad verdeckt die Aussparung.
             quadNach(P(-a-r,y0-r,v),P(-a,y0-r,v),P(-a,y1+r,v),P(-a-r,y1+r,v),ton,[nx,0,nz]);
             quadNach(P(a,y0-r,v),P(a+r,y0-r,v),P(a+r,y1+r,v),P(a,y1+r,v),ton,[nx,0,nz]);
@@ -2078,7 +2084,7 @@ export function baueGebaeude(
                    [cx + ex + nx * vo, yUnten + hoeheF, cz + ez + nz * vo], [cx - ex + nx * vo, yUnten + hoeheF, cz - ez + nz * vo], VORHANG);
             }
           }
-          if (!wohnhaus) continue;
+          if (!wohnhaus && !ortshaus) continue;
 
           /**
            * Fensterbank, Läden, Geranien — die drei Dinge, an denen ein
@@ -2100,12 +2106,13 @@ export function baueGebaeude(
                [cx + rx + nx * 0.10, yUnten - r, cz + rz + nz * 0.10], [cx - rx + nx * 0.10, yUnten - r, cz - rz + nz * 0.10],
                RAHMEN);
           const lb = Math.min(breiteF / 2, (laenge / anzahl - breiteF) / 2 - r - .03), o2 = fensterVertieft ? 0.05 : o + 0.01;
-          for (const s of [-1, 1]) {
+          const fluegel: Ladenfluegel[] = [];
+          for (const s of [-1, 1] as const) {
             // D289: Verlassene Häuser haben Läden verloren — 30 % (Stufe 1) bzw. 60 % (Stufe 2) fehlen.
             if (BAUWELT_AN && stufeJetzt > 0 && glutHash(cx + s * 1.7, yUnten + 0.3, cz) < stufeJetzt * 0.3) continue;
             if (lb < .18 || g.fassade?.laeden === null) continue;
             // Der vereinfachte Flügel hat nur eine Schauseite. Er bleibt vor dem Totpunkt.
-            const winkel = Math.min(1.48, ladenOeffnung(glutHash(cx + s * 1.7, yUnten, cz), stufeJetzt));
+            const winkel = Math.min(1.48, (HAUSAUSBAU_AN ? .45 : 1) * ladenOeffnung(glutHash(cx + s * 1.7, yUnten, cz), stufeJetzt));
             const angel = s * (breiteF / 2 + r + .03);
             const frei = angel + s * lb * Math.cos(winkel);
             const ausladung = o2 + lb * Math.sin(winkel);
@@ -2115,9 +2122,13 @@ export function baueGebaeude(
                  [cx + dx * hi + nx * vHi, yUnten - .02, cz + dz * hi + nz * vHi],
                  [cx + dx * hi + nx * vHi, yUnten + hoeheF + .02, cz + dz * hi + nz * vHi],
                  [cx + dx * lo + nx * vLo, yUnten + hoeheF + .02, cz + dz * lo + nz * vLo],
-                 reparatur && strassenWand > .55 && glutHash(cx + s, yUnten, cz) < .42 ? ERSATZHOLZ : LADEN);
+                 reparatur && strassenWand > .55 && glutHash(cx + s, yUnten, cz) < .42 ? ERSATZHOLZ : ladenton);
+            fluegel.push({ seite: s < 0 ? 1 : -1, breite: lb, winkel });
           }
-          if (ebene >= 1 && k === tuerWand && (!BAUWELT_AN || bewohntHaus)) {
+          if (HAUSAUSBAU_AN && fensterVertieft && !zerbrochen) meldeFenster({ ort: [cx, yUnten, cz], normal: [nx, nz], breite: breiteF, hoehe: hoeheF,
+            angel: breiteF / 2 + r + .03, vorstand: o2, laeden: fluegel, ladenfarbe: vergraut(ladenton, stufeJetzt, weltAltert),
+            rahmenfarbe: vergraut(RAHMEN, stufeJetzt, weltAltert) });
+          if (ebene >= 1 && wohnhaus && k === tuerWand && (!BAUWELT_AN || bewohntHaus)) {
             const kv = 0.28, ky0 = bankY - 0.18, ky1 = bankY;
             quad([cx - ex + nx * kv, ky0, cz - ez + nz * kv], [cx + ex + nx * kv, ky0, cz + ez + nz * kv],
                  [cx + ex + nx * kv, ky1, cz + ez + nz * kv], [cx - ex + nx * kv, ky1, cz - ez + nz * kv], KASTEN);
@@ -2146,11 +2157,11 @@ export function baueGebaeude(
      */
     let dachFarbe = DACH, dachKante = DACH_KANTE;
     if (echt2?.c) {
-      const luft = new THREE.Color(echt2.c);
+      const luft = HAUSAUSBAU_AN ? ziegelfarbe(echt2.c, glutHash(mx0, 5.9, mz0)) : new THREE.Color(echt2.c);
       const hell = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
       const ziel = (hell(DACH) + hell(luft)) / 2;
       const grau = hell(luft);
-      luft.lerp(new THREE.Color(grau, grau, grau), 0.25).multiplyScalar(ziel / Math.max(0.005, grau));
+      if (!HAUSAUSBAU_AN) luft.lerp(new THREE.Color(grau, grau, grau), 0.25).multiplyScalar(ziel / Math.max(0.005, grau));
       dachFarbe = luft; dachKante = luft.clone().multiplyScalar(1.3);
       ROLLE.set(dachFarbe, 2); ROLLE.set(dachKante, 2);
     }
@@ -2232,7 +2243,7 @@ export function baueGebaeude(
           const dachform: Winkeldach = { traufe, first: firstH, ueber, ueberGiebel, dick: .22,
             neigung: s => echt2 ? gemessen : 2 * (s <= 14 ? steil : s >= 34 ? .11 : steil + (.11 - steil) * (s - 14) / 20),
             flach: !!echt2 && (echt2.d === 1000 || echt2.d === 2100), walm: !!echt2 && (echt2.d === 3200 || echt2.d === 3300) };
-          const hoeheAuf = baueWinkeldach(ring, fluegel, dachform, wand.welt, quadNach, { deckung: dachFarbe, untersicht: SCHALUNG_TOENE[1], stirn: TUER, wand: Number.isFinite(holzAb) ? SCHALUNG : WAND });
+          const hoeheAuf = baueWinkeldach(ring, fluegel, dachform, wand.welt, quadNach, { deckung: dachFarbe, untersicht: SCHALUNG_TOENE[1], stirn: HAUSAUSBAU_AN ? SPARREN : TUER, wand: Number.isFinite(holzAb) ? SCHALUNG : WAND });
           const wohnwinkel = !NUTZBAU.has(g.art) && spanne <= 16 && ebenen <= 3;
           if (WINKELDETAIL_AN && !garage && spanne >= 4) baueWinkeldetails(ring, fluegel, dachform, wand.welt, quadNach, {
             wohnhaus: wohnwinkel,

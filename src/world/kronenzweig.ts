@@ -29,6 +29,8 @@ const DECKUNG = /* glsl */`
   vec2 laubzweig = mod(laubfeld + vec2(2., 1.) * floor(laubfeld * .5) + vec2(3., 0.) * mod(laubfeld.yx, 2.), 4.);
   vec2 laubUv = (laubzweig + fract(laubplatz)) * .25, laubDx = dFdx(vMapUv) * 2., laubDy = dFdy(vMapUv) * 2.;
   vec4 sampledDiffuseColor = textureGrad(map, laubUv, laubDx, laubDy);
+  // Der große Zweig bleibt als Umriss stehen, sonst enden die Ränder der Krone in lauter runden Büscheln.
+  sampledDiffuseColor.a *= smoothstep(.10, .30, textureLod(map, vMapUv, 5.).a);
   diffuseColor *= sampledDiffuseColor;
   vec2 laubtexel = vMapUv * 2. * vec2(textureSize(map, 0));
   float laubmip = max(0., .5 * log2(max(dot(dFdx(laubtexel), dFdx(laubtexel)), dot(dFdy(laubtexel), dFdy(laubtexel)))));
@@ -65,7 +67,7 @@ export function kronenzweig(m: THREE.MeshStandardMaterial): THREE.MeshDepthMater
           reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.95, 1.05, .45) * (NUM_DIR_LIGHTS == 1 ? directLight.color : directionalLights[0].color) * laubdurch;
         #endif`);
   };
-  m.customProgramCacheKey = () => 'kronenzweig-755';
+  m.customProgramCacheKey = () => 'kronenzweig-755b';
   const tiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: m.alphaTest });
   tiefe.onBeforeCompile = sh => {
     // Gut die Hälfte der Karten wirft Schatten. Alle zusammen schlössen das Dach, die Lichtflecken am Boden fehlten.

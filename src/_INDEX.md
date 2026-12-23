@@ -385,6 +385,9 @@ owns: *.ts, *.tsx
 | `world/kronenzweig.ts` | D755: Laub der dichten Felsmuldenkronen: gewölbtes Licht, Durchlicht, Wind, Schatten (`?kronendicht=1`). |
 | `world/uferlicht.ts` | D757: Kaustik am Grund und Nassrand der Ufersteine im Felsmuldenbecken (`?uferlicht=1`). |
 | `world/sonnenlauf.ts` | D758: Bahn von Sonne und Vollmond nach Breitengrad, Jahreszeit und Uhr; liefert Richtung, Lichtanteil und Sichtbarkeit der Scheibe. |
+| `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |
+| `scenes/Hausnahschicht.tsx` | D759: zeichnet die nächsten 200 Fenster samt Läden als drei `InstancedMesh`. |
+| `world/margeriten.ts` | D755: Margeriten an drei Stellen der Felsmulde (`?muldenstoff=1`). |
 | `world/szenenprops.ts` | D232: `propsWieSzene` — Props mit Seed 1, Höhenfeld und Freihaltung der Bauwerke, genau wie die Szene. Werkzeuge und Messkameras nutzen diese Funktion statt `verteileProps` direkt |
 | `world/strassengehoelz.ts` | Versetzt vorhandene regionale Sträucher und Jungbäume in offene Straßenbankette. Schützt Fahrspur, Zugänge, Torf, Steilhänge und belegte Stammplätze. |
 | `world/streuung.ts` | Nahfeld-Streuschicht: deterministische Steine und Äste im 22-m-Umkreis, beim Gehen nachgezogen. Antwort auf „0 Props im 10-m-Umkreis“. D366: die Grasbüschel (sechs breite gebogene Halme, D121/D336, Hof-Vorfeldhorste D308ff.) sind entfernt — Gras trägt nur noch der Grasteppich. |

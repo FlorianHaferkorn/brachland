@@ -45,7 +45,9 @@ export const AO_LICHT_AN = suche.get('aolicht') !== '0';
 /** D752: Winkelhäuser tragen je Flügel ein Dach statt eines Rechtecks über freiem Boden; `?winkeldach=0` zeigt den Stand davor. */
 export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
 /** D753: Rinne, Fallrohr, Sparren- und Pfettenköpfe sowie Laube an Winkelhäusern. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?winkeldetail=1` zeigt sie. */
-export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1';
+export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1' || suche.get('hausausbau') === '1';
+/** D759: Dachfarbe, Putz, Läden, Fenstertiefe und Nahschicht der Dorfhäuser. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hausausbau=1` zeigt es. */
+export const HAUSAUSBAU_AN = suche.get('hausausbau') === '1';
 /** D751: Kirchen mit Schiff und Turm statt eines Dachs bis zur Turmspitze, Dächer höchstens 50° steil; `?kirchen=0` zeigt den Stand davor. */
 export const KIRCHEN_AN = suche.get('kirchen') !== '0';
 /** D750: Hofboden trägt hinter dem Halmring den Ton des Altgrases, vor der Wand liegt ein dunkler Traufstreifen; Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hofferne=1` zeigt es. */
@@ -420,7 +422,7 @@ export const PINSEL_AN = teil('pinsel') && (MALEREI || an('pinsel'));
 export const KUWAHARA_AN = teil('kuwahara') && (MALEREI || an('kuwahara'));
 
 /** D296: echte Fensteröffnungen mit Laibungen, nur als einzelne Vergleichsprobe. */
-export const FENSTERTIEFE_AN = an('fenstertiefe');
+export const FENSTERTIEFE_AN = an('fenstertiefe') || HAUSAUSBAU_AN;
 
 /** D297: zusammenhängende Material-/Fenster-/Bewuchsprobe im Dorf, einzeln zuschaltbar. */
 export const HAUSFRONT_AN = an('hausfront') || HOF_AN;

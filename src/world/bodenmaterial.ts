@@ -300,7 +300,7 @@ export function uferstein(m: THREE.MeshStandardMaterial) {
 export function felskorn(m: THREE.MeshStandardMaterial) {
   if (DETAIL_AUS) return;
   ladeScans(GRASNARBE_AN ? 'grasnarbe' : 'wiese');
-  m.customProgramCacheKey = () => 'felskorn-755';
+  m.customProgramCacheKey = () => 'felskorn-755b';
   m.onBeforeCompile = shader => {
     shader.uniforms.uFelsFarbe = SCAN.fels.farbe;
     shader.uniforms.uFelsNormal = SCAN.fels.normal;
@@ -310,14 +310,22 @@ export function felskorn(m: THREE.MeshStandardMaterial) {
         vec3 steinN = inverseTransformDirection(normalize(vNormal), viewMatrix);
         vec3 achsen = pow(abs(steinN), vec3(4.));
         achsen /= dot(achsen, vec3(1.));
-        vec3 korn = texture2D(uFelsFarbe, steinP.zy).rgb * achsen.x + texture2D(uFelsFarbe, steinP.xz).rgb * achsen.y + texture2D(uFelsFarbe, steinP.xy).rgb * achsen.z;
+        // Meist trägt eine Achse fast alles. Schwache Achsen zu überspringen spart rund die Hälfte der Texturzugriffe.
+        achsen = max(achsen - .08, 0.); achsen /= dot(achsen, vec3(1.));
+        vec3 steinDx = dFdx(steinP), steinDy = dFdy(steinP), korn = vec3(0.);
+        if (achsen.x > 0.) korn += textureGrad(uFelsFarbe, steinP.zy, steinDx.zy, steinDy.zy).rgb * achsen.x;
+        if (achsen.y > 0.) korn += textureGrad(uFelsFarbe, steinP.xz, steinDx.xz, steinDy.xz).rgb * achsen.y;
+        if (achsen.z > 0.) korn += textureGrad(uFelsFarbe, steinP.xy, steinDx.xy, steinDy.xy).rgb * achsen.z;
         // Die gebackene Farbe trägt Schatten in sich, das Ortslicht gibt sie ein zweites Mal dazu. Halbe Spreizung um den Mittelton.
         float felston = max(dot(diffuseColor.rgb, vec3(.3, .59, .11)), .004);
-        diffuseColor.rgb = mix(vec3(felston) * vec3(1.12, .99, .78), diffuseColor.rgb, .7) * pow(felston / .13, -.5);
+        diffuseColor.rgb = mix(vec3(felston) * vec3(1.22, .97, .78), diffuseColor.rgb, .7) * pow(felston / .13, -.5);
         diffuseColor.rgb *= mix(vec3(1.), korn * 3.2, .5);
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec2 kx = texture2D(uFelsNormal, steinP.zy).xy * 2. - 1., ky = texture2D(uFelsNormal, steinP.xz).xy * 2. - 1., kz = texture2D(uFelsNormal, steinP.xy).xy * 2. - 1.;
+        vec2 kx = vec2(0.), ky = vec2(0.), kz = vec2(0.);
+        if (achsen.x > 0.) kx = textureGrad(uFelsNormal, steinP.zy, steinDx.zy, steinDy.zy).xy * 2. - 1.;
+        if (achsen.y > 0.) ky = textureGrad(uFelsNormal, steinP.xz, steinDx.xz, steinDy.xz).xy * 2. - 1.;
+        if (achsen.z > 0.) kz = textureGrad(uFelsNormal, steinP.xy, steinDx.xy, steinDy.xy).xy * 2. - 1.;
         vec3 kornrelief = vec3(0., kx.yx) * achsen.x + vec3(ky.x, 0., ky.y) * achsen.y + vec3(kz, 0.) * achsen.z;
         normal = normalize(normal + mat3(viewMatrix) * (kornrelief - steinN * dot(steinN, kornrelief)) * .7);
       `);
