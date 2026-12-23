@@ -8,6 +8,15 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 41 — Beschreibungen der Gegenstände (D918), 23.12.2026
+
+**Commit:** Betreff „D918: Gegenstände“. Wirkt sofort, nur Text; Werte und IDs sind gleich.
+**Was sich ändert:** 29 von 56 Beschreibungen im Beutel ohne Sinnspruch am Ende, dazu „ß“ statt „ss“ in sichtbaren Texten. Beim Wirt und bei der Alten gilt das Gespräch jetzt auch in der ersten Stunde eines neuen Spiels.
+**Geprüft:** `make check` grün. **Nicht geprüft:** Umbruch im Beutel.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:** nichts Eigenes.
+**Bewusst nicht gemacht:** Beschreibungen, die schon passten; der Hinweis des Warts auf die Axt (G-208, erst wenn `?fundwaffen=1` Vorgabe ist).
+
 ## Paket 40 — Eine Anrede im ganzen Spiel (D918, A-87), 23.12.2026
 
 **Commit:** Betreff „D918: Anrede“. Wirkt sofort, kein Schalter, nur Text.
@@ -23,7 +32,7 @@ Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919, A ab A-80, G ab G-200
 
 **Commit:** Betreff „D919“. Ohne den Patch ändert sich im Spiel nichts; mit ihm nur unter `?bewohner=1`.
 **Was sich ändert:** `content/gespraeche/` hat jetzt Wirt, Schmiedin, Tremmel, die Alte, Bursche, Förster und Wart. Der [Patch](patches/cloud-einbau.patch) verknüpft sie und führt am Bewohner das Feld `fenster` ein: Das Gespräch kommt einmal, solange der Auftrag offen ist, sonst öffnet das Ortsfenster. Im Stück gilt immer das Ortsfenster. Tremmel und Wart bekommen dafür eine Datei in `content/bewohner/`.
-**Geprüft:** Ein Test geht jeden möglichen Gesprächsverlauf durch: Jeder endet, jede Zusage nimmt genau den richtigen Auftrag an, jede Figur lässt sich auch ablehnen. `make check` grün, mit und ohne Patch.
+**Geprüft:** Ein Test geht jeden möglichen Gesprächsverlauf durch: Jeder endet, jede Zusage nimmt genau den richtigen Auftrag an, jede Figur lässt sich auch ablehnen. Im Browser mit Patch beim Wirt durchgespielt: Zusage steht im Spielstand, beim zweiten Ansprechen kommt das Ortsfenster, keine Fehlermeldung. Dabei fiel auf, dass sein Gespräch erst ab 7:12 Uhr galt, ein neues Spiel aber um 6:15 Uhr beginnt; behoben und im Test. `make check` grün, mit und ohne Patch.
 **Nicht geprüft:** Aussehen, Kamera und Tempo der Gespräche; ob sie sich gut lesen, wenn Zeile für Zeile weitergeklickt wird.
 **Berührte fremde Dateien (nur im Patch):** `src/bewohner/gespraech.ts`, `src/bewohner/benutzeBewohner.ts`, `src/data/schema.ts`, `content/bewohner/`, `tests/stueck.test.ts`.
 **Am M1 zu prüfen (nach dem Einspielen, `?bewohner=1`):**

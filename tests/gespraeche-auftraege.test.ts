@@ -7,6 +7,8 @@ import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
 import { antworte, beende, beginne, type Schritt } from '../src/bewohner/gespraech.js';
 import type { Augenblick } from '../src/bewohner/bedingungen.js';
 
+/** Uhrzeit eines neuen Spiels, aus der Quelle gelesen, damit eine Änderung dort hier auffällt. */
+const MORGEN = Number(readFileSync('src/bewohner/benutzeBewohner.ts', 'utf8').match(/const MORGEN = ([\d.]+)/)![1]);
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 /** Gespräch, Auftrag, Geber und was der Spieler schon haben könnte, bevor er fragt. */
 const LISTE: [string, string, string, { fragmente?: string[]; regenten?: string[] }][] = [
@@ -35,6 +37,8 @@ for (const [id, quest, geber, schon] of LISTE) test(`${id}: alle Wege enden, die
     assert(s.lauf.antworten.length > 0);
     for (const w of s.lauf.antworten as Gespraechsantwort[]) gehe(antworte(d, w, { ...a, gedaechtnis: s.gedaechtnis }), [...bisher, s.lauf.knoten], neu);
   };
+  // Ein neues Spiel beginnt am Morgen: Wer gleich hingeht, muss das Gespräch schon bekommen.
+  assert.equal(beginne(d, lage(quest, { tag: MORGEN })).lauf!.knoten, 'anfang');
   gehe(beginne(d, a), [], []);
   assert(zusagen > 0, 'keine Zusage möglich');
   assert(absagen > 0, 'keine Absage möglich');
