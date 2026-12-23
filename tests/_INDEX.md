@@ -251,7 +251,8 @@ owns: *.test.ts
 | `winkeldach.test.ts` | D752 · Winkelhaus zerfällt in Flügel, Dach folgt dem Grundriss, Wand und Dach schließen; D753 Rinne, Sparren und Laube nur im Freien. |
 | `lichtung.test.ts` | D756: Altbäume weichen aus der Lichtung, Jungbäume bleiben am Fußpunkt, liegendes Holz auf dem Boden. |
 | `muldenhang.test.ts` | D755: Westhang der Felsmulde verbuscht, Mulde und Wege bleiben frei, gleicher Seed gleicher Hang. |
-| `bachplatz.test.ts` | D1081: Bett und Spiegel am Bachplatz, freie Plätze der Figuren, Lagen der Steine und des Zauns; D1082: Wasserkante endet im Ufer, nicht in der Luft. |
+| `bachplatz.test.ts` | D1081: Bett und Spiegel am Bachplatz, freie Plätze der Figuren, Lagen der Steine und des Zauns; D1082: Wasserkante endet im Ufer, nicht in der Luft; D1083: Bodennetz und Höhenfunktion stimmen neben dem Bett überein. |
+| `ankunftsblende.test.ts` | D1084: Blende bleibt zu, solange Boden oder Aufsätze fehlen, hält Mindest- und Höchstzeit, ein zweiter Sprung beginnt von vorn. |
 | `bachsteg.test.ts` | D1080: Bohlen liegen über dem Gelände, flache Stufe, Netze geschlossen und nach außen. |
 | `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
 | `sonnenlauf.test.ts` | D758: Sonne läuft von Ost über Süd nach West, trifft das freigegebene Tageslicht um 0,39, Licht springt nur im Dunkeln. |
