@@ -44,6 +44,8 @@ const DORFZIEL = {
 }[NAME];
 /** Weg vom Kopf der Brachgängerin zum Kopf des Männerskeletts. Der Bau rechnet bis zum Schluss an ihrem Ort, dort liegen alle Höhen von Gesicht, Hals und Haar. */
 const WEG_MANN = MANN ? [0, .0502, .0065] : [0, 0, 0], rueckeP = (P, v) => P.map((x, i) => x + v * WEG_MANN[i % 3]);
+/** D935: So viel tiefer sitzt der Kopf der Bewohner, Meter. Sie hatten den langen Hals der Brachgängerin geerbt, vom Kinn zur Halsgrube 96 mm bei der Magd. */
+const KURZHALS = { magd: .022, bursche: .016, wirt: .014, alte: .01 }[NAME] ?? 0;
 /** D923: `KLEIDUNG=neu` ersetzt Jacke, Kapuzenumhang, Taschen und Hände der Studie durch die simulierte Kleidung aus `gaengerkleid.mjs`. */
 const NEU = !MAGD && process.env.KLEIDUNG === 'neu', EIGEN = MAGD || NEU;
 const NEUZIEL = { Feldjacke: 8100, Schultertuch: 2000, Pullover: 520, Buendchen: 560, Hemdschoss: 1000, Haende: 3300, Kapuzensack: 1800, Knoepfe: 600, Stiche: 740 };
@@ -278,10 +280,13 @@ const kopfgelenk = haut.listJoints().findIndex(g => g.getName() === 'Head');
 const ziehe = async (n, lid) => Object.assign(n, await merke('mit' + lid, [n.pos, altkopf.pos], () => { const { verschiebe } = echt(); for (let i = 0; i < n.pos.length; i += 3) { const v = verschiebe(n.pos.slice(i, i + 3)); for (let k = 0; k < 3; k++) { n.pos[i + k] = v.ort[k]; if (lid) n.lid[i + k] = v.lid[k]; } if (lid) (n.mimik ??= []).push(...v.mimik); } return lid ? { pos: n.pos, lid: n.lid, mimik: n.mimik } : { pos: n.pos }; }));
 /** Hals an den Körper der Figur: Magd unter ihren Kragensteg; beim Mann rückt der Halsansatz 2 cm tiefer, sein Kragen ist weiter (`KRAGENMASS`). Die Alte trägt keinen Kragen. */
 const halsform = p => {
-  if (!DORF) return unterKragen(p); if (!MANN) return p; const { m, dy } = KRAGENMASS[NAME], M = .034, h = dy - WEG_MANN[1], zM = M - WEG_MANN[2]; p = [p[0], p[1] - .02 * stufe(1.545, 1.478, p[1]), p[2]];
+  return unterSteg(MANN ? [p[0], p[1] - .02 * stufe(1.545, 1.478, p[1]), p[2]] : p);
+};
+const unterSteg = p => {
+  if (!DORF) return unterKragen(p); if (!MANN) return p; const { m, dy } = KRAGENMASS[NAME], M = .034, h = dy - WEG_MANN[1], zM = M - WEG_MANN[2];
   const q = unterKragen([p[0] / m, p[1] - h, M + (p[2] - zM) / m]); return [q[0] * m, q[1] + h, zM + (q[2] - M) * m];
 };
-const teile = new Map(), protokoll = []; let kopfroh, vormKragen, grundroh, knotenroh, hell = 0;
+const teile = new Map(), protokoll = []; let altstoff /* Oberteil der Alten vor dem Ausdünnen */, kopfroh, vormKragen, grundroh, knotenroh, hell = 0;
 for (const k of studie.getRoot().listNodes()) for (const p of k.getMesh()?.listPrimitives() ?? []) {
   const mat = p.getMaterial(), name = k.getName(); if (MAGD && !/^(Kopf|Augapfel|Brauen|Haar|Knoten|Female_Ranger_Legs)/.test(name) || DORF && name === 'Female_Ranger_Legs' || KURZ && name === 'Knoten') continue; if (NEU && WEG.test(name)) continue; let roh = lies(p, k.getMesh(), mat.getBaseColorFactor());
   if (NEU && name === 'BL_Taschenklappe') roh = raeume(teileTasche(roh));
@@ -462,7 +467,7 @@ if (DORF) { // Kleidung am Kopf der Vorlage ausrichten, siehe `WEG_MANN`.
   m.haende.g.P = m.haende.g.P.map(p => rueckeP(p, -1)); m.orte = new Map([...m.orte].map(([k, p]) => [k, rueckeP(p, -1)])); nimm(m, DORFZIEL, (_, l) => DORF[l][1], DORF);
   let hautFort;
   { const hole = re => teile.get([...teile.keys()].find(k => re.test(k))); const stoff = hole(/^(Hemd|Jacke)\//); assert(stoff, 'Oberteil fehlt: ' + [...teile.keys()].join(', ')); hautFort = nackenRein(hole(/^Kopf\//).n, stoff.n); }
-  if (NAME === 'alte') hautDrunter(teile.get([...teile.keys()].find(k => k.startsWith('Kopf/'))).n, teile.get([...teile.keys()].find(k => k.startsWith('Oberteil/'))).n);
+  if (NAME === 'alte') { altstoff = teile.get([...teile.keys()].find(k => k.startsWith('Oberteil/'))).n; altstoff = Object.fromEntries(['pos', 'nor', 'idx', 'gel', 'gew'].map(k => [k, [...altstoff[k]]])); hautDrunter(teile.get([...teile.keys()].find(k => k.startsWith('Kopf/'))).n, altstoff); }
   if (MANN) { const { n } = teile.get([...teile.keys()].find(k => k.startsWith('Kopf/'))); brustAb = brustbein(n, m.traeger, WEG_MANN, haut.listJoints().map(g => g.getName()), NAME === 'wirt' ? 1.365 : undefined); vormKragen?.push(...n.pos.slice(3 * brustAb)); }
   hautFort(brustAb);
 } else if (MAGD) { const [schluessel, { n: beine }] = [...teile].find(([k]) => k.startsWith('Female_Ranger_Legs/')); teile.delete(schluessel); nimm(await magdkleid(beine, process.env.KLEID), MAGDZIEL, (name, l) => name === 'Hose' ? 1 : LAGEN[l][1], LAGEN); }
@@ -835,6 +840,11 @@ const soll = [
   [MAGD ? 'Magd_Kleid_Feet' /* `sohlenkontakt.ts` sucht die Endung */ : 'Female_Ranger_Feet', 'Brachland Lagenstoff', { n: kleid, mat: vorlage(1, 1) }, { bilder: stoffbild }],
 ];
 assert.equal(teile.size, 0, 'Nicht übernommen: ' + [...teile.keys()]);
+if (KURZHALS) { // Kopf und Haar rücken als Ganzes, nur der Hals dazwischen wird gestaucht. Danach liegt die Haut wieder unter dem Kragensteg; die Hände weit aussen bleiben.
+  for (const n of [kopfnetz, straehnen.n, huelle]) for (let i = 0; i < n.pos.length; i += 3) { if (Math.abs(n.pos[i]) > .14) continue; const vor = n.pos[i + 1]; n.pos[i + 1] -= KURZHALS * stufe(altstoff ? 1.485 : 1.445, altstoff ? 1.545 : 1.532, vor);
+    if (n === kopfnetz && vor > 1.445 && vor < 1.575) unterSteg(n.pos.slice(i, i + 3)).forEach((v, k) => { n.pos[i + k] = v; }); }
+  if (altstoff) hautDrunter(kopfnetz, altstoff); // Mit dem Kopf rutschte Haut am Ausschnitt durch das Hemd.
+}
 if (MANN) { // Zurück an den Männerkopf, mit dessen Skelett. Gelenkfolge und Namen sind gleich, Ruhelage und Bindung kommen aus der Datei.
   for (const n of new Set([...soll.map(e => e[2].n), huelle])) n.pos = rueckeP(n.pos, 1);
   const vorbild = (await io.read(BEWOHNER[NAME].skelett)).getRoot().listSkins()[0].listJoints(), G = haut.listJoints(); G.forEach((g, i) => { const v = vorbild[i]; assert.equal(v.getName(), g.getName(), 'Gelenkfolge'); g.setTranslation(v.getTranslation()).setRotation(v.getRotation()).setScale(v.getScale()); });
