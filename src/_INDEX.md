@@ -138,6 +138,7 @@ owns: *.ts, *.tsx
 | `world/tierblick.ts` | D845 · Wohin ein gesundes Tier schaut, wenn es nichts zu tun hat: geradeaus, zur Seite, Nase am Boden. |
 | `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. D859: Läufe behalten beim Überblenden ihre Länge. |
 | `world/haarzug.ts` | D859, D972, D1046 · Licht im Pelz (`streulicht`, nur wenn das Material es nennt); Haarkarten beim Laden aus Wurzeln aufziehen, im Spiel über mehrere Bilder verteilt (`ziehHaareSanft`) und vor allem anderen gezeichnet; `packe` nutzen die Bauwerkzeuge unter `../tools/tiere/`. |
+| `world/fellschmutz.ts` | D1052 · Schlamm an Pfoten und Schnauze des befallenen Tiers als Faktor auf die Fellfarbe, nach Höhe in der Bindehaltung; geht beim Reinigen mit dem Befall (`beschmutze`, `schmutzAn`) |
 | `world/befallschwund.ts` | D845, D848, D970 · Befall bricht beim Reinigen in Brocken ab, die fallen, mit der tiefsten Ecke aufliegen und nach 12 s einsinken. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
 | `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. |
