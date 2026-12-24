@@ -4,6 +4,7 @@
   "fraktion": "enklave",
   "name": "Der Dammgeher",
   "figur": "foerster",
+  "gespraech": "dammgeher",
   "stationen": [
     {
       "wo": "Damm bei der Torfhütte",

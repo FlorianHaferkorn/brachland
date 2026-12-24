@@ -4,6 +4,7 @@
   "fraktion": "enklave",
   "name": "Die Pegelwartin",
   "figur": "baeuerin",
+  "gespraech": "pegelwartin",
   "stationen": [
     {
       "wo": "Pegel unter der Terrasse",

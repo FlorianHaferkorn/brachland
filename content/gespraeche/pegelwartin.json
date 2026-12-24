@@ -1,0 +1,1360 @@
+{
+  "id": "pegelwartin",
+  "stand": "D1108, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Wanderfigur: ein Einstieg je Station (`platz`), der erste Knoten sagt, was auch im Heft steht.",
+  "merker": {
+    "latte": "Der Spieler hat ihr gesagt, dass die Latte seit neunzehn Tagen gleich steht.",
+    "wirt": "Er hat ihr gesagt, dass ihn der Wirt zur Latte geschickt hat.",
+    "klinge": "Er hat ihr zugesagt, es mit der Klinge zu machen.",
+    "haus": "Sie hat ihm am alten Dorf gesagt, dass es ihr Haus ist."
+  },
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        },
+        {
+          "art": "regent",
+          "regent": "flussvater"
+        }
+      ],
+      "knoten": "s1-leer"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "regent",
+            "regent": "flussvater"
+          }
+        }
+      ],
+      "knoten": "s1",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        },
+        {
+          "art": "finde",
+          "fragment": "pegellatte"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "latte"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "regent",
+            "regent": "flussvater"
+          }
+        }
+      ],
+      "knoten": "s1-nachtrag"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "regent",
+            "regent": "flussvater"
+          }
+        }
+      ],
+      "knoten": "s1-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4-still"
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "s1": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schreibt eine Zahl an die Hauswand, wie jeden Morgen. Die Wand ist fast voll."
+            },
+            {
+              "sagt": "Solange das im Wehr liegt, schreibe ich weiter."
+            },
+            {
+              "sagt": "Machen Sie, dass ich aufhören kann. Die Kreide geht mir auch aus."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was sind das für Zahlen?“",
+          "nach": "s1-zahlen"
+        },
+        {
+          "text": "„Was liegt da im Wehr?“",
+          "nach": "s1-wehr"
+        },
+        {
+          "text": "„Ich war an der Latte. Die Kerben sind alle gleich hoch.“",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "pegellatte"
+            }
+          ],
+          "nach": "s1-latte"
+        }
+      ]
+    },
+    "s1-zahlen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Zentimeter. Von der Latte draußen am Laternenmast. Da gehe ich gleich in der Früh hin, sonst verschwätzt man sich."
+            },
+            {
+              "sagt": "Angefangen hab ich da oben links. Da hab ich noch schön geschrieben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und es steigt jeden Tag?“",
+          "nach": "s1-steigt"
+        },
+        {
+          "text": "„Was liegt da im Wehr?“",
+          "nach": "s1-wehr"
+        }
+      ]
+    },
+    "s1-steigt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie dreht die Kreide zwischen den Fingern."
+            },
+            {
+              "sagt": "Sie sehen ja, was da steht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was liegt denn da im Wehr?“",
+          "nach": "s1-wehr"
+        },
+        {
+          "text": "[Die Zahlen anschauen und gehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-wehr": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Groß ist es. Wir waren einmal zu viert draußen und haben es uns angeschaut, und danach hat keiner mehr Brotzeit machen wollen."
+            },
+            {
+              "sagt": "Das gehört da weg, und zwar ganz."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wie komme ich da hin?“",
+          "nach": "s1-weg"
+        },
+        {
+          "text": "„Das ist nicht mein Wehr.“",
+          "nach": "s1-nicht"
+        }
+      ]
+    },
+    "s1-weg": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Hinunter und dann am Wasser entlang, bis das alte Gleis kommt. Am Bahnhof sehen Sie das Wehr dann schon."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich schaue es mir an.“",
+          "nach": "ende"
+        },
+        {
+          "text": "„Kommen Sie mit?“",
+          "nach": "s1-mit"
+        }
+      ]
+    },
+    "s1-mit": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich muss erst noch meine Zahl fertig schreiben."
+            },
+            {
+              "sagt": "Vielleicht komme ich nach."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-nicht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Meins auch nicht. Und wem es gehört, der meldet sich nicht."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-latte": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hört mitten in der Zahl auf."
+            },
+            {
+              "sagt": "Wer schickt Sie da hin?"
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "latte"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der Wirt.“",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "die-letzte-kerbe",
+                "lage": "gesperrt"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "die-letzte-kerbe",
+                "lage": "offen"
+              }
+            }
+          ],
+          "nach": "s1-wirt"
+        },
+        {
+          "text": "„Niemand. Ich bin daran vorbeigekommen.“",
+          "nach": "s1-keiner"
+        }
+      ]
+    },
+    "s1-wirt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Wirt, freilich. Selber traut er sich nicht her."
+            },
+            {
+              "sagt": "Wenn ich hinschreibe, dass es steht, dann gehen die alle heim und sagen, so schlimm ist es ja gar nicht."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "wirt"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Von mir erfährt es sonst keiner.“",
+          "nach": "s1-recht"
+        },
+        {
+          "text": "„Die sollten es aber wissen.“",
+          "nach": "s1-sollen"
+        }
+      ]
+    },
+    "s1-keiner": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "An der Latte kommt man nicht vorbei, da muss man schon hinwollen."
+            },
+            {
+              "sagt": "Wenn ich hinschreibe, dass es steht, dann gehen die alle heim und sagen, so schlimm ist es ja gar nicht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Von mir erfährt es keiner.“",
+          "nach": "s1-recht"
+        },
+        {
+          "text": "„Die sollten es aber wissen.“",
+          "nach": "s1-sollen"
+        }
+      ]
+    },
+    "s1-recht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das wäre mir recht."
+            },
+            {
+              "tut": "Sie schreibt die Zahl fertig. Es ist wieder eine höhere."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-sollen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann sagen Sie es halt. Ich schreibe morgen trotzdem wieder."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-nachtrag": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Gehen Sie ein Stück auf die Seite, Sie stehen mir im Licht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich war jetzt an der Latte. Die Kerben sind alle gleich hoch.“",
+          "nach": "s1-latte"
+        },
+        {
+          "text": "[Zur Seite gehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-gesagt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut hinauf zum Wirtshaus."
+            },
+            {
+              "sagt": "Das hat er gesagt? Der Wirt?"
+            }
+          ]
+        }
+      ]
+    },
+    "s1-wieder": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "latte"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "wirt"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Sie schon wieder. Haben Sie es herumerzählt?"
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "wirt"
+            },
+            {
+              "art": "auftrag",
+              "auftrag": "die-letzte-kerbe",
+              "lage": "abgeholt"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Und, was hat er gesagt, der Wirt?"
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "wirt"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "die-letzte-kerbe",
+                "lage": "abgeholt"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Sie schon wieder. Haben Sie es ihm gesagt?"
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "latte"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Gehen Sie nicht so nah hin, das verwischt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dass ich es nicht herumerzählen soll.“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "wirt"
+            },
+            {
+              "art": "auftrag",
+              "auftrag": "die-letzte-kerbe",
+              "lage": "abgeholt"
+            }
+          ],
+          "nach": "s1-gesagt"
+        },
+        {
+          "text": "„Nur dem Wirt.“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "latte"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "wirt"
+              }
+            },
+            {
+              "art": "auftrag",
+              "auftrag": "die-letzte-kerbe",
+              "lage": "abgeholt"
+            }
+          ],
+          "nach": "s1-dem-wirt"
+        },
+        {
+          "text": "„Nein.“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "latte"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "die-letzte-kerbe",
+                "lage": "abgeholt"
+              }
+            }
+          ],
+          "nach": "s1-nein"
+        }
+      ]
+    },
+    "s1-dem-wirt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dem Wirt! Da hätten Sie es auch gleich an die Wand schreiben können."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-nein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie nickt und sucht auf der Wand nach einem freien Fleck."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie zählt ihre Kreidestücke."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-leer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hat die Kreide in der Hand, aber sie schreibt nicht."
+            },
+            {
+              "sagt": "Es rinnt ab. In der Früh ist die Latte im Trockenen gestanden, die ganze."
+            },
+            {
+              "sagt": "Jetzt weiß ich gar nicht, was ich hinschreiben soll."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das im Wehr ist tot.“",
+          "nach": "s1-tot"
+        },
+        {
+          "text": "„Schreiben Sie heute nichts.“",
+          "nach": "s1-nichts"
+        }
+      ]
+    },
+    "s1-tot": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie wischt sich die Kreide an der Schürze ab, erst die eine Hand, dann die andere."
+            },
+            {
+              "sagt": "Dann gehe ich hinunter. Ich muss was nachschauen, im alten Dorf."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-nichts": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die schauen aber alle jeden Tag her."
+            }
+          ]
+        }
+      ]
+    },
+    "s2": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken, wenn er sich dreht."
+            },
+            {
+              "sagt": "Fangen Sie mir bloß nicht mit Heilen an."
+            },
+            {
+              "sagt": "Was man heilt, das kommt wieder."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was ist denn schon wiedergekommen?“",
+          "nach": "s2-kalb"
+        },
+        {
+          "text": "„Haben Sie Angst vor ihm?“",
+          "nach": "s2-angst"
+        },
+        {
+          "text": "„Vielleicht geht es auch anders als mit Gewalt.“",
+          "nach": "s2-heilen"
+        }
+      ]
+    },
+    "s2-kalb": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wir haben ein Kalb gehabt, das war am Hals ganz grün. Mein Mann hat es jeden Tag abgewaschen, drei Wochen lang, und dann war es gesund."
+            },
+            {
+              "sagt": "Im Herbst ist es wiedergekommen, und dann war es überall."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und Ihr Mann?“",
+          "nach": "s2-mann"
+        },
+        {
+          "text": "„Vielleicht hält es diesmal.“",
+          "nach": "s2-heilen"
+        }
+      ]
+    },
+    "s2-mann": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der war gut mit den Tieren."
+            },
+            {
+              "tut": "Sie schaut übers Wasser, dorthin, wo das alte Dorf liegt."
+            },
+            {
+              "sagt": "Passen Sie auf die Schwellen auf, die sind rutschig."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-angst": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein."
+            },
+            {
+              "sagt": "Wenn es sich umdreht, schon. Da krieg ich eine Gänsehaut, schauen Sie, bis zum Ellbogen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gehen Sie heim, ich mache das.“",
+          "nach": "s2-heim"
+        },
+        {
+          "text": "[Neben ihr stehen bleiben.]",
+          "nach": "s2-stehen"
+        }
+      ]
+    },
+    "s2-heim": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Heim gehe ich, wenn es liegt."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-stehen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Der Rücken kommt hoch und geht wieder hinunter. Sie hält sich am Prellbock fest."
+            },
+            {
+              "sagt": "Jetzt gehen Sie halt."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-heilen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Mit dem Ding da am Arm, gell? Das hab ich schon gesehen."
+            },
+            {
+              "sagt": "Sie machen ja doch, was Sie wollen. Aber mir brauchen Sie dann nichts erzählen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gut. Ich nehme die Klinge.“",
+          "nach": "s2-klinge"
+        },
+        {
+          "text": "„Ich überlege es mir.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s2-klinge": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann ist es recht."
+            },
+            {
+              "sagt": "Brauchen Sie was zum Essen? Ein Ei hab ich noch."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "klinge"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Nein, danke.“",
+          "nach": "ende"
+        },
+        {
+          "text": "[Das Ei nehmen.]",
+          "nach": "s2-ei"
+        }
+      ]
+    },
+    "s2-ei": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das ist hart gekocht. Salz hab ich keins dabei."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich bleibe da stehen, bis es liegt. Daheim fällt mir bloß die Decke auf den Kopf."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut aufs Wasser und hält sich am Prellbock fest."
+            }
+          ]
+        }
+      ]
+    },
+    "s3": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis zu ihrer Schulter."
+            },
+            {
+              "sagt": "Da hat der Briefkasten gehangen."
+            },
+            {
+              "tut": "Hinter dem Fenster ist alles grün zugewachsen."
+            },
+            {
+              "sagt": "Ich hab gemeint, wenn es einmal weg ist …"
+            },
+            {
+              "tut": "Sie putzt den Schlüssel am Ärmel ab."
+            },
+            {
+              "sagt": "Gehen Sie da drüben, da ist es trockener."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ist das Ihr Haus?“",
+          "nach": "s3-haus"
+        },
+        {
+          "text": "„In der Tür ist etwas eingeschnitten.“",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "tuer-im-schlamm"
+            }
+          ],
+          "nach": "s3-tuer"
+        },
+        {
+          "text": "[Da drüben gehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s3-haus": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Unseres, ja. Da war die Küche, und da hat er immer die Schuhe hingestellt, mitten in den Weg."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "haus"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ihr Mann?“",
+          "nach": "s3-mann"
+        },
+        {
+          "text": "„Wollen Sie nicht hinein?“",
+          "nach": "s3-hinein"
+        }
+      ]
+    },
+    "s3-mann": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der hat nicht mitgehen wollen, wie das Wasser gekommen ist. Ich bin hinauf und hab gemeint, er kommt schon nach."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wollen Sie nicht hinein?“",
+          "nach": "s3-hinein"
+        },
+        {
+          "text": "„Das tut mir leid.“",
+          "nach": "s3-leid"
+        }
+      ]
+    },
+    "s3-leid": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja."
+            },
+            {
+              "sagt": "Haben Sie nasse Füße? Da holt man sich gleich was."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-hinein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Schlüssel geht nicht hinein. Da steckt innen schon einer."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann hat von innen jemand zugesperrt.“",
+          "nach": "s3-innen"
+        },
+        {
+          "text": "[Bei ihr stehen bleiben.]",
+          "nach": "s3-stehen"
+        }
+      ]
+    },
+    "s3-innen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie macht den Mund auf und sagt dann doch nichts."
+            },
+            {
+              "sagt": "Den Briefkasten hab ich selber angestrichen. Blau."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-stehen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Eine Zeit lang steht sie nur da. Dann klopft sie sich den Schlamm von den Schuhen, und beim nächsten Schritt ist er wieder dran."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-tuer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich schon, was da steht. Das Obere ist von mir."
+            },
+            {
+              "sagt": "Das andere hab ich heute zum ersten Mal gelesen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "haus"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Er schreibt, dass er bleibt.“",
+          "nach": "s3-bleibt"
+        },
+        {
+          "text": "„Wollen Sie nicht hinein?“",
+          "nach": "s3-hinein"
+        }
+      ]
+    },
+    "s3-bleibt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Lesen kann ich selber."
+            },
+            {
+              "sagt": "Entschuldigung. Ich hab heute noch nichts gegessen."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Einen Stuhl sieht man, wenn man sich bückt. Der steht ganz am Fenster."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Soll ich die Tür aufmachen?“",
+          "nach": "s3-auf"
+        },
+        {
+          "text": "[Sie allein lassen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s3-auf": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein, nein. Lassen Sie. Morgen vielleicht."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie steht vor der Tür und hat den Schlüssel in der Hand."
+            }
+          ]
+        }
+      ]
+    },
+    "s4": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Unter der letzten Zahl an der Wand ist ein Strich. Sie grüßt, aber stehen bleibt sie nicht."
+            },
+            {
+              "sagt": "Ich hab noch zu tun."
+            },
+            {
+              "tut": "Unten wird das Wasser klar. Sie geht auf der anderen Seite vom Haus vorbei, da sieht man es nicht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Sie schreiben nicht mehr.“",
+          "nach": "s4-strich"
+        },
+        {
+          "text": "„Unten ist das Wasser wieder sauber.“",
+          "nach": "s4-sauber"
+        },
+        {
+          "text": "„Ich hatte gesagt, ich nehme die Klinge.“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "klinge"
+            }
+          ],
+          "nach": "s4-klinge"
+        }
+      ]
+    },
+    "s4-strich": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Was soll ich denn noch schreiben? Die Kreide hab ich der Magd gegeben, die malt damit ihre Säcke an."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Fehlt es Ihnen?“",
+          "nach": "s4-fehlt"
+        },
+        {
+          "text": "„Waren Sie noch einmal bei Ihrem Haus?“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "haus"
+            }
+          ],
+          "nach": "s4-haus"
+        }
+      ]
+    },
+    "s4-fehlt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich wache immer noch um fünf auf. Dann liege ich halt da."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-haus": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie zieht sich die Schürze gerade."
+            },
+            {
+              "sagt": "Da wächst jetzt alles zu. Der Förster sagt, das gehört so."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-sauber": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das hab ich schon gehört."
+            },
+            {
+              "sagt": "Die Magd wäscht wieder unten. Ich nehme noch das alte aus dem Fass."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-klinge": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, das haben Sie gesagt."
+            },
+            {
+              "tut": "Sie wartet, ob noch etwas kommt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Es ist trotzdem vorbei.“",
+          "nach": "s4-herbst"
+        },
+        {
+          "text": "„Es tut mir leid.“",
+          "nach": "s4-leid"
+        }
+      ]
+    },
+    "s4-herbst": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Jetzt, ja. Reden wir im Herbst noch einmal."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-leid": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist schon recht. Ich muss jetzt wirklich weiter."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie trägt einen Eimer ums Haus. Es ist nichts drin."
+            },
+            {
+              "sagt": "Ich hab zu tun, das sehen Sie doch."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie grüßt mit dem Kinn und geht hinters Haus."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie nickt und schaut weg."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

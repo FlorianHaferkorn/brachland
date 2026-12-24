@@ -339,6 +339,15 @@ pruefe('die Dauer hängt an der Grösse des Tiers, nicht am Restleben',
   };
   pruefe('allein hält die Marke den Wolf so lange, wie er es vorgibt (D426)', nah(griff([]), WOLF.reinigen!.halten!), griff([]).toFixed(2));
   pruefe('steht noch einer, hält sie höchstens `haltenRudel`', nah(griff([WOLF]), W.haltenRudel), griff([WOLF]).toFixed(2));
+  // D1107: Der Rest der Betäubung kommt nur allein obendrauf. Ist er länger als der Griff, liegt das Tier trotzdem so lange.
+  const betaeubt = (weitere: KampfWerte[], rest: number) => {
+    const { w, g } = lage(WOLF, true, weitere);
+    wund(g); g.phase = 'betaeubt'; g.zeit = 0; g.betaeubtFuer = rest;
+    return setzeReinigenAn(w, 'g0') ? g.betaeubtFuer! : NaN;
+  };
+  pruefe('allein zählt der Rest der Betäubung dazu', nah(betaeubt([], 0.3), WOLF.reinigen!.halten! + 0.3));
+  pruefe('im Rudel nicht: der Griff bleibt in der Atempause', nah(betaeubt([WOLF], 0.3), W.haltenRudel), betaeubt([WOLF], 0.3).toFixed(2));
+  pruefe('… und verkürzt keine längere Betäubung', nah(betaeubt([WOLF], 2), 2));
   // Gemessen mit dem Heiler (D407): D426 hatte den Wolfsgriff verlängert und nur einzeln nachgemessen; zwei Wölfe
   // liessen sich danach in 66 statt 89 von 100 Kämpfen reinigen.
   const pct = (x: number) => `${Math.round(x * 100)} %`;

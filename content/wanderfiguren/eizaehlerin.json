@@ -4,6 +4,7 @@
   "fraktion": "moenche",
   "name": "Die Eizählerin",
   "figur": "alte",
+  "gespraech": "eizaehlerin",
   "stationen": [
     {
       "wo": "Kranichrain",

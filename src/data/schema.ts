@@ -533,7 +533,7 @@ export type Stationsbedingung = z.infer<typeof Stationsbedingung>;
 /**
  * Eine Figur mit eigenem Weg (Story-Bibel v2 §5, D375): je Fraktion eine je Region, drei bis fünf Stationen. Sie
  * steht an der ersten Station, deren `bis` noch nicht eingetreten ist, und nur, wenn deren `ab` gilt — wer zu spät
- * kommt, trifft sie dort nicht mehr. Kein Dialogbaum: ein Satz je Station, wie bei jedem Ort.
+ * kommt, trifft sie dort nicht mehr. Ein Text je Station, wie bei jedem Ort; `gespraech` dazu seit D1108.
  *
  * Kein `Ort`, damit sie weder den Bewohnt-Radius der Häuser (D289) verschiebt noch einen Auftrag braucht.
  */
@@ -548,6 +548,8 @@ export const Wanderfigur = z.object({
     z.enum(['haut', 'haar', 'oberteil', 'hose', 'stiefel', 'kopf', 'riemen', 'hemd']),
     z.string().regex(/^#[0-9a-fA-F]{6}$/),
   ).optional(),
+  /** D1108: Gespräch aus `content/gespraeche/`, nur mit `?bewohner=1`. Seine Einstiege fragen mit `platz` nach `station-1` … */
+  gespraech: z.string().optional(),
   stationen: z.array(z.object({
     /** Wo das ist, in zwei, drei Worten — für Notiz und Prüfausgabe, nicht für eine Kartenmarke. */
     wo: z.string().max(40),
@@ -697,6 +699,8 @@ const Einzelbedingung = z.discriminatedUnion('art', [
   /** Spieltage seit dem letzten Gespräch. Vor dem ersten Gespräch nie wahr. */
   z.object({ art: z.literal('pause'), minTage: z.number().min(0) }).strict(),
   /** Tageszeit 0…1 zyklisch, `von` einschließlich, `bis` ausschließlich. */
+  /** D1106: Ist das Ziel dieses Auftrags schon erreicht, auch wenn noch niemand darum gebeten hat? Gerechnet wie der Auftrag selbst. */
+  z.object({ art: z.literal('erreicht'), auftrag: z.string() }).strict(),
   z.object({ art: z.literal('tageszeit'), von: z.number().min(0).max(1), bis: z.number().min(0).max(1) }).strict(),
   z.object({ art: z.literal('taetigkeit'), eine: z.array(Taetigkeit).min(1) }).strict(),
   z.object({ art: z.literal('platz'), platz: z.string() }).strict(),

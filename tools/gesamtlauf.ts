@@ -23,7 +23,8 @@ import { Tagesgang } from '../src/bewohner/gang.js';
 import { mitBewohner, vonBewohner } from '../src/bewohner/gedaechtnis.js';
 import { antworte, beende, beginne, hatAnliegen, type Schritt } from '../src/bewohner/gespraech.js';
 import { Spieluhr } from '../src/bewohner/uhr.js';
-import { holeAb, nimmAn } from '../src/spiel/auftraege.js';
+import { holeAb, nimmAn, werteZiel } from '../src/spiel/auftraege.js';
+import { tatenAus } from '../src/spiel/auftragstaten.js';
 import { materialVonGetoeteten } from '../src/spiel/begegnungen.js';
 import { falle, hebeAuf, vomTraeger } from '../src/spiel/buendel.js';
 import { koche, sudeBei, vitalwerte } from '../src/spiel/dauersude.js';
@@ -99,7 +100,7 @@ export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBu
     const [sued, west, nord, ost] = QUELLEN.regionen.find(r => r.id === stand.region)!.bbox;
     const augenblick = (): Augenblick => ({
       welt: { fragmente: s.fragmente, regenten: s.regenten, geheilt: s.geheilt, auftraege: s.auftraege, besiegt: s.besiegt, gereinigt: s.gereinigt, begegnungen: s.begegnungen ?? [] },
-      auftrag: id => (AUFTRAG.has(id) ? lageVon(id, s) : 'gesperrt'), gedaechtnis: vonBewohner(s.bewohner, b.id), andere: x => vonBewohner(s.bewohner, x),
+      auftrag: id => (AUFTRAG.has(id) ? lageVon(id, s) : 'gesperrt'), erreicht: id => AUFTRAG.has(id) && werteZiel(AUFTRAG.get(id)!.ziel, tatenAus(s.region, s)).erfuellt, gedaechtnis: vonBewohner(s.bewohner, b.id), andere: x => vonBewohner(s.bewohner, x),
       tag: spieluhr.stand, jetztMs: uhr, waffe: redewurf() < .1, tut: 'stehen',
     });
     const schreibe = (x: Schritt) => {

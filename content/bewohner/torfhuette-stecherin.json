@@ -3,7 +3,7 @@
   "ort": "torfhuette-stecherin",
   "gespraech": "hinterauer",
   "fenster": true,
-  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen aus D1105.",
   "tempo": {
     "leer": 1.1,
     "beladen": 0.88
@@ -79,7 +79,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "Waschen Sie das nicht im Graben aus, das brennt! Vorn an der Hütte steht ein Eimer."
+          "sagt": "Nicht im Graben auswaschen! Mit dem Moorwasser geht der Fleck nie mehr heraus."
         }
       ]
     },
@@ -94,11 +94,15 @@
           "art": "tageszeit",
           "von": 0.2,
           "bis": 0.45
+        },
+        {
+          "art": "pause",
+          "minTage": 1
         }
       ],
       "zeilen": [
         {
-          "sagt": "Heute früh hat es einen Nebel gehabt, so einen richtig kalten. Den haben wir ewig nicht gehabt."
+          "sagt": "In der Früh liegt jetzt wieder Nebel auf dem Stich, so ein richtig kalter. Das hat es ewig nicht gegeben."
         }
       ]
     },
