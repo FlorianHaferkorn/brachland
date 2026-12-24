@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-22
+last-reviewed: 2026-12-23
 shelf-life-days: 30
 ---
 # Übergabe des Cloud-Strangs (Branch `claude/cloud-spiel`)
@@ -8,16 +8,46 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919 und D1100–D1149, A ab A-80, G ab G-200), nicht hier.
 
+## Paket 49 — Gespräche der neun Wanderfiguren (D1108), 23.12.2026
+
+**Commit:** Betreff „D1108“. Sichtbar nur mit `?bewohner=1`, die drei im Aschefeld zusätzlich mit `?aschefeld=1`. Im Stück bleiben sie beim bisherigen Fenster.
+**Was sich ändert:** Pegelwartin, Zähler, Bote, Dammgeher, Eizählerin, Prüfer, Aschesammlerin, Fuhrmann und Revisor führen an jeder ihrer Stationen ein Gespräch und erkennen den Spieler beim zweiten Mal. Vergeben wird nichts. Der Wirt hat eine Antwort mehr.
+**Geprüft:** `make check` grün. Test über alle 34 Stationen in jeder erreichbaren Weltlage: Jeder Weg endet, kein Knoten ist tot, und jeder Satz aus dem Heft wird auch gesagt. Im Browser mit Softwarebild 22 der 34 Stationen je zweimal angesprochen, keine Seitenfehler, das Gedächtnis steht im Spielstand; ohne Schalter öffnet das alte Fenster. Ein unabhängiger KI-Leser nannte 25 Punkte, alle sind eingearbeitet, einige mit anderem Wortlaut.
+**Nicht geprüft:** ob der Ton trifft (das entscheidet Flo), Kamera und Blick beim Gespräch, Aussehen des Fensters.
+**Berührte fremde Dateien:** `src/bewohner/benutzeBewohner.ts` (neuer Eingang `wanderer`: Name, Gespräch und Platz einer Figur ohne Bewohnerdatei), `src/bewohner/pruefung.ts` (`pruefeWanderfigur`).
+**Am M1 zu prüfen:** (1) `?bewohner=1`, neues Spiel, die Pegelwartin an der Terrasse ansprechen: Stimmt der Abstand der Kamera, schaut sie her? Weggehen, noch einmal ansprechen: anderer Text. (2) Den Zähler am Hof am Stau ebenso. (3) `?bewohner=1&aschefeld=1&region=aschefeld`: den Fuhrmann an der Kapelle ansprechen. (4) Ohne `bewohner`: Es kommt das alte Fenster.
+**Bewusst nicht gemacht:** Die Stationstexte sind unverändert; sie reden vom lebenden Flussvater, wenn man ihn vor dem Fundstück am Wehr besiegt. Die Figuren laufen nicht umher, sie stehen an ihrer Station wie bisher.
+
+## Paket 48 — Schon erreichte Ziele, Bemerkungen gegengelesen, zwei Balancewerte (D1105 bis D1107), 23.12.2026
+
+**Commit:** Betreff „D1104 bis D1107“. Gespräche und Bemerkungen nur mit `?bewohner=1`, der Wehrschlag nur mit `?regenten=1`. **Ohne eigenen Schalter:** der Griff im Rudel, er wirkt überall, wo gereinigt wird.
+**Was sich ändert:** (1) Wer Molche, Murmeltier, Sporenhähne oder Keiler schon vor der Bitte erledigt hat, sagt das und bekommt gleich den Lohn. (2) 15 der 26 Bemerkungen sind neu geschrieben: Einige stimmten kurz nach dem Auftrag noch nicht, viele waren gleich gebaut. (3) Kämpft noch ein zweites Tier, verlängert der Rest einer Betäubung den Griff nicht mehr. (4) Der Flussvater sagt den Wehrschlag 1,1 statt 0,85 s vorher an.
+**Geprüft:** `make check` grün. Jeder Auftrag mit Gespräch, Ziel offen und schon erreicht, auf allen Wegen: Lohn genau dann, wenn das Ziel erreicht ist. Balance mit Bots, Zahlen in D1107. Der Fingerabdruck in `tests/kampfprotokoll.test.ts` ist wegen der geänderten Griffregel neu gesetzt; Treffer, Siege und Reinigungen sind dieselben.
+**Nicht geprüft:** Spielgefühl beider Kampfwerte; ob der Ton trifft (das entscheidet Flo).
+**Berührte fremde Dateien:** `src/kampf/echtzeit.ts` (`setzeReinigenAn`, `griffdauer`), `src/bewohner/bedingungen.ts`, `src/bewohner/benutzeBewohner.ts`, `src/bewohner/pruefung.ts` (je die neue Bedingung).
+**Am M1 zu prüfen:** (1) `?kampf=wolf`: einen Wolf betäuben, sofort reinigen, während der zweite kommt. Der Griff endet nach 1,2 s. Reicht das zum Ausweichen? (2) `?regenten=1`: den Flussvater stellen. Ist der Wehrschlag jetzt zu sehen, bevor er trifft, und passt die Bewegung zu den 1,1 s?
+**Bewusst nicht gemacht:** Der Satz des Warts nennt den Vorarbeiter auch dann, wenn dessen Lager gerade leer ist; dafür gibt es keine Bedingung.
+
+## Paket 47 — Browserdurchgang zu allen drei Enden (D1104), 23.12.2026
+
+**Commit:** Betreff „D1104“. Nur ein Werkzeug, am Spiel ändert sich nichts.
+**Was sich ändert:** `tools/mess/endendurchgang.ts` spielt im Browser vom neuen Spiel bis zu jedem Ende und bricht mit Bild ab, wenn etwas nicht geht.
+**Geprüft:** alle drei Enden erreicht, Abspann durchgeklickt, keine Seitenfehler, Spielstand danach unverändert. Beim ersten und zweiten Ende standen genau „Zurückdrehen“ und „Übernehmen“ offen.
+**Nicht geprüft:** Fußwege, Kämpfe und Kartenwechsel (übersprungen), das Steigrohr als Endort, Aussehen, Bildrate.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:** nichts Eigenes. Wer das Werkzeug dort laufen lässt: erst bauen, Aufruf im Dateikopf.
+**Bewusst nicht gemacht:** kein Teil von `make check`, es braucht einen Bau und einen Browser und läuft ohne Grafikkarte mehrere Minuten je Ende.
+
 ## Paket 46 — Rückkehrgespräche, Gesamtlauf mit Gesprächen, Bemerkungen (D1103, D1105), 23.12.2026
 
 **Commit:** Betreff „D1103“. Sichtbar nur mit `?bewohner=1`, das Aschefeld zusätzlich mit `?aschefeld=1`.
 **Was sich ändert:** Wer mit erreichtem Ziel zu einem der 16 Auftraggeber geht (alle außer der Magd), spricht mit ihm, bekommt dort den Lohn und kann den nächsten Auftrag annehmen. 40 Aufträge, 183 Gesprächsstellen. Zwei Auftragstexte sind berichtigt (`eine-fuer-den-hof`, `einmal-laeuten`). Elf Bewohner sagen im Vorbeigehen etwas (26 Sätze), damit tun es alle 17.
 **Geprüft:** `make check` grün. Jeder Weg durch jedes Gespräch in jeder Lage der Ziele endet, zahlt genau einmal und nimmt nur Offenes an. Der simulierte Gesamtlauf führt die Gespräche mit; am Ende sind dieselben Aufträge erledigt wie ohne. Ein unabhängiger KI-Leser nannte 46 Punkte, die meisten sind eingearbeitet.
 Im Browser mit Softwarebild beim Wirt: annehmen, Fundstück lesen, abholen, Folgeauftrag annehmen.
-**Nicht geprüft:** ob der Ton trifft (das entscheidet Flo), Aussehen des Gesprächsfensters. Die 26 Bemerkungen hat kein unabhängiger Leser gesehen. Der Browserdurchgang bis zu den Enden (`tools/mess/endendurchgang.ts`, D1104) ist angefangen und hat noch kein Ende erreicht.
+**Nicht geprüft:** ob der Ton trifft (das entscheidet Flo), Aussehen des Gesprächsfensters. Der Browserdurchgang bis zu den Enden folgt in Paket 47.
 **Berührte fremde Dateien:** keine.
 **Am M1 zu prüfen:** (1) `?bewohner=1`, beim Wirt „Was der Tresen weiß“ annehmen, am Absetzbecken das Fundstück lesen, zurück zum Wirt: Gespräch, zwei Belohnungen, Folgeauftrag. (2) Dasselbe, aber mitten im Gespräch weggehen: Der Lohn steht danach im Ortsfenster.
-**Bewusst nicht gemacht:** Vom Leser nicht übernommen: Radiergummi des Küsters bleibt, das Hinken des Warts bleibt. Wer die zwei Molche oder das Murmeltier schon vor der Bitte gereinigt hat, sagt trotzdem „Ich suche die zwei“ und kann danach gleich abholen; eine eigene Antwort bräuchte eine neue Bedingung im Schema.
+**Bewusst nicht gemacht:** Vom Leser nicht übernommen: Radiergummi des Küsters bleibt, das Hinken des Warts bleibt. Wer Tiere schon vor der Bitte gereinigt hat: siehe Paket 48.
 
 ## Paket 45 — Gespräche und Tage für die übrigen neun Auftraggeber (D1102), 23.12.2026
 

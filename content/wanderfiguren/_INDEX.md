@@ -1,12 +1,13 @@
 ---
-last-reviewed: 2026-11-22
+last-reviewed: 2026-12-23
 shelf-life-days: 90
 owns: *.json
 ---
 # content/wanderfiguren — Fraktionsfiguren mit Stationen (_INDEX)
 
 > Story-Bibel v2 §5 (D374): Jede Fraktion hat je Region **eine** Figur mit eigenem Weg. Sie zieht weiter, und wer zu
-> spät kommt, trifft sie an der alten Station nicht mehr. Kein Dialogbaum: ein Satz je Station, der Spieler handelt.
+> spät kommt, trifft sie an der alten Station nicht mehr. Je Station ein Text; mit `?bewohner=1` führt
+> `gespraech` an jeder Station zu einem kurzen Gespräch (D1108), ohne Auftrag und ohne Lohn. Der Text steht weiter im Heft.
 > Angelegt mit D375.
 
 ## „Lies-wenn"-Routing
@@ -15,6 +16,7 @@ owns: *.json
 |---|---|
 | Eine Figur oder Station anlegen | eine Datei hier als Muster → `../../src/data/schema.ts` (`Wanderfigur`, `Stationsbedingung`) |
 | Verstehen, wann sie wo steht | `../../src/spiel/wanderfiguren.ts` (`stationVon`) → `../../tests/wanderfiguren.test.ts` |
+| Schreiben, was sie im Gespräch sagt | `../gespraeche/FORMAT.md` → Wanderfigur → `../../tests/wandergespraeche.test.ts` |
 | Sehen, wie sie im Spiel erscheint | `../../src/main.tsx` (`figurOrte`) — gezeigt und angesprochen wie ein Bewohner |
 | Wissen, wo die Stationen liegen und warum | `../../docs/design/BRACHLAND_Enklave_Lage_v2.md` → `python3 tools/enklave_karte.py` |
 

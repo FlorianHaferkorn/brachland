@@ -533,7 +533,7 @@ export type Stationsbedingung = z.infer<typeof Stationsbedingung>;
 /**
  * Eine Figur mit eigenem Weg (Story-Bibel v2 §5, D375): je Fraktion eine je Region, drei bis fünf Stationen. Sie
  * steht an der ersten Station, deren `bis` noch nicht eingetreten ist, und nur, wenn deren `ab` gilt — wer zu spät
- * kommt, trifft sie dort nicht mehr. Kein Dialogbaum: ein Satz je Station, wie bei jedem Ort.
+ * kommt, trifft sie dort nicht mehr. Ein Text je Station, wie bei jedem Ort; `gespraech` dazu seit D1108.
  *
  * Kein `Ort`, damit sie weder den Bewohnt-Radius der Häuser (D289) verschiebt noch einen Auftrag braucht.
  */
@@ -548,6 +548,8 @@ export const Wanderfigur = z.object({
     z.enum(['haut', 'haar', 'oberteil', 'hose', 'stiefel', 'kopf', 'riemen', 'hemd']),
     z.string().regex(/^#[0-9a-fA-F]{6}$/),
   ).optional(),
+  /** D1108: Gespräch aus `content/gespraeche/`, nur mit `?bewohner=1`. Seine Einstiege fragen mit `platz` nach `station-1` … */
+  gespraech: z.string().optional(),
   stationen: z.array(z.object({
     /** Wo das ist, in zwei, drei Worten — für Notiz und Prüfausgabe, nicht für eine Kartenmarke. */
     wo: z.string().max(40),
@@ -697,6 +699,8 @@ const Einzelbedingung = z.discriminatedUnion('art', [
   /** Spieltage seit dem letzten Gespräch. Vor dem ersten Gespräch nie wahr. */
   z.object({ art: z.literal('pause'), minTage: z.number().min(0) }).strict(),
   /** Tageszeit 0…1 zyklisch, `von` einschließlich, `bis` ausschließlich. */
+  /** D1106: Ist das Ziel dieses Auftrags schon erreicht, auch wenn noch niemand darum gebeten hat? Gerechnet wie der Auftrag selbst. */
+  z.object({ art: z.literal('erreicht'), auftrag: z.string() }).strict(),
   z.object({ art: z.literal('tageszeit'), von: z.number().min(0).max(1), bis: z.number().min(0).max(1) }).strict(),
   z.object({ art: z.literal('taetigkeit'), eine: z.array(Taetigkeit).min(1) }).strict(),
   z.object({ art: z.literal('platz'), platz: z.string() }).strict(),
@@ -1706,6 +1710,11 @@ export const Figurgegner = z.object({
   }).strict(),
   abgang: z.object({ wendeGradJeS: z.number().positive().max(720), aufgabeHalten: sek(5), warum: z.string().min(1) }).strict(),
   sturz: z.object({ dauer: z.number().positive().max(2), prall: z.number().min(0).max(0.3), nach: z.number().positive().max(1), warum: z.string().min(1) }).strict(),
+  /** D958: gleicher Abstand vom Zeichen zum Treffer bei jedem Angriff (`?zeichen=1`). */
+  zeichen: z.object({ vor: z.number().min(0.2).max(0.6), dauer: sek(0.3), vorher: z.number().min(0).max(0.8), tierMal: z.number().min(1).max(2.5), keil: z.number().min(0.05).max(0.4), keilAbstand: z.number().min(0).max(1), warum: z.string().min(1) }).strict(),
+  /** D957: Ansage ohne Farbfläche (`?kampfbild=1`). */
+  kampfbild: z.object({ spannen: z.number().min(0.2).max(0.9), reflex: z.number().min(0).max(4), reflexDauer: sek(0.5), huefteGrad: grad(80), huefteZeit: sek(1),
+    rumpfMal: z.number().min(1).max(3), standTief: z.number().min(0).max(0.2), holtTief: z.number().min(0).max(0.25), tiefZeit: sek(1), warum: z.string().min(1) }).strict(),
 }).strict();
 export type Figurgegner = z.infer<typeof Figurgegner>;
 
@@ -1743,6 +1752,8 @@ export const Kampfton = z.object({
   rate: z.object({ min: z.number().positive().max(1), max: z.number().min(1).max(4) }).strict(),
   /** Nach dem Beginn der Rolle der Fussaufsatz, als Anteil der Rollendauer. */
   schrittNachRolle: z.number().min(0).max(1),
+  /** D957: Ausholen eines Gegners gegen den Schwung derselben Waffe; `halbAb`: Abstand (m), in dem der Pegel halb so gross ist. */
+  ausholen: z.object({ pegel: z.number().min(0).max(1), tonhoehe: z.number().min(0.6).max(1), halbAb: z.number().positive().max(30) }).strict(),
   real: z.string().min(1),
   warum: z.string().min(1),
   quelle: z.string().min(1),
@@ -2249,6 +2260,7 @@ export const GegnerDaten = z.object({
   elemente: z.array(Element).min(1).max(2).optional(),
   schlag: GegnerSchlag,
   kette: z.array(GegnerSchlag).optional(),
+  folgeVorlauf: z.number().min(0.385).max(1).optional().describe('D959: Mindestvorlauf (s) der Folgeschläge, nur mit ?zeichen=1; lang genug für ein eigenes Zeichen'),
   tempo: z.number().positive().optional().describe('m/s; ohne Angabe GEGNER_KI.tempo'),
   linien: z.array(KampfLinie).min(1).optional(),
   lebenMax: z.number().positive(),

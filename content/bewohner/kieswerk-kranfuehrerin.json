@@ -3,7 +3,7 @@
   "ort": "kieswerk-kranfuehrerin",
   "gespraech": "estner",
   "fenster": true,
-  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen aus D1105.",
   "tempo": {
     "leer": 1.3,
     "beladen": 1.04
@@ -111,7 +111,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "Der Haufen ist immer noch da! Ich hab schon dreimal geschaut."
+          "sagt": "Der Haufen ist immer noch da! Ich geh jedes Mal schauen, wenn ich vorbeikomme."
         }
       ]
     },
@@ -123,6 +123,10 @@
             "art": "regent",
             "regent": "werksleib"
           }
+        },
+        {
+          "art": "platz",
+          "platz": "band"
         }
       ],
       "zeilen": [

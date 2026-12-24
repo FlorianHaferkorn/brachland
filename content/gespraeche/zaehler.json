@@ -1,0 +1,1150 @@
+{
+  "id": "zaehler",
+  "stand": "D1108, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Wanderfigur: ein Einstieg je Station (`platz`), der erste Knoten sagt, was auch im Heft steht.",
+  "merker": {
+    "dienstag": "Er hat erzählt, wohin der Mann vom Wirt gegangen ist, der die Tafel lesen sollte.",
+    "gruss": "Er hat dem Spieler einen Gruß an die Eizählerin mitgegeben."
+  },
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        },
+        {
+          "art": "regent",
+          "regent": "flussvater"
+        }
+      ],
+      "knoten": "s1-leer"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "regent",
+            "regent": "flussvater"
+          }
+        }
+      ],
+      "knoten": "s1",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "regent",
+            "regent": "flussvater"
+          }
+        }
+      ],
+      "knoten": "s1-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "auftrag",
+            "auftrag": "was-der-tresen-weiss",
+            "lage": "gesperrt"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "auftrag",
+            "auftrag": "was-der-tresen-weiss",
+            "lage": "offen"
+          }
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "dienstag"
+          }
+        }
+      ],
+      "knoten": "s2-nachtrag"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-5"
+        }
+      ],
+      "knoten": "s5",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-5"
+        }
+      ],
+      "knoten": "s5-still"
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "s1": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er sitzt über dem Stau und legt Kiesel in eine Reihe, einen für jedes Tier, das heute sauber war. Es sind nicht viele."
+            },
+            {
+              "sagt": "Der da unten reinigt nur."
+            },
+            {
+              "tut": "Er schaut nicht auf."
+            },
+            {
+              "sagt": "Zählen Sie lieber nach, bevor Sie was machen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was soll ich zählen?“",
+          "nach": "s1-was"
+        },
+        {
+          "text": "„Der da unten setzt das ganze Tal unter Wasser.“",
+          "nach": "s1-tal"
+        },
+        {
+          "text": "„Wofür sind die Kiesel?“",
+          "nach": "s1-kiesel"
+        }
+      ]
+    },
+    "s1-kiesel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Für die sauberen. Für die anderen hätte ich gar nicht so viele herauftragen können."
+            },
+            {
+              "sagt": "Jetzt weiß ich nicht mehr, ob ich die Ente schon hab."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Soll ich Ihnen helfen?“",
+          "nach": "s1-helfen"
+        },
+        {
+          "text": "„Und was soll ich zählen?“",
+          "nach": "s1-was"
+        }
+      ]
+    },
+    "s1-helfen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein, sonst haben wir sie am Schluss zweimal."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-was": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Was zum Trinken herkommt. Eine Stunde langt. Dann sehen Sie schon, wie viele krank herkommen und wie viele danach gesund sind."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der macht die Tiere gesund?“",
+          "nach": "s1-gesund"
+        },
+        {
+          "text": "„Eine Stunde habe ich nicht.“",
+          "nach": "s1-stunde"
+        }
+      ]
+    },
+    "s1-stunde": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann eine halbe. Der Fuchs müsste gleich da sein."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-gesund": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das Wasser. Der hält es so lange fest, bis es wieder zum Trinken ist."
+            },
+            {
+              "sagt": "Dass da drunter ein Dorf ist, hat ihm halt keiner gesagt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Den Leuten oben hilft das nichts.“",
+          "nach": "s1-tal"
+        },
+        {
+          "text": "[Eine Weile mitzählen.]",
+          "nach": "s1-mit"
+        }
+      ]
+    },
+    "s1-mit": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Drei Enten kommen und ein Reh, danach lange nichts. Er legt zwei Kiesel dazu und nimmt einen wieder weg."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-tal": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich. Ich bin ja von da oben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann kennen Sie die Alte am Zaun.“",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "was-im-heft-steht",
+                "lage": "gesperrt"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "was-im-heft-steht",
+                "lage": "offen"
+              }
+            }
+          ],
+          "nach": "alte"
+        },
+        {
+          "text": "„Und das ist Ihnen egal?“",
+          "nach": "s1-egal"
+        }
+      ]
+    },
+    "s1-egal": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein."
+            },
+            {
+              "tut": "Er schiebt einen Kiesel gerade."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Vier. Nein, fünf, da hinten ist noch einer."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Fünf von wie vielen?“",
+          "nach": "s1-viele"
+        },
+        {
+          "text": "[Leise weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-viele": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Von siebenunddreißig. Gestern waren es auch fünf, aber da hab ich zwei Stunden geschlafen."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er legt einen Kiesel hin und schaut wieder aufs Wasser."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-leer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er sitzt über dem leeren Stau und hat keinen Kiesel in der Hand."
+            },
+            {
+              "sagt": "Ein Reh war da und ist wieder umgekehrt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das Wasser musste weg.“",
+          "nach": "s1-weg"
+        },
+        {
+          "text": "„Und was machen Sie jetzt?“",
+          "nach": "s1-jetzt"
+        }
+      ]
+    },
+    "s1-weg": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Kann sein. Die oben werden froh sein."
+            },
+            {
+              "sagt": "Aber das Reh braucht jetzt halt was anderes, und ich weiß nicht, was."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-jetzt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Aufschreiben. Eine Null muss man auch hinschreiben, sonst meint man später, man hat den Tag vergessen."
+            }
+          ]
+        }
+      ]
+    },
+    "alte": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er nimmt den Kiesel wieder weg, den er gerade hingelegt hat."
+            },
+            {
+              "sagt": "Zählt sie noch?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Hasen. Siebzehn oder achtzehn.“",
+          "nach": "alte-hasen"
+        },
+        {
+          "text": "„Sie will wissen, ob ihre Zahlen im Heft stehen.“",
+          "nach": "alte-heft"
+        }
+      ]
+    },
+    "alte-hasen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da ist einer mit einem halben Ohr dabei, den erwischt man leicht zweimal. Mir ist das auch immer passiert."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gehen Sie sie doch besuchen.“",
+          "nach": "alte-besuch"
+        },
+        {
+          "text": "[Ihn weiterzählen lassen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "alte-heft": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Vorn schon noch. Hinten hab ich allein weitergemacht."
+            },
+            {
+              "sagt": "Ich hätte das dazuschreiben können, gell?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gehen Sie sie doch besuchen.“",
+          "nach": "alte-besuch"
+        },
+        {
+          "text": "[Ihn weiterzählen lassen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "alte-besuch": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja."
+            },
+            {
+              "sagt": "Die steht da und zählt, da will ich nicht dazwischenreden."
+            }
+          ]
+        }
+      ]
+    },
+    "s2": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er steht bis zu den Knien im Becken und zählt, was sich bewegt."
+            },
+            {
+              "sagt": "Hier unten ist es schon weiter als oben."
+            },
+            {
+              "sagt": "Was Sie auf dem Grund finden, das ist nicht für die Terrasse. Das gehört zu dem, was noch fertig werden muss."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ist Ihnen nicht kalt?“",
+          "nach": "s2-kalt"
+        },
+        {
+          "text": "„Was muss noch fertig werden?“",
+          "nach": "s2-fertig"
+        },
+        {
+          "text": "„Der Wirt vermisst einen, der hierher wollte.“",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "was-der-tresen-weiss",
+                "lage": "gesperrt"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "was-der-tresen-weiss",
+                "lage": "offen"
+              }
+            }
+          ],
+          "nach": "s2-dienstag"
+        }
+      ]
+    },
+    "s2-kalt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Am Anfang schon. Jetzt spüre ich die Füße nicht mehr, dann geht es."
+            },
+            {
+              "sagt": "Ich müsste einmal heraus, aber dann muss ich von vorn anfangen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was muss denn noch fertig werden?“",
+          "nach": "s2-fertig"
+        },
+        {
+          "text": "„Bleiben Sie nicht zu lange drin.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s2-fertig": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das da zum Beispiel."
+            },
+            {
+              "tut": "Er zeigt ins Wasser. Neben seinem Knie rudert etwas vorbei, das vorn aussieht wie ein Molch."
+            },
+            {
+              "sagt": "Da fehlt noch ein Bein. Oder es hat eins zu viel, das sehe ich von oben nicht."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-dienstag": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Einer mit Hosenträgern? Der war da. Der hat lang ins Wasser geschaut und dann gesagt, er geht da nicht hinein, er hat ja keinem was versprochen."
+            },
+            {
+              "sagt": "Dann ist er weiter, hinauf zur Kirche am Nordhang."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "dienstag"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ist er dort angekommen?“",
+          "nach": "s2-angekommen"
+        },
+        {
+          "text": "„Ich sage es dem Wirt.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s2-angekommen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich nicht. Ich zähle bloß die Tiere."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-nachtrag": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Einundzwanzig. Ist was?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der Wirt vermisst einen, der hierher wollte.“",
+          "nach": "s2-dienstag"
+        },
+        {
+          "text": "[Ihn weiterzählen lassen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s2-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Warten Sie, nicht hineinsteigen! Jetzt sind gerade alle da."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hebt die Hand, dass Sie stehen bleiben, und zählt weiter."
+            }
+          ]
+        }
+      ]
+    },
+    "s3": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Die Kieselreihe ist länger geworden, und daneben liegt eine zweite."
+            },
+            {
+              "sagt": "Die ist für das, was Sie gemacht haben."
+            },
+            {
+              "tut": "Welcher Stein wofür liegt, verrät er nicht."
+            },
+            {
+              "sagt": "Entweder Sie bringen die drei Sachen, oder Sie nehmen die Klinge. Ich seh es dann schon."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Welche drei Sachen?“",
+          "nach": "s3-sachen"
+        },
+        {
+          "text": "„Was wäre Ihnen lieber?“",
+          "nach": "s3-lieber"
+        },
+        {
+          "text": "„So viele Steine?“",
+          "wenn": [
+            {
+              "art": "taten",
+              "was": "getoetet",
+              "seit": "immer",
+              "min": 8
+            }
+          ],
+          "nach": "s3-viele"
+        },
+        {
+          "text": "„Kennen Sie die Alte am Zaun?“",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "was-im-heft-steht",
+                "lage": "gesperrt"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "was-im-heft-steht",
+                "lage": "offen"
+              }
+            }
+          ],
+          "nach": "alte"
+        }
+      ]
+    },
+    "s3-sachen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Reines Saatgut, reines Wasser und den Katalysator. Die Frau am Werkstor hat ein Handbuch, da steht es drin."
+            },
+            {
+              "sagt": "Fragen Sie sie aber nicht nach dem Zulauf, wenn Sie heute noch weiterwollen."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-lieber": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wenn Sie vorbeigehen. Aber jetzt sind Sie halt schon da."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann bleibt das Tal unter Wasser.“",
+          "nach": "s3-tal"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s3-tal": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, das stimmt schon."
+            },
+            {
+              "tut": "Er schiebt zwei Kiesel hin und her."
+            },
+            {
+              "sagt": "Da komme ich auch nicht weiter."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-viele": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich hab zweimal welche holen müssen."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Haben Sie da einen hellen liegen sehen? Ungefähr so groß. Der war von gestern."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Ihm einen hellen Stein geben.]",
+          "nach": "s3-stein"
+        },
+        {
+          "text": "„Nein.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s3-stein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der ist eigentlich zu groß."
+            },
+            {
+              "sagt": "Geht schon."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er zählt die beiden Reihen noch einmal nach."
+            }
+          ]
+        }
+      ]
+    },
+    "s4": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er steht auf der Wehrkrone, unter ihm ist der Stau leer. Die Kiesel hat er alle hinuntergeworfen."
+            },
+            {
+              "sagt": "Jetzt muss es bloß noch einer aushalten."
+            },
+            {
+              "tut": "Dabei schaut er auf Ihren Arm."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was muss einer aushalten?“",
+          "nach": "s4-was"
+        },
+        {
+          "text": "„Warum haben Sie die Kiesel weggeworfen?“",
+          "nach": "s4-kiesel"
+        },
+        {
+          "text": "„Und wo geht es jetzt weiter?“",
+          "nach": "s4-weiter"
+        }
+      ]
+    },
+    "s4-was": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wenn es fertig wird. Das hört ja nicht bei den Tieren auf."
+            },
+            {
+              "sagt": "Mein Vater hat auch so eins am Arm gehabt. Am Anfang juckt es, hat er gesagt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und danach?“",
+          "nach": "s4-danach"
+        },
+        {
+          "text": "„Bei mir juckt nichts.“",
+          "nach": "s4-juckt"
+        }
+      ]
+    },
+    "s4-danach": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Danach hat er immer gewusst, wann es regnet. Und einmal ist er drei Tage im Bach gestanden, da hat ihn meine Mutter heimgeholt."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-juckt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann ist es ja gut."
+            },
+            {
+              "tut": "Er schaut trotzdem noch einmal hin."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-kiesel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die hab ich ja von da unten. Und die Jacke hat es mir schon ganz ausgebeult."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-weiter": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Im Fahlmoos sitzt eine Bekannte von mir, die zählt Eier. Sagen Sie ihr einen Gruß."
+            },
+            {
+              "sagt": "Aber leise. Die mag es nicht, wenn einer trampelt."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "gruss"
+        }
+      ]
+    },
+    "s4-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da unten geht schon wieder ein Reiher herum. Vorhin waren es zwei, der andere hat ihn verjagt."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schaut in den leeren Stau hinunter und bewegt die Lippen."
+            }
+          ]
+        }
+      ]
+    },
+    "s5": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er sitzt auf der Kirchenstufe und hat das Heft zugeklappt."
+            },
+            {
+              "sagt": "Für Sie reichen die Schrauben nicht mehr."
+            },
+            {
+              "sagt": "Ich weiß schon, dass Sie es gut meinen. Aber ob Sie ein Vieh umbringen oder sauber machen, das ist dem Land gleich."
+            },
+            {
+              "tut": "Dann schaut er hinunter aufs Moos."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was für Schrauben?“",
+          "nach": "s5-schrauben"
+        },
+        {
+          "text": "„Das Tal ist wieder gesund.“",
+          "nach": "s5-tal"
+        },
+        {
+          "text": "„Was hätte ich denn machen sollen?“",
+          "nach": "s5-machen"
+        }
+      ]
+    },
+    "s5-schrauben": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die tu ich in den Opferstock, eine für jedes Tier, wo Sie hingelangt haben. Jetzt geht der Deckel nicht mehr zu."
+            }
+          ]
+        }
+      ]
+    },
+    "s5-tal": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, das Tal schon."
+            },
+            {
+              "sagt": "Aber Sie waren halt überall. Oben am Hang ist jeden Abend ein Fuchs gegangen, ein gesunder. Der kommt jetzt auch nicht mehr."
+            }
+          ]
+        }
+      ]
+    },
+    "s5-machen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Manchmal außen herum gehen."
+            },
+            {
+              "sagt": "Ich hab kalte Finger, ich muss jetzt hinein."
+            }
+          ]
+        }
+      ]
+    },
+    "s5-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er nickt, aber das Heft lässt er zu."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er zählt weiter."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -14,12 +14,12 @@
       "blick": 120
     },
     "beim-wolf": {
-      "wo": "beim Wolf, drei Schritte vor ihm",
+      "wo": "am Ufer vor dem Dorf, der Bach zwischen ihm und dem Wolf",
       "ort": [
-        47.732773,
-        12.080565
+        47.732832,
+        12.080612
       ],
-      "blick": -105
+      "blick": 175
     },
     "kante": {
       "wo": "Hangkante vor dem Haus",
@@ -114,16 +114,16 @@
       "nach": "tuer",
       "punkte": [
         [
-          47.732748,
-          12.080545
+          47.732831,
+          12.080685
         ],
         [
-          47.732722,
-          12.080585
+          47.732805,
+          12.080716
         ],
         [
-          47.732737,
-          12.080672
+          47.732763,
+          12.080732
         ],
         [
           47.732744,

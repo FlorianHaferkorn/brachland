@@ -216,7 +216,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
     melde('Wolf vorher', w0?.map((v: number) => +v.toFixed(2)), 'nachher', w1?.map((v: number) => +v.toFixed(2)), 'gewichen', wich.toFixed(2), 'm');
     assert(wich > .7 && wich < 1.1);
     assert(vorher > STUECK.wolf.weicht.unter && jetzt < STUECK.wolf.weicht.unter);
-    for (const [n, d] of Object.entries(nah)) assert(d < 2.4, `${n} ${d}`);
+    for (const [n, d] of Object.entries(nah)) assert(n.includes('bursche') ? d > 5 && d < 7 : d < 2.4, `${n} ${d}`); // D1202: Der Bursche bleibt am anderen Ufer.
     await hoere(s);
   },
   /** D876: Abends am Bach gewartet: Sie geht heim, statt zu verschwinden. Im Haus wird nichts übergeben, das geht am Morgen. */

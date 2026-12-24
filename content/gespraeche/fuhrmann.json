@@ -1,0 +1,471 @@
+{
+  "id": "fuhrmann",
+  "stand": "D1108, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Wanderfigur: ein Einstieg je Station (`platz`), der erste Knoten sagt, was auch im Heft steht.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-still"
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "s1": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schiebt ein Fahrrad mit zwei Milchkannen, beide leer."
+            },
+            {
+              "sagt": "Ich bin aus Brannburg, da kennt man Sie."
+            },
+            {
+              "sagt": "Der Loferer im Moor schickt mich um Kies. Wissen Sie, was ein Fahrrad bergauf wiegt?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Leer oder voll?“",
+          "nach": "s1-wiegt"
+        },
+        {
+          "text": "„Was redet man in Brannburg über mich?“",
+          "nach": "s1-reden"
+        },
+        {
+          "text": "„Wo gibt es hier Kies?“",
+          "nach": "s1-kies"
+        }
+      ]
+    },
+    "s1-wiegt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das ist schon leer! An voll mag ich noch gar nicht denken."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-reden": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Wirt sagt, Sie machen die Tür nicht zu. Und die Schmiedin hat was über Ihre Klinge gesagt, das lasse ich jetzt weg."
+            },
+            {
+              "sagt": "Sonst bloß Gutes."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-kies": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "werksleib"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Bei der Estner im Kieswerk. Durch den Wald bis zum Gleis, am Kolbinger vorbei, und dann hört man schon das Band. Das läuft Tag und Nacht, und keiner weiß, wer das bestellt."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "werksleib"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Bei der Estner im Kieswerk. Durch den Wald bis zum Gleis und am Kolbinger vorbei. Das Band hört man seit Neuestem nicht mehr, da muss man halt schauen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Warum holt der Loferer ihn nicht selbst?“",
+          "nach": "s1-loferer"
+        },
+        {
+          "text": "„Gute Fahrt.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-loferer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Weil ich das Fahrrad hab. Hätte ich nur nichts gesagt."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Drücken Sie einmal auf den Reifen. Der ist doch schon wieder weich, oder?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ja.“",
+          "nach": "s1-ja"
+        },
+        {
+          "text": "„Geht noch.“",
+          "nach": "s1-geht"
+        }
+      ]
+    },
+    "s1-ja": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Den hab ich heute früh erst aufgepumpt!"
+            }
+          ]
+        }
+      ]
+    },
+    "s1-geht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das hat die Schmiedin auch gesagt, und dann hab ich ihn bis zum Moor geschoben."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schiebt das Fahrrad einen Meter weiter und schnauft."
+            }
+          ]
+        }
+      ]
+    },
+    "s2": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er füllt mit einer Schöpfkelle Kies in die Milchkannen."
+            },
+            {
+              "sagt": "Die Estner hat gelacht, soll sie. Vier Kannen schaff ich am Tag, wenn der Reifen hält. Haben Sie Flickzeug dabei?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Nein.“",
+          "nach": "s2-nein"
+        },
+        {
+          "text": "„Warum nehmen Sie keine Schaufel?“",
+          "nach": "s2-schaufel"
+        },
+        {
+          "text": "„Was macht man mit vier Kannen Kies?“",
+          "nach": "s2-loch"
+        }
+      ]
+    },
+    "s2-nein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann muss der Kaugummi noch einmal halten."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-schaufel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Weil die oben in die Kanne nicht hineingeht. Drum hat sie ja so gelacht."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-loch": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ein Loch im Damm zu. Letzte Woche hätte noch eine Kanne gelangt, sagt der Loferer."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Drei sind es heute. Bei der vierten ist mir der Deckel davongerollt, den such ich noch."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schöpft und zählt dabei die Kellen."
+            }
+          ]
+        }
+      ]
+    },
+    "s3": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hat das Fahrrad an ein Rohr gelehnt, das noch warm ist."
+            },
+            {
+              "sagt": "Daheim wollen sie wissen, ob es jetzt wieder wird wie früher."
+            },
+            {
+              "sagt": "Ich hab gesagt, ich frag nach. Und, wird es?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wie war es denn früher?“",
+          "nach": "s3-frueher"
+        },
+        {
+          "text": "„Das weiß ich noch nicht.“",
+          "nach": "s3-weiss"
+        },
+        {
+          "text": "„Was wäre Ihnen denn recht?“",
+          "nach": "s3-recht"
+        }
+      ]
+    },
+    "s3-frueher": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Mei, da war auch immer was. Am Freitag hat das Werk abgelassen, da hat der Bach geschäumt, und den Salat hat man wegwerfen können."
+            },
+            {
+              "sagt": "Aber einen Bus hat es gegeben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und das wollen Sie wiederhaben?“",
+          "nach": "s3-bus"
+        },
+        {
+          "text": "„Das weiß ich noch nicht.“",
+          "nach": "s3-weiss"
+        }
+      ]
+    },
+    "s3-bus": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Den Bus schon."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-weiss": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das kann ich denen nicht sagen, da schicken sie mich gleich noch einmal her."
+            },
+            {
+              "sagt": "Ich sage, Sie überlegen noch."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-recht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Mir? Ein neuer Reifen. Über das andere streiten sie daheim schon genug."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich fahre gleich. Also, schieben halt, heimzu geht es bergauf. Da brauch ich wenigstens keine Bremse, die geht nämlich auch nicht."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er drückt mit dem Daumen auf den Reifen."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hebt die Hand vom Lenker."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

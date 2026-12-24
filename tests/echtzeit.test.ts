@@ -1013,7 +1013,7 @@ console.log(`  Leichte Kette (mit Abbruch)          ${kettenWerte}`);
     s.leben = 0; s.phase = 'gefallen';
     const w: Kampfwelt = { spielerin: s, gegner: [g], ziel: null }; let groesster = 0;
     for (let t = 0; t < 4; t += SCHRITT) { const x = g.x, z = g.z; simuliere(w, SCHRITT); groesster = Math.max(groesster, Math.hypot(g.x - x, g.z - z) / SCHRITT); }
-    pruefe(`${art} aus ${abstand} m räumt die Gefallene`, randAbstand(s, g) >= 1.49 && s.phase === 'gefallen', `Rand ${randAbstand(s, g).toFixed(2)} m`);
+    pruefe(`${art} aus ${abstand} m räumt die Gefallene`, randAbstand(s, g) >= 2.19 && s.phase === 'gefallen', `Rand ${randAbstand(s, g).toFixed(2)} m`);
     pruefe(`${art} aus ${abstand} m geht dabei ruhig`, groesster <= 1.2 && (abstand < 6 || Math.abs(g.z + 6) < 1e-6), `${groesster.toFixed(2)} m/s`);
   }
 }

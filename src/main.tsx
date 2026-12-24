@@ -51,6 +51,7 @@ import { BEWOHNER_AN } from './bewohner/gang.js';
 import { TAG_SEKUNDEN } from './bewohner/uhr.js';
 import { OrtsEingabe, ortsFokus, ortsTastenhinweis } from './ui/ortsEingabe.js';
 import { Ankunftsblende } from './ui/Ankunftsblende.js';
+import { Ladebild } from './ui/Ladebild.js';
 import { Aufwachdialog } from './ui/Aufwachdialog.js';
 import { starteAufwachPad } from './ui/aufwachbedienung.js';
 import { planeMeldungsende } from './ui/rastmeldung.js';
@@ -889,15 +890,20 @@ function App() {
   const unberuehrtAnteil = useMemo(() => stand && HIESIGE_WANDERFIGUREN.length
     ? unberuehrtAnteilVon(REVIERWELT, stand) : 0,
     [stand?.region, stand?.reviere, stand?.begegnungen, stand?.besiegt, stand?.gereinigt, stand?.gefangen]);
-  const figurOrte = useMemo<Ort[]>(() => (stand ? HIESIGE_WANDERFIGUREN.flatMap(f => {
+  const figurStationen = useMemo(() => (stand ? HIESIGE_WANDERFIGUREN.flatMap(f => {
     // D416: Der Zähler „vertraut“ nur, solange genug Reviere unberührt sind (`misstraut` an seiner Station).
     // D417: `gereinigt` steht seit Migration v4 im Stand (vorher reichte `gefangen` durch, D375).
     const i = stationVon(f, { ...stand, unberuehrtAnteil });
-    if (i === null) return [];
-    const s = f.stationen[i];
-    return [{ id: `wanderfigur-${f.id}`, region: f.region, art: 'bewohner' as const, name: f.name,
-              ort: s.ort, text: s.text, figur: f.figur, blick: s.blick, farben: f.farben }];
+    return i === null ? [] : [{ f, i }];
   }) : []), [unberuehrtAnteil, stand?.fragmente, stand?.regenten, stand?.geheilt, stand?.auftraege, stand?.besiegt, stand?.gefangen, stand?.gereinigt, stand?.begegnungen]);
+  const figurOrte = useMemo<Ort[]>(() => figurStationen.map(({ f, i }) => {
+    const s = f.stationen[i];
+    return { id: `wanderfigur-${f.id}`, region: f.region, art: 'bewohner' as const, name: f.name,
+             ort: s.ort, text: s.text, figur: f.figur, blick: s.blick, farben: f.farben };
+  }), [figurStationen]);
+  /** D1108: dieselben Figuren für das Gespräch. */
+  const wanderer = useMemo(() => new Map(figurStationen.map(({ f, i }) =>
+    [`wanderfigur-${f.id}`, { name: f.name, gespraech: f.gespraech, platz: `station-${i + 1}` }])), [figurStationen]);
   /** Ort oder Wanderfigur zu einer ID aus der Szene. */
   const ortVon = useCallback((id: string | null): Ort | undefined =>
     (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) ?? (ENDORT?.id === id ? ENDORT : undefined) : undefined), [figurOrte]);
@@ -1754,7 +1760,7 @@ function App() {
 
   /** Bewohner mit Tageslauf und Gespräch (D864, `?bewohner=1`). Alles Weitere in `src/bewohner/`. */
   const meter = useMemo(() => (welt ? (ll: readonly [number, number]) => nachMetern([ll[0], ll[1]], welt.bbox) : undefined), [welt]);
-  const bewohner = benutzeBewohner({ mulde, imKampf: begegnung !== null || regentKampf !== null || !!weltKampf, stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
+  const bewohner = benutzeBewohner({ mulde, wanderer, imKampf: begegnung !== null || regentKampf !== null || !!weltKampf, stand, standRef, taten: auftragstaten, region: AKTIVE_REGION, meter, spieler: spielerRef,
     still: menuepause || begegnung !== null || regentKampf !== null || !!weltKampf || KAMPFPLATZ, sichere, nimmAuftrag, holeAuftrag, onEnde: schliesseOrtsfenster });
   gespraechEnde.current = bewohner.schliesse;
   /** Alle zehn Sekunden neu: Der Geber geht im Schritt, die Marke muss nicht zittern. */
@@ -2238,6 +2244,7 @@ function App() {
         waffenStufen={kampfWaffenStufen}
       />
       <Ankunftsblende />
+      <Ladebild />
       {!imKampf && !menueOffen && <Stockanzeige stoecke={stoecke} />}
 
       {seite && (

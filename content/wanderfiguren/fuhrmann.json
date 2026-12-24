@@ -4,6 +4,7 @@
   "fraktion": "enklave",
   "name": "Der Fuhrmann",
   "figur": "wanderer",
+  "gespraech": "fuhrmann",
   "stationen": [
     {
       "wo": "An der Kapelle am Rain",

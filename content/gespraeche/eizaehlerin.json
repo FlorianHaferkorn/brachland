@@ -1,0 +1,618 @@
+{
+  "id": "eizaehlerin",
+  "stand": "D1108, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Wanderfigur: ein Einstieg je Station (`platz`), der erste Knoten sagt, was auch im Heft steht.",
+  "merker": {
+    "gruss-gehoert": "Der Spieler hat den Gruß vom Zähler ausgerichtet."
+  },
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        },
+        {
+          "art": "merker",
+          "merker": "gruss",
+          "bei": "wanderfigur-zaehler"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "gruss-gehoert"
+          }
+        }
+      ],
+      "knoten": "s1-nachtrag"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4-still"
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "s1": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie sitzt zwischen elf Steinen und dreht einen um, sobald der Wind wechselt."
+            },
+            {
+              "sagt": "Unten im Tal zählt der andere, hier zähle ich."
+            },
+            {
+              "sagt": "Sie können sich hersetzen. Aber leise, bitte."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Sich leise dazusetzen.]",
+          "nach": "s1-sitzen"
+        },
+        {
+          "text": "„Warum drehen Sie die Steine um?“",
+          "nach": "s1-steine"
+        },
+        {
+          "text": "„Ich soll Ihnen vom Zähler einen Gruß sagen.“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "gruss",
+              "bei": "wanderfigur-zaehler"
+            }
+          ],
+          "nach": "s1-gruss"
+        }
+      ]
+    },
+    "s1-sitzen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Eine Zeit lang hört man nur das Schilf."
+            },
+            {
+              "sagt": "Haben Sie was zum Essen dabei? Aber nichts, was knistert."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Nein. Warum drehen Sie die Steine um?“",
+          "nach": "s1-steine"
+        },
+        {
+          "text": "[Den Kopf schütteln und aufstehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-gruss": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Hat er immer noch keine Mütze auf?"
+            },
+            {
+              "sagt": "Sagen Sie ihm, bei mir sind es elf. Nein, sagen Sie ihm lieber nichts, sonst kommt er und zählt nach."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "gruss-gehoert"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Warum drehen Sie die Steine um?“",
+          "nach": "s1-steine"
+        },
+        {
+          "text": "[Leise weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-steine": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Weil man Eier auch wenden muss, und die Steine sind zum Üben. Dass ich dabei sitzen bleibe."
+            },
+            {
+              "sagt": "Ich springe sonst immer gleich auf. Fragen Sie meine Schwiegertochter."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wo sind die richtigen Eier?“",
+          "nach": "s1-eier"
+        },
+        {
+          "text": "[Leise weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-eier": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Weiter drin. Aber schauen Sie sich zuerst das Brett an, mit den Schalen. Die Stille zeigt Ihnen, wo es liegt."
+            },
+            {
+              "sagt": "Reden tut sie nicht, das ist angenehm."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-nachtrag": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie rückt ein Stück, dass Sie sich hersetzen können."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich soll Ihnen vom Zähler einen Gruß sagen.“",
+          "nach": "s1-gruss"
+        },
+        {
+          "text": "[Leise weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ihre Schuhe quietschen."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Der Wind dreht. Sie wendet einen Stein."
+            }
+          ]
+        }
+      ]
+    },
+    "s2": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das Brett hab ich hingelegt, vor vier Wintern. Bei zehn hat einer nachgeholfen, die sind zu früh gekommen. Die elfte war pünktlich."
+            },
+            {
+              "tut": "Was Sie jetzt damit anfangen sollen, sagt sie nicht dazu."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wer hat nachgeholfen?“",
+          "nach": "s2-wer"
+        },
+        {
+          "text": "„Was ist aus der elften geworden?“",
+          "nach": "s2-elfte"
+        },
+        {
+          "text": "„Und was soll ich jetzt machen?“",
+          "nach": "s2-machen"
+        }
+      ]
+    },
+    "s2-wer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Einer im Werkskittel, mit einer Heizplatte. Wo er den herhatte, hab ich nicht gefragt."
+            },
+            {
+              "sagt": "Dem ersten hat er sogar einen Namen gegeben. Beim zweiten schon nicht mehr."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-elfte": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Fortgelaufen. Und ich hab gerade Tee geholt."
+            },
+            {
+              "sagt": "Ich hab bloß noch gesehen, wie sich das Schilf bewegt."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-machen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das weiß ich nicht. Bei der Brutmutter liegen mehr, als ich Steine hab."
+            },
+            {
+              "sagt": "Wenn Sie hingehen, dann gehen Sie langsam. Die hört einen schon von weitem."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Schauen dürfen Sie. Aber nicht so draufschnaufen, die Schalen sind ganz dünn."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie rückt eine Schale gerade, mit einem Halm."
+            }
+          ]
+        }
+      ]
+    },
+    "s3": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hält sich ein Ei ans Ohr und legt es wieder hin. Von innen klopft es."
+            },
+            {
+              "sagt": "Da hilft man jetzt nicht."
+            },
+            {
+              "tut": "Dann schaut sie auf Ihren Arm, so wie der andere im Tal."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Auch eins ans Ohr halten.]",
+          "nach": "s3-ohr"
+        },
+        {
+          "text": "„Wie lange dauert das noch?“",
+          "nach": "s3-lange"
+        },
+        {
+          "text": "„Was ist mit meinem Arm?“",
+          "nach": "s3-arm"
+        }
+      ]
+    },
+    "s3-ohr": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Es klopft, hört auf und klopft an einer anderen Stelle weiter."
+            },
+            {
+              "sagt": "Jetzt hat es sich umgedreht. Das machen die kurz vorher. Legen Sie es wieder hin, genau so."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-lange": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Heute oder morgen. Vielleicht auch übermorgen, ich hab mir eine Decke mitgenommen."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-arm": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Tut er weh?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Nein.“",
+          "nach": "s3-nein"
+        },
+        {
+          "text": "„Manchmal, in der Nacht.“",
+          "nach": "s3-nacht"
+        }
+      ]
+    },
+    "s3-nein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann ist es gut. Aber kratzen Sie nicht, wenn es anfängt."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-nacht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann lassen Sie ihn draußen, nicht unter die Decke. In der Wärme wird es bloß mehr."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Drei sind schon heraus. Die sitzen da drüben und schauen recht dumm."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hält den Finger an den Mund und horcht."
+            }
+          ]
+        }
+      ]
+    },
+    "s4": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Die elf Steine liegen alle mit der nassen Seite nach oben."
+            },
+            {
+              "sagt": "Sie waren überall, das hätte nicht sein müssen."
+            },
+            {
+              "tut": "Danach zählt sie weiter, und Sie stehen halt daneben."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die Brutmutter ist doch wieder gesund.“",
+          "nach": "s4-gesund"
+        },
+        {
+          "text": "„Soll ich gehen?“",
+          "nach": "s4-gehen"
+        },
+        {
+          "text": "[Einen Stein umdrehen.]",
+          "nach": "s4-stein"
+        }
+      ]
+    },
+    "s4-gesund": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die schon."
+            },
+            {
+              "sagt": "Aber am Abend war es hier einmal so laut, dass ich mir was in die Ohren gestopft hab. Jetzt höre ich mich selber schlucken."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-gehen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, bitte. Außen herum."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-stein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut Ihnen dabei zu. Dann dreht sie ihn wieder zurück."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie zählt und schaut nicht auf."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie zählt leise weiter."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -4,6 +4,7 @@
   "fraktion": "erbe",
   "name": "Der Bote",
   "figur": "arbeiter",
+  "gespraech": "bote-erbe",
   "stationen": [
     {
       "wo": "Bahnhof, nach dem Wandel",

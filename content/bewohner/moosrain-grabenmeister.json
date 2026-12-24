@@ -3,7 +3,7 @@
   "ort": "moosrain-grabenmeister",
   "gespraech": "loferer",
   "fenster": true,
-  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen aus D1105.",
   "tempo": {
     "leer": 1.2,
     "beladen": 0.96
@@ -99,11 +99,15 @@
           "art": "auftrag",
           "auftrag": "trocken-bis-zum-fruehjahr",
           "lage": "abgeholt"
+        },
+        {
+          "art": "pause",
+          "minTage": 2
         }
       ],
       "zeilen": [
         {
-          "sagt": "Beim Acker steht bloß noch eine Lacke."
+          "sagt": "Beim Acker schaut schon wieder ein Streifen Boden heraus."
         }
       ]
     },

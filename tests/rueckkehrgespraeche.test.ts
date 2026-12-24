@@ -10,7 +10,7 @@ import { Auftrag, Bewohner, Gespraech } from '../src/data/schema.js';
 import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
 import { antworte, beende, beginne, hatAnliegen, type Schritt } from '../src/bewohner/gespraech.js';
 import type { Augenblick } from '../src/bewohner/bedingungen.js';
-import { holeAb, lage, nimmAn, type Auftragsstand, type Taten } from '../src/spiel/auftraege.js';
+import { holeAb, lage, nimmAn, werteZiel, type Auftragsstand, type Taten } from '../src/spiel/auftraege.js';
 
 const alle = <T>(ordner: string, s: { parse: (x: unknown) => T }) => readdirSync(`content/${ordner}`).filter(f => f.endsWith('.json'))
   .map(f => s.parse(JSON.parse(readFileSync(`content/${ordner}/${f}`, 'utf8'))));
@@ -37,7 +37,7 @@ const teilmengen = <T>(x: readonly T[]): T[][] => x.reduce<T[][]>((r, e) => [...
 
 function augenblick(t: Taten, staende: Staende, z: Partial<Augenblick> = {}): Augenblick {
   return { welt: { fragmente: t.fragmente, regenten: t.regenten, geheilt: t.geheilt, auftraege: staende, besiegt: t.besiegt, gereinigt: t.gereinigt, begegnungen: [] } as unknown as Augenblick['welt'],
-    auftrag: id => lage(JE.get(id)!, staende, t), gedaechtnis: NEUES_GEDAECHTNIS, tag: .5, jetztMs: 1e9, waffe: false, tut: 'stehen', ...z };
+    auftrag: id => lage(JE.get(id)!, staende, t), erreicht: id => werteZiel(JE.get(id)!.ziel, t).erfuellt, gedaechtnis: NEUES_GEDAECHTNIS, tag: .5, jetztMs: 1e9, waffe: false, tut: 'stehen', ...z };
 }
 
 let wegeGesamt = 0;
@@ -46,18 +46,19 @@ for (const geber of GEBER) test(`${geber}: jeder Auftrag wird im Gespräch zurü
   const seine = AUFTRAEGE.filter(a => a.geber === geber), besucht = new Set<string>();
   // Die vorherigen Aufträge sind abgeholt, dieser ist angenommen.
   const davor = (a: Auftrag): Staende => (a.vorher ? { ...davor(JE.get(a.vorher)!), [a.vorher]: 'abgeholt' } : {});
-  for (const a of seine) for (const mit of teilmengen(seine.filter(x => x !== a))) for (const heil of [false, true]) {
-    // `heil`: Der Regent ist gereinigt, auch wenn kein Auftrag dieses Gebers danach fragt.
+  for (const a of seine) for (const mit of teilmengen(seine.filter(x => x !== a))) for (const heil of [false, true]) for (const gehoert of [false, true]) {
+    // `heil`: Der Regent ist gereinigt, auch wenn kein Auftrag dieses Gebers danach fragt. `gehoert`: Eine Wanderfigur hat davon erzählt (D1108).
+    const andere = () => ({ ...NEUES_GEDAECHTNIS, merker: (gehoert ? { dienstag: .1 } : {}) as Record<string, number> });
     const w = welt([a, ...mit]), t = heil ? { ...w, geheilt: w.regenten } : w, start: Staende = { ...davor(a), [a.id]: 'angenommen' };
     assert.equal(lage(a, start, t), 'erfuellt', a.id);
-    const anfang = beginne(d, augenblick(t, start));
+    const anfang = beginne(d, augenblick(t, start, { andere }));
     assert.match(anfang.lauf!.knoten, /^nach-.*-da$/, a.id);
-    assert.equal(hatAnliegen(d, augenblick(t, start)), true);
+    assert.equal(hatAnliegen(d, augenblick(t, start, { andere })), true);
 
     // Wer immer gleich wieder geht, hört jedes Anliegen einmal. Danach öffnet das Ortsfenster, und dort liegt der Lohn noch.
     let g = NEUES_GEDAECHTNIS, anlaeufe = 0;
-    for (; hatAnliegen(d, augenblick(t, start, { gedaechtnis: g })); anlaeufe++) {
-      const s = beginne(d, augenblick(t, start, { gedaechtnis: g })), weg = beende(augenblick(t, start, { gedaechtnis: s.gedaechtnis }));
+    for (; hatAnliegen(d, augenblick(t, start, { andere, gedaechtnis: g })); anlaeufe++) {
+      const s = beginne(d, augenblick(t, start, { andere, gedaechtnis: g })), weg = beende(augenblick(t, start, { andere, gedaechtnis: s.gedaechtnis }));
       assert.deepEqual([...s.wirkungen, ...weg.wirkungen], []);
       g = weg.gedaechtnis;
       assert(anlaeufe < seine.length + 1, `${a.id}: Fenster versperrt`);
@@ -91,7 +92,7 @@ for (const geber of GEBER) test(`${geber}: jeder Auftrag wird im Gespräch zurü
       besucht.add(k);
       // Ein Knoten mit Antworten in den Daten darf nie auf das nackte „[Gehen.]“ zurückfallen.
       assert.equal(s.lauf.antworten.some(x => x.text === '[Gehen.]'), d.knoten[k].antworten.length === 0, `${k}: keine Antwort passt`);
-      const z = augenblick(t, neu, { gedaechtnis: s.gedaechtnis });
+      const z = augenblick(t, neu, { andere, gedaechtnis: s.gedaechtnis });
       for (const w of s.lauf.antworten) gehe(antworte(d, w, z), neu, [...bisher, k], lohn);
     };
     gehe(anfang, start, [], []);
@@ -105,9 +106,35 @@ test('Alle 40 Aufträge außerhalb des Stücks sind dabei, keiner fehlt', () => 
   const lohn = [...GESPRAECHE.values()].filter(g => g.id !== 'magd').flatMap(g => Object.values(g.knoten).flatMap(k => k.folgen ?? []))
     .flatMap(f => (f.art === 'auftrag' && f.tat === 'abschliessen' ? [f.auftrag] : []));
   // Zwei haben zwei Schlüsse: Die Schmiedin bekommt das Glas oder nicht, bei Loferer läuft die Pumpe schon oder noch nicht.
-  assert.deepEqual(lohn.filter((x, i) => lohn.indexOf(x) !== i).sort(), ['der-kern-im-stau', 'trocken-bis-zum-fruehjahr']);
+  // Drei haben einen eigenen Schluss für den, der vor der Bitte schon fertig war (D1106).
+  assert.deepEqual(lohn.filter((x, i) => lohn.indexOf(x) !== i).sort(),
+    ['der-kern-im-stau', 'ein-gelege-ohne-fahl', 'ein-schwieriger-nachbar', 'streuner', 'trocken-bis-zum-fruehjahr']);
   assert.deepEqual([...new Set(lohn)].sort(), AUFTRAEGE.filter(a => a.geber !== 'dorf-magd').map(a => a.id).sort());
   assert.equal(new Set(lohn).size, 40);
+});
+
+test('D1106: Wer das Ziel schon erreicht hat, wird dafür entlohnt und verspricht nicht, was er längst getan hat', () => {
+  const kette = (a: Auftrag): Auftrag[] => (a.vorher ? [...kette(JE.get(a.vorher)!), JE.get(a.vorher)!] : []);
+  const mit = (s: Schritt, id: string, tat: string) => s.wirkungen.some(w => w.art === 'auftrag' && w.auftrag === id && w.tat === tat);
+  let zusagen = 0;
+  const falsch = new Set<string>();
+  for (const a of AUFTRAEGE.filter(x => x.geber !== 'dorf-magd')) {
+    const d = GESPRAECHE.get(BEWOHNER.find(x => x.ort === a.geber)!.gespraech!)!, vorn = kette(a);
+    // Entweder steht nur noch diese Bitte aus, oder der Spieler bringt gerade den Auftrag davor zurück.
+    for (const fertig of [false, true]) for (const zurueck of vorn.length ? [false, true] : [false]) {
+      const staende = Object.fromEntries(vorn.map((x, i) => [x.id, zurueck && i === vorn.length - 1 ? 'angenommen' : 'abgeholt'])) as Staende;
+      const z = augenblick(welt(fertig ? [...vorn, a] : vorn), staende);
+      const geh = (s: Schritt, k: string, text: string, zugesagt: boolean, bezahlt: boolean) => {
+        const neu = mit(s, a.id, 'annehmen'), lohn = bezahlt || mit(s, a.id, 'abschliessen');
+        if (neu) zusagen++;
+        if (!s.lauf) { if ((zugesagt || neu) && lohn !== fertig) falsch.add(`${d.id}/${k}: ${text}, ${a.id} ${fertig ? 'erreicht' : 'offen'}`); return; }
+        for (const w of s.lauf.antworten) geh(antworte(d, w, { ...z, gedaechtnis: s.gedaechtnis }), s.lauf.knoten, w.text, zugesagt || neu, lohn);
+      };
+      geh(beginne(d, z), 'einstieg', '', false, false);
+    }
+  }
+  assert.deepEqual([...falsch], []);
+  assert(zusagen > 40, `${zusagen} Zusagen`);
 });
 
 test('Der Wegzähler hat gezählt', () => { console.log(`Rückkehrwege: ${wegeGesamt}`); assert(wegeGesamt > 500); });

@@ -142,6 +142,23 @@
       ],
       "antworten": [
         {
+          "text": "„Um drei habe ich mich schon gekümmert.“",
+          "nach": "schon",
+          "wenn": [
+            {
+              "art": "erreicht",
+              "auftrag": "streuner"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "streuner",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
           "text": "„Ich kümmere mich darum.“",
           "nach": "ende",
           "folgen": [
@@ -149,6 +166,15 @@
               "art": "auftrag",
               "auftrag": "streuner",
               "tat": "annehmen"
+            }
+          ],
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "streuner"
+              }
             }
           ]
         },
@@ -170,8 +196,14 @@
       ],
       "antworten": [
         {
-          "text": "„Ich kümmere mich darum.“",
-          "nach": "ende",
+          "text": "„Um drei habe ich mich schon gekümmert.“",
+          "nach": "schon",
+          "wenn": [
+            {
+              "art": "erreicht",
+              "auftrag": "streuner"
+            }
+          ],
           "folgen": [
             {
               "art": "auftrag",
@@ -181,8 +213,59 @@
           ]
         },
         {
+          "text": "„Ich kümmere mich darum.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "streuner",
+              "tat": "annehmen"
+            }
+          ],
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "streuner"
+              }
+            }
+          ]
+        },
+        {
           "text": "„Ich muss weiter.“",
           "nach": "weiter"
+        }
+      ]
+    },
+    "schon": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "So? Hoffentlich waren das die meinen. Das seh ich dann morgen an der Plane."
+            },
+            {
+              "sagt": "Nehmen Sie den Kräutersud, drei Flaschen, und den Köder dazu. Den hätt ich heute Abend auslegen wollen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "streuner",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Sonst noch was?“",
+          "nach": "nach-haehne-murmel"
+        },
+        {
+          "text": "[Das Tor zumachen.]",
+          "nach": "ende"
         }
       ]
     },
@@ -281,6 +364,23 @@
       ],
       "antworten": [
         {
+          "text": "„Bei einem habe ich das schon gemacht.“",
+          "nach": "nach-murmel-gesund",
+          "wenn": [
+            {
+              "art": "erreicht",
+              "auftrag": "eine-fuer-den-hof"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "eine-fuer-den-hof",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
           "text": "„Eines, in Ordnung.“",
           "nach": "ende",
           "folgen": [
@@ -288,6 +388,15 @@
               "art": "auftrag",
               "auftrag": "eine-fuer-den-hof",
               "tat": "annehmen"
+            }
+          ],
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "eine-fuer-den-hof"
+              }
             }
           ]
         },
@@ -312,8 +421,14 @@
       ],
       "antworten": [
         {
-          "text": "„Gut, ich suche eines.“",
-          "nach": "ende",
+          "text": "„Eines ist schon wieder gesund.“",
+          "nach": "nach-murmel-gesund",
+          "wenn": [
+            {
+              "art": "erreicht",
+              "auftrag": "eine-fuer-den-hof"
+            }
+          ],
           "folgen": [
             {
               "art": "auftrag",
@@ -323,8 +438,37 @@
           ]
         },
         {
+          "text": "„Gut, ich suche eines.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "eine-fuer-den-hof",
+              "tat": "annehmen"
+            }
+          ],
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "eine-fuer-den-hof"
+              }
+            }
+          ]
+        },
+        {
           "text": "„Heute nicht mehr.“",
-          "nach": "ende"
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "eine-fuer-den-hof"
+              }
+            }
+          ]
         }
       ]
     },

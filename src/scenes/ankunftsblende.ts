@@ -22,12 +22,13 @@ export const BLENDE_HOECHSTENS_MS = 8000;
 /** Bilder zwischen Freigabe und Öffnen: Upload, Nahpflanzen und Schatten des neuen Orts. */
 export const BLENDE_RUHEBILDER = 4;
 
-export type Blendenteil = 'boden' | 'baender';
+/** `programme` (D1067) meldet nur, wer Programme vorbereitet. Ohne Meldung gilt der Teil als fertig. */
+export type Blendenteil = 'boden' | 'baender' | 'programme';
 
 export class Ankunftsblende {
   private seit: number | null = null;
   private ruhe = 0;
-  private readonly steht: Record<Blendenteil, boolean> = { boden: false, baender: false };
+  private readonly steht: Record<Blendenteil, boolean> = { boden: false, baender: false, programme: true };
   private readonly hoerer = new Set<() => void>();
 
   get zu(): boolean { return this.seit !== null; }
@@ -36,6 +37,7 @@ export class Ankunftsblende {
     this.seit = jetzt;
     this.ruhe = 0;
     this.steht.boden = this.steht.baender = false;
+    this.steht.programme = true;
     this.melde();
   }
 
@@ -45,7 +47,7 @@ export class Ankunftsblende {
   /** Einmal je Bild; öffnet, sobald beide Teile lange genug stehen oder die Höchstzeit um ist. */
   schritt(jetzt: number): void {
     if (this.seit === null) return;
-    this.ruhe = this.steht.boden && this.steht.baender ? this.ruhe + 1 : 0;
+    this.ruhe = this.steht.boden && this.steht.baender && this.steht.programme ? this.ruhe + 1 : 0;
     const dauer = jetzt - this.seit;
     if ((this.ruhe >= BLENDE_RUHEBILDER && dauer >= BLENDE_MINDESTENS_MS) || dauer >= BLENDE_HOECHSTENS_MS) {
       this.seit = null;

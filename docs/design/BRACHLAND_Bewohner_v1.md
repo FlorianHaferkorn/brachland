@@ -76,5 +76,5 @@ Bild, abhängig davon, was ihm gesagt wurde. Es ergänzt die vier Bilder in `con
 
 - **Erster Bewohner: die Magd.** Sie trägt das Stück „Der Eimer“ (`runde/story.md`). Der Bursche folgt, seine Linie steht.
 - `opferstock` braucht einen Halbsatz (die Sieben mit Querstrich, eine zweite Schrift). Datei gehört story.
-- Offen: Der Bruder hat keine Figur (Quests v1 §9), die Pegelwartin bleibt Wanderfigur ohne Gespräch.
+- Offen: Der Bruder hat keine Figur (Quests v1 §9), die Pegelwartin bleibt Wanderfigur ohne Gespräch. **Nachtrag D1108, 23.12.2026:** Das Zweite ist erledigt, alle neun Wanderfiguren haben ein Gespräch.
 - **Benannte Abweichung (D398):** Sechs Menschen tragen kein Dorf. Sie stehen für mehr, die man abends im Saal hört.

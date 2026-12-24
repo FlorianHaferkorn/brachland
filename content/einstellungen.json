@@ -198,6 +198,12 @@
       "name": "Feine Körperbewegung",
       "hilfe": "Neigen in Kurven, Nachdrehen von Kopf und Schultern, Blick zum Ziel, Wanken bei Treffern, Füsse am Hang (D457). Aus: die Figur spielt nur ihre Clips — für Bewegungsempfindliche und schwache Geräte.",
       "standard": true
+    },
+    {
+      "id": "schlagflaeche", "gruppe": "zugaenglichkeit", "art": "schalter", "prioritaet": "S", "wirkt": "spieler",
+      "name": "Schlagfläche am Boden",
+      "hilfe": "Zeigt die Reichweite gegnerischer Angriffe als Fläche am Boden.",
+      "standard": false
     }
   ],
   "automatik": {

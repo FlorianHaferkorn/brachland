@@ -1,7 +1,7 @@
 import { BELEGUNG_DATEN, tastenVon } from '../spieler/eingabe.js';
 import type { EinstellungsSpeicher } from '../spiel/einstellungen.js';
 
-const AKTIONEN = ['angriff_leicht', 'angriff_schwer', 'block', 'rolle', 'rennen', 'zielen'] as const;
+const AKTIONEN = ['angriff_leicht', 'angriff_schwer', 'block', 'linie_oben', 'linie_unten', 'linie_links', 'linie_rechts', 'rolle', 'rennen', 'zielen'] as const;
 
 const TASTENNAMEN: Readonly<Record<string, string>> = {
   ShiftLeft: 'Umschalt links', ShiftRight: 'Umschalt rechts', Space: 'Leertaste',
@@ -9,6 +9,8 @@ const TASTENNAMEN: Readonly<Record<string, string>> = {
   ControlLeft: 'Strg links', ControlRight: 'Strg rechts', AltLeft: 'Alt links', AltRight: 'Alt rechts',
   Escape: 'Esc', Enter: 'Eingabe', Backspace: 'Rücktaste',
   'Pad:L3': 'Pad L3 (linken Stick drücken)', 'Pad:R3': 'Pad R3 (rechten Stick drücken)',
+  'Pad:LB+RS-Oben': 'Pad LB + rechter Stick oben', 'Pad:LB+RS-Unten': 'Pad LB + rechter Stick unten',
+  'Pad:LB+RS-Links': 'Pad LB + rechter Stick links', 'Pad:LB+RS-Rechts': 'Pad LB + rechter Stick rechts',
   Maus0: 'Linke Maustaste', Maus1: 'Mittlere Maustaste', Maus2: 'Rechte Maustaste',
 };
 

@@ -276,6 +276,40 @@
         {
           "text": "„Die ist vom Werk.“",
           "nach": "nach-tafel-recht"
+        },
+        {
+          "text": "„Einer hat ihn gesehen. Er ist hinauf zur Kirche am Nordhang.“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "dienstag",
+              "bei": "wanderfigur-zaehler"
+            }
+          ],
+          "nach": "nach-tafel-kirche"
+        }
+      ]
+    },
+    "nach-tafel-kirche": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Zur Kirche? Der war seit seiner Hochzeit in keiner Kirche mehr."
+            },
+            {
+              "tut": "Er nimmt die Jacke vom Haken, schaut in die Taschen und hängt sie wieder hin."
+            },
+            {
+              "sagt": "Und die Tafel, haben Sie die gelesen?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die ist vom Werk.“",
+          "nach": "nach-tafel-recht"
         }
       ]
     },

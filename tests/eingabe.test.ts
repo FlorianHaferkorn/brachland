@@ -17,7 +17,7 @@ import {
   BELEGUNG_DATEN, BELEGUNG_SCHLUESSEL, aktiv, aktionenVon, belege, giltIn, halteZustand, karteMit, kollisionen,
   ladeFreieBelegung, setzeBelegung, standardKarte, tastenVon,
 } from '../src/spieler/eingabe.js';
-import { Doppelknopf, knopfCodes, ruck, totzone } from '../src/spieler/gamepad.js';
+import { Doppelknopf, linienStick, Rechtsstick, knopfCodes, ruck, totzone } from '../src/spieler/gamepad.js';
 
 let bestanden = 0, fehlgeschlagen = 0;
 function pruefe(name: string, bedingung: boolean, zusatz = '') {
@@ -126,6 +126,16 @@ pruefe('Totzone radial: Diagonale behält die Richtung', (() => { const [x, y] =
 const knoepfe = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
 knoepfe[0] = { pressed: true, value: 1 }; knoepfe[7] = { pressed: true, value: 0.3 }; knoepfe[6] = { pressed: false, value: 0.8 };
 pruefe('Knopfcodes: A gedrückt, LT über Schwelle, RT darunter nicht', (() => { const c = knopfCodes(knoepfe); return c.has('Pad:A') && c.has('Pad:LT') && !c.has('Pad:RT'); })());
+// D832: Deckungslinie auf dem rechten Stick, nur bei Block.
+pruefe('Stick oben/unten/links/rechts nach der stärkeren Achse', [[0, -1], [0, 1], [-1, 0.5], [0.9, -0.2]].map(([x, y]) => linienStick(x!, y!, null)).join() === 'Oben,Unten,Links,Rechts');
+pruefe('Stick: unter der Schwelle wählt nichts, die alte Richtung bleibt bis zur Ruhe', linienStick(0.5, 0, null) === null && linienStick(0.5, 0, 'Oben') === 'Oben' && linienStick(0.1, 0, 'Oben') === null);
+const rs = new Rechtsstick();
+pruefe('Ohne Block gehört der Stick Kamera und Zielwechsel', (() => { const s = rs.schritt(1, 0, false); return s.frei && s.linie === null; })());
+pruefe('Mit Block meldet er die Linie einmal und sperrt die Kamera', (() => { const a = rs.schritt(1, 0, true), z = rs.schritt(1, 0, true); return a.linie === 'Rechts' && !a.frei && z.linie === null; })());
+pruefe('Zurückfedern meldet nichts, die Linie bleibt im Kampf stehen', rs.schritt(0, 0, true).linie === null);
+pruefe('Block los bei ausgelenktem Stick: noch gesperrt, frei erst nach der Ruhe', !rs.schritt(-1, 0, true).frei && !rs.schritt(-1, 0, false).frei && rs.schritt(0, 0, false).frei && rs.schritt(-1, 0, false).frei);
+pruefe('Die vier Linien haben je einen Padcode', ['oben', 'unten', 'links', 'rechts'].every(r => tastenVon(`linie_${r}`).some(c => c === `Pad:LB+RS-${r[0]!.toUpperCase()}${r.slice(1)}`)));
+
 const b = new Doppelknopf('Pad:B:tippen', 'Pad:B:halten', 0.3);
 b.schritt(true, 0); const kurz = b.schritt(false, 0.1);
 pruefe('B kurz getippt → Rolle beim Loslassen', kurz.runter.join() === 'Pad:B:tippen' && kurz.hoch.join() === 'Pad:B:tippen');

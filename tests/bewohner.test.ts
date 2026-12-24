@@ -49,6 +49,14 @@ test('Ausgang zählt nur dieses eine Tier, der schwerste gilt', () => {
   assert.equal(ausgangVon(w(begegnung('gereinigt'), begegnung('getoetet')), WOLF), 'getoetet');
 });
 
+test('D1106: `erreicht` fragt das Ziel eines Auftrags ab, ohne Auskunft gilt es nie', () => {
+  const b = { art: 'erreicht', auftrag: MULDE } as const;
+  assert.equal(gilt(b, augenblick()), false);
+  assert.equal(gilt(b, augenblick({ erreicht: id => id === MULDE })), true);
+  assert.equal(gilt({ art: 'nicht', b }, augenblick({ erreicht: id => id === MULDE })), false);
+  assert.match(readFileSync('src/bewohner/benutzeBewohner.ts', 'utf8'), /erreicht: a => .*werteZiel\(x\.ziel, taten\)\.erfuellt/);
+});
+
 test('Nicht gelieferte IDs schlafen: kein Zweig des Stücks geht auf', () => {
   const a = augenblick({ welt: { ...LEER, begegnungen: [begegnung('getoetet')], fragmente: [EIMER] }, auftrag: () => 'offen',
     gedaechtnis: { ...NEUES_GEDAECHTNIS, gespraeche: 1 } });

@@ -4,6 +4,7 @@
   "fraktion": "moenche",
   "name": "Der Zähler",
   "figur": "wanderer",
+  "gespraech": "zaehler",
   "stationen": [
     {
       "wo": "Hof am Stau",

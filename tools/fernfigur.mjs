@@ -18,7 +18,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import sharp from 'sharp';
 import * as THREE from 'three';
 
-const [ein, aus, hautwert = '.28', haarfarbe = '#38322c'] = process.argv.slice(2);
+const [ein, aus, hautwert = '.28', haarfarbe = '#252223'] = process.argv.slice(2);
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(ein); await doc.transform(dequantize());

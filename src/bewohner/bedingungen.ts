@@ -9,6 +9,8 @@ import { ausgangVon, zaehleTaten } from './gedaechtnis.js';
 export interface Augenblick {
   welt: Weltstand;
   auftrag: (id: string) => Auftragslage;
+  /** D1106: Ist das Ziel schon erreicht, ob angenommen oder nicht? Fehlt es, gilt `erreicht` nie. */
+  erreicht?: (id: string) => boolean;
   gedaechtnis: Bewohnergedaechtnis;
   /** Spieltage (`uhr.ts`), der Bruchteil ist die Tageszeit. */
   tag: number;
@@ -58,6 +60,10 @@ export function gilt(b: Bewohnerbedingung, a: Augenblick): boolean {
     case 'auftrag': {
       const id = loese(a, 'auftraege', b.auftrag);
       return id !== null && a.auftrag(id) === b.lage;
+    }
+    case 'erreicht': {
+      const id = loese(a, 'auftraege', b.auftrag);
+      return id !== null && !!a.erreicht?.(id);
     }
     case 'merker': {
       const t = (b.bei ? a.andere?.(b.bei) : g)?.merker[b.merker];

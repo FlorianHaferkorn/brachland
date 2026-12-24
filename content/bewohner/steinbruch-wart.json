@@ -156,11 +156,15 @@
           "art": "auftrag",
           "auftrag": "was-am-stollen-steht",
           "lage": "abgeholt"
+        },
+        {
+          "art": "pause",
+          "minTage": 1
         }
       ],
       "zeilen": [
         {
-          "sagt": "Vier Dübel! Das hab ich gestern gleich dem Vorarbeiter erzählt, und der hat gesagt, es waren drei."
+          "sagt": "Das mit den Dübeln hab ich dem Vorarbeiter auch erzählt. Der meint, es waren drei, aber der ist ja unten gestanden."
         }
       ]
     },

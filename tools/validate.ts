@@ -6,7 +6,7 @@ import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js'
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
-import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
+import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
 import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
@@ -98,11 +98,13 @@ console.log('\nGespräche und Bewohner:');
     orte: new Map(orte.map(o => [o.id, o])), auftraege: ids([...pruefeStill('content/auftraege'), st.auftrag]), fragmente: ids([...fragmente, ...st.fragmente]),
     regenten: ids(regenten), gegenstaende: ids(gegenstaende), gespraeche: new Map(gespraeche.map(g => [g.id, g])),
     merkerVon: id => {
-      const g = gespraeche.find(x => x.id === bewohner.find(y => y.id === id)?.gespraech);
+      const w = wanderfiguren.find(y => `wanderfigur-${y.id}` === id)?.gespraech;
+      const g = gespraeche.find(x => x.id === (w ?? bewohner.find(y => y.id === id)?.gespraech));
       return g && new Set(Object.keys(g.merker));
     },
   };
-  const maengel = [...gespraeche.flatMap(g => pruefeGespraech(g, bestand)), ...bewohner.flatMap(b => pruefeBewohner(b, bestand))];
+  const maengel = [...gespraeche.flatMap(g => pruefeGespraech(g, bestand)), ...bewohner.flatMap(b => pruefeBewohner(b, bestand)),
+    ...wanderfiguren.flatMap(f => pruefeWanderfigur(f, bestand))];
   for (const m of maengel) { console.log(`  ✗ ${m}`); fehler++; }
   for (const g of gespraeche) for (const [art, liste] of Object.entries(g.bezuege)) for (const [name, id] of Object.entries(liste)) {
     if (id === null) console.log(`  · ${g.id}: ${art}.${name} noch nicht geliefert, der Zweig schläft`);
