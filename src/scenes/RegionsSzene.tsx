@@ -4751,9 +4751,9 @@ function Streuschicht({ feld, ziel, dichte, beckenWechsel }: {
     vertexColors: true, flatShading: !GELAENDEBILD_AN, roughness: 1, metalness: 0,
   }), []);
 
-  // Kein Schattenwurf und kein Schattenempfang: Ein Shadow-Texel ist bei ±250 m
-  // Schattenkamera und 2048² rund 24 cm — Steine und Äste sind kleiner als ein Texel.
-  // Sie würden sich selbst beschatten und schwarz rendern.
+  // Kein Schattenwurf: Ein Shadow-Texel ist bei ±250 m Schattenkamera und 2048² rund 24 cm, Steine und Äste sind kleiner.
+  // D1097: Schatten empfangen sie. Ohne ihn leuchteten sie unter Bäumen und an Hauswänden, als träfe sie volle Sonne.
+  // Selbst beschatten können sie sich nicht, weil sie keinen Schatten werfen.
   const kleinMesh = useRef<THREE.InstancedMesh>(null);
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
 
@@ -4780,7 +4780,7 @@ function Streuschicht({ feld, ziel, dichte, beckenWechsel }: {
     {zweig && <instancedMesh ref={waldholz} args={[zweig, kleinMaterial, KLEIN_MAX]} count={0} frustumCulled={!WELTPROGRAMME_AN} receiveShadow castShadow={false} />}
     <instancedMesh
       ref={kleinMesh} args={[kleinGeo, kleinMaterial, KLEIN_MAX]}
-      frustumCulled={false} receiveShadow={false} castShadow={false}
+      frustumCulled={false} receiveShadow castShadow={false}
     />
   </>);
 }
