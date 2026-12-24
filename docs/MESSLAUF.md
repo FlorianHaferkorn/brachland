@@ -4474,7 +4474,32 @@ nicht im Bild: Blickrichtung, Anzeige und Menü zählen nicht mit, nichts wird v
 - Heller werden dauert rund 2,5 s, dunkler werden unter 1 s. Nach Sprung, Blende und Laden gilt der Wert sofort.
 - 9:20, Dämmerung und Nacht behalten Faktor 1, ebenso der Bereich des freigegebenen Ortslichts.
 - Gerechnet (`tests/schattenblick.test.ts`): Lichtflecken schwanken um 2,4 %, Lücken von 3 m um 6,6 %.
-- Nicht geprüft: Bilder, Film und Bildzeit. Der Weg ist im Browser noch nicht gelaufen.
+- Im Browser gesehen (24.12.2026, `zeit=0.53&klarluft=1`, Chromium mit Metal, 1280 × 720), mittlere Helligkeit des Bildes aus/an (0–255):
+  Stauwehrbecken (`absetzen=1072,850,180`) 76,8 / 86,5 beim Ankommen; Waldhang am Almsteig (`-1429,-1465`) im Offenen gleich (135,5),
+  nach etwa 7 s Gehen in den Schatten 81 / 97, der Anstieg verteilt sich über rund 2 s ohne Sprung; Felsmulde (`-814,597.2,-101`) ohne
+  Unterschied (90,5). Bilder `.cache/bilder/D1072/`.
+- Bildfehler: Am Almsteig wird mit Schalter auch der ohnehin helle Himmel heller und verliert Zeichnung. An der Felsmulde steht beim
+  Ankommen ein handbreites Blatt riesig vor der Kamera und die Figur ist vom Felsen verdeckt, mit und ohne Schalter.
+- Nicht geprüft: Film (Bilder nur alle 0,7 s, Flackern dazwischen wäre unsichtbar), Bildzeit. Am Stauwehr verdeckt ab dem vierten Bild
+  des Ganges ein Fundstückfenster das Spiel.
+
+## D1283 — Axtmann nur von oben und links
+24.12.2026. D1248 hat die Folge von `oben, rechts, oben, links, unten` auf `oben, links, oben, oben, links` geändert. Kampfbot mit beiden
+Folgen, 1.000 Kämpfe je Zelle, gleiche Saaten, Klinge, Axt und Speer, allein und mit Wegelagerer; keine Werte geändert.
+
+- Profile, die die Seite lesen (aufmerksam, müde, parierend, parierend mit 30 % falscher Seite): Siege, erlittener Schaden, Dauer und
+  Paraden sind in allen Zellen gleich. Im Bot zählt nur, ob die Seite stimmt, nicht welche es ist.
+- Wer starr eine Seite deckt (parierend, Zusatz im Messskript), merkt den Unterschied, am stärksten mit dem Speer:
+
+| Speer, Siege % alt → neu | oben | links | rechts |
+|---|---:|---:|---:|
+| Axtmann allein | 88 → 93 | 72 → 84 | 73 → 38 |
+| mit Wegelagerer | 62 → 74 | 34 → 51 | 48 → 14 |
+
+- Mit der Klinge ist es kleiner (rechts mit Wegelagerer 83 → 70, links 68 → 84), mit der Axt bleibt es fast gleich.
+- Lesen lohnt kaum mehr als starr oben (Speer allein 96 gegen 93 %).
+- Empfehlung: nichts ändern, solange `rechts` und `unten` keine eigenen Clips haben. Mit den Clips wieder alle Seiten aufnehmen.
+- Grenze: Der Bot verwechselt keine Animationen. Ob ein Mensch oben und links leichter unterscheidet, muss ein Mensch prüfen.
 
 ## D1069 — Rückschritt bei der Magd
 24.12.2026, Messfall `gespraechzeit` in `tools/mess/magdprobe.ts`, `klartag`, Median in ms, Hin- und Rückweg im Wechsel.

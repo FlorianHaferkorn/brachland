@@ -26,6 +26,8 @@ interface MenueRahmenProps {
   kinder: (reiter: Reiter) => ReactNode;
   onSchliessen: () => void;
   schalterImSpiel?: boolean;
+  /** D1282: Pause im Kampf. Kein Beutel, keine Heilung, kein Wechsel von Figur oder Spielstand. */
+  nurPause?: boolean;
   onFigur?: () => void;
   richtung?: boolean;
   onRichtung?: (an: boolean) => void;
@@ -230,7 +232,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
     const menue = rahmen.current;
     const vorher = document.activeElement;
     bVonVorher.current = liesRegentenPad().b;
-    menue?.querySelector<HTMLElement>('[data-menue-reiter]')?.focus({ preventScroll: true });
+    menue?.querySelector<HTMLElement>('[data-menue-reiter], [data-menue-fokus="einstellungen"]')?.focus({ preventScroll: true });
     if (p.schalterImSpiel) return;
     return () => {
       requestAnimationFrame(() => {
@@ -345,7 +347,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
         ? (frageFehler ? 'spielstand-folge spielstand-fehler' : 'spielstand-folge')
         : undefined} className="feldbuch brach-schleier" style={{ overflowY: 'auto' }}>
       <style>{FELDBUCH_CSS}</style>
-      <div className="feldbuch-band" data-feldbuch-seite={unterseite ?? reiter}>
+      <div className="feldbuch-band" data-feldbuch-seite={unterseite ?? (p.nurPause ? 'pause' : reiter)}>
         {!frage && (unterseite ? (
           <header className="feldbuch-unterkopf">
             <button type="button" data-menue-fokus="zurueck" onClick={zurueck}>Zurück</button>
@@ -354,10 +356,10 @@ export function MenueRahmen(p: MenueRahmenProps) {
         ) : (
           <header className="feldbuch-kopf">
             <div className="feldbuch-titel">
-              <h2>Feldbuch</h2>
+              <h2>{p.nurPause ? 'Pause' : 'Feldbuch'}</h2>
               {p.aktuelleRegion && <span>{p.aktuelleRegion}</span>}
             </div>
-            <nav className="feldbuch-register" aria-label="Feldbuchregister">
+            {!p.nurPause && <nav className="feldbuch-register" aria-label="Feldbuchregister">
               {REITER.map(([id, text]) => <button key={id} type="button" data-menue-reiter={id}
                 aria-pressed={reiter === id} onClick={() => {
                   if (reiter !== id) {
@@ -366,14 +368,14 @@ export function MenueRahmen(p: MenueRahmenProps) {
                   }
                   setReiter(id);
                 }}>{text}</button>)}
-            </nav>
+            </nav>}
             <div className="feldbuch-aktionen" role="group" aria-label="Spieloptionen">
-              <button type="button" data-menue-fokus="spielstaende" onClick={() => zeigeUnterseite('spielstaende')}>Spielstände</button>
+              {!p.nurPause && <button type="button" data-menue-fokus="spielstaende" onClick={() => zeigeUnterseite('spielstaende')}>Spielstände</button>}
               <button type="button" data-menue-fokus="einstellungen" onClick={() => zeigeUnterseite('einstellungen')}>Einstellungen</button>
-              {p.onRichtung && <button type="button" onClick={() => p.onRichtung?.(!p.richtung)}>
+              {!p.nurPause && p.onRichtung && <button type="button" onClick={() => p.onRichtung?.(!p.richtung)}>
                 Richtung {p.richtung ? 'an' : 'aus'}
               </button>}
-              {p.onFigur && <button type="button" onClick={p.onFigur}>Figur</button>}
+              {!p.nurPause && p.onFigur && <button type="button" onClick={p.onFigur}>Figur</button>}
             </div>
             <button className="feldbuch-schliessen" type="button" onClick={schliessen} aria-label="Menü schließen">×</button>
           </header>
@@ -388,11 +390,11 @@ export function MenueRahmen(p: MenueRahmenProps) {
                 <MenueSpielstaende plaetze={plaetze} aktiv={p.aktiverPlatz()} aktionen={p.spielstandAktionen}
                   fortsetzen={!!p.onPlatzFortsetzen} regionname={p.regionname} frage={frageSpielstand}
                   frageLeerstart={p.onLeerenPlatzStarten ? frageLeerstart : undefined} />
-              </> : p.kinder(reiter)}
+              </> : p.nurPause ? <p>Der Kampf steht still. Beutel und Heilung sind erst danach wieder offen.</p> : p.kinder(reiter)}
         </div>
         <footer className="feldbuch-hilfe">
           <span>{unterseite ? 'Tab / Steuerkreuz wählen' : 'Tab / Steuerkreuz ← → wählen'}</span>
-          {!unterseite && <span>↑ ↓ scrollen · LB / RB Register</span>}
+          {!unterseite && !p.nurPause && <span>↑ ↓ scrollen · LB / RB Register</span>}
           <span>Eingabe / A bestätigen</span>
           <span>{unterseite ? 'Esc / B zurück' : 'Esc / B / Start schließen'}</span>
           {!unterseite && <button type="button" className="feldbuch-steuerung-hilfe" data-menue-fokus="steuerung"

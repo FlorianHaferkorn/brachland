@@ -38,6 +38,8 @@ export interface MenueProps {
   onSchliessen: () => void;
   /** Der Spielschalter besitzt die Menütaste und setzt den Rückgabefokus. */
   schalterImSpiel?: boolean;
+  /** D1282: im Kampf nur Pause und Einstellungen. */
+  nurPause?: boolean;
   /** Charakter-Editor öffnen (D175). */
   onFigur?: () => void;
   /** D355: Richtungskampf (vier Linien) an oder aus. */
@@ -58,7 +60,7 @@ export function Menue(p: MenueProps) {
     return <Heft {...p} />;
   }
 
-  return <MenueRahmen onSchliessen={p.onSchliessen} schalterImSpiel={p.schalterImSpiel}
+  return <MenueRahmen onSchliessen={p.onSchliessen} schalterImSpiel={p.schalterImSpiel} nurPause={p.nurPause}
     onFigur={p.onFigur} richtung={p.richtung} onRichtung={p.onRichtung} spielstandAktionen={p.spielstandAktionen}
     onPlatzFortsetzen={p.onPlatzFortsetzen} onLeerenPlatzStarten={p.onLeerenPlatzStarten}
     aktiverPlatz={aktiverPlatz} ladePlaetze={plaetze}

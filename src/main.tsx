@@ -470,11 +470,12 @@ function App() {
   const [menueOffen, setMenueOffen] = useState(false);
   const [menueSchalter] = useState(() => new MenueSchalter());
   const menueFrei = useRef<() => boolean>(() => false);
+  const pauseFrei = useRef<() => boolean>(() => false);
   const spielfeld = useRef<HTMLElement>(null);
   const menueKnopf = useRef<HTMLButtonElement>(null);
   const ueberKnopf = useRef(false);
   useLayoutEffect(() => menueSchalter.binde(window, {
-    frei: () => menueFrei.current(),
+    frei: () => pauseFrei.current(),
     setzeOffen: offen => {
       if (offen) ueberKnopf.current = false;
       setMenueOffen(offen);
@@ -2066,18 +2067,23 @@ function App() {
     : undefined;
   const aufwachAnkunftFehler = ankunftFehler && new URLSearchParams(location.search).has('aufwachen');
   const aufwachdialogSichtbar = aufwachAnkunftFehler || (!ankunftFehler && !!aufwachziel && aufwachFehler);
-  const menueWeltFrei = !!(REGION && welt && stand && !fehler && !ankunftOffen && !ankunftFehler
+  const menueGrundFrei = !!(REGION && welt && stand && !fehler && !ankunftOffen && !ankunftFehler
     && !aufwachziel && !reist && !heldEditorSichtbar && !fragment && !ortVon(ortOffen)
-    && !reiseanfrage && !regentenwahl && !imKampf && !weltKampf && !KAMPFPLATZ);
+    && !reiseanfrage && !regentenwahl && !imKampf && !KAMPFPLATZ);
+  const menueWeltFrei = menueGrundFrei && !weltKampf;
+  // D1282: Im Echtzeitkampf gibt das Menü nur Pause und Einstellungen (`pauseFrei`). Alles Übrige bleibt an `menueWeltFrei`.
   useLayoutEffect(() => {
     menueFrei.current = () => menueWeltFrei && !fundtasten.istAktiv() && !orttasten.aktiv()
       && !reisetasten.aktiv() && !regententasten.aktiv() && !aufwachdialog.current
       && !kampfLaeuftRef.current && !weltKampfRef.current
       && !ausstehendeUmweltniederlage.current && !aufwachSperre.current;
-    if (menueOffen && !menueWeltFrei) setMenueOffen(false);
+    pauseFrei.current = () => menueGrundFrei && !fundtasten.istAktiv() && !orttasten.aktiv()
+      && !reisetasten.aktiv() && !regententasten.aktiv() && !aufwachdialog.current
+      && !ausstehendeUmweltniederlage.current && !aufwachSperre.current;
+    if (menueOffen && !menueGrundFrei) setMenueOffen(false);
   });
   useLayoutEffect(() => {
-    if (menueSchalter.nachCommit(menueOffen) && menueFrei.current()) {
+    if (menueSchalter.nachCommit(menueOffen) && pauseFrei.current()) {
       // Nach Klick zurück zum Auslöser, nach Tastenkürzel frei im Spielfeld weitergehen.
       fokussiereSpielfeld(document, ueberKnopf.current ? menueKnopf.current : spielfeld.current);
     }
@@ -2380,12 +2386,12 @@ function App() {
               Knopf, den man beim Loslaufen trifft, wäre schlimmer als keiner.
               Oben wischt der Daumen nicht. */}
           {!menueOffen && (
-            <button ref={menueKnopf} disabled={!menueWeltFrei} type="button"
+            <button ref={menueKnopf} disabled={!menueGrundFrei} type="button"
               aria-label="Menü" aria-keyshortcuts="Escape" onKeyDown={e => {
                 // Gehaltenes Enter vom Schließen darf den wieder fokussierten Knopf nicht betätigen.
                 if (e.repeat && e.key === 'Enter') e.preventDefault();
               }} onClick={() => {
-              if (!menueFrei.current()) return;
+              if (!pauseFrei.current()) return;
               ueberKnopf.current = true;
               menueSchalter.anfordern(true, setMenueOffen);
             }} className="brach-knopf" style={{
@@ -2417,9 +2423,10 @@ function App() {
             }} />
           )}
 
-          {menueOffen && menueWeltFrei && (
+          {menueOffen && menueGrundFrei && (
             <Menue
               schalterImSpiel
+              nurPause={!!weltKampf}
               onPlatzFortsetzen={MESSADRESSE || ORTSPARAMETER.has('stube') ? undefined : platz =>
                 mitGesicherterQuelle(() => wechsleSpielplatz(platz, () => letzteSchreibung, id => REGIONEN.has(id)))}
               onLeerenPlatzStarten={MESSADRESSE || ORTSPARAMETER.has('stube') ? undefined : platz =>

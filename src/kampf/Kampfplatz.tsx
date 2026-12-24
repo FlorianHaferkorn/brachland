@@ -29,7 +29,7 @@
  * zurückschreiben, erholte sich die Ausdauer doppelt so schnell, sobald ein Gegner in der Nähe steht.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useSpielbild } from '../scenes/spielbild.js';
+import { SPIELPAUSE, useSpielbild } from '../scenes/spielbild.js';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
@@ -886,7 +886,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         }
       }
     };
-    const freiErlaubt = () => document.hasFocus() && (!freiInWelt || !!aktiveFreieEingabe.current?.());
+    // D1282: Was in der Pause gedrückt oder gezogen wird, gehört dem Menü und schlägt nicht danach zu.
+    const freiErlaubt = () => !SPIELPAUSE.an && document.hasFocus() && (!freiInWelt || !!aktiveFreieEingabe.current?.());
     const weltTasteHatVorrang = (code: string) => freiInWelt && aktionenVon(code)
       .some(a => a === 'interagieren' || a === 'menue' || a === 'springen');
     const runter = (ev: KeyboardEvent) => {
@@ -912,7 +913,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // 40 px in eine Richtung, die stärkere Achse gewinnt. Die Kamera rahmt dann ohnehin das Ziel.
     const zug = { x: 0, y: 0 };
     const bewegt = (ev: PointerEvent) => {
-      if (ev.pointerType !== 'mouse' || !aufgeschaltet.current) { zug.x = zug.y = 0; return; }
+      if (ev.pointerType !== 'mouse' || !aufgeschaltet.current || SPIELPAUSE.an) { zug.x = zug.y = 0; return; }
       zug.x += ev.movementX; zug.y += ev.movementY;
       if (Math.hypot(zug.x, zug.y) < 40) return;
       absicht.current.linie = Math.abs(zug.x) > Math.abs(zug.y) ? (zug.x > 0 ? 'rechts' : 'links') : (zug.y > 0 ? 'unten' : 'oben');
