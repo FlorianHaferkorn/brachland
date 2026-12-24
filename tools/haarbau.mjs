@@ -61,7 +61,7 @@ export function laufeAus(grund, kopf, ansatz) {
  * sonst 1 bis 2 cm Kappe als glattes Band frei. `ruhig` = so viel des Helligkeits- und Wölbungsunterschieds zwischen den Karten fällt weg: Voll lesen sie sich in der Sonne als Tonwülste. `ohr` = so viele Grad reicht das
  * Haar zwischen Schläfe und Ohr tiefer als die Kappe der Studie, sonst steht dort nackte Haut. `wickel` = Karten um den Knoten, `faden` = feine lose Strähnen je Seite, vor und hinter dem Ohr (D937).
  * `licht` gesetzt = dünnes Haar am Ansatz: helle Wurzeln, helle Haut darunter. `zacken` = so viele Grad weicht die Haarlinie unregelmässig zurück. */
-const FRISUR = { stapel: 1, hub: 1, voll: 1, welle: 1, je: 25, grau: 0, scheitel: -11, luft: 0, ab: 0, lang: 1, kraus: 0, wurzel: 0, ruhig: 0, ohr: 0, saum: 0, schlaefe: 72, nacken: 1, wickel: 96, faden: 0, licht: 0, zacken: 0 };
+const FRISUR = { stapel: 1, hub: 1, voll: 1, welle: 1, je: 25, grau: 0, scheitel: -11, luft: 0, ab: 0, lang: 1, kraus: 0, wurzel: 0, ruhig: 0, ohr: 0, saum: 0, schlaefe: 72, nacken: 1, wickel: 96, faden: 0, vorohr: 3, licht: 0, zacken: 0 };
 /** Kopfhaut als Abstand je Richtung (`haut`) und Haarlinie als Höhenwinkel je Seitenwinkel (`linie`), aus Kopf und Unterhaar. */
 export function kopfhaut(kopf, grund, art) {
   // Kopfhaut als Abstand je Richtung (3°-Raster, danach geglättet), aus Kopf und Unterhaar.
@@ -184,7 +184,7 @@ export function baueHaar(kopf, grund, knoten, { saat = 7, bahnen, ...eigene } = 
   }
   // D937: Feine lose Strähnen, die sich aus dem Zopf gelöst haben: wenige vor dem Ohr, die meisten dahinter bis unter den Kiefer. Sie hängen, folgen der Haut und schwingen am Ende leicht aus.
   for (let i = 0; i < 2 * art.faden; i++) {
-    const seite = i % 2 ? 1 : -1, k = i >> 1, vor = k % 3 === 0, az = seite * (vor ? 66 + 12 * zufall2() : 106 + 34 * zufall2()), d0 = richtung(az, linie(az) + 1.5 + (vor ? 5 : 9) * zufall2()), aussen = eins([d0[0], 0, d0[2]]), seitl = [aussen[2], 0, -aussen[0]];
+    const seite = i % 2 ? 1 : -1, k = i >> 1, vor = art.vorohr > 0 && k % art.vorohr === 0 /* jede dritte; 0 = keine, auf glatter Wange lasen sie sich als Risse (D939) */, az = seite * (vor ? 66 + 12 * zufall2() : 106 + 34 * zufall2()), d0 = richtung(az, linie(az) + 1.5 + (vor ? 5 : 9) * zufall2()), aussen = eins([d0[0], 0, d0[2]]), seitl = [aussen[2], 0, -aussen[0]];
     const w0 = plus(MITTE, d0, haut(d0) + .0015), lang = vor ? .045 + .04 * zufall2() : .05 + .045 * zufall2(), ph = 6.28 * zufall2(), gang = .6 + .7 * zufall2(), weit = .002 + .003 * zufall2(), schwung = (zufall2() - .35) * .016 * (vor ? -seite : seite), bahn = [];
     for (let j = 0; j < 10; j++) {
       const s = j / 9, a = weit * weich(0, .4, s), w = ph + 6.28 * gang * s; let p = plus(plus(plus(w0, [0, -1, 0], lang * s), aussen, .004 * Math.sin(3.14 * s) + .005 * s * s + .6 * a * Math.cos(w)), seitl, schwung * s * s + a * Math.sin(w));
