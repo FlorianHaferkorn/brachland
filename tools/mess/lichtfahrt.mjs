@@ -64,7 +64,7 @@ async function fahre({ achse, an, film }) {
   if (film) {
     // Gleicher Takt und dieselbe Windphase wie im D565-Film.
     const filmspur = window.__licht = { punkt: weg(0), zeit: 30, weg };
-    zustand.internal.subscribe({ current: () => { zustand.clock.elapsedTime = filmspur.zeit; } }, -2000, pass.store);
+    zustand.internal.subscribe({ current: () => { zustand.clock.elapsedTime = filmspur.zeit; } }, -900, pass.store); // nach der Spieluhr (D1096, Rang −1000)
     zustand.internal.subscribe({ current: () => {
       setze(filmspur.punkt);
       filmspur.matrix = kamera.matrixWorld.toArray();

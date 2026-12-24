@@ -75,6 +75,8 @@ export interface Stimmung {
   zenit: string; horizont: string; scheibe: number; hof: number;
   /** D203: Wolkenbedeckung 0…1 (`himmel.ts`); ohne Angabe `WOLKEN_VORGABE`. */
   wolken?: number;
+  /** D1070: Anteil des Himmelsverlaufs klarer Luft 0…1 (`himmel.ts`); ohne Angabe 0. */
+  klarverlauf?: number;
   /** Silhouettenlicht: Farbe des Himmels, der die Umrisse zeichnet. */
   randFarbe: string;
   randStaerke: number;
@@ -457,6 +459,9 @@ export const KLARLUFT: Atmosphaere = {
 export const MITTAG_KLARLUFT = {
   sonne: '#ffeed6', sonneStaerke: 4.87, umgebung: '#71839d', umgebungStaerke: 3.6, himmel: '#798ca7',
   zenit: '#4c6081', horizont: '#a0a3a8', nebel: '#a0a3a8', nebelNah: 60, nebelFern: 2400, atmosphaere: KLARLUFT,
+  // D1070: Licht vom Boden. Wiese wirft 22 % zurück, ein Viertel des Umkreises liegt in der Sonne (Setzung: zählt vor allem im Kronenschatten,
+  // auf offener Wiese wäre es mehr). Vorher kam von unten ein Viertel davon.
+  klarverlauf: 1, hemiBoden: '#4e5a3d',
 };
 if (KLARLUFT_AN) Object.assign(STIMMUNG.mittag, MITTAG_KLARLUFT);
 // D755: Die dichten Kronen nehmen dem Boden Himmelslicht. Mit 1,7 lagen 50 % des Bildes im tiefen Schatten, im Zielbild sind es 40 %.
