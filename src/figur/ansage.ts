@@ -74,11 +74,11 @@ export function ansageSpannung(phase: string, zeit: number, vorlauf: number, akt
  */
 export function ansagePose(
   p: Ansageprofil, phase: string, zeit: number, schlag: { vorlauf: number; aktiv: number }, linie: Linie | undefined,
-  staerke = 1, aus: Zusatz = neuerZusatz(),
+  staerke = 1, aus: Zusatz = neuerZusatz(), spannung?: number,
 ): Zusatz & { spannung: number } {
   const a = aus as Zusatz & { spannung: number };
   leereZusatz(a);
-  const k = ansageSpannung(phase, zeit, schlag.vorlauf, schlag.aktiv, p.anstieg) * Math.max(0, staerke);
+  const k = (spannung ?? ansageSpannung(phase, zeit, schlag.vorlauf, schlag.aktiv, p.anstieg)) * Math.max(0, staerke);
   a.spannung = k;
   if (k <= 0) return a;
   const seite = seitenZeichen(linie), hoch = linie === 'oben' ? 1 : linie === 'unten' ? -1 : 0;

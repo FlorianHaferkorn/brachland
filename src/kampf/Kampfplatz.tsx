@@ -34,7 +34,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
-  SPIELERIN, UEBUNGSGEGNER, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
+  SPIELERIN, UEBUNGSGEGNER, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
   puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
   WAFFEN, ruesteAus, wechsleZiel, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG,
@@ -89,7 +89,8 @@ import { hangLage, RIG_VIERBEINER, tierGang } from '../figur/vierbeiner.js';
 import { findeLiegende, legeAufBoden, type Liegende } from '../figur/niederlage.js';
 import { ansagePose, leereZusatz, neuerZusatz, schuettelPose, seitenZeichen, sturzVerlauf, taumelPose, wendeSchritt, type Zusatz } from '../figur/ansage.js';
 import { ansageProfil, GEGNERBILD } from '../figur/gegnerwerte.js';
-import { hiebClipzeit, satzZeit, type Hiebmarken } from '../figur/kette.js';
+import { hiebClipzeit, satzZeit, spannZeiten, type Hiebmarken } from '../figur/kette.js';
+import { ausholWelle, bisTreffer, ERGEBEN, gangHuefte, KAMPFBILD, klingenreflex, mitFestenKoerpern, mitFolgeAnsage, SCHLAGFLAECHE, ZEICHEN, zeichenSpannung } from './kampfbild.js';
 import { leseClipmarken } from '../figur/clipmarken.js';
 import type { Gang } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
@@ -139,7 +140,7 @@ interface RigCfg {
   /** Haltung im Stand (D184); ohne Angabe die der Klinge. */
   stand?: string;
   /** Mensch (D174): Clip je Linie, Scheitel/Durchzug in Clipsekunden, wie bei der Spielerin. */
-  linien?: Record<Linie, { clip: string; scheitel: number; durchzug: number }>;
+  linien?: Record<Linie, { clip: string; scheitel: number; durchzug: number; weit?: string }>;
   /** D458: Deckung der Waffe — kurz gehoben, wenn ein Hieb der Spielerin in die gedeckte Linie geht (nur Bild). */
   deckung?: string;
 }
@@ -153,6 +154,8 @@ const hiebAus = (clip: string, scheitel: number, durchzug: number) => {
   const m = MARKEN_ROH.clips[clip], r = MARKEN_ROH.bildrate || 24;
   return { clip, scheitel: (m?.scheitel ?? scheitel) / r, durchzug: (m?.durchzug ?? durchzug) / r };
 };
+/** D957: Waffenfamilie eines Gegners für den Ton. */
+const GEGNERWAFFE: Partial<Record<GegnerArt, WaffenArt>> = { wegelagerer: 'klinge', speermann: 'speer', axtmann: 'axt' };
 /** D458: Kettenmarken (Einstieg, Kettenpose) wie bei der Spielfigur (`figur/kette.ts`). */
 const KETTENMARKEN = leseClipmarken(CLIPMARKEN_ROH);
 const RIG: Partial<Record<GegnerArt, RigCfg>> = {
@@ -161,8 +164,8 @@ const RIG: Partial<Record<GegnerArt, RigCfg>> = {
   // Spielerin rechts im Bild sieht, also die Linke des Angreifers — `Klinge_Hieb_B` holt nach links aus (`hand_r`
   // am Scheitel 22 cm links des Beckens, gemessen), `Klinge_Hieb_A` nach rechts. So lag es auch mit `Klinge_U_A/B`.
   wegelagerer: { datei: 'wanderer', ...hiebAus('Klinge_Hieb_A', 6, 9), angriff: 'Klinge_Hieb_A', deckung: 'Klinge_Block', linien: {
-    rechts: hiebAus('Klinge_Hieb_B', 6, 9),
-    links: hiebAus('Klinge_Hieb_A', 6, 9),
+    rechts: { ...hiebAus('Klinge_Hieb_B', 6, 9), weit: 'Gegner_Hieb_B' },
+    links: { ...hiebAus('Klinge_Hieb_A', 6, 9), weit: 'Gegner_Hieb_A' },
     oben: hiebAus('Klinge_Schwer', 14, 18),
     unten: hiebAus('Klinge_Stich', 9, 13),
   } },
@@ -211,7 +214,7 @@ interface Rig {
   /** D457: Inertialisierung der Clipwechsel (menschliche Gegner), beim ersten Bild angelegt. */
   traegheit?: PosenTraegheit;
   /** D458: die Waffe an der Hand und ihre Lage dort — wer aufgibt (D426), lässt sie fallen; die neue Runde hängt sie zurück. */
-  waffe?: { obj: THREE.Object3D; heim: THREE.Object3D; pos: THREE.Vector3; quat: THREE.Quaternion; skal: THREE.Vector3; liegt: boolean };
+  waffe?: { obj: THREE.Object3D; heim: THREE.Object3D; pos: THREE.Vector3; quat: THREE.Quaternion; skal: THREE.Vector3; liegt: boolean; /** D957: eigener Stahl für den Lichtreflex. */ stahl: THREE.MeshStandardMaterial[] };
 }
 
 /**
@@ -229,6 +232,8 @@ interface PuppeFein {
   /** Die Aufgabe-Haltung steht schon — ein Wechsel Stehen ↔ Zurückweichen hebt die Hände nicht neu. */
   aufgabeSteht: boolean;
   marke: Hiebmarken;
+  /** D957: Hüfte in Laufrichtung (geglättet, Radiant) und ob die Beine rückwärts laufen. */
+  huefte: number; rueck: boolean; tief: number;
 }
 
 /** D458: Kosten der Gegner-Laufzeit je Bild — `window.__gegnerfein` in der Konsole (Mittel über 120 Bilder). */
@@ -254,7 +259,7 @@ function baueFein(obj: THREE.Object3D, rig: Rig, clips: readonly THREE.Animation
     koerper, traegheit: new PosenTraegheit(sammleKnochen(obj)), schritt, galopp, imGalopp: false, gleiten: 0,
     eingabe: { gier: 0, tempo: 0, rennen: 4, straff: 0, fokus: null, steht: true, hoeheAn: undefined, fuesse: true, halten: true, staerke: 1, weite: 1 },
     aktiv: new Set(), schluessel: '', an: false, aufgabeSteht: false,
-    marke: { scheitel: 0, durchzug: 0, dauer: 0 },
+    marke: { scheitel: 0, durchzug: 0, dauer: 0 }, huefte: 0, rueck: false, tief: 0,
     teil(name, halten = false) {
       if (!ober) return null;
       if (!teile.has(name)) {
@@ -660,7 +665,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     if (typeof griffLinks === 'number' && handR && handL && waffe.parent === handR) {
       rig.gleite = () => { gleiteAmStiel(waffe, handR, handL, griffLinks); };
     }
-    if (waffe.parent) rig.waffe = { obj: waffe, heim: waffe.parent, pos: waffe.position.clone(), quat: waffe.quaternion.clone(), skal: waffe.scale.clone(), liegt: false };
+    if (waffe.parent) rig.waffe = { obj: waffe, heim: waffe.parent, pos: waffe.position.clone(), quat: waffe.quaternion.clone(), skal: waffe.scale.clone(), liegt: false, stahl: KAMPFBILD ? eigenerStahl(waffe) : [] };
     return { obj, koerper: koerper as THREE.SkinnedMesh | null, material: material!, rig, setzeZeit: (_t: number) => {} };
   }
   // D764: Ein Modell mit eigenem Fell und Befall behält Netze und Material; nur das Fell blitzt bei Treffern auf.
@@ -763,6 +768,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (stand) stand.current = null;
   }, [figur, stand]);
   /** D427: zuletzt vertonter Schwung und Phase der Spielerin (Rolle beginnt, Schwung wird aktiv). */
+  const gegnerton = useRef<{ zeichen: number; hieb: number }[]>([]);
   const tonZustand = useRef({ schwung: -1, phase: 'bereit' as Kaempfer['phase'] });
   useEffect(() => { ladeKampfton(); neuerStueckKampf(); }, []);
   const ende = useRef<number | null>(null);
@@ -1026,6 +1032,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       new THREE.MeshBasicMaterial({ color: '#cfe9f2' }));
     marke.visible = false;
     wurzel.add(marke);
+    // D1240: Mit dem Zeichen steht an der Seite des Angreifers, von der der Schlag kommt, ein kleiner Keil. Die Linienraute am Bildrand sieht niemand, der den Gegner ansieht.
+    const keil = new THREE.Mesh(new THREE.CircleGeometry(1, 3), new THREE.MeshBasicMaterial({ color: '#e0b050', transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    keil.visible = false; keil.renderOrder = 4;
+    wurzel.add(keil);
     // D417: Das Zeichen der Marke am Boden um das greifbare Tier — ein dünner Ring in der einen
     // Signalfarbe (`PALETTE.befall.signal`, dieselbe wie die Zielmarke), nicht am Tier selbst. Darin ein
     // Bogen für den Fortschritt der Reinigung (je 1/48 einmal gebaut, nicht je Bild).
@@ -1038,7 +1048,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // D190: Elementwirkung sichtbar (Tropfen / Staub, Ring am Boden).
     const spritzer = baueSpritzer();
     wurzel.add(spritzer.gruppe);
-    return { wurzel, puppen, schwung, marke, spritzer, ring, bogen };
+    return { wurzel, puppen, schwung, marke, keil, spritzer, ring, bogen };
     // `aufKey` statt `aufstellung`: Ein neues Feld mit demselben Inhalt soll den Platz nicht neu bauen.
   }, [leiber, rigs, aufKey, freiInWelt]);
 
@@ -1083,8 +1093,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     }
     const dt = Math.min(rohDt, 0.1) * ZEITLUPE;
     const jetzt = kampfUhr(dt);
+    const stelleGegner = () => { const w = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette); if (ZEICHEN) for (const g of w.gegner) g.werte = mitFolgeAnsage(g.werte); return KAMPFBILD ? mitFestenKoerpern(w) : w; };
     if (!welt.current) {
-      welt.current = regent ? stelleRegent(regent, p.x, p.z, gier.current) : baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette);
+      welt.current = regent ? stelleRegent(regent, p.x, p.z, gier.current) : stelleGegner();
       if (verhaertet) verhaerte(welt.current, verhaertet);
       welt.current.spielerin.ausdauerFremd = true;
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
@@ -1378,6 +1389,17 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       spieleKampfton({ art: 'schritt' }, s.werte.rolle.dauer * KAMPFTON.schrittNachRolle);
     }
     tz.phase = s.phase;
+    // D957: Ausholen und Schwung bewaffneter Gegner sind zu hören; der Wolf hat seine eigene Stimme.
+    if (KAMPFBILD) for (const [i, g] of w.gegner.entries()) {
+      const waffe = GEGNERWAFFE[aufstellung[i]!], war = gegnerton.current[i] ??= { zeichen: -1, hieb: -1 };
+      if (!waffe) continue;
+      if (g.phase === 'bereit') war.zeichen = war.hieb = -1;
+      // D958: Das Ausholen klingt mit dem Zeichen, auch vor dem Folgeschlag; gezählt wird der Schlag, der kommt.
+      const kommt = bisTreffer(g) <= GEGNERBILD.zeichen.vor ? g.schwung + (g.phase === 'vorlauf' ? 0 : 1) : -1;
+      const abstand = Math.hypot(g.x - s.x, g.z - s.z);
+      if (kommt >= 0 && kommt !== war.zeichen) { war.zeichen = kommt; spieleKampfton({ art: 'ausholen', waffe, durch: !!(g.phase === 'vorlauf' ? g.schlag : g.folge[0])?.durch, abstand }); }
+      if (g.phase === 'aktiv' && war.hieb !== g.schwung) { war.hieb = g.schwung; spieleKampfton({ art: 'schwung', waffe, schwer: !!g.schlag.durch, abstand }); }
+    }
     // D824: Ton zum Wolf (Heulen, Ansage, Griff, Ausgang).
     if (zeichnung) taktStueckKlang(w.gegner.flatMap((g, i) => (zeichnung.puppen[i]?.art !== 'wolf' ? [] : [{ id: g.id, phase: g.phase,
       leben: g.leben, lebenMax: g.werte.lebenMax, reinigung: g.reinigung ?? 0, ausgang: g.ausgang,
@@ -1404,7 +1426,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       onEnde(s.phase !== 'gefallen', kampfbericht(w, aufstellung));
     }
     if (!onEnde && ende.current !== null && jetzt - ende.current > NEUSTART * 1000) {
-      welt.current = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette);
+      welt.current = stelleGegner();
       if (verhaertet) verhaerte(welt.current, verhaertet);
       welt.current.spielerin.ausdauerFremd = true;
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
@@ -1463,7 +1485,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const sw = zeichnung.schwung;
       sw.position.set(s.x, trittflaeche(feld).hoehe(s.x, s.z), s.z);
       sw.rotation.y = s.blick;
-      sw.material.opacity = kameraZustand.vorn || GALERIE ? 0 : s.phase === 'aktiv' ? 0.3 : s.phase === 'vorlauf' ? 0.12 : 0;
+      sw.material.opacity = kameraZustand.vorn || GALERIE || (KAMPFBILD && !einstellungen().wert(SCHLAGFLAECHE)) ? 0 : s.phase === 'aktiv' ? 0.3 : s.phase === 'vorlauf' ? 0.12 : 0;
       sw.visible = sw.material.opacity > 0;
       if (sw.visible) legeFaecher(sw.geometry, s.schlag, sw.position, s.blick, hoeheAn);
       const mk = zeichnung.marke;
@@ -1473,6 +1495,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         mk.position.set(zk.x, zk.y + zk.werte.hoehe + 0.45, zk.z);
         mk.rotation.y += dt * 2.5;
       }
+      if (ZEICHEN) zeigeKeil(zeichnung.keil, w.gegner, r3f.camera, kameraZustand.vorn || GALERIE || s.phase === 'gefallen');
       // D417: Zeichen der Marke. Ruhig: schwach, solange nur niedergerungen und nah; deutlicher, wenn ein
       // Druck jetzt greift; im Griff voll, mit dem Bogen des Fortschritts.
       const rk = lage?.kandidat ? w.gegner.find(g => g.id === lage.kandidat) : undefined;
@@ -1537,8 +1560,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         schlag: s.phase === 'vorlauf' || s.phase === 'aktiv' || s.phase === 'erholung' ? s.schlag.name ?? '' : '',
         linien: welt.current?.richtung !== false && (zk?.werte.mensch || zk?.werte.linien) ? {
           eigen: s.linie, deckung: zk.deckung,
-          kommt: zk.phase === 'vorlauf' || zk.phase === 'aktiv' ? zk.schlagLinie : undefined,
-          parade: zk.phase === 'vorlauf' && zk.schlag.vorlauf - zk.zeit <= PARADE,
+          kommt: ZEICHEN && zk.folge[0] && zk.phase !== 'vorlauf' && bisTreffer(zk) <= GEGNERBILD.zeichen.vor ? linieFuer(zk, zk.folge[0])
+            : zk.phase === 'vorlauf' || zk.phase === 'aktiv' ? zk.schlagLinie : undefined,
+          parade: ZEICHEN ? bisTreffer(zk) <= GEGNERBILD.zeichen.vor : zk.phase === 'vorlauf' && zk.schlag.vorlauf - zk.zeit <= PARADE,
         } : null,
       };
     }
@@ -1562,6 +1586,48 @@ function abgangWarten(pu: Puppe, g: Kaempfer, fein: boolean): number {
   return ABGANG.warten + (fein && pu.fein && g.ausgang === 'verschont' && RIG[pu.art]?.linien ? GEGNERBILD.abgang.aufgabeHalten : 0);
 }
 
+const keilRichtung = new THREE.Vector3();
+/** D1240: Der Keil am Angreifer, vom Zeichen bis zum Treffer, auf der Seite des Bildschirms, die auch die Linienraute zeigt. */
+function zeigeKeil(keil: THREE.Mesh, gegner: readonly Kaempfer[], kamera: THREE.Camera, aus: boolean): void {
+  const z = GEGNERBILD.zeichen, g = aus ? undefined : gegner.find(x => bisTreffer(x) <= z.vor);
+  const linie = g && (g.phase === 'vorlauf' ? g.schlagLinie : g.folge[0] && linieFuer(g, g.folge[0]));
+  keil.visible = !!g && !!linie;
+  if (!g || !linie) return;
+  const winkel = KEILWINKEL[linie], quer = Math.max(g.werte.radius, (g.werte.halbLaenge ?? 0) * 0.6) + z.keilAbstand;
+  keilRichtung.set(Math.cos(winkel) * quer, Math.sin(winkel) * (g.werte.hoehe / 2 + z.keilAbstand), 0).applyQuaternion(kamera.quaternion);
+  keil.position.set(g.x, g.y + g.werte.hoehe * 0.6, g.z).add(keilRichtung);
+  keil.quaternion.copy(kamera.quaternion); keil.rotateZ(winkel + Math.PI);
+  // Er springt gross auf und setzt sich, damit das Auge ihn auch am Rand bemerkt.
+  const seit = z.vor - bisTreffer(g);
+  keil.scale.setScalar(z.keil * (1 + 0.6 * Math.max(0, 1 - seit / 0.12)));
+}
+const KEILWINKEL: Record<Linie, number> = { rechts: 0, oben: Math.PI / 2, links: Math.PI, unten: -Math.PI / 2 };
+
+/** D957: Wer aufgibt, hält die Hände auch auf dem Knie oben; `Koerper_Aufgabe` allein breitet die Arme aus. */
+const haendeHoch = (F: PuppeFein): THREE.AnimationAction | null => (KAMPFBILD && F.teil(ERGEBEN, true)?.ober) || null;
+
+/** D957: Der Stahl einer Waffe als eigenes Material, damit nur ihre Klinge aufblitzt und nicht jede gleiche im Bild. */
+function eigenerStahl(waffe: THREE.Object3D): THREE.MeshStandardMaterial[] {
+  const stahl: THREE.MeshStandardMaterial[] = [];
+  waffe.traverse(o => {
+    const n = o as THREE.Mesh, alt = n.material as THREE.MeshStandardMaterial | undefined;
+    if (!n.isMesh || !alt || Array.isArray(alt) || !/^(Steel|Schneide|Blank|Geblaeut)$/.test(alt.name)) return;
+    const m = alt.clone(); n.material = m; stahl.push(m);
+  });
+  return stahl;
+}
+/** D957: Der Stahl blitzt auf, sobald die Waffe oben steht; was kein Block hält, blitzt ein zweites Mal. Neutrales Weiss, die Signalfarbe bleibt beim Befall. */
+function zeigeReflex(pu: Puppe, g: Kaempfer, s: Schlag): void {
+  const stahl = pu.rig?.waffe?.stahl;
+  if (!stahl?.length) return;
+  const w = GEGNERBILD.kampfbild, c = (g.schlagLinie && RIG[pu.art]?.linien?.[g.schlagLinie]) || null;
+  let k = 0;
+  // D958: Er blitzt mit dem Zeichen, bei jedem Schlag gleich lange vor dem Treffer, auch vor dem Folgeschlag.
+  const seit = c ? GEGNERBILD.zeichen.vor - bisTreffer(g) : -1;
+  if (seit >= 0) k = Math.max(klingenreflex(seit, 0, w.reflexDauer), (g.phase === 'vorlauf' ? s : g.folge[0])?.durch ? klingenreflex(seit, w.reflexDauer, w.reflexDauer) : 0);
+  for (const m of stahl) m.emissive.copy(FARBE.treffer).multiplyScalar(w.reflex * k);
+}
+
 function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: number, z: number) => number, jetzt: number, dt: number, sp: Kaempfer, kamera: THREE.Vector3): void {
   g.y = trittflaeche(feld).hoehe(g.x, g.z);
   pu.gruppe.position.set(g.x, g.y, g.z);
@@ -1577,6 +1643,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   if (!g.ausgang) { pu.abgang = 0; pu.wende = null; pu.weg.x = pu.weg.z = pu.weg.v = 0; } // neue Runde auf dem Übungsplatz
   const uhr = jetzt / 1000;
   pu.zeit?.(uhr);
+  const wegX = g.x - pu.vorher.x, wegZ = g.z - pu.vorher.z;
   // Gang aus der tatsächlichen Bewegung — der Shader-Gang (D138) läuft, solange er läuft.
   const v = Number.isNaN(pu.vorher.x) || dt <= 0 ? 0 : Math.hypot(g.x - pu.vorher.x, g.z - pu.vorher.z) / dt;
   pu.vorher.x = g.x; pu.vorher.z = g.z;
@@ -1586,7 +1653,9 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   const wolf = pu.art === 'wolf';
   const tier = keiler || horn || wolf;
   /** Der zweite Biss einer Kette: kürzer, flacher, aus der Bewegung (D171). */
-  const nachbiss = wolf && g.folge.length === 0 && s !== g.werte.schlag;
+  const folgebiss = wolf && g.folge.length === 0 && s !== g.werte.schlag;
+  /** D959: Holt der Folgebiss selbst aus, sieht er aus wie der erste: zurück aus dem Satz, ducken, springen. */
+  const eigeneAnsage = folgebiss && s.vorlauf >= GEGNERBILD.zeichen.vor, nachbiss = folgebiss && !eigeneAnsage;
   // ---- D458: Körpersprache über den Clips (`figur/ansage.ts`), hinter dem Schalter `figurfein`. Die Regel bleibt
   // die Wahrheit: gelesen werden `phase`, `zeit` und der Schlag — kein Zeitpunkt ändert sich. Tiere mit Skelett
   // bewegen den **Rumpf über stehenden Läufen** (`zusatz` → `Koerperfein`), Menschen Wirbelsäule und Kopf, ein
@@ -1595,9 +1664,12 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   const mitRig = fein && !!pu.fein, vierRig = mitRig && !RIG[pu.art]?.linien, menschRig = mitRig && !vierRig;
   const zu = leereZusatz(pu.zusatz);
   const profil = fein ? ansageProfil(bauplan(pu.art)) : null;
-  const staerke = profil && s !== g.werte.schlag ? profil.ketteAnteil : 1;
+  const staerke = (profil && s !== g.werte.schlag && !eigeneAnsage ? profil.ketteAnteil : 1) * (ZEICHEN && vierRig ? GEGNERBILD.zeichen.tierMal : 1);
 
   // Bogen und Glühen zeigen die Regel; der Körper darunter läuft bei Tieren auf der Zeichenzeit `kp` (D787).
+  // D957: Mit `?kampfbild=1` sagt das der Körper; Fläche und Glühen bleiben aus.
+  const stumm = KAMPFBILD && mitRig;
+  if (stumm) zeigeReflex(pu, g, s);
   if (g.phase === 'vorlauf') {
     // Das Telegraf: Der Bogen am Boden füllt sich, der Körper glüht auf. Beides wächst mit dem
     // Vorlauf — wer das Aufglühen sieht, weiss, wie viel Zeit bleibt.
@@ -1606,20 +1678,22 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     pu.bogen.material.color.copy(farbe);
     // Undurchdringlich blinkt der Bogen — man soll es aus dem Augenwinkel sehen, nicht erst lesen.
     pu.bogen.material.opacity = (0.08 + 0.32 * t) * (s.durch ? 0.7 + 0.3 * Math.sin(g.zeit * 30) : 1);
-    m.emissive.copy(farbe).multiplyScalar(0.15 + 0.6 * t * t);
+    if (!stumm) m.emissive.copy(farbe).multiplyScalar(0.15 + 0.6 * t * t);
   } else if (g.phase === 'aktiv') {
     pu.bogen.material.opacity = 0.65;
-    m.emissive.copy(s.durch ? FARBE.durch : FARBE.telegraf).multiplyScalar(1.0);
+    if (!stumm) m.emissive.copy(s.durch ? FARBE.durch : FARBE.telegraf).multiplyScalar(1.0);
   }
+  if (stumm && !einstellungen().wert(SCHLAGFLAECHE)) pu.bogen.material.opacity = 0;
   pu.bogen.visible = pu.bogen.material.opacity > 0;
   if (pu.bogen.visible) legeFaecher(pu.bogen.geometry, s, g, g.blick, hoeheAn);
   const kp = RIG[pu.art]?.linien ? g : satzZeit(g.phase, g.zeit, s);
   if (kp.phase === 'vorlauf') {
     const t = Math.min(1, kp.zeit / s.vorlauf);
+    if (eigeneAnsage) l.position.z = -0.35 * Math.max(0, 1 - g.zeit / (s.vorlauf * 0.5)) ** 2; // Aus dem ersten Satz zurück auf die Läufe.
     if (profil && !nachbiss) {
       // D458: Die Ansage steht früh und hält (gespannter Bogen), statt gleichmässig zu wachsen; die Seite der Linie
       // zeigt sie an Kopf und Schultern. Endwerte je Gegner in `content/figurgegner.json`.
-      const a = ansagePose(profil, 'vorlauf', kp.zeit, s, g.schlagLinie, staerke, pu.ansage);
+      const a = ansagePose(profil, 'vorlauf', kp.zeit, s, g.schlagLinie, staerke, pu.ansage, ZEICHEN ? zeichenSpannung(g.zeit, s.vorlauf, GEGNERBILD.zeichen) : undefined);
       if (vierRig) { zu.rumpfZ = a.rumpfZ; zu.rumpfY = a.rumpfY; zu.rumpfNick = a.rumpfNick; zu.rumpfRoll = a.rumpfRoll; zu.rumpfGier = a.rumpfGier; }
       else if (menschRig) { zu.rumpfNick = a.rumpfNick; zu.rumpfRoll = a.rumpfRoll; zu.rumpfGier = a.rumpfGier; }
       else { l.position.z = a.rumpfZ; l.position.y = a.rumpfY; l.rotation.x = a.rumpfNick; l.rotation.z = a.rumpfRoll; }
@@ -1694,7 +1768,8 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     // Taumeln (D169): Blau allein ging bei Tag unter. Jetzt schwankt der Körper sichtbar, und drei
     // Rauten kreisen über dem Kopf — das liest man auf jedem Untergrund und in jeder Stimmung.
     const t = g.zeit;
-    m.emissive.copy(FARBE.taumeln).multiplyScalar(0.35);
+    // D957: Mit `?kampfbild=1` sagen es Taumeln und die drei Rauten, kein leuchtendes Hemd.
+    if (!stumm) m.emissive.copy(FARBE.taumeln).multiplyScalar(0.35);
     // D427: Nach einem Haltungsbruch schwingt das Taumeln mit der Wucht des brechenden Schlags aus
     // (`gewicht.ts` `reaktion().taumel`, Grad); ohne solchen Schlag (Parade, Wurf) 0,22 rad wie D169.
     const mitWucht = !!pu.reaktion && pu.reaktion.taumel > 0 && pu.reaktion.seit >= jetzt - t * 1000 - 300;
@@ -1826,7 +1901,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   if (pu.rig?.stufe) m.emissive.multiplyScalar(IM_FELL.glut);
   if (jetzt - pu.blitz < 120) m.emissive.copy(FARBE.treffer).multiplyScalar(pu.rig?.stufe ? IM_FELL.blitz : 0.9);
   if (pu.rig) {
-    if (mitRig) spieleRigFein(pu, g, v, jetzt, dt, hoeheAn, sp);
+    if (mitRig) spieleRigFein(pu, g, v, wegX, wegZ, jetzt, dt, hoeheAn, sp);
     else {
       if (pu.fein?.an) {
         // Schalter gerade umgelegt: Aktionen der feinen Laufzeit anhalten, Rumpf gerade stellen, Waffe zurück an die Hand.
@@ -1965,7 +2040,7 @@ function haengeWaffeZurueck(rig: Rig): void {
  *
  * Die Zeit im Angriffsclip setzt weiter die Regel (Vorlauf → Scheitel, Aktiv → Durchzug, Erholung → Rest).
  */
-function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: number, hoeheAn: (x: number, z: number) => number, sp: Kaempfer): void {
+function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: number, jetzt: number, dt: number, hoeheAn: (x: number, z: number) => number, sp: Kaempfer): void {
   const r = pu.rig!, cfg = RIG[pu.art]!, F = pu.fein!, s = g.schlag, mensch = !!cfg.linien, ub = GEGNERBILD.uebergang;
   const dtK = Math.min(dt, 0.1);
   if (!F.an) {
@@ -1975,6 +2050,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
   }
   let unten: THREE.AnimationAction | null = null, oben: THREE.AnimationAction | null = null;
   let dauer = ub.standard, neu = false, zeit: number | null = null, rate = 1, schluessel = '';
+  let huefteZiel = 0;
   let straff = 0, steht = false, halten = true, fuesse = true, tempo = v, blick = true, gier = g.blick;
   const einmal = (a: THREE.AnimationAction | null, haelt = true) => { if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = haelt; } return a; };
   const schleife = (a: THREE.AnimationAction | null) => { if (a) { a.setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false; } return a; };
@@ -2010,7 +2086,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
     gier = pu.wende ?? g.blick; blick = false; tempo = pu.weg.v;
     if (geht) { unten = schleife(r.aktion('Walk')); rate = Math.max(0.3, pu.weg.v / F.schritt.tempo); schluessel = 'abgang'; dauer = ub.abgang; F.gleiten = 0; }
     else if (mensch && g.ausgang === 'verschont' && g.zeit <= abgangWarten(pu, g, true)) {
-      unten = einmal(r.aktion('Koerper_Aufgabe')) ?? r.aktion('Idle'); schluessel = 'aufgabe'; dauer = ub.aufgabe;
+      unten = einmal(r.aktion('Koerper_Aufgabe')) ?? r.aktion('Idle'); oben = haendeHoch(F); schluessel = 'aufgabe'; dauer = ub.aufgabe;
     } else { unten = schleife(r.aktion('Idle')); schluessel = 'ruhe'; dauer = ub.abgang; steht = true; }
   } else if (g.phase === 'gefallen') {
     unten = einmal(r.aktion('Death') ?? r.aktion('Kampf_Taumeln')); schluessel = 'tod'; dauer = ub.tod;
@@ -2018,7 +2094,9 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
   } else if (g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'erholung') {
     // Mensch (D174): der Clip der Linie, aus der er schlägt.
     const c = (g.schlagLinie && cfg.linien?.[g.schlagLinie]) || { clip: cfg.angriff, scheitel: cfg.scheitel, durchzug: cfg.durchzug };
-    unten = einmal(r.aktion(c.clip)); schluessel = `hieb:${c.clip}`; dauer = ub.angriff;
+    // D1241: Aus der Spielkamera liest man die weite Fassung am Umriss (Ellbogen aussen, Gewicht hinten, Schritt in den Schlag).
+    const weit = KAMPFBILD && 'weit' in c && c.weit ? r.aktion(c.weit) : null;
+    unten = einmal(weit ?? r.aktion(c.clip)); schluessel = `hieb:${weit ? 'weit:' : ''}${c.clip}`; dauer = ub.angriff;
     if (unten) {
       const d = unten.getClip().duration, folge = s !== g.werte.schlag;
       if (mensch) {
@@ -2026,7 +2104,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
         // Erholung in der Kettenpose (die Kette eines Gegners beginnt erst nach der ganzen Erholung — Regel).
         const km = KETTENMARKEN.get(c.clip), m = F.marke;
         m.scheitel = c.scheitel; m.durchzug = c.durchzug; m.dauer = d; m.einstieg = km?.einstieg; m.kettenpose = km?.kettenpose; m.kontakt = km?.kontakt;
-        zeit = hiebClipzeit(g.phase, g.zeit, s, m, folge, g.folge.length > 0 ? 0.999 : KOMBO_AB);
+        zeit = hiebClipzeit(g.phase, g.zeit, s, m, folge, g.folge.length > 0 ? 0.999 : KOMBO_AB, KAMPFBILD ? GEGNERBILD.kampfbild.spannen : 0);
       } else {
         const start = folge ? c.scheitel * 0.5 : 0;
         const kp = satzZeit(g.phase, g.zeit, s); // D787: hier stehen nur Tiere
@@ -2045,9 +2123,9 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
   } else if (aufgegeben) {
     // D426: Er weicht zurück, die Spielerin im Blick (Regel) — Hände oben; steht er, geht er aufs Knie.
     legeWaffeAb(pu, hoeheAn);
-    const auf = F.teil('Koerper_Aufgabe', true);
+    const auf = (KAMPFBILD && F.teil(ERGEBEN, true)) || F.teil('Koerper_Aufgabe', true);
     if (v >= 0.15 && auf) { unten = gehe(v, true); oben = auf.ober; schluessel = 'aufgabe+gang'; }
-    else { unten = einmal(r.aktion('Koerper_Aufgabe')) ?? r.aktion('Idle'); schluessel = 'aufgabe'; steht = true; }
+    else { unten = einmal(r.aktion('Koerper_Aufgabe')) ?? r.aktion('Idle'); oben = haendeHoch(F); schluessel = 'aufgabe'; steht = true; }
     dauer = ub.aufgabe;
   } else if (jetzt - pu.blitz < 450) {
     unten = einmal(r.aktion(`Idle_HitReact_${pu.seite}`) ?? r.aktion('HitRecieve') ?? r.aktion('Kampf_Rueckstoss'), false);
@@ -2058,7 +2136,9 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
   } else if (v < 0.15) {
     unten = schleife(r.aktion(standClip) ?? r.aktion('Idle')); schluessel = 'stand'; steht = true; F.gleiten = 0;
   } else {
-    unten = gehe(v);
+    const h = KAMPFBILD && mensch ? gangHuefte(g.blick, wegX, wegZ, GEGNERBILD.kampfbild.huefteGrad, F.rueck) : null;
+    if (h) { F.rueck = h.rueck; huefteZiel = h.versatz; }
+    unten = gehe(v, h?.rueck);
     // Kampfbereit im Gehen: Beine aus dem Gang, Oberkörper in der Hut der Waffe (Ebenen, D457).
     if (mensch) { oben = schleife(F.teil(standClip)?.ober ?? null); if (oben) schluessel += '+hut'; }
     dauer = ub.gang;
@@ -2074,7 +2154,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
       if (!a || (F.aktiv.has(a) && !neu)) continue;
       a.reset().setEffectiveWeight(1).play(); F.aktiv.add(a);
       // Die Hände sind schon oben: Stehen ↔ Zurückweichen hebt sie nicht neu.
-      if (schluessel.startsWith('aufgabe') && F.aufgabeSteht && a.getClip().name.startsWith('Koerper_Aufgabe')) a.time = a.getClip().duration * 0.999;
+      if (schluessel.startsWith('aufgabe') && F.aufgabeSteht && a.getClip().name.startsWith('Koerper_')) a.time = KAMPFBILD && F.schluessel === 'aufgabe+gang' ? 4 / 24 : a.getClip().duration * 0.999; // D957: aus dem Zurückweichen aufs Knie sinken
     }
     if (schluessel.startsWith('aufgabe')) F.aufgabeSteht = true;
     F.schluessel = schluessel;
@@ -2088,6 +2168,19 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: num
 
   // ---- Körper über den Clips
   const e = F.eingabe;
+  // D957: Die Hüfte geht mit, die Schultern drehen sie zurück: Der Oberkörper bleibt beim Gegenüber.
+  F.huefte += (huefteZiel - F.huefte) * Math.min(1, dtK / GEGNERBILD.kampfbild.huefteZeit);
+  if (KAMPFBILD && mensch) {
+    const kb = GEGNERBILD.kampfbild, holt = g.phase === 'vorlauf' || g.phase === 'aktiv';
+    if (holt && cfg.linien) {
+      const c = (g.schlagLinie && cfg.linien[g.schlagLinie]) || cfg, { steht: st, los } = spannZeiten(s.vorlauf, c.scheitel, KETTENMARKEN.get('clip' in c ? c.clip : cfg.angriff)?.kontakt ?? c.scheitel, kb.spannen);
+      const p = ansageProfil(bauplan(pu.art)), seite = seitenZeichen(g.schlagLinie);
+      if (p) pu.zusatz.rumpfGier = seite * p.seiteRumpfGrad * kb.rumpfMal * GRAD * ausholWelle(g.phase, g.zeit, s, st, los);
+    }
+    const ziel = holt ? kb.holtTief : !aufgegeben && (schluessel === 'stand' || schluessel.endsWith('+hut') || g.phase === 'erholung') ? kb.standTief : 0;
+    F.tief += (ziel - F.tief) * Math.min(1, dtK / kb.tiefZeit); e.tiefer = F.tief;
+    gier += F.huefte; pu.zusatz.rumpfGier -= F.huefte;
+  }
   e.gier = gier; e.tempo = tempo; e.rennen = g.werte.tempo ?? 4; e.straff = straff; e.steht = steht;
   e.hoeheAn = hoeheAn; e.fuesse = fuesse; e.halten = halten; e.weite = 1; e.zusatz = pu.zusatz;
   // Blick zur Spielfigur (Brusthöhe), solange er kämpft oder aufgibt; im Taumeln, im Tod und im Abgang nicht.

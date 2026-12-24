@@ -69,6 +69,7 @@ owns: *.test.ts
 | Wachlinie (K7-Wolf im „Eimer“, D791): Takt, Linie, Parade stellt, Aufbäumen beim Reinigen, lahm, Rückzug ändern | `wachlinie.test.ts` → `../content/gegner/wachwolf.json` (`wache`), `../src/kampf/echtzeit.ts`, `../src/kampf/wildrueckzug.ts` |
 | Nachgehen des gereinigten Wolfs (D792, D856, D963): Abstand, Halt, Umkehr, Tempo- und Drehgrenzen ändern | `begleiter.test.ts` → `../src/spieler/begleiter.ts` |
 | Bewegungen nach Aufnahmen (D953): Auswahl der Parade, Dauern und Knoten wie die Vorgabe | `videoclips.test.ts` |
+| Ansage über Körper, Klinge und Ton, gleicher Abstand vom Zeichen zum Treffer bei allen Gegnern und Regenten, feste Körper (D957, D958) | `kampfbild.test.ts` |
 | Gehgrenze und Klettern (D954): Wiesenhang vor der Felsmulde wird gelaufen, Fels geklettert | `klettern.test.ts` → `../src/spieler/klettern.ts` |
 | Vollen Eimer tragen (D797): verschütten, abstellen, aufnehmen, füllen | `eimertragen.test.ts` → `../src/spieler/eimertragen.ts` |
 | Körpertrennung im Kampf (D794): Figur und Gegner stecken nicht ineinander, Rolle taucht durch | `koerpertrennung.test.ts` → `../src/kampf/echtzeit.ts` `trenneKoerper` |

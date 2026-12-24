@@ -71,9 +71,12 @@ export interface Schlagzeiten { vorlauf: number; aktiv: number; erholung: number
  *
  * Ohne Marken und ohne Kette ist das genau die Zuordnung von D168/D171:
  * Vorlauf 0 → Scheitel, Aktiv Scheitel → Durchzug, Erholung Durchzug → Clipende.
+ *
+ * `spannen` (D957, 0 = aus): In diesem Anteil des Vorlaufs ist die Waffe oben. Dort bleibt sie gespannt stehen und schlägt erst
+ * los, wenn der Clip in seinem eigenen Tempo gerade noch zum Augenblick des Schadens ankommt. Beginn und Ende bleiben gleich.
  */
 export function hiebClipzeit(
-  phase: 'vorlauf' | 'aktiv' | 'erholung', zeit: number, s: Schlagzeiten, m: Hiebmarken, ausKette: boolean, komboAb: number,
+  phase: 'vorlauf' | 'aktiv' | 'erholung', zeit: number, s: Schlagzeiten, m: Hiebmarken, ausKette: boolean, komboAb: number, spannen = 0,
 ): number {
   const anteil = (dauer: number) => (dauer > 0 ? Math.max(0, Math.min(1, zeit / dauer)) : 1);
   const kp = m.kettenpose !== undefined && m.kettenpose > m.durchzug && m.kettenpose < m.dauer ? m.kettenpose : undefined;
@@ -86,7 +89,7 @@ export function hiebClipzeit(
   let sek: number;
   if (phase === 'vorlauf') {
     const start = ausKette && m.einstieg !== undefined && m.einstieg > 0 && m.einstieg < m.scheitel ? m.einstieg : 0;
-    sek = start + (treffer - start) * anteil(s.vorlauf);
+    sek = spannen > 0 ? gespannt(zeit, s.vorlauf, start, m.scheitel, treffer, spannen) : start + (treffer - start) * anteil(s.vorlauf);
   } else if (phase === 'aktiv') {
     sek = treffer + (durch - treffer) * anteil(s.aktiv);
   } else {
@@ -97,6 +100,22 @@ export function hiebClipzeit(
     } else sek = durch + (m.dauer - durch) * u;
   }
   return Math.min(sek, m.dauer * 0.999);
+}
+
+/** Rest des Ausholens, der noch während des Haltens geschieht: Die Waffe steht nicht still, sie zieht weiter an. */
+const NACHZIEHEN = 0.08;
+/** Ab wann (s) die Waffe oben steht und wann sie losschlägt. Ohne Kontaktmarke fallen Losschlagen und Schaden zusammen. */
+export function spannZeiten(vorlauf: number, scheitel: number, treffer: number, spannen: number): { steht: number; los: number } {
+  const los = Math.max(vorlauf * 0.5, vorlauf - (treffer - scheitel));
+  return { steht: Math.min(vorlauf * spannen, los), los };
+}
+function gespannt(zeit: number, vorlauf: number, start: number, scheitel: number, treffer: number, spannen: number): number {
+  const { steht, los } = spannZeiten(vorlauf, scheitel, treffer, spannen), oben = start + (scheitel - start) * (1 - NACHZIEHEN);
+  if (zeit >= vorlauf) return treffer;
+  if (zeit >= los) return scheitel + (treffer - scheitel) * (zeit - los) / Math.max(1e-6, vorlauf - los);
+  if (zeit >= steht) return oben + (scheitel - oben) * (zeit - steht) / Math.max(1e-6, los - steht);
+  const u = Math.max(0, zeit) / steht;
+  return start + (oben - start) * u * (2 - u);
 }
 
 /**
