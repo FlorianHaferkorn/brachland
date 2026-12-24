@@ -4,6 +4,7 @@ import { clone as klonSkelett } from 'three/addons/utils/SkeletonUtils.js';
 import vertrag from '../../content/spuerfuchs-bau06.json';
 import { begrenzeNormale, bodenNormale, fuehreStandfuss, neuerStandfuss } from '../figur/fussboden.js';
 import { zweiKnochen } from '../spieler/fussik.js';
+import { ordneVorderlaeufe } from './fuchslaeufe.js';
 
 const CLIPS = ['Schritt', 'Trab', 'Halt', 'Wende_Gefaelle', 'Absprung_Landung_Gefaelle'] as const;
 type Clip = typeof CLIPS[number];
@@ -75,6 +76,9 @@ interface Pose { clip: Clip; zeit: number }
 interface Gang { weite: number; dauer: number; stand: number; start: readonly number[] }
 const gangVon = (clip: AnimationClip | undefined) => clip?.userData.gang as Gang | undefined;
 
+/** D1054: Einmal je geladener Datei gerechnet, jeder weitere Fuchs nimmt dieselben Clips. */
+const geordnet = new WeakMap<AnimationClip, AnimationClip>();
+
 export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn: (x: number,z: number) => number) {
   const objekt = new Group();
   objekt.name = 'Spuerfuchs_Bau06';
@@ -133,7 +137,9 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
   for (const name of CLIPS) {
     const clip = vorlage.animations.find(c => c.name === name);
     if (!clip) throw new Error('Bau06-Clip fehlt: ' + name);
-    aktionen.set(name, mixer.clipAction(fuchsClipAmOrt(clip,name)).setLoop(LoopOnce,1).play());
+    let amOrt = geordnet.get(clip);
+    if (!amOrt) geordnet.set(clip, amOrt = gangVon(clip) ? fuchsClipAmOrt(clip,name) : ordneVorderlaeufe(modell, fuchsClipAmOrt(clip,name), fuesse.slice(0,2), becken, new Vector3(0,0,-1)));
+    aktionen.set(name, mixer.clipAction(amOrt).setLoop(LoopOnce,1).play());
     aktionen.get(name)!.paused = true;
   }
   const gang = Object.fromEntries(CLIPS.map(n => [n, gangVon(vorlage.animations.find(c => c.name === n))])) as Record<Clip, Gang | undefined>;
@@ -149,7 +155,7 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
   let pose = { ...ausgang }, zuvor: Pose | undefined, uebergang = 0;
   let gangphase = 0, sichtkurs = 0, zuvorX = NaN, zuvorZ = NaN;
   let wende: { von: number; ziel: number | null } | undefined;
-  const p = new Vector3(), q = new Vector3(), richtung = new Vector3(), hochachse = new Vector3(0,1,0);
+  const p = new Vector3(), q = new Vector3(), richtung = new Vector3(), hinten = new Vector3(), hochachse = new Vector3(0,1,0);
   const normale = new Vector3(), qFuss = new Quaternion(), qEltern = new Quaternion(), qHang = new Quaternion();
   const fusswerte = { standHoehe: .013, haltMax: .12 * skala, loesen: .047 };
   function wechseln(clip: Clip, zeit: number) {
@@ -221,9 +227,9 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
       probe(pose, 1-altgewicht);
       if (zusatz) { kiefer.quaternion.copy(kieferRuhe); hals.quaternion.copy(halsRuhe); }
       // D983: Im Stand schreibt der Mixer die Beine nicht neu. Ohne die Rückgabe käme die Hangneigung jedes Bild obendrauf, bis die Pfoten senkrecht hängen (wie D926).
-      if (gang.Schritt) for (const b of fuesse) if (b.clip) { b.oben.quaternion.copy(b.clip[0]); b.unten.quaternion.copy(b.clip[1]); b.zeh.quaternion.copy(b.clip[2]); }
+      for (const b of fuesse) if (b.clip) { b.oben.quaternion.copy(b.clip[0]); b.unten.quaternion.copy(b.clip[1]); b.zeh.quaternion.copy(b.clip[2]); }
       mixer.update(0);
-      if (gang.Schritt) for (const b of fuesse) { b.clip ??= [new Quaternion(), new Quaternion(), new Quaternion()]; b.clip[0].copy(b.oben.quaternion); b.clip[1].copy(b.unten.quaternion); b.clip[2].copy(b.zeh.quaternion); }
+      for (const b of fuesse) { b.clip ??= [new Quaternion(), new Quaternion(), new Quaternion()]; b.clip[0].copy(b.oben.quaternion); b.clip[1].copy(b.unten.quaternion); b.clip[2].copy(b.zeh.quaternion); }
       zusatz = schnappen > 0;
       if (zusatz) {
         kieferRuhe.copy(kiefer.quaternion); halsRuhe.copy(hals.quaternion);
@@ -264,8 +270,9 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
       koerper.position.y = -Math.min(.075 * skala, senken);
       objekt.updateMatrixWorld(true);
       richtung.set(0,0,-1).applyAxisAngle(hochachse,sichtkurs);
-      for (const bein of fuesse) {
-        zweiKnochen(bein.oben, bein.unten, bein.zeh, bein.ziel, richtung, .001);
+      for (const [i,bein] of fuesse.entries()) {
+        // D1054: Am gestreckten Lauf beugt der Ellbogen nach hinten, das Knie nach vorn.
+        zweiKnochen(bein.oben, bein.unten, bein.zeh, bein.ziel, i < 2 ? hinten.copy(richtung).negate() : richtung, .001);
         if (!bein.halt.fest || !bein.zeh.parent) continue;
         normale.fromArray(begrenzeNormale(bodenNormale(hoeheAn, bein.ziel.x, bein.ziel.z, .08), .35));
         if (!Number.isFinite(normale.lengthSq())) continue;

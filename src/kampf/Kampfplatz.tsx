@@ -247,7 +247,7 @@ function baueFein(obj: THREE.Object3D, rig: Rig, clips: readonly THREE.Animation
   const schritt: Gang = { tempo: mg.tempo ?? (mensch ? FIGUR.gang.gehen : vw.gang.gehen), dauer: gehClip.duration };
   const galopp: Gang | null = schnellClip
     ? { tempo: Math.max(ms?.tempo ?? (mensch ? FIGUR.gang.rennen : vw.gang.galopp), schritt.tempo + 0.5), dauer: schnellClip.duration } : null;
-  const koerper = mensch ? new Koerperfein(obj, plan, mg.tief) : new Koerperfein(obj, plan, ff.map(() => 0), { drehen: vw.drehen, vier: vw, pfoten: TIERFEIN });
+  const koerper = mensch ? new Koerperfein(obj, plan, mg.tief) : new Koerperfein(obj, plan, ff.map(() => 0), { drehen: vw.drehen, vier: vw, pfoten: true });
   const ober = mensch ? nachfahren(elternkarte(obj), plan.oberAb) : null;
   const teile = new Map<string, { ober: THREE.AnimationAction; unter: THREE.AnimationAction } | null>();
   return {
