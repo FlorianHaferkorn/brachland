@@ -224,7 +224,7 @@ function textur(pfad: string, kacheln: [number, number], atlas?: [number, number
       }
       void ladeRgba(pfad).then((b) => {
         setzeAlphaMips(d, b.data, b.b, b.h, {
-          schwelle, spiegelY: true, stufen: LAUB_FEIN || atlasDeckung ? 6 : undefined, atlas: atlasDeckung,
+          schwelle, spiegelY: true, stufen: LAUB_FEIN || atlasDeckung ? (b.b > 1024 && atlas ? 7 : 6) : undefined, atlas: atlasDeckung,
         });
         d.colorSpace = THREE.SRGBColorSpace;
         d.flipY = false;

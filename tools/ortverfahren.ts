@@ -58,7 +58,7 @@ function drucke(s: Schritt) {
 
 function bauregister(pfad: string) {
   return z.object({ bauwerke: z.array(z.object({
-    name: z.string(), ortlicht: z.string().regex(/^[0-9a-f]{16}$/).optional(),
+    name: z.string(), ortlicht: z.string().regex(/^[0-9a-f]{16}$/).optional(), rueckstrahl: z.string().regex(/^[0-9a-f]{16}$/).optional(),
     dateien: z.array(z.string().regex(/^[a-z0-9-]+$/)),
   })) }).parse(JSON.parse(readFileSync(pfad, 'utf8')));
 }
@@ -123,6 +123,7 @@ function pruefeBudget(a: Akte, einzeln = true, lichtbytes?: number) {
   const dateien = new Set([...a.bauteile.flatMap(b => b.datei ? [b.datei] : []),
     ...(bauwerk?.dateien ?? []).map(teil => `${gruppe}-${teil}.glb`)]);
   if (bauwerk?.ortlicht) dateien.add(`${gruppe}-ortlicht.bin`);
+  if (bauwerk?.rueckstrahl) dateien.add(`${gruppe}-rueckstrahl.bin`);
   let summe = 0;
   function zaehle(p: string, groesse?: number) {
     if (groesse === undefined && !existsSync(p)) { ok = false; console.log(`FEHLT ${p}`); return; }

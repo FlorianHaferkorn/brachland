@@ -54,6 +54,8 @@ export function baueHausbewuchs(
   saat: number, tuerU: number | null, farben: Rankenfarben, dicht = false,
   /** D359: Fenster und Tür in Wand-u (ab `start`), damit der Efeu sie umwächst. */
   oeffnungen: readonly Oeffnung[] = [],
+  /** D1088: Bewuchs aus einer Hausecke statt freier Wurzeln. */
+  ecke?: { seite: -1 | 1; stock: number },
 ): void {
   const dx = ende[0] - start[0], dz = ende[1] - start[1];
   const laenge = Math.hypot(dx, dz);
@@ -134,7 +136,7 @@ export function baueHausbewuchs(
     const loecher = tuerU === null ? oeffnungen
       : [...oeffnungen, { u0: tuerU - .85, u1: tuerU + .85, y0: -1e9, y1: tuerOberkante }];
     const { knoten, strecken } = wachseEfeu({ laenge, bodenBei, traufe, oeffnungen: loecher, staerke,
-      ueberwaechst: stufe === 2, zufall });
+      ueberwaechst: stufe === 2, zufall, ecke });
     for (const { a, b } of strecken) {
       const dicke = [.006, .004, .0025][b.ordnung] + (b.ordnung === 0 ? .03 : .012) * a.alter ** 1.4;
       trieb([a.u, a.y, .012 + .02 * (1 - a.alter)], [b.u, b.y, .012 + .02 * (1 - b.alter)], dicke);

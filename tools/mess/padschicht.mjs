@@ -27,7 +27,11 @@ export async function alsPad(seite, { drehrate, totzone }) {
     return true;
   }, { taste, an, knopf: KNOPF[taste], achse: ACHSE[taste] });
   const melde = async (taste, an) => { if (!await setze(taste, an) && an) fehlt.set(taste, (fehlt.get(taste) ?? 0) + 1); };
-  const tastatur = { down: t => melde(t, true), up: t => melde(t, false), press: async t => { await melde(t, true); await melde(t, false); } };
+  const tastatur = { down: t => melde(t, true), up: t => melde(t, false), press: async t => {
+    // Einen gelesenen Fund schließt am Pad A, nicht Start. So steht es unter dem Text.
+    if (t === 'Escape' && await seite.locator('[role="dialog"]:not([inert] *)').filter({ hasText: 'Esc / Pad A' }).count()) t = 'Enter';
+    await melde(t, true); await melde(t, false);
+  } };
   let x = 0, von = null;
   const maus = {
     move: async neu => { x = neu; }, down: async () => { von = x; },
@@ -50,9 +54,10 @@ export async function alsPad(seite, { drehrate, totzone }) {
   /** Einen Knopf im Fenster mit Steuerkreuz und A drücken, statt ihn anzuklicken. */
   const druecke = async knopf => {
     await knopf.waitFor();
-    for (let i = 0; i < 24; i++) {
+    // Nur abwärts: Links und Rechts verstellen auf einem Regler den Wert, statt weiterzugehen.
+    for (let i = 0; i < 48; i++) {
       if (await knopf.evaluate(e => e === document.activeElement)) { await tastatur.press('Enter'); return; }
-      await tastatur.press(i < 12 ? 'ArrowDown' : 'ArrowRight'); await seite.waitForTimeout(90);
+      await tastatur.press('ArrowDown'); await seite.waitForTimeout(90);
     }
     throw Error('Mit dem Steuerkreuz nicht zu erreichen: ' + await knopf.innerText());
   };

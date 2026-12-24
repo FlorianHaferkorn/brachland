@@ -73,6 +73,12 @@ if PROBE:
         if _c['achse'] == 'axt':
             waffenclips.TREFFER[_c['name']] = tuple(_c['treffer'])
         NEU.append(_c['name'])
+    # D955: Clips des ganzen Körpers (Rolle, Taumeln, Fall): Felder wie bei `RECHNE`, zwischen den Schlüsseln weich verbunden.
+    for _c in json.load(open(_pfad)).get('koerper', []):
+        if _nur and _c['name'] not in _nur.split(','):
+            continue
+        waffenclips.melde_schluessel(_c['name'], _c['bilder'], _c['rate'], _c['schluessel'], _c.get('hoehe'))
+        NEU.append(_c['name'])
     waffenclips.NAMEN = tuple(waffenclips.CLIPS)
 # Idle prüft die Übertragung allein (hart, `GRENZE`), die drei Waffenclips den ganzen Weg (nur gemeldet, s. o.).
 # D429: `Axt_Quer` ist seit D429 selbst neu gebaut — die Gegenprobe läuft nur noch an Speer und Klinge.
@@ -125,6 +131,9 @@ for b in held.pose.bones:
 # 2. Die alte Wanderin: Clips aus Schlüsselbildern.
 alt_objs = importiere('public/figuren/wanderin.glb')
 alt = next(o for o in alt_objs if o.type == 'ARMATURE')
+# D955: Ein neuer Clip mit dem Namen eines Bestandsclips der Wanderin (`Death`, `HitRecieve`) ginge still verloren: Übertragen würde der alte.
+if doppelt := {x.name.split('|')[-1] for x in bpy.data.actions} & set(NEU):
+    raise SystemExit(f'Name schon vergeben: {sorted(doppelt)} — unter eigenem Namen bauen, mit `clipnachbau.mjs --auch=` umbenennen')
 # D460: Die gerechneten Clips (Gang, Lauf, Rolle …) sind in Metern der Hauptfigur beschrieben — das Verhältnis der
 # Beckenhöhen ist derselbe Massstab, mit dem `uebertrage` Becken und Füsse versetzt.
 waffenclips.MASS = (held.matrix_world @ held.data.bones['pelvis'].head_local).z / (alt.matrix_world @ alt.data.bones['Body'].head_local).z

@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 
 def feld(saat):
     rnd = random.Random(saat)
-    seite = 768
+    seite = 1536
     bild = Image.new("RGBA", (seite, seite))
     stift = ImageDraw.Draw(bild)
 
@@ -43,41 +43,50 @@ def feld(saat):
 
     # D748: Seitentriebe stehen fast gegenständig in Scheinquirlen mit Luft dazwischen, ihre Längen schwanken stark und
     # die Spitze bleibt ganz im Bild. Der geschlossene, oben abgeschnittene Kegel davor las sich nah als Papierfächer.
+    # D1090: Gerade, parallele Triebe wurden ab etwa 8 m zu Stäben mit Schlitzen, wie ausgestanzt. Echte Seitentriebe sind
+    # gebogen, stehen verschieden steil und tragen selbst Zweige, die in die Lücke zum Nachbartrieb reichen.
     basis=(.50,.985)
     spitz=(.50+rnd.uniform(-.07,.07),.075)
     teile=[]
-    quirle=rnd.randint(10,13)
+    quirle=rnd.randint(12,15)
     for i in range(quirle):
-        u=.05+.86*(i+rnd.uniform(-.22,.22)+.3)/quirle
-        n=punkt(basis,spitz,u)
+        u=.04+.88*(i+rnd.uniform(-.40,.40)+.3)/quirle
+        n=punkt(basis,spitz,max(.02,u))
         for s in (-1,1):
-            if rnd.random()<.07 and i>1:
+            if rnd.random()<.09 and i>1:
                 continue   # abgebrochener Trieb
-            breit=(.095+.385*(1-u)**.72)*rnd.uniform(.62,1.08)
-            e=(n[0]+s*breit, n[1]-breit*rnd.uniform(.42,.78)-.015)
+            breit=(.095+.385*(1-u)**.72)*rnd.uniform(.45,1.08)
+            steil=rnd.uniform(.28,1.05)
+            m=(n[0]+s*breit*.52, n[1]-breit*steil*.36-.008)
+            e=(n[0]+s*breit, n[1]-breit*steil*rnd.uniform(.80,1.25)-.015)
             e=(min(.985,max(.015,e[0])),max(.02,e[1]))
-            teile.append((n,e,rnd.randint(-17,9),s))
-    for n,e,fg,s in sorted(teile,key=lambda v:v[2]):
-        l=math.hypot(e[0]-n[0],e[1]-n[1])
-        rx,ry=(e[0]-n[0])/l,(e[1]-n[1])/l
-        for j in range(max(2,round(l*17))):
-            t=(j+rnd.uniform(.35,.95))/max(2,round(l*17))
-            a=punkt(n,e,min(t,.94))
+            teile.append((n,m,e,rnd.randint(-17,9)))
+    for n,m,e,fg in sorted(teile,key=lambda v:v[3]):
+        l=math.hypot(m[0]-n[0],m[1]-n[1])+math.hypot(e[0]-m[0],e[1]-m[1])
+        zahl=max(2,round(l*19))
+        for j in range(zahl):
+            t=min((j+rnd.uniform(.2,1.))/zahl,.95)
+            v,w=(n,m) if t<.5 else (m,e)
+            a=punkt(v,w,(t%.5)*2)
+            ll=max(1e-6,math.hypot(w[0]-v[0],w[1]-v[1])); rx,ry=(w[0]-v[0])/ll,(w[1]-v[1])/ll
             q=-1 if j%2 else 1
-            spanne=rnd.uniform(.045,.085)*(1.-.50*t)*min(1,l/.2)
-            b=(a[0]+spanne*(rx*.78-q*ry*.60),a[1]+spanne*(ry*.78+q*rx*.60))
-            nadeln(a,b,fg+rnd.randint(-6,5)+round(9*t),True)   # innen dunkel, aussen jüngere Nadeln
-        nadeln(n,e,fg,False)
+            spanne=rnd.uniform(.040,.125)*(1.-.45*t)*min(1,l/.2)
+            auf=rnd.uniform(.45,.85)
+            b=(a[0]+spanne*(rx*.72-q*ry*auf),a[1]+spanne*(ry*.72+q*rx*auf))
+            if .01<b[0]<.99 and .01<b[1]<.99:
+                nadeln(a,b,fg+rnd.randint(-8,6)+round(9*t),True)   # innen dunkel, aussen jüngere Nadeln
+        nadeln(n,m,fg,False); nadeln(m,e,fg+4,False)
     strich(basis,spitz,(94,83,56,255),.010)
     nadeln(punkt(basis,spitz,.40),spitz,8,False)
-    return bild.resize((256,256), Image.Resampling.LANCZOS)
+    # D1090: 512 statt 256 Bildpunkte je Zweig. Mit 3,5 mm je Bildpunkt verschmolzen die 2 mm dicken Nadeln zu gelochten Platten.
+    return bild.resize((512,512), Image.Resampling.LANCZOS)
 
 
 def main(ziel):
-    atlas=Image.new("RGBA",(1024,1024))
+    atlas=Image.new("RGBA",(2048,2048))
     for k in range(16):
-        atlas.paste(feld(874+k*23),(k%4*256,k//4*256))
-    atlas.save(ziel,format="WEBP",quality=90,alpha_quality=100,method=6)
+        atlas.paste(feld(874+k*23),(k%4*512,k//4*512))
+    atlas.save(ziel,format="WEBP",quality=85,alpha_quality=100,method=6)
 
 
 if __name__ == "__main__":

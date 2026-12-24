@@ -24,7 +24,8 @@ import { merke, NEUES_GEDAECHTNIS } from '../../src/bewohner/gedaechtnis.js';
 
 type Page = any;
 const { values: wahl } = parseArgs({ options: { fall: { type: 'string', default: 'erstes' }, dist: { type: 'string', default: 'dist' },
-  schalter: { type: 'string', default: 'bewohner=1' }, sekunden: { type: 'string', default: '270' } } });
+  schalter: { type: 'string', default: 'bewohner=1' }, sekunden: { type: 'string', default: '270' },
+  /** Nur diese Bewohner, für Fälle mit langem Weg (`bohlen`). */ wer: { type: 'string', default: '' } } });
 setTimeout(() => { console.log('NOTBREMSE'); process.exit(3); }, Number(wahl.sekunden) * 1000).unref();
 const ablage = '.cache/bilder/D864';
 mkdirSync(ablage, { recursive: true });
@@ -38,14 +39,14 @@ const stand = (uhr: number, ort: [number, number], g = NEUES_GEDAECHTNIS, mehr: 
 
 const { chromium } = await playwright();
 const server = await bereitstellen(wahl.dist, false, 0);
-const browser = await chromium.launch({ args: ['--disable-background-networking', '--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist',
-  // Bildzeit ohne den Takt des Bildschirms, sonst steht auf beiden Seiten 16,7 ms.
-  ...(wahl.fall === 'bildzeit' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] });
+const MESSEN = wahl.fall === 'bildzeit';
+const browser = await chromium.launch(MESSEN ? { headless: false, channel: 'chrome' }
+  : { args: ['--disable-background-networking', '--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist'] });
 const protokoll: string[] = [];
 const melde = (...t: unknown[]) => { const z = t.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); protokoll.push(z); console.log(z); };
 
 async function lade(s: Spielstand, schalter = wahl.schalter!): Promise<Page> {
-  const kontext = await browser.newContext({ viewport: { width: 1280, height: 720 }, storageState: { cookies: [], origins: [{
+  const kontext = await browser.newContext({ ...(MESSEN ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 720 } }), storageState: { cookies: [], origins: [{
     origin: server.ursprung, localStorage: [], indexedDB: [{ name: 'brachland', version: 1, stores: [{ name: 'spielstand', autoIncrement: false,
       indexes: [], records: S.map(key => ({ key, value: verpacke(s) })) }] }] }] } });
   kontext.setDefaultTimeout(30_000);
@@ -115,14 +116,19 @@ const wo = (seite: Page) => seite.evaluate(() => {
   const o = (window as any).__szene.children.find((k: any) => k.type === 'Object3D' && k.visible && Number.isFinite(k.children[0]?.rotation.y));
   return { x: o.position.x as number, z: o.position.z as number, gier: o.children[0].rotation.y as number };
 });
+/** Ein kurzer Schritt stellt die Figur in Blickrichtung der Kamera. Erst danach stimmt der Anfangsblick des Fahrers. */
+async function richteAus(s: Page): Promise<{ hier: [number, number]; blick: number }> {
+  await s.keyboard.down('w'); await s.waitForTimeout(350); await s.keyboard.up('w'); await s.waitForTimeout(500);
+  const p = await wo(s);
+  return { hier: [p.x, p.z], blick: p.gier };
+}
 /** Läuft den Weg mit der Tastatur ab und liest dabei mit, wie weit die Figur entfernt ist und was sie sagt. */
 async function mitgehen(s: Page, wer: string, weg: [number, number][], bild: string, hoechstens: number) {
-  // Nach einem Gespräch steht die Kamera anders als die Figur. Ein kurzer Schritt richtet sie aus.
-  await s.keyboard.down('w'); await s.waitForTimeout(350); await s.keyboard.up('w'); await s.waitForTimeout(500);
-  const p = await wo(s), punkte: [number, number][] = [[p.x, p.z], ...weg.filter(w => Math.hypot(w[0] - p.x, w[1] - p.z) > 4)];
+  // Nach einem Gespräch steht die Kamera anders als die Figur.
+  const { hier, blick } = await richteAus(s), punkte = [hier, ...weg.filter(w => Math.hypot(w[0] - hier[0], w[1] - hier[1]) > 4)];
   const gesagt: string[] = [], ab: number[] = [];
   let fertig = false;
-  const lauf = laufeBrowserSpielweg(s, { blick: p.gier, punkte }, { zeitlimitMs: 90_000, abweichungM: 5,
+  const lauf = laufeBrowserSpielweg(s, { blick, punkte }, { zeitlimitMs: 90_000, abweichungM: 5,
     beiPause: async () => { await s.waitForTimeout(600); await s.keyboard.press('Escape'); } }).then((b: any) => { fertig = true; return b; });
   // Nach der Ankunft noch gut zehn Sekunden zuhören: Der Abschied kommt am Ende des Wegs.
   for (let i = 0, rest = 26; rest > 0; i++) {
@@ -332,13 +338,29 @@ const FAELLE: Record<string, () => Promise<void>> = {
     const zustand = (s: Page) => s.evaluate(() => {
       const o = (window as any).__szene.children.find((k: any) => k.type === 'Object3D' && k.visible && Number.isFinite(k.children[0]?.rotation.y));
       const zeig = (q: string) => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length).map(e => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 60));
-      return { x: +o.position.x.toFixed(2), y: +o.position.y.toFixed(2), z: +o.position.z.toFixed(2), kampf: zeig('[data-kampf]').length, fenster: zeig('[role="dialog"], [role="alertdialog"]') };
+      return { x: +o.position.x.toFixed(2), y: +o.position.y.toFixed(2), z: +o.position.z.toFixed(2), kampf: zeig('[data-kampf]').length, fenster: zeig('[role="dialog"]:not([inert] *), [role="alertdialog"]:not([inert] *)') };
     });
     const punkte: [number, number][] = [[-763, 585], [-801, 585], [-811, 595]];
     let fest = 0, laeufe = 0;
-    for (const schalter of ['bewohner=1', 'stueck=1&tierfein=1', 'bewohner=1', 'stueck=1&tierfein=1', 'bewohner=1', 'stueck=1&tierfein=1']) {
+    for (const schalter of ['bewohner=1', 'stueck=1&tierfein=1']) {
       const s = await lade(stand(.42, punkte[0], NEUES_GEDAECHTNIS, { fragmente: alle }), schalter);
-      const r: any = await laufeBrowserSpielweg(s, { punkte, blick: Math.PI / 2 }, { zeitlimitMs: 25_000, pausenlimitMs: 6000 });
+      const { hier, blick } = await richteAus(s);
+      await s.evaluate(() => {
+        const w = window as any, o = w.__szene.children.find((k: any) => k.type === 'Object3D' && k.visible && Number.isFinite(k.children[0]?.rotation.y));
+        w.__spur = []; const f = (t: number) => { w.__spur.push([t, o.position.x, o.position.z, document.querySelector('[role="dialog"]:not([inert] *)') ? 1 : 0]); requestAnimationFrame(f); }; requestAnimationFrame(f);
+      });
+      const r: any = await laufeBrowserSpielweg(s, { punkte: [hier, ...punkte.slice(1)], blick }, { zeitlimitMs: 25_000, pausenlimitMs: 6000,
+        beiPause: async () => { await s.waitForTimeout(500); await s.keyboard.press('Escape'); } });
+      // Wo geht es am langsamsten? Der Streckenfahrer nennt weniger als 1,35 m in 0,9 s ein Stehenbleiben.
+      const spur: [number, number, number, number][] = await s.evaluate(() => (window as any).__spur);
+      let langsam = [9, 0, 0];
+      for (let i = 0, j = 0; i < spur.length; i++) {
+        while (j < spur.length && spur[j][0] - spur[i][0] < 900) j++;
+        if (j === spur.length || spur.slice(i, j).some(q => q[3])) continue;
+        const w = Math.hypot(spur[j][1] - spur[i][1], spur[j][2] - spur[i][2]);
+        if (spur[i][1] < -765 && spur[i][1] > -800 && w < langsam[0]) langsam = [w, spur[i][1], spur[i][2]];
+      }
+      melde('  langsamste 0,9 s zwischen x -765 und -800:', langsam.map(q => +q.toFixed(2)));
       laeufe++;
       const z = await zustand(s);
       melde('Lauf', schalter, r.fertig ? 'fertig' : r.fehler, z, 'Pausen', r.pausen?.length ?? 0);
@@ -352,6 +374,17 @@ const FAELLE: Record<string, () => Promise<void>> = {
       }
       await s.context().close();
     }
+    // Genau die Linie des Streckenfahrers: Blick nach Westen, z fest, W gehalten, ohne nachzulenken.
+    for (const z of [585]) {
+      const s = await lade(stand(.42, [-783, z]), `bewohner=0&absetzen=-783,${z},90`); await s.waitForTimeout(3000);
+      await s.evaluate(() => { const w = window as any, o = w.__szene.children.find((k: any) => k.type === 'Object3D' && k.visible && Number.isFinite(k.children[0]?.rotation.y));
+        w.__spur = []; const f = (t: number) => { w.__spur.push([t, o.position.x, o.position.y, o.position.z]); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+      await s.keyboard.down('w'); await s.waitForTimeout(7000); await s.keyboard.up('w');
+      const spur: number[][] = await s.evaluate(() => (window as any).__spur), takt = spur.filter((q, i) => i && Math.floor(q[0] / 200) !== Math.floor(spur[i - 1][0] / 200));
+      melde('Gerade nach Westen, z', z, 'je 0,2 s x/y:', takt.map(q => q[1].toFixed(2) + '/' + q[2].toFixed(2)).join(' '));
+      melde('  am Ende', spur.at(-1)!.slice(1).map(q => +q.toFixed(2)), 'steilste 0,2 s', Math.max(...takt.slice(1).map((q, i) => (q[2] - takt[i][2]) / Math.max(.01, Math.hypot(q[1] - takt[i][1], q[3] - takt[i][3])))).toFixed(2));
+      await s.screenshot({ path: `${ablage}/linie-${z}.png` }); await s.context().close();
+    }
     for (const ort of [[-789.5, 585], [-790.79, 588.47]] as [number, number][]) {
       const s = await lade(stand(.42, ort, NEUES_GEDAECHTNIS, { fragmente: alle }), 'bewohner=1'), wege: number[] = [];
       for (const t of ['w', 's', 'a', 'd']) { const v = await zustand(s); await s.keyboard.down(t); await s.waitForTimeout(1200); await s.keyboard.up(t); const n = await zustand(s); wege.push(+Math.hypot(n.x - v.x, n.z - v.z).toFixed(1)); }
@@ -360,6 +393,44 @@ const FAELLE: Record<string, () => Promise<void>> = {
       await s.context().close();
     }
     assert.equal(fest, 0, 'aus eigener Kraft nicht wegzukommen');
+  },
+  /**
+   * D1080: Gehen Magd, Alte und Bursche über die Bohlen und nicht daneben? Jedes Bild: seitlicher Abstand von der Mitte des
+   * Stegs und Höhe des Fußpunkts über seiner Oberseite. Dazu der ganze Heimweg mit den eigenen Modellen (`?heldfein=1`, D929).
+   */
+  async bohlen() {
+    const { STEG } = await import('../../src/world/bachsteg.js');
+    for (const [wer, uhr] of [['dorf-magd', .84], ['dorf-alte', .788], ['dorf-bursche', .848]] as [string, number][]) {
+      if (wahl.wer && !wahl.wer.split(',').includes(wer)) continue;
+      // Mit Vorlauf: Magd und Alte sind wenige Sekunden nach dem Aufbruch über dem Wasser. Alte und Bursche gehen von ihren Plätzen am Bach los, solange der Wolf nicht entschieden ist.
+      const s = await lade(stand(uhr, [STEG.x + 5, STEG.z + 5], kennt('mulde-zugesagt'), { auftraege: { [STUECK.auftrag.id]: 'angenommen' } }), 'stueck=1&tierfein=1&heldfein=1');
+      await s.evaluate(({ wer, STEG }: any) => {
+        const w = window as any, g = w.__szene.getObjectByName('bewohner:' + wer), l: number[][] = w.__steg = [];
+        let vor: number[] | null = null; w.__sprung = 0; w.__zeit = performance.now();
+        const f = () => {
+          const e = g.matrixWorld.elements, x = e[12] - STEG.x, z = e[14] - STEG.z, laengs = x * STEG.dx + z * STEG.dz, quer = x * STEG.dz - z * STEG.dx, t = performance.now();
+          if (g.visible && Math.abs(laengs) < STEG.lang / 2 + .6 && Math.abs(quer) < 4) l.push([laengs, quer, e[13], t]);
+          if (g.visible && vor) w.__sprung = Math.max(w.__sprung, Math.hypot(e[12] - vor[0], e[14] - vor[1]) - 3 * (t - vor[2]) / 1000);
+          vor = g.visible ? [e[12], e[14], t] : null; w.__da = g.visible; requestAnimationFrame(f);
+        }; f();
+      }, { wer, STEG });
+      let bild = false;
+      for (let i = 0; i < 760; i++) {
+        await s.waitForTimeout(250);
+        const [mitten, da, n] = await s.evaluate((lang: number) => { const w = window as any, x = w.__steg.at(-1); return [!!x && Math.abs(x[0]) < lang / 3, w.__da, w.__steg.length]; }, STEG.lang) as [boolean, boolean, number];
+        if (mitten && !bild) { bild = true; await s.screenshot({ path: `${ablage}/bohlen-${wer}.png` }); }
+        if (n && !da) break;
+      }
+      const { l, sprung, ende } = await s.evaluate((n: string) => { const w = window as any, e = w.__szene.getObjectByName('bewohner:' + n).matrixWorld.elements; return { l: w.__steg, sprung: w.__sprung, ende: [w.__da, e[12], e[14]] }; }, wer) as { l: number[][]; sprung: number; ende: [boolean, number, number] };
+      const drauf = l.filter(x => Math.abs(x[0]) < STEG.lang / 2);
+      assert(drauf.length > 5, wer + ' war nie auf Höhe der Bohlen');
+      const quer = drauf.map(x => Math.abs(x[1])), hoch = drauf.map(x => x[2]);
+      melde(wer, 'Bilder', drauf.length, 'seitlich höchstens', Math.max(...quer).toFixed(2), 'm (halbe Breite', (STEG.breit + STEG.fuge / 2).toFixed(2) + ')', 'Fußhöhe', Math.min(...hoch).toFixed(2), 'bis', Math.max(...hoch).toFixed(2),
+        'größter Sprung über 3 m/s hinaus', sprung.toFixed(2), 'Ende', ende.map(x => typeof x === 'number' ? +x.toFixed(1) : x));
+      assert(Math.max(...quer) < STEG.breit + STEG.fuge / 2, wer + ' geht neben den Bohlen');
+      assert(!ende[0] && Math.hypot(ende[1] + 6.5, ende[2] - 81) < 3, wer + ' verschwindet nicht an der Tür');
+      await s.context().close();
+    }
   },
   /** Bildpaar D878: derselbe Abend am Bach, `--dist` entscheidet über vorher oder nachher. */
   async bildpaar() {
@@ -426,19 +497,33 @@ const FAELLE: Record<string, () => Promise<void>> = {
     assert.equal(await hoere(s), 'morgen-tragen'); await s.keyboard.press('Escape'); await dialogVon(s).waitFor({ state: 'hidden' });
     await mitgehen(s, FIGUR, MAGD.geleit!.weg.map(m), 'nebenher', 4);
   },
-  /** Bildzeit mit und ohne Schalter, gleiche Stelle, gleiche Blickrichtung, abwechselnd. */
+  /**
+   * Bildzeit am Bach nach D1061: Chrome im sichtbaren Fenster mit Bildschirmtakt, es zählt das Mittel. Auf die Leute zu und dann
+   * vor ihnen stehen, unter `klartag`. `ohne`: kein Bewohner; `leute`: das Stück; `wolf`: dazu der gereinigte Wolf, alle bei ihm.
+   */
   async bildzeit() {
-    const werte: Record<string, number[]> = { aus: [], an: [] };
-    for (const art of ['aus', 'an', 'aus', 'an']) {
-      const s = await lade(stand(.27, [-52, 8], kennt()), art === 'an' ? wahl.schalter! : 'bewohner=0');
-      await s.waitForTimeout(9000);
-      const z: number[] = await s.evaluate(() => new Promise(ok => { const t: number[] = []; let v = performance.now();
-        const f = (n: number) => { t.push(n - v); v = n; if (t.length < 900) requestAnimationFrame(f); else ok(t.slice(1)); }; requestAnimationFrame(f); }));
-      z.sort((a, b) => a - b); werte[art].push(z[z.length >> 1], z[Math.floor(z.length * .95)]);
-      melde('Bildzeit', art, 'Median', z[z.length >> 1].toFixed(1), 'ms, 95 %', z[Math.floor(z.length * .95)].toFixed(1), 'ms');
-      if (werte[art].length === 2) await s.screenshot({ path: `${ablage}/schalter-${art}.png` });
+    // @ts-expect-error Reines JavaScript.
+    const { strom, stromText } = await import('./pw.mjs');
+    const alle = { fragmente: ['eimer-am-becken'], auftraege: { [STUECK.auftrag.id]: 'angenommen' as const } };
+    const arten: Record<string, [string, Partial<Spielstand>]> = { ohne: ['bewohner=0', { fragmente: alle.fragmente }], leute: ['stueck=1&tierfein=1', alle],
+      wolf: ['stueck=1&tierfein=1', { ...alle, gereinigt: [STUECK.wolf.id] }] };
+    const punkte: [number, number][] = [[-108, 67], [-90, 52], [-72, 38]], namen = Object.keys(arten), summe: Record<string, number[]> = {};
+    for (const art of [...namen, ...namen.reverse()]) {
+      const [schalter, mehr] = arten[art], s = await lade(stand(.42, punkte[0], kennt('mulde-zugesagt'), mehr), schalter + '&stimmung=klartag');
+      await s.bringToFront(); await s.waitForTimeout(12_000);
+      await s.evaluate(() => { const w = window as any; w.__verdeckt = document.hidden; document.addEventListener('visibilitychange', () => { w.__verdeckt = true; });
+        w.__t = []; const f = (n: number) => { w.__t.push(n); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+      const zeiten = async () => { const t: number[] = await s.evaluate(() => (window as any).__t.splice(0)), d = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b); return [d.reduce((a, b) => a + b, 0) / d.length, d[Math.floor(d.length * .95)]]; };
+      const { hier, blick } = await richteAus(s);
+      const r: any = await laufeBrowserSpielweg(s, { punkte: [hier, ...punkte.slice(1)], blick }, { zeitlimitMs: 40_000, pausenlimitMs: 6000 });
+      const gang = await zeiten(); await s.waitForTimeout(8000); const steht = await zeiten();
+      assert(!await s.evaluate(() => (window as any).__verdeckt), 'Fenster verdeckt, Lauf ungültig');
+      melde('Bildzeit', art, r.fertig ? '' : JSON.stringify(r.fehler), 'im Gang Mittel', gang[0].toFixed(1), 'ms, 95 %', gang[1].toFixed(1), '| im Stand', steht[0].toFixed(1), 'ms, 95 %', steht[1].toFixed(1), '|', stromText(strom()));
+      (summe[art] ??= []).push(gang[0], steht[0]);
+      if (summe[art].length === 2) await s.screenshot({ path: `${ablage}/bildzeit-${art}.png` });
       await s.context().close();
     }
+    melde('Mittel Gang/Stand je Lauf', summe);
   },
 };
 let fehler = 0;

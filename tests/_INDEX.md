@@ -253,6 +253,10 @@ owns: *.test.ts
 | `muldenhang.test.ts` | D755: Westhang der Felsmulde verbuscht, Mulde und Wege bleiben frei, gleicher Seed gleicher Hang. |
 | `bachplatz.test.ts` | D1081: Bett und Spiegel am Bachplatz, freie Plätze der Figuren, Lagen der Steine und des Zauns; D1082: Wasserkante endet im Ufer, nicht in der Luft; D1083: Bodennetz und Höhenfunktion stimmen neben dem Bett überein. |
 | `ankunftsblende.test.ts` | D1084: Blende bleibt zu, solange Boden oder Aufsätze fehlen, hält Mindest- und Höchstzeit, ein zweiter Sprung beginnt von vorn. |
+| `feldblumen.test.ts` | D1085: Höhe, Netz und Dreieckszahl der sechs Wiesenblumen, gleicher Umriss in beiden Stufen. |
+| `wegsaum.test.ts` | D1086: Querprofil am Bach mit `?wegsaum=1`: Decke frei, Kante licht, Trittgras nach einem Meter fast geschlossen. |
+| `flaechenbild.test.ts` | D1089–D1093: Behebungen sind Vorgabe, Dächer nie violett, Fichtennadel breiter als ein Bildpunkt, Gras auf Lichtungen geschlossen. |
+| `ruecklicht.test.ts` | D1087: Mischung zwischen Stützzeiten, Feld des Zielbilds bleibt, Felsmulde deckt den ganzen Tag ab. |
 | `bachsteg.test.ts` | D1080: Bohlen liegen über dem Gelände, flache Stufe, Netze geschlossen und nach außen. |
 | `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
 | `sonnenlauf.test.ts` | D758: Sonne läuft von Ost über Süd nach West, trifft das freigegebene Tageslicht um 0,39, Licht springt nur im Dunkeln. |
@@ -286,6 +290,7 @@ owns: *.test.ts
 | `enden.test.ts` | D801 · Schalter, Schwelle, beide Wege durch beide Regionen, Vollenden und Übernehmen nie zugleich, nie stehen alle Enden zu. |
 | `auftragsbestand.test.ts` | D804 · Jeder Tierauftrag gegen den echten Bestand beider Karten, Vorbedingungen ohne Kreis, Aufnahmebrücke. |
 | `ortsEingabe.test.ts` | D606 · Öffnen, Fokus, Belegung, Fundvorrang und Halten von Ortstasten mit simuliertem Pad. |
+| `eingabeart.test.ts` | D831 · Hinweise im Kampf folgen Pad oder Tastatur. |
 | `oental-saal.test.ts` | D606 · Wegbeschreibung, Zugang von der Zufahrt und Auftrag vor und nach der Rast prüfen. |
 | `wasserhimmel.test.ts` | D643 · Alle sechs Ansichten und alle Filterstufen mit aktuellem Licht, stabilen Ressourcen und Aufräumen. |
 | `wasserlot.test.ts` | D606 · Uferlinie, Sohlen- und Wattiefe in zwei Armen des Wehrbachs aus der Referenzgeometrie prüfen. |

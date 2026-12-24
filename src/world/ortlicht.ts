@@ -3,7 +3,8 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useLoader } from '@react-three/fiber';
 import type { Bauwerk } from './bauwerke.js';
-import { FELSLAUB_AN, KRONENLICHT_AN } from './echt.js';
+import { FELSLAUB_AN, KRONENLICHT_AN, RUECKSTRAHL_AN } from './echt.js';
+import { Rueckstrahlung } from './ruecklicht.js';
 
 import { dekodiereOrtlicht, type Lichtfeld } from './regionslicht.js';
 
@@ -52,9 +53,27 @@ export function meldeOrtsraum(raum: THREE.Box3): () => void {
   return () => { raeume.delete(raum); };
 }
 
+class Rohlader extends THREE.FileLoader {
+  constructor(m?: THREE.LoadingManager) { super(m); this.setResponseType('arraybuffer'); }
+}
+/** D1087: je Lichtfeld eine Mischung; Bauten, Boden und Pflanzen eines Orts teilen sie. */
+const rueckstrahlungen = new Map<Lichtfeld, Rueckstrahlung>();
+/** Einmal je Bild mit der normierten Richtung zur Lichtquelle. */
+export function stelleRuecklicht(richtung: THREE.Vector3): void {
+  for (const r of rueckstrahlungen.values()) r.stelle(richtung);
+}
+
 export function useOrtlicht(b: Bauwerk, hoehe: number) {
   const [feld] = useLoader(Lichtlader, aktiv && b.ortlicht
     ? [`/${b.ordner}/${b.name}-ortlicht.bin?v=${b.ortlicht}`] : []);
+  const [stuetzen] = useLoader(Rohlader, RUECKSTRAHL_AN && aktiv && b.ortlicht && b.rueckstrahl
+    ? [`/${b.ordner}/${b.name}-rueckstrahl.bin?v=${b.rueckstrahl}`] : []) as (ArrayBuffer | undefined)[];
+  const rueck = useMemo(() => {
+    if (!feld || !stuetzen) return undefined;
+    let r = rueckstrahlungen.get(feld);
+    if (!r) rueckstrahlungen.set(feld, r = new Rueckstrahlung(stuetzen, feld.reflex, feld.sonne));
+    return r;
+  }, [feld, stuetzen]);
   useEffect(() => {
     if (!feld) return;
     const start = feld.start.clone().add(new THREE.Vector3(b.ursprung.x, hoehe, b.ursprung.z));
@@ -69,9 +88,9 @@ export function useOrtlicht(b: Bauwerk, hoehe: number) {
       sh.uniforms.uLichtStart = { value: feld.start.clone().add(new THREE.Vector3(b.ursprung.x, hoehe, b.ursprung.z)) };
       sh.uniforms.uLichtSchritt = { value: feld.schritt };
       sh.uniforms.uLichtMasse = { value: feld.masse };
-      sh.uniforms.uLichtSonne = { value: feld.sonne };
+      sh.uniforms.uLichtSonne = rueck?.sonne ?? { value: feld.sonne };
       sh.uniforms.uLichtHimmel = { value: feld.himmel };
-      sh.uniforms.uLichtReflex = { value: feld.reflex };
+      sh.uniforms.uLichtReflex = rueck?.karte ?? { value: feld.reflex };
       if (art === 'halm' && FELSLAUB_AN) sh.fragmentShader = mitDurchlicht(sh.fragmentShader);
       sh.fragmentShader = `
         uniform highp sampler3D uLichtHimmel, uLichtReflex;
@@ -105,8 +124,12 @@ export function useOrtlicht(b: Bauwerk, hoehe: number) {
         #endif
         reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, streulicht, ortAnteil);
         reflectedLight.indirectSpecular *= mix(1., ortHimmel.a, .75 * ortAnteil);
+        ${RUECKSTRAHL_AN && (art === 'blatt' || art === 'halm') ? `
+          // D1087: Im Laub verdecken Nachbarblätter und Mauer den gespiegelten Himmel; sonst flimmern im Schatten helle Punkte.
+          // Flach gesehen spiegelte ein Blatt sonst den hellen Himmel hinter der Mauer, an der es wächst.
+          reflectedLight.indirectSpecular *= mix(1., ortHimmel.a * smoothstep(.0, .5, abs(dot(normal, normalize(vViewPosition)))), ortAnteil);` : ''}
         #include <aomap_fragment>
       `);
     };
-  }), [feld, b, hoehe]);
+  }), [feld, rueck, b, hoehe]);
 }

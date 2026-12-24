@@ -15,6 +15,8 @@ owns: *.ts, *.tsx
 |---|---|---|
 | Felskammer, Nagelfluh oder Geröll ändern | `world/biberklause.ts`, `world/felsoberflaeche.ts`, `world/lesesteine.ts` | `engine/` |
 | Eine Farbe ändern, egal wo sie steht | `world/palette.ts` | alles andere |
+| Welche Tasten die Kampfhinweise zeigen, Pad oder Tastatur (D831) | `ui/eingabeart.ts` → `ui/Kampfanzeige.tsx`, `ui/Sudflasche.tsx`; `../tests/eingabeart.test.ts` | `engine/` |
+| Schriftprobe hinter `?schrift=linie` (D830) | `ui/schrift.ts`, `ui/schrift.css` | `engine/` |
 | Wie eine Figur zwischen Clips wechselt, geht, sich neigt, dreht, schaut, auf Treffer antwortet, die Füsse setzt (D457) | `figur/laufzeit.ts` → das reine Modul daneben (`inertial`, `kette`, `fortbewegung`, `fussboden`, `trefferantwort`) → `../content/figurlaufzeit.json` | `kampf/echtzeit.ts` (Regeln bleiben), `spieler/tempo.ts` (Tempo bleibt) |
 | Wie die Spielfigur geht, läuft, sprintet (drei Gangclips nach Tempo), springt, in die Landung rollt und im Stand wendet (D461) | `figur/fortbewegung.ts` `gangStufen`, `figur/sprung.ts`, `figur/wende.ts`, `figur/landung.ts` → `scenes/RegionsSzene.tsx` `SpielerFigur` → `../content/figurlaufzeit.json` (`gang.stufen`, `sprung`, `wenden`, `landung`) | `../content/bewegung.json` (Tempi, Sprung bleiben), `../tools/waffenclips.py` (Clips bleiben), Gegner und Bewohner (`Walk`) |
 | Wie Tiere und Gegner sich über ihren Clips bewegen: Vierbeiner am Hang (Rumpf je Beinpaar), Gang nach gemessenem Cliptempo, Ansage des Angriffs am Körper, Taumeln, Schütteln, Abgang, Aufgabe; Landung der Spielfigur (D458) | `figur/vierbeiner.ts`, `figur/ansage.ts`, `figur/landung.ts` → `kampf/Kampfplatz.tsx` `zeichnePuppe`/`spieleRigFein` → `../content/figurgegner.json` | Regeln (`kampf/echtzeit.ts` — Phasen und Zeiten werden nur gelesen), Clips (`../tools/kampftierbau.py`, `../tools/waffenclips.py`) |
@@ -95,6 +97,8 @@ owns: *.ts, *.tsx
 | `spiel/wiederaufnahme.ts` | D608 · Bindet Reiseabsicht, Schreibfreigabe und Wiederaufnahme an Platz und Dokument. |
 | `spiel/regentenprotokoll.ts` | D609 · Das erste Protokoll am Wehr nach Heilung und Ansprache freigeben. |
 | `ui/ortsEingabe.ts` | D606 · Ortsfenster mit Tastatur und Controller öffnen, bedienen und den Fokus zurückgeben. |
+| `ui/eingabeart.ts` | D831 · Zuletzt benutztes Gerät; Kampfhinweise in Pad- oder Tastaturnamen. |
+| `ui/schrift.ts` | D830 · Schaltet die Schriftprobe `?schrift=linie` ein. |
 | `spiel/lehrstrecke.ts` | D604 · Start am Talweg und erster Satz der Magd aus den geprüften Streckendaten. |
 | `spiel/fahlmoos-einstieg.ts` | D611 · Weg zum Torfstadel nach bestätigter Ankunft. |
 | `spiel/fahlmoos-heilweg.ts` | D613 · Hinterauer und Gelege, alter Siegschlüssel bei der Abholung. |
@@ -287,7 +291,7 @@ owns: *.ts, *.tsx
 | `figur/clipmarken.ts` | D457: Leser für die Clipmarken von D456 (`../content/clipmarken.json`, Schema `Clipmarken`) → `einstieg`, `kettenpose` (`kette`), `halt` in Clipsekunden; ohne Datei oder Clip leer, Unbekanntes wird übergangen. Kein zweites Schema |
 | `figur/ebenen.ts` | D457: `Rigplan` (Becken, Wirbel, Hals, Kopf, Beine — `RIG_MENSCH` für Hauptfigur und menschliche Gegner; Vierbeiner bringen einen Plan mit vier Beinen), `nachfahren`, `teileSpuren` — Ober-/Unterkörper nach Knochenbaum, rein über Namen |
 | `figur/fussboden.ts` | D457: Geometrie zu D214 — `bodenNormale`/`begrenzeNormale` (Sohle auf die Fläche, höchstens 22°), `fuehreStandfuss` (hält den stehenden Fuss in der Welt, löst ab `haltMax`, fasst neu ohne Sprung), `beckenSenkung`, `zweiGelenk` (Kosinussatz) |
-| `figur/niederlage.ts` | D951: Wer fällt, liegt am Boden — `findeLiegende` (Auflagepunkte am Skelett), `legeAufBoden` (nach dem Clip `Death`: mit dem Hang neigen, Schultern und Fersen ausgleichen, sinken, bis der Leib aufliegt, Arme an den Boden). Spielfigur (`scenes/RegionsSzene.tsx`) und menschliche Gegner (`kampf/Kampfplatz.tsx`) |
+| `figur/niederlage.ts` | D951: Wer fällt, liegt am Boden — `findeLiegende` (Auflagepunkte am Skelett, seit D956 die äussersten Hautpunkte jeder Gestalt, einmal je Netz gemessen), `legeAufBoden` (nach dem Clip `Death`: mit dem Hang neigen, Schultern und Fersen ausgleichen, sinken, bis der Leib aufliegt, Arme an den Boden). Spielfigur (`scenes/RegionsSzene.tsx`) und menschliche Gegner (`kampf/Kampfplatz.tsx`) |
 | `figur/fortbewegung.ts` | D457: `natuerlichesTempo`/`standMitte` (Tempo und Phase eines Gangclips aus der Fussbahn), `gangMischung` (Gehen/Rennen nach Tempo, Faktor auf Schrittfrequenz und Schrittweite verteilt, `gleiten` beziffert den Rest), `kurvenNeigung`, `schubNeigung`, `drehSchritt` (Kopf → Schultern → Hüfte), `blickWinkel` (Grenzen, aufgeben), `atemSchritt`. Liest das Tempo nur — Spielwert bleibt `spieler/tempo.ts`. **D461:** `sohlenpunkte`/`aufstandsTempo`/`kontaktMitte` (Tempo und Kontaktmitte am Aufstandspunkt — Fersenkante oder Ballen — statt an der Knöchelbahn; für Clips, die abrollen), `gangStufen` (mehrere Gangarten aufsteigend, je zwei Nachbarn gemischt: Gang / Laufschritt / Sprint), `drehSchritt` mit `Standdrehung` (Hüfte hält im freien Stand, Rumpf und Kopf drehen zum Blick; danach holt sie ohne Sprung auf) |
 | `figur/trefferantwort.ts` | D457: Kippung der Spielfigur bei erlittenem Treffer nach Richtung (vom Angreifer weg) und Schaden, schwingt aus; additiv über dem Clip, die Regel bleibt unberührt |
 | `figur/feder.ts` | D457: `federSchritt` (kritisch gedämpft, Halbwertszeit) und `schwingSchritt` (gedämpfte Schwingung) in geschlossener Lösung — unabhängig von der Bildrate; `falte`, `klemme` |
@@ -401,6 +405,7 @@ owns: *.ts, *.tsx
 | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
 | `world/wehrsaum.ts` | D568 stellt Seggengruppen auf die Böschung. |
 | `world/ortlicht.ts` | D565 lädt je registriertem Ort zwei Lichtfelder für indirektes Himmels- und Sonnenlicht an Bauten und Boden. Vergleich mit `?ortlicht=0` |
+| `world/ruecklicht.ts` | D1087: mischt aus den Stützzeiten von `tools/ruecklicht.ts` die Rückstrahlung besonnter Flächen für den aktuellen Sonnenstand (`?rueckstrahl=1`). |
 | `world/laubstreu.ts` | D742: Umriss, Rippen und Farbwechsel des Falllaubs in Zielbild-Orten; Flächen aus `tools/laubstreu.ts` |
 | `world/regionslicht.ts` | D567 liest das gemeinsame Binärformat und packt Himmelslicht und Sonnenreflexe der aktuellen Karte in eine 3D-Textur. |
 | `world/feldwegrelief.ts` | Standortfeste Höhe von Fahrspuren, Rücken und Schultern auf unbefestigten Feldwegen. |
@@ -425,6 +430,7 @@ owns: *.ts, *.tsx
 | `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |
 | `scenes/Hausnahschicht.tsx` | D759: zeichnet die nächsten 140 Fenster samt Läden bis 32 m als drei `InstancedMesh`. |
 | `world/margeriten.ts` | D755: Margeriten und Schafgarbe in der Felsmulde (`?muldenstoff=1`). |
+| `world/feldblumen.ts` | D1085: sechs Wiesenblumen in wirklichem Maß statt der Kegelblumen, je Art eine nahe und eine ferne Stufe (`?feldblumen=1`). |
 | `world/szenenprops.ts` | D232: `propsWieSzene` — Props mit Seed 1, Höhenfeld und Freihaltung der Bauwerke, genau wie die Szene. Werkzeuge und Messkameras nutzen diese Funktion statt `verteileProps` direkt |
 | `world/strassengehoelz.ts` | Versetzt vorhandene regionale Sträucher und Jungbäume in offene Straßenbankette. Schützt Fahrspur, Zugänge, Torf, Steilhänge und belegte Stammplätze. |
 | `world/streuung.ts` | Nahfeld-Streuschicht: deterministische Steine und Äste im 22-m-Umkreis, beim Gehen nachgezogen. Antwort auf „0 Props im 10-m-Umkreis“. D366: die Grasbüschel (sechs breite gebogene Halme, D121/D336, Hof-Vorfeldhorste D308ff.) sind entfernt — Gras trägt nur noch der Grasteppich. |

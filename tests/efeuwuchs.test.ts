@@ -58,4 +58,18 @@ const inFenster = karten.filter(k => {
 });
 assert.ok(karten.length > 500, `zu wenig Karten (${karten.length})`);
 assert.equal(inFenster.length, 0, `${inFenster.length} Karten ragen in Fenster`);
+// D1088: Aus einer Hausecke steht unten ein dichter Teppich ab der Ecke, nur an der Ecke selbst steigt ein Trieb bis unter die Traufe.
+for (const seite of [-1, 1] as const) {
+  const nah = (u: number) => seite < 0 ? u : 4 - u;
+  let hochEcke = 0, hochFern = 0;
+  for (let saat = 1; saat <= 30; saat++) {
+    const { knoten } = wachseEfeu({ laenge: 4, bodenBei: () => 0, traufe: 6, oeffnungen: [], staerke: 1, ueberwaechst: true,
+      zufall: mulberry(saat * 53), ecke: { seite, stock: 2.7 } });
+    assert.ok(knoten.every(k => k.u >= .12 - 1e-9 && k.u <= 3.88 + 1e-9 && k.y <= 5.92 + 1e-9), 'Eckwuchs verlässt die Wand');
+    for (let u = .5; u < 3; u += .5) assert.ok(knoten.some(k => Math.abs(nah(k.u) - u) < .5 && k.y > .5 && k.y < 1.6), `Saat ${saat}: Lücke im Teppich bei ${u}`);
+    hochEcke += Math.max(...knoten.filter(k => nah(k.u) < 1.2).map(k => k.y)) / 30;
+    hochFern += Math.max(...knoten.filter(k => nah(k.u) > 2.6).map(k => k.y)) / 30;
+  }
+  assert.ok(hochEcke > 4 && hochFern < 3.6, `Ecke ${hochEcke.toFixed(1)} m, außen ${hochFern.toFixed(1)} m`);
+}
 console.log(`efeuwuchs: ${karten.length} Karten, keine im Fenster; ${pruefungen} Knoten geprüft, unten ${unten} / oben ${oben}`);

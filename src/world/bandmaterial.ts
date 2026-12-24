@@ -13,7 +13,7 @@
  * - `uv.y` ist die Strecke in Metern flussabwärts. Daraus laufen die Wellen.
  */
 import { FELDWEG_FERNE_GLSL, FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
-import { BACHPLATZ_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
+import { WEGSAUM_AN, BACHPLATZ_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
 import STAUWEHR_STROEMUNG from '../../content/stauwehr-stroemung.json';
 import WEG_SCANS from '../../public/material/weg-scans.json';
 import * as THREE from 'three';
@@ -879,6 +879,37 @@ ${mitStrassendetail ? /* glsl */ `
   return material;
 }
 
+/**
+ * D1086: Eine befestigte Decke läuft nicht aus, sie bricht. Außen liegt eine Handbreit bis eine Elle Splitt und Erde, darin
+ * einzelne Körner bis in die Narbe. Maße in Metern aus den Bildableitungen; in der Ferne mittelt die Filterbreite.
+ */
+const wegsaumGlsl = (mitScan: boolean) => /* glsl */ `
+  {
+    vec2 sOrt = vWeltPos.xz, sDx = dFdx(sOrt), sDy = dFdy(sOrt);
+    float sQx = dFdx(quer), sQy = dFdy(quer);
+    float sHalb = clamp(abs(sDx.x * sDy.y - sDx.y * sDy.x) / max(length(sQx * sDy - sQy * sDx), 1e-8), .5, 5.0);
+    float sPixel = max(length(sDx), length(sDy)), sRand = rand * sHalb;
+    if (vBelag.y <= .62 ${WEGBRACHE_AN ? '&& vBruchschicht < .5' : ''} && sRand < 1.1) {
+      float sBucht = bandRauschen(sOrt * 1.3 + 7.1), sEcke = bandRauschen(sOrt * 6.1), sKorn = bandRauschen(sOrt * 27.0);
+      float sKante = max(.09, .15 + .36 * smoothstep(.22, .80, sBucht) + .24 * (sEcke - .5) + .07 * (sKorn - .5));
+      float sDecke = smoothstep(-.010 - .6 * sPixel, .010 + .6 * sPixel, sRand - sKante);
+      vec3 sScan = ${mitScan ? 'nebenFarbe' : 'vec3(.5)'};
+      float sHell = clamp((dot(sScan, vec3(.299, .587, .114)) - .5) * 8.0, -.50, .62);
+      vec3 sErde = mix(vec3(.118, .092, .060), vec3(.074, .062, .040), sEcke);
+      vec3 sBett = mix(sErde, vec3(.176, .168, .150), clamp(.38 + .9 * sHell + .5 * (sKorn - .5), 0.0, 1.0)) * (1.0 + .45 * sHell);
+      // Unter der Bruchlippe liegt ein schmaler Schatten, auf der Decke angespülter Boden.
+      sBett *= 1.0 - .38 * (1.0 - smoothstep(0.0, .030, sKante - sRand)) * (1.0 - smoothstep(.012, .05, sPixel));
+      float sSpuelung = (1.0 - smoothstep(0.0, .16 + .55 * sBucht, sRand - sKante)) * smoothstep(.30, .72, .6 * sEcke + .4 * sKorn);
+      float sLage = smoothstep(-.12 - 3.0 * sPixel, .12 + 3.0 * sPixel, sRand / sKante - .46 + 1.0 * (sKorn - .5) + .7 * (sEcke - .5));
+      // Am Netzrand liegt nichts mehr, sonst zeichnet das Polygon eine gerade Kante.
+      sLage *= smoothstep(.005, .06 + sPixel, sRand);
+      diffuseColor.rgb = mix(sBett, mix(diffuseColor.rgb, sErde, .55 * sSpuelung), sDecke);
+      diffuseColor.a = mix(sLage, diffuseColor.a, sDecke);
+      ${mitScan ? 'wegNt = mix(mix(wegNt, nebenNt, .45), wegNt, sDecke);' : ''}
+    }
+  }
+`;
+
 let asphaltKorn: THREE.Texture | undefined;
 function ladeAsphaltKorn() {
   if (asphaltKorn) return asphaltKorn;
@@ -956,7 +987,7 @@ export function baueWegMaterial(moor = false, talwege = false, feldweghub = fals
 ${STRASSENPROFIL_AN ? `
   if (vBelag.z > 0.0 && vBelag.y < .30) randbreite = asphaltRandbreite(fleck);
 ` : ''}
-  diffuseColor.a *= smoothstep(0.0, randbreite, rand);
+  ${WEGSAUM_AN ? 'if (vBelag.y > .62) ' : ''}diffuseColor.a *= smoothstep(0.0, randbreite, rand);
 ${erdsaum ? `
   // Feuchte Mulden und nach innen verzahnte Erdkrümel am nicht befestigten Rand.
   float schlick = smoothstep(.33, .77, fleck * .62 + bandRauschen(vWeltPos.xz * 3.2) * .38);
@@ -970,7 +1001,7 @@ ${erdsaum ? `
   float randboden = deckeAlt * smoothstep(.57,.98,quer + .21*(fleck-.5)) * (.19 + .52*schlick);
   vec3 ablagerung = mix(vec3(.095,.076,.054),vec3(.075,.087,.051),schlick);
   diffuseColor.rgb = mix(diffuseColor.rgb,ablagerung,randboden);
-  diffuseColor.a *= 1.0 - randboden*.40;
+  ${WEGSAUM_AN ? '' : 'diffuseColor.a *= 1.0 - randboden*.40;'}
   ` : ''}
 ` : ''}
 ${scans ? `
@@ -1116,6 +1147,7 @@ ${WEGBRACHE_AN ? /* glsl */ `
   }
   ${scans ? 'if (wegR < .5) wegNt = mix(wegNt, nebenNt, strassenbruch.x);' : ''}
 ` : ''}
+${WEGSAUM_AN ? wegsaumGlsl(!!scans) : ''}
 `)
       .replace('#include <normal_fragment_maps>', scans ? `#include <normal_fragment_maps>
   {
@@ -1128,7 +1160,7 @@ ${WEGBRACHE_AN ? /* glsl */ `
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = substratNormale(normal, vViewPosition, strassenbruch.y' + (pfadsaum ? ' + pfadSpurtiefe' : '') + ', faceDirection);');
   };
 
-  material.customProgramCacheKey = () => 'brachland-weg-v3' + (feldweghub ? '-radrelief' : '') + (talwege ? '-talpfade' : moor ? '-moorpfade' : '') + (feldwegwuchs ? '-narbe' : '') + (scans ? '-scans' : '') + (erdsaum ? '-erdsaum' : '') + (WELTLOOK_AN ? '-deckschicht' : '')
+  material.customProgramCacheKey = () => 'brachland-weg-v3' + (WEGSAUM_AN ? '-saum' : '') + (feldweghub ? '-radrelief' : '') + (talwege ? '-talpfade' : moor ? '-moorpfade' : '') + (feldwegwuchs ? '-narbe' : '') + (scans ? '-scans' : '') + (erdsaum ? '-erdsaum' : '') + (WELTLOOK_AN ? '-deckschicht' : '')
     + (STRASSENVERFALL_AN ? '-verfall' : '') + (STRASSENPROFIL_AN ? '-profil' : '') + (WEGBRACHE_AN ? '-kollaps' : '');
   return material;
 }

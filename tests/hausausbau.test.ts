@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { trenneFeinteile } from '../src/world/hausindex.js';
-import { baueSchaulaube, laubentiefe, fensterGeometrie, fluegeltiefe, naechsteStrasse, ladenGeometrie, ladenMatrix, ziegelfarbe, FENSTER_BREITE, FENSTER_HOEHE, type Fensterplatz } from '../src/world/hausausbau.js';
+import { efeuEcke, baueSchaulaube, laubentiefe, fensterGeometrie, fluegeltiefe, naechsteStrasse, ladenGeometrie, ladenMatrix, ziegelfarbe, FENSTER_BREITE, FENSTER_HOEHE, type Fensterplatz } from '../src/world/hausausbau.js';
 
 for (const w of [0, 1, 2.4, 4]) {
   const n = [Math.sin(w), Math.cos(w)] as const, rechts = [n[1], -n[0]];
@@ -64,4 +64,15 @@ assert.ok(fluegeltiefe([[0, 0], [40, 0], [40, 12], [12, 12], [12, 39], [0, 39]])
   assert.deepEqual(nummern(koerper), [0, 2, 4]);
   assert.deepEqual(nummern(fein!), [1, 3]);
   assert.deepEqual([...fein!.getAttribute('position').array].slice(0, 9), [...eck.slice(9, 18)]);
+}
+{
+  // D1088: Efeu nimmt eine Außenecke an der Straßenseite, nie die einspringende, und meidet die Türwand bei Gleichstand.
+  const winkel = [[0, 0], [20, 0], [20, 8], [8, 8], [8, 20], [0, 20], [0, 0]] as [number, number][];
+  const ring = winkel, sued = (_: number, nz: number) => nz;
+  for (let i = 0; i < 9; i++) {
+    const c = efeuEcke(ring, sued, 0, i / 9), [x, z] = ring[c];
+    assert.ok(!(x === 8 && z === 8), 'nicht in den Winkel');
+    assert.ok(z === 20 || (x === 20 && z === 8), 'an einer Wand zur Straße');
+  }
+  assert.equal(efeuEcke([[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]], sued, 0, .3), -1, 'kein Efeu am Schuppen');
 }
