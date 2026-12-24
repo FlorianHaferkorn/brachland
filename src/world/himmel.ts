@@ -51,6 +51,8 @@ export interface HimmelWerte {
   hof: number;
   /** D203: Wolkenbedeckung 0…1; ohne Angabe `WOLKEN_VORGABE`. */
   wolken?: number;
+  /** D1070: 0 = gemalter Verlauf, 1 = Verlauf klarer Luft (`KLARVERLAUF`). */
+  klarverlauf?: number;
   /** D368: Luft der Stimmung; nur mit `?himmel=physik` gelesen. */
   atmosphaere?: Atmosphaere;
 }
@@ -60,6 +62,12 @@ export interface HimmelWerte {
  * den Vergleichskameras als Fläche; Soulframe-Himmel (ADR-0012) tragen fast immer Schichten.
  */
 export const WOLKEN_VORGABE = 0.45;
+
+/**
+ * D1070: Abfall vom Horizont zum Zenit je Farbkanal, `exp(-k · sin Höhe)`. Klare Luft streut Blau stärker, deshalb verliert der Himmel
+ * nach oben zuerst Rot. Angepasst an `rechneHimmel` mit `KLARLUFT` abseits der Sonne; `tests/klarluft.test.ts` prüft das nach.
+ */
+export const KLARVERLAUF = [6, 4, 2.25] as const;
 
 const VERTEX = /* glsl */ `
 varying vec3 vRichtung;
@@ -84,6 +92,7 @@ uniform vec3 sonnenrichtung;
 uniform float scheibe;
 uniform float hof;
 uniform float wolken;
+uniform float klarverlauf;
 uniform float uZeit;
 ${HOF_ZIELTREUE_AN ? 'uniform sampler2D uHofWolken;\nuniform float uHofWolkenAnteil;' : ''}
 varying vec3 vRichtung;
@@ -118,6 +127,8 @@ void main() {
   // Dunstband: nur die untersten Grad ueber dem Horizont, dafuer kraeftig.
   float band = exp(-max(h, 0.0) * 14.0);
   farbe = mix(farbe, dunst, band * 0.85);
+  // D1070: In klarer Luft wird der Himmel schon wenige Grad über dem Horizont blau.
+  farbe = mix(farbe, mix(zenit, horizont, exp(-vec3(${KLARVERLAUF.map(k => k.toFixed(2)).join(', ')}) * t)), klarverlauf);
 
   // Unterhalb des Horizonts bleibt alles Dunst — dort steht ohnehin Gelaende.
   farbe = mix(farbe, dunst, clamp(-h * 6.0, 0.0, 1.0));
@@ -276,6 +287,7 @@ uniform float uWolkenanteil, uWolkendrehung;`)
       scheibe: { value: w.scheibe },
       hof: { value: w.hof },
       wolken: { value: w.wolken ?? WOLKEN_VORGABE },
+      klarverlauf: { value: w.klarverlauf ?? 0 },
       uZeit: { value: 0 },
       ...(ortsfoto === 'klar' ? {
         uAlpenhimmel: { value: alpenhimmel }, uAlpenanteil: { value: 0 },
@@ -319,4 +331,5 @@ export function setzeHimmel(mesh: THREE.Mesh, w: HimmelWerte): void {
   u.scheibe.value = w.scheibe;
   u.hof.value = w.hof;
   u.wolken.value = w.wolken ?? WOLKEN_VORGABE;
+  u.klarverlauf.value = w.klarverlauf ?? 0;
 }

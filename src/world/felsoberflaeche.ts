@@ -1,12 +1,12 @@
 import * as THREE from 'three';
+import { ladeBild } from './bildspeicher.js';
 
 /** Der Nagelfluh an der Biber hat eingebettete Gerölle. Die übrigen Klippen
  * tragen die bestehende Felsaufnahme der Gelände-Palette. Maßangaben in Metern. */
 export function felsoberflaeche(art: 'nagelfluh' | 'felsband' | 'lesestein') {
-  const lader = new THREE.TextureLoader();
   const paar = art === 'nagelfluh' ? 'biberstein' : 'fels';
   function lade(kanal: string) {
-    const t = lader.load('/material/' + paar + '-' + kanal + '.webp');
+    const t = ladeBild('/material/' + paar + '-' + kanal + '.webp');
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 4;
     if (kanal === 'farbe') t.colorSpace = THREE.SRGBColorSpace;

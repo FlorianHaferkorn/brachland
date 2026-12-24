@@ -8,6 +8,7 @@ import { wildbegegnungsArt } from '../../src/kampf/gegnerregister.js';
 import { wildZustand } from '../../src/spiel/heilung.js';
 import { GEHEN } from '../../src/spieler/tempo.js';
 import { regentenAktionen } from '../../src/ui/regentenEingabe.js';
+import { bogenFrei, fluchtanteil, kursNach, rest } from '../../src/world/tierkurs.js';
 import { vorkommenSaatId } from '../../src/world/vorkommen-id.js';
 import type { Vorkommen } from '../../src/world/vorkommen.js';
 import { distanz, ladeOentalAntritt, messeOentalSegment, oentalAntritt, type Punkt } from './oental-antritt-probe.js';
@@ -22,6 +23,7 @@ type SzenenProps = {
   ziel: { current: { position: Vector3 } };
   kollision: { schiebeRaus: Welt['schiebeRaus'] };
   hoeheAn: (x: number, z: number) => number;
+  tiefeAn: (x: number, z: number) => number;
   verbraucht: ReadonlySet<string>;
   onBegegnung: (v: Vorkommen, x: number, z: number) => boolean;
 };
@@ -44,7 +46,7 @@ function szenenKreaturen() {
     ts.isFunctionDeclaration(s) && s.name?.text === 'Kreaturen');
   const jsx = kreaturen?.body?.statements.at(-1);
   assert(wuerfel && kreaturen && jsx && ts.isReturnStatement(jsx), 'Quellanker des Kreaturenlaufs');
-  // Die Host-Hooks führen den echten useFrame-Callback aus. Sein JSX ist nur Darstellung.
+  // Die Host-Hooks führen den echten Bild-Callback aus. Sein JSX ist nur Darstellung.
   const text = [
     ...konstanten.map(s => s.getText(baum).replace(/^export /, '')),
     wuerfel.getText(baum), baum.text.slice(kreaturen.getStart(baum), jsx.getStart(baum)), 'return laeufe.current;', '}',
@@ -70,14 +72,15 @@ export function bildeKreaturen(modelle: ReadonlySet<string>) {
     return s.wert;
   };
   const zeichne = runInNewContext(szenenKreaturen(), {
-    THREE: { Vector3 }, MIT_MODELL: modelle, vorkommenSaatId,
+    THREE: { Vector3 }, MIT_MODELL: modelle, vorkommenSaatId, bogenFrei, fluchtanteil, kursNach, rest,
     useMemo: merken, useEffect: merken,
     useRef: (wert: unknown) => slot(() => ({ current: wert })).wert,
     useState: (wert: unknown) => {
       const s = slot(() => wert);
       return [s.wert, (neu: unknown) => { s.wert = neu; aktualisiert = true; }];
     },
-    useFrame: (f: Bild) => { bild = f; },
+    // D1096: Tiere hängen an der Spielzeit; in der Probe ist kein Fenster offen.
+    useSpielbild: (f: Bild) => { bild = f; }, SPIELPAUSE: { an: false },
   }) as (props: SzenenProps) => ReadonlyMap<string, Laufposition>;
   return (props: SzenenProps, sekunde: number, dt: number) => {
     if (aktualisiert || vorigerVerbrauch !== props.verbraucht) {
@@ -119,7 +122,7 @@ export async function pruefeWehrfang(wege: readonly Fangweg[], {
   let vorbereitet = false;
   const props: SzenenProps = {
     vorkommen, ziel: { current: { position } }, verbraucht: stand.gefangen,
-    kollision: { schiebeRaus: welt.schiebeRaus }, hoeheAn: (x, z) => welt.trittHoehe([x, z]),
+    kollision: { schiebeRaus: welt.schiebeRaus }, hoeheAn: (x, z) => welt.trittHoehe([x, z]), tiefeAn: (x, z) => welt.wasserTiefe([x, z]),
     onBegegnung(v, x, z) {
       const zustand = wildZustand(vorkommenSaatId(v.id), befall, false);
       const art = wildbegegnungsArt(v.kreatur, 'oental', zustand === 'befallen', vorbereitet, false);

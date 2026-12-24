@@ -305,8 +305,14 @@
       ],
       "antworten": [
         {
-          "text": "„Ich suche die zwei.“",
-          "nach": "ende",
+          "text": "„Zweien habe ich es schon abgenommen.“",
+          "nach": "nach-molche-schon",
+          "wenn": [
+            {
+              "art": "erreicht",
+              "auftrag": "ein-gelege-ohne-fahl"
+            }
+          ],
           "folgen": [
             {
               "art": "auftrag",
@@ -316,8 +322,37 @@
           ]
         },
         {
+          "text": "„Ich suche die zwei.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "ein-gelege-ohne-fahl",
+              "tat": "annehmen"
+            }
+          ],
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "ein-gelege-ohne-fahl"
+              }
+            }
+          ]
+        },
+        {
           "text": "„Molche fange ich keine.“",
-          "nach": "ende"
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "ein-gelege-ohne-fahl"
+              }
+            }
+          ]
         }
       ]
     },
@@ -475,6 +510,37 @@
               }
             }
           ]
+        }
+      ]
+    },
+    "nach-molche-schon": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann war der eine von Ihnen! So einen dunklen hab ich gesehen, wie sie früher alle waren."
+            },
+            {
+              "sagt": "Und im Graben hinter der Hütte liegt ein Gelege, da hab ich kein Fahl gefunden. Ich hab gemeint, ich hab schlecht geschaut. Nehmen Sie es mit, aber kalt halten!"
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "ein-gelege-ohne-fahl",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und die Brutmutter?“",
+          "nach": "nach-molche-mutter"
+        },
+        {
+          "text": "[Es vorsichtig einpacken.]",
+          "nach": "ende"
         }
       ]
     },

@@ -6,8 +6,8 @@ import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js'
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
-import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -94,15 +94,18 @@ console.log('\nGespräche und Bewohner:');
   // Das Stück liegt hinter einem Schalter, seine Kennungen gelten hier mit (D809).
   const st = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8')));
   const bestand: Bestand = {
-    begegnungen: new Set([st.wolf.id]), trinkende: new Set(st.eimer?.trinken.map(t => t.wer)),
+    begegnungen: new Set([st.wolf.id]),
+    lager: new Set([...readFileSync('src/main.tsx', 'utf8').match(/const WEGELAGER[\s\S]*?\n\];/)![0].matchAll(/id: '([^']+)'/g)].map(m => m[1])), trinkende: new Set(st.eimer?.trinken.map(t => t.wer)),
     orte: new Map(orte.map(o => [o.id, o])), auftraege: ids([...pruefeStill('content/auftraege'), st.auftrag]), fragmente: ids([...fragmente, ...st.fragmente]),
     regenten: ids(regenten), gegenstaende: ids(gegenstaende), gespraeche: new Map(gespraeche.map(g => [g.id, g])),
     merkerVon: id => {
-      const g = gespraeche.find(x => x.id === bewohner.find(y => y.id === id)?.gespraech);
+      const w = wanderfiguren.find(y => `wanderfigur-${y.id}` === id)?.gespraech;
+      const g = gespraeche.find(x => x.id === (w ?? bewohner.find(y => y.id === id)?.gespraech));
       return g && new Set(Object.keys(g.merker));
     },
   };
-  const maengel = [...gespraeche.flatMap(g => pruefeGespraech(g, bestand)), ...bewohner.flatMap(b => pruefeBewohner(b, bestand))];
+  const maengel = [...gespraeche.flatMap(g => pruefeGespraech(g, bestand)), ...bewohner.flatMap(b => pruefeBewohner(b, bestand)),
+    ...wanderfiguren.flatMap(f => pruefeWanderfigur(f, bestand))];
   for (const m of maengel) { console.log(`  ✗ ${m}`); fehler++; }
   for (const g of gespraeche) for (const [art, liste] of Object.entries(g.bezuege)) for (const [name, id] of Object.entries(liste)) {
     if (id === null) console.log(`  · ${g.id}: ${art}.${name} noch nicht geliefert, der Zweig schläft`);
@@ -934,6 +937,8 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
     if (!o && v.platz !== 'uferweg') meldeL(`${wo}: Platz '${v.platz}' gibt es nicht`);
     if (o && (o.verhaerteter !== v.kreatur || Math.hypot((o.ort[0] - v.ort[0]) * 111_320, (o.ort[1] - v.ort[1]) * 74_900) > 30)) meldeL(`${wo}: passt nicht zum verborgenen Ort '${o.id}'`);
   }
+  { const gang = Tiergang.parse(JSON.parse(readFileSync('content/tiergang.json', 'utf8')));   // D1057
+    for (const art of [...Object.keys(gang.arten), ...gang.imWasser]) if (!existsSync(`content/creatures/${art}.json`)) meldeL(`tiergang.json: '${art}' gibt es nicht`); }
   for (const art of Kleintiere.parse(JSON.parse(readFileSync('content/kleintiere.json', 'utf8'))).arten) {
     if (!existsSync(`content/creatures/${art}.json`)) meldeL(`kleintiere.json: '${art}' gibt es nicht`);
   }

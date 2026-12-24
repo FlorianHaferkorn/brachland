@@ -1,8 +1,10 @@
 /** D763/D764: Myzelmolch und K7 mit Gelenken in Welt und Kampf. Bis die Datei geladen ist, bleibt die bisherige Darstellung stehen. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useSpielbild } from './spielbild.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { mitFreigabe } from '../world/bildspeicher.js';
 import { baueGelenktier, type Gelenkart, type Tierlage } from '../world/gelenktier.js';
 import { ziehHaareSanft } from '../world/haarzug.js';
 import { baueZurueckweichen, WOLF_WEICHT } from '../world/zurueckweichen.js';
@@ -16,7 +18,7 @@ const vorlagen = new Map<string, Promise<GLTF>>();
 function ladeVorlage({ datei, clips }: Gelenkart) {
   let v = vorlagen.get(datei);
   if (!v) {
-    const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const lader = mitFreigabe(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
     v = Promise.all([lader.loadAsync(datei), clips ? lader.loadAsync(clips) : null]).then(async ([modell, neu]) => {
       await ziehHaareSanft(modell.scene); if (neu) modell.animations = mitVideoclips(modell.animations, neu.animations); return modell;
     }).catch(fehler => { vorlagen.delete(datei); throw fehler; });
@@ -58,7 +60,7 @@ export function Gelenktier({ art, lauf, hoeheAn, befallen, skalierung, weichtVor
 }) {
   const pose = useGelenktier(art, true, hoeheAn, befallen);
   const scheu = useRef<{ von: Readonly<Tierlage>; lage: Tierlage; x: number; z: number; rueck: ReturnType<typeof baueZurueckweichen>['rueck'] } | null>(null);
-  useFrame(({ camera }, dt) => {
+  useSpielbild(({ camera }, dt) => {
     if (!pose) return;
     pose.setzeAbstand(camera.position.distanceTo(pose.objekt.position));
     const takt = Math.min(.1, dt);

@@ -125,6 +125,28 @@
     "mauer": {
       "fassungen": [
         {
+          "wenn": [
+            {
+              "art": "lager",
+              "lager": "lager-bruchweg"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Mit der Stange. Da ist oben ein Schlussstein, wenn der heraußen ist, geht der Rest auch."
+            },
+            {
+              "sagt": "Aber die Stange hat mein Vorarbeiter mitgenommen, an den Bruchweg hinüber. Der hat mir früher die Schicht eingeteilt!"
+            },
+            {
+              "sagt": "Von da drüben hört man jetzt gar nichts mehr. Sonst hat er jeden zusammengeschrien, der durchwollte."
+            },
+            {
+              "sagt": "Schauen Sie halt einmal, ob die Mauer überhaupt noch hält. Außen herum geht es bei mir, aber da hinauf mag das Knie nicht."
+            }
+          ]
+        },
+        {
           "zeilen": [
             {
               "sagt": "Mit der Stange. Da ist oben ein Schlussstein, wenn der heraußen ist, geht der Rest auch."
@@ -269,6 +291,19 @@
     },
     "nach-mauer-dose": {
       "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "lager",
+              "lager": "lager-bruchweg"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Mit der Stange, für den Schlussstein. Die hat mein Vorarbeiter, und wo der jetzt ist, weiß ich auch nicht. Der hat mir früher schon die Brotzeit mit der Uhr gestoppt."
+            }
+          ]
+        },
         {
           "zeilen": [
             {

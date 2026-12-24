@@ -137,12 +137,47 @@
       ],
       "antworten": [
         {
+          "text": "„Bei den dreien ist er schon heraus.“",
+          "nach": "schon",
+          "wenn": [
+            {
+              "art": "erreicht",
+              "auftrag": "ein-schwieriger-nachbar"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "ein-schwieriger-nachbar",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
           "text": "„Wenn sie mich hinlassen.“",
-          "nach": "halfter"
+          "nach": "halfter",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "ein-schwieriger-nachbar"
+              }
+            }
+          ]
         },
         {
           "text": "„Das weiß ich nicht.“",
-          "nach": "weiss-nicht"
+          "nach": "weiss-nicht",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "ein-schwieriger-nachbar"
+              }
+            }
+          ]
         }
       ]
     },
@@ -195,6 +230,37 @@
         {
           "text": "„Ich überlege es mir.“",
           "nach": "nein"
+        }
+      ]
+    },
+    "schon": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann waren das die zwei, die ich oben gesehen hab. Jeder für sich, da hab ich mich schon gewundert."
+            },
+            {
+              "sagt": "Ich hab da noch das Halfter vom letzten Ross vom Hof, das nehmen Sie. Bloß ist das Ross auch befallen, und vorher lässt es sich keins anlegen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "ein-schwieriger-nachbar",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wie heißt es?“",
+          "nach": "nach-keiler-name"
+        },
+        {
+          "text": "„Danke für das Halfter.“",
+          "nach": "ende"
         }
       ]
     },

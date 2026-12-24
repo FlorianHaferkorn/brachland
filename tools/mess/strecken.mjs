@@ -30,14 +30,22 @@
  *   vier Blickrichtungen. Über einem Höhenfeld liegt in jeder Bildspalte Himmel nur oben; Himmel unter Gelände ist ein Loch.
  * --flimmer schwenkt die Kamera am Start auf der Stelle (0; 0,1; 0,4 Grad je Bild), rechnet jedes Bild auf das vorige zurück und meldet
  *   die mittlere Abweichung der Helligkeit (0–255). Übrig bleiben Flimmern und Wind; nur Varianten desselben Orts vergleichen.
+ *   Mit --kalt baut der Grafiktreiber alle Programme neu, wie beim ersten Start; sonst kommen sie aus dem Zwischenspeicher von macOS und Ruckler fehlen.
+ *   Mit --ruckler <ordner> ordnet ein Lauf Bilder über 90 ms ihrer Ursache zu (siehe ruckler.mjs).
+ *   Mit --windstill steht dabei die Uhr: So trennt man Wind von Fehlern des Verfahrens.
+ *   Mit --windstill --wahrheit legt die Variante in voller Auflösung daneben `…-wahr.png` ab: 64 versetzte Aufnahmen gemittelt, der Maßstab für Kantenglättung und Hochskalierung.
  *   Mit --bilder liegt je Variante ein Ausschnitt aus dem laufenden Schwenk in voller Auflösung daneben.
+ * --film <ordner> nimmt den Gang mit festem Zeitschritt auf (`&film=40` in der Variante = 40 B/s, sonst 30): je Bild die Mitte des Bildschirms, 1280 × 800 echte
+ *   Bildpunkte. Beide Fassungen zeigen so denselben Weg bei ihrer eigenen Bildrate; über das Tempo sagt der Film nichts.
  * Immer über m1-sperre.sh starten; --strecke teilt lange Reihen auf, damit die Sperre kurz bleibt. */
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
 import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 import { playwright, messSpeicher, strom, stromText } from './pw.mjs';
 import { bildzeiten } from './bildzeiten.mjs';
 import { bereiteSpielweg, laufeSpielweg, messroute } from './hofwestroute.mjs';
+import { SPURARTEN, berichteSeite, rucklerspur, werteSpurAus } from './ruckler.mjs';
 
 const json = pfad => JSON.parse(readFileSync(new URL(pfad, import.meta.url), 'utf8'));
 const antritt = json('./oental-antritt-punkte.json').punkte;
@@ -62,14 +70,17 @@ export const STRECKEN = {
 const { values: w } = parseArgs({ options: {
   port: { type: 'string', default: '4181' }, strecke: { type: 'string', multiple: true }, variante: { type: 'string', multiple: true },
   dichte: { type: 'string', default: '2' }, laeufe: { type: 'string', default: '1' }, vorlauf: { type: 'string', default: '20' }, dauer: { type: 'string', default: '20' },
-  spieler: { type: 'boolean' }, zerlege: { type: 'boolean' }, kurz: { type: 'boolean' }, probe: { type: 'boolean' }, ab: { type: 'string', default: '0' }, gedeckelt: { type: 'boolean' }, fenster: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, sonde: { type: 'boolean' }, fest: { type: 'boolean' }, ersatz: { type: 'string' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
+  spieler: { type: 'boolean' }, speicher: { type: 'boolean' }, skelette: { type: 'boolean' }, zerlege: { type: 'boolean' }, kurz: { type: 'boolean' }, probe: { type: 'boolean' }, ab: { type: 'string', default: '0' }, gedeckelt: { type: 'boolean' }, fenster: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, sonde: { type: 'boolean' }, fest: { type: 'boolean' }, ersatz: { type: 'string' }, film: { type: 'string' }, ruckler: { type: 'string' }, kalt: { type: 'boolean' }, windstill: { type: 'boolean' }, wahrheit: { type: 'boolean' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
 } });
 const namen = w.strecke ?? Object.keys(STRECKEN);
 for (const n of namen) if (!STRECKEN[n]) throw Error('Unbekannte Strecke ' + n);
 const varianten = (w.variante ?? ['basis=']).map(v => { const i = v.indexOf('='); return [v.slice(0, i), v.slice(i + 1)]; });
 const dichte = Number(w.dichte), vorlauf = Number(w.vorlauf) * 1000;
 const gelesen = readdirSync(new URL('../../content/fragmente', import.meta.url)).filter(f => f.endsWith('.json'))
-  .flatMap(f => { const d = json('../../content/fragmente/' + f); return (Array.isArray(d) ? d : d.fragmente ?? [d]).map(e => e.id).filter(Boolean); });
+  .flatMap(f => { const d = json('../../content/fragmente/' + f); return (Array.isArray(d) ? d : d.fragmente ?? [d]).map(e => e.id).filter(Boolean); })
+  // Fundtexte des Stücks: Mit `stueck=1` öffnet der große Eimer sonst am Start der Strecke `felsmulde` und hält den Bau an.
+  .concat(readdirSync(new URL('../../content/stueck', import.meta.url)).filter(f => f.endsWith('.json'))
+    .flatMap(f => (json('../../content/stueck/' + f).fragmente ?? []).map(e => e.id)));
 
 const { chromium } = await playwright();
 const browser = await chromium.launch(w.spieler ? { headless: false, channel: 'chrome' } : { headless: !w.fenster, args: ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist',
@@ -85,6 +96,22 @@ async function ruhig(grenze) {
     if (neu !== alt) { alt = neu; seit = performance.now(); } else if (performance.now() - seit > 3000) return;
     await new Promise(f => setTimeout(f, 200));
   }
+}
+
+/** D1109: Speicher von Seite und Grafikprozess in MiB, wie ihn die Aktivitätsanzeige zählt (samt ausgelagertem Teil). `top` kostet Rechenzeit, deshalb nie während des Laufs. */
+async function prozessspeicher() {
+  const sys = await browser.newBrowserCDPSession(), aus = { renderer: 0, GPU: 0 };
+  const { processInfo } = await sys.send('SystemInfo.getProcessInfo'); await sys.detach();
+  const art = new Map(processInfo.map(p => [String(p.id), p.type]));
+  const text = await new Promise(f => execFile('top', ['-l', '1', '-stats', 'pid,mem', ...[...art].filter(([, a]) => a in aus).flatMap(([id]) => ['-pid', id])], { encoding: 'utf8' }, (_, t) => f(t ?? '')));
+  for (const m of text.matchAll(/^(\d+)\S*\s+(\d+)([KMG])/gm)) { const a = art.get(m[1]); if (a in aus) aus[a] += Number(m[2]) * { K: 1 / 1024, M: 1, G: 1024 }[m[3]]; }
+  return aus;
+}
+/** Höchstwerte alle 2 s, bis `halt` gerufen wird. */
+function speicherwacht() {
+  const hoch = { renderer: 0, GPU: 0, beide: 0 }; let offen = true;
+  const lauf = (async () => { while (offen) { const p = await prozessspeicher().catch(() => null); if (p) { hoch.renderer = Math.max(hoch.renderer, p.renderer); hoch.GPU = Math.max(hoch.GPU, p.GPU); hoch.beide = Math.max(hoch.beide, p.renderer + p.GPU); } await new Promise(f => setTimeout(f, 2000)); } })();
+  return async () => { offen = false; await lauf; return hoch; };
 }
 
 /** Anteil der CPU-Zeit aller Kerne, die zwischen zwei Ablesungen belegt war. Fremdlast verfälscht jeden Lauf. */
@@ -267,7 +294,7 @@ async function durchgaenge([gruppen, geometrie, bodenteile, rang, sonde, fest, e
             ['Lichter, Schacht, Weichzeichnen weg', ohne(/^(Lichter|Lichtschacht|Weichzeichnen)$/)],
             ...(stoff.Verlauf ? [['Verlauf einfarbig', ersetzt('Verlauf', einfarbig)], ['Verlauf: 1 statt 9 Nachbarn', ersetzt('Verlauf', ['int j = -1; j <= 1', 'int j = 0; j <= 0'], ['int i = -1; i <= 1', 'int i = 0; i <= 0'])],
               ['Verlauf: 5 statt 9 Nachbarn', ersetzt('Verlauf', ['ivec2 p = clamp(kern', 'if (i * j != 0) continue; ivec2 p = clamp(kern'])], ['Verlauf: Tiefe nur in der Mitte', ersetzt('Verlauf', ['nah = min(nah, texelFetch(tTiefe, p, 0).x);', 'if (i == 0 && j == 0) nah = texelFetch(tTiefe, p, 0).x;'])], ['Verlauf: Vorbild mit 1 statt 5 Abgriffen', ersetzt('Verlauf', ['vec3 alt = liesVerlauf(vorUv);', 'vec3 alt = texture2D(tVerlauf, vorUv).rgb;'])],
-              ['Verlauf: Gewicht ohne exp', ersetzt('Verlauf', ['float g = exp(-2.40 * dot(d, d));', 'float g = 1.0 / (1.0 + 2.4 * dot(d, d));'])], ['Verlauf: Ziele mit 32 statt 64 Bit', schmal('Verlauf')], ['Ausgabe ohne Schärfung', ersetzt('Ausgabe', ['schaerfe(tQuelle, vUv, mitte)', 'mitte'])], ['Ausgabe einfarbig', ersetzt('Ausgabe', einfarbig)]] : [])];
+              ['Verlauf: Ziele mit 32 statt 64 Bit', schmal('Verlauf')], ['Ausgabe ohne Schärfung', ersetzt('Ausgabe', ['schaerfe(tQuelle, vUv, mitte)', 'mitte'])], ['Ausgabe einfarbig', ersetzt('Ausgabe', einfarbig)]] : [])];
           for (const [n, f, basis] of proben) { const gewinn = [], grund = [], mitte = l => (l[2] + l[3]) / 2;
             try { for (let i = 0; i < 6; i++) { const z = {}; for (const k of i % 2 ? ['alt', 'neu'] : ['neu', 'alt']) { heil(); (k === 'neu' ? f : basis)?.(); z[k] = await takte(5, 12); } gewinn.push(z.alt - z.neu); grund.push(z.alt); } }
             catch (e) { console.log(`§ Probe | ${n} | FEHLER ${e.message}`); continue; }
@@ -491,18 +518,21 @@ function teileAuf(profile, namen, eltern, bilder) {
 }
 
 /** Im Browser: gleichmäßiger Schwenk ohne Ortswechsel. Reine Drehung lässt sich ohne Tiefe exakt zurückrechnen. */
-async function flimmern(grad) {
+async function flimmern([grad, wahrheit]) {
   let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
   const s = wurzel.getState(), gl = s.gl.getContext(), pass = s.internal.subscribers.find(e => e.priority === 1), k = s.camera;
   const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, B = 1280, T = 800, x0 = (W - B) >> 1, y0 = (H - T) >> 1, ANZAHL = 40, AB = 16;
   const ort = k.position.clone(), basis = k.quaternion.clone(), achse = k.position.clone().set(0, 1, 0), bilder = [], lagen = [];
+  const probe = new Uint8Array(B * T * 4), licht = new Float32Array(wahrheit ? B * T * 4 : 0), LINEAR = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);
   let nr = 0, fertig; const ende = new Promise(f => { fertig = f; });
-  const ab1 = s.internal.subscribe({ current: () => { k.position.copy(ort); k.quaternion.copy(basis).premultiply(basis.clone().setFromAxisAngle(achse, nr * grad * Math.PI / 180)); k.updateMatrixWorld(true); } }, .95, pass.store);
+  const ab1 = s.internal.subscribe({ current: () => { k.position.copy(ort); k.quaternion.copy(basis).premultiply(basis.clone().setFromAxisAngle(achse, Math.min(nr, ANZAHL - 1) * grad * Math.PI / 180)); k.updateMatrixWorld(true); if (nr >= ANZAHL) { const i = nr - ANZAHL; k.setViewOffset(W, H, (i % 8 + .5) / 8 - .5, ((i >> 3) + .5) / 8 - .5, W, H); } } }, .95, pass.store);
   const ab2 = s.internal.subscribe({ current: () => {
     if (nr >= AB && nr < ANZAHL) { const d = new Uint8Array(B * T * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); s.gl.state.reset(); gl.readPixels(x0, y0, B, T, gl.RGBA, gl.UNSIGNED_BYTE, d); bilder.push(d); lagen.push(k.quaternion.clone()); }
-    if (++nr === ANZAHL) fertig();
+    // Wahrheit: 8 × 8 Teilbildstellungen der letzten Lage in voller Auflösung, im Licht gemittelt. Nur mit angehaltener Uhr sinnvoll.
+    if (nr >= ANZAHL) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); s.gl.state.reset(); gl.readPixels(x0, y0, B, T, gl.RGBA, gl.UNSIGNED_BYTE, probe); for (let i = 0; i < licht.length; i++) licht[i] += LINEAR[probe[i]]; }
+    if (++nr === ANZAHL + (wahrheit ? 64 : 0)) fertig();
   } }, 5000, pass.store);
-  await ende; ab1(); ab2();
+  await ende; ab1(); ab2(); if (wahrheit) k.clearViewOffset();
   const th = Math.tan(k.fov * Math.PI / 360), tw = th * k.aspect, hell = bilder.map(d => { const l = new Float32Array(B * T); for (let i = 0; i < l.length; i++) l[i] = .2126 * d[i * 4] + .7152 * d[i * 4 + 1] + .0722 * d[i * 4 + 2]; return l; });
   let summe = 0, zahl = 0, stark = 0; const v = ort.clone();
   for (let n = 1; n < hell.length; n++) { const zurueck = lagen[n - 1].clone().invert().multiply(lagen[n]);
@@ -516,7 +546,9 @@ async function flimmern(grad) {
   const c = document.createElement('canvas'); c.width = B; c.height = T; const x = c.getContext('2d'), bild = x.createImageData(B, T), d = bilder.at(-1);
   for (let y = 0; y < T; y++) bild.data.set(d.subarray((T - 1 - y) * B * 4, (T - y) * B * 4), y * B * 4);
   for (let i = 3; i < bild.data.length; i += 4) bild.data[i] = 255;
-  x.putImageData(bild, 0, 0); return { mittel: summe / zahl, stark: stark / zahl, url: c.toDataURL() };
+  x.putImageData(bild, 0, 0); const url = c.toDataURL(); let wahr = null;
+  if (wahrheit) { for (let y = 0; y < T; y++) for (let i = 0; i < B * 4; i++) bild.data[y * B * 4 + i] = i % 4 === 3 ? 255 : Math.round((licht[(T - 1 - y) * B * 4 + i] / 64) ** (1 / 2.2) * 255); x.putImageData(bild, 0, 0); wahr = c.toDataURL(); }
+  return { mittel: summe / zahl, stark: stark / zahl, url, wahr };
 }
 
 /** Im Browser: hängt die Lochsuche ans Ende der Bildschleife. */
@@ -561,6 +593,45 @@ function lochsuche() {
   } }, 5000, pass.store);
 }
 
+/** Im Browser, vor allem anderen: Ab `window.__film = { t, dt }` geht die Uhr je gezeichnetem Bild um `dt` weiter statt mit der Wirklichkeit. */
+function kaltstart(marke) {
+  // macOS merkt sich übersetzte Grafikprogramme über Läufe hinweg. Ein neuer Name je Lauf erzwingt den Bau wie beim ersten Start eines Spielers.
+  const alt = WebGL2RenderingContext.prototype.shaderSource;
+  WebGL2RenderingContext.prototype.shaderSource = function (s, q) { return alt.call(this, s, q.replace(/\b(pc_fragColor|vViewPosition|vUv|transformed)\b/g, '$1_' + marke)); };
+}
+function filmuhr() {
+  const echt = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window); let bild = 0;
+  performance.now = () => window.__film?.t ?? echt();
+  window.requestAnimationFrame = f => raf(z => { const q = window.__film; if (q && z !== bild) { bild = z; q.t += q.dt; } f(q?.t ?? z); });
+}
+/** Im Browser: hält alle Zeitwerte der Shader auf 100 s. Eine stehende Uhr genügt nicht: Wind und Wasser zählen seit dem Laden, Gras und Schatten stünden sonst in jedem Lauf anders. */
+function haltWind() {
+  let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
+  const s = wurzel.getState(), pass = s.internal.subscribers.find(e => e.priority === 1), werte = new Set(); let nr = 0;
+  const sammle = m => { if (!m) return; for (const quelle of [s.gl.properties.get(m).uniforms, m.uniforms, m.userData]) for (const [k, u] of Object.entries(quelle ?? {})) if (/zeit$/i.test(k) && typeof u?.value === 'number') werte.add(u); };
+  s.internal.subscribe({ current: () => {
+    if (nr++ % 10 === 0) window.__szene.traverse(o => { for (const m of [].concat(o.material ?? [], o.customDepthMaterial ?? [])) sammle(m); });
+    for (const u of werte) u.value = 100;
+  } }, .94, pass.store);
+  return new Promise(f => setTimeout(() => f(werte.size), 2500));
+}
+/** Im Browser: schickt je Bild den mittleren Ausschnitt als JPEG. */
+function filme(rate) {
+  let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
+  const s = wurzel.getState(), gl = s.gl.getContext(), pass = s.internal.subscribers.find(e => e.priority === 1), B = 1280, T = 800;
+  const x0 = (gl.drawingBufferWidth - B) >> 1, y0 = (gl.drawingBufferHeight - T) >> 1; let nr = 0; window.__filmpost = [];
+  window.__film = { t: performance.now(), dt: 1000 / rate };
+  s.internal.subscribe({ current: () => {
+    if (!window.__hofwestroute?.startMs || window.__hofwestroute.fertig) return;
+    const d = new Uint8Array(B * T * 4), n = nr++; gl.bindFramebuffer(gl.FRAMEBUFFER, null); s.gl.state.reset(); gl.readPixels(x0, y0, B, T, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    const c = new OffscreenCanvas(B, T), x = c.getContext('2d'), b = x.createImageData(B, T);
+    for (let y = 0; y < T; y++) b.data.set(d.subarray((T - 1 - y) * B * 4, (T - y) * B * 4), y * B * 4);
+    for (let i = 3; i < b.data.length; i += 4) b.data[i] = 255;
+    x.putImageData(b, 0, 0);
+    window.__filmpost.push(c.convertToBlob({ type: 'image/jpeg', quality: .95 }).then(q => new Promise(f => { const l = new FileReader(); l.onload = () => f(l.result); l.readAsDataURL(q); })).then(u => window.__filmbild(n, u)));
+  } }, 5000, pass.store);
+}
+
 async function lauf(name, zusatz, bild, variante = '') {
   const { region } = STRECKEN[name], punkte = STRECKEN[name].punkte.slice(Number(w.ab));
   const [a, b] = punkte, blick = Math.atan2(a[0] - b[0], a[1] - b[1]);
@@ -568,14 +639,19 @@ async function lauf(name, zusatz, bild, variante = '') {
     serviceWorkers: 'block', storageState: await messSpeicher(w.port, gelesen) });
   try {
     const seite = await kontext.newPage(), fehler = [];
+  if (w.film || w.windstill) await seite.addInitScript(filmuhr);
+  if (w.kalt) await seite.addInitScript(kaltstart, `k${Date.now().toString(36)}`);
   if (w.rang || w.zerlege) await seite.addInitScript(() => { const q = WebGL2RenderingContext.prototype.shaderSource, merk = window.__shadertext = new WeakMap(); WebGL2RenderingContext.prototype.shaderSource = function (h, t) { merk.set(h, t); return q.call(this, h, t); }; });
     seite.on('pageerror', e => fehler.push(e.message));
     seite.on('console', m => { if (m.type() === 'error' && !/favicon\.ico$/.test(m.location().url)) fehler.push(m.text()); });
     if (w.zerlege) seite.on('console', m => { if (m.text().startsWith('§')) appendFileSync((w.json ?? '.cache/zerlege.json').replace(/\.json$/, '.roh.txt'), m.text() + '\n'); });
     const adresse = `http://127.0.0.1:${w.port}/?region=${region}&absetzen=${a.join(',')},${blick * 180 / Math.PI}&zeit=.26${zusatz}`;
+    const halt = w.speicher ? speicherwacht() : null;
     await seite.goto(adresse, { waitUntil: 'domcontentloaded' });
     await seite.waitForFunction(() => window.__szene && document.body.textContent.includes('Ladezeit'), null, { timeout: 150000 });
+    const ladezeit = Number((await seite.evaluate(() => /Ladezeit ([\d.]+) s/.exec(document.body.textContent)?.[1])) ?? NaN);
     await seite.evaluate(ruhig, vorlauf);
+    const spitze = halt ? await halt() : null, stand = halt ? await prozessspeicher() : null;
     const aniso = /[&?]messaniso=(\d+)/.exec(zusatz)?.[1];
     if (aniso) await seite.evaluate(n => { let wurzel; const karten = new Set(); window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
       const { gl } = wurzel.getState(); window.__szene.traverse(o => { for (const m of [].concat(o.material ?? [])) for (const [k, u] of Object.entries(gl.properties.get(m).uniforms ?? {}))
@@ -583,9 +659,11 @@ async function lauf(name, zusatz, bild, variante = '') {
       for (const t of karten) { t.anisotropy = n; t.needsUpdate = true; } return new Promise(f => setTimeout(() => f(karten.size), 1500)); }, Number(aniso)).then(n => console.log(`  Filterung ${aniso} auf ${n} Karten`));
     if (bild) { await seite.screenshot({ path: bild }); return null; }
     if (w.flimmer) {
-      for (const grad of [0, .1, .4]) { const f = await seite.evaluate(flimmern, grad);
+      if (w.windstill) await seite.evaluate(() => { window.__film = { t: performance.now(), dt: .001 }; }).then(() => seite.evaluate(haltWind)).then(n => console.log(`  ${n} Zeitwerte angehalten`));
+      for (const grad of [0, .1, .4]) { const f = await seite.evaluate(flimmern, [grad, w.wahrheit && !/skala|kanten/.test(zusatz)]);
         console.log(`${name} | ${variante} | ${grad}° je Bild | Abweichung ${f.mittel.toFixed(2)} | über 24: ${(f.stark * 100).toFixed(2)} %`);
-        if (w.bilder) writeFileSync(`${w.bilder}/${name}-schwenk${String(grad).replace('.', '')}-${variante}.png`, Buffer.from(f.url.split(',')[1], 'base64')); }
+        if (w.bilder) writeFileSync(`${w.bilder}/${name}-schwenk${String(grad).replace('.', '')}-${variante}.png`, Buffer.from(f.url.split(',')[1], 'base64'));
+        if (f.wahr) writeFileSync(`${w.bilder}/${name}-schwenk${String(grad).replace('.', '')}-wahr.png`, Buffer.from(f.wahr.split(',')[1], 'base64')); }
       if (fehler.length) throw Error([...new Set(fehler)].slice(0, 3).join('\n'));
       return null;
     }
@@ -598,6 +676,15 @@ async function lauf(name, zusatz, bild, variante = '') {
       if (b && w.bilder) writeFileSync(`${w.bilder}/${name}-durchsicht.png`, Buffer.from(b.url.split(',')[1], 'base64'));
       return null;
     }
+    if (w.film) {
+      const ordner = `${w.film}/${name}-${variante}`, rate = Number(/[&?]film=(\d+)/.exec(zusatz)?.[1] ?? 30); mkdirSync(ordner, { recursive: true });
+      await seite.exposeFunction('__filmbild', (n, url) => writeFileSync(`${ordner}/${String(n).padStart(4, '0')}.jpg`, Buffer.from(url.split(',')[1], 'base64')));
+      await bereiteSpielweg(seite, { punkte, blick, fahrbahnAb: 1 }, Number(w.dauer) * 1000); await seite.evaluate(filme, rate);
+      const route = await laufeSpielweg(seite, 180000), bilder = await seite.evaluate(async () => (await Promise.all(window.__filmpost)).length);
+      if (fehler.length || (route.fehler && !/unvollständig/.test(route.fehler))) throw Error([route.fehler, ...new Set(fehler)].slice(0, 3).join('\n'));
+      console.log(`${name} | ${variante} | ${bilder} Bilder bei ${rate} B/s in ${ordner}`); return null;
+    }
+    if (w.skelette) { const k = await seite.evaluate(skelettzahl); console.log(`${name} | ${variante} | ${k.netze} Netze mit Haut, ${k.skelette} Skelette, je Bild ${k.jeBild.toFixed(1)} gerechnet in ${k.ms.toFixed(2)} ms | mehrfach an denselben Knochen: ${k.tote.join(' ; ') || 'keine'}`); return null; }
     if (w.profil) { await profil(seite, name + (zusatz && ' ' + zusatz), punkte, blick, fehler); return null; }
     await seite.evaluate(() => {
       let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
@@ -616,31 +703,62 @@ async function lauf(name, zusatz, bild, variante = '') {
     });
     await bereiteSpielweg(seite, { punkte, blick, fahrbahnAb: 1 }, Number(w.dauer) * 1000);
     if (w.spieler) { await seite.bringToFront(); await seite.evaluate(() => { window.__verdeckt = document.hidden; document.addEventListener('visibilitychange', () => { window.__verdeckt = true; }); }); }
-    const vorher = kerne();
+    if (w.ruckler) { mkdirSync(w.ruckler, { recursive: true }); await seite.evaluate(rucklerspur); await browser.startTracing(seite, { categories: SPURARTEN }); }
+    const vorher = kerne(), lagerVorher = auslagerung(), losgelaufen = await seite.evaluate(() => performance.now());
     const route = await laufeSpielweg(seite, 65000);
-    const last = belegt(vorher, kerne());
+    const last = belegt(vorher, kerne()), danach = halt ? await prozessspeicher() : null, lager = auslagerung().map((n, i) => Math.round(n - lagerVorher[i]));
+    if (w.ruckler) { const datei = `${w.ruckler}/${name}-${variante}-spur.json`; writeFileSync(datei, await browser.stopTracing());
+      const faelle = await seite.evaluate(() => window.__ruckler); writeFileSync(datei.replace('spur', 'seite'), JSON.stringify(faelle));
+      console.log(berichteSeite(faelle).join('\n')); console.log(werteSpurAus(datei).join('\n')); }
     if (w.spieler && await seite.evaluate(() => window.__verdeckt)) throw Error(name + ': Fenster war verdeckt, Lauf ungültig');
     const m = await seite.evaluate(() => { const { cpu, zahlen, puffer, neu } = window.__strecke; return { cpu, zahlen, puffer, neu }; });
     if (route.fehler && !/unvollständig/.test(route.fehler)) { // Bild zum Abbruch: Wer oder was stand im Weg?
       const datei = `.cache/bilder/abbruch-${name}.png`; mkdirSync('.cache/bilder', { recursive: true }); await seite.screenshot({ path: datei });
       throw Error(`${name}: ${route.fehler} Bild: ${datei}`); }
     if (fehler.length) throw Error(name + ': ' + [...new Set(fehler)].slice(0, 5).join('\n'));
+    const auftritte = await seite.evaluate(() => window.__programmwache?.auftritte ?? []);
     const dt = route.bilder.slice(1).map(([t], i) => t - route.bilder[i][0]).filter(x => x > 0);
     const z = bildzeiten(dt, 100), meter = route.bilder.slice(1).reduce((n, [, x, y], i) => n + Math.hypot(x - route.bilder[i][1], y - route.bilder[i][2]), 0);
     const mitte = l => [...l].sort((p, q) => p - q)[l.length >> 1];
-    return { strecke: name, dichte, last, puffer: m.puffer, meter, medianFps: 1000 / z.medianMs, mittelFps: z.fps, p95Ms: z.p95Ms, p99Ms: z.p99Ms, maxMs: z.maxMs,
+    if (halt) { const z = p => `${p.renderer.toFixed(0)} + ${p.GPU.toFixed(0)}`; console.log(`  ${variante}: Speicher Seite + Grafik in MiB: beim Laden höchstens ${z(spitze)} (zusammen ${spitze.beide.toFixed(0)}), geladen ${z(stand)}, nach dem Lauf ${z(danach)}`); }
+    return { strecke: name, ladezeit, losgelaufen, auftritte, dichte, last, lager, puffer: m.puffer, meter, medianFps: 1000 / z.medianMs, mittelFps: z.fps, p95Ms: z.p95Ms, p99Ms: z.p99Ms, maxMs: z.maxMs,
       ueber50: z.ueber50ms, bilder: z.bilder, cpuMs: mitte(m.cpu), aufrufe: mitte(m.zahlen.map(e => e[0])), dreiecke: mitte(m.zahlen.map(e => e[1])),
       programme: m.neu, haenger: dt.map((ms, i) => [i, ms]).filter(([, ms]) => ms > 25).map(([i, ms]) => ({ ms: +ms.toFixed(1), x: +route.bilder[i + 1][1].toFixed(1), z: +route.bilder[i + 1][2].toFixed(1) })) };
   } finally { await kontext.close(); }
 }
 
+/** Im Browser: Wie viele Skelette rechnet und lädt ein Bild wirklich hoch, und an welchen Figuren hängen sie? */
+async function skelettzahl(bilder = 40) {
+  let proto; const besitzer = new Map(); let netze = 0;
+  window.__szene.traverse(o => { if (!o.isSkinnedMesh) return; netze++; proto ??= Object.getPrototypeOf(o.skeleton); let e = o; while (e.parent && e.parent !== window.__szene && !/^(Nahfigur|Spielfigur|Wolf|.*fuchs.*)$/i.test(e.name)) e = e.parent; const l = besitzer.get(o.skeleton) ?? besitzer.set(o.skeleton, []).get(o.skeleton); l.push(o.name || '-'); });
+  if (!proto) return { netze: 0, skelette: 0, jeBild: 0, ms: 0, tote: [] };
+  const alt = proto.update; let zahl = 0, zeit = 0; const benutzt = new Set();
+  proto.update = function () { const t = performance.now(); alt.call(this); zeit += performance.now() - t; zahl++; benutzt.add(this); };
+  for (let i = 0; i < bilder; i++) await new Promise(f => requestAnimationFrame(f)); proto.update = alt;
+  // Gleiche Knochen, aber eigenes Skelett: Hier wäre noch etwas zusammenzulegen.
+  const gruppen = new Map(); for (const s of benutzt) { const k = s.bones[0]; gruppen.set(k, [...gruppen.get(k) ?? [], s]); }
+  return { netze, skelette: besitzer.size, jeBild: zahl / bilder, ms: zeit / bilder, tote: [...gruppen.values()].filter(l => l.length > 1).map(l => l.map(s => (besitzer.get(s) ?? ['?']).slice(0, 3).join('+')).join(' | ')) };
+}
 const ergebnis = [];
+/** `&wachprotokoll=1`: Was erst nach dem Laden zum ersten Mal gezeichnet wurde, je Gruppe. Entscheidend ist, was dabei im Bild und nah war. */
+function berichteAuftritte(alle, los) {
+  const spaet = alle.filter(a => !a.ladend), gruppen = new Map();
+  for (const a of spaet.filter(a => a.imBild)) { const k = a.name.replace(/[-_]?\d+(?=\/|$)/g, ''); gruppen.set(k, [...gruppen.get(k) ?? [], a]); }
+  const zahl = n => n.toFixed(n < 10 ? 1 : 0);
+  return [`  Auftritte: ${alle.length - spaet.length} beim Laden, ${spaet.length} danach, davon im Bild ${spaet.filter(a => a.imBild).length}, näher als 30 m ${spaet.filter(a => a.imBild && a.abstand < 30).length}`,
+    ...[...gruppen].map(([k, l]) => [k, l, Math.min(...l.map(a => a.abstand))]).sort((p, q) => p[2] - q[2]).slice(0, 25).map(([k, l, nah]) => { const a = l.find(e => e.abstand === nah);
+      return `    ${k} ×${l.length}: nächster ${zahl(nah)} m, gewartet ${zahl(a.wartezeit / 1000)} s (längste ${zahl(Math.max(...l.map(e => e.wartezeit)) / 1000)} s), ${zahl((a.zeit - los) / 1000)} s nach dem Loslaufen bei x ${a.kamera[0].toFixed(1)}`; })];
+}
+/** MB, die der ganze Rechner seit dem Start aus dem Auslagerungsspeicher geholt und dorthin geschrieben hat. Hohe Werte im Lauf machen lange Bilder, die nicht am Spiel liegen. */
+function auslagerung() {
+  try { const q = execFileSync('vm_stat', { encoding: 'utf8' }), seite = Number(/page size of (\d+)/.exec(q)[1]) / 1048576; return ['Swapins', 'Swapouts'].map(n => Number(new RegExp(n + ':\\s+(\\d+)').exec(q)[1]) * seite); } catch { return [0, 0]; }
+}
 // Die Sperre gehört allen: Ein Lauf, der länger als vier Minuten braucht, hängt. Dann alles beenden statt weiter zu warten.
 const mitGrenze = arbeit => { let uhr; return Promise.race([arbeit, new Promise(() => { uhr = setTimeout(async () => {
   console.log('ABGEBROCHEN, zu lange ohne Ergebnis'); setTimeout(() => process.exit(1), 5000); await browser.close().catch(() => {}); process.exit(1); }, w.zerlege ? 285000 : 240000); })]).finally(() => clearTimeout(uhr)); };
 try {
   if (w.bilder) mkdirSync(w.bilder, { recursive: true });
-  console.log('Strecke | Variante | Lauf | Weg m | Median B/s | Mittel B/s | p95 ms | p99 ms | Spitze ms | > 50 ms | CPU ms | Aufrufe | Mio. Dreiecke | CPU belegt | Akku / Netzteil');
+  console.log('Strecke | Variante | Lauf | Weg m | Median B/s | Mittel B/s | p95 ms | p99 ms | Spitze ms | > 50 ms | CPU ms | Aufrufe | Mio. Dreiecke | CPU belegt | Akku / Netzteil | MB ein- / ausgelagert');
   for (const name of namen) {
     for (let i = 0; i < Number(w.laeufe); i++) for (const [v, zusatz] of i % 2 ? [...varianten].reverse() : varianten) {
       try {
@@ -649,7 +767,8 @@ try {
         const e = { variante: v, lauf: i + 1, ...m, strom: strom() };
         ergebnis.push(e);
         console.log([name, v, i + 1, e.meter.toFixed(0), e.medianFps.toFixed(1), e.mittelFps.toFixed(1), e.p95Ms.toFixed(1), e.p99Ms.toFixed(1), e.maxMs.toFixed(1),
-          e.ueber50, e.cpuMs.toFixed(1), e.aufrufe, (e.dreiecke / 1e6).toFixed(2), Math.round(e.last * 100) + ' %', stromText(e.strom)].join(' | '));
+          e.ueber50, e.cpuMs.toFixed(1), e.aufrufe, (e.dreiecke / 1e6).toFixed(2), Math.round(e.last * 100) + ' %', stromText(e.strom), e.lager.join(' / ')].join(' | '));
+        console.log(`  Ladezeit ${e.ladezeit} s`); if (e.auftritte.length) console.log(berichteAuftritte(e.auftritte, e.losgelaufen).join('\n'));
         if (e.programme.length) console.log(`  unterwegs übersetzt: ${e.programme.length} Programme in Bildern von ${[...new Set(e.programme.map(q => q[0]))].join(', ')} ms CPU`);
       } catch (f) { process.exitCode = 1; console.log(`${name} | ${v} | ${i + 1} | FEHLER ${f.message.slice(0, 400)}`); }
     }

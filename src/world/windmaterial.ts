@@ -18,6 +18,7 @@
  */
 import * as THREE from 'three';
 import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
+import { LAUBHIMMEL_AN } from './echt.js';
 
 export interface WindMaterialWerte {
   /** Geglättete Flächennormalen am Tierkörper. */
@@ -493,6 +494,18 @@ const TRIEB_DECKUNG = /* glsl */ `
   }
 `;
 
+/**
+ * D1071: Dasselbe für das Himmelslicht: Was der Durchlass vorn abzieht, kommt von der Gegenseite des Blatts. Ein Blatt, das nach unten
+ * zeigt, bekommt so Himmel von oben, eins nach oben Licht vom Boden. Die Kronentiefe (`vHimmel`) dämpft danach beide Anteile gleich.
+ */
+const LAUBHIMMEL_GLSL = /* glsl */ `
+    #if NUM_HEMI_LIGHTS > 0
+    reflectedLight.indirectDiffuse += BRDF_Lambert(diffuseColor.rgb) * getHemisphereLightIrradiance(hemisphereLights[0], -geometryNormal) * uDurchlass;
+    #endif
+    #if defined(USE_ENVMAP) && defined(STANDARD) && defined(ENVMAP_TYPE_CUBE_UV)
+    reflectedLight.indirectDiffuse += BRDF_Lambert(diffuseColor.rgb) * getIBLIrradiance(-geometryNormal) * uDurchlass;
+    #endif
+`;
 const DURCHLASS_GLSL = /* glsl */ `
   #if NUM_DIR_LIGHTS > 0
   if (uDurchlass > 0.0 && laubmaske > 0.5) {
@@ -500,7 +513,7 @@ const DURCHLASS_GLSL = /* glsl */ `
     // Diffusanteil stehen und addierte Durchlass darauf: Laub bekam mehr als
     // 100 % Licht und wurde blass. Beide Anteile teilen sich nun dieselbe Energie.
     reflectedLight.directDiffuse *= 1.0 - uDurchlass;
-    reflectedLight.indirectDiffuse *= 1.0 - uDurchlass;
+    reflectedLight.indirectDiffuse *= 1.0 - uDurchlass;${LAUBHIMMEL_AN ? LAUBHIMMEL_GLSL : ''}
     float rueck = max(0.0, -dot(geometryNormal, directionalLights[0].direction));
     reflectedLight.directDiffuse += BRDF_Lambert(diffuseColor.rgb) * directionalLights[0].color * rueck * uDurchlass;
     // D208: Vorwärtsstreuung. Wer durch die Krone zur Sonne blickt, sieht das Blatt leuchten —

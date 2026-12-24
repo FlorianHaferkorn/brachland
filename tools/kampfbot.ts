@@ -50,7 +50,13 @@ export interface Profil { name: string; reaktion: number; streuung: number; patz
   /** D958: Anteil der Angriffe, bei denen er die falsche Linie deckt. */
   falscheLinie?: number;
   /** D958: Den Block bis zum Ende der Kette halten statt nach dem ersten Schlag zu senken. */
-  haelt?: boolean }
+  haelt?: boolean;
+  /** D1111: Auch den Folgeschlag eines Tiers auf dessen eigenes Zeichen parieren. Lohnt erst, wenn er selbst ausholt (`folgeAnsage`). */
+  jedenSchlag?: boolean;
+  /** D1111: Er schlägt nach einer Parade erst zurück, wenn er sie bemerkt hat (`reaktion` und `verzug`). Ohne das 0,02 s danach. */
+  merktParade?: boolean;
+  /** D1111: Weder Rolle noch Block, er schlägt, sobald er in Reichweite ist, und nimmt jeden Treffer hin. */
+  stecktEin?: boolean }
 export const PROFILE: Profil[] = [
   { name: 'aufmerksam', reaktion: 0.25, streuung: 0.05, patzer: 0.1 },
   { name: 'müde', reaktion: 0.4, streuung: 0.08, patzer: 0.25 },
@@ -124,6 +130,16 @@ export interface BotOptionen {
   paradeOffen?: number;
   /** D957: Gegner mit festem Körper (`mitFestenKoerpern`), wie im Spiel. */
   feste?: boolean;
+  /**
+   * D1111: Gegen einen Betäubten schwer nur, wenn der schwere Schlag noch ankommt, sonst leicht. Der Bot von D171 wollte immer schwer
+   * (0,5 s Ausholen) und ließ deshalb jedes Fenster nach einer Parade (0,45 s) ungenutzt.
+   */
+  passend?: boolean;
+  /**
+   * D1111: Vorschlag für den Lohn der Parade, nur gerechnet, im Spiel gilt `PARADE_BETAEUBT`. `offen`: so lange (s) steht der Angreifer
+   * danach offen. `haltung`: so viel Haltung verliert er dabei; reicht das, bricht sie wie nach einem Treffer.
+   */
+  nachParade?: { offen?: number; haltung?: number };
   ereignis?: (e: BotEreignis) => void;
   /**
    * Nachsetzen nach der Rolle. Der Bot von D171 geht (4,5 m/s) und schlägt aus dem Stand; passt das nicht
@@ -239,6 +255,9 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     if (opt.kleidung?.griff) w.marke.werte = { ...w.marke.werte, verwundbar: w.marke.werte.verwundbar + opt.kleidung.griff };
     if (markenSpiel.zustand) for (const g of alle) g.zustand = markenSpiel.zustand;
   }
+  /** D1111: Ab wann der, der einsteckt, den Gegner in Reichweite gesehen hat; vorher schlägt er nicht. */
+  let nahAb = Infinity, gegenAb = 0;
+  const linieVerfehlt = alle.map(() => false);
   let t = 0, rolleUm = Infinity, blockUm = Infinity, paraden = 0, blocks = 0, treffer = 0, kette = false, angreifer = '', zweite = false, seite = 1, verfehlt = false;
   /** D958: Ab wann ein Mensch die Linie des laufenden Schlags erkannt hat; vorher deckt er die alte. */
   const linieVon = alle.map(() => -1), linieAb = alle.map(() => 0);
@@ -268,6 +287,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   // Die Entscheidungen des Bots stehen vor der Schleife (D880): In jedem Teilschritt neu angelegt,
   // kosteten sie messbar Laufzeit, weil tsx jeder benannten Funktion beim Anlegen einen Namen einträgt.
   let lebend = alle;
+  const falsch = (l: Linie): Linie => l === 'links' ? 'rechts' : 'links';
   // D376: Will er dieses Tier reinigen? `sicher` nur den Letzten.
   const will = (k: Kaempfer) => !!w.marke && istBefallen(k) && (k.zustand !== 'verhaertet' || !!w.marke.reinkultur)
     && (markenSpiel!.modus === 'immer' || lebend.length === 1);
@@ -300,8 +320,11 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
         k.schwung = g.schwung + 1; k.linie = linieFuer(g, g.folge[0]); k.ab = t + Math.max(0.12, z.normal(p.reaktion, p.streuung)) + (p.verzug ?? 0);
       }
       if (g.schwung === gesehen[i]) return;
+      // D1111: Jeder Schlag kann falsch gelesen werden, nicht nur der erste der Kette.
+      if (p.jedenSchlag) linieVerfehlt[i] = !!p.falscheLinie && z.r() < p.falscheLinie;
+      if (p.stecktEin) { gesehen[i] = g.schwung; return; }
       // D174: Gegen Menschen pariert der Bot auch den Nachhieb — er kommt aus einer anderen Linie.
-      if (g.phase === 'vorlauf' && (g.schlag === g.werte.schlag || g.schlag === g.werte.wache?.aufbaeumen || (p.parade && g.werte.mensch))) {
+      if (g.phase === 'vorlauf' && (g.schlag === g.werte.schlag || g.schlag === g.werte.wache?.aufbaeumen || (p.parade && (g.werte.mensch || p.jedenSchlag)))) {
         const patzt = z.r() < p.patzer;
         if (p.parade && !g.schlag.durch) {
           // Parieren heisst: das Ende des Vorlaufs treffen, nicht nur reagieren. Fehler ± Streuung.
@@ -344,8 +367,8 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     if (t >= blockUm) {
       // Linie lesen (D174): Der Bot deckt die Linie, aus der der Mensch kommt.
       const vorab = kommend[alle.indexOf(a)];
-      if (vorab.schwung >= a.schwung && vorab.schwung > 0 && vorab.linie && t >= vorab.ab) s.linie = vorab.linie;
-      else if (a.schlagLinie && (!p.reiz || t >= linieAb[alle.indexOf(a)])) s.linie = verfehlt ? (a.schlagLinie === 'links' ? 'rechts' : 'links') : a.schlagLinie;
+      if (vorab.schwung >= a.schwung && vorab.schwung > 0 && vorab.linie && t >= vorab.ab) s.linie = linieVerfehlt[alle.indexOf(a)] ? falsch(vorab.linie) : vorab.linie;
+      else if (a.schlagLinie && (!p.reiz || t >= linieAb[alle.indexOf(a)])) s.linie = (p.jedenSchlag ? linieVerfehlt[alle.indexOf(a)] : verfehlt) ? falsch(a.schlagLinie) : a.schlagLinie;
       if (s.phase !== 'block') setzeBlockAn(s);
       // Halten, bis der Schlag vorbei ist (oder pariert — dann steht der Angreifer betäubt).
       if (a.phase !== 'vorlauf' && a.phase !== 'aktiv' && !(p.haelt && a.phase === 'erholung' && a.folge.length > 0)) { loeseBlock(s); blockUm = Infinity; }
@@ -389,7 +412,8 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
         s.blick = blickAuf(s.x, s.z, g.x, g.z);
         const v = Math.min(4.5 * SCHRITT, randAbstand(s, g) - w.marke.werte.reichweite + 0.05); s.x += dx / d * v; s.z += dz / d * v;
       }
-    } else if (opt.aufgabe && frei(s) && d > GEGNER_KI.wachAb) {
+    } else if ((opt.aufgabe || p.jedenSchlag || p.stecktEin) && frei(s) && d > GEGNER_KI.wachAb) {
+      // D1111: Auch wer pariert oder einsteckt, geht zum Letzten hin; sonst schlief der dritte Wolf 11 m entfernt bis zur Zeitgrenze.
       // D426: Haben die Menschen aufgegeben, kann der letzte Gegner (Wolf im Almsteig) noch schlafend am Rand stehen —
       // der Bot von D171 wartete dort bis zur Zeitgrenze. Hingehen, wie ein Mensch es täte. Nur mit `aufgabe`.
       s.blick = blickAuf(s.x, s.z, g.x, g.z);
@@ -405,20 +429,20 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       if (opt.fuerOffene) { const soll = g.phase === 'betaeubt' ? opt.fuerOffene : waffe; if (s.waffe !== soll) ruesteAus(s, soll); }
       // D426 `gnadenlos`: Wer aufgab, wehrt sich nicht — er steht offen, bis er geht.
       const ergeben = g.aufgegeben !== undefined && g.phase === 'bereit';
-      const offen = g.phase === 'erholung' && g.folge.length === 0 || g.phase === 'betaeubt' || (lauert && g.phase === 'bereit') || ergeben || (istLahm(g) && g.phase === 'bereit');
+      const offen = g.phase === 'erholung' && g.folge.length === 0 || g.phase === 'betaeubt' || (lauert && g.phase === 'bereit') || ergeben || (istLahm(g) && g.phase === 'bereit') || !!p.stecktEin;
       // D181: Mit einem standfesten Schlag (Axt) greift er auch an, wenn der Gegner gerade ausholt und
       // der eigene Hieb vorher ankommt — der Treffer wirft ihn aus dem Vorlauf.
       const vorher = naechsterSchlag(s, 'leicht').schlag;
       const durch = !!vorher.standfest && !!vorher.wirft && g.phase === 'vorlauf' && g.schlag.vorlauf - g.zeit > vorher.vorlauf + 0.05;
       // Wie lange er noch offen steht — ein Mensch schlägt nur, wenn der Schlag vorher ankommt.
-      const rest = !offen ? 0 : g.phase === 'erholung' ? g.schlag.erholung - g.zeit
+      const rest = !offen ? 0 : p.stecktEin && g.phase !== 'betaeubt' ? 9 : g.phase === 'erholung' ? g.schlag.erholung - g.zeit
         : g.phase === 'betaeubt' ? (g.betaeubtFuer ?? g.werte.betaeubt) - g.zeit : ergeben ? AUFGABE.frist - (g.aufgegeben ?? 0) : istLahm(g) ? 9 : (w.atem ?? 0);
       const restD = durch ? g.schlag.vorlauf - g.zeit : rest;
       // D189: Mit vollem Funken schlägt er schwer, sobald der Schlag ins Fenster passt (Flutstoss).
       // D189: Mit vollem Funken schwer — aber nur, wenn der schwere Schlag ins Fenster passt; sonst leicht
       // weiter (erste Fassung wartete auf ein grosses Fenster und schlug gar nicht mehr: Axt 100 → 27 %).
       const schwerPasst = (s.ladung ?? 0) >= 1 && passtSchwer(g, rand);
-      let art: 'schwer' | 'leicht' = (g.phase === 'betaeubt' && !s.nachsatz) || schwerPasst ? 'schwer' : 'leicht'; // D914: nach der Parade leicht nachsetzen
+      let art: 'schwer' | 'leicht' = (g.phase === 'betaeubt' && !s.nachsatz && (!opt.passend || passtSchwer(g, rand))) || schwerPasst ? 'schwer' : 'leicht'; // D914: nach der Parade leicht nachsetzen
       // D407 `sanft`: Wer reinigen will, führt nicht den Schlag, der tötet — statt schwer leicht, statt
       // mitten in der Kette lieber den ersten (schwächsten) abwarten. Tötet auch der, bleibt nur er.
       let wartet = false;
@@ -451,6 +475,11 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
         && s.ausdauer.wert - lauf.kosten >= s.werte.rolle.kosten
         && !(opt.sanft && will(g) && lauf.schaden * (s.schadenFaktor ?? 1) >= g.leben - 1e-9)
         && rest > Math.max(0, rand - lauf.reichweite * 0.9) / RENNEN + lauf.vorlauf;
+      if (p.stecktEin) {
+        if (rand > reich + 0.5) nahAb = Infinity; else if (rand <= reich && nahAb === Infinity) nahAb = t + Math.max(0.12, z.normal(p.reaktion, p.streuung)) + (p.verzug ?? 0);
+        if (rand <= reich && t < nahAb) wartet = true;
+      }
+      if (t < gegenAb) wartet = true;
       if (schont || wartet) { /* warten, bis es sich verausgabt hat — dann greift der Zweig oben */ }
       else if ((offen || durch) && reicht && rand <= reich) hieb(false, art, naechster, g, rand, restD);
       else if (!frei(s)) { /* in der Erholung: nicht nachsetzen, sie läuft aus */ }
@@ -481,6 +510,13 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       }
       if (e.von === 's' && e.schaden > 0) treffer++;
       if (e.von === 's' && e.gebrochen) brueche++;
+      if (e.auf === 's' && e.pariert && opt.nachParade) {
+        const a = alle.find(k => k.id === e.von)!;
+        if (opt.nachParade.offen) a.betaeubtFuer = opt.nachParade.offen;
+        if (opt.nachParade.haltung) { a.haltung -= opt.nachParade.haltung; a.seitTreffer = 0; }
+        if (a.haltung <= 0) { a.haltung = a.werte.haltungMax; a.betaeubtFuer = Math.max(a.betaeubtFuer ?? 0, a.werte.betaeubt); }
+      }
+      if (e.auf === 's' && e.pariert && p.merktParade) gegenAb = t + Math.max(0.12, z.normal(p.reaktion, p.streuung)) + (p.verzug ?? 0);
       if (e.auf === 's' && e.pariert) { paraden++; opt.ereignis?.({ t, art: 'parade', von: e.von, schlag: alle.find(k => k.id === e.von)?.schlag.name ?? '' }); }
       else if (e.auf === 's' && e.geblockt) blocks++;
       if (e.auf === 's' && e.schaden > 0 && beobachte) {

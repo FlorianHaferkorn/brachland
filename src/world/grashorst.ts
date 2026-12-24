@@ -16,6 +16,7 @@
  */
 import * as THREE from 'three';
 import { ladeRgba, leereKarte, setzeHorstMips } from './alphamips.js';
+import { nurAufDerKarte } from './bildspeicher.js';
 
 /** Alpha-Schwelle des Grasteppichs bei ausgeschnittenen Halmen. */
 export const HORST_SCHWELLE = 0.3;
@@ -56,11 +57,13 @@ export function wiesengrasTextur(): THREE.DataTexture {
   const textur = leereKarte();
   wiesentextur = textur;
   if (typeof document !== 'undefined') {
-    void ladeRgba('/material/wiesengras.webp', false).then(({ data, b, h }) => {
+    const lade = () => ladeRgba('/material/wiesengras.webp', false).then(({ data, b, h }) => {
       setzeHorstMips(textur, data, b, h, 7);
       textur.colorSpace = THREE.SRGBColorSpace;
       textur.anisotropy = 4;
     });
+    nurAufDerKarte(textur, lade);
+    void lade();
   }
   return textur;
 }
@@ -85,6 +88,7 @@ export function ladeHorstAtlas(): Promise<HorstAtlas> {
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     t.anisotropy = 4;
     t.flipY = false;
+    nurAufDerKarte(t, () => ladeRgba('/material/gras-horste.webp', false).then(b => setzeHorstMips(t, b.data, b.b, b.h, MIP_STUFEN)));
     return { textur: t, kacheln: daten.kacheln };
   })();
   return atlas;

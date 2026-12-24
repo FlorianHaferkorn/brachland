@@ -1,0 +1,627 @@
+{
+  "id": "pruefer-erbe",
+  "stand": "D1108, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Wanderfigur: ein Einstieg je Station (`platz`), der erste Knoten sagt, was auch im Heft steht.",
+  "merker": {
+    "donnerstag": "Er hat gesagt, dass vor Donnerstag nichts fährt."
+  },
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4-still"
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "s1": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Den Boten aus dem Tal kennt er."
+            },
+            {
+              "sagt": "Wir haben zu zweit ein Paar saubere Stiefel."
+            },
+            {
+              "tut": "Er verzieht keine Miene. Dann fragt er, wie es am Wehr war. Die Antwort hat er schon aufgeschrieben, bevor Sie etwas sagen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was haben Sie da aufgeschrieben?“",
+          "nach": "s1-antwort"
+        },
+        {
+          "text": "„Und wer hat sie heute an?“",
+          "nach": "s1-stiefel"
+        },
+        {
+          "text": "„Was prüfen Sie hier?“",
+          "nach": "s1-prueft"
+        }
+      ]
+    },
+    "s1-antwort": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Keine Angabe. Das stimmt meistens."
+            },
+            {
+              "sagt": "Möchten Sie doch etwas angeben?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Nein.“",
+          "nach": "s1-nein"
+        },
+        {
+          "text": "„Das Wehr läuft wieder.“",
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "flussvater"
+            }
+          ],
+          "nach": "s1-wehr"
+        }
+      ]
+    },
+    "s1-nein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er bläst die Tinte trocken."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-wehr": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann müsste ich es ausbessern. Mit Tinte wird das nie schön."
+            },
+            {
+              "tut": "Er lässt es, wie es ist."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-stiefel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Er. Ich habe heute die anderen."
+            },
+            {
+              "tut": "Er hebt einen Fuß. Der Stiefel ist bis oben hin voll Torf."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-prueft": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Anlage zwei. Abgenommen ist sie, ich finde sie nur nicht. Auf dem Plan ist sie ein Kästchen, und hier ist überall Moor."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ein Blechkasten, im Torf eingesunken.“",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "die-zweite-anlage",
+                "lage": "gesperrt"
+              }
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "auftrag",
+                "auftrag": "die-zweite-anlage",
+                "lage": "offen"
+              }
+            }
+          ],
+          "nach": "s1-kasten"
+        },
+        {
+          "text": "„Dann suchen Sie weiter.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-kasten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Danke. Das schreibe ich als eigene Beobachtung."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Haben Sie zufällig ein Löschblatt dabei?"
+            }
+          ]
+        }
+      ]
+    },
+    "s1-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schreibt etwas auf, bevor Sie etwas sagen."
+            }
+          ]
+        }
+      ]
+    },
+    "s2": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hat einen Schlüssel in der Hand, der nirgends passt."
+            },
+            {
+              "sagt": "Nummer elf ist auch gar kein Schlüssel."
+            },
+            {
+              "sagt": "Nummer elf ist ein Arm."
+            },
+            {
+              "tut": "Auf Ihren schaut er dabei höflich nicht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Sie meinen meinen Arm.“",
+          "nach": "s2-meinen"
+        },
+        {
+          "text": "„Was geht damit auf?“",
+          "nach": "s2-auf"
+        },
+        {
+          "text": "„Und wenn ich ihn nicht hergebe?“",
+          "nach": "s2-hergeben"
+        }
+      ]
+    },
+    "s2-meinen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich meine die Inventarnummer. Zu dem Rest liegt mir nichts vor."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-auf": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Kasten, vermutlich. Ausprobiert hat es noch keiner."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was ist drin?“",
+          "nach": "s2-drin"
+        },
+        {
+          "text": "„Dann bleibt er zu.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s2-drin": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Laut Liste Eier."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-hergeben": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das müssen Sie gar nicht. Er ist ja gut untergebracht."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die Kollegin hat mich gebeten, draußen zu warten. Ich tropfe ihr auf den Boden."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er probiert den Schlüssel noch einmal, diesmal andersherum."
+            }
+          ]
+        }
+      ]
+    },
+    "s3": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er legt die flache Hand auf den Torf, und das Pochen darunter hört auf. Er nimmt sie weg, und es geht wieder los."
+            },
+            {
+              "sagt": "Sehen Sie? Das will bloß wissen, wem es gehört."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wem gehört es?“",
+          "nach": "s3-wem"
+        },
+        {
+          "text": "[Auch die Hand auflegen.]",
+          "nach": "s3-hand"
+        },
+        {
+          "text": "„Was wollen Sie von mir?“",
+          "nach": "s3-wollen"
+        }
+      ]
+    },
+    "s3-wem": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Im Augenblick niemandem. Dafür haben wir ein eigenes Formular, das ist rosa."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-hand": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Das Pochen hört auf. Sie nehmen die Hand weg, und es bleibt still."
+            },
+            {
+              "tut": "Er schaut auf seine eigene Hand und dann auf Ihre."
+            },
+            {
+              "sagt": "Das schreibe ich mir auf."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-wollen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dass Sie es dabei lassen. Die drei Proben behalten Sie, die setzen Sie nur nicht ein. Dann hört das hier auf Sie."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Es pocht noch. Ich zähle immer bis sechzig, dann mache ich Pause."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hält die Hand über den Torf, ohne ihn zu berühren."
+            }
+          ]
+        }
+      ]
+    },
+    "s4": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Die Liste hat er zugeklappt."
+            },
+            {
+              "sagt": "Das wäre erledigt, egal, wie es im Tal ausgegangen ist. Weiter unten gibt es noch eine Anlage, die hat nie jemand abgenommen. Da fragt man Sie noch einmal."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wo ist diese Anlage?“",
+          "nach": "s4-wo"
+        },
+        {
+          "text": "„Was steht da über mich?“",
+          "nach": "s4-ueber"
+        },
+        {
+          "text": "„Dann können Sie ja heimgehen.“",
+          "nach": "s4-heim"
+        }
+      ]
+    },
+    "s4-wo": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Im alten Papierwerk, bei der Halde. Ich war nie dort, ich bekomme nur die Post."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-ueber": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Angetroffen."
+            },
+            {
+              "sagt": "Ich wollte noch etwas dazuschreiben, aber mir ist nichts eingefallen."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-heim": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Erst am Donnerstag. Vorher fährt nichts."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "donnerstag"
+        }
+      ]
+    },
+    "s4-wieder": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "donnerstag"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Ist heute Donnerstag?"
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "donnerstag"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Ich warte nur noch auf die Post."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er sortiert seine Blätter und findet eines doppelt."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er macht sich eine Notiz."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

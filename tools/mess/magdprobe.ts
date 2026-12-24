@@ -39,7 +39,7 @@ const [ziel = '.cache/bilder/D920/spiel', faelle = 'taten,wechsel,bildzeit'] = p
 setTimeout(() => { console.log('NOTBREMSE'); process.exit(3); }, 270_000).unref();
 mkdirSync(ziel, { recursive: true });
 const SCHALTER = 'stueck=1&heldfein=1&tierfein=1', FEIN = 'w-magd-fein.glb', S = [schluessel(1, 'aktuell'), schluessel(1, 'rast')];
-const STUECK = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8'))), held = { ...JSON.parse(readFileSync('tests/staende/v2-oental-mit-wild.json', 'utf8')).spiel.held, haar: 'Long' };
+const STUECK = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8'))), held = { ...JSON.parse(readFileSync('tests/staende/v2-oental-mit-wild.json', 'utf8')).spiel.held, haar: 'Long', haarfarbe: '#2a1d15' /* Vorgabe der feinen Fassung (D939); der Teststand trägt noch die alte */ };
 const kennt = (...m: string[]) => m.reduce((g, x) => merke(g, x, .7), { ...NEUES_GEDAECHTNIS, gespraeche: 2 });
 const stand = (uhr: number, ort: [number, number], g = kennt(), mehr: Partial<Spielstand> = {}): Spielstand => ({ ...LEERER_STAND, held, region: 'oental', position: ort, ...mehr, bewohner: { uhr, je: { 'dorf-magd': g } } });
 const { chromium } = await playwright(), server = await bereitstellen(dist, false, 0);
@@ -48,6 +48,10 @@ const starte = (frei: boolean) => chromium.launch({ args: ['--disable-background
 
 /** Ersatzmodell der Spielfigur für den Vergleich, ohne die Datei im Spiel anzufassen (`--held=<glb>`). */
 const HELDNEU = process.argv.find(a => a.startsWith('--held='))?.slice(7); let ersatz: string | null = null;
+/** Schalter der früheren Fassung für `gespraechzeit`, etwa `--gegen=selbstschatten=0`: derselbe Bau, nur der Schalter wechselt (D1221). */
+const GEGEN = process.argv.find(a => a.startsWith('--gegen='))?.slice(8);
+/** Frühere Fassung der Magd (`--magd=<glb>`): `gespraechzeit` misst sie im Wechsel gegen die jetzige, mit `--held=` ebenso die Spielfigur (D939). */
+const MAGDALT = process.argv.find(a => a.startsWith('--magd='))?.slice(7); let magdalt = false;
 async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promise<Page> {
   const kontext = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: server.ursprung, localStorage: [], indexedDB: [{ name: 'brachland', version: 1,
     stores: [{ name: 'spielstand', autoIncrement: false, indexes: [], records: S.map(key => ({ key, value: verpacke(s) })) }] }] }] } });
@@ -58,6 +62,7 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
   const seite = await kontext.newPage(); seite.on('pageerror', (e: Error) => melde('SEITENFEHLER', e.message));
   let geladen = 0; seite.on('response', (r: any) => { if (r.url().includes(FEIN)) geladen++; }); seite.geladen = () => geladen;
   if (ersatz) { const pfad = ersatz; await kontext.route('**/w-waldlaeufer-fein.glb', (r: any) => r.fulfill({ path: pfad, contentType: 'model/gltf-binary' })); }
+  if (magdalt) await kontext.route('**/w-magd-fein.glb', (r: any) => r.fulfill({ path: MAGDALT!, contentType: 'model/gltf-binary' }));
   if (ohneFein) await kontext.route('**/' + FEIN, (r: any) => r.abort());
   await seite.goto(server.ursprung + '/?' + zusatz.replace(/^&(.*)$/, '$1&') + SCHALTER /* Der erste Wert eines Schalters gilt. */, { waitUntil: 'domcontentloaded' });
   await spielbar(seite); await warteAufSpielszene(seite);
@@ -95,12 +100,20 @@ async function stube(b: Awaited<ReturnType<typeof starte>>): Promise<Page> {
   const wirt = meter(JSON.parse(readFileSync('content/orte/dorf-wirt.json', 'utf8')).ort), w = await lade(b, stand(.45, [wirt[0] + 1, wirt[1] + 1])); await w.waitForTimeout(3000);
   // Die Stube hat eine eigene Szene. Alle Szenen teilen den Prototyp, darüber lässt sich auch ihre Kamera stellen.
   await w.evaluate(() => { const g = window as any; Object.getPrototypeOf(g.__szene).onBeforeRender = function (_r: any, sz: any, k: any) {
-    if (!g.__stube || !k.isPerspectiveCamera) return; let kopf: any; sz.traverse((o: any) => { if (o.isBone && o.name === 'Head') kopf ??= o; }); if (!kopf) return; if (g.__form) sz.traverse((o: any) => { if (o.name === 'Kopf' && o.morphTargetDictionary) { o.morphTargetInfluences.fill(0); const i = o.morphTargetDictionary[g.__form]; if (i !== undefined) o.morphTargetInfluences[i] = 1; } }); kopf.updateWorldMatrix(true, false);
+    if (!g.__stube || !k.isPerspectiveCamera) return; g.__stubenszene = sz; let kopf: any; sz.traverse((o: any) => { if (o.isBone && o.name === 'Head') kopf ??= o; }); if (!kopf) return; if (g.__form) sz.traverse((o: any) => { if (o.name === 'Kopf' && o.morphTargetDictionary) { o.morphTargetInfluences.fill(0); const i = o.morphTargetDictionary[g.__form]; if (i !== undefined) o.morphTargetInfluences[i] = 1; } }); kopf.updateWorldMatrix(true, false);
     const h = kopf.matrixWorld.elements, { weg, ab, fov, tief = 0 } = g.__stube, n = Math.hypot(h[8], h[10]), v = [h[8] / n, h[10] / n], l = Math.hypot(...weg as number[]), p = [h[12] + v[0]! * .04, h[13] + .075 - tief, h[14] + v[1]! * .04];
     k.position.set(p[0]! + (v[0]! * weg[2] - v[1]! * weg[0]) / l * ab, p[1]! + weg[1] / l * ab, p[2]! + (v[1]! * weg[2] + v[0]! * weg[0]) / l * ab); k.fov = fov; k.filmOffset = 0; k.clearViewOffset(); /* Die Stube rückt das Bild neben das Gesprächsfenster. */ k.lookAt(...p as [number, number, number]); k.updateMatrixWorld(true); }; });
   await w.keyboard.press('KeyF'); await w.waitForTimeout(6000);
   await w.evaluate(() => { const c = [...document.querySelectorAll('canvas')].at(-1)!; for (const e of document.querySelectorAll<HTMLElement>('body *')) if (!e.contains(c) && e !== c) e.style.visibility = 'hidden'; else { e.style.filter = 'none'; e.style.backdropFilter = 'none'; } c.style.visibility = 'visible'; });
   return w;
+}
+
+/** Selbstschatten einer Figur im laufenden Spiel an oder aus, gibt die Zahl der Köpfe mit Eckfeld zurück (D1221). */
+const schalteSchatten = (s: Page, wer: string, an: boolean) => s.evaluate(([wer, an]: any) => { let n = 0; const w = window as any; (wer === 'wirt' ? w.__stubenszene : w.__figur(wer)).traverse((o: any) => { const a = o.name === 'Kopf' && o.geometry?.getAttribute('_frei'); if (!a) return; const g = o.geometry.userData, v = g.frei ??= a.array.slice(); if (an) a.array.set(v); else a.array.fill(0); a.needsUpdate = true; n++; }); return n; }, [wer, an]);
+async function wirtsschatten(b: Awaited<ReturnType<typeof starte>>): Promise<void> {
+  const w = await stube(b);
+  for (const [n, weg] of [...PORTRAET, ['andere', [-.7, 0, .7]]] as const) { await w.evaluate((b: unknown) => { (window as any).__stube = b; }, { weg, ab: .8, fov: 24 }); await w.waitForTimeout(500);
+    for (const an of [false, true]) { const z = await schalteSchatten(w, 'wirt', an); await w.waitForTimeout(350); await w.locator('canvas').last().screenshot({ path: `${ziel}/selbst-wirt-${n}-${an ? 'mit' : 'ohne'}.png` }); if (!z) melde('Eckfeld fehlt', 'wirt'); } }
 }
 
 /** Nimmt die Spielleinwand in Echtzeit auf und legt einen Film (webm, 30 B/s) ab. */
@@ -240,6 +253,57 @@ const FAELLE: Record<string, () => Promise<void>> = {
     for (const [n, blick] of [['ganz', { weg: [0, .03, 1], ab: 2.6, fov: 40, tief: .5 }], ...PORTRAET.map(([n, weg]) => [n, { weg, ab: 1.3, fov: 25 }] as const)] as const) { await w.evaluate((b: unknown) => { (window as any).__stube = b; }, blick); await w.waitForTimeout(600); await w.locator('canvas').last().screenshot({ path: `${ziel}/tafel-wirt-${n}.png` }); }
     await b.close();
   },
+  /** D1221: Woher kommen die Lichtlinien an Lid und Ohr im Schatten? Dieselben Gesichter, je eine Lichtquelle abgeschaltet: Sonne, Umgebung, Glanz der Umgebung (volle Rauheit). */
+  async lichtlinien() {
+    const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); await s.waitForTimeout(6000);
+    for (const wer of ['held', 'alte']) {
+      await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(100);
+      for (const [n, weg] of PORTRAET) {
+        await blicke(s, { wer, kopf: true, weg, ab: .6, fov: 20 });
+        for (const art of ['jetzt', 'ohne-sonne', 'ohne-umgebung', 'ohne-glanz']) {
+          const was = await s.evaluate(([wer, art]: any) => {
+            const w = window as any, fest = (o: any, k: string) => { const alt = o[k]; Object.defineProperty(o, k, { get: () => 0, set() {}, configurable: true, enumerable: true }); w.__los.push(() => { delete o[k]; o[k] = alt; }); };
+            for (const f of w.__los ?? []) f(); w.__los = []; const liste: string[] = [];
+            if (art === 'ohne-sonne') w.__szene.traverse((o: any) => { if (o.isDirectionalLight) { fest(o, 'intensity'); liste.push(o.name || 'Sonne'); } });
+            if (art === 'ohne-umgebung') { fest(w.__szene, 'environmentIntensity'); w.__szene.traverse((o: any) => { if (o.isHemisphereLight || o.isAmbientLight || o.isLightProbe) { fest(o, 'intensity'); liste.push(o.type); } }); liste.push('Umgebung ' + !!w.__szene.environment); }
+            if (art === 'ohne-glanz') w.__figur(wer).traverse((o: any) => { if (o.name !== 'Kopf') return; const m = o.material, r = m.roughness, k = m.roughnessMap; m.roughness = 30; w.__los.push(() => { m.roughness = r; m.roughnessMap = k; }); liste.push(m.name + ' rau ' + r); });
+            return liste.join(', ');
+          }, [wer, art]);
+          await s.waitForTimeout(400); await s.screenshot({ path: `${ziel}/licht-${wer}-${n}-${art}.png` }); if (n === 'vorn') melde(wer, art, was);
+        }
+      }
+      await s.evaluate(() => { const w = window as any; for (const f of w.__los) f(); w.__los = []; w.__starr = null; }); await blicke(s, null);
+    }
+    await b.close();
+  },
+  /** D1221: Selbstschatten der Köpfe an und aus im selben Bild: Das Eckfeld `_frei` auf null lässt alles offen, wie `?selbstschatten=0`. */
+  async selbstschatten() {
+    const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await warteNah(s); await s.waitForTimeout(6000);
+    await s.evaluate(() => (window as any).__szene.traverse((o: any) => { if (o.userData.tier) o.traverse((q: any) => { q.visible = false; }); }));
+    for (const wer of ['held', 'magd', 'alte', 'bursche']) {
+      await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(100);
+      for (const [n, weg] of [...PORTRAET, ['andere', [-.7, 0, .7]]] as [string, [number, number, number]][]) {
+        await blicke(s, { wer, kopf: true, weg, ab: .8, fov: 24 });
+        for (const an of [false, true]) { const z = await schalteSchatten(s, wer, an); await s.waitForTimeout(350); await s.screenshot({ path: `${ziel}/selbst-${wer}-${n}-${an ? 'mit' : 'ohne'}.png` }); if (n === 'vorn' && !z) melde('Eckfeld fehlt', wer); }
+      }
+      await s.evaluate(() => { (window as any).__starr = null; }); await blicke(s, null);
+    }
+    await s.context().close(); await wirtsschatten(b); await b.close();
+  },
+  /** D1222: Augen aus der Nähe, je Figur mit mehreren Stärken der Himmelsspiegelung (`mat.userData.augenhimmel`); ohne diesen Wert (früherer Bau) ein Bild. */
+  async augen() {
+    const stelle = (s: Page, wer: string, v: number) => s.evaluate(([wer, v]: any) => { const w = window as any; let da = false; (wer === 'wirt' ? w.__stubenszene : w.__figur(wer)).traverse((o: any) => { const u = o.name === 'Kopf' && o.material?.userData.augenhimmel; if (u) { u.value = v; da = true; } }); return da; }, [wer, v]);
+    const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await warteNah(s); await s.waitForTimeout(6000);
+    const reihe = async (p: Page, wer: string, n: string, bild: (pfad: string) => Promise<unknown>) => { for (const v of [0, 6, 12]) { const da = await stelle(p, wer, v); await p.waitForTimeout(300); await bild(`${ziel}/auge-${wer}-${n}-${v}.png`); if (!da) return; } };
+    for (const wer of ['held', 'magd', 'alte', 'bursche']) {
+      await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(100);
+      for (const [n, weg] of [['vorn', [0, 0, 1]], ['schraeg', [.6, 0, .8]]] as [string, [number, number, number]][]) { await blicke(s, { wer, kopf: true, weg, ab: .5, fov: 24 }); await s.waitForTimeout(250); await reihe(s, wer, n, pfad => s.screenshot({ path: pfad })); }
+      await s.evaluate(() => { (window as any).__starr = null; }); await blicke(s, null);
+    }
+    await s.context().close(); const w = await stube(b); await w.evaluate(() => { (window as any).__stube = { weg: [0, 0, 1], ab: .5, fov: 24 }; }); await w.waitForTimeout(500); await reihe(w, 'wirt', 'vorn', pfad => w.locator('canvas').last().screenshot({ path: pfad })); await b.close();
+  },
+  /** D1221: nur der Wirt in seiner Stube. */
+  async selbstwirt() { const b = await starte(false); await wirtsschatten(b); await b.close(); },
   /** D934: Jede Form des Gesichts einzeln, voll ausgeschlagen, aus der Nähe. Gesetzt unmittelbar vor dem Zeichnen, sonst überschriebe sie der Lidschlag. */
   async mimik() {
     const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); await s.waitForTimeout(6000);
@@ -257,12 +321,13 @@ const FAELLE: Record<string, () => Promise<void>> = {
   /** D933: Bildzeit im offenen Gespräch ohne Bildschirmtakt, Spielkamera gegen Nahkamera, hin und zurück. */
   async gespraechzeit() {
     const wolf = meter(STUECK.wolf.bach.ort); let ort: [number, number] | null = null;
-    for (const art of ['alt', 'nah', 'nah', 'alt']) {
-      const b = await starte(true); if (!ort) { const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); ort = await s.evaluate(() => { const e = (window as any).__figur('magd').matrixWorld.elements; return [e[12] + e[8] * -1.3, e[14] + e[10] * -1.3]; }) as [number, number]; await s.context().close(); }
-      const s = await lade(b, amBach([ort[0] - wolf[0], ort[1] - wolf[1]]), false, '&stimmung=klartag' + (art === 'nah' ? '&gespraechsnah=1' : '')); await warteNah(s); await s.waitForTimeout(2500); await s.keyboard.press('KeyF'); await s.waitForTimeout(3500);
+    for (const art of MAGDALT || HELDNEU || GEGEN ? ['jetzt', 'frueher', 'frueher', 'jetzt'] : ['alt', 'nah', 'nah', 'alt']) {
+      magdalt = !!MAGDALT && art === 'frueher'; ersatz = art === 'frueher' ? HELDNEU ?? null : null; const b = await starte(true); if (!ort) { const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); ort = await s.evaluate(() => { const e = (window as any).__figur('magd').matrixWorld.elements; return [e[12] + e[8] * -1.3, e[14] + e[10] * -1.3]; }) as [number, number]; await s.context().close(); }
+      const s = await lade(b, amBach([ort[0] - wolf[0], ort[1] - wolf[1]]), false, '&stimmung=klartag' + (art === 'nah' || GEGEN ? '&gespraechsnah=1' : '') + (GEGEN && art === 'frueher' ? '&' + GEGEN : '')); await warteNah(s); await s.waitForTimeout(2500); await s.keyboard.press('KeyF'); await s.waitForTimeout(3500);
       const offen = await s.evaluate(() => !!document.querySelector('[role="dialog"][data-knoten]')), z: number[] = await s.evaluate(() => new Promise(ok => { const t: number[] = []; let v = performance.now(); const f = (n: number) => { t.push(n - v); v = n; if (t.length < 400) requestAnimationFrame(f); else ok(t.slice(1).sort((x, y) => x - y)); }; requestAnimationFrame(f); }));
       melde('Bildzeit im Gespräch', art, offen ? '' : 'FENSTER ZU', 'Median', z[z.length >> 1]!.toFixed(2), 'ms, 95 %', z[Math.floor(z.length * .95)]!.toFixed(2), 'ms'); await b.close();
     }
+    ersatz = null; magdalt = false;
   },
   /** D933: Gespräch mit der Magd, erst wie bisher, dann mit `?gespraechsnah=1`: Bilder mit Fenster vor, während und nach dem Gespräch, dazu ein Film von der Hinfahrt bis zum Weggehen und die Bildzeit am Bildschirmtakt. */
   async gespraech() {

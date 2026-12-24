@@ -102,7 +102,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "So gehen Sie mir nicht in den Stall."
+          "sagt": "Ist das von Ihnen? Nein? Dann können Sie ja mit anfassen."
         }
       ]
     },
@@ -112,6 +112,10 @@
           "art": "tageszeit",
           "von": 0.2,
           "bis": 0.8
+        },
+        {
+          "art": "platz",
+          "platz": "hof"
         }
       ],
       "zeilen": [

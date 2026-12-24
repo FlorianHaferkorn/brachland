@@ -38,6 +38,7 @@ import { luftBild, luftClip, meldeLuft, neueLuft } from '../src/figur/sprung.js'
 import { dreheUmHoch, neueWende, standVersatz, wendeSchritt } from '../src/figur/wende.js';
 import { FIGUR, GRAD } from '../src/figur/werte.js';
 import { BEWEGUNG } from '../src/spieler/tempo.js';
+import { WALK_MS } from '../src/spieler/bewohnerclips.js';
 
 let bestanden = 0, gefallen = 0;
 function pruefe(name: string, ok: boolean, hinweis = '') {
@@ -100,6 +101,12 @@ for (const [name, soll] of Object.entries(SOLL)) {
   pruefe(`${name}: am Aufstandspunkt gemessen ${m.tempo?.toFixed(2)} m/s = ${soll.tempo} (±2 %)`, m.amAufstand && m.tempo !== null && Math.abs(m.tempo / soll.tempo - 1) <= 0.02);
   pruefe(`${name}: die Knöchelmessung von D457 liest ${m.tempoKnoechel?.toFixed(2)} m/s (§10.2: ${soll.knoechel}, ±3 %)`,
     m.tempoKnoechel !== null && Math.abs(m.tempoKnoechel / soll.knoechel - 1) <= 0.03);
+}
+
+{ // D1202: Die Bewohner gehen mit `Walk`. Rechnet ihr Tempo mit einer anderen Zahl als der Clip, rutschen die Füße.
+  const m = messeGang(wurzel, clips.get('Walk')!, fuesse, g.standHoehe, 64, sohle);
+  if (BERICHT) console.log(`  Walk: Aufstandspunkt ${m.tempo?.toFixed(3)} m/s, Knöchel ${m.tempoKnoechel?.toFixed(3)} m/s`);
+  pruefe(`Walk der Bewohner: gemessen ${m.tempo?.toFixed(2)} m/s = ${WALK_MS} (±3 %)`, m.tempo !== null && Math.abs(m.tempo / WALK_MS - 1) <= .03);
 }
 
 // ---- 2. Drei Gangarten -----------------------------------------------------------------------------------------

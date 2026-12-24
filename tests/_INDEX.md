@@ -144,6 +144,8 @@ owns: *.test.ts
 | `wehrspur.test.mjs` | D578 prüft Zeitfenster, überlappende GC-Ereignisse und fehlende oder abgebrochene Speicherungen. |
 | `hofkraut.test.ts` | D747 prüft, dass Hofkraut ortsfest steht, Wege, Wände und gepflegte Höfe frei lässt und reale Wuchshöhen hat. |
 | `taglicht.test.ts` | D746 prüft, dass es die Sonne von `klartag` bei 47,7° Nord gibt und sie seit D754 die Vorgabe des Tages ist. |
+| `klarluft.test.ts` | D1068: Die festen Werte des klaren Mittags stimmen mit der Himmelsrechnung überein; ohne Schalter ändert sich nichts. |
+| `schattenblick.test.ts` | D1072: Schwelle, Trägheit und Ruhe der Belichtung im Schatten bei Lichtflecken und Sprüngen. |
 | `wehrwald.test.ts` | D568/D749 prüft die Standorte der Weltbäume und Weiden am Stauwehr und die Aussaat ringsum. |
 | `spiegelausschnitt.test.ts` | Wasserschicht, Spiegel-Nahgrenze, leere Sicht und bilineare Proben beim TAA-Versatz. D577 prüft zusätzlich getrennte Wasserstücke, Wellen am Fels und einen verdeckten Bach. |
 | `ezblattschatten.test.ts` | D300: gezeichnetes Tiefenmaterial behält trotz three.js-Überschreibung bei Alpha-to-Coverage die Nadel-/Laubschwelle der Farbkarte. Prüft außerdem Feldboxen der Blattkarten und den LOD-Bestand beim Wechsel zwischen Farb- und Schattenkamera. |
@@ -178,6 +180,8 @@ owns: *.test.ts
 | `bildstapel.test.ts` | D1062: Grenze der wartenden Bilder, Freigabe nach Fertigmeldung, kein Stillstand bei verlorenem Kontext. |
 | `kantenglaettung.test.ts` | D739: Auswahl der Glättung, Vorgabe aus, Kantendeckung nur an ausgestanzten Karten, Schnittstelle zum three-Baustein. |
 | `hochskalierung.test.ts` | D721: Vorzeichen und Umlauf des Teilbildversatzes gegen die echte Projektion, Schalter und Mip-Makro. |
+| `programmwache.test.ts` | D1067: warten auf Programm und Texturen, eine Textur und ein neues Programm je Bild, Frist, nie wieder verschwinden, Protokoll des Abstands. |
+| `ladestand.test.ts` | D1067: Die Ladeanzeige nennt nur gezählte Teile. |
 | `bodenloch.test.ts` | D722: Nur Bodenblöcke am gebackenen Zielboden tragen das Programm mit `discard`; Blockwahl am Lochrand. |
 | `wandlage.test.ts` | D387 („Putzkorn“): rechnet mit 32-Bit-Zahlen nach, wie weit die Wandkoordinate springt, wenn die Wandnormale aus Bildschirm-Ableitungen der Weltlage kommt (2 m: über 1 m, 10 m: Dezimeter, 40 m: mehr als ein Pixel), und sperrt den Rückfall in `hausmaterial.ts`/`hauspom.ts` (Normale aus dem Eckenattribut, Flächenart gerundet, Verfallsrauschen bandbegrenzt). |
 | `fenstertiefe.test.ts` | D296: erzeugte Hausgeometrie bei 0°/37°, Fenster an allen vier Fassaden; Frontstrahlen passieren die Fassadenebene und treffen Scheiben 18 cm dahinter, schräge Strahlen die nach innen gerichtete Laibung; vollständige Attribute, endliche Normalen, keine entarteten Dreiecke, Glut nur auf Scheiben |
@@ -254,7 +258,13 @@ owns: *.test.ts
 | `lichtung.test.ts` | D756: Altbäume weichen aus der Lichtung, Jungbäume bleiben am Fußpunkt, liegendes Holz auf dem Boden. |
 | `muldenhang.test.ts` | D755: Westhang der Felsmulde verbuscht, Mulde und Wege bleiben frei, gleicher Seed gleicher Hang. |
 | `bachplatz.test.ts` | D1081: Bett und Spiegel am Bachplatz, freie Plätze der Figuren, Lagen der Steine und des Zauns; D1082: Wasserkante endet im Ufer, nicht in der Luft; D1083: Bodennetz und Höhenfunktion stimmen neben dem Bett überein. |
+| `fundstelle.test.ts` | D1095: Fundtext wartet auf die ganze Landschaft, auch nach dem Laden eines Spielstands neben einem ungelesenen Fund und hinter der Blende beim Aufwachen. |
+| `spielbild.test.ts` | D1096: hinter einem Fenster stehen Spielzeit und Uhr, der Aufbau läuft weiter, danach ruht der Bildablauf. |
 | `ankunftsblende.test.ts` | D1084: Blende bleibt zu, solange Boden oder Aufsätze fehlen, hält Mindest- und Höchstzeit, ein zweiter Sprung beginnt von vorn. |
+| `feldblumen.test.ts` | D1085: Höhe, Netz und Dreieckszahl der sechs Wiesenblumen, gleicher Umriss in beiden Stufen. |
+| `wegsaum.test.ts` | D1086: Querprofil am Bach mit `?wegsaum=1`: Decke frei, Kante licht, Trittgras nach einem Meter fast geschlossen. |
+| `flaechenbild.test.ts` | D1089–D1093: Behebungen sind Vorgabe, Dächer nie violett, Fichtennadel breiter als ein Bildpunkt, Gras auf Lichtungen geschlossen. |
+| `ruecklicht.test.ts` | D1087: Mischung zwischen Stützzeiten, Feld des Zielbilds bleibt, Felsmulde deckt den ganzen Tag ab. |
 | `bachsteg.test.ts` | D1080: Bohlen liegen über dem Gelände, flache Stufe, Netze geschlossen und nach außen. |
 | `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
 | `sonnenlauf.test.ts` | D758: Sonne läuft von Ost über Süd nach West, trifft das freigegebene Tageslicht um 0,39, Licht springt nur im Dunkeln. |
@@ -324,6 +334,7 @@ owns: *.test.ts
 | `tausch.test.ts` | D899: Preise genau, einmal je Rast auch nach dem Laden, kein endloses Vermehren, ruhiges Revier zahlt einmal, Reinkulturen reichen für die Verhärteten im Tal. |
 | `sudflasche.test.ts` | D900: Heilung je Schluck, voll nach der Rast und nicht nach dem Laden, loser Sud springt ein, Ausbau wie die Überschlagsrechnung, unsinnige Zahlen bleiben in den Grenzen. |
 | `kleintiere.test.ts` | D901: herangehen, greifen, stillhalten, aufschrecken, abbrechen; Buchung wie nach einem Kampf und nur einmal; am echten Bestand bleiben nur Biber und Otter ohne Handlung. D904: Verscheuchen erfüllt den Jagdauftrag, zählt nicht als Tötung und übersteht das Speichern. |
+| `parade.test.ts` | D1111: Der Paradenbot rechnet ohne Vorschlag mit der Spielregel, bleibt nicht an der Zeitgrenze hängen und schlägt erst nach seiner Reaktionszeit zurück; mit 0,7 s lohnt sich die Parade gegen den Wolf, und feste Körper kosten keinen Sieg. |
 | `regentenkampf.test.ts` | D905: keine Phase wird übersprungen, der Flussvater wendet nicht, die anderen bleiben an der Leine, Wahl nach Winkel, Abstand und Wasser, gleiche Saat gleicher Kampf; Fairness je Regent mit und ohne Flasche. → `../src/spiel/regentenkampf.ts`, `../tools/regentsim.ts` |
 | `kleidung.test.ts` | D906: ein Platz, nur Wirksames ist tragbar, Erholungsfaktor, Spielstand hin und zurück, Weste spart Schaden beim Töten und Reinigen. → `../src/spiel/kleidung.ts` |
 | `kraeuter.test.ts` | D907: pflücken, ruhen, Traglast, ein Kraut je Rast in die volle Flasche, loser Sud ohne Kraut, Wirkungswerte, Spielstand, Stellen je Region. → `../src/spiel/kraeuter.ts`, `../src/spiel/sudflasche.ts` |
@@ -336,6 +347,9 @@ owns: *.test.ts
 | `kampftechniken.test.ts` | D914: Nachsetzen nach der Parade, Waffenwechsel in der Erholung |
 | `gesamtlauf.test.ts` | D902: Aufträge, Marke, Rast, Reviere, Schmiede, Tausch, Flasche, Kleintiere und Verhärtete zugleich über drei Regionen; keine Sackgasse, haltbarer Spielstand, Töten und Reinigen lohnen sich beide. D1103: dasselbe mit Gesprächen, Tagesabläufen und abgebrochenen Gesprächen. |
 | `rueckkehrgespraeche.test.ts` | D1103: jedes Rückkehrgespräch über die echten Auftragsregeln in jeder Lage der Ziele. Jeder Weg endet, zahlt genau einmal und nimmt nur Offenes an; kein Knoten ist tot. |
+| `wandergespraeche.test.ts` | D1108: jedes Gespräch einer Wanderfigur an jeder Station und in jeder erreichbaren Weltlage. Jeder Weg endet, kein Knoten ist tot, was das Heft zitiert, wird auch gesagt, und nach dem Tod des Flussvaters redet niemand mehr von ihm wie vorher. |
+| `bildspeicher.test.ts` | D1109: Geteilte Bilder liegen einmal auf der Karte, freigegebene kommen nach verlorenem Kontext wieder, nie gezeigte bleiben liegen, verlassene Bauwerke gehen und kommen; das Spiel baut das volle Geländenetz nicht. |
+| `speicherbuch.test.mjs` | D1109: Das Speicherbuch rechnet Texturen, Mipstufen, komprimierte Formate und Puffer auf das Byte und bucht Gelöschtes aus. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
 | `testlauf_test.py` | D880, D892: Der Prüflauf verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
 | `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
@@ -353,6 +367,7 @@ owns: *.test.ts
 | `gespraechskamera.test.ts` | D933 · Die nahe Gesprächskamera findet einen freien Platz neben der eigenen Schulter und fährt nicht durch die eigene Figur. |
 | `sprechen.test.ts` | D934 · Mundbewegung aus dem Satz: Tempo, geschlossene Lippen bei M, B und P, Pausen, Ende. |
 | `mimik.test.ts` | D934 · Jeder Ausdruck der fünf feinen Köpfe verschiebt wirklich Ecken, gemessen am Modell. |
+| `selbstschatten.test.ts` | D1221 · Eingebackener Selbstschatten der Köpfe: freie Richtung und Öffnung an einer Wand, Eckfeld in allen fünf Modellen. |
 | `torfanlauf.test.mjs` | D633 · Ortsfenster, Zeitbezug und Kontrollläufe auf Weg 40. |
 | `talwandel-rast.test.ts` | D605 · Abbruch und Wiederholung der Rast, Autosave während des Schreibens, Altstand und Fehlerfälle. |
 | `wiederaufnahme.test.ts` | D603 und D608 · Veraltete Verläufe, Dokumentwechsel, Reiseabsicht, Region vor dem Spielimport, Editor, Altstand, Rast, Lesefehler, Adressvorrang und Vorladen beim Leerstart. |
@@ -374,6 +389,7 @@ owns: *.test.ts
 | `ortverfahren.test.ts` | D459, Verfahren Ort für Ort (`../tools/ortlogik.ts`): Akte Felsmulde ergibt Kamera, Bildwinkel und Absetzpunkt aus D445 und den Sonnenstand von `zielbildfels`; Abnahme an den Ledgerwerten D445–D448 (vorher: Helligkeit, Sättigung, Himmel; nach D448: Helligkeit, Fläche unter 0,2 und über 0,7 — A-46), Toleranzgrenze, Magenta und schwarzes Bild; Bildraten-Ausgabe lesen, Engpass Welt/Geometrie/Pixel (D450); zehn Schritte, nur Schritt 5 geht zurück, höchstens zwei Nachstellschritte, keine absoluten Pfade |
 | `ortsnetze.test.ts` | D566 prüft Export aller fünf prozeduralen Orte, Lesbarkeit, Lage und Größe sowie Erkennung beschädigter Zwischendateien. |
 | `fuchsfein.test.ts` | D980–D988: Marionette hinter `?tierfein=1` gegen Zielbild Studie 06 (Kopf, Ohren, Lunte, Bogenhöhe am verformten Netz), Gang über der Welt (Umläufe je Sekunde, stehende Pfoten, Pfoten im Stand am Hang), Vorgriff des fernen Vorderlaufs, gebrochenes Rot, weisse Lunte, Fäden ohne Leuchten, Schulterhut, Krallen. Gegenprobe an anderer Datei: `env spuerfuchs-marionette=<datei.glb> npx tsx tests/fuchsfein.test.ts`. |
+| `tierkurs.test.ts` | D1057: Wendetempo je Grösse und Laune, Bogen nicht durch Wasser, Wand oder Steilhang, Rutschweg der Pfoten beim Drehen. |
 
 ## Warum kein Framework
 

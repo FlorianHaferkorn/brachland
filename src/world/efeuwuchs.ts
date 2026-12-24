@@ -33,6 +33,11 @@ export interface Wuchsvorgabe {
   staerke: number;
   /** Verfallen: darf Öffnungen gelegentlich überwachsen. */
   ueberwaechst: boolean;
+  /**
+   * D1088: Bewuchs aus einer Hausecke, Zielbild D373. `seite` -1 = Ecke bei u = 0, 1 = Ecke bei u = `laenge`; `stock` ist
+   * die Höhe des dichten Teppichs in Metern. An der Ecke selbst steigt ein Trieb bis unter die Traufe.
+   */
+  ecke?: { seite: -1 | 1; stock: number };
   zufall: () => number;
 }
 
@@ -51,7 +56,7 @@ export function wachseEfeu(v: Wuchsvorgabe): { knoten: WuchsKnoten[]; strecken: 
   // Wurzeln: an Ecken bevorzugt, sonst frei, nie in einer Öffnung (Tür).
   const zahl = Math.max(1, Math.min(5, Math.round(laenge / 3.2 * (0.5 + staerke))));
   const wurzeln: number[] = [];
-  for (let i = 0; i < zahl * 3 && wurzeln.length < zahl; i++) {
+  for (let i = 0; !v.ecke && i < zahl * 3 && wurzeln.length < zahl; i++) {
     const ecke = zufall() < 0.45;
     const u = ecke ? (zufall() < 0.5 ? 0.18 + zufall() * 0.5 : laenge - 0.18 - zufall() * 0.5) : 0.3 + zufall() * (laenge - 0.6);
     if (inOeffnung(u, v.bodenBei(u) + 0.3, 0.25) || wurzeln.some(w => Math.abs(w - u) < 0.7)) continue;
@@ -68,11 +73,16 @@ export function wachseEfeu(v: Wuchsvorgabe): { knoten: WuchsKnoten[]; strecken: 
       const zug = ordnung === 0 ? 0.25 : 0.12;
       du += (zufall() - 0.5) * 0.35; dy += zug + (zufall() - 0.5) * 0.15;
       const n = Math.hypot(du, dy) || 1; du /= n; dy /= n;
+      // An der Hausecke dreht der Trieb zurück auf seine Wand, statt dort zu enden.
+      if (v.ecke && (v.ecke.seite < 0 ? u + du * SCHRITT < RAND + .04 : u + du * SCHRITT > laenge - RAND - .04)) du = -v.ecke.seite * Math.abs(du) * .5;
       let nu = u + du * SCHRITT, ny = y + dy * SCHRITT;
       if (inOeffnung(nu, ny) && !(v.ueberwaechst && zufall() < 0.3)) {
         // Umgehen: zur näheren Kante der Öffnung seitlich ausweichen.
         const o = v.oeffnungen.find(q => nu > q.u0 - 0.06 && nu < q.u1 + 0.06 && ny > q.y0 - 0.06 && ny < q.y1 + 0.06)!;
-        const links = Math.abs(nu - o.u0) < Math.abs(o.u1 - nu);
+        // An der Hausecke zieht er in den Streifen zwischen Ecke und Fenster, solange dort Platz für einen Stamm ist.
+        const spalt = !v.ecke ? 0 : v.ecke.seite < 0 ? o.u0 : laenge - o.u1;
+        const zurEcke = spalt > RAND + .24 && spalt < 1.6 && (v.ecke!.seite < 0 ? u : laenge - u) < spalt + .8;
+        const links = zurEcke ? v.ecke!.seite < 0 : Math.abs(nu - o.u0) < Math.abs(o.u1 - nu);
         du = links ? -1 : 1; dy = 0.15;
         nu = u + du * SCHRITT; ny = y + dy * SCHRITT * 0.5;
         if (inOeffnung(nu, ny)) break;
@@ -92,6 +102,16 @@ export function wachseEfeu(v: Wuchsvorgabe): { knoten: WuchsKnoten[]; strecken: 
     }
   };
 
+  if (v.ecke) {
+    const { seite, stock } = v.ecke;
+    for (let d = .2; d < laenge - .2; d += .42 + .26 * zufall()) {
+      const u = seite < 0 ? d : laenge - d, y0 = v.bodenBei(u) - .02;
+      if (inOeffnung(u, y0 + .3, .15)) continue;
+      const hoehe = d < .5 ? (traufe - y0) * (.86 + .14 * zufall()) : stock * (1 - .62 * (d / laenge) ** 2.4) * (.82 + .3 * zufall());
+      wachse(u, y0, (zufall() - .5) * .3, 1, Math.min(hoehe, traufe - y0) * 1.08, 0, 1);
+    }
+    return { knoten, strecken };
+  }
   for (const u of wurzeln) {
     const y0 = v.bodenBei(u) - 0.02;
     const hoehe = (traufe - y0) * (0.35 + 0.65 * staerke) * (0.7 + 0.3 * zufall());

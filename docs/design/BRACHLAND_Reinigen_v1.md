@@ -59,7 +59,7 @@ kommt der nächste Angriff nach rund 1,5 s — der Kanal reisst immer. Nur viele
 | `reichweite` | 1,8 m | näher als die Klinge (2,4 m): man muss heran. 1,6 m und 2,0 m gemessen (Schritt 4 der Kurve), der Unterschied war klein; 1,8 m ist die Mitte |
 | `halten` | 1,2 s | passt in die Atempause der Meute (1,0 s) plus Anlauf des Nächsten. Mit 2,0–2,5 s war Reinigen einzeln so schnell wie Töten (Schritt 4) |
 | `grunddauer` + `lebenMax / lebenJeSekunde` | 0,5 s + L / 24 | Fuchs 3,0 s · Wolf 4,3 s · Gams 4,7 s · Grathorn 5,5 s · Keiler 6,3 s — also 3 bis 6 Griffe. **Seit D389 nur noch Rückfall:** Jedes Tier trägt seine Dauer selbst (§6: Fuchs 2,5 · Gams 4,0 · Wolf 4,25 · Keiler 5,4 · Grathorn 5,5 s) |
-| `haltenRudel` | 1,2 s | D896: Obergrenze, solange noch ein anderer kämpft. Einzeln gilt der Wert des Tiers (Wolf 1,5 s, Gams 1,6 s) |
+| `haltenRudel` | 1,2 s | D896: Obergrenze, solange noch ein anderer kämpft. Einzeln gilt der Wert des Tiers (Wolf 1,5 s, Gams 1,6 s). Seit D1107 kommt im Rudel auch der Rest einer Betäubung nicht mehr dazu |
 | `loesen` | 0,2 s | macht den Kanal im Rudel zum Wagnis; ohne ihn (0 s) kostete „immer reinigen“ gegen zwei Wölfe keinen Schaden mehr als Töten (Schritt 6) |
 | `nachhall` | 0,4 s | so lange bleibt das Tier nach einem Abbruch noch benommen — Zeit für die Rolle, nicht für einen Schlag |
 | `behaltBeiTreffer` | 0,5 | ein Treffer tut weh, aber die Reinigung ist nicht verloren (Variante A: 0 → Rudel aussichtslos) |

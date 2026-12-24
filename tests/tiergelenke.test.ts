@@ -233,7 +233,7 @@ test('K7-Wolf, D848: beim Reinigen bricht der Befall ab, fällt mit 9,81 m/s², 
   for (let i = 1; i < erst.length; i++) { const w = (erst[i] - erst[i - 1]) / dt; if (vor !== -1) dv.push((w - vor) / dt); vor = w; }
   assert(dv.length > 5 && dv.every(x => Math.abs(x + 9.81) < .3), `Fallbeschleunigung ${dv.map(x => x.toFixed(1)).join(' ')}`);
   lauf(2.6); const liegt = lage(); assert(liegt.k > 5000, `${liegt.k} Ecken geprüft`);
-  assert(liegt.tief > -.08 && liegt.hoch < .28, `liegt zwischen ${liegt.tief.toFixed(2)} und ${liegt.hoch.toFixed(2)} m über dem Hang`);
+  /* D1050: Mit den breiten Häuten liegt der Haufen 1 cm höher als mit den Faserbüscheln. */ assert(liegt.tief > -.08 && liegt.hoch < .30, `liegt zwischen ${liegt.tief.toFixed(2)} und ${liegt.hoch.toFixed(2)} m über dem Hang`);
   assert(!netze(wolf.objekt).find(n => n.name === 'Befall')!.visible, 'am Wolf haftet nichts mehr');
   // D970: Jeder Brocken liegt mit seiner tiefsten Ecke auf. Vorher schwebten dicke Klumpen bis 6 cm über dem Hang.
   { const b = bruch()!, g = b.geometry, I = g.index!, fuss = new Map<number, number>(); b.skeleton.update(); for (let i = g.drawRange.start; i < g.drawRange.start + g.drawRange.count; i++) { const e = I.getX(i), k = g.attributes.skinIndex.getX(e); b.getVertexPosition(e, v).applyMatrix4(b.matrixWorld); fuss.set(k, Math.min(fuss.get(k) ?? 9, v.y - boden(v.x))); }
@@ -331,7 +331,7 @@ test('K7-Wolf, D969: das Gewebe im Befall ist gespannte Haut, keine eingeschnür
     const u = ecken.map(i => U.getX(i)), von = Math.min(...u), weit = Math.max(...u) - von, breit = Array.from({ length: L + 1 }, (_, s) => { const S = ecken.filter((_, i) => Math.round((u[i] - von) / weit * L) === s); let d = 0; for (const i of S) for (const j of S) d = Math.max(d, a.fromBufferAttribute(P, i).distanceTo(b.fromBufferAttribute(P, j))); return d; });
     taille.push(Math.min(...breit.slice(1, -1)) / Math.max(...breit));
   }
-  assert(taille.length >= 20, `${taille.length} Häute`); assert(wert(taille, .5) > .33, `Taille im Mittel ${wert(taille, .5).toFixed(2)} der Breite (vorher 0,18)`);
+  /* D1050: 14 breite Häute statt 20 schmaler; die Bündel und Öffnungen darin sind gemalt. */ assert(taille.length >= 12, `${taille.length} Häute`); /* Am Ansatz sind sie gerafft und laufen breit aus, deshalb 0,30 statt 0,36. */ assert(wert(taille, .5) > .27, `Taille im Mittel ${wert(taille, .5).toFixed(2)} der Breite (vorher 0,18)`);
 });
 
 test('K7-Wolf, D971: Die Rute hängt schräg vom Schenkel weg, und der Boden trägt sie in jedem Clip', async () => {
@@ -358,7 +358,7 @@ test('K7-Wolf, D973: Hinterlauf mit den Massen des Zielbilds, Knie und Sprunggel
 test('K7-Wolf, D974: breite Ohren, im ruhigen Stand zeigt die Nase schräg nach unten', async () => {
   const { scene, animations } = await lade('k7-wolf-fein'), P = (scene.getObjectByName('Fell') as SkinnedMesh).geometry.attributes.position; let vorn = 9, hinten = -9, oben = 0;
   for (let i = 0; i < P.count; i++) if (P.getX(i) > .04 && P.getY(i) > 1.075) { vorn = Math.min(vorn, P.getZ(i)); hinten = Math.max(hinten, P.getZ(i)); oben = Math.max(oben, P.getY(i)); }
-  assert(hinten - vorn > .09 && oben < 1.14, `Ohr von der Seite ${((hinten - vorn) * 100).toFixed(1)} cm breit, Spitze auf ${oben.toFixed(3)} m (vorher 6,4 cm und 1,122 m)`);
+  assert(hinten - vorn > .09 && oben < 1.16, `Ohr von der Seite ${((hinten - vorn) * 100).toFixed(1)} cm breit, Spitze auf ${oben.toFixed(3)} m (vorher 6,4 cm und 1,122 m)`);
   const s = stelle(scene, animations, 'Idle'); s.bei(.5); const e = scene.getObjectByName('Head')!.matrixWorld.elements, grad = Math.atan2(-e[5], -e[6]) * 180 / Math.PI; s.ende();
   assert(grad > 18 && grad < 27, `Nase ${grad.toFixed(0)}° unter der Waagerechten (vorher 10°)`);
 });
@@ -387,13 +387,14 @@ test('K7-Wolf, D976: kurze, hoch gewölbte Pfoten mit kurzen Krallen', async () 
 test('K7-Wolf, D977: Gewebe im Befall ist lederbraun mit ockerfarbenen dünnen Stellen, nicht orange', async () => {
   const C = ((await lade('k7-wolf-fein')).scene.getObjectByName('Befall_fern') as SkinnedMesh).geometry.attributes.color, warm: number[] = [];   // Die Fernstufe trägt das gemittelte Bild als Eckenfarbe.
   for (let i = 0; i < C.count; i++) if (C.getZ(i) > .01) warm.push(C.getX(i) / C.getZ(i));
-  /* D1043: Die Sonne im Spiel färbt wärmer als das Licht im Zielbild, deshalb liegt die Farbe des Stoffs darunter. */ assert(warm.length > 1000 && wert(warm, .5) > 1.45 && wert(warm, .5) < 1.9, `Rot zu Blau ${wert(warm, .5).toFixed(2)} (Stofffarbe, vor D1043 rund 2,1)`); assert(wert(warm, .9) < 3.3, `wärmste Stellen ${wert(warm, .9).toFixed(2)} (vorher 4,33)`); assert(wert(warm, .9) > 1.15 * wert(warm, .5), 'dünne Stellen heben sich ab');
+  /* D1050: Die Sonne im Spiel färbt wärmer als das Licht im Zielbild. Mit 1,67 im Stoff stand im Spielbild 4,34 (Zielbild 2,71), mit rund 1,0 sind es 2,93. */ assert(warm.length > 900 && wert(warm, .5) > .85 && wert(warm, .5) < 1.3, `Rot zu Blau ${wert(warm, .5).toFixed(2)} (Stofffarbe, vor D1050 1,67)`); assert(wert(warm, .9) < 3.3, `wärmste Stellen ${wert(warm, .9).toFixed(2)} (vorher 4,33)`); assert(wert(warm, .9) > 1.15 * wert(warm, .5), 'dünne Stellen heben sich ab');
 });
 
-test('K7-Wolf, D978: Bügel und Klammern sind helles, kühles Metall', async () => {
+test('K7-Wolf, D978: Die Bügel sind kühles Metall, dunkel in der Fläche und blank an den Kanten', async () => {
   const { scene } = await lade('k7-wolf-fein'), ton = (n: string, wo: (y: number, z: number) => boolean) => { const g = (scene.getObjectByName(n) as SkinnedMesh).geometry.attributes, aus: { hell: number; warm: number }[] = []; for (let i = 0; i < g.color.count; i++) if (wo(g.position.getY(i), g.position.getZ(i))) { const c = [0, 1, 2].map(k => g.color.getComponent(i, k)); aus.push({ hell: .2126 * c[0] + .7152 * c[1] + .0722 * c[2], warm: c[0] / c[2] }); } return aus; };
-  const buegel = ton('Glanz', (y, z) => y > .8 && z > -.66 && z < -.05).map(t => t.hell); assert(buegel.length > 500 && wert(buegel, .5) > .055 && wert(buegel, .9) > .17, `Bügel ${wert(buegel, .5).toFixed(3)}, Kanten ${wert(buegel, .9).toFixed(3)} (vorher 0,032 und 0,113)`);
-  const klammern = ton('Befall_fern', y => y > .6).filter(t => t.warm < 1.65 && t.hell > .10).length; assert(klammern > 40, `${klammern} helle, kühle Ecken (vorher 18)`);
+  // D1050: Das Eisen im Zielbild ist dunkel, blank nur an den Kanten; im Spielbild war es doppelt so hell. Klammern am Farbton zu zählen geht nicht mehr, das Gewebe ist jetzt ebenso kühl.
+  const buegel = ton('Glanz', (y, z) => y > .8 && z > -.66 && z < -.05), hell = buegel.map(t => t.hell); assert(buegel.length > 500 && wert(hell, .5) > .018 && wert(hell, .5) < .045 && wert(hell, .9) > 3 * wert(hell, .5), `Bügel ${wert(hell, .5).toFixed(3)}, Kanten ${wert(hell, .9).toFixed(3)} (vorher 0,068 und 0,204)`);
+  assert(wert(buegel.map(t => t.warm), .5) < 1.3, 'kühl, kein Rost über der ganzen Fläche');
 });
 
 test('K7-Wolf, D965: vier Bügel greifen schräg nach hinten über das Rückgrat', async () => {
@@ -588,11 +589,11 @@ test('K7-Wolf, D979: Die Ferse springt nach hinten vor, darunter fällt der Lauf
   for (let i = 0; i < P.count; i++) { const y = P.getY(i), z = P.getZ(i); if (Math.abs(P.getX(i)) < .09 || z < .30 || z > .47) continue; if (y > .235 && y < .265) ferse = Math.max(ferse, z); if (y > .15 && y < .18) unten = Math.max(unten, z); }
   assert(ferse - unten > .015, `Ferse ${((ferse - unten) * 100).toFixed(1)} cm hinter dem Mittelfuss (vorher 0,8 cm)`);
 });
-test('K7-Wolf, D1045: Zwischen den Zehen wächst kein Haar, die Krallen setzen oben auf der Zehe an', async () => {
+test('K7-Wolf, D1045: Zwischen den Zehen wächst weniger Haar als darauf, die Krallen setzen oben auf der Zehe an', async () => {
   const { scene } = await lade('k7-wolf-fein'), g = (scene.getObjectByName('Haare') as SkinnedMesh).geometry, P = g.attributes.position, horn = (scene.getObjectByName('Glanz') as SkinnedMesh).geometry.attributes.position; let furche = 0, zehen = 0, oben = 0;
-  for (const { ecken: [i, j] } of teileVon(g)) { const x = (Math.abs(P.getX(i)) + Math.abs(P.getX(j))) / 2 - .147, y = P.getY(i), z = P.getZ(i); if (y > .08 || z > -.62 || z < -.70 || Math.abs(x) > .06) continue; zehen++; if ([-.034, 0, .034].some(q => Math.abs(x - q) < .0022)) furche++; }
+  for (const { ecken: [i, j] } of teileVon(g)) { const x = (Math.abs(P.getX(i)) + Math.abs(P.getX(j))) / 2 - .147, y = P.getY(i), z = P.getZ(i); if (y > .08 || z > -.62 || z < -.70 || Math.abs(x) > .06) continue; zehen++; if ([-.0292, 0, .0292].some(q => Math.abs(x - q) < .0022)) furche++; }
   for (let i = 0; i < horn.count; i++) if (horn.getY(i) < .08 && horn.getZ(i) < -.5) oben = Math.max(oben, horn.getY(i));
-  assert(zehen > 60 && furche / zehen < .02, `${furche} von ${zehen} Karten wurzeln in den Furchen`); assert(oben > .038, `Krallen reichen ${(oben * 100).toFixed(1)} cm hoch (vorher 3,5 cm)`);
+  /* D1051: Ganz ohne Haar lag nackte Haut frei. Gleichmässig verteilt wären es 13 %. */ assert(zehen > 60 && furche / zehen < .09, `${furche} von ${zehen} Karten wurzeln in den Furchen`); assert(oben > .038, `Krallen reichen ${(oben * 100).toFixed(1)} cm hoch (vorher 3,5 cm)`);
 });
 
 test('D1046: Licht im Pelz hängt am Material des Modells, wirkt auch im Klon und lässt andere Stoffe in Ruhe', async () => {
@@ -612,4 +613,56 @@ test('K7-Wolf, D1047: Der Saum der Befallplatten ist gekräuselt und eingerissen
   const rau = (z: number[][], k: number) => { let s = 0; for (let i = 3; i < z.length - 3; i++) s += Math.abs(z[i][k] - (z[i - 3][k] + z[i + 3][k]) / 2); return s / (z.length - 6); };
   const glatt = saum({}), neu = saum({ kraus: .017, riss: .9 }); assert.deepEqual(saum({ kraus: 0, riss: 0 }).alle, glatt.alle);
   assert(rau(neu.zeile, 1) > 1.5 * rau(glatt.zeile, 1), `Wellen ${(rau(neu.zeile, 1) * 1000).toFixed(1)} mm, vorher ${(rau(glatt.zeile, 1) * 1000).toFixed(1)} mm`); assert(rau(neu.zeile, 0) > 1.2 * rau(glatt.zeile, 0), `Kerben ${(rau(neu.zeile, 0) * 1000).toFixed(1)} mm, vorher ${(rau(glatt.zeile, 0) * 1000).toFixed(1)} mm`);
+});
+test('K7-Wolf, D1052: Das befallene Tier ist unten verdreckt, das gereinigte sauber, jedes Tier für sich', async () => {
+  const { beschmutze, schmutzAn } = await import('../src/world/fellschmutz.js'), { WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), { baueGelenktier } = await import('../src/world/gelenktier.js'), m = WOLF_K7_FEIN.schmutz!;
+  assert(schmutzAn(m, .147, .04, -.64) > .85, 'Pfote'); assert(schmutzAn(m, .145, .14, -.5) > .2 && schmutzAn(m, .145, .14, -.5) < .8, 'Fessel im Übergang'); assert.equal(schmutzAn(m, .145, .30, -.5), 0, 'Lauf'); assert(schmutzAn(m, .02, .88, -1.135) > .3, 'Schnauze');
+  for (const [x, y, z] of [[0, 1.05, -.95], [.1, .8, -.75], [.14, .75, 0], [.08, .98, -1.05]]) assert.equal(schmutzAn(m, x, y, z), 0, 'Stirn, Kragen, Flanke und Wange tragen keinen Schlamm');
+  const quelle = await lade('k7-wolf-fein'); { const { ziehHaare } = await import('../src/world/haarzug.js'); ziehHaare(quelle.scene); }
+  for (const n of m.netze) { const g = (quelle.scene.getObjectByName(n) as SkinnedMesh).geometry; g.computeBoundingBox(); const { min, max } = g.boundingBox!; assert(min.y > -.03 && min.y < .03 && max.y > 1.05 && max.y < 1.25 && min.z < -1.10 && min.z > -1.18, `${n}: Die Höhe im Schatter zählt in Metern der Bindehaltung`); }
+  type Stoff = Material & { onBeforeCompile(s: unknown, r: unknown): void };
+  const regler = (w: Object3D, n: string) => { const s = { uniforms: {} as Record<string, { value: number }>, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>\n#include <lights_fragment_end>' }, st = (w.getObjectByName(n) as SkinnedMesh).material as Stoff; st.onBeforeCompile(s, undefined); return { ...s, schluessel: st.customProgramCacheKey() }; };
+  const a = baueGelenktier(WOLF_K7_FEIN, quelle as never, () => 0, true), b = baueGelenktier(WOLF_K7_FEIN, quelle as never, () => 0, false);
+  for (const n of m.netze) {
+    const x = regler(a.objekt, n), y = regler(b.objekt, n); assert.equal(x.uniforms.uSchmutz.value, 1, n); assert.equal(y.uniforms.uSchmutz.value, 0, n); assert.equal(x.schluessel, y.schluessel, 'ein Programm für alle'); assert(x.schluessel.includes('streulicht') && x.fragmentShader.includes('indirectDiffuse *= 2.400'), 'Licht im Pelz bleibt');
+    assert.equal(x.fragmentShader.split('vSchmutz * uSchmutz').length, 2); assert.equal(x.vertexShader.split('vSchmutz = clamp').length, 2); assert.equal(x.vertexShader.split('vNass = ').length, 2); assert.equal(x.fragmentShader.split('vNass * uSchmutz').length, 2, 'Nässe geht mit dem Schlamm');
+    for (const [, u, o] of x.vertexShader.matchAll(/smoothstep\((-?[\d.]+), (-?[\d.]+)/g)) assert(+u < +o, 'GLSL: untere Grenze zuerst');
+  }
+  for (const n of ['Befall', 'Glanz']) assert(!regler(a.objekt, n).uniforms.uSchmutz, n);
+  // Reinigen im Spiel: Der Schlamm geht mit dem Befall, stetig und ganz.
+  const lage = { x: 0, y: 0, z: 0, kurs: 0 }, u = regler(a.objekt, 'Haare').uniforms.uSchmutz; a.zeichne(lage as never, 1 / 60); a.setzeBefall(false); assert.equal(u.value, 1); let zuvor = 1, mitte = 0;
+  for (let i = 0; i < 600; i++) { a.zeichne(lage as never, 1 / 60); assert(u.value <= zuvor + 1e-9 && zuvor - u.value < .05, 'kein Sprung'); if (u.value > .2 && u.value < .8) mitte++; zuvor = u.value; }
+  assert.equal(u.value, 0); assert(mitte > 10); a.setzeBefall(true); assert.equal(u.value, 1); a.loese(); b.loese();
+  // Im Kampf hat jedes Tier schon eigenes Material: Es wird nicht noch einmal geklont, das Leuchten der Ansage hängt daran.
+  const s0 = (quelle.scene.getObjectByName('Fell') as SkinnedMesh).material; beschmutze(quelle.scene, m, 1, false); assert.equal((quelle.scene.getObjectByName('Fell') as SkinnedMesh).material, s0);
+});
+
+test('K7-Wolf, D1056: Nasses Fell nur auf der Wundseite, der Rand läuft ungleich aus', async () => {
+  const { naesseAn } = await import('../src/world/fellschmutz.js'), { WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), m = WOLF_K7_FEIN.schmutz!.nass!;
+  assert(naesseAn(m, -.13, .72, -.35) > .95, 'Wunde'); assert(naesseAn(m, -.12, .80, -.62) > .5, 'Hals davor');
+  for (const [wo, x, y, z] of [['Stirn', 0, 1.05, -.95], ['Schnauze', -.02, .92, -1.1], ['Lauf', -.14, .30, -.5], ['Keule', -.12, .7, .35], ['gesunde Flanke', .14, .72, -.35]] as [string, number, number, number][]) assert.equal(naesseAn(m, x, y, z), 0, wo);
+  // Kein Ring: Rund um die Wunde liegt die Grenze (halb nass) verschieden weit draussen.
+  const weit: number[] = []; for (let i = 0; i < 60; i++) { const w = i / 60 * Math.PI * 2, y = Math.sin(w), z = Math.cos(w); let r = .2; for (; r < .6 && naesseAn({ ...m, bauch: [-2, -1] }, -.13, .72 + y * r, -.35 + z * r * m.streck) > .5; r += .004); weit.push(r); }
+  const mitte = weit.reduce((a, b) => a + b) / 60, streu = Math.sqrt(weit.reduce((a, b) => a + (b - mitte) ** 2, 0) / 60); assert(streu > .015 && Math.max(...weit) - Math.min(...weit) > .06, `Rand streut ${(streu * 100).toFixed(1)} cm, ${Math.min(...weit).toFixed(2)} bis ${Math.max(...weit).toFixed(2)} m`);
+});
+
+test('K7-Wolf, D1049: Die Ohren sind gross wie im Zielbild', async () => {
+  const F = ((await lade('k7-wolf-fein')).scene.getObjectByName('Fell') as SkinnedMesh).geometry.attributes.position; let oben = 0;
+  for (let i = 0; i < F.count; i++) if (Math.abs(F.getX(i)) > .04) oben = Math.max(oben, F.getY(i));
+  assert(oben > 1.135, `Ohrspitze auf ${oben.toFixed(3)} m (vorher 1,125)`);
+});
+
+test('K7-Wolf, D1050: Unter der Wunde liegt das Haar kurz an, statt durch das Gewebe zu stechen', async () => {
+  const g = ((await lade('k7-wolf-fein')).scene.getObjectByName('Haare') as SkinnedMesh).geometry, P = g.attributes.position, auf: Record<string, number[]> = { krank: [], gesund: [] };
+  for (const { ecken } of teileVon(g)) {   // Überstand: So viel weiter aussen als seine Wurzel endet ein Haar, gemessen um die Rumpfmitte.
+    const r = (i: number) => Math.hypot(P.getX(i), P.getY(i) - .80), i = ecken[0], x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (Math.abs(x) < .06 || y < .62 || y > .92 || z < -.55 || z > -.12) continue;
+    auf[x < 0 ? 'krank' : 'gesund'].push(Math.max(...ecken.map(r)) - r(i));
+  }
+  const k = wert(auf.krank, .95), ge = wert(auf.gesund, .95); assert(auf.krank.length > 40 && auf.gesund.length > 80, `${auf.krank.length} und ${auf.gesund.length} Karten`); assert(k < .036 && ge > .08, `Die längsten stehen krank ${(k * 100).toFixed(1)} cm ab (vorher 4,8), gesund ${(ge * 100).toFixed(1)} cm`);
+});
+
+test('K7-Wolf, D1051: Die Vorderpfote ist schmal', async () => {
+  const P = ((await lade('k7-wolf-fein')).scene.getObjectByName('Fell') as SkinnedMesh).geometry.attributes.position; let l = -9, r = 9;
+  for (let i = 0; i < P.count; i++) if (P.getZ(i) < -.64 && P.getZ(i) > -.68 && P.getY(i) < .06 && P.getX(i) > .05) { l = Math.max(l, P.getX(i)); r = Math.min(r, P.getX(i)); }
+  assert(l - r < .118, `Vorderpfote ${((l - r) * 100).toFixed(1)} cm breit (vorher 12,9)`);
 });

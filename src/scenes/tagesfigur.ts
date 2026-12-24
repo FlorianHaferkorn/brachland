@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type { Taetigkeit } from '../data/schema.js';
 import { LAGE, type Gang } from '../bewohner/gang.js';
 import { HELD_KNOCHEN } from '../spieler/held.js';
-import { EIMER_LINKS, eimerInHand } from '../spieler/bewohnerclips.js';
+import { EIMER_LINKS, eimerInHand, WALK_MS } from '../spieler/bewohnerclips.js';
 import { baueEimer, EIMER_HAENGT } from './Wassereimer.js';
 
 /** Näher bleibt sie stehen und sieht her. */
@@ -17,8 +17,6 @@ const HALT_AB = 3.2, HALT_S = 7;
 /** Weiter weg als so ist es kein Aufholen mehr, sondern ein anderer Ort (Laden, Rast). */
 const VERSETZT_AB = 30;
 const AUFHOLEN = 1.3, DREHEN = 3.5;
-/** Schrittweite: `Walk` passt bei Zeitfaktor 0,7 zu 1,0 m/s (`MENSCH_WALK_RATE`). */
-const GANG_JE_MS = 0.7;
 /** Schneller läuft sie, statt zu gehen. Wie beim Brachgänger passt `Run` bei Zeitfaktor 1 zu 6,5 m/s. */
 const LAUFEN_AB = 2.4, LAUF_JE_MS = 1 / 6.5;
 const EIMER_SICHT = 70;
@@ -79,10 +77,10 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
     g.parent!.getWorldPosition(_p);
     g.position.set(l.x - _p.x, hoeheAn(l.x, l.z) - _p.y, l.z - _p.z);
     g.visible = !drinnen;
-    // Wer geführt wird, richtet sich nach dem Spieler: Der Clip folgt dem wirklichen Tempo.
-    const v = a.gefuehrt ? Math.max(.6, l.tempo) : tempo, laeuft = a.gefuehrt && v > LAUFEN_AB;
+    // Der Clip folgt dem wirklichen Tempo: Beladen gehen manche langsamer als 1 m/s, und wer aufholt, wird am Ziel langsamer.
+    const v = Math.max(a.gefuehrt ? .6 : .4, l.tempo), laeuft = a.gefuehrt && v > LAUFEN_AB;
     const beladen = a.last !== 'keine' && !BEIM_ABSTELLEN.includes(a.tut), gang = beladen && clips.walkEimer || clips.walk, stand = beladen && clips.idleEimer || clips.idle;
-    gang.timeScale = GANG_JE_MS * v;
+    gang.timeScale = v / WALK_MS;
     clips.lauf.timeScale = LAUF_JE_MS * v;
     // Eine Tat läuft so oft, wie sie soll; danach oder wenn jemand vor ihr steht, steht sie ruhig.
     const tat = geht || haelt ? undefined : clips.taten?.[a.tut];

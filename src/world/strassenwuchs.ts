@@ -1,6 +1,6 @@
 import type { Strassenkulisse, WohnwegQuerschnitt } from '../data/schema.js';
 import { wegoberflaeche } from './baender.js';
-import { STRASSENPROFIL_AN, WOHNWEGQUERSCHNITT_AN } from './echt.js';
+import { STRASSENPROFIL_AN, WEGSAUM_AN, WOHNWEGQUERSCHNITT_AN } from './echt.js';
 import { fahrbahnbreite, type Weltdaten } from './osm.js';
 import { istLoserFeldweg } from './feldwegrelief.js';
 import { feldwegNarbe, strassenaufbruch, strassenpflege } from './strassenbrache.js';
@@ -140,13 +140,14 @@ export function baueStrassenwuchsfeld(
       const aufgabe = aufgabeFuer(s.osmWeg, x, z);
       const decke = messung ? Number(!!messung.bau.verwitterung) : s.belag;
       const aufbruch = strassenaufbruch(x, z, Math.min(1, anteil)) * aufgabe * decke;
-      if ((rand < 0 && aufbruch <= .47) || (rand <= .60 && aufgabe === 0)) sperre = true;
+      if ((rand < 0 && aufbruch <= .47) || (rand <= (WEGSAUM_AN ? -.18 : .60) && aufgabe === 0)) sperre = true;
       if (rand >= randMin) continue;
       const saum = strassenaufbruch(x * .33 + 19, z * .33 - 37, .82);
       const offen = weich(.47, .83, aufbruch);
-      const gepflegt = weich(.60, 2.4, rand) * (.18 + .37 * saum);
+      // D1086: Seit niemand mehr mäht, hält nur Tritt und Splitt den Rand kurz; Trittgras schließt nach einem Schritt auf.
+      const gepflegt = WEGSAUM_AN ? weich(-.24, .70, rand) * (.62 + .36 * saum) : weich(.60, 2.4, rand) * (.18 + .37 * saum);
       const draussen = aufgabe * (.45 + .55 * saum);
-      const gras = rand < 0 ? offen : Math.max(gepflegt, offen + (draussen - offen) * weich(0, .8, rand));
+      const gras = rand < (WEGSAUM_AN ? -.18 : 0) ? offen : Math.max(gepflegt, offen + (draussen - offen) * weich(0, .8, rand));
       const strauch = aufgabe * weich(-.32, .85, rand) * (.18 + .82 * saum)
         * (rand < 0 ? offen : 1);
       const jungbaum = strauch * weich(.40, 1.65, rand) * weich(.18, .77, saum);

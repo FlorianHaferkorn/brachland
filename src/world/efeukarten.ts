@@ -10,6 +10,7 @@
  * Die Kartengrösse bleibt nahe 1 m, weil sie die Blattgrösse festlegt: 0,6–1,1 m ergibt 4–13 cm Blattlänge.
  */
 import * as THREE from 'three';
+import { HAUSEFEU_AN } from './echt.js';
 
 export interface EfeuKarte {
   /** Mitte auf der Wand, Weltmeter. */
@@ -110,6 +111,17 @@ export function efeuKartenTiefe(): THREE.MeshDepthMaterial {
 
 /** Ein Material für alle Karten: Ausschnitt per Alpha-Test, Tiefe (Normalen-Alpha) dunkelt das Innere des Polsters ab. */
 export function efeuKartenMaterial(): THREE.MeshStandardMaterial {
-  material ??= kartenMaterial('efeu', 0.42);
+  if (material) return material;
+  material = kartenMaterial('efeu', HAUSEFEU_AN ? .55 : .42);
+  if (!HAUSEFEU_AN) return material;
+  // D1088: Ein Blatt lässt etwa so viel Licht durch, wie es zurückwirft (D741). Im Schatten leuchtet das Laub deshalb auch von
+  // hinten; ohne diesen Anteil stand Efeu an der Schattenwand fast schwarz. Gemessen an Haus 19 im Schatten 0,0097
+  // im Grün, im Zielbild D373 0,0091.
+  const karte = material.onBeforeCompile, schluessel = material.customProgramCacheKey();
+  material.onBeforeCompile = (sh, gl) => {
+    karte.call(material, sh, gl);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vec3(1.80, 1.95, 1.40);');
+  };
+  material.customProgramCacheKey = () => schluessel + '-hausefeu';
   return material;
 }

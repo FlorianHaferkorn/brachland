@@ -41,7 +41,7 @@ export interface Notiz {
   /** Wo, in Worten — nur wo es sich nicht aus `quelle` ergibt (Station einer Wanderfigur). */
   wo?: string;
   /** Stabile Kennung eines Gesprächs an einer Station. */
-  station?: { figur: string; nummer: number };
+  station?: { figur: string; nummer: number; danach?: true };
   /** Der Wortlaut, unverändert aus den Inhalten. */
   text: string;
   /** Nur bei Aufträgen: der Titel, unter dem der Geber es gesagt hat. */
@@ -50,7 +50,8 @@ export interface Notiz {
   erledigt?: boolean;
 }
 
-const STATION = /^wanderfigur-([a-z0-9-]+):(\d+)$/;
+/** `n` am Ende: gehört, als schon galt, was die Station mit `danach` beantwortet (D1110). */
+const STATION = /^wanderfigur-([a-z0-9-]+):(\d+)(n?)$/;
 
 /**
  * Alle Einträge des Hefts: erst das Gelesene, dann Gesagtes und Gesehenes je Ort, jeweils in der
@@ -73,12 +74,13 @@ export function notizbuch(stand: Heftstand, inhalt: Heftinhalt): Notiz[] {
       const figur = inhalt.figuren.find(x => x.id === st[1]);
       const nummer = Number(st[2]);
       const station = figur?.stationen[nummer];
-      const kennung = `${st[1]}:${nummer}`;
+      const danach = st[3] ? station?.danach : undefined;
+      const kennung = `${st[1]}:${nummer}${danach ? 'n' : ''}`;
       if (figur && station && !vermerkt.has(kennung)) {
         vermerkt.add(kennung);
         raus.push({
-          art: 'gesagt', quelle: figur.name, wo: station.wo, text: station.text,
-          station: { figur: figur.id, nummer },
+          art: 'gesagt', quelle: figur.name, wo: station.wo, text: danach?.text ?? station.text,
+          station: { figur: figur.id, nummer, ...(danach && { danach: true }) },
         });
       }
       continue;

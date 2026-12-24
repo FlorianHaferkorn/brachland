@@ -1,5 +1,5 @@
 import { ORTSPARAMETER } from '../spiel/zielort.js';
-import { PROGRAMMVORLAUF_AN, WEHR_PROGRAMMVORLAUF_AN, gelaendeGeladen, meldeFertig } from './ladezeit.js';
+import { PROGRAMMVORLAUF_AN, WEHR_PROGRAMMVORLAUF_AN, gelaendeGeladen, ladezeit, meldeFertig } from './ladezeit.js';
 /**
  * BRACHLAND — Nachbearbeitung: Kontur (dunkle Linie an jeder Tiefenkante) und AO (Stufe 2)
  *
@@ -47,7 +47,9 @@ import * as THREE from 'three';
 import { zeichneNachSpiegel } from '../world/spiegelbild.js';
 import { useFrame, useThree } from '@react-three/fiber';
 import { MSAA, ABGLEICH_AN, AO_RUHIG, TAA_AN, KUWAHARA_AN, BLATTVERLAUF_AN, AFRAME_AN } from '../world/echt.js';
-import { AO_LICHT_AN, KRONENLICHT_AN } from '../world/echt.js';
+import { AO_LICHT_AN, KRONENLICHT_AN, SCHATTENBLICK_AN } from '../world/echt.js';
+import { SCHATTENBLICK, Schattenblick } from './schattenblick.js';
+import { ANKUNFTSBLENDE } from './ankunftsblende.js';
 import { ortsnaehe } from '../world/ortlicht.js';
 import { AO_NORMAL_GLSL } from '../world/aonormale.js';
 import { TAA_MASKE_GLSL } from '../world/taamaske.js';
@@ -324,6 +326,7 @@ const FRAGMENT = /* glsl */`
   uniform float uSchwelle;
   uniform float uAO;
   uniform float uAOLicht;
+  ${SCHATTENBLICK_AN ? 'uniform sampler2D tSchattenblick; uniform float uSchattenblick;' : ''}
   uniform sampler2D tBloom;
   uniform sampler2D tSchacht;
   uniform sampler2D tNebel;
@@ -442,6 +445,7 @@ const FRAGMENT = /* glsl */`
     // D561: Zusatzdichte dämpft auch; ohne Nebel ist tNebel ungebunden (liest Alpha 1), daher an uNebel gekoppelt
     float dunstAn = step(1e-6, uNebel.r + uNebel.g + uNebel.b);
     rgb = rgb * (1.0 - dunst.a * dunstAn) + dunst.rgb * uNebel;
+    ${SCHATTENBLICK_AN ? 'if (uSchattenblick > 0.0) rgb *= 1.0 + uSchattenblick * texelFetch(tSchattenblick, ivec2(0), 0).r;' : ''}
     if (uAbgleich > 0.0) rgb = abgleich(rgb);
     // Überschreitet die Farbentwicklung das Half-Float-Format, bleibt das Licht weiß/hell.
     gl_FragColor = vec4(min(rgb, vec3(65504.0)), 1.0);
@@ -607,7 +611,7 @@ export function meldeGruenVorlauf(szene: THREE.Scene, name: string, teil: THREE.
 }
 
 export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius = 8,
-  bloom = 0, schacht = 0, sonne, sonnenFarbe = '#ffffff', nebel, figur, gier }: {
+  bloom = 0, schacht = 0, sonne, sonnenFarbe = '#ffffff', nebel, figur, gier, klarheit = 0, hoeheAn }: {
   an: boolean; felsAtmosphaere?: boolean; staerke?: number; schwelle?: number;
   /** Verdeckungsstaerke als Exponent; 0 = aus. */
   ao?: number; aoRadius?: number;
@@ -618,6 +622,8 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
   nebel?: NebelKasten | null;
   /** D721: Spielfigur und ihre Blickrichtung für die Hochskalierung. */
   figur?: React.RefObject<THREE.Object3D | null>; gier?: React.RefObject<number>;
+  /** D1072: Anteil des klaren Mittags (0…1) und Bodenhöhe für die Belichtung im Schatten. */
+  klarheit?: number; hoeheAn?: (x: number, z: number) => number;
 }) {
   const { gl, scene, camera, size } = useThree();
   const dpr = gl.getPixelRatio();
@@ -675,7 +681,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
         tFarbe: { value: null }, tTiefe: { value: null }, tAO: { value: null },
         uTexel: { value: new THREE.Vector2() }, uTexelAO: { value: new THREE.Vector2() },
         uNah: { value: 0.2 }, uFern: { value: 1000 },
-        uStaerke: { value: an ? staerke : 0 }, uFernWeich: { value: felsAtmosphaere ? 1 : 0 }, uSchwelle: { value: schwelle }, uAO: { value: ao }, uAOLicht: { value: 0 },
+        uStaerke: { value: an ? staerke : 0 }, uFernWeich: { value: felsAtmosphaere ? 1 : 0 }, uSchwelle: { value: schwelle }, uAO: { value: ao }, uAOLicht: { value: 0 }, tSchattenblick: { value: null }, uSchattenblick: { value: 0 },
         tBloom: { value: null }, tSchacht: { value: null }, tNebel: { value: null }, uNebel: { value: new THREE.Color(0, 0, 0) },
         uBloom: { value: 0 }, uSchacht: { value: new THREE.Color(0, 0, 0) },
         uAbgleich: { value: ABGLEICH_AN ? 1 : 0 }, uRuhig: { value: AO_RUHIG ? 1 : 0 },
@@ -800,13 +806,13 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       vertexShader: SCHEITEL, fragmentShader: HOCHSKALIERUNG_AN ? HOCH_AUSGABE(SCHAERFE, ausgabeton) : TAA_AUSGABE.replace('__AUSGABETON__', ausgabeton), uniforms: { tQuelle: { value: null } },
       depthTest: false, depthWrite: false,
     }) : null;
-    return { dreieck, material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, nebelMaterial, bild, aoBild, grobMaterial, grobBild: grobMaterial ? vollbild(grobMaterial) : null,
+    return { dreieck, blick: SCHATTENBLICK_AN ? new Schattenblick(dreieck) : null, material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, nebelMaterial, bild, aoBild, grobMaterial, grobBild: grobMaterial ? vollbild(grobMaterial) : null,
       hellBild: vollbild(hellMaterial), nebelBild: vollbild(nebelMaterial), schachtBild: vollbild(schachtMaterial), weichBild: vollbild(weichMaterial), kam,
       taaMaterial, ausgabeMaterial,
       taaBild: taaMaterial ? vollbild(taaMaterial) : null, ausgabeBild: ausgabeMaterial ? vollbild(ausgabeMaterial) : null };
   }, [an, felsAtmosphaere, staerke, schwelle, ao, aoRadius, dpr, aoTiefe]);
   useEffect(() => () => {
-    quad.dreieck.dispose();
+    quad.dreieck.dispose(); quad.blick?.dispose();
     quad.material.dispose(); quad.aoMaterial.dispose(); quad.grobMaterial?.dispose();
     quad.hellMaterial.dispose(); quad.schachtMaterial.dispose(); quad.weichMaterial.dispose(); quad.nebelMaterial.dispose();
     quad.taaMaterial?.dispose(); quad.ausgabeMaterial?.dispose();
@@ -835,7 +841,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
   // fiber setzt `gl.info` je `render()` zurueck — nach dem Quad staende im HUD
   // „2 Dreiecke, 1 Aufruf". Deshalb von Hand: einmal je Bild, vor der Szene.
   useEffect(() => { gl.info.autoReset = false; return () => { gl.info.autoReset = true; }; }, [gl]);
-  useFrame(() => {
+  useFrame((_, dt) => {
     if (vorlauf && !vorlauf.fertig && camera instanceof THREE.PerspectiveCamera && gelaendeGeladen()) {
       const offen = startGruen.get(scene);
       if (vorlauf.richtung === 0) {
@@ -977,6 +983,19 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
         gl.setRenderTarget(ziel.nebel);
         gl.render(quad.nebelBild, quad.kam);
       }
+    }
+    // D1072: Belichtung im Schatten. Im Ortslicht (D744) ist sie schon freigegeben und bleibt, wie sie ist.
+    if (quad.blick) {
+      const kraft = klarheit * (1 - ortsnaehe(k.position)), stand = figur?.current?.position;
+      if (!hilf.licht?.parent) {
+        hilf.licht = null;
+        scene.traverse(o => { if (!hilf.licht && o instanceof THREE.DirectionalLight && o.castShadow) hilf.licht = o; });
+      }
+      const mass = kraft > .001 && stand && hoeheAn && hilf.licht
+        ? quad.blick.miss(gl, hilf.licht, stand, hoeheAn, dt, ANKUNFTSBLENDE.zu || ladezeit() === null) : null;
+      if (!mass) quad.blick.ruhe();
+      quad.material.uniforms.tSchattenblick.value = mass;
+      quad.material.uniforms.uSchattenblick.value = mass ? (SCHATTENBLICK.hoechst - 1) * kraft : 0;
     }
     gl.setRenderTarget(taaAn ? ziel.komp : null);
     const u = quad.material.uniforms;

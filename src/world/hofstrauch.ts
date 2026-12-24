@@ -5,6 +5,7 @@ import { baueWindMaterial } from './windmaterial.js';
 import { STRAUCH_BEGINN, baueRegionalstrauch, latsche } from './straucharten.js';
 import { latschenGeometrie, latschenMaterial, setzeLatschenZeit } from './latsche.js';
 import { ladeRgba, leereKarte, setzeAlphaMips } from './alphamips.js';
+import { nurAufDerKarte } from './bildspeicher.js';
 import { bueschelTextur } from './laubkarten.js';
 import { MSAA, WALDWUCHS_AN, WEHRUFER_AN } from './echt.js';
 
@@ -140,8 +141,10 @@ export function hofStrauchMaterial(variante = 0): THREE.MeshStandardMaterial {
     const karte = regional ? leereKarte() : bueschelTextur('laub');
     if (regional && typeof document !== 'undefined') {
       karte.colorSpace = THREE.SRGBColorSpace;
-      void ladeRgba('/material/strauchzweige.webp').then(({ data, b, h }) =>
+      const lade = () => ladeRgba('/material/strauchzweige.webp').then(({ data, b, h }) =>
         setzeAlphaMips(karte as THREE.DataTexture, data, b, h, { schwelle: .45, spiegelY: true, atlas: [4, 4], stufen: 8 }));
+      nurAufDerKarte(karte as THREE.DataTexture, lade);
+      void lade();
     }
     const m = new THREE.MeshStandardMaterial({ map: karte, vertexColors: true,
       side: THREE.DoubleSide, roughness: 0.95, metalness: 0, alphaTest: 0.45, alphaToCoverage: MSAA > 0 });

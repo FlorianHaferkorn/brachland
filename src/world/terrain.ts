@@ -17,8 +17,8 @@ import * as THREE from 'three';
 import type { Weltdaten, Biom, LoD2Koerper } from './osm.js';
 import { imPolygon } from './osm.js';
 import { PALETTE } from './palette.js';
-import { baueSchaulaube, laubentiefe, fluegeltiefe, ladenanstrich, meldeFenster, naechsteStrasse, vergraut, ziegelfarbe, type Ladenfluegel } from './hausausbau.js';
-import { HAUS_HEIL, HAUSAUSBAU_AN, HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WINKELDETAIL_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
+import { efeuEcke, baueSchaulaube, laubentiefe, fluegeltiefe, ladenanstrich, meldeFenster, naechsteStrasse, vergraut, ziegelfarbe, type Ladenfluegel } from './hausausbau.js';
+import { DACHFARBE_AN, HAUS_HEIL, HAUSEFEU_AN, HAUSAUSBAU_AN, HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WINKELDETAIL_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
 import { baueBetontor, baueBlockwand, type HausReferenz, type HausQuad } from './hausbauteil.js';
 import { baueTraufspur, type Traufmaske } from './traufspur.js';
 import { baueWinkeldach, DACH_REICHWEITE, ueberhang, wandrichtung, zerlegeGrundriss } from './winkeldach.js';
@@ -82,7 +82,8 @@ export const GROESSE = {
 export const BIOM_FARBE: Record<Biom, THREE.ColorRepresentation> = PALETTE.biom;
 
 export interface TerrainErgebnis {
-  geometrie: THREE.BufferGeometry;
+  /** Ganzes Gelände in Rasterauflösung, nur für Werkzeuge und Tests; entsteht beim ersten Zugriff. */
+  readonly geometrie: THREE.BufferGeometry;
   breiteMeter: number;
   tiefeMeter: number;
   /** Höhe an Weltposition — für Spielerbewegung und Objektplatzierung. */
@@ -162,40 +163,45 @@ export function baueTerrain(welt: Weltdaten): TerrainErgebnis {
     (h[Math.max(0, Math.min(n - 1, i))][Math.max(0, Math.min(n - 1, j))] - welt.hoeheMin)
     * MASSSTAB.ueberhoehung / MASSSTAB.stauchung;
 
-  // Nicht-indizierte Geometrie: jedes Dreieck bekommt eigene Vertices, damit
-  // Flat-Shading und harte Biom-Kanten funktionieren (kein Farbverlauf über die Naht).
-  const positionen: number[] = [];
-  const farben: number[] = [];
-  const farbe = new THREE.Color();
+  // D1109: Das Spiel zeichnet Kacheln (`lod.ts`) und braucht dieses Netz nie, nur Werkzeuge und Tests lesen es.
+  // Es entsteht deshalb erst auf Zugriff. Fest gebaut hielt es je Region 48 MiB Zahlenlisten und 30 MiB Puffer.
+  const baueGeometrie = () => {
+    // Nicht-indizierte Geometrie: jedes Dreieck bekommt eigene Vertices, damit
+    // Flat-Shading und harte Biom-Kanten funktionieren (kein Farbverlauf über die Naht).
+    const positionen: number[] = [];
+    const farben: number[] = [];
+    const farbe = new THREE.Color();
 
-  const dreieck = (a: [number, number], b: [number, number], c: [number, number]) => {
-    for (const [i, j] of [a, b, c]) {
-      const [x, z] = rasterZuWelt(i, j);
-      positionen.push(x, hoeheRoh(i, j), z);
+    const dreieck = (a: [number, number], b: [number, number], c: [number, number]) => {
+      for (const [i, j] of [a, b, c]) {
+        const [x, z] = rasterZuWelt(i, j);
+        positionen.push(x, hoeheRoh(i, j), z);
+      }
+      // Farbe aus dem häufigsten Biom der drei Ecken — kein Mischen, sonst Matsch
+      const kandidaten = [a, b, c].map(([i, j]) => welt.biome[i][j]);
+      const zaehler: Partial<Record<Biom, number>> = {};
+      for (const k of kandidaten) zaehler[k] = (zaehler[k] ?? 0) + 1;
+      const gewinner = (Object.entries(zaehler).sort((x, y) => y[1]! - x[1]!)[0][0]) as Biom;
+      farbe.set(BIOM_FARBE[gewinner]);
+      // leichte Streuung je Dreieck, damit Flächen nicht wie Plastik wirken
+      const jitter = 0.94 + ((a[0] * 73 + a[1] * 149) % 13) / 100;
+      for (let k = 0; k < 3; k++) farben.push(farbe.r * jitter, farbe.g * jitter, farbe.b * jitter);
+    };
+
+    for (let i = 0; i < n - 1; i++) {
+      for (let j = 0; j < n - 1; j++) {
+        dreieck([i, j], [i + 1, j], [i, j + 1]);
+        dreieck([i + 1, j], [i + 1, j + 1], [i, j + 1]);
+      }
     }
-    // Farbe aus dem häufigsten Biom der drei Ecken — kein Mischen, sonst Matsch
-    const kandidaten = [a, b, c].map(([i, j]) => welt.biome[i][j]);
-    const zaehler: Partial<Record<Biom, number>> = {};
-    for (const k of kandidaten) zaehler[k] = (zaehler[k] ?? 0) + 1;
-    const gewinner = (Object.entries(zaehler).sort((x, y) => y[1]! - x[1]!)[0][0]) as Biom;
-    farbe.set(BIOM_FARBE[gewinner]);
-    // leichte Streuung je Dreieck, damit Flächen nicht wie Plastik wirken
-    const jitter = 0.94 + ((a[0] * 73 + a[1] * 149) % 13) / 100;
-    for (let k = 0; k < 3; k++) farben.push(farbe.r * jitter, farbe.g * jitter, farbe.b * jitter);
+
+    const geometrie = new THREE.BufferGeometry();
+    geometrie.setAttribute('position', new THREE.Float32BufferAttribute(positionen, 3));
+    geometrie.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
+    geometrie.computeVertexNormals();
+    geometrie.computeBoundingBox();
+    return geometrie;
   };
-
-  for (let i = 0; i < n - 1; i++) {
-    for (let j = 0; j < n - 1; j++) {
-      dreieck([i, j], [i + 1, j], [i, j + 1]);
-      dreieck([i + 1, j], [i + 1, j + 1], [i, j + 1]);
-    }
-  }
-
-  const geometrie = new THREE.BufferGeometry();
-  geometrie.setAttribute('position', new THREE.Float32BufferAttribute(positionen, 3));
-  geometrie.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
-  geometrie.computeVertexNormals();
-  geometrie.computeBoundingBox();
 
   const hoeheAn = (x: number, z: number) => {
     const [i, j] = weltZuRaster(x, z);
@@ -206,7 +212,8 @@ export function baueTerrain(welt: Weltdaten): TerrainErgebnis {
     return welt.biome[i][j];
   };
 
-  return { geometrie, breiteMeter, tiefeMeter, hoeheAn, biomAn, weltZuRaster, rasterZuWelt };
+  let netz: THREE.BufferGeometry | undefined;
+  return { get geometrie() { return netz ??= baueGeometrie(); }, breiteMeter, tiefeMeter, hoeheAn, biomAn, weltZuRaster, rasterZuWelt };
 }
 
 /**
@@ -1406,6 +1413,9 @@ export function baueGebaeude(
       }
     }
 
+    // D1088: Efeu über eine Hausecke, zwei Wände aus derselben Wurzel.
+    const efeuecke = HAUSEFEU_AN && (wohnhaus || ortshaus) && !referenzHaus && !ruinenHaus && !verwachsen && !profil && p.length <= 18
+      && glutHash(mx0, 7.71, mz0) < .22 ? efeuEcke(p, strassenSeite, tuerWand, glutHash(mx0, 7.73, mz0)) : -1;
     // Wände
     for (let k = 0; k < p.length - 1; k++) {
       const [x1, z1] = p[k], [x2, z2] = p[k + 1];
@@ -1736,6 +1746,19 @@ export function baueGebaeude(
         baueHausbewuchs(tri, [x1+(x2-x1)*anfang,z1+(z2-z1)*anfang],
           [x1+(x2-x1)*ende,z1+(z2-z1)*ende], [wx,wz], terrain.hoeheAn, oben-.15, 1,
           Math.floor(glutHash(x1,boden+.37,z1)*0x7fffffff), null, WANDRANKE, false, efeuLoecherAb(anfang * lochLaenge));
+      }
+      if (efeuecke >= 0 && (k === efeuecke || k === (efeuecke + p.length - 2) % (p.length - 1)) && !stallWand && !einsturz && !spalt) {
+        const vorn = k === efeuecke, lage = glutHash(mx0 + k, 7.79, mz0);
+        const breit = Math.min(vorn ? 3.2 + 2.0 * lage : 2.3 + 1.5 * lage, wandLaenge * .55) / wandLaenge;
+        const anfang = vorn ? 0 : 1 - breit, ende = vorn ? breit : 1;
+        // Läden schlagen neben dem Fenster auf, unter der Laube bleibt der Balkonboden frei.
+        const frei = efeuLoecherAb(anfang * lochLaenge).map(o => o.y0 > boden + .5 ? { ...o, u0: o.u0 - .42, u1: o.u1 + .42 } : { ...o, u0: o.u0 - .35, u1: o.u1 + .35 });
+        const dach = schaulaubeTiefe && k === tuerWand ? boden + (ebenen - 1) * geschoss - .25 : oben - .15;
+        feinteil = true;
+        baueHausbewuchs(tri, [x1 + (x2 - x1) * anfang, z1 + (z2 - z1) * anfang], [x1 + (x2 - x1) * ende, z1 + (z2 - z1) * ende],
+          [wx, wz], terrain.hoeheAn, dach, 2, Math.floor(glutHash(x1, boden + .41, z1) * 0x7fffffff),
+          k === tuerWand ? eingangU - anfang * lochLaenge : null, WANDRANKE, true, frei, { seite: vorn ? -1 : 1, stock: geschoss * (.95 + .25 * lage) });
+        feinteil = false;
       }
       if (k === hauptWand || (spalt && westDetail)) {
         const saat = Math.floor(glutHash(x1,oben,z1)*0x7fffffff);
@@ -2192,11 +2215,12 @@ export function baueGebaeude(
      */
     let dachFarbe = DACH, dachKante = DACH_KANTE;
     if (echt2?.c) {
-      const luft = HAUSAUSBAU_AN ? ziegelfarbe(echt2.c, glutHash(mx0, 5.9, mz0)) : new THREE.Color(echt2.c);
+      // D1091: Dunst macht Ziegel im Luftbild rosa und violett; die Farbe des Bilds stand so auf den Dächern. `?dachfarbe=0` zeigt es.
+      const luft = DACHFARBE_AN ? ziegelfarbe(echt2.c, glutHash(mx0, 5.9, mz0)) : new THREE.Color(echt2.c);
       const hell = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
       const ziel = (hell(DACH) + hell(luft)) / 2;
       const grau = hell(luft);
-      if (!HAUSAUSBAU_AN) luft.lerp(new THREE.Color(grau, grau, grau), 0.25).multiplyScalar(ziel / Math.max(0.005, grau));
+      if (!DACHFARBE_AN) luft.lerp(new THREE.Color(grau, grau, grau), 0.25).multiplyScalar(ziel / Math.max(0.005, grau));
       dachFarbe = luft; dachKante = luft.clone().multiplyScalar(1.3);
       ROLLE.set(dachFarbe, 2); ROLLE.set(dachKante, 2);
     }

@@ -46,7 +46,17 @@ export function ansatzwinkel(ansatz = ANSATZ, kranz) {
 /** Winkelabstand eines Punkts zum Ansatz in Grad: positiv im Haar, `null` ausserhalb der gemessenen Linie. */
 /** Echter Abstand zur Haarlinie in Grad, im Haar positiv (D929). Der Höhenwinkel allein log an der Schläfe: Dort läuft die Linie steil, zwei Grad Höhe waren kaum ein Millimeter. */
 export const zurLinie = linie => (az, el) => { const c = Math.cos(el * G); let b = 99; for (let i = -14; i <= 14; i++) { const l = linie(az + i); if (l === null) return null; b = Math.min(b, Math.hypot(i * c, l - el)); } return el > linie(az) ? b : -b; };
-export function ansatzabstand(ansatz, kranz) { const roh = ansatzwinkel(ansatz, kranz), z = zurLinie(az => roh(az > 180 ? az - 360 : az < -180 ? az + 360 : az)); return p => { const d = eins(sub(p, MITTE)); return z(Math.atan2(d[0], -d[2]) / G, Math.asin(d[1]) / G); }; }
+/** D1223: Haarlinie als Zug in der Fläche (Seitenwinkel, Höhe) von der Stirnmitte bis zum Nacken, eine Kopfhälfte. Als Höhe je Seitenwinkel ging jede Stelle verloren, an der die Linie unter
+ * der Geheimratsecke wieder nach vorn kommt: Das Schläfenhaar begann 2 cm zu weit hinten, mit senkrechtem Schnitt. `abstand` in Grad, im Haar positiv. */
+export function haarlinie(ansatz, kranz) {
+  const p = ansatz.map(([x, y, z]) => { const d = eins(sub([x / 1000, 1.6524 + y / 1000, -.076 - z / 1000], MITTE)); return [Math.atan2(d[0], -d[2]) / G, Math.asin(d[1]) / G]; }), weit = Math.max(...p.map(q => q[0]));
+  const zug = [...p, ...kranz.filter(q => q[0] > weit + 1)], ring = [...zug, [180, 90], [0, 90]];
+  const abstand = (az, el) => { az = Math.abs(az); if (az > 180) az = 360 - az; const c = Math.cos(el * G); let b = 1e9, drin = false;
+    for (let i = 0; i < ring.length; i++) { const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length]; if (ay > el !== by > el && az < ax + (el - ay) / (by - ay) * (bx - ax)) drin = !drin; if (i >= zug.length - 1) continue; const vx = (bx - ax) * c, vy = by - ay, wx = (az - ax) * c, wy = el - ay, t = klemme((wx * vx + wy * vy) / (vx * vx + vy * vy || 1)); b = Math.min(b, Math.hypot(wx - t * vx, wy - t * vy)); }
+    return drin ? b : -b; };
+  return { zug, abstand };
+}
+export function ansatzabstand(ansatz, kranz) { const { abstand } = haarlinie(ansatz, kranz); return p => { const d = eins(sub(p, MITTE)); return abstand(Math.atan2(d[0], -d[2]) / G, Math.asin(d[1]) / G); }; }
 export function ansatzmass(ansatz, kranz) { const w = ansatzwinkel(ansatz, kranz); return p => { const d = eins(sub(p, MITTE)), a = w(Math.atan2(d[0], -d[2]) / G); return a === null ? null : Math.asin(d[1]) / G - a; }; }
 /** Kappe am Ansatz auf die Haut auslaufen lassen (D922). Sonst endet sie vorn als dicke Schale mit dunklem Spalt darunter, das war die Perückenkante. Volle Dicke erst 17° (rund 3 cm) hinter der Linie. */
 export function laufeAus(grund, kopf, ansatz) {
@@ -61,7 +71,7 @@ export function laufeAus(grund, kopf, ansatz) {
  * sonst 1 bis 2 cm Kappe als glattes Band frei. `ruhig` = so viel des Helligkeits- und Wölbungsunterschieds zwischen den Karten fällt weg: Voll lesen sie sich in der Sonne als Tonwülste. `ohr` = so viele Grad reicht das
  * Haar zwischen Schläfe und Ohr tiefer als die Kappe der Studie, sonst steht dort nackte Haut. `wickel` = Karten um den Knoten, `faden` = feine lose Strähnen je Seite, vor und hinter dem Ohr (D937).
  * `licht` gesetzt = dünnes Haar am Ansatz: helle Wurzeln, helle Haut darunter. `zacken` = so viele Grad weicht die Haarlinie unregelmässig zurück. */
-const FRISUR = { stapel: 1, hub: 1, voll: 1, welle: 1, je: 25, grau: 0, scheitel: -11, luft: 0, ab: 0, lang: 1, kraus: 0, wurzel: 0, ruhig: 0, ohr: 0, saum: 0, schlaefe: 72, nacken: 1, wickel: 96, faden: 0, licht: 0, zacken: 0 };
+const FRISUR = { stapel: 1, hub: 1, voll: 1, welle: 1, je: 25, grau: 0, scheitel: -11, luft: 0, ab: 0, lang: 1, kraus: 0, wurzel: 0, ruhig: 0, ohr: 0, saum: 0, schlaefe: 72, nacken: 1, wickel: 96, faden: 0, vorohr: 3, licht: 0, zacken: 0 };
 /** Kopfhaut als Abstand je Richtung (`haut`) und Haarlinie als Höhenwinkel je Seitenwinkel (`linie`), aus Kopf und Unterhaar. */
 export function kopfhaut(kopf, grund, art) {
   // Kopfhaut als Abstand je Richtung (3°-Raster, danach geglättet), aus Kopf und Unterhaar.
@@ -184,7 +194,7 @@ export function baueHaar(kopf, grund, knoten, { saat = 7, bahnen, ...eigene } = 
   }
   // D937: Feine lose Strähnen, die sich aus dem Zopf gelöst haben: wenige vor dem Ohr, die meisten dahinter bis unter den Kiefer. Sie hängen, folgen der Haut und schwingen am Ende leicht aus.
   for (let i = 0; i < 2 * art.faden; i++) {
-    const seite = i % 2 ? 1 : -1, k = i >> 1, vor = k % 3 === 0, az = seite * (vor ? 66 + 12 * zufall2() : 106 + 34 * zufall2()), d0 = richtung(az, linie(az) + 1.5 + (vor ? 5 : 9) * zufall2()), aussen = eins([d0[0], 0, d0[2]]), seitl = [aussen[2], 0, -aussen[0]];
+    const seite = i % 2 ? 1 : -1, k = i >> 1, vor = art.vorohr > 0 && k % art.vorohr === 0 /* jede dritte; 0 = keine, auf glatter Wange lasen sie sich als Risse (D939) */, az = seite * (vor ? 66 + 12 * zufall2() : 106 + 34 * zufall2()), d0 = richtung(az, linie(az) + 1.5 + (vor ? 5 : 9) * zufall2()), aussen = eins([d0[0], 0, d0[2]]), seitl = [aussen[2], 0, -aussen[0]];
     const w0 = plus(MITTE, d0, haut(d0) + .0015), lang = vor ? .045 + .04 * zufall2() : .05 + .045 * zufall2(), ph = 6.28 * zufall2(), gang = .6 + .7 * zufall2(), weit = .002 + .003 * zufall2(), schwung = (zufall2() - .35) * .016 * (vor ? -seite : seite), bahn = [];
     for (let j = 0; j < 10; j++) {
       const s = j / 9, a = weit * weich(0, .4, s), w = ph + 6.28 * gang * s; let p = plus(plus(plus(w0, [0, -1, 0], lang * s), aussen, .004 * Math.sin(3.14 * s) + .005 * s * s + .6 * a * Math.cos(w)), seitl, schwung * s * s + a * Math.sin(w));

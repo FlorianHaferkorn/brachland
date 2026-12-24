@@ -27,10 +27,11 @@ import { BODENRAUSCHEN_GLSL, BODENSCAN_LAGE_GLSL, GRASNARBE_AN, GRASNARBEN_ALBED
 import { feldwegNarbe } from './strassenbrache.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenbereich } from './wiesenbereich.js';
-import { gesperrt } from './bauwerke.js';
+import { gesperrt, wiesenanteil } from './bauwerke.js';
 import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
 import { PALETTE } from './palette.js';
-import { WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { naechsteKrone, type BaumRaster } from './streukarten.js';
+import { LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -164,6 +165,12 @@ export interface Grasteppich {
   dispose(): void;
 }
 
+/** D1093: Dichte und Halmhöhe im Waldraster nach dem Abstand `rand` zum nächsten Kronenrand (negativ: unter der Krone). */
+export function lichtungswuchs(dichte: number, hoehe: number, rand: number, horst: number): [dichte: number, hoehe: number] {
+  const licht = THREE.MathUtils.smoothstep(rand, -.8, 5);
+  return [Math.max(dichte, THREE.MathUtils.lerp(dichte, .78 + .22 * horst, licht)), THREE.MathUtils.lerp(hoehe, .32 + .26 * horst, licht)];
+}
+
 /**
  * Grasteppich bauen. `faktor` ist die Qualitätsstufe (`Qualitaet.gras`): Bei 0,5 ist die Zelle
  * √2-mal so gross, also halb so viele Halme.
@@ -184,6 +191,8 @@ export function baueGrasteppich(
   moor = false,
   strassenwuchs?: Strassenwuchsfeld,
   talflur = false,
+  /** D1093: Kronen des Bestands; ohne Raster bleibt die Dichte je Biom. */
+  kronen?: BaumRaster | null,
 ): Grasteppich {
   const foto = GRAS_FEIN || nurWiesenbereich;
   const wildwiese = MILBINGERDETAIL_AN && nurWiesenbereich;
@@ -1054,14 +1063,38 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
           hofduerre = aufgabe * (.45 + .45 * erde) * (1 - .8 * kraut);
         }
       }
+      if (LICHTUNGSGRAS_AN && kronen && (biom === 'wald' || biom === 'gebuesch')) {
+        // D1093: Das Raster kennt nur 'Wald', auch wo auf 20 m kein Baum steht. Unter der Krone fehlt dem Gras Licht, ab etwa
+        // einer halben Baumhöhe daneben schließt sich die Narbe. Flache Horste wechseln mit höheren.
+        const rand = naechsteKrone(kronen, x, z)?.rand ?? Infinity;
+        const horst = THREE.MathUtils.clamp(.5 + mikrorelief(x * 2.7 + 41, z * 2.7 - 17) * 2.2, 0, 1);
+        [d, wuchshoehe] = lichtungswuchs(d, wuchshoehe, rand, horst);
+      } else if (LICHTUNGSGRAS_AN && biom === 'siedlung' && !(HOFNARBE_AN && wiesenbild)) {
+        d = Math.max(d, .82);
+        wuchshoehe = Math.max(wuchshoehe, .30);
+      }
       let trocken = 0, nass = 0, mooranteil = 0, freiWachsend = 1;
-      if (d > 0 && (!frei || gesperrt(x, z, 'streu') || (!schutzmaske && (feld.wasserTiefe(x, z) > 0.02 || aufWeg(x, z))))) d = 0;
+      const uebergang = LICHTUNGSGRAS_AN && d > 0 ? wiesenanteil(x, z) : 1;
+      if (uebergang < 1) {
+        // Ausgefranst statt Kreislinie: einzelne Horste reichen weiter hinein, der Rest bleibt niedriger.
+        const horst = THREE.MathUtils.clamp(.5 + mikrorelief(x * 2.1 - 59, z * 2.1 + 23) * 2.4, 0, 1);
+        const voll = THREE.MathUtils.smoothstep(uebergang + .5 * (horst - .5), .1, .8);
+        d *= voll; wuchshoehe *= .5 + .5 * voll;
+      }
+      if (d > 0 && (!frei || (uebergang < 1 ? uebergang <= 0 : gesperrt(x, z, 'streu')) || (!schutzmaske && (feld.wasserTiefe(x, z) > 0.02 || aufWeg(x, z))))) d = 0;
       let hangsaum = 0, wegabstand = 15, sonnhang = 0;
       if (d > 0) {
         // Hang: ab ~40° kein Halt mehr (wie die Grasbüschel-Props).
         const gx = feld.hoehe(x + 0.5, z) - feld.hoehe(x - 0.5, z);
         const gz = feld.hoehe(x, z + 0.5) - feld.hoehe(x, z - 0.5);
         const steigung = Math.hypot(gx, gz);
+        if (WEGSAUM_AN && biom === 'fels') {
+          // D1086: Unter rund 25° hält sich über Schutt genug Feinboden für Magerrasen, in Polstern mit steinigen Lücken.
+          const mager = (1 - THREE.MathUtils.smoothstep(steigung, .32, .56))
+            * THREE.MathUtils.clamp(.62 + mikrorelief(x * 3.1 - 83, z * 3.1 + 211) * 2.1, .15, 1);
+          d = Math.max(d, .78 * mager);
+          wuchshoehe = Math.max(wuchshoehe, .16 + .16 * mager);
+        }
         // +z zeigt nach Süden. Auf südwärts abfallenden Hängen trocknet die Narbe früher aus.
         if (talsaum) sonnhang = THREE.MathUtils.smoothstep(-gz, .06, .48);
         // Das grobe Waldbiom enthält auch offene Straßenböschungen. Am Fuß wächst ein
@@ -1169,9 +1202,16 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
           trocken = trocken * (1 - .86 * senke) + (1 - trocken) * .28 * ruecken * (1 - nass);
         }
       }
+      // D1086: Zwischen Weg und Bach bleibt oft nur ein Raster breit Boden. Seine Narbe ist geschlossen, sonst mischt das Raster sie weg.
+      if (WEGSAUM_AN && saum && d > 0 && saum.rand > .15 && saum.rand < 1.6) {
+        d = Math.max(d, .96);
+        // Ein Schritt neben der Decke wird kaum noch getreten: 15 bis 25 cm statt weniger Zentimeter.
+        wuchshoehe = Math.max(wuchshoehe, .34 * THREE.MathUtils.smoothstep(saum.rand, .2, 1));
+      }
       // D272: Alpha = Höhenfaktor. Kürzer (×0,55) wo ein Weg bis 1,5 m, ×0,7 wo Wasser bis 2 m entfernt liegt —
       // Wegrand und Ufer sind betreten bzw. nass, dort steht kein Hochgras.
-      let hf = frei ? 1 : foto ? 0 : -.85;
+      // D1086: -.85 zog im 1-m-Raster auch die Halme bis 70 cm neben der Decke unter den Boden, am Bach ebenso vom Wasser her.
+      let hf = frei ? 1 : foto ? 0 : WEGSAUM_AN && saum ? (saum.rand > .3 ? .25 : -.10) : -.85;
       if ((foto || WEHRUFER_AN || wiesenbild) && d > 0) {
         if (rain !== undefined) {
           const narbe = feldwegNarbe(x, z);
@@ -1186,7 +1226,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
           d *= aufwuchs;
           wuchshoehe = THREE.MathUtils.lerp(.11 + .63 * siedlung * (.72 + .28 * narbe), wuchshoehe, aussen);
           hf = .45 + .55 * aufwuchs;
-        } else if (saum && saum.rand <= 1.5) hf = .42 + .48 * saum.gras;
+        } else if (saum && saum.rand <= 1.5) hf = (.42 + .48 * saum.gras) * (WEGSAUM_AN ? .62 + .50 * Math.max(saum.aufgabe, THREE.MathUtils.smoothstep(saum.rand, .1, .9)) : 1);
         else if ((moorsaum || talsaum) && wegabstand < 3) hf = .34 + .66 * THREE.MathUtils.smoothstep(wegabstand, .45, 2.7);
         else if (aufWeg(x + 1.5, z) || aufWeg(x - 1.5, z) || aufWeg(x, z + 1.5) || aufWeg(x, z - 1.5)) hf = schutzmaske ? .34 + .36 * hangsaum : .55;
         else if (wiesenbild ? nass > .12 : feld.wasserTiefe(x + 2, z) > 0.02 || feld.wasserTiefe(x - 2, z) > 0.02

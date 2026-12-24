@@ -7,7 +7,7 @@
  * 23.12.2026: je bis 2.700, nach der Kleidung auf Messwert plus 5 % senken). Deckel in KB. Lädt nur bei Bedarf und steht nicht im Precache.
  */
 export const HELD_NAH: ReadonlyMap<string, number> = new Map([
-  ['w-waldlaeufer-fein.glb', 3000], ['w-magd-fein.glb', 2700],
+  ['w-waldlaeufer-fein.glb', 2810], ['w-magd-fein.glb', 2700],
   ['m-bursche-fein.glb', 2530], ['m-wirt-fein.glb', 2520], ['w-alte-fein.glb', 2600],
 ]);
 /** Budget einer Datei unter `public/figuren/held` in KB. */
@@ -17,7 +17,7 @@ export const heldGrenze = (f: string): number => HELD_NAH.get(f) ?? (f === 'held
 export const SKELETT: ReadonlyMap<string, { kb: number; bilder: boolean; haar?: boolean }> = new Map([
   ['spuerfuchs-endwirt.glb', { kb: 1450, bilder: false }],   // 1.380 KB
   ['spuerfuchs-marionette.glb', { kb: 1450, bilder: true }], // 1.379 KB, D840, lädt nur hinter `?tierfein=1`
-  ['k7-wolf-fein.glb', { kb: 1390, bilder: true, haar: true }], // 1.296 KB, D1047, wie oben
+  ['k7-wolf-fein.glb', { kb: 1380, bilder: true, haar: true }], // 1.286 KB, D1050, wie oben
   ['myzelmolch-fein.glb', { kb: 930, bilder: true }],        // 866 KB, D842, wie oben
   ['flussvater-fein.glb', { kb: 1280, bilder: true }],       // 1.206 KB, D843, wie oben
   ['flussvater-wehr.glb', { kb: 1430, bilder: true }],       // 1.356 KB

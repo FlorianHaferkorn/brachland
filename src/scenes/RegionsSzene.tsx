@@ -1,4 +1,6 @@
 import { Marionette } from './Marionette.js';
+import { mitFreigabe } from '../world/bildspeicher.js';
+import { ORTSFREIGABE_AN, Ortsfreigabe } from '../world/ortsfreigabe.js';
 import { baueBrutgelege } from '../world/brutgelege.js';
 import { bauePegellatte } from '../world/pegellatte.js';
 import { ORTSPARAMETER, ZIELORT } from '../spiel/zielort.js';
@@ -14,6 +16,7 @@ import { laubumriss } from '../world/laubstreu.js';
  */
 import { lazy, Suspense, memo, useDeferredValue, useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react';
 import { addEffect, Canvas, useFrame, useStore, useThree } from '@react-three/fiber';
+import { Aufbauablauf, SPIELPAUSE, useBildablauf, useSpielbild } from './spielbild.js';
 import { stelleUhrBeimAnhalten } from '../spieler/pausenuhr.js';
 import * as THREE from 'three';
 import type { Weltdaten } from '../world/osm.js';
@@ -28,10 +31,11 @@ import { Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
 import { aufSteg } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
 import { ZAUNKREISE } from '../world/bachplatzbau.js';
+import { offenerFund } from '../spiel/fundstelle.js';
 import { stueckAktiv } from '../spiel/stueck.js';
 import { Bachplatz } from './Bachplatz.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
-import { useOrtlicht } from '../world/ortlicht.js';
+import { stelleRuecklicht, useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
 import { gibKampfsicht, mitKampfsicht, KAMPFSICHT, KAMPFSICHT_AN, kampfsicht } from '../world/kampfsicht.js';
 import { betteWehrblockEin } from '../world/wehrblock.js';
@@ -93,7 +97,7 @@ import { BAUM_UEBERBLEND, UEBERBLEND_BAND, impostorGeometrie, impostorMaterial }
 import { PALETTE } from '../world/palette.js';
 import { HOFDUNST } from '../world/volumennebel.js';
 import type { NebelKasten } from './Kontur.js';
-import { BAUWERKE, bauwerkPfad, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
+import { BAUWERKE, BAUWERK_LADE_RADIUS, bauwerkPfad, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
 import { randSeite, type Seite } from '../spiel/region.js';
 import { haengeAgxLookEin } from './tonwert.js';
 import { begrenzeSonnenwerfer, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
@@ -145,7 +149,8 @@ import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
 import { baueMargeriten } from '../world/margeriten.js';
 import { himmelslicht } from '../world/sonnenlauf.js';
-import { HAUSAUSBAU_AN, SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { baueFeldblumenmaterial, feldblumeGeometrie } from '../world/feldblumen.js';
+import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
 import { HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -169,6 +174,9 @@ import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
 import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { KLEINTIERE } from '../spiel/kleintiere.js';
+import { bogenFrei, fluchtanteil, kursNach, rest } from '../world/tierkurs.js';
+import { ProgrammwacheAmBild } from './Programmwache.js';
+import { PROGRAMMWACHE_AN, programmwache } from '../world/programmwache.js';
 import { GELENKARTEN, Gelenktier, Tiervorlauf, tiervorlauf } from './Gelenktier.js';
 import { baueTragehaltung } from '../spieler/tragehaltung.js';
 import { Eimertraeger, freieHaende, type Handlage } from './Eimertraeger.js';
@@ -228,7 +236,7 @@ const BEWOHNER_ALT = new URLSearchParams(location.search).get('bewohner') === 'a
  */
 const KEINE_CLIPS: THREE.AnimationClip[] = [];
 import type { KampfStand } from '../ui/Kampfanzeige.js';
-import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, gelaendeGeladen, meldeFertig, ladezeit } from './ladezeit.js';
+import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, LADEBILD_AN, bauteile, gelaendeGeladen, landschaftSteht, meldeAufbau, meldeFertig, ladezeit } from './ladezeit.js';
 import { ANKUNFTSBLENDE, ANKUNFTSBLENDE_AN, BLENDE_FRIST_MS } from './ankunftsblende.js';
 import { TERRAIN_SICHT, NEUAUFBAU_AB, WEITE_WEIT, ATTRAPPE_AB, PROP_NEUBEWERTUNG } from './sichtweiten.js';
 import { buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet, waehleProps, type Findlingsbild, type PropAnkerCache, type PropStufe } from './propauswahl.js';
@@ -562,6 +570,7 @@ export function stimmungBei(zeit: number): Stimmung {
     himmelAnteil: z(A.himmelAnteil ?? 0.7, B.himmelAnteil ?? 0.7),
     // D746: Ohne eigenen Wert auf beiden Seiten bleibt die Vorgabe des Himmels.
     wolken: A.wolken === undefined && B.wolken === undefined ? undefined : z(A.wolken ?? WOLKEN_VORGABE, B.wolken ?? WOLKEN_VORGABE),
+    klarverlauf: z(A.klarverlauf ?? 0, B.klarverlauf ?? 0),
     // D368: die Luft wandert mit (nur `?himmel=physik` liest sie).
     atmosphaere: mischeAtmosphaere(A.atmosphaere ?? ATMOSPHAERE_VORGABE, B.atmosphaere ?? ATMOSPHAERE_VORGABE, f),
   };
@@ -785,6 +794,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
     };
   };
 
+  useEffect(() => () => meldeAufbau('boden', false), []);
   useFrame(({ clock }) => {
     if (abfluss) abflussUhr.value = clock.elapsedTime;
     const p = ziel.current?.position;
@@ -792,6 +802,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
     const nah = sichtbareBauwerke(p.x, p.z)
       .sort((a, b) => Math.hypot(a.ursprung.x - p.x, a.ursprung.z - p.z) - Math.hypot(b.ursprung.x - p.x, b.ursprung.z - p.z))[0];
     setzeBodenHimmel(nah?.name ?? null);
+    meldeAufbau('boden', !(letzte.current.distanceTo(p) < NEUAUFBAU_AB) || (KACHELNACHLAUF_AN && (!!lauf.current || nachlauf.pegelNeu)));
     if (ANKUNFTSBLENDE.zu) ANKUNFTSBLENDE.meldeTeil('boden', letzte.current.distanceTo(p) < NEUAUFBAU_AB);
     const baender = nachlauf.baender;
     if (KACHELNACHLAUF_AN && nachlauf.bodenFertig && nachlauf.baenderFertig && baender) {
@@ -1017,7 +1028,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
   }, [feld, klause]);
 
   const uhr = useRef(0);
-  useFrame((_, dt) => {
+  useSpielbild((_, dt) => {
     uhr.current += dt;
     for (const m of [wasserMaterial, fallMaterial]) {
       const z = m.userData.zeit as { value: number } | undefined;
@@ -1025,6 +1036,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
     }
     wind.setzeZeit(uhr.current);
     farnWind.setzeZeit(uhr.current);
+    BLUMEN_WIND?.setzeZeit(uhr.current);
     setzeHofStrauchZeit(uhr.current);
     baumWind.setzeZeit(uhr.current);
     baumWindNadel.setzeZeit(uhr.current);
@@ -1105,7 +1117,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
       <Streuschicht feld={beckenBewuchs?.feld ?? feld} beckenWechsel={beckenBewuchs} ziel={ziel} dichte={dichte} />
       {!istAus('teppich') && <Grasteppich welt={welt} feld={beckenBewuchs?.feld ?? feld}
         beckenWechsel={beckenBewuchs} ziel={ziel} dichte={dichte} weite={weite}
-        strassenmaske={strassenmaske} wiesenbereich={wiesenbereich} moor={moor} strassenwuchs={grasfeld} talflur={talflur} aufWeg={aufWeg} randbewuchs={randbewuchs} />}
+        strassenmaske={strassenmaske} wiesenbereich={wiesenbereich} moor={moor} strassenwuchs={grasfeld} talflur={talflur} aufWeg={aufWeg} randbewuchs={randbewuchs} kronen={kronen} />}
       {GEWAESSER_ECHT && <Spiegelung feld={feld} />}
     </group>
   );
@@ -1411,8 +1423,10 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     return () => { if (nachlauf.baender === baue) nachlauf.baender = undefined; };
   }, [nachlauf, baue]);
 
+  useEffect(() => () => meldeAufbau('baender', false), []);
   useFrame(() => {
     const p = ziel.current?.position;
+    if (p) meldeAufbau('baender', !(letzte.current.distanceTo(p) < NEUAUFBAU_AB));
     if (p && ANKUNFTSBLENDE.zu) ANKUNFTSBLENDE.meldeTeil('baender', letzte.current.distanceTo(p) < NEUAUFBAU_AB);
     if (KACHELNACHLAUF_AN && nachlauf.bodenFertig && nachlauf.baenderFertig && nachlauf.baender) return;
     if (!p || letzte.current.distanceTo(p) < NEUAUFBAU_AB) return;
@@ -1497,13 +1511,13 @@ function KartenVorlauf({ material, geometrie, teil }: {
   const kamera = useThree(s => s.camera);
   const offen = useMemo(() => new Set([material.map, material.normalMap]), [material]);
   const fertig = useRef(false);
-  useFrame(({ gl, clock }) => {
-    if (fertig.current || !netz.current || kartenLadebild.get(gl) === clock.elapsedTime) return;
+  useFrame(({ gl }) => {
+    if (fertig.current || !netz.current || kartenLadebild.get(gl) === SPIELPAUSE.bild) return;
     for (const karte of offen) {
       if (!karte || karte.userData.ladenFehlgeschlagen) { offen.delete(karte); continue; }
       if (!(karte.image instanceof HTMLImageElement) || !karte.image.naturalWidth) continue;
       gl.initTexture(karte);
-      kartenLadebild.set(gl, clock.elapsedTime);
+      kartenLadebild.set(gl, SPIELPAUSE.bild);
       offen.delete(karte);
       return; // Farbatlas und Normalkarte auf getrennte Ladebilder verteilen.
     }
@@ -2163,6 +2177,9 @@ function WehrMaterialvorlauf({ farn }: { farn: THREE.MeshStandardMaterial }) {
 const PROP_MATERIAL = new THREE.MeshStandardMaterial({
   vertexColors: true, flatShading: true, roughness: 1, metalness: 0,
 });
+/** D1085: ein Material für alle Feldblumen. */
+const BLUMEN_WIND = FELDBLUMEN_AN ? baueFeldblumenmaterial() : null;
+const lichtrichtung = new THREE.Vector3();
 const FERN_MATERIAL = new THREE.MeshStandardMaterial({
   vertexColors: true, flatShading: true, roughness: 1, metalness: 0,
 });
@@ -2241,11 +2258,16 @@ function HofFichtenVorlauf({ material }: { material: THREE.MeshStandardMaterial 
 const VORLAUF_ARTEN = [['laubbaum', 1], ['nadelbaum', 0], ['farn', 0], ['totholz', 0]] as const;
 const VORLAUF_JE_BILD = 12, VORLAUF_RUHE_MS = 500, VORLAUF_FRIST_MS = 15000;
 /**
+ * D1067: Beim ersten Start nach einer neuen Fassung übersetzt der Treiber alles neu, dann reichten 15 s nicht und der Rest kam
+ * als Ruckler unterwegs. Die Frist zählt deshalb ab dem letzten Fortschritt, insgesamt höchstens so lange.
+ */
+const VORLAUF_HOECHSTENS_MS = 120000;
+/**
  * D733. Die Dateien der Bauwerke kamen oft erst nach dem Vorlauf an und standen dann beim ersten Blick 0,15 bis 0,4 s. Der
  * Vorlauf wartet deshalb, bis alle Teile im Umkreis des Starts stehen (längstens VORLAUF_FRIST_MS). `?bauvorlauf=0` = alt.
  */
 const BAUVORLAUF_AN = WELTPROGRAMME_AN && !istAus('bauwerke') && BAUWERKE.length > 0 && ORTSPARAMETER.get('bauvorlauf') !== '0';
-const bauteile = { erwartet: BAUVORLAUF_AN ? Infinity : 0, da: 0 };
+bauteile.erwartet = BAUVORLAUF_AN ? Infinity : 0;
 function BauteilDa() {
   useEffect(() => { bauteile.da++; }, []);
   return null;
@@ -2257,7 +2279,7 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
   const kamera = useThree(s => s.camera), szene = useThree(s => s.scene);
   const [chunks, setChunks] = useState<PropChunk[] | null>(null);
   const gruppe = useRef<THREE.Group>(null);
-  const stand = useRef({ frist: 0, neu: 0, bilder: 0, fertig: false, gesehen: new Set<string>(), zurueck: [] as (() => void)[] });
+  const stand = useRef({ frist: 0, ende: 0, fortschritt: 0, neu: 0, bilder: 0, fertig: false, gesehen: new Set<string>(), zurueck: [] as (() => void)[] });
   // Dasselbe Programm wie die Kreaturen: Windmaterial, Eckpunktfarben, keine Instanzen.
   const dreieck = useMemo(() => {
     const g = new THREE.BufferGeometry();
@@ -2273,7 +2295,7 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
     if (s.fertig || !gelaendeGeladen()) return;
     if (!chunks) {
       const ort = kamera.getWorldDirection(new THREE.Vector3()).multiplyScalar(12).add(kamera.position);
-      s.frist = jetzt + VORLAUF_FRIST_MS; s.neu = jetzt;
+      s.frist = jetzt + VORLAUF_FRIST_MS; s.ende = jetzt + VORLAUF_HOECHSTENS_MS; s.neu = jetzt;
       setChunks(VORLAUF_ARTEN.map(([art, variante]) => ({ art, variante, mitte: [ort.x, ort.z], radius: 1, sichtweite: 100,
         instanzen: [{ art, variante, position: ort.toArray(), drehung: 0, skalierung: .001 }] })));
       return;
@@ -2303,9 +2325,11 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
     };
     pruefe(szene);
     if (anzahl) s.neu = jetzt;
+    const fortschritt = programmwache.erledigt + bauteile.da;
+    if ((PROGRAMMWACHE_AN || programmwache.bedienbar) && fortschritt !== s.fortschritt) { s.fortschritt = fortschritt; s.frist = Math.min(s.ende, jetzt + VORLAUF_FRIST_MS); }
     // Die Suspense-Grenze liefert die Netze erst, wenn alle Dateien da sind; vier Bilder decken Haupt- und Schattenpass.
     if (gruppe.current && gruppe.current.children.length > VORLAUF_ARTEN.length) s.bilder++;
-    if ((s.bilder < 4 || bauteile.da < bauteile.erwartet || tiervorlauf.offen > 0 || jetzt - s.neu < VORLAUF_RUHE_MS) && jetzt < s.frist) return;
+    if ((s.bilder < 4 || bauteile.da < bauteile.erwartet || tiervorlauf.offen > 0 || programmwache.offen > 0 || jetzt - s.neu < VORLAUF_RUHE_MS) && jetzt < s.frist) return;
     s.fertig = true;
     setChunks([]);
     meldeFertig('weltprogramme');
@@ -2368,9 +2392,10 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
   const strauchGeo = useMemo(() => leichterStrauch ? landschaftsStrauchGeometrie(chunk.variante, stufe) : hofStrauch
     ? hofStrauchGeometrie(chunk.variante, VARIANTEN.busch[chunk.variante]?.hoehe ?? 1.2) : null, [leichterStrauch, hofStrauch, chunk.variante, stufe]);
   const strauchMaterial = useMemo(() => chunk.art === 'busch' ? hofStrauchMaterial(chunk.variante) : null, [chunk.art, chunk.variante]);
-  const attrappe = fern && !blender && !strauchGeo;
+  const feldblume = BLUMEN_WIND && chunk.art === 'blume' ? BLUMEN_WIND.material : null;
+  const attrappe = fern && !blender && !strauchGeo && !feldblume;
   const fernGeo = useMemo(() => attrappe ? attrappeGeometrie(chunk.art, chunk.variante) : null, [attrappe, chunk.art, chunk.variante]);
-  const grundnetz = strauchGeo ?? fernGeo ?? (ezOriginal ? LEERES_PROP_NETZ : normalisiert!());
+  const grundnetz = feldblume ? feldblumeGeometrie(chunk.variante, !fern) : strauchGeo ?? fernGeo ?? (ezOriginal ? LEERES_PROP_NETZ : normalisiert!());
   const netz = findlingReduziert ? findlingMittel(grundnetz) : grundnetz;
   // Nur was sich biegen kann, bekommt das Windmaterial. Findlinge und Totholz
   // schwingen nicht, und ein wackelnder Findling zerstört mehr Glaubwürdigkeit,
@@ -2456,7 +2481,7 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
       ref={setzeMesh} args={[undefined, undefined, kapazitaet]} matrixAutoUpdate={false}
       name={blender ? `baum:${chunk.art}:${chunk.variante}:${stufe}` : `prop:${chunk.art}:${stufe}`}
       geometry={netz}
-      material={blender ? baumWind : strauchMaterial ? strauchMaterial : fern ? FERN_MATERIAL : chunk.art === 'farn' ? farnWind
+      material={blender ? baumWind : feldblume ? feldblume : strauchMaterial ? strauchMaterial : fern ? FERN_MATERIAL : chunk.art === 'farn' ? farnWind
         : textur ? statischesScanMaterial(textur, chunk.art)
         : (biegsam ? wind : PROP_MATERIAL)}
       customDepthMaterial={blender && !fern ? baumTiefe : undefined}
@@ -2512,6 +2537,8 @@ interface Lauf {
   x: number; y: number; z: number;
   /** Blickrichtung um die Hochachse; das Modell schaut nach −Z. */
   kurs: number;
+  /** D1057: wohin es sich beim Gehen dreht. `amOrt`: Der Bogen dorthin ist versperrt, es dreht erst auf der Stelle. */
+  zielkurs: number; amOrt: boolean;
   /** 1 = geht, 0 = steht; `gang` blendet weich dazwischen. */
   tempo: number;
   gang: number;
@@ -2546,13 +2573,15 @@ export interface Begleitauftrag {
 }
 const _sicht = new THREE.Vector3();
 
-function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, kollision, begleiter }: {
+function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, tiefeAn, kollision, begleiter }: {
   begleiter?: Begleitauftrag;
   vorkommen: Vorkommen[];
   ziel: React.RefObject<THREE.Object3D | null>;
   gier: React.RefObject<number>;
   /** Hoehe der gezeichneten Flaeche — ein gehendes Tier bleibt auf dem Boden (D138). */
   hoeheAn: (x: number, z: number) => number;
+  /** D1057: Wassertiefe in Metern, 0 an Land. */
+  tiefeAn: (x: number, z: number) => number;
   /** Dasselbe Feld wie fuer Spieler und Kamera: Staemme und Grundrisse (D141). */
   kollision: Kollisionsfeld;
   /** Wird jedes Bild beschrieben: nächste Kreatur, Abstand und Richtung relativ zum Blick. */
@@ -2585,11 +2614,12 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
   const laeufe = useRef(new Map<string, Lauf>());
   const wuerfel = useRef(new Map<string, () => number>());
   const begleitlauf = useRef<{ id: string; b: Begleiter; phase: Begleitphase } | null>(null);
+  const umfeld = useMemo(() => ({ hoeheAn, tiefeAn, schiebeRaus: (x: number, z: number) => kollision.schiebeRaus(x, z) }), [hoeheAn, tiefeAn, kollision]);
   const laufVon = (v: Vorkommen): Lauf => {
     let l = laeufe.current.get(v.id);
     // D798, D868: Bekommt dasselbe Tier einen anderen Platz, beginnt es dort — nicht, solange es selbst dorthin geht.
     if (!l || (v.id !== begleiter?.id && (l.x0 !== v.position[0] || l.z0 !== v.position[2]))) {
-      l = { x: v.position[0], y: v.position[1], z: v.position[2], kurs: v.drehung,
+      l = { x: v.position[0], y: v.position[1], z: v.position[2], kurs: v.drehung, zielkurs: v.drehung, amOrt: false,
             tempo: 0, gang: 0, bis: 0, x0: v.position[0], z0: v.position[2] };
       laeufe.current.set(v.id, l);
       wuerfel.current.set(v.id, laufWuerfel(vorkommenSaatId(v.id)));
@@ -2597,7 +2627,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
     return l;
   };
 
-  useFrame((state, dt) => {
+  useSpielbild((state, dt) => {
     const p = ziel.current?.position;
     if (!p) return;
 
@@ -2639,21 +2669,22 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
       }
       const dSpieler = Math.hypot(p.x - l.x, p.z - l.z);
       if (flieht?.has(v.id)) {
-        const dreh = Math.atan2(p.x - l.x, p.z - l.z) - l.kurs;
-        l.kurs += Math.atan2(Math.sin(dreh), Math.cos(dreh)) * Math.min(1, schritt * 8);
-        const weit = KLEINTIERE.flucht.tempo * schritt;
+        // D1057: erst wenden, dann rennen; sonst liefe es im ersten Augenblick auf den Spieler zu.
+        const weg = Math.atan2(p.x - l.x, p.z - l.z);
+        l.kurs = l.zielkurs = kursNach(v.kreatur, 'flucht', l.kurs, weg, schritt, 1, KLEINTIERE.flucht.tempo * fluchtanteil(l.kurs, weg)); l.amOrt = false;
+        const weit = KLEINTIERE.flucht.tempo * fluchtanteil(l.kurs, weg) * schritt;
         [l.x, l.z] = kollision.schiebeRaus(l.x - Math.sin(l.kurs) * weit, l.z - Math.cos(l.kurs) * weit);
         l.y = hoeheAn(l.x, l.z); l.tempo = 1; l.gang += (1 - l.gang) * Math.min(1, schritt * 8);
         continue;
       }
       if (BLEIBT_STEHEN.has(v.kreatur) || v.ruht) { l.tempo = 0; }
       else if (dSpieler < LAUF_AUFMERKEN) {
-        l.tempo = 0;
-        const zielKurs = Math.atan2(-(p.x - l.x), -(p.z - l.z));
-        let dk = zielKurs - l.kurs;
-        dk = Math.atan2(Math.sin(dk), Math.cos(dk));
-        l.kurs += dk * Math.min(1, schritt * 1.5);
+        l.tempo = 0; l.amOrt = false;
+        l.kurs = kursNach(v.kreatur, 'merkt', l.kurs, Math.atan2(-(p.x - l.x), -(p.z - l.z)), schritt);
         l.bis = t + 2;
+      } else if (l.amOrt) {
+        l.kurs = kursNach(v.kreatur, 'ruhig', l.kurs, l.zielkurs, schritt, l.gang * 2);
+        if (Math.abs(rest(l.kurs, l.zielkurs)) < .05) { l.amOrt = false; l.tempo = 1; l.bis = t + 2 + w() * 4; }
       } else if (t >= l.bis) {
         if (l.tempo > 0) { l.tempo = 0; l.bis = t + 3 + w() * 6; }
         else {
@@ -2661,11 +2692,13 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
           const winkel = w() * Math.PI * 2, r = w() * LAUF_RADIUS;
           const zx = weit > LAUF_RADIUS ? l.x0 : l.x0 + Math.cos(winkel) * r;
           const zz = weit > LAUF_RADIUS ? l.z0 : l.z0 + Math.sin(winkel) * r;
-          l.kurs = Math.atan2(-(zx - l.x), -(zz - l.z));
-          l.tempo = 1; l.bis = t + 2 + w() * 4;
+          l.zielkurs = Math.atan2(-(zx - l.x), -(zz - l.z));
+          l.amOrt = !bogenFrei(v.kreatur, l.x, l.z, l.kurs, l.zielkurs, LAUF_TEMPO, umfeld);
+          if (!l.amOrt) { l.tempo = 1; l.bis = t + 2 + w() * 4; }
         }
       }
       if (l.tempo > 0) {
+        l.kurs = kursNach(v.kreatur, 'ruhig', l.kurs, l.zielkurs, schritt, l.gang);
         l.x += -Math.sin(l.kurs) * LAUF_TEMPO * schritt;
         l.z += -Math.cos(l.kurs) * LAUF_TEMPO * schritt;
         // Kollision (D141): dasselbe Rasterfeld wie Spieler und Kamera. Wer an
@@ -2675,7 +2708,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
         if (kx !== l.x || kz !== l.z) { l.x = kx; l.z = kz; l.tempo = 0; l.bis = t + 2 + w() * 3; }
       }
       l.y = hoeheAn(l.x, l.z);   // D1042: auch im Stand; der gezeichnete Boden kommt erst mit seinem Bauwerk.
-      l.gang += (l.tempo - l.gang) * Math.min(1, schritt * 3);
+      l.gang += ((l.amOrt ? .5 : l.tempo) - l.gang) * Math.min(1, schritt * 3);
     }
 
     // Bewusst als Ausschluss formuliert, nicht als Einschluss: Beim ersten Bild ist
@@ -2724,7 +2757,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
       }
     }
 
-    if (!onBegegnung) return;
+    if (!onBegegnung || SPIELPAUSE.an) return;
     if (sperre.current) {
       if (sperre.current.distanceTo(p) < SPERRE_BIS) return;
       sperre.current = null;
@@ -2796,7 +2829,7 @@ function KreaturModell({ kreatur, rand, lauf, position, drehung, mutation, skali
   useEffect(() => { setzeRand(new THREE.Color(rand.farbe), rand.staerke * 1.4); }, [setzeRand, rand]);
   useEffect(() => () => { material.dispose(); }, [material]);
   const mesh = useRef<THREE.Mesh>(null);
-  useFrame((state) => {
+  useSpielbild((state) => {
     setzeZeit(state.clock.elapsedTime);
     setzeGang(lauf.gang);
     const m = mesh.current;
@@ -2832,8 +2865,6 @@ function KreaturModell({ kreatur, rand, lauf, position, drehung, mutation, skali
  * Gelesene Fundstellen bleiben stehen, verlieren aber den Punkt. Die Welt vergisst
  * nicht, dass man da war — sie hört nur auf, danach zu rufen.
  */
-const FUND_AB = 9;
-
 function Fundstellen({ orte, ziel, gelesen, onFund }: {
   orte: { id: string; position: [number, number, number]; leseabstandAmBauwerk?: number }[];
   ziel: React.RefObject<THREE.Object3D | null>;
@@ -2855,7 +2886,7 @@ function Fundstellen({ orte, ziel, gelesen, onFund }: {
   const auswahl = useRef(nah);
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
 
-  useFrame(() => {
+  useSpielbild(() => {
     const p = ziel.current?.position;
     if (!p) return;
     if (!(letzte.current.distanceTo(p) < 25)) {
@@ -2868,13 +2899,8 @@ function Fundstellen({ orte, ziel, gelesen, onFund }: {
         setNah(neu);
       }
     }
-    if (!onFund) return;
-    for (const o of nah) {
-      if (gelesen.has(o.id)) continue;
-      if (Math.hypot(o.position[0] - p.x, o.position[2] - p.z) > (o.leseabstandAmBauwerk ?? FUND_AB)) continue;
-      onFund(o.id);
-      break;
-    }
+    const fund = onFund && offenerFund(nah, gelesen, p.x, p.z, landschaftSteht() && !ANKUNFTSBLENDE.zu);
+    if (fund) onFund(fund.id);
   });
 
   return (
@@ -3006,6 +3032,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   }, [mixer, animations]);
   // G-137: Idle im Effekt starten, nicht im useMemo — siehe `SpielerFigur`.
   useEffect(() => {
+    // D1202: Das erste Bild kann vor diesem Effekt laufen. Sein Clip bliebe sonst mit vollem Gewicht unter allen späteren liegen.
+    mixer.stopAllAction();
     clips.idle.reset().play(); clips.aktiv = clips.idle;
     return () => { mixer.stopAllAction(); };
   }, [mixer, clips]);
@@ -3038,7 +3066,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     const h = (n: keyof typeof HELD_KNOCHEN) => scene.getObjectByName(HELD_KNOCHEN[n]) ?? null;
     return { ol: h('ol'), ul: h('ul'), fl: h('fl'), or: h('or'), ur: h('ur'), fr: h('fr') };
   }, [scene, !!hg]);
-  useFrame(({ camera: kamera, size, viewport }, dt) => {
+  useSpielbild(({ camera: kamera, size, viewport }, dt) => {
     const g = gruppe.current, p = ziel.current?.position;
     const w = weg.current;
     if (g && tagesgang) tagesgang(g, dt);
@@ -3181,7 +3209,7 @@ function HimmelLicht({ s }: { s: Stimmung }) {
   useEffect(() => {
     const werte = {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-      sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken,
+      sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
       atmosphaere: s.atmosphaere,
     };
     const himmel = baueHimmel(werte);
@@ -3255,6 +3283,7 @@ const Bauwerke = memo(function Bauwerke({ rand, ziel, feld, tageszeit }: {
   const hoeheAn = feld.hoehe;
   const szene = useThree(zustand => zustand.scene);
   const [sichtbar, setzeSichtbar] = useState<Bauwerk[]>([]);
+  const freigabe = useMemo(() => ORTSFREIGABE_AN ? new Ortsfreigabe<Bauwerk>(szene, BAUWERK_LADE_RADIUS, setzeSichtbar) : null, [szene]);
   const letzte = useRef(new THREE.Vector2(NaN, NaN));
   useFrame(() => {
     const p = ziel.current?.position;
@@ -3263,12 +3292,12 @@ const Bauwerke = memo(function Bauwerke({ rand, ziel, feld, tageszeit }: {
     const nah = sichtbareBauwerke(p.x, p.z);
     if (PROGRAMMVORLAUF_AN) erwarteStartgruen(szene, nah.filter(b => b.dateien.includes('gruen')).map(b => b.name));
     if (bauteile.erwartet === Infinity) bauteile.erwartet = nah.reduce((n, b) => n + b.dateien.length, 0);
-    setzeSichtbar(nah);
+    if (freigabe) freigabe.wechsle(nah, p.x, p.z); else setzeSichtbar(nah);
   });
   return (
     <>
       {sichtbar.map(b => (
-        <group key={b.name} position={[b.ursprung.x, bauwerkHoehe(b, hoeheAn), b.ursprung.z]}>
+        <group key={b.name} userData={{ bauwerk: b.name }} position={[b.ursprung.x, bauwerkHoehe(b, hoeheAn), b.ursprung.z]}>
           {WEIHER_AN && b.dateien.includes('bauten') && (
             <Suspense fallback={null}><BauwerkWeiher bauwerk={b} hoeheAn={hoeheAn} /></Suspense>
           )}
@@ -3599,8 +3628,21 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
       // bleibt er grün. Gemessen am Zielbild im Schatten 28/24/16.
       if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde' && basis.name.startsWith('Efeu')) {
         m.color.multiply(new THREE.Color(.92, .80, .84));
-        m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vec3(.52, .43, .80);'); };
+        m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vec3(' + (RUECKSTRAHL_AN ? '1.44, 1.56, 1.12' : '.52, .43, .80') + ');'); };
         m.customProgramCacheKey = () => 'efeu-755';
+      }
+      if (basis.name.startsWith('Efeu')) {
+        // D1087: Der Tiefenversatz der Sonne (0,56 m) ist größer als der Abstand des Laubs zur Mauer: Sonne von hinten schien durch
+        // die Mauer und stand als helle Punkte im Efeu. Er wirft selbst keinen Schatten, darum genügen hier 6 cm.
+        const davor = m.onBeforeCompile, schl = m.customProgramCacheKey;
+        m.onBeforeCompile = (sh, gl) => {
+          davor.call(m, sh, gl);
+          sh.vertexShader = sh.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  vDirectionalShadowCoord[ 0 ].z += ${(Math.max(0, SCHATTENVERSATZ - .06) / SCHATTENFERNE).toFixed(8)} * vDirectionalShadowCoord[ 0 ].w;
+#endif`);
+        };
+        m.customProgramCacheKey = () => schl.call(m) + '-wandschatten';
       }
       ortlicht?.(m, basis.name.startsWith('Efeu') ? 'blatt' : 'halm');
       kopien.set(basis, m);
@@ -3971,7 +4013,7 @@ function BauwerkWasser({ bauwerk, tageszeit }: { bauwerk: Bauwerk; tageszeit: nu
     material.dispose();
     becken?.dispose();
   }, [material, becken]);
-  useFrame((_, dt) => {
+  useSpielbild((_, dt) => {
     const zeit = material.userData.zeit as { value: number } | undefined;
     if (zeit) zeit.value += dt;
   });
@@ -4052,7 +4094,7 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf }: {
     return [wirt.position[0] - Math.sin(w) * 3.2, wirt.position[2] - Math.cos(w) * 3.2];
   };
 
-  useFrame(() => {
+  useSpielbild(() => {
     const p = ziel.current?.position;
     if (BEWOHNER_AN) LAGE.waffe = !!kampf?.current && !kampf.current.waffeVerstaut;
     if (!p || !onNah) return;
@@ -4318,7 +4360,7 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf
   const wehrlage = useRef<Wehrlage>('fern');
   const blick = useRef<number | null>(null);
 
-  useFrame((_, dt) => {
+  useSpielbild((_, dt) => {
     uhr.current += dt;
     const p = ziel.current?.position;
     const abstand = p ? Math.hypot(ort[0] - p.x, ort[2] - p.z) : Infinity;
@@ -4428,13 +4470,13 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
 
   const himmel = useMemo(() => baueHimmel({
     zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-    sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken,
+    sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
     atmosphaere: s.atmosphaere,
   }, ortsfoto), [s, ortsfoto]);
   useEffect(() => {
     setzeHimmel(himmel, {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-      sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken,
+      sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
     });
   }, [himmel, s]);
 
@@ -4488,6 +4530,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       p.y + misch(s.sonnenstand[1], tageslicht.sonnenstand.y, ort), p.z + misch(s.sonnenstand[2], tageslicht.sonnenstand.z, ort));
     l.target.position.copy(p);
     l.target.updateMatrixWorld();
+    if (RUECKSTRAHL_AN) stelleRuecklicht(lichtrichtung.subVectors(l.position, p).normalize());
     if (HOF_LICHT_AN) {
       const mitte = HOF_UNIFORM.mitte.value;
       const hofAnteil = HOF_UNIFORM.bereit.value
@@ -4628,7 +4671,8 @@ function Spiegelung({ feld }: { feld: HoehenFeld }) {
   return null;
 }
 
-function Grasteppich({ welt, feld, ziel, dichte, weite, strassenmaske, wiesenbereich, moor, strassenwuchs, aufWeg, randbewuchs, talflur, beckenWechsel }: {
+function Grasteppich({ welt, feld, ziel, dichte, weite, strassenmaske, wiesenbereich, moor, strassenwuchs, aufWeg, randbewuchs, talflur, beckenWechsel, kronen }: {
+  kronen?: BaumRaster | null;
   beckenWechsel?: Beckenstufe;
   talflur: boolean;
   aufWeg: ReturnType<typeof wegTest>; randbewuchs?: (x: number, z: number) => boolean;
@@ -4650,18 +4694,18 @@ function Grasteppich({ welt, feld, ziel, dichte, weite, strassenmaske, wiesenber
   const lokal = GRAS_FEIN ? undefined : wiesenbereich;
   const fotoWeg = useMemo(() => lokal?.kontakt
     ? wegTest(welt, feld, undefined, lokal.kontakt.freigabe, randbewuchs) : aufWeg, [welt, feld, lokal, aufWeg, randbewuchs]);
-  const teppich = useMemo(() => baueGrasteppich(feld, aufWeg, dichte, undefined, undefined, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur),
-    [feld, aufWeg, dichte, strassenmaske, lokal, moor, strassenwuchs, talflur]);
+  const teppich = useMemo(() => baueGrasteppich(feld, aufWeg, dichte, undefined, undefined, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur, kronen),
+    [feld, aufWeg, dichte, strassenmaske, lokal, moor, strassenwuchs, talflur, kronen]);
   // D235: dichte Wiese im Nahfeld, nur auf voller Qualität; `?aus=nahgras` schaltet sie ab.
   const nah = useMemo(() => (dichte >= 1 && !istAus('nahgras')
-    ? (GRAS_FEIN ? baueGrasteppich(feld, aufWeg, dichte, NAH_HALB_ECHT, NAH_ZELLE_FEIN, 0, 1, strassenmaske, undefined, false, moor, strassenwuchs, talflur)
-      : GRAS_ECHT ? baueGrasteppich(feld, aufWeg, dichte, NAH_HALB_ECHT, NAH_ZELLE_ECHT, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur)
-      : baueGrasteppich(feld, aufWeg, dichte, NAH_HALB, NAH_ZELLE, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur)) : null),
-    [feld, aufWeg, dichte, strassenmaske, lokal, moor, strassenwuchs, talflur]);
+    ? (GRAS_FEIN ? baueGrasteppich(feld, aufWeg, dichte, NAH_HALB_ECHT, NAH_ZELLE_FEIN, 0, 1, strassenmaske, undefined, false, moor, strassenwuchs, talflur, kronen)
+      : GRAS_ECHT ? baueGrasteppich(feld, aufWeg, dichte, NAH_HALB_ECHT, NAH_ZELLE_ECHT, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur, kronen)
+      : baueGrasteppich(feld, aufWeg, dichte, NAH_HALB, NAH_ZELLE, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur, kronen)) : null),
+    [feld, aufWeg, dichte, strassenmaske, lokal, moor, strassenwuchs, talflur, kronen]);
   // D247: Fernring hinter dem Teppich, nur bei Sichtweite „weit“; `?aus=ferngras` schaltet ab.
   const fern = useMemo(() => (weite > 1 && dichte > 0 && !istAus('ferngras')
-    ? baueGrasteppich(feld, aufWeg, dichte, Math.round(TEPPICH_HALB * 1.5 * weite), FERN_ZELLE, TEPPICH_HALB, 3, strassenmaske, undefined, false, moor, strassenwuchs, talflur)
-    : null), [feld, aufWeg, dichte, weite, strassenmaske, moor, strassenwuchs, talflur]);
+    ? baueGrasteppich(feld, aufWeg, dichte, Math.round(TEPPICH_HALB * 1.5 * weite), FERN_ZELLE, TEPPICH_HALB, 3, strassenmaske, undefined, false, moor, strassenwuchs, talflur, kronen)
+    : null), [feld, aufWeg, dichte, weite, strassenmaske, moor, strassenwuchs, talflur, kronen]);
   const fotoWiese = useMemo(() => lokal && dichte > 0
     ? baueGrasteppich(feld, fotoWeg, dichte, TEPPICH_HALB, TEPPICH_ZELLE_FEIN, 0, 1, strassenmaske, lokal, true, false, strassenwuchs)
     : null, [feld, fotoWeg, dichte, strassenmaske, lokal, strassenwuchs]);
@@ -4723,9 +4767,9 @@ function Streuschicht({ feld, ziel, dichte, beckenWechsel }: {
     vertexColors: true, flatShading: !GELAENDEBILD_AN, roughness: 1, metalness: 0,
   }), []);
 
-  // Kein Schattenwurf und kein Schattenempfang: Ein Shadow-Texel ist bei ±250 m
-  // Schattenkamera und 2048² rund 24 cm — Steine und Äste sind kleiner als ein Texel.
-  // Sie würden sich selbst beschatten und schwarz rendern.
+  // Kein Schattenwurf: Ein Shadow-Texel ist bei ±250 m Schattenkamera und 2048² rund 24 cm, Steine und Äste sind kleiner.
+  // D1097: Schatten empfangen sie. Ohne ihn leuchteten sie unter Bäumen und an Hauswänden, als träfe sie volle Sonne.
+  // Selbst beschatten können sie sich nicht, weil sie keinen Schatten werfen.
   const kleinMesh = useRef<THREE.InstancedMesh>(null);
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
 
@@ -4752,7 +4796,7 @@ function Streuschicht({ feld, ziel, dichte, beckenWechsel }: {
     {zweig && <instancedMesh ref={waldholz} args={[zweig, kleinMaterial, KLEIN_MAX]} count={0} frustumCulled={!WELTPROGRAMME_AN} receiveShadow castShadow={false} />}
     <instancedMesh
       ref={kleinMesh} args={[kleinGeo, kleinMaterial, KLEIN_MAX]}
-      frustumCulled={false} receiveShadow={false} castShadow={false}
+      frustumCulled={false} receiveShadow castShadow={false}
     />
   </>);
 }
@@ -4978,11 +5022,10 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     return spiegel === undefined ? null : tauchlot(sohle, spiegel, tiefe, SCHWIMMEN_AB, SCHWIMM_TIEFGANG);
   }
 
-  useFrame((_, rohDt) => {
+  useSpielbild((_, rohDt) => {
     if (sprintAktiv) sprintAktiv.current = false;
     const p = ziel.current?.position;
     if (!p) return;
-    ANKUNFTSBLENDE.schritt(performance.now());
     if (sprung?.current) {
       if (ANKUNFTSBLENDE_AN) ANKUNFTSBLENDE.schliesse(performance.now());
       const [sx, sz, sb] = sprung.current;
@@ -5014,7 +5057,7 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     kampfbewegung.seit = e0.seit;
     kampfbewegung.rennen = e0.rennen;
     // D864: Im Gespräch läuft das Bild weiter, die Spielfigur steht.
-    const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null || ANKUNFTSBLENDE.zu;
+    const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null || ANKUNFTSBLENDE.zu || (LADEBILD_AN && ladezeit() === null);
     const zielt = kampfZielt?.current ?? false;
     const e = sperre ? { ...e0, vor: 0, seit: 0, springen: false, rennen: false } : e0;
     if (sperre) e0.springen = false;
@@ -5476,7 +5519,7 @@ function ReittierModell({ kreatur, mutation, rand, schritt, sitzHoehe }: {
   }), [kreatur]);
   useEffect(() => { setzeRand(new THREE.Color(rand.farbe), rand.staerke * 1.4); }, [setzeRand, rand]);
   useEffect(() => () => { material.dispose(); }, [material]);
-  useFrame((state) => {
+  useSpielbild((state) => {
     setzeZeit(state.clock.elapsedTime);
     setzeGang(Math.min(1, schritt.current.tempo / RENNEN));
   });
@@ -5998,7 +6041,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   const schwimmclip = useMemo(() => bindeSchwimmclip(scene, animations.find(c => c.name === SCHWIMMCLIP)), [scene, animations]);
   useEffect(() => () => schwimmclip?.loesen(), [schwimmclip]);
 
-  useFrame((_, dt) => {
+  useSpielbild((_, dt) => {
     const rollgruppe = rollansicht.current;
     if (rollgruppe) {
       rollgruppe.position.set(0, 0, 0);
@@ -6575,7 +6618,7 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     window.addEventListener('wheel', rad, { passive: true });
     return () => { window.removeEventListener('keydown', taste); window.removeEventListener('wheel', rad); };
   }, []);
-  useFrame((_, dt) => {
+  useSpielbild((_, dt) => {
     const p = ziel.current?.position ?? new THREE.Vector3();
     const fokus = kampf?.current?.fokus ?? null;
     const kf = kampf?.current ?? null, rk = ruck.current;
@@ -6769,7 +6812,7 @@ const FOV_MESSLAUF: number | null = (() => {
 
 // Alle Prop-Modelle vorladen — sonst poppen sie im ersten Bild nach.
 for (const [art, varianten] of Object.entries(VARIANTEN))
-  if (art !== 'busch') for (const v of varianten) useGLTF.preload(propPfad(v.datei));
+  if (art !== 'busch') for (const v of varianten) useGLTF.preload(propPfad(v.datei), undefined, undefined, mitFreigabe);
 // Die Nahstufe verwendet das Blender-Register. Ohne Vorbereitung begann ihr
 // Laden und Dekodieren am ersten LOD-Wechsel während der Hofroute.
 if (HOF_BILDTAKT_AN) {
@@ -7041,6 +7084,7 @@ export function RegionsSzene({
   useLayoutEffect(() => {
     if (angehalten && sprintAktiv) sprintAktiv.current = false;
   }, [angehalten, sprintAktiv]);
+  const bildablauf = useBildablauf(angehalten);
   const eigenerRef = useRef<THREE.Object3D>(null);
   /** Führt der Kampf gerade die Figur? `Kampfplatz` schreibt, `Spieler` liest. */
   const kampfSperre = useRef(false);
@@ -7378,12 +7422,13 @@ export function RegionsSzene({
       // ADR-0015: three r18x hat PCFSoftShadowMap entfernt (R3F-Vorgabe bei `true`) und fiel mit
       // Warnung auf PCFShadowMap zurück — die filtert jetzt selbst weich (Vogel-Disk). Ausdrücklich.
       shadows={qualitaet.schatten && !istAus('schatten') ? SCHATTENART : false}
-      frameloop={angehalten ? 'never' : 'always'}
+      frameloop={bildablauf.ablauf}
       dpr={LOOK_FELS_DICHTE !== null ? LOOK_FELS_DICHTE : [1, qualitaet.dpr]}
       camera={{ fov: 55, near: 0.2, far: KAMERA_FERN, position: [0, GROESSE.kameraHoehe, GROESSE.kameraAbstand] }}
       gl={{ antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance' }}
     >
       <Pausenuhr />
+      <Aufbauablauf fertig={bildablauf.fertig} />
       {BILDSTAPEL > 0 && <Stapelgrenze grenze={BILDSTAPEL} />}
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
         sonne: s.sonne, sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof,
@@ -7482,15 +7527,16 @@ export function RegionsSzene({
         <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
                    naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht} flieht={flieht}
                    rand={randlicht}
-                   hoeheAn={trittflaeche(feld).hoehe} kollision={kollision} /></>
+                   hoeheAn={trittflaeche(feld).hoehe} tiefeAn={feld.wasserTiefe} kollision={kollision} /></>
       )}
       <Kamera ziel={ref} gier={gier} neigung={neigung} feld={feld} kollision={kollision} kampf={kampfFigur} />
       {GESPRAECHSNAH_AN && !KAMERA_MESSLAUF && <Gespraechskamera spieler={ref} versperrt={() => kameraVersperrt(kollision, (x, z) => hoeheAufFlaeche(feld, x, z))} />}
       <EzBaumProbe ziel={ref} lokal={HOF_GRUEN_AN} milbinger={MILBINGERLICHT_AN && !!wiesenbereich} />
       {LOOK_FELS_AN && !istAus('kronen') && !(SCAN_BAEUME_AN && BAUWERKE.some(b => b.name === 'felsmulde' && (b.dateien.includes('baeume') || (SCAN_BUESCHEL_AN && b.dateien.includes('bueschel'))))) && <Suspense fallback={null}><Rahmenkronen hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} /></Suspense>}
       {/* D210: Bloom und Lichtschaechte (ADR-0012, Hebel 6); `?bloom=0`, `?schacht=0` zum Vergleich. */}
+      <ProgrammwacheAmBild />
       <Kontur figur={ref} gier={gier} nebel={felsNebel} an={konturAn(!HOFBAU_AN)} felsAtmosphaere={LOOK_FELS_AN && STIMMUNG_MESSLAUF === STIMMUNG.zielbildfels} ao={aoStaerke(1.4)} aoRadius={aoReichweite(8)}
-              bloom={0.12} schacht={0.45} sonne={s.sonnenstand} sonnenFarbe={s.sonne} />
+              bloom={0.12} schacht={0.45} sonne={s.sonnenstand} sonnenFarbe={s.sonne} klarheit={s.klarverlauf ?? 0} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       <Messung melde={onMessung} feld={feld} />
       </WasserUmgebung>
     </Canvas>
@@ -7509,7 +7555,7 @@ function Lagerstellen({ stellen, nacht, hoeheAn, ziel }: {
   useEffect(() => () => lagerTon(Infinity, false), []);
   const lichter = useRef<(THREE.PointLight | null)[]>([]);
   const flammen = useRef<(THREE.Mesh | null)[]>([]);
-  useFrame(({ clock }) => {
+  useSpielbild(({ clock }) => {
     const t = clock.elapsedTime;
     const p = ziel.current?.position;
     lagerTon(p ? Math.min(...stellen.map(l => Math.hypot(l.x - p.x, l.z - p.z))) : Infinity, nacht);

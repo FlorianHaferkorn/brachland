@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-22
+last-reviewed: 2026-12-24
 shelf-life-days: 30
 ---
 # Übergabe des Cloud-Strangs (Branch `claude/cloud-spiel`)
@@ -8,16 +8,101 @@ Neuestes Paket oben. Basis ist `leitung/gemeinsam`, zusammengeführt wird am Mac
 Bildrate, Aussehen, Bewegung und Spielgefühl gelten hier immer als **nicht geprüft**. Entscheidungen und offene
 Punkte stehen im Ledger ([_INDEX](_INDEX.md), D880–D919 und D1100–D1149, A ab A-80, G ab G-200), nicht hier.
 
+## Stand am 24.12.2026: Pause
+
+Flo will ein ruhigeres Tempo. Paket 52 ist das letzte, danach ruht der Strang. Liegen bleibt:
+
+1. Paket 50 am Mac prüfen, dann übernehmen; KTX2 entscheiden (A-89).
+2. Paket 52: Lösung 1 oder 2 wählen und einbauen (gehört in `src/kampf/`).
+3. Schalterfreigaben und offene Fragen A-81 bis A-85 sowie G-200 bis G-209, dazu die M1-Listen der Pakete unten.
+4. Funde vom M1 zu `?bewohner=1` abarbeiten, sobald welche kommen.
+
+## Paket 52 — Parade nachgerechnet (D1111), 24.12.2026
+
+**Commit:** Betreff „D1111“. Nur Bot, neues Werkzeug und Test; **im Spiel ändert sich nichts.**
+**Ergebnis:** Die Parade lohnt sich, sobald der Gegner 0,7 statt 0,45 s offen steht. Klinge, 400 Kämpfe je Zelle, Nachbiss mit 0,4 s (Fassung A), Dauer und erlittener Schaden des aufmerksamen Spielers; bei der Parade für 0 / 20 / 40 % falsch gelesene Linie:
+
+| | Rolle | Einstecken | Parade heute (0,45 s) | **Lösung 1: 0,7 s** | Lösung 2: 0,45 s und 30 Haltung |
+|---|---|---|---|---|---|
+| ein Wolf, Dauer | 13,5 s | 2,8 s | 11,3 / 9,7 / 7,6 s | **4,9 / 5,2 / 5,2 s** | 5,6 / 5,7 / 5,5 s |
+| ein Wolf, Schaden | 13 | 15 | 22 / 26 / 23 | **4 / 8 / 12** | 5 / 9 / 12 |
+| zwei Wölfe, Dauer | 26,4 s | 6,3 s (41 % Siege) | 10,2 / 10,5 / 9,9 s | **9,2 / 9,2 / 9,2 s** | 7,4 / 7,5 / 7,9 s |
+| zwei Wölfe, Schaden | 20 | 76 | 12 / 21 / 27 | **8 / 16 / 24** | 9 / 14 / 20 |
+| ein Wolf mit Speer, Schaden | 12 | 27 | 73 / 74 / 66 | **9 / 15 / 22** | 17 / 28 / 33 |
+
+**Fassung A gegen heute:** Zwei Wölfe werden für alle leichter: Rollend gewinnt der Müde 76 statt 59 %, der Anfänger 93 statt 78 %. Gegen einen Wolf wird aber auch das Einstecken billiger, 15 statt 63 Schaden. Der Anfänger profitiert von Lösung 1 kaum (25 statt 29 Schaden), der Müde gar nicht: Er drückt später, als das Zeichen kommt.
+**Empfehlung:** Lösung 1. Ein einziger Wert, wirkt bei Klinge und Speer und auch gegen Menschen. Beides zusammen (0,7 s und 25 Haltung) wäre gegen den Wolf noch stärker, mit 4,0 s und 2 Schaden.
+**Einbau, Vorschlag für den Mac:** Feld `paradeOffen?: number` in `KampfWerte`, in der Paraderegel `a.werte.wache?.haken ?? a.werte.paradeOffen ?? PARADE_BETAEUBT`, gesetzt nur mit `?zeichen=1`. Wachwolf (2,5 s) bleibt, Regenten vorher mit `tools/regentsim.ts` rechnen.
+**Feste Körper (`?kampfbild=1`):** kein Ausgleich nötig. Die 86 statt 95 % kommen vom alten Bot, der nach der Parade immer den schweren Schlag wollte. Derselbe Bot mit 0,7 s: Wegelagerer 100 %, Speerfrau 100 %, Axtmann 99 %, mit und ohne feste Körper. Ohne Lösung 1 bleibt mit dem Speer ein Rest von bis zu 3 Punkten.
+**Geprüft:** `make check` grün, fünf neue Tests in `tests/parade.test.ts`; die alten Bänder in `tests/kampfbot.test.ts` gelten unverändert.
+**Nicht geprüft:** Spielgefühl und ob echte Spieler so reagieren. Reaktionszeiten, Verzug und der Anfänger sind Annahmen. Der rollende Bot spielt vorsichtig, seine Dauer ist eher zu lang.
+**Berührte fremde Dateien:** keine in `src/`.
+**Am M1 zu prüfen:** nach dem Einbau `?zeichen=1`, zehn Kämpfe gegen den Wolf: Reicht die Zeit nach der Parade für einen Hieb, ohne dass der Wolf zu lange dasteht?
+**Bewusst nicht gemacht:** Einbau ins Spiel (Auftrag war ein Vorschlag, `src/kampf` gehört dem Mac). Gegen drei Wölfe schlägt Parieren schon heute das Rollen, anders als in D173 gewollt; das ist nur vermerkt.
+
+## Paket 51 — Zwei Textlücken nach dem Sieg über den Flussvater (D1110), 24.12.2026
+
+**Commit:** Betreff „D1109 und D1110“. Stationstexte ohne Schalter sichtbar, der Wart nur mit `?bewohner=1`.
+**Was sich ändert:** Pegelwartin und Zähler reden an ihrer ersten Station anders, wenn der Flussvater schon tot oder gereinigt ist, und das Heft zeigt die gehörte Fassung. Der Wart sagt nicht mehr, der Vorarbeiter sei im Lager, wenn das Lager geschlagen ist.
+**Geprüft:** `make check` grün, zwei neue Tests in `tests/wandergespraeche.test.ts`: jede Station in jeder Weltlage, alte Heftvermerke bleiben lesbar.
+**Nicht geprüft:** ob der Ton trifft (das entscheidet Flo).
+**Berührte fremde Dateien:** `src/bewohner/bedingungen.ts`, `src/bewohner/benutzeBewohner.ts`, `src/bewohner/pruefung.ts` (Bedingung `lager`).
+**Am M1 zu prüfen:** nichts Eigenes.
+**Bewusst nicht gemacht:** nichts bewusst ausgelassen.
+
+## Paket 50 — Speicherbedarf gemessen und gesenkt (D1109), 24.12.2026
+
+**Commit:** Betreff „D1109 und D1110“. Zahlen, Ranglisten und die Rechnung zu KTX2 stehen im [Bericht](SPEICHERBEDARF.md).
+**Was sich ändert:** Nach dem Hochladen bleibt kein entpacktes Bild aus GLB-Dateien und keine gerechnete Mip-Kette im Arbeitsspeicher, gleiche Bilder liegen nur einmal auf der Karte, und das volle Geländenetz, das niemand zeichnet, entsteht nicht mehr. **Ohne Schalter wirksam**, `?bildspeicher=0` stellt den alten Zustand zum Vergleich her (das Geländenetz nicht). Hinter `?ortsfreigabe=1`, Vorgabe aus: Bauwerke, von denen man weit weg ist, gehen von der Grafikkarte.
+**Zahlen (Container, nur im Vergleich gültig):** Felsmulde, Seitenprozess Spitze 2198 → 1637 MiB, Dauer 2176 → 1029 MiB; beide Prozesse zusammen, Spitze 4543 → 3318 MiB. Œntal 1498 → 1327, 1435 → 1040, 2809 → 2358 MiB. Mit `ortsfreigabe`: Brannburg nach einem Besuch der Mulde 2094 → 1025 MiB Grafikspeicher.
+**Geprüft:** `make check` grün; 14 neue Tests, darunter Kontextverlust, geteilte Bilder und Bauwerke, die gehen und wiederkommen. Im Browser mit Softwarebild: Kontext verloren und wiederhergestellt, nach etwa einer Minute steht dasselbe Bild; Editor und Stube zeigen die Figur vollständig.
+**Nachtrag Rückkehr mit `?ortsfreigabe=1`:** Mulde, Brannburg und zurück belegt 1944, 1017 und 1996 MiB Grafikspeicher, nach der Rückkehr sind alle Modelle wieder da. Beim Neuladen steigt die Spitze beider Prozesse auf 3763 MiB (erster Besuch 3392). Der Schalter spart also unterwegs, nicht in der Spitze.
+**Nicht geprüft:** Speicher und Ruckler am M1, das Aussehen, Safari und Firefox.
+**Berührte fremde Dateien:** `src/scenes/RegionsSzene.tsx` (Import, Vorladen mit Freigabe, drei Zeilen in `Bauwerke`), `src/scenes/{Bachplatz,Stuecksachen,Gelenktier,Marionette}.tsx`, `src/world/` {`bodenmaterial`, `eztexturen`, `felsoberflaeche`, `grashorst`, `hofbau`, `hofstrauch`, `latsche`, `laubkarten`, `props`, `szenenprops`, `terrain`, `wiesenbereich`}`.ts`, überall wenige Zeilen.
+**Regel für neue Modelle:** Wer einen eigenen `GLTFLoader` anlegt, hüllt ihn in `mitFreigabe(…)`. `src/scenes/nahfigur.ts` gibt seine Bilder schon selbst frei; die zwei Lader für Waffen in `RegionsSzene.tsx` sind unverändert.
+**Am M1 zu prüfen:** (1) Aktivitätsanzeige, je einmal mit und ohne `&bildspeicher=0`: `?stueck=1`, zehn Minuten in der Mulde; Seiten- und Grafikprozess als Spitze und nach dem Laden notieren. (2) Dieselbe Strecke auf Bilder über 0,1 s vergleichen, auch das Gespräch mit der Magd. (3) `?ortsfreigabe=1`: Brannburg, Mulde, zurück, wieder zur Mulde. Ruckelt es beim zweiten Ankommen, erscheint etwas schwarz oder zu spät? (4) Editor und Stube öffnen: Blitzt die Figur schwarz auf?
+**Bewusst nicht gemacht:** KTX2 (nur gerechnet, A-89). Geometrie bleibt im Arbeitsspeicher, weil Klone, Strahlen und Kontextverlust sie brauchen. Renderziele gehören dem Strang renderer. Die Häuserkacheln im Aschefeld liegen dreifach im Speicher, der Umbau ist im Bericht beschrieben.
+
+## Paket 49 — Gespräche der neun Wanderfiguren (D1108), 23.12.2026
+
+**Commit:** Betreff „D1108“. Sichtbar nur mit `?bewohner=1`, die drei im Aschefeld zusätzlich mit `?aschefeld=1`. Im Stück bleiben sie beim bisherigen Fenster.
+**Was sich ändert:** Pegelwartin, Zähler, Bote, Dammgeher, Eizählerin, Prüfer, Aschesammlerin, Fuhrmann und Revisor führen an jeder ihrer Stationen ein Gespräch und erkennen den Spieler beim zweiten Mal. Vergeben wird nichts. Der Wirt hat eine Antwort mehr.
+**Geprüft:** `make check` grün. Test über alle 34 Stationen in jeder erreichbaren Weltlage: Jeder Weg endet, kein Knoten ist tot, und jeder Satz aus dem Heft wird auch gesagt. Im Browser mit Softwarebild 22 der 34 Stationen je zweimal angesprochen, keine Seitenfehler, das Gedächtnis steht im Spielstand; ohne Schalter öffnet das alte Fenster. Ein unabhängiger KI-Leser nannte 25 Punkte, alle sind eingearbeitet, einige mit anderem Wortlaut.
+**Nicht geprüft:** ob der Ton trifft (das entscheidet Flo), Kamera und Blick beim Gespräch, Aussehen des Fensters.
+**Berührte fremde Dateien:** `src/bewohner/benutzeBewohner.ts` (neuer Eingang `wanderer`: Name, Gespräch und Platz einer Figur ohne Bewohnerdatei), `src/bewohner/pruefung.ts` (`pruefeWanderfigur`).
+**Am M1 zu prüfen:** (1) `?bewohner=1`, neues Spiel, die Pegelwartin an der Terrasse ansprechen: Stimmt der Abstand der Kamera, schaut sie her? Weggehen, noch einmal ansprechen: anderer Text. (2) Den Zähler am Hof am Stau ebenso. (3) `?bewohner=1&aschefeld=1&region=aschefeld`: den Fuhrmann an der Kapelle ansprechen. (4) Ohne `bewohner`: Es kommt das alte Fenster.
+**Bewusst nicht gemacht:** Die Stationstexte sind unverändert; sie reden vom lebenden Flussvater, wenn man ihn vor dem Fundstück am Wehr besiegt. Die Figuren laufen nicht umher, sie stehen an ihrer Station wie bisher.
+
+## Paket 48 — Schon erreichte Ziele, Bemerkungen gegengelesen, zwei Balancewerte (D1105 bis D1107), 23.12.2026
+
+**Commit:** Betreff „D1104 bis D1107“. Gespräche und Bemerkungen nur mit `?bewohner=1`, der Wehrschlag nur mit `?regenten=1`. **Ohne eigenen Schalter:** der Griff im Rudel, er wirkt überall, wo gereinigt wird.
+**Was sich ändert:** (1) Wer Molche, Murmeltier, Sporenhähne oder Keiler schon vor der Bitte erledigt hat, sagt das und bekommt gleich den Lohn. (2) 15 der 26 Bemerkungen sind neu geschrieben: Einige stimmten kurz nach dem Auftrag noch nicht, viele waren gleich gebaut. (3) Kämpft noch ein zweites Tier, verlängert der Rest einer Betäubung den Griff nicht mehr. (4) Der Flussvater sagt den Wehrschlag 1,1 statt 0,85 s vorher an.
+**Geprüft:** `make check` grün. Jeder Auftrag mit Gespräch, Ziel offen und schon erreicht, auf allen Wegen: Lohn genau dann, wenn das Ziel erreicht ist. Balance mit Bots, Zahlen in D1107. Der Fingerabdruck in `tests/kampfprotokoll.test.ts` ist wegen der geänderten Griffregel neu gesetzt; Treffer, Siege und Reinigungen sind dieselben.
+**Nicht geprüft:** Spielgefühl beider Kampfwerte; ob der Ton trifft (das entscheidet Flo).
+**Berührte fremde Dateien:** `src/kampf/echtzeit.ts` (`setzeReinigenAn`, `griffdauer`), `src/bewohner/bedingungen.ts`, `src/bewohner/benutzeBewohner.ts`, `src/bewohner/pruefung.ts` (je die neue Bedingung).
+**Am M1 zu prüfen:** (1) `?kampf=wolf`: einen Wolf betäuben, sofort reinigen, während der zweite kommt. Der Griff endet nach 1,2 s. Reicht das zum Ausweichen? (2) `?regenten=1`: den Flussvater stellen. Ist der Wehrschlag jetzt zu sehen, bevor er trifft, und passt die Bewegung zu den 1,1 s?
+**Bewusst nicht gemacht:** Der Satz des Warts nennt den Vorarbeiter auch dann, wenn dessen Lager gerade leer ist; dafür gibt es keine Bedingung.
+
+## Paket 47 — Browserdurchgang zu allen drei Enden (D1104), 23.12.2026
+
+**Commit:** Betreff „D1104“. Nur ein Werkzeug, am Spiel ändert sich nichts.
+**Was sich ändert:** `tools/mess/endendurchgang.ts` spielt im Browser vom neuen Spiel bis zu jedem Ende und bricht mit Bild ab, wenn etwas nicht geht.
+**Geprüft:** alle drei Enden erreicht, Abspann durchgeklickt, keine Seitenfehler, Spielstand danach unverändert. Beim ersten und zweiten Ende standen genau „Zurückdrehen“ und „Übernehmen“ offen.
+**Nicht geprüft:** Fußwege, Kämpfe und Kartenwechsel (übersprungen), das Steigrohr als Endort, Aussehen, Bildrate.
+**Berührte fremde Dateien:** keine.
+**Am M1 zu prüfen:** nichts Eigenes. Wer das Werkzeug dort laufen lässt: erst bauen, Aufruf im Dateikopf.
+**Bewusst nicht gemacht:** kein Teil von `make check`, es braucht einen Bau und einen Browser und läuft ohne Grafikkarte mehrere Minuten je Ende.
+
 ## Paket 46 — Rückkehrgespräche, Gesamtlauf mit Gesprächen, Bemerkungen (D1103, D1105), 23.12.2026
 
 **Commit:** Betreff „D1103“. Sichtbar nur mit `?bewohner=1`, das Aschefeld zusätzlich mit `?aschefeld=1`.
 **Was sich ändert:** Wer mit erreichtem Ziel zu einem der 16 Auftraggeber geht (alle außer der Magd), spricht mit ihm, bekommt dort den Lohn und kann den nächsten Auftrag annehmen. 40 Aufträge, 183 Gesprächsstellen. Zwei Auftragstexte sind berichtigt (`eine-fuer-den-hof`, `einmal-laeuten`). Elf Bewohner sagen im Vorbeigehen etwas (26 Sätze), damit tun es alle 17.
 **Geprüft:** `make check` grün. Jeder Weg durch jedes Gespräch in jeder Lage der Ziele endet, zahlt genau einmal und nimmt nur Offenes an. Der simulierte Gesamtlauf führt die Gespräche mit; am Ende sind dieselben Aufträge erledigt wie ohne. Ein unabhängiger KI-Leser nannte 46 Punkte, die meisten sind eingearbeitet.
 Im Browser mit Softwarebild beim Wirt: annehmen, Fundstück lesen, abholen, Folgeauftrag annehmen.
-**Nicht geprüft:** ob der Ton trifft (das entscheidet Flo), Aussehen des Gesprächsfensters. Die 26 Bemerkungen hat kein unabhängiger Leser gesehen. Der Browserdurchgang bis zu den Enden (`tools/mess/endendurchgang.ts`, D1104) ist angefangen und hat noch kein Ende erreicht.
+**Nicht geprüft:** ob der Ton trifft (das entscheidet Flo), Aussehen des Gesprächsfensters. Der Browserdurchgang bis zu den Enden folgt in Paket 47.
 **Berührte fremde Dateien:** keine.
 **Am M1 zu prüfen:** (1) `?bewohner=1`, beim Wirt „Was der Tresen weiß“ annehmen, am Absetzbecken das Fundstück lesen, zurück zum Wirt: Gespräch, zwei Belohnungen, Folgeauftrag. (2) Dasselbe, aber mitten im Gespräch weggehen: Der Lohn steht danach im Ortsfenster.
-**Bewusst nicht gemacht:** Vom Leser nicht übernommen: Radiergummi des Küsters bleibt, das Hinken des Warts bleibt. Wer die zwei Molche oder das Murmeltier schon vor der Bitte gereinigt hat, sagt trotzdem „Ich suche die zwei“ und kann danach gleich abholen; eine eigene Antwort bräuchte eine neue Bedingung im Schema.
+**Bewusst nicht gemacht:** Vom Leser nicht übernommen: Radiergummi des Küsters bleibt, das Hinken des Warts bleibt. Wer Tiere schon vor der Bitte gereinigt hat: siehe Paket 48.
 
 ## Paket 45 — Gespräche und Tage für die übrigen neun Auftraggeber (D1102), 23.12.2026
 

@@ -4,7 +4,7 @@
  * Hängt lotrecht an der linken Hand oder steht, wo er abgestellt wurde. Je Bild geht die Lage der Figur durch
  * `trageschritt`. `traegt` sagt der Spielfigur, dass der linke Arm die Trage-Haltung nimmt (D924).
  */
-import { useFrame } from '@react-three/fiber';
+import { useSpielbild } from './spielbild.js';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { Handtat } from '../spiel/eimer.js';
@@ -33,7 +33,7 @@ export function Eimertraeger({ anschluss, ziel, gier, schritt, kampf, imKampf, h
   const alt = useRef<{ spruenge: number; treffer: number; stuerze: number } | null>(null);
   const hand = useRef<THREE.Object3D | null>(null);
   // Nach Bewegung (-1) und Figur: Die Hand steht dann für dieses Bild fest.
-  useFrame((_, dt) => {
+  useSpielbild((_, dt) => {
     const figur = ziel.current, [netz] = bau.eimer, [wasser] = bau.wasser;
     if (!figur) return;
     const p = figur.position, h = schritt.current.haende, k = kampf.current;

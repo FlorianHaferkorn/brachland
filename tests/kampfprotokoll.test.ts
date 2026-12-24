@@ -27,14 +27,16 @@ function pruefe(name: string, ok: boolean, hinweis = '') {
 // D429: Axtkopf 1,65 → 1,40 kg, Stiel 0,45 → 0,70 kg (wie das Modell) — der Axthieb hält 90 statt 96 ms an, die Zeit
 // 4800,475 → 4799,392 s (−3 ms je Kampf); sonst gleich.
 // D454: Axt-Fenster nach Variante B (Flo 23.11.2026) — ein Kampfwert ist bewusst geändert, der Abdruck neu gesetzt.
-const FINGERABDRUCK_D171 = { treffer: 1238, zeit: 4709.633, erlitten: 10363.5, siege: 268, rein: 97 };
+// D1107: Im Rudel kommt der Rest einer Betäubung nicht mehr auf den Griff. Betrifft nur „wolf+fuchs“ mit Marke: erlittener
+// Schaden 10363,5 → 10297,5, Zeit +3,3 s über 384 Kämpfe; Treffer, Siege und Reinigungen sind dieselben.
+const FINGERABDRUCK_D171 = { treffer: 1238, zeit: 4712.942, erlitten: 10297.5, siege: 268, rein: 97 };
 const GAMS_D407: KampfWerte = { ...GAMS, schlag: { ...GAMS.schlag, erholung: 0.7 } };
 const WOLF_D407: KampfWerte = { ...WOLF, reinigen: { dauer: 4.25 } };
 const ALT: Record<string, KampfWerte[]> = { wolf: [WOLF_D407], gams: [GAMS_D407], wegelagerer: GEGNER.wegelagerer, 'wolf+fuchs': [WOLF_D407, FUCHS] };
 {
   const { zeit: _z, ...ohneZeit } = abdruck(kampf);
-  pruefe('ohne die Zeit derselbe Fingerabdruck wie D454', JSON.stringify(ohneZeit)
-    === JSON.stringify({ treffer: 1238, erlitten: 10363.5, siege: 268, rein: 97 }), JSON.stringify(ohneZeit));
+  pruefe('ohne die Zeit derselbe Fingerabdruck wie D1107', JSON.stringify(ohneZeit)
+    === JSON.stringify({ treffer: 1238, erlitten: 10297.5, siege: 268, rein: 97 }), JSON.stringify(ohneZeit));
 }
 type K = typeof kampf;
 function abdruck(k: (...a: Parameters<K>) => ReturnType<K>) {

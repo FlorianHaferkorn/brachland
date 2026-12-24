@@ -1210,14 +1210,17 @@ test('Steuerung im Feldbuch zeigt geladene Umbelegungen und Modi; Pad erreicht H
   assert.ok(anzeige);
   assert.equal(ui.fokus(), 'Steuerung');
   const zeilen = anzeige.querySelectorAll('dt').map(titel => titel.parentNode?.textContent ?? '');
-  assert.equal(zeilen.length, 6);
+  assert.equal(zeilen.length, 10);
   assert.match(zeilen[0], /Leichter Angriff7 · Pad RB/);
   assert.match(zeilen[1], /Schwerer Angriff8 · Pad RT/);
   assert.match(zeilen[2], /Block9 · Rechte Maustaste · Pad LBHalten/);
-  assert.match(zeilen[3], /Rolle0 · Pad B antippen/);
-  assert.match(zeilen[4], /SprintUmschalt rechts · Pad L3 \(linken Stick drücken\) · Pad B halten \(ab 0,3 s\)Umschalten/);
-  assert.doesNotMatch(zeilen[4], /Umschalt links/);
-  assert.match(zeilen[5], /Kamera zentrieren.*M · Pad R3/);
+  for (const [i, richtung] of ['oben', 'unten', 'links', 'rechts'].entries()) { // D832
+    assert.match(zeilen[3 + i], new RegExp(`Linie ${richtung}.*Pad LB \\+ rechter Stick ${richtung}`));
+  }
+  assert.match(zeilen[7], /Rolle0 · Pad B antippen/);
+  assert.match(zeilen[8], /SprintUmschalt rechts · Pad L3 \(linken Stick drücken\) · Pad B halten \(ab 0,3 s\)Umschalten/);
+  assert.doesNotMatch(zeilen[8], /Umschalt links/);
+  assert.match(zeilen[9], /Kamera zentrieren.*M · Pad R3/);
   assert.ok(aktionenVon('Digit7').includes('angriff_leicht'));
   assert.ok(!aktionenVon('KeyJ').includes('angriff_leicht'));
   assert.ok(aktionenVon('KeyM').includes('zielen'));

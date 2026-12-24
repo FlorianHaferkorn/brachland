@@ -21,7 +21,7 @@ import KARTEN from '../../public/material/boden-karten.json';
 import type { Biom } from './osm.js';
 import { farnBestand, type WegTest } from './props.js';
 import { haeufung, kronenDeckung, naechsteKrone, type BaumRaster } from './streukarten.js';
-import { BODENLICHT_AN } from './echt.js';
+import { PFLANZENLICHT_AN } from './echt.js';
 import { kachelGeometrie, kartenMaterial } from './efeukarten.js';
 import { mitDurchlicht } from './ortlicht.js';
 
@@ -243,7 +243,7 @@ export function bodenMaterial(atlas: 'bodenflach' | 'bodenbusch'): THREE.MeshSta
   const m = kartenMaterial(atlas, atlas === 'bodenflach' ? 0.5 : 0.6);
   const karten = m.onBeforeCompile;
   // D1083: Die gekreuzten Karten sind senkrecht; mit ihrer Wandnormale stand jeder Trieb fast schwarz auf der besonnten Wiese.
-  const laub = BODENLICHT_AN && atlas === 'bodenbusch';
+  const laub = PFLANZENLICHT_AN && atlas === 'bodenbusch';
   m.onBeforeCompile = (shader, renderer) => {
     karten.call(m, shader, renderer);
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `

@@ -27,7 +27,7 @@ export interface KampfStand {
   phase: string;
   ziel: { leben: number; lebenMax: number; haltung: number; haltungMax: number; phase: string;
     /** D909: Mensch oder Tier. Fehlt es, bleibt der Wundstrich aus. */ mensch?: boolean } | null;
-  /** D1245: Lebensbalken je Gegner, nur mit Schalter. */
+  /** D1245: Lebensbalken je Gegner, fehlt mit `?lebensbalken=0`. */
   gegnerbalken?: Balkengegner[];
   gegnerUebrig: number;
   gegnerGesamt: number;

@@ -12,7 +12,7 @@
  * Nicht erprobt: Verhalten an echten Geräten (Xbox, DualSense, 8BitDo) und in Safari — nur
  * `mapping === 'standard'` wird gelesen, andere Geräte bleiben stumm (MDN „Gamepad.mapping“).
  */
-import { BELEGUNG_DATEN } from './eingabe.js';
+import { BELEGUNG_DATEN, umgeschaltet } from './eingabe.js';
 
 /** Standardzuordnung der Gamepad API: Knopfindex → Name. */
 export const PAD_KNOEPFE = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Start', 'L3', 'R3',
@@ -92,6 +92,36 @@ export function ruck(x: number, bereit: boolean, aus = 0.8, ruhe = 0.3): { richt
   return { richtung: 0, bereit: bereit || Math.abs(x) < ruhe };
 }
 
+export type Stickrichtung = 'Oben' | 'Unten' | 'Links' | 'Rechts';
+
+/**
+ * D832: Die Deckungslinie bei gehaltenem Block — Vorbild ist der Mauszug (D175). Meldet die Richtung der
+ * stärkeren Achse ab `aus`; dazwischen bleibt die alte stehen, unter `ruhe` ist wieder jede frei. Die
+ * gewählte Linie selbst behält der Kampf, auch wenn der Stick zurückfedert.
+ */
+export function linienStick(x: number, y: number, vorher: Stickrichtung | null, aus = 0.6, ruhe = 0.3): Stickrichtung | null {
+  const weit = Math.hypot(x, y);
+  if (weit < ruhe) return null;
+  if (weit < aus) return vorher;
+  return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'Links' : 'Rechts') : (y < 0 ? 'Oben' : 'Unten');
+}
+
+/**
+ * Was der rechte Stick in diesem Bild bedeutet. Bei Block wählt er die Linie; Kamera und Zielwechsel
+ * ruhen, und zwar bis er losgelassen ist — sonst risse das Ende des Blocks mit ausgelenktem Stick beides an.
+ */
+export class Rechtsstick {
+  private gewaehlt: Stickrichtung | null = null;
+  private belegt = false;
+  schritt(x: number, y: number, block: boolean): { linie: Stickrichtung | null; frei: boolean } {
+    const vorher = this.gewaehlt;
+    if (block) this.belegt = true;
+    else if (Math.hypot(x, y) < 0.3) this.belegt = false;
+    this.gewaehlt = block ? linienStick(x, y, vorher) : null;
+    return { linie: this.gewaehlt !== vorher ? this.gewaehlt : null, frei: !this.belegt };
+  }
+}
+
 // ---- Browser-Seite ------------------------------------------------------------------------------
 
 /** Stickstellung nach Totzone, −1…1; y positiv = nach unten gedrückt (Gamepad-API-Richtung). */
@@ -126,6 +156,8 @@ export function starteGamepad(einstellung: () => PadEinstellung, getrennt?: () =
   doppel = BELEGUNG_DATEN.doppel.map(d => ({ knopf: d.knopf, d: new Doppelknopf(d.tippen, d.halten, d.schwelleS) }));
   const doppelKnoepfe = new Set(doppel.map(d => d.knopf));
   let ruckBereit = true;
+  const rechtsstick = new Rechtsstick();
+  const blockKnoepfe = BELEGUNG_DATEN.aktionen.find(a => a.id === 'block')?.pad ?? [];
   const melde = (art: 'keydown' | 'keyup', code: string) =>
     window.dispatchEvent(new KeyboardEvent(art, { code, bubbles: true }));
   const istAktivesPad = (pad: Gamepad | null | undefined) =>
@@ -174,13 +206,17 @@ export function starteGamepad(einstellung: () => PadEinstellung, getrennt?: () =
       for (const c of s.runter) melde('keydown', c);
       for (const c of s.hoch) melde('keyup', c);
     }
-    const r = ruck(achsen.rx, ruckBereit);
+    const stick = rechtsstick.schritt(achsen.rx, achsen.ry, umgeschaltet.blocken || blockKnoepfe.some(c => jetzt.has(c)));
+    const r = stick.frei ? ruck(achsen.rx, ruckBereit) : { richtung: 0, bereit: false };
     ruckBereit = r.bereit;
+    if (!stick.frei) achsen.rx = achsen.ry = 0;
     if (r.richtung !== 0) {
       const c = r.richtung < 0 ? 'Pad:RS-Links' : 'Pad:RS-Rechts';
       melde('keydown', c); melde('keyup', c);
     }
     for (const c of jetzt) if (!vorher.has(c) && !doppelKnoepfe.has(c)) melde('keydown', c);
+    // Nach den Knöpfen: Der Block steht, bevor seine Linie kommt.
+    if (stick.linie) { const c = `Pad:LB+RS-${stick.linie}`; melde('keydown', c); melde('keyup', c); }
     for (const c of vorher) if (!jetzt.has(c) && !doppelKnoepfe.has(c)) melde('keyup', c);
     vorher = jetzt;
     // Ohne Pad und ohne gehaltenen Knopf endet die Schleife; `gamepadconnected` startet sie neu.

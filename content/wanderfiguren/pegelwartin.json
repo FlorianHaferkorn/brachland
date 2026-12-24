@@ -4,12 +4,14 @@
   "fraktion": "enklave",
   "name": "Die Pegelwartin",
   "figur": "baeuerin",
+  "gespraech": "pegelwartin",
   "stationen": [
     {
       "wo": "Pegel unter der Terrasse",
       "ort": [47.73887, 12.09337],
       "blick": -53,
       "text": "Jeden Morgen liest sie die Latte ab und schreibt die Zahl an die Hauswand. Die Wand ist fast voll. „Solange das im Wehr liegt, schreibe ich weiter“, sagt sie. „Machen Sie, dass ich aufhören kann. Die Kreide geht mir auch aus.“",
+      "danach": { "wenn": { "art": "regent", "regent": "flussvater" }, "text": "Sie hat die Kreide in der Hand, aber sie schreibt nicht. „Es rinnt ab“, sagt sie. „In der Früh ist die Latte im Trockenen gestanden, die ganze. Jetzt weiß ich gar nicht, was ich hinschreiben soll.“" },
       "bis": { "art": "finde", "fragment": "stauwehr" }
     },
     {

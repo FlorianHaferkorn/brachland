@@ -47,7 +47,7 @@ export function augenbau(wurf, N = 24) {
 /** Farbe des Augapfels an einer Stelle. */
 export function augfarbe(p) {
   const [a, v] = augmass(p), r = Math.hypot(a, v) / IRIS, F = .5 + .5 * rau3(Math.atan2(v, a) * 7, r * 2.5, 2 + Math.sign(p[0])), d = lidabstand(a, v);
-  let c = mischF([.44, .185, .028], [.19, .068, .010], klemme(glatt(.55, 1, r) * .75 + .35 * F - .1)); c = mischF(c, [.09, .030, .008], .55 * glatt(.56, .42, r));
+  let c = mischF([.270, .155, .046], [.115, .056, .015], klemme(glatt(.55, 1, r) * .75 + .35 * F - .1)); c = mischF(c, [.058, .026, .009], .55 * glatt(.56, .42, r));
   c = mischF(c, [.004, .003, .003], Math.max(glatt(.40, .34, r), glatt(.92, 1.03, r))); c = c.map(x => x * misch(1, .16, glatt(-.0085, -.0010, d) * glatt(-.003, .005, v)));   // das Oberlid wirft Schatten
   return mischF(c, [.75, .78, .80], .85 * glatt(.0013, .0006, Math.hypot(a + .0018, v - .0034)));
 }

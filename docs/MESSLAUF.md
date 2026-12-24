@@ -4365,3 +4365,128 @@ Programme für Gelände, Wände und Pflanzen bleiben Wort für Wort gleich, neue
 - **Abweichung (D398):** Der Schatten der Figur ist rundum 12 cm breiter als in Wirklichkeit. Im weichen Rand der Karte (rund 0,7 m) fällt das kaum auf.
 - **Nicht belegt:** der Wolf. Er steht an der Mulde im Baumschatten. Waffen und Eimer ohne Skelett werfen wie bisher.
 - Vergleich alt, neu, Referenz bei gleicher Kamera: `.cache/bilder/D1060/uebersicht.jpg`.
+
+## D1066 — Hochrechnen, schärfer und ruhiger
+24.12.2026. Frage der Leitung: Verblassen am Weg Sträucher und Stiele, wenn kleiner gerechnet wird (D1065)? Gemessen gegen eine
+Referenz mit vielfacher Abtastung bei angehaltenem Wind. „Feine Stellen“ ist der verbliebene Kontrast, 1 = wie die Referenz.
+„Abstand“ ist der mittlere Farbabstand in Stufen von 255.
+
+| Ort | Kantenlänge | feine Stellen im Stand | bei 0,1° Schwenk je Bild | Abstand |
+|---|---|---:|---:|---:|
+| Weg | 100 % | 1,05 | 1,05 | 3,03 |
+| Weg | 70 %, neu | 0,94 | 0,89 | 3,85 |
+| Weg | 50 %, neu | 0,84 | 0,78 | 4,30 |
+| Felsmulde | 100 % | 1,07 | – | 2,4 |
+| Felsmulde | 70 %, neu | 1,02 | 0,99 | 3,41 |
+
+- `?mipversatz=.7` liest Texturen eine Stufe schärfer, passend zur Ausgabe statt zum kleinen Bild. `?hoch=alt` zeigt die Gewichte davor.
+- 50 % ist am Weg verworfen. Bei 0,4° Schwenk je Bild zeigt 70 % in der Felsmulde mehr Raster als 100 % (1,07 gegen 0,60). Das klärt erst der Film.
+- Offen: Tempo bei 70 %, Film. Vorgabe bleibt 100 %.
+
+## D1067 — Programmwache und Ladebild
+24.12.2026. Beim ersten Start nach einer neuen Fassung übersetzt der Treiber jeden Shader neu, 250 bis 350 ms je Stück, und zwar in
+dem Bild, in dem das Ding zum ersten Mal zu sehen ist. `node tools/mess/strecken.mjs --spieler --kalt --ruckler <ordner>` stellt das bei
+jedem Lauf nach und ordnet jedes lange Bild seiner Ursache zu.
+
+Die Wache (`src/world/programmwache.ts`) lässt neue Shader im Hintergrund übersetzen, lädt je Bild eine Textur hoch und zeigt das Netz
+erst danach. Was einmal zu sehen war, verschwindet nie wieder. Beim Laden wartet der Vorlauf auf alle Programme.
+
+| Felsmulde, Kaltstart, je **ein** Lauf | ohne | mit Wache und Ladebild |
+|---|---:|---:|
+| Ladezeit | 29,2 s | 23,1 s |
+| Bilder über 90 ms | 7 | 2 |
+| längstes Bild | 667 ms | 182 ms |
+| unterwegs übersetzte Programme | 5 | 0 |
+| näher als 30 m neu im Bild | 10 | 10 |
+| Rechenzeit der CPU je Bild | 8,0 ms | 10,0 ms |
+
+- Kein Netz wartete unterwegs auf die Wache. Was nah neu erscheint, erscheint auch ohne sie.
+- Der Mehraufwand der CPU ist seitdem im Einzeltest halbiert (0,58 → 0,30 ms bei 8.400 Objekten), im Spiel nicht nachgemessen.
+- Zwei Ruckler bleiben, bei x −766,7 (183 ms) und −796,5 (149 ms). In beiden arbeitet nur der Grafikprozess des Browsers. Ursache offen.
+- `programmwache.bedienbar` lässt sie hinter einem offenen Fenster in kleinen Schritten arbeiten, `aufbauLaeuft()` sagt, ob die Szene noch Bilder braucht.
+  Beides ist nur ohne Browser getestet.
+- Vorgabe aus (`?programmwache=1`, `?ladebild=1`), bis acht Läufe je Fassung, der Film und der Eintritt in ein neues Gebiet vorliegen.
+- Die Wache prüft zuerst, ob eine Textur auf der Karte liegt, und fragt erst dann nach dem Bild. Sonst entpackt der Speicherumbau der Cloud (D1109) freigegebene Bilder neu.
+
+## D1068 — Klarer Mittag
+24.12.2026. `mittag` erbte Horizont, Nebel und Himmelslicht vom Goldnebel der Zielbilder, also von dichtem Rauch. `?klarluft=1` rechnet
+sie mit `rechneHimmel` für klare Luft (Dunstdicke 0,12, Sonne 42,3° hoch), im Maßstab der freigegebenen Sonne um 9:20. Die Werte stehen fest in
+`stimmung.ts`, `tests/klarluft.test.ts` rechnet sie nach.
+
+| Mittag, Leuchtdichte | heute | klare Luft |
+|---|---:|---:|
+| Sonne | 4,39 | 4,25 |
+| Himmelslicht | 0,61 | 0,80 |
+| Horizont | 0,18, gelbbraun | 0,36, leicht bläulich |
+
+- Der Schalter ändert nur den Mittagsschlüssel. 8, 9:20 und 18 Uhr bleiben gleich, dazwischen wird wie bisher gemischt.
+- Benannte Abweichung (D398): Wirklich reichte die Sicht über 30 km. Hier verdeckt der Dunst nach 2,4 km den Weltrand.
+- Bildpaare: `.cache/bilder/D1068/` und `D1070/` (Fichten am Bach, Wiese über der Felsmulde, Felsmulde, Dorf). Fortsetzung in D1070 und D1071.
+
+### D1070 — Himmelsverlauf und Licht vom Boden
+24.12.2026, Teil von `?klarluft=1`. Der Himmel blieb auch weiter oben grau. Ursache war der gemalte Verlauf der Himmelskugel (Wurzel aus der
+Höhe), nicht Wolken, Tonwertkurve oder Abgleich. Neu fällt jeder Farbkanal für sich ab, `exp(-k · sin Höhe)` mit k = 6 / 4 / 2,25; der Test
+vergleicht mit `rechneHimmel`.
+
+| Farbsättigung über dem Horizont | 5° | 10° | 20° | 45° |
+|---|---:|---:|---:|---:|
+| gemalter Verlauf | 5 % | 8 % | 13 % | 26 % |
+| neu | 11 % | 19 % | 32 % | 41 % |
+| gerechnete klare Luft | 12 % | 21 % | 32 % | 43 % |
+
+Das Licht von unten nimmt an, dass ein Viertel des Umkreises in der Sonne liegt und die Wiese 22 % zurückwirft (`#4e5a3d`). Im Kronenschatten
+passt das, auf offener Wiese wäre es mehr (Setzung).
+
+### D1071 — Laub lässt Himmelslicht durch
+24.12.2026, `?laubhimmel=1`, Vorgabe aus. Der Durchlass zog dem Fülllicht bis zu 45 % ab, gab auf der Rückseite aber nur Sonnenlicht zurück
+(Fund von `welt`). Jetzt kommt dort auch das Himmelslicht der Gegenseite an. Leuchtdichte im Bild, Median, Fichten am Bach um 12:29:
+
+| Fassung | Weg | Gras | Figur | Kronen | Kronen fast schwarz (< 0,005) |
+|---|---:|---:|---:|---:|---:|
+| heute | 0,018 | 0,025 | 0,003 | 0,003 | 67 % |
+| klare Luft | 0,028 | 0,039 | 0,004 | 0,004 | 59 % |
+| klare Luft und Laubdurchlass | 0,028 | 0,039 | 0,004 | 0,008 | 28 % |
+
+- Um 8, 9:33 und 18 Uhr ändern sich an der Felsmulde höchstens 0,3 % der Bildpunkte um mehr als 8 von 255, an der Wiese 1,6 %. Unter den Fichten
+  sind es um 9:33 rund 25 %, dort hellt das Laub auf. Der Wind bewegt sich zwischen den Aufnahmen, die Zahlen sind Obergrenzen.
+- Weg und Figur bleiben dunkel. Dort wirken Belichtung und Verdeckung, das folgt als eigenes Paket (D1072).
+
+**Kosten beider Schalter zusammen** (D1061, Mittag, je zwei Läufe im Wechsel, Akku 76 %, CPU zu 24 bis 75 % belegt, dabei 0,8 bis 2,6 GB ausgelagert):
+
+| Strecke | Fassung | Mittel B/s | p95 ms | längstes Bild ms |
+|---|---|---:|---:|---:|
+| Felsmulde | heute | 35,8 / 33,3 | 34,9 / 35,3 | 67 / 231 |
+| Felsmulde | klar | 35,7 / 36,3 | 34,9 / 34,9 | 99 / 117 |
+| Bach | heute | 28,8 / 29,6 | 50,0 / 50,0 | 52 / 52 |
+| Bach | klar | 29,6 / 29,5 | 49,9 / 49,9 | 52 / 51 |
+
+- Kein messbarer Unterschied. Der zweite Lauf „heute" an der Felsmulde lief unter Fremdlast (75 %) und zählt nur eingeschränkt.
+- Abnahme der Felsmulde (D459) vor und nach `laubhimmel`: beide Male bestanden, alle Werte bis auf 0,2 Prozentpunkte gleich.
+- Film Felsmulde, 601 Bilder: kein Zittern, größter Helligkeitssprung von Bild zu Bild 1,5 von 255 beim Eintritt unter die Bäume. Die Kamera
+  schaut dort nach unten, der Himmel ist kaum im Bild.
+- Nicht geprüft: Himmel in Bewegung, Fahlmoos am Mittag, Abgleich mit dem Zielbild bei klarer Luft.
+
+### D1072 — Belichtung im Schatten
+24.12.2026, `?schattenblick=1`, Vorgabe aus, wirkt nur zusammen mit `?klarluft=1`. Unter Kronen steigt die Belichtung am klaren Mittag bis
+1,4-fach. Gemessen wird an 32 Stellen im Umkreis von 8 m um die Figur in der Schattenkarte der Sonne ([`schattenblick.ts`](../src/scenes/schattenblick.ts)),
+nicht im Bild: Blickrichtung, Anzeige und Menü zählen nicht mit, nichts wird von der Grafikkarte zurückgelesen.
+
+- Heller werden dauert rund 2,5 s, dunkler werden unter 1 s. Nach Sprung, Blende und Laden gilt der Wert sofort.
+- 9:20, Dämmerung und Nacht behalten Faktor 1, ebenso der Bereich des freigegebenen Ortslichts.
+- Gerechnet (`tests/schattenblick.test.ts`): Lichtflecken schwanken um 2,4 %, Lücken von 3 m um 6,6 %.
+- Nicht geprüft: Bilder, Film und Bildzeit. Der Weg ist im Browser noch nicht gelaufen.
+
+## D1069 — Rückschritt bei der Magd
+24.12.2026, Messfall `gespraechzeit` in `tools/mess/magdprobe.ts`, `klartag`, Median in ms, Hin- und Rückweg im Wechsel.
+
+| Stand | hin | zurück |
+|---|---:|---:|
+| `644dd0a`, vor der Zusammenführung von `welt` | 12,7 | 12,8 |
+| `1c8b619`, danach | 14,3 | 14,5 |
+| ohne Steine, Kraut, Farn, Durchlass, Zaun | 13,7 | 13,6 |
+| ohne das ganze Bachbett samt Bachplatz | 12,7 | 12,9 |
+| ohne feineres Wasserband und neue Shader-Schritte | 14,2 | – |
+
+- Mit Bett steht die Kamera 0,7 m tiefer. Auf gleicher Höhe bleibt der Unterschied (14,4 gegen 12,8), der Blick ist also nicht die Ursache.
+- Geändert ist nichts: Die Kosten gehören zu dem, was man dort jetzt sieht.
+- Nebenbei geprüft: Alle 17 Figurendateien tragen nach `legeGestaltAn` ein einziges Skelett (`teileKnochenpalette`, D494).

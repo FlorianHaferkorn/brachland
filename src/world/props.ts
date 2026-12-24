@@ -454,7 +454,7 @@ export function baumAmStandort(art: 'laubbaum' | 'nadelbaum', variante: number, 
 }
 
 export function verteileProps(
-  welt: Weltdaten, terrain: TerrainErgebnis, seed = 1, hoefe: readonly HofbauLage[] = [],
+  welt: Weltdaten, terrain: Omit<TerrainErgebnis, 'geometrie'>, seed = 1, hoefe: readonly HofbauLage[] = [],
   wildbestand?: (props: readonly PropInstanz[], frei: (x: number, z: number) => boolean) => void,
 ): PropInstanz[] {
   const zufall = mulberry(seed);

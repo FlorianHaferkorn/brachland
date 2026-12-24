@@ -111,6 +111,11 @@ wald45.karten.forEach((liste, art) => liste.forEach(([x, z]) => {
 }));
 assert.ok(laub > 0.85 * (laub + nadel + anderes), `unter der Buche nicht Laub (${laub}/${laub + nadel + anderes})`);
 assert.ok(nadelFichte > 0.85 * fichte, `unter der Fichte nicht Nadeln (${nadelFichte}/${fichte})`);
+// D1092: Im Gebüsch liegt fern der Bäume kein Laub und kein Zweig, nahe am Kronenrand schon.
+const gebuesch = deckungUnterKrone('gebuesch').karten;
+const fernVomBaum = gebuesch.filter((_, art) => art !== 2).flat().filter(([x, z]) => Math.min(Math.hypot(x, z), Math.hypot(x - 30, z)) > KRONE + 5.5);
+assert.equal(fernVomBaum.length, 0, `${fernVomBaum.length} Laubkarten auf offener Fläche`);
+assert.ok(gebuesch.flat().some(([x, z]) => { const r = Math.min(Math.hypot(x, z), Math.hypot(x - 30, z)) - KRONE; return r > 1 && r < 4; }), 'am Kronenrand fehlt verwehtes Laub');
 // Scharfer Rand: auf der Wiese liegt jenseits von Krone + 1 m keine Karte mehr (Übergang 1,5 m).
 const draussen = wiese45.karten.flat().filter(([x, z]) => Math.min(Math.hypot(x, z), Math.hypot(x - 30, z)) > KRONE + 1);
 assert.equal(draussen.length, 0, `${draussen.length} Karten auf der Wiese ausserhalb der Kronen`);

@@ -3,7 +3,7 @@
   "ort": "werkstor-pfoertnerin",
   "gespraech": "pfoertnerin",
   "fenster": true,
-  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen aus D1105.",
   "tempo": {
     "leer": 1.2,
     "beladen": 0.96
@@ -111,7 +111,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "Bei mir stehen Sie noch als drinnen."
+          "sagt": "Haben Sie sich schon eingetragen? Ich hab gerade umgeblättert."
         }
       ]
     }

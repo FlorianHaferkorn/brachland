@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useSpielbild } from './spielbild.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { mitFreigabe } from '../world/bildspeicher.js';
 import { TIERFEIN } from '../world/gelenktier.js';
 import { FUCHSMASS, baueSpuerfuchsBewegung, type SpuerfuchsLauf } from '../world/spuerfuchs-bewegung.js';
 
@@ -18,7 +19,7 @@ export function useMarionette(aktiv: boolean, hoeheAn: Boden) {
   useEffect(() => {
     if (!aktiv) return;
     let offen = true, rig: Pose | undefined;
-    vorlage ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(DATEI).catch(fehler => {
+    vorlage ??= mitFreigabe(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)).loadAsync(DATEI).catch(fehler => {
       vorlage = undefined;
       throw fehler;
     });
@@ -38,7 +39,7 @@ export function Marionette({ lauf, hoeheAn, children }: {
   lauf: Readonly<SpuerfuchsLauf>; hoeheAn: Boden; children: ReactNode;
 }) {
   const pose = useMarionette(true, hoeheAn);
-  useFrame(({ camera }, dt) => {
+  useSpielbild(({ camera }, dt) => {
     if (!pose) return;
     pose.setzeAbstand(camera.position.distanceTo(pose.objekt.position));
     pose.zeichne(lauf, Math.min(.1, dt));

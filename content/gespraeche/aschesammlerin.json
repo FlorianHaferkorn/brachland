@@ -1,0 +1,637 @@
+{
+  "id": "aschesammlerin",
+  "stand": "D1108, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Wanderfigur: ein Einstieg je Station (`platz`), der erste Knoten sagt, was auch im Heft steht.",
+  "merker": {
+    "dachs": "Sie hat vom Dachs unterm Kesselhaus erzählt.",
+    "dachs-da": "Sie hat erzählt, dass er wieder da ist."
+  },
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        },
+        {
+          "art": "merker",
+          "merker": "dachs"
+        },
+        {
+          "art": "heile",
+          "regent": "werksleib"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "merker",
+            "merker": "dachs-da"
+          }
+        }
+      ],
+      "knoten": "s3-nachtrag"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-still"
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "s1": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie siebt Asche in ein Tuch und redet dabei mit dem Küster über Dahlien. Als Sie dazukommen, reden die beiden weiter."
+            },
+            {
+              "tut": "Nach einer Weile hält sie Ihnen das Sieb hin. Es sind Knochen drin, kleine, von Mäusen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Von wem ist die Asche?“",
+          "nach": "s1-wem"
+        },
+        {
+          "text": "„Was machen Sie mit der Asche?“",
+          "nach": "s1-asche"
+        },
+        {
+          "text": "„Und was machen Sie mit den Knochen?“",
+          "nach": "s1-knochen"
+        }
+      ]
+    },
+    "s1-wem": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Von der Halde!"
+            },
+            {
+              "tut": "Sie lacht, bis sie husten muss."
+            },
+            {
+              "sagt": "Was haben denn Sie gemeint?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das hier ist ein Kirchhof.“",
+          "nach": "s1-kirchhof"
+        },
+        {
+          "text": "„Nichts.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-kirchhof": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da fragen Sie den Küster, der hat ein Buch darüber. Er mag es bloß nicht aufmachen."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-asche": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die kommt zu den Dahlien. Man muss sie aber sieben, sonst hat man Nägel drin. Einmal war ein Vorhängeschloss dabei, das ist sogar noch gegangen."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-knochen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die kommen in die Dose da. Ich weiß auch nicht, wegwerfen mag ich sie halt nicht."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Rote oder gelbe? Er sagt rote."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gelbe.“",
+          "nach": "s1-gelbe"
+        },
+        {
+          "text": "„Rote.“",
+          "nach": "s1-rote"
+        }
+      ]
+    },
+    "s1-gelbe": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Eben! Rote hat jeder."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-rote": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann sind das schon zwei. Jetzt hab ich verloren."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie siebt weiter und hält dabei die Luft an."
+            }
+          ]
+        }
+      ]
+    },
+    "s2": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie sitzt barfuß im Gras, wo es warm ist."
+            },
+            {
+              "sagt": "Der Zähler hat mir von Ihnen erzählt, er hat auch eine Zahl gesagt. Die hab ich vergessen. Passen Sie auf, da vorn bricht man ein."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„War es eine große Zahl?“",
+          "nach": "s2-zahl"
+        },
+        {
+          "text": "„Warum ist es hier so warm?“",
+          "nach": "s2-warm"
+        },
+        {
+          "text": "„Wer ist das da drüben im Kesselhaus?“",
+          "nach": "s2-dachs"
+        }
+      ]
+    },
+    "s2-zahl": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Mei, für ihn sind sie alle groß."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-warm": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da drunter glost es, schon ewig. Im Winter liegt drüben auf dem Kirchhof der Schnee, und bei mir blüht der Huflattich."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ist der Rauch nicht ungesund?“",
+          "nach": "s2-rauch"
+        },
+        {
+          "text": "[Sich ins Warme setzen.]",
+          "nach": "s2-setzen"
+        }
+      ]
+    },
+    "s2-rauch": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Für die Füße nicht."
+            },
+            {
+              "tut": "Sie hustet und wartet, bis es vorbei ist."
+            },
+            {
+              "sagt": "Mögen Sie einen Huflattichtee? Der ist gegen Husten."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-setzen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Das Gras ist warm und ein bisschen feucht. Nach einer Weile zieht sie Sie am Ärmel ein Stück zu sich herüber, weg von der Kante."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-dachs": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Früher hat da ein Dachs gewohnt. Dem hab ich immer die Mäuse hingelegt, vorn ans Loch. Irgendwann hat er sie nicht mehr geholt."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "dachs"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wo ist der hin?“",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "finde",
+                "fragment": "dachsbau"
+              }
+            }
+          ],
+          "nach": "s2-zurueck"
+        },
+        {
+          "text": "„Kann man ihn noch zurückholen?“",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "dachsbau"
+            }
+          ],
+          "nach": "s2-zurueck"
+        },
+        {
+          "text": "[Zum Kesselhaus hinüberschauen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s2-zurueck": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da fragen Sie den Kolbinger am Gleis, der hat ihn länger gekannt als ich."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Jetzt fällt sie mir ein, die Zahl!"
+            },
+            {
+              "sagt": "Nein. Doch nicht."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie wackelt mit den Zehen im warmen Gras."
+            }
+          ]
+        }
+      ]
+    },
+    "s3": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie hat das Sieb umgedreht und sitzt darauf."
+            },
+            {
+              "sagt": "Da drüben fragt Sie gleich einer was."
+            },
+            {
+              "sagt": "Sie müssen nicht antworten."
+            },
+            {
+              "tut": "Dann muss sie husten, länger, und winkt ab, als Sie näher kommen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Sie sollten zum Arzt.“",
+          "nach": "s3-arzt"
+        },
+        {
+          "text": "„Was würden Sie denn antworten?“",
+          "nach": "s3-antworten"
+        },
+        {
+          "text": "„Haben Sie den Dachs gesehen?“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "dachs"
+            },
+            {
+              "art": "heile",
+              "regent": "werksleib"
+            }
+          ],
+          "nach": "s3-dachs"
+        },
+        {
+          "text": "„Im Kesselhaus rührt sich nichts mehr.“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "dachs"
+            },
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "werksleib"
+              }
+            }
+          ],
+          "nach": "s3-tot"
+        }
+      ]
+    },
+    "s3-arzt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der war hier, ganz am Anfang. Der hat gesagt, ich soll in die Berge. Da hab ich gesagt, ich hab doch meine Halde."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-antworten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich? Ich würde es wachsen lassen. Aber mich dürfen Sie da nicht fragen."
+            },
+            {
+              "tut": "Sie klappt ihr Ohr nach vorn. Dahinter ist Moos."
+            },
+            {
+              "sagt": "Kitzeln tut es ein bisschen."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-dachs": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Freilich! Rückwärts ist er hinein, mit einem ganzen Haufen Laub unterm Kinn."
+            },
+            {
+              "sagt": "Mich hat er gar nicht angeschaut."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "dachs-da"
+        }
+      ]
+    },
+    "s3-nachtrag": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Kommen Sie, kommen Sie! Es ist einer heimgekommen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Der Dachs?“",
+          "nach": "s3-dachs"
+        },
+        {
+          "text": "„Ich muss weiter.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s3-tot": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie holt die Dose aus der Tasche und macht sie auf."
+            },
+            {
+              "sagt": "Dann weiß ich nicht, wem ich die jetzt geben soll."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sind Sie schon gefragt worden?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Noch nicht.“",
+          "nach": "s3-noch"
+        },
+        {
+          "text": "[Den Kopf schütteln.]",
+          "nach": "s3-noch"
+        }
+      ]
+    },
+    "s3-noch": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann warten Sie halt mit. Auf dem Sieb ist kein Platz mehr, aber die Kiste da geht."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie sitzt auf dem Sieb und reibt sich die Füße."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie winkt Ihnen mit dem Sieb."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

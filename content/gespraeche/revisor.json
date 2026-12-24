@@ -1,0 +1,533 @@
+{
+  "id": "revisor",
+  "stand": "D1108, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Wanderfigur: ein Einstieg je Station (`platz`), der erste Knoten sagt, was auch im Heft steht.",
+  "merker": {
+    "minz": "Der Spieler hat das Pfefferminz genommen."
+  },
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-still"
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "s1": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er war an der Stechuhr und stellt jetzt seine eigene nach."
+            },
+            {
+              "sagt": "Sieben Minuten."
+            },
+            {
+              "sagt": "Der Prüfer im Moor hat geschrieben, dass Sie kommen, aber nicht, in welchem Zustand."
+            },
+            {
+              "tut": "Er macht einen Strich und bietet Ihnen ein Pfefferminz an."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Das Pfefferminz nehmen.]",
+          "nach": "s1-minz"
+        },
+        {
+          "text": "„In welchem Zustand bin ich denn?“",
+          "nach": "s1-zustand"
+        },
+        {
+          "text": "„Welche Uhr geht denn richtig?“",
+          "nach": "s1-uhr"
+        },
+        {
+          "text": "„Was machen Sie hier?“",
+          "nach": "s1-hier"
+        }
+      ]
+    },
+    "s1-minz": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Es schmeckt nach Schublade."
+            },
+            {
+              "sagt": "Die gehören noch zum alten Bestand. Ich habe sie übernommen, mitsamt dem Schreibtisch."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "minz"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was machen Sie hier?“",
+          "nach": "s1-hier"
+        },
+        {
+          "text": "„Danke.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-zustand": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er geht einmal um Sie herum."
+            },
+            {
+              "sagt": "Gebraucht. Das ist keine schlechte Einstufung, ich habe die gleiche."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-uhr": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Meine. Aber die im Werk gilt."
+            },
+            {
+              "sagt": "Also geht meine jetzt auch vor."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-hier": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich suche die Stammkarte zu dieser Anlage. Sie müsste in der Verwaltung liegen, aber ich darf dort nicht hinein, ich bin nicht angemeldet."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann melden Sie sich an.“",
+          "nach": "s1-anmelden"
+        },
+        {
+          "text": "„Vielleicht finde ich sie.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-anmelden": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das habe ich versucht. Die Dame am Tor wollte wissen, wann ich wieder gehe."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hält sich die Uhr ans Ohr."
+            },
+            {
+              "sagt": "Jetzt sind es acht."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er vergleicht seine Uhr mit etwas in seinem Heft."
+            }
+          ]
+        }
+      ]
+    },
+    "s2": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie haben die Karte gelesen, das merkt man."
+            },
+            {
+              "sagt": "Zweiundsiebzig Stunden, das war der Stand damals. Uns fehlt seitdem eigentlich nur eine Unterschrift."
+            },
+            {
+              "tut": "Beim Reden schaut er an Ihrem Arm vorbei auf die Tür."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Warum unterschreiben Sie nicht selbst?“",
+          "nach": "s2-selbst"
+        },
+        {
+          "text": "„Seitdem hat das niemand gemerkt?“",
+          "nach": "s2-gemerkt"
+        },
+        {
+          "text": "„Und wenn keiner unterschreibt?“",
+          "nach": "s2-keiner"
+        }
+      ]
+    },
+    "s2-selbst": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich darf nicht. Unterschreiben kann nur, wer eine Nummer trägt, und davon ist noch eine im Umlauf."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Meine.“",
+          "nach": "s2-meine"
+        },
+        {
+          "text": "[Den Arm hinter den Rücken nehmen.]",
+          "nach": "s2-ruecken"
+        }
+      ]
+    },
+    "s2-meine": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Jetzt schaut er doch hin, ganz kurz."
+            },
+            {
+              "sagt": "Ich wollte es nicht so direkt sagen."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-ruecken": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schaut weiter auf die Tür."
+            },
+            {
+              "sagt": "Es eilt nicht."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-gemerkt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Gemerkt schon. Es ist nur nie weitergegeben worden."
+            },
+            {
+              "sagt": "Ich habe die Verlängerungen einmal zusammengezählt, es sind über sechstausend. Danach habe ich schlecht geschlafen."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-keiner": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann bleibt es ungültig und läuft weiter. So wie bisher."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Haben Sie es sich überlegt? Ich frage nur, weil es hier zieht."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er wischt seine Brille ab und setzt sie wieder auf."
+            }
+          ]
+        }
+      ]
+    },
+    "s3": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hat einen Klapptisch aufgestellt, darauf liegen ein Blatt und ein Füller."
+            },
+            {
+              "sagt": "Lassen Sie sich Zeit."
+            },
+            {
+              "tut": "Eine Weile sagt er nichts."
+            },
+            {
+              "sagt": "Die Pfefferminz sind aus, tut mir leid."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Das Blatt lesen.]",
+          "nach": "s3-blatt"
+        },
+        {
+          "text": "„Muss ich das hier unterschreiben?“",
+          "nach": "s3-hier"
+        },
+        {
+          "text": "„Ich unterschreibe nicht.“",
+          "nach": "s3-nein"
+        },
+        {
+          "text": "„Das vom letzten Mal hat nach Schublade geschmeckt.“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "minz"
+            }
+          ],
+          "nach": "s3-minz"
+        }
+      ]
+    },
+    "s3-blatt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "VERLÄNGERUNG BIS AUF WIDERRUF. Darunter, kleiner: DER TRÄGER HAFTET FÜR DEN BESTAND."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was heißt hier Bestand?“",
+          "nach": "s3-bestand"
+        },
+        {
+          "text": "[Das Blatt zurücklegen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s3-bestand": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Alles, was hier wächst. Das ist weit gefasst, das gebe ich zu."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-hier": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein, das ist nur die Abschrift. Gefragt werden Sie drüben an der Wand, da ist der Schlitz."
+            },
+            {
+              "sagt": "Ich brauche bloß ein Ergebnis für die Akte."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-nein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das dürfen Sie. Dann trage ich ein: abgelehnt."
+            },
+            {
+              "tut": "Er schraubt den Füller aber noch nicht zu."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-minz": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Das stand auch in der Übergabe."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Füller trocknet ein, wenn er offen liegt. Ich schreibe ihn alle paar Minuten an."
+            },
+            {
+              "tut": "Am Rand vom Blatt sind schon viele kleine Kringel."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er rückt das Blatt gerade."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er nickt und notiert die Uhrzeit."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

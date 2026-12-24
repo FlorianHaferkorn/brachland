@@ -51,10 +51,24 @@ export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
 export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1' || suche.get('hausausbau') === '1';
 /** D759: Dachfarbe, Putz, Läden, Fenstertiefe und Nahschicht der Dorfhäuser. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hausausbau=1` zeigt es. */
 export const HAUSAUSBAU_AN = suche.get('hausausbau') === '1';
+/** D1091: Dächer in Ziegelfarben statt im Dunststich des Luftbilds. Fehlerbehebung, Vorgabe an; `?dachfarbe=0` zeigt vorher. */
+export const DACHFARBE_AN = HAUSAUSBAU_AN || suche.get('dachfarbe') !== '0';
+/** D1093: Wiesengras auf Lichtungen und Wiesen, die im Geländeraster als Wald oder Gebüsch stehen, und im Dorf. Vorgabe aus. */
+export const LICHTUNGSGRAS_AN = suche.get('lichtungsgras') === '1';
+/** D1092: Falllaub liegt nur, wo Bäume in der Nähe stehen. Fehlerbehebung, Vorgabe an; `?laubfern=1` zeigt vorher. */
+export const LAUB_NUR_AM_BAUM = suche.get('laubfern') !== '1';
 /** D1081: Straßenband über Kuppen fein geteilt, erdige Uferböschung am Bachplatz. Beides mit dem Stück, das Band auch mit dem Hausausbau. */
 export const BACHPLATZ_AN = suche.get('stueck') === '1';
 /** D1083: Triebe am Waldboden lassen Licht durch, der Bodenscan läuft in der Ferne in seinen Mittelton aus statt Rippen zu zeigen. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?bodenlicht=1` zeigt es (im Stück an). */
+/** D1089: Nur der Lichtfehler der stehenden Bodenpflanzen aus D1083, als Fehlerbehebung Vorgabe an; `?bodenlicht=0` zeigt ihn. */
+export const PFLANZENLICHT_AN = suche.get('bodenlicht') !== '0';
 export const BODENLICHT_AN = suche.get('bodenlicht') === '1' || BACHPLATZ_AN && suche.get('bodenlicht') !== '0';
+/** D1085: Blumen als wirkliche Wiesenpflanzen statt Kegel auf Stäben. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?feldblumen=1` zeigt es (im Stück an). */
+export const FELDBLUMEN_AN = suche.get('feldblumen') === '1' || BACHPLATZ_AN && suche.get('feldblumen') !== '0';
+/** D1088: Etwa jedes sechste Dorfhaus trägt Efeu über eine Hausecke, wie im Zielbild. Hängt an `?hausausbau=1` (Vorgabe aus, Bildregel); `?hausefeu=0` nimmt ihn dort weg. */
+export const HAUSEFEU_AN = suche.get('hausefeu') === '1' || HAUSAUSBAU_AN && suche.get('hausefeu') !== '0';
+/** D1086: Befestigte Wege enden an einer gebrochenen Kante mit Splitt, daneben steht niedriges Trittgras statt 60 cm kahlem Boden; flacher Schutt unter 25° trägt Magerrasen. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?wegsaum=1` zeigt es (im Stück an). */
+export const WEGSAUM_AN = suche.get('wegsaum') === '1' || BACHPLATZ_AN && suche.get('wegsaum') !== '0';
 /** D1082: Die Wasserkante läuft bis ans Ufer statt frei über dem Boden zu enden. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?uferschluss=1` zeigt es. */
 export const UFERSCHLUSS_AN = BACHPLATZ_AN || suche.get('uferschluss') === '1';
 export const BANDSCHMIEGE_AN = BACHPLATZ_AN || HAUSAUSBAU_AN;
@@ -231,12 +245,23 @@ const gebackeneKronen = LOOK_FELS_AN || WELTZIELBAU_AN;
 export const SCAN_BUESCHEL_AN = gebackeneKronen && scanStufe === '2';
 /** D755: Mauern, Moos und Felsen der Felsmulde nach dem Zielbild. Vorgabe aus (Bildregel); `?muldenstoff=1`. */
 export const MULDENSTOFF_AN = suche.get('muldenstoff') === '1';
+/** D1087: Rückstrahlung besonnter Mauern zu jeder Tageszeit statt nur beim Sonnenstand des Zielbilds. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?rueckstrahl=1` zeigt es (im Stück an). */
+export const RUECKSTRAHL_AN = suche.get('rueckstrahl') === '1' || BACHPLATZ_AN && suche.get('rueckstrahl') !== '0';
 /** D757: Kaustik im Felsmuldenbecken und nasse Ufersteine. Vorgabe aus (Bildregel); `?uferlicht=1`. */
 export const UFERLICHT_AN = suche.get('uferlicht') === '1';
 /** D758: Sonne und Mond auf ihrer wirklichen Bahn. Fehlerbehebung, deshalb Vorgabe an; `?sonnenlauf=0` zeigt die alten Punkte. */
 export const SONNENLAUF_AN = typeof location === 'undefined' || new URLSearchParams(location.search).get('sonnenlauf') !== '0';
 /** D758: Nebelmorgen am Morgen statt um 12:30 Uhr, dafür Mittag und Nachmittag. Von Flo freigegeben, Vorgabe an; `?mittag=0` und das alte Licht `?taglicht=0` zeigen vorher. */
 export const MITTAG_AN = TAGLICHT_AN && suche.get('mittag') !== '0';
+/** D1068: Mittags kommen Horizont, Dunst und Himmelslicht aus der Rechnung für klare Luft statt vom Goldnebel. Vorgabe aus (Bildregel); `?klarluft=1`. */
+export const KLARLUFT_AN = MITTAG_AN && suche.get('klarluft') === '1';
+/**
+ * D1071: Laub lässt auch Himmelslicht durch (`windmaterial.ts`). Bisher zog der Durchlass dem Fülllicht bis zu 45 % ab, nur Sonnenlicht
+ * kam auf der Rückseite wieder an. Ändert jede Krone zu jeder Tageszeit, deshalb Vorgabe aus (Bildregel); `?laubhimmel=1`.
+ */
+export const LAUBHIMMEL_AN = suche.get('laubhimmel') === '1';
+/** D1072: Die Belichtung stellt sich am klaren Mittag im Schatten träge bis 1,4-fach auf (`scenes/schattenblick.ts`). Vorgabe aus (Bildregel); `?schattenblick=1`. */
+export const SCHATTENBLICK_AN = suche.get('schattenblick') === '1';
 /** D755: Haufenwolken mit Sonnenseite und Schattenbauch, Blau dazwischen. Vorgabe aus (Bildregel); `?haufenwolken=1`. */
 export const HAUFENWOLKEN_AN = suche.get('haufenwolken') === '1';
 /** D755: dichte, bewegte Kronen aus Zweigkarten statt 115 Büschelkarten je Baum. Vorgabe aus (Bildregel); `?kronendicht=1`. */

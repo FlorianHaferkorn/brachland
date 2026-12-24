@@ -33,6 +33,9 @@ export function bewohnerClips(bank: THREE.AnimationClip[], eigene: THREE.Animati
   return [...lose, ...eigene, ...tragend];
 }
 
+/** Tempo des Clips `Walk` in m/s, gemessen am Aufstandspunkt (`tests/gangclips.test.ts`). Bis D1202 rechnete der Tageslauf mit 1,43, und die Füße rutschten. */
+export const WALK_MS = 1;
+
 /** Seitlicher Abstand des linken abgestellten Eimers in Metern, wenn jemand mit eigenen Bewegungen daneben hockt: Bei 34 cm steckte die Schürze der Magd 6 cm tief darin (D928). */
 export const EIMER_LINKS = .42;
 /** Wie weit der rechte Eimer beim Schöpfen an der Hand hängt (0 = steht am Boden, 1 = in der Hand), nach der Clipzeit in Sekunden. */

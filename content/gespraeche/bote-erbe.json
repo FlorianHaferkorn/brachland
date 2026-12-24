@@ -1,0 +1,856 @@
+{
+  "id": "bote-erbe",
+  "stand": "D1108, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Wanderfigur: ein Einstieg je Station (`platz`), der erste Knoten sagt, was auch im Heft steht.",
+  "merker": {
+    "handel": "Er hat den Handel am Bahnhof angeboten.",
+    "zugesagt": "Der Spieler hat dem Handel zugestimmt.",
+    "giersch": "Er hat vom Garten geredet."
+  },
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        },
+        {
+          "art": "regent",
+          "regent": "brutmutter"
+        }
+      ],
+      "knoten": "s3-tot"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "regent",
+            "regent": "brutmutter"
+          }
+        }
+      ],
+      "knoten": "s3",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4-still"
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "s1": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er ist über das erste trockene Gleis gekommen und hat saubere Stiefel an. Wie das Zeichen an Ihrem Arm heißt, weiß er."
+            },
+            {
+              "sagt": "Lassen Sie die drei Sachen, wo sie sind."
+            },
+            {
+              "sagt": "Dafür hört hier wieder etwas auf Sie. Das wäre der Handel."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "handel"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was soll denn auf mich hören?“",
+          "nach": "s1-hoeren"
+        },
+        {
+          "text": "„Wie heißt das Zeichen?“",
+          "nach": "s1-zeichen"
+        },
+        {
+          "text": "„Ihre Stiefel sind ganz sauber.“",
+          "nach": "s1-stiefel"
+        }
+      ]
+    },
+    "s1-stiefel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Danke. Ich gehe immer auf dem Gleis."
+            },
+            {
+              "tut": "Er schaut auf Ihre und sagt nichts dazu."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was soll auf mich hören?“",
+          "nach": "s1-hoeren"
+        },
+        {
+          "text": "[Ihn stehen lassen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-zeichen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Typ B. So steht es bei uns in der Liste. Einen Typ A hat es auch gegeben, aber da hat das Scharnier geklemmt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Bei uns? Wer ist das?“",
+          "nach": "s1-uns"
+        },
+        {
+          "text": "„Elf ausgegeben, zehn zurück.“",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "werkstor-aushang"
+            }
+          ],
+          "nach": "s1-elf"
+        },
+        {
+          "text": "„Und was soll auf mich hören?“",
+          "nach": "s1-hoeren"
+        }
+      ]
+    },
+    "s1-uns": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das Haus. Mehr steht bei mir auch nicht."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-elf": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ach, hängt der immer noch da?"
+            },
+            {
+              "sagt": "Dann wissen Sie Ihre Nummer ja schon. Ich hatte mir extra einen Satz dafür überlegt."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-hoeren": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das Wehr zum Beispiel. Auf, zu, halb auf. Dafür hat es früher einen eigenen Mann gegeben, mit Dienstwohnung."
+            },
+            {
+              "sagt": "Und mit der Zeit auch alles, was da am Ufer herumsteht."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und wenn ich die drei Sachen doch einsetze?“",
+          "nach": "s1-einsetzen"
+        },
+        {
+          "text": "„Einverstanden.“",
+          "nach": "s1-ja"
+        },
+        {
+          "text": "„Nein, danke.“",
+          "nach": "s1-nein"
+        }
+      ]
+    },
+    "s1-einsetzen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann wird es gesund und macht, was es will."
+            },
+            {
+              "sagt": "Haben Sie einmal einen Garten gehabt, der macht, was er will?"
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "giersch"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ja, da ist alles gewachsen.“",
+          "nach": "s1-garten"
+        },
+        {
+          "text": "„Dann bleibt es lieber, wie es ist. Einverstanden.“",
+          "nach": "s1-ja"
+        },
+        {
+          "text": "„Ich überlege es mir.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-garten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich hatte drei Jahre lang Giersch. Man wird ihn nicht mehr los, man kann ihn nur essen."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-ja": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er gibt Ihnen die Hand. Seine ist trocken und sehr warm."
+            },
+            {
+              "sagt": "Unterschreiben müssen Sie nichts. Sie lassen es einfach bleiben, das genügt."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "zugesagt"
+        }
+      ]
+    },
+    "s1-nein": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Gut, das notiere ich so. Sie können es sich ja noch anders überlegen."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-wieder": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "zugesagt"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Wie ich sehe, steht noch alles. Das freut mich."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "zugesagt"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Ich habe Zeit. Der nächste Zug fällt sowieso aus."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er wischt mit dem Taschentuch über die Bank und setzt sich."
+            }
+          ]
+        }
+      ]
+    },
+    "s2": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist."
+            },
+            {
+              "sagt": "Sie haben es also zu Ende geschrieben."
+            },
+            {
+              "sagt": "So war der Handel nicht."
+            },
+            {
+              "tut": "Er klingt nicht ärgerlich. Er misst weiter."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Welcher Handel?“",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "handel"
+              }
+            }
+          ],
+          "nach": "s2-welcher"
+        },
+        {
+          "text": "„Ich hatte es Ihnen zugesagt.“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "zugesagt"
+            }
+          ],
+          "nach": "s2-zusage"
+        },
+        {
+          "text": "„Was messen Sie da?“",
+          "nach": "s2-messen"
+        },
+        {
+          "text": "„Sind Sie mir böse?“",
+          "nach": "s2-boese"
+        }
+      ]
+    },
+    "s2-welcher": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ach so. Dann habe ich Sie am Bahnhof verpasst."
+            },
+            {
+              "sagt": "Ich hätte Ihnen sagen sollen, dass Sie die drei Sachen liegen lassen. Das ist jetzt natürlich ungünstig."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "handel"
+        }
+      ]
+    },
+    "s2-zusage": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, mit Handschlag."
+            },
+            {
+              "tut": "Er wischt den Stab am Taschentuch ab."
+            },
+            {
+              "sagt": "Das kommt vor. Ich trage es unter Sonstiges ein."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-messen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Wie hoch es ist. Eins vierzig seit gestern, und bestellt hat es niemand."
+            },
+            {
+              "sagt": "Wissen Sie, was das für eine Pflanze ist? Ich bin aus dem Innendienst."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Nein.“",
+          "nach": "s2-pflanze"
+        },
+        {
+          "text": "„Giersch.“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "giersch"
+            }
+          ],
+          "nach": "s2-giersch"
+        }
+      ]
+    },
+    "s2-pflanze": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann schreibe ich: grün."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-giersch": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er lacht zum ersten Mal und muss den Stab neu ansetzen."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-boese": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich? Nein. Mein Gehalt ist das gleiche."
+            },
+            {
+              "sagt": "Halten Sie bitte einmal unten fest."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Eins einundvierzig. Können Sie sich anders hinstellen? Sie machen Schatten."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er liest den Stab ab und notiert etwas."
+            }
+          ]
+        }
+      ]
+    },
+    "s3": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er wartet am Weg ins Moos, die Stiefel sind immer noch sauber."
+            },
+            {
+              "sagt": "Im Fahlmoos liegt eine, die brütet."
+            },
+            {
+              "sagt": "Der Handel gilt dort weiter."
+            },
+            {
+              "tut": "Dann nennt er eine Zahl und schaut, ob Ihnen die etwas sagt."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Elf. Das bin ich.“",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "werkstor-aushang"
+            }
+          ],
+          "nach": "s3-elf"
+        },
+        {
+          "text": "„Was ist das für eine Zahl?“",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "finde",
+                "fragment": "werkstor-aushang"
+              }
+            }
+          ],
+          "nach": "s3-zahl"
+        },
+        {
+          "text": "„Und wenn ich dort auch nicht mitmache?“",
+          "nach": "s3-nicht"
+        },
+        {
+          "text": "„Wo geht es ins Moor?“",
+          "nach": "s3-weg"
+        }
+      ]
+    },
+    "s3-elf": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sie steht auch innen auf der Klammer, neben der Niete. Mit einem Spiegel kommt man hin."
+            },
+            {
+              "sagt": "Ich sage es nur, falls Sie einmal warten müssen."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-zahl": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das ist Ihre. Also, die von dem da."
+            },
+            {
+              "tut": "Er zeigt mit dem Stift auf Ihren Arm."
+            },
+            {
+              "sagt": "Am Werkstor hängt noch ein Aushang, falls es Sie interessiert."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-nicht": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann redet der Kollege im Moor mit Ihnen."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-weg": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "An der Kirche vorbei und dann hinunter. Von der Kirchentür aus sehen Sie das Moos schon."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-tot": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das im Fahlmoos hat sich erledigt, höre ich. Der Kollege schreibt es gerade zusammen."
+            },
+            {
+              "sagt": "Die drei Sachen von dort bleiben jetzt aber liegen, ja?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Das entscheide ich selbst.“",
+          "nach": "s3-selbst"
+        },
+        {
+          "text": "„Ja.“",
+          "nach": "s3-ja"
+        }
+      ]
+    },
+    "s3-selbst": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Natürlich. Ich frage nur, weil ich es eintragen muss."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-ja": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schreibt es auf und liest es Ihnen noch einmal vor."
+            },
+            {
+              "sagt": "Ja. Vielen Dank."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich warte hier auf den Kollegen. Er wollte um zwei da sein."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schaut den Weg hinunter und dann auf die Uhr."
+            }
+          ]
+        }
+      ]
+    },
+    "s4": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er steht am Hof, die Stiefel sind immer noch sauber. Er nennt eine Zahl und wartet."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Nichts sagen.]",
+          "nach": "s4-nichts"
+        },
+        {
+          "text": "„Elf. Das bin ich.“",
+          "wenn": [
+            {
+              "art": "finde",
+              "fragment": "werkstor-aushang"
+            }
+          ],
+          "nach": "s4-elf"
+        },
+        {
+          "text": "„Das Moor ist auch wieder gesund.“",
+          "nach": "s4-moor"
+        }
+      ]
+    },
+    "s4-nichts": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er nickt und schreibt sie sich selber auf."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-elf": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Elf, genau."
+            },
+            {
+              "tut": "Er streicht etwas durch."
+            },
+            {
+              "sagt": "Dann brauche ich das nicht mehr nachzutragen."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-moor": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich habe es gelesen. Zweimal das Gleiche, das macht die Ablage leichter."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er nickt Ihnen zu und schreibt weiter."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er nickt höflich."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

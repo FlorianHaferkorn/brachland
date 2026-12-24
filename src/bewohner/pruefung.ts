@@ -1,6 +1,6 @@
 /** BRACHLAND — Prüfung der Bewohner und Gespräche (D862): Verweise, Erreichbarkeit, Grenzen aus ADR-0022. Rein. */
 import { wegZwischen } from './tageslauf.js';
-import { ENDE, type Bewohner, type Bewohnerbedingung, type Gespraech } from '../data/schema.js';
+import { ENDE, type Bewohner, type Bewohnerbedingung, type Gespraech, type Wanderfigur } from '../data/schema.js';
 import { antwortenVon } from './gespraech.js';
 
 export interface Bestand {
@@ -11,6 +11,8 @@ export interface Bestand {
   begegnungen: ReadonlySet<string>;
   /** Wer laut Stück vom Wasser trinkt (D867). */
   trinkende: ReadonlySet<string>;
+  /** Wegelager, nach denen ein Gespräch fragen darf. */
+  lager?: ReadonlySet<string>;
   /** Merker je Bewohner, für `merker` mit `bei`. */
   merkerVon: (bewohner: string) => ReadonlySet<string> | undefined;
 }
@@ -26,10 +28,11 @@ function bedingungen(b: Bestand, wenn: readonly Bewohnerbedingung[] | undefined,
       return v === undefined ? name : v;
     };
     if (x.art === 'finde') { const f = id('fragmente', x.fragment); if (f !== null && !b.fragmente.has(f)) melde(`${wo}: Fragment „${f}“ fehlt`); }
-    if (x.art === 'auftrag') { const a = id('auftraege', x.auftrag); if (a !== null && !b.auftraege.has(a)) melde(`${wo}: Auftrag „${a}“ fehlt`); }
+    if (x.art === 'auftrag' || x.art === 'erreicht') { const a = id('auftraege', x.auftrag); if (a !== null && !b.auftraege.has(a)) melde(`${wo}: Auftrag „${a}“ fehlt`); }
     if ((x.art === 'regent' || x.art === 'heile') && !b.regenten.has(x.regent)) melde(`${wo}: Regent „${x.regent}“ fehlt`);
     if (x.art === 'ausgang' && bezuege?.begegnungen[x.begegnung] === undefined) melde(`${wo}: Begegnung „${x.begegnung}“ steht nicht in bezuege`);
     else if (x.art === 'ausgang') { const t = bezuege!.begegnungen[x.begegnung]; if (t !== null && !b.begegnungen.has(t)) melde(`${wo}: Tier „${t}“ fehlt`); }
+    if (x.art === 'lager' && !b.lager?.has(x.lager)) melde(`${wo}: Wegelager „${x.lager}“ fehlt`);
     if (x.art === 'getrunken' && !b.trinkende.has(x.wer)) melde(`${wo}: „${x.wer}“ trinkt laut Stück nie`);
     if (x.art === 'merker') {
       const m = x.bei ? b.merkerVon(x.bei) : merker;
@@ -109,5 +112,22 @@ export function pruefeBewohner(x: Bewohner, b: Bestand): string[] {
       if (von !== nach && x.plaetze[nach]) try { wegZwischen(x, von, nach, p => p); } catch { melde(`Ablauf ${a.id}: kein Weg ${von}–${nach}`); }
     }
   }
+  return fehler;
+}
+
+/**
+ * D1108: Jede Station hat einen Einstieg, der nur dort und nur einmal gilt, und das Gespräch fragt nach keiner anderen.
+ * Weitere Bedingungen darf er nur haben, wenn ein Einstieg davor genau den Gegenfall aufnimmt. Sonst bliebe die Figur stumm.
+ */
+export function pruefeWanderfigur(f: Wanderfigur, b: Bestand): string[] {
+  if (!f.gespraech) return [];
+  const g = b.gespraeche.get(f.gespraech);
+  if (!g) return [`${f.id} · Gespräch „${f.gespraech}“ fehlt`];
+  const fehler: string[] = [], plaetze = f.stationen.map((_, i) => `station-${i + 1}`);
+  const platz = (wenn?: readonly Bewohnerbedingung[]) => (wenn ?? []).flatMap(x => (x.art === 'platz' ? [x.platz] : []));
+  for (const e of g.einstiege) for (const p of platz(e.wenn)) if (!plaetze.includes(p)) fehler.push(`${f.id} · Einstieg ${e.knoten}: „${p}“ gibt es nicht`);
+  const dort = (p: string) => g.einstiege.filter(e => platz(e.wenn)[0] === p).map(e => ({ einmal: e.einmal, rest: e.wenn!.filter(x => x.art !== 'platz') }));
+  const deckt = (vorher: { rest: Bewohnerbedingung[] }[], x: Bewohnerbedingung) => x.art === 'nicht' && vorher.some(v => v.rest.length === 1 && JSON.stringify(v.rest[0]) === JSON.stringify(x.b));
+  for (const p of plaetze) if (!dort(p).some((e, i, alle) => e.einmal && e.rest.every(x => deckt(alle.slice(0, i), x)))) fehler.push(`${f.id} · ${p} hat keinen einmaligen Einstieg`);
   return fehler;
 }

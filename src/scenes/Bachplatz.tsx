@@ -1,11 +1,13 @@
 /** D1081: Steine, Durchlass, Zaunrest und Bewuchs am Bachplatz (`?stueck=1`). Die Lagen kommen aus `world/bachplatzbau.ts`. */
 import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
+import { SPIELPAUSE } from './spielbild.js';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { bohle, flachstein, steingrau } from '../world/bachsteg.js';
 import type { Bachplatz as Platz } from '../world/bachplatz.js';
 import { bewuchs, durchlass, kniesteine, saumsteine, stufenbloecke, ZAUN, type Lage } from '../world/bachplatzbau.js';
+import { ladeBild } from '../world/bildspeicher.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { mitDurchlicht } from '../world/ortlicht.js';
 import { PALETTE } from '../world/palette.js';
@@ -23,11 +25,11 @@ export function Bachplatz({ feld, platz, ziel }: { feld: HoehenFeld; platz: Plat
   const { gruppe, tritt, zeit, entsorge } = useMemo(() => {
     const gruppe = new THREE.Group(), weg: { dispose(): void }[] = [], tritt: THREE.BufferGeometry[] = [], zeit = { value: 0 };
     const boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
-    const lader = new THREE.TextureLoader(), bilder = new Map<string, THREE.Texture>();
+    const bilder = new Map<string, THREE.Texture>();
     const bild = (name: string, farbig: boolean, wiederholt = true) => {
       let t = bilder.get(name);
       if (!t) {
-        t = lader.load(`/material/${name}.webp`);
+        t = ladeBild(`/material/${name}.webp`);
         if (wiederholt) t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.flipY = wiederholt; t.anisotropy = 4;
         if (farbig) t.colorSpace = THREE.SRGBColorSpace;
@@ -157,7 +159,7 @@ export function Bachplatz({ feld, platz, ziel }: { feld: HoehenFeld; platz: Plat
   useLayoutEffect(() => trittflaeche(feld).anmelden(tritt, true), [tritt, feld]);
   useEffect(() => entsorge, [entsorge]);
   useFrame((_, dt) => {
-    zeit.value += dt;
+    if (!SPIELPAUSE.an) zeit.value += dt;
     const p = ziel.current?.position;
     gruppe.visible = !p || Math.hypot(p.x + 64, p.z - 22) < WEIT;
   });

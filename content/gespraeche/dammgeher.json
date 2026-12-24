@@ -1,0 +1,625 @@
+{
+  "id": "dammgeher",
+  "stand": "D1108, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Wanderfigur: ein Einstieg je Station (`platz`), der erste Knoten sagt, was auch im Heft steht.",
+  "merker": {
+    "schnur": "Er hat die Schnur zwischen den Füßen gezeigt.",
+    "kraut": "Er hat vom Kraut seines Vaters erzählt."
+  },
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-1"
+        }
+      ],
+      "knoten": "s1-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-2"
+        }
+      ],
+      "knoten": "s2-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-3"
+        }
+      ],
+      "knoten": "s3-still"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4",
+      "einmal": true
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4-wieder"
+    },
+    {
+      "wenn": [
+        {
+          "art": "platz",
+          "platz": "station-4"
+        }
+      ],
+      "knoten": "s4-still"
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "s1": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er geht den Damm ab und steckt alle zehn Schritte einen Stock."
+            },
+            {
+              "sagt": "Gestern waren das noch elf Schritte."
+            },
+            {
+              "sagt": "Das Moor wächst, verstehen Sie, nach oben. Wie ein Teig."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Vielleicht machen Sie heute größere Schritte.“",
+          "nach": "s1-schritte"
+        },
+        {
+          "text": "„Wofür sind die Stöcke?“",
+          "nach": "s1-stoecke"
+        },
+        {
+          "text": "„Kann man das aufhalten?“",
+          "nach": "s1-aufhalten"
+        }
+      ]
+    },
+    "s1-schritte": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das hat meine Frau auch gesagt. Drum hab ich mir jetzt eine Schnur zwischen die Füße gebunden, schauen Sie."
+            },
+            {
+              "sagt": "Hingefallen bin ich schon zweimal."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "schnur"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Kann man das Moor nicht aufhalten?“",
+          "nach": "s1-aufhalten"
+        },
+        {
+          "text": "[Über die Schnur steigen und weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-stoecke": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dass man den Damm wiederfindet, wenn er nicht mehr herausschaut. Einmal hab ich im Nebel hundert Meter daneben gesteckt, das hält mir der Loferer heute noch vor."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Kann man das Moor nicht aufhalten?“",
+          "nach": "s1-aufhalten"
+        },
+        {
+          "text": "„Viel Glück.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-aufhalten": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Mit einer Pumpe schon. Aber die steht seit Jahren. Der alte Loferer hat am Schöpfwerk ein Heft geführt, da müsste drinstehen, wann es angefangen hat."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich schaue hinein.“",
+          "nach": "ende"
+        },
+        {
+          "text": "„Was sagt der junge Loferer dazu?“",
+          "nach": "s1-junger"
+        }
+      ]
+    },
+    "s1-junger": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der sagt nichts. Der putzt seinen Graben aus, bis er durch ist, und dann fängt er vorn wieder an."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-wieder": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "schnur"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Obacht, die Schnur!"
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "merker",
+                "merker": "schnur"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Lassen Sie den stehen, der hält noch nicht."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er geht zehn Schritte und steckt einen Stock."
+            }
+          ]
+        }
+      ]
+    },
+    "s2": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er hat seine Stöcke eingesammelt und zusammengebunden."
+            },
+            {
+              "sagt": "Zum Brennen muss es erst trocken sein."
+            },
+            {
+              "tut": "Er schaut nach Westen, zu den Filzen."
+            },
+            {
+              "sagt": "Gehen Sie nur. Ich warte hier."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was wollen Sie denn verbrennen?“",
+          "nach": "s2-brennen"
+        },
+        {
+          "text": "„Warum gehen Sie nicht mit?“",
+          "nach": "s2-mit"
+        },
+        {
+          "text": "„Was ist da drüben?“",
+          "nach": "s2-filze"
+        }
+      ]
+    },
+    "s2-brennen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das Moor halt. Bloß den Rand, dass da wieder ein Acker wird. Mein Vater hat da Kraut gehabt, solche Köpfe."
+            },
+            {
+              "tut": "Er zeigt es mit den Händen und macht sie dann ein Stück enger zusammen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "merke",
+          "merker": "kraut"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wenn Torf einmal brennt, geht er nicht mehr aus.“",
+          "nach": "s2-aus"
+        },
+        {
+          "text": "„Und was ist da drüben in den Filzen?“",
+          "nach": "s2-filze"
+        }
+      ]
+    },
+    "s2-aus": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, der brennt unten weiter. Beim Schwager ist nach zwei Jahren eine Kuh eingebrochen, da war es darunter noch heiß."
+            },
+            {
+              "sagt": "Ich sag ja, bloß den Rand."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-mit": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich hab es mit der Hüfte. Und daheim hab ich gesagt, um vier bin ich zum Kaffee da."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-filze": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da liegt die, wegen der das alles aufgeht."
+            },
+            {
+              "sagt": "Ich war einmal so weit drin, dass ich sie schnaufen gehört hab. Da hab ich dann gewusst, wo sie ist, und bin umgekehrt."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Trocken ist es noch nicht. Ich hab heute schon dreimal hingelangt."
+            }
+          ]
+        }
+      ]
+    },
+    "s2-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er bindet die Stöcke neu zusammen."
+            }
+          ]
+        }
+      ]
+    },
+    "s3": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er steckt einen Stock ins Gelege und zieht ihn wieder heraus."
+            },
+            {
+              "sagt": "Kalt."
+            },
+            {
+              "sagt": "Jetzt machen wir die Gräben auf, dann kann man da im dritten Jahr pflügen."
+            },
+            {
+              "tut": "Danach muss er sich erst einmal hinsetzen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was haben Sie?“",
+          "nach": "s3-sitzen"
+        },
+        {
+          "text": "„Dann bekommen Sie Ihr Kraut.“",
+          "wenn": [
+            {
+              "art": "merker",
+              "merker": "kraut"
+            }
+          ],
+          "nach": "s3-kraut"
+        },
+        {
+          "text": "„Es ginge vielleicht noch anders.“",
+          "nach": "s3-anders"
+        }
+      ]
+    },
+    "s3-sitzen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die Hüfte."
+            },
+            {
+              "sagt": "Dass das so viele Eier sind, hab ich nicht gewusst. Von draußen sieht man das ja nicht."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-kraut": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja."
+            },
+            {
+              "sagt": "Da müsste man aber zuerst das alles herausräumen."
+            },
+            {
+              "tut": "Er schaut die Eier an und bleibt sitzen."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-anders": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das mit den drei Proben? Das hat mir die im Kontor einmal erklärt, da bin ich eingenickt."
+            },
+            {
+              "sagt": "Machen Sie es, wie Sie meinen. Ich bleibe noch ein bisschen sitzen."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich gehe gleich. Einen Moment noch."
+            }
+          ]
+        }
+      ]
+    },
+    "s3-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er sitzt da, den Stock quer über den Knien."
+            }
+          ]
+        }
+      ]
+    },
+    "s4": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Seine Stöcke stecken wieder im Damm, und sie treiben aus."
+            },
+            {
+              "sagt": "Das ist Weide."
+            },
+            {
+              "sagt": "Die hat mein Großvater hier alle herausgerissen, mit dem Ochsen."
+            },
+            {
+              "tut": "Den Damm geht er nicht mehr ab."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und Sie lassen sie jetzt stehen?“",
+          "nach": "s4-stehen"
+        },
+        {
+          "text": "„Und Ihr Acker?“",
+          "nach": "s4-acker"
+        },
+        {
+          "text": "„Wächst das Moor noch?“",
+          "nach": "s4-moor"
+        }
+      ]
+    },
+    "s4-stehen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Eine hab ich herausziehen wollen, da hat es mir die Hüfte verrissen. Die sitzen schon fester als der Damm."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-acker": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Meine Frau sagt, sie hätte so viel Kraut eh nicht einmachen mögen."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-moor": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Einen Millimeter im Jahr, sagt die im Kontor. Das ist normal, sagt sie."
+            },
+            {
+              "sagt": "Da hätte ich lang Stöcke stecken können."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-wieder": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Körbe könnte man daraus flechten. Ich kann das nicht, aber man könnte."
+            }
+          ]
+        }
+      ]
+    },
+    "s4-still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er schaut nach, ob an den Stöcken neue Blätter sind."
+            }
+          ]
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Er tippt sich an den Hut."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

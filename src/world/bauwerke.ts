@@ -31,6 +31,8 @@ export type Terrasse = z.infer<typeof Terrasse>;
 export const Bauwerk = z.object({
   name: z.string().regex(/^[a-z0-9-]+$/),
   ortlicht: z.string().regex(/^[0-9a-f]{16}$/).optional(),
+  /** D1087: Rückstrahlung für die Stände der wirklichen Sonnenbahn (`tools/ruecklicht.ts`). */
+  rueckstrahl: z.string().regex(/^[0-9a-f]{16}$/).optional(),
   weltStandard: z.boolean().optional(),
   /**
    * Region, in deren Metern `ursprung`, `terrasse` und `frei` stehen (ADR-0014). Das Register
@@ -147,6 +149,22 @@ export function gesperrt(x: number, z: number, art: 'props' | 'streu' | 'haeuser
   }
   // D756: der Schlammfleck mit den zwei Spuren, nur im Stück „Der Eimer“.
   return STUECK_AN && art !== 'haeuser' && Math.hypot(x + 206, z - 166) < 2.5;
+}
+
+/**
+ * D1093: Anteil der Wiese im Übergang zu einem Ort. Die Bodenscheibe reicht weiter als seine Terrasse; dazwischen stand
+ * nur Textur, am Scheibenrand brach das Gras an einer Kreislinie ab. 0 bis zum Terrassenfuß, 1 ab dem Scheibenrand.
+ */
+export function wiesenanteil(x: number, z: number): number {
+  let anteil = 1;
+  for (const b of BAUWERKE) {
+    const f = b.frei, t = b.terrasse;
+    if (!f || !(f.streu > 0)) continue;
+    const d = Math.hypot(x - f.x, z - f.z);
+    if (d >= f.streu) continue;
+    anteil = Math.min(anteil, t && t.rAussen < f.streu ? Math.max(0, (d - t.rAussen) / (f.streu - t.rAussen)) : 0);
+  }
+  return anteil;
 }
 
 declare const __BAUWERKDATEIEN__: Readonly<Record<string, string>>;
