@@ -17,6 +17,7 @@
  * tafel     alle fünf Figuren ganz, vorn und im Profil, gleiche Kamera, `klartag`; der Wirt in seiner Stube (D932)
  * mimik     jede Gesichtsform einzeln bei Magd, Alter, Bursche und Wirt (D934)
  * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
+ * wirthaar  Haar des Wirts draussen (D1226): Portraits rundum in der Sonne und ohne sie, Gesprächsabstand, nah gegen fern; wirtstube: am Tresen; wirtfilm: Kopfdrehung und Wechsel nah/fern, wirtgang: Gehen als Film; wirtzeit: Bildzeit am Kopf. `--wirt=<pfad ohne -fein.glb>` ist die frühere Fassung
  * bildzeit  Brachgängerin, Magd und feiner Wolf zusammen im Bild, ohne Bildschirmtakt: ohne, mit, mit, ohne feine Magd. „Ohne“ sperrt nur ihre Datei
  */
 import { execFileSync } from 'node:child_process';
@@ -52,6 +53,8 @@ const HELDNEU = process.argv.find(a => a.startsWith('--held='))?.slice(7); let e
 const GEGEN = process.argv.find(a => a.startsWith('--gegen='))?.slice(8);
 /** Frühere Fassung der Magd (`--magd=<glb>`): `gespraechzeit` misst sie im Wechsel gegen die jetzige, mit `--held=` ebenso die Spielfigur (D939). */
 const MAGDALT = process.argv.find(a => a.startsWith('--magd='))?.slice(7); let magdalt = false;
+/** Frühere Fassung des Wirts (`--wirt=<pfad>` für `<pfad>-fein.glb` und `<pfad>-fern.glb`, D1226). */
+const WIRTALT = process.argv.find(a => a.startsWith('--wirt='))?.slice(7); let wirtalt = false;
 async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promise<Page> {
   const kontext = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: server.ursprung, localStorage: [], indexedDB: [{ name: 'brachland', version: 1,
     stores: [{ name: 'spielstand', autoIncrement: false, indexes: [], records: S.map(key => ({ key, value: verpacke(s) })) }] }] }] } });
@@ -63,6 +66,7 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
   let geladen = 0; seite.on('response', (r: any) => { if (r.url().includes(FEIN)) geladen++; }); seite.geladen = () => geladen;
   if (ersatz) { const pfad = ersatz; await kontext.route('**/w-waldlaeufer-fein.glb', (r: any) => r.fulfill({ path: pfad, contentType: 'model/gltf-binary' })); }
   if (magdalt) await kontext.route('**/w-magd-fein.glb', (r: any) => r.fulfill({ path: MAGDALT!, contentType: 'model/gltf-binary' }));
+  if (wirtalt) for (const t of ['fein', 'fern']) await kontext.route(`**/m-wirt-${t}.glb`, (r: any) => r.fulfill({ path: `${WIRTALT}-${t}.glb`, contentType: 'model/gltf-binary' }));
   if (ohneFein) await kontext.route('**/' + FEIN, (r: any) => r.abort());
   await seite.goto(server.ursprung + '/?' + zusatz.replace(/^&(.*)$/, '$1&') + SCHALTER /* Der erste Wert eines Schalters gilt. */, { waitUntil: 'domcontentloaded' });
   await spielbar(seite); await warteAufSpielszene(seite);
@@ -74,7 +78,9 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
     szene.onBeforeRender = function (r: any, sz: any, k: any, ...x: any[]) {
       vor?.call(this, r, sz, k, ...x); w.__r = r;
       // `__starr` hält alle Knochen und Netze der Magd auf der Lage des ersten Bildes fest.
-      if (w.__starr) { const l = w.__starr.l ??= (() => { const l: any[] = []; w.__figur(w.__starr.wer).traverse((o: any) => l.push([o, o.matrixWorld.clone()])); return l; })(); for (const [o, m] of l) { o.matrixWorld.copy(m); if (o.isSkinnedMesh && o.bindMode === 'attached') o.bindMatrixInverse.copy(m).invert(); } }
+      if (w.__starr) { const l = w.__starr.l ??= (() => { const l: any[] = []; w.__figur(w.__starr.wer).traverse((o: any) => l.push([o, o.matrixWorld.clone()])); return l; })(); for (const [o, m] of l) { o.matrixWorld.copy(m); if (o.isSkinnedMesh && o.bindMode === 'attached') o.bindMatrixInverse.copy(m).invert(); }
+        // `__starr.dreh` dreht den Kopf samt Haar um seine Hochachse, Grad als Funktion der Sekunden (D1226).
+        if (w.__starr.dreh) { const kopf = w.__figur(w.__starr.wer).getObjectByName('Head'), m = l.find(([o]: any) => o === kopf)[1], V = kopf.position.constructor, p = new V().setFromMatrixPosition(m), achse = new V().setFromMatrixColumn(m, 1).normalize(), M = m.constructor, d = new M().makeTranslation(p).multiply(new M().makeRotationAxis(achse, w.__starr.dreh((performance.now() - w.__starr.ab) / 1000) * Math.PI / 180)).multiply(new M().makeTranslation(p.clone().negate())); kopf.traverse((o: any) => { if (o.isBone) o.matrixWorld.premultiply(d); }); } }
       if (w.__eng && k === haupt && !w.__blick?.fov) { k.fov = w.__fov0; k.updateProjectionMatrix(); w.__eng = false; }
       if (!w.__blick || !k.isPerspectiveCamera) return; haupt ??= k; if (k !== haupt) return; if (!w.__eng) w.__fov0 = k.fov;
       if (w.__blick.kopf) { // Kamera am Kopfgelenk: Dort zeigt das Gesicht nach +z, rechts der Figur ist −x. So passt das Bild auch zu einem geneigten Kopf.
@@ -135,6 +141,21 @@ const bildlast = (s: Page) => s.evaluate(() => new Promise(ok => { const r = (wi
 
 /** Spielstand nach dem Wolf: Magd, Alte und Bursche stehen am Bach beisammen. */
 const amBach = (versatz: [number, number]) => { const wolf = meter(STUECK.wolf.bach.ort); return stand(.6, [wolf[0] + versatz[0], wolf[1] + versatz[1]], kennt('mulde-zugesagt'), { gereinigt: [STUECK.wolf.id], fragmente: ['eimer-am-becken'], auftraege: { [STUECK.auftrag.id]: 'angenommen' } }); };
+/** Neben dem Wirt vor seiner Tür, klarer Tag, die feine Fassung zu sehen (D1226). Dort liegt der Schatten des Hauses. */
+async function beimWirt(b: any, unterwegs = false): Promise<Page> {
+  const { plaetze, wege } = JSON.parse(readFileSync('content/bewohner/dorf-wirt.json', 'utf8')), o = meter(unterwegs ? wege[0].punkte[1] : plaetze.tuer.ort), s = await lade(b, stand(unterwegs ? .088 : .45, [o[0] + 4, o[1] - 6]), false, unterwegs ? '&belichtung=9' : '&stimmung=klartag'); // `stimmung` hält die Bewohner am Vormittag fest. Unterwegs ist er nur in der Früh, da ist es noch dunkel.
+  if (unterwegs) { await s.waitForTimeout(4000); melde('Wirt', (await s.evaluate(() => { const e = (window as any).__figur('wirt').matrixWorld.elements; return [e[12], e[14]]; })).map((v: number, i: number) => +(v - o[i]!).toFixed(1)), 'm neben dem Wegpunkt'); }
+  await s.waitForFunction(() => (window as any).__figur('wirt')?.getObjectByName('Nahfigur')?.visible, undefined, { timeout: 25_000 }); await s.waitForTimeout(1500); return s;
+}
+/** Hält den Wirt an und dreht ihn um `grad` neben die Sonne; alles andere verschwindet samt Schatten. So steht er wie auf freiem Feld. */
+const freiInDerSonne = (s: Page, grad = 35) => s.evaluate((grad: number) => new Promise<void>(ok => {
+  const w = window as any, f = w.__figur('wirt'), da = new Set(); f.traverse((o: any) => da.add(o)); let sonne: any;
+  w.__szene.traverse((o: any) => { if (o.isDirectionalLight) sonne ??= o; if ((o.isMesh || o.isPoints || o.isSprite || o.isLine) && !da.has(o)) o.layers.mask = 0; });
+  w.__starr = { wer: 'wirt' }; const warte = () => { if (!w.__starr.l) return requestAnimationFrame(warte);
+    const m = w.__starr.l.find(([o]: any) => o === f)[1], e = m.elements, M = m.constructor, V = f.position.constructor, p = new V().setFromMatrixPosition(m), z = new V().setFromMatrixPosition(sonne.matrixWorld).sub(new V().setFromMatrixPosition(sonne.target.matrixWorld));
+    const winkel = Math.atan2(z.x, z.z) - Math.atan2(-e[8], -e[10]) + grad * Math.PI / 180, d = new M().makeTranslation(p).multiply(new M().makeRotationY(winkel)).multiply(new M().makeTranslation(p.clone().negate()));
+    for (const [, q] of w.__starr.l) q.premultiply(d); ok(); }; warte();
+}), grad);
 const FEINE = ['magd', 'bursche', 'alte'], KANTEN = ['', 'msaa4', 'smaa'];
 
 /** Aus 70 m auf Magd, Alte und Bursche zurennen und jedes Bild aufzeichnen; danach Last der Gruppe nah gegen fern. */
@@ -374,6 +395,52 @@ const FAELLE: Record<string, () => Promise<void>> = {
       }
     }
     await b.close();
+  },
+  /** D1226: siehe Kopf der Datei. */
+  async wirthaar() {
+    const b = await starte(false), RUNDUM = [['vorn', [0, 0, 1]], ['halb', [-.62, .03, .78]], ['seite', [-1, .03, .1]], ['hinten', [0, .05, -1]], ['oben', [0, 1.5, .9]]] as const;
+    for (const art of WIRTALT ? ['vorher', 'nachher'] : ['nachher']) {
+      wirtalt = art === 'vorher'; const s = await beimWirt(b); await leinwand(s); await s.waitForTimeout(3000);
+      await s.evaluate(() => { (window as any).__starr = { wer: 'wirt' }; }); await s.waitForTimeout(100);
+      for (const licht of ['schatten', 'sonne']) {
+        if (licht === 'sonne') { await freiInDerSonne(s); await s.waitForTimeout(1200); }
+        for (const [n, weg] of RUNDUM) { await blicke(s, { wer: 'wirt', kopf: true, weg, ab: 1.8, fov: 14 }); await s.waitForTimeout(400); await s.screenshot({ path: `${ziel}/${art}-${licht}-${n}.png`, clip: { x: 270, y: 0, width: 900, height: 900 } }); }
+        await blicke(s, { wer: 'wirt', kopf: true, weg: [-.3, .02, 1], ab: 1.6, fov: 40 }); await s.waitForTimeout(400); await s.screenshot({ path: `${ziel}/${art}-${licht}-gespraech.png` });
+      }
+      for (const [n, weg] of [['vorn', [-.5, .12, 1]], ['ruecken', [.3, .12, -1]]] as const) {
+        await blicke(s, { wer: 'wirt', weg, hoch: 1.2, ab: 18, fov: 45 }); const bild: Buffer[] = [];
+        for (const nah of [true, true, false]) { await s.evaluate((nah: boolean) => { (window as any).__figur('wirt').traverse((o: any) => { if (o.name === 'Nahfigur') o.visible = nah; if (o.name === 'Fernfigur_Feet') o.visible = !nah; }); }, nah); await s.waitForTimeout(120); bild.push(await s.screenshot(nah && bild.length ? {} : { path: `${ziel}/${art}-18m-${n}-${nah ? 'nah' : 'fern'}.png` })); }
+        const roh = await Promise.all(bild.map(q => sharp(q).extract({ left: 690, top: 385, width: 60, height: 60 }).removeAlpha().raw().toBuffer())); melde('Kopf bei 18 m', art, n, ...[1, 2].map(k => { let sum = 0; for (let i = 0; i < roh[0]!.length; i++) sum += Math.abs(roh[0]![i]! - roh[k]![i]!); return `${k === 1 ? 'Ruhe' : 'nah gegen fern'} ${(sum / roh[0]!.length).toFixed(1)}`; }));
+      }
+      await s.context().close();
+    }
+    wirtalt = false; await b.close();
+  },
+  /** Am Tresen: Bild der Gesprächskamera, danach Kopf halb schräg. */
+  async wirtstube() {
+    for (const art of WIRTALT ? ['vorher', 'nachher'] : ['nachher']) { wirtalt = art === 'vorher'; const b = await starte(false), w = await stube(b); await w.locator('canvas').last().screenshot({ path: `${ziel}/${art}-stube-gespraech.png` }); await w.evaluate(() => { (window as any).__stube = { weg: [-.6, .05, .8], ab: 1.1, fov: 24 }; }); await w.waitForTimeout(600); await w.locator('canvas').last().screenshot({ path: `${ziel}/${art}-stube-halb.png` }); await b.close(); }
+    wirtalt = false;
+  },
+  async wirtfilm() {
+    const b = await starte(false); let s = await beimWirt(b); await leinwand(s); await s.waitForTimeout(2500);
+    await freiInDerSonne(s, 20); await s.evaluate(() => { Object.assign((window as any).__starr, { ab: performance.now(), dreh: (t: number) => 55 * Math.sin(t * 1.4) }); });
+    await blicke(s, { wer: 'wirt', weg: [0, .06, 1], hoch: 1.62, ab: 1.5, fov: 22, fest: true }); await s.waitForTimeout(300); await film(s, 'kopfdrehung', 5);
+    // Bei 18 m, wo das Spiel wechselt, jede Sekunde nah gegen fern, Blickwinkel wie im Spiel.
+    await s.evaluate(() => { const w = window as any; w.__starr.dreh = null; w.__blick = { wer: 'wirt', weg: [-.6, .12, 1], hoch: 1.45, ab: 18, fov: 45, fest: true }; let an = true; w.__takt = setInterval(() => { an = !an; w.__figur('wirt').traverse((o: any) => { if (o.name === 'Nahfigur') o.visible = an; if (o.name === 'Fernfigur_Feet') o.visible = !an; }); }, 1000); }); await s.waitForTimeout(400); await film(s, 'wechsel', 7);
+    await s.context().close();
+    await b.close();
+  },
+  async wirtgang() {
+    const b = await starte(false), s = await beimWirt(b, true); await leinwand(s); const ort = () => s.evaluate(() => { const e = (window as any).__figur('wirt').matrixWorld.elements; return [e[12], e[14]]; });
+    let v = await ort(); for (let i = 0; i < 60; i++) { await s.waitForTimeout(500); const n = await ort(); const d = Math.hypot(n[0]! - v[0]!, n[1]! - v[1]!); v = n; if (d > .25) break; }
+    await blicke(s, { wer: 'wirt', weg: [-.75, .08, .8], hoch: 1.5, ab: 1.9, fov: 30 }); await s.waitForTimeout(400); v = await ort(); await film(s, 'gehen', 6); const n = await ort(); melde('gegangen', Math.hypot(n[0]! - v[0]!, n[1]! - v[1]!).toFixed(1), 'm'); await b.close();
+  },
+  async wirtzeit() {
+    for (const art of ['nachher', 'vorher', 'vorher', 'nachher']) {
+      wirtalt = art === 'vorher'; const b = await starte(true), s = await beimWirt(b); await blicke(s, { wer: 'wirt', kopf: true, weg: [-.55, .05, 1], ab: .9, fov: 40 }); await s.waitForTimeout(4000);
+      const z: number[] = await s.evaluate(() => new Promise(ok => { const t: number[] = []; let v = performance.now(); const f = (n: number) => { t.push(n - v); v = n; if (t.length < 600) requestAnimationFrame(f); else ok(t.slice(1).sort((x, y) => x - y)); }; requestAnimationFrame(f); })); melde('Bildzeit am Wirt', art, 'Median', z[z.length >> 1]!.toFixed(2), 'ms, 95 %', z[Math.floor(z.length * .95)]!.toFixed(2), 'ms'); await b.close();
+    }
+    wirtalt = false;
   },
   /** Bildzeit derselben Gruppe je Kantenglättung, hin und zurück gemessen. */
   async kantenzeit() {

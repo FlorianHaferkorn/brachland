@@ -47,6 +47,8 @@ const naechstesBild = () => new Promise<void>(r => { requestAnimationFrame(() =>
 
 /** D929: Bilder, die in allen feinen Figuren gleich sind (`tests/bewohnerfein.test.ts` prüft das), liegen nur einmal auf der Karte. */
 export const GETEILTE_BILDER: ReadonlySet<string> = new Set(['Haarkarte']);
+/** Bilder mit Deckkraft. `bereiteBild` wirft sie weg, das Haar stünde als schwarze Platten da (D1226). `tests/bewohnerfein.test.ts` prüft die Dateien dagegen. */
+export const BILDER_MIT_DECKUNG: ReadonlySet<string> = new Set([...GETEILTE_BILDER, 'Haarfoto']);
 const geteilt = new Map<string, { bild: THREE.Texture; nutzer: number }>();
 const BILDER = ['map', 'normalMap', 'roughnessMap', 'alphaMap'] as const;
 export function teileBilder(m: THREE.MeshStandardMaterial): void {
@@ -118,7 +120,7 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
           for (const m of stoffe) teileBilder(m);
           s.fein = fein; // Ab hier räumt der Abbau oben mit auf.
           for (const t of new Set([...stoffe].flatMap(m => [...Object.values(m), ...lagenbilder(m)]).filter((t): t is THREE.Texture => t instanceof THREE.Texture && !!t.image))) {
-            const eigen = !GETEILTE_BILDER.has(t.name) && await bereiteBild(t);
+            const eigen = !BILDER_MIT_DECKUNG.has(t.name) && await bereiteBild(t);
             if (!await warte()) return;
             gl.initTexture(t);
             if (eigen) (t.source.data as ImageBitmap).close();

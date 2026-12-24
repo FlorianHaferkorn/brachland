@@ -277,6 +277,23 @@ function schmalereBrauen(basis: THREE.BufferGeometry): THREE.BufferGeometry {
 
 /** Hautzeichnung und Stoffabrieb verändern die Oberflächeneigenschaften vor der
  * PBR-Beleuchtung. Die Gestalten beziehen Licht, Schatten und Reflexe aus der Spielszene. */
+/**
+ * D1226: Glanz entlang der Strähne. Ein Haar ist ein Zylinder und spiegelt quer zu seiner Richtung, deshalb liegt der Glanz als
+ * Band über dem Kopf: ein schmaler Streif in Lichtfarbe, zur Wurzel versetzt, und ein breiterer in Haarfarbe zur Spitze hin
+ * (nach Kajiya/Kay und Marschner, vereinfacht). Jede Strähne versetzt das Band ein wenig, sonst stünde es als glatter Reif da.
+ */
+const STRICHGLANZ = `#include <lights_physical_pars_fragment>
+        vec3 haarStrich; float haarVersatz, haarHell;
+        float haarBand(const in vec3 t, const in vec3 h, const in float schaerfe) { float c = dot(t, h); return pow(max(0., 1. - c * c), schaerfe); }
+        void haarlicht(const in IncidentLight licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus) {
+          RE_Direct_Physical(licht, ort, n, blick, lack, stoff, aus);
+          vec3 h = normalize(licht.direction + blick);
+          float offen = clamp(dot(n, licht.direction) * .8 + .2, 0., 1.);
+          vec3 band = vec3(.035) * haarBand(normalize(haarStrich + n * (haarVersatz - .07)), h, 50.) + stoff.diffuseContribution * .2 * haarBand(normalize(haarStrich + n * (haarVersatz + .12)), h, 12.);
+          aus.directSpecular += licht.color * offen * haarHell * band;
+        }
+        #undef RE_Direct
+        #define RE_Direct haarlicht`;
 function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, kleid: THREE.Vector2 | null = null, oberflaeche = false, haar = false, brauenton: THREE.Color | null = null): void {
   if (ton) {
     const u = (mat.userData.haut ??= { value: ton.clone() }) as { value: THREE.Color };
@@ -285,7 +302,9 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   }
   if (brauenton) ((mat.userData.brauen ??= { value: new THREE.Color() }) as { value: THREE.Color }).value.copy(brauenton);
   const haut = !!ton;
-  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v9' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  /** D1226: Nur das Strähnenbild `Haarfoto` läuft auf jeder Karte von der Wurzel zur Spitze (`tools/haarfoto.mjs`), dort glänzt das Haar entlang der Strähne. */
+  const strich = haar && !!mat.alphaTest && mat.map?.name === 'Haarfoto';
+  const schluessel = haar ? (strich ? 'brachland-haar-strich-v1' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v9' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
@@ -325,6 +344,14 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
           material.specularColor *= ${karten};
           material.specularColorBlended *= ${karten};
           material.specularF90 *= ${karten};`);
+      if (strich) f = f.replace('#include <lights_physical_pars_fragment>', () => STRICHGLANZ).replace('#include <lights_physical_fragment>', () => `#include <lights_physical_fragment>
+          {
+            vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec2 ux = dFdx(vMapUv), uy = dFdy(vMapUv);
+            vec3 t = (py * ux.x - px * uy.x) * sign(ux.x * uy.y - uy.x * ux.y);
+            t -= normal * dot(t, normal); // Entlang der glatten Normalen: Jedes Kartenstück ist eben, sein eigener Knick stünde als Kachel im Glanz.
+            haarStrich = dot(t, t) > 0. ? normalize(t) : vec3(0.);
+            haarVersatz = .3 * (sampledDiffuseColor.g - .3); haarHell = smoothstep(.04, .5, sampledDiffuseColor.g);
+          }`);
     }
     if (kleid) {
       sh.uniforms.uKleiderwerte = { value: kleid };
