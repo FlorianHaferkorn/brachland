@@ -47,7 +47,7 @@ function spurAnlegen({ punkt, fov, materialzeit }) {
   const s = wurzel.getState();
   const pass = s.internal.subscribers.find(e => e.priority === 1);
   const spur = window.__ortsfilm = { punkt, zeit:30 };
-  s.internal.subscribe({current:()=>{ s.clock.elapsedTime = spur.zeit; }}, -2000, pass.store);
+  s.internal.subscribe({current:()=>{ s.clock.elapsedTime = spur.zeit; }}, -900, pass.store); // nach der Spieluhr (D1096, Rang −1000)
   s.internal.subscribe({current:()=>{
     const [x,y,z,a,b,c] = spur.punkt;
     const k = s.camera;

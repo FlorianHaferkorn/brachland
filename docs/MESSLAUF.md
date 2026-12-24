@@ -4420,7 +4420,50 @@ sie mit `rechneHimmel` für klare Luft (Dunstdicke 0,12, Sonne 42,3° hoch), im 
 
 - Der Schalter ändert nur den Mittagsschlüssel. 8, 9:20 und 18 Uhr bleiben gleich, dazwischen wird wie bisher gemischt.
 - Benannte Abweichung (D398): Wirklich reichte die Sicht über 30 km. Hier verdeckt der Dunst nach 2,4 km den Weltrand.
-- Offen: Bildpaare, Vergleich mit dem Zielbild, Film, Bildzeit, Fahlmoos.
+- Bildpaare: `.cache/bilder/D1068/` und `D1070/` (Fichten am Bach, Wiese über der Felsmulde, Felsmulde, Dorf). Fortsetzung in D1070 und D1071.
+
+### D1070 — Himmelsverlauf und Licht vom Boden
+24.12.2026, Teil von `?klarluft=1`. Der Himmel blieb auch weiter oben grau. Ursache war der gemalte Verlauf der Himmelskugel (Wurzel aus der
+Höhe), nicht Wolken, Tonwertkurve oder Abgleich. Neu fällt jeder Farbkanal für sich ab, `exp(-k · sin Höhe)` mit k = 6 / 4 / 2,25; der Test
+vergleicht mit `rechneHimmel`.
+
+| Farbsättigung über dem Horizont | 5° | 10° | 20° | 45° |
+|---|---:|---:|---:|---:|
+| gemalter Verlauf | 5 % | 8 % | 13 % | 26 % |
+| neu | 11 % | 19 % | 32 % | 41 % |
+| gerechnete klare Luft | 12 % | 21 % | 32 % | 43 % |
+
+Das Licht von unten nimmt an, dass ein Viertel des Umkreises in der Sonne liegt und die Wiese 22 % zurückwirft (`#4e5a3d`). Im Kronenschatten
+passt das, auf offener Wiese wäre es mehr (Setzung).
+
+### D1071 — Laub lässt Himmelslicht durch
+24.12.2026, `?laubhimmel=1`, Vorgabe aus. Der Durchlass zog dem Fülllicht bis zu 45 % ab, gab auf der Rückseite aber nur Sonnenlicht zurück
+(Fund von `welt`). Jetzt kommt dort auch das Himmelslicht der Gegenseite an. Leuchtdichte im Bild, Median, Fichten am Bach um 12:29:
+
+| Fassung | Weg | Gras | Figur | Kronen | Kronen fast schwarz (< 0,005) |
+|---|---:|---:|---:|---:|---:|
+| heute | 0,018 | 0,025 | 0,003 | 0,003 | 67 % |
+| klare Luft | 0,028 | 0,039 | 0,004 | 0,004 | 59 % |
+| klare Luft und Laubdurchlass | 0,028 | 0,039 | 0,004 | 0,008 | 28 % |
+
+- Um 8, 9:33 und 18 Uhr ändern sich an der Felsmulde höchstens 0,3 % der Bildpunkte um mehr als 8 von 255, an der Wiese 1,6 %. Unter den Fichten
+  sind es um 9:33 rund 25 %, dort hellt das Laub auf. Der Wind bewegt sich zwischen den Aufnahmen, die Zahlen sind Obergrenzen.
+- Weg und Figur bleiben dunkel. Dort wirken Belichtung und Verdeckung, das folgt als eigenes Paket (D1072).
+
+**Kosten beider Schalter zusammen** (D1061, Mittag, je zwei Läufe im Wechsel, Akku 76 %, CPU zu 24 bis 75 % belegt, dabei 0,8 bis 2,6 GB ausgelagert):
+
+| Strecke | Fassung | Mittel B/s | p95 ms | längstes Bild ms |
+|---|---|---:|---:|---:|
+| Felsmulde | heute | 35,8 / 33,3 | 34,9 / 35,3 | 67 / 231 |
+| Felsmulde | klar | 35,7 / 36,3 | 34,9 / 34,9 | 99 / 117 |
+| Bach | heute | 28,8 / 29,6 | 50,0 / 50,0 | 52 / 52 |
+| Bach | klar | 29,6 / 29,5 | 49,9 / 49,9 | 52 / 51 |
+
+- Kein messbarer Unterschied. Der zweite Lauf „heute" an der Felsmulde lief unter Fremdlast (75 %) und zählt nur eingeschränkt.
+- Abnahme der Felsmulde (D459) vor und nach `laubhimmel`: beide Male bestanden, alle Werte bis auf 0,2 Prozentpunkte gleich.
+- Film Felsmulde, 601 Bilder: kein Zittern, größter Helligkeitssprung von Bild zu Bild 1,5 von 255 beim Eintritt unter die Bäume. Die Kamera
+  schaut dort nach unten, der Himmel ist kaum im Bild.
+- Nicht geprüft: Himmel in Bewegung, Fahlmoos am Mittag, Abgleich mit dem Zielbild bei klarer Luft.
 
 ## D1069 — Rückschritt bei der Magd
 24.12.2026, Messfall `gespraechzeit` in `tools/mess/magdprobe.ts`, `klartag`, Median in ms, Hin- und Rückweg im Wechsel.

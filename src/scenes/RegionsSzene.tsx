@@ -565,6 +565,7 @@ export function stimmungBei(zeit: number): Stimmung {
     himmelAnteil: z(A.himmelAnteil ?? 0.7, B.himmelAnteil ?? 0.7),
     // D746: Ohne eigenen Wert auf beiden Seiten bleibt die Vorgabe des Himmels.
     wolken: A.wolken === undefined && B.wolken === undefined ? undefined : z(A.wolken ?? WOLKEN_VORGABE, B.wolken ?? WOLKEN_VORGABE),
+    klarverlauf: z(A.klarverlauf ?? 0, B.klarverlauf ?? 0),
     // D368: die Luft wandert mit (nur `?himmel=physik` liest sie).
     atmosphaere: mischeAtmosphaere(A.atmosphaere ?? ATMOSPHAERE_VORGABE, B.atmosphaere ?? ATMOSPHAERE_VORGABE, f),
   };
@@ -3191,7 +3192,7 @@ function HimmelLicht({ s }: { s: Stimmung }) {
   useEffect(() => {
     const werte = {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-      sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken,
+      sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
       atmosphaere: s.atmosphaere,
     };
     const himmel = baueHimmel(werte);
@@ -4451,13 +4452,13 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
 
   const himmel = useMemo(() => baueHimmel({
     zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-    sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken,
+    sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
     atmosphaere: s.atmosphaere,
   }, ortsfoto), [s, ortsfoto]);
   useEffect(() => {
     setzeHimmel(himmel, {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-      sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken,
+      sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
     });
   }, [himmel, s]);
 

@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 
 export const SPURARTEN = ['toplevel', 'gpu', 'gpu.angle', 'gpu.service', 'v8', 'devtools.timeline', 'blink.user_timing', 'disabled-by-default-gpu.service'];
 
-/** Im Browser: zählt je Bild und meldet lange Bilder samt den zwei davor (die Grafikkarte hinkt bis zu zwei Bilder nach). */
+/** Im Browser: zählt je Bild und meldet lange Bilder samt den fünf davor (die Grafikkarte hinkt einige Bilder nach). */
 export function rucklerspur(grenze = 90) {
   let wurzel; window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
   const s = wurzel.getState(), gl = s.gl.getContext(), info = s.gl.info, faelle = window.__ruckler = [];
@@ -26,16 +26,18 @@ export function rucklerspur(grenze = 90) {
   gl.useProgram = function (p) { programm = p; return nutze.call(gl, p); };
   gl.bindFramebuffer = function (a, f) { if (a !== gl.READ_FRAMEBUFFER) ziel = f; return binde.call(gl, a, f); };
   // Metal baut je Eckpunktformat und Farbmaske eine eigene Pipeline, auch bei bekanntem Programm.
-  const formate = new WeakMap(), grund = {}; let vao = grund, maske = 'tttt';
+  const formate = new WeakMap(), grund = {}; let vao = grund, maske = 'tttt', misch = '', tiefe = 't';
   const format = () => { let f = formate.get(vao); if (!f) formate.set(vao, f = {}); return f; };
   for (const [name, setze] of [['bindVertexArray', v => { vao = v ?? grund; }], ['colorMask', (...b) => { maske = b.map(x => x ? 't' : 'f').join(''); }],
+    // Auch Mischfunktion, Tiefenschreiben und Zeichenart gehören zur Pipeline.
+    ['blendFuncSeparate', (...b) => { misch = b.join('/'); }], ['blendFunc', (...b) => { misch = b.join('/'); }], ['depthMask', x => { tiefe = x ? 't' : 'f'; }],
     ['vertexAttribPointer', (i, g, a, n, s) => { (format()[i] ??= {}).p = `${g}:${a}${n ? 'n' : ''}:${s}`; }], ['vertexAttribIPointer', (i, g, a, s) => { (format()[i] ??= {}).p = `i${g}:${a}:${s}`; }],
     ['enableVertexAttribArray', i => { (format()[i] ??= {}).an = 1; }], ['disableVertexAttribArray', i => { (format()[i] ??= {}).an = 0; }], ['vertexAttribDivisor', (i, d) => { (format()[i] ??= {}).d = d; }]]) {
     const f = gl[name]; gl[name] = function (...a) { setze(...a); return f.apply(gl, a); }; }
   const layout = () => Object.entries(format()).filter(([, e]) => e.an).map(([i, e]) => `${i}=${e.p}/${e.d ?? 0}`).join(' ');
   const nummern = new WeakMap(); let nr = 0; const zahl = o => { if (!o) return 0; if (!nummern.has(o)) nummern.set(o, ++nr); return nummern.get(o); };
   for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = gl[name]; gl[name] = function (...a) {
-    if (programm) { const k = `${zahl(ziel)}${gl.isEnabled(gl.BLEND) ? 'm' : '-'}${maske} ${layout()}`; let s = gepaart.get(programm); if (!s) gepaart.set(programm, s = new Set()); if (!s.has(k)) { s.add(k); const q = info.programs.find(e => e.program === programm); jetzt.erst.push(`${q?.name || q?.type || '?'} ${q?.cacheKey.slice(-50) ?? ''} Ziel ${k} ${a[1]}`); } }
+    if (programm) { const k = `${zahl(ziel)}${gl.isEnabled(gl.BLEND) ? 'm' + misch : '-'}${maske}${gl.isEnabled(gl.SAMPLE_ALPHA_TO_COVERAGE) ? 'd' : ''}${tiefe} ${a[0]} ${layout()}`; let s = gepaart.get(programm); if (!s) gepaart.set(programm, s = new Set()); if (!s.has(k)) { s.add(k); const q = info.programs.find(e => e.program === programm); jetzt.erst.push(`${q?.name || q?.type || '?'} ${q?.cacheKey.slice(-50) ?? ''} Ziel ${k} ${a[1]}`); } }
     return f.apply(gl, a); }; }
   const umhuellt = new WeakSet();
   const umhuelle = () => { for (const e of s.internal.subscribers) { if (umhuellt.has(e.ref)) continue; const ref = e.ref;
@@ -45,8 +47,8 @@ export function rucklerspur(grenze = 90) {
     const t = performance.now(), ms = t - davor;
     Object.assign(jetzt, { ms, x: s.camera.position.x, z: s.camera.position.z, neuTex: info.memory.textures - jetzt.texturen, neuGeo: info.memory.geometries - jetzt.geometrien, neuProg: info.programs.length - jetzt.programme });
     letzte.push(jetzt);
-    if (ms > grenze) { performance.measure('ruckler', { start: davor, end: t }); faelle.push(letzte.slice(-3)); }
-    if (letzte.length > 3) letzte.shift();
+    if (ms > grenze) { performance.measure('ruckler', { start: davor, end: t }); faelle.push(letzte.slice(-6)); }
+    if (letzte.length > 6) letzte.shift();
     jetzt = leer(); davor = t; umhuelle(); requestAnimationFrame(takt);
   };
   umhuelle(); requestAnimationFrame(takt);

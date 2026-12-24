@@ -39,7 +39,7 @@
  *   Bildpunkte. Beide Fassungen zeigen so denselben Weg bei ihrer eigenen Bildrate; über das Tempo sagt der Film nichts.
  * Immer über m1-sperre.sh starten; --strecke teilt lange Reihen auf, damit die Sperre kurz bleibt. */
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 import { playwright, messSpeicher, strom, stromText } from './pw.mjs';
@@ -70,7 +70,7 @@ export const STRECKEN = {
 const { values: w } = parseArgs({ options: {
   port: { type: 'string', default: '4181' }, strecke: { type: 'string', multiple: true }, variante: { type: 'string', multiple: true },
   dichte: { type: 'string', default: '2' }, laeufe: { type: 'string', default: '1' }, vorlauf: { type: 'string', default: '20' }, dauer: { type: 'string', default: '20' },
-  spieler: { type: 'boolean' }, skelette: { type: 'boolean' }, zerlege: { type: 'boolean' }, kurz: { type: 'boolean' }, probe: { type: 'boolean' }, ab: { type: 'string', default: '0' }, gedeckelt: { type: 'boolean' }, fenster: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, sonde: { type: 'boolean' }, fest: { type: 'boolean' }, ersatz: { type: 'string' }, film: { type: 'string' }, ruckler: { type: 'string' }, kalt: { type: 'boolean' }, windstill: { type: 'boolean' }, wahrheit: { type: 'boolean' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
+  spieler: { type: 'boolean' }, speicher: { type: 'boolean' }, skelette: { type: 'boolean' }, zerlege: { type: 'boolean' }, kurz: { type: 'boolean' }, probe: { type: 'boolean' }, ab: { type: 'string', default: '0' }, gedeckelt: { type: 'boolean' }, fenster: { type: 'boolean' }, bilder: { type: 'string' }, json: { type: 'string' }, profil: { type: 'boolean' }, durchsicht: { type: 'boolean' }, stand: { type: 'boolean' }, rang: { type: 'boolean' }, sonde: { type: 'boolean' }, fest: { type: 'boolean' }, ersatz: { type: 'string' }, film: { type: 'string' }, ruckler: { type: 'string' }, kalt: { type: 'boolean' }, windstill: { type: 'boolean' }, wahrheit: { type: 'boolean' }, flimmer: { type: 'boolean' }, boden: { type: 'boolean', default: false }, geometrie: { type: 'boolean' }, gruppen: { type: 'string', default: '0' }, bau: { type: 'string', default: 'dist' },
 } });
 const namen = w.strecke ?? Object.keys(STRECKEN);
 for (const n of namen) if (!STRECKEN[n]) throw Error('Unbekannte Strecke ' + n);
@@ -96,6 +96,22 @@ async function ruhig(grenze) {
     if (neu !== alt) { alt = neu; seit = performance.now(); } else if (performance.now() - seit > 3000) return;
     await new Promise(f => setTimeout(f, 200));
   }
+}
+
+/** D1109: Speicher von Seite und Grafikprozess in MiB, wie ihn die Aktivitätsanzeige zählt (samt ausgelagertem Teil). `top` kostet Rechenzeit, deshalb nie während des Laufs. */
+async function prozessspeicher() {
+  const sys = await browser.newBrowserCDPSession(), aus = { renderer: 0, GPU: 0 };
+  const { processInfo } = await sys.send('SystemInfo.getProcessInfo'); await sys.detach();
+  const art = new Map(processInfo.map(p => [String(p.id), p.type]));
+  const text = await new Promise(f => execFile('top', ['-l', '1', '-stats', 'pid,mem', ...[...art].filter(([, a]) => a in aus).flatMap(([id]) => ['-pid', id])], { encoding: 'utf8' }, (_, t) => f(t ?? '')));
+  for (const m of text.matchAll(/^(\d+)\S*\s+(\d+)([KMG])/gm)) { const a = art.get(m[1]); if (a in aus) aus[a] += Number(m[2]) * { K: 1 / 1024, M: 1, G: 1024 }[m[3]]; }
+  return aus;
+}
+/** Höchstwerte alle 2 s, bis `halt` gerufen wird. */
+function speicherwacht() {
+  const hoch = { renderer: 0, GPU: 0, beide: 0 }; let offen = true;
+  const lauf = (async () => { while (offen) { const p = await prozessspeicher().catch(() => null); if (p) { hoch.renderer = Math.max(hoch.renderer, p.renderer); hoch.GPU = Math.max(hoch.GPU, p.GPU); hoch.beide = Math.max(hoch.beide, p.renderer + p.GPU); } await new Promise(f => setTimeout(f, 2000)); } })();
+  return async () => { offen = false; await lauf; return hoch; };
 }
 
 /** Anteil der CPU-Zeit aller Kerne, die zwischen zwei Ablesungen belegt war. Fremdlast verfälscht jeden Lauf. */
@@ -630,10 +646,12 @@ async function lauf(name, zusatz, bild, variante = '') {
     seite.on('console', m => { if (m.type() === 'error' && !/favicon\.ico$/.test(m.location().url)) fehler.push(m.text()); });
     if (w.zerlege) seite.on('console', m => { if (m.text().startsWith('§')) appendFileSync((w.json ?? '.cache/zerlege.json').replace(/\.json$/, '.roh.txt'), m.text() + '\n'); });
     const adresse = `http://127.0.0.1:${w.port}/?region=${region}&absetzen=${a.join(',')},${blick * 180 / Math.PI}&zeit=.26${zusatz}`;
+    const halt = w.speicher ? speicherwacht() : null;
     await seite.goto(adresse, { waitUntil: 'domcontentloaded' });
     await seite.waitForFunction(() => window.__szene && document.body.textContent.includes('Ladezeit'), null, { timeout: 150000 });
     const ladezeit = Number((await seite.evaluate(() => /Ladezeit ([\d.]+) s/.exec(document.body.textContent)?.[1])) ?? NaN);
     await seite.evaluate(ruhig, vorlauf);
+    const spitze = halt ? await halt() : null, stand = halt ? await prozessspeicher() : null;
     const aniso = /[&?]messaniso=(\d+)/.exec(zusatz)?.[1];
     if (aniso) await seite.evaluate(n => { let wurzel; const karten = new Set(); window.__szene.traverse(o => { wurzel ??= o.__r3f?.root; });
       const { gl } = wurzel.getState(); window.__szene.traverse(o => { for (const m of [].concat(o.material ?? [])) for (const [k, u] of Object.entries(gl.properties.get(m).uniforms ?? {}))
@@ -688,7 +706,7 @@ async function lauf(name, zusatz, bild, variante = '') {
     if (w.ruckler) { mkdirSync(w.ruckler, { recursive: true }); await seite.evaluate(rucklerspur); await browser.startTracing(seite, { categories: SPURARTEN }); }
     const vorher = kerne(), lagerVorher = auslagerung(), losgelaufen = await seite.evaluate(() => performance.now());
     const route = await laufeSpielweg(seite, 65000);
-    const last = belegt(vorher, kerne()), lager = auslagerung().map((n, i) => Math.round(n - lagerVorher[i]));
+    const last = belegt(vorher, kerne()), danach = halt ? await prozessspeicher() : null, lager = auslagerung().map((n, i) => Math.round(n - lagerVorher[i]));
     if (w.ruckler) { const datei = `${w.ruckler}/${name}-${variante}-spur.json`; writeFileSync(datei, await browser.stopTracing());
       const faelle = await seite.evaluate(() => window.__ruckler); writeFileSync(datei.replace('spur', 'seite'), JSON.stringify(faelle));
       console.log(berichteSeite(faelle).join('\n')); console.log(werteSpurAus(datei).join('\n')); }
@@ -702,6 +720,7 @@ async function lauf(name, zusatz, bild, variante = '') {
     const dt = route.bilder.slice(1).map(([t], i) => t - route.bilder[i][0]).filter(x => x > 0);
     const z = bildzeiten(dt, 100), meter = route.bilder.slice(1).reduce((n, [, x, y], i) => n + Math.hypot(x - route.bilder[i][1], y - route.bilder[i][2]), 0);
     const mitte = l => [...l].sort((p, q) => p - q)[l.length >> 1];
+    if (halt) { const z = p => `${p.renderer.toFixed(0)} + ${p.GPU.toFixed(0)}`; console.log(`  ${variante}: Speicher Seite + Grafik in MiB: beim Laden höchstens ${z(spitze)} (zusammen ${spitze.beide.toFixed(0)}), geladen ${z(stand)}, nach dem Lauf ${z(danach)}`); }
     return { strecke: name, ladezeit, losgelaufen, auftritte, dichte, last, lager, puffer: m.puffer, meter, medianFps: 1000 / z.medianMs, mittelFps: z.fps, p95Ms: z.p95Ms, p99Ms: z.p99Ms, maxMs: z.maxMs,
       ueber50: z.ueber50ms, bilder: z.bilder, cpuMs: mitte(m.cpu), aufrufe: mitte(m.zahlen.map(e => e[0])), dreiecke: mitte(m.zahlen.map(e => e[1])),
       programme: m.neu, haenger: dt.map((ms, i) => [i, ms]).filter(([, ms]) => ms > 25).map(([i, ms]) => ({ ms: +ms.toFixed(1), x: +route.bilder[i + 1][1].toFixed(1), z: +route.bilder[i + 1][2].toFixed(1) })) };

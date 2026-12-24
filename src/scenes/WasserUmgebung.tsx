@@ -86,15 +86,15 @@ export function WasserUmgebung({ werte, children }: { werte: HimmelWerte; childr
       puffer.freigeben();
     };
   }, [gl]);
-  const { zenit, horizont, dunst, sonne, sonnenstand: [x, y, z], scheibe, hof, wolken, atmosphaere } = werte;
+  const { zenit, horizont, dunst, sonne, sonnenstand: [x, y, z], scheibe, hof, wolken, klarverlauf, atmosphaere } = werte;
   useEffect(() => {
     const puffer = aufnahme.current;
     const ziel = baueWasserUmgebung(gl, {
-      zenit, horizont, dunst, sonne, sonnenstand: [x, y, z], scheibe, hof, wolken, atmosphaere,
+      zenit, horizont, dunst, sonne, sonnenstand: [x, y, z], scheibe, hof, wolken, klarverlauf, atmosphaere,
     }, puffer);
     setzeTextur(ziel.texture);
     if (!puffer) return () => ziel.dispose();
-  }, [gl, zenit, horizont, dunst, sonne, x, y, z, scheibe, hof, wolken, atmosphaere]);
+  }, [gl, zenit, horizont, dunst, sonne, x, y, z, scheibe, hof, wolken, klarverlauf, atmosphaere]);
   return <WasserHimmel.Provider value={textur}>{children}</WasserHimmel.Provider>;
 }
 
