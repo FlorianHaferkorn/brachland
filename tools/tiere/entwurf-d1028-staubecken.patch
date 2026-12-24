@@ -1,0 +1,850 @@
+D1028, Entwurf: Staubecken des Flussvaters am Stauwehr. Stand 24.12.2026, angehalten auf Anweisung der Leitung.
+Nicht ins Spiel eingebunden. Anwenden im Wurzelordner auf Commit 93ef032: git apply tools/tiere/entwurf-d1028-staubecken.patch
+Der Schalter heisst dann ?staubecken=1, Vorgabe aus. Ohne ihn sind Höhe, Wassertiefe, Nässe und Laufhöhe im Raster von 0,5 m
+(x 1015 bis 1170, z 830 bis 905), dazu Wege und Bachbänder, bitgleich zum Stand davor.
+
+Lage: Pegel 43,585 aus `flutlinie`, Riegel aus Treibholz bei x 1094 über beide Arme (z 846 bis 870), Rinne um 1075 / 866,2,
+Wendekolk 5 m Radius um 1075,2 / 861,9, Kiesbank an der linken Flanke. Gerechnet: 540 m² Wasser, 178 m³ Aushub,
+höchste Uferwand 1,00 m, kein Weg und kein Haus im Becken.
+
+Was fehlt:
+1. tests/staubecken.test.ts besteht 10 von 11. Offen ist „Unberührt“: `umfasst` in staubecken.ts prüft nur die Mitte jeder
+   Meterzelle. Am Rand des Südzulaufs (1057 / 882) ändert sich der Boden um 0,7 mm, obwohl die Stelle als ausserhalb gilt.
+2. Ein Bildlauf mit dem Schalter wurde am Zugang (1078,5 / 876,5) in 90 s nicht fertig. Ursache ungeklärt, im Spiel hat es
+   noch niemand gesehen. Auf der Messstrecke `wehr` lief es.
+3. Kosten nur aus einem Lauf je Fassung auf der Strecke `wehr`: aus 32,6, an 33,6 Bilder je Sekunde im Mittel. Ob das Becken
+   dabei im Blick lag, ist nicht geprüft. Grafikspeicher nicht gemessen.
+4. Kein Zustand nach `talwandel` (leerer Stau), kein Geröll, keine Wurzelteller, keine Schlickfarbe.
+5. In den Wendekolk schwimmt er noch nicht. Bildpaare unter `klartag` fehlen.
+
+diff --git a/content/_INDEX.md b/content/_INDEX.md
+index aedc379..063a522 100644
+--- a/content/_INDEX.md
++++ b/content/_INDEX.md
+@@ -56,6 +56,7 @@ owns: *.json
+ | `stauwehr-stroemung.json` | Lage und Ausdehnung der beiden angeströmten Wasserblöcke, Bachrichtungen am Stauwehr. |
+ | `stauwehr-baeume.json` | D745: Baumstandorte (Ost, Süd, Höhe des alten Holzes in Metern), gelichtete Stämme und Farnhorste am Stauwehr. Seit D749 die einzige Quelle, der alte Blender-Wald ist aus der GLB entfernt. |
+ | `stauwehr-wald.json` | D531: Gruppen aus Findlingen, Totholz und Farn am Stauwehr, jeweils mit Spielkoordinate, Modellvariante, Drehung und Maßstab. |
++| `staubecken.json` | D1028: Masse des Staubeckens am Stauwehr in Spielmetern: Umriss, Zuläufe, Riegel mit Scharten, Rinne, Kiesbank und Wendekolk. Der Pegel steht nicht hier, er kommt aus `flutlinie` in `regions/oental.json`. |
+ | `milbinger-substanz.json` | D347: Gartensäume entlang der im DOP20 erkennbaren Pflanzstreifen und örtliche Verfallsstufen der LoD2-Häuser. Dachschäden und Relikte gehören zur Spielwelt. |
+ | `massstab.json` | D352: reale Referenzmaße mit Quelle (Efeublatt, Figur, Bordhöhe, Baumhöhen), Schema `MassReferenz`; `../tools/massstab.ts` prüft die gebaute Geometrie dagegen, `../src/world/hausbewuchs.ts` liest die Efeugrösse daraus. Neue Zeile: Spanne, Quelle, `belegt`. |
+ | `aufgabe.json` | D426: Menschen geben beim ersten Haltungsbruch auf — Rückzug 0,8 m/s (Rückwärtsgehen), bis 5 m vom Rand der Spielerin, nach 6 s ab dem Bruch gehen sie (verschont); bis dahin kann sie ihn noch töten. Schema `AufgabeDaten`, gelesen von `../src/kampf/echtzeit.ts`. Wer nicht aufgibt, trägt `mensch.gibtAuf: false` in `gegner/*.json` (Standard: Menschen geben auf, Tiere nie). Arbeitswerte, nicht am M1 gespielt |
+diff --git a/content/staubecken.json b/content/staubecken.json
+new file mode 100644
+index 0000000..0c572af
+--- /dev/null
++++ b/content/staubecken.json
+@@ -0,0 +1,20 @@
++{
++  "grundlage": "D1028. Spielmeter, x nach Osten, z nach Süden. Der Pegel kommt aus `flutlinie` in regions/oental.json. Umriss aus der Flutung des Höhenfelds bei diesem Pegel, rund 1,3 m ausserhalb der Wasserlinie; die Masse von Rinne und Kolk aus Tiefgang und Länge des Flussvaters.",
++  "umriss": [
++    [1083.5, 847.5], [1086.5, 847.5], [1088.5, 849], [1096, 849], [1096, 868.5], [1089.5, 869], [1086, 870.5], [1084, 870], [1082, 871.5],
++    [1079.5, 872], [1079, 873], [1077.5, 873], [1077, 874], [1074, 874.5], [1073.5, 875.5], [1070.5, 875], [1067.5, 877.5], [1066, 877.5],
++    [1062.5, 879.5], [1059, 880], [1058.5, 876], [1057, 876], [1056, 874.5], [1056.5, 872], [1061.5, 867.5], [1066, 867.5], [1066.5, 859],
++    [1069, 855], [1073, 853], [1077, 853], [1077.5, 851.5], [1081.5, 852.5], [1081.5, 848.5]
++  ],
++  "zulauf": { "sued": 1059.4, "nord": 1082.6 },
++  "damm": {
++    "linie": [[1094, 870], [1094, 846]], "krone": 0.35, "halb": 0.55, "vorn": 1.3, "hinten": 2.2,
++    "scharten": [
++      { "ort": [1094, 863.3], "nord": false, "halb": 0.8, "tiefe": 0.5 },
++      { "ort": [1094, 851.9], "nord": true, "halb": 0.8, "tiefe": 0.5 }
++    ]
++  },
++  "rinne": { "von": [1068.3, 869.3], "bis": [1081.7, 863.1], "tiefe": 2.2, "sohle": 0.7, "hang": 4.8, "kante": 1.75 },
++  "bank": { "seite": 1, "breit": 5.4, "tief": 0.27, "flach": -0.04, "vor": 0, "hinter": -2 },
++  "wende": { "ort": [1075.2, 861.9], "radius": 5.1, "tiefe": 1.25, "saum": 3 }
++}
+diff --git a/package.json b/package.json
+index 27e61dc..bc414a6 100644
+--- a/package.json
++++ b/package.json
+@@ -23,7 +23,7 @@
+     "quality": "tsx tools/quality.ts",
+     "last": "tsx tools/lastcheck.ts",
+     "vorkommen": "tsx tools/vorkommencheck.ts",
+-    "test": "tsx tests/battle.test.ts && tsx tests/echtzeit.test.ts && tsx tests/waffenclips.test.ts && tsx tests/waffenmodelle.test.ts && tsx tests/axtgriff.test.ts && tsx tests/clipguete.test.ts && tsx tests/heldmaterial.test.ts && tsx tests/kampfbot.test.ts D171 && tsx tests/kampfbot.test.ts D407 && tsx tests/kampfprotokoll.test.ts && tsx tests/reinigen.test.ts && tsx tests/markengriff.test.ts && tsx tests/aufgabe.test.ts && tsx tests/schmiede.test.ts && tsx tests/peilung.test.ts && tsx tests/sichtlinie.test.ts && tsx tests/tonwert.test.ts && tsx tests/nebel.test.ts && tsx tests/staemme.test.ts && tsx tests/wehrwald.test.ts && node tests/wehrspur.test.mjs && tsx tests/wehrbett.test.ts && tsx tests/wehrbett.test.ts --welt && tsx tests/wehrwald.test.ts --welt && tsx tests/seggen.test.ts && tsx tests/uferholz.test.ts stauwehr && tsx tests/uferholz.test.ts oental && tsx tests/uferholz.test.ts fahlmoos && tsx tests/kies.test.ts && tsx tests/roehricht.test.ts && tsx tests/bachbett.test.ts && tsx tests/bachbett.test.ts fahlmoos && tsx tests/fenstertiefe.test.ts && tsx tests/hausfront.test.ts && tsx tests/hauspom.test.ts && tsx tests/bodenpom.test.ts && tsx tests/volumennebel.test.ts && tsx tests/wandlage.test.ts && tsx tests/referenzhaus.test.ts && tsx tests/hofhaeuser.test.ts && tsx tests/hausindex.test.ts && tsx tests/kachelgruppen.test.ts && tsx tests/spiegelausschnitt.test.ts && tsx tests/spiegelschatten.test.ts && tsx tests/hausspar.test.ts && tsx tests/laubenkasten.test.ts && tsx tests/hofbodenintegration.test.ts && tsx tests/hofbodenkontakt.test.ts && tsx tests/hofboden.test.ts && tsx tests/hofsockel.test.ts && tsx tests/strassenquerschnitt.test.ts && tsx tests/strassenwuchs.test.ts && tsx tests/fernring.test.ts && tsx tests/efeuwuchs.test.ts && tsx tests/streukarten.test.ts && tsx tests/atmosphaere.test.ts && tsx tests/bodenpflanzen.test.ts && tsx tests/hofbau.test.ts && tsx tests/hoftrittplatten.test.ts && tsx tests/hofplatz.test.ts && tsx tests/hofgruen.test.ts && tsx tests/grasreihen.test.mjs && tsx tests/grasreihen.test.mjs stauwehr && tsx tests/hofstrauch.test.ts && tsx tests/fortschritt.test.ts && tsx tests/ausdauer.test.ts && tsx tests/auftraege.test.ts && tsx tests/oental-frueher-sieg.test.ts && tsx tests/wanderfiguren.test.ts && tsx tests/notizbuch.test.ts && tsx tests/oekonomie.test.ts && tsx tests/baukasten.test.ts && tsx tests/gewicht.test.ts && tsx tests/trefferwucht.test.ts && tsx tests/figurlaufzeit.test.ts && tsx tests/niederlage.test.ts && tsx tests/gegnerbewegung.test.ts && tsx tests/gangclips.test.ts && tsx tests/kampfton.test.ts && tsx tests/geraete.test.ts && tsx tests/strecken.test.ts && tsx tests/lehrstrecke-einstieg.test.ts && tsx tests/fundtextEingabe.test.ts && tsx tests/reiten.test.ts && tsx tests/zustaende.test.ts && tsx tests/gleiten.test.ts && tsx tests/bewegung.test.ts && tsx tests/siedlung.test.ts && tsx tests/menue.test.ts && tsx tests/speicherformat.test.ts && tsx tests/speicherersatz-abbruch.test.ts && tsx tests/reviere.test.ts && tsx tests/einstellungen.test.ts && tsx tests/blickneigung.test.ts && node --import tsx --test tests/altstaende.test.mjs tests/endwirt-abnahme.test.mjs && tsx tests/eingabe.test.ts && tsx tests/ortsEingabe.test.ts && tsx tests/reiseEingabe.test.ts && tsx tests/regentenEingabe.test.ts && tsx tests/regentenPad.test.ts && tsx tests/aufwachdialog.test.ts && tsx tests/kampfabschluss.test.ts && tsx tests/kampfabschluss-einbau.test.ts && tsx tests/bewohnerzeichen.test.ts && node --import tsx --test tests/positionsschreibung-platzwechsel.test.ts && node --import tsx --test tests/mooruebergang.test.ts && node --import tsx --test tests/torfstadel-wandel.test.ts && node --import tsx --test tests/spiegelland-weg.test.ts && node --import tsx --test tests/weidensicht.test.ts tests/kampfsicht.test.ts tests/bodenzeichen.test.ts tests/szenenkoerper.test.ts tests/tragebeine.test.ts && node --import tsx --test --experimental-test-isolation=none tests/wehrkampf.test.ts tests/wehrfang.test.ts tests/oental-antritt.test.ts tests/pegellatte.test.ts && node --import tsx --test tests/wehrfang-anschluss.test.mjs && node --import tsx --test tests/regionsstand-wiederaufnahme.test.ts && node --import tsx --test tests/werkstor-heimkehr.test.ts && node --import tsx --test tests/kampfmenue-eingabe.test.ts && node --import tsx --test tests/wehrblock.test.ts && node --import tsx --test --experimental-test-isolation=none tests/moorabschluss.test.ts tests/fahlmoos-ressourcen.test.ts tests/moorbegegnung.test.mjs tests/moorweg.test.mjs tests/moorfang.test.ts tests/wildrueckzug.test.ts && node --import tsx --test tests/spiegelland-bruecke.test.ts && node --import tsx --test tests/wildrueckzug-abschluss.test.ts && node --import tsx --test tests/offline-weltdaten.test.ts && node --import tsx --test tests/heldeditor-eingabe.test.ts && node --import tsx --test tests/fahlmoos-rueckkehr-wegtext.test.ts && node --import tsx --test tests/gamepad-wechsel.test.ts && node --import tsx --test tests/spiegelland-anschluss.test.ts && node tests/wehrpause.test.mjs && node --import tsx --test tests/fahlmoos-nordhang-eiprobe.test.ts && node tests/wehrdialog.test.mjs && node --import tsx --test tests/spiegelland-wegprobe.test.ts && node --import tsx --test tests/wehr-rastabbruch.test.ts && node --import tsx --test tests/bote-nach-fahlmoos.test.ts && node --import tsx --test tests/spiegelland-terrain.test.ts && node --import tsx --test tests/brutgelege.test.ts && tsx tests/oental-wegtext.test.ts && tsx tests/fahlmoos-einstieg.test.ts && tsx tests/fahlmoos-wegtext.test.ts && tsx tests/oental-probenstand.test.ts && tsx tests/vorkommen-region.test.ts && node tests/spielweg.test.mjs && node tests/torfspur.test.mjs && tsx tests/fahlmoos-heilweg.test.ts && tsx tests/fahlmoos-rueckmeldung.test.ts && tsx tests/fahlmoos-kapitelweg.test.ts && tsx tests/auftragspeilung.test.ts && tsx tests/myzelmolch-reinigung.test.ts && tsx tests/absetzbecken.test.ts && tsx tests/schwimmpose.test.ts && node tests/hofaufnahme.test.mjs && tsx tests/fahlmoos-molchauftrag.test.ts && node tests/hofspur.test.mjs && tsx tests/regentenfortschritt.test.ts && tsx tests/regentenprotokoll.test.ts && tsx tests/oental-saal.test.ts && tsx tests/wasserlot.test.ts && tsx tests/wasserhimmel.test.ts && tsx tests/spielphase.test.ts && tsx tests/propauswahl.test.ts && tsx tests/ezlod.test.ts && tsx tests/ezblattschatten.test.ts && tsx tests/lagerton.test.ts && tsx tests/lagerton-gesamt.test.ts && tsx tests/bautenpack.test.ts && tsx tests/heilung.test.ts && tsx tests/stube.test.ts && tsx tests/talwandel-reise-einbau.test.ts && tsx tests/fahlmoos-probenstand.test.ts && tsx tests/fahlmoos-zuwanderung.test.ts && tsx tests/zuwandernde-vorkommen.test.ts && tsx tests/zuwanderung-speicher.test.ts && tsx tests/menueSchalter.test.ts && tsx tests/wehrwasser.test.ts && tsx tests/tauch-nahwasser.test.ts && tsx tests/tauchen.test.ts && tsx tests/tauchlot-oental.test.ts && tsx tests/tauchluft-rast.test.ts && tsx tests/tauchanzeige.test.ts && tsx tests/tauchzeug-spind.test.ts && tsx tests/spielplatzwechsel.test.ts && tsx tests/menueUnterseiten.test.ts && tsx tests/kartenlayout.test.ts && node tests/torfanlauf.test.mjs && tsx tests/talwandel-rast.test.ts && tsx tests/wiederaufnahme.test.ts && tsx tests/region.test.ts && tsx tests/weltbau.test.ts && node tests/siedlungsreste.test.mjs && tsx tests/impostor.test.ts && tsx tests/felskammer.test.ts && tsx tests/ortverfahren.test.ts && tsx tests/ortsnetze.test.ts && node --test tests/gangwache.test.mjs tests/lichtgang.test.mjs && node tests/hofwertung.test.mjs && node --import tsx --test tests/enden.test.ts tests/auftragsbestand.test.ts && node --import tsx --test tests/klanglage.test.ts && tsx tests/hochskalierung.test.ts && tsx tests/bodenloch.test.ts && tsx tests/heldfein.test.ts && tsx tests/tiergelenke.test.ts && tsx tests/figurentor.test.ts && tsx tests/kachelupload.test.ts && tsx tests/waffenhand.test.ts && node --import tsx --test --test-concurrency=1 tests/freieaktionen.test.ts tests/kampfwechsel.test.ts tests/speertragepose.test.ts tests/bahnwendung.test.ts tests/spielerwerte.test.ts tests/haustuerstandort.test.ts tests/haussitz.test.ts tests/hausplanum.test.ts tests/atlasrand.test.ts tests/durchlicht.test.ts tests/laubstreu.test.ts tests/zwischenland.test.ts tests/lebensvorrat.test.ts tests/spielabnahme-offline.test.mjs && tsx tests/pausenuhr.test.ts && tsx tests/tuersturz.test.ts && tsx tests/nahlaub.test.ts && tsx tests/taglicht.test.ts && tsx tests/marionette.test.ts && node --import tsx --test tests/figurenmaterial.test.mjs tests/figurenmaterial-kanaele.test.mjs tests/figurenvergleich-spiel.test.mjs tests/beutelZeilen.test.ts tests/beutelkontext.test.ts && python3 tests/testlauf_test.py && node --import tsx --test tests/durchspielen.test.ts && node --import tsx --test tests/material.test.ts && tsx tests/wachlinie.test.ts && node --import tsx --test tests/bewohner.test.ts && node --import tsx --test tests/eimer.test.ts && tsx tests/begleiter.test.ts && tsx tests/eimertragen.test.ts && tsx tests/wehrlager.test.ts && tsx tests/zurueckweichen.test.ts && tsx tests/hofkraut.test.ts && tsx tests/koerpertrennung.test.ts && tsx tests/wachclip.test.ts && tsx tests/beckenspiegel.test.ts && node --import tsx --test tests/fuehrung.test.ts && tsx tests/stueck.test.ts && tsx tests/stuecklage.test.ts && tsx tests/bewohnerclips.test.ts && tsx tests/magdfein.test.ts && tsx tests/bewohnerfein.test.ts && tsx tests/ladeschlange.test.ts && tsx tests/aufwachen.test.ts && tsx tests/tragehaltung.test.ts && tsx tests/kirche.test.ts && tsx tests/winkeldach.test.ts && tsx tests/figurgrenze.test.ts && tsx tests/instanzsicht.test.ts && tsx tests/lichtung.test.ts && tsx tests/uferlicht.test.ts && tsx tests/gespraechsbild.test.ts && tsx tests/sonnenlauf.test.ts && tsx tests/kantenglaettung.test.ts && tsx tests/figurschatten.test.ts && node tests/strom.test.mjs && node --import tsx --test tests/verhaertete.test.ts && tsx tests/hausmessung.test.ts && tsx tests/stueck-durchspielen.test.ts && tsx tests/modellpacken.test.ts && tsx tests/startregion.test.ts && tsx tests/bauwerkstand.test.ts && node --import tsx --test tests/tausch.test.ts && node --import tsx --test tests/sudflasche.test.ts && node --import tsx --test tests/kleintiere.test.ts && node --import tsx --test tests/regentenkampf.test.ts && node --import tsx --test tests/kleidung.test.ts && node --import tsx --test tests/kraeuter.test.ts && node --import tsx --test tests/dauersude.test.ts && node --import tsx --test tests/techniken.test.ts && node --import tsx --test tests/trinken.test.ts && node --import tsx --test tests/gesamtlauf.test.ts && tsx tests/muldenhang.test.ts && tsx tests/bachsteg.test.ts && tsx tests/hausausbau.test.ts && tsx tests/gespraechskamera.test.ts && tsx tests/sprechen.test.ts && tsx tests/mimik.test.ts && tsx tests/bildstapel.test.ts && tsx tests/bachplatz.test.ts && node --import tsx --test tests/klettern.test.ts && tsx tests/videoclips.test.ts && DAZU=public/figuren/held/held-clips-video.glb tsx tests/clipguete.test.ts && tsx tests/fuchsfein.test.ts && tsx --test tests/flussvaterfein.test.ts && tsx --test tests/ankunftsblende.test.ts && node --import tsx --test tests/bewohner-alltag.test.ts && node --import tsx --test tests/gespraeche-auftraege.test.ts && node --import tsx --test tests/rueckkehrgespraeche.test.ts && node --import tsx --test tests/buendel.test.ts && node --import tsx --test tests/funde.test.ts && node --import tsx --test tests/kartenwissen.test.ts && node --import tsx --test tests/fundwaffen.test.ts && node --import tsx --test tests/kampftechniken.test.ts",
++    "test": "tsx tests/battle.test.ts && tsx tests/echtzeit.test.ts && tsx tests/waffenclips.test.ts && tsx tests/waffenmodelle.test.ts && tsx tests/axtgriff.test.ts && tsx tests/clipguete.test.ts && tsx tests/heldmaterial.test.ts && tsx tests/kampfbot.test.ts D171 && tsx tests/kampfbot.test.ts D407 && tsx tests/kampfprotokoll.test.ts && tsx tests/reinigen.test.ts && tsx tests/markengriff.test.ts && tsx tests/aufgabe.test.ts && tsx tests/schmiede.test.ts && tsx tests/peilung.test.ts && tsx tests/sichtlinie.test.ts && tsx tests/tonwert.test.ts && tsx tests/nebel.test.ts && tsx tests/staemme.test.ts && tsx tests/wehrwald.test.ts && node tests/wehrspur.test.mjs && tsx tests/wehrbett.test.ts && tsx tests/wehrbett.test.ts --welt && tsx tests/wehrwald.test.ts --welt && tsx tests/seggen.test.ts && tsx tests/uferholz.test.ts stauwehr && tsx tests/uferholz.test.ts oental && tsx tests/uferholz.test.ts fahlmoos && tsx tests/kies.test.ts && tsx tests/roehricht.test.ts && tsx tests/bachbett.test.ts && tsx tests/bachbett.test.ts fahlmoos && tsx tests/fenstertiefe.test.ts && tsx tests/hausfront.test.ts && tsx tests/hauspom.test.ts && tsx tests/bodenpom.test.ts && tsx tests/volumennebel.test.ts && tsx tests/wandlage.test.ts && tsx tests/referenzhaus.test.ts && tsx tests/hofhaeuser.test.ts && tsx tests/hausindex.test.ts && tsx tests/kachelgruppen.test.ts && tsx tests/spiegelausschnitt.test.ts && tsx tests/spiegelschatten.test.ts && tsx tests/hausspar.test.ts && tsx tests/laubenkasten.test.ts && tsx tests/hofbodenintegration.test.ts && tsx tests/hofbodenkontakt.test.ts && tsx tests/hofboden.test.ts && tsx tests/hofsockel.test.ts && tsx tests/strassenquerschnitt.test.ts && tsx tests/strassenwuchs.test.ts && tsx tests/fernring.test.ts && tsx tests/efeuwuchs.test.ts && tsx tests/streukarten.test.ts && tsx tests/atmosphaere.test.ts && tsx tests/bodenpflanzen.test.ts && tsx tests/hofbau.test.ts && tsx tests/hoftrittplatten.test.ts && tsx tests/hofplatz.test.ts && tsx tests/hofgruen.test.ts && tsx tests/grasreihen.test.mjs && tsx tests/grasreihen.test.mjs stauwehr && tsx tests/hofstrauch.test.ts && tsx tests/fortschritt.test.ts && tsx tests/ausdauer.test.ts && tsx tests/auftraege.test.ts && tsx tests/oental-frueher-sieg.test.ts && tsx tests/wanderfiguren.test.ts && tsx tests/notizbuch.test.ts && tsx tests/oekonomie.test.ts && tsx tests/baukasten.test.ts && tsx tests/gewicht.test.ts && tsx tests/trefferwucht.test.ts && tsx tests/figurlaufzeit.test.ts && tsx tests/niederlage.test.ts && tsx tests/gegnerbewegung.test.ts && tsx tests/gangclips.test.ts && tsx tests/kampfton.test.ts && tsx tests/geraete.test.ts && tsx tests/strecken.test.ts && tsx tests/lehrstrecke-einstieg.test.ts && tsx tests/fundtextEingabe.test.ts && tsx tests/reiten.test.ts && tsx tests/zustaende.test.ts && tsx tests/gleiten.test.ts && tsx tests/bewegung.test.ts && tsx tests/siedlung.test.ts && tsx tests/menue.test.ts && tsx tests/speicherformat.test.ts && tsx tests/speicherersatz-abbruch.test.ts && tsx tests/reviere.test.ts && tsx tests/einstellungen.test.ts && tsx tests/blickneigung.test.ts && node --import tsx --test tests/altstaende.test.mjs tests/endwirt-abnahme.test.mjs && tsx tests/eingabe.test.ts && tsx tests/ortsEingabe.test.ts && tsx tests/reiseEingabe.test.ts && tsx tests/regentenEingabe.test.ts && tsx tests/regentenPad.test.ts && tsx tests/aufwachdialog.test.ts && tsx tests/kampfabschluss.test.ts && tsx tests/kampfabschluss-einbau.test.ts && tsx tests/bewohnerzeichen.test.ts && node --import tsx --test tests/positionsschreibung-platzwechsel.test.ts && node --import tsx --test tests/mooruebergang.test.ts && node --import tsx --test tests/torfstadel-wandel.test.ts && node --import tsx --test tests/spiegelland-weg.test.ts && node --import tsx --test tests/weidensicht.test.ts tests/kampfsicht.test.ts tests/bodenzeichen.test.ts tests/szenenkoerper.test.ts tests/tragebeine.test.ts && node --import tsx --test --experimental-test-isolation=none tests/wehrkampf.test.ts tests/wehrfang.test.ts tests/oental-antritt.test.ts tests/pegellatte.test.ts && node --import tsx --test tests/wehrfang-anschluss.test.mjs && node --import tsx --test tests/regionsstand-wiederaufnahme.test.ts && node --import tsx --test tests/werkstor-heimkehr.test.ts && node --import tsx --test tests/kampfmenue-eingabe.test.ts && node --import tsx --test tests/wehrblock.test.ts && node --import tsx --test --experimental-test-isolation=none tests/moorabschluss.test.ts tests/fahlmoos-ressourcen.test.ts tests/moorbegegnung.test.mjs tests/moorweg.test.mjs tests/moorfang.test.ts tests/wildrueckzug.test.ts && node --import tsx --test tests/spiegelland-bruecke.test.ts && node --import tsx --test tests/wildrueckzug-abschluss.test.ts && node --import tsx --test tests/offline-weltdaten.test.ts && node --import tsx --test tests/heldeditor-eingabe.test.ts && node --import tsx --test tests/fahlmoos-rueckkehr-wegtext.test.ts && node --import tsx --test tests/gamepad-wechsel.test.ts && node --import tsx --test tests/spiegelland-anschluss.test.ts && node tests/wehrpause.test.mjs && node --import tsx --test tests/fahlmoos-nordhang-eiprobe.test.ts && node tests/wehrdialog.test.mjs && node --import tsx --test tests/spiegelland-wegprobe.test.ts && node --import tsx --test tests/wehr-rastabbruch.test.ts && node --import tsx --test tests/bote-nach-fahlmoos.test.ts && node --import tsx --test tests/spiegelland-terrain.test.ts && node --import tsx --test tests/brutgelege.test.ts && tsx tests/oental-wegtext.test.ts && tsx tests/fahlmoos-einstieg.test.ts && tsx tests/fahlmoos-wegtext.test.ts && tsx tests/oental-probenstand.test.ts && tsx tests/vorkommen-region.test.ts && node tests/spielweg.test.mjs && node tests/torfspur.test.mjs && tsx tests/fahlmoos-heilweg.test.ts && tsx tests/fahlmoos-rueckmeldung.test.ts && tsx tests/fahlmoos-kapitelweg.test.ts && tsx tests/auftragspeilung.test.ts && tsx tests/myzelmolch-reinigung.test.ts && tsx tests/absetzbecken.test.ts && tsx tests/schwimmpose.test.ts && node tests/hofaufnahme.test.mjs && tsx tests/fahlmoos-molchauftrag.test.ts && node tests/hofspur.test.mjs && tsx tests/regentenfortschritt.test.ts && tsx tests/regentenprotokoll.test.ts && tsx tests/oental-saal.test.ts && tsx tests/wasserlot.test.ts && tsx tests/wasserhimmel.test.ts && tsx tests/spielphase.test.ts && tsx tests/propauswahl.test.ts && tsx tests/ezlod.test.ts && tsx tests/ezblattschatten.test.ts && tsx tests/lagerton.test.ts && tsx tests/lagerton-gesamt.test.ts && tsx tests/bautenpack.test.ts && tsx tests/heilung.test.ts && tsx tests/stube.test.ts && tsx tests/talwandel-reise-einbau.test.ts && tsx tests/fahlmoos-probenstand.test.ts && tsx tests/fahlmoos-zuwanderung.test.ts && tsx tests/zuwandernde-vorkommen.test.ts && tsx tests/zuwanderung-speicher.test.ts && tsx tests/menueSchalter.test.ts && tsx tests/wehrwasser.test.ts && tsx tests/tauch-nahwasser.test.ts && tsx tests/tauchen.test.ts && tsx tests/tauchlot-oental.test.ts && tsx tests/tauchluft-rast.test.ts && tsx tests/tauchanzeige.test.ts && tsx tests/tauchzeug-spind.test.ts && tsx tests/spielplatzwechsel.test.ts && tsx tests/menueUnterseiten.test.ts && tsx tests/kartenlayout.test.ts && node tests/torfanlauf.test.mjs && tsx tests/talwandel-rast.test.ts && tsx tests/wiederaufnahme.test.ts && tsx tests/region.test.ts && tsx tests/weltbau.test.ts && node tests/siedlungsreste.test.mjs && tsx tests/impostor.test.ts && tsx tests/felskammer.test.ts && tsx tests/ortverfahren.test.ts && tsx tests/ortsnetze.test.ts && node --test tests/gangwache.test.mjs tests/lichtgang.test.mjs && node tests/hofwertung.test.mjs && node --import tsx --test tests/enden.test.ts tests/auftragsbestand.test.ts && node --import tsx --test tests/klanglage.test.ts && tsx tests/hochskalierung.test.ts && tsx tests/bodenloch.test.ts && tsx tests/heldfein.test.ts && tsx tests/tiergelenke.test.ts && tsx tests/figurentor.test.ts && tsx tests/kachelupload.test.ts && tsx tests/waffenhand.test.ts && node --import tsx --test --test-concurrency=1 tests/freieaktionen.test.ts tests/kampfwechsel.test.ts tests/speertragepose.test.ts tests/bahnwendung.test.ts tests/spielerwerte.test.ts tests/haustuerstandort.test.ts tests/haussitz.test.ts tests/hausplanum.test.ts tests/atlasrand.test.ts tests/durchlicht.test.ts tests/laubstreu.test.ts tests/zwischenland.test.ts tests/lebensvorrat.test.ts tests/spielabnahme-offline.test.mjs && tsx tests/pausenuhr.test.ts && tsx tests/tuersturz.test.ts && tsx tests/nahlaub.test.ts && tsx tests/taglicht.test.ts && tsx tests/marionette.test.ts && node --import tsx --test tests/figurenmaterial.test.mjs tests/figurenmaterial-kanaele.test.mjs tests/figurenvergleich-spiel.test.mjs tests/beutelZeilen.test.ts tests/beutelkontext.test.ts && python3 tests/testlauf_test.py && node --import tsx --test tests/durchspielen.test.ts && node --import tsx --test tests/material.test.ts && tsx tests/wachlinie.test.ts && node --import tsx --test tests/bewohner.test.ts && node --import tsx --test tests/eimer.test.ts && tsx tests/begleiter.test.ts && tsx tests/eimertragen.test.ts && tsx tests/wehrlager.test.ts && tsx tests/zurueckweichen.test.ts && tsx tests/hofkraut.test.ts && tsx tests/koerpertrennung.test.ts && tsx tests/wachclip.test.ts && tsx tests/beckenspiegel.test.ts && node --import tsx --test tests/fuehrung.test.ts && tsx tests/stueck.test.ts && tsx tests/stuecklage.test.ts && tsx tests/bewohnerclips.test.ts && tsx tests/magdfein.test.ts && tsx tests/bewohnerfein.test.ts && tsx tests/ladeschlange.test.ts && tsx tests/aufwachen.test.ts && tsx tests/tragehaltung.test.ts && tsx tests/kirche.test.ts && tsx tests/winkeldach.test.ts && tsx tests/figurgrenze.test.ts && tsx tests/instanzsicht.test.ts && tsx tests/lichtung.test.ts && tsx tests/uferlicht.test.ts && tsx tests/gespraechsbild.test.ts && tsx tests/sonnenlauf.test.ts && tsx tests/kantenglaettung.test.ts && tsx tests/figurschatten.test.ts && node tests/strom.test.mjs && node --import tsx --test tests/verhaertete.test.ts && tsx tests/hausmessung.test.ts && tsx tests/stueck-durchspielen.test.ts && tsx tests/modellpacken.test.ts && tsx tests/startregion.test.ts && tsx tests/bauwerkstand.test.ts && node --import tsx --test tests/tausch.test.ts && node --import tsx --test tests/sudflasche.test.ts && node --import tsx --test tests/kleintiere.test.ts && node --import tsx --test tests/regentenkampf.test.ts && node --import tsx --test tests/kleidung.test.ts && node --import tsx --test tests/kraeuter.test.ts && node --import tsx --test tests/dauersude.test.ts && node --import tsx --test tests/techniken.test.ts && node --import tsx --test tests/trinken.test.ts && node --import tsx --test tests/gesamtlauf.test.ts && tsx tests/muldenhang.test.ts && tsx tests/bachsteg.test.ts && tsx tests/hausausbau.test.ts && tsx tests/gespraechskamera.test.ts && tsx tests/sprechen.test.ts && tsx tests/mimik.test.ts && tsx tests/bildstapel.test.ts && tsx tests/bachplatz.test.ts && node --import tsx --test tests/klettern.test.ts && tsx tests/videoclips.test.ts && DAZU=public/figuren/held/held-clips-video.glb tsx tests/clipguete.test.ts && tsx tests/fuchsfein.test.ts && tsx --test tests/flussvaterfein.test.ts && tsx --test tests/staubecken.test.ts && tsx --test tests/ankunftsblende.test.ts && node --import tsx --test tests/bewohner-alltag.test.ts && node --import tsx --test tests/gespraeche-auftraege.test.ts && node --import tsx --test tests/rueckkehrgespraeche.test.ts && node --import tsx --test tests/buendel.test.ts && node --import tsx --test tests/funde.test.ts && node --import tsx --test tests/kartenwissen.test.ts && node --import tsx --test tests/fundwaffen.test.ts && node --import tsx --test tests/kampftechniken.test.ts",
+     "world": "tsx tools/buildworld.ts",
+     "fernland": "tsx tools/fernland.ts",
+     "zaehlen": "node tools/zaehlen.mjs",
+diff --git a/src/_INDEX.md b/src/_INDEX.md
+index 0cda958..53a7a31 100644
+--- a/src/_INDEX.md
++++ b/src/_INDEX.md
+@@ -398,6 +398,8 @@ owns: *.ts, *.tsx
+ | `world/roehricht.ts` | D569 verwendet die Schilfstandorte aus der Stauwehr-GLB für gebogene Halme mit Rispen und Wind. |
+ | `world/uferholz.ts` | D570 platziert Wurzelfächer an Uferabbrüchen und Treibholz auf Kies. Ein Instanzpuffer folgt dem Standort der Kamera. |
+ | `world/wehrbett.ts` | D568 berechnet für beide Bacharme am Stauwehr den Pegel, die Rinne, das Querprofil und den Übergang in das Höhenfeld. |
++| `world/staubecken.ts` | D1028: Staubecken des Flussvaters (`?staubecken=1`, eigener Schalter, Vorgabe aus): Rinne, Wendekolk, Kiesbank und Riegel aus Treibgut zwischen den Bacharmen am Stauwehr, umhüllt Höhe, Wassertiefe und Nässe des Felds. Pegel aus `flutlinie`. Ohne three.js. |
++| `world/riegelholz.ts` | D1028: Treibholz im Riegel des Staubeckens, gezeichnet mit dem Uferholz. |
+ | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
+ | `world/wehrsaum.ts` | D568 stellt Seggengruppen auf die Böschung. |
+ | `world/ortlicht.ts` | D565 lädt je registriertem Ort zwei Lichtfelder für indirektes Himmels- und Sonnenlicht an Bauten und Boden. Vergleich mit `?ortlicht=0` |
+diff --git a/src/scenes/Flussvater.tsx b/src/scenes/Flussvater.tsx
+index 0062bf8..85ded6a 100644
+--- a/src/scenes/Flussvater.tsx
++++ b/src/scenes/Flussvater.tsx
+@@ -148,7 +148,7 @@ export function Flussvater({ lage, kampf }: { lage: React.RefObject<Wehrlage>; /
+     // D1022: Nur die neue Fassung trägt Spanten; ohne sie bleibt alles, wie es war.
+     const haut = scene.getObjectByName('Haut'), daten = haut?.userData.wasser as Wasserdaten | undefined; if (daten) teileSkelett(scene);
+     const wasser = daten ? welswasser(haut as SkinnedMesh, daten) : null;
+-    return { mixer, aktionen, jetzt: null as Wehrlage | null, befall, arme, schwund: 0, zug: { auf: 0, tempo: 0 }, triefen: 0, seit: 0, stand: [SPIEGEL, SPIEGEL],
++    return { mixer, aktionen, jetzt: null as Wehrlage | null, befall, arme, schwund: 0, zug: { auf: 0, tempo: 0 }, triefen: 0, seit: 0, stand: [SPIEGEL, SPIEGEL], standY: null as number | null,
+       gewichte: { fern: { auf: 0, tempo: 0 }, nah: { auf: 0, tempo: 0 }, geheilt: { auf: 0, tempo: 0 } } as Record<Wehrlage, Armzug>,
+       stoffe: daten ? [haut, befall].map(o => nasserGlanz((o as Mesh).material as MeshStandardMaterial)) : [],
+       wasser, kampf: wasser && kampfspiel(mixer, animations, haut?.userData.kampf as Kampfzeiten | undefined, haut?.userData.fall as Fallmass | undefined, scene, wasser.wirf) };
+@@ -207,8 +207,10 @@ export function Flussvater({ lage, kampf }: { lage: React.RefObject<Wehrlage>; /
+     // Beim Heben läuft das Wasser aus dem Wurzelwerk, danach tropft es nach. Angelegt liegen die Bögen im Wasser und geben keines ab.
+     spiel.triefen = Math.max(spiel.triefen * Math.exp(-dt / 9), platsch, Math.min(1, Math.max(0, spiel.zug.tempo) * 2.2));
+     const vorher = spiel.seit; spiel.seit += dt;
+-    if (MESSEN.some(t => vorher < t && spiel.seit >= t)) spiel.stand = wasserstand(szene, gruppe.current) ?? spiel.stand;
+-    spiel.wasser.schritt(Math.min(dt, .1), gruppe.current, spiel.stand, (1 - spiel.schwund) * spiel.zug.auf * (.34 + .66 * spiel.triefen), (soll === 'geheilt' ? .45 : soll === 'nah' ? 1 : .75) + platsch);
++    if (MESSEN.some(t => vorher < t && spiel.seit >= t)) { const neu = wasserstand(szene, gruppe.current); if (neu) { spiel.stand = neu; spiel.standY = null; } }
++    // D1028: Im Staubecken taucht er auf. Der gemessene Spiegel bleibt, wo er ist, das Tier steigt.
++    const y = gruppe.current.matrixWorld.elements[13], hub = y - (spiel.standY ??= y);
++    spiel.wasser.schritt(Math.min(dt, .1), gruppe.current, hub ? spiel.stand.map(h => h - hub) : spiel.stand, (1 - spiel.schwund) * spiel.zug.auf * (.34 + .66 * spiel.triefen), (soll === 'geheilt' ? .45 : soll === 'nah' ? 1 : .75) + platsch);
+   });
+   return <group ref={gruppe}>
+     <primitive object={scene} dispose={null} />
+diff --git a/src/scenes/RegionsSzene.tsx b/src/scenes/RegionsSzene.tsx
+index 8c63318..71b9554 100644
+--- a/src/scenes/RegionsSzene.tsx
++++ b/src/scenes/RegionsSzene.tsx
+@@ -175,7 +175,7 @@ import { begleitschritt, neuerBegleiter, type Begleiter, type Begleitphase } fro
+ import type { Eimeranschluss } from '../spieler/benutzeEimer.js';
+ import { Flussvater, type Wehrlage } from './Flussvater.js';
+ import { TIERFEIN } from '../world/gelenktier.js';
+-import { wehrlager } from '../world/wehrlager.js';
++import { TIEFGANG, wehrhoehe, wehrlager } from '../world/wehrlager.js';
+ import { baueLidschlag } from '../spieler/lidschlag.js';
+ import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
+ import { useNahfigur } from './nahfigur.js';
+@@ -4284,12 +4284,14 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
+   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
+ }
+ 
+-function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
++function Regentenort({ ort, lager, taucht = 0, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
+   /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
+   kampf?: React.RefObject<Regentenbild | null>;
+   ort: [number, number, number];
+   /** D843: feste Drehung längs im Bach; ohne sie taucht er und wendet sich ganz zum Spieler (D243). */
+   lager?: number;
++  /** D1028: So weit liegt er von weitem tiefer, wenn das Wasser unter ihm reicht. */
++  taucht?: number;
+   kreatur: string;
+   /** Silhouette; `null` heisst: besiegt, der Ort bleibt leer (D240). */
+   gestalt: THREE.BufferGeometry | null;
+@@ -4328,7 +4330,7 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf
+       const soll = 1 - Math.min(1, Math.max(0, (abstand - REGENT_AB) / (REGENT_BLICK - REGENT_AB)));
+       tauchen.current += (soll - tauchen.current) * Math.min(1, dt * 0.6);
+       // D843: Die feine Fassung des Welses liegt auf dem Bett, abgetaucht steckte sie im Kies.
+-      gruppe.current.position.y = bodenliegend || lager !== undefined ? darstellung[1]
++      gruppe.current.position.y = bodenliegend || lager !== undefined ? darstellung[1] - (geheilt ? 0 : (1 - tauchen.current) * taucht)
+         : ort[1] - (1 - tauchen.current) * REGENT_TAUCHTIEFE + Math.sin(uhr.current * 0.5) * 0.22;
+       // Zuwenden: Innerhalb der Blickweite dreht er den Kopf (−Z) zum Spieler, aber schräg —
+       // drei Viertel, damit die Flanke mit den Rohren im Bild bleibt. Schwer und langsam.
+@@ -7293,22 +7295,31 @@ export function RegionsSzene({
+   const gelenkarten = useMemo(() => gelenktiere.split(',').filter(Boolean).map(k => GELENKARTEN[k]), [gelenktiere]);
+ 
+   const senke = useMemo<Pegelsenke | null>(
+-    () => (regent && (geheilt || GEHEILT_ANSICHT) ? { x: regent.ort[0], z: regent.ort[1], ...HEIL_PEGEL } : null),
++    () => (regent && (geheilt || GEHEILT_ANSICHT) ? { x: regent.ort[0], z: regent.ort[1], ...HEIL_PEGEL, kern: feld.staubecken ? 32 : 0 } : null),
+     [regent, geheilt],
+   );
+   const brutgelege = useMemo(() => baueBrutgelege(regionsinhalt?.id, regent?.kreatur, regent?.ort,
+     !!geheilt, (x, z) => hoeheAufFlaeche(feld, x, z)), [regionsinhalt?.id, regent, geheilt, feld]);
+   useEffect(() => () => brutgelege?.entsorge(), [brutgelege]);
+ 
+-  const regentLager = useMemo(() => (TIERFEIN && regent?.kreatur === 'flussvater'
+-    ? wehrlager((x, z) => hoeheAufFlaeche(feld, x, z), regent.ort[0], regent.ort[1]) : null), [regent, feld]);
++  // D1028: Im Staubecken liegt auch die alte Fassung in der Rinne; sie steht sonst auf der Kiesbank.
++  const regentLager = useMemo(() => ((TIERFEIN || feld.staubecken) && regent?.kreatur === 'flussvater'
++    ? wehrlager((x, z) => hoeheAufFlaeche(feld, x, z), regent.ort[0], regent.ort[1], feld.staubecken ? 6 : 3, feld.staubecken?.einlass) : null), [regent, feld]);
++  // D1025, D1028: Er hängt am Wasserspiegel, im flachen Bach trägt ihn das Bett. `taucht`: So viel tiefer liegt er von weitem.
++  const regentWasser = useMemo(() => {
++    if (!regentLager) return null;
++    const bett = hoeheAufFlaeche(feld, regentLager.x, regentLager.z), t = TIEFGANG[TIERFEIN ? 'fein' : 'alt'];
++    const spiegel = (feld.staubecken?.spiegel ?? bett + feld.wasserTiefe(regentLager.x, regentLager.z)) - (geheilt || GEHEILT_ANSICHT ? HEIL_PEGEL.tiefe : 0);
++    const y = wehrhoehe(bett, spiegel, t);
++    return { y, taucht: y - wehrhoehe(bett, spiegel, t, .6) };
++  }, [regentLager, feld, geheilt]);
+   const regentOrt = useMemo<[number, number, number] | null>(
+     () => (regentLager
+-      ? [regentLager.x, hoeheAufFlaeche(feld, regentLager.x, regentLager.z) + REGENT_WASSERHOEHE, regentLager.z]
++      ? [regentLager.x, regentWasser!.y, regentLager.z]
+       : regent
+       ? [regent.ort[0], hoeheAufFlaeche(feld, regent.ort[0], regent.ort[1]) + REGENT_WASSERHOEHE, regent.ort[1]]
+       : null),
+-    [regent, regentLager, feld],
++    [regent, regentLager, regentWasser, feld],
+   );
+ 
+   const regentenbild = useRef<Regentenbild | null>(null);
+@@ -7470,7 +7481,7 @@ export function RegionsSzene({
+       )}
+       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
+       {regent && regentOrt && (
+-        <Regentenort ort={regentOrt} lager={regentLager?.drehung} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
++        <Regentenort ort={regentOrt} lager={regentLager?.drehung} taucht={regentWasser?.taucht} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+       )}
+       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
+         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />
+diff --git a/src/world/baender.ts b/src/world/baender.ts
+index e05b2ef..7f90171 100644
+--- a/src/world/baender.ts
++++ b/src/world/baender.ts
+@@ -851,8 +851,14 @@ function wehrstreifen(feld: HoehenFeld, st: Bandstueck, anfang: number, ende: nu
+   const bett = feld.wehrbett!;
+   const dx = st.bx-st.ax, dz = st.bz-st.az;
+   const n = Math.ceil(Math.hypot(dx,dz)/.65);
+-  function reihe(i: number) {
+-    const t = i/n, x = st.ax+t*dx, z = st.az+t*dz;
++  // D1028: Im Staubecken zeichnet dessen eigene Fläche. Das Band hört genau an ihrem Rand auf.
++  const imBecken = (t: number) => !!bett.profil(st.ax+t*dx,st.az+t*dz)?.becken;
++  const naht = (aussen: number, innen: number) => {
++    for (let k=0;k<12;k++) { const t = (aussen+innen)/2; if (imBecken(t)) innen = t; else aussen = t; }
++    return aussen;
++  };
++  function reihe(t: number) {
++    const x = st.ax+t*dx, z = st.az+t*dz;
+     const p = bett.profil(x,z), f = p?.einfluss ?? 0;
+     const alt = anfang+(ende-anfang)*t;
+     const y = alt+((p?.pegel ?? alt)-alt)*f;
+@@ -868,13 +874,16 @@ function wehrstreifen(feld: HoehenFeld, st: Bandstueck, anfang: number, ende: nu
+       const u = j/4-1;
+       const a = x+u*st.nx*(1-f), b = z+mitte+u*(st.nz*(1-f)+halb*f);
+       const tiefe = Math.max(.005, y-hoeheAufFlaeche(feld,a,b));
+-      const tempo = zug*(.33+.67*Math.min(1,tiefe/.56));
++      const tempo = zug*(.33+.67*Math.min(1,tiefe/.56))*(1-(p?.sturz ?? 0))+3.4*(p?.sturz ?? 0);
+       return [a,y,b,u,st.v1+t*(st.v2-st.v1),Math.cos(richtung)*tempo,Math.sin(richtung)*tempo,tiefe,-1];
+     });
+   }
+-  let vor = reihe(0);
++  let vor = reihe(0), vorIn = imBecken(0);
+   for (let i=1;i<=n;i++) {
+-    const nach = reihe(i);
++    const innen = imBecken(i/n), nach = reihe(innen && !vorIn ? naht((i-1)/n,i/n) : i/n);
++    if (innen && vorIn) continue;
++    if (vorIn) vor = reihe(naht(i/n,(i-1)/n));
++    vorIn = innen;
+     for (let j=0;j<8;j++) {
+       for (const e of [vor[j],vor[j+1],nach[j],vor[j+1],nach[j+1],nach[j]]) {
+         positionen.push(e[0],e[1],e[2]);
+@@ -1159,7 +1168,8 @@ export function baueWasserKachel(
+   const k = schluessel(kachel.ix, kachel.iz);
+   const stuecke = satz.baeche.get(k);
+   const teiche = satz.teiche.get(k);
+-  if (!stuecke && !teiche) return null;
++  const becken = feld.staubecken?.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL * .71) ? feld.staubecken : undefined;
++  if (!stuecke && !teiche && !becken) return null;
+   const positionen: number[] = [], uvs: number[] = [];
+   const wasserlauf: number[] = [];
+   if (stuecke) {
+@@ -1173,6 +1183,13 @@ export function baueWasserKachel(
+       wasserlauf.push(0,0,tiefe,humus);
+     }
+   }
++  // D1028: ein Spiegel für das ganze Becken, die wirkliche Tiefe je Ecke wie im Wehrbett (`-1`).
++  if (becken) {
++    const [mx, mz] = kachel.mitte, h = KACHEL / 2;
++    becken.zellen(mx - h, mz - h, mx + h, mz + h, lod === 0 ? .5 : 2, (x, z) => hoeheAufFlaeche(feld, x, z), (x, z, tiefe, vx, vz, laengs) => {
++      positionen.push(x, becken.spiegel, z); uvs.push(0, laengs); wasserlauf.push(vx, vz, tiefe, -1);
++    });
++  }
+   const netz = fertig(positionen, uvs);
+   netz?.setAttribute('wasserlauf', new THREE.Float32BufferAttribute(wasserlauf,4));
+   return netz;
+@@ -1185,13 +1202,13 @@ export function baueWasserKachel(
+  * Bandränder unter dem Ufer: Der Bach wird schmaler, der nasse Uferstreifen (D239) bleibt als
+  * Spur stehen. Nur das Bild — Waten misst `feld.wasserTiefe` und bleibt unberührt.
+  */
+-export interface Pegelsenke { x: number; z: number; radius: number; tiefe: number }
++export interface Pegelsenke { x: number; z: number; radius: number; tiefe: number; /** D1028: Bis zu diesem Abstand sinkt der Spiegel gleich weit, damit ein Becken eben bleibt. */ kern?: number }
+ 
+ /** Senkt die Wasserfläche einer Kachel in place; gibt `g` zurück. */
+ export function senkePegel(g: THREE.BufferGeometry, senke: Pegelsenke): THREE.BufferGeometry {
+   const p = g.getAttribute('position');
+   for (let i = 0; i < p.count; i++) {
+-    const d = Math.hypot(p.getX(i) - senke.x, p.getZ(i) - senke.z) / senke.radius;
++    const kern = senke.kern ?? 0, d = Math.max(0, Math.hypot(p.getX(i) - senke.x, p.getZ(i) - senke.z) - kern) / (senke.radius - kern);
+     if (d >= 1) continue;
+     const w = 1 - d * d * (3 - 2 * d);   // glatter Auslauf, kein Knick am Rand
+     p.setY(i, p.getY(i) - senke.tiefe * w);
+diff --git a/src/world/echt.ts b/src/world/echt.ts
+index 8b7bd3f..75ec9f0 100644
+--- a/src/world/echt.ts
++++ b/src/world/echt.ts
+@@ -75,6 +75,8 @@ export const WEHRUFER_AN = zielort?.id === 'stauwehr' && suche.get('wehrufer') !
+ export const HANGWIESE_AN = (WELTLOOK_AN || WEHRUFER_AN) && suche.get('hangwiese') !== '0';
+ export const WEGBRACHE_AN = KOLLAPS_AN || (WEHRUFER_AN && HANGWIESE_AN && suche.get('kollaps') !== '0');
+ export const WEHRBETT_AN = (WEHRUFER_AN || WELTLOOK_AN) && suche.get('wehrbett') !== '0';
++/** D1028: Der Flussvater staut beide Bacharme. Eigener Schalter, Vorgabe aus: Flo gibt das Becken getrennt von `?tierfein=1` frei. */
++export const STAUBECKEN_AN = WEHRBETT_AN && an('staubecken');
+ export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');
+ export const WALDWUCHS_AN = weltteil('waldwuchs') || an('waldwuchs');
+ 
+diff --git a/src/world/lod.ts b/src/world/lod.ts
+index 3f479d2..719d471 100644
+--- a/src/world/lod.ts
++++ b/src/world/lod.ts
+@@ -27,7 +27,10 @@ import { baueWeltplanum, type Hausplanum } from './hausplanum.js';
+ import { baueBachbett, type Bachstueck } from './bachbett.js';
+ import { baueWehrbett } from './wehrbett.js';
+ import { BAUWERKE } from './bauwerke.js';
+-import { WELTLOOK_AN, HOFFERNE_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
++import { baueStaubecken, type Beckenplan, type Staubecken, type Wehrprofil } from './staubecken.js';
++import beckenplan from '../../content/staubecken.json';
++import oental from '../../content/regions/oental.json';
++import { WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
+ 
+ /** Kachelkantenlänge in Metern. */
+ export const KACHEL = 64;
+@@ -88,7 +91,9 @@ export interface HoehenFeld {
+   wiesenrelief?: (x: number, z: number) => number;
+   /** `folge` (D1081) liefert feinere Teilstücke für ein Bandstück; leer heißt verrohrt. */
+   bachbett?: ReturnType<typeof baueBachbett> & { folge?(ax: number, az: number, bx: number, bz: number): Bachstueck[] | undefined };
+-  wehrbett?: ReturnType<typeof baueWehrbett>;
++  wehrbett?: Omit<NonNullable<ReturnType<typeof baueWehrbett>>, 'profil'> & { profil(x: number, z: number): Wehrprofil | undefined };
++  /** D1028 (`?staubecken=1`): gestautes Becken zwischen den Bacharmen; `hoehe`, `wasserTiefe`, `nass` und `wehrbett` enthalten es schon. */
++  staubecken?: Staubecken & { /** Das Feld ohne Becken, wie es beim Einhängen stand. */ ohne: HoehenFeld };
+   uferVersatz?: (x: number, z: number) => number;
+   /** D740: Bauplätze, die `hoehe` schon enthält — liefert dem Hausbau die Fussbodenhöhe. */
+   hausplanum?: Hausplanum;
+@@ -339,6 +344,22 @@ export function baueHoehenfeld(
+       };
+     }
+   }
++  if (STAUBECKEN_AN && feld.wehrbett) {
++    const bett = feld.wehrbett, tiefe = feld.wasserTiefe, nass = feld.nass, flut = (oental.flutlinie - welt.hoeheMin) * MASSSTAB.ueberhoehung / MASSSTAB.stauchung;
++    const becken = feld.staubecken = { ...baueStaubecken(beckenplan as unknown as Beckenplan, flut, feld.hoehe, bett.profil), ohne: { ...feld } };
++    feld.hoehe = becken.hoehe;
++    feld.wehrbett = { ...bett, profil: becken.profil, umfasst: (x, z, r) => becken.umfasst(x, z, r) || bett.umfasst(x, z, r) };
++    feld.wasserTiefe = (x, z) => {
++      const p = becken.umfasst(x, z, 0) ? becken.profil(x, z) : undefined;
++      if (!p) return tiefe(x, z);
++      const d = Math.max(0, p.pegel - (p.becken ? becken.hoehe(x, z) : p.boden));
++      return p.becken || p.gewicht === 1 ? d : d * p.gewicht + tiefe(x, z) * (1 - p.gewicht);
++    };
++    feld.nass = (x, z) => {
++      const p = becken.umfasst(x, z, 0) ? becken.profil(x, z) : undefined;
++      return p ? (1 - p.einfluss) * nass(x, z) + p.einfluss * (1 - glaetten(Math.min(1, Math.max(0, p.rand) / 1.32))) : nass(x, z);
++    };
++  }
+   if (WELTLOOK_AN && (typeof location==='undefined'||new URLSearchParams(location.search).get('bachbett')!=='0')) {
+     const grund = feld.hoehe, tiefe = feld.wasserTiefe, nass = feld.nass;
+     const bett = baueBachbett(welt,feld,(x,z)=>hoeheAufFlaeche(feld,x,z),(x,z)=>spiegelAufFlaeche(feld,x,z));
+diff --git a/src/world/riegelholz.ts b/src/world/riegelholz.ts
+new file mode 100644
+index 0000000..b7b0d1d
+--- /dev/null
++++ b/src/world/riegelholz.ts
+@@ -0,0 +1,53 @@
++/**
++ * D1028. Das Treibholz im Riegel des Staubeckens: gestrandete Stämme quer und längs, dazwischen verkeiltes Astwerk.
++ * Die Stämme liegen auf dem Grund oder schwimmen an, jeder stützt sich auf den, der vor ihm kam. Gezeichnet werden sie
++ * mit dem Uferholz (`uferholz.ts`) in einem Zug.
++ */
++import * as THREE from 'three';
++import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
++import { mulberry } from './props.js';
++
++export interface Holzgruppe { fuss: THREE.Vector3; wurzel: boolean; teile: { matrix: THREE.Matrix4; farbe: THREE.Color }[] }
++const HOCH = new THREE.Vector3(0, 1, 0);
++
++export function riegelholz(feld: HoehenFeld): Holzgruppe[] {
++  const becken = feld.staubecken;
++  if (!becken) return [];
++  const { linie, scharten } = becken.plan.damm, S = becken.spiegel, gruppen: Holzgruppe[] = [], zuf = mulberry(102_801);
++  const boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
++  for (let i = 1; i < linie.length; i++) {
++    const [ax, az] = linie[i - 1], [bx, bz] = linie[i], lang = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / lang, tz = (bz - az) / lang;
++    const ort = (s: number, ab: number) => new THREE.Vector3(ax + tx * s - tz * ab, 0, az + tz * s + tx * ab);
++    for (let s0 = 0; s0 < lang; s0 += 2.2) {
++      const fuss = ort(s0 + 1.1, .1);
++      fuss.y = boden(fuss.x, fuss.z);
++      // Wo das Ufer höher steht als die Krone, kommt kein Treibholz mehr hin; in den Scharten zieht das Wasser es fort.
++      if (!((becken.riegel(fuss.x, fuss.z)?.hoch ?? -9) > fuss.y - .06)) continue;
++      const teile: Holzgruppe['teile'] = [], haufen: { p: THREE.Vector3; r: number }[] = [];
++      const ast = (a: THREE.Vector3, b: THREE.Vector3, r: number, ton: THREE.Color) => {
++        const v = b.clone().sub(a), h = v.length();
++        teile.push({ matrix: new THREE.Matrix4().compose(a.clone().lerp(b, .5), new THREE.Quaternion().setFromUnitVectors(HOCH, v.normalize()), new THREE.Vector3(r, h, r * .92)), farbe: ton.clone().multiplyScalar(Math.min(a.y, b.y) < S + .06 ? .55 : .8 + .4 * zuf()) });
++      };
++      const auflage = (p: THREE.Vector3, r: number) => { let y = Math.max(boden(p.x, p.z), S - r * 1.1) + r * .7; for (const h of haufen) if (Math.hypot(h.p.x - p.x, h.p.z - p.z) < h.r + r + .05) y = Math.max(y, h.p.y + (h.r + r) * .82); return y; };
++      const lege = (s: number, ab: number, winkel: number, l: number, r: number, farbe: string) => {
++        const m = ort(s, ab), dx = tx * Math.cos(winkel) - tz * Math.sin(winkel), dz = tz * Math.cos(winkel) + tx * Math.sin(winkel), a = m.clone(), b = m.clone();
++        a.x -= dx * l / 2; a.z -= dz * l / 2; b.x += dx * l / 2; b.z += dz * l / 2; a.y = auflage(a, r); b.y = auflage(b, r * .7);
++        // Der Stamm ruht auf dem höchsten Auflager dazwischen, nicht nur auf seinen Enden.
++        for (const t of [.25, .5, .75]) { const q = a.clone().lerp(b, t), h = auflage(q, r) - q.y; if (h > 0) { a.y += h; b.y += h * .8; } }
++        // Höher als eine Mannslänge türmt kein Hochwasser einen kleinen Bach auf.
++        const zuviel = Math.max(a.y, b.y) - S - 1.1; if (zuviel > 0) { a.y -= zuviel; b.y -= zuviel; }
++        ast(a, b, r, new THREE.Color(farbe));
++        for (const t of [.1, .3, .5, .7, .9]) haufen.push({ p: a.clone().lerp(b, t), r });
++        return [a, b] as const;
++      };
++      for (let k = 0; k < 2; k++) lege(s0 + 1.1 + (zuf() - .5), -.75 + k * .85 + (zuf() - .5) * .4, (zuf() - .5) * .7, 3.4 + 3.2 * zuf(), .13 + .13 * zuf(), k ? '#7c6a55' : '#5b4a3a');
++      const [a, b] = lege(s0 + 2.2 * zuf(), -.1, Math.PI / 2 + (zuf() - .5) * .9, 2.6 + 2 * zuf(), .09 + .08 * zuf(), '#87755f');
++      // Ein abgebrochener Aststumpf am Querstamm.
++      { const m = a.clone().lerp(b, .3 + .4 * zuf()), e = m.clone().add(new THREE.Vector3((zuf() - .5) * .8, .35 + .4 * zuf(), (zuf() - .5) * .8)); ast(m, e, .04, new THREE.Color('#8d7d68')); }
++      for (let k = 0; k < 9; k++) lege(s0 + 2.4 * zuf(), -1.5 + 2.6 * zuf(), zuf() * 6.28, .8 + 1.9 * zuf(), .018 + .04 * zuf() ** 2, zuf() < .4 ? '#92836f' : '#5f4e3e');
++      if (scharten.some(o => Math.hypot(o.ort[0] - fuss.x, o.ort[1] - fuss.z) < 1.6)) continue;
++      gruppen.push({ fuss, wurzel: false, teile });
++    }
++  }
++  return gruppen;
++}
+diff --git a/src/world/staubecken.ts b/src/world/staubecken.ts
+new file mode 100644
+index 0000000..d27791d
+--- /dev/null
++++ b/src/world/staubecken.ts
+@@ -0,0 +1,197 @@
++/**
++ * BRACHLAND — Staubecken des Flussvaters (D1028, `?staubecken=1`, Vorgabe aus)
++ *
++ * Flo, 23.12.2026: „Aber das gewässer für den flussvater ist zu klein.“ Der Südarm ist am Lager vier Meter breit und
++ * 0,85 m tief, der Wels knapp neun Meter lang. Zwischen den beiden Armen liegt eine Senke. Der Flussvater ist selbst der
++ * Pfropf: Was angeschwommen kommt, hat sich hinter ihm verkeilt (`content/fragmente/stauwehr.json`). Stämme, Wurzelteller,
++ * Schlick und Geröll stauen beide Arme bis zur Flutlinie der Region. In der Mitte hat er eine Rinne ausgewühlt und einen
++ * Kolk, in dem er sich drehen kann; der Aushub liegt als Kiesbank an seiner Flanke. Auf ihr kommt die Figur an ihn heran.
++ *
++ * Alle Masse stehen in `content/staubecken.json` (Spielmeter, x nach Osten, z nach Süden), der Pegel kommt aus der
++ * `flutlinie` in `content/regions/oental.json`. Kein three.js.
++ */
++import type { baueWehrbett } from './wehrbett.js';
++
++type Ort = readonly [x: number, z: number];
++export interface Beckenplan {
++  /** Rand des Beckens auf dem trockenen Ufer. Am Riegel und an den Zuläufen begrenzen diese das Becken selbst. */
++  umriss: readonly Ort[];
++  /** Bis zu diesem x fliesst der Arm mit seinem eigenen Pegel zu. */
++  zulauf: { sued: number; nord: number };
++  /** Riegel: Kronenlinie von Süden nach Norden, Höhe über dem Spiegel, Scharten je Arm. */
++  damm: { linie: readonly Ort[]; krone: number; halb: number; vorn: number; hinten: number; scharten: readonly { ort: Ort; nord: boolean; halb: number; tiefe: number }[] };
++  /** Achse der Rinne; `bank` nennt die Seite der Kiesbank (+1: rechts, von `von` nach `bis` gesehen, −1: links). */
++  rinne: { von: Ort; bis: Ort; tiefe: number; sohle: number; hang: number; kante: number };
++  bank: { seite: 1 | -1; breit: number; tief: number; flach: number; vor: number; hinter: number };
++  /** Kolk neben der Rinne, in dem er sich ganz umdrehen kann; hinter `radius` läuft er über `saum` Meter aus. */
++  wende: { ort: Ort; radius: number; tiefe: number; saum: number };
++}
++
++const weich = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
++const mix = (a: number, b: number, t: number) => a + (b - a) * t;
++/** Weiches Minimum: `k` Meter Ausrundung am Schnitt zweier Flächen. */
++const wmin = (a: number, b: number, k: number) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k * .25; };
++/** Von der Wasserlinie aus gemessen steigt das Ufer hier im Mittel 1 : 2,5. */
++const UFERNEIGUNG = 2.5;
++/** So weit läuft der Pegel des Arms vor dem Becken auf den Stauspiegel ein. */
++const EINLAUF = 3;
++
++export type Wehrprofil = NonNullable<ReturnType<NonNullable<ReturnType<typeof baueWehrbett>>['profil']>> & { becken?: boolean; sturz?: number };
++
++/** `spiegel`: Höhe des gestauten Wassers in Spielmetern; `grund` und `arm`: das Feld und die Bacharme ohne Becken. */
++export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: number, z: number) => number, arm: (x: number, z: number) => Wehrprofil | undefined) {
++  const S = spiegel, U = plan.umriss, D = plan.damm, R = plan.rinne, B = plan.bank, W = plan.wende;
++  const alle = [...U, ...D.linie], rahmen = [0, 1].map(i => [Math.floor(Math.min(...alle.map(p => p[i]))) - 5, Math.ceil(Math.max(...alle.map(p => p[i]))) + 5]);
++
++  /** Abstand zum Rand auf dem Ufer, innen positiv. */
++  function ufer(x: number, z: number): number {
++    let d = Infinity, drin = false;
++    for (let i = 0, j = U.length - 1; i < U.length; j = i++) {
++      const [ax, az] = U[j], [bx, bz] = U[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
++      d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz));
++      if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) drin = !drin;
++    }
++    return drin ? d : -d;
++  }
++
++  // Der Riegel. `ab` ist der Abstand zur Kronenlinie, stromab positiv; die Linie läuft von Süden nach Norden.
++  function riegel(x: number, z: number): { ab: number; hoch: number; scharte: number } | undefined {
++    let best = Infinity, ab = 0, laengs = 0, summe = 0;
++    for (let i = 1; i < D.linie.length; i++) {
++      const [ax, az] = D.linie[i - 1], [bx, bz] = D.linie[i], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (l * l)));
++      const w = Math.hypot(x - ax - t * dx, z - az - t * dz);
++      if (w < best) { best = w; laengs = summe + t * l; ab = ((x - ax) * -dz + (z - az) * dx) / l; }
++      summe += l;
++    }
++    const weit = Math.max(0, best - D.halb), fall = weit / (ab < 0 ? D.vorn : D.hinten);
++    if (fall > 3) return;
++    // Die Scharte folgt dem Bett ihres Arms den Hang hinab, sonst liefe das Wasser am Fuss gegen Holz.
++    let scharte = 0, sohle = 0; const p = D.scharten.length ? arm(x, z) : undefined;
++    for (const s of D.scharten) { const g = 1 - weich(s.halb, s.halb + .9, p && p.nord === s.nord ? Math.abs(p.u - p.mitte) : Math.hypot(z - s.ort[1], Math.min(0, x - s.ort[0]))); if (g > scharte) { scharte = g; sohle = s.tiefe; } }
++    // Gestapeltes Holz liegt nie gleich hoch.
++    const krone = D.krone + .10 * Math.sin(laengs * 1.7 + .6) + .06 * Math.sin(laengs * 4.1), rau = .05 * Math.sin(3.3 * x + 1.2 * z) * Math.sin(2.1 * z - .8 * x);
++    return { ab: Math.sign(ab) * best, hoch: S + mix(krone, -sohle, scharte) - fall + rau * (1 - scharte * .7), scharte };
++  }
++
++  const zulauf = (p: Wehrprofil) => (p.nord ? plan.zulauf.nord : plan.zulauf.sued);
++  /** Wie weit ein Ort im gestauten Becken liegt; draussen, hinter der Krone und in den Zuläufen negativ. */
++  function innen(x: number, z: number): number {
++    const p = arm(x, z), r = riegel(x, z), d = Math.min(ufer(x, z), r ? -r.ab : 9);
++    return p && x < zulauf(p) + 3 ? Math.min(d, x - zulauf(p)) : d;
++  }
++
++  const [ax, az] = R.von, [bx, bz] = R.bis, lang = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / lang, tz = (bz - az) / lang;
++  const mx = (ax + bx) / 2, mz = (az + bz) / 2, halb = lang / 2;
++  /** Längs und quer zur Rinne; quer positiv zur Kiesbank. */
++  const lokal = (x: number, z: number): Ort => [(x - mx) * tx + (z - mz) * tz, ((x - mx) * -tz + (z - mz) * tx) * B.seite];
++
++  /** Tiefe von Rinne und Kolk unter dem Spiegel; 0 heisst: hier hat er nicht gewühlt. */
++  function rinne(l: number, q: number, x: number, z: number): number {
++    const ende = weich(halb - 3.2, halb + .4, Math.abs(l));
++    // Zur Bank hin hält ein Saum aus Stämmen und Schlamm die Kante steil, gegenüber läuft der Grund flach aus.
++    const quer = q > 0 ? 1 - Math.max(0, Math.min(1, (q - R.sohle) / (R.kante - R.sohle))) : 1 - weich(R.sohle, R.hang, -q);
++    const kolk = Math.min(W.tiefe * (1 - weich(W.radius, W.radius + W.saum, Math.hypot(x - W.ort[0], z - W.ort[1]))), q > 0 ? R.tiefe * quer : R.tiefe);
++    return Math.max(kolk, R.tiefe * (1 - ende) * quer * (1 - .05 * Math.sin(l * 1.9) * Math.sin(q * 2.3 + 1)));
++  }
++  /** Anteil der Kiesbank und ihre Wassertiefe. */
++  function bank(l: number, q: number): { anteil: number; tiefe: number } | undefined {
++    const laengs = weich(-halb - B.hinter - 1.6, -halb - B.hinter, l) * (1 - weich(halb + B.vor, halb + B.vor + 1.6, l)), quer = weich(R.kante - .75, R.kante + .05, q) * (1 - weich(R.kante + B.breit, R.kante + B.breit + 1.8, q));
++    if (laengs * quer <= 0) return;
++    const t = Math.max(0, Math.min(1, (q - R.kante) / B.breit)), kies = .025 * Math.sin(l * 2.7 + q) * Math.sin(q * 3.1 - l * .6);
++    return { anteil: laengs * quer, tiefe: mix(B.tief, B.flach, t) + kies };
++  }
++
++  function forme(x: number, z: number, alt: number): number {
++    if (x < rahmen[0][0] || x > rahmen[0][1] || z < rahmen[1][0] || z > rahmen[1][1]) return alt;
++    let b = alt; const d = innen(x, z);
++    if (d > 0) {
++      const [l, q] = lokal(x, z), t = rinne(l, q, x, z), k = bank(l, q), sanft = weich(0, 1.5, d);
++      if (k) b = mix(b, S - k.tiefe, k.anteil * sanft);
++      if (t > .02) b = mix(b, wmin(b, S - t, .16), sanft);
++    }
++    const r = riegel(x, z);
++    return r && r.hoch > b ? r.hoch : b;
++  }
++  const inRahmen = (x: number, z: number, r = 0) => x + r >= rahmen[0][0] && x - r <= rahmen[0][1] && z + r >= rahmen[1][0] && z - r <= rahmen[1][1];
++
++  /** Pegel eines Arms ausserhalb des Beckens: läuft davor auf den Stauspiegel ein und stürzt hinter der Scharte ab. */
++  function armspiegel(x: number, z: number, p: Wehrprofil): { pegel: number; sturz: number } {
++    const xe = zulauf(p);
++    if (x <= xe) return { pegel: mix(p.pegel, S, weich(xe - EINLAUF, xe, x)), sturz: 0 };
++    const r = riegel(x, z), ab = r?.ab ?? 9;
++    if (ab <= 0) return { pegel: S, sturz: 0 };
++    const frei = S - Math.max(0, ab - D.halb) / D.hinten;
++    return frei > p.pegel ? { pegel: frei, sturz: weich(.1, .8, ab) } : { pegel: p.pegel, sturz: 1 - weich(0, 1.2, p.pegel - frei) };
++  }
++
++  function hoehe(x: number, z: number): number {
++    const alt = grund(x, z);
++    if (!inRahmen(x, z)) return alt;
++    const p = arm(x, z);
++    // Vor dem Becken hebt oder senkt sich das Bett mit dem Pegel, die Wassertiefe bleibt.
++    const mit = p && x <= zulauf(p) ? (armspiegel(x, z, p).pegel - p.pegel) * p.gewicht : 0;
++    return forme(x, z, alt + mit);
++  }
++
++  function profil(x: number, z: number): Wehrprofil | undefined {
++    const p = arm(x, z);
++    if (!inRahmen(x, z)) return p;
++    const d = innen(x, z), r = riegel(x, z), auf = r ? weich(-.05, .1, r.hoch - grund(x, z)) : 0, damm = auf > .3;
++    if (d <= 0) {
++      if (p) {
++        const a = armspiegel(x, z, p);
++        if (a.pegel === p.pegel && !damm) return p;
++        const boden = damm ? hoehe(x, z) : p.boden + (x <= zulauf(p) ? a.pegel - p.pegel : 0);
++        return { ...p, pegel: a.pegel, sturz: a.sturz, boden, gewicht: Math.max(auf, p.gewicht), rand: damm ? (boden - a.pegel) * UFERNEIGUNG : p.rand };
++      }
++      if (!damm) return;
++    }
++    // Zum trockenen Ufer hin klingt alles aus, an den Zuläufen und an der Krone geht es ohne Absatz in Arm und Riegel über.
++    const boden = hoehe(x, z), g = Math.max(auf, p?.gewicht ?? 0, weich(0, 1.2, Math.min(ufer(x, z), r ? -r.ab : 9)));
++    return { pegel: S, boden, gewicht: g, einfluss: Math.max(p?.einfluss ?? 0, g), mitte: 0, halb: 2, rand: Math.max(-4, Math.min(4, (boden - S) * UFERNEIGUNG)), nord: p?.nord ?? false, u: z < mz ? -9 : 9, becken: d > 0 };
++  }
++
++  let einlass: Ort = R.von;
++  for (let z = rahmen[1][0], nah = 9; z < rahmen[1][1]; z += .25) { const p = arm(plan.zulauf.sued, z); if (p && !p.nord && Math.abs(p.u) < nah) { nah = Math.abs(p.u); einlass = [plan.zulauf.sued, z]; } }
++  // Ein Meterraster sagt schnell, wo das Becken überhaupt wirkt; nur dort wird der Boden fein geteilt.
++  const nx = Math.ceil(rahmen[0][1] - rahmen[0][0]), nz = Math.ceil(rahmen[1][1] - rahmen[1][0]), naehe = new Float32Array(nx * nz);
++  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = rahmen[0][0] + i + .5, z = rahmen[1][0] + j + .5, r = riegel(x, z), p = arm(x, z), lauf = p && Math.abs(x - zulauf(p) + EINLAUF / 2) < EINLAUF / 2 + .5; naehe[j * nx + i] = Math.max(innen(x, z), lauf || r && r.hoch > grund(x, z) ? 0 : -9); }
++  function umfasst(x: number, z: number, r: number): boolean {
++    if (!inRahmen(x, z, r)) return false;
++    if (r > 4) return true;
++    const i = Math.max(0, Math.min(nx - 1, Math.floor(x - rahmen[0][0]))), j = Math.max(0, Math.min(nz - 1, Math.floor(z - rahmen[1][0])));
++    return naehe[j * nx + i] > -r - 1.2;
++  }
++
++  return {
++    spiegel: S, plan, hoehe, profil, innen, lokal, riegel, umfasst,
++    /** Mündung des Südarms: von dort kommt das Wasser, dorthin zeigt der Kopf. */
++    einlass,
++    /** Unter Wasser oder unter dem Riegel: Hier steht nichts mehr, was trockenen Fuss braucht. */
++    nimmt: (x: number, z: number) => { if (!umfasst(x, z, 0)) return false; const r = riegel(x, z), h = hoehe(x, z); return innen(x, z) > 0 && h < S - .02 || !!r && r.hoch > grund(x, z) + .05; },
++    /** Wassertiefe im Becken; `undefined` ausserhalb. */
++    tiefe: (x: number, z: number) => (inRahmen(x, z) && innen(x, z) > 0 ? Math.max(0, S - hoehe(x, z)) : undefined),
++    /**
++     * Die Wasserfläche als Zellen: je Ecke x, z, Tiefe, Drift und Weg längs der Rinne (für die Wellen). Der Zug geht von den Zuläufen zu den Scharten,
++     * in der Mitte steht das Wasser fast.
++     */
++    zellen(x0: number, z0: number, x1: number, z1: number, schritt: number, boden: (x: number, z: number) => number, schreibe: (x: number, z: number, tiefe: number, vx: number, vz: number, laengs: number) => void) {
++      const a0 = rahmen[0][0], b0 = rahmen[1][0], iA = Math.max(0, Math.floor((x0 - a0) / schritt)), iB = Math.ceil((Math.min(x1, rahmen[0][1]) - a0) / schritt), jA = Math.max(0, Math.floor((z0 - b0) / schritt)), jB = Math.ceil((Math.min(z1, rahmen[1][1]) - b0) / schritt);
++      const merke = new Map<number, number>(), t = (i: number, j: number) => { const k = j * 4096 + i; let w = merke.get(k); if (w === undefined) merke.set(k, w = S - boden(a0 + i * schritt, b0 + j * schritt)); return w; };
++      for (let j = jA; j < jB; j++) for (let i = iA; i < iB; i++) {
++        const cx = a0 + (i + .5) * schritt, cz = b0 + (j + .5) * schritt;
++        if (cx < x0 || cx >= x1 || cz < z0 || cz >= z1 || innen(cx, cz) <= 0) continue;
++        if (Math.max(t(i, j), t(i + 1, j), t(i, j + 1), t(i + 1, j + 1)) <= 0) continue;
++        for (const [u, v] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) { const x = a0 + (i + u) * schritt, z = b0 + (j + v) * schritt, [vx, vz] = drift(x, z); schreibe(x, z, Math.max(.005, t(i + u, j + v)), vx, vz, x * tx + z * tz); }
++      }
++    },
++  };
++
++  function drift(x: number, z: number): Ort {
++    let vx = .045, vz = -.02;
++    for (const s of D.scharten) { const dx = s.ort[0] - x, dz = s.ort[1] - z, w = Math.hypot(dx, dz) + .4, k = .42 * Math.exp(-w / 2.2) / w; vx += dx * k; vz += dz * k; }
++    const [e] = R.von; if (x < e) vx += .16 * Math.exp((plan.zulauf.sued - x) / 2.5);
++    return [vx, vz];
++  }
++}
++export type Staubecken = ReturnType<typeof baueStaubecken>;
+diff --git a/src/world/szenenprops.ts b/src/world/szenenprops.ts
+index 932646b..ea7e25d 100644
+--- a/src/world/szenenprops.ts
++++ b/src/world/szenenprops.ts
+@@ -164,7 +164,8 @@ export function propsWieSzene(
+   // das Uferband (im Querbett 1,2 m). Aussaat und Varianten bleiben gleich.
+   if (WELTVERFALL_AN || WEHRUFER_AN) {
+     return props.filter(p => (p.art !== 'laubbaum' && p.art !== 'nadelbaum')
+-      || geprueft.has(p) || feld.nass(p.position[0], p.position[2]) === 0);
++      // D1028: Im gestauten Becken und auf dem Riegel stehen auch die geprüften Füsse nicht mehr trocken.
++      || geprueft.has(p) && !feld.staubecken?.nimmt(p.position[0], p.position[2]) || feld.nass(p.position[0], p.position[2]) === 0);
+   }
+   return props;
+ }
+diff --git a/src/world/uferholz.ts b/src/world/uferholz.ts
+index 0a60b16..880616a 100644
+--- a/src/world/uferholz.ts
++++ b/src/world/uferholz.ts
+@@ -5,6 +5,7 @@ import type { Bandsatz } from './baender.js';
+ import { uferlage } from './bachbett.js';
+ import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
+ import { mulberry } from './props.js';
++import { riegelholz } from './riegelholz.js';
+ 
+ type Gruppe = {
+   fuss: THREE.Vector3;
+@@ -106,6 +107,7 @@ export function uferholzLagen(feld: HoehenFeld, baeche: Bandsatz['baeche']) {
+     }
+     gruppen.push({fuss,wurzel,teile});
+   }
++  gruppen.push(...riegelholz(feld));
+   return gruppen;
+ }
+ 
+diff --git a/src/world/wehrlager.ts b/src/world/wehrlager.ts
+index 9ef53b2..b22181d 100644
+--- a/src/world/wehrlager.ts
++++ b/src/world/wehrlager.ts
+@@ -2,6 +2,7 @@
+  * D843: Wo ein grosser Fisch im Bach liegen kann. Der Regentenort nennt nur einen Punkt; der Bach ist dort rund vier Meter
+  * breit, der Wels knapp neun Meter lang. Gesucht ist die Lage, in der sein Bauch am wenigsten in die Ufer ragt.
+  * Der Kopf zeigt zum höheren Ende des Betts, also gegen die Strömung.
++ * D1028: Im Staubecken steht das Wasser. Dort sucht er weiter, findet die ausgewühlte Rinne, und `kopf` nennt den Zulauf.
+  */
+ export interface Wehrlager { x: number; z: number; /** Drehung um y; der Blick geht nach −Z. */ drehung: number }
+ 
+@@ -17,7 +18,7 @@ function last(hoeheAn: (x: number, z: number) => number, x: number, z: number, w
+ }
+ 
+ /** Sucht im Umkreis von `weit` Metern erst grob, dann um den besten Fund herum fein. */
+-export function wehrlager(hoeheAn: (x: number, z: number) => number, x0: number, z0: number, weit = 3): Wehrlager {
++export function wehrlager(hoeheAn: (x: number, z: number) => number, x0: number, z0: number, weit = 3, kopf?: readonly [x: number, z: number]): Wehrlager {
+   let bester = { x: x0, z: z0, w: 0, l: last(hoeheAn, x0, z0, 0) };
+   const suche = (mx: number, mz: number, mw: number, r: number, dr: number, a: number, da: number) => {
+     for (let i = -r; i <= r + 1e-6; i += dr) for (let j = -r; j <= r + 1e-6; j += dr) for (let k = -a; k < a - 1e-6; k += da) {
+@@ -25,10 +26,21 @@ export function wehrlager(hoeheAn: (x: number, z: number) => number, x0: number,
+       if (l < bester.l) bester = { x: mx + i, z: mz + j, w: mw + k, l };
+     }
+   };
+-  suche(x0, z0, 0, weit, 1, Math.PI / 2, Math.PI / 18);
+-  suche(bester.x, bester.z, bester.w, .5, .25, Math.PI / 18, Math.PI / 90);
+-  // +Z ist der Schwanz: Liegt dort der höhere Grund, wendet er.
++  // Weiter draussen in grösseren Schritten: Eine Rinne, in die er passt, ist breiter als ein Bach.
++  const schritt = weit > 3 ? 1.5 : 1;
++  suche(x0, z0, 0, weit, schritt, Math.PI / 2, Math.PI / 18);
++  suche(bester.x, bester.z, bester.w, schritt / 2, .25, Math.PI / 18, Math.PI / 90);
++  // +Z ist der Schwanz: Liegt dort der höhere Grund (oder der Zulauf), wendet er.
+   const s = Math.sin(bester.w) * LANG, c = Math.cos(bester.w) * LANG;
+-  const wende = hoeheAn(bester.x + s, bester.z + c) > hoeheAn(bester.x - s, bester.z - c);
++  const wende = kopf ? (kopf[0] - bester.x) * s + (kopf[1] - bester.z) * c > 0 : hoeheAn(bester.x + s, bester.z + c) > hoeheAn(bester.x - s, bester.z - c);
+   return { x: bester.x, z: bester.z, drehung: bester.w + (wende ? Math.PI : 0) };
+ }
++
++/**
++ * D1025, D1028: Höhe seines Ursprungs. Ein Wels hängt im Wasser, er steht nicht auf dem Bett: Im tiefen Becken bestimmt der
++ * Spiegel die Höhe, im flachen Bach begrenzt sie das Bett. `auflage` ist der Ursprung über dem Bett, wenn der Bauch aufliegt,
++ * `schwimmt` der Ursprung über dem Spiegel, wenn er frei liegt; `taucht` senkt ihn, soweit das Bett es zulässt.
++ */
++export interface Tiefgang { auflage: number; schwimmt: number }
++export const TIEFGANG: Record<'fein' | 'alt', Tiefgang> = { fein: { auflage: 1.1, schwimmt: .1 }, alt: { auflage: -.2, schwimmt: -1.2 } };
++export const wehrhoehe = (bett: number, spiegel: number, t: Tiefgang, taucht = 0): number => Math.max(bett + t.auflage, spiegel + t.schwimmt - taucht);
+diff --git a/tests/_INDEX.md b/tests/_INDEX.md
+index e2bed2f..077f044 100644
+--- a/tests/_INDEX.md
++++ b/tests/_INDEX.md
+@@ -52,6 +52,7 @@ owns: *.test.ts
+ | Tiere mit Gelenken (D762–D764, D840–D859, D960–D974) | `tiergelenke.test.ts` | Flussvater, Myzelmolch und K7: Bodenlage des verformten Netzes in jedem Clip, stehende Füsse im Schritt, Befall und Fernstufe schalten, Kampfphase führt den Clip. Molch und Flussvater alt und fein. Lader: `tierlader.ts`. |
+ | Flussvater, feine Fassung (D1020–D1024) | `flussvaterfein.test.ts` | Barteln (Dicke, Verlauf), Kinnbarteln, Wurzelvorhang, ausgehöhlte Arme, Atmung, Signalpunkte, Glanz im Programm, Trägheit, Sichthülle, Schaumsaum; Kampfbewegungen gegen die Schlagdaten des Regentenkampfs (D905; bis sie im Zweig liegen: `env regentenkampf=<pfad>`). Noch nicht in der Testkette. |
+ | Lage des Flussvaters im Bach (D843) | `wehrlager.test.ts` | Längs im Bett, nahe der Mitte, Kopf gegen die Strömung, in sechs Richtungen. |
++| Staubecken des Flussvaters (D1028) | `staubecken.test.ts` | Pegel aus der Flutlinie und überall gleich hoch, Ufer dicht, der Bach läuft unterhalb weiter, Wege, Zähler und Regentenort unverändert, das Lager liegt in der Rinne neben dem Wendekolk, Klinge und Wehrschlag reichen, nichts steht im tiefen Wasser. |
+ | Zurückweichen vor einer Person (D844) | `zurueckweichen.test.ts` | Genau drei Schritte mit Halt dazwischen, Blick bleibt auf ihr, schräger Ausweg, ohne Platz geducktes Stehen. |
+ | Brachgängerin, Spielfassung (D760) | `heldfein.test.ts` | Netze, Skelett, Frisuren, Haarbänder ohne Platten, Schattenhülle und Lidschluss der verringerten Hauptfigur. |
+ | Figuren im Qualitätstor (D715) | `figurentor.test.ts` | Gegenprobe: Ausnahmen für Grösse, UV, Bilder und Haarwurzeln gelten nur für geführte Dateien; Nahstufe steht nicht im Precache. |
+diff --git a/tests/staubecken.test.ts b/tests/staubecken.test.ts
+new file mode 100644
+index 0000000..bd1cc5f
+--- /dev/null
++++ b/tests/staubecken.test.ts
+@@ -0,0 +1,106 @@
++/** D1028: Das gestaute Becken des Flussvaters. Ein ebener Spiegel, dichte Ufer, eine Rinne für den Wels, eine Kiesbank für die Figur, und der Bach läuft weiter. */
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++
++Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&staubecken=1'), configurable: true });
++const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche, baueKachelraster, KACHEL } = await import('../src/world/lod.js');
++const { zerlegeBaender, baueWasserKachel, senkePegel } = await import('../src/world/baender.js'), { wehrlager, wehrhoehe, TIEFGANG } = await import('../src/world/wehrlager.js');
++const { uferholzLagen } = await import('../src/world/uferholz.js'), { wehrBaeume, propsWieSzene } = await import('../src/world/szenenprops.js'), { baueTerrain } = await import('../src/world/terrain.js');
++const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt);
++const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, OHNE = becken?.ohne, S = becken?.spiegel, plan = becken?.plan, boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
++/** Frei schwimmend braucht er 1,1 m, zum Abtauchen um einen halben Meter 1,7 m Wasser unter dem ganzen Rumpf. */
++const TIEFE = 1.7;
++/** Ort des Regenten, den die Szene aus der Karte ableitet (`main.tsx`). */
++const REGENT = [1072.17, 870.52], satz = zerlegeBaender(welt, feld), F = [1040, 836, 1112, 890];
++const lager = becken && wehrlager(boden, REGENT[0], REGENT[1], 6, becken.einlass), sn = Math.sin(lager?.drehung ?? 0), cs = Math.cos(lager?.drehung ?? 0), am = (x: number, z: number): [number, number] => [lager.x + x * cs + z * sn, lager.z - x * sn + z * cs];
++
++test('Pegel: die Flutlinie der Region, beide Arme kommen ohne Stufe an, unterhalb gelten ihre eigenen Pegel', () => {
++  assert(Math.abs(S - (region.flutlinie - welt.hoeheMin) * 1.15) < 1e-9 && Math.abs(S - 43.585) < 1e-3, `Spiegel ${S}`);
++  for (const nord of [false, true]) {
++    const xe = nord ? plan.zulauf.nord : plan.zulauf.sued, achse = (x: number) => { let z = 0, nah = 9; for (let q = F[1]; q < F[3]; q += .05) { const p = OHNE.wehrbett!.profil(x, q); if (p && p.nord === nord && Math.abs(p.u) < nah) { nah = Math.abs(p.u); z = q; } } return z; };
++    let vor = NaN; for (let x = xe - 8; x <= xe + 2; x += .5) { const p = feld.wehrbett!.profil(x, achse(x))!; assert(p, `${x}: kein Wasser`); if (x > xe - 8) assert(p.pegel <= vor + .004 && vor - p.pegel < .08, `${nord ? 'Nord' : 'Süd'} ${x.toFixed(1)}: ${(p.pegel - vor).toFixed(3)} m auf einen halben Meter`); vor = p.pegel; } assert(Math.abs(vor - S) < 1e-6);
++    for (let x = plan.damm.linie[0][0] + 8; x < 1150; x += 1) { const z = achse(x), a = feld.wehrbett!.profil(x, z)!, b = OHNE.wehrbett!.profil(x, z)!; assert.equal(a.pegel, b.pegel); assert.equal(feld.hoehe(x, z), OHNE.hoehe(x, z)); }
++  }
++});
++
++test('Unberührt: Wege, Zähler, Regentenort und alles ausserhalb', () => {
++  let wege = 0; for (const s of [...satz.wege.values()].flat()) for (let k = 0; k <= 8; k++) { const x = s.ax + (s.bx - s.ax) * k / 8, z = s.az + (s.bz - s.az) * k / 8; if (x < F[0] || x > F[2] || z < F[1] || z > F[3]) continue; wege++; assert(!becken.nimmt(x, z) && feld.wasserTiefe(x, z) === OHNE.wasserTiefe(x, z), `Weg bei ${x.toFixed(1)}/${z.toFixed(1)} liegt im Wasser`); assert.equal(feld.hoehe(x, z), OHNE.hoehe(x, z)); }
++  assert(wege > 100, `nur ${wege} Wegproben`);
++  let gleich = 0; for (let x = 1015; x <= 1170; x += .5) for (let z = 830; z <= 905; z += .5) { if (becken.umfasst(x, z, 0)) continue; gleich++; for (const k of ['hoehe', 'wasserTiefe', 'nass'] as const) assert.equal(feld[k](x, z), OHNE[k](x, z), `${k} ${x}/${z}`); } assert(gleich > 25000);
++  for (const [x, z] of [[1049.7, 860.5]]) for (let a = 0; a < 8; a++) assert(!becken.umfasst(x + 1.5 * Math.cos(a * .785), z + 1.5 * Math.sin(a * .785), 0), 'Platz des Zählers');
++  // Fundstück und Regent liegen am selben Punkt: lesbar aus 9 m, wählbar aus 18 m, von trockenem Boden aus.
++  let nah = 9e9; for (let x = 1060; x < 1090; x += .5) for (let z = 862; z < 884; z += .5) if (!becken.riegel(x, z) && feld.wasserTiefe(x, z) === 0 && boden(x, z) > S + .1) nah = Math.min(nah, Math.hypot(x - REGENT[0], z - REGENT[1])); assert(nah < 8, `trockenes Ufer erst nach ${nah.toFixed(1)} m`);
++  for (let k = 0; k <= 60; k++) { const x = 1076 + (REGENT[0] - 1076) * k / 60, z = 880 + (REGENT[1] - 880) * k / 60; assert(S - boden(x, z) < .31, `Zugang bei ${x.toFixed(1)}/${z.toFixed(1)}: ${(S - boden(x, z)).toFixed(2)} m tief`); }
++});
++
++test('Wasser: der Spiegel ist überall gleich hoch, auch nach der Heilung', () => {
++  let ecken = 0; const netze = [];
++  for (const k of baueKachelraster(feld)) if (Math.abs(k.mitte[0] - 1076) < 40 + KACHEL && Math.abs(k.mitte[1] - 863) < 30 + KACHEL) { const g = baueWasserKachel(feld, satz, k, 0); if (g) netze.push(g); }
++  for (const senke of [0, .35]) for (const g of netze) {
++    if (senke) senkePegel(g, { x: REGENT[0], z: REGENT[1], radius: 45, tiefe: senke, kern: 32 });
++    const p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) if (becken.innen(p.getX(i), p.getZ(i)) > .05) { ecken++; assert(Math.abs(p.getY(i) - S + senke) < 2e-3, `${p.getX(i).toFixed(1)}/${p.getZ(i).toFixed(1)}: ${(p.getY(i) - S).toFixed(3)} m neben dem Spiegel`); }
++  }
++  assert(ecken > 5000, `nur ${ecken} Ecken`);
++});
++
++test('Ufer: ringsum höher als der Spiegel, ausser an den Zuläufen und Scharten', () => {
++  const U = plan.umriss;
++  for (let i = 0; i < U.length; i++) { const [ax, az] = U[i], [bx, bz] = U[(i + 1) % U.length], n = Math.ceil(Math.hypot(bx - ax, bz - az) / .2);
++    for (let k = 0; k < n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, r = becken.riegel(x, z), p = feld.wehrbett!.profil(x, z); if (r && r.ab > -.6 || p && p.gewicht > 0 && x < (p.nord ? plan.zulauf.nord : plan.zulauf.sued) + 1) continue; assert(boden(x, z) > S, `undicht bei ${x.toFixed(1)}/${z.toFixed(1)}: ${(boden(x, z) - S).toFixed(2)} m`); } }
++  const L = plan.damm.linie; let frei = 0;
++  for (let i = 1; i < L.length; i++) for (let k = 0; k <= 60; k++) { const x = L[i - 1][0] + (L[i][0] - L[i - 1][0]) * k / 60, z = L[i - 1][1] + (L[i][1] - L[i - 1][1]) * k / 60, r = becken.riegel(x, z)!; if (r.scharte > .05) { frei++; continue; } assert(boden(x, z) > S + .04, `Krone bei ${x.toFixed(1)}/${z.toFixed(1)} nur ${(boden(x, z) - S).toFixed(2)} m über dem Wasser`); }
++  assert(frei > 2, 'Scharte fehlt');
++});
++
++test('Bach: läuft über den Riegel ab und führt unterhalb weiter Wasser', () => {
++  for (const nord of [false, true]) {
++    const lauf = [...satz.baeche.values()].flat().filter(s => s.ax > plan.damm.linie[0][0] - 6 && s.ax < plan.damm.linie[0][0] + 14 && feld.wehrbett!.profil(s.ax, s.az)?.nord === nord && s.az > F[1] && s.az < F[3]).sort((a, b) => a.ax - b.ax); assert(lauf.length > 3, `Arm ${nord ? 'Nord' : 'Süd'} fehlt`);
++    let hoch = S + 1e-6; for (const s of lauf) { const p = feld.wehrbett!.profil(s.ax, s.az)!; assert(p.pegel <= hoch + 1e-6, `${s.ax.toFixed(1)}: Wasser steigt`); hoch = p.pegel; assert(feld.wasserTiefe(s.ax, s.az + p.mitte) > .12, `${nord ? 'Nord' : 'Süd'} ${s.ax.toFixed(1)}: ${feld.wasserTiefe(s.ax, s.az + p.mitte).toFixed(2)} m`); }
++  }
++});
++
++test('Lager: in der Rinne, tief genug, Kopf zum Zulauf, höchstens wenige Meter vom Ort des Regenten', () => {
++  assert(Math.hypot(lager.x - REGENT[0], lager.z - REGENT[1]) < 6);
++  for (const z of [-4, -2, 0, 2, 4]) for (const x of [-.65, 0, .65]) assert(S - boden(...am(x, z)) > TIEFE, `${x}/${z}: nur ${(S - boden(...am(x, z))).toFixed(2)} m Wasser`);
++  const kopf = am(0, -4), schwanz = am(0, 4), weit = (p: [number, number]) => Math.hypot(p[0] - becken.einlass[0], p[1] - becken.einlass[1]); assert(weit(kopf) < weit(schwanz));
++  // Im Becken bestimmt der Spiegel die Höhe, im flachen Bach das Bett.
++  assert(Math.abs(wehrhoehe(boden(lager.x, lager.z), S, TIEFGANG.fein) - S - TIEFGANG.fein.schwimmt) < 1e-9); assert(Math.abs(wehrhoehe(42.5, 43.5, TIEFGANG.fein) - 43.6) < 1e-9 && Math.abs(wehrhoehe(43, 43.5, TIEFGANG.fein) - 44.1) < 1e-9);
++});
++
++test('Kolk: ringsum fünf Meter mit mindestens 1,1 m Wasser, nah am Lager', () => {
++  const [x0, z0] = plan.wende.ort; for (let r = 0; r <= 5; r += .25) for (let a = 0; a < 64; a++) { const x = x0 + r * Math.cos(a * Math.PI / 32), z = z0 + r * Math.sin(a * Math.PI / 32); assert(S - boden(x, z) >= 1.1, `${x.toFixed(1)}/${z.toFixed(1)}: ${(S - boden(x, z)).toFixed(2)} m`); }
++  assert(Math.hypot(x0 - lager.x, z0 - lager.z) < 5.2, `${Math.hypot(x0 - lager.x, z0 - lager.z).toFixed(1)} m von der Körpermitte`);
++});
++
++test('Reichweiten: die Klinge trifft aus flachem Wasser, sein Wehrschlag erreicht die Kiesbank', () => {
++  const klinge = Math.min(...JSON.parse(readFileSync('content/waffen/klinge.json', 'utf8')).leicht.map((s: { reichweite: number }) => s.reichweite)), kampf = JSON.parse(readFileSync('content/regentenkampf/flussvater.json', 'utf8')), wehrschlag = kampf.schlaege.find((s: { move: string }) => s.move === 'wehrschlag').reichweite;
++  const seite = Math.sign(becken.lokal(...am(1, 0))[1] - becken.lokal(lager.x, lager.z)[1]);
++  for (let z = -3.5; z <= 3.5; z += .5) { let frei = 0; for (let q = 1; q < 8; q += .1) { if (S - boden(...am(seite * q, z)) > .30) continue; if (q - kampf.koerper.radius <= klinge && Math.hypot(q, z) <= wehrschlag) frei += .1; } assert(frei > .7, `Station ${z}: nur ${frei.toFixed(1)} m Kiesbank in beiden Reichweiten`); }
++});
++
++test('Kiesbank: watbar bis dicht an die Flanke', () => {
++  const seite = Math.sign(becken.lokal(...am(1, 0))[1] - becken.lokal(lager.x, lager.z)[1]);
++  for (const z of [-3, -1.5, 0, 1.5, 3]) {
++    let ab = .65; while (ab < 6 && S - boden(...am(seite * ab, z)) > .30) ab += .05; assert(ab - .65 < 1.75, `Station ${z}: flaches Wasser erst ${(ab - .65).toFixed(2)} m neben dem Rumpf`);
++    for (let q = ab + .05; q < ab + 4; q += .1) { const t = S - boden(...am(seite * q, z)); assert(t <= .305, `Station ${z}, ${q.toFixed(1)} m: ${t.toFixed(2)} m tief`); }
++  }
++});
++
++test('Riegel aus Treibholz, kein Baum und kein Haus im Wasser', () => {
++  const holz = uferholzLagen(feld, satz.baeche).filter(g => becken.riegel(g.fuss.x, g.fuss.z)); assert(holz.length >= 5, `${holz.length} Haufen`);
++  for (const g of holz) for (const t of g.teile) { const e = t.matrix.elements; assert(e[13] < S + 1.6 && e[13] > boden(e[12], e[14]) - .5, `Stamm bei ${e[12].toFixed(1)}/${e[14].toFixed(1)} auf ${(e[13] - S).toFixed(2)} m`); }
++  // Vorher standen hier Bäume im Boden, der jetzt unter Wasser liegt.
++  const baeume = (l: { art: string; position: [number, number, number] }[]) => l.filter(p => (p.art === 'laubbaum' || p.art === 'nadelbaum') && becken.nimmt(p.position[0], p.position[2]));
++  assert(baeume(wehrBaeume(feld)).length > 0, 'Der Fall kommt gar nicht vor'); assert.equal(baeume(propsWieSzene(welt, baueTerrain(welt), feld)).length, 0);
++  for (const g of welt.gebaeude) for (const [x, z] of g.punkte.map(p => [((p[1] - welt.bbox[1]) / (welt.bbox[3] - welt.bbox[1]) - .5) * feld.breiteMeter, ((welt.bbox[2] - p[0]) / (welt.bbox[2] - welt.bbox[0]) - .5) * feld.tiefeMeter])) assert(!(becken.umfasst(x, z, 0) && becken.innen(x, z) > 0), 'Haus im Becken');
++});
++
++test('Lagersuche: findet eine Rinne fünf Meter neben dem Ort und wendet den Kopf zum Zulauf', () => {
++  for (const grad of [0, 40, 110, 250]) {
++    const w = grad * Math.PI / 180, ax = Math.sin(w), az = Math.cos(w);
++    const grund = (x: number, z: number) => { const l = Math.max(0, Math.abs(x * ax + z * az) - 5), q = Math.max(0, Math.abs(x * az - z * ax) - .9); return 8 + Math.min(1.9, Math.hypot(l, q) * .9); };
++    const l = wehrlager(grund, az * 5, -ax * 5, 6, [ax * 20, az * 20]); assert(Math.abs(l.x * az - l.z * ax) < .6, `${grad}°: ${Math.abs(l.x * az - l.z * ax).toFixed(2)} m neben der Rinne`);
++    assert(-Math.sin(l.drehung) * ax - Math.cos(l.drehung) * az > .97, `${grad}°: Kopf zeigt nicht zum Zulauf`);
++  }
++});
+diff --git a/tests/wehrbett.test.ts b/tests/wehrbett.test.ts
+index af12285..77d5094 100644
+--- a/tests/wehrbett.test.ts
++++ b/tests/wehrbett.test.ts
+@@ -2,7 +2,8 @@
+ import assert from 'node:assert/strict';
+ import { readFileSync } from 'node:fs';
+ 
+-Object.defineProperty(globalThis,'location',{value:new URL(process.argv.includes('--welt') ? 'http://localhost/?weltlook=1' : 'http://localhost/?ziel=stauwehr'),configurable:true});
++// `--becken` prüft dieselben Arme mit dem Staubecken dazwischen (D1028).
++Object.defineProperty(globalThis,'location',{value:new URL((process.argv.includes('--welt') ? 'http://localhost/?weltlook=1' : 'http://localhost/?ziel=stauwehr') + (process.argv.includes('--becken') ? '&staubecken=1' : '')),configurable:true});
+ const {entpackeWelt} = await import('../src/world/osm.js');
+ const {baueHoehenfeld,baueKachelraster,baueKachelGeometrie,hoeheAufFlaeche} = await import('../src/world/lod.js');
+ const {zerlegeBaender,baueWasserKachel,baueWegKachel} = await import('../src/world/baender.js');
+@@ -69,6 +70,8 @@ for (const gruppe of satz.baeche.values()) for (const st of gruppe) {
+     if (x<1077 || x>1157) continue;
+     const p: Uferprofil = bett.profil(x,z);
+     if (!p || Math.abs(p.u)>.001) continue;
++    // Auf dem Riegel des Staubeckens gibt es kein Bachufer (D1028).
++    if (feld.staubecken?.riegel(x,z)) continue;
+     assert(p.pegel>p.boden);
+     const arm = arme[Number(p.nord)];
+     for (const seite of [-1,1]) {
+@@ -133,7 +136,8 @@ for (const gruppe of satz.baeche.values()) for (const st of gruppe) {
+   if (a && b && a.einfluss===1 && b.einfluss===1) {
+     assert.equal(a.nord,b.nord);
+     assert(a.pegel>=b.pegel);
+-    assert(feld.wasserTiefe(st.ax,st.az)>.15);
++    // Im Staubecken quert die alte Achse die Kiesbank; dessen Tiefen prüft staubecken.test.ts.
++    assert(a.becken || feld.wasserTiefe(st.ax,st.az)>.15);
+   }
+ }
+ assert(nord>500 && sued>500 && grund>1000);
+diff --git a/tools/mess/oental-antritt-probe.ts b/tools/mess/oental-antritt-probe.ts
+index 84a65bb..67a7c1f 100644
+--- a/tools/mess/oental-antritt-probe.ts
++++ b/tools/mess/oental-antritt-probe.ts
+@@ -18,7 +18,7 @@ export const ladeOentalAntritt = () => geteilteWelt ??= baueOentalAntritt();
+ 
+ async function baueOentalAntritt() {
+   // D538-Weltstandard aktivieren, bevor die szenenabhängigen Module geladen werden.
+-  Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1'), configurable: true });
++  Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1' + (process.argv.includes('--becken') || process.env.BECKEN ? '&staubecken=1' : '')), configurable: true });
+   const { entpackeWelt, fahrbahnbreite } = await import('../../src/world/osm.js');
+   const { baueHoehenfeld, hoeheAufFlaeche, aufsatzboden, baueKachelraster, KACHEL } = await import('../../src/world/lod.js');
+   const { baueTerrain } = await import('../../src/world/terrain.js');
