@@ -67,13 +67,13 @@ test('Wer den Weg von der Mulde herunterkommt und sie anspricht, steht auf der r
   assert(d(uebergabeziel(s, platz, [-63.2, 25.4], wolf), wolf) < w.unter - .15);
 });
 
-test('Alte und Bursche treten bis auf zwei Meter an ihn heran, vor ihnen und vor dem Spieler weicht er nicht', () => {
+test('Die Alte tritt bis auf zwei Meter an ihn heran, der Bursche bleibt drüben am Ufer; vor ihnen und vor dem Spieler weicht er nicht', () => {
   for (const b of [alte, bursche]) {
     const p = b.plaetze['beim-wolf'], stand = { ort: m(p.ort), drehung: p.blick * Math.PI / 180, platz: 'beim-wolf', tritt: 1 }, g = new Standgang(() => stand);
     let nah = Infinity;
     const x: P[] = [];
     for (let t = 0; t < 60; t += 1) { const a = g.jetzt(t * 1000); x.push([a.x, a.z]); nah = Math.min(nah, d([a.x, a.z], wolf)); }
-    assert(Math.abs(nah - w.vertraut) < .15, `${b.id}: ${nah} m`);
+    if (b === alte) assert(Math.abs(nah - w.vertraut) < .15, `${b.id}: ${nah} m`); else assert(nah > 5 && nah < 7, `${b.id}: ${nah} m`);
     assert(new Set(x.map(String)).size === 2, 'tritt heran und wieder zurück');
     assert.equal(wolfWeichtVor(s, weichtVor(s, rein, 1), wolf, new Map([[b.id, { x: x[10][0], z: x[10][1] }]])), null);
   }
@@ -168,6 +168,15 @@ test('D873: Das letzte Stück des Wolfs führt an allen vorbei, über trockenen 
       for (let t = 0; t <= 1; t += .02) assert(feld.wasserTiefe(weg[i - 1][0] + (weg[i][0] - weg[i - 1][0]) * t, weg[i - 1][1] + (weg[i][1] - weg[i - 1][1]) * t) < .05, `nass zwischen ${weg[i - 1]} und ${weg[i]}`);
     }
   }
+});
+test('D1202: Der Bursche kommt trocken an seinen Platz bei der Übergabe, und der Bach liegt zwischen ihm und dem Wolf', () => {
+  const welt = entpackeWelt(lies('public/world/oental.json').welt), feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen);
+  const { ort, blick } = bursche.plaetze['beim-wolf'], da = m(ort), wk = blick * Math.PI / 180, vorn: P = [da[0] - Math.sin(wk), da[1] - Math.cos(wk)];
+  const tief = (a: P, b: P) => { let t = 0; for (let i = 0; i <= 1; i += .005) t = Math.max(t, feld.wasserTiefe(a[0] + (b[0] - a[0]) * i, a[1] + (b[1] - a[1]) * i)); return t; };
+  assert.equal(tief(m(bursche.plaetze.bach.ort), da), 0);
+  assert.equal(tief(da, vorn), 0);
+  assert(tief(vorn, wolf) > .1, 'der Bach liegt dazwischen');
+  assert(d(da, vorn) + d(vorn, wolf) - d(da, wolf) < .05, 'er schaut zum Wolf');
 });
 /** Die Figur folgt der Führung wie in der Szene, der Spieler läuft den Weg ab. */
 function gehe(geleit: NonNullable<typeof s.geleit>, start: P, tempo: number, sekunden: number, andere: P) {
