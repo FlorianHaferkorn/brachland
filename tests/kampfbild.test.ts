@@ -1,8 +1,8 @@
 /** D957: Ansage über Körper, Klinge und Ton, Gang beim Umkreisen, feste Körper (`src/kampf/kampfbild.ts`). */
 import { readFileSync, readdirSync } from 'node:fs';
-import { mitFolgeAnsage, bisTreffer, zeichenSpannung, ausholWelle, gangHuefte, klingenreflex, mitFestenKoerpern } from '../src/kampf/kampfbild.js';
+import { keilLage, mitFolgeAnsage, mitParadeLohn, bisTreffer, zeichenSpannung, ausholWelle, gangHuefte, klingenreflex, mitFestenKoerpern } from '../src/kampf/kampfbild.js';
 import { baueKampfwelt } from '../src/kampf/gegnerregister.js';
-import { PARADE, randAbstand, SCHRITT, simuliere } from '../src/kampf/echtzeit.js';
+import { PARADE, PARADE_BETAEUBT, WAFFEN, randAbstand, SCHRITT, simuliere } from '../src/kampf/echtzeit.js';
 import { hiebClipzeit, spannZeiten } from '../src/figur/kette.js';
 import { GEGNERBILD } from '../src/figur/gegnerwerte.js';
 import { planeKlang } from '../src/ton/kampfton.js';
@@ -110,6 +110,25 @@ for (const waffe of ['klinge', 'speer', 'axt']) {
   const holt = planeKlang({ art: 'ausholen', waffe, durch: false, abstand: 2 }, mitte), schwung = planeKlang({ art: 'schwung', waffe, schwer: false, abstand: 2 }, mitte);
   pruefe(`${waffe}: Ausholen tiefer und leiser als der Schwung`, (waffe === 'speer' ? holt.rate <= schwung.rate : holt.rate < schwung.rate) && holt.pegel < schwung.pegel && holt.pegel > 0.05, `${holt.rate.toFixed(2)}/${schwung.rate.toFixed(2)} ${holt.pegel.toFixed(2)}/${schwung.pegel.toFixed(2)}`);
   pruefe(`${waffe}: ferner ist leiser`, planeKlang({ art: 'ausholen', waffe, durch: false, abstand: 8 }, mitte).pegel < holt.pegel);
+}
+// D1243: Der Keil steht auf der Seite des Schlags, zeigt auf die Spielfigur und liegt nie auf ihr.
+{
+  const f0 = { links: -0.08, rechts: 0.08, oben: 0.1, unten: -0.25, x: 0, y: 0 }, ohne = keilLage(undefined, { x: 0.3, y: 0.05, quer: 0.07, hoch: 0.08, groesse: 0.03 }, f0);
+  pruefe('Keil ohne Linie (Regent): bleibt am Leib und zeigt zur Spielfigur', ohne.x === 0.3 && ohne.y === 0.05 && Math.cos(ohne.winkel) < -0.9);
+  const f = { links: -0.08, rechts: 0.08, oben: 0.1, unten: -0.25, x: 0, y: 0 }, r = 0.03;
+  for (const x of [-0.3, -0.12, 0, 0.12, 0.3]) for (const y of [-0.1, 0, 0.1]) for (const linie of ['oben', 'unten', 'links', 'rechts'] as const) {
+    const a = { x, y, quer: 0.07, hoch: 0.08, groesse: r }, k = keilLage(linie, a, f), e = 1e-9;
+    pruefe(`Keil ${linie} bei ${x}/${y}: frei von der Spielfigur`, k.x + r <= f.links + e || k.x - r >= f.rechts - e || k.y - r >= f.oben - e || k.y + r <= f.unten + e, `${k.x} ${k.y}`);
+    pruefe(`Keil ${linie} bei ${x}/${y}: bleibt auf der Schlagseite`, linie === 'rechts' ? k.x > x : linie === 'links' ? k.x < x : linie === 'oben' ? k.y > y : k.y < y);
+    const zu = Math.hypot(k.x, k.y); pruefe(`Keil ${linie} bei ${x}/${y}: Spitze zur Spielfigur`, Math.cos(k.winkel) * -k.x + Math.sin(k.winkel) * -k.y > zu * 0.999);
+    pruefe(`Keil ${linie} bei ${x}/${y}: bleibt nach dem Ausweichen dort`, !k.weicht || keilLage(linie, { ...a, x: x + (x < 0 ? -0.2 : 0.2) }, f, true).weicht);
+  }
+}
+{ // D1247: In die offene Zeit passt nach Bild- und Reaktionszeit noch der erste leichte Hieb der Klinge, sonst lohnt die Parade nicht.
+  const offen = GEGNERBILD.zeichen.paradeOffen, wolf = baueKampfwelt(0, 0, 0, ['wolf'], false).gegner[0]!.werte, neu = mitParadeLohn(wolf, offen);
+  const hieb = WAFFEN.klinge.leicht[0]!.vorlauf;
+  pruefe('Parade öffnet lang genug für einen Hieb', neu.paradeOffen === offen && offen > 0.25 + 0.06 + hieb && PARADE_BETAEUBT < 0.25 + 0.06 + hieb, `${offen} gegen ${hieb}`);
+  pruefe('Parade: sonst ändert sich am Wolf nichts, von selbst gilt sie nicht', wolf.paradeOffen === undefined && neu.schlag === wolf.schlag && neu.lebenMax === wolf.lebenMax);
 }
 console.log(`Kampfbild: ${gut} bestanden, ${schlecht} fehlgeschlagen; nächster Abstand fest ${fest.mitte.toFixed(2)} m, lose ${lose.mitte.toFixed(2)} m`);
 process.exit(schlecht ? 1 : 0);

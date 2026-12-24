@@ -74,6 +74,7 @@ import { baueSpritzer, SPRITZER_FARBE } from './spritzer.js';
 import { schadenFaktor } from '../spiel/schmiede.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
+import { LEBENSBALKEN } from '../ui/balkenlauf.js';
 import { deckungsart, VIDEOCLIPS, VIDEO_HELD, VIDEO_WOLF, type Deckungsart } from '../spieler/videoclips.js';
 import { gestaltPfad, HELD_CLIPS, legeGestaltAn, type HeldWahl } from '../spieler/held.js';
 import { aktionenVon, aktiv, halteZustand, tastenVon, umgeschaltet, type Haltemodus } from '../spieler/eingabe.js';
@@ -90,7 +91,7 @@ import { findeLiegende, legeAufBoden, type Liegende } from '../figur/niederlage.
 import { ansagePose, leereZusatz, neuerZusatz, schuettelPose, seitenZeichen, sturzVerlauf, taumelPose, wendeSchritt, type Zusatz } from '../figur/ansage.js';
 import { ansageProfil, GEGNERBILD } from '../figur/gegnerwerte.js';
 import { hiebClipzeit, satzZeit, spannZeiten, type Hiebmarken } from '../figur/kette.js';
-import { ausholWelle, bisTreffer, ERGEBEN, gangHuefte, KAMPFBILD, klingenreflex, mitFestenKoerpern, mitFolgeAnsage, SCHLAGFLAECHE, ZEICHEN, zeichenSpannung } from './kampfbild.js';
+import { keilLage, ausholWelle, bisTreffer, ERGEBEN, gangHuefte, KAMPFBILD, klingenreflex, mitFestenKoerpern, mitFolgeAnsage, mitParadeLohn, REGENTENZEICHEN, SCHLAGFLAECHE, ZEICHEN, zeichenSpannung } from './kampfbild.js';
 import { leseClipmarken } from '../figur/clipmarken.js';
 import type { Gang } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
@@ -304,7 +305,7 @@ export interface KampfFigur {
   /** Gesamtdauer von Schlag und Rolle in Sekunden — daran wird der Clip gestreckt. */
   schlagDauer: number;
   rolleDauer: number;
-  /** D953: Parade nach dem Angriff, nur mit `?videoclips=1`. */
+  /** D953: Parade nach dem Angriff und der gewählten Linie, nicht mit `?videoclips=0`. */
   deckungsart?: Deckungsart;
   /** Blickrichtung der laufenden Rolle, oder null für eine Rolle auf der Stelle. */
   rolleBlick: number | null;
@@ -1093,7 +1094,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     }
     const dt = Math.min(rohDt, 0.1) * ZEITLUPE;
     const jetzt = kampfUhr(dt);
-    const stelleGegner = () => { const w = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette); if (ZEICHEN) for (const g of w.gegner) g.werte = mitFolgeAnsage(g.werte); return KAMPFBILD ? mitFestenKoerpern(w) : w; };
+    const stelleGegner = () => { const w = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette); if (ZEICHEN) for (const g of w.gegner) g.werte = mitParadeLohn(mitFolgeAnsage(g.werte), GEGNERBILD.zeichen.paradeOffen); return KAMPFBILD ? mitFestenKoerpern(w) : w; };
     if (!welt.current) {
       welt.current = regent ? stelleRegent(regent, p.x, p.z, gier.current) : stelleGegner();
       if (verhaertet) verhaerte(welt.current, verhaertet);
@@ -1451,7 +1452,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         zeichnung.puppen[i].leib.visible = false;
         g.blick = achse;
         regent.bild.current = { x: g.x, z: g.z, achse, ziel: rl.ziel, phase: g.phase,
-          anteil: g.phase === 'vorlauf' ? Math.min(1, g.zeit / g.schlag.vorlauf) : g.phase === 'aktiv' ? 1 : 0 };
+          // D1244: Mit dem Zeichen geht ein Ruck durch den Leib, bei jedem Schlag gleich lange vor dem Treffer.
+          anteil: g.phase === 'vorlauf' ? REGENTENZEICHEN ? zeichenSpannung(g.zeit, g.schlag.vorlauf, GEGNERBILD.zeichen) : Math.min(1, g.zeit / g.schlag.vorlauf) : g.phase === 'aktiv' ? 1 : 0 };
       });
       if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
         const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
@@ -1495,7 +1497,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         mk.position.set(zk.x, zk.y + zk.werte.hoehe + 0.45, zk.z);
         mk.rotation.y += dt * 2.5;
       }
-      if (ZEICHEN) zeigeKeil(zeichnung.keil, w.gegner, r3f.camera, kameraZustand.vorn || GALERIE || s.phase === 'gefallen');
+      if (rl ? REGENTENZEICHEN : ZEICHEN) zeigeKeil(zeichnung.keil, w.gegner, s, r3f.camera, kameraZustand.vorn || GALERIE || s.phase === 'gefallen', !!rl);
       // D417: Zeichen der Marke. Ruhig: schwach, solange nur niedergerungen und nah; deutlicher, wenn ein
       // Druck jetzt greift; im Griff voll, mit dem Bogen des Fortschritts.
       const rk = lage?.kandidat ? w.gegner.find(g => g.id === lage.kandidat) : undefined;
@@ -1546,6 +1548,14 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
           leben: zk.leben, lebenMax: zk.werte.lebenMax,
           haltung: zk.haltung, haltungMax: zk.werte.haltungMax, phase: zk.phase, mensch: !!zk.werte.mensch,
         } : null,
+        gegnerbalken: LEBENSBALKEN && !GALERIE ? w.gegner.map(g => {
+          balkenOrt.set(g.x, g.y + g.werte.hoehe + 0.7, g.z).project(r3f.camera);
+          return {
+            id: g.id, ort: balkenOrt.z < 1 ? { x: (balkenOrt.x + 1) / 2, y: (1 - balkenOrt.y) / 2 } : null, ziel: g.id === zk?.id, gefallen: g.phase === 'gefallen',
+            leben: Math.max(0, g.leben / g.werte.lebenMax), haltung: Math.max(0, g.haltung / g.werte.haltungMax), betaeubt: g.phase === 'betaeubt',
+            wund: !g.werte.mensch && !regent && !!w.marke, name: regent?.daten.name,
+          };
+        }) : undefined,
         gegnerUebrig: w.gegner.filter(g => g.phase !== 'gefallen').length,
         gegnerGesamt: w.gegner.length,
         protokoll: w.gegner.map(g => `${g.id === w.recht ? '*' : ''}${g.phase}`
@@ -1586,22 +1596,33 @@ function abgangWarten(pu: Puppe, g: Kaempfer, fein: boolean): number {
   return ABGANG.warten + (fein && pu.fein && g.ausgang === 'verschont' && RIG[pu.art]?.linien ? GEGNERBILD.abgang.aufgabeHalten : 0);
 }
 
-const keilRichtung = new THREE.Vector3();
-/** D1240: Der Keil am Angreifer, vom Zeichen bis zum Treffer, auf der Seite des Bildschirms, die auch die Linienraute zeigt. */
-function zeigeKeil(keil: THREE.Mesh, gegner: readonly Kaempfer[], kamera: THREE.Camera, aus: boolean): void {
+const balkenOrt = new THREE.Vector3(), keilOrt = new THREE.Vector3(), keilFuss = new THREE.Vector3(), keilKopf = new THREE.Vector3();
+/** D1240: Der Keil am Angreifer, vom Zeichen bis zum Treffer, auf der Seite des Bildschirms, die auch die Linienraute zeigt. Lage: `keilLage` (D1243). */
+function zeigeKeil(keil: THREE.Mesh, gegner: readonly Kaempfer[], ich: Pick<Kaempfer, 'x' | 'y' | 'z' | 'werte'>, kamera: THREE.Camera, aus: boolean, regent = false): void {
   const z = GEGNERBILD.zeichen, g = aus ? undefined : gegner.find(x => bisTreffer(x) <= z.vor);
   const linie = g && (g.phase === 'vorlauf' ? g.schlagLinie : g.folge[0] && linieFuer(g, g.folge[0]));
-  keil.visible = !!g && !!linie;
-  if (!g || !linie) return;
-  const winkel = KEILWINKEL[linie], quer = Math.max(g.werte.radius, (g.werte.halbLaenge ?? 0) * 0.6) + z.keilAbstand;
-  keilRichtung.set(Math.cos(winkel) * quer, Math.sin(winkel) * (g.werte.hoehe / 2 + z.keilAbstand), 0).applyQuaternion(kamera.quaternion);
-  keil.position.set(g.x, g.y + g.werte.hoehe * 0.6, g.z).add(keilRichtung);
-  keil.quaternion.copy(kamera.quaternion); keil.rotateZ(winkel + Math.PI);
-  // Er springt gross auf und setzt sich, damit das Auge ihn auch am Rand bemerkt.
-  const seit = z.vor - bisTreffer(g);
-  keil.scale.setScalar(z.keil * (1 + 0.6 * Math.max(0, 1 - seit / 0.12)));
+  keil.visible = !!g && !!(linie || regent);
+  if (!g || !(linie || regent)) { keil.userData.weicht = false; return; }
+  const sicht = kamera.matrixWorldInverse;
+  // D1244: Ein Regent ist bis zu zehn Meter lang und hat keine Linien. Sein Schlag kommt aus der Mitte des Leibs, der Keil steht auf diesem Weg kurz vor der Spielfigur.
+  if (regent) {
+    const weit = Math.hypot(g.x - ich.x, g.z - ich.z) || 1, ab = Math.min(weit, z.regentVor);
+    keilOrt.set(ich.x + (g.x - ich.x) / weit * ab, ich.y + ich.werte.hoehe * 0.6, ich.z + (g.z - ich.z) / weit * ab);
+  } else keilOrt.set(g.x, g.y + g.werte.hoehe * 0.6, g.z);
+  keilOrt.applyMatrix4(sicht);
+  keilFuss.set(ich.x, ich.y, ich.z).applyMatrix4(sicht); keilKopf.set(ich.x, ich.y + ich.werte.hoehe, ich.z).applyMatrix4(sicht);
+  const t = Math.max(0.5, -keilOrt.z), tf = Math.max(0.5, -keilFuss.z), tk = Math.max(0.5, -keilKopf.z), x = keilFuss.x / tf, halb = z.keilFrei / tf;
+  const lage = keilLage(linie, {
+    x: keilOrt.x / t, y: keilOrt.y / t, groesse: z.keil * 1.25 / t,
+    quer: (Math.max(g.werte.radius, (g.werte.halbLaenge ?? 0) * 0.6) + z.keilAbstand) / t, hoch: (g.werte.hoehe / 2 + z.keilAbstand) / t,
+  }, { links: x - halb, rechts: x + halb, oben: keilKopf.y / tk, unten: keilFuss.y / tf, x, y: (keilKopf.y / tk * 2 + keilFuss.y / tf) / 3 }, !!keil.userData.weicht);
+  keil.userData.weicht = lage.weicht;
+  keil.position.set(lage.x * t, lage.y * t, -t).applyMatrix4(kamera.matrixWorld);
+  keil.quaternion.copy(kamera.quaternion); keil.rotateZ(lage.winkel);
+  // Er springt gross auf und setzt sich, damit das Auge ihn auch am Rand bemerkt. Länglich, damit die Spitze eindeutig ist.
+  const gross = z.keil * (1 + 0.6 * Math.max(0, 1 - (z.vor - bisTreffer(g)) / 0.12));
+  keil.scale.set(gross * 1.25, gross * 0.75, 1);
 }
-const KEILWINKEL: Record<Linie, number> = { rechts: 0, oben: Math.PI / 2, links: Math.PI, unten: -Math.PI / 2 };
 
 /** D957: Wer aufgibt, hält die Hände auch auf dem Knie oben; `Koerper_Aufgabe` allein breitet die Arme aus. */
 const haendeHoch = (F: PuppeFein): THREE.AnimationAction | null => (KAMPFBILD && F.teil(ERGEBEN, true)?.ober) || null;
@@ -1667,7 +1688,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   const staerke = (profil && s !== g.werte.schlag && !eigeneAnsage ? profil.ketteAnteil : 1) * (ZEICHEN && vierRig ? GEGNERBILD.zeichen.tierMal : 1);
 
   // Bogen und Glühen zeigen die Regel; der Körper darunter läuft bei Tieren auf der Zeichenzeit `kp` (D787).
-  // D957: Mit `?kampfbild=1` sagt das der Körper; Fläche und Glühen bleiben aus.
+  // D957: Im Kampfbild sagt das der Körper; Fläche und Glühen bleiben aus.
   const stumm = KAMPFBILD && mitRig;
   if (stumm) zeigeReflex(pu, g, s);
   if (g.phase === 'vorlauf') {
@@ -1768,7 +1789,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     // Taumeln (D169): Blau allein ging bei Tag unter. Jetzt schwankt der Körper sichtbar, und drei
     // Rauten kreisen über dem Kopf — das liest man auf jedem Untergrund und in jeder Stimmung.
     const t = g.zeit;
-    // D957: Mit `?kampfbild=1` sagen es Taumeln und die drei Rauten, kein leuchtendes Hemd.
+    // D957: Im Kampfbild sagen es Taumeln und die drei Rauten, kein leuchtendes Hemd.
     if (!stumm) m.emissive.copy(FARBE.taumeln).multiplyScalar(0.35);
     // D427: Nach einem Haltungsbruch schwingt das Taumeln mit der Wucht des brechenden Schlags aus
     // (`gewicht.ts` `reaktion().taumel`, Grad); ohne solchen Schlag (Parade, Wurf) 0,22 rad wie D169.

@@ -123,7 +123,8 @@ import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen } from '../kampf/sichtlinie.js';
+import { KAMPFBILD } from '../kampf/kampfbild.js';
+import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_KLAR, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -6743,8 +6744,9 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     if (m < 0.001) { schulterKuerzung.current = 0; camera.lookAt(p.x, blickY, p.z); wackle(); return; }
     // Rechts der Blickrichtung (−sin g, −cos g) ist (cos g, −sin g) — dieselbe Achse wie `seit`.
     // D790: Bei nahem Ziel weiter hinaus, sonst steht es hinter dem eigenen Rücken; weich, auch beim Zielwechsel.
+    const seitab = KAMPFBILD ? SCHULTER_KLAR : { frei: SCHULTER_FREI, breit: SCHULTER_BREIT };
     const soll = fokus ? schulterSeite(Math.hypot(fokus.x - p.x, fokus.z - p.z), arm,
-      SCHULTER_FREI + (ZWEIKAMPF.frei - SCHULTER_FREI) * nah, SCHULTER_BREIT + (ZWEIKAMPF.breit - SCHULTER_BREIT) * nah) : SCHULTER_NAH;
+      seitab.frei + (ZWEIKAMPF.frei - seitab.frei) * nah, seitab.breit + (ZWEIKAMPF.breit - seitab.breit) * nah) : SCHULTER_NAH;
     seite.current += (soll - seite.current) * Math.min(1, dt * 4);
     const sx = Math.cos(g) * seite.current * m, sz = -Math.sin(g) * seite.current * m;
     // D192: Mit Versatz und mit Ziel neu prüfen — der Versatz kann die Kamera in einen Stamm schieben,

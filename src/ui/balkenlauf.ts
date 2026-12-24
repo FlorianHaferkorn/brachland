@@ -1,0 +1,29 @@
+/**
+ * D1245 — Lebensbalken über den Gegnern (`?lebensbalken=1`, Vorgabe aus, bis Flo sie im Bild gesehen hat): schmal über dem Kopf des Ziels und jedes eben
+ * Getroffenen, breit mit Namen am unteren Rand beim Regenten. Der Verlust eines Treffers bleibt kurz hell stehen und läuft dann nach.
+ * Nur Rechnung, ohne DOM; gezeichnet in `Lebensbalken.tsx`.
+ */
+export const LEBENSBALKEN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lebensbalken') === '1';
+
+/** Ein Gegner für die Anzeige. `x`, `y` in Anteilen des Bildes, von links oben; `null` hinter der Kamera. */
+export interface Balkengegner {
+  id: string; ort: { x: number; y: number } | null; leben: number; haltung: number;
+  ziel: boolean; gefallen: boolean; betaeubt: boolean; /** Tier, das eine Marke reinigen kann: Der Wundstrich darf erscheinen. */ wund: boolean; name?: string;
+}
+export interface Balkenlauf { leben: number; nach: number; seit: number }
+
+/** So lange (s) steht der Verlust hell da, so schnell (Anteil je s) läuft er nach, so lange bleibt der Balken ohne Ziel und nach dem Fall sichtbar. */
+export const BALKEN = { halten: 0.5, zug: 0.9, sichtbar: 5, nachFall: 1.2 } as const;
+
+/** Der Lauf eines Balkens um `dt` weiter. `seit` zählt seit dem letzten Verlust; ein neuer Verlust hält den hellen Teil wieder an. */
+export function laufeBalken(l: Balkenlauf | undefined, leben: number, dt: number): Balkenlauf {
+  if (!l) return { leben, nach: leben, seit: Infinity };
+  const seit = leben < l.leben - 1e-6 ? 0 : l.seit + dt;
+  return { leben, nach: Math.max(leben, seit > BALKEN.halten ? l.nach - BALKEN.zug * dt : l.nach), seit };
+}
+
+/** Sichtbarkeit 0…1: Ziel und Regent immer, sonst nach einem Treffer; ein Gefallener noch kurz. */
+export function balkenSicht(g: Pick<Balkengegner, 'ziel' | 'gefallen' | 'name'>, l: Balkenlauf): number {
+  if (g.gefallen) return Math.max(0, Math.min(1, (BALKEN.nachFall - l.seit) / 0.3));
+  return g.ziel || g.name ? 1 : Math.max(0, Math.min(1, (BALKEN.sichtbar - l.seit) / 0.4));
+}

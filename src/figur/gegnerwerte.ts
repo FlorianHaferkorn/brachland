@@ -1,6 +1,6 @@
 /**
  * BRACHLAND — Werte für die Körpersprache der Tiere und Gegner (D458): `content/figurgegner.json`, geprüft von
- * `npm run validate` (Schema `Figurgegner`). Nur Darstellung — kein Kampfwert, kein Tempo. Rein, ohne three.js.
+ * `npm run validate` (Schema `Figurgegner`). Nur Darstellung — kein Kampfwert, kein Tempo; einzige Ausnahme `zeichen.paradeOffen` (D1247). Rein, ohne three.js.
  */
 import ROH from '../../content/figurgegner.json';
 import type { Figurgegner } from '../data/schema.js';

@@ -855,6 +855,12 @@ console.log(`  Leichte Kette (mit Abbruch)          ${kettenWerte}`);
   pruefe('Parade: der Angreifer ist betäubt', frueh.g.phase === 'betaeubt', frueh.g.phase);
   { const g = frueh.g; let t = 0; while (g.phase === 'betaeubt' && t < 3) { schrittKaempfer(g, SCHRITT); t += SCHRITT; }
     pruefe(`Parade betäubt ${PARADE_BETAEUBT} s`, Math.abs(t - PARADE_BETAEUBT) < 2 * SCHRITT, f3(t)); }
+  // D1247: Der Gegner darf länger offen stehen; die Wachlinie behält ihr eigenes Haken.
+  for (const [name, werte, soll] of [['Übungsgegner', UEBUNGSGEGNER, 0.7], ['mit Wachlinie', { ...UEBUNGSGEGNER, wache: WACHWOLF.wache }, WACHWOLF.wache!.haken]] as const) {
+    const g = blockLauf(0.1, { werte: { ...werte, paradeOffen: 0.7 } }).g; let t = 0;
+    while (g.phase === 'betaeubt' && t < 4) { schrittKaempfer(g, SCHRITT); t += SCHRITT; }
+    pruefe(`Parade mit paradeOffen 0,7: ${name} steht ${soll} s offen`, Math.abs(t - soll) < 2 * SCHRITT, f3(t));
+  }
   const spaet = blockLauf(0.5);
   pruefe('Block 0,5 s vorher: geblockt, nicht pariert', !!spaet.tr?.geblockt && !spaet.tr.pariert, JSON.stringify(spaet.tr));
   pruefe('Block kostet halben Haltungsschaden an Ausdauer, kein Leben',
