@@ -1413,3 +1413,45 @@ im Stand (auf der Stelle) stört.
 
 Prüfbilder (SwiftShader 640×360, Formprüfung, keine Look-Abnahme; gleiche Kamera, „vorher“ derselbe Build mit
 `?figurfein=0`): `.cache/bilder/D461/rennen_vorher_nachher.png` (Rennen 8,5 m/s, je drei Bilder), `.cache/bilder/D461/sprung_vorher_nachher.png` (Sprung aus Rennen und Stand: Abdruck und Flughaltung statt Gang/Stand in der Luft), `.cache/bilder/D461/wenden_vorher_nachher.png` (Q gehalten im Stand: Füsse bleiben stehen und treten um, drei Wenden in der Folge). Die Bilder sind nicht bildgenau synchron (rund 1 Bild/s, Phase des Schritts zufällig).
+
+## 11. D953: Bewegungen nach echten Aufnahmen, zweiter Anlauf (23.12.2026)
+
+Flo, 23.12.2026: „suche videos für alle bewegungen und mache es damit“, danach „finde mehr und bessere Videos oder nimm andere
+Spiele als Basis“. Alles liegt hinter `?videoclips=1` (Wolf zusätzlich `?tierfein=1`); die Vorgabe bleibt alt. Trefferzeiten und
+Clipdauern sind Kampfwerte und unverändert (`../../tests/videoclips.test.ts`). Aufnahmen liegen nur lokal, im Repo stehen die
+daraus abgelesenen Schlüsselposen (`../../tools/videoclips.json`).
+
+| Quelle | Lizenz, Urheber | Genutzt für |
+|---|---|---|
+| Wikimedia Commons, „Tameshigiri“ | CC0, Jan Weiss | `Klinge_Schwer` (schräger Hieb mit beiden Händen), `Klinge_Hieb_B` (steigende Rückhand, auf eine Hand übertragen) |
+| [Touché, University of Bath](https://doi.org/10.15125/BATH-00754) | CC BY 4.0, Javier Dehesa, Andrew Vidler, Christof Lutteroth, Julian Padget | `Klinge_Block`, `Klinge_Parade_Tief`, `Klinge_Parade_Rechts` |
+| US Army, TF-25 „Bayonet Training“ (1938), archive.org | gemeinfrei | `Speer_Weit`: Rumpfbeuge, Abdruck des hinteren Beins, Knie über dem Fuss |
+| DVIDS 872371, 45th Security Forces, Samuel Becker | gemeinfrei | K7-Wolf: `Gallop`, `Jagd`, `Biss` |
+| [DVIDS 756766](https://www.dvidshub.net/video/756766), 756798, US Marine Corps, Bruce Hardcastle | gemeinfrei | D955: `Koerper_Rolle` (Schulterrolle), `Death` (Seitsturz: absitzen, abrollen) |
+| DVIDS 759307, US Marine Corps, GySgt Travis Titopace | gemeinfrei | D955: `Kampf_Rueckstoss` und `HitRecieve` (der Getroffene eines Stosstritts) |
+
+**Gemessen am Schutzhund (30 Bilder/s, genau von der Seite) gegen unseren Wolf in `Jagd`:** Ein Sprung dauert 0,30 s (bei uns
+0,327 s). Der Kopf schwingt um 28 Grad, bei uns um 3; der Rumpf nickt um 6 bis 12 Grad, bei uns um 2. Neu sind es 32 und 12 Grad.
+Beim Absprung hebt sich der Rumpf in 0,17 s um 27 Grad, die Vorderpfoten sind angezogen; unser Biss blieb am Boden.
+
+**D955, der ganze Körper (Marines, 24 Bilder/s, Kamera fest und seitlich).** Abgelesen sind Rumpfwinkel, Beckenhöhe und Füsse je
+Bild, der Massstab kommt aus der Beinlänge im Stand (Becken bis Knöchel 0,87 m).
+Rolle: Aus dem Kniestand hoch trägt das vordere Bein, das hintere kniet nach; unsere alte Rolle stand aus der gleichmässigen Hocke auf.
+Die Aufnahme braucht 2,3 s vom Ansatz bis zum Stand, die Regel gibt 0,75 s (Spielwert der Gattung, D398, nicht geändert).
+Haltungsbruch: Der Rumpf klappt vor, dann holen erst der rechte und dann der linke Fuss auf. Danach eigene Zutat: tiefer, breiter Stand,
+offene Arme, hängende Klinge, Schwanken nach links und rechts, damit man ihn von hinten sofort vom kurzen Treffer unterscheidet.
+Kurzer Treffer: Beginn aus der Aufnahme; die Drehung um 42 Grad, die Neigung und der wegfliegende Schwertarm sind eigene Zutat, Scheitel nach 0,08 s,
+weil die Regel nur 0,3 s gibt.
+Der Getroffene der Aufnahme weicht 2,5 m, unsere Regel schiebt je nach Schlag 0,2 bis 1,4 m; darum nur zwei Ausgleichsschritte.
+Sturz: Das Becken sinkt in 0,75 s zum Boden, der Rumpf folgt in 0,25 s auf den Rücken. Die Aufnahme ist ein geübter Fall, kein Tod.
+Nicht aus der Aufnahme: Schulterlage der Rolle (seitlich nicht messbar) und die Haltung der Arme mit Waffe, beides aus
+`../../tools/waffenclips.py`.
+
+**Grenzen:** Die Bath-Aufnahmen sind Paraden, keine Hiebe; die Hiebaufnahmen darin haben eine verrutschte Waffenmarke und fallen aus.
+Der lange Stoss der Vorlage tritt mit dem hinteren Fuss durch (2,2 m). Unsere Figur bleibt am Ort, darum ein Ausfall über den vorderen
+Fuss. `Axt_Schwer` stimmt mit dem Spaltvideo aus §7 schon überein (D452) und bleibt.
+
+**Bewegungen anderer Spiele:** Frei lizenziert (CC0) sind Quaternius, KayKit und Mesh2Motion; an Standbildern beurteilt liegen sie unter
+unseren eigenen Clips, dazu ist ein Teil unserer alten Clips schon Quaternius. 0 A.D. steht unter CC BY-SA 3.0 (Weitergabe unter gleicher
+Lizenz). Epic-Inhalte sind an die Unreal Engine gebunden, für Mixamo ist die Auslieferung als lesbare Webdatei ungeklärt.
+Bewegungen aus Soulframe und anderen geschützten Spielen werden nicht übernommen (ADR-0007, ADR-0013).

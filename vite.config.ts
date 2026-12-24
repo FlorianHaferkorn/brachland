@@ -79,7 +79,7 @@ export default defineConfig({
         // D206/D223: `webp` für die Bodenscans unter `material/` (5,1 MB) — ohne sie offline flacher Boden.
         // D427: `ogg` für den Kampfton unter `ton/kampf/` (31 Dateien, 63 KB) — ohne sie offline stumm.
         // Ohne die Kachelgrenzen lässt sich der bereits gespeicherte Grasatlas offline nicht lesen.
-        globPatterns: ['**/*.{js,css,html,glb,webp,ogg}', 'material/gras-horste.json', 'himmel/alps_field_1k.hdr'],
+        globPatterns: ['**/*.{js,css,html,glb,webp,ogg,woff2}', 'material/gras-horste.json', 'himmel/alps_field_1k.hdr'],
         // **Bauwerke (Blender-Szenen) stehen nicht im Precache** (D155): zwei Szenen wiegen
         // schon 40 MB, und mit Stufe 3 werden es Dutzende. Sie werden geladen, wenn der
         // Spieler in ihre Nähe kommt, und dann von der Laufzeitregel unten behalten —
@@ -89,7 +89,7 @@ export default defineConfig({
         // vorher einmal an den Bauwerken vorbei; ein eigener Vorlader ist Stufe-3-Arbeit.
         // Nur die Gestalten nach Bedarf laden. Die gemeinsamen Bewegungen in held-clips.glb
         // brauchen auch die Bewohner vor dem ersten Regionswechsel ohne Netz.
-        globIgnores: ['**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb',
+        globIgnores: ['**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/held-clips-video.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
           '**/creatures/{spuerfuchs-marionette,k7-wolf-fein,myzelmolch-fein,flussvater-fein}.glb', // D840: nur ?tierfein=1
             // D448: Zielbild-Felsmulde (104 MB, nur ?lookfels=1)
           // D298, D883: Was nur eine Probe-Adresse zeigt, lädt niemand vorab. `hof-*` braucht `?scanhof=1` oder

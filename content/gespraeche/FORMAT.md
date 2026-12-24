@@ -4,6 +4,7 @@ Zwei Dateien je Bewohner, kein Code. Lauffähiges Muster: `../../tests/vorlagen/
 
 1. `content/bewohner/<id>.json`: Plätze, Fußwege, Tagesabläufe, Bemerkungen. `ort` ist die ID aus `content/orte/` (`art: bewohner`).
 2. `content/gespraeche/<id>.json`: das Gespräch. `gespraech` in der ersten Datei nennt seine ID.
+   `fenster: true` dort heißt: Passt kein Einstieg außer dem letzten, öffnet das Ortsfenster (D919). Nötig, sobald er Aufträge vergibt oder tauscht. `drinnen: true` zeigt dabei seine Stube.
 3. Beide Dateien in die Tabelle ihres `_INDEX.md` eintragen, dann `npm run validate` und `tests/bewohner.test.ts`.
 
 ## Gespräch
@@ -23,10 +24,32 @@ Zwei Dateien je Bewohner, kein Code. Lauffähiges Muster: `../../tests/vorlagen/
 Eine Antwort, deren Ziel gerade nichts Neues zu sagen hat, steht nicht zur Wahl. Darum bekommt jede Frage, die öfter
 gestellt werden soll, mehrere Fassungen.
 
+## Rückkehrgespräch (D1103)
+
+Ein Einstieg mit `{ "art": "auftrag", "auftrag": …, "lage": "erfuellt" }`, vor allen anderen Einstiegen, führt auf
+`nach-<kürzel>-da`. Der Knoten, in dem gedankt wird, trägt die Folge `abschliessen` und nennt den Lohn. Wer vorher
+weggeht, holt ihn im Ortsfenster ab. Der Folgeauftrag kommt aus dem Gespräch, als Antwort mit `annehmen`; ist sein Ziel
+schon erreicht, springt eine zweite Antwort in sein Rückkehrgespräch. Absagen brauchen dann dieselbe Bedingung wie die
+Zusage, sonst sagt der Spieler ab, was er schon getan hat. Ob das Ziel schon erreicht ist, sagt `erreicht`, auch vor der ersten Bitte. Geprüft in `../../tests/rueckkehrgespraeche.test.ts`.
+
+## Wanderfigur (D1108)
+
+Eine Datei je Figur in `../wanderfiguren/`, dort mit `gespraech` genannt. Ihr `platz` ist `station-1`, `station-2` und so
+weiter. Je Station stehen die Einstiege in dieser Folge: Sonderfall, `sN` mit `einmal`, `sN-nachtrag`, `sN-wieder`, `sN-still`.
+Ganz zuletzt kommt `still` ohne Bedingung.
+
+- `sN` sagt jeden Satz, den der Stationstext in Anführungszeichen setzt. Sonst stünde im Heft etwas, das niemand gesagt hat.
+- Gilt ein Sonderfall (der Regent ist schon tot), bekommt `sN` dieselbe Bedingung mit `nicht`. Sonst redet die Figur beim
+  nächsten Ansprechen wieder wie vorher.
+- `sN-nachtrag` ist für das, was der Spieler erst nach dem ersten Gespräch erfährt.
+- Das Gedächtnis heißt `wanderfigur-<id>`; mit `merker` und `bei` weiß ein anderer davon. Folgen sind nur Merker, keine Aufträge.
+
+Geprüft in `../../tests/wandergespraeche.test.ts`.
+
 ## Bedingungen (`wenn`, alle müssen gelten)
 
 `merker` (`vorHeute` = erst am nächsten Morgen, `bei` = im Gedächtnis eines anderen), `gespraeche`, `pause`, `tageszeit`, `taetigkeit`,
-`platz`, `waffe`, `blut`, `taten`, `ausgang`, `auftrag`, `finde`, `regent`, `heile`, `anteilGereinigt`, `wasser` und `getrunken` (nur im Stück „Der Eimer“, D867), dazu `nicht` um eine davon.
+`platz`, `waffe`, `blut`, `taten`, `ausgang`, `auftrag`, `erreicht` (Ziel des Auftrags schon erreicht, auch wenn niemand darum gebeten hat, D1106), `finde`, `regent`, `heile`, `anteilGereinigt`, `wasser` und `getrunken` (nur im Stück „Der Eimer“, D867), dazu `nicht` um eine davon.
 
 ## Tageslauf
 

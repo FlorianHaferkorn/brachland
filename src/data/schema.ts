@@ -224,6 +224,8 @@ export const Fragment = z.object({
    * „ein Bach liegt im Weg" heißt.
    */
   fundstelle: z.enum(['ruine', 'bunker', 'steinbruch', 'grat', 'bach', 'hof', 'weiher']),
+  /** D915: Was dort liegt und mitgenommen wird (`src/spiel/funde.ts`). */
+  fund: z.object({ gegenstand: z.string().regex(/^[a-z0-9-]+$/), menge: z.number().int().min(1).max(4) }).strict().optional(),
 });
 export type Fragment = z.infer<typeof Fragment>;
 
@@ -531,7 +533,7 @@ export type Stationsbedingung = z.infer<typeof Stationsbedingung>;
 /**
  * Eine Figur mit eigenem Weg (Story-Bibel v2 §5, D375): je Fraktion eine je Region, drei bis fünf Stationen. Sie
  * steht an der ersten Station, deren `bis` noch nicht eingetreten ist, und nur, wenn deren `ab` gilt — wer zu spät
- * kommt, trifft sie dort nicht mehr. Kein Dialogbaum: ein Satz je Station, wie bei jedem Ort.
+ * kommt, trifft sie dort nicht mehr. Ein Text je Station, wie bei jedem Ort; `gespraech` dazu seit D1108.
  *
  * Kein `Ort`, damit sie weder den Bewohnt-Radius der Häuser (D289) verschiebt noch einen Auftrag braucht.
  */
@@ -546,11 +548,14 @@ export const Wanderfigur = z.object({
     z.enum(['haut', 'haar', 'oberteil', 'hose', 'stiefel', 'kopf', 'riemen', 'hemd']),
     z.string().regex(/^#[0-9a-fA-F]{6}$/),
   ).optional(),
+  /** D1108: Gespräch aus `content/gespraeche/`, nur mit `?bewohner=1`. Seine Einstiege fragen mit `platz` nach `station-1` … */
+  gespraech: z.string().optional(),
   stationen: z.array(z.object({
     /** Wo das ist, in zwei, drei Worten — für Notiz und Prüfausgabe, nicht für eine Kartenmarke. */
     wo: z.string().max(40),
     ort: z.tuple([z.number(), z.number()]),
-    text: z.string().max(240),
+    /** Wie bei Fundstücken bis 400 Zeichen (D918): eine Szene mit wörtlicher Rede braucht mehr als einen Satz. */
+    text: z.string().max(400),
     blick: z.number().optional(),
     /** Erst ab hier steht die Figur an dieser Station; vorher ist sie nirgends. */
     ab: Stationsbedingung.optional(),
@@ -694,6 +699,8 @@ const Einzelbedingung = z.discriminatedUnion('art', [
   /** Spieltage seit dem letzten Gespräch. Vor dem ersten Gespräch nie wahr. */
   z.object({ art: z.literal('pause'), minTage: z.number().min(0) }).strict(),
   /** Tageszeit 0…1 zyklisch, `von` einschließlich, `bis` ausschließlich. */
+  /** D1106: Ist das Ziel dieses Auftrags schon erreicht, auch wenn noch niemand darum gebeten hat? Gerechnet wie der Auftrag selbst. */
+  z.object({ art: z.literal('erreicht'), auftrag: z.string() }).strict(),
   z.object({ art: z.literal('tageszeit'), von: z.number().min(0).max(1), bis: z.number().min(0).max(1) }).strict(),
   z.object({ art: z.literal('taetigkeit'), eine: z.array(Taetigkeit).min(1) }).strict(),
   z.object({ art: z.literal('platz'), platz: z.string() }).strict(),
@@ -790,6 +797,10 @@ export const Bewohner = z.object({
   ort: z.string(),
   /** Ohne Gespräch und Tageslauf bleibt der Bewohner, wie er war, und lässt nur Bemerkungen fallen. */
   gespraech: z.string().optional(),
+  /** D919: Passt kein Einstieg außer dem letzten, öffnet das Ortsfenster mit Aufträgen und Tausch. Im Stück immer. */
+  fenster: z.boolean().optional(),
+  /** D919: Das Gespräch findet in seiner Stube statt (`Ort.innen`), nicht vor der Tür. */
+  drinnen: z.boolean().optional(),
   stand: z.string().describe('Herkunft der Figur und Annahmen'),
   /** Schritttempo in m/s mit leeren und mit vollen Händen. */
   tempo: z.object({ leer: z.number().min(.5).max(1.8), beladen: z.number().min(.5).max(1.5) }).strict().default({ leer: 1.2, beladen: .9 }),
@@ -1137,6 +1148,8 @@ export const Oekonomie = z.object({
     /** D902: Auftrag, der ihn ebenso öffnet, sobald er abgeholt ist. Nur zusammen mit `braucht`. */
     nach: Kennung.optional(),
     jeRast: z.boolean().default(false).describe('höchstens einmal je Rast in der Enklave'),
+    /** D913: Ein einmaliges Stück. Wer es hat, bekommt es nicht noch einmal angeboten. */
+    einmal: z.boolean().default(false),
   })),
   /**
    * D400 — Brauen: dauerhafte Sude heben einen Vitalwert, Beigaben färben die Flasche bis zur nächsten Rast.
@@ -1168,6 +1181,12 @@ export const Oekonomie = z.object({
     /** Plätze für Beigaben in der Flasche (eine Technik kann einen zweiten öffnen). */
     beigabePlaetze: z.number().int().min(1).max(2),
   }),
+  /** D912: Wo Axt und Speer herkommen (`src/spiel/fundwaffen.ts`): liegen an einem Ort oder sind Lohn eines Auftrags. */
+  fundwaffen: z.object({ aufhebenM: z.number().min(1).max(10), waffen: z.array(z.object({ waffe: z.enum(['axt', 'speer']), gegenstand: Kennung,
+    region: Kennung.optional(), ort: z.tuple([z.number(), z.number()]).optional(), auftrag: Kennung.optional() })
+    .refine(f => !!(f.region && f.ort) !== !!f.auftrag, 'entweder Ort oder Auftrag')).length(2) }),
+  /** D911: Bündel beim Tod (`src/spiel/buendel.ts`): Griffweite, Umkreis des Trägers, wann es wieder am Boden liegt. */
+  tod: z.object({ aufhebenM: z.number().min(1).max(10), traegerM: z.number().min(50).max(600), liegtWiederNachRasten: z.number().int().min(1).max(10) }),
   /**
    * D400 — Erfahrung: Einsicht aus Figurenlinien, seit D909 auch je verborgenem Ort, je Auftrag, der auf einen anderen
    * folgt, und je Regent (`src/spiel/techniken.ts`). Nie aus Kämpfen gegen gewöhnliche Tiere.
@@ -1220,6 +1239,16 @@ export const Oekonomie = z.object({
   })),
 });
 export type Oekonomie = z.infer<typeof Oekonomie>;
+
+// ------------------------------------------------------- Kartenzeichnungen (D916)
+
+/** Was ein gefundenes Blatt in die Karte im Feldbuch einträgt (`content/kartenzeichnungen.json`). */
+export const Kartenzeichnung = z.object({
+  gegenstand: Kennung, region: Kennung, legende: z.string().min(1).max(40),
+  kreuz: z.tuple([z.number(), z.number()]).optional(),
+  linie: z.array(z.tuple([z.number(), z.number()])).min(2),
+}).strict();
+export type Kartenzeichnung = z.infer<typeof Kartenzeichnung>;
 
 // ------------------------------------------------------- Reviere (D416)
 
@@ -1810,6 +1839,14 @@ export const Technik = z.object({
   messung: z.string().max(160).optional(),
   /** Der berührte Wert, falls es ihn schon gibt (Datei und Feld). */
   wert: z.string().max(120).optional(),
+  /** D910: Werte aus `content/reinigen.json`, die mit dieser Technik gelten. */
+  reinigen: z.object({ behaltBeiTreffer: z.number().min(0).max(1), verfallJeSekunde: z.number().min(0) }).partial().strict().optional(),
+  /** D914: Was sich im Kampf ändert (`kampf/echtzeit.ts`, `Kampftechnik`). */
+  kampf: z.object({ haltungNachParade: z.number().min(1).max(3), nachParadeS: z.number().min(0.5).max(5), wechselInErholung: z.boolean() }).partial().strict().optional(),
+  /** D914: So viele Kräuter trägt die Flasche (`brauen.beigabePlaetze` ohne Technik). */
+  beigabePlaetze: z.number().int().min(2).max(2).optional(),
+  /** D917: Anteil der laufenden Zehrung beim Klettern, Schwimmen und Waten (`spieler/ausdauer.ts`). */
+  dauerzehrung: z.number().min(0.5).max(1).optional(),
   vorher: Kennung.optional(),
 }).refine(t => ['anzeige', 'welt'].includes(t.beruehrt) || !!t.messung, 'wer einen geprüften Wert berührt, nennt die Messung');
 export const Techniken = z.array(Technik).min(1)
@@ -2583,10 +2620,15 @@ export const SpielstandDaten = z.object({
     rast: z.number().int().min(0), getrunken: z.number().int().min(0),
     schlucke: z.number().int().min(0), staerke: z.number().int().min(0),
     /** D907: Kraut in der Flasche, gilt bis zur nächsten Rast. */
-    beigabe: z.object({ gegenstand: kennung, rast: z.number().int().min(0) }).optional(),
+    beigabe: z.object({ gegenstand: kennung, rast: z.number().int().min(0), /** D914: das zweite Kraut. */ dazu: kennung.optional() }).optional(),
   }).optional(),
   /** D907: gepflückte Sammelstellen mit der Zahl der Rasten in diesem Augenblick (`src/spiel/kraeuter.ts`). */
   gepflueckt: z.record(z.string(), z.number().int().min(0)).optional(),
+  /** D915: Fundstücke, deren Fund schon im Beutel war (`src/spiel/funde.ts`). */
+  funde: z.array(kennung).optional(),
+  /** D911: Bündel, die nach einem Tod draußen sind (`src/spiel/buendel.ts`). */
+  buendel: z.array(z.object({ region: kennung, x: z.number().finite(), z: z.number().finite(), inhalt: z.record(kennung, z.number().int().positive()),
+    getragen: z.object({ seit: z.number().finite(), rast: z.number().int().nonnegative() }).optional() })).optional(),
   /** D909: gelernte Techniken (`src/spiel/techniken.ts`). */
   gelernt: z.array(kennung).optional(),
   /** D908: gekochte Dauersude, jeder mit dem Gegner, dessen Teil darin ist (`src/spiel/dauersude.ts`). */

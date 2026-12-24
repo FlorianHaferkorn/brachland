@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-22
+last-reviewed: 2026-12-23
 shelf-life-days: 180
 owns: *.json
 ---
@@ -18,4 +18,8 @@ owns: *.json
 | Datei | Inhalt |
 |---|---|
 | `FORMAT.md` | Datenformat für Bewohner und Gespräch, Schritt für Schritt |
+| `wirt.json`, `schmiedin.json`, `tremmel.json`, `alte.json`, `bursche.json`, `foerster.json`, `wart.json` | D919 · je ein Gespräch, das zu einem Auftrag führt; einmal je Spielstand, danach das Ortsfenster. Angeschlossen über `fenster` in `../bewohner/` |
+| `werkstor.json`, `hinterauer.json`, `loferer.json`, `schreiberin.json`, `stille.json`, `kolbinger.json`, `pfoertnerin.json`, `estner.json`, `kuester.json` | D1102 · dasselbe für Werkstor, Fahlmoos und Aschefeld; die Stille schreibt nur in den Schlamm |
+| Knoten `nach-…` in allen Dateien außer `magd.json` | D1103 · Rückkehrgespräche: je Auftrag eines, wenn das Ziel erreicht ist. Aufbau: `FORMAT.md` → Rückkehrgespräch |
+| `pegelwartin.json`, `zaehler.json`, `bote-erbe.json`, `dammgeher.json`, `eizaehlerin.json`, `pruefer-erbe.json`, `aschesammlerin.json`, `fuhrmann.json`, `revisor.json` | D1108 · die neun Wanderfiguren, je Station ein Gespräch. Kein Auftrag, kein Lohn. Angeschlossen über `gespraech` in `../wanderfiguren/`. Aufbau: `FORMAT.md` → Wanderfigur |
 | `magd.json` | Die Magd: Ankunft, Bitte, Rückkehr in vier Ausgängen, der Eimer mit drei Antworten, die Morgen danach, Saatkammer. Was sie verschweigt, steht in keinem Text |

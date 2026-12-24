@@ -5,13 +5,13 @@
   "art": "bewohner",
   "name": "Die Alte am Zaun",
   "ort": [47.73951, 12.09145],
-  "text": "Sie zählt die Tiere, die nachts über die Terrasse gehen, und kommt jeden Morgen auf eine andere Zahl. Sie sagt, die Zahl stimme trotzdem.",
+  "text": "In der Nacht steht sie am Zaun und zählt die Tiere, die über die Terrasse gehen. Jeden Morgen kommt etwas anderes heraus. „Das stimmt schon so“, sagt sie.",
   "figur": "alte",
   "blick": 167,
   "gang": 3,
   "farben": {
     "oberteil": "#7c6f8c"
   },
-  "textAbend": "Sie sitzt am Ofen und zählt die Hasen noch einmal, diesmal an den Fingern.",
+  "textAbend": "Sie sitzt am Ofen und zählt die Hasen noch einmal nach, diesmal an den Fingern. „Sechzehn“, sagt sie. „Das kann nicht sein.“",
   "abends": "dorf-wirt"
 }

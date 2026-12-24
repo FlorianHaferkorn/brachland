@@ -20,10 +20,10 @@ import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP, KHRTextureTransf
 import { prune, quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
-import { ansatzabstand, ansatzmass, baueHaar, hebeKnoten, laufeAus, senkeKappe, haarbild, FELDER, VOLL } from './haarbau.mjs';
+import { ansatzabstand, ansatzmass, baueHaar, hebeKnoten, kopfhaut, MITTE, laufeAus, senkeKappe, haarbild, FELDER, VOLL } from './haarbau.mjs';
 import { baueKurzhaar } from './haarkurz.mjs';
 import { baueAugen, baueMund, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
-import { augenbild, brauenhoehe, narbenabstand, zielhaut } from './menschhaut.mjs';
+import { augenbild, brauenhoehe, zielhaut } from './menschhaut.mjs';
 import { raster } from './kleidbau.mjs';
 import { unterKragen } from './magdteile.mjs';
 import { handnetz, LAGEN, magdkleid, maleHaende, stoffbild as magdstoff } from './magdkleid.mjs';
@@ -260,10 +260,10 @@ function schlanke(n, flaeche, braue) {
   brauenlinie = x => { const t = Math.abs(x) / BRAUENFELD - .5, k = Math.floor(t); let s = 0, w = 0; for (let j = -2; j <= 3; j++) { const g = f.get(k + j); if (!g || g[1] < 40) continue; const q = Math.exp(-((t - k - j) ** 2) / 3); s += q * g[0] / g[1]; w += q; } return w > .4 ? s / w : null; };
   for (let i = 0; i < n.pos.length; i += 3) { const p = n.pos.slice(i, i + 3); if (!braue[i / 3]) continue; const m = brauenlinie(p[0]); if (m !== null) { const ab = Math.max(-.0025, Math.min(-.0009, p[2] - flaeche(p[0], p[1]))); const s = Math.abs(p[0]), x = Math.sign(p[0]) * (s < .02 ? s : .02 + (s - .02) * .8); n.pos[i] = x; n.pos[i + 1] = zielbraue(x) + (p[1] - m) * (1 - .3 * stufe(.036, .052, Math.abs(x))); n.pos[i + 2] = flaeche(x, n.pos[i + 1]) + ab; } }
 }
-/** Die Braue zeichnet das Hautbild (D779). Darüber stehen nur ein Drittel der Haare, damit sie von der Seite nicht aufgemalt wirkt; durch die Narbe wächst keines. */
+/** Die Braue zeichnet das Hautbild (D779). Von den Haaren der Studie bleiben nur die Wimpern: Über der gemalten Braue lasen sie sich im Spiel als schwarze Punkte (Magd D938, Brachgängerin D939). */
 function lichte(n) {
-  const idx = [], mm = i => [-1000 * n.pos[3 * i], 1000 * (n.pos[3 * i + 1] - 1.6524)]; let nr = 0, letzte = [];
-  for (let t = 0; t < n.idx.length; t += 3) { const e = n.idx.slice(t, t + 3), m = [0, 1].map(k => (mm(e[0])[k] + mm(e[1])[k] + mm(e[2])[k]) / 3); if (!e.some(i => letzte.includes(i))) nr++; letzte = e; if (m[1] < brauenhoehe(m[0]) - 6 || Math.abs(m[0]) < 6 || !DORF && nr % 3 === 0 && narbenabstand(m) > .85) idx.push(...e); } // Bei den Bewohnern (D929) reicht die gemalte Braue, die Haare der Studie sassen tiefer und lasen sich als Gekritzel.
+  const idx = [], mm = i => [-1000 * n.pos[3 * i], 1000 * (n.pos[3 * i + 1] - 1.6524)];
+  for (let t = 0; t < n.idx.length; t += 3) { const e = n.idx.slice(t, t + 3), m = [0, 1].map(k => (mm(e[0])[k] + mm(e[1])[k] + mm(e[2])[k]) / 3); if (m[1] < brauenhoehe(m[0]) - 6 || Math.abs(m[0]) < 6) idx.push(...e); }
   n.idx = idx; return n;
 }
 /** Neuer Kopf an der Stelle des alten (D772). Haarkappe, Knoten und Brauen der Studie wandern mit der Kopfhaut. */
@@ -415,24 +415,28 @@ let brustAb = Infinity; // erste Ecke der Brusthaut, siehe `brustbein.mjs`
  */
 const WEIT = .09, STRAHLEN = 56;
 function verschatte(steh) { // `steh`: Die Schürze hängt zwischen den Beinen, ihr Schatten gilt in der Standhaltung.
-  const D = [], ZELLE = .012, gitter = new Map(), schluessel = (a, b, c) => (a + 512) * 1048576 + (b + 512) * 1024 + c + 512;
-  for (const [k, { n }] of teile) { if (/^(Brauen|Flicken|Knoepfe)/.test(k) || FIGUR.haar?.hell && /^(Haargrund|Knoten)/.test(k) /* Weisses Haar lässt Licht durch. Als Deckel zog es einen dunklen Strich über die Stirn. */ || steh && !(DORF ? /^(Hose|Umschlag|Stiefel|Sohle|Rock|Unterrock|Struempfe|Jacke|Weste|Guertel)/ : /^(Schuerze|Hose|Stiefel|Baender)/).test(k)) continue; const { pos } = steh?.(n) ?? n; for (let t = 0; t < n.idx.length; t += 3) {
-    const P = [0, 1, 2].map(j => pos.slice(3 * n.idx[t + j], 3 * n.idx[t + j] + 3)), u = [0, 1, 2].map(j => Math.floor(Math.min(P[0][j], P[1][j], P[2][j]) / ZELLE)), o = [0, 1, 2].map(j => Math.floor(Math.max(P[0][j], P[1][j], P[2][j]) / ZELLE)), nr = D.length / 9;
+  const D = [], brust = [], ZELLE = .012, gitter = new Map(), schluessel = (a, b, c) => (a + 512) * 1048576 + (b + 512) * 1024 + c + 512;
+  for (const [k, { n }] of teile) { if (/^(Brauen|Flicken|Knoepfe)/.test(k) || (FIGUR.haar?.hell || FIGUR.haar?.licht) && /^(Haargrund|Knoten)/.test(k) /* Weisses und am Ansatz dünnes Haar lässt Licht durch. Als Deckel zog es einen dunklen Strich über die Stirn. */ || steh && !(DORF ? /^(Hose|Umschlag|Stiefel|Sohle|Rock|Unterrock|Struempfe|Jacke|Weste|Guertel)/ : /^(Schuerze|Hose|Stiefel|Baender)/).test(k)) continue; const { pos } = steh?.(n) ?? n; for (let t = 0; t < n.idx.length; t += 3) {
+    const P = [0, 1, 2].map(j => pos.slice(3 * n.idx[t + j], 3 * n.idx[t + j] + 3)), u = [0, 1, 2].map(j => Math.floor(Math.min(P[0][j], P[1][j], P[2][j]) / ZELLE)), o = [0, 1, 2].map(j => Math.floor(Math.max(P[0][j], P[1][j], P[2][j]) / ZELLE)), nr = D.length / 9; brust.push(k.startsWith('Kopf/') && n.idx[t] >= brustAb);
     D.push(...P[0], ...sub(P[1], P[0]), ...sub(P[2], P[0])); for (let a = u[0]; a <= o[0]; a++) for (let b = u[1]; b <= o[1]; b++) for (let c = u[2]; c <= o[2]; c++) { const q = schluessel(a, b, c); (gitter.get(q) ?? gitter.set(q, []).get(q)).push(nr); }
   } }
   const F = Float64Array.from(D), marke = new Int32Array(F.length / 9).fill(-1); let lauf = 0;
-  const treffer = (o, d, ab = 1e-5) => { // Abstand zum nächsten Dreieck, sonst WEIT. Gang durch die Zellen in halben Zellschritten.
+  const treffer = (o, d, ab = 1e-5, ohneBrust = false) => { // Abstand zum nächsten Dreieck, sonst WEIT. Gang durch die Zellen in halben Zellschritten.
     lauf++; let best = WEIT, alt = -1; for (let s = 0; s < WEIT; s += ZELLE * .5) { if (best < s - ZELLE) break; const q = schluessel(Math.floor((o[0] + d[0] * s) / ZELLE), Math.floor((o[1] + d[1] * s) / ZELLE), Math.floor((o[2] + d[2] * s) / ZELLE)); if (q === alt) continue; alt = q;
-      for (const t of gitter.get(q) ?? []) { if (marke[t] === lauf) continue; marke[t] = lauf; const i = 9 * t, e1x = F[i + 3], e1y = F[i + 4], e1z = F[i + 5], e2x = F[i + 6], e2y = F[i + 7], e2z = F[i + 8], px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x, det = e1x * px + e1y * py + e1z * pz; if (Math.abs(det) < 1e-14) continue;
+      for (const t of gitter.get(q) ?? []) { if (marke[t] === lauf) continue; marke[t] = lauf; if (ohneBrust && brust[t]) continue; const i = 9 * t, e1x = F[i + 3], e1y = F[i + 4], e1z = F[i + 5], e2x = F[i + 6], e2y = F[i + 7], e2z = F[i + 8], px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x, det = e1x * px + e1y * py + e1z * pz; if (Math.abs(det) < 1e-14) continue;
         const tx = o[0] - F[i], ty = o[1] - F[i + 1], tz = o[2] - F[i + 2], u = (tx * px + ty * py + tz * pz) / det; if (u < 0 || u > 1) continue; const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < 0 || u + v > 1) continue; const w = (e2x * qx + e2y * qy + e2z * qz) / det; if (w > ab && w < best) best = w; } }
     return best; };
   const R = Array.from({ length: STRAHLEN }, (_, i) => { const z = Math.sqrt(1 - (i + .5) / STRAHLEN), a = i * 2.399963, r = Math.sqrt(1 - z * z); return [r * Math.cos(a), r * Math.sin(a), z]; });
   for (const [k, { n }] of teile) {
     if (/^(Brauen|Haargrund|Knoten)/.test(k) || MAGD && !steh === (DORF ? /^(Hose|Umschlag|Schlitz|Seitennaht|Flicken|Stiche|Stiefel|Sohle|Senkel|Rock|Unterrock|Struempfe)/ : /^(Schuerze|Flicken)/).test(k)) continue; const q = steh?.(n) ?? n, z = n.pos.length / 3, w = new Float32Array(z), haut = /^Kopf|MI_Regular/.test(k), auge = k.startsWith('Augapfel');
     for (let i = 0; i < z; i++) { const N = eins(q.nor.slice(3 * i, 3 * i + 3)), a = eins(Math.abs(N[1]) < .9 ? kreuz(N, [0, 1, 0]) : kreuz(N, [1, 0, 0])), b = kreuz(N, a), o = [0, 1, 2].map(j => q.pos[3 * i + j] + N[j] * .0012); let s = 0;
-      for (const r of R) { const t = treffer(o, [0, 1, 2].map(j => a[j] * r[0] + b[j] * r[1] + N[j] * r[2]), haut && i >= brustAb ? .012 : undefined); /* Die Halshaut liegt 1 bis 4 mm vor der Brusthaut, ihr Schatten zeichnete die Naht. */ s += t < WEIT ? (1 - t / WEIT) ** .6 : 0; } w[i] = 1 - s / STRAHLEN; }
+      for (const r of R) { const t = treffer(o, [0, 1, 2].map(j => a[j] * r[0] + b[j] * r[1] + N[j] * r[2]), haut && i >= brustAb ? .012 : undefined, haut && i < brustAb); /* Die Halshaut liegt 1 bis 4 mm vor der Brusthaut, ihr Schatten zeichnete die Naht. Umgekehrt ebenso (D936). */ s += t < WEIT ? (1 - t / WEIT) ** .6 : 0; } w[i] = 1 - s / STRAHLEN; }
     // Einmal über die Nachbarn mitteln, sonst zeichnet das Netz sich ab.
     const s = Float32Array.from(w), m = new Float32Array(z).fill(1); for (let t = 0; t < n.idx.length; t += 3) for (let j = 0; j < 3; j++) { const a = n.idx[t + j], b = n.idx[t + (j + 1) % 3]; s[a] += .35 * w[b]; m[a] += .35; s[b] += .35 * w[a]; m[b] += .35; }
+    if (haut && brustAb < z) { // D936: An der Grenze zwischen Hals und Brust sprang die Helligkeit. Oben gilt der Wert der Halshaut, über 4 cm läuft er aus.
+      const benutzt = new Set(n.idx.filter(i => i < brustAb)), P = [...benutzt].filter(i => n.pos[3 * i + 1] < 1.56 && n.pos[3 * i + 2] < .06), eigen = s.map((v, i) => v / m[i]);
+      for (let i = brustAb; i < z; i++) { let best = []; for (const j of P) { const d = Math.hypot(n.pos[3 * i] - n.pos[3 * j], n.pos[3 * i + 1] - n.pos[3 * j + 1], n.pos[3 * i + 2] - n.pos[3 * j + 2]); if (d < .045) best.push([d, eigen[j]]); } if (!best.length) continue;
+        best = best.sort((x, y) => x[0] - y[0]).slice(0, 6); let g = 0, v = 0; for (const [d, e] of best) { const w = 1 / (d + .002); g += w; v += w * e; } const u = 1 - stufe(.003, .04, best[0][0]); s[i] = m[i] * (eigen[i] + u * (v / g - eigen[i])); } }
     // Licht, das in der Haut streut, färbt Vertiefungen rot statt grau.
     for (let i = 0; i < z; i++) { if (auge && n.uv[2 * i] < .03 && n.uv[2 * i + 1] < .03) continue; const v = Math.max(auge ? .5 : haut ? .3 : EIGEN ? .34 : .06, s[i] / m[i]); [haut ? .8 : auge ? .45 : 1.05, haut ? .98 : auge ? .5 : 1.05, haut ? 1.04 : auge ? .5 : 1.05].forEach((e, q) => { n.far[3 * i + q] = (haut ? 1 : n.far[3 * i + q]) * v ** e; }); }
   }
@@ -666,14 +670,14 @@ const TON = MAGD ? [.8, .8, .8] : [.5, .73, 1.09], straehnen = gruppe('Haargrund
   if (process.env.HAARBAHNEN) { const bahnen = []; baueHaar(kopfroh, grundroh, knotenroh, { ...FIGUR.haar, je: 80, bahnen }); await writeFile(process.env.HAARBAHNEN, JSON.stringify({ bahnen, grund: { pos: Array.from(straehnen.n.pos), idx: Array.from(straehnen.n.idx) } })); console.log('Haarbahnen', bahnen.length); process.exit(0); }
   const n = straehnen.n, { n: k, zahl } = KURZ ? baueKurzhaar(kopfroh, FIGUR.haar) : baueHaar(kopfroh, grundroh, knotenroh, FIGUR.haar), z = k.pos.length / 3; console.log('Haarkarten', zahl);
   for (let i = 0; i < n.pos.length / 3; i++) { // Kappe und Knoten tragen Strähnen entlang der Höhe, dunkler als die Karten darüber.
-    n.uv[2 * i] = (VOLL + .04 + .92 * (Math.atan2(n.pos[3 * i], -n.pos[3 * i + 2]) / Math.PI * 2.5 + 5) % 1 * .92) / FELDER; n.uv[2 * i + 1] = Math.min(.99, Math.max(.01, (n.pos[3 * i + 1] - 1.55) / .24)); n.far.fill(.72, 3 * i, 3 * i + 3);
+    n.uv[2 * i] = (VOLL + .04 + .92 * (Math.atan2(n.pos[3 * i], -n.pos[3 * i + 2]) / Math.PI * 2.5 + 5) % 1 * .92) / FELDER; n.uv[2 * i + 1] = Math.min(.99, Math.max(.01, (n.pos[3 * i + 1] - 1.55) / .24)); { const g = FIGUR.haar?.licht ? ansatzmass(FIGUR.haar.ansatz)(n.pos.slice(3 * i, 3 * i + 3)) : null; n.far.fill(g === null ? .72 : .72 + .3 * stufe(14, 3, g), 3 * i, 3 * i + 3); } // D937: am Ansatz so hell wie das Haar darüber
   }
   if (!KURZ) { // D932: Die Kappe endete am Ansatz als gerader Schnitt. Auf den letzten 11 mm läuft sie aus (Deckkraft der Eckfarbe), darüber liegen die Strähnen.
     const ort = i => [0, 1, 2].map(q => Math.round(n.pos[3 * i + q] * 1e4)).join(), kanten = new Map(), rand = [];
     for (let i = 0; i < n.idx.length; i++) { const e = [ort(n.idx[i]), ort(n.idx[i - i % 3 + (i + 1) % 3])]; if (e[0] === e[1]) continue; const s = e.sort().join('|'); kanten.set(s, (kanten.get(s) ?? 0) + 1); }
     for (const [s, zahl] of kanten) if (zahl === 1) rand.push(s.split('|').map(o => o.split(',').map(v => v / 1e4)));
     const zurStrecke = (p, [a, b]) => { const d = b.map((v, q) => v - a[q]), w = p.map((v, q) => v - a[q]), t = Math.min(1, Math.max(0, w.reduce((x, v, q) => x + v * d[q], 0) / (d.reduce((x, v) => x + v * v, 0) || 1))); return Math.hypot(...w.map((v, q) => v - t * d[q])); };
-    assert(rand.length > 20, 'Rand der Haarkappe nicht gefunden'); n.art = Array.from({ length: n.pos.length / 3 }, (_, i) => { const p = [0, 1, 2].map(q => n.pos[3 * i + q]); let nah = 9; for (const r of rand) nah = Math.min(nah, zurStrecke(p, r)); return stufe(0, .011, nah); });
+    assert(rand.length > 20, 'Rand der Haarkappe nicht gefunden'); n.art = Array.from({ length: n.pos.length / 3 }, (_, i) => { const p = [0, 1, 2].map(q => n.pos[3 * i + q]); let nah = 9; for (const r of rand) nah = Math.min(nah, zurStrecke(p, r)); return stufe(FIGUR.haar?.licht ? .002 : 0, FIGUR.haar?.licht ? .012 : .011, nah); });
     k.art ??= new Array(z).fill(1); console.log('Haarkappe', rand.length, 'Randkanten,', n.art.filter(v => v < 1).length, 'von', n.art.length, 'Ecken laufen aus');
   }
   dazu(n, { ...k, gel: Array.from({ length: 4 * z }, (_, i) => KURZ ? i % 4 ? 0 : kopfgelenk : n.gel[i % 4]), gew: Array.from({ length: 4 * z }, (_, i) => KURZ ? +!(i % 4) : n.gew[i % 4]) });
@@ -741,7 +745,9 @@ function bemale(n, f) {
 function ansatzweite(n) {
   const Z = .014, m = new Map(), s = (a, b, c) => ((a + 256) * 512 + b + 256) * 512 + c + 256; for (let i = 0; i < grundroh.length; i += 3) { const p = grundroh.slice(i, i + 3), k = s(...p.map(v => Math.floor(v / Z))); (m.get(k) ?? m.set(k, []).get(k)).push(p); }
   const mass = ansatzmass(FIGUR.haar?.ansatz, FIGUR.haar?.kranz); // 1 Grad sind am Ansatz rund 1,9 mm
-  return Float32Array.from({ length: n.pos.length / 3 }, (_, e) => { const p = n.pos.slice(3 * e, 3 * e + 3), grad = KURZ || p[1] > 1.63 && p[2] < 0 ? mass(p) : null; if (grad !== null) return Math.min(Z, Math.max(0, .006 - .0019 * grad)); const g = p.map(v => Math.floor(v / Z)); let d = Z; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) for (const q of m.get(s(g[0] + i, g[1] + j, g[2] + k)) ?? []) d = Math.min(d, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])); return d; });
+  // D938: Zwischen Schläfe und Ohr reicht das Haar tiefer als die Kappe (`ohr`). Nach ihr gemessen blieb die Haut dort hell und schien als kahler Fleck durch.
+  const linie = FIGUR.haar?.licht && kopfhaut(kopfroh, grundroh, { ohr: 0, ...FIGUR.haar }).linie, seitlich = p => { if (!linie) return Z; const [x, y, z] = p.map((v, k) => v - MITTE[k]), az = Math.atan2(x, -z) * 180 / Math.PI; return Math.abs(az) < 58 || Math.abs(az) > 108 ? Z : Math.max(0, .006 - .0014 * (Math.atan2(y, Math.hypot(x, z)) * 180 / Math.PI - linie(az))); };
+  return Float32Array.from({ length: n.pos.length / 3 }, (_, e) => { const p = n.pos.slice(3 * e, 3 * e + 3), grad = KURZ || p[1] > 1.63 && p[2] < 0 ? mass(p) : null; if (grad !== null) return Math.min(Z, Math.max(0, .006 - .0019 * grad)); const g = p.map(v => Math.floor(v / Z)); let d = Math.min(Z, seitlich(p)); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) for (const q of m.get(s(g[0] + i, g[1] + j, g[2] + k)) ?? []) d = Math.min(d, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])); return d; });
 }
 /** Kurzes Haar (D929): Bis 9 Grad ins Haar hinein stehen Stoppeln auf der Haut, erst darunter wird sie dunkel. Je Bildpunkt gerechnet, je Ecke stand die Kante in Zacken. */
 const kurzmass = KURZ && ansatzabstand(FIGUR.haar.ansatz, FIGUR.haar.kranz);
@@ -752,7 +758,8 @@ function kurzansatz([x, y, z]) {
 /** Ansatzhaar auf Stirn und Schläfe. Brauenschatten, Lippenrot und Male trägt seit D772 das Zielbild selbst. */
 function hautuebergang([x, y, z], d) {
   if (FIGUR.haar?.hell) { const a = stufe(.011, .003, d) * (.7 + .3 * krume([x * 3, y, z * 3], .0016, 3)); return [.74, 1.02, 1.28].map(t => 1 - a + a * t); } // Weisses Haar: grauer, heller Grund. Dunkel stand er als Strich auf der Stirn, hautfarben als Loch über dem Ohr.
-  const a = .88 * stufe(.013, .001, d) * (.62 + .38 * krume([x * 3, y, z * 3], .0016, 3)); return [.4, .34, .31].map(t => (1 - a + a * t) * (1 - .55 * stufe(.002, 0, d))); // unter den Karten liegt dunkles Unterhaar, keine helle Kopfhaut
+  const licht = FIGUR.haar?.licht, seit = licht ? stufe(56, 68, Math.atan2(Math.abs(x), .015 - z) * 180 / Math.PI) : 1; // D937: An Stirn und Schläfe scheint die Haut durch dünnes Haar. Über und hinter dem Ohr bleibt sie dunkel, dort las sie sich als kahle Stelle (D938).
+  const a = ((licht ?? .88) * (1 - seit) + .88 * seit) * stufe(.013, .001, d) * (.62 + .38 * krume([x * 3, y, z * 3], .0016, 3)); return (FIGUR.haar?.licht ? [.25, .32, .38] /* kühler: In der Sonne schien die Kopfhaut rötlich durch */ : [.4, .34, .31]).map(t => (1 - a + a * t) * (1 - (.12 * (1 - seit) + .55 * seit) * stufe(.002, 0, d))); // unter den Karten liegt dunkles Unterhaar, keine helle Kopfhaut
 }
 function kopfteil(t, art, [x, y, w, h], [u0, v0, u1, v1], farbe = true) {
   const z = t.n.pos.length / 3; for (let i = 0; i < z; i++) { const u = klemme((t.n.uv[2 * i] - u0) / (u1 - u0)), v = klemme((t.n.uv[2 * i + 1] - v0) / (v1 - v0)); t.n.uv[2 * i] = (x + u * w) / AB; t.n.uv[2 * i + 1] = (y + v * h) / AH; }

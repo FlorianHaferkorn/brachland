@@ -1,0 +1,547 @@
+{
+  "id": "tremmel",
+  "stand": "D919, 23.12.2026. Text nach der freigegebenen Sprachprobe Nr. 3 (A-80). Führt einmal zum Auftrag „streuner“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 2 Aufträge.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "streuner",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-haehne-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "eine-fuer-den-hof",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-murmel-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "streuner",
+          "lage": "offen"
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Gut, dass Sie da sind. Halten Sie mal."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich wollte eigentlich nur nach dem Weg fragen.“",
+          "nach": "gleich"
+        },
+        {
+          "text": "[Mit anfassen.]",
+          "nach": "fest"
+        }
+      ]
+    },
+    "gleich": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, gleich. Am Rand, und fest."
+            },
+            {
+              "sagt": "Jetzt ist da wieder die ganze Nacht Luft drangekommen, das kann ich alles auf den Mist fahren."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wer macht denn so was?“",
+          "nach": "haehne"
+        }
+      ]
+    },
+    "fest": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Am Rand, und fest. Sehen Sie, Sie können das."
+            },
+            {
+              "sagt": "Jetzt ist da wieder die ganze Nacht Luft drangekommen, das kann ich alles auf den Mist fahren."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wer macht denn so was?“",
+          "nach": "haehne"
+        }
+      ]
+    },
+    "haehne": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Sporenhähne. Drei sind es. Ein normaler Gockel schläft um die Zeit, aber die nicht, die kommen, sobald es dunkel ist, seit hinten der Zaun liegt."
+            },
+            {
+              "sagt": "Den wollte ich im Herbst schon richten."
+            },
+            {
+              "sagt": "Ein bisschen weiter rüber. Ja, da."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Soll ich die erschlagen?“",
+          "nach": "erschlagen"
+        },
+        {
+          "text": "„Und wo kommen die her?“",
+          "nach": "woher"
+        }
+      ]
+    },
+    "erschlagen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Von mir aus reicht es, wenn die einmal richtig erschrecken."
+            },
+            {
+              "sagt": "Ich war gestern mit der Gabel draußen, da hat der eine kurz geschaut und dann weitergefressen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Um drei habe ich mich schon gekümmert.“",
+          "nach": "schon",
+          "wenn": [
+            {
+              "art": "erreicht",
+              "auftrag": "streuner"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "streuner",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Ich kümmere mich darum.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "streuner",
+              "tat": "annehmen"
+            }
+          ],
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "streuner"
+              }
+            }
+          ]
+        },
+        {
+          "text": "„Und wo kommen die her?“",
+          "nach": "woher"
+        }
+      ]
+    },
+    "woher": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Genau da, wo Sie stehen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Um drei habe ich mich schon gekümmert.“",
+          "nach": "schon",
+          "wenn": [
+            {
+              "art": "erreicht",
+              "auftrag": "streuner"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "streuner",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Ich kümmere mich darum.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "streuner",
+              "tat": "annehmen"
+            }
+          ],
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "streuner"
+              }
+            }
+          ]
+        },
+        {
+          "text": "„Ich muss weiter.“",
+          "nach": "weiter"
+        }
+      ]
+    },
+    "schon": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "So? Hoffentlich waren das die meinen. Das seh ich dann morgen an der Plane."
+            },
+            {
+              "sagt": "Nehmen Sie den Kräutersud, drei Flaschen, und den Köder dazu. Den hätt ich heute Abend auslegen wollen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "streuner",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Sonst noch was?“",
+          "nach": "nach-haehne-murmel"
+        },
+        {
+          "text": "[Das Tor zumachen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "weiter": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann lassen Sie los. Nein, langsam! So."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-haehne-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Jetzt hab ich nachgeschaut. Die Plane ist noch ganz."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Die kommen nicht wieder.“",
+          "nach": "nach-haehne-gut"
+        },
+        {
+          "text": "„Und der Zaun?“",
+          "nach": "nach-haehne-zaun"
+        }
+      ]
+    },
+    "nach-haehne-zaun": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Am Samstag. Ja, schauen Sie nicht so, ich weiß selber, was ich im Herbst gesagt hab."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Aber die Hähne kommen nicht wieder.“",
+          "nach": "nach-haehne-gut"
+        }
+      ]
+    },
+    "nach-haehne-gut": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Gut. Kräutersud hab ich noch drei Flaschen, und den Köder brauch ich auch nicht, die sind ja so schon gekommen."
+            },
+            {
+              "sagt": "Und Tor zu, wenn Sie gehen."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "streuner",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Sonst noch was?“",
+          "nach": "nach-haehne-murmel"
+        },
+        {
+          "text": "[Das Tor zumachen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-haehne-murmel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Immer. Können Sie einem Alpenmurmel den Befall abnehmen? Ich brauch eins, das wieder gesund frisst."
+            },
+            {
+              "sagt": "Nicht für den Topf!"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Bei einem habe ich das schon gemacht.“",
+          "nach": "nach-murmel-gesund",
+          "wenn": [
+            {
+              "art": "erreicht",
+              "auftrag": "eine-fuer-den-hof"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "eine-fuer-den-hof",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Eines, in Ordnung.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "eine-fuer-den-hof",
+              "tat": "annehmen"
+            }
+          ],
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "eine-fuer-den-hof"
+              }
+            }
+          ]
+        },
+        {
+          "text": "„Wozu brauchen Sie ein Murmeltier?“",
+          "nach": "nach-haehne-wozu"
+        }
+      ]
+    },
+    "nach-haehne-wozu": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Für den Hang. Die halten das Gras kurz, und auf dem langen rutscht im Winter der Schnee ab und nimmt den Boden mit."
+            },
+            {
+              "sagt": "Mein Vater hat sie vertrieben, und im Jahr drauf ist der halbe Hang auf der Straße gelegen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Eines ist schon wieder gesund.“",
+          "nach": "nach-murmel-gesund",
+          "wenn": [
+            {
+              "art": "erreicht",
+              "auftrag": "eine-fuer-den-hof"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "eine-fuer-den-hof",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Gut, ich suche eines.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "eine-fuer-den-hof",
+              "tat": "annehmen"
+            }
+          ],
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "eine-fuer-den-hof"
+              }
+            }
+          ]
+        },
+        {
+          "text": "„Heute nicht mehr.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "eine-fuer-den-hof"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-murmel-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Und? Haben Sie eins?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Eines ist wieder gesund.“",
+          "nach": "nach-murmel-gesund"
+        },
+        {
+          "text": "„Soll ich es herbringen?“",
+          "nach": "nach-murmel-bringen"
+        }
+      ]
+    },
+    "nach-murmel-bringen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nein! Wo soll ich denn hin damit? Das bleibt, wo es ist, das weiß schon selber, wo es hingehört."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Gesund ist es.“",
+          "nach": "nach-murmel-gesund"
+        }
+      ]
+    },
+    "nach-murmel-gesund": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann pfeift da oben in der Früh wieder was. Von den Kranken hat man ja nichts gehört."
+            },
+            {
+              "sagt": "Die Schlinge da können Sie mitnehmen, und eine Flasche Wasser. Halten Sie mal auf."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "eine-fuer-den-hof",
+          "tat": "abschliessen"
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie schaut kurz her und arbeitet weiter."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

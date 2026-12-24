@@ -108,7 +108,8 @@
       "nimmt": {
         "chitinspan": 20,
         "federstahl": 2
-      }
+      },
+      "einmal": true
     },
     {
       "bei": "dorf-magd",
@@ -248,6 +249,18 @@
     ],
     "nachheilungSek": 10,
     "beigabePlaetze": 1
+  },
+  "fundwaffen": {
+    "aufhebenM": 3,
+    "waffen": [
+      { "waffe": "axt", "gegenstand": "fundwaffe-axt", "region": "oental", "ort": [47.728365, 12.083931] },
+      { "waffe": "speer", "gegenstand": "fundwaffe-speer", "auftrag": "bis-zur-kante" }
+    ]
+  },
+  "tod": {
+    "aufhebenM": 4,
+    "traegerM": 250,
+    "liegtWiederNachRasten": 3
   },
   "erfahrung": {
     "jeOrt": 1,

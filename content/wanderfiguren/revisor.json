@@ -8,6 +8,7 @@
     "oberteil": "#6b6f73",
     "hose": "#4a4d52"
   },
+  "gespraech": "revisor",
   "stationen": [
     {
       "wo": "Am Werkstor",
@@ -16,7 +17,7 @@
         12.122201
       ],
       "blick": -20,
-      "text": "Er war an der Stechuhr und stellt jetzt seine eigene nach. Sieben Minuten. Der Prüfer im Moor hat geschrieben, dass Sie kommen, aber nicht, in welchem Zustand. Er macht einen Strich und bietet Ihnen ein Pfefferminz an.",
+      "text": "Er war an der Stechuhr und stellt jetzt seine eigene nach. „Sieben Minuten“, sagt er. „Der Prüfer im Moor hat geschrieben, dass Sie kommen, aber nicht, in welchem Zustand.“ Er macht einen Strich und bietet Ihnen ein Pfefferminz an.",
       "bis": {
         "art": "finde",
         "fragment": "stammkarte"
@@ -29,7 +30,7 @@
         12.123328
       ],
       "blick": -60,
-      "text": "Sie haben die Karte gelesen, sagt er, das merkt man. Zweiundsiebzig Stunden, das war der Stand damals. Uns fehlt seitdem eigentlich nur eine Unterschrift. Beim Reden schaut er an Ihrem Arm vorbei auf die Tür.",
+      "text": "„Sie haben die Karte gelesen, das merkt man“, sagt er. „Zweiundsiebzig Stunden, das war der Stand damals. Uns fehlt seitdem eigentlich nur eine Unterschrift.“ Beim Reden schaut er an Ihrem Arm vorbei auf die Tür.",
       "bis": {
         "art": "regent",
         "regent": "werksleib"
@@ -42,7 +43,7 @@
         12.120606
       ],
       "blick": 30,
-      "text": "Er hat einen Klapptisch aufgestellt, darauf ein Blatt und ein Füller. Lassen Sie sich Zeit. Die Pfefferminz sind aus, sagt er dann, tut mir leid."
+      "text": "Er hat einen Klapptisch aufgestellt, darauf liegen ein Blatt und ein Füller. „Lassen Sie sich Zeit“, sagt er. Nach einer Weile: „Die Pfefferminz sind aus, tut mir leid.“"
     }
   ]
 }

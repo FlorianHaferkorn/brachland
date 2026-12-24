@@ -1,0 +1,139 @@
+{
+  "id": "kieswerk-kranfuehrerin",
+  "ort": "kieswerk-kranfuehrerin",
+  "gespraech": "estner",
+  "fenster": true,
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen aus D1105.",
+  "tempo": {
+    "leer": 1.3,
+    "beladen": 1.04
+  },
+  "plaetze": {
+    "band": {
+      "wo": "am Förderband",
+      "ort": [
+        47.773829,
+        12.128704
+      ],
+      "blick": 60
+    },
+    "kran": {
+      "wo": "beim Kran",
+      "ort": [
+        47.7739368,
+        12.1290243
+      ],
+      "blick": -60
+    },
+    "halde": {
+      "wo": "vor der Halle",
+      "ort": [
+        47.7736942,
+        12.1289441
+      ],
+      "blick": 180
+    }
+  },
+  "wege": [
+    {
+      "von": "band",
+      "nach": "kran",
+      "punkte": []
+    },
+    {
+      "von": "band",
+      "nach": "halde",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.2,
+          "stationen": [
+            {
+              "platz": "band",
+              "tut": "stehen",
+              "dauer": 80
+            },
+            {
+              "platz": "kran",
+              "tut": "stehen",
+              "dauer": 45
+            },
+            {
+              "platz": "band",
+              "tut": "stehen",
+              "dauer": 40
+            },
+            {
+              "platz": "halde",
+              "tut": "schauen",
+              "dauer": 45
+            }
+          ]
+        },
+        {
+          "ab": 0.74,
+          "stationen": [
+            {
+              "platz": "band",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "So kommen Sie mir nicht an die Brote!"
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "der-baut-an",
+          "lage": "abgeholt"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Der Haufen ist immer noch da! Ich geh jedes Mal schauen, wenn ich vorbeikomme."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "nicht",
+          "b": {
+            "art": "regent",
+            "regent": "werksleib"
+          }
+        },
+        {
+          "art": "platz",
+          "platz": "band"
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Nicht unter das Band stellen! Da fällt immer was herunter."
+        }
+      ]
+    }
+  ]
+}

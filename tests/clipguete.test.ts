@@ -55,6 +55,7 @@ function pruefe(name: string, ok: boolean, hinweis = '') {
 }
 const DATEI = process.env.GLB ?? 'public/figuren/held/held-clips.glb';
 const FREMD = !!process.env.GLB;          // eine andere Datei: nur messen, was sie trägt
+const DAZU = process.env.DAZU;            // D953: Clips dieser Datei ersetzen die gleichnamigen, wie `spieler/videoclips.ts`
 const BERICHT = !!process.env.BERICHT;
 
 const marken = Clipmarken.parse(JSON.parse(readFileSync('content/clipmarken.json', 'utf8')));
@@ -96,7 +97,7 @@ const lies = (a: { getCount(): number; getElementSize(): number; getElement(i: n
   return f;
 };
 const clips = new Map<string, THREE.AnimationClip>();
-for (const a of doc.getRoot().listAnimations()) {
+for (const a of [...doc.getRoot().listAnimations(), ...(DAZU ? (await io.read(DAZU)).getRoot().listAnimations() : [])]) {
   const spuren: THREE.KeyframeTrack[] = [];
   for (const c of a.listChannels()) {
     const s = c.getSampler()!, ziel = c.getTargetNode()!.getName(), pfad = c.getTargetPath();
@@ -346,6 +347,23 @@ if (process.env.TIEF && clips.get(process.env.TIEF)) {
   }
 }
 
+// D955: Körperclips nach Aufnahmen. Die Betäubung dauert 0,45 s, danach kämpft sie weiter: Der Haltungsbruch darf sie nicht
+// umwerfen (der Clip der Vorgabe legt sie auf den Rücken). Und keine Bewegung steckt im Boden; im Stand liegt der Ballen auf −6 cm.
+if (DAZU) for (const [name, bilder, beckenAb] of [['Koerper_Rolle', 19, 0], ['Kampf_Rueckstoss', 22, 0.65], ['HitRecieve', 18, 0.8]] as const) {
+  const c = clips.get(name); if (!c) { pruefe(`${name} fehlt`, false); continue; }
+  let becken = Infinity, tief = Infinity, luft = -Infinity;
+  for (let b = 1; b <= bilder; b++) {
+    stelle(c, b, WAFFE_MASS.koerper, 24);
+    let unten = Infinity;
+    for (const [n, o] of objekte) if (/^(pelvis|spine|neck|Head|upperarm|lowerarm|hand|thigh|calf|foot|ball)(_|$)/.test(n)) unten = Math.min(unten, o.getWorldPosition(new THREE.Vector3()).y - BODEN);
+    tief = Math.min(tief, unten); luft = Math.max(luft, unten);
+    becken = Math.min(becken, objekte.get('pelvis')!.getWorldPosition(new THREE.Vector3()).y);
+  }
+  pruefe(`${name}: steckt nicht im Boden (tiefster Knochen ${(tief * 100).toFixed(0)} cm ≥ −10)`, tief >= -0.10);
+  pruefe(`${name}: hat Bodenkontakt (höchstens ${(luft * 100).toFixed(0)} cm ≤ 13)`, luft <= 0.13);
+  pruefe(`${name}: Becken nie unter ${(beckenAb * 100).toFixed(0)} cm (${(becken * 100).toFixed(0)})`, becken >= beckenAb);
+}
+
 // ---- 13. Fortbewegung (D460): Gang, Laufschritt, Sprint — gemessen wie die Laufzeit misst, dazu am Aufstandspunkt
 const STANDHOEHE = (JSON.parse(readFileSync('content/figurlaufzeit.json', 'utf8')) as { gang: { standHoehe: number } }).gang.standHoehe;
 const LAUFEN = (JSON.parse(readFileSync('content/bewegung.json', 'utf8')) as { laufen: { gehen: number; rennen: number } }).laufen;
@@ -477,6 +495,6 @@ if (!FREMD) for (const [alt, neu] of [['Run', 'Koerper_Laufschritt'], ['Roll', '
 if (BERICHT) console.log('  ' + zeilen.join('\n  '));
 void BODEN;
 
-console.log(`\nBewegung — ${Object.keys(marken.clips).length} Clips mit Marken (${DATEI})`);
+console.log(`\nBewegung — ${Object.keys(marken.clips).length} Clips mit Marken (${DATEI}${DAZU ? ` + ${DAZU}` : ''})`);
 console.log(`${bestanden} bestanden, ${gefallen} fehlgeschlagen`);
 if (gefallen) process.exit(1);

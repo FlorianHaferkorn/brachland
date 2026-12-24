@@ -3,7 +3,7 @@
   "region": "aschefeld",
   "geber": "kieswerk-kranfuehrerin",
   "titel": "Kies ohne Rechnung",
-  "text": "Das Band läuft nachts, und in der Früh fehlt mir jedes Mal eine Ladung. Am anderen Ende vom Band hängt ein Block mit Wiegezetteln. Schauen Sie, wer da bestellt. Wir brauchen den Kies selber, für den Damm, bevor das nächste Hochwasser kommt.",
+  "text": "In der Nacht läuft das Band, und in der Früh fehlt mir jedes Mal eine Ladung. Am anderen Ende vom Band hängt ein Block mit Wiegezetteln. Schauen Sie, wer da bestellt. Den Kies brauchen wir nämlich selber, für den Damm, bevor das nächste Hochwasser kommt.",
   "ziel": {
     "art": "finde",
     "fragment": "wiegezettel"

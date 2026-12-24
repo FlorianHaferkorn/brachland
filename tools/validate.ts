@@ -4,8 +4,9 @@ import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
+import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
-import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
+import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
 import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
@@ -97,11 +98,13 @@ console.log('\nGespräche und Bewohner:');
     orte: new Map(orte.map(o => [o.id, o])), auftraege: ids([...pruefeStill('content/auftraege'), st.auftrag]), fragmente: ids([...fragmente, ...st.fragmente]),
     regenten: ids(regenten), gegenstaende: ids(gegenstaende), gespraeche: new Map(gespraeche.map(g => [g.id, g])),
     merkerVon: id => {
-      const g = gespraeche.find(x => x.id === bewohner.find(y => y.id === id)?.gespraech);
+      const w = wanderfiguren.find(y => `wanderfigur-${y.id}` === id)?.gespraech;
+      const g = gespraeche.find(x => x.id === (w ?? bewohner.find(y => y.id === id)?.gespraech));
       return g && new Set(Object.keys(g.merker));
     },
   };
-  const maengel = [...gespraeche.flatMap(g => pruefeGespraech(g, bestand)), ...bewohner.flatMap(b => pruefeBewohner(b, bestand))];
+  const maengel = [...gespraeche.flatMap(g => pruefeGespraech(g, bestand)), ...bewohner.flatMap(b => pruefeBewohner(b, bestand)),
+    ...wanderfiguren.flatMap(f => pruefeWanderfigur(f, bestand))];
   for (const m of maengel) { console.log(`  ✗ ${m}`); fehler++; }
   for (const g of gespraeche) for (const [art, liste] of Object.entries(g.bezuege)) for (const [name, id] of Object.entries(liste)) {
     if (id === null) console.log(`  · ${g.id}: ${art}.${name} noch nicht geliefert, der Zweig schläft`);
@@ -383,6 +386,31 @@ const bewohner = new Set(orte.filter((o: any) => o.art === 'bewohner').map((o: a
 const gegenstandIds = new Set(gegenstaende.map((g: any) => g.id));
 const kreaturIds = new Set(kreaturen.map((k: any) => k.id));
 const fragmentIds = new Set(fragmente.map((f: any) => f.id));
+{
+  // D915: Was bei den Fundstücken liegt, ist bekannt, Einmaliges liegt nur einmal, und je Region stimmt die Summe mit der Ökonomie.
+  const rechnung = JSON.parse(readFileSync('content/oekonomie.json', 'utf8')).regionen, schlecht: string[] = [];
+  const mitFund = fragmente.filter((f: any) => f.fund);
+  for (const f of mitFund) {
+    const g = gegenstaende.find((x: any) => x.id === f.fund.gegenstand);
+    if (!g) schlecht.push(`${f.id}: '${f.fund.gegenstand}' gibt es nicht`);
+    else if (g.einmalig && (f.fund.menge > 1 || mitFund.some((x: any) => x !== f && x.fund.gegenstand === g.id))) schlecht.push(`${f.id}: '${g.id}' ist einmalig`);
+  }
+  for (const [region, r] of Object.entries<any>(rechnung)) for (const g of ['chitinspan', 'federstahl', 'eichsiegel', 'setzling', 'reinprobe']) {
+    const summe = mitFund.filter((f: any) => f.region === region && f.fund.gegenstand === g).reduce((n: number, f: any) => n + f.fund.menge, 0);
+    if (summe !== (r.einmalig[g] ?? 0)) schlecht.push(`${region}: ${summe} ${g} bei Fundstücken, die Ökonomie rechnet mit ${r.einmalig[g] ?? 0}`);
+  }
+  // D916: Jede Zeichnung gehört zu einem Blatt, das es gibt, und liegt samt Kreuz in ihrer Region.
+  const blaetter = Kartenzeichnung.array().safeParse(JSON.parse(readFileSync('content/kartenzeichnungen.json', 'utf8')));
+  if (!blaetter.success) schlecht.push(`kartenzeichnungen.json: ${blaetter.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  else for (const b of blaetter.data) {
+    const g = gegenstaende.find((x: any) => x.id === b.gegenstand), r = regionen.find((x: any) => x.id === b.region);
+    if (g?.wirkung.form !== 'karte') schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' ist keine Karte`);
+    if (!r || [...b.linie, ...b.kreuz ? [b.kreuz] : []].some(([la, lo]) => la < r.bbox[0] || la > r.bbox[2] || lo < r.bbox[1] || lo > r.bbox[3])) schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' liegt nicht in '${b.region}'`);
+  }
+  for (const s of schlecht) console.log(`  ✗ Fund ${s}`);
+  if (schlecht.length) fehler += schlecht.length;
+  else console.log(`  ✓ ${mitFund.length} Funde bei Fundstücken, Summen wie in der Ökonomie`);
+}
 const regentIds = new Set(regenten.map((r: any) => r.id));
 const auftragIds = new Set(auftraege.map((a: any) => a.id));
 
@@ -434,6 +462,7 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
     for (const t of d.tausch) {
       if (!bewohner.has(t.bei)) meldeB(`oekonomie.json tausch: '${t.bei}' ist kein Bewohner-Ort`);
       kenne(`tausch bei ${t.bei}`, [...Object.keys(t.gibt), ...Object.keys(t.nimmt), ...(t.braucht ? [t.braucht] : [])]);
+      if (t.einmal !== Object.keys(t.gibt).some(g => gegenstaende.find((x: any) => x.id === g)?.einmalig)) meldeB(`oekonomie.json tausch bei ${t.bei}: 'einmal' gehört genau zu einmaliger Ware`);
       if (t.braucht && art(t.braucht) !== 'wissen') meldeB(`oekonomie.json tausch: '${t.braucht}' ist kein Wissen`);
       if (t.nach && (!t.braucht || !existsSync(`content/auftraege/${t.nach}.json`))) meldeB(`oekonomie.json tausch: 'nach' ${t.nach} braucht einen Auftrag und ein 'braucht'`);
     }
@@ -451,6 +480,14 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
       kenne('brauen.beigaben', [bg.gegenstand]);
       const g = gegenstaende.find((x: any) => x.id === bg.gegenstand);
       if (g && !(g.wirkung.art === 'zutat' && g.wirkung.fuer === 'beigabe')) meldeB(`brauen.beigaben: '${bg.gegenstand}' ist keine Beigabe`);
+    }
+    // D912: Fundwaffen — Gegenstand passt zur Waffe, Auftrag und Lage gibt es.
+    for (const f of d.fundwaffen.waffen) {
+      const g = gegenstaende.find((x: any) => x.id === f.gegenstand);
+      if (!(g?.wirkung.art === 'waffe' && g.wirkung.waffe === f.waffe)) meldeB(`fundwaffen: '${f.gegenstand}' ist keine Fundwaffe '${f.waffe}'`);
+      if (f.auftrag && !existsSync(`content/auftraege/${f.auftrag}.json`)) meldeB(`fundwaffen ${f.waffe}: Auftrag '${f.auftrag}' fehlt`);
+      const bbox = f.region && existsSync(`content/regions/${f.region}.json`) && JSON.parse(readFileSync(`content/regions/${f.region}.json`, 'utf8')).bbox;
+      if (f.ort && (!bbox || f.ort[0] < bbox[0] || f.ort[0] > bbox[2] || f.ort[1] < bbox[1] || f.ort[1] > bbox[3])) meldeB(`fundwaffen ${f.waffe}: liegt nicht in '${f.region}'`);
     }
     // D907: Sammelstellen — nur Beigaben, bekannte Regionen, Lage in der Region.
     const ss = Sammelstellen.safeParse(JSON.parse(readFileSync('content/sammelstellen.json', 'utf8')));

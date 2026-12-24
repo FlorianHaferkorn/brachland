@@ -1816,6 +1816,36 @@ _melde('Koerper_Schwimmen', 33, 24, _schwimmen, fuesse='eben')
 NAMEN = tuple(CLIPS)       # mit den gerechneten Clips
 
 
+def melde_schluessel(name, bilder, rate, schluessel, hoehe=None):
+    """D955: ein Körperclip aus Schlüsseln (`tools/videoclips.json`, `koerper`): Jede Spur läuft weich durch die Schlüssel,
+    die sie nennen; 'stand' am Anfang und Ende ist die Hut, dorthin laufen alle Spuren zurück. `hoehe`: Meter je Bild, um die
+    der Leib gehoben wird, damit der tiefste Punkt aufliegt (gemessen mit `TIEF=<Clip>` in `tests/clipguete.test.ts`)."""
+    ruhe = dict(rumpf=(0, 0), kopf=(0, 0), fuss_l=(0, 0, 0, 0), fuss_r=(0, 0, 0, 0), arm_w=0.0,
+                **{'lage.' + k: 0.0 for k in ('nick', 'roll', 'gier')}, **{'lage.schub': (0, 0, 0)})
+    spuren = {}
+    for bild, pose in schluessel:
+        flach = dict(ruhe) if pose == 'stand' else {k: v for k, v in pose.items() if k != 'lage'}
+        if pose == 'stand' and bild > 1:
+            letzt = spuren['lage.nick'][-1][1]
+            flach['lage.nick'] = 360.0 * round(letzt / 360.0)      # nach einer Rolle steht sie bei 360°, nicht bei 0
+        if pose != 'stand':
+            flach.update({'lage.' + k: v for k, v in pose['lage'].items()})
+        for k, v in flach.items():
+            spuren.setdefault(k, []).append((bild, tuple(float(x) for x in v) if isinstance(v, (list, tuple)) else float(v)))
+
+    def fn(bild):
+        if (bild, 'stand') in [(b, p) for b, p in schluessel if p == 'stand']:
+            return 'stand'
+        w = {k: _k(tab, float(bild)) if len(tab) > 1 else tab[0][1] for k, tab in spuren.items()}
+        pose = {k: v for k, v in w.items() if '.' not in k}
+        pose['lage'] = {k[5:]: v for k, v in w.items() if k.startswith('lage.')}
+        if hoehe:
+            x, y, z = pose['lage']['schub']
+            pose['lage']['schub'] = (x, y, z + hoehe[bild - 1])
+        return pose
+    _melde(name, bilder, rate, fn)
+
+
 def _in_quelle(pose):
     """Pose in Zielmetern → Meter des Quellskeletts (Körper, Füsse, Lage); Arme stehen schon in Quellmetern."""
     aus = dict(pose)

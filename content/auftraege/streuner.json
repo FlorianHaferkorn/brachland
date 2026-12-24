@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "hof-tremmel",
   "titel": "Was am Zaun frisst",
-  "text": "Drei Sporenhähne gehen nachts an die Silage. Ich verlange nicht, dass Sie sie umbringen — nur dass sie merken, dass hier jemand wohnt. Danach kommen sie nicht wieder.",
+  "text": "Drei Sporenhähne gehen mir jede Nacht an die Silage, und wo Luft hinkommt, kann ich alles auf den Mist fahren. Gestern war ich mit der Gabel draußen, da hat der eine kurz geschaut und weitergefressen. Erschlagen müssen Sie die nicht. Wenn die einmal richtig erschrecken, kommen sie nicht wieder.",
   "ziel": { "art": "besiege", "kreatur": "sporenhahn", "anzahl": 3 },
   "belohnung": { "kraeutersud": 3, "koeder": 1 }
 }

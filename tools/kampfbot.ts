@@ -22,7 +22,7 @@ import {
   SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
   neuerKaempfer, blickAuf, puffere, setzeBlockAn, loeseBlock, ruesteAus, simuliere, frei, naechsterSchlag,
   TRINKEN, neueFlasche, setzeTrinkenAn, neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
-  type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte,
+  type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte, type Kampftechnik,
 } from '../src/kampf/echtzeit.js';
 
 /**
@@ -143,6 +143,10 @@ export interface BotOptionen {
   kleidung?: Kleidungswerte;
   /** D908: Zuschlag aus Dauersuden. */
   vital?: { leben: number; ausdauer: number };
+  /** D914: gelernte Kampftechniken. */
+  technik?: Kampftechnik;
+  /** D914: Er wechselt die Waffe: diese gegen ein betäubtes Tier, sonst die Waffe vom Anfang. */
+  fuerOffene?: WaffenArt;
   /** D426, nur mit `aufgabe`: Der Bot tötet auch den, der aufgab — der Kampf endet erst, wenn alle gefallen sind. */
   gnadenlos?: boolean;
   /** D903: Mit wie viel Leben (Anteil) er beginnt. Ohne Angabe voll. */
@@ -174,6 +178,7 @@ const KAMPFFELDER: Partial<Record<keyof Kaempfer, undefined>> = {
   stoss: undefined, linie: undefined, ohneLinien: undefined, schlagLinie: undefined, deckung: undefined, gelesen: undefined,
   schadenFaktor: undefined, betaeubtFuer: undefined, seitWurf: undefined, zustand: undefined, reinigung: undefined,
   posten: undefined, gestellt: undefined, hinkt: undefined, bricht: undefined, ausgang: undefined, aufgegeben: undefined,
+  technik: undefined, nachsatz: undefined,
 };
 const vollstaendig = (k: Kaempfer): Kaempfer => ({ ...KAMPFFELDER, ...k });
 
@@ -184,6 +189,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   const s = vollstaendig(neuerKaempfer('s', SPIELERIN, 0, 0, 0));
   ruesteAus(s, waffe);
   s.schadenFaktor = schadenFaktor;
+  if (opt.technik) s.technik = opt.technik;
   if (element) { s.element = element; s.ladung = 0; }
   const alle = aufstellung.map((werte, i) => {
     const winkel = (z.r() - 0.5) * 1.2 + (i ? 0.9 : 0);
@@ -353,6 +359,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       s.x += px / pd * 4.5 * SCHRITT; s.z += pz / pd * 4.5 * SCHRITT;
     } else if (frei(s) || s.phase === 'erholung') {
       if (frei(s)) s.blick = blickAuf(s.x, s.z, g.x, g.z);
+      if (opt.fuerOffene) { const soll = g.phase === 'betaeubt' ? opt.fuerOffene : waffe; if (s.waffe !== soll) ruesteAus(s, soll); }
       // D426 `gnadenlos`: Wer aufgab, wehrt sich nicht — er steht offen, bis er geht.
       const ergeben = g.aufgegeben !== undefined && g.phase === 'bereit';
       const offen = g.phase === 'erholung' && g.folge.length === 0 || g.phase === 'betaeubt' || (lauert && g.phase === 'bereit') || ergeben || (istLahm(g) && g.phase === 'bereit');
@@ -368,7 +375,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       // D189: Mit vollem Funken schwer — aber nur, wenn der schwere Schlag ins Fenster passt; sonst leicht
       // weiter (erste Fassung wartete auf ein grosses Fenster und schlug gar nicht mehr: Axt 100 → 27 %).
       const schwerPasst = (s.ladung ?? 0) >= 1 && passtSchwer(g, rand);
-      let art: 'schwer' | 'leicht' = g.phase === 'betaeubt' || schwerPasst ? 'schwer' : 'leicht';
+      let art: 'schwer' | 'leicht' = (g.phase === 'betaeubt' && !s.nachsatz) || schwerPasst ? 'schwer' : 'leicht'; // D914: nach der Parade leicht nachsetzen
       // D407 `sanft`: Wer reinigen will, führt nicht den Schlag, der tötet — statt schwer leicht, statt
       // mitten in der Kette lieber den ersten (schwächsten) abwarten. Tötet auch der, bleibt nur er.
       let wartet = false;

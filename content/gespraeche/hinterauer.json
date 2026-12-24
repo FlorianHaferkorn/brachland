@@ -1,0 +1,761 @@
+{
+  "id": "hinterauer",
+  "stand": "D1102, 23.12.2026. Ton nach der freigegebenen Sprachprobe (A-80). Führt einmal zum Auftrag „die-karte-hinter-glas“; sonst gilt das Ortsfenster. Rückkehr: D1103, je ein Gespräch beim Abholen seiner 4 Aufträge.",
+  "merker": {},
+  "einstiege": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-karte-hinter-glas",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-karte-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "ein-gelege-ohne-fahl",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-molche-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-unter-dem-torf-bruetet",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-filze-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "wenn-die-brutwaerme-nachlaesst",
+          "lage": "erfuellt"
+        }
+      ],
+      "knoten": "nach-kalt-da"
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-karte-hinter-glas",
+          "lage": "offen"
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "finde",
+            "fragment": "diensthuette-hochrunst"
+          }
+        }
+      ],
+      "knoten": "anfang",
+      "einmal": true
+    },
+    {
+      "knoten": "still"
+    }
+  ],
+  "knoten": {
+    "anfang": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Nicht auf das Helle treten!"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wieso nicht?“",
+          "nach": "helles"
+        },
+        {
+          "text": "[Stehen bleiben.]",
+          "nach": "helles"
+        }
+      ]
+    },
+    "helles": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Weil das kein Boden ist, das schaut bloß so aus. Das Braune geht, solange kein Wasser draufsteht, und das mit dem Heidekraut geht auch."
+            },
+            {
+              "sagt": "Mein Großvater ist da noch mit dem Karren drübergefahren. Mit einem vollen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was ist dann passiert?“",
+          "nach": "warm"
+        },
+        {
+          "text": "„Ich suche den Weg ins Moor.“",
+          "nach": "weg"
+        }
+      ]
+    },
+    "weg": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Den Steg entlang, solange einer da ist. Danach müssen Sie halt schauen, wo Sie hintreten."
+            },
+            {
+              "sagt": "Früher hätte ich Ihnen das genau sagen können."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was ist denn anders als früher?“",
+          "nach": "warm"
+        },
+        {
+          "text": "„Danke, das reicht mir.“",
+          "nach": "ende"
+        }
+      ]
+    },
+    "warm": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Warm ist es geworden, und zwar von unten. Letzten Winter hat es überall Schnee gehabt, bloß da hinten nicht."
+            },
+            {
+              "sagt": "Mein Großvater hat immer gesagt, das hat mit der Karte angefangen. In der Diensthütte Hochrunst, innen am Türflügel, da hängt sie hinter Glas."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Was steht auf der Karte?“",
+          "nach": "karte"
+        },
+        {
+          "text": "„Haben Sie sie nie gelesen?“",
+          "nach": "tuer"
+        }
+      ]
+    },
+    "karte": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das hat er nicht gesagt. Bloß, dass er sie damals hätte herunterreißen sollen, und dann hat er weitergegessen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Haben Sie nie selbst nachgeschaut?“",
+          "nach": "tuer"
+        }
+      ]
+    },
+    "tuer": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich war einmal da. Dann hab ich die Tür angelangt, und die war innen warm. So warm wie eine Kuh."
+            },
+            {
+              "sagt": "Da bin ich wieder heim. Würden Sie mir die Karte lesen und sagen, was draufsteht? Zur Hütte geht es erst nach Norden, dann links hinüber."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich lese sie Ihnen.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "die-karte-hinter-glas",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Eine warme Tür ist nichts für mich.“",
+          "nach": "nichts"
+        }
+      ]
+    },
+    "nichts": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann lassen wir das."
+            },
+            {
+              "sagt": "Passen Sie auf, da ist wieder was Helles."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-karte-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ist die Tür immer noch warm?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ja. Und auf der Karte steht: Temperatur halten, nicht öffnen.“",
+          "nach": "nach-karte-karte"
+        },
+        {
+          "text": "„Drinnen ist alles voller Schimmel.“",
+          "nach": "nach-karte-schimmel"
+        }
+      ]
+    },
+    "nach-karte-schimmel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da drin hat mein Großvater immer Brotzeit gemacht. Und die Karte, ist die auch schimmlig?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Nein. Da steht: Temperatur halten, nicht öffnen.“",
+          "nach": "nach-karte-karte"
+        }
+      ]
+    },
+    "nach-karte-karte": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Temperatur halten. Und wir haben gemeint, das kommt vom Torf. Der Loferer hat noch gesagt, da könnte man Tomaten setzen."
+            },
+            {
+              "sagt": "So eine Karte hab ich auch, die ist in der Joppe von meinem Großvater gesteckt. Nehmen Sie die, ich weiß nicht, wo man die hineinsteckt."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "die-karte-hinter-glas",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und die Molche?“",
+          "nach": "nach-karte-molche"
+        },
+        {
+          "text": "[Die Karte einstecken.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-karte-molche": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja, das möchte ich jetzt auch wissen. Was in den Gräben schlüpft, ist schon krank, wenn es herauskommt."
+            },
+            {
+              "sagt": "Nehmen Sie zweien das Fahl ab, die sitzen östlich von der Hütte. Aber lassen Sie die am Leben. Wenn es wegbleibt, gibt es vielleicht noch ein Gelege, das sauber ist."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Zweien habe ich es schon abgenommen.“",
+          "nach": "nach-molche-schon",
+          "wenn": [
+            {
+              "art": "erreicht",
+              "auftrag": "ein-gelege-ohne-fahl"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "ein-gelege-ohne-fahl",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Ich suche die zwei.“",
+          "nach": "ende",
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "ein-gelege-ohne-fahl",
+              "tat": "annehmen"
+            }
+          ],
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "ein-gelege-ohne-fahl"
+              }
+            }
+          ]
+        },
+        {
+          "text": "„Molche fange ich keine.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "erreicht",
+                "auftrag": "ein-gelege-ohne-fahl"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-molche-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Einen hab ich gesehen! Der war ganz dunkel, so wie sie früher waren."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Dann ist das Fahl weggeblieben.“",
+          "nach": "nach-molche-gelege"
+        },
+        {
+          "text": "„Und der andere?“",
+          "nach": "nach-molche-andere"
+        }
+      ]
+    },
+    "nach-molche-andere": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Den hat vielleicht der Reiher. Mei, der muss auch was fressen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und ein sauberes Gelege, gibt es das?“",
+          "nach": "nach-molche-gelege"
+        }
+      ]
+    },
+    "nach-molche-gelege": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich hab ein Gelege gefunden, da ist kein Fahl drauf. In dem Graben hinter der Hütte, der ist nie warm geworden. Da, nehmen Sie es mit."
+            },
+            {
+              "sagt": "Aber kalt halten! In der Hosentasche ist das nach einer Stunde hin."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "ein-gelege-ohne-fahl",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und die Brutmutter?“",
+          "nach": "nach-molche-mutter"
+        },
+        {
+          "text": "[Es vorsichtig einpacken.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-molche-mutter": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "brutmutter"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Da hat es immer so gepocht, das hat man auf dem Steg in den Füßen gespürt. Aber jetzt nicht mehr."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "brutmutter"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Die liegt mitten in den Filzen auf ihren Eiern. Das muss aufhören, sonst hilft das mit den Molchen auch nichts."
+            },
+            {
+              "sagt": "Erst nach Westen um die tiefen Gräben herum, dann nach Süden. Geradeaus stecken Sie gleich bis zum Bauch drin."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich gehe hin.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "brutmutter"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-unter-dem-torf-bruetet",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Bei der war ich schon.“",
+          "nach": "nach-filze-ruhig",
+          "wenn": [
+            {
+              "art": "regent",
+              "regent": "brutmutter"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "was-unter-dem-torf-bruetet",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„So tief gehe ich da nicht hinein.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "regent",
+                "regent": "brutmutter"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nach-molche-schon": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann war der eine von Ihnen! So einen dunklen hab ich gesehen, wie sie früher alle waren."
+            },
+            {
+              "sagt": "Und im Graben hinter der Hütte liegt ein Gelege, da hab ich kein Fahl gefunden. Ich hab gemeint, ich hab schlecht geschaut. Nehmen Sie es mit, aber kalt halten!"
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "ein-gelege-ohne-fahl",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und die Brutmutter?“",
+          "nach": "nach-molche-mutter"
+        },
+        {
+          "text": "[Es vorsichtig einpacken.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "nach-filze-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Da sind Sie ja wieder! Setzen Sie sich her. Nass sind Sie geworden, gell?"
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„In den Filzen ist es jetzt ruhig.“",
+          "nach": "nach-filze-ruhig"
+        },
+        {
+          "text": "„Haben Sie ein Handtuch?“",
+          "nach": "nach-filze-tuch"
+        }
+      ]
+    },
+    "nach-filze-tuch": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das nützt nichts. Trocknen lassen und dann abklopfen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„In den Filzen ist es jetzt ruhig.“",
+          "nach": "nach-filze-ruhig"
+        }
+      ]
+    },
+    "nach-filze-ruhig": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann probiere ich es nächste Woche wieder am langen Stich. Da war ich zwei Jahre nicht."
+            },
+            {
+              "sagt": "Das da ist ein Bohrkern, den hat mein Großvater gezogen, da war das Moor noch kalt. Bei mir trocknet er bloß aus."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "was-unter-dem-torf-bruetet",
+          "tat": "abschliessen"
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ist es immer noch warm?“",
+          "nach": "nach-filze-warm",
+          "wenn": [
+            {
+              "art": "auftrag",
+              "auftrag": "wenn-die-brutwaerme-nachlaesst",
+              "lage": "offen"
+            }
+          ]
+        },
+        {
+          "text": "„Passen Sie auf sich auf.“",
+          "nach": "nach-filze-pass"
+        }
+      ]
+    },
+    "nach-filze-pass": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ich schon. Passen Sie auf den Steg auf, das dritte Brett."
+            }
+          ]
+        }
+      ]
+    },
+    "nach-filze-warm": {
+      "fassungen": [
+        {
+          "wenn": [
+            {
+              "art": "heile",
+              "regent": "brutmutter"
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Das frage ich Sie. Vorhin hab ich hingelangt, und da war der Boden so, wie ein Boden halt ist."
+            }
+          ]
+        },
+        {
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "brutmutter"
+              }
+            }
+          ],
+          "zeilen": [
+            {
+              "sagt": "Ja. Da drüben dampft es immer noch. Wenn das einmal aufhört, dann sagen Sie es mir."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Ich sage es Ihnen.“",
+          "nach": "ende",
+          "wenn": [
+            {
+              "art": "nicht",
+              "b": {
+                "art": "heile",
+                "regent": "brutmutter"
+              }
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "wenn-die-brutwaerme-nachlaesst",
+              "tat": "annehmen"
+            }
+          ]
+        },
+        {
+          "text": "„Das hat schon aufgehört.“",
+          "nach": "nach-kalt-kalt",
+          "wenn": [
+            {
+              "art": "heile",
+              "regent": "brutmutter"
+            }
+          ],
+          "folgen": [
+            {
+              "art": "auftrag",
+              "auftrag": "wenn-die-brutwaerme-nachlaesst",
+              "tat": "annehmen"
+            }
+          ]
+        }
+      ]
+    },
+    "nach-kalt-da": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Langen Sie einmal hin, da, auf den Boden."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Die Hand auf den Boden legen.]",
+          "nach": "nach-kalt-kalt"
+        },
+        {
+          "text": "„Ist er kalt?“",
+          "nach": "nach-kalt-kalt"
+        }
+      ]
+    },
+    "nach-kalt-kalt": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Kalt ist er, ja! Und nass auch noch."
+            },
+            {
+              "sagt": "Jetzt brauche ich im Winter wieder den Schlitten. Den hat mein Neffe, und der hat ihn hoffentlich nicht verheizt."
+            }
+          ]
+        }
+      ],
+      "folgen": [
+        {
+          "art": "auftrag",
+          "auftrag": "wenn-die-brutwaerme-nachlaesst",
+          "tat": "abschliessen"
+        }
+      ]
+    },
+    "still": {
+      "still": true,
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "tut": "Sie kratzt sich den Torf von den Stiefeln."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

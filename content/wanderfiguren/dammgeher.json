@@ -4,6 +4,7 @@
   "fraktion": "enklave",
   "name": "Der Dammgeher",
   "figur": "foerster",
+  "gespraech": "dammgeher",
   "stationen": [
     {
       "wo": "Damm bei der Torfhütte",
@@ -12,7 +13,7 @@
         12.058634
       ],
       "blick": -19,
-      "text": "Er geht den Damm ab und steckt alle zehn Schritte einen Stock. Gestern waren es elf Schritte. Er sagt: Das Moor wächst. Nach oben, verstehen Sie. Wie Teig.",
+      "text": "Er geht den Damm ab und steckt alle zehn Schritte einen Stock. „Gestern waren das noch elf Schritte“, sagt er. „Das Moor wächst, verstehen Sie, nach oben. Wie ein Teig.“",
       "bis": {
         "art": "finde",
         "fragment": "schoepfwerk"
@@ -25,7 +26,7 @@
         12.065266
       ],
       "blick": 21,
-      "text": "Er hat seine Stöcke zusammengetragen und zu einem Bündel geschnürt. Wer brennen will, sagt er, muss es vorher trocken haben. Er sieht nach Westen und wartet auf Sie.",
+      "text": "Er hat seine Stöcke eingesammelt und zusammengebunden. „Zum Brennen muss es erst trocken sein“, sagt er und schaut nach Westen, zu den Filzen. „Gehen Sie nur. Ich warte hier.“",
       "bis": {
         "art": "regent",
         "regent": "brutmutter"
@@ -38,7 +39,7 @@
         12.054302
       ],
       "blick": 31,
-      "text": "Er steckt einen Stock ins Gelege und zieht ihn wieder heraus. Kalt. Er sagt: Jetzt die Gräben auf, dann pflügen wir im dritten Jahr. Er wirkt älter als am Damm.",
+      "text": "Er steckt einen Stock ins Gelege und zieht ihn wieder heraus. „Kalt“, sagt er. „Jetzt machen wir die Gräben auf, dann kann man da im dritten Jahr pflügen.“ Danach muss er sich erst einmal hinsetzen.",
       "bis": {
         "art": "heile",
         "regent": "brutmutter"
@@ -51,7 +52,7 @@
         12.065733
       ],
       "blick": -69,
-      "text": "Die Stöcke hat er wieder eingesteckt, sie treiben aus. Er sagt: Weide. Mein Großvater hat sie hier gerodet. Er sagt es ohne Groll und geht den Damm nicht mehr ab."
+      "text": "Seine Stöcke stecken wieder im Damm, und sie treiben aus. „Das ist Weide“, sagt er. „Die hat mein Großvater hier alle herausgerissen, mit dem Ochsen.“ Den Damm geht er nicht mehr ab."
     }
   ]
 }

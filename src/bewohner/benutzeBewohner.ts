@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AUFTRAEGE, BEWOHNER, GESPRAECHE, ORTE, STUECK } from '../data/inhalte.js';
 import type { Fassung, Gespraechsantwort } from '../data/schema.js';
-import { lage as auftragslage, type Taten } from '../spiel/auftraege.js';
+import { lage as auftragslage, werteZiel, type Taten } from '../spiel/auftraege.js';
 import { getrunken, schuetteAus, stelleHin, wasserlage, weichtVor } from '../spiel/eimer.js';
 import { erwartetSpieler, stehtBeimWolf, stueckausgang, uebergabeziel, wolfUnterwegs, wolfWeichtVor, type Muldenstand } from '../spiel/stueck.js';
 import type { Spielstand } from '../spiel/spielstand.js';
@@ -16,7 +16,7 @@ import { bemerkung } from './bemerkungen.js';
 import { Abendgang, baueGeleitgang, Standgang } from './fuehrung.js';
 import { BEWOHNER_AN, LAGE, Tagesgang, type Gang } from './gang.js';
 import { hoere, merke, mitBewohner, vonBewohner } from './gedaechtnis.js';
-import { antworte, beende, beginne, type Gespraechslauf, type Schritt } from './gespraech.js';
+import { antworte, beende, beginne, hatAnliegen, type Gespraechslauf, type Schritt } from './gespraech.js';
 import type { Aufenthalt, Punkt } from './tageslauf.js';
 import { Spieluhr } from './uhr.js';
 
@@ -41,6 +41,9 @@ export const UHR = new Spieluhr(MORGEN);
 export const mitUhr = (s: Spielstand): Spielstand =>
   (BEWOHNER_AN ? { ...s, bewohner: { ...s.bewohner, uhr: UHR.stand, je: s.bewohner?.je ?? {} } } : s);
 
+/** D1108: Eine Wanderfigur, wie sie gerade steht. Schlüssel ist ihre Orts-ID `wanderfigur-<id>`, `platz` ihre Station. */
+export interface Wanderpartner { name: string; gespraech?: string; platz: string }
+
 export interface OffenesGespraech { id: string; name: string; lauf: Gespraechslauf; /** Fenster rechts: Links im Bild geschieht gerade etwas (D868). */ rechts?: boolean }
 
 export function benutzeBewohner(p: {
@@ -58,6 +61,7 @@ export function benutzeBewohner(p: {
   nimmAuftrag: (id: string) => void;
   holeAuftrag: (id: string) => void;
   onEnde: () => void;
+  wanderer: ReadonlyMap<string, Wanderpartner>;
 }) {
   const jetzt = useRef(p); jetzt.current = p;
   const [offen, setOffen] = useState<OffenesGespraech | null>(null);
@@ -76,8 +80,9 @@ export function benutzeBewohner(p: {
       welt: { fragmente: s?.fragmente ?? [], regenten: s?.regenten ?? [], geheilt: s?.geheilt ?? [], auftraege: s?.auftraege ?? {},
         besiegt: s?.besiegt ?? [], gereinigt: s?.gereinigt ?? [], begegnungen: s?.begegnungen ?? [] },
       auftrag: a => { const x = AUFTRAEGE.find(y => y.id === a); return x && s ? auftragslage(x, s.auftraege, taten) : 'gesperrt'; },
+      erreicht: a => { const x = AUFTRAEGE.find(y => y.id === a); return !!x && werteZiel(x.ziel, taten).erfuellt; },
       gedaechtnis: vonBewohner(s?.bewohner, id), andere: x => vonBewohner(standRef.current?.bewohner, x),
-      tag, jetztMs: Date.now(), waffe: LAGE.waffe, tut: ort?.tut ?? 'stehen', platz: ort?.platz,
+      tag, jetztMs: Date.now(), waffe: LAGE.waffe, tut: ort?.tut ?? 'stehen', platz: ort?.platz ?? jetzt.current.wanderer.get(id)?.platz,
     };
   }, []);
 
@@ -119,14 +124,18 @@ export function benutzeBewohner(p: {
 
   /** Ansprechen. Falsch, wenn dieser Ort kein Gespräch hat — dann gilt das alte Ortsfenster. */
   const sprichAn = useCallback((id: string): boolean => {
-    const d = BEWOHNER_AN ? GESPRAECHE.get(BEWOHNER.get(id)?.gespraech ?? '') : undefined;
+    // Im Stück bleiben die Wanderfiguren bei ihrem einen Satz (D1108).
+    const w = BEWOHNER_AN && !STUECK ? jetzt.current.wanderer.get(id) : undefined;
+    const b = BEWOHNER_AN ? BEWOHNER.get(id) : undefined, d = GESPRAECHE.get(b?.gespraech ?? w?.gespraech ?? '');
     if (!d) return false;
+    // D919: Sonst wären seine übrigen Aufträge, Tausch und Schmiede nicht mehr erreichbar.
+    if (b?.fenster && (STUECK || !hatAnliegen(d, augenblick(id)))) return false;
     setSatz(null);
-    setze(id, ORTE.get(BEWOHNER.get(id)!.ort)?.name ?? id, beginne(d, augenblick(id)));
+    setze(id, (b ? ORTE.get(b.ort)?.name : w?.name) ?? id, beginne(d, augenblick(id)));
     return true;
   }, [augenblick, setze]);
   const waehle = useCallback((wahl: Gespraechsantwort) => {
-    const o = offenRef.current, d = o && GESPRAECHE.get(BEWOHNER.get(o.id)?.gespraech ?? '');
+    const o = offenRef.current, d = o && GESPRAECHE.get(BEWOHNER.get(o.id)?.gespraech ?? jetzt.current.wanderer.get(o.id)?.gespraech ?? '');
     if (o && d) setze(o.id, o.name, antworte(d, wahl, { ...augenblick(o.id), gedaechtnis: o.lauf.gedaechtnis }));
   }, [augenblick, setze]);
   /** Weggehen ist immer möglich und gilt als Antwort (ADR-0022). */

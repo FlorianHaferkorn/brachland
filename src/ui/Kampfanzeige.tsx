@@ -12,6 +12,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { PALETTE } from '../world/palette.js';
+import { eingabeart, kampfhinweis, markenhinweis } from './eingabeart.js';
 
 /** D417: die eine Signalfarbe (ADR-0018) — dieselbe wie die Zielmarke und die Marke am Unterarm (D383). */
 const SIGNAL = PALETTE.befall.signal;
@@ -82,6 +83,7 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb }: {
   const zielHaltung = useRef<HTMLDivElement>(null);
   const meldung = useRef<HTMLDivElement>(null);
   const zaehler = useRef<HTMLSpanElement>(null);
+  const hilfe = useRef<HTMLSpanElement>(null);
   const wurzel = useRef<HTMLDivElement>(null);
   const rand = useRef<HTMLDivElement>(null);
   const raute = useRef<HTMLDivElement>(null);
@@ -162,8 +164,12 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb }: {
         }
         if (markeHinweis.current) {
           const st = mk?.stufe ?? 'aus';
-          markeHinweis.current.textContent = st === 'kanal' ? 'im Griff — K löst' : st === 'greifbar' ? 'F — greifen' : st === 'nah' ? 'niedergerungen' : '';
+          markeHinweis.current.textContent = markenhinweis(st, eingabeart());
           markeHinweis.current.style.opacity = st === 'greifbar' || st === 'kanal' ? '0.95' : st === 'nah' ? '0.45' : '0';
+        }
+        if (hilfe.current && hilfe.current.dataset.art !== eingabeart()) {
+          hilfe.current.dataset.art = eingabeart();
+          hilfe.current.textContent = kampfhinweis(eingabeart());
         }
         if (zaehler.current) zaehler.current.textContent = `${s.gegnerUebrig}/${s.gegnerGesamt} · ${s.waffe}`;
         // Meldungszeit kommt aus der Canvas-Uhr, die Anzeige hat ihre eigene —
@@ -248,7 +254,7 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb }: {
         {/* D188: Kernfunke — voll heisst: der nächste schwere Schlag (I) entlädt ihn */}
         <div ref={funkeRahmen} title="Wasserfunke — voll: I entlädt ihn" style={{ ...balken(132, 4), display: 'none' }}><div ref={funke} style={{ ...fuellung, background: '#3f86b8' }} /></div>
         <div style={{ ...text, opacity: 0.7, display: OHNE_HILFE ? 'none' : undefined }}>
-          J leicht · I schwer · Shift+J im Lauf · K Rolle · U/RMT Block · F Reinigen · Pfeile/Maus Linie · L Ziel · V nah · C Ansicht · Q/E · 1/2/3 Waffe · <span ref={zaehler} />
+          <span ref={hilfe}>{kampfhinweis('tasten')}</span> · <span ref={zaehler} />
         </div>
       </div>
     </div>

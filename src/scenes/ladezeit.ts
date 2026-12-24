@@ -54,3 +54,26 @@ export function ladezeit(): number | null {
   return Math.max(terrain, baender, ortsvorlauf ?? 0, hoffichte ?? 0, wehrrinde ?? 0, weltholz ?? 0, weltstreu ?? 0,
     bodenflach ?? 0, bodenbusch ?? 0, weltmobiliar ?? 0, weltprogramme ?? 0) / 1000;
 }
+
+/** D733: Dateien der Bauwerke im Umkreis des Starts. `Infinity`, bis der Umkreis feststeht. */
+export const bauteile = { erwartet: 0, da: 0 };
+
+const imAufbau = new Set<string>();
+/** Ein Teil der Szene meldet je Bild, ob er noch baut, auch nach dem ersten Laden (neues Gebiet, neue Programme). */
+export function meldeAufbau(teil: string, baut: boolean): void { if (baut) imAufbau.add(teil); else imAufbau.delete(teil); }
+/** Solange das gilt, braucht die Szene Bilder, auch hinter einem Fenster. */
+export function aufbauLaeuft(): boolean { return ladezeit() === null || imAufbau.size > 0; }
+
+/** D1067: `?ladebild=1` deckt die Welt zu, bis sie steht, und zeigt, worauf gewartet wird. Vorgabe aus, bis Flo es gesehen hat. */
+export const LADEBILD_AN = ORTSPARAMETER.get('ladebild') === '1';
+/** Ab hier lohnt der Hinweis, dass es beim nächsten Mal schneller geht. */
+export const LADEHINWEIS_AB_MS = 8000;
+
+export interface Ladestand { text: string; da: number; von: number }
+/** Was gerade fehlt, in gezählten Teilen. Keine geschätzten Prozente: Die Zahl der Programme wächst, solange Dateien ankommen. */
+export function ladestand(boden: boolean, teile: { erwartet: number; da: number }, programme: { angemeldet: number; erledigt: number }): Ladestand {
+  if (!boden) return { text: 'Gelände wird gebaut', da: 0, von: 0 };
+  if (teile.da < teile.erwartet) return { text: 'Häuser und Pflanzen werden geladen', da: teile.da, von: Number.isFinite(teile.erwartet) ? teile.erwartet : 0 };
+  if (programme.erledigt < programme.angemeldet) return { text: 'Oberflächen werden vorbereitet', da: programme.erledigt, von: programme.angemeldet };
+  return { text: 'Gleich geht es los', da: 0, von: 0 };
+}

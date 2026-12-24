@@ -4049,6 +4049,34 @@ einem von zwei Läufen, ohne neues Programm; seine Ursache ist offen.
 
 1,6 Mio. Dreiecke Schatten weniger ändern den Median nicht. Dreiecke und Schatten sind am Weg also nicht die Bremse; auch ganz ohne Bäume bleiben rund 40 ms.
 
+## D1065 — Hochskalierung in Stufen, und die übrigen vier Strecken
+
+23.12.2026, Bau `ca0fa18`, Messvorschrift D1061 (Google Chrome, Bildschirmtakt, 2880 × 1800, Netzteil 60 W). `?skala=` stellt den Anteil der Kantenlänge ein, Vorgabe bleibt 100 %. Je Stufe zwei Läufe zu verschiedenen Zeiten,
+einmal von 100 nach 50, einmal zurück. Mittel in B/s:
+
+| Kantenlänge | Weg | Bach | Felsmulde | Flimmern im Schwenk Weg / Bach / Felsmulde (0,1° je Bild) |
+|---|---:|---:|---:|---:|
+| 100 % | 26,3 / 26,9 | 29,4 / 30,1 | 38,3 / 38,9 | 4,26 / 2,20 / 3,16 |
+| 80 % | 24,9 / 25,1 | 28,4 / 27,4 | 35,0 / 36,8 | 0,98 / 0,66 / 1,05 |
+| 70 % | 28,9 / 28,1 | 32,1 / 27,3 | Abbruch / 40,4 | 0,89 / 0,60 / 0,96 |
+| 50 % | 29,0 / 35,4 | 38,6 / 38,5 | 50,5 / Abbruch | 0,69 / 0,48 / 0,76 |
+
+- **80 % ist langsamer als volle Auflösung, 70 % bringt fast nichts.** Das Hochrechnen kostet mehr oder ebenso viel, wie es spart. Erst 50 % hilft: Bach rund +9, Felsmulde rund +12 B/s, am Weg streuen die Läufe zu stark.
+- **60 B/s hält keine Stufe.** Die Rechnung aus D1063 (13,9 bis 15,4 ms bei halber Kante) gilt ohne Hochrechnen; mit ihm liegt das Bild über 16,7 ms und wartet auf den nächsten Bildschirmtakt.
+- Bilder aus dem Schwenk (Mitte des Bildschirms, echte Bildpunkte): `.cache/bilder/D721-stufen/tafel-*.jpg`. Felsmulde: Kanten ruhiger als heute, Boden bei 50 % etwas weicher. Weg: Kleine Sträucher und gelbe Blüten verblassen in jeder Stufe.
+  Weniger Flimmern heisst deshalb nicht nur bessere Glättung, ein Teil ist verlorene Zeichnung.
+- Beide Abbrüche wieder an derselben Stelle (−789,4 und −789,2 / 585).
+
+**Verdeckung aus grober Tiefe (D1064) auf den übrigen Strecken**, abwechselnd neu, alt, alt, neu, Mittel in B/s:
+
+| | Wehr | Hof | Talweg | Fahlmoos |
+|---|---:|---:|---:|---:|
+| `?aotiefe=1` (vorher) | 31,0 / 31,0 | 28,1 / 30,9 | 35,1 / 35,6 | 31,1 / 30,1 |
+| Vorgabe | **33,7 / 33,6** | 32,5 / 31,1 | **38,9 / 38,8** | **33,3 / 33,9** |
+| Bilder über 50 ms, vorher → nachher | 12, 13 → 6, 3 | 39, 9 → 11, 18 | 2, 2 → 0, 0 | 15, 22 → 9, 7 |
+
+Am Hof lief viel daneben (Last 19 beim Start), die Zahl dort ist nicht belastbar. Das Ziel (100 B/s, p95 10 ms) verfehlen alle Strecken weit: p95 liegt bei 35 bis 49 ms.
+
 ## D1064 — Einzelproben in Hochskalierung, Verdeckung und Boden
 
 23.12.2026, 2880 × 1800, 60 W, Fremdlast 4 bis 8. `strecken.mjs --profil --zerlege --probe` ersetzt eine Stelle am laufenden Programm, je sechsmal im Wechsel mit dem Original, im Stand, ohne Bildschirmtakt. Ein
@@ -4060,14 +4088,14 @@ jetzt eine Karte mit jedem vierten Tiefenwert (`?aotiefe=1` = vorher). Bei wenig
 | | Weg | Bach | Felsmulde |
 |---|---:|---:|---:|
 | im Stand gespart, grobe Karte eingerechnet, ms | 4,2 (3,0 bis 4,7) | – | 2,2 (1,4 bis 2,5) |
-| im Gang vorher, Mittel B/s, zwei Läufe | 27,1 / 27,0 | 28,9 / 28,8 | 36,9 / 37,0 |
-| im Gang nachher | **28,1 / 28,6** | **31,0 / 30,8** | offen, beide Läufe abgebrochen |
-| Bilder über 50 ms, vorher → nachher | 43, 46 → 36, 29 | 29, 24 → 6, 6 | – |
+| im Gang vorher, Mittel B/s, zwei Läufe | 27,1 / 27,0 | 28,9 / 28,8 | 36,2 / 36,3 |
+| im Gang nachher | **28,1 / 28,6** | **31,0 / 30,8** | **39,1 / 39,0** |
+| Bilder über 50 ms, vorher → nachher | 43, 46 → 36, 29 | 29, 24 → 6, 6 | 1, 2 → 0, 1 |
 | Bildabstand im selben Bild, Stufen von 255 | 0,40 | 0,36 | 0,06 |
 | Bildpunkte über 4 / über 12 Stufen | 0,19 / 0,001 % | 0,10 / 0 % | 0 / 0 % |
 
 Beide Fassungen stammen aus demselben Bild (gleiche Tiefe, nur die Verdeckung neu gerechnet). Das Flimmern im Schwenk ist an Weg und Felsmulde gleich (Weg 4,22 → 4,25 und 5,12 → 5,12). Bildpaare:
-`.cache/bilder/D1064/paar-*.jpg`. An der Felsmulde blieb die Figur in beiden neuen Läufen bei −789,4/585 stehen, wie früher schon in 2 von 18 Läufen ohne diese Änderung; ob die höhere Bildrate es häufiger macht, ist offen.
+`.cache/bilder/D1064/paar-*.jpg`. An der Felsmulde blieb die Figur zuvor in zwei Läufen bei −789,4/585 stehen, in der Wiederholung (vier Läufe) nicht; das kam auch ohne diese Änderung vor (2 von 18).
 
 **Boden: ohne sichtbare Änderung nichts zu holen.**
 
@@ -4337,3 +4365,74 @@ Programme für Gelände, Wände und Pflanzen bleiben Wort für Wort gleich, neue
 - **Abweichung (D398):** Der Schatten der Figur ist rundum 12 cm breiter als in Wirklichkeit. Im weichen Rand der Karte (rund 0,7 m) fällt das kaum auf.
 - **Nicht belegt:** der Wolf. Er steht an der Mulde im Baumschatten. Waffen und Eimer ohne Skelett werfen wie bisher.
 - Vergleich alt, neu, Referenz bei gleicher Kamera: `.cache/bilder/D1060/uebersicht.jpg`.
+
+## D1066 — Hochrechnen, schärfer und ruhiger
+24.12.2026. Frage der Leitung: Verblassen am Weg Sträucher und Stiele, wenn kleiner gerechnet wird (D1065)? Gemessen gegen eine
+Referenz mit vielfacher Abtastung bei angehaltenem Wind. „Feine Stellen“ ist der verbliebene Kontrast, 1 = wie die Referenz.
+„Abstand“ ist der mittlere Farbabstand in Stufen von 255.
+
+| Ort | Kantenlänge | feine Stellen im Stand | bei 0,1° Schwenk je Bild | Abstand |
+|---|---|---:|---:|---:|
+| Weg | 100 % | 1,05 | 1,05 | 3,03 |
+| Weg | 70 %, neu | 0,94 | 0,89 | 3,85 |
+| Weg | 50 %, neu | 0,84 | 0,78 | 4,30 |
+| Felsmulde | 100 % | 1,07 | – | 2,4 |
+| Felsmulde | 70 %, neu | 1,02 | 0,99 | 3,41 |
+
+- `?mipversatz=.7` liest Texturen eine Stufe schärfer, passend zur Ausgabe statt zum kleinen Bild. `?hoch=alt` zeigt die Gewichte davor.
+- 50 % ist am Weg verworfen. Bei 0,4° Schwenk je Bild zeigt 70 % in der Felsmulde mehr Raster als 100 % (1,07 gegen 0,60). Das klärt erst der Film.
+- Offen: Tempo bei 70 %, Film. Vorgabe bleibt 100 %.
+
+## D1067 — Programmwache und Ladebild
+24.12.2026. Beim ersten Start nach einer neuen Fassung übersetzt der Treiber jeden Shader neu, 250 bis 350 ms je Stück, und zwar in
+dem Bild, in dem das Ding zum ersten Mal zu sehen ist. `node tools/mess/strecken.mjs --spieler --kalt --ruckler <ordner>` stellt das bei
+jedem Lauf nach und ordnet jedes lange Bild seiner Ursache zu.
+
+Die Wache (`src/world/programmwache.ts`) lässt neue Shader im Hintergrund übersetzen, lädt je Bild eine Textur hoch und zeigt das Netz
+erst danach. Was einmal zu sehen war, verschwindet nie wieder. Beim Laden wartet der Vorlauf auf alle Programme.
+
+| Felsmulde, Kaltstart, je **ein** Lauf | ohne | mit Wache und Ladebild |
+|---|---:|---:|
+| Ladezeit | 29,2 s | 23,1 s |
+| Bilder über 90 ms | 7 | 2 |
+| längstes Bild | 667 ms | 182 ms |
+| unterwegs übersetzte Programme | 5 | 0 |
+| näher als 30 m neu im Bild | 10 | 10 |
+| Rechenzeit der CPU je Bild | 8,0 ms | 10,0 ms |
+
+- Kein Netz wartete unterwegs auf die Wache. Was nah neu erscheint, erscheint auch ohne sie.
+- Der Mehraufwand der CPU ist seitdem im Einzeltest halbiert (0,58 → 0,30 ms bei 8.400 Objekten), im Spiel nicht nachgemessen.
+- Zwei Ruckler bleiben, bei x −766,7 (183 ms) und −796,5 (149 ms). In beiden arbeitet nur der Grafikprozess des Browsers. Ursache offen.
+- `programmwache.bedienbar` lässt sie hinter einem offenen Fenster in kleinen Schritten arbeiten, `aufbauLaeuft()` sagt, ob die Szene noch Bilder braucht.
+  Beides ist nur ohne Browser getestet.
+- Vorgabe aus (`?programmwache=1`, `?ladebild=1`), bis acht Läufe je Fassung, der Film und der Eintritt in ein neues Gebiet vorliegen.
+
+## D1068 — Klarer Mittag
+24.12.2026. `mittag` erbte Horizont, Nebel und Himmelslicht vom Goldnebel der Zielbilder, also von dichtem Rauch. `?klarluft=1` rechnet
+sie mit `rechneHimmel` für klare Luft (Dunstdicke 0,12, Sonne 42,3° hoch), im Maßstab der freigegebenen Sonne um 9:20. Die Werte stehen fest in
+`stimmung.ts`, `tests/klarluft.test.ts` rechnet sie nach.
+
+| Mittag, Leuchtdichte | heute | klare Luft |
+|---|---:|---:|
+| Sonne | 4,39 | 4,25 |
+| Himmelslicht | 0,61 | 0,80 |
+| Horizont | 0,18, gelbbraun | 0,36, leicht bläulich |
+
+- Der Schalter ändert nur den Mittagsschlüssel. 8, 9:20 und 18 Uhr bleiben gleich, dazwischen wird wie bisher gemischt.
+- Benannte Abweichung (D398): Wirklich reichte die Sicht über 30 km. Hier verdeckt der Dunst nach 2,4 km den Weltrand.
+- Offen: Bildpaare, Vergleich mit dem Zielbild, Film, Bildzeit, Fahlmoos.
+
+## D1069 — Rückschritt bei der Magd
+24.12.2026, Messfall `gespraechzeit` in `tools/mess/magdprobe.ts`, `klartag`, Median in ms, Hin- und Rückweg im Wechsel.
+
+| Stand | hin | zurück |
+|---|---:|---:|
+| `644dd0a`, vor der Zusammenführung von `welt` | 12,7 | 12,8 |
+| `1c8b619`, danach | 14,3 | 14,5 |
+| ohne Steine, Kraut, Farn, Durchlass, Zaun | 13,7 | 13,6 |
+| ohne das ganze Bachbett samt Bachplatz | 12,7 | 12,9 |
+| ohne feineres Wasserband und neue Shader-Schritte | 14,2 | – |
+
+- Mit Bett steht die Kamera 0,7 m tiefer. Auf gleicher Höhe bleibt der Unterschied (14,4 gegen 12,8), der Blick ist also nicht die Ursache.
+- Geändert ist nichts: Die Kosten gehören zu dem, was man dort jetzt sieht.
+- Nebenbei geprüft: Alle 17 Figurendateien tragen nach `legeGestaltAn` ein einziges Skelett (`teileKnochenpalette`, D494).

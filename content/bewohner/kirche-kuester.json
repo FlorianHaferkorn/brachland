@@ -1,0 +1,124 @@
+{
+  "id": "kirche-kuester",
+  "ort": "kirche-kuester",
+  "gespraech": "kuester",
+  "fenster": true,
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen aus D1105.",
+  "tempo": {
+    "leer": 1,
+    "beladen": 0.8
+  },
+  "plaetze": {
+    "hof": {
+      "wo": "auf dem Kirchhof",
+      "ort": [
+        47.804018,
+        12.116892
+      ],
+      "blick": 90
+    },
+    "blumen": {
+      "wo": "bei den Blumen",
+      "ort": [
+        47.8039637,
+        12.117093
+      ],
+      "blick": -90
+    },
+    "weg": {
+      "wo": "am Weg zur Kirche",
+      "ort": [
+        47.8039098,
+        12.1168122
+      ],
+      "blick": 90
+    }
+  },
+  "wege": [
+    {
+      "von": "hof",
+      "nach": "blumen",
+      "punkte": []
+    },
+    {
+      "von": "hof",
+      "nach": "weg",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.2,
+          "stationen": [
+            {
+              "platz": "hof",
+              "tut": "stehen",
+              "dauer": 70
+            },
+            {
+              "platz": "blumen",
+              "tut": "stehen",
+              "dauer": 35
+            },
+            {
+              "platz": "hof",
+              "tut": "stehen",
+              "dauer": 40
+            },
+            {
+              "platz": "weg",
+              "tut": "stehen",
+              "dauer": 50
+            }
+          ]
+        },
+        {
+          "ab": 0.76,
+          "stationen": [
+            {
+              "platz": "hof",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "einmal-laeuten",
+          "lage": "abgeholt"
+        },
+        {
+          "art": "pause",
+          "minTage": 1
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Geläutet hab ich. Es war, also, es war zweimal, mir ist das Seil ausgekommen."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.76
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Jetzt ist der Eimer schon wieder voll. Und der Wind geht auch wieder herüber."
+        }
+      ]
+    }
+  ]
+}

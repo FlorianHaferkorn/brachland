@@ -1,0 +1,129 @@
+{
+  "id": "moosrain-grabenmeister",
+  "ort": "moosrain-grabenmeister",
+  "gespraech": "loferer",
+  "fenster": true,
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen aus D1105.",
+  "tempo": {
+    "leer": 1.2,
+    "beladen": 0.96
+  },
+  "plaetze": {
+    "rain": {
+      "wo": "am Rain",
+      "ort": [
+        47.788168,
+        12.065533
+      ],
+      "blick": 21
+    },
+    "graben": {
+      "wo": "am Graben",
+      "ort": [
+        47.7882487,
+        12.065172
+      ],
+      "blick": 90
+    },
+    "acker": {
+      "wo": "wo die Kartoffeln waren",
+      "ort": [
+        47.788087,
+        12.0653324
+      ],
+      "blick": 110
+    }
+  },
+  "wege": [
+    {
+      "von": "rain",
+      "nach": "graben",
+      "punkte": []
+    },
+    {
+      "von": "graben",
+      "nach": "acker",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.2,
+          "stationen": [
+            {
+              "platz": "graben",
+              "tut": "stehen",
+              "dauer": 110
+            },
+            {
+              "platz": "acker",
+              "tut": "schauen",
+              "dauer": 35
+            }
+          ]
+        },
+        {
+          "ab": 0.44,
+          "stationen": [
+            {
+              "platz": "rain",
+              "tut": "stehen",
+              "dauer": 50
+            },
+            {
+              "platz": "graben",
+              "tut": "stehen",
+              "dauer": 100
+            }
+          ]
+        },
+        {
+          "ab": 0.74,
+          "stationen": [
+            {
+              "platz": "rain",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "trocken-bis-zum-fruehjahr",
+          "lage": "abgeholt"
+        },
+        {
+          "art": "pause",
+          "minTage": 2
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Beim Acker schaut schon wieder ein Streifen Boden heraus."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.44
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Außen herum. Da ist frisch gestochen."
+        }
+      ]
+    }
+  ]
+}

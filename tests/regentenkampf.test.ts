@@ -111,6 +111,12 @@ test('Gleiche Saat, gleicher Kampf, egal in welchen Stücken gerechnet', () => {
   assert.deepEqual(lauf(SCHRITT), lauf(SCHRITT * 4));
 });
 
+test('D1107: Der erste Regent sagt jeden Schlag mindestens eine Sekunde vorher an, den häufigsten am kürzesten', () => {
+  const v = ladeRegent('flussvater').daten.schlaege.map(s => [s.move, s.vorlauf] as const).sort((a, b) => a[1] - b[1]);
+  assert.equal(v[0][0], 'wehrschlag');
+  assert(v[0][1] >= 1, `${v[0][1]} s`);
+});
+
 test('Fairness: wer aufpasst, gewinnt mit der Flasche; wer müde ist, hat eine Chance; keiner bleibt stehen', () => {
   const n = 30, quote = (id: string, waffe: 'klinge' | 'speer', p: number, schluecke: number) => {
     const g = ladeRegent(id), e = Array.from({ length: n }, (_, i) => regentenkampf(id, waffe, PROFILE[p], i + 1, schluecke, g));
