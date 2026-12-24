@@ -241,6 +241,7 @@ import { ANKUNFTSBLENDE, ANKUNFTSBLENDE_AN, BLENDE_FRIST_MS } from './ankunftsbl
 import { TERRAIN_SICHT, NEUAUFBAU_AB, WEITE_WEIT, ATTRAPPE_AB, PROP_NEUBEWERTUNG } from './sichtweiten.js';
 import { buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet, waehleProps, type Findlingsbild, type PropAnkerCache, type PropStufe } from './propauswahl.js';
 import { regionaleVorkommen, vorkommenSaatId } from '../world/vorkommen-id.js';
+import { berichtigeHeimatplaetze } from '../world/heimatplatz.js';
 import { einzelvorkommen, type Einzeltier, verteileKreaturen, rueckkehrVorkommen, type Vorkommen, type KreaturSpawn } from '../world/vorkommen.js';
 import { mitZuwanderndenVorkommen, type ZuwanderndesVorkommen } from '../world/zuwandernde-vorkommen.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
@@ -7324,7 +7325,8 @@ export function RegionsSzene({
                 (x, z) => hoeheAufFlaeche(feld, x, z))
             : [])
         : [];
-      return regionsinhalt ? regionaleVorkommen(bestand, regionsinhalt.id) : bestand;
+      const heim = berichtigeHeimatplaetze(bestand, welt, feld);   // D1280: nicht im Haus, im Wasser oder am Steilhang
+      return regionsinhalt ? regionaleVorkommen(heim, regionsinhalt.id) : heim;
     },
     [welt, kreaturen, feld, regent, geheilt, regionsinhalt],
   );
