@@ -7516,7 +7516,7 @@ export function RegionsSzene({
       {/* D210: Bloom und Lichtschaechte (ADR-0012, Hebel 6); `?bloom=0`, `?schacht=0` zum Vergleich. */}
       <ProgrammwacheAmBild />
       <Kontur figur={ref} gier={gier} nebel={felsNebel} an={konturAn(!HOFBAU_AN)} felsAtmosphaere={LOOK_FELS_AN && STIMMUNG_MESSLAUF === STIMMUNG.zielbildfels} ao={aoStaerke(1.4)} aoRadius={aoReichweite(8)}
-              bloom={0.12} schacht={0.45} sonne={s.sonnenstand} sonnenFarbe={s.sonne} />
+              bloom={0.12} schacht={0.45} sonne={s.sonnenstand} sonnenFarbe={s.sonne} klarheit={s.klarverlauf ?? 0} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       <Messung melde={onMessung} feld={feld} />
       </WasserUmgebung>
     </Canvas>

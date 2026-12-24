@@ -53,6 +53,11 @@ const zu = netz(new THREE.MeshStandardMaterial()); zu.visible = false; const vor
   for (const o of n) gl.properties.get(o.material).programs.get('a').bereit = true;
   assert.equal(eins(70000), FREIGABEN_JE_BILD); assert.equal(eins(70016), 2 * FREIGABEN_JE_BILD);
   w.bedienbar = false; assert.equal(eins(70032), 5, 'Fenster zu, Ladebild noch da: alles auf einmal'); assert.equal(w.offen, 0); }
+// D1109: Liegt die Textur auf der Karte, fragt die Wache nicht nach dem Bild. Ein freigegebenes würde sich dabei neu entpacken.
+{ const t = textur(); let gefragt = 0; const daten = t.source.data; gl.initTexture(t);
+  Object.defineProperty(t.source, 'data', { configurable: true, get: () => { gefragt++; return daten; } });
+  const o = netz(new THREE.MeshStandardMaterial({ map: t })), hoch = hochgeladen; bild(80000); gl.properties.get(o.material).programs.get('a').bereit = true;
+  assert.ok(bild(80016).includes(o)); assert.equal(gefragt, 0, 'Bild auf der Karte bleibt unangetastet'); assert.equal(hochgeladen, hoch); }
 // Protokoll: Abstand und Verzug des ersten Zeichnens.
 const mit = new Programmwache(); mit.auftritte = []; const fern = new THREE.Scene(), stein = new THREE.Mesh(new THREE.SphereGeometry(1), m); stein.position.z = -11; fern.add(stein); kamera.updateMatrixWorld();
 mit.blendeAus(gl, fern, kamera, 100, true); assert.equal(mit.auftritte.length, 1); assert.ok(Math.abs(mit.auftritte[0].abstand - 10) < .01); assert.ok(mit.auftritte[0].imBild);

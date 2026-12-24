@@ -260,6 +260,8 @@ export const KLARLUFT_AN = MITTAG_AN && suche.get('klarluft') === '1';
  * kam auf der Rückseite wieder an. Ändert jede Krone zu jeder Tageszeit, deshalb Vorgabe aus (Bildregel); `?laubhimmel=1`.
  */
 export const LAUBHIMMEL_AN = suche.get('laubhimmel') === '1';
+/** D1072: Die Belichtung stellt sich am klaren Mittag im Schatten träge bis 1,4-fach auf (`scenes/schattenblick.ts`). Vorgabe aus (Bildregel); `?schattenblick=1`. */
+export const SCHATTENBLICK_AN = suche.get('schattenblick') === '1';
 /** D755: Haufenwolken mit Sonnenseite und Schattenbauch, Blau dazwischen. Vorgabe aus (Bildregel); `?haufenwolken=1`. */
 export const HAUFENWOLKEN_AN = suche.get('haufenwolken') === '1';
 /** D755: dichte, bewegte Kronen aus Zweigkarten statt 115 Büschelkarten je Baum. Vorgabe aus (Bildregel); `?kronendicht=1`. */

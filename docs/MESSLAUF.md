@@ -4406,6 +4406,7 @@ erst danach. Was einmal zu sehen war, verschwindet nie wieder. Beim Laden wartet
 - `programmwache.bedienbar` lässt sie hinter einem offenen Fenster in kleinen Schritten arbeiten, `aufbauLaeuft()` sagt, ob die Szene noch Bilder braucht.
   Beides ist nur ohne Browser getestet.
 - Vorgabe aus (`?programmwache=1`, `?ladebild=1`), bis acht Läufe je Fassung, der Film und der Eintritt in ein neues Gebiet vorliegen.
+- Die Wache prüft zuerst, ob eine Textur auf der Karte liegt, und fragt erst dann nach dem Bild. Sonst entpackt der Speicherumbau der Cloud (D1109) freigegebene Bilder neu.
 
 ## D1068 — Klarer Mittag
 24.12.2026. `mittag` erbte Horizont, Nebel und Himmelslicht vom Goldnebel der Zielbilder, also von dichtem Rauch. `?klarluft=1` rechnet
@@ -4464,6 +4465,16 @@ passt das, auf offener Wiese wäre es mehr (Setzung).
 - Film Felsmulde, 601 Bilder: kein Zittern, größter Helligkeitssprung von Bild zu Bild 1,5 von 255 beim Eintritt unter die Bäume. Die Kamera
   schaut dort nach unten, der Himmel ist kaum im Bild.
 - Nicht geprüft: Himmel in Bewegung, Fahlmoos am Mittag, Abgleich mit dem Zielbild bei klarer Luft.
+
+### D1072 — Belichtung im Schatten
+24.12.2026, `?schattenblick=1`, Vorgabe aus, wirkt nur zusammen mit `?klarluft=1`. Unter Kronen steigt die Belichtung am klaren Mittag bis
+1,4-fach. Gemessen wird an 32 Stellen im Umkreis von 8 m um die Figur in der Schattenkarte der Sonne ([`schattenblick.ts`](../src/scenes/schattenblick.ts)),
+nicht im Bild: Blickrichtung, Anzeige und Menü zählen nicht mit, nichts wird von der Grafikkarte zurückgelesen.
+
+- Heller werden dauert rund 2,5 s, dunkler werden unter 1 s. Nach Sprung, Blende und Laden gilt der Wert sofort.
+- 9:20, Dämmerung und Nacht behalten Faktor 1, ebenso der Bereich des freigegebenen Ortslichts.
+- Gerechnet (`tests/schattenblick.test.ts`): Lichtflecken schwanken um 2,4 %, Lücken von 3 m um 6,6 %.
+- Nicht geprüft: Bilder, Film und Bildzeit. Der Weg ist im Browser noch nicht gelaufen.
 
 ## D1069 — Rückschritt bei der Magd
 24.12.2026, Messfall `gespraechzeit` in `tools/mess/magdprobe.ts`, `klartag`, Median in ms, Hin- und Rückweg im Wechsel.

@@ -151,8 +151,10 @@ export class Programmwache {
   }
 
   private fehlt(gl: THREE.WebGLRenderer, t: THREE.Texture): boolean {
+    // Zuerst der Stand auf der Karte: Schon der Griff nach einem freigegebenen Bild (D1109) entpackte es neu.
+    if (!(t.version > 0) || t.isRenderTargetTexture || (gl.properties.get(t) as { __version?: number }).__version === t.version) return false;
     const bild = t.image as { complete?: boolean } | null | undefined;
-    return t.version > 0 && !!bild && bild.complete !== false && !t.isRenderTargetTexture && (gl.properties.get(t) as { __version?: number }).__version !== t.version;
+    return !!bild && bild.complete !== false;
   }
 
   private offeneTexturen(gl: THREE.WebGLRenderer, m: THREE.Material, e: Eigenschaften): THREE.Texture[] {
