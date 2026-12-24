@@ -48,6 +48,8 @@ const starte = (frei: boolean) => chromium.launch({ args: ['--disable-background
 
 /** Ersatzmodell der Spielfigur für den Vergleich, ohne die Datei im Spiel anzufassen (`--held=<glb>`). */
 const HELDNEU = process.argv.find(a => a.startsWith('--held='))?.slice(7); let ersatz: string | null = null;
+/** Schalter der früheren Fassung für `gespraechzeit`, etwa `--gegen=selbstschatten=0`: derselbe Bau, nur der Schalter wechselt (D1221). */
+const GEGEN = process.argv.find(a => a.startsWith('--gegen='))?.slice(8);
 /** Frühere Fassung der Magd (`--magd=<glb>`): `gespraechzeit` misst sie im Wechsel gegen die jetzige, mit `--held=` ebenso die Spielfigur (D939). */
 const MAGDALT = process.argv.find(a => a.startsWith('--magd='))?.slice(7); let magdalt = false;
 async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promise<Page> {
@@ -98,12 +100,20 @@ async function stube(b: Awaited<ReturnType<typeof starte>>): Promise<Page> {
   const wirt = meter(JSON.parse(readFileSync('content/orte/dorf-wirt.json', 'utf8')).ort), w = await lade(b, stand(.45, [wirt[0] + 1, wirt[1] + 1])); await w.waitForTimeout(3000);
   // Die Stube hat eine eigene Szene. Alle Szenen teilen den Prototyp, darüber lässt sich auch ihre Kamera stellen.
   await w.evaluate(() => { const g = window as any; Object.getPrototypeOf(g.__szene).onBeforeRender = function (_r: any, sz: any, k: any) {
-    if (!g.__stube || !k.isPerspectiveCamera) return; let kopf: any; sz.traverse((o: any) => { if (o.isBone && o.name === 'Head') kopf ??= o; }); if (!kopf) return; if (g.__form) sz.traverse((o: any) => { if (o.name === 'Kopf' && o.morphTargetDictionary) { o.morphTargetInfluences.fill(0); const i = o.morphTargetDictionary[g.__form]; if (i !== undefined) o.morphTargetInfluences[i] = 1; } }); kopf.updateWorldMatrix(true, false);
+    if (!g.__stube || !k.isPerspectiveCamera) return; g.__stubenszene = sz; let kopf: any; sz.traverse((o: any) => { if (o.isBone && o.name === 'Head') kopf ??= o; }); if (!kopf) return; if (g.__form) sz.traverse((o: any) => { if (o.name === 'Kopf' && o.morphTargetDictionary) { o.morphTargetInfluences.fill(0); const i = o.morphTargetDictionary[g.__form]; if (i !== undefined) o.morphTargetInfluences[i] = 1; } }); kopf.updateWorldMatrix(true, false);
     const h = kopf.matrixWorld.elements, { weg, ab, fov, tief = 0 } = g.__stube, n = Math.hypot(h[8], h[10]), v = [h[8] / n, h[10] / n], l = Math.hypot(...weg as number[]), p = [h[12] + v[0]! * .04, h[13] + .075 - tief, h[14] + v[1]! * .04];
     k.position.set(p[0]! + (v[0]! * weg[2] - v[1]! * weg[0]) / l * ab, p[1]! + weg[1] / l * ab, p[2]! + (v[1]! * weg[2] + v[0]! * weg[0]) / l * ab); k.fov = fov; k.filmOffset = 0; k.clearViewOffset(); /* Die Stube rückt das Bild neben das Gesprächsfenster. */ k.lookAt(...p as [number, number, number]); k.updateMatrixWorld(true); }; });
   await w.keyboard.press('KeyF'); await w.waitForTimeout(6000);
   await w.evaluate(() => { const c = [...document.querySelectorAll('canvas')].at(-1)!; for (const e of document.querySelectorAll<HTMLElement>('body *')) if (!e.contains(c) && e !== c) e.style.visibility = 'hidden'; else { e.style.filter = 'none'; e.style.backdropFilter = 'none'; } c.style.visibility = 'visible'; });
   return w;
+}
+
+/** Selbstschatten einer Figur im laufenden Spiel an oder aus, gibt die Zahl der Köpfe mit Eckfeld zurück (D1221). */
+const schalteSchatten = (s: Page, wer: string, an: boolean) => s.evaluate(([wer, an]: any) => { let n = 0; const w = window as any; (wer === 'wirt' ? w.__stubenszene : w.__figur(wer)).traverse((o: any) => { const a = o.name === 'Kopf' && o.geometry?.getAttribute('_frei'); if (!a) return; const g = o.geometry.userData, v = g.frei ??= a.array.slice(); if (an) a.array.set(v); else a.array.fill(0); a.needsUpdate = true; n++; }); return n; }, [wer, an]);
+async function wirtsschatten(b: Awaited<ReturnType<typeof starte>>): Promise<void> {
+  const w = await stube(b);
+  for (const [n, weg] of [...PORTRAET, ['andere', [-.7, 0, .7]]] as const) { await w.evaluate((b: unknown) => { (window as any).__stube = b; }, { weg, ab: .8, fov: 24 }); await w.waitForTimeout(500);
+    for (const an of [false, true]) { const z = await schalteSchatten(w, 'wirt', an); await w.waitForTimeout(350); await w.locator('canvas').last().screenshot({ path: `${ziel}/selbst-wirt-${n}-${an ? 'mit' : 'ohne'}.png` }); if (!z) melde('Eckfeld fehlt', 'wirt'); } }
 }
 
 /** Nimmt die Spielleinwand in Echtzeit auf und legt einen Film (webm, 30 B/s) ab. */
@@ -266,6 +276,22 @@ const FAELLE: Record<string, () => Promise<void>> = {
     }
     await b.close();
   },
+  /** D1221: Selbstschatten der Köpfe an und aus im selben Bild: Das Eckfeld `_frei` auf null lässt alles offen, wie `?selbstschatten=0`. */
+  async selbstschatten() {
+    const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await warteNah(s); await s.waitForTimeout(6000);
+    await s.evaluate(() => (window as any).__szene.traverse((o: any) => { if (o.userData.tier) o.traverse((q: any) => { q.visible = false; }); }));
+    for (const wer of ['held', 'magd', 'alte', 'bursche']) {
+      await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(100);
+      for (const [n, weg] of [...PORTRAET, ['andere', [-.7, 0, .7]]] as [string, [number, number, number]][]) {
+        await blicke(s, { wer, kopf: true, weg, ab: .8, fov: 24 });
+        for (const an of [false, true]) { const z = await schalteSchatten(s, wer, an); await s.waitForTimeout(350); await s.screenshot({ path: `${ziel}/selbst-${wer}-${n}-${an ? 'mit' : 'ohne'}.png` }); if (n === 'vorn' && !z) melde('Eckfeld fehlt', wer); }
+      }
+      await s.evaluate(() => { (window as any).__starr = null; }); await blicke(s, null);
+    }
+    await s.context().close(); await wirtsschatten(b); await b.close();
+  },
+  /** D1221: nur der Wirt in seiner Stube. */
+  async selbstwirt() { const b = await starte(false); await wirtsschatten(b); await b.close(); },
   /** D934: Jede Form des Gesichts einzeln, voll ausgeschlagen, aus der Nähe. Gesetzt unmittelbar vor dem Zeichnen, sonst überschriebe sie der Lidschlag. */
   async mimik() {
     const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); await s.waitForTimeout(6000);
@@ -283,9 +309,9 @@ const FAELLE: Record<string, () => Promise<void>> = {
   /** D933: Bildzeit im offenen Gespräch ohne Bildschirmtakt, Spielkamera gegen Nahkamera, hin und zurück. */
   async gespraechzeit() {
     const wolf = meter(STUECK.wolf.bach.ort); let ort: [number, number] | null = null;
-    for (const art of MAGDALT || HELDNEU ? ['jetzt', 'frueher', 'frueher', 'jetzt'] : ['alt', 'nah', 'nah', 'alt']) {
+    for (const art of MAGDALT || HELDNEU || GEGEN ? ['jetzt', 'frueher', 'frueher', 'jetzt'] : ['alt', 'nah', 'nah', 'alt']) {
       magdalt = !!MAGDALT && art === 'frueher'; ersatz = art === 'frueher' ? HELDNEU ?? null : null; const b = await starte(true); if (!ort) { const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); ort = await s.evaluate(() => { const e = (window as any).__figur('magd').matrixWorld.elements; return [e[12] + e[8] * -1.3, e[14] + e[10] * -1.3]; }) as [number, number]; await s.context().close(); }
-      const s = await lade(b, amBach([ort[0] - wolf[0], ort[1] - wolf[1]]), false, '&stimmung=klartag' + (art === 'nah' ? '&gespraechsnah=1' : '')); await warteNah(s); await s.waitForTimeout(2500); await s.keyboard.press('KeyF'); await s.waitForTimeout(3500);
+      const s = await lade(b, amBach([ort[0] - wolf[0], ort[1] - wolf[1]]), false, '&stimmung=klartag' + (art === 'nah' || GEGEN ? '&gespraechsnah=1' : '') + (GEGEN && art === 'frueher' ? '&' + GEGEN : '')); await warteNah(s); await s.waitForTimeout(2500); await s.keyboard.press('KeyF'); await s.waitForTimeout(3500);
       const offen = await s.evaluate(() => !!document.querySelector('[role="dialog"][data-knoten]')), z: number[] = await s.evaluate(() => new Promise(ok => { const t: number[] = []; let v = performance.now(); const f = (n: number) => { t.push(n - v); v = n; if (t.length < 400) requestAnimationFrame(f); else ok(t.slice(1).sort((x, y) => x - y)); }; requestAnimationFrame(f); }));
       melde('Bildzeit im Gespräch', art, offen ? '' : 'FENSTER ZU', 'Median', z[z.length >> 1]!.toFixed(2), 'ms, 95 %', z[Math.floor(z.length * .95)]!.toFixed(2), 'ms'); await b.close();
     }

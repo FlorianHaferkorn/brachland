@@ -24,6 +24,7 @@ import { ansatzabstand, ansatzmass, baueHaar, hebeKnoten, kopfhaut, MITTE, laufe
 import { baueKurzhaar } from './haarkurz.mjs';
 import { baueAugen, baueMund, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
 import { augenbild, brauenhoehe, zielhaut } from './menschhaut.mjs';
+import { selbstschatten } from './selbstschatten.mjs';
 import { raster } from './kleidbau.mjs';
 import { unterKragen } from './magdteile.mjs';
 import { handnetz, LAGEN, magdkleid, maleHaende, stoffbild as magdstoff } from './magdkleid.mjs';
@@ -574,6 +575,7 @@ async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wand
     p.setAttribute('COLOR_0', acc('VEC4', f).setNormalized(true));
   } else if (n.far.some(v => v < .999)) p.setAttribute('COLOR_0', acc('VEC3', Uint16Array.from(n.far, v => Math.round(65535 * Math.min(1, v)))).setNormalized(true));
   if (n.lage) p.setAttribute('_LAGE', acc('SCALAR', Float32Array.from(n.lage)));
+  if (n.frei) p.setAttribute('_FREI', acc('VEC4', Int8Array.from(n.frei, v => Math.round(127 * v))).setNormalized(true)); // D1221
   if (n.saum) p.setAttribute('_SAUM', acc('SCALAR', Uint8Array.from(n.saum, v => Math.round(255 * v))).setNormalized(true));
   p.setAttribute('JOINTS_0', acc('VEC4', Uint8Array.from(n.gel)));
   p.setAttribute('WEIGHTS_0', acc('VEC4', Float32Array.from(n.gew)));
@@ -857,6 +859,7 @@ if (MANN) { // Zurück an den Männerkopf, mit dessen Skelett. Gelenkfolge und N
   const vorbild = (await io.read(BEWOHNER[NAME].skelett)).getRoot().listSkins()[0].listJoints(), G = haut.listJoints(); G.forEach((g, i) => { const v = vorbild[i]; assert.equal(v.getName(), g.getName(), 'Gelenkfolge'); g.setTranslation(v.getTranslation()).setRotation(v.getRotation()).setScale(v.getScale()); });
   haut.setInverseBindMatrices(basis.createAccessor('Bindung ' + NAME).setType('MAT4').setBuffer(puffer).setArray(Float32Array.from(G.flatMap(g => [...umkehr(g.getWorldMatrix())]))));
 }
+kopfnetz.frei = selbstschatten(kopfnetz, p => Math.abs(p[0]) < .2);
 let summe = 0;
 for (const [name, mat, g, wie] of soll) summe += await lege(name, mat, g, wie);
 const schatten = await lege('Schattenhuelle', 'Schattenhuelle', { n: huelle, mat: vorlage(1) }, {});

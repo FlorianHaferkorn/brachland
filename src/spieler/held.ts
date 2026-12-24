@@ -148,6 +148,8 @@ const STREUWEITE = [.12, .045, .022];
 /** So viel ihrer Farbigkeit behält Haut im Umgebungslicht (D928). Die Tonwertkurve steigert dunkle Farben: Auf der verschatteten Wange der Magd standen Rot zu Grün 5,2 zu 1, auf der Vorlage 3,0, bei gleichem
  * Haarton in Sonne und Schatten. Das ist ein Ausgleich fürs Bild, in der Haut selbst passiert es nicht. */
 const SCHATTENFARBE = .72;
+/** D1221: Gesichter beschatten sich selbst (`tools/selbstschatten.mjs`, Eckfeld `_frei`). `?selbstschatten=0` zeigt den alten Stand zum Vergleich. */
+const SELBSTSCHATTEN = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('selbstschatten') === '0');
 /** Bedingung aus `kuerzeSonnenlicht` (`../scenes/sonnenschatten.ts`), die das Hautlicht für seinen Streulichtstreifen erweitert. */
 export const SONNENSEITE = 'dot(geometryNormal, directLight.direction) > 0.0';
 /** Stoffanteil, Erdsaum. Die Metallic-Karte schützt Schnallen und Beschläge. */
@@ -280,7 +282,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   }
   if (brauenton) ((mat.userData.brauen ??= { value: new THREE.Color() }) as { value: THREE.Color }).value.copy(brauenton);
   const haut = !!ton;
-  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v7' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v8' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
@@ -354,10 +356,22 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
         material.specularColor *= hautglanz; material.specularColorBlended *= hautglanz; material.specularF90 *= hautglanz;`);
     }
     if (brauenton) {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _frei;\nvarying vec4 vFrei;')
+        .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
+          vFrei = _frei;
+          #ifdef USE_SKINNING
+            vFrei.xyz = (skinMatrix * vec4(vFrei.xyz, 0.)).xyz;
+          #endif
+          vFrei.xyz = normalMatrix * vFrei.xyz;`);
       // D771: Streulicht in der Haut. Rot läuft an der Schattengrenze weiter als Grün und Blau, die Wange endet sonst hart wie Ton.
       // Nur Richtungslicht mit seinem Schlagschatten; Umgebungslicht bleibt das des Standardmaterials, sonst hellte der Schatten auf (D343).
       f = f.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
-        void hautlicht(const in IncidentLight licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus) {
+        varying vec4 vFrei;
+        void hautlicht(const in IncidentLight quelle, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus) {
+          IncidentLight licht = quelle;
+          // D1221: Was Nase, Braue oder Kinn verdecken, erreicht diese Quelle nicht. Ohne das Eckfeld (Länge null) bleibt alles offen.
+          float weite = length(vFrei.xyz);
+          if (${SELBSTSCHATTEN} && weite > .1) licht.color *= smoothstep(vFrei.w - .1, vFrei.w + .1, dot(vFrei.xyz, licht.direction) / weite);
           RE_Direct_Physical(licht, ort, n, blick, lack, stoff, aus);
           if (vColor.a > .75) {
             const vec3 WEITE = vec3(${STREUWEITE.join(', ')});
