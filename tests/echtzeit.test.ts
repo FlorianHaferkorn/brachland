@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
  * `UEBUNGSGEGNER` dreht, bekommt hier gesagt, ob das Spiel dabei kaputtgeht.
  */
 import {
+  WACHWOLF, denkeGegner, randAbstand,
   SPIELERIN, UEBUNGSGEGNER, SCHRITT, ZIELEN,
   neuerKaempfer, setzeSchlagAn, setzeRolleAn, kannSchlagen, kannRollen,
   imBogen, loeseTreffer, schrittKaempfer, simuliere, waehleZiel, blickAuf, vorwaerts,
@@ -263,6 +264,10 @@ let schlaegeAusVoll = 0, rollenAusVoll = 0;
   vorn.phase = 'gefallen';
   pruefe('ein gefallenes Ziel wird übersprungen', waehleZiel(s, alle)?.id === 'schraeg', waehleZiel(s, alle)?.id);
   schraeg.phase = 'gefallen';
+  pruefe('steht im Kegel niemand, zählt der nahe im Rücken (D942)', waehleZiel(s, alle)?.id === 'hinten', waehleZiel(s, alle)?.id);
+  hinten.z = ZIELEN.rundum + 0.5;
+  pruefe('im Rücken nur aus der Nähe', waehleZiel(s, alle) === null);
+  hinten.z = 3; hinten.phase = 'gefallen';
   pruefe('jenseits der Reichweite wird nichts aufgeschaltet', waehleZiel(s, alle) === null);
 }
 
@@ -987,6 +992,29 @@ console.log(`  Leichte Kette (mit Abbruch)          ${kettenWerte}`);
     pruefe('Vorgabe: Richtungskampf an', !w.spielerin.ohneLinien && !w.gegner[0].ohneLinien);
     w.richtung = false; simuliere(w, SCHRITT);
     pruefe('richtung=false schaltet alle Kämpfer um', !!w.spielerin.ohneLinien && !!w.gegner[0].ohneLinien);
+  }
+}
+{ // D944: Ein Stein oder ein Mauerstück zwischen Gegner und Spielerin hält ihn nicht fest.
+  const aus = (kreise: [number, number, number][]) => (x: number, z: number): [number, number] => {
+    for (let n = 0; n < 2; n++) for (const [kx, kz, r] of kreise) { const d = Math.hypot(x - kx, z - kz); if (d < r && d > 1e-9) { x = kx + (x - kx) / d * r; z = kz + (z - kz) / d * r; } }
+    return [x, z];
+  };
+  const stein = [[-.2, -3, .6], [.2, -3, .6], [0, -2.7, .6]] as [number, number, number][];
+  const mauer = Array.from({ length: 9 }, (_, i): [number, number, number] => [-1.6 + i * .4, -3, .6]);
+  for (const [name, kreise] of [['Stein', stein], ['Mauerstück von 3 m', mauer]] as const) for (const [art, werte] of [['Wachwolf', WACHWOLF], ['Wegelagerer', WEGELAGERER]] as const) {
+    const s = neuerKaempfer('s', SPIELERIN, 0, 0, 0), g = neuerKaempfer('g', werte, 0, -6, Math.PI); let t = 0; g.posten = { x: 0, z: 0 };
+    while (t < 10 && g.phase === 'bereit') { g.seitSchlag += SCHRITT; denkeGegner(g, s, SCHRITT, aus(kreise)); t += SCHRITT; }
+    pruefe(`${art} kommt um: ${name}`, t < 10, `${t.toFixed(1)} s, bei ${g.x.toFixed(1)}/${g.z.toFixed(1)}`);
+  }
+}
+{ // D952: Nach dem tödlichen Biss tritt der Gegner von der Liegenden zurück, statt in ihr zu stehen.
+  for (const [art, werte] of [['Wolf', WOLF], ['Wachwolf', WACHWOLF], ['Wegelagerer', WEGELAGERER]] as const) for (const abstand of [0, 0.4, 1.2, 6]) {
+    const s = neuerKaempfer('s', SPIELERIN, 0, 0, 0), g = neuerKaempfer('g', werte, 0, -abstand, Math.PI);
+    s.leben = 0; s.phase = 'gefallen';
+    const w: Kampfwelt = { spielerin: s, gegner: [g], ziel: null }; let groesster = 0;
+    for (let t = 0; t < 4; t += SCHRITT) { const x = g.x, z = g.z; simuliere(w, SCHRITT); groesster = Math.max(groesster, Math.hypot(g.x - x, g.z - z) / SCHRITT); }
+    pruefe(`${art} aus ${abstand} m räumt die Gefallene`, randAbstand(s, g) >= 1.49 && s.phase === 'gefallen', `Rand ${randAbstand(s, g).toFixed(2)} m`);
+    pruefe(`${art} aus ${abstand} m geht dabei ruhig`, groesster <= 1.2 && (abstand < 6 || Math.abs(g.z + 6) < 1e-6), `${groesster.toFixed(2)} m/s`);
   }
 }
 console.log(`\n${bestanden} bestanden, ${gefallen} fehlgeschlagen`);

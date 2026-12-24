@@ -224,6 +224,8 @@ export const Fragment = z.object({
    * „ein Bach liegt im Weg" heißt.
    */
   fundstelle: z.enum(['ruine', 'bunker', 'steinbruch', 'grat', 'bach', 'hof', 'weiher']),
+  /** D915: Was dort liegt und mitgenommen wird (`src/spiel/funde.ts`). */
+  fund: z.object({ gegenstand: z.string().regex(/^[a-z0-9-]+$/), menge: z.number().int().min(1).max(4) }).strict().optional(),
 });
 export type Fragment = z.infer<typeof Fragment>;
 
@@ -550,7 +552,8 @@ export const Wanderfigur = z.object({
     /** Wo das ist, in zwei, drei Worten — für Notiz und Prüfausgabe, nicht für eine Kartenmarke. */
     wo: z.string().max(40),
     ort: z.tuple([z.number(), z.number()]),
-    text: z.string().max(240),
+    /** Wie bei Fundstücken bis 400 Zeichen (D918): eine Szene mit wörtlicher Rede braucht mehr als einen Satz. */
+    text: z.string().max(400),
     blick: z.number().optional(),
     /** Erst ab hier steht die Figur an dieser Station; vorher ist sie nirgends. */
     ab: Stationsbedingung.optional(),
@@ -647,7 +650,9 @@ export const Stueck = z.object({
    */
   plaetze: z.record(z.string(), z.object({ platz: z.string(), text: z.string().max(400).optional(),
     /** D868: Platz am Tag, an dem der Gereinigte nachgekommen ist. Von dort tritt er bis auf `vertraut` an den Wolf heran. */
-    beimWolf: z.string().optional() }).strict()),
+    beimWolf: z.string().optional(),
+    /** D878: Ab `ab` geht er zu diesem Platz und ist dort im Haus, ab `bis` kommt er zurück. Anteile des Tages. */
+    abend: z.object({ platz: z.string(), ab: z.number().min(.5).max(1), bis: z.number().min(0).max(.5) }).strict().optional() }).strict()),
   eimer: Eimer.optional(),
   geleit: Geleit.optional(),
   /** Was herunterkommt, wenn der Wolf tot ist. */
@@ -788,6 +793,10 @@ export const Bewohner = z.object({
   ort: z.string(),
   /** Ohne Gespräch und Tageslauf bleibt der Bewohner, wie er war, und lässt nur Bemerkungen fallen. */
   gespraech: z.string().optional(),
+  /** D919: Passt kein Einstieg außer dem letzten, öffnet das Ortsfenster mit Aufträgen und Tausch. Im Stück immer. */
+  fenster: z.boolean().optional(),
+  /** D919: Das Gespräch findet in seiner Stube statt (`Ort.innen`), nicht vor der Tür. */
+  drinnen: z.boolean().optional(),
   stand: z.string().describe('Herkunft der Figur und Annahmen'),
   /** Schritttempo in m/s mit leeren und mit vollen Händen. */
   tempo: z.object({ leer: z.number().min(.5).max(1.8), beladen: z.number().min(.5).max(1.5) }).strict().default({ leer: 1.2, beladen: .9 }),
@@ -1052,6 +1061,19 @@ export type BelohnungsRang = typeof BELOHNUNGS_RAENGE[number];
 const Kennung = z.string().regex(/^[a-z0-9-]+$/);
 const MengeJeRang = z.record(z.enum(BELOHNUNGS_RAENGE), z.number().int().min(0).max(12));
 
+/** D907: Wo Kräuter wachsen. Die Stellen rechnet `tools/sammelstellen.ts` aus dem Gelände. */
+export const Sammelstellen = z.object({
+  /** Stellen je Kraut und Region, die das Werkzeug sucht, und ihr Mindestabstand. */
+  jeRegion: z.number().int().min(1).max(20), abstandM: z.number().min(20),
+  reichweiteM: z.number().min(1).max(5),
+  /** Stück je Ernte; danach steht dort `nachRasten` Rasten lang nichts. */
+  menge: z.number().int().min(1).max(10), nachRasten: z.number().int().min(1).max(20),
+  /** D908: Stellen je Zutat für Dauersude; dort wächst ein Stück, einmal. */
+  bruchstuecke: z.number().int().min(1).max(12),
+  stellen: z.array(z.object({ id: Kennung, region: Kennung, gegenstand: Kennung, ort: z.tuple([z.number(), z.number()]), einmalig: z.literal(true).optional() })),
+}).refine(d => new Set(d.stellen.map(s => s.id)).size === d.stellen.length, 'doppelte ID');
+export type Sammelstellen = z.infer<typeof Sammelstellen>;
+
 export const Belohnungen = z.object({
   /** Mengenware: ein Gegenstand, die Menge hängt an der Sprosse (0 = auf dieser Sprosse nicht vergeben). */
   mengen: z.record(z.enum(BELOHNUNGS_KATEGORIEN), z.array(z.object({
@@ -1108,6 +1130,8 @@ export const Oekonomie = z.object({
   }),
   /** Die Sudflasche: füllt sich an der Rast, wächst über Zutaten. */
   flasche: z.object({
+    /** Ort-ID des Bewohners, der sie ausbaut. */
+    bei: Kennung,
     schlucke: z.object({ start: z.number().int().min(1), max: z.number().int().min(1), preis: Preis }),
     staerke: z.object({ start: z.number().gt(0).max(1), jeStufe: z.number().gt(0).max(0.3), stufen: z.number().int().min(1).max(4), preis: Preis }),
   }).refine(f => f.schlucke.max >= f.schlucke.start, 'max ≥ start'),
@@ -1117,13 +1141,19 @@ export const Oekonomie = z.object({
     gibt: Preis, nimmt: Preis,
     /** Wissensgegenstand, der den Tausch erst öffnet. */
     braucht: Kennung.optional(),
+    /** D902: Auftrag, der ihn ebenso öffnet, sobald er abgeholt ist. Nur zusammen mit `braucht`. */
+    nach: Kennung.optional(),
     jeRast: z.boolean().default(false).describe('höchstens einmal je Rast in der Enklave'),
+    /** D913: Ein einmaliges Stück. Wer es hat, bekommt es nicht noch einmal angeboten. */
+    einmal: z.boolean().default(false),
   })),
   /**
    * D400 — Brauen: dauerhafte Sude heben einen Vitalwert, Beigaben färben die Flasche bis zur nächsten Rast.
    * Alle Wirkwerte sind Entwurf und berühren Kampfwerte; sie gelten erst nach Messung (Kampfbot).
    */
   brauen: z.object({
+    /** D908: Wer die Dauersude kocht. */
+    bei: Kennung,
     /** Was ein Boss hinterlässt — je nach Ausgang ein anderes Stück. */
     bossteil: z.object({ getoetet: Kennung, gereinigt: Kennung }),
     dauersude: z.array(z.object({
@@ -1142,11 +1172,22 @@ export const Oekonomie = z.object({
       werte: z.record(z.string(), z.number()),
       dauerSek: z.number().int().min(10).max(900),
     })),
+    /** So lange heilt ein Schluck mit `nachheilung` nach. */
+    nachheilungSek: z.number().int().min(1).max(60),
     /** Plätze für Beigaben in der Flasche (eine Technik kann einen zweiten öffnen). */
     beigabePlaetze: z.number().int().min(1).max(2),
   }),
-  /** D400 — Erfahrung: Einsicht aus Figurenlinien; alles andere über die Belohnungsleiter. */
-  erfahrung: z.object({ jeLinie: z.number().int().min(1).max(4), linien: z.number().int().min(1).max(5) }),
+  /** D912: Wo Axt und Speer herkommen (`src/spiel/fundwaffen.ts`): liegen an einem Ort oder sind Lohn eines Auftrags. */
+  fundwaffen: z.object({ aufhebenM: z.number().min(1).max(10), waffen: z.array(z.object({ waffe: z.enum(['axt', 'speer']), gegenstand: Kennung,
+    region: Kennung.optional(), ort: z.tuple([z.number(), z.number()]).optional(), auftrag: Kennung.optional() })
+    .refine(f => !!(f.region && f.ort) !== !!f.auftrag, 'entweder Ort oder Auftrag')).length(2) }),
+  /** D911: Bündel beim Tod (`src/spiel/buendel.ts`): Griffweite, Umkreis des Trägers, wann es wieder am Boden liegt. */
+  tod: z.object({ aufhebenM: z.number().min(1).max(10), traegerM: z.number().min(50).max(600), liegtWiederNachRasten: z.number().int().min(1).max(10) }),
+  /**
+   * D400 — Erfahrung: Einsicht aus Figurenlinien, seit D909 auch je verborgenem Ort, je Auftrag, der auf einen anderen
+   * folgt, und je Regent (`src/spiel/techniken.ts`). Nie aus Kämpfen gegen gewöhnliche Tiere.
+   */
+  erfahrung: z.object({ jeOrt: z.number().int().min(0).max(4), jeFolgeauftrag: z.number().int().min(0).max(4), jeRegent: z.number().int().min(0).max(4), jeLinie: z.number().int().min(1).max(4), linien: z.number().int().min(1).max(5) }),
   /** D400 — Folgen des Tötens, die über die Beute hinausgehen. */
   toeten: z.object({
     /** Ab diesem Anteil getöteter Tiere gilt ein Revier als leer. */
@@ -1194,6 +1235,16 @@ export const Oekonomie = z.object({
   })),
 });
 export type Oekonomie = z.infer<typeof Oekonomie>;
+
+// ------------------------------------------------------- Kartenzeichnungen (D916)
+
+/** Was ein gefundenes Blatt in die Karte im Feldbuch einträgt (`content/kartenzeichnungen.json`). */
+export const Kartenzeichnung = z.object({
+  gegenstand: Kennung, region: Kennung, legende: z.string().min(1).max(40),
+  kreuz: z.tuple([z.number(), z.number()]).optional(),
+  linie: z.array(z.tuple([z.number(), z.number()])).min(2),
+}).strict();
+export type Kartenzeichnung = z.infer<typeof Kartenzeichnung>;
 
 // ------------------------------------------------------- Reviere (D416)
 
@@ -1784,6 +1835,14 @@ export const Technik = z.object({
   messung: z.string().max(160).optional(),
   /** Der berührte Wert, falls es ihn schon gibt (Datei und Feld). */
   wert: z.string().max(120).optional(),
+  /** D910: Werte aus `content/reinigen.json`, die mit dieser Technik gelten. */
+  reinigen: z.object({ behaltBeiTreffer: z.number().min(0).max(1), verfallJeSekunde: z.number().min(0) }).partial().strict().optional(),
+  /** D914: Was sich im Kampf ändert (`kampf/echtzeit.ts`, `Kampftechnik`). */
+  kampf: z.object({ haltungNachParade: z.number().min(1).max(3), nachParadeS: z.number().min(0.5).max(5), wechselInErholung: z.boolean() }).partial().strict().optional(),
+  /** D914: So viele Kräuter trägt die Flasche (`brauen.beigabePlaetze` ohne Technik). */
+  beigabePlaetze: z.number().int().min(2).max(2).optional(),
+  /** D917: Anteil der laufenden Zehrung beim Klettern, Schwimmen und Waten (`spieler/ausdauer.ts`). */
+  dauerzehrung: z.number().min(0.5).max(1).optional(),
   vorher: Kennung.optional(),
 }).refine(t => ['anzeige', 'welt'].includes(t.beruehrt) || !!t.messung, 'wer einen geprüften Wert berührt, nennt die Messung');
 export const Techniken = z.array(Technik).min(1)
@@ -1854,6 +1913,7 @@ export const Regent = z.object({
 })
 .refine(r => r.phasen.slice(0, -1).every(p => p.elemente.length === 1),
   { message: 'Zweites Element nur in der Schlussphase erlaubt' });
+export type Regent = z.infer<typeof Regent>;
 
 // ------------------------------------------------------------------ Region
 
@@ -2010,11 +2070,40 @@ export const Nahhoehen = z.object({
 }), 'Das Höhenraster braucht je Stützpunkt zwei Bytes.');
 export type Nahhoehen = z.infer<typeof Nahhoehen>;
 
+/** D901: Kleintiere, die die Marke ohne Kampf annehmen (`content/kleintiere.json`). */
+export const Kleintiere = z.object({
+  arten: z.array(Kennung).min(1).describe('Kreatur-IDs'),
+  schrecktempo: z.number().positive().describe('m/s; wer schneller herankommt, schreckt das Tier auf'),
+  beruhigungS: z.number().positive(),
+  dauerS: z.number().positive().describe('so lange hält die Marke'),
+  flucht: z.object({ tempo: z.number().positive().describe('m/s'), dauerS: z.number().positive() }).strict().describe('D904: so läuft ein verscheuchtes Tier davon'),
+}).strict();
+
 /**
  * Ein verborgener Ort (Story-Bibel v2 §3, D375): kein Auftrag nennt ihn, kein Bewohner erwähnt ihn. Man findet ihn
  * über Gelände, Licht oder ein Fundstück. **Nur Datum** — das Spiel setzt den Verhärteten noch nicht; das Fundstück
  * (`fragment`) liegt wie jedes andere in der Welt.
  */
+/** Verhärtete an festen Plätzen (D898), Regeln in `src/spiel/verhaertete.ts`. */
+export const Verhaerteter = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  region: z.string(),
+  kreatur: z.string(),
+  /** Kampfwerte im Echtzeitkampf. Kreaturen ohne Gegnerart können hier nicht stehen. */
+  gegnerart: z.enum(['keiler', 'grathorn', 'wolf', 'fuchs', 'gams']),
+  stufe: z.number().int().min(1).max(40),
+  ort: z.tuple([z.number(), z.number()]),
+  blick: z.number(),
+  /** Verborgener Ort der Region oder `uferweg` (D380). */
+  platz: z.string(),
+  /** Faktoren auf Leben, Haltung und Schaden seiner Art. */
+  leben: z.number().min(1).max(4),
+  schaden: z.number().min(1).max(2),
+}).strict();
+export type Verhaerteter = z.infer<typeof Verhaerteter>;
+export const Verhaertete = z.array(Verhaerteter)
+  .refine(a => new Set(a.map(v => v.id)).size === a.length, 'IDs der Verhärteten sind eindeutig');
+
 const VerborgenerOrt = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string().max(40),
@@ -2215,6 +2304,48 @@ export const GegnerDaten = z.object({
   .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
 export type GegnerDaten = z.infer<typeof GegnerDaten>;
 
+/** D903: Trinken im Kampf (`content/trinken.json`). Zeiten in Sekunden. */
+export const TrinkenDaten = z.object({
+  /** Vom Ansetzen bis der Schluck unten ist. Bis dahin bricht ein Treffer ab. */
+  bisSchluck: z.number().gt(0).max(4),
+  /** Danach, durch eine Rolle abkürzbar. */
+  absetzen: z.number().min(0).max(2),
+  /** Kostet ein abgebrochener Schluck trotzdem? */
+  verschuettet: z.boolean(),
+});
+export type TrinkenDaten = z.infer<typeof TrinkenDaten>;
+
+/**
+ * D905: Ein Regent im Echtzeitkampf (`content/regentenkampf/`, Regeln in `src/spiel/regentenkampf.ts`). Name, Ort, Elemente und
+ * Phasenschwellen bleiben in `content/regenten/`; hier stehen Körper, Schläge und Takt. Reichweiten zählen ab Körpermitte.
+ */
+const Regentenhieb = SchlagKern.omit({ kosten: true, reichweite: true, name: true, linie: true, hieb: true })
+  .extend({ reichweite: z.number().positive().max(15).describe('Meter ab Körpermitte') });
+export const Regentenkampf = z.object({
+  id: Kennung,
+  koerper: z.object({ radius: z.number().positive(), halbLaenge: z.number().nonnegative(), hoehe: z.number().positive() }).strict(),
+  fest: z.boolean().describe('liegt fest und wendet nicht'),
+  tempo: z.number().positive().max(6).optional().describe('m/s, nur wer nicht festliegt'),
+  leine: z.number().positive().optional().describe('Meter um seinen Ort, weiter geht er nicht'),
+  drehrate: z.number().positive().max(4).optional().describe('rad/s, nur wer nicht festliegt'),
+  leben: z.number().positive(),
+  haltung: z.number().positive(), haltungErholung: z.number().nonnegative(), haltungRuhe: z.number().nonnegative(),
+  betaeubt: z.number().positive().describe('Sekunden nach einem Haltungsbruch'),
+  umschalten: z.number().positive().describe('Sekunden, die er beim Phasenwechsel offen steht'),
+  wach: z.number().positive().describe('Meter, ab denen er angreift'),
+  pausen: z.array(z.number().positive()).min(2).max(4).describe('Sekunden zwischen zwei Angriffen, je Phase'),
+  schlaege: z.array(Regentenhieb.extend({
+    move: Kennung.describe('aus content/moves, steht auch bei den moves des Regenten'),
+    winkel: z.tuple([z.number().min(0), z.number().max(180)]).describe('wo die Figur stehen muss, Grad zur Körperachse, 0 = vor dem Kopf'),
+    phasen: z.tuple([z.number().int().min(1), z.number().int().max(4)]).describe('von, bis'),
+    abstand: z.number().nonnegative().optional().describe('erst ab so vielen Metern bis zum Körper'),
+    nurImWasser: z.literal(true).optional().describe('trifft nur, wer im Wasser steht'),
+    kette: z.array(Regentenhieb.strict()).optional(),
+  }).strict()).min(3).max(6),
+}).strict().refine(r => [r.tempo, r.leine, r.drehrate].every(w => (w === undefined) === r.fest), 'entweder fest oder mit tempo, leine und drehrate')
+  .refine(r => r.pausen.every((_, i) => r.schlaege.filter(s => s.phasen[0] <= i + 1 && s.phasen[1] >= i + 1).length >= 2), 'je Phase mindestens zwei Schläge');
+export type Regentenkampf = z.infer<typeof Regentenkampf>;
+
 /**
  * D426: Aufgabe menschlicher Gegner beim ersten Haltungsbruch (`content/aufgabe.json`, gelesen von
  * `src/kampf/echtzeit.ts`). Wer aufgibt, greift nicht mehr an und weicht zurück; die Spielerin kann ihn bis zum Ende
@@ -2243,6 +2374,7 @@ export const ReinigenDaten = z.object({
   schwelle: z.number().gt(0).max(1).describe('Lebensanteil, über dem die Marke nicht greift (1 = keine Schwelle)'),
   wundAb: z.number().min(0).max(1).describe('Lebensanteil, ab dem das Ziel auch in der Erholung greifbar ist'),
   halten: z.number().nonnegative().describe('Sekunden, die die Marke ein gegriffenes Ziel am Boden hält (Betäubte zusätzlich den Rest ihrer Betäubung)'),
+  haltenRudel: z.number().positive().describe('D896: höchstens so lange, solange noch ein anderer Gegner kämpft — der Griff muss in die Atempause der Meute passen'),
   loesen: z.number().nonnegative().describe('Sekunden vom Entschluss zu lösen bis die Spielerin frei ist'),
   nachhall: z.number().nonnegative().describe('Sekunden, die ein gehaltenes Ziel nach einem Abbruch höchstens noch benommen bleibt'),
   behaltBeiTreffer: z.number().min(0).max(1).describe('Anteil des Fortschritts, der einen Treffer übersteht'),
@@ -2474,6 +2606,31 @@ export const SpielstandDaten = z.object({
   held: z.object({ name: z.string() }).passthrough().nullable(),
   waffenStufen: z.object({ klinge: z.number(), axt: z.number() }).passthrough(),
   lagerSieg: z.record(z.string(), z.number().finite()),
+  /** D899: Tausch je Rast und bezahlte Reviere (`src/spiel/tausch.ts`). */
+  getauscht: z.record(z.string(), z.number().int().min(0)).optional(),
+  ruhelohn: z.array(kennung).optional(),
+  /** D904: für einen Auftrag verscheuchte Kleintiere, Format wie `besiegt` (`src/spiel/kleintiere.ts`). */
+  vertrieben: z.array(kennung).optional(),
+  /** D900: Sudflasche (`src/spiel/sudflasche.ts`). */
+  flasche: z.object({
+    rast: z.number().int().min(0), getrunken: z.number().int().min(0),
+    schlucke: z.number().int().min(0), staerke: z.number().int().min(0),
+    /** D907: Kraut in der Flasche, gilt bis zur nächsten Rast. */
+    beigabe: z.object({ gegenstand: kennung, rast: z.number().int().min(0), /** D914: das zweite Kraut. */ dazu: kennung.optional() }).optional(),
+  }).optional(),
+  /** D907: gepflückte Sammelstellen mit der Zahl der Rasten in diesem Augenblick (`src/spiel/kraeuter.ts`). */
+  gepflueckt: z.record(z.string(), z.number().int().min(0)).optional(),
+  /** D915: Fundstücke, deren Fund schon im Beutel war (`src/spiel/funde.ts`). */
+  funde: z.array(kennung).optional(),
+  /** D911: Bündel, die nach einem Tod draußen sind (`src/spiel/buendel.ts`). */
+  buendel: z.array(z.object({ region: kennung, x: z.number().finite(), z: z.number().finite(), inhalt: z.record(kennung, z.number().int().positive()),
+    getragen: z.object({ seit: z.number().finite(), rast: z.number().int().nonnegative() }).optional() })).optional(),
+  /** D909: gelernte Techniken (`src/spiel/techniken.ts`). */
+  gelernt: z.array(kennung).optional(),
+  /** D908: gekochte Dauersude, jeder mit dem Gegner, dessen Teil darin ist (`src/spiel/dauersude.ts`). */
+  gebraut: z.array(z.object({ sud: kennung, von: kennung })).optional(),
+  /** D906: getragenes Kleidungsstück (`src/spiel/kleidung.ts`). */
+  kleidung: kennung.optional(),
   letzteZuflucht: z.string().optional(),
   /** D416 (v3): gemeldete Begegnungen mit Lage; das Revier folgt aus der Lage. */
   begegnungen: z.array(z.object({
@@ -2540,6 +2697,8 @@ export const Bewegung = z.object({
   }).strict().refine(l => l.rennen > l.gehen, 'Rennen muss schneller sein als der Laufschritt')
     .refine(l => l.rennenProbe.includes(l.rennen), 'rennenProbe enthält den Standard nicht')
     .refine(l => l.rennenProbe.every(r => r > l.gehen), 'ein Probewert liegt nicht über dem Laufschritt'),
+  /** D942: Wie schnell die Figur ein aufgeschaltetes Ziel höchstens umrundet; darunter gilt `mindest` in m/s. */
+  umkreisen: z.object({ gradJeSekunde: z.number().positive().max(360), mindest: Tempo, ...Benannt }).strict(),
   reiten: z.object({ gehen: Tempo, rennen: Tempo, ...Benannt }).strict()
     .refine(r => r.rennen > r.gehen, 'Reiten im Galopp muss schneller sein als im Schritt'),
   klettern: z.object({

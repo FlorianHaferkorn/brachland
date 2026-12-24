@@ -8,15 +8,16 @@
  * Nicht enthalten: Wege, Kollision, Kampfausgang und Zeit. Fundstücke gelten als erreichbar (das prüfen die Wegtests),
  * Kämpfe als gewonnen. Wegelager sind nach ihrer Ruhe wieder besetzt; wer darauf warten muss, steht in `wartet`.
  *
- *     npx tsx tools/durchspielen.ts [Läufe]
+ *     npx tsx tools/durchspielen.ts [Läufe] [--stueck]
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Auftrag, Enden, Fragment, Kreatur, Regent, Region } from '../src/data/schema.js';
+import { isDeepStrictEqual } from 'node:util';
+import { Auftrag, Enden, Fragment, Kreatur, Regent, Region, Stueck } from '../src/data/schema.js';
 import { wildbegegnungsArt } from '../src/kampf/gegnerregister.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { auftragstiereAus, giltAuftrag, wirdGereinigt, type Auftragstiere } from '../src/spiel/aufnahmebruecke.js';
-import { lage, type Taten } from '../src/spiel/auftraege.js';
+import { lage, type Lage as Auftragslage, type Taten } from '../src/spiel/auftraege.js';
 import { auftragstatenAus } from '../src/spiel/auftragstaten.js';
 import { endenImAschefeld, endenlage } from '../src/spiel/enden.js';
 import { regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
@@ -31,6 +32,9 @@ const alle = <T>(ordner: string, schema: { parse: (x: unknown) => T }): T[] =>
     .map(n => schema.parse(lies(`content/${ordner}/${n}`)));
 
 export const AUFTRAEGE = alle('auftraege', Auftrag);
+/** Wie `inhalte.ts` mit `?stueck=1`: Wer am Bach steht, hat nur den einen Auftrag. */
+const STUECK = Stueck.parse(lies('content/stueck/der-eimer.json'));
+export const AUFTRAEGE_IM_STUECK = [STUECK.auftrag, ...AUFTRAEGE.filter(a => !(a.geber in STUECK.plaetze))];
 const FRAGMENTE = alle('fragmente', Fragment), KREATUREN = new Map(alle('creatures', Kreatur).map(k => [k.id, k]));
 const REGENTEN = new Map(alle('regenten', Regent).map(r => [r.region, r]));
 /** Wie in `main.tsx`. */
@@ -39,7 +43,7 @@ const TEAM_MAX = Number(readFileSync(new URL('../src/main.tsx', import.meta.url)
 const ENDEN_VORGABE = Enden.parse(lies('content/enden.json')), ENDEN = endenImAschefeld(ENDEN_VORGABE);
 export const REGIONEN = [...REGENTEN.keys()].sort().reverse();
 
-export interface Tier { id: string; kreatur: string }
+export interface Tier { id: string; kreatur: string; x: number; z: number }
 export type Bestand = Readonly<Record<string, readonly Tier[]>>;
 
 /** Die Tiere aller Karten, wie die Szene sie setzt. */
@@ -54,7 +58,7 @@ export async function ladeBestand(): Promise<Bestand> {
     const tiere = verteileKreaturen(welt, [...KREATUREN.values()].filter(k => region.kreaturen.includes(k.id)),
       (i, j) => [(j / r - .5) * feld.breiteMeter, (i / r - .5) * feld.tiefeMeter],
       (x, z) => hoeheAufFlaeche(feld, x, z), feld.breiteMeter, feld.tiefeMeter);
-    return [id, regionaleVorkommen(tiere, id).map(v => ({ id: v.id, kreatur: v.kreatur }))];
+    return [id, regionaleVorkommen(tiere, id).map(v => ({ id: v.id, kreatur: v.kreatur, x: v.position[0], z: v.position[2] }))];
   }));
 }
 
@@ -84,6 +88,22 @@ export const WESEN: readonly Wesen[] = [
   { name: 'eilt durch', toetet: .5, faengt: 0, regent: 'zufall', kaempfe: 4 },
 ];
 
+/** Was neben Aufträgen und Regenten noch am Spielstand schreibt (D902, `tools/gesamtlauf.ts`). */
+export interface Systeme {
+  /** Nimmt dieses befallene Tier die Marke ohne Kampf an? */
+  ohneKampf: (kreatur: string, region: string) => boolean;
+  /** Vor dem Reinigen: genug Ladung und Leben besorgen. */
+  bereite: (stand: Spielstand) => Partial<Spielstand>;
+  /** Ein Tier ist erledigt; `besiegt` und `gereinigt` stehen schon im Stand. */
+  nachher: (stand: Spielstand, region: string, tier: Tier, ausgang: 'getoetet' | 'gereinigt') => Partial<Spielstand>;
+  /** Eine Runde durch die Siedlung. */
+  besuche: (stand: Spielstand, wuerfel: () => number) => Partial<Spielstand>;
+  /** D1103: Den Geber ansprechen, bevor das Ortsfenster drankommt. `fenster`: Darf man danach im Fenster annehmen und abholen? */
+  sprich?: (stand: Spielstand, geber: string, lageVon: (id: string, stand: Spielstand) => Auftragslage) => { stand: Partial<Spielstand>; fenster: boolean };
+  /** Was außer den Taten nach dem Laden gleich sein muss. */
+  felder: readonly (keyof Spielstand)[];
+}
+
 export interface Lauf {
   stand: Spielstand;
   /** Nicht mehr abschließbare Aufträge. */
@@ -98,6 +118,9 @@ export interface Lauf {
   speicherfehler: string[];
 }
 
+/** So, wie es in der Datei steht. */
+const roh = (x: unknown): unknown => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+
 function zufall(saat: number): () => number {
   let a = saat >>> 0;
   return () => {
@@ -109,7 +132,7 @@ function zufall(saat: number): () => number {
 }
 
 export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
-  tatenAus: (region: string, stand: Spielstand) => Taten = auftragstatenAus): Lauf {
+  tatenAus: (region: string, stand: Spielstand) => Taten = auftragstatenAus, auftraege: readonly Auftrag[] = AUFTRAEGE, systeme?: Systeme): Lauf {
   const wuerfel = zufall(saat);
   const waehle = <T>(liste: readonly T[]): T => liste[Math.floor(wuerfel() * liste.length)];
   const lauf: Lauf = { stand: { ...structuredClone(LEERER_STAND), region: 'oental' }, offen: [], wartet: {}, enden: new Set(), endenVorgabe: new Set(), speicherfehler: [] };
@@ -119,34 +142,54 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
 
   const lagen = (region: string) => {
     const t = tatenAus(region, lauf.stand);
-    return AUFTRAEGE.filter(a => a.region === region).map(a => ({ a, lage: lage(a, lauf.stand.auftraege, t) }));
+    return auftraege.filter(a => a.region === region).map(a => ({ a, lage: lage(a, lauf.stand.auftraege, t) }));
   };
   /** Bei allen Bewohnern der Region annehmen und abholen, bis sich nichts mehr bewegt. */
   const besuche = (region: string, auswahl: () => boolean = () => true) => {
     for (let bewegt = true; bewegt;) {
       bewegt = false;
-      for (const { a, lage: l } of lagen(region)) {
-        if ((l !== 'offen' && l !== 'erfuellt') || !auswahl()) continue;
+      for (const { a, lage: vorher } of lagen(region)) {
+        if ((vorher !== 'offen' && vorher !== 'erfuellt') || !auswahl()) continue;
+        let l: Auftragslage = vorher;
+        if (systeme?.sprich) {
+          const lageVon = (id: string, s: Spielstand) => lage(auftraege.find(x => x.id === id)!, s.auftraege, tatenAus(region, s));
+          const r = systeme.sprich(lauf.stand, a.geber, lageVon);
+          aendere(r.stand);
+          l = lageVon(a.id, lauf.stand);
+          if (l !== vorher) bewegt = true;
+          if (!r.fenster || (l !== 'offen' && l !== 'erfuellt')) continue;
+        }
         const beutel = { ...lauf.stand.beutel };
         if (l === 'erfuellt') for (const [id, n] of Object.entries(a.belohnung)) beutel[id] = (beutel[id] ?? 0) + n;
         aendere({ beutel, auftraege: { ...lauf.stand.auftraege, [a.id]: l === 'offen' ? 'angenommen' : 'abgeholt' } });
         bewegt = true;
       }
     }
+    if (systeme) aendere(systeme.besuche(lauf.stand, wuerfel));
   };
   const geheilt = (region: string) => lauf.stand.geheilt.includes(REGENTEN.get(region)!.id);
   const befallen = (region: string, id: string) => !geheilt(region)
     && wildZustand(vorkommenSaatId(id), REGENTEN.get(region)!.befall, false) === 'befallen';
-  const auftragstiere = (region: string) => auftragstiereAus(AUFTRAEGE.filter(a => a.region === region), lauf.stand.auftraege);
+  const auftragstiere = (region: string) => auftragstiereAus(auftraege.filter(a => a.region === region), lauf.stand.auftraege);
 
   /** Ein Kampf nach den Regeln der Welt. Falsch, wenn das Tier sich gerade nicht stellt. */
   const kaempfe = (region: string, tier: Tier, gejagt: Auftragstiere, vorbereitung: boolean, tod: boolean): boolean => {
     if (weg.has(tier.id)) return false;
     const krank = befallen(region, tier.id);
     const art = wildbegegnungsArt(tier.kreatur, region, krank, vorbereitung, giltAuftrag(gejagt, tier.kreatur, krank));
-    if (!art) return false;
+    const jagd = gejagt.jagd.has(tier.kreatur), klein = !!systeme && !vorbereitung && systeme.ohneKampf(tier.kreatur, region);
+    // D904: Ein Auftragstier, das nur weg soll, läuft davon. Wer lieber reinigt, reinigt.
+    if (klein && jagd && (tod || !krank)) {
+      weg.add(tier.id); aendere({ vertrieben: [...lauf.stand.vertrieben ?? [], tier.id] });
+      return true;
+    }
+    const ohneKampf = klein && krank;
+    if ((!art && !ohneKampf) || (ohneKampf && tod)) return false;
     weg.add(tier.id);
-    if (art === 'runde' && !tod) {
+    if (systeme) aendere(systeme.bereite(lauf.stand));
+    const gefangen = lauf.stand.gefangen.length;
+    if (ohneKampf) aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });
+    else if (art === 'runde' && !tod) {
       if (wirdGereinigt(gejagt, tier.kreatur, krank)) aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });
       else if (vorbereitung && KREATUREN.get(tier.kreatur)!.fangbar && fang < TEAM_MAX - 1) {
         fang++; // Ein Platz gehört dem Starter; freilassen lässt sich keines.
@@ -154,6 +197,7 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
       } else { weg.delete(tier.id); return false; } // Rückzug, das Tier bleibt.
     } else if (tod) aendere({ besiegt: [...lauf.stand.besiegt, tier.id] });
     else aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });
+    if (systeme && lauf.stand.gefangen.length === gefangen) aendere(systeme.nachher(lauf.stand, region, tier, tod ? 'getoetet' : 'gereinigt'));
     return true;
   };
   const regent = (region: string, wie: 'sieg' | 'reinigen' | 'umschreiben') => {
@@ -162,7 +206,7 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
     const neu = regentenfortschritt(r, lauf.stand, wie);
     if (neu) aendere(neu);
   };
-  const lese = (region: string, anteil = 1) => aendere({ fragmente: [...new Set([...lauf.stand.fragmente,
+  const lese = (region: string, anteil = 1) => aendere({ fragmente: [...new Set([...lauf.stand.fragmente, ...(auftraege.includes(STUECK.auftrag) && region === STUECK.region ? STUECK.fragmente.map(f => f.id) : []),
     ...FRAGMENTE.filter(f => f.region === region && wuerfel() < anteil).map(f => f.id)])] });
   const pruefeEnden = () => {
     for (const e of endenlage(ENDEN, lauf.stand)) if (e.offen) lauf.enden.add(e.ende.id);
@@ -180,13 +224,17 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
         !== JSON.stringify([r.stand.besiegt, r.stand.gereinigt, r.stand.gefangen, r.stand.geheilt, r.stand.regenten].map(l => [...l].sort()))) {
         lauf.speicherfehler.push('Taten ändern sich');
       }
+      for (const f of systeme?.felder ?? []) {
+        // Gleich heißt gleicher Inhalt; die Reihenfolge der Schlüssel darf der Prüfer beim Laden ordnen.
+        if (!isDeepStrictEqual(roh(alt[f]), roh(r.stand[f]))) lauf.speicherfehler.push(`${f} ändert sich`);
+      }
     }
   };
   /** Die Proben sammeln und den Regenten so früh wie möglich reinigen; nichts sonst. */
   const heileSofort = (region: string) => {
     const r = REGENTEN.get(region)!, noetig = new Set<string>();
-    const nimm = (id: string) => { const a = AUFTRAEGE.find(x => x.id === id)!; noetig.add(id); if (a.vorher) nimm(a.vorher); };
-    for (const a of AUFTRAEGE) if (a.region === region && a.ziel.art !== 'regent' && r.reinkulturen.some(k => a.belohnung[k])) nimm(a.id);
+    const nimm = (id: string) => { const a = auftraege.find(x => x.id === id)!; noetig.add(id); if (a.vorher) nimm(a.vorher); };
+    for (const a of auftraege) if (a.region === region && a.ziel.art !== 'regent' && r.reinkulturen.some(k => a.belohnung[k])) nimm(a.id);
     for (let runde = 0; runde < 6 && !geheilt(region); runde++) {
       for (const { a, lage: l } of lagen(region)) {
         if (!noetig.has(a.id)) continue;
@@ -264,11 +312,11 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   void ladeBestand().then(bestand => {
-    const laeufe = Number(process.argv[2] ?? 40);
+    const laeufe = Number(process.argv[2] ?? 40), auftraege = process.argv.includes('--stueck') ? AUFTRAEGE_IM_STUECK : AUFTRAEGE;
     for (const w of WESEN) {
       const offen: Record<string, number> = {}, wartet: Record<string, number> = {}, enden: Record<string, number> = {}, fehler = new Set<string>();
       for (let s = 1; s <= laeufe; s++) {
-        const l = spieleDurch(bestand, w, s);
+        const l = spieleDurch(bestand, w, s, undefined, auftraege);
         for (const id of l.offen) offen[id] = (offen[id] ?? 0) + 1;
         for (const [id, n] of Object.entries(l.wartet)) wartet[id] = Math.max(wartet[id] ?? 0, n);
         for (const e of l.enden) enden[e] = (enden[e] ?? 0) + 1;

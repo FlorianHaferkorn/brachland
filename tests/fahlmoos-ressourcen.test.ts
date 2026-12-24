@@ -18,9 +18,10 @@ import { baueKampfwelt, wildbegegnungsArt } from '../src/kampf/gegnerregister.js
 import { kampfbericht, type Kampfbericht } from '../src/kampf/kampfende.js';
 import { neuerKampfabschluss } from '../src/kampf/kampfabschluss.js';
 import { drueckeReinigen, reinigenLage } from '../src/kampf/markengriff.js';
-import { lage, werteZiel } from '../src/spiel/auftraege.js';
+import { holeAb, lage, nimmAn, werteZiel } from '../src/spiel/auftraege.js';
 import { folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG } from '../src/spiel/begegnungen.js';
 import { fahlmoosAuftragstaten } from '../src/spiel/fahlmoos-heilweg.js';
+import { verhaerteterZu } from '../src/spiel/verhaertete.js';
 import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, reviereBeiRast } from '../src/spiel/fahlmoos-zuwanderung.js';
 import { fehlende, regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
 import { MARIONETTE, marionettenLage } from '../src/spiel/befall.js';
@@ -328,6 +329,7 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
     ${['standMit', 'sichere', 'findeFragment', 'nimmAuftrag', 'holeAuftrag', 'regentenTeam', 'nordhang', 'fadenwirt', 'beginneKampf',
       'beendeKampf', 'waehleRegentenaktion', 'beendeRegent', 'wacheAuf', 'kampfVorbei', 'raste'].map(holeQuelle).join('\n')}
     const sichereRef = { current: sichere };
+    const liegenRef = { current: null };
     const meldeBegegnungRef = { current(e) {
       setStand(alt => {
         const neu = vermerkeBegegnung(alt, e);
@@ -364,8 +366,8 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
     ...daten, URLSearchParams, anfang, speichere, assert, weltdaten: karteWelt, region, gelege, useCallback: (f: unknown) => f,
     seitennavigation: neueSeitennavigation(() => {}), uebernimmRastErholung,
     useMemo: (f: () => unknown) => f(),
-    lage, fahlmoosAuftragstaten, nordhangMolche, fahlmoosMolchhinweis, neuerKampfabschluss, regentenAktionen, regentenfortschritt, RegentenEingabe,
-    giltAuftrag, wirdGereinigt, wildbegegnungsArt, wildZustand, vorkommenSaatId, istZugvorkommen, folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG,
+    lage, holeAb, nimmAn, fahlmoosAuftragstaten, nordhangMolche, fahlmoosMolchhinweis, neuerKampfabschluss, regentenAktionen, regentenfortschritt, RegentenEingabe,
+    giltAuftrag, wirdGereinigt, wildbegegnungsArt, wildZustand, vorkommenSaatId, istZugvorkommen, verhaerteterZu, folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG,
     vermerkeBegegnung, ladungNachRast, markenLadung, markenFassung, BEWEGUNG, reviereBeiRast, result: undefined,
     lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
   };
@@ -522,7 +524,7 @@ test('Leerer Fortschritt bei Hinterauer reicht mit lokalen Fängen bis zur best�
     assert(gegner);
     const ui = await kampfUI(t, { kaempfer: s.team(), aktiv: 0 }, gegner, s.kampfOptionen(), s.lies().beutel);
     await ui.druecke('Fangen — 20 %');
-    assert(ui.lies().ende?.endsWith('ist jetzt bei dir'));
+    assert(ui.lies().ende?.endsWith('ist jetzt bei Ihnen'));
     await ui.druecke('Weiter');
     assert.equal(ui.ergebnis(), 'gefangen');
     await ui.entsorge();
@@ -761,7 +763,7 @@ test('Zwei letzte Molche bleiben mit Rückzug und bestätigter Rast für die Eip
     const punkt = route.punkte[halt.bis];
     s.anOrt(punkt);
     assert(s.beginne(v));
-    assert.match(s.molchhinweis() ?? '', /Eiprobe.*Reinigt ihn mit der Marke/);
+    assert.match(s.molchhinweis() ?? '', /Eiprobe.*Reinigen Sie ihn mit der Marke/);
     const b = await molchKampf(vorkommenSaatId(v.id), punkt, s.lies());
     assert(b.sieg && b.gegner[0].ausgang === 'gereinigt');
     s.wildende(b);

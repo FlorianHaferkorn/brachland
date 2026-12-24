@@ -47,7 +47,7 @@ export async function fuehreWehrkampf({ lies, druecke }) {
 export async function fangeWehrtier({ lies, druecke }, tier) {
   pruefeGegner(await lies(), tier.name, tier.kp, tier.kp);
   await druecke('Fangen — 20 %');
-  pruefeGegner(await lies(), tier.name, tier.kp, tier.kp, tier.name + ' ist jetzt bei dir');
+  pruefeGegner(await lies(), tier.name, tier.kp, tier.kp, tier.name + ' ist jetzt bei Ihnen');
   await druecke('Weiter');
 }
 
@@ -59,7 +59,7 @@ export function liesKampfbild(root) {
   if (!kp || !name) throw Error('Gegnerkarte fehlt');
   const ende = [...root.querySelectorAll('div')].find(e => !e.childElementCount
     && (/^(Gegner besiegt|Niederlage|Zurückgezogen)$/.test(e.textContent)
-      || e.textContent === name + ' ist jetzt bei dir'));
+      || e.textContent === name + ' ist jetzt bei Ihnen'));
   return { gegner: name, kp: Number(kp[1]), max: Number(kp[2]), ende: ende?.textContent ?? null };
 }
 

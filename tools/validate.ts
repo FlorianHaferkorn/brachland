@@ -4,8 +4,10 @@ import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
+import { Kartenzeichnung } from '../src/data/schema.js';
+import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, ReinigenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -123,6 +125,20 @@ const waffen = pruefe<any>('content/waffen', WaffenDaten);
 }
 console.log('\nGegner:');
 const gegnerDaten = pruefe<any>('content/gegner', GegnerDaten);
+console.log('\nRegenten im Echtzeitkampf (D905):');
+{
+  // Jeder Regent hat genau einen Satz, jeder Schlag darin steht auch bei seinen Moves, und je Phase gibt es eine Pause.
+  const saetze = pruefe<Regentenkampf>('content/regentenkampf', Regentenkampf);
+  for (const r of regenten) if (!saetze.some(k => k.id === r.id)) { console.log(`  ✗ Regent '${r.id}' ohne content/regentenkampf/${r.id}.json`); fehler++; }
+  for (const k of saetze) {
+    const r = regenten.find((x: any) => x.id === k.id);
+    if (!r) { console.log(`  ✗ regentenkampf/${k.id}: den Regenten gibt es nicht`); fehler++; continue; }
+    const fremd = k.schlaege.filter(s => !r.moves.includes(s.move)).map(s => s.move);
+    if (fremd.length) { console.log(`  ✗ regentenkampf/${k.id}: ${fremd.join(', ')} steht nicht bei den moves`); fehler++; }
+    if (k.pausen.length !== r.phasen.length) { console.log(`  ✗ regentenkampf/${k.id}: ${k.pausen.length} Pausen, ${r.phasen.length} Phasen`); fehler++; }
+    if (new Set(k.schlaege.map(s => s.move)).size !== k.schlaege.length) { console.log(`  ✗ regentenkampf/${k.id}: ein Schlag steht doppelt`); fehler++; }
+  }
+}
 console.log('\nStrecken:');
 const strecken = pruefe<any>('content/strecken', Strecke);
 // Wie bei den Waffen: Dateiname = id, `echtzeit.ts` importiert über den Namen.
@@ -133,6 +149,9 @@ for (const f of readdirSync('content/gegner').filter(f => f.endsWith('.json'))) 
 
 console.log('\nReinigen (D376):');
 {
+  const t = TrinkenDaten.safeParse(JSON.parse(readFileSync('content/trinken.json', 'utf8')));
+  if (t.success) { console.log('  ✓ trinken.json'); ok++; }
+  else { console.log(`  ✗ trinken.json: ${t.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++; }
   const r = ReinigenDaten.safeParse(JSON.parse(readFileSync('content/reinigen.json', 'utf8')));
   if (r.success) { console.log('  ✓ reinigen.json'); ok++; }
   else { console.log(`  ✗ reinigen.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++; }
@@ -365,6 +384,31 @@ const bewohner = new Set(orte.filter((o: any) => o.art === 'bewohner').map((o: a
 const gegenstandIds = new Set(gegenstaende.map((g: any) => g.id));
 const kreaturIds = new Set(kreaturen.map((k: any) => k.id));
 const fragmentIds = new Set(fragmente.map((f: any) => f.id));
+{
+  // D915: Was bei den Fundstücken liegt, ist bekannt, Einmaliges liegt nur einmal, und je Region stimmt die Summe mit der Ökonomie.
+  const rechnung = JSON.parse(readFileSync('content/oekonomie.json', 'utf8')).regionen, schlecht: string[] = [];
+  const mitFund = fragmente.filter((f: any) => f.fund);
+  for (const f of mitFund) {
+    const g = gegenstaende.find((x: any) => x.id === f.fund.gegenstand);
+    if (!g) schlecht.push(`${f.id}: '${f.fund.gegenstand}' gibt es nicht`);
+    else if (g.einmalig && (f.fund.menge > 1 || mitFund.some((x: any) => x !== f && x.fund.gegenstand === g.id))) schlecht.push(`${f.id}: '${g.id}' ist einmalig`);
+  }
+  for (const [region, r] of Object.entries<any>(rechnung)) for (const g of ['chitinspan', 'federstahl', 'eichsiegel', 'setzling', 'reinprobe']) {
+    const summe = mitFund.filter((f: any) => f.region === region && f.fund.gegenstand === g).reduce((n: number, f: any) => n + f.fund.menge, 0);
+    if (summe !== (r.einmalig[g] ?? 0)) schlecht.push(`${region}: ${summe} ${g} bei Fundstücken, die Ökonomie rechnet mit ${r.einmalig[g] ?? 0}`);
+  }
+  // D916: Jede Zeichnung gehört zu einem Blatt, das es gibt, und liegt samt Kreuz in ihrer Region.
+  const blaetter = Kartenzeichnung.array().safeParse(JSON.parse(readFileSync('content/kartenzeichnungen.json', 'utf8')));
+  if (!blaetter.success) schlecht.push(`kartenzeichnungen.json: ${blaetter.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  else for (const b of blaetter.data) {
+    const g = gegenstaende.find((x: any) => x.id === b.gegenstand), r = regionen.find((x: any) => x.id === b.region);
+    if (g?.wirkung.form !== 'karte') schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' ist keine Karte`);
+    if (!r || [...b.linie, ...b.kreuz ? [b.kreuz] : []].some(([la, lo]) => la < r.bbox[0] || la > r.bbox[2] || lo < r.bbox[1] || lo > r.bbox[3])) schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' liegt nicht in '${b.region}'`);
+  }
+  for (const s of schlecht) console.log(`  ✗ Fund ${s}`);
+  if (schlecht.length) fehler += schlecht.length;
+  else console.log(`  ✓ ${mitFund.length} Funde bei Fundstücken, Summen wie in der Ökonomie`);
+}
 const regentIds = new Set(regenten.map((r: any) => r.id));
 const auftragIds = new Set(auftraege.map((a: any) => a.id));
 
@@ -416,7 +460,9 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
     for (const t of d.tausch) {
       if (!bewohner.has(t.bei)) meldeB(`oekonomie.json tausch: '${t.bei}' ist kein Bewohner-Ort`);
       kenne(`tausch bei ${t.bei}`, [...Object.keys(t.gibt), ...Object.keys(t.nimmt), ...(t.braucht ? [t.braucht] : [])]);
+      if (t.einmal !== Object.keys(t.gibt).some(g => gegenstaende.find((x: any) => x.id === g)?.einmalig)) meldeB(`oekonomie.json tausch bei ${t.bei}: 'einmal' gehört genau zu einmaliger Ware`);
       if (t.braucht && art(t.braucht) !== 'wissen') meldeB(`oekonomie.json tausch: '${t.braucht}' ist kein Wissen`);
+      if (t.nach && (!t.braucht || !existsSync(`content/auftraege/${t.nach}.json`))) meldeB(`oekonomie.json tausch: 'nach' ${t.nach} braucht einen Auftrag und ein 'braucht'`);
     }
     // D400: Brauen und Techniken.
     kenne('brauen.bossteil', [d.brauen.bossteil.getoetet, d.brauen.bossteil.gereinigt]);
@@ -432,6 +478,22 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
       kenne('brauen.beigaben', [bg.gegenstand]);
       const g = gegenstaende.find((x: any) => x.id === bg.gegenstand);
       if (g && !(g.wirkung.art === 'zutat' && g.wirkung.fuer === 'beigabe')) meldeB(`brauen.beigaben: '${bg.gegenstand}' ist keine Beigabe`);
+    }
+    // D912: Fundwaffen — Gegenstand passt zur Waffe, Auftrag und Lage gibt es.
+    for (const f of d.fundwaffen.waffen) {
+      const g = gegenstaende.find((x: any) => x.id === f.gegenstand);
+      if (!(g?.wirkung.art === 'waffe' && g.wirkung.waffe === f.waffe)) meldeB(`fundwaffen: '${f.gegenstand}' ist keine Fundwaffe '${f.waffe}'`);
+      if (f.auftrag && !existsSync(`content/auftraege/${f.auftrag}.json`)) meldeB(`fundwaffen ${f.waffe}: Auftrag '${f.auftrag}' fehlt`);
+      const bbox = f.region && existsSync(`content/regions/${f.region}.json`) && JSON.parse(readFileSync(`content/regions/${f.region}.json`, 'utf8')).bbox;
+      if (f.ort && (!bbox || f.ort[0] < bbox[0] || f.ort[0] > bbox[2] || f.ort[1] < bbox[1] || f.ort[1] > bbox[3])) meldeB(`fundwaffen ${f.waffe}: liegt nicht in '${f.region}'`);
+    }
+    // D907: Sammelstellen — nur Beigaben, bekannte Regionen, Lage in der Region.
+    const ss = Sammelstellen.safeParse(JSON.parse(readFileSync('content/sammelstellen.json', 'utf8')));
+    if (!ss.success) meldeB(`sammelstellen.json: ${ss.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+    else for (const s of ss.data.stellen) {
+      if (s.einmalig ? !d.brauen.dauersude.some(x => s.gegenstand in x.preis) : !d.brauen.beigaben.some(b => b.gegenstand === s.gegenstand)) meldeB(`sammelstellen ${s.id}: '${s.gegenstand}' passt nicht`);
+      const bbox = existsSync(`content/regions/${s.region}.json`) && JSON.parse(readFileSync(`content/regions/${s.region}.json`, 'utf8')).bbox;
+      if (!bbox || s.ort[0] < bbox[0] || s.ort[0] > bbox[2] || s.ort[1] < bbox[1] || s.ort[1] > bbox[3]) meldeB(`sammelstellen ${s.id}: liegt nicht in '${s.region}'`);
     }
     // D403: Baukasten — Schema, Preise, Zeug-Grundstücke.
     const wb = Waffenbaukasten.safeParse(JSON.parse(readFileSync('content/waffenteile.json', 'utf8')));
@@ -862,11 +924,26 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
   for (const e of enden.enden) for (const f of e.faeden)
     for (const w of f.wege) for (const b of [...w.alle, ...(w.nicht ?? [])]) pruefeBedingung(`Ende '${e.id}' in ${f.region}`, b, f.region);
   console.log(`  ✓ Enden: ${enden.enden.map(e => e.name).join(', ')} (${enden.aktiv ? 'offen' : 'hinter Schalter'})`);
+  // Verhärtete (D898): lebende Art, passende Kampfwerte, und wer an einem verborgenen Ort steht, ist der dort genannte.
+  const verhaertete = Verhaertete.parse(JSON.parse(readFileSync('content/verhaertete.json', 'utf8')));
+  for (const v of verhaertete) {
+    const r = regionen.find((x: any) => x.id === v.region), wo = `verhaertete.json '${v.id}'`;
+    if (!r?.kreaturen.includes(v.kreatur)) meldeL(`${wo}: '${v.kreatur}' lebt nicht in '${v.region}'`);
+    if (KREATUR_DER_ART[v.gegnerart] !== v.kreatur) meldeL(`${wo}: Gegnerart '${v.gegnerart}' gehört nicht zu '${v.kreatur}'`);
+    const o = r?.verborgeneOrte?.find((x: any) => x.id === v.platz);
+    if (!o && v.platz !== 'uferweg') meldeL(`${wo}: Platz '${v.platz}' gibt es nicht`);
+    if (o && (o.verhaerteter !== v.kreatur || Math.hypot((o.ort[0] - v.ort[0]) * 111_320, (o.ort[1] - v.ort[1]) * 74_900) > 30)) meldeL(`${wo}: passt nicht zum verborgenen Ort '${o.id}'`);
+  }
+  for (const art of Kleintiere.parse(JSON.parse(readFileSync('content/kleintiere.json', 'utf8'))).arten) {
+    if (!existsSync(`content/creatures/${art}.json`)) meldeL(`kleintiere.json: '${art}' gibt es nicht`);
+  }
+  const ohnePlatz = regionen.flatMap((r: any) => r.verborgeneOrte ?? []).filter((o: any) => !verhaertete.some(v => v.platz === o.id));
+  console.log(`  ✓ Verhärtete: ${verhaertete.length} Plätze${ohnePlatz.length ? `, offen: ${ohnePlatz.map((o: any) => `${o.id} (${o.verhaerteter})`).join(', ')}` : ''}`);
   // Das Stück (D809): Kennungen dürfen den normalen Bestand nicht überschreiben, jeder Verweis zeigt auf Vorhandenes.
   const stueck = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8')));
   if (fragmente.some((f: any) => stueck.fragmente.some(x => x.id === f.id)) || auftragIds.has(stueck.auftrag.id)) meldeL('der-eimer.json: Kennung doppelt vergeben');
   for (const id of [stueck.auftrag.geber, ...Object.keys(stueck.rueckkehr), ...Object.keys(stueck.plaetze)]) if (!orte.some((o: any) => o.id === id && o.region === stueck.region)) meldeL(`der-eimer.json: Ort '${id}' fehlt`);
-  for (const [id, p] of Object.entries(stueck.plaetze)) for (const platz of [p.platz, ...(p.beimWolf ? [p.beimWolf] : [])]) if (!existsSync(`content/bewohner/${id}.json`) || !JSON.parse(readFileSync(`content/bewohner/${id}.json`, 'utf8')).plaetze?.[platz]) meldeL(`der-eimer.json: Platz '${platz}' fehlt in content/bewohner/${id}.json`);
+  for (const [id, p] of Object.entries(stueck.plaetze)) for (const platz of [p.platz, ...(p.beimWolf ? [p.beimWolf] : []), ...(p.abend ? [p.abend.platz] : [])]) if (!existsSync(`content/bewohner/${id}.json`) || !JSON.parse(readFileSync(`content/bewohner/${id}.json`, 'utf8')).plaetze?.[platz]) meldeL(`der-eimer.json: Platz '${platz}' fehlt in content/bewohner/${id}.json`);
   {
     const u = stueck.uebergabe, wer = existsSync(`content/bewohner/${u.wer}.json`) ? JSON.parse(readFileSync(`content/bewohner/${u.wer}.json`, 'utf8')) : {};
     if (!wer.gespraech || !wer.plaetze?.[u.platz] || !JSON.parse(readFileSync(`content/gespraeche/${wer.gespraech}.json`, 'utf8')).knoten[u.knoten]) meldeL(`der-eimer.json: Übergabe zeigt auf '${u.wer}/${u.platz}/${u.knoten}', das gibt es nicht`);

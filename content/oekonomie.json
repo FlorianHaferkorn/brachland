@@ -71,6 +71,7 @@
     }
   },
   "flasche": {
+    "bei": "dorf-magd",
     "schlucke": {
       "start": 3,
       "max": 6,
@@ -96,7 +97,8 @@
       "nimmt": {
         "chitinspan": 5
       },
-      "braucht": "lieferbuch-esse"
+      "braucht": "lieferbuch-esse",
+      "nach": "was-am-werkstor-haengt"
     },
     {
       "bei": "dorf-schmied",
@@ -106,7 +108,8 @@
       "nimmt": {
         "chitinspan": 20,
         "federstahl": 2
-      }
+      },
+      "einmal": true
     },
     {
       "bei": "dorf-magd",
@@ -117,6 +120,7 @@
         "zunder": 1
       },
       "braucht": "zettel-harz-auf-leinen",
+      "nach": "nach-vorher-schmecken",
       "jeRast": true
     },
     {
@@ -175,6 +179,7 @@
     }
   },
   "brauen": {
+    "bei": "dorf-alte",
     "bossteil": {
       "getoetet": "mark",
       "gereinigt": "abwurf"
@@ -219,10 +224,9 @@
       },
       {
         "gegenstand": "baldrianwurzel",
-        "wirkung": "ruhige Hand: im Griff weniger verwundbar, Ausdauer erholt sich langsamer",
+        "wirkung": "ruhige Hand: im Griff nicht verwundbarer als sonst",
         "werte": {
-          "verwundbarImGriff": -0.1,
-          "ausdauerErholung": -0.1
+          "verwundbarImGriff": -0.25
         },
         "dauerSek": 300
       },
@@ -243,9 +247,25 @@
         "dauerSek": 300
       }
     ],
+    "nachheilungSek": 10,
     "beigabePlaetze": 1
   },
+  "fundwaffen": {
+    "aufhebenM": 3,
+    "waffen": [
+      { "waffe": "axt", "gegenstand": "fundwaffe-axt", "region": "oental", "ort": [47.728365, 12.083931] },
+      { "waffe": "speer", "gegenstand": "fundwaffe-speer", "auftrag": "bis-zur-kante" }
+    ]
+  },
+  "tod": {
+    "aufhebenM": 4,
+    "traegerM": 250,
+    "liegtWiederNachRasten": 3
+  },
   "erfahrung": {
+    "jeOrt": 1,
+    "jeFolgeauftrag": 1,
+    "jeRegent": 2,
     "jeLinie": 2,
     "linien": 3
   },

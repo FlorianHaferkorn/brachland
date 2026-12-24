@@ -37,6 +37,8 @@ export interface Taten {
    * Neu gefangene Tiere bleiben in `gefangen`.
    */
   gereinigt: readonly string[];
+  /** Verscheuchte Kleintiere (D904). Zählt nur bei `besiege`. */
+  vertrieben?: readonly string[];
   /** Gelesene Fragmente. */
   fragmente: readonly string[];
   /** Besiegte Regenten. */
@@ -78,8 +80,9 @@ export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
   switch (ziel.art) {
     // Der Auftrag verlangt verschiedene Vorkommen. Ein wiederholter Bericht zählt einmal.
     case 'besiege':
-      // Wer das Tier gereinigt oder aufgenommen hat, ist es ebenso los (D881). Töten ist nie Bedingung.
-      return gegenTiere(ziel.anzahl, zaehle([...new Set([...t.besiegt, ...t.gereinigt, ...t.gefangen])], ziel.kreatur), t);
+      // Wer das Tier gereinigt, aufgenommen (D881) oder verscheucht hat (D904), ist es ebenso los. Töten ist nie Bedingung.
+      return gegenTiere(ziel.anzahl,
+        zaehle([...new Set([...t.besiegt, ...t.gereinigt, ...t.gefangen, ...t.vertrieben ?? []])], ziel.kreatur), t);
     case 'reinige':
       return gegenTiere(ziel.anzahl, zaehle([...new Set(t.gereinigt)], ziel.kreatur), t);
     case 'finde': {
@@ -148,4 +151,22 @@ export function beiGeber(
     .map(a => ({ auftrag: a, lage: lage(a, staende, t), fortschritt: werteZiel(a.ziel, t) }))
     .filter(e => e.lage !== 'gesperrt' && e.lage !== 'abgeholt')
     .sort((x, y) => (rang[x.lage] ?? 9) - (rang[y.lage] ?? 9));
+}
+
+type Gespeichert = Exclude<Auftragsstand, 'unbekannt'>;
+type Auftragsbuch = { auftraege: Readonly<Record<string, Gespeichert>>; beutel: Readonly<Record<string, number>> };
+
+/** Annehmen. `null`, wenn der Auftrag schon läuft oder vorbei ist: Ein zweiter Klick setzt nichts zurück (D887). */
+export const nimmAn = (s: Pick<Auftragsbuch, 'auftraege'>, id: string): { auftraege: Record<string, Gespeichert> } | null =>
+  (s.auftraege[id] ? null : { auftraege: { ...s.auftraege, [id]: 'angenommen' } });
+
+/**
+ * Belohnung abholen, genau einmal (D887). Auch ohne Annahme: Wer das Wasser bringt, bevor er gebeten wurde, bekommt den
+ * Lohn im Gespräch trotzdem (D894). Ob das Ziel erreicht ist, prüft vorher, wer den Knopf oder die Antwort anbietet.
+ */
+export function holeAb(s: Auftragsbuch, a: Auftrag): { auftraege: Record<string, Gespeichert>; beutel: Record<string, number> } | null {
+  if (s.auftraege[a.id] === 'abgeholt') return null;
+  const beutel = { ...s.beutel };
+  for (const [id, n] of Object.entries(a.belohnung)) beutel[id] = (beutel[id] ?? 0) + n;
+  return { auftraege: { ...s.auftraege, [a.id]: 'abgeholt' }, beutel };
 }

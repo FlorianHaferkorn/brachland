@@ -5,13 +5,14 @@
  *   node tools/kleidbau.mjs vor <ordner>            Schnitt, Startlage und Körperbewegung ablegen
  *   m1-sperre.sh blender -b -P tools/kleidbau.py -- <ordner>
  *   node tools/kleidbau.mjs nach <ordner> <ziel>    Ergebnis in die Bindepose, je Teil eine Datei `<ziel>/<teil>.json.gz`
+ *   node tools/kleidbau.mjs uebertrage <teil> <von> <ziel>   Fertiges Teil einer anderen Figur auf diesen Körper ziehen (D929)
  *
  * Der Stoff fällt um die Haltung aus `Idle`: Die Falten entstehen bei hängenden Armen, so wie die Figur im Gespräch steht. Meter, vorn −z.
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
@@ -20,27 +21,28 @@ import { baueKoerper, gelenkorte } from './koerperbau.mjs';
 import { teile } from './menschkopf.mjs';
 
 /** Körper der Magd: 45 Jahre liegen auf MPFBs Reihe zwischen jung (25) und alt (90) bei 0,31. Ein Viertel kräftiger als der Durchschnitt. */
-const koerperform = (ALT, FUELLE) => ({ formen: [['young', 1 - ALT], ['old', ALT]].flatMap(([a, t]) => [[`macrodetails/caucasian-female-${a}`, t], [`macrodetails/universal-female-${a}-averagemuscle-averageweight`, t * (1 - FUELLE)], [`macrodetails/universal-female-${a}-averagemuscle-maxweight`, t * FUELLE]]) });
+export const koerperform = (ALT, FUELLE, art = 'female') => ({ formen: [['young', 1 - ALT], ['old', ALT]].flatMap(([a, t]) => [[`macrodetails/caucasian-${art}-${a}`, t], [`macrodetails/universal-${art}-${a}-averagemuscle-averageweight`, t * (1 - FUELLE)], [`macrodetails/universal-${art}-${a}-averagemuscle-maxweight`, t * FUELLE]]) });
 export const MAGDKOERPER = koerperform(.31, .25), GAENGERKOERPER = koerperform(.16, .08); // Brachgängerin: Mitte dreissig, drahtig
 export const TAILLE = 1.085, BILDER = 24;
 const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const sub = (a, b) => a.map((v, k) => v - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], eins = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 const kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-export async function ladeSkelett() {
+/** `datei`: anderes Skelett mit denselben Gelenknamen (D929). Dessen Bindematrizen tragen die Stauchung der Netze, die Ruhelage kommt darum aus den Gelenken selbst. */
+export async function ladeSkelett(datei) {
   await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
-  const basis = (await io.read('assets/referenz/brachgaengerin.glb')).getRoot(), clips = (await io.read('public/figuren/held/held-clips.glb')).getRoot(), haut = basis.listSkins()[0], gelenke = haut.listJoints();
+  const basis = (await io.read(datei ?? 'assets/referenz/brachgaengerin.glb')).getRoot(), clips = (await io.read('public/figuren/held/held-clips.glb')).getRoot(), haut = basis.listSkins()[0], gelenke = haut.listJoints();
   const eltern = new Map(); for (const n of basis.listNodes()) for (const k of n.listChildren()) eltern.set(k, n);
-  const invers = gelenke.map((_, i) => new THREE.Matrix4().fromArray(haut.getInverseBindMatrices().getElement(i, []))), nr = new Map(gelenke.map((g, i) => [g.getName(), i]));
+  const invers = gelenke.map((g, i) => datei ? new THREE.Matrix4().fromArray(g.getWorldMatrix()).invert() : new THREE.Matrix4().fromArray(haut.getInverseBindMatrices().getElement(i, []))), nr = new Map(gelenke.map((g, i) => [g.getName(), i]));
   /** Bewegung jedes Gelenks gegen die Bindepose: `anteil` 0 = Bindepose, 1 = Clip zur Zeit 0. */
   function haltung(clip, anteil) {
     const lokal = gelenke.map(g => ({ t: new THREE.Vector3(...g.getTranslation()), r: new THREE.Quaternion(...g.getRotation()), s: new THREE.Vector3(...g.getScale()) })), a = clips.listAnimations().find(x => x.getName() === clip); assert(a, clip);
-    for (const k of a.listChannels()) { const o = lokal[nr.get(k.getTargetNode().getName())]; if (!o) continue; const e = k.getSampler().getOutput().getElement(0, []); if (k.getTargetPath() === 'rotation') o.r.slerp(new THREE.Quaternion(...e), anteil); if (k.getTargetPath() === 'translation') o.t.lerp(new THREE.Vector3(...e), anteil); }
+    for (const k of a.listChannels()) { const o = lokal[nr.get(k.getTargetNode().getName())]; if (!o) continue; const e = k.getSampler().getOutput().getElement(0, []); if (k.getTargetPath() === 'rotation') o.r.slerp(new THREE.Quaternion(...e), anteil); if (!datei && k.getTargetPath() === 'translation') o.t.lerp(new THREE.Vector3(...e), anteil); }
     const welt = []; const w = i => welt[i] ??= (() => { const m = new THREE.Matrix4().compose(lokal[i].t, lokal[i].r, lokal[i].s), p = nr.get(eltern.get(gelenke[i])?.getName()); return p === undefined ? m : w(p).clone().multiply(m); })();
     return gelenke.map((_, i) => w(i).clone().multiply(invers[i]));
   }
   const ruhe = haltung('Idle', 0), zurueck = ruhe[0].clone().invert(); ruhe.forEach((m, i) => zurueck.clone().multiply(m).elements.forEach((v, k) => assert(Math.abs(v - (k % 5 ? 0 : 1)) < 2e-3, `Bindepose ${gelenke[i].getName()} ${k} ${v}`)));
-  return { orte: gelenkorte(haut), nr, haltung: (clip, anteil) => haltung(clip, anteil).map(m => zurueck.clone().multiply(m)) };
+  return { orte: datei ? new Map(gelenke.map(g => [g.getName(), g.getWorldTranslation()])) : gelenkorte(haut), nr, haltung: (clip, anteil) => haltung(clip, anteil).map(m => zurueck.clone().multiply(m)) };
 }
 export const mische = (g, bilder, nr) => { const e = new Array(16).fill(0); for (const [b, w] of g) bilder[nr.get(b)].elements.forEach((v, k) => { e[k] += v * w; }); return new THREE.Matrix4().fromArray(e); };
 
@@ -97,10 +99,12 @@ function jacke(t) {
 }
 
 /** Einmal glatt unterteilt, Gewichte und Bildkarte aus den Ecken der alten Fläche. */
-function verfeinere(k, P) {
+/** `masche`: neue Ecken mischen nur die Gewichte ihrer Masche. Die Suche im Raum greift am Innenbein auf das andere Bein über; Magd und Brachgängerin sind noch mit ihr gerechnet. */
+function verfeinere(k, P, masche = false) {
   const t = teile(k.F, P), nah = raster(P, .05), mitte = (...q) => [0, 1].map(a => q.reduce((s, e) => s + e[a], 0) / q.length), karte = [];
   assert.equal(t.F.length, 4 * k.F.length); k.karte.forEach((q, f) => { const m = mitte(...q); q.forEach((e, j) => { // Das Teilviereck j liegt an der Ecke j; seine Ecken folgen der Reihenfolge von `teile`.
     const alt = t.F[4 * f + j], orte = new Map([[0, e], [1, mitte(e, q[(j + 1) % 4])], [2, m], [3, mitte(q[(j + 3) % 4], e)]]); assert.equal(alt.length, 4); karte.push([0, 1, 2, 3].map(n => orte.get(n))); }); });
+  if (masche) { const G = [], misch = (...e) => gewichte(e.map(i => [0, i]), k.G); k.F.forEach((q, f) => q.forEach((e, j) => { const [a, b, c, d] = t.F[4 * f + j]; G[a] = k.G[e]; G[b] ??= misch(e, q[(j + 1) % 4]); G[c] ??= misch(...q); G[d] ??= misch(q[(j + 3) % 4], e); })); assert(t.X.every((_, i) => G[i])); return { F: t.F, P: t.X.map(p => p.map(v => Math.round(v * 1e5) / 1e5)), G, karte }; }
   return { F: t.F, P: t.X.map(p => p.map(v => Math.round(v * 1e5) / 1e5)), G: t.X.map(p => gewichte(nah(p, 5), k.G)), karte };
 }
 
@@ -125,20 +129,41 @@ function schuerze(t, jacke) {
 }
 
 if (process.argv[1]?.endsWith('kleidbau.mjs')) (async () => { // Nicht am Modulende warten: `gaengerschnitt.mjs` lädt diese Datei ihrerseits.
-  const [, , art, ordner, ziel] = process.argv, s = await ladeSkelett(), GAENGER = process.env.FIGUR === 'brachgaengerin', t = traeger(s.orte, GAENGER ? GAENGERKOERPER : MAGDKOERPER), teileliste = {}; let fallkoerper = t;
+  const [, , art, ordner, ziel] = process.argv, GAENGER = process.env.FIGUR === 'brachgaengerin', plan = GAENGER || !process.env.FIGUR || process.env.FIGUR === 'magd' ? null : (await import('./bewohnerschnitt.mjs')).BEWOHNER[process.env.FIGUR]; assert(plan !== undefined, 'Unbekannte Figur ' + process.env.FIGUR);
+  const s = await ladeSkelett(plan?.skelett), t = traeger(s.orte, plan?.koerper ?? (GAENGER ? GAENGERKOERPER : MAGDKOERPER)), teileliste = {}; let fallkoerper = t;
+  if (plan) { const b = await import('./bewohnerschnitt.mjs'); t.mass = b.masse(s.orte); t.G = b.trenneBeine(t.P, t.G, t.mass); fallkoerper = b.fallkoerper(t); Object.assign(teileliste, plan.baue(t)); } else
   if (GAENGER) { const { feldjacke, haengekoerper, kapuze, schultertuch } = await import('./gaengerschnitt.mjs'); fallkoerper = haengekoerper(t); teileliste.feldjacke = feldjacke(t); teileliste.schultertuch = schultertuch(teileliste.feldjacke); teileliste.kapuze = kapuze(teileliste.feldjacke); } else { teileliste.jacke = jacke(t); teileliste.schuerze = schuerze(t, teileliste.jacke); }
-  const bilder = Array.from({ length: BILDER }, (_, i) => s.haltung('Idle', stufe(0, BILDER - 1, i) * .92));
+  // D929: Mit 24 Bildern bewegt sich der Körper bis 42 mm je Bild. Bei den Bewohnern schlug das rechte Bein so durch die Hose, der Arm durch den Ärmel.
+  const B = plan ? 48 : BILDER, bilder = Array.from({ length: B }, (_, i) => s.haltung('Idle', stufe(0, B - 1, i) * +(process.env.SENKEN ?? plan?.senken ?? .92))); // `senken`: wie weit die Arme sinken, 1 = ganz
+  /** Die Vorgabe steckt an Schritt und Achsel bis 12 mm im Körper, dort verfängt sich der Stoff. Je Ecke rückt sie 5 mm vor die Haut, am Anfang und am Ende gemessen, dazwischen gemischt. */
+  const vorDieHaut = (o, n) => {
+    const K = bilder.map((b, f) => f && f < B - 1 ? null : fallkoerper.P.map((p, i) => new THREE.Vector3(...p).applyMatrix4(mische(fallkoerper.G[i], b, s.nr)).toArray())), weg = [0, B - 1].map(f => { const N = normalen(t.F, K[f]), nah = raster(K[f]); return Array.from({ length: n }, (_, i) => { const a = [0, 1, 2].map(k => o[3 * (f * n + i) + k]); let p = a; for (let r = 0; r < 4; r++) { const [d, c] = nah(p, 1)[0], h = p.reduce((x, v, k) => x + (v - K[f][c][k]) * N[c][k], 0); if (d < .05 && h < .005) p = p.map((v, k) => v + N[c][k] * (.005 - h)); } return p.map((v, k) => v - a[k]); }); });
+    for (let f = 0; f < B; f++) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o[3 * (f * n + i) + k] += weg[0][i][k] * (1 - f / (B - 1)) + weg[1][i][k] * f / (B - 1);
+  };
   if (art === 'vor') {
-    mkdirSync(ordner, { recursive: true }); const lage = (P, G) => { const o = new Float32Array(BILDER * P.length * 3); bilder.forEach((b, f) => P.forEach((p, i) => { const v = new THREE.Vector3(...p).applyMatrix4(mische(G[i], b, s.nr)); o.set([v.x, v.y, v.z], 3 * (f * P.length + i)); })); return Buffer.from(o.buffer); };
+    mkdirSync(ordner, { recursive: true }); const lage = (P, G) => { const o = new Float32Array(B * P.length * 3); bilder.forEach((b, f) => P.forEach((p, i) => { const v = new THREE.Vector3(...p).applyMatrix4(mische(G[i], b, s.nr)); o.set([v.x, v.y, v.z], 3 * (f * P.length + i)); })); return Buffer.from(o.buffer); };
     // Unter der Schürze steckt eine Hose: Beine 13 mm stärker.
-    writeFileSync(join(ordner, 'koerper.f32'), lage(fallkoerper.P.map((p, i) => p.map((v, k) => v + .013 * stufe(.97, .88, p[1]) * (Math.abs(p[0]) < .25 ? t.N[i][k] : 0))), fallkoerper.G)); writeFileSync(join(ordner, 'koerper.json'), JSON.stringify({ bilder: BILDER, F: t.F, z: t.P.length }));
-    for (const [name, k] of Object.entries(teileliste)) { writeFileSync(join(ordner, name + '.f32'), lage(k.start, k.G)); writeFileSync(join(ordner, name + '.json'), JSON.stringify({ F: k.F, z: k.start.length, schnitt: k.schnitt, halt: k.halt })); console.log(name, k.start.length, 'Ecken', k.F.length, 'Flächen', k.halt.filter(h => h > .5).length, 'gehalten'); }
+    writeFileSync(join(ordner, 'koerper.f32'), lage(fallkoerper.P.map((p, i) => p.map((v, k) => v + (plan ? 0 : .013) * stufe(.97, .88, p[1]) * (i < t.P.length && Math.abs(p[0]) < .25 ? t.N[i][k] : 0))), fallkoerper.G)); writeFileSync(join(ordner, 'koerper.json'), JSON.stringify({ bilder: B, F: fallkoerper.F ?? t.F, z: fallkoerper.P.length, ...(plan ? { guete: 10, kontakt: 4, dauer: 96 } : {}) }));
+    for (const [name, k] of Object.entries(teileliste)) { const roh = lage(k.start, k.G); if (plan) vorDieHaut(new Float32Array(roh.buffer), k.start.length); writeFileSync(join(ordner, name + '.f32'), roh); writeFileSync(join(ordner, name + '.json'), JSON.stringify({ F: k.F, z: k.start.length, schnitt: k.schnitt, halt: k.halt })); { // Eine verkehrte Fläche zieht das Teil darüber in dieses hinein (Rock und Strickjacke der Alten).
+      let aus = 0, g = 0; if (plan) for (const q of k.F) { const [a, b, c] = q.map(i => k.start[i]), m = [0, 1, 2].map(i => (a[i] + b[i] + c[i]) / 3); if (Math.abs(m[0]) > .17 || m[1] < .92 || m[1] > 1.3) continue; g++; const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]); if ((u[1] * w[2] - u[2] * w[1]) * m[0] + (u[0] * w[1] - u[1] * w[0]) * (m[2] - .018) > 0) aus++; }
+      assert(!g || aus > .9 * g, `${name}: nur ${aus} von ${g} Flächen zeigen nach aussen`); }
+      console.log(name, k.start.length, 'Ecken', k.F.length, 'Flächen', k.halt.filter(h => h > .5).length, 'gehalten'); }
   } else if (art === 'nach') {
     mkdirSync(ziel, { recursive: true }); for (const [name, k] of Object.entries(teileliste)) {
       const roh = readFileSync(join(ordner, name + '-aus.f32')), P = new Float32Array(roh.buffer, roh.byteOffset, roh.length / 4); assert.equal(P.length, 3 * k.start.length, name);
       let ruhe = k.G.map((g, i) => new THREE.Vector3(P[3 * i], P[3 * i + 1], P[3 * i + 2]).applyMatrix4(mische(g, bilder.at(-1), s.nr).invert()).toArray().map(v => Math.round(v * 1e5) / 1e5));
-      if (name !== 'schuerze') Object.assign(k, verfeinere(k, ruhe)), ruhe = k.P;
+      if (name !== 'schuerze') Object.assign(k, verfeinere(k, ruhe, !!plan)), ruhe = k.P;
+      if (existsSync(join(ordner, name + '-fein.f32'))) { // Der zweite Gang von `stofffall.mjs` hat die geteilten Flächen selbst fallen lassen.
+        const b = readFileSync(join(ordner, name + '-fein.f32')), Q = new Float32Array(b.buffer, b.byteOffset, b.length / 4); assert.equal(Q.length, 3 * ruhe.length, name + ' fein');
+        ruhe = k.G.map((g, i) => new THREE.Vector3(Q[3 * i], Q[3 * i + 1], Q[3 * i + 2]).applyMatrix4(mische(g, bilder.at(-1), s.nr).invert()).toArray().map(v => Math.round(v * 1e5) / 1e5)); }
       const aus = gzipSync(JSON.stringify({ P: ruhe, F: k.F, G: k.G.map(g => g.map(([b, w]) => [b, Math.round(w * 1e4) / 1e4])), karte: k.karte.map(q => q.map(e => e.map(v => Math.round(v * 1e4) / 1e4))) }), { level: 9 }); writeFileSync(join(ziel, name + '.json.gz'), aus); console.log(name, ruhe.length, 'Ecken', (aus.length / 1024).toFixed(0), 'KB');
     }
-  } else throw new Error('vor oder nach');
+  } else if (art === 'uebertrage') { // D929: `uebertrage <teil> <von> <ziel>`: Ein gefallenes Teil einer anderen Figur auf diesen Körper ziehen, gespiegelt, damit die Falten nicht gleich sitzen. Beide Körper haben dieselbe Eckenfolge.
+    const [, , , teil, von, wohin] = process.argv, b = await import('./bewohnerschnitt.mjs'), q = b.BEWOHNER[von], a = traeger((await ladeSkelett(q.skelett)).orte, q.koerper); assert.equal(a.P.length, t.P.length);
+    const h = JSON.parse(gunzipSync(readFileSync(`assets/kleid/${von}/${teil}.json.gz`))), nah = raster(a.P), hier = raster(t.P), seite = n => n.replace(/_([lr])$/, (_, s) => s === 'l' ? '_r' : '_l');
+    const P = h.P.map(p => { let g = 0; const d = [0, 0, 0]; for (const [w, i] of nah(p, 32)) { const e = Math.exp(-((w / .035) ** 2)) + 1e-9; g += e; for (let k = 0; k < 3; k++) d[k] += e * (t.P[i][k] - a.P[i][k]); } let o = p.map((v, k) => v + d[k] / g); o[0] *= -1;
+      for (let r = 0; r < 4; r++) { const [w, c] = hier(o, 1)[0], tief = o.reduce((s, v, k) => s + (v - t.P[c][k]) * t.N[c][k], 0); if (w < .05 && tief < .005) o = o.map((v, k) => v + t.N[c][k] * (.005 - tief)); } return o.map(v => Math.round(v * 1e5) / 1e5); });
+    // Bildkarte wie in `beinkleid`: Rumpf um 0, linkes Bein um 5, rechtes um 3.
+    writeFileSync(join(wohin, teil + '.json.gz'), gzipSync(JSON.stringify({ P, F: h.F.map(f => [...f].reverse()), G: h.G.map(g => g.map(([n, w]) => [seite(n), w])), karte: h.karte.map(f => [...f].reverse().map(([u, v]) => [Math.abs(u) > 2 ? 8 - u : -u, v])) }), { level: 9 })); console.log(teil, 'von', von, P.length, 'Ecken');
+  } else throw new Error('vor, nach oder uebertrage');
 })();

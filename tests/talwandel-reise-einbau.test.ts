@@ -27,7 +27,7 @@ import * as Wiederaufnahme from '../src/spiel/wiederaufnahme.js';
 import { Aufwachwahl } from '../src/ui/aufwachbedienung.js';
 import { RegentenEingabe, regentenAktionen } from '../src/ui/regentenEingabe.js';
 import { entpackeWelt } from '../src/world/osm.js';
-import { beiGeber, werteZiel } from '../src/spiel/auftraege.js';
+import { beiGeber, holeAb, nimmAn, werteZiel } from '../src/spiel/auftraege.js';
 import { fahlmoosNordhangweg } from '../src/spiel/fahlmoos-wegtext.js';
 import { fahlmoosKapitelweg } from '../src/spiel/fahlmoos-kapitelweg.js';
 import { sichtbaresReiseangebot, type Reiseangebot } from '../src/ui/reiseEingabe.js';
@@ -140,6 +140,7 @@ const aufrufer = ts.transpileModule(`
     const standRef = useRef(stand);
     standRef.current = stand;
     const spielerRef = useRef(null), spielerSprung = useRef(null);
+    const liegenRef = { current: null };
     const [ortOffen, setOrtOffen] = useState(null);
     const schliesseOrtsfenster = () => setOrtOffen(null);
     const regentenvorbereitung = false, setRegentenvorbereitung = () => {}, beimRegenten = () => true;
@@ -288,7 +289,7 @@ async function profil(mitAltemStand = false, fremdeZuflucht = false, startstand 
       ORTE: new Map([[saal.id, saal], [torfstadel.id, torfstadel], [hinterauer.id, hinterauer]]), REGENTEN: new Map([[regent.id, regent]]),
       MESSADRESSE: false, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, ABSETZEN: undefined, ORTSPARAMETER: new URLSearchParams(location.search), LEERER_STAND,
       seitennavigation, ablage, location, sessionStorage, URL, URLSearchParams, console, performance, nachbarAn,
-      REGIONEN: regionen, AUFTRAEGE: moorauftraege, GEGENSTAENDE: proben,
+      REGIONEN: regionen, holeAb, nimmAn, AUFTRAEGE: moorauftraege, GEGENSTAENDE: proben,
       schliesseOrtsfenster: () => {}, lehrbeginn: () => undefined, setzeHeldWahl: () => {}, aktiverPlatz: () => 1,
       spielplatz: { hatLesbareWahl: () => true, schreibe: (auftrag: (platz: 1) => Promise<unknown>) => auftrag(1) }, platzbasis: new Map(), fremderStand: () => false, letzterLadeversuch: 0, hatEinstiegGeprueft: false,
       fremdeSchreibung: Symbol('Fixture-Platzkonflikt'),
@@ -577,7 +578,7 @@ for (const wehrwahl of ['unentschieden', 'sieg', 'reinigen'] as const) {
       match(kartenhinweis(nordstand, [-113.77, -1875.76])?.text ?? '', /Kirche am Nordhang/);
       const amMolch = kartenhinweis(nordstand, [-366.29, -1854.65])?.text ?? '';
       match(amMolch, /nordwestlich der Kirche.*1\/2/);
-      doesNotMatch(amMolch, /Geht im Œntal vom Nordrand/);
+      doesNotMatch(amMolch, /(Geht|Halten Sie sich) im Œntal vom Nordrand/);
       strictEqual(kartenhinweis(nordstand, [662, -694]), undefined);
       const gereinigt = vermerkeBegegnung({
         ...nordstand, gereinigt: [...nordstand.gereinigt, nordmolch.id],

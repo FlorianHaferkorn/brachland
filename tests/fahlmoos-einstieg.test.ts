@@ -35,7 +35,7 @@ test('Die bestätigte Südanreise zu den unbekannten Orten nennt einen realen Ra
   const hinweis = fahlmoosAnkunftshinweis(von, fahlmoos.id, ['terrasse-saal']);
   assert.ok(hinweis);
   assert.ok(hinweis.includes(torfstadel.name));
-  assert.match(hinweis, /Straße.*westwärts.*Wirtschaftsweg nach Norden.*Gabel den nördlichen Ast.*Nordwesten.*rasten/);
+  assert.match(hinweis, /Straße.*nach Westen.*Wirtschaftsweg nach Norden.*Gabel.*den nördlichen Ast.*Nordwesten.*rasten/);
   assert.equal(fahlmoosAnkunftshinweis(fahlmoos.id, von, []), undefined);
   assert.equal(fahlmoosAnkunftshinweis(fahlmoos.id, fahlmoos.id, []), undefined);
   assert.equal(fahlmoosAnkunftshinweis('nebelmark', fahlmoos.id, []), undefined);
@@ -45,7 +45,7 @@ test('Die bestätigte Südanreise zu den unbekannten Orten nennt einen realen Ra
 });
 
 test('Die Rast ist vom kartierten Weg erreichbar und nennt die Torfstecherin', () => {
-  assert.match(torfstadel.text, /nordwärts.*nordöstlich.*Torfhütte am Wirtschaftsweg.*Hinterauer/);
+  assert.match(torfstadel.text, /Norden.*rechts.*Torfhütte am Wirtschaftsweg.*Hinterauer/);
   assert.ok(hinterauer.ort[0] > torfstadel.ort[0] && hinterauer.ort[1] > torfstadel.ort[1]);
   const datei = new URL('../public/world/fahlmoos.json', import.meta.url);
   const welt = entpackeWelt(JSON.parse(readFileSync(datei, 'utf8')).welt);
@@ -91,7 +91,7 @@ test('Die Rast ist vom kartierten Weg erreichbar und nennt die Torfstecherin', (
 test('Hinterauer schickt zum Aushang und erkennt ein früher gelesenes Fragment nach dem Annehmen an', () => {
   assert.equal(karte.geber, hinterauer.id);
   assert.deepEqual(karte.ziel, { art: 'finde', fragment: hochrunst.id });
-  assert.match(karte.text, /nordwestlich zur Diensthütte Hochrunst.*offenen Türflügel.*Lesen Sie/);
+  assert.match(karte.text, /offenen Türflügel.*Lesen Sie.*Norden.*links hinüber zur Diensthütte Hochrunst/);
   assert.equal(hochrunst.leseabstandAmBauwerk, 1.75);
   const alle = [karte, gelege, brut];
   const anzeigen = (staende: Record<string, Auftragsstand>, fragmente: string[]) =>
@@ -105,7 +105,7 @@ test('Hinterauer schickt zum Aushang und erkennt ein früher gelesenes Fragment 
 
 test('Ein früher Sieg liegt vor, während gegebene Kulturen weiter einzeln abgeholt werden', () => {
   assert.deepEqual(brut.ziel, { art: 'regent', regent: brutmutter.id });
-  assert.match(brut.text, /westwärts.*Gräben.*südwärts.*Brutmutter.*Sieg.*zurück/);
+  assert.match(brut.text, /Brutmutter.*Westen.*Gräben.*Süden.*Moor.*mit ihr fertig sind, kommen Sie wieder zu mir/);
   assert.deepEqual(brut.belohnung, { torfkern: 1 });
   assert.deepEqual([...brutmutter.reinkulturen].sort(),
     [...Object.keys(karte.belohnung), ...Object.keys(gelege.belohnung), ...Object.keys(brut.belohnung)].sort());

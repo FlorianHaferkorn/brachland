@@ -29,7 +29,14 @@ test('Der Schnitt sitzt einmal im Shader, der alte Eingriff läuft weiter', () =
   const { sh, material, alt } = aufbau();
   equal(sh.fragmentShader.match(/uKampfsicht > 0\.001/g)?.length, 1);
   match(sh.fragmentShader, /#include <clipping_planes_fragment>\s+if \(uKampfsicht/);
-  equal(alt(), 1); match(material.customProgramCacheKey(), /-kampfsicht-1$/);
+  equal(alt(), 1); match(material.customProgramCacheKey(), /-kampfsicht-5$/);
+});
+test('Bodenpflanzen gehen nur vor dem Auge weg, das Mauerinnere früher als die Schauseite (D947)', () => {
+  const pflanze = new T.MeshStandardMaterial(); mitKampfsicht(pflanze, true);
+  const sh = { vertexShader: '', fragmentShader: T.ShaderLib.standard.fragmentShader, uniforms: {} } as unknown as Parameters<T.Material['onBeforeCompile']>[0]; pflanze.onBeforeCompile(sh, gl);
+  match(sh.fragmentShader, /^#define KAMPFSICHT_NUR_AUGE\n/); match(pflanze.customProgramCacheKey(), /-kampfsicht-5a$/);
+  const fest = aufbau().sh.fragmentShader; ok(!/#define KAMPFSICHT_NUR_AUGE/.test(fest));
+  match(fest, /#ifndef USE_ALPHATEST\s+if \(!gl_FrontFacing\) ksWeit -= 2\.500;/);
 });
 test('Nur die Spielkamera im Kampf', () => {
   const { kamera, zeichne } = aufbau();

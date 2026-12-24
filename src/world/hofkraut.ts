@@ -7,10 +7,11 @@
  * Der Grasteppich liest denselben Bestand und tritt unter dem Kraut zurück. Lage je Meterzelle aus dem Seed.
  */
 import type { Biom } from './osm.js';
+import { HAUSAUSBAU_AN } from './echt.js';
 import { haeufung } from './streukarten.js';
 
 /** Bis hier steht Kraut; ab 80 % davon schrumpft es zum Rand hin. */
-export const KRAUT_WEIT = 18;
+export const KRAUT_WEIT = HAUSAUSBAU_AN ? 22 : 18;
 /** Bis hier das volle Netz, dahinter die Fernstufe. */
 export const KRAUT_NAH = 6;
 export const KRAUTARTEN = ['nessel_a', 'nessel_b', 'kraut_a', 'kraut_b'] as const;
@@ -30,7 +31,8 @@ const weich = (a: number, b: number, v: number) => { const t = Math.min(1, Math.
 
 /** Dichte des Krautherds 0 bis 1. Zur Wand hin nimmt sie zu, unter dem Dachüberstand bleibt es trocken. */
 export function krautbestand(x: number, z: number, wand: number): number {
-  const naehrstoff = .16 * (1 - weich(1.5, 7, wand));
+  // D759: Der Streifen unter der Traufe wird nie gemäht und bekommt das Dachwasser; dort schließt sich das Kraut.
+  const naehrstoff = .16 * (1 - weich(1.5, 7, wand)) + (HAUSAUSBAU_AN ? .13 * (1 - weich(1.0, 1.9, wand)) : 0);
   return weich(.47, .62, .7 * haeufung(x - 84.54, z - 237.18, 6.5) + .3 * haeufung(x - 12.7, z + 48.1, 2.1) + naehrstoff)
     * weich(.5, 1.2, wand);
 }
@@ -39,6 +41,10 @@ export function krautbestand(x: number, z: number, wand: number): number {
 export function offeneErde(x: number, z: number): number {
   return weich(.60, .80, .75 * haeufung(x - 205.1, z + 96.4, 8) + .25 * haeufung(x + 9.2, z - 77.7, 1.7));
 }
+
+/** D759: Auch am bewohnten Haus mäht niemand bis an die Wand; dort bleibt ein Saum stehen. */
+export const krautaufgabe = (aufgabe: number, wand: number): number =>
+  HAUSAUSBAU_AN ? Math.max(aufgabe, .72 * (1 - weich(1.7, 3.4, wand))) : aufgabe;
 
 function zellHash(ix: number, iz: number): number {
   let h = (ix * 73856093) ^ (iz * 19349663) ^ (747 * 83492791);
@@ -54,7 +60,7 @@ export function krautInZelle(ix: number, iz: number, ort: Krautstandort): Krautp
   if (ort.biom(x, z) !== 'siedlung') return null;
   const wand = ort.wandabstand(x, z);
   if (wand < .5) return null;
-  const bestand = krautbestand(x, z, wand) * ort.aufgabe(x, z);
+  const bestand = krautbestand(x, z, wand) * krautaufgabe(ort.aufgabe(x, z), wand);
   if (los > bestand * .75 || ort.belegt(x, z)) return null;
   // Im Kern des Herds stehen Nesseln, am Rand das niedrige Blattkraut.
   const nessel = wahl < bestand * .45;

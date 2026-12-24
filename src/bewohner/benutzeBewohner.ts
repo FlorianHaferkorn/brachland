@@ -13,10 +13,10 @@ import { erwartetSpieler, stehtBeimWolf, stueckausgang, uebergabeziel, wolfUnter
 import type { Spielstand } from '../spiel/spielstand.js';
 import type { Augenblick } from './bedingungen.js';
 import { bemerkung } from './bemerkungen.js';
-import { baueGeleitgang, Standgang } from './fuehrung.js';
+import { Abendgang, baueGeleitgang, Standgang } from './fuehrung.js';
 import { BEWOHNER_AN, LAGE, Tagesgang, type Gang } from './gang.js';
 import { hoere, merke, mitBewohner, vonBewohner } from './gedaechtnis.js';
-import { antworte, beende, beginne, type Gespraechslauf, type Schritt } from './gespraech.js';
+import { antworte, beende, beginne, hatAnliegen, type Gespraechslauf, type Schritt } from './gespraech.js';
 import type { Aufenthalt, Punkt } from './tageslauf.js';
 import { Spieluhr } from './uhr.js';
 
@@ -119,8 +119,10 @@ export function benutzeBewohner(p: {
 
   /** Ansprechen. Falsch, wenn dieser Ort kein Gespräch hat — dann gilt das alte Ortsfenster. */
   const sprichAn = useCallback((id: string): boolean => {
-    const d = BEWOHNER_AN ? GESPRAECHE.get(BEWOHNER.get(id)?.gespraech ?? '') : undefined;
-    if (!d) return false;
+    const b = BEWOHNER_AN ? BEWOHNER.get(id) : undefined, d = GESPRAECHE.get(b?.gespraech ?? '');
+    if (!b || !d) return false;
+    // D919: Sonst wären seine übrigen Aufträge, Tausch und Schmiede nicht mehr erreichbar.
+    if (b.fenster && (STUECK || !hatAnliegen(d, augenblick(id)))) return false;
     setSatz(null);
     setze(id, ORTE.get(BEWOHNER.get(id)!.ort)?.name ?? id, beginne(d, augenblick(id)));
     return true;
@@ -145,7 +147,7 @@ export function benutzeBewohner(p: {
       if (b.ablaeufe.length && ORTE.get(b.ort)?.region === p.region) m.set(b.ort, new Tagesgang(b, UHR, p.meter, () => augenblick(b.id)));
     }
     // Im Stück stehen die anderen am Bach. Kommt der Gereinigte nach, treten sie an ihn heran (D868).
-    if (STUECK && p.meter && STUECK.region === p.region) for (const [id, { platz, beimWolf }] of Object.entries(STUECK.plaetze)) {
+    if (STUECK && p.meter && STUECK.region === p.region) for (const [id, { platz, beimWolf, abend }] of Object.entries(STUECK.plaetze)) {
       const b = BEWOHNER.get(id);
       if (!b || m.has(id)) continue;
       const stueck = STUECK, wo = (name: string, tritt: number) => {
@@ -153,10 +155,11 @@ export function benutzeBewohner(p: {
         return { ort: p.meter!(ort), drehung: blick * Math.PI / 180, platz: name, tritt };
       };
       const sonst = wo(platz, 1), beim = beimWolf && wo(beimWolf, 1);
-      m.set(id, new Standgang(() => {
+      const wohin = () => {
         const { standRef, mulde } = jetzt.current, s = standRef.current;
         return beim && s && stehtBeimWolf(stueck, s, mulde.verlassen, id, weichtVor(stueck, s, UHR.stand), UHR.stand) ? beim : sonst;
-      }, m.size * 9));
+      }, stand = new Standgang(wohin, m.size * 9);
+      m.set(id, abend ? new Abendgang(b, abend, UHR, p.meter, () => wohin().platz, stand) : stand);
     }
     return m;
   }, [p.meter, p.region, augenblick]);
@@ -175,7 +178,7 @@ export function benutzeBewohner(p: {
       ruht: () => offenRef.current !== null || (jetzt.current.still && !jetzt.current.imKampf),
       bereit: () => {
         const s = jetzt.current.standRef.current, m = vonBewohner(s?.bewohner, g.wer).merker;
-        if (!s || m[MITGEGANGEN] !== undefined) return false;
+        if (!s || m[MITGEGANGEN] !== undefined || gaenge.get(g.wer)?.heim?.(performance.now())) return false;
         if (g.nachMerker) return m[g.nachMerker] !== undefined && UHR.stand - m[g.nachMerker] < ZUSAGE;
         return !!STUECK && s.auftraege[STUECK.auftrag.id] === 'angenommen' && !stueckausgang(STUECK, s);
       },
@@ -186,11 +189,11 @@ export function benutzeBewohner(p: {
       },
     })]));
     const wer = new Set([...je.keys(), ...(STUECK ? [STUECK.uebergabe.wer] : [])]);
-    // Bis zur Übergabe bleibt sie mit den Eimern am Bach, nur nachts ist sie im Haus.
+    // Bis zur Übergabe bleibt sie mit den Eimern am Bach. Abends geht sie ihren gewohnten Weg ins Haus (D876).
     const u = STUECK?.uebergabe, platz = u && BEWOHNER.get(u.wer)?.plaetze[u.platz];
     const warte = (ms: number): Aufenthalt | undefined => {
       const { standRef, mulde } = jetzt.current, s = standRef.current;
-      if (!STUECK || !u || !platz || !s || !erwartetSpieler(STUECK, s, mulde.verlassen) || gaenge.get(u.wer)?.jetzt(ms).tut === 'drinnen') return undefined;
+      if (!STUECK || !u || !platz || !s || !erwartetSpieler(STUECK, s, mulde.verlassen) || gaenge.get(u.wer)?.heim?.(ms)) return undefined;
       const [x, z] = meter(platz.ort), wolf = LAGE.tiere.get(STUECK.wolf.id);
       const da: Aufenthalt = { x, z, drehung: platz.blick * Math.PI / 180, tut: 'schoepfen', last: 'leer', platz: u.platz, tempo: 1.2 };
       // Kommt der Wolf den Weg herunter, sieht sie ihm entgegen, auch am Spieler vorbei (D872). Die Eimer bleiben stehen.

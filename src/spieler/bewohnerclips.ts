@@ -33,6 +33,8 @@ export function bewohnerClips(bank: THREE.AnimationClip[], eigene: THREE.Animati
   return [...lose, ...eigene, ...tragend];
 }
 
+/** Seitlicher Abstand des linken abgestellten Eimers in Metern, wenn jemand mit eigenen Bewegungen daneben hockt: Bei 34 cm steckte die Schürze der Magd 6 cm tief darin (D928). */
+export const EIMER_LINKS = .42;
 /** Wie weit der rechte Eimer beim Schöpfen an der Hand hängt (0 = steht am Boden, 1 = in der Hand), nach der Clipzeit in Sekunden. */
 export const eimerInHand = (t: number): number => { const s = (a: number, b: number) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); }; return s(.85, 1.15) * (1 - s(3.95, 4.3)); };
 

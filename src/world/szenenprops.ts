@@ -7,6 +7,8 @@
  * auseinander — `dichtecheck`, `propcheck` und Messkameras rechneten mit einer anderen Welt als der,
  * die man spielt (gefunden an der Findling-Kamera, D231).
  */
+import { LICHTUNG_AN, lichtungsholz } from './lichtung.js';
+import { MULDENHANG_AN, muldenhang } from './muldenhang.js';
 import type { HofbauLage } from './hofbau.js';
 import type { Weltdaten } from './osm.js';
 import type { TerrainErgebnis } from './terrain.js';
@@ -144,6 +146,14 @@ export function propsWieSzene(
   const geprueft = new Set(AKTIVE_REGION === 'oental' ? wehrBaeume(feld) : []);
   props.push(...geprueft);
   if (geprueft.size) props.push(...wehrFarne(feld, freihalten));
+  if (LICHTUNG_AN && AKTIVE_REGION === 'oental') props.push(...lichtungsholz((x, z) => hoeheAufFlaeche(feld, x, z)));
+  if (MULDENHANG_AN && AKTIVE_REGION === 'oental') {
+    const belag = wegTest(welt, terrain, true);
+    const hang = muldenhang((x, z) => hoeheAufFlaeche(feld, x, z), (x, z) => !belag(x, z)
+      && feld.wasserTiefe(x, z) <= .02 && (feld.trittweg?.deckung(x, z) ?? 0) <= .25);
+    for (const p of hang) if (p.art === 'busch') waehleStrauch(p);
+    props.push(...hang);
+  }
   if (WELTVERFALL_AN) {
     // Die Auflage längerer Stämme tastet die tatsächlich gezeichneten Dreiecke ab.
     const boden = { ...feld, hoehe: (x: number, z: number) => hoeheAufFlaeche(feld, x, z) };

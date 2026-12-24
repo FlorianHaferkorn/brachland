@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "werk-schichtbuch",
   "titel": "Das stehende Wasser",
-  "text": "Der Zulauf ist seit dem Frühjahr rückwärts. Ich habe die Pumpen zweimal getauscht und einmal die halbe Schicht damit verbracht, mir das erklären zu lassen. Gehen Sie vom Werkstor nach Nordwesten zum Stauwehr und sehen Sie nach, was dort steht. Ich bezahle für eine Antwort, nicht für eine Vermutung.",
+  "text": "Der Zulauf geht seit dem Frühjahr rückwärts. Die Pumpen hab ich schon zweimal getauscht, und erklärt hat es mir auch schon jeder. Gehen Sie vom Werkstor nach Nordwesten zum Stauwehr und schauen Sie, was da los ist. Vermutungen brauche ich keine mehr, davon hab ich genug.",
   "ziel": { "art": "finde", "fragment": "stauwehr" },
   "belohnung": { "quellwasser": 2, "kraeutersud": 2 }
 }

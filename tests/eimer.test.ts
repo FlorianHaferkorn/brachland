@@ -7,7 +7,7 @@ import type { Augenblick } from '../src/bewohner/bedingungen.js';
 import { bemerkung } from '../src/bewohner/bemerkungen.js';
 import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
 import { aufWeg, GELEIT_ANFANG, geleitschritt, type Geleitlauf } from '../src/bewohner/geleit.js';
-import { antworte, beginne, type Schritt } from '../src/bewohner/gespraech.js';
+import { antworte, beende, beginne, type Schritt } from '../src/bewohner/gespraech.js';
 import { BRAUCHT_HAENDE, getrunken, gibAb, stelleHin, haelt, nimmAuf, ruck, schoepfe, schuetteAus, stelleAb, trage, vorHandtat, wasserlage, weichtVor } from '../src/spiel/eimer.js';
 import { ergaenzeStand } from '../src/spiel/spielstand.js';
 
@@ -159,6 +159,17 @@ test('Leer heimgekommen: noch einmal gehen oder den Rest hinstellen, nie eine Sa
     assert(rest.wirkungen.some(w => w.art === 'auftrag' && w.tat === 'abschliessen'));
   }
 });
+test('D1200: Wer das Gespräch immer wieder abbricht, hat den Eimer noch in der Hand, und sie tut nicht, als hätte sie ihn', () => {
+  for (const [e, knoten] of [[voll, 'wasser-bringen'], [{ wo: 'hand', fuellung: .2 }, 'wasser-leer']] as [Eimerstand, string][]) for (const was of ['tot', 'geht'] as const) {
+    let gd = NEUES_GEDAECHTNIS;
+    for (let i = 0; i < 6; i++) {
+      const x = beginne(magd, jetzt(e, was, gd));
+      assert.equal(x.lauf!.knoten, i < 3 ? knoten : knoten + '-still');
+      assert(x.lauf!.antworten.some(w => /[Hh]instellen/.test(w.text)));
+      gd = beende({ ...jetzt(e, was), gedaechtnis: x.gedaechtnis }).gedaechtnis;
+    }
+  }
+});
 test('D873: Fast leer hingestellt steht er auf dem Boden, aus der Hand ist er in jedem Fall', () => {
   const rest = stelleHin(r, { wo: 'hand', fuellung: .2 }, [3, 4], .6);
   assert.deepEqual(rest, { wo: 'steht', fuellung: .2, ort: [3, 4] });
@@ -183,6 +194,26 @@ test('D874: Nach dem Reinigen sieht sie den fast leeren Eimer, sagt es einmal un
   assert.equal(hin.lauf, null);
   assert.deepEqual(hin.wirkungen, [{ art: 'wasser', tat: 'abgeben' }]);
   assert(hin.gedaechtnis.merker['eimer-steht'] !== undefined);
+});
+test('D875: Erst der große, dann der kleine Eimer: beides geht in einem Gespräch', () => {
+  for (const [e, knoten] of [[{ wo: 'hand', fuellung: .2 }, 'rest-dazu'], [voll, 'wasser-danke']] as [Eimerstand, string][]) {
+    const a = jetzt(e, 'rein'), frage = waehle(beginne(magd, a), 'großen Eimer', a);
+    for (const antwort of ['stand oben', 'unterwegs', 'Nichts sagen']) {
+      const x = waehle(frage, antwort, a), y = waehle(x, 'kleinen auch', a);
+      assert.equal(y.lauf!.knoten, knoten);
+      assert(y.wirkungen.some(w => w.art === 'wasser' && w.tat === 'abgeben'));
+    }
+  }
+  const { wasser: _, ...ohne } = jetzt(undefined, 'rein');
+  assert.deepEqual(waehle(waehle(beginne(magd, ohne), 'großen Eimer', ohne), 'stand oben', ohne).lauf!.antworten.map(x => x.text), ['[Weitergehen.]']);
+});
+test('D875: Nachts, wenn sie im Schuppen ist, wird nichts übergeben; am Morgen schon', () => {
+  const nachts = { ...jetzt(voll, 'rein', NEUES_GEDAECHTNIS, .97), tut: 'drinnen' as const, platz: 'schuppen' }, x = beginne(magd, nachts);
+  assert.equal(x.lauf!.knoten, 'rein-nachts');
+  assert.deepEqual([x.wirkungen.length, x.gedaechtnis.merker['wolf-rein']], [0, undefined]);
+  assert.equal(beginne(magd, { ...nachts, gedaechtnis: x.gedaechtnis }).lauf!.knoten, 'rein-nachts-still');
+  assert.equal(beginne(magd, { ...nachts, tut: 'stehen' }).lauf!.knoten, 'rein-nachts', 'auch auf dem Heimweg');
+  assert.equal(beginne(magd, jetzt(voll, 'rein', x.gedaechtnis, 1.3)).lauf!.knoten, 'nach-rein');
 });
 test('Weggegangen, ohne abzugeben: Sie fragt noch einmal nach', () => {
   const a = jetzt(voll, 'rein'), x = beginne(magd, a);

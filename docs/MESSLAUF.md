@@ -4017,3 +4017,351 @@ Rechenzeit. Zuerst begrenzt also die Zahl der Bildpunkte, darunter das Skript mi
 **Gelenktiere.** Wolf und Molch kommen erst in Sichtweite in die Szene, ihre Stufen liegen als unsichtbare Netze daneben. Beim ersten Auftauchen stand das Bild: am Weg 515 und
 436 ms, an der Mulde 246 und 250 ms. Der Vorlauf zeichnet jede Gelenktierart der Region jetzt beim Laden einmal winzig mit. An der Mulde ist das längste Bild danach 78 und
 72 ms, unterwegs wird nichts mehr übersetzt. `?bauvorlauf=0` = alt.
+
+## D735–D737 — Was nicht im Bild ist, wird nicht gezeichnet
+
+Stand 23.12.2026, auf 4245653, noch ohne `klartag` als Vorgabe. Bewohner und Flussvater liefen ohne Sichtprüfung (D735), Farn, Sträucher und Totholz standen als ganze Bündel
+rund um die Kamera im Bild (D736), und die Kugel um ein 12-m-Pflanzenfeld berührt nahe der Kamera fast immer das Bild (D737). Alle drei prüfen jetzt genauer.
+
+**Bild.** Derselbe Augenblick mit alter und neuer Prüfung an Mulde (zwei Richtungen), Weg, Bach und Dorf, Schatten jeweils neu gerechnet, dazu je Ort 24 Blicke in Sprüngen von 75°.
+In jedem Blick weichen weniger als 0,0005 % der 5,2 Mio. Bildpunkte um mehr als 4 von 255 ab, die größte Einzelabweichung ist 21. Ob diese Punkte Rauschen sind, ist offen: im Stand
+unterscheiden sich zwei gleiche Bilder um höchstens 5, für den Schwenk fehlt die Gegenprobe. Bildpaare: `.cache/bilder/D735/`.
+
+| Felsmulde, `stueck=1`, je zwei Läufe im Wechsel | Median B/s | Mittel B/s | p95 ms | Spitze ms | CPU ms | Aufrufe | Mio. Dreiecke | Fremdlast |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| mit Bildschirmtakt, alt | 30,5 / 30,5 | 35,2 / 35,1 | 34,9 / 34,9 | 50 / 50 | 10,4 / 10,5 | 1.171 / 1.174 | 3,55 / 3,55 | 36 / 29 % |
+| mit Bildschirmtakt, neu | 31,0 / 31,2 | 37,1 / 37,1 | 34,7 / 34,7 | 49 / 267 | 7,6 / 7,8 | 700 / 704 | 2,55 / 2,55 | 26 / 33 % |
+| ungedeckelt, alt | 32,7 / 26,3 | 31,1 / 27,2 | 52,2 / 51,9 | 72 / 81 | 30,4 / 35,6 | 1.177 / 1.165 | 3,50 / 3,50 | 34 / 35 % |
+| ungedeckelt, neu | 27,2 / 27,2 | 26,7 / 26,7 | 67,9 / 64,2 | 89 / 114 | 35,5 / 35,2 | 687 / 675 | 2,61 / 2,49 | 32 / 59 % |
+
+Ungedeckelt ist p95 schlechter, auch in einer früheren Reihe (35 → 45 ms bei gleichem Median): Nach dem Losgehen wechseln sich Bilder um 60 ms mit solchen unter 25 ms ab, im neuen
+Stand länger. Mit Bildschirmtakt, wie im Spiel, tritt das nicht auf. Vermutung: Der Browser staut ungedeckelt Bilder an; geprüft ist das nicht. Der eine Hänger von 267 ms kam in
+einem von zwei Läufen, ohne neues Programm; seine Ursache ist offen.
+
+**Weg zur Mulde, was bremst** (ungedeckelt, je zwei Läufe, Fremdlast 38 bis 67 %):
+
+| Fall | Median B/s | p95 ms | Mio. Dreiecke |
+|---|---:|---:|---:|
+| neu | 23,8 / 20,7 | 88 / 72 | 3,91 / 3,55 |
+| ohne Schatten | 23,0 / 22,6 | 97 / 76 | 2,18 / 2,07 |
+| Schattenkarte 1024 | 21,0 / 21,3 | 56 / 71 | 3,57 / 3,58 |
+| ohne Bäume | 25,3 / 25,3 | 54 / 54 | 0,66 / 0,66 |
+
+1,6 Mio. Dreiecke Schatten weniger ändern den Median nicht. Dreiecke und Schatten sind am Weg also nicht die Bremse; auch ganz ohne Bäume bleiben rund 40 ms.
+
+## D1065 — Hochskalierung in Stufen, und die übrigen vier Strecken
+
+23.12.2026, Bau `ca0fa18`, Messvorschrift D1061 (Google Chrome, Bildschirmtakt, 2880 × 1800, Netzteil 60 W). `?skala=` stellt den Anteil der Kantenlänge ein, Vorgabe bleibt 100 %. Je Stufe zwei Läufe zu verschiedenen Zeiten,
+einmal von 100 nach 50, einmal zurück. Mittel in B/s:
+
+| Kantenlänge | Weg | Bach | Felsmulde | Flimmern im Schwenk Weg / Bach / Felsmulde (0,1° je Bild) |
+|---|---:|---:|---:|---:|
+| 100 % | 26,3 / 26,9 | 29,4 / 30,1 | 38,3 / 38,9 | 4,26 / 2,20 / 3,16 |
+| 80 % | 24,9 / 25,1 | 28,4 / 27,4 | 35,0 / 36,8 | 0,98 / 0,66 / 1,05 |
+| 70 % | 28,9 / 28,1 | 32,1 / 27,3 | Abbruch / 40,4 | 0,89 / 0,60 / 0,96 |
+| 50 % | 29,0 / 35,4 | 38,6 / 38,5 | 50,5 / Abbruch | 0,69 / 0,48 / 0,76 |
+
+- **80 % ist langsamer als volle Auflösung, 70 % bringt fast nichts.** Das Hochrechnen kostet mehr oder ebenso viel, wie es spart. Erst 50 % hilft: Bach rund +9, Felsmulde rund +12 B/s, am Weg streuen die Läufe zu stark.
+- **60 B/s hält keine Stufe.** Die Rechnung aus D1063 (13,9 bis 15,4 ms bei halber Kante) gilt ohne Hochrechnen; mit ihm liegt das Bild über 16,7 ms und wartet auf den nächsten Bildschirmtakt.
+- Bilder aus dem Schwenk (Mitte des Bildschirms, echte Bildpunkte): `.cache/bilder/D721-stufen/tafel-*.jpg`. Felsmulde: Kanten ruhiger als heute, Boden bei 50 % etwas weicher. Weg: Kleine Sträucher und gelbe Blüten verblassen in jeder Stufe.
+  Weniger Flimmern heisst deshalb nicht nur bessere Glättung, ein Teil ist verlorene Zeichnung.
+- Beide Abbrüche wieder an derselben Stelle (−789,4 und −789,2 / 585).
+
+**Verdeckung aus grober Tiefe (D1064) auf den übrigen Strecken**, abwechselnd neu, alt, alt, neu, Mittel in B/s:
+
+| | Wehr | Hof | Talweg | Fahlmoos |
+|---|---:|---:|---:|---:|
+| `?aotiefe=1` (vorher) | 31,0 / 31,0 | 28,1 / 30,9 | 35,1 / 35,6 | 31,1 / 30,1 |
+| Vorgabe | **33,7 / 33,6** | 32,5 / 31,1 | **38,9 / 38,8** | **33,3 / 33,9** |
+| Bilder über 50 ms, vorher → nachher | 12, 13 → 6, 3 | 39, 9 → 11, 18 | 2, 2 → 0, 0 | 15, 22 → 9, 7 |
+
+Am Hof lief viel daneben (Last 19 beim Start), die Zahl dort ist nicht belastbar. Das Ziel (100 B/s, p95 10 ms) verfehlen alle Strecken weit: p95 liegt bei 35 bis 49 ms.
+
+## D1064 — Einzelproben in Hochskalierung, Verdeckung und Boden
+
+23.12.2026, 2880 × 1800, 60 W, Fremdlast 4 bis 8. `strecken.mjs --profil --zerlege --probe` ersetzt eine Stelle am laufenden Programm, je sechsmal im Wechsel mit dem Original, im Stand, ohne Bildschirmtakt. Ein
+unveränderter Fall ergibt −1,2 bis +0,6 ms. Die Werte überlappen und addieren sich nicht.
+
+**Verdeckung: Vorgabe geändert.** Ihre zwölf Proben streuen über acht Meter, in der vollen Tiefenkarte also weit auseinander. Dicht beisammen spart das am Weg 3,9 ms, an der Felsmulde 1,4. Die Proben lesen
+jetzt eine Karte mit jedem vierten Tiefenwert (`?aotiefe=1` = vorher). Bei weniger als 2400 Bildpunkten Breite bleibt die volle Karte: Mit `?skala=0.7` war der Zugriff kein Posten (0,1 ms).
+
+| | Weg | Bach | Felsmulde |
+|---|---:|---:|---:|
+| im Stand gespart, grobe Karte eingerechnet, ms | 4,2 (3,0 bis 4,7) | – | 2,2 (1,4 bis 2,5) |
+| im Gang vorher, Mittel B/s, zwei Läufe | 27,1 / 27,0 | 28,9 / 28,8 | 36,2 / 36,3 |
+| im Gang nachher | **28,1 / 28,6** | **31,0 / 30,8** | **39,1 / 39,0** |
+| Bilder über 50 ms, vorher → nachher | 43, 46 → 36, 29 | 29, 24 → 6, 6 | 1, 2 → 0, 1 |
+| Bildabstand im selben Bild, Stufen von 255 | 0,40 | 0,36 | 0,06 |
+| Bildpunkte über 4 / über 12 Stufen | 0,19 / 0,001 % | 0,10 / 0 % | 0 / 0 % |
+
+Beide Fassungen stammen aus demselben Bild (gleiche Tiefe, nur die Verdeckung neu gerechnet). Das Flimmern im Schwenk ist an Weg und Felsmulde gleich (Weg 4,22 → 4,25 und 5,12 → 5,12). Bildpaare:
+`.cache/bilder/D1064/paar-*.jpg`. An der Felsmulde blieb die Figur zuvor in zwei Läufen bei −789,4/585 stehen, in der Wiederholung (vier Läufe) nicht; das kam auch ohne diese Änderung vor (2 von 18).
+
+**Boden: ohne sichtbare Änderung nichts zu holen.**
+
+| Ersparnis in ms | Weg | Felsmulde |
+|---|---:|---:|
+| Bodenkacheln ganz weg | 12,9 | 15,8 |
+| Relief-Suche weg | 3,3 | 2,4 |
+| Detailnormalen weg | 3,2 | 3,3 |
+| zweite Scanlage weg | 0,7 | 1,7 |
+| Farbscans ohne eigene Ableitung, Korn nur wo sichtbar, Mipstufe im Relief, Filterung 4 (fünf Fälle) | −0,2 bis 0,8 | −0,4 bis 0,2 |
+
+**Hochskalierung: Vorarbeit in kleiner Auflösung verworfen.** Grenzen und vorderste Tiefe der neun Nachbarn vorab je kleinem Bildpunkt gerechnet: 26,9 statt 25,4 ms (nacheinander gemessen). Zurückgenommen.
+Der Verlauf kostet bei 70 % an der Felsmulde 4,4 ms, davon acht der neun Farbnachbarn 3,0 und vier der fünf Abgriffe im Vorbild 1,3; die Tiefennachbarn 0,2, die Schärfung 1,0. Weniger Nachbarn ändern das Bild.
+
+**Folge für D1063:** Von der Vermutung „ohne sichtbaren Verlust erreichbar“ sind 2 bis 4 ms eingelöst, die 3 bis 5 ms am Boden sind mit diesen Kürzungen widerlegt.
+
+## D1063 — Woran die Bildzeit hängt: Bildpunkte, vor allem der Boden
+
+23.12.2026, Stand `d1da160`, `strecken.mjs --profil --zerlege --ab 1`, im Stand, volle Szene (`?stueck=1`), ohne Bildschirmtakt, höchstens zwei Bilder unterwegs, 60 W. Ein leeres Bild braucht
+0,5 ms. Fremdlast (1 Minute): Weg 5 bis 6, Felsmulde 4 bis 8, Bach und Hochskalierung 5 bis 14; dort streuen gleiche Fälle bis 5 ms. Die Basis ist die Mitte mehrerer Ablesungen ohne nennenswerte Änderung.
+
+**Weniger Bildpunkte, sonst dieselbe Szene** (ohne Hochrechnen auf volle Größe), ms je Bild:
+
+| Bildgröße | Weg | Bach | Felsmulde |
+|---|---:|---:|---:|
+| 2880 × 1800, heute | 38,6 | 38,6 | 26,4 |
+| 2015 × 1260, die Hälfte der Bildpunkte | – | 21,4 | – |
+| 1440 × 900, ein Viertel | 13,9 | 15,4 | 8,9 |
+| 288 × 180, ein Hundertstel: Geometrie, Schatten, Skript | 8,3 | 9,0 | 5,4 |
+
+**77 bis 80 % der Bildzeit hängen an den Bildpunkten.** Der Verdacht auf Geometrie und Schattenpass ist damit widerlegt.
+
+**Was wegfällt, spart** (ms, volle Größe; die Werte überlappen und addieren sich nicht, unter 1 bis 2 ms ist Streuung):
+
+| | Weg | Bach | Felsmulde |
+|---|---:|---:|---:|
+| Boden | 14,9 | 16,5 | 15,7 |
+| ganze Nachbearbeitung | 8,8 | 10,7 | 7,2 |
+| davon Verdeckung (AO) | 4,4 | 5,8 | 2,6 |
+| Schattenpass | 1,8 | 5,2 | 0,8 |
+| Bäume und Laub samt Schatten | 4,5 | unklar (−5 bis +6) | 0,4 |
+| Gras und Kraut | 2,6 | 1,2 | 0,2 |
+| Bauten, Fels, Figuren, Wasser, Häuser | unter 1 | unter 1 | unter 1 |
+| Dreiecke je Bild, davon Schatten (Mio.) | 3,8 / 1,7 | 4,1 / 1,8 | 2,2 / 0,9 |
+| Aufrufe je Bild, davon Schatten | 501 / 163 | 641 / 256 | 423 / 178 |
+
+**Rechnung bei voller Schärfe:**
+
+| | Weg | Bach | Felsmulde |
+|---|---:|---:|---:|
+| heute | 38,6 ms, 26 B/s | 38,6 ms, 26 B/s | 26,4 ms, 38 B/s |
+| ganz ohne Boden | 23,7 | 22,2 | 10,7 |
+| ohne Boden und Nachbearbeitung | – | 14,9 | – |
+| ohne Boden, Nachbearbeitung und Schattenpass | – | **12,7 ms, 79 B/s** | – |
+| muss weg für 60 / 100 B/s | 22 / 29 ms | 22 / 29 ms | 10 / 16 ms |
+| ohne sichtbaren Verlust erreichbar (**Vermutung**) | 26 bis 31 ms, 32 bis 38 B/s | wie Weg | 18 bis 21 ms, 47 bis 55 B/s |
+
+- **100 B/s ist bei voller Schärfe auf dem M1 nicht erreichbar.** Am Bach bleiben selbst ohne Boden, Nachbearbeitung und Schatten 12,7 ms. Der Bildschirm dieses Macs zeigt ohnehin höchstens 60.
+- **60 B/s bei voller Schärfe:** am Bach nur, wenn Boden und Nachbearbeitung ganz verschwinden; am Weg reicht der Boden allein nicht. An der Felsmulde knapp und nicht belegt.
+- **Woraus die Vermutung besteht:** Verdeckung aus grober Tiefe 1 bis 3 ms, Bodenfeinheiten nur dort, wo ein Bildpunkt sie zeigt, 3 bis 5, Schatten wiederverwenden 0 bis 3, schmalere Bildformate 1 bis 2. Nichts davon ist gebaut.
+- **Weg zu 60:** weniger Bildpunkte und zeitlich hochrechnen. Bei halber Kantenlänge bleiben ohne Hochrechnen 13,9 / 15,4 / 8,9 ms, für 16,7 ms also 2,8 / 1,3 / 7,8 ms Spielraum.
+
+**Warum die Hochskalierung bisher wenig bringt** (Felsmulde, `?skala=0.7`): 23,8 statt 26,4 ms. Das Hauptbild wird 5,6 ms billiger, die Nachbearbeitung aber von 6,6 auf 10,4 ms teurer, obwohl sie außer Verlauf und
+Ausgabe nur halb so viele Bildpunkte rechnet. Verlauf und Ausgabe kosten also rund 6 bis 7 ms (gerechnet), etwa so viel, wie alles andere spart. Der Verlauf liest je Bildpunkt der **vollen** Größe neun
+Farben und neun Tiefen aus Bildern mit 16 Bit je Kanal. Die Vermutung, diese Vorarbeit gehöre in die kleine Auflösung, ist widerlegt, siehe D1064.
+
+## D1062 — Höchstens zwei Bilder vor der Grafikkarte
+
+23.12.2026, Schalter `?stapel=2`, Vorgabe aus. Chrome mit Bildschirmtakt, Felsmulde im Stand, 5 s je Fall:
+
+| | wartende Bilder zu Beginn eines Bilds | fertige Bilder je s |
+|---|---:|---:|
+| ohne Grenze | 4 bis 5 | 29 bis 30 |
+| `stapel=3` | 2 | 30 |
+| **`stapel=2`** | **1** | **29 bis 31** |
+| `stapel=1` | 0 | 19 bis 20 |
+
+Mit zwei Bildern bleibt die Bildrate gleich, und eine Eingabe wartet hinter drei Bildern weniger, gerechnet rund 0,1 s. Gemessen ist die Verzögerung nicht, auch nicht im Gang. Die Geduld (nach 500 ms ohne Bild
+wird doch gezeichnet) wurde nach dieser Messung von Bildern auf Millisekunden umgestellt; damit ist sie noch nicht im Browser gelaufen.
+
+## D1061 — Messvorschrift: messen, was ein Spieler sieht
+
+23.12.2026. **Vorschrift:** `m1-sperre.sh node tools/mess/strecken.mjs --spieler --port <port> --strecke <ort> --laeufe 2`. Das ist Google Chrome im sichtbaren Fenster mit Bildschirmtakt,
+1440 × 900 bei Dichte 2, ohne Sonderschalter. Es zählt das **Mittel** in B/s und p95; der Median springt mit dem Takt zwischen 60, 30 und 20 B/s. Alt und neu laufen im selben Bau im Wechsel,
+Fremdlast und Strom stehen in der Zeile. Wird das Fenster verdeckt, bricht der Lauf ab. Über 55 B/s zusätzlich ohne Takt messen, weil der Bildschirm bei 60 deckelt.
+
+**Es gibt keine Regelung, die uns Leistung kostet.** Direkt nach schwerer Last sah das Dorf eine halbe Sekunde lang nach 15 statt 24 ms je Bild aus. Fertig wurde in dieser Zeit kein Bild mehr als sonst
+(Dorf, ohne Fenster und Takt, je halbe Sekunde):
+
+| | ms je Bild laut Skript | Grafikzeit je Bild | wartende Bilder | fertige Bilder je s | Auslastung |
+|---|---:|---:|---:|---:|---:|
+| Dauerlast | 24,8 bis 25,3 | 46,9 | 29 bis 30 | 39 bis 40 | 100 % |
+| erste 0,5 s nach Last | **16,2** | 46,9 | 18 → 30 | **38** | 100 % |
+| danach | 25,1 | 46,9 | 30 | 40 | 100 % |
+
+Ohne Bildschirmtakt stapelt der Browser bis zu 30 fertig beauftragte Bilder. Schwere Bilder passen weniger hinein; werden sie wieder leicht, füllt das Skript den Stapel schnell auf. Gemessen wurde
+das Beauftragen, nicht das Fertigwerden. (Die Grafikzeiten zweier Bilder überlappen sich, deshalb 47 ms bei 25 ms Abstand.)
+
+| Dauerlast, ms je Bild | ohne Fenster, ohne Takt | Fenster, ohne Takt | Fenster, mit Takt | **Chrome, Fenster, mit Takt** |
+|---|---:|---:|---:|---:|
+| Dorf | 25 bis 26 | 24,9 | 26 bis 27 | **24,9** |
+| Felsmulde | 33 bis 35 | 34 | 36 bis 37 | **32,3** |
+| wartende Bilder | 30 | nicht gezählt | 4 bis 5 | 4 bis 5 |
+| Skript je Bild, Dorf und Mulde | nur Warten | nur Warten | 6 und 8 | **5 und 6** |
+
+- **Ein Spieler bekommt dasselbe, was wir messen:** im Stand rund 40 B/s im Dorf und 31 an der Felsmulde. Die alten Dauerlast-Werte ohne Fenster bleiben brauchbar.
+- **Das Skript bremst nicht.** Es braucht 5 bis 6 ms. Die Spalte „CPU ms“ früherer Läufe war fast nur Warten auf die Grafikkarte. Bis 100 B/s zählt also allein die Grafikarbeit: im Dorf 25 auf 10 ms, an der
+  Felsmulde 32 auf 10 ms.
+- **Nebenbefund:** Mit Takt liegen 4 bis 5 Bilder im Stapel. Eine Eingabe erscheint damit grob 0,1 Sekunden später (Dorf 100 bis 125 ms, Mulde 130 bis 160 ms, gerechnet, nicht gemessen).
+- **Ungültig:** Vergleiche aus der ersten halben Sekunde nach Last. Das betrifft die Zeittabelle zu D738.
+- **Unsicher:** der Paarvergleich am Boden (Tabellen zu D732 und D728). Er verwarf nach jedem Umschalten 8 Bilder und zählte dann 20, ohne Takt können aber bis zu 30 Bilder warten. Teile der Zeiten gehören
+  dann zum vorigen Fall, und ein Gewinn fällt zu klein aus. Das Werkzeug verwirft jetzt 36 Bilder, mit `--spieler` 8. Die Fälle werden wiederholt.
+
+**Ortstabelle nach dieser Vorschrift** (Stand `d1da160`, 23.12.2026, 10:23 bis 11:28 Uhr, im Gang, je zwei Läufe, Akku 80 %, 60 W). 100 B/s heißt 10 ms je Bild:
+
+| Ort | Mittel B/s | ms je Bild | p95 ms | Bilder > 50 ms | längstes Bild ms | Skript ms | nötig bis 10 ms | Fremdlast |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Dorf | 36,8 / 37,0 | 27,1 | 34,9 | 1 / 1 | 100 | 6 | −63 % | 42 / 33 % |
+| Felsmulde (Stück) | 34,4 / 36,3 | 28,3 | 34,9 | 7 / 0 | 417 | 7 | −65 % | 32 / 40 % |
+| Talweg | 32,0 / 32,2 | 31,2 | 35,2 | 7 / 4 | 52 | 5 | −68 % | 83 / 74 % |
+| Fahlmoos | 31,3 / 32,4 | 31,4 | 48,0 / 35,0 | 13 / 3 | 184 | 7 | −68 % | 58 / 49 % |
+| Bach (Stück) | 28,0 / 29,1 | 35,0 | 50,2 | 40 / 28 | 52 | 7 | −71 % | 35 / 18 % |
+| Hof | 28,0 / 28,9 | 35,1 | 50,2 | 41 / 25 | 250 | 6 | −72 % | 60 / 57 % |
+| Wehr | 27,8 / 27,8 | 36,0 | 50,2 | 31 / 32 | 433 | 6 | −72 % | 61 / 72 % |
+| Weg zur Mulde (Stück) | 26,5 / 27,0 | 37,4 | 50,9 | 57 / 49 | 52 | 7 | −73 % | 49 / 32 % |
+
+Die Felsmulde hin und her hat noch keinen gültigen Wert: Lauf 1 kam auf 22,2 B/s mit einem Bild von 750 ms (Skript 13 statt 7 ms, 56 % Fremdlast), Lauf 2 blieb bei −796/605 stehen.
+Die alte Muldenstrecke begann bei −814/597, dort steht seit D945 fester Fels; sie beginnt jetzt bei −808/601. Auch `stueck-mulde` blieb in 2 von 18 Läufen stehen, beide Male bei −789,5/585; das
+Werkzeug legt bei einem Abbruch jetzt ein Bild ab.
+
+**Frühere Ansätze nach dieser Vorschrift nachgemessen** (23.12.2026, Stand `d1da160`, im Gang, je zwei Läufe im Wechsel, 60 W, Fremdlast 17 bis 68 %). Mittlere Bildzeit in ms und Abstand zur Basis
+aus derselben Reihe; zwei gleiche Läufe weichen bis 2,5 ms voneinander ab:
+
+| Ansatz | Felsmulde: Basis → neu | Weg: Basis → neu | Urteil |
+|---|---:|---:|---|
+| Teilsicht (D730) | 28,6 → 29,4 (+0,8) | 37,4 → 38,0 (+0,6) | kein Gewinn, bleibt aus |
+| Boden zuletzt (D738) | 28,6 → 27,6 (−1,0; ein Lauf) | 37,4 → 36,5 (−0,9) | klein, innerhalb der Streuung |
+| Hochskalierung 80 % (D734) | 28,1 → 27,5 (−0,6; ein Lauf) | 37,4 → 37,3 (0,0) | kein Gewinn |
+| Hochskalierung 70 % (D734) | 28,1 → 24,6 (−3,4) | 37,4 → 33,8 (−3,6) | 10 bis 12 %, halb so viele Bildpunkte |
+
+Der Schluss „der größere Teil hängt nicht an der Auflösung“ war falsch, siehe D1063: Rund 80 % hängen an den Bildpunkten. Die Verrechnung auf volle Größe kostet den Gewinn wieder.
+Die Bildrate schwankt mit dem Bildschirmtakt zwischen 16,7, 33,3 und 50 ms, daher stehen p95 und Median auf diesen Stufen.
+
+**Netzteil, Akku, Fenster** (Median unter Dauerlast in ms, derselbe Bau, Arbeitsstand kurz vor `3fef48a`, im Stand):
+
+| | 20 W, 6–9 % | 60 W, 36–40 % | 60 W, 68–71 % | 60 W, 80 %, ohne Fenster | 60 W, 80 %, sichtbares Fenster |
+|---|---:|---:|---:|---:|---:|
+| Fremdlast (über 1 Minute) | unbekannt | 5 bis 9 | 29 bis 43 | 17 | 28 |
+| Dorf | 32,6 | 24,4 / 24,1 | 27,0 / 26,8 | 26,4 | 26,5 |
+| Weg | 61,1 | 51,3 / 50,7 | 58,3 / 58,7 | 55,3 | 52,9 |
+| Felsmulde | – | – | – | 39,3 | 38,6 |
+
+- **Netzteil:** 20 W haben wahrscheinlich gebremst, Dorf 17 bis 26 %, Weg 4 bis 17 %. Ein Teil davon kann Fremdlast sein, sie wurde beim Lauf mit 20 W nicht mitgeschrieben.
+- **Akkustand und fehlendes Fenster:** kein Einfluss erkennbar. **Fremdlast:** kostet zwischen den 60-W-Läufen 11 % im Dorf und 14 % am Weg.
+
+### Erster Befund und Gegenlauf (Deutung überholt)
+
+Befund vom 23.12.2026. Das Messgerät (MacBook Pro 13, M1) hängt an einem Netzteil mit 20 W, der Akku steht laut Systemprotokoll seit mindestens 22.12., 18:23 Uhr, bei 6 bis 10 % und
+lädt kaum. Im Stand, ungedeckelt, Mittel je halbe Sekunde in ms:
+
+| Abschnitt | Dorf | Weg zur Mulde |
+|---|---|---|
+| ruhig | 26 → 32 (steigend) | 58 bis 60 |
+| doppelt gezeichnet, zuerst \| nach 1 bis 1,5 s | 54 bis 65 \| 32 | 88 bis 97 \| 60 |
+| wieder einfach, erste Sekunde \| danach | 20 bis 30 \| 33 | 38 bis 41 \| 58 |
+| ein Rechenkern dreht mit; Skript +6 ms | 33; 33 | 63; 61 |
+
+Doppelte Arbeit dauert nach gut einer Sekunde kaum länger als einfache, und direkt danach ist die einfache Szene für etwa eine Sekunde um rund ein Drittel schneller. Die Bildzeit folgt unter
+Dauerlast also einer Leistungsregelung und nicht der Arbeit. Mehr Skriptzeit ändert nichts.
+
+**Gegenlauf mit 60 W** (23.12.2026, 8:46 bis 8:51 Uhr, Akku 36 bis 40 % und ladend, derselbe Bau und dasselbe Skript, zwei Läufe; Median in ms, in Klammern die Spanne der halben Sekunden):
+
+| | Dorf, Dauerlast | Dorf, erste 0,5 s nach Zusatzlast | Weg, Dauerlast | Weg, erste 0,5 s nach Zusatzlast |
+|---|---:|---:|---:|---:|
+| 20 W, Akku 6 bis 9 % | 32,6 (25,9–34,4) | 19,8 / 19,5 | 61,1 (57,8–64,8) | 37,9 / 42,2 |
+| 60 W, Lauf 1 | 24,4 (23,8–25,2) | 15,8 / 15,2 | 51,3 (49,8–56,9) | 34,1 / 36,0 |
+| 60 W, Lauf 2 | 24,1 (23,4–25,6) | 15,4 / 15,4 | 50,7 (49,3–58,2) | 34,7 / 34,1 |
+
+- **Der Strom erklärt nur einen Teil.** Unter Dauerlast ist das Dorf 26 % und der Weg 17 % schneller. Der Abstand zwischen Dauerlast und kurzer Spitze ist fast gleich geblieben: im Dorf
+  Faktor 1,66 statt heute 1,57, am Weg 1,53 statt 1,47. Etwas regelt die Leistung also weiter herunter.
+- **Netzteil oder Akku: nicht getrennt.** Der Akku stand beim Gegenlauf schon bei 36 %, beides hatte sich geändert. Auch die Fremdlast ist kein sauberer Vergleich: 5 bis 6 über eine Minute zu Beginn
+  der Läufe, vor Lauf 1 rechneten die Claude-App und die Fotoanalyse; beim Lauf mit 20 W wurde sie nicht mitgeschrieben. Die beiden Läufe mit 60 W stimmen auf 2 % überein.
+- **Nächster Verdacht:** der Browser ohne Fenster oder die Taktregelung der Grafikeinheit. Das zeigt der Lauf mit `--fenster`.
+
+- **Folge:** Die Bildzeiten seit dem 22.12. abends sind zu hoch, und eine Ersparnis kann darin verschwinden. Das betrifft auch Aussagen wie „kein Gewinn“ zu D730, zu D735–D737 und
+  zu Schatten und Bäumen am Weg. Gezählte Aufrufe, Dreiecke und Bildvergleiche bleiben gültig.
+- **Vermutung, nicht bewiesen:** Netzteil und leerer Akku begrenzen die Leistung. Hitze meldet das System nicht, der Stromsparmodus ist aus. Beweis wäre derselbe Lauf mit starkem Netzteil
+  und geladenem Akku. Nicht ausgeschlossen ist, dass macOS den Messbrowser ohne Fenster langsamer laufen lässt.
+- **Bis dahin** (Leitung, 23.12.2026): keine Vorgabe und kein Verwerfen allein nach Bildzeit, auch nicht nach früheren „kein Gewinn“-Ergebnissen seit dem 22.12. mittags. Zählungen,
+  Bildvergleiche und Umbauten laufen weiter.
+- **Werkzeuge:** Jedes Messwerkzeug über `tools/mess/pw.mjs` nennt beim Start Akkustand und Netzteil und warnt unter 50 % Akku oder unter 60 W; `strecken.mjs` schreibt beides in jede Zeile.
+  Drosselprobe: `m1-sperre.sh node tools/mess/takt.mjs --port <port>`, mit `--fenster` im sichtbaren Browser.
+
+## D738 — Boden zuletzt zeichnen: gleiches Bild, kein belegter Gewinn
+
+23.12.2026, Schalter `?bodenspaet=2`, Vorgabe aus. three sortiert undurchsichtige Netze nach Material und nicht nach Nähe; der teure Boden (Felsmulde 15 ms) wird deshalb auch dort
+gerechnet, wo später Laub und Figuren davor stehen. Mit dem Schalter schreibt der Boden zuerst nur seine Tiefe und wird als Letztes gefärbt.
+
+**Bild:** praktisch gleich. An der Felsmulde höchstens 0,001 % der Bildpunkte über 4 von 255, größte Abweichung 45 im Schwenk; Weg, Bach und Dorf 8 bis 12.
+
+**Die folgenden Zeiten sind ungültig (D1061):** Sie stammen aus der ersten halben Sekunde nach Vorlast, dort misst man das Beauftragen und nicht das Fertigwerden. Neu messen.
+
+**Zeit** (Akku 9 %, Netzteil 20 W; jeweils in den ersten 0,45 s nach 2 s Vorlast, vier Durchgänge im Wechsel, Median und Spanne in ms; „Kopie“ ist der alte Stand ein zweites Mal und
+zeigt das Rauschen):
+
+| Ort | alt | Boden zuletzt | Kopie |
+|---|---:|---:|---:|
+| Weg | 35,9 (32,9–38,1) | 35,0 (30,3–35,4) | 35,5 (34,5–35,7) |
+| Bach | 22,1 (20,6–26,3) | 22,3 (20,9–24,7) | 23,9 (21,0–25,4) |
+| Felsmulde | 23,7 (23,1–24,3) | 23,6 (22,7–25,5) | 23,7 (23,4–24,9) |
+
+**Nachgemessen im Gang (D1061):** Felsmulde −1,0 ms, Weg −0,9 ms, beides innerhalb der Streuung. Ein Lauf unter Dauerlast ohne Takt entscheidet; bis dahin bleibt der Schalter aus.
+
+## D739 — Kantenglättung im Vergleich
+
+23.12.2026. **Am Code bestätigt:** `MSAA` in `src/world/echt.ts` ist ohne `?echt=1` null, TAA ist aus. Das Spiel zeichnet in ein Ziel ohne Mehrfachabtastung, jede Kante steht als Treppe im Bild.
+Haar (D760), Gras und einige Büsche verlangen zwar Kantendeckung (alpha-to-coverage), die gibt es aber nur mit MSAA. An 18 von 30 ausgestanzten Materialien im Dorf fehlte sie ganz.
+
+`?kanten=` schaltet zum Vergleich, mit Komma kombinierbar, Vorgabe aus: `msaa2`, `msaa4` (Deckung an allen ausgestanzten Karten, um die Schwelle zentriert wie D300), `smaa` (glättet das
+fertige Bild), `taa` (Verlauf aus D721 in voller Auflösung).
+
+**Flimmern**, Schwenk an der Felsmulde (`strecken.mjs --flimmer`): mittlere Abweichung der Helligkeit von Bild zu Bild und Anteil der Punkte über 24 von 255. Ein Lauf je Verfahren.
+
+| Verfahren | 0,1° je Bild | 0,4° je Bild | Kanten und Haar im Bild |
+|---|---:|---:|---|
+| heute | 3,83 / 0,90 % | 4,75 / 1,36 % | Treppen, Haar gezackt |
+| MSAA 2× | 3,89 / 0,83 % | 4,69 / 1,06 % | Treppen halb so grob |
+| MSAA 4× | 3,77 / 0,54 % | 4,59 / 0,81 % | glatt, Haarspitzen am saubersten, scharf |
+| SMAA | 3,76 / 0,66 % | 4,51 / 0,84 % | glatt, scharf; einzelne Haarpunkte bleiben |
+| MSAA 2× + SMAA | 3,84 / 0,61 % | 4,50 / 0,68 % | glatt, scharf |
+| TAA | 1,59 / 0,00 % | 1,92 / 0,00 % | an Boden und Spielfigur gut; Haar und Stoff der Magd verwischen schon im Stand |
+
+TAA beruhigt als einziges Verfahren das Bodenmuster. Es kennt aber nur die Bewegung der Kamera und der Spielfigur; Bewohner, Tiere und Gegner ziehen nach. Dafür bräuchte jede Figur einen
+Bewegungspuffer.
+
+**Haar aus der Nähe** (gemessen von `figuren`, 23.12.2026, Bach, `?heldfein=1`, Anteil springender Bildpunkte am Kopf bei langsam wandernder Kamera, ohne / SMAA / MSAA 4×): Magd 2,85 / 1,48 / 0,39 %,
+Bursche 1,59 / 1,41 / 1,11 %, Alte 0,18 / 0,07 / 0,06 %. Bildzeit vor der Magd, ohne Bildschirmtakt, Mittel der Mediane aus zwei Läufen: 15,85 / 17,15 / 19,80 ms.
+
+**Bildzeit im Gang** (D1061, 23.12.2026, je zwei Läufe, mittlere Bildzeit in ms):
+
+| | aus | SMAA | MSAA 4× |
+|---|---:|---:|---:|
+| Dorf | 30,3 / 27,8 | 38,2 / 33,4 (+6,8) | 36,1 / 39,0 (+8,5) |
+| Felsmulde | 27,8 / 28,1 | 32,6 / 32,9 (+4,8) | 38,5 / 36,4 (+9,5) |
+
+Lauf 1 im Dorf ist unsicher: 68 % Fremdlast bei der Basis, ein Bild von 531 ms bei SMAA. Die Aufschläge sind viel größer als an der Magd (1,3 und 4 ms). Mit Bildschirmtakt rückt ein Bild knapp über
+33 ms gleich auf 50 ms, das kann den Aufschlag vergrößern; der Vergleich ohne Takt steht aus. SMAA lief hier noch mit Zwischenbildern in 16 Bit je Kanal, jetzt sind es 8.
+
+**Empfehlung:** noch keine. Beide Verfahren kosten im Gang mehr, als die nächsten Einsparungen bringen. SMAA kostet eine Kopie des Bilds und drei Durchgänge, unabhängig von der Szene; MSAA 4× kostete an der
+Felsmulde früher 4 B/s (D450, bei 1920 × 1080). Bilder: `.cache/bilder/D739-kanten/` (`lupe.png`, `lupe-mulde.jpg`, `bogen-*`). Es sind verschiedene Seitenaufrufe, Haltung und Wind stimmen nicht überein.
+
+## D1060 — Schatten bis an die Sohle
+
+23.12.2026. Unter Magd und Spielfigur begann der Schatten erst 0,2 bis 0,4 m hinter dem Fuß. Es sind zwei Ursachen, und jede allein lässt die Lücke stehen:
+
+| Probe an der Magd, Sonne 49,5° | Schatten an der Sohle? |
+|---|---|
+| alt: Karte 24 cm je Bildpunkt, Tiefenversatz 0,56 m | nein |
+| nur Tiefenversatz 0,04 m | nein, das schmale Bein trifft kaum eine Pixelmitte |
+| nur feine Karte, 4 cm je Bildpunkt | nein, der Versatz schluckt alles unter rund 0,4 m Höhe |
+| feine Karte und Versatz 0,04 m (Referenz) | ja, scharf |
+| **neu:** Figur in der Karte 0,12 m breiter und 0,5 m näher am Licht | ja, weich |
+
+Die feine Karte reicht nur 40 m weit, und den Versatz braucht das Gelände gegen Streifen. Deshalb ändert `src/world/figurschatten.ts` nur Netze mit Skelett, und nur in der Schattenkarte.
+Programme für Gelände, Wände und Pflanzen bleiben Wort für Wort gleich, neue Streifen können dort nicht entstehen. Kein weiterer Durchgang, keine weitere Textur.
+
+- **Abweichung (D398):** Der Schatten der Figur ist rundum 12 cm breiter als in Wirklichkeit. Im weichen Rand der Karte (rund 0,7 m) fällt das kaum auf.
+- **Nicht belegt:** der Wolf. Er steht an der Mulde im Baumschatten. Waffen und Eimer ohne Skelett werfen wie bisher.
+- Vergleich alt, neu, Referenz bei gleicher Kamera: `.cache/bilder/D1060/uebersicht.jpg`.

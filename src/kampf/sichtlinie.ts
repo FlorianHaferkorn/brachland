@@ -18,15 +18,15 @@ const STURZ_LUFT = 0.1;
 
 /**
  * Was der Kamera im Weg ist: Wände und Stämme (`schiebeRaus`, nach oben unbegrenzt), der Boden — und über einer
- * Türöffnung die Wand (D789): Ohne sie hielt die Kamera den Giebel für Luft, blieb draussen stehen und sah nur
+ * Türöffnung die Wand (D789). Die Körper der Felsmulde zählen nicht (D944): Ohne sie hielt die Kamera den Giebel für Luft, blieb draussen stehen und sah nur
  * noch die Hütte, während die Figur drinnen war.
  */
 export function kameraVersperrt(
-  k: { schiebeRaus(x: number, z: number): [number, number]; sturzHoehe?(x: number, z: number): number | null },
+  k: { schiebeRaus(x: number, z: number, fuss?: number): [number, number]; sturzHoehe?(x: number, z: number): number | null },
   boden: (x: number, z: number) => number,
 ): Versperrt {
   return (x, y, z) => {
-    const [kx, kz] = k.schiebeRaus(x, z);
+    const [kx, kz] = k.schiebeRaus(x, z, Infinity);
     if (kx !== x || kz !== z) return true;
     const g = boden(x, z);
     if (y < g + 0.45) return true;
@@ -94,9 +94,12 @@ export function freieLaenge(a: Punkt, b: Punkt, versperrt: Versperrt, puffer = 0
 /**
  * D781: Arm einziehen hart, ausfahren weich. Gemerkt wird nur, um wie viel er gekürzt ist — so folgt
  * der Arm ohne eigenen Nachlauf, solange nichts im Weg steht.
+ * D943: Mit `hart` ist nur diese Kürzung (das Gelände) sofort fällig, der Rest zieht weich ein. Für die freie Sicht im Kampf:
+ * Der Stamm löst sich dort auf; hart eingezogen sprang die Kamera im Wald um 3,35 m in einem Bild.
  */
-export function kuerzungSchritt(kuerzung: number, soll: number, dt: number, rate = 2.5): number {
-  return soll >= kuerzung ? soll : kuerzung + (soll - kuerzung) * Math.min(1, dt * rate);
+export function kuerzungSchritt(kuerzung: number, soll: number, dt: number, rate = 2.5, hart = soll, einzug = 5): number {
+  return soll >= kuerzung ? Math.max(Math.min(hart, soll), kuerzung + (soll - kuerzung) * Math.min(1, dt * einzug))
+    : kuerzung + (soll - kuerzung) * Math.min(1, dt * rate);
 }
 
 /**
@@ -166,6 +169,17 @@ export function armMitSicht(o: {
   if (mitZiel !== null) return mitZiel;
   // Sieht die Figur das Ziel selbst, gehört die Kamera nah an sie (wie D192). Sieht auch sie es nicht, bleibt die Übersicht.
   return sichtFrei(o.blick, o.ziel, o.versperrt, ZIEL_RAND) ? o.min : suche(null) ?? o.min;
+}
+
+/** D944: So weit (Anteil des halben Bildwinkels) dürfen die Füsse unter der Bildmitte liegen. */
+export const FUSSRAND = 0.86;
+/**
+ * D944: Höhe des Blickpunkts, bei der die Füsse im Bild bleiben. Der Blick geht zum Teil zum Gegner; steht der oben an der
+ * Mauer und die Figur unten, rutschte sie aus dem unteren Bildrand (38 % der Zeit im Hangfilm). Gesenkt wird nur so weit wie nötig.
+ */
+export function blickMitFuessen(kameraY: number, zielY: number, zielWeit: number, fussY: number, fussWeit: number, winkelGrad: number): number {
+  const hoechstens = Math.atan2(fussY - kameraY, Math.max(fussWeit, 0.1)) + FUSSRAND * winkelGrad * Math.PI / 360;
+  return hoechstens >= 1.5 ? zielY : Math.min(zielY, kameraY + Math.tan(hoechstens) * zielWeit);
 }
 
 /**

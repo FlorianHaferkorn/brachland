@@ -2,7 +2,7 @@
  * D792: Nachgehen — der gereinigte Wolf folgt der Spielfigur von der Felsmulde bis zum Bach.
  *
  * Er läuft die **Spur** der Spielerin ab, keinen eigenen Weg: Wo er geht, ist sie gegangen, also ist es
- * begehbar, ohne Wegsuche. Er bleibt hinter ihr, stehen, wenn sie steht, und kürzt ab, wenn sie umkehrt.
+ * begehbar. Eine Wegsuche braucht er nur bis zu ihrer Spur, falls eine Mauer dazwischen liegt (D1044). Er bleibt hinter ihr, stehen, wenn sie steht, und kürzt ab, wenn sie umkehrt.
  * Renderfrei; die Szene setzt Lage und Blick auf das Tier.
  *
  * Abweichung (D398): Sprünge und Schwimmstrecken der Spielerin geht er als Gang über die Spur nach — für
@@ -25,6 +25,45 @@ export interface Begleiter {
   tempo: number;
   /** Die noch nicht abgelaufene Spur der Spielerin, ältester Punkt zuerst. */
   spur: [number, number][];
+  /** D1044: Der Spurpunkt, bis zu dem der Weg schon geprüft ist. */
+  geprueft?: [number, number];
+}
+
+/** D1044: Wie tief ein Punkt in Mauer, Fels oder Stamm steckt (m), 0 = frei. */
+export type Enge = (x: number, z: number) => number;
+/** Bis `tief` streift er etwas nur; gesucht wird auf einem Gitter aus `zelle` Metern bis `weit` Meter um ihn herum. */
+const UMWEG = { tief: 0.15, zelle: 0.5, weit: 14 } as const;
+
+/** Liegt auf der Geraden etwas im Weg? */
+function versperrt(ax: number, az: number, bx: number, bz: number, eng: Enge): boolean {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2);
+  for (let i = 1; i < n; i++) if (eng(ax + (bx - ax) * i / n, az + (bz - az) * i / n) > UMWEG.tief) return true;
+  return false;
+}
+
+/** Der kürzeste Weg um das Hindernis, ohne die beiden Enden; `null`, wenn es in der Nähe keinen gibt. */
+export function umweg(ax: number, az: number, bx: number, bz: number, eng: Enge): [number, number][] | null {
+  const r = UMWEG.zelle, n = Math.ceil(UMWEG.weit / r), breit = 2 * n + 1, von = new Int32Array(breit * breit).fill(-1), start = n * breit + n;
+  let rand = [start]; von[start] = start;
+  while (rand.length) {
+    const neu: number[] = [];
+    for (const k of rand) {
+      const i = Math.floor(k / breit), j = k % breit, x = ax + (i - n) * r, z = az + (j - n) * r;
+      if (Math.hypot(x - bx, z - bz) < r && !versperrt(x, z, bx, bz, eng)) {
+        const weg: [number, number][] = [];
+        for (let q = k; q !== start; q = von[q]) weg.unshift([ax + (Math.floor(q / breit) - n) * r, az + (q % breit - n) * r]);
+        return weg;
+      }
+      // Erst gerade, dann schräg: Bei gleicher Schrittzahl bleibt der Weg so ohne Zickzack.
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const I = i + di, J = j + dj, q = I * breit + J;
+        if (I < 0 || J < 0 || I >= breit || J >= breit || von[q] !== -1) continue;
+        if (eng(ax + (I - n) * r, az + (J - n) * r) > 0) von[q] = -2; else { von[q] = k; neu.push(q); }
+      }
+    }
+    rand = neu;
+  }
+  return null;
 }
 
 export function neuerBegleiter(x: number, z: number, blick = 0): Begleiter {
@@ -83,8 +122,8 @@ function rueckeVor(b: Begleiter, dt: number): void {
   }
 }
 
-/** Ein Schritt. `sx`/`sz`: die Spielfigur. */
-export function folge(b: Begleiter, sx: number, sz: number, dt: number): void {
+/** Ein Schritt. `sx`/`sz`: die Spielfigur. Mit `eng` geht er um Hindernisse herum, die zwischen ihm und ihrer Spur liegen (D1044). */
+export function folge(b: Begleiter, sx: number, sz: number, dt: number, eng?: Enge): void {
   merke(b, sx, sz);
   if (dt <= 0) return;
   const abstand = Math.hypot(sx - b.x, sz - b.z), steht = b.tempo === 0;
@@ -94,9 +133,14 @@ export function folge(b: Begleiter, sx: number, sz: number, dt: number): void {
   let weg = 0, ab = 0, vx = b.x, vz = b.z;
   b.spur.forEach(([px, pz], i) => {
     const d = Math.hypot(px - b.x, pz - b.z); weg += Math.hypot(px - vx, pz - vz); vx = px; vz = pz;
-    if (d < BEGLEITER.schleife && weg > 1.5 * d) ab = i;
+    if (d < BEGLEITER.schleife && weg > 1.5 * d && !(eng && versperrt(b.x, b.z, px, pz, eng))) ab = i;
   });
   b.spur.splice(0, ab);
+  if (eng && b.spur.length && b.geprueft !== b.spur[0]) {
+    const [px, pz] = b.spur[0];
+    if (versperrt(b.x, b.z, px, pz, eng)) b.spur.unshift(...umweg(b.x, b.z, px, pz, eng) ?? []);
+    b.geprueft = b.spur[0];
+  }
   // Je weiter zurück, desto schneller: Trab, dann Galopp, immer so, dass er vor ihr noch zum Stehen kommt.
   const voraus = spurVoraus(b, sx, sz, vorblick(b));
   lenke(b, voraus.x, voraus.z, Math.min(BEGLEITER.tempo, bremstempo(Math.min(voraus.rest, abstand) - BEGLEITER.halt)), dt);
@@ -128,6 +172,8 @@ export interface Begleitumstand {
   sieht: (x: number, z: number) => boolean;
   /** Sie kämpft: Er wartet. */
   ruht?: boolean;
+  /** Mauern, Felsen und Stämme (D1044). */
+  eng?: Enge;
 }
 
 function abstandZurStrecke(p: Punkt, a: Punkt, b: Punkt): number {
@@ -158,7 +204,7 @@ export function begleitschritt(b: Begleiter, phase: Begleitphase, u: Begleitumst
   }
   if (u.ruht) { lenke(b, b.x, b.z, 0, dt); rueckeVor(b, dt); return phase; }
   if (phase === 'folgt') {
-    if (!amZiel) { folge(b, sx, sz, dt); return 'folgt'; }
+    if (!amZiel) { folge(b, sx, sz, dt, u.eng); return 'folgt'; }
     einbiegen();
   }
   const voraus = spurVoraus(b, px, pz, vorblick(b)), weit = voraus.rest;

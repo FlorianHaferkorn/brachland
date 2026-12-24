@@ -29,6 +29,8 @@ export interface Aufenthalt {
   gefuehrt?: true;
   /** Schaut in `drehung`, auch wenn der Spieler vor ihr steht oder sie anspricht (D872). */
   blickt?: true;
+  /** Im Haus und nicht anzusprechen (D878). */
+  zu?: true;
 }
 
 const abstand = (a: Punkt, b: Punkt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -97,6 +99,13 @@ export function baueFahrplan(b: Bewohner, ablauf: Bewohner['ablaeufe'][number], 
   const abschnitte = roh.filter(x => x.bis > TAG_SEKUNDEN && x.von < 2 * TAG_SEKUNDEN)
     .map(x => ({ ...x, von: x.von - TAG_SEKUNDEN, bis: x.bis - TAG_SEKUNDEN }));
   return { ablauf: ablauf.id, abschnitte };
+}
+
+/** Im Haus oder auf dem Weg dorthin (D876). */
+export function gehtHeim(f: Fahrplan, sekunde: number): boolean {
+  const s = ((sekunde % TAG_SEKUNDEN) + TAG_SEKUNDEN) % TAG_SEKUNDEN, i = f.abschnitte.findLastIndex(a => a.von <= s);
+  const a = f.abschnitte[Math.max(0, i)], n = f.abschnitte[(Math.max(0, i) + 1) % f.abschnitte.length];
+  return a.tut === 'drinnen' || (a.tut === 'gehen' && n.tut === 'drinnen');
 }
 
 const BLICK = Math.PI / 180;

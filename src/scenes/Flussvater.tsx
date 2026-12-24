@@ -8,6 +8,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { AnimationMixer, AnimationUtils, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Group, type Object3D } from 'three';
 import { TIERFEIN, teileSkelett } from '../world/gelenktier.js';
+import { begrenzeFigur, FIGURGRENZE_AN, FLUSSVATER_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
+import { ladezeit } from './ladezeit.js';
 import { nasserGlanz, SPIEGEL, wasserstand, welswasser, WELSKUGEL, type Wasserdaten, type Wurf } from '../world/welswasser.js';
 import { useWasserUmgebung } from './WasserUmgebung.js';
 
@@ -31,7 +33,7 @@ function armgelenk(scene: Object3D, name: string) {
   for (let e = o.parent; e && e !== scene; e = e.parent) q.premultiply(e.quaternion);
   q.invert(); return { o, ruhe: o.quaternion.clone(), quer: new Vector3(1, 0, 0).applyQuaternion(q), hoch: new Vector3(0, 1, 0).applyQuaternion(q) };
 }
-const neigung = new Quaternion();
+const neigung = new Quaternion(), ort = new Vector3();
 /**
  * D1022: Die Arme wiegen mehrere hundert Kilo und tragen Stahl. Sie fahren aus der Ruhe an und kommen ohne Nachfedern zum Stehen
  * (Masse mit Dämpfung, Kreisfrequenz `ZUG`); vorher sprangen sie im ersten Bild mit 46° je Sekunde los.
@@ -134,6 +136,7 @@ function kampfspiel(mixer: AnimationMixer, animations: AnimationClip[], zeiten: 
 
 export function Flussvater({ lage, kampf }: { lage: React.RefObject<Wehrlage>; /** D1024: ohne Kampf leer. */ kampf?: React.RefObject<Wehrkampf | null> }): ReactNode {
   const { scene, animations } = useGLTF(FLUSSVATER_MODELL);
+  const grenze = useRef<Figurgrenze>(null);
   const spiel = useMemo(() => {
     const mixer = new AnimationMixer(scene), aktionen = new Map<Wehrlage, AnimationAction>();
     for (const [l, name] of Object.entries(WEHRCLIP) as [Wehrlage, string][]) {
@@ -157,14 +160,22 @@ export function Flussvater({ lage, kampf }: { lage: React.RefObject<Wehrlage>; /
       // Barteln und Bögen verlassen die Hülle der Ruhepose; es ist genau ein Objekt. Die feine Fassung bekommt eine Kugel, die jede Haltung fasst (geprüft im Test).
       if (spiel.wasser && o instanceof SkinnedMesh) o.boundingSphere = WELSKUGEL.clone(); else o.frustumCulled = false;
     });
-    return () => { spiel.mixer.stopAllAction(); spiel.jetzt = null; };
+    // Die Kugel fasst auch aufgestellte Arme und Barteln; sie ersetzt die Hülle der Ruhepose.
+    grenze.current = FIGURGRENZE_AN ? begrenzeFigur(scene, spiel.wasser ? WELSKUGEL.center : new Vector3(0, 1.5, 0), spiel.wasser ? WELSKUGEL.radius : 7) : null;
+    return () => { grenze.current?.loese(); grenze.current = null; scene.visible = true; spiel.mixer.stopAllAction(); spiel.jetzt = null; };
   }, [scene, spiel]);
   useEffect(() => () => spiel.wasser?.loese(), [spiel]);
   // Nasse Haut spiegelt denselben Himmel wie das Wasser daneben. Ohne Karte bliebe sie im Baumschatten stumpf und schwarz.
   const szene = useThree(z => z.scene);
   useWasserUmgebung(spiel.stoffe[0] ?? TROCKEN, !!spiel.stoffe[0]); useWasserUmgebung(spiel.stoffe[1] ?? TROCKEN, !!spiel.stoffe[1]);
   const gruppe = useRef<Group>(null);
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
+    if (grenze.current) {
+      // Mit ihm ruhen Wassersaum, Fäden und Spritzer; sie hängen in derselben Gruppe.
+      const ruht = ladezeit() !== null && scene.getWorldPosition(ort).distanceTo(camera.position) > FLUSSVATER_WEITE;
+      grenze.current.ruhe(ruht); (gruppe.current ?? scene).visible = !ruht;
+      if (ruht) return;
+    }
     const soll = kampf?.current && lage.current !== 'geheilt' ? 'nah' : lage.current;
     if (soll !== spiel.jetzt) {
       if (spiel.wasser) {

@@ -1,7 +1,9 @@
 {
   "id": "dorf-bursche",
   "ort": "dorf-bursche",
-  "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
+  "gespraech": "bursche",
+  "fenster": true,
+  "stand": "D864, 22.12.2026: Bemerkungen und Auftragsgespräch (D919); Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd. Tageslauf D1100, Wege aus tools/bewohnerwege.ts.",
   "plaetze": {
     "bach": {
       "wo": "am Bach beim Unterstand",
@@ -18,8 +20,230 @@
         12.080565
       ],
       "blick": -105
+    },
+    "kante": {
+      "wo": "Hangkante vor dem Haus",
+      "ort": [
+        47.739288,
+        12.092866
+      ],
+      "blick": -34
+    },
+    "kante-nord": {
+      "wo": "Hangkante, oberes Ende",
+      "ort": [
+        47.739513,
+        12.092946
+      ],
+      "blick": -34
+    },
+    "kante-sued": {
+      "wo": "Hangkante, unteres Ende",
+      "ort": [
+        47.739198,
+        12.093146
+      ],
+      "blick": -60
+    },
+    "zaun": {
+      "wo": "am Zaun hinter dem Haus",
+      "ort": [
+        47.739396,
+        12.092586
+      ],
+      "blick": 60
+    },
+    "tuer": {
+      "wo": "Tür vom Unterstand am Talweg",
+      "ort": [
+        47.732272,
+        12.081394
+      ],
+      "blick": 180
     }
   },
+  "tempo": {
+    "leer": 1.4,
+    "beladen": 1.1
+  },
+  "wege": [
+    {
+      "von": "bach",
+      "nach": "tuer",
+      "punkte": [
+        [
+          47.732878,
+          12.080573
+        ],
+        [
+          47.732831,
+          12.080685
+        ],
+        [
+          47.732797,
+          12.080719
+        ],
+        [
+          47.732763,
+          12.080732
+        ],
+        [
+          47.732744,
+          12.080832
+        ],
+        [
+          47.732726,
+          12.081019
+        ],
+        [
+          47.73267,
+          12.081169
+        ],
+        [
+          47.732607,
+          12.081447
+        ],
+        [
+          47.732461,
+          12.0815
+        ]
+      ]
+    },
+    {
+      "von": "beim-wolf",
+      "nach": "tuer",
+      "punkte": [
+        [
+          47.732748,
+          12.080545
+        ],
+        [
+          47.732722,
+          12.080585
+        ],
+        [
+          47.732737,
+          12.080672
+        ],
+        [
+          47.732744,
+          12.080832
+        ],
+        [
+          47.732726,
+          12.081019
+        ],
+        [
+          47.73267,
+          12.081169
+        ],
+        [
+          47.732607,
+          12.081447
+        ],
+        [
+          47.732461,
+          12.0815
+        ]
+      ]
+    },
+    {
+      "von": "kante",
+      "nach": "kante-nord",
+      "punkte": []
+    },
+    {
+      "von": "kante",
+      "nach": "kante-sued",
+      "punkte": []
+    },
+    {
+      "von": "kante",
+      "nach": "zaun",
+      "punkte": []
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.22,
+          "stationen": [
+            {
+              "platz": "kante",
+              "tut": "schauen",
+              "dauer": 40
+            },
+            {
+              "platz": "kante-nord",
+              "tut": "schauen",
+              "dauer": 25
+            },
+            {
+              "platz": "kante",
+              "tut": "stehen",
+              "dauer": 20
+            },
+            {
+              "platz": "kante-sued",
+              "tut": "schauen",
+              "dauer": 30
+            }
+          ]
+        },
+        {
+          "ab": 0.42,
+          "stationen": [
+            {
+              "platz": "zaun",
+              "tut": "stehen",
+              "dauer": 70
+            },
+            {
+              "platz": "kante",
+              "tut": "schauen",
+              "dauer": 25
+            }
+          ]
+        },
+        {
+          "ab": 0.58,
+          "stationen": [
+            {
+              "platz": "kante",
+              "tut": "schauen",
+              "dauer": 40
+            },
+            {
+              "platz": "kante-sued",
+              "tut": "schauen",
+              "dauer": 30
+            },
+            {
+              "platz": "kante",
+              "tut": "stehen",
+              "dauer": 20
+            },
+            {
+              "platz": "kante-nord",
+              "tut": "schauen",
+              "dauer": 25
+            }
+          ]
+        },
+        {
+          "ab": 0.8,
+          "stationen": [
+            {
+              "platz": "kante",
+              "tut": "schauen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "bemerkungen": [
     {
       "wenn": [

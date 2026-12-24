@@ -41,14 +41,17 @@ import WEGELAGERER_ROH from '../../content/gegner/wegelagerer.json';
 import SPEERMANN_ROH from '../../content/gegner/speermann.json';
 import AXTMANN_ROH from '../../content/gegner/axtmann.json';
 import AUFGABE_ROH from '../../content/aufgabe.json';
-import { AufgabeDaten } from '../data/schema.js';
+import TRINKEN_ROH from '../../content/trinken.json';
+import { AufgabeDaten, TrinkenDaten } from '../data/schema.js';
 import { neueAusdauer, reicht, schritt as ausdauerSchritt, verbrauche, type Ausdauer } from '../spieler/ausdauer.js';
 // D427: Trefferstopp nach Wucht. `gewicht.ts` nimmt aus diesem Modul nur Typen — kein Kreis zur Laufzeit.
 import { schlagWucht, trefferImpuls, trefferstopp } from './gewicht.js';
 
 export type Phase = 'bereit' | 'vorlauf' | 'aktiv' | 'erholung' | 'rolle' | 'block' | 'betaeubt' | 'zucken' | 'gefallen'
   /** D376: Die Spielerin kanalisiert die Marke auf einen gebundenen Gegner — nur mit `Kampfwelt.marke`. */
-  | 'reinigen';
+  | 'reinigen'
+  /** D903: Die Spielerin trinkt aus der Sudflasche — nur mit `Kampfwelt.flasche`. */
+  | 'trinken';
 
 /**
  * Linien (ADR-0009 Stufe 2, D174): woher ein Schlag kommt. Block und Deckung gelten je Linie — gegen
@@ -340,8 +343,22 @@ export const PARADE = 0.15;
 export const DECKUNG_KOSTEN = 0.5;
 export const PARADE_BETAEUBT = 0.45;
 
-/** Waffe wechseln — nur aus dem Stand, nie mitten im Schlag oder in der Rolle. */
+/** D914: Was gelernte Techniken im Kampf ändern (`content/techniken.json` `kampf`). Ohne Angabe wie bisher. */
+export interface Kampftechnik {
+  /** Nachsetzen: Nach einer Parade trifft der nächste leichte Schlag die Haltung so viel härter, wenn er rechtzeitig sitzt. */
+  haltungNachParade?: number; nachParadeS?: number;
+  /** Wechsel im Fluss: Die Waffe lässt sich auch in der Erholung wechseln. */
+  wechselInErholung?: boolean;
+}
+
+/** Waffe wechseln — aus dem Stand, mit der Technik auch in der Erholung, nie mitten im Schlag oder in der Rolle. */
 export function ruesteAus(k: Kaempfer, art: WaffenArt): boolean {
+  if (k.phase === 'erholung' && k.technik?.wechselInErholung) {
+    // Die Erholung des alten Schlags läuft zu Ende (`k.schlag` bleibt), die Kette beginnt mit der neuen Waffe von vorn.
+    k.werte = { ...k.werte, schlag: WAFFEN[art].schlag };
+    k.kombo = -1; k.waffe = art;
+    return true;
+  }
   if (k.phase !== 'bereit') return false;
   k.werte = { ...k.werte, schlag: WAFFEN[art].schlag };
   k.schlag = WAFFEN[art].schlag;
@@ -453,6 +470,8 @@ export const ZIELEN = {
   reichweite: 18, halbwinkel: 70 * GRAD, drehrate: 7,
   /** Bis zu welchem Winkel der Angreifer beim Aufschalten vorgeht (D168). */
   angreiferWinkel: 110 * GRAD,
+  /** D942: Steht im Kegel niemand, zählt bis hierher (m) auch, wer im Rücken steht. */
+  rundum: 6,
 };
 
 /** Gegnerverhalten des Platzhalters. `abstand` ist der Anteil der Reichweite, auf den er aufrückt. */
@@ -537,6 +556,10 @@ export interface Kaempfer {
   gelesen?: Linie[];
   /** Schadensfaktor der geschmiedeten Waffe (D177, `spiel/schmiede.ts`); ohne Angabe 1. */
   schadenFaktor?: number;
+  /** D914: gelernte Techniken der Spielfigur. */
+  technik?: Kampftechnik;
+  /** D914: Sekunden, die nach einer Parade noch zum Nachsetzen bleiben. */
+  nachsatz?: number;
   /** Dauer der laufenden Betäubung, wenn sie nicht `werte.betaeubt` ist (Parade, D173). */
   betaeubtFuer?: number;
   /** D182: Sekunden seit dem letzten Wurf (`wirft`) — darunter `WURF_SPERRE` wirft ihn nichts. */
@@ -562,6 +585,8 @@ export interface Kaempfer {
   ausgang?: 'gereinigt' | 'verschont';
   /** D426: Sekunden seit der Aufgabe (erster Haltungsbruch eines Menschen); ohne Angabe kämpft er. */
   aufgegeben?: number;
+  /** D944: Umgeht gerade ein Hindernis: Seite, Meter bis zum Seitenwechsel, Länge dieses Versuchs, Kurs (rad). */
+  umweg?: { seite: 1 | -1; rest: number; weg: number; kurs: number };
 }
 
 export function neuerKaempfer(id: string, werte: KampfWerte, x: number, z: number, blick = 0, y = 0): Kaempfer {
@@ -682,7 +707,7 @@ export function verarbeitePuffer(k: Kaempfer): boolean {
  * ausholt, hat sich festgelegt.
  */
 export function kannRollen(k: Kaempfer): boolean {
-  if (k.phase !== 'bereit' && k.phase !== 'erholung') return false;
+  if (k.phase !== 'bereit' && k.phase !== 'erholung' && !setztAb(k)) return false;
   if (k.werte.rolle.dauer <= 0) return false;
   return reicht(k.ausdauer, k.werte.rolle.kosten);
 }
@@ -839,7 +864,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
     // entladener Funke geht durch die gedeckte Linie (D190: sonst entlud er nie gegen Menschen).
     if (!flut && z.deckung && linie === z.deckung && !s.durch && z.phase !== 'betaeubt' && blocktFrontal(z, a)) {
       const kosten = s.schaden * DECKUNG_KOSTEN;
-      a.ausdauer = reicht(a.ausdauer, kosten) ? verbrauche(a.ausdauer, kosten) : { wert: 0, seitZehrung: 0, erschoepft: true };
+      a.ausdauer = reicht(a.ausdauer, kosten) ? verbrauche(a.ausdauer, kosten) : { ...a.ausdauer, wert: 0, seitZehrung: 0, erschoepft: true };
       raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: false, toedlich: false, ausgewichen: false,
         geblockt: true, gedeckt: true, linie });
       continue;
@@ -850,6 +875,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
         // D791: Die Wachlinie lebt vom Takt — pariert hakt sie, und die Marke findet sie offen.
         betaeube(a, a.werte.wache?.haken ?? PARADE_BETAEUBT);
         if (a.werte.wache) a.gestellt = true;
+        if (z.technik?.haltungNachParade) z.nachsatz = z.technik.nachParadeS ?? 2;
         if (z.element) z.ladung = Math.min(1, (z.ladung ?? 0) + LADUNG.parade);
         raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: false, toedlich: false, ausgewichen: false,
           geblockt: true, pariert: true, linie });
@@ -857,7 +883,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
       }
       const kosten = s.haltungsschaden * BLOCK.kosten;
       const haelt = reicht(z.ausdauer, kosten);
-      z.ausdauer = haelt ? verbrauche(z.ausdauer, kosten) : { wert: 0, seitZehrung: 0, erschoepft: true };
+      z.ausdauer = haelt ? verbrauche(z.ausdauer, kosten) : { ...z.ausdauer, wert: 0, seitZehrung: 0, erschoepft: true };
       if (!haelt) betaeube(z);
       z.stoss = { x: dx / d * (s.rueckstoss ?? 0.2) * BLOCK.rueckstoss, z: dz / d * (s.rueckstoss ?? 0.2) * BLOCK.rueckstoss, rest: STOSS_DAUER };
       raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: !haelt, toedlich: false, ausgewichen: false, geblockt: true, linie });
@@ -874,7 +900,9 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
     // D795: Und nur, wenn die Spielerin vorher von ihr abgelassen hat (`ablassen`) — blindes Weiterhämmern tötete sie
     // sonst 0,1–1,3 s nach dem Aufstehen, das war keine Entscheidung.
     if (z.werte.wache && (!z.hinkt || z.seitTreffer < z.werte.wache.ablassen)) z.leben = Math.max(1, z.leben);
-    z.haltung -= s.haltungsschaden * f * (stein ? BRUCH.haltung : 1);
+    const nachgesetzt = (a.nachsatz ?? 0) > 0 && !istSchwer(s);
+    z.haltung -= s.haltungsschaden * f * (stein ? BRUCH.haltung : 1) * (nachgesetzt ? a.technik?.haltungNachParade ?? 1 : 1);
+    if (nachgesetzt) a.nachsatz = 0;
     if (stein && z.werte.mensch) { z.deckung = undefined; z.gelesen = []; }
     // D174: Ein Mensch liest — dreimal dieselbe Linie, dann deckt er sie; sonst wechselt er weg.
     if (z.werte.mensch && linie && z.aufgegeben === undefined) {
@@ -925,13 +953,14 @@ function phasenDauer(k: Kaempfer): number {
     case 'rolle': return w.rolle.dauer;
     case 'betaeubt': return k.betaeubtFuer ?? w.betaeubt;
     case 'zucken': return w.zucken ?? 0;
+    case 'trinken': return TRINKEN.bisSchluck + TRINKEN.absetzen;
     default: return Infinity;
   }
 }
 
 const NAECHSTE: Partial<Record<Phase, Phase>> = {
   vorlauf: 'aktiv', aktiv: 'erholung', erholung: 'bereit', rolle: 'bereit', betaeubt: 'bereit',
-  zucken: 'bereit',
+  zucken: 'bereit', trinken: 'bereit',
 };
 
 /** Weiterschieben einer Position durch Kollision und Gelände — die Szene reicht ihre ein. */
@@ -975,6 +1004,7 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   const w = k.werte;
   k.seitTreffer += dt;
   if (k.seitWurf !== undefined) k.seitWurf += dt;
+  if (k.nachsatz) k.nachsatz = Math.max(0, k.nachsatz - dt);
   k.seitSchlag += dt;
   // Die Uhr des Puffers steht, solange der eigene Schwung läuft und noch nicht abbrechbar ist (D171,
   // im Bild gefunden): Bei der Axt lagen 0,77 s zwischen Druck und Abbruchpunkt — ein Druck im
@@ -1052,7 +1082,8 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
  * die Lücke, in die eine Seitwärtsrolle fällt.
  */
 export function denkeGegner(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber, darf = true, platz?: number): void {
-  if (g.phase === 'gefallen' || s.phase === 'gefallen') return;
+  if (g.phase === 'gefallen') return;
+  if (s.phase === 'gefallen') { raeumeGefallene(g, s, dt, schiebe); return; }
   if (g.aufgegeben !== undefined) { weicheZurueck(g, s, dt, schiebe); return; }
   if (g.werte.wache) { denkeWache(g, s, dt, schiebe); return; }
   const dx = s.x - g.x, dz = s.z - g.z;
@@ -1069,9 +1100,7 @@ export function denkeGegner(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schi
   // `halt`. Das Tor hatte nur achsparallel geprüft; gefunden erst im Bild (D166).
   if (d - s.werte.radius > halt + 0.01) {
     const schrittweite = Math.min((g.werte.tempo ?? GEGNER_KI.tempo) * dt, d - s.werte.radius - halt);
-    let nx = g.x + (dx / d) * schrittweite, nz = g.z + (dz / d) * schrittweite;
-    if (schiebe) [nx, nz] = schiebe(nx, nz);
-    g.x = nx; g.z = nz;
+    geheUm(g, (dx / d) * schrittweite, (dz / d) * schrittweite, schiebe);
   } else if (Math.abs(winkelDiff(g.blick, ziel)) < GEGNER_KI.zielt) {
     setzeSchlagAn(g);
   }
@@ -1118,11 +1147,48 @@ function denkeWache(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber): v
   }
 }
 
-/** Ein Schritt in der Ebene, durch Kollision und Gelände geschoben. */
+/**
+ * D944: Unter `ab` (Anteil des Schritts) steht ein Gegner vor etwas und geht daran entlang, bis `probe` Meter geradeaus frei
+ * sind. Nach `weg` Metern versucht er die andere Seite, dann doppelt so weit.
+ */
+const UMWEG = { ab: 0.35, frei: 0.6, probe: 0.8, weg: 12 } as const;
+/**
+ * Ein Schritt in der Ebene, durch Kollision und Gelände geschoben. Ohne Umweg blieb der Wolf vor einem Stein der Mauerkrone
+ * drei Sekunden stehen: Er lief stur geradeaus. Ohne Hindernis ist der Schritt derselbe wie immer.
+ */
 function geheUm(g: Kaempfer, vx: number, vz: number, schiebe?: Schieber): void {
-  let nx = g.x + vx, nz = g.z + vz;
-  if (schiebe) [nx, nz] = schiebe(nx, nz);
-  g.x = nx; g.z = nz;
+  if (!schiebe) { g.x += vx; g.z += vz; return; }
+  const laenge = Math.hypot(vx, vz); if (laenge < 1e-9) return;
+  /** Schritt in Richtung `w` (rad): Ziel und Anteil, der in diese Richtung bleibt. */
+  const nach = (w: number): [number, number, number] => {
+    const rx = Math.cos(w) * laenge, rz = Math.sin(w) * laenge, [x, z] = schiebe(g.x + rx, g.z + rz);
+    return [x, z, ((x - g.x) * rx + (z - g.z) * rz) / (laenge * laenge)];
+  };
+  /** Von `ab` aus zur Seite drehen, bis es geht: Schritt, neuer Kurs, Zahl der Drehungen zu 30°. */
+  const entlang = (ab: number, seite: number) => {
+    for (let n = 0; n < 12; n++) { const kurs = ab + seite * n * Math.PI / 6, r = nach(kurs); if (r[2] >= UMWEG.frei) return { r, kurs, n }; }
+    return null;
+  };
+  const geradeaus = Math.atan2(vz, vx);
+  let schritt: readonly number[] = nach(geradeaus);
+  // Zu Fuss abgegangen: Ein einziger Sprung landete hinter der dünnen Mauer und meldete „frei“.
+  const freiVoraus = () => {
+    let x = g.x, z = g.z;
+    for (let n = 0; n < UMWEG.probe * 10; n++) [x, z] = schiebe(x + vx / laenge / 10, z + vz / laenge / 10);
+    return Math.hypot(x - g.x - vx / laenge * UMWEG.probe, z - g.z - vz / laenge * UMWEG.probe) < 0.1;
+  };
+  if (g.umweg && freiVoraus()) delete g.umweg;
+  if (!g.umweg && schritt[2] < UMWEG.ab) {
+    const seite = (entlang(geradeaus, -1)?.n ?? 99) < (entlang(geradeaus, 1)?.n ?? 99) ? -1 : 1;
+    g.umweg = { seite, rest: UMWEG.weg, weg: UMWEG.weg, kurs: geradeaus + seite * Math.PI / 2 };
+  }
+  if (g.umweg) {
+    // Hand an der Wand: von der Wandseite des letzten Kurses aus suchen, dann geht es auch um Vorsprünge vom Ziel weg.
+    const u = g.umweg, e = entlang(u.kurs - u.seite * Math.PI / 2, u.seite);
+    if (e) { schritt = e.r; u.kurs = e.kurs; }
+    if ((u.rest -= laenge) <= 0) { u.seite = u.seite > 0 ? -1 : 1; u.kurs += Math.PI; u.rest = u.weg *= 2; }
+  }
+  g.x = schritt[0]; g.z = schritt[1];
 }
 
 /**
@@ -1237,6 +1303,13 @@ export function waehleZiel(von: Kaempfer, kandidaten: readonly Kaempfer[], angre
     if (Math.abs(winkelDiff(von.blick, blickAuf(von.x, von.z, k.x, k.z))) > ZIELEN.halbwinkel) continue;
     beste = k; besteD = d;
   }
+  if (beste) return beste;
+  // D942: Der Wolf läuft im Nahkampf hinter die Figur. „kein Ziel“ war dort die falsche Antwort.
+  besteD = ZIELEN.rundum;
+  for (const k of kandidaten) {
+    const d = Math.hypot(k.x - von.x, k.z - von.z);
+    if (k.phase !== 'gefallen' && d <= besteD) { beste = k; besteD = d; }
+  }
   return beste;
 }
 
@@ -1294,6 +1367,81 @@ export interface Kampfwelt {
    * rechnet wie vor D426 (der Kampfbot ohne `aufgabe`, damit ältere Tabellen nachrechenbar bleiben).
    */
   aufgabe?: boolean;
+  /** D903: Die Sudflasche. Ohne sie gibt es die Handlung nicht, und der Kampf rechnet wie zuvor. */
+  flasche?: Kampfflasche;
+}
+
+// ------------------------------------------------------------------ Trinken (D903)
+
+/**
+ * Trinken im Kampf: Ein Druck setzt die Flasche an. Nach `bisSchluck` s ist der Schluck unten und heilt, danach setzt sie
+ * noch `absetzen` s ab; das darf eine Rolle abkürzen, das Ansetzen nicht. Wer trinkt, steht und deckt nicht. Ein Treffer
+ * vor dem Schluck reißt sie heraus und heilt nichts; mit `verschuettet` ist der Schluck dann auch weg.
+ *
+ * Werte: `content/trinken.json`, Messreihe `tools/trinksim.ts`.
+ */
+export const TRINKEN: TrinkenDaten = TrinkenDaten.parse(TRINKEN_ROH);
+
+export interface Kampfflasche {
+  schlucke: number;
+  /** Heilung je Schluck, Anteil am vollen Leben. */
+  staerke: number;
+  /** Ist der laufende Schluck schon unten? `null`, wenn sie nicht trinkt. */
+  unten: boolean | null;
+  /** Was geschah. Die Szene (oder der Bot) liest und leert die Liste und bucht im Spielstand. */
+  ereignisse: ('getrunken' | 'gestoert' | 'verschuettet')[];
+  /** D907: Kraut in der Flasche. Die ersten `schlucke` Schlucke heilen über `dauerS` um `anteil` nach; `offen` ist der Rest davon. */
+  nachheilung?: { anteil: number; dauerS: number; schlucke: number; offen: number };
+}
+export const neueFlasche = (schlucke: number, staerke: number): Kampfflasche => ({ schlucke, staerke, unten: null, ereignisse: [] });
+
+/** Der Schluck ist unten, sie setzt nur noch ab. */
+function setztAb(k: Kaempfer): boolean {
+  return k.phase === 'trinken' && k.zeit >= TRINKEN.bisSchluck;
+}
+
+export type Trinkantwort = 'begonnen' | 'trinkt-schon' | 'keine-flasche' | 'heil' | 'leer' | 'beschaeftigt';
+
+/** Kurze Meldung für die Kampfanzeige, in der Sprache von `GRIFF_MELDUNG`. */
+export const TRINK_MELDUNG: Record<Trinkantwort, string> = {
+  begonnen: '', 'trinkt-schon': '', 'keine-flasche': '', heil: 'unverletzt', leer: 'Flasche leer', beschaeftigt: 'erst ausschwingen',
+};
+
+/** Die eine Eingabe. Aus dem Stand oder der abbrechbaren Erholung, sonst sagt sie, warum nicht. */
+export function setzeTrinkenAn(w: Kampfwelt): Trinkantwort {
+  const f = w.flasche, s = w.spielerin;
+  if (!f) return 'keine-flasche';
+  if (s.phase === 'trinken') return 'trinkt-schon';
+  const abbrechbar = s.phase === 'erholung' && s.zeit >= s.schlag.erholung * KOMBO_AB;
+  if (s.phase !== 'bereit' && !abbrechbar) return 'beschaeftigt';
+  if (s.leben >= s.werte.lebenMax) return 'heil';
+  if (f.schlucke < 1) return 'leer';
+  s.phase = 'trinken'; s.zeit = 0; s.puffer = null; s.kombo = 0; s.komboOffen = 0;
+  f.unten = false;
+  return 'begonnen';
+}
+
+/** Ein Teilschritt der Flasche, nach den Treffern: Ein Treffer im selben Schritt kommt dem Schluck zuvor. */
+function schrittTrinken(s: Kaempfer, f: Kampfflasche, dt: number): void {
+  const n = f.nachheilung;
+  if (n && n.offen > 0 && s.phase !== 'gefallen') {
+    const jetzt = Math.min(n.offen, n.anteil * dt / n.dauerS);
+    n.offen -= jetzt;
+    s.leben = Math.min(s.werte.lebenMax, s.leben + jetzt * s.werte.lebenMax);
+  }
+  if (f.unten === null) return;
+  if (!f.unten) {
+    if (s.phase !== 'trinken') {
+      if (TRINKEN.verschuettet) { f.schlucke--; if (n && n.schlucke > 0) n.schlucke--; }
+      f.ereignisse.push(TRINKEN.verschuettet ? 'verschuettet' : 'gestoert');
+    } else if (s.zeit >= TRINKEN.bisSchluck) {
+      f.unten = true; f.schlucke--;
+      s.leben = Math.min(s.werte.lebenMax, s.leben + f.staerke * s.werte.lebenMax);
+      if (n && n.schlucke > 0) { n.schlucke--; n.offen = n.anteil; }
+      f.ereignisse.push('getrunken');
+    }
+  }
+  if (s.phase !== 'trinken') f.unten = null;
 }
 
 // ------------------------------------------------------------------ Reinigen (D376)
@@ -1378,6 +1526,15 @@ export function reinigungsHalten(werte: ReinigenWerte, z: Kaempfer): number {
   return z.werte.reinigen?.halten ?? werte.halten;
 }
 
+/**
+ * Wie lange die Marke jetzt hält (D896): Steht noch ein anderer im Kampf, höchstens `haltenRudel` — ein
+ * längerer Griff passt nicht in die Atempause der Meute, und der Nächste beisst in den Kanal.
+ */
+function griffdauer(w: Kampfwelt, z: Kaempfer): number {
+  const werte = w.marke!.werte, halten = reinigungsHalten(werte, z);
+  return w.gegner.some(g => g !== z && imKampf(g)) ? Math.min(halten, werte.haltenRudel) : halten;
+}
+
 /** Wie viele volle Griffe eine Reinigung dieses Tiers mindestens braucht (ohne Treffer, ohne Verfall, ohne Betäubungsrest). */
 export function reinigungsGriffe(werte: ReinigenWerte, z: Kaempfer): number {
   return Math.ceil(reinigungsDauer(werte, z) / reinigungsHalten(werte, z) - 1e-9);
@@ -1440,7 +1597,7 @@ export function setzeReinigenAn(w: Kampfwelt, zielId: string | null = w.ziel): b
   // D791: Bei der Wachlinie zählt nur der Griff selbst — sonst hielte der Haken über den ersten Griff hinaus.
   const rest = z.phase === 'betaeubt' && !z.werte.wache ? Math.max(0, (z.betaeubtFuer ?? z.werte.betaeubt) - z.zeit) : 0;
   z.gestellt = false;
-  z.phase = 'betaeubt'; z.zeit = 0; z.folge = []; z.betaeubtFuer = rest + reinigungsHalten(m.werte, z);
+  z.phase = 'betaeubt'; z.zeit = 0; z.folge = []; z.betaeubtFuer = rest + griffdauer(w, z);
   m.ereignisse.push({ art: 'begonnen', ziel: z.id });
   return true;
 }
@@ -1548,6 +1705,25 @@ export function gibAuf(k: Kaempfer): void {
   k.aufgegeben = 0; k.folge = []; k.deckung = undefined; k.gelesen = []; k.puffer = null;
 }
 
+/**
+ * D952: Der Kampf ist entschieden. Wer noch dort steht, wo die Gefallene liegt, tritt zurück, sie im Blick, statt in ihr
+ * zu stehen. Ohne Einfluss auf den Ausgang: Geschlagen ist sie da schon.
+ */
+function raeumeGefallene(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber): void {
+  if (g.phase !== 'bereit') return;
+  const dx = s.x - g.x, dz = s.z - g.z, d = Math.hypot(dx, dz), [bx, bz] = vorwaerts(g.blick);
+  const tief = LIEGEN.halb - randAbstand(s, g);
+  if (tief <= 1e-3) return;
+  if (d > 1e-6) drehe(g, blickAuf(g.x, g.z, s.x, s.z), GEGNER_KI.drehrate, dt);
+  const w = Math.min(LIEGEN.rueckzug * dt, tief), n = d > 1e-6 ? 1 / d : 0;
+  geheUm(g, (n ? -dx * n : -bx) * w, (n ? -dz * n : -bz) * w, schiebe);
+}
+/**
+ * `halb`: freier Rand um ihre Mitte, m. Die Liegende reicht 0,92 m weit (Hand, gemessen am Clip `Death`), die Schnauze des
+ * Wolfs ragt 0,5 m über seine Trefferpille hinaus (gemessen am Modell), dazu etwas Luft. `rueckzug`: ruhiger Schritt, m/s.
+ */
+const LIEGEN = { halb: 1.5, rueckzug: 1.1 };
+
 /** Wer aufgab, weicht zurück, die Spielerin im Blick, bis er `abstand` m von ihrem Rand steht. */
 function weicheZurueck(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber): void {
   if (g.phase !== 'bereit') return;
@@ -1627,6 +1803,7 @@ export function simuliere(w: Kampfwelt, dt: number, schiebe?: Schieber): Treffer
       }
       schrittReinigen(w, w.marke, h);
     }
+    if (w.flasche) schrittTrinken(w.spielerin, w.flasche, h);
     // D427: nach Wucht statt einheitlich 60 ms (D423).
     const stopp = trefferstoppVon(neu);
     if (stopp > 0) w.stopp = stopp;

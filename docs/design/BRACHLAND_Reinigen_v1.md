@@ -59,6 +59,7 @@ kommt der nächste Angriff nach rund 1,5 s — der Kanal reisst immer. Nur viele
 | `reichweite` | 1,8 m | näher als die Klinge (2,4 m): man muss heran. 1,6 m und 2,0 m gemessen (Schritt 4 der Kurve), der Unterschied war klein; 1,8 m ist die Mitte |
 | `halten` | 1,2 s | passt in die Atempause der Meute (1,0 s) plus Anlauf des Nächsten. Mit 2,0–2,5 s war Reinigen einzeln so schnell wie Töten (Schritt 4) |
 | `grunddauer` + `lebenMax / lebenJeSekunde` | 0,5 s + L / 24 | Fuchs 3,0 s · Wolf 4,3 s · Gams 4,7 s · Grathorn 5,5 s · Keiler 6,3 s — also 3 bis 6 Griffe. **Seit D389 nur noch Rückfall:** Jedes Tier trägt seine Dauer selbst (§6: Fuchs 2,5 · Gams 4,0 · Wolf 4,25 · Keiler 5,4 · Grathorn 5,5 s) |
+| `haltenRudel` | 1,2 s | D896: Obergrenze, solange noch ein anderer kämpft. Einzeln gilt der Wert des Tiers (Wolf 1,5 s, Gams 1,6 s) |
 | `loesen` | 0,2 s | macht den Kanal im Rudel zum Wagnis; ohne ihn (0 s) kostete „immer reinigen“ gegen zwei Wölfe keinen Schaden mehr als Töten (Schritt 6) |
 | `nachhall` | 0,4 s | so lange bleibt das Tier nach einem Abbruch noch benommen — Zeit für die Rolle, nicht für einen Schlag |
 | `behaltBeiTreffer` | 0,5 | ein Treffer tut weh, aber die Reinigung ist nicht verloren (Variante A: 0 → Rudel aussichtslos) |
@@ -76,7 +77,7 @@ Alle Werte sind **Arbeitswerte aus der Bot-Messung**, nicht am Gerät gespielt (
   ausweichen — bei jedem kann man patzen.
 - **Andere Gegner:** Wer nicht gehalten wird, greift normal an (Angriffsrecht D167). Der Griff passt in die Atempause;
   wer ihn überzieht, wird getroffen (×1,25, Fortschritt halbiert).
-- **Regenten (Entwurf, nicht gebaut):** nur mit vollständigem Satz Reinkulturen (Bibel §6). Vorschlag: Der Regent ist
+- **Regenten (erledigt mit D905: gereinigt wird am Ort, nicht im Kampf; der folgende Entwurf gilt nicht mehr):** nur mit vollständigem Satz Reinkulturen (Bibel §6). Vorschlag: Der Regent ist
   `verhaertet` mit eigener Dauer je Phase; jede Phase endet mit einem Griff statt mit dem Phasensturz, und zwischen den
   Griffen ruft er Befallene. Braucht eigene Messung, sobald es einen Regenten im Echtzeitkampf gibt.
 
@@ -768,6 +769,44 @@ Die Wegelager, wie das Spiel sie stellt:
 - Die fallende Waffe als Prop am Boden; ein Hinweis „er gibt auf — verschonen oder töten“ in der Kampfanzeige.
 - Flucht und Vertreiben (Bibel §5) als eigene Handlung — nicht Teil von D426.
 - Ob 6 s Frist und 0,8 m/s sich richtig anfühlen: Arbeitswerte, nicht am M1 gespielt.
+
+### Nachmessung D896: der Griff im Rudel
+
+23.12.2026, `simuliereZeile` aus `tools/reinigensim.ts`, Heiler-Bot, Klinge, aufmerksam, „immer reinigen“, 300 Kämpfe je Zeile, Saat 5000 + Kampfnummer.
+
+| Aufstellung | D407 (Griff 1,2 s) | seit D426 (1,5 s) | D896 (1,2 s im Rudel) |
+|---|---|---|---|
+| zwei Wölfe: Siege · Schaden · Kanäle gebrochen | 89 % · – · 3 % | 66 % · 75 · 16 % | **91 % · 58 · 3 %** |
+| drei Wölfe | 62 % · – · 2 % | 25 % · 95 · 20 % | **62 % · 76 · 2 %** |
+| ein Wolf, müde: Siege | 71 % | 87 % | **87 %** |
+
+Die gebrochenen Kanäle der mittleren Spalte und die Zeile „müde“ stammen aus 200 und 300 Kämpfen. Geprüft auch 1,35 s (72 und 31 %) und
+1,0 s (92 und 63 %, aber 4 bis 8 s länger): 1,2 s ist der längste Griff, der in die Atempause passt. Der Müde verliert gegen zwei Wölfe
+weiterhin, wenn er beide reinigen will (7 %), wie in D407 benannt.
+
+**Fortschritt im ganzen Spiel**, 40 Durchläufe je Spielweise mit `tools/durchspielen.ts`, jedes Wegelager einmal geschlagen, Beute nach den Regeln des Spiels:
+
+| Spielweise | getötet · gereinigt | Klinge / Axt / Speer | Markenstufe | Fassung |
+|---|---|---|---|---|
+| heilt zuerst | 0 · 8 | 3 / 1 / 1 | 0 | 10 |
+| reinigt alles | 8 · 73 | 3 / 1 / 1 | 2 | 12 |
+| streift umher | 91 · 28 | 3 / 2 / 1 | 0,8 | 10,8 |
+| jagt alles | 823 · 2 | 3 / 2 / 1 | 0 | 10 |
+
+Töten bringt eine Waffenstufe mehr, Reinigen zwei Ladungen in der Marke. Keine Spielweise bleibt ohne Meisterklinge, und wildes Jagen lohnt
+nicht: Ab 22 Chitinspänen fehlt Federstahl, den nur Menschen geben. Kein Wert geändert.
+
+**Verhärtete D898** (23.12.2026, Heiler-Bot, Klinge ohne Stufe, volle Marke mit Reinkultur, 150 Kämpfe je Zeile, `tools/kampfbot.ts`). Siege und Dauer eines Siegs:
+
+| Tier | Faktoren Leben / Schaden | aufmerksam töten | aufmerksam reinigen | müde töten | müde reinigen |
+|---|---|---|---|---|---|
+| Wurzelkeiler | 2 / 1,3 | 97 %, 38 s | 90 %, 57 s | 78 %, 36 s | 41 %, 57 s |
+| Grathorn | 2 / 1,3 | 99 %, 50 s | 94 %, 65 s | 27 %, 43 s | 7 %, 62 s |
+| Spürfuchs | 2,5 / 1,4 | 100 %, 38 s | 100 %, 41 s | 89 %, 10 s | 71 %, 16 s |
+
+Mit Leben ×2,5 dauert das Grathorn 66 bis 72 s und fällt auf 80 und 76 %, deshalb bleibt es bei ×2. Der K7-Wolf (2 / 1,3) steht an keinem Platz:
+müde gewinnt ihn der Bot in 9 % der Kämpfe. Ob man am Uferweg auf 15 m Breite unbemerkt vorbeikommt, ist nicht
+geprüft: Das Tier geht umher, und der Kampf beginnt unter 4,5 m.
 
 ### Offen (Ledger A-24)
 

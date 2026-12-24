@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Gegenstand } from '../data/schema.js';
+import { PEGELBUCH, ZEICHNUNGEN } from './kartenwissen.js';
 
 const prozentFormat = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 2 });
 const zahlenFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
@@ -63,7 +64,8 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
       return { wirkung: werte.join(' · ') || 'Kleidungsstück', kontext: 'Entwurfswerte · Auswahl zur Ansicht' };
     }
     case 'waffe': return { wirkung: `Waffenfund · ${WAFFE[w.waffe]}.` };
-    case 'wissen': return { wirkung: WISSEN[w.form], kontext: 'Wissen · Inhalt in der Beschreibung' };
+    case 'wissen': return { wirkung: WISSEN[w.form], kontext: g.id === PEGELBUCH || ZEICHNUNGEN.some(z => z.gegenstand === g.id)
+      ? 'Eingezeichnet auf der Karte.' : 'Wissen · Inhalt in der Beschreibung' };
     case 'zugang': return { wirkung: VERSCHLUSS[w.oeffnet] ? `Zugehöriger Ort: ${VERSCHLUSS[w.oeffnet]}.` : 'Fund zu einem Verschluss.' };
   }
 }
@@ -103,11 +105,24 @@ function passeDetailzeilenAn(detail: HTMLElement, rahmen: HTMLDivElement) {
   detail.scrollTop = amEnde ? detail.scrollHeight : scroll;
 }
 
-export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl }: {
+/** D902: Heilmittel direkt aus dem Beutel, `?flasche=1`. */
+export interface Heilmittelgriff { /** Anteil am vollen Leben, 0…1. */ leben: number; nimm: (id: string) => void }
+
+/** D907: ein Kraut in die volle Flasche geben, `?flasche=1`. `lage` ist `null`, wo es nichts zu tun gibt. */
+export interface Krautgriff { lage: (id: string) => 'geht' | 'drin' | 'belegt' | 'angetrunken' | 'fehlt' | null; wirkung: (id: string) => string | undefined; gib: (id: string) => void }
+const KRAUTWORT = { geht: 'In die Flasche geben', drin: 'Ist in der Flasche', belegt: 'Kein Platz mehr für ein Kraut', angetrunken: 'Erst nach der nächsten Rast', fehlt: '' };
+
+/** D906: Kleidung an- und ausziehen, `?kleidung=1`. */
+export interface Kleidungsgriff { getragen?: string; tragbar: (id: string) => boolean; ziehe: (id: string) => void }
+
+export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmittel, kleidung, kraut }: {
   beutel: Readonly<Record<string, number>>;
   gegenstaende: ReadonlyMap<string, Gegenstand>;
   auswahl?: string;
   onAuswahl: (id: string | undefined) => void;
+  heilmittel?: Heilmittelgriff;
+  kleidung?: Kleidungsgriff;
+  kraut?: Krautgriff;
 }) {
   const titelId = useId();
   const liste = useRef<HTMLDivElement>(null);
@@ -156,8 +171,18 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl }: {
     return () => { aktiv = false; beobachter.disconnect(); };
   }, [aktivId]);
 
+  // Verbraucht oder gesperrt verliert der Aktionsknopf den Fokus; ohne Rückweg stünde das Pad im Leeren.
+  const knopfFokus = useRef(false);
+  useLayoutEffect(() => {
+    const jetzt = document.activeElement;
+    if (!knopfFokus.current || !(jetzt === document.body || jetzt?.matches(':disabled'))) return;
+    knopfFokus.current = false;
+    liste.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+  });
+
   if (!aktiv) return <div ref={liste} tabIndex={-1}>Der Beutel ist leer.</div>;
   const info = gegenstandsinfo(aktiv.g);
+  const krautlage = kraut?.lage(aktiv.g.id);
   return (
     <div className="feldbuch-beutel">
       <div ref={liste} role="group" aria-label="Gegenstände" data-menue-scrollziel="" className="feldbuch-beutelliste">
@@ -167,6 +192,8 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl }: {
             onBlur={e => { if (e.relatedTarget) zuletztFokussiert.current = null; }}
             onClick={e => {
               e.currentTarget.focus({ preventScroll: true });
+              // Am Pad liegt der Aktionsknopf hinter allen Einträgen: Wer den gewählten noch einmal bestätigt, springt hin.
+              if (g.id === aktivId) detail.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
               onAuswahl(g.id);
             }}
             className="feldbuch-gegenstand">
@@ -185,10 +212,27 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl }: {
           </dl>}
       </div>
       <section ref={detail} id={titelId} aria-label="Ausgewählter Gegenstand" data-menue-leseziel="" data-menue-scrollziel="detail" tabIndex={0}
+        onFocus={e => { knopfFokus.current = e.target.tagName === 'BUTTON'; }}
         className="feldbuch-beuteldetail">
         <h2 className="feldbuch-lesetitel">{aktiv.g.name}</h2>
-        <p className="feldbuch-wirkung">{info.wirkung}</p>
-        {info.kontext && <p className="feldbuch-kontext">{info.kontext}</p>}
+        <p className="feldbuch-wirkung">{krautlage && kraut!.wirkung(aktiv.g.id) || info.wirkung}</p>
+        {info.kontext && <p className="feldbuch-kontext">
+          {kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Sie tragen es.' : 'Ein Kleidungsstück zur Zeit.' : heilmittel && aktiv.g.wirkung.art === 'heilung' ? `Für Sie, außerhalb des Kampfs. ${info.kontext}` : info.kontext}</p>}
+        {heilmittel && aktiv.g.wirkung.art === 'heilung' && (
+          <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} disabled={heilmittel.leben >= 1} onClick={() => heilmittel.nimm(aktiv.g.id)}>
+            {heilmittel.leben >= 1 ? 'Sie sind unverletzt' : `Selbst nehmen · Leben ${Math.round(heilmittel.leben * 100)} %`}
+          </button>
+        )}
+        {krautlage && krautlage !== 'fehlt' && (
+          <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} disabled={krautlage !== 'geht'} onClick={() => kraut!.gib(aktiv.g.id)}>
+            {KRAUTWORT[krautlage]}
+          </button>
+        )}
+        {kleidung?.tragbar(aktiv.g.id) && (
+          <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} onClick={() => kleidung.ziehe(aktiv.g.id)}>
+            {kleidung.getragen === aktiv.g.id ? 'Ausziehen' : 'Anziehen'}
+          </button>
+        )}
         <div ref={beschreibungsrahmen} className="feldbuch-beschreibungsrahmen">
           <p ref={beschreibung} className="feldbuch-beschreibung">{FUNDTEXTE[aktiv.g.id] ?? aktiv.g.beschreibung}</p>
         </div>

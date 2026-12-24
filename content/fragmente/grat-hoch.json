@@ -6,6 +6,7 @@
     12.06503
   ],
   "titel": "Über der Waldgrenze",
-  "text": "Oberhalb von tausend Metern hört es auf. Wir wissen nicht, ob es die Kälte ist oder ob es hier oben nichts zu holen gibt.",
-  "fundstelle": "grat"
+  "text": "In einer Blechhülse steckt ein Zettel: Ab tausend Meter kein Befall mehr, Moos sauber, Steine sauber. Kann an der Kälte liegen. Kann auch sein, dass es hier oben nichts zu holen gibt. Wer das liest, bitte nachschauen, ob es noch stimmt.",
+  "fundstelle": "grat",
+  "fund": { "gegenstand": "reinprobe", "menge": 1 }
 }

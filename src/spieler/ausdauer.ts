@@ -60,8 +60,12 @@ export const RUHE_BIS = 0.7;
 export const ERHOLT_AB = 0.30;
 
 export interface Ausdauer {
-  /** 0 … AUSDAUER_MAX. */
+  /** 0 … `max`. */
   wert: number;
+  /** Höchstwert, ohne Angabe AUSDAUER_MAX. Dauersude heben ihn (D908); Kosten und Erholung bleiben. */
+  max?: number;
+  /** Anteil der laufenden Zehrung, ohne Angabe 1. Langer Atem senkt ihn (D917); Einmalkosten wie Sprung und Hieb bleiben. */
+  dauerzehrung?: number;
   /** Sekunden seit der letzten Zehrung. */
   seitZehrung: number;
   /** Am Nullpunkt gewesen und noch nicht über ERHOLT_AB zurück. */
@@ -72,9 +76,11 @@ export function neueAusdauer(): Ausdauer {
   return { wert: AUSDAUER_MAX, seitZehrung: RUHE_BIS, erschoepft: false };
 }
 
+export const hoechstwert = (a: Ausdauer): number => a.max ?? AUSDAUER_MAX;
+
 /** Anteil 0…1 — das, was der Balken anzeigt. */
 export function anteil(a: Ausdauer): number {
-  return a.wert / AUSDAUER_MAX;
+  return a.wert / hoechstwert(a);
 }
 
 /**
@@ -93,23 +99,23 @@ export function reicht(a: Ausdauer, kosten = 0): boolean {
  *
  * `zehrungJeSek` ist die laufende Zehrung der aktuellen Handlung (0 = nichts).
  * Rückgabe ist ein neuer Zustand; der alte bleibt unangetastet, damit die Funktion
- * ohne Seiteneffekt testbar ist.
+ * ohne Seiteneffekt testbar ist. `erholung` ist der Faktor aus der Kleidung (D906).
  */
-export function schritt(a: Ausdauer, dt: number, zehrungJeSek = 0): Ausdauer {
+export function schritt(a: Ausdauer, dt: number, zehrungJeSek = 0, erholung = 1): Ausdauer {
   if (dt <= 0) return a;
 
   if (zehrungJeSek > 0) {
-    const wert = Math.max(0, a.wert - zehrungJeSek * dt);
-    return { wert, seitZehrung: 0, erschoepft: a.erschoepft || wert <= 0 };
+    const wert = Math.max(0, a.wert - zehrungJeSek * (a.dauerzehrung ?? 1) * dt);
+    return { ...a, wert, seitZehrung: 0, erschoepft: a.erschoepft || wert <= 0 };
   }
 
   const seitZehrung = a.seitZehrung + dt;
   if (seitZehrung < RUHE_BIS) return { ...a, seitZehrung };
 
-  const wert = Math.min(AUSDAUER_MAX, a.wert + ERHOLUNG_JE_SEK * dt);
+  const wert = Math.min(hoechstwert(a), a.wert + ERHOLUNG_JE_SEK * erholung * dt);
   // Die Sperre fällt erst, wenn wieder genug da ist, um etwas damit anzufangen.
-  const erschoepft = a.erschoepft && wert < AUSDAUER_MAX * ERHOLT_AB;
-  return { wert, seitZehrung, erschoepft };
+  const erschoepft = a.erschoepft && wert < hoechstwert(a) * ERHOLT_AB;
+  return { ...a, wert, seitZehrung, erschoepft };
 }
 
 /**
@@ -121,5 +127,5 @@ export function schritt(a: Ausdauer, dt: number, zehrungJeSek = 0): Ausdauer {
 export function verbrauche(a: Ausdauer, kosten: number): Ausdauer {
   if (!reicht(a, kosten)) return a;
   const wert = Math.max(0, a.wert - kosten);
-  return { wert, seitZehrung: 0, erschoepft: a.erschoepft || wert <= 0 };
+  return { ...a, wert, seitZehrung: 0, erschoepft: a.erschoepft || wert <= 0 };
 }

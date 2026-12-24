@@ -191,6 +191,18 @@ Ob getötete Tiere nachwachsen, ist offen (A-28.5). Die Rechnung nimmt an: nein.
 | **Köder** | Fangchance +15 | lockt Tiere von einer Stelle weg — das Werkzeug des Umgehers (D385) | — |
 | **Netzschlinge** | Fangchance +35 | hält ein niedergerungenes Tier für einen Griff: ein sicheres Fenster zum Reinigen | — |
 
+**D900:** Die Sudflasche ist gebaut, hinter `?flasche=1`, vorerst nur außerhalb des Kampfs. Lose Kräutersude (Belohnungen) füllen einen Schluck
+nach, wenn sie leer ist. Gemessen mit `tools/flaschensim.ts`, Einzelkämpfe bis zur Niederlage, Median aus 100 Reisen, Klinge, Spieler aufmerksam/müde:
+
+| Tier | ohne Flasche | am Anfang | voll ausgebaut |
+|---|---|---|---|
+| Fuchs | 12 / 8 | 26 / 17 | 40 oder mehr / 34 |
+| Wolf | 6 / 2 | 13 / 4 | 30 / 6 |
+| Keiler | 11 / 5 | 23 / 11 | 40 oder mehr / 23 |
+| Grathorn | 7 / 2 | 14 / 4 | 31 / 9 |
+
+Voll ausgebaut ist sie für aufmerksame Spieler sehr stark. Ob das zu viel ist, zeigt erst das Spielen (G-203).
+
 Die Wirkungen in den Dateien sind **nicht** geändert (Rundenkampf-Tests hängen daran); die rechte Spalte ist Entwurf.
 Jede Echtzeitwirkung ist ein Kampfwert und braucht Messung (Kampfbot), bevor sie gilt.
 
@@ -348,7 +360,7 @@ Die Texte stehen als `beschreibung` in den Daten.
 | 4 | ~~**Reviere gibt es nicht als Daten** — Grenzen, Zählung gereinigt/getötet, Zustand ruhig/leer~~ **D416:** Daten (`content/reviere/`, Schema `Revierkarte`), Zählung und Zustand (`src/spiel/reviere.ts`), Spielstand v3; offen ist, was die Welt daraus macht (§14.6) | ~~Schema `Region`, Spielstand~~ §14 |
 | 5 | Heilung im Echtzeitkampf: Flasche, Verband, Herzfunke — jede Wirkung ein Kampfwert, erst messen | `src/kampf/echtzeit.ts`, `tools/kampfbot.ts` |
 | 6 | Tod: Bündel am Ort, Aufnahme durch den Befall | Spielstand, Kampfplatz |
-| 7 | Tausch-Fenster je Bewohner; „je Rast“ zählen | `src/ui/`, `Ort.dienst` kennt nur die Schmiede |
+| 7 | ~~Tausch-Fenster je Bewohner; „je Rast“ zählen~~ **D899**, hinter `?tausch=1`; zwei Wissensstücke ohne Fundort, Kleidung ohne Wirkung (G-202) | `src/spiel/tausch.ts`, `src/ui/Ortsfenster.tsx` |
 | 8 | Werkzeuge wirken: Klettern-Grundwert, Tauchen, Gleiter-Schalter, Bindung (Traversal v2 §8) | `src/world/`, `src/spiel/reiten.ts` |
 | 9 | Fundwaffen: Besitz je Waffe im Spielstand (heute alle drei ab Start) | `Spielstand.waffenStufen` |
 | 10 | Zeug: Platz im Spielstand, Werte im Kampf — jede Zahl ungeprüft | Schema, `echtzeit.ts` |
@@ -509,7 +521,7 @@ keine Technik schaltet ein Grundverb frei. Das passt; es wäre verletzt, sobald 
 | Beigabe | Wirkung (5 Minuten nach dem Schluck) | Wofür |
 |---|---|---|
 | Fichtenspitzen | Ausdauer erholt sich 15 % schneller | lange Wege, Rudel |
-| Baldrianwurzel | im Griff 10 Punkte weniger verwundbar, Ausdauer erholt sich 10 % langsamer | Reinigen |
+| Baldrianwurzel | im Griff nicht verwundbarer als sonst (D907; vorher 10 Punkte weniger und 10 % langsamere Ausdauer) | Reinigen |
 | Schafgarbe | jeder Schluck heilt zehn Sekunden nach (+10 %) | lange Kämpfe |
 | Birkenporling | Befallswirkungen halten 30 % kürzer | Regent, Verhärtete |
 
@@ -783,7 +795,7 @@ Kein Bildpaar: Am Bild der Welt ändert sich nichts.
 | # | Was fehlt | Wo |
 |---|---|---|
 | 22 | Die Marke steht nicht im Stand (`markenLadung`, `KOMMT_SPAETER`): `ladungNachRast` hat noch keinen Leser; eine Rast im Freien gibt es nicht (nur an Zufluchten) | `Spielstand`, `main.tsx` `raste`, Kampfplatz |
-| 23 | Nachwachsen und Verhärtung in der Welt: `verteileKreaturen` kennt nur „verbraucht“ (`besiegt` ∪ `gefangen`), keine Zuwanderer und keinen nachgezogenen Verhärteten; Verhärtete gibt es im Echtzeitkampf nicht | `src/world/vorkommen.ts`, `RegionsSzene.tsx` `Kreaturen` |
+| 23 | Nachwachsen und Verhärtung in der Welt: `verteileKreaturen` kennt nur „verbraucht“ (`besiegt` ∪ `gefangen`), keine Zuwanderer und keinen nachgezogenen Verhärteten; Verhärtete gibt es im Echtzeitkampf nicht. **D898:** feste Plätze, Kampf und Folgen sind da, der Einbau liegt als Patch bereit (G-201); der nachgezogene Verhärtete fehlt weiter | `src/world/vorkommen.ts`, `RegionsSzene.tsx` `Kreaturen` |
 | 24 | Der Kampf meldet keine Begegnung je Tier (`meldeBegegnungRef`): heute zählen nur `besiegt`/`gefangen` des Rundenkampfs | D417 |
 | 25 | Die einmalige Gabe des ruhigen Reviers (Setzling, Reinprobe) wird nicht vergeben | `main.tsx` `raste`, `oekonomie.json` `ruhigesRevier` |
 | 26 | Feste Vorkommen (`trafomarder:fest`) und Rückkehrer (`:heil:`) zählen keinem Revier, solange niemand `vorkommenLage` übergibt | `main.tsx` |

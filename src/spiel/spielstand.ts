@@ -142,6 +142,34 @@ export interface Spielstand {
    * dort wieder jemand — das Kopfgeld-Brett beim Wirt zeigt, wo. Ohne Versionssprung.
    */
   lagerSieg: Record<string, number>;
+  /** D899: bei welcher Rast (`reviere.rasten`) ein Tausch „einmal je Rast“ zuletzt lief, je Tausch-ID. Ohne Versionssprung. */
+  getauscht?: Record<string, number>;
+  /** D899: Reviere, die ihren Lohn für die Ruhe schon gegeben haben. Ohne Versionssprung. */
+  ruhelohn?: string[];
+  /**
+   * D904: Kleintiere, die ein Auftrag loswerden will und die weggelaufen sind. Eigenes Feld, weil `besiegt` als Töten zählt
+   * (Reviere, Zähler der Mönche, Bewohner). Fehlt in Ständen davor.
+   */
+  vertrieben?: string[];
+  /**
+   * D900: Sudflasche. `getrunken` gilt nur für die Rast `rast` (`reviere.rasten`), danach ist sie wieder voll;
+   * `schlucke` und `staerke` zählen den Ausbau bei der Magd. Ohne Versionssprung.
+   */
+  flasche?: { rast: number; getrunken: number; schlucke: number; staerke: number;
+    /** D907: Kraut in der Flasche, gilt nur für die Rast `rast`. */
+    beigabe?: { gegenstand: string; rast: number; dazu?: string } };
+  /** D907: gepflückte Sammelstellen → Zahl der Rasten in diesem Augenblick. Ohne Versionssprung. */
+  gepflueckt?: Record<string, number>;
+  /** D911: Bündel, die nach einem Tod draußen liegen oder getragen werden. Ohne Versionssprung. */
+  buendel?: import('./buendel.js').Buendel[];
+  /** D915: Fundstücke, deren Fund schon im Beutel war (`funde.ts`). */
+  funde?: string[];
+  /** D909: gelernte Techniken. Die verdiente Einsicht folgt aus dem Stand und wird nicht gespeichert. Ohne Versionssprung. */
+  gelernt?: string[];
+  /** D908: gekochte Dauersude, jeder mit dem Gegner, dessen Mark oder Abwurf darin ist. Ohne Versionssprung. */
+  gebraut?: { sud: string; von: string }[];
+  /** D906: getragenes Kleidungsstück, ein Platz. Es bleibt im Beutel. Ohne Versionssprung. */
+  kleidung?: string;
   /** Zuletzt benutzte Zuflucht (D179): Dort wacht man nach einer Niederlage auf. */
   letzteZuflucht?: string;
   /**

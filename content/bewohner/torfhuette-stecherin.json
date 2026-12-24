@@ -1,0 +1,120 @@
+{
+  "id": "torfhuette-stecherin",
+  "ort": "torfhuette-stecherin",
+  "gespraech": "hinterauer",
+  "fenster": true,
+  "stand": "D1102, 23.12.2026: Auftragsgespräch und Tageslauf, Wege aus tools/bewohnerwege.ts. Bemerkungen fehlen noch.",
+  "tempo": {
+    "leer": 1.1,
+    "beladen": 0.88
+  },
+  "plaetze": {
+    "huette": {
+      "wo": "vor der Torfhütte",
+      "ort": [
+        47.79316,
+        12.05825
+      ],
+      "blick": 180
+    },
+    "stich": {
+      "wo": "am Torfstich",
+      "ort": [
+        47.7930789,
+        12.0580899
+      ],
+      "blick": 90
+    }
+  },
+  "wege": [
+    {
+      "von": "huette",
+      "nach": "stich",
+      "punkte": [
+        [
+          47.7931333,
+          12.0581653
+        ]
+      ]
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.2,
+          "stationen": [
+            {
+              "platz": "huette",
+              "tut": "stehen",
+              "dauer": 95
+            },
+            {
+              "platz": "stich",
+              "tut": "schauen",
+              "dauer": 35
+            }
+          ]
+        },
+        {
+          "ab": 0.74,
+          "stationen": [
+            {
+              "platz": "huette",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "bemerkungen": [
+    {
+      "wenn": [
+        {
+          "art": "blut",
+          "minuten": 4
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Waschen Sie das nicht im Graben aus, das brennt! Vorn an der Hütte steht ein Eimer."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "auftrag",
+          "auftrag": "wenn-die-brutwaerme-nachlaesst",
+          "lage": "abgeholt"
+        },
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.45
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Heute früh hat es einen Nebel gehabt, so einen richtig kalten. Den haben wir ewig nicht gehabt."
+        }
+      ]
+    },
+    {
+      "wenn": [
+        {
+          "art": "tageszeit",
+          "von": 0.2,
+          "bis": 0.74
+        }
+      ],
+      "zeilen": [
+        {
+          "sagt": "Auf den Brettern bleiben! Das dritte wackelt."
+        }
+      ]
+    }
+  ]
+}

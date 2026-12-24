@@ -7,6 +7,7 @@
  * die Einzelschalter erlauben den Vergleich Stück für Stück.
  */
 import { waehleZielort } from '../spiel/zielort.js';
+import { KANTEN } from './kantenglaettung.js';
 
 const { parameter: suche, ort: zielort } = waehleZielort(typeof location === 'undefined' ? '' : location.search);
 const an = (name: string) => suche.get(name) === '1';
@@ -19,6 +20,8 @@ export const WELTVERFALL_AN = weltteil('weltverfall');
 export const WELTPROGRAMME_AN = weltteil('ortsvorlauf') && suche.get('programmvorlauf') !== '0';
 /** D540: Der reguläre Weltstandard zeigt den Zustand Jahrzehnte nach dem Kollaps. */
 export const KOLLAPS_AN = WELTVERFALL_AN && suche.get('kollaps') !== '0';
+/** Messhilfe für `tools/geometrie.ts`: `?hausheil=1` baut jedes Haus unbeschädigt, auch Ruinen aus `content/`. Trennt gewollte Löcher von Baufehlern. */
+export const HAUS_HEIL = suche.get('hausheil') === '1';
 export const GARTENVERFALL_AN = (WELTVERFALL_AN && suche.get('gartenverfall') !== '0') || an('gartenverfall');
 export const WELTMOBILIAR_AN = (WELTVERFALL_AN && suche.get('weltmobiliar') !== '0') || an('weltmobiliar');
 export const WELTKACHELN_AN = weltteil('kachelnachlauf');
@@ -35,7 +38,7 @@ export const KRONENLICHT_AN = suche.get('kronenlicht') !== '0';
 /** D743: Verlassene Höfe und Vorgärten wachsen zu; `?hofnarbe=0` zeigt den kahlen Stand davor. */
 export const HOFNARBE_AN = suche.get('hofnarbe') !== '0';
 /** D747: Nesselherde, trockenes Gras und offene Erde an verlassenen Höfen; Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hofkraut=1` zeigt es. */
-export const HOFKRAUT_AN = suche.get('hofkraut') === '1';
+export const HOFKRAUT_AN = suche.get('hofkraut') === '1' || suche.get('hausausbau') === '1' && suche.get('hofkraut') !== '0';
 /** D748: graugrüne Silberweide (`?weidenton=0` zeigt das alte satte Grün). */
 export const WEIDENTON_AN = suche.get('weidenton') !== '0';
 /** D742: Feinzeichnung im gebackenen Ortsboden; `?bodenfein=0` zeigt den Stand davor. */
@@ -45,11 +48,20 @@ export const AO_LICHT_AN = suche.get('aolicht') !== '0';
 /** D752: Winkelhäuser tragen je Flügel ein Dach statt eines Rechtecks über freiem Boden; `?winkeldach=0` zeigt den Stand davor. */
 export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
 /** D753: Rinne, Fallrohr, Sparren- und Pfettenköpfe sowie Laube an Winkelhäusern. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?winkeldetail=1` zeigt sie. */
-export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1';
+export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1' || suche.get('hausausbau') === '1';
+/** D759: Dachfarbe, Putz, Läden, Fenstertiefe und Nahschicht der Dorfhäuser. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hausausbau=1` zeigt es. */
+export const HAUSAUSBAU_AN = suche.get('hausausbau') === '1';
+/** D1081: Straßenband über Kuppen fein geteilt, erdige Uferböschung am Bachplatz. Beides mit dem Stück, das Band auch mit dem Hausausbau. */
+export const BACHPLATZ_AN = suche.get('stueck') === '1';
+/** D1083: Triebe am Waldboden lassen Licht durch, der Bodenscan läuft in der Ferne in seinen Mittelton aus statt Rippen zu zeigen. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?bodenlicht=1` zeigt es (im Stück an). */
+export const BODENLICHT_AN = suche.get('bodenlicht') === '1' || BACHPLATZ_AN && suche.get('bodenlicht') !== '0';
+/** D1082: Die Wasserkante läuft bis ans Ufer statt frei über dem Boden zu enden. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?uferschluss=1` zeigt es. */
+export const UFERSCHLUSS_AN = BACHPLATZ_AN || suche.get('uferschluss') === '1';
+export const BANDSCHMIEGE_AN = BACHPLATZ_AN || HAUSAUSBAU_AN;
 /** D751: Kirchen mit Schiff und Turm statt eines Dachs bis zur Turmspitze, Dächer höchstens 50° steil; `?kirchen=0` zeigt den Stand davor. */
 export const KIRCHEN_AN = suche.get('kirchen') !== '0';
 /** D750: Hofboden trägt hinter dem Halmring den Ton des Altgrases, vor der Wand liegt ein dunkler Traufstreifen; Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hofferne=1` zeigt es. */
-export const HOFFERNE_AN = suche.get('hofferne') === '1';
+export const HOFFERNE_AN = suche.get('hofferne') === '1' || HAUSAUSBAU_AN && suche.get('hofferne') !== '0';
 /** D740: Grundstück und Sockel gemeinsam geformt; `hausplanum=0` zeigt den Haussitz bis D712. */
 export const HAUSPLANUM_AN = suche.get('hausplanum') !== '0';
 export const BOESCHUNG_AN = an('boeschung');
@@ -217,6 +229,18 @@ export const TEILSICHT_AN = ORTS_BILDTAKT_AN || (WELTLOOK_AN && suche.get('teils
 const scanStufe = suche.get('scanbaeume') ?? '2';
 const gebackeneKronen = LOOK_FELS_AN || WELTZIELBAU_AN;
 export const SCAN_BUESCHEL_AN = gebackeneKronen && scanStufe === '2';
+/** D755: Mauern, Moos und Felsen der Felsmulde nach dem Zielbild. Vorgabe aus (Bildregel); `?muldenstoff=1`. */
+export const MULDENSTOFF_AN = suche.get('muldenstoff') === '1';
+/** D757: Kaustik im Felsmuldenbecken und nasse Ufersteine. Vorgabe aus (Bildregel); `?uferlicht=1`. */
+export const UFERLICHT_AN = suche.get('uferlicht') === '1';
+/** D758: Sonne und Mond auf ihrer wirklichen Bahn. Fehlerbehebung, deshalb Vorgabe an; `?sonnenlauf=0` zeigt die alten Punkte. */
+export const SONNENLAUF_AN = typeof location === 'undefined' || new URLSearchParams(location.search).get('sonnenlauf') !== '0';
+/** D758: Nebelmorgen am Morgen statt um 12:30 Uhr, dafür Mittag und Nachmittag. Von Flo freigegeben, Vorgabe an; `?mittag=0` und das alte Licht `?taglicht=0` zeigen vorher. */
+export const MITTAG_AN = TAGLICHT_AN && suche.get('mittag') !== '0';
+/** D755: Haufenwolken mit Sonnenseite und Schattenbauch, Blau dazwischen. Vorgabe aus (Bildregel); `?haufenwolken=1`. */
+export const HAUFENWOLKEN_AN = suche.get('haufenwolken') === '1';
+/** D755: dichte, bewegte Kronen aus Zweigkarten statt 115 Büschelkarten je Baum. Vorgabe aus (Bildregel); `?kronendicht=1`. */
+export const KRONENDICHT_AN = SCAN_BUESCHEL_AN && suche.get('kronendicht') === '1';
 export const SCAN_BAEUME_AN = gebackeneKronen && (scanStufe === '1' || SCAN_BUESCHEL_AN);
 export const ECHT = an('echt') || MALEREI || HOF_AN || AFRAME_AN;
 /** Einzelschalter: `?x=1` schaltet ein, `?x=0` nimmt ihn aus `?echt=1` heraus. */
@@ -377,6 +401,7 @@ export const MSAA: number = (() => {
   const n = roh === null ? NaN : Number(roh);
   if ([0, 2, 4, 8].includes(n)) return n;
   // D450: In der Zielbild-Felsmulde glättet TAA allein — MSAA 4× kostete dort 4 B/s (19 → 23 am M1, 1920×1080)
+  if (KANTEN.msaa) return KANTEN.msaa; // D739: `?kanten=msaa2|msaa4`
   return ECHT && !(LOOK_FELS_AN && TAA_AN) ? 4 : 0;
 })();
 
@@ -408,7 +433,7 @@ export const PINSEL_AN = teil('pinsel') && (MALEREI || an('pinsel'));
 export const KUWAHARA_AN = teil('kuwahara') && (MALEREI || an('kuwahara'));
 
 /** D296: echte Fensteröffnungen mit Laibungen, nur als einzelne Vergleichsprobe. */
-export const FENSTERTIEFE_AN = an('fenstertiefe');
+export const FENSTERTIEFE_AN = an('fenstertiefe') || HAUSAUSBAU_AN;
 
 /** D297: zusammenhängende Material-/Fenster-/Bewuchsprobe im Dorf, einzeln zuschaltbar. */
 export const HAUSFRONT_AN = an('hausfront') || HOF_AN;

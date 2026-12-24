@@ -39,6 +39,7 @@ export async function ladeGehwelt(region: string): Promise<Gehwelt> {
     return { schub: w.schub, hoehe: w.basisHoehe, tiefe: w.wasserTiefe, aufWeg: w.istWeg,
       tiere: w.wildpunkte, halbB: w.halbB, halbT: w.halbT };
   }
+  if (region === 'aschefeld') return (await (await import('./aschefeldweg-probe.js')).ladeAschefeld()).gehwelt;
   assert.equal(region, 'fahlmoos', 'Unbekannte Region ' + region);
   const { ladeMoorweg } = await import('./moorweg-probe.js');
   const w = await ladeMoorweg();
@@ -122,6 +123,8 @@ export function sucheWeg(w: Gehwelt, von: Punkt, nach: Punkt, radius: number): P
     hoch[k] = w.hoehe(p); kosten[k] = c;
     return c;
   };
+  /** D879: Eine dünne Mauer (D944) steht zwischen zwei Zellmitten und fällt bei `pruefe` durchs Raster. */
+  const dazwischen = (a: Punkt, b: Punkt) => [.1, .2, .3, .4, .5, .6, .7, .8, .9].some(t => w.schub([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) > 1e-4);
   const start = zelle(von), halde = new Halde();
   g[start] = 0; pruefe(start); halde.rein(start, d2(von, nach));
   let ziel = -1;
@@ -142,12 +145,13 @@ export function sucheWeg(w: Gehwelt, von: Punkt, nach: Punkt, radius: number): P
       const weit = ZELLE * Math.hypot(dx, dz), steil = (hoch[n] - hoch[k]) / weit;
       if (steil > GEFAELLE_MAX || steil < -1.1) continue;
       const neu = g[k] + weit * (c + 2 * Math.max(0, Math.abs(steil) - .25));
-      if (neu < g[n]) { g[n] = neu; her[n] = k; halde.rein(n, neu + d2(mitte(n), nach)); }
+      if (neu < g[n] && !dazwischen(k === start ? von : p, mitte(n))) { g[n] = neu; her[n] = k; halde.rein(n, neu + d2(mitte(n), nach)); }
     }
   }
   assert(ziel >= 0, 'Kein Fußweg von ' + von + ' nach ' + nach);
   const roh: Punkt[] = [];
-  for (let k = ziel; k >= 0; k = her[k]) roh.push(mitte(k));
+  // Ohne die Mitte der Startzelle: Sie kann in einer Mauer liegen, an der die Figur steht.
+  for (let k = ziel; k >= 0 && (k !== start || k === ziel); k = her[k]) roh.push(mitte(k));
   roh.push(von);
   roh.reverse();
   // Nur so weit glätten, wie die Kosten gleich bleiben: höchstens 40 m je Strecke, Tierabstand erhalten.

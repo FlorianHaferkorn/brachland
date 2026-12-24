@@ -1,5 +1,5 @@
 /** D792 — Nachgehen: die ganze Strecke Felsmulde → Bach, gehend, rennend, mit Halt und Umkehr. */
-import { ANKUNFT, anmarsch, BEGLEITER, begleitschritt, folge, neuerBegleiter, type Begleitphase, type Begleitumstand } from '../src/spieler/begleiter.js';
+import { ANKUNFT, anmarsch, BEGLEITER, begleitschritt, folge, neuerBegleiter, umweg, type Begleitphase, type Begleitumstand } from '../src/spieler/begleiter.js';
 import { RENNEN } from '../src/spieler/tempo.js';
 
 let bestanden = 0, gescheitert = 0;
@@ -158,6 +158,31 @@ for (const dt of [DT, 0.1]) for (const v of [4.2, RENNEN]) {
   const imWeg = anmarsch({ x: -90, z: 60 }, u(beiIhr, { leute: () => [[-66, 39.75]] }));
   pruefe('steht jemand auf dem kurzen Weg, geht er aussen herum', imWeg.length === 2 && imWeg[0][0] === ANWEG[1][0], JSON.stringify(imWeg));
   pruefe('ist frei, geht er gerade', anmarsch({ x: -90, z: 60 }, u(beiIhr)).length === 1);
+}
+
+// D1044: Nach dem Kampf steht er manchmal hinter der Stützmauer. Früher lief er geradeaus hindurch.
+{
+  // Eine Mauer aus Säulen bei x = 0, z -6 bis 4; `eng` wie `schiebeRaus` im Spiel.
+  const mauer = Array.from({ length: 21 }, (_, i) => [0, -6 + i * 0.5]), eng = (x: number, z: number) => Math.max(0, ...mauer.map(([a, b]) => 0.75 - Math.hypot(x - a, z - b)));
+  /** Sie geht von (-4, 0) weg, oder erst auf ihrer Seite entlang und um das kurze Ende zu ihm herum und zurück. */
+  const fahrt = (weg: [number, number][], mit: boolean) => {
+    const b = neuerBegleiter(4, 0); let tief = 0, [sx, sz] = weg[0];
+    for (const [zx, zz] of weg.slice(1)) for (let d = Infinity; d > 0.08;) {
+      d = Math.hypot(zx - sx, zz - sz); const s = Math.min(1, 4.2 * DT / (d || 1)); sx += (zx - sx) * s; sz += (zz - sz) * s;
+      folge(b, sx, sz, DT, mit ? eng : undefined); tief = Math.max(tief, eng(b.x, b.z));
+    }
+    for (let i = 0; i < 900; i++) { folge(b, sx, sz, DT, mit ? eng : undefined); tief = Math.max(tief, eng(b.x, b.z)); }
+    return { tief, ab: Math.hypot(b.x - sx, b.z - sz) };
+  };
+  const fort: [number, number][] = [[-4, 0], [-40, 0]], herum: [number, number][] = [[-1.2, 0], [-1.2, 6], [1.2, 6], [1.2, 0], [1.2, 6], [-1.2, 6], [-40, 6]];
+  pruefe('Gegenprobe: ohne Abfrage geht er durch die Mauer', fahrt(fort, false).tief > 0.5);
+  for (const [name, weg] of [['geradeaus fort', fort], ['um das Ende herum', herum]] as const) {
+    const f = fahrt(weg, true);
+    pruefe(`${name}: Er geht aussen herum und kommt an`, f.tief <= 0.16 && f.ab < BEGLEITER.weit + 0.1, `${f.tief.toFixed(2)} m tief, ${f.ab.toFixed(1)} m weit`);
+  }
+  const u = umweg(4, 0, -4, 0, eng)!;
+  pruefe('und nimmt das nähere Ende', Math.max(...u.map(([, z]) => z)) > 4 && Math.min(...u.map(([, z]) => z)) > -1, JSON.stringify(u));
+  pruefe('ist er eingeschlossen, bleibt es beim geraden Weg', umweg(0, 0, 30, 0, (x, z) => Math.abs(Math.hypot(x, z) - 5) < 1 ? 1 : 0) === null);
 }
 
 console.log(`${bestanden} bestanden, ${gescheitert} fehlgeschlagen`);

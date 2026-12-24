@@ -24,7 +24,7 @@
  */
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { HOF_ZIELTREUE_AN } from './echt.js';
+import { HAUFENWOLKEN_AN, HOF_ZIELTREUE_AN } from './echt.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT } from './milbingerlicht.js';
 import { bauePhysikHimmel } from './physikhimmel.js';
 import type { Atmosphaere } from './stimmung.js';
@@ -151,7 +151,14 @@ void main() {
     vec3 wolkenKarte = texture2D(uHofWolken,wolkenUv).rgb;
     float naht = smoothstep(0.0,.045,min(wolkenUv.x,1.0-wolkenUv.x));
     farbe = mix(farbe,wolkenKarte * vec3(.84,.70,.56),uHofWolkenAnteil * smoothstep(.025,.17,h) * naht);
-    ` : 'farbe = mix(farbe, wolkenFarbe, bedeckt * 0.9);'}
+    ` : HAUFENWOLKEN_AN ? /* glsl */ `
+    // D755: Zur Sonne hin dünner heißt beschienen, zur Sonne hin dicker heißt Eigenschatten.
+    float nSonne = himmelFbm(uv + normalize(s.xz + 1e-4) * .17) + 0.25 * himmelFbm(uv * 3.1 + 7.0) - 0.125;
+    float dick = smoothstep(1.0 - wolken, 1.0 - wolken + 0.42, n);
+    float beschienen = clamp(.42 + (n - nSonne) * 3.4, 0.0, 1.0) * (1.0 - .45 * dick);
+    vec3 bauch = mix(horizont, zenit, .45) * .78, kuppe = mix(horizont, sonnenfarbe, .45) * 1.25;
+    bedeckt = smoothstep(1.0 - wolken, 1.0 - wolken + 0.17, n) * smoothstep(0.03, 0.2, h);
+    farbe = mix(farbe, mix(bauch, kuppe, beschienen), bedeckt * .94);` : 'farbe = mix(farbe, wolkenFarbe, bedeckt * 0.9);'}
   }
 
   // Hof: weiter, weicher Abfall. Das ist der Teil, der die Stimmung macht. Durch Wolken gedämpft,

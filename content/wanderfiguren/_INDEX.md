@@ -34,7 +34,7 @@ owns: *.json
 
 ## Was eine Station ist
 
-`wo` (zwei, drei Worte für Notiz und Prüfausgabe), `ort` (lat, lon), `text` (höchstens 240 Zeichen), `blick`, dazu:
+`wo` (zwei, drei Worte für Notiz und Prüfausgabe), `ort` (lat, lon), `text` (höchstens 400 Zeichen, D918), `blick`, dazu:
 
 - **`bis`** — tritt das ein, zieht die Figur weiter. Jede Station ausser der letzten braucht es.
 - **`ab`** — erst dann steht sie an dieser Station; vorher ist sie nirgends.

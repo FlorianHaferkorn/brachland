@@ -24,7 +24,7 @@ import { TERRASSEN, terrassiere, gesperrt, type Terrasse } from './bauwerke.js';
 import { baueWasserfeld } from './wasserfeld.js';
 import { baueWiesenrelief } from './wiesenrelief.js';
 import { baueWeltplanum, type Hausplanum } from './hausplanum.js';
-import { baueBachbett } from './bachbett.js';
+import { baueBachbett, type Bachstueck } from './bachbett.js';
 import { baueWehrbett } from './wehrbett.js';
 import { BAUWERKE } from './bauwerke.js';
 import { WELTLOOK_AN, HOFFERNE_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
@@ -86,7 +86,8 @@ export interface HoehenFeld {
   bestandshoehe?: (x: number, z: number) => number;
   /** Zusatzhöhe an den Geländeecken, für den flächengenauen Halmkontakt der Wiese. */
   wiesenrelief?: (x: number, z: number) => number;
-  bachbett?: ReturnType<typeof baueBachbett>;
+  /** `folge` (D1081) liefert feinere Teilstücke für ein Bandstück; leer heißt verrohrt. */
+  bachbett?: ReturnType<typeof baueBachbett> & { folge?(ax: number, az: number, bx: number, bz: number): Bachstueck[] | undefined };
   wehrbett?: ReturnType<typeof baueWehrbett>;
   uferVersatz?: (x: number, z: number) => number;
   /** D740: Bauplätze, die `hoehe` schon enthält — liefert dem Hausbau die Fussbodenhöhe. */
@@ -707,7 +708,10 @@ export function baueKachelGeometrie(
         const feldrelief = !ortsrelief && feldweg?.umfasst(x+schritt/2, z+schritt/2, schritt*.71);
         if (ortsrelief || feldrelief) {
           const unterteilung = ortsrelief ? RELIEF_TEILE : FELDWEG_TEILE;
-          const versatz = ortsrelief ? relief!.versatz : feldwegHoehe;
+          // D1083: Eine Zelle am Rand des Ortsreliefs enthält auch Boden daneben. Dort gelten weiter die Radspuren, wie in
+          // `hoeheAufFlaeche`; ohne sie lag das Netz bis 2,8 cm über dem Wegband.
+          const versatz = !ortsrelief ? feldwegHoehe : !feldweg ? relief!.versatz : (px: number, pz: number) =>
+            relief!.umfasst(px, pz, schritt/RELIEF_TEILE) ? relief!.versatz(px, pz) : feldweg.versatz(px, pz);
           // Innerhalb der beiden ursprünglichen Dreiecke linear interpolieren. Die
           // zusätzlichen Randpunkte bleiben auf der gemeinsamen Kante der Nachbarzelle.
           const start = positionen.length / 3, fein = schritt / unterteilung;

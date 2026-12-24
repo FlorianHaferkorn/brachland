@@ -484,7 +484,7 @@ heilen). Das ist gewollt: Die Region stellt die Frage, sie beantwortet sie nicht
 
 | # | Was | Wo (x / z) | Reinigen gegen Töten | Daten |
 |---|---|---|---|---|
-| N1 | Tremmel: Sporenhähne an der Silage, dann ein Alpenmurmel für den Hang | −195/422 | Gereinigte Murmel graben weiter, der Hang hält (ein Rutsch am Almweg bleibt aus); getötet rutscht er | `streuner`, `eine-fuer-den-hof` |
+| N1 | Tremmel: Sporenhähne an der Silage, dann ein Alpenmurmel für den Hang | −195/422 | Gereinigte Murmel halten das Gras kurz, der Schnee gleitet nicht ab, der Hang hält (D1103, vorher „graben“; ein Rutsch am Almweg bleibt aus); getötet rutscht er | `streuner`, `eine-fuer-den-hof` |
 | N2 | Frau am Werkstor: einen K7 stillstellen, nicht töten | 1307/1177 | Getötet läuft die Runde mit einem weniger; gereinigt bleibt er stehen und die anderen laufen um ihn herum | `die-runde` |
 | N3 | Schmiedin: Harz | 765/−259 | siehe F6 | `harz-fuer-die-esse` |
 | N4 | Das Boot kieloben (Rätsel, Tauchzeug) | 442/−1240 und 170/−1534 | — | `boot-kieloben` (neu), `absetzbecken` |

@@ -36,20 +36,23 @@ export function stoffbild(art, b, { wolken, gewebe }) {
       const quer = Math.sqrt(Math.max(0, 1 - ((q - .5) * 2 / 1.02) ** 2)), laengs = Math.sqrt(Math.max(0, 1 - ((d - .5) * 2 / 1.12) ** 2)), faser = .1 * Math.sin(40 * (d + 1.4 * q)) * quer;
       const spalte = Math.floor(U) % 4, tief = art === 'Rippe' && (spalte + 4) % 4 > 1 ? .45 : 1; h[i] = (.72 * quer * laengs + faser * .5 + .1 * fein) * tief; ton[i] = (.62 + .5 * h[i] / tief) * (1 + .1 * w + .16 * fein) * (tief < 1 ? .86 : 1);
     } else if (tuch) { h[i] = tuch.hoehe[i]; ton[i] = (.7 + .6 * tuch.hoehe[i]) * (.9 + .2 * tuch.wolke[i]); }
+    else if (art === 'Leder') { // Narben, dazu lange Gehfalten und Schürfstellen
+      const riss = Math.min(1, Math.abs(wolken(u, v, 23, 9)) * 7), narbe = Math.min(1, Math.abs(wolken(u, v, 37, 34)) * 3.4), k = Math.max(0, wolken(u, v, 31, 6)); h[i] = .5 + .2 * riss + .3 * narbe; ton[i] = .74 + .1 * w + .3 * k + .12 * riss + .12 * narbe; }
+    else if (art === 'Metall') { h[i] = .6 + .2 * fein; ton[i] = .85 + .2 * w + .15 * fein; }
     else if (art === 'Gummi') { const riss = Math.min(1, Math.abs(wolken(u, v, 23, 5)) * 9), k = Math.max(0, wolken(u, v, 31, 9)); h[i] = .7 + .12 * riss + .05 * fein; ton[i] = .9 + .14 * w + .1 * k + .06 * riss; }
     else { h[i] = .5 + .3 * Math.sin(2 * Math.PI * 64 * (u + v)) + .14 * wolken(u, v, 5, 10); ton[i] = .92 + .16 * (h[i] - .5) + .12 * w; }
   }
-  let m = 0; for (const t of ton) m += t / ton.length; const k = strick ? .8 : tuch ? .55 : art === 'Gummi' ? .5 : .34;
+  let m = 0; for (const t of ton) m += t / ton.length; const k = strick ? .8 : tuch ? .55 : art === 'Gummi' || art === 'Metall' ? .5 : art === 'Leder' ? .7 : .34;
   for (let y = 0; y < b; y++) for (let x = 0; x < b; x++) {
     const i = y * b + x, o = 3 * i, g = (a, c) => h[((y + c + b) % b) * b + (x + a + b) % b], n = eins([(g(-1, 0) - g(1, 0)) * k, (g(0, 1) - g(0, -1)) * k, 1]);
     for (let q = 0; q < 3; q++) { farbe[o + q] = klemme(Math.round(GRUND * ton[i] / m), 0, 255); normale[o + q] = Math.round((n[q] + 1) * 127.5); }
-    rau.set([255, Math.round(255 * klemme(art === 'Gummi' ? .5 + .16 * wolken(x / b, y / b, 3) + .1 * (1 - h[i]) : strick ? .95 : .9 - .06 * (h[i] - .5))), 0], o);
+    rau.set([255, Math.round(255 * klemme(art === 'Gummi' ? .5 + .16 * wolken(x / b, y / b, 3) + .1 * (1 - h[i]) : strick ? .95 : art === 'Leder' ? .62 + .2 * wolken(x / b, y / b, 3) + .16 * (1 - h[i]) : art === 'Metall' ? .42 + .2 * h[i] : .9 - .06 * (h[i] - .5))), art === 'Metall' ? 230 : 0], o);
   }
   return { farbe, normale, rau };
 }
 
 // ---- Farben je Stelle (linear, relativ zu `GRUND`)
-const WOLLE = zu('#6e5f4c'), LEINEN = zu('#97907f'), HEMD = zu('#403d39'), GUMMI = zu('#33352c'), HOSE = zu('#4a4238'), FLICKEN = [zu('#6a6d68'), zu('#7d6a4e')];
+const WOLLE = zu('#6e5f4c'), LEINEN = zu('#97907f'), HEMD = zu('#2d2b28'), GUMMI = zu('#33352c'), HOSE = zu('#4a4238'), FLICKEN = [zu('#6a6d68'), zu('#7d6a4e')];
 const fWolle = p => { const f = .84 + .34 * krume(p, .05, 5), alt = stufe(.55, .8, krume(p, .11, 9)); return mischeFarbe(WOLLE.map(v => v * f), [WOLLE[0] * 1.22, WOLLE[1] * 1.2, WOLLE[2] * 1.12], .5 * alt); };
 /** Schürze: ausgewaschen, unten nass und lehmig, wo sie die Hände abwischt grau. */
 const fLeinen = p => {
@@ -145,7 +148,7 @@ export async function magdkleid(hose, ordner = 'assets/kleid') {
   const ecke = v => { let b = null; roh.schuerze.P.forEach(p => { const w = p[1] * 2 + v * p[0]; if (p[2] < -.02 && (!b || w > b[0])) b = [w, p]; }); return b[1]; }, B = baender({ P: roh.jacke.P, N: NJ }, { P: roh.schuerze.P, N: NS }, [ecke(-1), ecke(1)]); lege('Baender', B, von(B.P), 2, p => fLeinen([p[0], Math.max(.8, p[1]), p[2]]).map(v => v * .92));
   // Der Hemdkragen liegt über Jacke, Bund und Trägern; seine Auflage sind nur deren Aussenseiten.
   const aussen = g => { const N = normalen(g.F, g.P), k = g.P.map((_, i) => i).filter(i => dot(N[i], NJ[nah(g.P[i], 1)[0][1]]) > .3); return { P: k.map(i => g.P[i]), N: k.map(i => N[i]) }; };
-  const hb = saum(glatterRand(hemdbrust(t), 24), .0014, .006), kr = hemdkragen([jackenstoff, { P: hb.P, N: normalen(hb.F, hb.P) }, aussen(hals), aussen(B)]); lege('Hemdkragen', kr, von(kr.P), 3, fHemd); lege('Hemdbrust', hb, hb.G, 3, fHemd);
+  const hb = saum(glatterRand(hemdbrust(t), 24), .0014, .006), brust = { P: hb.P, N: normalen(hb.F, hb.P) }, kr = hemdkragen([jackenstoff, brust, aussen(hals), aussen(B)], brust); lege('Hemdkragen', kr, von(kr.P), 3, fHemd); lege('Hemdbrust', hb, hb.G, 3, fHemd);
   const st = verbinde([-1, 1].map(v => richteAus(stiefel(v), [.111 * v, .1, 0]))), seite = p => p[0] < 0 ? '_l' : '_r';
   lege('Stiefel', st, st.P.map(p => { const f = stufe(.17, .07, p[1]), b = f * stufe(-.075, -.125, p[2]); return [['calf' + seite(p), 1 - f], ['foot' + seite(p), f - b], ['ball' + seite(p), b]].filter(e => e[1] > 1e-3).sort((a, c) => c[1] - a[1]); }), 4, fGummi);
   { // Die Hose steckt in den Stiefeln: unter dem Knie gesammelt, darüber bauscht sie.
@@ -159,8 +162,8 @@ function assertOrdner(o) { if (!existsSync(join(o, 'jacke.json.gz'))) throw new 
 
 // ---- Hände und Unterarme
 /** Hautflächen ab der Ärmelmitte, je Seite zwei Bildinseln (Hand, Unterarm). `uv` bleibt die des Grundnetzes, `insel` nennt den Ausschnitt. */
-export function haende(k, s) {
-  const F = [], FT = []; k.F.forEach((q, i) => { if (k.gruppe[i] === 'body' && q.every(e => Math.abs(k.P[e][0]) > .43)) { F.push(q); FT.push(k.FT[i]); } }); const v = verdichte(F, k.P), G = v.von.map(i => k.G[i]);
+export function haende(k, s, ab = .43) {
+  const F = [], FT = []; k.F.forEach((q, i) => { if (k.gruppe[i] === 'body' && q.every(e => Math.abs(k.P[e][0]) > ab)) { F.push(q); FT.push(k.FT[i]); } }); const v = verdichte(F, k.P), G = v.von.map(i => k.G[i]);
   const inseln = [-1, 1].flatMap(seite => [0, 1].map(arm => { let a = [9, 9, -9, -9]; F.forEach((q, i) => { if (Math.sign(k.P[q[0]][0]) !== seite) return; const u = FT[i].map(t => k.T[t]); if ((u[0][1] > .5 ? 1 : 0) !== arm) return; for (const [x, y] of u) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)]; }); return { seite, arm, feld: a }; }));
   return { g: { P: v.P, F: v.F, karte: FT.map(q => q.map(t => k.T[t])) }, G, nr: s.nr, inseln };
 }

@@ -9,10 +9,11 @@ import { GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, REGIONEN, WANDERFIGUREN, nach
   from '../data/inhalte.js';
 import { KARTENABSTAND, kartenlayout,
   zeichneKarte, zeichneMarken, type Kartenmarke } from './karte.js';
+import { kartenwissen, wissenslegende, zeichneKartenwissen } from './kartenwissen.js';
 import { aktiverPlatz, plaetze } from '../spiel/spielstand.js';
 import { INNENABSTAND, MENUEFARBE as FARBE, MenueRahmen, type Reiter } from './MenueRahmen.js';
 import type { LeerenPlatzStarten, PlatzFortsetzen, SpielstandAktionen } from './MenueUnterseiten.js';
-import { BeutelReiter } from './MenueBeutel.js';
+import { BeutelReiter, type Heilmittelgriff, type Kleidungsgriff, type Krautgriff } from './MenueBeutel.js';
 import { HeftGespraeche } from './HeftGespraeche.js';
 import { fahlmoosWegtext } from '../spiel/fahlmoos-wegtext.js';
 
@@ -24,6 +25,9 @@ export interface MenueProps {
   region?: string;
   wegtext?: Wegtext;
   beutel: Record<string, number>;
+  heilmittel?: Heilmittelgriff;
+  kleidung?: Kleidungsgriff;
+  kraut?: Krautgriff;
   /** Gelesene Fundstücke — die Leseliste. */
   fragmente: string[];
   besuchteOrte: string[];
@@ -50,7 +54,7 @@ export function Menue(p: MenueProps) {
   const [auswahl, setAuswahl] = useState<string>();
   function inhalt(reiter: Reiter) {
     if (reiter === 'karte') return <KartenReiter {...p} />;
-    if (reiter === 'beutel') return <BeutelReiter beutel={p.beutel} gegenstaende={GEGENSTAENDE} auswahl={auswahl} onAuswahl={setAuswahl} />;
+    if (reiter === 'beutel') return <BeutelReiter beutel={p.beutel} gegenstaende={GEGENSTAENDE} auswahl={auswahl} onAuswahl={setAuswahl} heilmittel={p.heilmittel} kleidung={p.kleidung} kraut={p.kraut} />;
     return <Heft {...p} />;
   }
 
@@ -109,6 +113,10 @@ function KartenReiter(p: MenueProps) {
     return m;
   }, [p.besuchteOrte, p.fragmente, p.ziel, p.spieler, p.welt.bbox, p.region]);
 
+  // D916: Flurkarte und Pegelbuch zeichnen ein, was auf ihnen steht.
+  const wissen = useMemo(() => kartenwissen(p.beutel, p.region ? REGIONEN.get(p.region) : undefined, p.welt.hoeheMin),
+    [p.beutel, p.region, p.welt]);
+
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
@@ -118,8 +126,9 @@ function KartenReiter(p: MenueProps) {
     const ctx = c.getContext('2d');
     if (!ctx) return;
     const { breiteMeter, tiefeMeter } = zeichneKarte(ctx, p.welt, px, regionsMasse(p.welt.bbox));
+    zeichneKartenwissen(ctx, p.welt, px, wissen);
     zeichneMarken(ctx, marken, px, breiteMeter, tiefeMeter);
-  }, [p.welt, marken, kante]);
+  }, [p.welt, marken, kante, wissen]);
 
   return (
     <div ref={raster} style={{
@@ -162,14 +171,15 @@ function KartenReiter(p: MenueProps) {
             display: 'flex', gap: '6px 12px', flexWrap: 'wrap', justifyContent: 'center',
             fontSize: 12, color: FARBE.text, lineHeight: 1.4,
           }}>
-            <Legende farbe="#3fd9a0" text="du" />
+            <Legende farbe="#3fd9a0" text="Sie" />
             <Legende farbe="#7fc8a0" text="Zuflucht" />
             <Legende farbe="#c8a86b" text="Ort" />
             <Legende farbe="#8a93c8" text={`Fundstück (${marken.filter(m => m.art === 'fund').length} von ${[...FRAGMENTE.values()].filter(f => !p.region || f.region === p.region).length})`} />
+            {wissenslegende(wissen).map(l => <Legende key={l.text} {...l} />)}
             {p.ziel && <Legende id="karten-auftragsziel" farbe="#e0743f" text={p.ziel.name} lesefokus />}
           </div>
           <div id="karten-lesehinweis" className="feldbuch-kartenhinweis" style={{ fontSize: 11, color: FARBE.text, lineHeight: 1.4 }}>
-            Eingezeichnet ist nur, was du selbst gefunden hast. Kein Schnellreisen —
+            Eingezeichnet ist nur, was Sie selbst gefunden haben. Kein Schnellreisen —
             der Weg ist die Region.
           </div>
         </div>

@@ -8,7 +8,7 @@
  * Den durchgehenden Weg ab der Figurwahl spielt `kapitelreise.ts --stueck`. Ablage: `.cache/bilder/D864/`.
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 // @ts-expect-error Die Fahrer sind reines JavaScript.
 import { bereitstellen, liesFassungen, spielbar } from './spielabnahme.mjs';
@@ -212,6 +212,205 @@ const FAELLE: Record<string, () => Promise<void>> = {
     assert(vorher > STUECK.wolf.weicht.unter && jetzt < STUECK.wolf.weicht.unter);
     for (const [n, d] of Object.entries(nah)) assert(d < 2.4, `${n} ${d}`);
     await hoere(s);
+  },
+  /** D876: Abends am Bach gewartet: Sie geht heim, statt zu verschwinden. Im Haus wird nichts übergeben, das geht am Morgen. */
+  async nacht() {
+    const mehr = { gereinigt: [STUECK.wolf.id], fragmente: ['eimer-am-becken'], auftraege: { [STUECK.auftrag.id]: 'angenommen' as const }, eimer: { wo: 'hand' as const, fuellung: .7 } };
+    const a = await lade(stand(.875, m([47.732692, 12.080581]), kennt('mulde-zugesagt'), mehr), 'stueck=1&tierfein=1');
+    let vor = await lage(a), sprung = 0;
+    for (let i = 0; i < 150; i++) {
+      await a.waitForTimeout(500);
+      const p = (await lage(a))!;
+      sprung = Math.max(sprung, Math.hypot(p.x - vor!.x, p.z - vor!.z));
+      if (i % 10 === 0) melde('Magd', p);
+      if (i === 6) await a.screenshot({ path: ablage + '/nacht-heimweg.png' });
+      vor = p;
+      if (!p.sichtbar) break;
+    }
+    const tuer = m(MAGD.plaetze.schuppen.ort);
+    melde('Größter Schritt je 0,5 s', sprung.toFixed(2), 'zuletzt', vor);
+    assert.equal(vor!.sichtbar, false); assert(sprung < 2, 'sie springt'); assert(Math.hypot(vor!.x - tuer[0], vor!.z - tuer[1]) < 1.5, 'verschwindet nicht an der Tür');
+    await a.context().close();
+    const s = await lade(stand(.97, [tuer[0] - 1, tuer[1] - 2], kennt('mulde-zugesagt'), mehr), 'stueck=1&tierfein=1');
+    await sprichAn(s); assert.equal(await hoere(s, undefined, 'nacht-schuppen'), 'rein-nachts');
+    await s.keyboard.press('Escape'); await dialogVon(s).waitFor({ state: 'hidden' });
+    const g = await gedaechtnis(s); assert.equal(g?.merker?.['wolf-rein'], undefined);
+    await s.context().close();
+    // Am nächsten Morgen steht sie wieder am Bach und nimmt ihn an.
+    const [x, z] = m(MAGD.plaetze[STUECK.uebergabe.platz].ort), f = await lade(stand(1.27, [x - 2, z + 2], g, mehr), 'stueck=1&tierfein=1');
+    await sprichAn(f); assert.equal(await hoere(f, undefined, 'nacht-am-morgen'), 'nach-rein');
+  },
+  /** D877: Bach von Süden, Magd und Alte an ihren Plätzen. Für das Bildpaar. */
+  async plaetze() {
+    const s = await lade(stand(.3, [-57, 33], kennt()), 'stueck=1&tierfein=1');
+    await s.waitForTimeout(4000);
+    melde('Magd', await lage(s), 'Alte', await lage(s, 'dorf-alte'));
+    await s.screenshot({ path: `${ablage}/plaetze-${wahl.dist}.png` });
+  },
+  /** D878: Alte und Bursche gehen abends zum Unterstand, sind nachts fort und nicht anzusprechen und morgens wieder da. */
+  async abend() {
+    const mehr = { gereinigt: [STUECK.wolf.id], fragmente: ['eimer-am-becken'], auftraege: { [STUECK.auftrag.id]: 'angenommen' as const } };
+    const wer = ['dorf-alte', 'dorf-bursche'], tuer = m([47.732272, 12.081412]);
+    const verfolge = async (s: Page, sekunden: number, bis: (l: any[]) => boolean, bild: string) => {
+      let vor: any[] = await Promise.all(wer.map(n => lage(s, n))), sprung = 0;
+      for (let i = 0; i < sekunden * 2 && !bis(vor); i++) {
+        await s.waitForTimeout(500);
+        const l = await Promise.all(wer.map(n => lage(s, n)));
+        l.forEach((x: any, k) => { if (x.sichtbar && vor[k].sichtbar) sprung = Math.max(sprung, Math.hypot(x.x - vor[k].x, x.z - vor[k].z)); });
+        if (i % 30 === 0) melde(bild, l);
+        if (i === 30) await s.screenshot({ path: `${ablage}/${bild}.png` });
+        vor = l;
+      }
+      melde(bild, 'zuletzt', vor, 'größter Schritt je 0,5 s', sprung.toFixed(2));
+      assert(bis(vor) && sprung < 2, bild);
+      return vor;
+    };
+    const ab = await lade(stand(.835, [-30, 40], kennt('mulde-zugesagt'), mehr), 'stueck=1&tierfein=1');
+    const weg = await verfolge(ab, 180, l => l.every(x => !x.sichtbar), 'leute-abend');
+    for (const x of weg) assert(Math.hypot(x.x - tuer[0], x.z - tuer[1]) < 3, 'nicht an der Tür verschwunden');
+    await ab.context().close();
+    const nacht = await lade(stand(.98, [tuer[0] + 1, tuer[1] - 1.5], NEUES_GEDAECHTNIS, mehr), 'stueck=1&tierfein=1');
+    await nacht.waitForTimeout(1500);
+    assert.equal(await nacht.evaluate(() => document.querySelector('[data-ort]')?.getAttribute('data-ort')), FIGUR, 'nur die Magd spricht an der Tür');
+  },
+  async frueh() {
+    const s = await lade(stand(1.165, [-30, 40], kennt('mulde-zugesagt', 'wolf-rein'), { gereinigt: [STUECK.wolf.id], fragmente: ['eimer-am-becken'],
+      auftraege: { [STUECK.auftrag.id]: 'abgeholt' } }), 'stueck=1&tierfein=1');
+    const ziel: Record<string, [number, number]> = { 'dorf-alte': [-56, 20], 'dorf-bursche': [-74, 11] };
+    const da = async () => Promise.all(Object.entries(ziel).map(async ([n, z]) => { const l = (await lage(s, n))!; return { n, ...l, fehlt: +Math.hypot(l.x - z[0], l.z - z[1]).toFixed(1) }; }));
+    assert((await da()).every(x => !x.sichtbar), 'vor Sonnenaufgang im Haus');
+    let l = await da();
+    for (let i = 0; i < 200 && !l.every(x => x.sichtbar && x.fehlt < 1.6); i++) {
+      await s.waitForTimeout(1000); l = await da();
+      if (i % 20 === 0) melde(l);
+      if (i === 40) await s.screenshot({ path: ablage + '/leute-frueh.png' });
+    }
+    melde('am Bach', l); assert(l.every(x => x.sichtbar && x.fehlt < 1.6));
+  },
+  /** D735: Jenseits von 800 m ruhen die Leute. Beim Näherkommen stehen sie da, wo sie ohne die Ruhe auch stünden, auch über den Abend. */
+  async fern() {
+    const mulde = m(STUECK.wolf.mulde.ort), wer = [FIGUR, 'dorf-alte', 'dorf-bursche'];
+    // Der Wolf ist noch nicht entschieden: Sonst stellen sich die Leute beim Weggehen um, und nah und fern wären zwei Lagen.
+    const mehr = { auftraege: { [STUECK.auftrag.id]: 'angenommen' as const } };
+    /** Fußpunkt, Knochen und Zustand, wie sie wirklich gezeichnet werden. */
+    const bild = (s: Page) => s.evaluate((namen: string[]) => namen.map(n => {
+      const g = (window as any).__szene.getObjectByName('bewohner:' + n), e = g.matrixWorld.elements;
+      let kopf: number[] | null = null;
+      g.traverse((o: any) => { if (!kopf && o.isBone && /head|kopf/i.test(o.name)) kopf = [12, 13, 14].map(k => +o.matrixWorld.elements[k].toFixed(1)); });
+      return { n, da: g.visible, fuss: [12, 13, 14].map(k => +e[k].toFixed(1)), kopf };
+    }), wer);
+    for (const [name, uhr] of [['mittag', .42], ['abend', .84]] as [string, number][]) {
+      const s = await lade(stand(uhr, [mulde[0] + 3, mulde[1] + 3], kennt('mulde-zugesagt'), mehr), 'stueck=1&tierfein=1');
+      await s.waitForTimeout(6000);
+      melde(name, 'aus der Ferne', await bild(s));
+      await s.evaluate(([x, y, z]: number[]) => {
+        const o = (window as any).__szene.children.find((k: any) => k.type === 'Object3D' && k.visible && Number.isFinite(k.children[0]?.rotation.y));
+        o.position.set(x, y, z);
+      }, [-62, 212, 30]);
+      await s.waitForTimeout(1500);
+      const nun = await bild(s), uhrzeit = await s.evaluate(() => performance.now() / 1000);
+      await s.screenshot({ path: `${ablage}/fern-${name}.png` });
+      // Dieselbe Uhrzeit, gleich nahe geladen. Die Uhr läuft ab dem Laden, hier wie dort rund acht Sekunden.
+      const nah = await lade(stand(uhr, [-62, 30], kennt('mulde-zugesagt'), mehr), 'stueck=1&tierfein=1');
+      await nah.waitForFunction((t: number) => performance.now() / 1000 >= t, uhrzeit);
+      const soll = await bild(nah);
+      melde(name, 'nach dem Näherkommen', nun); melde(name, 'gleich nahe geladen', soll);
+      nun.forEach((x: any, i: number) => {
+        assert.equal(x.da, soll[i].da, x.n + ' sichtbar');
+        if (!x.da) return;
+        const d = Math.hypot(x.fuss[0] - soll[i].fuss[0], x.fuss[2] - soll[i].fuss[2]);
+        assert(d < 6 && Math.abs(x.fuss[1] - soll[i].fuss[1]) < 1.5, `${x.n} steht ${d.toFixed(1)} m daneben`);
+        const hoch = x.kopf && x.kopf[1] - x.fuss[1];
+        assert(!x.kopf || (hoch > .5 && hoch < 2.2 && Math.hypot(x.kopf[0] - x.fuss[0], x.kopf[2] - x.fuss[2]) < 1), x.n + ' Knochen nicht nachgezogen');
+      });
+      await nah.context().close(); await s.context().close();
+    }
+  },
+  /** Klemmt jemand an der Mauer der Felsmulde fest (D944)? Gleiche Strecke wie `stueck-mulde` in `strecken.mjs`, dazu die enge Kerbe. */
+  async mauer() {
+    const alle = readdirSync('content/fragmente').filter(f => f.endsWith('.json')).flatMap(f => { const d = JSON.parse(readFileSync('content/fragmente/' + f, 'utf8')); return (Array.isArray(d) ? d : d.fragmente ?? [d]).map((e: any) => e.id).filter(Boolean); });
+    const zustand = (s: Page) => s.evaluate(() => {
+      const o = (window as any).__szene.children.find((k: any) => k.type === 'Object3D' && k.visible && Number.isFinite(k.children[0]?.rotation.y));
+      const zeig = (q: string) => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length).map(e => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 60));
+      return { x: +o.position.x.toFixed(2), y: +o.position.y.toFixed(2), z: +o.position.z.toFixed(2), kampf: zeig('[data-kampf]').length, fenster: zeig('[role="dialog"], [role="alertdialog"]') };
+    });
+    const punkte: [number, number][] = [[-763, 585], [-801, 585], [-811, 595]];
+    let fest = 0, laeufe = 0;
+    for (const schalter of ['bewohner=1', 'stueck=1&tierfein=1', 'bewohner=1', 'stueck=1&tierfein=1', 'bewohner=1', 'stueck=1&tierfein=1']) {
+      const s = await lade(stand(.42, punkte[0], NEUES_GEDAECHTNIS, { fragmente: alle }), schalter);
+      const r: any = await laufeBrowserSpielweg(s, { punkte, blick: Math.PI / 2 }, { zeitlimitMs: 25_000, pausenlimitMs: 6000 });
+      laeufe++;
+      const z = await zustand(s);
+      melde('Lauf', schalter, r.fertig ? 'fertig' : r.fehler, z, 'Pausen', r.pausen?.length ?? 0);
+      if (!r.fertig) {
+        await s.screenshot({ path: `${ablage}/mauer-${laeufe}.png` });
+        // Kommt sie aus eigener Kraft weg? Vier Richtungen je 1,2 s.
+        const wege: number[] = [];
+        for (const t of ['s', 'a', 'd', 'w']) { const v = await zustand(s); await s.keyboard.down(t); await s.waitForTimeout(1200); await s.keyboard.up(t); const n = await zustand(s); wege.push(+Math.hypot(n.x - v.x, n.z - v.z).toFixed(1)); }
+        melde('  zurück, links, rechts, vor (m)', wege, await zustand(s));
+        if (Math.max(...wege) < 1) fest++;
+      }
+      await s.context().close();
+    }
+    for (const ort of [[-789.5, 585], [-790.79, 588.47]] as [number, number][]) {
+      const s = await lade(stand(.42, ort, NEUES_GEDAECHTNIS, { fragmente: alle }), 'bewohner=1'), wege: number[] = [];
+      for (const t of ['w', 's', 'a', 'd']) { const v = await zustand(s); await s.keyboard.down(t); await s.waitForTimeout(1200); await s.keyboard.up(t); const n = await zustand(s); wege.push(+Math.hypot(n.x - v.x, n.z - v.z).toFixed(1)); }
+      melde('Start', ort, 'vor, zurück, links, rechts (m)', wege, await zustand(s));
+      if (Math.max(...wege) < 1) fest++;
+      await s.context().close();
+    }
+    assert.equal(fest, 0, 'aus eigener Kraft nicht wegzukommen');
+  },
+  /** Bildpaar D878: derselbe Abend am Bach, `--dist` entscheidet über vorher oder nachher. */
+  async bildpaar() {
+    const s = await lade(stand(.9, [-66, 36], kennt('mulde-zugesagt', 'wolf-rein'), { gereinigt: [STUECK.wolf.id], fragmente: ['eimer-am-becken'],
+      auftraege: { [STUECK.auftrag.id]: 'abgeholt' } }), 'stueck=1&tierfein=1');
+    await s.waitForTimeout(9000);
+    mkdirSync('.cache/bilder/D878', { recursive: true });
+    await s.screenshot({ path: `.cache/bilder/D878/${wahl.dist === 'dist' ? 'nachher' : 'vorher'}.png` });
+    for (const n of [FIGUR, 'dorf-alte', 'dorf-bursche']) melde(n, await lage(s, n));
+  },
+  /**
+   * Der Wolf geht verloren (D873). Nachgestellt, indem die Figur versetzt wird; alles andere rechnet das Spiel. `ungesehen`: Sein
+   * Platz ist nicht im Bild, er sitzt sofort dort. `im Bild`: Sie schaut auf den leeren Platz, er muss gelaufen kommen.
+   */
+  async verloren() {
+    const mulde = m(STUECK.wolf.mulde.ort), bach = m(STUECK.wolf.bach.ort);
+    for (const name of ['ungesehen', 'im Bild']) {
+      const s = await lade(stand(.4, [mulde[0] + 3, mulde[1] + 3], kennt('mulde-zugesagt'), { gereinigt: [STUECK.wolf.id], fragmente: ['eimer-am-becken'],
+        auftraege: { [STUECK.auftrag.id]: 'angenommen' }, eimer: { wo: 'hand', fuellung: .7 } }), 'stueck=1&tierfein=1');
+      await s.waitForTimeout(3000);
+      await s.evaluate(async ({ bach, vorne }: { bach: number[]; vorne: boolean }) => {
+        const w = window as any, wurzel = w.__szene, o = wurzel.children.find((k: any) => k.type === 'Object3D' && k.visible && Number.isFinite(k.children[0]?.rotation.y));
+        const kamera: any = await new Promise(ok => { const alt = wurzel.onBeforeRender;
+          wurzel.onBeforeRender = (_r: any, _s: any, k: any) => { if (k.isPerspectiveCamera) { wurzel.onBeforeRender = alt; ok(k); } }; });
+        const wolf = () => { let e: number[] | null = null; wurzel.traverseVisible((k: any) => { if (!e && /wolf/i.test(k.name)) e = [k.matrixWorld.elements[12], k.matrixWorld.elements[13], k.matrixWorld.elements[14]]; }); return e as number[] | null; };
+        const sicht = o.position.clone(), imBild = ([x, y, z]: number[]) => { sicht.set(x, y + .6, z).project(kamera); return sicht.z < 1 && Math.abs(sicht.x) < 1 && Math.abs(sicht.y) < 1; };
+        const e = kamera.matrixWorld.elements, l = Math.hypot(e[8], e[10]), vor = [-e[8] / l, -e[10] / l], bilder = (n: number) => new Promise<void>(ok => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); });
+        // Erst den Wolf vor sie, damit er beim Versetzen im Bild ist: Vor ihren Augen verschwindet er nicht.
+        const w0 = wolf()!;
+        if (vorne) { o.position.x = w0[0] - vor[0] * 12; o.position.z = w0[2] - vor[1] * 12; await bilder(4); w.__vorher = imBild(wolf()!); }
+        const seite = vorne ? -1 : 1;
+        o.position.set(bach[0] + seite * vor[0] * 12, 212, bach[1] + seite * vor[1] * 12);
+        w.__wolf = []; const t0 = performance.now();
+        w.__takt = setInterval(() => { const x = wolf(); w.__wolf.push([+((performance.now() - t0) / 1000).toFixed(1), x && +x[0].toFixed(1), x && +x[2].toFixed(1), !!x && imBild(x)]); }, 250);
+      }, { bach, vorne: name === 'im Bild' });
+      await s.waitForTimeout(1500); await s.screenshot({ path: `${ablage}/verloren-${name.replace(' ', '-')}-0.png` });
+      await s.waitForTimeout(22_000); await s.screenshot({ path: `${ablage}/verloren-${name.replace(' ', '-')}-1.png` });
+      const spur = (await s.evaluate(() => (window as any).__wolf) as [number, number | null, number | null, boolean][]).filter(x => x[1] !== null) as [number, number, number, boolean][];
+      melde(name, spur.filter((_, i) => i < 6 || i % 8 === 0));
+      const fern = (x: [number, number, number, boolean]) => Math.hypot(x[1] - bach[0], x[2] - bach[1]);
+      assert(spur.length && fern(spur.at(-1)!) < 1.5, 'er kommt nicht an');
+      if (name === 'ungesehen') assert(fern(spur[1]) < 1.5, 'er sitzt nicht gleich dort');
+      else {
+        assert(await s.evaluate(() => (window as any).__vorher), 'der Wolf war beim Versetzen nicht im Bild, der Fall prüft nichts');
+        const am = spur.filter(x => Math.hypot(x[1] - bach[0], x[2] - bach[1]) < 80);
+        assert(am.filter(x => fern(x) > 3).length > 8, 'er kommt gelaufen und steht nicht plötzlich da');
+        assert(!am[0][3] || fern(am[0]) > 10, 'er erscheint vor ihren Augen');
+        for (let i = 1; i < am.length; i++) assert(Math.hypot(am[i][1] - am[i - 1][1], am[i][2] - am[i - 1][2]) < 3, 'Sprung bei ' + am[i][0]);
+      }
+      await s.context().close();
+    }
   },
   /** D869: Der Bursche läuft bis zu den Spuren mit. */
   async geleit() {

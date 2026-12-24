@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AUSDAUER_MAX, type Ausdauer } from '../spieler/ausdauer.js';
+import { hoechstwert, type Ausdauer } from '../spieler/ausdauer.js';
 import type { KampfStand } from './Kampfanzeige.js';
 
 export interface Vorrat { wert: number; maximum: number }
@@ -9,13 +9,15 @@ export function vorratProzent(v: Vorrat | null | undefined): number | undefined 
   return Math.round(100 * Math.max(0, Math.min(1, v.wert / v.maximum)));
 }
 
-export function Spielerwerte({ ausdauer, kampf, weltleben, sprintAktiv, beutel, gegenstaende }: {
+export function Spielerwerte({ ausdauer, kampf, weltleben, sprintAktiv, beutel, gegenstaende, children }: {
   ausdauer: React.RefObject<Ausdauer>;
   kampf?: React.RefObject<KampfStand | null>;
   weltleben?: React.RefObject<Vorrat | null>;
   sprintAktiv?: React.RefObject<boolean>;
   beutel?: Readonly<Record<string, number>>;
   gegenstaende?: ReadonlyMap<string, { name: string }>;
+  /** Unter den Balken: die Sudflasche (D900). */
+  children?: React.ReactNode;
 }) {
   const [stand, setStand] = useState<{ leben?: number; ausdauer?: number; erschoepft: boolean; sprint: boolean }>({
     erschoepft: false, sprint: false,
@@ -26,7 +28,7 @@ export function Spielerwerte({ ausdauer, kampf, weltleben, sprintAktiv, beutel, 
       const a = ausdauer.current;
       const vital = kampf ? (k && { wert: k.leben, maximum: k.lebenMax }) : weltleben?.current;
       const neu = { leben: vorratProzent(vital),
-        ausdauer: vorratProzent(a && { wert: a.wert, maximum: AUSDAUER_MAX }),
+        ausdauer: vorratProzent(a && { wert: a.wert, maximum: hoechstwert(a) }),
         erschoepft: a?.erschoepft ?? false, sprint: !kampf && (sprintAktiv?.current ?? false),
       };
       setStand(alt => alt.leben === neu.leben && alt.ausdauer === neu.ausdauer
@@ -44,6 +46,7 @@ export function Spielerwerte({ ausdauer, kampf, weltleben, sprintAktiv, beutel, 
         farbe={stand.leben !== undefined && stand.leben < 30 ? '#dd927c' : '#cda685'} />
       <Spielervorrat name="Ausdauer" stand={stand.ausdauer}
         farbe={stand.erschoepft ? '#dd927c' : '#a9bd9e'} zustand={ausdauerzustand} />
+      {children}
       {beutel && <Weltbeutel beutel={beutel} gegenstaende={gegenstaende} />}
     </section>
   );

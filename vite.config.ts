@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { modellpacken } from './tools/modellpacken.js';
 
 const ezQuelle = fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url));
 const ezTexturen = fileURLToPath(new URL('./src/world/eztexturen.ts', import.meta.url));
@@ -47,6 +48,7 @@ export default defineConfig({
       },
     },
     react(),
+    modellpacken(),   // D895: vor VitePWA, dessen Liste die Prüfsummen der fertigen Dateien enthält
     VitePWA({
       registerType: 'autoUpdate',
       // `includeAssets: ['world/*.json']` stand hier und war schon damals
@@ -87,7 +89,7 @@ export default defineConfig({
         // vorher einmal an den Bauwerken vorbei; ein eigener Vorlader ist Stufe-3-Arbeit.
         // Nur die Gestalten nach Bedarf laden. Die gemeinsamen Bewegungen in held-clips.glb
         // brauchen auch die Bewohner vor dem ersten Regionswechsel ohne Netz.
-        globIgnores: ['**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb',
+        globIgnores: ['**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/held-clips-video.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
           '**/creatures/{spuerfuchs-marionette,k7-wolf-fein,myzelmolch-fein,flussvater-fein}.glb', // D840: nur ?tierfein=1
             // D448: Zielbild-Felsmulde (104 MB, nur ?lookfels=1)
           // D298, D883: Was nur eine Probe-Adresse zeigt, lädt niemand vorab. `hof-*` braucht `?scanhof=1` oder
@@ -116,7 +118,9 @@ export default defineConfig({
     __WELTSTAND__: JSON.stringify(weltstand()),
     // Jede geänderte Hofdatei bekommt ihren eigenen Schlüssel im Bauwerke-Cache.
     __HOFDATEIEN__: JSON.stringify(dateistaende('public/bauten', name => name.startsWith('hof-') && name.endsWith('.glb'))),
-    __ZIELBODENDATEIEN__: JSON.stringify(dateistaende('public/bauten-ziel', name => name.endsWith('-boden.glb'))),
+    // D828: dasselbe für alle Bauwerksteile, Schlüssel `ordner/datei`.
+    __BAUWERKDATEIEN__: JSON.stringify(Object.fromEntries(['bauten', 'bauten-ziel'].flatMap(ordner =>
+      Object.entries(dateistaende('public/' + ordner, name => name.endsWith('.glb'))).map(([name, stand]) => [`${ordner}/${name}`, stand])))),
   },
   server: { host: true },   // vom Handy im selben WLAN erreichbar
 });

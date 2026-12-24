@@ -37,6 +37,8 @@ export interface HeldWahl {
   kleidfarbe?: string;
   /** Nur die Bewohner tragen ein festes, ortsgebundenes Profil. */
   gesichtsprofil?: Gesichtsprofil;
+  /** Eigenes Modell eines Bewohners (`FEINE_BEWOHNER`), nur hinter `?heldfein=1` gesetzt. */
+  eigen?: string;
 }
 
 export const HAARNAMEN: Record<Haar, string> = {
@@ -54,23 +56,34 @@ const BEWOHNER_GESTALT: Record<string, { koerper: 'm' | 'w'; kleid: 'waldlaeufer
   werkfrau: { koerper: 'w', kleid: 'waldlaeufer' }, wirt: { koerper: 'm', kleid: 'bauer' },
 };
 /**
+ * Bewohner mit eigenem Modell hinter `?heldfein=1`, nach Ort (D920, D929): `<datei>-fein.glb` für die Nähe, `<datei>-fern.glb` für die Ferne.
+ * Haut und Haar stammen aus der Vorlage; `tools/fernfigur.mjs` backt dieselben Werte in die Fernstufe.
+ */
+const FEINE_BEWOHNER: Partial<Record<string, { figur: string; datei: string; haut: number; haarfarbe: string }>> = {
+  'dorf-magd': { figur: 'magd', datei: 'w-magd', haut: .28, haarfarbe: '#38322c' },
+  'dorf-bursche': { figur: 'bursche', datei: 'm-bursche', haut: .28, haarfarbe: '#453b31' },
+  'dorf-wirt': { figur: 'wirt', datei: 'm-wirt', haut: .28, haarfarbe: '#5e5146' },
+  'dorf-alte': { figur: 'alte', datei: 'w-alte', haut: .28, haarfarbe: '#8d867a' },
+};
+/**
  * Bewohner als leichte Gestalt (D176): Körper und Kleid je Figur, Haar und Hautton aus einer Saat
  * aus Figur und Blick — dieselbe Person draussen (`RegionsSzene`) und drinnen (`ui/Stube`, D242).
  */
 export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Record<string, string>>, ortId?: string): HeldWahl | null {
   const g = BEWOHNER_GESTALT[figur];
   if (!g) return null;
-  const saat = Math.abs(Math.round(blick * 7919 + figur.length * 104729)), fein = HELDFEIN && ortId === 'dorf-magd' && figur === 'magd';
+  const saat = Math.abs(Math.round(blick * 7919 + figur.length * 104729)), ort = HELDFEIN && ortId ? FEINE_BEWOHNER[ortId] : undefined, fein = ort?.figur === figur ? ort : undefined;
   const haare: Haar[] = g.koerper === 'm' ? ['Buzzed', 'SimpleParted', 'Kahl', 'Long'] : ['Long', 'Buns', 'BuzzedFemale', 'SimpleParted'];
   return {
     name: figur, geschlecht: g.koerper, koerper: g.koerper, kleid: g.kleid,
     haar: fein ? 'Long' : haare[saat % haare.length], bart: g.koerper === 'm' && saat % 3 === 0,
-    haut: fein ? .28 : ((saat >> 3) % 10) / 12, haarfarbe: fein ? '#4c443d' : g.alt ? '#8a8580' : farben?.haar ?? HAARFARBEN[(saat >> 5) % 5],
+    haut: fein?.haut ?? ((saat >> 3) % 10) / 12, haarfarbe: fein ? fein.haarfarbe : g.alt ? '#8a8580' : farben?.haar ?? HAARFARBEN[(saat >> 5) % 5],
     // D177: die Jackenfarbe aus dem Inhalt tönt die Kleidung — jeder Bewohner bleibt erkennbar.
     kleidfarbe: farben?.oberteil,
     gesichtsprofil: ortId === 'dorf-magd' && figur === 'magd' ? 'magd'
       : ortId === 'dorf-wirt' && figur === 'wirt' ? 'wirt'
       : ortId === 'steinbruch-wart' && figur === 'arbeiter' ? 'wart' : undefined,
+    eigen: fein?.datei,
   };
 }
 
@@ -81,13 +94,13 @@ export const STANDARD_HELD: HeldWahl = {
 
 /** `?heldfein=1` zeigt die Studie aus D760. Nicht die Vorgabe: Haar und Brauen sind beim Verringern zerfallen. */
 const HELDFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('heldfein') === '1';
-/** D176: Bewohner tragen die leichten Gestalten; hinter `?heldfein=1` hat die Magd ihr eigenes leichtes Modell samt Bewegungen (D920, `tools/fernfigur.mjs`). */
-export function bewohnerPfad(w: Pick<HeldWahl, 'koerper' | 'kleid' | 'gesichtsprofil'>): string {
-  return HELDFEIN && w.gesichtsprofil === 'magd' ? '/figuren/held/w-magd-fern.glb' : `/figuren/held/${w.koerper}-${w.kleid}-leicht.glb`;
+/** D176: Bewohner tragen die leichten Gestalten. Hinter `?heldfein=1` haben die aus `FEINE_BEWOHNER` ihr eigenes leichtes Modell (D920, `tools/fernfigur.mjs`), die Magd samt ihren Bewegungen. */
+export function bewohnerPfad(w: Pick<HeldWahl, 'koerper' | 'kleid' | 'eigen'>): string {
+  return w.eigen ? `/figuren/held/${w.eigen}-fern.glb` : `/figuren/held/${w.koerper}-${w.kleid}-leicht.glb`;
 }
 /** D920: feine Fassung für die Nähe (`src/scenes/nahfigur.ts`, Stube). `null` heisst, das leichte Modell gilt überall. */
-export function bewohnerNahPfad(w: Pick<HeldWahl, 'gesichtsprofil'> | null): string | null {
-  return HELDFEIN && w?.gesichtsprofil === 'magd' ? '/figuren/held/w-magd-fein.glb' : null;
+export function bewohnerNahPfad(w: Pick<HeldWahl, 'eigen'> | null): string | null {
+  return w?.eigen ? `/figuren/held/${w.eigen}-fein.glb` : null;
 }
 /** D760: Die Brachgängerin (Waldläuferin) hat ein eigenes Modell aus `tools/heldfein.mjs`. */
 export function gestaltPfad(w: Pick<HeldWahl, 'koerper' | 'kleid'>): string {
@@ -130,6 +143,9 @@ export const HAUT_AUSGLEICH = [1, 1.28, 1.42] as const;
  * Stirn mit gut 3 cm Radius sind das rund 0,1. Die Werte sind am Bild eingestellt, eine Messquelle liegt nicht vor. Vorher stand Rot auf 0,34: So weit reicht es höchstens an der
  * Nasenspitze, und die halbe Wange glühte rot, sobald der Streifen nicht mehr abgeschnitten war. */
 const STREUWEITE = [.12, .045, .022];
+/** So viel ihrer Farbigkeit behält Haut im Umgebungslicht (D928). Die Tonwertkurve steigert dunkle Farben: Auf der verschatteten Wange der Magd standen Rot zu Grün 5,2 zu 1, auf der Vorlage 3,0, bei gleichem
+ * Haarton in Sonne und Schatten. Das ist ein Ausgleich fürs Bild, in der Haut selbst passiert es nicht. */
+const SCHATTENFARBE = .72;
 /** Bedingung aus `kuerzeSonnenlicht` (`../scenes/sonnenschatten.ts`), die das Hautlicht für seinen Streulichtstreifen erweitert. */
 export const SONNENSEITE = 'dot(geometryNormal, directLight.direction) > 0.0';
 /** Stoffanteil, Erdsaum. Die Metallic-Karte schützt Schnallen und Beschläge. */
@@ -262,7 +278,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   }
   if (brauenton) ((mat.userData.brauen ??= { value: new THREE.Color() }) as { value: THREE.Color }).value.copy(brauenton);
   const haut = !!ton;
-  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v3' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v6' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v7' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
@@ -293,6 +309,9 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
             float strich = umfang * 133. + .44 * sin(207.34512 * umfang + 2. * p.y);
             diffuseColor.rgb *= 1. + deckung * (.057 * haarFaser(strich) + .038 * haarFaser(243. * umfang + .8 * sin(119.38052 * umfang)));
           }`)
+        // D929: Helles Haar streut das Licht mehrfach, zwischen seinen Strähnen wird es kaum dunkel. Ohne das stand weisses Haar als Drahtgeflecht auf grauen Flächen. Dunkles Haar bleibt unverändert.
+        .replace('#include <map_fragment>', mat.alphaTest ? `#include <map_fragment>
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * .46, .55 * smoothstep(.5, .9, (diffuse.r + diffuse.g + diffuse.b) / 3.));` : '#include <map_fragment>')
         // Karten hinter dem Scheitel zeigen ihre Unterseite. Umgedreht wären ihre Normalen schwarz (D922), die Wölbung des Kopfs trägt das Licht.
         .replace('#include <normal_fragment_begin>', mat.alphaTest ? '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif' : '#include <normal_fragment_begin>')
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
@@ -352,6 +371,8 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
       // brach es an der Schattengrenze ab und stand als gezackter, orangeroter Saum auf Wange und Nase.
       f = f.replace('#include <lights_fragment_begin>', () => THREE.ShaderChunk.lights_fragment_begin.replace(SONNENSEITE, `dot(geometryNormal, directLight.direction) > (vColor.a > .75 ? -${STREUWEITE[0]} : 0.0)`));
     }
+    if (brauenton) f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      if (vColor.a > .75) reflectedLight.indirectDiffuse = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(.2126, .7152, .0722))), reflectedLight.indirectDiffuse, ${SCHATTENFARBE});`);
     sh.fragmentShader = f;
   };
   mat.customProgramCacheKey = () => schluessel;
@@ -518,6 +539,25 @@ export function legeGestaltAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail
 }
 
 /**
+ * D932: Haarkarten enden hart an ihrer Deckschwelle und stehen ohne Kantenglättung als Treppen da. Ein zweiter Durchgang
+ * derselben Karten zeichnet die dünnen Ränder darüber, halbdurchsichtig und ohne Tiefe: Die harte Fläche verdeckt weiter
+ * richtig, die Spitzen laufen aus. `?haarrand=0` zeigt den harten Rand zum Vergleich.
+ */
+function weicherHaarrand(m: THREE.Mesh, hart: THREE.MeshStandardMaterial): void {
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('haarrand') === '0') return;
+  const weich = hart.clone();
+  weich.userData = { haarrand: true };
+  weich.transparent = true; weich.depthWrite = false; weich.forceSinglePass = true;
+  weich.alphaTest = .03; weich.alphaToCoverage = false; hart.alphaTest = HAARSCHWELLE;
+  figurShader(weich, null, null, false, true);
+  const anzahl = m.geometry.index?.count ?? m.geometry.getAttribute('position').count;
+  m.geometry.clearGroups(); m.geometry.addGroup(0, anzahl, 0); m.geometry.addGroup(0, anzahl, 1);
+  m.material = [hart, weich];
+}
+/** Ab dieser Deckung zählt eine Haarkarte als feste Fläche, darunter als weicher Rand. */
+const HAARSCHWELLE = .5;
+
+/**
  * Wahl auf ein geladenes Gestalt-Modell legen: Frisur/Bart sichtbar, Haut und Haar getönt. Klont
  * die Materialien beim ersten Mal — mehrere Figuren aus derselben Datei teilen sonst die Farbe.
  */
@@ -551,12 +591,14 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
       if (/Hair/.test(mn)) {
         mat.color.copy(haar);
         if (n.startsWith('Haar_')) {
+          if (mat.userData.haarrand) { mat.color.multiplyScalar(4.3); figurShader(mat, null, null, false, true); continue; }
           mat.roughness = Math.max(mat.roughness, mat.alphaTest ? .74 : .79);
           // D760: Haarkarten der feinen Fassung. Die Deckung glättet ihre Kanten mit dem vorhandenen MSAA.
           mat.alphaToCoverage = mat.alphaTest > 0;
           // Das Strähnenbild trägt nur Helligkeit und mittelt linear rund 0,4. Ohne Ausgleich läge das Haar weit unter der gewählten Farbe.
           if (mat.alphaTest) mat.color.multiplyScalar(4.3);
           figurShader(mat, null, null, false, true);
+          if (mat.alphaTest && !Array.isArray(m.material)) weicherHaarrand(m, mat);
           continue;
         }
       }

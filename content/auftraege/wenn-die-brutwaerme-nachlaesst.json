@@ -3,7 +3,7 @@
   "region": "fahlmoos",
   "geber": "torfhuette-stecherin",
   "titel": "Wenn die Brutwärme nachlässt",
-  "text": "Selbst im Winter dampft dort der Torf. Wenn die Wärme nachlässt, will ich es erfahren.",
+  "text": "Da drüben dampft der Torf sogar im Winter. Wenn das einmal aufhört mit der Wärme, dann sagen Sie es mir.",
   "ziel": { "art": "heile", "regent": "brutmutter" },
   "belohnung": {}
 }

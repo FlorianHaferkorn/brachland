@@ -1,0 +1,73 @@
+{
+ "_": "D953: Schlüsselposen nach Aufnahmen, Format wie CLIPS in waffenclips.py. Bauen: PROBE=tools/videoclips.json, siehe tools/_INDEX.md.",
+ "hiebe": [
+  {"name": "Klinge_Schwer", "grund": "Klinge_Stand", "art": "einmal", "achse": "klinge", "treffer": [14, 18], "quelle": "Hieb aus „Tameshigiri“ (Wikimedia Commons, Jan Weiss, CC0): Klinge, Arme, Rumpf; Schritt und Gewicht aus waffenclips.py", "schluessel": [
+   [1, "stand"],
+   [5, {"hand": [0.12, 0.24, 1.34], "richt": [0.02, -0.1, 0.99], "rumpf": [-6, 0], "koerper": [-0.03, -0.03], "beide": true}],
+   [10, {"hand": [-0.052, 0.12, 1.566], "richt": [0.084, -0.983, 0.162], "rumpf": [-9.0, -4.1], "huefte": 8, "koerper": [-0.06, 0.0], "fuss_r": [-0.13, 0.05], "beide": true}],
+   [14, {"hand": [0.026, 0.252, 1.514], "richt": [0.49, -0.653, 0.577], "rumpf": [0.0, -0.1], "huefte": 8, "koerper": [-0.04, 0.01], "fuss_r": [0.46, 0.02], "beide": true}],
+   [15, {"hand": [0.03, 0.33, 1.4], "richt": [0.9, -0.1, 0.42], "rumpf": [16.8, 13.3], "huefte": -4, "koerper": [0.03, -0.03], "fuss_r": [0.46, 0.02], "beide": true}],
+   [16, {"hand": [-0.04, 0.44, 1.18], "richt": [0.52, 0.81, 0.27], "rumpf": [29.1, 13.5], "huefte": -4, "koerper": [0.1, -0.07], "fuss_r": [0.46, 0.02], "beide": true}],
+   [17, {"hand": [-0.238, 0.372, 0.923], "richt": [-0.595, 0.781, -0.191], "rumpf": [43.9, 16.4], "huefte": -4, "koerper": [0.15, -0.135], "fuss_r": [0.46, 0.02], "beide": true}],
+   [18, {"hand": [-0.319, 0.28, 0.782], "richt": [-0.714, -0.108, -0.692], "rumpf": [48, 26.2], "huefte": -4, "koerper": [0.2, -0.2], "fuss_r": [0.46, 0.02], "beide": true}],
+   [19, {"hand": [-0.269, 0.282, 0.755], "richt": [-0.476, -0.423, -0.771], "rumpf": [48, 27.1], "huefte": -4, "koerper": [0.203, -0.208], "fuss_r": [0.46, 0.02], "beide": true}],
+   [20, {"hand": [-0.245, 0.286, 0.74], "richt": [-0.437, -0.572, -0.694], "rumpf": [48, 27.9], "huefte": -4, "koerper": [0.21, -0.225], "fuss_r": [0.46, 0.02], "beide": true}],
+   [21, {"hand": [-0.238, 0.289, 0.724], "richt": [-0.432, -0.605, -0.669], "rumpf": [48, 28.4], "huefte": -4, "koerper": [0.217, -0.242], "fuss_r": [0.46, 0.02], "beide": true}],
+   [22, {"hand": [-0.235, 0.291, 0.723], "richt": [-0.425, -0.638, -0.642], "rumpf": [48, 27.9], "huefte": -4, "koerper": [0.22, -0.25], "fuss_r": [0.46, 0.02], "beide": true}],
+   [29, {"hand": [-0.235, 0.291, 0.723], "richt": [-0.425, -0.638, -0.642], "rumpf": [48, 27.9], "huefte": -4, "koerper": [0.19, -0.21], "fuss_r": [0.46, 0.02], "beide": true}],
+   [40, "stand"]
+  ]},
+  {"name": "Klinge_Hieb_B", "grund": "Klinge_Stand", "art": "einmal", "achse": "klinge", "treffer": [6, 9], "quelle": "Zweiter Schnitt aus „Tameshigiri“ (Jan Weiss, CC0): steigende Rückhand; auf eine Hand übertragen", "schluessel": [
+   [1, "stand"],
+   [3, {"hand": [-0.2, 0.2, 1.0], "richt": [-0.62, 0.1, -0.78], "rumpf": [34, 8], "huefte": -4, "koerper": [-0.01, -0.06], "fuss_l": [0.16, -0.03], "links": [-0.32, 0.04, 1.05]}],
+   [6, {"hand": [-0.27, 0.06, 0.98], "richt": [-0.5, -0.74, -0.45], "rumpf": [56, 9], "huefte": -20, "koerper": [0.0, -0.1], "fuss_l": [0.22, -0.02], "links": [-0.36, -0.1, 1.05]}],
+   [7, {"hand": [-0.18, 0.36, 0.98], "richt": [-0.7, 0.1, -0.7], "rumpf": [38, 9], "huefte": -18, "koerper": [0.07, -0.11], "fuss_l": [0.22, -0.02], "links": [-0.32, -0.04, 1.08]}],
+   [8, {"hand": [0.06, 0.56, 1.12], "richt": [-0.15, 0.98, 0.1], "rumpf": [12, 8], "huefte": -10, "koerper": [0.13, -0.1], "fuss_l": [0.22, -0.02], "links": [-0.28, 0.12, 1.1]}],
+   [9, {"hand": [0.38, 0.42, 1.26], "richt": [0.72, 0.62, 0.31], "rumpf": [-20, 7], "huefte": -2, "koerper": [0.17, -0.08], "fuss_l": [0.22, -0.02], "links": [-0.22, 0.28, 1.12]}],
+   [12, {"hand": [0.5, 0.1, 1.42], "richt": [0.74, -0.28, 0.61], "rumpf": [-42, 4], "huefte": 8, "koerper": [0.18, -0.07], "fuss_l": [0.22, -0.02], "links": [-0.14, 0.38, 1.15]}],
+   [19, {"hand": [0.46, 0.12, 1.36], "richt": [0.62, -0.12, 0.77], "rumpf": [-36, 4], "huefte": 4, "koerper": [0.15, -0.07], "fuss_l": [0.22, -0.02], "links": [-0.16, 0.34, 1.15]}],
+   [28, "stand"]
+  ]},
+  {"name": "Klinge_Block", "grund": "Klinge_Stand", "art": "einmal", "achse": "klinge", "treffer": [0, 0], "quelle": "University of Bath, Schwertaufnahmen, CC BY 4.0, Aufnahme 00.5, Bilder 318–336", "schluessel": [
+   [1, "stand"],
+   [2, {"hand": [0.122, 0.199, 1.113], "richt": [-0.403, 0.355, 0.844], "rumpf": [-25.5, 3.6], "huefte": -24.4, "koerper": [-0.059, -0.088], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [3, {"hand": [0.151, 0.207, 1.206], "richt": [-0.548, 0.155, 0.822], "rumpf": [-32.4, 3.2], "huefte": -28.2, "koerper": [-0.056, -0.087], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [4, {"hand": [0.173, 0.204, 1.312], "richt": [-0.675, 0.068, 0.735], "rumpf": [-39.9, 3.2], "huefte": -31.2, "koerper": [-0.053, -0.087], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [5, {"hand": [0.186, 0.203, 1.387], "richt": [-0.721, 0.163, 0.673], "rumpf": [-47.3, 2.9], "huefte": -33.5, "koerper": [-0.049, -0.088], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [6, {"hand": [0.205, 0.2, 1.411], "richt": [-0.727, 0.376, 0.575], "rumpf": [-52.5, 2.2], "huefte": -35.4, "koerper": [-0.044, -0.09], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [7, {"hand": [0.2, 0.192, 1.419], "richt": [-0.817, 0.389, 0.425], "rumpf": [-54.2, 1.3], "huefte": -37.2, "koerper": [-0.041, -0.09], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [8, {"hand": [0.195, 0.19, 1.422], "richt": [-0.849, 0.39, 0.358], "rumpf": [-54.2, 0.7], "huefte": -38.0, "koerper": [-0.039, -0.091], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}]
+  ]},
+  {"name": "Klinge_Parade_Tief", "grund": "Klinge_Stand", "art": "einmal", "achse": "klinge", "treffer": [0, 0], "quelle": "University of Bath, CC BY 4.0, 05.2, Bilder 744–764", "schluessel": [
+   [1, "stand"],
+   [2, {"hand": [0.054, 0.174, 1.003], "richt": [-0.62, 0.405, 0.672], "rumpf": [-7.0, 14.4], "huefte": -16.8, "koerper": [-0.111, -0.084], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [3, {"hand": [0.08, 0.183, 1.0], "richt": [-0.884, 0.282, 0.373], "rumpf": [-11.9, 17.3], "huefte": -21.4, "koerper": [-0.119, -0.087], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [4, {"hand": [0.111, 0.198, 0.995], "richt": [-0.984, 0.178, 0.003], "rumpf": [-18.2, 20.1], "huefte": -26.9, "koerper": [-0.12, -0.088], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [5, {"hand": [0.149, 0.211, 0.985], "richt": [-0.948, 0.109, -0.3], "rumpf": [-23.5, 23.0], "huefte": -30.9, "koerper": [-0.12, -0.089], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [6, {"hand": [0.193, 0.227, 0.971], "richt": [-0.844, 0.129, -0.521], "rumpf": [-26.6, 26.4], "huefte": -33.1, "koerper": [-0.12, -0.091], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [7, {"hand": [0.234, 0.247, 0.953], "richt": [-0.622, 0.272, -0.734], "rumpf": [-27.8, 30.1], "huefte": -34.9, "koerper": [-0.12, -0.095], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [8, {"hand": [0.245, 0.262, 0.947], "richt": [-0.407, 0.375, -0.833], "rumpf": [-28.7, 31.8], "huefte": -36.0, "koerper": [-0.12, -0.099], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}]
+  ]},
+  {"name": "Klinge_Parade_Rechts", "grund": "Klinge_Stand", "art": "einmal", "achse": "klinge", "treffer": [0, 0], "quelle": "University of Bath, CC BY 4.0, 02_B.1, Bilder 651–667", "schluessel": [
+   [1, "stand"],
+   [2, {"hand": [-0.08, 0.234, 0.983], "richt": [-0.051, 0.699, 0.714], "rumpf": [17.8, 9.2], "huefte": 6.0, "koerper": [-0.044, -0.125], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [3, {"hand": [-0.088, 0.237, 1.001], "richt": [0.179, 0.632, 0.754], "rumpf": [18.1, 8.5], "huefte": 6.0, "koerper": [-0.043, -0.127], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [4, {"hand": [-0.107, 0.247, 1.042], "richt": [0.46, 0.508, 0.728], "rumpf": [20.9, 7.9], "huefte": 7.5, "koerper": [-0.041, -0.126], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [5, {"hand": [-0.128, 0.257, 1.101], "richt": [0.711, 0.338, 0.617], "rumpf": [25.5, 7.2], "huefte": 10.2, "koerper": [-0.039, -0.123], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [6, {"hand": [-0.146, 0.262, 1.17], "richt": [0.873, 0.168, 0.458], "rumpf": [30.7, 6.8], "huefte": 13.2, "koerper": [-0.037, -0.117], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [7, {"hand": [-0.157, 0.261, 1.238], "richt": [0.949, 0.053, 0.31], "rumpf": [35.7, 6.8], "huefte": 16.0, "koerper": [-0.034, -0.111], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}],
+   [8, {"hand": [-0.16, 0.258, 1.278], "richt": [0.974, 0.013, 0.228], "rumpf": [38.8, 6.9], "huefte": 17.7, "koerper": [-0.033, -0.107], "fuss_r": [-0.13, 0.05], "fuss_l": [0.16, -0.03], "beide": true}]
+  ]},
+  {"name": "Speer_Weit", "grund": "Speer_Stand", "art": "einmal", "achse": "speer", "treffer": [14, 18], "quelle": "US Army TF-25 „Bayonet Training“ (1938, gemeinfrei), 22:41–22:47: Rumpfbeuge, Abdruck und Knie über dem Fuss; Ausfall ohne Durchtritt", "schluessel": [
+   [1, "stand"],
+   [6, {"hand": [0.29, -0.2, 1.08], "richt": [-0.13, 0.98, 0.1], "zwei": "speer", "griff": 0.53, "rumpf": [-20, 4], "huefte": 0, "koerper": [-0.06, -0.07], "fuss_l": [0.2, -0.03], "fuss_r": [-0.16, 0.07]}],
+   [11, {"hand": [0.31, -0.37, 1.2], "richt": [-0.12, 0.99, -0.02], "zwei": "speer", "griff": 0.55, "rumpf": [-30, 6], "huefte": 8, "koerper": [-0.1, -0.12], "fuss_l": [0.4, 0.07], "fuss_r": [-0.16, 0.07]}],
+   [14, {"hand": [0.3, -0.35, 1.22], "richt": [-0.11, 0.99, -0.04], "zwei": "speer", "griff": 0.55, "rumpf": [-20, 14], "huefte": 16, "koerper": [0.05, -0.14], "fuss_l": [0.66, -0.02], "fuss_r": [-0.16, 0.07]}],
+   [16, {"hand": [0.2, 0.38, 1.12], "richt": [-0.07, 1, 0.0], "zwei": "speer", "griff": 0.4, "rumpf": [12, 26], "huefte": 10, "koerper": [0.3, -0.2], "fuss_l": [0.66, -0.02], "fuss_r": [-0.16, 0.07]}],
+   [18, {"hand": [0.12, 0.86, 1.0], "richt": [-0.03, 1, 0.03], "zwei": "speer", "griff": 0.2, "rumpf": [32, 34], "huefte": 2, "koerper": [0.44, -0.29], "fuss_l": [0.66, -0.02], "fuss_r": [-0.16, 0.07]}],
+   [22, {"hand": [0.12, 0.89, 0.98], "richt": [-0.03, 1, 0.02], "zwei": "speer", "griff": 0.2, "rumpf": [33, 36], "huefte": 0, "koerper": [0.46, -0.31], "fuss_l": [0.66, -0.02], "fuss_r": [-0.16, 0.07]}],
+   [27, {"hand": [0.21, 0.34, 1.0], "richt": [-0.09, 0.99, 0.12], "zwei": "speer", "griff": 0.4, "rumpf": [6, 16], "huefte": 4, "koerper": [0.24, -0.17], "fuss_l": [0.5, -0.02], "fuss_r": [-0.16, 0.07]}],
+   [33, "stand"]
+  ]}
+ ]
+}

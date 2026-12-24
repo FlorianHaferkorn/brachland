@@ -26,6 +26,12 @@ STOFF = {
     'schultertuch': dict(masse=.36, zug=22, druck=10, scher=7, bieg=14, reib=10, abstand=.005, luft=.08),
     # Die Kapuze liegt auf dem Schultertuch: der Abstand zur Jacke lässt ihm Platz.
     'kapuze': dict(masse=.40, zug=22, druck=9, scher=6, bieg=8, reib=10, abstand=.012, luft=.08),
+    # D929: Bursche, Wirt und Alte. Leinen fällt in kleine Falten, Hosenstoff und gewachste Weste in wenige grosse.
+    'hemd': dict(masse=.24, zug=20, druck=10, scher=6, bieg=1.2, reib=8, abstand=.005, luft=.2),
+    'hose': dict(masse=.42, zug=28, druck=14, scher=9, bieg=7, reib=12, abstand=.005, luft=.1),
+    'weste': dict(masse=.50, zug=28, druck=14, scher=10, bieg=24, reib=10, abstand=.005, luft=.1),
+    'rock': dict(masse=.38, zug=20, druck=12, scher=8, bieg=3.5, reib=9, abstand=.005, luft=.1),
+    'strickjacke': dict(masse=.42, zug=15, druck=10, scher=5, bieg=3, reib=14, abstand=.005, luft=.3),
     'schuerze': dict(masse=.30, zug=20, druck=14, scher=9, bieg=.9, reib=9, abstand=.005),
 }
 
@@ -69,6 +75,8 @@ def lies(name):
 
 
 info, lagen = lies('koerper')
+guete, kontakt, bilder = info.get('guete', 7), info.get('kontakt', 3), info.get('dauer', bilder)  # D929: feiner bei den Bewohnern
+szene.frame_end = bilder
 koerper = objekt('koerper', info, lagen)
 m = koerper.modifiers.new('Kontakt', 'COLLISION')
 koerper.collision.thickness_outer = .003
@@ -86,7 +94,7 @@ for name, w in STOFF.items():
             g.add([i], float(h), 'REPLACE')
     c = o.modifiers.new('Stoff', 'CLOTH')
     s, k = c.settings, c.collision_settings
-    s.quality = 7
+    s.quality = guete
     s.mass = w['masse'] * (.0001 if name == 'schuerze' else .0002)  # Masse je Ecke: rund zwei bzw. ein Quadratzentimeter Fläche
     s.tension_stiffness = s.tension_stiffness_max = w['zug']
     s.compression_stiffness = s.compression_stiffness_max = w['druck']
@@ -97,13 +105,13 @@ for name, w in STOFF.items():
     s.vertex_group_mass = 'halt'
     s.pin_stiffness = 2
     s.rest_shape_key = o.data.shape_keys.key_blocks['schnitt']
-    k.collision_quality = 3
+    k.collision_quality = kontakt
     k.distance_min = w['abstand']
     k.friction = w['reib']
     k.use_self_collision = True
     k.self_distance_min = .0035
     c.point_cache.frame_start, c.point_cache.frame_end = 1, bilder
-    if name in ('jacke', 'feldjacke'):  # Schürze und Schultertuch liegen auf der Jacke.
+    if name in ('jacke', 'feldjacke', 'hemd', 'hose', 'rock'):  # Darauf liegt das nächste Teil: Schürze, Schultertuch, Weste, Strickjacke.
         o.modifiers.new('Kontakt', 'COLLISION')
         o.collision.thickness_outer = .004
         o.collision.cloth_friction = 9

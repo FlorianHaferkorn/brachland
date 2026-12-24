@@ -1,7 +1,7 @@
 /** D366: Bodenpflanzen — deterministisch, nur Waldböden, Licht steuert die Art, Moos auf Buckeln, echte Grösse. */
 import assert from 'node:assert/strict';
 import { Vector3, Quaternion } from 'three';
-import { ausVorrat, bodenMatrizen, bodenVorlauf, BUSCH, FLACH, KACHELN } from '../src/world/bodenpflanzen.js';
+import { ausVorrat, bodenMatrizen, bodenVorlauf, BUSCH, FLACH, KACHELN, pflanzensperre } from '../src/world/bodenpflanzen.js';
 import { baumRaster } from '../src/world/streukarten.js';
 import type { Biom } from '../src/world/osm.js';
 import massstab from '../content/massstab.json';
@@ -101,4 +101,14 @@ for (const [x, z] of [[0, 0], [8.4, -2], [12, -15], [-140, 8], [0, 0]]) {
   assert.deepEqual(bodenMatrizen(-140, 8, 48, buckel, biom, buchen, cache, tritt), frisch(-140, 8));
   assert.deepEqual(ausVorrat(vorrat,0,0,48), start);
   assert.ok(cache.size <= 98);
+}
+
+// D1083. Straße (|x| < 2) und Trittpfad (|z| < 1) bleiben frei, daneben wächst es weiter.
+{
+  const sperre = pflanzensperre(x => Math.abs(x) < 2, (_x, z) => Math.abs(z) < 1 ? 1 : 0);
+  const orte = (m: ReturnType<typeof bodenMatrizen>) => [...m.flach, ...m.busch].flat().map(q => [q.elements[12], q.elements[14]]);
+  const frei = orte(bodenMatrizen(0, 0, 40, eben, () => 'wald', buchen, undefined, sperre));
+  assert.ok(orte(wald).some(([x]) => Math.abs(x) < 2), 'ohne Sperre wächst es auf der Straße');
+  assert.ok(frei.every(([x, z]) => Math.abs(x) >= 2 && Math.abs(z) >= 1), 'Pflanze auf Straße oder Pfad');
+  assert.ok(frei.length > 100);
 }

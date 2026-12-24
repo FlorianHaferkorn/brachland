@@ -1,7 +1,129 @@
 {
   "id": "dorf-foerster",
   "ort": "dorf-foerster",
-  "stand": "D864, 22.12.2026: nur Bemerkungen; Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd.",
+  "gespraech": "foerster",
+  "fenster": true,
+  "stand": "D864, 22.12.2026: Bemerkungen und Auftragsgespräch (D919); Stimme nach BRACHLAND_Bewohner_v1.md §3. Reagiert auf Merker der Magd. Tageslauf D1100, Wege aus tools/bewohnerwege.ts.",
+  "tempo": {
+    "leer": 1.1,
+    "beladen": 0.9
+  },
+  "plaetze": {
+    "haus": {
+      "wo": "vor dem Haus",
+      "ort": [
+        47.740303,
+        12.086856
+      ],
+      "blick": -125
+    },
+    "pflanzung": {
+      "wo": "bei den jungen Tannen",
+      "ort": [
+        47.740483,
+        12.087016
+      ],
+      "blick": -20
+    },
+    "waldrand": {
+      "wo": "am Waldrand über der Pflanzung",
+      "ort": [
+        47.74051,
+        12.087216
+      ],
+      "blick": -40
+    },
+    "steig": {
+      "wo": "unten am Weg",
+      "ort": [
+        47.740186,
+        12.086655
+      ],
+      "blick": 150
+    }
+  },
+  "wege": [
+    {
+      "von": "haus",
+      "nach": "pflanzung",
+      "punkte": []
+    },
+    {
+      "von": "pflanzung",
+      "nach": "waldrand",
+      "punkte": []
+    },
+    {
+      "von": "haus",
+      "nach": "steig",
+      "punkte": [
+        [
+          47.7402831,
+          12.0868275
+        ],
+        [
+          47.7402652,
+          12.0868008
+        ]
+      ]
+    }
+  ],
+  "ablaeufe": [
+    {
+      "id": "alltag",
+      "bloecke": [
+        {
+          "ab": 0.21,
+          "stationen": [
+            {
+              "platz": "waldrand",
+              "tut": "schauen",
+              "dauer": 50
+            },
+            {
+              "platz": "pflanzung",
+              "tut": "stehen",
+              "dauer": 70
+            }
+          ]
+        },
+        {
+          "ab": 0.45,
+          "stationen": [
+            {
+              "platz": "haus",
+              "tut": "stehen",
+              "dauer": 60
+            },
+            {
+              "platz": "steig",
+              "tut": "schauen",
+              "dauer": 30
+            },
+            {
+              "platz": "haus",
+              "tut": "stehen",
+              "dauer": 40
+            },
+            {
+              "platz": "pflanzung",
+              "tut": "stehen",
+              "dauer": 60
+            }
+          ]
+        },
+        {
+          "ab": 0.72,
+          "stationen": [
+            {
+              "platz": "haus",
+              "tut": "stehen"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "bemerkungen": [
     {
       "wenn": [

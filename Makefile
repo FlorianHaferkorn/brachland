@@ -1,6 +1,6 @@
 # Single-Entry-Gate (claude-repo-kit). `make check` MUSS grün sein vor Commit/PR.
 # Der pre-commit-Hook ruft dieses Target automatisch.
-.PHONY: check check-index ledger-ids test typecheck validate quality geometrie massstab maschen roi-check install dev build preview ort help
+.PHONY: check check-index ledger-ids test typecheck validate quality geometrie massstab maschen patches roi-check install dev build preview ort help
 
 PY := $(shell command -v python3 2>/dev/null || command -v python)
 
@@ -18,11 +18,11 @@ help:   ## Verfügbare Targets
 # blockiert, wird abgeschaltet statt befolgt; es wird scharfgeschaltet, sobald die
 # Befunde behoben sind." Sie sind behoben — 0 Blocker bei 2.033 Gebäuden, 87.052
 # Wasservertices und 23 Marken, Grundgesamtheit. Es prüft, was kein anderes Tor
-# prüft: dass Geometrie richtig in der Welt sitzt. Laufzeit seit D880 rund 12 s.
+# prüft: dass Geometrie richtig in der Welt sitzt. Laufzeit seit D893 rund 42 s, es misst den Spielstand.
 #
 # Seit D880 laufen Tests und Tore in einer Warteschlange (tools/testlauf.py) statt nacheinander. Die einzelnen
 # Ziele darunter bleiben für den gezielten Aufruf. `PRUEFPLAETZE=2 make check` belegt höchstens zwei Kerne.
-check: check-index ledger-ids maschen   ## Vollständiges Gate vor jedem Commit
+check: check-index ledger-ids maschen patches   ## Vollständiges Gate vor jedem Commit
 	@test -d node_modules || { echo "⏭  node_modules fehlt — 'make install' zuerst (Tests und Tore übersprungen)"; exit 0; }; \
 	"$(PY)" tools/testlauf.py typecheck validate quality geometrie massstab
 	@echo "✓ make check grün"
@@ -35,6 +35,9 @@ ledger-ids:   ## Jede ID in docs/_INDEX.md genau einmal; nennt die nächste frei
 
 maschen:   ## Häufung von Textmaschen, nur Hinweis, blockt nie (D811)
 	-@"$(PY)" tools/maschen.py --kurz
+
+patches:   ## Passen die abgelegten Patches noch? Nur Hinweis, blockt nie (D903)
+	@for p in docs/patches/*.patch; do [ ! -e "$$p" ] || git apply --check "$$p" 2>/dev/null || echo "WARN  $$p passt nicht mehr: erneuern, oder löschen, wenn eingespielt"; done
 
 typecheck:   ## TypeScript über alles
 	@test -d node_modules || { echo "⏭  node_modules fehlt — 'make install' zuerst (übersprungen)"; exit 0; }

@@ -7,7 +7,7 @@ import { gilt, zuTagesbeginn, type Augenblick } from '../src/bewohner/bedingunge
 import { bemerkung, BEMERKUNG_PAUSE } from '../src/bewohner/bemerkungen.js';
 import { ausgangVon, merke, NEUES_GEDAECHTNIS, RUHE_TAGE, wortlaut } from '../src/bewohner/gedaechtnis.js';
 import { antworte, beende, beginne, type Schritt } from '../src/bewohner/gespraech.js';
-import { ablaufVon, aufenthalt, baueFahrplan, type Punkt } from '../src/bewohner/tageslauf.js';
+import { ablaufVon, aufenthalt, baueFahrplan, gehtHeim, type Punkt } from '../src/bewohner/tageslauf.js';
 import { Spieluhr, TAG_SEKUNDEN } from '../src/bewohner/uhr.js';
 import { pruefeBewohner, pruefeGespraech, type Bestand } from '../src/bewohner/pruefung.js';
 import { oeffne, verpacke } from '../src/spiel/speicherformat.js';
@@ -271,4 +271,17 @@ test('Muster für neue Bewohner: gültig, begehbar, Folge erst am nächsten Morg
   const hilft = antworte(g, erst.lauf!.antworten[0], augenblick({ tag: .4, gedaechtnis: erst.gedaechtnis }));
   assert.equal(beginne(g, augenblick({ tag: .5, gedaechtnis: hilft.gedaechtnis })).lauf!.knoten === 'danach', false);
   assert.equal(beginne(g, augenblick({ tag: 1.4, gedaechtnis: hilft.gedaechtnis })).lauf!.knoten, 'danach');
+});
+
+test('D876: Abends geht sie den Weg ins Haus und steht nicht erst am Bach und dann nirgends', () => {
+  const b = Bewohner.parse(JSON.parse(readFileSync('content/bewohner/dorf-magd.json', 'utf8')));
+  const m = ([la, lo]: Punkt): Punkt => [(lo - 12.0815) * 75000, (47.733 - la) * 111000];
+  const f = baueFahrplan(b, b.ablaeufe.at(-1)!, m), da = f.abschnitte.findIndex(a => a.tut === 'drinnen' && a.von > .5 * TAG_SEKUNDEN);
+  const los = f.abschnitte[da - 1], bach = m(b.plaetze.drueben.ort);
+  assert.equal(los.tut, 'gehen');
+  assert.equal(gehtHeim(f, los.von - 1), false);
+  for (const s of [los.von + .1, los.bis + 1, .02 * TAG_SEKUNDEN]) assert.equal(gehtHeim(f, s), true);
+  const a = aufenthalt(b, f, los.von + .1, m);
+  assert(Math.hypot(a.x - bach[0], a.z - bach[1]) < 30, 'kein Versatz beim Losgehen');
+  for (let s = .3 * TAG_SEKUNDEN; s < .85 * TAG_SEKUNDEN; s += 5) assert.equal(gehtHeim(f, s), false, `tagsüber bei ${s}`);
 });
