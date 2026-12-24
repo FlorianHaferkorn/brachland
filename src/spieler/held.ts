@@ -148,6 +148,9 @@ const STREUWEITE = [.12, .045, .022];
 /** So viel ihrer Farbigkeit behält Haut im Umgebungslicht (D928). Die Tonwertkurve steigert dunkle Farben: Auf der verschatteten Wange der Magd standen Rot zu Grün 5,2 zu 1, auf der Vorlage 3,0, bei gleichem
  * Haarton in Sonne und Schatten. Das ist ein Ausgleich fürs Bild, in der Haut selbst passiert es nicht. */
 const SCHATTENFARBE = .72;
+/** D1222: Himmel im Auge, als Vielfaches der mittleren Himmelshelligkeit: Gespiegelt wird der helle Himmel über dem Horizont, nicht das Mittel der
+ * Halbkugel. 0 schaltet ab, ebenso `?augenhimmel=0`. */
+const AUGENHIMMEL = { value: typeof location !== 'undefined' && new URLSearchParams(location.search).get('augenhimmel') === '0' ? 0 : 6 };
 /** D1221: Gesichter beschatten sich selbst (`tools/selbstschatten.mjs`, Eckfeld `_frei`). `?selbstschatten=0` zeigt den alten Stand zum Vergleich. */
 const SELBSTSCHATTEN = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('selbstschatten') === '0');
 /** Bedingung aus `kuerzeSonnenlicht` (`../scenes/sonnenschatten.ts`), die das Hautlicht für seinen Streulichtstreifen erweitert. */
@@ -282,7 +285,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   }
   if (brauenton) ((mat.userData.brauen ??= { value: new THREE.Color() }) as { value: THREE.Color }).value.copy(brauenton);
   const haut = !!ton;
-  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v8' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v9' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
@@ -336,8 +339,8 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
     }
     if (haut) {
       sh.uniforms.hautTon = mat.userData.haut;
-      if (brauenton) sh.uniforms.brauenTon = mat.userData.brauen as { value: THREE.Color };
-      f = (brauenton ? 'uniform vec3 brauenTon;\n' : '') + 'uniform vec3 hautTon;\n' + f.replace('#include <map_fragment>', `#include <map_fragment>
+      if (brauenton) { sh.uniforms.brauenTon = mat.userData.brauen as { value: THREE.Color }; sh.uniforms.augenhimmel = mat.userData.augenhimmel = AUGENHIMMEL; }
+      f = (brauenton ? 'uniform vec3 brauenTon;\nuniform float augenhimmel;\n' : '') + 'uniform vec3 hautTon;\n' + f.replace('#include <map_fragment>', `#include <map_fragment>
       ${brauenton ? 'vec3 bildfarbe = diffuseColor.rgb;' : ''}
       float hautL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
       // Lokale Farbabweichungen der Vorlage erhalten, die Helligkeit des
@@ -388,7 +391,19 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
       f = f.replace('#include <lights_fragment_begin>', () => THREE.ShaderChunk.lights_fragment_begin.replace(SONNENSEITE, `dot(geometryNormal, directLight.direction) > (vColor.a > .75 ? -${STREUWEITE[0]} : 0.0)`));
     }
     if (brauenton) f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      if (vColor.a > .75) reflectedLight.indirectDiffuse = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(.2126, .7152, .0722))), reflectedLight.indirectDiffuse, ${SCHATTENFARBE});`);
+      if (vColor.a > .25) reflectedLight.indirectDiffuse = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(.2126, .7152, .0722))), reflectedLight.indirectDiffuse, ${SCHATTENFARBE});
+      #if NUM_HEMI_LIGHTS > 0
+      float hornhaut = vColor.a > .25 && vColor.a < .75 ? 1. - smoothstep(88., 106., length(vMapUv * 2048. * vec2(float(textureSize(map, 0).x) / float(textureSize(map, 0).y), 1.) - vec2(1284., 1060.))) : 0.; // Pupille im Kopfatlas (tools/heldfein.mjs), 17 Punkte je mm
+      if (hornhaut > 0.) {
+        // D1222: Der Tränenfilm spiegelt den Himmel. Die normale Spielstufe hat keine Umgebungskarte, deshalb aus dem Himmelslicht; Lider und Braue verdecken über vFrei.
+        // Nur auf der Hornhaut: Das schmale Tränenband am Unterlid liegt fast waagerecht und stand sonst als weisser Balken im Auge, ebenso die Winkel.
+        vec3 spiegel = reflect(-geometryViewDir, geometryNormal);
+        float hoch = 1.56 * dot(spiegel, hemisphereLights[0].direction) /* Hornhaut 7,8 mm gegen 12,2 mm Augapfel, im Netz nicht gewölbt */, weite = length(vFrei.xyz);
+        float frei = weite > .1 ? smoothstep(vFrei.w - .2, vFrei.w + .1, dot(vFrei.xyz, spiegel) / weite) : 1.;
+        float rand = 1. - clamp(dot(geometryNormal, geometryViewDir), 0., 1.);
+        reflectedLight.indirectSpecular += hemisphereLights[0].skyColor * RECIPROCAL_PI * min(.05, .025 + .975 * rand * rand * rand * rand * rand) * augenhimmel * smoothstep(.1, .6, hoch) * frei * hornhaut;
+      }
+      #endif`);
     sh.fragmentShader = f;
   };
   mat.customProgramCacheKey = () => schluessel;

@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { ansatzmass, MITTE } from './haarbau.mjs';
+import { ansatzabstand, ansatzmass, MITTE } from './haarbau.mjs';
 import { FIGUR } from './menschkopf.mjs';
 const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, srgb = v => 255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055), hell = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
@@ -57,8 +57,9 @@ export function lidstrich(kanten) {
 }
 /** Haarwurzeln auf der Haut am Ansatz, 0–1 (D922): vor der Linie einzelne, dahinter dichte Striche in Kämmrichtung. Ohne sie steht das Haar wie eine Perücke auf nackter Stirn. */
 const wurzeln = FIGUR.haar ? (() => {
-  const mass = ansatzmass(FIGUR.haar.ansatz, FIGUR.haar.kranz), wurf = i => { const x = Math.sin(i * 127.1 + 74.7) * 43758.5453; return x - Math.floor(x); }, rausch = x => { const i = Math.floor(x), t = x - i, g = t * t * (3 - 2 * t); return wurf(i) * (1 - g) + wurf(i + 1) * g; };
-  return ([x, y, z]) => { const p = [-x / 1000, 1.6524 + y / 1000, -.076 - z / 1000], d = mass(p); if (d === null || d < -4) return 0; const az = Math.atan2(p[0] - MITTE[0], MITTE[2] - p[2]) * 180 / Math.PI + .25 * Math.sin(d * .7), dicht = stufe(-2.5, 4.5, d + 3 * (rausch(az * .8) - .5)); return klemme(.4 * dicht ** 2 + klemme((1.25 * dicht - .55 * rausch(az * 2.7 + 90) - .45 * rausch(az * 5.1)) * 2.4)); };
+  // D1223: Kurzes Haar misst den echten Abstand. Nach dem Höhenwinkel sprang die Haut an der steilen Schläfe auf einem Millimeter ins Schwarze, das war die Kappenkante. Die Striche folgen dort der Linie.
+  const kurz = !!FIGUR.haar.kranz, mass = (kurz ? ansatzabstand : ansatzmass)(FIGUR.haar.ansatz, FIGUR.haar.kranz), wurf = i => { const x = Math.sin(i * 127.1 + 74.7) * 43758.5453; return x - Math.floor(x); }, rausch = x => { const i = Math.floor(x), t = x - i, g = t * t * (3 - 2 * t); return wurf(i) * (1 - g) + wurf(i + 1) * g; };
+  return ([x, y, z]) => { const p = [-x / 1000, 1.6524 + y / 1000, -.076 - z / 1000], d = mass(p); if (d === null || d < (kurz ? -7 : -4)) return 0; const seite = Math.atan2(p[0] - MITTE[0], MITTE[2] - p[2]) * 180 / Math.PI, az = (kurz ? seite + Math.sign(seite) * (90 - Math.asin(Math.min(1, (p[1] - MITTE[1]) / Math.hypot(...p.map((v, k) => v - MITTE[k])))) * 180 / Math.PI) : seite) + .25 * Math.sin(d * .7), dicht = kurz ? stufe(-5, 11, d + 5 * (rausch(az * .8) - .5)) : stufe(-2.5, 4.5, d + 3 * (rausch(az * .8) - .5)); return klemme(.4 * dicht ** 2 + klemme((1.25 * dicht - .55 * rausch(az * 2.7 + 90) - .45 * rausch(az * 5.1)) * 2.4)); };
 })() : () => 0;
 /** Lose Strähnen, die im Bild in die Stirn fallen, 0–1 bis `FIGUR.straehnen` Grad (je rund 1,8 mm) vor der Haarlinie (D929, Bursche): Auf der Haut standen sie als dunkle Kante wie eine Narbe. */
 const stirnhaar = FIGUR.straehnen ? (() => { const mass = ansatzmass(FIGUR.haar.ansatz, FIGUR.haar.kranz), weit = FIGUR.straehnen; return ([x, y, z]) => { if (y < 30) return 0; const d = mass([-x / 1000, 1.6524 + y / 1000, -.076 - z / 1000]); return d === null ? 0 : stufe(-weit, -.7 * weit, d); }; })() : () => 0;
@@ -123,6 +124,8 @@ export async function zielhaut(netz, studie, B, H, kanten) {
   return aus;
 }
 
+/** D1222: Das Augenweiss lag im Schatten bei der halben Helligkeit der Haut, in den Vorlagen beim 1,3-Fachen. Den Lidschatten tragen seit D1221 Eckfarbe und Selbstschatten, im Bild bleibt nur ein Rest. */
+const LEDERHELL = 1.15;
 /** Iris, Limbus, Lederhaut und Glanz als Bild von `n` Punkten, `mm` Punkte je Millimeter, Mitte = Pupille. sRGB, rechtes und linkes Auge teilen es. */
 export function augenbild(n, mm, ton = FIGUR.iris) {
   const aus = Buffer.alloc(n * n * 3), wurf = (i, s) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); }, glatt = t => t * t * (3 - 2 * t);
@@ -130,8 +133,8 @@ export function augenbild(n, mm, ton = FIGUR.iris) {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const dx = (x + .5 - n / 2) / mm, dy = (n / 2 - y - .5) / mm, l = Math.hypot(dx, dy), w = Math.atan2(dy, dx), r = l / 6.1, faser = .5 * ring(w + .05 * Math.sin(l * 3), 90, 1) + .3 * ring(w, 210, 2) + .2 * ring(w - .04 * l, 37, 3), krause = stufe(.66, .36, r + .08 * (ring(w, 31, 5) - .5));
     // Iris: Fasern strahlen aus, am Pupillenrand die hellere Krause, aussen der dunkle Limbus. Oben liegt der Schatten des Lids.
-    const iris = ton.innen.map((c, k) => { const g = c * krause + ton.aussen[k] * (1 - krause); return g * (.74 + .52 * faser) * (1 - .55 * stufe(.76, 1.02, r)) * (.34 + .66 * stufe(4.2, .4, dy)) * (1 + .2 * stufe(1, -5, dy)); });
-    const ader = Math.max(0, 1 - Math.abs(ring(w + .13 * Math.sin(l * 1.7) + .05 * Math.sin(l * 4.1), 44, 7) - .5) * 26) * stufe(7.5, 12, l), rosa = stufe(8, 13.5, l), leder = ton.leder.map((c, k) => c * (1 - [.05, .15, .17][k] * rosa) * (1 - [.06, .24, .24][k] * ader) * (.84 + .16 * stufe(5.6, 7.2, l)) * (.5 + .5 * stufe(4.2, .2, dy)));
+    const iris = ton.innen.map((c, k) => { const g = c * krause + ton.aussen[k] * (1 - krause); return g * (.74 + .52 * faser) * (1 - .55 * stufe(.76, 1.02, r)) * (.62 + .38 * stufe(4.2, .4, dy)) * (1 + .2 * stufe(1, -5, dy)); });
+    const ader = Math.max(0, 1 - Math.abs(ring(w + .13 * Math.sin(l * 1.7) + .05 * Math.sin(l * 4.1), 44, 7) - .5) * 26) * stufe(7.5, 12, l), rosa = stufe(8, 13.5, l), leder = ton.leder.map((c, k) => LEDERHELL * c * (1 - [.05, .15, .17][k] * rosa) * (1 - [.06, .24, .24][k] * ader) * (.84 + .16 * stufe(5.6, 7.2, l)) * (.8 + .2 * stufe(4.2, .2, dy)));
     const p = stufe(2.1, 1.8, l), i = stufe(6.4, 5.6, l), o = 3 * (y * n + x); for (let k = 0; k < 3; k++) aus[o + k] = Math.round(klemme((leder[k] * (1 - i) + iris[k] * i) * (1 - p) + [9, 8, 8][k] * p, 0, 255));
   }
   return aus;

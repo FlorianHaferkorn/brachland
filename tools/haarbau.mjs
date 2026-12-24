@@ -46,7 +46,17 @@ export function ansatzwinkel(ansatz = ANSATZ, kranz) {
 /** Winkelabstand eines Punkts zum Ansatz in Grad: positiv im Haar, `null` ausserhalb der gemessenen Linie. */
 /** Echter Abstand zur Haarlinie in Grad, im Haar positiv (D929). Der Höhenwinkel allein log an der Schläfe: Dort läuft die Linie steil, zwei Grad Höhe waren kaum ein Millimeter. */
 export const zurLinie = linie => (az, el) => { const c = Math.cos(el * G); let b = 99; for (let i = -14; i <= 14; i++) { const l = linie(az + i); if (l === null) return null; b = Math.min(b, Math.hypot(i * c, l - el)); } return el > linie(az) ? b : -b; };
-export function ansatzabstand(ansatz, kranz) { const roh = ansatzwinkel(ansatz, kranz), z = zurLinie(az => roh(az > 180 ? az - 360 : az < -180 ? az + 360 : az)); return p => { const d = eins(sub(p, MITTE)); return z(Math.atan2(d[0], -d[2]) / G, Math.asin(d[1]) / G); }; }
+/** D1223: Haarlinie als Zug in der Fläche (Seitenwinkel, Höhe) von der Stirnmitte bis zum Nacken, eine Kopfhälfte. Als Höhe je Seitenwinkel ging jede Stelle verloren, an der die Linie unter
+ * der Geheimratsecke wieder nach vorn kommt: Das Schläfenhaar begann 2 cm zu weit hinten, mit senkrechtem Schnitt. `abstand` in Grad, im Haar positiv. */
+export function haarlinie(ansatz, kranz) {
+  const p = ansatz.map(([x, y, z]) => { const d = eins(sub([x / 1000, 1.6524 + y / 1000, -.076 - z / 1000], MITTE)); return [Math.atan2(d[0], -d[2]) / G, Math.asin(d[1]) / G]; }), weit = Math.max(...p.map(q => q[0]));
+  const zug = [...p, ...kranz.filter(q => q[0] > weit + 1)], ring = [...zug, [180, 90], [0, 90]];
+  const abstand = (az, el) => { az = Math.abs(az); if (az > 180) az = 360 - az; const c = Math.cos(el * G); let b = 1e9, drin = false;
+    for (let i = 0; i < ring.length; i++) { const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length]; if (ay > el !== by > el && az < ax + (el - ay) / (by - ay) * (bx - ax)) drin = !drin; if (i >= zug.length - 1) continue; const vx = (bx - ax) * c, vy = by - ay, wx = (az - ax) * c, wy = el - ay, t = klemme((wx * vx + wy * vy) / (vx * vx + vy * vy || 1)); b = Math.min(b, Math.hypot(wx - t * vx, wy - t * vy)); }
+    return drin ? b : -b; };
+  return { zug, abstand };
+}
+export function ansatzabstand(ansatz, kranz) { const { abstand } = haarlinie(ansatz, kranz); return p => { const d = eins(sub(p, MITTE)); return abstand(Math.atan2(d[0], -d[2]) / G, Math.asin(d[1]) / G); }; }
 export function ansatzmass(ansatz, kranz) { const w = ansatzwinkel(ansatz, kranz); return p => { const d = eins(sub(p, MITTE)), a = w(Math.atan2(d[0], -d[2]) / G); return a === null ? null : Math.asin(d[1]) / G - a; }; }
 /** Kappe am Ansatz auf die Haut auslaufen lassen (D922). Sonst endet sie vorn als dicke Schale mit dunklem Spalt darunter, das war die Perückenkante. Volle Dicke erst 17° (rund 3 cm) hinter der Linie. */
 export function laufeAus(grund, kopf, ansatz) {
