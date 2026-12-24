@@ -214,7 +214,7 @@ function fussweg(stand: () => Spielstand) {
   const props: Parameters<ReturnType<typeof bildeKreaturen>>[0] = {
     vorkommen: welt.vorkommen,
     verbraucht: new Set([...stand().gefangen, ...stand().besiegt]),
-    ziel: { current: { position } }, hoeheAn: (x, z) => welt.hoehe([x, z]), kollision: welt.kollision,
+    ziel: { current: { position } }, hoeheAn: (x, z) => welt.hoehe([x, z]), tiefeAn: (x, z) => welt.wasser([x, z]), kollision: welt.kollision,
     onBegegnung(v) {
       const s = stand();
       if (s.gereinigt.includes(v.id)) return false;

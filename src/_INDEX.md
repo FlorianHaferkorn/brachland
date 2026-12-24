@@ -138,12 +138,14 @@ owns: *.ts, *.tsx
 | `scenes/Marionette.tsx` | G-150 · Geteiltes Spürfuchsmodell in der Landschaft und im Kampf. |
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
 | `scenes/Flussvater.tsx` | D762 · Flussvater am abgesenkten Wehr. |
+| `world/fuchslaeufe.ts` | D1054 · Hält beim ausgelieferten Fuchs den Ellbogen in jedem Schlüsselbild hinten, einmal je geladenem Clip. |
+| `world/tierkurs.ts` | D1057 · Frei laufende Tiere drehen im Bogen, bei versperrtem Bogen auf der Stelle. Tempo je Grösse aus `../content/tiergang.json`. |
 | `world/spuerfuchs-bewegung.ts` | G-150 · Schrittlänge, Standwende, Pfotenauflage und Schnappen des Endwirts. |
 | `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. D858: ein Skelett je Tier. |
 | `world/tierblick.ts` | D845 · Wohin ein gesundes Tier schaut, wenn es nichts zu tun hat: geradeaus, zur Seite, Nase am Boden. |
 | `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. D859: Läufe behalten beim Überblenden ihre Länge. |
 | `world/haarzug.ts` | D859, D972, D1046 · Licht im Pelz (`streulicht`, nur wenn das Material es nennt); Haarkarten beim Laden aus Wurzeln aufziehen, im Spiel über mehrere Bilder verteilt (`ziehHaareSanft`) und vor allem anderen gezeichnet; `packe` nutzen die Bauwerkzeuge unter `../tools/tiere/`. |
-| `world/fellschmutz.ts` | D1052 · Schlamm an Pfoten und Schnauze des befallenen Tiers als Faktor auf die Fellfarbe, nach Höhe in der Bindehaltung; geht beim Reinigen mit dem Befall (`beschmutze`, `schmutzAn`) |
+| `world/fellschmutz.ts` | D1052 · Schlamm an Pfoten und Schnauze des befallenen Tiers als Faktor auf die Fellfarbe, nach Höhe in der Bindehaltung; geht beim Reinigen mit dem Befall ; D1056: nasses Fell um die Wunde (`beschmutze`, `schmutzAn`, `naesseAn`) |
 | `world/befallschwund.ts` | D845, D848, D970 · Befall bricht beim Reinigen in Brocken ab, die fallen, mit der tiefsten Ecke aufliegen und nach 12 s einsinken. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
 | `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. |

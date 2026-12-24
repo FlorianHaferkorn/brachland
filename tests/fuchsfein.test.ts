@@ -50,6 +50,27 @@ test('Im Stand am Hang bleiben die Pfoten liegen', () => {
   } finally { pose.loese(); }
 });
 
+// D1053/D1054: dieselbe Bewegung mit der ausgelieferten Datei, ohne Schalter.
+const alt = await lade('spuerfuchs-endwirt');
+test('Ausgelieferter Fuchs: Im Stand am Hang bleiben die Pfoten liegen', () => {
+  const hang = (x: number) => x * .18, pose = baueSpuerfuchsBewegung(alt, FUCHSMASS, hang), q0: Quaternion[] = []; let dreht = 0;
+  for (let i = 0; i < 180; i++) { const s = pose.zeichne({ x: 0, y: 0, z: 0, kurs: 0, tempo: 0, gang: 0 }, 1 / 60); s.fuesse.forEach((b, k) => { const q = b.zeh.getWorldQuaternion(new Quaternion()); if (i === 90) q0[k] = q; else if (i > 90) dreht = Math.max(dreht, q.angleTo(q0[k]) * 57.3); }); }
+  pose.loese(); assert(dreht < 1, `Pfote dreht ${dreht.toFixed(1)}° in 1,5 s`);
+});
+test('Ausgelieferter Fuchs: Kein Lauf klappt beim Gehen um', () => {
+  for (const [tempo, steig] of [[.5, 0], [1, 0], [1, .18]]) {
+    const pose = baueSpuerfuchsBewegung(alt, FUCHSMASS, (_x, z) => -z * steig); let vor: Quaternion[][] = [], sprung = 0, falsch = 0; const a = new Vector3(), b = new Vector3(), c = new Vector3();
+    for (let i = 0; i < 300; i++) {
+      const w = tempo / 60 * i, s = pose.zeichne({ x: 0, y: w * steig, z: -w, kurs: 0, tempo, gang: 1 }, 1 / 60), jetzt = s.fuesse.map(f => [f.oben, f.unten].map(o => o.getWorldQuaternion(new Quaternion())));
+      if (i > 12) s.fuesse.forEach((f, k) => {
+        jetzt[k].forEach((q, j) => { sprung = Math.max(sprung, q.angleTo(vor[k][j]) * 57.3); });
+        if (k > 1) return;   // Der Ellbogen steht hinter der Linie Schulter–Pfote (halber Millimeter Spiel).
+        f.oben.getWorldPosition(a); f.unten.getWorldPosition(b).sub(a); f.zeh.getWorldPosition(c).sub(a).normalize(); b.addScaledVector(c, -b.dot(c)); if (b.z < -.0005) falsch++;
+      }); vor = jetzt;
+    }
+    pose.loese(); assert(sprung < 60, `${tempo} m/s, Steigung ${steig}: ${sprung.toFixed(0)}° in einem Bild`); assert.equal(falsch, 0, `${tempo} m/s, Steigung ${steig}: Ellbogen vor dem Lauf`);
+  }
+});
 test('Die Zugfäden kommen ohne eigene Gelenke aus', () => {
   const m = modell.scene.getObjectByName('Fell') as SkinnedMesh; assert(m.skeleton.bones.length <= 45, `${m.skeleton.bones.length} Gelenke`);
 });

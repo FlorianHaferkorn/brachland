@@ -31,6 +31,7 @@ import { Koerperfein, PosenTraegheit, fussKnoten, messeGang, sammleKnochen, type
 import { FIGUR, GRAD } from '../src/figur/werte.js';
 import { Figurgegner, Figurlaufzeit } from '../src/data/schema.js';
 import { BEWEGUNG } from '../src/spieler/tempo.js';
+import { mitVideoclips } from '../src/spieler/videoclips.js';
 import { fallhoeheAus, fallschaden } from '../src/spieler/bewegung.js';
 import CLIPMARKEN from '../content/clipmarken.json';
 
@@ -170,8 +171,11 @@ const gemessen: string[] = [];
 
 // D1048: Ein ganzer Biss im Takt der Regel (Stand, Vorlauf, Schlag, Erholung, Stand). Die Haut der Pfote hängt an einem
 // eigenen Ast der Wurzel; ohne `pfoten` riss sie bis 28 cm vom Lauf ab und stand 13 cm im Boden.
-for (const [datei, stand, biss, hang = 0] of [...TIERE.filter(t => t !== 'nebelgams' && t !== 'grathorn').map(t => [`kampf/${t}`, 'Idle', 'Attack']), ['k7-wolf-fein', 'Lauern', 'Attack'], ['k7-wolf-fein', 'Lauern', 'Biss'], ['kampf/nebelgams', 'Idle', 'Walk'], ['kampf/grathorn', 'Idle', 'Walk'], ['k7-wolf-fein', 'Lauern', 'Attack', 20], ['k7-wolf-fein', 'Lauern', 'Biss', -20]] as [string, string, string, number?][]) {
-  const g = await lade(datei as never) as unknown as { scene: THREE.Object3D; animations: THREE.AnimationClip[] }, name = `${datei} ${biss}${hang ? ` am Hang ${hang}°` : ''}`, plan = RIG_VIERBEINER.beine, hoehe = (_x: number, z: number) => -z * Math.tan(hang * GRAD);
+for (const [datei, stand, biss, hang = 0, clips] of [...TIERE.filter(t => t !== 'nebelgams' && t !== 'grathorn').map(t => [`kampf/${t}`, 'Idle', 'Attack']), ['k7-wolf-fein', 'Lauern', 'Attack'], ['k7-wolf-fein', 'Lauern', 'Biss'], ['kampf/nebelgams', 'Idle', 'Walk'], ['kampf/grathorn', 'Idle', 'Walk'], ['k7-wolf-fein', 'Lauern', 'Attack', 20], ['k7-wolf-fein', 'Lauern', 'Biss', -20],
+  // D953: Der Biss nach Aufnahmen hebt beide Vorderläufe.
+  ['k7-wolf-fein', 'Lauern', 'Biss', 0, 'k7-wolf-video'], ['k7-wolf-fein', 'Lauern', 'Biss', 20, 'k7-wolf-video'], ['k7-wolf-fein', 'Lauern', 'Biss', -20, 'k7-wolf-video']] as [string, string, string, number?, string?][]) {
+  const g = await lade(datei as never) as unknown as { scene: THREE.Object3D; animations: THREE.AnimationClip[] }, name = `${clips ?? datei} ${biss}${hang ? ` am Hang ${hang}°` : ''}`, plan = RIG_VIERBEINER.beine, hoehe = (_x: number, z: number) => -z * Math.tan(hang * GRAD);
+  if (clips) g.animations = mitVideoclips(g.animations, (await lade(clips as never)).animations);
   const leib = new THREE.Group(); leib.add(g.scene); const v = new THREE.Vector3(), knochen = sammleKnochen(g.scene), ast = plan.map(b => g.scene.getObjectByName(b.pfote!)!), unter = plan.map(b => g.scene.getObjectByName(b.unter)!);
   pruefe(`${name}: die Pfoten hängen an einem eigenen Ast`, ast.every(a => !!a?.children.length) && ast.every((a, i) => !unter[i].getObjectById(a.id)));
   leib.updateMatrixWorld(true); const an = ast.map((a, i) => unter[i].worldToLocal(a.getWorldPosition(new THREE.Vector3()))), hoch = ast.map(a => a.children[0].getWorldPosition(v).y);
@@ -190,6 +194,9 @@ for (const [datei, stand, biss, hang = 0] of [...TIERE.filter(t => t !== 'nebelg
   pruefe(`${name}: keine Pfote im Boden (unter ${hang ? 5 : 1.5} cm)`, tief > (hang ? -.05 : -.015), `${(tief * 100).toFixed(1)} cm`);
   pruefe(`${name}: beim Ausholen im Stand bleibt die Pfote stehen (unter 2 cm)`, weg < .02, `${(weg * 100).toFixed(1)} cm`);
 }
+
+// D1053: Die Pfoten hängen in jedem Kampf am Lauf, nicht nur hinter `?tierfein=1`.
+pruefe('Kampfplatz: Pfoten werden ohne Schalter geführt', /vier: vw, pfoten: true \}/.test(readFileSync('src/kampf/Kampfplatz.tsx', 'utf8')));
 
 // ---- 3. Gang ans Tempo -----------------------------------------------------------------------------------------
 {

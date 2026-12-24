@@ -81,7 +81,7 @@ export async function geheMoorfang(
   const verbraucht = new Set(grund.bereinigt);
   const props: Parameters<ReturnType<typeof bildeKreaturen>>[0] = {
     vorkommen: welt.vorkommen, ziel: { current: { position } },
-    kollision: welt.kollision, hoeheAn: (x, z) => welt.hoehe([x, z]),
+    kollision: welt.kollision, hoeheAn: (x, z) => welt.hoehe([x, z]), tiefeAn: (x, z) => welt.wasser([x, z]),
     verbraucht,
     onBegegnung(v, x, z) {
       if (grund.bereinigt.has(v.id)) return false;
