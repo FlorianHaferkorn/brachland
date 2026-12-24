@@ -38,7 +38,12 @@
     {
       "von": "hof",
       "nach": "blumen",
-      "punkte": []
+      "punkte": [
+        [
+          47.8040064,
+          12.1169626
+        ]
+      ]
     },
     {
       "von": "hof",
