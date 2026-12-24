@@ -91,4 +91,4 @@ Dateigrößen hochgerechnet aus drei gepackten Proben (Mauer Farbe und Normale, 
 
 **Empfehlung:** Es lohnt sich für genau eine Datei, `felsmulde-bauten.glb`. Pilot hinter einem Schalter: Farben ETC1S, Normalen UASTC,
 Lader aus three.js, keine neue Laufzeit-Abhängigkeit außer dem mitgelieferten Entpacker. Erst wenn das am M1 im Bild besteht, der Rest.
-Rückweg: Schalter aus, die WebP-Fassung bleibt. Steht als A-88 im [Ledger](_INDEX.md).
+Rückweg: Schalter aus, die WebP-Fassung bleibt. Steht als A-89 im [Ledger](_INDEX.md).

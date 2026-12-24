@@ -171,6 +171,8 @@ import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
 import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { KLEINTIERE } from '../spiel/kleintiere.js';
+import { ProgrammwacheAmBild } from './Programmwache.js';
+import { PROGRAMMWACHE_AN, programmwache } from '../world/programmwache.js';
 import { GELENKARTEN, Gelenktier, Tiervorlauf, tiervorlauf } from './Gelenktier.js';
 import { baueTragehaltung } from '../spieler/tragehaltung.js';
 import { Eimertraeger, freieHaende, type Handlage } from './Eimertraeger.js';
@@ -230,7 +232,7 @@ const BEWOHNER_ALT = new URLSearchParams(location.search).get('bewohner') === 'a
  */
 const KEINE_CLIPS: THREE.AnimationClip[] = [];
 import type { KampfStand } from '../ui/Kampfanzeige.js';
-import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, gelaendeGeladen, meldeFertig, ladezeit } from './ladezeit.js';
+import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, LADEBILD_AN, bauteile, gelaendeGeladen, meldeFertig, ladezeit } from './ladezeit.js';
 import { ANKUNFTSBLENDE, ANKUNFTSBLENDE_AN, BLENDE_FRIST_MS } from './ankunftsblende.js';
 import { TERRAIN_SICHT, NEUAUFBAU_AB, WEITE_WEIT, ATTRAPPE_AB, PROP_NEUBEWERTUNG } from './sichtweiten.js';
 import { buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet, waehleProps, type Findlingsbild, type PropAnkerCache, type PropStufe } from './propauswahl.js';
@@ -2247,11 +2249,16 @@ function HofFichtenVorlauf({ material }: { material: THREE.MeshStandardMaterial 
 const VORLAUF_ARTEN = [['laubbaum', 1], ['nadelbaum', 0], ['farn', 0], ['totholz', 0]] as const;
 const VORLAUF_JE_BILD = 12, VORLAUF_RUHE_MS = 500, VORLAUF_FRIST_MS = 15000;
 /**
+ * D1067: Beim ersten Start nach einer neuen Fassung übersetzt der Treiber alles neu, dann reichten 15 s nicht und der Rest kam
+ * als Ruckler unterwegs. Die Frist zählt deshalb ab dem letzten Fortschritt, insgesamt höchstens so lange.
+ */
+const VORLAUF_HOECHSTENS_MS = 120000;
+/**
  * D733. Die Dateien der Bauwerke kamen oft erst nach dem Vorlauf an und standen dann beim ersten Blick 0,15 bis 0,4 s. Der
  * Vorlauf wartet deshalb, bis alle Teile im Umkreis des Starts stehen (längstens VORLAUF_FRIST_MS). `?bauvorlauf=0` = alt.
  */
 const BAUVORLAUF_AN = WELTPROGRAMME_AN && !istAus('bauwerke') && BAUWERKE.length > 0 && ORTSPARAMETER.get('bauvorlauf') !== '0';
-const bauteile = { erwartet: BAUVORLAUF_AN ? Infinity : 0, da: 0 };
+bauteile.erwartet = BAUVORLAUF_AN ? Infinity : 0;
 function BauteilDa() {
   useEffect(() => { bauteile.da++; }, []);
   return null;
@@ -2263,7 +2270,7 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
   const kamera = useThree(s => s.camera), szene = useThree(s => s.scene);
   const [chunks, setChunks] = useState<PropChunk[] | null>(null);
   const gruppe = useRef<THREE.Group>(null);
-  const stand = useRef({ frist: 0, neu: 0, bilder: 0, fertig: false, gesehen: new Set<string>(), zurueck: [] as (() => void)[] });
+  const stand = useRef({ frist: 0, ende: 0, fortschritt: 0, neu: 0, bilder: 0, fertig: false, gesehen: new Set<string>(), zurueck: [] as (() => void)[] });
   // Dasselbe Programm wie die Kreaturen: Windmaterial, Eckpunktfarben, keine Instanzen.
   const dreieck = useMemo(() => {
     const g = new THREE.BufferGeometry();
@@ -2279,7 +2286,7 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
     if (s.fertig || !gelaendeGeladen()) return;
     if (!chunks) {
       const ort = kamera.getWorldDirection(new THREE.Vector3()).multiplyScalar(12).add(kamera.position);
-      s.frist = jetzt + VORLAUF_FRIST_MS; s.neu = jetzt;
+      s.frist = jetzt + VORLAUF_FRIST_MS; s.ende = jetzt + VORLAUF_HOECHSTENS_MS; s.neu = jetzt;
       setChunks(VORLAUF_ARTEN.map(([art, variante]) => ({ art, variante, mitte: [ort.x, ort.z], radius: 1, sichtweite: 100,
         instanzen: [{ art, variante, position: ort.toArray(), drehung: 0, skalierung: .001 }] })));
       return;
@@ -2309,9 +2316,11 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
     };
     pruefe(szene);
     if (anzahl) s.neu = jetzt;
+    const fortschritt = programmwache.erledigt + bauteile.da;
+    if (PROGRAMMWACHE_AN && fortschritt !== s.fortschritt) { s.fortschritt = fortschritt; s.frist = Math.min(s.ende, jetzt + VORLAUF_FRIST_MS); }
     // Die Suspense-Grenze liefert die Netze erst, wenn alle Dateien da sind; vier Bilder decken Haupt- und Schattenpass.
     if (gruppe.current && gruppe.current.children.length > VORLAUF_ARTEN.length) s.bilder++;
-    if ((s.bilder < 4 || bauteile.da < bauteile.erwartet || tiervorlauf.offen > 0 || jetzt - s.neu < VORLAUF_RUHE_MS) && jetzt < s.frist) return;
+    if ((s.bilder < 4 || bauteile.da < bauteile.erwartet || tiervorlauf.offen > 0 || programmwache.offen > 0 || jetzt - s.neu < VORLAUF_RUHE_MS) && jetzt < s.frist) return;
     s.fertig = true;
     setChunks([]);
     meldeFertig('weltprogramme');
@@ -5037,7 +5046,7 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     kampfbewegung.seit = e0.seit;
     kampfbewegung.rennen = e0.rennen;
     // D864: Im Gespräch läuft das Bild weiter, die Spielfigur steht.
-    const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null || ANKUNFTSBLENDE.zu;
+    const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null || ANKUNFTSBLENDE.zu || (LADEBILD_AN && ladezeit() === null);
     const zielt = kampfZielt?.current ?? false;
     const e = sperre ? { ...e0, vor: 0, seit: 0, springen: false, rennen: false } : e0;
     if (sperre) e0.springen = false;
@@ -7511,6 +7520,7 @@ export function RegionsSzene({
       <EzBaumProbe ziel={ref} lokal={HOF_GRUEN_AN} milbinger={MILBINGERLICHT_AN && !!wiesenbereich} />
       {LOOK_FELS_AN && !istAus('kronen') && !(SCAN_BAEUME_AN && BAUWERKE.some(b => b.name === 'felsmulde' && (b.dateien.includes('baeume') || (SCAN_BUESCHEL_AN && b.dateien.includes('bueschel'))))) && <Suspense fallback={null}><Rahmenkronen hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} /></Suspense>}
       {/* D210: Bloom und Lichtschaechte (ADR-0012, Hebel 6); `?bloom=0`, `?schacht=0` zum Vergleich. */}
+      <ProgrammwacheAmBild />
       <Kontur figur={ref} gier={gier} nebel={felsNebel} an={konturAn(!HOFBAU_AN)} felsAtmosphaere={LOOK_FELS_AN && STIMMUNG_MESSLAUF === STIMMUNG.zielbildfels} ao={aoStaerke(1.4)} aoRadius={aoReichweite(8)}
               bloom={0.12} schacht={0.45} sonne={s.sonnenstand} sonnenFarbe={s.sonne} />
       <Messung melde={onMessung} feld={feld} />

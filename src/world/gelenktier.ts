@@ -5,6 +5,7 @@
 import { AnimationMixer, Group, Mesh, Quaternion, SkinnedMesh, Vector3, type Skeleton, type AnimationAction, type AnimationClip, type Object3D } from 'three';
 import { clone as klonSkelett } from 'three/addons/utils/SkeletonUtils.js';
 import { befallSchwund, brichBefall } from './befallschwund.js';
+import { beschmutze, type Schmutzmass } from './fellschmutz.js';
 import { ziehHaare } from './haarzug.js';
 import { bauePfotenhalt, type Lauf } from './pfotenhalt.js';
 import { baueUmsehen } from './tierblick.js';
@@ -39,6 +40,8 @@ export interface Gelenkart {
   hals?: readonly string[];
   /** D845: Läufe, deren Pfoten am Boden ihren Ort halten. */
   laeufe?: readonly Lauf[];
+  /** D1052: Schlamm am befallenen Tier; beim Reinigen fällt er mit dem Befall ab. */
+  schmutz?: Schmutzmass;
   /** D841: Clip, in dem ein befallenes Tier steht. Geheilt richtet es sich auf (`Idle`). */
   lauer?: string;
   /** Halbe Standlänge und -breite zwischen den Füssen, für die Lage am Hang. */
@@ -71,7 +74,9 @@ export function baueStufen(art: Gelenkart, wurzel: Object3D) {
   const finde = (n: string) => { const o = wurzel.getObjectByName(n); if (!o) throw new Error(`Netz fehlt (${art.name}): ${n}`); return o; };
   const nah = art.koerper.map(finde), weit = finde(art.koerper[0] + '_fern'), befall = finde('Befall'), befallWeit = finde('Befall_fern');
   let fern = false;
+  const schlamm = art.schmutz ? beschmutze(wurzel, art.schmutz, 1, false) : null;   // Der Kampfplatz gibt jedem Tier schon ein eigenes Material.
   return (d: number, halten: boolean, krank: boolean) => {
+    schlamm?.setze(krank ? 1 : 0);
     if (!halten) fern = istFern(d, fern, art.fernAb);
     for (const o of nah) o.visible = !fern;
     weit.visible = fern; befall.visible = krank && !fern; befallWeit.visible = krank && fern;
@@ -107,6 +112,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
   const weit = art.koerper[0] + '_fern';
   for (const n of [...art.koerper, 'Befall', weit, 'Befall_fern']) if (!teile[n]) throw new Error(`Netz fehlt (${art.name}): ${n}`);
   let krank = befallen, fern = false;
+  const schlamm = art.schmutz ? beschmutze(modell, art.schmutz, krank ? 1 : 0) : null;
   const zeige = () => {
     for (const n of art.koerper) teile[n].visible = !fern;
     teile[weit].visible = fern;
@@ -148,7 +154,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
     setzeBefall(an: boolean) {
       if (an === krank) return;
       krank = an; schwund?.loese(); schwund = null; wandel = !an && !neu && art.erwacht ? 0 : -1;
-      if (wandel < 0) zeige();
+      if (wandel < 0) { zeige(); schlamm?.setze(krank ? 1 : 0); }
     },
     /** D845: Clip, in dem ein gesundes Tier steht, etwa `AmWasser`. Beginnt beim Setzen von vorn. */
     setzeStand(clip: string | null) { if (clip !== stand) { if (clip && !aktionen.has(clip)) throw new Error(`Clip fehlt (${art.name}): ${clip}`); stand = clip; standAb = uhr; } },
@@ -178,6 +184,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
       if (wandel >= 0) {
         const dauer = aktionen.get(art.erwacht!)!.getClip().duration; wandel += dt; const u = wandel / dauer;
         if (!fern && u > .2) (schwund ??= befallSchwund(teile.Befall as Mesh, hoeheAn)).setze(1 - klemme((u - .2) / .6, 0, 1));
+        schlamm?.setze(1 - klemme((u - .2) / .6, 0, 1));
         if (u >= 1) { wandel = -1; schwund?.setze(0); zeige(); }
       }
       // Die Brocken fallen und liegen in Weltmassen; das Tier geht weiter, sie bleiben zurück.
@@ -231,7 +238,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
       pfoten?.halte(dt, geht, !tat && !sprung && !neu && !fern, skala);
       neu = false;
     },
-    loese() { schwund?.loese(); schwund = null; mixer.stopAllAction(); mixer.uncacheRoot(modell); objekt.removeFromParent(); },
+    loese() { schwund?.loese(); schwund = null; schlamm?.loese(); mixer.stopAllAction(); mixer.uncacheRoot(modell); objekt.removeFromParent(); },
   };
   objekt.userData.tier = tier;   // Griff für Messläufe über `window.__szene`
   return tier;

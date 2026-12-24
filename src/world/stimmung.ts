@@ -7,7 +7,7 @@
  * reicht `STIMMUNG` weiter.
  */
 import { PALETTE } from './palette.js';
-import { HAUFENWOLKEN_AN, KRONENDICHT_AN, TAGLICHT_AN } from './echt.js';
+import { HAUFENWOLKEN_AN, KLARLUFT_AN, KRONENDICHT_AN, TAGLICHT_AN } from './echt.js';
 import { AKTIVE_REGION } from '../spiel/region.js';
 
 /**
@@ -441,9 +441,27 @@ STIMMUNG.klartag = {
 };
 /** D758: `klartag` um die Mittagszeit. Die Sonne steht mit 42° höher, scheint durch weniger Luft und ist deshalb heller und weißer. */
 STIMMUNG.mittag = { ...STIMMUNG.klartag, sonne: '#ffeacb', sonneStaerke: 5.2, umgebungStaerke: 3.6, nebelFern: 1200 };
+/**
+ * D1068: Luft eines klaren Herbsttags in Mitteleuropa: wenig, feiner, fast weißer Dunst. Der Goldnebel der Zielbilder ist
+ * dagegen dichter, schluckender Rauch (`zielbild.atmosphaere`); er gibt auch mittags einen gelbbraunen Horizont.
+ */
+export const KLARLUFT: Atmosphaere = {
+  rayleigh: 1, aerosol: .12, angstroem: 1.3, albedo: [.97, .97, .97], g: .76, aerosolHoehe: 1500, ozon: 1, bodenAlbedo: .2, dunstTiefe: .02,
+};
+/**
+ * D1068: `mittag` unter klarer Luft. Alle Farben und Stärken kommen aus **einer** Himmelsrechnung (`rechneHimmel`, Sonne 42,3°
+ * hoch) im Maßstab der Vormittagssonne von `klartag`; `tests/klarluft.test.ts` rechnet sie nach. Zur Laufzeit wird nur gemischt.
+ * Gesetzt ist allein die Nebelweite: Wirklich reichte die Sicht über 30 km, hier verdeckt der Dunst nach 2,4 km den Weltrand,
+ * wie an der freigegebenen Felsmulde.
+ */
+export const MITTAG_KLARLUFT = {
+  sonne: '#ffeed6', sonneStaerke: 4.87, umgebung: '#71839d', umgebungStaerke: 3.6, himmel: '#798ca7',
+  zenit: '#4c6081', horizont: '#a0a3a8', nebel: '#a0a3a8', nebelNah: 60, nebelFern: 2400, atmosphaere: KLARLUFT,
+};
+if (KLARLUFT_AN) Object.assign(STIMMUNG.mittag, MITTAG_KLARLUFT);
 // D755: Die dichten Kronen nehmen dem Boden Himmelslicht. Mit 1,7 lagen 50 % des Bildes im tiefen Schatten, im Zielbild sind es 40 %.
 if (KRONENDICHT_AN) STIMMUNG.zielbildfels.umgebungStaerke = 3.6;
-if (HAUFENWOLKEN_AN) for (const s of [STIMMUNG.zielbildfels, STIMMUNG.klartag, STIMMUNG.mittag]) { s.zenit = '#4f7484'; s.wolken = .57; }
+if (HAUFENWOLKEN_AN) for (const s of [STIMMUNG.zielbildfels, STIMMUNG.klartag, STIMMUNG.mittag]) { if (s.atmosphaere !== KLARLUFT) s.zenit = '#4f7484'; s.wolken = .57; }
 /** Mittagssonne (194°, 24,5°) für die Abnahme des Hofs gegen D373; die Studie rechnet mit 195° und 14°. */
 STIMMUNG.klartaghof = { ...STIMMUNG.klartag, sonnenstand: STIMMUNG.zielbildfels.sonnenstand };
 /** D754: Über dem nassen Moor steht der Dunst nah wie bisher. Mit 900 m Sicht verlor es ihn. */
