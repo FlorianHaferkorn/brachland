@@ -269,7 +269,7 @@ function lichte(n) {
 }
 /** Neuer Kopf an der Stelle des alten (D772). Haarkappe, Knoten und Brauen der Studie wandern mit der Kopfhaut. */
 /** `ZWISCHEN=<ordner>` hebt Kopfnetz und Hautbild auf: Beim Feilen an Haar und Kleidung spart das rund eine Minute. Der Schlüssel deckt Quelltext, Kopfform und Eingaben ab. */
-const QUELLEN = process.env.ZWISCHEN ? ['tools/menschkopf.mjs', 'tools/menschhaut.mjs', FIGUR.netz].map(d => readFileSync(d)) : []; // Gleich beim Start gelesen: Wer während des Baus weiterschreibt, legte sonst Altes unter neuem Schlüssel ab.
+const QUELLEN = process.env.ZWISCHEN ? ['tools/menschkopf.mjs', 'tools/menschhaut.mjs', 'tools/haarbau.mjs' /* Haarlinie auf der Haut */, FIGUR.netz].map(d => readFileSync(d)) : []; // Gleich beim Start gelesen: Wer während des Baus weiterschreibt, legte sonst Altes unter neuem Schlüssel ab.
 async function merke(name, eingaben, baue) {
   const ordner = process.env.ZWISCHEN; if (!ordner) return baue(); const h = createHash('sha1').update(serialize(eingaben)); for (const q of QUELLEN) h.update(q);
   const datei = join(ordner, `${NAME}-${name}-${h.digest('hex').slice(0, 16)}.bin`); if (existsSync(datei)) return deserialize(readFileSync(datei));
@@ -439,7 +439,7 @@ function verschatte(steh) { // `steh`: Die Schürze hängt zwischen den Beinen, 
       for (let i = brustAb; i < z; i++) { let best = []; for (const j of P) { const d = Math.hypot(n.pos[3 * i] - n.pos[3 * j], n.pos[3 * i + 1] - n.pos[3 * j + 1], n.pos[3 * i + 2] - n.pos[3 * j + 2]); if (d < .045) best.push([d, eigen[j]]); } if (!best.length) continue;
         best = best.sort((x, y) => x[0] - y[0]).slice(0, 6); let g = 0, v = 0; for (const [d, e] of best) { const w = 1 / (d + .002); g += w; v += w * e; } const u = 1 - stufe(.003, .04, best[0][0]); s[i] = m[i] * (eigen[i] + u * (v / g - eigen[i])); } }
     // Licht, das in der Haut streut, färbt Vertiefungen rot statt grau.
-    for (let i = 0; i < z; i++) { if (auge && n.uv[2 * i] < .03 && n.uv[2 * i + 1] < .03) continue; const v = Math.max(auge ? .5 : haut ? .3 : EIGEN ? .34 : .06, s[i] / m[i]); [haut ? .8 : auge ? .45 : 1.05, haut ? .98 : auge ? .5 : 1.05, haut ? 1.04 : auge ? .5 : 1.05].forEach((e, q) => { n.far[3 * i + q] = (haut ? 1 : n.far[3 * i + q]) * v ** e; }); }
+    for (let i = 0; i < z; i++) { if (auge && n.uv[2 * i] < .03 && n.uv[2 * i + 1] < .03) continue; const v = Math.max(auge ? .5 : haut ? .3 : EIGEN ? .34 : .06, s[i] / m[i]); [haut ? .8 : auge ? .45 : 1.05, haut ? .98 : auge ? .45 : 1.05, haut ? 1.04 : auge ? .45 : 1.05].forEach((e, q) => { n.far[3 * i + q] = (haut ? 1 : n.far[3 * i + q]) * v ** e; }); }
   }
 }
 /** Der Halsansatz ist hinten breiter als der Körper der Kleidung und stach unter dem Kragen durch Hemd und Weste (D929). Unterhalb der Stoffkante liegt er jetzt 6 mm darunter. */
@@ -746,7 +746,7 @@ function bemale(n, f) {
 /** Abstand jeder Kopfecke zur Haarkappe (bis 14 mm). Je Ecke statt je Bildpunkt: Das Feld ist glatt, die Suche war die halbe Bauzeit. */
 function ansatzweite(n) {
   const Z = .014, m = new Map(), s = (a, b, c) => ((a + 256) * 512 + b + 256) * 512 + c + 256; for (let i = 0; i < grundroh.length; i += 3) { const p = grundroh.slice(i, i + 3), k = s(...p.map(v => Math.floor(v / Z))); (m.get(k) ?? m.set(k, []).get(k)).push(p); }
-  const mass = ansatzmass(FIGUR.haar?.ansatz, FIGUR.haar?.kranz); // 1 Grad sind am Ansatz rund 1,9 mm
+  const mass = (KURZ ? ansatzabstand : ansatzmass)(FIGUR.haar?.ansatz, FIGUR.haar?.kranz); // 1 Grad sind am Ansatz rund 1,9 mm
   // D938: Zwischen Schläfe und Ohr reicht das Haar tiefer als die Kappe (`ohr`). Nach ihr gemessen blieb die Haut dort hell und schien als kahler Fleck durch.
   const linie = FIGUR.haar?.licht && kopfhaut(kopfroh, grundroh, { ohr: 0, ...FIGUR.haar }).linie, seitlich = p => { if (!linie) return Z; const [x, y, z] = p.map((v, k) => v - MITTE[k]), az = Math.atan2(x, -z) * 180 / Math.PI; return Math.abs(az) < 58 || Math.abs(az) > 108 ? Z : Math.max(0, .006 - .0014 * (Math.atan2(y, Math.hypot(x, z)) * 180 / Math.PI - linie(az))); };
   return Float32Array.from({ length: n.pos.length / 3 }, (_, e) => { const p = n.pos.slice(3 * e, 3 * e + 3), grad = KURZ || p[1] > 1.63 && p[2] < 0 ? mass(p) : null; if (grad !== null) return Math.min(Z, Math.max(0, .006 - .0019 * grad)); const g = p.map(v => Math.floor(v / Z)); let d = Math.min(Z, seitlich(p)); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) for (const q of m.get(s(g[0] + i, g[1] + j, g[2] + k)) ?? []) d = Math.min(d, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])); return d; });
@@ -754,8 +754,8 @@ function ansatzweite(n) {
 /** Kurzes Haar (D929): Bis 9 Grad ins Haar hinein stehen Stoppeln auf der Haut, erst darunter wird sie dunkel. Je Bildpunkt gerechnet, je Ecke stand die Kante in Zacken. */
 const kurzmass = KURZ && ansatzabstand(FIGUR.haar.ansatz, FIGUR.haar.kranz);
 function kurzansatz([x, y, z]) {
-  const g = kurzmass([x, y, z]); if (g === null) return [1, 1, 1]; const korn = krume([x * 2.2, y, z * 2.2], .0011, 3), a = .62 * stufe(korn * 5 - 3, korn * 5 + 4.5, g), tief = stufe(6, 15, g);
-  return [.5, .47, .47].map(t => (1 - a + a * t) * (1 - .6 * tief));
+  const g = kurzmass([x, y, z]); if (g === null) return [1, 1, 1]; const korn = krume([x * 2.2, y, z * 2.2], .0011, 3), a = .62 * stufe(korn * 5 - 3, korn * 5 + 4.5, g), tief = stufe(9, 22, g);
+  return [.5, .47, .47].map(t => (1 - a + a * t) * (1 - .5 * tief)); // D1223: Dunkler Grund schon 6 Grad hinter der Linie stand als schwarzer Streif an der Schläfe.
 }
 /** Ansatzhaar auf Stirn und Schläfe. Brauenschatten, Lippenrot und Male trägt seit D772 das Zielbild selbst. */
 function hautuebergang([x, y, z], d) {

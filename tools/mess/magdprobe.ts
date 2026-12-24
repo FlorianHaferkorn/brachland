@@ -290,6 +290,18 @@ const FAELLE: Record<string, () => Promise<void>> = {
     }
     await s.context().close(); await wirtsschatten(b); await b.close();
   },
+  /** D1222: Augen aus der Nähe, je Figur mit mehreren Stärken der Himmelsspiegelung (`mat.userData.augenhimmel`); ohne diesen Wert (früherer Bau) ein Bild. */
+  async augen() {
+    const stelle = (s: Page, wer: string, v: number) => s.evaluate(([wer, v]: any) => { const w = window as any; let da = false; (wer === 'wirt' ? w.__stubenszene : w.__figur(wer)).traverse((o: any) => { const u = o.name === 'Kopf' && o.material?.userData.augenhimmel; if (u) { u.value = v; da = true; } }); return da; }, [wer, v]);
+    const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await warteNah(s); await s.waitForTimeout(6000);
+    const reihe = async (p: Page, wer: string, n: string, bild: (pfad: string) => Promise<unknown>) => { for (const v of [0, 6, 12]) { const da = await stelle(p, wer, v); await p.waitForTimeout(300); await bild(`${ziel}/auge-${wer}-${n}-${v}.png`); if (!da) return; } };
+    for (const wer of ['held', 'magd', 'alte', 'bursche']) {
+      await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(100);
+      for (const [n, weg] of [['vorn', [0, 0, 1]], ['schraeg', [.6, 0, .8]]] as [string, [number, number, number]][]) { await blicke(s, { wer, kopf: true, weg, ab: .5, fov: 24 }); await s.waitForTimeout(250); await reihe(s, wer, n, pfad => s.screenshot({ path: pfad })); }
+      await s.evaluate(() => { (window as any).__starr = null; }); await blicke(s, null);
+    }
+    await s.context().close(); const w = await stube(b); await w.evaluate(() => { (window as any).__stube = { weg: [0, 0, 1], ab: .5, fov: 24 }; }); await w.waitForTimeout(500); await reihe(w, 'wirt', 'vorn', pfad => w.locator('canvas').last().screenshot({ path: pfad })); await b.close();
+  },
   /** D1221: nur der Wirt in seiner Stube. */
   async selbstwirt() { const b = await starte(false); await wirtsschatten(b); await b.close(); },
   /** D934: Jede Form des Gesichts einzeln, voll ausgeschlagen, aus der Nähe. Gesetzt unmittelbar vor dem Zeichnen, sonst überschriebe sie der Lidschlag. */
