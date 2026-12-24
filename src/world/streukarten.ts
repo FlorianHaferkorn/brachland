@@ -14,6 +14,7 @@
  */
 import * as THREE from 'three';
 import type { Biom } from './osm.js';
+import { LAUB_NUR_AM_BAUM } from './echt.js';
 
 /** Atlas-Kacheln: 0 Laub, 1 Nadel, 2 Kies/Moos, 3 Zweige. */
 const LAUB = 0, NADEL = 1, KIES = 2, ZWEIGE = 3;
@@ -195,7 +196,7 @@ export function* streuMatrizenSchritte(
     const x = ix + wurf(), zz = iz + wurf();
     if (!imKreis(x, zz)) continue;
     if (inseln) inseln.zellen[index] = null;
-    const regel = STREU[biomAn(x, zz)];
+    const biom = biomAn(x, zz), regel = STREU[biom];
     if (!regel || (regel.nurUnterBaum && baeume)) continue;
     const krone = baeume ? naechsteKrone(baeume, x, zz, true) : null;
     // Was die Decke trägt, tragen die Inseln nicht noch einmal: nur der Rest neben der Deckung.
@@ -204,7 +205,14 @@ export function* streuMatrizenSchritte(
     const inselAnteil = Math.min(1, Math.max(0, (insel - 0.32) * 2.6));
     if (wurf() > Math.min(0.95, regel.p * (baeume ? 0.6 : 1)) * inselAnteil * frei) continue;
     if (standort && !standort(x, zz)) continue;
-    const karte = lege(x, zz, regel.arten[Math.floor(wurf() * regel.arten.length) % regel.arten.length], wurf);
+    const art = regel.arten[Math.floor(wurf() * regel.arten.length) % regel.arten.length];
+    if (LAUB_NUR_AM_BAUM && baeume && art !== KIES) {
+      // D1092: Der Wind trägt Laub und Zweige nur wenige Meter über den Kronenrand. Auf offener Wiese lagen sie als braune
+      // Flecken wie Aufkleber. Zwischen Waldbäumen bleibt ein Rest, auf Lichtungen nichts.
+      const rand = naechsteKrone(baeume, x, zz)?.rand ?? Infinity;
+      if (wurf() >= Math.max(biom === 'wald' && rand < 8 ? .35 : 0, 1 - THREE.MathUtils.smoothstep(rand, .8, 5.5))) continue;
+    }
+    const karte = lege(x, zz, art, wurf);
     if (inseln) inseln.zellen[index] = karte;
   }
 

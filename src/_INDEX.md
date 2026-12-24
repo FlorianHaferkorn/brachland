@@ -393,6 +393,7 @@ owns: *.ts, *.tsx
 | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
 | `world/wehrsaum.ts` | D568 stellt Seggengruppen auf die Böschung. |
 | `world/ortlicht.ts` | D565 lädt je registriertem Ort zwei Lichtfelder für indirektes Himmels- und Sonnenlicht an Bauten und Boden. Vergleich mit `?ortlicht=0` |
+| `world/ruecklicht.ts` | D1087: mischt aus den Stützzeiten von `tools/ruecklicht.ts` die Rückstrahlung besonnter Flächen für den aktuellen Sonnenstand (`?rueckstrahl=1`). |
 | `world/laubstreu.ts` | D742: Umriss, Rippen und Farbwechsel des Falllaubs in Zielbild-Orten; Flächen aus `tools/laubstreu.ts` |
 | `world/regionslicht.ts` | D567 liest das gemeinsame Binärformat und packt Himmelslicht und Sonnenreflexe der aktuellen Karte in eine 3D-Textur. |
 | `world/feldwegrelief.ts` | Standortfeste Höhe von Fahrspuren, Rücken und Schultern auf unbefestigten Feldwegen. |
@@ -417,6 +418,7 @@ owns: *.ts, *.tsx
 | `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |
 | `scenes/Hausnahschicht.tsx` | D759: zeichnet die nächsten 140 Fenster samt Läden bis 32 m als drei `InstancedMesh`. |
 | `world/margeriten.ts` | D755: Margeriten und Schafgarbe in der Felsmulde (`?muldenstoff=1`). |
+| `world/feldblumen.ts` | D1085: sechs Wiesenblumen in wirklichem Maß statt der Kegelblumen, je Art eine nahe und eine ferne Stufe (`?feldblumen=1`). |
 | `world/szenenprops.ts` | D232: `propsWieSzene` — Props mit Seed 1, Höhenfeld und Freihaltung der Bauwerke, genau wie die Szene. Werkzeuge und Messkameras nutzen diese Funktion statt `verteileProps` direkt |
 | `world/strassengehoelz.ts` | Versetzt vorhandene regionale Sträucher und Jungbäume in offene Straßenbankette. Schützt Fahrspur, Zugänge, Torf, Steilhänge und belegte Stammplätze. |
 | `world/streuung.ts` | Nahfeld-Streuschicht: deterministische Steine und Äste im 22-m-Umkreis, beim Gehen nachgezogen. Antwort auf „0 Props im 10-m-Umkreis“. D366: die Grasbüschel (sechs breite gebogene Halme, D121/D336, Hof-Vorfeldhorste D308ff.) sind entfernt — Gras trägt nur noch der Grasteppich. |

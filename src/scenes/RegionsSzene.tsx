@@ -31,7 +31,7 @@ import { ZAUNKREISE } from '../world/bachplatzbau.js';
 import { stueckAktiv } from '../spiel/stueck.js';
 import { Bachplatz } from './Bachplatz.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
-import { useOrtlicht } from '../world/ortlicht.js';
+import { stelleRuecklicht, useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
 import { gibKampfsicht, mitKampfsicht, KAMPFSICHT, KAMPFSICHT_AN, kampfsicht } from '../world/kampfsicht.js';
 import { betteWehrblockEin } from '../world/wehrblock.js';
@@ -144,7 +144,8 @@ import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
 import { baueMargeriten } from '../world/margeriten.js';
 import { himmelslicht } from '../world/sonnenlauf.js';
-import { HAUSAUSBAU_AN, SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { baueFeldblumenmaterial, feldblumeGeometrie } from '../world/feldblumen.js';
+import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
 import { HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -1021,6 +1022,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
     }
     wind.setzeZeit(uhr.current);
     farnWind.setzeZeit(uhr.current);
+    BLUMEN_WIND?.setzeZeit(uhr.current);
     setzeHofStrauchZeit(uhr.current);
     baumWind.setzeZeit(uhr.current);
     baumWindNadel.setzeZeit(uhr.current);
@@ -1101,7 +1103,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
       <Streuschicht feld={beckenBewuchs?.feld ?? feld} beckenWechsel={beckenBewuchs} ziel={ziel} dichte={dichte} />
       {!istAus('teppich') && <Grasteppich welt={welt} feld={beckenBewuchs?.feld ?? feld}
         beckenWechsel={beckenBewuchs} ziel={ziel} dichte={dichte} weite={weite}
-        strassenmaske={strassenmaske} wiesenbereich={wiesenbereich} moor={moor} strassenwuchs={grasfeld} talflur={talflur} aufWeg={aufWeg} randbewuchs={randbewuchs} />}
+        strassenmaske={strassenmaske} wiesenbereich={wiesenbereich} moor={moor} strassenwuchs={grasfeld} talflur={talflur} aufWeg={aufWeg} randbewuchs={randbewuchs} kronen={kronen} />}
       {GEWAESSER_ECHT && <Spiegelung feld={feld} />}
     </group>
   );
@@ -2159,6 +2161,9 @@ function WehrMaterialvorlauf({ farn }: { farn: THREE.MeshStandardMaterial }) {
 const PROP_MATERIAL = new THREE.MeshStandardMaterial({
   vertexColors: true, flatShading: true, roughness: 1, metalness: 0,
 });
+/** D1085: ein Material für alle Feldblumen. */
+const BLUMEN_WIND = FELDBLUMEN_AN ? baueFeldblumenmaterial() : null;
+const lichtrichtung = new THREE.Vector3();
 const FERN_MATERIAL = new THREE.MeshStandardMaterial({
   vertexColors: true, flatShading: true, roughness: 1, metalness: 0,
 });
@@ -2364,9 +2369,10 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
   const strauchGeo = useMemo(() => leichterStrauch ? landschaftsStrauchGeometrie(chunk.variante, stufe) : hofStrauch
     ? hofStrauchGeometrie(chunk.variante, VARIANTEN.busch[chunk.variante]?.hoehe ?? 1.2) : null, [leichterStrauch, hofStrauch, chunk.variante, stufe]);
   const strauchMaterial = useMemo(() => chunk.art === 'busch' ? hofStrauchMaterial(chunk.variante) : null, [chunk.art, chunk.variante]);
-  const attrappe = fern && !blender && !strauchGeo;
+  const feldblume = BLUMEN_WIND && chunk.art === 'blume' ? BLUMEN_WIND.material : null;
+  const attrappe = fern && !blender && !strauchGeo && !feldblume;
   const fernGeo = useMemo(() => attrappe ? attrappeGeometrie(chunk.art, chunk.variante) : null, [attrappe, chunk.art, chunk.variante]);
-  const grundnetz = strauchGeo ?? fernGeo ?? (ezOriginal ? LEERES_PROP_NETZ : normalisiert!());
+  const grundnetz = feldblume ? feldblumeGeometrie(chunk.variante, !fern) : strauchGeo ?? fernGeo ?? (ezOriginal ? LEERES_PROP_NETZ : normalisiert!());
   const netz = findlingReduziert ? findlingMittel(grundnetz) : grundnetz;
   // Nur was sich biegen kann, bekommt das Windmaterial. Findlinge und Totholz
   // schwingen nicht, und ein wackelnder Findling zerstört mehr Glaubwürdigkeit,
@@ -2452,7 +2458,7 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
       ref={setzeMesh} args={[undefined, undefined, kapazitaet]} matrixAutoUpdate={false}
       name={blender ? `baum:${chunk.art}:${chunk.variante}:${stufe}` : `prop:${chunk.art}:${stufe}`}
       geometry={netz}
-      material={blender ? baumWind : strauchMaterial ? strauchMaterial : fern ? FERN_MATERIAL : chunk.art === 'farn' ? farnWind
+      material={blender ? baumWind : feldblume ? feldblume : strauchMaterial ? strauchMaterial : fern ? FERN_MATERIAL : chunk.art === 'farn' ? farnWind
         : textur ? statischesScanMaterial(textur, chunk.art)
         : (biegsam ? wind : PROP_MATERIAL)}
       customDepthMaterial={blender && !fern ? baumTiefe : undefined}
@@ -3595,8 +3601,21 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
       // bleibt er grün. Gemessen am Zielbild im Schatten 28/24/16.
       if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde' && basis.name.startsWith('Efeu')) {
         m.color.multiply(new THREE.Color(.92, .80, .84));
-        m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vec3(.52, .43, .80);'); };
+        m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vec3(' + (RUECKSTRAHL_AN ? '1.44, 1.56, 1.12' : '.52, .43, .80') + ');'); };
         m.customProgramCacheKey = () => 'efeu-755';
+      }
+      if (basis.name.startsWith('Efeu')) {
+        // D1087: Der Tiefenversatz der Sonne (0,56 m) ist größer als der Abstand des Laubs zur Mauer: Sonne von hinten schien durch
+        // die Mauer und stand als helle Punkte im Efeu. Er wirft selbst keinen Schatten, darum genügen hier 6 cm.
+        const davor = m.onBeforeCompile, schl = m.customProgramCacheKey;
+        m.onBeforeCompile = (sh, gl) => {
+          davor.call(m, sh, gl);
+          sh.vertexShader = sh.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  vDirectionalShadowCoord[ 0 ].z += ${(Math.max(0, SCHATTENVERSATZ - .06) / SCHATTENFERNE).toFixed(8)} * vDirectionalShadowCoord[ 0 ].w;
+#endif`);
+        };
+        m.customProgramCacheKey = () => schl.call(m) + '-wandschatten';
       }
       ortlicht?.(m, basis.name.startsWith('Efeu') ? 'blatt' : 'halm');
       kopien.set(basis, m);
@@ -4484,6 +4503,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       p.y + misch(s.sonnenstand[1], tageslicht.sonnenstand.y, ort), p.z + misch(s.sonnenstand[2], tageslicht.sonnenstand.z, ort));
     l.target.position.copy(p);
     l.target.updateMatrixWorld();
+    if (RUECKSTRAHL_AN) stelleRuecklicht(lichtrichtung.subVectors(l.position, p).normalize());
     if (HOF_LICHT_AN) {
       const mitte = HOF_UNIFORM.mitte.value;
       const hofAnteil = HOF_UNIFORM.bereit.value
@@ -4624,7 +4644,8 @@ function Spiegelung({ feld }: { feld: HoehenFeld }) {
   return null;
 }
 
-function Grasteppich({ welt, feld, ziel, dichte, weite, strassenmaske, wiesenbereich, moor, strassenwuchs, aufWeg, randbewuchs, talflur, beckenWechsel }: {
+function Grasteppich({ welt, feld, ziel, dichte, weite, strassenmaske, wiesenbereich, moor, strassenwuchs, aufWeg, randbewuchs, talflur, beckenWechsel, kronen }: {
+  kronen?: BaumRaster | null;
   beckenWechsel?: Beckenstufe;
   talflur: boolean;
   aufWeg: ReturnType<typeof wegTest>; randbewuchs?: (x: number, z: number) => boolean;
@@ -4646,18 +4667,18 @@ function Grasteppich({ welt, feld, ziel, dichte, weite, strassenmaske, wiesenber
   const lokal = GRAS_FEIN ? undefined : wiesenbereich;
   const fotoWeg = useMemo(() => lokal?.kontakt
     ? wegTest(welt, feld, undefined, lokal.kontakt.freigabe, randbewuchs) : aufWeg, [welt, feld, lokal, aufWeg, randbewuchs]);
-  const teppich = useMemo(() => baueGrasteppich(feld, aufWeg, dichte, undefined, undefined, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur),
-    [feld, aufWeg, dichte, strassenmaske, lokal, moor, strassenwuchs, talflur]);
+  const teppich = useMemo(() => baueGrasteppich(feld, aufWeg, dichte, undefined, undefined, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur, kronen),
+    [feld, aufWeg, dichte, strassenmaske, lokal, moor, strassenwuchs, talflur, kronen]);
   // D235: dichte Wiese im Nahfeld, nur auf voller Qualität; `?aus=nahgras` schaltet sie ab.
   const nah = useMemo(() => (dichte >= 1 && !istAus('nahgras')
-    ? (GRAS_FEIN ? baueGrasteppich(feld, aufWeg, dichte, NAH_HALB_ECHT, NAH_ZELLE_FEIN, 0, 1, strassenmaske, undefined, false, moor, strassenwuchs, talflur)
-      : GRAS_ECHT ? baueGrasteppich(feld, aufWeg, dichte, NAH_HALB_ECHT, NAH_ZELLE_ECHT, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur)
-      : baueGrasteppich(feld, aufWeg, dichte, NAH_HALB, NAH_ZELLE, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur)) : null),
-    [feld, aufWeg, dichte, strassenmaske, lokal, moor, strassenwuchs, talflur]);
+    ? (GRAS_FEIN ? baueGrasteppich(feld, aufWeg, dichte, NAH_HALB_ECHT, NAH_ZELLE_FEIN, 0, 1, strassenmaske, undefined, false, moor, strassenwuchs, talflur, kronen)
+      : GRAS_ECHT ? baueGrasteppich(feld, aufWeg, dichte, NAH_HALB_ECHT, NAH_ZELLE_ECHT, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur, kronen)
+      : baueGrasteppich(feld, aufWeg, dichte, NAH_HALB, NAH_ZELLE, 0, 1, strassenmaske, lokal, false, moor, strassenwuchs, talflur, kronen)) : null),
+    [feld, aufWeg, dichte, strassenmaske, lokal, moor, strassenwuchs, talflur, kronen]);
   // D247: Fernring hinter dem Teppich, nur bei Sichtweite „weit“; `?aus=ferngras` schaltet ab.
   const fern = useMemo(() => (weite > 1 && dichte > 0 && !istAus('ferngras')
-    ? baueGrasteppich(feld, aufWeg, dichte, Math.round(TEPPICH_HALB * 1.5 * weite), FERN_ZELLE, TEPPICH_HALB, 3, strassenmaske, undefined, false, moor, strassenwuchs, talflur)
-    : null), [feld, aufWeg, dichte, weite, strassenmaske, moor, strassenwuchs, talflur]);
+    ? baueGrasteppich(feld, aufWeg, dichte, Math.round(TEPPICH_HALB * 1.5 * weite), FERN_ZELLE, TEPPICH_HALB, 3, strassenmaske, undefined, false, moor, strassenwuchs, talflur, kronen)
+    : null), [feld, aufWeg, dichte, weite, strassenmaske, moor, strassenwuchs, talflur, kronen]);
   const fotoWiese = useMemo(() => lokal && dichte > 0
     ? baueGrasteppich(feld, fotoWeg, dichte, TEPPICH_HALB, TEPPICH_ZELLE_FEIN, 0, 1, strassenmaske, lokal, true, false, strassenwuchs)
     : null, [feld, fotoWeg, dichte, strassenmaske, lokal, strassenwuchs]);
