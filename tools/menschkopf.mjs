@@ -40,7 +40,7 @@ export const plus = (V, name, t) => { for (const [i, d] of ziel(name)) for (let 
 export const FIGUREN = {
   brachgaengerin: { alt: .55, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/brachgaengerin.json', iris: { innen: [104, 84, 52], aussen: [76, 76, 67], leder: [138, 122, 114] },
     // Haarlinie aus beiden Bildern gemessen (D922): 15 mm höher als im alten Zielbild, in der Mitte ein leichter Spitz. Haar liegt flach zurück, wenige lose Strähnen hinter dem Ohr.
-    zeichnung: 1.6, haar: { schlaefe: 0, kappe: .2, stapel: .5, hub: .6, voll: .55, welle: .6, je: 10, ab: .4, lang: .65, kraus: 90, scheitel: 3, luft: 2.5, ansatz: [[0, 77, -13], [7, 79, -16], [13, 80, -18], [20, 78, -20], [28, 75, -21], [37, 71, -22], [43, 65, -24], [50, 59, -27], [55, 53, -30], [59, 44, -34], [62, 32, -39], [65, 22, -44], [67, 15, -49], [68, 10, -55], [70, 3, -60]],
+    zeichnung: 1.6, haar: { schlaefe: 0, kappe: .2, stapel: .5, hub: .6, voll: .55, welle: .6, je: 10, ab: .4, lang: .65, kraus: 90, wickel: 72, faden: 8, vorohr: 0, licht: .78, zacken: 1.8, ohr: 9, scheitel: 3, luft: 2.5, ansatz: [[0, 77, -13], [7, 79, -16], [13, 80, -18], [20, 78, -20], [28, 75, -21], [37, 71, -22], [43, 65, -24], [50, 59, -27], [55, 53, -30], [59, 44, -34], [62, 32, -39], [65, 22, -44], [67, 15, -49], [68, 10, -55], [70, 3, -60], [72, -8, -66]],
       // Seit das Haar flach anliegt, hing der Knoten im Profil 1 bis 2 cm frei hinter dem Kopf.
       knoten: { mass: [1.1, 1.1, 1.12], schub: [0, .014, -.008] } } },
   magd: { alt: .62, geschlecht: 'female', kraft: 'averagemuscle', gewicht: 'averageweight', netz: 'assets/kopf/magd.json', iris: { innen: [92, 58, 28], aussen: [58, 40, 24], leder: [134, 118, 110] },

@@ -23,7 +23,7 @@ import sharp from 'sharp';
 import { ansatzabstand, ansatzmass, baueHaar, hebeKnoten, kopfhaut, MITTE, laufeAus, senkeKappe, haarbild, FELDER, VOLL } from './haarbau.mjs';
 import { baueKurzhaar } from './haarkurz.mjs';
 import { baueAugen, baueMund, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
-import { augenbild, brauenhoehe, narbenabstand, zielhaut } from './menschhaut.mjs';
+import { augenbild, brauenhoehe, zielhaut } from './menschhaut.mjs';
 import { raster } from './kleidbau.mjs';
 import { unterKragen } from './magdteile.mjs';
 import { handnetz, LAGEN, magdkleid, maleHaende, stoffbild as magdstoff } from './magdkleid.mjs';
@@ -260,10 +260,10 @@ function schlanke(n, flaeche, braue) {
   brauenlinie = x => { const t = Math.abs(x) / BRAUENFELD - .5, k = Math.floor(t); let s = 0, w = 0; for (let j = -2; j <= 3; j++) { const g = f.get(k + j); if (!g || g[1] < 40) continue; const q = Math.exp(-((t - k - j) ** 2) / 3); s += q * g[0] / g[1]; w += q; } return w > .4 ? s / w : null; };
   for (let i = 0; i < n.pos.length; i += 3) { const p = n.pos.slice(i, i + 3); if (!braue[i / 3]) continue; const m = brauenlinie(p[0]); if (m !== null) { const ab = Math.max(-.0025, Math.min(-.0009, p[2] - flaeche(p[0], p[1]))); const s = Math.abs(p[0]), x = Math.sign(p[0]) * (s < .02 ? s : .02 + (s - .02) * .8); n.pos[i] = x; n.pos[i + 1] = zielbraue(x) + (p[1] - m) * (1 - .3 * stufe(.036, .052, Math.abs(x))); n.pos[i + 2] = flaeche(x, n.pos[i + 1]) + ab; } }
 }
-/** Die Braue zeichnet das Hautbild (D779). Darüber stehen nur ein Drittel der Haare, damit sie von der Seite nicht aufgemalt wirkt; durch die Narbe wächst keines. */
+/** Die Braue zeichnet das Hautbild (D779). Von den Haaren der Studie bleiben nur die Wimpern: Über der gemalten Braue lasen sie sich im Spiel als schwarze Punkte (Magd D938, Brachgängerin D939). */
 function lichte(n) {
-  const idx = [], mm = i => [-1000 * n.pos[3 * i], 1000 * (n.pos[3 * i + 1] - 1.6524)]; let nr = 0, letzte = [];
-  for (let t = 0; t < n.idx.length; t += 3) { const e = n.idx.slice(t, t + 3), m = [0, 1].map(k => (mm(e[0])[k] + mm(e[1])[k] + mm(e[2])[k]) / 3); if (!e.some(i => letzte.includes(i))) nr++; letzte = e; if (m[1] < brauenhoehe(m[0]) - 6 || Math.abs(m[0]) < 6 || !MAGD && nr % 3 === 0 && narbenabstand(m) > .85) idx.push(...e); } // Bei den Bewohnern (D929, Magd seit D938) reicht die gemalte Braue, die Haare der Studie sassen tiefer und lasen sich als Gekritzel.
+  const idx = [], mm = i => [-1000 * n.pos[3 * i], 1000 * (n.pos[3 * i + 1] - 1.6524)];
+  for (let t = 0; t < n.idx.length; t += 3) { const e = n.idx.slice(t, t + 3), m = [0, 1].map(k => (mm(e[0])[k] + mm(e[1])[k] + mm(e[2])[k]) / 3); if (m[1] < brauenhoehe(m[0]) - 6 || Math.abs(m[0]) < 6) idx.push(...e); }
   n.idx = idx; return n;
 }
 /** Neuer Kopf an der Stelle des alten (D772). Haarkappe, Knoten und Brauen der Studie wandern mit der Kopfhaut. */

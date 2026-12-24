@@ -39,7 +39,7 @@ const [ziel = '.cache/bilder/D920/spiel', faelle = 'taten,wechsel,bildzeit'] = p
 setTimeout(() => { console.log('NOTBREMSE'); process.exit(3); }, 270_000).unref();
 mkdirSync(ziel, { recursive: true });
 const SCHALTER = 'stueck=1&heldfein=1&tierfein=1', FEIN = 'w-magd-fein.glb', S = [schluessel(1, 'aktuell'), schluessel(1, 'rast')];
-const STUECK = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8'))), held = { ...JSON.parse(readFileSync('tests/staende/v2-oental-mit-wild.json', 'utf8')).spiel.held, haar: 'Long' };
+const STUECK = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8'))), held = { ...JSON.parse(readFileSync('tests/staende/v2-oental-mit-wild.json', 'utf8')).spiel.held, haar: 'Long', haarfarbe: '#2a1d15' /* Vorgabe der feinen Fassung (D939); der Teststand trägt noch die alte */ };
 const kennt = (...m: string[]) => m.reduce((g, x) => merke(g, x, .7), { ...NEUES_GEDAECHTNIS, gespraeche: 2 });
 const stand = (uhr: number, ort: [number, number], g = kennt(), mehr: Partial<Spielstand> = {}): Spielstand => ({ ...LEERER_STAND, held, region: 'oental', position: ort, ...mehr, bewohner: { uhr, je: { 'dorf-magd': g } } });
 const { chromium } = await playwright(), server = await bereitstellen(dist, false, 0);
@@ -48,6 +48,8 @@ const starte = (frei: boolean) => chromium.launch({ args: ['--disable-background
 
 /** Ersatzmodell der Spielfigur für den Vergleich, ohne die Datei im Spiel anzufassen (`--held=<glb>`). */
 const HELDNEU = process.argv.find(a => a.startsWith('--held='))?.slice(7); let ersatz: string | null = null;
+/** Frühere Fassung der Magd (`--magd=<glb>`): `gespraechzeit` misst sie im Wechsel gegen die jetzige, mit `--held=` ebenso die Spielfigur (D939). */
+const MAGDALT = process.argv.find(a => a.startsWith('--magd='))?.slice(7); let magdalt = false;
 async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promise<Page> {
   const kontext = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: server.ursprung, localStorage: [], indexedDB: [{ name: 'brachland', version: 1,
     stores: [{ name: 'spielstand', autoIncrement: false, indexes: [], records: S.map(key => ({ key, value: verpacke(s) })) }] }] }] } });
@@ -58,6 +60,7 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
   const seite = await kontext.newPage(); seite.on('pageerror', (e: Error) => melde('SEITENFEHLER', e.message));
   let geladen = 0; seite.on('response', (r: any) => { if (r.url().includes(FEIN)) geladen++; }); seite.geladen = () => geladen;
   if (ersatz) { const pfad = ersatz; await kontext.route('**/w-waldlaeufer-fein.glb', (r: any) => r.fulfill({ path: pfad, contentType: 'model/gltf-binary' })); }
+  if (magdalt) await kontext.route('**/w-magd-fein.glb', (r: any) => r.fulfill({ path: MAGDALT!, contentType: 'model/gltf-binary' }));
   if (ohneFein) await kontext.route('**/' + FEIN, (r: any) => r.abort());
   await seite.goto(server.ursprung + '/?' + zusatz.replace(/^&(.*)$/, '$1&') + SCHALTER /* Der erste Wert eines Schalters gilt. */, { waitUntil: 'domcontentloaded' });
   await spielbar(seite); await warteAufSpielszene(seite);
@@ -257,12 +260,13 @@ const FAELLE: Record<string, () => Promise<void>> = {
   /** D933: Bildzeit im offenen Gespräch ohne Bildschirmtakt, Spielkamera gegen Nahkamera, hin und zurück. */
   async gespraechzeit() {
     const wolf = meter(STUECK.wolf.bach.ort); let ort: [number, number] | null = null;
-    for (const art of ['alt', 'nah', 'nah', 'alt']) {
-      const b = await starte(true); if (!ort) { const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); ort = await s.evaluate(() => { const e = (window as any).__figur('magd').matrixWorld.elements; return [e[12] + e[8] * -1.3, e[14] + e[10] * -1.3]; }) as [number, number]; await s.context().close(); }
+    for (const art of MAGDALT || HELDNEU ? ['jetzt', 'frueher', 'frueher', 'jetzt'] : ['alt', 'nah', 'nah', 'alt']) {
+      magdalt = !!MAGDALT && art === 'frueher'; ersatz = art === 'frueher' ? HELDNEU ?? null : null; const b = await starte(true); if (!ort) { const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); ort = await s.evaluate(() => { const e = (window as any).__figur('magd').matrixWorld.elements; return [e[12] + e[8] * -1.3, e[14] + e[10] * -1.3]; }) as [number, number]; await s.context().close(); }
       const s = await lade(b, amBach([ort[0] - wolf[0], ort[1] - wolf[1]]), false, '&stimmung=klartag' + (art === 'nah' ? '&gespraechsnah=1' : '')); await warteNah(s); await s.waitForTimeout(2500); await s.keyboard.press('KeyF'); await s.waitForTimeout(3500);
       const offen = await s.evaluate(() => !!document.querySelector('[role="dialog"][data-knoten]')), z: number[] = await s.evaluate(() => new Promise(ok => { const t: number[] = []; let v = performance.now(); const f = (n: number) => { t.push(n - v); v = n; if (t.length < 400) requestAnimationFrame(f); else ok(t.slice(1).sort((x, y) => x - y)); }; requestAnimationFrame(f); }));
       melde('Bildzeit im Gespräch', art, offen ? '' : 'FENSTER ZU', 'Median', z[z.length >> 1]!.toFixed(2), 'ms, 95 %', z[Math.floor(z.length * .95)]!.toFixed(2), 'ms'); await b.close();
     }
+    ersatz = null; magdalt = false;
   },
   /** D933: Gespräch mit der Magd, erst wie bisher, dann mit `?gespraechsnah=1`: Bilder mit Fenster vor, während und nach dem Gespräch, dazu ein Film von der Hinfahrt bis zum Weggehen und die Bildzeit am Bildschirmtakt. */
   async gespraech() {

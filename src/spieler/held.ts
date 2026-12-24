@@ -87,13 +87,15 @@ export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Reco
   };
 }
 
-export const STANDARD_HELD: HeldWahl = {
-  name: 'Wanderin', geschlecht: 'w', koerper: 'w', kleid: 'waldlaeufer', haar: 'Long', bart: false,
-  haut: 0.4, haarfarbe: '#4a3020',
-};
-
 /** `?heldfein=1` zeigt die Studie aus D760. Nicht die Vorgabe: Haar und Brauen sind beim Verringern zerfallen. */
 const HELDFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('heldfein') === '1';
+
+/** D939: Die feine Brachgängerin startet mit dem dunklen Braun der Vorlage; mit #4a3020 stand ihr Haar in der Sonne mehrfach zu hell neben der Haut. Eine gespeicherte Wahl bleibt, wie sie ist. */
+export const STANDARD_HELD: HeldWahl = {
+  name: 'Wanderin', geschlecht: 'w', koerper: 'w', kleid: 'waldlaeufer', haar: 'Long', bart: false,
+  haut: 0.4, haarfarbe: HELDFEIN ? '#2a1d15' : '#4a3020',
+};
+
 /** D176: Bewohner tragen die leichten Gestalten. Hinter `?heldfein=1` haben die aus `FEINE_BEWOHNER` ihr eigenes leichtes Modell (D920, `tools/fernfigur.mjs`), die Magd samt ihren Bewegungen. */
 export function bewohnerPfad(w: Pick<HeldWahl, 'koerper' | 'kleid' | 'eigen'>): string {
   return w.eigen ? `/figuren/held/${w.eigen}-fern.glb` : `/figuren/held/${w.koerper}-${w.kleid}-leicht.glb`;
