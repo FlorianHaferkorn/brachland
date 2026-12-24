@@ -754,7 +754,7 @@ function ansatzweite(n) {
 /** Kurzes Haar (D929): Bis 9 Grad ins Haar hinein stehen Stoppeln auf der Haut, erst darunter wird sie dunkel. Je Bildpunkt gerechnet, je Ecke stand die Kante in Zacken. */
 const kurzmass = KURZ && ansatzabstand(FIGUR.haar.ansatz, FIGUR.haar.kranz);
 function kurzansatz([x, y, z]) {
-  const g = kurzmass([x, y, z]); if (g === null) return [1, 1, 1]; const korn = krume([x * 2.2, y, z * 2.2], .0011, 3), a = .62 * stufe(korn * 5 - 3, korn * 5 + 4.5, g), tief = stufe(9, 22, g);
+  const g = kurzmass([x, y, z]); if (g === null) return [1, 1, 1]; const korn = krume([x * 2.2, y, z * 2.2], .0011, 3), a = .62 * stufe(korn * 5 - 3, korn * 5 + 4.5, g - (FIGUR.haar.foto ? 12 * stufe(.004, -.006, z) : 0) /* D1224: vorn trägt die Haut das Haar der Vorlage */), tief = stufe(9, 22, g - (FIGUR.haar.foto ? 5 * stufe(.004, -.006, z) : 0));
   return [.5, .47, .47].map(t => (1 - a + a * t) * (1 - .5 * tief)); // D1223: Dunkler Grund schon 6 Grad hinter der Linie stand als schwarzer Streif an der Schläfe.
 }
 /** Ansatzhaar auf Stirn und Schläfe. Brauenschatten, Lippenrot und Male trägt seit D772 das Zielbild selbst. */
