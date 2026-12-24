@@ -29,6 +29,7 @@
       "schritt": 0.5
     }
   ],
+  "folgeVorlauf": 0.4,
   "tempo": 4,
   "linien": ["links", "rechts"],
   "lebenMax": 90,

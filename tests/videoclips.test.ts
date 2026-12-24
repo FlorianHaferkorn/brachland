@@ -20,7 +20,7 @@ pruefe('Gefallene zählen nicht, ohne Gegner hoch', deckungsart(ich, [g('gefalle
 type Gltf = { animations: { name: string; samplers: { input: number }[] }[]; accessors: { count: number; max?: number[] }[]; nodes: { name: string }[]; meshes?: unknown[]; images?: unknown[] };
 const lies = (p: string): Gltf => { const b = readFileSync(p); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')); };
 const dauern = (d: Gltf) => new Map(d.animations.map(a => [a.name, Math.max(...a.samplers.map(s => d.accessors[s.input].max![0]))]));
-for (const [alt, neu, eigen] of [['public/figuren/held/held-clips.glb', 'public' + VIDEO_HELD, ['Klinge_Parade_Tief', 'Klinge_Parade_Rechts']], ['public/creatures/k7-wolf-fein.glb', 'public' + VIDEO_WOLF, []]] as const) {
+for (const [alt, neu, eigen] of [['public/figuren/held/held-clips.glb', 'public' + VIDEO_HELD, ['Klinge_Parade_Tief', 'Klinge_Parade_Rechts', 'Koerper_Ergeben']], ['public/creatures/k7-wolf-fein.glb', 'public' + VIDEO_WOLF, []]] as const) {
   const a = lies(alt), n = lies(neu), A = dauern(a), N = dauern(n);
   const fehlt = [...N].filter(([k, d]) => !(eigen as readonly string[]).includes(k) && !(Math.abs((A.get(k) ?? -1) - d) < .003)).map(([k, d]) => `${k} ${A.get(k)?.toFixed(3)}/${d.toFixed(3)}`);
   pruefe(`${neu}: ersetzt nur Clips der Vorgabe, gleiche Dauer (Trefferzeiten sind Kampfwerte)`, N.size > eigen.length && fehlt.length === 0, fehlt.join(', '));

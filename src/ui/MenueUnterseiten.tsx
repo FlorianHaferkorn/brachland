@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { MenueSteuerung } from './MenueSteuerung.js';
+import { KAMPFBILD, SCHLAGFLAECHE } from '../kampf/kampfbild.js';
 import { EINSTELLUNGS_DATEN, einstellungen, type EinstellungsSpeicher } from '../spiel/einstellungen.js';
 import type { Platz, PlatzKopf } from '../spiel/speicherformat.js';
 import type { Platzwechsel } from '../spiel/spielplatz.js';
@@ -30,7 +31,7 @@ export function MenueEinstellungen({ speicher = einstellungen() }: { speicher?: 
 
   return (
     <div style={{ display: 'grid', gap: 8, maxWidth: 620 }}>
-      {EINSTELLUNGS_DATEN.einstellungen.filter(e => SICHTBARE_WERTE.has(e.id)).map(e => {
+      {EINSTELLUNGS_DATEN.einstellungen.filter(e => SICHTBARE_WERTE.has(e.id) || (KAMPFBILD && e.id === SCHLAGFLAECHE)).map(e => {
         const wert = speicher.wert(e.id);
         const fest = speicher.quelle(e.id) === 'adresse';
         let steuerung;

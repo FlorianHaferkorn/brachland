@@ -120,7 +120,7 @@
  },
  {
   "datei": "held/held-clips-video.glb (D953, D955, nur ?videoclips=1)",
-  "rolle": "Elf Clips nach Aufnahmen, auf dem Skelett von held-clips.glb",
+  "rolle": "Elf Clips nach Aufnahmen und Koerper_Ergeben (D957, eigene Haltung ohne Aufnahme, geladen auch mit ?kampfbild=1), auf dem Skelett von held-clips.glb",
   "autor": "Schlüsselposen BRACHLAND nach: „Tameshigiri“, Jan Weiss (CC0); Touché, University of Bath, Javier Dehesa, Andrew Vidler, Christof Lutteroth, Julian Padget (CC BY 4.0, doi.org/10.15125/BATH-00754, bearbeitet); US Army TF-25 (gemeinfrei); US Marine Corps, DVIDS 756766 und 756798, Bruce Hardcastle, DVIDS 759307, GySgt Travis Titopace (gemeinfrei)",
   "lizenz": "wie Quellen",
   "quelle": "docs/design/BRACHLAND_Waffenbewegungen_v1.md §11"

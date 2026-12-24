@@ -125,6 +125,8 @@ export interface KampfWerte {
    * sobald die Erholung des vorigen um ist; das Angriffsrecht bleibt dabei.
    */
   kette?: Schlag[];
+  /** D959: Mindestvorlauf der Folgeschläge, sobald sie ein eigenes Zeichen bekommen (`kampfbild.ts` `mitFolgeAnsage`). */
+  folgeVorlauf?: number;
   /** D791: Wachlinie — siehe `denkeWache`. */
   wache?: { ab: number; hinken: number; zusammenbruch: number; ablassen: number; linie: number; kreis: number; gang: number; takt: number; haken: number; lahmAb: number; aufbaeumen: Schlag };
   /** Lauftempo der KI in m/s; ohne Angabe `GEGNER_KI.tempo`. */
@@ -640,7 +642,8 @@ export function setzeSchlagAn(k: Kaempfer, s: Schlag = k.werte.schlag): boolean 
 }
 
 /** Die Linie, aus der `k` den Schlag `s` jetzt führt (D174). */
-function linieFuer(k: Kaempfer, s: Schlag): Linie | undefined {
+/** Aus welcher Linie `k` den Schlag `s` als nächsten führt (vor dem Zählen); vor einem Folgeschlag zeigt sie dessen Linie (D958). */
+export function linieFuer(k: Kaempfer, s: Schlag): Linie | undefined {
   if (k.ohneLinien) return undefined;
   const m = k.werte.mensch;
   if (m) return m.linienFolge[k.schwung % m.linienFolge.length];
@@ -1719,10 +1722,11 @@ function raeumeGefallene(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schiebe
   geheUm(g, (n ? -dx * n : -bx) * w, (n ? -dz * n : -bz) * w, schiebe);
 }
 /**
- * `halb`: freier Rand um ihre Mitte, m. Die Liegende reicht 0,92 m weit (Hand, gemessen am Clip `Death`), die Schnauze des
- * Wolfs ragt 0,5 m über seine Trefferpille hinaus (gemessen am Modell), dazu etwas Luft. `rueckzug`: ruhiger Schritt, m/s.
+ * `halb`: freier Rand um ihre Mitte, m. Die Liegende reicht 1,1 m weit (gemessen an beiden Gestalten, D957; vorher 0,92 m nur
+ * an einer), die Schnauze des Wolfs ragt 0,5 m über seine Trefferpille hinaus, ein Mensch steht mit einem Fuss davor. Mit 1,5 m
+ * stand der Sieger im Bild an ihren Füssen; jetzt bleibt ein guter halber Meter Boden dazwischen. `rueckzug`: ruhiger Schritt, m/s.
  */
-const LIEGEN = { halb: 1.5, rueckzug: 1.1 };
+const LIEGEN = { halb: 2.2, rueckzug: 1.1 };
 
 /** Wer aufgab, weicht zurück, die Spielerin im Blick, bis er `abstand` m von ihrem Rand steht. */
 function weicheZurueck(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber): void {

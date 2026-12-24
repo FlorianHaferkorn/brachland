@@ -18,12 +18,13 @@
 import { RENNEN } from '../src/spieler/tempo.js';
 import { AUSDAUER_MAX, schritt as ausdauerSchritt } from '../src/spieler/ausdauer.js';
 import type { Kleidungswerte } from '../src/spiel/kleidung.js';
-import {
+import { linieFuer, type Linie,  PARADE,
   SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
   neuerKaempfer, blickAuf, puffere, setzeBlockAn, loeseBlock, ruesteAus, simuliere, frei, naechsterSchlag,
   TRINKEN, neueFlasche, setzeTrinkenAn, neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
   type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte, type Kampftechnik,
 } from '../src/kampf/echtzeit.js';
+import { bisTreffer, mitFolgeAnsage } from '../src/kampf/kampfbild.js';
 
 /**
  * D376: Wie der Bot mit der Marke umgeht. `immer`: jedes Tier reinigen, auch mitten im Rudel —
@@ -34,7 +35,21 @@ import {
 export interface MarkenSpiel { modus: 'immer' | 'sicher'; werte?: ReinigenWerte; zustand?: 'befallen' | 'verhaertet'; reinkultur?: boolean }
 
 /** `parade` (D173): pariert statt zu rollen — hebt den Block kurz vor dem Aktiven; nur der Rammstoss wird gerollt. */
-export interface Profil { name: string; reaktion: number; streuung: number; patzer: number; parade?: boolean }
+export interface Profil { name: string; reaktion: number; streuung: number; patzer: number; parade?: boolean;
+  /**
+   * D958: Worauf der Block kommt. Ohne Angabe wie D173 (trifft das Ende des Vorlaufs mit `streuung`). `gelb`: Reaktion auf das
+   * Zeichen, das mit dem Paradefenster aufgeht. `ausholen`: Reaktion auf den Beginn des Vorlaufs, sofort gedrückt. `takt`: gelernter
+   * Abstand ab dem Ausholen, Ziel ist die Mitte des Fensters.
+   */
+  reiz?: 'gelb' | 'ausholen' | 'takt';
+  /** D958: So lange (s) vor dem Treffer kommt das Zeichen, auf das `gelb` reagiert; ohne Angabe mit dem Fenster (`PARADE`). */
+  zeichenVor?: number;
+  /** D958: Bild- und Eingabeverzug (s), kommt zu jeder Reaktion dazu; beim `takt` ist er eingelernt. */
+  verzug?: number;
+  /** D958: Anteil der Angriffe, bei denen er die falsche Linie deckt. */
+  falscheLinie?: number;
+  /** D958: Den Block bis zum Ende der Kette halten statt nach dem ersten Schlag zu senken. */
+  haelt?: boolean }
 export const PROFILE: Profil[] = [
   { name: 'aufmerksam', reaktion: 0.25, streuung: 0.05, patzer: 0.1 },
   { name: 'müde', reaktion: 0.4, streuung: 0.08, patzer: 0.25 },
@@ -75,6 +90,7 @@ export interface Einschlag { von: string; phase: string; schlag: string; rand: n
  * zuhört, zahlt nichts: Ohne `BotOptionen.ereignis` wird kein Ereignis gebaut.
  *   `telegraf`  der Bot sieht einen Angriff beginnen; `rolleUm` ist, wann er rollen will (∞: gepatzt, gar nicht)
  *   `rolle`     die Rolle ist gedrückt
+ *   `parade`    ein Schlag ist pariert (`schlag`: welcher)
  *   `hieb`      ein Schlag ist gedrückt (`rand`: Abstand zum Rand des Ziels, `rest`: wie lange es noch offen steht)
  *   `treffer`   die Spielerin trifft (`leben`: Leben des Ziels davor)
  *   `einschlag` die Spielerin wird getroffen (`phase`: ihre Phase davor)
@@ -86,6 +102,7 @@ export interface Einschlag { von: string; phase: string; schlag: string; rand: n
  */
 export type BotEreignis = { t: number } & (
   | { art: 'telegraf'; von: string; schlag: string; rolleUm: number; parade: boolean }
+  | { art: 'parade'; von: string; schlag: string }
   | { art: 'rolle'; richtung: 'zurück' | 'seitwärts'; rand: number }
   | { art: 'hieb'; schlag: string; schwer: boolean; rand: number; rest: number; zielPhase: string; lauf: boolean }
   | { art: 'treffer'; auf: string; schlag: string; schaden: number; leben: number; lebenMax: number; gebrochen: boolean; toedlich: boolean }
@@ -100,6 +117,8 @@ export type BotEreignis = { t: number } & (
  * (`tests/kampfbot.test.ts` hält das fest). Sie sind Spielweisen, keine Spielwerte.
  */
 export interface BotOptionen {
+  /** D959: Folgeschläge mit eigenem Ausholen (`folgeVorlauf`), wie im Spiel mit `?zeichen=1`. */
+  folgeAnsage?: boolean;
   ereignis?: (e: BotEreignis) => void;
   /**
    * Nachsetzen nach der Rolle. Der Bot von D171 geht (4,5 m/s) und schlägt aus dem Stand; passt das nicht
@@ -185,6 +204,7 @@ const vollstaendig = (k: Kaempfer): Kaempfer => ({ ...KAMPFFELDER, ...k });
 export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, saat: number,
                       beobachte?: (e: Einschlag) => void, schadenFaktor = 1, element?: 'wasser' | 'stein', markenSpiel?: MarkenSpiel,
                       opt: BotOptionen = {}): Ergebnis {
+  if (opt.folgeAnsage) aufstellung = aufstellung.map(mitFolgeAnsage);
   const z = zufall(saat);
   const s = vollstaendig(neuerKaempfer('s', SPIELERIN, 0, 0, 0));
   ruesteAus(s, waffe);
@@ -212,7 +232,11 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     if (opt.kleidung?.griff) w.marke.werte = { ...w.marke.werte, verwundbar: w.marke.werte.verwundbar + opt.kleidung.griff };
     if (markenSpiel.zustand) for (const g of alle) g.zustand = markenSpiel.zustand;
   }
-  let t = 0, rolleUm = Infinity, blockUm = Infinity, paraden = 0, blocks = 0, treffer = 0, kette = false, angreifer = '', zweite = false, seite = 1;
+  let t = 0, rolleUm = Infinity, blockUm = Infinity, paraden = 0, blocks = 0, treffer = 0, kette = false, angreifer = '', zweite = false, seite = 1, verfehlt = false;
+  /** D958: Ab wann ein Mensch die Linie des laufenden Schlags erkannt hat; vorher deckt er die alte. */
+  const linieVon = alle.map(() => -1), linieAb = alle.map(() => 0);
+  /** D958: Die Linie des Folgeschlags, wie das Zeichen sie vorher zeigt. */
+  const kommend = alle.map(() => ({ schwung: -1, ab: 0, linie: undefined as Linie | undefined }));
   const gesehen = alle.map(g => g.schwung);
   // D407, nur fürs Protokoll: je Gegner das laufende offene Fenster.
   const fenster = new Map<string, { t0: number; phase: string; hiebe: number; frei: number; spiel: number; reserve: boolean }>();
@@ -263,13 +287,23 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   while (t < 120 && s.phase !== 'gefallen' && alle.some(kaempft)) {
     // Wahrnehmen: ein neuer Angriff (erster Schlag, nicht die Kette) → Rolle nach der Reaktionszeit.
     alle.forEach((g, i) => {
+      if (p.reiz && g.schwung !== linieVon[i]) { linieVon[i] = g.schwung; linieAb[i] = t + Math.max(0.12, z.normal(p.reaktion, p.streuung)) + (p.verzug ?? 0); }
+      const k = kommend[i];
+      if (p.reiz && p.zeichenVor && g.folge[0] && g.phase !== 'vorlauf' && k.schwung !== g.schwung + 1 && bisTreffer(g) <= p.zeichenVor) {
+        k.schwung = g.schwung + 1; k.linie = linieFuer(g, g.folge[0]); k.ab = t + Math.max(0.12, z.normal(p.reaktion, p.streuung)) + (p.verzug ?? 0);
+      }
       if (g.schwung === gesehen[i]) return;
       // D174: Gegen Menschen pariert der Bot auch den Nachhieb — er kommt aus einer anderen Linie.
       if (g.phase === 'vorlauf' && (g.schlag === g.werte.schlag || g.schlag === g.werte.wache?.aufbaeumen || (p.parade && g.werte.mensch))) {
         const patzt = z.r() < p.patzer;
         if (p.parade && !g.schlag.durch) {
           // Parieren heisst: das Ende des Vorlaufs treffen, nicht nur reagieren. Fehler ± Streuung.
-          blockUm = t + Math.max(0.12, g.schlag.vorlauf - 0.09 + z.normal(0, p.streuung) + (patzt ? 0.2 : 0));
+          const v = g.schlag.vorlauf;
+          blockUm = t + (!p.reiz ? Math.max(0.12, v - 0.09 + z.normal(0, p.streuung) + (patzt ? 0.2 : 0))
+            : p.reiz === 'gelb' ? Math.max(0, v - (p.zeichenVor ?? PARADE)) + Math.max(0.12, z.normal(p.reaktion, p.streuung)) + (p.verzug ?? 0)
+            : p.reiz === 'ausholen' ? Math.max(0.12, z.normal(p.reaktion, p.streuung)) + (p.verzug ?? 0)
+            : Math.max(0.12, v - PARADE / 2 + z.normal(0, p.streuung)));
+          verfehlt = !!p.falscheLinie && z.r() < p.falscheLinie;
           kette = false; angreifer = g.id; gesehen[i] = g.schwung;
           opt.ereignis?.({ t, art: 'telegraf', von: g.id, schlag: g.schlag.name ?? '', rolleUm: blockUm, parade: true });
           return;
@@ -302,10 +336,12 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
         && (a.phase === 'gefallen' || (a.phase === 'betaeubt' && a.zeit >= p.reaktion))) rolleUm = Infinity;
     if (t >= blockUm) {
       // Linie lesen (D174): Der Bot deckt die Linie, aus der der Mensch kommt.
-      if (a.schlagLinie) s.linie = a.schlagLinie;
+      const vorab = kommend[alle.indexOf(a)];
+      if (vorab.schwung >= a.schwung && vorab.schwung > 0 && vorab.linie && t >= vorab.ab) s.linie = vorab.linie;
+      else if (a.schlagLinie && (!p.reiz || t >= linieAb[alle.indexOf(a)])) s.linie = verfehlt ? (a.schlagLinie === 'links' ? 'rechts' : 'links') : a.schlagLinie;
       if (s.phase !== 'block') setzeBlockAn(s);
       // Halten, bis der Schlag vorbei ist (oder pariert — dann steht der Angreifer betäubt).
-      if (a.phase !== 'vorlauf' && a.phase !== 'aktiv') { loeseBlock(s); blockUm = Infinity; }
+      if (a.phase !== 'vorlauf' && a.phase !== 'aktiv' && !(p.haelt && a.phase === 'erholung' && a.folge.length > 0)) { loeseBlock(s); blockUm = Infinity; }
     } else if (t >= rolleUm) {
       // Zur Seite aus dem Bogen des **Angreifers** (nicht des Ziels — im Rudel sind das zwei) —
       // dann steht man nach der Rolle nah genug, um in seine Erholung zu schlagen. Gegen eine Kette
@@ -438,7 +474,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       }
       if (e.von === 's' && e.schaden > 0) treffer++;
       if (e.von === 's' && e.gebrochen) brueche++;
-      if (e.auf === 's' && e.pariert) paraden++;
+      if (e.auf === 's' && e.pariert) { paraden++; opt.ereignis?.({ t, art: 'parade', von: e.von, schlag: alle.find(k => k.id === e.von)?.schlag.name ?? '' }); }
       else if (e.auf === 's' && e.geblockt) blocks++;
       if (e.auf === 's' && e.schaden > 0 && beobachte) {
         const a = alle.find(k => k.id === e.von)!;
@@ -495,7 +531,7 @@ if (process.argv[1]?.endsWith('kampfbot.ts')) {
   const w = (process.argv[3] ?? '').split(',');
   const opt: BotOptionen | undefined = !process.argv[3] ? undefined : w.includes('alt') ? BOT_D171
     : { ...(w.includes('lauf') ? { nachsetzen: 'lauf' as const } : {}), ...(w.includes('abbruch') ? { abbruch: true } : {}),
-        ...(w.includes('schritt') ? { reichweite: 'schritt' as const } : {}) };
+        ...(w.includes('schritt') ? { reichweite: 'schritt' as const } : {}), ...(w.includes('folge') ? { folgeAnsage: true } : {}) };
   console.log(`Kampfbot — ${n} Kämpfe je Zeile, Start 8 m${process.argv[3] ? `, Bot: ${process.argv[3]}` : ''}`);
   console.log('Gegner           Waffe   Profil       Siege   Zeit bis Sieg   Schaden erlitten');
   for (const z of messe(n, opt)) {

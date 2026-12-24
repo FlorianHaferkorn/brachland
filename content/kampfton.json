@@ -23,6 +23,7 @@
   "erlitten": { "grund": 0.45, "jeSchaden": 0.008 },
   "rate": { "min": 0.6, "max": 1.6 },
   "schrittNachRolle": 0.75,
+  "ausholen": { "pegel": 0.7, "tonhoehe": 0.72, "halbAb": 6 },
   "real": "Ein Treffer klingt nach dem, was er trifft (Fell und Fleisch dumpf, Rinde und Chitin trocken und hart, Stoff gedämpft, Metall hell) und nach der Waffe: tiefer mit ihrer Grösse, lauter mit ihrer Energie (content/gewicht.json `ton`). Welche Oberfläche ein Gegner hat, ist eine Setzung: der Wurzelkeiler trägt einen Panzer aus Wurzelwerk („Der Panzer wächst aus dem Boden nach“, content/creatures/wurzelkeiler.json) und klingt deshalb wie Rinde, der Grathorn (Steinbock) wie Fell; der Übungsgegner ist ein Holzpfosten; Menschen tragen Stoff und Leder, Rüstung ist nicht beschrieben.",
   "warum": "D423: freie Aufnahmen statt Synthese, nach Masse gesteuert. Drei Dateien je Band, zufällig gewählt (nie zweimal dieselbe hintereinander), dazu ± Pegel und ± Halbtöne — gegen den Maschinengewehr-Effekt. Abspielrate auf 0,6…1,6 begrenzt: Die Axt (Tonhöhe 0,81) und der Hirschfänger (1,23) liegen innen. Grundpegel der Treffer 0,45–0,55, damit der Spalthieb der Axt (rund 1,65 × Klinge) unter 1 bleibt. Erlitten nach Schaden, wie die Kamera (kameraErlitten).",
   "quelle": "Aufnahmen: assets/HERKUNFT.md Abschnitt „Kampfton (D427)“ (OpenGameArt, CC0). Tonhöhe und Pegel nach Masse: src/kampf/gewicht.ts `toene`. Variation gegen Wiederholung: übliche Praxis, Zahlen nicht belegt (Setzung)."

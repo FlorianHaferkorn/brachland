@@ -68,5 +68,17 @@
     "prall": 0.05,
     "nach": 0.25,
     "warum": "Starrer Leib ohne Todes-Clip (Wurzelkeiler, Kapsel): kippt beschleunigt statt gleichmässig, federt einmal nach. Dauer 0,6 s wie D169."
+  },
+  "zeichen": {
+    "vor": 0.385, "dauer": 0.08, "vorher": 0.3,
+    "warum": "D958, mit ?zeichen=1 oder ?kampfbild=1, kein Kampfwert. vor: So lange vor dem Treffer kommt das Zeichen, bei jedem Angriff gleich, damit es sich lernen lässt. Mitte des Paradefensters (0,075 s vor dem Treffer) + Reaktion auf ein Bild (0,25 s) + Bild- und Eingabeverzug (rund 0,06 s bei 30 bis 60 B/s). Der kürzeste erste Angriff holt 0,4 s aus (Fuchs), es passt also überall; Folgeschläge kündigt es schon in der Erholung an. dauer: So schnell geht der Körper mit dem Zeichen in die volle Spannung, fünf Bilder bei 60 B/s. vorher: Anteil der Spannung davor, sichtbar, aber klar kleiner."
+  },
+  "kampfbild": {
+    "spannen": 0.5,
+    "reflex": 4,
+    "reflexDauer": 0.18,
+    "huefteGrad": 60,
+    "huefteZeit": 0.15, "rumpfMal": 2.3, "standTief": 0.05, "holtTief": 0.1, "tiefZeit": 0.12,
+    "warum": "D957, nur mit ?kampfbild=1 und nur Bild. spannen: Anteil des Vorlaufs, nach dem die Waffe oben steht. Beim Hieb des Wegelagerers (Vorlauf 0,5 s) sind das 0,25 s; danach bleiben 0,25 s bis zum Schaden, so viel wie eine einfache Reaktion auf ein Bild braucht (rund 0,25 s, derselbe Wert wie beim aufmerksamen Kampfbot). Trefferzeitpunkt und Kampfwerte bleiben gleich. reflex, reflexDauer: Die Klinge ist aus der Spielkamera nur ein bis zwei Bildpunkte breit; mit 1,6 und 0,12 s war der Glanz im Film kaum zu finden. Rund elf Bilder bei 60 B/s. huefteGrad: Drehung zwischen Becken und Schultern beim Umkreisen; anatomisch sind im Stehen rund 45 Grad im Rumpf und der Rest aus den Hüften möglich (Überschlag). rumpfMal: Faktor auf `seiteRumpfGrad` beim seitlichen Ausholen (Wegelagerer 14 auf 32 Grad): Aus der Spielkamera verschwand die Klinge hinter dem Körper, nur der Unterarm bewegte sich; der Rumpf löst sich zum Treffer hin, statt verdreht zu treffen. standTief, holtTief: So viel (m) sinkt das Becken im Kampfstand und im Ausholen, die Füsse bleiben stehen; 5 und 10 cm sind leicht bis deutlich gebeugte Knie bei rund 0,85 m Beinlänge."
   }
 }

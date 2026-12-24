@@ -1,6 +1,11 @@
 {
  "_": "D953: Schlüsselposen nach Aufnahmen, Format wie CLIPS in waffenclips.py. Bauen: PROBE=tools/videoclips.json, siehe tools/_INDEX.md.",
  "hiebe": [
+  {"name": "Koerper_Ergeben", "grund": "Idle", "art": "einmal", "achse": null, "quelle": "eigene Haltung (D957), keine Aufnahme: beide Hände offen neben dem Kopf, Ellbogen gebeugt, Oberkörper weicht zurück", "schluessel": [
+   [1, "stand"],
+   [5, {"hand": [0.3, 0.3, 1.42], "links": [-0.3, 0.3, 1.42], "richt": [0.12, 0.15, 0.98], "rumpf": [0, -3], "koerper": [-0.02, -0.02]}],
+   [9, {"hand": [0.29, 0.2, 1.62], "links": [-0.29, 0.2, 1.62], "richt": [0.12, 0.15, 0.98], "rumpf": [0, -5], "koerper": [-0.03, -0.03]}],
+   [16, {"hand": [0.29, 0.18, 1.6], "links": [-0.29, 0.18, 1.6], "richt": [0.12, 0.15, 0.98], "rumpf": [0, -4], "koerper": [-0.03, -0.03]}]]},
   {"name": "Klinge_Schwer", "grund": "Klinge_Stand", "art": "einmal", "achse": "klinge", "treffer": [14, 18], "quelle": "Hieb aus „Tameshigiri“ (Wikimedia Commons, Jan Weiss, CC0): Klinge, Arme, Rumpf; Schritt und Gewicht aus waffenclips.py", "schluessel": [
    [1, "stand"],
    [5, {"hand": [0.12, 0.24, 1.34], "richt": [0.02, -0.1, 0.99], "rumpf": [-6, 0], "koerper": [-0.03, -0.03], "beide": true}],

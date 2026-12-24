@@ -54,3 +54,20 @@ test('Ohne Rücksetzung klappt das Bein hoch: die Prüfung greift', async () => 
 test('Der alte Weg im Spiel setzt vor dem Mixer zurück', () => {
   ok(/loeseFuesse\(beine, fuss\.current\);\s*mixer\.update\(Math\.min\(dt, 0\.1\) \* ZEITLUPE\)/.test(readFileSync('src/scenes/RegionsSzene.tsx', 'utf8')));
 });
+
+test('D957: Das Becken sinkt um `tiefer`, die Füsse bleiben stehen und die Knie beugen', async () => {
+  const lage = async (tiefer: number) => {
+    const f = (await lade('w-waldlaeufer-leicht.glb')).scene, m = new THREE.AnimationMixer(f), dt = 1 / 60;
+    const knochen: THREE.Object3D[] = []; f.traverse(o => { if ((o as THREE.Bone).isBone) knochen.push(o); });
+    new THREE.Group().add(f); const fein = new Koerperfein(f, RIG_MENSCH), traegheit = new PosenTraegheit(knochen);
+    const e: FeinEingabe = { gier: 0, tempo: 0, rennen: 6, straff: .5, fokus: null, steht: true, hoeheAn: () => 0, fuesse: true, halten: true, staerke: 1, weite: 1, tiefer };
+    m.clipAction(animations.find(c => c.name === 'Klinge_Stand')!).play();
+    const ort = (n: string) => f.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
+    for (let i = 0; i < 120; i++) { m.update(dt); traegheit.nachMixer(dt); fein.schritt(dt, e); fein.knochen(dt, e); if (i < 119) traegheit.ende(); }
+    f.updateMatrixWorld(true);
+    return { becken: ort('pelvis').y, fuesse: [ort('foot_l'), ort('foot_r')] };
+  };
+  const hoch = await lage(0), tief = await lage(.1), weg = hoch.fuesse.map((a, i) => a.distanceTo(tief.fuesse[i]));
+  ok(Math.abs(hoch.becken - tief.becken - .1) < .01, `Becken ${(hoch.becken - tief.becken).toFixed(3)} m tiefer`);
+  ok(Math.max(...weg) < .015, `Füsse wandern ${weg.map(w => w.toFixed(3)).join(' / ')} m`);
+});
