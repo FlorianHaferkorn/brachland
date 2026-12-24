@@ -170,6 +170,7 @@ import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
 import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { KLEINTIERE } from '../spiel/kleintiere.js';
+import { bogenFrei, fluchtanteil, kursNach, rest } from '../world/tierkurs.js';
 import { ProgrammwacheAmBild } from './Programmwache.js';
 import { PROGRAMMWACHE_AN, programmwache } from '../world/programmwache.js';
 import { GELENKARTEN, Gelenktier, Tiervorlauf, tiervorlauf } from './Gelenktier.js';
@@ -2527,6 +2528,8 @@ interface Lauf {
   x: number; y: number; z: number;
   /** Blickrichtung um die Hochachse; das Modell schaut nach −Z. */
   kurs: number;
+  /** D1057: wohin es sich beim Gehen dreht. `amOrt`: Der Bogen dorthin ist versperrt, es dreht erst auf der Stelle. */
+  zielkurs: number; amOrt: boolean;
   /** 1 = geht, 0 = steht; `gang` blendet weich dazwischen. */
   tempo: number;
   gang: number;
@@ -2561,13 +2564,15 @@ export interface Begleitauftrag {
 }
 const _sicht = new THREE.Vector3();
 
-function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, kollision, begleiter }: {
+function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, tiefeAn, kollision, begleiter }: {
   begleiter?: Begleitauftrag;
   vorkommen: Vorkommen[];
   ziel: React.RefObject<THREE.Object3D | null>;
   gier: React.RefObject<number>;
   /** Hoehe der gezeichneten Flaeche — ein gehendes Tier bleibt auf dem Boden (D138). */
   hoeheAn: (x: number, z: number) => number;
+  /** D1057: Wassertiefe in Metern, 0 an Land. */
+  tiefeAn: (x: number, z: number) => number;
   /** Dasselbe Feld wie fuer Spieler und Kamera: Staemme und Grundrisse (D141). */
   kollision: Kollisionsfeld;
   /** Wird jedes Bild beschrieben: nächste Kreatur, Abstand und Richtung relativ zum Blick. */
@@ -2600,11 +2605,12 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
   const laeufe = useRef(new Map<string, Lauf>());
   const wuerfel = useRef(new Map<string, () => number>());
   const begleitlauf = useRef<{ id: string; b: Begleiter; phase: Begleitphase } | null>(null);
+  const umfeld = useMemo(() => ({ hoeheAn, tiefeAn, schiebeRaus: (x: number, z: number) => kollision.schiebeRaus(x, z) }), [hoeheAn, tiefeAn, kollision]);
   const laufVon = (v: Vorkommen): Lauf => {
     let l = laeufe.current.get(v.id);
     // D798, D868: Bekommt dasselbe Tier einen anderen Platz, beginnt es dort — nicht, solange es selbst dorthin geht.
     if (!l || (v.id !== begleiter?.id && (l.x0 !== v.position[0] || l.z0 !== v.position[2]))) {
-      l = { x: v.position[0], y: v.position[1], z: v.position[2], kurs: v.drehung,
+      l = { x: v.position[0], y: v.position[1], z: v.position[2], kurs: v.drehung, zielkurs: v.drehung, amOrt: false,
             tempo: 0, gang: 0, bis: 0, x0: v.position[0], z0: v.position[2] };
       laeufe.current.set(v.id, l);
       wuerfel.current.set(v.id, laufWuerfel(vorkommenSaatId(v.id)));
@@ -2654,21 +2660,22 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
       }
       const dSpieler = Math.hypot(p.x - l.x, p.z - l.z);
       if (flieht?.has(v.id)) {
-        const dreh = Math.atan2(p.x - l.x, p.z - l.z) - l.kurs;
-        l.kurs += Math.atan2(Math.sin(dreh), Math.cos(dreh)) * Math.min(1, schritt * 8);
-        const weit = KLEINTIERE.flucht.tempo * schritt;
+        // D1057: erst wenden, dann rennen; sonst liefe es im ersten Augenblick auf den Spieler zu.
+        const weg = Math.atan2(p.x - l.x, p.z - l.z);
+        l.kurs = l.zielkurs = kursNach(v.kreatur, 'flucht', l.kurs, weg, schritt, 1, KLEINTIERE.flucht.tempo * fluchtanteil(l.kurs, weg)); l.amOrt = false;
+        const weit = KLEINTIERE.flucht.tempo * fluchtanteil(l.kurs, weg) * schritt;
         [l.x, l.z] = kollision.schiebeRaus(l.x - Math.sin(l.kurs) * weit, l.z - Math.cos(l.kurs) * weit);
         l.y = hoeheAn(l.x, l.z); l.tempo = 1; l.gang += (1 - l.gang) * Math.min(1, schritt * 8);
         continue;
       }
       if (BLEIBT_STEHEN.has(v.kreatur) || v.ruht) { l.tempo = 0; }
       else if (dSpieler < LAUF_AUFMERKEN) {
-        l.tempo = 0;
-        const zielKurs = Math.atan2(-(p.x - l.x), -(p.z - l.z));
-        let dk = zielKurs - l.kurs;
-        dk = Math.atan2(Math.sin(dk), Math.cos(dk));
-        l.kurs += dk * Math.min(1, schritt * 1.5);
+        l.tempo = 0; l.amOrt = false;
+        l.kurs = kursNach(v.kreatur, 'merkt', l.kurs, Math.atan2(-(p.x - l.x), -(p.z - l.z)), schritt);
         l.bis = t + 2;
+      } else if (l.amOrt) {
+        l.kurs = kursNach(v.kreatur, 'ruhig', l.kurs, l.zielkurs, schritt, l.gang * 2);
+        if (Math.abs(rest(l.kurs, l.zielkurs)) < .05) { l.amOrt = false; l.tempo = 1; l.bis = t + 2 + w() * 4; }
       } else if (t >= l.bis) {
         if (l.tempo > 0) { l.tempo = 0; l.bis = t + 3 + w() * 6; }
         else {
@@ -2676,11 +2683,13 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
           const winkel = w() * Math.PI * 2, r = w() * LAUF_RADIUS;
           const zx = weit > LAUF_RADIUS ? l.x0 : l.x0 + Math.cos(winkel) * r;
           const zz = weit > LAUF_RADIUS ? l.z0 : l.z0 + Math.sin(winkel) * r;
-          l.kurs = Math.atan2(-(zx - l.x), -(zz - l.z));
-          l.tempo = 1; l.bis = t + 2 + w() * 4;
+          l.zielkurs = Math.atan2(-(zx - l.x), -(zz - l.z));
+          l.amOrt = !bogenFrei(v.kreatur, l.x, l.z, l.kurs, l.zielkurs, LAUF_TEMPO, umfeld);
+          if (!l.amOrt) { l.tempo = 1; l.bis = t + 2 + w() * 4; }
         }
       }
       if (l.tempo > 0) {
+        l.kurs = kursNach(v.kreatur, 'ruhig', l.kurs, l.zielkurs, schritt, l.gang);
         l.x += -Math.sin(l.kurs) * LAUF_TEMPO * schritt;
         l.z += -Math.cos(l.kurs) * LAUF_TEMPO * schritt;
         // Kollision (D141): dasselbe Rasterfeld wie Spieler und Kamera. Wer an
@@ -2690,7 +2699,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
         if (kx !== l.x || kz !== l.z) { l.x = kx; l.z = kz; l.tempo = 0; l.bis = t + 2 + w() * 3; }
       }
       l.y = hoeheAn(l.x, l.z);   // D1042: auch im Stand; der gezeichnete Boden kommt erst mit seinem Bauwerk.
-      l.gang += (l.tempo - l.gang) * Math.min(1, schritt * 3);
+      l.gang += ((l.amOrt ? .5 : l.tempo) - l.gang) * Math.min(1, schritt * 3);
     }
 
     // Bewusst als Ausschluss formuliert, nicht als Einschluss: Beim ersten Bild ist
@@ -7506,7 +7515,7 @@ export function RegionsSzene({
         <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
                    naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht} flieht={flieht}
                    rand={randlicht}
-                   hoeheAn={trittflaeche(feld).hoehe} kollision={kollision} /></>
+                   hoeheAn={trittflaeche(feld).hoehe} tiefeAn={feld.wasserTiefe} kollision={kollision} /></>
       )}
       <Kamera ziel={ref} gier={gier} neigung={neigung} feld={feld} kollision={kollision} kampf={kampfFigur} />
       {GESPRAECHSNAH_AN && !KAMERA_MESSLAUF && <Gespraechskamera spieler={ref} versperrt={() => kameraVersperrt(kollision, (x, z) => hoeheAufFlaeche(feld, x, z))} />}

@@ -7,7 +7,7 @@ import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -936,6 +936,8 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
     if (!o && v.platz !== 'uferweg') meldeL(`${wo}: Platz '${v.platz}' gibt es nicht`);
     if (o && (o.verhaerteter !== v.kreatur || Math.hypot((o.ort[0] - v.ort[0]) * 111_320, (o.ort[1] - v.ort[1]) * 74_900) > 30)) meldeL(`${wo}: passt nicht zum verborgenen Ort '${o.id}'`);
   }
+  { const gang = Tiergang.parse(JSON.parse(readFileSync('content/tiergang.json', 'utf8')));   // D1057
+    for (const art of [...Object.keys(gang.arten), ...gang.imWasser]) if (!existsSync(`content/creatures/${art}.json`)) meldeL(`tiergang.json: '${art}' gibt es nicht`); }
   for (const art of Kleintiere.parse(JSON.parse(readFileSync('content/kleintiere.json', 'utf8'))).arten) {
     if (!existsSync(`content/creatures/${art}.json`)) meldeL(`kleintiere.json: '${art}' gibt es nicht`);
   }

@@ -383,6 +383,7 @@ owns: *.test.ts
 | `ortverfahren.test.ts` | D459, Verfahren Ort für Ort (`../tools/ortlogik.ts`): Akte Felsmulde ergibt Kamera, Bildwinkel und Absetzpunkt aus D445 und den Sonnenstand von `zielbildfels`; Abnahme an den Ledgerwerten D445–D448 (vorher: Helligkeit, Sättigung, Himmel; nach D448: Helligkeit, Fläche unter 0,2 und über 0,7 — A-46), Toleranzgrenze, Magenta und schwarzes Bild; Bildraten-Ausgabe lesen, Engpass Welt/Geometrie/Pixel (D450); zehn Schritte, nur Schritt 5 geht zurück, höchstens zwei Nachstellschritte, keine absoluten Pfade |
 | `ortsnetze.test.ts` | D566 prüft Export aller fünf prozeduralen Orte, Lesbarkeit, Lage und Größe sowie Erkennung beschädigter Zwischendateien. |
 | `fuchsfein.test.ts` | D980–D988: Marionette hinter `?tierfein=1` gegen Zielbild Studie 06 (Kopf, Ohren, Lunte, Bogenhöhe am verformten Netz), Gang über der Welt (Umläufe je Sekunde, stehende Pfoten, Pfoten im Stand am Hang), Vorgriff des fernen Vorderlaufs, gebrochenes Rot, weisse Lunte, Fäden ohne Leuchten, Schulterhut, Krallen. Gegenprobe an anderer Datei: `env spuerfuchs-marionette=<datei.glb> npx tsx tests/fuchsfein.test.ts`. |
+| `tierkurs.test.ts` | D1057: Wendetempo je Grösse und Laune, Bogen nicht durch Wasser, Wand oder Steilhang, Rutschweg der Pfoten beim Drehen. |
 
 ## Warum kein Framework
 

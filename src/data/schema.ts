@@ -2081,6 +2081,16 @@ export const Nahhoehen = z.object({
 }), 'Das Höhenraster braucht je Stützpunkt zwei Bytes.');
 export type Nahhoehen = z.infer<typeof Nahhoehen>;
 
+const Wendetempo = z.object({ ruhig: z.number().positive().max(2).describe('rad/s beim Äsen'), schreck: z.number().positive().max(8).describe('rad/s beim Aufmerken und auf der Flucht') }).strict();
+/** D1057: Wie schnell frei laufende Tiere wenden (`content/tiergang.json`, Regel in `src/world/tierkurs.ts`). */
+export const Tiergang = z.object({
+  groessen: z.object({ klein: Wendetempo, mittel: Wendetempo, gross: Wendetempo }).strict()
+    .refine(g => g.klein.schreck >= g.mittel.schreck && g.mittel.schreck >= g.gross.schreck, 'grosse Tiere wenden nicht schneller als kleine'),
+  arten: z.record(Kennung, z.enum(['klein', 'mittel', 'gross'])),
+  imWasser: z.array(Kennung).describe('diese Arten gehen auch durch Wasser'),
+  bogen: z.object({ wasserM: z.number().positive().describe('tiefer geht keins hinein'), steigung: z.number().positive().describe('Höhe je Meter Weg'), voraus: z.number().positive().describe('Meter hinter der Drehung') }).strict(),
+}).strict();
+
 /** D901: Kleintiere, die die Marke ohne Kampf annehmen (`content/kleintiere.json`). */
 export const Kleintiere = z.object({
   arten: z.array(Kennung).min(1).describe('Kreatur-IDs'),

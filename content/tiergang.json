@@ -1,0 +1,15 @@
+{
+  "groessen": {
+    "klein": { "ruhig": 1.2, "schreck": 5.0 },
+    "mittel": { "ruhig": 1.1, "schreck": 3.6 },
+    "gross": { "ruhig": 0.9, "schreck": 2.4 }
+  },
+  "arten": {
+    "alpenmurmel": "klein", "firnhase": "klein", "linsenuhu": "klein", "myzelmolch": "klein", "schneehuhn": "klein",
+    "sporenhahn": "klein", "spuerfuchs": "klein", "trafomarder": "klein", "moderotter": "klein",
+    "k7-wolf": "mittel", "kiemenbiber": "mittel", "nebelgams": "mittel",
+    "grathorn": "gross", "wurzelkeiler": "gross"
+  },
+  "imWasser": ["kiemenbiber", "moderotter", "myzelmolch"],
+  "bogen": { "wasserM": 0.08, "steigung": 0.7, "voraus": 0.6 }
+}

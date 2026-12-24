@@ -2,9 +2,14 @@
 import { VIDEOCLIPS, VIDEO_WOLF } from '../spieler/videoclips.js';
 import { TIERFEIN, type Gangart, type Gelenkart } from './gelenktier.js';
 
+/** D845: Läufe, deren Pfoten am Boden ihren Ort halten; seit D1057 auch am ausgelieferten Wolf, sonst gleitet er beim Drehen auf der Stelle. */
+const LAEUFE = ['L', 'R'].flatMap(s => [
+  { gelenke: ['FrontUpperLeg' + s, 'FrontLowerLeg' + s], fuss: 'IKFrontLeg' + s, pfote: 'FF' + s },
+  { gelenke: ['BackLeg' + s, 'BackUpperLeg' + s, 'BackLowerLeg' + s], fuss: 'IKBackLeg' + s, pfote: 'FFB' + s },
+]);
 export const WOLF_K7: Gelenkart = {
   name: 'K7-Wolf', datei: '/creatures/k7-wolf-gelenk.glb', koerper: ['Fell', 'Glanz'],
-  schritt: .8, lauf: { clip: 'Gallop', ab: 2.4, weite: 2 }, stand: { lang: .45, breit: .15 }, fernAb: 14,
+  schritt: .8, lauf: { clip: 'Gallop', ab: 2.4, weite: 2 }, stand: { lang: .45, breit: .15 }, fernAb: 14, laeufe: LAEUFE,
 };
 const GALOPP: Gangart = { clip: 'Gallop', ab: 4.8, weite: 2, streck: { clip: 'Jagd', weite: 3.6, von: 5.5, bis: 11 } };
 /** D841: gleiches Skelett und gleiche Clips, neuer Körper aus `tools/tiere/wolffein.mjs`. */
@@ -18,10 +23,6 @@ export const WOLF_K7_FEIN: Gelenkart = { ...WOLF_K7, datei: '/creatures/k7-wolf-
     gesund: [{ clip: 'Walk', ab: 0, weite: 1.04 }, { clip: 'Trab', ab: 1.9, weite: 1.6 }, GALOPP],
     rueck: { clip: 'Rueckwaerts', ab: 0, weite: .3 },
   },
-  scheu: 'Scheu', erwacht: 'Schuetteln', spur: { geht: 'Spur', steht: 'AmWasser', mitte: 5 }, sitz: { clip: 'Sitzen', ab: 1.4 }, hals: ['Neck1', 'Neck2', 'Neck3'],
-  laeufe: ['L', 'R'].flatMap(s => [
-    { gelenke: ['FrontUpperLeg' + s, 'FrontLowerLeg' + s], fuss: 'IKFrontLeg' + s, pfote: 'FF' + s },
-    { gelenke: ['BackLeg' + s, 'BackUpperLeg' + s, 'BackLowerLeg' + s], fuss: 'IKBackLeg' + s, pfote: 'FFB' + s },
-  ]) };
+  scheu: 'Scheu', erwacht: 'Schuetteln', spur: { geht: 'Spur', steht: 'AmWasser', mitte: 5 }, sitz: { clip: 'Sitzen', ab: 1.4 }, hals: ['Neck1', 'Neck2', 'Neck3'] };
 /** Die Fassung, die Welt und Kampf zeigen. */
 export const WOLF_IM_SPIEL = TIERFEIN ? WOLF_K7_FEIN : WOLF_K7;
