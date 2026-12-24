@@ -9,9 +9,13 @@
  * gespraech ansprechen und Kameraabstand, Lage im Bild und Fenster messen: --wer dorf-magd,dorf-wirt,hof-tremmel
  * wirt      Auftrag annehmen, abholen samt Folgeauftrag, vor dem Lohn weggehen: --wer neu,zurueck,geht
  * bach      Übergabe im Stück aus zwei Richtungen: wer liegt wo im Bild? nachts: welches Angebot steht am Bach um 22 Uhr?
+ * halt      D1204: der Brachgänger stellt sich vor die schärfste Ecke eines Wegs; wie weit neben dem Weg holt der Bewohner auf?
  * dorf      Bildzeit im Dorf ohne und mit `?bewohner=1` nach D1061.
  *
- * Die Uhr wird im laufenden Spiel gestellt, die Spielfigur versetzt; alles andere rechnet das Spiel. Ablage `.cache/bilder/D1202/`.
+ * Die Uhr wird im laufenden Spiel gestellt, die Spielfigur versetzt; alles andere rechnet das Spiel. Ablage `.cache/bilder/D1202/`, mit `--ablage` anderswo.
+ *
+ * `wege --ablauf nach-rein --merker wolf-rein` (D1205): läuft einen bedingten Ablauf ab; der Merker liegt seit gestern im Gedächtnis.
+ * `wege --nur bach-oberhalb` lässt die übrigen Wege aus.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -32,9 +36,10 @@ import { baueFahrplan } from '../../src/bewohner/tageslauf.js';
 type Page = any;
 type P = [number, number];
 const { values: wahl } = parseArgs({ options: { fall: { type: 'string', default: 'wege' }, wer: { type: 'string', default: '' }, uhr: { type: 'string', default: '.5' },
-  region: { type: 'string', default: 'oental' }, dist: { type: 'string', default: 'dist' }, sekunden: { type: 'string', default: '285' }, zusatz: { type: 'string', default: '' }, name: { type: 'string', default: '' } } });
+  region: { type: 'string', default: 'oental' }, dist: { type: 'string', default: 'dist' }, sekunden: { type: 'string', default: '285' }, zusatz: { type: 'string', default: '' }, name: { type: 'string', default: '' },
+  ablage: { type: 'string', default: '.cache/bilder/D1202' }, port: { type: 'string', default: '4231' }, ablauf: { type: 'string', default: '' }, merker: { type: 'string', default: '' }, nur: { type: 'string', default: '' } } });
 setTimeout(() => { console.log('NOTBREMSE'); process.exit(3); }, Number(wahl.sekunden) * 1000).unref();
-const ablage = '.cache/bilder/D1202', TAG = 1440, SCHALTER = 'bewohner=1' + (wahl.region === 'aschefeld' ? '&aschefeld=1' : '') + wahl.zusatz;
+const ablage = wahl.ablage!, TAG = 1440, SCHALTER = 'bewohner=1' + (wahl.region === 'aschefeld' ? '&aschefeld=1' : '') + wahl.zusatz;
 mkdirSync(ablage, { recursive: true });
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 const held = lies('tests/staende/v2-oental-mit-wild.json').spiel.held, S = [schluessel(1, 'aktuell'), schluessel(1, 'rast')];
@@ -45,7 +50,7 @@ const LEUTE = new Map(readdirSync('content/bewohner').filter(f => f.endsWith('.j
   .filter(b => lies(`content/orte/${b.ort}.json`).region === wahl.region).map(b => [b.id, b]));
 const melde = (...t: unknown[]) => console.log(t.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '));
 const MESSEN = wahl.fall === 'dorf';
-const { chromium } = await playwright(), server = await bereitstellen(wahl.dist, false, 0);
+const { chromium } = await playwright(), server = await bereitstellen(wahl.dist, false, Number(wahl.port));
 const browser = await chromium.launch(MESSEN ? { headless: false, channel: 'chrome' } : { args: ['--disable-background-networking', '--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist'] });
 
 async function lade(uhr: number, ort: P, schalter = SCHALTER, mehr: Partial<Spielstand> = {}, je = {}): Promise<Page> {
@@ -108,12 +113,15 @@ const FAELLE: Record<string, () => Promise<void>> = {
   async wege() {
     for (const id of wahl.wer!.split(',')) {
       const b = LEUTE.get(id); if (!b) { melde('UNBEKANNT', id); continue; }
-      const plan = baueFahrplan(b, b.ablaeufe.at(-1)!, m), gesehen = new Set<string>(); let s: Page = null, vor = '';
+      const ablauf = wahl.ablauf ? b.ablaeufe.find(a => a.id === wahl.ablauf) : b.ablaeufe.at(-1);
+      if (!ablauf) { melde('ABLAUF FEHLT', id, wahl.ablauf); continue; }
+      const je = wahl.merker ? { [id]: merke(NEUES_GEDAECHTNIS, wahl.merker, -1) } : {};
+      const plan = baueFahrplan(b, ablauf, m), gesehen = new Set<string>(); let s: Page = null, vor = '';
       for (const a of plan.abschnitte as any[]) {
         if (a.tut !== 'gehen') { vor = a.platz; continue; }
-        const name = [vor, a.platz].sort().join('–'); if (!vor || gesehen.has(name)) continue; gesehen.add(name);
+        const name = [vor, a.platz].sort().join('–'); if (!vor || gesehen.has(name) || (wahl.nur && !wahl.nur.split(',').includes(name.replace('–', '-')))) continue; gesehen.add(name);
         const weg = a.strecke.punkte as P[], dauer = a.bis - a.von, mitte = weg[weg.length >> 1]!, uhr = (((a.von + 1) / TAG) % 1 + 1) % 1, ort: P = [mitte[0] + 5, mitte[1] + 5];
-        s ??= await lade(uhr, ort);
+        s ??= await lade(uhr, ort, SCHALTER, {}, je);
         await stelle(s, uhr, ort); await s.waitForTimeout(1200);
         await s.evaluate((id: string) => {
           const w = window as any, g = w.__szene.getObjectByName('bewohner:' + id), knochen: any[] = [];
@@ -153,6 +161,31 @@ const FAELLE: Record<string, () => Promise<void>> = {
         melde(id, name, dauer.toFixed(0) + ' s', a.last, e);
       }
       await s?.context().close();
+    }
+  },
+  async halt() {
+    for (const id of wahl.wer!.split(',')) {
+      const b = LEUTE.get(id)!, plan = baueFahrplan(b, b.ablaeufe.at(-1)!, m);
+      // Der Gang mit dem schärfsten Knick; davor, drei Meter früher auf dem Weg, steht der Brachgänger.
+      let beste: any = null;
+      for (const a of plan.abschnitte as any[]) if (a.strecke && a.von > 0) { const p = a.strecke.punkte as P[];
+        for (let i = 1; i < p.length - 1; i++) { const w1 = Math.atan2(p[i]![1] - p[i - 1]![1], p[i]![0] - p[i - 1]![0]), w2 = Math.atan2(p[i + 1]![1] - p[i]![1], p[i + 1]![0] - p[i]![0]), k = Math.abs(Math.atan2(Math.sin(w2 - w1), Math.cos(w2 - w1)));
+          if (a.strecke.meter[i] > 4 && a.strecke.meter.at(-1) - a.strecke.meter[i] > 3 && k > (beste?.k ?? 0)) beste = { a, i, k }; } }
+      if (!beste) { melde(id, 'kein Knick'); continue; }
+      const { a, i } = beste, p = a.strecke.punkte as P[], uhr = (((a.von + .5) / TAG) % 1 + 1) % 1;
+      const l = Math.hypot(p[i]![0] - p[i - 1]![0], p[i]![1] - p[i - 1]![1]), t = Math.max(0, l - 2.5) / l;
+      const vor: P = [p[i - 1]![0] + (p[i]![0] - p[i - 1]![0]) * t, p[i - 1]![1] + (p[i]![1] - p[i - 1]![1]) * t];
+      const s = await lade(uhr, [vor[0] + 8, vor[1] + 8]); await stelle(s, uhr, vor);
+      await s.evaluate((id: string) => { const w = window as any, g = w.__szene.getObjectByName('bewohner:' + id); w.__spur = []; const f = () => { const e = g.matrixWorld.elements; w.__spur.push([e[12], e[14]]); requestAnimationFrame(f); }; requestAnimationFrame(f); w.__blick = { wer: id, weg: [0, 9, -7] }; }, id);
+      const dauer = a.bis - a.von;
+      await s.waitForTimeout(9000); await s.screenshot({ path: `${ablage}/halt-${id}-1${wahl.name}.png` });
+      await s.waitForTimeout(Math.max(0, dauer - 8.5) * 1000);
+      const spur = await s.evaluate(() => (window as any).__spur) as P[];
+      const zur = (q: P, x: P, y: P) => { const dx = y[0] - x[0], dz = y[1] - x[1], u = Math.max(0, Math.min(1, ((q[0] - x[0]) * dx + (q[1] - x[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q[0] - x[0] - dx * u, q[1] - x[1] - dz * u); };
+      const neben = spur.map(q => Math.min(...p.slice(1).map((y, k) => zur(q, p[k]!, y)))), ende = spur.at(-1)!;
+      writeFileSync(`${ablage}/halt-${id}${wahl.name}.json`, JSON.stringify({ weg: p, spieler: vor, spur }));
+      melde(id, 'nach', a.platz, 'Knick', (beste.k * 180 / Math.PI).toFixed(0) + ' Grad', 'Weg', a.strecke.meter.at(-1).toFixed(1), 'm | größter Abstand vom Weg', Math.max(...neben).toFixed(2), 'm | am Ende', Math.hypot(ende[0] - p.at(-1)![0], ende[1] - p.at(-1)![1]).toFixed(2), 'm vom Platz');
+      await s.context().close();
     }
   },
   async bild() {
