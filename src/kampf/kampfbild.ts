@@ -3,7 +3,7 @@
  * am Boden und einem leuchtenden Hemd; er umkreist mit der Hüfte in Laufrichtung, und Körper stehen nicht ineinander.
  * Werte in `content/figurgegner.json` `kampfbild`. Rein, ohne three.js.
  */
-import type { Kaempfer, KampfWerte, Kampfwelt, Linie } from './echtzeit.js';
+import type { Kaempfer, KampfWerte, Kampfwelt } from './echtzeit.js';
 
 const url = (name: string): string | null => typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(name);
 export const KAMPFBILD = url('kampfbild') !== '0';
@@ -16,22 +16,6 @@ export const KAMPFBILD = url('kampfbild') !== '0';
 export const ZEICHEN = url('zeichen') !== '0';
 /** D1244: dasselbe Zeichen bei den Regenten, `?regentenzeichen=1`. Vorgabe aus, bis Flo einen Film davon gesehen hat. */
 export const REGENTENZEICHEN = ZEICHEN && url('regentenzeichen') === '1';
-
-/** Bildebene: Kamerakoordinaten geteilt durch die Tiefe, y nach oben. */
-export interface Umriss { links: number; rechts: number; oben: number; unten: number; x: number; y: number }
-
-/**
- * D1243 — wo der Keil steht und wohin er zeigt. Er steht auf der Seite des Angreifers, von der der Schlag kommt, und seine Spitze zeigt immer
- * auf die Spielfigur. Läge er auf ihr, weicht er nach oben aus (beim Schlag von unten zur Seite des Angreifers), nie auf die andere Seite des
- * Angreifers: Dort würde er die falsche Linie ansagen. Ohne Linie (Regenten) steht er genau bei `a`. `war` = er ist in diesem Angriff schon ausgewichen und bleibt dort, statt zu springen.
- */
-export function keilLage(linie: Linie | undefined, a: { x: number; y: number; quer: number; hoch: number; groesse: number }, f: Umriss, war = false): { x: number; y: number; winkel: number; weicht: boolean } {
-  let x = a.x + (linie === 'rechts' ? a.quer : linie === 'links' ? -a.quer : 0), y = a.y + (linie === 'oben' ? a.hoch : linie === 'unten' ? -a.hoch : 0);
-  const r = a.groesse, weicht = war || (x + r > f.links && x - r < f.rechts && y + r > f.unten && y - r < f.oben);
-  if (weicht && linie === 'unten') x = a.x >= f.x ? Math.max(x, f.rechts + r) : Math.min(x, f.links - r);
-  else if (weicht) y = Math.max(y, f.oben + r);
-  return { x, y, winkel: Math.atan2(f.y - y, f.x - x), weicht };
-}
 
 /** Sekunden bis zum nächsten Treffer dieses Gegners, über Schwung und Erholung hinweg, wenn ein Folgeschlag aussteht; sonst `Infinity`. */
 export function bisTreffer(g: Pick<Kaempfer, 'phase' | 'zeit' | 'schlag' | 'folge'>): number {

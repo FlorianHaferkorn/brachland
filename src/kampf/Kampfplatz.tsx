@@ -91,7 +91,7 @@ import { findeLiegende, legeAufBoden, type Liegende } from '../figur/niederlage.
 import { ansagePose, leereZusatz, neuerZusatz, schuettelPose, seitenZeichen, sturzVerlauf, taumelPose, wendeSchritt, type Zusatz } from '../figur/ansage.js';
 import { ansageProfil, GEGNERBILD } from '../figur/gegnerwerte.js';
 import { hiebClipzeit, satzZeit, spannZeiten, type Hiebmarken } from '../figur/kette.js';
-import { keilLage, ausholWelle, bisTreffer, ERGEBEN, gangHuefte, KAMPFBILD, klingenreflex, mitFestenKoerpern, mitFolgeAnsage, mitParadeLohn, REGENTENZEICHEN, SCHLAGFLAECHE, ZEICHEN, zeichenSpannung } from './kampfbild.js';
+import { ausholWelle, bisTreffer, ERGEBEN, gangHuefte, KAMPFBILD, klingenreflex, mitFestenKoerpern, mitFolgeAnsage, mitParadeLohn, REGENTENZEICHEN, SCHLAGFLAECHE, ZEICHEN, zeichenSpannung } from './kampfbild.js';
 import { leseClipmarken } from '../figur/clipmarken.js';
 import type { Gang } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
@@ -595,7 +595,7 @@ const REINIG_PROBE = typeof location !== 'undefined' && new URLSearchParams(loca
  * So lässt sich eine Ansage Bild für Bild festhalten — auch unter SwiftShader, wo kein Bild pünktlich kommt.
  */
 const POSEN_PROBE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('posenprobe');
-interface Posenprobe { phase?: Kaempfer['phase']; anteil?: number; linie?: Linie; ausgang?: 'gereinigt' | 'verschont' }
+interface Posenprobe { phase?: Kaempfer['phase']; anteil?: number; linie?: Linie; ausgang?: 'gereinigt' | 'verschont'; /** D1248: Der erste Gegner steht so weit (m) vor der Figur und sieht sie an, wie im Kampf. */ gegenueber?: number }
 
 /** Steilste Stelle links im Blickfeld (3,5–6 m voraus, 0,5–3 m links): Ort und Steigung quer zum Blick (m je m, + = nach rechts hoch). */
 function steilsteStelle(feld: HoehenFeld, x: number, z: number, blick: number): { x: number; z: number; quer: number } {
@@ -1033,10 +1033,6 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       new THREE.MeshBasicMaterial({ color: '#cfe9f2' }));
     marke.visible = false;
     wurzel.add(marke);
-    // D1240: Mit dem Zeichen steht an der Seite des Angreifers, von der der Schlag kommt, ein kleiner Keil. Die Linienraute am Bildrand sieht niemand, der den Gegner ansieht.
-    const keil = new THREE.Mesh(new THREE.CircleGeometry(1, 3), new THREE.MeshBasicMaterial({ color: '#e0b050', transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
-    keil.visible = false; keil.renderOrder = 4;
-    wurzel.add(keil);
     // D417: Das Zeichen der Marke am Boden um das greifbare Tier — ein dünner Ring in der einen
     // Signalfarbe (`PALETTE.befall.signal`, dieselbe wie die Zielmarke), nicht am Tier selbst. Darin ein
     // Bogen für den Fortschritt der Reinigung (je 1/48 einmal gebaut, nicht je Bild).
@@ -1049,7 +1045,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // D190: Elementwirkung sichtbar (Tropfen / Staub, Ring am Boden).
     const spritzer = baueSpritzer();
     wurzel.add(spritzer.gruppe);
-    return { wurzel, puppen, schwung, marke, keil, spritzer, ring, bogen };
+    return { wurzel, puppen, schwung, marke, spritzer, ring, bogen };
     // `aufKey` statt `aufstellung`: Ein neues Feld mit demselben Inhalt soll den Platz nicht neu bauen.
   }, [leiber, rigs, aufKey, freiInWelt]);
 
@@ -1156,6 +1152,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       w.gegner.forEach((g, i) => {
         const o = probe.current![i];
         g.x = o.x; g.z = o.z; g.blick = o.blick;
+        if (i === 0 && pr.gegenueber) { const [fx, fz] = vorwaerts(gier.current); g.x = p.x + fx * pr.gegenueber; g.z = p.z + fz * pr.gegenueber; g.blick = gier.current + Math.PI; }
         const phase = pr.phase ?? 'bereit', sch = g.werte.schlag;
         const dauer = phase === 'vorlauf' ? sch.vorlauf : phase === 'aktiv' ? sch.aktiv : phase === 'erholung' ? sch.erholung
           : phase === 'betaeubt' ? g.werte.betaeubt : 1;
@@ -1497,7 +1494,6 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         mk.position.set(zk.x, zk.y + zk.werte.hoehe + 0.45, zk.z);
         mk.rotation.y += dt * 2.5;
       }
-      if (rl ? REGENTENZEICHEN : ZEICHEN) zeigeKeil(zeichnung.keil, w.gegner, s, r3f.camera, kameraZustand.vorn || GALERIE || s.phase === 'gefallen', !!rl);
       // D417: Zeichen der Marke. Ruhig: schwach, solange nur niedergerungen und nah; deutlicher, wenn ein
       // Druck jetzt greift; im Griff voll, mit dem Bogen des Fortschritts.
       const rk = lage?.kandidat ? w.gegner.find(g => g.id === lage.kandidat) : undefined;
@@ -1596,33 +1592,7 @@ function abgangWarten(pu: Puppe, g: Kaempfer, fein: boolean): number {
   return ABGANG.warten + (fein && pu.fein && g.ausgang === 'verschont' && RIG[pu.art]?.linien ? GEGNERBILD.abgang.aufgabeHalten : 0);
 }
 
-const balkenOrt = new THREE.Vector3(), keilOrt = new THREE.Vector3(), keilFuss = new THREE.Vector3(), keilKopf = new THREE.Vector3();
-/** D1240: Der Keil am Angreifer, vom Zeichen bis zum Treffer, auf der Seite des Bildschirms, die auch die Linienraute zeigt. Lage: `keilLage` (D1243). */
-function zeigeKeil(keil: THREE.Mesh, gegner: readonly Kaempfer[], ich: Pick<Kaempfer, 'x' | 'y' | 'z' | 'werte'>, kamera: THREE.Camera, aus: boolean, regent = false): void {
-  const z = GEGNERBILD.zeichen, g = aus ? undefined : gegner.find(x => bisTreffer(x) <= z.vor);
-  const linie = g && (g.phase === 'vorlauf' ? g.schlagLinie : g.folge[0] && linieFuer(g, g.folge[0]));
-  keil.visible = !!g && !!(linie || regent);
-  if (!g || !(linie || regent)) { keil.userData.weicht = false; return; }
-  const sicht = kamera.matrixWorldInverse;
-  // D1244: Ein Regent ist bis zu zehn Meter lang und hat keine Linien. Sein Schlag kommt aus der Mitte des Leibs, der Keil steht auf diesem Weg kurz vor der Spielfigur.
-  if (regent) {
-    const weit = Math.hypot(g.x - ich.x, g.z - ich.z) || 1, ab = Math.min(weit, z.regentVor);
-    keilOrt.set(ich.x + (g.x - ich.x) / weit * ab, ich.y + ich.werte.hoehe * 0.6, ich.z + (g.z - ich.z) / weit * ab);
-  } else keilOrt.set(g.x, g.y + g.werte.hoehe * 0.6, g.z);
-  keilOrt.applyMatrix4(sicht);
-  keilFuss.set(ich.x, ich.y, ich.z).applyMatrix4(sicht); keilKopf.set(ich.x, ich.y + ich.werte.hoehe, ich.z).applyMatrix4(sicht);
-  const t = Math.max(0.5, -keilOrt.z), tf = Math.max(0.5, -keilFuss.z), tk = Math.max(0.5, -keilKopf.z), x = keilFuss.x / tf, halb = z.keilFrei / tf;
-  const lage = keilLage(linie, {
-    x: keilOrt.x / t, y: keilOrt.y / t, groesse: z.keil * 1.25 / t,
-    quer: (Math.max(g.werte.radius, (g.werte.halbLaenge ?? 0) * 0.6) + z.keilAbstand) / t, hoch: (g.werte.hoehe / 2 + z.keilAbstand) / t,
-  }, { links: x - halb, rechts: x + halb, oben: keilKopf.y / tk, unten: keilFuss.y / tf, x, y: (keilKopf.y / tk * 2 + keilFuss.y / tf) / 3 }, !!keil.userData.weicht);
-  keil.userData.weicht = lage.weicht;
-  keil.position.set(lage.x * t, lage.y * t, -t).applyMatrix4(kamera.matrixWorld);
-  keil.quaternion.copy(kamera.quaternion); keil.rotateZ(lage.winkel);
-  // Er springt gross auf und setzt sich, damit das Auge ihn auch am Rand bemerkt. Länglich, damit die Spitze eindeutig ist.
-  const gross = z.keil * (1 + 0.6 * Math.max(0, 1 - (z.vor - bisTreffer(g)) / 0.12));
-  keil.scale.set(gross * 1.25, gross * 0.75, 1);
-}
+const balkenOrt = new THREE.Vector3();
 
 /** D957: Wer aufgibt, hält die Hände auch auf dem Knie oben; `Koerper_Aufgabe` allein breitet die Arme aus. */
 const haendeHoch = (F: PuppeFein): THREE.AnimationAction | null => (KAMPFBILD && F.teil(ERGEBEN, true)?.ober) || null;
@@ -1714,8 +1684,8 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     if (profil && !nachbiss) {
       // D458: Die Ansage steht früh und hält (gespannter Bogen), statt gleichmässig zu wachsen; die Seite der Linie
       // zeigt sie an Kopf und Schultern. Endwerte je Gegner in `content/figurgegner.json`.
-      const a = ansagePose(profil, 'vorlauf', kp.zeit, s, g.schlagLinie, staerke, pu.ansage, ZEICHEN ? zeichenSpannung(g.zeit, s.vorlauf, GEGNERBILD.zeichen) : undefined);
-      if (vierRig) { zu.rumpfZ = a.rumpfZ; zu.rumpfY = a.rumpfY; zu.rumpfNick = a.rumpfNick; zu.rumpfRoll = a.rumpfRoll; zu.rumpfGier = a.rumpfGier; }
+      const a = ansagePose(profil, 'vorlauf', kp.zeit, s, g.schlagLinie, staerke, pu.ansage, ZEICHEN ? zeichenSpannung(g.zeit, s.vorlauf, GEGNERBILD.zeichen) : undefined, ZEICHEN && vierRig ? GEGNERBILD.zeichen.seite : undefined);
+      if (vierRig) { zu.rumpfX = a.rumpfX; zu.rumpfZ = a.rumpfZ; zu.rumpfY = a.rumpfY; zu.rumpfNick = a.rumpfNick; zu.rumpfRoll = a.rumpfRoll; zu.rumpfGier = a.rumpfGier; }
       else if (menschRig) { zu.rumpfNick = a.rumpfNick; zu.rumpfRoll = a.rumpfRoll; zu.rumpfGier = a.rumpfGier; }
       else { l.position.z = a.rumpfZ; l.position.y = a.rumpfY; l.rotation.x = a.rumpfNick; l.rotation.z = a.rumpfRoll; }
       zu.kopfNick = a.kopfNick; zu.kopfGier = a.kopfGier; zu.kopfRoll = a.kopfRoll;
@@ -1770,9 +1740,9 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
       // D458: Die Spannung entlädt sich im Aktiv. Tier mit Skelett: Was vom Zurücklehnen übrig ist, trägt weiter der
       // Rumpf über den Läufen; der Leib (mit den Läufen) macht nur den Satz selbst — Rumpf + Leib ergeben zusammen
       // den Weg von D169–D171, und die Läufe springen beim Wechsel Vorlauf → Aktiv nicht.
-      const a = ansagePose(profil, 'aktiv', kp.zeit, s, g.schlagLinie, staerke, pu.ansage);
+      const a = ansagePose(profil, 'aktiv', kp.zeit, s, g.schlagLinie, staerke, pu.ansage, undefined, ZEICHEN && vierRig ? GEGNERBILD.zeichen.seite : undefined);
       if (vierRig) {
-        zu.rumpfZ = a.rumpfZ; zu.rumpfY = a.rumpfY; zu.rumpfNick = a.rumpfNick; zu.rumpfRoll = a.rumpfRoll; zu.rumpfGier = a.rumpfGier;
+        zu.rumpfX = a.rumpfX; zu.rumpfZ = a.rumpfZ; zu.rumpfY = a.rumpfY; zu.rumpfNick = a.rumpfNick; zu.rumpfRoll = a.rumpfRoll; zu.rumpfGier = a.rumpfGier;
         if (tier) { l.position.z -= a.rumpfZ; l.position.y -= a.rumpfY; l.rotation.x -= a.rumpfNick; }
       } else if (menschRig) { zu.rumpfNick = a.rumpfNick; zu.rumpfRoll = a.rumpfRoll; zu.rumpfGier = a.rumpfGier; }
       else if (!tier) { l.position.z = a.rumpfZ; l.position.y = a.rumpfY; l.rotation.x = a.rumpfNick; }

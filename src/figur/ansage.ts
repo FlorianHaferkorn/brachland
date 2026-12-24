@@ -70,11 +70,11 @@ export function ansageSpannung(phase: string, zeit: number, vorlauf: number, akt
 /**
  * Die Ansage als Zusatz. `staerke` skaliert (Folgeschlag einer Kette kommt aus der Bewegung: kleiner).
  * `zeit` läuft in der Phase der Regel; Scharren und Zittern hängen an derselben Uhr, damit die Pose bei gleicher
- * Regelzeit dieselbe ist (Wiederholbarkeit, Messbilder).
+ * Regelzeit dieselbe ist (Wiederholbarkeit, Messbilder). `quer` (D1248) macht die Seite des Schlags am ganzen Rumpf lesbar.
  */
 export function ansagePose(
   p: Ansageprofil, phase: string, zeit: number, schlag: { vorlauf: number; aktiv: number }, linie: Linie | undefined,
-  staerke = 1, aus: Zusatz = neuerZusatz(), spannung?: number,
+  staerke = 1, aus: Zusatz = neuerZusatz(), spannung?: number, quer?: { versatz: number; rumpfMal: number },
 ): Zusatz & { spannung: number } {
   const a = aus as Zusatz & { spannung: number };
   leereZusatz(a);
@@ -86,7 +86,9 @@ export function ansagePose(
   a.rumpfY = p.hoch * k + Math.abs(Math.sin(zeit * 2 * Math.PI * p.scharrHz)) * p.scharrHub * k;
   a.rumpfNick = p.nickGrad * GRAD * k;
   a.rumpfRoll = Math.sin(zeit * 2 * Math.PI * p.zitterHz) * p.zitterGrad * GRAD * k + seite * p.seiteRollGrad * GRAD * k;
-  a.rumpfGier = seite * p.seiteRumpfGrad * GRAD * k;
+  a.rumpfGier = seite * p.seiteRumpfGrad * (quer?.rumpfMal ?? 1) * GRAD * k;
+  // D1248: Gewicht auf den Lauf der Schlagseite. `seite` +1 ist die eigene Linke, also −X.
+  if (quer) a.rumpfX = -seite * quer.versatz * k;
   // Linie oben hebt den Kopf (er kommt von oben), unten senkt ihn zusätzlich.
   a.kopfNick = (p.kopfGrad - hoch * p.linieKopfGrad) * GRAD * k;
   a.kopfGier = seite * p.seiteKopfGrad * GRAD * k;
