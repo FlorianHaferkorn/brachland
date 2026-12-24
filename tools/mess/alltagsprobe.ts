@@ -7,7 +7,7 @@
  *           gezeichnet ist (auch ohne Kollision), ein Bild je Weg.
  * bild      ein Bild je Person und Uhrzeit: --wer dorf-wirt --uhr .11,.12
  * gespraech ansprechen und Kameraabstand, Lage im Bild und Fenster messen: --wer dorf-magd,dorf-wirt,hof-tremmel
- * wirt      Auftrag annehmen, abholen, Folgeauftrag, Weggehen mittendrin
+ * wirt      Auftrag annehmen, abholen samt Folgeauftrag, vor dem Lohn weggehen: --wer neu,zurueck,geht
  * bach      Übergabe im Stück aus zwei Richtungen: wer liegt wo im Bild? nachts: welches Angebot steht am Bach um 22 Uhr?
  * dorf      Bildzeit im Dorf ohne und mit `?bewohner=1` nach D1061.
  *
@@ -145,7 +145,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
           for (const h of [.35, .95]) for (let i = 1; i < punkte.length; i++) {
             const [a, b] = [punkte[i - 1]!, punkte[i]!]; von.set(a[1], a[2] + h, a[3]); zu.set(b[1], b[2] + h, b[3]).sub(von); strahl.far = zu.length(); strahl.near = 0; strahl.set(von, zu.normalize());
             for (const o of netze) { let r: any[] = []; try { o.raycast(strahl, r); } catch { continue; } if (r.length) { let p = o; while (p && !p.name) p = p.parent; const g = o.geometry; g.boundingBox ?? g.computeBoundingBox(); const bb = g.boundingBox, mass = ['x', 'y', 'z'].map(q => (bb.max[q] - bb.min[q]).toFixed(1)).join('×'), art = [].concat(o.material)[0 as any] as any;
-              const k = `${o.isInstancedMesh ? 'Instanz ' : ''}${p?.name || 'ohne Namen ' + mass + ' m, ' + g.attributes.position.count + ' Punkte'}/${art?.name || art?.type}`; if (!treffer.has(k)) treffer.set(k, [h, +a[1].toFixed(1), +a[2].toFixed(1), +a[3].toFixed(1), 0]); treffer.get(k)![4]!++; } }
+              const k = `${o.isInstancedMesh ? 'Instanz ' : ''}${p?.name || 'ohne Namen ' + mass + ' m, ' + g.attributes.position.count + ' Punkte'}/${art?.name || art?.type}` + (r[0].instanceId === undefined ? '' : (() => { const M = o.matrixWorld.clone(); o.getMatrixAt(r[0].instanceId, M); M.premultiply(o.matrixWorld); const e = M.elements, l = (i: number) => Math.hypot(e[i], e[i + 1], e[i + 2]).toFixed(2); return ` bei ${e[12].toFixed(1)}/${e[13].toFixed(1)}/${e[14].toFixed(1)}, Maß ${l(0)}×${l(4)}×${l(8)}`; })()); if (!treffer.has(k)) treffer.set(k, [h, +a[1].toFixed(1), +a[2].toFixed(1), +a[3].toFixed(1), 0]); treffer.get(k)![4]!++; } }
           }
           return { bilder: da.length, meter: +meter.toFixed(1), tempo: +mitte(tempo).toFixed(2), gleiten: +mitte(gleit).toFixed(2), schritt: +(Math.max(...da.map(q => q.length < 11 ? 0 : Math.hypot(q[5] - q[8], q[7] - q[10])))).toFixed(2), knochen: da[0] ? (da[0].length - 5) / 3 : 0, sprung: +sprung.toFixed(2), stufe: +stufe.toFixed(2), treffer: [...treffer].map(([k, v]) => k + ' ' + v.join('/')) };
         }, id);
@@ -182,14 +182,14 @@ const FAELLE: Record<string, () => Promise<void>> = {
   /** Der Wirt: annehmen, mit dem Fundstück abholen samt Folgeauftrag, und dasselbe mit Weggehen mittendrin. */
   async wirt() {
     const id = 'dorf-wirt', gelesen = { fragmente: ['absetzbecken'], auftraege: { 'was-der-tresen-weiss': 'angenommen' as const } }, b = LEUTE.get(id)!, p = m(b.plaetze.tuer!.ort);
-    for (const [n, mehr, geht] of [['neu', {}, false], ['zurueck', gelesen, false], ['geht', gelesen, true]] as [string, Partial<Spielstand>, boolean][]) {
+    for (const [n, mehr, geht] of [['neu', {}, false], ['zurueck', gelesen, false], ['geht', gelesen, true]] as [string, Partial<Spielstand>, boolean][]) { if (wahl.wer && !wahl.wer.split(',').includes(n)) continue;
       const s = await lade(.35, [p[0] + 3, p[1] + 1], SCHALTER, mehr); await s.waitForTimeout(1500); melde(n);
       const dialog = () => s.evaluate(() => { const e = document.querySelector('[role="dialog"]:not([inert] *)') as HTMLElement | null; return e && [e.getAttribute('data-knoten'), e.innerText.replace(/\s+/g, ' ').slice(0, 330)]; });
       const stand = () => s.evaluate(() => new Promise<any>(ok => { const r = indexedDB.open('brachland'); r.onsuccess = () => { const q = r.result.transaction('spielstand').objectStore('spielstand').getAll(); q.onsuccess = () => ok(q.result.map((x: any) => x?.spiel ?? x).map((x: any) => ({ auftraege: x.auftraege, beutel: x.beutel }))); }; }));
       await s.waitForFunction((id: string) => document.querySelector('[data-ort]')?.getAttribute('data-ort') === id, id, { timeout: 15_000 });
       await s.keyboard.press('f'); await s.waitForTimeout(1500); await s.screenshot({ path: `${ablage}/wirt-${n}-1${wahl.name}.png` });
-      for (let i = 0; i < 14; i++) { const d = await dialog(); melde('  ', d); if (!d || !d[0]) break; await s.keyboard.press(geht && i === 1 ? 'Escape' : 'Enter'); await s.waitForTimeout(700); }
-      await s.waitForTimeout(1500); await s.keyboard.press('f'); await s.waitForTimeout(1500); melde('   danach', await dialog()); await s.screenshot({ path: `${ablage}/wirt-${n}-2${wahl.name}.png` });
+      for (let i = 0; i < 14; i++) { const d = await dialog(); melde('  ', d); if (!d || !d[0]) break; await s.keyboard.press(geht ? 'Escape' : 'Enter'); await s.waitForTimeout(700); }
+      await s.waitForTimeout(1500); await s.keyboard.press('f'); await s.waitForTimeout(1500); melde('   danach', await dialog()); melde('   Knöpfe', await s.evaluate(() => [...document.querySelectorAll('[role="dialog"] button')].map(b => (b as HTMLElement).innerText))); await s.screenshot({ path: `${ablage}/wirt-${n}-2${wahl.name}.png` });
       melde('   Stand', JSON.stringify(await stand()).slice(0, 700)); await s.context().close();
     }
   },
