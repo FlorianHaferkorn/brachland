@@ -30,6 +30,7 @@ import { Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
 import { aufSteg } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
 import { ZAUNKREISE } from '../world/bachplatzbau.js';
+import { offenerFund } from '../spiel/fundstelle.js';
 import { stueckAktiv } from '../spiel/stueck.js';
 import { Bachplatz } from './Bachplatz.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
@@ -232,7 +233,7 @@ const BEWOHNER_ALT = new URLSearchParams(location.search).get('bewohner') === 'a
  */
 const KEINE_CLIPS: THREE.AnimationClip[] = [];
 import type { KampfStand } from '../ui/Kampfanzeige.js';
-import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, LADEBILD_AN, bauteile, gelaendeGeladen, meldeFertig, ladezeit } from './ladezeit.js';
+import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, LADEBILD_AN, bauteile, gelaendeGeladen, landschaftSteht, meldeFertig, ladezeit } from './ladezeit.js';
 import { ANKUNFTSBLENDE, ANKUNFTSBLENDE_AN, BLENDE_FRIST_MS } from './ankunftsblende.js';
 import { TERRAIN_SICHT, NEUAUFBAU_AB, WEITE_WEIT, ATTRAPPE_AB, PROP_NEUBEWERTUNG } from './sichtweiten.js';
 import { buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet, waehleProps, type Findlingsbild, type PropAnkerCache, type PropStufe } from './propauswahl.js';
@@ -2848,8 +2849,6 @@ function KreaturModell({ kreatur, rand, lauf, position, drehung, mutation, skali
  * Gelesene Fundstellen bleiben stehen, verlieren aber den Punkt. Die Welt vergisst
  * nicht, dass man da war — sie hört nur auf, danach zu rufen.
  */
-const FUND_AB = 9;
-
 function Fundstellen({ orte, ziel, gelesen, onFund }: {
   orte: { id: string; position: [number, number, number]; leseabstandAmBauwerk?: number }[];
   ziel: React.RefObject<THREE.Object3D | null>;
@@ -2884,13 +2883,8 @@ function Fundstellen({ orte, ziel, gelesen, onFund }: {
         setNah(neu);
       }
     }
-    if (!onFund) return;
-    for (const o of nah) {
-      if (gelesen.has(o.id)) continue;
-      if (Math.hypot(o.position[0] - p.x, o.position[2] - p.z) > (o.leseabstandAmBauwerk ?? FUND_AB)) continue;
-      onFund(o.id);
-      break;
-    }
+    const fund = onFund && offenerFund(nah, gelesen, p.x, p.z, landschaftSteht() && !ANKUNFTSBLENDE.zu);
+    if (fund) onFund(fund.id);
   });
 
   return (
@@ -3022,6 +3016,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   }, [mixer, animations]);
   // G-137: Idle im Effekt starten, nicht im useMemo — siehe `SpielerFigur`.
   useEffect(() => {
+    // D1202: Das erste Bild kann vor diesem Effekt laufen. Sein Clip bliebe sonst mit vollem Gewicht unter allen späteren liegen.
+    mixer.stopAllAction();
     clips.idle.reset().play(); clips.aktiv = clips.idle;
     return () => { mixer.stopAllAction(); };
   }, [mixer, clips]);

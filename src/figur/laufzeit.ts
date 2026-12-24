@@ -281,6 +281,8 @@ export interface FeinEingabe {
   fuesse: boolean;
   /** Standfüsse dürfen halten (nicht in Rolle, Fall, Treffer). */
   halten: boolean;
+  /** D957: So viel tiefer (m) steht das Becken, die Füsse bleiben: gebeugte Knie, Gewicht unten. Ohne Angabe wie der Clip. */
+  tiefer?: number;
   /** 0…1 — Einstellung für Bewegungsempfindliche skaliert Neigen und Wanken. */
   staerke: number;
   /** Schrittweite gegen den Clip (`gangMischung().weite`), 1 ausserhalb des Gangs. */
@@ -684,14 +686,15 @@ export class Koerperfein {
       this.versaetze[i] = b.versatz;
     });
     this.becken += (beckenSenkung(this.versaetze, 0.35) - this.becken) * glatt;
-    figur.position.y = this.becken * this.an;
+    const senk = (this.becken - (e.tiefer ?? 0)) * this.an;
+    figur.position.y = senk;
     figur.updateMatrixWorld(true);
     _vor.set(0, 0, 1).applyQuaternion(figur.getWorldQuaternion(_q));
     const maxKipp = fw.neigungMaxGrad * GRAD;
     for (const b of beine) {
       b.fuss.getWorldPosition(_ziel);
-      const hoch = _ziel.y - (grundY + this.becken * this.an) - b.ruhe;
-      const hub = (b.versatz - this.becken) * this.an, ox = (b.halt.ox + b.wx) * this.an, oz = (b.halt.oz + b.wz) * this.an;
+      const hoch = _ziel.y - (grundY + senk) - b.ruhe;
+      const hub = b.versatz * this.an - senk, ox = (b.halt.ox + b.wx) * this.an, oz = (b.halt.oz + b.wz) * this.an;
       if (Math.abs(hub) + Math.abs(ox) + Math.abs(oz) >= 0.004) {
         _ziel.x += ox; _ziel.y += hub; _ziel.z += oz;
         zweiKnochen(b.ober, b.unter, b.fuss, _ziel, _vor);

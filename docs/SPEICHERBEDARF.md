@@ -31,7 +31,7 @@ Grafikwert im Œntal gehen 32 MiB auf den Flussvater, der im zweiten Lauf nicht 
 | Zerleger geladener GLB leeren | Œntal 13 MiB Puffer | gleich |
 | Dieselbe Felsaufnahme nur einmal auf der Karte | 42,7 → 21,3 MiB Grafik | gleich |
 | Gleiche Bilder in mehreren Figurendateien nur einmal | Œntal 63 → 26 MiB Grafik | gleich |
-| **`?ortsfreigabe=1`, Vorgabe aus:** verlassene Bauwerke von der Karte nehmen | Brannburg nach einem Besuch der Mulde: 2094 → 1025 MiB Grafik (beim ersten Mal 956) | Rückkehr prüfen |
+| **`?ortsfreigabe=1`, Vorgabe aus:** verlassene Bauwerke von der Karte nehmen | Brannburg nach einem Besuch der Mulde: 2094 → 1025 MiB Grafik (beim ersten Mal 956). Mulde, Brannburg, Mulde: 1944, 1017, 1996 MiB, bei der Rückkehr wird alles neu geladen | Ruckler bei der Rückkehr |
 
 Gebaut, gemessen und wieder ausgebaut: Karten aus `public/material/` über schließbare Bitmaps statt Bildelemente. Die 300 MiB, die das
 Zählwerk für Bildelemente nennt, gibt Chrome im laufenden Spiel selbst her: Dauerwert 1184 gegen 1177, Spitze 1707 gegen 1730 MiB.

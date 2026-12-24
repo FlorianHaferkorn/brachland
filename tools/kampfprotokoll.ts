@@ -81,6 +81,7 @@ export function zeile(e: BotEreignis): string {
   switch (e.art) {
     case 'telegraf': return `${t}${e.von} holt aus (${e.schlag}) → Bot ${e.parade ? 'hebt den Block' : 'rollt'} ${Number.isFinite(e.rolleUm) ? `bei ${k2(e.rolleUm)} s` : 'gar nicht (gepatzt)'}`;
     case 'rolle': return `${t}Bot rollt ${e.richtung} (Abstand ${k2(e.rand)} m)`;
+    case 'parade': return `${t}  Bot pariert ${e.von}: ${e.schlag}`;
     case 'hieb': return `${t}Bot schlägt: ${e.schlag}${e.lauf ? ' aus dem Lauf' : ''} (Rand ${k2(e.rand)} m, Ziel ${e.zielPhase}, noch ${k2(e.rest)} s offen)`;
     case 'treffer': return `${t}  Treffer auf ${e.auf}: ${e.schlag} −${k1(e.schaden)} (Leben ${k1(e.leben)} → ${k1(Math.max(0, e.leben - e.schaden))} von ${e.lebenMax})${e.gebrochen ? ', Haltung gebrochen' : ''}${e.toedlich ? ', TOT' : ''}`;
     case 'einschlag': return `${t}  Bot getroffen von ${e.von}: ${e.schlag}${e.kette ? ' (Kette)' : ''} −${k1(e.schaden)}, war in Phase „${e.phase}“`;

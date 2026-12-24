@@ -77,7 +77,10 @@ for (const n of namen) if (!STRECKEN[n]) throw Error('Unbekannte Strecke ' + n);
 const varianten = (w.variante ?? ['basis=']).map(v => { const i = v.indexOf('='); return [v.slice(0, i), v.slice(i + 1)]; });
 const dichte = Number(w.dichte), vorlauf = Number(w.vorlauf) * 1000;
 const gelesen = readdirSync(new URL('../../content/fragmente', import.meta.url)).filter(f => f.endsWith('.json'))
-  .flatMap(f => { const d = json('../../content/fragmente/' + f); return (Array.isArray(d) ? d : d.fragmente ?? [d]).map(e => e.id).filter(Boolean); });
+  .flatMap(f => { const d = json('../../content/fragmente/' + f); return (Array.isArray(d) ? d : d.fragmente ?? [d]).map(e => e.id).filter(Boolean); })
+  // Fundtexte des Stücks: Mit `stueck=1` öffnet der große Eimer sonst am Start der Strecke `felsmulde` und hält den Bau an.
+  .concat(readdirSync(new URL('../../content/stueck', import.meta.url)).filter(f => f.endsWith('.json'))
+    .flatMap(f => (json('../../content/stueck/' + f).fragmente ?? []).map(e => e.id)));
 
 const { chromium } = await playwright();
 const browser = await chromium.launch(w.spieler ? { headless: false, channel: 'chrome' } : { headless: !w.fenster, args: ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist',

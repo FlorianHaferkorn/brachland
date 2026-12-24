@@ -33,7 +33,9 @@ export type Band = keyof KampftonDaten['baender'];
 
 /** Was im Kampf hörbar wird. `waffe` ist die Waffenfamilie (`content/gewicht.json` `waffen`). */
 export type KampfEreignis =
-  | { art: 'schwung'; waffe: string; schwer: boolean; wucht?: number }
+  | { art: 'schwung'; waffe: string; schwer: boolean; wucht?: number; abstand?: number }
+  /** D957: Ein Gegner mit Waffe holt aus — tiefer und leiser als der Schwung, damit beide zu unterscheiden sind. */
+  | { art: 'ausholen'; waffe: string; durch: boolean; abstand: number }
   /** Treffer der Spielerin; `ziel` ist der Bauplan des Gegners (`content/gegner/<id>.json`). */
   | { art: 'treffer'; waffe: string; wucht?: number; ziel: string }
   /** In die gedeckte Linie eines Menschen geschlagen: Waffe auf Waffe. */
@@ -80,11 +82,11 @@ export function planeKlang(e: KampfEreignis, zufall: () => number = Math.random,
   zuletzt: Partial<Record<Band, number>> = {}, d: KampftonDaten = KAMPFTON, g: Gewicht = GEWICHT): Klangplan {
   let band: Band, masse = 1, hoehe = 1;
   switch (e.art) {
-    case 'schwung': {
-      const t = toene(e.waffe, e.wucht, g).schwung;
-      band = e.schwer ? 'schwung-schwer' : 'schwung-leicht'; hoehe = t.tonhoehe;
+    case 'schwung': case 'ausholen': {
+      const holt = e.art === 'ausholen', t = toene(e.waffe, holt ? undefined : e.wucht, g).schwung;
+      band = (holt ? e.durch : e.schwer) ? 'schwung-schwer' : 'schwung-leicht'; hoehe = t.tonhoehe * (holt ? d.ausholen.tonhoehe : 1);
       // Gegen die Referenzwaffe gelesen, damit der Grundpegel des Bands für die Klinge gilt.
-      masse = t.pegel / toene(g.ton.referenz, 1, g).schwung.pegel;
+      masse = t.pegel / toene(g.ton.referenz, 1, g).schwung.pegel * (holt ? d.ausholen.pegel : 1) / (1 + (e.abstand ?? 0) / d.ausholen.halbAb);
       break;
     }
     case 'treffer': case 'gedeckt': case 'block': case 'parade': {
@@ -175,6 +177,7 @@ export function spieleKampfton(e: KampfEreignis, verzoegerung = 0): void {
   // D821: auch ohne Ton (stumm, ohne Gerät) lesbar.
   if (e.art === 'parade') meldeUntertitel('Klirren — pariert', 4);
   else if (e.art === 'block') meldeUntertitel('Dumpfer Schlag — abgefangen', 4);
+  else if (e.art === 'ausholen') meldeUntertitel('Ein Gegner holt aus', 4);
   else if (e.art === 'erlitten') meldeUntertitel('Treffer — Sie werden getroffen', 4);
   const c = kontext();
   if (!c || !bus || c.state !== 'running') return;

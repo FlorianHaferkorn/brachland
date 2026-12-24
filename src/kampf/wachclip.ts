@@ -106,7 +106,7 @@ export function fuehreSatz(a: Satz, g: Kaempfer, abstand: number, radius: number
   const s = g.schlag, kp = satzZeit(g.phase, g.zeit, s);
   if (kp.phase === 'vorlauf') {
     // Der Nachbiss kommt von dort, wo der erste Satz endete.
-    if (s.name === g.werte.schlag.name || s.name === g.werte.wache?.aufbaeumen.name) a.weite *= Math.exp(-SATZ.abkling * dt);
+    if (s.name === g.werte.schlag.name || s.name === g.werte.wache?.aufbaeumen.name || s.vorlauf >= 0.3) a.weite *= Math.exp(-SATZ.abkling * dt);
     a.von = a.weite;
     a.ziel = Math.max(a.von, Math.min(SATZ.hoechstens, abstand - radius + SATZ.tief - SATZ.maul));
   } else if (kp.phase === 'aktiv') a.weite = a.von + (a.ziel - a.von) * Math.min(1, kp.zeit / s.aktiv);

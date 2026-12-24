@@ -35,6 +35,13 @@ export function gelaendeGeladen(): boolean {
   return fertig.terrain !== null && fertig.baender !== null;
 }
 
+/** So lange wartet ein Fundtext nach Gelände und Wegen höchstens auf Mauern, Bäume und Felsen. */
+export const LANDSCHAFT_FRIST_MS = 20000;
+/** Steht die Landschaft, wie man sie sehen soll, samt Bauwerken? Bleibt eine Datei aus, gilt sie nach der Frist als fertig (D1095). */
+export function landschaftSteht(jetzt = performance.now()): boolean {
+  return ladezeit() !== null || (gelaendeGeladen() && jetzt - Math.max(fertig.terrain!, fertig.baender!) > LANDSCHAFT_FRIST_MS);
+}
+
 /** Sekunden bis zum vollständigen Aufbau einschließlich des örtlichen Materialvorlaufs. */
 export function ladezeit(): number | null {
   const { terrain, baender, ortsvorlauf, hoffichte, wehrrinde, weltholz, weltstreu, bodenflach, bodenbusch, weltmobiliar, weltprogramme } = fertig;

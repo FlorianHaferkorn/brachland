@@ -31,6 +31,7 @@ const FAELLE: Record<string, { adresse: string; region: string; weg: [string, Pu
   oental: { adresse: '', region: 'oental', weg: [['Brannburg', [1045, 885]]] },
   felsmulde: { adresse: '&stueck=1', region: 'oental', weg: [['Felsmulde', [-792, 612]]] },
   rundweg: { adresse: '', region: 'oental', weg: [['Brannburg', [1045, 885]], ['Felsmulde', [-792, 612]], ['Brannburg zurück', [1045, 885]]] },
+  wiederkehr: { adresse: '', region: 'oental', weg: [['Felsmulde', [-792, 612]], ['Brannburg', [1045, 885]], ['Felsmulde zurück', [-792, 612]]] },
   fahlmoos: { adresse: '', region: 'fahlmoos', weg: [['Start', [0, 0]]] },
   aschefeld: { adresse: '&aschefeld=1', region: 'aschefeld', weg: [['Start', [0, 0]]] },
 };

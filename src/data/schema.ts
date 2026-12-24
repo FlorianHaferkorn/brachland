@@ -1714,6 +1714,11 @@ export const Figurgegner = z.object({
   }).strict(),
   abgang: z.object({ wendeGradJeS: z.number().positive().max(720), aufgabeHalten: sek(5), warum: z.string().min(1) }).strict(),
   sturz: z.object({ dauer: z.number().positive().max(2), prall: z.number().min(0).max(0.3), nach: z.number().positive().max(1), warum: z.string().min(1) }).strict(),
+  /** D958: gleicher Abstand vom Zeichen zum Treffer bei jedem Angriff (`?zeichen=1`). */
+  zeichen: z.object({ vor: z.number().min(0.2).max(0.6), dauer: sek(0.3), vorher: z.number().min(0).max(0.8), tierMal: z.number().min(1).max(2.5), keil: z.number().min(0.05).max(0.4), keilAbstand: z.number().min(0).max(1), warum: z.string().min(1) }).strict(),
+  /** D957: Ansage ohne Farbfläche (`?kampfbild=1`). */
+  kampfbild: z.object({ spannen: z.number().min(0.2).max(0.9), reflex: z.number().min(0).max(4), reflexDauer: sek(0.5), huefteGrad: grad(80), huefteZeit: sek(1),
+    rumpfMal: z.number().min(1).max(3), standTief: z.number().min(0).max(0.2), holtTief: z.number().min(0).max(0.25), tiefZeit: sek(1), warum: z.string().min(1) }).strict(),
 }).strict();
 export type Figurgegner = z.infer<typeof Figurgegner>;
 
@@ -1751,6 +1756,8 @@ export const Kampfton = z.object({
   rate: z.object({ min: z.number().positive().max(1), max: z.number().min(1).max(4) }).strict(),
   /** Nach dem Beginn der Rolle der Fussaufsatz, als Anteil der Rollendauer. */
   schrittNachRolle: z.number().min(0).max(1),
+  /** D957: Ausholen eines Gegners gegen den Schwung derselben Waffe; `halbAb`: Abstand (m), in dem der Pegel halb so gross ist. */
+  ausholen: z.object({ pegel: z.number().min(0).max(1), tonhoehe: z.number().min(0.6).max(1), halbAb: z.number().positive().max(30) }).strict(),
   real: z.string().min(1),
   warum: z.string().min(1),
   quelle: z.string().min(1),
@@ -2257,6 +2264,7 @@ export const GegnerDaten = z.object({
   elemente: z.array(Element).min(1).max(2).optional(),
   schlag: GegnerSchlag,
   kette: z.array(GegnerSchlag).optional(),
+  folgeVorlauf: z.number().min(0.385).max(1).optional().describe('D959: Mindestvorlauf (s) der Folgeschläge, nur mit ?zeichen=1; lang genug für ein eigenes Zeichen'),
   tempo: z.number().positive().optional().describe('m/s; ohne Angabe GEGNER_KI.tempo'),
   linien: z.array(KampfLinie).min(1).optional(),
   lebenMax: z.number().positive(),
