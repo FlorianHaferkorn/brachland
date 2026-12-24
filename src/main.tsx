@@ -44,6 +44,7 @@ import { auftragstatenAus, tatenAus } from './spiel/auftragstaten.js';
 import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, reviereBeiRast } from './spiel/fahlmoos-zuwanderung.js';
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
+import './ui/schrift.js';
 import { Bemerkung, Gespraech } from './ui/Gespraech.js';
 import { benutzeBewohner, mitUhr, schlafe, stelleUhr, UHR } from './bewohner/benutzeBewohner.js';
 import { BEWOHNER_AN } from './bewohner/gang.js';
