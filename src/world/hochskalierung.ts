@@ -42,6 +42,11 @@ export function versetzeKamera(k: PerspectiveCamera, breite: number, hoehe: numb
   return [x, -y];
 }
 
+const messwert = (name: string, von: number, bis: number, vorgabe: number): number => {
+  const n = Number(ORTSPARAMETER.get(name) ?? NaN);
+  return n >= von && n <= bis ? n : vorgabe;
+};
+
 /** Auflösung der Schärfe verkleinerter Texturen: Die Szene rechnet mit weniger Pixeln, soll aber die
  * Mipstufe der Ausgabe lesen. Der Verlauf mittelt das zusätzliche Korn weg. */
 export function mipVersatz(skala: number): number {
@@ -53,9 +58,9 @@ export function mipVersatz(skala: number): number {
  * `textureGrad` (Boden, Fassaden, Impostoren) bekommt stattdessen entsprechend kürzere Ableitungen.
  * `gl_FragColor` ist nur dort als Makro gesetzt (three r187, WebGLProgram), `DEPTH_PACKING` nur in der
  * Schattenkarte; deren Auflösung hängt nicht an der Skala. Texturen ohne Mipstufen ändern sich nicht.
- * Vor dem ersten Material aufrufen. `?mipversatz=0` schaltet zum Vergleich ab.
+ * Vor dem ersten Material aufrufen. `?mipversatz=0…1` ist der Anteil am vollen Versatz, 0 schaltet zum Vergleich ab.
  */
-export function haengeMipVersatzEin(versatz = ORTSPARAMETER.get('mipversatz') === '0' ? 0 : mipVersatz(SKALA)): void {
+export function haengeMipVersatzEin(versatz = mipVersatz(SKALA) * messwert('mipversatz', 0, 1, 1)): void {
   if (!versatz) return;
   ShaderChunk.common = `#if defined( gl_FragColor ) && ! defined( DEPTH_PACKING )
 #undef texture2D
@@ -65,15 +70,19 @@ export function haengeMipVersatzEin(versatz = ORTSPARAMETER.get('mipversatz') ==
 ` + ShaderChunk.common;
 }
 
-const messwert = (name: string, von: number, bis: number, vorgabe: number): number => {
-  const n = Number(ORTSPARAMETER.get(name) ?? NaN);
-  return n >= von && n <= bis ? n : vorgabe;
-};
+/** `?hoch=alt` stellt zum Vergleich den Stand vor D1066 her: breiter Kern über neun Proben, der dünne Stiele und Halme verwischt. */
+const ALT = ORTSPARAMETER.get('hoch') === 'alt';
 /** Wie viel stärker das neue Bild in Bewegung zählt. Jedes Umrechnen des Verlaufs zeichnet weich, dünne Stiele verblassen
  * im Schwenk. Mehr neues Bild heisst weniger Umrechnungen, aber auch mehr Flimmern. Messparameter `?neuanteil=1…8`. */
-const NEUANTEIL = messwert('neuanteil', 1, 8, 1.6);
-/** Schmalheit des Kerns, mit dem das kleine Bild auf den Ausgabepixel gerechnet wird. Messparameter `?kern=1…8`. */
-const KERN = messwert('kern', 1, 8, 2.4);
+const NEUANTEIL = messwert('neuanteil', 1, 8, ALT ? 1.6 : 3);
+/** Gewicht einer Probe genau auf dem Ausgabepixel. Messparameter `?gewicht=0.05…0.5`. */
+const GEWICHT = messwert('gewicht', .05, .5, ALT ? .12 : .2);
+/** Wie schnell dieses Gewicht mit dem Abstand fällt (Exponent je Ausgabepixel²). Messparameter `?enge=0.5…6`. */
+const ENGE = messwert('enge', .5, 6, ALT ? 1.2 : 3);
+/** Gewicht einer fernen Probe. 0: Ein Ausgabepixel wartet auf seine eigenen Proben, statt sich mit denen der Nachbarn zu mischen. */
+const GRUNDGEWICHT = ALT ? .02 : 0;
+/** Dasselbe im Schwenk: Ohne Beimischung laufen getroffene und wartende Bildpunkte auseinander, ein feines Punktraster entsteht. Messparameter `?schwenk=0…0.1`. */
+const SCHWENKGEWICHT = messwert('schwenk', 0, .1, ALT ? .02 : .04);
 
 /**
  * `tAktuell`: Einzelbild (klein, linear). `tVerlauf`: voller Verlauf, Alpha trägt die Sichttiefe in Metern.
@@ -130,15 +139,14 @@ export const HOCH_FRAGMENT = (hdr: string, tiefe: string) => /* glsl */`
       nah = min(nah, texelFetch(tTiefe, p, 0).x);
       if (!hdrEndlich(roh)) continue;
       vec3 c = stauche(roh);
-      vec2 d = rest + vec2(float(i), float(j));
-      float g = exp(-${KERN.toFixed(2)} * dot(d, d));
-      summe += c * g; gewicht += g;
+      ${ALT ? 'vec2 d = rest + vec2(float(i), float(j)); float g = exp(-2.4 * dot(d, d)); summe += c * g; gewicht += g;'
+    : 'if (i == 0 && j == 0) { summe = c; gewicht = 1.0; }'}
       lo = min(lo, c); hi = max(hi, c); m1 += c; m2 += c * c; zahl += 1.0;
     }
     // Vorderste Tiefe der Nachbarschaft: Kanten wandern mit dem Objekt, nicht mit dem Hintergrund.
     float z = (2.0 * uNah * uFern) / (uFern + uNah - (nah * 2.0 - 1.0) * (uFern - uNah));
     if (zahl < 1.0) { gl_FragColor = vec4(texture2D(tVerlauf, vUv).rgb, z); return; }
-    vec3 neu = summe / gewicht;
+    vec3 neu = gewicht > 0.0 ? summe / gewicht : m1 / zahl;
 
     vec4 welt = uKameraWelt * vec4((vUv * 2.0 - 1.0) * uTanHalb * z, -z, 1.0);
     vec3 ab = welt.xyz - uFigur;
@@ -162,8 +170,8 @@ export const HOCH_FRAGMENT = (hdr: string, tiefe: string) => /* glsl */`
 
     // Nur eine nahe Probe kennt dieses Ausgabepixel. Die übrigen Bilder tragen wenig bei.
     vec2 fern = rest * (uGross / uKlein);
-    float treffer = exp(-1.2 * dot(fern, fern));
-    float a = mix(0.02, 0.12, treffer) * mix(${NEUANTEIL.toFixed(2)}, 1.0, still);
+    float treffer = exp(-${ENGE.toFixed(2)} * dot(fern, fern));
+    float a = mix(mix(${SCHWENKGEWICHT.toFixed(3)}, ${GRUNDGEWICHT.toFixed(3)}, still), ${GEWICHT.toFixed(3)}, treffer) * mix(${NEUANTEIL.toFixed(2)}, 1.0, still);
     // Frisch aufgedeckter Hintergrund: Die Tiefe des Vorbilds passt nicht zur erwarteten.
     float aufgedeckt = smoothstep(0.05, 0.2, (vor.w - altTiefe) / max(vor.w, 0.001)) * smoothstep(0.25, 1.0, bewegung);
     a = mix(a, 0.6, aufgedeckt);

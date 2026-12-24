@@ -34,6 +34,17 @@ test('hält die Mindestzeit und öffnet nach der Höchstzeit auch ohne Boden', (
   assert(!b.zu, 'nie dauerhaft schwarz');
 });
 
+test('wartet auf Programme, wenn jemand sie meldet (D1067)', () => {
+  const b = new Ankunftsblende();
+  b.schliesse(0);
+  b.meldeTeil('programme', false);
+  bilder(b, BLENDE_MINDESTENS_MS, 20, true, true);
+  assert(b.zu, 'Programme fehlen noch');
+  b.meldeTeil('programme', true);
+  bilder(b, BLENDE_MINDESTENS_MS + 400, BLENDE_RUHEBILDER, true, true);
+  assert(!b.zu);
+});
+
 test('ein zweiter Sprung beginnt von vorn, Hörer erfahren jeden Wechsel', () => {
   const b = new Ankunftsblende(), folge: boolean[] = [];
   const ab = b.abonniere(() => folge.push(b.zu));

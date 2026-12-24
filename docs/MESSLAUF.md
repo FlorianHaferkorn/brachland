@@ -4365,3 +4365,74 @@ Programme für Gelände, Wände und Pflanzen bleiben Wort für Wort gleich, neue
 - **Abweichung (D398):** Der Schatten der Figur ist rundum 12 cm breiter als in Wirklichkeit. Im weichen Rand der Karte (rund 0,7 m) fällt das kaum auf.
 - **Nicht belegt:** der Wolf. Er steht an der Mulde im Baumschatten. Waffen und Eimer ohne Skelett werfen wie bisher.
 - Vergleich alt, neu, Referenz bei gleicher Kamera: `.cache/bilder/D1060/uebersicht.jpg`.
+
+## D1066 — Hochrechnen, schärfer und ruhiger
+24.12.2026. Frage der Leitung: Verblassen am Weg Sträucher und Stiele, wenn kleiner gerechnet wird (D1065)? Gemessen gegen eine
+Referenz mit vielfacher Abtastung bei angehaltenem Wind. „Feine Stellen“ ist der verbliebene Kontrast, 1 = wie die Referenz.
+„Abstand“ ist der mittlere Farbabstand in Stufen von 255.
+
+| Ort | Kantenlänge | feine Stellen im Stand | bei 0,1° Schwenk je Bild | Abstand |
+|---|---|---:|---:|---:|
+| Weg | 100 % | 1,05 | 1,05 | 3,03 |
+| Weg | 70 %, neu | 0,94 | 0,89 | 3,85 |
+| Weg | 50 %, neu | 0,84 | 0,78 | 4,30 |
+| Felsmulde | 100 % | 1,07 | – | 2,4 |
+| Felsmulde | 70 %, neu | 1,02 | 0,99 | 3,41 |
+
+- `?mipversatz=.7` liest Texturen eine Stufe schärfer, passend zur Ausgabe statt zum kleinen Bild. `?hoch=alt` zeigt die Gewichte davor.
+- 50 % ist am Weg verworfen. Bei 0,4° Schwenk je Bild zeigt 70 % in der Felsmulde mehr Raster als 100 % (1,07 gegen 0,60). Das klärt erst der Film.
+- Offen: Tempo bei 70 %, Film. Vorgabe bleibt 100 %.
+
+## D1067 — Programmwache und Ladebild
+24.12.2026. Beim ersten Start nach einer neuen Fassung übersetzt der Treiber jeden Shader neu, 250 bis 350 ms je Stück, und zwar in
+dem Bild, in dem das Ding zum ersten Mal zu sehen ist. `node tools/mess/strecken.mjs --spieler --kalt --ruckler <ordner>` stellt das bei
+jedem Lauf nach und ordnet jedes lange Bild seiner Ursache zu.
+
+Die Wache (`src/world/programmwache.ts`) lässt neue Shader im Hintergrund übersetzen, lädt je Bild eine Textur hoch und zeigt das Netz
+erst danach. Was einmal zu sehen war, verschwindet nie wieder. Beim Laden wartet der Vorlauf auf alle Programme.
+
+| Felsmulde, Kaltstart, je **ein** Lauf | ohne | mit Wache und Ladebild |
+|---|---:|---:|
+| Ladezeit | 29,2 s | 23,1 s |
+| Bilder über 90 ms | 7 | 2 |
+| längstes Bild | 667 ms | 182 ms |
+| unterwegs übersetzte Programme | 5 | 0 |
+| näher als 30 m neu im Bild | 10 | 10 |
+| Rechenzeit der CPU je Bild | 8,0 ms | 10,0 ms |
+
+- Kein Netz wartete unterwegs auf die Wache. Was nah neu erscheint, erscheint auch ohne sie.
+- Der Mehraufwand der CPU ist seitdem im Einzeltest halbiert (0,58 → 0,30 ms bei 8.400 Objekten), im Spiel nicht nachgemessen.
+- Zwei Ruckler bleiben, bei x −766,7 (183 ms) und −796,5 (149 ms). In beiden arbeitet nur der Grafikprozess des Browsers. Ursache offen.
+- `programmwache.bedienbar` lässt sie hinter einem offenen Fenster in kleinen Schritten arbeiten, `aufbauLaeuft()` sagt, ob die Szene noch Bilder braucht.
+  Beides ist nur ohne Browser getestet.
+- Vorgabe aus (`?programmwache=1`, `?ladebild=1`), bis acht Läufe je Fassung, der Film und der Eintritt in ein neues Gebiet vorliegen.
+
+## D1068 — Klarer Mittag
+24.12.2026. `mittag` erbte Horizont, Nebel und Himmelslicht vom Goldnebel der Zielbilder, also von dichtem Rauch. `?klarluft=1` rechnet
+sie mit `rechneHimmel` für klare Luft (Dunstdicke 0,12, Sonne 42,3° hoch), im Maßstab der freigegebenen Sonne um 9:20. Die Werte stehen fest in
+`stimmung.ts`, `tests/klarluft.test.ts` rechnet sie nach.
+
+| Mittag, Leuchtdichte | heute | klare Luft |
+|---|---:|---:|
+| Sonne | 4,39 | 4,25 |
+| Himmelslicht | 0,61 | 0,80 |
+| Horizont | 0,18, gelbbraun | 0,36, leicht bläulich |
+
+- Der Schalter ändert nur den Mittagsschlüssel. 8, 9:20 und 18 Uhr bleiben gleich, dazwischen wird wie bisher gemischt.
+- Benannte Abweichung (D398): Wirklich reichte die Sicht über 30 km. Hier verdeckt der Dunst nach 2,4 km den Weltrand.
+- Offen: Bildpaare, Vergleich mit dem Zielbild, Film, Bildzeit, Fahlmoos.
+
+## D1069 — Rückschritt bei der Magd
+24.12.2026, Messfall `gespraechzeit` in `tools/mess/magdprobe.ts`, `klartag`, Median in ms, Hin- und Rückweg im Wechsel.
+
+| Stand | hin | zurück |
+|---|---:|---:|
+| `644dd0a`, vor der Zusammenführung von `welt` | 12,7 | 12,8 |
+| `1c8b619`, danach | 14,3 | 14,5 |
+| ohne Steine, Kraut, Farn, Durchlass, Zaun | 13,7 | 13,6 |
+| ohne das ganze Bachbett samt Bachplatz | 12,7 | 12,9 |
+| ohne feineres Wasserband und neue Shader-Schritte | 14,2 | – |
+
+- Mit Bett steht die Kamera 0,7 m tiefer. Auf gleicher Höhe bleibt der Unterschied (14,4 gegen 12,8), der Blick ist also nicht die Ursache.
+- Geändert ist nichts: Die Kosten gehören zu dem, was man dort jetzt sieht.
+- Nebenbei geprüft: Alle 17 Figurendateien tragen nach `legeGestaltAn` ein einziges Skelett (`teileKnochenpalette`, D494).
