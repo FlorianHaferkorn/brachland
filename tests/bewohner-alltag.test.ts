@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import { Bewohner, Ort, Region } from '../src/data/schema.js';
-import { aufenthalt, baueFahrplan, type Punkt } from '../src/bewohner/tageslauf.js';
+import { aufenthalt, baueFahrplan, wegZwischen, type Punkt } from '../src/bewohner/tageslauf.js';
 import { TAG_SEKUNDEN } from '../src/bewohner/uhr.js';
 import { beimGeber } from '../src/spiel/auftragspeilung.js';
 import { masseAus } from '../src/spiel/reviere.js';
@@ -97,4 +97,15 @@ test('„Abholen“ zeigt auf den Geber, wo er gerade ist', () => {
   assert.deepEqual(beimGeber(ziel, gaenge, 0), { ...ziel, x: -62, z: 21 });
   assert.deepEqual(beimGeber({ ...ziel, geber: 'dorf-alte' }, gaenge, 0), { ...ziel, geber: 'dorf-alte' });
   assert.deepEqual(beimGeber({ ...ziel, geber: undefined }, gaenge, 0), { ...ziel, geber: undefined });
+});
+
+test('D1205: Drei Wege halten Abstand von den Büschen, durch die im Browser gelaufen wurde', () => {
+  // Lage der gezeichneten Büsche in Weltmetern (`tools/mess/alltagsprobe.ts --fall wege`, 24.12.2026).
+  for (const [id, von, nach, busch, frei] of [['dorf-wirt', 'tuer', 'bachweg', [654.1, -672.6], .9], ['dorf-magd', 'bach', 'ausblick', [-71.6, 9.9], 2.8],
+    ['kirche-kuester', 'hof', 'blumen', [782.2, -1892.2], .9]] as const) {
+    const b = alle.find(x => x.id === id)!, p = wegZwischen(b, von, nach, meterVon(b));
+    const abstand = Math.min(...p.slice(1).map((z, i) => { const a = p[i], dx = z[0] - a[0], dz = z[1] - a[1], t = Math.max(0, Math.min(1, ((busch[0] - a[0]) * dx + (busch[1] - a[1]) * dz) / (dx * dx + dz * dz)));
+      return Math.hypot(a[0] + dx * t - busch[0], a[1] + dz * t - busch[1]); }));
+    assert(abstand >= frei, `${id}: ${abstand.toFixed(2)} m`);
+  }
 });

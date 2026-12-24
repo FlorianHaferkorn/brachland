@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { Taetigkeit } from '../data/schema.js';
 import { LAGE, type Gang } from '../bewohner/gang.js';
+import { Nachlauf } from '../bewohner/nachlauf.js';
 import { HELD_KNOCHEN } from '../spieler/held.js';
 import { EIMER_LINKS, eimerInHand, WALK_MS } from '../spieler/bewohnerclips.js';
 import { baueEimer, EIMER_HAENGT } from './Wassereimer.js';
@@ -45,6 +46,7 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
   spieler: RefObject<THREE.Object3D | null>) {
   const eimer = useMemo(() => (tag ? baueEimer() : null), [tag]);
   const lauf = useRef({ x: NaN, z: NaN, halt: 0, satt: false, tempo: 0, tut: '' as string, fertig: false });
+  const nach = useMemo(() => new Nachlauf(), [tag]);
   useEffect(() => {
     const g = gruppe.current;
     if (g && tag) g.name = 'bewohner:' + id;
@@ -61,6 +63,8 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
     // Vor den Augen des Spielers wird niemand versetzt, nach einem Geleit etwa geht er zurück.
     const gesehen = !!s && Math.hypot(s.x - l.x, s.z - l.z) < EIMER_SICHT;
     if (!(Math.hypot(a.x - l.x, a.z - l.z) < (gesehen ? VERSETZT_AB * 4 : VERSETZT_AB))) { l.x = a.x; l.z = a.z; }
+    // Wer geführt wird, geht direkt: Übergabe und Geleit setzen ihr Ziel selbst.
+    if (a.gefuehrt) nach.vergiss(); else nach.merke(a, l);
     const imGespraech = LAGE.gespraech === id;
     const d = s ? Math.hypot(s.x - l.x, s.z - l.z) : Infinity;
     if (d > HALT_AB * 1.6) { l.satt = false; l.halt = 0; }
@@ -68,11 +72,10 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
     const haelt = !a.gefuehrt && (imGespraech || (!drinnen && d < HALT_AB && !l.satt));
     const wx = a.x - l.x, wz = a.z - l.z, weit = Math.hypot(wx, wz);
     const tempo = Math.max(a.tempo, 1) * (weit > .6 ? AUFHOLEN : 1);
-    const schritt = haelt ? 0 : Math.min(weit, tempo * dt);
+    const zug = haelt ? { schritt: 0, x: 0, z: 0 } : nach.gehe(a, l, tempo * dt), schritt = zug.schritt;
     const geht = schritt > 1e-5 && (a.tut === 'gehen' || weit > .05);
     l.tempo += ((dt > 0 ? schritt / dt : 0) - l.tempo) * Math.min(1, dt * 6);
-    if (schritt > 0 && weit > 0) { l.x += wx / weit * schritt; l.z += wz / weit * schritt; }
-    const soll = !a.blickt && (haelt || (a.gefuehrt && !geht)) && s ? Math.atan2(-(s.x - l.x), -(s.z - l.z)) : geht ? Math.atan2(-wx, -wz) : a.drehung;
+    const soll = !a.blickt && (haelt || (a.gefuehrt && !geht)) && s ? Math.atan2(-(s.x - l.x), -(s.z - l.z)) : geht ? Math.atan2(-zug.x, -zug.z) : a.drehung;
     g.rotation.y = dreheZu(g.rotation.y, soll, DREHEN * dt);
     g.parent!.getWorldPosition(_p);
     g.position.set(l.x - _p.x, hoeheAn(l.x, l.z) - _p.y, l.z - _p.z);
