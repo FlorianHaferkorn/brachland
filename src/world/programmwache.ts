@@ -123,6 +123,14 @@ export class Programmwache {
     try { gl.compile(gruppe as unknown as THREE.Object3D, kamera, szene); } finally { gl.setRenderTarget(vorher); }
   }
 
+  /**
+   * D1096: Die Wache schaltet sich mitten im Spiel ein (Menü, Ortsfenster). Was ohne sie schon zu sehen war, gilt als gezeichnet
+   * und wird weder ausgeblendet noch angemeldet. Beim ersten Laden nicht aufrufen, sonst entfällt die Vorbereitung.
+   */
+  uebernimm(szene: THREE.Scene, kamera: THREE.Camera): void {
+    szene.traverseVisible(o => { if ((o as THREE.Mesh).isMesh === true && o.layers.test(kamera.layers)) (o as Markiert)[this.marke] = true; });
+  }
+
   /** Nach dem Zeichnen: Masken zurück. */
   blendeEin(): void {
     for (const [o, maske] of this.verdeckt) o.layers.mask = maske;

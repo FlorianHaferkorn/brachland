@@ -14,6 +14,7 @@ import { laubumriss } from '../world/laubstreu.js';
  */
 import { lazy, Suspense, memo, useDeferredValue, useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react';
 import { addEffect, Canvas, useFrame, useStore, useThree } from '@react-three/fiber';
+import { Aufbauablauf, SPIELPAUSE, useBildablauf, useSpielbild } from './spielbild.js';
 import { stelleUhrBeimAnhalten } from '../spieler/pausenuhr.js';
 import * as THREE from 'three';
 import type { Weltdaten } from '../world/osm.js';
@@ -231,7 +232,7 @@ const BEWOHNER_ALT = new URLSearchParams(location.search).get('bewohner') === 'a
  */
 const KEINE_CLIPS: THREE.AnimationClip[] = [];
 import type { KampfStand } from '../ui/Kampfanzeige.js';
-import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, LADEBILD_AN, bauteile, gelaendeGeladen, landschaftSteht, meldeFertig, ladezeit } from './ladezeit.js';
+import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, LADEBILD_AN, bauteile, gelaendeGeladen, landschaftSteht, meldeAufbau, meldeFertig, ladezeit } from './ladezeit.js';
 import { ANKUNFTSBLENDE, ANKUNFTSBLENDE_AN, BLENDE_FRIST_MS } from './ankunftsblende.js';
 import { TERRAIN_SICHT, NEUAUFBAU_AB, WEITE_WEIT, ATTRAPPE_AB, PROP_NEUBEWERTUNG } from './sichtweiten.js';
 import { buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet, waehleProps, type Findlingsbild, type PropAnkerCache, type PropStufe } from './propauswahl.js';
@@ -788,6 +789,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
     };
   };
 
+  useEffect(() => () => meldeAufbau('boden', false), []);
   useFrame(({ clock }) => {
     if (abfluss) abflussUhr.value = clock.elapsedTime;
     const p = ziel.current?.position;
@@ -795,6 +797,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
     const nah = sichtbareBauwerke(p.x, p.z)
       .sort((a, b) => Math.hypot(a.ursprung.x - p.x, a.ursprung.z - p.z) - Math.hypot(b.ursprung.x - p.x, b.ursprung.z - p.z))[0];
     setzeBodenHimmel(nah?.name ?? null);
+    meldeAufbau('boden', !(letzte.current.distanceTo(p) < NEUAUFBAU_AB) || (KACHELNACHLAUF_AN && (!!lauf.current || nachlauf.pegelNeu)));
     if (ANKUNFTSBLENDE.zu) ANKUNFTSBLENDE.meldeTeil('boden', letzte.current.distanceTo(p) < NEUAUFBAU_AB);
     const baender = nachlauf.baender;
     if (KACHELNACHLAUF_AN && nachlauf.bodenFertig && nachlauf.baenderFertig && baender) {
@@ -1020,7 +1023,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
   }, [feld, klause]);
 
   const uhr = useRef(0);
-  useFrame((_, dt) => {
+  useSpielbild((_, dt) => {
     uhr.current += dt;
     for (const m of [wasserMaterial, fallMaterial]) {
       const z = m.userData.zeit as { value: number } | undefined;
@@ -1415,8 +1418,10 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     return () => { if (nachlauf.baender === baue) nachlauf.baender = undefined; };
   }, [nachlauf, baue]);
 
+  useEffect(() => () => meldeAufbau('baender', false), []);
   useFrame(() => {
     const p = ziel.current?.position;
+    if (p) meldeAufbau('baender', !(letzte.current.distanceTo(p) < NEUAUFBAU_AB));
     if (p && ANKUNFTSBLENDE.zu) ANKUNFTSBLENDE.meldeTeil('baender', letzte.current.distanceTo(p) < NEUAUFBAU_AB);
     if (KACHELNACHLAUF_AN && nachlauf.bodenFertig && nachlauf.baenderFertig && nachlauf.baender) return;
     if (!p || letzte.current.distanceTo(p) < NEUAUFBAU_AB) return;
@@ -1501,13 +1506,13 @@ function KartenVorlauf({ material, geometrie, teil }: {
   const kamera = useThree(s => s.camera);
   const offen = useMemo(() => new Set([material.map, material.normalMap]), [material]);
   const fertig = useRef(false);
-  useFrame(({ gl, clock }) => {
-    if (fertig.current || !netz.current || kartenLadebild.get(gl) === clock.elapsedTime) return;
+  useFrame(({ gl }) => {
+    if (fertig.current || !netz.current || kartenLadebild.get(gl) === SPIELPAUSE.bild) return;
     for (const karte of offen) {
       if (!karte || karte.userData.ladenFehlgeschlagen) { offen.delete(karte); continue; }
       if (!(karte.image instanceof HTMLImageElement) || !karte.image.naturalWidth) continue;
       gl.initTexture(karte);
-      kartenLadebild.set(gl, clock.elapsedTime);
+      kartenLadebild.set(gl, SPIELPAUSE.bild);
       offen.delete(karte);
       return; // Farbatlas und Normalkarte auf getrennte Ladebilder verteilen.
     }
@@ -2316,7 +2321,7 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
     pruefe(szene);
     if (anzahl) s.neu = jetzt;
     const fortschritt = programmwache.erledigt + bauteile.da;
-    if (PROGRAMMWACHE_AN && fortschritt !== s.fortschritt) { s.fortschritt = fortschritt; s.frist = Math.min(s.ende, jetzt + VORLAUF_FRIST_MS); }
+    if ((PROGRAMMWACHE_AN || programmwache.bedienbar) && fortschritt !== s.fortschritt) { s.fortschritt = fortschritt; s.frist = Math.min(s.ende, jetzt + VORLAUF_FRIST_MS); }
     // Die Suspense-Grenze liefert die Netze erst, wenn alle Dateien da sind; vier Bilder decken Haupt- und Schattenpass.
     if (gruppe.current && gruppe.current.children.length > VORLAUF_ARTEN.length) s.bilder++;
     if ((s.bilder < 4 || bauteile.da < bauteile.erwartet || tiervorlauf.offen > 0 || programmwache.offen > 0 || jetzt - s.neu < VORLAUF_RUHE_MS) && jetzt < s.frist) return;
@@ -2612,7 +2617,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
     return l;
   };
 
-  useFrame((state, dt) => {
+  useSpielbild((state, dt) => {
     const p = ziel.current?.position;
     if (!p) return;
 
@@ -2739,7 +2744,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
       }
     }
 
-    if (!onBegegnung) return;
+    if (!onBegegnung || SPIELPAUSE.an) return;
     if (sperre.current) {
       if (sperre.current.distanceTo(p) < SPERRE_BIS) return;
       sperre.current = null;
@@ -2811,7 +2816,7 @@ function KreaturModell({ kreatur, rand, lauf, position, drehung, mutation, skali
   useEffect(() => { setzeRand(new THREE.Color(rand.farbe), rand.staerke * 1.4); }, [setzeRand, rand]);
   useEffect(() => () => { material.dispose(); }, [material]);
   const mesh = useRef<THREE.Mesh>(null);
-  useFrame((state) => {
+  useSpielbild((state) => {
     setzeZeit(state.clock.elapsedTime);
     setzeGang(lauf.gang);
     const m = mesh.current;
@@ -2868,7 +2873,7 @@ function Fundstellen({ orte, ziel, gelesen, onFund }: {
   const auswahl = useRef(nah);
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
 
-  useFrame(() => {
+  useSpielbild(() => {
     const p = ziel.current?.position;
     if (!p) return;
     if (!(letzte.current.distanceTo(p) < 25)) {
@@ -3046,7 +3051,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     const h = (n: keyof typeof HELD_KNOCHEN) => scene.getObjectByName(HELD_KNOCHEN[n]) ?? null;
     return { ol: h('ol'), ul: h('ul'), fl: h('fl'), or: h('or'), ur: h('ur'), fr: h('fr') };
   }, [scene, !!hg]);
-  useFrame(({ camera: kamera, size, viewport }, dt) => {
+  useSpielbild(({ camera: kamera, size, viewport }, dt) => {
     const g = gruppe.current, p = ziel.current?.position;
     const w = weg.current;
     if (g && tagesgang) tagesgang(g, dt);
@@ -3992,7 +3997,7 @@ function BauwerkWasser({ bauwerk, tageszeit }: { bauwerk: Bauwerk; tageszeit: nu
     material.dispose();
     becken?.dispose();
   }, [material, becken]);
-  useFrame((_, dt) => {
+  useSpielbild((_, dt) => {
     const zeit = material.userData.zeit as { value: number } | undefined;
     if (zeit) zeit.value += dt;
   });
@@ -4073,7 +4078,7 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf }: {
     return [wirt.position[0] - Math.sin(w) * 3.2, wirt.position[2] - Math.cos(w) * 3.2];
   };
 
-  useFrame(() => {
+  useSpielbild(() => {
     const p = ziel.current?.position;
     if (BEWOHNER_AN) LAGE.waffe = !!kampf?.current && !kampf.current.waffeVerstaut;
     if (!p || !onNah) return;
@@ -4339,7 +4344,7 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf
   const wehrlage = useRef<Wehrlage>('fern');
   const blick = useRef<number | null>(null);
 
-  useFrame((_, dt) => {
+  useSpielbild((_, dt) => {
     uhr.current += dt;
     const p = ziel.current?.position;
     const abstand = p ? Math.hypot(ort[0] - p.x, ort[2] - p.z) : Infinity;
@@ -5001,11 +5006,10 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     return spiegel === undefined ? null : tauchlot(sohle, spiegel, tiefe, SCHWIMMEN_AB, SCHWIMM_TIEFGANG);
   }
 
-  useFrame((_, rohDt) => {
+  useSpielbild((_, rohDt) => {
     if (sprintAktiv) sprintAktiv.current = false;
     const p = ziel.current?.position;
     if (!p) return;
-    ANKUNFTSBLENDE.schritt(performance.now());
     if (sprung?.current) {
       if (ANKUNFTSBLENDE_AN) ANKUNFTSBLENDE.schliesse(performance.now());
       const [sx, sz, sb] = sprung.current;
@@ -5499,7 +5503,7 @@ function ReittierModell({ kreatur, mutation, rand, schritt, sitzHoehe }: {
   }), [kreatur]);
   useEffect(() => { setzeRand(new THREE.Color(rand.farbe), rand.staerke * 1.4); }, [setzeRand, rand]);
   useEffect(() => () => { material.dispose(); }, [material]);
-  useFrame((state) => {
+  useSpielbild((state) => {
     setzeZeit(state.clock.elapsedTime);
     setzeGang(Math.min(1, schritt.current.tempo / RENNEN));
   });
@@ -6021,7 +6025,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   const schwimmclip = useMemo(() => bindeSchwimmclip(scene, animations.find(c => c.name === SCHWIMMCLIP)), [scene, animations]);
   useEffect(() => () => schwimmclip?.loesen(), [schwimmclip]);
 
-  useFrame((_, dt) => {
+  useSpielbild((_, dt) => {
     const rollgruppe = rollansicht.current;
     if (rollgruppe) {
       rollgruppe.position.set(0, 0, 0);
@@ -6598,7 +6602,7 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     window.addEventListener('wheel', rad, { passive: true });
     return () => { window.removeEventListener('keydown', taste); window.removeEventListener('wheel', rad); };
   }, []);
-  useFrame((_, dt) => {
+  useSpielbild((_, dt) => {
     const p = ziel.current?.position ?? new THREE.Vector3();
     const fokus = kampf?.current?.fokus ?? null;
     const kf = kampf?.current ?? null, rk = ruck.current;
@@ -7063,6 +7067,7 @@ export function RegionsSzene({
   useLayoutEffect(() => {
     if (angehalten && sprintAktiv) sprintAktiv.current = false;
   }, [angehalten, sprintAktiv]);
+  const bildablauf = useBildablauf(angehalten);
   const eigenerRef = useRef<THREE.Object3D>(null);
   /** Führt der Kampf gerade die Figur? `Kampfplatz` schreibt, `Spieler` liest. */
   const kampfSperre = useRef(false);
@@ -7400,12 +7405,13 @@ export function RegionsSzene({
       // ADR-0015: three r18x hat PCFSoftShadowMap entfernt (R3F-Vorgabe bei `true`) und fiel mit
       // Warnung auf PCFShadowMap zurück — die filtert jetzt selbst weich (Vogel-Disk). Ausdrücklich.
       shadows={qualitaet.schatten && !istAus('schatten') ? SCHATTENART : false}
-      frameloop={angehalten ? 'never' : 'always'}
+      frameloop={bildablauf.ablauf}
       dpr={LOOK_FELS_DICHTE !== null ? LOOK_FELS_DICHTE : [1, qualitaet.dpr]}
       camera={{ fov: 55, near: 0.2, far: KAMERA_FERN, position: [0, GROESSE.kameraHoehe, GROESSE.kameraAbstand] }}
       gl={{ antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance' }}
     >
       <Pausenuhr />
+      <Aufbauablauf fertig={bildablauf.fertig} />
       {BILDSTAPEL > 0 && <Stapelgrenze grenze={BILDSTAPEL} />}
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
         sonne: s.sonne, sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof,
@@ -7532,7 +7538,7 @@ function Lagerstellen({ stellen, nacht, hoeheAn, ziel }: {
   useEffect(() => () => lagerTon(Infinity, false), []);
   const lichter = useRef<(THREE.PointLight | null)[]>([]);
   const flammen = useRef<(THREE.Mesh | null)[]>([]);
-  useFrame(({ clock }) => {
+  useSpielbild(({ clock }) => {
     const t = clock.elapsedTime;
     const p = ziel.current?.position;
     lagerTon(p ? Math.min(...stellen.map(l => Math.hypot(l.x - p.x, l.z - p.z))) : Infinity, nacht);

@@ -256,6 +256,7 @@ owns: *.test.ts
 | `muldenhang.test.ts` | D755: Westhang der Felsmulde verbuscht, Mulde und Wege bleiben frei, gleicher Seed gleicher Hang. |
 | `bachplatz.test.ts` | D1081: Bett und Spiegel am Bachplatz, freie Plätze der Figuren, Lagen der Steine und des Zauns; D1082: Wasserkante endet im Ufer, nicht in der Luft; D1083: Bodennetz und Höhenfunktion stimmen neben dem Bett überein. |
 | `fundstelle.test.ts` | D1095: Fundtext wartet auf die ganze Landschaft, auch nach dem Laden eines Spielstands neben einem ungelesenen Fund und hinter der Blende beim Aufwachen. |
+| `spielbild.test.ts` | D1096: hinter einem Fenster stehen Spielzeit und Uhr, der Aufbau läuft weiter, danach ruht der Bildablauf. |
 | `ankunftsblende.test.ts` | D1084: Blende bleibt zu, solange Boden oder Aufsätze fehlen, hält Mindest- und Höchstzeit, ein zweiter Sprung beginnt von vorn. |
 | `feldblumen.test.ts` | D1085: Höhe, Netz und Dreieckszahl der sechs Wiesenblumen, gleicher Umriss in beiden Stufen. |
 | `wegsaum.test.ts` | D1086: Querprofil am Bach mit `?wegsaum=1`: Decke frei, Kante licht, Trittgras nach einem Meter fast geschlossen. |

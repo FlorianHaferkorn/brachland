@@ -1,6 +1,7 @@
 /** D1081: Steine, Durchlass, Zaunrest und Bewuchs am Bachplatz (`?stueck=1`). Die Lagen kommen aus `world/bachplatzbau.ts`. */
 import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
+import { SPIELPAUSE } from './spielbild.js';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { bohle, flachstein, steingrau } from '../world/bachsteg.js';
@@ -157,7 +158,7 @@ export function Bachplatz({ feld, platz, ziel }: { feld: HoehenFeld; platz: Plat
   useLayoutEffect(() => trittflaeche(feld).anmelden(tritt, true), [tritt, feld]);
   useEffect(() => entsorge, [entsorge]);
   useFrame((_, dt) => {
-    zeit.value += dt;
+    if (!SPIELPAUSE.an) zeit.value += dt;
     const p = ziel.current?.position;
     gruppe.visible = !p || Math.hypot(p.x + 64, p.z - 22) < WEIT;
   });

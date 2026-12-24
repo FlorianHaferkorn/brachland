@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { SPIELPAUSE } from './spielbild.js';
 import { useGLTF } from '@react-three/drei';
 import { KRAUTARTEN, KRAUT_NAH, KRAUT_WEIT, krautInZelle, type Krautpflanze, type Krautstandort } from '../world/hofkraut.js';
 import { mitDurchlicht } from '../world/ortlicht.js';
@@ -58,7 +59,7 @@ export function Hofkraut({ ort, ziel }: { ort: Krautstandort; ziel: React.RefObj
     p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), auf: new THREE.Vector3(0, 1, 0) }), []);
 
   useFrame(({ camera }, dt) => {
-    zeit.value += dt;
+    if (!SPIELPAUSE.an) zeit.value += dt;
     const mitte = ziel.current?.position, l = lauf.current;
     if (!mitte) return;
     if (l.ort !== ort || Math.hypot(l.x - mitte.x, l.z - mitte.z) >= NEU_AB) {
