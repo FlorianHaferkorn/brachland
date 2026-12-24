@@ -28,6 +28,7 @@ for (const [alt, neu, eigen] of [['public/figuren/held/held-clips.glb', 'public'
   pruefe(`${neu}: kein Netz und kein Bild doppelt`, !n.meshes?.length && !n.images?.length);
   const knoten = new Set(a.nodes.map(k => k.name)), fremd = n.nodes.filter(k => !knoten.has(k.name)).map(k => k.name);
   pruefe(`${neu}: gleiche Knoten wie die Vorgabe`, fremd.length === 0, fremd.join());
+  if (eigen.length) for (const c of ['Roll', 'Koerper_Rolle', 'Kampf_Rueckstoss', 'HitRecieve', 'Death']) pruefe(`${c} ist gebaut (D955)`, N.has(c));
   if (eigen.length) for (const c of Object.values(DECKUNGSCLIP)) pruefe(`${c} ist gebaut`, N.has(c));
 }
 {
