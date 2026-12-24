@@ -405,3 +405,9 @@ Felsen und Steine `rock_moss_set_01`, `rock_moss_set_02`; Moos `moss_01`; Pflanz
 - **Bewegungen der Magd** `assets/clips/magd-bach.json` (D921): BRACHLAND-Eigenbau, Schlüsselbilder von Hand gesetzt, kein Video und keine fremde Aufnahme als Quelle. `Koerper_Kosten` (D927) ist daraus mit `tools/kostenclip.mjs` gerechnet, ebenfalls ohne fremde Quelle. Die Haltung `Haltung_Eimer` in `held-clips.glb` (D924) ist das erste Bild daraus.
 - **Nutzungsrecht (ADR-0013 Punkt 5):** Laut Googles Nutzungsbedingungen (Fassung vom 30.07.2026, gelesen am 22.12.2026) beansprucht Google kein Eigentum an erzeugten Inhalten; eine Sperre für gewerbliche Nutzung steht dort nicht. Verboten sind, sie als von Menschen gemacht auszugeben und damit KI-Modelle zu entwickeln. Beides geschieht hier nicht: Diese Zeilen nennen die Herkunft, gelöst wird nur eine Kopfform. Die Richtlinie für generative KI ändert sich zum 05.01.2027 und ist dann neu zu lesen. Das ist eine eigene Lesart, keine Rechtsberatung.
 - **Keine wirkliche Person:** Der Auftrag an die Bild-KI verlangte eine frei erfundene Frau, die niemandem ähnelt. Eine Suche nach ähnlichen Gesichtern wurde nicht gemacht.
+
+## Schrift „Linie“ (D830)
+
+| Datei unter `public/` | Rolle | Urheber | Lizenz | Quelle |
+| --- | --- | --- | --- | --- |
+| `schrift/jost.woff2` | Schrift der Oberfläche hinter `?schrift=linie` | The Jost Project Authors (Owen Earl) | SIL OFL 1.1, Text in `schrift/jost-OFL.txt` | Google Fonts [`ofl/jost`](https://github.com/google/fonts/tree/main/ofl/jost), `Jost[wght].ttf`, nach WOFF2 gewandelt, 23.12.2026 |

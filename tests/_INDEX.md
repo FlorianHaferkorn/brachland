@@ -286,6 +286,7 @@ owns: *.test.ts
 | `enden.test.ts` | D801 · Schalter, Schwelle, beide Wege durch beide Regionen, Vollenden und Übernehmen nie zugleich, nie stehen alle Enden zu. |
 | `auftragsbestand.test.ts` | D804 · Jeder Tierauftrag gegen den echten Bestand beider Karten, Vorbedingungen ohne Kreis, Aufnahmebrücke. |
 | `ortsEingabe.test.ts` | D606 · Öffnen, Fokus, Belegung, Fundvorrang und Halten von Ortstasten mit simuliertem Pad. |
+| `eingabeart.test.ts` | D831 · Hinweise im Kampf folgen Pad oder Tastatur. |
 | `oental-saal.test.ts` | D606 · Wegbeschreibung, Zugang von der Zufahrt und Auftrag vor und nach der Rast prüfen. |
 | `wasserhimmel.test.ts` | D643 · Alle sechs Ansichten und alle Filterstufen mit aktuellem Licht, stabilen Ressourcen und Aufräumen. |
 | `wasserlot.test.ts` | D606 · Uferlinie, Sohlen- und Wattiefe in zwei Armen des Wehrbachs aus der Referenzgeometrie prüfen. |
