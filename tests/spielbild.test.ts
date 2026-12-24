@@ -1,6 +1,6 @@
 /** D1096: Hinter Figurwahl, Menü und Ortsfenster baut die Welt weiter, die Spielzeit steht. */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { PAUSENBILD } from '../src/spieler/pausenuhr.js';
 import { aufbauLaeuft, meldeAufbau, meldeFertig } from '../src/scenes/ladezeit.js';
@@ -42,6 +42,23 @@ test('Was sich bewegt oder etwas auslöst, hängt an der Spielzeit', () => {
     assert(spiel.has(n) && !bau.has(n), n);
   for (const f of ['Eimertraeger', 'Flussvater', 'Marionette']) assert.equal(haken(lies(f), 'useFrame').size, 0, f);
   assert.match(szene, /!onBegegnung \|\| SPIELPAUSE\.an/, 'keine Begegnung in den Stellbildern');
+});
+
+test('Der Weltkampf hängt an der Spielzeit; wer sonst den Zeitschritt von useFrame nimmt, ist hier begründet', () => {
+  const kampf = readFileSync('src/kampf/Kampfplatz.tsx', 'utf8');
+  assert(haken(kampf, 'useSpielbild').has('KampfplatzKern')); assert.equal(kampf.includes('useFrame'), false);
+  // Bau und Messung laufen weiter, Bachplatz und Hofkraut halten ihre Uhr selbst an, die Gesprächsbilder folgen nur der Lage.
+  const erlaubt = ['Aufbauablauf', 'Bachplatz', 'EzBaumProbe', 'Gespraechsbild', 'Gespraechskamera', 'Hofkraut', 'Messung', 'useSpielbild'];
+  const gefunden = new Set<string>();
+  for (const ordner of ['src/scenes', 'src/kampf', 'src/world', 'src/spieler', 'src/bewohner']) for (const d of readdirSync(ordner)) {
+    if (!/\.tsx?$/.test(d)) continue;
+    let name = '';
+    for (const z of readFileSync(`${ordner}/${d}`, 'utf8').split('\n')) {
+      name = /^(?:export )?(?:const (\w+) = memo\(function|(?:default )?function (\w+))/.exec(z)?.slice(1).find(Boolean) ?? name;
+      if (/\buseFrame\(\((?:\{[^}]*\}|\w+), *\w+/.test(z)) gefunden.add(name);
+    }
+  }
+  assert.deepEqual([...gefunden].filter(n => !erlaubt.includes(n)), []);
 });
 
 test('Bau, Vorläufe und Zeichnen laufen in der Pause weiter', () => {
