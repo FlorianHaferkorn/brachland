@@ -253,6 +253,8 @@ export const UFERLICHT_AN = suche.get('uferlicht') === '1';
 export const SONNENLAUF_AN = typeof location === 'undefined' || new URLSearchParams(location.search).get('sonnenlauf') !== '0';
 /** D758: Nebelmorgen am Morgen statt um 12:30 Uhr, dafür Mittag und Nachmittag. Von Flo freigegeben, Vorgabe an; `?mittag=0` und das alte Licht `?taglicht=0` zeigen vorher. */
 export const MITTAG_AN = TAGLICHT_AN && suche.get('mittag') !== '0';
+/** D1068: Mittags kommen Horizont, Dunst und Himmelslicht aus der Rechnung für klare Luft statt vom Goldnebel. Vorgabe aus (Bildregel); `?klarluft=1`. */
+export const KLARLUFT_AN = MITTAG_AN && suche.get('klarluft') === '1';
 /** D755: Haufenwolken mit Sonnenseite und Schattenbauch, Blau dazwischen. Vorgabe aus (Bildregel); `?haufenwolken=1`. */
 export const HAUFENWOLKEN_AN = suche.get('haufenwolken') === '1';
 /** D755: dichte, bewegte Kronen aus Zweigkarten statt 115 Büschelkarten je Baum. Vorgabe aus (Bildregel); `?kronendicht=1`. */
