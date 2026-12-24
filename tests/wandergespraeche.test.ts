@@ -9,8 +9,9 @@ import { Gespraech, Wanderfigur, type Gespraechsantwort, type Stationsbedingung 
 import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
 import { antworte, beginne, type Schritt } from '../src/bewohner/gespraech.js';
 import { pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
-import type { Augenblick } from '../src/bewohner/bedingungen.js';
-import { stationVon, type Weltstand } from '../src/spiel/wanderfiguren.js';
+import { alleGelten, type Augenblick } from '../src/bewohner/bedingungen.js';
+import { stationstext, stationVon, type Weltstand } from '../src/spiel/wanderfiguren.js';
+import { notizbuch } from '../src/spiel/notizbuch.js';
 
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 const FIGUREN = readdirSync('content/wanderfiguren').filter(f => f.endsWith('.json')).map(f => Wanderfigur.parse(lies(`content/wanderfiguren/${f}`)));
@@ -107,6 +108,37 @@ test('ist der Flussvater tot, redet an der ersten Station niemand mehr von ihm w
       assert.deepEqual(folge, vorher === LEER ? ['s1-leer', 's1-still', 's1-still'] : ['s1-still', 's1-still', 's1-still'], id);
     }
   }
+});
+
+test('D1110: das alte Ortsfenster und das Heft wissen es auch', () => {
+  const glatt = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const sieg: Weltstand = { ...LEER, regenten: ['flussvater'] };
+  for (const id of ['pegelwartin', 'zaehler']) {
+    const f = FIGUREN.find(x => x.id === id)!, s = f.stationen[0];
+    assert.deepEqual(stationstext(s, LEER), { text: s.text, danach: false });
+    assert.deepEqual(stationstext(s, sieg), { text: s.danach!.text, danach: true });
+    const gesagt = glatt(gespraech(id).knoten['s1-leer'].fassungen[0].zeilen.map(z => z.sagt ?? '').join(' '));
+    for (const [, zitat] of s.danach!.text.matchAll(/„([^“]+)“/g)) assert(gesagt.includes(glatt(zitat)), zitat);
+    // Wer vorher und nachher dort war, hat beides gehört; ein alter Stand kennt nur den ersten Satz.
+    const heft = (...orte: string[]) => notizbuch({ fragmente: [], auftraege: {}, orte: orte.map(o => `wanderfigur-${id}:${o}`) }, { figuren: FIGUREN, fragmente: [], orte: [], auftraege: [] });
+    assert.deepEqual(heft('0').map(n => n.text), [s.text]);
+    assert.deepEqual(heft('0n').map(n => n.text), [s.danach!.text]);
+    assert.deepEqual(heft('0', '0n', '0n').map(n => n.station), [{ figur: id, nummer: 0 }, { figur: id, nummer: 0, danach: true }]);
+    assert.deepEqual(heft('1n').map(n => n.text), [f.stationen[1].text], 'ohne `danach` bleibt es beim Satz der Station');
+  }
+});
+
+test('D1110: ist das Lager am Bruchweg geschlagen, kassiert der Vorarbeiter im Gespräch des Warts nicht mehr', () => {
+  const d = gespraech('wart'), sagt = (knoten: string, leer: boolean) => {
+    const a = augenblick(d, LEER, 0, [], { platz: undefined, lager: id => leer && id === 'lager-bruchweg' });
+    const k = d.knoten[knoten], f = k.fassungen.find(x => alleGelten(x.wenn, a))!;
+    return f.zeilen.map(z => z.sagt ?? '').join(' ');
+  };
+  assert.match(sagt('mauer', false), /sitzt jetzt am Bruchweg und kassiert/);
+  assert.match(sagt('nach-mauer-dose', false), /rückt sie nicht heraus/);
+  for (const k of ['mauer', 'nach-mauer-dose']) { assert.doesNotMatch(sagt(k, true), /kassiert|rückt sie nicht heraus/); assert.match(sagt(k, true), /Stange/); }
+  const [duebel] = lies('content/bewohner/steinbruch-wart.json').bemerkungen;
+  assert.deepEqual(duebel.wenn.at(-1), { art: 'nicht', b: { art: 'lager', lager: 'lager-bruchweg' } });
 });
 
 test('es spricht sich herum: Gruß an die Eizählerin, Nachricht an den Wirt', () => {

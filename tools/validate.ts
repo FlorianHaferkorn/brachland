@@ -94,7 +94,8 @@ console.log('\nGespräche und Bewohner:');
   // Das Stück liegt hinter einem Schalter, seine Kennungen gelten hier mit (D809).
   const st = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8')));
   const bestand: Bestand = {
-    begegnungen: new Set([st.wolf.id]), trinkende: new Set(st.eimer?.trinken.map(t => t.wer)),
+    begegnungen: new Set([st.wolf.id]),
+    lager: new Set([...readFileSync('src/main.tsx', 'utf8').match(/const WEGELAGER[\s\S]*?\n\];/)![0].matchAll(/id: '([^']+)'/g)].map(m => m[1])), trinkende: new Set(st.eimer?.trinken.map(t => t.wer)),
     orte: new Map(orte.map(o => [o.id, o])), auftraege: ids([...pruefeStill('content/auftraege'), st.auftrag]), fragmente: ids([...fragmente, ...st.fragmente]),
     regenten: ids(regenten), gegenstaende: ids(gegenstaende), gespraeche: new Map(gespraeche.map(g => [g.id, g])),
     merkerVon: id => {

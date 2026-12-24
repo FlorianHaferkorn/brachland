@@ -17,6 +17,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Ort } from '../data/schema.js';
+import { useBilderBereit } from '../scenes/bilderbereit.js';
 import { baueStube, type InnenArt } from '../world/stube.js';
 import { PALETTE } from '../world/palette.js';
 import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, legeGestaltAn } from '../spieler/held.js';
@@ -116,6 +117,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
   // Dieselbe leichte Gestalt wie draussen (D176) — wer drinnen steht, ist der von der Strasse.
   const g1 = useGLTF(wahl ? bewohnerNahPfad(wahl) ?? bewohnerPfad(wahl) : `/figuren/${figur}.glb`);
   const g2 = useGLTF(wahl ? HELD_CLIPS : `/figuren/${figur}.glb`);
+  useBilderBereit(g1.scene);
   const scene = useMemo(() => klonSkelett(g1.scene), [g1.scene]);
   const schuerze = useRef<ReturnType<typeof baueWirtSchuerze>>(null);
   const lid = useMemo(() => baueLidschlag(scene), [scene]); // Nur die feinen Fassungen haben Lider (D929).

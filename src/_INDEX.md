@@ -195,6 +195,9 @@ owns: *.ts, *.tsx
 | `world/stauwehrfelder.ts` | Gleicht GLB und Sichtregister ab. Zeichnet starre Stauwehr-Netze bei Teilsicht in räumlichen Feldern und bei Vollsicht in einem Aufruf. Waldholz und Schilf teilen ihre vorhandenen Positionen mit einem eigenen Index für die Sonnenkamera. |
 | `world/kachelgruppen.ts` | D311: stabile räumliche Geometriepuffer für Gelände, Häuser und Gärten. D328 kopiert Indizes und Attribute in Teilaufgaben und berechnet die Hüllkugel vor der Freigabe. Enge Hüllbox für starre Stauwehr-Netze in Farb- und Schattenpass. |
 | `world/kachelupload.ts` | D327: große Geometriepuffer für den gemeinsamen Kachelwechsel außerhalb des sichtbaren Bilds laden. |
+| `world/bildspeicher.ts` | D1109: Bilder nur dort halten, wo sie gebraucht werden. `ladeBild` teilt eine Bilddatei, `mitFreigabe` (GLB) und `nurAufDerKarte` (gerechnete Karten) geben Bildpunkte nach dem Hochladen frei, `holeBilder` bringt sie zurück. `?bildspeicher=0` zum Nachmessen. |
+| `world/ortsfreigabe.ts` | D1109, `?ortsfreigabe=1`, Vorgabe aus: Verlassene Bauwerke räumen ihre Texturen von der Grafikkarte und erscheinen bei der Rückkehr erst mit fertigen Bildern. |
+| `scenes/bilderbereit.ts` | D1109: Editor und Stube warten, bis freigegebene Bilder einer Figur wieder entpackt sind. |
 | `world/hofboden.ts` | D307: gemeinsame CPU-/GLSL-Masken für unregelmäßige Hofränder und abgetretene freie Türvorfelder. |
 | `world/hofbodenkontakt.ts` | D307: einmaliges R8-Raster an ausgewählten Hauskanten mit ausgesparten Gebäudeinnenflächen. D342 nutzt denselben Rasterer mit Milbinger Maßen. |
 | `world/hofsockel.ts` | D307: geschlossene Sockel-/Kappenkörper mit kontinuierlich geländefolgenden Oberkanten. D336 variiert den Frostabtrag nach Nutzungszustand. D342 modelliert eingebettete Feldsteinfronten mit Gehrungen. |

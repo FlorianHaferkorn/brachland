@@ -1,6 +1,7 @@
 /** Niederliegende Bergkiefer am Rand der Hochrunstfilze (LfU, FFH 8138-372, Abb. 11). */
 import * as THREE from 'three';
 import { ladeRgba, leereKarte, setzeAlphaMips } from './alphamips.js';
+import { nurAufDerKarte } from './bildspeicher.js';
 import { baueWindMaterial } from './windmaterial.js';
 import { mulberry } from './props.js';
 
@@ -12,8 +13,10 @@ export function latschenNadelkarte(): THREE.DataTexture {
   if (!nadelkarte) {
     const karte = leereKarte();
     karte.colorSpace = THREE.SRGBColorSpace;
-    if (typeof document !== 'undefined') void ladeRgba('/material/latschenzweige.webp').then(({data,b,h}) =>
+    const lade = () => ladeRgba('/material/latschenzweige.webp').then(({data,b,h}) =>
       setzeAlphaMips(karte,data,b,h,{ schwelle: .30, atlas: [4,4], spiegelY: true, stufen: 8 }));
+    nurAufDerKarte(karte, lade);
+    if (typeof document !== 'undefined') void lade();
     nadelkarte = karte;
   }
   return nadelkarte;

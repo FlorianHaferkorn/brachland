@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { mitFreigabe } from './bildspeicher.js';
 import { mitRegionslicht } from './regionslicht.js';
 import { bereiteHofholzVor, verfeinereHofbaumaterial } from './hausmaterial.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMatrizen, type EfeuKarte } from './efeukarten.js';
@@ -172,7 +173,7 @@ export function ladeHofbauten(lagen: readonly HofbauLage[], ziel: THREE.Group, s
   let frei = false;
   const geladen: THREE.Object3D[] = [];
   const stoffmaterialien = new Set<THREE.Material>();
-  const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const lader = mitFreigabe(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
   for (const l of lagen) {
     // D637. Den kleinen Vorhang schon mit dem Haus anfordern. Wartet der Abruf auf die
     // fertige 3D-Szene, kann beim Aufbruch die Verbindung bereits weg sein.

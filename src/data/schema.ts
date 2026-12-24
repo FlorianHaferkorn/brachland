@@ -556,6 +556,8 @@ export const Wanderfigur = z.object({
     ort: z.tuple([z.number(), z.number()]),
     /** Wie bei Fundstücken bis 400 Zeichen (D918): eine Szene mit wörtlicher Rede braucht mehr als einen Satz. */
     text: z.string().max(400),
+    /** D1110: Was sie dort sagt, sobald `wenn` gilt. Ein Sieg über den Regenten versetzt sie erst mit dem Fundstück am Wehr. */
+    danach: z.object({ wenn: Stationsbedingung, text: z.string().max(400) }).strict().optional(),
     blick: z.number().optional(),
     /** Erst ab hier steht die Figur an dieser Station; vorher ist sie nirgends. */
     ab: Stationsbedingung.optional(),
@@ -716,6 +718,8 @@ const Einzelbedingung = z.discriminatedUnion('art', [
    */
   z.object({ art: z.literal('ausgang'), begegnung: z.string(),
     was: z.enum(['getoetet', 'gereinigt', 'gesehen', 'keiner']) }).strict(),
+  /** D1110: Hat man das Wegelager (`WEGELAGER` in `main.tsx`) schon einmal geschlagen? Wer später dort sitzt, ist jemand anderes. */
+  z.object({ art: z.literal('lager'), lager: z.string() }).strict(),
   /** D872: Der gereinigte Wolf des Stücks geht noch nach und ist nicht an seinem Platz. */
   z.object({ art: z.literal('wolfUnterwegs') }).strict(),
   /** Der volle Eimer aus der Mulde (D867). `leer`: noch da, aber zu wenig drin. */

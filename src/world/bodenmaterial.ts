@@ -21,6 +21,7 @@ import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { BACHPLATZ_AN, BODENLICHT_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
 import * as THREE from 'three';
 import { BAUWERKE } from './bauwerke.js';
+import { ladeBild } from './bildspeicher.js';
 import { auswaschungGlsl, abflussUhr } from './hausabfluss.js';
 import { HIMMEL_UNIFORM } from './windmaterial.js';
 import { hofTextur, kiesSchichten, hofUniforms, HOF_BODEN_PARS, HOF_BODEN_FARBE, HOF_BODEN_NORMAL } from './hofmaterial.js';
@@ -202,12 +203,11 @@ const DETAIL_AUS: boolean = (() => {
 
 function ladeScans(wiese: 'wiese' | 'grasnarbe'): void {
   if (DETAIL_AUS || typeof document === 'undefined') return;
-  const lader = new THREE.TextureLoader();
   for (const n of [wiese, 'waldboden', 'schutt', 'fels'] as const) {
     if (geladeneSchichten.has(n)) continue;
     geladeneSchichten.add(n);
     for (const art of ['farbe', 'normal'] as const)
-      lader.load(`/material/${n}-${art}.webp`, (t) => {
+      ladeBild(`/material/${n}-${art}.webp`, (t) => {
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.colorSpace = n === 'grasnarbe' && art === 'farbe' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         t.anisotropy = 8;

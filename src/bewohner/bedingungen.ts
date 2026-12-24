@@ -11,6 +11,8 @@ export interface Augenblick {
   auftrag: (id: string) => Auftragslage;
   /** D1106: Ist das Ziel schon erreicht, ob angenommen oder nicht? Fehlt es, gilt `erreicht` nie. */
   erreicht?: (id: string) => boolean;
+  /** D1110: Ist dieses Wegelager schon einmal geschlagen? Fehlt es, gilt `lager` nie. */
+  lager?: (id: string) => boolean;
   gedaechtnis: Bewohnergedaechtnis;
   /** Spieltage (`uhr.ts`), der Bruchteil ist die Tageszeit. */
   tag: number;
@@ -85,6 +87,7 @@ export function gilt(b: Bewohnerbedingung, a: Augenblick): boolean {
       const id = loese(a, 'begegnungen', b.begegnung);
       return id !== null && ausgangVon(a.welt, id) === b.was;
     }
+    case 'lager': return !!a.lager?.(b.lager);
     case 'wolfUnterwegs': return !!a.wolfUnterwegs;
     case 'wasser': return (a.wasser?.lage ?? 'keins') === b.lage;
     case 'getrunken': return !!a.wasser?.getrunken.includes(b.wer);

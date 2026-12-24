@@ -160,6 +160,13 @@
         {
           "art": "pause",
           "minTage": 1
+        },
+        {
+          "art": "nicht",
+          "b": {
+            "art": "lager",
+            "lager": "lager-bruchweg"
+          }
         }
       ],
       "zeilen": [

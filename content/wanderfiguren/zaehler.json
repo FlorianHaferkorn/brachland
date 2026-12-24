@@ -11,6 +11,7 @@
       "ort": [47.72614, 12.0947],
       "blick": -142,
       "text": "Er sitzt über dem Stau und legt Kiesel in eine Reihe, einen für jedes Tier, das heute sauber war. Es sind nicht viele. „Der da unten reinigt nur“, sagt er und schaut nicht auf. „Zählen Sie lieber nach, bevor Sie was machen.“",
+      "danach": { "wenn": { "art": "regent", "regent": "flussvater" }, "text": "Er sitzt über dem leeren Stau und hat keinen Kiesel in der Hand. „Ein Reh war da und ist wieder umgekehrt“, sagt er." },
       "bis": { "art": "finde", "fragment": "stauwehr" }
     },
     {

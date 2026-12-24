@@ -8,6 +8,7 @@ import { useGLTF } from '@react-three/drei';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ladeBild } from '../world/bildspeicher.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { bohle, flachstein, legeSteg, stegLagen, steingrau } from '../world/bachsteg.js';
 import { trittflaeche, trittnetz } from '../world/trittflaeche.js';
@@ -113,10 +114,9 @@ export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly 
     // D1080: Bohlen über den Bach auf dem Weg der Magd zum Schuppen.
     const tritt: THREE.BufferGeometry[] = [];
     if (am) {
-      const lader = new THREE.TextureLoader();
       const stoff = (name: string, farbe: string, relief: number) => {
         const [map, normalMap] = ['farbe', 'normal'].map(art => {
-          const t = lader.load(`/material/${name}-${art}.webp`);
+          const t = ladeBild(`/material/${name}-${art}.webp`);
           t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
           if (art === 'farbe') t.colorSpace = THREE.SRGBColorSpace;
           weg.push(t);
