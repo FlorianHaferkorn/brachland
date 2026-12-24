@@ -1417,7 +1417,7 @@ Prüfbilder (SwiftShader 640×360, Formprüfung, keine Look-Abnahme; gleiche Kam
 ## 11. D953: Bewegungen nach echten Aufnahmen, zweiter Anlauf (23.12.2026)
 
 Flo, 23.12.2026: „suche videos für alle bewegungen und mache es damit“, danach „finde mehr und bessere Videos oder nimm andere
-Spiele als Basis“. Alles liegt hinter `?videoclips=1` (Wolf zusätzlich `?tierfein=1`); die Vorgabe bleibt alt. Trefferzeiten und
+Spiele als Basis“. Seit D1246 (24.12.2026) ist es Vorgabe, `?videoclips=0` spielt die alten Clips (Wolf weiterhin nur mit `?tierfein=1`). Trefferzeiten und
 Clipdauern sind Kampfwerte und unverändert (`../../tests/videoclips.test.ts`). Aufnahmen liegen nur lokal, im Repo stehen die
 daraus abgelesenen Schlüsselposen (`../../tools/videoclips.json`).
 

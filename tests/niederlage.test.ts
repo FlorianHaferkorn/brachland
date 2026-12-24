@@ -11,8 +11,8 @@ import { findeLiegende, legeAufBoden } from '../src/figur/niederlage.js';
 
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const { scene, animations } = await lader.parseAsync(Uint8Array.from(readFileSync('public/figuren/held/held-clips.glb')).buffer, '');
-// D955: `DAZU=<glb>` legt die Clips nach Aufnahmen über die der Vorgabe, wie `?videoclips=1`.
-const DAZU = process.env.DAZU, neu = DAZU ? (await lader.parseAsync(Uint8Array.from(readFileSync(DAZU)).buffer, '')).animations : [];
+// D955: `DAZU=<glb>` legt Clips über die alten; Vorgabe sind die nach Aufnahmen, wie im Spiel (D1246). `DAZU=` prüft die alten.
+const DAZU = process.env.DAZU ?? 'public/figuren/held/held-clips-video.glb', neu = DAZU ? (await lader.parseAsync(Uint8Array.from(readFileSync(DAZU)).buffer, '')).animations : [];
 const clip = [...neu, ...animations].find(c => c.name === 'Death')!, mixer = new THREE.AnimationMixer(scene), tod = mixer.clipAction(clip);
 tod.setLoop(THREE.LoopOnce, 1); tod.clampWhenFinished = true; tod.play();
 const gruppe = new THREE.Group(), halter = new THREE.Group(); gruppe.add(halter); halter.add(scene);

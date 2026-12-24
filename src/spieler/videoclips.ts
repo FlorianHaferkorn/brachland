@@ -1,7 +1,7 @@
 import type { Kaempfer, Linie } from '../kampf/echtzeit.js';
 
-/** D953: `?videoclips=1` spielt die Bewegungen, die an echten Aufnahmen gemessen sind (Hiebe, Paraden, langer Stoss, Wolf). Vorgabe bleibt alt bis zu Flos Abnahme. */
-export const VIDEOCLIPS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('videoclips') === '1';
+/** D953: Bewegungen, die an echten Aufnahmen gemessen sind (Hiebe, Paraden, langer Stoss, Wolf), Vorgabe seit D1246; `?videoclips=0` spielt die alten. */
+export const VIDEOCLIPS = typeof location === 'undefined' || new URLSearchParams(location.search).get('videoclips') !== '0';
 
 /** Nur die geänderten Clips (`tools/clipauszug.mjs`), sie ersetzen die gleichnamigen der Vorgabe. */
 export const VIDEO_HELD = '/figuren/held/held-clips-video.glb', VIDEO_WOLF = '/creatures/k7-wolf-video.glb';

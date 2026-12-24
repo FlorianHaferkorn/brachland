@@ -127,6 +127,8 @@ export interface KampfWerte {
   kette?: Schlag[];
   /** D959: Mindestvorlauf der Folgeschläge, sobald sie ein eigenes Zeichen bekommen (`kampfbild.ts` `mitFolgeAnsage`). */
   folgeVorlauf?: number;
+  /** D1247: So lange (s) steht dieser Gegner nach einer Parade offen; ohne Angabe `PARADE_BETAEUBT`. Eine Wachlinie hat ihr eigenes `haken`. */
+  paradeOffen?: number;
   /** D791: Wachlinie — siehe `denkeWache`. */
   wache?: { ab: number; hinken: number; zusammenbruch: number; ablassen: number; linie: number; kreis: number; gang: number; takt: number; haken: number; lahmAb: number; aufbaeumen: Schlag };
   /** Lauftempo der KI in m/s; ohne Angabe `GEGNER_KI.tempo`. */
@@ -876,7 +878,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
       const dx = z.x - a.x, dz = z.z - a.z, d = Math.hypot(dx, dz) || 1;
       if (z.zeit <= PARADE) {
         // D791: Die Wachlinie lebt vom Takt — pariert hakt sie, und die Marke findet sie offen.
-        betaeube(a, a.werte.wache?.haken ?? PARADE_BETAEUBT);
+        betaeube(a, a.werte.wache?.haken ?? a.werte.paradeOffen ?? PARADE_BETAEUBT);
         if (a.werte.wache) a.gestellt = true;
         if (z.technik?.haltungNachParade) z.nachsatz = z.technik.nachParadeS ?? 2;
         if (z.element) z.ladung = Math.min(1, (z.ladung ?? 0) + LADUNG.parade);

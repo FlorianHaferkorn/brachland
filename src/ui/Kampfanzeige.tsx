@@ -12,6 +12,8 @@
  */
 import { useEffect, useRef } from 'react';
 import { PALETTE } from '../world/palette.js';
+import { Lebensbalken } from './Lebensbalken.js';
+import { LEBENSBALKEN, type Balkengegner } from './balkenlauf.js';
 import { eingabeart, kampfhinweis, markenhinweis } from './eingabeart.js';
 
 /** D417: die eine Signalfarbe (ADR-0018) — dieselbe wie die Zielmarke und die Marke am Unterarm (D383). */
@@ -25,6 +27,8 @@ export interface KampfStand {
   phase: string;
   ziel: { leben: number; lebenMax: number; haltung: number; haltungMax: number; phase: string;
     /** D909: Mensch oder Tier. Fehlt es, bleibt der Wundstrich aus. */ mensch?: boolean } | null;
+  /** D1245: Lebensbalken je Gegner, nur mit Schalter. */
+  gegnerbalken?: Balkengegner[];
   gegnerUebrig: number;
   gegnerGesamt: number;
   /** Phase@Abstand je Gegner — nur für `tools/mess/kampf.mjs`, steht als data-Attribut am Knoten. */
@@ -199,17 +203,18 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb }: {
         position: 'absolute', inset: 0, opacity: 0,
         background: 'radial-gradient(ellipse at center, transparent 55%, #7a1a12aa 100%)',
       }} />
+      {LEBENSBALKEN && <Lebensbalken stand={stand} wundAb={wundAb} />}
       {/* Ziel oben mittig */}
       <div ref={zielHuelle} style={{
         position: 'absolute', top: 'calc(env(safe-area-inset-top, 8px) + 54px)', left: '50%',
         transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', gap: 3,
         alignItems: 'center', opacity: 0, transition: 'opacity 200ms ease',
       }}>
-        <div style={{ position: 'relative' }}>
+        <div style={{ position: 'relative', display: LEBENSBALKEN ? 'none' : undefined }}>
           <div style={balken(220, 6)}><div ref={zielLeben} style={{ ...fuellung, background: '#a0654f' }} /></div>
           {wundAb !== undefined && <div ref={wundstrich} data-wund="" style={{ position: 'absolute', left: `${wundAb * 100}%`, top: -2, width: 2, height: 12, opacity: 0 }} />}
         </div>
-        <div style={balken(220, 3)}><div ref={zielHaltung} style={{ ...fuellung, background: '#b89a5a' }} /></div>
+        <div style={{ ...balken(220, 3), display: LEBENSBALKEN ? 'none' : undefined }}><div ref={zielHaltung} style={{ ...fuellung, background: '#b89a5a' }} /></div>
         {/* Linienraute (D174): grau gedeckt, rot kommt (gelb im Paradefenster), weisser Rand eigene Linie */}
         <div ref={raute} style={{ position: 'relative', width: 46, height: 46, marginTop: 4, opacity: 0 }}>
           {([['oben', 16, 0], ['rechts', 32, 16], ['unten', 16, 32], ['links', 0, 16]] as const).map(([n, x, y]) => (

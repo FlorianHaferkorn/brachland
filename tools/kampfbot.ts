@@ -24,7 +24,8 @@ import { linieFuer, type Linie,  PARADE,
   TRINKEN, neueFlasche, setzeTrinkenAn, neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
   type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte, type Kampftechnik,
 } from '../src/kampf/echtzeit.js';
-import { bisTreffer, mitFolgeAnsage } from '../src/kampf/kampfbild.js';
+import { GEGNERBILD } from '../src/figur/gegnerwerte.js';
+import { bisTreffer, mitFolgeAnsage, mitParadeLohn } from '../src/kampf/kampfbild.js';
 
 /**
  * D376: Wie der Bot mit der Marke umgeht. `immer`: jedes Tier reinigen, auch mitten im Rudel —
@@ -117,8 +118,12 @@ export type BotEreignis = { t: number } & (
  * (`tests/kampfbot.test.ts` hält das fest). Sie sind Spielweisen, keine Spielwerte.
  */
 export interface BotOptionen {
-  /** D959: Folgeschläge mit eigenem Ausholen (`folgeVorlauf`), wie im Spiel mit `?zeichen=1`. */
+  /** D959: Folgeschläge mit eigenem Ausholen (`folgeVorlauf`), wie im Spiel. */
   folgeAnsage?: boolean;
+  /** D1247: Nach einer Parade steht der Gegner so lange (s) offen, wie im Spiel mit Zeichen. */
+  paradeOffen?: number;
+  /** D957: Gegner mit festem Körper (`mitFestenKoerpern`), wie im Spiel. */
+  feste?: boolean;
   ereignis?: (e: BotEreignis) => void;
   /**
    * Nachsetzen nach der Rolle. Der Bot von D171 geht (4,5 m/s) und schlägt aus dem Stand; passt das nicht
@@ -205,6 +210,8 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
                       beobachte?: (e: Einschlag) => void, schadenFaktor = 1, element?: 'wasser' | 'stein', markenSpiel?: MarkenSpiel,
                       opt: BotOptionen = {}): Ergebnis {
   if (opt.folgeAnsage) aufstellung = aufstellung.map(mitFolgeAnsage);
+  if (opt.paradeOffen) aufstellung = aufstellung.map(g => mitParadeLohn(g, opt.paradeOffen!));
+  if (opt.feste) aufstellung = aufstellung.map(g => ({ ...g, koerperfest: true }));
   const z = zufall(saat);
   const s = vollstaendig(neuerKaempfer('s', SPIELERIN, 0, 0, 0));
   ruesteAus(s, waffe);
@@ -527,11 +534,13 @@ export function messe(kaempfe = 200, opt?: BotOptionen): Zeile[] {
 
 if (process.argv[1]?.endsWith('kampfbot.ts')) {
   const n = Number(process.argv[2] ?? 200);
+  // D1246: Gemessen wird wie im Spiel, mit Folgeansage, festen Körpern und 0,7 s nach der Parade; `parade45` ohne diese, `altbild` ganz ohne (`?zeichen=0&kampfbild=0`).
   // D407: `alt` misst mit dem Bot von D171 (geht nur, kein Laufangriff) — für den Vergleich davor/danach.
   const w = (process.argv[3] ?? '').split(',');
-  const opt: BotOptionen | undefined = !process.argv[3] ? undefined : w.includes('alt') ? BOT_D171
-    : { ...(w.includes('lauf') ? { nachsetzen: 'lauf' as const } : {}), ...(w.includes('abbruch') ? { abbruch: true } : {}),
-        ...(w.includes('schritt') ? { reichweite: 'schritt' as const } : {}), ...(w.includes('folge') ? { folgeAnsage: true } : {}) };
+  const bild: BotOptionen = w.includes('altbild') ? {} : { folgeAnsage: true, feste: true, ...(w.includes('parade45') ? {} : { paradeOffen: GEGNERBILD.zeichen.paradeOffen }) };
+  const opt: BotOptionen = w.includes('alt') ? BOT_D171
+    : { ...bild, ...(w.includes('lauf') ? { nachsetzen: 'lauf' as const } : {}), ...(w.includes('abbruch') ? { abbruch: true } : {}),
+        ...(w.includes('schritt') ? { reichweite: 'schritt' as const } : {}) };
   console.log(`Kampfbot — ${n} Kämpfe je Zeile, Start 8 m${process.argv[3] ? `, Bot: ${process.argv[3]}` : ''}`);
   console.log('Gegner           Waffe   Profil       Siege   Zeit bis Sieg   Schaden erlitten');
   for (const z of messe(n, opt)) {

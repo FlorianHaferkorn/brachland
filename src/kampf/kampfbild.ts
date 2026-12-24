@@ -1,18 +1,37 @@
 /**
- * D957 — Kampfbild (`?kampfbild=1`): Der Gegner sagt seinen Angriff mit Körper, Klinge und Ton an statt mit einer Farbfläche
+ * D957 — Kampfbild, Vorgabe seit D1246 (`?kampfbild=0` schaltet es ab): Der Gegner sagt seinen Angriff mit Körper, Klinge und Ton an statt mit einer Farbfläche
  * am Boden und einem leuchtenden Hemd; er umkreist mit der Hüfte in Laufrichtung, und Körper stehen nicht ineinander.
- * Vorgabe bleibt alt bis zu Flos Abnahme. Werte in `content/figurgegner.json` `kampfbild`. Rein, ohne three.js.
+ * Werte in `content/figurgegner.json` `kampfbild`. Rein, ohne three.js.
  */
-import type { Kaempfer, KampfWerte, Kampfwelt } from './echtzeit.js';
+import type { Kaempfer, KampfWerte, Kampfwelt, Linie } from './echtzeit.js';
 
-export const KAMPFBILD = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kampfbild') === '1';
+const url = (name: string): string | null => typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(name);
+export const KAMPFBILD = url('kampfbild') !== '0';
 
 /**
- * D958 — das Zeichen (`?zeichen=1`, in `?kampfbild=1` enthalten): Körper, Klinge, Ton und Linienraute sagen den Treffer immer im gleichen
+ * D958 — das Zeichen, Vorgabe seit D1246 (`?zeichen=0` schaltet es ab): Körper, Klinge, Ton und Linienraute sagen den Treffer immer im gleichen
  * Abstand an (`content/figurgegner.json` `zeichen.vor`). Das Gelb der Raute kam mit dem Paradefenster, 0,15 s vor dem Treffer; ein
  * Mensch reagiert in rund 0,25 s. Fenster, Schaden und Zeiten der Regel bleiben.
  */
-export const ZEICHEN = KAMPFBILD || (typeof location !== 'undefined' && new URLSearchParams(location.search).get('zeichen') === '1');
+export const ZEICHEN = url('zeichen') !== '0';
+/** D1244: dasselbe Zeichen bei den Regenten, `?regentenzeichen=1`. Vorgabe aus, bis Flo einen Film davon gesehen hat. */
+export const REGENTENZEICHEN = ZEICHEN && url('regentenzeichen') === '1';
+
+/** Bildebene: Kamerakoordinaten geteilt durch die Tiefe, y nach oben. */
+export interface Umriss { links: number; rechts: number; oben: number; unten: number; x: number; y: number }
+
+/**
+ * D1243 — wo der Keil steht und wohin er zeigt. Er steht auf der Seite des Angreifers, von der der Schlag kommt, und seine Spitze zeigt immer
+ * auf die Spielfigur. Läge er auf ihr, weicht er nach oben aus (beim Schlag von unten zur Seite des Angreifers), nie auf die andere Seite des
+ * Angreifers: Dort würde er die falsche Linie ansagen. Ohne Linie (Regenten) steht er genau bei `a`. `war` = er ist in diesem Angriff schon ausgewichen und bleibt dort, statt zu springen.
+ */
+export function keilLage(linie: Linie | undefined, a: { x: number; y: number; quer: number; hoch: number; groesse: number }, f: Umriss, war = false): { x: number; y: number; winkel: number; weicht: boolean } {
+  let x = a.x + (linie === 'rechts' ? a.quer : linie === 'links' ? -a.quer : 0), y = a.y + (linie === 'oben' ? a.hoch : linie === 'unten' ? -a.hoch : 0);
+  const r = a.groesse, weicht = war || (x + r > f.links && x - r < f.rechts && y + r > f.unten && y - r < f.oben);
+  if (weicht && linie === 'unten') x = a.x >= f.x ? Math.max(x, f.rechts + r) : Math.min(x, f.links - r);
+  else if (weicht) y = Math.max(y, f.oben + r);
+  return { x, y, winkel: Math.atan2(f.y - y, f.x - x), weicht };
+}
 
 /** Sekunden bis zum nächsten Treffer dieses Gegners, über Schwung und Erholung hinweg, wenn ein Folgeschlag aussteht; sonst `Infinity`. */
 export function bisTreffer(g: Pick<Kaempfer, 'phase' | 'zeit' | 'schlag' | 'folge'>): number {
@@ -32,7 +51,7 @@ export function zeichenSpannung(zeit: number, vorlauf: number, w: { vor: number;
   return w.vorher * weich(zeit / Math.max(1e-6, ab || w.dauer)) + (1 - w.vorher) * weich((zeit - ab) / w.dauer);
 }
 
-/** Einstellung „Schlagfläche am Boden“; sie steht nur mit `?kampfbild=1` im Menü, ohne den Schalter ist die Fläche immer da. */
+/** Einstellung „Schlagfläche am Boden“; mit `?kampfbild=0` steht sie nicht im Menü, dann ist die Fläche immer da. */
 export const SCHLAGFLAECHE = 'schlagflaeche';
 
 /** Clip der erhobenen Hände für den, der aufgibt und zurückweicht (`tools/videoclips.json`); das Knien bleibt `Koerper_Aufgabe`. */
@@ -73,6 +92,9 @@ export function mitFolgeAnsage(w: KampfWerte): KampfWerte {
   const v = w.folgeVorlauf;
   return v === undefined || !w.kette ? w : { ...w, kette: w.kette.map(s => ({ ...s, vorlauf: Math.max(v, s.vorlauf) })) };
 }
+
+/** D1247: Nach einer Parade steht der Gegner `offen` s offen (`content/figurgegner.json` `zeichen.paradeOffen`). Die Regenten bleiben bei `PARADE_BETAEUBT`. */
+export const mitParadeLohn = (w: KampfWerte, offen: number): KampfWerte => ({ ...w, paradeOffen: offen });
 
 /** Alle Gegner dieser Welt bekommen einen festen Körper (Regel `trenneKoerper`, D794). */
 export function mitFestenKoerpern(w: Kampfwelt): Kampfwelt {

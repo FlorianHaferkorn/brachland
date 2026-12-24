@@ -55,7 +55,7 @@ function pruefe(name: string, ok: boolean, hinweis = '') {
 }
 const DATEI = process.env.GLB ?? 'public/figuren/held/held-clips.glb';
 const FREMD = !!process.env.GLB;          // eine andere Datei: nur messen, was sie trägt
-const DAZU = process.env.DAZU;            // D953: Clips dieser Datei ersetzen die gleichnamigen, wie `spieler/videoclips.ts`
+const DAZU = process.env.DAZU ?? 'public/figuren/held/held-clips-video.glb';            // D953: Clips dieser Datei ersetzen die gleichnamigen, wie `spieler/videoclips.ts`
 const BERICHT = !!process.env.BERICHT;
 
 const marken = Clipmarken.parse(JSON.parse(readFileSync('content/clipmarken.json', 'utf8')));

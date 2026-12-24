@@ -201,6 +201,8 @@ export function gierNachlauf(rest: number, delta: number, dt: number): number {
 export const SCHULTER_NAH = 0.85, SCHULTER_BREIT = 2.2;
 /** So weit (m) soll das Ziel in der Tiefe der Figur neben ihrer Mitte liegen — im Bild geprüft: 0,45 m liessen den Wolf halb verdeckt. */
 export const SCHULTER_FREI = 0.6;
+/** D1243, im Kampfbild: weiter hinaus. Gerechnet verdeckt die eigene Figur den Wolf auf 1,6 m zu 6 statt 19 %, auf 1,2 m zu 19 statt 36 %; die Sicht wird bis 7° schräger. */
+export const SCHULTER_KLAR = { frei: 0.9, breit: 3 } as const;
 
 /**
  * D790: Wie weit die Zielkamera seitlich versetzt steht. Die Sehlinie zum Ziel läuft in der Tiefe der Figur um
