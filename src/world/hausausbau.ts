@@ -76,6 +76,28 @@ export function fluegeltiefe(p: readonly (readonly [number, number])[]): number 
 type Punkt2 = readonly [number, number];
 const netze = new WeakMap<object, Map<string, Punkt2[]>>();
 const MASCHE = 40;
+/**
+ * D1088: Hausecke für den Efeu. `p` ist der geschlossene Umriss, `strasse` bewertet eine Wandnormale (1 zur Straße).
+ * Efeu wurzelt gern in Außenecken; die Tür braucht Abstand, und die Ecke soll man vom Weg aus sehen.
+ */
+export function efeuEcke(p: readonly (readonly [number, number])[], strasse: (nx: number, nz: number) => number,
+  tuerWand: number, saat: number): number {
+  const n = p.length - 1;
+  let beste = -1, wert = -Infinity;
+  for (let c = 0; c < n; c++) {
+    const a = p[(c + n - 1) % n], b = p[c], d = p[(c + 1) % n];
+    const x1 = b[0] - a[0], z1 = b[1] - a[1], x2 = d[0] - b[0], z2 = d[1] - b[1];
+    const l1 = Math.hypot(x1, z1), l2 = Math.hypot(x2, z2);
+    if (l1 < 3.2 || l2 < 3.2) continue;
+    if ((x2 * z1 - z2 * x1) / (l1 * l2) > -.5) continue;   // einspringend oder fast gerade
+    const s1 = strasse(z1 / l1, -x1 / l1), s2 = strasse(z2 / l2, -x2 / l2);
+    const tuer = (c === tuerWand || (c + n - 1) % n === tuerWand) ? .45 : 0;
+    const w = Math.max(s1, s2) + .35 * Math.min(s1, s2) - tuer + .25 * ((saat * (c + 3) * 7.31) % 1);
+    if (w > wert) { wert = w; beste = c; }
+  }
+  return beste;
+}
+
 /** Nächster Punkt des Wegenetzes im Umkreis von 40 m; Eingänge liegen dort, wo man ankommt. Das Netz wird je Welt einmal gebaut. */
 export function naechsteStrasse(wege: readonly { punkte: readonly Punkt2[] }[], zuWelt: (a: number, b: number) => Punkt2, x: number, z: number): Punkt2 | null {
   let netz = netze.get(wege);

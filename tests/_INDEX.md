@@ -253,6 +253,10 @@ owns: *.test.ts
 | `muldenhang.test.ts` | D755: Westhang der Felsmulde verbuscht, Mulde und Wege bleiben frei, gleicher Seed gleicher Hang. |
 | `bachplatz.test.ts` | D1081: Bett und Spiegel am Bachplatz, freie Plätze der Figuren, Lagen der Steine und des Zauns; D1082: Wasserkante endet im Ufer, nicht in der Luft; D1083: Bodennetz und Höhenfunktion stimmen neben dem Bett überein. |
 | `ankunftsblende.test.ts` | D1084: Blende bleibt zu, solange Boden oder Aufsätze fehlen, hält Mindest- und Höchstzeit, ein zweiter Sprung beginnt von vorn. |
+| `feldblumen.test.ts` | D1085: Höhe, Netz und Dreieckszahl der sechs Wiesenblumen, gleicher Umriss in beiden Stufen. |
+| `wegsaum.test.ts` | D1086: Querprofil am Bach mit `?wegsaum=1`: Decke frei, Kante licht, Trittgras nach einem Meter fast geschlossen. |
+| `flaechenbild.test.ts` | D1089–D1093: Behebungen sind Vorgabe, Dächer nie violett, Fichtennadel breiter als ein Bildpunkt, Gras auf Lichtungen geschlossen. |
+| `ruecklicht.test.ts` | D1087: Mischung zwischen Stützzeiten, Feld des Zielbilds bleibt, Felsmulde deckt den ganzen Tag ab. |
 | `bachsteg.test.ts` | D1080: Bohlen liegen über dem Gelände, flache Stufe, Netze geschlossen und nach außen. |
 | `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
 | `sonnenlauf.test.ts` | D758: Sonne läuft von Ost über Süd nach West, trifft das freigegebene Tageslicht um 0,39, Licht springt nur im Dunkeln. |
