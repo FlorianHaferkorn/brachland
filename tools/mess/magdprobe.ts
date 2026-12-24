@@ -243,6 +243,29 @@ const FAELLE: Record<string, () => Promise<void>> = {
     for (const [n, blick] of [['ganz', { weg: [0, .03, 1], ab: 2.6, fov: 40, tief: .5 }], ...PORTRAET.map(([n, weg]) => [n, { weg, ab: 1.3, fov: 25 }] as const)] as const) { await w.evaluate((b: unknown) => { (window as any).__stube = b; }, blick); await w.waitForTimeout(600); await w.locator('canvas').last().screenshot({ path: `${ziel}/tafel-wirt-${n}.png` }); }
     await b.close();
   },
+  /** D1221: Woher kommen die Lichtlinien an Lid und Ohr im Schatten? Dieselben Gesichter, je eine Lichtquelle abgeschaltet: Sonne, Umgebung, Glanz der Umgebung (volle Rauheit). */
+  async lichtlinien() {
+    const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); await s.waitForTimeout(6000);
+    for (const wer of ['held', 'alte']) {
+      await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(100);
+      for (const [n, weg] of PORTRAET) {
+        await blicke(s, { wer, kopf: true, weg, ab: .6, fov: 20 });
+        for (const art of ['jetzt', 'ohne-sonne', 'ohne-umgebung', 'ohne-glanz']) {
+          const was = await s.evaluate(([wer, art]: any) => {
+            const w = window as any, fest = (o: any, k: string) => { const alt = o[k]; Object.defineProperty(o, k, { get: () => 0, set() {}, configurable: true, enumerable: true }); w.__los.push(() => { delete o[k]; o[k] = alt; }); };
+            for (const f of w.__los ?? []) f(); w.__los = []; const liste: string[] = [];
+            if (art === 'ohne-sonne') w.__szene.traverse((o: any) => { if (o.isDirectionalLight) { fest(o, 'intensity'); liste.push(o.name || 'Sonne'); } });
+            if (art === 'ohne-umgebung') { fest(w.__szene, 'environmentIntensity'); w.__szene.traverse((o: any) => { if (o.isHemisphereLight || o.isAmbientLight || o.isLightProbe) { fest(o, 'intensity'); liste.push(o.type); } }); liste.push('Umgebung ' + !!w.__szene.environment); }
+            if (art === 'ohne-glanz') w.__figur(wer).traverse((o: any) => { if (o.name !== 'Kopf') return; const m = o.material, r = m.roughness, k = m.roughnessMap; m.roughness = 30; w.__los.push(() => { m.roughness = r; m.roughnessMap = k; }); liste.push(m.name + ' rau ' + r); });
+            return liste.join(', ');
+          }, [wer, art]);
+          await s.waitForTimeout(400); await s.screenshot({ path: `${ziel}/licht-${wer}-${n}-${art}.png` }); if (n === 'vorn') melde(wer, art, was);
+        }
+      }
+      await s.evaluate(() => { const w = window as any; for (const f of w.__los) f(); w.__los = []; w.__starr = null; }); await blicke(s, null);
+    }
+    await b.close();
+  },
   /** D934: Jede Form des Gesichts einzeln, voll ausgeschlagen, aus der Nähe. Gesetzt unmittelbar vor dem Zeichnen, sonst überschriebe sie der Lidschlag. */
   async mimik() {
     const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); await s.waitForTimeout(6000);

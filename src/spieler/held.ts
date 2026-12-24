@@ -60,7 +60,7 @@ const BEWOHNER_GESTALT: Record<string, { koerper: 'm' | 'w'; kleid: 'waldlaeufer
  * Haut und Haar stammen aus der Vorlage; `tools/fernfigur.mjs` backt dieselben Werte in die Fernstufe.
  */
 const FEINE_BEWOHNER: Partial<Record<string, { figur: string; datei: string; haut: number; haarfarbe: string }>> = {
-  'dorf-magd': { figur: 'magd', datei: 'w-magd', haut: .28, haarfarbe: '#38322c' },
+  'dorf-magd': { figur: 'magd', datei: 'w-magd', haut: .28, haarfarbe: '#252223' },
   'dorf-bursche': { figur: 'bursche', datei: 'm-bursche', haut: .28, haarfarbe: '#453b31' },
   'dorf-wirt': { figur: 'wirt', datei: 'm-wirt', haut: .28, haarfarbe: '#5e5146' },
   'dorf-alte': { figur: 'alte', datei: 'w-alte', haut: .28, haarfarbe: '#8d867a' },
