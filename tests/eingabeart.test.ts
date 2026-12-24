@@ -16,6 +16,7 @@ ab(); taste('Pad:X'); assert.equal(eingabeart(), 'tasten');
 const pad = kampfhinweis('pad');
 assert.doesNotMatch(pad, /\b(J|I|K|U|Q|E|V|C|Shift|RMT|Maus|Pfeile)\b/);
 for (const a of ['angriff_leicht', 'angriff_schwer', 'rolle', 'block', 'reinigen', 'zielen', 'waffe_tausch', 'trinken']) assert.ok(padTaste(a), a);
+assert.match(pad, /LB \+ rechter Stick Linie/);
 assert.equal(pad.split(' · ').some(t => t.startsWith(' ')), false);
 assert.match(kampfhinweis('tasten'), /^J leicht · I schwer/);
 assert.equal(markenhinweis('greifbar', 'pad'), 'X — greifen');
