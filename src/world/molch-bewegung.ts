@@ -1,5 +1,5 @@
 /** D763: Der Myzelmolch als Gelenktier und seine Zuordnung von Kampfphase zu Clip. */
-import { ShaderChunk, Vector3, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
+import { BufferAttribute, ShaderChunk, Vector3, type Mesh, type MeshStandardMaterial, type Object3D, type WebGLProgramParametersWithUniforms } from 'three';
 import type { Kaempfer } from '../kampf/echtzeit.js';
 import { TIERFEIN, baueGelenktier, type Gelenkart } from './gelenktier.js';
 
@@ -27,6 +27,52 @@ export const MOLCH_SCHWIMMT = { clip: 'Schwimmen', weite: .85, /** Ab dieser Was
 export const molchImWasser = (spiegel: number, grund: number, skala = 1): { schwimmt: boolean; hoehe: number } => {
   const schwimmt = spiegel - grund > MOLCH_SCHWIMMT.ab * skala; return { schwimmt, hoehe: schwimmt ? spiegel - MOLCH_SCHWIMMT.tiefgang * skala : grund };
 };
+/** Hängt einen Eingriff an das Programm eines Materials an; frühere Eingriffe laufen zuerst, der Schlüssel trägt alle Namen. */
+function greifEin(m: MeshStandardMaterial, name: string, tun: (s: WebGLProgramParametersWithUniforms) => void) {
+  const zuvor = m.onBeforeCompile, schluessel = m.customProgramCacheKey.call(m);
+  m.onBeforeCompile = function (s, r) { zuvor.call(this, s, r); tun(s); };
+  m.customProgramCacheKey = () => `${schluessel}|${name}`; m.needsUpdate = true;
+}
+/**
+ * D1008: Nasse Haut spiegelt den Himmel. Das Umgebungslicht des Spiels ist ein Halbkugellicht, und das gibt in three nur Streulicht: Schwarz bekam
+ * ausser dem Sonnenfleck keinen Glanz. Hier liest der Glanz dieselben beiden Farben, oben Himmel, unten Boden, in der Spiegelrichtung ab. Keine Karte, kein Durchgang.
+ */
+export function nasseHaut(vorlage: Object3D, staerke = 1) {
+  for (const n of ['Koerper', 'Augen', 'Befall']) {
+    const m = (vorlage.getObjectByName(n) as Mesh | undefined)?.material as MeshStandardMaterial | undefined; if (!m || m.userData.nass) continue; m.userData.nass = true;
+    greifEin(m, 'molch-nass' + staerke, s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#if NUM_HEMI_LIGHTS > 0
+  radiance += ${(staerke / Math.PI).toFixed(4)} * mix( hemisphereLights[ 0 ].groundColor, hemisphereLights[ 0 ].skyColor, smoothstep( - .3, .4, dot( reflect( - geometryViewDir, geometryNormal ), hemisphereLights[ 0 ].direction ) ) );
+#endif
+#include <lights_fragment_end>`); });
+  }
+}
+/**
+ * D1006: Am Saum sind die Häute fast klar. Zwischen den Adern scheint durch, was dahinter liegt, um so weniger, je flacher man hindurchsieht (längerer Weg
+ * in der Haut); Adern, Saumkante und Glanz bleiben stehen. `staerke` ist der Anteil, der senkrecht hindurchgeht. Ein einziger Durchgang: Die Dreiecke sind von innen nach
+ * aussen sortiert und schreiben Tiefe. Ebenso läuft der Mantel (`mantel`, D1007) am Rand in Fasern aus. Von links, wo der Befall sitzt, stimmt die Folge; von der anderen Seite fehlt hinter einer klaren Stelle die nächste Haut.
+ */
+export function klareHaeute(vorlage: Object3D, staerke = .5) {
+  const o = vorlage.getObjectByName('Befall') as Mesh | undefined, m = o?.material as MeshStandardMaterial | undefined, haut = m?.userData.haut as [number, number] | undefined, mantel = m?.userData.mantel as [number, number] | undefined;
+  if (!o || !m || !haut || !mantel || m.userData.klar) return; m.userData.klar = true;
+  const g = o.geometry, alt = g.index!.array, P = g.attributes.position, n = alt.length / 3, tief = Float32Array.from({ length: n }, (_, i) => P.getX(alt[i * 3]) + P.getX(alt[i * 3 + 1]) + P.getX(alt[i * 3 + 2]));
+  const folge = Uint32Array.from({ length: n }, (_, i) => i).sort((a, b) => tief[b] - tief[a]), neu = alt.slice(); folge.forEach((d, i) => { for (let k = 0; k < 3; k++) neu[i * 3 + k] = alt[d * 3 + k]; });
+  g.setIndex(new BufferAttribute(neu, 1)); m.transparent = true; m.depthWrite = true; m.forceSinglePass = true;
+  greifEin(m, 'molch-klar' + staerke, s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `{
+  float klarT = ( vMapUv.y - ${haut[0].toFixed(6)} ) / ${(haut[1] - haut[0]).toFixed(6)};
+  if ( klarT > 0. && klarT < 1. ) {
+    float klar = ${staerke.toFixed(3)} * smoothstep( .30, .80, klarT ) * ( 1. - smoothstep( .925, .95, klarT ) ) * ( 1. - smoothstep( .195, .26, sampledDiffuseColor.g ) );
+    float deckt = max( .1, 1. - pow( klar, 1. / max( .3, abs( dot( geometryNormal, geometryViewDir ) ) ) ) );
+    diffuseColor.a *= deckt; outgoingLight += totalSpecular * ( 1. / deckt - 1. );
+  }
+  // Der Mantel läuft am Rand in seine Fasern aus, statt als Kante auf der Haut zu enden.
+  float mantelT = ( vMapUv.y - ${mantel[0].toFixed(6)} ) / ${(mantel[1] - mantel[0]).toFixed(6)};
+  if ( mantelT > 0. && mantelT < 1. ) {
+    diffuseColor.a *= 1. - smoothstep( .60, .92, mantelT ) * ( 1. - smoothstep( .05, .14, sampledDiffuseColor.g ) * ( 1. - smoothstep( .88, .99, mantelT ) ) );
+    if ( diffuseColor.a < .03 ) discard;
+  }
+}
+#include <opaque_fragment>`); });
+}
 /**
  * D1005: Dünne Häute lassen Licht durch. Trifft die Sonne die abgewandte Seite, scheint ein Teil gelblich hindurch, am Saum mehr als an der
  * Wurzel; andere Häute und Häuser werfen weiter Schatten darauf. Kein zweiter Durchgang, je Lampe ein Skalarprodukt mehr. Wo in der Karte die
@@ -35,7 +81,7 @@ export const molchImWasser = (spiegel: number, grund: number, skala = 1): { schw
 export function haeuteDurchlicht(vorlage: Object3D, staerke = .8) {
   const m = (vorlage.getObjectByName('Befall') as Mesh | undefined)?.material as MeshStandardMaterial | undefined, haut = m?.userData.haut as [number, number] | undefined;
   if (!m || !haut || m.userData.durchlicht) return; m.userData.durchlicht = true;
-  m.onBeforeCompile = s => {
+  greifEin(m, 'molch-haut' + staerke, s => {
     s.uniforms.uHaut = { value: new Vector3(haut[0], haut[1], staerke) };
     // Der Versatz gegen Schattenflecken geht immer zur Sonne hin, sonst verschattet sich eine Haut auf der Rückseite selbst.
     s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', () => ShaderChunk.shadowmap_vertex.replace('vec4 shadowWorldPosition;', `vec4 shadowWorldPosition;
@@ -53,9 +99,10 @@ void hautlicht( const in IncidentLight licht, const in vec3 ort, const in vec3 n
 #define RE_Direct hautlicht`).replace('#include <lights_fragment_begin>', () => `float hautT = ( vMapUv.y - uHaut.x ) / ( uHaut.y - uHaut.x );
 if ( hautT > 0. && hautT < 1. ) hautFarbe = uHaut.z * smoothstep( .05, .8, hautT ) * mix( vec3( 1., .74, .34 ), vec3( 1., .92, .72 ), hautT );
 ` + ShaderChunk.lights_fragment_begin.replace('dot(geometryNormal, directLight.direction) > 0.0', 'hautFarbe.r > 0. || dot(geometryNormal, directLight.direction) > 0.0'));
-  };
-  m.customProgramCacheKey = () => 'molch-haut'; m.needsUpdate = true;
+  });
 }
+/** Alles, was die Haut des Molchs über das Standardmaterial hinaus braucht. Gedacht für das Feld `stoff` in `gelenktier.ts`, einmal je Vorlage vor dem ersten Bild. */
+export const molchStoff = (vorlage: Object3D, nass = 1, durch = .8, klar = .5) => { if (nass) nasseHaut(vorlage, nass); if (durch) haeuteDurchlicht(vorlage, durch); if (klar) klareHaeute(vorlage, klar); };
 export const MOLCH = TIERFEIN ? MOLCH_FEIN : MOLCH_ALT;
 export type Molchtat = 'Attack' | 'Idle_HitReact_Left' | 'Idle_HitReact_Right' | 'Death';
 /** Bilder des Angriffs in Anteilen: bis hier holt er aus, bis hier schnappt er zu (`CLIPS.Attack`). */

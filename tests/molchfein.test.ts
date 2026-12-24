@@ -2,11 +2,12 @@
  * D1000 ff.: Myzelmolch, feine Fassung. Gemessen wird am verformten Netz aus der Datei, nicht am Generator.
  * Jede Prüfung scheitert am Modell von D842; die gemeinsamen Anforderungen stehen in `tiergelenke.test.ts`.
  */
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AnimationMixer, Vector3, type SkinnedMesh } from 'three';
 import { lade } from './tierlader.js';
-import { MOLCH_FEIN, MOLCH_SCHWIMMT, baueMolch, haeuteDurchlicht, molchImWasser } from '../src/world/molch-bewegung.js';
+import { MOLCH_FEIN, MOLCH_SCHWIMMT, baueMolch, haeuteDurchlicht, molchImWasser, molchStoff } from '../src/world/molch-bewegung.js';
 
 const { scene, animations } = await lade('myzelmolch-fein');
 const netz = (n: string) => { const o = scene.getObjectByName(n) as SkinnedMesh | undefined; assert(o?.isSkinnedMesh, 'Netz fehlt: ' + n); return o; };
@@ -103,4 +104,45 @@ test('Durchlicht: Die Datei nennt die Häute, der Eingriff greift in die Lichtre
   const m = netz('Befall').material as unknown as { userData: { haut?: number[] }; onBeforeCompile: (s: object) => void }; assert.equal(m.userData.haut?.length, 2); haeuteDurchlicht(scene);
   const s = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <shadowmap_vertex>', fragmentShader: '#include <lights_physical_pars_fragment>\n#include <lights_fragment_begin>' }; m.onBeforeCompile(s);
   assert(s.uniforms.uHaut); assert.match(s.vertexShader, /shadowWorldNormal = - shadowWorldNormal/); assert.match(s.fragmentShader, /#define RE_Direct hautlicht/); assert.match(s.fragmentShader, /hautFarbe = uHaut/); assert.match(s.fragmentShader, /RE_Direct\( directLight/);
+});
+
+/** Farbe einer Karte aus der Datei, linear: Mittel über einen Kasten in UV. */
+async function karte(material: string) {
+  const { default: sharp } = await import('sharp'), roh = await readFile(process.env['myzelmolch-fein'] ?? new URL('../public/creatures/myzelmolch-fein.glb', import.meta.url)), n = roh.readUInt32LE(12), kopf = JSON.parse(roh.subarray(20, 20 + n).toString('utf8'));
+  const m = kopf.materials.find((x: { name: string }) => x.name === material), t = kopf.textures[m.pbrMetallicRoughness.baseColorTexture.index], bild = kopf.images[t.extensions?.EXT_texture_webp?.source ?? t.source], sicht = kopf.bufferViews[bild.bufferView], ab = 20 + n + 8 + (sicht.byteOffset ?? 0);
+  const { data, info } = await sharp(roh.subarray(ab, ab + sicht.byteLength)).removeAlpha().raw().toBuffer({ resolveWithObject: true }), lin = (v: number) => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return (u0: number, u1: number, v0: number, v1: number) => { const s = [0, 0, 0]; let z = 0; for (let y = Math.floor(v0 * info.height); y < v1 * info.height; y++) for (let x = Math.floor(u0 * info.width); x < u1 * info.width; x++, z++) for (let k = 0; k < 3; k++) s[k] += lin(data[(y * info.width + x) * 3 + k]); return s.map(v => v / z); };
+}
+
+test('Häute: am Ansatz graulila und gebündelt, zum Saum hell und kühl, der Saum dünn und ausgefranst', async () => {
+  const farbe = await karte('Befall'), [h0, h1] = (netz('Befall').material as unknown as { userData: { haut: [number, number] } }).userData.haut, v = (t: number) => h0 + (h1 - h0) * t;
+  const [ar, ag, ab] = farbe(.02, .16, v(.2), v(.8)), [sr, , sb] = farbe(.45, .95, v(.945), v(.99)), [fr, , fb] = farbe(.45, .95, v(.35), v(.85));
+  assert(ab > ag * 1.03 && ar > ag, `Ansatz ${[ar, ag, ab].map(x => x.toFixed(3)).join('/')}: nicht lila`); assert(sr > ar * 2.5, `Saum ${sr.toFixed(3)}, Ansatz ${ar.toFixed(3)}`);
+  // Die Sonne unter `klartag` verdoppelt Rot gegen Blau; im Zielbild liegt das Verhältnis am Saum bei 1,3.
+  assert(sr / sb < 1.15 && fr / fb < 1.6, `Rot gegen Blau: Saum ${(sr / sb).toFixed(2)}, Fläche ${(fr / fb).toFixed(2)}`);
+});
+
+test('Mantel: eine geschlossene Fläche in einer Lage, Kämme strahlen vom Ansatz aus', () => {
+  const B = netz('Befall'), g = B.geometry, m = (B.material as unknown as { userData: { mantel?: [number, number]; kern?: [number, number, number] } }).userData; assert(m.mantel && m.kern, 'Die Datei nennt den Mantel nicht'); const [f0, f1] = m.mantel, K = m.kern;
+  const U = g.attributes.uv, P = g.attributes.position, I = g.index!, T: number[][] = []; for (let t = 0; t < I.count; t += 3) { const e = [0, 1, 2].map(k => I.getX(t + k)); if (e.every(i => U.getY(i) > f0 - .002 && U.getY(i) < f1 + .002)) T.push(e.flatMap(i => [P.getY(i), P.getZ(i), P.getX(i)])); }
+  // Von links gesehen: Jeder Punkt der Umgebung wird genau einmal getroffen.
+  let zahl = 0, lagen = 0, offen = 0; const reliefs: number[][] = [];
+  for (const R of [.08, .14, .20]) { const kreis: number[] = []; for (let i = 0; i < 90; i++) { const w = -.5 + 4.2 * i / 89, y = K[1] + Math.sin(w) * R, z = K[2] + Math.cos(w) * R; let n = 0, x = 0;
+    for (const [ay, az, ax, by, bz, bx, cy, cz, cx] of T) { const F = (by - ay) * (cz - az) - (bz - az) * (cy - ay); if (Math.abs(F) < 1e-9) continue; const q = ((y - ay) * (cz - az) - (z - az) * (cy - ay)) / F, r = ((by - ay) * (z - az) - (bz - az) * (y - ay)) / F; if (q >= 0 && r >= 0 && q + r <= 1) { n++; x = ax + (bx - ax) * q + (cx - ax) * r; } }
+    zahl++; lagen += n; if (!n) offen++; else kreis.push(x); } reliefs.push(kreis); }
+  assert(offen <= zahl * .03, `${offen} von ${zahl} Stellen offen`); assert(lagen < zahl * 1.05, `${(lagen / zahl).toFixed(2)} Lagen`);
+  for (const k of reliefs.slice(1)) { let kaemme = 0; for (let i = 2; i < k.length - 2; i++) if (k[i] < k[i - 2] - .003 && k[i] < k[i + 2] - .003 && k[i] <= k[i - 1] && k[i] <= k[i + 1]) kaemme++; assert(kaemme >= 6, `${kaemme} Kämme`); }
+});
+
+test('Auge: fast schwarz und über den Umriss des Kopfes gewölbt', () => {
+  const A = netz('Augen'), C = A.geometry.attributes.color, a = ecken(A), K = ecken(netz('Koerper'), /^Kopf$/); let hell = 0; for (let i = 0; i < C.count; i++) hell = Math.max(hell, C.getX(i), C.getY(i), C.getZ(i)); assert(hell < .015, `hellste Stelle ${hell.toFixed(3)}`);
+  for (const s of [-1, 1]) { const e = a.filter(p => p.x * s > 0), mz = (spanne(e, 'z')[0] + spanne(e, 'z')[1]) / 2, my = (spanne(e, 'y')[0] + spanne(e, 'y')[1]) / 2, aussen = Math.max(...e.map(p => p.x * s)), haut = Math.max(...K.filter(p => p.x * s > 0 && Math.abs(p.z - mz) < .02 && Math.abs(p.y - my) < .03).map(p => p.x * s)); assert(aussen > haut + .008, `Auge ${aussen.toFixed(3)} m, Lid ${haut.toFixed(3)} m`); }
+});
+
+test('Stoff: Nasse Haut spiegelt den Himmel, klare Häute lassen durch, in einem Durchgang und von innen nach aussen', () => {
+  const B = netz('Befall'), g = B.geometry, satz = () => { const I = g.index!.array, l: string[] = []; for (let i = 0; i < I.length; i += 3) l.push([I[i], I[i + 1], I[i + 2]].join()); return l; }, zuvor = satz().sort(); molchStoff(scene); molchStoff(scene);
+  const m = B.material as unknown as { transparent: boolean; depthWrite: boolean; forceSinglePass: boolean; onBeforeCompile: (s: object) => void; customProgramCacheKey: () => string }; assert(m.transparent && m.depthWrite && m.forceSinglePass, 'nicht in einem Durchgang');
+  assert.deepEqual(satz().sort(), zuvor, 'Dreiecke verloren'); const P = g.attributes.position, tief = satz().map(d => d.split(',').reduce((s, i) => s + P.getX(+i), 0)); assert(tief.every((v, i) => !i || v <= tief[i - 1] + 1e-6), 'nicht von innen nach aussen');
+  const s = { uniforms: {}, vertexShader: '#include <shadowmap_vertex>', fragmentShader: '#include <lights_physical_pars_fragment>\n#include <lights_fragment_begin>\n#include <lights_fragment_end>\n#include <opaque_fragment>' }; m.onBeforeCompile(s);
+  assert.equal(s.fragmentShader.match(/hemisphereLights\[ 0 \]\.skyColor/g)?.length, 1, 'Himmel nicht genau einmal'); assert.match(s.fragmentShader, /diffuseColor\.a \*= deckt/); assert.match(s.fragmentShader, /#define RE_Direct hautlicht/); assert.match(m.customProgramCacheKey(), /haut.*klar|klar.*haut/);
 });
