@@ -617,7 +617,7 @@ test('K7-Wolf, D1047: Der Saum der Befallplatten ist gekräuselt und eingerissen
 test('K7-Wolf, D1052: Das befallene Tier ist unten verdreckt, das gereinigte sauber, jedes Tier für sich', async () => {
   const { beschmutze, schmutzAn } = await import('../src/world/fellschmutz.js'), { WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), { baueGelenktier } = await import('../src/world/gelenktier.js'), m = WOLF_K7_FEIN.schmutz!;
   assert(schmutzAn(m, .147, .04, -.64) > .85, 'Pfote'); assert(schmutzAn(m, .145, .14, -.5) > .2 && schmutzAn(m, .145, .14, -.5) < .8, 'Fessel im Übergang'); assert.equal(schmutzAn(m, .145, .30, -.5), 0, 'Lauf'); assert(schmutzAn(m, .02, .88, -1.135) > .3, 'Schnauze');
-  for (const [x, y, z] of [[0, 1.05, -.95], [.1, .8, -.75], [.14, .75, 0], [.08, .98, -1.05]]) assert.equal(schmutzAn(m, x, y, z), 0, 'Stirn, Kragen, Flanke und Wange bleiben wie sie sind');
+  for (const [x, y, z] of [[0, 1.05, -.95], [.1, .8, -.75], [.14, .75, 0], [.08, .98, -1.05]]) assert.equal(schmutzAn(m, x, y, z), 0, 'Stirn, Kragen, Flanke und Wange tragen keinen Schlamm');
   const quelle = await lade('k7-wolf-fein'); { const { ziehHaare } = await import('../src/world/haarzug.js'); ziehHaare(quelle.scene); }
   for (const n of m.netze) { const g = (quelle.scene.getObjectByName(n) as SkinnedMesh).geometry; g.computeBoundingBox(); const { min, max } = g.boundingBox!; assert(min.y > -.03 && min.y < .03 && max.y > 1.05 && max.y < 1.25 && min.z < -1.10 && min.z > -1.18, `${n}: Die Höhe im Schatter zählt in Metern der Bindehaltung`); }
   type Stoff = Material & { onBeforeCompile(s: unknown, r: unknown): void };
@@ -625,7 +625,7 @@ test('K7-Wolf, D1052: Das befallene Tier ist unten verdreckt, das gereinigte sau
   const a = baueGelenktier(WOLF_K7_FEIN, quelle as never, () => 0, true), b = baueGelenktier(WOLF_K7_FEIN, quelle as never, () => 0, false);
   for (const n of m.netze) {
     const x = regler(a.objekt, n), y = regler(b.objekt, n); assert.equal(x.uniforms.uSchmutz.value, 1, n); assert.equal(y.uniforms.uSchmutz.value, 0, n); assert.equal(x.schluessel, y.schluessel, 'ein Programm für alle'); assert(x.schluessel.includes('streulicht') && x.fragmentShader.includes('indirectDiffuse *= 2.400'), 'Licht im Pelz bleibt');
-    assert.equal(x.fragmentShader.split('vSchmutz * uSchmutz').length, 2); assert.equal(x.vertexShader.split('vSchmutz = clamp').length, 2);
+    assert.equal(x.fragmentShader.split('vSchmutz * uSchmutz').length, 2); assert.equal(x.vertexShader.split('vSchmutz = clamp').length, 2); assert.equal(x.vertexShader.split('vNass = ').length, 2); assert.equal(x.fragmentShader.split('vNass * uSchmutz').length, 2, 'Nässe geht mit dem Schlamm');
     for (const [, u, o] of x.vertexShader.matchAll(/smoothstep\((-?[\d.]+), (-?[\d.]+)/g)) assert(+u < +o, 'GLSL: untere Grenze zuerst');
   }
   for (const n of ['Befall', 'Glanz']) assert(!regler(a.objekt, n).uniforms.uSchmutz, n);
@@ -635,6 +635,15 @@ test('K7-Wolf, D1052: Das befallene Tier ist unten verdreckt, das gereinigte sau
   assert.equal(u.value, 0); assert(mitte > 10); a.setzeBefall(true); assert.equal(u.value, 1); a.loese(); b.loese();
   // Im Kampf hat jedes Tier schon eigenes Material: Es wird nicht noch einmal geklont, das Leuchten der Ansage hängt daran.
   const s0 = (quelle.scene.getObjectByName('Fell') as SkinnedMesh).material; beschmutze(quelle.scene, m, 1, false); assert.equal((quelle.scene.getObjectByName('Fell') as SkinnedMesh).material, s0);
+});
+
+test('K7-Wolf, D1056: Nasses Fell nur auf der Wundseite, der Rand läuft ungleich aus', async () => {
+  const { naesseAn } = await import('../src/world/fellschmutz.js'), { WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), m = WOLF_K7_FEIN.schmutz!.nass!;
+  assert(naesseAn(m, -.13, .72, -.35) > .95, 'Wunde'); assert(naesseAn(m, -.12, .80, -.62) > .5, 'Hals davor');
+  for (const [wo, x, y, z] of [['Stirn', 0, 1.05, -.95], ['Schnauze', -.02, .92, -1.1], ['Lauf', -.14, .30, -.5], ['Keule', -.12, .7, .35], ['gesunde Flanke', .14, .72, -.35]] as [string, number, number, number][]) assert.equal(naesseAn(m, x, y, z), 0, wo);
+  // Kein Ring: Rund um die Wunde liegt die Grenze (halb nass) verschieden weit draussen.
+  const weit: number[] = []; for (let i = 0; i < 60; i++) { const w = i / 60 * Math.PI * 2, y = Math.sin(w), z = Math.cos(w); let r = .2; for (; r < .6 && naesseAn({ ...m, bauch: [-2, -1] }, -.13, .72 + y * r, -.35 + z * r * m.streck) > .5; r += .004); weit.push(r); }
+  const mitte = weit.reduce((a, b) => a + b) / 60, streu = Math.sqrt(weit.reduce((a, b) => a + (b - mitte) ** 2, 0) / 60); assert(streu > .015 && Math.max(...weit) - Math.min(...weit) > .06, `Rand streut ${(streu * 100).toFixed(1)} cm, ${Math.min(...weit).toFixed(2)} bis ${Math.max(...weit).toFixed(2)} m`);
 });
 
 test('K7-Wolf, D1049: Die Ohren sind gross wie im Zielbild', async () => {
