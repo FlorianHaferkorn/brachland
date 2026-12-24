@@ -3020,6 +3020,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   }, [mixer, animations]);
   // G-137: Idle im Effekt starten, nicht im useMemo — siehe `SpielerFigur`.
   useEffect(() => {
+    // D1202: Das erste Bild kann vor diesem Effekt laufen. Sein Clip bliebe sonst mit vollem Gewicht unter allen späteren liegen.
+    mixer.stopAllAction();
     clips.idle.reset().play(); clips.aktiv = clips.idle;
     return () => { mixer.stopAllAction(); };
   }, [mixer, clips]);
