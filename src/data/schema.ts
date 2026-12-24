@@ -1707,7 +1707,7 @@ export const Figurgegner = z.object({
   abgang: z.object({ wendeGradJeS: z.number().positive().max(720), aufgabeHalten: sek(5), warum: z.string().min(1) }).strict(),
   sturz: z.object({ dauer: z.number().positive().max(2), prall: z.number().min(0).max(0.3), nach: z.number().positive().max(1), warum: z.string().min(1) }).strict(),
   /** D958: gleicher Abstand vom Zeichen zum Treffer bei jedem Angriff (`?zeichen=1`). */
-  zeichen: z.object({ vor: z.number().min(0.2).max(0.6), dauer: sek(0.3), vorher: z.number().min(0).max(0.8), warum: z.string().min(1) }).strict(),
+  zeichen: z.object({ vor: z.number().min(0.2).max(0.6), dauer: sek(0.3), vorher: z.number().min(0).max(0.8), tierMal: z.number().min(1).max(2.5), keil: z.number().min(0.05).max(0.4), keilAbstand: z.number().min(0).max(1), warum: z.string().min(1) }).strict(),
   /** D957: Ansage ohne Farbfläche (`?kampfbild=1`). */
   kampfbild: z.object({ spannen: z.number().min(0.2).max(0.9), reflex: z.number().min(0).max(4), reflexDauer: sek(0.5), huefteGrad: grad(80), huefteZeit: sek(1),
     rumpfMal: z.number().min(1).max(3), standTief: z.number().min(0).max(0.2), holtTief: z.number().min(0).max(0.25), tiefZeit: sek(1), warum: z.string().min(1) }).strict(),

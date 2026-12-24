@@ -140,7 +140,7 @@ interface RigCfg {
   /** Haltung im Stand (D184); ohne Angabe die der Klinge. */
   stand?: string;
   /** Mensch (D174): Clip je Linie, Scheitel/Durchzug in Clipsekunden, wie bei der Spielerin. */
-  linien?: Record<Linie, { clip: string; scheitel: number; durchzug: number }>;
+  linien?: Record<Linie, { clip: string; scheitel: number; durchzug: number; weit?: string }>;
   /** D458: Deckung der Waffe — kurz gehoben, wenn ein Hieb der Spielerin in die gedeckte Linie geht (nur Bild). */
   deckung?: string;
 }
@@ -164,8 +164,8 @@ const RIG: Partial<Record<GegnerArt, RigCfg>> = {
   // Spielerin rechts im Bild sieht, also die Linke des Angreifers — `Klinge_Hieb_B` holt nach links aus (`hand_r`
   // am Scheitel 22 cm links des Beckens, gemessen), `Klinge_Hieb_A` nach rechts. So lag es auch mit `Klinge_U_A/B`.
   wegelagerer: { datei: 'wanderer', ...hiebAus('Klinge_Hieb_A', 6, 9), angriff: 'Klinge_Hieb_A', deckung: 'Klinge_Block', linien: {
-    rechts: hiebAus('Klinge_Hieb_B', 6, 9),
-    links: hiebAus('Klinge_Hieb_A', 6, 9),
+    rechts: { ...hiebAus('Klinge_Hieb_B', 6, 9), weit: 'Gegner_Hieb_B' },
+    links: { ...hiebAus('Klinge_Hieb_A', 6, 9), weit: 'Gegner_Hieb_A' },
     oben: hiebAus('Klinge_Schwer', 14, 18),
     unten: hiebAus('Klinge_Stich', 9, 13),
   } },
@@ -1032,6 +1032,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       new THREE.MeshBasicMaterial({ color: '#cfe9f2' }));
     marke.visible = false;
     wurzel.add(marke);
+    // D1240: Mit dem Zeichen steht an der Seite des Angreifers, von der der Schlag kommt, ein kleiner Keil. Die Linienraute am Bildrand sieht niemand, der den Gegner ansieht.
+    const keil = new THREE.Mesh(new THREE.CircleGeometry(1, 3), new THREE.MeshBasicMaterial({ color: '#e0b050', transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    keil.visible = false; keil.renderOrder = 4;
+    wurzel.add(keil);
     // D417: Das Zeichen der Marke am Boden um das greifbare Tier — ein dünner Ring in der einen
     // Signalfarbe (`PALETTE.befall.signal`, dieselbe wie die Zielmarke), nicht am Tier selbst. Darin ein
     // Bogen für den Fortschritt der Reinigung (je 1/48 einmal gebaut, nicht je Bild).
@@ -1044,7 +1048,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // D190: Elementwirkung sichtbar (Tropfen / Staub, Ring am Boden).
     const spritzer = baueSpritzer();
     wurzel.add(spritzer.gruppe);
-    return { wurzel, puppen, schwung, marke, spritzer, ring, bogen };
+    return { wurzel, puppen, schwung, marke, keil, spritzer, ring, bogen };
     // `aufKey` statt `aufstellung`: Ein neues Feld mit demselben Inhalt soll den Platz nicht neu bauen.
   }, [leiber, rigs, aufKey, freiInWelt]);
 
@@ -1481,7 +1485,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const sw = zeichnung.schwung;
       sw.position.set(s.x, trittflaeche(feld).hoehe(s.x, s.z), s.z);
       sw.rotation.y = s.blick;
-      sw.material.opacity = kameraZustand.vorn || GALERIE ? 0 : s.phase === 'aktiv' ? 0.3 : s.phase === 'vorlauf' ? 0.12 : 0;
+      sw.material.opacity = kameraZustand.vorn || GALERIE || (KAMPFBILD && !einstellungen().wert(SCHLAGFLAECHE)) ? 0 : s.phase === 'aktiv' ? 0.3 : s.phase === 'vorlauf' ? 0.12 : 0;
       sw.visible = sw.material.opacity > 0;
       if (sw.visible) legeFaecher(sw.geometry, s.schlag, sw.position, s.blick, hoeheAn);
       const mk = zeichnung.marke;
@@ -1491,6 +1495,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         mk.position.set(zk.x, zk.y + zk.werte.hoehe + 0.45, zk.z);
         mk.rotation.y += dt * 2.5;
       }
+      if (ZEICHEN) zeigeKeil(zeichnung.keil, w.gegner, r3f.camera, kameraZustand.vorn || GALERIE || s.phase === 'gefallen');
       // D417: Zeichen der Marke. Ruhig: schwach, solange nur niedergerungen und nah; deutlicher, wenn ein
       // Druck jetzt greift; im Griff voll, mit dem Bogen des Fortschritts.
       const rk = lage?.kandidat ? w.gegner.find(g => g.id === lage.kandidat) : undefined;
@@ -1581,6 +1586,26 @@ function abgangWarten(pu: Puppe, g: Kaempfer, fein: boolean): number {
   return ABGANG.warten + (fein && pu.fein && g.ausgang === 'verschont' && RIG[pu.art]?.linien ? GEGNERBILD.abgang.aufgabeHalten : 0);
 }
 
+const keilRichtung = new THREE.Vector3();
+/** D1240: Der Keil am Angreifer, vom Zeichen bis zum Treffer, auf der Seite des Bildschirms, die auch die Linienraute zeigt. */
+function zeigeKeil(keil: THREE.Mesh, gegner: readonly Kaempfer[], kamera: THREE.Camera, aus: boolean): void {
+  const z = GEGNERBILD.zeichen, g = aus ? undefined : gegner.find(x => bisTreffer(x) <= z.vor);
+  const linie = g && (g.phase === 'vorlauf' ? g.schlagLinie : g.folge[0] && linieFuer(g, g.folge[0]));
+  keil.visible = !!g && !!linie;
+  if (!g || !linie) return;
+  const winkel = KEILWINKEL[linie], quer = Math.max(g.werte.radius, (g.werte.halbLaenge ?? 0) * 0.6) + z.keilAbstand;
+  keilRichtung.set(Math.cos(winkel) * quer, Math.sin(winkel) * (g.werte.hoehe / 2 + z.keilAbstand), 0).applyQuaternion(kamera.quaternion);
+  keil.position.set(g.x, g.y + g.werte.hoehe * 0.6, g.z).add(keilRichtung);
+  keil.quaternion.copy(kamera.quaternion); keil.rotateZ(winkel + Math.PI);
+  // Er springt gross auf und setzt sich, damit das Auge ihn auch am Rand bemerkt.
+  const seit = z.vor - bisTreffer(g);
+  keil.scale.setScalar(z.keil * (1 + 0.6 * Math.max(0, 1 - seit / 0.12)));
+}
+const KEILWINKEL: Record<Linie, number> = { rechts: 0, oben: Math.PI / 2, links: Math.PI, unten: -Math.PI / 2 };
+
+/** D957: Wer aufgibt, hält die Hände auch auf dem Knie oben; `Koerper_Aufgabe` allein breitet die Arme aus. */
+const haendeHoch = (F: PuppeFein): THREE.AnimationAction | null => (KAMPFBILD && F.teil(ERGEBEN, true)?.ober) || null;
+
 /** D957: Der Stahl einer Waffe als eigenes Material, damit nur ihre Klinge aufblitzt und nicht jede gleiche im Bild. */
 function eigenerStahl(waffe: THREE.Object3D): THREE.MeshStandardMaterial[] {
   const stahl: THREE.MeshStandardMaterial[] = [];
@@ -1639,7 +1664,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   const mitRig = fein && !!pu.fein, vierRig = mitRig && !RIG[pu.art]?.linien, menschRig = mitRig && !vierRig;
   const zu = leereZusatz(pu.zusatz);
   const profil = fein ? ansageProfil(bauplan(pu.art)) : null;
-  const staerke = profil && s !== g.werte.schlag && !eigeneAnsage ? profil.ketteAnteil : 1;
+  const staerke = (profil && s !== g.werte.schlag && !eigeneAnsage ? profil.ketteAnteil : 1) * (ZEICHEN && vierRig ? GEGNERBILD.zeichen.tierMal : 1);
 
   // Bogen und Glühen zeigen die Regel; der Körper darunter läuft bei Tieren auf der Zeichenzeit `kp` (D787).
   // D957: Mit `?kampfbild=1` sagt das der Körper; Fläche und Glühen bleiben aus.
@@ -1743,7 +1768,8 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     // Taumeln (D169): Blau allein ging bei Tag unter. Jetzt schwankt der Körper sichtbar, und drei
     // Rauten kreisen über dem Kopf — das liest man auf jedem Untergrund und in jeder Stimmung.
     const t = g.zeit;
-    m.emissive.copy(FARBE.taumeln).multiplyScalar(0.35);
+    // D957: Mit `?kampfbild=1` sagen es Taumeln und die drei Rauten, kein leuchtendes Hemd.
+    if (!stumm) m.emissive.copy(FARBE.taumeln).multiplyScalar(0.35);
     // D427: Nach einem Haltungsbruch schwingt das Taumeln mit der Wucht des brechenden Schlags aus
     // (`gewicht.ts` `reaktion().taumel`, Grad); ohne solchen Schlag (Parade, Wurf) 0,22 rad wie D169.
     const mitWucht = !!pu.reaktion && pu.reaktion.taumel > 0 && pu.reaktion.seit >= jetzt - t * 1000 - 300;
@@ -2060,7 +2086,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
     gier = pu.wende ?? g.blick; blick = false; tempo = pu.weg.v;
     if (geht) { unten = schleife(r.aktion('Walk')); rate = Math.max(0.3, pu.weg.v / F.schritt.tempo); schluessel = 'abgang'; dauer = ub.abgang; F.gleiten = 0; }
     else if (mensch && g.ausgang === 'verschont' && g.zeit <= abgangWarten(pu, g, true)) {
-      unten = einmal(r.aktion('Koerper_Aufgabe')) ?? r.aktion('Idle'); schluessel = 'aufgabe'; dauer = ub.aufgabe;
+      unten = einmal(r.aktion('Koerper_Aufgabe')) ?? r.aktion('Idle'); oben = haendeHoch(F); schluessel = 'aufgabe'; dauer = ub.aufgabe;
     } else { unten = schleife(r.aktion('Idle')); schluessel = 'ruhe'; dauer = ub.abgang; steht = true; }
   } else if (g.phase === 'gefallen') {
     unten = einmal(r.aktion('Death') ?? r.aktion('Kampf_Taumeln')); schluessel = 'tod'; dauer = ub.tod;
@@ -2068,7 +2094,9 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
   } else if (g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'erholung') {
     // Mensch (D174): der Clip der Linie, aus der er schlägt.
     const c = (g.schlagLinie && cfg.linien?.[g.schlagLinie]) || { clip: cfg.angriff, scheitel: cfg.scheitel, durchzug: cfg.durchzug };
-    unten = einmal(r.aktion(c.clip)); schluessel = `hieb:${c.clip}`; dauer = ub.angriff;
+    // D1241: Aus der Spielkamera liest man die weite Fassung am Umriss (Ellbogen aussen, Gewicht hinten, Schritt in den Schlag).
+    const weit = KAMPFBILD && 'weit' in c && c.weit ? r.aktion(c.weit) : null;
+    unten = einmal(weit ?? r.aktion(c.clip)); schluessel = `hieb:${weit ? 'weit:' : ''}${c.clip}`; dauer = ub.angriff;
     if (unten) {
       const d = unten.getClip().duration, folge = s !== g.werte.schlag;
       if (mensch) {
@@ -2097,7 +2125,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
     legeWaffeAb(pu, hoeheAn);
     const auf = (KAMPFBILD && F.teil(ERGEBEN, true)) || F.teil('Koerper_Aufgabe', true);
     if (v >= 0.15 && auf) { unten = gehe(v, true); oben = auf.ober; schluessel = 'aufgabe+gang'; }
-    else { unten = einmal(r.aktion('Koerper_Aufgabe')) ?? r.aktion('Idle'); schluessel = 'aufgabe'; steht = true; }
+    else { unten = einmal(r.aktion('Koerper_Aufgabe')) ?? r.aktion('Idle'); oben = haendeHoch(F); schluessel = 'aufgabe'; steht = true; }
     dauer = ub.aufgabe;
   } else if (jetzt - pu.blitz < 450) {
     unten = einmal(r.aktion(`Idle_HitReact_${pu.seite}`) ?? r.aktion('HitRecieve') ?? r.aktion('Kampf_Rueckstoss'), false);

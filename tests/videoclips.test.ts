@@ -9,10 +9,16 @@ const ich = { x: 0, z: 0 };
 const g = (phase: string, z: number, schlagLinie?: string, mensch = false) => ({ phase, x: 0, z, schlagLinie, werte: { mensch: mensch ? {} : undefined } }) as never;
 pruefe('Biss: tiefe Parade', deckungsart(ich, [g('vorlauf', -2)]) === 'tief');
 pruefe('Aufbäumen von oben: hohe Parade', deckungsart(ich, [g('aktiv', -2, 'oben')]) === 'hoch');
-pruefe('Mensch von oben und von seiner Rechten: hoch', (['oben', 'rechts'] as const).every(l => deckungsart(ich, [g('vorlauf', -2, l, true)]) === 'hoch'));
-pruefe('Mensch von seiner Linken: rechts', deckungsart(ich, [g('vorlauf', -2, 'links', true)]) === 'rechts');
+pruefe('Mensch von oben und von links im Bild: hoch', (['oben', 'links'] as const).every(l => deckungsart(ich, [g('vorlauf', -2, l, true)]) === 'hoch'));
+pruefe('Mensch von rechts im Bild: rechts', deckungsart(ich, [g('vorlauf', -2, 'rechts', true)]) === 'rechts');
+{
+  const w = (linie: 'oben' | 'unten' | 'links' | 'rechts') => ({ ...ich, linie });
+  pruefe('Gewählte Linie geht vor der des Angriffs, auch wenn sie falsch ist (D832)', deckungsart(w('rechts'), [g('vorlauf', -2, 'links', true)]) === 'rechts' && deckungsart(w('unten'), [g('vorlauf', -2, 'oben', true)]) === 'tief');
+  pruefe('Gewählte Linie wechselt das Bild auch ohne Angriff und ohne Gegner', deckungsart(w('links'), [g('bereit', -2, undefined, true)], 'rechts') === 'hoch' && deckungsart(w('rechts'), [], 'hoch') === 'rechts');
+  pruefe('Gegen Tiere bleibt sie tief, ausser nach oben', deckungsart(w('rechts'), [g('vorlauf', -2, 'links')]) === 'tief' && deckungsart(w('oben'), [g('vorlauf', -2, 'links')]) === 'hoch');
+}
 pruefe('Mensch von unten: tief', deckungsart(ich, [g('vorlauf', -2, 'unten', true)]) === 'tief');
-pruefe('Wer ausholt, geht vor den Näheren', deckungsart(ich, [g('bereit', -1), g('vorlauf', -3, 'links', true)]) === 'rechts');
+pruefe('Wer ausholt, geht vor den Näheren', deckungsart(ich, [g('bereit', -1), g('vorlauf', -3, 'rechts', true)]) === 'rechts');
 pruefe('Ohne neuen Angriff bleibt die gezeigte Parade', deckungsart(ich, [g('erholung', -1)], 'rechts') === 'rechts');
 pruefe('Ein neuer Angriff wechselt sie', deckungsart(ich, [g('vorlauf', -1)], 'rechts') === 'tief');
 pruefe('Gefallene zählen nicht, ohne Gegner hoch', deckungsart(ich, [g('gefallen', -1)]) === 'hoch' && deckungsart(ich, []) === 'hoch');
@@ -20,7 +26,7 @@ pruefe('Gefallene zählen nicht, ohne Gegner hoch', deckungsart(ich, [g('gefalle
 type Gltf = { animations: { name: string; samplers: { input: number }[] }[]; accessors: { count: number; max?: number[] }[]; nodes: { name: string }[]; meshes?: unknown[]; images?: unknown[] };
 const lies = (p: string): Gltf => { const b = readFileSync(p); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')); };
 const dauern = (d: Gltf) => new Map(d.animations.map(a => [a.name, Math.max(...a.samplers.map(s => d.accessors[s.input].max![0]))]));
-for (const [alt, neu, eigen] of [['public/figuren/held/held-clips.glb', 'public' + VIDEO_HELD, ['Klinge_Parade_Tief', 'Klinge_Parade_Rechts', 'Koerper_Ergeben']], ['public/creatures/k7-wolf-fein.glb', 'public' + VIDEO_WOLF, []]] as const) {
+for (const [alt, neu, eigen] of [['public/figuren/held/held-clips.glb', 'public' + VIDEO_HELD, ['Klinge_Parade_Tief', 'Klinge_Parade_Rechts', 'Koerper_Ergeben', 'Gegner_Hieb_A', 'Gegner_Hieb_B']], ['public/creatures/k7-wolf-fein.glb', 'public' + VIDEO_WOLF, []]] as const) {
   const a = lies(alt), n = lies(neu), A = dauern(a), N = dauern(n);
   const fehlt = [...N].filter(([k, d]) => !(eigen as readonly string[]).includes(k) && !(Math.abs((A.get(k) ?? -1) - d) < .003)).map(([k, d]) => `${k} ${A.get(k)?.toFixed(3)}/${d.toFixed(3)}`);
   pruefe(`${neu}: ersetzt nur Clips der Vorgabe, gleiche Dauer (Trefferzeiten sind Kampfwerte)`, N.size > eigen.length && fehlt.length === 0, fehlt.join(', '));
