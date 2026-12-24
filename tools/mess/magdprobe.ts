@@ -17,7 +17,7 @@
  * tafel     alle fünf Figuren ganz, vorn und im Profil, gleiche Kamera, `klartag`; der Wirt in seiner Stube (D932)
  * mimik     jede Gesichtsform einzeln bei Magd, Alter, Bursche und Wirt (D934)
  * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
- * wirthaar  Haar des Wirts draussen (D1226): Portraits rundum in der Sonne und ohne sie, Gesprächsabstand, nah gegen fern; wirtstube: am Tresen; wirtfilm: Kopfdrehung und Wechsel nah/fern, wirtgang: Gehen als Film; wirtzeit: Bildzeit am Kopf. `--wirt=<pfad ohne -fein.glb>` ist die frühere Fassung
+ * wirthaar  Haar des Wirts draussen (D1226): Portraits rundum in der Sonne und ohne sie, Gesprächsabstand, nah gegen fern; wirtstube: am Tresen; wirtfilm: Kopfdrehung und Wechsel nah/fern, wirtgang: Gehen als Film; wirtzeit: Bildzeit am Kopf; wirtfarbe: Haar gegen Haut je Farbkanal. `--wirt=<pfad ohne -fein.glb>` ist die frühere Fassung
  * bildzeit  Brachgängerin, Magd und feiner Wolf zusammen im Bild, ohne Bildschirmtakt: ohne, mit, mit, ohne feine Magd. „Ohne“ sperrt nur ihre Datei
  */
 import { execFileSync } from 'node:child_process';
@@ -55,6 +55,8 @@ const GEGEN = process.argv.find(a => a.startsWith('--gegen='))?.slice(8);
 const MAGDALT = process.argv.find(a => a.startsWith('--magd='))?.slice(7); let magdalt = false;
 /** Frühere Fassung des Wirts (`--wirt=<pfad>` für `<pfad>-fein.glb` und `<pfad>-fern.glb`, D1226). */
 const WIRTALT = process.argv.find(a => a.startsWith('--wirt='))?.slice(7); let wirtalt = false;
+/** Textersatz im gebauten Spiel, siehe `wirtfarbe`. */
+let tausch: [string, string][] = [];
 async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promise<Page> {
   const kontext = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: server.ursprung, localStorage: [], indexedDB: [{ name: 'brachland', version: 1,
     stores: [{ name: 'spielstand', autoIncrement: false, indexes: [], records: S.map(key => ({ key, value: verpacke(s) })) }] }] }] } });
@@ -67,6 +69,7 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
   if (ersatz) { const pfad = ersatz; await kontext.route('**/w-waldlaeufer-fein.glb', (r: any) => r.fulfill({ path: pfad, contentType: 'model/gltf-binary' })); }
   if (magdalt) await kontext.route('**/w-magd-fein.glb', (r: any) => r.fulfill({ path: MAGDALT!, contentType: 'model/gltf-binary' }));
   if (wirtalt) for (const t of ['fein', 'fern']) await kontext.route(`**/m-wirt-${t}.glb`, (r: any) => r.fulfill({ path: `${WIRTALT}-${t}.glb`, contentType: 'model/gltf-binary' }));
+  if (tausch.length) await kontext.route('**/*.js', async (r: any) => { const a = await r.fetch(); let t = await a.text(); for (const [x, y] of tausch) if (t.includes(x)) { t = t.replaceAll(x, y); melde('getauscht', x.slice(0, 40)); } await r.fulfill({ response: a, body: t }); });
   if (ohneFein) await kontext.route('**/' + FEIN, (r: any) => r.abort());
   await seite.goto(server.ursprung + '/?' + zusatz.replace(/^&(.*)$/, '$1&') + SCHALTER /* Der erste Wert eines Schalters gilt. */, { waitUntil: 'domcontentloaded' });
   await spielbar(seite); await warteAufSpielszene(seite);
@@ -415,6 +418,24 @@ const FAELLE: Record<string, () => Promise<void>> = {
       await s.context().close();
     }
     wirtalt = false; await b.close();
+  },
+  /** Farbe des Haars gegen Stirn und Nacken je Kanal, in der Sonne und im Schatten. `--shader=name:alt=>neu&&alt2=>neu2¦name2:…` tauscht Text im gebauten Spiel, so lässt sich ein Anteil abschalten, ohne neu zu bauen (D1227). */
+  async wirtfarbe() {
+    const lin = (v: number) => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }, FELDER = { vorn: { haar: [390, 202, 110, 28], stirn: [390, 265, 110, 70] }, hinten: { haar: [320, 260, 260, 230], nacken: [400, 590, 110, 40] } } as const, b = await starte(false);
+    for (const v of ['jetzt', ...(process.argv.find(a => a.startsWith('--shader='))?.slice(9).split('¦') ?? [])]) {
+      const i = v.indexOf(':'), name = i < 0 ? v : v.slice(0, i); tausch = i < 0 ? [] : v.slice(i + 1).split('&&').map(t => t.split('=>') as [string, string]);
+      const s = await beimWirt(b); await leinwand(s); await s.waitForTimeout(2500); await s.evaluate(() => { (window as any).__starr = { wer: 'wirt' }; }); await s.waitForTimeout(100);
+      for (const licht of ['schatten', 'sonne']) {
+        if (licht === 'sonne') { await freiInDerSonne(s); await s.waitForTimeout(1200); } const m: Record<string, number[]> = {};
+        for (const [n, weg] of [['vorn', [0, 0, 1]], ['hinten', [0, .05, -1]]] as const) {
+          await blicke(s, { wer: 'wirt', kopf: true, weg, ab: 1.8, fov: 14 }); await s.waitForTimeout(400); const bild = await s.screenshot({ path: `${ziel}/farbe-${name}-${licht}-${n}.png`, clip: { x: 270, y: 0, width: 900, height: 900 } });
+          for (const [k, [left, top, width, height]] of Object.entries(FELDER[n]) as any) { const d = await sharp(bild).extract({ left, top, width, height }).removeAlpha().raw().toBuffer(), z = [0, 0, 0]; d.forEach((x, j) => { z[j % 3]! += lin(x); }); m[n + ' ' + k] = z.map(x => x / d.length * 3); }
+        }
+        for (const [k, haut] of [['vorn haar', 'vorn stirn'], ['hinten haar', 'hinten nacken']] as const) { const st = m[haut]!, h = m[k]!; melde(name.padEnd(12), licht.padEnd(9), k.padEnd(12), 'Haar', h.map(x => x.toFixed(3)).join(' '), 'R/B', (h[0]! / h[2]!).toFixed(2), 'je Haut', h.map((x, j) => (x / st[j]!).toFixed(2)).join(' ')); }
+      }
+      await s.context().close();
+    }
+    tausch = []; await b.close();
   },
   /** Am Tresen: Bild der Gesprächskamera, danach Kopf halb schräg. */
   async wirtstube() {

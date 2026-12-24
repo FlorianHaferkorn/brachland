@@ -287,13 +287,20 @@ const STRICHGLANZ = `#include <lights_physical_pars_fragment>
         float haarBand(const in vec3 t, const in vec3 h, const in float schaerfe) { float c = dot(t, h); return pow(max(0., 1. - c * c), schaerfe); }
         void haarlicht(const in IncidentLight licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus) {
           RE_Direct_Physical(licht, ort, n, blick, lack, stoff, aus);
+          float nl = dot(n, licht.direction);
+          aus.directDiffuse += licht.color * BRDF_Lambert(stoff.diffuseContribution) * (.46 * clamp((nl + .35) / 1.35, 0., 1.) - clamp(nl, 0., 1.));
           vec3 h = normalize(licht.direction + blick);
           float offen = clamp(dot(n, licht.direction) * .8 + .2, 0., 1.);
           vec3 band = vec3(.035) * haarBand(normalize(haarStrich + n * (haarVersatz - .07)), h, 50.) + stoff.diffuseContribution * .2 * haarBand(normalize(haarStrich + n * (haarVersatz + .12)), h, 12.);
           aus.directSpecular += licht.color * offen * haarHell * band;
         }
+        void haarstreuung(const in vec3 licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus) {
+          RE_IndirectDiffuse_Physical(licht * 1.4, ort, n, blick, lack, stoff, aus);
+        }
         #undef RE_Direct
-        #define RE_Direct haarlicht`;
+        #define RE_Direct haarlicht
+        #undef RE_IndirectDiffuse
+        #define RE_IndirectDiffuse haarstreuung`;
 function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, kleid: THREE.Vector2 | null = null, oberflaeche = false, haar = false, brauenton: THREE.Color | null = null): void {
   if (ton) {
     const u = (mat.userData.haut ??= { value: ton.clone() }) as { value: THREE.Color };
@@ -304,7 +311,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   const haut = !!ton;
   /** D1226: Nur das Strähnenbild `Haarfoto` läuft auf jeder Karte von der Wurzel zur Spitze (`tools/haarfoto.mjs`), dort glänzt das Haar entlang der Strähne. */
   const strich = haar && !!mat.alphaTest && mat.map?.name === 'Haarfoto';
-  const schluessel = haar ? (strich ? 'brachland-haar-strich-v1' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v9' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (strich ? 'brachland-haar-strich-v2' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v9' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {

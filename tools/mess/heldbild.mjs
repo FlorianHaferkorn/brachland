@@ -49,7 +49,7 @@ const { outputFiles } = await build({
       kopf: [[0, 1.60, -.02], [0, .02, -1.65], .40, 672, 848], profil: [[0, 1.58, .03], [1.65, 0, 0], .44, 682, 848],
       schraeg: [[0, 1.60, 0], [-.62, .03, -1.53], .40, 672, 848], drei: [[0, 1.60, 0], [-.9, .05, -1.3], .42, 700, 848], stand: [[0, .90, 0], [0, .1, -5], 1.95, 640, 1100],
       foto: [[0, 1.63, 0], [1.468, .05, -1.108], .40, 672, 848], links: [[0, 1.63, 0], [-1.468, .05, -1.108], .40, 672, 848], oben: [[0, 1.63, 0], [0, 1.5, -.9], .40, 672, 848], // foto: Schrägsicht wie die Profilvorlagen (53 Grad)
-      hinten: [[0, 1.60, -.02], [0, .02, 1.65], .40, 672, 848],
+      hinten: [[0, 1.60, -.02], [0, .02, 1.65], .40, 672, 848], hals: [[0, 1.3, 0], [0, .35, -1.6], .26, 900, 700], halsl: [[0, 1.3, 0], [-1, .3, -1.2], .26, 900, 700], halsr: [[0, 1.3, 0], [1, .3, -1.2], .26, 900, 700], // Halsausschnitt, 16 cm unter dem Kopf (D1227)
       ruecken: [[0, .90, 0], [0, .1, 5], 1.95, 640, 1100], seite: [[0, .90, 0], [5, .1, 0], 1.95, 640, 1100],
       halb: [[0, 1.25, 0], [-1.4, .2, -2.4], 1.0, 800, 800], schuh: [[0, .18, 0], [-.8, .35, -1.3], .5, 800, 600],
       hand: [[0, .8, 0], [-.45, .25, -1], .30, 800, 700], brust: [[0, 1.36, 0], [-.5, .1, -1.9], .62, 800, 800],
@@ -64,6 +64,7 @@ const { outputFiles } = await build({
       // Der Kopf wandert mit der Pose; die Kopfansichten folgen ihm.
       const m = new T.Vector3(...mitte);
       if (mitte[1] > 1.4) { const k = figur.getObjectByName('Head').getWorldPosition(new T.Vector3()); m.set(k.x, k.y + .075, k.z); }
+      if (name.startsWith('hals')) { const k = figur.getObjectByName('Head').getWorldPosition(new T.Vector3()); m.set(k.x, k.y - .1, k.z + .02); }
       if (name === 'hand') figur.getObjectByName('middle_01_r').getWorldPosition(m);
       kamera.position.copy(m).add(new T.Vector3(...weg)); kamera.lookAt(m);
       kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(hoehe / 2 / Math.hypot(...weg))); kamera.aspect = b / h;

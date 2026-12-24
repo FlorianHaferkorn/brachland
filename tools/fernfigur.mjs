@@ -43,7 +43,8 @@ const KLEID = wurzel.listNodes().find(n => n.getMesh() && /_Feet$/.test(n.getNam
 /** Bewohner (D929): Haarton nah gegen fern im Browserbild gemessen, Kartenhaar verschattet sich selbst; `aussen` = Stofflagen, die 3 mm vorrücken, damit beim Vereinfachen nichts durchsticht. */
 const FERNART = Object.entries({ bursche: { haar: .62, aussen: [4] }, wirt: { haar: .78, aussen: [3, 4] }, alte: { haar: 1.1, aussen: [0, 1] } }).find(([n]) => ein.includes(n))?.[1] ?? { haar: 1, aussen: [] };
 for (const name of ['Kopf', 'Haar_Long', KLEID]) {
-  const p = knoten(name).getMesh().listPrimitives()[0], a = s => p.getAttribute(s), pos = a('POSITION').getArray(), nor = a('NORMAL').getArray(), uv = a('TEXCOORD_0').getArray(), far = a('COLOR_0'), lage = a('_LAGE')?.getArray(), idx = p.getIndices().getArray(), t = p.getMaterial().getBaseColorTexture();
+  let p = knoten(name).getMesh().listPrimitives()[0], a = s => p.getAttribute(s), pos = a('POSITION').getArray(), nor = a('NORMAL').getArray(), uv = a('TEXCOORD_0').getArray(), far = a('COLOR_0'), lage = a('_LAGE')?.getArray(), idx = p.getIndices().getArray(), t = p.getMaterial().getBaseColorTexture();
+  if (name === 'Haar_Long') { let hoch = 0; for (let i = 1; i < pos.length; i += 3) hoch = Math.max(hoch, pos[i]); const braue = i => Math.abs(pos[3 * i]) < .06 && pos[3 * i + 2] < -.05 && pos[3 * i + 1] < hoch - .085, neu = []; for (let i = 0; i < idx.length; i += 3) if (!braue(idx[i])) neu.push(idx[i], idx[i + 1], idx[i + 2]); if (neu.length < idx.length) { console.log('Ohne Brauenhaare', (idx.length - neu.length) / 3); idx = Uint32Array.from(neu); p.getIndices().setArray(idx); } } // Die Braue zeichnet in der Ferne das Kopfbild; Karten wurden dort zu Lappen über den Augen (D1227).
   let lese; if (lage) { const [b, h] = t.getSize(), n = h / b, mittel = await bild(t, 1, n); lese = (u, v, l) => mittel(0, (Math.floor(l + .5) + .5) / n); } else lese = await bild(t, name === 'Kopf' ? 512 : 256, 512);
   const f = [];
   for (let i = 0; i < idx.length; i += 3) {
@@ -81,7 +82,9 @@ function inseln(name, nimm = () => true) {
   for (let i = 0; i < F.length; i += 3) { const k = wurz(F[i]); if (!teile.has(k)) teile.set(k, []); teile.get(k).push(F[i], F[i + 1], F[i + 2]); }
   return { q, eins, pos: Float32Array.from(pos), N, liste: [...teile.values()].filter(l => nimm(l, pos)).sort((a, b) => b.length - a.length) };
 }
-const fern = { pos: [], nor: [], far: [], gel: [], gew: [], idx: [] }, f4 = []; let leer = 0;
+/** D1227: Am umgeschlagenen Saum behält das Verringern mal die vordere, mal die hintere Lage. Ecken der hinteren zeigen in den Körper, nehmen dunkle Farbe von innen und standen als schwarze Flecken auf Hemd und Weste. Am Rumpf zeigt Stoff vom Körper weg. */
+const amRumpf = (o, arten) => !MAGD && arten[0] === KLEID && Math.abs(o[0]) < .17 && o[1] > 1, weg = (o, n) => n[0] * o[0] + n[1] * Math.max(0, o[1] - 1.3) + n[2] * (o[2] - .02), aussen = (o, n, arten) => amRumpf(o, arten) && weg(o, n) < 0 ? n.map(v => -v) : n;
+const fern = { pos: [], nor: [], far: [], gel: [], gew: [], idx: [] }, f4 = []; let leer = 0, gedreht = 0;
 /** Ein Teil auf `soll` Dreiecke. `farbmass` wiegt die geglättete Farbe gegen die Form; zu viel davon verzieht den Umriss. */
 function lege({ q, pos, N }, dreiecke, soll, arten, farbmass, nimm, hoch = 0) {
   const ecken = [...new Set(dreiecke)], C = new Float32Array(pos.length); for (const i of ecken) { const c = farbeAn([...pos.subarray(3 * i, 3 * i + 3)], [...N.subarray(3 * i, 3 * i + 3)], arten, .01, nimm) ?? [.1, .1, .1]; for (let k = 0; k < 3; k++) C[3 * i + k] = Math.sqrt(c[k]); }
@@ -91,10 +94,14 @@ function lege({ q, pos, N }, dreiecke, soll, arten, farbmass, nimm, hoch = 0) {
   const neu = new Map(), G = q.getAttribute('JOINTS_0'), W = q.getAttribute('WEIGHTS_0');
   for (const i of aus) {
     if (!neu.has(i)) {
-      const o = [...pos.subarray(3 * i, 3 * i + 3)], n = [...N.subarray(3 * i, 3 * i + 3)], c = farbeAn(o, n, arten, .009, nimm); if (!c) leer++;
+      const o = [...pos.subarray(3 * i, 3 * i + 3)], n = aussen(o, [...N.subarray(3 * i, 3 * i + 3)], arten), c = farbeAn(o, n, arten, .009, nimm); if (!c) leer++;
       neu.set(i, fern.pos.length / 3); fern.pos.push(...o.map((v, k) => v + hoch * n[k])); fern.nor.push(...n); fern.far.push(...(c ?? [.05, .045, .04]).map(v => Math.round(65535 * klemme(v, 0, 1))), 65535); fern.gel.push(...G.getElement(i, f4)); fern.gew.push(...W.getElement(i, f4));
     }
     fern.idx.push(neu.get(i));
+  }
+  for (let t = fern.idx.length - aus.length; t < fern.idx.length; t += 3) { // Umlauf dort ebenso, der beidseitige Werkstoff dreht sonst die Richtung um.
+    const e = fern.idx.slice(t, t + 3), P = e.map(i => fern.pos.slice(3 * i, 3 * i + 3)), m = [0, 1, 2].map(k => (P[0][k] + P[1][k] + P[2][k]) / 3), u = P[1].map((v, k) => v - P[0][k]), w = P[2].map((v, k) => v - P[0][k]);
+    if (amRumpf(m, arten) && weg(m, [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]) < 0) { fern.idx[t + 1] = e[2]; fern.idx[t + 2] = e[1]; gedreht++; }
   }
   return aus.length / 3;
 }
@@ -146,4 +153,4 @@ for (const n of wurzel.listNodes()) if (/^BL_|^Haar_|^Female_/.test(n.getName())
 await doc.transform(prune({ keepLeaves: true, keepAttributes: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ pattern: /^(NORMAL|WEIGHTS_0)$/, quantizeNormal: 10 }));
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 await io.write(aus, doc);
-console.log(`${aus}: ${fern.idx.length / 3} Dreiecke (${Object.entries(zahl).map(x => x.join(' ')).join(', ')}), ${z} Ecken, ${leer} leer, ${(statSync(aus).size / 1024).toFixed(0)} KB`);
+console.log(`${aus}: ${fern.idx.length / 3} Dreiecke (${Object.entries(zahl).map(x => x.join(' ')).join(', ')}), ${z} Ecken, ${leer} leer, ${gedreht} gewendet, ${(statSync(aus).size / 1024).toFixed(0)} KB`);
