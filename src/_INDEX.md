@@ -383,7 +383,7 @@ owns: *.ts, *.tsx
 | `ui/Stube.tsx` | Raum hinter dem Ortsfenster (D242): eigener Canvas mit dem Raum aus `world/stube.ts`, Fenster- und Glutlicht, Bewohner in seiner Weltgestalt; Welt steht still. `?stube=<ortId>` |
 | `ui/Stockanzeige.tsx` | Zwei Daumenknüppel, die dem Finger folgen statt in einer Ecke zu stehen — sichtbar nur, solange ein Finger liegt. Rückmeldung vom Gerät war „kein sichtbarer Stick“: Ohne Anzeige sieht man weder, wo der Stock angesetzt hat, noch ob der Finger noch greift. Liest einen Ref über `requestAnimationFrame`, `pointerEvents: none` (D89) |
 | `ui/Kampfanzeige.tsx` | Kampf-HUD für `?kampf=1`: eigenes Leben, Leben und Haltung des aufgeschalteten Ziels, kurze Meldung. Liest `KampfStand` per requestAnimationFrame, kein React-State je Bild. Legt Phase/Abstand als data-Attribut ab — das liest `tools/mess/kampf.mjs` |
-| `ui/Lebensbalken.tsx` | D1245 · zeichnet die Lebensbalken über den Gegnern und den breiten beim Regenten, `?lebensbalken=1` |
+| `ui/Lebensbalken.tsx` | D1245 · zeichnet die Lebensbalken über den Gegnern und den breiten beim Regenten, Vorgabe an, `?lebensbalken=0` schaltet ab |
 | `ui/balkenlauf.ts` | D1245 · Schalter und Regeln dazu: heller Verlust, Nachlauf, Sichtbarkeit; rein, `../tests/lebensbalken.test.ts` |
 | `ui/HeldEditor.tsx` | Charakter-Editor vor dem ersten Schritt und aus dem Menü (Knopf „Figur"), drehbare Vorschau im eigenen Canvas, schreibt `held` in den Spielstand (D175). `?held=editor` erzwingt ihn |
 | `ui/Ausdaueranzeige.tsx` | Ausdauerbalken, der bei vollem Vorrat ausblendet. Rot heißt gesperrt, nicht wenig — das ist der Unterschied, der beim Klettern zählt |

@@ -1,9 +1,9 @@
 /**
- * D1245 — Lebensbalken über den Gegnern (`?lebensbalken=1`, Vorgabe aus, bis Flo sie im Bild gesehen hat): schmal über dem Kopf des Ziels und jedes eben
+ * D1245 — Lebensbalken über den Gegnern (Vorgabe seit Flos Ja vom 24.12.2026, `?lebensbalken=0` zeigt das alte Bild): schmal über dem Kopf des Ziels und jedes eben
  * Getroffenen, breit mit Namen am unteren Rand beim Regenten. Der Verlust eines Treffers bleibt kurz hell stehen und läuft dann nach.
  * Nur Rechnung, ohne DOM; gezeichnet in `Lebensbalken.tsx`.
  */
-export const LEBENSBALKEN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lebensbalken') === '1';
+export const LEBENSBALKEN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lebensbalken') !== '0';
 
 /** Ein Gegner für die Anzeige. `x`, `y` in Anteilen des Bildes, von links oben; `null` hinter der Kamera. */
 export interface Balkengegner {
