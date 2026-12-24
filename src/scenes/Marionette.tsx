@@ -2,12 +2,26 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { TIERFEIN } from '../world/gelenktier.js';
+import { TIERFEIN, teileSkelett } from '../world/gelenktier.js';
+import { ziehHaare } from '../world/haarzug.js';
 import { FUCHSMASS, baueSpuerfuchsBewegung, type SpuerfuchsLauf } from '../world/spuerfuchs-bewegung.js';
 
 let vorlage: Promise<GLTF> | undefined;
 const DATEI = TIERFEIN ? '/creatures/spuerfuchs-marionette.glb' : '/creatures/spuerfuchs-endwirt.glb';
 type Boden = (x: number, z: number) => number;
+
+/**
+ * Der Fuchs mit seinem Gang. D995: Alle Netze teilen ein Skelett wie beim Wolf (D858). Sonst laden die Haarkarten, die keinen Schatten werfen,
+ * ihre Knochentextur mitten im Hauptbild hoch, und die Grafikkarte muss das Bild dafür unterbrechen. Am Bild ändert das nichts.
+ */
+export function baueFuchs(vorlage: Parameters<typeof baueSpuerfuchsBewegung>[0], hoeheAn: Boden) {
+  ziehHaare(vorlage.scene);
+  const pose = baueSpuerfuchsBewegung(vorlage, FUCHSMASS, hoeheAn);
+  teileSkelett(pose.objekt);
+  // Haar zuerst (D972): `ziehHaare` setzt die Reihenfolge nur bei gepackten Karten, die des Fuchses stehen fertig in der Datei. Ein Gewinn ist hier nicht belegt.
+  pose.objekt.traverse(o => { if (o.name === 'Haare') o.renderOrder = -1; });
+  return pose;
+}
 
 /** Nur der lokale Endwirt lädt das Skelett. Geometrie und Material gehören beiden Ansichten gemeinsam. */
 export function useMarionette(aktiv: boolean, hoeheAn: Boden) {
@@ -24,7 +38,7 @@ export function useMarionette(aktiv: boolean, hoeheAn: Boden) {
     });
     void vorlage.then(modell => {
       if (!offen) return;
-      rig = baueSpuerfuchsBewegung(modell, FUCHSMASS, (x, z) => boden.current(x, z));
+      rig = baueFuchs(modell, (x, z) => boden.current(x, z));
       setPose(rig);
     }).catch(fehler => {
       if (offen) console.warn('Ersatzdarstellung für die Marionette', fehler);
