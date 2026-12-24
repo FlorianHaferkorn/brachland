@@ -10,6 +10,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { useBilderBereit } from '../scenes/bilderbereit.js';
 import { bindeHeldEditor } from './heldEditorEingabe.js';
 import { heldVorschauKamera, type HeldAnsicht } from './heldVorschauKamera.js';
 import { fokussiereSpielfeld } from './menueSchalter.js';
@@ -37,6 +38,7 @@ function VorschauKamera({ ansicht }: { ansicht: HeldAnsicht }) {
 
 function Vorschau({ wahl, dreh }: { wahl: HeldWahl; dreh: React.RefObject<number> }) {
   const { scene } = useGLTF(gestaltPfad(wahl));
+  useBilderBereit(scene);
   const { animations } = useGLTF(HELD_CLIPS);
   const figur = useMemo(() => klonSkelett(scene), [scene]);
   const mixer = useMemo(() => new THREE.AnimationMixer(figur), [figur]);

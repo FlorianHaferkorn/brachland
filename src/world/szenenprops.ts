@@ -66,7 +66,9 @@ export function propsWieSzene(
   // Der Strom zählt standortabhängig Würfe. Eine neue Bodensenke in einer
   // Talwiese darf deshalb die spätere Baumliste und Streudecke am Hof nicht umwürfeln.
   // Aufgestellt werden die gewählten Pflanzen unten auf der aktuellen Geländeform.
-  const props = verteileProps(welt, { ...terrain, hoeheAn: feld.bestandshoehe ?? feld.hoehe }, 1, hoefe, strassenfeld ? (wild, frei) => {
+  // Einzeln statt `{...terrain}`: Das Aufzählen baute das ungenutzte Netz (D1109).
+  const { breiteMeter, tiefeMeter, biomAn, weltZuRaster, rasterZuWelt } = terrain;
+  const props = verteileProps(welt, { breiteMeter, tiefeMeter, biomAn, weltZuRaster, rasterZuWelt, hoeheAn: feld.bestandshoehe ?? feld.hoehe }, 1, hoefe, strassenfeld ? (wild, frei) => {
     randorte = strassenGehoelzorte(wild, strassenfeld, (x, z) => Math.abs(x) < terrain.breiteMeter / 2
       && Math.abs(z) < terrain.tiefeMeter / 2 && frei(x, z) && !freihalten?.(x, z)
       && !gesperrt(x, z, 'props') && (feld.trittweg?.deckung(x, z) ?? 0) <= .25

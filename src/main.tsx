@@ -34,7 +34,7 @@ import type { Vorkommen } from './world/vorkommen.js';
 import { KREATUREN, REGENTEN, REGENTENKAEMPFE, MOVES, GEGENSTAENDE, BEWOHNER, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN, ENDEN, STUECK,
          REVIERWELT, REVIERREGELN, baueKaempfer, baueRegent, regentOrt, nachMetern, regionsMasse, ausKaempferId } from './data/inhalte.js';
 import { NARBE, type Ort } from './data/schema.js';
-import { stationVon } from './spiel/wanderfiguren.js';
+import { stationstext, stationVon } from './spiel/wanderfiguren.js';
 import { MULDE_ANFANG, muldenschritt, stueckausgang, stueckstimme, stuecktiere } from './spiel/stueck.js';
 import { benutzeEimer, EIMERWORT } from './spieler/benutzeEimer.js';
 import { endenAktiv, endenlage, entscheidungReif } from './spiel/enden.js';
@@ -893,12 +893,12 @@ function App() {
     // D416: Der Zähler „vertraut“ nur, solange genug Reviere unberührt sind (`misstraut` an seiner Station).
     // D417: `gereinigt` steht seit Migration v4 im Stand (vorher reichte `gefangen` durch, D375).
     const i = stationVon(f, { ...stand, unberuehrtAnteil });
-    return i === null ? [] : [{ f, i }];
+    return i === null ? [] : [{ f, i, text: stationstext(f.stationen[i], stand).text }];
   }) : []), [unberuehrtAnteil, stand?.fragmente, stand?.regenten, stand?.geheilt, stand?.auftraege, stand?.besiegt, stand?.gefangen, stand?.gereinigt, stand?.begegnungen]);
-  const figurOrte = useMemo<Ort[]>(() => figurStationen.map(({ f, i }) => {
+  const figurOrte = useMemo<Ort[]>(() => figurStationen.map(({ f, i, text }) => {
     const s = f.stationen[i];
     return { id: `wanderfigur-${f.id}`, region: f.region, art: 'bewohner' as const, name: f.name,
-             ort: s.ort, text: s.text, figur: f.figur, blick: s.blick, farben: f.farben };
+             ort: s.ort, text, figur: f.figur, blick: s.blick, farben: f.farben };
   }), [figurStationen]);
   /** D1108: dieselben Figuren für das Gespräch. */
   const wanderer = useMemo(() => new Map(figurStationen.map(({ f, i }) =>
@@ -1448,7 +1448,7 @@ function App() {
       // (`spiel/notizbuch.ts`) hält fest, was sie **dort** gesagt hat, auch wenn sie längst weitergezogen ist.
       const figur = HIESIGE_WANDERFIGUREN.find(f => `wanderfigur-${f.id}` === id);
       const station = figur ? stationVon(figur, { ...alt, unberuehrtAnteil: unberuehrtAnteilVon(REVIERWELT, alt) }) : null;
-      const dazu = [id, ...(station === null ? [] : [`${id}:${station}`])].filter(x => !alt.orte.includes(x));
+      const dazu = [id, ...(station === null ? [] : [`${id}:${station}${stationstext(figur!.stationen[station], alt).danach ? 'n' : ''}`])].filter(x => !alt.orte.includes(x));
       // Auch bei einer Rückkehr kann der letzte gesicherte Ort weit zurückliegen.
       const neu = standMit(alt, dazu.length ? { orte: [...alt.orte, ...dazu] } : {}, teamRef.current);
       // Eine bekannte Tür am unveränderten Stand löst vor einer Rast keinen

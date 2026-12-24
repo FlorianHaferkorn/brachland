@@ -80,6 +80,11 @@ export function gilt(b: Stationsbedingung, w: Weltstand): boolean {
   }
 }
 
+/** Was die Figur an ihrer Station sagt (D1110). `danach`: Es ist schon anders gekommen, als `text` annimmt. */
+export function stationstext(s: Wanderfigur['stationen'][number], w: Weltstand): { text: string; danach: boolean } {
+  return s.danach && gilt(s.danach.wenn, w) ? { text: s.danach.text, danach: true } : { text: s.text, danach: false };
+}
+
 /**
  * Index der Station, an der die Figur steht — oder `null`, wenn sie gerade nirgends ist.
  *

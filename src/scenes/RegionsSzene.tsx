@@ -1,4 +1,6 @@
 import { Marionette } from './Marionette.js';
+import { mitFreigabe } from '../world/bildspeicher.js';
+import { ORTSFREIGABE_AN, Ortsfreigabe } from '../world/ortsfreigabe.js';
 import { baueBrutgelege } from '../world/brutgelege.js';
 import { bauePegellatte } from '../world/pegellatte.js';
 import { ORTSPARAMETER, ZIELORT } from '../spiel/zielort.js';
@@ -93,7 +95,7 @@ import { BAUM_UEBERBLEND, UEBERBLEND_BAND, impostorGeometrie, impostorMaterial }
 import { PALETTE } from '../world/palette.js';
 import { HOFDUNST } from '../world/volumennebel.js';
 import type { NebelKasten } from './Kontur.js';
-import { BAUWERKE, bauwerkPfad, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
+import { BAUWERKE, BAUWERK_LADE_RADIUS, bauwerkPfad, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
 import { randSeite, type Seite } from '../spiel/region.js';
 import { haengeAgxLookEin } from './tonwert.js';
 import { begrenzeSonnenwerfer, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
@@ -3260,6 +3262,7 @@ const Bauwerke = memo(function Bauwerke({ rand, ziel, feld, tageszeit }: {
   const hoeheAn = feld.hoehe;
   const szene = useThree(zustand => zustand.scene);
   const [sichtbar, setzeSichtbar] = useState<Bauwerk[]>([]);
+  const freigabe = useMemo(() => ORTSFREIGABE_AN ? new Ortsfreigabe<Bauwerk>(szene, BAUWERK_LADE_RADIUS, setzeSichtbar) : null, [szene]);
   const letzte = useRef(new THREE.Vector2(NaN, NaN));
   useFrame(() => {
     const p = ziel.current?.position;
@@ -3268,12 +3271,12 @@ const Bauwerke = memo(function Bauwerke({ rand, ziel, feld, tageszeit }: {
     const nah = sichtbareBauwerke(p.x, p.z);
     if (PROGRAMMVORLAUF_AN) erwarteStartgruen(szene, nah.filter(b => b.dateien.includes('gruen')).map(b => b.name));
     if (bauteile.erwartet === Infinity) bauteile.erwartet = nah.reduce((n, b) => n + b.dateien.length, 0);
-    setzeSichtbar(nah);
+    if (freigabe) freigabe.wechsle(nah, p.x, p.z); else setzeSichtbar(nah);
   });
   return (
     <>
       {sichtbar.map(b => (
-        <group key={b.name} position={[b.ursprung.x, bauwerkHoehe(b, hoeheAn), b.ursprung.z]}>
+        <group key={b.name} userData={{ bauwerk: b.name }} position={[b.ursprung.x, bauwerkHoehe(b, hoeheAn), b.ursprung.z]}>
           {WEIHER_AN && b.dateien.includes('bauten') && (
             <Suspense fallback={null}><BauwerkWeiher bauwerk={b} hoeheAn={hoeheAn} /></Suspense>
           )}
@@ -6788,7 +6791,7 @@ const FOV_MESSLAUF: number | null = (() => {
 
 // Alle Prop-Modelle vorladen — sonst poppen sie im ersten Bild nach.
 for (const [art, varianten] of Object.entries(VARIANTEN))
-  if (art !== 'busch') for (const v of varianten) useGLTF.preload(propPfad(v.datei));
+  if (art !== 'busch') for (const v of varianten) useGLTF.preload(propPfad(v.datei), undefined, undefined, mitFreigabe);
 // Die Nahstufe verwendet das Blender-Register. Ohne Vorbereitung begann ihr
 // Laden und Dekodieren am ersten LOD-Wechsel während der Hofroute.
 if (HOF_BILDTAKT_AN) {

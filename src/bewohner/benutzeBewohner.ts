@@ -81,6 +81,7 @@ export function benutzeBewohner(p: {
         besiegt: s?.besiegt ?? [], gereinigt: s?.gereinigt ?? [], begegnungen: s?.begegnungen ?? [] },
       auftrag: a => { const x = AUFTRAEGE.find(y => y.id === a); return x && s ? auftragslage(x, s.auftraege, taten) : 'gesperrt'; },
       erreicht: a => { const x = AUFTRAEGE.find(y => y.id === a); return !!x && werteZiel(x.ziel, taten).erfuellt; },
+      lager: l => s?.lagerSieg?.[l] !== undefined || !!s?.besiegt.includes(l), // Bis D177 stand ein Sieg in `besiegt`.
       gedaechtnis: vonBewohner(s?.bewohner, id), andere: x => vonBewohner(standRef.current?.bewohner, x),
       tag, jetztMs: Date.now(), waffe: LAGE.waffe, tut: ort?.tut ?? 'stehen', platz: ort?.platz ?? jetzt.current.wanderer.get(id)?.platz,
     };

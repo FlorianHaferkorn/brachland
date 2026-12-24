@@ -11,6 +11,8 @@ export interface Bestand {
   begegnungen: ReadonlySet<string>;
   /** Wer laut Stück vom Wasser trinkt (D867). */
   trinkende: ReadonlySet<string>;
+  /** Wegelager, nach denen ein Gespräch fragen darf. */
+  lager?: ReadonlySet<string>;
   /** Merker je Bewohner, für `merker` mit `bei`. */
   merkerVon: (bewohner: string) => ReadonlySet<string> | undefined;
 }
@@ -30,6 +32,7 @@ function bedingungen(b: Bestand, wenn: readonly Bewohnerbedingung[] | undefined,
     if ((x.art === 'regent' || x.art === 'heile') && !b.regenten.has(x.regent)) melde(`${wo}: Regent „${x.regent}“ fehlt`);
     if (x.art === 'ausgang' && bezuege?.begegnungen[x.begegnung] === undefined) melde(`${wo}: Begegnung „${x.begegnung}“ steht nicht in bezuege`);
     else if (x.art === 'ausgang') { const t = bezuege!.begegnungen[x.begegnung]; if (t !== null && !b.begegnungen.has(t)) melde(`${wo}: Tier „${t}“ fehlt`); }
+    if (x.art === 'lager' && !b.lager?.has(x.lager)) melde(`${wo}: Wegelager „${x.lager}“ fehlt`);
     if (x.art === 'getrunken' && !b.trinkende.has(x.wer)) melde(`${wo}: „${x.wer}“ trinkt laut Stück nie`);
     if (x.art === 'merker') {
       const m = x.bei ? b.merkerVon(x.bei) : merker;

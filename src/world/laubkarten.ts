@@ -25,6 +25,7 @@ import { hangVerdeckt, setzeHangsicht } from './hangsicht.js';
 import { FesteNetzgruppe } from './kachelgruppen.js';
 import { LAUB_FEIN, MIPS_ERHALT, MSAA, PINSEL_AN, WALDWUCHS_AN, WEHRUFER_AN, WEIDENTON_AN } from './echt.js';
 import { ladeRgba, leereKarte, setzeAlphaMips } from './alphamips.js';
+import { nurAufDerKarte } from './bildspeicher.js';
 import { pinselTextur, PINSEL_BAND_GLSL } from './pinsel.js';
 import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
 
@@ -222,7 +223,7 @@ function textur(pfad: string, kacheln: [number, number], atlas?: [number, number
         maske.needsUpdate = true;
         schattenmasken.set(d, maske);
       }
-      void ladeRgba(pfad).then((b) => {
+      const lade = () => ladeRgba(pfad).then((b) => {
         setzeAlphaMips(d, b.data, b.b, b.h, {
           schwelle, spiegelY: true, stufen: LAUB_FEIN || atlasDeckung ? (b.b > 1024 && atlas ? 7 : 6) : undefined, atlas: atlasDeckung,
         });
@@ -230,6 +231,9 @@ function textur(pfad: string, kacheln: [number, number], atlas?: [number, number
         d.flipY = false;
         if (maske) uebertrageKronenAlpha(d, maske);
       });
+      nurAufDerKarte(d, lade);
+      if (maske) nurAufDerKarte(maske, lade);
+      void lade();
     } else {
       t = new THREE.TextureLoader().load(pfad);
     }

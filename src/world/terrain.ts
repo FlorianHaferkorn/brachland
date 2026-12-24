@@ -82,7 +82,8 @@ export const GROESSE = {
 export const BIOM_FARBE: Record<Biom, THREE.ColorRepresentation> = PALETTE.biom;
 
 export interface TerrainErgebnis {
-  geometrie: THREE.BufferGeometry;
+  /** Ganzes Gelände in Rasterauflösung, nur für Werkzeuge und Tests; entsteht beim ersten Zugriff. */
+  readonly geometrie: THREE.BufferGeometry;
   breiteMeter: number;
   tiefeMeter: number;
   /** Höhe an Weltposition — für Spielerbewegung und Objektplatzierung. */
@@ -162,40 +163,45 @@ export function baueTerrain(welt: Weltdaten): TerrainErgebnis {
     (h[Math.max(0, Math.min(n - 1, i))][Math.max(0, Math.min(n - 1, j))] - welt.hoeheMin)
     * MASSSTAB.ueberhoehung / MASSSTAB.stauchung;
 
-  // Nicht-indizierte Geometrie: jedes Dreieck bekommt eigene Vertices, damit
-  // Flat-Shading und harte Biom-Kanten funktionieren (kein Farbverlauf über die Naht).
-  const positionen: number[] = [];
-  const farben: number[] = [];
-  const farbe = new THREE.Color();
+  // D1109: Das Spiel zeichnet Kacheln (`lod.ts`) und braucht dieses Netz nie, nur Werkzeuge und Tests lesen es.
+  // Es entsteht deshalb erst auf Zugriff. Fest gebaut hielt es je Region 48 MiB Zahlenlisten und 30 MiB Puffer.
+  const baueGeometrie = () => {
+    // Nicht-indizierte Geometrie: jedes Dreieck bekommt eigene Vertices, damit
+    // Flat-Shading und harte Biom-Kanten funktionieren (kein Farbverlauf über die Naht).
+    const positionen: number[] = [];
+    const farben: number[] = [];
+    const farbe = new THREE.Color();
 
-  const dreieck = (a: [number, number], b: [number, number], c: [number, number]) => {
-    for (const [i, j] of [a, b, c]) {
-      const [x, z] = rasterZuWelt(i, j);
-      positionen.push(x, hoeheRoh(i, j), z);
+    const dreieck = (a: [number, number], b: [number, number], c: [number, number]) => {
+      for (const [i, j] of [a, b, c]) {
+        const [x, z] = rasterZuWelt(i, j);
+        positionen.push(x, hoeheRoh(i, j), z);
+      }
+      // Farbe aus dem häufigsten Biom der drei Ecken — kein Mischen, sonst Matsch
+      const kandidaten = [a, b, c].map(([i, j]) => welt.biome[i][j]);
+      const zaehler: Partial<Record<Biom, number>> = {};
+      for (const k of kandidaten) zaehler[k] = (zaehler[k] ?? 0) + 1;
+      const gewinner = (Object.entries(zaehler).sort((x, y) => y[1]! - x[1]!)[0][0]) as Biom;
+      farbe.set(BIOM_FARBE[gewinner]);
+      // leichte Streuung je Dreieck, damit Flächen nicht wie Plastik wirken
+      const jitter = 0.94 + ((a[0] * 73 + a[1] * 149) % 13) / 100;
+      for (let k = 0; k < 3; k++) farben.push(farbe.r * jitter, farbe.g * jitter, farbe.b * jitter);
+    };
+
+    for (let i = 0; i < n - 1; i++) {
+      for (let j = 0; j < n - 1; j++) {
+        dreieck([i, j], [i + 1, j], [i, j + 1]);
+        dreieck([i + 1, j], [i + 1, j + 1], [i, j + 1]);
+      }
     }
-    // Farbe aus dem häufigsten Biom der drei Ecken — kein Mischen, sonst Matsch
-    const kandidaten = [a, b, c].map(([i, j]) => welt.biome[i][j]);
-    const zaehler: Partial<Record<Biom, number>> = {};
-    for (const k of kandidaten) zaehler[k] = (zaehler[k] ?? 0) + 1;
-    const gewinner = (Object.entries(zaehler).sort((x, y) => y[1]! - x[1]!)[0][0]) as Biom;
-    farbe.set(BIOM_FARBE[gewinner]);
-    // leichte Streuung je Dreieck, damit Flächen nicht wie Plastik wirken
-    const jitter = 0.94 + ((a[0] * 73 + a[1] * 149) % 13) / 100;
-    for (let k = 0; k < 3; k++) farben.push(farbe.r * jitter, farbe.g * jitter, farbe.b * jitter);
+
+    const geometrie = new THREE.BufferGeometry();
+    geometrie.setAttribute('position', new THREE.Float32BufferAttribute(positionen, 3));
+    geometrie.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
+    geometrie.computeVertexNormals();
+    geometrie.computeBoundingBox();
+    return geometrie;
   };
-
-  for (let i = 0; i < n - 1; i++) {
-    for (let j = 0; j < n - 1; j++) {
-      dreieck([i, j], [i + 1, j], [i, j + 1]);
-      dreieck([i + 1, j], [i + 1, j + 1], [i, j + 1]);
-    }
-  }
-
-  const geometrie = new THREE.BufferGeometry();
-  geometrie.setAttribute('position', new THREE.Float32BufferAttribute(positionen, 3));
-  geometrie.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
-  geometrie.computeVertexNormals();
-  geometrie.computeBoundingBox();
 
   const hoeheAn = (x: number, z: number) => {
     const [i, j] = weltZuRaster(x, z);
@@ -206,7 +212,8 @@ export function baueTerrain(welt: Weltdaten): TerrainErgebnis {
     return welt.biome[i][j];
   };
 
-  return { geometrie, breiteMeter, tiefeMeter, hoeheAn, biomAn, weltZuRaster, rasterZuWelt };
+  let netz: THREE.BufferGeometry | undefined;
+  return { get geometrie() { return netz ??= baueGeometrie(); }, breiteMeter, tiefeMeter, hoeheAn, biomAn, weltZuRaster, rasterZuWelt };
 }
 
 /**

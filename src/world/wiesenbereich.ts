@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { nurAufDerKarte } from './bildspeicher.js';
 import { rastereBodenkontakt } from './hofbodenkontakt.js';
 import type { Weltdaten } from './osm.js';
 
@@ -75,19 +76,23 @@ export function baueWiesenHauskontakt(welt: Weltdaten,
   const hof = hofkarte?.image;
   const atlasBreite = Math.max(raster.breite, hof?.width ?? 0);
   const atlasTiefe = raster.tiefe + (hof?.height ?? 0);
-  const daten = new Uint8Array(atlasBreite * atlasTiefe * 2);
   const hofZeilen = hof?.height ?? 0;
-  if (hof) for (let z = 0; z < hof.height; z++) for (let x = 0; x < hof.width; x++) {
-    daten[2 * (z * atlasBreite + x)] = (hof.data as Uint8Array)[z * hof.width + x];
-  }
-  for (let z = 0; z < tiefe; z++) for (let x = 0; x < breite; x++) {
-    const i = z * breite + x, k = 2 * ((z + hofZeilen) * atlasBreite + x);
-    daten[k] = raster.daten[i];
-    daten[k+1] = zugang[i];
-  }
-  const textur = new THREE.DataTexture(daten, atlasBreite, atlasTiefe, THREE.RGFormat);
+  const fuelle = () => {
+    const daten = new Uint8Array(atlasBreite * atlasTiefe * 2);
+    if (hof) for (let z = 0; z < hof.height; z++) for (let x = 0; x < hof.width; x++) {
+      daten[2 * (z * atlasBreite + x)] = (hof.data as Uint8Array)[z * hof.width + x];
+    }
+    for (let z = 0; z < tiefe; z++) for (let x = 0; x < breite; x++) {
+      const i = z * breite + x, k = 2 * ((z + hofZeilen) * atlasBreite + x);
+      daten[k] = raster.daten[i];
+      daten[k+1] = zugang[i];
+    }
+    return daten;
+  };
+  const textur = new THREE.DataTexture(fuelle(), atlasBreite, atlasTiefe, THREE.RGFormat);
   textur.minFilter = textur.magFilter = THREE.LinearFilter;
   textur.needsUpdate = true;
+  nurAufDerKarte(textur, async () => { textur.image = { data: fuelle(), width: atlasBreite, height: atlasTiefe }; textur.needsUpdate = true; });
   return {
     textur, rahmen: new THREE.Vector4(...raster.rahmen), freigabe,
     hofTeil: hof ? new THREE.Vector4(0, 0, hof.width / atlasBreite, hof.height / atlasTiefe) : undefined,

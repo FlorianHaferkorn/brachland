@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { HOF_GRUEN_AN, BLATTRUHE_AN, MIPS_ERHALT } from './echt.js';
 import { ladeRgba, leereKarte, setzeAlphaMips } from './alphamips.js';
+import { nurAufDerKarte } from './bildspeicher.js';
 
 type KartenArt = 'ao' | 'color' | 'normal' | 'roughness';
 const lader = new THREE.TextureLoader();
@@ -48,14 +49,16 @@ export function getLeafTexture(art: string): THREE.Texture {
     if (HOF_GRUEN_AN) {
       const t = leereKarte();
       textur = t;
-      blattLaden.push(ladeRgba(pfad).then(b => {
+      const lade = () => ladeRgba(pfad).then(b => {
         // Einzelkarten dürfen bis 1×1 filtern; der Strauchatlas bleibt wegen seiner Zellgrenzen getrennt.
         setzeAlphaMips(t, b.data, b.b, b.h, { schwelle: schluessel === 'nadel' ? 0.3 : 0.5, spiegelY: true,
           stufen: BLATTRUHE_AN && MIPS_ERHALT ? 0 : 6 });
         t.colorSpace = THREE.SRGBColorSpace;
         t.flipY = false;
         t.anisotropy = 4;
-      }));
+      });
+      nurAufDerKarte(t, lade);
+      blattLaden.push(lade());
     } else textur = lader.load(pfad);
     textur.colorSpace = THREE.SRGBColorSpace;
     karten.set(schluessel, textur);
