@@ -58,6 +58,15 @@ const zu = netz(new THREE.MeshStandardMaterial()); zu.visible = false; const vor
   Object.defineProperty(t.source, 'data', { configurable: true, get: () => { gefragt++; return daten; } });
   const o = netz(new THREE.MeshStandardMaterial({ map: t })), hoch = hochgeladen; bild(80000); gl.properties.get(o.material).programs.get('a').bereit = true;
   assert.ok(bild(80016).includes(o)); assert.equal(gefragt, 0, 'Bild auf der Karte bleibt unangetastet'); assert.equal(hochgeladen, hoch); }
+// D1096: Schaltet sich die Wache mitten im Spiel ein, bleibt alles sichtbar, was ohne sie schon gezeichnet war. Neues danach wartet.
+{ const w = new Programmwache(), sz = new THREE.Scene(), neu = () => { const o = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()); sz.add(o); return o; };
+  const alt = neu(), innen = new THREE.Mesh(alt.geometry, new THREE.MeshStandardMaterial()), versteckt = neu(); alt.add(innen); versteckt.visible = false;
+  w.schritt(gl, 0); const davor = uebersetzt;   // ohne Wache gezeichnet: `blendeAus` lief nicht
+  w.uebernimm(sz, kamera); w.bedienbar = true;
+  const jung = neu(); versteckt.visible = true; w.schritt(gl, 16); w.blendeAus(gl, sz, kamera, 16);
+  assert.equal(alt.layers.mask, 1, 'Sichtbares verschwindet nicht'); assert.equal(innen.layers.mask, 1);
+  assert.equal(jung.layers.mask, 0); assert.equal(versteckt.layers.mask, 0, 'war nie zu sehen, darf warten'); assert.equal(uebersetzt - davor, 2, 'Altes wird nicht angemeldet');
+  w.blendeEin(); assert.equal(jung.layers.mask, 1); }
 // Protokoll: Abstand und Verzug des ersten Zeichnens.
 const mit = new Programmwache(); mit.auftritte = []; const fern = new THREE.Scene(), stein = new THREE.Mesh(new THREE.SphereGeometry(1), m); stein.position.z = -11; fern.add(stein); kamera.updateMatrixWorld();
 mit.blendeAus(gl, fern, kamera, 100, true); assert.equal(mit.auftritte.length, 1); assert.ok(Math.abs(mit.auftritte[0].abstand - 10) < .01); assert.ok(mit.auftritte[0].imBild);

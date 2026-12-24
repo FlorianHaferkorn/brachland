@@ -29,7 +29,7 @@
  * zurückschreiben, erholte sich die Ausdauer doppelt so schnell, sobald ein Gegner in der Nähe steht.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useSpielbild } from '../scenes/spielbild.js';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
@@ -1072,7 +1072,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   const molchPlatz = aufstellung.indexOf('myzelmolch');
   const molch = useGelenktier(MOLCH, molchPlatz >= 0, hoeheAn);
   const lauf = useRef({ x: 0, y: 0, z: 0, kurs: 0, gang: 1, tempo: 1 });
-  useFrame((r3f, rohDt) => {
+  // D1096: Spielzeit. Heute öffnet im Weltkampf kein Fenster; käme eines dazu, stünde der Kampf dahinter.
+  useSpielbild((r3f, rohDt) => {
     const p = ziel.current?.position;
     if (!p) return;
     const bewegung = freieEingabe?.();

@@ -1,6 +1,7 @@
 /** D763/D764: Myzelmolch und K7 mit Gelenken in Welt und Kampf. Bis die Datei geladen ist, bleibt die bisherige Darstellung stehen. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useSpielbild } from './spielbild.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mitFreigabe } from '../world/bildspeicher.js';
@@ -59,7 +60,7 @@ export function Gelenktier({ art, lauf, hoeheAn, befallen, skalierung, weichtVor
 }) {
   const pose = useGelenktier(art, true, hoeheAn, befallen);
   const scheu = useRef<{ von: Readonly<Tierlage>; lage: Tierlage; x: number; z: number; rueck: ReturnType<typeof baueZurueckweichen>['rueck'] } | null>(null);
-  useFrame(({ camera }, dt) => {
+  useSpielbild(({ camera }, dt) => {
     if (!pose) return;
     pose.setzeAbstand(camera.position.distanceTo(pose.objekt.position));
     const takt = Math.min(.1, dt);

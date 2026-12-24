@@ -4,7 +4,7 @@
  * mit Filterbögen), Bodenursprung und Blick (−Z) entsprechen dem starren Modell.
  */
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useSpielbild } from './spielbild.js';
 import { useGLTF } from '@react-three/drei';
 import { AnimationMixer, Mesh, Quaternion, Vector3, type AnimationAction, type Object3D } from 'three';
 import { TIERFEIN } from '../world/gelenktier.js';
@@ -57,7 +57,7 @@ export function Flussvater({ lage }: { lage: React.RefObject<Wehrlage> }): React
     grenze.current = FIGURGRENZE_AN ? begrenzeFigur(scene, new Vector3(0, 1.5, 0), 7) : null;
     return () => { grenze.current?.loese(); grenze.current = null; scene.visible = true; spiel.mixer.stopAllAction(); spiel.jetzt = null; };
   }, [scene, spiel]);
-  useFrame(({ camera }, dt) => {
+  useSpielbild(({ camera }, dt) => {
     if (grenze.current) {
       const ruht = ladezeit() !== null && scene.getWorldPosition(ort).distanceTo(camera.position) > FLUSSVATER_WEITE;
       grenze.current.ruhe(ruht); scene.visible = !ruht;

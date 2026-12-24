@@ -44,7 +44,7 @@ function szenenKreaturen() {
     ts.isFunctionDeclaration(s) && s.name?.text === 'Kreaturen');
   const jsx = kreaturen?.body?.statements.at(-1);
   assert(wuerfel && kreaturen && jsx && ts.isReturnStatement(jsx), 'Quellanker des Kreaturenlaufs');
-  // Die Host-Hooks führen den echten useFrame-Callback aus. Sein JSX ist nur Darstellung.
+  // Die Host-Hooks führen den echten Bild-Callback aus. Sein JSX ist nur Darstellung.
   const text = [
     ...konstanten.map(s => s.getText(baum).replace(/^export /, '')),
     wuerfel.getText(baum), baum.text.slice(kreaturen.getStart(baum), jsx.getStart(baum)), 'return laeufe.current;', '}',
@@ -77,7 +77,8 @@ export function bildeKreaturen(modelle: ReadonlySet<string>) {
       const s = slot(() => wert);
       return [s.wert, (neu: unknown) => { s.wert = neu; aktualisiert = true; }];
     },
-    useFrame: (f: Bild) => { bild = f; },
+    // D1096: Tiere hängen an der Spielzeit; in der Probe ist kein Fenster offen.
+    useSpielbild: (f: Bild) => { bild = f; }, SPIELPAUSE: { an: false },
   }) as (props: SzenenProps) => ReadonlyMap<string, Laufposition>;
   return (props: SzenenProps, sekunde: number, dt: number) => {
     if (aktualisiert || vorigerVerbrauch !== props.verbraucht) {
