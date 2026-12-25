@@ -7,8 +7,8 @@
  * 23.12.2026: je bis 2.700, nach der Kleidung auf Messwert plus 5 % senken). Deckel in KB. Lädt nur bei Bedarf und steht nicht im Precache.
  */
 export const HELD_NAH: ReadonlyMap<string, number> = new Map([
-  ['w-waldlaeufer-fein.glb', 2810], ['w-magd-fein.glb', 2700],
-  ['m-bursche-fein.glb', 2530], ['m-wirt-fein.glb', 2520], ['w-alte-fein.glb', 2600],
+  ['w-waldlaeufer-fein.glb', 2710], ['w-magd-fein.glb', 2580],
+  ['m-bursche-fein.glb', 2460], ['m-wirt-fein.glb', 2460], ['w-alte-fein.glb', 2490],
 ]);
 /** Budget einer Datei unter `public/figuren/held` in KB. */
 export const heldGrenze = (f: string): number => HELD_NAH.get(f) ?? (f === 'held-clips.glb' ? 1400 : f.includes('-fern') ? 250 : f.includes('-leicht') ? 650 : 1300);

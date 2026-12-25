@@ -115,6 +115,8 @@ function haarhaube({ q, pos, N }, dreiecke) {
   }
   for (let t = 0; t < dreiecke.length; t += 3) for (let k = 0; k < 3; k++) { const a = dreiecke[t + k], b = dreiecke[t + (k + 1) % 3]; if (hoch.has(a) && hoch.has(b)) { nachbar.get(a).add(b); nachbar.get(b).add(a); } }
   for (let r = 0; r < 4; r++) for (const [i, h] of [...hoch]) { const M = [...nachbar.get(i)]; if (M.length) hoch.set(i, .5 * h + .5 * M.reduce((s, j) => s + hoch.get(j), 0) / M.length); }
+  // D1228: Haarkarten fallen über das Ohr. Die Haube wuchs dort mit und hing als dunkler Klumpen an der Muschel.
+  const oben = ecken.reduce((m, i) => Math.max(m, pos[3 * i + 1]), 0); for (const i of ecken) { const [x, y, w] = pos.subarray(3 * i, 3 * i + 3); if (Math.abs(x) > .062 && y < oben - .1 && y > oben - .18 && w > 0 && w < .055) hoch.set(i, 0); }
   const neu = Float32Array.from(pos); for (const [i, h] of hoch) for (let k = 0; k < 3; k++) neu[3 * i + k] += N[3 * i + k] * h;
   const F = []; for (let t = 0; t < dreiecke.length; t += 3) { const e = dreiecke.slice(t, t + 3); if (e.every(i => hoch.get(i) > .0012)) F.push(...e); }
   assert(F.length > 2000, 'Haube zu klein: ' + F.length / 3); return [{ q, pos: neu, N }, F];
@@ -135,11 +137,11 @@ if (MAGD) {
 } else {
   // Übrige Bewohner (D929): Kopf und Hände wie oben, das Haar als ein Stück. Die Kleidung geht nach Stofflagen, jede nimmt nur die eigene Farbe:
   // Gemischt verblasst der helle Kragen im Hemd daneben. Knöpfe, Stiche und Senkel (unter 300 Dreiecken) sind aus der Ferne nicht zu sehen und entfallen.
-  const kopf = inseln('Kopf', l => l.length > 300), haar = inseln('Haar_Long', l => l.length > 60), kleid = inseln(KLEID, l => l.length > 900);
+  const kopf = inseln('Kopf', l => l.length > 300), haar = inseln('Haar_Long', l => l.length > 1000 /* nur Kappe und Knoten; mit den Karten zusammen vereinfacht blieben Fetzen übrig (D1228) */), kleid = inseln(KLEID, l => l.length > 900);
   // Hände (beim Burschen mit Unterarm) liegen in der Bindepose weit aussen, der Rest gehört zum Kopf: erst das Gesicht, dazu die Haut im offenen Kragen der Männer.
   const seite = l => l.reduce((s, e) => s + kopf.pos[3 * e], 0) / l.length, hand = v => kopf.liste.filter(l => seite(l) * v > .4).flat(), mitte = kopf.liste.filter(l => Math.abs(seite(l)) <= .4).sort((x, y) => y.length - x.length), brust = mitte.slice(1).filter(l => l.length > 3000).flat();
   assert(mitte[0].length > 6000 && hand(1).length > 1500 && hand(-1).length > 1500, `Kopf und zwei Hände erwartet, gefunden ${kopf.liste.map(l => l.length + ' bei x ' + seite(l).toFixed(2)).join(', ')}`);
-  zahl.Kopf = lege(kopf, mitte[0], 1500, ['Kopf'], .15) + (brust.length ? lege(kopf, brust, 160, ['Kopf'], .1) : 0); zahl.Haende = lege(kopf, hand(1), 480, ['Kopf'], 0) + lege(kopf, hand(-1), 480, ['Kopf'], 0); zahl.Haar = haar.liste.length ? lege(haar, haar.liste.flat(), 460, ['Haar_Long'], 0) : lege(...haarhaube(kopf, mitte[0]), 460, ['Haar_Long'], 0);
+  zahl.Kopf = lege(kopf, mitte[0], 1500, ['Kopf'], .15) + (brust.length ? lege(kopf, brust, 160, ['Kopf'], .1) : 0); zahl.Haende = lege(kopf, hand(1), 480, ['Kopf'], 0) + lege(kopf, hand(-1), 480, ['Kopf'], 0); zahl.Haar = haar.liste.length ? haar.liste.map(l => lege(haar, l, 230, ['Haar_Long'], 0)).reduce((a, b) => a + b) : lege(...haarhaube(kopf, mitte[0]), 460, ['Haar_Long'], 0);
   const lagen = kleid.q.getAttribute('_LAGE').getArray(), je = new Map(); for (const q of proben) q.lage = q.art === KLEID ? Math.floor(lagen[q.e]) : -1; for (const l of kleid.liste) { const s = Math.floor(lagen[l[0]]); je.set(s, [...(je.get(s) ?? []), ...l]); }
   const summe = [...je.values()].reduce((s, l) => s + l.length / 3, 0); zahl.Kleid = 0; for (const [s, l] of je) zahl.Kleid += lege(kleid, l, Math.max(160, Math.round(5400 * l.length / 3 / summe)), [KLEID], .1, q => q.lage === s, FERNART.aussen.includes(s) ? .003 : 0);
 }

@@ -28,8 +28,8 @@ const SCHEITEL: Record<string, number> = { bursche: 1.795, wirt: 1.792, alte: 1.
 /** Bilder einer Datei: Name und Prüfsumme, mit `deckung` nur die mit Deckkraft (WebP: Merker im Kopf `VP8X`). */
 const bilderVon = (f: string, deckung = false) => { const r = readFileSync(f), n = r.readUInt32LE(12), j = JSON.parse(r.subarray(20, 20 + n).toString()); return new Map<string, string>(j.images.map((q: { name: string; bufferView: number }) => { const v = j.bufferViews[q.bufferView], o = 28 + n + (v.byteOffset ?? 0); if (deckung && !(r.toString('latin1', o + 12, o + 16) === 'VP8X' && r[o + 20]! & 16)) return ['', '']; return [q.name, createHash('sha1').update(r.subarray(o, o + v.byteLength)).digest('hex')]; })); };
 { // Geteilt wird nach Namen: Dahinter muss in jeder Datei dasselbe Bild stehen.
-  const magd = bilderVon('public/figuren/held/w-magd-fein.glb');
-  for (const { datei } of Object.values(FIGUREN)) for (const name of GETEILTE_BILDER) { const da = bilderVon(`${ORDNER}/${datei}-fein.glb`).get(name); if (da) assert.equal(da, magd.get(name), `${datei}: ${name} weicht ab`); }
+  const alle = ['w-magd', 'w-waldlaeufer', ...Object.values(FIGUREN).map(f => f.datei)].map(d => [d, bilderVon(`${ORDNER}/${d}-fein.glb`)] as const);
+  for (const name of GETEILTE_BILDER) { const mit = alle.filter(([, b]) => b.has(name)); for (const [d, b] of mit) assert.equal(b.get(name), mit[0]![1].get(name), `${d}: ${name} weicht von ${mit[0]![0]} ab`); }
   // D1226: Ein Bild mit Deckkraft, das nicht auf der Liste steht, verliert sie beim Hochladen.
   for (const datei of ['w-magd', 'w-waldlaeufer', ...Object.values(FIGUREN).map(f => f.datei)]) { const mit = [...bilderVon(`${ORDNER}/${datei}-fein.glb`, true).keys()].filter(Boolean); assert.equal(mit.length, 1, `${datei}: genau ein Haarbild mit Deckkraft`); assert(BILDER_MIT_DECKUNG.has(mit[0]!), `${datei}: ${mit[0]} fehlt in BILDER_MIT_DECKUNG`); }
 }

@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { FELDER, haarlinie, kopfhaut, MITTE } from './haarbau.mjs';
+import { FELDER, haarlinie, kopfhaut, KRANZ, MITTE } from './haarbau.mjs';
 const G = Math.PI / 180, klemme = v => Math.min(1, Math.max(0, v)), weich = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], eins = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, auf = (d, v) => { const k = dot(d, v); return v.map((x, i) => x - k * d[i]); };
 const richtung = (az, el) => [Math.sin(az * G) * Math.cos(el * G), Math.sin(el * G), -Math.cos(az * G) * Math.cos(el * G)];
@@ -53,10 +53,10 @@ const rausch = (d, fein, s = 0) => { const p = d.map(v => v * fein + 40), i = p.
 
 /**
  * Vorgaben. `lang` und `stand` je [oben, seitlich, Schläfe und Kotelette, Nacken] in Metern: Haarlänge und Höhe über der Kopfhaut. `ueber` = Grad, um die Spitzen höchstens über die Haarlinie auf die Haut fallen, `stirn` = so viele Grad fällt vorn alles darüber,
- * `wirr` = Streuung der Richtung je Büschel, `farbe` = wie stark Farbe und Helligkeit dem Foto folgen (Exponent; 1 buke das Studiolicht mit ein, der Hinterkopf stünde im Schatten schwarz da), `ton` = Helligkeit des Mittels, `kuehl` = Farbton gegen die Haarfarbe der Figur (gemessen im Foto: Rot zu Blau 1,5 an der Seite, 1,7 oben), `hinten` = Helligkeit, wo kein Foto hinsieht, `grau` = Anteil grauer Karten [überall, an hellen Stellen der Seite]. `lagen` = [Karten, Höhe 0–1, Helligkeit, Felder im Strähnenbild, Breite].
+ * `wirr` = Streuung der Richtung je Büschel, `farbe` = wie stark Farbe und Helligkeit dem Foto folgen (Exponent; 1 buke das Studiolicht mit ein, der Hinterkopf stünde im Schatten schwarz da), `ton` = Helligkeit des Mittels, `kuehl` = Farbton gegen die Haarfarbe der Figur (gemessen im Foto: Rot zu Blau 1,5 an der Seite, 1,7 oben), `hinten` = Helligkeit, wo kein Foto hinsieht, `grau` = Anteil grauer Karten [überall, an hellen Stellen der Seite], `schlaefe` = Dichte an der Schläfenkante, 0–1. `lagen` = [Karten, Höhe 0–1, Helligkeit, Felder im Strähnenbild, Breite].
  */
 const FOTOHAAR = {
-  saat: 7, quelle: [[-170, 86], [150, 64]], seitlich: .55, zug: [.6, 0, 0], lang: [.052, .040, .022, .017], stand: [.017, .010, .0045, .003], legen: .55, ueber: 7, stirn: 2.4, wirr: .2, breit: .0046, farbe: .42, ton: .64, kuehl: [1, 1, 1.04], hinten: 1.35, grau: [.06, .8],
+  saat: 7, quelle: [[-170, 86], [150, 64]], seitlich: .55, zug: [.6, 0, 0], lang: [.052, .040, .022, .017], stand: [.017, .010, .0045, .003], legen: .55, ueber: 7, stirn: 2.4, wirr: .2, breit: .0046, farbe: .42, ton: .64, kuehl: [1, 1, 1.04], hinten: 1.35, grau: [.06, .8], schlaefe: .05,
   lagen: { grund: [500, .12, .74, [0, 1], 1.35], mitte: [640, .55, .9, [0, 1, 3], 1.05], deck: [560, .95, 1, [0, 3, 1, 3], .95], einzeln: [190, 1.25, 1, [5, 6], .7] }, saum: 400, scheitel: 110,
 };
 /** Kopfhaut geglättet: Das 3-Grad-Raster schwankt von Zelle zu Zelle um rund 1 mm, jede Karte knickte an jedem Glied. */
@@ -100,7 +100,7 @@ export async function baueFotohaar(kopf, eigene, netz) {
     });
   };
   /** Dichte am Rand, 0–1. An Schläfe und Kotelette trägt die Haut das Haar des Fotos, dort liegen nur einzelne Karten darüber; dicht stand da ein dunkler Block mit gerader Vorderkante. */
-  const duenn = (d, g) => { const schl = schlaefe(d); return (1 - schl) * Math.min(1, .16 + .055 * g) + schl * (.05 + .95 * weich(4, 17, g)); };
+  const duenn = (d, g) => { const schl = schlaefe(d); return (1 - schl) * Math.min(1, .16 + .055 * g) + schl * (art.schlaefe + (1 - art.schlaefe) * weich(4, 17, g)); };
   const zahl = {}, zaehle = (name, tu) => { const a = aus.idx.length; tu(); zahl[name] = (aus.idx.length - a) / 3; };
   for (const [name, [anzahl, hoehe, hell, felder, breite]] of Object.entries(art.lagen)) zaehle(name, () => {
     const N = Math.round(anzahl * 1.9); for (let i = 0; i < N; i++) { const y = 1 - 1.62 * (i + zufall()) / N, w = i * 2.39996 + um(.2), r = Math.sqrt(Math.max(0, 1 - y * y)), d = [r * Math.sin(w), y, -r * Math.cos(w)], g = rand(d) + 1.7 * rausch(d, 14, 8) + 1.1 * rausch(d, 31, 9); if (g < (hoehe > .8 ? 2 : .3) || duenn(d, g) < zufall()) continue; karte(d, hoehe + um(.12), hell * (1 + um(.05) + .12 * rausch(d, 8, 6)), felder[i % felder.length], breite, name === 'einzeln' ? { kurz: 1.05, frei: .001 + .005 * zufall() } : { name }); }
@@ -113,12 +113,19 @@ export async function baueFotohaar(kopf, eigene, netz) {
   return { n: aus, zahl };
 }
 
+/** D1228: Farbe je Stelle aus dem Foto für gebundenes Haar (`baueHaar`). Die Bahnen bleiben, nur Helligkeit und Farbton folgen dem Bild, gegen das Mittel des Haars und wie dort gedämpft. */
+export async function fotofarbe(kopf, grund, { ansatz, farbe = .5, hinten = 1, ton = [1, 1, 1], spanne = [.6, 2.4] }, netz) {
+  const { haut } = kopfhaut(kopf, grund, { ohr: 0, ansatz }), { abstand } = haarlinie(ansatz, KRANZ), knoten = [0, 0, 1], foto = await haarfoto(netz, { ort: (d, h) => plus(MITTE, d, haut(d) + h), rand: d => abstand(...winkel(d)), grund: d => auf(d, sub(knoten, d).map(v => v + 1e-4)), hoch: () => .004 });
+  return p => { const f = foto.farbe(eins(sub(p, MITTE))); return f ? f.map((v, k) => Math.min(spanne[1], Math.max(spanne[0], v)) ** farbe * ton[k]) : ton.map(t => t * hinten); };
+}
+
 /** D1227: Einzelne Haare stehen über der gemalten Braue ab, innen steil nach oben, aussen zur Schläfe hin. Ohne sie blieb die Braue im Streiflicht und im Profil ein flacher Farbfleck. `mitte(x)` = Höhe der Braue, `flaeche(x, y)` = Haut davor (z, vorn −). */
-export function brauenhaare(aus, { mitte, flaeche, je = 15, hell = .5, saat = 11 }) {
+export function brauenhaare(aus, { mitte, flaeche, luecke = () => false, je = 15, hell = .5, saat = 11 }) {
   let z = saat; const zufall = () => { z = z * 1664525 + 1013904223 >>> 0; return z / 4294967296; }, vor = aus.idx.length;
   for (const seite of [-1, 1]) for (let i = 0; i < je; i++) {
     const t = (i + .2 + .6 * zufall()) / je, x0 = .0155 + .036 * t, hoch = (1.15 - 1.15 * t + .35 * (zufall() - .5)), l = (.0095 - .002 * t) * (.8 + .4 * zufall()), ab = aus.pos.length / 3, y0 = mitte(x0) - .0022 + .0042 * zufall(), muster = 5 + i % 2, h = .0024, steh = .0012 + .0016 * zufall();
     const w = [Math.cos(hoch), Math.sin(hoch)], bahn = [0, .5, 1].map(s => { const b = hoch - .5 * s * s, x = x0 + l * s * Math.cos(b), y = y0 + l * s * Math.sin(b); return [seite * x, y, flaeche(seite * x, y) - .0003 - steh * s ** 1.5]; });
+    if (luecke(bahn[1])) continue; // Narbe in der Braue
     bahn.forEach((p, k) => { const s = k / 2; for (const v of [-1, 1]) { const q = [seite * -w[1] * v * h, w[0] * v * h]; aus.pos.push(p[0] + q[0], p[1] + q[1], Math.min(p[2], flaeche(p[0] + q[0], p[1] + q[1]) - .0003 - steh * s ** 1.5)); aus.nor.push(...eins([seite * (.35 + .3 * t), .25, -1])); aus.uv.push((muster + .5 + v * .48) / FELDER, .45 + .545 * s); const f = hell * (.85 + .3 * zufall()); aus.far.push(f * 1.02, f, f * .98); aus.art.push(s ? 1 : .6); }
       if (k) { const e = ab + 2 * k; aus.idx.push(...(seite > 0 ? [e - 2, e, e - 1, e, e + 1, e - 1] : [e - 2, e - 1, e, e, e - 1, e + 1])); } });
   }
@@ -128,15 +135,15 @@ export function brauenhaare(aus, { mitte, flaeche, je = 15, hell = .5, saat = 11
 /** Strähnenbild für `baueFotohaar`, Felder wie in `haarbild`: 0–2 dicht, 3–4 locker, 5–6 einzelne Haare, 7 geschlossen. Je Zeile: Büschel, Haare je Büschel, Halbmesser, freie Haare, Schwung, Anteil grauer Haare.
  * Kurzes Haar liegt in flachen Bögen, nicht in Wellen; die Wellen des langen Haars lasen sich hier als Würmer. Graue Haare sind hell und kühler als die Haarfarbe; `ergraut` nennt je Feld das graue Gegenstück (D1226). */
 const BUESCHEL = [[7, 44, .10, 170, .05, .13], [6, 46, .11, 170, .07, .17], [7, 44, .10, 170, .06, .33], [5, 34, .09, 80, .09, .18], [5, 32, .09, 80, .09, .36], [2, 13, .10, 12, .12, .1], [2, 12, .12, 12, .14, .5], [8, 44, .10, 160, .02, .1]];
-const ergraut = [2, 2, 2, 4, 4, 6, 6];
-export function feinbild({ kb = 192, h = 1024 } = {}) {
+export const ergraut = [2, 2, 2, 4, 4, 6, 6];
+export function feinbild({ kb = 192, h = 1024, grauanteil = 1 } = {}) {
   const F = BUESCHEL.length, b = kb * F, d = new Uint8Array(b * h * 4), zufall = i => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
   BUESCHEL.forEach(([nb, je, rb, frei, bogen, grau], k) => {
     const voll = k === F - 1, hoehe = new Float32Array(kb * h).fill(-9), licht = new Float32Array(kb * h).fill(.26), deck = new Float32Array(kb * h), kuehl = new Uint8Array(kb * h); if (voll) deck.fill(1);
     for (let i = 0; i < frei + nb * je; i++) {
       const q = 1000 * k + i * 7.31, los = i < frei, c = los ? 0 : (i - frei) % nb, y0 = 500 + 31 * k + c * 3.7, o = los ? 0 : (zufall(q + 1) + zufall(q + 2) - 1) * 1.1, mitte = los ? .07 + .86 * zufall(q) : (c + .5 + .5 * (zufall(y0) - .5)) / nb;
       const schwung = bogen * (los ? 2 * zufall(q + 5) - 1 : 1.2 * (2 * zufall(y0 + 3) - 1) + .35 * (2 * zufall(q + 5) - 1)), s2 = .4 * bogen * (2 * zufall((los ? q : y0) + 4) - 1), ende = voll ? 1.3 : los ? .5 + .48 * zufall(q + 6) : .82 + .16 * zufall(y0 + 4) - .4 * zufall(q + 6) ** 1.6, anfang = voll ? 0 : .1 * zufall(q + 7) ** 1.5;
-      const weiss = zufall(q + 13) < grau, halb = kb / 256 * (.7 + .55 * zufall(q + 8)) * (weiss ? 1.5 : 1), kern = 1 - Math.min(1, o * o), tief = (los ? -.5 * zufall(q + 9) : .5 * kern + .5 * zufall(q + 9)) + (weiss ? .1 : 0), hell = (weiss ? .6 + .3 * zufall(q + 10) : .3 + .1 * kern + .22 * zufall(q + 10)) * (los ? 1 : .88 + .24 * zufall(y0 + 5));
+      const weiss = zufall(q + 13) < grau * grauanteil, halb = kb / 256 * (.7 + .55 * zufall(q + 8)) * (weiss ? 1.5 : 1), kern = 1 - Math.min(1, o * o), tief = (los ? -.5 * zufall(q + 9) : .5 * kern + .5 * zufall(q + 9)) + (weiss ? .1 : 0), hell = (weiss ? .6 + .3 * zufall(q + 10) : .3 + .1 * kern + .22 * zufall(q + 10)) * (los ? 1 : .88 + .24 * zufall(y0 + 5));
       for (let y = 0; y < h; y++) {
         const t = y / h; if (t < anfang) continue; const rest = klemme((ende - t) / .2); if (rest <= 0) break;
         const x = (.5 + (mitte - .5) * .92 * (1 - (voll ? 0 : .14) * t) + o * rb * (voll ? 1 : 1 - .3 * weich(.05, .45, t) - .3 * weich(.6, 1, t)) + (voll ? .3 : 1) * (schwung * t * t + s2 * Math.sin(4.2 * t + 6 * mitte))) * kb, w = halb * (.35 + .65 * rest);

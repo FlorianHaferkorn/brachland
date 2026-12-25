@@ -46,9 +46,9 @@ const schlange = neueLadeschlange();
 const naechstesBild = () => new Promise<void>(r => { requestAnimationFrame(() => r()); });
 
 /** D929: Bilder, die in allen feinen Figuren gleich sind (`tests/bewohnerfein.test.ts` prüft das), liegen nur einmal auf der Karte. */
-export const GETEILTE_BILDER: ReadonlySet<string> = new Set(['Haarkarte']);
+export const GETEILTE_BILDER: ReadonlySet<string> = new Set(['Haarfoto', 'Haarfoto rein']);
 /** Bilder mit Deckkraft. `bereiteBild` wirft sie weg, das Haar stünde als schwarze Platten da (D1226). `tests/bewohnerfein.test.ts` prüft die Dateien dagegen. */
-export const BILDER_MIT_DECKUNG: ReadonlySet<string> = new Set([...GETEILTE_BILDER, 'Haarfoto']);
+export const BILDER_MIT_DECKUNG: ReadonlySet<string> = new Set([...GETEILTE_BILDER, 'Haarkarte']);
 const geteilt = new Map<string, { bild: THREE.Texture; nutzer: number }>();
 const BILDER = ['map', 'normalMap', 'roughnessMap', 'alphaMap'] as const;
 export function teileBilder(m: THREE.MeshStandardMaterial): void {

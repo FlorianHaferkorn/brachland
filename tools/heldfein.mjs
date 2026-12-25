@@ -20,11 +20,11 @@ import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP, KHRTextureTransf
 import { prune, quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
-import { ansatzabstand, ansatzmass, baueHaar, hebeKnoten, kopfhaut, MITTE, laufeAus, senkeKappe, haarbild, FELDER, VOLL } from './haarbau.mjs';
+import { ansatzabstand, ansatzmass, baueHaar, hebeKnoten, kopfhaut, MITTE, laufeAus, senkeKappe, haarbild, FELDER, KRANZ, VOLL } from './haarbau.mjs';
 import { baueKurzhaar } from './haarkurz.mjs';
-import { baueFotohaar, brauenhaare, feinbild } from './haarfoto.mjs';
+import { baueFotohaar, brauenhaare, ergraut, feinbild, fotofarbe } from './haarfoto.mjs';
 import { baueAugen, baueMund, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
-import { augenbild, brauenhoehe, zielhaut } from './menschhaut.mjs';
+import { augenbild, brauenhoehe, narbenabstand, zielhaut } from './menschhaut.mjs';
 import { selbstschatten } from './selbstschatten.mjs';
 import { raster } from './kleidbau.mjs';
 import * as THREE from 'three';
@@ -36,7 +36,7 @@ import { brustbein } from './brustbein.mjs';
 import { BEWOHNER } from './bewohnerschnitt.mjs';
 
 /** D920: `FIGUR=magd` baut die Magd auf demselben Weg: eigener Kopf, eigenes Haar, Kleidung aus `magdkleid.mjs`. Von der Studie bleiben Auge, Braue, Haarkappe und Hose. */
-const MAGD = NAME !== 'brachgaengerin', KURZ = !!FIGUR.haar?.kranz, FOTOHAAR = FIGUR.haar?.strich === 'foto',
+const MAGD = NAME !== 'brachgaengerin', KURZ = !!FIGUR.haar?.kranz, FOTOHAAR = FIGUR.haar?.strich === 'foto', FEINBILD = !!FIGUR.haar?.foto, REIN = !!FIGUR.haar?.rein, /* D1228: Strähnenbild ohne graue Haare */
   /** D929: Bursche, Wirt und die Alte tragen eigene Kleidung (`bewohnerkleid.mjs`), die Männer ein eigenes Skelett. */
   DORF = BEWOHNERLAGEN[NAME], MANN = NAME in KRAGENMASS, AUSGABE = process.argv[2] ?? `public/figuren/held/${MANN ? 'm' : 'w'}-${MAGD ? NAME : 'waldlaeufer'}-fein.glb`;
 const MAGDZIEL = { Jacke: 8800, Halsbund: 1500, Knoepfe: 220, Schuerze: 5600, Baender: 2200, Hemdkragen: 1700, Hemdbrust: 900, Stiefel: 3600, Hose: 2600, Haende: 5200 };
@@ -271,7 +271,8 @@ function lichte(n) {
 }
 /** Neuer Kopf an der Stelle des alten (D772). Haarkappe, Knoten und Brauen der Studie wandern mit der Kopfhaut. */
 /** `ZWISCHEN=<ordner>` hebt Kopfnetz und Hautbild auf: Beim Feilen an Haar und Kleidung spart das rund eine Minute. Der Schlüssel deckt Quelltext, Kopfform und Eingaben ab. */
-const QUELLEN = process.env.ZWISCHEN ? ['tools/menschkopf.mjs', 'tools/menschhaut.mjs', 'tools/haarbau.mjs' /* Haarlinie auf der Haut */, FIGUR.netz].map(d => readFileSync(d)) : []; // Gleich beim Start gelesen: Wer während des Baus weiterschreibt, legte sonst Altes unter neuem Schlüssel ab.
+const kopfplan = () => { const t = readFileSync('tools/menschkopf.mjs', 'utf8'), a = t.indexOf('export const FIGUREN'), e = t.indexOf('export const NAME'); assert(a > 0 && e > a); const { ansatz, kranz, foto, unten } = FIGUR.haar ?? {}; return Buffer.from(t.slice(0, a) + t.slice(e) + JSON.stringify({ ...FIGUR, haar: FIGUR.haar && { ansatz, kranz, foto, unten } })); }; // Vom Haar gehen nur diese vier Werte in Kopf und Haut ein: Wer an Karten feilt, rechnet die Haut nicht neu (D1228).
+const QUELLEN = process.env.ZWISCHEN ? [kopfplan(), ...['tools/menschhaut.mjs', 'tools/haarbau.mjs' /* Haarlinie auf der Haut */, FIGUR.netz].map(d => readFileSync(d))] : []; // Gleich beim Start gelesen: Wer während des Baus weiterschreibt, legte sonst Altes unter neuem Schlüssel ab.
 async function merke(name, eingaben, baue) {
   const ordner = process.env.ZWISCHEN; if (!ordner) return baue(); const h = createHash('sha1').update(serialize(eingaben)); for (const q of QUELLEN) h.update(q);
   const datei = join(ordner, `${NAME}-${name}-${h.digest('hex').slice(0, 16)}.bin`); if (existsSync(datei)) return deserialize(readFileSync(datei));
@@ -689,9 +690,11 @@ console.log('Schattenhülle', huelle.idx.length / 3, 'Dreiecke'); assert(huelle.
 const TON = MAGD ? [.8, .8, .8] : [.5, .73, 1.09], straehnen = gruppe('Haargrund', ...(KURZ ? [] : ['Knoten']));
 {
   if (process.env.HAARBAHNEN) { const bahnen = []; baueHaar(kopfroh, grundroh, knotenroh, { ...FIGUR.haar, je: 80, bahnen }); await writeFile(process.env.HAARBAHNEN, JSON.stringify({ bahnen, grund: { pos: Array.from(straehnen.n.pos), idx: Array.from(straehnen.n.idx) } })); console.log('Haarbahnen', bahnen.length); process.exit(0); }
-  const n = straehnen.n, { n: k, zahl } = FOTOHAAR ? await baueFotohaar(kopfroh, FIGUR.haar, FIGUR.netz) : KURZ ? baueKurzhaar(kopfroh, FIGUR.haar) : baueHaar(kopfroh, grundroh, knotenroh, FIGUR.haar), _ = FIGUR.haar?.brauen && console.log('Brauenhaare', brauenhaare(k, { mitte: zielbraue, flaeche: hoehenfeld(neukopf.netz) })), z = k.pos.length / 3; console.log('Haarkarten', zahl);
+  const farbton = FEINBILD && !KURZ ? await fotofarbe(kopfroh, grundroh, { ansatz: FIGUR.haar.ansatz, ...FIGUR.haar.bild }, FIGUR.netz) : null; // D1228
+  const n = straehnen.n, { n: k, zahl } = FOTOHAAR ? await baueFotohaar(kopfroh, FIGUR.haar, FIGUR.netz) : KURZ ? baueKurzhaar(kopfroh, FIGUR.haar) : baueHaar(kopfroh, grundroh, knotenroh, { ...FIGUR.haar, farbton, ergraut }), _ = FIGUR.haar?.brauen && console.log('Brauenhaare', brauenhaare(k, { mitte: zielbraue, flaeche: hoehenfeld(neukopf.netz), luecke: ([x, y]) => narbenabstand([-1000 * x, 1000 * (y - 1.6524)]) < 2.2, ...FIGUR.haar.brauen })), z = k.pos.length / 3; console.log('Haarkarten', zahl);
   for (let i = 0; i < n.pos.length / 3; i++) { // Kappe und Knoten tragen Strähnen entlang der Höhe, dunkler als die Karten darüber.
-    n.uv[2 * i] = (VOLL + .04 + .92 * (Math.atan2(n.pos[3 * i], -n.pos[3 * i + 2]) / Math.PI * 2.5 + 5) % 1 * .92) / FELDER; n.uv[2 * i + 1] = Math.min(.99, Math.max(.01, (n.pos[3 * i + 1] - 1.55) / .24)); { const g = FIGUR.haar?.licht ? ansatzmass(FIGUR.haar.ansatz)(n.pos.slice(3 * i, 3 * i + 3)) : null; n.far.fill(g === null ? .72 : .72 + .3 * stufe(14, 3, g), 3 * i, 3 * i + 3); } // D937: am Ansatz so hell wie das Haar darüber
+    n.uv[2 * i] = (VOLL + .04 + .92 * (Math.atan2(n.pos[3 * i], -n.pos[3 * i + 2]) / Math.PI * 2.5 + 5) % 1 * .92) / FELDER; n.uv[2 * i + 1] = Math.min(.99, Math.max(.01, (n.pos[3 * i + 1] - 1.55) / .24)); if (farbton) { // D1228: Gebundenes Haar läuft unter den Karten zum Knoten. Nach der Höhe gelegt standen die Strähnen der Kappe quer dazu, in Lücken wie ein Strichcode.
+      const d = [0, 1, 2].map(q => n.pos[3 * i + q] - MITTE[q]), l = Math.hypot(...d), t = Math.atan2(d[1], d[0]) / Math.PI * 3 + 6; n.uv[2 * i] = (VOLL + .04 + .92 * Math.abs(2 * (t % 1) - 1)) / FELDER; n.uv[2 * i + 1] = Math.min(.99, Math.max(.01, Math.acos(Math.max(-1, Math.min(1, -d[2] / l))) / Math.PI)); } { const g = FIGUR.haar?.licht ? ansatzmass(FIGUR.haar.ansatz)(n.pos.slice(3 * i, 3 * i + 3)) : null; n.far.fill(g === null ? .72 : .72 + .3 * stufe(14, 3, g), 3 * i, 3 * i + 3); if (farbton) farbton(n.pos.slice(3 * i, 3 * i + 3)).forEach((v, q) => { n.far[3 * i + q] *= v; }); } // D937: am Ansatz so hell wie das Haar darüber
   }
   if (!KURZ) { // D932: Die Kappe endete am Ansatz als gerader Schnitt. Auf den letzten 11 mm läuft sie aus (Deckkraft der Eckfarbe), darüber liegen die Strähnen.
     const ort = i => [0, 1, 2].map(q => Math.round(n.pos[3 * i + q] * 1e4)).join(), kanten = new Map(), rand = [];
@@ -778,7 +781,15 @@ function kurzansatz([x, y, z]) {
   return [.5, .47, .47].map((t, k) => (1 - a + a * t) * (1 - .5 * tief) * (1 - nah * [.92, 1, .98][k])); // D1223: Dunkler Grund schon 6 Grad hinter der Linie stand als schwarzer Streif an der Schläfe.
 }
 /** Ansatzhaar auf Stirn und Schläfe. Brauenschatten, Lippenrot und Male trägt seit D772 das Zielbild selbst. */
+const fotomass = FEINBILD && !KURZ && ansatzabstand(FIGUR.haar.ansatz, KRANZ);
 function hautuebergang([x, y, z], d) {
+  if (fotomass) { // D1228: Vorn trägt die Haut das Haar der Vorlage. Dunkler Grund liegt erst dahinter, davor nur der weiche Kontaktschatten wie beim kurzen Haar.
+    const g = fotomass([x, y, z]), vorn = stufe(.004, -.006, z), nah = (FIGUR.haar.hell ? .1 : .2) * vorn * stufe(-8, 3, g) * (.8 + .2 * krume([x * 2.2, y, z * 2.2], .0011, 3)), grund = altgrund([x, y, z], d); const t = 1 - vorn * stufe(17, 8, g);
+    return grund.map((v, k) => (1 + (v - 1) * t) * (1 - nah * [.92, 1, .98][k]));
+  }
+  return altgrund([x, y, z], d);
+}
+function altgrund([x, y, z], d) {
   if (FIGUR.haar?.hell) { const a = stufe(.011, .003, d) * (.7 + .3 * krume([x * 3, y, z * 3], .0016, 3)); return [.74, 1.02, 1.28].map(t => 1 - a + a * t); } // Weisses Haar: grauer, heller Grund. Dunkel stand er als Strich auf der Stirn, hautfarben als Loch über dem Ohr.
   const licht = FIGUR.haar?.licht, seit = licht ? stufe(56, 68, Math.atan2(Math.abs(x), .015 - z) * 180 / Math.PI) : 1; // D937: An Stirn und Schläfe scheint die Haut durch dünnes Haar. Über und hinter dem Ohr bleibt sie dunkel, dort las sie sich als kahle Stelle (D938).
   const a = ((licht ?? .88) * (1 - seit) + .88 * seit) * stufe(.013, .001, d) * (.62 + .38 * krume([x * 3, y, z * 3], .0016, 3)); return (FIGUR.haar?.licht ? [.25, .32, .38] /* kühler: In der Sonne schien die Kopfhaut rötlich durch */ : [.4, .34, .31]).map(t => (1 - a + a * t) * (1 - (.12 * (1 - seit) + .55 * seit) * stufe(.002, 0, d))); // unter den Karten liegt dunkles Unterhaar, keine helle Kopfhaut
@@ -860,7 +871,7 @@ if (!MAGD) gruppe('BL_Faltmassgelenk');
 const stapelhoehe = LG * stapel.farbe.length, stoffbild = {}; for (const [k, guete] of NEU ? [['farbe', 76], ['normale', 74], ['rau', 74]] : [['farbe', 84], ['normale', 80], ['rau', 78]]) stoffbild[k] = await fertig(Buffer.concat(stapel[k]), LG, stapelhoehe, 'Lagen ' + k, guete);
 
 const webbild = async () => { const { hoehe, wolke } = gewebe(FADENBILD, FAEDEN), d = Buffer.alloc(FADENBILD ** 2 * 3); for (let i = 0; i < hoehe.length; i++) d.set([255 * hoehe[i], 255 * wolke[i], 128], 3 * i); return fertig(d, FADENBILD, FADENBILD, 'Gewebe', 62); };
-const haarkarte = async () => { const { d, b, h } = FOTOHAAR ? feinbild() : await haarbild(); return basis.createTexture(FOTOHAAR ? 'Haarfoto' : 'Haarkarte') /* Das Spiel teilt `Haarkarte` nach Namen zwischen den Figuren (nahfigur.ts); das eigene Strähnenbild braucht einen eigenen. */.setMimeType('image/webp').setImage(new Uint8Array(await sharp(d, { raw: { width: b, height: h, channels: 4 } }).webp({ quality: FOTOHAAR ? 75 : 50, alphaQuality: FOTOHAAR ? 70 : 38, effort: 6 }).toBuffer())); };
+const haarkarte = async () => { const { d, b, h } = FEINBILD ? feinbild({ grauanteil: +!REIN }) : await haarbild(); return basis.createTexture(FEINBILD ? REIN ? 'Haarfoto rein' : 'Haarfoto' : 'Haarkarte') /* Das Spiel teilt `Haarkarte` nach Namen zwischen den Figuren (nahfigur.ts); das eigene Strähnenbild braucht einen eigenen. */.setMimeType('image/webp').setImage(new Uint8Array(await sharp(d, { raw: { width: b, height: h, channels: 4 } }).webp({ quality: FEINBILD ? 75 : 50, alphaQuality: FEINBILD ? 70 : 38, effort: 6 }).toBuffer())); };
 const vorlage = (rau, metall = 0) => ({ getDoubleSided: () => true, getMetallicFactor: () => metall, getRoughnessFactor: () => rau, getNormalScale: () => 1, getBaseColorTexture: () => null, getNormalTexture: () => null, getMetallicRoughnessTexture: () => null });
 const soll = [
   ['Kopf', 'MI_Superhero_Kopfatlas', { n: kopfnetz, mat: vorlage(1) }, { bilder: kopfbild }],

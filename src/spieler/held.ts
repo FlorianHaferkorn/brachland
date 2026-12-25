@@ -60,10 +60,10 @@ const BEWOHNER_GESTALT: Record<string, { koerper: 'm' | 'w'; kleid: 'waldlaeufer
  * Haut und Haar stammen aus der Vorlage; `tools/fernfigur.mjs` backt dieselben Werte in die Fernstufe.
  */
 const FEINE_BEWOHNER: Partial<Record<string, { figur: string; datei: string; haut: number; haarfarbe: string }>> = {
-  'dorf-magd': { figur: 'magd', datei: 'w-magd', haut: .28, haarfarbe: '#252223' },
-  'dorf-bursche': { figur: 'bursche', datei: 'm-bursche', haut: .28, haarfarbe: '#453b31' },
+  'dorf-magd': { figur: 'magd', datei: 'w-magd', haut: .28, haarfarbe: '#403a33' },
+  'dorf-bursche': { figur: 'bursche', datei: 'm-bursche', haut: .28, haarfarbe: '#625644' },
   'dorf-wirt': { figur: 'wirt', datei: 'm-wirt', haut: .28, haarfarbe: '#5e5146' },
-  'dorf-alte': { figur: 'alte', datei: 'w-alte', haut: .28, haarfarbe: '#8d867a' },
+  'dorf-alte': { figur: 'alte', datei: 'w-alte', haut: .28, haarfarbe: '#857f76' },
 };
 /**
  * Bewohner als leichte Gestalt (D176): Körper und Kleid je Figur, Haar und Hautton aus einer Saat
@@ -90,10 +90,10 @@ export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Reco
 /** `?heldfein=1` zeigt die Studie aus D760. Nicht die Vorgabe: Haar und Brauen sind beim Verringern zerfallen. */
 const HELDFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('heldfein') === '1';
 
-/** D939: Die feine Brachgängerin startet mit dem dunklen Braun der Vorlage; mit #4a3020 stand ihr Haar in der Sonne mehrfach zu hell neben der Haut. Eine gespeicherte Wahl bleibt, wie sie ist. */
+/** D939: Die feine Brachgängerin startet mit dem dunklen Braun der Vorlage; mit dem alten Strähnenbild musste es #2a1d15 sein, seit D1228 (`Haarfoto rein`) trifft #4a3020 das Foto. Eine gespeicherte Wahl bleibt, wie sie ist. */
 export const STANDARD_HELD: HeldWahl = {
   name: 'Wanderin', geschlecht: 'w', koerper: 'w', kleid: 'waldlaeufer', haar: 'Long', bart: false,
-  haut: 0.4, haarfarbe: HELDFEIN ? '#2a1d15' : '#4a3020',
+  haut: 0.4, haarfarbe: '#4a3020',
 };
 
 /** D176: Bewohner tragen die leichten Gestalten. Hinter `?heldfein=1` haben die aus `FEINE_BEWOHNER` ihr eigenes leichtes Modell (D920, `tools/fernfigur.mjs`), die Magd samt ihren Bewegungen. */
@@ -310,8 +310,8 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   if (brauenton) ((mat.userData.brauen ??= { value: new THREE.Color() }) as { value: THREE.Color }).value.copy(brauenton);
   const haut = !!ton;
   /** D1226: Nur das Strähnenbild `Haarfoto` läuft auf jeder Karte von der Wurzel zur Spitze (`tools/haarfoto.mjs`), dort glänzt das Haar entlang der Strähne. */
-  const strich = haar && !!mat.alphaTest && mat.map?.name === 'Haarfoto';
-  const schluessel = haar ? (strich ? 'brachland-haar-strich-v2' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v9' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const strich = haar && !!mat.alphaTest && !!mat.map?.name.startsWith('Haarfoto');
+  const schluessel = haar ? (strich ? 'brachland-haar-strich-v3' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v9' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
@@ -344,7 +344,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
           }`)
         // D929: Helles Haar streut das Licht mehrfach, zwischen seinen Strähnen wird es kaum dunkel. Ohne das stand weisses Haar als Drahtgeflecht auf grauen Flächen. Dunkles Haar bleibt unverändert.
         .replace('#include <map_fragment>', mat.alphaTest ? `#include <map_fragment>
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * .46, .55 * smoothstep(.5, .9, (diffuse.r + diffuse.g + diffuse.b) / 3.));` : '#include <map_fragment>')
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * .46, ${strich ? '.22' : '.55'} * smoothstep(.5, .9, (diffuse.r + diffuse.g + diffuse.b) / 3.));` : '#include <map_fragment>')
         // Karten hinter dem Scheitel zeigen ihre Unterseite. Umgedreht wären ihre Normalen schwarz (D922), die Wölbung des Kopfs trägt das Licht.
         .replace('#include <normal_fragment_begin>', mat.alphaTest ? '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif' : '#include <normal_fragment_begin>')
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>

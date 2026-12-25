@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { ansatzabstand, ansatzmass, MITTE } from './haarbau.mjs';
+import { ansatzabstand, ansatzmass, KRANZ, MITTE } from './haarbau.mjs';
 import { FIGUR } from './menschkopf.mjs';
 const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, srgb = v => 255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055), hell = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
@@ -61,8 +61,10 @@ const wurzeln = FIGUR.haar ? (() => {
   const kurz = !!FIGUR.haar.kranz, mass = (kurz ? ansatzabstand : ansatzmass)(FIGUR.haar.ansatz, FIGUR.haar.kranz), wurf = i => { const x = Math.sin(i * 127.1 + 74.7) * 43758.5453; return x - Math.floor(x); }, rausch = x => { const i = Math.floor(x), t = x - i, g = t * t * (3 - 2 * t); return wurf(i) * (1 - g) + wurf(i + 1) * g; };
   return ([x, y, z]) => { const p = [-x / 1000, 1.6524 + y / 1000, -.076 - z / 1000], d = mass(p); if (d === null || d < (kurz ? -7 : -4)) return 0; const seite = Math.atan2(p[0] - MITTE[0], MITTE[2] - p[2]) * 180 / Math.PI, az = (kurz ? seite + Math.sign(seite) * (90 - Math.asin(Math.min(1, (p[1] - MITTE[1]) / Math.hypot(...p.map((v, k) => v - MITTE[k])))) * 180 / Math.PI) : seite) + .25 * Math.sin(d * .7), dicht = kurz ? stufe(-5, 11, d + 5 * (rausch(az * .8) - .5)) : stufe(-2.5, 4.5, d + 3 * (rausch(az * .8) - .5)); return klemme(.4 * dicht ** 2 + klemme((1.25 * dicht - .55 * rausch(az * 2.7 + 90) - .45 * rausch(az * 5.1)) * 2.4)); };
 })() : () => 0;
+/** D1228: `haar.unten` = [frei, voll] in mm über den Pupillen: so tief reicht das Haar an der Schläfe. Darunter verdeckt das Ohr die Sicht, der Haarton stand dort als dunkler Lappen auf der Wange. */
+const ohrwaerts = ([x, y]) => { const u = FIGUR.haar?.unten; return u ? 1 - stufe(48, 56, Math.abs(x)) * (1 - stufe(u[0], u[1], y)) : 1; };
 /** D1224: Haaransatz aus dem Vorlagenfoto wie das Gesicht (`FIGUR.haar.foto`), 0–1: von der Stirn bis rund 3 cm hinter die Haarlinie. Gemalte Striche blieben als Rand lesbar. Vor dem Ohr ist Schluss, dahinter verdeckt es den Kopf. */
-const FOTO = FIGUR.haar?.foto ? (() => { const mass = ansatzabstand(FIGUR.haar.ansatz, FIGUR.haar.kranz); return p => { const d = mass([-p[0] / 1000, 1.6524 + p[1] / 1000, -.076 - p[2] / 1000]); return stufe(-9, -6, d) * stufe(17, 11, d) * stufe(-80, -70, p[2]); }; })() : () => 0;
+const FOTO = FIGUR.haar?.foto ? (() => { const mass = ansatzabstand(FIGUR.haar.ansatz, FIGUR.haar.kranz ?? KRANZ); return p => { const d = mass([-p[0] / 1000, 1.6524 + p[1] / 1000, -.076 - p[2] / 1000]); return stufe(-9, -6, d) * stufe(17, 11, d) * stufe(-80, -70, p[2]) * ohrwaerts(p); }; })() : () => 0;
 /** Tonwert für Haar im Foto: Der `STICH` der Haut zöge graues Haar ins Rotbraune. */
 const HAARSTICH = [.68, .56, .49];
 /** Lose Strähnen, die im Bild in die Stirn fallen, 0–1 bis `FIGUR.straehnen` Grad (je rund 1,8 mm) vor der Haarlinie (D929, Bursche): Auf der Haut standen sie als dunkle Kante wie eine Narbe. */
@@ -86,7 +88,7 @@ export async function zielhaut(netz, studie, B, H, kanten) {
       lose[o] = stirnhaar(p); [lt[o]] = strich(p); lt[o] = Math.max(lt[o], .92 * wurzeln(p)); ruhe[o] = stufe(1, 1.5, Math.hypot(p[0] / 27, (p[1] + 72) / 14)) * stufe(1, 1.35, Math.hypot((Math.abs(p[0]) - 32) / 24, (p[1] - 6) / 17)); const rein = stufe(.2, .8, offen(p)) * (1 - .8 * stufe(2, 5, zug)), aussen = rand(p), nahtlos = FOTO(p); let sicht = 0;
       for (const q of schichten) { let w = aufsicht(q, p, n) * rein; const wh = nahtlos && aufsicht(q, p, n, .22, .6) * rein; /* Haar verträgt flacheren Blick: oben am Ansatz sieht es sonst kein Bild */ if (w < .004 && wh < .004) continue; const f = pix(q.bild, ...wurf(q, p)); if (nahtlos) { q.fw[o] = wh; q.fh[o] = f[3]; sicht = Math.max(sicht, wh); } w *= 1 - aussen * stufe(.08, .4, f[3]); if (w < .004 && !nahtlos) continue; q.w[o] = w < .004 ? 0 : w; for (let k = 0; k < 3; k++) { q.farbe[3 * o + k] = f[k]; q.nor[3 * o + k] = n[k]; } }
       if (nahtlos) fg[o] = nahtlos * stufe(.05, .3, sicht);
-      if (FIGUR.haar?.foto) { lt[o] = strich(p)[0]; grundhaar[o] = wurzeln(p); }
+      if (FIGUR.haar?.foto) { lt[o] = strich(p)[0]; grundhaar[o] = wurzeln(p) * ohrwaerts(p); }
     }
   }
   // Licht je Ansicht: Helligkeit gegen Kugelfunktionen der Normalen, nur helle Haut (ohne Brauen, Lippen, Nasenlöcher).
@@ -112,7 +114,7 @@ export async function zielhaut(netz, studie, B, H, kanten) {
   // `ruhe`: Restlicht des Studios (Nasenflanke, Kieferschatten) halb zum Grundton ziehen, Mund und Augenpartie bleiben, wie sie sind.
   // Je halbem Bildpunkt: Zielfarbe und Grundton, danach auf voller Auflösung mit den Poren verrechnet. Mittlere Zeichnung der Studie bleibt weg, sie trägt gemalte Strähnen.
   const zf = new Float32Array(z * 3), sf = new Float32Array(z * 3), wf = new Float32Array(z);
-  for (let o = 0; o < z; o++) { const nah = klemme(zg.maske[o] * 6); wf[o] = stufe(.3, .85, W[o]); for (let k = 0; k < 3; k++) { const i = 3 * o + k, grund = nah * zg.feld[i] + (1 - nah) * (fern[i] || z0[k] / n0); const gr = Math.max(.004, zg.feld[i]), mi = Math.max(.004, zm[i]), f = fern[i] || gr, ru = ruhe[o], s = lose[o], eng = (v, u, o, q) => klemme(v, u + (q - u) * s, o + (2 - q - o) * s); zf[i] = W[o] ? f * eng(gr / f, .45, 1.7, .93) ** (1 - .7 * ru) * eng(mi / gr, .4, 1.6, .98) ** (1 - .4 * ru) * eng(ziel[i] / mi, .05, 1.6, .94) ** (1 + (ZEICHNUNG - 1) * ru) : grund; sf[i] = .5 * grund + .5 * a[i] * z0[k] / g0[k]; } }
+  for (let o = 0; o < z; o++) { const nah = klemme(zg.maske[o] * 6); wf[o] = stufe(.3, .85, W[o]); for (let k = 0; k < 3; k++) { const i = 3 * o + k, grund = nah * zg.feld[i] + (1 - nah) * (fern[i] || z0[k] / n0); const gr = Math.max(.004, zg.feld[i]), mi = Math.max(.004, zm[i]), f = fern[i] || gr, ru = ruhe[o], s = lose[o], eng = (v, u, o, q) => klemme(v, u + (q - u) * s, o + (2 - q - o) * s); zf[i] = W[o] ? f * eng(gr / f, .45, 1.7, .93) ** (1 - .7 * ru) * eng(mi / gr, .4, 1.6, .98) ** (1 - .4 * ru) * eng(ziel[i] / mi, .05, 1.6 - (1.6 - (FIGUR.stoppelhell ?? 1.6)) * ru /* D1228: Helle Stoppeln sind im Foto Lichtpunkte. In der Spielsonne kam das Licht ein zweites Mal dazu, der Bart stand krümelig da. */, .94) ** (1 + (ZEICHNUNG - 1) * ru) : grund; sf[i] = .5 * grund + .5 * a[i] * z0[k] / g0[k]; } }
   // Seitlich hinter dem Bildrand (Kiefer, Schläfe, vor dem Ohr) wäre die Haut glatt und die Zeichnung bräche an einer Kante ab (D922). Dort liegt die Zeichnung eines gut gesehenen Wangenstücks, gespiegelt gekachelt.
   let gekachelt = false; { const T = Math.round(17 * mm); let best = [0, 0, 0]; const wahl = []; for (let y = 0; y + T < h; y += 6) for (let x = 0; x + T < b; x += 6) { let m = 9; for (let j = 0; j <= T && m > .7 * best[0]; j += 6) for (let i = 0; i <= T; i += 6) { const o = (y + j) * b + x + i; m = Math.min(m, W[o] * ruhe[o] * (lt[o] ? 0 : 1)); } if (m > best[0]) best = [m, x, y]; if (m > .3) wahl.push([m, x, y]); }
     // Poren (unter 1,6 mm) kommen fast voll mit, Falten und Flecken nur zu einem Viertel: Gekachelt und am Hals gestreckt lasen sie sich als Marmor (D928).
