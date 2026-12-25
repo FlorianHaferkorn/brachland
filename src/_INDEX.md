@@ -141,8 +141,9 @@ owns: *.ts, *.tsx
 | `world/fuchslaeufe.ts` | D1054 · Hält beim ausgelieferten Fuchs den Ellbogen in jedem Schlüsselbild hinten, einmal je geladenem Clip. |
 | `world/heimatplatz.ts` | D1280 · Heimatplätze aus Häusern, Wasser und von Steilhängen auf die nächste freie Stelle. |
 | `world/tierkurs.ts` | D1057 · Frei laufende Tiere drehen im Bogen, bei versperrtem Bogen auf der Stelle. Tempo je Grösse aus `../content/tiergang.json`. |
+| `world/tierwasser.ts` | D1310 · Höhe des gezeichneten Wassers unter einem Tier, an Land `undefined`. |
 | `world/spuerfuchs-bewegung.ts` | G-150 · Schrittlänge, Standwende, Pfotenauflage und Schnappen des Endwirts. |
-| `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. D858: ein Skelett je Tier. |
+| `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. D858: ein Skelett je Tier. D1310: Schwimmen. |
 | `world/tierblick.ts` | D845 · Wohin ein gesundes Tier schaut, wenn es nichts zu tun hat: geradeaus, zur Seite, Nase am Boden. |
 | `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. D859: Läufe behalten beim Überblenden ihre Länge. |
 | `world/haarzug.ts` | D859, D972, D1046 · Licht im Pelz (`streulicht`, nur wenn das Material es nennt); Haarkarten beim Laden aus Wurzeln aufziehen, im Spiel über mehrere Bilder verteilt (`ziehHaareSanft`) und vor allem anderen gezeichnet; `packe` nutzen die Bauwerkzeuge unter `../tools/tiere/`. |

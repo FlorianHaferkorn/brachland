@@ -9,6 +9,7 @@ import { beschmutze, type Schmutzmass } from './fellschmutz.js';
 import { ziehHaare } from './haarzug.js';
 import { bauePfotenhalt, type Lauf } from './pfotenhalt.js';
 import { baueUmsehen } from './tierblick.js';
+import type { Spiegel } from './tierwasser.js';
 
 /** D840: `?tierfein=1` zeigt die Tiere mit gebackenen Karten (`tools/tiere/*fein.mjs`). Vorgabe wird das erst nach Bildabnahme. */
 export const TIERFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tierfein') === '1';
@@ -44,6 +45,8 @@ export interface Gelenkart {
   stoff?: (vorlage: Object3D) => void;
   /** D1052: Schlamm am befallenen Tier; beim Reinigen fällt er mit dem Befall ab. */
   schmutz?: Schmutzmass;
+  /** D1310: Schwimmen, wo das Wasser tiefer ist als `ab`; so tief liegt der Bauch unter dem Spiegel. Bei Skala 1, `weite` je Umlauf. */
+  schwimmt?: { clip: string; weite: number; ab: number; tiefgang: number };
   /** D841: Clip, in dem ein befallenes Tier steht. Geheilt richtet es sich auf (`Idle`). */
   lauer?: string;
   /** Halbe Standlänge und -breite zwischen den Füssen, für die Lage am Hang. */
@@ -55,6 +58,8 @@ export interface Tierlage { x: number; y: number; z: number; kurs: number }
 type Vorlage = { scene: Object3D; animations: readonly AnimationClip[] };
 const NEIGUNG_MAX = .6;
 const BLENDE = .18;
+/** Umläufe des Schwimmclips je Sekunde, wenn das Tier auf der Stelle bleibt. */
+const TREIBEN = .22;
 /** Unter diesem Tempo macht ein gesundes Tier kürzere Schritte statt langsamerer; so steht es beim Anhalten schon fast. */
 const VOLLER_SCHRITT = .9;
 /** Ab diesem Tempo (m/s) gilt ein Ortswechsel als Umsetzen. Eine feste Strecke hielte den Galopp bei langsamen Bildern für einen Sprung. */
@@ -128,11 +133,12 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
     const a = mixer.clipAction(c); a.play(); a.weight = 0; a.paused = true; aktionen.set(c.name, a);
   }
   const einfach: Gangart[] = [{ clip: 'Walk', ab: 0, weite: art.schritt }, ...(art.lauf ? [art.lauf] : [])], G = art.gaenge ?? { krank: einfach, gesund: einfach, rueck: null };
-  const gangclips = new Set([...G.krank, ...G.gesund, ...(G.rueck ? [G.rueck] : [])].flatMap(g => (g.streck ? [g.clip, g.streck.clip] : [g.clip])));
+  const gangclips = new Set([...G.krank, ...G.gesund, ...(G.rueck ? [G.rueck] : []), ...(art.schwimmt ? [{ ...art.schwimmt, ab: 0 } as Gangart] : [])].flatMap(g => (g.streck ? [g.clip, g.streck.clip] : [g.clip])));
   for (const n of ['Idle', 'Attack', 'Idle_HitReact_Left', 'Idle_HitReact_Right', 'Death', ...gangclips, ...[art.lauer, art.scheu, art.erwacht, art.spur?.geht, art.spur?.steht, art.sitz?.clip].filter(n => n !== undefined)]) if (!aktionen.has(n)) throw new Error(`Clip fehlt (${art.name}): ${n}`);
   let phase = 0, uhr = 0, tempo = 0, stufe = 0, scheu = false, rueckwaerts = false, nick = 0, roll = 0, neu = true, zuletzt = '';
   // Stehclip von aussen (`AmWasser`), Blickziel, Verwandlung nach der Reinigung.
   let stand: string | null = null, standAb = 0, ort: { x: number; y?: number; z: number } | null = null, wandel = -1, schwund: ReturnType<typeof befallSchwund> | null = null;
+  let spiegelAn: Spiegel | null = null, schwimmt = false, pegel = 0, nass = false, trag = 0, pegelAb = 0;
   const hals = (art.hals ?? []).map(n => { const o = modell.getObjectByName(n); if (!o) throw new Error(`Gelenk fehlt (${art.name}): ${n}`); return { o, ruhe: o.quaternion.clone() }; });
   const pfoten = art.laeufe ? bauePfotenhalt(objekt, art.laeufe) : null;
   const umsehen = baueUmsehen(Math.imul(++zaehler, 0x9e3779b1)), kopf = { gier: 0, nick: 0, nase: 0 };
@@ -164,6 +170,8 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
     setzeBlick(ziel: { x: number; y?: number; z: number } | null) { ort = ziel; },
     /** D844: Geduckt stehen, auch geheilt (vor jemandem, den das Tier scheut). Ohne eigenen Clip bleibt es beim Stehen. */
     setzeScheu(an: boolean) { scheu = an; },
+    /** D1310: Höhe des Wassers an einem Ort, an Land `undefined`. Wirkt nur bei Arten, die schwimmen. */
+    setzeWasser(f: Spiegel | null) { if (f) spiegelAn = f; else { spiegelAn = null; nass = false; trag = 0; } },
     /** Abstand zur Kamera in Metern. Der Übergang hat zwei Meter Spiel, damit er an der Grenze nicht flackert. */
     setzeAbstand(d: number) { const f = istFern(d, fern, art.fernAb); if (f !== fern) { fern = f; zeige(); } },
     /** `tat` mit `zeit` in Anteilen des Clips führt der Kampf; ohne Angabe entscheidet der Weg zwischen Stehen und Gehen. */
@@ -175,14 +183,25 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
       const geht = !sprung && dt > 0 && weg / dt > .05;
       // Geglättetes Tempo und Spiel an der Schwelle, sonst wechselt die Gangart im Takt der Bildzeit.
       if (!sprung && dt > 0) tempo += (weg / dt - tempo) * Math.min(1, dt * 8);
+      // D1310: Wo es ihn trägt, schwimmt er. Ein Zehntel Spiel an der Grenze; wer im Wasser steht, hält sich mit ruhigen Schlägen.
+      // Eine Abfrage kostet rund 10 µs: im Wasser eine je Bild, an Land fünfmal je Sekunde, auch ein Stück voraus und zurück.
+      const S = art.schwimmt;
+      if (S && spiegelAn && (nass || sprung || neu || uhr >= pegelAb)) {
+        pegelAb = uhr + .2; const v = art.stand.lang * skala, vx = Math.sin(l.kurs) * v, vz = Math.cos(l.kurs) * v;
+        const w = spiegelAn(l.x, l.z) ?? spiegelAn(l.x - vx, l.z - vz) ?? spiegelAn(l.x + vx, l.z + vz); nass = w !== undefined; if (w !== undefined) pegel = w;
+      }
+      // Am Bachrand beginnt das Wasser gleich tief: Der Auftrieb kommt und geht deshalb über 0,4 s.
+      trag = neu || sprung ? +nass : klemme(trag + (nass ? dt : -dt) / .4, 0, 1);
+      schwimmt = !!S && !tat && nass && pegel - hoeheAn(l.x, l.z) > S.ab * skala * (schwimmt ? .9 : 1);
       const reihe = krank ? G.krank : G.gesund, nachHinten = geht && zurueck && !!G.rueck;
       stufe = zurueck ? 0 : reihe.reduce((s, g, i) => (tempo > g.ab * (stufe >= i ? .85 : 1) ? i : s), 0);
-      const gang = nachHinten ? G.rueck! : reihe[stufe], kurz = art.gaenge && !krank && !stufe && !nachHinten ? klemme(tempo / VOLLER_SCHRITT, .3, 1) : 1;
+      const gang = schwimmt ? { ...S!, streck: undefined } : nachHinten ? G.rueck! : reihe[stufe], kurz = !schwimmt && art.gaenge && !krank && !stufe && !nachHinten ? klemme(tempo / VOLLER_SCHRITT, .3, 1) : 1;
       const st = gang.streck, weit = st ? klemme((tempo - st.von) / (st.bis - st.von), 0, 1) : 0, weite = st ? gang.weite + (st.weite - gang.weite) * weit : gang.weite;
       // Der Rückwärtsgang beginnt immer mit demselben Lauf und endet nach einem Umlauf in der Ausgangsstellung.
       if (nachHinten && !rueckwaerts && geht) phase = 0; if (geht) rueckwaerts = nachHinten;
       if (!geht && scheu) rueckwaerts = false;
       if (!sprung) phase = (phase + 1 + (zurueck && !nachHinten ? -1 : 1) * (weg / (weite * kurz * skala)) % 1) % 1;
+      if (schwimmt && !geht) phase = (phase + dt * TREIBEN) % 1;
       if (wandel >= 0) {
         const dauer = aktionen.get(art.erwacht!)!.getClip().duration; wandel += dt; const u = wandel / dauer;
         if (!fern && u > .2) (schwund ??= befallSchwund(teile.Befall as Mesh, hoeheAn)).setze(1 - klemme((u - .2) / .6, 0, 1));
@@ -192,7 +211,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
       // Die Brocken fallen und liegen in Weltmassen; das Tier geht weiter, sie bleiben zurück.
       if (schwund && !schwund.schritt(dt)) { schwund.loese(); schwund = null; }
       const steht = scheu && art.scheu ? art.scheu : (krank || scheu) && art.lauer ? art.lauer : wandel >= 0 ? art.erwacht! : stand ?? 'Idle';
-      const ziel = tat ?? (geht ? gang.clip : steht);
+      const ziel = tat ?? (geht || schwimmt ? gang.clip : steht);
       // Kommt es aus einer anderen Bewegung zurück, setzt es sich neu hin oder beugt sich neu zum Wasser.
       if (ziel === stand && zuletzt !== stand) standAb = uhr; zuletzt = ziel;
       zielwert.clear(); zielwert.set(ziel, 1); if (!tat && geht && kurz < 1) { zielwert.set(ziel, kurz); zielwert.set('Idle', 1 - kurz); }
@@ -231,13 +250,16 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
         kopf.gier = folge(kopf.gier, gier, 6); kopf.nick = folge(kopf.nick, neig, 6); kopf.nase = folge(kopf.nase, nase, 3.2);
         if (Math.abs(kopf.gier) + Math.abs(kopf.nick) + kopf.nase > .002) drehe();
       }
-      const s = Math.sin(l.kurs), c = Math.cos(l.kurs), h = (v: number, r: number) => hoeheAn(l.x - s * v + c * r, l.z - c * v - s * r);
+      const s = Math.sin(l.kurs), c = Math.cos(l.kurs), h = (v: number, r: number) => {
+        // Am Ufer watet er, bis ihn das Wasser hebt.
+        const y = hoeheAn(l.x - s * v + c * r, l.z - c * v - s * r); return S && trag ? y + Math.max(0, pegel - S.tiefgang * skala - y) * trag : y;
+      };
       const vorn = h(art.stand.lang, 0), hinten = h(-art.stand.lang, 0), rechts = h(0, art.stand.breit), links = h(0, -art.stand.breit);
       const grenze = (w: number) => Math.max(-NEIGUNG_MAX, Math.min(NEIGUNG_MAX, w)), glatt = neu || sprung ? 1 : Math.min(1, dt * 10);
       nick += (grenze(Math.atan2(vorn - hinten, 2 * art.stand.lang)) - nick) * glatt; roll += (grenze(Math.atan2(rechts - links, 2 * art.stand.breit)) - roll) * glatt;
       objekt.position.set(l.x, (vorn + hinten + rechts + links) / 4, l.z); objekt.rotation.set(nick, l.kurs, roll);
       objekt.scale.setScalar(skala);
-      pfoten?.halte(dt, geht, !tat && !sprung && !neu && !fern, skala);
+      pfoten?.halte(dt, geht, !schwimmt && !tat && !sprung && !neu && !fern, skala);
       neu = false;
     },
     loese() { schwund?.loese(); schwund = null; schlamm?.loese(); mixer.stopAllAction(); mixer.uncacheRoot(modell); objekt.removeFromParent(); },

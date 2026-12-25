@@ -14,19 +14,15 @@ export const MOLCH_ALT: Gelenkart = {
  * und schreitet frei. Der zweite Eintrag je Gang hebt die Kürzung langsamer Schritte aus `gelenktier.ts` auf: Bei 80 kg wären kurze, hastige Schritte falsch.
  */
 const SCHREITEN = { clip: 'Schreiten', weite: .62 }, SCHLEPPEN = { clip: 'Schleppen', weite: .50 };
+/**
+ * D1001, D1310: Schwimmen. Unter der Last taucht der Molch bis zum Rücken ein, die Beine liegen an, der Schwanz treibt.
+ */
+export const MOLCH_SCHWIMMT = { clip: 'Schwimmen', weite: .85, ab: .34, tiefgang: .33 } as const;
 export const MOLCH_FEIN: Gelenkart = { ...MOLCH_ALT, datei: '/creatures/myzelmolch-fein.glb', stoff: v => molchStoff(v),
   gaenge: { krank: [{ ...SCHLEPPEN, ab: 0 }], gesund: [{ ...SCHREITEN, ab: 0 }, { ...SCHREITEN, ab: .2 }], rueck: { clip: 'Rueckwaerts', ab: 0, weite: .30 } },
   // Ein Salamander hat einen kurzen, steifen Hals: Zum Umsehen biegt sich die Brust mit.
-  lauer: 'Lauern', erwacht: 'Schuetteln', hals: ['Brust', 'Hals', 'Kopf'],
+  schwimmt: MOLCH_SCHWIMMT, lauer: 'Lauern', erwacht: 'Schuetteln', hals: ['Brust', 'Hals', 'Kopf'],
   laeufe: ['vl', 'vr', 'hl', 'hr'].map(b => ({ gelenke: ['Ober_' + b, 'Unter_' + b], fuss: 'Fuss_' + b, pfote: 'Fuss_' + b })) };
-/**
- * D1001: Schwimmen. Unter der Last taucht der Molch bis zum Rücken ein, die Beine liegen an, der Schwanz treibt. Der Clip läuft als `tat`
- * von `zeichne`, seine Zeit folgt dem Weg; `hoehe` ersetzt die Bodenhöhe. Angeschlossen wird er in der Region, sobald Tiere ins Wasser gehen.
- */
-export const MOLCH_SCHWIMMT = { clip: 'Schwimmen', weite: .85, /** Ab dieser Wassertiefe (m) trägt ihn das Wasser. */ ab: .34, /** So tief liegt sein Bauch unter dem Spiegel. */ tiefgang: .33 } as const;
-export const molchImWasser = (spiegel: number, grund: number, skala = 1): { schwimmt: boolean; hoehe: number } => {
-  const schwimmt = spiegel - grund > MOLCH_SCHWIMMT.ab * skala; return { schwimmt, hoehe: schwimmt ? spiegel - MOLCH_SCHWIMMT.tiefgang * skala : grund };
-};
 /** Hängt einen Eingriff an das Programm eines Materials an; frühere Eingriffe laufen zuerst, der Schlüssel trägt alle Namen. */
 function greifEin(m: MeshStandardMaterial, name: string, tun: (s: WebGLProgramParametersWithUniforms) => void) {
   const zuvor = m.onBeforeCompile, schluessel = m.customProgramCacheKey.call(m);
@@ -67,7 +63,7 @@ export function klareHaeute(vorlage: Object3D, staerke = .5) {
   // Der Mantel läuft am Rand in seine Fasern aus, statt als Kante auf der Haut zu enden.
   float mantelT = ( vMapUv.y - ${mantel[0].toFixed(6)} ) / ${(mantel[1] - mantel[0]).toFixed(6)};
   if ( mantelT > 0. && mantelT < 1. ) {
-    diffuseColor.a *= 1. - smoothstep( .60, .92, mantelT ) * ( 1. - smoothstep( .05, .14, sampledDiffuseColor.g ) * ( 1. - smoothstep( .88, .99, mantelT ) ) );
+    diffuseColor.a *= 1. - smoothstep( .42, .68, mantelT ) * ( 1. - smoothstep( .13, .21, sampledDiffuseColor.g ) * ( 1. - smoothstep( .88, .99, mantelT ) ) );
     if ( diffuseColor.a < .03 ) discard;
   }
 }

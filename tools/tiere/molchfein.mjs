@@ -249,8 +249,18 @@ for (const f of [-1, 1]) {
 // Umriss des Fächers am Seitenriss „Schwer“, vom Kern aus gemessen: [Winkel über der Waagrechten, Länge]
 const UMRISS = [[-.6, .34], [-.45, .40], [-.2, .43], [0, .48], [.09, .60], [.15, .80], [.21, .93], [.31, .97], [.41, .95], [.45, 1.0], [.52, 1.03], [.61, .99], [.66, 1.03], [.75, .99], [.83, .90], [.96, .875], [1.0, .81], [1.18, .72], [1.26, .61], [1.39, .57], [1.45, .51], [1.54, .55], [1.74, .55], [1.95, .46], [2.15, .41], [2.4, .41]];
 const weite = a => { let i = 0; while (i < UMRISS.length - 2 && a > UMRISS[i + 1][0]) i++; const [p, q] = [UMRISS[i], UMRISS[i + 1]]; return misch(p[1], q[1], klemme((a - p[0]) / (q[0] - p[0]))); };
-/** Punkt der Seitenansicht zu Winkel und Abstand. Der Ansatz ist kein Punkt, sondern ein stehender Schlitz von rund 16 cm über der Schulter; weiter aussen verliert sich der Unterschied. */
-const vonKern = (w, R, x, q = 0, auf = 1) => { const n = auf * (1 - glatt(.08, .50, R)); return [x, Math.max(.13, KERN[1] + Math.sin(w) * (R + .078 * n) - .016 * n + Math.cos(w) * q), KERN[2] + Math.cos(w) * (R + .016 * n) - Math.sin(w) * q]; };
+/**
+ * Punkt der Seitenansicht zu Winkel und Abstand. Der Ansatz ist kein Punkt, sondern eine stehende Linie von 31 cm vom Nacken zur Schulter, oben weiter vorn (D1308):
+ * `w` und `R` sind Ellipsenkoordinaten um diese Linie. Fasern verlassen sie waagrecht und biegen erst weiter aussen in ihren Winkel, wie eine geraffte Garbe; ab 60 cm ist es der alte Kreis.
+ */
+const RAFF = .155;
+const vonKern = (w, R, x, q = 0) => { const n = 1 - glatt(.20, .60, R), s = Math.sin(w), c = Math.cos(w); return [x, Math.max(.13, KERN[1] - .045 * n + Math.sqrt(R * R + (RAFF * n) ** 2) * s + c * q), KERN[2] + R * c - .055 * n * s - s * q]; };
+/** Umkehrung: Winkel und Abstand zu einer Stelle der Seitenansicht. */
+const kernlage = (y, z) => {
+  let a = y - KERN[1], b = z - KERN[2], w = 0, R = 0;
+  for (let i = 0; i < 24; i++) { w = Math.atan2(a, b); R = Math.hypot(a, b); const p = vonKern(w, R, 0); a += .7 * (y - p[1]); b += .7 * (z - p[2]); }
+  return [w < WA ? w + 2 * Math.PI : w, R];
+};
 // Rückwand: ein aufgestelltes Blatt über der linken Schulter, unten ausserhalb des Rumpfs, oben zur Rückenlinie. Ihr gekräuselter Rand ist der Umriss.
 const wandX = w => misch(-.268, -.045, glatt(-.15, .95, w));
 /** Quer zur Mitte: Lage der Rückwand am Winkel `w` und Abstand `R`. Die Häute setzen daran an und stechen nicht hindurch. */
@@ -258,42 +268,65 @@ const wandLage = (w, R) => {
   const t = klemme(R / (weite(w) * 1.02)), k = t ** 5, bogen = w * R;
   return misch(KERN[0], wandX(w), glatt(0, .3, t)) + k * (.032 * Math.sin(bogen * 36 + 1.5 * rau3(w * 5, 3, 1)) + .013 * Math.sin(bogen * 83)) + .012 * Math.sin(w * 9 + t * 4) * glatt(.1, .5, t) + .015 * glatt(1.1, 1.6, w) * glatt(.15, .6, t) * (1 - k) * Math.sin(w * 30 + 4 * t);
 };
-// Simse: breite Häute, die aus der Rückwand nach aussen treten. Der Saum ist länger als der Grund und wirft Wellen von gut 20 cm; darunter öffnen sich Taschen.
-// Je Sims: Winkel des Saums, Öffnung zur Wand, Breite, Anteil der Länge; die beiden unteren enden mit fester Länge auf halbem Rumpf, dahinter liegt die Flanke frei (Riss „Schwer“).
-const SIMSE = [[-.50, .24, .20, 1, .50], [-.17, .24, .25, 1, .60], [.19, .22, .32, .99], [.49, .27, .30, .99], [.84, .24, .24, .98], [1.14, .19, .15, .95], [1.62, .22, .065, .88]];
-/** Winkel der Haut `f` um den Kern bei Längslage `s` und Breitenlage `t`; `simslang` ist ihre Länge. */
-const simsWinkel = (f, s, t) => SIMSE[f][0] + .07 * Math.sin(s * 3.6 + f * 2.31) + .24 * (1 - s) ** 2 + SIMSE[f][1] * (1 - t ** 1.25), simslang = f => SIMSE[f][4] ?? weite(simsWinkel(f, 1, 1)) * SIMSE[f][3];
+/**
+ * Häute (D1308), Saum und Grund am Riss „Schwer“ nachgezogen (sechsfach vergrössert, 648 Bildpunkte je Meter, Boden Zeile 768, z = 0 bei Spalte 806, das Tier steht dort 5 cm tiefer).
+ * Der Grund liegt an der Rückwand, der Saum steht um `tief` davor. Zwischen dem Saum einer Haut und dem Grund der nächsten bleibt die Tasche offen, in der die Wand im Dunkeln liegt.
+ */
+const HAEUTE = [
+  { n: 'lappen', tief: .055, U: 22, saum: [[505, 628], [560, 640], [620, 655], [690, 690], [740, 712], [775, 690], [800, 655], [835, 630]], grund: [[490, 610], [560, 598], [640, 596], [700, 602], [760, 612], [800, 618], [835, 622]] },
+  { n: 'A', tief: .15, U: 32, saum: [[468, 648], [486, 606], [535, 590], [590, 576], [640, 571], [700, 579], [750, 600], [790, 611], [838, 632]], grund: [[462, 625], [494, 574], [555, 546], [630, 545], [700, 546], [770, 560], [832, 602]] },
+  { n: 'I', tief: .10, U: 26, saum: [[470, 606], [505, 566], [560, 548], [630, 544], [700, 540], [760, 528], [830, 512]], grund: [[462, 590], [500, 545], [560, 522], [630, 512], [700, 505], [770, 495], [835, 486]] },
+  { n: 'B', tief: .30, U: 40, saum: [[452, 606], [466, 572], [500, 541], [545, 520], [590, 511], [640, 516], [690, 500], [735, 482], [790, 484], [835, 477], [870, 455], [905, 438], [942, 446], [965, 466], [988, 484]], grund: [[445, 580], [466, 525], [515, 490], [580, 464], [650, 452], [720, 449], [800, 446], [860, 424], [910, 395], [960, 375], [1020, 420]] },
+  { n: 'G', tief: .09, U: 26, saum: [[448, 566], [462, 512], [500, 470], [555, 438], [620, 402], [700, 372], [780, 332], [850, 292]], grund: [[440, 548], [452, 488], [494, 442], [550, 406], [620, 372], [700, 340], [780, 300], [848, 262]] },
+  { n: 'C2', tief: .09, U: 20, saum: [[438, 588], [431, 535], [442, 484], [468, 442], [500, 424], [532, 424]], grund: [[430, 566], [420, 506], [430, 452], [460, 412], [500, 396], [534, 402]] },
+  { n: 'C', tief: .30, U: 40, saum: [[424, 548], [432, 484], [452, 438], [482, 408], [522, 397], [560, 408], [600, 402], [650, 376], [692, 350], [730, 326], [764, 298], [790, 252], [816, 215], [860, 185], [884, 150], [930, 130]], grund: [[417, 526], [420, 456], [448, 400], [495, 360], [560, 312], [620, 276], [680, 238], [740, 204], [800, 168], [860, 136], [920, 118]] },
+  { n: 'H', tief: .08, U: 24, saum: [[416, 470], [436, 402], [476, 352], [535, 330], [610, 303], [690, 256], [770, 204]], grund: [[408, 446], [424, 372], [466, 320], [530, 296], [605, 268], [690, 222], [770, 176]] },
+  { n: 'D', tief: .23, U: 36, saum: [[402, 498], [410, 440], [426, 388], [450, 340], [478, 301], [512, 285], [560, 271], [600, 246], [640, 214], [680, 199], [720, 191], [746, 164], [775, 135], [800, 98]], grund: [[394, 474], [400, 412], [420, 350], [450, 296], [492, 256], [545, 226], [602, 194], [652, 168], [702, 144], [752, 116], [800, 84]] },
+  { n: 'E', tief: .10, U: 26, saum: [[372, 436], [386, 368], [414, 318], [452, 280], [500, 250], [560, 216], [622, 182], [690, 146], [756, 112]], grund: [[360, 416], [370, 340], [400, 288], [444, 248], [496, 220], [556, 190], [618, 158], [688, 122], [752, 92]] },
+  { n: 'F', tief: .09, U: 20, saum: [[346, 424], [352, 362], [372, 306], [398, 252], [424, 214], [462, 198]], grund: [[332, 412], [334, 340], [350, 280], [376, 228], [408, 196], [448, 184]] },
+], HAUT = Object.fromEntries(HAEUTE.map((h, i) => [h.n, i]));
+const ausRiss = ([x, y]) => [0, (768 - y) / 648 + .05, (x - 806) / 648];
+/** Gleichmässig nach der Länge geteilte Linie: `lage(s)` gibt den Ort zu 0 bis 1. */
+const linie = punkte => {
+  const K = kurve(punkte.map(ausRiss), 96).map(p => [...p]), L = [0]; for (let i = 1; i < K.length; i++) L.push(L[i - 1] + Math.hypot(K[i][1] - K[i - 1][1], K[i][2] - K[i - 1][2]));
+  return { lang: L.at(-1), lage: s => { const l = klemme(s) * L.at(-1); let i = 1; while (i < L.length - 1 && L[i] < l) i++; const t = (l - L[i - 1]) / (L[i] - L[i - 1] || 1); return [misch(K[i - 1][1], K[i][1], t), misch(K[i - 1][2], K[i][2], t)]; } };
+};
+for (const h of HAEUTE) { h.S = linie(h.saum); h.G = linie(h.grund); }
+const WA = -1.0, WB = 4.55;
 /**
  * Mantel (D1007): eine geschlossene Fläche um den Ansatz. Sie liegt wie ein nasses Tuch von links über Hals, Schulter und Rückwand; darin strahlen Kämme vom Ansatz aus,
  * hinten laufen sie in die Häute über, vorn zu Nacken, Braue, Wange und Kehle. Beschrieben in Winkel `w` um den Kern und Anteil `r` der Reichweite.
  */
-const WA = -.80, WB = 4.25, MU = 112, MR = [-1, 0, .11, .22, .34, .46, .57, .68, .78, .88, .95, 1], VORN = [2.32, 2.64, 2.93, 3.24, 3.56, 3.90];
+const MU = 120, MR = [0, .11, .22, .34, .46, .57, .68, .78, .88, .95, 1], KAMM = [-.92, -.50, -.10, .30, .70, 1.10, 1.50, 1.90, 2.32, 2.64, 2.93, 3.24, 3.56, 3.90, 4.22];
 const linksX = (y, z) => { let x = -.44; for (let i = 0; i < 70 && x < .02; i++) { const d = kopfteil(x, y, z)[0]; if (d < .0012) return x; x += Math.max(d * .7, .0025); } return 9; };
-const auflage = (w, R, auf = 1) => { const p = vonKern(w, R, 0, 0, auf), k = linksX(p[1], p[2]), h = w < 2.30 ? wandLage(w, R) : 9; return Math.min(k, h); };
+const auflage = (w, R) => { const p = vonKern(w, R, 0), k = linksX(p[1], p[2]), h = w > -.45 && w < 2.3 ? wandLage(w, R) : 9; return Math.min(k, h); };
 const REICH = Array.from({ length: MU + 1 }, (_, i) => {
-  const w = misch(WA, WB, i / MU); let R = (.13 + .27 * glatt(-.75, -.25, w) - .06 * glatt(1.2, 1.7, w) + .10 * glatt(2.2, 2.7, w) - .13 * glatt(2.95, 3.35, w) - .10 * glatt(3.7, 4.2, w)) * (1 + .22 * rau3(w * 3.1, 5, 2) + .10 * rau3(w * 11, 5, 7) + .20 * glatt(2.1, 2.5, w) * rau3(w * 24, 5, 9));
+  const w = misch(WA, WB, i / MU); let R = (.17 + .25 * glatt(1.9, 2.6, w) - .06 * glatt(2.95, 3.35, w) + .04 * glatt(3.6, 4.1, w)) * (1 + .22 * rau3(w * 3.1, 5, 2) + .10 * rau3(w * 11, 5, 7) + .20 * glatt(2.1, 2.5, w) * rau3(w * 24, 5, 9));
   if (Math.abs(w - 2.78) < .30) R = Math.min(R, .368);   // hier steht das Auge
-  while (w > 2.2 && R > .06 && auflage(w, R) > -.035) R -= .008; return R;
+  while ((w > 1.9 || w < -.45) && R > .06 && auflage(w, R) > -.035) R -= .008; return R;
 });
 const reich = w => { const f = klemme((w - WA) / (WB - WA)) * MU, i = Math.min(MU - 1, Math.floor(f)); return misch(REICH[i], REICH[i + 1], f - i); };
-const kaemme = R => [-.78, ...SIMSE.map((_, f) => simsWinkel(f, klemme(R / simslang(f)), .6)), ...VORN.map((w, i) => misch(2.15 + (w - 2.32) * .70, w, glatt(0, .30, R)) + .24 * rau3(R * 6, i * 3, 4) * glatt(0, .1, R))];
+const kaemme = R => KAMM.map((w, i) => w + .24 * rau3(R * 6, i * 3, 4) * glatt(0, .1, R));
 const MANTEL = (() => {
-  const X0 = MR.map(r => REICH.map((R, i) => auflage(misch(WA, WB, i / MU), R * Math.max(0, r), r < 0 ? 0 : 1))); let X = X0.map(z => [...z]);
+  const X0 = MR.map(r => REICH.map((R, i) => auflage(misch(WA, WB, i / MU), R * Math.max(0, r))));
+  // Greift ein Punkt neben dem Hals ins Leere, gilt die Lage seines inneren Nachbarn. Sonst stand dort ein Dreieck 9 m weit ab.
+  for (let j = 1; j < X0.length; j++) X0[j].forEach((x, i) => { if (x > 1) X0[j][i] = X0[j - 1][i]; });
+  let X = X0.map(z => [...z]);
   // Gespanntes Tuch: Es überbrückt Mulden und kann nirgends tiefer liegen als seine Auflage.
   for (let n = 0; n < 14; n++) X = X.map((z, j) => z.map((x, i) => Math.min(X0[j][i], .5 * x + .125 * (X[Math.max(0, j - 1)][i] + X[Math.min(MR.length - 1, j + 1)][i] + z[Math.max(0, i - 1)] + z[Math.min(MU, i + 1)]))));
   return MR.map((r, j) => REICH.map((Rm, i) => {
-    const w = misch(WA, WB, i / MU), innen = r < 0, R = innen ? 0 : Rm * r, K = kaemme(R); let k = 0; while (k < K.length - 2 && w > K[k + 1]) k++;
+    const w = misch(WA, WB, i / MU), innen = r <= 0, R = Rm * r, K = kaemme(R); let k = 0; while (k < K.length - 2 && w > K[k + 1]) k++;
     const t = klemme((w - K[k]) / (K[k + 1] - K[k])), falte = w < K[0] || w > K.at(-1) ? .3 : (.5 + .5 * Math.cos(2 * Math.PI * t)) ** 1.5, stark = 1 + .8 * rau3((t < .5 ? k : k + 1) * 2.7, R * 6, 1);
     const hoch = innen ? -.004 : (.012 + .020 * glatt(.03, .20, R)) * falte * stark * glatt(1.02, .70, r) + .005 * rau3(w * 9, R * 22, 5) * glatt(1, .8, r) + misch(.012, misch(.006, -.008, glatt(2.1, 2.45, w)), glatt(.80, 1, r));
-    return { p: vonKern(w, R, misch(X[j][i], X0[j][i], glatt(.70, .94, r)) - hoch, 0, innen ? 0 : 1), falte: innen ? 0 : falte, w, r: Math.max(0, r) };
+    return { p: vonKern(w, R, misch(X[j][i], X0[j][i], glatt(.70, .94, r)) - hoch), falte: innen ? 0 : falte, w, r: Math.max(0, r) };
   }));
 })();
 const mantel = (w, r) => { const f = klemme((w - WA) / (WB - WA)) * MU, i = Math.min(MU - 1, Math.floor(f)); let j = 0; while (j < MR.length - 2 && (r > MR[j + 1] || !j)) j++; const a = f - i, b = klemme((r - MR[j]) / (MR[j + 1] - MR[j])); return [0, 1, 2].map(k => misch(misch(MANTEL[j][i].p[k], MANTEL[j][i + 1].p[k], a), misch(MANTEL[j + 1][i].p[k], MANTEL[j + 1][i + 1].p[k], a), b)); };
 /** Liegt diese Hautstelle ganz unter dem Mantel? */
-const verdeckt = ([x, y, z]) => { let w = Math.atan2(y - KERN[1], z - KERN[2]); if (w < WA) w += 2 * Math.PI; return x < -.05 && w < WB - .1 && w > WA + .1 && Math.hypot(y - KERN[1], z - KERN[2]) < reich(w) * .74; };
+const verdeckt = ([x, y, z]) => { if (x > -.05) return false; const [w, R] = kernlage(y, z); return w < WB - .1 && w > WA + .1 && R < reich(w) * .74; };
 
 /** Wie weit liegt eine Stelle links unter dem Mantel (1 = ganz)? Dort bleibt die Decke flach, sonst stösst sie durch. */
-const unterMantel = ([x, y, z]) => { let w = Math.atan2(y - KERN[1], z - KERN[2]); if (w < WA) w += 2 * Math.PI; return x < 0 && w < WB ? glatt(1.12, .82, Math.hypot(y - KERN[1], z - KERN[2]) / reich(w)) : 0; };
+const unterMantel = ([x, y, z]) => { if (x > 0) return 0; const [w, R] = kernlage(y, z); return w < WB ? glatt(1.12, .82, R / reich(w)) : 0; };
 
 // ---- Befall: Haut über Nacken und linker Schulter, daraus der Fächer aus breiten, gewellten Häuten, dazwischen gespanntes Gewebe
 const G4 = l => { const v = l.filter(e => e[1] > .004).sort((a, c) => c[1] - a[1]).slice(0, 4), t = v.reduce((q, e) => q + e[1], 0); while (v.length < 4) v.push(['Wurzel', 0]); return [v.map(e => NR[e[0]]), v.map(e => e[1] / t)]; };
@@ -323,32 +356,34 @@ function deckstoff(p, n) {
 /** Grat eines Streifenmusters: 1 auf der Linie, 0 ab der Breite `b` daneben. */
 const grat = (c, b) => klemme(1 - Math.abs(c - Math.floor(c) - .5) / b);
 /**
- * Häutchen: `u` läuft von der Wurzel zur Spitze (rund 1 m), `v` vom Grund zum Saum (rund 0,35 m). Am Ansatz graulila und zu Zügen gebündelt, dann blassgelb,
+ * Häutchen: `u` läuft von der Wurzel zur Spitze (rund 1 m), `v` vom Grund zum Saum (rund 0,35 m). Am Ansatz braun und zu Zügen gebündelt, dann blassgelb,
  * am Saum fast klar: Dort bleibt zwischen den Adern nur ein dunklerer Schleier. Adern steigen schräg zum Saum, gabeln sich und schliessen ein Netz ein.
- * Die Farben liegen kühler als im Zielbild, weil die Sonne unter `klartag` Rot gegen Blau rund verdoppelt (D1006).
+ * Die Farben liegen kühler als im Zielbild, weil die Sonne unter `klartag` Rot gegen Blau rund verdoppelt (D1006). Der Ansatz ist dort warm braun (Rot zu Blau 2,0 bis 2,6), nicht lila (D1308).
  */
 function haeutchen(u, v) {
-  const c = u - .42 * v ** 1.25 + .040 * rau3(u * 5, v * 2.4, 6) + .012 * rau3(u * 17, v * 8, 2), rand = glatt(.935, .97, v), wurzel = glatt(.46, .06, u + .14 * rau3(u * 6, v * 5, 13)), klar = glatt(.52, .88, v + .10 * rau3(u * 11, v * 3, 19)) * (1 - wurzel) * (1 - rand);
+  const c = u - .42 * v ** 1.25 + .040 * rau3(u * 5, v * 2.4, 6) + .012 * rau3(u * 17, v * 8, 2), rand = glatt(.905, .95, v), wurzel = glatt(.52, .10, u + .14 * rau3(u * 6, v * 5, 13)), klar = glatt(.52, .88, v + .10 * rau3(u * 11, v * 3, 19)) * (1 - wurzel) * (1 - rand);
   const wirr = .55 * rau3(u * 9, v * 5, 1), a1 = grat(c * 9 + .35 * wirr, .045) * misch(.95, .45, v), a2 = grat(c * 21 + .25 + .7 * wirr, .06) * glatt(.25, .55, v) * .55, n1 = waben([u * 29 + 1.6 * wirr, v * 10.5 + .9 * wirr, .5], 1).grat ** 9 * .60, n2 = waben([u * 74 + 1.4 * wirr, v * 28 + .7 * wirr, 4.5], 1).grat ** 6 * .66, adern = klemme(Math.max(a1, a2, n1, n2));
   const wolke = klemme(.5 + .8 * rau3(u * 4, v * 3.2, 11)), fein = rau3(u * 90, v * 32, 3), k = v + .05 * rau3(u * 5, v * 4, 23) - .10 * u, buendel = klemme(.5 + .75 * rau3(u * 3.2, k * 17, 27) + .55 * rau3(u * 6, k * 44, 29));
-  let f = mischF([.176, .168, .184], [.244, .234, .254], wolke); f = mischF(f, [.236, .206, .092], .80 * glatt(.90, .60, v) * glatt(.28, .60, v) * glatt(.12, .5, u)); f = mischF(f, [.142, .138, .148], klar * .40);
-  f = mischF(f, mischF([.030, .021, .022], [.122, .091, .096], buendel), wurzel * .94); f = mischF(f, [.45, .44, .47], adern * misch(.78, .24, wurzel)); f = mischF(f, [.42, .415, .445], rand * misch(.9, .40, wurzel));
+  let f = mischF([.200, .178, .138], [.268, .240, .194], wolke); f = mischF(f, [.265, .208, .066], .88 * glatt(.94, .62, v) * glatt(.28, .60, v) * glatt(.12, .5, u)); f = mischF(f, [.165, .148, .110], klar * .40);
+  f = mischF(f, mischF([.030, .021, .022], [.122, .091, .096], buendel), wurzel * .94); f = mischF(f, [.56, .53, .52], adern * misch(.82, .26, wurzel)); f = mischF(f, [.62, .59, .56], rand * misch(.95, .50, wurzel));
   return { f: f.map(x => x * .82 * (1 + .08 * fein)), r: misch(misch(.32, .46, wolke), .26, wurzel) - .03 * adern, h: .9 * adern + .9 * wolke + .3 * fein + 1.8 * buendel * wurzel + .8 * rand };
 }
 /** Mantel: `x` läuft um den Ansatz der Häute (Winkel von `WA` bis `WB`), `v` vom Ansatz nach aussen. Faserzüge strahlen aus, gabeln sich und werden nach aussen heller; dazwischen bleiben dunkle Mulden, vorn einzelne Inseln der Haut. */
 function fleischhaut(x, v) {
-  // `X` folgt den Kämmen: hinten biegen sie nach aussen ab wie eine Fontäne, vorn fallen sie zu Wange und Kehle hin.
-  const w = misch(WA, WB, x), nah = (1 - v) ** 2, X = (w - .15 * nah * glatt(2.1, 1.7, w) + (.17 + .43 * Math.max(0, w - 2.15)) * nah * glatt(1.9, 2.25, w) - WA) / (WB - WA), c = X + .026 * rau3(x * 11, v * 2.2, 4) + .009 * rau3(x * 36, v * 5, 8), linie = (n, lang, saat, b) => glatt(b, b * .18, Math.abs(rau3(c * n, v * lang, saat))), schraeg = (x * 1.5 + v * .34) * 20 + .5 * rau3(x * 30, v * 6, 3);
+  const w = misch(WA, WB, x), nah = (1 - v) ** 2, X = x + .010 * nah * rau3(x * 9, v * 3, 71), c = X + .026 * rau3(x * 11, v * 2.2, 4) + .009 * rau3(x * 36, v * 5, 8), linie = (n, lang, saat, b) => glatt(b, b * .18, Math.abs(rau3(c * n, v * lang, saat))), schraeg = (x * 1.5 + v * .34) * 20 + .5 * rau3(x * 30, v * 6, 3);
   const strang = klemme(.5 + .85 * rau3(c * 30, v * 1.9, 37) + .55 * rau3(c * 88, v * 3.4, 39)), dichte = klemme(.50 + .9 * rau3(x * 26, v * 5, 21)), faden = klemme(Math.max(linie(38, 1.6, 1.5, .13), .8 * linie(96, 2.6, 7.5, .14), .55 * linie(220, 4, 13.5, .17), .6 * glatt(.10, .02, Math.abs(rau3(schraeg, v * 5, 17)))) * dichte);
   const m = rau3(x * 24 + 3, v * 5, 41) + .45 * rau3(x * 70, v * 18, 43), insel = glatt(.20, .32, m) * glatt(.60, .72, x) * glatt(.35, .62, v) * (1 - faden), gelb = glatt(.30, .38, m + .25 * rau3(x * 40, v * 12, 47));
-  let f = mischF([.017, .0115, .0115], mischF([.078, .053, .054], [.118, .092, .094], v), strang ** 1.4); f = mischF(f, mischF(SCHWARZ, GELB, gelb), insel * .92); f = mischF(f, [.27, .25, .256], faden * misch(.30, .72, v));
-  return { f, r: misch(misch(.42, .27, strang), .36, faden), h: 1.9 * strang + 1.1 * faden + .4 * rau3(x * 400, v * 60, 51) - .5 * insel };
+  // Gespinst (D1309): Zellen von 2 und 1 cm, gezogen zum Ansatz hin; die Linien sind verschieden stark und reissen stellenweise ab.
+  const zx = x * 82 + 1.3 * rau3(x * 30, v * 6, 81), zv = v * 12 + 1.1 * rau3(x * 34, v * 7, 83), n1 = waben([zx, zv, .5], 1).grat, n2 = waben([zx * 2.1 + 5, zv * 2.1, 3.5], 1).grat, netz = klemme(Math.max(glatt(.66, .93, n1), .68 * glatt(.68, .95, n2)) * klemme(.78 + 1.2 * rau3(x * 41, v * 6, 87))) * glatt(.02, .34, v);
+  const loch = glatt(.20, .42, rau3(c * 34, v * 1.7, 61) + .25 * rau3(c * 90, v * 5, 63)) * glatt(.95, .55, v) * glatt(1, .4, strang * .6 + faden);   // dunkle Hohlräume zwischen den Zügen
+  let f = mischF([.017, .0115, .0115], mischF([.095, .062, .058], [.150, .112, .104], v), strang ** 1.4); f = mischF(f, mischF(SCHWARZ, GELB, gelb), insel * .92); f = mischF(f, [.010, .007, .007], loch); f = mischF(f, mischF([.23, .195, .195], [.47, .42, .39], glatt(.25, .75, v)), klemme(Math.max(faden * misch(.42, .80, glatt(.2, .8, v)), .88 * netz * glatt(.30, .55, x)) * (1 - .5 * loch)));
+  return { f, r: misch(misch(.42, .27, strang), .36, faden), h: 1.9 * strang + 1.1 * Math.max(faden, netz) + .4 * rau3(x * 400, v * 60, 51) - .5 * insel - 1.6 * loch };
 }
 /** `PALETTE.befall.signal` (#cfe9f2) in linearem Licht: nur als einzelne Punkte am Befall. */
 const SIGNAL = [.624, .815, .888];
 const at = abwickeln(decke, 1024, { teil: () => [0, 1] }), eins = mitStreifen(backe(at, deckstoff), 320, haeutchen), rot = mitStreifen(eins.felder, 176, fleischhaut), zwei = mitFasern(rot.felder, 96, { tief: [.060, .048, .050], mitte: [.170, .155, .162], hell: [.34, .33, .345] }), drei = mitStreifen(zwei.felder, 16, () => ({ f: SIGNAL, r: .22, h: 0 }));
 const befall = at.netz, ab1 = v => drei.v(zwei.v(rot.v(eins.v(v)))), [h0, h1] = eins.streifen.map(v => drei.v(zwei.v(rot.v(v)))), [f0, f1] = rot.streifen.map(v => drei.v(zwei.v(v))), [s0, s1] = zwei.streifen.map(drei.v), signalV = (drei.streifen[0] + drei.streifen[1]) / 2; befall.uv = befall.uv.map((x, i) => (i % 2 ? ab1(x) : x)); befall.col = Array.from({ length: befall.pos.length / 3 }, () => [1, 1, 1]).flat();
-const pilzbild = await bilder(drei.felder, { farbeQ: 62, normalQ: 35, rauB: 512, rauQ: 42 });
+const pilzbild = await bilder(drei.felder, { farbeQ: 58, normalQ: 33, rauB: 512, rauQ: 42 });
 
 /** Hautstelle zu Längslage und Winkel um den Körper (0 = Rücken, positiv = links). */
 function stelle(z, w, hoch = 0) {
@@ -379,29 +414,37 @@ function membran(U, REIHE, ab2, ort, mal, karte, rolle, seite) {
 }
 /** Vorn am Nacken sind die Häute dicker und fleischfarben, hinten dünn und gelblich hell. */
 const fleisch = w => mischF([1, 1, 1], [.80, .71, .78], glatt(.90, 1.45, w));
-const wand = membran(40, [.10, .26, .42, .56, .68, .80, .91, 1], 5, (s, t) => {
+/** Wie weit liegt die Rückwand hier in einer Tasche (1 = ganz)? Zwischen den Häuten ist sie dunkel und dicht, weiter aussen ein gelber Schleier, durch den man hindurchsieht. */
+const TIEFE = [[-.6, .50], [.05, .60], [.45, .60], [.62, .50], [.85, .46], [1.1, .40], [1.3, .28], [1.7, .20], [2.4, .16]];
+const taschentief = (w, R) => { let i = 0; while (i < TIEFE.length - 2 && w > TIEFE[i + 1][0]) i++; const [a, b] = [TIEFE[i], TIEFE[i + 1]], g = misch(a[1], b[1], klemme((w - a[0]) / (b[0] - a[0]))) + .05 * rau3(w * 9, 3, 3); return glatt(g + .09, g - .05, R); };
+const wand = membran(40, [.10, .26, .42, .54, .65, .77, .90, 1], 5, (s, t) => {
   const w = 2.42 - 2.96 * s, R = weite(w) * t * (1.02 + t ** 4 * (.020 * Math.sin(w * 15 + 1) + .016 * Math.sin(w * 34) + .025 * rau3(w * 6, 1, 2)) - t ** 8 * (.035 * Math.max(0, rau3(w * 13, 4, 6)) + .025 * Math.max(0, rau3(w * 34, 4, 9)))), bogen = w * R, k = t ** 5;
-  return vonKern(w, R, wandLage(w, R), k * .012 * Math.sin(bogen * 52));
+  const p = vonKern(w, R, wandLage(w, R), k * .012 * Math.sin(bogen * 52)), T = w > -.3 ? taschentief(w, R) : 0; if (T > 0) { const h = linksX(p[1], p[2]); if (h < 9) p[0] = Math.min(p[0], misch(p[0], h - .008, Math.min(1, T * 2))); } return p;
 }, (s, t) => {
   // Vorn am Nacken ist die Wand ein heller, graurosa Schleier, hinten versinkt ihr Grund in den Taschen.
-  const vorn = glatt(.44, .26, s), h = misch(misch(.10, .36, vorn), .98, glatt(misch(.34, .12, vorn), misch(.96, .72, vorn), t)), n = glatt(.40, .9, t), k = fleisch(2.42 - 2.96 * s);
-  return [h * k[0], h * misch(.93, .98, n) * k[1], h * misch(misch(.88, .96, vorn), 1, glatt(.72, 1, t)) * k[2]];
-}, (s, t) => [s < .4 ? .64 - .60 * s : s < .5 ? .40 + 5.7 * (s - .4) : .97 - 1.12 * (s - .5), t], () => .0045, n => (n[0] < 0 ? -1 : 1));
-/** Freies hinteres Ende der beiden unteren Häute: am Grund kürzer, am Saum abgerundet und ausgefranst. */
-const ende = (t, f) => .80 + .20 * glatt(0, .5, t) - .17 * glatt(.72, 1, t) + .09 * rau3(t * 6, f * 5 + 2, 1) + .05 * rau3(t * 19, f, 4);
-const blaetter = SIMSE.map(([saumW, , breit, , fest], f) => {
-  const ph = f * 2.31, vorn = f > 4 ? .6 : 1, WELLE = 21 + 7 * Math.sin(f * 1.9) + (f > 4 ? 8 : 0);
-  return membran(36, [0, .28, .50, .68, .84, .94, 1], 4, (s0, t) => {
-    // Jede Längslinie endet am Umriss des Fächers. Die Wellen sind ungleich lang und hoch, zum Saum hin kommen immer kürzere dazu, und Kerben fransen ihn aus.
-    const s = .04 + .96 * s0, lauf = s * (fest ? fest * ende(t, f) : weite(simsWinkel(f, 1, t)) * SIMSE[f][3]), k = t ** 2 * glatt(.10, .40, s), phi = lauf * WELLE + ph * 3 + 3.2 * rau3(lauf * 3.2, f, 7), stark = vorn * (.35 + 1.25 * klemme(.5 + .9 * rau3(lauf * 3, f * 4, 2))), k2 = t ** 5 * glatt(.12, .42, s), k3 = t ** 11 * glatt(.12, .4, s), ruhe = f > 4 ? .55 : 1;
-    const kurz = lauf * 64 + ph + 2.4 * rau3(lauf * 7, f, 3), franse = 1 - ruhe * k3 * (.13 * Math.max(0, rau3(lauf * 12, f * 3, 5)) + .11 * Math.max(0, rau3(lauf * 31, f * 7, 9)) + .05 * Math.abs(rau3(lauf * 70, f, 11)));
-    const w = simsWinkel(f, s, t), q = k * stark * (.026 * Math.sin(phi) + .007 * Math.sin(phi * 2.4 + ph)) + ruhe * k2 * .008 * Math.sin(kurz) + ruhe * k3 * .004 * Math.sin(kurz * 2.3 + f) - .040 * Math.sin(2.5 * t) * glatt(.1, .5, s);
-    const W = wandLage(w + q / Math.max(.12, lauf), lauf), x = W - .010 - breit * glatt(-.03, .46, s) * Math.sqrt(1 - .96 * s ** 7) * t ** .85 * franse - k * stark * .030 * (1 - .7 * s ** 6) * Math.sin(phi + 1.2) - ruhe * k2 * .008 * Math.cos(kurz + .7);
-    return vonKern(w, lauf * (1 + .03 * t * Math.sin(phi * .5 + f)) * (1 - .24 * t ** 4 * s ** 5), Math.min(x, W - .010), q);
+  const w = 2.42 - 2.96 * s, tasche = taschentief(w, weite(w) * t), vorn = glatt(.44, .26, s), h = misch(1, .16, tasche) * misch(misch(.10, .36, vorn), .98, glatt(misch(.34, .12, vorn), misch(.96, .72, vorn), t)), n = glatt(.40, .9, t), k = fleisch(2.42 - 2.96 * s);
+  return [h * k[0], h * misch(misch(.93, .98, n), .78, tasche) * k[1], h * misch(misch(misch(.88, .96, vorn), 1, glatt(.72, 1, t)), .66, tasche) * k[2]];
+}, (s, t) => [s < .4 ? .64 - .60 * s : s < .5 ? .40 + 5.7 * (s - .4) : .97 - 1.12 * (s - .5), misch(t, Math.min(t, .26), taschentief(2.42 - 2.96 * s, weite(2.42 - 2.96 * s) * t))], () => .0045, n => (n[0] < 0 ? -1 : 1));
+const blaetter = HAEUTE.map(({ n: name, tief, U, S, G }, f) => {
+  const ph = f * 2.31, gross = glatt(.06, .22, tief), frei = name === 'A' || name === 'lappen';
+  // Seitenansicht: Der Saum trägt Wellen von 6 bis 10 cm quer zu seiner Linie, zu ihnen kommen kurze Falten und Kerben; am Ansatz läuft er glatt.
+  const seite = (s, t) => {
+    const g = G.lage(s), a = S.lage(s), lauf = s * S.lang, d = einheit([0, a[0] - g[0], a[1] - g[1]]), ruhig = glatt(.10, .34, s), k = t ** 3 * ruhig;
+    // Rauschen statt Sinus: Im Zielbild ist keine Falte so breit wie ihre Nachbarin.
+    const gr = rau3(lauf * 6.2, f * 4, 2), kl = rau3(lauf * 17, f * 3, 5), stark = .55 + .9 * klemme(.5 + .9 * rau3(lauf * 3.5, f * 4, 12));
+    const q = k * stark * (misch(.007, .024, gross) * gr + misch(.004, .008, gross) * kl) - t ** 10 * ruhig * (.014 * Math.max(0, rau3(lauf * 21, f * 3, 15)) + .010 * Math.max(0, rau3(lauf * 44, f * 7, 9))) * (frei ? 1.6 : 1);
+    const b = t ** 1.35; return [misch(g[0], a[0], b) + d[1] * q, misch(g[1], a[1], b) + d[2] * q, lauf, stark * ruhig];
+  };
+  return membran(U, [0, .22, .44, .64, .82, .94, 1], 4, (s0, t) => {
+    const s = .01 + .99 * s0, [y, z, lauf, stark] = seite(s, t), [w, R] = kernlage(y, z), frei = Math.min(wandLage(w, R), linksX(y, z)), W = frei < 1 ? frei : KERN[0];   // Neben dem Leib gibt es keinen Halt: dort gilt die Ebene des Ansatzes.
+    // Erst nach aussen, dann hängend: So liegt die Oberseite im Licht und der Saum vor der Tasche.
+    const weit = tief * glatt(-.05, .42, s) * Math.sqrt(1 - .93 * s ** 7) * t ** .72;
+    return [Math.min(W - .010, W - .010 - weit - .016 * gross * Math.sin(Math.PI * t) * rau3(lauf * 11, f * 2, 31) - t ** 2.2 * stark * (misch(.008, .034, gross) * rau3(lauf * 6.2 + 3.7, f * 4, 22) + misch(.003, .009, gross) * rau3(lauf * 17 + 2, f * 3, 25))), Math.max(.10, y), z];
   }, (s, t) => {
-    // Am Grund liegt die Tasche im Dunkeln, zum Saum hin wird die Haut hell und dünn; am Ansatz bleibt sie graulila.
-    const e = glatt(.22, .74, t), h = misch(misch(.12, .42, glatt(.55, .95, s)), 1.05, e ** 1.1) * misch(.50, 1, glatt(0, .5, s)), k = fleisch(saumW), g = glatt(.55, .15, s); return [h * k[0] * misch(1, .92, g), h * misch(.92, 1, glatt(.3, .9, t)) * k[1] * misch(1, .80, g), h * misch(.90, 1, glatt(.45, .98, t)) * k[2] * misch(1, .86, g)];
-  }, (s, t) => [f > 4 ? .30 + .40 * s : .03 + .94 * (f % 2 ? s : s * .97 + .02), t], s => .0055 * Math.sqrt(Math.max(.03, 1 - s ** 6)), n => (n[1] - .4 * n[0] < 0 ? 1 : -1));
+    // Am Grund liegt die Tasche im Dunkeln, zum Saum hin wird die Haut hell und dünn; am Ansatz bleibt sie dunkel und braun.
+    const e = glatt(.14, .90, t), h = misch(misch(tief < .105 && (name === 'E' || name === 'F') ? .34 : .10, .42, glatt(.60, 1, s)), 1.08, e ** 1.15) * misch(.26, 1, glatt(.02, .58, s)) * misch(.80, 1, gross), k = fleisch(name === 'F' ? 1.2 : name === 'E' ? 1.05 : .5), g = glatt(.55, .15, s);
+    return [h * k[0] * misch(1, .92, g), h * misch(.92, 1, glatt(.3, .9, t)) * k[1] * misch(1, .84, g), h * misch(.90, 1, glatt(.45, .98, t)) * k[2] * misch(1, .80, g)];
+  }, (s, t) => { const l = klemme(S.lang / 1.05, .3, 1); return [.03 + .94 * l * s + (f % 3) * .02 * (1 - s), t]; }, s => misch(.0095, .0068, glatt(0, .4, s)) * Math.sqrt(Math.max(.05, 1 - s ** 6)), n => (n[1] - .4 * n[0] < 0 ? 1 : -1));
 });
 // Gewebe: gespannte Züge von Wange, Nacken, Brust und Arm in die Wurzeln der Häute, Fäden von Saum zu Saum, Tropffäden an Bauch und Säumen
 const zwischen = (a, b) => misch(a, b, wuerfel()), streif = i => [misch(s0, s1, (i % 3) / 3), misch(s0, s1, (i % 3 + 1) / 3)], aussen = (_, p) => einheit([p[0] - .02, (p[1] - .37) * .8, 0]), ARM = GELENK.v;
@@ -412,8 +455,8 @@ const mantellast = (p, w) => mischG(vomKern(p), gewichte(...p), glatt(1.8, 2.5, 
   const ab = befall.pos.length / 3, an = (j, i) => MANTEL[klemme(j, 0, MR.length - 1)][klemme(i, 0, MU)].p;
   MANTEL.forEach((z, j) => z.forEach(({ p, falte, w, r }, i) => {
     let n = einheit(quer(an(j + 1, i).map((v, k) => v - an(j - 1, i)[k]), an(j, i + 1).map((v, k) => v - an(j, i - 1)[k]))); if (n[0] > 0) n = n.map(v => -v); if (!j) n = [-1, 0, 0];
-    const h = misch(.22, 1, falte ** .8) * misch(.55, 1, glatt(0, .4, r)); eckeUV(befall, p, n, [h, h * misch(.90, .97, falte), h * misch(.94, 1, falte)], mantellast(p, w), [.01 + .98 * i / MU, misch(f0, f1, Math.max(.004, r))]);
-    if (j < MR.length - 1 && i < MU) { const k = ab + j * (MU + 1) + i; befall.idx.push(k + 1, k + MU + 2, k + MU + 1); if (j) befall.idx.push(k, k + 1, k + MU + 1); }
+    const h = misch(misch(.30, .85, falte ** .8), .95, glatt(.30, .60, r)), hinten = misch(1, .30, glatt(-.15, .55, Math.cos(w))); eckeUV(befall, p, n, [h * hinten, h * hinten * misch(.90, .97, falte), h * hinten * misch(.94, 1, falte)], mantellast(p, w), [.01 + .98 * i / MU, misch(f0, f1, Math.max(.004, r))]);
+    if (j < MR.length - 1 && i < MU) { const k = ab + j * (MU + 1) + i; befall.idx.push(k + 1, k + MU + 2, k + MU + 1, k, k + 1, k + MU + 1); }
   }));
 }
 // Wenige freie Stränge: Die einen lösen sich längs vom Mantel und kreuzen einen Kamm, die anderen spannen sich von Braue und Wange zum Saum der Häute.
@@ -424,7 +467,7 @@ for (let i = 0; i < 12; i++) {
 }
 for (let i = 0; i < 7; i++) {
   const a = stelle(zwischen(-.92, -.80), misch(2.1, .85, (i + wuerfel()) / 7), .001); if (Math.hypot(Math.abs(a[0]) - AUGE[0], a[1] - AUGE[1], a[2] - AUGE[2]) < .080) continue;
-  const f = 1 + i % 5, c = blaetter[f].ort(zwischen(.10, .42), zwischen(.80, 1)), ga = gewichte(...a), lang = Math.hypot(...a.map((x, k) => x - c[k])), B = zwischen(.0012, .0028), hell = zwischen(.75, 1), P = kurve([a, a.map((x, k) => misch(x, c[k], .5) - (k === 1 ? .12 * lang : k ? 0 : .025)), c], 8), gc = vomKern(c); let nr = 0;
+  const f = HAUT[['B', 'C', 'D', 'C2', 'A'][i % 5]], c = blaetter[f].ort(zwischen(.10, .42), zwischen(.80, 1)), ga = gewichte(...a), lang = Math.hypot(...a.map((x, k) => x - c[k])), B = zwischen(.0012, .0028), hell = zwischen(.75, 1), P = kurve([a, a.map((x, k) => misch(x, c[k], .5) - (k === 1 ? .12 * lang : k ? 0 : .025)), c], 8), gc = vomKern(c); let nr = 0;
   band(befall, P, t => B * (.7 + 1.4 * (2 * t - 1) ** 4), aussen, () => mischG(ga, gc, nr++ / 8), streif(i), { farbe: [hell, hell * .97, hell * .99], versatz: wuerfel() });
 }
 // Über das linke Auge hängt von der Braue bis zur Wange eine Hautfalte, sie verdeckt sein oberes Drittel.
@@ -435,21 +478,43 @@ for (let i = 0; i < 7; i++) {
 }
 // Vom Oberarm steigen einzelne Züge in die unteren Häute.
 for (let i = 0; i < 9; i++) {
-  const s = zwischen(.15, .95), a = [0, 1, 2].map(k => misch(ARM.schulter[k], ARM.ellbogen[k], s) * (k ? 1 : -1) + [-.02, .064, zwischen(-.05, .05)][k]), ende = blaetter[i % 3].ort(zwischen(.12, .34), zwischen(.3, .9)), n = aussen(0, a), m = a.map((x, k) => misch(x, ende[k], .45) + n[k] * zwischen(.01, .03)), B = zwischen(.002, .006);
+  const s = zwischen(.15, .95), a = [0, 1, 2].map(k => misch(ARM.schulter[k], ARM.ellbogen[k], s) * (k ? 1 : -1) + [-.02, .064, zwischen(-.05, .05)][k]), ende = blaetter[HAUT[['A', 'lappen', 'B'][i % 3]]].ort(zwischen(.12, .34), zwischen(.3, .9)), n = aussen(0, a), m = a.map((x, k) => misch(x, ende[k], .45) + n[k] * zwischen(.01, .03)), B = zwischen(.002, .006);
   band(befall, kurve([a, m, ende], 7), t => B * (.4 + .7 * Math.sin(Math.PI * t)), aussen, p => (Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]) < .10 ? gewichte(...p) : vomKern(p)), streif(i), { versatz: wuerfel() });
 }
-// In den Taschen zwischen zwei Simsen stehen Fäden wie Säulen, an den Säumen hängen einzelne längere.
-for (let i = 0; i < 48; i++) {
-  const f = 1 + i % 6, innen = i % 5 > 0, s = innen ? zwischen(.16, .80) : zwischen(.2, .9), t = innen ? zwischen(.12, .48) : 1, a = blaetter[f].ort(s, t), c = blaetter[f - 1].ort(klemme(s + zwischen(-.11, .11)), innen ? t * zwischen(.8, 1) : zwischen(.6, .95)), B = innen ? (i % 7 ? zwischen(.0016, .0038) : zwischen(.005, .008)) : zwischen(.0014, .0028), hell = innen ? misch(.40, .85, t) * zwischen(.8, 1) : .9;
-  if (Math.hypot(...a.map((x, k) => x - c[k])) > (innen ? .17 : .26)) continue; const m = a.map((x, k) => misch(x, c[k], .5) + zwischen(-.030, .030) - (k === 1 ? (innen ? .014 : .050) : 0)); band(befall, kurve([a, m, c], 5), u => B * (.6 + .5 * (2 * u - 1) ** 2), () => [-1, .2, 0], vomKern, streif(i), { farbe: [hell, hell * .98, hell * .95], versatz: wuerfel() });
+// In den Taschen stehen Fäden wie Säulen von der Unterseite der oberen Haut zur Oberseite der unteren, an den Säumen hängen einzelne längere.
+const TASCHEN = [['C', 'B', 16], ['D', 'C', 14], ['B', 'A', 14], ['A', 'lappen', 6], ['E', 'D', 6]];
+for (const [oben, unten, zahl] of TASCHEN) for (let i = 0; i < zahl; i++) {
+  const innen = i % 6 > 0, s = misch(.14, .88, klemme((i + zwischen(-.8, 1.8)) / zahl)), schief = zwischen(-.055, .035), t = innen ? zwischen(.03, .24) : 1, a = blaetter[HAUT[oben]].ort(s, t); let c = null, nah = 9;
+  // Das untere Ende liegt senkrecht darunter, etwas nach vorn gezogen.
+  for (let k = 0; k <= 40; k++) { const q = blaetter[HAUT[unten]].ort(k / 40, innen ? t : .75), d = Math.abs(q[2] - a[2] - schief) + (q[1] > a[1] ? 1 : 0); if (d < nah) { nah = d; c = q; } }
+  if (nah > .05) continue; const lang = Math.hypot(...a.map((x, k) => x - c[k])), B = innen ? (i % 5 ? zwischen(.0018, .0042) : zwischen(.006, .010)) : zwischen(.0014, .0026), hell = innen ? zwischen(.34, .62) : .9, m = a.map((x, k) => misch(x, c[k], .5) + zwischen(-.018, .018));
+  band(befall, kurve([a, m, c], 5), u => B * (.55 + 1.3 * Math.abs(2 * u - 1) ** 3), () => [-1, .2, 0], vomKern, streif(i), { farbe: [hell, hell * .95, hell * .84], versatz: wuerfel() });
 }
+/**
+ * Gespinst (D1309): blasse Fadennetze von der Brust und den unteren Häuten zum Vorderlauf. Sie lesen den äusseren Teil des Mantelstreifens, in dem nur die Fäden stehen (`klareHaeute`).
+ * `A` und `B` sind zwei Linien, dazwischen hängt das Netz um `ab` durch; das Bild wird quer hin und her gespiegelt, damit seine Zellen ihre Grösse behalten.
+ */
+const vorderlauf = [[-.300, .285, -.465], [-.338, .235, -.485], [-.345, .160, -.505], [-.338, .085, -.508]], GESPINST = [
+  [[-.64, -.60, -.56, -.52].map(z => stelle(z, 1.95 + (z + .64) * 3, .004)), vorderlauf, .020, 8, 8],
+  [[-.52, -.48, -.44].map((z, i) => [-.215 - .012 * i, .425 - .012 * i, z]), [[-.285, .335, -.485], [-.350, .318, -.425], [-.365, .290, -.365]], .012, 7, 7],
+  [[-.60, -.55, -.50, -.46].map(z => stelle(z, 2.35, .004)), [[-.300, .215, -.475], [-.312, .160, -.490], [-.318, .110, -.492], [-.318, .075, -.490]], .034, 7, 7],
+];
+GESPINST.forEach(([A, B, ab, L, Q], nr) => {
+  const ka = kurve(A, Q).map(p => [...p]), kb = kurve(B, Q).map(p => [...p]), an = (i, j) => { const u = klemme(i, 0, L) / L, q = klemme(j, 0, Q); return ka[q].map((x, k) => misch(x, kb[q][k], u) - (k === 1 ? 1 : k === 0 ? .4 : 0) * ab * Math.sin(Math.PI * u) * (1 + .6 * rau3(q * .7, u * 3, nr))); }, k0 = befall.pos.length / 3;
+  for (let i = 0; i <= L; i++) for (let j = 0; j <= Q; j++) {
+    let n = einheit(quer(an(i + 1, j).map((v, k) => v - an(i - 1, j)[k]), an(i, j + 1).map((v, k) => v - an(i, j - 1)[k]))); if (n[0] > 0) n = n.map(v => -v);
+    const lang = Math.hypot(...ka[j].map((x, k) => x - kb[j][k])), breit = Math.hypot(...an(i, 0).map((x, k) => x - an(i, Q)[k])), w = j / Q * breit / .062 + nr * .4, zack = Math.abs(w - 2 * Math.round(w / 2));
+    eckeUV(befall, an(i, j), n, [1, 1, 1], mischG(gewichte(...ka[j]), gewichte(...kb[j]), i / L), [.62 + .1 * nr + i / L * lang / 1.75, misch(f0, f1, .70 + .17 * zack)]);
+    if (i < L && j < Q) { const e = k0 + i * (Q + 1) + j; befall.idx.push(e, e + 1, e + Q + 1, e + 1, e + Q + 2, e + Q + 1); }
+  }
+});
 /** Tropffaden: hängt gerade, unten sitzt ein Tropfen. `frei` ist der Platz bis zum Boden, wenn der Bauch schleift. */
 const tropf = (a, g, lang, i) => { const l = Math.min(a[1] - .13, lang), B = zwischen(.002, .005); if (l > .015) band(befall, kurve([a, [a[0] - .006, a[1] - l * .45, a[2] + .006], [a[0] - .004, a[1] - l, a[2] + .003]], 5), t => B * (.6 + 1.6 * (1 - t) ** 5 + 1.4 * t ** 7), () => [-1, 0, 0], () => g, streif(i), { versatz: wuerfel() }); };
 for (let i = 0; i < 9; i++) { const a = stelle(zwischen(-.70, -.30), zwischen(1.8, 2.6), -.004); tropf(a, gewichte(...a), zwischen(.03, .16), i); }
-for (let i = 0; i < 14; i++) { const r = blaetter[i % 3].rand.filter(x => x.saum), q = r[Math.floor(wuerfel() * r.length)]; tropf(q.p, q.g, zwischen(.03, .12), i); }
+for (let i = 0; i < 14; i++) { const r = blaetter[[HAUT.lappen, HAUT.A, HAUT.B][i % 3]].rand.filter(x => x.saum), q = r[Math.floor(wuerfel() * r.length)]; tropf(q.p, q.g, i % 3 === 2 ? zwischen(.012, .024) : zwischen(.03, .12), i); }
 /** Signalpunkte: einzelne Tropfen auf Säumen und Adern, wenige Millimeter gross. Alle Ecken lesen denselben Bildpunkt, sonst mischt die Grafikkarte die Nachbarstreifen hinein. */
 for (let i = 0; i < 44; i++) {
-  const r = (i % 4 ? blaetter[i % 7] : wand).rand, q = r[Math.floor(wuerfel() * r.length)], R = zwischen(.003, .0065), ab = befall.pos.length / 3, { seite } = q;
+  const r = (i % 4 ? blaetter[i % blaetter.length] : wand).rand, q = r[Math.floor(wuerfel() * r.length)], R = zwischen(.003, .0065), ab = befall.pos.length / 3, { seite } = q;
   for (let v = 0; v <= 3; v++) for (let u = 0; u <= 5; u++) { const a = v / 3 * Math.PI, b = u / 5 * 2 * Math.PI, n = [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]; eckeUV(befall, q.p.map((x, k) => x + q.n[k] * seite * R * .5 + n[k] * R), n, [1, 1, 1], q.g, [.5, signalV]); if (v < 3 && u < 5) { const o = ab + v * 6 + u; if (v) befall.idx.push(o, o + 1, o + 6); if (v < 2) befall.idx.push(o + 1, o + 7, o + 6); } }
 }
 console.log(`Pilzbild: ${Object.values(pilzbild).map(b => (b.length / 1024).toFixed(0)).join(' + ')} KB`);
@@ -466,11 +531,18 @@ const knoten = {}; for (const [n, e] of KNOCHEN) { knoten[n] = d.createNode(n).s
 const figur = d.createNode('Myzelmolch').addChild(knoten.Wurzel); szene.addChild(figur);
 const skin = d.createSkin('Myzelmolch').setSkeleton(knoten.Wurzel).setInverseBindMatrices(acc('MAT4', Float32Array.from(KNOCHEN.flatMap(([, , p]) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -p[0], -p[1], -p[2], 1]))));
 for (const [n] of KNOCHEN) skin.addJoint(knoten[n]);
-const flach = (n, c) => ({ ...n, col: n.col.map((v, i) => v * c[i % 3]) }), summe = schreibe(d, figur, skin, [
+/** Der Befall aus der Ferne (D1308): Farbe je Reihe aus dem Bild statt eines Grautons für alles, ohne Fäden und Tropfen und ohne den Mantel dort, wo er in der Nähe durchsichtig ausläuft. */
+const fernbefall = (() => {
+  const { B, H, farbe } = drei.felder, reihe = Array.from({ length: H }, (_, y) => { const m = [0, 0, 0]; for (let x = 0; x < B; x++) for (let k = 0; k < 3; k++) m[k] += farbe[(y * B + x) * 3 + k] / B; return m; });
+  const v = i => befall.uv[i * 2 + 1], zeile = i => Math.min(H - 1, Math.max(0, Math.floor(v(i) * H))), haut = i => v(i) > h0 && v(i) < h1, tuch = i => v(i) > f0 && v(i) < f1, idx = [];
+  for (let t = 0; t < befall.idx.length; t += 3) { const e = befall.idx.slice(t, t + 3), m = e.reduce((q, i) => q + (v(i) - f0) / (f1 - f0), 0) / 3; if (e.every(haut) || (e.every(tuch) && m < .52) || e.every(i => !haut(i) && !tuch(i) && v(i) < Math.min(h0, f0, s0))) idx.push(...e); }
+  return { ...befall, idx, col: befall.col.map((c, i) => c * reihe[zeile((i - i % 3) / 3)][i % 3]) };
+})();
+const summe = schreibe(d, figur, skin, [
   { name: 'Koerper', netz: hautatlas.netz, bilder: hautbild, farben: false }, { name: 'Augen', netz: augen, rau: .11 }, { name: 'Befall', netz: befall, bilder: pilzbild, doppelt: true, raster: 4096 },
-  { name: 'Koerper_fern', netz: fern(koerper, 3400), rau: .3 }, { name: 'Befall_fern', netz: fern(flach(befall, [.200, .188, .195]), 2400), rau: .4, doppelt: true },
+  { name: 'Koerper_fern', netz: fern(koerper, 3400), rau: .3 }, { name: 'Befall_fern', netz: fern(fernbefall, 2400), rau: .4, doppelt: true },
 ]);
-d.getRoot().listMaterials().find(m => m.getName() === 'Befall').setExtras({ haut: [h0, h1], mantel: [f0, f1], kern: KERN });   // liest `haeuteDurchlicht`
+d.getRoot().listMaterials().find(m => m.getName() === 'Befall').setExtras({ haut: [h0, h1], mantel: [f0, f1], kern: KERN, ansatz: MANTEL[0].map(e => e.p).filter((_, i) => i % 12 === 0).flat().map(v => +v.toFixed(4)) });   // liest `haeuteDurchlicht`
 for (const [name, [dauer, pose]] of Object.entries(CLIPS)) {
   const bilder = Math.round(dauer * (dauer > 3 ? 12 : 30)), zeiten = acc('SCALAR', Float32Array.from({ length: bilder + 1 }, (_, i) => i / bilder * dauer)), q = {}, p = {}, clip = d.createAnimation(name);
   for (const [n] of KNOCHEN) { q[n] = []; p[n] = []; }

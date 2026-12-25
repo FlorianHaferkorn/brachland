@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AnimationMixer, Vector3, type SkinnedMesh } from 'three';
 import { lade } from './tierlader.js';
-import { MOLCH_FEIN, MOLCH_SCHWIMMT, baueMolch, haeuteDurchlicht, molchImWasser, molchStoff } from '../src/world/molch-bewegung.js';
+import { MOLCH_FEIN, MOLCH_SCHWIMMT, baueMolch, haeuteDurchlicht, molchStoff } from '../src/world/molch-bewegung.js';
 
 const { scene, animations } = await lade('myzelmolch-fein');
 const netz = (n: string) => { const o = scene.getObjectByName(n) as SkinnedMesh | undefined; assert(o?.isSkinnedMesh, 'Netz fehlt: ' + n); return o; };
@@ -70,7 +70,34 @@ test('Schwimmen: Die Welle wächst zum Schwanz, die Beine liegen am Leib', () =>
   const kopf: Vector3[] = [], ende: Vector3[] = []; let breit = 0;
   for (let i = 0; i < 16; i++) { stelle('Schwimmen', i / 16); kopf.push(ort('Kopf')); ende.push(ort('Schwanz5')); for (const b of ['vl', 'vr', 'hl', 'hr']) breit = Math.max(breit, ort('Fuss_' + b).distanceTo(ort('Ober_' + b).lerp(ort(b[0] === 'v' ? 'Rumpf2' : 'Schwanz2'), .8))); }
   const k = spanne(kopf, 'x')[2], s = spanne(ende, 'x')[2]; assert(s > .20 && s > k * 1.6, `Kopf ${k.toFixed(2)} m, Schwanz ${s.toFixed(2)} m`); assert(breit < .30, `Fuss ${breit.toFixed(2)} m vom Leib`);
-  assert.deepEqual(molchImWasser(1, .9), { schwimmt: false, hoehe: .9 }); assert(molchImWasser(1, .2).schwimmt); assert.equal(MOLCH_SCHWIMMT.clip, 'Schwimmen');
+  assert.equal(MOLCH_FEIN.schwimmt, MOLCH_SCHWIMMT);
+});
+
+test('In der Welt: Am Ufer watet er, im Tiefen trägt ihn das Wasser ohne Sprung, der Schwanz treibt (D1310)', async () => {
+  // Ufer mit 1 : 2,5 bis auf 1,6 m Tiefe, der Spiegel liegt bei 0. Hinein, stehen bleiben, umkehren, hinaus.
+  const grund = (_x: number, z: number) => Math.min(.3, Math.max(-1.6, z * .4)), spiegel = (x: number, z: number) => (grund(x, z) < -.05 ? 0 : undefined);
+  const molch = baueMolch(await lade('myzelmolch-fein'), grund, true, MOLCH_FEIN), l = { x: 0, y: 0, z: 1, kurs: 0 }; molch.setzeWasser(spiegel);
+  const schwanz = molch.objekt.getObjectByName('Schwanz5')!, p = new Vector3(), hoehen: number[] = []; let schlag: number[] = [];
+  const lauf = (sek: number, tempo: number) => { schlag = []; for (let i = 0; i < sek * 60; i++) { l.z -= tempo / 60 * Math.cos(l.kurs); molch.zeichne(l, 1 / 60); molch.objekt.updateMatrixWorld(true); hoehen.push(molch.objekt.position.y); schlag.push(schwanz.getWorldPosition(p).x); } };
+  const weit = () => Math.max(...schlag) - Math.min(...schlag);
+  lauf(10, .5); assert(Math.abs(molch.objekt.position.y + MOLCH_SCHWIMMT.tiefgang) < .005, `Bauch ${molch.objekt.position.y.toFixed(3)} m, Grund ${grund(0, l.z).toFixed(2)} m`);
+  assert(weit() > .20, `Schwanz schlägt ${weit().toFixed(2)} m`); assert(Math.abs(molch.objekt.rotation.x) < .02, 'liegt schräg im Wasser');
+  lauf(5, 0); assert(weit() > .15, `Treibend schlägt der Schwanz ${weit().toFixed(2)} m`);
+  l.kurs = Math.PI; lauf(10, .5); assert(Math.abs(molch.objekt.position.y - .3) < .12 && l.z > .5, 'kommt nicht an Land');
+  const ruck = Math.max(...hoehen.slice(1).map((y, i) => Math.abs(y - hoehen[i]))); assert(ruck < .012, `Sprung ${(ruck * 1000).toFixed(0)} mm in einem Bild`);
+  // Ein Bachrand, an dem das Wasser gleich 40 cm tief beginnt, hebt ihn sanft.
+  const jaeh = baueMolch(await lade('myzelmolch-fein'), (_x, z) => (z < 0 ? -.8 : 0), true, MOLCH_FEIN), q = { x: 0, y: 0, z: -.6, kurs: 0 }; let da = false; jaeh.setzeWasser(() => (da ? 0 : undefined)); jaeh.zeichne(q, 1 / 60); da = true;
+  let vor = jaeh.objekt.position.y, schub = 0; for (let i = 0; i < 60; i++) { q.z -= .005; jaeh.zeichne(q, 1 / 60); schub = Math.max(schub, Math.abs(jaeh.objekt.position.y - vor)); vor = jaeh.objekt.position.y; } assert(schub < .03 && Math.abs(vor + MOLCH_SCHWIMMT.tiefgang) < .005, `Ruck ${(schub * 1000).toFixed(0)} mm, Bauch ${vor.toFixed(2)} m`);
+  // Ohne Angabe zum Wasser bleibt alles wie zuvor: Er geht auf dem Grund.
+  molch.setzeWasser(null); l.z = -4; lauf(.5, 0); assert(molch.objekt.position.y < -1.5);
+});
+
+test('Nichts steht ab: Kein Dreieck ist länger als eine Haut breit ist, in Nah- und Fernstufe (D1308)', () => {
+  // Ein Faden neben dem Leib fand keinen Halt und reichte 9 m weit. In den Standbildern lag er hinter dem Tier.
+  for (const n of ['Koerper', 'Befall', 'Koerper_fern', 'Befall_fern']) for (const clip of ['Idle', 'Lauern', 'Schwimmen']) {
+    stelle(clip, .3); const o = netz(n), I = o.geometry.index!, e = Array.from({ length: o.geometry.attributes.position.count }, (_, i) => o.getVertexPosition(i, new Vector3()).applyMatrix4(o.matrixWorld)); let lang = 0;
+    for (let t = 0; t < I.count; t += 3) for (let k = 0; k < 3; k++) lang = Math.max(lang, e[I.getX(t + k)].distanceTo(e[I.getX(t + (k + 1) % 3)])); assert(lang < .45, `${n} ${clip}: Kante ${lang.toFixed(2)} m`); assert(spanne(e, 'x')[2] < 1.4, `${n} ${clip}: ${spanne(e, 'x')[2].toFixed(2)} m breit`);
+  }
 });
 
 test('Gewicht: Krank liegt der Bauch tiefer und schleift im Gang, der Fächer hebt sich mit dem Atem', () => {
@@ -106,32 +133,61 @@ test('Durchlicht: Die Datei nennt die Häute, der Eingriff greift in die Lichtre
   assert(s.uniforms.uHaut); assert.match(s.vertexShader, /shadowWorldNormal = - shadowWorldNormal/); assert.match(s.fragmentShader, /#define RE_Direct hautlicht/); assert.match(s.fragmentShader, /hautFarbe = uHaut/); assert.match(s.fragmentShader, /RE_Direct\( directLight/);
 });
 
-/** Farbe einer Karte aus der Datei, linear: Mittel über einen Kasten in UV. */
-async function karte(material: string) {
-  const { default: sharp } = await import('sharp'), roh = await readFile(process.env['myzelmolch-fein'] ?? new URL('../public/creatures/myzelmolch-fein.glb', import.meta.url)), n = roh.readUInt32LE(12), kopf = JSON.parse(roh.subarray(20, 20 + n).toString('utf8'));
+/** Farbkarte aus der Datei; `karte` gibt ihr lineares Mittel über einen Kasten in UV. */
+async function kartenbild(material: string) {
+  const roh = await readFile(process.env['myzelmolch-fein'] ?? new URL('../public/creatures/myzelmolch-fein.glb', import.meta.url)), n = roh.readUInt32LE(12), kopf = JSON.parse(roh.subarray(20, 20 + n).toString('utf8'));
   const m = kopf.materials.find((x: { name: string }) => x.name === material), t = kopf.textures[m.pbrMetallicRoughness.baseColorTexture.index], bild = kopf.images[t.extensions?.EXT_texture_webp?.source ?? t.source], sicht = kopf.bufferViews[bild.bufferView], ab = 20 + n + 8 + (sicht.byteOffset ?? 0);
-  const { data, info } = await sharp(roh.subarray(ab, ab + sicht.byteLength)).removeAlpha().raw().toBuffer({ resolveWithObject: true }), lin = (v: number) => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return roh.subarray(ab, ab + sicht.byteLength);
+}
+async function karte(material: string) {
+  const { default: sharp } = await import('sharp'), { data, info } = await sharp(await kartenbild(material)).removeAlpha().raw().toBuffer({ resolveWithObject: true }), lin = (v: number) => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
   return (u0: number, u1: number, v0: number, v1: number) => { const s = [0, 0, 0]; let z = 0; for (let y = Math.floor(v0 * info.height); y < v1 * info.height; y++) for (let x = Math.floor(u0 * info.width); x < u1 * info.width; x++, z++) for (let k = 0; k < 3; k++) s[k] += lin(data[(y * info.width + x) * 3 + k]); return s.map(v => v / z); };
 }
 
-test('Häute: am Ansatz graulila und gebündelt, zum Saum hell und kühl, der Saum dünn und ausgefranst', async () => {
+test('Häute: am Ansatz dunkel und warm braun, zum Saum hell und kühler', async () => {
   const farbe = await karte('Befall'), [h0, h1] = (netz('Befall').material as unknown as { userData: { haut: [number, number] } }).userData.haut, v = (t: number) => h0 + (h1 - h0) * t;
   const [ar, ag, ab] = farbe(.02, .16, v(.2), v(.8)), [sr, , sb] = farbe(.45, .95, v(.945), v(.99)), [fr, , fb] = farbe(.45, .95, v(.35), v(.85));
-  assert(ab > ag * 1.03 && ar > ag, `Ansatz ${[ar, ag, ab].map(x => x.toFixed(3)).join('/')}: nicht lila`); assert(sr > ar * 2.5, `Saum ${sr.toFixed(3)}, Ansatz ${ar.toFixed(3)}`);
+  // D1308, am Zielbild gemessen: Ansatz Rot zu Blau 2,0 bis 2,6, also vor der Sonne 1,0 bis 1,4. Die frühere Vorgabe „lila“ traf nicht zu.
+  assert(ar / ag > 1.08 && ar / ab > 1.0 && ar / ab < 1.45, `Ansatz ${[ar, ag, ab].map(x => x.toFixed(3)).join('/')}: nicht braun`); assert(sr > ar * 2.5, `Saum ${sr.toFixed(3)}, Ansatz ${ar.toFixed(3)}`);
   // Die Sonne unter `klartag` verdoppelt Rot gegen Blau; im Zielbild liegt das Verhältnis am Saum bei 1,3.
-  assert(sr / sb < 1.15 && fr / fb < 1.6, `Rot gegen Blau: Saum ${(sr / sb).toFixed(2)}, Fläche ${(fr / fb).toFixed(2)}`);
+  assert(sr / sb < 1.15 && fr / fb < 1.75, `Rot gegen Blau: Saum ${(sr / sb).toFixed(2)}, Fläche ${(fr / fb).toFixed(2)}`);
 });
 
-test('Mantel: eine geschlossene Fläche in einer Lage, Kämme strahlen vom Ansatz aus', () => {
-  const B = netz('Befall'), g = B.geometry, m = (B.material as unknown as { userData: { mantel?: [number, number]; kern?: [number, number, number] } }).userData; assert(m.mantel && m.kern, 'Die Datei nennt den Mantel nicht'); const [f0, f1] = m.mantel, K = m.kern;
-  const U = g.attributes.uv, P = g.attributes.position, I = g.index!, T: number[][] = []; for (let t = 0; t < I.count; t += 3) { const e = [0, 1, 2].map(k => I.getX(t + k)); if (e.every(i => U.getY(i) > f0 - .002 && U.getY(i) < f1 + .002)) T.push(e.flatMap(i => [P.getY(i), P.getZ(i), P.getX(i)])); }
-  // Von links gesehen: Jeder Punkt der Umgebung wird genau einmal getroffen.
-  let zahl = 0, lagen = 0, offen = 0; const reliefs: number[][] = [];
-  for (const R of [.08, .14, .20]) { const kreis: number[] = []; for (let i = 0; i < 90; i++) { const w = -.5 + 4.2 * i / 89, y = K[1] + Math.sin(w) * R, z = K[2] + Math.cos(w) * R; let n = 0, x = 0;
-    for (const [ay, az, ax, by, bz, bx, cy, cz, cx] of T) { const F = (by - ay) * (cz - az) - (bz - az) * (cy - ay); if (Math.abs(F) < 1e-9) continue; const q = ((y - ay) * (cz - az) - (z - az) * (cy - ay)) / F, r = ((by - ay) * (z - az) - (bz - az) * (y - ay)) / F; if (q >= 0 && r >= 0 && q + r <= 1) { n++; x = ax + (bx - ax) * q + (cx - ax) * r; } }
-    zahl++; lagen += n; if (!n) offen++; else kreis.push(x); } reliefs.push(kreis); }
+/** Dreiecke des Befalls in der Seitenansicht: je Ecke Höhe, Länge, Quermass, Helligkeit. Ein Strahl von links trifft die äusserste. */
+function seitlich(teil: [number, number] = [-1, 9]) {
+  const g = netz('Befall').geometry, P = g.attributes.position, C = g.attributes.color, U = g.attributes.uv, I = g.index!, T: number[][] = [];
+  for (let t = 0; t < I.count; t += 3) { const e = [0, 1, 2].map(k => I.getX(t + k)); if (e.every(i => U.getY(i) > teil[0] && U.getY(i) < teil[1])) T.push(e.flatMap(i => [P.getY(i), P.getZ(i), P.getX(i), C.getY(i)])); }
+  return (y: number, z: number) => { let lagen = 0, x = Infinity, hell = 0;
+    for (const [ay, az, ax, ac, by, bz, bx, bc, cy, cz, cx, cc] of T) { const F = (by - ay) * (cz - az) - (bz - az) * (cy - ay); if (Math.abs(F) < 1e-9) continue; const q = ((y - ay) * (cz - az) - (z - az) * (cy - ay)) / F, r = ((by - ay) * (z - az) - (bz - az) * (y - ay)) / F; if (q >= 0 && r >= 0 && q + r <= 1) { lagen++; const w = ax + (bx - ax) * q + (cx - ax) * r; if (w < x) { x = w; hell = ac + (bc - ac) * q + (cc - ac) * r; } } }
+    return { lagen, x, hell }; };
+}
+
+test('Häute nach dem Zielbild: viele Säume übereinander, unter jedem springt die Fläche in eine dunkle Tasche zurück (D1308)', () => {
+  const strahl = seitlich(); let taschen = 0, dunkel = 0; const zahl: number[] = [];
+  for (const z of [-.40, -.30, -.20, -.10, 0]) { let n = 0, vor = strahl(1.12, z); for (let y = 1.115; y > .2; y -= .005) { const a = strahl(y, z); if (Number.isFinite(vor.x) && a.x > vor.x + .04) { n++; if (a.hell < vor.hell * .5) dunkel++; } vor = a; } zahl.push(n); taschen += n; }
+  console.log(`# Säume mit Tasche an fünf Schnitten: ${zahl.join(', ')}, davon ${dunkel} dunkel`); assert(Math.min(...zahl) >= 6 && taschen >= 33, `nur ${zahl.join(', ')} Säume`); assert(dunkel > taschen * .6, `${dunkel} von ${taschen} Taschen dunkel`);
+});
+
+test('Mantel: eine geschlossene Fläche in einer Lage, die Fasern setzen an einer Linie vom Nacken zur Schulter an, nicht in einem Punkt (D1308)', () => {
+  const m = (netz('Befall').material as unknown as { userData: { mantel?: [number, number]; kern?: [number, number, number]; ansatz?: number[] } }).userData; assert(m.mantel && m.kern && m.ansatz, 'Die Datei nennt den Ansatz nicht');
+  const A = Array.from({ length: m.ansatz.length / 3 }, (_, i) => new Vector3(...m.ansatz!.slice(i * 3, i * 3 + 3))), hoch = spanne(A, 'y'), lang = spanne(A, 'z'); assert(hoch[2] > .28 && hoch[2] < .34, `Ansatz ${hoch[2].toFixed(3)} m hoch`); assert(lang[2] < .13, `Ansatz ${lang[2].toFixed(3)} m lang`);
+  // Oben liegt er weiter vorn als unten, wie im Riss „Schwer“.
+  const oben = A.reduce((a, b) => (b.y > a.y ? b : a)), unten = A.reduce((a, b) => (b.y < a.y ? b : a)); assert(oben.z < unten.z - .07, 'Ansatz ohne Neigung');
+  // Von links gesehen: 6 bis 20 cm vor und 3 cm hinter der Linie wird jeder Punkt genau einmal getroffen; weiter unten und hinten liegen die Netze zum Vorderlauf davor.
+  const strahl = seitlich([m.mantel[0] - .002, m.mantel[1] + .002]); let zahl = 0, lagen = 0, offen = 0; const reliefs: number[][] = [];
+  for (const ab of [-.20, -.13, -.10, -.06, .03]) { const reihe: number[] = []; for (let i = 0; i <= 40; i++) { const t = .46 + .44 * i / 40, y = unten.y + (oben.y - unten.y) * t, z = unten.z + (oben.z - unten.z) * t + ab, a = strahl(y, z); zahl++; lagen += a.lagen; if (a.lagen) reihe.push(a.x); else offen++; } reliefs.push(reihe); }
   assert(offen <= zahl * .03, `${offen} von ${zahl} Stellen offen`); assert(lagen < zahl * 1.05, `${(lagen / zahl).toFixed(2)} Lagen`);
-  for (const k of reliefs.slice(1)) { let kaemme = 0; for (let i = 2; i < k.length - 2; i++) if (k[i] < k[i - 2] - .003 && k[i] < k[i + 2] - .003 && k[i] <= k[i - 1] && k[i] <= k[i + 1]) kaemme++; assert(kaemme >= 6, `${kaemme} Kämme`); }
+  // Relief quer zu den Fasern: Abweichung vom Mittel der Nachbarn 3 cm darüber und darunter.
+  const rauh = reliefs.map(r => r.slice(5, -5).reduce((s, x, i) => s + Math.abs(x - (r[i] + r[i + 10]) / 2), 0) / (r.length - 10)); assert(rauh.slice(0, 3).every(x => x > .0015), `Relief ${rauh.map(x => (x * 1000).toFixed(1)).join(', ')} mm`);
+});
+
+test('Gespinst: blasse, dünne Fäden, dazwischen bleibt die Haut frei, Netze spannen sich zum Vorderlauf (D1309)', async () => {
+  const { default: sharp } = await import('sharp'), [f0, f1] = (netz('Befall').material as unknown as { userData: { mantel: [number, number] } }).userData.mantel, bild = await kartenbild('Befall'), { data, info } = await sharp(bild).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const lin = (v: number) => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); let hell = 0, alle = 0, wechsel = 0, vor = false;
+  // Vordere Hälfte des Streifens, äusserer Teil: Dort lässt `klareHaeute` alles unter 0,13 verschwinden.
+  for (let y = Math.floor((f0 + (f1 - f0) * .70) * info.height); y < (f0 + (f1 - f0) * .86) * info.height; y++) for (let x = Math.floor(info.width * .62); x < info.width * .97; x++) { const h = lin(data[(y * info.width + x) * 3 + 1]) > .17; if (h) hell++; if (h !== vor) wechsel++; vor = h; alle++; }
+  const anteil = hell / alle, breit = 2 * hell / wechsel; console.log(`# Fäden decken ${(anteil * 100).toFixed(0)} %, im Mittel ${breit.toFixed(1)} Bildpunkte breit`); assert(anteil > .12 && anteil < .5, `Fäden decken ${(anteil * 100).toFixed(0)} %`); assert(breit < 6, `Fäden ${breit.toFixed(1)} Bildpunkte breit`);
+  stelle('Lauern', .1); const L = ecken(netz('Befall'), /^(Ober|Unter|Fuss)_vl$/); assert(L.some(p => p.y < .12), 'kein Netz am Unterarm');
 });
 
 test('Auge: fast schwarz und über den Umriss des Kopfes gewölbt', () => {
