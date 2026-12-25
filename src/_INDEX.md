@@ -137,7 +137,7 @@ owns: *.ts, *.tsx
 | `spiel/befall.ts` | G-150 · Abgestorbener Wirt am Abzweig im Œntal, frühere Stände und Talheilung. |
 | `scenes/Marionette.tsx` | G-150, D995 · Geteiltes Spürfuchsmodell in der Landschaft und im Kampf; `baueFuchs` legt die Skelette aller Netze zusammen. |
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
-| `scenes/Flussvater.tsx` | D762 · Flussvater am abgesenkten Wehr. |
+| `scenes/Flussvater.tsx` | D762, D1024 · Flussvater am abgesenkten Wehr; in der feinen Fassung Bewegungen zu den Phasen des Regentenkampfs (`kampf`), der Arm fällt in die Zielrichtung. |
 | `world/fuchslaeufe.ts` | D1054 · Hält beim ausgelieferten Fuchs den Ellbogen in jedem Schlüsselbild hinten, einmal je geladenem Clip. |
 | `world/heimatplatz.ts` | D1280 · Heimatplätze aus Häusern, Wasser und von Steilhängen auf die nächste freie Stelle. |
 | `world/tierkurs.ts` | D1057 · Frei laufende Tiere drehen im Bogen, bei versperrtem Bogen auf der Stelle. Tempo je Grösse aus `../content/tiergang.json`. |
@@ -151,6 +151,7 @@ owns: *.ts, *.tsx
 | `world/befallschwund.ts` | D845, D848, D970 · Befall bricht beim Reinigen in Brocken ab, die fallen, mit der tiefsten Ecke aufliegen und nach 12 s einsinken. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
 | `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. |
+| `world/welswasser.ts` | D1021–D1024 · Flussvater: Himmelsglanz der nassen Haut, matt leuchtende Fruchtkörper, Schaumsaum entlang der Schnittlinie von Haut und Spiegel, ablaufende Fäden aus den Bögen mit Spritzern am Fuss, Schwall beim Aufschlag. |
 | `world/zurueckweichen.ts` | D844 · Ein Tier weicht vor einer Person einzelne Schritte zurück und behält sie im Blick. |
 | `world/wolf-bewegung.ts` | D764 · K7-Wolf als Gelenktier. |
 | `spiel/begegnungen.ts` | D417: `folgenDerBegegnung` (Bericht → `gereinigt`, `besiegt` nur Tiere, Markenladung), `teileBeute` (D379: Material nur vom Anteil der Getöteten), `SCHMIEDE_WAEHRUNG` (aus `schmiede.ts` abgeleitet); die Ereignisse je Gegner (`Begegnung` aus `reviere.ts`) gibt `main.tsx` an `meldeBegegnungRef` (D416 `vermerkeBegegnung`). Rein |
