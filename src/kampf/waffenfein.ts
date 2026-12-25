@@ -1,0 +1,119 @@
+/**
+ * D1320 — feine Waffen (`?waffenfein=1`, Vorgabe aus, bis Flo das Bild gesehen hat): eigene Datei je Schmiedestufe aus
+ * `tools/waffenfein.py`, mit gebackener Farbe, Rauheit, Hohlraum und Relief. Länge, Griffpunkt und Masse sind die der
+ * Modelle in `waffen.glb`; Kampfwerte liest hier nichts. Geladen wird nur die Stufe, die jemand trägt.
+ */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'meshoptimizer';
+
+export const WAFFENFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('waffenfein') === '1';
+/** Waffen, die es fein gibt, mit der höchsten Stufe. */
+const FEIN: Partial<Record<string, number>> = { klinge: 3 };
+export const feinePfad = (art: string, stufe: number) => `/figuren/kampf/fein/${art}-${Math.min(FEIN[art] ?? 0, Math.max(0, Math.floor(stufe)))}.glb`;
+
+/** Faktor auf die gerechnete Himmelshelligkeit: Der gemalte Himmel des Spiels steht heller im Bild als sein Licht. */
+export const SPIEGELSTAERKE = 1.5;
+const stoffe = new Set<THREE.MeshStandardMaterial>();
+const spiegel = { karte: null as THREE.Texture | null, staerke: 0 };
+/** `karte` weglassen, um nur die Stärke nachzuführen (`Waffenlicht.tsx`). */
+export function setzeSpiegel(karte: THREE.Texture | null | undefined, staerke: number): void {
+  if (karte !== undefined) spiegel.karte = karte;
+  spiegel.staerke = staerke;
+  for (const m of stoffe) haengeSpiegelEin(m);
+}
+function haengeSpiegelEin(m: THREE.MeshStandardMaterial): void {
+  if (m.envMap !== spiegel.karte) { m.envMap = spiegel.karte; m.needsUpdate = true; }
+  // Leder bekäme sein Himmelslicht sonst doppelt: Die Halbkugel beleuchtet es schon, die Karte noch einmal.
+  m.envMapIntensity = spiegel.staerke * (/Steel/.test(m.name) ? 1 : 0.4);
+}
+
+const geladen = new Map<string, Promise<THREE.Object3D>>();
+
+/**
+ * Geschliffener Stahl glänzt gerichtet: Die Riefen laufen längs, der Glanz zieht sich deshalb quer über das Blatt.
+ * Im Bildraum liegt u längs, also steht die Richtung um 90 Grad gedreht. Leder und Gefäss bleiben ohne Richtung.
+ */
+export function bereiteFein(o: THREE.Object3D): THREE.Object3D {
+  o.traverse(m => {
+    if (!(m instanceof THREE.Mesh)) return;
+    m.castShadow = true; m.receiveShadow = true;
+    const alt = m.material as THREE.MeshStandardMaterial;
+    for (const b of [alt.map, alt.normalMap, alt.roughnessMap]) if (b) b.anisotropy = 8;
+    if (!/Steel/.test(alt.name) || alt instanceof THREE.MeshPhysicalMaterial) { stoffe.add(alt); haengeSpiegelEin(alt); return; }
+    const stahl = new THREE.MeshPhysicalMaterial();
+    THREE.MeshStandardMaterial.prototype.copy.call(stahl, alt);
+    stahl.defines = { STANDARD: '', PHYSICAL: '' };
+    stahl.anisotropy = 0.6; stahl.anisotropyRotation = Math.PI / 2;
+    m.material = stahl; stoffe.add(stahl); haengeSpiegelEin(stahl);
+  });
+  return o;
+}
+
+export function ladeFein(art: string, stufe: number): Promise<THREE.Object3D> {
+  const pfad = feinePfad(art, stufe);
+  let p = geladen.get(pfad);
+  if (!p) {
+    p = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(pfad).then(g => bereiteFein(g.scene));
+    p.catch(() => geladen.delete(pfad));
+    geladen.set(pfad, p);
+  }
+  return p;
+}
+
+const FAUST = ['middle', 'ring'] as const, _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Vector3();
+/**
+ * Mitte der geschlossenen rechten Faust im Raum der Hand, aus Mittel- und Ringfinger: zwischen Grund- und Endgelenk, 5 mm
+ * zum Handteller hin. `null`, solange die Finger gestreckt sind (Ruhepose vor dem ersten Clip) oder Knochen fehlen.
+ */
+export function faustmitte(hand: THREE.Object3D): THREE.Vector3 | null {
+  const mitte = new THREE.Vector3();
+  for (const f of FAUST) {
+    const [g1, g2, g3] = [1, 2, 3].map(i => hand.getObjectByName(`${f}_0${i}_r`));
+    if (!g1 || !g2 || !g3) return null;
+    g3.updateWorldMatrix(true, false);
+    hand.worldToLocal(g1.getWorldPosition(_a)); hand.worldToLocal(g2.getWorldPosition(_b)); hand.worldToLocal(g3.getWorldPosition(_c));
+    const knick = _a.distanceTo(_c) / (_a.distanceTo(_b) + _b.distanceTo(_c));
+    if (knick > 0.9) return null;
+    _m.addVectors(_a, _c).multiplyScalar(0.5);
+    mitte.add(_m).addScaledVector(_c.subVectors(_m, _b).normalize(), 0.005);
+  }
+  return mitte.multiplyScalar(1 / FAUST.length);
+}
+/**
+ * Setzt den Griff in die Faust. Seit D175 lag die Waffe wie an der alten Figur ohne Finger: bei ihr 4 cm, bei ihm 2 cm
+ * neben den gekrümmten Fingern. Verschoben wird nur quer zur Waffenachse; Richtung, Reichweite und Griffstelle bleiben.
+ * Einmal, vor dem ersten Zeichnen mit geschlossener Faust (alle Clips halten sie gleich). Rückgabe stellt zurück.
+ */
+export function fasseAn(gruppe: THREE.Object3D): () => void {
+  const alt = gruppe.position.clone();
+  // Die Gruppe selbst ist ausserhalb des Kampfs verborgen; gezeichnet wird später das erste nicht ausgeblendete Kind.
+  const netz = gruppe.children.find(c => c.visible)?.getObjectByProperty('isMesh', true) as THREE.Mesh | undefined;
+  if (!netz) return () => {};
+  const los = () => { netz.onBeforeRender = () => {}; };
+  netz.onBeforeRender = () => {
+    const m = gruppe.parent && faustmitte(gruppe.parent);
+    if (!m) return;
+    const achse = new THREE.Vector3(0, 1, 0).applyQuaternion(gruppe.quaternion), weg = m.sub(alt);
+    gruppe.position.copy(alt).add(weg.addScaledVector(achse, -weg.dot(achse)));
+    los();
+  };
+  return () => { los(); gruppe.position.copy(alt); };
+}
+
+/** Legt die feine Waffe in Hand und Körperkopie und blendet die einfachen Modelle aus. Rückgabe räumt wieder auf. */
+export function legeFein(art: string, stufe: number, hand: THREE.Object3D, koerper: THREE.Object3D | undefined): () => void {
+  if (!WAFFENFEIN || FEIN[art] === undefined) return () => {};
+  let lebt = true, zurueck = () => {};
+  const eigene: THREE.Object3D[] = [], verdeckt: THREE.Object3D[] = [];
+  ladeFein(art, stufe).then(modell => {
+    if (!lebt) return;
+    for (const g of [hand, koerper]) {
+      if (!g) continue;
+      for (const c of g.children) if (c.visible) { c.visible = false; verdeckt.push(c); }
+      const k = modell.clone(); g.add(k); eigene.push(k);
+    }
+    zurueck = fasseAn(hand);
+  }).catch(() => { /* ohne Datei bleibt das einfache Modell */ });
+  return () => { lebt = false; zurueck(); for (const k of eigene) k.removeFromParent(); for (const c of verdeckt) c.visible = true; };
+}

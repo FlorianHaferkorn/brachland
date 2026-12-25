@@ -69,6 +69,7 @@ import { kreaturGeometrie, baueAnbau, saatAusId, wolfFell } from '../world/kreat
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { baueWindMaterial } from '../world/windmaterial.js';
 import { haengeAnHand, baueSpeer, gleiteAmStiel } from './waffenhand.js';
+import { WAFFENFEIN, bereiteFein, fasseAn, feinePfad } from './waffenfein.js';
 import { kameraZustand, kampfUhr, ZEITLUPE } from './kamerazustand.js';
 import { baueSpritzer, SPRITZER_FARBE } from './spritzer.js';
 import { schadenFaktor } from '../spiel/schmiede.js';
@@ -538,6 +539,9 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
   const speer = useMemo(() => baueSpeer(), []);
   const waffenClips = nutzeVideoclips(useGLTF(HELD_CLIPS).animations, VIDEO_HELD), wolfClips = nutzeVideoclips(wolfRig.animations, VIDEO_WOLF);
   const waffenModelle = useGLTF('/figuren/kampf/waffen.glb');
+  // D1320: Der Wegelagerer trägt die Klinge ungepflegt, also Stufe 0 (`?waffenfein=1`).
+  const feineKlinge = useGLTF(WAFFENFEIN ? feinePfad('klinge', 0) : '/figuren/kampf/waffen.glb');
+  const klinge = useMemo(() => (WAFFENFEIN ? bereiteFein(feineKlinge.scene) : waffenModelle.scene).getObjectByName('Klinge'), [feineKlinge, waffenModelle]);
   const leiber = useMemo<Partial<Record<GegnerArt, Leib | null>>>(() => ({
     keiler: leibAus(keiler, 'wurzelkeiler'), grathorn: leibAus(grathorn, 'grathorn'), wolf: leibAus(wolf, 'k7-wolf'),
     fuchs: leibAus(fuchs, 'spuerfuchs'), gams: leibAus(gams, 'nebelgams'), myzelmolch: molch,
@@ -548,12 +552,12 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
     fuchs: { scene: fuchsRig.scene, clips: fuchsRig.animations },
     gams: { scene: gamsRig.scene, clips: gamsRig.animations },
     wegelagerer: { scene: wanderer.scene, clips: waffenClips,
-                   waffe: waffenModelle.scene.getObjectByName('Klinge') ?? undefined, wahl: WEGELAGERER_WAHL },
+                   waffe: klinge ?? undefined, wahl: WEGELAGERER_WAHL },
     // D421/D417: Die Speerfrau trägt den Speer aus `waffen.glb` (Saufeder) wie die Spielerin; `baueSpeer` bleibt Rückfall.
     speermann: { scene: bauerW.scene, clips: waffenClips, waffe: waffenModelle.scene.getObjectByName('Speer') ?? speer, wahl: SPEERMANN_WAHL },
     axtmann: { scene: bauerM.scene, clips: waffenClips,
                waffe: waffenModelle.scene.getObjectByName('Axt') ?? undefined, wahl: AXTMANN_WAHL },
-  }), [wolfRig, wolfClips, grathornRig, fuchsRig, gamsRig, wanderer, bauerW, bauerM, speer, waffenClips, waffenModelle]);
+  }), [wolfRig, wolfClips, grathornRig, fuchsRig, gamsRig, wanderer, bauerW, bauerM, speer, waffenClips, waffenModelle, klinge]);
   return <KampfplatzKern {...props} leiber={leiber} rigs={rigs} />;
 }
 
@@ -652,6 +656,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     waffe.add(v.waffe.clone());
     waffe.userData.griff_links = (v.waffe.userData as { griff_links?: number }).griff_links;
     haengeAnHand(obj, waffe);
+    if (WAFFENFEIN && v.waffe.name === 'Klinge') fasseAn(waffe);   // D1320: Griff in die Faust
     const mixer = new THREE.AnimationMixer(obj);
     const cache = new Map<string, THREE.AnimationAction | null>();
     const rig: Rig = { mixer, aktiv: null, schwung: -1, treffer: -1, aktion(name) {

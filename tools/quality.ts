@@ -392,6 +392,17 @@ if (existsSync('public/figuren/kampf')) {
   }
 }
 
+/** D1320: feine Waffen, eine Datei je Waffe und Schmiedestufe samt Bildern; geladen wird nur die getragene, und nur mit `?waffenfein=1`. */
+if (existsSync('public/figuren/kampf/fein')) {
+  const herkunft = readFileSync('assets/HERKUNFT.md', 'utf8');
+  for (const f of readdirSync('public/figuren/kampf/fein').filter(f => f.endsWith('.glb'))) {
+    const kb = statSync(join('public/figuren/kampf/fein', f)).size / 1024;
+    if (!herkunft.includes(`fein/${f.replace(/-\d\.glb$/, '')}`)) stop('Feine Waffen', `${f} ohne Herkunftsangabe`);
+    if (kb > 300) stop('Feine Waffen', `${f}: ${kb.toFixed(0)} KB über Budget 300 KB`);
+    console.log(`  · [Feine Waffen] ${f}: ${kb.toFixed(0)} KB`);
+  }
+}
+
 /**
  * Hauptfigur (D175, `tools/heldbau.py`): eine Datei je Gestalt, texturiert, plus gemeinsame Clips.
  * Budget 1,3 MB je Gestalt (lädt einmal, nur die gewählte) und 800 KB für die Clips (seit D414, vorher 700).
