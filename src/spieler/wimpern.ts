@@ -10,7 +10,7 @@ import { strichMaterial } from './straehnen.js';
 const JE_BAND = 6, PUNKTE = 5;
 /** Meter: Länge am inneren Winkel, in der Mitte und aussen; Halbmesser an der Wurzel in µm (Mensch: 8–12 mm lang, rund 0,07 mm dick). */
 const LAENGE = [.0045, .008, .0085] as const, DICKE = 42;
-/** Ab `VOLL` Metern laufen die Wimpern aus, ab `WEG` werden sie nicht mehr gezeichnet: Dort ist das Auge wenige Bildpunkte breit, den Lidstrich trägt das Hautbild. */
+/** Ab `VOLL` Metern laufen die Wimpern aus, ab `WEG` sind sie unsichtbar (der Zeichenaufruf bleibt): Dort ist das Auge wenige Bildpunkte breit, den Lidstrich trägt das Hautbild. */
 const VOLL = 3, WEG = 5;
 
 const gebaut = new WeakMap<THREE.BufferGeometry, { kopf: THREE.BufferGeometry; wimpern: THREE.BufferGeometry }>();

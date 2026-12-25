@@ -358,7 +358,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
       }
     }
     await s.context().close(); const w = await stube(b); await w.evaluate(() => { (window as any).__stube = { weg: [-.45, 0, 1], ab: .62, fov: 32 }; });
-    for (const form of ['Ruhe', 'Laecheln', 'Ernst', 'Sorge', 'Offen', 'Rund']) { await w.evaluate((f: string) => { (window as any).__form = f; }, form); await w.waitForTimeout(250); await w.locator('canvas').last().screenshot({ path: `${ziel}/mimik-wirt-${form}.png` }); }
+    for (const form of ['Ruhe', 'Lidschluss', 'Laecheln', 'Ernst', 'Sorge', 'Offen', 'Rund']) { await w.evaluate((f: string) => { (window as any).__form = f; }, form); await w.waitForTimeout(250); await w.locator('canvas').last().screenshot({ path: `${ziel}/mimik-wirt-${form}.png` }); }
     await b.close();
   },
   /** D933: Bildzeit im offenen Gespräch ohne Bildschirmtakt, Spielkamera gegen Nahkamera, hin und zurück. */
