@@ -10,7 +10,7 @@ import { strichMaterial } from './straehnen.js';
 const JE_BAND = 6, PUNKTE = 5;
 /** Meter: Länge am inneren Winkel, in der Mitte und aussen; Halbmesser an der Wurzel in µm (Mensch: 8–12 mm lang, rund 0,07 mm dick). */
 const LAENGE = [.0045, .008, .0085] as const, DICKE = 42;
-/** Ab `VOLL` Metern laufen die Wimpern aus, ab `WEG` sind sie unsichtbar (der Zeichenaufruf bleibt): Dort ist das Auge wenige Bildpunkte breit, den Lidstrich trägt das Hautbild. */
+/** Ab `VOLL` Metern laufen die Wimpern aus, ab `WEG` werden sie nicht mehr gezeichnet (D1238): Dort ist das Auge wenige Bildpunkte breit, den Lidstrich trägt das Hautbild. */
 const VOLL = 3, WEG = 5;
 
 const gebaut = new WeakMap<THREE.BufferGeometry, { kopf: THREE.BufferGeometry; wimpern: THREE.BufferGeometry }>();
@@ -56,16 +56,17 @@ export function teileWimpern(alt: THREE.BufferGeometry, formen: Readonly<Record<
 
 /** Hängt die Wimpern als Kind an das Kopfnetz. Sie teilen Skelett und Gesichtsformen mit ihm, der Lidschlag bewegt beide. */
 export function legeWimpern(kopf: THREE.SkinnedMesh, haarfarbe: THREE.Color, glanz: string): void {
-  const ton = (m: THREE.MeshStandardMaterial) => m.color.copy(haarfarbe).multiplyScalar(.35), da = kopf.children.find(k => k.name === 'Wimpern') as THREE.Mesh | undefined; if (da) { ton(da.material as THREE.MeshStandardMaterial); return; }
+  const ton = (m: THREE.MeshStandardMaterial) => m.color.copy(haarfarbe).multiplyScalar(.35), da = kopf.getObjectByName('Wimpern') as THREE.Mesh | undefined; if (da) { ton(da.material as THREE.MeshStandardMaterial); return; }
   let teile = gebaut.get(kopf.geometry); if (!teile) { const neu = teileWimpern(kopf.geometry, kopf.morphTargetDictionary); if (!neu) return; gebaut.set(kopf.geometry, neu); teile = neu; }
   kopf.geometry = teile.kopf;
   const stoff = strichMaterial(glanz, true), n = new THREE.SkinnedMesh(teile.wimpern, stoff), werte = stoff.userData.werte as { uHoehe: { value: number }; uBreite: { value: number } }, ort = new THREE.Vector3(), groesse = new THREE.Vector2(); ton(stoff);
   n.name = 'Wimpern'; n.bind(kopf.skeleton, kopf.bindMatrix); n.bindMode = kopf.bindMode; n.morphTargetDictionary = kopf.morphTargetDictionary; n.morphTargetInfluences = kopf.morphTargetInfluences;
   n.castShadow = false; n.receiveShadow = true; n.frustumCulled = false; n.renderOrder = 1;
   const nr = kopf.skeleton.bones.findIndex(b => b.name === 'Head');
+  const abstand = (kamera: THREE.Camera) => ort.setFromMatrixPosition(nr < 0 ? n.matrixWorld : kopf.skeleton.bones[nr]!.matrixWorld).distanceTo(blick.setFromMatrixPosition(kamera.matrixWorld)), blick = new THREE.Vector3();
   n.onBeforeRender = (r, _s, kamera) => {
-    const flaeche = r.getRenderTarget(), abstand = ort.setFromMatrixPosition(nr < 0 ? n.matrixWorld : kopf.skeleton.bones[nr]!.matrixWorld).distanceTo(kamera.position);
-    werte.uHoehe.value = flaeche ? flaeche.height : r.getDrawingBufferSize(groesse).y; stoff.opacity = Math.min(1, Math.max(0, (WEG - abstand) / (WEG - VOLL))); 
+    const flaeche = r.getRenderTarget(); werte.uHoehe.value = flaeche ? flaeche.height : r.getDrawingBufferSize(groesse).y; stoff.opacity = Math.min(1, Math.max(0, (WEG - abstand(kamera)) / (WEG - VOLL)));
   };
-  kopf.add(n);
+  // D1238: `onBeforeRender` läuft erst, wenn der Aufruf schon feststeht. Den Knoten `LOD` fragt der Renderer je Kamera vorher, so entfällt er ganz.
+  const stufe = new THREE.LOD(); stufe.name = 'Wimpernstufe'; stufe.update = kamera => { n.visible = abstand(kamera) < WEG; }; stufe.add(n); kopf.add(stufe);
 }

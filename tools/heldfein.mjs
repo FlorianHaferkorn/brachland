@@ -24,6 +24,7 @@ import { ansatzabstand, ansatzmass, baueHaar, hebeKnoten, kopfhaut, MITTE, laufe
 import { baueKurzhaar } from './haarkurz.mjs';
 import { baueFotohaar, brauenhaare, ergraut, feinbild, fotofarbe } from './haarfoto.mjs';
 import { baueAugen, baueMund, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
+import { lidhaut } from './lidhaut.mjs';
 import { augenbild, brauenhoehe, narbenabstand, zielhaut } from './menschhaut.mjs';
 import { selbstschatten } from './selbstschatten.mjs';
 import { raster } from './kleidbau.mjs';
@@ -804,7 +805,9 @@ function kopfteil(t, art, [x, y, w, h], [u0, v0, u1, v1], farbe = true) {
   const kopf = teil('Kopf'), hand = EIGEN ? null : teil('Female_Ranger_Arms/MI_Regular_Female'), HU = [.32, .03, .56, .31], HF = [1048, 500, 246, 287];
   // Die Hand bekommt die mittlere Farbe der Wangen, sonst sitzt am Ärmel eine fremde Haut.
   const [gb, gh] = kopf.mat.getBaseColorTexture().getSize(), wange = mittelfarbe(await rohbild(kopf.mat.getBaseColorTexture(), 64, 64, { left: Math.round(.86 * gb), top: Math.round(.4 * gh), width: Math.round(.06 * gb), height: Math.round(.05 * gh) }));
-  assert(!vormKragen || vormKragen.length === kopf.n.pos.length); { const t = kopf.mat.getBaseColorTexture(), vorher = await rohbild(t, gb, gh), kanten = [-1, 1].map(q => neukopf.lidkante.map(l => [-1000 * l.p[0], 1000 * (l.p[1] - 1.6524)]).filter(l => l[0] * q > 0)), idx = kopf.n.idx.filter((_, q) => kopf.n.idx[q - q % 3] < brustAb), /* Die Brust des Burschen leiht sich Halshaut, gemalt wird dort nur der Hals. */ frei = { ...kopf.n, idx, pos: vormKragen ?? kopf.n.pos }, roh = Buffer.from(await merke('haut', [frei.pos, kopf.n.nor, kopf.n.uv, idx, vorher, kanten], () => zielhaut(frei, vorher, gb, gh, kanten))); t.setMimeType('image/png').setImage(new Uint8Array(await sharp(roh, { raw: { width: gb, height: gh, channels: 3 } }).png({ compressionLevel: 1 }).toBuffer())); }
+  assert(!vormKragen || vormKragen.length === kopf.n.pos.length); { const t = kopf.mat.getBaseColorTexture(), vorher = await rohbild(t, gb, gh), kanten = [-1, 1].map(q => neukopf.lidkante.map(l => [-1000 * l.p[0], 1000 * (l.p[1] - 1.6524)]).filter(l => l[0] * q > 0)), idx = kopf.n.idx.filter((_, q) => kopf.n.idx[q - q % 3] < brustAb), /* Die Brust des Burschen leiht sich Halshaut, gemalt wird dort nur der Hals. */ frei = { ...kopf.n, idx, pos: vormKragen ?? kopf.n.pos }, gemalt = Buffer.from(await merke('haut', [frei.pos, kopf.n.nor, kopf.n.uv, idx, vorher, kanten], () => zielhaut(frei, vorher, gb, gh, kanten))),
+    // D1238: Oberlidkante = Kantenpunkte, die beim Schliessen mehr als 3 mm wandern; der Weg `zu` steht im selben Raum wie `p`.
+    { roh, bericht } = lidhaut(frei, neukopf.lidkante.filter(l => l.p[1] - l.zu[1] > .003).map(l => [...l.p, ...l.zu]), gemalt, gb, gh); console.log('Lidhaut gegen Umgebung vorher/nachher', JSON.stringify(bericht)); t.setMimeType('image/png').setImage(new Uint8Array(await sharp(roh, { raw: { width: gb, height: gh, channels: 3 } }).png({ compressionLevel: 1 }).toBuffer())); }
   for (const [feld, hole] of Object.entries(lagen)) {
     for (const [von, nach] of INSELN) await ausschnitt(feld, kopf.mat[hole](), von, nach);
     if (hand) await ausschnitt(feld, hand.mat[hole](), HU, HF, wange);

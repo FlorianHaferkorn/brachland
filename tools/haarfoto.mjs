@@ -124,11 +124,12 @@ export async function fotofarbe(kopf, grund, { ansatz, farbe = .5, hinten = 1, t
   return p => { const f = foto.farbe(eins(sub(p, MITTE))); return f ? f.map((v, k) => Math.min(spanne[1], Math.max(spanne[0], v)) ** farbe * ton[k]) : ton.map(t => t * hinten); };
 }
 
-/** D1227: Einzelne Haare stehen über der gemalten Braue ab, innen steil nach oben, aussen zur Schläfe hin. Ohne sie blieb die Braue im Streiflicht und im Profil ein flacher Farbfleck. `mitte(x)` = Höhe der Braue, `flaeche(x, y)` = Haut davor (z, vorn −). */
-export function brauenhaare(aus, { mitte, flaeche, luecke = () => false, je = 15, hell = .5, saat = 11 }) {
+/** D1227: Einzelne Haare stehen über der gemalten Braue ab, innen steil nach oben, aussen zur Schläfe hin. Ohne sie blieb die Braue im Streiflicht und im Profil ein flacher Farbfleck. `mitte(x)` = Höhe der Braue, `flaeche(x, y)` = Haut davor (z, vorn −).
+ * D1238: `anliegen` 0–1 legt sie an die Haut, `grau: false` lässt das Feld mit den grauen Haaren weg: Beim Burschen standen graue Büschel vom Rand der braunen Braue ab. */
+export function brauenhaare(aus, { mitte, flaeche, luecke = () => false, je = 15, hell = .5, saat = 11, anliegen = 0, grau = true }) {
   let z = saat; const zufall = () => { z = z * 1664525 + 1013904223 >>> 0; return z / 4294967296; }, vor = aus.idx.length;
   for (const seite of [-1, 1]) for (let i = 0; i < je; i++) {
-    const t = (i + .2 + .6 * zufall()) / je, x0 = .0155 + .036 * t, hoch = (1.15 - 1.15 * t + .35 * (zufall() - .5)), l = (.0095 - .002 * t) * (.8 + .4 * zufall()), ab = aus.pos.length / 3, y0 = mitte(x0) - .0022 + .0042 * zufall(), muster = 5 + i % 2, h = .0024, steh = .0012 + .0016 * zufall();
+    const t = (i + .2 + .6 * zufall()) / je, x0 = .0155 + .036 * t, hoch = (1.15 - 1.15 * t + .35 * (zufall() - .5)), l = (.0095 - .002 * t) * (.8 + .4 * zufall()), ab = aus.pos.length / 3, y0 = mitte(x0) - .0022 + .0042 * zufall(), muster = grau ? 5 + i % 2 : 5, h = .0024, steh = (.0012 + .0016 * zufall()) * (1 - anliegen);
     const w = [Math.cos(hoch), Math.sin(hoch)], bahn = [0, .5, 1].map(s => { const b = hoch - .5 * s * s, x = x0 + l * s * Math.cos(b), y = y0 + l * s * Math.sin(b); return [seite * x, y, flaeche(seite * x, y) - .0003 - steh * s ** 1.5]; });
     if (luecke(bahn[1])) continue; // Narbe in der Braue
     bahn.forEach((p, k) => { const s = k / 2; for (const v of [-1, 1]) { const q = [seite * -w[1] * v * h, w[0] * v * h]; aus.pos.push(p[0] + q[0], p[1] + q[1], Math.min(p[2], flaeche(p[0] + q[0], p[1] + q[1]) - .0003 - steh * s ** 1.5)); aus.nor.push(...eins([seite * (.35 + .3 * t), .25, -1])); aus.uv.push((muster + .5 + v * .48) / FELDER, .45 + .545 * s); const f = hell * (.85 + .3 * zufall()); aus.far.push(f * 1.02, f, f * .98); aus.art.push(s ? 1 : .6); }

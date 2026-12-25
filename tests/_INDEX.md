@@ -373,7 +373,8 @@ owns: *.test.ts
 | `mimik.test.ts` | D934 · Jeder Ausdruck der fünf feinen Köpfe verschiebt wirklich Ecken, gemessen am Modell. |
 | `selbstschatten.test.ts` | D1221 · Eingebackener Selbstschatten der Köpfe: freie Richtung und Öffnung an einer Wand, Eckfeld in allen fünf Modellen. D1229: geglättete Strähnenrichtung `_STRICH` ebenso. |
 | `straehnen.test.ts` | D1230 · Einzelsträhnen der Brachgängerin: Vorgabe aus, Lage am Kopf, passt zum Haarnetz im Modell, Karten bleiben Unterlage, Anteil nach Abstand. D1231: eigene Grenzen, andere Figuren fallen durch. D1232: prüft jede eingetragene Strähnendatei, seit D1233 auch die der Magd. |
-| `wimpern.test.ts` | D1237 · Wimpern der fünf feinen Köpfe: sitzen am Oberlid, wandern mit dem Lidschlag, ersetzen die alten Bänder ganz, fester Saatwert |
+| `wimpern.test.ts` | D1237 · Wimpern der fünf feinen Köpfe: sitzen am Oberlid, wandern mit dem Lidschlag, ersetzen die alten Bänder ganz, fester Saatwert; ab 5 m kein Zeichenaufruf (D1238) |
+| `lidhaut.test.ts` | D1238 · Oberlid der fünf feinen Köpfe trägt Hautton: Helligkeit im Hautbild gegen die Haut ringsum zwischen 0,6 und 1,15 |
 | `torfanlauf.test.mjs` | D633 · Ortsfenster, Zeitbezug und Kontrollläufe auf Weg 40. |
 | `talwandel-rast.test.ts` | D605 · Abbruch und Wiederholung der Rast, Autosave während des Schreibens, Altstand und Fehlerfälle. |
 | `wiederaufnahme.test.ts` | D603 und D608 · Veraltete Verläufe, Dokumentwechsel, Reiseabsicht, Region vor dem Spielimport, Editor, Altstand, Rast, Lesefehler, Adressvorrang und Vorladen beim Leerstart. |

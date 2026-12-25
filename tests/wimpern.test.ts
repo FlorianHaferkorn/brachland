@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { teileWimpern } from '../src/spieler/wimpern.js';
+import { legeWimpern, teileWimpern } from '../src/spieler/wimpern.js';
 
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 lader.register(parser => { parser.loadTextureImage = async () => new THREE.Texture(); return { name: 'Netzprobe' }; });
@@ -24,5 +24,10 @@ for (const name of ['w-magd', 'w-waldlaeufer', 'w-alte', 'm-bursche', 'm-wirt'])
   assert(Math.abs(links * 2 - p.count / 10) <= 2, `${name}: beide Augen gleich dicht`); assert(tief < -.004, `${name}: Wurzeln wandern mit dem Lid`);
   assert.deepEqual([...teileWimpern(alt, formen)!.wimpern.getAttribute('position').array], [...p.array], 'fester Saatwert');
   assert.equal(teileWimpern(alt, {}), null, 'ohne Lidschluss bleibt das Netz unberührt');
+  // D1238: jenseits von 5 m kein Zeichenaufruf. Der Renderer ruft `update` je Kamera vor dem Einsammeln der Netze.
+  scene.updateMatrixWorld(true); legeWimpern(kopf, new THREE.Color('#332211'), 'float strichglanz() { return 0.; }'); legeWimpern(kopf, new THREE.Color('#443322'), '');
+  const stufe = kopf.children.filter(k => k instanceof THREE.LOD) as THREE.LOD[]; assert.equal(stufe.length, 1, `${name}: Wimpern nur einmal angelegt`);
+  const netz = kopf.getObjectByName('Wimpern')!, ort = new THREE.Vector3().setFromMatrixPosition(kopf.skeleton.bones.find(b => b.name === 'Head')!.matrixWorld), kamera = new THREE.PerspectiveCamera();
+  for (const [meter, da] of [[1, true], [4.9, true], [5.1, false], [30, false], [2, true]] as const) { kamera.position.copy(ort).add(new THREE.Vector3(0, 0, -meter)); kamera.updateMatrixWorld(true); stufe[0]!.update(kamera); assert.equal(netz.visible, da, `${name}: ${meter} m`); }
 }
 console.log('Wimpern: fünf Köpfe geprüft');

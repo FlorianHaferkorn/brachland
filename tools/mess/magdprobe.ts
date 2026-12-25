@@ -16,6 +16,7 @@
  * gang      Gehen und Rennen der Brachgängerin, alte gegen neue Kleidung; `--held=` ist hier die alte Fassung (D923)
  * haardiag  Hinterkopf je `--wer=` mit Sonne im Rücken, Varianten des Haarmaterials über `--shader=`; flimmern misst seine Unruhe bei kleinen Kameraschritten, spielkamera filmt die Brachgängerin von hinten; `--als=` benennt einen früheren Stand (D1229)
  * tafel     alle fünf Figuren ganz, vorn und im Profil, gleiche Kamera, `klartag`; der Wirt in seiner Stube (D932)
+ * lider     Augen offen, halb und zu je `--wer=`, dazu der Lidschlag als Film (D1238)
  * mimik     jede Gesichtsform einzeln bei Magd, Alter, Bursche und Wirt (D934)
  * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
  * wirthaar  Haar des Wirts draussen (D1226): Portraits rundum in der Sonne und ohne sie, Gesprächsabstand, nah gegen fern; wirtstube: am Tresen; wirtfilm: Kopfdrehung und Wechsel nah/fern, wirtgang: Gehen als Film; wirtzeit: Bildzeit am Kopf; wirtfarbe: Haar gegen Haut je Farbkanal. `--wirt=<pfad ohne -fein.glb>` ist die frühere Fassung
@@ -144,14 +145,14 @@ async function wirtsschatten(b: Awaited<ReturnType<typeof starte>>): Promise<voi
     for (const an of [false, true]) { const z = await schalteSchatten(w, 'wirt', an); await w.waitForTimeout(350); await w.locator('canvas').last().screenshot({ path: `${ziel}/selbst-wirt-${n}-${an ? 'mit' : 'ohne'}.png` }); if (!z) melde('Eckfeld fehlt', 'wirt'); } }
 }
 
-/** Nimmt die Spielleinwand in Echtzeit auf und legt einen Film (webm, 30 B/s) ab. */
-async function film(s: Page, name: string, sekunden: number): Promise<void> {
-  const roh: string = await s.evaluate(async (sek: number) => {
-    const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0]!, teile: Blob[] = [];
+/** Nimmt die Spielleinwand in Echtzeit auf und legt einen Film (webm, 30 B/s) ab. `letzte`: die oberste Leinwand, in der Stube steht die Welt darunter still. */
+async function film(s: Page, name: string, sekunden: number, letzte = false): Promise<void> {
+  const roh: string = await s.evaluate(async ([sek, letzte]: [number, boolean]) => {
+    const alle = [...document.querySelectorAll('canvas')], c = letzte ? alle.at(-1)! : alle.sort((a, b) => b.width * b.height - a.width * a.height)[0]!, teile: Blob[] = [];
     const m = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm;codecs=vp8', videoBitsPerSecond: 24_000_000 }); m.ondataavailable = e => teile.push(e.data);
     const fertig = new Promise(ok => { m.onstop = ok; }); m.start(500); await new Promise(ok => setTimeout(ok, sek * 1000)); m.stop(); await fertig;
     return new Promise<string>(ok => { const l = new FileReader(); l.onload = () => ok(String(l.result).split(',')[1]!); l.readAsDataURL(new Blob(teile)); });
-  }, sekunden);
+  }, [sekunden, letzte]);
   writeFileSync(`${ziel}/${name}.webm`, Buffer.from(roh, 'base64')); melde('Film', name, (roh.length * .75 / 1e6).toFixed(1), 'MB');
 }
 /** Ausschnitt und Blickwinkel von `docs/bilder/zielbild/g150-magd-vorn-01.jpg` und `-profil-01.jpg` (das zweite ist rund 65 Grad gedreht, kein volles Profil). */
@@ -347,6 +348,24 @@ const FAELLE: Record<string, () => Promise<void>> = {
   },
   /** D1221: nur der Wirt in seiner Stube. */
   async selbstwirt() { const b = await starte(false); await wirtsschatten(b); await b.close(); },
+  /** D1238: Lider je `--wer=` von vorn, offen, halb und zu, dazu ein Film: zwei Lidschläge im Spieltempo, zwei fünfmal langsamer. Der Wirt in seiner Stube. */
+  async lider() {
+    const b = await starte(false), setze = (p: Page, wer: string, wert: number | 'film') => p.evaluate(([wer, wert]: any) => {
+      const w = window as any; w.__form = null; (wer === 'wirt' ? w.__stubenszene : w.__figur(wer)).traverse((o: any) => {
+        if (o.name !== 'Kopf' || o.morphTargetDictionary?.Lidschluss === undefined) return; const ab = performance.now(), i = o.morphTargetDictionary.Lidschluss;
+        const schlag = (t: number) => t < 0 ? 0 : t < .08 ? t / .08 : t < .12 ? 1 : t < .3 ? 1 - (t - .12) / .18 : 0;
+        o.onBeforeRender = () => { const t = (performance.now() - ab) / 1000; o.morphTargetInfluences.fill(0); o.morphTargetInfluences[i] = wert === 'film' ? Math.max(schlag(t - .5), schlag(t - 1.3), schlag((t - 2.2) / 5), schlag((t - 4.2) / 5)) : wert; };
+      });
+    }, [wer, wert]);
+    const reihe = async (p: Page, wer: string) => { for (const [n, v] of [['offen', 0], ['halb', .5], ['zu', 1]] as const) { await setze(p, wer, v); await p.waitForTimeout(250); await (wer === 'wirt' ? p.locator('canvas').last() : p).screenshot({ path: `${ziel}/${ALS}-lid-${wer}-${n}.png` }); } await setze(p, wer, 'film'); await film(p, `${ALS}-lidschlag-${wer}`, 6.2, wer === 'wirt'); };
+    const draussen = WER.filter(w => w !== 'wirt'); if (draussen.length) {
+      const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForFunction((l: string[]) => l.every(n => n === 'held' || (window as any).__figur(n)?.getObjectByName('Nahfigur')?.visible), draussen, { timeout: 40_000 }); await s.waitForTimeout(3000);
+      for (const wer of draussen) { await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(100); await blicke(s, { wer, kopf: true, weg: [.18, 0, 1], ab: .5, fov: 20 }); await s.waitForTimeout(250); await reihe(s, wer); await s.evaluate(() => { (window as any).__starr = null; }); await blicke(s, null); }
+      await s.context().close();
+    }
+    if (WER.includes('wirt')) { const w = await stube(b); await w.evaluate(() => { (window as any).__stube = { weg: [.18, 0, 1], ab: .5, fov: 20 }; }); await w.waitForTimeout(500); await reihe(w, 'wirt'); }
+    await b.close();
+  },
   /** D934: Jede Form des Gesichts einzeln, voll ausgeschlagen, aus der Nähe. Gesetzt unmittelbar vor dem Zeichnen, sonst überschriebe sie der Lidschlag. */
   async mimik() {
     const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); await s.waitForTimeout(6000);
