@@ -11,7 +11,7 @@ import { blickAuf } from '../src/kampf/echtzeit.js';
 import { baueRegentenkampf, regentenbild, simuliereRegent } from '../src/spiel/regentenkampf.js';
 import { ladeRegent } from '../tools/regentsim.js';
 
-const { armzug, drehe, fallmass, kampfclip, kampfzusatz, mischerstand, WEHRCLIP, ZEITMASS, zielzug } = await import('../src/scenes/Flussvater.js'), { nasserGlanz, welswasser, WELSKUGEL } = await import('../src/world/welswasser.js');
+const { armzug, drehe, fallmass, kampfclip, kampfzusatz, mischerstand, WEHRCLIP, ZEITMASS, zielzug } = await import('../src/scenes/Flussvater.js'), { FELD, GISCHT, nasserGlanz, welswasser, WELSKUGEL } = await import('../src/world/welswasser.js');
 const modell = await lade('flussvater-fein'), { scene, animations } = modell, netz = (n: string) => scene.getObjectByName(n) as SkinnedMesh, haut = netz('Haut');
 const KIEFER = scene.getObjectByName('Kiefer')!.quaternion.clone(), alle = ['Haut', 'Augen', 'Befall'].map(netz), LAGEN = Object.values(WEHRCLIP);
 function stelle(s: Object3D, clips: AnimationClip[], name: string) {
@@ -115,6 +115,18 @@ test('D1022 Wassersaum liegt an der Haut, wo der Spiegel sie schneidet; Fäden e
   }
   // Hebt er den Kopf aus dem Wasser, bleibt dort kein Schaum in der Luft stehen.
   const p = stelle(scene, animations, 'Wehrhaltung'); p.bei(1); w.schritt(1 / 60, traeger, [-.9, -.9], 1, 1); const k = w.saum.geometry.attributes.kraft; let vorn = 0; for (let e = 0; e < 4 * 6; e++) vorn = Math.max(vorn, k.getX(e)); assert(vorn < .05, 'Schaum vor dem gehobenen Kopf'); p.ende(); w.loese();
+});
+
+test('D1312 Schaumfeld und Gischt: flach auf dem Spiegel, dem Licht zugewandt, ohne Rand; geheilt wirft er kein Wasser auf', () => {
+  const traeger = new Group(); traeger.add(scene); traeger.updateMatrixWorld(true); const w = welswasser(haut, haut.userData.wasser), R = FELD.length, ort = w.feld.geometry.attributes.position, kraft = w.feld.geometry.attributes.kraft, ix = w.feld.geometry.index!, v = new Vector3();
+  for (const [name, pegel, unruh] of [['Wehrhaltung', -.1, 1], ['Stauen', -.1, .75], ['Geheilt', -.45, .45]] as const) {
+    const p = stelle(scene, animations, name); p.bei(p.dauer * .3); w.schritt(1 / 60, traeger, [pegel, pegel], 1, unruh);
+    let auf = 0, ab = 0; for (let t = 0; t < ix.count; t += 3) { const [a, b, c] = [0, 1, 2].map(k => ix.getX(t + k)), f = (ort.getZ(b) - ort.getZ(a)) * (ort.getX(c) - ort.getX(a)) - (ort.getX(b) - ort.getX(a)) * (ort.getZ(c) - ort.getZ(a)); if (f > 0) auf += f; else ab -= f; }
+    assert(auf > 20 && ab < auf * .03, `${name}: ${(auf / 2).toFixed(1)} m² nach oben, ${(ab / 2).toFixed(1)} m² nach unten`);
+    for (let e = 0; e < ort.count; e++) { assert(Math.abs(ort.getY(e) - pegel - .008) < 1e-5); assert(v.fromBufferAttribute(ort, e).distanceTo(WELSKUGEL.center) < WELSKUGEL.radius + .6, `${name}: Schaum ${v.toArray().map(k => k.toFixed(1))}`); if (e % R === R - 1) assert.equal(kraft.getX(e), 0, 'Schaum endet mit einer Kante'); }
+    assert.equal(w.gischt.visible, unruh > .52, name); const fuss = w.gischt.geometry.attributes.fuss; for (let i = 0; i < fuss.count; i++) assert(Math.abs(fuss.getY(i) - pegel) < .05 && fuss.getW(i) <= 1); p.ende();
+  }
+  assert(GISCHT.tempo[1] ** 2 / 2 / 9.81 < .5, 'Kronen über einem halben Meter'); w.loese();
 });
 
 test('D1023 Haltung: Im Stand steht das Maul nur einen Spalt offen, der linke Bogen liegt deutlich unter dem rechten', () => {

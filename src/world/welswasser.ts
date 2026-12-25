@@ -1,10 +1,12 @@
 /**
- * D1022: Wasser am Körper des Flussvaters. Vier Netze, je ein Zeichenaufruf, alle im Raum des Tiers:
+ * D1022: Wasser am Körper des Flussvaters. Sechs Netze, je ein Zeichenaufruf, alle im Raum des Tiers:
  *   Saum   Schaum entlang der Linie, an der die Haut den Wasserspiegel schneidet. Die Linie wird je Bild aus den Spanten des
  *          Rumpfs und der Haltung gerechnet: Hebt er den Kopf, wandert sie mit, ohne Berührung verschwindet sie.
  *   Fäden  Wasser, das aus den Filterbögen läuft. Tropfen fallen beschleunigt (Weg = ½·g·t²), der Faden reisst dabei auf.
  *   Schwall Wasser und Schlamm, die ein Schlag aufwirft (D1024): Tropfen auf Wurfbahnen, nur für zwei Sekunden sichtbar.
  *   Spritzer kleine Tropfen, wo ein Faden auf Wasser oder Rücken schlägt (D1023).
+ *   Feld   aufgewühlter Schaum ringsum, bis zwei Meter vor der Haut (D1312). Er hängt an der Unruhe: geheilt liegt das Wasser fast still.
+ *   Gischt Wasser, das seine Kiemenstösse an der Wasserlinie hochwerfen; Kronen bis einen halben Meter, bald hier, bald dort (D1312).
  * Spanten und Ansatzpunkte stehen in der Modelldatei (`userData.wasser`), geschrieben von `tools/tiere/welsfein.mjs`.
  */
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshStandardMaterial, Raycaster, Sphere, Vector3, type Object3D, type SkinnedMesh } from 'three';
@@ -18,6 +20,8 @@ export const SPIEGEL = -.1;
 /** Aufschlag: Ort im Raum des Tiers, Richtung (Radiant, 0 = nach vorn, positiv links), Fächer ±, Wurftempo von … bis (m/s), Anteil der Tropfen, Schlamm 0…1. */
 export interface Wurf { ort: [number, number, number]; richtung: number; faecher: number; tempo: [number, number]; anteil: number; schlamm: number }
 const TROPFEN = 260;
+/** D1312: Ringe des Schaumfelds [Abstand von der Haut in Metern, Kraft]; der erste liegt auf der Achse unter dem Leib. Gischt: Anzahl, Wurftempo von … bis in m/s (Höhe = v²/2g). */
+export const FELD = [[0, 1], [.10, 1], [.50, .74], [1.10, .40], [2.0, 0]] as const, GISCHT = { anzahl: 112, tempo: [1.3, 3.0] } as const;
 const RINGE = [[-.05, .0], [.04, 1], [.16, .8], [.46, 0]] as const, G = 9.81;
 const RAUSCHEN = /* glsl */ `
 float wwHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -88,7 +92,7 @@ export function welswasser(haut: SkinnedMesh, daten: Wasserdaten) {
     sh.uniforms.uhr = uhr; sh.uniforms.nass = nass;
     sh.vertexShader = 'attribute vec4 ab; attribute vec2 art; varying vec3 vFaden; varying float vFall;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
       vec3 zumAuge = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - ab.xyz; vec2 seit = normalize(vec2(-zumAuge.z, zumAuge.x) + 1e-5); float weg = position.y * ab.w;
-      vFall = sqrt(2. * weg / ${G.toFixed(2)}); vFaden = vec3(position.x, art.x, art.y); float halb = (.008 + .022 * art.x * art.x) * mix(1., 1.8, position.y);
+      vFall = sqrt(2. * weg / ${G.toFixed(2)}); vFaden = vec3(position.x, art.x, art.y); float halb = (.010 + .040 * art.x * art.x) * mix(1., 1.8, position.y);
       vec3 transformed = ab.xyz + vec3(seit.x * position.x * halb, -weg, seit.y * position.x * halb);`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize((inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - ab.xyz + vec3(0., 2., 0.));');
     sh.fragmentShader = 'uniform float uhr; uniform float nass; varying vec3 vFaden; varying float vFall;\n' + RAUSCHEN + sh.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
       // vFall ist die Fallzeit an dieser Stelle: Was hier ist, liess vor vFall Sekunden los. Gleiches Muster heisst gleicher Tropfen, er wird mit dem Fall schneller und länger.
@@ -127,11 +131,51 @@ export function welswasser(haut: SkinnedMesh, daten: Wasserdaten) {
       diffuseColor.a = smoothstep(.0, .35, rund - zerfall * (.35 + .5 * flug)) * .62; if (diffuseColor.a < .02) discard;`);
   };
   const schwall = new Mesh(wg, wm); schwall.name = 'Schwall'; wg.boundingSphere = new Sphere(new Vector3(0, .6, -.5), 14); schwall.visible = false; schwall.receiveShadow = true; schwall.renderOrder = 5;
+  // ---- Feld: ein geschlossener Ring um den Leib, links vom Schwanz zum Kopf, rechts zurück
+  const K = N * 2, FR = FELD.length, feldort = new BufferAttribute(new Float32Array(K * FR * 3), 3), feldkraft = new BufferAttribute(new Float32Array(K * FR), 1), feldoben = new BufferAttribute(new Float32Array(K * FR * 3), 3), fx: number[] = [];
+  for (let j = 0; j < K; j++) for (let q = 0; q < FR; q++) { const e = j * FR + q, w = ((j + 1) % K) * FR + q; feldoben.setXYZ(e, 0, 1, 0); if (q < FR - 1) fx.push(e, w, e + 1, w, w + 1, e + 1); }
+  const lg = new BufferGeometry(); lg.setAttribute('position', feldort); lg.setAttribute('normal', feldoben); lg.setAttribute('kraft', feldkraft); lg.setIndex(fx); lg.boundingSphere = WELSKUGEL;
+  const lm = new MeshStandardMaterial({ color: '#c4cbc4', roughness: .8, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  lm.onBeforeCompile = sh => {
+    sh.uniforms.uhr = uhr; sh.uniforms.unruhe = unruhe;
+    sh.vertexShader = 'attribute float kraft; varying float vKraft; varying vec2 vOrt;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKraft = kraft; vOrt = position.xz;');
+    sh.fragmentShader = 'uniform float uhr; uniform float unruhe; varying float vKraft; varying vec2 vOrt;\n' + RAUSCHEN + sh.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+      // Schaum steht auf Wasser als Netz aus Blasenstegen: gefaltetes Rauschen, vom Strudel verzogen, nach hinten abgetrieben.
+      vec2 f = vOrt * 1.5 + vec2(0., -uhr * .10); f += .75 * (vec2(wwRauschen(f * 1.2 + uhr * .13), wwRauschen(f * 1.2 + 17. - uhr * .11)) - .5);
+      float steg = 1. - abs(2. * wwRauschen(f * 2.1) - 1.), netz = 1. - abs(2. * wwRauschen(f * 5.3 + 5.) - 1.), blase = wwRauschen(vOrt * 26. + vec2(uhr * .3, 0.));
+      float k = clamp(vKraft * unruhe, 0., 1.2), s = steg * steg * .50 + netz * .32 + blase * .18; diffuseColor.a = smoothstep(.98 - .80 * k, 1.20 - .74 * k, s) * smoothstep(0., .15, k) * .80;
+      diffuseColor.rgb *= .74 + .36 * blase; if (diffuseColor.a < .01) discard;`);
+  };
+  const feld = new Mesh(lg, lm); feld.name = 'Schaumfeld'; feld.receiveShadow = true; feld.renderOrder = 2;
+  // ---- Gischt: Ballen aus Tropfen, dem Blick zugewandt
+  const A = GISCHT.anzahl, gg = new InstancedBufferGeometry(), gfuss = new InstancedBufferAttribute(new Float32Array(A * 4), 4), raus = new InstancedBufferAttribute(new Float32Array(A * 2), 2), gsaat = new InstancedBufferAttribute(new Float32Array(A * 3), 3);
+  for (let i = 0; i < A; i++) gsaat.setXYZ(i, (i * .618034 + .21) % 1, (i * .7548777 + .37) % 1, (i * .5698403 + .11) % 1);
+  gg.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); gg.setAttribute('normal', new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3)); gg.setIndex([0, 1, 2, 1, 3, 2]);
+  gg.setAttribute('fuss', gfuss); gg.setAttribute('raus', raus); gg.setAttribute('saat', gsaat); gg.instanceCount = A; gg.boundingSphere = WELSKUGEL;
+  const gm = new MeshStandardMaterial({ color: '#cfd6d3', roughness: .6, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide });
+  gm.onBeforeCompile = sh => {
+    sh.uniforms.uhr = uhr;
+    sh.vertexShader = 'uniform float uhr; attribute vec4 fuss; attribute vec2 raus; attribute vec3 saat; varying vec4 vBall;\n' + RAUSCHEN + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
+      // Acht Stellen wallen unabhängig auf; ein Ballen fliegt nur, wenn seine Stelle beim Start gerade wallt.
+      float v0 = mix(${GISCHT.tempo[0].toFixed(2)}, ${GISCHT.tempo[1].toFixed(2)}, fract(saat.y * 7.)) * sqrt(clamp(fuss.w, 0., 1.)), dauer = 2. * v0 / ${G.toFixed(2)} + .10, takt = .72 + .3 * saat.z, zug = uhr / takt + saat.x, t = fract(zug) * takt;
+      float wallt = smoothstep(.42, .62, wwRauschen(vec2(floor(zug) * takt * .55, floor(saat.x * 8.) * 7.3))), lebt = clamp(t / dauer, 0., 1.), da = step(t, dauer) * wallt * step(.05, fuss.w);
+      vec3 wurf = vec3(raus.x * v0 * .5, v0, raus.y * v0 * .5), mitte = fuss.xyz + wurf * t - vec3(0., ${(G / 2).toFixed(3)} * t * t, 0.), auge = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - mitte;
+      // Der Ballen liegt längs zu seiner Wurfrichtung: unten geschlossen, oben reisst er auf.
+      vec3 laengs = normalize(wurf * vec3(.7, 1., .7)), seit = normalize(cross(laengs, auge) + 1e-5);
+      float dick = mix(.07, .24, sqrt(lebt)) * (.65 + .7 * saat.z) * da; vBall = vec4(position.xy, lebt, saat.x * 37. + floor(zug));
+      vec3 transformed = mitte + seit * position.x * dick + laengs * position.y * dick * mix(2.3, 1.2, lebt);`);
+    sh.fragmentShader = 'varying vec4 vBall;\n' + RAUSCHEN + sh.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+      // Kein Dunst: Das Wasser zerfällt im Flug in Fetzen und Tropfen, aussen zuerst.
+      float fetzen = wwRauschen(vBall.xy * vec2(4.2, 2.4) + vBall.w * 5.), korn = wwRauschen(vBall.xy * vec2(15., 11.) + vBall.w * 11.), kern = 1. - dot(vBall.xy, vBall.xy);
+      diffuseColor.a = smoothstep(.0, .5, kern) * (.16 * fetzen + smoothstep(.46 + .30 * vBall.z, .74 + .26 * vBall.z, fetzen * .50 + korn * .55 + .22 * kern) * .66) * (1. - .45 * vBall.z); if (diffuseColor.a < .02) discard;`);
+  };
+  const gischt = new Mesh(gg, gm); gischt.name = 'Gischt'; gischt.receiveShadow = true; gischt.renderOrder = 4;
+  const rand = new Float32Array(K * 5);
   const zurueck = new Matrix4(), M = new Matrix4(), v = new Vector3(), m = new Vector3(), quer = new Vector3(), hoch = new Vector3(), mitte = new Float32Array(N * 2), breite = new Float32Array(N), kopf = new Float32Array(N);
   /** Haltung am Spant: gewichtete Gelenke der letzten Zeichnung, zurück in den Raum des Tiers. */
   const haltung = (l: readonly (readonly [number, number])[]) => { M.elements.fill(0); const B = haut.skeleton.boneMatrices!; for (const [j, w] of l) for (let x = 0; x < 16; x++) M.elements[x] += B[j * 16 + x] * w; return M.premultiply(zurueck); };
   return {
-    saum, strom, spritzer, schwall,
+    saum, strom, spritzer, schwall, feld, gischt,
     /** Ein Schlag trifft Wasser oder Ufer. */
     wirf(quellen: Wurf[]) {
       let i = 0; const zufall = (k: number) => { const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
@@ -151,12 +195,30 @@ export function welswasser(haut: SkinnedMesh, daten: Wasserdaten) {
         for (let d = 0; d < 2; d++) { const f = d ? 1 : -1; RINGE.forEach(([w, k], r) => { const e = (d * N + i) * R + r, aus = f * (b + w * (r > 1 ? bug : 1) * (b > 0 ? 1 : 0)); ort.setXYZ(e, m.x + quer.x * aus + hoch.x * dy, spiegel + .012 + (r === 1 ? .02 * unruh * stark : 0), m.z + quer.z * aus + hoch.z * dy); kraft.setX(e, k * stark); }); }
       }
       ort.needsUpdate = kraft.needsUpdate = true;
+      // Umriss des Felds: Achse und halbe Breite je Spant. Wo er sich aus dem Wasser hebt, schäumt es unter ihm weiter; über einem abgetauchten Rücken legt es sich.
+      for (let j = 0; j < K; j++) {
+        const links = j < N, i = links ? N - 1 - j : j - N, s = spanten[i], x = mitte[i * 2], z = mitte[i * 2 + 1], w = Math.max(breite[i], s[2] * .4), unter = Math.max(0, pegel(z) - kopf[i]);
+        rand[j * 5] = x + (links ? -w : w); rand[j * 5 + 1] = z; rand[j * 5 + 2] = x; rand[j * 5 + 3] = z; rand[j * 5 + 4] = Math.exp(-unter * 5) * (1 - .55 * Math.min(1, Math.max(0, (i / (N - 1) - .45) * 2.5)));
+      }
+      const nach = (i: number, vor: number, quer: number) => { const a = ((i + vor + K) % K) * 5; return rand[a + quer]; };
+      for (let j = 0; j < K; j++) {
+        // Tangente über fünf Stellen: Sonst überschlagen sich die äusseren Ringe an jeder kleinen Einbuchtung.
+        const t0 = nach(j, 2, 0) + nach(j, 1, 0) - nach(j, -1, 0) - nach(j, -2, 0), t1 = nach(j, 2, 1) + nach(j, 1, 1) - nach(j, -1, 1) - nach(j, -2, 1), l = Math.hypot(t0, t1) || 1, nx = t1 / l, nz = -t0 / l, x = rand[j * 5], z = rand[j * 5 + 1], stark = rand[j * 5 + 4], y = pegel(z) + .008;
+        for (let q = 0; q < FR; q++) { const e = j * FR + q, [aus, k] = FELD[q]; if (q) feldort.setXYZ(e, x + nx * aus, y, z + nz * aus); else feldort.setXYZ(e, rand[j * 5 + 2], y, rand[j * 5 + 3]); feldkraft.setX(e, k * stark); }
+      }
+      feldort.needsUpdate = feldkraft.needsUpdate = true;
+      for (let i = 0; i < A; i++) {
+        // Vorn und unter den Armen dichter als am Schwanz.
+        const stelle = Math.floor(gsaat.getX(i) * 8), u = .13 + .74 * ((stelle * .618034 + .3) % 1) + (gsaat.getY(i) - .5) * .07, j = Math.min(K - 1, Math.floor(u * K)), e = j * FR + 1, a = j * FR + 2, dx = feldort.getX(a) - feldort.getX(e), dz = feldort.getZ(a) - feldort.getZ(e), l = Math.hypot(dx, dz) || 1, ab2 = gsaat.getZ(i) * .22;
+        gfuss.setXYZW(i, feldort.getX(e) + dx / l * ab2, feldort.getY(e) - .04, feldort.getZ(e) + dz / l * ab2, Math.min(1, Math.max(0, unruh - .5) * 1.7) * rand[j * 5 + 4]); raus.setXY(i, dx / l, dz / l);
+      }
+      gfuss.needsUpdate = raus.needsUpdate = true; gischt.visible = unruh > .52;
       const B = haut.skeleton.boneMatrices; faeden.forEach(([n, x, y, z, lang], i) => { M.fromArray(B, nr(n) * 16).premultiply(zurueck); v.set(x, y, z).applyMatrix4(M);
         // Landet auf dem Rücken, sonst auf dem Wasser.
         let grund = pegel(v.z); for (let j = 0; j < N - 1; j++) if ((v.z - mitte[j * 2 + 1]) * (v.z - mitte[j * 2 + 3]) <= 0) { const q = Math.abs(v.x - mitte[j * 2]) / spanten[j][2]; if (q < 1) grund = Math.max(grund, kopf[j] - spanten[j][3] * (1 - Math.sqrt(1 - q * q))); break; }
         const fall = Math.max(0, Math.min(lang, v.y - grund)), trifft = v.y - fall < grund + .02 ? fall : 0; ab.setXYZW(i, v.x, v.y, v.z, fall); for (let k = 0; k < SP; k++) fuss.setXYZW(i * SP + k, v.x, v.y - fall + .01, v.z, trifft); }); ab.needsUpdate = fuss.needsUpdate = true;
       strom.visible = spritzer.visible = triefen > .02;
     },
-    loese() { sg.dispose(); sm.dispose(); fg.dispose(); fm.dispose(); wg.dispose(); wm.dispose(); hg.dispose(); hm.dispose(); },
+    loese() { sg.dispose(); sm.dispose(); fg.dispose(); fm.dispose(); wg.dispose(); wm.dispose(); hg.dispose(); hm.dispose(); lg.dispose(); lm.dispose(); gg.dispose(); gm.dispose(); },
   };
 }

@@ -224,6 +224,6 @@ export function Flussvater({ lage, kampf }: { lage: React.RefObject<Wehrlage>; /
   });
   return <group ref={gruppe}>
     <primitive object={scene} dispose={null} />
-    {spiel.wasser && <><primitive object={spiel.wasser.saum} dispose={null} /><primitive object={spiel.wasser.strom} dispose={null} /><primitive object={spiel.wasser.spritzer} dispose={null} /><primitive object={spiel.wasser.schwall} dispose={null} /></>}
+    {spiel.wasser && <><primitive object={spiel.wasser.saum} dispose={null} /><primitive object={spiel.wasser.strom} dispose={null} /><primitive object={spiel.wasser.spritzer} dispose={null} /><primitive object={spiel.wasser.schwall} dispose={null} /><primitive object={spiel.wasser.feld} dispose={null} /><primitive object={spiel.wasser.gischt} dispose={null} /></>}
   </group>;
 }
