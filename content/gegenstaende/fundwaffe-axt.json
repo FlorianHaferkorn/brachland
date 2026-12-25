@@ -1,13 +1,13 @@
 {
   "id": "fundwaffe-axt",
-  "name": "Spaltaxt vom Bruch",
+  "name": "Spalthammer vom Bruch",
   "wirkung": {
     "art": "waffe",
     "waffe": "axt"
   },
   "imKampf": false,
   "beuteChance": 0,
-  "beschreibung": "Zum Holzmachen geschmiedet, zum Steinebrechen benutzt. Der Stiel ist neu, das Blatt älter als der Befall.",
+  "beschreibung": "Vorne Keil, hinten Hammer. Der Stiel ist unterm Kopf angerissen und mit zwei Blechen und Schlauchschellen geschient.",
   "einmalig": true,
   "gewicht": 2.0
 }

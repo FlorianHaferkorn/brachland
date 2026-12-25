@@ -34,7 +34,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
-  SPIELERIN, UEBUNGSGEGNER, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
+  SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
   puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
   WAFFEN, ruesteAus, wechsleZiel, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG,
@@ -69,6 +69,7 @@ import { kreaturGeometrie, baueAnbau, saatAusId, wolfFell } from '../world/kreat
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { baueWindMaterial } from '../world/windmaterial.js';
 import { haengeAnHand, baueSpeer, gleiteAmStiel } from './waffenhand.js';
+import { WAFFENFEIN, bereiteFein, fasseAn, feinePfad } from './waffenfein.js';
 import { kameraZustand, kampfUhr, ZEITLUPE } from './kamerazustand.js';
 import { baueSpritzer, SPRITZER_FARBE } from './spritzer.js';
 import { schadenFaktor } from '../spiel/schmiede.js';
@@ -520,6 +521,9 @@ function KampfplatzMitMolch(props: PlatzProps & { aufstellung: readonly GegnerAr
     : <KampfplatzKern {...props} leiber={leiber} rigs={KEINE_RIGS} />;
 }
 
+/** D1324: Jeder trägt sein eigenes Stück (`mensch.waffe` in `content/gegner/`); mit `?waffenfein=0` die gemeinsame Datei, die ohnehin geladen ist. */
+const GEGNERWAFFEN = WAFFENFEIN ? ([[WEGELAGERER, 'klinge'], [AXTMANN, 'axt'], [SPEERMANN, 'speer']] as const).map(([g, sonst]) => feinePfad(g.mensch?.waffe?.modell ?? sonst, 0)) : ['/figuren/kampf/waffen.glb'];
+
 /** Die vorhandenen Rig-Modelle und ihre Rückfälle laden gemeinsam. */
 function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib | null }) {
   const keiler = useGLTF('/creatures/wurzelkeiler.glb').scene;
@@ -538,6 +542,10 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
   const speer = useMemo(() => baueSpeer(), []);
   const waffenClips = nutzeVideoclips(useGLTF(HELD_CLIPS).animations, VIDEO_HELD), wolfClips = nutzeVideoclips(wolfRig.animations, VIDEO_WOLF);
   const waffenModelle = useGLTF('/figuren/kampf/waffen.glb');
+  // D1324: ungepflegt, also immer Stufe 0; die Knoten heissen wie die Waffenart.
+  const feineWaffen = useGLTF(GEGNERWAFFEN);
+  const [klinge, axt, spiess] = useMemo(() => ['Klinge', 'Axt', 'Speer'].map((n, i) =>
+    (WAFFENFEIN ? bereiteFein(feineWaffen[i].scene) : waffenModelle.scene).getObjectByName(n)), [feineWaffen, waffenModelle]);
   const leiber = useMemo<Partial<Record<GegnerArt, Leib | null>>>(() => ({
     keiler: leibAus(keiler, 'wurzelkeiler'), grathorn: leibAus(grathorn, 'grathorn'), wolf: leibAus(wolf, 'k7-wolf'),
     fuchs: leibAus(fuchs, 'spuerfuchs'), gams: leibAus(gams, 'nebelgams'), myzelmolch: molch,
@@ -548,12 +556,12 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
     fuchs: { scene: fuchsRig.scene, clips: fuchsRig.animations },
     gams: { scene: gamsRig.scene, clips: gamsRig.animations },
     wegelagerer: { scene: wanderer.scene, clips: waffenClips,
-                   waffe: waffenModelle.scene.getObjectByName('Klinge') ?? undefined, wahl: WEGELAGERER_WAHL },
-    // D421/D417: Die Speerfrau trägt den Speer aus `waffen.glb` (Saufeder) wie die Spielerin; `baueSpeer` bleibt Rückfall.
-    speermann: { scene: bauerW.scene, clips: waffenClips, waffe: waffenModelle.scene.getObjectByName('Speer') ?? speer, wahl: SPEERMANN_WAHL },
+                   waffe: klinge ?? undefined, wahl: WEGELAGERER_WAHL },
+    // D421/D417: Die Speerfrau trägt den Speer aus `waffen.glb` (Saufeder) wie die Spielerin, seit D1324 ihren Jagdspiess; `baueSpeer` bleibt Rückfall.
+    speermann: { scene: bauerW.scene, clips: waffenClips, waffe: spiess ?? speer, wahl: SPEERMANN_WAHL },
     axtmann: { scene: bauerM.scene, clips: waffenClips,
-               waffe: waffenModelle.scene.getObjectByName('Axt') ?? undefined, wahl: AXTMANN_WAHL },
-  }), [wolfRig, wolfClips, grathornRig, fuchsRig, gamsRig, wanderer, bauerW, bauerM, speer, waffenClips, waffenModelle]);
+               waffe: axt ?? undefined, wahl: AXTMANN_WAHL },
+  }), [wolfRig, wolfClips, grathornRig, fuchsRig, gamsRig, wanderer, bauerW, bauerM, speer, waffenClips, klinge, axt, spiess]);
   return <KampfplatzKern {...props} leiber={leiber} rigs={rigs} />;
 }
 
@@ -652,6 +660,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     waffe.add(v.waffe.clone());
     waffe.userData.griff_links = (v.waffe.userData as { griff_links?: number }).griff_links;
     haengeAnHand(obj, waffe);
+    if (WAFFENFEIN) fasseAn(waffe);   // D1320: Griff in die Faust
     const mixer = new THREE.AnimationMixer(obj);
     const cache = new Map<string, THREE.AnimationAction | null>();
     const rig: Rig = { mixer, aktiv: null, schwung: -1, treffer: -1, aktion(name) {

@@ -1,13 +1,13 @@
 {
   "id": "fundwaffe-speer",
-  "name": "Saufeder",
+  "name": "Fanggabel",
   "wirkung": {
     "art": "waffe",
     "waffe": "speer"
   },
   "imKampf": false,
   "beuteChance": 0,
-  "beschreibung": "Jagdspieß mit Knebel, aus dem Gewehrschrank des Forsthauses. Der Knebel verhindert, dass ein Tier am Schaft heraufläuft.",
+  "beschreibung": "Gerät der Tierrettung, stand im Forsthaus neben dem Gewehrschrank. Der Bügel hält ein Tier auf Abstand. Den Dorn hat später jemand angeschraubt.",
   "einmalig": true,
   "gewicht": 1.8
 }

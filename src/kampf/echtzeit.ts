@@ -163,7 +163,9 @@ export interface KampfWerte {
    */
   mensch?: { linienFolge: readonly Linie[]; deckung: Linie;
     /** D426: gibt beim ersten Haltungsbruch auf (ohne Angabe ja) — `false` für die, die nicht aufgeben. */
-    gibtAuf?: boolean };
+    gibtAuf?: boolean;
+    /** D1324: Modell seiner Waffe, nur fürs Bild (`Kampfplatz.tsx`). */
+    waffe?: { modell: string; herkunft: string } };
   /**
    * Linien eines Tiers (ADR-0009 Stufe 3, D175) — aus dem Körperbau, reihum nach Schwung: Keiler und
    * Fuchs von unten, Grathorn und Gams von oben, der Wolf dreht den Kopf (links, dann rechts).
