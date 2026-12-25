@@ -89,6 +89,8 @@ export const WEHRUFER_AN = zielort?.id === 'stauwehr' && suche.get('wehrufer') !
 export const HANGWIESE_AN = (WELTLOOK_AN || WEHRUFER_AN) && suche.get('hangwiese') !== '0';
 export const WEGBRACHE_AN = KOLLAPS_AN || (WEHRUFER_AN && HANGWIESE_AN && suche.get('kollaps') !== '0');
 export const WEHRBETT_AN = (WEHRUFER_AN || WELTLOOK_AN) && suche.get('wehrbett') !== '0';
+/** D1028: Der Flussvater staut beide Bacharme. Eigener Schalter, Vorgabe aus: Flo gibt das Becken getrennt von `?tierfein=1` frei. */
+export const STAUBECKEN_AN = WEHRBETT_AN && an('staubecken');
 export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');
 export const WALDWUCHS_AN = weltteil('waldwuchs') || an('waldwuchs');
 

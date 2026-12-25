@@ -851,8 +851,14 @@ function wehrstreifen(feld: HoehenFeld, st: Bandstueck, anfang: number, ende: nu
   const bett = feld.wehrbett!;
   const dx = st.bx-st.ax, dz = st.bz-st.az;
   const n = Math.ceil(Math.hypot(dx,dz)/.65);
-  function reihe(i: number) {
-    const t = i/n, x = st.ax+t*dx, z = st.az+t*dz;
+  // D1028: Im Staubecken zeichnet dessen eigene Fläche. Das Band hört genau an ihrem Rand auf.
+  const imBecken = (t: number) => !!bett.profil(st.ax+t*dx,st.az+t*dz)?.becken;
+  const naht = (aussen: number, innen: number) => {
+    for (let k=0;k<12;k++) { const t = (aussen+innen)/2; if (imBecken(t)) innen = t; else aussen = t; }
+    return aussen;
+  };
+  function reihe(t: number) {
+    const x = st.ax+t*dx, z = st.az+t*dz;
     const p = bett.profil(x,z), f = p?.einfluss ?? 0;
     const alt = anfang+(ende-anfang)*t;
     const y = alt+((p?.pegel ?? alt)-alt)*f;
@@ -868,13 +874,16 @@ function wehrstreifen(feld: HoehenFeld, st: Bandstueck, anfang: number, ende: nu
       const u = j/4-1;
       const a = x+u*st.nx*(1-f), b = z+mitte+u*(st.nz*(1-f)+halb*f);
       const tiefe = Math.max(.005, y-hoeheAufFlaeche(feld,a,b));
-      const tempo = zug*(.33+.67*Math.min(1,tiefe/.56));
+      const tempo = zug*(.33+.67*Math.min(1,tiefe/.56))*(1-(p?.sturz ?? 0))+3.4*(p?.sturz ?? 0);
       return [a,y,b,u,st.v1+t*(st.v2-st.v1),Math.cos(richtung)*tempo,Math.sin(richtung)*tempo,tiefe,-1];
     });
   }
-  let vor = reihe(0);
+  let vor = reihe(0), vorIn = imBecken(0);
   for (let i=1;i<=n;i++) {
-    const nach = reihe(i);
+    const innen = imBecken(i/n), nach = reihe(innen && !vorIn ? naht((i-1)/n,i/n) : i/n);
+    if (innen && vorIn) continue;
+    if (vorIn) vor = reihe(naht(i/n,(i-1)/n));
+    vorIn = innen;
     for (let j=0;j<8;j++) {
       for (const e of [vor[j],vor[j+1],nach[j],vor[j+1],nach[j+1],nach[j]]) {
         positionen.push(e[0],e[1],e[2]);
@@ -1159,7 +1168,8 @@ export function baueWasserKachel(
   const k = schluessel(kachel.ix, kachel.iz);
   const stuecke = satz.baeche.get(k);
   const teiche = satz.teiche.get(k);
-  if (!stuecke && !teiche) return null;
+  const becken = feld.staubecken?.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL * .71) ? feld.staubecken : undefined;
+  if (!stuecke && !teiche && !becken) return null;
   const positionen: number[] = [], uvs: number[] = [];
   const wasserlauf: number[] = [];
   if (stuecke) {
@@ -1173,6 +1183,13 @@ export function baueWasserKachel(
       wasserlauf.push(0,0,tiefe,humus);
     }
   }
+  // D1028: ein Spiegel für das ganze Becken, die wirkliche Tiefe je Ecke wie im Wehrbett (`-1`).
+  if (becken) {
+    const [mx, mz] = kachel.mitte, h = KACHEL / 2;
+    becken.zellen(mx - h, mz - h, mx + h, mz + h, lod === 0 ? .5 : 2, (x, z) => hoeheAufFlaeche(feld, x, z), (x, z, tiefe, vx, vz, laengs) => {
+      positionen.push(x, becken.spiegel, z); uvs.push(0, laengs); wasserlauf.push(vx, vz, tiefe, -1);
+    });
+  }
   const netz = fertig(positionen, uvs);
   netz?.setAttribute('wasserlauf', new THREE.Float32BufferAttribute(wasserlauf,4));
   return netz;
@@ -1185,13 +1202,13 @@ export function baueWasserKachel(
  * Bandränder unter dem Ufer: Der Bach wird schmaler, der nasse Uferstreifen (D239) bleibt als
  * Spur stehen. Nur das Bild — Waten misst `feld.wasserTiefe` und bleibt unberührt.
  */
-export interface Pegelsenke { x: number; z: number; radius: number; tiefe: number }
+export interface Pegelsenke { x: number; z: number; radius: number; tiefe: number; /** D1028: Bis zu diesem Abstand sinkt der Spiegel gleich weit, damit ein Becken eben bleibt. */ kern?: number }
 
 /** Senkt die Wasserfläche einer Kachel in place; gibt `g` zurück. */
 export function senkePegel(g: THREE.BufferGeometry, senke: Pegelsenke): THREE.BufferGeometry {
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
-    const d = Math.hypot(p.getX(i) - senke.x, p.getZ(i) - senke.z) / senke.radius;
+    const kern = senke.kern ?? 0, d = Math.max(0, Math.hypot(p.getX(i) - senke.x, p.getZ(i) - senke.z) - kern) / (senke.radius - kern);
     if (d >= 1) continue;
     const w = 1 - d * d * (3 - 2 * d);   // glatter Auslauf, kein Knick am Rand
     p.setY(i, p.getY(i) - senke.tiefe * w);

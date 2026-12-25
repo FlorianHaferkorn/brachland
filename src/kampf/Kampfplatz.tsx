@@ -64,6 +64,7 @@ import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
 import type { Kollisionsfeld } from '../spieler/kollision.js';
 import type { HoehenFeld } from '../world/lod.js';
 import { trittflaeche } from '../world/trittflaeche.js';
+import { bauchhoehe } from '../world/wehrlager.js';
 import type { KampfStand } from '../ui/Kampfanzeige.js';
 import { kreaturGeometrie, baueAnbau, saatAusId, wolfFell } from '../world/kreaturgestalt.js';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -1446,6 +1447,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         if (rl && (g.phase === 'vorlauf' || g.phase === 'aktiv')) g.blick = rl.ziel;
         zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s, r3f.camera.position);
         if (!rl) return;
+        // D1028: Der Regent im Wasser hängt am Spiegel; getroffen wird er dort, wo man ihn sieht.
+        if (rl.daten.fest) g.y = bauchhoehe(g.y, feld.wasserTiefe(g.x, g.z));
         zeichnung.puppen[i].leib.visible = false;
         g.blick = achse;
         // D1244: Mit dem Zeichen geht ein Ruck durch den Leib, bei jedem Schlag gleich lange vor dem Treffer.
@@ -1675,7 +1678,8 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   }
   if (stumm && !einstellungen().wert(SCHLAGFLAECHE)) pu.bogen.material.opacity = 0;
   pu.bogen.visible = pu.bogen.material.opacity > 0;
-  if (pu.bogen.visible) legeFaecher(pu.bogen.geometry, s, g, g.blick, hoeheAn);
+  // D1028: Im tiefen Becken läge die Warnung auf dem Grund. Dort schwimmt sie auf dem Spiegel.
+  if (pu.bogen.visible) legeFaecher(pu.bogen.geometry, s, g, g.blick, feld.staubecken ? (x, z) => hoeheAn(x, z) + feld.wasserTiefe(x, z) : hoeheAn);
   const kp = RIG[pu.art]?.linien ? g : satzZeit(g.phase, g.zeit, s);
   if (kp.phase === 'vorlauf') {
     const t = Math.min(1, kp.zeit / s.vorlauf);

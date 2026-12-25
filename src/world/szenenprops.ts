@@ -166,7 +166,8 @@ export function propsWieSzene(
   // das Uferband (im Querbett 1,2 m). Aussaat und Varianten bleiben gleich.
   if (WELTVERFALL_AN || WEHRUFER_AN) {
     return props.filter(p => (p.art !== 'laubbaum' && p.art !== 'nadelbaum')
-      || geprueft.has(p) || feld.nass(p.position[0], p.position[2]) === 0);
+      // D1028: Im gestauten Becken und auf dem Riegel stehen auch die geprüften Füsse nicht mehr trocken.
+      || geprueft.has(p) && !feld.staubecken?.nimmt(p.position[0], p.position[2]) || feld.nass(p.position[0], p.position[2]) === 0);
   }
   return props;
 }

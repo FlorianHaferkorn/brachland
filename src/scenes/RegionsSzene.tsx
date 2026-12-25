@@ -186,7 +186,7 @@ import { begleitschritt, neuerBegleiter, type Begleiter, type Begleitphase } fro
 import type { Eimeranschluss } from '../spieler/benutzeEimer.js';
 import { Flussvater, type Wehrlage } from './Flussvater.js';
 import { TIERFEIN } from '../world/gelenktier.js';
-import { wehrlager } from '../world/wehrlager.js';
+import { TIEFGANG, wehrhoehe, wehrlager } from '../world/wehrlager.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
 import { useNahfigur } from './nahfigur.js';
@@ -4332,12 +4332,14 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
+function Regentenort({ ort, lager, taucht = 0, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
   /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
   kampf?: React.RefObject<Regentenbild | null>;
   ort: [number, number, number];
   /** D843: feste Drehung längs im Bach; ohne sie taucht er und wendet sich ganz zum Spieler (D243). */
   lager?: number;
+  /** D1028: So weit liegt er von weitem tiefer, wenn das Wasser unter ihm reicht. */
+  taucht?: number;
   kreatur: string;
   /** Silhouette; `null` heisst: besiegt, der Ort bleibt leer (D240). */
   gestalt: THREE.BufferGeometry | null;
@@ -4376,7 +4378,7 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf
       const soll = 1 - Math.min(1, Math.max(0, (abstand - REGENT_AB) / (REGENT_BLICK - REGENT_AB)));
       tauchen.current += (soll - tauchen.current) * Math.min(1, dt * 0.6);
       // D843: Die feine Fassung des Welses liegt auf dem Bett, abgetaucht steckte sie im Kies.
-      gruppe.current.position.y = bodenliegend || lager !== undefined ? darstellung[1]
+      gruppe.current.position.y = bodenliegend || lager !== undefined ? darstellung[1] - (geheilt ? 0 : (1 - tauchen.current) * taucht)
         : ort[1] - (1 - tauchen.current) * REGENT_TAUCHTIEFE + Math.sin(uhr.current * 0.5) * 0.22;
       // Zuwenden: Innerhalb der Blickweite dreht er den Kopf (−Z) zum Spieler, aber schräg —
       // drei Viertel, damit die Flanke mit den Rohren im Bild bleibt. Schwer und langsam.
@@ -7346,22 +7348,31 @@ export function RegionsSzene({
   const gelenkarten = useMemo(() => gelenktiere.split(',').filter(Boolean).map(k => GELENKARTEN[k]), [gelenktiere]);
 
   const senke = useMemo<Pegelsenke | null>(
-    () => (regent && (geheilt || GEHEILT_ANSICHT) ? { x: regent.ort[0], z: regent.ort[1], ...HEIL_PEGEL } : null),
+    () => (regent && (geheilt || GEHEILT_ANSICHT) ? { x: regent.ort[0], z: regent.ort[1], ...HEIL_PEGEL, kern: feld.staubecken ? 32 : 0 } : null),
     [regent, geheilt],
   );
   const brutgelege = useMemo(() => baueBrutgelege(regionsinhalt?.id, regent?.kreatur, regent?.ort,
     !!geheilt, (x, z) => hoeheAufFlaeche(feld, x, z)), [regionsinhalt?.id, regent, geheilt, feld]);
   useEffect(() => () => brutgelege?.entsorge(), [brutgelege]);
 
-  const regentLager = useMemo(() => (TIERFEIN && regent?.kreatur === 'flussvater'
-    ? wehrlager((x, z) => hoeheAufFlaeche(feld, x, z), regent.ort[0], regent.ort[1]) : null), [regent, feld]);
+  // D1028: Im Staubecken liegt auch die alte Fassung in der Rinne; sie steht sonst auf der Kiesbank.
+  const regentLager = useMemo(() => ((TIERFEIN || feld.staubecken) && regent?.kreatur === 'flussvater'
+    ? wehrlager((x, z) => hoeheAufFlaeche(feld, x, z), regent.ort[0], regent.ort[1], feld.staubecken ? 6 : 3, feld.staubecken?.einlass) : null), [regent, feld]);
+  // D1025, D1028: Er hängt am Wasserspiegel, im flachen Bach trägt ihn das Bett. `taucht`: So viel tiefer liegt er von weitem.
+  const regentWasser = useMemo(() => {
+    if (!regentLager) return null;
+    const bett = hoeheAufFlaeche(feld, regentLager.x, regentLager.z), t = TIEFGANG[TIERFEIN ? 'fein' : 'alt'];
+    const spiegel = (feld.staubecken?.spiegel ?? bett + feld.wasserTiefe(regentLager.x, regentLager.z)) - (geheilt || GEHEILT_ANSICHT ? HEIL_PEGEL.tiefe : 0);
+    const y = wehrhoehe(bett, spiegel, t);
+    return { y, taucht: y - wehrhoehe(bett, spiegel, t, .6) };
+  }, [regentLager, feld, geheilt]);
   const regentOrt = useMemo<[number, number, number] | null>(
     () => (regentLager
-      ? [regentLager.x, hoeheAufFlaeche(feld, regentLager.x, regentLager.z) + REGENT_WASSERHOEHE, regentLager.z]
+      ? [regentLager.x, regentWasser!.y, regentLager.z]
       : regent
       ? [regent.ort[0], hoeheAufFlaeche(feld, regent.ort[0], regent.ort[1]) + REGENT_WASSERHOEHE, regent.ort[1]]
       : null),
-    [regent, regentLager, feld],
+    [regent, regentLager, regentWasser, feld],
   );
 
   const regentenbild = useRef<Regentenbild | null>(null);
@@ -7524,7 +7535,7 @@ export function RegionsSzene({
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} lager={regentLager?.drehung} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+        <Regentenort ort={regentOrt} lager={regentLager?.drehung} taucht={regentWasser?.taucht} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />

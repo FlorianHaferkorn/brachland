@@ -2,6 +2,7 @@
  * D843: Wo ein grosser Fisch im Bach liegen kann. Der Regentenort nennt nur einen Punkt; der Bach ist dort rund vier Meter
  * breit, der Wels knapp neun Meter lang. Gesucht ist die Lage, in der sein Bauch am wenigsten in die Ufer ragt.
  * Der Kopf zeigt zum höheren Ende des Betts, also gegen die Strömung.
+ * D1028: Im Staubecken steht das Wasser. Dort sucht er weiter, findet die ausgewühlte Rinne, und `kopf` nennt den Zulauf.
  */
 export interface Wehrlager { x: number; z: number; /** Drehung um y; der Blick geht nach −Z. */ drehung: number }
 
@@ -17,7 +18,7 @@ function last(hoeheAn: (x: number, z: number) => number, x: number, z: number, w
 }
 
 /** Sucht im Umkreis von `weit` Metern erst grob, dann um den besten Fund herum fein. */
-export function wehrlager(hoeheAn: (x: number, z: number) => number, x0: number, z0: number, weit = 3): Wehrlager {
+export function wehrlager(hoeheAn: (x: number, z: number) => number, x0: number, z0: number, weit = 3, kopf?: readonly [x: number, z: number]): Wehrlager {
   let bester = { x: x0, z: z0, w: 0, l: last(hoeheAn, x0, z0, 0) };
   const suche = (mx: number, mz: number, mw: number, r: number, dr: number, a: number, da: number) => {
     for (let i = -r; i <= r + 1e-6; i += dr) for (let j = -r; j <= r + 1e-6; j += dr) for (let k = -a; k < a - 1e-6; k += da) {
@@ -25,10 +26,26 @@ export function wehrlager(hoeheAn: (x: number, z: number) => number, x0: number,
       if (l < bester.l) bester = { x: mx + i, z: mz + j, w: mw + k, l };
     }
   };
-  suche(x0, z0, 0, weit, 1, Math.PI / 2, Math.PI / 18);
-  suche(bester.x, bester.z, bester.w, .5, .25, Math.PI / 18, Math.PI / 90);
-  // +Z ist der Schwanz: Liegt dort der höhere Grund, wendet er.
+  // Weiter draussen in grösseren Schritten: Eine Rinne, in die er passt, ist breiter als ein Bach.
+  const schritt = weit > 3 ? 1.5 : 1;
+  suche(x0, z0, 0, weit, schritt, Math.PI / 2, Math.PI / 18);
+  suche(bester.x, bester.z, bester.w, schritt / 2, .25, Math.PI / 18, Math.PI / 90);
+  // +Z ist der Schwanz: Liegt dort der höhere Grund (oder der Zulauf), wendet er.
   const s = Math.sin(bester.w) * LANG, c = Math.cos(bester.w) * LANG;
-  const wende = hoeheAn(bester.x + s, bester.z + c) > hoeheAn(bester.x - s, bester.z - c);
+  const wende = kopf ? (kopf[0] - bester.x) * s + (kopf[1] - bester.z) * c > 0 : hoeheAn(bester.x + s, bester.z + c) > hoeheAn(bester.x - s, bester.z - c);
   return { x: bester.x, z: bester.z, drehung: bester.w + (wende ? Math.PI : 0) };
 }
+
+/**
+ * D1025, D1028: Höhe seines Ursprungs. Ein Wels hängt im Wasser, er steht nicht auf dem Bett: Im tiefen Becken bestimmt der
+ * Spiegel die Höhe, im flachen Bach begrenzt sie das Bett. `auflage` ist der Ursprung über dem Bett, wenn der Bauch aufliegt,
+ * `schwimmt` der Ursprung über dem Spiegel, wenn er frei liegt; `taucht` senkt ihn, soweit das Bett es zulässt.
+ */
+export interface Tiefgang { auflage: number; schwimmt: number }
+export const TIEFGANG: Record<'fein' | 'alt', Tiefgang> = { fein: { auflage: 1.1, schwimmt: .1 }, alt: { auflage: -.2, schwimmt: -1.2 } };
+export const wehrhoehe = (bett: number, spiegel: number, t: Tiefgang, taucht = 0): number => Math.max(bett + t.auflage, spiegel + t.schwimmt - taucht);
+/**
+ * D1028: Höhe seines Bauchs, die Fusshöhe für den Kampf. Die Trefferprüfung vergleicht Höhen: Auf dem Grund des Beckens läge er
+ * mehr als eine Körperhöhe unter der Figur auf der Kiesbank, und keiner träfe den anderen. Im flachen Bach bleibt es das Bett.
+ */
+export const bauchhoehe = (bett: number, wassertiefe: number, t: Tiefgang = TIEFGANG.fein): number => wehrhoehe(bett, bett + wassertiefe, t) - t.auflage;

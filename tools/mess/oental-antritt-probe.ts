@@ -18,7 +18,7 @@ export const ladeOentalAntritt = () => geteilteWelt ??= baueOentalAntritt();
 
 async function baueOentalAntritt() {
   // D538-Weltstandard aktivieren, bevor die szenenabhängigen Module geladen werden.
-  Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1'), configurable: true });
+  Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1' + (process.argv.includes('--becken') || process.env.BECKEN ? '&staubecken=1' : '')), configurable: true });
   const { entpackeWelt, fahrbahnbreite } = await import('../../src/world/osm.js');
   const { baueHoehenfeld, hoeheAufFlaeche, aufsatzboden, baueKachelraster, KACHEL } = await import('../../src/world/lod.js');
   const { baueTerrain } = await import('../../src/world/terrain.js');

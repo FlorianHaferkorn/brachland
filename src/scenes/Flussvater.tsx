@@ -158,7 +158,7 @@ export function Flussvater({ lage, kampf }: { lage: React.RefObject<Wehrlage>; /
     // D1022: Nur die neue Fassung trägt Spanten; ohne sie bleibt alles, wie es war.
     const haut = scene.getObjectByName('Haut'), daten = haut?.userData.wasser as Wasserdaten | undefined; if (daten) teileSkelett(scene);
     const wasser = daten ? welswasser(haut as SkinnedMesh, daten) : null;
-    return { mixer, aktionen, jetzt: null as Wehrlage | null, befall, arme, roh: mischerstand(['Filterbogen_L', 'Filterbogen_R', 'Schwanz_1', 'Kopf'].flatMap(n => scene.getObjectByName(n) ?? [])), schwund: 0, zug: { auf: 0, tempo: 0 }, triefen: 0, seit: 0, stand: [SPIEGEL, SPIEGEL],
+    return { mixer, aktionen, jetzt: null as Wehrlage | null, befall, arme, roh: mischerstand(['Filterbogen_L', 'Filterbogen_R', 'Schwanz_1', 'Kopf'].flatMap(n => scene.getObjectByName(n) ?? [])), schwund: 0, zug: { auf: 0, tempo: 0 }, triefen: 0, seit: 0, stand: [SPIEGEL, SPIEGEL], standY: null as number | null,
       gewichte: { fern: { auf: 0, tempo: 0 }, nah: { auf: 0, tempo: 0 }, geheilt: { auf: 0, tempo: 0 } } as Record<Wehrlage, Armzug>,
       stoffe: daten ? [haut, befall].map(o => nasserGlanz((o as Mesh).material as MeshStandardMaterial)) : [],
       wasser, kampf: wasser && kampfspiel(mixer, animations, haut?.userData.kampf as Kampfzeiten | undefined, haut?.userData.fall as Fallmass | undefined, scene, wasser.wirf) };
@@ -217,8 +217,10 @@ export function Flussvater({ lage, kampf }: { lage: React.RefObject<Wehrlage>; /
     // Beim Heben läuft das Wasser aus dem Wurzelwerk, danach tropft es nach. Angelegt liegen die Bögen im Wasser und geben keines ab.
     spiel.triefen = Math.max(spiel.triefen * Math.exp(-dt / 9), platsch, Math.min(1, Math.max(0, spiel.zug.tempo) * 2.2));
     const vorher = spiel.seit; spiel.seit += dt;
-    if (MESSEN.some(t => vorher < t && spiel.seit >= t)) spiel.stand = wasserstand(szene, gruppe.current) ?? spiel.stand;
-    spiel.wasser.schritt(Math.min(dt, .1), gruppe.current, spiel.stand, (1 - spiel.schwund) * spiel.zug.auf * (.34 + .66 * spiel.triefen), (soll === 'geheilt' ? .45 : soll === 'nah' ? 1 : .75) + platsch);
+    if (MESSEN.some(t => vorher < t && spiel.seit >= t)) { const neu = wasserstand(szene, gruppe.current); if (neu) { spiel.stand = neu; spiel.standY = null; } }
+    // D1028: Im Staubecken taucht er auf. Der gemessene Spiegel bleibt, wo er ist, das Tier steigt.
+    const y = gruppe.current.matrixWorld.elements[13], hub = y - (spiel.standY ??= y);
+    spiel.wasser.schritt(Math.min(dt, .1), gruppe.current, hub ? spiel.stand.map(h => h - hub) : spiel.stand, (1 - spiel.schwund) * spiel.zug.auf * (.34 + .66 * spiel.triefen), (soll === 'geheilt' ? .45 : soll === 'nah' ? 1 : .75) + platsch);
   });
   return <group ref={gruppe}>
     <primitive object={scene} dispose={null} />
