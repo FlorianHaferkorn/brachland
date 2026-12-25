@@ -51,6 +51,15 @@ const MESSEN = [.2, 1.5, 5, 12];
 const TROCKEN = new MeshStandardMaterial();
 
 /**
+ * D1311: Gelenke, die nach dem Mischer noch gedreht werden. Der Mischer schreibt nur, was sich geändert hat. Steht die Zeit (Pause, Trefferstopp),
+ * bliebe die eigene Drehung vom letzten Bild stehen oder käme doppelt dazu. `vor` legt deshalb zurück, was der Mischer zuletzt geschrieben hat, `nach` merkt es sich.
+ */
+export function mischerstand(gelenke: Object3D[]) {
+  const roh = gelenke.map(o => o.quaternion.clone());
+  return { vor() { gelenke.forEach((o, i) => o.quaternion.copy(roh[i])); }, nach() { gelenke.forEach((o, i) => roh[i].copy(o.quaternion)); } };
+}
+
+/**
  * D1024: Lage im Echtzeitkampf (D905, `content/regentenkampf/flussvater.json`). `zeit` zählt ab Beginn der Phase, `dauer` ist die Länge einer
  * Betäubung; `ziel` und `achse` sind Blickwinkel wie in `src/kampf/echtzeit.ts` (positiv nach links).
  */
@@ -149,7 +158,7 @@ export function Flussvater({ lage, kampf }: { lage: React.RefObject<Wehrlage>; /
     // D1022: Nur die neue Fassung trägt Spanten; ohne sie bleibt alles, wie es war.
     const haut = scene.getObjectByName('Haut'), daten = haut?.userData.wasser as Wasserdaten | undefined; if (daten) teileSkelett(scene);
     const wasser = daten ? welswasser(haut as SkinnedMesh, daten) : null;
-    return { mixer, aktionen, jetzt: null as Wehrlage | null, befall, arme, schwund: 0, zug: { auf: 0, tempo: 0 }, triefen: 0, seit: 0, stand: [SPIEGEL, SPIEGEL],
+    return { mixer, aktionen, jetzt: null as Wehrlage | null, befall, arme, roh: mischerstand(['Filterbogen_L', 'Filterbogen_R', 'Schwanz_1', 'Kopf'].flatMap(n => scene.getObjectByName(n) ?? [])), schwund: 0, zug: { auf: 0, tempo: 0 }, triefen: 0, seit: 0, stand: [SPIEGEL, SPIEGEL],
       gewichte: { fern: { auf: 0, tempo: 0 }, nah: { auf: 0, tempo: 0 }, geheilt: { auf: 0, tempo: 0 } } as Record<Wehrlage, Armzug>,
       stoffe: daten ? [haut, befall].map(o => nasserGlanz((o as Mesh).material as MeshStandardMaterial)) : [],
       wasser, kampf: wasser && kampfspiel(mixer, animations, haut?.userData.kampf as Kampfzeiten | undefined, haut?.userData.fall as Fallmass | undefined, scene, wasser.wirf) };
@@ -191,10 +200,10 @@ export function Flussvater({ lage, kampf }: { lage: React.RefObject<Wehrlage>; /
       if (!spiel.jetzt) spiel.schwund = soll === 'geheilt' ? 1 : 0;
       spiel.jetzt = soll;
     }
-    for (const a of spiel.arme) a.o.quaternion.copy(a.ruhe);
+    spiel.roh.vor();
     if (spiel.wasser) for (const [l, a] of spiel.aktionen) { armzug(spiel.gewichte[l], l === soll ? 1 : 0, dt); a.setEffectiveWeight(Math.max(0, spiel.gewichte[l].auf)); }
     const platsch = spiel.kampf?.stelle(kampf?.current, dt) ?? 0;
-    spiel.mixer.update(Math.min(dt, .1));
+    spiel.mixer.update(Math.min(dt, .1)); spiel.roh.nach();
     spiel.kampf?.ziele(kampf?.current);
     if (!spiel.befall) return;
     armzug(spiel.zug, soll === 'fern' ? 0 : 1, dt);

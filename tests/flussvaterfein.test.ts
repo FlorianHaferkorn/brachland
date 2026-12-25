@@ -7,8 +7,11 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { AnimationMixer, Group, MeshStandardMaterial, Quaternion, Ray, ShaderLib, Vector3, type WebGLRenderer, type WebGLProgramParametersWithUniforms, type AnimationClip, type Object3D, type SkinnedMesh } from 'three';
 import { lade } from './tierlader.js';
+import { blickAuf } from '../src/kampf/echtzeit.js';
+import { baueRegentenkampf, regentenbild, simuliereRegent } from '../src/spiel/regentenkampf.js';
+import { ladeRegent } from '../tools/regentsim.js';
 
-const { armzug, drehe, fallmass, kampfclip, kampfzusatz, WEHRCLIP, ZEITMASS, zielzug } = await import('../src/scenes/Flussvater.js'), { nasserGlanz, welswasser, WELSKUGEL } = await import('../src/world/welswasser.js');
+const { armzug, drehe, fallmass, kampfclip, kampfzusatz, mischerstand, WEHRCLIP, ZEITMASS, zielzug } = await import('../src/scenes/Flussvater.js'), { nasserGlanz, welswasser, WELSKUGEL } = await import('../src/world/welswasser.js');
 const modell = await lade('flussvater-fein'), { scene, animations } = modell, netz = (n: string) => scene.getObjectByName(n) as SkinnedMesh, haut = netz('Haut');
 const KIEFER = scene.getObjectByName('Kiefer')!.quaternion.clone(), alle = ['Haut', 'Augen', 'Befall'].map(netz), LAGEN = Object.values(WEHRCLIP);
 function stelle(s: Object3D, clips: AnimationClip[], name: string) {
@@ -203,4 +206,25 @@ test('D1024 Kampf: Rechts und links schlägt der Arm, der dort liegt, nach hinte
     const unten: Vector3[] = []; for (let i = 0; i < P.count; i += 2) if (gelenk(B, i) === arm) unten.push(B.getVertexPosition(i, v).applyMatrix4(B.matrixWorld).clone()); const schulter = g.getWorldPosition(new Vector3()), ort = unten.filter(e => Math.hypot(e.x - schulter.x, e.z - schulter.z) > .8).sort((a, b) => a.y - b.y).slice(0, 60).reduce((s, e) => s.add(e), new Vector3()).divideScalar(60).sub(schulter), wo = Math.atan2(-ort.x, -ort.z) * 57.296;
     orte.push(`${grad}°: fällt ${(laengs * 100).toFixed(0)} cm hin, ${(quer * 100).toFixed(0)} cm quer, kommt bei ${wo.toFixed(0)}° auf`); if (quer > .2 * weg.length() || laengs < 0) daneben.push(`${grad}° Fall ${(quer / weg.length()).toFixed(2)}`); if (Math.sign(wo) !== Math.sign(grad)) daneben.push(`${grad}° Ort ${wo.toFixed(0)}°`); p.ende(); }
   console.log(orte.join('\n')); assert.equal(daneben.length, 0, daneben.join('; '));
+});
+
+test('D1311 Im laufenden Kampf: Jeder Schlag des Regenten bewegt ihn, und der Aufschlag fällt auf den ersten Augenblick, in dem er trifft', () => {
+  trage(); const { regent, daten } = ladeRegent('flussvater'), gesehen = new Set<string>(), mist: string[] = [];
+  for (const [saat, phase, x, z] of [[1, 0, 2.6, -2.5], [2, 1, -2.6, -2.5], [3, 2, 2.4, 3], [4, 2, 0, -6.5]] as const) {
+    const { welt, lauf } = baueRegentenkampf(daten, regent, { x: 0, z: 0, achse: 0 }, { x, z, blick: blickAuf(x, z, 0, 0) }, saat); lauf.phase = phase;
+    let name = '', t = 0, vorher = '';
+    for (let i = 0; i < 40 * 60; i++) {
+      welt.spielerin.leben = 100; simuliereRegent(welt, lauf, 1 / 60, { imWasser: () => true }); const g = welt.gegner[0], b = regentenbild(lauf, g, 0), c = kampfclip(b, zeiten, name);
+      if (['vorlauf', 'aktiv', 'erholung', 'betaeubt'].includes(g.phase) && !c) mist.push(`${b.move} in ${g.phase} ohne Bewegung`);
+      if (c) { gesehen.add(c.name); if (c.name === name && c.t < t - 1e-6 && g.phase !== 'vorlauf') mist.push(`${c.name} springt zurück: ${t.toFixed(2)} → ${c.t.toFixed(2)}`);
+        if (c.name === name && c.t > t + .035) mist.push(`${c.name} springt vor: ${t.toFixed(2)} → ${c.t.toFixed(2)}`);
+        if (g.phase === 'aktiv' && vorher === 'vorlauf' && Math.abs(c.t - zeiten[c.name][0]) > 1 / 60 + 1e-6) mist.push(`${c.name} trifft bei ${c.t.toFixed(3)} statt ${zeiten[c.name][0]}`); }
+      name = c?.name ?? ''; t = c?.t ?? 0; vorher = g.phase; } }
+  assert.equal(mist.length, 0, [...new Set(mist)].slice(0, 6).join('; ')); for (const h of daten.schlaege) assert(zumMove(h.move).some(n => gesehen.has(n)), `${h.move} kam im Kampf nicht vor`);
+});
+
+test('D1311 Steht die Zeit, steht auch er: Nachgedrehte Gelenke bleiben in Pause und Trefferstopp, wo sie sind', () => {
+  trage(); const mixer = new AnimationMixer(scene), wehr = mixer.clipAction(animations.find(c => c.name === 'Wehrhaltung')!).play(), schlag = mixer.clipAction(kampfzusatz(animations, zeiten).get('Wehrschlag_R')!).play(); schlag.paused = true; schlag.time = .6;
+  const g = ['Filterbogen_R', 'Kopf'].map(n => scene.getObjectByName(n)!), stand = mischerstand(g), dreh = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), .3), bild = (dt: number) => { stand.vor(); mixer.update(dt); stand.nach(); for (const o of g) o.quaternion.premultiply(dreh); return g.map(o => o.quaternion.clone()); };
+  bild(.02); const vorher = bild(.02); for (let i = 0; i < 5; i++) bild(0).forEach((q, k) => assert(q.angleTo(vorher[k]) < 1e-6, `${g[k].name} springt um ${(q.angleTo(vorher[k]) * 57.3).toFixed(1)}°`)); wehr.stop(); mixer.stopAllAction();
 });

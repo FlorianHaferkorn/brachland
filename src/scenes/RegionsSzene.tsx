@@ -164,7 +164,8 @@ import { baueWeiher } from '../world/weiher.js';
 import { istAus } from './abschalter.js';
 import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
-import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentenbild, type Regentengegner } from '../kampf/Kampfplatz.js';
+import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
+import type { Regentenbild } from '../spiel/regentenkampf.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from '../kampf/kampfabschluss.js';
 import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
@@ -4345,7 +4346,7 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf
   onNah?: (nah: boolean) => void;
   hoeheAn?: (x: number, z: number) => number;
 }) {
-  const bodenliegend = WELTLOOK_AN && kreatur === 'brutmutter';
+  const bodenliegend = WELTLOOK_AN && kreatur === 'brutmutter', /** D1311: Die feine Fassung bewegt sich selbst zu ihren Schlägen. */ bewegt = TIERFEIN && kreatur === 'flussvater';
   const silhouette = useMemo(() => bodenliegend && gestalt ? baueBrutmutterSilhouette() : null, [bodenliegend, gestalt]);
   useEffect(() => () => silhouette?.dispose(), [silhouette]);
   const darstellung: [number, number, number] = bodenliegend
@@ -4386,6 +4387,7 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf
         d = Math.atan2(Math.sin(d), Math.cos(d));
         blick.current += d * Math.min(1, dt * 0.35);
       }
+      const kurs = gruppe.current.rotation.y;
       // Im Bach ist kein Platz zum Wenden, und ein Fisch hat keinen Hals: Er lehnt sich nur in die Richtung.
       const zu = lager === undefined || blick.current === null ? 0 : Math.atan2(Math.sin(blick.current - lager), Math.cos(blick.current - lager));
       gruppe.current.rotation.y = lager === undefined ? (blick.current ?? 0) + Math.sin(uhr.current * 0.22) * 0.12
@@ -4395,11 +4397,11 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf
         // D905: Platzhalter, bis es Bewegungen gibt. Er hebt sich beim Ausholen, lehnt sich ins Ziel und sackt offen weg.
         const g = gruppe.current, zug = (soll: number, ist: number) => ist + (soll - ist) * Math.min(1, dt * 8);
         const neigt = Math.atan2(Math.sin(k.ziel - k.achse), Math.cos(k.ziel - k.achse));
-        const holtAus = k.phase === 'vorlauf' || k.phase === 'aktiv', offen = k.phase === 'betaeubt' || k.phase === 'gefallen';
+        const holtAus = !bewegt && (k.phase === 'vorlauf' || k.phase === 'aktiv'), offen = !bewegt && (k.phase === 'betaeubt' || k.phase === 'gefallen');
         g.position.x = k.x; g.position.z = k.z;
         g.position.y = zug(darstellung[1] + (hoeheAn && !lager ? hoeheAn(k.x, k.z) - hoeheAn(ort[0], ort[2]) : 0) + (holtAus ? .35 * k.anteil : offen ? -.3 : 0), hub.current ?? g.position.y);
         hub.current = g.position.y;
-        g.rotation.y = k.achse + (holtAus ? Math.max(-.14, Math.min(.14, neigt)) * k.anteil : 0);
+        g.rotation.y = bewegt ? kurs + (k.achse - kurs) * Math.min(1, dt * 2) : k.achse + (holtAus ? Math.max(-.14, Math.min(.14, neigt)) * k.anteil : 0);
         g.rotation.z = zug(offen ? .14 : 0, g.rotation.z);
       } else { hub.current = null; gruppe.current.rotation.z = 0; }
     }
@@ -4414,7 +4416,7 @@ function Regentenort({ ort, lager, kreatur, gestalt, geheilt, ziel, onNah, kampf
       {gestalt && (MIT_MODELL.has(kreatur)
         ? (
           <Suspense fallback={<mesh geometry={silhouette ?? gestalt} material={material} scale={REGENT_HOEHE} />}>
-            {kreatur === 'flussvater' ? <Flussvater lage={wehrlage} /> : <RegentModell kreatur={kreatur} material={material} />}
+            {kreatur === 'flussvater' ? <Flussvater lage={wehrlage} kampf={kampf} /> : <RegentModell kreatur={kreatur} material={material} />}
           </Suspense>
         )
         : <mesh geometry={silhouette ?? gestalt} material={material} scale={REGENT_HOEHE} castShadow receiveShadow />)}

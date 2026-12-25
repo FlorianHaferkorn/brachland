@@ -72,6 +72,14 @@ function wuerfle(l: Regentenlauf): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+/**
+ * Was die Darstellung vom Kampf wissen muss. D1311: `move`, `zeit` seit Beginn der Phase und `dauer` einer Betäubung kommen aus dem Kampf selbst,
+ * damit eine Bewegung auf den Punkt trifft, auch nach einem Trefferstopp.
+ */
+export interface Regentenbild { x: number; z: number; achse: number; ziel: number; phase: Kaempfer['phase']; anteil: number; move: string; zeit: number; dauer?: number }
+export const regentenbild = (l: Regentenlauf, g: Kaempfer, anteil: number): Regentenbild =>
+  ({ x: g.x, z: g.z, achse: l.achse, ziel: l.ziel, phase: g.phase, anteil, move: l.laufend?.daten.move ?? '', zeit: g.zeit, dauer: g.phase === 'betaeubt' ? g.betaeubtFuer ?? g.werte.betaeubt : undefined });
+
 /** Abstand vom Körperrand und nächster Punkt der Körperachse. */
 export function amKoerper(l: Regentenlauf, g: Pick<Kaempfer, 'x' | 'z'>, x: number, z: number): { rand: number; px: number; pz: number } {
   const [bx, bz] = vorwaerts(l.achse), h = l.daten.koerper.halbLaenge;
