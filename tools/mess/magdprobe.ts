@@ -60,6 +60,8 @@ const WIRTALT = process.argv.find(a => a.startsWith('--wirt='))?.slice(7); let w
 const VORHER = process.argv.find(a => a.startsWith('--vorher='))?.slice(9), WER = (process.argv.find(a => a.startsWith('--wer='))?.slice(6) ?? 'bursche,alte,magd,held').split(','); let vorher = false;
 /** `--als=<name>`: Bildname statt `nachher`, wenn `--dist=` auf den Bau eines früheren Stands zeigt (D1229). */
 const ALS = process.argv.find(a => a.startsWith('--als='))?.slice(6) ?? 'nachher';
+/** `--mehr=straehnen=1`: weitere Schalter für jeden Aufruf (D1230). */
+const MEHR = process.argv.find(a => a.startsWith('--mehr='))?.slice(7);
 const FRUEHER: [string, string][] = [['#403a33', '#252223'], ['#625644', '#453b31'], ['#857f76', '#8d867a']];
 /** Textersatz im gebauten Spiel, siehe `wirtfarbe`. */
 let tausch: [string, string][] = [];
@@ -78,7 +80,7 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
   if (vorher) for (const d of readdirSync(VORHER!)) await kontext.route('**/held/' + d, (r: any) => r.fulfill({ path: `${VORHER}/${d}`, contentType: 'model/gltf-binary' }));
   if (tausch.length) await kontext.route('**/*.js', async (r: any) => { const a = await r.fetch(); let t = await a.text(); for (const [x, y] of tausch) if (t.includes(x)) { t = t.replaceAll(x, y); melde('getauscht', x.slice(0, 40)); } await r.fulfill({ response: a, body: t }); });
   if (ohneFein) await kontext.route('**/' + FEIN, (r: any) => r.abort());
-  await seite.goto(server.ursprung + '/?' + zusatz.replace(/^&(.*)$/, '$1&') + SCHALTER /* Der erste Wert eines Schalters gilt. */, { waitUntil: 'domcontentloaded' });
+  await seite.goto(server.ursprung + '/?' + (MEHR ? MEHR + '&' : '') + zusatz.replace(/^&(.*)$/, '$1&') + SCHALTER /* Der erste Wert eines Schalters gilt. */, { waitUntil: 'domcontentloaded' });
   await spielbar(seite); await warteAufSpielszene(seite);
   await seite.waitForFunction(() => (window as any).__szene?.getObjectByName('bewohner:dorf-magd'));
   // Eigene Kamera an der Magd: `__blick` = Weg (rechts, hoch, vorn der Figur), Blickhöhe, Abstand. `null` lässt die Spielkamera.
@@ -90,7 +92,7 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
       // `__starr` hält alle Knochen und Netze der Magd auf der Lage des ersten Bildes fest.
       if (w.__starr) { const l = w.__starr.l ??= (() => { const l: any[] = []; w.__figur(w.__starr.wer).traverse((o: any) => l.push([o, o.matrixWorld.clone()])); return l; })(); for (const [o, m] of l) { o.matrixWorld.copy(m); if (o.isSkinnedMesh && o.bindMode === 'attached') o.bindMatrixInverse.copy(m).invert(); }
         // `__starr.dreh` dreht den Kopf samt Haar um seine Hochachse, Grad als Funktion der Sekunden (D1226).
-        if (w.__starr.dreh) { const kopf = w.__figur(w.__starr.wer).getObjectByName('Head'), m = l.find(([o]: any) => o === kopf)[1], V = kopf.position.constructor, p = new V().setFromMatrixPosition(m), achse = new V().setFromMatrixColumn(m, 1).normalize(), M = m.constructor, d = new M().makeTranslation(p).multiply(new M().makeRotationAxis(achse, w.__starr.dreh((performance.now() - w.__starr.ab) / 1000) * Math.PI / 180)).multiply(new M().makeTranslation(p.clone().negate())); kopf.traverse((o: any) => { if (o.isBone) o.matrixWorld.premultiply(d); }); } }
+        if (w.__starr.dreh) { const kopf = w.__figur(w.__starr.wer).getObjectByName('Head'), m = l.find(([o]: any) => o === kopf)[1], V = kopf.position.constructor, p = new V().setFromMatrixPosition(m), achse = new V().setFromMatrixColumn(m, 1).normalize(), M = m.constructor, d = new M().makeTranslation(p).multiply(new M().makeRotationAxis(achse, w.__starr.dreh((performance.now() - w.__starr.ab) / 1000) * Math.PI / 180)).multiply(new M().makeTranslation(p.clone().negate())); kopf.traverse((o: any) => { if (!o.isSkinnedMesh) o.matrixWorld.premultiply(d); }); } }
       if (w.__eng && k === haupt && !w.__blick?.fov) { k.fov = w.__fov0; k.updateProjectionMatrix(); w.__eng = false; }
       if (!w.__blick || !k.isPerspectiveCamera) return; haupt ??= k; if (k !== haupt) return; if (!w.__eng) w.__fov0 = k.fov;
       if (w.__blick.kopf) { // Kamera am Kopfgelenk: Dort zeigt das Gesicht nach +z, rechts der Figur ist −x. So passt das Bild auch zu einem geneigten Kopf.
@@ -408,6 +410,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
   },
   /** D1228: Köpfe rundum, jeder allein auf freiem Feld: in der Sonne und mit ihr im Rücken. Mit `--vorher=` dieselben Kameras für die frühere Fassung. */
   async haarbilder() {
+    const zeige = (s: Page) => s.evaluate(() => { let n: any; (window as any).__szene.traverse((o: any) => { if (o.name === 'Straehnen' && (!n || Number.isFinite(o.geometry.drawRange.count))) n = o; }); return n ? { gezeichnet: n.geometry.drawRange.count / 3, breite: n.material.userData.werte.uBreite.value, hoehe: n.material.userData.werte.uHoehe.value, sichtbar: n.visible } : 'keine'; });
     const b = await starte(false), RUNDUM = [['vorn', [0, 0, 1]], ['halb', [.8, .03, .6]], ['seite', [-1, .03, .1]], ['hinten', [0, .05, -1]], ['oben', [0, 1.5, .9]]] as const;
     for (const art of VORHER ? ['vorher', 'nachher'] : [ALS]) {
       vorher = art === 'vorher'; tausch = vorher ? FRUEHER : []; const st = amBach([5, 5]); if (vorher) st.held = { ...held, haarfarbe: '#2a1d15' } as any;
@@ -415,6 +418,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
       for (const wer of WER) for (const [licht, grad] of [['sonne', 35], ['schatten', 190]] as const) {
         await freiInDerSonne(s, grad, wer); for (const [n, weg] of RUNDUM) { await blicke(s, { wer, kopf: true, weg, ab: 1.8, fov: 14 }); await s.waitForTimeout(300); await s.screenshot({ path: `${ziel}/${art}-${wer}-${licht}-${n}.png`, clip: { x: 270, y: 0, width: 900, height: 900 } }); }
       }
+      if (WER.includes('held')) melde('Einzelsträhnen', await zeige(s));
       await s.context().close();
     }
     vorher = false; tausch = []; await b.close();
@@ -535,6 +539,18 @@ const FAELLE: Record<string, () => Promise<void>> = {
     const b = await starte(false), wolf = meter(STUECK.wolf.bach.ort), s = await lade(b, amBach([-40, 30]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForTimeout(4000);
     const p = await s.evaluate(() => { const o = (window as any).__szene.children.find((k: any) => k.type === 'Object3D' && k.visible && Number.isFinite(k.children[0]?.rotation.y)); return { x: o.position.x, z: o.position.z, gier: o.children[0].rotation.y }; });
     const weg = laufeBrowserSpielweg(s, { blick: p.gier, punkte: [[p.x, p.z], [wolf[0] - 3, wolf[1] + 3.4]] } as any, { zeitlimitMs: 30_000 } as any).then((x: any) => x.fehler ?? 'angekommen', (e: Error) => e.message); await s.waitForTimeout(900); await blicke(s, { wer: 'held', weg: [.8, .15, .7], hoch: 1.55, ab: 1.7, fov: 30 }); await film(s, 'gehen-held', 6); melde('Lauf', String(await weg).slice(0, 120)); await b.close();
+  },
+  /** D1230: Bildzeit der Einzelsträhnen ohne Bildschirmtakt: im selben Spiel abwechselnd mit und ohne ihr Netz, je Abstand sechs Blöcke. Braucht `--mehr=straehnen=1`. */
+  async straehnenzeit() {
+    const b = await starte(true), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await s.waitForFunction(() => { let n = 0; (window as any).__szene.traverse((o: any) => { if (o.name === 'Straehnen') n++; }); return n; }, undefined, { timeout: 40_000 }); await s.waitForTimeout(4000);
+    for (const [name, blick] of [['Spielkamera', null], ['1,5 m', { wer: 'held', weg: [.3, .15, -1], hoch: 1.6, ab: 1.5 }], ['0,6 m', { wer: 'held', weg: [.3, .15, -1], hoch: 1.62, ab: .6 }]] as const) {
+      await blicke(s, blick); await s.waitForTimeout(700);
+      const r = await s.evaluate(async () => { const w = window as any, netze: any[] = [], t: Record<string, number[]> = { mit: [], ohne: [] }; w.__szene.traverse((o: any) => { if (o.name === 'Straehnen') netze.push(o.parent); });
+        for (const art of ['mit', 'ohne', 'ohne', 'mit', 'mit', 'ohne']) { for (const n of netze) n.visible = art === 'mit'; await new Promise<void>(ok => { let v = 0, i = 0; const f = (n: number) => { if (i++ > 15) t[art]!.push(n - v); v = n; if (i < 170) requestAnimationFrame(f); else ok(); }; requestAnimationFrame(f); }); }
+        let d = 0; for (const n of netze) { n.visible = true; const c = n.children[0].geometry.drawRange.count; if (Number.isFinite(c)) d = c / 3; } const q = (l: number[], p: number) => +l.sort((x, y) => x - y)[Math.floor(l.length * p)]!.toFixed(2); return { mit: [q(t.mit!, .5), q(t.mit!, .95)], ohne: [q(t.ohne!, .5), q(t.ohne!, .95)], dreiecke: d }; });
+      melde('Bildzeit Strähnen', name, 'mit', r.mit, 'ohne', r.ohne, 'ms (Median, 95 %)', r.dreiecke, 'Dreiecke');
+    }
+    await b.close();
   },
   async wirtzeit() {
     for (const art of ['nachher', 'vorher', 'vorher', 'nachher']) {

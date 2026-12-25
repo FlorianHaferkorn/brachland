@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { legeGesichtsformAn, type Gesichtsprofil } from './bewohnergesicht.js';
 import { saumRadius } from './kleiderfall.js';
 import { useSyncExternalStore } from 'react';
+import { legeStraehnen, STRAEHNEN_AN } from './straehnen.js';
 
 export type Geschlecht = 'm' | 'w' | 'n';
 export type Koerper = 'm' | 'w';
@@ -658,6 +659,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
     if (n.startsWith('Haar_')) {
       const art = n.slice(5);
       m.visible = art === 'Beard' ? w.bart : art === w.haar;
+      if (STRAEHNEN_AN && HELDFEIN && art === 'Long' && !w.eigen && w.koerper === 'w' && w.kleid === 'waldlaeufer' && m instanceof THREE.SkinnedMesh) legeStraehnen(m, haar.clone().multiplyScalar(4.3), m.visible, STRICHGLANZ);
     }
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
       const mn = mat.name;

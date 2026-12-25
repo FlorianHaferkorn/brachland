@@ -1,0 +1,128 @@
+/**
+ * D1230: Einzelne Haarsträhnen der Brachgängerin (`?heldfein=1&straehnen=1`, Versuch, Vorgabe aus). `tools/haarstraehnen.mjs` legt sie über
+ * die Haarkarten. Jede Strähne ist ein Band, das der Vertex-Shader zur Kamera dreht. Ist sie schmaler als ein Bildpunkt, bleibt das Band
+ * einen Bildpunkt breit und deckt entsprechend weniger: So flimmert auch ohne Kantenglättung nichts.
+ *
+ * Datei (little endian): u32 Strähnen, u32 Punkte, f32×3 Ursprung, f32 Kantenlänge; je Strähne u8 Punktzahl, u8 Halbmesser in µm,
+ * u8×3 Helligkeit (Wurzel), u8 frei; danach je Punkt u16×3 Ort; danach je Ecke des Haarnetzes u8 verbleibende Deckung der Karte. Die Reihenfolge ist gemischt, ein Anfangsstück ist eine Stichprobe.
+ */
+import * as THREE from 'three';
+import { MITTE } from './haarmitte.js';
+
+export const STRAEHNEN_DATEI = '/figuren/held/w-waldlaeufer-straehnen.bin';
+export const STRAEHNEN_AN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('straehnen') === '1';
+
+/** Bandgeometrie im Binderaum des Modells: zwei Ecken je Punkt, `_strich.w` nennt die Seite. */
+export function baueStraehnen(roh: ArrayBuffer): THREE.BufferGeometry {
+  const v = new DataView(roh), zahl = v.getUint32(0, true), punkte = v.getUint32(4, true), ur = [8, 12, 16].map(o => v.getFloat32(o, true)) as [number, number, number], mass = v.getFloat32(20, true) / 65535;
+  const kopf = new Uint8Array(roh, 24, zahl * 6), ort = 24 + zahl * 6;
+  if (roh.byteLength < ort + punkte * 6) throw new Error('Strähnendatei: Länge passt nicht');
+  const pos = new Float32Array(punkte * 6), nor = new Int8Array(punkte * 8), strich = new Int8Array(punkte * 8), farbe = new Uint8Array(punkte * 8), index = new Uint32Array((punkte - zahl) * 6);
+  const P = new Float32Array(punkte * 3); for (let i = 0; i < punkte * 3; i++) P[i] = ur[i % 3]! + v.getUint16(ort + 2 * i, true) * mass;
+  let k = 0, x = 0;
+  for (let s = 0; s < zahl; s++) {
+    const n = kopf[6 * s]!, r = kopf[6 * s + 1]!;
+    for (let j = 0; j < n; j++, k++) {
+      const a = 3 * (j ? k - 1 : k), b = 3 * (j < n - 1 ? k + 1 : k), o = 3 * k;
+      const tx = P[b]! - P[a]!, ty = P[b + 1]! - P[a + 1]!, tz = P[b + 2]! - P[a + 2]!, tl = 127 / (Math.hypot(tx, ty, tz) || 1);
+      // Dieselbe Wölbung wie bei den Karten: Unter dem Kopf zeigte sie zum Boden, das Nackenhaar stand schwarz in der Sonne.
+      let nx = P[o]! - MITTE[0], ny = P[o + 1]! - MITTE[1], nz = P[o + 2]! - MITTE[2]; ny = Math.max(-.12 * Math.hypot(nx, ny, nz), ny); const nl = 127 / (Math.hypot(nx, ny, nz) || 1);
+      const u = j / (n - 1), spitz = Math.min(1, 6 * u + .35) * Math.min(1, 3.2 * (1 - u) + .12);
+      for (let q = 0; q < 2; q++) {
+        const e = 2 * k + q, f = 4 * e;
+        pos[3 * e] = P[o]!; pos[3 * e + 1] = P[o + 1]!; pos[3 * e + 2] = P[o + 2]!;
+        nor[f] = nx * nl; nor[f + 1] = ny * nl; nor[f + 2] = nz * nl;
+        strich[f] = tx * tl; strich[f + 1] = ty * tl; strich[f + 2] = tz * tl; strich[f + 3] = q ? 127 : -127;
+        farbe[f] = kopf[6 * s + 2]!; farbe[f + 1] = kopf[6 * s + 3]!; farbe[f + 2] = kopf[6 * s + 4]!; farbe[f + 3] = r * spitz;
+      }
+      if (j) { const e = 2 * k; index[x++] = e - 2; index[x++] = e - 1; index[x++] = e; index[x++] = e; index[x++] = e - 1; index[x++] = e + 1; }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+  g.setAttribute('_strich', new THREE.BufferAttribute(strich, 4, true)); g.setAttribute('_haar', new THREE.BufferAttribute(farbe, 4, true));
+  g.setIndex(new THREE.BufferAttribute(index, 1)); g.computeBoundingSphere(); g.userData.deckung = new Uint8Array(roh, ort + punkte * 6);
+  return g;
+}
+
+/** Anteil der Strähnen, den das Spiel aus `abstand` Metern zeichnet. Die übrigen werden im selben Mass breiter, die Deckung bleibt gleich. */
+export const straehnenAnteil = (abstand: number): number => Math.min(1, Math.max(.12, 1.8 / Math.max(.01, abstand)));
+
+function material(glanz: string): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ roughness: .74, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+  m.name = 'Haarstraehnen'; m.userData.werte = { uHoehe: { value: 1080 }, uBreite: { value: 1 } };
+  m.customProgramCacheKey = () => 'brachland-haar-straehnen-v1';
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.werte);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec4 _strich; attribute vec4 _haar; uniform float uHoehe, uBreite;
+        varying vec3 vHaarStrich, vHaarTon; varying vec2 vHaarQuer;`)
+      .replace('#include <project_vertex>', `
+        vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.);
+        vec3 strichSicht = normalize((modelViewMatrix * vec4(_strich.xyz, 0.)).xyz);
+        {
+          float punkt = -mvPosition.z * 2. / (projectionMatrix[1][1] * uHoehe), halb = _haar.a * 255e-6 * uBreite;
+          vec3 quer = cross(strichSicht, normalize(mvPosition.xyz)); quer /= max(length(quer), .02);
+          float rand = max(halb, .5 * punkt) + .5 * punkt;
+          mvPosition.xyz += quer * _strich.w * rand;
+          vHaarQuer = vec2(_strich.w * rand, halb) / punkt;
+        }
+        vHaarStrich = strichSicht; vHaarTon = _haar.rgb * _haar.rgb;
+        gl_Position = projectionMatrix * mvPosition;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHaarTon; varying vec2 vHaarQuer;')
+      .replace('#include <map_fragment>', `
+        vec4 sampledDiffuseColor = vec4(vHaarTon, 1.);
+        diffuseColor.rgb *= vHaarTon;
+        // Anteil des Bildpunkts, den die Strähne bedeckt.
+        { float d = abs(vHaarQuer.x); diffuseColor.a = clamp(min(d + .5, vHaarQuer.y) - max(d - .5, -vHaarQuer.y), 0., 1.); if (diffuseColor.a < .004) discard; }`)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;') // Die Wölbung des Kopfs trägt das Licht, gleich welche Bandseite zur Kamera zeigt.
+      .replace('#include <lights_physical_pars_fragment>', () => glanz)
+      .replace('#include <lights_physical_fragment>', () => `
+        haarGruen = 1. - .16 * clamp(1. - diffuse.b / max(diffuse.r, .001), 0., 1.);
+        #include <lights_physical_fragment>
+        material.specularColor *= .3; material.specularColorBlended *= .3; material.specularF90 *= .3;
+        haarStrich = normalize(vHaarStrich); haarVersatz = .3 * (sampledDiffuseColor.g - .3); haarHell = smoothstep(.04, .5, sampledDiffuseColor.g);`);
+  };
+  return m;
+}
+
+/** Nimmt den Karten die Deckung, wo Strähnen sie ersetzen, und lässt ganz verdeckte Dreiecke weg. Das Netz bekommt eine eigene Hülle, die Datei bleibt unberührt. */
+export function duenneKarten(alt: THREE.BufferGeometry, deckung: Uint8Array): THREE.BufferGeometry | null {
+  const farbe = alt.getAttribute('color'), index = alt.index; if (!farbe || farbe.itemSize !== 4 || !index || farbe.count !== deckung.length) return null;
+  const neu = new Float32Array(farbe.count * 4), bleibt: number[] = [];
+  for (let i = 0; i < farbe.count; i++) { neu[4 * i] = farbe.getX(i); neu[4 * i + 1] = farbe.getY(i); neu[4 * i + 2] = farbe.getZ(i); neu[4 * i + 3] = farbe.getW(i) * deckung[i]! / 255; }
+  for (let i = 0; i < index.count; i += 3) { const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2); if (deckung[a]! + deckung[b]! + deckung[c]!) bleibt.push(a, b, c); }
+  const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(alt.attributes)) g.setAttribute(n, a);
+  g.setAttribute('color', new THREE.BufferAttribute(neu, 4)); g.setIndex(bleibt); g.boundingSphere = alt.boundingSphere; g.boundingBox = alt.boundingBox;
+  for (const q of alt.groups) g.addGroup(0, bleibt.length, q.materialIndex);
+  return g;
+}
+
+let geladen: Promise<THREE.BufferGeometry> | null = null;
+/** Hängt die Strähnen an den Kopfknochen von `haar` oder gleicht ihre Farbe an. Das Haar der Karten hängt ganz an diesem Knochen, deshalb brauchen sie keine Verformung. */
+export function legeStraehnen(haar: THREE.SkinnedMesh, farbe: THREE.Color, sichtbar: boolean, glanz: string): void {
+  const nr = haar.skeleton.bones.findIndex(b => b.name === 'Head'), kopf = haar.skeleton.bones[nr]; if (!kopf) return;
+  const u = kopf.userData as { straehnen?: { farbe: THREE.Color; sichtbar: boolean; netz?: THREE.Mesh } }, zettel = (u.straehnen ??= { farbe: farbe.clone(), sichtbar });
+  zettel.farbe.copy(farbe); zettel.sichtbar = sichtbar;
+  const stelle = (n: THREE.Mesh) => { (n.material as THREE.MeshStandardMaterial).color.copy(zettel.farbe); n.visible = zettel.sichtbar; };
+  if (zettel.netz) { stelle(zettel.netz); return; }
+  if (kopf.children.some(k => k.name === 'Haarstraehnen')) return;
+  const platz = new THREE.Group(); platz.name = 'Haarstraehnen'; kopf.add(platz);
+  geladen ??= fetch(STRAEHNEN_DATEI).then(a => { if (!a.ok) throw new Error(`Strähnen: ${a.status}`); return a.arrayBuffer(); }).then(baueStraehnen);
+  void geladen.then(g => {
+    // Eigene Hülle um die geteilten Puffer: `drawRange` gilt je Figur.
+    const eigen = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) eigen.setAttribute(n, a); eigen.setIndex(g.index); eigen.boundingSphere = g.boundingSphere;
+    const n = new THREE.Mesh(eigen, material(glanz)), werte = (n.material as THREE.Material).userData.werte as { uHoehe: { value: number }; uBreite: { value: number } }, alle = g.index!.count, ort = new THREE.Vector3(), groesse = new THREE.Vector2();
+    n.name = 'Straehnen'; n.receiveShadow = true; n.castShadow = false; n.renderOrder = 1; n.matrixAutoUpdate = false;
+    n.matrix.copy(haar.skeleton.boneInverses[nr]!).multiply(haar.bindMatrix);
+    n.onBeforeRender = (r, _s, kamera) => {
+      const flaeche = r.getRenderTarget(), anteil = straehnenAnteil(ort.setFromMatrixPosition(kopf.matrixWorld).distanceTo(kamera.position));
+      werte.uHoehe.value = flaeche ? flaeche.height : r.getDrawingBufferSize(groesse).y; werte.uBreite.value = 1 / anteil;
+      eigen.setDrawRange(0, Math.floor(alle * anteil / 6) * 6);
+    };
+    const karten = duenneKarten(haar.geometry, g.userData.deckung as Uint8Array); if (karten) haar.geometry = karten; else console.warn('Strähnen: Haarnetz passt nicht zur Datei');
+    platz.add(n); zettel.netz = n; stelle(n);
+  }).catch(f => console.warn(f));
+}
