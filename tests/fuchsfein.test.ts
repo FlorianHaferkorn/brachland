@@ -1,5 +1,5 @@
 /**
- * D980–D991: Spürfuchs als Marionette (`?tierfein=1`) am Zielbild g150-spuerfuchs-studie-06. Geprüft wird das verformte Netz in der Schritthaltung
+ * D980–D994, D1304–D1307: Spürfuchs als Marionette (`?tierfein=1`) am Zielbild g150-spuerfuchs-studie-06. Geprüft wird das verformte Netz in der Schritthaltung
  * des Bilds und der Gang über der Welt. Am Stand D840 scheitert jeder Teil. Gegenprobe: `env spuerfuchs-marionette=<alte.glb> npx tsx tests/fuchsfein.test.ts`.
  */
 import test from 'node:test';
@@ -119,10 +119,38 @@ test('Die Hüte an der Schulter zeigen ihre Lamellen zur Seite', t => {
   assert(zahl > 60, `${zahl} Lamellenecken`); assert(summe / zahl > .25, `Lamellen zeigen zu ${(100 * summe / zahl).toFixed(0)} % zur Seite`);
 });
 
-test('Nur Fell und Haar tragen das Streulicht, Geflecht nicht', () => {
-  const an: string[] = []; modell.scene.traverse(o => { const m = (o as SkinnedMesh).material as { name: string; userData: { streulicht?: number[] } } | undefined; if (m?.userData.streulicht) { assert.equal(m.userData.streulicht.length, 2); an.push(m.name); } });
-  assert.deepEqual([...new Set(an)].sort(), ['Fell', 'Fell_fern', 'Haare']);
+test('Fell und Haar streuen, nasses Geflecht spiegelt den Himmel (D1304)', async () => {
+  const an = new Map<string, unknown>(); modell.scene.traverse(o => { const m = (o as SkinnedMesh).material as { name: string; userData: { streulicht?: number[]; himmelsglanz?: number } } | undefined; if (m?.userData.streulicht) an.set(m.name, [m.userData.streulicht, m.userData.himmelsglanz]); });
+  assert.deepEqual(Object.fromEntries(an), Object.fromEntries([...an.keys()].map(n => [n, /^Geflecht/.test(n) ? [[.9, 2], 1.8] : [[.6, 2.4], undefined]]))); for (const n of ['Fell', 'Haare', 'Fell_fern', 'Geflecht', 'Geflecht_fern']) assert(an.has(n), n);
+  const { streulicht } = await import('../src/world/haarzug.js'), { MeshStandardMaterial, ShaderLib } = await import('three'), nass = new MeshStandardMaterial(), trocken = new MeshStandardMaterial(); nass.userData.himmelsglanz = 1.8; streulicht(nass); streulicht(trocken);
+  const kern = { fragmentShader: ShaderLib.standard.fragmentShader, uniforms: {} }; nass.onBeforeCompile(kern as never, undefined as never); assert.match(kern.fragmentShader, /radiance \+= 0\.5730 \* mix\( hemisphereLights/); assert(kern.fragmentShader.indexOf('radiance += 0.5730') < kern.fragmentShader.indexOf('#include <lights_fragment_end>'));
+  assert.notEqual(nass.customProgramCacheKey(), trocken.customProgramCacheKey()); assert.doesNotMatch(trocken.customProgramCacheKey(), /himmel/);
 });
+test('Das Geflecht am Rumpf ist ein dichter Verband dünner Stränge', t => {
+  const m = modell.scene.getObjectByName('Geflecht') as SkinnedMesh, { position, uv, skinIndex, skinWeight } = m.geometry.attributes, I = m.geometry.index!, teil = Int32Array.from({ length: position.count }, (_, i) => i), wurzel = (i: number) => { while (teil[i] !== i) i = teil[i] = teil[teil[i]]; return i; };
+  for (let i = 0; i < I.count; i += 3) for (const k of [1, 2]) teil[wurzel(I.getX(i + k))] = wurzel(I.getX(i));
+  /** Je Strang die Ringe gleicher Längslage; ihr Halbmesser ist die Dicke. Hüte und Krallen liegen in anderen Streifen des Atlas. */
+  const ringe = new Map<number, Map<string, Vector3[]>>(); for (let i = 0; i < position.count; i++) { if (uv.getY(i) > .51) continue; let k = 0; for (let j = 1; j < 4; j++) if (skinWeight.getComponent(i, j) > skinWeight.getComponent(i, k)) k = j; if (!/^(Brust|Becken|Hals|Schulterblatt|Oberschenkel)/.test(m.skeleton.bones[skinIndex.getComponent(i, k)].name)) continue; const r = ringe.get(wurzel(i)) ?? new Map<string, Vector3[]>(); ringe.set(wurzel(i), r); const w = uv.getX(i).toFixed(3); r.set(w, [...(r.get(w) ?? []), new Vector3().fromBufferAttribute(position, i)]); }
+  const dick = [...ringe.values()].flatMap(r => { const l = [...r.values()].filter(p => p.length > 2).map(p => { const c = p.reduce((s, q) => s.add(q), new Vector3()).divideScalar(p.length); return 2 * p.reduce((s, q) => s + q.distanceTo(c), 0) / p.length; }).sort((a, b) => a - b); return l.length > 2 ? [l[l.length >> 1]] : []; }).sort((a, b) => a - b), duenn = dick.filter(q => q < .0085).length;
+  t.diagnostic(`${dick.length} Stränge am Rumpf, Mitte ${(dick[dick.length >> 1] * 1000).toFixed(1)} mm, dickstes Zehntel ab ${(dick[Math.floor(dick.length * .9)] * 1000).toFixed(1)} mm, ${duenn} unter 8,5 mm`);
+  assert(duenn > 220, `${duenn} dünne Stränge am Rumpf`); assert(dick[Math.floor(dick.length * .9)] < .0095, `dickstes Zehntel ab ${(dick[Math.floor(dick.length * .9)] * 1000).toFixed(1)} mm`);
+});
+
+test('An Schulter und Hüfte überwiegt die Decke der Hüte, die Lamellen bleiben ein schmaler Fächer', t => {
+  stelle('Halt', .5); const m = modell.scene.getObjectByName('Geflecht') as SkinnedMesh, e = ecken('Geflecht'), { uv } = m.geometry.attributes, I = m.geometry.index!, becken = gelenk('Becken').getWorldPosition(new Vector3()), flaeche = { decke: 0, lamellen: 0 };
+  for (let i = 0; i < I.count; i += 3) { const [a, b, c] = [0, 1, 2].map(k => I.getX(i + k)), v0 = Math.min(uv.getY(a), uv.getY(b), uv.getY(c)), A = e[a].p; if (v0 < .505 || A.x > -.03 || A.y > .42 || A.y < .18) continue; const z = A.z - becken.z; if (!(z < -.24 && z > -.46) && !(z > -.09 && z < .09)) continue; flaeche[v0 > .752 ? 'lamellen' : 'decke'] += Math.abs((e[b].p.y - A.y) * (e[c].p.z - A.z) - (e[b].p.z - A.z) * (e[c].p.y - A.y)) / 2; }
+  const anteil = flaeche.lamellen / (flaeche.lamellen + flaeche.decke); t.diagnostic(`Lamellen ${(anteil * 100).toFixed(0)} % der seitlichen Hutfläche (${(flaeche.lamellen * 1e4).toFixed(0)} von ${((flaeche.lamellen + flaeche.decke) * 1e4).toFixed(0)} cm²)`);
+  assert(anteil < .30, `Lamellen ${(anteil * 100).toFixed(0)} % der seitlichen Hutfläche`);
+});
+
+test('Moos sitzt gelbgrün oben auf den Bögen, darunter hängen nur Fäden', t => {
+  stelle('Halt', .5); const m = modell.scene.getObjectByName('Haare') as SkinnedMesh, { uv, color } = m.geometry.attributes, e = ecken('Haare'), G = ecken('Geflecht'), I = (modell.scene.getObjectByName('Geflecht') as SkinnedMesh).geometry.index!; let ueber = 0, unter = 0, gelb = 0;
+  /** Trifft ein Strahl senkrecht nach oben in 4 bis 50 mm Höhe auf Geflecht? Höher hängt schon der nächste Bogen. */
+  const bedeckt = (p: Vector3) => { for (let i = 0; i < I.count; i += 3) { const [a, b, c] = [0, 1, 2].map(k => G[I.getX(i + k)].p), D = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z); if (Math.abs(D) < 1e-12) continue; const u = ((p.x - a.x) * (c.z - a.z) - (c.x - a.x) * (p.z - a.z)) / D, w = ((b.x - a.x) * (p.z - a.z) - (p.x - a.x) * (b.z - a.z)) / D; if (u < 0 || w < 0 || u + w > 1) continue; const h = a.y + u * (b.y - a.y) + w * (c.y - a.y) - p.y; if (h > .004 && h < .05) return true; } return false; };
+  for (let i = 0; i < e.length; i++) { if (!(uv.getX(i) > .5 && uv.getX(i) < .75 && uv.getY(i) > .75) || !/^Haken/.test(e[i].g)) continue; if (bedeckt(e[i].p)) unter++; else ueber++; if (color.getY(i) > .15) gelb++; }
+  t.diagnostic(`${ueber} Moosecken oben, ${unter} unter dem Bogen, ${gelb} hell gelbgrün`); assert(ueber > 200, `${ueber} Moosecken oben`); assert(unter < ueber * .35, `${unter} Moosecken unter dem Bogen, ${ueber} oben`);
+});
+
 
 test('Alle Netze einer Bindung teilen ein Skelett, auch nach Ab- und Neuaufbau', () => {
   const bindungen = new Set<Skeleton>(); modell.scene.traverse(o => { if ((o as SkinnedMesh).isSkinnedMesh) bindungen.add((o as SkinnedMesh).skeleton); });
