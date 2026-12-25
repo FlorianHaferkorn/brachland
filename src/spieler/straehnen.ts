@@ -4,7 +4,7 @@
  * einen Bildpunkt breit und deckt entsprechend weniger: So flimmert auch ohne Kantenglättung nichts.
  *
  * Datei (little endian): u32 Strähnen, u32 Punkte, f32×3 Ursprung, f32 Kantenlänge; je Strähne u8 Punktzahl, u8 Halbmesser in µm,
- * u8×3 Helligkeit (Wurzel), u8 frei; danach je Punkt u16×3 Ort; danach je Ecke des Haarnetzes u8 verbleibende Deckung der Karte; bei gewelltem Haar (D1235) danach je Ecke i8×3 Versatz in Zwanzigstelmillimetern. Die Reihenfolge ist gemischt, ein Anfangsstück ist eine Stichprobe.
+ * u8×3 Helligkeit (Wurzel), u8 Helligkeit am Ende in Prozent des Anfangs (0 = gleich); danach je Punkt u16×3 Ort; danach je Ecke des Haarnetzes u8 verbleibende Deckung der Karte; bei gewelltem Haar (D1235) danach je Ecke i8×3 Versatz in Zwanzigstelmillimetern, und mit eigener Farbkarte (D1236) je Ecke u8×3 Farbfaktor in Prozent. Die Reihenfolge ist gemischt, ein Anfangsstück ist eine Stichprobe.
  */
 import * as THREE from 'three';
 import { MITTE } from './haarmitte.js';
@@ -23,19 +23,19 @@ export function baueStraehnen(roh: ArrayBuffer, hals = 0): THREE.BufferGeometry 
   const P = new Float32Array(punkte * 3); for (let i = 0; i < punkte * 3; i++) P[i] = ur[i % 3]! + v.getUint16(ort + 2 * i, true) * mass;
   let k = 0, x = 0;
   for (let s = 0; s < zahl; s++) {
-    const n = kopf[6 * s]!, r = kopf[6 * s + 1]!;
+    const n = kopf[6 * s]!, r = kopf[6 * s + 1]!, ende = (kopf[6 * s + 5]! || 100) / 100;
     for (let j = 0; j < n; j++, k++) {
       const a = 3 * (j ? k - 1 : k), b = 3 * (j < n - 1 ? k + 1 : k), o = 3 * k;
       const tx = P[b]! - P[a]!, ty = P[b + 1]! - P[a + 1]!, tz = P[b + 2]! - P[a + 2]!, tl = 127 / (Math.hypot(tx, ty, tz) || 1);
       // Dieselbe Wölbung wie bei den Karten: Unter dem Kopf zeigte sie zum Boden, das Nackenhaar stand schwarz in der Sonne.
       let nx = P[o]! - MITTE[0], ny = P[o + 1]! - MITTE[1] + hals, nz = P[o + 2]! - MITTE[2]; ny = Math.max(-.12 * Math.hypot(nx, ny, nz), ny); const nl = 127 / (Math.hypot(nx, ny, nz) || 1);
-      const u = j / (n - 1), spitz = Math.min(1, 6 * u + .35) * Math.min(1, 3.2 * (1 - u) + .12);
+      const u = j / (n - 1), spitz = Math.min(1, 6 * u + .35) * Math.min(1, 3.2 * (1 - u) + .12), hell = Math.sqrt(1 + (ende - 1) * u);
       for (let q = 0; q < 2; q++) {
         const e = 2 * k + q, f = 4 * e;
         pos[3 * e] = P[o]!; pos[3 * e + 1] = P[o + 1]!; pos[3 * e + 2] = P[o + 2]!;
         nor[f] = nx * nl; nor[f + 1] = ny * nl; nor[f + 2] = nz * nl;
         strich[f] = tx * tl; strich[f + 1] = ty * tl; strich[f + 2] = tz * tl; strich[f + 3] = q ? 127 : -127;
-        farbe[f] = kopf[6 * s + 2]!; farbe[f + 1] = kopf[6 * s + 3]!; farbe[f + 2] = kopf[6 * s + 4]!; farbe[f + 3] = r * spitz;
+        for (let c = 0; c < 3; c++) farbe[f + c] = Math.min(255, kopf[6 * s + 2 + c]! * hell); farbe[f + 3] = r * spitz;
       }
       if (j) { const e = 2 * k; index[x++] = e - 2; index[x++] = e - 1; index[x++] = e; index[x++] = e; index[x++] = e - 1; index[x++] = e + 1; }
     }
@@ -93,9 +93,10 @@ function material(glanz: string): THREE.MeshStandardMaterial {
 /** Nimmt den Karten die Deckung, wo Strähnen sie ersetzen, und lässt ganz verdeckte Dreiecke weg. Das Netz bekommt eine eigene Hülle, die Datei bleibt unberührt. */
 export function duenneKarten(alt: THREE.BufferGeometry, deckung: Uint8Array): THREE.BufferGeometry | null {
   const farbe = alt.getAttribute('color'), index = alt.index; if (!farbe || farbe.itemSize !== 4 || !index) return null;
-  const zahl = farbe.count, wellig = deckung.length === 4 * zahl; if (!wellig && deckung.length !== zahl) return null;
+  const zahl = farbe.count, getoent = deckung.length === 7 * zahl, wellig = getoent || deckung.length === 4 * zahl; if (!wellig && deckung.length !== zahl) return null;
   const neu = new Float32Array(farbe.count * 4), bleibt: number[] = [];
   for (let i = 0; i < farbe.count; i++) { neu[4 * i] = farbe.getX(i); neu[4 * i + 1] = farbe.getY(i); neu[4 * i + 2] = farbe.getZ(i); neu[4 * i + 3] = farbe.getW(i) * deckung[i]! / 255; }
+  if (getoent) for (let i = 0; i < zahl; i++) for (let c = 0; c < 3; c++) neu[4 * i + c]! *= deckung[4 * zahl + 3 * i + c]! / 100;
   for (let i = 0; i < index.count; i += 3) { const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2); if (deckung[a]! + deckung[b]! + deckung[c]!) bleibt.push(a, b, c); }
   const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(alt.attributes)) g.setAttribute(n, a);
   if (wellig) { // Die Karten machen den Schwung der Strähnen mit, sonst liegt glattes Haar unter gewelltem.

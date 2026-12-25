@@ -31,10 +31,10 @@ for (const [name, pfad] of Object.entries(STRAEHNEN_DATEI).map(([n, d]) => [n, d
   assert(duenn.index!.count < vorher && duenn.index!.count > .5 * vorher, 'Karten bleiben als Unterlage');
   assert.equal(haar.geometry.index!.count, vorher, 'das geladene Netz bleibt unberührt');
   assert.equal(duenneKarten(haar.geometry, deckung.slice(1)), null, 'fremdes Haarnetz wird abgewiesen');
-  // D1235: Nur bei der Magd wellen sich die Karten mit, um höchstens einen halben Zentimeter.
+  // D1235: Nur bei der Magd wellen sich die Karten mit, um höchstens einen Zentimeter: D1236 schiebt sie zusätzlich in die Lücke über der linken Schläfe.
   const ort = haar.geometry.getAttribute('position'), neu = duenn.getAttribute('position'); let weit = 0;
   for (let i = 0; i < ort.count; i++) weit = Math.max(weit, Math.hypot(neu.getX(i) - ort.getX(i), neu.getY(i) - ort.getY(i), neu.getZ(i) - ort.getZ(i)));
-  if (name === 'w-magd') assert(weit > .002 && weit < .006, `${name}: Karten um ${weit} m versetzt`); else assert.equal(weit, 0, `${name}: Karten bleiben, wo sie sind`);
+  if (name === 'w-magd') assert(weit > .002 && weit < .01, `${name}: Karten um ${weit} m versetzt`); else assert.equal(weit, 0, `${name}: Karten bleiben, wo sie sind`);
   assert.throws(() => baueStraehnen(lies(pfad).slice(0, 5000)));
 
   // D1231: Grenzen der ganzen Figur mit Strähnen, von Flo freigegeben.

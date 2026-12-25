@@ -20,6 +20,7 @@
  * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
  * wirthaar  Haar des Wirts draussen (D1226): Portraits rundum in der Sonne und ohne sie, Gesprächsabstand, nah gegen fern; wirtstube: am Tresen; wirtfilm: Kopfdrehung und Wechsel nah/fern, wirtgang: Gehen als Film; wirtzeit: Bildzeit am Kopf; wirtfarbe: Haar gegen Haut je Farbkanal. `--wirt=<pfad ohne -fein.glb>` ist die frühere Fassung
  * ortzeit   Bildzeit mit und ohne Einzelsträhnen an langsamen Orten; uebergang prüft das Haar beim Näherkommen auf Sprünge (D1233)
+ * neutral   Kopf wie im Foto: weisses Licht, grauer Grund, gleiche Blickrichtung, Augen offen, zum Farbvergleich (D1236)
  * netz      welche Dateien ohne und mit `?straehnen=1` geladen werden (D1233)
  * bildzeit  Brachgängerin, Magd und feiner Wolf zusammen im Bild, ohne Bildschirmtakt: ohne, mit, mit, ohne feine Magd. „Ohne“ sperrt nur ihre Datei
  */
@@ -431,6 +432,23 @@ const FAELLE: Record<string, () => Promise<void>> = {
       await s.context().close();
     }
     vorher = false; tausch = []; await b.close();
+  },
+  /** D1236: Köpfe wie im Foto: weisses, weiches Licht vor grauem Grund, gleiche Blickrichtung, Augen offen. Haarfarbe lässt sich nur so vergleichen, das Spiellicht ist wärmer. */
+  async neutral() {
+    const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForFunction((l: string[]) => l.every(n => n === 'held' || (window as any).__figur(n)?.getObjectByName('Nahfigur')?.visible), WER, { timeout: 40_000 }); await s.waitForTimeout(3000);
+    for (const wer of WER) {
+      await freiInDerSonne(s, 25, wer);
+      const da = await s.evaluate(() => { const w = window as any, z = w.__szene, l: string[] = [], alt = z.onBeforeRender, F = (() => { let c: any; z.traverse((o: any) => { if (o.isLight) c ??= o.color.constructor; }); return c; })();
+        z.traverse((o: any) => { if (o.isLight) l.push(`${o.type} ${o.intensity.toFixed(2)} #${o.color.getHexString()}`); }); l.push('Umgebung ' + !!z.environment + ' ' + z.environmentIntensity);
+        // Vor jedem Zeichnen, sonst schriebe die Tageszeit ihre Farben wieder hinein. Die Umgebungskarte ist gefärbt, dafür füllt die Halbkugel mehr.
+        const f = w.__starr.l, da = new Set(f.map(([o]: any) => o));
+        z.onBeforeRender = (...a: any[]) => { alt.apply(z, a); z.traverse((o: any) => { const lid = o.morphTargetDictionary?.Lidschluss; if (lid !== undefined && da.has(o)) o.morphTargetInfluences[lid] = 0; if ((o.isMesh || o.isPoints || o.isSprite || o.isLine) && !da.has(o) && o.name !== 'Straehnen') o.layers.mask = 0; }); z.fog = null; z.environment = null; z.background = new F(.205, .205, .205); z.traverse((o: any) => { if (!o.isLight) return; o.color.setRGB(1, 1, 1); if (o.isHemisphereLight) { o.groundColor.setRGB(.6, .6, .6); o.intensity = 1.5; } else if (o.isDirectionalLight) o.intensity = 1.3; else o.intensity = 0; }); }; return l; }); melde('Lichter vorher', da.join(', '));
+      for (const [n, weg] of [['vorn', [0, 0, 1]], ['profil', [.9, .02, .44]]] as const) {
+        await blicke(s, { wer, kopf: true, weg, ab: 1.8, fov: 8.6 }); await s.waitForTimeout(400);
+        await s.screenshot({ path: `${ziel}/${ALS}-${wer}-neutral-${n}.png`, clip: { x: 270, y: 0, width: 900, height: 900 } });
+      }
+    }
+    await b.close();
   },
   /** D1228: Kopfdrehung je Figur als Film, die Kamera halb schräg: Haar gegen Hals und Kragen in Bewegung. */
   async haarfilm() {
