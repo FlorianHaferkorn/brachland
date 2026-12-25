@@ -92,7 +92,7 @@ import { findeLiegende, legeAufBoden, type Liegende } from '../figur/niederlage.
 import { ansagePose, leereZusatz, neuerZusatz, schuettelPose, seitenZeichen, sturzVerlauf, taumelPose, wendeSchritt, type Zusatz } from '../figur/ansage.js';
 import { ansageProfil, GEGNERBILD } from '../figur/gegnerwerte.js';
 import { hiebClipzeit, satzZeit, spannZeiten, type Hiebmarken } from '../figur/kette.js';
-import { ausholWelle, bisTreffer, ERGEBEN, gangHuefte, KAMPFBILD, klingenreflex, mitFestenKoerpern, mitFolgeAnsage, mitParadeLohn, REGENTENZEICHEN, SCHLAGFLAECHE, ZEICHEN, zeichenSpannung } from './kampfbild.js';
+import { ausholWelle, bisTreffer, ERGEBEN, gangHuefte, KAMPFBILD, klingenreflex, mitFestenKoerpern, mitFolgeAnsage, mitParadeLohn, REGENTENZEICHEN, SCHLAGFLAECHE, TREFFERHELL, ZEICHEN, zeichenSpannung } from './kampfbild.js';
 import { leseClipmarken } from '../figur/clipmarken.js';
 import type { Gang } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
@@ -653,6 +653,9 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
       const n = m.geometry.attributes.position.count;
       if (n > groesse) { groesse = n; koerper = m; if (v.wahl) material = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial; }
     });
+    // D1326: Das Aufhellen beim Treffer folgt dem Stoff, statt ihn weiss zuzudecken.
+    const stoff = material as THREE.MeshStandardMaterial | null;
+    if (KAMPFBILD && stoff?.map) { stoff.emissiveMap = stoff.map; stoff.needsUpdate = true; }
     // D429: in eine eigene Gruppe — der Knoten aus `waffen.glb` trägt die Lage der Quantisierung (Verschiebung und
     // Massstab, z. B. Axt ×0,50); `haengeAnHand` überschrieb sie seit D421 mit der Lage an der Hand (Waffe in falscher
     // Grösse und versetzt). Die Gruppe nimmt die Lage an der Hand, das Modell behält seine.
@@ -1901,7 +1904,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   }
   // Aufblitzen beim Treffer — 120 ms, über allem anderen.
   if (pu.rig?.stufe) m.emissive.multiplyScalar(IM_FELL.glut);
-  if (jetzt - pu.blitz < 120) m.emissive.copy(FARBE.treffer).multiplyScalar(pu.rig?.stufe ? IM_FELL.blitz : 0.9);
+  if (jetzt - pu.blitz < 120) m.emissive.copy(FARBE.treffer).multiplyScalar(pu.rig?.stufe ? IM_FELL.blitz : KAMPFBILD && pu.rig?.waffe ? (m.emissiveMap ? TREFFERHELL.stoff : TREFFERHELL.glatt) : 0.9);
   if (pu.rig) {
     if (mitRig) spieleRigFein(pu, g, v, wegX, wegZ, jetzt, dt, hoeheAn, sp);
     else {
