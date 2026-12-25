@@ -1,8 +1,8 @@
 /**
  * BRACHLAND — Fundwaffen (D912, `?fundwaffen=1`)
  *
- * Entschieden mit D399 (A-28 (6)): Man beginnt mit der Klinge, Axt und Speer findet man. Die Spaltaxt liegt am Bruch,
- * die Saufeder gibt der Förster nach seinem ersten Auftrag her (`content/oekonomie.json` `fundwaffen`). Was man besitzt, liegt im
+ * Entschieden mit D399 (A-28 (6)): Man beginnt mit der Klinge, Axt und Speer findet man. Der Spalthammer liegt am Bruch,
+ * die Fanggabel gibt der Förster nach seinem ersten Auftrag her (`content/oekonomie.json` `fundwaffen`). Was man besitzt, liegt im
  * Beutel, ein eigenes Feld im Spielstand gibt es nicht. Eine Waffe, die man schon geschärft hat, bleibt einem.
  *
  * Reine Regeln, ohne three.js und React. Kampf und Figur lesen `fehlt` aus den Waffenstufen.

@@ -7,6 +7,11 @@ import type { Kaempfer, KampfWerte, Kampfwelt } from './echtzeit.js';
 
 const url = (name: string): string | null => typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(name);
 export const KAMPFBILD = url('kampfbild') !== '0';
+/**
+ * D1326: Aufhellen beim eigenen Treffer auf Menschen, 120 ms. Bis dahin leuchtete das Hemd dabei reinweiss, auch im neuen Kampfbild:
+ * D957 nahm nur das Glühen im Ausholen weg. `stoff` folgt dem Muster der Kleidung (wie D940 beim Wolf), `glatt` gilt ohne Bild.
+ */
+export const TREFFERHELL = { stoff: 0.5, glatt: 0.1 } as const;
 
 /**
  * D958 — das Zeichen, Vorgabe seit D1246 (`?zeichen=0` schaltet es ab): Körper, Klinge, Ton und Linienraute sagen den Treffer immer im gleichen

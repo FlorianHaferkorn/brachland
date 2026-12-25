@@ -70,7 +70,7 @@
             "chitinspan": 1
           },
           "anker": "Einhandschwert im Mittel 1,1 kg bei 90 cm Gesamtlänge und 75 cm Klinge (Wikipedia „Knightly sword“; thearma.org „What did Historical Swords Weigh?“) — Griff mit Knauf und Parierstange 0,35 kg angesetzt",
-          "text": "Griff, Knauf, Parierstange. Was heute dran ist."
+          "text": "Ein Stück Motorradlenker mit Gummigriff und Handschutz. Was heute dran ist."
         },
         {
           "id": "langgriff",
@@ -118,7 +118,7 @@
             "federstahl": 1
           },
           "anker": "Seit D429 wie Modell und Vorbild: Kopf 1,41 kg im Modell (tools/waffenmodelle.py, schlanker, Schneide 9,5 cm hoch), Vorbild Fällaxt mit Kopf um 1,4 kg (Gränsfors American Felling Axe, Händlerangabe). Bis D429 1,65 kg bei einem Modellkopf von 1,71 kg — der Widerspruch D429 (3)",
-          "text": "Keilförmig, schwer, zum Holzmachen geschmiedet. Der Kopf der heutigen Axt."
+          "text": "Vorne Keil, hinten Hammer, zum Holzmachen gekauft. Der Kopf der heutigen Axt."
         },
         {
           "id": "bartaxt",
@@ -174,7 +174,7 @@
             "chitinspan": 1
           },
           "anker": "Seit D429 wie das Modell: Hickorystiel 0,68 kg; Ersatzstiele 36 Zoll 0,61–0,68 kg (Händlerangaben Link Handles, Garant). 0,8 m ist die Rechenlänge des Baukastens, das Modell misst 0,9 m. Bis D429 0,45 kg (Esche, Überschlag)",
-          "text": "Der Stiel der heutigen Axt, zäher Hickory mit Knauf am Ende — dort hält die linke Hand."
+          "text": "Glasfaser mit Gummigriff, unterm Kopf geschient. Am Ende hält die linke Hand."
         },
         {
           "id": "lang",
@@ -200,15 +200,15 @@
       "kopf": [
         {
           "id": "saufeder",
-          "name": "Saufederblatt",
+          "name": "Gabelkopf",
           "masse": 0.58,
           "laenge": 0.3,
           "schwerpunkt": 0.12,
           "preis": {
             "federstahl": 1
           },
-          "anker": "Seit D407 wie das Modell aus D421 (Saufeder 1,57 kg mit Knebel aus Horn, Tülle und Lederwicklungen): 1,57 − 0,99 kg Schaft = 0,58 kg; vorher 0,45 kg Überschlag, nicht belegt",
-          "text": "Blatt mit Knebel. Der Knebel hält draußen, was nicht stehen bleibt."
+          "anker": "Seit D407: Saufeder aus D421, 1,57 kg gesamt − 0,99 kg Schaft = 0,58 kg (vorher 0,45 kg Überschlag, nicht belegt). Seit D1324 zeigt das Spiel die Fanggabel, gesamt 1,58 kg; die Aufteilung auf Kopf und Schaft ist die alte.",
+          "text": "Bügel aus Edelstahl mit einem Dorn in der Mitte. Der Bügel hält das Tier an der Schulter auf."
         },
         {
           "id": "nadel",
@@ -261,7 +261,7 @@
             "chitinspan": 1
           },
           "anker": "Saufeder um 2 m — Esche 700 kg/m³, Ø 3 cm = 0,49 kg/m — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Zwei Meter Esche. Der Schaft des heutigen Speers."
+          "text": "Zwei Meter Alurohr. Der Schaft des heutigen Speers."
         },
         {
           "id": "lang",
@@ -290,7 +290,7 @@
       "preis": {
         "chitinspan": 2
       },
-      "text": "Was die Esse aus dem macht, was herumliegt. Der Stahl der heutigen Waffen."
+      "text": "Was die Esse aus dem macht, was herumliegt: Häckslermesser, Federn, Baustahl."
     },
     {
       "id": "einsatzgehaertet",
