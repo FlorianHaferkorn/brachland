@@ -69,6 +69,7 @@ import { kreaturGeometrie, baueAnbau, saatAusId, wolfFell } from '../world/kreat
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { baueWindMaterial } from '../world/windmaterial.js';
 import { haengeAnHand, baueSpeer, gleiteAmStiel } from './waffenhand.js';
+import { GREIFT, GRIFF_AN, baueGriff } from './griff.js';
 import { WAFFENFEIN, bereiteFein, fasseAn, feinePfad } from './waffenfein.js';
 import { kameraZustand, kampfUhr, ZEITLUPE } from './kamerazustand.js';
 import { baueSpritzer, SPRITZER_FARBE } from './spritzer.js';
@@ -211,6 +212,8 @@ interface Rig {
   treffer: number;
   /** D429: Die Fällaxt gleitet durch die rechte Hand, die linke hält das Stielende — nach jedem Mixer-Schritt. */
   gleite?: () => void;
+  /** D1327: gibt vor dem Mixer die Bewegung des Clips an Fingern und linkem Arm zurück. */
+  loese?: () => void;
   /** D951: Auflagepunkte des Menschen, wenn er tot am Boden liegt. */
   liegende?: Liegende;
   /** D457: Inertialisierung der Clipwechsel (menschliche Gegner), beim ersten Bild angelegt. */
@@ -522,6 +525,8 @@ function KampfplatzMitMolch(props: PlatzProps & { aufstellung: readonly GegnerAr
 }
 
 /** D1324: Jeder trägt sein eigenes Stück (`mensch.waffe` in `content/gegner/`); mit `?waffenfein=0` die gemeinsame Datei, die ohnehin geladen ist. */
+/** Knoten der Gegnerwaffe → Griff in `griffe.json`. */
+const GEGNERGRIFF: Record<string, string> = { Klinge: 'gatterblatt', Axt: 'einsatzaxt', Speer: 'jagdspiess' };
 const GEGNERWAFFEN = WAFFENFEIN ? ([[WEGELAGERER, 'klinge'], [AXTMANN, 'axt'], [SPEERMANN, 'speer']] as const).map(([g, sonst]) => feinePfad(g.mensch?.waffe?.modell ?? sonst, 0)) : ['/figuren/kampf/waffen.glb'];
 
 /** Die vorhandenen Rig-Modelle und ihre Rückfälle laden gemeinsam. */
@@ -663,7 +668,9 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     waffe.add(v.waffe.clone());
     waffe.userData.griff_links = (v.waffe.userData as { griff_links?: number }).griff_links;
     haengeAnHand(obj, waffe);
-    if (WAFFENFEIN) fasseAn(waffe);   // D1320: Griff in die Faust
+    // D1327: gerechneter Griff; ohne ihn die Waffe wie seit D1320 in die Faust der Clips
+    const griff = GRIFF_AN && v.wahl ? baueGriff(obj, waffe, GEGNERGRIFF[v.waffe.name] ?? '', `${v.wahl.koerper}-${v.wahl.kleid}`) : null;
+    if (WAFFENFEIN && !griff) fasseAn(waffe);
     const mixer = new THREE.AnimationMixer(obj);
     const cache = new Map<string, THREE.AnimationAction | null>();
     const rig: Rig = { mixer, aktiv: null, schwung: -1, treffer: -1, aktion(name) {
@@ -676,8 +683,9 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     const griffLinks = (waffe.userData as { griff_links?: number }).griff_links;
     const handR = obj.getObjectByName('hand_r'), handL = obj.getObjectByName('hand_l');
     if (typeof griffLinks === 'number' && handR && handL && waffe.parent === handR) {
-      rig.gleite = () => { gleiteAmStiel(waffe, handR, handL, griffLinks); };
+      rig.gleite = () => { gleiteAmStiel(waffe, handR, handL, griffLinks, griff ? GREIFT : undefined); };
     }
+    if (griff) { const gleite = rig.gleite; rig.loese = griff.loese; rig.gleite = () => { griff.loese(); gleite?.(); griff.schritt(); }; }
     if (waffe.parent) rig.waffe = { obj: waffe, heim: waffe.parent, pos: waffe.position.clone(), quat: waffe.quaternion.clone(), skal: waffe.scale.clone(), liegt: false, stahl: KAMPFBILD ? eigenerStahl(waffe) : [] };
     return { obj, koerper: koerper as THREE.SkinnedMesh | null, material: material!, rig, setzeZeit: (_t: number) => {} };
   }
@@ -1997,6 +2005,7 @@ function spieleRig(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: number)
     r.aktiv = ziel;
   }
   if (zeit !== null) { ziel.timeScale = 0; ziel.time = zeit; }
+  r.loese?.();
   r.mixer.update(Math.min(dt, 0.1));
   if (fein) { r.traegheit!.nachMixer(Math.min(dt, 0.1)); r.traegheit!.ende(); }
   r.gleite?.();
@@ -2168,6 +2177,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
   if (oben) oben.timeScale = 1;
   if (zeit !== null) { unten.timeScale = 0; unten.time = zeit; }
   r.aktiv = unten;
+  r.loese?.();
   r.mixer.update(dtK);
   F.traegheit.nachMixer(dtK);
 
