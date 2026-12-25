@@ -9,11 +9,13 @@
 import * as THREE from 'three';
 import { MITTE } from './haarmitte.js';
 
-export const STRAEHNEN_DATEI = '/figuren/held/w-waldlaeufer-straehnen.bin';
+/** Strähnendatei je feiner Figur, Schlüssel wie im Dateinamen. `hals` = so viele Meter liegt ihr Kopf tiefer (`KURZHALS` in `tools/heldfein.mjs`). */
+export interface Straehnendatei { datei: string; hals: number }
+export const STRAEHNEN_DATEI: Readonly<Record<string, Straehnendatei>> = { 'w-waldlaeufer': { datei: '/figuren/held/w-waldlaeufer-straehnen.bin', hals: 0 } };
 export const STRAEHNEN_AN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('straehnen') === '1';
 
 /** Bandgeometrie im Binderaum des Modells: zwei Ecken je Punkt, `_strich.w` nennt die Seite. */
-export function baueStraehnen(roh: ArrayBuffer): THREE.BufferGeometry {
+export function baueStraehnen(roh: ArrayBuffer, hals = 0): THREE.BufferGeometry {
   const v = new DataView(roh), zahl = v.getUint32(0, true), punkte = v.getUint32(4, true), ur = [8, 12, 16].map(o => v.getFloat32(o, true)) as [number, number, number], mass = v.getFloat32(20, true) / 65535;
   const kopf = new Uint8Array(roh, 24, zahl * 6), ort = 24 + zahl * 6;
   if (roh.byteLength < ort + punkte * 6) throw new Error('Strähnendatei: Länge passt nicht');
@@ -26,7 +28,7 @@ export function baueStraehnen(roh: ArrayBuffer): THREE.BufferGeometry {
       const a = 3 * (j ? k - 1 : k), b = 3 * (j < n - 1 ? k + 1 : k), o = 3 * k;
       const tx = P[b]! - P[a]!, ty = P[b + 1]! - P[a + 1]!, tz = P[b + 2]! - P[a + 2]!, tl = 127 / (Math.hypot(tx, ty, tz) || 1);
       // Dieselbe Wölbung wie bei den Karten: Unter dem Kopf zeigte sie zum Boden, das Nackenhaar stand schwarz in der Sonne.
-      let nx = P[o]! - MITTE[0], ny = P[o + 1]! - MITTE[1], nz = P[o + 2]! - MITTE[2]; ny = Math.max(-.12 * Math.hypot(nx, ny, nz), ny); const nl = 127 / (Math.hypot(nx, ny, nz) || 1);
+      let nx = P[o]! - MITTE[0], ny = P[o + 1]! - MITTE[1] + hals, nz = P[o + 2]! - MITTE[2]; ny = Math.max(-.12 * Math.hypot(nx, ny, nz), ny); const nl = 127 / (Math.hypot(nx, ny, nz) || 1);
       const u = j / (n - 1), spitz = Math.min(1, 6 * u + .35) * Math.min(1, 3.2 * (1 - u) + .12);
       for (let q = 0; q < 2; q++) {
         const e = 2 * k + q, f = 4 * e;
@@ -100,29 +102,37 @@ export function duenneKarten(alt: THREE.BufferGeometry, deckung: Uint8Array): TH
   return g;
 }
 
-let geladen: Promise<THREE.BufferGeometry> | null = null;
-/** Hängt die Strähnen an den Kopfknochen von `haar` oder gleicht ihre Farbe an. Das Haar der Karten hängt ganz an diesem Knochen, deshalb brauchen sie keine Verformung. */
-export function legeStraehnen(haar: THREE.SkinnedMesh, farbe: THREE.Color, sichtbar: boolean, glanz: string): void {
-  const nr = haar.skeleton.bones.findIndex(b => b.name === 'Head'), kopf = haar.skeleton.bones[nr]; if (!kopf) return;
-  const u = kopf.userData as { straehnen?: { farbe: THREE.Color; sichtbar: boolean; netz?: THREE.Mesh } }, zettel = (u.straehnen ??= { farbe: farbe.clone(), sichtbar });
-  zettel.farbe.copy(farbe); zettel.sichtbar = sichtbar;
-  const stelle = (n: THREE.Mesh) => { (n.material as THREE.MeshStandardMaterial).color.copy(zettel.farbe); n.visible = zettel.sichtbar; };
-  if (zettel.netz) { stelle(zettel.netz); return; }
-  if (kopf.children.some(k => k.name === 'Haarstraehnen')) return;
-  const platz = new THREE.Group(); platz.name = 'Haarstraehnen'; kopf.add(platz);
-  geladen ??= fetch(STRAEHNEN_DATEI).then(a => { if (!a.ok) throw new Error(`Strähnen: ${a.status}`); return a.arrayBuffer(); }).then(baueStraehnen);
-  void geladen.then(g => {
+const geladen = new Map<string, Promise<THREE.BufferGeometry>>(), laeuft = new Set<Promise<void>>();
+/** Fertig, wenn alle bisher bestellten Strähnen hängen: Dann übersetzt die Karte ihr Programm zusammen mit der Figur statt beim ersten Zeigen. */
+export const straehnenBereit = async (): Promise<void> => { await Promise.all(laeuft); };
+
+/**
+ * Hängt die Strähnen als Kind an das Haarnetz: Sie erscheinen und verschwinden mit ihm. Das Haar der Karten hängt ganz am Kopfknochen,
+ * deshalb folgen sie ihm starr. Passt die Datei nicht zum Netz (leichtes Fernmodell), geschieht nichts.
+ */
+export function legeStraehnen(haar: THREE.SkinnedMesh, farbe: THREE.Color, glanz: string, { datei, hals }: Straehnendatei): void {
+  const da = haar.children.find(k => k.name === 'Straehnen') as THREE.Mesh | undefined, zettel = haar.userData as { straehnenfarbe?: THREE.Color };
+  if (da) { (da.material as THREE.MeshStandardMaterial).color.copy(farbe); return; }
+  if (zettel.straehnenfarbe) { zettel.straehnenfarbe.copy(farbe); return; } // lädt schon
+  zettel.straehnenfarbe = farbe.clone();
+  if (!geladen.has(datei)) geladen.set(datei, fetch(datei).then(a => { if (!a.ok) throw new Error(`Strähnen: ${a.status}`); return a.arrayBuffer(); }).then(a => baueStraehnen(a, hals)));
+  const auftrag = geladen.get(datei)!.then(g => {
+    const karten = duenneKarten(haar.geometry, g.userData.deckung as Uint8Array), nr = haar.skeleton.bones.findIndex(b => b.name === 'Head'); if (!karten || nr < 0) return;
+    haar.geometry = karten;
     // Eigene Hülle um die geteilten Puffer: `drawRange` gilt je Figur.
     const eigen = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) eigen.setAttribute(n, a); eigen.setIndex(g.index); eigen.boundingSphere = g.boundingSphere;
     const n = new THREE.Mesh(eigen, material(glanz)), werte = (n.material as THREE.Material).userData.werte as { uHoehe: { value: number }; uBreite: { value: number } }, alle = g.index!.count, ort = new THREE.Vector3(), groesse = new THREE.Vector2();
     n.name = 'Straehnen'; n.receiveShadow = true; n.castShadow = false; n.renderOrder = 1; n.matrixAutoUpdate = false;
-    n.matrix.copy(haar.skeleton.boneInverses[nr]!).multiply(haar.bindMatrix);
+    (n.material as THREE.MeshStandardMaterial).color.copy(zettel.straehnenfarbe!);
+    const folge = () => { n.matrixWorld.copy(haar.skeleton.bones[nr]!.matrixWorld).multiply(haar.skeleton.boneInverses[nr]!).multiply(haar.bindMatrix); };
+    n.updateMatrixWorld = folge; // für die Sichtprüfung; der Knochen kann in diesem Bild noch alt sein
     n.onBeforeRender = (r, _s, kamera) => {
-      const flaeche = r.getRenderTarget(), anteil = straehnenAnteil(ort.setFromMatrixPosition(kopf.matrixWorld).distanceTo(kamera.position));
+      folge();
+      const flaeche = r.getRenderTarget(), anteil = straehnenAnteil(ort.setFromMatrixPosition(haar.skeleton.bones[nr]!.matrixWorld).distanceTo(kamera.position));
       werte.uHoehe.value = flaeche ? flaeche.height : r.getDrawingBufferSize(groesse).y; werte.uBreite.value = 1 / anteil;
       eigen.setDrawRange(0, Math.floor(alle * anteil / 6) * 6);
     };
-    const karten = duenneKarten(haar.geometry, g.userData.deckung as Uint8Array); if (karten) haar.geometry = karten; else console.warn('Strähnen: Haarnetz passt nicht zur Datei');
-    platz.add(n); zettel.netz = n; stelle(n);
+    haar.add(n);
   }).catch(f => console.warn(f));
+  laeuft.add(auftrag); void auftrag.then(() => laeuft.delete(auftrag));
 }

@@ -96,9 +96,13 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
       if (w.__eng && k === haupt && !w.__blick?.fov) { k.fov = w.__fov0; k.updateProjectionMatrix(); w.__eng = false; }
       if (!w.__blick || !k.isPerspectiveCamera) return; haupt ??= k; if (k !== haupt) return; if (!w.__eng) w.__fov0 = k.fov;
       if (w.__blick.kopf) { // Kamera am Kopfgelenk: Dort zeigt das Gesicht nach +z, rechts der Figur ist −x. So passt das Bild auch zu einem geneigten Kopf.
-        const h = w.__figur(w.__blick.wer).getObjectByName('Head').matrixWorld.elements, { weg, ab, fov } = w.__blick, l = Math.hypot(...weg as number[]), n = [0, 4, 8].map(j => Math.hypot(h[j], h[j + 1], h[j + 2])) as [number, number, number];
+        const kopf = w.__figur(w.__blick.wer).getObjectByName('Head').matrixWorld.elements, h = w.__blick.fest ? (w.__blick.lage ??= [...kopf]) : kopf, { weg, ab, fov } = w.__blick, l = Math.hypot(...weg as number[]), n = [0, 4, 8].map(j => Math.hypot(h[j], h[j + 1], h[j + 2])) as [number, number, number];
         const p = [0, 1, 2].map(i => h[12 + i] + h[4 + i] / n[1] * .075 + h[8 + i] / n[2] * .04) as [number, number, number];
         k.position.set(...[0, 1, 2].map(i => p[i]! + (-h[i] / n[0] * weg[0] + h[4 + i] / n[1] * weg[1] + h[8 + i] / n[2] * weg[2]) / l * ab)); k.lookAt(...p); k.updateMatrixWorld(true); k.fov = fov; k.updateProjectionMatrix(); w.__eng = true; return;
+      }
+      if (w.__blick.beide) { // Quer auf die Mitte zwischen zwei Köpfen, damit beide im Bild sind (D1232).
+        const [m, h] = w.__blick.beide.map((n: string) => w.__figur(n).getObjectByName('Head').matrixWorld.elements), q = [h[14] - m[14], m[12] - h[12]], l = Math.hypot(q[0], q[1]) || 1, p = [12, 13, 14].map(i => (m[i] + h[i]) / 2) as [number, number, number];
+        k.position.set(p[0] + q[0] / l * w.__blick.ab, p[1] + .1, p[2] + q[1] / l * w.__blick.ab); k.lookAt(...p); k.updateMatrixWorld(true); w.__kopfabstand = Math.hypot(m[12] - h[12], m[13] - h[13], m[14] - h[14]); return;
       }
       const e = w.__figur(w.__blick.wer).matrixWorld.elements, { weg, hoch, ab, fest } = w.__blick, l = Math.hypot(...weg as number[]), a = (w.__blick.lage ??= fest ? [...e] : null) ?? e, p = [a[12], a[13] + hoch, a[14]];
       k.position.set(...[0, 1, 2].map(i => p[i] + (a[i] * weg[0] + a[4 + i] * weg[1] - a[8 + i] * weg[2]) / l * ab)); k.lookAt(p[0], p[1], p[2]); k.updateMatrixWorld(true); if (w.__blick.fov) { k.fov = w.__blick.fov; k.updateProjectionMatrix(); w.__eng = true; }
@@ -426,7 +430,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
   /** D1228: Kopfdrehung je Figur als Film, die Kamera halb schräg: Haar gegen Hals und Kragen in Bewegung. */
   async haarfilm() {
     const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForFunction((l: string[]) => l.every(n => n === 'held' || (window as any).__figur(n)?.getObjectByName('Nahfigur')?.visible), WER, { timeout: 40_000 }); await s.waitForTimeout(3000);
-    for (const wer of WER) { await freiInDerSonne(s, 20, wer); await s.evaluate(() => { Object.assign((window as any).__starr, { ab: performance.now(), dreh: (t: number) => 55 * Math.sin(t * 1.4) }); }); await blicke(s, { wer, weg: [.45, .06, 1], hoch: wer === 'alte' ? 1.52 : 1.58, ab: 1.5, fov: 22, fest: true }); await s.waitForTimeout(300); await film(s, 'kopfdrehung-' + wer, 6); }
+    for (const wer of WER) { await freiInDerSonne(s, 20, wer); await s.evaluate(() => { Object.assign((window as any).__starr, { ab: performance.now(), dreh: (t: number) => 55 * Math.sin(t * 1.4) }); }); await blicke(s, { wer, kopf: true, weg: [.45, .06, 1], ab: 1.5, fov: 22, fest: true }); await s.waitForTimeout(300); await film(s, 'kopfdrehung-' + wer, 6); }
     await b.close();
   },
   /** D1226: siehe Kopf der Datei. */
@@ -542,13 +546,17 @@ const FAELLE: Record<string, () => Promise<void>> = {
   },
   /** D1230: Bildzeit der Einzelsträhnen ohne Bildschirmtakt: im selben Spiel abwechselnd mit und ohne ihr Netz, je Abstand sechs Blöcke. Braucht `--mehr=straehnen=1`. */
   async straehnenzeit() {
-    const b = await starte(true), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await s.waitForFunction(() => { let n = 0; (window as any).__szene.traverse((o: any) => { if (o.name === 'Straehnen') n++; }); return n; }, undefined, { timeout: 40_000 }); await s.waitForTimeout(4000);
-    for (const [name, blick] of [['Spielkamera', null], ['1,5 m', { wer: 'held', weg: [.3, .15, -1], hoch: 1.6, ab: 1.5 }], ['0,6 m', { wer: 'held', weg: [.3, .15, -1], hoch: 1.62, ab: .6 }]] as const) {
+    const b = await starte(true), wolf = meter(STUECK.wolf.bach.ort); let s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s);
+    // Die Brachgängerin steht wie im Gespräch 1,3 m vor der Magd, beide Köpfe sind im Bild (D1232).
+    const [x, z] = await s.evaluate(() => { const e = (window as any).__figur('magd').matrixWorld.elements; return [e[12] + e[8] * -1.3, e[14] + e[10] * -1.3]; }) as [number, number]; await s.context().close();
+    s = await lade(b, amBach([x - wolf[0], z - wolf[1]]), false, '&stimmung=klartag'); await warteNah(s); await s.waitForFunction(() => { let n = 0; (window as any).__figur('magd').traverse((o: any) => { if (o.name === 'Straehnen') n++; }); return n; }, undefined, { timeout: 40_000 }); await s.waitForTimeout(3000);
+    for (const [name, blick] of [['Spielkamera', null], ['beide Köpfe 1,6 m', { beide: ['magd', 'held'], ab: 1.6 }], ['beide Köpfe 1,2 m', { beide: ['magd', 'held'], ab: 1.2 }], ['Magd 0,6 m', { wer: 'magd', weg: [.4, .05, 1], hoch: 1.56, ab: .6 }]] as const) {
       await blicke(s, blick); await s.waitForTimeout(700);
-      const r = await s.evaluate(async () => { const w = window as any, netze: any[] = [], t: Record<string, number[]> = { mit: [], ohne: [] }; w.__szene.traverse((o: any) => { if (o.name === 'Straehnen') netze.push(o.parent); });
+      const r = await s.evaluate(async () => { const w = window as any, netze: any[] = [], t: Record<string, number[]> = { mit: [], ohne: [] }; w.__szene.traverse((o: any) => { if (o.name === 'Straehnen') netze.push(o); });
+        const gezeichnet = new Set<any>(); for (const n of netze) { const alt = n.onBeforeRender; n.onBeforeRender = (...a: any[]) => { gezeichnet.add(n); alt.apply(n, a); }; n.userData.alt = alt; }
         for (const art of ['mit', 'ohne', 'ohne', 'mit', 'mit', 'ohne']) { for (const n of netze) n.visible = art === 'mit'; await new Promise<void>(ok => { let v = 0, i = 0; const f = (n: number) => { if (i++ > 15) t[art]!.push(n - v); v = n; if (i < 170) requestAnimationFrame(f); else ok(); }; requestAnimationFrame(f); }); }
-        let d = 0; for (const n of netze) { n.visible = true; const c = n.children[0].geometry.drawRange.count; if (Number.isFinite(c)) d = c / 3; } const q = (l: number[], p: number) => +l.sort((x, y) => x - y)[Math.floor(l.length * p)]!.toFixed(2); return { mit: [q(t.mit!, .5), q(t.mit!, .95)], ohne: [q(t.ohne!, .5), q(t.ohne!, .95)], dreiecke: d }; });
-      melde('Bildzeit Strähnen', name, 'mit', r.mit, 'ohne', r.ohne, 'ms (Median, 95 %)', r.dreiecke, 'Dreiecke');
+        for (const n of netze) { n.visible = true; n.onBeforeRender = n.userData.alt; } const q = (l: number[], p: number) => +l.sort((x, y) => x - y)[Math.floor(l.length * p)]!.toFixed(2); return { mit: [q(t.mit!, .5), q(t.mit!, .95)], ohne: [q(t.ohne!, .5), q(t.ohne!, .95)], dreiecke: [...gezeichnet].map(n => n.geometry.drawRange.count / 3) }; });
+      melde('Bildzeit Strähnen', name, 'mit', r.mit, 'ohne', r.ohne, 'ms (Median, 95 %)', r.dreiecke, 'Dreiecke je Figur', 'Kopfabstand', await s.evaluate(() => +((window as any).__kopfabstand ?? 0).toFixed(2))); await s.screenshot({ path: `${ziel}/zeit-${name.replace(/[^a-z0-9]+/gi, '-')}.png` });
     }
     await b.close();
   },

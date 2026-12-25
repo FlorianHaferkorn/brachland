@@ -1,8 +1,8 @@
 /**
- * D1230: Einzelne Haarsträhnen über den Haarkarten der Brachgängerin. Die Karten bleiben als dichte Unterlage, die Strähnen
+ * D1230: Einzelne Haarsträhnen über den Haarkarten der Brachgängerin, seit D1232 auch der Magd. Die Karten bleiben als dichte Unterlage, die Strähnen
  * nehmen ihnen das Kappenhafte: feiner Auslauf an Ansatz, Ohr und Nacken, überkreuzte Strähnen, abstehendes Haar, gewickelter Knoten.
  *
- *   HAARBAHNEN=<bahnen.json> … node tools/heldfein.mjs <weg.glb>     schreibt die Bahnen der Karten
+ *   FIGUR=<figur> HAARBAHNEN=<bahnen.json> … node tools/heldfein.mjs <weg.glb>     schreibt die Bahnen der Karten
  *   node tools/haarstraehnen.mjs <bahnen.json> <feines modell.glb> <ziel.bin>
  *
  * Reines Node, fester Saatwert. Format siehe `src/spieler/straehnen.ts`.
@@ -23,25 +23,33 @@ const { haut, linie } = kopfhaut(daten.kopf, daten.grund, art), kn = [0, 0, 0]; 
 
 // ---- Hülle der Karten je Richtung: Was darunter liegt, sähe niemand.
 await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), glb = await io.read(modell), haar = glb.getRoot().listMeshes().find(m => m.getName() === 'Haar_Long' || m.listPrimitives()[0].getAttribute('_STRICH')).listPrimitives()[0];
-const NA = 180, NE = 90, H = new Float32Array(NA * NE), P = haar.getAttribute('POSITION'), J = haar.getIndices().getArray();
+/** `heldfein.mjs` staucht nach dem Haarbau den Hals und schiebt Kopf und Haar nach unten. Gerechnet wird hier im Raum davor, geschrieben im Raum danach. */
+const [HALS, VON, BIS] = daten.hals, runter = p => [p[0], p[1] - (Math.abs(p[0]) > .14 ? 0 : HALS * weich(VON, BIS, p[1])), p[2]], hoch = p => { let y = p[1]; for (let i = 0; i < 24; i++) y += p[1] - runter([p[0], y, p[2]])[1]; return [p[0], y, p[2]]; };
+const roh = haar.getAttribute('POSITION'), orte = Array.from({ length: roh.getCount() }, (_, i) => hoch(roh.getElement(i, []))), P = { getElement: i => orte[i], getCount: () => orte.length };
+const NA = 180, NE = 90, H = new Float32Array(NA * NE), J = haar.getIndices().getArray();
 const trage = p => { const d = sub(p, MITTE), r = lang(d); if (lang(sub(p, kn)) < .042) return; const a = Math.floor((azimut(p) + 180) / 2) % NA, e = Math.floor((Math.asin(d[1] / r) / G + 90) / 2); H[e * NA + a] = Math.max(H[e * NA + a], r); };
 for (let i = 0; i < J.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => P.getElement(J[i + k], [])); for (let u = 0; u <= 4; u++) for (let v = 0; v + u <= 4; v++) trage([0, 1, 2].map(k => a[k] + (b[k] - a[k]) * u / 4 + (c[k] - a[k]) * v / 4)); }
 const huelle = p => { const a = Math.floor((azimut(p) + 180) / 2) % NA, e = Math.floor((hoehe(p) + 90) / 2); let s = 0, n = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const v = H[Math.min(NE - 1, Math.max(0, e + y)) * NA + (a + x + NA) % NA]; if (v) { s += v; n++; } } return n ? s / n : 0; };
 /** Mittlere Helligkeit des Strähnenbilds, wo es deckt: Strähnen und Karten sollen im Mittel gleich hell sein. */
-const bild = await sharp(Buffer.from(haar.getMaterial().getBaseColorTexture().getImage())).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); let summe = 0, zahl = 0;
-for (let i = 0; i < bild.data.length; i += 4 * 7) if (i / 4 % bild.info.width < bild.info.width * .7 && bild.data[i + 3] > 128) { summe += (bild.data[i + 1] / 255) ** 2.2; zahl++; } const MITTEL = summe / zahl;
+const bild = await sharp(Buffer.from(haar.getMaterial().getBaseColorTexture().getImage())).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); 
+/** Je Feld des Strähnenbilds: 2, 4 und 6 sind im geteilten Bild die ergrauten Gegenstücke von 0, 3 und 5 (`ergraut` in `haarfoto.mjs`). */
+const klasse = felder => { const s = [0, 0, 0]; let n = 0; for (let i = 0; i < bild.data.length; i += 4 * 7) if (bild.data[i + 3] > 128 && felder.includes(Math.floor(i / 4 % bild.info.width / bild.info.width * 8))) { for (let k = 0; k < 3; k++) s[k] += (bild.data[i + k] / 255) ** 2.2; n++; } return s.map(v => v / n); };
+const DUNKEL = klasse([0, 1, 3, 5]), GEMISCHT = klasse([2, 4, 6]), WEISSANTEIL = .3, WEISS = GEMISCHT.map((v, k) => Math.max(DUNKEL[k], (v - (1 - WEISSANTEIL) * DUNKEL[k]) / WEISSANTEIL)), MITTEL = DUNKEL[1];
 /** Mittlere Eckfarbe der Karten: `heldfein.mjs` gleicht mit ihr das Strähnenbild an die Haarfarbe an, ohne sie standen die Strähnen rot da. */
 const ECKE = [0, 0, 0]; { const c = haar.getAttribute('COLOR_0'), n = c.getCount(); for (let i = 0; i < n; i++) c.getElement(i, []).slice(0, 3).forEach((v, k) => { ECKE[k] += v / n; }); }
+/** Die Eckfarbe enthält den Farbstich des Fotos schon einmal. Aus der Farbe je Stelle bleibt deshalb nur die Abweichung vom Mittel. */
+const STICH = [0, 0, 0]; { let n = 0; for (const b of daten.bahnen) for (const f of b.f ?? []) { n++; f.forEach((v, k) => { STICH[k] += v; }); } STICH.forEach((v, k) => { STICH[k] = n ? v / n : 1; }); }
 
 // ---- Strähnen
 const aus = [], zaehler = {};
 /** Bahn gleichmässig auf `n` Punkte zwischen `s0` und `s1` bringen (Catmull-Rom). */
 const teile = (b, n, s0 = 0, s1 = 1) => Array.from({ length: n }, (_, i) => { const x = (s0 + (s1 - s0) * i / (n - 1)) * (b.length - 1), k = Math.min(b.length - 2, Math.floor(x)), t = x - k, q = j => b[Math.min(b.length - 1, Math.max(0, k + j))];
   return [0, 1, 2].map(c => { const [a, d, e, f] = [q(-1)[c], q(0)[c], q(1)[c], q(2)[c]]; return .5 * (2 * d + (e - a) * t + (2 * a - 5 * d + 4 * e - f) * t * t + (3 * d - a - 3 * e + f) * t ** 3); }); });
-const lege = (name, p, r, ton, f = [1, 1, 1]) => { for (let q = 0; q < 1; q++) for (let j = 1; j < p.length - 1; j++) p[j] = p[j].map((v, c) => .5 * v + .25 * (p[j - 1][c] + p[j + 1][c])); aus.push({ p, r, f: f.map((v, k) => v * ton * ECKE[k] * 1.12) }); zaehler[name] = (zaehler[name] ?? 0) + 1; };
+const lege = (name, p, r, ton, f) => { for (let q = 0; q < 1; q++) for (let j = 1; j < p.length - 1; j++) p[j] = p[j].map((v, c) => .5 * v + .25 * (p[j - 1][c] + p[j + 1][c])); aus.push({ p: p.map(runter), r, f: f.map((v, k) => v * STICH[1] / STICH[k] * ton * ECKE[k] * 1.12 * f.haar[k]) }); zaehler[name] = (zaehler[name] ?? 0) + 1; };
 const wahl = (liste, mass) => { let s = 0; const s0 = liste.map(b => s += mass(b)); return () => { const x = zufall() * s; let a = 0, b = s0.length - 1; while (a < b) { const m = a + b >> 1; if (s0[m] < x) a = m + 1; else b = m; } return liste[a]; }; };
 const bahnlaenge = b => { let l = 0; for (let i = 1; i < b.p.length; i++) l += lang(sub(b.p[i], b.p[i - 1])); return l; };
-const farbe = (b, s) => b.f ? b.f[Math.round(s * (b.f.length - 1))] : [1, 1, 1];
+/** Farbe an der Stelle `s`; `haar` = Farbe dieses einen Haars gegen das Mittel: In einer ergrauten Karte sind einzelne Haare weiss, die übrigen dunkel. */
+const farbe = (b, s, anteil = WEISSANTEIL) => { const f = [...(b.f ? b.f[Math.round(s * (b.f.length - 1))] : [1, 1, 1])], h = b.grau && zufall() < anteil ? WEISS : DUNKEL; f.haar = h.map(v => v / MITTEL); return f; };
 /** Helligkeit je Haar: Die meisten liegen dicht beieinander, wenige sind deutlich heller oder dunkler. */
 const tonwert = () => MITTEL * Math.max(.35, 1 + .38 * glocke() + (zufall() < .08 ? .5 : 0));
 /** Eine Strähne in der Karte `b`: seitlich versetzt, wandert leicht zur Nachbarin, liegt knapp über der Hülle. */
@@ -51,6 +59,8 @@ const inKarte = (b, n, s0, s1, { heb = .0007, breit = 1.15, quer = .5, drauf = t
     if (drauf && lang(sub(x, kn)) > .046) { const dick = huelle(x) - lang(sub(x, MITTE)); if (dick > 0 && dick < .009) r = dick; }
     return plus(x, d, r + h0 + wh * .6 * Math.cos(ph + wl * u) + ab * u ** 1.6); });
 };
+/** So viele Strähnenpunkte sollen in 5 Grad um eine Stelle des Oberkopfs liegen, je Figur (`dicht` in `menschkopf.mjs`, 0 = nicht auffüllen). */
+const SOLL = art.dicht ?? 0;
 const art_ = n => daten.bahnen.filter(b => b.art === n), zug = art_('Zug').filter(b => b.p.length > 5), ansatz = art_('Ansatz'), alle = [...zug, ...ansatz];
 const DICHTE = +(process.env.DICHTE ?? 1), mal = (n, tu) => { for (let i = 0; i < n * DICHTE; i++) tu(i); };
 // Deckhaar: folgt den Karten bis in den Knoten, beginnt und endet an verschiedenen Stellen.
@@ -70,10 +80,16 @@ const wickel = art_('Knoten'); mal(1100, i => { const b = wickel[i % wickel.leng
 for (const b of art_('Locken')) mal(9, () => lege('Locken', inKarte(b, 14, .05 * zufall(), .6 + .4 * zufall(), { heb: .002, breit: 1.2, quer: 1.6, drauf: false, ab: um(.004) }), .00006 + .00004 * zufall(), tonwert(), farbe(b, .3)));
 for (const b of art_('Nacken')) mal(24, () => lege('Nacken', inKarte(b, 7, .1 * zufall(), .55 + .45 * zufall(), { heb: .0012, breit: 1.5, quer: 1.2, drauf: false }), .00005 + .00004 * zufall(), tonwert() * .9, farbe(b, .3)));
 // Abstehendes Haar: hebt sich flach aus dem Deckhaar und bricht den Umriss.
-mal(560, i => { const b = wz(), s0 = .02 + .7 * zufall(), l = .03 + .08 * zufall() ** 1.5, s1 = Math.min(1, s0 + l / bahnlaenge(b)); lege('Flug', inKarte(b, 10, s0, s1, { heb: .001, quer: 2.5, ab: .0015 + .009 * zufall() ** 2.2 }), .00005 + .00003 * zufall(), tonwert() * 1.1, farbe(b, s0)); });
+// Ergrautes Haar ist gröber und störrischer: Dort steht mehr ab, und jedes zweite abstehende Haar ist grau (Foto der Magd).
+const GRAU = art.grau ?? 0, WILD = GRAU ? 1 : 0; mal(560 + 640 * WILD, i => { const b = wz(), s0 = .02 + .7 * zufall(), l = .03 + .08 * zufall() ** 1.5, s1 = Math.min(1, s0 + l / bahnlaenge(b)); lege('Flug', inKarte(b, 10, s0, s1, { heb: .001, quer: 2.5, ab: .0015 + (.009 + .009 * WILD) * zufall() ** 2.2 }), .00005 + .00003 * zufall(), tonwert() * 1.1, farbe(WILD ? { f: b.f, grau: true } : b, s0, .5)); });
 // Feine lose Haare an Schläfe, Ohr und Hals: hängen, folgen der Haut mit etwas Luft und schwingen aus. Im Foto stehen sie einzeln, nicht als Locke.
-mal(90, i => { const seite = i % 2 ? 1 : -1, az = seite * (98 + 60 * zufall()), d0 = richtung(az, linie(az) + 1 + 4 * zufall()), w = plus(MITTE, d0, haut(d0) + .001), a = eins([d0[0], 0, d0[2]]), t = [a[2], 0, -a[0]], l = .025 + .06 * zufall(), ph = 6.28 * zufall(), wl = 2 + 4 * zufall(), wh = .001 + .003 * zufall(), sch = um(.014), ab = .002 + .007 * zufall();
-  lege('Lose', Array.from({ length: 12 }, (_, j) => { const u = j / 11; let p = plus(plus(plus(w, [0, -1, 0], l * u), a, ab * Math.sin(1.57 * u) + wh * u * Math.cos(ph + wl * u)), t, sch * u * u + wh * u * Math.sin(ph + wl * u)); const d = eins(sub(p, MITTE)), f = haut(d) + .0015 - lang(sub(p, MITTE)); if (f > 0 && p[1] > 1.56) p = plus(p, d, f); return p; }), .00005 + .00003 * zufall(), tonwert() * 1.1); });
+mal(90 + 150 * WILD, i => { const seite = i % 2 ? 1 : -1, az = seite * (98 + 60 * zufall()), d0 = richtung(az, linie(az) + 1 + 4 * zufall()), w = plus(MITTE, d0, haut(d0) + .001), a = eins([d0[0], 0, d0[2]]), t = [a[2], 0, -a[0]], l = .025 + .06 * zufall(), ph = 6.28 * zufall(), wl = 2 + 4 * zufall(), wh = .001 + .003 * zufall(), sch = um(.014), ab = .002 + .007 * zufall();
+  lege('Lose', Array.from({ length: 12 }, (_, j) => { const u = j / 11; let p = plus(plus(plus(w, [0, -1, 0], l * u), a, ab * Math.sin(1.57 * u) + wh * u * Math.cos(ph + wl * u)), t, sch * u * u + wh * u * Math.sin(ph + wl * u)); const d = eins(sub(p, MITTE)), f = haut(d) + .0015 - lang(sub(p, MITTE)); if (f > 0 && p[1] > 1.56) p = plus(p, d, f); return p; }), .00005 + .00003 * zufall(), tonwert() * 1.1, farbe({ grau: zufall() < art.grau }, 0)); });
+
+// Dünne Stellen: Wo kaum Bahnen laufen, deckten bisher die Einzelhaar-Karten, die gleich ausgeblendet werden. Dort laufen Strähnen entlang dieser Karten (D1232, Kerbe über der Schläfe der Magd).
+if (SOLL) { const netz = aus.flatMap(a => a.p).map(p => eins(sub(hoch(p), MITTE))), COS = Math.cos(5 * Math.PI / 180), nahe = d => netz.reduce((s, e) => s + (e[0] * d[0] + e[1] * d[1] + e[2] * d[2] > COS), 0);
+  for (const b of [...art_('Flaum'), ...zug]) { const m = b.p[b.p.length >> 1], az = azimut(m), el = hoehe(m); if (el < 25 || el > 65 || el - linie(az) < 6) continue; const n = nahe(eins(sub(m, MITTE))), fehlt = Math.max(0, SOLL - n) / SOLL;
+    if (fehlt) mal(Math.round(26 * fehlt), () => { const s0 = .3 * zufall(); lege('Lücke', inKarte(b, 11, s0, Math.min(1, s0 + .6 + .3 * zufall()), { heb: .0008, breit: 1.8, quer: 1.2 }), .00008 + .00005 * zufall(), tonwert() * .9 * (b.ton ?? .74) / .74, farbe(b, s0)); }); } }
 
 // ---- Karten, die den Strähnen weichen: Einzelhaare auf Karten (Muster 5 und 6) ganz, um das Ohr laufen die übrigen zur Haarlinie aus. Ein Byte je Ecke des Haarnetzes.
 const U = haar.getAttribute('TEXCOORD_0'), DECK = Uint8Array.from({ length: P.getCount() }, (_, i) => { const u = U.getElement(i, [])[0] * 8, p = P.getElement(i, []), az = azimut(p), a = Math.abs(az); if (u > 5 && u < 7) return 0; if (lang(sub(p, kn)) < .045) return 255; const ohr = weich(52, 66, a) * weich(178, 166, a); return Math.round(255 * (1 - ohr * (1 - weich(.5, 8, hoehe(p) - linie(az))))); });

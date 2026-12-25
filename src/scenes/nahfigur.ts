@@ -15,6 +15,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { bindeAnSkelett, legeGestaltAn, nutzeSchattenhuelle, type HeldWahl } from '../spieler/held.js';
 import { bereiteLagen, lagenbilder } from '../spieler/lagenstoff.js';
 import { bereiteBild, uebersetze, zeichenziel } from './vorladen.js';
+import { straehnenBereit } from '../spieler/straehnen.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { begrenzeFigur, FIGURGRENZE_AN } from '../world/figurgrenze.js';
 
@@ -110,6 +111,8 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
           const warte = async () => { await naechstesBild(); return lebt(); };
           if (!await bereiteLagen(fein, warte)) return;
           legeGestaltAn(fein, wahl);
+          await straehnenBereit(); // D1232: nur mit `?straehnen=1`, sonst sofort
+          if (!lebt()) return;
           fein.traverse(o => { o.castShadow = false; if (o.name === 'Schattenhuelle') o.visible = false; });
           fein.name = 'Nahfigur';
           // Hinter der Kamera nicht zeichnen (D735): Die Grenze der leichten Figur gilt nur für deren Netze.

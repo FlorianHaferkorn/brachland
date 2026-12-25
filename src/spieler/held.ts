@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { legeGesichtsformAn, type Gesichtsprofil } from './bewohnergesicht.js';
 import { saumRadius } from './kleiderfall.js';
 import { useSyncExternalStore } from 'react';
-import { legeStraehnen, STRAEHNEN_AN } from './straehnen.js';
+import { legeStraehnen, STRAEHNEN_AN, STRAEHNEN_DATEI } from './straehnen.js';
 
 export type Geschlecht = 'm' | 'w' | 'n';
 export type Koerper = 'm' | 'w';
@@ -643,7 +643,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
   const raeume = new Map<THREE.Object3D, { welt: THREE.Matrix4; invers: THREE.Matrix4 }>();
   obj.traverse(o => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
+    if (!m.isMesh || m.name === 'Straehnen') return; // eigenes Material, siehe `straehnen.ts`
     if (m instanceof THREE.SkinnedMesh) {
       legeGesichtsformAn(m, w.gesichtsprofil);
       teileKnochenpalette(m, skelette);
@@ -659,7 +659,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
     if (n.startsWith('Haar_')) {
       const art = n.slice(5);
       m.visible = art === 'Beard' ? w.bart : art === w.haar;
-      if (STRAEHNEN_AN && HELDFEIN && art === 'Long' && !w.eigen && w.koerper === 'w' && w.kleid === 'waldlaeufer' && m instanceof THREE.SkinnedMesh) legeStraehnen(m, haar.clone().multiplyScalar(4.3), m.visible, STRICHGLANZ);
+      if (STRAEHNEN_AN && HELDFEIN && art === 'Long' && m instanceof THREE.SkinnedMesh) { const datei = STRAEHNEN_DATEI[w.eigen ?? `${w.koerper}-${w.kleid}`]; if (datei) legeStraehnen(m, haar.clone().multiplyScalar(4.3), STRICHGLANZ, datei); }
     }
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
       const mn = mat.name;
