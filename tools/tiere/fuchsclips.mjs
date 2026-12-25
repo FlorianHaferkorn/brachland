@@ -95,8 +95,8 @@ export function schreibeGang(d, [ruheclip, ruhezeit, vorschub], bilder = { Schri
     for (let i = 1; i <= 5; i++) { P.drehe('Lunte' + i, Y, (trab ? .05 : .075) * Math.cos(T * (p - .12 - i * .09))); P.drehe('Lunte' + i, X, (trab ? .03 : .014) * Math.cos(2 * T * (p - .2 - i * .06))); }
     bein.forEach((b, i) => {
       const f = F[i], ziel = V(b.seite * G.spur, b.fuss.y + f.y, becken.z + G.mitte[b.vorn ? 0 : 1] + f.z);
-      // Das Schulterblatt schwingt mit der Pfote und gleitet im Vorgreifen an der Rippenwand nach vorn unten; es trägt gut ein Drittel der Schrittweite.
-      if (b.vorn) { const n = 'Schulterblatt' + b.s, vor = klemme(-f.z / .15, -1, 1); P.drehe(n, X, vor * (vor > 0 ? .28 : .34)); P.lege(n, P.ort(n).add(V(0, -.026 * Math.max(0, vor) ** 2, -(vor > 0 ? .036 : .026) * vor))); }
+      // Das Schulterblatt schwingt mit der Pfote und gleitet im Vorgreifen an der Rippenwand nach vorn unten; es trägt gut ein Drittel der Schrittweite. D991: Es dreht im Schritt um 42°, deshalb muss der Rumpf für den weiten Griff nicht mehr sinken.
+      if (b.vorn) { const n = 'Schulterblatt' + b.s, vor = klemme(-f.z / .15, -1, 1); P.drehe(n, X, vor * (vor > 0 ? .40 : .34)); P.lege(n, P.ort(n).add(V(0, -.030 * Math.max(0, vor) ** 2, -(vor > 0 ? .045 : .026) * vor))); }
       const r = setzeBein(P, b, ziel, Q().setFromAxisAngle(X, f.kipp - f.z * .5)); if (f.steht) rest = Math.max(rest, r); else if (b.vorn && !trab) greif = Math.max(greif, r - .005);
       P.stelleLage(b.n[3], Q().setFromAxisAngle(X, f.zeh).multiply(b.zehLage));
     });

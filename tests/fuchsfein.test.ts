@@ -1,12 +1,13 @@
 /**
- * D980–D988: Spürfuchs als Marionette (`?tierfein=1`) am Zielbild g150-spuerfuchs-studie-06. Geprüft wird das verformte Netz in der Schritthaltung
+ * D980–D991: Spürfuchs als Marionette (`?tierfein=1`) am Zielbild g150-spuerfuchs-studie-06. Geprüft wird das verformte Netz in der Schritthaltung
  * des Bilds und der Gang über der Welt. Am Stand D840 scheitert jeder Teil. Gegenprobe: `env spuerfuchs-marionette=<alte.glb> npx tsx tests/fuchsfein.test.ts`.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AnimationMixer, Quaternion, Vector3, type Bone, type SkinnedMesh } from 'three';
+import { AnimationMixer, Quaternion, Skeleton, Vector3, type Bone, type SkinnedMesh } from 'three';
 import { lade } from './tierlader.js';
 import { FUCHSMASS, baueSpuerfuchsBewegung } from '../src/world/spuerfuchs-bewegung.js';
+import { baueFuchs } from '../src/scenes/Marionette.js';
 
 const modell = await lade('spuerfuchs-marionette'), v = new Vector3();
 const gelenk = (n: string) => { const o = modell.scene.getObjectByName(n.replace('.', '')); assert(o, `Gelenk ${n}`); return o as Bone; };
@@ -82,9 +83,11 @@ test('Das Rot der Lunte ist gebrochen wie im Zielbild', () => {
   const mitte = rot[rot.length >> 1]; assert(mitte > 1.7 && mitte < 2.8, `Rot zu Grün ${mitte.toFixed(2)}, im Zielbild rund 2,2`);
 });
 
-test('Der ferne Vorderlauf greift im Schritt vor die Schulter bis unter die Nase', () => {
-  let weit = -1; const kopf = new Vector3(); for (let t = 0; t < .9; t += .015) { stelle('Schritt', t); gelenk('Kopf').getWorldPosition(kopf); const p = gelenk('Vorderzehen.R').getWorldPosition(new Vector3()); if (p.y < .05) weit = Math.max(weit, kopf.z - p.z); }
+test('Der ferne Vorderlauf greift im Schritt vor die Schulter bis unter die Nase', t => {
+  let weit = -1, hoch = 0; const kopf = new Vector3(); for (let z = 0; z < .9; z += .015) { stelle('Schritt', z); gelenk('Kopf').getWorldPosition(kopf); const p = gelenk('Vorderzehen.R').getWorldPosition(new Vector3()); if (p.y < .05 && kopf.z - p.z > weit) { weit = kopf.z - p.z; hoch = gelenk('Becken').getWorldPosition(new Vector3()).y; } }
+  t.diagnostic(`Zehengelenk ${(weit * 100).toFixed(1)} cm vor dem Kopfgelenk, Becken dabei ${(hoch * 100).toFixed(1)} cm hoch`);
   assert(weit > .025, `Zehengelenk ${(weit * 100).toFixed(1)} cm vor dem Kopfgelenk, im Bild 3 bis 4`);
+  assert(hoch > .271, `Becken ${(hoch * 100).toFixed(1)} cm hoch: Der Griff kommt aus der Schulter, nicht aus dem Absenken (D991)`);
 });
 
 test('Nichts am Fuchs leuchtet von selbst: Die Tropfen sind Bernstein, keine zweite Signalfarbe', () => {
@@ -99,17 +102,41 @@ test('Jede Pfote trägt Krallen vor den Zehen', () => {
   for (const n of ['Vorderzehen', 'Hinterzehen']) for (const s of ['L', 'R']) { const k = geflecht.filter(e => e.g === n + s); assert(k.length >= 40, `${n}.${s}: ${k.length} Ecken an Krallen`); }
 });
 
-test('Das letzte Drittel der Lunte ist weiss', () => {
+test('Das letzte Drittel der Lunte ist weiss', t => {
   stelle('Halt', .5); const m = modell.scene.getObjectByName('Haare') as SkinnedMesh, { color, skinIndex, skinWeight } = m.geometry.attributes, achse = [1, 2, 3, 4, 5].map(i => gelenk('Lunte' + i).getWorldPosition(new Vector3()));
   /** Ort entlang der Rute in Metern ab dem Ansatz. */
   const laengs = (p: Vector3) => { let best = 9, ort = 0, bis = 0; for (let i = 0; i < 4; i++) { const e = achse[i + 1].clone().sub(achse[i]), l = e.length(), t = Math.max(0, i === 3 ? p.clone().sub(achse[i]).dot(e) / (l * l) : Math.min(1, p.clone().sub(achse[i]).dot(e) / (l * l))), d = p.distanceTo(achse[i].clone().addScaledVector(e, t)); if (d < best) { best = d; ort = bis + t * l; } bis += l; } return ort; };
   const haar = ecken('Haare').flatMap((e, i) => (/^Lunte/.test(e.g) && skinWeight.getX(i) > .5 && skinIndex.getX(i) >= 0 ? [{ l: laengs(e.p), weiss: color.getX(i) > .25 && color.getX(i) / color.getY(i) < 1.4 }] : [])), ende = Math.max(...haar.map(h => h.l));
-  let ab = 1; for (let t = 1; t > .3; t -= .05) { const teil = haar.filter(h => h.l <= t * ende && h.l > (t - .05) * ende); if (teil.length > 5 && teil.filter(h => h.weiss).length < teil.length / 2) break; ab = t - .05; }
+  let ab = 1; for (let q = 1; q > .3; q -= .05) { const teil = haar.filter(h => h.l <= q * ende && h.l > (q - .05) * ende); if (teil.length > 5 && teil.filter(h => h.weiss).length < teil.length / 2) break; ab = q - .05; }
+  t.diagnostic(`Weiss ab ${(ab * 100).toFixed(0)} % der Länge`);
   assert(ab < .675, `Weiss ab ${(ab * 100).toFixed(0)} % der Länge, im Bild ab 61 %`);
 });
 
-test('Die Hüte an der Schulter zeigen ihre Lamellen zur Seite', () => {
+test('Die Hüte an der Schulter zeigen ihre Lamellen zur Seite', t => {
   stelle('Halt', .5); const m = modell.scene.getObjectByName('Geflecht') as SkinnedMesh, { uv, normal } = m.geometry.attributes, becken = gelenk('Becken').getWorldPosition(new Vector3()); let summe = 0, zahl = 0;
   ecken('Geflecht').forEach((e, i) => { const z = e.p.z - becken.z; if (uv.getY(i) > .755 && e.p.x < -.03 && z < -.24 && z > -.46 && e.p.y > .20 && e.p.y < .44) { summe -= normal.getX(i) / Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)); zahl++; } });
+  t.diagnostic(`${zahl} Lamellenecken, im Mittel ${(100 * summe / Math.max(1, zahl)).toFixed(1)} % zur Seite`);
   assert(zahl > 60, `${zahl} Lamellenecken`); assert(summe / zahl > .25, `Lamellen zeigen zu ${(100 * summe / zahl).toFixed(0)} % zur Seite`);
+});
+
+test('Nur Fell und Haar tragen das Streulicht, Geflecht nicht', () => {
+  const an: string[] = []; modell.scene.traverse(o => { const m = (o as SkinnedMesh).material as { name: string; userData: { streulicht?: number[] } } | undefined; if (m?.userData.streulicht) { assert.equal(m.userData.streulicht.length, 2); an.push(m.name); } });
+  assert.deepEqual([...new Set(an)].sort(), ['Fell', 'Fell_fern', 'Haare']);
+});
+
+test('Alle Netze einer Bindung teilen ein Skelett, auch nach Ab- und Neuaufbau', () => {
+  const bindungen = new Set<Skeleton>(); modell.scene.traverse(o => { if ((o as SkinnedMesh).isSkinnedMesh) bindungen.add((o as SkinnedMesh).skeleton); });
+  const frei = new Map<Skeleton, number>(), dispose = Skeleton.prototype.dispose; Skeleton.prototype.dispose = function () { frei.set(this, (frei.get(this) ?? 0) + 1); dispose.call(this); };
+  const orte: number[][] = [];
+  try {
+    for (let lauf = 0; lauf < 2; lauf++) {
+      const pose = baueFuchs(modell, () => 0), netze: SkinnedMesh[] = []; pose.objekt.traverse(o => { if ((o as SkinnedMesh).isSkinnedMesh) netze.push(o as SkinnedMesh); });
+      const skelette = new Set(netze.map(n => n.skeleton)), eins = netze[0]!.skeleton; assert(netze.length >= 5, `${netze.length} Netze`); assert.equal(skelette.size, bindungen.size, 'Jedes weitere Skelett lädt seine Knochentextur einzeln hoch');
+      assert(netze.filter(n => n.name === 'Haare').every(n => n.renderOrder < 0), 'Haarkarten zuerst');
+      for (let i = 0; i < 40; i++) pose.zeichne({ x: 0, y: 0, z: -.5 * i / 60, kurs: 0, tempo: 1, gang: 1 }, 1 / 60);
+      pose.objekt.updateMatrixWorld(true); eins.update(); eins.computeBoneTexture(); let weg = 0; pose.objekt.traverse(o => { if ((o as SkinnedMesh).name === 'Fell') { const m = o as SkinnedMesh, a = m.geometry.attributes.position, l: number[] = []; for (let i = 0; i < a.count; i += 97) { m.getVertexPosition(i, v); weg = Math.max(weg, v.distanceTo(new Vector3().fromBufferAttribute(a, i))); l.push(v.x, v.y, v.z); } orte.push(l); } });
+      assert(weg > .02, 'Das Fell steht in Bindehaltung'); pose.loese(); assert.equal(eins.boneTexture, null, 'Knochentextur nicht freigegeben'); assert.equal(frei.get(eins), 1, 'Das gemeinsame Skelett wird genau einmal freigegeben');
+    }
+  } finally { Skeleton.prototype.dispose = dispose; }
+  assert(orte[0]!.every((x, i) => Math.abs(x - orte[1]![i]!) < 1e-6), 'Nach dem Neuaufbau steht das Fell anders');
 });

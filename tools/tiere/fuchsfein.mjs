@@ -148,6 +148,10 @@ function strich(p) {
 const RIND = { tief: [.010, .0074, .0062], mitte: [.076, .052, .040], grat: [.196, .138, .104], saum: [.42, .29, .18], moos: [.1, .105, .018] };
 /** Fuchsrot, wie es unter dem Tageslicht `klartag` am Zielbild ankommt: Die Welt sättigt Rot nach, deshalb steht es hier gebrochen. */
 const rostig = (f, k) => { const l = .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; return mischF(f, [l * 1.74, l * .81, l * .40], k); };
+/** Augen und dunkler Tränenstreif bis zum Fang, am Vorbildkopf abgegriffen (D990). */
+const AUGEN = [[.0266, .4509, -.3794], [-.0473, .4509, -.3739]], AUGE = AUGEN.map(kopfab), TRAENE = AUGEN.map(([x, y, z]) => { const s = Math.sign(x + .007); return [kopfab([x - s * .008, y - .006, z - .010]), kopfab([-.007 + s * .017, .420, -.425])]; });
+const amAuge = p => Math.min(...AUGE.map(a => Math.hypot(a[0] - p[0], a[1] - p[1], a[2] - p[2])));
+const amStreif = p => Math.min(...TRAENE.map(([a, b]) => { const e = b.map((v, k) => v - a[k]), t = klemme(e.reduce((q, v, k) => q + v * (p[k] - a[k]), 0) / e.reduce((q, v) => q + v * v, 0)); return Math.hypot(...a.map((v, k) => v + e[k] * t - p[k])); }));
 /** Fellfarbe ohne Büschel und Schatten: der Vorbildfuchs, im Regen dunkler und satter; Läufe schwarz gestiefelt, Lunte rostrot mit weisser Spitze wie im Zielbild. */
 function fellgrund(p) {
   const c = naechste(p), q = quelle(p), lun = schwanz(q), ko = Math.max(kopfmass(q), ohrmass(q)), hell = glatt(.28, .6, c[2] / (c[0] + .01)); let f = c.map((v, k) => v * [.80, .80, .70][k]);
@@ -159,9 +163,11 @@ function fellgrund(p) {
   f = mischF(f, [.060, .036, .023], lun * hell * glatt(.31, .27, l));   // unter dem Ansatz ist die Rute nass und dunkel, weiss ist nur die Spitze
   f = f.map(v => v * misch(1, .45, lun * unten)); f = mischF(f, [.62, .55, .45], lun * glatt(.296, .322, l));
   f = mischF(f, [.095, .052, .034], .6 * ohrmass(q));   // Ohrrücken: beim Vorbild schwarz, im Bild nasses Braun
+  // Lidrand und Tränenstreif sind schwarzbraun, Lefze und Backe bleiben hell: Daran liest man das Gesicht auf einige Meter.
+  if (ko > .3) f = mischF(f, [.022, .013, .010], ko * Math.max(.9 * glatt(.0150, .0095, amAuge(p)), .75 * glatt(.0068, .0025, amStreif(p))));
   // Nasse Strähnenfelder: ganze Büschel liegen dunkel, andere fangen Licht.
   const feld = misch(.68, 1.18, klemme(.5 + 1.1 * rau3(p[0] * 52, p[1] * 40, p[2] * 40)));
-  return rostig(f, .75 * glatt(1.35, 2, f[0] / (f[1] + .001))).map((v, k) => v * misch(feld, [.47, .47, .48][k], ko));
+  return rostig(f, .75 * glatt(1.35, 2, f[0] / (f[1] + .001))).map((v, k) => v * misch(feld, [.47, .47, .48][k] * misch(1, 1.4, hell), ko));
 }
 /** Furchen zwischen den vier Zehen, am Vorbild gemessen: 0 = Zehenballen, 1 = Furche. */
 const PFOTEN = ['Vorderzehen.L', 'Vorderzehen.R', 'Hinterzehen.L', 'Hinterzehen.R'].map(n => [n, Q[n]]), ZEH = .0085;
@@ -170,11 +176,11 @@ function furche(q) {
   return Math.abs(t) > 1.5 ? 0 : glatt(.0024, .0004, Math.abs(t - Math.round(t)) * ZEH) * glatt(-.006, .010, vor) * glatt(.046, .034, q[1]);
 }
 function stoff(p, n) {
-  const grund = naechste(p), was = art(); if (was === 2) return { f: grund.map((v, k) => v * [1.5, 1.15, .7][k]), r: .07, h: 0 };
+  const grund = naechste(p), was = art(); if (was === 2) return { f: grund.map((v, k) => v * [1.05, 1, .7][k]), r: .07, h: 0 };
   const q0 = quelle(p), A = ao(p, n), b = befall(p), st = anliegend(strich(p), n), kopf = kopfmass(q0);
   const l1 = zug(p, st, 620, 930, kopf, .0011, 9), l2 = zug(p, st, 210, 315, kopf, .0022, 7, 9) * misch(1, .3, kopf), l3 = faserzug(p, st, 80, .004, 4, 17) * (1 - kopf), nass = glatt(.33, .1, p[1]) * .6 + .4;
   // Nasses Fell: Büschel mit dunklen Gassen, hellere Spitzen.
-  const buesch = klemme(.5 + .62 * l2 + .22 * l3), haar = klemme(.5 + .7 * l1), nase = was === 1; let f = nase ? grund.map((v, k) => v * [.45, .43, .41][k]) : fellgrund(p);
+  const buesch = klemme(.5 + .62 * l2 + .22 * l3), haar = klemme(.5 + .7 * l1), nase = was === 1; let f = nase ? grund.map((v, k) => v * (amAuge(p) < .03 ? [.10, .075, .07] : [.45, .43, .41])[k]) : fellgrund(p);
   f = f.map(v => v * (nase ? 1 : misch(.36, 1.22, buesch ** 1.1) * misch(.62, 1.32, haar))); let h = nase ? .0002 * rau3(p[0] * 900, p[1] * 900, p[2] * 900) : (.0013 * buesch + .0006 * haar) * misch(1, .45, kopf), r = nase ? .28 : misch(.74, .5, buesch * nass);
   // Lehm an den Pfoten
   const lehm = glatt(.07, .01, p[1] + .02 * l3) * .55 * (1 - schwanz(q0)); f = mischF(f, [.03, .02, .013], lehm); const fu = furche(q0); if (fu) { f = f.map(v => v * (1 - .75 * fu)); h -= .0032 * fu; }
@@ -422,6 +428,8 @@ const summe = schreibe(d, elter, skin, [
   { name: 'Fell', netz: atlas.netz, bilder: fellbild, farben: false }, { name: 'Geflecht', netz: geflecht, bilder: rinde, doppelt: true, raster: 2048 },
   { name: 'Haare', netz: haare, rau: .5, bilder: { farbe: haarbild }, maske: .4, doppelt: true, raster: 4096, uvB: 8 }, { name: 'Fell_fern', netz: fernfell, rau: .7 }, { name: 'Geflecht_fern', netz: ferngeflecht, rau: .5, doppelt: true },
 ]);
+// Licht im Pelz (D989/D1046): Sonne 0,6, Umgebung 2,4. Gelesen von `streulicht` in src/world/haarzug.ts, ohne diese Funktion ändert der Eintrag nichts.
+for (const m of wurzel.listMaterials()) if (/^(Fell|Haare|Fell_fern)$/.test(m.getName())) m.setExtras({ streulicht: [.6, 2.4] });
 d.createExtension(EXTTextureWebP).setRequired(true);
 await d.transform(dedup({ propertyTypes: ['Accessor'] }), prune({ keepLeaves: true, keepAttributes: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ pattern: /^(NORMAL|TEXCOORD_0|WEIGHTS_0)$/, quantizeNormal: 10, quantizeTexcoord: 14 }));
 d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });

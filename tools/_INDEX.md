@@ -123,8 +123,8 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `tiere/hautbau.mjs` | D840: gemeinsames Werkzeug: Abwicklung, gebackene Karten (Farbe, Normale, Rauheit), Fell- und Faserkarten, GLB schreiben. Kein eigener Aufruf |
 | `tiere/tierkoerper.mjs` | D840/D841: gemeinsames Werkzeug: Vorbildkörper glatt auf fremde Gelenke verformen, Haltung und Beinlängen aller Clips ändern, Ort aus dem Zielbild in die Bindelage zurückrechnen. Kein eigener Aufruf |
 | `tiere/befallbau.mjs` | D841: gemeinsames Werkzeug: Waben, Porlingsplatten, Faserbänder, Musterstreifen im Atlas. Kein eigener Aufruf |
-| `tiere/fuchsfein.mjs` | D840/D980–D988: Spürfuchs, feine Fassung mit gebackenen Karten → `public/creatures/spuerfuchs-marionette.glb`. Bindelage und Umrisse stehen in Zielbild-Metern (Studie 06). Reines Node, rund eine Minute, ohne Messsperre |
-| `tiere/fuchsclips.mjs` | D981/D985: Schritt und Trab des Spürfuchses aus der Pfotenführung, mit `extras.gang` am Clip für `src/world/spuerfuchs-bewegung.ts`. Kein eigener Aufruf |
+| `tiere/fuchsfein.mjs` | D840/D980–D990: Spürfuchs, feine Fassung mit gebackenen Karten → `public/creatures/spuerfuchs-marionette.glb`. Bindelage und Umrisse stehen in Zielbild-Metern (Studie 06). Reines Node, rund eine Minute, ohne Messsperre |
+| `tiere/fuchsclips.mjs` | D981/D985/D991: Schritt und Trab des Spürfuchses aus der Pfotenführung, mit `extras.gang` am Clip für `src/world/spuerfuchs-bewegung.ts`. Kein eigener Aufruf |
 | `tiere/wolffein.mjs` | D841, D1040–D1047: K7-Wolf, feine Fassung → `public/creatures/k7-wolf-fein.glb`; `grundton` legt die Fellfarbe unter `klartag` fest. Reines Node, rund eine halbe Minute. `NUR_CLIPS=1` rechnet nur die Bewegungen neu (zum Messen, nicht zum Ausliefern) |
 | `tiere/wolfauge.mjs` | D960: gemeinsames Werkzeug für `wolffein.mjs`: Augapfel und Lider des K7-Wolfs aus der am Zielbild gemessenen Lidkurve, dazu Lidstrich, Iris und Haarrichtung um das Auge. Kein eigener Aufruf |
 | `tiere/wolfclips.mjs` | D845: Bewegungen des K7-Wolfs aus Haltung und Pfotenführung (Gänge, Biss, Haken, Aufbäumen, Scheu, Schütteln, am Wasser; D846: Hinken, Zusammenbruch; D852: Galopp und Jagd; D857: Sitzen). Kein eigener Aufruf |
