@@ -41,7 +41,7 @@ const weiteste = (a: number[], b: number[]) => { let m = 0; for (let i = 0; i < 
 
 const ALLE = [['w-magd', 'dorf-magd'], ['m-bursche', 'dorf-bursche'], ['m-wirt', 'dorf-wirt'], ['w-alte', 'dorf-alte']] as const;
 for (const [datei, ort] of ALLE.filter(([d]) => existsSync(`${ORDNER}/${d}-fein.glb`))) {
-  const wach = await zwilling(datei, ort), ruhend = await zwilling(datei, ort); assert.deepEqual(wach.netze.map(o => o.name).sort(), ['Haar_Long', 'Kopf', 'Magd_Kleid_Feet']);
+  const wach = await zwilling(datei, ort), ruhend = await zwilling(datei, ort); assert.deepEqual(wach.netze.map(o => o.name).sort(), ['Haar_Long', 'Kopf', 'Magd_Kleid_Feet', 'Wimpern']);
   for (let i = 0; i < 70; i++) { wach.schritt(false); ruhend.schritt(false); }
   const vorher = ruhend.netze.map(o => ruhend.lage(o));
   for (let i = 0; i < 90; i++) { ruhend.gruppe.position.set(.3 * i, .01 * i, -.2 * i); ruhend.schritt(true); } // Der Tagesablauf versetzt sie weiter, während sie ruht.

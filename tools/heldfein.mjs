@@ -26,7 +26,7 @@ import { baueFotohaar, brauenhaare, ergraut, feinbild, fotofarbe } from './haarf
 import { baueAugen, baueMund, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
 import { lidhaut } from './lidhaut.mjs';
 import { augenbild, brauenhoehe, narbenabstand, zielhaut } from './menschhaut.mjs';
-import { haarschatten, selbstschatten } from './selbstschatten.mjs';
+import { glaetteNaht, haarschatten, selbstschatten } from './selbstschatten.mjs';
 import { raster } from './kleidbau.mjs';
 import * as THREE from 'three';
 import { unterKragen } from './magdteile.mjs';
@@ -35,11 +35,13 @@ import { AXTTIEFE, GAENGERLAGEN, gaengerkleid, haengeTasche, hoseDrunter, teileT
 import { BEWOHNERLAGEN, bewohnerkleid, KRAGENMASS } from './bewohnerkleid.mjs';
 import { brustbein } from './brustbein.mjs';
 import { BEWOHNER } from './bewohnerschnitt.mjs';
+import { halsweg, koerperwechsel, versetze } from './koerperwechsel.mjs';
 
 /** D920: `FIGUR=magd` baut die Magd auf demselben Weg: eigener Kopf, eigenes Haar, Kleidung aus `magdkleid.mjs`. Von der Studie bleiben Auge, Braue, Haarkappe und Hose. */
-const MAGD = NAME !== 'brachgaengerin', KURZ = !!FIGUR.haar?.kranz, FOTOHAAR = FIGUR.haar?.strich === 'foto', FEINBILD = !!FIGUR.haar?.foto, REIN = !!FIGUR.haar?.rein, /* D1228: Strähnenbild ohne graue Haare */
+/** D1343: Der Brachgänger entsteht wie sie und bekommt zuletzt Männerkörper und -skelett (`koerperwechsel.mjs`). */
+const MANNKOPF = [0, .0502, .0065] /* Kopfgelenk des Mannes gegen ihres, Meter */, GAENGERMANN = NAME === 'brachgaenger', MAGD = NAME !== 'brachgaengerin' && !GAENGERMANN, KURZ = !!FIGUR.haar?.kranz, FOTOHAAR = FIGUR.haar?.strich === 'foto', FEINBILD = !!FIGUR.haar?.foto, REIN = !!FIGUR.haar?.rein, /* D1228: Strähnenbild ohne graue Haare */
   /** D929: Bursche, Wirt und die Alte tragen eigene Kleidung (`bewohnerkleid.mjs`), die Männer ein eigenes Skelett. */
-  DORF = BEWOHNERLAGEN[NAME], MANN = NAME in KRAGENMASS, AUSGABE = process.argv[2] ?? `public/figuren/held/${MANN ? 'm' : 'w'}-${MAGD ? NAME : 'waldlaeufer'}-fein.glb`;
+  DORF = BEWOHNERLAGEN[NAME], MANN = NAME in KRAGENMASS, AUSGABE = process.argv[2] ?? `public/figuren/held/${MANN || GAENGERMANN ? 'm' : 'w'}-${MAGD ? NAME : 'waldlaeufer'}-fein.glb`;
 const MAGDZIEL = { Jacke: 8800, Halsbund: 1500, Knoepfe: 220, Schuerze: 5600, Baender: 2200, Hemdkragen: 1700, Hemdbrust: 900, Stiefel: 3600, Hose: 2600, Haende: 5200 };
 const DORFZIEL = {
   bursche: { Hemd: 8600, Hemdkragen: 1400, Hose: 6600, UmschlagL: 640, UmschlagR: 640, Guertel: 620, AermelL: 860, AermelR: 860, Stiefel: 3400, Sohle: 700, Senkel: 700, Knoepfe: 260, Stiche: 700, Haende: 4800 },
@@ -570,7 +572,7 @@ function wolken(u, v, saat, fein = 1) {
 
 // ---- Alte sichtbare Netze der Grundlage entfernen, andere Frisuren behalten
 const held = wurzel.listNodes().find(k => k.getName() === 'Held');
-for (const k of wurzel.listNodes()) if (k.getMesh() && (MAGD || !/^Haar_/.test(k.getName()) || k.getName() === 'Haar_Long')) { k.getMesh().dispose(); k.dispose(); }
+for (const k of wurzel.listNodes()) if (k.getMesh()) { /* auch die alten Frisuren: Sie passen nicht auf den feinen Kopf (D1340) */ k.getMesh().dispose(); k.dispose(); }
 
 const puffer = wurzel.listBuffers()[0];
 async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wandel, beidseitig = mat.getDoubleSided(), rau, bilder: eigene, maske, web } = {}) {
@@ -694,7 +696,7 @@ const TON = MAGD ? [.8, .8, .8] : [.5, .73, 1.09], straehnen = gruppe('Haargrund
   const farbton = FEINBILD && !KURZ ? await fotofarbe(kopfroh, grundroh, { ansatz: FIGUR.haar.ansatz, ...FIGUR.haar.bild }, FIGUR.netz) : null; // D1228
   const bahnen = process.env.HAARBAHNEN ? [] : undefined; // D1230: Bahnen der Karten für die Einzelsträhnen (`tools/haarstraehnen.mjs`)
   const n = straehnen.n, { n: k, zahl } = FOTOHAAR ? await baueFotohaar(kopfroh, FIGUR.haar, FIGUR.netz) : KURZ ? baueKurzhaar(kopfroh, FIGUR.haar) : baueHaar(kopfroh, grundroh, knotenroh, { ...FIGUR.haar, farbton, ergraut, bahnen }), _ = FIGUR.haar?.brauen && console.log('Brauenhaare', brauenhaare(k, { mitte: zielbraue, flaeche: hoehenfeld(neukopf.netz), luecke: ([x, y]) => narbenabstand([-1000 * x, 1000 * (y - 1.6524)]) < 2.2, ...FIGUR.haar.brauen })), z = k.pos.length / 3; console.log('Haarkarten', zahl);
-  if (bahnen) { const l = a => Array.from(a); await writeFile(process.env.HAARBAHNEN, JSON.stringify({ bahnen: bahnen.map(b => ({ ...b, f: farbton ? b.p.map(farbton).map(l) : null })), kopf: l(kopfroh), grund: l(grundroh), knoten: l(knotenroh), haar: FIGUR.haar, hals: [KURZHALS, altstoff ? 1.485 : 1.445, altstoff ? 1.545 : 1.532] })); console.log('Haarbahnen', bahnen.length); process.exit(0); }
+  if (bahnen) { const l = a => Array.from(a); await writeFile(process.env.HAARBAHNEN, JSON.stringify({ bahnen: bahnen.map(b => ({ ...b, f: farbton ? b.p.map(farbton).map(l) : null })), kopf: l(kopfroh), grund: l(grundroh), knoten: l(knotenroh), haar: FIGUR.haar, hals: [KURZHALS, altstoff ? 1.485 : 1.445, altstoff ? 1.545 : 1.532], ...(GAENGERMANN ? { weg: MANNKOPF } : {}) })); console.log('Haarbahnen', bahnen.length); process.exit(0); }
   for (let i = 0; i < n.pos.length / 3; i++) { // Kappe und Knoten tragen Strähnen entlang der Höhe, dunkler als die Karten darüber.
     n.uv[2 * i] = (VOLL + .04 + .92 * (Math.atan2(n.pos[3 * i], -n.pos[3 * i + 2]) / Math.PI * 2.5 + 5) % 1 * .92) / FELDER; n.uv[2 * i + 1] = Math.min(.99, Math.max(.01, (n.pos[3 * i + 1] - 1.55) / .24)); if (farbton) { // D1228: Gebundenes Haar läuft unter den Karten zum Knoten. Nach der Höhe gelegt standen die Strähnen der Kappe quer dazu, in Lücken wie ein Strichcode.
       const d = [0, 1, 2].map(q => n.pos[3 * i + q] - MITTE[q]), l = Math.hypot(...d), t = Math.atan2(d[1], d[0]) / Math.PI * 3 + 6; n.uv[2 * i] = (VOLL + .04 + .92 * Math.abs(2 * (t % 1) - 1)) / FELDER; n.uv[2 * i + 1] = Math.min(.99, Math.max(.01, Math.acos(Math.max(-1, Math.min(1, -d[2] / l))) / Math.PI)); } { const g = FIGUR.haar?.licht ? ansatzmass(FIGUR.haar.ansatz)(n.pos.slice(3 * i, 3 * i + 3)) : null; n.far.fill(g === null ? .72 : .72 + .3 * stufe(14, 3, g), 3 * i, 3 * i + 3); if (farbton) farbton(n.pos.slice(3 * i, 3 * i + 3)).forEach((v, q) => { n.far[3 * i + q] *= v; }); } // D937: am Ansatz so hell wie das Haar darüber
@@ -895,7 +897,17 @@ if (MANN) { // Zurück an den Männerkopf, mit dessen Skelett. Gelenkfolge und N
   const vorbild = (await io.read(BEWOHNER[NAME].skelett)).getRoot().listSkins()[0].listJoints(), G = haut.listJoints(); G.forEach((g, i) => { const v = vorbild[i]; assert.equal(v.getName(), g.getName(), 'Gelenkfolge'); g.setTranslation(v.getTranslation()).setRotation(v.getRotation()).setScale(v.getScale()); });
   haut.setInverseBindMatrices(basis.createAccessor('Bindung ' + NAME).setType('MAT4').setBuffer(puffer).setArray(Float32Array.from(G.flatMap(g => [...umkehr(g.getWorldMatrix())]))));
 }
-{ const h = haarschatten(kopfnetz.pos, straehnen.n.pos, selbstschatten(kopfnetz, p => Math.abs(p[0]) < .2)); kopfnetz.frei = h.frei; console.log('Haarsaum an', h.zahl, 'Ecken der Haut'); } // D1239
+let axttiefe = AXTTIEFE; if (GAENGERMANN) {
+  const G = haut.listJoints(), ort = l => new Map(l.map(g => [g.getName(), g.getWorldTranslation()])), von = ort(G), vorbild = (await io.read('public/figuren/held/m-waldlaeufer.glb')).getRoot().listSkins()[0].listJoints();
+  G.forEach((g, i) => { const v = vorbild[i]; assert.equal(v.getName(), g.getName(), 'Gelenkfolge'); g.setTranslation(v.getTranslation()).setRotation(v.getRotation()).setScale(v.getScale()); });
+  haut.setInverseBindMatrices(basis.createAccessor('Bindung ' + NAME).setType('MAT4').setBuffer(puffer).setArray(Float32Array.from(G.flatMap(g => [...umkehr(g.getWorldMatrix())]))));
+  const w = koerperwechsel(von, ort(vorbild)), amHals = halsweg(w), oben = p => p[1] > 1.4 && Math.abs(p[0]) < .13;
+  assert(w.kopf.every((v, k) => Math.abs(v - MANNKOPF[k]) < 1e-4), 'Kopfversatz ' + w.kopf); versetze(kleid, w.weg); versetze(kopfnetz, p => oben(p) ? amHals(p) : w.weg(p)); versetze(huelle, p => oben(p) && p[1] > 1.5 ? w.kopf : w.weg(p)); for (let i = 0; i < straehnen.n.pos.length; i++) straehnen.n.pos[i] += w.kopf[i % 3];
+  axttiefe += w.weg([0, 1.22, AXTTIEFE])[2]; console.log('Männerkörper, Axtabstand', axttiefe.toFixed(3));
+}
+{ const rand = 1.437 + WEG_MANN[1] - KURZHALS * stufe(1.445, 1.532, 1.437), band = [rand - .022, rand + .022]; if (FIGUR.halskante) for (let r = 0; r < 2; r++) console.log('Halsnaht', glaetteNaht(kopfnetz, band, [{ breite: 3, werte: kopfnetz.nor }]), 'Ecken');
+  const frei = selbstschatten(kopfnetz, p => Math.abs(p[0]) < .2); if (FIGUR.halskante) glaetteNaht(kopfnetz, band, [{ breite: 4, werte: frei }]);
+  const h = haarschatten(kopfnetz.pos, straehnen.n.pos, frei); kopfnetz.frei = h.frei; console.log('Haarsaum an', h.zahl, 'Ecken der Haut'); } // D1239
 if (FEINBILD) { const f = straehnen.n.strich = strichfeld(straehnen.n); let leer = 0; for (let i = 0; i < f.length; i += 4) leer += !(Math.hypot(f[i], f[i + 1], f[i + 2]) > .9); console.log('Strähnenrichtung fehlt an', leer, 'von', f.length / 4, 'Ecken'); assert(leer < .02 * f.length / 4, 'Strähnenrichtung fehlt'); }
 let summe = 0;
 for (const [name, mat, g, wie] of soll) summe += await lege(name, mat, g, wie);
@@ -908,7 +920,7 @@ await basis.transform(prune({ keepLeaves: true, keepAttributes: true }), reorder
 for (const t of wurzel.listTextures()) if (/^T_Hair_\d_Normal$/.test(t.getName())) t.setImage(new Uint8Array(await sharp(Buffer.from(t.getImage())).resize(512, 512).webp({ quality: 80 }).toBuffer())).setMimeType('image/webp');
 basis.createExtension(EXTMeshoptCompression).setRequired(true)
   .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
-if (NEU) for (const s of wurzel.listScenes()) s.setExtras({ ...s.getExtras(), axtTiefe: AXTTIEFE });
+if (NEU) for (const s of wurzel.listScenes()) s.setExtras({ ...s.getExtras(), axtTiefe: axttiefe });
 await io.write(AUSGABE, basis);
 console.table(protokoll.map(([teil, material, vorher, nachher]) => ({ teil, material, vorher, nachher })));
 console.log(`${AUSGABE}: ${summe} sichtbare Dreiecke in ${soll.length} Netzen, Schattenhülle ${schatten}, ${((await stat(AUSGABE)).size / 1024).toFixed(0)} KB`);

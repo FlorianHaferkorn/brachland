@@ -9,7 +9,7 @@
  * Körper frei, und das Spiel spricht die Figur ohne Pronomen an. Männlich/weiblich setzen nur die
  * Vorgabe für den Körper — umstellen darf man ihn trotzdem.
  */
-import { lagenShader } from './lagenstoff.js';
+import { faerbeOberteil, lagenShader } from './lagenstoff.js';
 import { webShader } from './webstoff.js';
 import * as THREE from 'three';
 import { legeGesichtsformAn, type Gesichtsprofil } from './bewohnergesicht.js';
@@ -39,7 +39,7 @@ export interface HeldWahl {
   kleidfarbe?: string;
   /** Nur die Bewohner tragen ein festes, ortsgebundenes Profil. */
   gesichtsprofil?: Gesichtsprofil;
-  /** Eigenes Modell eines Bewohners (`FEINE_BEWOHNER`), nur hinter `?heldfein=1` gesetzt. */
+  /** Eigenes Modell eines Bewohners (`FEINE_BEWOHNER`), mit `?heldfein=0` leer. */
   eigen?: string;
 }
 
@@ -48,7 +48,7 @@ export const HAARNAMEN: Record<Haar, string> = {
   Buns: 'hochgesteckt', Kahl: 'kahl',
 };
 export const KLEIDNAMEN: Record<Kleid, string> = { waldlaeufer: 'Waldläufer', bauer: 'Landvolk' };
-export const HAARFARBEN = ['#2a1d15', '#4a3020', '#7a5230', '#a8763f', '#c9a36a', '#8a8580', '#6b2a1c'];
+export const HAARFARBEN = ['#2a1d15', '#4a3020', '#7a5230', '#a8763f', '#c9a36a', '#8a8580', '#6b2a1c', '#423325'];
 
 const BEWOHNER_GESTALT: Record<string, { koerper: 'm' | 'w'; kleid: 'waldlaeufer' | 'bauer'; alt?: boolean }> = {
   alte: { koerper: 'w', kleid: 'bauer', alt: true }, arbeiter: { koerper: 'm', kleid: 'bauer' },
@@ -58,7 +58,7 @@ const BEWOHNER_GESTALT: Record<string, { koerper: 'm' | 'w'; kleid: 'waldlaeufer
   werkfrau: { koerper: 'w', kleid: 'waldlaeufer' }, wirt: { koerper: 'm', kleid: 'bauer' },
 };
 /**
- * Bewohner mit eigenem Modell hinter `?heldfein=1`, nach Ort (D920, D929): `<datei>-fein.glb` für die Nähe, `<datei>-fern.glb` für die Ferne.
+ * Bewohner mit eigenem Modell (nicht mit `?heldfein=0`), nach Ort (D920, D929): `<datei>-fein.glb` für die Nähe, `<datei>-fern.glb` für die Ferne.
  * Haut und Haar stammen aus der Vorlage; `tools/fernfigur.mjs` backt dieselben Werte in die Fernstufe.
  */
 const FEINE_BEWOHNER: Partial<Record<string, { figur: string; datei: string; haut: number; haarfarbe: string }>> = {
@@ -89,16 +89,16 @@ export function bewohnerWahl(figur: string, blick: number, farben?: Partial<Reco
   };
 }
 
-/** `?heldfein=1` zeigt die Studie aus D760. Nicht die Vorgabe: Haar und Brauen sind beim Verringern zerfallen. */
-const HELDFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('heldfein') === '1';
+/** Die feinen Figuren sind seit D1346 Vorgabe, `?heldfein=0` zeigt die alten. */
+const HELDFEIN = typeof location === 'undefined' || new URLSearchParams(location.search).get('heldfein') !== '0';
 
-/** D939: Die feine Brachgängerin startet mit dem dunklen Braun der Vorlage; mit dem alten Strähnenbild musste es #2a1d15 sein, seit D1228 (`Haarfoto rein`) trifft #4a3020 das Foto. Eine gespeicherte Wahl bleibt, wie sie ist. */
+/** D939: Die feine Brachgängerin startet mit dem dunklen Braun der Vorlage; mit dem alten Strähnenbild musste es #2a1d15 sein, seit D1228 (`Haarfoto rein`) traf #4a3020 die Helligkeit des Fotos. D1341: Rot zu Blau lag damit bei 4,3 statt 2,0, #423325 ist gleich hell und liegt dazwischen: Ein noch kühlerer Ton (#3d342a) stand im Spiel schwarzgrau da. Eine gespeicherte Wahl bleibt, wie sie ist. */
 export const STANDARD_HELD: HeldWahl = {
   name: 'Wanderin', geschlecht: 'w', koerper: 'w', kleid: 'waldlaeufer', haar: 'Long', bart: false,
-  haut: 0.4, haarfarbe: '#4a3020',
+  haut: 0.4, haarfarbe: '#423325',
 };
 
-/** D176: Bewohner tragen die leichten Gestalten. Hinter `?heldfein=1` haben die aus `FEINE_BEWOHNER` ihr eigenes leichtes Modell (D920, `tools/fernfigur.mjs`), die Magd samt ihren Bewegungen. */
+/** D176: Bewohner tragen die leichten Gestalten. Die aus `FEINE_BEWOHNER` haben ihr eigenes leichtes Modell (D920, `tools/fernfigur.mjs`), die Magd samt ihren Bewegungen. */
 export function bewohnerPfad(w: Pick<HeldWahl, 'koerper' | 'kleid' | 'eigen'>): string {
   return w.eigen ? `/figuren/held/${w.eigen}-fern.glb` : `/figuren/held/${w.koerper}-${w.kleid}-leicht.glb`;
 }
@@ -106,11 +106,23 @@ export function bewohnerPfad(w: Pick<HeldWahl, 'koerper' | 'kleid' | 'eigen'>): 
 export function bewohnerNahPfad(w: Pick<HeldWahl, 'eigen'> | null): string | null {
   return w?.eigen ? `/figuren/held/${w.eigen}-fein.glb` : null;
 }
-/** D760: Die Brachgängerin (Waldläuferin) hat ein eigenes Modell aus `tools/heldfein.mjs`. */
+/** D760: Die Brachgängerin (Waldläuferin) hat ein eigenes Modell aus `tools/heldfein.mjs`, seit D1343 auch der Brachgänger. */
 export function gestaltPfad(w: Pick<HeldWahl, 'koerper' | 'kleid'>): string {
-  const fein = HELDFEIN && w.koerper === 'w' && w.kleid === 'waldlaeufer' ? '-fein' : '';
+  const fein = HELDFEIN && w.kleid === 'waldlaeufer' ? '-fein' : '';
   return `/figuren/held/${w.koerper}-${w.kleid}${fein}.glb`;
 }
+/** D1340: Auf dem feinen Kopf sitzt bisher nur das zurückgebundene Haar sauber, die alten Blöcke (auch der Bart) passen nicht auf ihn. */
+const FEINE_FRISUREN: readonly Haar[] = ['Long'];
+/** Frisuren, die der Editor zu dieser Gestalt anbietet. */
+export const frisuren = (w: Pick<HeldWahl, 'koerper' | 'kleid'>): readonly Haar[] => gestaltPfad(w).endsWith('-fein.glb') ? FEINE_FRISUREN : HAARE;
+/** Bart gibt es nur, wo ein passendes Netz dazu gehört. */
+export const bartMoeglich = (w: Pick<HeldWahl, 'koerper' | 'kleid'>): boolean => !gestaltPfad(w).endsWith('-fein.glb');
+/**
+ * Was die Figur wirklich trägt. Die Wahl im Spielstand bleibt unangetastet: Wer die Kleidung oder den Körper wechselt, findet seine alte Frisur wieder.
+ * `fein` = das Modell trägt den feinen Kopf, erkannt am Modell selbst, damit Nah- und Fernfassung nicht verwechselt werden.
+ */
+export const gezeigteFrisur = (w: Pick<HeldWahl, 'haar' | 'bart'>, fein: boolean): { haar: Haar; bart: boolean } => fein ? { haar: FEINE_FRISUREN.includes(w.haar) ? w.haar : FEINE_FRISUREN[0]!, bart: false } : { haar: w.haar, bart: w.bart };
+const istFein = (obj: THREE.Object3D): boolean => { let fein = false; obj.traverse(o => { const m = (o as THREE.Mesh).material; if (m) for (const x of Array.isArray(m) ? m : [m]) if (x.name.endsWith('Kopfatlas')) fein = true; }); return fein; };
 export const HELD_CLIPS = '/figuren/held/held-clips.glb';
 
 /** Anrede ohne Pronomen für „neutral" — die Texte des Spiels nehmen den Namen. */
@@ -640,6 +652,7 @@ const HAARSCHWELLE = .5;
  */
 export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: boolean | 'oberflaeche' = false): void {
   const haut = hautFarbe(w.haut), haar = new THREE.Color(w.haarfarbe);
+  const frisur = gezeigteFrisur(w, istFein(obj));
   const skelette: THREE.Skeleton[] = [];
   const raeume = new Map<THREE.Object3D, { welt: THREE.Matrix4; invers: THREE.Matrix4 }>();
   obj.traverse(o => {
@@ -659,12 +672,12 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
     if (n === 'Schattenhuelle') { if (!m.userData.schattenhuelle) m.visible = false; return; }
     if (n.startsWith('Haar_')) {
       const art = n.slice(5);
-      m.visible = art === 'Beard' ? w.bart : art === w.haar;
+      m.visible = art === 'Beard' ? frisur.bart : art === frisur.haar;
       if (STRAEHNEN_AN && HELDFEIN && art === 'Long' && m instanceof THREE.SkinnedMesh) { const datei = STRAEHNEN_DATEI[w.eigen ?? `${w.koerper}-${w.kleid}`]; if (datei) legeStraehnen(m, haar.clone().multiplyScalar(4.3), STRICHGLANZ, datei); }
     }
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
       const mn = mat.name;
-      if (mn === 'Brachland Lagenstoff') { lagenShader(mat); continue; }
+      if (mn === 'Brachland Lagenstoff') { lagenShader(mat); faerbeOberteil(mat, w.eigen ?? `${w.koerper}-${w.kleid}`, w.kleidfarbe); continue; }
       if (/Superhero|Regular/.test(mn)) { figurShader(mat, haut, null, false, false, mn.endsWith('Kopfatlas') ? haar : null); if (HELDFEIN && mn.endsWith('Kopfatlas') && m instanceof THREE.SkinnedMesh) legeWimpern(m, haar, STRICHGLANZ); continue; }
       if (/Hair/.test(mn)) {
         mat.color.copy(haar);

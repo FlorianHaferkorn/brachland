@@ -65,3 +65,18 @@ export function haarschatten(pos, haar, frei) {
   }
   return { frei: neu, zahl };
 }
+
+/**
+ * D1344: Wo Hals- und Brusthaut des Burschen und des Wirts übereinander liegen, kippten die Normalen der Halskante nach unten, und die Kante verdeckte sich selbst: Quer unter dem
+ * Kehlkopf stand eine gezackte dunkle Linie. Die Haut darunter ist aber eine Fläche. Normalen und freie Richtung werden dort über beide Lagen gemittelt, nur aus Ecken, die von aussen zu sehen sind.
+ * `band` = [unten, oben] in Metern, `feld` = Werte je Ecke (`breite` je Ecke, die ersten drei eine Richtung).
+ */
+export function glaetteNaht({ pos, idx }, band, felder) {
+  const zu = verdecker(pos, idx), Z = .012, S = .007, drin = [], gitter = new Map(), key = p => p.map(v => Math.floor(v / Z)).join();
+  for (let i = 0; i < pos.length / 3; i++) { const p = [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]; if (p[1] < band[0] - .02 || p[1] > band[1] + .02 || Math.abs(p[0]) > .1 || p[2] > .035) continue; const l = Math.hypot(p[0], p[2] - .034) || 1; drin.push({ i, p, offen: !zu(p, [p[0] / l, 0, (p[2] - .034) / l]) }); }
+  for (const e of drin) if (e.offen) { const k = key(e.p); (gitter.get(k) ?? gitter.set(k, []).get(k)).push(e); }
+  const neu = drin.map(({ p }) => { const a = stufe(band[0] - .012, band[0], p[1]) * (1 - stufe(band[1], band[1] + .012, p[1])); if (!a) return null; const g = p.map(v => Math.floor(v / Z)), m = felder.map(f => new Array(f.breite).fill(0)); let w = 0;
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) for (const e of gitter.get([g[0] + x, g[1] + y, g[2] + z].join()) ?? []) { const q = Math.exp(-((Math.hypot(e.p[0] - p[0], e.p[1] - p[1], e.p[2] - p[2]) / S) ** 2)); w += q; felder.forEach((f, j) => { for (let k = 0; k < f.breite; k++) m[j][k] += q * f.werte[f.breite * e.i + k]; }); }
+    return w > .5 ? { a, m: m.map(v => v.map(x => x / w)) } : null; });
+  let zahl = 0; drin.forEach(({ i }, j) => { const n = neu[j]; if (!n) return; zahl++; felder.forEach((f, q) => { const o = f.breite * i; for (let k = 0; k < f.breite; k++) f.werte[o + k] += n.a * (n.m[q][k] - f.werte[o + k]); const l = Math.hypot(f.werte[o], f.werte[o + 1], f.werte[o + 2]) || 1; for (let k = 0; k < 3; k++) f.werte[o + k] /= l; }); }); return zahl;
+}

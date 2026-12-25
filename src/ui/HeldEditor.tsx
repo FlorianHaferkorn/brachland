@@ -15,7 +15,7 @@ import { bindeHeldEditor } from './heldEditorEingabe.js';
 import { heldVorschauKamera, type HeldAnsicht } from './heldVorschauKamera.js';
 import { fokussiereSpielfeld } from './menueSchalter.js';
 import {
-  HAARE, HAARNAMEN, HAARFARBEN, KLEIDNAMEN, STANDARD_HELD, gestaltPfad, HELD_CLIPS, legeGestaltAn,
+  HAARNAMEN, bartMoeglich, frisuren, gezeigteFrisur, HAARFARBEN, KLEIDNAMEN, STANDARD_HELD, gestaltPfad, HELD_CLIPS, legeGestaltAn,
   type HeldWahl, type Geschlecht, type Kleid, type Haar,
 } from '../spieler/held.js';
 
@@ -110,6 +110,7 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
   }
   const ziehen = useRef<number | null>(null);
   const setze = <K extends keyof HeldWahl>(k: K, v: HeldWahl[K]) => setW(alt => ({ ...alt, [k]: v }));
+  const traegt = gezeigteFrisur(w, !bartMoeglich(w)); // D1340: die gespeicherte Wahl bleibt, gezeigt wird, was auf dem Kopf sitzt
   const geschlecht = (g: Geschlecht) => setW(alt => ({
     ...alt, geschlecht: g, koerper: g === 'n' ? alt.koerper : g,
     bart: g === 'w' ? false : alt.bart,
@@ -178,9 +179,9 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
         </div>
         <div style={titel}>Frisur</div>
         <div style={zeile}>
-          {HAARE.map(h => (
-            <button key={h} aria-pressed={w.haar === h} style={knopf(w.haar === h)} onClick={() => setze('haar', h as Haar)}>{HAARNAMEN[h]}</button>))}
-          <button aria-pressed={w.bart} style={knopf(w.bart)} onClick={() => setze('bart', !w.bart)}>Bart</button>
+          {frisuren(w).map(h => (
+            <button key={h} aria-pressed={traegt.haar === h} style={knopf(traegt.haar === h)} onClick={() => setze('haar', h as Haar)}>{HAARNAMEN[h]}</button>))}
+          {bartMoeglich(w) && <button aria-pressed={w.bart} style={knopf(w.bart)} onClick={() => setze('bart', !w.bart)}>Bart</button>}
         </div>
         <div style={titel}>Haarfarbe</div>
         <div style={zeile}>

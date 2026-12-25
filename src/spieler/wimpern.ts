@@ -1,5 +1,5 @@
 /**
- * D1237: Wimpern der feinen Köpfe (nur `?heldfein=1`). Im Kopfnetz sind es je Auge 71 kurze, deckende Bänder: Am abgewandten Auge standen sie als schwarze
+ * D1237: Wimpern der feinen Köpfe. Im Kopfnetz sind es je Auge 71 kurze, deckende Bänder: Am abgewandten Auge standen sie als schwarze
  * Klümpchen vor dem Grund, auf dem Augenweiss als Punkte. Hier wachsen an denselben Lidpunkten feine, gebogene Haare, gezeichnet wie die Kopfsträhnen:
  * mindestens einen Bildpunkt breit und entsprechend weniger deckend. Die Wurzeln übernehmen Knochen und Gesichtsformen des Lids, beim Lidschlag senken sich die Spitzen mit.
  */

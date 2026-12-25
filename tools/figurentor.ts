@@ -4,19 +4,21 @@
  */
 /**
  * D715: Nahstufe der Hauptfigur, D920: der Magd (von der Leitung bis 2.800 freigegeben), D929: Bursche, Wirt und Alte (Leitung,
- * 23.12.2026: je bis 2.700, nach der Kleidung auf Messwert plus 5 % senken). Deckel in KB. Lädt nur bei Bedarf und steht nicht im Precache.
+ * 23.12.2026: je bis 2.700, nach der Kleidung auf Messwert plus 5 % senken), D1343: Brachgänger. Seit D1346 Vorgabe. Deckel in KB. Lädt nur bei Bedarf und steht nicht im Precache.
  */
 export const HELD_NAH: ReadonlyMap<string, number> = new Map([
-  ['w-waldlaeufer-fein.glb', 2710], ['w-magd-fein.glb', 2580],
+  ['w-waldlaeufer-fein.glb', 2550], ['m-waldlaeufer-fein.glb', 2500], ['w-magd-fein.glb', 2580],
   ['m-bursche-fein.glb', 2460], ['m-wirt-fein.glb', 2460], ['w-alte-fein.glb', 2490],
 ]);
 /**
- * D1231 (Flo, 25.12.2026): eigene Grenzen für die Brachgängerin mit Einzelsträhnen (`?straehnen=1`). `kb` gilt für Modell und Strähnen zusammen,
+ * D1231 (Flo, 25.12.2026): eigene Grenzen für die Brachgängerin mit Einzelsträhnen (Vorgabe seit D1346, `?straehnen=0` ohne). `kb` gilt für Modell und Strähnen zusammen,
  * `nah` und `spiel` zählen Dreiecke der ganzen Figur bis 1,8 m und in der Spielkamera (6 m). Ohne Strähnen und für alle anderen Figuren bleiben 76.000.
  */
 export const HELD_STRAEHNEN: ReadonlyMap<string, { figur: string; kb: number; nah: number; spiel: number }> = new Map([
   ['w-waldlaeufer-straehnen.bin', { figur: 'w-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }],
-  // D1233: Ausnahme nur für die Magd, technische Entscheidung der Leitung vom 25.12.2026, gilt nur hinter dem ausgeschalteten Schalter. Über die Vorgabe entscheidet Flo.
+  // D1343: Der Brachgänger trägt ihre Frisur und dieselben Grenzen. Freigegeben hat Flo sie für sie; für ihn ist es die Übertragung auf die zweite Fassung derselben Spielfigur, es steht immer nur eine von beiden im Bild.
+  ['m-waldlaeufer-straehnen.bin', { figur: 'm-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }],
+  // D1233: Ausnahme nur für die Magd, technische Entscheidung der Leitung vom 25.12.2026; seit D1346 (Auftrag der Leitung) auch als Vorgabe.
   ['w-magd-straehnen.bin', { figur: 'w-magd-fein.glb', kb: 3700, nah: 350_000, spiel: 155_000 }],
 ]);
 /** Verstösse einer Strähnendatei, Grössen in KB. Nicht geführte Dateien fallen durch. */

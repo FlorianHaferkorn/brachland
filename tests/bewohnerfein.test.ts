@@ -1,4 +1,4 @@
-/** D929: Bursche, Wirt und die Alte hinter `?heldfein=1`: nah und fern gegen Skelett, Namen, Kleidung und Bewegungen, die das Spiel erwartet. Die Magd prüft `magdfein.test.ts`. */
+/** D929: Bursche, Wirt und die Alte (seit D1346 Vorgabe): nah und fern gegen Skelett, Namen, Kleidung und Bewegungen, die das Spiel erwartet. Die Magd prüft `magdfein.test.ts`. */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, bindeAnSkelett, legeGestaltAn, nutzeSchattenhuelle } from '../src/spieler/held.js';
+import { STOFFLICHT } from '../src/spieler/lagenstoff.js';
 import { BILDER_MIT_DECKUNG, GETEILTE_BILDER } from '../src/scenes/nahfigur.js';
 import { baueLidschlag } from '../src/spieler/lidschlag.js';
 import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
@@ -33,10 +34,13 @@ const bilderVon = (f: string, deckung = false) => { const r = readFileSync(f), n
   // D1226: Ein Bild mit Deckkraft, das nicht auf der Liste steht, verliert sie beim Hochladen.
   for (const datei of ['w-magd', 'w-waldlaeufer', ...Object.values(FIGUREN).map(f => f.datei)]) { const mit = [...bilderVon(`${ORDNER}/${datei}-fein.glb`, true).keys()].filter(Boolean); assert.equal(mit.length, 1, `${datei}: genau ein Haarbild mit Deckkraft`); assert(BILDER_MIT_DECKUNG.has(mit[0]!), `${datei}: ${mit[0]} fehlt in BILDER_MIT_DECKUNG`); }
 }
+{ // D1342: Das Fernmodell backt dieselben Stoffwerte, die der Schattierer in der Nähe rechnet.
+  const s = readFileSync('tools/fernfigur.mjs', 'utf8').match(/STOFFLICHT = (\{[^}]*\})/)![1]!; assert.deepEqual(Object.fromEntries([...s.matchAll(/(\w+): ([\d.]+)/g)].map(m => [m[1], +m[2]!])), { ...STOFFLICHT });
+}
 for (const [figur, { datei, treffer }] of Object.entries(FIGUREN)) {
-  const wahl = bewohnerWahl(figur, 0, undefined, 'dorf-' + figur)!; assert.equal(bewohnerNahPfad(wahl), null, 'ohne Schalter bleibt die leichte Gestalt'); assert.match(bewohnerPfad(wahl), /-leicht\.glb$/);
+  const wahl = bewohnerWahl(figur, 0, undefined, 'dorf-' + figur)!; assert.equal(bewohnerNahPfad(wahl), `/figuren/held/${datei}-fein.glb`); assert.equal(bewohnerPfad(wahl), `/figuren/held/${datei}-fern.glb`); assert.equal(bewohnerNahPfad(bewohnerWahl(figur, 0, undefined, 'anderswo')), null, 'nur am eigenen Ort');
   const { scene } = await lade(`${ORDNER}/${datei}-fein.glb`); legeGestaltAn(scene, { ...wahl, haar: 'Long' });
-  const netze = netzeVon(scene), sichtbar = netze.filter(o => o.visible), dreiecke = sichtbar.reduce((s, o) => s + o.geometry.index!.count / 3, 0);
+  const netze = netzeVon(scene), sichtbar = netze.filter(o => o.visible && o.name !== 'Wimpern') /* entstehen erst im Spiel (D1237), im Modell zählen sie nicht */, dreiecke = sichtbar.reduce((s, o) => s + o.geometry.index!.count / 3, 0);
   assert.equal(new Set(netze.map(o => o.skeleton)).size, 1, figur + ': eine Knochenpalette');
   assert.deepEqual(sichtbar.map(o => o.name).sort(), ['Haar_Long', 'Kopf', 'Magd_Kleid_Feet'], figur);
   assert(dreiecke > 40_000 && dreiecke <= 76_000, `${figur}: ${dreiecke} Dreiecke`);

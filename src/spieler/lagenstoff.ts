@@ -42,6 +42,21 @@ const vonMaterial = new WeakMap<THREE.Material, THREE.DataArrayTexture[]>();
 /** Bildreihen eines umgestellten Materials: Sie hängen nur am Schattierer, wer vorlädt oder freigibt, findet sie hier (D929). */
 export const lagenbilder = (mat: THREE.Material): readonly THREE.DataArrayTexture[] => vonMaterial.get(mat) ?? [];
 
+/**
+ * D1342: Lichtwerte dunkler Stoffe. `boden` = kleinster Rückwurf eines Stoffs: Echter schwarzer Stoff strahlt 3 bis 4 % zurück, einzelne Lagen lagen bei 1,6 %. Eingestellt an der Studie der Brachgängerin: Kapuze zu Stirn dort 0,14 bis 0,25, vorher im Spiel 0,07. Die Fasern behalten ihren Unterschied, gerechnet wird mit dem Mittel der Lage.
+ * `himmel` = so viel mehr Umgebungslicht nehmen dunkle Stoffe auf. Das ist eine benannte Abweichung von der Wirklichkeit (D398): Die Tonwertkurve drückt alles unter 2 % ins Schwarze, das Auge täte das nicht. Heller Stoff bleibt unberührt.
+ */
+export const STOFFLICHT = { boden: .026, himmel: .55, dunkel: .035, hell: .13 } as const;
+/** Lagen des Oberteils je Modell: Nur sie nehmen die gewählte Kleiderfarbe an. Reihenfolge der Lagen siehe `tools/heldfein.mjs`. */
+export const OBERTEIL: Readonly<Record<string, readonly number[]>> = { 'w-waldlaeufer': [0], 'm-waldlaeufer': [0], 'w-magd': [0, 1], 'w-alte': [0, 1], 'm-bursche': [0], 'm-wirt': [0] };
+interface Stoffwerte { uKleidton: { value: THREE.Vector4 }; uOberteil: { value: number }; uStofflicht: { value: THREE.Vector4 } }
+const stoffwerte = (mat: THREE.Material): Stoffwerte => (mat.userData.stoffwerte ??= { uKleidton: { value: new THREE.Vector4(1, 1, 1, 0) }, uOberteil: { value: 0 }, uStofflicht: { value: new THREE.Vector4(STOFFLICHT.boden, STOFFLICHT.himmel, STOFFLICHT.dunkel, STOFFLICHT.hell) } }) as Stoffwerte;
+/** Gewählte Kleiderfarbe auf die Lagen des Oberteils legen, ohne Angabe bleibt der Stoff der Vorlage. */
+export function faerbeOberteil(mat: THREE.Material, modell: string, farbe: string | undefined): void {
+  const w = stoffwerte(mat), f = new THREE.Color(farbe ?? '#ffffff');
+  w.uKleidton.value.set(f.r, f.g, f.b, farbe ? .7 : 0); w.uOberteil.value = (OBERTEIL[modell] ?? []).reduce((s, l) => s + 2 ** l, 0);
+}
+
 /** Material eines Netzes mit `_lage` auf Bildreihen umstellen. Wiederholte Aufrufe ändern nichts. */
 export function lagenShader(mat: THREE.MeshStandardMaterial): void {
   if (mat.userData.lagenstoff) return;
@@ -53,7 +68,7 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
   const gruen = Math.sign(mat.normalScale.y) || 1;
   mat.map = mat.normalMap = mat.roughnessMap = mat.metalnessMap = null;
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { lagenFarbe: { value: farbe }, lagenNormale: { value: normale }, lagenRau: { value: rau } });
+    Object.assign(sh.uniforms, stoffwerte(mat), { lagenFarbe: { value: farbe }, lagenNormale: { value: normale }, lagenRau: { value: rau } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float _lage;\nvarying vec2 vStoffUv;\nvarying float vLage;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStoffUv = uv; vLage = _lage;')
@@ -63,10 +78,23 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2DArray lagenFarbe, lagenNormale, lagenRau;
+        uniform vec4 uKleidton, uStofflicht; uniform float uOberteil;
+        float stoffhell = 1.;
+        const vec3 STOFFLUM = vec3(.2126, .7152, .0722);
         varying vec2 vStoffUv;
         varying float vLage;`)
       .replace('#include <map_fragment>', `vec3 stoffort = vec3(vStoffUv, floor(vLage + .5));
-        diffuseColor *= vec4(texture(lagenFarbe, stoffort).rgb, 1.);`)
+        diffuseColor *= vec4(texture(lagenFarbe, stoffort).rgb, 1.);
+        { // D1342: Mittel der Lage samt Eckfarbe
+          vec3 mittel = max(textureLod(lagenFarbe, stoffort, 16.).rgb * vColor.rgb, vec3(.0005)); float m = dot(mittel, STOFFLUM);
+          if (uKleidton.a > 0. && mod(floor(uOberteil / exp2(stoffort.z)), 2.) > .5) {
+            float w = dot(uKleidton.rgb, STOFFLUM), heller = clamp(pow(w / m, .35), .7, 1.4);
+            vec3 zug = mix(vec3(1.), clamp(uKleidton.rgb * (m / w) / mittel, .3, 3.), uKleidton.a) * heller; diffuseColor.rgb *= zug; m = dot(mittel * zug, STOFFLUM);
+          }
+          float heb = sqrt(1. + (uStofflicht.x * uStofflicht.x) / (m * m)); diffuseColor.rgb *= min(heb, 4.);
+          stoffhell = 1. + uStofflicht.y * (1. - smoothstep(uStofflicht.z, uStofflicht.w, m * heb));
+        }`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= stoffhell;')
       .replace('#include <roughnessmap_fragment>', 'vec3 stoffrau = texture(lagenRau, stoffort).rgb;\nfloat roughnessFactor = roughness * stoffrau.g;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * stoffrau.b;')
       .replace('#include <normal_fragment_maps>', `{
@@ -80,6 +108,6 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
         normal = normalize(T * (mass * karte.x * faceDirection) + B * (${gruen.toFixed(1)} * mass * karte.y * faceDirection) + normal * karte.z);
       }`);
   };
-  mat.customProgramCacheKey = () => 'brachland-lagenstoff-v2';
+  mat.customProgramCacheKey = () => 'brachland-lagenstoff-v3';
   mat.needsUpdate = true;
 }

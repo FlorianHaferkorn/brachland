@@ -16,7 +16,7 @@
  * gang      Gehen und Rennen der Brachgängerin, alte gegen neue Kleidung; `--held=` ist hier die alte Fassung (D923)
  * haardiag  Hinterkopf je `--wer=` mit Sonne im Rücken, Varianten des Haarmaterials über `--shader=`; flimmern misst seine Unruhe bei kleinen Kameraschritten, spielkamera filmt die Brachgängerin von hinten; `--als=` benennt einen früheren Stand (D1229)
  * tafel     alle fünf Figuren ganz, vorn und im Profil, gleiche Kamera, `klartag`; der Wirt in seiner Stube (D932)
- * vergleich alle fünf Köpfe für die Entscheidung über den Schalter (D1239): Gesprächsabstand und Spielkamera, je Aufruf eine Seite, erst `--als=ohne --mehr=heldfein=0&straehnen=0&tierfein=0`, dann `--als=mit --mehr=straehnen=1&tierfein=0` mit denselben Kameras; vergleichfilm: Kopfdrehung, Lidschlag, Gang; schalterzeit: Bildzeit, Ladezeit, Downloads, ein Paar je Aufruf (`--als=mit` beginnt mit dem Schalter); frisuren: die übrigen Frisuren der Spielfigur
+ * vergleich alle fünf Köpfe für die Entscheidung über den Schalter (D1239): Gesprächsabstand und Spielkamera, je Aufruf eine Seite, erst `--als=ohne --mehr=heldfein=0&straehnen=0&tierfein=0`, dann `--als=mit --mehr=straehnen=1&tierfein=0` mit denselben Kameras; vergleichfilm: Kopfdrehung, Lidschlag, Gang; schalterzeit: Bildzeit, Ladezeit, Downloads, ein Paar je Aufruf (`--als=mit` beginnt mit dem Schalter); anteile: Bildzeit in der langsamsten Richtung am Waldrand, je Bauteil der Figuren einmal ohne (D1345); frisuren: die übrigen Frisuren der Spielfigur; `--mann` nimmt in jedem Fall den Brachgänger als Spielfigur (D1343)
  * ansatz    Haaransatz je `--wer=` mit der Sonne schräg hinter der Figur, `--shader=` wie bei haardiag (D1239)
  * lider     Augen offen, halb und zu je `--wer=`, dazu der Lidschlag als Film (D1238)
  * mimik     jede Gesichtsform einzeln bei Magd, Alter, Bursche und Wirt (D934)
@@ -47,7 +47,7 @@ const [ziel = '.cache/bilder/D920/spiel', faelle = 'taten,wechsel,bildzeit'] = p
 setTimeout(() => { console.log('NOTBREMSE'); process.exit(3); }, 270_000).unref();
 mkdirSync(ziel, { recursive: true });
 const SCHALTER = 'stueck=1&heldfein=1&tierfein=1', FEIN = 'w-magd-fein.glb', S = [schluessel(1, 'aktuell'), schluessel(1, 'rast')];
-const STUECK = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8'))), held = { ...JSON.parse(readFileSync('tests/staende/v2-oental-mit-wild.json', 'utf8')).spiel.held, haar: 'Long', haarfarbe: '#4a3020' /* Vorgabe der feinen Fassung seit D1228 */ };
+const STUECK = Stueck.parse(JSON.parse(readFileSync('content/stueck/der-eimer.json', 'utf8'))), held = { ...JSON.parse(readFileSync('tests/staende/v2-oental-mit-wild.json', 'utf8')).spiel.held, haar: 'Long', haarfarbe: '#423325' /* Vorgabe der feinen Fassung seit D1341 */, ...(process.argv.includes('--mann') ? { geschlecht: 'm', koerper: 'm' } : {}) /* `--mann`: Brachgänger statt Brachgängerin (D1343) */ };
 const kennt = (...m: string[]) => m.reduce((g, x) => merke(g, x, .7), { ...NEUES_GEDAECHTNIS, gespraeche: 2 });
 const stand = (uhr: number, ort: [number, number], g = kennt(), mehr: Partial<Spielstand> = {}): Spielstand => ({ ...LEERER_STAND, held, region: 'oental', position: ort, ...mehr, bewohner: { uhr, je: { 'dorf-magd': g } } });
 const { chromium } = await playwright(), server = await bereitstellen(dist, false, 0);
@@ -411,6 +411,24 @@ const FAELLE: Record<string, () => Promise<void>> = {
       await blicke(s, null); await s.keyboard.press('KeyF'); await s.waitForTimeout(3500); const offen = await s.evaluate(() => !!document.querySelector('[role="dialog"][data-knoten]')), z = await bilder(s, 400); melde('Zeit', art, 'Gespräch', offen ? '' : 'FENSTER ZU', 'Median', z[200]!.toFixed(1), '95 %', z[380]!.toFixed(1), 'ms'); await b.close();
     }
     (globalThis as any).__netz = undefined;
+  },
+  /** Bildzeit in der langsamsten Nahrichtung am Waldrand, aufgeteilt: je Lauf ist ein Bauteil von Spielfigur und Magd nicht gezeichnet (D1345). */
+  async anteile() {
+    const wolf = meter(STUECK.wolf.bach.ort), datei = `${ziel}/zeitort.json`; let ort: any = null; try { ort = JSON.parse(readFileSync(datei, 'utf8')); } catch { /* erster Lauf */ }
+    const zusatz = '&heldfein=1&straehnen=1&tierfein=0&stimmung=klartag', b = await starte(true);
+    if (!ort) { const s = await lade(b, vorgabe(amBach([5, 5])), false, zusatz); await s.waitForTimeout(3000); const [x, z] = await s.evaluate(() => { const e = (window as any).__figur('magd').matrixWorld.elements; return [e[12] + e[8] * -1.3, e[14] + e[10] * -1.3]; }) as [number, number]; ort = { x, z }; await s.context().close(); }
+    const s = await lade(b, vorgabe(amBach([ort.x - wolf[0], ort.z - wolf[1]])), false, zusatz);
+    await s.waitForFunction(() => { let n = 0; for (const k of ['magd', 'held']) { let f: any = null; try { f = (window as any).__figur(k); } catch { /* lädt noch */ } f?.traverse((o: any) => { if (o.name === 'Straehnen') n++; }); } return n === 2; }, undefined, { timeout: 60_000 }); await s.waitForTimeout(6000);
+    const mitte = await s.evaluate(() => { const [m, h] = ['magd', 'held'].map(n => (window as any).__figur(n).getObjectByName('Head').matrixWorld.elements); return [0, 1, 2].map(i => (h[12 + i] + m[12 + i]) / 2); });
+    if (ort.gier === undefined) { const rund: [number, number][] = []; for (let g = 0; g < 360; g += 30) { await blicke(s, { um: mitte, gier: g, ab: 1.6 }); await s.waitForTimeout(250); rund.push([g, (await bilder(s, 40))[20]!]); } ort.gier = [...rund].sort((x, y) => y[1] - x[1])[0]![0]; melde('Rundum 1,6 m', rund.map(([g, t]) => `${g}°:${t.toFixed(1)}`).join(' ')); writeFileSync(datei, JSON.stringify(ort)); }
+    await blicke(s, { um: mitte, gier: ort.gier, ab: 1.6 }); await s.waitForTimeout(800); await s.screenshot({ path: `${ziel}/anteile-blick.png` });
+    for (const weg of ['', '^Straehnen$', '^Wimpern', '^Haar_', '^Kopf$', '_Feet$', '', '.', '^(Straehnen|Haar_)', '', '@.5', '@.3', '']) {
+      const teil = weg.startsWith('@') ? +weg.slice(1) : 1;
+      await s.evaluate((f: number) => { for (const k of ['magd', 'held']) (window as any).__figur(k).traverse((o: any) => { if (o.name !== 'Straehnen') return; const alt = o.__alt ??= o.onBeforeRender; o.onBeforeRender = (...a: any[]) => { alt.apply(o, a); if (f < 1) { o.geometry.setDrawRange(o.geometry.drawRange.start, Math.floor(o.geometry.drawRange.count * f / 6) * 6); o.material.userData.werte.uBreite.value /= f; } }; }); }, teil);
+      await s.evaluate((m: string) => { const r = m && !m.startsWith('@') ? new RegExp(m) : null; for (const k of ['magd', 'held']) (window as any).__figur(k).traverse((o: any) => { if (o.isMesh && !/huelle/i.test(o.name)) for (const q of [o.material].flat()) q.visible = !r?.test(o.name); }); }, weg);
+      await s.waitForTimeout(300); const z = await bilder(s, 160); if (teil < 1 || !weg) await s.screenshot({ path: `${ziel}/anteile-${teil}.png` }); melde('Zeit ohne', weg || 'nichts', 'Median', z[80]!.toFixed(1), '90 %', z[144]!.toFixed(1), 'ms', await bildlast(s));
+    }
+    await b.close();
   },
   async frisuren() {
     const b = await starte(false), st = amBach([5, 5]);

@@ -1,7 +1,7 @@
 /**
  * BRACHLAND — Fernmodell zu einer feinen Figur (D920)
  *
- *   node tools/fernfigur.mjs <fein.glb> <fern.glb> [Hautwert] [Haarfarbe]
+ *   node tools/fernfigur.mjs <fein.glb> <fern.glb> [Hautwert] [Haarfarbe] [Kleidfarbe]
  *
  * Vereinfacht die sichtbaren Netze der feinen Figur auf zusammen höchstens 9.000 Dreiecke und legt ihnen die gemittelten
  * Farben als Eckfarbe auf. Die Schattenhülle kommt unverändert mit, der Schatten ist also nah und fern derselbe. Die Farbe zählt beim Vereinfachen mit: Haaransatz, Träger und Flicken bleiben an ihrem Ort.
@@ -18,7 +18,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import sharp from 'sharp';
 import * as THREE from 'three';
 
-const [ein, aus, hautwert = '.28', haarfarbe = '#252223'] = process.argv.slice(2);
+const [ein, aus, hautwert = '.28', haarfarbe = '#252223', kleidfarbe] = process.argv.slice(2);
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(ein); await doc.transform(dequantize());
@@ -33,6 +33,17 @@ const MITTEL = .22, AUSGLEICH = [1, 1.28, 1.42] /* wie `HAUT_AUSGLEICH` in held.
 function hautton(f) {
   const l = hell(f), z = [1.7, .85, .46], ton = haut.map((h, k) => h * (.2 + .8 * klemme(f[k] / Math.max(l, .015) / z[k], 0, 3)) * AUSGLEICH[k]), n = hell(haut) / Math.max(hell(ton), .001), m = klemme(l / MITTEL, .04, 1.8);
   return ton.map(t => t * n * m);
+}
+/**
+ * D1342: dunkle Stoffe und Kleiderfarbe wie im Schattierer von `src/spieler/lagenstoff.ts` (dieselben Zahlen, `tests/bewohnerfein.test.ts` vergleicht sie). Das Fernmodell hat keinen eigenen
+ * Schattierer: Der Zuschlag aufs Umgebungslicht steckt deshalb zur Hälfte in der Farbe, das entspricht halb Sonne, halb Himmel.
+ */
+const STOFFLICHT = { boden: .026, himmel: .55, dunkel: .035, hell: .13 }, OBERTEIL = Object.entries({ magd: [0, 1], alte: [0, 1], bursche: [0], wirt: [0] }).find(([n]) => ein.includes(n))?.[1] ?? [];
+function stoffton(f, lage) {
+  let m = Math.max(hell(f), .0005), aus = f;
+  if (kleidfarbe && OBERTEIL.includes(lage)) { const k = farbe(kleidfarbe), w = hell(k), heller = klemme((w / m) ** .35, .7, 1.4); aus = f.map((v, i) => v * (.3 + .7 * klemme(k[i] * (m / w) / Math.max(v, .0005), .3, 3)) * heller); m = hell(aus); }
+  const heb = Math.min(4, Math.sqrt(1 + (STOFFLICHT.boden / m) ** 2)), x = klemme((m * heb - STOFFLICHT.dunkel) / (STOFFLICHT.hell - STOFFLICHT.dunkel), 0, 1);
+  return aus.map(v => v * heb * (1 + .5 * STOFFLICHT.himmel * (1 - x * x * (3 - 2 * x))));
 }
 const bild = async (t, w, h) => { const { data, info } = await sharp(Buffer.from(t.getImage())).resize(w, h, { fit: 'fill' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return (u, v) => { const x = klemme(Math.floor((u - Math.floor(u)) * info.width), 0, info.width - 1), y = klemme(Math.floor((v - Math.floor(v)) * info.height), 0, info.height - 1), i = 4 * (y * info.width + x); return [linear(data[i]), linear(data[i + 1]), linear(data[i + 2]), data[i + 3] / 255]; }; };
 
@@ -52,7 +63,7 @@ for (const name of ['Kopf', 'Haar_Long', KLEID]) {
     const u = [0, 1, 2].map(k => pos[3 * e[1] + k] - pos[3 * e[0] + k]), w = [0, 1, 2].map(k => pos[3 * e[2] + k] - pos[3 * e[0] + k]);
     const flaeche = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2, b = lese(m(uv, 2, 0), m(uv, 2, 1), lage?.[e[0]]), c = [1, 1, 1, 1];
     if (far) { c.fill(0); for (const q of e) far.getElement(q, f).forEach((v, k) => { c[k] += v / 3; }); if (f.length < 4) c[3] = 1; }
-    let ton = b.slice(0, 3); if (name === 'Haar_Long') { if (b[3] < .2) continue; ton = ton.map((v, k) => v * haar[k] * 4.3 * FERNART.haar * c[k]); } else if (name === 'Kopf') ton = (c[3] > .75 ? hautton(ton) : c[3] > .25 ? ton : [...haar]).map((v, k) => v * c[k]); else ton = ton.map((v, k) => v * c[k]);
+    let ton = b.slice(0, 3); if (name === 'Haar_Long') { if (b[3] < .2) continue; ton = ton.map((v, k) => v * haar[k] * 4.3 * FERNART.haar * c[k]); } else if (name === 'Kopf') ton = (c[3] > .75 ? hautton(ton) : c[3] > .25 ? ton : [...haar]).map((v, k) => v * c[k]); else ton = stoffton(ton.map((v, k) => v * c[k]), Math.floor((lage?.[e[0]] ?? 0) + .5));
     proben.push({ art: name, e: e[0], o: [0, 1, 2].map(k => m(pos, 3, k)), n: [0, 1, 2].map(k => m(nor, 3, k)), f: ton, g: flaeche * (name === 'Haar_Long' ? b[3] : 1) });
   }
 }

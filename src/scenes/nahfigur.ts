@@ -111,7 +111,7 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
           const warte = async () => { await naechstesBild(); return lebt(); };
           if (!await bereiteLagen(fein, warte)) return;
           legeGestaltAn(fein, wahl);
-          await straehnenBereit(); // D1232: nur mit `?straehnen=1`, sonst sofort
+          await straehnenBereit(); // D1232: mit `?straehnen=0` sofort
           if (!lebt()) return;
           fein.traverse(o => { o.castShadow = false; if (o.name === 'Schattenhuelle') o.visible = false; });
           fein.name = 'Nahfigur';

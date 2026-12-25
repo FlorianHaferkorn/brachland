@@ -1,4 +1,4 @@
-/** D920: die Magd hinter `?heldfein=1`: nah und fern gegen Skelett, Namen und Bewegungen, die das Spiel erwartet, dazu der Wechsel dazwischen. */
+/** D920: die Magd (seit D1346 Vorgabe): nah und fern gegen Skelett, Namen und Bewegungen, die das Spiel erwartet, dazu der Wechsel dazwischen. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
@@ -13,10 +13,10 @@ import { bewohnerClips, EIMER_LINKS, TATCLIPS, TRAGEND } from '../src/spieler/be
 import { kuerzeSonnenlicht } from '../src/scenes/sonnenschatten.js';
 import { NAH, zeigtNah } from '../src/scenes/nahfigur.js';
 
-// Ohne Schalter bleibt die leichte Gestalt.
+// Vorgabe seit D1346: fern das eigene leichte Modell, nah das feine.
 const wahl = bewohnerWahl('magd', 27, { haar: '#3a2c24' }, 'dorf-magd')!;
-assert.equal(bewohnerPfad(wahl), '/figuren/held/w-bauer-leicht.glb'); assert.equal(bewohnerNahPfad(wahl), null);
-assert.equal(bewohnerPfad(bewohnerWahl('wirt', 0, undefined, 'dorf-wirt')!), '/figuren/held/m-bauer-leicht.glb');
+assert.equal(bewohnerPfad(wahl), '/figuren/held/w-magd-fern.glb'); assert.equal(bewohnerNahPfad(wahl), '/figuren/held/w-magd-fein.glb');
+assert.equal(bewohnerPfad(bewohnerWahl('wirt', 0, undefined, 'dorf-wirt')!), '/figuren/held/m-wirt-fern.glb');
 
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 lader.register(parser => { parser.loadTextureImage = async () => new THREE.Texture(); return { name: 'Netzprobe' }; });
@@ -24,7 +24,7 @@ const lade = (p: string) => lader.parseAsync(Uint8Array.from(readFileSync('publi
 const { scene } = await lade('w-magd-fein.glb'), { animations } = await lade('held-clips.glb');
 legeGestaltAn(scene, { ...wahl, haar: 'Long' });
 const netze: THREE.SkinnedMesh[] = []; scene.traverse(o => { if (o instanceof THREE.SkinnedMesh) netze.push(o); });
-const sichtbar = netze.filter(o => o.visible), dreiecke = sichtbar.reduce((s, o) => s + o.geometry.index!.count / 3, 0);
+const sichtbar = netze.filter(o => o.visible && o.name !== 'Wimpern') /* entstehen erst im Spiel (D1237), im Modell zählen sie nicht */, dreiecke = sichtbar.reduce((s, o) => s + o.geometry.index!.count / 3, 0);
 assert.equal(new Set(netze.map(o => o.skeleton)).size, 1, 'eine Knochenpalette');
 assert.deepEqual(sichtbar.map(o => o.name).sort(), ['Haar_Long', 'Kopf', 'Magd_Kleid_Feet']);
 assert(dreiecke > 40_000 && dreiecke <= 76_000, 'Dreiecke ' + dreiecke);
