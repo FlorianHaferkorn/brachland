@@ -371,7 +371,7 @@ owns: *.test.ts
 | `gespraechskamera.test.ts` | D933 · Die nahe Gesprächskamera findet einen freien Platz neben der eigenen Schulter und fährt nicht durch die eigene Figur. |
 | `sprechen.test.ts` | D934 · Mundbewegung aus dem Satz: Tempo, geschlossene Lippen bei M, B und P, Pausen, Ende. |
 | `mimik.test.ts` | D934 · Jeder Ausdruck der fünf feinen Köpfe verschiebt wirklich Ecken, gemessen am Modell. |
-| `selbstschatten.test.ts` | D1221 · Eingebackener Selbstschatten der Köpfe: freie Richtung und Öffnung an einer Wand, Eckfeld in allen fünf Modellen. D1229: geglättete Strähnenrichtung `_STRICH` ebenso. |
+| `selbstschatten.test.ts` | D1221 · Eingebackener Selbstschatten der Köpfe: freie Richtung und Öffnung an einer Wand, Eckfeld in allen fünf Modellen. D1229: geglättete Strähnenrichtung `_STRICH` ebenso. D1239: Schatten des Haars auf der Haut daneben. |
 | `straehnen.test.ts` | D1230 · Einzelsträhnen der Brachgängerin: Vorgabe aus, Lage am Kopf, passt zum Haarnetz im Modell, Karten bleiben Unterlage, Anteil nach Abstand. D1231: eigene Grenzen, andere Figuren fallen durch. D1232: prüft jede eingetragene Strähnendatei, seit D1233 auch die der Magd. |
 | `wimpern.test.ts` | D1237 · Wimpern der fünf feinen Köpfe: sitzen am Oberlid, wandern mit dem Lidschlag, ersetzen die alten Bänder ganz, fester Saatwert; ab 5 m kein Zeichenaufruf (D1238) |
 | `lidhaut.test.ts` | D1238 · Oberlid der fünf feinen Köpfe trägt Hautton: Helligkeit im Hautbild gegen die Haut ringsum zwischen 0,6 und 1,15 |

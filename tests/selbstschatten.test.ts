@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // @ts-expect-error reines Bauskript ohne Typen
-import { selbstschatten, verdecker } from '../tools/selbstschatten.mjs';
+import { haarschatten, selbstschatten, verdecker } from '../tools/selbstschatten.mjs';
 // @ts-expect-error reines Bauskript ohne Typen
 import { strichfeld } from '../tools/haarbau.mjs';
 
@@ -22,6 +22,10 @@ const offen = selbstschatten({ pos: [0, 0, 0], nor: [0, 2, 0], idx: [] }) as Flo
 assert.ok(offen[1]! > .99 && offen[3]! < -.2, 'ohne Hindernis bleibt alles offen, auch streifendes Licht');
 const hand = selbstschatten(mitte, () => false) as Float32Array;
 assert.equal(hand[35], -1, 'ausgenommene Ecken sind ganz frei');
+
+// D1239: Neben dem Haar fällt streifendes Licht weg, umso flacher, je weiter das Haar weg ist; ab 6 cm bleibt alles, wie es war.
+const haut = [0, 0, 0, .04, 0, 0, .09, 0, 0], kappe = Float32Array.from([0, 1, 0, -.3, 0, 1, 0, -.3, 0, 1, 0, -.3]), saum = haarschatten(haut, [-.002, .001, 0], kappe) as { frei: Float32Array; zahl: number };
+assert.ok(Math.abs(saum.frei[3]! - .2) < 1e-6, 'am Haar ist die Kappe zu'); assert.ok(Math.abs(saum.frei[7]! - .006 / Math.hypot(.006, .042)) < 1e-3, 'in 4 cm fehlt nur Licht unter 8 Grad'); assert.equal(saum.frei[11], kappe[11], 'freie Haut bleibt'); assert.equal(saum.zahl, 2); assert.ok(kappe[3]! < 0, 'die Eingabe bleibt unverändert');
 
 // Alle fünf Köpfe tragen das Eckfeld, mit vier Werten je Ecke.
 for (const m of ['w-waldlaeufer', 'w-magd', 'w-alte', 'm-bursche', 'm-wirt']) {

@@ -26,7 +26,7 @@ import { baueFotohaar, brauenhaare, ergraut, feinbild, fotofarbe } from './haarf
 import { baueAugen, baueMund, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
 import { lidhaut } from './lidhaut.mjs';
 import { augenbild, brauenhoehe, narbenabstand, zielhaut } from './menschhaut.mjs';
-import { selbstschatten } from './selbstschatten.mjs';
+import { haarschatten, selbstschatten } from './selbstschatten.mjs';
 import { raster } from './kleidbau.mjs';
 import * as THREE from 'three';
 import { unterKragen } from './magdteile.mjs';
@@ -895,7 +895,7 @@ if (MANN) { // Zurück an den Männerkopf, mit dessen Skelett. Gelenkfolge und N
   const vorbild = (await io.read(BEWOHNER[NAME].skelett)).getRoot().listSkins()[0].listJoints(), G = haut.listJoints(); G.forEach((g, i) => { const v = vorbild[i]; assert.equal(v.getName(), g.getName(), 'Gelenkfolge'); g.setTranslation(v.getTranslation()).setRotation(v.getRotation()).setScale(v.getScale()); });
   haut.setInverseBindMatrices(basis.createAccessor('Bindung ' + NAME).setType('MAT4').setBuffer(puffer).setArray(Float32Array.from(G.flatMap(g => [...umkehr(g.getWorldMatrix())]))));
 }
-kopfnetz.frei = selbstschatten(kopfnetz, p => Math.abs(p[0]) < .2);
+{ const h = haarschatten(kopfnetz.pos, straehnen.n.pos, selbstschatten(kopfnetz, p => Math.abs(p[0]) < .2)); kopfnetz.frei = h.frei; console.log('Haarsaum an', h.zahl, 'Ecken der Haut'); } // D1239
 if (FEINBILD) { const f = straehnen.n.strich = strichfeld(straehnen.n); let leer = 0; for (let i = 0; i < f.length; i += 4) leer += !(Math.hypot(f[i], f[i + 1], f[i + 2]) > .9); console.log('Strähnenrichtung fehlt an', leer, 'von', f.length / 4, 'Ecken'); assert(leer < .02 * f.length / 4, 'Strähnenrichtung fehlt'); }
 let summe = 0;
 for (const [name, mat, g, wie] of soll) summe += await lege(name, mat, g, wie);
