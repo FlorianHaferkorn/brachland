@@ -39,5 +39,6 @@
   "radius": 0.3,
   "hoehe": 1.8,
   "halbLaenge": 0,
-  "mensch": { "linienFolge": ["unten", "unten", "oben", "unten", "oben"], "deckung": "unten" }
+  "mensch": { "linienFolge": ["unten", "unten", "oben", "unten", "oben"], "deckung": "unten",
+    "waffe": { "modell": "jagdspiess", "herkunft": "Jagdspieß aus dem Fachhandel. Glasfaserschaft, Anschlagblech statt Knebel." } }
 }

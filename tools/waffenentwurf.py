@@ -24,6 +24,8 @@ SPANNE = {'klinge': (.9, 1.3), 'axt': (1.8, 2.6), 'speer': (1.3, 2.2), 'hirschfa
 # Nahbild: Punkt auf der Achse, Bildbreite in Metern (Kopf, Griff)
 NAH = {'klinge': ((-.66, .30), (.03, .30)), 'axt': ((-.21, .44), (.42, .52)), 'speer': ((-1.62, .46), (-.80, .62)), 'hirschfaenger': ((-.36, .30), (.0, .24)), 'messer': ((-.72, .40), (.07, .46))}
 HOCH = {'klinge': .21, 'axt': .36, 'speer': .30, 'hirschfaenger': .15, 'messer': .26}   # Bildhöhe in Metern
+import random
+
 DICHTE = {'stahl': 7850, 'holz': 690, 'leder': 950, 'messing': 8500, 'horn': 1300, 'kunst': 1250, 'gurt': 1000, 'alu': 2700}
 
 
@@ -36,7 +38,7 @@ def bauen(ordner, wahl, satz='modern', spiel=None):
     import waffenframe as W
 
     # ───────── Stoffe ─────────
-    lager, modus = {}, {'leicht': False, 'stoffe': {}}
+    lager, modus = {}, {'leicht': False, 'stoffe': {}, 'stufe': 0, 'spiel': bool(spiel)}
     def stoff(name):
         if name in lager: return lager[name]
         if name in modus['stoffe']: lager[name] = modus['stoffe'][name](W); return lager[name]
@@ -50,7 +52,7 @@ def bauen(ordner, wahl, satz='modern', spiel=None):
              'leder': lambda: W.mat_leder('leder', (.10, .05, .028)), 'horn': lambda: W.mat_horn('horn', (.50, .38, .24), (.10, .06, .035)), 'messing': lambda: W.mat_messing('messing'),
              'kunst': lambda: glatt('kunst', (.055, .062, .060), 0, .55), 'gruen': lambda: glatt('gruen', (.17, .18, .18) if satz == 'modern' else (.10, .20, .13), 0, .5),
              'rot': lambda: lack('rot', (.185, .034, .026)), 'gelb': lambda: lack('gelb', (.46, .31, .065), .70), 'oliv': lambda: glatt('oliv', (.085, .090, .055), 0, .55), 'pe': lambda: lack('pe', (.60, .56, .45), .72, (.30, .25, .17)), 'gummi': lambda: glatt('gummi', (.028, .028, .030), 0, .78),
-             'alu': lambda: glatt('alu', (.52, .53, .54), 1, .42), 'zink': lambda: glatt('zink', (.44, .46, .47), 1, .52), 'grau': lambda: glatt('grau', (.15, .16, .16), 0, .6), 'gurt': lambda: gurt(), 'rand': lambda: glatt('rand', (.72, .72, .70), 0, .6), 'dunkel': lambda: glatt('dunkel', (.012, .011, .010), 0, .8)}[name]()
+             'alu': lambda: glatt('alu', (.52, .53, .54), 1, .42), 'zink': lambda: glatt('zink', (.44, .46, .47), 1, .52), 'grau': lambda: glatt('grau', (.15, .16, .16), 0, .6), 'gurt': lambda: gurt(), 'rand': lambda: glatt('rand', (.72, .72, .70), 0, .6), 'faser': lambda: glatt('faser', (.42, .36, .23), 0, .85), 'neuschneide': lambda: S('neuschneide', 'schmiede', fase_x=(-.098, -.084), rost=.1), 'dunkel': lambda: glatt('dunkel', (.012, .011, .010), 0, .8)}[name]()
         lager[name] = m; return m
     def glatt(name, farbe, metall, rau):
         m, nt, b = W._nt('e_' + name); b.inputs['Base Color'].default_value = (*farbe, 1); b.inputs['Metallic'].default_value = metall; b.inputs['Roughness'].default_value = rau; return m
@@ -354,24 +356,46 @@ def bauen(ordner, wahl, satz='modern', spiel=None):
         s.dazu(axt_kopf(K[:3], 0, 0, 0), 'axt', 'stahl', anteil=.95, fase=.0006); s.dazu(axt_kopf(K[2:], 0, 0, 0), 'rot', 'stahl', anteil=.9, fase=.0010)
         s.dazu(axt_kopf([(-.024, -.322, -.254, .0300), (.024, -.322, -.254, .0300)], 0, 0, 0), 'rot', 'stahl', anteil=.50, fase=.0015)
         s.dazu(axt_kopf([(.022, -.316, -.262, .0200), (.050, -.309, -.268, .0165), (.085, -.297, -.268, .0130)], 0, 0, 0), 'rot', 'stahl', fase=.0010); s.dazu(axt_kopf([(.085, -.297, -.268, .0130), (.125, -.279, -.263, .0070), (.146, -.2665, -.2600, .0015)], 0, 0, 0), 'axt', 'stahl', fase=.0006)
-        rohr(s, -.350, .580, .0150, .0012, 'rot', 'stahl', ry=.0115)
+        rohr(s, -.350, .642 if modus['spiel'] else .580, .0150, .0012, 'rot', 'stahl', ry=.0115)
         s.dazu(stab([(-.256, .0180, .0145), (-.250, .0180, .0145), (-.244, .0156, .0121)], 18, glatt_=0), 'rot', 'stahl', anteil=.3, fase=0)   # Schweissnaht
-        rippen(s, -.085, .110, .0158, .0123, anteil=.18); rippen(s, .315, .545, .0158, .0123, anteil=.18)
+        rippen(s, -.085, .110, .0158, .0123, anteil=.18); rippen(s, *((.440, .638) if modus['spiel'] else (.315, .545)), .0158, .0123, anteil=.18)
         # Nageleisen: flach ausgeschmiedet, abgewinkelt, geschlitzt
-        for v in (1, -1): s.dazu(loft([[(x + dx, v * y, z) for x, y in ((-q, .0018), (q, .0018), (q, w), (-q, w))] for z, dx, q, w in ((.572, .000, .0140, .0112), (.592, .000, .0110, .0135), (.622, .008, .0060, .0165), (.640, .021, .0038, .0180), (.650, .032, .0018, .0185))]), 'schmiede', 'stahl', fase=.0005)
+        if modus['spiel']: s.dazu(stab([(.634, .0172, .0134), (.646, .0172, .0134), (.650, .0140, .0104)], 18, glatt_=0), 'gummi', 'gurt', anteil=.6)   # Nageleisen abgesägt: Hier liegt die linke Hand
+        else:
+          for v in (1, -1): s.dazu(loft([[(x + dx, v * y, z) for x, y in ((-q, .0018), (q, .0018), (q, w), (-q, w))] for z, dx, q, w in ((.572, .000, .0140, .0112), (.592, .000, .0110, .0135), (.622, .008, .0060, .0165), (.640, .021, .0038, .0180), (.650, .032, .0018, .0185))]), 'schmiede', 'stahl', fase=.0005)
         schrift3(s, 'FEUERWEHR', .145, -.001, .0165, .0116, 'rand'); schrift3(s, '14', -.300, .000, .026, .0152, 'rand')
         return s
     def axt_d():
-        """Spalthammer: Stahlkeil auf Glasfaserstiel mit Gummigriff. Der Stiel ist unterm Kopf angerissen und mit Blech und Schlauchschellen geschient."""
-        s = Stueck('axt_d')
-        s.dazu(axt_kopf([(-.108, -.335, -.238, .0008), (-.094, -.334, -.239, .0101), (-.062, -.328, -.247, .0218), (-.052, -.327, -.248, .0311), (-.028, -.322, -.254, .0286), (.022, -.32, -.256, .0302), (.028, -.317, -.259, .0286), (.066, -.317, -.259, .0286), (.072, -.321, -.255, .0328), (.08, -.32, -.256, .0311)], 0, 0, 0), 'axt', 'stahl', anteil=.60, fase=.0015)
+        """Spalthammer: Stahlkeil auf Glasfaserstiel mit Gummigriff. Der Stiel ist unterm Kopf angerissen und mit Blech und Schlauchschellen geschient.
+        Schmiedestufen (nur im Spiel): 1 breiter Schliff; 2 angeschweisste Schneide mit längerem Bart, Laschen genietet statt geschellt;
+        3 neuer Eschenstiel mit Hainbuchenkeil, Kopf blank geschliffen, Lederwicklung."""
+        s = Stueck('axt_d'); stufe = modus['stufe']
+        um = [(-.108, -.350, -.253, .0008), (-.094, -.349, -.254, .0101), (-.062, -.343, -.262, .0218), (-.052, -.342, -.263, .0311), (-.028, -.337, -.269, .0286), (.022, -.335, -.271, .0302), (.028, -.332, -.274, .0286), (.066, -.332, -.274, .0286), (.072, -.336, -.270, .0328), (.08, -.335, -.271, .0311)]
+        if stufe >= 2:
+            s.dazu(axt_kopf([(-.114, -.350, -.226, .0008), (-.100, -.350, -.229, .0074), (-.0765, -.346, -.241, .0150)], 0, 0, 0), 'neuschneide', 'stahl', anteil=.95, fase=.0008)
+            s.dazu(stab([(-.3475, .0020, .0060, -.0765), (-.3440, .0034, .0094, -.0765), (-.2440, .0034, .0094, -.0765), (-.2405, .0020, .0060, -.0765)], 10, glatt_=0), 'schmiede', 'stahl', anteil=.4, fase=0)   # Schweissraupe
+            um = [(-.0765, -.3445, -.2430, .0150)] + um[2:]
+        s.dazu(axt_kopf(um, 0, 0, 0), 'axt', 'stahl', anteil=.60, fase=.0015)
         def st(z0, z1, mat, zu=0, dichte='kunst', anteil=1.0): s.dazu(stab([(z0 + (z1 - z0) * i / 8, .0155 + zu + max(0, (z0 + (z1 - z0) * i / 8 - .5)) * .035, .0112 + zu + max(0, (z0 + (z1 - z0) * i / 8 - .5)) * .02) for i in range(9)], 18, e=2.8, glatt_=0), mat, dichte, fase=0, anteil=anteil)
-        st(-.350, .330, 'gelb', dichte='kunst', anteil=.72)
-        s.dazu(platte([(-.0135, -.250), (.0135, -.250), (.0135, -.086), (-.0135, -.086)], .0014, .0134), 'zink', 'stahl', fase=.0004); s.dazu(platte([(-.0135, -.250), (.0135, -.250), (.0135, -.086), (-.0135, -.086)], .0014, -.0134), 'zink', 'stahl', fase=.0004)
-        for z in (-.238, -.196, -.151, -.108): schelle(s, z, .0172, .0150)
-        rippen(s, .325, .610, .0168, .0126, .0120, anteil=.4)
-        s.dazu(stab([(.606, .0175, .0130), (.622, .0225, .0150), (.642, .0235, .0150), (.650, .0200, .0125)], 18, e=2.8), 'gummi', 'gurt')
-        schrift3(s, '1,4 kg', .16, 0, .020, .0113)
+        if stufe < 3:
+            st(-.3405, .330, 'gelb', dichte='kunst', anteil=.72)
+            wuerfel = random.Random(7)   # Stielende über dem Auge abgebrochen: Glasfaser bricht nicht glatt, sie steht in Büscheln
+            for k in range(13):
+                a = 2 * math.pi * k / 13; q = .78 if k % 2 else .60; bm = stab([(-.334, .0030, .0024), (-.342, .0024, .0019), (-.350 if k == 4 else -.3435 - .0055 * wuerfel.random(), .0006, .0005)], 5, glatt_=0)
+                bmesh.ops.translate(bm, verts=bm.verts, vec=(.0155 * q * math.cos(a), .0112 * q * math.sin(a), 0)); s.dazu(bm, 'faser', 'kunst', fase=0, anteil=.5)
+            rippen(s, .325, .610, .0168, .0126, .0120, anteil=.4); schrift3(s, '1,4 kg', .16, 0, .020, .0113)
+            s.dazu(stab([(.606, .0175, .0130), (.622, .0225, .0150), (.642, .0235, .0150), (.650, .0200, .0125)], 18, e=2.8), 'gummi', 'gurt')
+        else:
+            st(-.3480, .612, 'esche', dichte='holz'); s.dazu(platte([(-.0115, -.350), (.0115, -.350), (.0100, -.330), (-.0100, -.330)], .0032), 'hainbuche', 'holz', fase=.0004)
+            s.dazu(stab([(.608, .0196, .0136), (.624, .0235, .0158), (.642, .0240, .0158), (.650, .0205, .0130)], 18, e=2.8), 'esche', 'holz')
+            wickel(s, .400, .590, .0172, .0128, 'leder', 'leder', breit=.0095, hub=.0011, e=2.6, grund=.2)
+        l, b, u = ('zink', .0135, -.086) if stufe < 2 else ('schmiede', .0125, -.100) if stufe == 2 else ('schmiede', .0085, -.130)
+        for v in (1, -1): s.dazu(platte([(-b, -.264), (b, -.264), (b, u - .008), (b * .6, u), (-b * .6, u), (-b, u - .008)], .0016, v * .0128), l, 'stahl', fase=.0004)
+        if stufe < 2:
+            for z in (-.249, -.203, -.156, -.108): schelle(s, z, .0172, .0150)
+        else:
+            for z in ((-.250, -.205, -.160, -.115) if stufe == 2 else (-.245, -.195, -.147)): niet(s, 0, z, .0158, .0046, 'blank' if stufe == 3 else 'schmiede', 'stahl')
+        if stufe == 2: wickel(s, -.096, -.070, .0158, .0115, 'gurt', 'gurt', breit=.005, hub=.0016, e=2.6)
         return s
     def speer_c():
         """Fanggabel: Teleskopstange aus Alurohr, vorn ein Edelstahlbügel mit kurzem Dorn. Der Bügel hält das Tier, der Dorn steht nur gut fünf Zentimeter vor."""
@@ -385,7 +409,7 @@ def bauen(ordner, wahl, satz='modern', spiel=None):
         for v in (1, -1): s.dazu(stab([(-1.757, .0058, .0058, v * .1205), (-1.750, .0072, .0072, v * .1190), (-1.742, .0068, .0068, v * .1080)], 10), 'gummi', 'gurt')
         rohr(s, -1.612, -1.500, .0170, .0022, 'werkdunkel', 'stahl')
         for z in (-1.580, -1.530): schraube(s, 0, z, .0178, .0046)
-        rohr(s, -1.505, -.700, .0142, .0018, 'alu', 'alu'); rohr(s, -.745, .440, .0165, .0018, 'alu', 'alu')
+        rohr(s, -1.505, -.700, .0142, .00142, 'alu', 'alu'); rohr(s, -.745, .440, .0165, .00142, 'alu', 'alu')
         # Klemmhebel der Teleskopstange
         rohr(s, -.790, -.735, .0205, .0040, 'gummi', 'kunst'); s.dazu(platte([(.017, -.785), (.030, -.782), (.033, -.735), (.029, -.700), (.024, -.700), (.024, -.742), (.017, -.745)], .016), 'rot', 'kunst', fase=.001)
         for z in [-1.45 + .05 * i for i in range(13)]: s.dazu(dreh(stab([(-.0144, .0026, .0026), (.0144, .0026, .0026)], 10, glatt_=0), 90, 'X', (0, 0, z)), 'dunkel', 'kunst', fase=0, anteil=0)
@@ -445,7 +469,7 @@ def bauen(ordner, wahl, satz='modern', spiel=None):
         schrift3(s, '1', vor + .20, -.0205, .012, h + .0002); schrift3(s, '2', vor + lang + .12, -.0205, .012, h + .0002); schrift3(s, '3', vor + 2 * lang + .12, -.0205, .012, h + .0002)
         return s
 
-    if spiel: return spiel(W, lager, modus, {'klinge': klinge_d, 'axt': axt_d, 'speer': speer_c, 'hirschfaenger': lambda: hirsch_c(-.582, .072), 'messer': lambda: messer_d(-.899, .268)})
+    if spiel: return spiel(W, lager, modus, {'klinge': klinge_d, 'axt': axt_d, 'speer': speer_c, 'gatterblatt': klinge_c, 'einsatzaxt': axt_c, 'jagdspiess': speer_d, 'hirschfaenger': lambda: hirsch_c(-.582, .072), 'messer': lambda: messer_d(-.899, .268)})
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
     bpy.ops.import_scene.gltf(filepath=os.path.join(ordner, 'heute.glb'))
     alle = {o.name: o for o in bpy.data.objects}; protokoll = {}

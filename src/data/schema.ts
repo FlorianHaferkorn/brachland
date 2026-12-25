@@ -2296,6 +2296,8 @@ export const GegnerDaten = z.object({
      * damit kein Tier es tragen kann: Tiere geben nie auf.
      */
     gibtAuf: z.boolean().optional(),
+    /** D1324: sein eigenes Stück aus `public/figuren/kampf/fein/<modell>-0.glb` und woher er es hat. Nur Bild, kein Kampfwert. */
+    waffe: z.object({ modell: z.enum(['gatterblatt', 'einsatzaxt', 'jagdspiess']), herkunft: z.string().min(1) }).strict().optional(),
   }).strict().optional(),
   /**
    * D389: Reinigungswerte dieses Gegners — nur, wer reinigbar ist. Tiere (mit `elemente`) sind es;

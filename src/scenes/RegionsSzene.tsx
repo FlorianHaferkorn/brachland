@@ -5979,7 +5979,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         mat.roughness = Math.max(0.2, 0.6 - 0.15 * stufe);
       });
     }
-    // D1320/D1323: feine Waffen hinter `?waffenfein=1`, eigene Datei je Stufe — nach den einfachen Modellen, deren Sichtbarkeit sie übernehmen.
+    // D1320/D1323: feine Waffen (`?waffenfein=0` schaltet sie ab), eigene Datei je Stufe — nach den einfachen Modellen, deren Sichtbarkeit sie übernehmen.
     if (!waffenGeladen) return undefined;
     const axt = { hand: held ? 0 : AXT_URSPRUNG_VOR_D429, koerper: AXT_URSPRUNG_VOR_D429 };
     const weg = (['klinge', 'axt', 'speer'] as const).map(a => legeFein(a, waffenStufen?.[a] ?? 0, waffen[a], waffen.ruecken[a], a === 'axt' ? axt : undefined));

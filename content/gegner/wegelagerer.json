@@ -39,5 +39,6 @@
   "radius": 0.3,
   "hoehe": 1.8,
   "halbLaenge": 0,
-  "mensch": { "linienFolge": ["rechts", "links", "oben", "rechts", "unten", "links", "oben"], "deckung": "oben" }
+  "mensch": { "linienFolge": ["rechts", "links", "oben", "rechts", "unten", "links", "oben"], "deckung": "oben",
+    "waffe": { "modell": "gatterblatt", "herkunft": "Ein Streifen aus einem Gatterblatt, Griff aus einem Küchenbrett, Handschutz aus einem Lochwinkel." } }
 }

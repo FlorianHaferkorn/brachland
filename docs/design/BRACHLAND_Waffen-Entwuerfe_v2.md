@@ -1,7 +1,7 @@
 # BRACHLAND: Waffen aus unserer Zeit, Entwürfe und Wahl (D1322, D1323)
 
 > Stand 25.12.2026. **Flo hat die Empfehlung gewählt** („ja baue deine Empfehlung“, 25.12.2026): Lenker, Spalthammer, Fanggabel,
-> Dienstmesser, Wechselklinge. Gebaut in D1323, zu sehen nur mit `?waffenfein=1`; Vorgabe bleibt das alte Bild. Anlass: Flo am 25.12.2026, „Ich will eher modernere Waffen.“
+> Dienstmesser, Wechselklinge. Gebaut in D1323, nachgebessert und Vorgabe seit D1324 (`?waffenfein=0` zeigt die alten Waffen). Anlass: Flo am 25.12.2026, „Ich will eher modernere Waffen.“
 > Löst die Entwürfe aus [v1](BRACHLAND_Waffen-Entwuerfe_v1.md) (D1321) ab; nur die Werksschneide ist übernommen.
 > Lesart, von Flo nicht bestätigt: weiter Nahkampf, sichtbar aus unserer Zeit und den Jahrzehnten danach, keine Schusswaffen,
 > nichts Futuristisches. Bilder: `.cache/bilder/D1322/tafel-<waffe>.jpg` und `silhouetten.png`, gebaut mit
@@ -119,9 +119,26 @@ neue Bewegungen. Die Einsatzaxt ist die auffälligere Axt, aber eine rote Feuerw
 - **Lenker:** Der Handschutz ist eine gewölbte Schale dicht vor den Fingern, der Alubügel aussen daraufgeschraubt.
 - **Spalthammer:** Kopf dünner als im Entwurf, die Schienung sitzt näher am Kopf, damit die rechte Hand am Stiel gleiten kann.
 - **Fanggabel:** Der Bügel steht auf dem Rücken frei über der Schulter (an der Figur geprüft).
-- **Gegner:** Wegelagerer, Axtmann und Speerfrau tragen dieselben Waffen in Stufe 0, wie bisher auch.
-- **Schmiedestufen:** 0 stumpf mit Rost, 1 blank geschliffen, 2 angesetzte Schneide mit schmaler, matter Naht, 3 länger und ohne Rost.
+- **Gegner und Schmiedestufen:** siehe Nachbesserung.
 - **Dienstmesser und Wechselklinge** liegen auf Vorrat, im Spiel führt sie noch niemand.
+
+## Nachbesserung (D1324)
+
+Flo am 25.12.2026 zum Vergleich: „Erst nachbessern“.
+
+- **Gegner tragen eigene Stücke** aus den Entwürfen A und B, zugeordnet in `content/gegner/` (`mensch.waffe`), Kampfwerte unverändert:
+  Wegelagerer das Gatterblatt (1,03 kg), Axtmann die Einsatzaxt (2,27 kg), Speerfrau den Jagdspieß (2,09 kg).
+  Bei der Einsatzaxt fehlt das Nageleisen: An dieser Stelle liegt die linke Hand.
+- **Alterung:** Schmutz längs in den Fasern, Gelb verblichen und abgeplatzt, Alu stumpf, Griffstellen dunkel, Kanten abgewetzt. Das
+  Stielende der Axt steht nur noch 15 mm über und ist als Glasfaserbruch ausgefranst.
+- **Stufen der Axt an der Form:** 0 schartig, Stiel geschient; 1 breiter blanker Schliff; 2 angeschweisste, höhere Schneide mit Raupe,
+  Laschen genietet; 3 neuer Eschenstiel mit Hainbuchenkeil, Lederwicklung, Kopf bis zum Auge blank.
+- **Speergewicht:** dünnere Rohrwand (1,42 statt 1,8 mm), damit das Modell 1,58 kg wiegt und zum Datenwert 1,57 kg passt. Der Wert blieb.
+
+### Vorschlag für Dienstmesser und Wechselklinge (nicht eingeschaltet)
+
+- **Dienstmesser:** der Förster, sichtbar am Gürtel. Er gibt es nach `bis-zur-kante` weiter, so steht es schon in `content/waffenfamilien.json`.
+- **Wechselklinge:** jemand vom Erbe in Region 2, denn sie stammt aus dem Trassenschnitt um das Werk. Vorher sollte sie niemand tragen.
 
 ## Schlägel und Haken (geplant, nicht gezeichnet)
 
@@ -130,8 +147,8 @@ neue Bewegungen. Die Einsatzaxt ist die auffälligere Axt, aber eine rote Feuerw
 
 ## Widersprüche zu vorhandenen Texten
 
-Die Wahl steht, die Texte sind **noch nicht** geändert: Ohne Schalter zeigt das Spiel weiter Schwert, Fällaxt und Saufeder, und dazu
-passen sie. Sie wechseln im selben Schritt, in dem die neuen Waffen Vorgabe werden.
+Mit D1324 geändert, als die neuen Waffen Vorgabe wurden: Klinge, Axt und Speer. Der Satz der Schmiedin bleibt, er passt jetzt auf Stufe 3
+der Axt. Offen bleibt nur der Hirschfänger, weil ihn noch niemand führt. Die Tabelle zeigt den Stand davor.
 
 | Stelle | Was dort steht | Was nicht passt |
 |---|---|---|

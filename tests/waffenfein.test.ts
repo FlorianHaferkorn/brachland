@@ -1,5 +1,5 @@
 /**
- * BRACHLAND — feine Waffen in `public/figuren/kampf/fein/` (D1320, D1323, `?waffenfein=1`).
+ * BRACHLAND — feine Waffen in `public/figuren/kampf/fein/` (D1320, D1323; Vorgabe seit D1324, `?waffenfein=0` zeigt die alten).
  *
  * Sie ersetzen nur das Bild. Spitze und Ende liegen deshalb dort, wo `waffen.glb` sie hat (±1 cm, daran hängt die
  * Reichweite), die Hand liegt im Griff, die Masse bleibt in der Spanne aus `tests/waffenmodelle.test.ts`. Dazu die Faust:
@@ -7,7 +7,8 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { WAFFENFEIN, fasseAn, faustmitte, feinePfad } from '../src/kampf/waffenfein.js';
+import { AXTMANN, SPEERMANN, WEGELAGERER } from '../src/kampf/echtzeit.js';
+import { fasseAn, faustmitte, feinePfad, feinGewaehlt } from '../src/kampf/waffenfein.js';
 
 let bestanden = 0, gefallen = 0;
 function pruefe(name: string, ok: boolean, hinweis = '') {
@@ -43,6 +44,7 @@ const grob = lies('public/figuren/kampf/waffen.glb');
 const WAFFEN = [
   ['klinge', 'Klinge', 3, 0.9, 1.3, 1.35], ['axt', 'Axt', 3, 1.8, 2.6, 2.7], ['speer', 'Speer', 3, 1.3, 2.2, 2.6],
   ['hirschfaenger', 'Hirschfaenger', 2, 0.4, 0.6, 0.6], ['messer', 'Messer', 2, 1.2, 1.6, 1.6],
+  ['gatterblatt', 'Klinge', 0, 0.8, 1.5, 1.5], ['einsatzaxt', 'Axt', 0, 1.8, 2.6, 2.6], ['jagdspiess', 'Speer', 0, 1.3, 2.2, 2.2],
 ] as const;
 for (const [art, knoten, hoechste, von, bis, bis3] of WAFFEN) for (let stufe = 0; stufe <= hoechste; stufe++) {
   const pfad = `public${feinePfad(art, stufe)}`, name = stufe === 3 ? `${knoten}3` : knoten, was = `${knoten} Stufe ${stufe}`;
@@ -63,7 +65,17 @@ for (const [art, knoten, hoechste, von, bis, bis3] of WAFFEN) for (let stufe = 0
   pruefe(`${was}: Stahl mit Farbe, Rauheit und Relief`, !!stahl?.normalTexture && !!stahl.pbrMetallicRoughness?.baseColorTexture && !!stahl.pbrMetallicRoughness.metallicRoughnessTexture);
 }
 pruefe('Stufe 9 lädt die höchste vorhandene', feinePfad('klinge', 9).endsWith('klinge-3.glb'));
-pruefe('ohne Schalter aus', !WAFFENFEIN);
+pruefe('Vorgabe: feine Waffen, nur `waffenfein=0` schaltet zurück', feinGewaehlt('') && feinGewaehlt('?waffenfein=1') && !feinGewaehlt('?waffenfein=0'));
+// D1324: Kein Gegner trägt das Stück der Spielfigur, und keine zwei dasselbe.
+const stuecke = [WEGELAGERER, AXTMANN, SPEERMANN].map(g => g.mensch?.waffe?.modell ?? '');
+pruefe('Gegner: jeder ein eigenes Stück', new Set(stuecke).size === 3 && stuecke.every(m => m && !['klinge', 'axt', 'speer'].includes(m)), stuecke.join(', '));
+for (const m of stuecke) pruefe(`Gegner: ${m} liegt bereit`, feinePfad(m, 0).endsWith(`${m}-0.glb`) && existsSync(`public${feinePfad(m, 0)}`));
+// D1324: Die Axtstufen unterscheiden sich in der Form, nicht nur im Schliff.
+const umriss = [0, 2, 3].map(n => { const g = lies(`public${feinePfad('axt', n)}`), k = g.nodes.find(x => x.mesh !== undefined)!; return g.meshes[k.mesh!].primitives.reduce((q, p) => q + g.accessors[p.indices].count / 3, 0); });
+pruefe('Axt: Stufe 0, 2 und 3 sind verschiedene Netze', new Set(umriss).size === 3, umriss.join(', '));
+// D1324: Die Fanggabel wiegt, was die Daten sagen (Kopf + Schaft in `content/waffenteile.json`).
+const gabel = lies(`public${feinePfad('speer', 0)}`).nodes.find(x => x.mesh !== undefined)!.extras?.masse_kg ?? 0;
+pruefe('Fanggabel: Masse wie in den Daten (1,57 kg ± 0,05)', Math.abs(gabel - 1.57) <= 0.05, `${gabel} kg`);
 
 // Eine Hand aus Knochen: Fingerglieder 45 und 28 mm, einmal gestreckt, einmal um einen Griff gekrümmt
 function hand(gekruemmt: boolean): THREE.Object3D {

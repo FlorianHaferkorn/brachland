@@ -34,7 +34,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
-  SPIELERIN, UEBUNGSGEGNER, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
+  SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
   puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
   WAFFEN, ruesteAus, wechsleZiel, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG,
@@ -521,8 +521,8 @@ function KampfplatzMitMolch(props: PlatzProps & { aufstellung: readonly GegnerAr
     : <KampfplatzKern {...props} leiber={leiber} rigs={KEINE_RIGS} />;
 }
 
-/** D1323: Klinge, Axt, Speer der Gegner aus den feinen Dateien; ohne Schalter die gemeinsame Datei, die ohnehin geladen ist. */
-const GEGNERWAFFEN = WAFFENFEIN ? ['klinge', 'axt', 'speer'].map(a => feinePfad(a, 0)) : ['/figuren/kampf/waffen.glb'];
+/** D1324: Jeder trägt sein eigenes Stück (`mensch.waffe` in `content/gegner/`); mit `?waffenfein=0` die gemeinsame Datei, die ohnehin geladen ist. */
+const GEGNERWAFFEN = WAFFENFEIN ? ([[WEGELAGERER, 'klinge'], [AXTMANN, 'axt'], [SPEERMANN, 'speer']] as const).map(([g, sonst]) => feinePfad(g.mensch?.waffe?.modell ?? sonst, 0)) : ['/figuren/kampf/waffen.glb'];
 
 /** Die vorhandenen Rig-Modelle und ihre Rückfälle laden gemeinsam. */
 function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib | null }) {
@@ -542,7 +542,7 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
   const speer = useMemo(() => baueSpeer(), []);
   const waffenClips = nutzeVideoclips(useGLTF(HELD_CLIPS).animations, VIDEO_HELD), wolfClips = nutzeVideoclips(wolfRig.animations, VIDEO_WOLF);
   const waffenModelle = useGLTF('/figuren/kampf/waffen.glb');
-  // D1320/D1323: Menschen als Gegner tragen dieselben Waffen ungepflegt, also Stufe 0 (`?waffenfein=1`).
+  // D1324: ungepflegt, also immer Stufe 0; die Knoten heissen wie die Waffenart.
   const feineWaffen = useGLTF(GEGNERWAFFEN);
   const [klinge, axt, spiess] = useMemo(() => ['Klinge', 'Axt', 'Speer'].map((n, i) =>
     (WAFFENFEIN ? bereiteFein(feineWaffen[i].scene) : waffenModelle.scene).getObjectByName(n)), [feineWaffen, waffenModelle]);
@@ -557,7 +557,7 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
     gams: { scene: gamsRig.scene, clips: gamsRig.animations },
     wegelagerer: { scene: wanderer.scene, clips: waffenClips,
                    waffe: klinge ?? undefined, wahl: WEGELAGERER_WAHL },
-    // D421/D417: Die Speerfrau trägt den Speer aus `waffen.glb` (Saufeder) wie die Spielerin; `baueSpeer` bleibt Rückfall.
+    // D421/D417: Die Speerfrau trägt den Speer aus `waffen.glb` (Saufeder) wie die Spielerin, seit D1324 ihren Jagdspiess; `baueSpeer` bleibt Rückfall.
     speermann: { scene: bauerW.scene, clips: waffenClips, waffe: spiess ?? speer, wahl: SPEERMANN_WAHL },
     axtmann: { scene: bauerM.scene, clips: waffenClips,
                waffe: axt ?? undefined, wahl: AXTMANN_WAHL },

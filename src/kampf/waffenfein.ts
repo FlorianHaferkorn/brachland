@@ -1,15 +1,16 @@
 /**
- * D1320/D1323 — feine Waffen (`?waffenfein=1`, Vorgabe aus, bis Flo das Bild gesehen hat): Lenker, Spalthammer, Fanggabel,
- * dazu auf Vorrat Dienstmesser und Wechselklinge. Eigene Datei je Schmiedestufe aus `tools/waffenspiel.py`, mit gebackener Farbe, Rauheit, Hohlraum und Relief. Länge, Griffpunkt und Masse sind die der
+ * D1320/D1323 — feine Waffen, Vorgabe seit D1324 (`?waffenfein=0` zeigt die alten): Lenker, Spalthammer, Fanggabel, für die
+ * Gegner Gatterblatt, Einsatzaxt und Jagdspiess, dazu auf Vorrat Dienstmesser und Wechselklinge. Eigene Datei je Schmiedestufe aus `tools/waffenspiel.py`, mit gebackener Farbe, Rauheit, Hohlraum und Relief. Länge, Griffpunkt und Masse sind die der
  * Modelle in `waffen.glb`; Kampfwerte liest hier nichts. Geladen wird nur die Stufe, die jemand trägt.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 
-export const WAFFENFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('waffenfein') === '1';
+export const feinGewaehlt = (suche: string): boolean => new URLSearchParams(suche).get('waffenfein') !== '0';
+export const WAFFENFEIN = typeof location !== 'undefined' && feinGewaehlt(location.search);
 /** Waffen, die es fein gibt, mit der höchsten Stufe. */
-const FEIN: Partial<Record<string, number>> = { klinge: 3, axt: 3, speer: 3, hirschfaenger: 2, messer: 2 };
+const FEIN: Partial<Record<string, number>> = { klinge: 3, axt: 3, speer: 3, hirschfaenger: 2, messer: 2, gatterblatt: 0, einsatzaxt: 0, jagdspiess: 0 };
 export const feinePfad = (art: string, stufe: number) => `/figuren/kampf/fein/${art}-${Math.min(FEIN[art] ?? 0, Math.max(0, Math.floor(stufe)))}.glb`;
 
 /** Faktor auf die gerechnete Himmelshelligkeit: Der gemalte Himmel des Spiels steht heller im Bild als sein Licht. */

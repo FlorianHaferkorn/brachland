@@ -392,7 +392,7 @@ if (existsSync('public/figuren/kampf')) {
   }
 }
 
-/** D1320: feine Waffen, eine Datei je Waffe und Schmiedestufe samt Bildern; geladen wird nur die getragene, und nur mit `?waffenfein=1`. */
+/** D1320: feine Waffen, eine Datei je Waffe und Schmiedestufe samt Bildern; geladen wird nur die getragene, seit D1324 Vorgabe. */
 if (existsSync('public/figuren/kampf/fein')) {
   const herkunft = readFileSync('assets/HERKUNFT.md', 'utf8');
   for (const f of readdirSync('public/figuren/kampf/fein').filter(f => f.endsWith('.glb'))) {
