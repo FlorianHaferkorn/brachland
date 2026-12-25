@@ -16,6 +16,8 @@ export const HELD_NAH: ReadonlyMap<string, number> = new Map([
  */
 export const HELD_STRAEHNEN: ReadonlyMap<string, { figur: string; kb: number; nah: number; spiel: number }> = new Map([
   ['w-waldlaeufer-straehnen.bin', { figur: 'w-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }],
+  // D1233: Ausnahme nur für die Magd, technische Entscheidung der Leitung vom 25.12.2026, gilt nur hinter dem ausgeschalteten Schalter. Über die Vorgabe entscheidet Flo.
+  ['w-magd-straehnen.bin', { figur: 'w-magd-fein.glb', kb: 3700, nah: 350_000, spiel: 155_000 }],
 ]);
 /** Verstösse einer Strähnendatei, Grössen in KB. Nicht geführte Dateien fallen durch. */
 export function straehnenVerstoesse(f: string, kb: number, figurKb: number): string[] {

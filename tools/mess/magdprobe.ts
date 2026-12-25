@@ -19,6 +19,8 @@
  * mimik     jede Gesichtsform einzeln bei Magd, Alter, Bursche und Wirt (D934)
  * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
  * wirthaar  Haar des Wirts draussen (D1226): Portraits rundum in der Sonne und ohne sie, Gesprächsabstand, nah gegen fern; wirtstube: am Tresen; wirtfilm: Kopfdrehung und Wechsel nah/fern, wirtgang: Gehen als Film; wirtzeit: Bildzeit am Kopf; wirtfarbe: Haar gegen Haut je Farbkanal. `--wirt=<pfad ohne -fein.glb>` ist die frühere Fassung
+ * ortzeit   Bildzeit mit und ohne Einzelsträhnen an langsamen Orten; uebergang prüft das Haar beim Näherkommen auf Sprünge (D1233)
+ * netz      welche Dateien ohne und mit `?straehnen=1` geladen werden (D1233)
  * bildzeit  Brachgängerin, Magd und feiner Wolf zusammen im Bild, ohne Bildschirmtakt: ohne, mit, mit, ohne feine Magd. „Ohne“ sperrt nur ihre Datei
  */
 import { execFileSync } from 'node:child_process';
@@ -73,7 +75,7 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
   // Jeder Grafikaufruf über 5 ms: Name, Größe, Dauer, Zeitpunkt.
   await kontext.addInitScript(() => { const w = window as any, P = WebGL2RenderingContext.prototype as any; w.__zaeh = []; for (const n of ['texSubImage2D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'generateMipmap', 'getProgramInfoLog', 'getProgramParameter', 'linkProgram', 'bufferData', 'drawElements', 'getParameter']) { const alt = P[n]; P[n] = function (...a: any[]) { const t = performance.now(), r = alt.apply(this, a), d = performance.now() - t; if (d > 5) { const q = a[a.length - 1]; w.__zaeh.push([Math.round(t), n, +d.toFixed(1), q?.width ? `${q.constructor.name} ${q.width}x${q.height}` : q?.byteLength ? `${q.byteLength} Byte` : a.filter(x => typeof x === 'number').slice(0, 5).join('/')]); } return r; }; } });
   const seite = await kontext.newPage(); seite.on('pageerror', (e: Error) => melde('SEITENFEHLER', e.message));
-  let geladen = 0; seite.on('response', (r: any) => { if (r.url().includes(FEIN)) geladen++; }); seite.geladen = () => geladen;
+  seite.on('request', (r: any) => (globalThis as any).__netz?.push(r.url())); let geladen = 0; seite.on('response', (r: any) => { if (r.url().includes(FEIN)) geladen++; }); seite.geladen = () => geladen;
   if (ersatz) { const pfad = ersatz; await kontext.route('**/w-waldlaeufer-fein.glb', (r: any) => r.fulfill({ path: pfad, contentType: 'model/gltf-binary' })); }
   if (magdalt) await kontext.route('**/w-magd-fein.glb', (r: any) => r.fulfill({ path: MAGDALT!, contentType: 'model/gltf-binary' }));
   if (wirtalt) for (const t of ['fein', 'fern']) await kontext.route(`**/m-wirt-${t}.glb`, (r: any) => r.fulfill({ path: `${WIRTALT}-${t}.glb`, contentType: 'model/gltf-binary' }));
@@ -99,6 +101,9 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
         const kopf = w.__figur(w.__blick.wer).getObjectByName('Head').matrixWorld.elements, h = w.__blick.fest ? (w.__blick.lage ??= [...kopf]) : kopf, { weg, ab, fov } = w.__blick, l = Math.hypot(...weg as number[]), n = [0, 4, 8].map(j => Math.hypot(h[j], h[j + 1], h[j + 2])) as [number, number, number];
         const p = [0, 1, 2].map(i => h[12 + i] + h[4 + i] / n[1] * .075 + h[8 + i] / n[2] * .04) as [number, number, number];
         k.position.set(...[0, 1, 2].map(i => p[i]! + (-h[i] / n[0] * weg[0] + h[4 + i] / n[1] * weg[1] + h[8 + i] / n[2] * weg[2]) / l * ab)); k.lookAt(...p); k.updateMatrixWorld(true); k.fov = fov; k.updateProjectionMatrix(); w.__eng = true; return;
+      }
+      if (w.__blick.um) { // Fester Punkt, Blickrichtung in Grad (D1233): Die Kamera steht ihr gegenüber und schaut über den Punkt hinweg in die Landschaft.
+        const { um: p, gier, ab, hoch = .15 } = w.__blick, a = gier * Math.PI / 180; k.position.set(p[0] - Math.sin(a) * ab, p[1] + hoch * ab, p[2] - Math.cos(a) * ab); k.lookAt(p[0], p[1], p[2]); k.updateMatrixWorld(true); return;
       }
       if (w.__blick.beide) { // Quer auf die Mitte zwischen zwei Köpfen, damit beide im Bild sind (D1232).
         const [m, h] = w.__blick.beide.map((n: string) => w.__figur(n).getObjectByName('Head').matrixWorld.elements), q = [h[14] - m[14], m[12] - h[12]], l = Math.hypot(q[0], q[1]) || 1, p = [12, 13, 14].map(i => (m[i] + h[i]) / 2) as [number, number, number];
@@ -415,12 +420,12 @@ const FAELLE: Record<string, () => Promise<void>> = {
   /** D1228: Köpfe rundum, jeder allein auf freiem Feld: in der Sonne und mit ihr im Rücken. Mit `--vorher=` dieselben Kameras für die frühere Fassung. */
   async haarbilder() {
     const zeige = (s: Page) => s.evaluate(() => { let n: any; (window as any).__szene.traverse((o: any) => { if (o.name === 'Straehnen' && (!n || Number.isFinite(o.geometry.drawRange.count))) n = o; }); return n ? { gezeichnet: n.geometry.drawRange.count / 3, breite: n.material.userData.werte.uBreite.value, hoehe: n.material.userData.werte.uHoehe.value, sichtbar: n.visible } : 'keine'; });
-    const b = await starte(false), RUNDUM = [['vorn', [0, 0, 1]], ['halb', [.8, .03, .6]], ['seite', [-1, .03, .1]], ['hinten', [0, .05, -1]], ['oben', [0, 1.5, .9]]] as const;
+    const b = await starte(false), RUNDUM = [['vorn', [0, 0, 1]], ['halb', [.8, .03, .6]], ['seite', [-1, .03, .1]], ['hinten', [0, .05, -1]], ['oben', [0, 1.5, .9]], ['schlaefe', [.85, .28, .75], 8], ['schlaefe2', [-.95, .2, .5], 8]] as const;
     for (const art of VORHER ? ['vorher', 'nachher'] : [ALS]) {
       vorher = art === 'vorher'; tausch = vorher ? FRUEHER : []; const st = amBach([5, 5]); if (vorher) st.held = { ...held, haarfarbe: '#2a1d15' } as any;
       const s = await lade(b, st, false, '&stimmung=klartag'); await leinwand(s); await s.waitForFunction((l: string[]) => l.every(n => n === 'held' || (window as any).__figur(n)?.getObjectByName('Nahfigur')?.visible), WER, { timeout: 40_000 }); await s.waitForTimeout(3000);
       for (const wer of WER) for (const [licht, grad] of [['sonne', 35], ['schatten', 190]] as const) {
-        await freiInDerSonne(s, grad, wer); for (const [n, weg] of RUNDUM) { await blicke(s, { wer, kopf: true, weg, ab: 1.8, fov: 14 }); await s.waitForTimeout(300); await s.screenshot({ path: `${ziel}/${art}-${wer}-${licht}-${n}.png`, clip: { x: 270, y: 0, width: 900, height: 900 } }); }
+        await freiInDerSonne(s, grad, wer); for (const [n, weg, fov = 14] of RUNDUM) { await blicke(s, { wer, kopf: true, weg, ab: 1.8, fov }); await s.waitForTimeout(300); await s.screenshot({ path: `${ziel}/${art}-${wer}-${licht}-${n}.png`, clip: { x: 270, y: 0, width: 900, height: 900 } }); }
       }
       if (WER.includes('held')) melde('Einzelsträhnen', await zeige(s));
       await s.context().close();
@@ -557,6 +562,51 @@ const FAELLE: Record<string, () => Promise<void>> = {
         for (const art of ['mit', 'ohne', 'ohne', 'mit', 'mit', 'ohne']) { for (const n of netze) n.visible = art === 'mit'; await new Promise<void>(ok => { let v = 0, i = 0; const f = (n: number) => { if (i++ > 15) t[art]!.push(n - v); v = n; if (i < 170) requestAnimationFrame(f); else ok(); }; requestAnimationFrame(f); }); }
         for (const n of netze) { n.visible = true; n.onBeforeRender = n.userData.alt; } const q = (l: number[], p: number) => +l.sort((x, y) => x - y)[Math.floor(l.length * p)]!.toFixed(2); return { mit: [q(t.mit!, .5), q(t.mit!, .95)], ohne: [q(t.ohne!, .5), q(t.ohne!, .95)], dreiecke: [...gezeichnet].map(n => n.geometry.drawRange.count / 3) }; });
       melde('Bildzeit Strähnen', name, 'mit', r.mit, 'ohne', r.ohne, 'ms (Median, 95 %)', r.dreiecke, 'Dreiecke je Figur', 'Kopfabstand', await s.evaluate(() => +((window as any).__kopfabstand ?? 0).toFixed(2))); await s.screenshot({ path: `${ziel}/zeit-${name.replace(/[^a-z0-9]+/gi, '-')}.png` });
+    }
+    await b.close();
+  },
+  /**
+   * D1233: Bildzeit an langsamen Orten, mit und ohne Einzelsträhnen im selben Spiel abwechselnd. Erst wird rundum die langsamste Blickrichtung gesucht, dann dort gemessen:
+   * am Bach vor dem Wald mit Magd, Alter, Bursche und Wolf, im Dorf vor dem Wirtshaus. Braucht `--mehr=straehnen=1`. „Ohne“ blendet nur das Strähnennetz aus, die Karten bleiben ausgedünnt.
+   */
+  async ortzeit() {
+    const wolf = meter(STUECK.wolf.bach.ort), tuer = meter(JSON.parse(readFileSync('content/bewohner/dorf-wirt.json', 'utf8')).plaetze.tuer.ort);
+    for (const ort of ['bach', 'dorf']) {
+      const b = await starte(true); let s: Page;
+      if (ort === 'bach') { s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); const [x, z] = await s.evaluate(() => { const e = (window as any).__figur('magd').matrixWorld.elements; return [e[12] + e[8] * -1.3, e[14] + e[10] * -1.3]; }) as [number, number]; await s.context().close(); s = await lade(b, amBach([x - wolf[0], z - wolf[1]]), false, '&stimmung=klartag'); await warteNah(s); }
+      else s = await lade(b, stand(.45, [tuer[0] + 1.2, tuer[1] - 1.4]), false, '&stimmung=klartag');
+      await s.waitForTimeout(9000);
+      const da = await s.evaluate(() => { const w = window as any, h = w.__figur('held').getObjectByName('Head').matrixWorld.elements, l: string[] = []; w.__szene.traverse((o: any) => { if (o.name.startsWith('bewohner:')) { const e = o.matrixWorld.elements, d = Math.hypot(e[12] - h[12], e[14] - h[14]); if (d < 25) l.push(`${o.name.slice(14)} ${d.toFixed(1)} m${o.getObjectByName('Nahfigur')?.visible ? ' fein' : ''}${o.getObjectByName('Straehnen') ? ' Strähnen' : ''}`); } }); w.__mitte = [h[12], h[13], h[14]]; return l; }); melde('Ort', ort, 'im Umkreis von 25 m:', da);
+      const mitte = await s.evaluate((ort: string) => { const w = window as any, h = w.__mitte; if (ort !== 'bach') return h; const m = w.__figur('magd').getObjectByName('Head').matrixWorld.elements; return [0, 1, 2].map(i => (h[i] + m[12 + i]) / 2); }, ort);
+      const rund: [number, number][] = []; for (let g = 0; g < 360; g += 30) { await blicke(s, { um: mitte, gier: g, ab: 3 }); await s.waitForTimeout(250); rund.push([g, await s.evaluate(() => new Promise<number>(ok => { const t: number[] = []; let v = 0; const f = (n: number) => { if (v) t.push(n - v); v = n; if (t.length < 40) requestAnimationFrame(f); else ok(t.sort((x, y) => x - y)[20]!); }; requestAnimationFrame(f); }))]); }
+      melde('Rundum', ort, rund.map(([g, t]) => `${g}°:${t.toFixed(1)}`).join(' ')); const gier = [...rund].sort((x, y) => y[1] - x[1])[0]![0];
+      for (const [name, blick] of [['Spielkamera', null], ['langsamste Richtung 3 m', { um: mitte, gier, ab: 3 }], ['langsamste Richtung 1,6 m', { um: mitte, gier, ab: 1.6 }], ['langsamste Richtung 1 m', { um: mitte, gier, ab: 1 }]] as const) {
+        await blicke(s, blick); await s.waitForTimeout(500);
+        const r = await s.evaluate(async () => { const w = window as any, netze: any[] = [], t: Record<string, number[]> = { mit: [], ohne: [] }; w.__szene.traverse((o: any) => { if (o.name === 'Straehnen') netze.push(o); }); const gez = new Map<any, number>();
+          for (const n of netze) { const alt = n.onBeforeRender; n.userData.alt = alt; n.onBeforeRender = (...a: any[]) => { alt.apply(n, a); gez.set(n, n.geometry.drawRange.count / 3); }; }
+          for (const art of ['mit', 'ohne', 'ohne', 'mit', 'mit', 'ohne', 'ohne', 'mit']) { for (const n of netze) n.visible = art === 'mit'; await new Promise<void>(ok => { let v = 0, i = 0; const f = (n: number) => { if (i++ > 15) t[art]!.push(n - v); v = n; if (i < 145) requestAnimationFrame(f); else ok(); }; requestAnimationFrame(f); }); }
+          for (const n of netze) { n.visible = true; n.onBeforeRender = n.userData.alt; } const q = (l: number[], p: number) => +l.sort((x, y) => x - y)[Math.floor(l.length * p)]!.toFixed(1); return { mit: [q(t.mit!, .5), q(t.mit!, .95)], ohne: [q(t.ohne!, .5), q(t.ohne!, .95)], dreiecke: [...gez.values()] }; });
+        melde('Ortzeit', ort, name, blick ? `${gier}°` : '', 'mit', r.mit, 'ohne', r.ohne, 'ms (Median, 95 %), Strähnendreiecke', r.dreiecke, 'Bild gesamt', await bildlast(s)); await s.screenshot({ path: `${ziel}/ort-${ort}-${name.replace(/[^a-z0-9]+/gi, '-')}.png` });
+      }
+      await b.close();
+    }
+  },
+  /** D1233: Springt das Haar beim Näherkommen? Figur steht still, die Kamera fährt in kleinen Schritten von 22 auf 1 m, der Kopf bleibt gleich gross im Bild. Der Unterschied je Schritt zeigt Sprünge; dazu ein Film mit der Brennweite des Spiels. */
+  async uebergang() {
+    const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await warteNah(s); await s.waitForTimeout(3000); await freiInDerSonne(s, 190, 'magd'); const weg = [-.6, .1, -1];
+    const stell = async (ab: number) => { await blicke(s, { wer: 'magd', kopf: true, weg, ab, fov: 2 * Math.atan(.2 / ab) * 180 / Math.PI }); await s.evaluate((nah: boolean) => (window as any).__figur('magd').traverse((o: any) => { if (o.name === 'Nahfigur') o.visible = nah; if (o.name === 'Fernfigur_Feet') o.visible = !nah; }), ab < 18); await s.waitForTimeout(60); return sharp(await s.screenshot({ clip: { x: 360, y: 90, width: 720, height: 720 } })).resize(240).greyscale().raw().toBuffer(); };
+    const wege: number[] = []; for (let ab = 22; ab > 1; ab /= 1.06) wege.push(ab); let alt: Buffer | null = null; const r: [number, number, number][] = [];
+    for (const ab of wege) { const q = await stell(ab); if (alt) { let d = 0, h = 0; for (let i = 0; i < q.length; i++) { d += Math.abs(q[i]! - alt[i]!); h += q[i]! - alt[i]!; } r.push([+ab.toFixed(1), +(d / q.length).toFixed(2), +(h / q.length).toFixed(2)]); } alt = q; }
+    melde('Übergang', ALS, 'Abstand: Unterschied (Helligkeit)', r.map(([a, d, h]) => `${a}:${d}(${h})`).join(' '));
+    await s.evaluate((weg: number[]) => { const w = window as any, t0 = performance.now(); w.__faehrt = true; const f = () => { if (!w.__faehrt) return; const u = Math.min(1, (performance.now() - t0) / 9000), ab = 22 * (1.2 / 22) ** u; w.__blick = { wer: 'magd', kopf: true, weg, ab, fov: 45 }; w.__figur('magd').traverse((o: any) => { if (o.name === 'Nahfigur') o.visible = ab < 18; if (o.name === 'Fernfigur_Feet') o.visible = ab >= 18; }); requestAnimationFrame(f); }; f(); }, weg); await film(s, 'uebergang-' + ALS, 9.5); await s.evaluate(() => { (window as any).__faehrt = false; }); await b.close();
+  },
+  /** D1233: Netzprotokoll. Ohne Schalter darf keine Strähnendatei geladen werden, mit ihm genau die der gezeigten Figuren. */
+  async netz() {
+    const b = await starte(false);
+    for (const zusatz of ['', '&straehnen=0', '&straehnen=1']) {
+      const k0 = (globalThis as any).__netz = [] as string[], s = await lade(b, amBach([5, 5]), false, zusatz); await warteNah(s); await s.waitForTimeout(6000);
+      const da = await s.evaluate(() => { let n = 0; (window as any).__szene.traverse((o: any) => { if (o.name === 'Straehnen') n++; }); return n; });
+      melde('Netz', zusatz || '(ohne Schalter)', k0.length, 'Anfragen, feine Magd', k0.filter(u => u.includes(FEIN)).length, 'Strähnendateien', k0.filter(u => u.includes('straehnen.bin')).map(u => u.split('/').pop()), 'Strähnennetze in der Szene', da); await s.context().close();
     }
     await b.close();
   },

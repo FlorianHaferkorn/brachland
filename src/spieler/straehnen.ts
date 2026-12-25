@@ -1,5 +1,5 @@
 /**
- * D1230: Einzelne Haarsträhnen der Brachgängerin (`?heldfein=1&straehnen=1`, Versuch, Vorgabe aus). `tools/haarstraehnen.mjs` legt sie über
+ * D1230: Einzelne Haarsträhnen der Brachgängerin, seit D1233 auch der Magd (`?heldfein=1&straehnen=1`, Versuch, Vorgabe aus). `tools/haarstraehnen.mjs` legt sie über
  * die Haarkarten. Jede Strähne ist ein Band, das der Vertex-Shader zur Kamera dreht. Ist sie schmaler als ein Bildpunkt, bleibt das Band
  * einen Bildpunkt breit und deckt entsprechend weniger: So flimmert auch ohne Kantenglättung nichts.
  *
@@ -11,7 +11,7 @@ import { MITTE } from './haarmitte.js';
 
 /** Strähnendatei je feiner Figur, Schlüssel wie im Dateinamen. `hals` = so viele Meter liegt ihr Kopf tiefer (`KURZHALS` in `tools/heldfein.mjs`). */
 export interface Straehnendatei { datei: string; hals: number }
-export const STRAEHNEN_DATEI: Readonly<Record<string, Straehnendatei>> = { 'w-waldlaeufer': { datei: '/figuren/held/w-waldlaeufer-straehnen.bin', hals: 0 } };
+export const STRAEHNEN_DATEI: Readonly<Record<string, Straehnendatei>> = { 'w-waldlaeufer': { datei: '/figuren/held/w-waldlaeufer-straehnen.bin', hals: 0 }, 'w-magd': { datei: '/figuren/held/w-magd-straehnen.bin', hals: .022 } };
 export const STRAEHNEN_AN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('straehnen') === '1';
 
 /** Bandgeometrie im Binderaum des Modells: zwei Ecken je Punkt, `_strich.w` nennt die Seite. */
