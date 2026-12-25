@@ -131,7 +131,7 @@ owns: *.test.ts
 | `peilung.test.ts` | 11 Tests. Anlass war ein **Vorzeichenfehler**, der nur bei Blickrichtung 0 unauffällig war — der Pfeil zeigte beim Drehen in die falsche Richtung |
 | `kampfpause.test.ts` | D1282: Im Echtzeitkampf zeigt das Menü nur Pause und Einstellungen; Eingaben in der Pause erreichen den Kampf nicht. |
 | `seitenzeichen.test.ts` | D1281: Das Zeichen im Reiter zeigt auf eine vorhandene Datei. |
-| `sichtlinie.test.ts` | D192: Stamm zwischen Schulterkamera und Ziel zieht den Arm ein; Stamm nur neben dem Ziel nicht; Versatz zählt mit; feste Probenweite (0,3 m) überspringt keinen Stamm — mit 12 Proben je Strecke passiert; D781: Arm und freie Länge stetig, Stamm zwischen Figur und Gegner, Hang hinter der Figur |
+| `sichtlinie.test.ts` | D192: Stamm zwischen Schulterkamera und Ziel zieht den Arm ein; Stamm nur neben dem Ziel nicht; Versatz zählt mit; feste Probenweite (0,3 m) überspringt keinen Stamm — mit 12 Proben je Strecke passiert; D781: Arm und freie Länge stetig, Stamm zwischen Figur und Gegner, Hang hinter der Figur; D1325: Schulterwahl wechselt am Stamm genau einmal, weich, ohne Flattern |
 | `tonwert.test.ts` | D199: `agxMitLook` (CPU) trifft den Shader `CustomToneMapping` — 34 in Chromium gemessene Farbproben bei Belichtung 2,4 und 2,5, Toleranz 1/255. Hält `npm run licht` auf der Kurve, die das Spiel zeigt |
 | `nebel.test.ts` | D204: `nebelAnteil` (CPU-Kopie des Nebel-Shaders) — Mittelbereich wie das alte `smoothstep`, Decke `NEBEL_MAX`, monoton, Höhendunst nur über der Kamera |
 | `hofgruen.test.ts` | D299: lokale Baumwahl ohne Verlust/Duplikate oder Seedänderungen; Strauchvarianten bleiben in der Mittelstufe erhalten. |

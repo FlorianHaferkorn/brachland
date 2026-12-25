@@ -171,6 +171,66 @@ export function armMitSicht(o: {
   return sichtFrei(o.blick, o.ziel, o.versperrt, ZIEL_RAND) ? o.min : suche(null) ?? o.min;
 }
 
+/**
+ * D1325: Welche Schulter? `armMitSicht` kürzt nur den Arm; stand ein Stamm neben der Figur, blieb die Kamera mit vollem
+ * Seitenversatz dahinter, und er verdeckte das halbe Bild samt Gegner. Darum wird zuerst die Seite gewählt, dann der Arm:
+ * dieselbe Schulter, solange sie sieht; sonst die andere; sonst halber, sonst kein Versatz.
+ */
+export const SCHULTERWAHL = {
+  /** So lange (s) muss die jetzige Lage verdeckt sein, bevor gewechselt wird — ein Stamm, der vorbeizieht, zählt nicht. */
+  verdeckt: 0.05,
+  /** So lange (s) bleibt eine gewählte Lage mindestens. */
+  halten: 1.2,
+  /** So lange (s) muss die rechte Schulter wieder frei sein, bevor die Kamera zurückkehrt. */
+  zurueck: 1.5,
+  /** Halber Winkel (rad) um die Blicklinie, der nahe der Kamera frei sein muss, und wie weit (m): Ein Stamm dort füllt das Bild. */
+  winkel: 0.17, nah: 3,
+  /** Kürzer als dieser Anteil des Arms gilt eine Lage nicht als gut: lieber die andere Schulter als an den Rücken gedrückt. */
+  arm: 0.6,
+  /** Tempo des Wechsels: höchstens so viele Anteile je Sekunde, am Ende weich (rechts nach links rund 0,7 s). */
+  tempo: 3.5, weich: 8,
+} as const;
+/** Anteil des Seitenversatzes: 1 = rechte Schulter (Vorgabe), −1 = linke, 0 = genau dahinter. */
+export interface Schulterlage { anteil: number; verdeckt: number; seit: number; rechtsFrei: number }
+export const neueSchulterlage = (): Schulterlage => ({ anteil: 1, verdeckt: 0, seit: SCHULTERWAHL.halten, rechtsFrei: 0 });
+
+/** Sieht eine Kamera bei `k` das Ziel, ohne dass nahe vor ihr etwas ins Bild ragt? */
+export function klareSicht(k: Punkt, ziel: Punkt, versperrt: Versperrt): boolean {
+  if (versperrt(k[0], k[1], k[2]) || !sichtFrei(k, ziel, versperrt, ZIEL_RAND)) return false;
+  const dx = ziel[0] - k[0], dy = ziel[1] - k[1], dz = ziel[2] - k[2], weit = Math.hypot(dx, dz) || 1;
+  const nah = Math.min(SCHULTERWAHL.nah, weit - ZIEL_RAND) / weit;
+  if (nah <= 0) return true;
+  for (const w of [SCHULTERWAHL.winkel, -SCHULTERWAHL.winkel]) {
+    const c = Math.cos(w), s = Math.sin(w);
+    if (!sichtFrei(k, [k[0] + (dx * c - dz * s) * nah, k[1] + dy * nah, k[2] + (dx * s + dz * c) * nah], versperrt)) return false;
+  }
+  return true;
+}
+
+/**
+ * Ein Schritt der Schulterwahl; ändert `lage` und gibt den gewünschten Anteil zurück (der Aufrufer zieht weich nach).
+ * `sieht(anteil)`: Ist die Kamera mit diesem Anteil des Versatzes gut gestellt? Ohne freie Lage bleibt es bei der jetzigen.
+ */
+export function schulterSchritt(lage: Schulterlage, sieht: (anteil: number) => boolean, dt: number): number {
+  const W = SCHULTERWAHL;
+  lage.seit += dt;
+  const rechts = sieht(1), gut = lage.anteil === 1 ? rechts : sieht(lage.anteil);
+  lage.rechtsFrei = rechts ? lage.rechtsFrei + dt : 0;
+  lage.verdeckt = gut ? 0 : lage.verdeckt + dt;
+  if (lage.seit < W.halten) return lage.anteil;
+  let neu: number | undefined;
+  if (!gut) { if (lage.verdeckt >= W.verdeckt) neu = (lage.anteil < 0 ? [1, -0.5, 0] : [-1, 0.5, 0]).find(a => a !== lage.anteil && sieht(a)); }
+  else if (lage.anteil !== 1 && lage.rechtsFrei >= W.zurueck) neu = 1;
+  if (neu !== undefined) { lage.anteil = neu; lage.seit = 0; lage.verdeckt = 0; }
+  return lage.anteil;
+}
+
+/** Zieht den gezeigten Anteil zum gewählten nach: gleichmässig über den Weg, weich ins Ziel. */
+export function schulterZug(jetzt: number, soll: number, dt: number): number {
+  const weg = (soll - jetzt) * Math.min(1, dt * SCHULTERWAHL.weich), hoechstens = SCHULTERWAHL.tempo * dt;
+  return jetzt + Math.max(-hoechstens, Math.min(hoechstens, weg));
+}
+
 /** D944: So weit (Anteil des halben Bildwinkels) dürfen die Füsse unter der Bildmitte liegen. */
 export const FUSSRAND = 0.86;
 /**

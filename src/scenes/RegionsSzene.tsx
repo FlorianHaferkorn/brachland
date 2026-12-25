@@ -127,7 +127,7 @@ import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
 import { KAMPFBILD } from '../kampf/kampfbild.js';
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_KLAR, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen } from '../kampf/sichtlinie.js';
+import { armMitSicht, klareSicht, neueSchulterlage, schulterSchritt, schulterZug, SCHULTERWAHL, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_KLAR, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -6566,6 +6566,8 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
   /** Kürzung der Schulterkamera nach Sichtprüfung (D192): zieht hart ein, fährt weich aus. */
   const schulterKuerzung = useRef(0);
   const seite = useRef(SCHULTER_NAH);
+  /** D1325: über welche Schulter die Zielkamera schaut (Anteil des Versatzes), gewählt und gezeigt. */
+  const schulterlage = useRef(neueSchulterlage()), schulterAnteil = useRef(1);
   /**
    * Ruck bei Treffern (D171), seit D427 nach Wucht: Stärke, Abklingen und Richtung je Treffer aus
    * `kampf/gewicht.ts` (über `KampfFigur.stoss`), skaliert mit der Einstellung `kamerawackeln`.
@@ -6765,25 +6767,35 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     gegnerKamera.current.set(0, 0, 0);
     camera.position.set(p.x + ux * arm, blickY + uy * arm, p.z + uz * arm);
     const m = schulter.current;
-    if (m < 0.001) { schulterKuerzung.current = 0; camera.lookAt(p.x, blickY, p.z); wackle(); return; }
+    if (m < 0.001) { schulterKuerzung.current = 0; schulterlage.current = neueSchulterlage(); schulterAnteil.current = 1; camera.lookAt(p.x, blickY, p.z); wackle(); return; }
+    // D1325: Ab hier zählt die Linie zur versetzten Kamera, und die prüft `armBei`. Der oben gekürzte Arm gilt der Linie
+    // genau hinter der Figur: Mit ihm riss jeder Stamm dort die Kamera heran, an dem die Schulter vorbeisieht.
+    const voll = nurBoden ? arm : Math.max(KAMERA_MIN, laenge);
     // Rechts der Blickrichtung (−sin g, −cos g) ist (cos g, −sin g) — dieselbe Achse wie `seit`.
     // D790: Bei nahem Ziel weiter hinaus, sonst steht es hinter dem eigenen Rücken; weich, auch beim Zielwechsel.
     const seitab = KAMPFBILD ? SCHULTER_KLAR : { frei: SCHULTER_FREI, breit: SCHULTER_BREIT };
-    const soll = fokus ? schulterSeite(Math.hypot(fokus.x - p.x, fokus.z - p.z), arm,
+    const soll = fokus ? schulterSeite(Math.hypot(fokus.x - p.x, fokus.z - p.z), voll,
       seitab.frei + (ZWEIKAMPF.frei - seitab.frei) * nah, seitab.breit + (ZWEIKAMPF.breit - seitab.breit) * nah) : SCHULTER_NAH;
     seite.current += (soll - seite.current) * Math.min(1, dt * 4);
-    const sx = Math.cos(g) * seite.current * m, sz = -Math.sin(g) * seite.current * m;
-    // D192: Mit Versatz und mit Ziel neu prüfen — der Versatz kann die Kamera in einen Stamm schieben,
-    // und ein Stamm zwischen Kamera und Ziel verdeckt den Gegner, den man lesen soll. Einziehen hart,
-    // Ausfahren weich, wie oben.
-    const armFuer = (v: typeof versperrt) => armMitSicht({
-      blick: [p.x, blickY, p.z], richtung: [ux, uy, uz], versatz: [sx, SCHULTER.hoch * m, sz],
-      ziel: fokus ? [fokus.x, fokus.y, fokus.z] : null,
-      min: KAMERA_MIN, max: arm, versperrt: v,
+    // D1325: Verdeckt ein Stamm neben der Schulter das Ziel, wechselt sie zur anderen Seite, statt dahinter stehen zu
+    // bleiben. Mit freier Sicht (`?kampfsicht=1`) löst der Stamm sich auf, dort zählt nur das Gelände.
+    const lageBei = (r: number, a: number) => [p.x + ux * r + Math.cos(g) * seite.current * m * a, blickY + uy * r + SCHULTER.hoch * m, p.z + uz * r - Math.sin(g) * seite.current * m * a] as const;
+    const armBei = (v: typeof versperrt, a: number, mitZiel = true) => armMitSicht({
+      blick: [p.x, blickY, p.z], richtung: [ux, uy, uz], versatz: [Math.cos(g) * seite.current * m * a, SCHULTER.hoch * m, -Math.sin(g) * seite.current * m * a],
+      ziel: fokus && mitZiel ? [fokus.x, fokus.y, fokus.z] : null, min: KAMERA_MIN, max: voll, versperrt: v,
     });
-    schulterKuerzung.current = kuerzungSchritt(schulterKuerzung.current, Math.max(0, arm - armFuer(versperrt)), dt, undefined,
-      nurBoden ? Math.max(0, arm - armFuer(nurBoden)) : undefined);
-    const ra = arm - Math.min(schulterKuerzung.current, Math.max(0, arm - KAMERA_MIN));
+    if (fokus) {
+      const zp = [fokus.x, fokus.y, fokus.z] as const, v = nurBoden ?? versperrt;
+      schulterSchritt(schulterlage.current, a => { const r = armBei(v, a); return r >= voll * SCHULTERWAHL.arm && klareSicht(lageBei(r, a), zp, v); }, dt);
+    }
+    const anteil = schulterAnteil.current = schulterZug(schulterAnteil.current, schulterlage.current.anteil, dt);
+    const sx = Math.cos(g) * seite.current * m * anteil, sz = -Math.sin(g) * seite.current * m * anteil;
+    // D192: Mit Versatz und mit Ziel neu prüfen — der Versatz kann die Kamera in einen Stamm schieben,
+    // und ein Stamm zwischen Kamera und Ziel verdeckt den Gegner, den man lesen soll. Hart zieht nur ein, was der
+    // Figur im Weg steht (D1325); für die Sicht aufs Ziel rückt die Kamera weich näher, sonst sprang sie um bis zu 4,7 m.
+    schulterKuerzung.current = kuerzungSchritt(schulterKuerzung.current, Math.max(0, voll - armBei(versperrt, anteil)), dt, undefined,
+      Math.max(0, voll - armBei(nurBoden ?? versperrt, anteil, !!nurBoden)));
+    const ra = voll - Math.min(schulterKuerzung.current, Math.max(0, voll - KAMERA_MIN));
     camera.position.set(p.x + ux * ra, blickY + uy * ra, p.z + uz * ra);
     camera.position.x += sx; camera.position.z += sz; camera.position.y += SCHULTER.hoch * m;
     const f = blickZiel.current, a = SCHULTER.zumZiel * m, mit = 0.5 + (ZWEIKAMPF.rahmen - 0.5) * nah;

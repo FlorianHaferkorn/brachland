@@ -6,7 +6,7 @@
  * und der Schulterversatz zählt mit — eine Kamera, die erst durch den Versatz in einem Stamm steht,
  * wird nicht genommen.
  */
-import { armMitSicht, freieLaenge, hangHebung, gierNachlauf, GIER_SPRUNG, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt, schulterSeite, SCHULTER_NAH, SCHULTER_BREIT, SCHULTER_KLAR, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen } from '../src/kampf/sichtlinie.js';
+import { armMitSicht, freieLaenge, hangHebung, gierNachlauf, GIER_SPRUNG, kuerzungSchritt, sichtFrei, ZIEL_RAND, type Versperrt, schulterSeite, SCHULTER_NAH, SCHULTER_BREIT, SCHULTER_KLAR, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen, klareSicht, neueSchulterlage, schulterSchritt, schulterZug, SCHULTERWAHL } from '../src/kampf/sichtlinie.js';
 
 let ok = 0, fehler = 0;
 function pruefe(was: string, gut: boolean, info = '') {
@@ -135,6 +135,32 @@ pruefe('freie Sicht: Gelände bleibt hart', kuerzungSchritt(0, 3, 1 / 60, undefi
   const vorher = 1.4 + 0.4 * (3.6 + .7 - 1.4), ly = blickMitFuessen(2.2, vorher, 7, 0, 5, w);
   pruefe('Wolf oben: Füsse vorher draussen, jetzt im Bild', unten(vorher) < -1 && unten(ly) > -0.9, `${unten(vorher).toFixed(2)} → ${unten(ly).toFixed(2)}`);
   pruefe('ebener Boden: Blick unverändert', blickMitFuessen(2.6, 1.2, 6, 0, 5.2, w) === 1.2);
+}
+// D1325: Schulterwahl — ein Stamm rechts neben der Kamera, Ziel vorn.
+{
+  const dt = 1 / 60, W = SCHULTERWAHL;
+  const seite = (a: number) => [a * 1.3, 1.75, 5] as const;
+  const wahl = (v: Versperrt) => (a: number) => klareSicht(seite(a), ziel, v);
+  const lauf = (v: (t: number) => Versperrt, dauer: number) => {
+    const lage = neueSchulterlage(), spur: number[] = []; let zug = 1, sprung = 0;
+    for (let i = 0; i < dauer / dt; i++) {
+      spur.push(schulterSchritt(lage, wahl(v(i * dt)), dt));
+      const neu = schulterZug(zug, spur[i], dt); sprung = Math.max(sprung, Math.abs(neu - zug)); zug = neu;
+    }
+    return { spur, zug, sprung, wechsel: spur.filter((a, i) => i > 0 && a !== spur[i - 1]).length };
+  };
+  const rechts = stamm(1.1, 3.5, 0.6), links = stamm(-1.1, 3.5, 0.6), beide: Versperrt = (x, y, z) => rechts(x, y, z) || links(x, y, z);
+  const wand: Versperrt = (_x, y, z) => y < 0 || Math.abs(z) < 0.5;
+  pruefe('Stamm neben der Kamera gilt als verdeckt, freies Feld nicht', !klareSicht(seite(1), ziel, rechts) && klareSicht(seite(1), ziel, leer));
+  pruefe('nah am Bildrand zählt auch, wenn die Linie zum Ziel frei ist',
+    sichtFrei(seite(1), ziel, stamm(1.75, 3, 0.5), ZIEL_RAND) && !klareSicht(seite(1), ziel, stamm(1.75, 3, 0.5)));
+  const a = lauf(() => leer, 3); pruefe('freies Feld: bleibt über der rechten Schulter', a.wechsel === 0 && a.zug === 1);
+  const b = lauf(() => rechts, 3); pruefe('Stamm rechts: andere Schulter, ein Wechsel', b.spur.at(-1) === -1 && b.wechsel === 1 && b.zug < -0.98, b.zug.toFixed(3));
+  pruefe('Wechsel weich', b.sprung <= W.tempo * dt + 1e-9, b.sprung.toFixed(4));
+  const c = lauf(() => beide, 3); pruefe('Stämme beiderseits: genau dahinter oder dazwischen', Math.abs(c.spur.at(-1)!) < 1 && c.wechsel === 1, String(c.spur.at(-1)));
+  const d = lauf(() => wand, 3); pruefe('nichts frei: bleibt, wo sie ist', d.wechsel === 0 && d.zug === 1);
+  const e = lauf(t => t < 1 ? rechts : leer, 5); pruefe('Stamm weg: kehrt nach Haltezeit zurück', e.wechsel === 2 && e.spur.at(-1) === 1);
+  const f = lauf(t => Math.floor(t / 0.2) % 2 ? rechts : links, 6); pruefe('Stämme im schnellen Wechsel: kein Flattern', f.wechsel <= Math.ceil(6 / W.halten), `${f.wechsel} Wechsel in 6 s`);
 }
 console.log(`\n${ok} bestanden, ${fehler} fehlgeschlagen\n`);
 process.exit(fehler > 0 ? 1 : 0);
