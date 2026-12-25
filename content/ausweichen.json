@@ -1,13 +1,19 @@
 {
-  "radius_m": 1.0,
-  "staerke": 0.92,
+  "radius_m": 0.75,
+  "neigung_kurz": 0.65,
+  "neigung_lang": 1,
+  "licht": 1,
+  "liegeton_weg": [1.45, 1.36, 1.1],
+  "liegeton_hin": [0.74, 0.8, 0.74],
+  "trittradius_m": 0.62,
+  "trittzeit_s": 45,
   "rueckstellzeit_s": 1.2,
   "figurhoehe_m": 1.8,
   "strauchradius_m": 0.9,
   "pflanzen": {
-    "farn": { "weg_m": 0.26, "starr_m": 0.04, "weich_m": 0.4, "hochanteil": 0.3 },
-    "strauch": { "weg_m": 0.32, "starr_m": 0.14, "weich_m": 0.6, "hochanteil": 0 },
-    "latsche": { "weg_m": 0.18, "starr_m": 0.3, "weich_m": 0.9, "hochanteil": 0 },
-    "blume": { "weg_m": 0.22, "starr_m": 0.02, "weich_m": 0.3, "hochanteil": 1 }
+    "farn": { "weg_m": 0.42, "starr_m": 0.04, "weich_m": 0.4, "hochanteil": 0.3 },
+    "strauch": { "weg_m": 0.48, "starr_m": 0.14, "weich_m": 0.6, "hochanteil": 0 },
+    "latsche": { "weg_m": 0.22, "starr_m": 0.3, "weich_m": 0.9, "hochanteil": 0 },
+    "blume": { "weg_m": 0.25, "starr_m": 0.02, "weich_m": 0.3, "hochanteil": 1 }
   }
 }

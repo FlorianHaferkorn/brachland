@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Ausweichen } from '../src/data/schema.js';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/'), configurable: true });
-const { AUSWEICHEN, AUSWEICH_GRAS_AUFRUF, AUSWEICH_GRAS_KOPF, AUSWEICH_PFLANZE_KOPF, AUSWEICH_UNIFORM, AUSWEICH_WERTE, SPUR_PUNKTE,
+const { AUSWEICHEN, AUSWEICH_GRAS_AUFRUF, AUSWEICH_GRAS_KOPF, AUSWEICH_GRAS_LICHT, baueTrittkarte, AUSWEICH_PFLANZE_KOPF, AUSWEICH_UNIFORM, AUSWEICH_WERTE, SPUR_PUNKTE,
   abklingen, ausweichPflanzeGlsl, ausweichSchritt, baueSpur, neige } = await import('../src/world/ausweichen.js');
 type Spurpunkt = import('../src/world/ausweichen.js').Spurpunkt;
 const { baueGrasteppich } = await import('../src/world/grasteppich.js');
@@ -73,6 +73,28 @@ function druck(p: Spurpunkt[], x: number, z: number, radius = AUSWEICH_WERTE.rad
     assert.ok(Math.hypot(v.x - kreis.x, v.z - kreis.y) + AUSWEICH_WERTE.radius_m <= kreis.z + 1e-6);
 }
 
+// Trittkarte: Die Spur liegt in Laufrichtung, hält Sekunden, ist nach der Trittzeit fort und wandert mit.
+{
+  const T = AUSWEICH_WERTE.trittzeit_s, karte = baueTrittkarte();
+  let t = 0;
+  const geh = (x: number, z: number, y = 0, boden = 0) => karte.schritt(t += 1 / 60, x, y, z, boden);
+  for (let x = 0; x <= 6; x += .08) geh(x, 0);
+  for (let x = .5; x <= 5.5; x += .1) assert.ok(karte.staerke(t, x, .02) > .6, `Lücke in der Spur bei ${x}`);
+  assert.equal(karte.staerke(t, 3, 1.5), 0, 'Daneben steht das Gras');
+  assert.ok(karte.staerke(t + 10, 3, .02) > .5, 'Nach 10 s liegt die Spur noch');
+  assert.equal(karte.staerke(t + T, 3, .02), 0, 'Nach der Trittzeit steht das Gras wieder');
+  const o = ((0 * 128) + Math.floor(3 / .125)) * 4;
+  assert.ok(karte.daten[o]! > 0, 'liegt in Laufrichtung');
+  // Sprung: in der Luft kein Stempel, beim Aufkommen eine breitere Stelle.
+  for (let x = 6; x <= 8; x += .08) geh(x, 0, 1, 0);
+  assert.equal(karte.staerke(t, 7, .02), 0, 'im Sprung keine Wirkung');
+  geh(8, 0);
+  assert.ok(karte.staerke(t, 8.1, .3) > .3, 'Aufsprung drückt');
+  // Weiter als das Fenster: die alte Spur ist gelöscht und taucht nicht 16 m weiter wieder auf.
+  for (let x = 8; x <= 8 + 16; x += .1) geh(x, 4);
+  assert.equal(karte.staerke(t, 3 + 16, .02), 0);
+}
+
 // Halmlänge bleibt erhalten, der Halm taucht nicht in den Boden, und ohne Schub bleibt er liegen.
 for (const rel of [[0, .55, 0], [.3, .4, -.1], [.02, .03, .01]] as const) {
   assert.deepEqual(neige(rel, 0, 0).map(v => v.toFixed(6)), rel.map(v => v.toFixed(6)));
@@ -108,7 +130,7 @@ const ohne = (text: string, ...bloecke: string[]) => bloecke.reduce((t, b) => { 
 for (const t of [grasAus.text, farnAus.text, farnAus.tiefe]) {
   assert.doesNotMatch(t.vertexShader + Object.keys(t.uniforms).join(), /[Aa]usweich/);
 }
-assert.equal(ohne(grasAn.text.vertexShader, AUSWEICH_GRAS_KOPF, AUSWEICH_GRAS_AUFRUF), grasAus.text.vertexShader);
+assert.equal(ohne(grasAn.text.vertexShader, AUSWEICH_GRAS_KOPF, AUSWEICH_GRAS_AUFRUF, AUSWEICH_GRAS_LICHT), grasAus.text.vertexShader);
 assert.equal(grasAn.text.fragmentShader, grasAus.text.fragmentShader);
 assert.equal(grasAn.schluessel, grasAus.schluessel + '-ausweichen');
 for (const teil of ['text', 'tiefe'] as const) {
@@ -118,4 +140,4 @@ for (const teil of ['text', 'tiefe'] as const) {
 assert.equal(baumAn.text.vertexShader, baum.text.vertexShader, 'Bäume sind ausgenommen');
 assert.equal(baumAn.schluessel, baum.schluessel);
 
-console.log('ausweichen: Spur, Abklingen, Halmlänge und Shader ohne Schalter geprüft');
+console.log('ausweichen: Spur, Trittkarte, Abklingen, Halmlänge und Shader ohne Schalter geprüft');

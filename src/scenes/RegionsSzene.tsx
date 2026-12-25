@@ -1032,7 +1032,8 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
   const uhr = useRef(0);
   useSpielbild((_, dt) => {
     uhr.current += dt;
-    if (AUSWEICHEN.an) ausweichSchritt(dt, ziel.current?.position);
+    const fuesse = ziel.current?.position;
+    if (AUSWEICHEN.an && fuesse) ausweichSchritt(dt, fuesse, undefined, undefined, feld.hoehe(fuesse.x, fuesse.z));
     for (const m of [wasserMaterial, fallMaterial]) {
       const z = m.userData.zeit as { value: number } | undefined;
       if (z) z.value += dt;

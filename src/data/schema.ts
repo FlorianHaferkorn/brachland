@@ -2787,10 +2787,18 @@ const AusweichPflanze = z.object({
   hochanteil: z.number().min(0).max(1).describe('Anteil der Höhe am Abstand: 0 nur seitlich von der Achse, 1 auch nach oben'),
 }).strict().refine(p => p.starr_m < p.weich_m, 'starr_m muss unter weich_m liegen');
 
+const Liegeton = z.tuple([z.number().min(0.5).max(2), z.number().min(0.5).max(2), z.number().min(0.5).max(2)]);
+
 /** D1206: Gras, Farn und Büsche weichen der Spielfigur aus (`content/ausweichen.json`, `src/world/ausweichen.ts`). Nur Bild. */
 export const Ausweichen = z.object({
-  radius_m: z.number().gt(0).max(3).describe('Wirkkreis um die Füsse im Gras'),
-  staerke: z.number().gt(0).max(0.97).describe('Seitlicher Anteil der Halmlänge an den Füssen'),
+  radius_m: z.number().gt(0).max(3).describe('Wirkkreis um die Füsse im Gras, solange die Figur da ist'),
+  neigung_kurz: z.number().min(0).max(1).describe('So weit legt sich kurzer Rasen (1 = fast flach)'),
+  neigung_lang: z.number().min(0).max(1).describe('So weit legen sich hohe Halme (1 = fast flach)'),
+  licht: z.number().min(0).max(1).describe('Anteil, mit dem Normale und Helligkeit der Biegung folgen'),
+  liegeton_weg: Liegeton.describe('Farbfaktor liegender Halme, die vom Betrachter weg liegen (hell)'),
+  liegeton_hin: Liegeton.describe('Farbfaktor liegender Halme, die zum Betrachter liegen (dunkler)'),
+  trittradius_m: z.number().gt(0.1).max(1).describe('Halbe Breite der bleibenden Trittspur'),
+  trittzeit_s: z.number().min(10).max(120).describe('So lange richtet sich niedergetretenes Gras auf'),
   rueckstellzeit_s: z.number().min(0.5).max(1.5).describe('So lange richtet sich eine Pflanze nach dem Vorbeigehen auf'),
   figurhoehe_m: z.number().gt(1).max(3),
   strauchradius_m: z.number().gt(0).max(3),

@@ -32,7 +32,7 @@ import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
 import { PALETTE } from './palette.js';
 import { naechsteKrone, type BaumRaster } from './streukarten.js';
 import { LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
-import { AUSWEICHEN, AUSWEICH_GRAS_AUFRUF, AUSWEICH_GRAS_KOPF, AUSWEICH_UNIFORM } from './ausweichen.js';
+import { AUSWEICHEN, AUSWEICH_GRAS_AUFRUF, AUSWEICH_GRAS_KOPF, AUSWEICH_GRAS_LICHT, AUSWEICH_UNIFORM } from './ausweichen.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -721,7 +721,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
     : 'vec2 neigung = vor * .084 - biege * .13;'}
   vec3 objectNormal = normalize(vec3(neigung.x, 1.0, neigung.y));` : `
   vec3 objectNormal = normalize(mix(vec3(vor.x, 0.0, vor.y), vec3(0.0, 1.0, 0.0), 0.82));`}
-  #ifdef USE_TANGENT
+${AUSWEICHEN.an ? AUSWEICH_GRAS_LICHT : ''}  #ifdef USE_TANGENT
     vec3 objectTangent = vec3(1.0, 0.0, 0.0);
   #endif`)
       .replace('#include <begin_vertex>', 'vec3 transformed = halmPos;');
