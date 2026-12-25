@@ -1,6 +1,7 @@
-# BRACHLAND: Waffen aus unserer Zeit, Entwürfe zur Wahl (D1322)
+# BRACHLAND: Waffen aus unserer Zeit, Entwürfe und Wahl (D1322, D1323)
 
-> Stand 25.12.2026. **Nichts entschieden, nichts im Spiel.** Anlass: Flo am 25.12.2026, „Ich will eher modernere Waffen.“
+> Stand 25.12.2026. **Flo hat die Empfehlung gewählt** („ja baue deine Empfehlung“, 25.12.2026): Lenker, Spalthammer, Fanggabel,
+> Dienstmesser, Wechselklinge. Gebaut in D1323, zu sehen nur mit `?waffenfein=1`; Vorgabe bleibt das alte Bild. Anlass: Flo am 25.12.2026, „Ich will eher modernere Waffen.“
 > Löst die Entwürfe aus [v1](BRACHLAND_Waffen-Entwuerfe_v1.md) (D1321) ab; nur die Werksschneide ist übernommen.
 > Lesart, von Flo nicht bestätigt: weiter Nahkampf, sichtbar aus unserer Zeit und den Jahrzehnten danach, keine Schusswaffen,
 > nichts Futuristisches. Bilder: `.cache/bilder/D1322/tafel-<waffe>.jpg` und `silhouetten.png`, gebaut mit
@@ -100,7 +101,8 @@ Spitze, Ende und Griffpunkt liegen wie heute. Masse aus Volumen mal Dichte, ein 
 - **Axt A und B, Speer B** wären deutlich schwerer als heute. `content/gewicht.json` rechnet mit der Masse: beim Bau leichter auslegen
   oder die Werte mit Flos Ja nachziehen.
 - **Spalthammer:** Real wiegt allein der Kopf eines grossen Spalthammers oft mehr als hier das ganze Stück (Überschlag, nicht
-  belegt). Der Entwurf ist zugunsten des Kampfs leichter; der Aufdruck „2,5 kg“ meint das Gesamtgewicht.
+  belegt). Gebaut ist er zugunsten des Kampfs noch leichter:
+  2,15 kg, nah an der heutigen Axt (2,09 kg). Der Aufdruck lautet jetzt „1,4 kg“ und nennt das Kopfgewicht.
 - **Fanggabel:** Der Bügel ist 24 cm breit. Auf dem Rücken kann er durch Schulter oder Beutel gehen, das ist nicht geprüft.
   Stösse, die im Spiel tief eindringen, sähen mit Bügel falsch aus; die Trefferstelle muss an ihm enden.
 - **Lenker und Werksschneide:** Ob die Finger durch Schale und Rahmen passen, ist an der Figur nicht geprüft.
@@ -111,6 +113,16 @@ Spitze, Ende und Griffpunkt liegen wie heute. Masse aus Volumen mal Dichte, ein 
 Klinge B, Axt B, Speer A, Hirschfänger A, Langes Messer B. Jede ist an einer Form und an einer Farbe zu erkennen, und keine braucht
 neue Bewegungen. Die Einsatzaxt ist die auffälligere Axt, aber eine rote Feuerwehraxt kennt man aus vielen Endzeitspielen.
 
+## Gebaut (D1323)
+
+- **Stahl:** ohne Wolkenflecken. Riefen längs, Rost an Bohrung, Ansatz und unter Schellen, Schneide blank mit einzelnen Scharten.
+- **Lenker:** Der Handschutz ist eine gewölbte Schale dicht vor den Fingern, der Alubügel aussen daraufgeschraubt.
+- **Spalthammer:** Kopf dünner als im Entwurf, die Schienung sitzt näher am Kopf, damit die rechte Hand am Stiel gleiten kann.
+- **Fanggabel:** Der Bügel steht auf dem Rücken frei über der Schulter (an der Figur geprüft).
+- **Gegner:** Wegelagerer, Axtmann und Speerfrau tragen dieselben Waffen in Stufe 0, wie bisher auch.
+- **Schmiedestufen:** 0 stumpf mit Rost, 1 blank geschliffen, 2 angesetzte Schneide mit schmaler, matter Naht, 3 länger und ohne Rost.
+- **Dienstmesser und Wechselklinge** liegen auf Vorrat, im Spiel führt sie noch niemand.
+
 ## Schlägel und Haken (geplant, nicht gezeichnet)
 
 - **Schlägel:** Vorschlaghammer mit Kunststoffkopf und Glasfaserstiel. Es fehlen `Schlaegel_Quer` und `Schlaegel_Stand`.
@@ -118,7 +130,8 @@ neue Bewegungen. Die Einsatzaxt ist die auffälligere Axt, aber eine rote Feuerw
 
 ## Widersprüche zu vorhandenen Texten
 
-Texte werden erst nach Flos Wahl angepasst.
+Die Wahl steht, die Texte sind **noch nicht** geändert: Ohne Schalter zeigt das Spiel weiter Schwert, Fällaxt und Saufeder, und dazu
+passen sie. Sie wechseln im selben Schritt, in dem die neuen Waffen Vorgabe werden.
 
 | Stelle | Was dort steht | Was nicht passt |
 |---|---|---|

@@ -77,11 +77,11 @@
   "quelle": "aus Grundformen gebaut mit tools/waffenmodelle.py, in die Datei gelegt mit tools/waffenmodelle_pack.mjs; keine fremde Vorlage, keine Textur; D429: Axt als Zweihand-Fällaxt neu (Kopf 1,41 kg, Hickorystiel 0,68 kg, zwei Griffpunkte)"
  },
  {
-  "datei": "kampf/fein/klinge-0.glb bis klinge-3.glb",
-  "rolle": "Feine Klinge je Schmiedestufe, nur mit ?waffenfein=1 (D1320)",
+  "datei": "kampf/fein/klinge-0.glb bis klinge-3.glb, kampf/fein/axt-0.glb bis axt-3.glb, kampf/fein/speer-0.glb bis speer-3.glb, kampf/fein/hirschfaenger-0.glb bis hirschfaenger-2.glb, kampf/fein/messer-0.glb bis messer-2.glb",
+  "rolle": "Moderne Waffen je Schmiedestufe, nur mit ?waffenfein=1 (D1323): Lenker, Spalthammer, Fanggabel, Dienstmesser, Wechselklinge",
   "autor": "eigene Arbeit (BRACHLAND)",
   "lizenz": "CC0",
-  "quelle": "Netz und Stoffe gerechnet mit tools/waffenfein.py (Stoffe aus tools/waffenframe.py), Bilder in Blender gebacken, verpackt mit tools/waffenfein_pack.mjs; keine fremde Vorlage, kein fremdes Bild"
+  "quelle": "Form aus tools/waffenentwurf.py, Netz und Bilder mit tools/waffenspiel.py in Blender gebacken (Stoffe aus tools/waffenframe.py), verpackt mit tools/waffenfein_pack.mjs; keine fremde Vorlage, kein fremdes Bild, alle Aufschriften erfunden"
  },
  {
   "datei": "held/m-waldlaeufer.glb, held/m-bauer.glb, held/w-waldlaeufer.glb, held/w-bauer.glb",

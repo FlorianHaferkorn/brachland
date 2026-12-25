@@ -3,6 +3,8 @@
  *   node tools/mess/waffenbild.mjs <ziel> <Knoten, z. B. Klinge> "<name>=<zusatz>[;<name>=<zusatz>…]" [gegner] [blick,…]
  * Die Blicke hängen an der Waffe selbst (Achse, Fläche), nicht an der Welt; gestellt wird die Kamera unmittelbar vor dem
  * Zeichnen (`scene.onBeforeRender`), das Spiel rechnet unverändert weiter. Echte GPU, über die Messsperre starten.
+ * Der Blick `schlag` (nur auf Wunsch) lässt den Gegner einen Hieb in festen Schritten zeigen: `<name>-schlag-00.png` … mit
+ * stehender Kamera, 24 Bilder je Sekunde Spielzeit — so stehen zwei Waffen im selben Augenblick nebeneinander.
  */
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
@@ -22,8 +24,10 @@ const BLICKE = {
   griff: ['hand', -0.03, 0.55, 1, 0.45, 0.2, 30], streif: ['hand', -0.35, 0.8, 0.35, 0.2, 0.9, 32],
   finger: ['hand', 0, 0.5, -0.6, 1, 0.25, 32], daumen: ['hand', 0, 0.5, 0.9, -0.9, 0.2, 32], faust: ['hand', 0, 0.42, 1, -0.2, -0.5, 32],
   koerper: ['koerper', -0.2, 1.5, 1, 0.3, 0.1, 34], gegner: ['gegner', -0.25, 1.7, 1, 0.3, 0.1, 34], spiel: null,
+  gabel: ['koerper', -1.2, 2.3, 1, 0.6, 0.1, 36],
 };
 const blicke = wahl ? wahl.split(',') : Object.keys(BLICKE);
+const HIEB = [['vorlauf', 16], ['aktiv', 5], ['erholung', 15]];
 for (const stand of staende.split(';')) {
   const i = stand.indexOf('='), name = stand.slice(0, i), zusatz = stand.slice(i + 1), t0 = Date.now(), fehler = [];
   const seite = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
@@ -34,12 +38,13 @@ for (const stand of staende.split(';')) {
   await seite.waitForTimeout(5000);
   await seite.evaluate(k => {
     const alle = []; window.__szene.traverse(o => { if (o.name === k) alle.push(o); });
-    const traeger = o => { for (let e = o; e; e = e.parent) if (e.name?.startsWith('Koerper_')) return 'koerper'; for (let e = o; e; e = e.parent) if (e.userData?.gleitBasis || e.userData?.griff_links !== undefined || (e.isGroup && 'griff_links' in e.userData)) return 'gegner'; return 'hand'; };
+    const traeger = o => { for (let e = o; e; e = e.parent) if (e.name?.startsWith('Koerper_')) return 'koerper'; for (let e = o.parent; e; e = e.parent) if (e.isGroup && 'griff_links' in e.userData) return 'gegner'; return 'hand'; };
     const orte = {}; for (const o of alle) orte[traeger(o)] ??= o.parent;
     window.__waffenorte = Object.keys(orte); window.__blick = null;
     const alt = window.__szene.onBeforeRender;
     window.__szene.onBeforeRender = function (r, s, c, ...rest) {
-      const b = window.__blick;
+      const b = window.__blick, fest = window.__standkamera;
+      if (fest && c.isPerspectiveCamera && Math.abs(c.aspect - innerWidth / innerHeight) < .01) { c.position.set(...fest.ort); c.up.set(0, 1, 0); c.lookAt(...fest.ziel); c.fov = 40; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }
       if (orte.koerper && orte.hand) { const k = b?.[0] === 'koerper'; orte.koerper.visible = k; orte.hand.visible = !k; }
       if (b && c.isPerspectiveCamera && Math.abs(c.aspect - innerWidth / innerHeight) < .01 && orte[b[0]]) {
         const g = orte[b[0]], V = c.position.constructor; g.updateWorldMatrix(true, false); const m = g.matrixWorld.elements;
@@ -52,6 +57,25 @@ for (const stand of staende.split(';')) {
     };
   }, knoten);
   for (const b of blicke) {
+    if (b === 'schlag') {
+      await seite.evaluate(k => {
+        window.__blick = null; const o = []; window.__szene.traverse(q => { if (q.name === k) o.push(q); });
+        const V = window.__szene.position.constructor, wo = q => q.getWorldPosition(new V());
+        const alle = []; window.__szene.traverse(q => { if (q.name === 'pelvis') alle.push(wo(q)); });
+        // Spieler: das Becken über der Körperkopie; Gegner: das nächste andere davor
+        let s = null; window.__szene.traverse(q => { if (!s && q.name?.startsWith('Koerper_')) for (let e = q; e; e = e.parent) if (e.name === 'pelvis' || e.getObjectByName?.('pelvis')) { s = wo(e.name === 'pelvis' ? e : e.getObjectByName('pelvis')); break; } });
+        const g = alle.filter(q => q.distanceTo(s) > .5).sort((a, c) => a.distanceTo(s) - c.distanceTo(s))[0];
+        const d = s.clone().sub(g); d.y = 0; d.normalize(); const quer = new V(d.z, 0, -d.x), z = g.clone().addScaledVector(d, .7);
+        window.__standkamera = { ort: [z.x + quer.x * 3.4 + d.x * .5, z.y + .75, z.z + quer.z * 3.4 + d.z * .5], ziel: [z.x, z.y + .25, z.z] };
+      }, knoten);
+      let n = 0;
+      for (const [phase, schritte] of HIEB) for (let j = 0; j < schritte; j++) {
+        await seite.evaluate(([ph, a]) => new Promise(f => { window.__posenprobe = { phase: ph, anteil: a, gegenueber: 2.4 }; let r = 3; const w = () => (r-- ? requestAnimationFrame(w) : f()); w(); }), [phase, j / schritte]);
+        await seite.screenshot({ path: `${ziel}/${name}-schlag-${String(n++).padStart(2, '0')}.png` });
+      }
+      await seite.evaluate(() => { window.__standkamera = null; window.__posenprobe = { phase: 'bereit', gegenueber: 2.4 }; });
+      continue;
+    }
     await seite.evaluate(x => { window.__blick = x; }, BLICKE[b]); await seite.waitForTimeout(600);
     await seite.screenshot({ path: `${ziel}/${name}-${b}.png` });
   }

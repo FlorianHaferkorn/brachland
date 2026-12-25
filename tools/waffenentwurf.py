@@ -27,7 +27,8 @@ HOCH = {'klinge': .21, 'axt': .36, 'speer': .30, 'hirschfaenger': .15, 'messer':
 DICHTE = {'stahl': 7850, 'holz': 690, 'leder': 950, 'messing': 8500, 'horn': 1300, 'kunst': 1250, 'gurt': 1000, 'alu': 2700}
 
 
-def bauen(ordner, wahl, satz='modern'):
+def bauen(ordner, wahl, satz='modern', spiel=None):
+    """`spiel`: statt der Tafeln die Bauteile an `tools/waffenspiel.py` geben (dort leichtes und dichtes Netz, Backen)."""
     NAMEN = NAMEN_MODERN if satz == 'modern' else globals()['NAMEN']
     import bpy, bmesh
     from mathutils import Matrix, Vector
@@ -35,9 +36,10 @@ def bauen(ordner, wahl, satz='modern'):
     import waffenframe as W
 
     # ───────── Stoffe ─────────
-    lager = {}
+    lager, modus = {}, {'leicht': False, 'stoffe': {}}
     def stoff(name):
         if name in lager: return lager[name]
+        if name in modus['stoffe']: lager[name] = modus['stoffe'][name](W); return lager[name]
         S = W.mat_stahl2
         m = {'feder': lambda: S('feder', 'klinge', hell=(.36, .36, .37), schneide=.0014, rost=.55, narben=.35),
              'federhaut': lambda: S('federhaut', 'schmiede', rost=.7), 'schmiede': lambda: S('schmiede', 'schmiede', rost=.5),
@@ -63,11 +65,12 @@ def bauen(ordner, wahl, satz='modern'):
 
     # ───────── Formen ─────────
     class Stueck:
-        def __init__(s, name): s.name, s.teile, s.masse = name, [], 0.0
+        def __init__(s, name): s.name, s.teile, s.masse, s.massen = name, [], 0.0, []
         def dazu(s, bm, mat, dichte, weich=35, fase=.0004, anteil=1.0):
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces); s.masse += abs(bm.calc_volume()) * DICHTE[dichte] * anteil
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces); s.massen.append(abs(bm.calc_volume()) * DICHTE[dichte] * anteil); s.masse += s.massen[-1]
             me = bpy.data.meshes.new(s.name); bm.to_mesh(me); bm.free(); me.materials.append(stoff(mat)); o = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(o)
             for p in me.polygons: p.use_smooth = True
+            if modus['leicht']: s.teile.append(o); return o
             if fase: f = o.modifiers.new('Fase', 'BEVEL'); f.width = fase; f.segments = 2; f.limit_method = 'ANGLE'; f.angle_limit = math.radians(weich); f.harden_normals = False
             n = o.modifiers.new('Kante', 'EDGE_SPLIT'); n.split_angle = math.radians(max(weich, 38)); s.teile.append(o); return o
         def loch(s, o, x, z, r, tief=.05, lang=0):
@@ -85,9 +88,11 @@ def bauen(ordner, wahl, satz='modern'):
         if zu: bm.faces.new(r[0][::-1]); bm.faces.new(r[-1])
         return bm
     def fein(st, n):
+        if modus['leicht']: n = max(1, n // 2)
         a, b = min(q[0] for q in st), max(q[0] for q in st); return [(min(b, max(a, q[0])), *q[1:]) for q in W._glatt(st, n)]   # kein Überschwingen über die Enden
     def stab(st, n=14, e=2.0, glatt_=5, mitte=None):
         """Rundstab längs z aus (z, rx, ry[, dx])."""
+        if modus['leicht'] and n > 12: n = 12
         return loft([[(x, y, q[0]) for x, y in W.profil_ellipse(q[1], q[2], n, dx=(q[3] if len(q) > 3 else 0), e=e)] for q in (fein(st, glatt_) if glatt_ else st)])
     def dreh(bm, winkel, achse, ort=(0, 0, 0)): bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(winkel), 3, achse)); bmesh.ops.translate(bm, verts=bm.verts, vec=ort); return bm
     def platte(umriss, dicke, y=0.0):
@@ -106,6 +111,7 @@ def bauen(ordner, wahl, satz='modern'):
     def niet(s, x, z, dick, r=.0032, mat='messing', dichte='messing'): s.dazu(dreh(stab([(-dick, r * .7, r * .7), (-dick + .0008, r, r), (dick - .0008, r, r), (dick, r * .7, r * .7)], 8, glatt_=0), 90, 'X', (x, 0, z)), mat, dichte, fase=0)
     def band(s, z0, z1, rx, ry, mat, dichte='stahl', d=.0016, dx=0, e=2.0): s.dazu(stab([(z0, rx + d * .6, ry + d * .6, dx), (z0 + .0008, rx + d, ry + d, dx), (z1 - .0008, rx + d, ry + d, dx), (z1, rx + d * .6, ry + d * .6, dx)], 16, e=e, glatt_=0), mat, dichte, fase=0, anteil=min(1, 2.2 * d / rx))
     def wickel(s, z0, z1, rx, ry, mat, dichte, breit=.006, hub=.0009, e=2.0, grund=.18):
+        if modus['leicht']: s.dazu(stab([(z0, rx + hub, ry + hub), (z1, rx + hub, ry + hub)], 12, e=e, glatt_=0), mat, dichte, anteil=grund); return
         n = max(3, round((z1 - z0) / breit)); st = []
         for i in range(n * 6 + 1): t = i / (n * 6); w = abs(math.sin(math.pi * t * n)) ** .6; st.append((z0 + t * (z1 - z0), rx + hub * w, ry + hub * w))
         s.dazu(stab(st, 16, e=e, glatt_=0), mat, dichte, fase=0, anteil=grund, weich=80)
@@ -287,6 +293,7 @@ def bauen(ordner, wahl, satz='modern'):
     # ───────── Moderne Entwürfe (D1322) ─────────
     def schrift3(s, text, z, x, gross, y, mat='dunkel'):
         """Aufdruck oder Prägung, von +y lesbar, linksbündig ab z."""
+        if modus['leicht']: return   # Aufdruck kommt aus der Farbe
         c = bpy.data.curves.new('t', 'FONT'); c.body = text; c.size = gross; c.extrude = .00015; c.align_y = 'CENTER'; o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update()
         bm = bmesh.new(); bm.from_mesh(o.to_mesh()); bpy.data.objects.remove(o)
         for v in bm.verts: a, b, h = v.co; v.co = (x + b, y + h, z + a)
@@ -299,6 +306,7 @@ def bauen(ordner, wahl, satz='modern'):
         ry = ry or r; s.dazu(stab([(z0, r * .94, ry * .94), (z0 + .001, r, ry), (z1 - .001, r, ry), (z1, r * .94, ry * .94)], 20, glatt_=0), mat, dichte, fase=0, anteil=1 - (1 - wand / r) * (1 - wand / ry))
     def rippen(s, z0, z1, rx, ry, teil=.0085, mat='gummi', hub=.0016, anteil=.35):
         """Gummigriff mit flachen Rippen."""
+        if modus['leicht']: s.dazu(stab([(z0, rx + hub, ry + hub), (z1, rx + hub, ry + hub)], 12, glatt_=0), mat, 'gurt', anteil=anteil); return
         n = max(3, round((z1 - z0) / teil)); st = [(z0, rx - .001, ry - .001)]
         for i in range(n): a = z0 + (z1 - z0) * i / n; b = (z1 - z0) / n; st += [(a + b * .06, rx + hub, ry + hub), (a + b * .66, rx + hub, ry + hub), (a + b * .74, rx, ry), (a + b * .96, rx, ry)]
         s.dazu(stab(st + [(z1, rx - .001, ry - .001)], 18, glatt_=0), mat, 'gurt', fase=0, anteil=anteil, weich=50)
@@ -330,12 +338,15 @@ def bauen(ordner, wahl, satz='modern'):
         rippen(s, -.036, .118, .0140, .0140, .0100)
         s.dazu(stab([(-.0385, .0175, .0175), (-.036, .0205, .0205), (-.033, .0205, .0205), (-.030, .0160, .0160)], 20, glatt_=0), 'gummi', 'gurt')
         s.dazu(stab([(.116, .0155, .0155), (.120, .0168, .0168), (.131, .0168, .0168), (.135, .0140, .0140)], 20, glatt_=0), 'alu', 'alu', anteil=.6)
-        # Handschützer: Alubügel vom Blattansatz zum Lenkerende, darauf die Kunststoffschale
-        pfad = W._glatt([(-.061, -.012), (-.064, -.034), (-.050, -.058), (-.010, -.068), (.050, -.066), (.100, -.048), (.122, -.026), (.1255, -.010)], 5); leiste(s, pfad, .0024, .0065, 'alu', 'alu', fase=.0005)
-        u = [(-.0735, -.066), (-.0660, -.070), (.040, -.076), (.062, -.069), (.058, -.052), (.012, -.0415), (-.040, -.0385), (-.058, -.046)]; u = [(x, z) for z, x in u]
-        for v in (1, -1): s.dazu(platte(u, .0024, v * .0270), 'rot', 'kunst', fase=.0008)
-        leiste(s, [(-.066, -.0705), (-.01, -.0755), (.040, -.0765), (.062, -.0690)], .0012, .0278, 'rot', 'kunst', fase=.0006)
-        for z, x in ((-.035, -.0560), (.030, -.0600)): s.dazu(dreh(stab([(-.0300, .0046, .0046), (.0300, .0046, .0046)], 6, glatt_=0), 90, 'X', (x, 0, z)), 'zink', 'stahl', anteil=.15, fase=0)
+        # Handschützer: eine gewölbte Kunststoffschale dicht vor den Fingern, aussen darauf der Alubügel vom Blattansatz zum Lenkerende
+        ringe, m = [], 6 if modus['leicht'] else 14
+        for z, rx, w in ((-.061, .047, 30), (-.055, .052, 44), (-.038, .0560, 56), (-.010, .0585, 60), (.018, .0585, 60), (.044, .0560, 55), (.060, .052, 42), (.066, .048, 28)):
+            bogen = lambda d: [(-(rx + d) * math.cos(math.radians(q)), (.0385 + d) * math.sin(math.radians(q)), z) for q in [-w + 2 * w * i / m for i in range(m + 1)]]
+            ringe.append(bogen(.0024) + bogen(0)[::-1])
+        s.dazu(loft(ringe), 'rot', 'kunst', fase=.0006)
+        pfad = W._glatt([(-.0635, -.013), (-.0660, -.034), (-.0600, -.0555), (-.038, -.0605), (.004, -.0632), (.044, -.0605), (.074, -.0530), (.104, -.036), (.123, -.020), (.1255, -.010)], 5); leiste(s, pfad, .0018, .0062, 'alu', 'alu', fase=.0005)
+        for z, x in ((-.030, -.0612), (.036, -.0612)):   # Sechskantköpfe aussen auf dem Bügel
+            for r, h, kant in ((.0062, .0036, 18), (.0046, .0066, 6)): s.dazu(dreh(stab([(-h, r, r), (.004, r, r)], kant, glatt_=0), 90, 'Y', (x, 0, z)), 'zink', 'stahl', fase=.0004 if kant == 6 else 0, anteil=.6)
         return s
     def axt_c():
         """Einsatzaxt: Feuerwehrgerät, Kopf und Rohrstiel verschweisst; vorn Schneide, hinten Dorn, am Stielende ein Nageleisen. Roter Lack, Kanten blank."""
@@ -353,14 +364,14 @@ def bauen(ordner, wahl, satz='modern'):
     def axt_d():
         """Spalthammer: Stahlkeil auf Glasfaserstiel mit Gummigriff. Der Stiel ist unterm Kopf angerissen und mit Blech und Schlauchschellen geschient."""
         s = Stueck('axt_d')
-        s.dazu(axt_kopf([(-.108, -.335, -.238, .0008), (-.094, -.334, -.239, .012), (-.062, -.328, -.247, .026), (-.052, -.327, -.248, .037), (-.028, -.322, -.254, .034), (.022, -.320, -.256, .036), (.028, -.317, -.259, .034), (.066, -.317, -.259, .034), (.072, -.321, -.255, .039), (.080, -.320, -.256, .037)], 0, 0, 0), 'axt', 'stahl', anteil=.60, fase=.0015)
+        s.dazu(axt_kopf([(-.108, -.335, -.238, .0008), (-.094, -.334, -.239, .0101), (-.062, -.328, -.247, .0218), (-.052, -.327, -.248, .0311), (-.028, -.322, -.254, .0286), (.022, -.32, -.256, .0302), (.028, -.317, -.259, .0286), (.066, -.317, -.259, .0286), (.072, -.321, -.255, .0328), (.08, -.32, -.256, .0311)], 0, 0, 0), 'axt', 'stahl', anteil=.60, fase=.0015)
         def st(z0, z1, mat, zu=0, dichte='kunst', anteil=1.0): s.dazu(stab([(z0 + (z1 - z0) * i / 8, .0155 + zu + max(0, (z0 + (z1 - z0) * i / 8 - .5)) * .035, .0112 + zu + max(0, (z0 + (z1 - z0) * i / 8 - .5)) * .02) for i in range(9)], 18, e=2.8, glatt_=0), mat, dichte, fase=0, anteil=anteil)
-        st(-.350, .330, 'gelb', dichte='kunst', anteil=.72); st(-.252, -.150, 'gummi', .0030, anteil=.4)
-        s.dazu(platte([(-.0135, -.158), (.0135, -.158), (.0135, .012), (-.0135, .012)], .0014, .0134), 'zink', 'stahl', fase=.0004); s.dazu(platte([(-.0135, -.158), (.0135, -.158), (.0135, .012), (-.0135, .012)], .0014, -.0134), 'zink', 'stahl', fase=.0004)
-        for z in (-.142, -.098, -.050, -.006): schelle(s, z, .0172, .0150)
+        st(-.350, .330, 'gelb', dichte='kunst', anteil=.72)
+        s.dazu(platte([(-.0135, -.250), (.0135, -.250), (.0135, -.086), (-.0135, -.086)], .0014, .0134), 'zink', 'stahl', fase=.0004); s.dazu(platte([(-.0135, -.250), (.0135, -.250), (.0135, -.086), (-.0135, -.086)], .0014, -.0134), 'zink', 'stahl', fase=.0004)
+        for z in (-.238, -.196, -.151, -.108): schelle(s, z, .0172, .0150)
         rippen(s, .325, .610, .0168, .0126, .0120, anteil=.4)
         s.dazu(stab([(.606, .0175, .0130), (.622, .0225, .0150), (.642, .0235, .0150), (.650, .0200, .0125)], 18, e=2.8), 'gummi', 'gurt')
-        schrift3(s, '2,5 kg', .16, 0, .020, .0113)
+        schrift3(s, '1,4 kg', .16, 0, .020, .0113)
         return s
     def speer_c():
         """Fanggabel: Teleskopstange aus Alurohr, vorn ein Edelstahlbügel mit kurzem Dorn. Der Bügel hält das Tier, der Dorn steht nur gut fünf Zentimeter vor."""
@@ -379,7 +390,7 @@ def bauen(ordner, wahl, satz='modern'):
         rohr(s, -.790, -.735, .0205, .0040, 'gummi', 'kunst'); s.dazu(platte([(.017, -.785), (.030, -.782), (.033, -.735), (.029, -.700), (.024, -.700), (.024, -.742), (.017, -.745)], .016), 'rot', 'kunst', fase=.001)
         for z in [-1.45 + .05 * i for i in range(13)]: s.dazu(dreh(stab([(-.0144, .0026, .0026), (.0144, .0026, .0026)], 10, glatt_=0), 90, 'X', (0, 0, z)), 'dunkel', 'kunst', fase=0, anteil=0)
         rippen(s, -.655, -.430, .0172, .0172, .015); rippen(s, -.120, .120, .0172, .0172, .015)
-        rohr(s, -.380, -.180, .0168, .0003, 'gelb', 'kunst'); schrift3(s, 'TIERRETTUNG', -.355, 0, .021, .0169)
+        rohr(s, -.380, -.180, .0168, .0003, 'gelb', 'kunst'); schrift3(s, 'TIERRETTUNG', -.355, 0, .0135, .0169)
         s.dazu(stab([(.425, .0185, .0185), (.444, .0190, .0190), (.450, .0150, .0150)], 18, glatt_=0), 'gummi', 'gurt', anteil=.6)
         return s
     def speer_d():
@@ -423,7 +434,7 @@ def bauen(ordner, wahl, satz='modern'):
         for i in range(3):
             z0, z1 = vor + i * lang, vor + (i + 1) * lang - .006
             if i == 0: s.dazu(loft([ring(sp, xr - .0010, xr, .0006), ring(sp + .085, xs, xr, .011), ring(z1, xs, xr, .011, -.014)]), 'werk', 'stahl', fase=0)
-            else: s.dazu(loft([ring(z0, xs, xr, .011, -.014), ring(z1, xs, xr, .011, -.014)]), 'werk', 'stahl', fase=0)
+            else: s.dazu(loft([ring(z0, xs, xr, .011, -.014), ring(z1, xs, xr, .011, -.014)]), 'tausch' if i == 1 and 'tausch' in modus['stoffe'] else 'werk', 'stahl', fase=0)
         for v in (1, -1): s.dazu(platte([(-.0045, sp + .075), (.0165, sp + .050), (.0165, an + .010), (-.0100, an + .010), (-.0100, sp + .110)], .0030, v * .0033), 'werkdunkel', 'alu', fase=.0006)
         for i in range(3):
             for q in (.22, .74): z = max(sp + .115, vor + (i + q) * lang); niet(s, .003, z, .0058, .0058, 'werk', 'stahl'); niet(s, .003, z, .0060, .0028, 'dunkel', 'kunst')
@@ -434,6 +445,7 @@ def bauen(ordner, wahl, satz='modern'):
         schrift3(s, '1', vor + .20, -.0205, .012, h + .0002); schrift3(s, '2', vor + lang + .12, -.0205, .012, h + .0002); schrift3(s, '3', vor + 2 * lang + .12, -.0205, .012, h + .0002)
         return s
 
+    if spiel: return spiel(W, lager, modus, {'klinge': klinge_d, 'axt': axt_d, 'speer': speer_c, 'hirschfaenger': lambda: hirsch_c(-.582, .072), 'messer': lambda: messer_d(-.899, .268)})
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
     bpy.ops.import_scene.gltf(filepath=os.path.join(ordner, 'heute.glb'))
     alle = {o.name: o for o in bpy.data.objects}; protokoll = {}
@@ -520,6 +532,7 @@ def blatt(ordner):
     im.save(f'{ordner}/silhouetten.png'); print(f'{ordner}/silhouetten.png', im.size)
 
 
-if sys.argv[1:2] == ['blatt']: blatt(sys.argv[2])
+if __name__ != '__main__': pass
+elif sys.argv[1:2] == ['blatt']: blatt(sys.argv[2])
 else:
     a = sys.argv[sys.argv.index('--') + 1:]; bauen(os.path.abspath(a[0]), a[1].split(',') if len(a) > 1 else WAFFEN, a[2] if len(a) > 2 else 'modern')

@@ -1,5 +1,5 @@
 /**
- * BRACHLAND — feine Waffen in `public/figuren/kampf/fein/` (D1320, `?waffenfein=1`).
+ * BRACHLAND — feine Waffen in `public/figuren/kampf/fein/` (D1320, D1323, `?waffenfein=1`).
  *
  * Sie ersetzen nur das Bild. Spitze und Ende liegen deshalb dort, wo `waffen.glb` sie hat (±1 cm, daran hängt die
  * Reichweite), die Hand liegt im Griff, die Masse bleibt in der Spanne aus `tests/waffenmodelle.test.ts`. Dazu die Faust:
@@ -16,7 +16,7 @@ function pruefe(name: string, ok: boolean, hinweis = '') {
   console.log(`  ✗ ${name}${hinweis ? ` — ${hinweis}` : ''}`);
 }
 
-interface Knoten { name: string; mesh?: number; children?: number[]; scale?: number[]; translation?: number[]; rotation?: number[]; extras?: { masse_kg?: number } }
+interface Knoten { name: string; mesh?: number; children?: number[]; scale?: number[]; translation?: number[]; rotation?: number[]; extras?: { masse_kg?: number; griff_links?: number } }
 interface Datei {
   nodes: Knoten[]; meshes: { primitives: { attributes: Record<string, number>; indices: number; material: number }[] }[];
   accessors: { min: number[]; max: number[]; normalized?: boolean; componentType: number; count: number }[];
@@ -39,21 +39,28 @@ function achse(g: Datei, k: Knoten): [number, number] {
 }
 
 const grob = lies('public/figuren/kampf/waffen.glb');
-for (const stufe of [0, 1, 2, 3]) {
-  const pfad = `public${feinePfad('klinge', stufe)}`, name = stufe === 3 ? 'Klinge3' : 'Klinge';
-  pruefe(`${pfad} vorhanden`, existsSync(pfad));
+/** Waffe → Knoten in `waffen.glb`, höchste Stufe, Massespanne in kg (Stufe 3 etwas mehr, wie `tests/waffenmodelle.test.ts`). */
+const WAFFEN = [
+  ['klinge', 'Klinge', 3, 0.9, 1.3, 1.35], ['axt', 'Axt', 3, 1.8, 2.6, 2.7], ['speer', 'Speer', 3, 1.3, 2.2, 2.6],
+  ['hirschfaenger', 'Hirschfaenger', 2, 0.4, 0.6, 0.6], ['messer', 'Messer', 2, 1.2, 1.6, 1.6],
+] as const;
+for (const [art, knoten, hoechste, von, bis, bis3] of WAFFEN) for (let stufe = 0; stufe <= hoechste; stufe++) {
+  const pfad = `public${feinePfad(art, stufe)}`, name = stufe === 3 ? `${knoten}3` : knoten, was = `${knoten} Stufe ${stufe}`;
+  pruefe(`${pfad} vorhanden`, pfad.endsWith(`${art}-${stufe}.glb`) && existsSync(pfad));
   if (!existsSync(pfad)) continue;
   const g = lies(pfad), k = g.nodes.find(n => n.mesh !== undefined)!, alt = grob.nodes.find(n => n.name === name)!;
   const [lo, hi] = achse(g, k), [altLo, altHi] = achse(grob, alt);
-  pruefe(`Klinge Stufe ${stufe}: Spitze wie ${name}`, Math.abs(lo - altLo) <= 0.01, `${lo.toFixed(3)} statt ${altLo.toFixed(3)}`);
-  pruefe(`Klinge Stufe ${stufe}: Ende wie ${name}`, Math.abs(hi - altHi) <= 0.01, `${hi.toFixed(3)} statt ${altHi.toFixed(3)}`);
-  pruefe(`Klinge Stufe ${stufe}: ungedreht`, !k.rotation || Math.abs(k.rotation[3]) > 0.9999);
-  const masse = g.nodes.find(n => n.extras?.masse_kg)?.extras?.masse_kg ?? 0;
-  pruefe(`Klinge Stufe ${stufe}: Masse in der Spanne`, masse >= 0.9 && masse <= (stufe === 3 ? 1.35 : 1.3), `${masse} kg`);
+  pruefe(`${was}: Knoten heisst ${name}`, k.name === name, k.name);
+  pruefe(`${was}: Spitze wie ${name}`, Math.abs(lo - altLo) <= 0.01, `${lo.toFixed(3)} statt ${altLo.toFixed(3)}`);
+  pruefe(`${was}: Ende wie ${name}`, Math.abs(hi - altHi) <= 0.01, `${hi.toFixed(3)} statt ${altHi.toFixed(3)}`);
+  pruefe(`${was}: ungedreht`, !k.rotation || Math.abs(k.rotation[3]) > 0.9999);
+  const masse = k.extras?.masse_kg ?? 0;
+  pruefe(`${was}: Masse in der Spanne`, masse >= von && masse <= (stufe === 3 ? bis3 : bis), `${masse} kg`);
+  if (art === 'axt') pruefe(`${was}: linke Hand am Stielende wie ${name}`, k.extras?.griff_links === alt.extras?.griff_links, `${k.extras?.griff_links}`);
   const dreiecke = g.meshes[k.mesh!].primitives.reduce((s, p) => s + g.accessors[p.indices].count / 3, 0);
-  pruefe(`Klinge Stufe ${stufe}: höchstens 6000 Dreiecke`, dreiecke <= 6000, `${dreiecke}`);
+  pruefe(`${was}: höchstens 6000 Dreiecke`, dreiecke <= 6000, `${dreiecke}`);
   const stahl = g.materials.find(m => /Steel/.test(m.name));
-  pruefe(`Klinge Stufe ${stufe}: Stahl mit Farbe, Rauheit und Relief`, !!stahl?.normalTexture && !!stahl.pbrMetallicRoughness?.baseColorTexture && !!stahl.pbrMetallicRoughness.metallicRoughnessTexture);
+  pruefe(`${was}: Stahl mit Farbe, Rauheit und Relief`, !!stahl?.normalTexture && !!stahl.pbrMetallicRoughness?.baseColorTexture && !!stahl.pbrMetallicRoughness.metallicRoughnessTexture);
 }
 pruefe('Stufe 9 lädt die höchste vorhandene', feinePfad('klinge', 9).endsWith('klinge-3.glb'));
 pruefe('ohne Schalter aus', !WAFFENFEIN);
@@ -85,6 +92,15 @@ const nachher = waffe.position.clone(); zeichne();
 pruefe('nur einmal gesetzt', waffe.position.equals(nachher));
 zurueck();
 pruefe('Rückweg stellt die alte Lage her', waffe.position.equals(ortVorher));
+
+// D1323: Die Axt gleitet am Stiel; `gleiteAmStiel` setzt sie je Bild auf die Gleitlage zurück. Die muss mitwandern.
+waffe.userData.gleitBasis = ortVorher.clone(); waffe.position.addScaledVector(a, .3);
+const zurueckAxt = fasseAn(waffe); zeichne();
+const basis = waffe.userData.gleitBasis as THREE.Vector3, restAxt = mitte.clone().sub(basis); restAxt.addScaledVector(a, -restAxt.dot(a));
+pruefe('Axt: Gleitlage geht durch die Faustmitte', restAxt.length() < 1e-6, `${(restAxt.length() * 1000).toFixed(2)} mm daneben`);
+pruefe('Axt: Gleitweg bleibt', Math.abs(waffe.position.clone().sub(basis).dot(a) - .3) < 1e-9);
+zurueckAxt();
+pruefe('Axt: Rückweg stellt die Gleitlage her', basis.distanceTo(ortVorher) < 1e-9);
 
 console.log(`waffenfein: ${bestanden} bestanden, ${gefallen} gefallen`);
 if (gefallen) process.exit(1);

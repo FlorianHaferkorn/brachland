@@ -1,6 +1,6 @@
 /**
- * D1320 — feine Waffen (`?waffenfein=1`, Vorgabe aus, bis Flo das Bild gesehen hat): eigene Datei je Schmiedestufe aus
- * `tools/waffenfein.py`, mit gebackener Farbe, Rauheit, Hohlraum und Relief. Länge, Griffpunkt und Masse sind die der
+ * D1320/D1323 — feine Waffen (`?waffenfein=1`, Vorgabe aus, bis Flo das Bild gesehen hat): Lenker, Spalthammer, Fanggabel,
+ * dazu auf Vorrat Dienstmesser und Wechselklinge. Eigene Datei je Schmiedestufe aus `tools/waffenspiel.py`, mit gebackener Farbe, Rauheit, Hohlraum und Relief. Länge, Griffpunkt und Masse sind die der
  * Modelle in `waffen.glb`; Kampfwerte liest hier nichts. Geladen wird nur die Stufe, die jemand trägt.
  */
 import * as THREE from 'three';
@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 
 export const WAFFENFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('waffenfein') === '1';
 /** Waffen, die es fein gibt, mit der höchsten Stufe. */
-const FEIN: Partial<Record<string, number>> = { klinge: 3 };
+const FEIN: Partial<Record<string, number>> = { klinge: 3, axt: 3, speer: 3, hirschfaenger: 2, messer: 2 };
 export const feinePfad = (art: string, stufe: number) => `/figuren/kampf/fein/${art}-${Math.min(FEIN[art] ?? 0, Math.max(0, Math.floor(stufe)))}.glb`;
 
 /** Faktor auf die gerechnete Himmelshelligkeit: Der gemalte Himmel des Spiels steht heller im Bild als sein Licht. */
@@ -83,10 +83,11 @@ export function faustmitte(hand: THREE.Object3D): THREE.Vector3 | null {
 /**
  * Setzt den Griff in die Faust. Seit D175 lag die Waffe wie an der alten Figur ohne Finger: bei ihr 4 cm, bei ihm 2 cm
  * neben den gekrümmten Fingern. Verschoben wird nur quer zur Waffenachse; Richtung, Reichweite und Griffstelle bleiben.
+ * Bei der Axt wandert die Gleitlage mit (`gleiteAmStiel` setzt die Gruppe je Bild auf `gleitBasis` zurück).
  * Einmal, vor dem ersten Zeichnen mit geschlossener Faust (alle Clips halten sie gleich). Rückgabe stellt zurück.
  */
 export function fasseAn(gruppe: THREE.Object3D): () => void {
-  const alt = gruppe.position.clone();
+  const alt = gruppe.position.clone(), quer = new THREE.Vector3();
   // Die Gruppe selbst ist ausserhalb des Kampfs verborgen; gezeichnet wird später das erste nicht ausgeblendete Kind.
   const netz = gruppe.children.find(c => c.visible)?.getObjectByProperty('isMesh', true) as THREE.Mesh | undefined;
   if (!netz) return () => {};
@@ -94,24 +95,33 @@ export function fasseAn(gruppe: THREE.Object3D): () => void {
   netz.onBeforeRender = () => {
     const m = gruppe.parent && faustmitte(gruppe.parent);
     if (!m) return;
-    const achse = new THREE.Vector3(0, 1, 0).applyQuaternion(gruppe.quaternion), weg = m.sub(alt);
-    gruppe.position.copy(alt).add(weg.addScaledVector(achse, -weg.dot(achse)));
+    const achse = new THREE.Vector3(0, 1, 0).applyQuaternion(gruppe.quaternion), weg = m.sub(gruppe.position);
+    quer.copy(weg.addScaledVector(achse, -weg.dot(achse)));
+    gruppe.position.add(quer);
+    (gruppe.userData.gleitBasis as THREE.Vector3 | undefined)?.add(quer);
     los();
   };
-  return () => { los(); gruppe.position.copy(alt); };
+  return () => {
+    los();
+    const basis = gruppe.userData.gleitBasis as THREE.Vector3 | undefined;
+    if (basis) gruppe.position.copy(basis.sub(quer)); else gruppe.position.copy(alt);
+  };
 }
 
-/** Legt die feine Waffe in Hand und Körperkopie und blendet die einfachen Modelle aus. Rückgabe räumt wieder auf. */
-export function legeFein(art: string, stufe: number, hand: THREE.Object3D, koerper: THREE.Object3D | undefined): () => void {
+/**
+ * Legt die feine Waffe in Hand und Körperkopie und blendet die einfachen Modelle aus. Rückgabe räumt wieder auf.
+ * `versatz`: Verschiebung längs der Waffe je Träger (die Axt am Rücken sitzt wie vor D429).
+ */
+export function legeFein(art: string, stufe: number, hand: THREE.Object3D, koerper: THREE.Object3D | undefined, versatz = { hand: 0, koerper: 0 }): () => void {
   if (!WAFFENFEIN || FEIN[art] === undefined) return () => {};
   let lebt = true, zurueck = () => {};
   const eigene: THREE.Object3D[] = [], verdeckt: THREE.Object3D[] = [];
   ladeFein(art, stufe).then(modell => {
     if (!lebt) return;
-    for (const g of [hand, koerper]) {
+    for (const [g, y] of [[hand, versatz.hand], [koerper, versatz.koerper]] as const) {
       if (!g) continue;
       for (const c of g.children) if (c.visible) { c.visible = false; verdeckt.push(c); }
-      const k = modell.clone(); g.add(k); eigene.push(k);
+      const k = modell.clone(); k.position.y += y; g.add(k); eigene.push(k);
     }
     zurueck = fasseAn(hand);
   }).catch(() => { /* ohne Datei bleibt das einfache Modell */ });
