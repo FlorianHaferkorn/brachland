@@ -33,6 +33,7 @@ import { PALETTE } from './palette.js';
 import { naechsteKrone, type BaumRaster } from './streukarten.js';
 import { LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { AUSWEICHEN, AUSWEICH_GRAS_AUFRUF, AUSWEICH_GRAS_KOPF, AUSWEICH_GRAS_LICHT, AUSWEICH_UNIFORM } from './ausweichen.js';
+import { baueHalmfeld, HALME, HALM_RUECKZUG_KOPF } from './halme.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -215,6 +216,8 @@ export function baueGrasteppich(
   const moorsaum = moor && wiesengras && parameter.get('moorsaum') !== '0';
   const talsaum = talflur && wiesengras;
   const moorhalme = moor && !viel && !wiesenbild;
+  // D1208: Probestück echte Halme, nur auf der Wiesengras-Fassung.
+  const halmRueckzug = HALME.an && wiesengras && !nurWiesenbereich && innen === 0;
   const teppichspar = parameter.get('teppichspar') !== '0';
   const freieHalmwiese = !foto && !ORTS_BILDTAKT_AN && !HOF_GRAS_AN && teppichspar;
   const sparsam = (HOF_GRAS_AN || ORTS_BILDTAKT_AN || freieHalmwiese) && teppichspar;
@@ -311,7 +314,7 @@ centroid varying float vQ;
 centroid varying vec2 vKartenUv;`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, feld.trittweg?.uniforms);
-    if (AUSWEICHEN.an) Object.assign(shader.uniforms, AUSWEICH_UNIFORM);
+    if (AUSWEICHEN.an || halmRueckzug) Object.assign(shader.uniforms, AUSWEICH_UNIFORM);
     if (narbenkontakt) shader.uniforms.uGrasnarbenAlbedo = GRASNARBEN_ALBEDO;
     if (HOF_GRAS_AN) Object.assign(shader.uniforms, {
       uHofMitte: HOF_UNIFORM.mitte, uHofGras: HOF_UNIFORM.gras,
@@ -361,7 +364,7 @@ ${halmDaten}
 uniform sampler2D uKarte;
 uniform vec4 uKachel[${HORST_ZAHL}];
 uniform float uKachelGr[${HORST_ZAHL}];
-${AUSWEICHEN.an ? AUSWEICH_GRAS_KOPF : ''}float halmHash(vec2 p) { p = mod(p, 4096.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+${AUSWEICHEN.an || halmRueckzug ? AUSWEICH_GRAS_KOPF : ''}${halmRueckzug ? HALM_RUECKZUG_KOPF : ''}float halmHash(vec2 p) { p = mod(p, 4096.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float halmRauschen(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(halmHash(i), halmHash(i + vec2(1.0, 0.0)), f.x),
@@ -558,7 +561,11 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   ${uferwiese ? 'breite *= mix(1.0, mix(.52, 1.15, h5), uferGebiet);'
     : uferProbe ? 'breite *= mix(1.0, mix(.59, .87, h4), uferGebiet);' : ''}` : ''}
   ${uferbueschel ? 'breite *= mix(1.0, 1.03 + .71 * jungblatt, uferGebiet);' : ''}
-  ${schneideAb('hoehe == 0.0')}
+  ${schneideAb('hoehe == 0.0')}${halmRueckzug ? `
+  // D1208: Im Umkreis der echten Halme treten die Karten zurück.
+  float rueckzug = halmRueckzug(ort, uMitte, h5 + h1);
+  if (rueckzug <= 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  hoehe *= rueckzug; breite *= mix(0.6, 1.0, rueckzug);` : ''}
   ${wiesenbild || moorhalme ? 'vec4 wiesenTon = bilinear(uTon, ort);' : ''}
   vec3 bodenTon = ${foto ? 'vec3(0.0)' : wiesenbild || moorhalme ? 'wiesenTon.rgb' : 'bilinear(uTon, ort).rgb'};
   ${wiesengras ? `float feuchtwiese = max(0., -wiesenTon.a);
@@ -618,7 +625,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
     + flankennormale * (mix(-.14,.20,h2) + .25 * abs(position.x)) * y*y;` : ''}
   vec3 halmPos = vec3(ort.x + ach.x * position.x * breite + biege.x * hoehe,
                       boden.r + y * hoehe * (1.0 - 0.25 * length(biege)),
-                      ort.y + ach.y * position.x * breite + biege.y * hoehe);${AUSWEICHEN.an ? AUSWEICH_GRAS_AUFRUF : ''}
+                      ort.y + ach.y * position.x * breite + biege.y * hoehe);${AUSWEICHEN.an || halmRueckzug ? AUSWEICH_GRAS_AUFRUF : ''}
   ${wiesengras ? `float fussY = boden.r + dot(hanggradient, ach * position.x * breite);
   ${wegsohle ? 'fussY = halmSohle(ort + ach * position.x * breite, fussY);' : ''}
   halmPos.y += fussY - boden.r - .014;` : ''}
@@ -785,6 +792,10 @@ ${AUSWEICHEN.an ? AUSWEICH_GRAS_LICHT : ''}  #ifdef USE_TANGENT
 
   // D272: Halmkarten mit Alpha-Test; mit MSAA (Kontur) weiche Kanten über alphaToCoverage.
   if (foto || wiesengras) { material.alphaTest = HORST_SCHWELLE; material.alphaToCoverage = true; }
+  if (halmRueckzug) {
+    const basis = material.customProgramCacheKey;
+    material.customProgramCacheKey = () => basis() + '-halme';
+  }
   if (wildwiese) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + (kontakt ? '-wildwiese-kontakt' : '-wildwiese');
@@ -903,6 +914,9 @@ ${AUSWEICHEN.an ? AUSWEICH_GRAS_LICHT : ''}  #ifdef USE_TANGENT
     vorlauf.receiveShadow = true;
     vorlauf.frustumCulled = false;
   }
+  // Ein Zeichenaufruf für alle Halme; er liest die Feldtexturen des Nahrings.
+  const halme = halmRueckzug && halb < TEPPICH_HALB ? baueHalmfeld(uniforms) : undefined;
+  if (halme) mesh.add(halme.mesh);
   const box = new THREE.Box3();
   // Größtmöglicher Überstand in x/z inklusive Wind, Biegung und breitem Fernhalm.
   const ueberstand = halmfenster || uferProbe || wiesenbild ? halmRand : echt || viel ? 5 : 1.3;
@@ -1288,7 +1302,7 @@ ${AUSWEICHEN.an ? AUSWEICH_GRAS_LICHT : ''}  #ifdef USE_TANGENT
     dispose: () => {
       for (const teil of teile) teil.mesh.geometry.dispose();
       vorlauf?.geometry.dispose();
-      halm.dispose(); material.dispose(); feldTextur.dispose(); tonTextur?.dispose(); wegsohle?.karte.dispose();
+      halme?.dispose(); halm.dispose(); material.dispose(); feldTextur.dispose(); tonTextur?.dispose(); wegsohle?.karte.dispose();
     },
   };
 }

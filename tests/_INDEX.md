@@ -349,6 +349,7 @@ owns: *.test.ts
 | `fundwaffen.test.ts` | D912: Start nur mit der Klinge, Axt am Bruch trocken und zu Fuß erreichbar, abseits des Lagers, Saufeder vom Förster, geschärfte Waffen alter Stände bleiben. → `../src/spiel/fundwaffen.ts` |
 | `trinken.test.ts` | D903: Trinken im Kampf. Schluck nach 1 s, Absetzen durch Rolle abkürzbar, Treffer davor kostet den Schluck, Taste in Welt und Kampf, Bot mit und ohne Lücke |
 | `ausweichen.test.ts` | D1206: Pflanzen weichen der Figur aus. Spur, Trittkarte (D1207) und Abklingen ohne Sprung, Halmlänge, frühe Kreisprüfung; ohne `?ausweichen=1` bleibt der Shadertext unverändert, Bäume bleiben ausgenommen |
+| `halme.test.ts` | D1208: echte Halme um die Figur. Zellraster nahe zuerst, Werte, ein Zeichenaufruf; ohne `?halme=1` kein zusätzliches Netz und kein Wort davon im Grasshader |
 | `kampftechniken.test.ts` | D914: Nachsetzen nach der Parade, Waffenwechsel in der Erholung |
 | `gesamtlauf.test.ts` | D902: Aufträge, Marke, Rast, Reviere, Schmiede, Tausch, Flasche, Kleintiere und Verhärtete zugleich über drei Regionen; keine Sackgasse, haltbarer Spielstand, Töten und Reinigen lohnen sich beide. D1103: dasselbe mit Gesprächen, Tagesabläufen und abgebrochenen Gesprächen. |
 | `rueckkehrgespraeche.test.ts` | D1103: jedes Rückkehrgespräch über die echten Auftragsregeln in jeder Lage der Ziele. Jeder Weg endet, zahlt genau einmal und nimmt nur Offenes an; kein Knoten ist tot. |

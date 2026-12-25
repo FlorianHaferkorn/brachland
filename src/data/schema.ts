@@ -2789,6 +2789,23 @@ const AusweichPflanze = z.object({
 
 const Liegeton = z.tuple([z.number().min(0.5).max(2), z.number().min(0.5).max(2), z.number().min(0.5).max(2)]);
 
+/** D1208: echte Grashalme im Umkreis der Figur (`content/halme.json`, `src/world/halme.ts`, `?halme=1`). Nur Bild. */
+export const Halme = z.object({
+  radius_m: z.number().min(3).max(10).describe('Umkreis mit echten Halmen um die Figur'),
+  buschel_m: z.number().min(0.08).max(0.5).describe('Rasterweite der Büschel'),
+  halme_je_buschel: z.tuple([z.number().int().min(1).max(20), z.number().int().min(1).max(20), z.number().int().min(1).max(20)])
+    .describe('Halmzahl je Büschel: wenig, mittel, viel'),
+  stufe: z.union([z.literal(1), z.literal(2), z.literal(3)]).describe('Vorgabestufe bei ?halme=1'),
+  hoehe_min: z.number().gt(0).max(2).describe('Halmlänge als Anteil der Wuchshöhe des Feldes'),
+  hoehe_max: z.number().gt(0).max(2),
+  breite_min_m: z.number().gt(0).max(0.03),
+  breite_max_m: z.number().gt(0).max(0.03),
+  trocken_anteil: z.number().min(0).max(0.5).describe('Anteil dürrer Halme'),
+  karten_rest: z.number().min(0).max(1).describe('Anteil der Karten, die im Umkreis als Unterwuchs bleiben'),
+  karten_hoehe: z.number().min(0).max(1).describe('Höhe dieses Unterwuchses'),
+}).strict().refine(h => h.hoehe_min < h.hoehe_max && h.breite_min_m <= h.breite_max_m, 'min muss unter max liegen');
+export type Halme = z.infer<typeof Halme>;
+
 /** D1206: Gras, Farn und Büsche weichen der Spielfigur aus (`content/ausweichen.json`, `src/world/ausweichen.ts`). Nur Bild. */
 export const Ausweichen = z.object({
   radius_m: z.number().gt(0).max(3).describe('Wirkkreis um die Füsse im Gras, solange die Figur da ist'),

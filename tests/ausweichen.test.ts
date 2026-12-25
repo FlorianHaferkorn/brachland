@@ -83,7 +83,7 @@ function druck(p: Spurpunkt[], x: number, z: number, radius = AUSWEICH_WERTE.rad
   assert.equal(karte.staerke(t, 3, 1.5), 0, 'Daneben steht das Gras');
   assert.ok(karte.staerke(t + 10, 3, .02) > .5, 'Nach 10 s liegt die Spur noch');
   assert.equal(karte.staerke(t + T, 3, .02), 0, 'Nach der Trittzeit steht das Gras wieder');
-  const o = ((0 * 128) + Math.floor(3 / .125)) * 4;
+  const o = Math.floor(3 / .2) * 4;
   assert.ok(karte.daten[o]! > 0, 'liegt in Laufrichtung');
   // Sprung: in der Luft kein Stempel, beim Aufkommen eine breitere Stelle.
   for (let x = 6; x <= 8; x += .08) geh(x, 0, 1, 0);

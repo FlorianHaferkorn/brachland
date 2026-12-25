@@ -1,0 +1,13 @@
+{
+  "radius_m": 7,
+  "buschel_m": 0.17,
+  "halme_je_buschel": [2, 4, 7],
+  "stufe": 2,
+  "hoehe_min": 0.35,
+  "hoehe_max": 0.95,
+  "breite_min_m": 0.012,
+  "breite_max_m": 0.022,
+  "trocken_anteil": 0.09,
+  "karten_rest": 1,
+  "karten_hoehe": 0.7
+}

@@ -2,13 +2,13 @@
  * BRACHLAND — Pflanzen weichen der Spielfigur aus (D1206, D1207), Schalter `?ausweichen=1`, Vorgabe aus.
  *
  * Zwei Wege, beide nur Bild (Kollision und Spielregeln kennen sie nicht):
- * - Gras: eine Trittkarte um die Figur (128 x 128 Zellen zu 12,5 cm, wandert rasterfest mit). Wo die Füsse waren,
+ * - Gras: eine Trittkarte um die Figur (64 x 64 Zellen zu 20 cm, wandert rasterfest mit). Wo die Füsse waren,
  *   stehen Richtung, Stärke, Zeitpunkt und Fusshöhe; die Halme legen sich in Laufrichtung und stehen über
  *   `trittzeit_s` wieder auf. Die CPU stempelt nur um die Füsse, gekippt wird im Vertex-Shader.
  * - Farn, Büsche, Blumen: eine kurze Spur aus Punkten; die Triebe geben nach und federn kurz nach.
  *
  * Abweichung von der Wirklichkeit (D398): Niedergetretenes Gras bliebe oft Stunden liegen, hier steht es in unter
- * einer Minute wieder; die Karte reicht rund 8 m um die Figur und wird nicht gespeichert. Halme werden gekippt,
+ * einer Minute wieder; die Karte reicht rund 6 m um die Figur und wird nicht gespeichert. Halme werden gekippt,
  * nicht geknickt, ihre Länge bleibt erhalten. Tiere und Gegner können später eigene Stempel beisteuern.
  */
 import * as THREE from 'three';
@@ -89,14 +89,14 @@ export function neige(rel: readonly [number, number, number], schubX: number, sc
   return [x, Math.sqrt(Math.max(0, laenge * laenge - x * x - z * z)), z];
 }
 
-export const KARTE_ZELLEN = 128;
-export const KARTE_ZELLE_M = .125;
+export const KARTE_ZELLEN = 64;
+export const KARTE_ZELLE_M = .2;
 /** Höher über dem Boden gilt die Figur als in der Luft. */
 const LUFT_M = .35;
 /** Erst nach diesem Weg neu stempeln: Jeder Stempel lädt die Karte neu, und bis dahin drücken die Füsse selbst. */
 const STEMPELWEG_M = .4;
-/** Das Fenster wandert in Blöcken (8 Zellen = 1 m): Jede Verschiebung lädt die Karte neu auf die Grafikkarte. */
-const BLOCK = 8;
+/** Das Fenster wandert in Blöcken (5 Zellen = 1 m): Jede Verschiebung lädt die Karte neu auf die Grafikkarte. */
+const BLOCK = 5;
 
 /** Wie fest ein Stempel noch liegt, `alter` Sekunden nach dem Tritt. */
 export function liegtNoch(alter: number, trittzeit = AUSWEICH_WERTE.trittzeit_s): number {
@@ -265,7 +265,7 @@ vec2 ausweichRichtung = vec2(0.0);
 vec3 ausweichHalm(vec3 halm, vec3 fuss, vec3 wurzel, float hoehe) {
   vec2 weg = wurzel.xz - uTrittFigur.xz;
   float fern = max(abs(weg.x), abs(weg.y));
-  if (uTrittFigur.w == 0.0 || fern > 7.2) return halm;
+  if (uTrittFigur.w == 0.0 || fern > 6.0) return halm;
   vec2 streu = fract(sin(vec2(dot(wurzel.xz, vec2(12.9898, 78.233)), dot(wurzel.xz, vec2(39.346, 11.135)))) * 43758.5453) - 0.5;
   vec2 stelle = wurzel.xz + 0.14 * streu;
   float spitze = wurzel.y + hoehe, tiefe = max(0.5 * hoehe, 0.05);
@@ -274,7 +274,7 @@ vec3 ausweichHalm(vec3 halm, vec3 fuss, vec3 wurzel, float hoehe) {
   vec2 spur = vec2(0.0);
   if (liegt > 0.0) {
     float w = (1.0 - smoothstep(${zahl(.1 * AUSWEICH_WERTE.trittzeit_s)}, ${zahl(AUSWEICH_WERTE.trittzeit_s)}, uTrittZeit - tritt.z))
-      * smoothstep(0.0, tiefe, spitze - tritt.w) * (1.0 - smoothstep(6.0, 7.2, fern));
+      * smoothstep(0.0, tiefe, spitze - tritt.w) * (1.0 - smoothstep(4.8, 6.0, fern));
     spur = tritt.xy * w;
   }
   vec2 zu = stelle - uTrittFigur.xz;
