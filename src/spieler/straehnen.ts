@@ -4,7 +4,7 @@
  * einen Bildpunkt breit und deckt entsprechend weniger: So flimmert auch ohne Kantenglättung nichts.
  *
  * Datei (little endian): u32 Strähnen, u32 Punkte, f32×3 Ursprung, f32 Kantenlänge; je Strähne u8 Punktzahl, u8 Halbmesser in µm,
- * u8×3 Helligkeit (Wurzel), u8 Helligkeit am Ende in Prozent des Anfangs (0 = gleich); danach je Punkt u16×3 Ort; danach je Ecke des Haarnetzes u8 verbleibende Deckung der Karte; bei gewelltem Haar (D1235) danach je Ecke i8×3 Versatz in Zwanzigstelmillimetern, und mit eigener Farbkarte (D1236) je Ecke u8×3 Farbfaktor in Prozent. Die Reihenfolge ist gemischt, ein Anfangsstück ist eine Stichprobe.
+ * u8×3 Helligkeit (Wurzel), u8 Helligkeit am Ende in Prozent des Anfangs (0 = gleich); danach je Punkt u16×3 Ort; danach je Ecke des Haarnetzes u8 verbleibende Deckung der Karte; bei gewelltem Haar (D1235) danach je Ecke i8×3 Versatz in Zwanzigstelmillimetern, und mit eigener Farbkarte (D1236) je Ecke u8×3 Farbfaktor in Prozent, der Versatz dann in Zehntelmillimetern (D1237). Die Reihenfolge ist gemischt, ein Anfangsstück ist eine Stichprobe.
  */
 import * as THREE from 'three';
 import { MITTE } from './haarmitte.js';
@@ -50,10 +50,11 @@ export function baueStraehnen(roh: ArrayBuffer, hals = 0): THREE.BufferGeometry 
 /** Anteil der Strähnen, den das Spiel aus `abstand` Metern zeichnet. Die übrigen werden im selben Mass breiter, die Deckung bleibt gleich. */
 export const straehnenAnteil = (abstand: number): number => Math.min(1, Math.max(.12, 1.8 / Math.max(.01, abstand)));
 
-function material(glanz: string): THREE.MeshStandardMaterial {
+/** Werkstoff der Bänder. `gelenkig`: Das Netz trägt eigene Knochen und Gesichtsformen (Wimpern, D1237), die Haarrichtung dreht mit. */
+export function strichMaterial(glanz: string, gelenkig = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: .74, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   m.name = 'Haarstraehnen'; m.userData.werte = { uHoehe: { value: 1080 }, uBreite: { value: 1 } };
-  m.customProgramCacheKey = () => 'brachland-haar-straehnen-v1';
+  m.customProgramCacheKey = () => gelenkig ? 'brachland-wimpern-v1' : 'brachland-haar-straehnen-v1';
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, m.userData.werte);
     sh.vertexShader = sh.vertexShader
@@ -62,7 +63,7 @@ function material(glanz: string): THREE.MeshStandardMaterial {
         varying vec3 vHaarStrich, vHaarTon; varying vec2 vHaarQuer;`)
       .replace('#include <project_vertex>', `
         vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.);
-        vec3 strichSicht = normalize((modelViewMatrix * vec4(_strich.xyz, 0.)).xyz);
+        vec3 strichSicht = normalize((modelViewMatrix * ${gelenkig ? 'skinMatrix * ' : ''}vec4(_strich.xyz, 0.)).xyz);
         {
           float punkt = -mvPosition.z * 2. / (projectionMatrix[1][1] * uHoehe), halb = _haar.a * 255e-6 * uBreite;
           vec3 quer = cross(strichSicht, normalize(mvPosition.xyz)); quer /= max(length(quer), .02);
@@ -78,7 +79,7 @@ function material(glanz: string): THREE.MeshStandardMaterial {
         vec4 sampledDiffuseColor = vec4(vHaarTon, 1.);
         diffuseColor.rgb *= vHaarTon;
         // Anteil des Bildpunkts, den die Strähne bedeckt.
-        { float d = abs(vHaarQuer.x); diffuseColor.a = clamp(min(d + .5, vHaarQuer.y) - max(d - .5, -vHaarQuer.y), 0., 1.); if (diffuseColor.a < .004) discard; }`)
+        { float d = abs(vHaarQuer.x); diffuseColor.a ${gelenkig ? '*' : ''}= clamp(min(d + .5, vHaarQuer.y) - max(d - .5, -vHaarQuer.y), 0., 1.); if (diffuseColor.a < .004) discard; }`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;') // Die Wölbung des Kopfs trägt das Licht, gleich welche Bandseite zur Kamera zeigt.
       .replace('#include <lights_physical_pars_fragment>', () => glanz)
       .replace('#include <lights_physical_fragment>', () => `
@@ -100,8 +101,8 @@ export function duenneKarten(alt: THREE.BufferGeometry, deckung: Uint8Array): TH
   for (let i = 0; i < index.count; i += 3) { const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2); if (deckung[a]! + deckung[b]! + deckung[c]!) bleibt.push(a, b, c); }
   const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(alt.attributes)) g.setAttribute(n, a);
   if (wellig) { // Die Karten machen den Schwung der Strähnen mit, sonst liegt glattes Haar unter gewelltem.
-    const ort = alt.getAttribute('position'), v = new Int8Array(deckung.buffer, deckung.byteOffset + zahl, 3 * zahl), p = new Float32Array(3 * zahl);
-    for (let i = 0; i < zahl; i++) { p[3 * i] = ort.getX(i) + v[3 * i]! / 20000; p[3 * i + 1] = ort.getY(i) + v[3 * i + 1]! / 20000; p[3 * i + 2] = ort.getZ(i) + v[3 * i + 2]! / 20000; }
+    const ort = alt.getAttribute('position'), v = new Int8Array(deckung.buffer, deckung.byteOffset + zahl, 3 * zahl), p = new Float32Array(3 * zahl), teiler = getoent ? 10000 : 20000;
+    for (let i = 0; i < zahl; i++) { for (let c = 0; c < 3; c++) p[3 * i + c] = ort.getComponent(i, c) + v[3 * i + c]! / teiler; }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
   }
   g.setAttribute('color', new THREE.BufferAttribute(neu, 4)); g.setIndex(bleibt); g.boundingSphere = alt.boundingSphere; g.boundingBox = alt.boundingBox;
@@ -128,7 +129,7 @@ export function legeStraehnen(haar: THREE.SkinnedMesh, farbe: THREE.Color, glanz
     haar.geometry = karten;
     // Eigene Hülle um die geteilten Puffer: `drawRange` gilt je Figur.
     const eigen = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) eigen.setAttribute(n, a); eigen.setIndex(g.index); eigen.boundingSphere = g.boundingSphere;
-    const n = new THREE.Mesh(eigen, material(glanz)), werte = (n.material as THREE.Material).userData.werte as { uHoehe: { value: number }; uBreite: { value: number } }, alle = g.index!.count, ort = new THREE.Vector3(), groesse = new THREE.Vector2();
+    const n = new THREE.Mesh(eigen, strichMaterial(glanz)), werte = (n.material as THREE.Material).userData.werte as { uHoehe: { value: number }; uBreite: { value: number } }, alle = g.index!.count, ort = new THREE.Vector3(), groesse = new THREE.Vector2();
     n.name = 'Straehnen'; n.receiveShadow = true; n.castShadow = false; n.renderOrder = 1; n.matrixAutoUpdate = false;
     (n.material as THREE.MeshStandardMaterial).color.copy(zettel.straehnenfarbe!);
     const folge = () => { n.matrixWorld.copy(haar.skeleton.bones[nr]!.matrixWorld).multiply(haar.skeleton.boneInverses[nr]!).multiply(haar.bindMatrix); };

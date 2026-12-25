@@ -16,6 +16,7 @@ import { legeGesichtsformAn, type Gesichtsprofil } from './bewohnergesicht.js';
 import { saumRadius } from './kleiderfall.js';
 import { useSyncExternalStore } from 'react';
 import { legeStraehnen, STRAEHNEN_AN, STRAEHNEN_DATEI } from './straehnen.js';
+import { legeWimpern } from './wimpern.js';
 
 export type Geschlecht = 'm' | 'w' | 'n';
 export type Koerper = 'm' | 'w';
@@ -643,7 +644,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
   const raeume = new Map<THREE.Object3D, { welt: THREE.Matrix4; invers: THREE.Matrix4 }>();
   obj.traverse(o => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || m.name === 'Straehnen') return; // eigenes Material, siehe `straehnen.ts`
+    if (!m.isMesh || m.name === 'Straehnen' || m.name === 'Wimpern') return; // eigenes Material, siehe `straehnen.ts` und `wimpern.ts`
     if (m instanceof THREE.SkinnedMesh) {
       legeGesichtsformAn(m, w.gesichtsprofil);
       teileKnochenpalette(m, skelette);
@@ -664,7 +665,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
       const mn = mat.name;
       if (mn === 'Brachland Lagenstoff') { lagenShader(mat); continue; }
-      if (/Superhero|Regular/.test(mn)) { figurShader(mat, haut, null, false, false, mn.endsWith('Kopfatlas') ? haar : null); continue; }
+      if (/Superhero|Regular/.test(mn)) { figurShader(mat, haut, null, false, false, mn.endsWith('Kopfatlas') ? haar : null); if (HELDFEIN && mn.endsWith('Kopfatlas') && m instanceof THREE.SkinnedMesh) legeWimpern(m, haar, STRICHGLANZ); continue; }
       if (/Hair/.test(mn)) {
         mat.color.copy(haar);
         if (n.startsWith('Haar_')) {

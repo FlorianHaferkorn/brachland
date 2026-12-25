@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { HELD_STRAEHNEN, straehnenVerstoesse } from '../tools/figurentor.js';
 import { legeGestaltAn, STANDARD_HELD } from '../src/spieler/held.js';
 import { baueStraehnen, duenneKarten, straehnenAnteil, STRAEHNEN_AN, STRAEHNEN_DATEI } from '../src/spieler/straehnen.js';
+import { teileWimpern } from '../src/spieler/wimpern.js';
 
 assert.equal(STRAEHNEN_AN, false, 'Vorgabe aus');
 const lies = (p: string) => Uint8Array.from(readFileSync('public' + p)).buffer, kb = (f: string) => statSync('public/figuren/held/' + f).size / 1024;
@@ -31,16 +32,18 @@ for (const [name, pfad] of Object.entries(STRAEHNEN_DATEI).map(([n, d]) => [n, d
   assert(duenn.index!.count < vorher && duenn.index!.count > .5 * vorher, 'Karten bleiben als Unterlage');
   assert.equal(haar.geometry.index!.count, vorher, 'das geladene Netz bleibt unberührt');
   assert.equal(duenneKarten(haar.geometry, deckung.slice(1)), null, 'fremdes Haarnetz wird abgewiesen');
-  // D1235: Nur bei der Magd wellen sich die Karten mit, um höchstens einen Zentimeter: D1236 schiebt sie zusätzlich in die Lücke über der linken Schläfe.
+  // D1235: Nur bei der Magd wellen sich die Karten mit, um höchstens 13 mm: D1236 schiebt sie zusätzlich in die Lücke über der linken Schläfe, D1237 legt das Seitenhaar an.
   const ort = haar.geometry.getAttribute('position'), neu = duenn.getAttribute('position'); let weit = 0;
   for (let i = 0; i < ort.count; i++) weit = Math.max(weit, Math.hypot(neu.getX(i) - ort.getX(i), neu.getY(i) - ort.getY(i), neu.getZ(i) - ort.getZ(i)));
-  if (name === 'w-magd') assert(weit > .002 && weit < .01, `${name}: Karten um ${weit} m versetzt`); else assert.equal(weit, 0, `${name}: Karten bleiben, wo sie sind`);
+  if (name === 'w-magd') assert(weit > .002 && weit < .0128, `${name}: Karten um ${weit} m versetzt`); else assert.equal(weit, 0, `${name}: Karten bleiben, wo sie sind`);
   assert.throws(() => baueStraehnen(lies(pfad).slice(0, 5000)));
 
   // D1231: Grenzen der ganzen Figur mit Strähnen, von Flo freigegeben.
   legeGestaltAn(scene, wahl, 'oberflaeche');
   let figur = duenn.index!.count / 3 - vorher / 3; scene.traverse(o => { if (o instanceof THREE.SkinnedMesh && o.visible) figur += o.geometry.index!.count / 3; });
-  const nah = figur + dreiecke, spiel = figur + dreiecke * straehnenAnteil(6), gross = kb(datei) + kb(grenze.figur);
+  // D1237: Die neuen Wimpern ersetzen die alten Bänder. In der Spielkamera (6 m) werden sie nicht gezeichnet.
+  const gesicht = scene.getObjectByName('Kopf') as THREE.SkinnedMesh, lid = teileWimpern(gesicht.geometry, gesicht.morphTargetDictionary)!, mehr = (lid.wimpern.index!.count + lid.kopf.index!.count - gesicht.geometry.index!.count) / 3;
+  const nah = figur + dreiecke + mehr, spiel = figur + dreiecke * straehnenAnteil(6), gross = kb(datei) + kb(grenze.figur);
   console.log(`Einzelsträhnen ${name}: ${dreiecke} Dreiecke, Karten ${vorher / 3} → ${duenn.index!.count / 3}, Figur ${nah} nah, ${Math.round(spiel)} im Spiel, ${gross.toFixed(0)} KB`);
   assert(nah <= grenze.nah && spiel <= grenze.spiel, `${name} mit Strähnen: ${nah} nah, ${spiel} im Spiel`);
   assert.deepEqual(straehnenVerstoesse(datei, kb(datei), kb(grenze.figur)), []);

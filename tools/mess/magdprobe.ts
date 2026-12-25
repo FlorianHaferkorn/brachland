@@ -352,7 +352,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
     const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await warteNah(s); await s.waitForTimeout(6000);
     for (const wer of ['magd', 'alte', 'bursche']) {
       await blicke(s, { wer, kopf: true, weg: [-.45, 0, 1], ab: .62, fov: 32 });
-      for (const form of ['Ruhe', 'Laecheln', 'Ernst', 'Sorge', 'Lippen', 'Offen', 'Rund']) {
+      for (const form of ['Ruhe', 'Lidschluss', 'Laecheln', 'Ernst', 'Sorge', 'Lippen', 'Offen', 'Rund']) {
         const da = await s.evaluate(([w, f]: string[]) => { let k: any; (window as any).__figur(w).getObjectByName('Nahfigur')?.traverse((o: any) => { if (o.name === 'Kopf') k = o; }); if (!k) return false; k.onBeforeRender = () => { k.morphTargetInfluences.fill(0); const i = k.morphTargetDictionary[f!]; if (i !== undefined) k.morphTargetInfluences[i] = 1; }; return f === 'Ruhe' || f! in k.morphTargetDictionary; }, [wer, form]);
         if (!da) { melde('fehlt', wer, form); continue; } await s.waitForTimeout(180); await s.screenshot({ path: `${ziel}/mimik-${wer}-${form}.png`, clip: { x: 420, y: 120, width: 600, height: 660 } });
       }
