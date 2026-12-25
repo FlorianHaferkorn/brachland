@@ -10,6 +10,18 @@ export const HELD_NAH: ReadonlyMap<string, number> = new Map([
   ['w-waldlaeufer-fein.glb', 2710], ['w-magd-fein.glb', 2580],
   ['m-bursche-fein.glb', 2460], ['m-wirt-fein.glb', 2460], ['w-alte-fein.glb', 2490],
 ]);
+/**
+ * D1231 (Flo, 25.12.2026): eigene Grenzen für die Brachgängerin mit Einzelsträhnen (`?straehnen=1`). `kb` gilt für Modell und Strähnen zusammen,
+ * `nah` und `spiel` zählen Dreiecke der ganzen Figur bis 1,8 m und in der Spielkamera (6 m). Ohne Strähnen und für alle anderen Figuren bleiben 76.000.
+ */
+export const HELD_STRAEHNEN: ReadonlyMap<string, { figur: string; kb: number; nah: number; spiel: number }> = new Map([
+  ['w-waldlaeufer-straehnen.bin', { figur: 'w-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }],
+]);
+/** Verstösse einer Strähnendatei, Grössen in KB. Nicht geführte Dateien fallen durch. */
+export function straehnenVerstoesse(f: string, kb: number, figurKb: number): string[] {
+  const g = HELD_STRAEHNEN.get(f); if (!g) return [`${f}: Strähnen brauchen einen eigenen Eintrag (D1231)`];
+  return kb + figurKb > g.kb ? [`${f} mit ${g.figur}: ${(kb + figurKb).toFixed(0)} KB über Budget ${g.kb} KB`] : [];
+}
 /** Budget einer Datei unter `public/figuren/held` in KB. */
 export const heldGrenze = (f: string): number => HELD_NAH.get(f) ?? (f === 'held-clips.glb' ? 1400 : f.includes('-fern') ? 250 : f.includes('-leicht') ? 650 : 1300);
 

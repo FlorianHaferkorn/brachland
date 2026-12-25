@@ -5,7 +5,7 @@
  * Läuft in CI und blockt den Merge. Jede Schwelle ist begründet und änderbar —
  * aber nur bewusst, nicht im Vorbeigehen.
  */
-import { heldGrenze, kreaturVerstoesse, SKELETT } from './figurentor.js';
+import { HELD_STRAEHNEN, heldGrenze, kreaturVerstoesse, SKELETT, straehnenVerstoesse } from './figurentor.js';
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { effektivitaet, schadensfaktor, ELEMENTE, BAND } from '../src/data/schema.js';
@@ -417,6 +417,13 @@ if (existsSync('public/figuren/held')) {
     const grenze = heldGrenze(f);
     if (kb > grenze) stop('Held', `${f}: ${kb.toFixed(0)} KB über Budget ${grenze} KB`);
     console.log(`  · [Held] ${f}: ${kb.toFixed(0)} KB`);
+  }
+  // D1231: Strähnendateien zählen mit ihrer Figur zusammen.
+  for (const f of readdirSync('public/figuren/held').filter(f => f.endsWith('.bin'))) {
+    const gross = (n: string) => statSync(join('public/figuren/held', n)).size / 1024, figur = HELD_STRAEHNEN.get(f)?.figur;
+    if (!herkunft.includes(f)) stop('Held', `${f} ohne Herkunftsangabe`);
+    for (const v of straehnenVerstoesse(f, gross(f), figur ? gross(figur) : 0)) stop('Held', v);
+    console.log(`  · [Held] ${f}: ${gross(f).toFixed(0)} KB`);
   }
 }
 
