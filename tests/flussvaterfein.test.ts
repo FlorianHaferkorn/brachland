@@ -1,5 +1,5 @@
 /**
- * D1020–D1024: Der Flussvater in der feinen Fassung (`?tierfein=1`): Grundform, Atmung, Trägheit, Wasser am Körper und Bewegungen im Echtzeitkampf.
+ * D1020–D1024, D1317, D1319: Der Flussvater in der feinen Fassung (`?tierfein=1`): Grundform, Atmung, Trägheit, Wasser am Körper und Bewegungen im Echtzeitkampf.
  * Ein anderes Modell prüfen: `env flussvater-fein=<pfad.glb> npx tsx --test tests/flussvaterfein.test.ts`. Am Stand D843 scheitert die Datei.
  */
 import test from 'node:test';
@@ -11,7 +11,7 @@ import { blickAuf } from '../src/kampf/echtzeit.js';
 import { baueRegentenkampf, regentenbild, simuliereRegent } from '../src/spiel/regentenkampf.js';
 import { ladeRegent } from '../tools/regentsim.js';
 
-const { armzug, drehe, fallmass, kampfclip, kampfzusatz, mischerstand, WEHRCLIP, ZEITMASS, zielzug } = await import('../src/scenes/Flussvater.js'), { FELD, GISCHT, nasserGlanz, welswasser, WELSKUGEL } = await import('../src/world/welswasser.js');
+const { armzug, drehe, fallmass, kampfclip, kampfzusatz, mischerstand, WEHRCLIP, ZEITMASS, zielzug } = await import('../src/scenes/Flussvater.js'), { FELD, GISCHT, nasserGlanz, welswasser, WELLENFELD, WELSKUGEL } = await import('../src/world/welswasser.js');
 const modell = await lade('flussvater-fein'), { scene, animations } = modell, netz = (n: string) => scene.getObjectByName(n) as SkinnedMesh, haut = netz('Haut');
 const KIEFER = scene.getObjectByName('Kiefer')!.quaternion.clone(), alle = ['Haut', 'Augen', 'Befall'].map(netz), LAGEN = Object.values(WEHRCLIP);
 function stelle(s: Object3D, clips: AnimationClip[], name: string) {
@@ -127,6 +127,31 @@ test('D1312 Schaumfeld und Gischt: flach auf dem Spiegel, dem Licht zugewandt, o
     assert.equal(w.gischt.visible, unruh > .52, name); const fuss = w.gischt.geometry.attributes.fuss; for (let i = 0; i < fuss.count; i++) assert(Math.abs(fuss.getY(i) - pegel) < .05 && fuss.getW(i) <= 1); p.ende();
   }
   assert(GISCHT.tempo[1] ** 2 / 2 / 9.81 < .5, 'Kronen über einem halben Meter'); w.loese();
+});
+
+test('D1319 Wasser im Staubecken: breite Abläufe aus beiden Bögen, Bugwelle vor dem Kopf, der Schlag schickt eine Welle hinaus, jede Regung wirft Gischt; im Bach bleibt alles wie es war', () => {
+  const traeger = new Group(); traeger.add(scene); traeger.updateMatrixWorld(true); const daten = haut.userData.wasser, bach = welswasser(haut, daten), w = welswasser(haut, daten, 1.7), p = stelle(scene, animations, 'Wehrhaltung'), S = -.012, schritte = (t: number, unruh: number) => { for (let i = 0; i < t * 30; i++) w.schritt(1 / 30, traeger, [S, S], 1, unruh); };
+  assert.equal(bach.strom.geometry.attributes.ab.count, daten.faeden.length); assert(!bach.feld.geometry.attributes.welle, 'Bugwelle im Bach'); assert.equal(bach.feld.geometry.attributes.position.count % FELD.length, 0);
+  // Noch vor dem ersten Bild sind die Gelenkmatrizen leer; daraus darf keine Regung werden, die nie mehr verschwindet.
+  p.bei(0); haut.skeleton.boneMatrices!.fill(0); w.schritt(1 / 30, traeger, [S, S], 1, .4); p.bei(0);
+  const ab = w.strom.geometry.attributes.ab, art = w.strom.geometry.attributes.art, breit = { L: 0, R: 0 }; schritte(6, .4); assert.equal(w.gischt.visible, false, 'Gischt, obwohl er ruhig liegt');
+  daten.stroeme.forEach(([g, , , , , b]: [string, number, number, number, number, number], i: number) => { const e = daten.faeden.length + i; assert(ab.getY(e) > S + .3 && ab.getY(e) - ab.getW(e) > S - .01, `Ablauf ${i} setzt nicht am Bogen an oder endet unter Wasser`); assert(Math.abs(art.getZ(e) - b) < 1e-6); if (b > .015) breit[g.slice(-1) as 'L' | 'R'] += 2 * b; });
+  assert(breit.L > .8 && breit.R > 1, `Abläufe zusammen ${breit.L.toFixed(2)} und ${breit.R.toFixed(2)} m breit`);
+  const welle = w.feld.geometry.attributes.welle, ort = w.feld.geometry.attributes.position, R = WELLENFELD.length, K = welle.count / R; let vorn = 0, hinten = 9; for (let j = 0; j < K; j++) { vorn = Math.max(vorn, welle.getY(j * R)); hinten = Math.min(hinten, welle.getY(j * R)); } assert(vorn > 4 * hinten, 'Bugwelle ringsum gleich hoch');
+  const quelle = { ort: [1.4, S, -1.5], richtung: 0, faecher: 1, tempo: [2, 4], anteil: 1, schlamm: 0 }; w.wirf([quelle as never]); let nah = 0, fern = 9; for (let j = 0; j < K; j++) { const d = Math.hypot(ort.getX(j * R + 1) - 1.4, ort.getZ(j * R + 1) + 1.5); if (d < 1.2) nah = Math.max(nah, welle.getZ(j * R)); if (d > 5) fern = Math.min(fern, welle.getZ(j * R)); } assert(nah > .6 && fern < .1, `Welle ${nah.toFixed(2)} am Einschlag, ${fern.toFixed(2)} am anderen Ende`);
+  const sh = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as unknown as WebGLProgramParametersWithUniforms; (w.feld.material as MeshStandardMaterial).onBeforeCompile(sh, null as unknown as WebGLRenderer); assert(/transformed\.y \+= vHoch/.test(sh.vertexShader) && /steigung/.test(sh.vertexShader) && /float wand/.test(sh.fragmentShader) && /mix\(\.14, roughnessFactor/.test(sh.fragmentShader), 'Welle greift nicht im Programm dieser three-Fassung'); p.ende();
+  // Der Kopfstoss der Stauwelle: Die Gischt kommt aus der Bewegung selbst und legt sich wieder.
+  const s = kampflage('Stauwelle'); let da = false; for (let t = 0; t < s.dauer; t += 1 / 30) { s.bei(t); w.schritt(1 / 30, traeger, [S, S], 1, .4); da ||= w.gischt.visible; } assert(da, 'keine Gischt beim Stoss'); s.ende(); p.bei(0); schritte(6, .4); assert.equal(w.gischt.visible, false, 'Gischt legt sich nicht'); p.ende(); bach.loese(); w.loese();
+});
+
+test('D1317 Bögen: Von vorn gesehen stehen die Rippen frei vor der Höhlung, kein Strang liegt über ihnen', () => {
+  const p = stelle(scene, animations, 'Wehrhaltung'); p.bei(0); const B = netz('Befall'), v = new Vector3(), [b0, b1] = haut.userData.bein ?? [0.799, 0.842]; B.skeleton.update(); const P = B.geometry.attributes.position, U = B.geometry.attributes.uv, I = B.geometry.index!, W = Array.from({ length: P.count }, (_, i) => B.getVertexPosition(i, v).applyMatrix4(B.matrixWorld).clone());
+  // Aufriss mit Bildtiefe, 2 cm je Punkt, Blick von vorn auf Höhe der Bögen; `knochen` ohne, `frei` mit Verdeckung.
+  const S = 300, H = 160, tief = new Float32Array(S * H).fill(9), was = new Uint8Array(S * H), knochen = new Uint8Array(S * H);
+  for (let t = 0; t < I.count; t += 3) { const [a, b, c] = [0, 1, 2].map(k => W[I.getX(t + k)]), uv = (U.getY(I.getX(t)) + U.getY(I.getX(t + 1)) + U.getY(I.getX(t + 2))) / 3, bein = uv > b0 - .002 && uv < b1 + .002, n = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / .015); if (Math.max(a.y, b.y, c.y) < .9) continue;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, w = j / n, x = Math.floor((a.x * (1 - u - w) + b.x * u + c.x * w + 3) / .02), y = Math.floor((a.y * (1 - u - w) + b.y * u + c.y * w - .9) / .02), z = a.z * (1 - u - w) + b.z * u + c.z * w; if (x < 0 || x >= S || y < 0 || y >= H) continue; const o = y * S + x; if (bein) knochen[o] = 1; if (z < tief[o]) { tief[o] = z; was[o] = bein ? 2 : 1; } } }
+  p.ende(); for (const [seite, x0, x1] of [['links', 0, S / 2], ['rechts', S / 2, S]] as const) { let flaeche = 0, frei = 0, alle = 0; for (let y = 0; y < H; y++) for (let x = x0; x < x1; x++) { const o = y * S + x; if (was[o]) flaeche++; if (was[o] === 2) frei++; if (knochen[o]) alle++; } console.log(`Rippen ${seite}: ${(frei / flaeche * 100).toFixed(0)} % der Bogenfläche, ${(frei / alle * 100).toFixed(0)} % davon frei`);
+    assert(frei / flaeche > .2 && frei / alle > .8, `${seite}: ${(frei / flaeche * 100).toFixed(0)} % der Fläche, ${(frei / alle * 100).toFixed(0)} % frei`); }
 });
 
 test('D1023 Haltung: Im Stand steht das Maul nur einen Spalt offen, der linke Bogen liegt deutlich unter dem rechten', () => {

@@ -1,11 +1,11 @@
-/** D1313 bis D1315: Der 15 m lange Flussvater im Staubecken (`?staubecken=1&tierfein=1`): Lage, Tiefe, Schwanz im Kolk, Reichweiten, Fairness, trübes Wasser, Fundstück am Ufer. */
+/** D1313 bis D1315, D1318: Der 15 m lange Flussvater im Staubecken (`?staubecken=1&tierfein=1`): Lage, Tiefe, Schwanz im Kolk, Reichweiten, Fairness, trübes Wasser, Fundstück am Ufer. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&staubecken=1&tierfein=1'), configurable: true });
 const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche, baueKachelraster, KACHEL } = await import('../src/world/lod.js'), { zerlegeBaender, baueWasserKachel, baueBeckentiefe } = await import('../src/world/baender.js');
-const { wehrlager, wehrhoehe, bauchhoehe, TIEFGANG, WELSGROESSE } = await import('../src/world/wehrlager.js'), { baueRegentenkampf, grosseFassung, simuliereRegent } = await import('../src/spiel/regentenkampf.js'), { blickAuf, imBogen } = await import('../src/kampf/echtzeit.js');
+const { wehrlager, wehrhoehe, bauchhoehe, TIEFGANG, WELSGROESSE } = await import('../src/world/wehrlager.js'), { baueRegentenkampf, grosseFassung, regentenbild, simuliereRegent } = await import('../src/spiel/regentenkampf.js'), { blickAuf, imBogen } = await import('../src/kampf/echtzeit.js');
 const { ladeRegent, regentenkampf } = await import('../tools/regentsim.js'), { PROFILE } = await import('../tools/kampfbot.js'), { SCHWANZLAGE } = await import('../src/scenes/Flussvater.js'), { FUND_AB } = await import('../src/spiel/fundstelle.js');
 const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt);
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, S = becken.spiegel, plan = becken.plan, boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
@@ -28,10 +28,24 @@ test('Schwanz: liegt im Bogen im Kolk, nicht auf dem Ufer, und kommt aus dem Was
   assert(x > 2.5, `Schwanz liegt nur ${x.toFixed(1)} m zur Seite`); assert(hoehen.at(-1)! > .1, `Flosse auf ${hoehen.at(-1)!.toFixed(2)} m`);
 });
 
-test('Kampfdaten: nur Körper und Reichweiten sind anders, die kleine Fassung bleibt', () => {
-  assert.equal(grosseFassung(ladeRegent('brutmutter').daten).koerper.radius, ladeRegent('brutmutter').daten.koerper.radius);
-  gross.daten.schlaege.forEach((s, i) => { const a = klein.daten.schlaege[i]; assert.deepEqual({ ...s, reichweite: 0 }, { ...a, reichweite: 0 }); assert(s.reichweite > a.reichweite && s.reichweite <= a.reichweite * M); });
-  assert(gross.daten.koerper.radius > klein.daten.koerper.radius);
+test('D1318 Takt: jede Dauer wächst mit der Wurzel seiner Länge, die Bewegung im Modell läuft im selben Mass langsamer, die kleine Fassung bleibt', () => {
+  const andere = ladeRegent('brutmutter').daten; assert.equal(grosseFassung(andere), andere); const { takt } = klein.daten.gross!, nah = (a: number, b: number, was: string) => assert(Math.abs(a - b) < 1e-9, `${was}: ${a} statt ${b}`);
+  assert(Math.abs(takt - Math.sqrt(M)) < .02, `Takt ${takt}, Froude verlangt ${Math.sqrt(M).toFixed(2)}`);
+  gross.daten.schlaege.forEach((s, i) => { const a = klein.daten.schlaege[i]; for (const k of ['vorlauf', 'aktiv', 'erholung'] as const) nah(s[k], a[k] * takt, `${s.move} ${k}`); nah(s.nachdrehen * s.vorlauf, a.nachdrehen * a.vorlauf, `${s.move} dreht mit`);
+    assert(s.schaden > a.schaden && s.reichweite > a.reichweite && s.reichweite <= a.reichweite * M); assert.deepEqual([s.move, s.phasen, s.halbwinkelGrad, s.haltungsschaden], [a.move, a.phasen, a.halbwinkelGrad, a.haltungsschaden]); });
+  nah(gross.daten.betaeubt, klein.daten.betaeubt * takt, 'Betäubung'); nah(gross.daten.umschalten, klein.daten.umschalten * takt, 'Umschalten'); assert(gross.daten.koerper.radius > klein.daten.koerper.radius);
+  // Eine Runde aus Ansage, Treffer, Ausklang und Pause dauert so lange wie vorher: Er schlägt gleich oft, nur schwerer.
+  const runde = (d: typeof klein.daten) => { const s = d.schlaege.find(x => x.move === 'wehrschlag')!; return s.vorlauf + s.aktiv + s.erholung + d.pausen[0]; }; assert(Math.abs(runde(gross.daten) / runde(klein.daten) - 1) < .02, `${runde(gross.daten).toFixed(2)} s gegen ${runde(klein.daten).toFixed(2)} s`);
+  // Die Darstellung liest die Zeit im Takt des Modells: Am Ende der Ansage steht die Bewegung genau dort, wo sie aufschlägt.
+  const k = baueRegentenkampf(gross.daten, gross.regent, { x: 0, z: 0, achse: 0 }, { x: 5, z: 0, blick: 0 }, 1), g = k.welt.gegner[0]; let geprueft = 0;
+  for (let i = 0; i < 60 * 12; i++) { const vorher = g.phase; simuliereRegent(k.welt, k.lauf, 1 / 60); if (vorher !== 'vorlauf' || g.phase !== 'aktiv') continue; const a = klein.daten.schlaege.find(s => s.move === k.lauf.laufend!.daten.move)!; geprueft++; assert(regentenbild(k.lauf, g, 0).zeit < a.aktiv, 'Bild läuft im falschen Takt'); }
+  assert(geprueft > 1, 'kein Schlag geprüft');
+});
+
+test('D1318 Schwierigkeit: Der lange Takt gewinnt nicht mehr und nicht weniger Kämpfe als der alte, über alle Waffen, Könnensstufen und mit und ohne Flasche', () => {
+  const alt = { ...klein, daten: grosseFassung({ ...klein.daten, gross: { ...klein.daten.gross!, takt: 1, schaden: 1, pausen: klein.daten.pausen } }) }, wasser = (_: number, z: number) => Math.abs(z) > 4, N = 40; let a = 0, n = 0, zahl = 0;
+  for (const w of ['klinge', 'axt', 'speer'] as const) for (const p of PROFILE) for (const s of [0, 3]) for (let i = 1; i <= N; i++) { a += +regentenkampf('flussvater', w, p, i, s, alt, wasser).sieg; n += +regentenkampf('flussvater', w, p, i, s, gross, wasser).sieg; zahl++; }
+  console.log(`Siege ${(a / zahl * 100).toFixed(1)} % im alten Takt, ${(n / zahl * 100).toFixed(1)} % im neuen, je ${zahl} Kämpfe`); assert(Math.abs(a - n) / zahl < .06, `${(a / zahl * 100).toFixed(1)} % gegen ${(n / zahl * 100).toFixed(1)} %`);
 });
 
 test('Reichweiten: watbar bis an die Flanke, die Klinge trifft, sein Wehrschlag erreicht die Bank', () => {

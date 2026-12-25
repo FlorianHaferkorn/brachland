@@ -150,7 +150,7 @@ function kampfspiel(mixer: AnimationMixer, animations: AnimationClip[], zeiten: 
  * D1313: Schwanz des grossen Welses im Becken. Er liegt im Bogen in den Kolk hinein, Buckel und Flosse kommen aus dem Wasser (Studie 02 links), und schlägt
  * langsam wie bei einem Fisch, der auf der Stelle steht. Je Gelenk: Bogen zur Seite (+ = zu seiner Rechten), Hub, Ausschlag und Verzug der Welle in Radiant.
  */
-export const SCHWANZLAGE = [['Schwanz_1', .70, .10, .05, 0], ['Schwanz_2', .66, .15, .09, .9], ['Schwanz_3', .46, .14, .14, 1.8]] as const;
+export const SCHWANZLAGE = [['Schwanz_1', .70, .14, .05, 0], ['Schwanz_2', .66, .18, .09, .9], ['Schwanz_3', .46, .14, .14, 1.8]] as const;
 /** Schläge je Sekunde: Ein Wels von 15 m schlägt beim Stehen in der Strömung rund einmal in sechs Sekunden (Takt fällt mit der Länge). */
 const SCHWANZTAKT = 1 / 6;
 
@@ -189,6 +189,8 @@ export function Flussvater({ lage, kampf, groesse = 1 }: { lage: React.RefObject
   // Nasse Haut spiegelt denselben Himmel wie das Wasser daneben. Ohne Karte bliebe sie im Baumschatten stumpf und schwarz.
   const szene = useThree(z => z.scene);
   useWasserUmgebung(spiel.stoffe[0] ?? TROCKEN, !!spiel.stoffe[0]); useWasserUmgebung(spiel.stoffe[1] ?? TROCKEN, !!spiel.stoffe[1]);
+  // Die Bugwelle spiegelt wie das Becken, in dem sie läuft.
+  useWasserUmgebung(spiel.wasser?.feld.material ?? TROCKEN, !!spiel.wasser && groesse > 1);
   const gruppe = useRef<Group>(null);
   useSpielbild(({ camera }, dt) => {
     if (grenze.current) {
@@ -235,7 +237,7 @@ export function Flussvater({ lage, kampf, groesse = 1 }: { lage: React.RefObject
     if (MESSEN.some(t => vorher < t && spiel.seit >= t)) { const neu = wasserstand(szene, gruppe.current); if (neu) { spiel.stand = neu; spiel.standY = null; } }
     // D1028: Im Staubecken taucht er auf. Der gemessene Spiegel bleibt, wo er ist, das Tier steigt.
     const y = gruppe.current.matrixWorld.elements[13], hub = y - (spiel.standY ??= y);
-    spiel.wasser.schritt(Math.min(dt, .1), gruppe.current, hub ? spiel.stand.map(h => h - hub / groesse) : spiel.stand, (1 - spiel.schwund) * spiel.zug.auf * (.34 + .66 * spiel.triefen), (soll === 'geheilt' ? .45 : soll === 'nah' ? 1 : .75) + platsch);
+    spiel.wasser.schritt(Math.min(dt, .1), gruppe.current, hub ? spiel.stand.map(h => h - hub / groesse) : spiel.stand, (1 - spiel.schwund) * spiel.zug.auf * (groesse > 1 ? .62 + .38 * spiel.triefen : .34 + .66 * spiel.triefen), (soll === 'geheilt' ? .45 : soll === 'nah' ? 1 : .75) + platsch);
   });
   return <group ref={gruppe} scale={groesse}>
     <primitive object={scene} dispose={null} />

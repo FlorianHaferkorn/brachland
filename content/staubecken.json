@@ -20,7 +20,7 @@
   "fund": [1071.5, 875.0],
   "gross": {
     "grundlage": "D1313. Für den 15 m langen Flussvater der feinen Fassung (`tierfein=1`): Rinne so breit wie sein Leib mit Luft, länger als sein gerader Teil; im tieferen Kolk liegt der Schwanz.",
-    "rinne": { "von": [1066.6, 870.1], "bis": [1081.6, 863.2], "tiefe": 2.2, "sohle": 1.6, "hang": 4.2, "kante": 2.2, "welle": 0.16 },
-    "wende": { "ort": [1075.2, 861.9], "radius": 5.1, "tiefe": 1.7, "saum": 3 }
+    "rinne": { "von": [1066.6, 870.1], "bis": [1081.6, 863.2], "tiefe": 2.5, "sohle": 1.6, "hang": 4.2, "kante": 2.2, "welle": 0.16 },
+    "wende": { "ort": [1075.2, 861.9], "radius": 5.1, "tiefe": 2.0, "saum": 3 }
   }
 }

@@ -48,7 +48,7 @@ export interface Tiefgang { auflage: number; schwimmt: number }
  * Augenhöhe über dem Wasser gerechnet ist sein Maul 3,3 m breit. Ganz so gross passt er nicht ins Becken: hier sind es 2,8 m. Im Bach bleibt er, wie er war.
  */
 export const WELSGROESSE = 1.7;
-export const TIEFGANG: Record<'fein' | 'alt' | 'gross', Tiefgang> = { fein: { auflage: 1.1, schwimmt: .1 }, alt: { auflage: -.2, schwimmt: -1.2 }, /* Wie in Studie 02 liegt das Kinn an der Wasserlinie. Abweichung (D398): Mit den Armen über Wasser läge er etwa 30 cm tiefer. */ gross: { auflage: 1.1 * WELSGROESSE, schwimmt: .32 } };
+export const TIEFGANG: Record<'fein' | 'alt' | 'gross', Tiefgang> = { fein: { auflage: 1.1, schwimmt: .1 }, alt: { auflage: -.2, schwimmt: -1.2 }, /* D1318: Die Unterkante des Mauls liegt im Wasser, die Kinnbarteln hängen hinein. So tief drückt ihn das Gewicht der Arme über Wasser; vorher lag er 30 cm höher. */ gross: { auflage: 1.1 * WELSGROESSE, schwimmt: .02 } };
 export const wehrhoehe = (bett: number, spiegel: number, t: Tiefgang, taucht = 0): number => Math.max(bett + t.auflage, spiegel + t.schwimmt - taucht);
 /**
  * D1028: Höhe seines Bauchs, die Fusshöhe für den Kampf. Die Trefferprüfung vergleicht Höhen: Auf dem Grund des Beckens läge er

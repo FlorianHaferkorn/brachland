@@ -2368,11 +2368,14 @@ export const Regentenkampf = z.object({
     nurImWasser: z.literal(true).optional().describe('trifft nur, wer im Wasser steht'),
     kette: z.array(Regentenhieb.strict()).optional(),
   }).strict()).min(3).max(6),
-  /** D1313: Fassung für ein grösseres Modell desselben Regenten. Nur Körper und Reichweiten ändern sich, Takt und Schaden bleiben. */
+  /** D1313, D1318: Fassung für ein grösseres Modell desselben Regenten. Körper, Reichweiten und Takt folgen dem Mass, Schaden und Pausen gleichen den längeren Takt aus. */
   gross: z.object({
     vor: z.number().describe('Meter, um die die Körpermitte im Kampf vor dem Ursprung des Modells liegt'),
     koerper: z.object({ radius: z.number().positive(), halbLaenge: z.number().nonnegative(), hoehe: z.number().positive() }).strict(),
     reichweiten: z.record(Kennung, z.number().positive().max(15)),
+    takt: z.number().min(1).max(2).describe('Faktor auf jede Dauer: Ansage, Trefferfenster, Ausklang, Betäubung, Umschalten. Wurzel des Massstabs, dann fallen die Arme wie unter Schwerkraft'),
+    schaden: z.number().min(.5).max(2).describe('Faktor auf den Schaden je Treffer'),
+    pausen: z.array(z.number().positive()).min(2).max(4).describe('Sekunden zwischen zwei Angriffen, je Phase'),
   }).strict().optional(),
 }).strict().refine(r => !r.gross || r.schlaege.every(s => r.gross!.reichweiten[s.move]) && Object.keys(r.gross.reichweiten).length === r.schlaege.length, 'gross nennt für jeden Schlag eine Reichweite')
   .refine(r => [r.tempo, r.leine, r.drehrate].every(w => (w === undefined) === r.fest), 'entweder fest oder mit tempo, leine und drehrate')
