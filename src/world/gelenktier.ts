@@ -40,6 +40,8 @@ export interface Gelenkart {
   hals?: readonly string[];
   /** D845: Läufe, deren Pfoten am Boden ihren Ort halten. */
   laeufe?: readonly Lauf[];
+  /** D1005: Eingriff in die Stoffe der geladenen Datei, einmal vor dem ersten Bild. */
+  stoff?: (vorlage: Object3D) => void;
   /** D1052: Schlamm am befallenen Tier; beim Reinigen fällt er mit dem Befall ab. */
   schmutz?: Schmutzmass;
   /** D841: Clip, in dem ein befallenes Tier steht. Geheilt richtet es sich auf (`Idle`). */
@@ -99,7 +101,7 @@ export function teileSkelett(wurzel: Object3D) {
 }
 
 export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: number, z: number) => number, befallen = true) {
-  ziehHaare(vorlage.scene);
+  ziehHaare(vorlage.scene); art.stoff?.(vorlage.scene);
   const objekt = new Group(), modell = klonSkelett(vorlage.scene);
   objekt.name = art.name; objekt.rotation.order = 'YXZ'; objekt.add(modell); teileSkelett(modell);
   const teile: Record<string, Object3D> = {};
