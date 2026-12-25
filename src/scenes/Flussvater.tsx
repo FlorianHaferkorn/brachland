@@ -8,7 +8,8 @@ import { useThree } from '@react-three/fiber';
 import { useSpielbild } from './spielbild.js';
 import { useGLTF } from '@react-three/drei';
 import { AnimationMixer, AnimationUtils, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Group, type Object3D } from 'three';
-import { TIERFEIN, teileSkelett } from '../world/gelenktier.js';
+import { teileSkelett } from '../world/gelenktier.js';
+import { WELSFEIN } from '../world/echt.js';
 import { begrenzeFigur, FIGURGRENZE_AN, FLUSSVATER_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { ladezeit } from './ladezeit.js';
 import { nasserGlanz, SPIEGEL, wasserstand, welswasser, WELSKUGEL, type Wasserdaten, type Wurf } from '../world/welswasser.js';
@@ -19,7 +20,7 @@ import { useWasserUmgebung } from './WasserUmgebung.js';
  * Rippen, Wurzelwerk und Wehrstahl. Von weitem liegen sie auf dem Rücken, beim Herankommen richtet er sie auf; geheilt
  * ziehen sie sich zurück. Er taucht nicht ab wie die alte Fassung (D243): Unter ihm liegt das Bachbett.
  */
-export const FLUSSVATER_MODELL = TIERFEIN ? '/creatures/flussvater-fein.glb' : '/creatures/flussvater-wehr.glb';
+export const FLUSSVATER_MODELL = WELSFEIN ? '/creatures/flussvater-fein.glb' : '/creatures/flussvater-wehr.glb';
 export type Wehrlage = 'fern' | 'nah' | 'geheilt';
 /** Fern staut er, beim Herankommen stellt er sich, gereinigt liegt er ruhig in der Strömung. */
 export const WEHRCLIP: Record<Wehrlage, string> = { fern: 'Stauen', nah: 'Wehrhaltung', geheilt: 'Geheilt' };
@@ -178,6 +179,8 @@ export function Flussvater({ lage, kampf, groesse = 1 }: { lage: React.RefObject
     scene.traverse(o => {
       if (!(o instanceof Mesh)) return;
       o.castShadow = true; o.receiveShadow = true;
+      // D1360: Er ist groß und dicht. Zuerst gezeichnet, spart er Boden und Laub hinter sich. Durchscheinendes behält seinen Platz.
+      if (![o.material].flat().some(m => m.transparent)) o.renderOrder = -600;
       // Barteln und Bögen verlassen die Hülle der Ruhepose; es ist genau ein Objekt. Die feine Fassung bekommt eine Kugel, die jede Haltung fasst (geprüft im Test).
       if (spiel.wasser && o instanceof SkinnedMesh) o.boundingSphere = WELSKUGEL.clone(); else o.frustumCulled = false;
     });

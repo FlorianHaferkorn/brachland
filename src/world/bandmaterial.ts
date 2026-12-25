@@ -533,6 +533,25 @@ ${BACHPLATZ_AN ? `    // D1081: Am Bachplatz liegt der Bach frei unter dem Himme
   return material;
 }
 
+/** D1360: So viele Meter unter dem Spiegel liegt der Deckel. Tiefer als das tiefste Wellental am Flussvater (0,27 m), sonst stünde er in der Mulde. */
+export const DECKEL_SINKT = .4;
+/** D1360: Näher am Spiegel schneidet die Nahebene (0,2 m) das Wasser vor dem Auge auf; dann ruht der Deckel, sonst stünde er als dunkle Fläche im Bild. */
+export const DECKEL_AUGE = .4;
+/**
+ * D1360: Deckel unter dem trüben Beckenwasser. Er ist fast umsonst und verdeckt den teuren Boden, den man durch das Wasser nicht sieht.
+ *
+ * Er bleibt im Bild genau dort, wo die undurchsichtige Wasserfläche liegt, und rückt nur in der Tiefe zurück: Jeder Punkt wandert auf seinem Sehstrahl
+ * vom Auge weg, bis er 0,4 m unter dem Spiegel liegt. Einfach abgesenkt sähe man ihn bei flachem Blick durch das klare Wasser am Rand. Von unten ist er nicht da.
+ */
+export function baueDeckelMaterial(): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ color: '#232821', fog: false });
+  m.customProgramCacheKey = () => 'beckendeckel';
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  float augenhoehe = cameraPosition.y - (modelMatrix * vec4(transformed, 1.)).y;
+  gl_Position = augenhoehe < ${DECKEL_AUGE.toFixed(2)} ? vec4(0., 0., 2., 1.) : projectionMatrix * vec4(mvPosition.xyz * (1. + ${DECKEL_SINKT.toFixed(2)} / augenhoehe), 1.);`); };
+  return m;
+}
+
 /**
  * Feldwege und Straßen.
  *

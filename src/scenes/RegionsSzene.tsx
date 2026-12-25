@@ -22,7 +22,7 @@ import * as THREE from 'three';
 import type { Weltdaten } from '../world/osm.js';
 import { fahrbahnbreite, imPolygon } from '../world/osm.js';
 import { baueTerrain, baueGebaeude, GROESSE, type TerrainErgebnis } from '../world/terrain.js';
-import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueBeckentiefe, baueFallKachel, senkePegel, type Pegelsenke,
+import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueBeckentiefe, baueBeckendeckel, baueFallKachel, senkePegel, type Pegelsenke,
          baueGartenKachel, type Bandsatz } from '../world/baender.js';
 import { mitRegionslicht } from '../world/regionslicht.js';
 import { uferlicht } from '../world/uferlicht.js';
@@ -68,7 +68,7 @@ import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STRE
 import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
-import { GROSSER_WELS, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
+import { GROSSER_WELS, WELSFEIN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
 import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
@@ -113,7 +113,7 @@ import { findeKlippen, baueKlippenGeometrie, KLIPPEN_VARIANTEN, type Klippe } fr
 import { setzeFenstersammler, type Fensterplatz } from '../world/hausausbau.js';
 import { Hausnahschicht } from './Hausnahschicht.js';
 import { baueHausMaterial } from '../world/hausmaterial.js';
-import { baueWasserMaterial, baueWegMaterial, type WasserReflexProbe } from '../world/bandmaterial.js';
+import { baueDeckelMaterial, baueWasserMaterial, baueWegMaterial, type WasserReflexProbe } from '../world/bandmaterial.js';
 import { baueStrassenkulissen } from '../world/strassenkulisse.js';
 import { restHindernisse, verteileSiedlungsreste, type Siedlungsrest } from '../world/siedlungsreste.js';
 import { baueRestkacheln } from '../world/restmodelle.js';
@@ -185,7 +185,6 @@ import { Eimertraeger, freieHaende, type Handlage } from './Eimertraeger.js';
 import { begleitschritt, neuerBegleiter, type Begleiter, type Begleitphase } from '../spieler/begleiter.js';
 import type { Eimeranschluss } from '../spieler/benutzeEimer.js';
 import { Flussvater, type Wehrlage } from './Flussvater.js';
-import { TIERFEIN } from '../world/gelenktier.js';
 import { TIEFGANG, WELSGROESSE, wehrhoehe, wehrlager } from '../world/wehrlager.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
@@ -4352,7 +4351,7 @@ function Regentenort({ ort, lager, taucht = 0, vor = 0, groesse = 1, kreatur, ge
   onNah?: (nah: boolean) => void;
   hoeheAn?: (x: number, z: number) => number;
 }) {
-  const bodenliegend = WELTLOOK_AN && kreatur === 'brutmutter', /** D1311: Die feine Fassung bewegt sich selbst zu ihren Schlägen. */ bewegt = TIERFEIN && kreatur === 'flussvater';
+  const bodenliegend = WELTLOOK_AN && kreatur === 'brutmutter', /** D1311: Die feine Fassung bewegt sich selbst zu ihren Schlägen. */ bewegt = WELSFEIN && kreatur === 'flussvater';
   const silhouette = useMemo(() => bodenliegend && gestalt ? baueBrutmutterSilhouette() : null, [bodenliegend, gestalt]);
   useEffect(() => () => silhouette?.dispose(), [silhouette]);
   const darstellung: [number, number, number] = bodenliegend
@@ -7367,14 +7366,21 @@ export function RegionsSzene({
     netz.name = 'Beckentiefe'; netz.renderOrder = 6; netz.raycast = () => {}; return netz;
   }, [feld, senke]);
   useEffect(() => () => { beckentiefe?.geometry.dispose(); beckentiefe?.material.dispose(); }, [beckentiefe]);
+  /** D1360: Deckel unter dem undurchsichtigen Wasser, vor allem Übrigen gezeichnet; `?beckendeckel=0` rechnet den Boden darunter wie zuvor. */
+  const beckendeckel = useMemo(() => {
+    const g = ORTSPARAMETER.get('beckendeckel') === '0' ? null : baueBeckendeckel(feld); if (!g) return null;
+    const netz = new THREE.Mesh(senke ? senkePegel(g, senke) : g, baueDeckelMaterial());
+    netz.name = 'Beckendeckel'; netz.renderOrder = -600; netz.raycast = () => {}; return netz;
+  }, [feld, senke]);
+  useEffect(() => () => { beckendeckel?.geometry.dispose(); beckendeckel?.material.dispose(); }, [beckendeckel]);
   const grosserWels = GROSSER_WELS && !!feld.staubecken && regent?.kreatur === 'flussvater';
   // D1028: Im Staubecken liegt auch die alte Fassung in der Rinne; sie steht sonst auf der Kiesbank.
-  const regentLager = useMemo(() => ((TIERFEIN || feld.staubecken) && regent?.kreatur === 'flussvater'
+  const regentLager = useMemo(() => ((WELSFEIN || feld.staubecken) && regent?.kreatur === 'flussvater'
     ? wehrlager((x, z) => hoeheAufFlaeche(feld, x, z), regent.ort[0], regent.ort[1], feld.staubecken ? 6 : 3, feld.staubecken?.einlass, grosserWels ? WELSGROESSE : 1) : null), [regent, feld, grosserWels]);
   // D1025, D1028: Er hängt am Wasserspiegel, im flachen Bach trägt ihn das Bett. `taucht`: So viel tiefer liegt er von weitem.
   const regentWasser = useMemo(() => {
     if (!regentLager) return null;
-    const bett = hoeheAufFlaeche(feld, regentLager.x, regentLager.z), t = TIEFGANG[grosserWels ? 'gross' : TIERFEIN ? 'fein' : 'alt'];
+    const bett = hoeheAufFlaeche(feld, regentLager.x, regentLager.z), t = TIEFGANG[grosserWels ? 'gross' : WELSFEIN ? 'fein' : 'alt'];
     const spiegel = (feld.staubecken?.spiegel ?? bett + feld.wasserTiefe(regentLager.x, regentLager.z)) - (geheilt || GEHEILT_ANSICHT ? HEIL_PEGEL.tiefe : 0);
     const y = wehrhoehe(bett, spiegel, t);
     return { y, taucht: y - wehrhoehe(bett, spiegel, t, .6) };
@@ -7480,6 +7486,7 @@ export function RegionsSzene({
         <mesh name="Zwischenland" geometry={zwischen.geo} material={fernMaterial} frustumCulled={false} renderOrder={-499} />
       )}
       {beckentiefe && <primitive object={beckentiefe} />}
+      {beckendeckel && <primitive object={beckendeckel} />}
       <Terrain zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
                strassen={strassen} strassenmaske={strassenmaske} strassenwuchs={strassenwuchs} bewohnt={bewohnt} wiesenbereich={wiesenbereich}
                becken={beckenStufe} beckenLod0={beckenLod0 || undefined} beckenLive={beckenLive}

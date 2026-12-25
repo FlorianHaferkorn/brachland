@@ -1,10 +1,11 @@
-/** D1313 bis D1315, D1318: Der 15 m lange Flussvater im Staubecken (`?staubecken=1&tierfein=1`): Lage, Tiefe, Schwanz im Kolk, Reichweiten, Fairness, trübes Wasser, Fundstück am Ufer. */
+/** D1313 bis D1315, D1318, D1360, D1361: Der 15 m lange Flussvater im Staubecken (`?staubecken=1&tierfein=1`): Lage, Tiefe, Schwanz im Kolk, Reichweiten, Fairness, trübes Wasser, Deckel darunter, Fundstück am Ufer. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&staubecken=1&tierfein=1'), configurable: true });
-const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche, baueKachelraster, KACHEL } = await import('../src/world/lod.js'), { zerlegeBaender, baueWasserKachel, baueBeckentiefe } = await import('../src/world/baender.js');
+const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche, baueKachelraster, KACHEL } = await import('../src/world/lod.js'), { zerlegeBaender, baueWasserKachel, baueBeckentiefe, baueBeckendeckel, DECKEL } = await import('../src/world/baender.js');
+const { DECKEL_SINKT, DECKEL_AUGE } = await import('../src/world/bandmaterial.js');
 const { wehrlager, wehrhoehe, bauchhoehe, TIEFGANG, WELSGROESSE } = await import('../src/world/wehrlager.js'), { baueRegentenkampf, grosseFassung, regentenbild, simuliereRegent } = await import('../src/spiel/regentenkampf.js'), { blickAuf, imBogen } = await import('../src/kampf/echtzeit.js');
 const { ladeRegent, regentenkampf } = await import('../tools/regentsim.js'), { PROFILE } = await import('../tools/kampfbot.js'), { SCHWANZLAGE } = await import('../src/scenes/Flussvater.js'), { FUND_AB } = await import('../src/spiel/fundstelle.js');
 const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt);
@@ -80,8 +81,27 @@ test('D1314 Bildtiefe: die Oberfläche deckt Rinne und Kolk, liegt auf dem Spieg
   for (let z = -5; z <= 5; z++) { const [x, w] = am(0, z); assert(da.has(`${Math.round(x)}:${Math.round(w)}`), `Loch über der Rinne bei ${z}`); }
 });
 
+test('D1360 Deckel: nur unter undurchsichtigem Wasser, unter der Rinne ohne Loch, tiefer als jedes Wellental', () => {
+  const p = baueBeckendeckel(feld)!.getAttribute('position'), da = new Set<string>(); assert(p.count > 1500 && p.count < baueBeckentiefe(feld)!.getAttribute('position').count, `${p.count} Ecken`);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); da.add(`${Math.round(x)}:${Math.round(z)}`); assert(Math.abs(p.getY(i) - S) < 1e-3 && S - boden(x, z) > DECKEL.ab - .03, `nur ${(S - boden(x, z)).toFixed(2)} m Wasser bei ${x}/${z}`); assert(becken.umfasst(x, z, .5)); }
+  for (let z = -5; z <= 5; z++) { const [x, w] = am(0, z); assert(da.has(`${Math.round(x)}:${Math.round(w)}`), `Loch unter der Rinne bei ${z}`); }
+  // Deckkraft wie in `bandmaterial.ts`, an der klarsten Schliere (.78) und ohne Spiegelung.
+  const rest = Math.exp(-(.90 + 8.5 * DECKEL.trueb * .78) * DECKEL.ab); assert(rest < .015, `${(rest * 100).toFixed(2)} % scheinen durch`);
+  const quelle = readFileSync('src/world/bandmaterial.ts', 'utf8'); assert(/\.90\s*\+\s*8\.5\s*\*/.test(quelle), 'Trübungsformel geändert, Grenze des Deckels neu rechnen');
+  // Tiefstes Tal der Bugwelle und des Schlags (`feldhoehe` in `welswasser.ts`): .040·1.7 + .020·1.7 + .07 je volle Kraft.
+  assert(DECKEL_SINKT > (.040 + .020) * 1.7 * 1.16 + .07 * 1.16 + .1);
+  // Steilster Strahl in der Bildecke bei 55° und 21:9: Vor der Nahebene darf nirgends offenes Wasser liegen, solange der Deckel gezeichnet wird.
+  const nah = Number(/near: ([\d.]+), far: KAMERA_FERN/.exec(readFileSync('src/scenes/RegionsSzene.tsx', 'utf8'))![1]), hoch = Math.tan(27.5 * Math.PI / 180); assert(DECKEL_AUGE > nah * Math.hypot(1, hoch, hoch * 21 / 9));
+});
+
 test('D1315 Fundstück: steht trocken am Ufer, ist lesbar und liegt ausser Reichweite seines Arms', () => {
   const [x, z] = plan.fund, h = boden(x, z) - S; assert(h > .2 && h < .9 && feld.wasserTiefe(x, z) === 0, `${h.toFixed(2)} m über dem Wasser`);
   for (let k = 0; k <= 40; k++) { const t = k / 40, a = 1076 + (x - 1076) * t, b = 880 + (z - 880) * t; assert(S - boden(a, b) < .1, 'Weg zum Fundstück führt durchs Wasser'); }
   const mitte = am(0, -vor), wehrschlag = gross.daten.schlaege.find(s => s.move === 'wehrschlag')!.reichweite; assert(Math.hypot(x - mitte[0], z - mitte[1]) > wehrschlag + .5); assert(Math.hypot(x - REGENT[0], z - REGENT[1]) < FUND_AB, 'vom alten Ort aus nicht lesbar');
+});
+
+test('D1361 Vorgabe: Schalter und Vorratsspeicher sagen dasselbe, die anderen Tiere bleiben hinter `?tierfein=1`', async () => {
+  const { WELSVORGABE } = await import('../src/world/echt.js'), aus = /creatures\/\{([^}]*)\}\.glb/.exec(readFileSync('vite.config.ts', 'utf8'))![1].split(',');
+  assert.equal(aus.includes('flussvater-fein'), !WELSVORGABE, 'Umdrehen heisst: Schalter in echt.ts und Ausnahme in vite.config.ts'); for (const t of ['spuerfuchs-marionette', 'k7-wolf-fein', 'myzelmolch-fein']) assert(aus.includes(t));
+  assert.match(readFileSync('src/world/gelenktier.ts', 'utf8'), /TIERFEIN = typeof location !== 'undefined' && new URLSearchParams\(location\.search\)\.get\('tierfein'\) === '1'/);
 });

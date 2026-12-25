@@ -1200,11 +1200,19 @@ export function baueWasserKachel(
  * D1314: Die Oberfläche des trüben, tiefen Beckenwassers für die Bildtiefe. Wasser schreibt sonst keine Tiefe, die Verdeckung in `Kontur.tsx` sah deshalb durch das
  * undurchsichtige Wasser in die Rinne und dunkelte sie mit harter Kante auf der Oberfläche ab. Sie reicht bis ans Ufer: Endete sie im Wasser, stünde dort eine Stufe, und die Verdeckung zeichnete sie nach.
  */
-export function baueBeckentiefe(feld: HoehenFeld): THREE.BufferGeometry | null {
+export function baueBeckentiefe(feld: HoehenFeld): THREE.BufferGeometry | null { return beckenflaeche(feld, tiefe => tiefe > .05); }
+
+/** D1360: Ab dieser Tiefe und Trübung lässt das Beckenwasser im Mittel 0,4 %, in der klarsten Schliere 1,3 % durch (Deckkraft in `bandmaterial.ts`). Flacher sähe man den Grund, der Gewinn wäre klein. */
+export const DECKEL = { ab: .6, trueb: .95 } as const;
+/** D1360: Der Teil der Wasserfläche, durch den man den Grund nicht sieht. Darunter muss weder Boden noch Fischleib gerechnet werden, siehe `baueDeckelMaterial`. */
+export function baueBeckendeckel(feld: HoehenFeld): THREE.BufferGeometry | null { return beckenflaeche(feld, (tiefe, trueb) => tiefe > DECKEL.ab && trueb > DECKEL.trueb); }
+
+/** Dreiecke auf dem Beckenspiegel, deren drei Ecken `gilt` erfüllen. */
+function beckenflaeche(feld: HoehenFeld, gilt: (tiefe: number, trueb: number) => boolean): THREE.BufferGeometry | null {
   const becken = feld.staubecken; if (!becken) return null;
   const x = becken.plan.umriss.map(p => p[0]), z = becken.plan.umriss.map(p => p[1]), ecken: number[] = []; let zug: number[] = [], deckt = true;
-  becken.zellen(Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z), .5, (a, b) => hoeheAufFlaeche(feld, a, b), (a, b, tiefe) => {
-    zug.push(a, becken.spiegel, b); deckt &&= tiefe > .05;
+  becken.zellen(Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z), .5, (a, b) => hoeheAufFlaeche(feld, a, b), (a, b, tiefe, _vx, _vz, _laengs, trueb) => {
+    zug.push(a, becken.spiegel, b); deckt &&= gilt(tiefe, trueb);
     if (zug.length === 9) { if (deckt) ecken.push(...zug); zug = []; deckt = true; }
   });
   if (!ecken.length) return null;
