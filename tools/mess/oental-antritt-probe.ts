@@ -32,6 +32,7 @@ async function baueOentalAntritt() {
   const { propsWieSzene } = await import('../../src/world/szenenprops.js');
   const { baueKollision } = await import('../../src/spieler/kollision.js');
   const { verteileKreaturen } = await import('../../src/world/vorkommen.js');
+  const { berichtigeHeimatplaetze } = await import('../../src/world/heimatplatz.js');
   const { regionaleVorkommen, vorkommenSaatId } = await import('../../src/world/vorkommen-id.js');
   const { wildZustand } = await import('../../src/spiel/heilung.js');
   const { wildbegegnungsArt } = await import('../../src/kampf/gegnerregister.js');
@@ -140,9 +141,9 @@ async function baueOentalAntritt() {
   const trittHoehe = (p: Punkt) => trittBoden.hoehe(...p);
   const kacheln = baueKachelraster(feld);
   const raster = welt.aufloesung - 1;
-  const wild = regionaleVorkommen(verteileKreaturen(welt, STREUNENDE.filter(k => region.kreaturen.includes(k.id)),
+  const wild = regionaleVorkommen(berichtigeHeimatplaetze(verteileKreaturen(welt, STREUNENDE.filter(k => region.kreaturen.includes(k.id)),
     (i, j) => [(j/raster-.5)*feld.breiteMeter, (i/raster-.5)*feld.tiefeMeter],
-    (x, z) => hoeheAufFlaeche(feld, x, z), feld.breiteMeter, feld.tiefeMeter), region.id)
+    (x, z) => hoeheAufFlaeche(feld, x, z), feld.breiteMeter, feld.tiefeMeter), welt, feld), region.id)
     .filter(v => wildbegegnungsArt(v.kreatur, 'oental',
       wildZustand(vorkommenSaatId(v.id), flussvater.befall, false) === 'befallen', false, false));
   function segmentAbstand([x,z]: Punkt, [ax,az]: Punkt, [bx,bz]: Punkt) {
