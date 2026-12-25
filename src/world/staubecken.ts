@@ -21,10 +21,12 @@ export interface Beckenplan {
   /** Riegel: Kronenlinie von Süden nach Norden, Höhe über dem Spiegel, Scharten je Arm. */
   damm: { linie: readonly Ort[]; krone: number; halb: number; vorn: number; hinten: number; scharten: readonly { ort: Ort; nord: boolean; halb: number; tiefe: number }[] };
   /** Achse der Rinne; `bank` nennt die Seite der Kiesbank (+1: rechts, von `von` nach `bis` gesehen, −1: links). */
-  rinne: { von: Ort; bis: Ort; tiefe: number; sohle: number; hang: number; kante: number };
+  rinne: { von: Ort; bis: Ort; tiefe: number; sohle: number; hang: number; kante: number; /** Ausschlag in Metern, um den Rinne und Bank quer mäandern. */ welle?: number };
   bank: { seite: 1 | -1; breit: number; tief: number; flach: number; vor: number; hinter: number };
   /** Kolk neben der Rinne, in dem er sich ganz umdrehen kann; hinter `radius` läuft er über `saum` Meter aus. */
   wende: { ort: Ort; radius: number; tiefe: number; saum: number };
+  /** D1315: Hier am trockenen Ufer steht das Fundstück, das sonst mitten auf der Kiesbank stünde. */
+  fund: Ort;
 }
 
 const weich = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -81,7 +83,7 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
   }
 
   const [ax, az] = R.von, [bx, bz] = R.bis, lang = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / lang, tz = (bz - az) / lang;
-  const mx = (ax + bx) / 2, mz = (az + bz) / 2, halb = lang / 2;
+  const welle = R.welle ?? 0, mx = (ax + bx) / 2, mz = (az + bz) / 2, halb = lang / 2;
   /** Längs und quer zur Rinne; quer positiv zur Kiesbank. */
   const lokal = (x: number, z: number): Ort => [(x - mx) * tx + (z - mz) * tz, ((x - mx) * -tz + (z - mz) * tx) * B.seite];
 
@@ -105,7 +107,7 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
     if (x < rahmen[0][0] || x > rahmen[0][1] || z < rahmen[1][0] || z > rahmen[1][1]) return alt;
     let b = alt; const d = innen(x, z);
     if (d > 0) {
-      const [l, q] = lokal(x, z), t = rinne(l, q, x, z), k = bank(l, q), sanft = weich(0, 1.5, d);
+      const [l, q0] = lokal(x, z), q = q0 + welle * (Math.sin(l * .85 + .4) + .5 * Math.sin(l * 2.3 + 1.1)), t = rinne(l, q, x, z), k = bank(l, q), sanft = weich(0, 1.5, d);
       if (k) b = mix(b, S - k.tiefe, k.anteil * sanft);
       if (t > .02) b = mix(b, wmin(b, S - t, .16), sanft);
     }
@@ -151,8 +153,8 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
     return { pegel: S, boden, gewicht: g, einfluss: Math.max(p?.einfluss ?? 0, g), mitte: 0, halb: 2, rand: Math.max(-4, Math.min(4, (boden - S) * UFERNEIGUNG)), nord: p?.nord ?? false, u: z < mz ? -9 : 9, becken: d > 0 };
   }
 
-  let einlass: Ort = R.von;
-  for (let z = rahmen[1][0], nah = 9; z < rahmen[1][1]; z += .25) { const p = arm(plan.zulauf.sued, z); if (p && !p.nord && Math.abs(p.u) < nah) { nah = Math.abs(p.u); einlass = [plan.zulauf.sued, z]; } }
+  const muendung = (nord: boolean): Ort => { let ort: Ort = nord ? R.bis : R.von; const x = nord ? plan.zulauf.nord : plan.zulauf.sued; for (let z = rahmen[1][0], nah = 9; z < rahmen[1][1]; z += .25) { const p = arm(x, z); if (p && p.nord === nord && Math.abs(p.u) < nah) { nah = Math.abs(p.u); ort = [x, z]; } } return ort; };
+  const einlass = muendung(false), einlassNord = muendung(true);
   // Ein Meterraster sagt schnell, wo das Becken überhaupt wirkt; nur dort wird der Boden fein geteilt.
   const nx = Math.ceil(rahmen[0][1] - rahmen[0][0]), nz = Math.ceil(rahmen[1][1] - rahmen[1][0]), naehe = new Float32Array(nx * nz);
   // Mitte und Ecken jeder Zelle: Ein schmaler Bachrand oder ein Ausläufer des Riegels trifft die Mitte allein nicht.
@@ -177,17 +179,20 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
      * Die Wasserfläche als Zellen: je Ecke x, z, Tiefe, Drift und Weg längs der Rinne (für die Wellen). Der Zug geht von den Zuläufen zu den Scharten,
      * in der Mitte steht das Wasser fast.
      */
-    zellen(x0: number, z0: number, x1: number, z1: number, schritt: number, boden: (x: number, z: number) => number, schreibe: (x: number, z: number, tiefe: number, vx: number, vz: number, laengs: number) => void) {
+    zellen(x0: number, z0: number, x1: number, z1: number, schritt: number, boden: (x: number, z: number) => number, schreibe: (x: number, z: number, tiefe: number, vx: number, vz: number, laengs: number, trueb: number) => void) {
       const a0 = rahmen[0][0], b0 = rahmen[1][0], iA = Math.max(0, Math.floor((x0 - a0) / schritt)), iB = Math.ceil((Math.min(x1, rahmen[0][1]) - a0) / schritt), jA = Math.max(0, Math.floor((z0 - b0) / schritt)), jB = Math.ceil((Math.min(z1, rahmen[1][1]) - b0) / schritt);
       const merke = new Map<number, number>(), t = (i: number, j: number) => { const k = j * 4096 + i; let w = merke.get(k); if (w === undefined) merke.set(k, w = S - boden(a0 + i * schritt, b0 + j * schritt)); return w; };
       for (let j = jA; j < jB; j++) for (let i = iA; i < iB; i++) {
         const cx = a0 + (i + .5) * schritt, cz = b0 + (j + .5) * schritt;
         if (cx < x0 || cx >= x1 || cz < z0 || cz >= z1 || innen(cx, cz) <= 0) continue;
         if (Math.max(t(i, j), t(i + 1, j), t(i, j + 1), t(i + 1, j + 1)) <= 0) continue;
-        for (const [u, v] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) { const x = a0 + (i + u) * schritt, z = b0 + (j + v) * schritt, [vx, vz] = drift(x, z); schreibe(x, z, Math.max(.005, t(i + u, j + v)), vx, vz, x * tx + z * tz); }
+        for (const [u, v] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) { const x = a0 + (i + u) * schritt, z = b0 + (j + v) * schritt, [vx, vz] = drift(x, z); schreibe(x, z, Math.max(.005, t(i + u, j + v)), vx, vz, x * tx + z * tz, trueb(x, z)); }
       }
     },
   };
+
+  /** D1314: Er wühlt den Grund auf. Klar ist nur, was gerade aus den Armen einläuft; über sechs Meter mischt es sich ein. */
+  function trueb(x: number, z: number): number { return Math.min(...[einlass, einlassNord].map(e => weich(.5, 6.5, Math.hypot(x - e[0], z - e[1])))); }
 
   function drift(x: number, z: number): Ort {
     let vx = .045, vz = -.02;

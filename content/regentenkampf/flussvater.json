@@ -101,5 +101,10 @@
       "durch": true,
       "nurImWasser": true
     }
-  ]
+  ],
+  "gross": {
+    "vor": 2.6,
+    "koerper": { "radius": 4.6, "halbLaenge": 0.3, "hoehe": 3.0 },
+    "reichweiten": { "wehrschlag": 6.8, "stauwelle": 14, "schlickgriff": 7.6, "klaerstrom": 13 }
+  }
 }

@@ -44,6 +44,13 @@ export type Regentenereignis = { art: 'phase'; phase: number } | { art: 'ansage'
 const schlagAus = ({ halbwinkelGrad, ...s }: Omit<Regentenkampf['schlaege'][number], 'move' | 'winkel' | 'phasen' | 'kette' | 'abstand' | 'nurImWasser'>, name: string): Schlag =>
   ({ ...s, name, halbwinkel: halbwinkelGrad * GRAD, kosten: 0 });
 
+/** D1313: Kampfdaten für das grosse Modell; ohne `gross` unverändert. */
+export function grosseFassung(d: Regentenkampf): Regentenkampf {
+  if (!d.gross) return d;
+  const { koerper, reichweiten } = d.gross;
+  return { ...d, koerper, schlaege: d.schlaege.map(s => ({ ...s, reichweite: reichweiten[s.move] })) };
+}
+
 /** Kampfwelt und Lauf für einen Regenten an seinem Ort. `name` liefert den Anzeigenamen eines Moves. */
 export function baueRegentenkampf(d: Regentenkampf, r: Pick<Regent, 'phasen'>, ort: { x: number; z: number; achse: number },
   figur: { x: number; z: number; blick: number }, saat = 1, name: (move: string) => string = m => m): { welt: Kampfwelt; lauf: Regentenlauf } {

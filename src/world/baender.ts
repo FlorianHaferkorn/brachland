@@ -1186,13 +1186,29 @@ export function baueWasserKachel(
   // D1028: ein Spiegel für das ganze Becken, die wirkliche Tiefe je Ecke wie im Wehrbett (`-1`).
   if (becken) {
     const [mx, mz] = kachel.mitte, h = KACHEL / 2;
-    becken.zellen(mx - h, mz - h, mx + h, mz + h, lod === 0 ? .5 : 2, (x, z) => hoeheAufFlaeche(feld, x, z), (x, z, tiefe, vx, vz, laengs) => {
-      positionen.push(x, becken.spiegel, z); uvs.push(0, laengs); wasserlauf.push(vx, vz, tiefe, -1);
+    becken.zellen(mx - h, mz - h, mx + h, mz + h, lod === 0 ? .5 : 2, (x, z) => hoeheAufFlaeche(feld, x, z), (x, z, tiefe, vx, vz, laengs, trueb) => {
+      // −1 klares Wasser über Kies, −2 trüb (D1314).
+      positionen.push(x, becken.spiegel, z); uvs.push(0, laengs); wasserlauf.push(vx, vz, tiefe, -1 - trueb);
     });
   }
   const netz = fertig(positionen, uvs);
   netz?.setAttribute('wasserlauf', new THREE.Float32BufferAttribute(wasserlauf,4));
   return netz;
+}
+
+/**
+ * D1314: Die Oberfläche des trüben, tiefen Beckenwassers für die Bildtiefe. Wasser schreibt sonst keine Tiefe, die Verdeckung in `Kontur.tsx` sah deshalb durch das
+ * undurchsichtige Wasser in die Rinne und dunkelte sie mit harter Kante auf der Oberfläche ab. Sie reicht bis ans Ufer: Endete sie im Wasser, stünde dort eine Stufe, und die Verdeckung zeichnete sie nach.
+ */
+export function baueBeckentiefe(feld: HoehenFeld): THREE.BufferGeometry | null {
+  const becken = feld.staubecken; if (!becken) return null;
+  const x = becken.plan.umriss.map(p => p[0]), z = becken.plan.umriss.map(p => p[1]), ecken: number[] = []; let zug: number[] = [], deckt = true;
+  becken.zellen(Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z), .5, (a, b) => hoeheAufFlaeche(feld, a, b), (a, b, tiefe) => {
+    zug.push(a, becken.spiegel, b); deckt &&= tiefe > .05;
+    if (zug.length === 9) { if (deckt) ecken.push(...zug); zug = []; deckt = true; }
+  });
+  if (!ecken.length) return null;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ecken, 3)); g.computeBoundingSphere(); return g;
 }
 
 /**

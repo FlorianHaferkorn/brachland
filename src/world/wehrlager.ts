@@ -7,18 +7,19 @@
 export interface Wehrlager { x: number; z: number; /** Drehung um y; der Blick geht nach −Z. */ drehung: number }
 
 /** Halbe Länge, halbe Breite mit Luft für die Arme (der Rumpf misst ±0,65 m), dahinter die Proben längs der Achse. */
-const LANG = 4.4, BREIT = 1.1, PROBEN = [-1, -.72, -.45, -.2, 0, .2, .45, .72, 1];
+const L0 = 4.4, B0 = 1.1, PROBEN = [-1, -.72, -.45, -.2, 0, .2, .45, .72, 1];
 
 /** Mittlere Höhe des Grunds unter dem Rumpf. Das Quadrat über der tiefsten Stelle straft einzelne Uferstösse. */
-function last(hoeheAn: (x: number, z: number) => number, x: number, z: number, w: number) {
+function auflast(hoeheAn: (x: number, z: number) => number, x: number, z: number, w: number, LANG: number, BREIT: number) {
   const s = Math.sin(w), c = Math.cos(w), h: number[] = [];
   for (const p of PROBEN) for (const q of [-1, 0, 1]) h.push(hoeheAn(x + s * p * LANG + c * q * BREIT, z + c * p * LANG - s * q * BREIT));
   const tief = Math.min(...h);
   return tief + h.reduce((a, b) => a + (b - tief) + (b - tief) ** 2, 0) / h.length;
 }
 
-/** Sucht im Umkreis von `weit` Metern erst grob, dann um den besten Fund herum fein. */
-export function wehrlager(hoeheAn: (x: number, z: number) => number, x0: number, z0: number, weit = 3, kopf?: readonly [x: number, z: number]): Wehrlager {
+/** Sucht im Umkreis von `weit` Metern erst grob, dann um den besten Fund herum fein. `groesse`: Massstab des Tiers. */
+export function wehrlager(hoeheAn: (x: number, z: number) => number, x0: number, z0: number, weit = 3, kopf?: readonly [x: number, z: number], groesse = 1): Wehrlager {
+  const LANG = L0 * groesse, /* Der Rumpf wächst mit, die Luft daneben kaum: Sonst rückte er von der Kiesbank ab. */ BREIT = B0 + .65 * (groesse - 1) * .9, last = (h: typeof hoeheAn, x: number, z: number, w: number) => auflast(h, x, z, w, LANG, BREIT);
   let bester = { x: x0, z: z0, w: 0, l: last(hoeheAn, x0, z0, 0) };
   const suche = (mx: number, mz: number, mw: number, r: number, dr: number, a: number, da: number) => {
     for (let i = -r; i <= r + 1e-6; i += dr) for (let j = -r; j <= r + 1e-6; j += dr) for (let k = -a; k < a - 1e-6; k += da) {
@@ -42,7 +43,12 @@ export function wehrlager(hoeheAn: (x: number, z: number) => number, x0: number,
  * `schwimmt` der Ursprung über dem Spiegel, wenn er frei liegt; `taucht` senkt ihn, soweit das Bett es zulässt.
  */
 export interface Tiefgang { auflage: number; schwimmt: number }
-export const TIEFGANG: Record<'fein' | 'alt', Tiefgang> = { fein: { auflage: 1.1, schwimmt: .1 }, alt: { auflage: -.2, schwimmt: -1.2 } };
+/**
+ * D1313: Massstab der feinen Fassung im Staubecken, 15 statt 8,8 m lang. In Studie 02 liegt der Fisch rund 1,5-mal so weit hinten wie der Mann; an der
+ * Augenhöhe über dem Wasser gerechnet ist sein Maul 3,3 m breit. Ganz so gross passt er nicht ins Becken: hier sind es 2,8 m. Im Bach bleibt er, wie er war.
+ */
+export const WELSGROESSE = 1.7;
+export const TIEFGANG: Record<'fein' | 'alt' | 'gross', Tiefgang> = { fein: { auflage: 1.1, schwimmt: .1 }, alt: { auflage: -.2, schwimmt: -1.2 }, /* Wie in Studie 02 liegt das Kinn an der Wasserlinie. Abweichung (D398): Mit den Armen über Wasser läge er etwa 30 cm tiefer. */ gross: { auflage: 1.1 * WELSGROESSE, schwimmt: .32 } };
 export const wehrhoehe = (bett: number, spiegel: number, t: Tiefgang, taucht = 0): number => Math.max(bett + t.auflage, spiegel + t.schwimmt - taucht);
 /**
  * D1028: Höhe seines Bauchs, die Fusshöhe für den Kampf. Die Trefferprüfung vergleicht Höhen: Auf dem Grund des Beckens läge er

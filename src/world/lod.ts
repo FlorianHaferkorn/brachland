@@ -30,7 +30,7 @@ import { BAUWERKE } from './bauwerke.js';
 import { baueStaubecken, type Beckenplan, type Staubecken, type Wehrprofil } from './staubecken.js';
 import beckenplan from '../../content/staubecken.json';
 import oental from '../../content/regions/oental.json';
-import { WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
+import { WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, GROSSER_WELS, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
 
 /** Kachelkantenlänge in Metern. */
 export const KACHEL = 64;
@@ -346,7 +346,7 @@ export function baueHoehenfeld(
   }
   if (STAUBECKEN_AN && feld.wehrbett) {
     const bett = feld.wehrbett, tiefe = feld.wasserTiefe, nass = feld.nass, flut = (oental.flutlinie - welt.hoeheMin) * MASSSTAB.ueberhoehung / MASSSTAB.stauchung;
-    const becken = feld.staubecken = { ...baueStaubecken(beckenplan as unknown as Beckenplan, flut, feld.hoehe, bett.profil), ohne: { ...feld } };
+    const becken = feld.staubecken = { ...baueStaubecken({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross) } as unknown as Beckenplan, flut, feld.hoehe, bett.profil), ohne: { ...feld } };
     feld.hoehe = becken.hoehe;
     feld.wehrbett = { ...bett, profil: becken.profil, umfasst: (x, z, r) => becken.umfasst(x, z, r) || bett.umfasst(x, z, r) };
     feld.wasserTiefe = (x, z) => {

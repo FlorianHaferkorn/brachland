@@ -150,8 +150,8 @@ owns: *.ts, *.tsx
 | `world/fellschmutz.ts` | D1052 · Schlamm an Pfoten und Schnauze des befallenen Tiers als Faktor auf die Fellfarbe, nach Höhe in der Bindehaltung; geht beim Reinigen mit dem Befall ; D1056: nasses Fell um die Wunde (`beschmutze`, `schmutzAn`, `naesseAn`) |
 | `world/befallschwund.ts` | D845, D848, D970 · Befall bricht beim Reinigen in Brocken ab, die fallen, mit der tiefsten Ecke aufliegen und nach 12 s einsinken. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
-| `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. |
-| `world/welswasser.ts` | D1021–D1024, D1312 · Flussvater: Himmelsglanz der nassen Haut, matt leuchtende Fruchtkörper, Schaumsaum entlang der Schnittlinie von Haut und Spiegel, ablaufende Fäden aus den Bögen mit Spritzern am Fuss, Schwall beim Aufschlag, Schaumfeld ringsum und Gischt an der Wasserlinie. |
+| `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. D1313: Mass 1,7 und Tiefgang des grossen Flussvaters im Staubecken. |
+| `world/welswasser.ts` | D1021–D1024, D1312 · Flussvater: Himmelsglanz der nassen Haut, matt leuchtende Fruchtkörper, Schaumsaum entlang der Schnittlinie von Haut und Spiegel, ablaufende Fäden aus den Bögen mit Spritzern am Fuss, Schwall beim Aufschlag, Schaumfeld ringsum und Gischt an der Wasserlinie. D1316: Wasserfilm auf der Haut, Lachen auf dem Rücken, Rinnsale an den Flanken. |
 | `world/zurueckweichen.ts` | D844 · Ein Tier weicht vor einer Person einzelne Schritte zurück und behält sie im Blick. |
 | `world/wolf-bewegung.ts` | D764 · K7-Wolf als Gelenktier. |
 | `spiel/begegnungen.ts` | D417: `folgenDerBegegnung` (Bericht → `gereinigt`, `besiegt` nur Tiere, Markenladung), `teileBeute` (D379: Material nur vom Anteil der Getöteten), `SCHMIEDE_WAEHRUNG` (aus `schmiede.ts` abgeleitet); die Ereignisse je Gegner (`Begegnung` aus `reviere.ts`) gibt `main.tsx` an `meldeBegegnungRef` (D416 `vermerkeBegegnung`). Rein |
@@ -420,7 +420,7 @@ owns: *.ts, *.tsx
 | `world/roehricht.ts` | D569 verwendet die Schilfstandorte aus der Stauwehr-GLB für gebogene Halme mit Rispen und Wind. |
 | `world/uferholz.ts` | D570 platziert Wurzelfächer an Uferabbrüchen und Treibholz auf Kies. Ein Instanzpuffer folgt dem Standort der Kamera. |
 | `world/wehrbett.ts` | D568 berechnet für beide Bacharme am Stauwehr den Pegel, die Rinne, das Querprofil und den Übergang in das Höhenfeld. |
-| `world/staubecken.ts` | D1028: Staubecken des Flussvaters (`?staubecken=1`, eigener Schalter, Vorgabe aus): Rinne, Wendekolk, Kiesbank und Riegel aus Treibgut zwischen den Bacharmen am Stauwehr, umhüllt Höhe, Wassertiefe und Nässe des Felds. Pegel aus `flutlinie`. Ohne three.js. |
+| `world/staubecken.ts` | D1028: Staubecken des Flussvaters (`?staubecken=1`, eigener Schalter, Vorgabe aus): Rinne, Wendekolk, Kiesbank und Riegel aus Treibgut zwischen den Bacharmen am Stauwehr, umhüllt Höhe, Wassertiefe und Nässe des Felds. Pegel aus `flutlinie`. D1313: breitere Rinne für den grossen Flussvater; D1315: Fundstück ans Ufer versetzt. Ohne three.js. |
 | `world/riegelholz.ts` | D1028: Treibholz im Riegel des Staubeckens, gezeichnet mit dem Uferholz. |
 | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
 | `world/wehrsaum.ts` | D568 stellt Seggengruppen auf die Böschung. |

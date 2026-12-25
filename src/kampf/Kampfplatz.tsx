@@ -64,7 +64,7 @@ import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
 import type { Kollisionsfeld } from '../spieler/kollision.js';
 import type { HoehenFeld } from '../world/lod.js';
 import { trittflaeche } from '../world/trittflaeche.js';
-import { bauchhoehe } from '../world/wehrlager.js';
+import { bauchhoehe, type Tiefgang } from '../world/wehrlager.js';
 import type { KampfStand } from '../ui/Kampfanzeige.js';
 import { kreaturGeometrie, baueAnbau, saatAusId, wolfFell } from '../world/kreaturgestalt.js';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -736,7 +736,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
 }
 
 /** D905. `phase` (1, 2) beginnt kurz vor dieser Schwelle, zum Ansehen. */
-export interface Regentengegner { daten: Regent; kampf: Regentenkampf; ort: { x: number; z: number; achse: number }; phase?: number; name: (move: string) => string; bild: React.RefObject<Regentenbild | null> }
+export interface Regentengegner { daten: Regent; kampf: Regentenkampf; ort: { x: number; z: number; achse: number }; phase?: number; /** D1313: Tiefgang des Modells im Wasser, sonst der des kleinen. */ tiefgang?: Tiefgang; name: (move: string) => string; bild: React.RefObject<Regentenbild | null> }
 /** So weit (m, über `wach` hinaus) und so lange (s) entfernt gilt der Kampf als verlassen. */
 const REGENT_RUECKZUG = { weit: 8, dauer: 1.5 };
 const REGENT_WASSER = 0.15;
@@ -1448,7 +1448,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s, r3f.camera.position);
         if (!rl) return;
         // D1028: Der Regent im Wasser hängt am Spiegel; getroffen wird er dort, wo man ihn sieht.
-        if (rl.daten.fest) g.y = bauchhoehe(g.y, feld.wasserTiefe(g.x, g.z));
+        if (rl.daten.fest) g.y = bauchhoehe(g.y, feld.wasserTiefe(g.x, g.z), regent.tiefgang);
         zeichnung.puppen[i].leib.visible = false;
         g.blick = achse;
         // D1244: Mit dem Zeichen geht ein Ruck durch den Leib, bei jedem Schlag gleich lange vor dem Treffer.

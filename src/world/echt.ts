@@ -91,6 +91,8 @@ export const WEGBRACHE_AN = KOLLAPS_AN || (WEHRUFER_AN && HANGWIESE_AN && suche.
 export const WEHRBETT_AN = (WEHRUFER_AN || WELTLOOK_AN) && suche.get('wehrbett') !== '0';
 /** D1028: Der Flussvater staut beide Bacharme. Eigener Schalter, Vorgabe aus: Flo gibt das Becken getrennt von `?tierfein=1` frei. */
 export const STAUBECKEN_AN = WEHRBETT_AN && an('staubecken');
+/** D1313: Mit `?tierfein=1` liegt im Staubecken der 15 m lange Flussvater, Rinne und Kolk sind für ihn gegraben. */
+export const GROSSER_WELS = STAUBECKEN_AN && an('tierfein');
 export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');
 export const WALDWUCHS_AN = weltteil('waldwuchs') || an('waldwuchs');
 

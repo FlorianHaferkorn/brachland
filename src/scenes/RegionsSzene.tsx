@@ -22,7 +22,7 @@ import * as THREE from 'three';
 import type { Weltdaten } from '../world/osm.js';
 import { fahrbahnbreite, imPolygon } from '../world/osm.js';
 import { baueTerrain, baueGebaeude, GROESSE, type TerrainErgebnis } from '../world/terrain.js';
-import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueFallKachel, senkePegel, type Pegelsenke,
+import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueBeckentiefe, baueFallKachel, senkePegel, type Pegelsenke,
          baueGartenKachel, type Bandsatz } from '../world/baender.js';
 import { mitRegionslicht } from '../world/regionslicht.js';
 import { uferlicht } from '../world/uferlicht.js';
@@ -68,7 +68,7 @@ import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STRE
 import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
-import { BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
+import { GROSSER_WELS, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
 import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
@@ -165,7 +165,7 @@ import { istAus } from './abschalter.js';
 import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
 import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
-import type { Regentenbild } from '../spiel/regentenkampf.js';
+import { grosseFassung, type Regentenbild } from '../spiel/regentenkampf.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from '../kampf/kampfabschluss.js';
 import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
@@ -186,7 +186,7 @@ import { begleitschritt, neuerBegleiter, type Begleiter, type Begleitphase } fro
 import type { Eimeranschluss } from '../spieler/benutzeEimer.js';
 import { Flussvater, type Wehrlage } from './Flussvater.js';
 import { TIERFEIN } from '../world/gelenktier.js';
-import { TIEFGANG, wehrhoehe, wehrlager } from '../world/wehrlager.js';
+import { TIEFGANG, WELSGROESSE, wehrhoehe, wehrlager } from '../world/wehrlager.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
 import { useNahfigur } from './nahfigur.js';
@@ -4332,7 +4332,7 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, lager, taucht = 0, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
+function Regentenort({ ort, lager, taucht = 0, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
   /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
   kampf?: React.RefObject<Regentenbild | null>;
   ort: [number, number, number];
@@ -4340,6 +4340,10 @@ function Regentenort({ ort, lager, taucht = 0, kreatur, gestalt, geheilt, ziel, 
   lager?: number;
   /** D1028: So weit liegt er von weitem tiefer, wenn das Wasser unter ihm reicht. */
   taucht?: number;
+  /** D1313: So weit liegt die Körpermitte des Kampfs vor dem Ursprung des Modells. */
+  vor?: number;
+  /** D1313: Massstab der feinen Fassung. */
+  groesse?: number;
   kreatur: string;
   /** Silhouette; `null` heisst: besiegt, der Ort bleibt leer (D240). */
   gestalt: THREE.BufferGeometry | null;
@@ -4400,7 +4404,7 @@ function Regentenort({ ort, lager, taucht = 0, kreatur, gestalt, geheilt, ziel, 
         const g = gruppe.current, zug = (soll: number, ist: number) => ist + (soll - ist) * Math.min(1, dt * 8);
         const neigt = Math.atan2(Math.sin(k.ziel - k.achse), Math.cos(k.ziel - k.achse));
         const holtAus = !bewegt && (k.phase === 'vorlauf' || k.phase === 'aktiv'), offen = !bewegt && (k.phase === 'betaeubt' || k.phase === 'gefallen');
-        g.position.x = k.x; g.position.z = k.z;
+        g.position.x = k.x + Math.sin(k.achse) * vor; g.position.z = k.z + Math.cos(k.achse) * vor;
         g.position.y = zug(darstellung[1] + (hoeheAn && !lager ? hoeheAn(k.x, k.z) - hoeheAn(ort[0], ort[2]) : 0) + (holtAus ? .35 * k.anteil : offen ? -.3 : 0), hub.current ?? g.position.y);
         hub.current = g.position.y;
         g.rotation.y = bewegt ? kurs + (k.achse - kurs) * Math.min(1, dt * 2) : k.achse + (holtAus ? Math.max(-.14, Math.min(.14, neigt)) * k.anteil : 0);
@@ -4418,7 +4422,7 @@ function Regentenort({ ort, lager, taucht = 0, kreatur, gestalt, geheilt, ziel, 
       {gestalt && (MIT_MODELL.has(kreatur)
         ? (
           <Suspense fallback={<mesh geometry={silhouette ?? gestalt} material={material} scale={REGENT_HOEHE} />}>
-            {kreatur === 'flussvater' ? <Flussvater lage={wehrlage} kampf={kampf} /> : <RegentModell kreatur={kreatur} material={material} />}
+            {kreatur === 'flussvater' ? <Flussvater lage={wehrlage} kampf={kampf} groesse={groesse} /> : <RegentModell kreatur={kreatur} material={material} />}
           </Suspense>
         )
         : <mesh geometry={silhouette ?? gestalt} material={material} scale={REGENT_HOEHE} castShadow receiveShadow />)}
@@ -7355,17 +7359,26 @@ export function RegionsSzene({
     !!geheilt, (x, z) => hoeheAufFlaeche(feld, x, z)), [regionsinhalt?.id, regent, geheilt, feld]);
   useEffect(() => () => brutgelege?.entsorge(), [brutgelege]);
 
+  /** D1313: Im Staubecken ist die feine Fassung so gross wie im Zielbild. */
+  /** D1314: unsichtbare Oberfläche des trüben Beckens, nur für die Bildtiefe; zuletzt gezeichnet, von unten nicht da. */
+  const beckentiefe = useMemo(() => {
+    const g = baueBeckentiefe(feld); if (!g) return null;
+    const netz = new THREE.Mesh(senke ? senkePegel(g, senke) : g, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true }));
+    netz.name = 'Beckentiefe'; netz.renderOrder = 6; netz.raycast = () => {}; return netz;
+  }, [feld, senke]);
+  useEffect(() => () => { beckentiefe?.geometry.dispose(); beckentiefe?.material.dispose(); }, [beckentiefe]);
+  const grosserWels = GROSSER_WELS && !!feld.staubecken && regent?.kreatur === 'flussvater';
   // D1028: Im Staubecken liegt auch die alte Fassung in der Rinne; sie steht sonst auf der Kiesbank.
   const regentLager = useMemo(() => ((TIERFEIN || feld.staubecken) && regent?.kreatur === 'flussvater'
-    ? wehrlager((x, z) => hoeheAufFlaeche(feld, x, z), regent.ort[0], regent.ort[1], feld.staubecken ? 6 : 3, feld.staubecken?.einlass) : null), [regent, feld]);
+    ? wehrlager((x, z) => hoeheAufFlaeche(feld, x, z), regent.ort[0], regent.ort[1], feld.staubecken ? 6 : 3, feld.staubecken?.einlass, grosserWels ? WELSGROESSE : 1) : null), [regent, feld, grosserWels]);
   // D1025, D1028: Er hängt am Wasserspiegel, im flachen Bach trägt ihn das Bett. `taucht`: So viel tiefer liegt er von weitem.
   const regentWasser = useMemo(() => {
     if (!regentLager) return null;
-    const bett = hoeheAufFlaeche(feld, regentLager.x, regentLager.z), t = TIEFGANG[TIERFEIN ? 'fein' : 'alt'];
+    const bett = hoeheAufFlaeche(feld, regentLager.x, regentLager.z), t = TIEFGANG[grosserWels ? 'gross' : TIERFEIN ? 'fein' : 'alt'];
     const spiegel = (feld.staubecken?.spiegel ?? bett + feld.wasserTiefe(regentLager.x, regentLager.z)) - (geheilt || GEHEILT_ANSICHT ? HEIL_PEGEL.tiefe : 0);
     const y = wehrhoehe(bett, spiegel, t);
     return { y, taucht: y - wehrhoehe(bett, spiegel, t, .6) };
-  }, [regentLager, feld, geheilt]);
+  }, [regentLager, feld, geheilt, grosserWels]);
   const regentOrt = useMemo<[number, number, number] | null>(
     () => (regentLager
       ? [regentLager.x, regentWasser!.y, regentLager.z]
@@ -7376,16 +7389,22 @@ export function RegionsSzene({
   );
 
   const regentenbild = useRef<Regentenbild | null>(null);
-  const regentengegner = useMemo(() => (regentenkampf && regentOrt
-    ? { ...regentenkampf, bild: regentenbild, ort: { x: regentOrt[0], z: regentOrt[2], achse: regentLager?.drehung ?? 0 } } : undefined), [regentenkampf, regentOrt, regentLager]);
+  /** D1313: Der Schwanz des grossen Welses liegt zur Seite; die Körpermitte im Kampf ist die seines geraden Teils, dort sitzen auch die Bögen. */
+  const regentVor = grosserWels ? regentenkampf?.kampf.gross?.vor ?? 0 : 0;
+  const regentengegner = useMemo<Regentengegner | undefined>(() => {
+    if (!regentenkampf || !regentOrt) return undefined;
+    const achse = regentLager?.drehung ?? 0;
+    return { ...regentenkampf, ...(grosserWels && { kampf: grosseFassung(regentenkampf.kampf), tiefgang: TIEFGANG.gross }), bild: regentenbild,
+      ort: { x: regentOrt[0] - Math.sin(achse) * regentVor, z: regentOrt[2] - Math.cos(achse) * regentVor, achse } };
+  }, [regentenkampf, regentOrt, regentLager, grosserWels, regentVor]);
   useEffect(() => { if (!regentengegner) regentenbild.current = null; }, [regentengegner]);
 
   const funde = useMemo(
-    () => (fundstellen ?? []).map(f => ({
-      id: f.id,
-      leseabstandAmBauwerk: moor ? f.leseabstandAmBauwerk : undefined,
-      position: [f.ort[0], hoeheAufFlaeche(feld, f.ort[0], f.ort[1]), f.ort[1]] as [number, number, number],
-    })),
+    () => (fundstellen ?? []).map(f => {
+      // D1315: Mit dem Staubecken läge die Marke am Stauwehr mitten im Wasser vor dem Flussvater. Sie steht dann am Ufer.
+      const [x, z] = f.id === 'stauwehr' && feld.staubecken ? feld.staubecken.plan.fund : f.ort;
+      return { id: f.id, leseabstandAmBauwerk: moor ? f.leseabstandAmBauwerk : undefined, position: [x, hoeheAufFlaeche(feld, x, z), z] as [number, number, number] };
+    }),
     [fundstellen, feld, moor],
   );
 
@@ -7460,6 +7479,7 @@ export function RegionsSzene({
       {zwischen && fernGeo && (
         <mesh name="Zwischenland" geometry={zwischen.geo} material={fernMaterial} frustumCulled={false} renderOrder={-499} />
       )}
+      {beckentiefe && <primitive object={beckentiefe} />}
       <Terrain zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
                strassen={strassen} strassenmaske={strassenmaske} strassenwuchs={strassenwuchs} bewohnt={bewohnt} wiesenbereich={wiesenbereich}
                becken={beckenStufe} beckenLod0={beckenLod0 || undefined} beckenLive={beckenLive}
@@ -7535,7 +7555,7 @@ export function RegionsSzene({
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} lager={regentLager?.drehung} taucht={regentWasser?.taucht} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+        <Regentenort ort={regentOrt} lager={regentLager?.drehung} taucht={regentWasser?.taucht} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />

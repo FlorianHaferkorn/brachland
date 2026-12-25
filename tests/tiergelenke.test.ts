@@ -138,7 +138,8 @@ for (const fein of [false, true]) test(`Flussvater${fein ? ', feine Fassung' : '
       p.bei(p.dauer * i / 6 * .999);
       const h = huelle(alle, 9), g = h.getSize(new Vector3());
       // D843: 8,8 m ohne Barteln, so gross wie neben dem Mann in der Studie; die alte Fassung misst rund 6 m.
-      assert((fein ? g.z > 8 && g.z < 9.4 : g.z > 5 && g.z < 7.5) && g.y < 4.2 && g.x < 5.5, `${name}: ${g.toArray().map(x => x.toFixed(2)).join(' × ')} m`);
+      // D1313: Die Bögen der feinen Fassung sind höher und breiter, wie in Studie 02.
+      assert(fein ? g.z > 8 && g.z < 9.4 && g.y < 4.6 && g.x < 6.6 : g.z > 5 && g.z < 7.5 && g.y < 4.2 && g.x < 5.5, `${name}: ${g.toArray().map(x => x.toFixed(2)).join(' × ')} m`);
       // Der Ursprung liegt 1,1 m über dem Bett (`REGENT_WASSERHOEHE` in der Szene).
       assert(h.min.y > -1.1, `${name}: ${h.min.y.toFixed(2)} m, unter dem Flussbett`);
       // D843: Der Bach ist 0,85 m tief. Ein Wels liegt darin auf, er schwebt nicht darüber.
