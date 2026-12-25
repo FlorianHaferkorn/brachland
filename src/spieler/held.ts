@@ -283,18 +283,21 @@ function schmalereBrauen(basis: THREE.BufferGeometry): THREE.BufferGeometry {
  * (nach Kajiya/Kay und Marschner, vereinfacht). Jede Strähne versetzt das Band ein wenig, sonst stünde es als glatter Reif da.
  */
 const STRICHGLANZ = `#include <lights_physical_pars_fragment>
-        vec3 haarStrich; float haarVersatz, haarHell;
+        varying vec3 vHaarStrich; vec3 haarStrich; float haarVersatz, haarHell, haarGruen;
         float haarBand(const in vec3 t, const in vec3 h, const in float schaerfe) { float c = dot(t, h); return pow(max(0., 1. - c * c), schaerfe); }
-        void haarlicht(const in IncidentLight licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus) {
+        void haarlicht(const in IncidentLight licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial roh, inout ReflectedLight aus) {
+          PhysicalMaterial stoff = roh; stoff.diffuseContribution.g *= haarGruen;
           RE_Direct_Physical(licht, ort, n, blick, lack, stoff, aus);
-          float nl = dot(n, licht.direction);
-          aus.directDiffuse += licht.color * BRDF_Lambert(stoff.diffuseContribution) * (.46 * clamp((nl + .35) / 1.35, 0., 1.) - clamp(nl, 0., 1.));
+          // D1229: An der Schattengrenze null. Vorher lief die Streuung über sie hinaus, die Schattenkarte schnitt sie als harte Linie quer über den Kopf ab.
+          float auf = clamp(dot(n, licht.direction), 0., 1.);
+          aus.directDiffuse += licht.color * BRDF_Lambert(stoff.diffuseContribution) * (.46 * auf * (1.5 - .5 * auf) - auf);
           vec3 h = normalize(licht.direction + blick);
-          float offen = clamp(dot(n, licht.direction) * .8 + .2, 0., 1.);
+          float offen = min(1., 1.4 * auf);
           vec3 band = vec3(.035) * haarBand(normalize(haarStrich + n * (haarVersatz - .07)), h, 50.) + stoff.diffuseContribution * .2 * haarBand(normalize(haarStrich + n * (haarVersatz + .12)), h, 12.);
           aus.directSpecular += licht.color * offen * haarHell * band;
         }
-        void haarstreuung(const in vec3 licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus) {
+        void haarstreuung(const in vec3 licht, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial roh, inout ReflectedLight aus) {
+          PhysicalMaterial stoff = roh; stoff.diffuseContribution.g *= .5 + .5 * haarGruen; // Im kühlen Himmelslicht stand Graubraun sonst pflaumenfarben.
           RE_IndirectDiffuse_Physical(licht * 1.4, ort, n, blick, lack, stoff, aus);
         }
         #undef RE_Direct
@@ -311,7 +314,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   const haut = !!ton;
   /** D1226: Nur das Strähnenbild `Haarfoto` läuft auf jeder Karte von der Wurzel zur Spitze (`tools/haarfoto.mjs`), dort glänzt das Haar entlang der Strähne. */
   const strich = haar && !!mat.alphaTest && !!mat.map?.name.startsWith('Haarfoto');
-  const schluessel = haar ? (strich ? 'brachland-haar-strich-v3' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v9' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (strich ? 'brachland-haar-strich-v7' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v9' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
@@ -351,11 +354,18 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
           material.specularColor *= ${karten};
           material.specularColorBlended *= ${karten};
           material.specularF90 *= ${karten};`);
-      if (strich) f = f.replace('#include <lights_physical_pars_fragment>', () => STRICHGLANZ).replace('#include <lights_physical_fragment>', () => `#include <lights_physical_fragment>
+      if (strich) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _strich;\nvarying vec3 vHaarStrich;').replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
+          vHaarStrich = _strich.xyz;
+          #ifdef USE_SKINNING
+            vHaarStrich = (skinMatrix * vec4(vHaarStrich, 0.)).xyz;
+          #endif
+          vHaarStrich = normalMatrix * vHaarStrich;`);
+      if (strich) f = f.replace('#include <lights_physical_pars_fragment>', () => STRICHGLANZ).replace('#include <lights_physical_fragment>', () => `
+          // D1229: Zwischen den Strähnen läuft das Licht mehrfach durch Farbstoff, der Grün stärker schluckt als Rot. Ohne das stand Braun in der Sonne 2 bis 6 Grad gelber als im Foto. Graues Haar hat kaum Farbstoff.
+          haarGruen = 1. - .16 * clamp(1. - diffuse.b / max(diffuse.r, .001), 0., 1.);
+          #include <lights_physical_fragment>
           {
-            vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec2 ux = dFdx(vMapUv), uy = dFdy(vMapUv);
-            vec3 t = (py * ux.x - px * uy.x) * sign(ux.x * uy.y - uy.x * ux.y);
-            t -= normal * dot(t, normal); // Entlang der glatten Normalen: Jedes Kartenstück ist eben, sein eigener Knick stünde als Kachel im Glanz.
+            vec3 t = vHaarStrich; // D1229: Aus den Bildableitungen war die Richtung je Dreieck eine andere, einzelne Kartenstücke leuchteten auf.
             haarStrich = dot(t, t) > 0. ? normalize(t) : vec3(0.);
             haarVersatz = .3 * (sampledDiffuseColor.g - .3); haarHell = smoothstep(.04, .5, sampledDiffuseColor.g);
           }`);

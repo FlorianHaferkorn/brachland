@@ -14,6 +14,7 @@
  * kanten    Haar von Magd, Bursche und Alter ohne Glättung, mit `?kanten=msaa4` und `smaa` (D739); kantenzeit misst die Bildzeit dazu
  * haarrand  harter gegen weichen Haarrand (D932): Bilder, Kriechen der Kanten nur mit der Figur im Bild, Bildzeit
  * gang      Gehen und Rennen der Brachgängerin, alte gegen neue Kleidung; `--held=` ist hier die alte Fassung (D923)
+ * haardiag  Hinterkopf je `--wer=` mit Sonne im Rücken, Varianten des Haarmaterials über `--shader=`; flimmern misst seine Unruhe bei kleinen Kameraschritten, spielkamera filmt die Brachgängerin von hinten; `--als=` benennt einen früheren Stand (D1229)
  * tafel     alle fünf Figuren ganz, vorn und im Profil, gleiche Kamera, `klartag`; der Wirt in seiner Stube (D932)
  * mimik     jede Gesichtsform einzeln bei Magd, Alter, Bursche und Wirt (D934)
  * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
@@ -57,6 +58,8 @@ const MAGDALT = process.argv.find(a => a.startsWith('--magd='))?.slice(7); let m
 const WIRTALT = process.argv.find(a => a.startsWith('--wirt='))?.slice(7); let wirtalt = false;
 /** D1228: frühere Fassungen aller feinen Köpfe (`--vorher=<ordner>` mit gleich benannten GLB) samt früherer Haarfarben. `--wer=` wählt die Figuren für `haarbilder` und `haarfilm`. */
 const VORHER = process.argv.find(a => a.startsWith('--vorher='))?.slice(9), WER = (process.argv.find(a => a.startsWith('--wer='))?.slice(6) ?? 'bursche,alte,magd,held').split(','); let vorher = false;
+/** `--als=<name>`: Bildname statt `nachher`, wenn `--dist=` auf den Bau eines früheren Stands zeigt (D1229). */
+const ALS = process.argv.find(a => a.startsWith('--als='))?.slice(6) ?? 'nachher';
 const FRUEHER: [string, string][] = [['#403a33', '#252223'], ['#625644', '#453b31'], ['#857f76', '#8d867a']];
 /** Textersatz im gebauten Spiel, siehe `wirtfarbe`. */
 let tausch: [string, string][] = [];
@@ -393,7 +396,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
   /** Nah gegen fern bei 17,5 m für die übrigen Bewohner, jede Figur für das Bildpaar angehalten. */
   async wechselrest() {
     const b = await starte(false);
-    for (const [leute, s] of [[['bursche', 'alte'], await lade(b, amBach([5, 5]))]] as const) { await leinwand(s); await s.waitForTimeout(6000);
+    for (const [leute, s] of [[['bursche', 'alte', 'magd'], await lade(b, amBach([5, 5]))]] as const) { await leinwand(s); await s.waitForTimeout(6000);
       for (const wer of leute) for (const [name, weg] of [['schraeg', [-.8, .12, 1]], ['ruecken', [.3, .12, -1]]] as const) {
         await blicke(s, { wer, weg, hoch: 1, ab: 17.5 }); await s.waitForTimeout(2000); await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(120); const bild: Buffer[] = [];
         for (const art of ['nah', 'nah2', 'fern']) { const da = await s.evaluate(({ nah, wer }: any) => { let n = 0; (window as any).__szene.getObjectByName('bewohner:dorf-' + wer).traverse((o: any) => { if (o.name === 'Nahfigur') { o.visible = nah; n |= 1; } if (o.name === 'Fernfigur_Feet') { o.visible = !nah; n |= 2; } }); return n; }, { nah: art !== 'fern', wer }); if (da !== 3) melde('ACHTUNG', wer, 'Fassungen da:', da); await s.waitForTimeout(80); bild.push(await s.screenshot({ path: `${ziel}/wechsel-${wer}-${name}-${art}.png` })); }
@@ -406,7 +409,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
   /** D1228: Köpfe rundum, jeder allein auf freiem Feld: in der Sonne und mit ihr im Rücken. Mit `--vorher=` dieselben Kameras für die frühere Fassung. */
   async haarbilder() {
     const b = await starte(false), RUNDUM = [['vorn', [0, 0, 1]], ['halb', [.8, .03, .6]], ['seite', [-1, .03, .1]], ['hinten', [0, .05, -1]], ['oben', [0, 1.5, .9]]] as const;
-    for (const art of VORHER ? ['vorher', 'nachher'] : ['nachher']) {
+    for (const art of VORHER ? ['vorher', 'nachher'] : [ALS]) {
       vorher = art === 'vorher'; tausch = vorher ? FRUEHER : []; const st = amBach([5, 5]); if (vorher) st.held = { ...held, haarfarbe: '#2a1d15' } as any;
       const s = await lade(b, st, false, '&stimmung=klartag'); await leinwand(s); await s.waitForFunction((l: string[]) => l.every(n => n === 'held' || (window as any).__figur(n)?.getObjectByName('Nahfigur')?.visible), WER, { timeout: 40_000 }); await s.waitForTimeout(3000);
       for (const wer of WER) for (const [licht, grad] of [['sonne', 35], ['schatten', 190]] as const) {
@@ -459,6 +462,36 @@ const FAELLE: Record<string, () => Promise<void>> = {
       await s.context().close();
     }
     tausch = []; await b.close();
+  },
+  /** D1229: Hinterkopf je Figur (`--wer=`), Sonne im Rücken und schräg. `--shader=` wie bei `wirtfarbe`: schaltet einzelne Anteile ab und zeigt, woher helle Karten kommen. */
+  async haardiag() {
+    const b = await starte(false);
+    for (const v of ['jetzt', ...(process.argv.find(a => a.startsWith('--shader='))?.slice(9).split('¦') ?? [])]) {
+      const i = v.indexOf(':'), name = i < 0 ? v : v.slice(0, i); tausch = i < 0 ? [] : v.slice(i + 1).split('&&').map(t => t.split('=>') as [string, string]);
+      const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForFunction((l: string[]) => l.every(n => n === 'held' || (window as any).__figur(n)?.getObjectByName('Nahfigur')?.visible), WER, { timeout: 40_000 }); await s.waitForTimeout(3000);
+      for (const wer of WER) { await freiInDerSonne(s, 190, wer); for (const [n, weg] of [['hinten', [0, .05, -1]], ['schraeg', [-.8, .15, -.6]]] as const) { await blicke(s, { wer, kopf: true, weg, ab: 1.8, fov: 11 }); await s.waitForTimeout(300); await s.screenshot({ path: `${ziel}/${name}-${wer}-${n}.png`, clip: { x: 270, y: 0, width: 900, height: 900 } }); } }
+      await s.context().close();
+    }
+    tausch = []; await b.close();
+  },
+  /** D1229: Flimmern am Hinterkopf ohne Filmkompression: Figur starr, Kamera in 48 Schritten von 0,1 Grad um sie herum, einmal so weit weg wie im Spiel (Kopf rund 28 Bildpunkte) und einmal nah. `Unruhe` = mittlere zweite Ableitung je Bildpunkt, `Blitz` = Punkte, die nur ein Bild lang mehr als 14 Stufen heller sind. */
+  async flimmern() {
+    const b = await starte(false), s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForFunction((l: string[]) => l.every(n => n === 'held' || (window as any).__figur(n)?.getObjectByName('Nahfigur')?.visible), WER, { timeout: 40_000 }); await s.waitForTimeout(3000);
+    for (const wer of WER) for (const [licht, grad] of [['Sonne im Rücken', 190], ['Rücken im Schatten', 20]] as const) for (const [weit, ab, halb] of [['Spielabstand', 7.5, 9], ['nah', 2.4, 28]] as const) {
+      await freiInDerSonne(s, grad, wer); const l: Buffer[] = [];
+      for (let i = 0; i < 48; i++) { const w = (i - 24) * .1 * Math.PI / 180; await blicke(s, { wer, kopf: true, weg: [Math.sin(w), .22, -Math.cos(w)], ab, fov: 50 }); await s.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)))); l.push(await sharp(await s.screenshot({ clip: { x: 720 - 2 * halb, y: 450 - 2 * halb, width: 4 * halb, height: 4 * halb } })).greyscale().raw().toBuffer()); }
+      const B = 4 * halb, n = l[0]!.length / B / B; let unruhe = 0, blitz = 0, hell = 0, z = 0;
+      for (let i = 1; i < l.length - 1; i++) for (let y = Math.round(1.3 * halb); y < 2.7 * halb; y++) for (let x = Math.round(1.3 * halb); x < 2.7 * halb; x++) { const p = (y * B + x) * n, a = l[i - 1]![p]!, m = l[i]![p]!, c = l[i + 1]![p]!; unruhe += Math.abs(a - 2 * m + c); if (m - a > 14 && m - c > 14) blitz++; hell += m; z++; }
+      melde('Flimmern', ALS, wer, licht, weit, 'Unruhe', (unruhe / z).toFixed(2), 'Blitz je 1000', (1000 * blitz / z).toFixed(2), 'Helligkeit', (hell / z).toFixed(0)); await sharp(l[24]!, { raw: { width: B, height: B, channels: n as 1 } }).resize(360, 360, { kernel: 'nearest' }).png().toFile(`${ziel}/flimmern-${ALS}-${wer}-${grad}-${weit}.png`);
+    }
+    await b.close();
+  },
+  /** D1229: Brachgängerin in der gewöhnlichen Spielkamera von hinten: erst stehend, dann hin und zurück laufend, so steht die Sonne einmal vor und einmal hinter ihr. */
+  async spielkamera() {
+    const b = await starte(false), wolf = meter(STUECK.wolf.bach.ort), s = await lade(b, amBach([-40, 30]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForTimeout(5000);
+    const p = await s.evaluate(() => { const o = (window as any).__szene.children.find((k: any) => k.type === 'Object3D' && k.visible && Number.isFinite(k.children[0]?.rotation.y)); return { x: o.position.x, z: o.position.z, gier: o.children[0].rotation.y }; });
+    await film(s, `spiel-stehen-${ALS}`, 3); const fern = [wolf[0] - 3, wolf[1] + 3.4], l = Math.hypot(fern[0]! - p.x, fern[1]! - p.z), k = Math.min(1, 16 / l), ziel2 = [p.x + (fern[0]! - p.x) * k, p.z + (fern[1]! - p.z) * k];
+    const weg = laufeBrowserSpielweg(s, { blick: p.gier, punkte: [[p.x, p.z], ziel2, [p.x, p.z]] } as any, { zeitlimitMs: 30_000 } as any).then((x: any) => x.fehler ?? 'angekommen', (e: Error) => e.message); await s.waitForTimeout(400); await film(s, `spiel-laufen-${ALS}`, 9); melde('Lauf', String(await weg).slice(0, 160)); await b.close();
   },
   /** Am Tresen: Bild der Gesprächskamera, danach Kopf halb schräg. */
   async wirtstube() {

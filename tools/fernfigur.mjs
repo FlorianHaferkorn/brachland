@@ -27,7 +27,7 @@ const wurzel = doc.getRoot(), knoten = name => wurzel.listNodes().find(n => n.ge
 const huelle = knoten('Schattenhuelle'); assert(huelle, 'Keine Schattenhülle');
 
 const linear = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, LUM = [.2126, .7152, .0722], hell = f => f[0] * LUM[0] + f[1] * LUM[1] + f[2] * LUM[2];
-const farbe = c => new THREE.Color(c).toArray(), haut = new THREE.Color('#e8bda0').lerp(new THREE.Color('#4e3224'), Number(hautwert)).toArray(), haar = farbe(haarfarbe);
+const farbe = c => new THREE.Color(c).toArray(), haut = new THREE.Color('#e8bda0').lerp(new THREE.Color('#4e3224'), Number(hautwert)).toArray(), haar = farbe(haarfarbe); haar[1] *= 1 - .16 * Math.max(0, 1 - haar[2] / Math.max(haar[0], .001)); // D1229: Farbstoff schluckt Grün, wie im Haarmaterial in held.ts
 const MITTEL = .22, AUSGLEICH = [1, 1.28, 1.42] /* wie `HAUT_AUSGLEICH` in held.ts (D925) */, klemme = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Hautton wie im Kopfatlas: Zeichnung der Vorlage bleibt, Helligkeit kommt vom gewählten Ton. */
 function hautton(f) {

@@ -20,7 +20,7 @@ import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP, KHRTextureTransf
 import { prune, quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
-import { ansatzabstand, ansatzmass, baueHaar, hebeKnoten, kopfhaut, MITTE, laufeAus, senkeKappe, haarbild, FELDER, KRANZ, VOLL } from './haarbau.mjs';
+import { ansatzabstand, ansatzmass, baueHaar, hebeKnoten, kopfhaut, MITTE, laufeAus, senkeKappe, haarbild, FELDER, KRANZ, strichfeld, VOLL } from './haarbau.mjs';
 import { baueKurzhaar } from './haarkurz.mjs';
 import { baueFotohaar, brauenhaare, ergraut, feinbild, fotofarbe } from './haarfoto.mjs';
 import { baueAugen, baueMund, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
@@ -596,6 +596,7 @@ async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wand
   } else if (n.far.some(v => v < .999)) p.setAttribute('COLOR_0', acc('VEC3', Uint16Array.from(n.far, v => Math.round(65535 * Math.min(1, v)))).setNormalized(true));
   if (n.lage) p.setAttribute('_LAGE', acc('SCALAR', Float32Array.from(n.lage)));
   if (n.frei) p.setAttribute('_FREI', acc('VEC4', Int8Array.from(n.frei, v => Math.round(127 * v))).setNormalized(true)); // D1221
+  if (n.strich) p.setAttribute('_STRICH', acc('VEC4', Int8Array.from(n.strich, v => Math.round(127 * v))).setNormalized(true)); // D1229
   if (n.saum) p.setAttribute('_SAUM', acc('SCALAR', Uint8Array.from(n.saum, v => Math.round(255 * v))).setNormalized(true));
   p.setAttribute('JOINTS_0', acc('VEC4', Uint8Array.from(n.gel)));
   p.setAttribute('WEIGHTS_0', acc('VEC4', Float32Array.from(n.gew)));
@@ -891,6 +892,7 @@ if (MANN) { // Zurück an den Männerkopf, mit dessen Skelett. Gelenkfolge und N
   haut.setInverseBindMatrices(basis.createAccessor('Bindung ' + NAME).setType('MAT4').setBuffer(puffer).setArray(Float32Array.from(G.flatMap(g => [...umkehr(g.getWorldMatrix())]))));
 }
 kopfnetz.frei = selbstschatten(kopfnetz, p => Math.abs(p[0]) < .2);
+if (FEINBILD) { const f = straehnen.n.strich = strichfeld(straehnen.n); let leer = 0; for (let i = 0; i < f.length; i += 4) leer += !(Math.hypot(f[i], f[i + 1], f[i + 2]) > .9); console.log('Strähnenrichtung fehlt an', leer, 'von', f.length / 4, 'Ecken'); assert(leer < .02 * f.length / 4, 'Strähnenrichtung fehlt'); }
 let summe = 0;
 for (const [name, mat, g, wie] of soll) summe += await lege(name, mat, g, wie);
 const schatten = await lege('Schattenhuelle', 'Schattenhuelle', { n: huelle, mat: vorlage(1) }, {});
