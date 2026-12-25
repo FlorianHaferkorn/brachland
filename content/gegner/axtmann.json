@@ -24,5 +24,6 @@
   "radius": 0.3,
   "hoehe": 1.8,
   "halbLaenge": 0,
-  "mensch": { "linienFolge": ["oben", "links", "oben", "oben", "links"], "deckung": "oben" }
+  "mensch": { "linienFolge": ["oben", "links", "oben", "oben", "links"], "deckung": "oben",
+    "waffe": { "modell": "einsatzaxt", "herkunft": "Von einem Einsatzfahrzeug der Feuerwehr. Das Nageleisen ist abgesägt, damit die linke Hand Platz hat." } }
 }

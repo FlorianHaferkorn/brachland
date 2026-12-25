@@ -24,6 +24,7 @@ owns: *.json
 
 - `halbwinkelGrad` in Grad; Gegner haben keine `rolle` (der Lader setzt eine leere).
 - `linien` nur bei Tieren (aus dem Körperbau), `mensch.linienFolge` nur bei Menschen — beides zugleich lehnt das Schema ab.
+- `mensch.waffe` (D1324): `modell` = Datei `../../public/figuren/kampf/fein/<modell>-0.glb`, `herkunft` = woher er sie hat. Nur Bild, kein Kampfwert.
 - `elemente` nur bei Tieren; der Test prüft sie gegen `../creatures/` (D189).
 - `reinigen` (D389) nur bei Tieren: `dauer` = Kanal in Sekunden über alle Griffe, `halten` = Griffdauer (ohne Angabe `halten` aus `../reinigen.json`). Griffzahl = `ceil(dauer / halten)`, `npm run validate` hält sie im Band `griffe` aus `../reinigen.json` und verlangt den Block bei jedem Tier. Menschen tragen ihn nicht (D385) — ausser mit `freiwillig: true` (wer den Befall gewählt hat; noch kein solcher Gegner angelegt). Herleitung und Messung: `../../docs/design/BRACHLAND_Reinigen_v1.md` §6.
 - Dateiname = `id`.
@@ -40,6 +41,6 @@ owns: *.json
 | `fuchs.json` | Spürfuchs, Alt-Tech: schnell und schwach, Linie unten. Reinigen 2,5 s / 3 Griffe |
 | `gams.json` | Nebelgams, Stein: kurzer Kopfstoss mit weitem Rückstoss. Reinigen 4,0 s / 3 Griffe von 1,6 s |
 | `myzelmolch.json` | Fahlmoos, befallener Myzelmolch am Graben. Vorhandenes Modell und Begegnung mit der Marke. |
-| `wegelagerer.json` | Mensch mit Klinge: Linienfolge, Deckung, liest die Spielerin |
-| `speermann.json` | Mensch mit Speer: sticht aus 3 m, deckt unten |
-| `axtmann.json` | Mensch mit Axt: langsam, ein Treffer kostet ein Drittel des Lebens |
+| `wegelagerer.json` | Mensch mit Klinge (Gatterblatt): Linienfolge, Deckung, liest die Spielerin |
+| `speermann.json` | Mensch mit Speer (Jagdspieß): sticht aus 3 m, deckt unten |
+| `axtmann.json` | Mensch mit Axt (Einsatzaxt): langsam, ein Treffer kostet ein Drittel des Lebens |

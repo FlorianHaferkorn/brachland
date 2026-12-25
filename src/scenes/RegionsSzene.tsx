@@ -127,7 +127,7 @@ import { HUEFTE } from '../spieler/figur.js';
 import { lagerTon } from '../ton/lagerton.js';
 import { kameraZustand, ZEITLUPE } from '../kampf/kamerazustand.js';
 import { KAMPFBILD } from '../kampf/kampfbild.js';
-import { armMitSicht, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_KLAR, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen } from '../kampf/sichtlinie.js';
+import { armMitSicht, klareSicht, neueSchulterlage, schulterSchritt, schulterZug, SCHULTERWAHL, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_KLAR, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
@@ -169,6 +169,8 @@ import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from '../kampf/kampfabschluss.js';
 import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
 import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429, merkeHalter, haengeWiederAn } from '../kampf/waffenhand.js';
+import { legeFein, WAFFENFEIN } from '../kampf/waffenfein.js';
+import { Waffenlicht } from '../kampf/Waffenlicht.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
@@ -5977,7 +5979,12 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         mat.roughness = Math.max(0.2, 0.6 - 0.15 * stufe);
       });
     }
-  }, [waffen, waffenStufen, waffenGeladen]);
+    // D1320/D1323: feine Waffen (`?waffenfein=0` schaltet sie ab), eigene Datei je Stufe — nach den einfachen Modellen, deren Sichtbarkeit sie übernehmen.
+    if (!waffenGeladen) return undefined;
+    const axt = { hand: held ? 0 : AXT_URSPRUNG_VOR_D429, koerper: AXT_URSPRUNG_VOR_D429 };
+    const weg = (['klinge', 'axt', 'speer'] as const).map(a => legeFein(a, waffenStufen?.[a] ?? 0, waffen[a], waffen.ruecken[a], a === 'axt' ? axt : undefined));
+    return () => { for (const w of weg) w(); };
+  }, [waffen, waffenStufen, waffenGeladen, held]);
   useEffect(() => {
     // D785: nach dem Probe-Abhängen von StrictMode wieder einhängen (`waffenhand.ts`).
     haengeWiederAn(waffen.halter, scene);
@@ -6559,6 +6566,8 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
   /** Kürzung der Schulterkamera nach Sichtprüfung (D192): zieht hart ein, fährt weich aus. */
   const schulterKuerzung = useRef(0);
   const seite = useRef(SCHULTER_NAH);
+  /** D1325: über welche Schulter die Zielkamera schaut (Anteil des Versatzes), gewählt und gezeigt. */
+  const schulterlage = useRef(neueSchulterlage()), schulterAnteil = useRef(1);
   /**
    * Ruck bei Treffern (D171), seit D427 nach Wucht: Stärke, Abklingen und Richtung je Treffer aus
    * `kampf/gewicht.ts` (über `KampfFigur.stoss`), skaliert mit der Einstellung `kamerawackeln`.
@@ -6758,25 +6767,35 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     gegnerKamera.current.set(0, 0, 0);
     camera.position.set(p.x + ux * arm, blickY + uy * arm, p.z + uz * arm);
     const m = schulter.current;
-    if (m < 0.001) { schulterKuerzung.current = 0; camera.lookAt(p.x, blickY, p.z); wackle(); return; }
+    if (m < 0.001) { schulterKuerzung.current = 0; schulterlage.current = neueSchulterlage(); schulterAnteil.current = 1; camera.lookAt(p.x, blickY, p.z); wackle(); return; }
+    // D1325: Ab hier zählt die Linie zur versetzten Kamera, und die prüft `armBei`. Der oben gekürzte Arm gilt der Linie
+    // genau hinter der Figur: Mit ihm riss jeder Stamm dort die Kamera heran, an dem die Schulter vorbeisieht.
+    const voll = nurBoden ? arm : Math.max(KAMERA_MIN, laenge);
     // Rechts der Blickrichtung (−sin g, −cos g) ist (cos g, −sin g) — dieselbe Achse wie `seit`.
     // D790: Bei nahem Ziel weiter hinaus, sonst steht es hinter dem eigenen Rücken; weich, auch beim Zielwechsel.
     const seitab = KAMPFBILD ? SCHULTER_KLAR : { frei: SCHULTER_FREI, breit: SCHULTER_BREIT };
-    const soll = fokus ? schulterSeite(Math.hypot(fokus.x - p.x, fokus.z - p.z), arm,
+    const soll = fokus ? schulterSeite(Math.hypot(fokus.x - p.x, fokus.z - p.z), voll,
       seitab.frei + (ZWEIKAMPF.frei - seitab.frei) * nah, seitab.breit + (ZWEIKAMPF.breit - seitab.breit) * nah) : SCHULTER_NAH;
     seite.current += (soll - seite.current) * Math.min(1, dt * 4);
-    const sx = Math.cos(g) * seite.current * m, sz = -Math.sin(g) * seite.current * m;
-    // D192: Mit Versatz und mit Ziel neu prüfen — der Versatz kann die Kamera in einen Stamm schieben,
-    // und ein Stamm zwischen Kamera und Ziel verdeckt den Gegner, den man lesen soll. Einziehen hart,
-    // Ausfahren weich, wie oben.
-    const armFuer = (v: typeof versperrt) => armMitSicht({
-      blick: [p.x, blickY, p.z], richtung: [ux, uy, uz], versatz: [sx, SCHULTER.hoch * m, sz],
-      ziel: fokus ? [fokus.x, fokus.y, fokus.z] : null,
-      min: KAMERA_MIN, max: arm, versperrt: v,
+    // D1325: Verdeckt ein Stamm neben der Schulter das Ziel, wechselt sie zur anderen Seite, statt dahinter stehen zu
+    // bleiben. Mit freier Sicht (`?kampfsicht=1`) löst der Stamm sich auf, dort zählt nur das Gelände.
+    const lageBei = (r: number, a: number) => [p.x + ux * r + Math.cos(g) * seite.current * m * a, blickY + uy * r + SCHULTER.hoch * m, p.z + uz * r - Math.sin(g) * seite.current * m * a] as const;
+    const armBei = (v: typeof versperrt, a: number, mitZiel = true) => armMitSicht({
+      blick: [p.x, blickY, p.z], richtung: [ux, uy, uz], versatz: [Math.cos(g) * seite.current * m * a, SCHULTER.hoch * m, -Math.sin(g) * seite.current * m * a],
+      ziel: fokus && mitZiel ? [fokus.x, fokus.y, fokus.z] : null, min: KAMERA_MIN, max: voll, versperrt: v,
     });
-    schulterKuerzung.current = kuerzungSchritt(schulterKuerzung.current, Math.max(0, arm - armFuer(versperrt)), dt, undefined,
-      nurBoden ? Math.max(0, arm - armFuer(nurBoden)) : undefined);
-    const ra = arm - Math.min(schulterKuerzung.current, Math.max(0, arm - KAMERA_MIN));
+    if (fokus) {
+      const zp = [fokus.x, fokus.y, fokus.z] as const, v = nurBoden ?? versperrt;
+      schulterSchritt(schulterlage.current, a => { const r = armBei(v, a); return r >= voll * SCHULTERWAHL.arm && klareSicht(lageBei(r, a), zp, v); }, dt);
+    }
+    const anteil = schulterAnteil.current = schulterZug(schulterAnteil.current, schulterlage.current.anteil, dt);
+    const sx = Math.cos(g) * seite.current * m * anteil, sz = -Math.sin(g) * seite.current * m * anteil;
+    // D192: Mit Versatz und mit Ziel neu prüfen — der Versatz kann die Kamera in einen Stamm schieben,
+    // und ein Stamm zwischen Kamera und Ziel verdeckt den Gegner, den man lesen soll. Hart zieht nur ein, was der
+    // Figur im Weg steht (D1325); für die Sicht aufs Ziel rückt die Kamera weich näher, sonst sprang sie um bis zu 4,7 m.
+    schulterKuerzung.current = kuerzungSchritt(schulterKuerzung.current, Math.max(0, voll - armBei(versperrt, anteil)), dt, undefined,
+      Math.max(0, voll - armBei(nurBoden ?? versperrt, anteil, !!nurBoden)));
+    const ra = voll - Math.min(schulterKuerzung.current, Math.max(0, voll - KAMERA_MIN));
     camera.position.set(p.x + ux * ra, blickY + uy * ra, p.z + uz * ra);
     camera.position.x += sx; camera.position.z += sz; camera.position.y += SCHULTER.hoch * m;
     const f = blickZiel.current, a = SCHULTER.zumZiel * m, mit = 0.5 + (ZWEIKAMPF.rahmen - 0.5) * nah;
@@ -7532,6 +7551,7 @@ export function RegionsSzene({
                    hoeheAn={trittflaeche(feld).hoehe} tiefeAn={feld.wasserTiefe} kollision={kollision} /></>
       )}
       <Kamera ziel={ref} gier={gier} neigung={neigung} feld={feld} kollision={kollision} kampf={kampfFigur} />
+      {WAFFENFEIN && <Waffenlicht />}
       {GESPRAECHSNAH_AN && !KAMERA_MESSLAUF && <Gespraechskamera spieler={ref} versperrt={() => kameraVersperrt(kollision, (x, z) => hoeheAufFlaeche(feld, x, z))} />}
       <EzBaumProbe ziel={ref} lokal={HOF_GRUEN_AN} milbinger={MILBINGERLICHT_AN && !!wiesenbereich} />
       {LOOK_FELS_AN && !istAus('kronen') && !(SCAN_BAEUME_AN && BAUWERKE.some(b => b.name === 'felsmulde' && (b.dateien.includes('baeume') || (SCAN_BUESCHEL_AN && b.dateien.includes('bueschel'))))) && <Suspense fallback={null}><Rahmenkronen hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} /></Suspense>}
