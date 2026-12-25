@@ -16,6 +16,8 @@
  * gang      Gehen und Rennen der Brachgängerin, alte gegen neue Kleidung; `--held=` ist hier die alte Fassung (D923)
  * haardiag  Hinterkopf je `--wer=` mit Sonne im Rücken, Varianten des Haarmaterials über `--shader=`; flimmern misst seine Unruhe bei kleinen Kameraschritten, spielkamera filmt die Brachgängerin von hinten; `--als=` benennt einen früheren Stand (D1229)
  * tafel     alle fünf Figuren ganz, vorn und im Profil, gleiche Kamera, `klartag`; der Wirt in seiner Stube (D932)
+ * vergleich alle fünf Köpfe für die Entscheidung über den Schalter (D1239): Gesprächsabstand und Spielkamera, je Aufruf eine Seite, erst `--als=ohne --mehr=heldfein=0&straehnen=0&tierfein=0`, dann `--als=mit --mehr=straehnen=1&tierfein=0` mit denselben Kameras; vergleichfilm: Kopfdrehung, Lidschlag, Gang; schalterzeit: Bildzeit, Ladezeit, Downloads, ein Paar je Aufruf (`--als=mit` beginnt mit dem Schalter); frisuren: die übrigen Frisuren der Spielfigur
+ * ansatz    Haaransatz je `--wer=` mit der Sonne schräg hinter der Figur, `--shader=` wie bei haardiag (D1239)
  * lider     Augen offen, halb und zu je `--wer=`, dazu der Lidschlag als Film (D1238)
  * mimik     jede Gesichtsform einzeln bei Magd, Alter, Bursche und Wirt (D934)
  * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
@@ -105,7 +107,7 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
         k.position.set(...[0, 1, 2].map(i => p[i]! + (-h[i] / n[0] * weg[0] + h[4 + i] / n[1] * weg[1] + h[8 + i] / n[2] * weg[2]) / l * ab)); k.lookAt(...p); k.updateMatrixWorld(true); k.fov = fov; k.updateProjectionMatrix(); w.__eng = true; return;
       }
       if (w.__blick.um) { // Fester Punkt, Blickrichtung in Grad (D1233): Die Kamera steht ihr gegenüber und schaut über den Punkt hinweg in die Landschaft.
-        const { um: p, gier, ab, hoch = .15 } = w.__blick, a = gier * Math.PI / 180; k.position.set(p[0] - Math.sin(a) * ab, p[1] + hoch * ab, p[2] - Math.cos(a) * ab); k.lookAt(p[0], p[1], p[2]); k.updateMatrixWorld(true); return;
+        const { um: p, gier, ab, hoch = .15 } = w.__blick, a = gier * Math.PI / 180; k.position.set(p[0] - Math.sin(a) * ab, p[1] + hoch * ab, p[2] - Math.cos(a) * ab); k.lookAt(p[0], p[1], p[2]); k.updateMatrixWorld(true); if (w.__blick.fov) { k.fov = w.__blick.fov; k.updateProjectionMatrix(); w.__eng = true; } return;
       }
       if (w.__blick.beide) { // Quer auf die Mitte zwischen zwei Köpfen, damit beide im Bild sind (D1232).
         const [m, h] = w.__blick.beide.map((n: string) => w.__figur(n).getObjectByName('Head').matrixWorld.elements), q = [h[14] - m[14], m[12] - h[12]], l = Math.hypot(q[0], q[1]) || 1, p = [12, 13, 14].map(i => (m[i] + h[i]) / 2) as [number, number, number];
@@ -179,6 +181,10 @@ const freiInDerSonne = (s: Page, grad = 35, wer = 'wirt') => s.evaluate(([grad, 
     const winkel = Math.atan2(z.x, z.z) - Math.atan2(-e[8], -e[10]) + grad * Math.PI / 180, d = new M().makeTranslation(p).multiply(new M().makeRotationY(winkel)).multiply(new M().makeTranslation(p.clone().negate()));
     for (const [, q] of w.__starr.l) q.premultiply(d); ok(); }; warte();
 }), [grad, wer]);
+/** Die Spielfigur wie in `STANDARD_HELD`, ohne getönte Kleidung (D1239). */
+const vorgabe = (s: Spielstand) => ({ ...s, held: { ...s.held!, haut: .4, kleidfarbe: undefined } }) as Spielstand;
+/** Zeiten von `n` Bildern in ms, aufsteigend. */
+const bilder = (s: Page, n: number): Promise<number[]> => s.evaluate((n: number) => new Promise(ok => { const t: number[] = []; let v = 0; const f = (z: number) => { if (v) t.push(z - v); v = z; if (t.length < n) requestAnimationFrame(f); else ok(t.sort((x, y) => x - y)); }; requestAnimationFrame(f); }), n);
 const FEINE = ['magd', 'bursche', 'alte'], KANTEN = ['', 'msaa4', 'smaa'];
 
 /** Aus 70 m auf Magd, Alte und Bursche zurennen und jedes Bild aufzeichnen; danach Last der Gruppe nah gegen fern. */
@@ -349,6 +355,68 @@ const FAELLE: Record<string, () => Promise<void>> = {
   /** D1221: nur der Wirt in seiner Stube. */
   async selbstwirt() { const b = await starte(false); await wirtsschatten(b); await b.close(); },
   /** D1238: Lider je `--wer=` von vorn, offen, halb und zu, dazu ein Film: zwei Lidschläge im Spieltempo, zwei fünfmal langsamer. Der Wirt in seiner Stube. */
+  async vergleich() {
+    const b = await starte(false), wolf = meter(STUECK.wolf.bach.ort), datei = `${ziel}/kamera.json`, kam: Record<string, any> = ALS === 'ohne' ? {} : JSON.parse(readFileSync(datei, 'utf8'));
+    const lage = (s: Page, wer: string) => s.evaluate((wer: string) => { const f = (window as any).__figur(wer), e = f.matrixWorld.elements, k = f.getObjectByName('Head').matrixWorld.elements, l = Math.hypot(e[8], e[10]); return { x: e[12], z: e[14], vx: -e[8] / l, vz: -e[10] / l, kopf: [k[12], k[13] + .075, k[14]] }; }, wer);
+    let s = await lade(b, vorgabe(amBach([5, 5]))); await leinwand(s); await s.waitForTimeout(9000);
+    await s.evaluate(() => (window as any).__szene.traverse((o: any) => { if (o.userData.tier) o.traverse((q: any) => { q.visible = false; }); }));
+    for (const wer of ['held', ...FEINE]) {
+      await s.evaluate((wer: string) => { (window as any).__starr = { wer }; }, wer); await s.waitForTimeout(200); // Die Alte bewegt sich, zwischen Messung und Bild war sie weiter.
+      const l = await lage(s, wer); if (ALS === 'ohne') { const d = [l.vx + .55 * l.vz, l.vz - .55 * l.vx]; kam[wer] = { ...l, gier: Math.atan2(-d[0]!, -d[1]!) * 180 / Math.PI }; } const k = kam[wer];
+      melde(wer, 'Kopf gegen die andere Seite versetzt um', l.kopf.map((v: number, i: number) => +((v - k.kopf[i]) * 100).toFixed(1)), 'cm, fein:', await s.evaluate((wer: string) => { let n = ''; (window as any).__figur(wer).traverse((o: any) => { if (/^(Nahfigur|Straehnen|Wimpern|Kopf)$/.test(o.name) && !n.includes(o.name)) n += o.name + ' '; }); return n; }, wer));
+      await blicke(s, { um: l.kopf, gier: k.gier, ab: 1.5, hoch: .04, fov: 22 }); await s.waitForTimeout(700); await s.screenshot({ path: `${ziel}/${ALS}-nah-${wer}.png` }); await s.evaluate(() => { (window as any).__starr = null; }); await blicke(s, null);
+    }
+    await s.context().close();
+    const o = meter(JSON.parse(readFileSync('content/bewohner/dorf-wirt.json', 'utf8')).plaetze.tuer.ort);
+    for (const wer of ['held', ...FEINE, 'wirt']) {
+      if (wer === 'wirt' && ALS === 'ohne') { s = await lade(b, vorgabe(stand(.45, [o[0] + 4, o[1] - 6]))); await s.waitForTimeout(3000); kam.wirt = await lage(s, wer); await s.context().close(); }
+      const k = kam[wer === 'held' ? 'bursche' : wer], seite = wer === 'held' ? 4.5 : 1.1, vor = (m: number) => [k.x + k.vx * m - k.vz * seite, k.z + k.vz * m + k.vx * seite] as [number, number], [x, z] = vor(6), ziel2 = vor(2.8); // Seitlich vorbei, sonst verdeckt die Spielfigur die andere.
+      s = await lade(b, vorgabe(wer === 'wirt' ? stand(.45, [x, z]) : amBach([x - wolf[0], z - wolf[1]]))); await leinwand(s); await s.waitForTimeout(2500);
+      const p = await s.evaluate(() => { const g = (window as any).__figur('held'); return { x: g.parent.position.x, z: g.parent.position.z, gier: g.rotation.y }; });
+      const weg = await laufeBrowserSpielweg(s, { blick: p.gier, punkte: [[p.x, p.z], ziel2] } as any, { zeitlimitMs: 12_000 } as any).then((q: any) => q.fehler ?? 'angekommen', (e: Error) => e.message); await s.waitForTimeout(3500);
+      const n = await lage(s, 'held'); melde('Spielkamera', wer, String(weg).slice(0, 100), 'steht', Math.hypot(n.x - ziel2[0]!, n.z - ziel2[1]!).toFixed(2), 'm neben dem Ziel'); await s.screenshot({ path: `${ziel}/${ALS}-spiel-${wer}.png` }); await s.context().close();
+    }
+    if (ALS === 'ohne') writeFileSync(datei, JSON.stringify(kam));
+    const w = await stube(b); await w.evaluate(() => { (window as any).__stube = { weg: [-.55, .05, 1], ab: 1.5, fov: 22 }; }); await w.waitForTimeout(700); await w.locator('canvas').last().screenshot({ path: `${ziel}/${ALS}-nah-wirt.png` }); await b.close();
+  },
+  async vergleichfilm() {
+    const b = await starte(false), wolf = meter(STUECK.wolf.bach.ort);
+    const dreh = async (s: Page, wer: string) => {
+      await s.evaluate((wer: string) => { const w = window as any, ab = performance.now(); w.__starr = { wer, ab, dreh: (t: number) => 38 * Math.sin(Math.max(0, t - .8) * 1.45) };
+        w.__figur(wer).traverse((o: any) => { const i = o.name === 'Kopf' ? o.morphTargetDictionary?.Lidschluss : undefined; if (i === undefined) return; const schlag = (t: number) => t < 0 ? 0 : t < .08 ? t / .08 : t < .12 ? 1 : t < .3 ? 1 - (t - .12) / .18 : 0; o.onBeforeRender = () => { const t = (performance.now() - ab) / 1000; o.morphTargetInfluences.fill(0); o.morphTargetInfluences[i] = Math.max(schlag(t - 1), schlag(t - 3), schlag(t - 5.1)); }; }); }, wer);
+      await blicke(s, { wer, weg: [-.25, .04, 1], hoch: 1.55, ab: 1.5, fov: 26, fest: true }); await s.waitForTimeout(350); await film(s, `${ALS}-film-${wer}`, 5); await s.evaluate(() => { (window as any).__starr = null; }); await blicke(s, null);
+    };
+    let s = await lade(b, vorgabe(amBach([5, 5]))); const nur = (n: string) => WER.length < 2 && WER[0] === 'magd' || WER.includes(n); await leinwand(s); await s.waitForTimeout(9000); await s.evaluate(() => (window as any).__szene.traverse((o: any) => { if (o.userData.tier) o.traverse((q: any) => { q.visible = false; }); }));
+    for (const wer of ['held', ...FEINE]) if (nur(wer)) await dreh(s, wer); await s.context().close();
+    if (!nur('wirt')) { await b.close(); return; }
+    const o = meter(JSON.parse(readFileSync('content/bewohner/dorf-wirt.json', 'utf8')).plaetze.tuer.ort); s = await lade(b, vorgabe(stand(.45, [o[0] + 4, o[1] - 6]))); await leinwand(s); await s.waitForTimeout(8000); await dreh(s, 'wirt'); await s.context().close();
+    s = await lade(b, vorgabe(amBach([-32, 25]))); await leinwand(s); await s.waitForTimeout(4000); const p = await s.evaluate(() => { const g = (window as any).__figur('held'); return { x: g.parent.position.x, z: g.parent.position.z, gier: g.rotation.y }; });
+    await blicke(s, { wer: 'held', weg: [.75, .1, .8], hoch: .95, ab: 3.2 }); const weg = laufeBrowserSpielweg(s, { blick: p.gier, punkte: [[p.x, p.z], [wolf[0] - 3, wolf[1] + 3.4]] } as any, { zeitlimitMs: 7500 } as any).then((x: any) => x.fehler ?? 'angekommen', (e: Error) => e.message); await s.waitForTimeout(1300); await film(s, `${ALS}-film-gang`, 5); melde('Gang', String(await weg).slice(0, 80)); await b.close();
+  },
+  async schalterzeit() {
+    const wolf = meter(STUECK.wolf.bach.ort), datei = `${ziel}/zeitort.json`; let ort: any = null; try { ort = JSON.parse(readFileSync(datei, 'utf8')); } catch { /* erster Lauf */ }
+    for (const art of ALS === 'mit' ? ['mit', 'ohne'] : ['ohne', 'mit']) {
+      const zusatz = art === 'mit' ? '&straehnen=1&tierfein=0&stimmung=klartag' : '&heldfein=0&straehnen=0&tierfein=0&stimmung=klartag', b = await starte(true);
+      if (!ort) { const s = await lade(b, vorgabe(amBach([5, 5])), false, zusatz); await s.waitForTimeout(3000); const [x, z] = await s.evaluate(() => { const e = (window as any).__figur('magd').matrixWorld.elements; return [e[12] + e[8] * -1.3, e[14] + e[10] * -1.3]; }) as [number, number]; ort = { x, z }; await s.context().close(); }
+      const netz = (globalThis as any).__netz = [] as string[], t0 = Date.now(), s = await lade(b, vorgabe(amBach([ort.x - wolf[0], ort.z - wolf[1]])), false, zusatz), spielbarMs = Date.now() - t0;
+      if (art === 'mit') await s.waitForFunction(() => { const w = window as any; let n = 0; w.__figur('magd').traverse((o: any) => { if (o.name === 'Straehnen') n++; }); return n && ['magd', 'bursche', 'alte'].every(k => w.__figur(k)?.getObjectByName('Nahfigur')?.visible); }, undefined, { timeout: 60_000 });
+      const feinMs = Date.now() - t0; await s.waitForTimeout(7000);
+      const gross = (u: string) => { try { return readFileSync(dist + decodeURIComponent(new URL(u).pathname)).length; } catch { return 0; } }, wege = [...new Set(netz.filter(u => u.startsWith('http')).map(u => u.split('?')[0]!))], figuren = wege.filter(u => u.includes('/figuren/'));
+      melde('Laden', art, 'spielbar', (spielbarMs / 1000).toFixed(1), 's, alle Köpfe', (feinMs / 1000).toFixed(1), 's, Dateien', wege.length, 'gesamt', (wege.reduce((a, u) => a + gross(u), 0) / 1e6).toFixed(1), 'MB, Figuren', (figuren.reduce((a, u) => a + gross(u), 0) / 1e6).toFixed(2), 'MB:', figuren.map(u => `${u.split('/').pop()} ${(gross(u) / 1000).toFixed(0)}`).join(', '));
+      for (let i = 0; i < 3; i++) { melde('Haltung', art, await s.evaluate(() => ['held', 'magd', 'bursche', 'alte'].map(n => { const f = (window as any).__figur(n), e = f.matrixWorld.elements, k = f.getObjectByName('Head').matrixWorld.elements, b = f.getObjectByName('pelvis')?.matrixWorld.elements; return `${n} Ort ${e[12].toFixed(2)}/${e[14].toFixed(2)} Kopf ${(k[13] - e[13]).toFixed(2)} Becken ${b ? (b[13] - e[13]).toFixed(2) : '?'}`; }))); await s.waitForTimeout(700); }
+      const mitte = await s.evaluate(() => { const [m, h] = ['magd', 'held'].map(n => (window as any).__figur(n).getObjectByName('Head').matrixWorld.elements); return [0, 1, 2].map(i => (h[12 + i] + m[12 + i]) / 2); });
+      if (ort.gier === undefined && art === 'mit') { const rund: [number, number][] = []; for (let g = 0; g < 360; g += 30) { await blicke(s, { um: mitte, gier: g, ab: 1.6 }); await s.waitForTimeout(250); rund.push([g, (await bilder(s, 40))[20]!]); } ort.gier = [...rund].sort((x, y) => y[1] - x[1])[0]![0]; melde('Rundum 1,6 m', rund.map(([g, t]) => `${g}°:${t.toFixed(1)}`).join(' ')); writeFileSync(datei, JSON.stringify(ort)); }
+      const orte: [string, any][] = [['Spielkamera', null]]; if (ort.gier !== undefined) orte.push(['langsamste Richtung 1,6 m', { um: mitte, gier: ort.gier, ab: 1.6 }], ['langsamste Richtung 1 m', { um: mitte, gier: ort.gier, ab: 1 }]);
+      for (const [name, blick] of orte) { await blicke(s, blick); await s.waitForTimeout(800); const z = await bilder(s, 400); melde('Zeit', art, name, 'Median', z[200]!.toFixed(1), '95 %', z[380]!.toFixed(1), 'ms', await bildlast(s)); }
+      await blicke(s, null); await s.keyboard.press('KeyF'); await s.waitForTimeout(3500); const offen = await s.evaluate(() => !!document.querySelector('[role="dialog"][data-knoten]')), z = await bilder(s, 400); melde('Zeit', art, 'Gespräch', offen ? '' : 'FENSTER ZU', 'Median', z[200]!.toFixed(1), '95 %', z[380]!.toFixed(1), 'ms'); await b.close();
+    }
+    (globalThis as any).__netz = undefined;
+  },
+  async frisuren() {
+    const b = await starte(false), st = amBach([5, 5]);
+    for (const haar of ['SimpleParted', 'Buns', 'Buzzed', 'Kahl']) { const s = await lade(b, { ...st, held: { ...st.held!, haut: .4, kleidfarbe: undefined, haar } } as Spielstand, false, '&straehnen=1&stimmung=klartag'); await leinwand(s); await s.waitForTimeout(3500); await blicke(s, { wer: 'held', weg: [-.7, .08, 1], kopf: true, ab: 1.5, fov: 24 }); await s.waitForTimeout(500); await s.screenshot({ path: `${ziel}/frisur-${haar}.png` }); await s.context().close(); }
+    await b.close();
+  },
   async lider() {
     const b = await starte(false), setze = (p: Page, wer: string, wert: number | 'film') => p.evaluate(([wer, wert]: any) => {
       const w = window as any; w.__form = null; (wer === 'wirt' ? w.__stubenszene : w.__figur(wer)).traverse((o: any) => {
@@ -521,6 +589,17 @@ const FAELLE: Record<string, () => Promise<void>> = {
       const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForFunction((l: string[]) => l.every(n => n === 'held' || (window as any).__figur(n)?.getObjectByName('Nahfigur')?.visible), WER, { timeout: 40_000 }); await s.waitForTimeout(3000);
       for (const wer of WER) { await freiInDerSonne(s, 190, wer); for (const [n, weg] of [['hinten', [0, .05, -1]], ['schraeg', [-.8, .15, -.6]]] as const) { await blicke(s, { wer, kopf: true, weg, ab: 1.8, fov: 11 }); await s.waitForTimeout(300); await s.screenshot({ path: `${ziel}/${name}-${wer}-${n}.png`, clip: { x: 270, y: 0, width: 900, height: 900 } }); } }
       await s.context().close();
+    }
+    tausch = []; await b.close();
+  },
+  /** D1239: Haaransatz mit der Sonne schräg hinter der Figur, dort läuft die Schattengrenze über die Stirn. `--shader=` wie oben. */
+  async ansatz() {
+    const b = await starte(false), wege = [150, 180, 210];
+    for (const v of ['jetzt', ...(process.argv.find(a => a.startsWith('--shader='))?.slice(9).split('¦') ?? [])]) {
+      const i = v.indexOf(':'), name = i < 0 ? v : v.slice(0, i); tausch = i < 0 ? [] : v.slice(i + 1).split('&&').map(t => t.split('=>') as [string, string]);
+      const nimm = async (s: Page, wer: string) => { for (const grad of wege) { await freiInDerSonne(s, grad, wer); await blicke(s, { wer, kopf: true, weg: [0, .25, 1], ab: 1.2, fov: 13 }); await s.waitForTimeout(300); await s.screenshot({ path: `${ziel}/${ALS}-${name}-${wer}-${grad}.png`, clip: { x: 270, y: 0, width: 900, height: 700 } }); await s.evaluate(() => { const w = window as any; w.__starr = null; }); await s.waitForTimeout(120); } };
+      const draussen = WER.filter(w => w !== 'wirt'); if (draussen.length) { const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag'); await leinwand(s); await s.waitForFunction((l: string[]) => l.every(n => n === 'held' || (window as any).__figur(n)?.getObjectByName('Nahfigur')?.visible), draussen, { timeout: 40_000 }); await s.waitForTimeout(3000); for (const wer of draussen) await nimm(s, wer); await s.context().close(); }
+      if (WER.includes('wirt')) { const s = await beimWirt(b); await leinwand(s); await s.waitForTimeout(2000); await nimm(s, 'wirt'); await s.context().close(); }
     }
     tausch = []; await b.close();
   },
