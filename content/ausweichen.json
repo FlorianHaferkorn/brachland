@@ -1,0 +1,13 @@
+{
+  "radius_m": 1.0,
+  "staerke": 0.92,
+  "rueckstellzeit_s": 1.2,
+  "figurhoehe_m": 1.8,
+  "strauchradius_m": 0.9,
+  "pflanzen": {
+    "farn": { "weg_m": 0.26, "starr_m": 0.04, "weich_m": 0.4, "hochanteil": 0.3 },
+    "strauch": { "weg_m": 0.32, "starr_m": 0.14, "weich_m": 0.6, "hochanteil": 0 },
+    "latsche": { "weg_m": 0.18, "starr_m": 0.3, "weich_m": 0.9, "hochanteil": 0 },
+    "blume": { "weg_m": 0.22, "starr_m": 0.02, "weich_m": 0.3, "hochanteil": 1 }
+  }
+}

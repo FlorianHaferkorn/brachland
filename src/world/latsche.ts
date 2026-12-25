@@ -36,7 +36,7 @@ export function latschenMaterial(): THREE.MeshStandardMaterial {
     };
     basis.customProgramCacheKey = () => 'latsche-trieb';
     wind = baueWindMaterial({ amplitude: .038, randFarbe: new THREE.Color(0), randStaerke: 0,
-      durchlass: .20, triebkarte: latschenNadelkarte() }, basis);
+      durchlass: .20, triebkarte: latschenNadelkarte(), ausweichen: 'latsche' }, basis);
     basis.dispose();
   }
   return wind.material;

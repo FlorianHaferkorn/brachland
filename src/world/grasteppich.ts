@@ -32,6 +32,7 @@ import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
 import { PALETTE } from './palette.js';
 import { naechsteKrone, type BaumRaster } from './streukarten.js';
 import { LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { AUSWEICHEN, AUSWEICH_GRAS_AUFRUF, AUSWEICH_GRAS_KOPF, AUSWEICH_UNIFORM } from './ausweichen.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -310,6 +311,7 @@ centroid varying float vQ;
 centroid varying vec2 vKartenUv;`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, feld.trittweg?.uniforms);
+    if (AUSWEICHEN.an) Object.assign(shader.uniforms, AUSWEICH_UNIFORM);
     if (narbenkontakt) shader.uniforms.uGrasnarbenAlbedo = GRASNARBEN_ALBEDO;
     if (HOF_GRAS_AN) Object.assign(shader.uniforms, {
       uHofMitte: HOF_UNIFORM.mitte, uHofGras: HOF_UNIFORM.gras,
@@ -359,7 +361,7 @@ ${halmDaten}
 uniform sampler2D uKarte;
 uniform vec4 uKachel[${HORST_ZAHL}];
 uniform float uKachelGr[${HORST_ZAHL}];
-float halmHash(vec2 p) { p = mod(p, 4096.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+${AUSWEICHEN.an ? AUSWEICH_GRAS_KOPF : ''}float halmHash(vec2 p) { p = mod(p, 4096.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float halmRauschen(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(halmHash(i), halmHash(i + vec2(1.0, 0.0)), f.x),
@@ -616,7 +618,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
     + flankennormale * (mix(-.14,.20,h2) + .25 * abs(position.x)) * y*y;` : ''}
   vec3 halmPos = vec3(ort.x + ach.x * position.x * breite + biege.x * hoehe,
                       boden.r + y * hoehe * (1.0 - 0.25 * length(biege)),
-                      ort.y + ach.y * position.x * breite + biege.y * hoehe);
+                      ort.y + ach.y * position.x * breite + biege.y * hoehe);${AUSWEICHEN.an ? AUSWEICH_GRAS_AUFRUF : ''}
   ${wiesengras ? `float fussY = boden.r + dot(hanggradient, ach * position.x * breite);
   ${wegsohle ? 'fussY = halmSohle(ort + ach * position.x * breite, fussY);' : ''}
   halmPos.y += fussY - boden.r - .014;` : ''}
@@ -772,6 +774,10 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
 #endif` : '#include <lights_fragment_end>');
   };
   material.customProgramCacheKey = () => `brachland-grasteppich-v5-${WEHRUFER_AN ? 'wehrufer-' : ''}${uferProbe ? 'uferhalme' + uferModus + '-' : ''}${wiesenbild ? 'wiesenbild' + wiesenmodus + '-' : ''}${randProbe ? 'randprobe-' : ''}${feld.trittweg ? 'tritt' + feld.trittweg.anzahl : ''}-${halb}-${innen}-${texel}-${strukturAn ? 'struktur' : 'standard'}${echt ? '-echt' : ''}${viel ? '-viel' : ''}${foto ? '-fein' : ''}${PINSEL_AN ? '-pinsel' : ''}${HOF_GRAS_AN ? '-hofgras-raster' : ''}${sparsam ? '-teppichspar' : ''}${halmfenster ? '-fenster' : ''}${grasfensterweit ? '-wuchsgrenze' : ''}${strassenmaske ? '-strassenmaske' : ''}${wiesenbereich ? (nurWiesenbereich ? '-wiesenbereich' : '-wiesenumfeld') : ''}`;
+  if (AUSWEICHEN.an) {
+    const basis = material.customProgramCacheKey;
+    material.customProgramCacheKey = () => basis() + '-ausweichen';
+  }
   if (talsaum || moorsaum || moorhalme || wegsohle) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + (talsaum ? '-talflur' : moorsaum ? '-moorsaum' : '-moorhalme') + (wegsohle ? '-wegsohle' : '');

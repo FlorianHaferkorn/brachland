@@ -92,6 +92,7 @@ import { Hofkraut } from './Hofkraut.js';
 import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
 import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, pflanzensperre, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte } from '../world/efeukarten.js';
+import { AUSWEICHEN, ausweichSchritt } from '../world/ausweichen.js';
 import { baueWindMaterial, rindenLadekarten, windAusHoehe, setzeHimmelStaerke, type RollenSlot, type RindenArt } from '../world/windmaterial.js';
 import { BAUM_UEBERBLEND, UEBERBLEND_BAND, impostorGeometrie, impostorMaterial } from '../world/impostor.js';
 import { PALETTE } from '../world/palette.js';
@@ -979,7 +980,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
    * der Farbton kommt als `color` aus der Palette (×2 hebt das Mittel 0,5 auf 1), keine Vertexfarben.
    */
   const farnWind = useMemo(() => baueWindMaterial({
-    amplitude: 0.2, randFarbe: new THREE.Color(0, 0, 0), randStaerke: 0, durchlass: 0.35,
+    amplitude: 0.2, randFarbe: new THREE.Color(0, 0, 0), randStaerke: 0, durchlass: 0.35, ausweichen: 'farn',
   }, scanBasis('farn', 'farn', true)), []);
 
   /**
@@ -1031,6 +1032,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
   const uhr = useRef(0);
   useSpielbild((_, dt) => {
     uhr.current += dt;
+    if (AUSWEICHEN.an) ausweichSchritt(dt, ziel.current?.position);
     for (const m of [wasserMaterial, fallMaterial]) {
       const z = m.userData.zeit as { value: number } | undefined;
       if (z) z.value += dt;

@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
 import { LAUBHIMMEL_AN } from './echt.js';
+import { AUSWEICHEN, AUSWEICH_PFLANZE_KOPF, AUSWEICH_UNIFORM, ausweichPflanzeGlsl, type AusweichArt } from './ausweichen.js';
 
 export interface WindMaterialWerte {
   /** Geglättete Flächennormalen am Tierkörper. */
@@ -61,6 +62,8 @@ export interface WindMaterialWerte {
   loecher?: number;
   /** D727: Laub dicht vor der Kamera ausblenden. Vorgabe: an, sobald das Material Laub mit `loecher` oder `triebkarte` trägt. */
   nahlaub?: boolean;
+  /** D1206 (`?ausweichen=1`): Die Pflanze weicht der Spielfigur aus, Werte je Art aus `content/ausweichen.json`. Bäume nie. */
+  ausweichen?: AusweichArt;
   /** Rauschmassstab der Loecher in 1/m; Szenenbau nimmt 9. */
   loecherSkala?: number;
   /**
@@ -698,6 +701,7 @@ export function baueWindMaterial(w: WindMaterialWerte, basis?: THREE.Material): 
   const loecher = { value: w.loecher ?? 0 };
   const loecherSkala = { value: w.loecherSkala ?? 9 };
   const durchlass = { value: w.durchlass ?? 0 };
+  const ausweichen = AUSWEICHEN.an ? w.ausweichen : undefined;
   const nahlaub = NAHLAUB_AN && (w.nahlaub ?? ((w.loecher ?? 0) > 0 || !!w.triebkarte));
 
   // Material.clone() kopiert userData, aber keine Shader-Hooks. Vor dem Klonen sichern.
@@ -831,7 +835,7 @@ vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
         + 'uniform float uRollenAn;\nuniform vec3 uRollen[8];\nuniform float uRollenMaske[8];\nvarying vec3 vLoecherPos;\nvarying float vInstanzVar;\n'
         + '#ifdef USE_INSTANCING\nattribute float aWind;\n#endif')
       .replace('#include <color_vertex>', '#include <color_vertex>' + ROLLEN_GLSL)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>' + WIND_GLSL + ATMEN_GLSL)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>' + WIND_GLSL + ATMEN_GLSL + (ausweichen ? ausweichPflanzeGlsl(ausweichen) : ''))
       // Weltposition fuer die Loecher: nach allen Verschiebungen, vor der Projektion
       .replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvLoecherPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\nvInstanzVar = fract(sin(dot((modelMatrix * instanceMatrix[3]).xz, vec2(12.9898, 78.233))) * 43758.5453);\n#else\nvLoecherPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvInstanzVar = 0.5;\n#endif');
 
@@ -841,8 +845,12 @@ vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
       .replace('#include <color_fragment>', '#include <color_fragment>' + (w.triebkarte ? '' : VARIATION_GLSL))
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (w.triebkarte ? TRIEB_DECKUNG : LOECHER_GLSL) + (nahlaub ? nahlaubGlsl('laubmaske') : ''))
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + RAND_GLSL + DURCHLASS_GLSL);
+    if (ausweichen) {
+      Object.assign(shader.uniforms, AUSWEICH_UNIFORM);
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + AUSWEICH_PFLANZE_KOPF);
+    }
   };
-  material.customProgramCacheKey = () => hofSchluessel + 'brachland-wind-rand-v18' + (w.himmel ? '-himmel' : '') + (w.rinde ? '-rinde' + (w.rinde === true ? '' : '-' + w.rinde) : '') + (w.ueberblend ? '-ueberblend' : '') + (w.fuss ? '-fuss' : '') + (w.triebkarte ? '-trieb' : w.bueschel ? '-bueschel-' + w.bueschel.uuid : '') + (nahlaub ? '-nahlaub' : '');
+  material.customProgramCacheKey = () => hofSchluessel + 'brachland-wind-rand-v18' + (w.himmel ? '-himmel' : '') + (w.rinde ? '-rinde' + (w.rinde === true ? '' : '-' + w.rinde) : '') + (w.ueberblend ? '-ueberblend' : '') + (w.fuss ? '-fuss' : '') + (w.triebkarte ? '-trieb' : w.bueschel ? '-bueschel-' + w.bueschel.uuid : '') + (nahlaub ? '-nahlaub' : '') + (ausweichen ? '-ausweichen-' + ausweichen : '');
   if (w.rinde === true || w.rinde === 'ganz') ladeRinde();
 
   // Tiefenmaterial mit denselben Loechern: sonst wirft eine Krone den Schatten eines vollen Klumpens
@@ -860,13 +868,17 @@ vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
       shader.uniforms.uZeit = zeit; shader.uniforms.uWindAmp = windAmp;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\n#include <color_pars_vertex>\nvarying vec3 vLoecherPos;\nuniform float uZeit;\nuniform float uWindAmp;\n#ifdef USE_INSTANCING\nattribute float aWind;\n#endif')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n#include <color_vertex>' + WIND_GLSL)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n#include <color_vertex>' + WIND_GLSL + (ausweichen ? ausweichPflanzeGlsl(ausweichen) : ''))
         .replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvLoecherPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvLoecherPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n#include <color_pars_fragment>\nuniform float uLoecher;\nuniform float uLoecherSkala;\nvarying vec3 vLoecherPos;' + LOCH_FUNKTION_GLSL)
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (w.triebkarte ? TRIEB_DECKUNG : LOECHER_GLSL));
+      if (ausweichen) {
+        Object.assign(shader.uniforms, AUSWEICH_UNIFORM);
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + AUSWEICH_PFLANZE_KOPF);
+      }
     };
-    tiefe.customProgramCacheKey = () => w.triebkarte ? 'brachland-tiefe-trieb' : 'brachland-tiefe-loecher-v4';
+    tiefe.customProgramCacheKey = () => (w.triebkarte ? 'brachland-tiefe-trieb' : 'brachland-tiefe-loecher-v4') + (ausweichen ? '-ausweichen-' + ausweichen : '');
   }
 
   return {

@@ -2778,3 +2778,22 @@ export const Bewegung = z.object({
     .refine(t => t.masse.min * t.traglastAnteil >= t.reiterLast - 1e-9, 'das leichteste Tier trägt den Reiter nicht'),
 }).strict();
 export type Bewegung = z.infer<typeof Bewegung>;
+
+/** D1206: Wie weit eine Pflanze mit Gerüst (Farn, Strauch, Blume) der Figur ausweicht. */
+const AusweichPflanze = z.object({
+  weg_m: z.number().min(0).max(1).describe('Seitlicher Ausschlag des weichsten Triebs bei vollem Druck'),
+  starr_m: z.number().min(0).max(1).describe('Bis zu diesem Abstand von der Wurzel bleibt die Pflanze starr'),
+  weich_m: z.number().gt(0).max(2).describe('Ab diesem Abstand gibt sie voll nach'),
+  hochanteil: z.number().min(0).max(1).describe('Anteil der Höhe am Abstand: 0 nur seitlich von der Achse, 1 auch nach oben'),
+}).strict().refine(p => p.starr_m < p.weich_m, 'starr_m muss unter weich_m liegen');
+
+/** D1206: Gras, Farn und Büsche weichen der Spielfigur aus (`content/ausweichen.json`, `src/world/ausweichen.ts`). Nur Bild. */
+export const Ausweichen = z.object({
+  radius_m: z.number().gt(0).max(3).describe('Wirkkreis um die Füsse im Gras'),
+  staerke: z.number().gt(0).max(0.97).describe('Seitlicher Anteil der Halmlänge an den Füssen'),
+  rueckstellzeit_s: z.number().min(0.5).max(1.5).describe('So lange richtet sich eine Pflanze nach dem Vorbeigehen auf'),
+  figurhoehe_m: z.number().gt(1).max(3),
+  strauchradius_m: z.number().gt(0).max(3),
+  pflanzen: z.object({ farn: AusweichPflanze, strauch: AusweichPflanze, latsche: AusweichPflanze, blume: AusweichPflanze }).strict(),
+}).strict();
+export type Ausweichen = z.infer<typeof Ausweichen>;

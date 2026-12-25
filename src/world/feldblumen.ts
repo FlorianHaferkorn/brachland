@@ -166,7 +166,7 @@ export const FELDBLUMEN: readonly Art[] = [
 
 /** Glatt schattiert, beidseitig, mit Wind. Blatt und Blüte lassen Licht durch, sonst steht die Pflanze gegen die Sonne schwarz im Gras. */
 export function baueFeldblumenmaterial(): ReturnType<typeof baueWindMaterial> {
-  const wind = baueWindMaterial({ amplitude: .16, randFarbe: new THREE.Color(0, 0, 0), randStaerke: 0 },
+  const wind = baueWindMaterial({ amplitude: .16, randFarbe: new THREE.Color(0, 0, 0), randStaerke: 0, ausweichen: 'blume' },
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: 0, side: THREE.DoubleSide }));
   const m = wind.material, vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
   m.onBeforeCompile = (shader, renderer) => {
