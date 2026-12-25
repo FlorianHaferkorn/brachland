@@ -1,5 +1,7 @@
 # BRACHLAND: Waffen aus der Story, Entwürfe zur Wahl (D1321)
 
+> **Abgelöst durch [v2](BRACHLAND_Waffen-Entwuerfe_v2.md) (D1322, moderne Waffen).** Bleibt als Vergleich.
+>
 > Stand 25.12.2026. **Nichts entschieden, nichts im Spiel.** Je Waffe zwei Entwürfe neben dem heutigen Modell; Flo wählt.
 > Bilder: `.cache/bilder/D1321/tafel-<waffe>.jpg` und `silhouetten.png`, gebaut mit `tools/waffenentwurf.py`.
 > Spitze, Ende und Griffpunkt liegen wie heute, die Reichweite bliebe also gleich. Die Oberflächen sind grob.
