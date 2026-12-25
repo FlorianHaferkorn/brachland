@@ -4,7 +4,7 @@
  * einen Bildpunkt breit und deckt entsprechend weniger: So flimmert auch ohne Kantenglättung nichts.
  *
  * Datei (little endian): u32 Strähnen, u32 Punkte, f32×3 Ursprung, f32 Kantenlänge; je Strähne u8 Punktzahl, u8 Halbmesser in µm,
- * u8×3 Helligkeit (Wurzel), u8 frei; danach je Punkt u16×3 Ort; danach je Ecke des Haarnetzes u8 verbleibende Deckung der Karte. Die Reihenfolge ist gemischt, ein Anfangsstück ist eine Stichprobe.
+ * u8×3 Helligkeit (Wurzel), u8 frei; danach je Punkt u16×3 Ort; danach je Ecke des Haarnetzes u8 verbleibende Deckung der Karte; bei gewelltem Haar (D1235) danach je Ecke i8×3 Versatz in Zwanzigstelmillimetern. Die Reihenfolge ist gemischt, ein Anfangsstück ist eine Stichprobe.
  */
 import * as THREE from 'three';
 import { MITTE } from './haarmitte.js';
@@ -92,11 +92,17 @@ function material(glanz: string): THREE.MeshStandardMaterial {
 
 /** Nimmt den Karten die Deckung, wo Strähnen sie ersetzen, und lässt ganz verdeckte Dreiecke weg. Das Netz bekommt eine eigene Hülle, die Datei bleibt unberührt. */
 export function duenneKarten(alt: THREE.BufferGeometry, deckung: Uint8Array): THREE.BufferGeometry | null {
-  const farbe = alt.getAttribute('color'), index = alt.index; if (!farbe || farbe.itemSize !== 4 || !index || farbe.count !== deckung.length) return null;
+  const farbe = alt.getAttribute('color'), index = alt.index; if (!farbe || farbe.itemSize !== 4 || !index) return null;
+  const zahl = farbe.count, wellig = deckung.length === 4 * zahl; if (!wellig && deckung.length !== zahl) return null;
   const neu = new Float32Array(farbe.count * 4), bleibt: number[] = [];
   for (let i = 0; i < farbe.count; i++) { neu[4 * i] = farbe.getX(i); neu[4 * i + 1] = farbe.getY(i); neu[4 * i + 2] = farbe.getZ(i); neu[4 * i + 3] = farbe.getW(i) * deckung[i]! / 255; }
   for (let i = 0; i < index.count; i += 3) { const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2); if (deckung[a]! + deckung[b]! + deckung[c]!) bleibt.push(a, b, c); }
   const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(alt.attributes)) g.setAttribute(n, a);
+  if (wellig) { // Die Karten machen den Schwung der Strähnen mit, sonst liegt glattes Haar unter gewelltem.
+    const ort = alt.getAttribute('position'), v = new Int8Array(deckung.buffer, deckung.byteOffset + zahl, 3 * zahl), p = new Float32Array(3 * zahl);
+    for (let i = 0; i < zahl; i++) { p[3 * i] = ort.getX(i) + v[3 * i]! / 20000; p[3 * i + 1] = ort.getY(i) + v[3 * i + 1]! / 20000; p[3 * i + 2] = ort.getZ(i) + v[3 * i + 2]! / 20000; }
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  }
   g.setAttribute('color', new THREE.BufferAttribute(neu, 4)); g.setIndex(bleibt); g.boundingSphere = alt.boundingSphere; g.boundingBox = alt.boundingBox;
   for (const q of alt.groups) g.addGroup(0, bleibt.length, q.materialIndex);
   return g;
