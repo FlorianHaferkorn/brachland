@@ -1,5 +1,6 @@
 /** Netze des Torfstadels (D1430): Bretterwände mit Fugen, Tor, Legschindeldach, Torfsoden, Laterne, Torfboden mit Pfützen, Horste. */
 import * as THREE from 'three';
+import type { Spurauflage } from '../spiel/fussspuren.js';
 import type { Hausmass } from './hausaufnahme.js';
 import { imRahmen, mal, Netzbau, ton, type P3, type Rahmen, type Ton } from './netzbau.js';
 import { dachmoos, type Dachstelle } from './dachbewuchs.js';
@@ -187,7 +188,7 @@ function eisenlos(n: Netzbau, r: Rahmen, x0: number, x1: number, y0: number, y1:
 }
 
 /** Blanker Torf als dünne Decke über dem Gelände; Pfützen liegen waagerecht auf ihrem Pegel. `erde`: Deckung und Wassertiefe in Metern, `spur`: quer und längs zum Weg, Radspur. */
-export function baueTorfboden(hoehe: Hoehe, pfuetzen: readonly Pfuetze[]): THREE.BufferGeometry {
+export function baueTorfboden(hoehe: Hoehe, pfuetzen: readonly Pfuetze[], spuren?: { probe?: Spurauflage }): THREE.BufferGeometry {
   const schritt = .125, x0 = -558, z0 = 561, na = 312, nb = 264, w = na + 1, deckung = new Float32Array(w * (nb + 1)), tief = new Float32Array(w * (nb + 1)), hoch = new Float32Array(w * (nb + 1));
   for (let j = 0; j <= nb; j++) for (let i = 0; i <= na; i++) {
     const x = x0 + i * schritt, z = z0 + j * schritt, k = j * w + i, { tiefe, pegel } = wasserAn(pfuetzen, x, z);
@@ -198,12 +199,25 @@ export function baueTorfboden(hoehe: Hoehe, pfuetzen: readonly Pfuetze[]): THREE
     // Über dem Wasser ist die Decke eben, am Ufer geht sie ohne Stufe in den Boden über.
     if (deckung[k] > .01) hoch[k] = tiefe > 0 ? pegel + .022 : Math.max(hoehe(x, z) + .024 + wulst(x, z) * Math.min(1, Math.max(0, -tiefe / .05)), tiefe > -.03 ? pegel + .022 : -1e9);
   }
+  // D1450: Dasselbe Dreieck und dieselbe Pfütze wie im Netz. Nur für Spuren das Raster behalten.
+  if (spuren) spuren.probe = (x, z) => {
+    const u = (x - x0) / schritt, v = (z - z0) / schritt;
+    if (u < 0 || v < 0 || u >= na || v >= nb) return;
+    const i = Math.floor(u), j = Math.floor(v), a = j * w + i, b = a + w, c = a + 1, d = b + 1;
+    const s = u - i, t = v - j;
+    const lies = (h: Float32Array) => s + t <= 1 ? h[a]*(1-s-t) + h[b]*t + h[c]*s : h[d]*(s+t-1) + h[b]*(1-s) + h[c]*(1-t);
+    if (lies(deckung) < .42) return; // mittlere Deckungsgrenze im Torfbodenmaterial
+    const wasser = lies(tief);
+    return { y: lies(hoch), wasser, nass: klemme((wasser + .075) / .063) };
+  };
   // Nur belegte Punkte kommen ins Netz.
   const nummer = new Int32Array(deckung.length).fill(-1), ort: number[] = [], uv: number[] = [], werte: number[] = [], spur: number[] = [], index: number[] = [];
   const punkt = (k: number) => {
     if (nummer[k] >= 0) return nummer[k];
     const x = x0 + k % w * schritt, z = z0 + Math.floor(k / w) * schritt;
-    ort.push(x, hoch[k] || hoehe(x, z) + .024, z); uv.push(x / 3, z / 3); werte.push(deckung[k], tief[k]); spur.push(...radspur(x, z)); return nummer[k] = ort.length / 3 - 1;
+    const y = hoch[k] || hoehe(x, z) + .024;
+    if (spuren) hoch[k] = y;
+    ort.push(x, y, z); uv.push(x / 3, z / 3); werte.push(deckung[k], tief[k]); spur.push(...radspur(x, z)); return nummer[k] = ort.length / 3 - 1;
   };
   for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const k = j * w + i, e = [k, k + w, k + 1, k + w + 1]; if (e.some(q => deckung[q] > .10)) { const [a, b, c, d] = e.map(punkt); index.push(a, b, c, c, b, d); } }
   const g = new THREE.BufferGeometry();

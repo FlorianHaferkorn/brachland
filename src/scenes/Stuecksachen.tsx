@@ -5,13 +5,15 @@
  * Fundstellen in `content/stueck/der-eimer.json`; gezeichnet wird nur mit `?stueck=1`.
  */
 import { useGLTF } from '@react-three/drei';
-import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ladeBild } from '../world/bildspeicher.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { bohle, flachstein, legeSteg, stegLagen, steingrau } from '../world/bachsteg.js';
-import { trittflaeche, trittnetz } from '../world/trittflaeche.js';
+import { Spurkontext, useSpurauflage } from './Fussspuren.js';
+import SPUREN from '../../content/fussspuren.json';
+import { indiziere, trittflaeche, trittnetz } from '../world/trittflaeche.js';
 import { baueEimer } from './Wassereimer.js';
 
 /** Diese Fundstellen zeigen die Sache selbst, keine Fundsäule. */
@@ -24,12 +26,14 @@ const EIMER_MASS = 1.35, HASE_LANG = .55;
 /** Flacher Abdruck aus Ellipsen [quer, längs, Halbbreite, Halblänge]; Laufrichtung ist +z. */
 const abdruck = (teile: readonly (readonly number[])[]) => mergeGeometries(teile.map(([x, z, b, l]) =>
   new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2).scale(b, 1, l).translate(x, 0, z)))!;
-const PFOTE = [[0, -.02, .036, .03], [-.034, .028, .014, .02], [-.013, .048, .014, .021], [.013, .048, .014, .021], [.034, .028, .014, .02]];
+const PFOTE = SPUREN.pfote;
 const SCHUH = [[0, .055, .042, .075], [0, -.085, .032, .04]];
 
 export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly Fundort[] }) {
   const { scene: hase } = useGLTF('/creatures/firnhase.glb');
-  const { gruppe, tritt, entsorge } = useMemo(() => {
+  const mitSpuren = !!useContext(Spurkontext);
+  const { gruppe, tritt, entsorge, probe } = useMemo(() => {
+    let probe;
     const gruppe = new THREE.Group(), weg: { dispose(): void }[] = [];
     const boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
     const lot = (x: number, z: number, aus = new THREE.Vector3()) =>
@@ -79,6 +83,13 @@ export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly 
       schlamm.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 4));
       schlamm.setIndex(index);
       schlamm.computeVertexNormals();
+      if (mitSpuren) {
+        const lot = indiziere(schlamm);
+        probe = (x: number, z: number) => {
+          const y = lot(x, z, -Infinity);
+          return Number.isFinite(y) ? { y, nass: 0, wasser: 0 } : undefined;
+        };
+      }
       const matsch = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, transparent: true, depthWrite: false,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       const lache = new THREE.Mesh(schlamm, matsch);
@@ -139,8 +150,9 @@ export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly 
       lagen.bohlen.forEach((l, i) => lege(bohle(1080 + i), holz, l));
       lagen.steine.forEach((l, i) => lege(flachstein(1090 + i, .92, .46, .30), stein, l));
     }
-    return { gruppe, tritt, entsorge: () => { for (const w of weg) w.dispose(); } };
-  }, [feld, orte, hase]);
+    return { gruppe, tritt, probe, entsorge: () => { for (const w of weg) w.dispose(); } };
+  }, [feld, orte, hase, mitSpuren]);
+  useSpurauflage(probe);
   // Füße, Wolf und Eimer stehen auf den Bohlen, nicht im Bach.
   useLayoutEffect(() => {
     if (!tritt.length) return;

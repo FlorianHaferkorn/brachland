@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { zweiKnochen } from './fussik.js';
 import { federSchritt, neueFeder } from '../figur/feder.js';
 
+import type { Auftritt, fusswechsel } from '../spiel/fussspuren.js';
+
 type Bindepunkt = { knochen: THREE.Object3D; x: number; y: number; z: number; gewicht: number };
 
 export function baueSohlenkontakt(figur: THREE.Object3D) {
@@ -172,6 +174,24 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
     /** Vor der Gelände-IK lesen. So kann eine hohe Bordkante den Schwungfuß nicht zum Standbein erklären. */
     liesSchritt() { messen(clip); },
     loeseStand,
+    /** D1450: Erst nach der Korrektur und nur beim Lastwechsel die ganze Sohle verorten.
+     * Die tiefste Ecke allein würde beim Abrollen den Abdruck um eine halbe Schuhlänge verschieben. */
+    tritte(wechsel: ReturnType<typeof fusswechsel>, tritt: Auftritt, kurs: number, hoehe: (x: number, z: number) => number) {
+      let gelesen = false;
+      for (let i = 0; i < 2; i++) {
+        if (!wechsel.aufgesetzt(i, last[i] > .01)) continue;
+        if (!gelesen) { messen(spalt, hoehe, aktuell); gelesen = true; }
+        // Die Cliplast steigt häufig schon vor dem Kontakt. Erst die aufgelegte Sohle verbraucht den Schritt.
+        if (spalt[i] > .012) { wechsel.aufgesetzt(i, false); continue; }
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        const o = aktuell[i];
+        for (let k = 0; k < o.length; k += 3) {
+          x0 = Math.min(x0, o[k]); x1 = Math.max(x1, o[k]);
+          z0 = Math.min(z0, o[k+2]); z1 = Math.max(z1, o[k+2]);
+        }
+        tritt((x0 + x1) / 2, (z0 + z1) / 2, kurs, i ? 1 : -1, 1);
+      }
+    },
     setze(hoehe: (x: number, z: number) => number, dt = 0, steht = false, kurve = false, weich = 0) {
       vorne.set(0,0,1).applyQuaternion(figur.getWorldQuaternion(drehung));
       if (kurve) messen(spalt, hoehe, aktuell);

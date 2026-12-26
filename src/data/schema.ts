@@ -2122,6 +2122,24 @@ export const Nahhoehen = z.object({
 export type Nahhoehen = z.infer<typeof Nahhoehen>;
 
 const Wendetempo = z.object({ ruhig: z.number().positive().max(2).describe('rad/s beim Äsen'), schreck: z.number().positive().max(8).describe('rad/s beim Aufmerken und auf der Flucht') }).strict();
+/** D1450: Maße und Lasten für sichtbare Abdrücke, ohne Einfluss auf Bewegung oder Kampf. */
+const Spurmass = z.object({
+  form: z.enum(['schuh', 'pfote', 'schale', 'faecher', 'zehen']),
+  kg: z.number().positive(), langM: z.number().positive(), beine: z.union([z.literal(2), z.literal(4)]),
+}).strict();
+export const Fussspuren = z.object({
+  grenze: z.number().int().positive().max(1024), umkreisM: z.number().positive(),
+  uferAb: z.number().positive().max(1), moorfeuchte: z.number().positive().max(1),
+  wattiefeM: z.number().nonnegative(), hangMax: z.number().positive(),
+  trockenS: z.number().positive(), nassS: z.number().positive(),
+  bezugKg: z.number().positive(), tiefeM: z.number().positive(),
+  pfote: z.array(z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()])).min(1),
+  arten: z.record(Kennung, Spurmass),
+}).strict().refine(w => w.nassS < w.trockenS, 'Nasse Tritte laufen schneller zu')
+  .refine(w => w.arten.spieler?.form === 'schuh', 'Der Schuh ist das Bezugsmaß')
+  .refine(w => w.arten['k7-wolf']?.form === 'pfote', 'Die Pfote ist am K7-Wolf normiert');
+export type Fussspuren = z.infer<typeof Fussspuren>;
+
 /** D1057: Wie schnell frei laufende Tiere wenden (`content/tiergang.json`, Regel in `src/world/tierkurs.ts`). */
 export const Tiergang = z.object({
   groessen: z.object({ klein: Wendetempo, mittel: Wendetempo, gross: Wendetempo }).strict()

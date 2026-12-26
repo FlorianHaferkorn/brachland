@@ -1,6 +1,6 @@
 /** D1430: Torfstadel am Filzenrand bei Dämmerung (`?torfstadel=0` schaltet ihn ab): Bretterstadel, Laterne, Pfützen, Horste. Der Hausgenerator lässt das Haus dafür aus. */
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Grasbestand } from '../spiel/schleichen.js';
 import type { Hausmass } from '../world/hausaufnahme.js';
@@ -13,13 +13,17 @@ import { DIELE, fuellePfuetzen, LATERNE, laterneBrennt, moorhorste, nebelstunde,
 import { baueTorfboden, baueTorfstadel, horstgeometrie } from '../world/torfstadelbau.js';
 import { holzrelief, KEGEL, laternenglas, moorstoff, torfbodenmaterial, type Laternenwerte } from '../world/torfstadelmaterial.js';
 import { krautMaterial } from './Hofkraut.js';
+import { Spurkontext, useSpurauflage } from './Fussspuren.js';
+import type { Spurauflage } from '../spiel/fussspuren.js';
 import { useSpielbild } from './spielbild.js';
 
 const HAUS_WEIT = 1100, NAH_WEIT = 75;
 export const laternenort = (): THREE.Vector3 => { const [x, z] = vorTor(LATERNE.s, LATERNE.t); return new THREE.Vector3(x, DIELE + LATERNE.y, z); };
 
 export function Torfstadel({ mass, hoehe, gras }: { gras?: Grasbestand; mass: Hausmass; hoehe: (x: number, z: number) => number }) {
+  const mitSpuren = !!useContext(Spurkontext);
   const bau = useMemo(() => {
+    const spuren: { probe?: Spurauflage } | undefined = mitSpuren ? {} : undefined;
     const haus = new THREE.Group(), nah = new THREE.Group(), weg: { dispose(): void }[] = [], ort = laternenort(), wind = { value: 0 };
     const werte: Laternenwerte = { ort: { value: ort }, licht: { value: new THREE.Color(0) }, wand: { value: new THREE.Vector2(TORWAND.nx, TORWAND.nz) }, zeit: wind };
     const netz = (in_: THREE.Group, g: THREE.BufferGeometry, m: THREE.Material, wirft: boolean, faengt = true) => { const n = new THREE.Mesh(g, m); n.castShadow = wirft; n.receiveShadow = faengt; n.matrixAutoUpdate = false; in_.add(n); weg.push(g, m); return n; };
@@ -30,7 +34,7 @@ export function Torfstadel({ mass, hoehe, gras }: { gras?: Grasbestand; mass: Ha
     const bewuchs = DACHBEWUCHS_AN ? baueDachbewuchs(dach, 1434, holzrelief()) : null;
     if (bewuchs) { bewuchs.gruppe.name = 'Dachbewuchs'; haus.add(bewuchs.gruppe); weg.push({ dispose: bewuchs.entsorge }); }
     netz(nah, b.eisen, eisen, false); netz(nah, b.glas, laternenglas(werte), false, false);
-    netz(nah, baueTorfboden(hoehe, TORFPFUETZEN_AN ? fuellePfuetzen(hoehe) : []), torfbodenmaterial(werte), false).name = 'Torfboden';
+    netz(nah, baueTorfboden(hoehe, TORFPFUETZEN_AN ? fuellePfuetzen(hoehe) : [], spuren), torfbodenmaterial(werte), false).name = 'Torfboden';
     const halme = krautMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), wind), o = new THREE.Object3D(), horste = moorhorste(hoehe); weg.push(halme);
     // Halme sind dünn und durchscheinend: Beide Seiten bekommen das Licht von oben, sonst sind die Rückseiten schwarz.
     const vorher = halme.onBeforeCompile;
@@ -55,8 +59,9 @@ export function Torfstadel({ mass, hoehe, gras }: { gras?: Grasbestand; mass: Ha
     if (lampe) { lampe.position.copy(ort); lampe.target.position.set(ort.x + TORWAND.nx, ort.y, ort.z + TORWAND.nz); lampe.updateMatrixWorld(); lampe.target.updateMatrixWorld(); }
     // Griff für die Einzelmessung der Kosten: Nebel, Boden mit Pfützen und Laterne lassen sich im laufenden Spiel abschalten.
     nah.name = 'Torfstadel nah'; nah.userData.stand = MOORSTAND;
-    return { spitzen, haus, nah, frisch, bewuchs, lampe, werte, wind, entsorge: () => { for (const w of weg) w.dispose(); lampe?.dispose(); } };
-  }, [mass, hoehe, gras]);
+    return { probe: spuren?.probe, spitzen, haus, nah, frisch, bewuchs, lampe, werte, wind, entsorge: () => { for (const w of weg) w.dispose(); lampe?.dispose(); } };
+  }, [mass, hoehe, gras, mitSpuren]);
+  useSpurauflage(bau.probe);
   useEffect(() => {
     if (!gras || !bau.spitzen) return;
     for (const h of bau.spitzen) gras.setze(h.x, h.y, h.z, h.hoch);

@@ -5,7 +5,7 @@ import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 const modelle = new WeakMap<BufferGeometry, ReturnType<typeof indiziere>>();
 const felder = new WeakMap<HoehenFeld, ReturnType<typeof neuerBoden>>();
 
-function indiziere(g: BufferGeometry, fachweite = 4) {
+export function indiziere(g: BufferGeometry, fachweite = 4) {
   const p = g.getAttribute('position'), index = g.index;
   const raster = new Map<number, Map<number, number[]>>();
   const ecken = (i: number) => index ? index.getX(i) : i;

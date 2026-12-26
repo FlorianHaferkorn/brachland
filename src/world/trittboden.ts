@@ -4,6 +4,7 @@
  * Eine Kachel misst 2,4 m, damit ein Schuhabdruck seine wirkliche Größe behält. Das Material schichtet sie zweimal
  * gegeneinander verdreht, sonst wäre die Wiederholung auf dem Weg zu sehen.
  */
+import type { Fussspuren } from '../data/schema.js';
 import { mulberry } from './wandschaden.js';
 
 /** Kantenlänge in Metern und Höhenspanne der Kachel: 0 bis 255 stehen für −`SPANNE`/2 bis +`SPANNE`/2. */
@@ -54,4 +55,30 @@ export function trittkachel(n = 512, saat = 1436): Uint8Array {
     aus.set([byte(127.5 - dx * 102), byte(127.5 - dz * 102), byte((h[k] / SPANNE + .5) * 255), byte(faser[k] * 255)], k * 4);
   }
   return aus;
+}
+
+/** Koordinaten in Fußlängen, vorn positiv. Schuh aus D1436, Pfote aus dem Schlammfleck in „Der Eimer“. */
+export function profil(w: Fussspuren, form: Fussspuren['arten'][string]['form'], q: number, l: number): number {
+  if (form === 'schuh') return -abdruck(l * SCHUH.lang, q * SCHUH.lang);
+  const ei = (x: number, z: number, b: number, h: number) =>
+    stufe(-.12, .25, 1 - Math.hypot((q-x)/b, (l-z)/h));
+  let druck = 0;
+  if (form === 'pfote') {
+    const lang = w.arten['k7-wolf'].langM;
+    for (const [x, z, b, h] of w.pfote) druck = Math.max(druck, ei(x/lang, z/lang, b/lang, h/lang));
+  } else if (form === 'schale') {
+    // Zwei getrennte Schalen, nach vorn spitzer.
+    const b = .15 - .09 * l;
+    druck = ei(Math.sign(q) * (b + .035), 0, b, .5);
+    if (!q) return 0;
+  } else {
+    const molch = form === 'faecher';
+    druck = molch ? ei(0, -.2, .26, .21) : ei(0, -.27, .06, .23);
+    for (let i = -1; i <= 1; i += molch ? .5 : 1) {
+      const t = Math.min(1, Math.max(0, (l + .15) / (.63 - .22 * Math.abs(i))));
+      const d = Math.hypot(q - i * .47 * t, l + .15 - t * (.63 - .22 * Math.abs(i)));
+      druck = Math.max(druck, 1 - stufe(.015, molch ? .082 : .056, d));
+    }
+  }
+  return druck;
 }

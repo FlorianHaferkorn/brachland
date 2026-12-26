@@ -14,7 +14,7 @@ import { laubumriss } from '../world/laubstreu.js';
  * Props laufen als InstancedMesh — 40.000 Bäume als Einzelobjekte würden jedes
  * Handy erledigen, als Instanzen sind es eine Handvoll Draw Calls.
  */
-import { lazy, Suspense, memo, useDeferredValue, useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react';
+import { lazy, useContext, Suspense, memo, useDeferredValue, useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react';
 import { addEffect, Canvas, useFrame, useStore, useThree } from '@react-three/fiber';
 import { Aufbauablauf, SPIELPAUSE, useBildablauf, useSpielbild } from './spielbild.js';
 import { stelleUhrBeimAnhalten } from '../spieler/pausenuhr.js';
@@ -27,6 +27,8 @@ import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueBeckentiefe, baueB
 import { mitRegionslicht } from '../world/regionslicht.js';
 import { uferlicht } from '../world/uferlicht.js';
 import { LICHTUNG_AN, lichteBaeume, stammfuss } from '../world/lichtung.js';
+import { baueSpuren, Spurkontext, Spurzeichnung, useAuftritt } from './Fussspuren.js';
+import { fusslagen, fusswechsel, modelltritte } from '../spiel/fussspuren.js';
 import { Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
 import { aufSteg } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
@@ -2863,7 +2865,7 @@ function Kreaturen({ gras, schritt: laufschritt, leiserTritt, vorkommen, fadenwi
         const art = GELENKARTEN[v.kreatur];
         // D868: Der Gereinigte am Bach weicht vor der Magd. Es bleibt beim Ankommen dasselbe Tier (D857); den Versatz löst `Gelenktier` mit dem Lauf.
         const scheu = v.ruht ? LAGE.scheu.get(v.id) : undefined;
-        if (art) return <Gelenktier key={v.id} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}
+        if (art) return <Gelenktier key={v.id} kreatur={v.kreatur} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}
           blick={gras && v.kreatur === 'k7-wolf' && !v.ruht && v.id !== begleiter?.id ? () => lauf.spur ?? null : undefined}
           weichtVor={scheu?.wen} weichtUnter={scheu?.unter} steht={v.ruht ? () => art.sitz?.clip ?? null : undefined} wasser={wasser}>{bestand}</Gelenktier>;
         return v.id === fadenwirt ? <Marionette key={v.id} lauf={lauf} hoeheAn={hoeheAn}>{bestand}</Marionette> : bestand;
@@ -2896,28 +2898,6 @@ function KreaturModell({ kreatur, rand, lauf, position, drehung, mutation, skali
 }) {
   const { scene } = useGLTF(`/creatures/${kreatur}.glb`);
   /**
-   * Ein Material **je Tier**, nicht eines fuer alle (D138): Die Gangstaerke ist
-   * ein Uniform, und ein Uniform gilt je Material. Das Programm bleibt eines —
-   * derselbe `customProgramCacheKey` —, nur der Uniform-Satz ist je Tier.
-   * Atmen, Kopfwenden und Gang sitzen im selben Shader (`windmaterial.ts`).
-   */
-  const { material, setzeRand, setzeZeit, setzeGang } = useMemo(() => baueWindMaterial({
-    amplitude: 0, randFarbe: new THREE.Color(rand.farbe), randStaerke: rand.staerke * 1.4,
-    randSchaerfe: 1.6, atmen: true,
-    fell: kreatur === 'k7-wolf',
-  }), [kreatur]);
-  useEffect(() => { setzeRand(new THREE.Color(rand.farbe), rand.staerke * 1.4); }, [setzeRand, rand]);
-  useEffect(() => () => { material.dispose(); }, [material]);
-  const mesh = useRef<THREE.Mesh>(null);
-  useSpielbild((state) => {
-    setzeZeit(state.clock.elapsedTime);
-    setzeGang(lauf.gang);
-    const m = mesh.current;
-    if (!m) return;
-    m.position.set(lauf.x, lauf.y, lauf.z);
-    m.rotation.y = lauf.kurs;
-  });
-  /**
    * Grundkörper und Anbau werden **zusammengelegt**, nicht nebeneinander
    * gezeichnet.
    *
@@ -2928,6 +2908,40 @@ function KreaturModell({ kreatur, rand, lauf, position, drehung, mutation, skali
    * höchstens fünfzehn Geometrien für die ganze Welt.
    */
   const geo = useMemo(() => kreaturGeometrie(scene, kreatur, mutation, befallen), [scene, kreatur, mutation, befallen]);
+  const spuren = useContext(Spurkontext);
+  const spur = useMemo(() => {
+    const tritt = spuren?.fuer(kreatur);
+    if (!tritt || !spuren || !geo || GELENKARTEN[kreatur]) return;
+    const fuesse = fusslagen(geo.getAttribute('position'), spuren.arten[kreatur].beine);
+    return { takt: { value: 0 }, melde: modelltritte(fuesse, tritt) };
+  }, [geo, kreatur, spuren]);
+  /**
+   * Ein Material **je Tier**, nicht eines fuer alle (D138): Die Gangstaerke ist
+   * ein Uniform, und ein Uniform gilt je Material. Das Programm bleibt eines —
+   * derselbe `customProgramCacheKey` —, nur der Uniform-Satz ist je Tier.
+   * Atmen, Kopfwenden und Gang sitzen im selben Shader (`windmaterial.ts`).
+   */
+  const { material, setzeRand, setzeZeit, setzeGang } = useMemo(() => baueWindMaterial({
+    amplitude: 0, randFarbe: new THREE.Color(rand.farbe), randStaerke: rand.staerke * 1.4,
+    randSchaerfe: 1.6, atmen: true,
+    fell: kreatur === 'k7-wolf', trittTakt: spur?.takt,
+  }), [kreatur, spur]);
+  useEffect(() => { setzeRand(new THREE.Color(rand.farbe), rand.staerke * 1.4); }, [setzeRand, rand]);
+  useEffect(() => () => { material.dispose(); }, [material]);
+  const mesh = useRef<THREE.Mesh>(null);
+  useSpielbild((state) => {
+    setzeZeit(state.clock.elapsedTime);
+    setzeGang(lauf.gang);
+    const m = mesh.current;
+    if (!m) return;
+    m.position.set(lauf.x, lauf.y, lauf.z);
+    m.rotation.y = lauf.kurs;
+    if (spur) {
+      // Der Ortswert im Shader springt beim Laufen. Eine feste Startphase hält die Beine im Takt.
+      spur.takt.value = state.clock.elapsedTime * 7.5 + position[0] + position[2];
+      spur.melde(lauf, spur.takt.value, skalierung);
+    }
+  });
   if (!geo) return null;
   return (
     <mesh ref={mesh} geometry={geo} material={material} position={position}
@@ -6159,6 +6173,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   // Die Beinknochen fuer die Sitzpose (D145). GLTFLoader streicht den Punkt aus
   // den Namen (`UpperLeg.L` → `UpperLegL`); beide Schreibweisen werden gesucht.
   const sohle = useMemo(() => held ? baueSohlenkontakt(scene) : null, [scene, held]);
+  const schuh = useAuftritt('spieler');
+  const wechsel = useMemo(() => schuh && fusswechsel(), [sohle, schuh]);
   const beine = useMemo(() => {
     const k = (n: string) => scene.getObjectByName(n.replace('.', '')) ?? scene.getObjectByName(n) ?? null;
     if (scene.getObjectByName('pelvis')) {
@@ -6631,6 +6647,13 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     }
     if (bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && schritt.current.kurve, (k ? KAMPFSCHRITTE : AUFNAHMEN) ? FIGUR.fuss.hang.becken : 0);
     else sohle?.loeseStand();
+    if (wechsel && schuh) {
+      if (luft?.current.inLuft) wechsel.abgehoben();
+      else if (bodenkontakt && hoeheAn && (art === 'gang' || art === 'bremsen' || art === 'landung' || art === 'wende')) {
+        const kurs = art === 'wende' ? laufblick : schritt.current.bahn ?? laufblick;
+        sohle?.tritte(wechsel, schuh, kurs, hoeheAn);
+      } else wechsel.loese();
+    }
     // D1335: freie Hände geben im Gelenk nach (rechts nur ohne Waffe, links nie mit Eimer oder im Kampf).
     if (waffen.haende.length) {
       const frei = !k && !reittier && !handwaffe && !geraet.current && (art === 'gang' || art === 'bremsen' || art === 'stand') ? 1 : 0;
@@ -7403,6 +7426,8 @@ export function RegionsSzene({
     ?? (beckenProbe?.phase ? beckenProbe.probe[beckenProbe.phase] : undefined);
   // Beide Live-Stufen haben dasselbe Gelände. Straßen, übrige Gewässer und Trittregister bleiben stabil.
   const feld = beckenLive && beckenProbe ? beckenProbe.probe.vorher.feld : beckenStufe?.feld ?? basisfeld;
+  const spuren = useMemo(() => ORTSPARAMETER.get('fussspuren') === '1'
+    ? baueSpuren(welt, feld, beckenStufe?.feld ?? feld, ref) : null, [welt, feld, beckenStufe?.feld, ref]);
   useMemo(() => { if (HOF_AN) waehleHof(welt, feld); }, [welt, feld]);
   const kacheln = useMemo(() => baueKachelraster(basisfeld), [basisfeld]);
   const pegellatte = useMemo(() => {
@@ -7687,6 +7712,7 @@ export function RegionsSzene({
       <Pausenuhr />
       <Aufbauablauf fertig={bildablauf.fertig} />
       {BILDSTAPEL > 0 && <Stapelgrenze grenze={BILDSTAPEL} />}
+      <Spurkontext.Provider value={spuren}>
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
         sonne: s.sonne, sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof,
         atmosphaere: s.atmosphaere }}>
@@ -7801,7 +7827,9 @@ export function RegionsSzene({
       <Kontur figur={ref} gier={gier} nebel={nebelkasten} an={konturAn(!HOFBAU_AN)} felsAtmosphaere={LOOK_FELS_AN && STIMMUNG_MESSLAUF === STIMMUNG.zielbildfels} ao={aoStaerke(1.4)} aoRadius={aoReichweite(8)}
               bloom={0.12} schacht={0.45} sonne={s.sonnenstand} sonnenFarbe={s.sonne} klarheit={s.klarverlauf ?? 0} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       <Messung melde={onMessung} feld={feld} />
+      {spuren && <Spurzeichnung spuren={spuren} />}
       </WasserUmgebung>
+      </Spurkontext.Provider>
     </Canvas>
   );
 }

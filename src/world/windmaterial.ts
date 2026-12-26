@@ -52,6 +52,8 @@ export interface WindMaterialWerte {
    * y = 0), Phase aus der Weltlage — kein Rig, keine zweite Geometrie.
    */
   atmen?: boolean;
+  /** D1450: gemeinsamer Takt mit den Aufsetzpunkten der Tiere ohne Skelett. */
+  trittTakt?: { value: number };
   /**
    * Loecher im Laub (ADR-0006, Stufe 2): Schwelle 0…1, ab der ein Rauschen in Weltkoordinaten
    * das Fragment verwirft. Dasselbe Rezept wie `mat_laub` im Szenenbau (Noise > Schwelle →
@@ -641,13 +643,13 @@ const WIND_GLSL = /* glsl */ `
  *   nach vorn reicht (Alpenmurmel), wendet nichts; das ist richtig so.
  * Die Phase kommt aus der Weltlage, damit keine zwei Tiere im Takt atmen.
  */
-const ATMEN_GLSL = /* glsl */ `
+const atmenGlsl = (tritte: boolean) => /* glsl */ `
   if (uAtmen > 0.5) {
     vec2 ort = modelMatrix[3].xz;
     float ph = fract(sin(dot(ort, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
     float rumpf = smoothstep(0.30, 0.55, position.y) * (1.0 - smoothstep(0.95, 1.15, position.y));
     transformed.x *= 1.0 + sin(uZeit * 1.4 + ph) * 0.015 * rumpf;
-    float kopf = smoothstep(-0.35, -0.85, position.z);
+    float kopf = ${tritte ? 'smoothstep(.15, .55, position.y) * ' : ''}smoothstep(-0.35, -0.85, position.z);
     float dreh = kopf * 0.14 * (sin(uZeit * 0.37 + ph) * 0.6 + sin(uZeit * 0.9 + ph * 1.7) * 0.4);
     float c = cos(dreh), s = sin(dreh);
     float hals = -0.35;
@@ -661,7 +663,7 @@ const ATMEN_GLSL = /* glsl */ `
     // wechselt damit nur nach Seite — richtig fuer zwei Beine.
     float bein = smoothstep(0.55, 0.15, position.y);
     float paar = (position.x < 0.0 ? -1.0 : 1.0) * (position.z < -0.15 ? -1.0 : 1.0);
-    float takt = uZeit * 7.5 + ph;
+    float takt = ${tritte ? 'uTrittTakt' : 'uZeit * 7.5 + ph'};
     transformed.z += sin(takt) * paar * 0.11 * bein * uGang;
     transformed.y += max(0.0, cos(takt) * paar) * 0.05 * bein * uGang;
     transformed.y += sin(takt * 2.0) * 0.012 * uGang * (1.0 - bein);
@@ -723,6 +725,10 @@ export function baueWindMaterial(w: WindMaterialWerte, basis?: THREE.Material): 
     shader.uniforms.uWindAmp = windAmp;
     shader.uniforms.uAtmen = atmen;
     shader.uniforms.uGang = gang;
+    if (w.trittTakt) {
+      shader.uniforms.uTrittTakt = w.trittTakt;
+      shader.vertexShader = 'uniform float uTrittTakt;\n' + shader.vertexShader;
+    }
     shader.uniforms.uRollenAn = rollenAn;
     shader.uniforms.uRollen = rollen;
     shader.uniforms.uRollenMaske = rollenMaske;
@@ -831,7 +837,7 @@ vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
         + 'uniform float uRollenAn;\nuniform vec3 uRollen[8];\nuniform float uRollenMaske[8];\nvarying vec3 vLoecherPos;\nvarying float vInstanzVar;\n'
         + '#ifdef USE_INSTANCING\nattribute float aWind;\n#endif')
       .replace('#include <color_vertex>', '#include <color_vertex>' + ROLLEN_GLSL)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>' + WIND_GLSL + ATMEN_GLSL)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>' + WIND_GLSL + atmenGlsl(!!w.trittTakt))
       // Weltposition fuer die Loecher: nach allen Verschiebungen, vor der Projektion
       .replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvLoecherPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\nvInstanzVar = fract(sin(dot((modelMatrix * instanceMatrix[3]).xz, vec2(12.9898, 78.233))) * 43758.5453);\n#else\nvLoecherPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvInstanzVar = 0.5;\n#endif');
 
@@ -842,7 +848,7 @@ vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (w.triebkarte ? TRIEB_DECKUNG : LOECHER_GLSL) + (nahlaub ? nahlaubGlsl('laubmaske') : ''))
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + RAND_GLSL + DURCHLASS_GLSL);
   };
-  material.customProgramCacheKey = () => hofSchluessel + 'brachland-wind-rand-v18' + (w.himmel ? '-himmel' : '') + (w.rinde ? '-rinde' + (w.rinde === true ? '' : '-' + w.rinde) : '') + (w.ueberblend ? '-ueberblend' : '') + (w.fuss ? '-fuss' : '') + (w.triebkarte ? '-trieb' : w.bueschel ? '-bueschel-' + w.bueschel.uuid : '') + (nahlaub ? '-nahlaub' : '');
+  material.customProgramCacheKey = () => hofSchluessel + 'brachland-wind-rand-v18' + (w.trittTakt ? '-tritte' : '') + (w.himmel ? '-himmel' : '') + (w.rinde ? '-rinde' + (w.rinde === true ? '' : '-' + w.rinde) : '') + (w.ueberblend ? '-ueberblend' : '') + (w.fuss ? '-fuss' : '') + (w.triebkarte ? '-trieb' : w.bueschel ? '-bueschel-' + w.bueschel.uuid : '') + (nahlaub ? '-nahlaub' : '');
   if (w.rinde === true || w.rinde === 'ganz') ladeRinde();
 
   // Tiefenmaterial mit denselben Loechern: sonst wirft eine Krone den Schatten eines vollen Klumpens
