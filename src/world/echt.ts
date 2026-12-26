@@ -101,6 +101,8 @@ export const STAUBECKEN_AN = WEHRBETT_AN && (an('staubecken') || WELSVORGABE && 
 export const WELSFEIN = an('tierfein') || STAUBECKEN_AN && WELSVORGABE && suche.get('tierfein') !== '0';
 /** D1313: Die feine Fassung im Staubecken ist 15 m lang, Rinne und Kolk sind für sie gegraben. */
 export const GROSSER_WELS = STAUBECKEN_AN && WELSFEIN;
+/** D1366 (`?flut=1`, Rohfassung): Der Flussvater staut nicht einen Teich, sondern den Talboden am Wehr (Flo, 26.12.2026: „alles ist überschwemmt“). */
+export const FLUT_AN = GROSSER_WELS && an('flut');
 export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');
 export const WALDWUCHS_AN = weltteil('waldwuchs') || an('waldwuchs');
 

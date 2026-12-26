@@ -18,8 +18,12 @@ export interface Beckenplan {
   umriss: readonly Ort[];
   /** Bis zu diesem x fliesst der Arm mit seinem eigenen Pegel zu. */
   zulauf: { sued: number; nord: number };
+  /** D1366: Verhau über dem Riegel und Treibgut auf der Flut. `hoch` über dem Spiegel, `tief` gegen den Strom, beides Meter; `lagen` Stämme je 2,2 m, `treiber` schwimmende Stämme, `saum` Anteil der Uferzellen mit Schwemmgut. */
+  verhau?: { hoch: number; tief: number; lagen: number; treiber: number; saum: number };
+  /** D1366: Woher das Wasser kommt, wenn kein Arm mehr sichtbar einläuft; dorthin zeigt der Kopf. */
+  einlass?: Ort;
   /** Riegel: Kronenlinie von Süden nach Norden, Höhe über dem Spiegel, Scharten je Arm. */
-  damm: { linie: readonly Ort[]; krone: number; halb: number; vorn: number; hinten: number; scharten: readonly { ort: Ort; nord: boolean; halb: number; tiefe: number }[] };
+  damm: { linie: readonly Ort[]; krone: number; halb: number; vorn: number; hinten: number; /** So viele Meter unter die Krone reicht der Riegel, sonst 3. */ fuss?: number; scharten: readonly { ort: Ort; nord: boolean; halb: number; tiefe: number }[] };
   /** Achse der Rinne; `bank` nennt die Seite der Kiesbank (+1: rechts, von `von` nach `bis` gesehen, −1: links). */
   rinne: { von: Ort; bis: Ort; tiefe: number; sohle: number; hang: number; kante: number; /** Ausschlag in Metern, um den Rinne und Bank quer mäandern. */ welle?: number };
   bank: { seite: 1 | -1; breit: number; tief: number; flach: number; vor: number; hinter: number };
@@ -66,7 +70,7 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
       summe += l;
     }
     const weit = Math.max(0, best - D.halb), fall = weit / (ab < 0 ? D.vorn : D.hinten);
-    if (fall > 3) return;
+    if (fall > (D.fuss ?? 3)) return;
     // Die Scharte folgt dem Bett ihres Arms den Hang hinab, sonst liefe das Wasser am Fuss gegen Holz.
     let scharte = 0, sohle = 0; const p = D.scharten.length ? arm(x, z) : undefined;
     for (const s of D.scharten) { const g = 1 - weich(s.halb, s.halb + .9, p && p.nord === s.nord ? Math.abs(p.u - p.mitte) : Math.hypot(z - s.ort[1], Math.min(0, x - s.ort[0]))); if (g > scharte) { scharte = g; sohle = s.tiefe; } }
@@ -154,7 +158,7 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
   }
 
   const muendung = (nord: boolean): Ort => { let ort: Ort = nord ? R.bis : R.von; const x = nord ? plan.zulauf.nord : plan.zulauf.sued; for (let z = rahmen[1][0], nah = 9; z < rahmen[1][1]; z += .25) { const p = arm(x, z); if (p && p.nord === nord && Math.abs(p.u) < nah) { nah = Math.abs(p.u); ort = [x, z]; } } return ort; };
-  const einlass = muendung(false), einlassNord = muendung(true);
+  const einlass = plan.einlass ?? muendung(false), einlassNord = plan.einlass ?? muendung(true);
   // Ein Meterraster sagt schnell, wo das Becken überhaupt wirkt; nur dort wird der Boden fein geteilt.
   const nx = Math.ceil(rahmen[0][1] - rahmen[0][0]), nz = Math.ceil(rahmen[1][1] - rahmen[1][0]), naehe = new Float32Array(nx * nz);
   // Mitte und Ecken jeder Zelle: Ein schmaler Bachrand oder ein Ausläufer des Riegels trifft die Mitte allein nicht.
@@ -173,6 +177,8 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
     einlass,
     /** Unter Wasser oder unter dem Riegel: Hier steht nichts mehr, was trockenen Fuss braucht. */
     nimmt: (x: number, z: number) => { if (!umfasst(x, z, 0)) return false; const r = riegel(x, z), h = hoehe(x, z); return innen(x, z) > 0 && h < S - .02 || !!r && r.hoch > grund(x, z) + .05; },
+    /** D1366: Unter dem Riegel. Bei der Flut stehen Bäume im Wasser, aber keiner im verkeilten Holz. */
+    unterRiegel: (x: number, z: number) => { const r = riegel(x, z); return !!r && r.hoch > grund(x, z) + .05; },
     /** Wassertiefe im Becken; `undefined` ausserhalb. */
     tiefe: (x: number, z: number) => (inRahmen(x, z) && innen(x, z) > 0 ? Math.max(0, S - hoehe(x, z)) : undefined),
     /**
@@ -192,7 +198,7 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
   };
 
   /** D1314: Er wühlt den Grund auf. Klar ist nur, was gerade aus den Armen einläuft; über sechs Meter mischt es sich ein. */
-  function trueb(x: number, z: number): number { return Math.min(...[einlass, einlassNord].map(e => weich(.5, 6.5, Math.hypot(x - e[0], z - e[1])))); }
+  function trueb(x: number, z: number): number { return plan.einlass ? 1 : Math.min(...[einlass, einlassNord].map(e => weich(.5, 6.5, Math.hypot(x - e[0], z - e[1])))); }
 
   function drift(x: number, z: number): Ort {
     let vx = .045, vz = -.02;
