@@ -29,7 +29,9 @@ export interface Beckenplan {
   damm: { linie: readonly Ort[]; krone: number; halb: number; vorn: number; hinten: number; /** So viele Meter unter die Krone reicht der Riegel, sonst 3. */ fuss?: number; scharten: readonly { ort: Ort; nord: boolean; halb: number; tiefe: number }[] };
   /** Achse der Rinne; `bank` nennt die Seite der Kiesbank (+1: rechts, von `von` nach `bis` gesehen, −1: links). */
   rinne: { von: Ort; bis: Ort; tiefe: number; sohle: number; hang: number; kante: number; /** Ausschlag in Metern, um den Rinne und Bank quer mäandern. */ welle?: number };
-  bank: { seite: 1 | -1; breit: number; tief: number; flach: number; vor: number; hinter: number };
+  bank: { seite: 1 | -1; breit: number; tief: number; flach: number; vor: number; hinter: number; /** D1368: Die Bank ist eine Anlandung: rundum fällt sie um 1 m auf so viele Meter, statt mit einer Wand zu enden. */ boesch?: number };
+  /** D1368: Die Flut füllt Senken neben dem Bach mit Schlick, bis so viele Meter über den gefallenen Pegel. */
+  schlick?: number;
   /** Kolk neben der Rinne, in dem er sich ganz umdrehen kann; hinter `radius` läuft er über `saum` Meter aus. */
   wende: { ort: Ort; radius: number; tiefe: number; saum: number };
   /** D1315: Hier am trockenen Ufer steht das Fundstück, das sonst mitten auf der Kiesbank stünde. */
@@ -40,6 +42,7 @@ const weich = (a: number, b: number, v: number) => { const t = Math.max(0, Math.
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Weiches Minimum: `k` Meter Ausrundung am Schnitt zweier Flächen. */
 const wmin = (a: number, b: number, k: number) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k * .25; };
+const wmax = (a: number, b: number, k: number) => -wmin(-a, -b, k);
 /** Von der Wasserlinie aus gemessen steigt das Ufer hier im Mittel 1 : 2,5. */
 const UFERNEIGUNG = 2.5;
 /** So weit läuft der Pegel des Arms vor dem Becken auf den Stauspiegel ein. */
@@ -94,16 +97,23 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
   /** Längs und quer zur Rinne; quer positiv zur Kiesbank. */
   const lokal = (x: number, z: number): Ort => [(x - mx) * tx + (z - mz) * tz, ((x - mx) * -tz + (z - mz) * tx) * B.seite];
 
+  /** D1368: Kein Kolk ist ein Kreis. */
+  function unrund(x: number, z: number): number { if (!B.boesch) return 0; const w = Math.atan2(z - W.ort[1], x - W.ort[0]); return .55 * Math.sin(2 * w + .7) + .4 * Math.sin(3 * w - 1) + .22 * Math.sin(7 * w); }
   /** Tiefe von Rinne und Kolk unter dem Spiegel; 0 heisst: hier hat er nicht gewühlt. */
   function rinne(l: number, q: number, x: number, z: number): number {
     const ende = weich(halb - 3.2, halb + .4, Math.abs(l));
     // Zur Bank hin hält ein Saum aus Stämmen und Schlamm die Kante steil, gegenüber läuft der Grund flach aus.
     const quer = q > 0 ? 1 - Math.max(0, Math.min(1, (q - R.sohle) / (R.kante - R.sohle))) : 1 - weich(R.sohle, R.hang, -q);
-    const kolk = Math.min(W.tiefe * (1 - weich(W.radius, W.radius + W.saum, Math.hypot(x - W.ort[0], z - W.ort[1]))), q > 0 ? R.tiefe * quer : R.tiefe);
+    const kolk = Math.min(W.tiefe * (1 - weich(W.radius, W.radius + W.saum, Math.hypot(x - W.ort[0], z - W.ort[1]) + unrund(x, z))), q > 0 ? R.tiefe * quer : R.tiefe);
     return Math.max(kolk, R.tiefe * (1 - ende) * quer * (1 - .05 * Math.sin(l * 1.9) * Math.sin(q * 2.3 + 1)));
   }
   /** Anteil der Kiesbank und ihre Wassertiefe. */
   function bank(l: number, q: number): { anteil: number; tiefe: number } | undefined {
+    if (B.boesch) {
+      const lw = l + .9 * Math.sin(q * .7 + .5) + .4 * Math.sin(q * 1.9), a = -halb - B.hinter, e = halb + B.vor, t = Math.max(0, Math.min(1, (q - R.kante) / B.breit));
+      const fall = Math.hypot(Math.max(0, a - lw, lw - e), Math.max(0, q - R.kante - B.breit)) / B.boesch + Math.max(0, R.kante - q) * R.tiefe / (R.kante - R.sohle);
+      return fall > R.tiefe ? undefined : { anteil: 1, tiefe: mix(B.tief, B.flach, t) + fall + .05 * Math.sin(l * 1.3 + q * .6) * Math.sin(q * 1.1 - l * .5) };
+    }
     const laengs = weich(-halb - B.hinter - 1.6, -halb - B.hinter, l) * (1 - weich(halb + B.vor, halb + B.vor + 1.6, l)), quer = weich(R.kante - .75, R.kante + .05, q) * (1 - weich(R.kante + B.breit, R.kante + B.breit + 1.8, q));
     if (laengs * quer <= 0) return;
     const t = Math.max(0, Math.min(1, (q - R.kante) / B.breit)), kies = .025 * Math.sin(l * 2.7 + q) * Math.sin(q * 3.1 - l * .6);
@@ -115,8 +125,9 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
     let b = alt; const d = innen(x, z);
     if (d > 0) {
       const [l, q0] = lokal(x, z), q = q0 + welle * (Math.sin(l * .85 + .4) + .5 * Math.sin(l * 2.3 + 1.1)), t = rinne(l, q, x, z), k = bank(l, q), sanft = weich(0, 1.5, d);
-      if (k) b = mix(b, S - k.tiefe, k.anteil * sanft);
-      if (t > .02) b = mix(b, wmin(b, S - t, .16), sanft);
+      if (plan.schlick !== undefined && plan.auslauf && !((altTiefe?.(x, z) ?? 0) > .02)) b = mix(b, wmax(b, S - plan.auslauf.tiefe + plan.schlick + .05 * Math.sin(x * .8 + z * .5) * Math.sin(z * .9 - x * .3), .3), sanft);
+      if (k) b = B.boesch ? mix(b, wmax(b, S - k.tiefe, .5), sanft) : mix(b, S - k.tiefe, k.anteil * sanft);
+      if (t > .02) b = mix(b, wmin(b, S - t, B.boesch ? .5 : .16), sanft);
     }
     const r = riegel(x, z);
     return r && r.hoch > b ? r.hoch : b;

@@ -18,6 +18,12 @@ test('Der Talboden steht unter Wasser, nicht nur das Bachbett', () => {
   assert(flaeche > 5000, `${flaeche} m² Wasser`); assert(wiese > 3000, `${wiese} m² bis Hüfthöhe`);
 });
 
+test('D1368: Nach dem Auslaufen steht an der Flanke eine Böschung, keine Wand, und neben dem Bach bleibt keine abgeschnittene Pfütze', () => {
+  let steil = 0; for (let x = 1066; x < 1083; x += .25) for (let z = 862; z < 882; z += .25) { const h = boden(x, z), p = S - Math.min(plan.auslauf!.tiefe, becken.senkbar(x, z)); if (h > p && Math.hypot(boden(x + .25, z) - h, boden(x, z + .25) - h) / .25 > Math.tan(70 * Math.PI / 180)) steil++; }
+  assert(steil / 16 < 1, `${steil / 16} m² steiler als 70 Grad`);
+  for (const [x, z] of [[1060, 870], [1064, 869]]) assert(boden(x, z) > S - plan.auslauf!.tiefe, `Pfütze bei ${x}/${z}`);
+});
+
 test('Der Flussvater schwimmt und steckt als Pfropf vor dem Riegel', () => {
   for (let z = -6; z <= 2; z++) for (const x of [-1.2, 0, 1.2]) { const [a, b] = am(x, z); assert(S - boden(a, b) > TIEFGANG.gross.auflage - TIEFGANG.gross.schwimmt + .2, `${x}/${z}: ${(S - boden(a, b)).toFixed(2)} m`); }
   assert(Math.abs(wehrhoehe(boden(lager.x, lager.z), S, TIEFGANG.gross) - S - TIEFGANG.gross.schwimmt) < 1e-9);

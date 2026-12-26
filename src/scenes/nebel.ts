@@ -57,6 +57,11 @@ const FLUTORT = /* glsl */ `
  * D1367: Was im Becken steht, trägt den Pegel als Rand: Stamm, Stein, Gras und Boden in gleicher Höhe. Dicht über dem Wasser ist alles nass,
  * eine Handbreit höher sitzt die dunkle Schmutzlinie vom höchsten Stand. Fällt das Wasser, bleibt darunter der Schlamm stehen.
  */
+const FLUTWOLKE = /* glsl */ `
+  float flutStreu( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+  float flutWolke( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f );
+    return mix( mix( flutStreu( i ), flutStreu( i + vec2( 1., 0. ) ), f.x ), mix( flutStreu( i + vec2( 0., 1. ) ), flutStreu( i + vec2( 1., 1. ) ), f.x ), f.y ); }
+`;
 const FLUTRAND = /* glsl */ `
   if ( vFlut.z > .5 && flutPegel[0] > 0. && vFlut.x > 915. && vFlut.x < 1088. && vFlut.y > 800. && vFlut.y < 990. ) {
     float flutHoch = vNebelWeltY - flutPegel[0];
@@ -64,7 +69,11 @@ const FLUTRAND = /* glsl */ `
       float flutKante = .21 + .05 * sin( vFlut.x * 1.7 + vFlut.y * .9 ) + .035 * sin( vFlut.x * 5.3 - vFlut.y * 4.1 ), flutKorn = .5 + .25 * sin( vFlut.x * 11. + vNebelWeltY * 17. ) + .25 * sin( vFlut.y * 13. - vNebelWeltY * 9. );
       float flutSchmutz = 1. - smoothstep( flutKante - .07, flutKante, flutHoch ), flutNass = 1. - smoothstep( .05, .15, flutHoch + flutPegel[1] );
       float flutLinie = flutSchmutz * smoothstep( flutKante - .17, flutKante - .06, flutHoch ), flutTon = dot( gl_FragColor.rgb, vec3( .3, .59, .11 ) );
-      gl_FragColor.rgb = mix( gl_FragColor.rgb, flutTon * vec3( 1.16, .95, .66 ), flutSchmutz * ( .55 + .25 * flutKorn ) );
+      // D1368: Frischer Schlick ist dunkel und nass, zuerst trocknen die Buckel.
+      float flutFrei = smoothstep( .2, 1.2, flutPegel[1] ) * ( 1. - smoothstep( -.7, .05, flutHoch ) ), flutFleck = 0.;
+      if ( flutFrei > 0. ) flutFleck = flutWolke( vFlut.xy * .37 ) * .55 + flutWolke( vFlut.xy * 1.6 ) * .3 + flutWolke( vFlut.xy * 7.3 ) * .15;
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, flutTon * mix( vec3( 1.16, .95, .66 ), vec3( 1.20, .92, .62 ), flutFrei ), flutSchmutz * mix( .55 + .25 * flutKorn, .86, flutFrei ) );
+      gl_FragColor.rgb *= 1. - flutFrei * mix( .53, .16, smoothstep( .38, .66, flutFleck ) );
       gl_FragColor.rgb *= 1. - .26 * flutNass - .30 * flutLinie * ( 1. - flutNass );
     }
   }
@@ -93,7 +102,7 @@ ${FLUT_AN ? FLUTORT : ''}#endif
 #ifdef USE_FOG
   uniform vec3 fogColor;
   varying float vFogDepth;
-  varying float vNebelWeltY;${FLUT_AN ? '\n  varying vec3 vFlut;\n  uniform float flutPegel[2];' : ''}
+  varying float vNebelWeltY;${FLUT_AN ? '\n  varying vec3 vFlut;\n  uniform float flutPegel[2];\n' + FLUTWOLKE : ''}
   #ifdef FOG_EXP2
     uniform float fogDensity;
   #else

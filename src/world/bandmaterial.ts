@@ -413,8 +413,9 @@ float wehrAnteil(vec3 p) {
     ufer = smoothstep(.005,.31,dicke);
     diffuseColor.rgb = mix(vec3(.069,.065,.044),vec3(.014,.045,.041),smoothstep(.07,.82,dicke));
     ${STAUBECKEN_AN ? `// D1314: Aufgewühlter Schluff streut graugrün zurück, der Grund verschwindet nach gut einem halben Meter. In Schlieren zieht klareres Wasser durch.
+    ${FLUT_AN ? '// D1368: Läuft das Wasser wieder, setzt sich der Schlamm: dunkler, klarer, nicht mehr lehmgelb.\n    float flutKlar = smoothstep(.3,1.,flutPegel[1]/2.9); trueb *= 1.-.12*flutKlar;' : ''}
     trueb *= .78 + .44 * bandRauschen(vWasserPos.xz * .55 + gewaesser.xy * zeit * .3);
-    diffuseColor.rgb = mix(diffuseColor.rgb,${FLUT_AN ? 'mix(vec3(.060,.046,.027),vec3(.034,.027,.017),smoothstep(.2,1.8,dicke))' : 'vec3(.078,.098,.084)'},clamp(trueb,0.,1.)*smoothstep(.0,.26,dicke));` : ''}
+    diffuseColor.rgb = mix(diffuseColor.rgb,${FLUT_AN ? 'mix(mix(vec3(.060,.046,.027),vec3(.034,.027,.017),smoothstep(.2,1.8,dicke)),mix(vec3(.036,.031,.021),vec3(.022,.021,.014),smoothstep(.1,.9,dicke)),flutKlar)' : 'vec3(.078,.098,.084)'},clamp(trueb,0.,1.)*smoothstep(.0,.26,dicke));` : ''}
   }
   diffuseColor.rgb *= mix(vec3(1.0),vec3(1.65,.83,.50),gewaesser.w);
   // Huminsäuren tönen den unteren Durchblick. Am flachen Rand scheint der Torf durch.
@@ -432,7 +433,8 @@ float wehrAnteil(vec3 p) {
     float faden = smoothstep(.72,.94,zieht)*smoothstep(.40,.68,flocken)*.50;
     vec2 dreh = wp + .5*vec2(sin(wp.y*.9+zeit*.11),cos(wp.x*.8-zeit*.09));
     float placken = flutRauschen(dreh*.62)*.52 + flutRauschen(dreh*2.1)*.28 + flutRauschen(dreh*9.)*.20;
-    float flutschaum = max(faden, smoothstep(.78-.50*stau,.90-.42*stau,placken)*smoothstep(.02,.30,stau)*(.50+.50*mix(.5,flutRauschen(wp*47.),nahsicht))*.80)*smoothstep(.01,.12,dicke);
+    float flutRuhe = 1.-.8*smoothstep(.3,1.,flutPegel[1]/2.9);
+    float flutschaum = flutRuhe*max(faden, smoothstep(.78-.50*stau,.90-.42*stau,placken)*smoothstep(.02,.30,stau)*(.50+.50*mix(.5,flutRauschen(wp*47.),nahsicht))*.80)*smoothstep(.01,.12,dicke);
     diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.165,.138,.098)*(.85+.3*flutRauschen(wp*2.3)),flutschaum*.85);
     // Laub und Rindenstücke, fingerlang; einzeln in den Schlieren, dicht im Schaum.
     float blatt = flutRauschen(mix(mit,wp,step(.3,stau))*vec2(43.,25.)), dichte = max(.55*smoothstep(.58,.82,zieht), smoothstep(.25,.85,stau)*smoothstep(.35,.62,placken));
