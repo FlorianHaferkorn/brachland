@@ -195,7 +195,8 @@ import { useNahfigur } from './nahfigur.js';
 import { STEIGUNG_MAX, wandVoraus } from '../spieler/klettern.js';
 import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
 import { DECKUNGSCLIP, VIDEO_HELD } from '../spieler/videoclips.js';
-import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
+import { haltungFuer, KOERPER_AN, MIT_MASS } from '../spieler/koerpermass.js';
+import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, bereiteSkelett, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
@@ -2984,8 +2985,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   const hg = BEWOHNER_ALT ? null : bewohnerWahl(figur, blick, farben, ortId);
   const g1 = useGLTF(hg ? bewohnerPfad(hg) : `/figuren/${figur}.glb`);
   const g2 = useGLTF(hg ? HELD_CLIPS : `/figuren/${figur}.glb`);
-  const scene = useMemo(() => (hg ? klonSkelett(g1.scene) : g1.scene), [g1.scene, !!hg]);
-  const animations = useMemo(() => hg ? bewohnerClips(g2.animations, g1.animations) : g1.animations, [g1.animations, g2.animations, !!hg]);
+  const scene = useMemo(() => (hg ? bereiteSkelett(klonSkelett(g1.scene), hg.koerper) : g1.scene), [g1.scene, !!hg]);
+  const animations = useMemo(() => hg ? bewohnerClips(haltungFuer(g2.animations, scene, hg.koerper), g1.animations) : g1.animations, [g1.animations, g2.animations, !!hg]);
   const { material, setzeRollen } = useMemo(() => baueWindMaterial({
     amplitude: 0, randFarbe: new THREE.Color(0), randStaerke: 0,
   }), []);
@@ -5714,8 +5715,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   // `?figur=alt` zeigt die alte Wanderin zum Vergleich.
   const wahl = useHeldWahl();
   const held = !!wahl && !ALTE_FIGUR;
-  const { scene, animations: eigeneClips } = useGLTF(held ? gestaltPfad(wahl!) : '/figuren/wanderin.glb');
-  const heldClips = nutzeVideoclips(useGLTF(held ? HELD_CLIPS : '/figuren/wanderin.glb').animations, VIDEO_HELD);
+  const { scene: vorlage, animations: eigeneClips } = useGLTF(held ? gestaltPfad(wahl!) : '/figuren/wanderin.glb');
+  const scene = useMemo(() => held ? bereiteSkelett(vorlage, wahl!.koerper) : vorlage, [held, vorlage, wahl?.koerper]);
+  const heldBank = nutzeVideoclips(useGLTF(held ? HELD_CLIPS : '/figuren/wanderin.glb').animations, VIDEO_HELD);
+  const heldClips = useMemo(() => held ? haltungFuer(heldBank, scene, wahl!.koerper) : heldBank, [held, heldBank, scene, wahl?.koerper]); // D1400
   const animations = held ? heldClips : eigeneClips;
   const trage = useMemo(() => (held ? baueTragehaltung(scene, heldClips, 'l') : null), [held, scene, heldClips]);
   const alteWaffenClips = useWaffenClips();
@@ -5996,7 +5999,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D1320/D1323: feine Waffen (`?waffenfein=0` schaltet sie ab), eigene Datei je Stufe — nach den einfachen Modellen, deren Sichtbarkeit sie übernehmen.
     if (!waffenGeladen) return undefined;
     const axt = { hand: held ? 0 : AXT_URSPRUNG_VOR_D429, koerper: AXT_URSPRUNG_VOR_D429 };
-    const eigene = held && GRIFF_AN ? (['klinge', 'axt', 'speer'] as const).flatMap(a => baueGriff(scene, waffen[a], a, griffgestalt(gestaltPfad(wahl!))) ?? []) : [];
+    const eigene = held && GRIFF_AN ? (['klinge', 'axt', 'speer'] as const).flatMap(a => baueGriff(scene, waffen[a], a, griffgestalt(gestaltPfad(wahl!)) + (KOERPER_AN ? MIT_MASS : '')) ?? []) : [];
     griffe.current = eigene;
     const weg = (['klinge', 'axt', 'speer'] as const).map(a => legeFein(a, waffenStufen?.[a] ?? 0, waffen[a], waffen.ruecken[a], a === 'axt' ? axt : undefined));
     return () => { griffe.current = []; for (const g of eigene) g.weg(); for (const w of weg) w(); };

@@ -35,6 +35,14 @@ for (const s of ['r', 'l'] as const) {
   const zahl = neu.m.skeleton.bones.length; drehtMit(neu.g); pruefe(`${s}: zweiter Aufruf ändert nichts`, neu.m.skeleton.bones.length === zahl && zahl === 4);
   const klon = clone(neu.g); klon.updateMatrixWorld(true); pruefe(`${s}: Klon folgt seiner eigenen Hand`, (klon.getObjectByName(`unterarm_ende_${s}`) as Drallknochen).hand === `hand_${s}`);
 }
+// Alle Kopien teilen sich das Netz: Ist eine umgebaut, braucht die nächste ihre Knochen vor dem ersten Bild (D1400). Jede Stelle, die kopiert, ruft deshalb gleich `bereiteSkelett`.
+{
+  const { readFileSync } = await import('node:fs');
+  for (const datei of ['src/ui/Stube.tsx', 'src/ui/HeldEditor.tsx', 'src/scenes/RegionsSzene.tsx']) {
+    const zeilen = readFileSync(datei, 'utf8').split('\n').filter(z => /klonSkelett\((?!v\.)/.test(z));
+    pruefe(`${datei}: Kopie bekommt ihre Knochen sofort`, zeilen.length > 0 && zeilen.every(z => z.includes('bereiteSkelett(')));
+  }
+}
 pruefe('Anteile ergeben immer 1', [-1, 0, 0.1, 0.3, 0.5, 0.8, 1, 2].every(s => Math.abs(anteile(s).reduce((a, b) => a + b, 0) - 1) < 1e-9));
 console.log(`${gut} bestanden, ${schlecht} fehlgeschlagen`);
 if (schlecht) process.exit(1);

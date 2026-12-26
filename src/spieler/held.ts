@@ -10,6 +10,7 @@
  * Vorgabe für den Körper — umstellen darf man ihn trotzdem.
  */
 import { drehtMit } from './unterarm.js';
+import { KOERPER_AN, menschlicheMasse } from './koerpermass.js';
 import { faerbeOberteil, lagenShader } from './lagenstoff.js';
 import { webShader } from './webstoff.js';
 import * as THREE from 'three';
@@ -48,6 +49,8 @@ export const HAARNAMEN: Record<Haar, string> = {
   Buzzed: 'kurz geschoren', BuzzedFemale: 'kurz, weich', SimpleParted: 'gescheitelt', Long: 'lang',
   Buns: 'hochgesteckt', Kahl: 'kahl',
 };
+/** D1355: Der feine Kopf trägt unter `Long` das zurückgebundene Haar mit Knoten, kein offenes langes. */
+export const haarname = (h: Haar, w: Pick<HeldWahl, 'koerper' | 'kleid'>): string => h === 'Long' && gestaltPfad(w).endsWith('-fein.glb') ? 'zurückgebunden' : HAARNAMEN[h];
 export const KLEIDNAMEN: Record<Kleid, string> = { waldlaeufer: 'Waldläufer', bauer: 'Landvolk' };
 export const HAARFARBEN = ['#2a1d15', '#4a3020', '#7a5230', '#a8763f', '#c9a36a', '#8a8580', '#6b2a1c', '#423325'];
 
@@ -67,6 +70,11 @@ const FEINE_BEWOHNER: Partial<Record<string, { figur: string; datei: string; hau
   'dorf-bursche': { figur: 'bursche', datei: 'm-bursche', haut: .28, haarfarbe: '#625644' },
   'dorf-wirt': { figur: 'wirt', datei: 'm-wirt', haut: .28, haarfarbe: '#5e5146' },
   'dorf-alte': { figur: 'alte', datei: 'w-alte', haut: .28, haarfarbe: '#857f76' },
+  // D1353, D1354: Förster und Schmiedin, nur mit `?dorfneu=1`, bis sie abgenommen sind.
+  ...(typeof location !== 'undefined' && new URLSearchParams(location.search).get('dorfneu') === '1' ? {
+    'dorf-foerster': { figur: 'foerster', datei: 'm-foerster', haut: .28, haarfarbe: '#a8a294' },
+    'dorf-schmied': { figur: 'werkfrau', datei: 'w-schmiedin', haut: .28, haarfarbe: '#35302c' },
+  } : {}),
 };
 /**
  * Bewohner als leichte Gestalt (D176): Körper und Kleid je Figur, Haar und Hautton aus einer Saat
@@ -624,13 +632,24 @@ export function nutzeSchattenhuelle(obj: THREE.Object3D, ebene: number): boolean
   return true;
 }
 
+/**
+ * Menschliche Maße (D1400) und Zwischenknochen im Unterarm (D1351, sie messen am neuen Unterarm). Beides ändert die Netze, und die teilen sich alle Kopien
+ * einer Figur. Eine neue Kopie braucht es deshalb sofort, nicht erst im Effekt nach dem ersten Bild: Sonst zeigen ihre Ecken auf Knochen, die sie noch nicht hat,
+ * und das Bild bricht ab („reading 'matrixWorld'“, beim Öffnen des Ortsfensters). Mehrfach aufgerufen geschieht nichts.
+ */
+export function bereiteSkelett<T extends THREE.Object3D>(obj: T, koerper: HeldWahl['koerper']): T {
+  if (KOERPER_AN) menschlicheMasse(obj, koerper);
+  if (UNTERARM_DREHT) drehtMit(obj);
+  return obj;
+}
+
 /** Das Gesichtsdetail liegt vor dem Zusammenlegen der Knochenpaletten.
  * Die reine Wahl lässt die Bindepose der Vorlage unverändert. */
 export function legeGestaltAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: boolean | 'oberflaeche' = false): void {
   obj.traverse(o => {
     if (o instanceof THREE.SkinnedMesh && /^Eyebrows(?:_\d+)?$/.test(o.name)) o.geometry = schmalereBrauen(o.geometry);
   });
-  if (UNTERARM_DREHT) drehtMit(obj); // vor dem Zusammenlegen der Skelette
+  bereiteSkelett(obj, w.koerper); // vor dem Zusammenlegen der Skelette
   legeWahlAn(obj, w, mitKleiderdetail);
 }
 /** D1351: `?unterarm=0` zeigt den starren Unterarm zum Vergleich. */

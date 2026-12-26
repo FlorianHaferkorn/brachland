@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { HELD_STRAEHNEN, straehnenVerstoesse } from '../tools/figurentor.js';
-import { legeGestaltAn, STANDARD_HELD } from '../src/spieler/held.js';
+import { bewohnerNahPfad, bewohnerWahl, legeGestaltAn, STANDARD_HELD } from '../src/spieler/held.js';
 import { baueStraehnen, duenneKarten, strangausschnitt, straehnenAnteil, STRAEHNEN_DATEI, straehnenGewaehlt, type Strangstufe } from '../src/spieler/straehnen.js';
 import { teileWimpern } from '../src/spieler/wimpern.js';
 
@@ -15,7 +15,7 @@ const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 lader.register(parser => { parser.loadTextureImage = async () => new THREE.Texture(); return { name: 'Netzprobe' }; });
 
 for (const [name, pfad] of Object.entries(STRAEHNEN_DATEI).map(([n, d]) => [n, d.datei] as const)) {
-  const datei = pfad.split('/').pop()!, grenze = HELD_STRAEHNEN.get(datei)!, wahl = name === 'w-magd' ? { ...STANDARD_HELD, eigen: 'w-magd' } : name === 'm-waldlaeufer' ? { ...STANDARD_HELD, geschlecht: 'm' as const, koerper: 'm' as const } : STANDARD_HELD;
+  const datei = pfad.split('/').pop()!, grenze = HELD_STRAEHNEN.get(datei)!, wahl = name === 'w-magd' || name === 'w-schmiedin' ? { ...STANDARD_HELD, eigen: name } : name === 'm-waldlaeufer' ? { ...STANDARD_HELD, geschlecht: 'm' as const, koerper: 'm' as const } : STANDARD_HELD;
   assert(grenze, datei + ' ohne Grenze'); assert.equal(grenze.figur, name + '-fein.glb');
   const g = baueStraehnen(lies(pfad)), p = g.getAttribute('position'), index = g.index!, stufen = g.userData.stufen as Strangstufe[], dreiecke = stufen[0]!.zahl / 3;
   for (let i = 0; i < index.count; i++) assert(index.getX(i) < p.count);
@@ -52,4 +52,5 @@ for (const [name, pfad] of Object.entries(STRAEHNEN_DATEI).map(([n, d]) => [n, d
 }
 assert.equal(straehnenVerstoesse('w-waldlaeufer-straehnen.bin', 1100, 2660).length, 1); assert.equal(straehnenVerstoesse('w-alte-straehnen.bin', 1, 1).length, 1, 'andere Figuren sind nicht freigegeben');
 
+assert.equal(bewohnerNahPfad(bewohnerWahl('foerster', 0, undefined, 'dorf-foerster')), null, 'D1353: ohne `?dorfneu=1` kein neuer Förster'); assert.equal(bewohnerNahPfad(bewohnerWahl('werkfrau', 0, undefined, 'dorf-schmied')), null, 'D1354: ohne `?dorfneu=1` keine neue Schmiedin');
 assert.equal(straehnenAnteil(.5), 1); assert.equal(straehnenAnteil(100), .12); assert(straehnenAnteil(4) < straehnenAnteil(2)); assert.equal(straehnenAnteil(1.25), 1, 'im Gespräch alle Strähnen');

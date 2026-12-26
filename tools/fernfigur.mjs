@@ -38,7 +38,7 @@ function hautton(f) {
  * D1342: dunkle Stoffe und Kleiderfarbe wie im Schattierer von `src/spieler/lagenstoff.ts` (dieselben Zahlen, `tests/bewohnerfein.test.ts` vergleicht sie). Das Fernmodell hat keinen eigenen
  * Schattierer: Der Zuschlag aufs Umgebungslicht steckt deshalb zur Hälfte in der Farbe, das entspricht halb Sonne, halb Himmel.
  */
-const STOFFLICHT = { boden: .026, himmel: .55, dunkel: .035, hell: .13 }, OBERTEIL = Object.entries({ magd: [0, 1], alte: [0, 1], bursche: [0], wirt: [0] }).find(([n]) => ein.includes(n))?.[1] ?? [];
+const STOFFLICHT = { boden: .026, himmel: .55, dunkel: .035, hell: .13 }, OBERTEIL = Object.entries({ magd: [0, 1], alte: [0, 1], bursche: [0], wirt: [0], foerster: [3], schmiedin: [0] }).find(([n]) => ein.includes(n))?.[1] ?? [];
 function stoffton(f, lage) {
   let m = Math.max(hell(f), .0005), aus = f;
   if (kleidfarbe && OBERTEIL.includes(lage)) { const k = farbe(kleidfarbe), w = hell(k), heller = klemme((w / m) ** .35, .7, 1.4); aus = f.map((v, i) => v * (.3 + .7 * klemme(k[i] * (m / w) / Math.max(v, .0005), .3, 3)) * heller); m = hell(aus); }
@@ -52,7 +52,7 @@ const proben = [];
 /** Netz der Kleidung: Magd `Magd_Kleid_Feet`, die übrigen Bewohner tragen dieselbe Endung (D929). */
 const KLEID = wurzel.listNodes().find(n => n.getMesh() && /_Feet$/.test(n.getName()))?.getName(); assert(KLEID, 'Kein Kleidernetz'); const MAGD = /magd/.test(ein);
 /** Bewohner (D929): Haarton nah gegen fern im Browserbild gemessen, Kartenhaar verschattet sich selbst; `aussen` = Stofflagen, die 3 mm vorrücken, damit beim Vereinfachen nichts durchsticht. */
-const FERNART = Object.entries({ bursche: { haar: .62, aussen: [4] }, wirt: { haar: .78, aussen: [3, 4] }, alte: { haar: 1.1, aussen: [0, 1] } }).find(([n]) => ein.includes(n))?.[1] ?? { haar: 1, aussen: [] };
+const FERNART = Object.entries({ bursche: { haar: .62, aussen: [4] }, wirt: { haar: .78, aussen: [3, 4] }, alte: { haar: 1.1, aussen: [0, 1] }, foerster: { haar: .78, aussen: [3, 4] }, schmiedin: { haar: 1, aussen: [2] } }).find(([n]) => ein.includes(n))?.[1] ?? { haar: 1, aussen: [] };
 for (const name of ['Kopf', 'Haar_Long', KLEID]) {
   let p = knoten(name).getMesh().listPrimitives()[0], a = s => p.getAttribute(s), pos = a('POSITION').getArray(), nor = a('NORMAL').getArray(), uv = a('TEXCOORD_0').getArray(), far = a('COLOR_0'), lage = a('_LAGE')?.getArray(), idx = p.getIndices().getArray(), t = p.getMaterial().getBaseColorTexture();
   if (name === 'Haar_Long') { let hoch = 0; for (let i = 1; i < pos.length; i += 3) hoch = Math.max(hoch, pos[i]); const braue = i => Math.abs(pos[3 * i]) < .06 && pos[3 * i + 2] < -.05 && pos[3 * i + 1] < hoch - .085, neu = []; for (let i = 0; i < idx.length; i += 3) if (!braue(idx[i])) neu.push(idx[i], idx[i + 1], idx[i + 2]); if (neu.length < idx.length) { console.log('Ohne Brauenhaare', (idx.length - neu.length) / 3); idx = Uint32Array.from(neu); p.getIndices().setArray(idx); } } // Die Braue zeichnet in der Ferne das Kopfbild; Karten wurden dort zu Lappen über den Augen (D1227).

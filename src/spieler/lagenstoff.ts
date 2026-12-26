@@ -48,7 +48,7 @@ export const lagenbilder = (mat: THREE.Material): readonly THREE.DataArrayTextur
  */
 export const STOFFLICHT = { boden: .026, himmel: .55, dunkel: .035, hell: .13 } as const;
 /** Lagen des Oberteils je Modell: Nur sie nehmen die gewählte Kleiderfarbe an. Reihenfolge der Lagen siehe `tools/heldfein.mjs`. */
-export const OBERTEIL: Readonly<Record<string, readonly number[]>> = { 'w-waldlaeufer': [0], 'm-waldlaeufer': [0], 'w-magd': [0, 1], 'w-alte': [0, 1], 'm-bursche': [0], 'm-wirt': [0] };
+export const OBERTEIL: Readonly<Record<string, readonly number[]>> = { 'w-waldlaeufer': [0], 'm-waldlaeufer': [0], 'w-magd': [0, 1], 'w-alte': [0, 1], 'm-bursche': [0], 'm-wirt': [0], 'm-foerster': [3], 'w-schmiedin': [0] };
 interface Stoffwerte { uKleidton: { value: THREE.Vector4 }; uOberteil: { value: number }; uStofflicht: { value: THREE.Vector4 } }
 const stoffwerte = (mat: THREE.Material): Stoffwerte => (mat.userData.stoffwerte ??= { uKleidton: { value: new THREE.Vector4(1, 1, 1, 0) }, uOberteil: { value: 0 }, uStofflicht: { value: new THREE.Vector4(STOFFLICHT.boden, STOFFLICHT.himmel, STOFFLICHT.dunkel, STOFFLICHT.hell) } }) as Stoffwerte;
 /** Gewählte Kleiderfarbe auf die Lagen des Oberteils legen, ohne Angabe bleibt der Stoff der Vorlage. */

@@ -32,6 +32,8 @@ STOFF = {
     'weste': dict(masse=.50, zug=28, druck=14, scher=10, bieg=24, reib=10, abstand=.005, luft=.1),
     'rock': dict(masse=.38, zug=20, druck=12, scher=8, bieg=3.5, reib=9, abstand=.005, luft=.1),
     'strickjacke': dict(masse=.42, zug=15, druck=10, scher=5, bieg=3, reib=14, abstand=.005, luft=.3),
+    # D1354: Rindsleder, rund 2 mm: schwer und steif, wirft nur grosse Wellen.
+    'lederschuerze': dict(masse=1.1, zug=40, druck=30, scher=20, bieg=90, reib=10, abstand=.006, luft=.1),
     'schuerze': dict(masse=.30, zug=20, druck=14, scher=9, bieg=.9, reib=9, abstand=.005),
 }
 

@@ -10,6 +10,9 @@ const MITTE = .02, winkel = p => Math.atan2(p[0], -(p[2] - MITTE)), radius = p =
 export const BEWOHNER = {
   bursche: { skelett: 'public/figuren/held/m-bauer.glb', koerper: koerperform(0, 0, 'male'), baue: t => { const hose = beinkleid(t), hemd = oberteil(t, { aermel: t.mass.elle + .035, luft: .017, bauschen: 1.07 }); return { hemd, hose }; } },
   wirt: { skelett: 'public/figuren/held/m-bauer.glb', koerper: koerperform(.48, .6, 'male'), baue: t => { const hose = beinkleid(t), hemd = oberteil(t, { aermel: t.mass.hand - .012, luft: .014, bauschen: 1.05 }); return { hemd, weste: weste(t), hose }; } },
+  // D1353: Der Förster ist schlank, Hemd und Weste fallen lockerer als beim Wirt. D1354: Die Schmiedin hat die kräftige Muskelform, Ärmel bis unter den Ellbogen.
+  foerster: { skelett: 'public/figuren/held/m-bauer.glb', koerper: koerperform(.5, 0, 'male'), baue: t => { const hose = beinkleid(t), hemd = oberteil(t, { aermel: t.mass.hand - .012, luft: .017, bauschen: 1.06 }); return { hemd, weste: weste(t), hose }; } },
+  schmiedin: { skelett: 'public/figuren/held/w-bauer.glb', senken: .84, koerper: koerperform(.3, .15, 'female', .55), baue: t => { const hose = beinkleid(t), hemd = oberteil(t, { aermel: t.mass.elle + .04, luft: .016, bauschen: 1.06 }); return { hemd, hose, lederschuerze: lederschuerze(t, [...hemd.start, ...hose.start]) }; } },
   alte: { skelett: 'public/figuren/held/w-bauer.glb', senken: .84, koerper: koerperform(.78, .05), baue: t => ({ rock: rock(t), strickjacke: oberteil(t, { aermel: t.mass.hand + .004, luft: .02, offen: .05, saum: .85, bauschen: 1.03, hals: .012, unterlage: .012 }) }) },
 };
 /** Masse aus dem Skelett: Armhöhe und Tiefe, Ellenbogen und Handgelenk (Abstand zur Mitte), Hüftgelenk, Halsansatz, Bund der Hose. */
@@ -108,6 +111,23 @@ export function beinkleid(t, { hem = .115, weite = .079, lang = 1.05 } = {}) {
   // Innenbein: glatt gezogen, ohne über die Mitte zu treten. Sonst schiebt sich der Stoff dort zu Zacken zusammen.
   for (let r = 0; r < 26; r++) { const alt = start.map(p => [...p]); start.forEach((p, i) => { const w = .5 * stufe(.075, .03, Math.abs(P[i][0])) * stufe(.52, .62, P[i][1]) * stufe(.93, .88, P[i][1]); if (w < .01) return; const s = Math.sign(P[i][0]) || 1; let q = p.map((v, k) => v + w * (N[i].reduce((x, j) => x + alt[j][k], 0) / N[i].length - v)); const [d, c] = nah(q, 1)[0], h = q.reduce((x, v, k) => x + (v - t.P[c][k]) * t.N[c][k], 0); if (d < .03 && h < .006) q = q.map((v, k) => v + t.N[c][k] * (.006 - h)); q[0] = Math.abs(P[i][0]) > 2e-3 ? s * Math.max(.004, s * q[0]) : 0; start[i] = q; const y = m.huefte + (q[1] - m.huefte) * lang; schnitt[i] = [q[0] * 1.04, y, MITTE + (q[2] - MITTE) * 1.04]; }); }
   const karte = F.map(q => { const c = flaechenmitte(q, start), s = Math.sign(c[0]) || 1, bein = c[1] < schritt, w = q.map(i => { const [ax, az] = mitte(start[i][1]); return bein ? Math.atan2(start[i][0] - s * ax, -(start[i][2] - az)) : winkel(start[i]); }), a = w[0]; return q.map((i, j) => { let d = w[j]; if (d - a > Math.PI) d -= 2 * Math.PI; if (a - d > Math.PI) d += 2 * Math.PI; return bein ? [4 + s + d * .085, start[i][1]] : [d * .165, start[i][1]]; }); });
+  return { F, start, schnitt, halt, G, karte };
+}
+
+/** D1354: Lederschürze der Schmiedin. Steifes Leder hängt vom Latz gerade herab, liegt um die Hüfte bis an die Seiten und ist hinten offen. `unter` = was darunter liegt. */
+export const SCHURZ = { masche: .0125, halb: 25, latz: 10, hoch: 22, lang: 52, taille: 1.055 };
+export function lederschuerze(t, unter) {
+  const { masche: E, halb: HB, latz: LA, hoch: HO, lang: LG, taille: Y0 } = SCHURZ, m = t.mass, L = [...unter, ...t.P].filter(p => Math.abs(p[0]) < (p[1] > m.arm.y - .2 ? .15 : .27)), nah = raster(t.P), kreis = new Map();
+  const huelle = (y, w) => { const s = Math.round(y / .0125); if (!kreis.has(s)) kreis.set(s, spannweite(L.filter(p => Math.abs(p[1] - s * .0125) < .02))); return kreis.get(s)(s * .0125, w); };
+  const weit = [0]; for (let i = 1; i <= HB; i++) weit.push(weit[i - 1] + E / (huelle(Y0, weit[i - 1]) + .012)); const w = i => Math.sign(i) * weit[Math.abs(i)], nr = new Map(), start = [], schnitt = [], halt = [], G = [], F = [], karte = [], da = (i, j) => j <= 0 || Math.abs(i) <= LA + Math.max(0, 3 - j) * 2;
+  const lege = (i, j, r, y, x, h) => { nr.set(i + ',' + j, start.length); const p = am(w(i), r, y); start.push(p); schnitt.push([x, y, -.5]); halt.push(h); G.push(y > m.huefte + .06 ? gewichte(nah(p, 8), t.G) : haengegewichte(p, m, gewichte(nah(p, 8), t.G), .8)); };
+  let r0 = Array.from({ length: 2 * HB + 1 }, () => 0);
+  for (let j = 0; j >= -LG; j--) { const y = Y0 + j * E; r0 = r0.map((r, k) => Math.max(r + .0005, y > m.huefte - .36 ? huelle(y, w(k - HB)) + .009 + .012 * stufe(0, -10, j) : 0)); for (let n = 0; n < 3; n++) r0 = r0.map((r, k) => Math.max(r, ((r0[k - 1] ?? r) + 2 * r + (r0[k + 1] ?? r)) / 4)); let x = 0; const X = [0]; for (let i = 1; i <= HB; i++) X.push(x += (w(i) - w(i - 1)) * (r0[HB + i] + r0[HB - i] + r0[HB + i - 1] + r0[HB - i + 1]) / 4); r0.forEach((r, k) => lege(k - HB, j, r, y, Math.sign(k - HB) * X[Math.abs(k - HB)] * 1.02, j ? (j > -4 ? .3 : .1) : 1)); }
+  // Latz: von oben nach unten gespannt wie ein Brett, er liegt nur an der Brust an.
+  for (let i = -LA - 6; i <= LA + 6; i++) { const H = []; for (let j = 0; j <= HO; j++) { const p = [j, huelle(Y0 + j * E, w(i)) + .011]; while (H.length > 1) { const [a, b] = H.slice(-2); if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0) H.pop(); else break; } H.push(p); }
+    for (let j = 1, h = 0; j <= HO; j++) { while (H[h + 1] && H[h + 1][0] < j) h++; if (!da(i, j)) continue; const a = H[h], b = H[h + 1] ?? a, r = a[1] + (b[1] - a[1]) * (j - a[0]) / (b[0] - a[0] || 1); lege(i, j, r, Y0 + j * E, i * E * 1.01, j === HO ? 1 : .34); } }
+  for (let j = -LG; j < HO; j++) for (let i = -HB; i < HB; i++) { const q = [[i, j + 1], [i, j], [i + 1, j], [i + 1, j + 1]]; if (!q.every(e => da(...e) && nr.has(e.join()))) continue; const e = q.map(k => nr.get(k.join())); F.push(e); karte.push(e.map(k => [schnitt[k][0], start[k][1]])); }
+  { const v = F[Math.floor(F.length / 2)].map(i => start[i]), a = v[1].map((c, k) => c - v[0][k]), b = v[2].map((c, k) => c - v[0][k]); if ((a[0] * b[1] - a[1] * b[0]) > 0) F.forEach((q, i) => { q.reverse(); karte[i].reverse(); }); } // Aussenseite nach vorn (−z)
   return { F, start, schnitt, halt, G, karte };
 }
 

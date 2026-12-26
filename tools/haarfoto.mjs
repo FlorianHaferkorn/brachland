@@ -5,14 +5,18 @@
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { FELDER, haarlinie, kopfhaut, KRANZ, MITTE } from './haarbau.mjs';
+import { FIGUR } from './menschkopf.mjs';
 const G = Math.PI / 180, klemme = v => Math.min(1, Math.max(0, v)), weich = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], eins = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, auf = (d, v) => { const k = dot(d, v); return v.map((x, i) => x - k * d[i]); };
 const richtung = (az, el) => [Math.sin(az * G) * Math.cos(el * G), Math.sin(el * G), -Math.cos(az * G) * Math.cos(el * G)];
 /** Kasten dreimal, nahe an einer Glocke. */
 const glaette = (q, B, H, r) => { for (let l = 0; l < 3; l++) for (const [n, m, s, t] of [[B, H, 1, B], [H, B, B, 1]]) { const z = new Float32Array(q.length); for (let j = 0; j < m; j++) { let a = 0; const o = i => j * t + Math.min(n - 1, Math.max(0, i)) * s; for (let i = -r; i <= r; i++) a += q[o(i)]; for (let i = 0; i < n; i++) { z[o(i)] = a / (2 * r + 1); a += q[o(i + r + 1)] - q[o(i - r)]; } } q = z; } return q; };
-async function lies({ datei }) {
+/** Rot zu Grün von Haut (kein Haar) bis Haar. D1353: Die Vorlagen von Förster und Schmiedin sind wärmer, dort liegt das Haar bei 1,1 bis 1,55 und die Haut ab 1,72 (`haarton` in `menschkopf.mjs`). */
+const HAARTON = FIGUR.haarton ?? [1.62, 1.35];
+/** Liest ein Foto: Strukturtensor, Haarfarbe und Haaranteil je Bildpunkt. */
+export async function lies({ datei }) {
   const { data, info: { width: B, height: H } } = await sharp(datei).removeAlpha().toColourspace('srgb').raw().toBuffer({ resolveWithObject: true }), n = B * H, L = new Float32Array(n), m = new Float32Array(n), far = [0, 1, 2].map(() => new Float32Array(n));
-  for (let i = 0; i < n; i++) { const [r, g, b] = [0, 1, 2].map(k => ((data[3 * i + k] / 255 + .055) / 1.055) ** 2.4); L[i] = Math.log(.02 + .2126 * r + .7152 * g + .0722 * b); m[i] = weich(1.62, 1.35, r / Math.max(.004, g)); [r, g, b].forEach((v, k) => { far[k][i] = v * m[i]; }); }
+  for (let i = 0; i < n; i++) { const [r, g, b] = [0, 1, 2].map(k => ((data[3 * i + k] / 255 + .055) / 1.055) ** 2.4); L[i] = Math.log(.02 + .2126 * r + .7152 * g + .0722 * b); m[i] = weich(...HAARTON, r / Math.max(.004, g)); [r, g, b].forEach((v, k) => { far[k][i] = v * m[i]; }); }
   const xx = new Float32Array(n), xy = new Float32Array(n), yy = new Float32Array(n), f = glaette(L, B, H, 1);
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < B - 1; x++) { const o = y * B + x, a = f[o + 1] - f[o - 1], b = f[o + B] - f[o - B], w = m[o]; xx[o] = w * a * a; xy[o] = w * a * b; yy[o] = w * b * b; }
   return { B, H, T: [xx, xy, yy].map(q => glaette(q, B, H, 5)), farbe: far.map(q => glaette(q, B, H, 4)), da: glaette(m, B, H, 4) };
