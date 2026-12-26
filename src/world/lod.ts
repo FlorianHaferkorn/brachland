@@ -165,6 +165,7 @@ const METER_JE_GRAD = 111_320;
  */
 export function baueHoehenfeld(
   welt: Weltdaten, mikroStaerke = 1.1, terrassen: readonly Terrasse[] = TERRASSEN, nahhoehen?: Nahhoehen, mitWiesenrelief = true,
+  /** Die Wehrprobe spielt beide Wasserstände im selben Prozess. */ flutAn = FLUT_AN,
 ): HoehenFeld {
   const [sued, west, nord, ost] = welt.bbox;
   const n = welt.aufloesung;
@@ -346,7 +347,7 @@ export function baueHoehenfeld(
   }
   if (STAUBECKEN_AN && feld.wehrbett) {
     const bett = feld.wehrbett, tiefe = feld.wasserTiefe, nass = feld.nass, flut = (oental.flutlinie - welt.hoeheMin) * MASSSTAB.ueberhoehung / MASSSTAB.stauchung;
-    const becken = feld.staubecken = { ...baueStaubecken({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross), ...(FLUT_AN && beckenplan.flut) } as unknown as Beckenplan, FLUT_AN ? beckenplan.flut.spiegel : flut, feld.hoehe, bett.profil, tiefe), ohne: { ...feld } };
+    const becken = feld.staubecken = { ...baueStaubecken({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross), ...(flutAn && beckenplan.flut) } as unknown as Beckenplan, flutAn ? beckenplan.flut.spiegel : flut, feld.hoehe, bett.profil, tiefe), ohne: { ...feld } };
     feld.hoehe = becken.hoehe;
     feld.wehrbett = { ...bett, profil: becken.profil, umfasst: (x, z, r) => becken.umfasst(x, z, r) || bett.umfasst(x, z, r) };
     feld.wasserTiefe = (x, z) => {
@@ -360,7 +361,7 @@ export function baueHoehenfeld(
       if (!p) return nass(x, z);
       const saum = 1 - glaetten(Math.min(1, Math.max(0, p.rand) / 1.32));
       // D1367: Die Flut steht auf der Wiese, nicht im Kiesbett. Der nasse Boden wird nur feucht dunkel; Schlamm und Schmutzlinie zeichnet `nebel.ts`.
-      return FLUT_AN ? Math.max(nass(x, z), .22 * p.einfluss * saum) : (1 - p.einfluss) * nass(x, z) + p.einfluss * saum;
+      return flutAn ? Math.max(nass(x, z), .22 * p.einfluss * saum) : (1 - p.einfluss) * nass(x, z) + p.einfluss * saum;
     };
   }
   if (WELTLOOK_AN && (typeof location==='undefined'||new URLSearchParams(location.search).get('bachbett')!=='0')) {

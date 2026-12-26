@@ -58,6 +58,24 @@ export function renntempoAusAdresse(suche: string, laufen = BEWEGUNG.laufen): nu
  */
 export const GEHEN = BEWEGUNG.laufen.gehen;
 
+/**
+ * Waten.
+ *
+ * Waten greift auf 39,5 km Bachlauf — jeden Bach der Region, denn ein Gebirgsbach
+ * ist mit 4 m Breite und 85 cm Tiefe genau das: watbar, nicht schwimmbar. Für
+ * schwimmbar sorgen die Weiher (`SCHWIMMEN_AB`).
+ *
+ * Was Waten kostet, ist genau das, was
+ * einen Bach zu einem Hindernis macht: Tempo, ein bisschen Ausdauer, und **kein
+ * Sprung**. Wer über den Bach will, sucht die schmale Stelle oder springt vorher ab.
+ */
+export const WATEN_AB = 0.30;
+export const WATEN_TEMPO = 1.9;
+export const WATEN_JE_SEK = 7;
+
+/** Brusttiefe in m (RegionsSzene). */
+export const SCHWIMMEN_AB = 1.35;
+
 /** Meldet Sprint aus dem Bodenschritt nach der Kollisionsauflösung. */
 export function istBodensprint(sprintVortrieb: boolean, trockenerBoden: boolean, tempo: number): boolean {
   return sprintVortrieb && trockenerBoden && tempo > GEHEN + 0.02;

@@ -162,6 +162,7 @@ owns: *.ts, *.tsx
 | `spiel/tausch.ts` | D899: Tausch bei den Bewohnern (`tauscheBei`, `tausche`) und einmaliger Lohn je ruhigem Revier (`ruhelohn`), beides aus `content/oekonomie.json`, im Spiel mit `?tausch=1` (`TAUSCH_AN`). |
 | `spiel/sudflasche.ts` | D900: Sudflasche, Heilung zwischen den Kämpfen (`flascheninhalt`, `trinke`) und ihr Ausbau bei der Magd (`ausbauBei`, `baueAus`), Zahlen aus `content/oekonomie.json`, Vorgabe seit D1363 (`FLASCHE_AN`), `?flasche=0` schaltet ab. |
 | `spiel/kleintiere.ts` | D901: Vögel und Kleintiere ohne Kampf reinigen (`istKleintier`, `naehere`, `reinigeKleintier`), gebucht wie nach einem Kampf; D904: Auftragstiere durch Losrennen verscheuchen (`vertreibeKleintier`); Vorgabe seit D1363 (`KLEINTIERE_AN`). |
+| `spiel/wehrsieg.ts` | D1518 · Prüfung des Kampfberichts am Wehr, Lage des Regenten und Hinweis zu Lohn, Mark und Markenfassung mit `?kampfprobe=1`. |
 | `spiel/regentenkampf.ts` | D905: Regenten im Echtzeitkampf (`baueRegentenkampf`, `simuliereRegent`), rechnet mit `kampf/echtzeit.ts`; Werte in `content/regentenkampf/`. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf |
 | `spiel/kleidung.ts` | D906: ein Kleidungsstück tragen (`ziehe`, `kleidungswerte`); Knopf im Beutel über `Kleidungsgriff`. Im Spiel erst mit dem Patch und `?kleidung=1` |
 | `spiel/kraeuter.ts` | D907: Sammelstellen, pflücken und nachwachsen. Die Beigabe selbst steht in `spiel/sudflasche.ts` (`gibBei`, `krautwirkung`). Vorgabe seit D1363 |

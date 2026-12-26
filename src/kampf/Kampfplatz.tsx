@@ -57,7 +57,8 @@ import { ziehHaare, ziehHaareSanft } from '../world/haarzug.js';
 import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
-import { amKoerper, baueRegentenkampf, regentenbild, simuliereRegent, type Regentenbild, type Regentenlauf } from '../spiel/regentenkampf.js';
+import { REGENT_WASSER, amKoerper, baueRegentenkampf, regentenbild, simuliereRegent, type Regentenbild, type Regentenlauf } from '../spiel/regentenkampf.js';
+import { KAMPFPROBE } from '../spiel/region.js';
 import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
@@ -774,7 +775,6 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
 export interface Regentengegner { daten: Regent; kampf: Regentenkampf; ort: { x: number; z: number; achse: number }; phase?: number; /** D1313: Tiefgang des Modells im Wasser, sonst der des kleinen. */ tiefgang?: Tiefgang; name: (move: string) => string; bild: React.RefObject<Regentenbild | null> }
 /** So weit (m, über `wach` hinaus) und so lange (s) entfernt gilt der Kampf als verlassen. */
 const REGENT_RUECKZUG = { weit: 8, dauer: 1.5 };
-const REGENT_WASSER = 0.15;
 
 const fuelle = (f: { schlucke: number; staerke: number; nachheilung?: { anteil: number; dauerS: number; schlucke: number } }) =>
   ({ ...neueFlasche(f.schlucke, f.staerke), ...(f.nachheilung ? { nachheilung: { ...f.nachheilung, offen: 0 } } : {}) });
@@ -1105,7 +1105,12 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     }
     const dt = Math.min(rohDt, 0.1) * ZEITLUPE;
     const jetzt = kampfUhr(dt);
-    const stelleGegner = () => { const w = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette); if (ZEICHEN) for (const g of w.gegner) g.werte = mitParadeLohn(mitFolgeAnsage(g.werte), GEGNERBILD.zeichen.paradeOffen); return KAMPFBILD ? mitFestenKoerpern(w) : w; };
+    const stelleGegner = () => {
+      const w = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette);
+      if (ZEICHEN) for (const g of w.gegner) g.werte = mitParadeLohn(mitFolgeAnsage(g.werte), GEGNERBILD.zeichen.paradeOffen);
+      if (KAMPFPROBE) for (const g of w.gegner) g.werte = { ...g.werte, kontaktAngriff: true };
+      return KAMPFBILD ? mitFestenKoerpern(w) : w;
+    };
     if (!welt.current) {
       welt.current = regent ? stelleRegent(regent, p.x, p.z, gier.current) : stelleGegner();
       if (verhaertet) verhaerte(welt.current, verhaertet);

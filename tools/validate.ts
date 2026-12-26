@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
-import { AktionsblickDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
+import { KampfprobeDaten, AktionsblickDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
@@ -290,6 +290,12 @@ console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');
   const r = AktionsblickDaten.safeParse(JSON.parse(readFileSync('content/aktionsblick.json', 'utf8')));
   if (r.success) { console.log('  ✓ aktionsblick.json'); ok++; }
   else { console.log('  ✗ aktionsblick.json', r.error.issues); fehler++; }
+}
+
+{
+  const r = KampfprobeDaten.safeParse(JSON.parse(readFileSync('content/kampfprobe.json', 'utf8')));
+  if (r.success) { console.log('  ✓ kampfprobe.json'); ok++; }
+  else { console.log('  ✗ kampfprobe.json', r.error.issues); fehler++; }
 }
 
 console.log('\nGewicht (D420, nur Darstellung):');

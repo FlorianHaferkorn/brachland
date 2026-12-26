@@ -2414,6 +2414,29 @@ export const GegnerDaten = z.object({
   .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
 export type GegnerDaten = z.infer<typeof GegnerDaten>;
 
+/** D1515 · Ausschließlich für die renderfreie Kampfprobe. Zeiten in s, Längen in m. */
+const Spielweise = z.object({
+  reaktion: z.number().positive(), streuung: z.number().nonnegative(),
+  fehler: z.number().min(0).max(1), reserve: z.number().nonnegative(),
+});
+export const KampfprobeDaten = z.object({
+  herkunft: z.string().min(1),
+  profile: z.tuple([
+    Spielweise.extend({ name: z.literal('mittelmäßig') }),
+    Spielweise.extend({ name: z.literal('gut') }),
+    Spielweise.extend({ name: z.literal('sehr gut') }),
+  ]),
+  gegenproben: z.array(z.object({
+    gegner: z.string().min(1), waffe: WaffenDaten.shape.id,
+    profil: z.enum(['mittelmäßig', 'gut', 'sehr gut']), reserve: Spielweise.shape.reserve,
+  }).strict()).min(1),
+  saat: z.number().int().nonnegative(), laeufe: z.number().int().positive(),
+  reichweitenanteil: z.number().positive().max(1), zugabe: z.number().nonnegative(),
+  mindestens: z.number().positive(), start: z.number().positive(), regentenstart: z.number().positive(),
+  bachHalbbreite: z.number().positive(), grenze: z.number().positive(), regentengrenze: z.number().positive(),
+}).strict().refine(d => d.saat + d.laeufe <= 2 ** 32, 'Saatbereich überschreitet 32 Bit');
+export type KampfprobeDaten = z.infer<typeof KampfprobeDaten>;
+
 /** D903: Trinken im Kampf (`content/trinken.json`). Zeiten in Sekunden. */
 export const TrinkenDaten = z.object({
   /** Vom Ansetzen bis der Schluck unten ist. Bis dahin bricht ein Treffer ab. */

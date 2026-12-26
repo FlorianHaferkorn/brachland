@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useSpielbild } from './spielbild.js';
-import { FLUTPEGEL, zieheFlutpegel } from '../world/flutpegel.js';
+import { KAMPFPROBE } from '../spiel/region.js';
+import { anfangsstand, FLUTPEGEL, zieheFlutpegel } from '../world/flutpegel.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { meldeSpiegelflaeche, type Spiegelflaeche } from '../world/spiegelbild.js';
 import { endhoehe, HOLZMASS, type Holzart, type Treibstamm } from '../world/treibholz.js';
@@ -19,13 +20,13 @@ const FEST = typeof location === 'undefined' ? null : new URLSearchParams(locati
 const SPIEGELTEILER = typeof location === 'undefined' ? 2 : Number(new URLSearchParams(location.search).get('flutspiegel') ?? 2);
 
 export function Flutgang({ feld, offen }: { feld: HoehenFeld; offen: boolean }) {
-  const plan = feld.staubecken!.plan, S = feld.staubecken!.spiegel, stand = useRef({ t: 0, seit: 0 });
+  const plan = feld.staubecken!.plan, S = feld.staubecken!.spiegel, stand = useRef(anfangsstand(KAMPFPROBE && offen));
   const spiegel = useMemo<Spiegelflaeche>(() => { const xs = plan.umriss.map(p => p[0]), zs = plan.umriss.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); return { teiler: SPIEGELTEILER || 1, x: (x0 + x1) / 2, z: (z0 + z1) / 2, hoehe: S, radius: Math.hypot(x1 - x0, z1 - z0) / 2 }; }, [plan, S]);
   useEffect(() => { FLUTPEGEL[0] = S; const ab = SPIEGELTEILER ? meldeSpiegelflaeche(spiegel) : () => {}; return () => { ab(); FLUTPEGEL.fill(0); }; }, [S, spiegel]);
   useSpielbild((_, dt) => {
     const st = stand.current; st.seit += dt;
     // Steht der Sieg schon im Spielstand, ist das Wasser längst weg; sonst sieht man es fallen.
-    if (FEST !== null) st.t = Number(FEST); else if (offen && st.seit < 3) st.t = 1;
+    if (FEST !== null) st.t = Number(FEST); else if (!KAMPFPROBE && offen && st.seit < 3) st.t = 1;
     zieheFlutpegel(st, FEST !== null ? 0 : Math.min(dt, .1), offen || FEST !== null, plan.auslauf!.tiefe, plan.auslauf!.dauer);
     spiegel.hoehe = S - FLUTPEGEL[1];
   }, .2);

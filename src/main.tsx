@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { entpackeWelt, type Weltdaten } from './world/osm.js';
 import { holeWeltdaten } from './world/weltladen.js';
 import type { Fernland } from './world/fernland.js';
-import { FERNRING_AN, MILBINGERFERN_AN } from './world/echt.js';
+import { FERNRING_AN, FLUT_AN, MILBINGERFERN_AN } from './world/echt.js';
 import { RegionsSzene, ORT_AB, REGENT_AB, TAGESZEITEN, QUALITAET_STANDARD,
          type Messwerte, type Qualitaet, type Naehe } from './scenes/RegionsSzene.js';
 import { WEITE_WEIT } from './scenes/sichtweiten.js';
@@ -122,7 +122,8 @@ import { ergaenzeOentalProben } from './spiel/oental-probenstand.js';
 import { istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.js';
 import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/tauchzeug-spind.js';
 import { oentalWegtext } from './spiel/oental-wegtext.js';
-import { AKTIVE_REGION, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
+import { inReichweite, wehrhinweis, wehrsieg } from './spiel/wehrsieg.js';
+import { AKTIVE_REGION, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
 import { neueRastschreibung, uebernimmRastErholung } from './spiel/rastschreibung.js';
@@ -200,7 +201,7 @@ const RUDEL = KAMPF_PARAM === 'rudel';
 const KAMPFPLATZ = KAMPF_PARAM === '1' || RUDEL || KAMPF_LISTE.length > 0;
 const KAMPF_AUFSTELLUNG: readonly GegnerArt[] = RUDEL ? ['wolf', 'wolf', 'wolf']
   // D791: Eine Wachlinie steht allein an ihrem Posten.
-  : KAMPF_LISTE.length === 1 && KAMPF_LISTE[0] !== 'wachwolf' ? [KAMPF_LISTE[0], KAMPF_LISTE[0]]
+  : !KAMPFPROBE && KAMPF_LISTE.length === 1 && KAMPF_LISTE[0] !== 'wachwolf' ? [KAMPF_LISTE[0], KAMPF_LISTE[0]]
   : KAMPF_LISTE.length > 0 ? KAMPF_LISTE.slice(0, 3) : ['keiler', 'grathorn'];
 
 /**
@@ -464,7 +465,10 @@ function App() {
     orttasten.schliesst();
     setRegentenwahl(null);
   }, [orttasten, regententasten, regentenPad]);
-  const meldeRegentNah = useCallback((nah: boolean) => {
+  // Der Wels liegt in der Rinne einige Meter neben dem Kartenpunkt. Anzeige und Bestätigung brauchen denselben Bezug.
+  const wehrlager = useRef<readonly [number, number, number] | null>(null);
+  const meldeRegentNah = useCallback((nah: boolean, ort: readonly [number, number, number]) => {
+    if (KAMPFPROBE && REGENT_ID === 'flussvater') wehrlager.current = nah ? ort : null;
     if (!nah) schliesseRegentenwahl();
     setRegentNah(nah);
   }, [schliesseRegentenwahl]);
@@ -1805,7 +1809,7 @@ function App() {
     const p = spielerRef.current?.position;
     const eingabeFrei = auswahl ? auswahl.regent === REGENT_ID && orttasten.bereit() : !orttasten.aktiv();
     return !!p && !!regent && regentNah && eingabeFrei && !fundtasten.istAktiv()
-      && !kampfLaeuftRef.current && Math.hypot(p.x - regent.ort[0], p.z - regent.ort[1]) <= REGENT_AB;
+      && !kampfLaeuftRef.current && inReichweite(p, regent.ort, wehrlager.current, REGENT_AB);
   };
   const oeffneRegentenwahl = () => {
     if (!beimRegenten()) return;
@@ -1887,7 +1891,9 @@ function App() {
     if (!alt.abschluss.uebernimm(meldung)) return;
     weltKampfRef.current = null;
     setWeltKampf(null);
-    const st = standRef.current, neu = meldung.art !== 'rueckzug' && st ? regentenfortschritt(r, st, 'sieg') : null;
+    const st = standRef.current;
+    const neu = !st || meldung.art === 'rueckzug' ? null
+      : KAMPFPROBE && r.id === 'flussvater' ? wehrsieg(r, st, meldung) : regentenfortschritt(r, st, 'sieg');
     setHinweis(neu ? r.ortstexte.sieg : r.ortstexte.rueckzug);
     if (neu) sichere(neu);
   };
@@ -2628,6 +2634,7 @@ function App() {
                     : lage === 'bereit' ? 'Alle drei Reinkulturen sind dabei.'
                     : `Es fehlt noch: ${fehlt.join(', ')}.`}
                   {heilweg && ' ' + heilweg}
+                  {KAMPFPROBE && r.id === 'flussvater' && <p>{wehrhinweis(stand, HIESIGE_AUFTRAEGE, auftragstaten, FLUT_AN)}</p>}
                 </div>
                 {lage === 'bereit' && (
                   <button className="brach-knopf haupt" onClick={() => amRegenten('umschreiben')}>Reinkulturen einsetzen</button>

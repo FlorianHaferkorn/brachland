@@ -282,7 +282,7 @@ import type { Kleidungswerte } from '../spiel/kleidung.js';
 import { neueAusdauer, reicht, verbrauche, schritt as ausdauerSchritt,
          KLETTERN_JE_SEK, SPRUNG_KOSTEN, type Ausdauer as Ausdauerzustand } from '../spieler/ausdauer.js';
 import { REITEN_GEHEN, REITEN_RENNEN, REIT_MAX_GRAD } from '../spiel/reiten.js';
-import { lenkeSprint, istBodensprint, bremseUmkreisen, GEHEN, RENNEN, SCHWERKRAFT, ABSPRUNG, KLETTERN_TEMPO, BEWEGUNG } from '../spieler/tempo.js';
+import { lenkeSprint, istBodensprint, bremseUmkreisen, WATEN_AB, WATEN_TEMPO, WATEN_JE_SEK, SCHWIMMEN_AB, GEHEN, RENNEN, SCHWERKRAFT, ABSPRUNG, KLETTERN_TEMPO, BEWEGUNG } from '../spieler/tempo.js';
 import { begrenzeFall, bodenkontakt, fallhoeheAus, fallschaden, gerolltBeiLandung, kaelteLeben, kaelteSchritt, neueKaelte } from '../spieler/bewegung.js';
 import { GLEIT_TEMPO, bremse, gleitSchritt, neuerFall, type Fall } from '../spieler/gleiten.js';
 import { neuerTauchgang, schwimmtempo, tauchgangSchritt, tauchlot, tauchschrittGrenze, tauchstartSchritt, type Tauchlage, type Tauchluft } from '../spieler/tauchen.js';
@@ -4506,7 +4506,7 @@ function Regentenort({ ort, lager, taucht = 0, faellt, vor = 0, groesse = 1, kre
   gestalt: THREE.BufferGeometry | null;
   geheilt: boolean;
   ziel: React.RefObject<THREE.Object3D | null>;
-  onNah?: (nah: boolean) => void;
+  onNah?: (nah: boolean, ort: readonly [number, number, number]) => void;
   hoeheAn?: (x: number, z: number) => number;
 }) {
   const bodenliegend = WELTLOOK_AN && kreatur === 'brutmutter', /** D1311: Die feine Fassung bewegt sich selbst zu ihren Schlägen. */ bewegt = WELSFEIN && kreatur === 'flussvater';
@@ -4571,7 +4571,7 @@ function Regentenort({ ort, lager, taucht = 0, faellt, vor = 0, groesse = 1, kre
     if (!p || !onNah) return;
     const nah = abstand <= REGENT_AB;
     wehrlage.current = geheilt ? 'geheilt' : nah ? 'nah' : 'fern';
-    if (nah !== war.current) { war.current = nah; onNah(nah); }
+    if (nah !== war.current) { war.current = nah; onNah(nah, ort); }
   });
 
   return (
@@ -5042,21 +5042,6 @@ const TAST_WEITE = 1.4;
 const REIT_STEIGUNG_MAX = Math.tan(REIT_MAX_GRAD * Math.PI / 180);
 
 /**
- * Waten.
- *
- * Waten greift auf 39,5 km Bachlauf — jeden Bach der Region, denn ein Gebirgsbach
- * ist mit 4 m Breite und 85 cm Tiefe genau das: watbar, nicht schwimmbar. Für
- * schwimmbar sorgen die Weiher (`SCHWIMMEN_AB`).
- *
- * Was Waten kostet, ist genau das, was
- * einen Bach zu einem Hindernis macht: Tempo, ein bisschen Ausdauer, und **kein
- * Sprung**. Wer über den Bach will, sucht die schmale Stelle oder springt vorher ab.
- */
-const WATEN_AB = 0.30;
-const WATEN_TEMPO = 1.9;
-const WATEN_JE_SEK = 7;
-
-/**
  * Schwimmen — **Korrektur einer falschen Messung.**
  *
  * Die erste Fassung dieser Datei hielt fest, Schwimmen habe im Œntal keinen Ort.
@@ -5069,7 +5054,6 @@ const WATEN_JE_SEK = 7;
  * die Schwerkraft ist ausgesetzt, und die Ausdauer läuft — wer sie aufbraucht,
  * treibt langsamer, ertrinkt aber nicht. Ertrinken bestraft Erkundung.
  */
-const SCHWIMMEN_AB = 1.35;
 const SCHWIMMEN_TEMPO = 1.6;
 const SCHWIMMEN_JE_SEK = 9;
 /** Wie tief der Kopf unter dem Wasserspiegel liegt. */
@@ -7306,7 +7290,7 @@ export interface RegionsSzeneProps {
   /** Region geheilt (D240): Stimmung mit `heileStimmung`. `?geheilt=1` zum Ansehen. */
   geheilt?: boolean;
   /** Wird gerufen, wenn der Spieler den Regentenort betritt oder verlässt. */
-  onRegentNah?: (nah: boolean) => void;
+  onRegentNah?: (nah: boolean, ort: readonly [number, number, number]) => void;
   /**
    * Ist der Gleiter frei? Abgeleitet aus dem Weltzustand (Regent besiegt), nicht
    * gespeichert — siehe `spieler/gleiten.ts`.
