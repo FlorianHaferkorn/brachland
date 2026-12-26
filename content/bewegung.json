@@ -6,6 +6,10 @@
     "rennenProbe": [7.0, 8.5],
     "sprintAntritt": 18,
     "sprintBremsen": 18,
+    "laufAntritt": 10,
+    "laufBremsen": 12,
+    "laufDrehen": 360,
+    "laufWarum": "D1331, nur ?aufnahmen=1 und ausserhalb des Kampfs: Der Laufschritt springt nicht mehr in einem Bild auf 4,2 m/s, sondern braucht 0,42 s, das Auslaufen 0,35 s und 0,74 m. Ein Mensch tritt mit 4 bis 6 m/s2 an; 10 und 12 sind schaerfer, damit die Taste sofort spuerbar bleibt. laufDrehen in Grad/s: Der Koerper dreht beim Loslaufen in 0,25 s um 90 Grad statt in einem Bild; der Weg folgt der Taste sofort.",
     "real": "Gehen 1,2-1,4 m/s; 100-m-Weltrekord im Mittel 10,44 m/s",
     "warum": "Laufschritt mit Faktor 3 (G-27, D18). Rennen 11 -> 8,5 (D411): unter dem Weltrekord, Faktor 2 zum Laufschritt, zehrt weiter nicht (D55). ?renntempo=7 schaltet zum Vergleich am M1 auf 7,0",
     "quelle": "Physik-Prüfung v1 Q1, Q3, §4.7"

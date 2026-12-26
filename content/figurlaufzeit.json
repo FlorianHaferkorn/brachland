@@ -37,6 +37,23 @@
         "tempo": 8.49
       }
     ],
+    "aufnahmen": [
+      {
+        "clip": "Auf_Gang",
+        "tempo": 0.74,
+        "zyklen": 3
+      },
+      {
+        "clip": "Auf_Lauf",
+        "tempo": 4.24,
+        "zyklen": 2
+      },
+      {
+        "clip": "Koerper_Sprint",
+        "tempo": 8.49,
+        "zyklen": 1
+      }
+    ],
     "sohle": {
       "ferseVor": -0.0167,
       "ferseHoch": -0.0928,
