@@ -33,8 +33,9 @@ import { PALETTE } from './palette.js';
 import { naechsteKrone, type BaumRaster } from './streukarten.js';
 import { hofwuchs } from './wirtshof.js';
 import { torfboden, torfwuchs } from './torfstadel.js';
+import { wuchszug } from './bergwiese.js';
 import { einfahrtwuchs } from './hofzufahrt.js';
-import { LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { BERGWIESE_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -216,6 +217,7 @@ export function baueGrasteppich(
   const wiesenmatt = wiesenbild && (wiesenmodus === '3' || wiesenhorste);
   const moorsaum = moor && wiesengras && parameter.get('moorsaum') !== '0';
   const talsaum = talflur && wiesengras;
+  const berg = BERGWIESE_AN && wiesengras && !moor;
   const moorhalme = moor && !viel && !wiesenbild;
   const teppichspar = parameter.get('teppichspar') !== '0';
   const freieHalmwiese = !foto && !ORTS_BILDTAKT_AN && !HOF_GRAS_AN && teppichspar;
@@ -242,7 +244,7 @@ export function baueGrasteppich(
   // Nah- und Mittelringlast, während der Fernring die bestehende Auflösung hält.
   const wiesenraster = wiesenbild && innen === 0 ? (HOFKRAUT_AN ? (halb < TEPPICH_HALB ? 1.32 : 1.24) : (halb < TEPPICH_HALB ? 1.24 : 1.15)) : 1;
   // Ein Horst zeichnet Dutzende Blätter. Im Nahfeld schließen kleinere Jungpflanzen die Lücken.
-  const pflanzabstand = innen > 0 ? .81 : halb < TEPPICH_HALB ? .29 : .38;
+  const pflanzabstand = innen > 0 ? .81 : halb < TEPPICH_HALB ? (berg ? .265 : .29) : .38;
   const zelle = (wiesengras ? pflanzabstand : grundZelle * wiesenraster) / Math.sqrt(Math.max(0.1, faktor));
   const n = Math.ceil((2 * halb) / zelle);
   const halm = foto || wiesengras ? baueHorst() : baueHalm(wiesenfaecher);
@@ -510,7 +512,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   ${viel && !foto ? 'breite *= mix(1.0, 0.6, stroh) * mix(1.0, 3.2, kraut);' : ''}
   ${wiesengras ? `
   // Der niedrige Bestand und die hohen, älteren Horste stehen auf unterschiedlichen Weltgittern.
-  hoehe = boden.b * mix(${halb < TEPPICH_HALB ? '.38, .82' : '.75, 1.46'}, h4) * da * freiesUfer;
+  hoehe = boden.b * mix(${halb < TEPPICH_HALB ? (berg ? '.46, 1.02' : '.38, .82') : '.75, 1.46'}, h4) * da * freiesUfer;
   hoehe *= mix(.48, 1.0, smoothstep(.34, .78, boden.a));
   // In der lückigen Narbe liegen kleinere Tochtertriebe neben einzelnen älteren Halmen.
   // Beide Flanken dürfen unterschiedlich hoch sein. Ihre Wurzeln bleiben auf der Trittfläche.
@@ -569,7 +571,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   float k = 0.;
   if (sorte < feuchtwiese*.86) k = 1.;
   else if (sorte < feuchtwiese*.86 + .09*clamp(length(hanggradient)*3. + .28, 0., 1.)) k = 2.;
-  else if (sorte > ${talsaum || moorsaum ? (halb < TEPPICH_HALB ? '.995 - .19' : '.98 - .46') : '.94 - .84'}*wiesenTon.a) k = 3.;
+  else if (sorte > ${talsaum || moorsaum ? (halb < TEPPICH_HALB ? '.995 - .19' : berg ? '.99 - .30' : '.98 - .46') : '.94 - .84'}*wiesenTon.a) k = 3.;
   ${(talsaum || moorsaum) && halb < TEPPICH_HALB ? `// Der geschlossene Unterwuchs breitet sich flach zwischen den älteren Stöcken aus.
   breite *= 1. + .28 * smoothstep(.5,.91,dicht) * (1.-jungtrieb) * smoothstep(.35,.8,boden.a);` : ''}` : ''}
   ${moorhalme ? 'breite *= mix(1.0, mix(1.16, 1.33, h4), wiesenTon.a);' : ''}
@@ -699,7 +701,10 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   // Mit kleiner werdenden Halmen übernimmt der örtliche Wiesenfarbton.
   // Das glättet auch die Helligkeit zwischen den auslaufenden Ringen.
   vUntergrund = mix(bodenTon, gruen, .31);
-  vQ = smoothstep(4., 25., abst);
+  ${berg ? `// D1461: Die Böe legt die Halme und zeigt ihre helle Unterseite, so läuft die Welle sichtbar über den Hang.
+  float wehen = (1. + .42 * (boe - .5) * smoothstep(.12, .8, y)) * mix(.66, 1.12, smoothstep(.02, .7, y));
+  vHalmFarbe *= wehen; vUntergrund *= wehen;` : ''}
+  vQ = smoothstep(${berg ? '2., 15.' : '4., 25.'}, abst);
   // Am freiliegenden Wurzelhals fällt Licht zwischen die Halme. Weiter oben
   // bleibt der Blattfarbton erhalten, am Boden nimmt er örtliche Streufarbe an.
   vHalmY = (.10 + .45 * luecke) * (1. - smoothstep(0., .32, y));
@@ -736,6 +741,8 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   float blattwert = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
   vec3 streuton = vUntergrund * mix(1., clamp(blattwert / .13, .52, 1.55), .66);
   diffuseColor.rgb = mix(diffuseColor.rgb, streuton, mix(.62 * vQ, 1., vHalmY));
+  ${berg ? `// D1461: Halme und Boden lagen im flachen Licht um den Faktor 2,3 auseinander, jede Lücke las sich als heller Fleck.
+  diffuseColor.rgb *= mix(vec3(1.08, 1.04, .92), vec3(1.30, 1.27, 1.02), vQ);` : ''}
   diffuseColor.a = halme.a;` : foto ? `
   { vec4 horst = texture2D(uKarte, vKartenUv);   // D272: Foto-Büschel — Farbe, Deckung, Verdeckung am Fuss
     horst.rgb /= max(horst.a, 1e-5);
@@ -763,7 +770,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   // vorhandene direkte Beleuchtung enthält schon den Schatten der Umgebung.
   #if NUM_DIR_LIGHTS > 0
     float gegenlicht = max(0., dot(-normalize(vViewPosition), directionalLights[0].direction));
-    reflectedLight.directDiffuse *= .90 + .16 * gegenlicht * gegenlicht * (1. - vHalmY);
+    reflectedLight.directDiffuse *= .90 + ${berg ? '.75' : '.16'} * gegenlicht * gegenlicht * (1. - vHalmY);
   #endif` : 'reflectedLight.directDiffuse *= .88;'}
   reflectedLight.indirectDiffuse *= .92;` : echt && !wiesenbild ? `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
@@ -779,6 +786,8 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + (talsaum ? '-talflur' : moorsaum ? '-moorsaum' : '-moorhalme') + (wegsohle ? '-wegsohle' : '');
   }
+
+  if (berg) { const basis = material.customProgramCacheKey; material.customProgramCacheKey = () => basis() + '-bergwiese'; }
 
   // D272: Halmkarten mit Alpha-Test; mit MSAA (Kontur) weiche Kanten über alphaToCoverage.
   if (foto || wiesengras) { material.alphaTest = HORST_SCHWELLE; material.alphaToCoverage = true; }
@@ -1236,6 +1245,11 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
         else if (aufWeg(x + 1.5, z) || aufWeg(x - 1.5, z) || aufWeg(x, z + 1.5) || aufWeg(x, z - 1.5)) hf = schutzmaske ? .34 + .36 * hangsaum : .55;
         else if (wiesenbild ? nass > .12 : feld.wasserTiefe(x + 2, z) > 0.02 || feld.wasserTiefe(x - 2, z) > 0.02
           || feld.wasserTiefe(x, z + 2) > 0.02 || feld.wasserTiefe(x, z - 2) > 0.02) hf = 0.7;
+      }
+      if (berg && d > 0 && biom === 'wiese' && !imHof) {
+        // Ungemäht steht die Narbe geschlossen; hoch und niedrig wechseln in Zügen quer zum Hang.
+        d = Math.max(d, .94);
+        wuchshoehe = Math.min(.92, (wuchshoehe + .10) * (.90 + .75 * wuchszug(x, z)));
       }
       // D1436: Am Torfstadel gilt allein sein Bestand. In den Spuren zieht der Höhenfaktor die Halme unter den Boden, das 1-m-Raster trennt sie sonst nicht.
       const torf = torfwuchs(x, z);

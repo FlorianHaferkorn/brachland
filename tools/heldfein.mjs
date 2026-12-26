@@ -23,6 +23,7 @@ import sharp from 'sharp';
 import { ansatzabstand, ansatzmass, baueHaar, hebeKnoten, kopfhaut, MITTE, laufeAus, senkeKappe, haarbild, FELDER, KRANZ, strichfeld, VOLL } from './haarbau.mjs';
 import { baueKurzhaar } from './haarkurz.mjs';
 import { baueFotohaar, brauenhaare, ergraut, feinbild, fotofarbe } from './haarfoto.mjs';
+import { baueBart } from './bartfoto.mjs';
 import { baueAugen, baueMund, baueKopf, FIGUR, MIMIK, NAME } from './menschkopf.mjs';
 import { lidhaut } from './lidhaut.mjs';
 import { augenbild, brauenhoehe, narbenabstand, zielhaut } from './menschhaut.mjs';
@@ -41,17 +42,20 @@ import { halsweg, koerperwechsel, versetze } from './koerperwechsel.mjs';
 /** D1343: Der Brachgänger entsteht wie sie und bekommt zuletzt Männerkörper und -skelett (`koerperwechsel.mjs`). */
 const MANNKOPF = [0, .0502, .0065] /* Kopfgelenk des Mannes gegen ihres, Meter */, GAENGERMANN = NAME === 'brachgaenger', MAGD = NAME !== 'brachgaengerin' && !GAENGERMANN, KURZ = !!FIGUR.haar?.kranz, FOTOHAAR = FIGUR.haar?.strich === 'foto', FEINBILD = !!FIGUR.haar?.foto, REIN = !!FIGUR.haar?.rein, /* D1228: Strähnenbild ohne graue Haare */
   /** D929: Bursche, Wirt und die Alte tragen eigene Kleidung (`bewohnerkleid.mjs`), die Männer ein eigenes Skelett. */
-  DORF = BEWOHNERLAGEN[NAME], MANN = NAME in KRAGENMASS, AUSGABE = process.argv[2] ?? `public/figuren/held/${MANN || GAENGERMANN ? 'm' : 'w'}-${MAGD ? NAME : 'waldlaeufer'}-fein.glb`;
+  DORF = BEWOHNERLAGEN[NAME], MANN = NAME in KRAGENMASS && FIGUR.geschlecht === 'male', BRUST = NAME in KRAGENMASS /* Hemd mit offenem Ausschnitt, darunter Brusthaut (D1354: auch die Schmiedin) */, AUSGABE = process.argv[2] ?? `public/figuren/held/${MANN || GAENGERMANN ? 'm' : 'w'}-${MAGD ? NAME : 'waldlaeufer'}-fein.glb`;
 const MAGDZIEL = { Jacke: 8800, Halsbund: 1500, Knoepfe: 220, Schuerze: 5600, Baender: 2200, Hemdkragen: 1700, Hemdbrust: 900, Stiefel: 3600, Hose: 2600, Haende: 5200 };
 const DORFZIEL = {
   bursche: { Hemd: 8600, Hemdkragen: 1400, Hose: 6600, UmschlagL: 640, UmschlagR: 640, Guertel: 620, AermelL: 860, AermelR: 860, Stiefel: 3400, Sohle: 700, Senkel: 700, Knoepfe: 260, Stiche: 700, Haende: 4800 },
   wirt: { Hemd: 5400, Weste: 5400, Hemdkragen: 1400, Hose: 6200, UmschlagL: 300, UmschlagR: 300, Westenkante0: 900, Westenkante1: 380, Westenkante2: 380, Guertel: 560, Stiefel: 3400, Sohle: 700, Senkel: 700, Knoepfe: 500, Stiche: 500, Haende: 3600 },
   alte: { Jacke: 7800, Bund: 2600, BundL: 460, BundR: 460, Unterrock: 1500, Rock: 5200, Rockbund: 480, Oberteil: 1100, Struempfe: 800, Stiefel: 3900, Sohle: 760, Senkel: 1500, Knoepfe: 300, Haende: 3600 },
+  // D1353, D1354
+  foerster: { Hemd: 4000, Weste: 4500, Westenkragen: 700, Hemdkragen: 1300, Hose: 4100, UmschlagL: 300, UmschlagR: 300, Westenkante0: 900, Westenkante1: 380, Westenkante2: 380, Guertel: 560, Stiefel: 3200, Sohle: 700, Senkel: 700, Knoepfe: 500, Hemdknoepfe: 240, Stiche: 400, Westenstiche: 160, Haende: 3600 },
+  schmiedin: { Hemd: 6000, Hemdkragen: 1500, Hose: 2700, UmschlagL: 300, UmschlagR: 300, AermelL: 800, AermelR: 800, Schurz: 5000, Riemen: 2200, Nieten: 200, Stiefel: 3400, Sohle: 700, Senkel: 700, Knoepfe: 120, Haende: 4800 },
 }[NAME];
 /** Weg vom Kopf der Brachgängerin zum Kopf des Männerskeletts. Der Bau rechnet bis zum Schluss an ihrem Ort, dort liegen alle Höhen von Gesicht, Hals und Haar. */
 const WEG_MANN = MANN ? [0, .0502, .0065] : [0, 0, 0], rueckeP = (P, v) => P.map((x, i) => x + v * WEG_MANN[i % 3]);
 /** D935: So viel tiefer sitzt der Kopf der Bewohner, Meter. Sie hatten den langen Hals der Brachgängerin geerbt, vom Kinn zur Halsgrube 96 mm bei der Magd. */
-const KURZHALS = { magd: .022, bursche: .016, wirt: .014, alte: .01 }[NAME] ?? 0;
+const KURZHALS = { magd: .022, bursche: .016, wirt: .014, alte: .01, foerster: .014, schmiedin: .02 }[NAME] ?? 0;
 /** D923: `KLEIDUNG=neu` ersetzt Jacke, Kapuzenumhang, Taschen und Hände der Studie durch die simulierte Kleidung aus `gaengerkleid.mjs`. */
 const NEU = !MAGD && process.env.KLEIDUNG === 'neu', EIGEN = MAGD || NEU;
 const NEUZIEL = { Feldjacke: 8100, Schultertuch: 2000, Pullover: 520, Buendchen: 560, Hemdschoss: 1000, Haende: 3300, Kapuzensack: 1800, Knoepfe: 600, Stiche: 740 };
@@ -286,7 +290,7 @@ function lichte(n) {
 }
 /** Neuer Kopf an der Stelle des alten (D772). Haarkappe, Knoten und Brauen der Studie wandern mit der Kopfhaut. */
 /** `ZWISCHEN=<ordner>` hebt Kopfnetz und Hautbild auf: Beim Feilen an Haar und Kleidung spart das rund eine Minute. Der Schlüssel deckt Quelltext, Kopfform und Eingaben ab. */
-const kopfplan = () => { const t = readFileSync('tools/menschkopf.mjs', 'utf8'), a = t.indexOf('export const FIGUREN'), e = t.indexOf('export const NAME'); assert(a > 0 && e > a); const { ansatz, kranz, foto, unten } = FIGUR.haar ?? {}; return Buffer.from(t.slice(0, a) + t.slice(e) + JSON.stringify({ ...FIGUR, haar: FIGUR.haar && { ansatz, kranz, foto, unten } })); }; // Vom Haar gehen nur diese vier Werte in Kopf und Haut ein: Wer an Karten feilt, rechnet die Haut nicht neu (D1228).
+const kopfplan = () => { const t = readFileSync('tools/menschkopf.mjs', 'utf8'), a = t.indexOf('export const FIGUREN'), e = t.indexOf('export const NAME'); assert(a > 0 && e > a); const { ansatz, kranz, foto, unten, grundton } = FIGUR.haar ?? {}; return Buffer.from(t.slice(0, a) + t.slice(e) + JSON.stringify({ ...FIGUR, haar: FIGUR.haar && { ansatz, kranz, foto, unten, grundton } })); }; // Vom Haar gehen nur diese fünf Werte in Kopf und Haut ein: Wer an Karten feilt, rechnet die Haut nicht neu (D1228).
 const QUELLEN = process.env.ZWISCHEN ? [kopfplan(), ...['tools/menschhaut.mjs', 'tools/haarbau.mjs' /* Haarlinie auf der Haut */, FIGUR.netz].map(d => readFileSync(d))] : []; // Gleich beim Start gelesen: Wer während des Baus weiterschreibt, legte sonst Altes unter neuem Schlüssel ab.
 async function merke(name, eingaben, baue) {
   const ordner = process.env.ZWISCHEN; if (!ordner) return baue(); const h = createHash('sha1').update(serialize(eingaben)); for (const q of QUELLEN) h.update(q);
@@ -302,7 +306,7 @@ const halsform = p => {
   return unterSteg(MANN ? [p[0], p[1] - .02 * stufe(1.545, 1.478, p[1]), p[2]] : p);
 };
 const unterSteg = p => {
-  if (!DORF) return unterKragen(p); if (!MANN) return p; const { m, dy } = KRAGENMASS[NAME], M = .034, h = dy - WEG_MANN[1], zM = M - WEG_MANN[2];
+  if (!DORF) return unterKragen(p); if (!BRUST) return p; const { m, dy } = KRAGENMASS[NAME], M = .034, h = dy - WEG_MANN[1], zM = M - WEG_MANN[2];
   const q = unterKragen([p[0] / m, p[1] - h, M + (p[2] - zM) / m]); return [q[0] * m, q[1] + h, zM + (q[2] - M) * m];
 };
 const teile = new Map(), protokoll = []; let altstoff /* Oberteil der Alten vor dem Ausdünnen */, kopfroh, vormKragen, grundroh, knotenroh, hell = 0;
@@ -496,7 +500,7 @@ if (DORF) { // Kleidung am Kopf der Vorlage ausrichten, siehe `WEG_MANN`.
   { const hole = re => teile.get([...teile.keys()].find(k => re.test(k))); const stoff = hole(/^(Hemd|Jacke)\//); assert(stoff, 'Oberteil fehlt: ' + [...teile.keys()].join(', ')); hautFort = nackenRein(hole(/^Kopf\//).n, stoff.n); }
   if (NAME === 'alte') { altstoff = teile.get([...teile.keys()].find(k => k.startsWith('Oberteil/'))).n; altstoff = Object.fromEntries(['pos', 'nor', 'idx', 'gel', 'gew'].map(k => [k, [...altstoff[k]]])); hautDrunter(teile.get([...teile.keys()].find(k => k.startsWith('Kopf/'))).n, altstoff); }
   if (FIGUR.halskante) hautFort();
-  if (MANN) { const { n } = teile.get([...teile.keys()].find(k => k.startsWith('Kopf/'))); brustAb = brustbein(n, m.traeger, WEG_MANN, haut.listJoints().map(g => g.getName()), NAME === 'wirt' ? 1.365 : undefined, FIGUR.halskante); vormKragen?.push(...n.pos.slice(3 * brustAb)); }
+  if (BRUST) { const { n } = teile.get([...teile.keys()].find(k => k.startsWith('Kopf/'))); brustAb = brustbein(n, m.traeger, WEG_MANN, haut.listJoints().map(g => g.getName()), { wirt: 1.365, foerster: 1.355, schmiedin: 1.372 }[NAME], FIGUR.halskante); vormKragen?.push(...n.pos.slice(3 * brustAb)); }
   if (FIGUR.halskante) { // D1227: Der Hals hing an seinen eigenen Gelenken, die Brust am Rumpf. Beim Kopfdrehen schob sich die eine Haut durch die andere. An der Kante gelten jetzt die Gewichte der Brust, über 5 cm laufen sie aus.
     const { n } = teile.get([...teile.keys()].find(k => k.startsWith('Kopf/'))), P = []; for (let i = brustAb; i < n.pos.length / 3; i++) P.push(n.pos.slice(3 * i, 3 * i + 3)); const nah = raster(P); let zahl = 0;
     for (let i = 0; i < brustAb; i++) { const p = n.pos.slice(3 * i, 3 * i + 3); if (p[1] > 1.5 || p[2] > .03) continue; const u = stufe(1.5, 1.45, p[1]), N = nah(p, 4).filter(([d]) => d < .02); if (!u || !N.length) continue; const g = new Map(); let s = 0; for (const [d] of N) s += 1 / (d + .001);
@@ -673,7 +677,8 @@ function massspur(n, w, h) {
 }
 
 // ---- Schattenhülle aus den noch getrennten Teilen: grob je Körperteil, Gewichte der Studie (Vorgabe `renderer`: höchstens 4.000)
-const DORFHUELLE = { bursche: { Kopf: 300, Hemd: 1200, Hose: 1000, Stiefel: 560, Haende: 460 }, wirt: { Kopf: 300, Hemd: 900, Weste: 700, Hose: 900, Stiefel: 560, Haende: 420 }, alte: { Kopf: 260, Haargrund: 0, Knoten: 0, Jacke: 1200, Rock: 900, Unterrock: 260, Stiefel: 560, Haende: 420 } }[NAME];
+const DORFHUELLE = { bursche: { Kopf: 300, Hemd: 1200, Hose: 1000, Stiefel: 560, Haende: 460 }, wirt: { Kopf: 300, Hemd: 900, Weste: 700, Hose: 900, Stiefel: 560, Haende: 420 }, alte: { Kopf: 260, Haargrund: 0, Knoten: 0, Jacke: 1200, Rock: 900, Unterrock: 260, Stiefel: 560, Haende: 420 },
+  foerster: { Kopf: 300, Hemd: 900, Weste: 700, Hose: 900, Stiefel: 560, Haende: 420 }, schmiedin: { Kopf: 260, Haargrund: 0, Knoten: 0, Hemd: 1050, Schurz: 760, Hose: 560, Stiefel: 500, Haende: 480 } }[NAME];
 const HUELLE = DORFHUELLE ?? (NEU ? { Kopf: 260, Haargrund: 0, Knoten: 0, Feldjacke: 1180, Schultertuch: 220, Kapuzensack: 200, Kragen: 200, Female_Ranger_Legs: 560, Female_Ranger_Feet: 640, Haende: 440, 'BL_Taschenklappe/Brachland · Wollköper': 160 } : MAGD ? { Kopf: 260, Haargrund: 0, Knoten: 0, Jacke: 1100, Schuerze: 700, Hose: 500, Stiefel: 500, Haende: 460 } : { Kopf: 260, Haargrund: 0, Knoten: 0, BL_Jacke: 760, BL_Kapuze: 260, Kragen: 200, Female_Ranger_Legs: 760, Female_Ranger_Feet: 700, 'Female_Ranger_Arms/MI_Ranger': 200, 'Female_Ranger_Arms/MI_Regular_Female': 300, 'BL_Taschenklappe/Brachland · gewalktes Leder': 180, 'BL_Taschenklappe/Brachland · Wollköper': 160 });
 const huelle = leer();
 /** Schnürung, Nähte und Knöpfe werfen keinen erkennbaren Schatten: Inseln unter 4 % der Fläche fallen vor dem Vereinfachen weg. */
@@ -703,7 +708,7 @@ for (const [teil, sollzahl] of Object.entries(HUELLE)) for (const [k, t] of teil
 }
 console.log('Schattenhülle', huelle.idx.length / 3, 'Dreiecke'); assert(huelle.idx.length / 3 <= 4000);
 // ---- Haar: Eckfarbe relativ zur gewählten Haarfarbe (`legeWahlAn` setzt sie als Materialfarbe), leicht entsättigt gegen Kupfer im Licht.
-const TON = MAGD ? [.8, .8, .8] : [.5, .73, 1.09], straehnen = gruppe('Haargrund', ...(KURZ ? [] : ['Knoten']));
+const TON = FIGUR.haarkanal ?? (MAGD ? [.8, .8, .8] : [.5, .73, 1.09]), straehnen = gruppe('Haargrund', ...(KURZ ? [] : ['Knoten']));
 {
   const farbton = FEINBILD && !KURZ ? await fotofarbe(kopfroh, grundroh, { ansatz: FIGUR.haar.ansatz, ...FIGUR.haar.bild }, FIGUR.netz) : null; // D1228
   const bahnen = process.env.HAARBAHNEN ? [] : undefined; // D1230: Bahnen der Karten für die Einzelsträhnen (`tools/haarstraehnen.mjs`)
@@ -722,6 +727,10 @@ const TON = MAGD ? [.8, .8, .8] : [.5, .73, 1.09], straehnen = gruppe('Haargrund
     k.art ??= new Array(z).fill(1); console.log('Haarkappe', rand.length, 'Randkanten,', n.art.filter(v => v < 1).length, 'von', n.art.length, 'Ecken laufen aus');
   }
   dazu(n, { ...k, gel: Array.from({ length: 4 * z }, (_, i) => KURZ ? i % 4 ? 0 : kopfgelenk : n.gel[i % 4]), gew: Array.from({ length: 4 * z }, (_, i) => KURZ ? +!(i % 4) : n.gew[i % 4]) });
+  if (FIGUR.vollbart) { // D1353: Der Bart liegt im selben Netz wie das Haar und trägt die Mundformen des Gesichts; `lidschlag.ts` setzt sie nach Namen auf jedem Netz.
+    const b = await baueBart(neukopf.netz, FIGUR.netz, MIMIK.length, FIGUR.vollbart), m = b.n.pos.length / 3, vor = n.pos.length / 3; console.log('Bartkarten', b.zahl, 'Farbe', b.mittel.map(v => v.toFixed(3)).join('/')); dazu(n, { ...b.n, gel: Array.from({ length: 4 * m }, (_, i) => i % 4 ? 0 : kopfgelenk), gew: Array.from({ length: 4 * m }, (_, i) => +!(i % 4)), mimik: undefined });
+    n.mimik = [...new Array(3 * MIMIK.length * vor).fill(0), ...b.n.mimik]; n.mimikn = new Array(n.mimik.length).fill(0); n.lid = new Array(3 * (vor + m)).fill(0); n.lidn = [...n.lid];
+  }
   for (let i = 0; i < n.far.length; i++) n.far[i] = Math.min(1, n.far[i] * TON[i % 3]);
 }
 
@@ -831,7 +840,7 @@ function kopfteil(t, art, [x, y, w, h], [u0, v0, u1, v1], farbe = true) {
   await glaetteKehle(kopf.n); bemale(kopf.n, KURZ ? kurzansatz : hautuebergang);
   if (EIGEN) { // Hände in der rechten Spalte des Atlas, Grundton aus Wange und Kiefer des fertigen Hautbilds.
     const T = [0, 0, 0]; let m = 0; for (let y = 900; y < 1300; y += 4) for (let x = 330; x < 690; x += 4) { m++; for (let k = 0; k < 3; k++) T[k] += felder.farbe[3 * (y * AB + x) + k]; }
-    await maleHaende(magdhand.haende, magdhand.orte, felder, AB, T.map((v, k) => v / m * [.97, 1.06, 1.1][k]), PLATZ, NEU ? .4 : 1); kopfteil(teil('Haende/MI_Regular_Female'), 1, [0, 0, AB, AH], [0, 0, 1, 1]);
+    await maleHaende(magdhand.haende, magdhand.orte, felder, AB, T.map((v, k) => Math.min(255, v / m * [.97, 1.06, 1.1][k] * (FIGUR.handhell ?? 1))), PLATZ, NEU ? .4 : 1); kopfteil(teil('Haende/MI_Regular_Female'), 1, [0, 0, AB, AH], [0, 0, 1, 1]);
   }
   const augen = teil('Augapfel_L'), HALB = 13; if (MIMIK.includes('Offen')) dazu(augen.n, baueMund(neukopf.lippen, kopfgelenk)); setze('farbe', augenbild(440, 440 / (2 * HALB)), 1064, 840, 440, 440); for (let y = 840; y < 858; y++) for (let x = 1064; x < 1082; x++) felder.farbe.set([148, 114, 104], 3 * (y * AB + x)); // Ecke: Tränenfilm
   const fuelle = (x, y, w, h, rau) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) felder.rau.set([255, Math.round(rau * 255), 0], (j * AB + i) * 3); };

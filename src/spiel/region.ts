@@ -44,6 +44,10 @@ export function randSeite(x: number, z: number, halbB: number, halbT: number): S
 export const schalterAn = (schalter: string, suche: string = typeof location === 'undefined' ? '' : location.search): boolean =>
   new URLSearchParams(suche).get(schalter) === '1';
 
+/** Gegenstück für Vorgaben: an, solange die Adresse den Schalter nicht auf 0 stellt (D1363). */
+export const vorgabeAn = (schalter: string, suche: string = typeof location === 'undefined' ? '' : location.search): boolean =>
+  new URLSearchParams(suche).get(schalter) !== '0';
+
 /** Die Nachbarregion hinter dieser Kante, sonst `null`. Ein Übergang mit Schalter gilt ohne ihn als Rand der Welt. */
 export function nachbarAn(region: Pick<Region, 'nachbarn'>, seite: Seite | null, suche?: string): string | null {
   const n = seite ? region.nachbarn.find(x => x.seite === seite) : undefined;

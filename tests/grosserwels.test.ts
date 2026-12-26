@@ -100,8 +100,9 @@ test('D1315 Fundstück: steht trocken am Ufer, ist lesbar und liegt ausser Reich
   const mitte = am(0, -vor), wehrschlag = gross.daten.schlaege.find(s => s.move === 'wehrschlag')!.reichweite; assert(Math.hypot(x - mitte[0], z - mitte[1]) > wehrschlag + .5); assert(Math.hypot(x - REGENT[0], z - REGENT[1]) < FUND_AB, 'vom alten Ort aus nicht lesbar');
 });
 
-test('D1361 Vorgabe: Schalter und Vorratsspeicher sagen dasselbe, die anderen Tiere bleiben hinter `?tierfein=1`', async () => {
+test('D1361, D1365 Vorgabe: der grosse Flussvater ist an, Schalter und Vorratsspeicher sagen dasselbe, die anderen Tiere bleiben hinter `?tierfein=1`', async () => {
   const { WELSVORGABE } = await import('../src/world/echt.js'), aus = /creatures\/\{([^}]*)\}\.glb/.exec(readFileSync('vite.config.ts', 'utf8'))![1].split(',');
+  assert.equal(WELSVORGABE, true, 'Flo, 26.12.2026: Vorgabe');
   assert.equal(aus.includes('flussvater-fein'), !WELSVORGABE, 'Umdrehen heisst: Schalter in echt.ts und Ausnahme in vite.config.ts'); for (const t of ['spuerfuchs-marionette', 'k7-wolf-fein', 'myzelmolch-fein']) assert(aus.includes(t));
   assert.match(readFileSync('src/world/gelenktier.ts', 'utf8'), /TIERFEIN = typeof location !== 'undefined' && new URLSearchParams\(location\.search\)\.get\('tierfein'\) === '1'/);
 });

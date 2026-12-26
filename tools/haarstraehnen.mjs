@@ -82,7 +82,7 @@ const tonwert = () => MITTEL * (BRAUN ? Math.max(.3, 1 + .42 * glocke() + (zufal
  * D1234 (`gewellt`): Im Foto der Magd schwingt jedes Haar für sich, rund 4 bis 6 cm je Welle, ein Drittel enger gelockt mit dichteren Punkten, und wenige Millimeter weit, die Haare kreuzen sich. Nachbarn einer Karte teilen
  * dazu eine längere, flache Welle. Beides läuft nach Weglänge, `q` = quer zur Bahn, `d` = vom Kopf weg. Erst nach dem Glätten aufgelegt, sonst schluckte es die Wellen.
  */
-const ABSTAND = .0067;
+const ABSTAND = art.abstand ?? .0067; // D1354: Der grössere Kopf der Schmiedin braucht weitere Punkte, sonst läge sie über 350.000 Dreiecken.
 /** Schwung einer ganzen Haarpartie, je Bahn einmal gelost: Karte und Strähnen machen ihn gemeinsam (D1235). Nachbarn liegen nahe beieinander, sonst klafften die Karten auseinander. */
 const schwung = b => b.schwung ??= (() => { const az = azimut(b.p[0]); return { phase: 2.4 * Math.sin(az * .1) + 1.7 * Math.sin(az * .043 + 1) + um(.7), lam: .052 + .022 * zufall(), weit: WELLIG * (BRAUN ? 1.35 : 1) * (.0024 + .0016 * zufall()) }; })();
 const gruppe = (sw, l, wurzel) => { const an = weich(0, wurzel, l), x = l / sw.lam, w = sw.phase + 6.28 * x + 1.3 * Math.sin(2.7 * x + 1.9 * sw.phase); /* ungleich lang und ungleich hoch, sonst wirkt es wie mit dem Kreppeisen gemacht */ return [an * sw.weit * (.62 + .38 * Math.sin(3.7 * x + 2.3 * sw.phase)) * Math.sin(w), an * .22 * sw.weit * (1 + Math.cos(w))]; };

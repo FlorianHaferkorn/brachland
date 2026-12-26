@@ -1,7 +1,7 @@
 import type { Flascheninhalt } from '../spiel/sudflasche.js';
 import { padTaste, useEingabeart } from './eingabeart.js';
 
-/** Schlucke der Sudflasche unter den Lebenswerten, zugleich der Knopf zum Trinken (D900, `?flasche=1`). */
+/** Schlucke der Sudflasche unter den Lebenswerten, zugleich der Knopf zum Trinken (D900, Vorgabe seit D1363). */
 export function Sudflasche({ inhalt, taste, onTrinken }: { inhalt: Flascheninhalt; taste?: string; onTrinken?: () => void }) {
   const { schlucke, hoechstens, lose } = inhalt;
   const art = useEingabeart();

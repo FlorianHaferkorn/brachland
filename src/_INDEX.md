@@ -157,12 +157,12 @@ owns: *.ts, *.tsx
 | `spiel/begegnungen.ts` | D417: `folgenDerBegegnung` (Bericht → `gereinigt`, `besiegt` nur Tiere, Markenladung), `teileBeute` (D379: Material nur vom Anteil der Getöteten), `SCHMIEDE_WAEHRUNG` (aus `schmiede.ts` abgeleitet); die Ereignisse je Gegner (`Begegnung` aus `reviere.ts`) gibt `main.tsx` an `meldeBegegnungRef` (D416 `vermerkeBegegnung`). Rein |
 | `spiel/verhaertete.ts` | D898: Verhärtete an festen Plätzen aus `content/verhaertete.json` (`verhaerteteIn`, `verhaerteterZu`), `verhaerte` macht aus dem ersten Gegner den Verhärteten. |
 | `spiel/tausch.ts` | D899: Tausch bei den Bewohnern (`tauscheBei`, `tausche`) und einmaliger Lohn je ruhigem Revier (`ruhelohn`), beides aus `content/oekonomie.json`, im Spiel mit `?tausch=1` (`TAUSCH_AN`). |
-| `spiel/sudflasche.ts` | D900: Sudflasche, Heilung zwischen den Kämpfen (`flascheninhalt`, `trinke`) und ihr Ausbau bei der Magd (`ausbauBei`, `baueAus`), Zahlen aus `content/oekonomie.json`, im Spiel mit `?flasche=1` (`FLASCHE_AN`). |
-| `spiel/kleintiere.ts` | D901: Vögel und Kleintiere ohne Kampf reinigen (`istKleintier`, `naehere`, `reinigeKleintier`), gebucht wie nach einem Kampf; D904: Auftragstiere durch Losrennen verscheuchen (`vertreibeKleintier`); im Spiel mit `?kleintiere=1` (`KLEINTIERE_AN`). |
-| `spiel/regentenkampf.ts` | D905: Regenten im Echtzeitkampf (`baueRegentenkampf`, `simuliereRegent`), rechnet mit `kampf/echtzeit.ts`; Werte in `content/regentenkampf/`. Im Spiel erst mit dem Patch und `?regenten=1` |
+| `spiel/sudflasche.ts` | D900: Sudflasche, Heilung zwischen den Kämpfen (`flascheninhalt`, `trinke`) und ihr Ausbau bei der Magd (`ausbauBei`, `baueAus`), Zahlen aus `content/oekonomie.json`, Vorgabe seit D1363 (`FLASCHE_AN`), `?flasche=0` schaltet ab. |
+| `spiel/kleintiere.ts` | D901: Vögel und Kleintiere ohne Kampf reinigen (`istKleintier`, `naehere`, `reinigeKleintier`), gebucht wie nach einem Kampf; D904: Auftragstiere durch Losrennen verscheuchen (`vertreibeKleintier`); Vorgabe seit D1363 (`KLEINTIERE_AN`). |
+| `spiel/regentenkampf.ts` | D905: Regenten im Echtzeitkampf (`baueRegentenkampf`, `simuliereRegent`), rechnet mit `kampf/echtzeit.ts`; Werte in `content/regentenkampf/`. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf |
 | `spiel/kleidung.ts` | D906: ein Kleidungsstück tragen (`ziehe`, `kleidungswerte`); Knopf im Beutel über `Kleidungsgriff`. Im Spiel erst mit dem Patch und `?kleidung=1` |
-| `spiel/kraeuter.ts` | D907: Sammelstellen, pflücken und nachwachsen. Die Beigabe selbst steht in `spiel/sudflasche.ts` (`gibBei`, `krautwirkung`). Im Spiel erst mit dem Patch und `?flasche=1` |
-| `spiel/dauersude.ts` | D908: Dauersude der Alten (`sudeBei`, `koche`), Teile aus besiegten und gereinigten Verhärteten und Regenten, `vitalwerte`. Im Spiel erst mit dem Patch und `?flasche=1` |
+| `spiel/kraeuter.ts` | D907: Sammelstellen, pflücken und nachwachsen. Die Beigabe selbst steht in `spiel/sudflasche.ts` (`gibBei`, `krautwirkung`). Vorgabe seit D1363 |
+| `spiel/dauersude.ts` | D908: Dauersude der Alten (`sudeBei`, `koche`), Teile aus besiegten und gereinigten Verhärteten und Regenten, `vitalwerte`. Vorgabe seit D1363 |
 | `spiel/techniken.ts` | D909: Einsicht (folgt aus dem Stand), Lernen an der Rast, Fährte und Sammlerblick als reine Regeln. `?techniken=1`; Anschluss an die Anzeige in `ui/benutzeTechniken.ts` |
 | `spiel/buendel.ts` | D911: loses Material bleibt beim Tod am Ort (`falle`, `hebeAuf`, `vomTraeger`). `?buendel=1`; Knopf über `ui/benutzeNaehe.ts`, Wegweiser über `ui/benutzeTechniken.ts` |
 | `spiel/funde.ts` | D915: Was bei den Fundstücken liegt, `?funde=1` |
@@ -292,6 +292,8 @@ owns: *.ts, *.tsx
 | `spieler/straehnen.ts` | D1230, Vorgabe seit D1346 (`?straehnen=0` ohne) · Einzelne Haarsträhnen als Bänder, die der Shader zur Kamera dreht, starr am Kopf, seit D1232 je feiner Figur eine Datei und auch an Dorfleuten (eingetragen: Brachgängerin, Magd, seit D1343 Brachgänger); aus der Ferne ein kleinerer Teil. Dünnt die Haarkarten darunter aus. `../tests/straehnen.test.ts` |
 | `spieler/wimpern.ts` | D1237 · Feine, gebogene Wimpern für alle feinen Köpfe statt der deckenden Bänder im Kopfnetz, gezeichnet wie die Kopfsträhnen, Wurzeln und Lidschlag aus dem Modell; ab 5 m nicht mehr gezeichnet (D1238) |
 | `spieler/haarmitte.ts` | D1230 · Mitte des Haars der Brachgängerin im Binderaum, für die Wölbung der Strähnen. |
+| `spieler/unterarm.ts` | D1351: zwei Zwischenknochen je Unterarm verteilen die Drehung der Hand bis zum Ellbogen, sonst schnürt der Ärmel am Handgelenk ein. Beim Laden aus `legeGestaltAn` (`held.ts`), Figurdateien unverändert; `?unterarm=0` zeigt den starren Arm. `../tests/unterarm.test.ts` |
+| `spieler/koerpermass.ts` | D1400: menschliche Maße (Schultern, Hüften, Arme, Hände) und entspannter Stand, beim Laden aus `legeGestaltAn` bzw. `haltungFuer`; Figur- und Bewegungsdateien unverändert. Nur mit `?koerper=1`. `../tests/koerpermass.test.ts` |
 | `spieler/fussik.ts` | **Füsse auf dem Boden** (D214): `loeseFuesse` vor dem Mixer aufrufen (D926), sonst addiert sich die Korrektur bei stillstehenden Beinkanälen auf; nach dem Mixer Hüfte senken und beide Beine per analytischer Zwei-Knochen-IK auf die Bodenhöhe unter dem jeweiligen Fuss beugen; Fussdrehung des Clips bleibt. Nur am Boden, nicht im Sattel. `?fuesse=0` schaltet ab. **D457:** `zweiKnochen` exportiert; mit `figurfein` setzt `figur/laufzeit.ts` `Koerperfein` die Füsse der Spielfigur (dazu Sohlenneigung, Standfuss, Schrittweite), `setzeFuesse` bleibt für Bewohner und als Weg bei `?figurfein=0` |
 | `spiel/reiten.ts` | Wer trägt (nur `quadruped` ab Mutation 2), Reittempo (seit D412 5 / 13 m/s aus `../content/bewegung.json`), Steigungsgrenze im Sattel, und ein Satz dazu, warum es noch nicht geht. Das Reittier aus D411 (Tragtier des Försterhofs) ist nur Entwurf in den Daten. **Seit D413** trägt nur ein tragfähiges Tier aus den Daten (`tragfaehig`, `traegt`), also heute keines — `?reitprobe=1` setzt die alte Regel (`traegtAlteRegel`) für den Test am M1 ein |
 | `spiel/schmiede.ts` | Schmiede (D177): Angebote je Waffe (3 Stufen, Harzverband/Herzfunke), bezahlen, `schadenFaktor` (+12 % je Stufe) — der Echtzeitkampf multipliziert Schaden und Haltungsschaden der Spielerin damit. Rein und getestet |
@@ -426,8 +428,8 @@ owns: *.ts, *.tsx
 | `world/roehricht.ts` | D569 verwendet die Schilfstandorte aus der Stauwehr-GLB für gebogene Halme mit Rispen und Wind. |
 | `world/uferholz.ts` | D570 platziert Wurzelfächer an Uferabbrüchen und Treibholz auf Kies. Ein Instanzpuffer folgt dem Standort der Kamera. |
 | `world/wehrbett.ts` | D568 berechnet für beide Bacharme am Stauwehr den Pegel, die Rinne, das Querprofil und den Übergang in das Höhenfeld. |
-| `world/staubecken.ts` | D1028: Staubecken des Flussvaters (`?staubecken=1`, eigener Schalter, Vorgabe aus): Rinne, Wendekolk, Kiesbank und Riegel aus Treibgut zwischen den Bacharmen am Stauwehr, umhüllt Höhe, Wassertiefe und Nässe des Felds. Pegel aus `flutlinie`. D1313: breitere Rinne für den grossen Flussvater; D1315: Fundstück ans Ufer versetzt. D1361: Vorgabe hängt an `WELSVORGABE` in `echt.ts`. Ohne three.js. |
-| `world/riegelholz.ts` | D1028: Treibholz im Riegel des Staubeckens, gezeichnet mit dem Uferholz. |
+| `world/staubecken.ts` | D1028: Staubecken des Flussvaters (Vorgabe seit D1365, `?staubecken=0` zeigt den alten Bach): Rinne, Wendekolk, Kiesbank und Riegel aus Treibgut zwischen den Bacharmen am Stauwehr, umhüllt Höhe, Wassertiefe und Nässe des Felds. Pegel aus `flutlinie`. D1313: breitere Rinne für den grossen Flussvater; D1315: Fundstück ans Ufer versetzt. D1361: Vorgabe hängt an `WELSVORGABE` in `echt.ts`. D1366 (`?flut=1`): derselbe Bau mit dem Plan `flut` überschwemmt den Talboden. Ohne three.js. |
+| `world/riegelholz.ts` | D1028: Treibholz im Riegel des Staubeckens, gezeichnet mit dem Uferholz. D1366: Verhau, treibende Stämme und Schwemmsaum der Überschwemmung. |
 | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
 | `world/wehrsaum.ts` | D568 stellt Seggengruppen auf die Böschung. |
 | `world/ortlicht.ts` | D565 lädt je registriertem Ort zwei Lichtfelder für indirektes Himmels- und Sonnenlicht an Bauten und Boden. Vergleich mit `?ortlicht=0` |
@@ -443,6 +445,7 @@ owns: *.ts, *.tsx
 | `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
 | `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
+| `scenes/Bergwiese.tsx` | D1461 (`?bergwiese=1`): stellt den Bestand um die Spielfigur, 34 m weit, nah und fern getrennt. |
 | `scenes/Wirtshof.tsx` | D1410: Dorfwirtshaus aus dem Altbau-Baukasten samt Hof (Vorgabe aus, `?wirtshof=1`). |
 | `world/bachplatz.ts` | D1081: Bett, Stufen und Schöpfbecken des Bachs am Unterstand, renderfrei (`?stueck=1`). |
 | `world/bachplatzbau.ts` | D1081: Lagen von Stufenblöcken, Kies, Kniesteinen, Durchlass, Zaunrest und Bewuchs, renderfrei. |
@@ -467,6 +470,8 @@ owns: *.ts, *.tsx
 | `scenes/Torfstadel.tsx` | D1430: Torfstadel am Filzenrand bei Dämmerung samt Laterne, Pfützen und Horsten (Vorgabe an, `?torfstadel=0` aus). |
 | `world/torfstadel.ts` | D1430: Lagen am Torfstadel: Torwand, Tor, Laterne, Torfstapel, Bank, Werkzeug, Kerben, frischer Torf, Mulden mit Wasserstand, blanker Torf, Horste, Gehölz, Hindernisse, Stunden. |
 | `world/torfstadelbau.ts` | D1430: Netze dazu: Bretterwände mit Fugen, Brettertor, Legschindeldach, Torfsoden, Laterne, Torfboden, Horste. |
+| `world/bergwiese.ts` | D1461: Bestand der Bergwiese je Zelle (Rispen, Altgras, fünf Blumen in Gruppen, Höhenzüge); renderfrei. |
+| `world/bergwiesenbau.ts` | D1461: Netze dazu, nah und fern, und das Material mit der Windwelle des Halmteppichs. |
 | `world/trittboden.ts` | D1436: Kachel mit Schuhtritten und Fasern (Neigung, Höhe, Fasern) für weichen Boden an Torfstadel und Wirtshaus; renderfrei, aus fester Saat. |
 | `world/torfstadelmaterial.ts` | D1430: Materialien dazu: Bretter und Torf mit Laternenschein und Moos, nasser Torfboden mit gerechneter Spiegelung, Laternenglas. |
 | `world/dachbewuchs.ts` | D1434: Moosrechnung für Dächer, danach gestreute Moospolster und Grasbüschel; bisher nur am Torfstadel. |

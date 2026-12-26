@@ -15,7 +15,7 @@ import type { TerrainErgebnis } from './terrain.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { gesperrt } from './bauwerke.js';
 import { blenderBaum, VARIANTEN, verteileProps, wegTest, type PropInstanz } from './props.js';
-import { HOF_SILHOUETTE_AN, MILBINGERSUBSTANZ_AN, WEHRWALD_AN, WEHRUFER_AN, WELTVERFALL_AN } from './echt.js';
+import { FLUT_AN, HOF_SILHOUETTE_AN, MILBINGERSUBSTANZ_AN, WEHRWALD_AN, WEHRUFER_AN, WELTVERFALL_AN } from './echt.js';
 import { passeWaldholzAn } from './waldholz.js';
 import { strassenGehoelzorte } from './strassengehoelz.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
@@ -167,6 +167,8 @@ export function propsWieSzene(
   if (WELTVERFALL_AN || WEHRUFER_AN) {
     return props.filter(p => (p.art !== 'laubbaum' && p.art !== 'nadelbaum')
       // D1028: Im gestauten Becken und auf dem Riegel stehen auch die geprüften Füsse nicht mehr trocken.
+      // D1366: Die Flut steht erst seit dem Frühjahr, die Bäume stehen noch, bis zu den Kronen der jungen im Wasser.
+      || FLUT_AN && !!feld.staubecken && (feld.staubecken.tiefe(p.position[0], p.position[2]) ?? 0) > 0 && feld.staubecken.tiefe(p.position[0], p.position[2])! < 2.4 && !feld.staubecken.unterRiegel(p.position[0], p.position[2])
       || geprueft.has(p) && !feld.staubecken?.nimmt(p.position[0], p.position[2]) || feld.nass(p.position[0], p.position[2]) === 0);
   }
   return props;

@@ -24,9 +24,9 @@ const beutel = (id: string) => renderToStaticMarkup(createElement(BeutelReiter, 
   beutel: { [id]: 1 }, gegenstaende: inhalte, auswahl: id, onAuswahl() {},
 }));
 
-test('Kräutersud nennt 35 Prozent, den aktiven verletzten Gefährten und den Zug; der Wehrkampf bleibt erreichbar', () => {
+test('Kräutersud nennt 35 Prozent und die leere Flasche; der alte Wehrkampf bleibt hinter `?regenten=0` erreichbar', () => {
   const sud = gegenstand('kraeutersud');
-  assert.match(beutel(sud.id), /35.*maximalen KP.*Im Rundenkampf für den aktiven, verletzten Gefährten. Kostet einen Zug/);
+  assert.match(beutel(sud.id), /35.*vollen Lebens.*Ist die Sudflasche leer, trinken Sie ihn auch im Kampf/);
   const kampf = lese('src/ui/BattleScreen.tsx');
   assert.match(lese('src/main.tsx'), /aktion === 'stellen'[^]*?setRegentKampf\(gegner\)/);
   assert.match(kampf, /benutze\(schnellmittel, aktiv\)/);
@@ -50,15 +50,15 @@ test('Beim Herzfunken bleibt der echte Schmiedeweg erhalten; Harzverband hat bei
   assert.match(gegenstandsinfo(gegenstand('chitinspan')).wirkung, /Waffenaufwertungen/);
   assert.match(beutel('herzfunke'), /Tauschgut für Waffenaufwertungen.*Bei der Schmiedin.*Akkuherz/);
   assert.doesNotMatch(beutel('herzfunke'), /wieder auf|auf die Beine|50\s*%/);
-  assert.match(beutel('harzverband'), /70.*maximalen KP.*Rundenkampf.*Schmiedin/);
+  assert.match(beutel('harzverband'), /70.*vollen Lebens.*außerhalb des Kampfs.*Schmiedin/);
 });
 
-test('Reinkultur und Fanghilfe behalten ihre realen Bedingungen', () => {
-  assert.match(beutel('reinkultur'), /Entfernt Befall im Rundenkampf.*Markengriff an Verhärteten/);
+test('Reinkultur nennt den Markengriff, Fanghilfe und Zunder versprechen nichts mehr', () => {
+  assert.match(beutel('reinkultur'), /Verdrängt den Befall.*Markengriff an Verhärteten/);
   assert.match(lese('src/kampf/markengriff.ts'), /z.zustand === 'verhaertet' && !m.reinkultur/);
-  assert.match(beutel('koeder'), /um bis zu .* Prozentpunkte.*Regentenvorbereitung/);
+  assert.match(beutel('koeder'), /Zurzeit ohne Verwendung/);
   assert.match(lese('src/ui/BattleScreen.tsx'), /Math.min\(0.95, fangchance\(gegner\) \+ fangBonus\)/);
-  assert.match(beutel('zunder'), /Fokus.*aktiven Gefährten/);
+  assert.match(beutel('zunder'), /Zurzeit ohne Verwendung/);
 });
 
 test('Der Tauchanzug hängt am Besitz, Gleiten am bestehenden Regentenfortschritt', () => {

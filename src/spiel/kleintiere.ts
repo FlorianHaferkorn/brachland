@@ -12,7 +12,7 @@
  * D904: Will ein angenommener Auftrag das Tier nur los sein (`besiege`), genügt es, darauf zuzurennen: Es läuft weg und
  * zählt. Das ist keine Tötung und keine Reinigung, deshalb ein eigenes Feld (`vertrieben`) ohne Läuterung und Revier.
  *
- * Im Spiel erst mit `?kleintiere=1`. Ohne three.js und React.
+ * Vorgabe seit D1363, `?kleintiere=0` zeigt den alten Stand. Ohne three.js und React.
  */
 import KLEINTIERE_ROH from '../../content/kleintiere.json';
 import REINIGEN_ROH from '../../content/reinigen.json';
@@ -21,10 +21,10 @@ import { wildbegegnungsArt } from '../kampf/gegnerregister.js';
 import { folgenDerBegegnung } from './begegnungen.js';
 import { markenLadung } from './marke.js';
 import type { Begegnung } from './reviere.js';
-import { schalterAn } from './region.js';
+import { vorgabeAn } from './region.js';
 import type { Spielstand } from './spielstand.js';
 
-export const KLEINTIERE_AN = schalterAn('kleintiere');
+export const KLEINTIERE_AN = vorgabeAn('kleintiere');
 export const KLEINTIERE = Kleintiere.parse(KLEINTIERE_ROH);
 const REINIGEN = ReinigenDaten.parse(REINIGEN_ROH);
 export const GRIFFWEITE = REINIGEN.reichweite;

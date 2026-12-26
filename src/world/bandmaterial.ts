@@ -13,7 +13,7 @@
  * - `uv.y` ist die Strecke in Metern flussabwärts. Daraus laufen die Wellen.
  */
 import { FELDWEG_FERNE_GLSL, FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
-import { WEGSAUM_AN, BACHPLATZ_AN, STAUBECKEN_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
+import { BERGWIESE_AN, WEGSAUM_AN, BACHPLATZ_AN, STAUBECKEN_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
 import STAUWEHR_STROEMUNG from '../../content/stauwehr-stroemung.json';
 import WEG_SCANS from '../../public/material/weg-scans.json';
 import * as THREE from 'three';
@@ -1086,6 +1086,8 @@ ${scans ? `
     diffuseColor.a *= offen;
     ${talwege ? `
     diffuseColor.rgb *= mix(vec3(.89,.82,.72), vec3(.71,.64,.54), spur*schlick*(1.0-kies));
+    ${BERGWIESE_AN ? `// D1461: Festgetretener Lehm mit Humus ist graubraun; das Rot kam aus Grundton mal Scan.
+    diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(.35, .5, .15)) * vec3(1.42, 1.08, .74), .72 * (1.0 - kies));` : ''}
     pfadSpurtiefe = -mix(.022,.007,kies) * spur * (.52 + .48*schlick);
     ` : `
     diffuseColor.rgb *= mix(vec3(.79,.71,.64), vec3(.55,.46,.39), spur*torf);

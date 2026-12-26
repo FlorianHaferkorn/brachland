@@ -93,14 +93,14 @@ const KRAGENMITTE = .034, OFFEN = .4, SPITZE = .27;
 const kragenlauf = b => { const vorn = stufe(.62, 1, b), v = stufe(.66, 1, b); return { vorn, v, y0: 1.508 - .018 * stufe(.1, .55, b) - .036 * stufe(.5, 1, b) - .011 * v, h: .033 - .028 * v, r: .0605 + .003 * vorn }; };
 /** `eng` 0–1: Der Bruch bleibt am Hals, nur das Blatt legt sich auf die Schulter. Ohne das schob der breite Schulteransatz der Männer den ganzen Kragen 3 cm vom Hals (D929). */
 /** `ende` (Bogenmass ab der Mitte): Dort trifft der Kragen auf die Kante eines offenen Hemds, und vorn folgt er dem Hemdrand, wie er genäht wird (D935). Vorher schloss er sich beim Burschen über dem Ausschnitt und endete 2 cm unter dem Rand. */
-export function hemdkragen(unten, brust, { eng = 0, ende = 0 } = {}) {
+export function hemdkragen(unten, brust, { eng = 0, ende = 0, schmal = 1 } = {}) {
   const M = KRAGENMITTE, W = 88, R = [];
   /** Oberster Punkt des Hemds beim Winkel `a`, über ±0,07 gewichtet. */
   const rand = a => { let o = -1; const L = brust.P.filter(p => Math.hypot(p[0], p[2] - M) < .105 && p[1] > 1.36 && Math.abs(Math.atan2(p[0], M - p[2]) - a) < .07); for (const p of L) o = Math.max(o, p[1]); const N = L.filter(p => p[1] > o - .006); return N.length ? [0, 1, 2].map(k => N.reduce((s, p) => s + p[k], 0) / N.length) : null; };
   for (let i = 0; i <= W; i++) {
     const u = i / W * 2 - 1, b = Math.abs(u), w = Math.PI + u * (Math.PI - OFFEN), a0 = w > Math.PI ? w - 2 * Math.PI : w, { vorn, v, y0, h, r } = kragenlauf(b), a = a0 + Math.sign(a0) * (ende ? ende - OFFEN : -SPITZE) * v, amRand = ende ? stufe(1.45, .75, Math.abs(a)) : 0, r0 = r + .004 * Math.sin(a) ** 2 + .0012 * Math.sin(9 * u);
     // Profil quer: Steg innen hoch, Bruch, Blatt aussen herunter; zum vorderen Ende hin immer länger, dort sitzt die Spitze.
-    const blatt = .04 + (ende ? .014 : .02) * Math.max(0, 2 * b - 1) ** 2, aus = .02 + .006 * (1 - vorn), P = [[0, -.008 * (1 - v)], [.0005, h * .4], [.0015, h * .9], [.004, h * 1.04], [.008, h * 1.02], [.012, h * .84], [.018, h - blatt * .5], [aus, h - blatt], [aus - .001, h - blatt - .002], [.014, h - blatt * .5]];
+    const blatt = schmal * (.04 + (ende ? .014 : .02) * Math.max(0, 2 * b - 1) ** 2), aus = schmal * (.02 + .006 * (1 - vorn)), P = [[0, -.008 * (1 - v)], [.0005, h * .4], [.0015, h * .9], [.004, h * 1.04], [.008, h * 1.02], [.012, h * .84], [.018 * Math.min(1, 1.3 * schmal), h - blatt * .5], [aus, h - blatt], [aus - .001, h - blatt - .002], [.014, h - blatt * .5]];
     const o = amRand ? rand(a) : null, weg = o ? [o[0] - Math.sin(a) * r0, o[1] - y0, o[2] - M + Math.cos(a) * r0].map(v => v * amRand) : [0, 0, 0];
     R.push(P.map(([d, y], j) => { const zug = j > 5 ? (ende ? .22 : .62) * stufe(.55, 1, b) * (j === 6 || j === 9 ? .5 : 1) : 0, q = a + Math.sign(a) * zug; d += amRand * .5 * Math.max(0, .004 - y); // Die Spitzen fallen nach aussen auf die Schultern.
       return [Math.sin(q) * (r0 + d) + weg[0], y0 + y + weg[1], M - Math.cos(q) * (r0 + d) + weg[2]]; }));

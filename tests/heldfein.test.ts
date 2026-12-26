@@ -205,7 +205,8 @@ console.log(`✓ Brachgängerin: ${dreiecke} Dreiecke, ${sichtbar.length} Netze,
   assert.deepEqual(zu.map(o => o.name.replace(/_\d+$/, '')).sort(), sichtbar.map(o => o.name.replace(/_\d+$/, '')).sort(), 'dieselben Teile wie bei ihr');
   assert(summe > 50_000 && summe <= 76_000, `Brachgänger ${summe} Dreiecke`); assert(huelle.geometry.index!.count / 3 <= 4000); assert.equal(new Set(teile.map(o => o.skeleton)).size, 1);
   er.scene.updateMatrixWorld(true); alt.scene.updateMatrixWorld(true); const a = new THREE.Vector3(), b = new THREE.Vector3(); let knochen = 0;
-  for (const k of teile[0]!.skeleton.bones) { const g = alt.scene.getObjectByName(k.name); assert(g, `Knochen ${k.name} fehlt im bisherigen Mann`); knochen++; assert(k.getWorldPosition(a).distanceTo(g.getWorldPosition(b)) < .001, `Knochen ${k.name} liegt anders`); }
+  const zwischen = teile[0]!.skeleton.bones.filter(k => /^unterarm_(mitte|ende)_[rl]$/.test(k.name)); assert.equal(zwischen.length, 4, 'D1351: je Arm zwei Zwischenknochen, sie entstehen erst beim Laden'); // nicht im alten Modell
+  for (const k of teile[0]!.skeleton.bones) { if (zwischen.includes(k)) continue; const g = alt.scene.getObjectByName(k.name); assert(g, `Knochen ${k.name} fehlt im bisherigen Mann`); knochen++; assert(k.getWorldPosition(a).distanceTo(g.getWorldPosition(b)) < .001, `Knochen ${k.name} liegt anders`); }
   for (const o of teile) { const g = o.geometry.getAttribute('skinWeight'); for (let i = 0; i < g.count; i += 7) assert(Math.abs(g.getX(i) + g.getY(i) + g.getZ(i) + g.getW(i) - 1) < .02, `${o.name}: Gewichte`); }
   assert.equal(gezeigteFrisur({ ...wahl, haar: 'Buzzed' }, true).haar, 'Long', 'auch er zeigt nur die Frisur, die sitzt'); console.log(`✓ Brachgänger: ${summe} Dreiecke, ${knochen} Knochen am alten Ort`);
 }

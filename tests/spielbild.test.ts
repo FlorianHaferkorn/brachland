@@ -47,9 +47,9 @@ test('Was sich bewegt oder etwas auslöst, hängt an der Spielzeit', () => {
 test('Der Weltkampf hängt an der Spielzeit; wer sonst den Zeitschritt von useFrame nimmt, ist hier begründet', () => {
   const kampf = readFileSync('src/kampf/Kampfplatz.tsx', 'utf8');
   assert(haken(kampf, 'useSpielbild').has('KampfplatzKern')); assert.equal(kampf.includes('useFrame'), false);
-  // Bau und Messung laufen weiter, Bachplatz und Hofkraut halten ihre Uhr selbst an, die Gesprächsbilder folgen nur der Lage.
+  // Bau und Messung laufen weiter, Bachplatz, Bergwiese und Hofkraut halten ihre Uhr selbst an, die Gesprächsbilder folgen nur der Lage.
   // Kontur zeichnet das Bild und muss hinter Fenstern weiterlaufen; den Zeitschritt braucht dort nur die träge Belichtung im Schatten (D1072).
-  const erlaubt = ['Aufbauablauf', 'Bachplatz', 'EzBaumProbe', 'Gespraechsbild', 'Gespraechskamera', 'Hofkraut', 'Kontur', 'Messung', 'useSpielbild'];
+  const erlaubt = ['Aufbauablauf', 'Bachplatz', 'Bergwiese', 'EzBaumProbe', 'Gespraechsbild', 'Gespraechskamera', 'Hofkraut', 'Kontur', 'Messung', 'useSpielbild'];
   const gefunden = new Set<string>();
   for (const ordner of ['src/scenes', 'src/kampf', 'src/world', 'src/spieler', 'src/bewohner']) for (const d of readdirSync(ordner)) {
     if (!/\.tsx?$/.test(d)) continue;
