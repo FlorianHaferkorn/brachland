@@ -53,11 +53,17 @@ export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1' || suche.get('h
 export const HAUSAUSBAU_AN = suche.get('hausausbau') === '1';
 /** D1410: Hof des Dorfwirtshauses nach Zielbild, Haus aus dem Altbau-Baukasten. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?wirtshof=1` zeigt es. */
 export const WIRTSHOF_AN = suche.get('wirtshof') === '1';
-/** D1430: Torfstadel am Filzenrand nach Zielbild, bei Dämmerung mit Laterne, Bodennebel und Pfützen. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?torfstadel=1` zeigt es. Einzeln abschaltbar zum Messen: `torfnebel=0`, `torfpfuetzen=0`, `torflaterne=0`. */
-export const TORFSTADEL_AN = suche.get('torfstadel') === '1';
+/** D1414: Umgebungsverdeckung liest Ort und Tiefe am selben Bildpunkt und zählt nur, was über der Fläche liegt. `?aoebene=0` zeigt den Stand davor. */
+export const AO_EBENE_AN = suche.get('aoebene') !== '0';
+/** D1430: Torfstadel am Filzenrand nach Zielbild, bei Dämmerung mit Laterne, Bodennebel und Pfützen. Vorgabe an seit der Freigabe vom 26.12.2026; `?torfstadel=0` zeigt den Stand davor. Einzeln abschaltbar zum Messen: `torfnebel=0`, `torfpfuetzen=0`, `torflaterne=0`. */
+export const TORFSTADEL_AN = suche.get('torfstadel') !== '0';
 export const TORFNEBEL_AN = TORFSTADEL_AN && suche.get('torfnebel') !== '0';
 export const TORFPFUETZEN_AN = TORFSTADEL_AN && suche.get('torfpfuetzen') !== '0';
 export const TORFLATERNE_AN = TORFSTADEL_AN && suche.get('torflaterne') !== '0';
+/** D1420: Hofzufahrt an der oberen Milbinger Straße nach Zielbild. Vorgabe aus, bis Flo den Vergleich gesehen hat; `?milbingerhof=1` zeigt sie. */
+export const MILBINGERHOF_AN = suche.get('milbingerhof') === '1';
+/** D1461: Bergwiese nach Zielbild: dichtere, ungleich hohe Narbe, Boden im Ton der Halme, Rispen, Altgras und Blüten in Gruppen, Pfad aus festgetretener Erde. Vorgabe aus, bis Flo den Vergleich gesehen hat; `?bergwiese=1` zeigt sie. */
+export const BERGWIESE_AN = suche.get('bergwiese') === '1';
 /** D1434: Moospolster und Halme auf dem Stadeldach; `dachbewuchs=0` lässt nur die Moosfarbe. */
 export const DACHBEWUCHS_AN = TORFSTADEL_AN && suche.get('dachbewuchs') !== '0';
 /** D1091: Dächer in Ziegelfarben statt im Dunststich des Luftbilds. Fehlerbehebung, Vorgabe an; `?dachfarbe=0` zeigt vorher. */

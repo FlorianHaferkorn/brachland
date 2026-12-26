@@ -68,7 +68,7 @@ import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STRE
 import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
-import { GROSSER_WELS, WELSFEIN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
+import { BERGWIESE_AN, GROSSER_WELS, WELSFEIN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
 import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
@@ -90,12 +90,15 @@ import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
 import { Hofkraut } from './Hofkraut.js';
+import { Bergwiese } from './Bergwiese.js';
 import { Wirtshof } from './Wirtshof.js';
+import { Hofzufahrt } from './Hofzufahrt.js';
+import { aufDecke, PUTZHAUS, putzhausmass } from '../world/hofzufahrt.js';
 import { laternenort, Torfstadel } from './Torfstadel.js';
 import { abendnaehe, abendstunde, istMoorgehoelz, mitMoorgehoelz, STADEL, torfrelief, torfsperre, TORWAND } from '../world/torfstadel.js';
 import { MOORABEND } from '../world/moorabend.js';
 import { baueMoornebel, MOORSTAND } from '../world/moornebel.js';
-import { nimmHausAuf } from '../world/hausaufnahme.js';
+import { nimmHausAuf, nimmOeffnungen } from '../world/hausaufnahme.js';
 import { WIRTSHAUS } from '../world/wirtshof.js';
 import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
 import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, pflanzensperre, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
@@ -162,7 +165,7 @@ import { baueMargeriten } from '../world/margeriten.js';
 import { himmelslicht } from '../world/sonnenlauf.js';
 import { baueFeldblumenmaterial, feldblumeGeometrie } from '../world/feldblumen.js';
 import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
-import { TORFNEBEL_AN, TORFSTADEL_AN, WIRTSHOF_AN, HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
+import { MILBINGERHOF_AN, TORFNEBEL_AN, TORFSTADEL_AN, WIRTSHOF_AN, HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { setzeStammfuss } from '../world/stammfuss.js';
@@ -981,6 +984,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
   }, [welt, feld, randbewuchs, moor, talflur, strassen]);
   const bodenSperre = useMemo(() => {
     const frei = pflanzensperre(aufWeg, feld.trittweg?.deckung);
+    if (MILBINGERHOF_AN) return (x: number, z: number) => aufDecke(x, z) ? 1 : frei(x, z);
     return TORFSTADEL_AN && moor ? (x: number, z: number) => Math.max(frei(x, z), torfsperre(x, z)) : frei;
   }, [aufWeg, feld, moor]);
   const streuStandort = useMemo(() => {
@@ -1067,11 +1071,12 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
     baumWindTanne.setzeZeit(uhr.current);
   });
   /** D747: Kraut nur dort, wo der Grasteppich die Hofbrache kennt. */
-  const krautort = useMemo(() => HOFKRAUT_AN && grasfeld && dichte > 0 && !istAus('gras') ? {
+  const pflanzort = useMemo(() => (HOFKRAUT_AN || BERGWIESE_AN) && grasfeld && dichte > 0 && !istAus('gras') ? {
     hoehe: aufBoden.hoeheAn, biom: feld.biom, aufgabe: (x: number, z: number) => grasfeld.aufgabeFuer(undefined, x, z),
     wandabstand: (x: number, z: number) => feld.hausplanum?.wandabstand(x, z) ?? Infinity,
     belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02 || bauplatzGesperrt(x, z, 'streu'),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
+  const krautort = HOFKRAUT_AN ? pflanzort : null, wiesenort = BERGWIESE_AN && !moor ? pflanzort : null;
   /**
    * Bänder einmal zerlegen, dann je Kachel bauen.
    *
@@ -1115,6 +1120,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
       {BODEN_AN && kronen && <BodenSchicht gesperrt={bodenSperre} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
 
       {krautort && <Suspense fallback={null}><Hofkraut ort={krautort} ziel={ziel} /></Suspense>}
+      {wiesenort && <Bergwiese ort={wiesenort} ziel={ziel} />}
       <LodBaender welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}
@@ -1283,13 +1289,21 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     const g = welt.gebaeude[wirtshaus];
     return nimmHausAuf(() => baueGebaeude(welt, boden, [lod2 ? { ...g, lod2: lod2[wirtshaus] } : g], bewohnt, undefined, moor));
   }, [wirtshaus, welt, boden, bewohnt, moor, lod2]);
+  // D1420: Das Putzhaus an der Hofzufahrt; seine Dachform steht in `hofzufahrt.ts`.
+  const putzhaus = useMemo(() => MILBINGERHOF_AN && AKTIVE_REGION === 'oental' ? welt.gebaeude.findIndex(g => imPolygon([PUTZHAUS.x, PUTZHAUS.z],
+    g.punkte.map(p => nachMetern(p, welt.bbox)))) : -1, [welt]);
+  const putzmass = useMemo(() => {
+    if (putzhaus < 0) return null;
+    const g = welt.gebaeude[putzhaus], o = nimmOeffnungen(() => baueGebaeude(welt, boden, [lod2 ? { ...g, lod2: lod2[putzhaus] } : g], bewohnt, undefined, moor));
+    return o.tuer ? putzhausmass(o, o.tuer.unten) : null;
+  }, [putzhaus, welt, boden, bewohnt, moor, lod2]);
   const hausKachel = useMemo(() => (
     _feld: HoehenFeld, s: Bandsatz, k: Kachel, _lod: number,
   ) => {
     if (istAus('haeuser')) return null;
     const alle = s.gebaeude.get(`${k.ix}:${k.iz}`);
     // D363: Gebäude mit Hof-Baukasten-Modell baut das Spiel nicht selbst.
-    const indizes = hofbauErsetzt.size || wirtshausmass ? alle?.filter(i => !hofbauErsetzt.has(i) && !(wirtshausmass && i === wirtshaus)) : alle;
+    const indizes = hofbauErsetzt.size || wirtshausmass || putzmass ? alle?.filter(i => !hofbauErsetzt.has(i) && !(putzmass && i === putzhaus) && !(wirtshausmass && i === wirtshaus)) : alle;
     if (!indizes?.length) return null;
     // D290: LoD2-Silhouette je Gebäude (gleiche Reihenfolge wie `welt.gebaeude`; nur für die Region, zu der die Datei passt).
     const karten: EfeuKarte[] = [];
@@ -1320,7 +1334,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
       } else if (efeuKarten.current.je.delete(feld)) efeuKarten.current.stand++;
     }
     return geb;
-  }, [welt, boden, bewohnt, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, moor, lod2]);
+  }, [welt, boden, bewohnt, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, moor, lod2]);
 
   /** Wasser mit gesunkenem Pegel (D241); der Zustand steht im Cache-Schlüssel. */
   const wasserKachel = useMemo(() => (
@@ -1488,7 +1502,8 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
   </FesteNetze>{wirtshausmass && !istAus('haeuser') && <Suspense fallback={null}>{stadel < 0 ? <Wirtshof mass={wirtshausmass} hoehe={boden.hoeheAn} />
-    : <Torfstadel mass={wirtshausmass} hoehe={gezeichnet} />}</Suspense>}</>;
+    : <Torfstadel mass={wirtshausmass} hoehe={gezeichnet} />}</Suspense>}
+    {putzmass && !istAus('haeuser') && <Hofzufahrt mass={putzmass} hoehe={gezeichnet} />}</>;
 }
 
 /** D363: Höfe aus dem Hof-Baukasten (`content/hofbauten.json`) an ihren Grundrissen. */

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Hausmass } from './hausaufnahme.js';
 import { imRahmen, mal, Netzbau, ton, type P3, type Rahmen, type Ton } from './netzbau.js';
 import { dachmoos, type Dachstelle } from './dachbewuchs.js';
-import { DIELE, FRISCHTORF, GEHOELZ, KERBEN, LATERNE, SITZBANK, TOR, TORFLAGEN, TORWAND, WERKZEUG, torfboden, vorGiebel, vorTor, wasserAn, type Horstart, type Pfuetze } from './torfstadel.js';
+import { DIELE, FRISCHTORF, GEHOELZ, KERBEN, LATERNE, SITZBANK, TOR, TORFLAGEN, TORWAND, WERKZEUG, radspur, torfboden, vorGiebel, vorTor, wasserAn, wulst, type Horstart, type Pfuetze } from './torfstadel.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
 
 type Hoehe = (x: number, z: number) => number;
@@ -57,15 +57,15 @@ export function baueTorfstadel(m: Pick<Hausmass, 'umriss'>, hoehe: Hoehe, saat =
       const alt = wurf(), breit = Math.min(.12 + .11 * wurf(), lang + .012 - s), fuge = wurf() < .10 ? .022 + .022 * wurf() : .004 + .009 * wurf(), x0 = s, x1 = s + breit - fuge; s += breit;
       const am = (x0 + x1) / 2, imTor = tor && x1 > TOR.s - TOR.breite / 2 && x0 < TOR.s + TOR.breite / 2;
       const l = tor ? Math.min(x1, Math.max(x0, x0 < TOR.s ? x0 : TOR.s + TOR.breite / 2)) : x0, q = tor && x0 < TOR.s - TOR.breite / 2 && x1 > TOR.s - TOR.breite / 2 ? TOR.s - TOR.breite / 2 : x1;
-      const unten = imTor && l === x0 && q === x1 || imTor && q - l < .05 ? TOR.hoch + .02 : .03 + (wurf() < .16 ? .10 * wurf() : .03 * wurf());
-      const hoch0 = oben(l), hoch1 = oben(q), z = .012 * wurf(), schief = (wurf() - .5) * .012, dick = .024;
+      const unten = imTor && l === x0 && q === x1 || imTor && q - l < .05 ? TOR.hoch + .02 : .02 + (wurf() < .22 ? .05 + .15 * wurf() : .055 * wurf());
+      const hoch0 = oben(l), hoch1 = oben(q), z = .012 * wurf(), schief = (wurf() - .5) * .022, dick = .024, bauch = .026 * (wurf() - .35), los = wurf() < .12 ? .03 * wurf() : 0;
       // Unter der Traufe bleibt das Holz braun, im Wetter vergraut es, unten zieht Nässe hoch und Algen setzen an.
       const t0 = mal(mische(GRAU, BRAUN, .15 + .35 * alt), .74 + .46 * wurf()), nass = .35 + .5 * wurf(), reihen = [unten, unten + .28, unten + .75, 1.55, 0];
-      const farbe = (y: number): Ton => { const n = klemme(1 - (y - .05) / (.35 + .4 * nass)), d = klemme((y - (giebel ? 1.75 : 1.35)) / .7); return mische(mische(t0, mische(NASS, GRUEN, .5 * nass), .85 * n), mal(BRAUN, .8), .55 * d); };
+      const farbe = (y: number): Ton => { const n = klemme(1 - (y - .05) / (.35 + .4 * nass)), d = klemme((y - (giebel ? 1.75 : 1.35)) / .7), spritz = klemme(1 - (y - .02) / (.22 + .3 * nass)); return mal(mische(mische(t0, mische(NASS, GRUEN, .5 * nass), .85 * n), mal(BRAUN, .8), .55 * d), 1 - .5 * spritz); };
       const stufen = unten > 1.5 ? [unten, 0] : reihen;
       for (let k = 0; k + 1 < stufen.length; k++) {
-        const letzte = k + 2 === stufen.length, ya = stufen[k], yb0 = letzte ? hoch0 : stufen[k + 1], yb1 = letzte ? hoch1 : stufen[k + 1], v = (y: number) => schief * (y - 1);
-        const P = (x: number, y: number, zz: number) => imRahmen(r, x + v(y), y, zz), fa = farbe(ya), fb = farbe(yb0);
+        const letzte = k + 2 === stufen.length, ya = stufen[k], yb0 = letzte ? hoch0 : stufen[k + 1], yb1 = letzte ? hoch1 : stufen[k + 1], v = (y: number) => schief * (y - 1), w = (y: number) => bauch * Math.sin(Math.min(1, y / 2.1) * 3.1416) + los * Math.max(0, 1 - y / .9);
+        const P = (x: number, y: number, zz: number) => imRahmen(r, x + v(y), y, zz + w(y)), fa = farbe(ya), fb = farbe(yb0);
         klotz(holz, [P(l, ya, z), P(q, ya, z), P(q, yb1, z), P(l, yb0, z), P(l, ya, z + dick), P(q, ya, z + dick), P(q, yb1, z + dick), P(l, yb0, z + dick)], [fa, fa, fb, fb, fa, fa, fb, fb], am * 3.1 + r.x, k ? 'vlr' : 'vlru',
           i => ([0, 1, 4, 5].includes(i) ? klemme(1 - (ya - .05) / .4) : klemme(1 - (yb0 - .05) / .4)) * nass * .8, .3); // Das Nachbarbrett verdeckt die Flanke.
       }
@@ -123,7 +123,7 @@ export function baueTorfstadel(m: Pick<Hausmass, 'umriss'>, hoehe: Hoehe, saat =
         // Oben fehlen schon ein paar: Es wird davon geheizt.
         if (k >= l.lagen - 2 && wertrauschen(s * 1.6, t * 1.6 + k * .4, 13) > (k === l.lagen - 1 ? .45 : .72)) continue;
         const j = () => (wurf() - .5) * .022, y = boden + k * h, e = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]].map(([a, b, d]) => imRahmen(T, s + a * sl + j(), y + b * (h + .004) + j() * .6, t + d * tw + j()));
-        const f = mal(mische(ton('#4a3626'), ton('#2f241b'), wurf()), .75 + .5 * wurf()); klotz(torf, e, e.map((_, i) => mal(f, i % 4 > 1 ? 1.12 : .78)), s * 5 + t * 3 + k, 'vhlro');
+        const f = mal(mische(ton('#40342a'), ton('#2a231d'), wurf()), .75 + .5 * wurf()); klotz(torf, e, e.map((_, i) => mal(f, i % 4 > 1 ? 1.12 : .78)), s * 5 + t * 3 + k, 'vhlro');
       }
     }
   }
@@ -186,43 +186,61 @@ function eisenlos(n: Netzbau, r: Rahmen, x0: number, x1: number, y0: number, y1:
   klotz(n, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]].map(p => imRahmen(r, p[0], p[1], p[2])), t, x0, 'vlrou');
 }
 
-/** Blanker Torf als dünne Decke über dem Gelände; Pfützen liegen waagerecht auf ihrem Pegel. `erde`: Deckung und Wassertiefe in Metern. */
+/** Blanker Torf als dünne Decke über dem Gelände; Pfützen liegen waagerecht auf ihrem Pegel. `erde`: Deckung und Wassertiefe in Metern, `spur`: quer und längs zum Weg, Radspur. */
 export function baueTorfboden(hoehe: Hoehe, pfuetzen: readonly Pfuetze[]): THREE.BufferGeometry {
-  const schritt = .2, x0 = -558, z0 = 561, na = 195, nb = 165, ort: number[] = [], uv: number[] = [], werte: number[] = [], index: number[] = [], w = na + 1;
+  const schritt = .125, x0 = -558, z0 = 561, na = 312, nb = 264, w = na + 1, deckung = new Float32Array(w * (nb + 1)), tief = new Float32Array(w * (nb + 1)), hoch = new Float32Array(w * (nb + 1));
   for (let j = 0; j <= nb; j++) for (let i = 0; i <= na; i++) {
-    const x = x0 + i * schritt, z = z0 + j * schritt, { tiefe, pegel } = wasserAn(pfuetzen, x, z), h = hoehe(x, z);
-    ort.push(x, tiefe > 0 ? pegel + .010 : h + .014, z); uv.push(x / 3, z / 3); werte.push(Math.max(torfboden(x, z), tiefe > -.04 ? 1 : 0), Math.max(-.2, tiefe));
+    const x = x0 + i * schritt, z = z0 + j * schritt, k = j * w + i, { tiefe, pegel } = wasserAn(pfuetzen, x, z);
+    const v = Math.abs(radspur(x, z)[0]), am = klemme((27 - Math.hypot(x + 538, z - 577)) / 7);
+    // Neben und zwischen den Spuren liegt dünn bewachsener Moorboden; ohne ihn schien hier der Kies des allgemeinen Feldwegs durch.
+    deckung[k] = Math.max(torfboden(x, z), .66 * klemme((1.62 - v) / .35) * am, klemme((.075 + tiefe) / .045)); tief[k] = Math.max(-.2, tiefe);
+    // Das Band des Feldwegs liegt 1,5 cm über dem Gelände, die Decke muss darüber bleiben.
+    // Über dem Wasser ist die Decke eben, am Ufer geht sie ohne Stufe in den Boden über.
+    if (deckung[k] > .01) hoch[k] = tiefe > 0 ? pegel + .022 : Math.max(hoehe(x, z) + .024 + wulst(x, z) * Math.min(1, Math.max(0, -tiefe / .05)), tiefe > -.03 ? pegel + .022 : -1e9);
   }
-  for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const k = j * w + i; if ([k, k + 1, k + w, k + w + 1].some(q => werte[q * 2] > .10)) index.push(k, k + w, k + 1, k + 1, k + w, k + w + 1); }
+  // Nur belegte Punkte kommen ins Netz.
+  const nummer = new Int32Array(deckung.length).fill(-1), ort: number[] = [], uv: number[] = [], werte: number[] = [], spur: number[] = [], index: number[] = [];
+  const punkt = (k: number) => {
+    if (nummer[k] >= 0) return nummer[k];
+    const x = x0 + k % w * schritt, z = z0 + Math.floor(k / w) * schritt;
+    ort.push(x, hoch[k] || hoehe(x, z) + .024, z); uv.push(x / 3, z / 3); werte.push(deckung[k], tief[k]); spur.push(...radspur(x, z)); return nummer[k] = ort.length / 3 - 1;
+  };
+  for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const k = j * w + i, e = [k, k + w, k + 1, k + w + 1]; if (e.some(q => deckung[q] > .10)) { const [a, b, c, d] = e.map(punkt); index.push(a, b, c, c, b, d); } }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('erde', new THREE.Float32BufferAttribute(werte, 2));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('erde', new THREE.Float32BufferAttribute(werte, 2)); g.setAttribute('spur', new THREE.Float32BufferAttribute(spur, 3));
   g.setIndex(index); g.computeVertexNormals(); return g;
 }
 
 /** Ein Horst: gebogene Halme aus je drei Abschnitten, beim Wollgras mit Fruchtschöpfen, bei der Heide kurze aufrechte Zweige. */
 export function horstgeometrie(art: Horstart, saat: number): THREE.BufferGeometry {
-  const wurf: Wurf = mulberry(saat), ort: number[] = [], normale: number[] = [], farbe: number[] = [], index: number[] = [];
+  const wurf: Wurf = mulberry(saat), quer: number[] = [], ort: number[] = [], normale: number[] = [], farbe: number[] = [], index: number[] = [];
   const halm = (hoch: number, breit: number, neig: number, bogen: number, fuss: number, unten: Ton, oben: Ton, teile = 3): P3 => {
     const a = wurf() * 6.283, X = Math.cos(a), Z = Math.sin(a), q = a + 1.571 + (wurf() - .5), bx = Math.cos(q), bz = Math.sin(q), f0 = fuss * Math.sqrt(wurf()), b0 = ort.length / 3; let p: P3 = [0, 0, 0];
     for (let k = 0; k <= teile; k++) {
-      const t = k / teile, aus = f0 + hoch * (neig * t + bogen * t * t), y = hoch * (t - .55 * bogen * t * t * t), br = breit * (1 - .85 * t) / 2, f = mische(unten, oben, t); p = [X * aus, y, Z * aus];
-      for (const s of [-1, 1]) { ort.push(p[0] + bx * br * s, p[1], p[2] + bz * br * s); normale.push(X * .4, .9, Z * .4); farbe.push(...f); }
+      const t = k / teile, aus = f0 + hoch * (neig * t + bogen * t * t), y = hoch * (t - .55 * bogen * t * t * t) * (neig > .8 ? .30 : 1), br = breit * (1 - .8 * t) / 2, f = mische(unten, oben, t); p = [X * aus, y, Z * aus];
+      for (const s of [-1, 1]) { ort.push(p[0] + bx * br * s, p[1], p[2] + bz * br * s); normale.push(X * .4, .9, Z * .4); farbe.push(...f); quer.push(bx * s, bz * s, br); }
       if (k) { const b = b0 + 2 * k; index.push(b - 2, b - 1, b, b, b - 1, b + 1); }
     }
     return p;
   };
   const schopf = (p: P3, r: number) => {
-    const b = ort.length / 3, t = ton('#e4e0d4'), ecken: P3[] = [[0, .9, 0], [1, .1, 0], [0, 0, 1], [-1, .05, 0], [0, .1, -1], [.1, -1.5, .1]];
-    for (const e of ecken) { ort.push(p[0] + e[0] * r, p[1] + e[1] * r, p[2] + e[2] * r); const l = Math.hypot(...e); normale.push(e[0] / l, e[1] / l, e[2] / l); farbe.push(...mal(t, e[1] < -1 ? .6 : 1)); }
-    for (let i = 1; i < 5; i++) { const n = i % 4 + 1; index.push(b, b + n, b + i, b + 5, b + i, b + n); }
+    // Büschel aus Wollhaaren: kurze Strahlen rundum, die unteren hängen.
+    const t = ton('#dedace');
+    for (let i = 0; i < 16; i++) { const a = i * 2.4, y = .95 - 1.8 * (i + .5) / 16, q = Math.sqrt(Math.max(.05, 1 - y * y)), l = .95 + .35 * wurf(), n: P3 = [Math.cos(a) * q, y, Math.sin(a) * q], s = [-Math.sin(a), 0, Math.cos(a)], b = ort.length / 3; for (const [g, v] of [[.10, -.62], [.10, .62], [l, 0]]) { ort.push(p[0] + (n[0] * g + s[0] * v) * r, p[1] + (n[1] * g - (g > .5 ? .35 * g : 0)) * r, p[2] + (n[2] * g + s[2] * v) * r); normale.push(n[0] * .5, .7 + .3 * y, n[2] * .5); farbe.push(...mal(t, (y < 0 ? .5 : .8) * (g > .5 ? 1 : .8))); quer.push(0, 0, 1); } index.push(b, b + 1, b + 2); }
   };
   const gruen = ton('#5b6430'), stroh = ton('#9a8a55'), basis = ton('#57522f');
   if (art === 'pfeifengras') for (let i = 0; i < 120; i++) { const w = wurf(); halm(.45 + .45 * wurf(), .009 + .005 * wurf(), .12 + .34 * wurf(), .20 + .55 * wurf(), .09, basis, mische(gruen, stroh, w * w)); }
   else if (art === 'wollgras') {
-    for (let i = 0; i < 30; i++) halm(.22 + .20 * wurf(), .005, .10 + .3 * wurf(), .2 + .3 * wurf(), .08, basis, mische(gruen, ton('#7a5a3a'), wurf() * .7));
-    for (let i = 0; i < 9; i++) schopf(halm(.34 + .18 * wurf(), .0035, .05 + .22 * wurf(), .04 + .10 * wurf(), .08, basis, mal(gruen, 1.1)), .016 + .010 * wurf());
-  } else for (let i = 0; i < 90; i++) { const w = wurf(); halm(.16 + .20 * wurf(), .014 + .012 * wurf(), .10 + .7 * wurf(), .04, .13, ton('#33291f'), w < .45 ? ton('#8a6670') : mische(ton('#66663c'), ton('#7a5e48'), wurf()), 2); }
+    for (let i = 0; i < 46; i++) halm(.24 + .26 * wurf(), .007, .10 + .3 * wurf(), .2 + .3 * wurf(), .08, basis, mische(gruen, ton('#7a5a3a'), wurf() * .7));
+    for (let i = 0; i < 8; i++) schopf(halm(.36 + .24 * wurf(), .004, .05 + .24 * wurf(), .04 + .12 * wurf(), .10, basis, mal(gruen, 1.1)), .016 + .009 * wurf());
+  } else if (art === 'segge') {
+    // Steifsegge und Pfeifengras am Weg: dichter Schopf, Blätter kniehoch, im Bogen überhängend, die äußeren schon strohig.
+    for (let i = 0; i < 95; i++) { const w = wurf(), aussen = i % 3 === 0; halm(.42 + .34 * wurf(), .010 + .008 * wurf(), .06 + (aussen ? .55 : .28) * wurf(), .30 + .65 * wurf(), .10, mal(basis, .8), mische(gruen, stroh, aussen ? .45 + .55 * w : w * w * .8), 4); }
+  } else if (art === 'duerr') {
+    // Dürre Halme vom Vorjahr: dünn, bleich, viele geknickt oder umgelegt.
+    for (let i = 0; i < 34; i++) { const liegt = wurf() < .2; halm(.40 + .40 * wurf(), .006 + .004 * wurf(), liegt ? .85 + .25 * wurf() : .05 + .35 * wurf(), liegt ? .05 : .10 + .35 * wurf(), .16, mal(stroh, .6), mal(mische(stroh, ton('#b8a67c'), wurf()), .95), 4); }
+  } else for (let i = 0; i < 150; i++) { const w = wurf(); halm(.12 + .17 * wurf(), .010 + .010 * wurf(), .10 + .9 * wurf(), .06, .20, ton('#2c251d'), w < .30 ? mische(ton('#75606a'), ton('#6b5550'), wurf()) : mische(ton('#565634'), ton('#6a5240'), wurf()), 2); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normale, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3));
-  g.setIndex(index); return g;
+  g.setAttribute('quer', new THREE.Float32BufferAttribute(quer, 3)); g.setIndex(index); return g;
 }

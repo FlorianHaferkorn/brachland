@@ -45,18 +45,18 @@ test('das Gelände bleibt außerhalb der Mulden unverändert', () => {
 
 test('Netze sind vollständig, endlich und bleiben im Rahmen', () => {
   const b = baueTorfstadel(mass, hoehe).netze, boden = baueTorfboden(hoehe, T.fuellePfuetzen(hoehe)); let dreiecke = 0;
-  for (const [name, g] of [...Object.entries(b), ['boden', boden], ...(['pfeifengras', 'wollgras', 'heide'] as const).map(a => [a, horstgeometrie(a, 1)] as const)] as [string, typeof boden][]) {
+  for (const [name, g] of [...Object.entries(b), ['boden', boden], ...(['pfeifengras', 'segge', 'wollgras', 'heide', 'duerr'] as const).map(a => [a, horstgeometrie(a, 1)] as const)] as [string, typeof boden][]) {
     for (const a of Object.values(g.attributes)) for (const v of a.array) assert.ok(Number.isFinite(v), name);
     const n = g.getAttribute('position').count; for (const a of Object.values(g.attributes)) assert.equal(a.count, n, name);
     dreiecke += (g.index?.count ?? n) / 3;
   }
-  assert.ok(dreiecke < 60000, `${dreiecke} Dreiecke`);
+  assert.ok(dreiecke < 75000, `${dreiecke} Dreiecke`);
   assert.ok(boden.getAttribute('normal').getY(boden.index!.array[0]) > .8, 'der Torfboden zeigt nach unten');
   assert.deepEqual([...baueTorfstadel(mass, hoehe).netze.holz.getAttribute('position').array.slice(0, 3000)], [...b.holz.getAttribute('position').array.slice(0, 3000)]);
 });
 
 test('Horste, Gehölz und Hindernisse halten Haus, Tor und Weg frei', () => {
-  const h = T.moorhorste(hoehe); for (const art of ['pfeifengras', 'wollgras', 'heide']) assert.ok(h.filter(q => q.art === art).length > 5, art);
+  const h = T.moorhorste(hoehe); for (const art of ['pfeifengras', 'segge', 'wollgras', 'heide', 'duerr']) assert.ok(h.filter(q => q.art === art).length > 5, art);
   for (const q of [...h, ...T.GEHOELZ]) { const [s, t] = T.inTorwand(q.x, q.z); assert.ok(!(s > 0 && s < T.TORWAND.lang && t < 0 && t > -T.TORWAND.tief), 'eine Pflanze steht im Stadel'); }
   assert.ok(T.TORFKREISE.length > 0);
   for (const [x, z, r] of T.TORFKREISE) { const [s, t] = T.inTorwand(x, z); assert.ok(s + r < T.TOR.s - T.TOR.breite / 2 || t - r > .9 || s - r > T.TORWAND.lang, 'ein Torfstapel versperrt das Tor'); }
@@ -92,4 +92,20 @@ test('Der Ankunftsweg enthüllt Laterne, Tor und Stapel erst an der Stadelecke; 
   const bank = T.vorGiebel(1.2, T.SITZBANK.t); for (const p of [[-532, 575], [-526, 569], [-540, 583]]) assert.ok(frei(bank, p));
   const [s, t] = T.inTorwand(...bank); assert.ok(s > L.lang && t < 0 && t > -L.tief, 'die Bank steht nicht am Giebel');
   for (const f of [T.FRISCHTORF]) assert.ok(f.s0 > T.TOR.s + T.TOR.breite / 2 + .3 && f.s1 < L.lang, 'frischer Torf versperrt das Tor');
+});
+
+test('Trittkachel: nahtlos, Abdrücke in Schuhgröße, Boden so rot wie am Foto', async () => {
+  const { abdruck, KACHEL, SCHUH, SPANNE, trittkachel } = await import('../src/world/trittboden.js'), n = 256, a = trittkachel(n), h = (i: number, j: number) => (a[(j * n + i) * 4 + 2] / 255 - .5) * SPANNE;
+  let innen = 0, kante = 0; for (let k = 0; k < n; k++) { innen += Math.abs(h(100, k) - h(99, k)) + Math.abs(h(k, 100) - h(k, 99)); kante += Math.abs(h(0, k) - h(n - 1, k)) + Math.abs(h(k, 0) - h(k, n - 1)); }
+  assert.ok(kante < innen * 1.6, 'an der Kachelkante springt die Höhe'); assert.deepEqual(trittkachel(64), trittkachel(64));
+  let lang = 0, breit = 0; for (let l = -.2; l < .2; l += .002) if (abdruck(l, .002) < -.3) lang += .002; for (let q = -.1; q < .1; q += .002) if (abdruck(.058, q) < -.3) breit += .002;
+  assert.ok(Math.abs(lang - SCHUH.lang) < .03 && Math.abs(breit - SCHUH.ballen) < .02, `${lang.toFixed(3)} × ${breit.toFixed(3)} m`); assert.ok(KACHEL > 6 * SCHUH.lang);
+  const { TORFFARBE } = await import('../src/world/torfstadelmaterial.js'); for (const c of [TORFFARBE.trocken, TORFFARBE.nass]) assert.ok(c[0] / c[1] > 1.15 && c[0] / c[1] < 1.7);
+});
+
+test('Radspuren liegen beiderseits der Wegachse, Wülste nur daneben', () => {
+  for (const [x, z] of [[-541, 584], [-535.5, 578.5]]) {
+    let spuren = 0, vorher = 0; for (let q = -1.6; q <= 1.6; q += .05) { const r = T.radspur(x + .7 * q, z + .7 * q)[2]; if (r > .5 && vorher <= .5) spuren++; vorher = r; const w = T.wulst(x + .7 * q, z + .7 * q); assert.ok(w >= 0 && w < .06); if (r > .9) assert.ok(w < .012, 'in der Spur liegt ein Wulst'); }
+    assert.equal(spuren, 2);
+  }
 });

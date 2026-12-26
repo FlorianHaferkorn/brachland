@@ -1,5 +1,5 @@
 /**
- * Torfstadel am Filzenrand nach Zielbild (D1430, `?torfstadel=1`): Lagen, Mulden, Bewuchs und Abendanteil. Kein three.js.
+ * Torfstadel am Filzenrand nach Zielbild (D1430): Lagen, Mulden, Bewuchs und Abendanteil. Kein three.js.
  *
  * `content/orte/torfstadel.json` geht vor: „ein Stadel aus grauen Brettern, in dem noch Torf trocknet“. Standort, Grundriss
  * und Traufe stehen im Aufmaß des Hausgenerators. Wandsystem der Torseite: `s` läuft auf der Wand von Nordwest nach
@@ -95,6 +95,9 @@ export function fuellePfuetzen(hoehe: (x: number, z: number) => number): Pfuetze
     // Nass ist, was mit dem Grund zusammenhängt; der Ring darum trägt seine Höhe über dem Spiegel für das Ufer.
     const tiefe = new Float32Array(n * n).fill(-1), offen = [tief]; tiefe[tief] = spiegel - H[tief];
     while (offen.length) { const k = offen.pop()!; for (const q of [k - 1, k + 1, k - n, k + n, k - n - 1, k - n + 1, k + n - 1, k + n + 1]) if (tiefe[q] === -1) { tiefe[q] = spiegel - H[q]; if (H[q] < spiegel) offen.push(q); } }
+    // Das Ufer steigt oft nur wenige Zentimeter je Meter: Acht Zellen weiter hinaus steht noch die wahre Höhe über dem Spiegel, sonst endet der nasse Saum an der Zellkante.
+    let kante = Array.from(tiefe.keys()).filter(k => tiefe[k] !== -1);
+    for (let ring = 0; ring < 8; ring++) { const neu: number[] = []; for (const k of kante) for (const q of [k - 1, k + 1, k - n, k + n]) if (q >= 0 && q < n * n && Math.abs(q % n - k % n) < 2 && tiefe[q] === -1) { tiefe[q] = Math.min(-.012, spiegel - H[q]); neu.push(q); } kante = neu; }
     aus.push({ x0, z0, n, schritt, pegel: spiegel, tiefe });
   }
   return aus;
@@ -113,18 +116,33 @@ export function wasserAn(p: readonly Pfuetze[], x: number, z: number): { tiefe: 
 
 /** Achse des Torfwegs am Stadel (OSM-Weg, Weltmeter). */
 const WEG: readonly (readonly [number, number])[] = [[-564.92, 596.53], [-545.03, 587.99], [-537.33, 580.53], [-532.22, 574.59], [-530.36, 572.43], [-526.4, 569.15], [-519.85, 563]];
-function wegquer(x: number, z: number): number {
-  let best = Infinity, quer = 0;
+/** Lage zum Weg: Abstand quer (mit Vorzeichen) und Strecke längs in Metern. */
+export function wegort(x: number, z: number): [quer: number, laengs: number] {
+  let best = Infinity, quer = 0, laengs = 0, bis = 0;
   for (let i = 1; i < WEG.length; i++) {
     const [ax, az] = WEG[i - 1], dx = WEG[i][0] - ax, dz = WEG[i][1] - az, l = Math.hypot(dx, dz), t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l / l)), px = x - ax - dx * t, pz = z - az - dz * t, d = Math.hypot(px, pz);
-    if (d < best) { best = d; quer = Math.sign(pz * dx - px * dz) * d; }
+    if (d < best) { best = d; quer = Math.sign(pz * dx - px * dz) * d; laengs = bis + t * l; }
+    bis += l;
   }
-  return quer;
+  return [quer, laengs];
+}
+/** Halbe Spurweite des Torfwagens. */
+export const SPURWEITE = .73;
+const schlinger = (x: number, z: number) => .09 * Math.sin(x * .43 + z * .22) + .065 * Math.sin(z * .71 - x * .18);
+/** Für das Material: quer und längs zum Weg, dazu 1 in der Radspur. */
+export function radspur(x: number, z: number): [number, number, number] {
+  const [q, l] = wegort(x, z), v = q + schlinger(x, z);
+  return [v, l, (1 - stufe(.13, .27, Math.abs(Math.abs(v) - SPURWEITE))) * (1 - stufe(20, 27, Math.hypot(x + 538, z - 577)))];
+}
+/** Was die Räder und Schuhe zur Seite drücken: Wülste neben den Spuren und ausgetretene Ränder, in Metern über dem Gelände. */
+export function wulst(x: number, z: number): number {
+  const [v, , rad] = radspur(x, z), a = Math.abs(Math.abs(v) - SPURWEITE), rau = wertrauschen(x * 1.9, z * 1.9, 11);
+  return Math.max(0, .042 * Math.exp(-(((a - .31) / .085) ** 2)) * (.25 + 1.1 * rau) - .02 * rad) * (1 - stufe(18, 25, Math.hypot(x + 538, z - 577)));
 }
 /** 1 = blanker, nasser Torf: Radspuren, Platz vor dem Tor und Trampelpfad dorthin; 0 = Narbe. */
 export function torfboden(x: number, z: number): number {
-  const q = wegquer(x, z), versatz = .09 * Math.sin(x * .43 + z * .22) + .065 * Math.sin(z * .71 - x * .18), rau = wertrauschen(x * 1.7, z * 1.7, 5) - .5;
-  const rinne = 1 - stufe(.20, .62, Math.abs(Math.abs(q + versatz) - .73) + rau * .34), ruecken = .45 * (1 - stufe(.5, 1.5, Math.abs(q)));
+  const [q] = wegort(x, z), versatz = schlinger(x, z), rau = wertrauschen(x * 1.7, z * 1.7, 5) - .5;
+  const rinne = 1 - stufe(.20, .62, Math.abs(Math.abs(q + versatz) - SPURWEITE) + rau * .34), ruecken = .30 * (1 - stufe(.5, 1.5, Math.abs(q)));
   const [s, t] = inTorwand(x, z), platz = 1 - stufe(.55, 1.15, Math.hypot((s - 3.4) / 2.6, (t - 1.2) / 2.1) + rau * .35);
   // Pfad vom Tor schräg zum Weg.
   const [px, pz] = vorTor(4.4, 2.6), dx = -540.4 - px, dz = 582.2 - pz, l = Math.hypot(dx, dz), u = Math.min(1, Math.max(0, ((x - px) * dx + (z - pz) * dz) / l / l));
@@ -140,8 +158,9 @@ export function torfwuchs(x: number, z: number): { dichte: number; hoehe: number
   if (s > -.05 && s < TORWAND.lang + .05 && t < .06 && t > -TORWAND.tief - .05) return { dichte: 0, hoehe: 0 };
   if (muldenversatz(x, z) < -.03) return { dichte: 0, hoehe: 0 };
   if (amSitz(s, t)) return { dichte: .12, hoehe: .06 };
-  const blank = torfboden(x, z), horst = wertrauschen(x * .9, z * .9, 31);
-  return { dichte: (1 - stufe(.2, .6, blank)) * (.72 + .28 * horst), hoehe: (.20 + .34 * horst) * (1 - .6 * blank) };
+  // Moorwiese wächst in Bulten: handhohe Lücken neben kniehohen Schöpfen. Am Wegrand bleibt das Gras stehen, das kein Rad mehr trifft.
+  const blank = torfboden(x, z), horst = wertrauschen(x * .9, z * .9, 31), bult = stufe(.42, .78, wertrauschen(x * 1.9 + 7, z * 1.9, 47)), rand = stufe(.02, .12, blank) * (1 - stufe(.16, .30, blank));
+  return { dichte: (1 - stufe(.2, .6, blank)) * (.55 + .45 * Math.max(horst, bult)), hoehe: (.11 + .16 * horst + .34 * bult + .14 * rand) * (1 - .6 * blank) };
 }
 
 /** Der Boden vor der Bank ist zertreten. */
@@ -154,21 +173,30 @@ export function torfsperre(x: number, z: number): 0 | 1 {
   return torfboden(x, z) > .2 || muldenversatz(x, z) < -.008 || (s > -.2 && s < TORWAND.lang + .2 && t < .2 && t > -TORWAND.tief - .2) || TORFLAGEN.some(l => s > l.s0 && s < l.s1 && t > l.t0 && t < l.t1) || amSitz(s, t) ? 1 : 0;
 }
 
-export type Horstart = 'pfeifengras' | 'wollgras' | 'heide';
+export type Horstart = 'pfeifengras' | 'wollgras' | 'heide' | 'segge' | 'duerr';
 export interface Horst { x: number; z: number; art: Horstart; mass: number; dreh: number }
 /** Einzelne Horste nach Standort: Wollgras in nassen Senken, Pfeifengras am Wegrand, Heide auf trockenen Buckeln. */
 export function moorhorste(hoehe: (x: number, z: number) => number, saat = 1430): Horst[] {
   const wurf = mulberry(saat), aus: Horst[] = [], nass = fuellePfuetzen(hoehe);
   const frei = (x: number, z: number) => { const [s, t] = inTorwand(x, z); return torfboden(x, z) < .25 && wasserAn(nass, x, z).tiefe < -.05 && !(s > -.5 && s < TORWAND.lang + .5 && t < .35 && t > -TORWAND.tief - .4) && !amSitz(s, t) && !TORFLAGEN.some(l => s > l.s0 - .3 && s < l.s1 + .3 && t > l.t0 - .3 && t < l.t1 + .3); };
+  // Seggen säumen auch die Pfützen.
+  const nassrand = (x: number, z: number) => MULDEN.some(m => Math.hypot(x - m.x, z - m.z) < m.lang + .9);
   const buckel = (x: number, z: number) => hoehe(x, z) - (hoehe(x - 1.6, z) + hoehe(x + 1.6, z) + hoehe(x, z - 1.6) + hoehe(x, z + 1.6)) / 4;
-  for (let k = 0; k < 4200 && aus.length < 330; k++) {
+  for (let k = 0; k < 9000 && aus.length < 470; k++) {
     const x = -538 + (wurf() - .5) * 38, z = 577 + (wurf() - .5) * 32, b = buckel(x, z), w = wurf();
-    if (!frei(x, z) || aus.some(h => Math.hypot(h.x - x, h.z - z) < .36)) continue;
+    if (!frei(x, z) || aus.some(h => Math.hypot(h.x - x, h.z - z) < (h.art === 'segge' ? .52 : .34))) continue;
     // Gleiche Arten stehen in Gruppen; das Rauschen gibt ihre Herde vor.
-    const herd = wertrauschen(x * .22, z * .22, 77), art: Horstart = herd > .60 && b < .012 ? 'wollgras' : herd < .40 && b > -.004 ? 'heide' : 'pfeifengras';
+    const herd = wertrauschen(x * .22, z * .22, 77), saum = nassrand(x, z) || [[.45, 0], [-.45, 0], [0, .45], [0, -.45]].some(([a, c]) => torfboden(x + a, z + c) > .2),
+      art: Horstart = herd > .60 && b < .012 ? 'wollgras' : saum && wertrauschen(x * .5, z * .5, 19) > .28 ? (wurf() < .45 ? 'duerr' : 'segge') : herd < .36 && b > -.004 ? 'heide' : wurf() < .3 ? 'segge' : 'pfeifengras';
     // Pfeifengras säumt vor allem Weg und Platz; in der Narbe steht es lockerer.
-    if (art === 'pfeifengras' && w > (torfboden(x, z) > .02 ? .95 : .5)) continue;
+    if (w > (saum ? 1 : art === 'wollgras' ? .30 : .16)) continue;
     aus.push({ x, z, art, mass: (art === 'pfeifengras' ? .8 : .78) + .5 * wurf(), dreh: wurf() * 6.283 });
+  }
+  // Niedrige Büschel auf dem Mittelstreifen und an den Kanten der Spur; dort streift der Wagen darüber, höher werden sie nicht.
+  for (let k = 0, n = 0; k < 6000 && n < 130; k++) {
+    const x = -538 + (wurf() - .5) * 34, z = 577 + (wurf() - .5) * 30, [v] = radspur(x, z), a = Math.abs(v);
+    if (!(a < .30 || a > 1.12 && a < 1.45) || torfboden(x, z) > .5 || wasserAn(nass, x, z).tiefe > -.03 || wertrauschen(x * .8, z * .8, 23) < .38 || aus.some(h => Math.hypot(h.x - x, h.z - z) < .2)) continue;
+    n++; aus.push({ x, z, art: wurf() < .8 ? 'segge' : 'pfeifengras', mass: .22 + .24 * wurf(), dreh: wurf() * 6.283 });
   }
   return aus;
 }

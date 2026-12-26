@@ -34,6 +34,14 @@ export function nimmHausAuf(bau: () => { dispose(): void } | null): Hausmass | n
   return a.hausmass ? { ...a.hausmass, fenster: a.fenster, tuer: a.tuer } : null;
 }
 
+/** Nur Fenster und Tür, für Häuser, deren Dachform der Generator nicht meldet. */
+export function nimmOeffnungen(bau: () => { dispose(): void } | null): Pick<Hausmass, 'fenster' | 'tuer'> {
+  const a: Aufnahme = { fenster: [] };
+  AUFNAHME.laeuft = a;
+  try { bau()?.dispose(); } finally { AUFNAHME.laeuft = null; }
+  return { fenster: a.fenster, tuer: a.tuer };
+}
+
 export function meldeDach(m: Omit<Hausmass, 'fenster' | 'tuer'>): void {
   if (AUFNAHME.laeuft) AUFNAHME.laeuft.hausmass = { ...m, fenster: [] };
 }

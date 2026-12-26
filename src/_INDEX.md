@@ -455,6 +455,7 @@ owns: *.ts, *.tsx
 | `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
 | `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
+| `scenes/Bergwiese.tsx` | D1461 (`?bergwiese=1`): stellt den Bestand um die Spielfigur, 34 m weit, nah und fern getrennt. |
 | `scenes/Wirtshof.tsx` | D1410: Dorfwirtshaus aus dem Altbau-Baukasten samt Hof (Vorgabe aus, `?wirtshof=1`). |
 | `world/bachplatz.ts` | D1081: Bett, Stufen und Schöpfbecken des Bachs am Unterstand, renderfrei (`?stueck=1`). |
 | `world/bachplatzbau.ts` | D1081: Lagen von Stufenblöcken, Kies, Kniesteinen, Durchlass, Zaunrest und Bewuchs, renderfrei. |
@@ -476,12 +477,19 @@ owns: *.ts, *.tsx
 | `world/hofsachen.ts` | D1410: Bierbank, Holzstapel mit Plane, Fass, Eimer und Hofboden. |
 | `world/hoftuch.json` | D1413: gerechnete Endlage von Plane und Handtuch, erzeugt von `tools/hoftuch.ts`; nicht von Hand ändern. |
 | `world/hofbodenmaterial.ts` | D1410: festgetretene Erde und Pfütze, die Hauswand und Himmel rechnerisch spiegelt. |
-| `scenes/Torfstadel.tsx` | D1430: Torfstadel am Filzenrand bei Dämmerung samt Laterne, Pfützen und Horsten (Vorgabe aus, `?torfstadel=1`). |
+| `scenes/Torfstadel.tsx` | D1430: Torfstadel am Filzenrand bei Dämmerung samt Laterne, Pfützen und Horsten (Vorgabe an, `?torfstadel=0` aus). |
 | `world/torfstadel.ts` | D1430: Lagen am Torfstadel: Torwand, Tor, Laterne, Torfstapel, Bank, Werkzeug, Kerben, frischer Torf, Mulden mit Wasserstand, blanker Torf, Horste, Gehölz, Hindernisse, Stunden. |
 | `world/torfstadelbau.ts` | D1430: Netze dazu: Bretterwände mit Fugen, Brettertor, Legschindeldach, Torfsoden, Laterne, Torfboden, Horste. |
+| `world/bergwiese.ts` | D1461: Bestand der Bergwiese je Zelle (Rispen, Altgras, fünf Blumen in Gruppen, Höhenzüge); renderfrei. |
+| `world/bergwiesenbau.ts` | D1461: Netze dazu, nah und fern, und das Material mit der Windwelle des Halmteppichs. |
+| `world/trittboden.ts` | D1436: Kachel mit Schuhtritten und Fasern (Neigung, Höhe, Fasern) für weichen Boden an Torfstadel und Wirtshaus; renderfrei, aus fester Saat. |
 | `world/torfstadelmaterial.ts` | D1430: Materialien dazu: Bretter und Torf mit Laternenschein und Moos, nasser Torfboden mit gerechneter Spiegelung, Laternenglas. |
 | `world/dachbewuchs.ts` | D1434: Moosrechnung für Dächer, danach gestreute Moospolster und Grasbüschel; bisher nur am Torfstadel. |
 | `world/moornebel.ts` | D1430: Bodennebel mit Laternenschein als Strahlgang im Volumennebel von `Kontur.tsx`. |
+| `scenes/Hofzufahrt.tsx` | D1420: Hofzufahrt an der oberen Milbinger Straße mit Decke, Bewuchs, Steinen und Putzhaus (Vorgabe aus, `?milbingerhof=1`). |
+| `world/hofzufahrt.ts` | D1420: Lagen dazu: Radspuren, Kies, Mittelstreifen, Blütengruppen, Steine, Laub, Pfad zur Haustür, Graswuchs, Aufmaß des Putzhauses, Efeu. |
+| `world/hofzufahrtbau.ts` | D1420: Netze dazu: Decke mit Radspuren, Gräser und Blüten, Steine, Laub, Fensterläden und Vordach. |
+| `world/hofzufahrtmaterial.ts` | D1420: Decke aus altem Asphalt mit Rissen, Kies über feuchter Erde und Kanaldeckel. |
 | `world/moorabend.ts` | D1430: Dämmerlicht nur für diesen Ort und die Stärke der Laterne. |
 | `scenes/Hausnahschicht.tsx` | D759: zeichnet die nächsten 140 Fenster samt Läden bis 32 m als drei `InstancedMesh`. |
 | `world/margeriten.ts` | D755: Margeriten und Schafgarbe in der Felsmulde (`?muldenstoff=1`). |

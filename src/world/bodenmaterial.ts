@@ -18,7 +18,7 @@
  */
 import { FELDWEG_FERNE_GLSL } from './feldwegrelief.js';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
-import { BACHPLATZ_AN, BODENLICHT_AN, STAUBECKEN_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
+import { BERGWIESE_AN, BACHPLATZ_AN, BODENLICHT_AN, STAUBECKEN_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
 import * as THREE from 'three';
 import { BAUWERKE } from './bauwerke.js';
 import { ladeBild } from './bildspeicher.js';
@@ -593,6 +593,17 @@ ${BODENLICHT_AN ? `    sFels = mix(sFels, textureLod(uFelsFarbe, vec2(.5), 16.0)
   float fernnarbe = smoothstep(9.0, 29.0, length(vViewPosition));
   float erdanteil = mix(.78 - .24 * gruenerTrieb, .19, fernnarbe);
   diffuseColor.rgb = mix(diffuseColor.rgb, wurzelboden, erdanteil * scanGewicht.x);
+#if defined(BERGWIESE) && defined(USE_COLOR)
+  {
+    // D1461: Unter einer ungemähten Wiese liegt Streu und Moos im Schatten der Halme, keine offene Erde. Wo die Halme aufhören, übernimmt
+    // der Boden ihren Flächenton; die Züge aus langem und kurzem Gras laufen als ruhige Flecken weiter. Wiese erkennt man am Verhältnis der Grundfarben.
+    float gruenland = (1.0 - smoothstep(.80, .92, vColor.r / max(.001, vColor.g))) * scanGewicht.x;
+    float zuege = bodenRauschen(vWeltPos.xz * vec2(.13, .19) + 61.0) * .6 + bodenRauschen(vWeltPos.xz * .41 + 7.0) * .4;
+    vec3 streu = mix(vec3(.052, .064, .022), vec3(.150, .158, .060), smoothstep(.12, .8, dot(narbenAlbedo, vec3(4.0))));
+    diffuseColor.rgb = mix(diffuseColor.rgb, streu, gruenland * .78 * (1.0 - fernnarbe));
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(.92, .95, .68) * mix(.80, 1.16, zuege), gruenland * fernnarbe);
+  }
+#endif
 #endif
 ${HOFKRAUT_AN ? `#ifdef USE_COLOR
   {
@@ -951,6 +962,8 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
           diffuseColor.rgb = mix(mix(diffuseColor.rgb,streuton,streu),erdton,erde);
           scanGewicht = mix(mix(scanGewicht,vec4(0.,1.,0.,0.),streu),vec4(0.,.78,.22,0.),erde);
         }` : ''))
+      // D1461: Halme streuen; ohne diese Dämpfung glänzt die ferne Wiese bei tiefer Sonne blass.
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined(BERGWIESE) && defined(USE_COLOR)\n  reflectedLight.directSpecular *= mix(.15, 1.0, smoothstep(.80, .92, vColor.r / max(.001, vColor.g)));\n#endif')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n'
         // D281 (`?gewaesser=1`): 0,55 spiegelte den hellen Himmel als weissen Reif-Streifen am Ufer; nasse Erde ist
         // dunkel und matter, glänzend nur der dünne Wasserfilm direkt an der Linie.
@@ -1025,6 +1038,7 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
   // Ohne eigenen Cache-Schlüssel teilt three das kompilierte Programm mit anderen
   // MeshStandardMaterials gleicher Konfiguration — und die hätten das Rauschen nicht.
   if (GRAS_ECHT) material.defines = { ...material.defines, GRAS_ECHT: '' };
+  if (BERGWIESE_AN && !moor) material.defines = { ...material.defines, BERGWIESE: '' };
   if (GRAS_VIEL) material.defines = { ...material.defines, GRAS_VIEL: '' };
   if (wiesenbereich) material.defines = { ...material.defines, WIESENBEREICH: '' };
   if (BODENSCAN_AN || HOF_AN) {

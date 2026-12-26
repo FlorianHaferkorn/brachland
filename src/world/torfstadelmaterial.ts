@@ -8,6 +8,7 @@ import { ladeBild } from './bildspeicher.js';
 import { MOOSDECKUNG } from './dachbewuchs.js';
 import { DIELE, TORWAND } from './torfstadel.js';
 import { DACH } from './torfstadelbau.js';
+import { KACHEL, SPANNE, trittkachel } from './trittboden.js';
 
 export interface Laternenwerte { ort: { value: THREE.Vector3 }; licht: { value: THREE.Color }; wand: { value: THREE.Vector2 }; zeit: { value: number } }
 /** Halber Öffnungswinkel des Laternenlichts und Breite seines weichen Rands. */
@@ -64,48 +65,86 @@ export function moorstoff(stoff: 'holz' | 'torf', w: Laternenwerte, nass = false
   return m;
 }
 
+let kachelbild: THREE.DataTexture | undefined;
+/** Getretener Boden als Bild; eines für alle Orte. */
+export function trittbild(): THREE.DataTexture {
+  if (kachelbild) return kachelbild;
+  const n = 512, t = new THREE.DataTexture(trittkachel(n), n, n, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  return kachelbild = t;
+}
 /**
- * Nasser Torfboden mit Pfützen. Das Wasser spiegelt rechnerisch: Der gespiegelte Blickstrahl trifft Torwand, Seitenwand,
- * Waldsaum oder Himmel, und die Laterne erscheint dort, wo er an ihr vorbeiläuft. Ein zweites Bild der Szene entsteht nicht.
- * Benannte Abweichung (D398): `ZUGABE` hebt die Spiegelung über Fresnel an, weil das Spiel den hellen Himmelsrand hinter dem Wald nicht im Lichtfeld führt.
+ * Moorboden, lineare Farbe trocken und nass (D1436). Gemessen am Foto eines Pfads auf der Torfbank im Tarbeker Moor (Wikimedia Commons, nur angesehen):
+ * Rot zu Grün 1,2 bis 1,7, je nasser und dunkler, desto näher an 1,2. Bis D1435 lag das Verhältnis bei 1,84, deshalb leuchtete der Boden im Laternenlicht rot.
  */
-export const ZUGABE = 1.6;
+export const TORFFARBE = { trocken: [.125, .085, .060], nass: [.032, .0232, .0170], faser: [.190, .145, .085] } as const;
+const v3 = (c: readonly number[]) => `vec3(${c.map(v => v.toFixed(4)).join(', ')})`;
+/**
+ * Moorboden mit Tritten, Radspuren und Pfützen. Das Wasser spiegelt rechnerisch: Der gespiegelte Blickstrahl trifft Torwand, Seitenwand,
+ * Waldsaum oder Himmel, und die Laterne erscheint dort, wo er an ihr vorbeiläuft. Ein zweites Bild der Szene entsteht nicht. Am Ufer steht das
+ * Wasser zuerst in den Tritten, davor glänzt ein Film auf dem Schlamm.
+ * Benannte Abweichung (D398): `ZUGABE` hebt die Spiegelung über Fresnel an, weil das Spiel den hellen Himmelsrand hinter dem Wald nicht im Lichtfeld führt;
+ * `GRUNDGLANZ` ersetzt die 2 % von senkrecht oben, damit die Pfütze auch dort als Wasser zu lesen ist.
+ */
+export const ZUGABE = 1.7, GRUNDGLANZ = .05;
 export function torfbodenmaterial(w: Laternenwerte): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ map: bild('dorf-erde', true), normalMap: bild('dorf-erde-relief'), roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.MeshStandardMaterial({ map: bild('dorf-erde', true), normalMap: bild('dorf-erde-relief'), roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uLaterne: w.ort, uLaternenlicht: w.licht, uTorwand: w.wand, uZeit: w.zeit });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 erde;\nvarying vec2 vErde;\nvarying vec3 vMoorPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vErde = erde; vMoorPos = position;');
+    Object.assign(s.uniforms, { uLaterne: w.ort, uLaternenlicht: w.licht, uTorwand: w.wand, uZeit: w.zeit, uTritt: { value: trittbild() } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 erde;\nattribute vec3 spur;\nvarying vec2 vErde;\nvarying vec3 vSpur;\nvarying vec3 vMoorPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vErde = erde; vSpur = spur; vMoorPos = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
 varying vec2 vErde;
-varying vec3 vMoorPos;
+varying vec3 vSpur, vMoorPos;
+uniform sampler2D uTritt;
 uniform vec3 uLaterne, uLaternenlicht;
 uniform vec2 uTorwand;
 uniform float uZeit;
-float torfWasser = 0., torfNass = 0.;`)
+float torfWasser = 0., torfFilm = 0., torfNass = 0.;
+vec2 torfNeigung = vec2(0.);`)
       .replace('#include <map_fragment>', /* glsl */`
   {
     float korn = texture2D(normalMap, vMapUv).b, breit = texture2D(normalMap, vMapUv * .37 + .2).b;
-    if (vErde.x + (korn - .5) * .5 + (breit - .5) * .6 < .42) discard;
-    vec3 f = mix(texture2D(map, vMapUv).rgb, texture2D(map, vMapUv, 3.5).rgb, .4), f2 = texture2D(map, vMapUv * .37 + .2).rgb;
-    diffuseColor.rgb = f * (.55 + 3.6 * dot(f2, vec3(.33))) * vec3(.60, .47, .37);
-    // Wassertiefe in Metern; das Korn des Bodens ragt 1 bis 2 cm hinein und zerfranst das Ufer.
-    float tiefe = vErde.y - (korn - .5) * .022 - (breit - .5) * .016;
-    torfWasser = smoothstep(-.0012, .0012, tiefe);
-    torfNass = smoothstep(-.075, -.004, tiefe) * .75 + .25 * smoothstep(.45, .62, breit);
-    diffuseColor.rgb *= mix(vec3(1.), vec3(.46, .42, .38), torfNass);
-    // Moorwasser ist braun: Nach wenigen Zentimetern sieht man keinen Grund mehr.
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.010, .007, .004), diffuseColor.rgb * vec3(.7, .55, .4), exp(-max(tiefe, 0.) * 45.)), torfWasser);
+    if (vErde.x + ((korn - .5) * .5 + (breit - .5) * .6) * (1. - .75 * smoothstep(.50, .64, vErde.x)) < .42) discard;
+    // Zwei Lagen Tritte, die zweite größer verdreht und flacher; in der Radspur laufen statt dessen Riefen längs.
+    vec2 p = vMoorPos.xz / ${KACHEL.toFixed(1)};
+    vec4 a = texture2D(uTritt, p), b = texture2D(uTritt, vec2(p.x * .57 - p.y * .41, p.x * .41 + p.y * .57) + .37), r = texture2D(uTritt, vec2(vSpur.x * .85, vSpur.y * .055));
+    float rad = vSpur.z, hub = (mix(a.b + .55 * (b.b - .5), r.b + .35 * (a.b - .5), rad * .75) - .5) * ${SPANNE.toFixed(2)};
+    torfNeigung = mix((a.rg - .5) * 2.5 + (b.rg - .5) * 1.0, (a.rg - .5) * .9, rad * .75);
+    // Quer zur Fahrt stehen die Riefen steil; die Wegrichtung steckt in den Ableitungen von vSpur.
+    vec2 gx = vec2(dFdx(vSpur.x), dFdy(vSpur.x)); vec3 px = dFdx(vMoorPos), py = dFdy(vMoorPos); float det = px.x * py.z - px.z * py.x;
+    vec2 quer = abs(det) > 1e-9 ? vec2(gx.x * py.z - gx.y * px.z, gx.y * px.x - gx.x * py.x) / det : vec2(0.);
+    torfNeigung += quer * (r.r - .5) * 2.4 * rad * step(dot(quer, quer), 4.);
+    // Wassertiefe in Metern. Tritte und Krume ragen 1 bis 3 cm hinein oder hinunter: So läuft das Wasser flach und gezackt aus.
+    float tiefe = vErde.y - hub * .8 - (breit - .5) * .02, weich = fwidth(tiefe) * .7;
+    torfWasser = smoothstep(-.0008 - weich, .0035 + weich, tiefe);
+    torfFilm = max(smoothstep(-.017, -.001, tiefe), .45 * rad * smoothstep(.004, -.012, hub) * smoothstep(.46, .60, breit));
+    // Nass sind Ufer, Radspuren und die Tiefen der Tritte, trocken die Buckel; dazwischen wechselt es fleckig.
+    torfNass = clamp(smoothstep(.40, .62, breit + rad * .13 - hub * 9.) * .85 + smoothstep(-.075, -.012, tiefe), 0., 1.);
+    float mulm = dot(mix(texture2D(map, vMapUv * 1.6).rgb, texture2D(map, vMapUv * .37 + .2).rgb, .35), vec3(.333)) / .115;
+    vec3 trocken = ${v3(TORFFARBE.trocken)}, nass = ${v3(TORFFARBE.nass)};
+    diffuseColor.rgb = mix(trocken, nass, torfNass) * clamp(.35 + .65 * mulm, .4, 1.9) * clamp(1. + hub * 24., .35, 1.4);
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${v3(TORFFARBE.faser)} * mix(1., .42, torfNass), max(a.a, b.a * .7) * .8 * (1. - .7 * rad));
+    // Wo niemand fährt und tritt, setzt sich Moos in den Boden.
+    float narbe = 1. - smoothstep(.60, .80, vErde.x + (breit - .5) * .5);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.030, .034, .014), vec3(.085, .078, .036), korn) * clamp(.4 + .6 * mulm, .4, 1.6), narbe * .78 * (1. - torfNass * .5));
+    // Moorwasser ist tee- bis kaffeebraun: Der Grund verliert erst Blau, dann Grün; ab einer Handbreit bleibt nur Braunschwarz.
+    float t = max(tiefe, 0.);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.0075, .0055, .0036) + diffuseColor.rgb * .8 * exp(-t * vec3(26., 40., 70.)), torfWasser);
   }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .42, torfNass * (1. - torfWasser));')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(roughness, .62, torfNass), .40, torfFilm);')
       .replace('#include <normal_fragment_maps>', /* glsl */`
-  normal = normalize(tbn * vec3((texture2D(normalMap, vNormalMapUv).xy * 2. - 1.) * 1.1 * (1. - torfWasser), 1.));
-  if (torfWasser > .5) normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);`)
+  {
+    vec3 oben = inverseTransformDirection(normal, viewMatrix); float glatt = 1. - .80 * torfFilm;
+    oben = normalize(oben + vec3(torfNeigung.x, 0., torfNeigung.y) * 1.15 * glatt);
+    normal = normalize((viewMatrix * vec4(mix(oben, vec3(0., 1., 0.), torfWasser), 0.)).xyz);
+  }`)
       .replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
-  if (torfWasser > 0.) {
-    vec3 d = normalize(vMoorPos - cameraPosition);
+  if (torfFilm > 0.) {
+    vec3 d = normalize(vMoorPos - cameraPosition), nWelt = inverseTransformDirection(normal, viewMatrix);
     vec2 welle = (texture2D(normalMap, vMoorPos.xz * .55 + uZeit * vec2(.011, .007)).xy + texture2D(normalMap, vMoorPos.zx * .83 - uZeit * vec2(.008, .013)).xy - 1.) * .035;
-    vec3 r = normalize(vec3(d.x + welle.x, -d.y, d.z + welle.y));
-    float spiegel = min(1., ${ZUGABE.toFixed(2)} * (.02 + .98 * pow(1. - clamp(-d.y, 0., 1.), 5.)));
+    vec3 r = reflect(d, nWelt); r = normalize(vec3(r.x + welle.x, max(r.y, .02), r.z + welle.y));
+    float spiegel = min(1., ${GRUNDGLANZ.toFixed(3)} + ${ZUGABE.toFixed(2)} * .98 * pow(1. - clamp(dot(-d, nWelt), 0., 1.), 5.));
     vec3 himmel = vec3(0.), ambi = getAmbientLightIrradiance(ambientLightColor);
     #if NUM_HEMI_LIGHTS > 0
       himmel = RECIPROCAL_PI * mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, smoothstep(-.1, .4, r.y));
@@ -129,14 +168,14 @@ float torfWasser = 0., torfNass = 0.;`)
       if (vorn) { vec3 l = uLaterne - vec3(vMoorPos.x + r.x * t1, vMoorPos.y + r.y * t1, vMoorPos.z + r.z * t1); float d2 = dot(l, l); e += uLaternenlicht * abs(dot(l.xz, uTorwand)) / (d2 * sqrt(d2)); }
       bild = holz * e * RECIPROCAL_PI;
     }
-    // Flamme: Kleine Wellen ziehen ihr Bild in die Länge.
-    vec3 zu = uLaterne - vMoorPos; float nah = dot(zu, r); vec3 ab = zu - r * nah; float br = .022 + .007 * length(zu);
-    if (nah > 0. && pt > 0.) bild += uLaternenlicht * .5 * exp(-dot(ab.xz, ab.xz) / (br * br) - ab.y * ab.y / (br * br * 40.));
-    reflectedLight.directSpecular *= 1. - torfWasser;
-    reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, bild * spiegel, torfWasser);
+    // Flamme: Kleine Wellen ziehen ihr Bild in die Länge, auf dem Schlammfilm zerläuft es ganz.
+    vec3 zu = uLaterne - vMoorPos; float nah = dot(zu, r); vec3 ab = zu - r * nah; float br = (.022 + .007 * length(zu)) * mix(4., 1., torfWasser);
+    if (nah > 0. && pt > 0.) bild += uLaternenlicht * mix(.05, .5, torfWasser) * exp(-dot(ab.xz, ab.xz) / (br * br) - ab.y * ab.y / (br * br * 40.));
+    reflectedLight.directSpecular *= (1. - torfWasser) * (1. - .55 * torfFilm);
+    reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular + bild * spiegel * .55 * torfFilm * torfFilm, bild * spiegel, torfWasser);
   }`);
   };
-  m.customProgramCacheKey = () => 'torfboden-1430';
+  m.customProgramCacheKey = () => 'torfboden-1436';
   return m;
 }
 

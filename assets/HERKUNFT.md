@@ -419,6 +419,10 @@ Felsen und Steine `rock_moss_set_01`, `rock_moss_set_02`; Moos `moss_01`; Pflanz
 - **Zielbild** `docs/bilder/zielbild/d1410-wirtshaus.jpg`: laut Auftrag der Leitung ein Bild von ChatGPT, erzeugt nach einem Spielbild derselben Kamera und am 26.12.2026 von Flo freigegeben. Verkleinert auf 1024 Pixel Breite. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zehn Kacheln** unter `public/material/`: dorf-putz.webp, dorf-mauer.webp, dorf-mauer-relief.webp, dorf-dach.webp, dorf-dach-relief.webp, dorf-holz.webp, dorf-holz-relief.webp, dorf-blech.webp, dorf-erde.webp, dorf-erde-relief.webp. BRACHLAND-Eigenbau, vollständig gerechnet mit `tools/dorftexturen.py`, keine fremde Vorlage.
 
+## Hofzufahrt Milbinger Straße: Zielbild (D1420, Stand 26.12.2026)
+
+- **Zielbild** `docs/bilder/zielbild/d1420-hofzufahrt.jpg`: laut Vergleichstafel der Leitung ein Bild von ChatGPT nach einem Spielbild derselben Kamera; laut Leitung hat Flo den Ort am 26.12.2026 freigegeben („ja alle 5“). Verkleinert auf 1024 Pixel Breite. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
+
 ## Torfstadel: Zielbild (D1430, Stand 26.12.2026)
 
 - **Zielbild** `docs/bilder/zielbild/d1430-torfstadel.jpg`: laut Vergleichstafel der Leitung ein Bild von ChatGPT nach einem Spielbild derselben Kamera; laut Leitung hat Flo den Ort am 26.12.2026 freigegeben („ja beides“). Verkleinert auf 1024 Pixel Breite. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
