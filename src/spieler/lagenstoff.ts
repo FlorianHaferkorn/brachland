@@ -94,7 +94,12 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
           float heb = sqrt(1. + (uStofflicht.x * uStofflicht.x) / (m * m)); diffuseColor.rgb *= min(heb, 4.);
           stoffhell = 1. + uStofflicht.y * (1. - smoothstep(uStofflicht.z, uStofflicht.w, m * heb));
         }`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= stoffhell;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse *= stoffhell;
+        { // D1406: Flaum (Rot der Rauheit, 1 = keiner). Abstehende Wollhärchen fangen am Umriss Licht, der Rand wird weich und hell statt dunkel.
+          float flaum = 1. - smoothstep(.1, .9, stoffrau.r), umriss = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), schein = 1. + 1.1 * flaum * umriss * umriss * umriss;
+          reflectedLight.directDiffuse *= schein; reflectedLight.indirectDiffuse *= schein;
+        }`)
       .replace('#include <roughnessmap_fragment>', 'vec3 stoffrau = texture(lagenRau, stoffort).rgb;\nfloat roughnessFactor = roughness * stoffrau.g;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * stoffrau.b;')
       .replace('#include <normal_fragment_maps>', `{
@@ -108,6 +113,6 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
         normal = normalize(T * (mass * karte.x * faceDirection) + B * (${gruen.toFixed(1)} * mass * karte.y * faceDirection) + normal * karte.z);
       }`);
   };
-  mat.customProgramCacheKey = () => 'brachland-lagenstoff-v3';
+  mat.customProgramCacheKey = () => 'brachland-lagenstoff-v4';
   mat.needsUpdate = true;
 }

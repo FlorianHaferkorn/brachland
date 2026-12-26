@@ -145,15 +145,17 @@ export function brauenhaare(aus, { mitte, flaeche, luecke = () => false, je = 15
 /** Strähnenbild für `baueFotohaar`, Felder wie in `haarbild`: 0–2 dicht, 3–4 locker, 5–6 einzelne Haare, 7 geschlossen. Je Zeile: Büschel, Haare je Büschel, Halbmesser, freie Haare, Schwung, Anteil grauer Haare.
  * Kurzes Haar liegt in flachen Bögen, nicht in Wellen; die Wellen des langen Haars lasen sich hier als Würmer. Graue Haare sind hell und kühler als die Haarfarbe; `ergraut` nennt je Feld das graue Gegenstück (D1226). */
 const BUESCHEL = [[7, 44, .10, 170, .05, .13], [6, 46, .11, 170, .07, .17], [7, 44, .10, 170, .06, .33], [5, 34, .09, 80, .09, .18], [5, 32, .09, 80, .09, .36], [2, 13, .10, 12, .12, .1], [2, 12, .12, 12, .14, .5], [8, 44, .10, 160, .02, .1]];
+/** D1402: Barthaar steht einzeln, dick und ungleich hell, nicht in Büscheln: Die Felder des Kopfhaars lasen sich im Bart als breite Pinselstriche. Letzte Zahl = Dicke gegen Kopfhaar. */
+const BARTHAAR = [[0, 0, 0, 58, .2, .42, 1.6], [0, 0, 0, 26, .3, .6, 1.6]];
 export const ergraut = [2, 2, 2, 4, 4, 6, 6];
 export function feinbild({ kb = 192, h = 1024, grauanteil = 1 } = {}) {
-  const F = BUESCHEL.length, b = kb * F, d = new Uint8Array(b * h * 4), zufall = i => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
-  BUESCHEL.forEach(([nb, je, rb, frei, bogen, grau], k) => {
-    const voll = k === F - 1, hoehe = new Float32Array(kb * h).fill(-9), licht = new Float32Array(kb * h).fill(.26), deck = new Float32Array(kb * h), kuehl = new Uint8Array(kb * h); if (voll) deck.fill(1);
+  const REIHEN = FELDER > BUESCHEL.length ? [...BUESCHEL, ...BARTHAAR] : BUESCHEL, F = REIHEN.length, b = kb * F, d = new Uint8Array(b * h * 4), zufall = i => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
+  REIHEN.forEach(([nb, je, rb, frei, bogen, grau, dick = 0], k) => {
+    const voll = k === BUESCHEL.length - 1, hoehe = new Float32Array(kb * h).fill(-9), licht = new Float32Array(kb * h).fill(.26), deck = new Float32Array(kb * h), kuehl = new Uint8Array(kb * h); if (voll) deck.fill(1);
     for (let i = 0; i < frei + nb * je; i++) {
       const q = 1000 * k + i * 7.31, los = i < frei, c = los ? 0 : (i - frei) % nb, y0 = 500 + 31 * k + c * 3.7, o = los ? 0 : (zufall(q + 1) + zufall(q + 2) - 1) * 1.1, mitte = los ? .07 + .86 * zufall(q) : (c + .5 + .5 * (zufall(y0) - .5)) / nb;
-      const schwung = bogen * (los ? 2 * zufall(q + 5) - 1 : 1.2 * (2 * zufall(y0 + 3) - 1) + .35 * (2 * zufall(q + 5) - 1)), s2 = .4 * bogen * (2 * zufall((los ? q : y0) + 4) - 1), ende = voll ? 1.3 : los ? .5 + .48 * zufall(q + 6) : .82 + .16 * zufall(y0 + 4) - .4 * zufall(q + 6) ** 1.6, anfang = voll ? 0 : .1 * zufall(q + 7) ** 1.5;
-      const weiss = zufall(q + 13) < grau * grauanteil, halb = kb / 256 * (.7 + .55 * zufall(q + 8)) * (weiss ? 1.5 : 1), kern = 1 - Math.min(1, o * o), tief = (los ? -.5 * zufall(q + 9) : .5 * kern + .5 * zufall(q + 9)) + (weiss ? .1 : 0), hell = (weiss ? .6 + .3 * zufall(q + 10) : .3 + .1 * kern + .22 * zufall(q + 10)) * (los ? 1 : .88 + .24 * zufall(y0 + 5));
+      const schwung = bogen * (los ? 2 * zufall(q + 5) - 1 : 1.2 * (2 * zufall(y0 + 3) - 1) + .35 * (2 * zufall(q + 5) - 1)), s2 = .4 * bogen * (2 * zufall((los ? q : y0) + 4) - 1), ende = voll ? 1.3 : dick ? .55 + .45 * zufall(q + 6) : los ? .5 + .48 * zufall(q + 6) : .82 + .16 * zufall(y0 + 4) - .4 * zufall(q + 6) ** 1.6, anfang = voll ? 0 : .1 * zufall(q + 7) ** 1.5;
+      const weiss = zufall(q + 13) < grau * grauanteil, halb = kb / 256 * (.7 + .55 * zufall(q + 8)) * (weiss ? 1.5 : 1) * (dick || 1), kern = 1 - Math.min(1, o * o), tief = (los ? -.5 * zufall(q + 9) : .5 * kern + .5 * zufall(q + 9)) + (weiss ? .1 : 0), hell = (weiss ? .6 + .3 * zufall(q + 10) : .3 + .1 * kern + .22 * zufall(q + 10)) * (los ? 1 : .88 + .24 * zufall(y0 + 5));
       for (let y = 0; y < h; y++) {
         const t = y / h; if (t < anfang) continue; const rest = klemme((ende - t) / .2); if (rest <= 0) break;
         const x = (.5 + (mitte - .5) * .92 * (1 - (voll ? 0 : .14) * t) + o * rb * (voll ? 1 : 1 - .3 * weich(.05, .45, t) - .3 * weich(.6, 1, t)) + (voll ? .3 : 1) * (schwung * t * t + s2 * Math.sin(4.2 * t + 6 * mitte))) * kb, w = halb * (.35 + .65 * rest);

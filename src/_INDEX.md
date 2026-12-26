@@ -284,7 +284,7 @@ owns: *.ts, *.tsx
 | `spieler/held.ts` | Hauptfigur (D175): Wahl aus dem Charakter-Editor (`HeldWahl`: Name, Geschlecht getrennt vom Körper, Kleidung, Frisur, Bart, Haut, Haar), Pfade der Gestalten unter `/figuren/held/`, `legeWahlAn` (Frisur zeigen, Haut/Haar tönen, Materialien je Figur klonen), Knochennamen des neuen Skeletts, kleiner Speicher mit `useHeldWahl` |
 | `spieler/nutzeVideoclips.ts` | D953 · legt die Clips nach Aufnahmen über die alten; Vorgabe seit D1246, `?videoclips=0` lässt sie weg |
 | `spieler/videoclips.ts` | D953 · Bewegungen nach echten Aufnahmen, Vorgabe seit D1246, Schalter `?videoclips=0`, und Auswahl der Parade nach dem Angriff (`deckungsart`: tief gegen Bisse, rechts oder hoch gegen Menschen). Nur das Bild, keine Kampfregel. |
-| `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader. |
+| `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader; läuft unter acht Bildpunkten je Faden aus (D1403). |
 | `spieler/bewohnerclips.ts` | D921 · Clipbank für Bewohner mit eigenem Modell: lockere Hände, Gang und Stand mit zwei Eimern, welche Tätigkeit welchen Clip spielt. |
 | `spieler/tragehaltung.ts` | D924 · Eimerhaltung aus der Clipbank über die laufende Bewegung legen, je Hand. Für Spielfigur und Bewohner. |
 | `spieler/lagenstoff.ts` | D760 · Mehrere gekachelte Stoffe in einem Zeichenaufruf: Bildstapel aus dem Modell als Bildreihe, Lage je Ecke. D1342: Umgebungslicht der dunklen Stoffe (`STOFFLICHT`) und gewählte Farbe des Oberteils (`faerbeOberteil`). |

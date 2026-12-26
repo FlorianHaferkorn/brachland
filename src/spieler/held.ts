@@ -340,9 +340,10 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   const haut = !!ton;
   /** D1226: Nur das Strähnenbild `Haarfoto` läuft auf jeder Karte von der Wurzel zur Spitze (`tools/haarfoto.mjs`), dort glänzt das Haar entlang der Strähne. */
   const strich = haar && !!mat.alphaTest && !!mat.map?.name.startsWith('Haarfoto');
-  const schluessel = haar ? (strich ? 'brachland-haar-strich-v7' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v10' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (strich ? 'brachland-haar-strich-v7' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') + (mat.userData.haarrand ? '-rand' : '') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v10' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
+  const rand = !!mat.userData.haarrand;
   mat.onBeforeCompile = sh => {
     let f = sh.fragmentShader;
     if (haar) {
@@ -380,6 +381,8 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
           material.specularColor *= ${karten};
           material.specularColorBlended *= ${karten};
           material.specularF90 *= ${karten};`);
+      // D1404: Deckende Stellen hat der harte Durchgang schon beleuchtet. Der weiche rechnete sie ein zweites Mal und legte dieselbe Farbe über sich selbst.
+      if (rand) f = f.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif (diffuseColor.a > .8) discard;');
       if (strich) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _strich;\nvarying vec3 vHaarStrich;').replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
           vHaarStrich = _strich.xyz;
           #ifdef USE_SKINNING
@@ -424,7 +427,8 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
       ${brauenton ? `// D760: Der Kopfatlas trägt Haut (1), Augen und Mund (0,5) und Brauen (0) in einem Netz.
       diffuseColor.rgb = vColor.a > .75 ? diffuseColor.rgb : vColor.a > .25 ? bildfarbe : brauenTon;
       // D922: Haarwurzeln und Stoppeln sind auf die Haut gemalt. Zwischen ihnen glänzt nichts, sonst steht am Ansatz im Streiflicht ein heller Streif.
-      float hautglanz = vColor.a > .75 ? mix(.12, 1., smoothstep(.22, .62, hautL / ${HAUT_MITTEL.toFixed(3)})) : 1.;` : ''}`);
+      // D1401: Zwischen .8 und 1 trägt die Deckkraft den Glanz: Stirn, Nase und Lippe fettig, die Wange matt. Ältere Köpfe stehen überall auf 1.
+      float hautglanz = vColor.a > .75 ? mix(.4, 1., smoothstep(.8, 1., vColor.a)) * mix(.12, 1., smoothstep(.22, .62, hautL / ${HAUT_MITTEL.toFixed(3)})) : 1.;` : ''}`);
       if (brauenton) f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         material.specularColor *= hautglanz; material.specularColorBlended *= hautglanz; material.specularF90 *= hautglanz;`);
     }

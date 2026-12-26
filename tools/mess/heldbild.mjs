@@ -2,6 +2,7 @@
  * Gestalten so, wie das Spiel sie zeigt: Loader, `legeGestaltAn` und Clipbank wie in `RegionsSzene`, ohne Welt.
  *   node tools/mess/heldbild.mjs <ziel> "<name>=<pfad.glb>[,…]" "<ansicht>[@Clip:zeit[:Lidschluss]][,…]" [haar]
  * Heisst ein Modell `mass-…`, trägt es menschliche Maße und Haltung (D1400, sonst `?koerper=1`); Mann oder Frau sagt der Dateiname.
+ * `LICHT=foto` davor stellt das weisse Studiolicht der Vorlagen ein, für den Vergleich daneben (D1401).
  * `haar` darf eine Farbe tragen (`Long:#3a2c24`). Ansichten: kopf, schraeg (22 Grad, dort fallen volle Wangen auf, D777), profil, drei, hinten, stand, ruecken, seite, hand (rechte Hand von Nahem), brust, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung, Dichte 2 wie im Spiel: Die Bilder sind doppelt so gross wie die Masse unten.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -29,9 +30,10 @@ const { outputFiles } = await build({
     r.setPixelRatio(2); document.body.appendChild(r.domElement);
     const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const szene = new T.Scene(), kamera = new T.PerspectiveCamera(28, 1, .05, 50);
-    szene.background = new T.Color('#77706a');
-    szene.add(new T.AmbientLight(new T.Color(.39, .44, .51), Math.PI));
-    for (const [ort, staerke, farbe] of [[[-3, 4, -4], 2.4, [1, .96, .9]], [[3.2, 1.1, -3.3], .65, [.84, .92, 1]], [[2, 2.4, 2.6], 1.4, [.94, .96, 1]]]) {
+    const FOTO = ${process.env.LICHT === 'foto'}; // D1401: weisses weiches Licht wie auf den Vorlagen (g150-*), grosse Fläche vorn oben links, Aufheller, grauer Grund
+    szene.background = new T.Color(FOTO ? '#7f7f80' : '#77706a');
+    szene.add(FOTO ? new T.HemisphereLight('#ffffff', '#8c8a88', 1.55) : new T.AmbientLight(new T.Color(.39, .44, .51), Math.PI));
+    for (const [ort, staerke, farbe] of FOTO ? [[[.9, 3.3, -3.4], .62, [1, 1, 1]], [[1.9, 2.9, -2.9], .62, [1, 1, 1]], [[-.2, 3.6, -3.2], .5, [1, 1, 1]], [[-2.6, 2, -2.6], .4, [1, 1, 1]]] : [[[-3, 4, -4], 2.4, [1, .96, .9]], [[3.2, 1.1, -3.3], .65, [.84, .92, 1]], [[2, 2.4, 2.6], 1.4, [.94, .96, 1]]]) {
       const l = new T.DirectionalLight(new T.Color(...farbe), staerke);
       l.position.fromArray(ort); l.target.position.set(0, .92, 0); l.castShadow = true;
       l.shadow.mapSize.set(2048, 2048); l.shadow.normalBias = .002; l.shadow.bias = -.0001; l.shadow.radius = 3;
@@ -95,7 +97,7 @@ try {
   await s.goto('http://localhost/');
   await s.addScriptTag({ content: outputFiles[0].text });
   for (const [name, datei] of liste) {
-    await s.evaluate(([p, h, k]) => window.lade(p, h, k), ['/' + name + '.glb', haar, /\/m-[^/]*$/.test(datei) ? 'm' : 'w']);
+    await s.evaluate(([p, h, k]) => window.lade(p, h, k), ['/' + name + '.glb', haar, /(\/m-|foerster|wirt|bursche|brachgaenger\.)[^/]*$/.test(datei) ? 'm' : 'w']);
     for (const a of ansichten.split(',')) {
       const [sicht, wann = 'Idle:0.5'] = a.split('@'), [clip, zeit, lid] = wann.split(':');
       const [bild, dreiecke, aufrufe] = await s.evaluate(p => window.bild(...p), [sicht, clip, Number(zeit), Number(lid ?? 0)]);

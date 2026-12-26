@@ -5,7 +5,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import * as T from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { haltungFuer, koerperGewaehlt, leseBindung, MASSE, menschlicheMasse, STAND, type Koerperart } from '../src/spieler/koerpermass.js';
+import { BAUTEN, haltungFuer, koerperGewaehlt, leseBindung, MASSE, menschlicheMasse, STAND, type Koerperart } from '../src/spieler/koerpermass.js';
 
 assert.equal(koerperGewaehlt(''), true, 'seit 26.12.2026 Vorgabe'); assert.equal(koerperGewaehlt('?koerper=0'), false);
 await MeshoptDecoder.ready;
@@ -23,6 +23,14 @@ async function lade(datei: string) {
   g.setAttribute('position', new T.Float32BufferAttribute(invers.flatMap(m => new T.Vector3().setFromMatrixPosition(m.clone().invert()).toArray()), 3));
   g.setAttribute('skinIndex', new T.Uint16BufferAttribute(knochen.flatMap((_, i) => [i, 0, 0, 0]), 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(knochen.flatMap(() => [1, 0, 0, 0]), 4));
   const netz = new T.SkinnedMesh(g); figur.add(netz); netz.bind(new T.Skeleton(knochen, invers), new T.Matrix4()); return { figur, netz, je, knochen };
+}
+// D1405: Der eigene Bau des Försters senkt die Schultern, lässt Schulterbreite, Armlänge und Beine aber stehen; Ecken bleiben an ihren Gelenken. Ohne Kennzeichen ändert sich nichts.
+{
+  const B = BAUTEN.foerster!, ohne = await lade('m-foerster-fern.glb'), mit = await lade('m-foerster-fern.glb'); mit.netz.userData.bau = 'foerster';
+  const ort = (f: typeof ohne, n: string) => new T.Vector3().setFromMatrixPosition(f.je.get(n)!.matrixWorld), v = new T.Vector3(); for (const f of [ohne, mit]) { menschlicheMasse(f.figur, 'm'); f.figur.updateMatrixWorld(true); }
+  const gleich = (a: number, b: number, was: string) => assert(Math.abs(a - b) < .0015, `Bau ${was}: ${a.toFixed(4)} statt ${b.toFixed(4)}`), d = (n: string) => ort(mit, n).sub(ort(ohne, n));
+  for (const s of ['l', 'r']) { for (const n of ['upperarm_', 'lowerarm_', 'hand_']) { gleich(d(n + s).y, -B.abfall, n + s + ' Höhe'); gleich(Math.abs(d(n + s).x), (B.arm - 1) * (n === 'upperarm_' ? 0 : MASSE.m.oberarm + (n === 'hand_' ? MASSE.m.unterarm : 0)), n + s + ' Breite'); } assert(d('thigh_' + s).length() < 1e-6 && d('foot_' + s).length() < 1e-6, 'Bau: Beine rücken'); }
+  gleich(d('Head').y, B.hals, 'Kopf'); mit.knochen.forEach((b, i) => assert(mit.netz.getVertexPosition(i, v).applyMatrix4(mit.netz.matrixWorld).distanceTo(ort(mit, b.name)) < 1e-4, `Bau: Ecke am Gelenk ${b.name} löst sich`));
 }
 const grad = (r: number) => r * 180 / Math.PI;
 for (const [datei, art] of [['m-waldlaeufer-fein.glb', 'm'], ['w-waldlaeufer-fein.glb', 'w'], ['m-foerster-fern.glb', 'm'], ['w-schmiedin-fern.glb', 'w']] as [string, Koerperart][]) {
@@ -58,6 +66,9 @@ for (const [datei, art] of [['m-waldlaeufer-fein.glb', 'm'], ['w-waldlaeufer-fei
     }
     assert(traegt < 32, `${datei} ${name}: Standbein ${traegt.toFixed(0)}° gebeugt`); assert(Math.max(...hoch) - Math.min(...hoch) < .06, `${datei} ${name}: Becken wippt`);
   }
+  // D1401: Ruhende Hand, vom Zeige- zum kleinen Finger zunehmend geschlossen, kein Finger gestreckt oder zur Faust geballt.
+  { const c = clips.find(q => q.name === 'Idle')!; mix.stopAllAction(); mix.clipAction(c).reset().play(); mix.setTime(.3); figur.updateMatrixWorld(true); const O = (n: string) => je.get(n)!.getWorldPosition(new T.Vector3());
+    for (const s of ['l', 'r']) { const w = ['index', 'middle', 'ring', 'pinky'].map(f => grad(O(`${f}_02_${s}`).sub(O(`${f}_01_${s}`)).angleTo(O(`${f}_03_${s}`).sub(O(`${f}_02_${s}`))))); assert(w[0]! > 15 && w[0]! < w[1]! && w[1]! < w[2]! && Math.max(...w) < 60, `${datei} Hand ${s}: ${w.map(v => v.toFixed(0))}`); } }
   for (const name of ['Run', 'Koerper_Sprint', 'Koerper_Anlauf']) { const c = clips.find(q => q.name === name)!; for (const u of [0, .25, .5, .75]) { mix.stopAllAction(); mix.clipAction(c).reset().play(); mix.setTime(u * c.duration); const h = je.get('hand_r')!, b0 = leseBindung(sk), r = b0.get('lowerarm_r')!.dreh.clone().invert().multiply(b0.get('hand_r')!.dreh); assert(grad(h.quaternion.angleTo(r)) < 5, `${datei} ${name}: rechte Hand verdreht`); } }
   for (const c of clips) if (/^(Axt|Klinge|Speer|Messer|Hirsch)_/.test(c.name)) assert(bank.includes(c), `${c.name} bleibt, wie er ist`);
   console.log(`✓ ${datei}: Schultern ${(100 * M.schultern).toFixed(1)}, Arm bis Handgelenk ${(100 * (M.oberarm + M.unterarm)).toFixed(1)} cm, Stand geprüft`);

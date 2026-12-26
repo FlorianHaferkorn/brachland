@@ -49,7 +49,7 @@ const DORFZIEL = {
   wirt: { Hemd: 5400, Weste: 5400, Hemdkragen: 1400, Hose: 6200, UmschlagL: 300, UmschlagR: 300, Westenkante0: 900, Westenkante1: 380, Westenkante2: 380, Guertel: 560, Stiefel: 3400, Sohle: 700, Senkel: 700, Knoepfe: 500, Stiche: 500, Haende: 3600 },
   alte: { Jacke: 7800, Bund: 2600, BundL: 460, BundR: 460, Unterrock: 1500, Rock: 5200, Rockbund: 480, Oberteil: 1100, Struempfe: 800, Stiefel: 3900, Sohle: 760, Senkel: 1500, Knoepfe: 300, Haende: 3600 },
   // D1353, D1354
-  foerster: { Hemd: 4000, Weste: 4500, Westenkragen: 700, Hemdkragen: 1300, Hose: 4100, UmschlagL: 300, UmschlagR: 300, Westenkante0: 900, Westenkante1: 380, Westenkante2: 380, Guertel: 560, Stiefel: 3200, Sohle: 700, Senkel: 700, Knoepfe: 500, Hemdknoepfe: 240, Stiche: 400, Westenstiche: 160, Haende: 3600 },
+  foerster: { Hemd: 3200, Weste: 3250, Westenkragen: 640, Hemdkragen: 1500, Hose: 4600, UmschlagL: 300, UmschlagR: 300, Westenkante0: 900, Westenkante1: 380, Westenkante2: 380, Guertel: 560, Stiefel: 2700, Sohle: 640, Senkel: 960, Knoepfe: 440, Hemdknoepfe: 440, Stiche: 400, Westenstiche: 160, Haende: 3500 },
   schmiedin: { Hemd: 6000, Hemdkragen: 1500, Hose: 2700, UmschlagL: 300, UmschlagR: 300, AermelL: 800, AermelR: 800, Schurz: 5000, Riemen: 2200, Nieten: 200, Stiefel: 3400, Sohle: 700, Senkel: 700, Knoepfe: 120, Haende: 4800 },
 }[NAME];
 /** Weg vom Kopf der Brachgängerin zum Kopf des Männerskeletts. Der Bau rechnet bis zum Schluss an ihrem Ort, dort liegen alle Höhen von Gesicht, Hals und Haar. */
@@ -837,10 +837,12 @@ function kopfteil(t, art, [x, y, w, h], [u0, v0, u1, v1], farbe = true) {
   }
   const stark = kopf.mat.getNormalScale(); if (stark !== 1) for (let i = 0; i < felder.normale.length; i++) if (i % 3 < 2) felder.normale[i] = Math.max(0, Math.min(255, Math.round(128 + (felder.normale[i] - 128) * stark)));
   kopfinseln(kopf.n); kopfteil(kopf, 1, [0, 0, AB, AH], [0, 0, 1, 1]); if (hand) kopfteil(hand, 1, HF, HU);
+/** D1401: Talg sitzt auf Stirn, Nase und Lippe, die Wange ist matt. Deckkraft .8 = matt, 1 = Glanz wie bisher (`held.ts`). Höhe über der Pupille 1,6524 m, Seite in Metern. */
+if (FIGUR.roete) for (let i = 0; i < kopfnetz.art.length; i++) { if (kopfnetz.art[i] !== 1) continue; const [x, y0, z] = kopfnetz.pos.slice(3 * i, 3 * i + 3), y = y0 - 1.6524, blase = (cy, rx, ry) => z < 0 ? Math.exp(-((x / rx) ** 2) - (((y - cy) / ry) ** 2)) : 0; kopfnetz.art[i] = .8 + .2 * Math.min(1, blase(.045, .034, .02) + blase(-.028, .012, .03) + blase(-.075, .02, .009)); }
   await glaetteKehle(kopf.n); bemale(kopf.n, KURZ ? kurzansatz : hautuebergang);
   if (EIGEN) { // Hände in der rechten Spalte des Atlas, Grundton aus Wange und Kiefer des fertigen Hautbilds.
     const T = [0, 0, 0]; let m = 0; for (let y = 900; y < 1300; y += 4) for (let x = 330; x < 690; x += 4) { m++; for (let k = 0; k < 3; k++) T[k] += felder.farbe[3 * (y * AB + x) + k]; }
-    await maleHaende(magdhand.haende, magdhand.orte, felder, AB, T.map((v, k) => Math.min(255, v / m * [.97, 1.06, 1.1][k] * (FIGUR.handhell ?? 1))), PLATZ, NEU ? .4 : 1); kopfteil(teil('Haende/MI_Regular_Female'), 1, [0, 0, AB, AH], [0, 0, 1, 1]);
+    await maleHaende(magdhand.haende, magdhand.orte, felder, AB, T.map((v, k) => Math.min(255, v / m * [.97, 1.06, 1.1][k] * (FIGUR.handhell ?? 1))), PLATZ, NEU ? .4 : 1, FIGUR.handalt ?? 0); kopfteil(teil('Haende/MI_Regular_Female'), 1, [0, 0, AB, AH], [0, 0, 1, 1]);
   }
   const augen = teil('Augapfel_L'), HALB = 13; if (MIMIK.includes('Offen')) dazu(augen.n, baueMund(neukopf.lippen, kopfgelenk)); setze('farbe', augenbild(440, 440 / (2 * HALB)), 1064, 840, 440, 440); for (let y = 840; y < 858; y++) for (let x = 1064; x < 1082; x++) felder.farbe.set([148, 114, 104], 3 * (y * AB + x)); // Ecke: Tränenfilm
   const fuelle = (x, y, w, h, rau) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) felder.rau.set([255, Math.round(rau * 255), 0], (j * AB + i) * 3); };
@@ -899,7 +901,7 @@ if (!MAGD) gruppe('BL_Faltmassgelenk');
 const stapelhoehe = LG * stapel.farbe.length, stoffbild = {}; for (const [k, guete] of NEU ? [['farbe', 76], ['normale', 74], ['rau', 74]] : [['farbe', 84], ['normale', 80], ['rau', 78]]) stoffbild[k] = await fertig(Buffer.concat(stapel[k]), LG, stapelhoehe, 'Lagen ' + k, guete);
 
 const webbild = async () => { const { hoehe, wolke } = gewebe(FADENBILD, FAEDEN), d = Buffer.alloc(FADENBILD ** 2 * 3); for (let i = 0; i < hoehe.length; i++) d.set([255 * hoehe[i], 255 * wolke[i], 128], 3 * i); return fertig(d, FADENBILD, FADENBILD, 'Gewebe', 62); };
-const haarkarte = async () => { const { d, b, h } = FEINBILD ? feinbild({ grauanteil: +!REIN }) : await haarbild(); return basis.createTexture(FEINBILD ? REIN ? 'Haarfoto rein' : 'Haarfoto' : 'Haarkarte') /* Das Spiel teilt `Haarkarte` nach Namen zwischen den Figuren (nahfigur.ts); das eigene Strähnenbild braucht einen eigenen. */.setMimeType('image/webp').setImage(new Uint8Array(await sharp(d, { raw: { width: b, height: h, channels: 4 } }).webp({ quality: FEINBILD ? 75 : 50, alphaQuality: FEINBILD ? 70 : 38, effort: 6 }).toBuffer())); };
+const haarkarte = async () => { const { d, b, h } = FEINBILD ? feinbild({ grauanteil: +!REIN }) : await haarbild(); return basis.createTexture(FEINBILD ? FELDER > 8 ? 'Haarfoto mit Bart' /* D1402: nur beim Förster, darf nicht unter dem Namen des geteilten Bildes stehen */ : REIN ? 'Haarfoto rein' : 'Haarfoto' : 'Haarkarte') /* Das Spiel teilt `Haarkarte` nach Namen zwischen den Figuren (nahfigur.ts); das eigene Strähnenbild braucht einen eigenen. */.setMimeType('image/webp').setImage(new Uint8Array(await sharp(d, { raw: { width: b, height: h, channels: 4 } }).webp({ quality: FELDER > 8 ? 50 : FEINBILD ? 75 : 50, alphaQuality: FELDER > 8 ? 46 : FEINBILD ? 70 : 38, effort: 6 }).toBuffer())); };
 const vorlage = (rau, metall = 0) => ({ getDoubleSided: () => true, getMetallicFactor: () => metall, getRoughnessFactor: () => rau, getNormalScale: () => 1, getBaseColorTexture: () => null, getNormalTexture: () => null, getMetallicRoughnessTexture: () => null });
 const soll = [
   ['Kopf', 'MI_Superhero_Kopfatlas', { n: kopfnetz, mat: vorlage(1) }, { bilder: kopfbild }],
@@ -942,6 +944,7 @@ for (const t of wurzel.listTextures()) if (/^T_Hair_\d_Normal$/.test(t.getName()
 basis.createExtension(EXTMeshoptCompression).setRequired(true)
   .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 if (NEU) for (const s of wurzel.listScenes()) s.setExtras({ ...s.getExtras(), axtTiefe: axttiefe });
+if (NAME === 'foerster') for (const n of basis.getRoot().listNodes()) if (n.getMesh()) n.setExtras({ ...n.getExtras(), bau: NAME }); // D1405: eigener Körperbau, `BAUTEN` in koerpermass.ts
 await io.write(AUSGABE, basis);
 console.table(protokoll.map(([teil, material, vorher, nachher]) => ({ teil, material, vorher, nachher })));
 console.log(`${AUSGABE}: ${summe} sichtbare Dreiecke in ${soll.length} Netzen, Schattenhülle ${schatten}, ${((await stat(AUSGABE)).size / 1024).toFixed(0)} KB`);
