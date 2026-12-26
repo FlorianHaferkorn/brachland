@@ -146,7 +146,10 @@ export class Kimodoschritt {
     this.rollen = kimodoNeigung(-this.ax * c + this.az * s);
     // Stützphasenmittel der Vorlage abziehen. Im gleichmäßigen Lauf bleiben
     // die natürliche Rumpfvorlage und die Schwingung um das Lot erhalten.
-    this.neigung = kimodoNeigung(vor) - lies(b, t, 4);
+    // Nur ein Anteil davon kippt den Körper: Den Rest leistet beim Menschen der
+    // Fuß, der beim Bremsen vor und beim Antritt hinter dem Schwerpunkt aufsetzt.
+    const kipp = kimodoNeigung(vor) - lies(b, t, 4);
+    this.neigung = kipp * (kipp < 0 ? FIGUR.kimodo.kippZurueck : FIGUR.kimodo.kippVor);
     return bank(this.clip);
   }
 }

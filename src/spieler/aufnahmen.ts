@@ -25,11 +25,18 @@ export const STANDCLIP = AUFNAHMEN ? 'Auf_Stand' : 'Idle';
 const ohneWaffe = (clips: AnimationClip[]): AnimationClip[] => !LEBENDIG ? clips
   : clips.map(c => c.name === 'Koerper_Sprint' ? leereHaende(c, true, LEBENDIG) : /^Auf_(Stand|Gang|Lauf)/.test(c.name) ? leereHaende(c, false, LEBENDIG && c.name.startsWith('Auf_Lauf')) : c);
 
+type Clipdatei = { animations: AnimationClip[]; parser: { json: { animations?: { extras?: Record<string, unknown> }[] } } };
+/** D1338: Der Lader des Spiels (three-stdlib in drei) lässt die `extras` der Clips fallen; Weg und Fußphase kommen darum aus dem JSON der Datei. */
+export function mitWegtabelle({ animations, parser }: Clipdatei): AnimationClip[] {
+  animations.forEach((clip, i) => Object.assign(clip.userData, parser.json.animations?.[i]?.extras));
+  return animations;
+}
+
 /** Hängt die Aufnahmen an die Clips an, ohne einen gleichnamigen zu ersetzen. Ohne Schalter dieselbe Liste und kein Laden. */
 export const nutzeAufnahmen: (vorgabe: AnimationClip[]) => AnimationClip[] = !AUFNAHMEN ? vorgabe => vorgabe
   : KIMODO ? vorgabe => {
-    const aufnahmen = useGLTF(AUFNAHMEN_HELD).animations, kimodo = useGLTF(KIMODO_HELD).animations;
-    return useMemo(() => [...vorgabe, ...aufnahmen, ...kimodo], [vorgabe, aufnahmen, kimodo]);
+    const aufnahmen = useGLTF(AUFNAHMEN_HELD).animations, kimodo = useGLTF(KIMODO_HELD) as unknown as Clipdatei;
+    return useMemo(() => [...vorgabe, ...aufnahmen, ...mitWegtabelle(kimodo)], [vorgabe, aufnahmen, kimodo]);
   }
   : vorgabe => { const neu = useGLTF(AUFNAHMEN_HELD).animations; return useMemo(() => ohneWaffe([...vorgabe, ...neu]), [vorgabe, neu]); };
 

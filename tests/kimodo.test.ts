@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+// Derselbe Lader wie im Spiel (drei): Er lässt die extras der Clips fallen.
+import { GLTFLoader } from 'three-stdlib';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { RIG_MENSCH } from '../src/figur/ebenen.js';
 import { sohlenpunkte } from '../src/figur/fortbewegung.js';
@@ -10,7 +11,7 @@ import { Kimodoschritt } from '../src/figur/kimodo.js';
 import { Koerperfein, PosenTraegheit } from '../src/figur/laufzeit.js';
 import { FIGUR } from '../src/figur/werte.js';
 import { Figurlaufzeit } from '../src/data/schema.js';
-import { aufnahmewahl, AUFNAHMEN, KIMODO, LEBENDIG, STANDCLIP } from '../src/spieler/aufnahmen.js';
+import { aufnahmewahl, AUFNAHMEN, KIMODO, LEBENDIG, mitWegtabelle, STANDCLIP } from '../src/spieler/aufnahmen.js';
 import { GEHEN } from '../src/spieler/tempo.js';
 
 Figurlaufzeit.parse(FIGUR);
@@ -30,7 +31,7 @@ async function lade(name: string) {
   const b = readFileSync('public/figuren/held/held-clips-' + name + '.glb');
   return lader.parseAsync(Uint8Array.from(b).buffer, '');
 }
-const { scene, animations } = await lade('kimodo');
+const datei = await lade('kimodo'), scene = datei.scene, animations = mitWegtabelle(datei as unknown as Parameters<typeof mitWegtabelle>[0]);
 const stand = (await lade('aufnahmen')).animations.find(a => a.name === STANDCLIP)!;
 const alle = new Map(animations.map(a => [a.name, a]));
 assert.equal(alle.size, 6);
@@ -158,7 +159,10 @@ function folge(hz: number, bis: number, wende: number) {
   if (!wende) {
     const tangens = kraefte.map(r => r.reduce((a,b) => a+b,0)/r.length);
     console.log('Stützmittel tan(Neigung)', tangens);
-    for (const [j, a] of [3.6, 0, -3.2].entries()) assert.ok(Math.abs(tangens[j] - a/9.81) < .09, String(tangens));
+    // Vor beim Antritt, zurück beim Bremsen, nie über a/g hinaus (kippVor, kippZurueck); im gleichmäßigen Lauf nahe am Lot.
+    assert.ok(tangens[0] > .05 && tangens[0] < 3.6/9.81 + .09, String(tangens));
+    assert.ok(Math.abs(tangens[1]) < .09, String(tangens));
+    assert.ok(tangens[2] < 0 && tangens[2] > -3.2/9.81 - .09, String(tangens));
   }
   standfest();
   mixer.stopAllAction();

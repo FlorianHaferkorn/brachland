@@ -20,12 +20,14 @@
     "schrittFaktor": 1.24,
     "wendeGrad": 135,
     "halbwert": 0.075,
+    "kippVor": 0.35,
+    "kippZurueck": 0.1,
     "segmente": [
       ["pelvis","neck_01",0.48], ["neck_01","Head",0.08],
       ["upperarm_","lowerarm_",0.03], ["lowerarm_","hand_",0.02],
       ["thigh_","calf_",0.10], ["calf_","foot_",0.05], ["foot_","ball_",0.02]
     ],
-    "warum": "D1338/1339. Setzungen für die Probe. 24 Bilder bei 30 Hz je Doppelschritt, 24 % längere Schritte im Lauf für rund 190 Schritte/min bei 4,2 m/s. Wende ab 135 Grad Gegenkurs. 75 ms Halbwert für die Gewichtsverlagerung. Schwerpunkt näherungsweise aus Segmentmitten mit Massenanteilen je Körperteil, Unterstrich für beide Seiten, Hände zum Unterarm gerechnet. Keine Körpermessung."
+    "warum": "D1338/1339. Setzungen für die Probe. 24 Bilder bei 30 Hz je Doppelschritt, 24 % längere Schritte im Lauf für rund 190 Schritte/min bei 4,2 m/s. Wende ab 135 Grad Gegenkurs. 75 ms Halbwert für die Gewichtsverlagerung. kippVor/kippZurueck: Anteil der fehlenden Neigung (a/g abzüglich Aufnahme), der den ganzen Körper kippt; voll gekippt lag der Rumpf beim Bremsen 22 Grad hinten und beim Antritt 30 Grad vorn. Beim Menschen setzt dafür der Fuß weiter vorn oder hinten auf, das bildet die Probe nicht nach. Schwerpunkt näherungsweise aus Segmentmitten mit Massenanteilen je Körperteil, Unterstrich für beide Seiten, Hände zum Unterarm gerechnet. Keine Körpermessung."
   },
   "gang": {
     "gehen": 1.03,

@@ -1601,6 +1601,7 @@ export const Figurlaufzeit = z.object({
     schrittFaktor: z.number().min(1).max(1.4),
     wendeGrad: z.number().min(90).max(180),
     halbwert: sek(0.5),
+    kippVor: z.number().min(0).max(1), kippZurueck: z.number().min(0).max(1),
     segmente: z.array(z.tuple([z.string(), z.string(), z.number().positive()])).refine(
       teile => Math.abs(1 - teile.reduce((m, [a, , f]) => m + f * (a.endsWith('_') ? 2 : 1), 0)) < 1e-6,
       'Massenanteile müssen zusammen eins ergeben'),
