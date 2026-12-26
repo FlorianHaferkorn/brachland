@@ -3,6 +3,7 @@
  * Schattenkarte kein Licht durch den Stadel. Die Wand, an der sie hängt, liegt hinter diesem Halbraum; `LATERNE_WAND` rechnet
  * ihren Anteil hier mit demselben Abstandsgesetz nach.
  */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
 import * as THREE from 'three';
 import { ladeBild } from './bildspeicher.js';
 import { MOOSDECKUNG } from './dachbewuchs.js';
@@ -183,7 +184,9 @@ vec2 torfNeigung = vec2(0.);`)
 export function laternenglas(w: Laternenwerte): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { uLaterne: w.ort, uLaternenlicht: w.licht },
-    vertexShader: 'varying vec3 vP; varying vec3 vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    vertexShader: PHYSIK_AKTIV
+      ? 'varying vec3 vP; varying vec3 vN; void main() { vP = (modelMatrix * vec4(position, 1.)).xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }'
+      : 'varying vec3 vP; varying vec3 vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */`
       varying vec3 vP, vN; uniform vec3 uLaterne, uLaternenlicht;
       void main() {

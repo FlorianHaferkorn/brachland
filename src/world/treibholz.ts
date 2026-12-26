@@ -5,6 +5,8 @@
  * treiben mit dem Strom herunter und stauen sich dort. Jeder Stamm ist ein Stab aus zwei Enden: Beide sinken mit dem Pegel, bis sie auf Grund
  * oder auf dem Holz darunter liegen. Kein three.js; gezeichnet wird in `scenes/Flutholz.tsx`, die Kreise für die Kollision kommen von hier.
  */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { stammlage, treibtempo } from '../engine/wasserphysik.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
 
@@ -32,7 +34,14 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
   const auf = (a: Punkt3, b: Punkt3, t: number): Punkt3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   /** Ein Stamm mit Ästen, auf Wunsch mit Wurzelteller. `hub`: So viel davon liegt auf anderem Holz auf und bleibt nach dem Auslaufen stehen. */
   const baum = (a: Punkt3, b: Punkt3, r: number, wurzel: boolean, schwimmt: boolean, weg?: Treibstamm['weg']) => {
-    const ruht: [number, number] = [r * .8 + Math.max(0, a[1] - S) * .7, r * .6 + Math.max(0, b[1] - S) * .7], teil = { schwimmt, ...(weg && { weg }) }, l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const ruht: [number, number] = [r * .8 + Math.max(0, a[1] - S) * .7, r * .6 + Math.max(0, b[1] - S) * .7], teil = { schwimmt, ...(weg && { weg }) };
+    if (PHYSIK_AKTIV && schwimmt) {
+      // Ein Vollzylinder mit einheitlicher mittlerer Dichte. Geäst und
+      // Wurzelteller übernehmen seinen Versatz als starre Anbauten.
+      a[1] = b[1] = S + stammlage(r)!;
+      ruht[0] = ruht[1] = r;
+    }
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     aus.push({ art: zuf() < .62 ? 'bruch' : 'moder', a, b, r, rolle: zuf() * 6.28, ruht, ...teil });
     if (wurzel) { const k = r * 3.1 / HOLZMASS.wurzel.r, t = k * .35 / l; aus.push({ art: 'wurzel', a: auf(a, b, -t), b: auf(a, b, t), r: k * HOLZMASS.wurzel.r, rolle: zuf() * 6.28, ruht: [ruht[0], ruht[0]], ...teil }); }
     // Zum dünnen Ende hin sitzt noch Geäst, meist unter dem Stamm gebrochen, oben ragt es heraus.
@@ -61,7 +70,17 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
     let weg: Treibstamm['weg'];
     if (wandert) {
       // Der Weg herunter braucht auf ganzer Länge Wasser unter dem Stamm und führt nicht über das Tier.
-      for (let k = 0; k < 30 && !weg; k++) { const f = 45 + 35 * zuf(), q = 2.6 + .5 * zuf(), vx = x + Math.cos(q) * f, vz = z + Math.sin(q) * f; let gut = true; for (let t = 0; t <= 1 && gut; t += .025) gut = tief(x + (vx - x) * t, z + (vz - z) * t, .45, l / 2 + .4); if (gut) weg = { von: [vx, vz], nach: [x, z], dauer: f / .19, versatz: zuf() }; }
+      for (let k = 0; k < 30 && !weg; k++) {
+        const f = 45 + 35 * zuf(), q = 2.6 + .5 * zuf(), vx = x + Math.cos(q) * f, vz = z + Math.sin(q) * f;
+        let gut = true;
+        for (let t = 0; t <= 1 && gut; t += .025) {
+          const mx = x + (vx - x) * t, mz = z + (vz - z) * t;
+          gut = tief(mx, mz, .45, l / 2 + .4);
+          if (PHYSIK_AKTIV && gut) gut = tief(mx-dx, mz-dz, .45, r) && tief(mx+dx, mz+dz, .45, r);
+        }
+        const tempo = PHYSIK_AKTIV ? treibtempo(x-vx,z-vz) : .19;
+        if (gut && tempo > 0) weg = { von: [vx, vz], nach: [x, z], dauer: f / tempo, versatz: zuf() };
+      }
       if (!weg) continue;
     }
     n++;

@@ -6,6 +6,7 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { useSpielbild } from './spielbild.js';
 import { KAMPFPROBE } from '../spiel/region.js';
 import { anfangsstand, FLUTPEGEL, zieheFlutpegel } from '../world/flutpegel.js';
@@ -58,25 +59,37 @@ export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: reado
   useSpielbild(({ camera }, dt) => {
     const l = lage.current, tiefer = FLUTPEGEL[1], mitte = feld.staubecken!.plan.damm.linie[0];
     satz.gruppe.visible = Math.hypot(camera.position.x - mitte[0], camera.position.z - 860) < 190;
+    if (tiefer === 0 && (PHYSIK_AKTIV || satz.gruppe.visible)) l.uhr += Math.min(dt, .1);
     if (!satz.gruppe.visible) return;
-    if (tiefer === 0) l.uhr += Math.min(dt, .1);
     const alles = l.erstes || tiefer !== l.gelegt; if (!alles && tiefer > 0) return;
     for (const n of satz.netze) {
       let neu = false;
       n.teile.forEach((h, i) => {
         if (!alles && !h.schwimmt) return;
         neu = true; const { a, b } = hilf; a.set(...h.a); b.set(...h.b);
-        if (h.weg) {
+        if (PHYSIK_AKTIV && h.weg) {
+          // Einmalige Anlandung statt Abtauchen und erneutem Auftauchen.
+          const { von, nach, dauer, versatz } = h.weg;
+          const rest = Math.max(0, 1 - versatz - l.uhr / dauer);
+          for (const p of [a, b]) {
+            p.x += (von[0] - nach[0]) * rest;
+            p.z += (von[1] - nach[1]) * rest;
+          }
+        } else if (h.weg) {
           const { von, nach, dauer, versatz } = h.weg, runde = TAKT.auf + dauer + TAKT.liegt + TAKT.ab, t = ((l.uhr / runde + versatz) % 1) * runde, s = Math.max(0, Math.min(1, (t - TAKT.auf) / dauer)), rest = (1 - s) ** 1.25;
           const w = rest * 1.4 * Math.sin(versatz * 20 + s * 3), c = Math.cos(w), sn = Math.sin(w), hub = -1.6 * (1 - Math.min(1, t / TAKT.auf)) ** 2 - 1.6 * Math.max(0, (t - runde + TAKT.ab) / TAKT.ab) ** 2;
           for (const p of [a, b]) { const x = p.x - nach[0], z = p.z - nach[1]; p.set(nach[0] + x * c - z * sn + (von[0] - nach[0]) * rest, p.y + hub, nach[1] + x * sn + z * c + (von[1] - nach[1]) * rest); }
         }
-        if (h.schwimmt) { const f = h.rolle * 3; a.y += .022 * Math.sin(l.uhr * 1.1 + f); b.y += .03 * Math.sin(l.uhr * .9 + f + 1.7); }
+        if (!PHYSIK_AKTIV && h.schwimmt) { const f = h.rolle * 3; a.y += .022 * Math.sin(l.uhr * 1.1 + f); b.y += .03 * Math.sin(l.uhr * .9 + f + 1.7); }
         if (tiefer > 0) {
           n.fall ??= []; const f = n.fall[i] ??= { grund: [hoeheAufFlaeche(feld, a.x, a.z), hoeheAufFlaeche(feld, b.x, b.z)], senkbar: [feld.staubecken!.senkbar(a.x, a.z), feld.staubecken!.senkbar(b.x, b.z)] };
           a.y = endhoehe(a.y, Math.min(tiefer, f.senkbar[0]), f.grund[0], h.ruht[0]); b.y = endhoehe(b.y, Math.min(tiefer, f.senkbar[1]), f.grund[1], h.ruht[1]);
         } else n.fall = null;
-        const { v, q, d, m, s } = hilf, lang = v.copy(b).sub(a).length(), mass = h.art === 'stab' ? { lang: 1, r: 1 } : HOLZMASS[h.art], laengs = h.art === 'wurzel' ? h.r / mass.r : lang / mass.lang, quer = h.r / mass.r, achse = ACHSE[h.art];
+        const { v, q, d, m, s } = hilf, mass = h.art === 'stab' ? { lang: 1, r: 1 } : HOLZMASS[h.art];
+        v.copy(b).sub(a);
+        // Beim Aufsetzen dreht sich der Stamm, behält aber seine Länge.
+        const lang = PHYSIK_AKTIV ? Math.hypot(h.b[0]-h.a[0], h.b[1]-h.a[1], h.b[2]-h.a[2]) : v.length();
+        const laengs = h.art === 'wurzel' ? h.r / mass.r : lang / mass.lang, quer = h.r / mass.r, achse = ACHSE[h.art];
         q.setFromUnitVectors(achse, v.normalize()).multiply(d.setFromAxisAngle(achse, h.rolle)); s.set(achse.x ? laengs : quer, achse.y ? laengs : quer, achse.z ? laengs : quer);
         n.netz.setMatrixAt(i, m.compose(a.add(b).multiplyScalar(.5), q, s));
       });

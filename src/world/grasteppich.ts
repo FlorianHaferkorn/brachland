@@ -16,6 +16,8 @@
  * - Zum Rand des Rings werden die Halme kleiner statt zu verschwinden; dahinter übernehmen
  *   Streuschicht und Grasbüschel-Props.
  */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
 import { mitKameralaub } from './kameralaub.js';
 import { hausTest, type WegTest } from './props.js';
@@ -321,6 +323,7 @@ centroid varying float vHalmY;
 centroid varying float vQ;
 centroid varying vec2 vKartenUv;`;
   material.onBeforeCompile = (shader) => {
+    mitWindfeld(shader);
     Object.assign(shader.uniforms, uniforms, feld.trittweg?.uniforms);
     if (narbenkontakt) shader.uniforms.uGrasnarbenAlbedo = GRASNARBEN_ALBEDO;
     if (HOF_GRAS_AN) Object.assign(shader.uniforms, {
@@ -603,28 +606,28 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   // Benachbarte Halme folgen derselben Wellenfront, ohne einzeln zu zittern.
   float y = position.y;
   vec2 windRichtung = vec2(${WINDRICHTUNG[0]}, ${WINDRICHTUNG[1]});
-  float boe = .5 + .5 * sin(dot(ort, windRichtung) * .34 - uZeit * 1.4);
-  vec2 biege = (vor * (${wiesenfaecher ? 'mix(.20, .58, h2) + .43 * position.z' : 'mix(.16, .63, h2)'}) + windRichtung * (.07 + .24 * boe)) * y * y;` : `
+  float boe = ${PHYSIK_AKTIV ? 'windlast(ort)' : '.5 + .5 * sin(dot(ort, windRichtung) * .34 - uZeit * 1.4)'};
+  vec2 biege = (vor * (${wiesenfaecher ? 'mix(.20, .58, h2) + .43 * position.z' : 'mix(.16, .63, h2)'}) + windRichtung * ${PHYSIK_AKTIV ? '(.31 * boe)' : '(.07 + .24 * boe)'}) * y * y;` : `
   // Wind: eine Welle, die über das Feld läuft, plus Böen aus Rauschen, plus Eigenzittern.
   vec2 windRichtung = normalize(vec2(${WINDRICHTUNG[0]}, ${WINDRICHTUNG[1]}));
-  float welle = sin(dot(ort, windRichtung) * 0.35 - uZeit * 1.6) * 0.5 + 0.5;
+  ${PHYSIK_AKTIV ? 'float boe = windlast(ort);' : `float welle = sin(dot(ort, windRichtung) * 0.35 - uZeit * 1.6) * 0.5 + 0.5;
   float boe = halmRauschen(ort * 0.05 - windRichtung * uZeit * 0.4);
-  float zittern = sin(uZeit * 3.1 + h2 * 20.0) * 0.08;
+  float zittern = sin(uZeit * 3.1 + h2 * 20.0) * 0.08;`}
   float neigung = (0.18 + h3 * 0.35)${viel ? ' * mix(mix(1.0, 1.8, stroh), 0.6, kraut)' : ''};
   ${uferProbe && !uferwiese ? 'neigung = mix(neigung, .21 + h2 * .33 - .08 * uferWuchs, uferGebiet);' : ''}
   float y = position.y;
-  vec2 biege = vor * neigung * y * y + windRichtung * (welle * 0.35 + boe * 0.45 + zittern) * y * y;
+  vec2 biege = vor * neigung * y * y + windRichtung * ${PHYSIK_AKTIV ? '(.80 * boe)' : '(welle * 0.35 + boe * 0.45 + zittern)'} * y * y;
   ${uferwiese ? `
   // Das letzte Drittel hängt weich über. Im Büschel kommt dieselbe Böe an.
   float bogen = y * y * (.64 + .36 * y);
   float auslage = ${uferbueschel ? 'mix(mix(.28, .75, h2), mix(.34, .82, h2) + .15 * jungblatt, uferGebiet)' : 'mix(.28, .75, h2)'};
-  float uferwind = .06 + .33 * welle + .14 * boe + .21 * zittern;
+  float uferwind = ${PHYSIK_AKTIV ? '.53 * boe' : '.06 + .33 * welle + .14 * boe + .21 * zittern'};
   vec2 uferBiege = (vor * auslage + windRichtung * uferwind) * bogen;
   biege = mix(biege, uferBiege, uferGebiet);` : ''}`}
   ${wiesengras ? `
   // Die Flanken krümmen sich aus der Ebene. Beide Gruppen bleiben am gleichen Wurzelfuß verankert.
   vec2 flankennormale = vec2(-ach.y, ach.x);
-  biege = windRichtung * (.035 + .20 * boe) * y*y
+  biege = windRichtung * ${PHYSIK_AKTIV ? '(.235 * boe)' : '(.035 + .20 * boe)'} * y*y
     + flankennormale * (mix(-.14,.20,h2) + .25 * abs(position.x)) * y*y;` : ''}
   vec3 halmPos = vec3(ort.x + ach.x * position.x * breite + biege.x * hoehe,
                       boden.r + y * hoehe * (1.0 - 0.25 * length(biege)),

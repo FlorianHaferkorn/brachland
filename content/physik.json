@@ -1,0 +1,19 @@
+{
+  "schwerkraft": 9.81,
+  "luftdichte": 1.225,
+  "wasserdichte": 1000,
+  "schalltempo": 343,
+  "startdatum": "2026-09-22",
+  "breitengrad": 47.7,
+  "holzdichte": 650,
+  "gerinnerauheit": 0.045,
+  "flutOst": 0.17,
+  "flutNord": 0.075,
+  "wind": {
+    "x": 0.8, "z": 0.6, "tempo": 3, "boe": 0.25, "wellenlaenge": 18.5,
+    "bezugsdruck": 9, "haarspitze": 0.003, "wolkenfaktor": 3, "moorfaktor": 0.1
+  },
+  "laterne": { "masse": 0.85, "widerstandsflaeche": 0.035, "daempfung": 0.55 },
+  "weg": { "stufenhoehe": 0.22, "ebeneArbeit": 3.6, "eimermasse": 1.1, "stromflaeche": 0.45 },
+  "quelle": "D1528–D1534, docs/PHYSIK.md. g gerundet, Luft ISA Meereshöhe, Süßwasser gerundet, Schall bei 20 °C. Rest sind Orts- und Modellannahmen in SI."
+}

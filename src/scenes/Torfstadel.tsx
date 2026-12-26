@@ -10,7 +10,10 @@ import { DACHBEWUCHS_AN, TORFLATERNE_AN, TORFPFUETZEN_AN } from '../world/echt.j
 import { laternenstaerke, LATERNENFARBE } from '../world/moorabend.js';
 import { MOORSTAND } from '../world/moornebel.js';
 import { DIELE, fuellePfuetzen, LATERNE, laterneBrennt, moorhorste, nebelstunde, STADEL, TORWAND, vorTor, type Horstart } from '../world/torfstadel.js';
-import { baueTorfboden, baueTorfstadel, horstgeometrie } from '../world/torfstadelbau.js';
+import { PHYSIK, pendelSchritt } from '../engine/physik.js';
+import { WINDRICHTUNG, winddruck } from '../engine/windphysik.js';
+import { WINDZEIT } from '../world/windfeld.js';
+import { HAKENHOEHE, baueTorfboden, baueTorfstadel, horstgeometrie } from '../world/torfstadelbau.js';
 import { holzrelief, KEGEL, laternenglas, moorstoff, torfbodenmaterial, type Laternenwerte } from '../world/torfstadelmaterial.js';
 import { krautMaterial } from './Hofkraut.js';
 import { Spurkontext, useSpurauflage } from './Fussspuren.js';
@@ -33,7 +36,21 @@ export function Torfstadel({ mass, hoehe, gras }: { gras?: Grasbestand; mass: Ha
     const frisch = netz(haus, b.frisch, moorstoff('torf', werte, true), true);
     const bewuchs = DACHBEWUCHS_AN ? baueDachbewuchs(dach, 1434, holzrelief()) : null;
     if (bewuchs) { bewuchs.gruppe.name = 'Dachbewuchs'; haus.add(bewuchs.gruppe); weg.push({ dispose: bewuchs.entsorge }); }
-    netz(nah, b.eisen, eisen, false); netz(nah, b.glas, laternenglas(werte), false, false);
+    netz(nah, b.eisen, eisen, false);
+    const pendel = b.korb ? {
+      gruppe: new THREE.Group(), achse: new THREE.Vector3(-WINDRICHTUNG[1], 0, WINDRICHTUNG[0]),
+      winkel: 0, rate: 0,
+    } : undefined;
+    if (pendel && b.korb) {
+      // Netze liegen in Weltkoordinaten. Drehpunkt ist der feste Haken, darüber bleibt der Träger stehen.
+      const haken = pendel.gruppe.position.copy(ort);
+      haken.y += HAKENHOEHE;
+      b.korb.translate(-haken.x, -haken.y, -haken.z);
+      b.glas.translate(-haken.x, -haken.y, -haken.z);
+      netz(pendel.gruppe, b.korb, eisen, false);
+      nah.add(pendel.gruppe);
+    }
+    netz(pendel?.gruppe ?? nah, b.glas, laternenglas(werte), false, false);
     netz(nah, baueTorfboden(hoehe, TORFPFUETZEN_AN ? fuellePfuetzen(hoehe) : [], spuren), torfbodenmaterial(werte), false).name = 'Torfboden';
     const halme = krautMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), wind), o = new THREE.Object3D(), horste = moorhorste(hoehe); weg.push(halme);
     // Halme sind dünn und durchscheinend: Beide Seiten bekommen das Licht von oben, sonst sind die Rückseiten schwarz.
@@ -59,7 +76,7 @@ export function Torfstadel({ mass, hoehe, gras }: { gras?: Grasbestand; mass: Ha
     if (lampe) { lampe.position.copy(ort); lampe.target.position.set(ort.x + TORWAND.nx, ort.y, ort.z + TORWAND.nz); lampe.updateMatrixWorld(); lampe.target.updateMatrixWorld(); }
     // Griff für die Einzelmessung der Kosten: Nebel, Boden mit Pfützen und Laterne lassen sich im laufenden Spiel abschalten.
     nah.name = 'Torfstadel nah'; nah.userData.stand = MOORSTAND;
-    return { probe: spuren?.probe, spitzen, haus, nah, frisch, bewuchs, lampe, werte, wind, entsorge: () => { for (const w of weg) w.dispose(); lampe?.dispose(); } };
+    return { pendel, probe: spuren?.probe, spitzen, haus, nah, frisch, bewuchs, lampe, werte, wind, entsorge: () => { for (const w of weg) w.dispose(); lampe?.dispose(); } };
   }, [mass, hoehe, gras, mitSpuren]);
   useSpurauflage(bau.probe);
   useEffect(() => {
@@ -83,6 +100,22 @@ export function Torfstadel({ mass, hoehe, gras }: { gras?: Grasbestand; mass: Ha
     if (bau.bewuchs) bau.bewuchs.gruppe.visible = d < BEWUCHS_WEIT[1] + 6;
   });
   // In einer Spielpause stehen Wind, Wellen und Schwaden.
-  useSpielbild((_, dt) => { bau.wind.value += dt; if (MOORSTAND.nebel) MOORSTAND.nebel.uniforms.uWehen.value = bau.wind.value; });
+  useSpielbild((_, dt) => {
+    bau.wind.value += dt;
+    const nebel = MOORSTAND.nebel;
+    if (nebel) nebel.uniforms.uWehen.value = bau.wind.value;
+    const p = bau.pendel;
+    if (!p) return;
+    const haken = p.gruppe.position, l = PHYSIK.laterne;
+    const kraft = winddruck(haken.x, haken.z, WINDZEIT.value) * l.widerstandsflaeche;
+    pendelSchritt(p, HAKENHOEHE, dt, kraft, l.masse, l.daempfung);
+    p.gruppe.quaternion.setFromAxisAngle(p.achse, p.winkel);
+    const ort = bau.werte.ort.value.set(0, -HAKENHOEHE, 0).applyQuaternion(p.gruppe.quaternion).add(haken);
+    if (bau.lampe) {
+      bau.lampe.position.copy(ort);
+      bau.lampe.target.position.set(ort.x + TORWAND.nx, ort.y, ort.z + TORWAND.nz);
+    }
+    if (nebel) (nebel.uniforms.uLaterne.value as THREE.Vector3).copy(ort);
+  });
   return <><primitive object={bau.haus} /><primitive object={bau.nah} />{bau.lampe && <><primitive object={bau.lampe} /><primitive object={bau.lampe.target} /></>}</>;
 }

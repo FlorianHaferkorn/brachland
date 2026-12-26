@@ -16,6 +16,8 @@
  * dieses Attribut würde der ganze Baum wackeln — die Alternative wäre, Stamm und
  * Krone als getrennte Meshes zu führen und die Instanzzahl zu verdoppeln.
  */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { WIND_INSTANZ, mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
 import { mitKameralaub } from './kameralaub.js';
 import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
@@ -613,7 +615,14 @@ float laubRauschen(vec3 q) {
 }
 `;
 
-const WIND_GLSL = /* glsl */ `
+const WIND_GLSL = PHYSIK_AKTIV ? /* glsl */ `
+  #ifdef USE_INSTANCING
+  {
+    ${WIND_INSTANZ}
+    transformed += windLokal * (uWindAmp * aWind);
+  }
+  #endif
+` : /* glsl */ `
   #ifdef USE_INSTANCING
   {
     // Instanzposition steckt in der vierten Spalte der Instanzmatrix. Sie ist die
@@ -719,6 +728,7 @@ export function baueWindMaterial(w: WindMaterialWerte, basis?: THREE.Material): 
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTriebUv = vec2(uv.x, 1. - uv.y);');
   material.onBeforeCompile = (shader, renderer) => {
     hofKompilieren?.call(material, shader, renderer);
+    mitWindfeld(shader);
     shader.uniforms.uZeit = zeit;
     shader.uniforms.uRandFarbe = randFarbe;
     shader.uniforms.uRandStaerke = randStaerke;
@@ -865,6 +875,7 @@ vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + TRIEB_PARS);
       }
       shader.uniforms.uLoecher = loecher; shader.uniforms.uLoecherSkala = loecherSkala;
+      mitWindfeld(shader);
       shader.uniforms.uZeit = zeit; shader.uniforms.uWindAmp = windAmp;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\n#include <color_pars_vertex>\nvarying vec3 vLoecherPos;\nuniform float uZeit;\nuniform float uWindAmp;\n#ifdef USE_INSTANCING\nattribute float aWind;\n#endif')

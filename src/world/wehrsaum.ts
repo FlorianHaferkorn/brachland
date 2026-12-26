@@ -1,6 +1,8 @@
 /** D568. Seggen und trockenes Vorjahresgras am wechselnden Wasserstand.
  * Die Halme stehen in Gruppen entlang der Böschung. Die Mitte der Kiesbank
  * bleibt an den stärker ausgespülten Stellen offen. */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { WIND_INSTANZ, mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
 import { mitKameralaub } from './kameralaub.js';
 import { uferauswahl } from './ufersicht.js';
@@ -54,6 +56,7 @@ export function baueWehrsaum(feld: HoehenFeld, baeche: Bandsatz['baeche'], lod =
   const zeit = {value:0};
   function wind(material: THREE.MeshStandardMaterial, biege: boolean) {
     material.onBeforeCompile = shader => {
+      mitWindfeld(shader);
       shader.uniforms.uWehrZeit = zeit;
       if (biege) {
         shader.vertexShader = 'attribute vec3 aFernOrt, aFernNormale, aFernTon;\n' + shader.vertexShader
@@ -70,7 +73,8 @@ export function baueWehrsaum(feld: HoehenFeld, baeche: Bandsatz['baeche'], lod =
         ${biege ? 'transformed = mix(transformed,aFernOrt,streckung);' : ''}
         vec3 fuss = instanceMatrix[3].xyz;
         float neigung = max(0.,transformed.y);
-        transformed.xz += vec2(.084,.035)*neigung*neigung*sin(dot(fuss.xz,vec2(.52,.26))-uWehrZeit*1.72);
+        ${PHYSIK_AKTIV ? `${WIND_INSTANZ}
+        transformed += windLokal * (.09 * neigung * neigung);` : `transformed.xz += vec2(.084,.035)*neigung*neigung*sin(dot(fuss.xz,vec2(.52,.26))-uWehrZeit*1.72);`}
         transformed.y -= smoothstep(67.,90.,distance(fuss.xz,cameraPosition.xz))*1.4;`);
     };
     material.customProgramCacheKey = ()=>biege ? 'wehrseggen-bogen' : 'wehrseggen-1';

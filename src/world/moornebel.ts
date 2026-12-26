@@ -7,6 +7,8 @@
  * ∫ σ·I/(4π r²) ds = σ·I/(4π D)·Δatan(s/D), D ist der Abstand des Strahls von der Laterne. Hinter der Torwand kommt keiner an.
  * Benannte Abweichung (D398): nur Einfachstreuung, gleichmäßig in alle Richtungen.
  */
+import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
+import { WIND_GLSL } from './windfeld.js';
 import * as THREE from 'three';
 import { mulberry } from './wandschaden.js';
 
@@ -72,7 +74,8 @@ export const MOORNEBEL_FRAGMENT = /* glsl */ `
     vec2 q = (p.xz - uMitte.xy) / uMitte.z, rand = smoothstep(vec2(1.), vec2(.72), abs(q));
     float h = p.y - texture2D(tNebelboden, q * .5 + .5).r;
     // Schwaden von rund 14 und 5 m, sie treiben mit einem Hauch Wind.
-    float s = .65 * schwaden(p.xz / 14. + uWehen * vec2(.010, .004)) + .35 * schwaden(p.xz / 5. - uWehen * vec2(.016, -.009) + 7.);
+    ${PHYSIK_AKTIV ? `vec2 mitwind = p.xz - uWehen * ${WIND_GLSL} * ${(PHYSIK.wind.tempo * PHYSIK.wind.moorfaktor).toFixed(7)};
+    float s = .65 * schwaden(mitwind / 14.) + .35 * schwaden(mitwind / 5. + 7.);` : `float s = .65 * schwaden(p.xz / 14. + uWehen * vec2(.010, .004)) + .35 * schwaden(p.xz / 5. - uWehen * vec2(.016, -.009) + 7.);`}
     float hoch = ${MOORNEBEL.hoehe.toFixed(2)} * (.55 + 1.1 * s);
     return ${MOORNEBEL.dichte.toFixed(4)} * uStunde * rand.x * rand.y * (.35 + 1.3 * s) * exp(-max(h, 0.) / hoch);
   }

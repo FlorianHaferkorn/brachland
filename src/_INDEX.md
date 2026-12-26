@@ -110,6 +110,11 @@ owns: *.ts, *.tsx
 | `spiel/auftragspeilung.ts` | D613 · Ortsziel oder Rückweg zum Auftraggeber für die Karte. |
 | `kampf/gegnerregister.ts` | D613 · Gemeinsame Zuordnung der Wildbegegnung und Aufstellung im Spiel und Regeltest. |
 | `world/absetzbecken.ts` | D614 · Örtliche Messprobe für zwei Pegel über derselben Beckensohle. |
+| `engine/physik.ts` | D1528 · SI-Werte, Schalter und gedämpftes Pendel. |
+| `spieler/wegphysik.ts` | D1529 · Fall mit Luftwiderstand, Last, Steigung, Drift und Gleiter. |
+| `engine/wasserphysik.ts` | D1530 · Auftrieb, Manning-Strickler, Wellen und Flut. |
+| `engine/windphysik.ts` | D1531 · Windrichtung, Böe, Staudruck und Niederschlag. |
+| `world/windfeld.ts` | D1531 · Windzeit und dieselbe Böe für die Shader. |
 | `spieler/tauchen.ts` | D650 · Gemessenes Wasserlot, Abstieg, Rückkehr zur Oberfläche, Flaschenluft und Füllgeneration. |
 | `spieler/schwimmpose.ts` | D624 · Sichtbare Haltung beim Waten, Treiben und Schwimmen über dem Bewegungsanker. |
 | `spiel/fahlmoos-zuwanderung.ts` | D639 · Bestätigte Wanderung vom Nordhang ins Fahlmoos bei fehlenden Molchen. |

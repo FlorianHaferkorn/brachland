@@ -2935,3 +2935,20 @@ export const AktionsblickDaten = z.object({
   probenradius: z.number().min(0.005).max(0.03),
   quelle: z.string().min(1),
 }).strict().refine(b => b.wechselGrad < b.halbwinkelGrad, 'Der Blickwechsel muss im Blickfeld möglich bleiben');
+
+/** SI-Werte der Physikprobe. Höhen in m, Zeit in s, Winkel des Standorts in Grad. */
+const positivSI = z.number().finite().positive();
+export const Physik = z.object({
+  schwerkraft: positivSI, luftdichte: positivSI, wasserdichte: positivSI, schalltempo: positivSI,
+  startdatum: z.string().date(), breitengrad: z.number().min(-90).max(90),
+  holzdichte: positivSI, gerinnerauheit: positivSI, flutOst: positivSI, flutNord: positivSI,
+  wind: z.object({
+    x: z.number().finite(), z: z.number().finite(), tempo: z.number().finite().nonnegative(),
+    boe: z.number().min(0).max(1), wellenlaenge: positivSI, bezugsdruck: positivSI, haarspitze: positivSI,
+    wolkenfaktor: positivSI, moorfaktor: positivSI,
+  }).strict().refine(w => Math.hypot(w.x, w.z) > 0, 'Windrichtung fehlt'),
+  laterne: z.object({ masse: positivSI, widerstandsflaeche: positivSI, daempfung: positivSI }).strict(),
+  weg: z.object({ stufenhoehe: positivSI, ebeneArbeit: positivSI, eimermasse: positivSI, stromflaeche: positivSI }).strict(),
+  quelle: z.string().min(1),
+}).strict().refine(p => p.holzdichte < p.wasserdichte, 'Treibholz muss schwimmen');
+export type Physik = z.infer<typeof Physik>;

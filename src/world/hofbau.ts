@@ -5,6 +5,9 @@
  * Boden z = 0, Wohngiebel bei x = 0. `content/hofbauten.json` sagt, welches OSM-Gebäude einer Region er ersetzt. Hier:
  * Lage aus dem Grundriss (orientierte Hülle wie beim erzeugten Haus), Modell laden, das erzeugte Haus entfällt.
  */
+import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
+import { WINDRICHTUNG, winddruck } from '../engine/windphysik.js';
+import { WINDZEIT } from './windfeld.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -144,6 +147,19 @@ function haengeVorhangEin(haus: THREE.Object3D, stoff: THREE.Object3D, spielzeit
   const ort = haus.localToWorld(new THREE.Vector3(.24, 1.33, 1.12));
   const phase = (ort.x * .8 + ort.z * .6) * .35;
   tuch.receiveShadow = true;
+  if (PHYSIK_AKTIV) {
+    // Die beiden Formen aus hofvorhang.py biegen nach lokal −x. Nur der
+    // Druck senkrecht zur Giebelwand kann den Stoff in diese Richtung treiben.
+    const aussen = new THREE.Vector3(-1, 0, 0).transformDirection(haus.matrixWorld);
+    const anstrom = Math.max(0, aussen.x * WINDRICHTUNG[0] + aussen.z * WINDRICHTUNG[1]);
+    tuch.onBeforeRender = () => {
+      const q = winddruck(ort.x, ort.z, WINDZEIT.value) * anstrom ** 2;
+      const last = Math.min(1, q / PHYSIK.wind.bezugsdruck);
+      gewichte[boe] = .84 * last;
+      gewichte[zipfel] = (1 - gewichte[boe]) * .65 * last;
+    };
+    return;
+  }
   tuch.onBeforeRender = () => {
     const zeit = spielzeit();
     const welle = .5 + .5 * Math.sin(phase - zeit * 1.6);

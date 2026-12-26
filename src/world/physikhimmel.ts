@@ -21,6 +21,8 @@
  * à sechs Rauschwerte (Wolke + zwei Schattenproben, nur in Wolken) gegen zehn der alten Kugel; 320
  * Dreiecke. Die Tabellen entstehen je Stimmung auf der CPU (`atmosphaere.ts`, 60–80 ms), nie je Bild.
  */
+import { WINDZEIT, WOLKENZUG } from './windfeld.js';
+import { PHYSIK_AKTIV } from '../engine/physik.js';
 import * as THREE from 'three';
 import { ANSICHT_B, ANSICHT_H, himmelZuFarben, type PhysikHimmel } from './atmosphaere.js';
 import type { HimmelWerte } from './himmel.js';
@@ -96,7 +98,7 @@ void main() {
   if (r.y > 0.0 && uWolken > 0.0) {
     float hoch = max(r.y, 0.03);
     // Treffpunkt mit der Wolkenebene in Metern, Muster etwa 3 km gross, zieht langsam.
-    vec2 p = r.xz * (uWolkenHoehe / hoch) / 3000.0 + vec2(uZeit * 0.0035, uZeit * 0.0012);
+    vec2 p = r.xz * (uWolkenHoehe / hoch) / 3000.0 ${WOLKENZUG};
     float dichte = wolkenDichte(p);
     if (dichte > 0.002) {
       vec2 zurSonne = normalize(s.xz + vec2(1e-5, 0.0)) * 0.12 / max(s.y, 0.15);
@@ -151,7 +153,7 @@ const SCHEIBE_DECKEL = 400;
 export function bauePhysikHimmel(w: HimmelWerte & { atmosphaere: NonNullable<HimmelWerte['atmosphaere']> }): THREE.Mesh {
   const a = w.atmosphaere;
   const p = himmelZuFarben(a, w.sonnenstand, w.zenit, w.horizont);
-  const scheibe = new THREE.Vector3(...p.sonneBoden).multiplyScalar(p.skala * SCHEIBE_DECKEL * (w.scheibe > 0 ? 1 : 0));
+  const scheibe = new THREE.Vector3(...p.sonneBoden).multiplyScalar(p.skala * SCHEIBE_DECKEL * (PHYSIK_AKTIV ? w.scheibe : w.scheibe > 0 ? 1 : 0));
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -176,6 +178,6 @@ export function bauePhysikHimmel(w: HimmelWerte & { atmosphaere: NonNullable<Him
   mesh.frustumCulled = false;
   mesh.renderOrder = -1000;
   mesh.userData.physik = p;
-  mesh.onBeforeRender = () => { material.uniforms.uZeit.value = performance.now() / 1000; };
+  mesh.onBeforeRender = () => { material.uniforms.uZeit.value = PHYSIK_AKTIV ? WINDZEIT.value : performance.now() / 1000; };
   return mesh;
 }

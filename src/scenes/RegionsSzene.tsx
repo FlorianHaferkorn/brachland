@@ -1,3 +1,7 @@
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { windtempo } from '../engine/windphysik.js';
+import { WINDZEIT } from '../world/windfeld.js';
+import { bodenFolgt, driftSchritt, eimerlast, fallSchritt, gleitbahn, hangtempo } from '../spieler/wegphysik.js';
 import { Marionette } from './Marionette.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
@@ -565,7 +569,7 @@ function mischeFarbe(a: string, b: string, t: number): string {
  * Regler ist ein Werkzeug zum Suchen eines Looks, und eine Kurve würde bestimmte
  * Zustände unerreichbar machen — genau die, die man sucht.
  */
-export function stimmungBei(zeit: number): Stimmung {
+export function stimmungBei(zeit: number, tag = 0): Stimmung {
   const t = ((zeit % 1) + 1) % 1;
   let i = 0;
   for (let k = 0; k < TAGESLAUF.length; k++) if (t >= TAGESLAUF[k].zeit) i = k;
@@ -576,7 +580,7 @@ export function stimmungBei(zeit: number): Stimmung {
 
   const A = STIMMUNG[a.name], B = STIMMUNG[b.name];
   const z = (x: number, y: number) => x + (y - x) * f;
-  const lauf = SONNENLAUF_AN ? himmelslicht(t) : null;
+  const lauf = SONNENLAUF_AN ? himmelslicht(t + tag) : null;
   return {
     himmel: mischeFarbe(A.himmel, B.himmel, f),
     nebel: mischeFarbe(A.nebel, B.nebel, f),
@@ -597,7 +601,7 @@ export function stimmungBei(zeit: number): Stimmung {
     fenster: z(A.fenster ?? 0, B.fenster ?? 0),
     zenit: mischeFarbe(A.zenit, B.zenit, f),
     horizont: mischeFarbe(A.horizont, B.horizont, f),
-    scheibe: z(A.scheibe, B.scheibe) * (lauf?.scheibe ?? 1),
+    scheibe: PHYSIK_AKTIV && lauf ? lauf.scheibe : z(A.scheibe, B.scheibe) * (lauf?.scheibe ?? 1),
     hof: z(A.hof, B.hof),
     randFarbe: mischeFarbe(A.randFarbe, B.randFarbe, f),
     randStaerke: z(A.randStaerke, B.randStaerke),
@@ -1080,6 +1084,7 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
       const z = m.userData.zeit as { value: number } | undefined;
       if (z) z.value += dt;
     }
+    if (PHYSIK_AKTIV) WINDZEIT.value = uhr.current;
     wind.setzeZeit(uhr.current);
     farnWind.setzeZeit(uhr.current);
     BLUMEN_WIND?.setzeZeit(uhr.current);
@@ -4700,7 +4705,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       Math.hypot(p.x - hofgiebel.ort[0], p.z - hofgiebel.ort[2]), 55, 135))
       * THREE.MathUtils.smoothstep(s.sonneStaerke, .85, 1.8) : 0;
     const amMoor = moorzeit === undefined ? 0 : abendstunde(moorzeit) * abendnaehe(p.x, p.z);
-    const ort = amMoor || amHof || (ortslicht ? milbingerLichtanteil(ortslicht.rahmen, p.x, p.z, s.sonneStaerke) : 0);
+    const ort = PHYSIK_AKTIV && !STIMMUNG_MESSLAUF ? 0 : amMoor || amHof || (ortslicht ? milbingerLichtanteil(ortslicht.rahmen, p.x, p.z, s.sonneStaerke) : 0);
     const tageslicht = amMoor ? MOORABEND : amHof ? hoflicht : strassenlicht;
     const misch = THREE.MathUtils.lerp;
     l.position.set(p.x + misch(s.sonnenstand[0], tageslicht.sonnenstand.x, ort),
@@ -4714,7 +4719,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
         * (1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - mitte.x, p.z - mitte.y), 44, 65));
       l.shadow.radius = misch(1 + 1.9 * hofAnteil, wolkendecke ? 2.7 : 1.75, ort);
     }
-    if (lichtbasis) {
+    if (lichtbasis && (!PHYSIK_AKTIV || STIMMUNG_MESSLAUF)) {
       // Licht, Horizont und Nebel folgen demselben ortsfesten Übergang. Keine
       // Lichtquellen oder Renderpässe wechseln beim Überschreiten einer Kachel.
       const h = halbkugel.current;
@@ -5098,8 +5103,10 @@ type Laufschritt = {
 };
 
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
-function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
+function Spieler({ lastKg, eimer, erholung = 1, feld, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
                    gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
+  lastKg: number;
+  eimer?: Eimeranschluss;
   /** D906: Faktor der Kleidung auf die Erholung der Ausdauer. */
   erholung?: number;
   wehrwasser?: Wehrwasser;
@@ -5162,6 +5169,8 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
   }, [eingabe, rollenzustand]);
   /** Senkrechte Geschwindigkeit in m/s. Positiv heißt aufwärts. */
   const steigen = useRef(0);
+  const drift = useRef({ x: 0, z: 0 });
+  const natur = PHYSIK_AKTIV && !imKampf;
   /** Klettert der Spieler gerade? Nur für die Anzeige und die Zehrung. */
   const klettert = useRef(false);
   const sprint = useRef({ x: 0, z: 0, aktiv: false });
@@ -5210,6 +5219,7 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
       if (sb !== undefined) gier.current = sb;
       p.set(sx, trittflaeche(feld).hoehe(sx, sz), sz);
       steigen.current = 0; fall.current = neuerFall(p.y);
+      drift.current.x = drift.current.z = 0;
       kaelte.current = neueKaelte(); kaelteStufe.current = 0;
       tauchgang.current = neuerTauchgang(tauchluft?.current ?? tauchgang.current.luft);
       erstmalsImWasser.current = true;
@@ -5309,10 +5319,12 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     // Wasser am Standort. Ein Reittier ist hoch genug, dass ein 85-cm-Bach es
     // nicht bremst — im Sattel bleibt ein Bach ein Bach. Tiefes Wasser wirft
     // allerdings auch den Reiter ab: Ein Steinbock schwimmt nicht mit Last.
-    const schwimmt = tiefe >= SCHWIMMEN_AB;
+    // Über dem Wasserspiegel noch im freien Fall, auch über einem tiefen Lot.
+    const schwimmt = tiefe >= SCHWIMMEN_AB && (!natur || p.y <= (wasserAmStart?.pegelY
+      ?? beckenStufe?.spiegelAn(p.x, p.z) ?? bodenAlt + tiefe));
     const ausgeruestet = !!anzug?.current && !reitet.current;
     const mitTauchzeug = ausgeruestet && !imKampf;
-    const watet = !schwimmt && !reitet.current && tiefe >= WATEN_AB;
+    const watet = !schwimmt && !reitet.current && tiefe >= WATEN_AB && (!natur || tiefe < SCHWIMMEN_AB);
 
     const grenze = reitet.current ? REIT_STEIGUNG_MAX : STEIGUNG_MAX;
 
@@ -5360,6 +5372,32 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
       ? [blickX, blickZ]
       : [rohX / Math.max(1, laenge), rohZ / Math.max(1, laenge)];
     let dx = fahrX * tempo * dt, dz = fahrZ * tempo * dt;
+    let schirm: ReturnType<typeof gleitbahn> | undefined;
+    if (natur) {
+      if ((schwimmt || imTauchgang) && wasserAmStart?.strom && !sperre) {
+        driftSchritt(drift.current, wasserAmStart.strom, dt);
+        dx += drift.current.x * dt;
+        dz += drift.current.z * dt;
+      } else drift.current.x = drift.current.z = 0;
+
+      if (gleitet) {
+        schirm = gleitbahn(lauf, steigen.current, fahrX, fahrZ, windtempo(p.x, p.z, WINDZEIT.value), dt);
+        dx = schirm.dx;
+        dz = schirm.dz;
+      } else if (!amBoden && !klettert.current && !schwimmt && !imTauchgang && !watet) {
+        // Ohne Bodenkraft den waagerechten Impuls mitnehmen.
+        dx = lauf.x * dt;
+        dz = lauf.z * dt;
+      } else if (amBoden && !klettert.current && !schwimmt && !watet && !auslaufen && laenge > 0) {
+        const hand = eimer?.lauf.current;
+        const zusatz = eimer && hand?.wo === 'hand' ? eimerlast(eimer.regeln.liter * hand.fuellung) : 0;
+        const eben = reitet.current ? tempo : ducken ? BEWEGUNG.schleichen.tempo : e.rennen ? RENNEN : GEHEN;
+        const maximum = hangtempo(eben, Math.max(-grenze, steigung), lastKg + zusatz, reitet.current);
+        const anteil = Math.min(1, maximum * dt / (Math.hypot(dx, dz) || 1));
+        dx *= anteil;
+        dz *= anteil;
+      }
+    }
     const zielOrt = zielt && amBoden ? kampfFigur?.current?.fokus : null;
     if (zielOrt) [dx, dz] = bremseUmkreisen(dx, dz, zielOrt.x - p.x, zielOrt.z - p.z, dt);
 
@@ -5466,18 +5504,29 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
       // leer ist — dann fällt man, und zwar aus der erreichten Höhe.
       steigen.current = 0;
       p.y += KLETTERN_TEMPO * dt;
-    } else if (amBoden && steigen.current <= 0) {
+    } else if (amBoden && steigen.current <= 0 && (!natur ||
+      bodenFolgt(bodenAlt - boden, Math.hypot(p.x - startX, p.z - startZ), grenze))) {
       // Am Boden der Kontur folgen, statt bei jedem Absatz kurz zu fallen.
       p.y = boden;
       steigen.current = 0;
     } else {
-      // D412: höchstens mit Endgeschwindigkeit (53 m/s) — bis dahin ohne Grenze.
-      steigen.current = begrenzeFall(steigen.current - SCHWERKRAFT * dt);
-      // Erst fallen lassen, dann bremsen — sonst frisst die Schwerkraft des
-      // nächsten Bildes die Bremsung wieder auf und die Sinkrate driftet nach oben.
-      if (gleitet) steigen.current = bremse(steigen.current);
-      p.y += steigen.current * dt;
-      if (p.y <= boden) {
+      if (schirm) {
+        steigen.current = schirm.steigen;
+        p.y += schirm.hub;
+      } else if (natur) {
+        const naechster = fallSchritt(p.y, steigen.current, dt, boden);
+        steigen.current = naechster.steigen;
+        p.y = naechster.y;
+      } else {
+        steigen.current = begrenzeFall(steigen.current - SCHWERKRAFT * dt);
+        if (gleitet) steigen.current = bremse(steigen.current);
+        p.y += steigen.current * dt;
+      }
+      if (natur && tiefeHier >= SCHWIMMEN_AB && p.y <= spiegel) {
+        // Auch bei einem langen Schritt nicht durch den Wasserkörper bis zum Grund fallen.
+        p.y = Math.max(p.y, spiegel - SCHWIMM_TIEFGANG);
+        steigen.current = 0;
+      } else if (p.y <= boden) {
         // D412: Fallschaden am Aufprall, nicht an der Höhe — der Gleiter landet mit 4 m/s
         // schadlos. D413: Rolltaste K kurz vor dem Aufsetzen halbiert ihn (ohne Clip).
         const gerollt = gerolltBeiLandung(e0.rolleUm, performance.now());
@@ -5525,7 +5574,9 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     // schnellere Schritte, nicht dieselben Schritte schneller hintereinander.
     const strecke = klettert.current ? 0 : Math.hypot(p.x - startX, p.z - startZ);
     if (dt > 0) {
-      lauf.x = (p.x - startX) / dt; lauf.z = (p.z - startZ) / dt;
+      // Bei freiem Flug das Endtempo mitnehmen. Der Weg pro Bild ist nur das Mittel.
+      lauf.x = schirm && p.x === startX + dx ? schirm.vx : (p.x - startX) / dt;
+      lauf.z = schirm && p.z === startZ + dz ? schirm.vz : (p.z - startZ) / dt;
     }
     sw.tempo = dt > 0 ? strecke / dt : 0;
     if (strecke > 1e-4) sw.bahn = Math.atan2(startX - p.x, startZ - p.z);
@@ -5543,7 +5594,11 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     if (sprintAktiv) sprintAktiv.current = istBodensprint(
       freierSprint && lauf.aktiv && !auslaufen && (!AUFNAHMEN || e.rennen), kampfbewegung.boden && tiefeHier < WATEN_AB, sw.tempo,
     );
-    if (sw.tempo > 0.06) sw.wasser.richtung = Math.atan2(startX - p.x, startZ - p.z);
+    // Treiben braucht keinen Armzug. Gegen die Strömung kann der Körper über Grund stillstehen.
+    if (PHYSIK_AKTIV) sw.wasser.eigeneFahrt = natur && schwimmt ? Math.hypot(fahrX, fahrZ) * tempo : undefined;
+    if (sw.wasser.eigeneFahrt !== undefined) {
+      if (sw.wasser.eigeneFahrt > 0.06) sw.wasser.richtung = Math.atan2(-fahrX, -fahrZ);
+    } else if (sw.tempo > 0.06) sw.wasser.richtung = Math.atan2(startX - p.x, startZ - p.z);
     // Die Phase folgt der zurückgelegten STRECKE, nicht der Zeit. Nur so bleibt der
     // Fuß am Boden statt zu rutschen, egal bei welcher Bildrate.
     sw.phase += (strecke / SCHRITTLAENGE) * Math.PI;
@@ -7248,6 +7303,8 @@ const LEERE_PROPS: PropInstanz[] = [];
 export const QUALITAET_STANDARD: Qualitaet = { dpr: 2, schatten: true, gras: 1, weite: WEITE_WEIT };
 
 export interface RegionsSzeneProps {
+  lastKg?: number;
+  kalendertag?: number;
   welt: Weltdaten;
   /** Tageszeit 0…1, zyklisch. Ersetzt die frühere Auswahl aus drei festen Stimmungen. */
   tageszeit?: number;
@@ -7413,7 +7470,7 @@ export interface RegionsSzeneProps {
 }
 
 export function RegionsSzene({
-  welt: rohWelt, tageszeit = 0.26, spielerRef, onMessung,
+  welt: rohWelt, tageszeit = 0.26, kalendertag = 0, lastKg = 0, spielerRef, onMessung,
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
@@ -7443,13 +7500,13 @@ export function RegionsSzene({
   const tallicht = (regionsinhalt?.id === 'oental' || regionsinhalt?.id === 'fahlmoos')
     && ORTSPARAMETER.get('naturkontrast') !== '0';
   const s = useMemo(() => {
-    const basis = STIMMUNG_MESSLAUF ?? stimmungBei(tageszeit);
+    const basis = STIMMUNG_MESSLAUF ?? stimmungBei(tageszeit, kalendertag);
     const gemischt = geheilt || GEHEILT_ANSICHT ? heileStimmung(basis) : basis;
     // D368: Farben von Nebel, Fernland, Sonne und Fülllicht aus dem physikalischen Himmel; alle
     // Stärken bleiben die der Stimmung. Ohne `?himmel=physik` unverändert.
     const atmosphaere = HIMMEL_PHYSIK_AN ? koppleStimmung(gemischt) : gemischt;
     return tallicht ? mitTallicht(atmosphaere) : atmosphaere;
-  }, [tageszeit, geheilt, tallicht]);
+  }, [tageszeit, kalendertag, geheilt, tallicht]);
   const neigung = useRef(neuerBlick());
   const gras = useMemo(() => SCHLEICHEN_AN ? new Grasbestand() : undefined, [rohWelt]);
   const schritt = useRef<Laufschritt>({
@@ -7845,7 +7902,7 @@ export function RegionsSzene({
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
         sonne: s.sonne, sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof,
         atmosphaere: s.atmosphaere }}>
-      <Beleuchtung s={s} tageszeit={tageszeit} tallicht={tallicht} moorzeit={TORFSTADEL_AN && moor ? tageszeit : undefined} ziel={ref} wiesenbereich={wiesenbereich}
+      <Beleuchtung s={s} tageszeit={tageszeit + kalendertag} tallicht={tallicht} moorzeit={TORFSTADEL_AN && moor ? tageszeit : undefined} ziel={ref} wiesenbereich={wiesenbereich}
         hofgiebel={!HIMMEL_PHYSIK_AN && !STIMMUNG_MESSLAUF ? hoflagen.find(h => h.modell === 'hof-708') : undefined} fernMaterial={fernMaterial} geheilt={!!geheilt || GEHEILT_ANSICHT} />
       {!istAus('kulisse') && fernGeo && (
         <mesh geometry={fernGeo} material={fernMaterial} frustumCulled={false} renderOrder={-500} />
@@ -7888,7 +7945,7 @@ export function RegionsSzene({
           weite={qualitaet.weite} rechteckig={beckenFern} />}
       {pegellatte && <FesteNetze><primitive object={pegellatte.netz} /></FesteNetze>}
       <Gespraechsbild spieler={ref} hoeheAn={(x, z) => trittflaeche(feld).hoehe(x, z)} />
-      <Spieler erholung={kleidung?.erholung} feld={feld} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
+      <Spieler lastKg={lastKg} eimer={eimer} erholung={kleidung?.erholung} feld={feld} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
                ziel={ref} gier={gier} neigung={neigung}
                schritt={schritt} kollision={kollision} ausdauer={kraft} sprintAktiv={sprintAktiv}
                reitet={reitetRef} gleiterFrei={gleiterRef} onGleiten={onGleiten}
@@ -7982,7 +8039,11 @@ function Lagerstellen({ stellen, nacht, hoeheAn, ziel }: {
     const p = ziel.current?.position;
     lagerTon(p ? Math.min(...stellen.map(l => Math.hypot(l.x - p.x, l.z - p.z))) : Infinity, nacht);
     lichter.current.forEach((l, i) => { if (l) l.intensity = 14 + 5 * Math.sin(t * 9 + i) + 3 * Math.sin(t * 23 + i * 2); });
-    flammen.current.forEach((f, i) => { if (f) f.scale.y = 1 + 0.18 * Math.sin(t * 11 + i * 3); });
+    flammen.current.forEach((f, i) => {
+      if (!f) return;
+      f.scale.y = 1 + 0.18 * Math.sin(t * 11 + i * 3);
+      if (PHYSIK_AKTIV) f.position.y = .05 + .4 * f.scale.y;
+    });
   });
   return (
     <group>
@@ -8005,7 +8066,7 @@ function Lagerstellen({ stellen, nacht, hoeheAn, ziel }: {
               <mesh ref={m => { flammen.current[i] = m; }} position={[0, 0.45, 0]}>
                 <coneGeometry args={[0.3, 0.8, 6]} /><meshBasicMaterial color="#ffa640" toneMapped={false} />
               </mesh>
-              <pointLight ref={p => { lichter.current[i] = p; }} position={[0, 1.2, 0]} color="#ff9a44" distance={22} decay={1.6} />
+              <pointLight ref={p => { lichter.current[i] = p; }} position={[0, 1.2, 0]} color="#ff9a44" distance={22} decay={PHYSIK_AKTIV ? 2 : 1.6} />
               {[[-3, 2], [3, -2]].map(([fx, fz], k) => (
                 <group key={k} position={[fx, hoeheAn(l.x + fx, l.z + fz) - y, fz]}>
                   <mesh position={[0, 0.9, 0]}><cylinderGeometry args={[0.04, 0.05, 1.8, 5]} /><meshStandardMaterial color="#3a2a1a" /></mesh>

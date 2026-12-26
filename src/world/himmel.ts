@@ -22,6 +22,8 @@
  * alles andere durchlässt. Sie hängt an der Kamera, hat also keine Ausdehnung im
  * Spielraum und keine Wechselwirkung mit Nebel oder Schatten.
  */
+import { WINDZEIT, WOLKENZUG } from './windfeld.js';
+import { PHYSIK_AKTIV } from '../engine/physik.js';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { HAUFENWOLKEN_AN, HOF_ZIELTREUE_AN } from './echt.js';
@@ -45,7 +47,7 @@ export interface HimmelWerte {
   sonne: string;
   /** Richtung zur Sonne (wird normiert). */
   sonnenstand: readonly [number, number, number];
-  /** Winkeliger Radius der Sonnenscheibe, grob in Grad. */
+  /** Verlaufskuppel: 1 − cos Außenradius, bei der Physikprobe die Helligkeit bei festem Winkel. */
   scheibe: number;
   /** Reichweite des Hofs. Kleiner Wert = weiter Hof. */
   hof: number;
@@ -142,7 +144,7 @@ void main() {
   // ein heller Saum im Gegenlicht.
   float bedeckt = 0.0;
   if (h > 0.0 && wolken > 0.0) {
-    vec2 uv = r.xz / (h + 0.12) * 0.75 + vec2(uZeit * 0.0035, uZeit * 0.0012);
+    vec2 uv = r.xz / (h + 0.12) * 0.75 ${WOLKENZUG};
     float n = himmelFbm(uv) + 0.25 * himmelFbm(uv * 3.1 + 7.0) - 0.125;
     float dichte = smoothstep(1.0 - wolken, 1.0 - wolken + 0.32, n);
     bedeckt = dichte * smoothstep(0.015, 0.16, h);
@@ -174,12 +176,12 @@ void main() {
 
   // Hof: weiter, weicher Abfall. Das ist der Teil, der die Stimmung macht. Durch Wolken gedämpft,
   // nicht ausgelöscht — der Hof ist Streulicht und leuchtet die Wolken mit aus.
-  farbe += sonnenfarbe * pow(d, hof) * 0.55 * (1.0 - bedeckt * 0.5);
+  farbe += sonnenfarbe * pow(d, hof)${PHYSIK_AKTIV ? ' * scheibe' : ''} * 0.55 * (1.0 - bedeckt * 0.5);
   // Scheibe: harte Kante mit schmalem Saum, hinter Wolken verdeckt.
-  farbe += sonnenfarbe * smoothstep(1.0 - scheibe, 1.0 - scheibe * 0.35, d) * 1.4 * (1.0 - bedeckt * 0.9);
+  farbe += sonnenfarbe * ${PHYSIK_AKTIV ? 'scheibe * smoothstep(0.999986, 0.999990, dot(r, s))' : 'smoothstep(1.0 - scheibe, 1.0 - scheibe * 0.35, d)'} * 1.4 * (1.0 - bedeckt * 0.9);
   // Gegenlicht: schwacher Aufheller gegenueber der Sonne, knapp ueber dem Horizont.
   float gegen = max(dot(r, -s), 0.0);
-  farbe += sonnenfarbe * pow(gegen, 8.0) * exp(-max(h, 0.0) * 6.0) * 0.10;
+  farbe += sonnenfarbe * pow(gegen, 8.0)${PHYSIK_AKTIV ? ' * scheibe' : ''} * exp(-max(h, 0.0) * 6.0) * 0.10;
 
   gl_FragColor = vec4(farbe, 1.0);
 
@@ -309,7 +311,7 @@ uniform float uWolkenanteil, uWolkendrehung;`)
   // Wolken ziehen: Zeit je Bild, ohne dass die Szene davon wissen muss.
   mesh.onBeforeRender = () => {
     const jetzt = performance.now();
-    material.uniforms.uZeit.value = jetzt / 1000;
+    material.uniforms.uZeit.value = PHYSIK_AKTIV ? WINDZEIT.value : jetzt / 1000;
     if (HOF_ZIELTREUE_AN) material.uniforms.uHofWolkenAnteil.value = THREE.MathUtils.smoothstep(jetzt - hofWolkenSeit, 0, 550);
     if (ortsfoto === 'klar') material.uniforms.uAlpenanteil.value = (mesh.userData.ortsfotoAnteil ?? 0)
       * THREE.MathUtils.smoothstep(jetzt - alpenhimmelSeit, 0, 650);

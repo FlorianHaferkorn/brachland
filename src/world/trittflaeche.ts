@@ -1,4 +1,5 @@
 /** Gemeinsame Trittfläche der Figuren: Terrain und tatsächlich gezeichnete Straßen-/Gehwegdreiecke. */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { BufferAttribute, BufferGeometry, type Matrix4 } from 'three';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 
@@ -22,7 +23,8 @@ export function indiziere(g: BufferGeometry, fachweite = 4) {
       }
     }
   }
-  return (x: number, z: number, h: number) => {
+  const lauf = PHYSIK_AKTIV ? g.getAttribute('wasserlauf') : undefined;
+  return (x: number, z: number, h: number, strom?: [number, number]) => {
     const fach = raster.get(Math.floor(x/fachweite))?.get(Math.floor(z/fachweite));
     if (!fach) return h;
     for (const i of fach) {
@@ -31,8 +33,15 @@ export function indiziere(g: BufferGeometry, fachweite = 4) {
       const det = bx*cz-bz*cx;
       if (Math.abs(det) < 1e-9) continue; // senkrechte Bordflanke
       const u = ((x-ax)*cz-(z-az)*cx)/det, v = (bx*(z-az)-bz*(x-ax))/det;
-      if (u >= -1e-7 && v >= -1e-7 && u+v <= 1.0000001)
-        h = Math.max(h, p.getY(a) + u*(p.getY(b)-p.getY(a)) + v*(p.getY(c)-p.getY(a)));
+      if (u >= -1e-7 && v >= -1e-7 && u+v <= 1.0000001) {
+        const y = p.getY(a) + u*(p.getY(b)-p.getY(a)) + v*(p.getY(c)-p.getY(a));
+        // Dieselbe Strömung wie im Shader. Nur das oberste Dreieck zählt.
+        if (strom && y > h) {
+          strom[0] = lauf ? (1-u-v)*lauf.getX(a) + u*lauf.getX(b) + v*lauf.getX(c) : 0;
+          strom[1] = lauf ? (1-u-v)*lauf.getY(a) + u*lauf.getY(b) + v*lauf.getY(c) : 0;
+        }
+        h = Math.max(h, y);
+      }
     }
     return h;
   };
@@ -48,7 +57,8 @@ export function baueWasserlot(wasser: readonly BufferGeometry[], grund: (x: numb
   const netze = wasser.map(g => indiziere(g));
   return (x: number, z: number, trittY?: number) => {
     let pegelY = -Infinity;
-    for (const netz of netze) pegelY = netz(x, z, pegelY);
+    const strom: [number, number] | undefined = PHYSIK_AKTIV ? [0, 0] : undefined;
+    for (const netz of netze) pegelY = netz(x, z, pegelY, strom);
     if (!Number.isFinite(pegelY)) return undefined;
     const bodenY = grund(x, z);
     if (!Number.isFinite(bodenY) || (trittY !== undefined && !Number.isFinite(trittY))) return undefined;
@@ -56,7 +66,7 @@ export function baueWasserlot(wasser: readonly BufferGeometry[], grund: (x: numb
     // Die Uferlinie bleibt der Schnitt des Geländes mit der Wasseroberfläche.
     const uferHoehe = bodenY - pegelY;
     return {
-      pegelY, bodenY, uferHoehe,
+      pegelY, bodenY, uferHoehe, ...(strom && { strom }),
       tiefe: Math.max(0, -uferHoehe),
       watTiefe: Math.max(0, pegelY - Math.max(bodenY, trittY ?? bodenY)),
     };

@@ -23,6 +23,7 @@
  * Realwert und Begründung der Abweichung (D398). Wer eine ändert, ändert sie dort, und
  * Spiel wie Messung ziehen mit; dieses Modul reicht sie nur unter den alten Namen weiter.
  */
+import { PHYSIK } from '../engine/physik.js';
 import BEWEGUNG_ROH from '../../content/bewegung.json';
 import type { Bewegung } from '../data/schema.js';
 
@@ -107,7 +108,7 @@ export function bremseUmkreisen(dx: number, dz: number, zumX: number, zumZ: numb
 }
 
 /** Schwerkraft in m/s² und Absprunggeschwindigkeit in m/s. */
-export const SCHWERKRAFT = 9.81;
+export const SCHWERKRAFT = PHYSIK.schwerkraft;
 export const ABSPRUNG = 5.4;
 
 /** Scheitelhöhe eines Sprungs in Metern: v² / 2g. */

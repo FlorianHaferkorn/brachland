@@ -1,4 +1,5 @@
 /** Netze des Torfstadels (D1430): Bretterwände mit Fugen, Tor, Legschindeldach, Torfsoden, Laterne, Torfboden mit Pfützen, Horste. */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
 import * as THREE from 'three';
 import type { Spurauflage } from '../spiel/fussspuren.js';
 import type { Hausmass } from './hausaufnahme.js';
@@ -31,7 +32,8 @@ export function klotz(n: Netzbau, e: readonly P3[], farbe: Ton | readonly Ton[],
 const GRAU = ton('#8f8b82'), BRAUN = ton('#6d5a45'), NASS = ton('#3c382f'), GRUEN = ton('#4c5136'), INNEN: Ton = [.006, .005, .004];
 export const DACH = { neigung: 10 * Math.PI / 180, trauf: 2.13, ortgang: .55, ueber: .48 };
 
-export interface Torfstadelnetze { holz: THREE.BufferGeometry; torf: THREE.BufferGeometry; eisen: THREE.BufferGeometry; glas: THREE.BufferGeometry; schatten: THREE.BufferGeometry;
+export const HAKENHOEHE = .205;
+export interface Torfstadelnetze { korb?: THREE.BufferGeometry; holz: THREE.BufferGeometry; torf: THREE.BufferGeometry; eisen: THREE.BufferGeometry; glas: THREE.BufferGeometry; schatten: THREE.BufferGeometry;
   /** Erst nach der Heilung zu sehen: frische Soden und eine neue Kerbe. */ frisch: THREE.BufferGeometry }
 
 export function baueTorfstadel(m: Pick<Hausmass, 'umriss'>, hoehe: Hoehe, saat = 1430): { netze: Torfstadelnetze; dach: Dachstelle[] } {
@@ -136,14 +138,16 @@ export function baueTorfstadel(m: Pick<Hausmass, 'umriss'>, hoehe: Hoehe, saat =
   const L = (x: number, y: number, z: number) => imRahmen(T, LATERNE.s + x, LATERNE.y + y, LATERNE.t + z), kreis = (y: number, rr: number) => Array.from({ length: 13 }, (_, i) => L(rr * Math.cos(i / 12 * 6.283), y, rr * Math.sin(i / 12 * 6.283)));
   klotz(holz, [[-.035, .24, -.32], [.035, .24, -.32], [.035, .31, -.32], [-.035, .31, -.32], [-.035, .24, .05], [.035, .24, .05], [.035, .31, .05], [-.035, .31, .05]].map(p => L(p[0], p[1], p[2])), mal(BRAUN, .9), 6);
   klotz(holz, [[-.03, .0, -.32], [.03, .0, -.32], [.03, .08, -.32], [-.03, .08, -.32], [-.03, .20, -.10], [.03, .20, -.10], [.03, .25, -.06], [-.03, .25, -.06]].map(p => L(p[0], p[1], p[2])), mal(BRAUN, .8), 7);
-  eisen.rohr([L(0, .24, 0), L(0, .205, 0)], .005, 5, stahl); eisen.rohr(Array.from({ length: 11 }, (_, i) => L(.075 * Math.cos(i / 10 * 3.1416), .115 + .09 * Math.sin(i / 10 * 3.1416), 0)), .003, 4, stahl);
-  eisen.rohr([L(0, -.17, 0), L(0, -.155, 0), L(0, -.11, 0), L(0, -.095, 0), L(0, -.075, 0)], [.070, .078, .076, .05, .042], 12, stahl, true);
-  eisen.rohr([L(0, .072, 0), L(0, .085, 0), L(0, .105, 0), L(0, .125, 0), L(0, .14, 0)], [.045, .062, .05, .028, .026], 12, stahl, true);
-  for (let i = 0; i < 4; i++) { const a = i * 1.571 + .5, X = Math.cos(a), Z = Math.sin(a); eisen.rohr([L(.068 * X, -.10, .068 * Z), L(.072 * X, 0, .072 * Z), L(.060 * X, .085, .060 * Z)], .0028, 4, stahl); }
-  for (const y of [-.03, .03]) eisen.rohr(kreis(y, .071), .0022, 4, stahl);
+  eisen.rohr([L(0, .24, 0), L(0, HAKENHOEHE, 0)], .005, 5, stahl);
+  const korb = PHYSIK_AKTIV ? new Netzbau() : eisen;
+  korb.rohr(Array.from({ length: 11 }, (_, i) => L(.075 * Math.cos(i / 10 * 3.1416), .115 + .09 * Math.sin(i / 10 * 3.1416), 0)), .003, 4, stahl);
+  korb.rohr([L(0, -.17, 0), L(0, -.155, 0), L(0, -.11, 0), L(0, -.095, 0), L(0, -.075, 0)], [.070, .078, .076, .05, .042], 12, stahl, true);
+  korb.rohr([L(0, .072, 0), L(0, .085, 0), L(0, .105, 0), L(0, .125, 0), L(0, .14, 0)], [.045, .062, .05, .028, .026], 12, stahl, true);
+  for (let i = 0; i < 4; i++) { const a = i * 1.571 + .5, X = Math.cos(a), Z = Math.sin(a); korb.rohr([L(.068 * X, -.10, .068 * Z), L(.072 * X, 0, .072 * Z), L(.060 * X, .085, .060 * Z)], .0028, 4, stahl); }
+  for (const y of [-.03, .03]) korb.rohr(kreis(y, .071), .0022, 4, stahl);
   glas.rohr([L(0, -.075, 0), L(0, -.04, 0), L(0, 0, 0), L(0, .04, 0), L(0, .075, 0)], [.040, .052, .056, .050, .038], 12, (_i, k) => [k, 0, 0]);
 
-  return { netze: { holz: holz.geometrie(['moos', 1]), torf: torf.geometrie(['moos', 1]), eisen: eisen.geometrie(), glas: glas.geometrie(), schatten: schatten.geometrie(), frisch: frisch.geometrie(['moos', 1]) }, dach };
+  return { netze: { ...(korb !== eisen && { korb: korb.geometrie() }), holz: holz.geometrie(['moos', 1]), torf: torf.geometrie(['moos', 1]), eisen: eisen.geometrie(), glas: glas.geometrie(), schatten: schatten.geometrie(), frisch: frisch.geometrie(['moos', 1]) }, dach };
 }
 
 /** Woran man sieht, dass hier jemand arbeitet (D1435): Bank, Stecheisen, Schaufel, Kerben je Fuhre und frisch gestochener Torf. */

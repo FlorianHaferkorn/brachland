@@ -1,4 +1,6 @@
 /** D747: Nesselherde und Blattkraut an verlassenen Höfen. Gezeichnet wird nur, was im Bild steht. */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { WIND_INSTANZ, mitWindfeld } from '../world/windfeld.js';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
@@ -15,14 +17,16 @@ export function krautMaterial(basis: THREE.MeshStandardMaterial, zeit: { value: 
   const m = basis.clone();
   m.side = THREE.DoubleSide; m.transparent = false; m.depthWrite = true; m.alphaTest = .5;
   m.onBeforeCompile = sh => {
+    mitWindfeld(sh);
     sh.uniforms.uZeit = zeit;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uZeit;')
       .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
 #ifdef USE_INSTANCING
   // Der Stängel biegt sich quadratisch mit der Höhe; der Fuss steht fest.
-  vec3 fuss = instanceMatrix[3].xyz;
+  ${PHYSIK_AKTIV ? `${WIND_INSTANZ}
+  transformed += windLokal * (.035 * transformed.y * transformed.y);` : `vec3 fuss = instanceMatrix[3].xyz;
   float boe = sin(uZeit * 1.7 + dot(fuss.xz, vec2(.31, .23))) + .4 * sin(uZeit * 4.1 + dot(fuss.xz, vec2(1.7, 2.3)));
-  transformed.xz += .035 * boe * transformed.y * transformed.y;
+  transformed.xz += .035 * boe * transformed.y * transformed.y;`}
 #endif`);
     sh.fragmentShader = mitDurchlicht(sh.fragmentShader);
   };

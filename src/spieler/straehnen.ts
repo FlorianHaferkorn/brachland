@@ -6,6 +6,8 @@
  * Datei (little endian): u32 Strähnen, u32 Punkte, f32×3 Ursprung, f32 Kantenlänge; je Strähne u8 Punktzahl, u8 Halbmesser in µm,
  * u8×3 Helligkeit (Wurzel), u8 Helligkeit am Ende in Prozent des Anfangs (0 = gleich); danach je Punkt u16×3 Ort; danach je Ecke des Haarnetzes u8 verbleibende Deckung der Karte; bei gewelltem Haar (D1235) danach je Ecke i8×3 Versatz in Zwanzigstelmillimetern, und mit eigener Farbkarte (D1236) je Ecke u8×3 Farbfaktor in Prozent, der Versatz dann in Zehntelmillimetern (D1237). Die Reihenfolge ist gemischt, ein Anfangsstück ist eine Stichprobe.
  */
+import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
+import { WIND_GLSL, mitWindfeld } from '../world/windfeld.js';
 import * as THREE from 'three';
 import { MITTE } from './haarmitte.js';
 
@@ -33,6 +35,7 @@ export function baueStraehnen(roh: ArrayBuffer, hals = 0, tief = 0): THREE.Buffe
   const kopf = new Uint8Array(roh, 24, zahl * 6), ort = 24 + zahl * 6;
   if (roh.byteLength < ort + punkte * 6) throw new Error('Strähnendatei: Länge passt nicht');
   const pos = new Float32Array(punkte * 6), nor = new Int8Array(punkte * 8), strich = new Int8Array(punkte * 8), farbe = new Uint8Array(punkte * 8);
+  const frei = PHYSIK_AKTIV ? new Uint8Array(punkte * 2) : null;
   const P = new Float32Array(punkte * 3); for (let i = 0; i < punkte * 3; i++) P[i] = ur[i % 3]! + v.getUint16(ort + 2 * i, true) * mass;
   let k = 0;
   for (let s = 0; s < zahl; s++) {
@@ -46,6 +49,7 @@ export function baueStraehnen(roh: ArrayBuffer, hals = 0, tief = 0): THREE.Buffe
       for (let q = 0; q < 2; q++) {
         const e = 2 * k + q, f = 4 * e;
         pos[3 * e] = P[o]!; pos[3 * e + 1] = P[o + 1]!; pos[3 * e + 2] = P[o + 2]!;
+        if (frei) frei[e] = Math.round(255 * u * u);
         nor[f] = nx * nl; nor[f + 1] = ny * nl; nor[f + 2] = nz * nl;
         strich[f] = tx * tl; strich[f + 1] = ty * tl; strich[f + 2] = tz * tl; strich[f + 3] = q ? 127 : -127;
         for (let c = 0; c < 3; c++) farbe[f + c] = Math.min(255, kopf[6 * s + 2 + c]! * hell); farbe[f + 3] = r * spitz;
@@ -54,6 +58,7 @@ export function baueStraehnen(roh: ArrayBuffer, hals = 0, tief = 0): THREE.Buffe
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+  if (frei) g.setAttribute('_frei', new THREE.BufferAttribute(frei, 1, true));
   g.setAttribute('_strich', new THREE.BufferAttribute(strich, 4, true)); g.setAttribute('_haar', new THREE.BufferAttribute(farbe, 4, true));
   // D1345: dieselben Strähnen mehrfach im Index, je Stufe mit weniger Punkten, der Reihe nach hintereinander.
   const index: number[] = [], stufen: Strangstufe[] = [];
@@ -81,12 +86,19 @@ export function strichMaterial(glanz: string, gelenkig = false): THREE.MeshStand
   m.customProgramCacheKey = () => gelenkig ? 'brachland-wimpern-v1' : 'brachland-haar-straehnen-v1';
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, m.userData.werte);
+    const weht = PHYSIK_AKTIV && !gelenkig; // Wimpern bleiben am Lid.
+    if (weht) {
+      mitWindfeld(sh);
+      sh.vertexShader = 'attribute float _frei;\n' + sh.vertexShader;
+    }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 _strich; attribute vec4 _haar; uniform float uHoehe, uBreite;
         varying vec3 vHaarStrich, vHaarTon; varying vec2 vHaarQuer;`)
       .replace('#include <project_vertex>', `
         vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.);
+        ${weht ? `vec2 auslenkung = ${WIND_GLSL} * (windlast((modelMatrix * vec4(transformed, 1.)).xz) * _frei * ${PHYSIK.wind.haarspitze.toFixed(7)});
+        mvPosition.xyz += mat3(viewMatrix) * vec3(auslenkung.x, 0., auslenkung.y);` : ''}
         vec3 strichSicht = normalize((modelViewMatrix * ${gelenkig ? 'skinMatrix * ' : ''}vec4(_strich.xyz, 0.)).xyz);
         {
           float punkt = -mvPosition.z * 2. / (projectionMatrix[1][1] * uHoehe), halb = _haar.a * 255e-6 * uBreite;

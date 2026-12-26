@@ -10,6 +10,8 @@ const UEBERHANG = 12;
 
 export interface WehrwasserMessung {
   pegelY?: number;
+  /** Horizontale Komponenten in m/s am Ort des Lots, nur mit physik=1. */
+  strom?: readonly [number, number];
   tiefe: number;
   watTiefe: number;
 }
@@ -96,8 +98,8 @@ function kachellot(feld: HoehenFeld, erforderlich: ReadonlySet<string>) {
 
       if (!treffer) return Number.isFinite(boden(x, z)) ? TROCKEN : undefined;
       if (treffer.tiefe === 0) return TROCKEN;
-      const { pegelY, tiefe, watTiefe } = treffer;
-      return { pegelY, tiefe, watTiefe };
+      const { pegelY, tiefe, watTiefe, strom } = treffer;
+      return strom ? { pegelY, tiefe, watTiefe, strom } : { pegelY, tiefe, watTiefe };
     },
   };
 }
