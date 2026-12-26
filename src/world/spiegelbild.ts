@@ -13,7 +13,6 @@
  * Stufe „Ultra“). Wasserflächen selbst werden für den Pass ausgeblendet (`userData.istWasser`).
  */
 import * as THREE from 'three';
-import { Flutaufnahme, Spiegelholz, type flutversuche } from './flutspiegel.js';
 import { SKALA } from './hochskalierung.js';
 import { empfangsprofil, type Hangprofil } from './hangsicht.js';
 import { zeichneKronensicht } from './laubkarten.js';
@@ -56,8 +55,7 @@ const STANDARD_SPIEGEL = { hoehenband: 0.6, normalenversatz: 0.03 };
 
 export interface Spiegelflaeche { x: number; z: number; hoehe: number; radius: number;
   /** D1367: Trübes, bewegtes Wasser braucht kein scharfes Spiegelbild. 2 = halbe Kantenlänge; ohne Angabe volle Auflösung (D281). */
-  teiler?: number;
-  flut?: ReturnType<typeof flutversuche> }
+  teiler?: number }
 const flaechen = new Set<Spiegelflaeche>();
 
 /** Ein Stillgewässer anmelden; gibt die Abmeldung zurück. */
@@ -409,16 +407,6 @@ export class SpiegelEmpfaenger {
     rahmen.set(x,y,Math.max(0,rechts-x),Math.max(0,oben-y));
   }
 
-  /** D1470: Für das Folgebild muss auch die Reserve zwischen den Diagonalen
-   * und den Ecken des gezeichneten Rechtecks vollständig vorliegen. */
-  mitReserve(f: THREE.Vector4, breite: number, hoehe: number): void {
-    this.rand = Infinity;
-    // Setzung: drei Prozent je Rand für kleine Schwenks.
-    const dx = Math.ceil(.03 * breite), dy = Math.ceil(.03 * hoehe);
-    const x = Math.max(0, f.x - dx), y = Math.max(0, f.y - dy);
-    f.set(x, y, Math.min(breite, f.x + f.z + dx) - x, Math.min(hoehe, f.y + f.w + dy) - y);
-  }
-
   /** Verengt den Stumpf auf das Fenster. Seine NDC gehören zum gleich großen Viewport. */
   halmsicht(kamera: THREE.Camera, breite: number, hoehe: number, f: THREE.Vector4, projektion?: THREE.Matrix4): THREE.Frustum {
     const sx = breite / f.z, sy = hoehe / f.w;
@@ -438,9 +426,6 @@ export class Spiegelbild {
   private starreFelder: THREE.Mesh[] = [];
   private teilpruefung: THREE.Mesh[] = [];
   private verborgen: THREE.Mesh[] = [];
-  private aufnahme?: Flutaufnahme;
-  private vorlage?: Spiegelflaeche;
-  private readonly holz: Spiegelholz[] = [];
   private readonly gemeinsam: boolean;
   private readonly empfaenger = new SpiegelEmpfaenger();
   private bild = 0;
@@ -463,8 +448,6 @@ export class Spiegelbild {
   /** Vor dem Hauptbild aufrufen. */
   aktualisiere(gl: THREE.WebGLRenderer, szene: THREE.Scene, kamera: THREE.PerspectiveCamera): void {
     gespiegelt.delete(szene);
-    const vorlage = this.vorlage;
-    this.vorlage = undefined; // Auch ein ausgelassener oder abgebrochener Pass verbraucht die Vorlage.
     const k = kamera.position;
     let beste: Spiegelflaeche | null = null, bestAbstand = Infinity;
     for (const f of flaechen) {
@@ -473,15 +456,14 @@ export class Spiegelbild {
       if (d < REICHWEITE && d < bestAbstand) { bestAbstand = d; beste = f; }
     }
     if (!beste) { SPIEGELBILD.an.value = 0; return; }
-    const h = beste.hoehe, flut = beste.flut;
+    const h = beste.hoehe;
     if (this.bild++ === 0) console.info(`[spiegel] Ebene ${h.toFixed(2)} m bei ${beste.x.toFixed(0)}/${beste.z.toFixed(0)}, ${flaechen.size} Flächen`);
 
     // D281 hält das Spiegelziel in voller Auflösung.
     gl.getDrawingBufferSize(this.groesse);
     // D721: „volle Auflösung“ heisst die der Szene, die das Spiegelbild liest.
     const fein = SKALA / (beste.teiler ?? 1), b = Math.max(2, Math.round(this.groesse.x * fein)), hh = Math.max(2, Math.round(this.groesse.y * fein));
-    const neueGroesse = this.ziel.width !== b || this.ziel.height !== hh;
-    if (neueGroesse) this.ziel.setSize(b, hh);
+    if (this.ziel.width !== b || this.ziel.height !== hh) this.ziel.setSize(b, hh);
 
     // Gespiegelte Kamera an der Ebene y = h (nach three.js `Reflector`).
     const r = this.kamera;
@@ -502,13 +484,10 @@ export class Spiegelbild {
 
     const profil = this.wehr ? WEHR_SPIEGEL : STANDARD_SPIEGEL;
     // Differenz zweier Einheitsnormalen kann pro Komponente bis zu zwei betragen.
-    // Auch im normalen Spiel nutzt das Flutband die Differenz der Normalen
-    // (bandmaterial.ts). Die Reserve für das Folgebild muss beide Extreme abdecken.
-    const versatz = flut?.takt ? 2 * WEHR_SPIEGEL.normalenversatz : profil.normalenversatz * (this.wehr ? 2 : 1);
+    const versatz = profil.normalenversatz * (this.wehr ? 2 : 1);
     this.ausschnitt.berechne(kamera, SPIEGELBILD.matrix.value, h, b, hh, this.ziel.scissor, profil.hoehenband, versatz);
     if (!this.ziel.scissor.z || !this.ziel.scissor.w) { SPIEGELBILD.an.value = 0; return; }
     this.wasser.length = this.empfang.length = this.starreFelder.length = this.teilpruefung.length = this.verborgen.length = 0;
-    this.holz.length = 0;
     let brauchtVolleGeometrie = gl.shadowMap.needsUpdate;
     const pruefe = (o: THREE.Object3D) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -524,34 +503,15 @@ export class Spiegelbild {
         if (!brauchtVolleGeometrie) brauchtVolleGeometrie = Array.isArray(m)
           ? m.some(x => x.transmission > 0) : m.transmission > 0;
         if (this.feldSicht && o.userData.starreSpiegelfelder) this.starreFelder.push(o);
-        if (flut?.holz && o instanceof THREE.InstancedMesh) {
-          const satz = Spiegelholz.amNetz.get(o);
-          if (satz) this.holz.push(satz);
-        }
-        if ((o.frustumCulled || flut?.gras) && (o.geometry.hasAttribute('aZelle') || o.geometry.hasAttribute('aFenster')))
+        if (o.frustumCulled && (o.geometry.hasAttribute('aZelle') || o.geometry.hasAttribute('aFenster')))
           this.teilpruefung.push(o);
       }
     };
     if (this.gemeinsam) sucheEmpfaenger(szene, pruefe);
     else szene.traverseVisible(pruefe);
-    const hang = this.wehr ? empfangsprofil(szene) : undefined;
-    const takt = flut?.takt && !brauchtVolleGeometrie;
-    if (takt && vorlage === beste && !neueGroesse && this.aufnahme?.passt(szene, kamera, h)) {
-      // Der Wassershader projiziert die heutigen Weltpunkte mit der alten Matrix.
-      // Auch Wellen und beide Filtertexel müssen im zuletzt gezeichneten Fenster liegen.
-      const probe = this.q;
-      this.ausschnitt.berechne(kamera, this.aufnahme.matrix, h, b, hh, probe, profil.hoehenband, versatz);
-      this.empfaenger.begrenze(kamera, this.aufnahme.matrix, h, b, hh, this.empfang, probe, profil.hoehenband, versatz, hang);
-      if (this.aufnahme.deckt(probe)) {
-        SPIEGELBILD.matrix.value.copy(this.aufnahme.matrix);
-        SPIEGELBILD.hoehe.value = h;
-        SPIEGELBILD.an.value = 1;
-        return;
-      }
-    }
-    this.empfaenger.begrenze(kamera, SPIEGELBILD.matrix.value, h, b, hh, this.empfang, this.ziel.scissor, profil.hoehenband, versatz, hang);
+    this.empfaenger.begrenze(kamera, SPIEGELBILD.matrix.value, h, b, hh, this.empfang, this.ziel.scissor, profil.hoehenband, versatz,
+      this.wehr ? empfangsprofil(szene) : undefined);
     if (!this.ziel.scissor.z || !this.ziel.scissor.w) { SPIEGELBILD.an.value = 0; return; }
-    if (takt) this.empfaenger.mitReserve(this.ziel.scissor, b, hh);
     this.ziel.scissorTest = this.ziel.scissor.z < b || this.ziel.scissor.w < hh;
 
     // Schräge Clip-Ebene: nur, was über dem Spiegel liegt.
@@ -567,21 +527,10 @@ export class Spiegelbild {
       ? this.empfaenger.halmsicht(r, b, hh, this.ziel.scissor, this.teilViewport ? this.teilProjektion : undefined)
       : undefined;
     const teilViewport = sicht && this.teilViewport;
-    // D1471: Nur die Halmraster auslassen. Seggen und Schilf bleiben am Ufer.
-    const ohneGras = flut?.gras && !brauchtVolleGeometrie;
-    if (ohneGras) this.verborgen.push(...this.teilpruefung);
-    else if (sicht) {
+    if (sicht) {
       for (const teil of this.teilpruefung) {
         teil.updateWorldMatrix(true,false);
         if (!teil.intersectsFrustum(sicht)) this.verborgen.push(teil);
-      }
-    }
-    if (brauchtVolleGeometrie) this.holz.length = 0;
-    if (this.holz.length) {
-      const holzsicht = sicht ?? this.empfaenger.halmsicht(r, b, hh, this.ziel.scissor);
-      for (const satz of this.holz) {
-        satz.begrenze(holzsicht);
-        this.verborgen.push(satz.bestand);
       }
     }
     const vorher = gl.getRenderTarget(), seite = gl.getActiveCubeFace(), mip = gl.getActiveMipmapLevel();
@@ -589,8 +538,6 @@ export class Spiegelbild {
     try {
       for (const o of this.wasser) o.visible = false;
       for (const o of this.verborgen) o.visible = false;
-      for (const satz of this.holz) satz.auswahl.visible = satz.auswahl.count > 0;
-      if (flut?.laub && !brauchtVolleGeometrie) r.userData.flutlaub = true;
       gl.shadowMap.autoUpdate = false;
       if (teilViewport) {
         // Darstellungsfenster und Projektion gemeinsam beschneiden. Die Auflösung
@@ -617,8 +564,6 @@ export class Spiegelbild {
         kontext.invalidateFramebuffer(kontext.FRAMEBUFFER,[kontext.DEPTH_ATTACHMENT]);
       }
     } finally {
-      for (const satz of this.holz) satz.auswahl.visible = false;
-      if (flut?.laub) delete r.userData.flutlaub;
       delete r.userData.laubSpiegelsicht;
       for (const netz of this.starreFelder) delete netz.userData.spiegelfeldSicht;
       if (sicht) for (const teil of this.teilpruefung)
@@ -635,11 +580,6 @@ export class Spiegelbild {
       for (const o of this.verborgen) o.visible = true;
     }
 
-    if (takt) {
-      this.aufnahme ??= new Flutaufnahme();
-      this.aufnahme.merke(szene, kamera, h, SPIEGELBILD.matrix.value, this.ziel.scissor);
-      this.vorlage = beste;
-    }
     // Die nächste Spiegelung nutzt die letzte vollständige Sonnenkarte.
     if (sicht) SPIEGELSICHT.copy(sicht);
     else SPIEGELSICHT.setFromProjectionMatrix(this.volleProjektion.multiplyMatrices(r.projectionMatrix,r.matrixWorldInverse),

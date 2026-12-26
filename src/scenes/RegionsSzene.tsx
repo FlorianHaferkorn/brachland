@@ -1951,7 +1951,6 @@ function Props({ props, hofBaum = false, milbingerBaum = false, wind, farnWind, 
 
 /** Ab so vielen Pflanzen im Bündel spart das Kürzen mehr, als die Prüfung kostet. */
 const INSTANZSICHT_AB = 24;
-const FERNUMRISS_AN = ORTSPARAMETER.get('fernumriss') === '1';
 
 /**
  * Alle Attrappen **einer Art** in einem einzigen Aufruf.
@@ -1987,7 +1986,7 @@ const FERNUMRISS_AN = ORTSPARAMETER.get('fernumriss') === '1';
  * Kommentar als teuer beschreibt.
  */
 const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zellCulling, hofBaum = false, milbingerBaum = false, hofStrauch = false, hofSchatten = false, band = false }: { art: PropArt; variante: number; instanzen: PropInstanz[]; zellCulling: boolean; hofBaum?: boolean; milbingerBaum?: boolean; hofStrauch?: boolean; hofSchatten?: boolean; band?: boolean }) {
-  // D367: Die Fernstufe der Blender-Bäume ist ein Impostor desselben Nahbaums (acht gebackene Ansichten, regulär zwei
+  // D367: Die Fernstufe der Blender-Bäume ist ein Impostor desselben Nahbaums (acht gebackene Ansichten, zwei
   // Dreiecke je Baum) statt der dezimierten Krone; ohne Registereintrag bleibt die Attrappe.
   const eigen = art === 'nadelbaum' ? 'fichte' : art === 'laubbaum' ? 'buche' : null;
   const blender = eigen ? blenderBaum(eigen, variante, 'fern') : null;
@@ -1997,10 +1996,10 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     if (hofStrauch) return hofStrauchGeometrie(variante, VARIANTEN.busch[variante]?.hoehe ?? 1.2);
     if (art === 'busch') return landschaftsStrauchGeometrie(variante, 'fern');
     if (!rahmen) return attrappeGeometrie(art, variante);
-    return impostorGeometrie(rahmen, form, FERNUMRISS_AN);
+    return impostorGeometrie(rahmen, form);
   }, [art, rahmen, form, hofStrauch, variante]);
   useEffect(() => () => { if (rahmen) geo.dispose(); }, [geo, rahmen]);
-  const impMaterial = useMemo(() => blender && rahmen ? impostorMaterial(blender.datei, rahmen, BAUM_UEBERBLEND, form, FERNUMRISS_AN) : null, [blender, rahmen, form]);
+  const impMaterial = useMemo(() => blender && rahmen ? impostorMaterial(blender.datei, rahmen, BAUM_UEBERBLEND, form) : null, [blender, rahmen, form]);
   const strauchMaterial = useMemo(() => art === 'busch' ? hofStrauchMaterial(variante) : null, [art, variante]);
   const ref = useRef<THREE.InstancedMesh>(null);
   const [kapazitaet, setKapazitaet] = useState(() => Math.ceil(instanzen.length * 1.4) + 64);
@@ -2065,7 +2064,7 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     if (zellCulling || hofStrauch) m.computeBoundingSphere();
     if (HANGSICHT && zellCulling && leichterStrauch) begrenzeStraeucher(m);
     if (HOF_BILDFLUSS_AN && anfang && m.count > 0 && !ezErsetzt) m.visible = true;
-    // Ein Fernbaum hat nur zwei bis sechs Dreiecke, dort lohnt das Umpacken nicht.
+    // Ein Fernbaum hat nur zwei Dreiecke, dort lohnt das Umpacken nicht.
     if (INSTANZSICHT_AN && !blender && !(HANGSICHT && zellCulling) && m.count >= INSTANZSICHT_AB) return sichteInstanzen(m);
   }, [instanzen, kapazitaet, zellCulling, hofBaum, hofStrauch, rahmen, geo, band, art]);
 
