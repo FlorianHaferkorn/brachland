@@ -210,7 +210,7 @@ async function aufbauen(zuflucht = ort, anfang = quelle) {
   const location = new URL('https://brachland.test/?region=oental');
   const seitennavigation = Wiederaufnahme.neueSeitennavigation(() => {});
   seitennavigation.uebernimmDokument(sessionStorage, 'quelle');
-  const kampfwelt = welt();
+  const kampfwelt = welt(), lebensvorrat = { current: 1 };
   let sichtbar: AppSicht | undefined;
 
   const AppProbe = runInNewContext(`(function() { ${beschriebeneAufrufer} })()`, {
@@ -232,7 +232,7 @@ async function aufbauen(zuflucht = ort, anfang = quelle) {
     history: { state: null as unknown, replaceState(stand: unknown) { this.state = stand; } },
     livePosition: { x: 141, z: 87 }, grundstand: start.stand, platz: 1, aktiverPlatz: () => 1,
     spielplatz: { hatLesbareWahl: () => true, schreibe: (auftrag: (platz: 1) => Promise<unknown>) => auftrag(1) }, platzbasis: new Map(), fremderStand: () => false,
-    AKTIVE_REGION: quelle.region, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, MESSADRESSE: false, ZUFLUCHT_PROBE: undefined,
+    AKTIVE_REGION: quelle.region, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat, ausStand, mitVorrat, VOLL, sturz, MESSADRESSE: false, ZUFLUCHT_PROBE: undefined,
     ORTE: new Map([[zuflucht.id, zuflucht]]), aufwachpunkt, GEGENSTAENDE: new Map(), lagerOffen: () => true,
     kampfwelt, zeige: (sicht: AppSicht) => { sichtbar = sicht; },
   }) as () => null;
@@ -251,7 +251,7 @@ async function aufbauen(zuflucht = ort, anfang = quelle) {
   const wurzel = createRoot(container as unknown as Element);
   await act(() => wurzel.render(createElement(StrictMode, null, createElement(AppProbe))));
   return {
-    kampfwelt, location, schreiben, sperren,
+    kampfwelt, lebensvorrat, location, schreiben, sperren,
     sicht() { ok(sichtbar); return sichtbar; },
     fassungen() { return [satz.get(schluessel(1, 'aktuell')), satz.get(schluessel(1, 'rast'))]; },
     async laden() {
@@ -398,6 +398,20 @@ test('Eine Umweltniederlage direkt nach regulärer Niederlage speichert die loka
     }
   }
   strictEqual(await speichereNiederlage(true), await speichereNiederlage(false), 'Der Folgeimpuls darf keinen weiteren Schreibauftrag verursachen');
+});
+
+test('D1365: Eine Niederlage ohne Zuflucht lässt die Figur stehen, aber nicht mit 0 Leben', async t => {
+  const app = await aufbauen({ ...saal, id: '' });
+  t.after(() => app.ende());
+  await act(() => { strictEqual(app.sicht().starteWeltkampf(daten), true); });
+  app.kampfwelt.spielerin.phase = 'gefallen';
+  app.lebensvorrat.current = 0;
+  const bericht = kampfbericht(app.kampfwelt, daten.aufstellung);
+  await act(() => { app.sicht().ende?.(false, bericht); });
+  strictEqual(app.lebensvorrat.current, VOLL);
+  strictEqual(app.sicht().weltKampf, null);
+  strictEqual(app.location.search, '?region=oental');
+  ok(app.sicht().hinweis?.includes('Zurückgeschlagen'));
 });
 
 const tier = { id: 'spuerfuchs:qa:1', kreatur: 'spuerfuchs' };

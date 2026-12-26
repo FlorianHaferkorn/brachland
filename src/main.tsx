@@ -1072,7 +1072,8 @@ function App() {
     const zid = standRef.current?.letzteZuflucht ?? ZUFLUCHT_PROBE;
     const z = zid ? ORTE.get(zid) : undefined;
     const wd = weltRef.current;
-    if (z?.art !== 'zuflucht' || !wd) return false;
+    // D1365: Ohne Zuflucht bleibt die Figur, wo sie ist. Wie beim Laden (`ausStand`) heisst leer dann voll, sonst stünde sie mit 0 Leben da.
+    if (z?.art !== 'zuflucht' || !wd) { lebensvorrat.current = ausStand(lebensvorrat.current); return false; }
     if (z.region !== AKTIVE_REGION) {
       if (MESSADRESSE || standRef.current?.region !== AKTIVE_REGION) return false;
       if (aufwachSperre.current) return true;

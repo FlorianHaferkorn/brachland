@@ -1,5 +1,5 @@
 /**
- * BRACHLAND — Staubecken des Flussvaters (D1028, `?staubecken=1`, Vorgabe aus)
+ * BRACHLAND — Staubecken des Flussvaters (D1028, Vorgabe seit D1365, `?staubecken=0` zeigt den alten Bach)
  *
  * Flo, 23.12.2026: „Aber das gewässer für den flussvater ist zu klein.“ Der Südarm ist am Lager vier Meter breit und
  * 0,85 m tief, der Wels knapp neun Meter lang. Zwischen den beiden Armen liegt eine Senke. Der Flussvater ist selbst der

@@ -92,7 +92,7 @@ export interface HoehenFeld {
   /** `folge` (D1081) liefert feinere Teilstücke für ein Bandstück; leer heißt verrohrt. */
   bachbett?: ReturnType<typeof baueBachbett> & { folge?(ax: number, az: number, bx: number, bz: number): Bachstueck[] | undefined };
   wehrbett?: Omit<NonNullable<ReturnType<typeof baueWehrbett>>, 'profil'> & { profil(x: number, z: number): Wehrprofil | undefined };
-  /** D1028 (`?staubecken=1`): gestautes Becken zwischen den Bacharmen; `hoehe`, `wasserTiefe`, `nass` und `wehrbett` enthalten es schon. */
+  /** D1028 (`?staubecken=0` schaltet es aus): gestautes Becken zwischen den Bacharmen; `hoehe`, `wasserTiefe`, `nass` und `wehrbett` enthalten es schon. */
   staubecken?: Staubecken & { /** Das Feld ohne Becken, wie es beim Einhängen stand. */ ohne: HoehenFeld };
   uferVersatz?: (x: number, z: number) => number;
   /** D740: Bauplätze, die `hoehe` schon enthält — liefert dem Hausbau die Fussbodenhöhe. */
