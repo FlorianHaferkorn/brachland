@@ -39,6 +39,7 @@ node tools/mess/messbild.mjs .cache/bilder/hof708-pruefung '189,231,-94' '&hofba
 - Es **überträgt** eine fertige, von Flo freigegebene Blender-Szene ins Spiel und **misst** den Abstand. Es baut
   kein Zielbild. Ein Zielbild ist Gestaltung über mehrere Runden mit Flo (Felsmulde: fünf Runden, D372–D442) und
   bleibt bei einem starken Modell.
+- Ob der Ort als Ort trägt (Blick, Spuren, Gefühl, Wiederkommen), klären die [zehn Fragen](ORTSFRAGEN.md) **vor** dem Zielbild und noch einmal vor der Abgabe an Flo (D1460). Dieses Verfahren stellt sie nicht.
 - Es macht den Look nicht „fertig“. Die Felsmulde besteht die sieben Bildkennzahlen seit D480. A-46 bleibt für die Abnahme in Bewegung offen. Das Verfahren stellt das fest und gibt es zurück; es behebt es nicht.
 - Die Abnahme des Looks ist und bleibt Flo am M1, in Bewegung (ADR-0005). Messwerte aus einem Standbild sind eine
   Vorprüfung, keine Look-Aussage.

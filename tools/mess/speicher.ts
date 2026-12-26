@@ -160,7 +160,7 @@ async function lauf(fall: string, namen: Map<string, string>) {
     } catch { /* Seite wechselt gerade */ } finally { misst = false; }
   }, 1000);
   await seite.goto(`${server.ursprung}/?region=${f.region}${f.adresse}${w.zusatz}`, { waitUntil: 'domcontentloaded' });
-  try { await seite.waitForSelector('.weltanzeige [role=meter]', { timeout: 400_000 }); }
+  try { await seite.waitForSelector('[aria-label="Zustand der Spielfigur"] [role=meter]', { state: 'attached', timeout: 400_000 }); }
   catch (e) { mkdirSync('.cache/speicher', { recursive: true }); await seite.screenshot({ path: `.cache/speicher/${fall}-abbruch.png`, timeout: 0 }); throw e; }
   melde('geladen');
   const ergebnis: unknown[] = [];
