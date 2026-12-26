@@ -319,6 +319,8 @@ export function baueGebaeude(
   bewohnt: readonly (readonly [number, number])[] = [],
   referenz?: HausReferenz | readonly HausReferenz[],
   moor = false,
+  /** Optional für die Prüfung der fertigen Kachel, eine Startecke pro Haus vor der LoD2-Aufteilung. */
+  hausanfaenge?: number[],
 ): THREE.BufferGeometry | null {
   const [sued, west, nord, ost] = welt.bbox;
   const positionen: number[] = [];
@@ -533,7 +535,7 @@ export function baueGebaeude(
     if (positionen.length > ab) AUFNAHME.laeuft?.zugaenge?.push({ ab: ab/3, bis: positionen.length/3, art });
   };
   // Je Laibung eine gemeinsame Fassadenebene. Von innen ist auch die Wand selbst unsichtbar.
-  const laibungen = HAUSZUGANG_AN ? [] as { ab: number; bis: number; nx: number; nz: number; d: number }[] : null;
+  const laibungen: { ab: number; bis: number; nx: number; nz: number; d: number }[] = [];
   const feinteile: number[] = [];
   /** Ein Dreieck mit Farbe. */
   const tri = (
@@ -670,6 +672,7 @@ export function baueGebaeude(
   function* hausKoerper(): Generator<{ haus: Haus; amtlich?: LoD2Koerper;
     hausverfall?: ReturnType<typeof milbingerHausverfall>; hauptkoerper?: boolean }> {
     for (const haus of auswahl) {
+      hausanfaenge?.push(positionen.length / 3);
       if (schieberhausKoerper(haus.punkte)) {
         yield { haus };
         continue;
@@ -1933,7 +1936,7 @@ export function baueGebaeude(
         quadNach(P(a,y0,vorne),P(a,y0,hinten),P(a,y1,hinten),P(a,y1,vorne),ton,[-dx,0,-dz]);
         quadNach(P(-a,y0,vorne),P(-a,y0,hinten),P(a,y0,hinten),P(a,y0,vorne),ton,[0,1,0]);
         quadNach(P(-a,y1,hinten),P(-a,y1,vorne),P(a,y1,vorne),P(a,y1,hinten),ton,[0,-1,0]);
-        laibungen?.push({ ab, bis: positionen.length, nx: wx, nz: wz, d: wx*x + wz*z });
+        laibungen.push({ ab, bis: positionen.length, nx: wx, nz: wz, d: wx*x + wz*z });
       };
 
       // Podest und Schlupftür im Tennentor teilen denselben Antritt.
@@ -3512,13 +3515,11 @@ export function baueGebaeude(
     }
   }
   geo.setAttribute('normal', new THREE.BufferAttribute(normalen, 3));
-  if (laibungen) {
-    const ebenen = new Float32Array(positionen.length);
-    for (const { ab, bis, nx, nz, d } of laibungen) for (let j = ab; j < bis; j += 3) {
-      ebenen[j] = nx; ebenen[j+1] = nz; ebenen[j+2] = d;
-    }
-    geo.setAttribute('laibung', new THREE.BufferAttribute(ebenen, 3));
+  const ebenen = new Float32Array(positionen.length);
+  for (const { ab, bis, nx, nz, d } of laibungen) for (let j = ab; j < bis; j += 3) {
+    ebenen[j] = nx; ebenen[j+1] = nz; ebenen[j+2] = d;
   }
+  geo.setAttribute('laibung', new THREE.BufferAttribute(ebenen, 3));
   if (feinteile.length) geo.userData.feinteile = feinteile;
   return geo;
 }

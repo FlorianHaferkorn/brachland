@@ -1817,6 +1817,8 @@ export function baueGartenKachel(
   // D284: dieselbe Pflicht für die Materialrolle der Hausscans — Beete sind „keine“ (4).
   g.setAttribute('rolle', new THREE.Float32BufferAttribute(new Float32Array(positionen.length / 3).fill(4), 1));
   g.setAttribute('zustand', new THREE.Float32BufferAttribute(new Float32Array(positionen.length / 3 * 2), 2));
+  // D1500: Dieselbe Fassadenebene wie im Hauspuffer. Bei (0,0,0) wird nie eine Ecke ausgeblendet.
+  g.setAttribute('laibung', new THREE.BufferAttribute(new Float32Array(positionen.length), 3));
   if (HAUSFRONT_AN) g.setAttribute('raumUv', new THREE.Float32BufferAttribute(new Float32Array(positionen.length), 3));
   g.computeVertexNormals();
   g.computeBoundingSphere();

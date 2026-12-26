@@ -21,7 +21,7 @@ export const WELTVERFALL_AN = weltteil('weltverfall');
 export const WELTPROGRAMME_AN = weltteil('ortsvorlauf') && suche.get('programmvorlauf') !== '0';
 /** D540: Der reguläre Weltstandard zeigt den Zustand Jahrzehnte nach dem Kollaps. */
 export const KOLLAPS_AN = WELTVERFALL_AN && suche.get('kollaps') !== '0';
-/** D1498–D1500: Gegründete Zugänge und Laibungen nur von der Außenseite. */
+/** D1498–D1500: Gegründete Zugänge. Die Sichtseite der Laibungen gilt immer. */
 export const HAUSZUGANG_AN = an('hauszugang');
 /** Messhilfe für `tools/geometrie.ts`: `?hausheil=1` baut jedes Haus unbeschädigt, auch Ruinen aus `content/`. Trennt gewollte Löcher von Baufehlern. */
 export const HAUS_HEIL = suche.get('hausheil') === '1';

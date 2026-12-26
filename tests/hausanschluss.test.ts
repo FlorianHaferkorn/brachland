@@ -44,6 +44,7 @@ test('Die Lochprobe startet hinter dem Glas, auch wenn der Schwerpunkt in einer 
   for (const o of oeffnungen.fenster) assert.ok(Math.hypot(x-o.x, z-o.z) >= .25);
   const laibung = pruefeLaibungen(geo, oeffnungen);
   assert.equal(laibung.fensterOhne + laibung.tuerenOhne, 0);
+  assert.equal(laibung.rueckseitig, 0, 'Auch ohne hauszugang gilt die Sichtseite der Fassade.');
   assert.deepEqual(lochprobe(geo, ring, spiel.boden.hoeheAn), { offen: 0 });
   geo.dispose();
 });

@@ -164,7 +164,7 @@ import { BLENDER_BAEUME, chunkeProps, propGeometrie, attrappeGeometrie, propPfad
 import { baueLaubkarten, schrumpfeHuelle, kartenArtFuer, LAUBKARTEN_AN, waldtriebTextur, type KartenArt } from '../world/laubkarten.js';
 import { richteHofPropEin } from '../world/hofmaterial.js';
 import { indexiereHausGeometrie, trenneFeinteile } from '../world/hausindex.js';
-import { FEINTEILE, FesteNetzgruppe, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel } from '../world/kachelgruppen.js';
+import { FEINTEILE, FesteNetzgruppe, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel, verlangeKachelgeometrie } from '../world/kachelgruppen.js';
 import { Hangprofil, begrenzeBauwerk, begrenzeStraeucher } from '../world/hangsicht.js';
 import { ladeStauwehrSchatten, nutzeStauwehrSchatten, passendeStauwehrfelder, teileStauwehrnetz } from '../world/stauwehrfelder.js';
 import type { Kachelpuffer, Kachelsammlung } from '../world/kachelgruppen.js';
@@ -1294,6 +1294,7 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
         efeuKarten.current.stand++;
       } else if (efeuKarten.current.je.delete(feld)) efeuKarten.current.stand++;
     }
+    if (geb) geb.name = `Haus ${indizes.join(',')} (Kachel ${k.ix}:${k.iz})`;
     kameradach?.erfasse(geb, k.ix, k.iz);
     return geb;
   }, [kameradach, welt, boden, bewohnt, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, moor, lod2]);
@@ -1359,6 +1360,7 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
           }
           if (!gestaffelt && budget-- <= 0) continue;
           g = bauen(feld, satz, k, lod);
+          if (g && art === 'garten') g.name = `Garten (Kachel ${id})`;
           if (g && art === 'haus' && HAUSAUSBAU_AN && HAUS_PUFFER) {
             const roh = g, { koerper, fein } = trenneFeinteile(roh);
             g = koerper;
@@ -1394,7 +1396,8 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
     const hausNeu = !HAUS_PUFFER ? hausPuffer.current
       : gestaffelt ? yield* bereiteKachelpuffer(hausPuffer.current, hausGruppen, vorladen, HOF_BILDSPITZEN_AN || FELS_BILDTAKT_AN, TEILSICHT_AN)
       : aktualisiereKachelpuffer(hausPuffer.current, hausGruppen, TEILSICHT_AN);
-    const haus = HAUS_PUFFER ? geometrienAusKachelpuffern(hausNeu) : fassen(sammeln.haus);
+    const haus = HAUS_PUFFER ? geometrienAusKachelpuffern(hausNeu) : sammeln.haus.length
+      ? [verlangeKachelgeometrie(mergeGeometries(sammeln.haus, false), sammeln.haus, 'Haus und Garten')] : [];
     const baenderNeu = new Map<string, { quellen: THREE.BufferGeometry[]; geometrien: THREE.BufferGeometry[] }>();
     const neu = { weg: [] as THREE.BufferGeometry[], wasser: [] as THREE.BufferGeometry[],
                   fall: [] as THREE.BufferGeometry[], haus };
