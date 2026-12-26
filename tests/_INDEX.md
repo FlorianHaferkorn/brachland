@@ -203,10 +203,10 @@ owns: *.test.ts
 | `tragebeine.test.ts` | D945: Beine der Spielfigur stehen in `Axt_Trage`, `Messer_Trage`, `Speer_Trage` und `Idle` auf 10 und 30 % Gefälle, mit und ohne `?figurfein=0`; ohne Rücksetzung klappt ein Bein hoch |
 | `fortschritt.test.ts` | 20 Tests. Anlass: Die erste Kurve machte Kreaturen bei der Mutation **schwächer** (L13 = 184 KP, L14 = 162 KP). Hält jetzt Monotonie und die Zahl der Kämpfe je Mutation fest |
 | `ausdauer.test.ts` | 22 Tests. Hält die Kletterhöhe als **Rechnung** fest (bis D412 16/s × 2,2 m/s, seither rund 7,3/s × 1,0 m/s = 13,75 m gegen 14 m Klippe; Tempo aus `tempo.ts`, nicht mehr abgeschrieben) und die Hysterese am Nullpunkt. D412: Hysterese- und Ruheprobe laufen jetzt bis zum Nullpunkt aus der Rate (vorher feste 7 s bzw. 4 s) |
-| `physik.test.ts` | D1528–D1534 · Fallzeiten, Aufprall, Pendel, Bremsweg, Last, Gleiten, Wasserdruck und Drift. |
-| `wasserphysik.test.ts` | D1530 · Auftrieb des Stamms, Fließtempo, Wellen und Wasserlot. |
+| `physik.test.ts` | D1528–D1534 · Sprungvergleich ohne und mit Schalter, Fallzeiten, Aufprall, Pendel, Bremsweg, Last, Gleiten, Wasserdruck und Drift. |
+| `wasserphysik.test.ts` | D1530 · Auftrieb, Anstoß, Impulserhalt, Untertauchen und Auflage des Stamms, Fließtempo, Wellen und Wasserlot. |
 | `windphysik.test.ts` | D1531 · Böen, Staudruck und Endgeschwindigkeiten von Regen und Schnee. |
-| `himmelsphysik.test.ts` | D1532 · Sonnenhöhe an vier Daten, Schatten, Mondbahn, Datum und Schall. |
+| `himmelsphysik.test.ts` | D1532 · Lichtschalter unabhängig von Bewegung, Dämmerung am Torfstadel, Sonnenhöhe an vier Daten, Schatten, Mondbahn, Datum und Schall. |
 | `bewegung.test.ts` | 62 Tests (D412, D413: +12 für Rollfenster und die Folge im Kampf). Fallschaden am Aufprall (Sprung und Gleiterlandung schadlos, 4,5 / 9,75 / 15 m, Rolle halbiert, tödlich hilft keine Rolle), Endgeschwindigkeit 53 m/s (500 m Fall in der Bildschleife nachgestellt), Kälteuhr (4 / 7 / 10 min, Ufer, Anzug, Kapelle knapp, Kirchturm ohne Anzug nicht), Tempi aus D411 (Rennen unter dem Weltrekord, Sprungweite 9,4 m), `?renntempo=` lässt nur Probewerte zu; Schema und Traglast des Tragtiers (Entwurf) |
 | `lehrstrecke-einstieg.test.ts` | D604 · Testet Neubeginn, Vorrang von Spielständen und Messadressen sowie die einmalige Begrüßung. |
 | `fundtextEingabe.test.ts` | D604 · Prüft Öffnungsbild, gehaltene Schließtasten, Loslassen, Tastatur, Pad-Ereignisse und Aufräumen. |

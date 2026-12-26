@@ -2950,7 +2950,11 @@ const positivSI = z.number().finite().positive();
 export const Physik = z.object({
   schwerkraft: positivSI, luftdichte: positivSI, wasserdichte: positivSI, schalltempo: positivSI,
   startdatum: z.string().date(), breitengrad: z.number().min(-90).max(90),
-  holzdichte: positivSI, gerinnerauheit: positivSI, flutOst: positivSI, flutNord: positivSI,
+  licht: z.object({
+    nacht: z.number().min(-90), daemmerung: z.number().negative(), morgen: positivSI,
+    tag: positivSI, mittag: positivSI.max(90), saum: positivSI.max(90),
+  }).strict().refine(l => l.nacht < l.daemmerung && l.morgen < l.tag && l.tag < l.mittag, 'Lichtstufen nach Sonnenhöhe ordnen'),
+  holzdichte: positivSI, holzCw: positivSI, gerinnerauheit: positivSI, flutOst: positivSI, flutNord: positivSI,
   wind: z.object({
     x: z.number().finite(), z: z.number().finite(), tempo: z.number().finite().nonnegative(),
     boe: z.number().min(0).max(1), wellenlaenge: positivSI, bezugsdruck: positivSI, haarspitze: positivSI,

@@ -6,7 +6,7 @@
  * Azimut 120° bei 24,5° Höhe gibt es dort nur bei Deklination 0, um 8:32 Uhr Sonnenzeit. Die Uhr zeigt dann 9:22, also
  * 50 Minuten mehr. Echte Sommerzeit wäre am Ort gut eine Stunde voraus.
  */
-import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
+import { PHYSIK, SONNENSTAND_AN } from '../engine/physik.js';
 
 const GRAD = Math.PI / 180;
 export const BREITENGRAD = PHYSIK.breitengrad;
@@ -39,7 +39,7 @@ function startdatum(): string {
     && new Date(d).toISOString().slice(0, 10) === d) return d;
   return PHYSIK.startdatum;
 }
-const START = PHYSIK_AKTIV ? startdatum() : PHYSIK.startdatum;
+const START = SONNENSTAND_AN ? startdatum() : PHYSIK.startdatum;
 
 /**
  * Geometrische Höhen und Azimute in Grad. Näherung um J2000 mit den Haupttermen
@@ -84,7 +84,7 @@ export function schattenlaenge(hoeheM: number, winkelGrad: number): number | nul
 }
 
 export function sonnenbahn(zeit: number): { azimut: number; hoehe: number } {
-  if (PHYSIK_AKTIV) return gestirne(START, zeit).sonne;
+  if (SONNENSTAND_AN) return gestirne(START, zeit).sonne;
   return bahn((zeit - UHR_VOR - .5) * 360, DEKLINATION);
 }
 
@@ -96,11 +96,13 @@ export interface Himmelslicht {
   /** Anteil der Himmelsscheibe. Unter dem Horizont ist keine zu sehen. */
   scheibe: number;
   mond: boolean;
+  /** Das Streulicht folgt auch bei Mondschein der Sonne unter dem Horizont. */
+  sonne?: { azimut: number; hoehe: number };
 }
 
 /** Ohne Kalender bleibt das Nachtlicht vollmondartig genau gegenüber der Sonne. */
 export function himmelslicht(zeit: number): Himmelslicht {
-  if (PHYSIK_AKTIV) return kalenderlicht(START, zeit);
+  if (SONNENSTAND_AN) return kalenderlicht(START, zeit);
   const sonne = sonnenbahn(zeit);
   const mond = sonne.hoehe < MOND_AB;
   const ort = mond ? bahn((zeit - UHR_VOR) * 360, -DEKLINATION) : sonne;
@@ -123,6 +125,6 @@ export function kalenderlicht(datum: string, spielzeit: number): Himmelslicht {
   const anteil = glatt(0, 2, ort.hoehe) * (mond ? himmel.mond.beleuchtet * glatt(0, 6, -himmel.sonne.hoehe) : 1);
   return {
     stand: [WEITE * Math.sin(a) * Math.cos(h), WEITE * Math.sin(h), -WEITE * Math.cos(a) * Math.cos(h)],
-    staerke: anteil, scheibe: anteil, mond,
+    staerke: anteil, scheibe: anteil, mond, sonne: himmel.sonne,
   };
 }

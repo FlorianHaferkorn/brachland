@@ -5,6 +5,9 @@ import type { Physik } from '../data/schema.js';
 export const PHYSIK: Physik = werte;
 export const physikAusAdresse = (suche: string): boolean => new URLSearchParams(suche).get('physik') === '1';
 export const PHYSIK_AKTIV = typeof location !== 'undefined' && physikAusAdresse(location.search);
+const adresse = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+export const SONNENSTAND_AN = adresse?.get('sonnenstand') === '1';
+export const LICHTABFALL_AN = adresse?.get('lichtabfall') === '1';
 
 /** Mathematisches Pendel für kleine Ausschläge. Konstantes Windmoment während
  * eines Schritts, exakte Lösung von θ″ + 2δθ′ + g/L θ = F/(mL). */

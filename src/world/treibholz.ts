@@ -5,7 +5,7 @@
  * treiben mit dem Strom herunter und stauen sich dort. Jeder Stamm ist ein Stab aus zwei Enden: Beide sinken mit dem Pegel, bis sie auf Grund
  * oder auf dem Holz darunter liegen. Kein three.js; gezeichnet wird in `scenes/Flutholz.tsx`, die Kreise für die Kollision kommen von hier.
  */
-import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import { stammlage, treibtempo } from '../engine/wasserphysik.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
@@ -17,7 +17,85 @@ export interface Treibstamm {
   art: Holzart; /** Dickes Ende. */ a: Punkt3; b: Punkt3; r: number; /** Drehung um die Längsachse. */ rolle: number;
   /** So hoch über dem Grund kommen die Enden zu liegen, wenn das Wasser weg ist. */ ruht: [number, number];
   /** Er liegt im Wasser und wiegt sich. */ schwimmt: boolean;
-  /** Er treibt von `von` hierher, liegt dann an, bis ihn der Sog unter den Verhau zieht. */ weg?: { von: [number, number]; nach: [number, number]; dauer: number; versatz: number };
+  /** Alle Teile desselben Baums teilen sich eine Fahrt. */
+  weg?: { von: [number, number]; nach: [number, number]; dauer: number; versatz: number; fahrt?: Treibfahrt };
+}
+
+/** Zwangsführung längs der freien Bahn. Restweg in m, Tempo in m/s, Masse in kg. */
+interface Treibfahrt {
+  ux: number; uz: number; rest: number; tempo: number; strom: number; masse: number; widerstand: number;
+}
+
+function treibfahrt(weg: NonNullable<Treibstamm['weg']>, r: number, a: Punkt3, b: Punkt3): Treibfahrt {
+  const x = weg.nach[0] - weg.von[0], z = weg.nach[1] - weg.von[1], strecke = Math.hypot(x, z);
+  const ux = x / strecke, uz = z / strecke, dx = b[0] - a[0], dz = b[2] - a[2];
+  const laenge = Math.hypot(dx, dz), masse = PHYSIK.holzdichte * Math.PI * r * r * laenge;
+  const strom = strecke / weg.dauer;
+  // Projektion unter Wasser normal zur Bahn. Stirnfläche nach Archimedes,
+  // dazu der quer angeströmte Teil des Mantels. k = ρ cw A / (2m) in 1/m.
+  const stirn = masse / (PHYSIK.wasserdichte * laenge);
+  const flaeche = stirn * Math.abs(ux * dx + uz * dz) / laenge + (r - stammlage(r)!) * Math.abs(ux * dz - uz * dx);
+  const widerstand = PHYSIK.wasserdichte * PHYSIK.holzCw * flaeche / (2 * masse);
+  return { ux, uz, rest: strecke * (1 - weg.versatz), tempo: strom, strom, masse, widerstand };
+}
+
+/** Ein Schritt je Stamm vor der Schwimmbewegung. Wurzel und Äste folgen starr.
+ * Nach einem Anstoß beschleunigt der quadratische Wasserwiderstand den Stamm wieder. */
+export function treibschritt(holz: readonly Treibstamm[], dt: number, gefallen: number): void {
+  for (const h of holz) {
+    const f = h.weg?.fahrt;
+    if (!f || (h.art !== 'bruch' && h.art !== 'moder')) continue;
+    if (gefallen > 0 || f.rest === 0) { f.tempo = 0; continue; }
+    const v = f.strom - f.tempo, k = f.widerstand;
+    f.rest = Math.max(0, f.rest - f.strom * dt + Math.sign(v) * Math.log1p(k * Math.abs(v) * dt) / k);
+    f.tempo = f.rest === 0 ? 0 : f.strom - v / (1 + k * Math.abs(v) * dt);
+  }
+}
+
+/** Schulterkreis gegen die aktuelle Stammachse mit runden Enden.
+ * Aktive Schwimmzüge weichen am Holz aus, passive Fahrt stößt unelastisch an.
+ * Die Bahn nimmt den Querimpuls auf, der Verhau hält angelangte Stämme fest. */
+export function holzkontakt(holz: readonly Treibstamm[], x: number, z: number, fuss: number, kopf: number,
+  radius: number, masse: number, drift: { x: number; z: number }, auslauf?: HoehenFeld): [number, number] {
+  // Auch an der Gabel zwischen Wurzelteller und Stamm beide Abstände einhalten.
+  for (let i = 0; i < 8; i++) {
+    let kontakt = false;
+    for (const h of holz) {
+      const f = h.weg?.fahrt;
+      if (!f) continue;
+      const dx = h.b[0] - h.a[0], dz = h.b[2] - h.a[2], lang2 = dx * dx + dz * dz;
+      const ax = h.a[0] - f.ux * f.rest, az = h.a[2] - f.uz * f.rest;
+      const t = lang2 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / lang2)) : 0;
+      const rx = x - ax - t * dx, rz = z - az - t * dz, abstand = Math.hypot(rx, rz), soll = h.r + radius;
+      if (abstand >= soll - 1e-10) continue;
+      let ya = h.a[1], yb = h.b[1];
+      if (auslauf?.staubecken) {
+        // Beim Auslaufen halten das örtliche Bachbett und der Grund die Enden auf.
+        const bx = ax + dx, bz = az + dz;
+        ya = endhoehe(ya, auslauf.staubecken.gefallen(ax, az), hoeheAufFlaeche(auslauf, ax, az), h.ruht[0]);
+        yb = endhoehe(yb, auslauf.staubecken.gefallen(bx, bz), hoeheAufFlaeche(auslauf, bx, bz), h.ruht[1]);
+      }
+      const y = ya + t * (yb - ya);
+      if (kopf < y - h.r || fuss > y + h.r) continue;
+      // Bei einem Einstieg genau auf der Achse zur stromabwärtigen Seite ausweichen.
+      const seite = (dx * f.uz - dz * f.ux < 0 ? -1 : 1) / Math.sqrt(lang2 || 1);
+      const nx = abstand > 1e-10 ? rx / abstand : lang2 ? -dz * seite : f.ux;
+      const nz = abstand > 1e-10 ? rz / abstand : lang2 ? dx * seite : f.uz;
+      x += nx * (soll - abstand);
+      z += nz * (soll - abstand);
+      kontakt = true;
+      const entlang = f.ux * nx + f.uz * nz;
+      const naeherung = f.tempo * entlang - drift.x * nx - drift.z * nz;
+      if (naeherung <= 0) continue;
+      const frei = f.rest > 0 && !auslauf;
+      const impuls = naeherung / (1 / masse + (frei ? entlang ** 2 / f.masse : 0));
+      drift.x += nx * impuls / masse;
+      drift.z += nz * impuls / masse;
+      if (frei) f.tempo -= entlang * impuls / f.masse;
+    }
+    if (!kontakt) break;
+  }
+  return [x, z];
 }
 /** Länge und Halbmesser der Modelle im Grundmass, in Metern. */
 export const HOLZMASS: Record<Exclude<Holzart, 'stab'>, { lang: number; r: number }> = { bruch: { lang: 4.13, r: .22 }, moder: { lang: 3.14, r: .14 }, wurzel: { lang: 1.2, r: 1.05 }, ast: { lang: 1.9, r: .14 } };
@@ -42,6 +120,7 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
       ruht[0] = ruht[1] = r;
     }
     const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (PHYSIK_AKTIV && weg) weg.fahrt = treibfahrt(weg, r, a, b);
     aus.push({ art: zuf() < .62 ? 'bruch' : 'moder', a, b, r, rolle: zuf() * 6.28, ruht, ...teil });
     if (wurzel) { const k = r * 3.1 / HOLZMASS.wurzel.r, t = k * .35 / l; aus.push({ art: 'wurzel', a: auf(a, b, -t), b: auf(a, b, t), r: k * HOLZMASS.wurzel.r, rolle: zuf() * 6.28, ruht: [ruht[0], ruht[0]], ...teil }); }
     // Zum dünnen Ende hin sitzt noch Geäst, meist unter dem Stamm gebrochen, oben ragt es heraus.
@@ -64,9 +143,11 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
   // Im Wasser davor: Die meisten liegen schon an, der Rest kommt noch den Strom herunter.
   const x0 = Math.min(...umriss.map(p => p[0])), z0 = Math.min(...umriss.map(p => p[1])), z1 = Math.max(...umriss.map(p => p[1]));
   const tief = (x: number, z: number, soll: number, luft: number) => (becken.tiefe(x, z) ?? 0) >= soll && !beimTier(feld, x, z, luft);
+  const tiefgangJeRadius = PHYSIK_AKTIV ? 1 - stammlage(1)! : 0;
   for (let versuch = 0, n = 0; versuch < V.treiber * 60 && n < V.treiber; versuch++) {
     const wandert = n % 3 === 0, vorn = ax - V.tief - 1, x = wandert ? vorn - 5 * zuf() : ax - (ax - x0) * zuf() ** 2.6 - 2, z = z0 + (z1 - z0) * zuf(), r = .13 + .2 * zuf() ** 1.5, l = 3.4 + 14 * (r - .13) + 2.5 * zuf(), w = wandert ? Math.PI / 2 + (zuf() - .5) * 1.2 : zuf() * 6.28, dx = Math.cos(w) * l / 2, dz = Math.sin(w) * l / 2;
-    if ([-1, -.5, 0, .5, 1].some(t => !tief(x + dx * t, z + dz * t, .5, 1.4))) continue;
+    const tiefgang = r * tiefgangJeRadius, zielTiefe = Math.max(.5, tiefgang), mindesttiefe = Math.max(.45, tiefgang);
+    if ([-1, -.5, 0, .5, 1].some(t => !tief(x + dx * t, z + dz * t, zielTiefe, 1.4))) continue;
     let weg: Treibstamm['weg'];
     if (wandert) {
       // Der Weg herunter braucht auf ganzer Länge Wasser unter dem Stamm und führt nicht über das Tier.
@@ -75,8 +156,8 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
         let gut = true;
         for (let t = 0; t <= 1 && gut; t += .025) {
           const mx = x + (vx - x) * t, mz = z + (vz - z) * t;
-          gut = tief(mx, mz, .45, l / 2 + .4);
-          if (PHYSIK_AKTIV && gut) gut = tief(mx-dx, mz-dz, .45, r) && tief(mx+dx, mz+dz, .45, r);
+          gut = tief(mx, mz, mindesttiefe, l / 2 + .4);
+          if (PHYSIK_AKTIV && gut) gut = tief(mx-dx, mz-dz, mindesttiefe, r) && tief(mx+dx, mz+dz, mindesttiefe, r);
         }
         const tempo = PHYSIK_AKTIV ? treibtempo(x-vx,z-vz) : .19;
         if (gut && tempo > 0) weg = { von: [vx, vz], nach: [x, z], dauer: f / tempo, versatz: zuf() };
@@ -84,7 +165,7 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
       if (!weg) continue;
     }
     n++;
-    // Holz schwimmt mit gut zwei Dritteln unter Wasser; das Wurzelende liegt tiefer.
+    // Ohne Physikprobe liegt das Wurzelende tiefer.
     baum([x - dx, S - r * .34, z - dz], [x + dx, S - r * .16, z + dz], r, zuf() < .42, true, weg);
   }
   return aus;
@@ -93,7 +174,7 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
 /** Höhe eines Endes, wenn das Wasser hier um `gefallen` Meter tiefer steht. */
 export const endhoehe = (y: number, gefallen: number, grund: number, ruht: number): number => (gefallen > 0 ? Math.max(y - gefallen, Math.min(y, grund + ruht)) : y);
 
-/** Kreise für die Kollision: alles, was fest verkeilt liegt und dem Körper im Weg ist. Was treibt, gibt nach. */
+/** Feste Sperren. Treibende Stämme behandelt die Physikprobe in holzkontakt. */
 export function treibholzSperren(feld: HoehenFeld, holz: readonly Treibstamm[]): [x: number, z: number, r: number][] {
   const S = feld.staubecken?.spiegel ?? 0, aus: [number, number, number][] = [], belegt = new Set<string>();
   for (const h of holz) {

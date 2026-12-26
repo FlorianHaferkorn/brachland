@@ -23,13 +23,14 @@
  * Spielraum und keine Wechselwirkung mit Nebel oder Schatten.
  */
 import { WINDZEIT, WOLKENZUG } from './windfeld.js';
-import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { HAUFENWOLKEN_AN, HOF_ZIELTREUE_AN } from './echt.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT } from './milbingerlicht.js';
 import { bauePhysikHimmel } from './physikhimmel.js';
-import type { Atmosphaere } from './stimmung.js';
+import { STIMMUNG, type Atmosphaere, type Stimmung } from './stimmung.js';
+import { WOLKEN_VORGABE } from './tageslicht.js';
 
 /**
  * D368: `?himmel=physik` ersetzt den Verlaufshimmel durch den physikalischen (`physikhimmel.ts`) und
@@ -40,6 +41,7 @@ export const HIMMEL_PHYSIK_AN = typeof location !== 'undefined'
   && new URLSearchParams(location.search).get('himmel') === 'physik';
 
 export interface HimmelWerte {
+  kalender?: Stimmung['kalender'];
   zenit: string;
   horizont: string;
   /** Dunstfarbe direkt über dem Horizont — sollte der Nebelfarbe entsprechen. */
@@ -47,7 +49,7 @@ export interface HimmelWerte {
   sonne: string;
   /** Richtung zur Sonne (wird normiert). */
   sonnenstand: readonly [number, number, number];
-  /** Verlaufskuppel: 1 − cos Außenradius, bei der Physikprobe die Helligkeit bei festem Winkel. */
+  /** Verlaufskuppel: 1 − cos Außenradius, beim Kalenderlicht die Helligkeit bei festem Winkel. */
   scheibe: number;
   /** Reichweite des Hofs. Kleiner Wert = weiter Hof. */
   hof: number;
@@ -59,11 +61,7 @@ export interface HimmelWerte {
   atmosphaere?: Atmosphaere;
 }
 
-/**
- * D203: Bedeckung, wenn die Stimmung nichts sagt. Ein Himmel ohne eine einzige Wolke las sich an
- * den Vergleichskameras als Fläche; Soulframe-Himmel (ADR-0012) tragen fast immer Schichten.
- */
-export const WOLKEN_VORGABE = 0.45;
+export { WOLKEN_VORGABE };
 
 /**
  * D1070: Abfall vom Horizont zum Zenit je Farbkanal, `exp(-k · sin Höhe)`. Klare Luft streut Blau stärker, deshalb verliert der Himmel
@@ -85,12 +83,13 @@ void main() {
 }
 `;
 
-const FRAGMENT = /* glsl */ `
+const verlauf = (kalender: boolean) => /* glsl */ `
 uniform vec3 zenit;
 uniform vec3 horizont;
 uniform vec3 dunst;
 uniform vec3 sonnenfarbe;
 uniform vec3 sonnenrichtung;
+${kalender ? 'uniform vec3 uSaum, uAbendrot;' : ''}
 uniform float scheibe;
 uniform float hof;
 uniform float wolken;
@@ -149,14 +148,15 @@ void main() {
     float dichte = smoothstep(1.0 - wolken, 1.0 - wolken + 0.32, n);
     bedeckt = dichte * smoothstep(0.015, 0.16, h);
     float licht = 0.5 + 0.5 * pow(d, 2.0);
-    vec3 wolkenFarbe = mix(horizont * 0.82, mix(horizont, sonnenfarbe, 0.4) * 1.2, licht);
-    wolkenFarbe += sonnenfarbe * dichte * (1.0 - dichte) * 4.0 * pow(d, 5.0) * 0.45;
+    ${kalender ? 'vec3 wolkenlicht = mix(horizont, sonnenfarbe, scheibe);' : ''}
+    vec3 wolkenFarbe = mix(horizont * 0.82, mix(horizont, ${kalender ? 'wolkenlicht' : 'sonnenfarbe'}, 0.4) * 1.2, licht);
+    wolkenFarbe += ${kalender ? 'wolkenlicht' : 'sonnenfarbe'} * dichte * (1.0 - dichte) * 4.0 * pow(d, 5.0) * 0.45;
     ${HOF_ZIELTREUE_AN ? /* glsl */ `
     // Dünne, warm erhellte Wolkenlücken zwischen dunkleren Schichtwolken.
     float aufbruch = pow(max(0.0,dot(r,vec3(.13,.40,.904))),9.0);
     float durchlass = 1.0 - smoothstep(.31,.72,n);
     vec3 wolkenSchatten = mix(zenit * .83,horizont * .74,smoothstep(.14,.53,h));
-    vec3 warmesLicht = mix(horizont,sonnenfarbe,.44) * (.60 + .48 * aufbruch);
+    vec3 warmesLicht = mix(horizont,${kalender ? 'wolkenlicht' : 'sonnenfarbe'},.44) * (.60 + .48 * aufbruch);
     vec3 schicht = mix(wolkenSchatten,warmesLicht,durchlass * (.34 + .66 * aufbruch));
     farbe = mix(farbe,schicht,smoothstep(.025,.24,h)*.92);
     // Blickrichtungsfeste Wolkenkarte. Am Horizont bleibt der Nebel farbgleich.
@@ -169,19 +169,26 @@ void main() {
     float nSonne = himmelFbm(uv + normalize(s.xz + 1e-4) * .17) + 0.25 * himmelFbm(uv * 3.1 + 7.0) - 0.125;
     float dick = smoothstep(1.0 - wolken, 1.0 - wolken + 0.42, n);
     float beschienen = clamp(.42 + (n - nSonne) * 3.4, 0.0, 1.0) * (1.0 - .45 * dick);
-    vec3 bauch = mix(horizont, zenit, .45) * .78, kuppe = mix(horizont, sonnenfarbe, .45) * 1.25;
+    vec3 bauch = mix(horizont, zenit, .45) * .78, kuppe = mix(horizont, ${kalender ? 'wolkenlicht' : 'sonnenfarbe'}, .45) * 1.25;
     bedeckt = smoothstep(1.0 - wolken, 1.0 - wolken + 0.17, n) * smoothstep(0.03, 0.2, h);
     farbe = mix(farbe, mix(bauch, kuppe, beschienen), bedeckt * .94);` : 'farbe = mix(farbe, wolkenFarbe, bedeckt * 0.9);'}
   }
 
+  ${kalender ? /* glsl */ `
+  // Richtung zur Sonne am Horizont, auch wenn die Scheibe schon der Mond ist.
+  float blick = max(0.0, dot(r.xz, uSaum.xy));
+  float hoehe = clamp(h / ${Math.sin(PHYSIK.licht.saum * Math.PI / 180).toFixed(8)}, 0.0, 1.0);
+  float streifen = 4.0 * hoehe * (1.0 - hoehe);
+  farbe = mix(farbe, uAbendrot, uSaum.z * blick * blick * streifen * (1.0 - bedeckt));
+  ` : ''}
   // Hof: weiter, weicher Abfall. Das ist der Teil, der die Stimmung macht. Durch Wolken gedämpft,
   // nicht ausgelöscht — der Hof ist Streulicht und leuchtet die Wolken mit aus.
-  farbe += sonnenfarbe * pow(d, hof)${PHYSIK_AKTIV ? ' * scheibe' : ''} * 0.55 * (1.0 - bedeckt * 0.5);
+  farbe += sonnenfarbe * pow(d, hof)${kalender ? ' * scheibe' : ''} * 0.55 * (1.0 - bedeckt * 0.5);
   // Scheibe: harte Kante mit schmalem Saum, hinter Wolken verdeckt.
-  farbe += sonnenfarbe * ${PHYSIK_AKTIV ? 'scheibe * smoothstep(0.999986, 0.999990, dot(r, s))' : 'smoothstep(1.0 - scheibe, 1.0 - scheibe * 0.35, d)'} * 1.4 * (1.0 - bedeckt * 0.9);
+  farbe += sonnenfarbe * ${kalender ? 'scheibe * smoothstep(0.999986, 0.999990, dot(r, s))' : 'smoothstep(1.0 - scheibe, 1.0 - scheibe * 0.35, d)'} * 1.4 * (1.0 - bedeckt * 0.9);
   // Gegenlicht: schwacher Aufheller gegenueber der Sonne, knapp ueber dem Horizont.
   float gegen = max(dot(r, -s), 0.0);
-  farbe += sonnenfarbe * pow(gegen, 8.0)${PHYSIK_AKTIV ? ' * scheibe' : ''} * exp(-max(h, 0.0) * 6.0) * 0.10;
+  farbe += sonnenfarbe * pow(gegen, 8.0)${kalender ? ' * scheibe' : ''} * exp(-max(h, 0.0) * 6.0) * 0.10;
 
   gl_FragColor = vec4(farbe, 1.0);
 
@@ -197,6 +204,9 @@ void main() {
 }
 `;
 
+const VERLAUF = verlauf(false);
+let kalenderverlauf: string | undefined;
+
 let hofWolken: THREE.Texture | undefined;
 let hofWolkenSeit = Infinity;
 let alpenhimmel: THREE.Texture | undefined;
@@ -207,7 +217,7 @@ let wolkendeckeSeit = Infinity;
 type Ortsfoto = 'klar' | 'bedeckt';
 
 export function baueHimmel(w: HimmelWerte, ortsfoto?: Ortsfoto): THREE.Mesh {
-  if (HIMMEL_PHYSIK_AN && w.atmosphaere && !ortsfoto) return bauePhysikHimmel({ ...w, atmosphaere: w.atmosphaere });
+  if (HIMMEL_PHYSIK_AN && !w.kalender && w.atmosphaere && !ortsfoto) return bauePhysikHimmel({ ...w, atmosphaere: w.atmosphaere });
   if (HOF_ZIELTREUE_AN && !hofWolken) {
     hofWolken = new THREE.TextureLoader().load('/material/hof-himmel-farbe.webp', () => {
       hofWolkenSeit = performance.now();
@@ -226,7 +236,8 @@ export function baueHimmel(w: HimmelWerte, ortsfoto?: Ortsfoto): THREE.Mesh {
     wolkendecke.colorSpace = THREE.SRGBColorSpace;
     wolkendecke.wrapS = THREE.RepeatWrapping;
   }
-  const fragment = ortsfoto === 'klar' ? FRAGMENT
+  const grundlage = w.kalender ? (kalenderverlauf ??= verlauf(true)) : VERLAUF;
+  const fragment = ortsfoto === 'klar' ? grundlage
     .replace('uniform float uZeit;', `uniform float uZeit;
 uniform sampler2D uAlpenhimmel;
 uniform float uAlpenanteil, uAlpendrehung;
@@ -261,7 +272,7 @@ const float fotokamm[17] = float[17](193.,199.,221.,221.,234.,226.,194.,183.,185
     }
     farbe = mix(farbe, ortshimmel, uAlpenanteil * smoothstep(.04,.08,h));
   }
-  gl_FragColor =`) : ortsfoto === 'bedeckt' ? FRAGMENT
+  gl_FragColor =`) : ortsfoto === 'bedeckt' ? grundlage
     .replace('uniform float uZeit;', `uniform float uZeit;
 uniform sampler2D uWolkendecke;
 uniform float uWolkenanteil, uWolkendrehung;`)
@@ -273,7 +284,7 @@ uniform float uWolkenanteil, uWolkendrehung;`)
     vec3 decke = mix(dunst, foto * .72, smoothstep(.005,.29,h));
     farbe = mix(farbe, decke, uWolkenanteil);
   }
-  gl_FragColor =`) : FRAGMENT;
+  gl_FragColor =`) : grundlage;
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: fragment,
@@ -281,6 +292,10 @@ uniform float uWolkenanteil, uWolkendrehung;`)
     depthWrite: false,
     fog: false,
     uniforms: {
+      ...(w.kalender ? {
+        uSaum: { value: new THREE.Vector3(w.kalender.ost, w.kalender.sued, w.kalender.saum) },
+        uAbendrot: { value: new THREE.Color(STIMMUNG.abendrot.horizont) },
+      } : {}),
       zenit: { value: new THREE.Color(w.zenit) },
       horizont: { value: new THREE.Color(w.horizont) },
       dunst: { value: new THREE.Color(w.dunst) },
@@ -325,6 +340,7 @@ export function setzeHimmel(mesh: THREE.Mesh, w: HimmelWerte): void {
   // Der physikalische Himmel wird je Stimmung neu gebaut, seine Uniforms heissen anders.
   if (mesh.userData.physik) return;
   const u = (mesh.material as THREE.ShaderMaterial).uniforms;
+  if (w.kalender) u.uSaum.value.set(w.kalender.ost, w.kalender.sued, w.kalender.saum);
   (u.zenit.value as THREE.Color).set(w.zenit);
   (u.horizont.value as THREE.Color).set(w.horizont);
   (u.dunst.value as THREE.Color).set(w.dunst);

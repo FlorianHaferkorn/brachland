@@ -5,7 +5,7 @@ import { PHYSIK, PHYSIK_AKTIV, pendelSchritt, physikAusAdresse } from '../src/en
 import { Physik } from '../src/data/schema.js';
 import { bodenFolgt, gleitbahn, fallSchritt, hangtempo, eimerlast, beutellast, driftSchritt, schirmSchritt } from '../src/spieler/wegphysik.js';
 import { druckverhaeltnis } from '../src/spieler/tauchen.js';
-import { fallschaden } from '../src/spieler/bewegung.js';
+import { begrenzeFall, fallschaden } from '../src/spieler/bewegung.js';
 import { ABSPRUNG, BEWEGUNG, GEHEN, lenkeSprint } from '../src/spieler/tempo.js';
 
 const nahe = (ist: number, soll: number, fehler = 1e-8) =>
@@ -16,6 +16,7 @@ test('Standard bleibt aus, nur physik=1 aktiviert die Probe, SI-Daten sind gült
   for (const suche of ['', '?physik=0', '?himmel=physik', '?physik=true']) assert.equal(physikAusAdresse(suche), false);
   assert.ok(physikAusAdresse('?zeit=0&physik=1'));
   Physik.parse(PHYSIK);
+  assert.equal(Physik.safeParse({ ...PHYSIK, licht: { ...PHYSIK.licht, nacht: 1 } }).success, false);
   assert.equal(Physik.safeParse({ ...PHYSIK, schwerkraft: -1 }).success, false);
 });
 
@@ -44,6 +45,35 @@ test('Sprung über den Scheitel, Energieverlust und asymptotische Fallgrenze', (
   assert.ok(b.y === 0 && -b.steigen < ABSPRUNG && b.steigen < -5.3);
   const tief = fallSchritt(2000, 0, 60, 0);
   nahe(tief.steigen, -53, .001);
+});
+
+test('D1529 · Tabelle für ebenen Sprung und Fall aus 10 m ohne Schirm', () => {
+  // Bestand wie im Spiel, fester Rechenschritt 1/60 s, Kontakt am Schrittende.
+  function bestand(y: number, v: number) {
+    let schritte = 0, maximum = y;
+    do {
+      v = begrenzeFall(v - PHYSIK.schwerkraft / 60);
+      y += v / 60;
+      maximum = Math.max(y, maximum);
+      schritte++;
+    } while (y > 0 && schritte < 180);
+    return { maximum, dauer: schritte / 60, tempo: -v };
+  }
+  const alt = bestand(0, ABSPRUNG);
+  nahe(alt.maximum, 1.441275);
+  nahe(alt.dauer, 1.1);
+  nahe(bestand(10, 0).tempo, 14.061);
+
+  // Exakte Umkehrzeit und Höhe bei quadratischem Widerstand, ab Scheitel freier Fall.
+  const g = 9.81, grenze = 53, v = 5.4;
+  const auf = grenze / g * Math.atan(v / grenze);
+  const hoehe = grenze ** 2 / (2 * g) * Math.log1p((v / grenze) ** 2);
+  const dauer = auf + grenze / g * Math.asinh(v / grenze);
+  nahe(fallSchritt(0, ABSPRUNG, auf, 0).y, hoehe);
+  nahe(fallSchritt(0, ABSPRUNG, 2, 0).dauer, dauer);
+  nahe(hoehe, 1.47858, .000005);
+  nahe(dauer, 1.09808, .000005);
+  nahe(-fallSchritt(10, 0, 2, 0).steigen, 13.766, .0005);
 });
 
 test('Pendeldauer und Rückkehr in die statische Windlage', () => {

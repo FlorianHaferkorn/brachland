@@ -1,4 +1,4 @@
-import { PHYSIK_AKTIV } from './engine/physik.js';
+import { PHYSIK_AKTIV, SONNENSTAND_AN } from './engine/physik.js';
 import { beutellast } from './spieler/wegphysik.js';
 import { torfstadelWandel } from './spiel/torfstadel-wandel.js';
 import { fahlmoosRueckmeldungAmOrt } from './spiel/fahlmoos-rueckmeldung.js';
@@ -1005,7 +1005,7 @@ function App() {
     if (!tageslauf || menuepause) return;
     if (BEWOHNER_AN) UHR.schritt(0, performance.now());
     const id = setInterval(() => {
-      if (PHYSIK_AKTIV && !BEWOHNER_AN && tageszeitRef.current + 2 / TAG_SEKUNDEN >= 1) lichttag.current++;
+      if (SONNENSTAND_AN && !BEWOHNER_AN && tageszeitRef.current + 2 / TAG_SEKUNDEN >= 1) lichttag.current++;
       if (!BEWOHNER_AN) { setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1); return; }
       // D864: Dieselbe Uhr für Licht und Bewohner, gespeichert im Stand.
       UHR.schritt(2, performance.now());
@@ -2243,7 +2243,7 @@ function App() {
         </div>
       )}
       <RegionsSzene
-        kalendertag={PHYSIK_AKTIV ? (BEWOHNER_AN ? Math.floor(UHR.stand) : lichttag.current) : 0}
+        kalendertag={SONNENSTAND_AN ? (BEWOHNER_AN ? Math.floor(UHR.stand) : lichttag.current) : 0}
         lastKg={PHYSIK_AKTIV ? beutellast(stand.beutel, GEGENSTAENDE) : 0}
         talwandelBestaetigt={stand.talwandel === true}
         welt={welt} tageszeit={tageszeit} onMessung={diagnose ? messquelle.melde : undefined}

@@ -59,7 +59,7 @@ export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: reado
   useSpielbild(({ camera }, dt) => {
     const l = lage.current, tiefer = FLUTPEGEL[1], mitte = feld.staubecken!.plan.damm.linie[0];
     satz.gruppe.visible = Math.hypot(camera.position.x - mitte[0], camera.position.z - 860) < 190;
-    if (tiefer === 0 && (PHYSIK_AKTIV || satz.gruppe.visible)) l.uhr += Math.min(dt, .1);
+    if (!PHYSIK_AKTIV && tiefer === 0 && satz.gruppe.visible) l.uhr += Math.min(dt, .1);
     if (!satz.gruppe.visible) return;
     const alles = l.erstes || tiefer !== l.gelegt; if (!alles && tiefer > 0) return;
     for (const n of satz.netze) {
@@ -67,14 +67,11 @@ export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: reado
       n.teile.forEach((h, i) => {
         if (!alles && !h.schwimmt) return;
         neu = true; const { a, b } = hilf; a.set(...h.a); b.set(...h.b);
-        if (PHYSIK_AKTIV && h.weg) {
-          // Einmalige Anlandung statt Abtauchen und erneutem Auftauchen.
-          const { von, nach, dauer, versatz } = h.weg;
-          const rest = Math.max(0, 1 - versatz - l.uhr / dauer);
-          for (const p of [a, b]) {
-            p.x += (von[0] - nach[0]) * rest;
-            p.z += (von[1] - nach[1]) * rest;
-          }
+        if (h.weg?.fahrt) {
+          // Dieselbe Lage wie beim Schwimmkontakt, unabhängig vom Laden der Scans.
+          const { ux, uz, rest } = h.weg.fahrt;
+          a.x -= ux * rest; b.x -= ux * rest;
+          a.z -= uz * rest; b.z -= uz * rest;
         } else if (h.weg) {
           const { von, nach, dauer, versatz } = h.weg, runde = TAKT.auf + dauer + TAKT.liegt + TAKT.ab, t = ((l.uhr / runde + versatz) % 1) * runde, s = Math.max(0, Math.min(1, (t - TAKT.auf) / dauer)), rest = (1 - s) ** 1.25;
           const w = rest * 1.4 * Math.sin(versatz * 20 + s * 3), c = Math.cos(w), sn = Math.sin(w), hub = -1.6 * (1 - Math.min(1, t / TAKT.auf)) ** 2 - 1.6 * Math.max(0, (t - runde + TAKT.ab) / TAKT.ab) ** 2;

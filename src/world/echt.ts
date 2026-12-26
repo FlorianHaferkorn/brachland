@@ -6,7 +6,7 @@
  * Bewegung verglichen werden kann (ADR-0005/0006). `?echt=1` schaltet alles zusammen ein,
  * die Einzelschalter erlauben den Vergleich Stück für Stück.
  */
-import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { SONNENSTAND_AN } from '../engine/physik.js';
 import { waehleZielort } from '../spiel/zielort.js';
 import { KANTEN } from './kantenglaettung.js';
 
@@ -282,7 +282,7 @@ export const RUECKSTRAHL_AN = suche.get('rueckstrahl') === '1' || BACHPLATZ_AN &
 /** D757: Kaustik im Felsmuldenbecken und nasse Ufersteine. Vorgabe aus (Bildregel); `?uferlicht=1`. */
 export const UFERLICHT_AN = suche.get('uferlicht') === '1';
 /** D758: Sonne und Mond auf ihrer wirklichen Bahn. Fehlerbehebung, deshalb Vorgabe an; `?sonnenlauf=0` zeigt die alten Punkte. */
-export const SONNENLAUF_AN = PHYSIK_AKTIV || typeof location === 'undefined' || new URLSearchParams(location.search).get('sonnenlauf') !== '0';
+export const SONNENLAUF_AN = SONNENSTAND_AN || typeof location === 'undefined' || new URLSearchParams(location.search).get('sonnenlauf') !== '0';
 /** D758: Nebelmorgen am Morgen statt um 12:30 Uhr, dafür Mittag und Nachmittag. Von Flo freigegeben, Vorgabe an; `?mittag=0` und das alte Licht `?taglicht=0` zeigen vorher. */
 export const MITTAG_AN = TAGLICHT_AN && suche.get('mittag') !== '0';
 /** D1068: Mittags kommen Horizont, Dunst und Himmelslicht aus der Rechnung für klare Luft statt vom Goldnebel. Vorgabe aus (Bildregel); `?klarluft=1`. */

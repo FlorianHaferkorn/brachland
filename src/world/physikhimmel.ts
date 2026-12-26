@@ -153,7 +153,7 @@ const SCHEIBE_DECKEL = 400;
 export function bauePhysikHimmel(w: HimmelWerte & { atmosphaere: NonNullable<HimmelWerte['atmosphaere']> }): THREE.Mesh {
   const a = w.atmosphaere;
   const p = himmelZuFarben(a, w.sonnenstand, w.zenit, w.horizont);
-  const scheibe = new THREE.Vector3(...p.sonneBoden).multiplyScalar(p.skala * SCHEIBE_DECKEL * (PHYSIK_AKTIV ? w.scheibe : w.scheibe > 0 ? 1 : 0));
+  const scheibe = new THREE.Vector3(...p.sonneBoden).multiplyScalar(p.skala * SCHEIBE_DECKEL * (w.scheibe > 0 ? 1 : 0));
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,

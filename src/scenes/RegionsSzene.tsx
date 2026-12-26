@@ -1,4 +1,4 @@
-import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { PHYSIK_AKTIV, LICHTABFALL_AN } from '../engine/physik.js';
 import { windtempo } from '../engine/windphysik.js';
 import { WINDZEIT } from '../world/windfeld.js';
 import { bodenFolgt, driftSchritt, eimerlast, fallSchritt, gleitbahn, hangtempo } from '../spieler/wegphysik.js';
@@ -95,7 +95,7 @@ import { baueAbsetzbecken, beckenBodenBereit, beckenNahkacheln, leseBeckenmessun
          type BeckenRahmen, type Beckenstufe } from '../world/absetzbecken.js';
 import { baueBaum, begrenzeBaumgruppe, verdichteBaumkrone, weltKronenform } from '../world/baum.js';
 import { WOLKEN_VORGABE, baueHimmel, setzeHimmel, HIMMEL_PHYSIK_AN } from '../world/himmel.js';
-import { koppleStimmung, mischeAtmosphaere, ATMOSPHAERE_VORGABE } from '../world/atmosphaere.js';
+import { koppleStimmung } from '../world/atmosphaere.js';
 import { haengeMipVersatzEin } from '../world/hochskalierung.js';
 import { haengeDeckungEin } from '../world/kantenglaettung.js';
 import { haengeFigurschattenEin } from '../world/figurschatten.js';
@@ -130,7 +130,7 @@ import { baueRoehricht } from '../world/roehricht.js';
 import { baueWehrsaum } from '../world/wehrsaum.js';
 import { baueSteinsaum } from '../world/lesesteine.js';
 import { baueUferholz } from '../world/uferholz.js';
-import { treibholz, treibholzSperren, type Treibstamm } from '../world/treibholz.js';
+import { holzkontakt, treibholz, treibholzSperren, treibschritt, type Treibstamm } from '../world/treibholz.js';
 import { FLUTPEGEL } from '../world/flutpegel.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
 import { baueMoorgrabensaum } from '../world/moorgraben.js';
@@ -175,9 +175,10 @@ import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofg
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
 import { baueMargeriten } from '../world/margeriten.js';
-import { himmelslicht, sonnenbahn } from '../world/sonnenlauf.js';
+import { tageslicht } from '../world/tageslicht.js';
+import { sonnenbahn } from '../world/sonnenlauf.js';
 import { baueFeldblumenmaterial, feldblumeGeometrie } from '../world/feldblumen.js';
-import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, SONNENLAUF_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
 import { MILBINGERHOF_AN, TORFNEBEL_AN, TORFSTADEL_AN, WIRTSHOF_AN, HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -543,80 +544,15 @@ const STIMMUNG_MESSLAUF: Stimmung | null = (() => {
   return name !== null && Object.prototype.hasOwnProperty.call(STIMMUNG, name) ? STIMMUNG[name] : null;
 })();
 
-/**
- * Schlüsselbilder auf der Zeitachse 0…1. Der Lauf ist zyklisch: 1 ist wieder 0.
- */
-const TAGESLAUF: { zeit: number; name: string }[] = [
-  { zeit: 0.00, name: 'nacht' },
-  { zeit: 0.26, name: 'daemmerung' },
-  // D168: das Licht des Renders als eigener Schlüssel im Tageslauf (ADR-0006 Stufe 3). Sonne
-  // 13° hoch im Nordosten — ein Vormittag, deshalb zwischen Dämmerung und Nebelmorgen.
-  { zeit: 0.39, name: 'tag' },
-  { zeit: 0.52, name: 'nebelmorgen' },
-  { zeit: 0.78, name: 'abendrot' },
-];
-if (MITTAG_AN) TAGESLAUF.splice(2, 2, { zeit: .31, name: 'nebelmorgen' }, { zeit: .39, name: 'tag' },
-  { zeit: .53, name: 'mittag' }, { zeit: .68, name: 'nachmittag' });
-
 function mischeFarbe(a: string, b: string, t: number): string {
   return '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
 }
 
-/**
- * Stimmung zu einem Zeitpunkt.
- *
- * Linear zwischen den Nachbarschlüsseln. Bewusst linear und nicht geglättet: Der
- * Regler ist ein Werkzeug zum Suchen eines Looks, und eine Kurve würde bestimmte
- * Zustände unerreichbar machen — genau die, die man sucht.
- */
 export function stimmungBei(zeit: number, tag = 0): Stimmung {
-  const t = ((zeit % 1) + 1) % 1;
-  let i = 0;
-  for (let k = 0; k < TAGESLAUF.length; k++) if (t >= TAGESLAUF[k].zeit) i = k;
-  const a = TAGESLAUF[i];
-  const b = TAGESLAUF[(i + 1) % TAGESLAUF.length];
-  const spanne = (b.zeit > a.zeit ? b.zeit : b.zeit + 1) - a.zeit;
-  const f = spanne > 0 ? (t - a.zeit) / spanne : 0;
-
-  const A = STIMMUNG[a.name], B = STIMMUNG[b.name];
-  const z = (x: number, y: number) => x + (y - x) * f;
-  const lauf = SONNENLAUF_AN ? himmelslicht(t + tag) : null;
-  return {
-    himmel: mischeFarbe(A.himmel, B.himmel, f),
-    nebel: mischeFarbe(A.nebel, B.nebel, f),
-    nebelNah: z(A.nebelNah, B.nebelNah),
-    nebelFern: z(A.nebelFern, B.nebelFern),
-    sonne: mischeFarbe(A.sonne, B.sonne, f),
-    sonneStaerke: z(A.sonneStaerke, B.sonneStaerke) * (lauf?.staerke ?? 1),
-    umgebung: mischeFarbe(A.umgebung, B.umgebung, f),
-    umgebungStaerke: z(A.umgebungStaerke, B.umgebungStaerke),
-    // Der Sonnenstand wandert mit — das ist der Teil, den man als Bewegung sieht.
-    sonnenstand: lauf?.stand ?? [
-      z(A.sonnenstand[0], B.sonnenstand[0]),
-      z(A.sonnenstand[1], B.sonnenstand[1]),
-      z(A.sonnenstand[2], B.sonnenstand[2]),
-    ] as const,
-    belichtung: z(A.belichtung, B.belichtung),
-    schatten: z(A.schatten ?? 1, B.schatten ?? 1),
-    fenster: z(A.fenster ?? 0, B.fenster ?? 0),
-    zenit: mischeFarbe(A.zenit, B.zenit, f),
-    horizont: mischeFarbe(A.horizont, B.horizont, f),
-    scheibe: PHYSIK_AKTIV && lauf ? lauf.scheibe : z(A.scheibe, B.scheibe) * (lauf?.scheibe ?? 1),
-    hof: z(A.hof, B.hof),
-    randFarbe: mischeFarbe(A.randFarbe, B.randFarbe, f),
-    randStaerke: z(A.randStaerke, B.randStaerke),
-    hemiBoden: mischeFarbe(A.hemiBoden ?? HEMI_BODEN, B.hemiBoden ?? HEMI_BODEN, f),
-    himmelAnteil: z(A.himmelAnteil ?? 0.7, B.himmelAnteil ?? 0.7),
-    // D746: Ohne eigenen Wert auf beiden Seiten bleibt die Vorgabe des Himmels.
-    wolken: A.wolken === undefined && B.wolken === undefined ? undefined : z(A.wolken ?? WOLKEN_VORGABE, B.wolken ?? WOLKEN_VORGABE),
-    klarverlauf: z(A.klarverlauf ?? 0, B.klarverlauf ?? 0),
-    // D368: die Luft wandert mit (nur `?himmel=physik` liest sie).
-    atmosphaere: mischeAtmosphaere(A.atmosphaere ?? ATMOSPHAERE_VORGABE, B.atmosphaere ?? ATMOSPHAERE_VORGABE, f),
-  };
+  return tageslicht(zeit, tag, mischeFarbe);
 }
 
-/** Zeitpunkt eines Schlüsselbilds — für die Schnellwahl in der Oberfläche. */
-export const TAGESZEITEN = TAGESLAUF.map(k => ({ name: k.name, zeit: k.zeit }));
+export { TAGESZEITEN } from '../world/tageslicht.js';
 
 
 /**
@@ -3329,7 +3265,7 @@ function HimmelLicht({ s }: { s: Stimmung }) {
   useEffect(() => {
     const werte = {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-      sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
+      sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
       atmosphaere: s.atmosphaere,
     };
     const himmel = baueHimmel(werte);
@@ -4621,7 +4557,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
   const strassenlicht = tallicht ? (wolkendecke ? TAL_ORTSLICHT.bedeckt : TAL_ORTSLICHT.klar)
     : (wolkendecke ? MILBINGER_WOLKENLICHT : MILBINGER_TAGESLICHT);
   const hoflicht = tallicht ? TAL_ORTSLICHT.hof : MODELLHOF_LICHT;
-  const ortsfoto = ortslicht || hofgiebel ? (wolkendecke ? 'bedeckt' : 'klar') : undefined;
+  const ortsfoto = !s.kalender && (ortslicht || hofgiebel) ? (wolkendecke ? 'bedeckt' : 'klar') : undefined;
   const bodenfarbe = HEMIBODEN_MESSLAUF ?? s.hemiBoden ?? HEMI_BODEN;
   const fuelllicht = (UMGEBUNG_MESSLAUF ?? s.umgebungStaerke) * (HDRI_AN ? .25 : UMLICHT_AN ? .35 : 1);
   const direktlicht = SONNE_MESSLAUF ?? s.sonneStaerke;
@@ -4651,13 +4587,13 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
 
   const himmel = useMemo(() => baueHimmel({
     zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-    sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
+    sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
     atmosphaere: s.atmosphaere,
   }, ortsfoto), [s, ortsfoto]);
   useEffect(() => {
     setzeHimmel(himmel, {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-      sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
+      sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
     });
   }, [himmel, s]);
 
@@ -4705,7 +4641,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       Math.hypot(p.x - hofgiebel.ort[0], p.z - hofgiebel.ort[2]), 55, 135))
       * THREE.MathUtils.smoothstep(s.sonneStaerke, .85, 1.8) : 0;
     const amMoor = moorzeit === undefined ? 0 : abendstunde(moorzeit) * abendnaehe(p.x, p.z);
-    const ort = PHYSIK_AKTIV && !STIMMUNG_MESSLAUF ? 0 : amMoor || amHof || (ortslicht ? milbingerLichtanteil(ortslicht.rahmen, p.x, p.z, s.sonneStaerke) : 0);
+    const ort = s.kalender ? 0 : amMoor || amHof || (ortslicht ? milbingerLichtanteil(ortslicht.rahmen, p.x, p.z, s.sonneStaerke) : 0);
     const tageslicht = amMoor ? MOORABEND : amHof ? hoflicht : strassenlicht;
     const misch = THREE.MathUtils.lerp;
     l.position.set(p.x + misch(s.sonnenstand[0], tageslicht.sonnenstand.x, ort),
@@ -4719,7 +4655,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
         * (1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - mitte.x, p.z - mitte.y), 44, 65));
       l.shadow.radius = misch(1 + 1.9 * hofAnteil, wolkendecke ? 2.7 : 1.75, ort);
     }
-    if (lichtbasis && (!PHYSIK_AKTIV || STIMMUNG_MESSLAUF)) {
+    if (lichtbasis && !s.kalender) {
       // Licht, Horizont und Nebel folgen demselben ortsfesten Übergang. Keine
       // Lichtquellen oder Renderpässe wechseln beim Überschreiten einer Kachel.
       const h = halbkugel.current;
@@ -5103,13 +5039,14 @@ type Laufschritt = {
 };
 
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
-function Spieler({ lastKg, eimer, erholung = 1, feld, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
+function Spieler({ lastKg, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
                    gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
   lastKg: number;
   eimer?: Eimeranschluss;
   /** D906: Faktor der Kleidung auf die Erholung der Ausdauer. */
   erholung?: number;
   wehrwasser?: Wehrwasser;
+  treiber?: readonly Treibstamm[];
   beckenRahmen?: BeckenRahmen;
   beckenStufe?: Beckenstufe;
   /** D458: Landezustand für die Figur (`figur/landung.ts`) — nur Bild, die Regel des Fallschadens bleibt D412. */
@@ -5204,6 +5141,7 @@ function Spieler({ lastKg, eimer, erholung = 1, feld, ziel, gier, neigung, schri
   }
 
   useSpielbild((_, rohDt) => {
+    if (treiber) treibschritt(treiber, Math.min(rohDt, .1), FLUTPEGEL[1]);
     if (sprintAktiv) sprintAktiv.current = false;
     const p = ziel.current?.position;
     if (!p) return;
@@ -5407,7 +5345,9 @@ function Spieler({ lastKg, eimer, erholung = 1, feld, ziel, gier, neigung, schri
 
     const startX = p.x, startZ = p.z;
     let tauchgrenze: ReturnType<typeof tauchschrittGrenze> = null;
-    if ((dx !== 0 || dz !== 0) && !zuSteil) {
+    // Ein treibender Stamm erreicht auch eine reglos schwimmende Figur.
+    const holz = natur && schwimmt ? treiber : undefined;
+    if (((dx !== 0 || dz !== 0) && !zuSteil) || holz) {
       /**
        * Der Regionsrand.
        *
@@ -5433,7 +5373,9 @@ function Spieler({ lastKg, eimer, erholung = 1, feld, ziel, gier, neigung, schri
       const RAND = 1.5;
       const halbB = feld.breiteMeter / 2 - RAND;
       const halbT = feld.tiefeMeter / 2 - RAND;
-      const [kx, kz] = kollision.schiebeRaus(p.x + dx, p.z + dz, p.y);
+      let [kx, kz] = kollision.schiebeRaus(p.x + (zuSteil ? 0 : dx), p.z + (zuSteil ? 0 : dz), p.y);
+      if (holz) [kx, kz] = holzkontakt(holz, kx, kz, p.y, p.y + GROESSE.spieler, SPIELER_RADIUS,
+        BEWEGUNG.tragtier.reiterLast + lastKg, drift.current, FLUTPEGEL[1] > 0 ? feld : undefined);
       const gx = Math.max(-halbB, Math.min(halbB, kx));
       const gz = Math.max(-halbT, Math.min(halbT, kz));
       // Welche Kante, sagt der Übergang zur Nachbarregion (ADR-0014).
@@ -7504,7 +7446,8 @@ export function RegionsSzene({
     const gemischt = geheilt || GEHEILT_ANSICHT ? heileStimmung(basis) : basis;
     // D368: Farben von Nebel, Fernland, Sonne und Fülllicht aus dem physikalischen Himmel; alle
     // Stärken bleiben die der Stimmung. Ohne `?himmel=physik` unverändert.
-    const atmosphaere = HIMMEL_PHYSIK_AN ? koppleStimmung(gemischt) : gemischt;
+    // D368 kennt nur eine Sonne. Bei Kalenderlicht wäre das nachts der Mond.
+    const atmosphaere = HIMMEL_PHYSIK_AN && !basis.kalender ? koppleStimmung(gemischt) : gemischt;
     return tallicht ? mitTallicht(atmosphaere) : atmosphaere;
   }, [tageszeit, kalendertag, geheilt, tallicht]);
   const neigung = useRef(neuerBlick());
@@ -7701,6 +7644,7 @@ export function RegionsSzene({
   }, [welt, terrain, basisfeld, feld, beckenProbe, beckenAktiv, strassenmaske, hoflagen, lod2, klause, strassenwuchs]);
   /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
   const flutholz = useMemo(() => treibholz(feld), [feld]);
+  const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
   const { kollision, siedlungsreste } = useMemo(() => {
     const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe));
@@ -7900,7 +7844,7 @@ export function RegionsSzene({
       {BILDSTAPEL > 0 && <Stapelgrenze grenze={BILDSTAPEL} />}
       <Spurkontext.Provider value={spuren}>
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
-        sonne: s.sonne, sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof,
+        sonne: s.sonne, sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof,
         atmosphaere: s.atmosphaere }}>
       <Beleuchtung s={s} tageszeit={tageszeit + kalendertag} tallicht={tallicht} moorzeit={TORFSTADEL_AN && moor ? tageszeit : undefined} ziel={ref} wiesenbereich={wiesenbereich}
         hofgiebel={!HIMMEL_PHYSIK_AN && !STIMMUNG_MESSLAUF ? hoflagen.find(h => h.modell === 'hof-708') : undefined} fernMaterial={fernMaterial} geheilt={!!geheilt || GEHEILT_ANSICHT} />
@@ -7945,7 +7889,7 @@ export function RegionsSzene({
           weite={qualitaet.weite} rechteckig={beckenFern} />}
       {pegellatte && <FesteNetze><primitive object={pegellatte.netz} /></FesteNetze>}
       <Gespraechsbild spieler={ref} hoeheAn={(x, z) => trittflaeche(feld).hoehe(x, z)} />
-      <Spieler lastKg={lastKg} eimer={eimer} erholung={kleidung?.erholung} feld={feld} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
+      <Spieler lastKg={lastKg} eimer={eimer} erholung={kleidung?.erholung} feld={feld} treiber={treiber} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
                ziel={ref} gier={gier} neigung={neigung}
                schritt={schritt} kollision={kollision} ausdauer={kraft} sprintAktiv={sprintAktiv}
                reitet={reitetRef} gleiterFrei={gleiterRef} onGleiten={onGleiten}
@@ -8066,7 +8010,7 @@ function Lagerstellen({ stellen, nacht, hoeheAn, ziel }: {
               <mesh ref={m => { flammen.current[i] = m; }} position={[0, 0.45, 0]}>
                 <coneGeometry args={[0.3, 0.8, 6]} /><meshBasicMaterial color="#ffa640" toneMapped={false} />
               </mesh>
-              <pointLight ref={p => { lichter.current[i] = p; }} position={[0, 1.2, 0]} color="#ff9a44" distance={22} decay={PHYSIK_AKTIV ? 2 : 1.6} />
+              <pointLight ref={p => { lichter.current[i] = p; }} position={[0, 1.2, 0]} color="#ff9a44" distance={22} decay={LICHTABFALL_AN ? 2 : 1.6} />
               {[[-3, 2], [3, -2]].map(([fx, fz], k) => (
                 <group key={k} position={[fx, hoeheAn(l.x + fx, l.z + fz) - y, fz]}>
                   <mesh position={[0, 0.9, 0]}><cylinderGeometry args={[0.04, 0.05, 1.8, 5]} /><meshStandardMaterial color="#3a2a1a" /></mesh>
