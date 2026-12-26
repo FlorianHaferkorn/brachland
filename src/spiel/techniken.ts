@@ -11,6 +11,7 @@
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import TECHNIKEN_ROH from '../../content/techniken.json';
 import { Techniken, type Auftrag, type Region, type Technik } from '../data/schema.js';
+import { SCHLEICHEN_AN } from './schleichen.js';
 import { schalterAn } from './region.js';
 import { istLeergetoetet, istRuhig, revierZustaende, type Revierregeln, type Revierwelt } from './reviere.js';
 import { istNachgewachsen, type Stelle } from './kraeuter.js';
@@ -21,7 +22,7 @@ export const TECHNIKEN_AN = schalterAn('techniken');
 export const TECHNIKEN = Techniken.parse(TECHNIKEN_ROH);
 const JE = OEKONOMIE_ROH.erfahrung;
 /** Was heute wirkt. Der Rest wartet auf Messung oder Einbau (Ledger G-206). */
-export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick', 'nachsetzen', 'wechsel-im-fluss', 'zweite-beigabe', 'langer-atem']);
+export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick', 'nachsetzen', 'wechsel-im-fluss', 'zweite-beigabe', 'langer-atem', ...(SCHLEICHEN_AN ? ['leiser-tritt'] : [])]);
 /** So heißt die Zeile im Ortsfenster, `lernen:<technik>`. */
 const VOR = 'lernen:';
 

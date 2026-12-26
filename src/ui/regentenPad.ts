@@ -1,3 +1,4 @@
+import { CONTROLLER } from '../spieler/controller.js';
 import { knopfCodes } from '../spieler/gamepad.js';
 
 interface RegentenPadKnopfstand {
@@ -7,10 +8,13 @@ interface RegentenPadKnopfstand {
   start?: boolean;
   andere: boolean;
   richtung?: string;
+  vorrang?: string;
 }
 
 const RICHTUNG = ['Pad:Hoch', 'Pad:Runter', 'Pad:Links', 'Pad:Rechts'];
 const ANDERE = ['Pad:X', 'Pad:Start', ...RICHTUNG];
+// Ein Poll kann mehrere Flanken enthalten. Nur eine davon bewegt im Menü den Fokus.
+const VORRANG = ['Pad:Start', ...RICHTUNG, 'Pad:LB', 'Pad:RB', 'Pad:LT', 'Pad:RT', 'Pad:X'];
 const RUHE: RegentenPadKnopfstand = { a: false, b: false, x: false, andere: false };
 
 export function liesRegentenPad(): RegentenPadKnopfstand {
@@ -20,11 +24,19 @@ export function liesRegentenPad(): RegentenPadKnopfstand {
     if (!pad) return RUHE;
     const knoepfe = knopfCodes(pad.buttons);
     return { a: knoepfe.has('Pad:A'), b: knoepfe.has('Pad:B'), x: knoepfe.has('Pad:X'), start: knoepfe.has('Pad:Start'), andere: ANDERE.some(t => knoepfe.has(t)),
-      richtung: RICHTUNG.find(t => knoepfe.has(t)) };
+      richtung: RICHTUNG.find(t => knoepfe.has(t)),
+      vorrang: CONTROLLER ? VORRANG.find(t => knoepfe.has(t)) : undefined };
   } catch {
     // Gesperrte Gamepad-API darf die Regentenwahl per Tastatur nicht stören.
     return RUHE;
   }
+}
+
+/** Der Poller meldet A vor Richtungen und Schultertasten, B beim Loslassen. */
+export function padNachrang(code: string): boolean {
+  if (!CONTROLLER || !code.startsWith('Pad:')) return false;
+  const { vorrang, b } = liesRegentenPad();
+  return (b && code === 'Pad:A') || (!!vorrang && code !== vorrang);
 }
 
 /** B kommt im Spiel erst beim Loslassen als Tippen an. Ein begonnenes B darf weder abbrechen noch nachrollen. */
@@ -55,6 +67,9 @@ export class RegentenPad {
   }
 
   runter(code: string, bereit: boolean, regentenangebot?: () => boolean): 'abbrechen' | 'sperren' | undefined {
+    // D1512: Die gemeinsame Ortseingabe verwirft angefangene B-Tipps jetzt am Poller.
+    // Ein zweiter Merker sähe dafür kein Loslassen mehr und verschluckte den nächsten Tipp.
+    if (CONTROLLER && code.startsWith('Pad:B:')) return;
     if (code === 'Pad:B:tippen' && (this.offen || this.bNachDialog)) {
       const abbrechen = this.offen && bereit && !this.bVonVorher && !this.bNachDialog && !this.lies().andere;
       this.bVonVorher = false;

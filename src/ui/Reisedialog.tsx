@@ -1,3 +1,4 @@
+import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import React, { type Ref } from 'react';
 
 const KNOPF = {
@@ -13,6 +14,7 @@ export function Reisedialog({ ref, ziel, bereit, reist, onAbbrechen, onReisen }:
   onAbbrechen: () => void;
   onReisen: () => void;
 }) {
+  const pad = usePadHinweise();
   const titelId = React.useId();
   return (
     <div className="brach-schleier" style={{
@@ -32,7 +34,7 @@ export function Reisedialog({ ref, ziel, bereit, reist, onAbbrechen, onReisen }:
         </div>
         <p style={{ color: '#c5bda9', fontSize: 12, margin: '10px 0 0' }}>
           {reist ? <span role="status">Reise wird geladen …</span>
-            : 'Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen · Esc / Start abbrechen'}
+            : pad ? PAD_WAHL + ' · B zurück' : 'Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen · Esc / Start abbrechen'}
         </p>
       </div>
     </div>

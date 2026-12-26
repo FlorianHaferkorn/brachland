@@ -73,6 +73,7 @@ export function trenneFeinteile(g: THREE.BufferGeometry): { koerper: THREE.Buffe
   for (const n of nummern) istFein[n] = 1;
   const teil = (wert: 0 | 1, anzahl: number) => {
     const neu = new THREE.BufferGeometry();
+    neu.name = g.name + (wert ? ' Feinteile' : ' Körper');
     for (const [name, a] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) {
       const breite = a.itemSize * 3, daten = new Float32Array(anzahl * breite);
       for (let i = 0, ziel = 0; i < gesamt; i++) if (istFein[i] === wert) {

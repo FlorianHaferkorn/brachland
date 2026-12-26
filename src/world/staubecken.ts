@@ -10,6 +10,7 @@
  * Alle Masse stehen in `content/staubecken.json` (Spielmeter, x nach Osten, z nach Süden), der Pegel kommt aus der
  * `flutlinie` in `content/regions/oental.json`. Kein three.js.
  */
+import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import type { baueWehrbett } from './wehrbett.js';
 import { FLUTPEGEL } from './flutpegel.js';
 
@@ -229,9 +230,10 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
   function riegelnah(x: number, z: number): number | undefined { const [a, b] = D.linie, dx = b[0] - a[0], dz = b[1] - a[1]; return ((x - a[0]) * -dz + (z - a[1]) * dx) / Math.hypot(dx, dz); }
 
   function drift(x: number, z: number): Ort {
+    if (PHYSIK_AKTIV && plan.verhau) return [PHYSIK.flutOst, -PHYSIK.flutNord];
     let vx = .045, vz = -.02;
     for (const s of D.scharten) { const dx = s.ort[0] - x, dz = s.ort[1] - z, w = Math.hypot(dx, dz) + .4, k = .42 * Math.exp(-w / 2.2) / w; vx += dx * k; vz += dz * k; }
-    const [e] = R.von; if (x < e) vx += .16 * Math.exp((plan.zulauf.sued - x) / 2.5);
+    const [e] = R.von; if (x < e) vx += .16 * Math.exp((PHYSIK_AKTIV ? Math.min(0,plan.zulauf.sued - x) : plan.zulauf.sued - x) / 2.5);
     return [vx, vz];
   }
 }

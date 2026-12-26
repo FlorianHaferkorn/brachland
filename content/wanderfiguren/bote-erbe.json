@@ -26,6 +26,10 @@
       "ort": [47.74477, 12.07729],
       "blick": -69,
       "text": "Er wartet am Weg ins Moos, die Stiefel sind immer noch sauber. „Im Fahlmoos liegt eine, die brütet“, sagt er. „Der Handel gilt dort weiter.“ Dann nennt er eine Zahl und schaut, ob Ihnen die etwas sagt.",
+      "danach": {
+        "wenn": { "art": "regent", "regent": "brutmutter" },
+        "text": "„Das im Fahlmoos hat sich erledigt, höre ich. Der Kollege schreibt es gerade zusammen. Die drei Sachen von dort bleiben jetzt aber liegen, ja?“"
+      },
       "bis": { "art": "nachbarGeheilt", "region": "fahlmoos", "regent": "brutmutter" }
     },
     {

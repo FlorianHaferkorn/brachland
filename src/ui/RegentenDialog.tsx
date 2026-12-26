@@ -1,3 +1,4 @@
+import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import React, { type Ref } from 'react';
 import { REGENTENAKTIONEN, type Regentenaktion } from './regentenEingabe.js';
 
@@ -14,6 +15,7 @@ export function RegentenDialog({ ref, name, aktionen, bereit, onAktion, onAbbrec
   onAktion: (aktion: Regentenaktion) => void;
   onAbbrechen: () => void;
 }) {
+  const pad = usePadHinweise();
   const titelId = React.useId();
   return (
     <div className="brach-schleier" style={{
@@ -40,7 +42,7 @@ export function RegentenDialog({ ref, name, aktionen, bereit, onAktion, onAbbrec
             style={{ ...KNOPF, background: 'transparent', color: '#e6dfce' }}>Abbrechen</button>
         </div>
         <p style={{ color: '#c5bda9', fontSize: 12, margin: '10px 0 0' }}>
-          Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen · Esc / Pad B oder Start abbrechen
+          {pad ? PAD_WAHL + ' · B zurück' : 'Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen · Esc / Pad B oder Start abbrechen'}
         </p>
       </div>
     </div>

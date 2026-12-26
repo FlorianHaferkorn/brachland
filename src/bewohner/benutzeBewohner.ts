@@ -17,6 +17,7 @@ import { Abendgang, baueGeleitgang, Standgang } from './fuehrung.js';
 import { BEWOHNER_AN, LAGE, Tagesgang, type Gang } from './gang.js';
 import { hoere, merke, mitBewohner, vonBewohner } from './gedaechtnis.js';
 import { antworte, beende, beginne, hatAnliegen, type Gespraechslauf, type Schritt } from './gespraech.js';
+import { platzwechsel } from './nachlauf.js';
 import type { Aufenthalt, Punkt } from './tageslauf.js';
 import { Spieluhr } from './uhr.js';
 
@@ -155,19 +156,22 @@ export function benutzeBewohner(p: {
       if (b.ablaeufe.length && ORTE.get(b.ort)?.region === p.region) m.set(b.ort, new Tagesgang(b, UHR, p.meter, () => augenblick(b.id)));
     }
     // Im Stück stehen die anderen am Bach. Kommt der Gereinigte nach, treten sie an ihn heran (D868).
-    if (STUECK && p.meter && STUECK.region === p.region) for (const [id, { platz, beimWolf, abend }] of Object.entries(STUECK.plaetze)) {
+    if (STUECK && p.meter && STUECK.region === p.region) for (const [id, { platz, beimWolf, abend, tritt }] of Object.entries(STUECK.plaetze)) {
       const b = BEWOHNER.get(id);
       if (!b || m.has(id)) continue;
       const stueck = STUECK, wo = (name: string, tritt: number) => {
         const { ort, blick } = b.plaetze[name];
         return { ort: p.meter!(ort), drehung: blick * Math.PI / 180, platz: name, tritt };
       };
-      const sonst = wo(platz, 1), beim = beimWolf && wo(beimWolf, 1);
+      const sonst = wo(platz, tritt), beim = beimWolf && wo(beimWolf, tritt);
       const wohin = () => {
         const { standRef, mulde } = jetzt.current, s = standRef.current;
         return beim && s && stehtBeimWolf(stueck, s, mulde.verlassen, id, weichtVor(stueck, s, UHR.stand), UHR.stand) ? beim : sonst;
       }, stand = new Standgang(wohin, m.size * 9);
-      m.set(id, abend ? new Abendgang(b, abend, UHR, p.meter, () => wohin().platz, stand) : stand);
+      const gang: Gang = abend ? new Abendgang(b, abend, UHR, p.meter, () => wohin().platz, stand) : stand;
+      const nach = beimWolf ?? (stueck.uebergabe.wer === id ? stueck.uebergabe.platz : undefined);
+      if (nach) gang.wechsel = platzwechsel(b, platz, nach, p.meter);
+      m.set(id, gang);
     }
     return m;
   }, [p.meter, p.region, augenblick]);

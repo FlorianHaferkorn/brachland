@@ -30,3 +30,10 @@
     backdrop-filter: none;
   }
 }
+
+/* D1512: Nach einem Mausklick greift :focus-visible bei per Pad gesetztem Fokus nicht zuverlässig. */
+[data-controller] :is([role="dialog"], [role="alertdialog"]):focus,
+[data-controller] :is([role="dialog"], [role="alertdialog"], [role="alert"]) :focus {
+  outline: 2px solid #f3d291;
+  outline-offset: -2px;
+}

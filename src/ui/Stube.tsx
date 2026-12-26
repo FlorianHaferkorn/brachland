@@ -9,6 +9,9 @@
  * Die Welt steht still, solange der Raum offen ist (`angehalten`) — zwei Canvas gleichzeitig
  * wären auf dem Zielgerät ein halber Frame zu viel.
  */
+import { LICHTABFALL_AN } from '../engine/physik.js';
+import { GELENKE_AN } from '../figur/gelenke.js';
+import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
@@ -91,15 +94,15 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
         <meshBasicMaterial color={licht.farbe} toneMapped={false} />
       </mesh>
       <spotLight position={[fx, fy + 0.8, fz - 3]} target-position={[fx * 0.5, 0, 0]}
-                 angle={0.55} penumbra={0.8} decay={1.2} distance={14}
+                 angle={0.55} penumbra={0.8} decay={LICHTABFALL_AN ? 2 : 1.2} distance={14}
                  color={licht.farbe} intensity={licht.staerke * 6} castShadow
                  shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
-      <pointLight ref={glut} position={bau.glut} color={S.glut} intensity={2.4} distance={6} decay={1.8} castShadow />
+      <pointLight ref={glut} position={bau.glut} color={S.glut} intensity={2.4} distance={6} decay={LICHTABFALL_AN ? 2 : 1.8} castShadow />
       <hemisphereLight args={[S.fensterTag, S.erde, fein ? .85 : .45]} />
       {/* Streulicht aus der offenen Tür, an die gleiche Tageszeit wie das Fenster gebunden. */}
       {fein && (
         <pointLight position={amTresen ? [-.25, 2.15, 2.4] : [bau.kamera.ort[0] * .6 + bau.figur.ort[0] * .4 - .5, 2.05, bau.kamera.ort[2] * .6 + bau.figur.ort[2] * .4]} color={licht.farbe}
-                    intensity={(amTresen ? licht.staerke : Math.max(licht.staerke, 1.1)) * 10} distance={8} decay={1.6} />
+                    intensity={(amTresen ? licht.staerke : Math.max(licht.staerke, 1.1)) * 10} distance={8} decay={LICHTABFALL_AN ? 2 : 1.6} />
       )}
       {spindOffen !== undefined && (
         <pointLight position={[-0.3, 1.8, 1.75]} color={licht.farbe} intensity={licht.staerke * 4.5} distance={5} />
@@ -128,6 +131,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
   const lid = useMemo(() => baueLidschlag(scene), [scene]); // Nur die feinen Fassungen haben Lider (D929).
   useEffect(() => {
     if (wahl) legeGestaltAn(scene, wahl);
+    if (GELENKE_AN && wahl) bereiteGelenke(scene);
     scene.traverse(o => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
@@ -143,7 +147,10 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
     if (c) mixer.clipAction(c).play();
     return () => { mixer.stopAllAction(); };
   }, [mixer, scene, g1.animations, g2.animations, wahl]);
-  useFrame((_, dt) => { mixer.update(dt); schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1)); });
+  useFrame((_, dt) => {
+    mixer.update(dt); schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1));
+    if (GELENKE_AN) stelleGelenke(scene, _.camera.position);
+  });
   // Die Gestalten schauen nach −z; `drehung` 0 heisst im Raum: zur Tür, also +π.
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;
 }

@@ -18,13 +18,9 @@
  * 300 m Schaden, obwohl er mit 4 m/s landet (= 0,82 m, unter jeder Schwelle) — und die Rechnung
  * ist auch die ehrliche: Den Knochen ist egal, wo der Fall begann.
  *
- * Alle Werte aus `content/bewegung.json`. Reines Modul ohne three.js und React
- * (`tests/bewegung.test.ts`); die Bildschleife in `RegionsSzene.tsx` ruft nur diese Funktionen.
- *
- * **Leben ausserhalb des Kampfs gibt es noch nicht** (Leben lebt in `kampf/echtzeit.ts`, je Kampf
- * voll). Die Funktionen geben deshalb einen **Anteil** des Lebens zurück; die Szene meldet ihn, und
- * nur „tödlich“ hat heute eine Folge (Aufwachen in der letzten Zuflucht wie nach einer Niederlage,
- * D179). Arbeitswerte, nicht am M1 gespielt.
+ * Die Szene meldet den Schaden anteilig. Seit D780 zieht main.tsx ihn über
+ * kampf/lebensvorrat.ts auch außerhalb des Kampfs ab. Mit physik=1 liefert
+ * wegphysik.ts die Aufprallgeschwindigkeit einschließlich Luftwiderstand.
  */
 import { BEWEGUNG, SCHWERKRAFT } from './tempo.js';
 
@@ -92,7 +88,7 @@ export type KoerperFolge = 'hinweis' | 'aufwachen' | 'niederlage';
 /**
  * Die Folge für den Körper, abhängig davon, ob gerade gekämpft wird (D413).
  *
- * - Leben bleibt übrig → `hinweis` (Leben ausserhalb des Kampfs gibt es nicht).
+ * - Leben bleibt übrig → `hinweis` nach Abzug vom Lebensvorrat.
  * - Aufgebraucht, kein Kampf → `aufwachen` in der letzten Zuflucht (D179).
  * - Aufgebraucht **in einem Kampf in der Welt** → `niederlage`: Der Kampf endet auf demselben Weg
  *   wie eine Niederlage im Kampf (`kampfVorbei`), statt dass die Figur mitten aus dem laufenden

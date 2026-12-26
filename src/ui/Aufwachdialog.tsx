@@ -1,3 +1,5 @@
+import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
+import { spielstartAdresse } from '../spieler/controller.js';
 import React, { type Ref } from 'react';
 import { Aufwachwahl } from './aufwachbedienung.js';
 
@@ -14,6 +16,7 @@ export function Aufwachdialog({ ref, meldung, warnung, onErneut, vorFortsetzen }
   onErneut: () => void | false;
   vorFortsetzen: () => void | false;
 }) {
+  const pad = usePadHinweise();
   const titelId = React.useId();
   const textId = React.useId();
   const [wahl] = React.useState(() => new Aufwachwahl());
@@ -43,13 +46,13 @@ export function Aufwachdialog({ ref, meldung, warnung, onErneut, vorFortsetzen }
             style={{ ...AKTION, background: '#ae8b4424', color: '#e6d5aa', cursor: 'pointer' }}>
             Aufwachen erneut versuchen
           </button>
-          <a data-aufwachaktion href="/" onClick={e => { if (!wahl.ausloesen(vorFortsetzen)) e.preventDefault(); }}
+          <a data-aufwachaktion href={spielstartAdresse()} onClick={e => { if (!wahl.ausloesen(vorFortsetzen)) e.preventDefault(); }}
             style={{ ...AKTION, color: '#e6dfce', textDecoration: 'none' }}>
             Am letzten gesicherten Ort fortsetzen
           </a>
         </div>
         <p style={{ color: '#c5bda9', fontSize: 12, margin: '12px 0 0' }}>
-          Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen
+          {pad ? PAD_WAHL : 'Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen'}
         </p>
       </div>
     </div>

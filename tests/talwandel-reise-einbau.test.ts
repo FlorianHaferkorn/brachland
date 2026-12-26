@@ -24,6 +24,7 @@ import { baueRevierwelt, ladungNachRast, masseAus, regelnAus, vermerkeBegegnung,
 import { ALTER_SCHLUESSEL, ladePlatz, schluessel, schreibePlatz, type Ablage } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
 import * as Wiederaufnahme from '../src/spiel/wiederaufnahme.js';
+import { spielstartAdresse } from '../src/spieler/controller.js';
 import { Aufwachwahl } from '../src/ui/aufwachbedienung.js';
 import { RegentenEingabe, regentenAktionen } from '../src/ui/regentenEingabe.js';
 import { entpackeWelt } from '../src/world/osm.js';
@@ -201,7 +202,7 @@ type Sicht = {
   findeFragment: (id: string) => void;
   nimmAuftrag: (id: string) => void;
   holeAuftrag: (id: string) => void;
-  verwerfeOffeneReise: () => void;
+  verwerfeOffeneReise: () => void | false;
   setOrtOffen: (id: string) => void;
   raste: () => void;
   waehleRegentenaktion: (art: 'umschreiben') => void;
@@ -279,7 +280,7 @@ async function profil(mitAltemStand = false, fremdeZuflucht = false, startstand 
     const seitennavigation = Wiederaufnahme.neueSeitennavigation(() => {});
     seitennavigation.uebernimmDokument(sessionStorage, Wiederaufnahme.neueNavigationskennung());
     const umfeld = {
-      ...Wiederaufnahme,
+      ...Wiederaufnahme, spielstartAdresse,
       useCallback, useEffect, useLayoutEffect, useRef, useState, createElement, neueTauchluft, BEWEGUNG,
       neueRastschreibung, uebernimmRastErholung, adresseFuer, ankunft, regionsMasse: masseAus,
       fahlmoosAnkunftshinweis, ergaenzeOentalProben, regentenfortschritt, RegentenEingabe, regentenAktionen,
@@ -401,7 +402,7 @@ test('Dauerhaft offline vor der ersten Zielwelt: vorhandener Fortsetzungsweg keh
   ok(p.adresse().searchParams.get('reise'));
   deepStrictEqual(p.netzversuche.slice(-1), ['/world/fahlmoos.json']);
   deepStrictEqual(p.fassungen(), vorher);
-  await act(() => p.sicht().verwerfeOffeneReise());
+  await act(() => { p.sicht().verwerfeOffeneReise(); });
   strictEqual(p.sitzung.has('brachland.reise'), false);
   await p.oeffne('/');
   strictEqual(p.adresse().search, '');
@@ -620,7 +621,7 @@ test('Nach Rückfall bei gesperrter Sitzung löst ein alter Verlaufseintrag kein
   strictEqual(p.sicht().ankunftFehler, true);
   await act(() => p.sicht().stilleSicherung());
   deepStrictEqual(p.fassungen(), vorher);
-  await act(() => p.sicht().verwerfeOffeneReise());
+  await act(() => { p.sicht().verwerfeOffeneReise(); });
   const alterEintrag = p.adresse().href;
   await p.oeffne('/');
   p.sperren.sitzung = false;
@@ -802,12 +803,33 @@ test('Rückkehr entfernt das Reiseziel auch bei gesperrter Sitzung und gesperrte
   p.sperren.sitzung = p.sperren.verlauf = true;
   await p.oeffne();
   strictEqual(p.sicht().ankunftFehler, true);
-  await act(() => { p.sicht().verwerfeOffeneReise(); });
+  await act(() => { strictEqual(p.sicht().verwerfeOffeneReise(), false); });
   strictEqual(p.adresse().search, '');
   p.sperren.sitzung = p.sperren.verlauf = false;
   await p.oeffne();
   deepStrictEqual(p.fassungen(), vor);
 });
+
+for (const verlaufGesperrt of [false, true]) {
+  test(`Rückkehr bei gesperrter Sitzung behält beide Bedienhilfen mit ${verlaufGesperrt ? 'gesperrtem' : 'freiem'} Verlauf`, async t => {
+    const p = await profil();
+    t.after(() => p.ende());
+    const start = '?controller=1&aktionsblick=1';
+    await p.oeffne('/' + start);
+    const vor = p.fassungen();
+    await act(async () => { strictEqual(await p.sicht().geheHinueber(fahlmoos.id), true); });
+    p.sperren.sitzung = true;
+    p.sperren.verlauf = verlaufGesperrt;
+    await p.oeffne();
+    strictEqual(p.sicht().ankunftFehler, true);
+    await act(() => { strictEqual(p.sicht().verwerfeOffeneReise(), verlaufGesperrt ? false : undefined); });
+    strictEqual(p.adresse().search, start);
+    p.sperren.sitzung = p.sperren.verlauf = false;
+    await p.oeffne();
+    strictEqual(p.sicht().stand?.region, oental.id);
+    deepStrictEqual(p.fassungen(), vor);
+  });
+}
 
 test('Die Saalrast nach dem Wehrsieg trägt das Team unverändert über den abgebrochenen Zielcommit und Neustart', async t => {
   const wehrwegZumSaal = await wehrweg({ zurZuflucht: true, position: [1076, 880], blick: 0 });

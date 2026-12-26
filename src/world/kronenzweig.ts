@@ -2,13 +2,21 @@
  * D755: Dichte Kronen der Felsmulde. Die Zweigkarten (`tools/laubbueschel/zweigbacken.mjs`) tragen je rund 130 Blätter mit
  * eigener Normale. Licht fällt über die gewölbte Krone ein, das einzelne Blatt glänzt, und der Wind bewegt das Laub.
  */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { WIND_INSTANZ, mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
 
 /** Gemeinsame Uhr aller Zweigkarten in Sekunden. */
 export const KRONENZEIT = { value: 0 };
 
 /** Ausschlag außen in Metern: schwacher Wind, 2 Beaufort bewegt Blätter und dünne Zweige um wenige Zentimeter. */
-const WIND = /* glsl */`#include <begin_vertex>
+const WIND = PHYSIK_AKTIV ? /* glsl */`#include <begin_vertex>
+#ifdef USE_INSTANCING
+  ${WIND_INSTANZ}
+  float laubmass = max(length(windMatrix[0].xyz), 1e-6);
+  float laubweite = smoothstep(1.5, 6., length(position.xz) * laubmass);
+  transformed += windLokal * (.05 * laubweite + .012) / laubmass;
+#endif` : /* glsl */`#include <begin_vertex>
 #ifdef USE_INSTANCING
   float laubmass = length(instanceMatrix[0].xyz);
   vec3 laubort = position * laubmass;
@@ -38,6 +46,7 @@ export function kronenzweig(m: THREE.MeshStandardMaterial): THREE.MeshDepthMater
   m.roughness = .74;
   if (m.map) { m.map.anisotropy = 8; m.map.needsUpdate = true; }
   m.onBeforeCompile = sh => {
+    mitWindfeld(sh);
     sh.uniforms.uKronenzeit = KRONENZEIT;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uKronenzeit;')
       .replace('#include <begin_vertex>', WIND);
@@ -60,6 +69,10 @@ export function kronenzweig(m: THREE.MeshStandardMaterial): THREE.MeshDepthMater
   m.customProgramCacheKey = () => 'kronenzweig-755d';
   const tiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: m.alphaTest });
   tiefe.onBeforeCompile = sh => {
+    if (PHYSIK_AKTIV) {
+      mitWindfeld(sh);
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', WIND);
+    }
     // Drei von acht Karten werfen Schatten. Alle zusammen schlössen das Dach; im Zielbild fällt die Sonne in Flecken auf Mauer und Boden.
     sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
       vec2 laubkachel = floor(vMapUv * 4.);

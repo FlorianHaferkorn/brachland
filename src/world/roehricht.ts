@@ -1,6 +1,9 @@
 /** D569. Die Pflanzorte stammen aus dem gebackenen Schilf. Dessen senkrechte
  * Bänder werden durch Halme mit wechselständigen Blättern und Rispen ersetzt. */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { WIND_GLSL, mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
+import { mitKameralaub } from './kameralaub.js';
 import type { Bauwerk } from './bauwerke.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
@@ -58,17 +61,19 @@ export function baueRoehricht(alt: THREE.Mesh, bau: Bauwerk, feld: HoehenFeld) {
   const mat = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.89});
   const tiefe = new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});
   tiefe.onBeforeCompile = mat.onBeforeCompile = shader=>{
+    mitWindfeld(shader);
     shader.uniforms.uRohrzeit = zeit;
     shader.vertexShader = 'uniform float uRohrzeit;\n'+shader.vertexShader.replace('#include <project_vertex>',`
       vec4 rohr = instanceMatrix * vec4(transformed,1.);
       vec2 ort = instanceMatrix[3].xz;
       float hebel = max(0.,position.y);
-      float boee = sin(dot(ort,vec2(.52,.26))-uRohrzeit*1.72);
-      rohr.xz += vec2(.084,.035) * hebel*hebel * (boee+.24*sin(ort.y*2.1-uRohrzeit*3.4));
+      ${PHYSIK_AKTIV ? `rohr.xz += ${WIND_GLSL} * (.09 * hebel * hebel * windlast((modelMatrix * instanceMatrix[3]).xz));` : `float boee = sin(dot(ort,vec2(.52,.26))-uRohrzeit*1.72);
+      rohr.xz += vec2(.084,.035) * hebel*hebel * (boee+.24*sin(ort.y*2.1-uRohrzeit*3.4));`}
       vec4 mvPosition = modelViewMatrix * rohr;
       gl_Position = projectionMatrix * mvPosition;`);
   };
   tiefe.customProgramCacheKey = mat.customProgramCacheKey = ()=>'uferrohr-1';
+  mitKameralaub(mat);
   const typen = new Map<number,THREE.Matrix4[]>();
   const formen = [schilfhalm(false),schilfhalm(true)];
   const halm = new THREE.Object3D();

@@ -1,3 +1,4 @@
+import { CONTROLLER } from '../spieler/controller.js';
 import { aktionenVon } from '../spieler/eingabe.js';
 import { liesRegentenPad } from './regentenPad.js';
 import { bindeMenueeingabe, type MenueeingabeEmpfaenger } from './karte.js';
@@ -90,6 +91,11 @@ export class MenueSchalter {
       if (e.code === 'Pad:B:tippen' || e.code === 'Pad:B:halten') this.bAusMenue = false;
     };
     const verlassen = () => this.gedrueckt.clear();
+    const padVerloren = () => {
+      this.bAusMenue = false;
+      if (frei()) this.anfordern(true, setzeOffen);
+    };
+    if (CONTROLLER) ziel.addEventListener('padverlust', padVerloren);
     const capture = { capture: true };
     ziel.addEventListener('keydown', runter, capture);
     ziel.addEventListener('keyup', hoch, capture);
@@ -100,6 +106,7 @@ export class MenueSchalter {
       menueempfaenger.get(ziel)?.(art, frisch, e), false, () => this.offen && menueempfaenger.has(ziel));
     return () => {
       entferneMenueeingabe();
+      if (CONTROLLER) ziel.removeEventListener('padverlust', padVerloren);
       ziel.removeEventListener('keydown', runter, capture);
       ziel.removeEventListener('keyup', hoch, capture);
       ziel.removeEventListener('blur', verlassen);

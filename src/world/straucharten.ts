@@ -1,4 +1,5 @@
 /** D543: Die ersten sechs Nummern bleiben den vermessenen Hofsträuchern vorbehalten. */
+import { KAMERAFREI_AN } from '../spieler/kamerafrei.js';
 import * as THREE from 'three';
 import type { Biom } from './osm.js';
 import type { HoehenFeld } from './lod.js';
@@ -48,12 +49,14 @@ export function baueRegionalstrauch(variante: number): THREE.BufferGeometry {
   const blatt: number[] = [], wind: number[] = [], index: number[] = [];
   const mittel: number[] = [], fern: number[] = [];
   const astfarbe = new THREE.Color(artwert.holz), weiss = new THREE.Color();
-  const punkt = (p: THREE.Vector3, n: THREE.Vector3, ton: THREE.Color, u: number, v: number, laub: number) => {
+  const zweige: number[] | null = KAMERAFREI_AN ? [] : null;
+  const punkt = (p: THREE.Vector3, n: THREE.Vector3, ton: THREE.Color, u: number, v: number, laub: number, zweig = false) => {
+    zweige?.push(laub || +zweig);
     position.push(p.x,p.y,p.z); normen.push(n.x,n.y,n.z); farben.push(ton.r,ton.g,ton.b);
     uv.push(u,v); blatt.push(laub); wind.push(Math.max(0,p.y)**1.5 * (laub ? .50 : .16));
   };
   const radial = (az: number) => new THREE.Vector3(Math.cos(az),0,Math.sin(az));
-  const holz = (linie: THREE.Vector3[], dicke: number) => {
+  const holz = (linie: THREE.Vector3[], dicke: number, zweig = false) => {
     const start = position.length / 3;
     for (let j=0; j<linie.length; j++) {
       const r = dicke * (1 - .90*j/(linie.length-1));
@@ -62,7 +65,7 @@ export function baueRegionalstrauch(variante: number): THREE.BufferGeometry {
       for (let k=0;k<3;k++) {
         const a = k*Math.PI*2/3, n = quer.clone().multiplyScalar(Math.cos(a)).addScaledVector(vor, Math.sin(a));
         const p = linie[j].clone().addScaledVector(n,r); if (!j) p.y = Math.max(0,p.y);
-        punkt(p,n,astfarbe,0,0,0);
+        punkt(p,n,astfarbe,0,0,0,zweig);
         if (!j) continue;
         const i=start+3*(j-1), m=(k+1)%3;
         const seite = [i+k,i+m,i+k+3,i+m,i+m+3,i+k+3];
@@ -141,7 +144,7 @@ export function baueRegionalstrauch(variante: number): THREE.BufferGeometry {
       const ende=von.clone().addScaledVector(waag,laenge); ende.y+=h*(.09+.18*wurf()) + .04;
       // Gerade dünne Innenästchen verschwanden vorher zwischen den großen Endbüscheln.
       // Ein offener Dreikant bis zur Gabel, verbliebene Seitentriebe danach im Zweigatlas.
-      if(alter>0 && k%2===0) holz([von,mitte,ende],(.004+.003*(1-t))*(art===2?1.17:1));
+      if(alter>0 && k%2===0) holz([von,mitte,ende],(.004+.003*(1-t))*(art===2?1.17:1),true);
       const seitentriebe = alter===0 ? 2 : alter===1 ? 3 : 4;
       for(let m=0;m<seitentriebe;m++) {
         const ansatz = m===0 ? von : m===1 ? mitte : mitte.clone().lerp(ende,(m-1)*.34);
@@ -161,6 +164,7 @@ export function baueRegionalstrauch(variante: number): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   for (const [k,v,n] of [['position',position,3],['normal',normen,3],['color',farben,3],['uv',uv,2],
       ['blatt',blatt,1],['aWind',wind,1]] as const) g.setAttribute(k,new THREE.Float32BufferAttribute(v,n));
+  if (zweige) g.setAttribute('aKamerazweig', new THREE.Uint8BufferAttribute(zweige, 1));
   g.setIndex(index); g.userData.strauchIndex = { mittel, fern }; g.computeBoundingBox();
   const faktor=1/g.boundingBox!.max.y;
   g.scale(faktor,faktor,faktor); g.computeBoundingBox(); g.computeBoundingSphere(); g.boundingSphere!.radius+=.13;

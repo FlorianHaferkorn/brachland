@@ -5,10 +5,11 @@
  * Kein neues Material und damit kein neuer Schatter mitten im Spiel: Die Brocken sind wieder ein Netz mit Gelenken, je Brocken eines,
  * dessen Lage die Fallrechnung setzt. Die Ecken eines Brockens werden in dem Bild auf Weltmass gebracht, in dem er abbricht.
  */
+import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import { BufferAttribute, BufferGeometry, Bone, type Mesh, Matrix4, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three';
 
 /** Zahl der Brocken, Fallbeschleunigung, Rückprall einer morschen Kruste, Liegezeit und Einsinken in Sekunden. */
-const BROCKEN = 48, G = 9.81, PRALL = .16, LIEGT = 12, SINKT = 4;
+const BROCKEN = 48, G = PHYSIK.schwerkraft, PRALL = .16, LIEGT = 12, SINKT = 4;
 
 interface Bruch { index: BufferAttribute; stufen: Uint32Array; ecken: Uint32Array; ab: Uint32Array; bruchindex: BufferAttribute }
 const brueche = new WeakMap<BufferGeometry, Bruch>();
@@ -93,6 +94,7 @@ export function befallSchwund(netz: Mesh, hoeheAn: (x: number, z: number) => num
       for (let i = haftet; i < N; i++) {
         const s = stuecke[i]; if (!s) continue; da = true;
         if (s.liegt < 0) {
+          if (PHYSIK_AKTIV) s.p.y += .5 * G * dt * dt;
           s.v.y -= G * dt; s.p.addScaledVector(s.v, dt);
           if (s.ziel) s.q.slerp(s.ziel, Math.min(1, dt * 14)); else s.q.premultiply(qd.setFromAxisAngle(s.achse, s.dreh * dt));
           s.boden = hoeheAn(s.p.x, s.p.z); if (s.ziel) s.fest = Math.min(1, s.fest + dt * 6);

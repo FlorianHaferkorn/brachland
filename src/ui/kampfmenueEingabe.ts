@@ -1,5 +1,5 @@
 import { aktionenVon } from '../spieler/eingabe.js';
-import { bindeMenueeingabe, menueFokusindex, menueScrollschritt } from './karte.js';
+import { bindeMenueeingabe, blaettereDialog, menueFokusindex, menueScrollschritt } from './karte.js';
 import { liesRegentenPad } from './regentenPad.js';
 
 export function kampfKnoepfe(rahmen: HTMLElement): HTMLButtonElement[] {
@@ -40,7 +40,7 @@ export function bindeKampfmenue(fenster: EventTarget, rahmen: HTMLElement): () =
     } else if (art === 'anfang' || art === 'ende' || art === 'seiteHoch' || art === 'seiteRunter') {
       // Der aufrufende Kampfrahmen ist der Scrollcontainer.
       const scrollfeld = rahmen.parentElement;
-      if (!scrollfeld) return;
+      if (!scrollfeld || blaettereDialog(e.code, scrollfeld)) return;
       if (art === 'anfang') scrollfeld.scrollTop = 0;
       else if (art === 'ende') scrollfeld.scrollTop = scrollfeld.scrollHeight;
       else {

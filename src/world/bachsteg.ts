@@ -105,6 +105,20 @@ export function stegLagen(hoeheAn: (x: number, z: number) => number): { bohlen: 
   };
 }
 
+/** D1494. Das gleiche Holz trägt die Tageswege auch außerhalb des Stücks. */
+export function stegAmUnterstand(region: string | undefined, bewohner: boolean) {
+  return region === 'oental' && bewohner;
+}
+
+/** Dieselben Bohlen, Auflager und Lagen für Szene und Wegprüfung. */
+export function stegTeile(boden: (x: number, z: number) => number) {
+  const lagen = stegLagen(boden);
+  return [
+    ...lagen.bohlen.map((lage, i) => ({ lage, netz: bohle(1080 + i), holz: true })),
+    ...lagen.steine.map((lage, i) => ({ lage, netz: flachstein(1090 + i, .92, .46, .30), holz: false })),
+  ];
+}
+
 const gelegt = new WeakSet<object>();
 /** Meldet, dass der Steg auf diesem Gelände liegt; die Rückgabe nimmt ihn wieder weg. */
 export function legeSteg(feld: object): () => void {

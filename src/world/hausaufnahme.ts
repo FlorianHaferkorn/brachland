@@ -22,13 +22,14 @@ export interface Hausmass {
   tuer?: Oeffnung;
 }
 
-interface Aufnahme { fenster: Oeffnung[]; tuer?: Oeffnung; hausmass?: Hausmass }
+export interface Zugang { ab: number; bis: number; art: 'platten' | 'treppe' | 'rampe' | 'podest' }
+interface Aufnahme { zugaenge?: Zugang[]; fenster: Oeffnung[]; tuer?: Oeffnung; hausmass?: Hausmass; altbau?: boolean }
 /** Gesetzt nur während `nimmHausAuf`; sonst kosten die Meldungen im Hausgenerator einen Vergleich. */
 export const AUFNAHME: { laeuft: Aufnahme | null } = { laeuft: null };
 
 /** Baut mit `bau` genau ein Haus und gibt sein Aufmaß zurück; `null`, wenn es kein geneigtes oder flaches Dach auf Wänden ist. */
 export function nimmHausAuf(bau: () => { dispose(): void } | null): Hausmass | null {
-  const a: Aufnahme = { fenster: [] };
+  const a: Aufnahme = { fenster: [], altbau: true };
   AUFNAHME.laeuft = a;
   try { bau()?.dispose(); } finally { AUFNAHME.laeuft = null; }
   return a.hausmass ? { ...a.hausmass, fenster: a.fenster, tuer: a.tuer } : null;
@@ -36,7 +37,7 @@ export function nimmHausAuf(bau: () => { dispose(): void } | null): Hausmass | n
 
 /** Nur Fenster und Tür, für Häuser, deren Dachform der Generator nicht meldet. */
 export function nimmOeffnungen(bau: () => { dispose(): void } | null): Pick<Hausmass, 'fenster' | 'tuer'> {
-  const a: Aufnahme = { fenster: [] };
+  const a: Aufnahme = { fenster: [], altbau: true };
   AUFNAHME.laeuft = a;
   try { bau()?.dispose(); } finally { AUFNAHME.laeuft = null; }
   return { fenster: a.fenster, tuer: a.tuer };

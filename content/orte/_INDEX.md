@@ -69,7 +69,7 @@ Zahl kommt jetzt aus `npm run validate` und nicht mehr aus diesem Absatz.
   zuverlässigste Weg zu vollen KP (Ledger G-35). Auch das prüft das Gate.
 - **Über der Flutlinie.** Kein Bewohner und keine Zuflucht liegt unter `flutlinie` der Region (D375) — `npm run validate` prüft gegen das Höhenraster.
 - **Keine Nabe.** Nicht mehr als die Hälfte der Enklaven-Bewohner in einem 80-m-Kreis (Story-Struktur v1).
-- **Abendweg höchstens 150 m** (`abends`): Der Weg ist eine Gerade.
+- **Abendweg höchstens 150 m** (`abends`). Die Zwischenpunkte in `abendweg` führen auf Hin- und Rückweg um Häuser herum (D1494).
 - **Figuren, die weiterziehen, sind keine Orte** — sie liegen in `../wanderfiguren/`.
 - **Kein Dialog.** Ein Satz, der beim Ansprechen oben steht. Wer mehr erzählen
   will, legt ein Fragment an.

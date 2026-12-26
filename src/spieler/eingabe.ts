@@ -17,8 +17,22 @@
  */
 import BELEGUNG_ROH from '../../content/belegung.json';
 import { Belegung as BelegungSchema, EINGABE_KONTEXTE } from '../data/schema.js';
+import { SCHLEICHEN_AN } from '../spiel/schleichen.js';
+import { CONTROLLER } from './controller.js';
+import { schalterAn } from '../spiel/region.js';
 
-export const BELEGUNG_DATEN = BelegungSchema.parse(BELEGUNG_ROH);
+const belegung = BelegungSchema.parse(BELEGUNG_ROH);
+export const BELEGUNG_DATEN = {
+  ...belegung,
+  aktionen: belegung.aktionen
+    .filter(a => (a.id !== 'ducken' || SCHLEICHEN_AN)
+      && (a.id !== 'reiten' || (CONTROLLER && schalterAn('reitprobe'))))
+    .map(a => {
+      if (!CONTROLLER) return a;
+      if (a.id === 'geraet' && schalterAn('geraete')) return { ...a, verdrahtet: true };
+      return a.controller ? { ...a, pad: [...a.pad, ...a.controller] } : a;
+    }),
+};
 export type Aktion = string;
 export type Kontext = typeof EINGABE_KONTEXTE[number];
 export type Spielzustand = 'welt' | 'kampf_frei' | 'kampf_ziel';

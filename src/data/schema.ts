@@ -433,6 +433,8 @@ export const Ort = z.object({
    * gehen nur die, die nah genug wohnen. `validate` prüft Ziel, Region und Weglänge.
    */
   abends: z.string().optional(),
+  /** Zwischenpunkte zum Abendziel (Breite, Länge), auch auf dem Rückweg. */
+  abendweg: z.array(z.tuple([z.number(), z.number()])).optional(),
 });
 export type Ort = z.infer<typeof Ort>;
 
@@ -609,6 +611,8 @@ export const Geleit = z.object({
   abschied: Satz, ruf: Satz, abbruch: Satz,
   /** Erst nach diesem Merker im eigenen Gedächtnis (D870). Ohne ihn: sobald der Auftrag des Stücks angenommen und nichts entschieden ist. */
   nachMerker: z.string().optional(),
+  /** Bis zu diesem Wegmeter bleibt der Vorausgehende auf der Spur, etwa über einen Steg. */
+  einspurigBis: z.number().nonnegative().optional(),
   /**
    * Auf gleicher Höhe neben dem Spieler statt voraus (D870), `abstand` Meter seitlich. Nach `beiMeter` hält sie sich auf
    * der Seite, die von `meidet` abgewandt ist; davor auf der ihm zugewandten.
@@ -653,6 +657,8 @@ export const Stueck = z.object({
    * Quelle für Orte (D866). `text`: was er dort vor der Entscheidung sagt; wer ein Gespräch hat, braucht keinen.
    */
   plaetze: z.record(z.string(), z.object({ platz: z.string(), text: z.string().max(400).optional(),
+    /** Meter beim Herantreten in Blickrichtung. Am Ufer bleibt der Schritt kurz. */
+    tritt: z.number().nonnegative(),
     /** D868: Platz am Tag, an dem der Gereinigte nachgekommen ist. Von dort tritt er bis auf `vertraut` an den Wolf heran. */
     beimWolf: z.string().optional(),
     /** D878: Ab `ab` geht er zu diesem Platz und ist dort im Haus, ab `bis` kommt er zurück. Anteile des Tages. */
@@ -1587,7 +1593,16 @@ const Traglastwerte = z.object({
  */
 const sek = (max: number) => z.number().min(0).max(max);
 const grad = (max: number) => z.number().min(0).max(max);
+const gelenkform = z.object({ zuwachs: z.number().min(0).max(.3) }).strict();
+const scharnier = gelenkform.extend({ zone: z.number().positive().max(.25), spitze: z.number().min(0).max(.02) });
 export const Figurlaufzeit = z.object({
+  gelenke: z.object({
+    herkunft: z.string().min(1), nah: z.number().positive().max(30), ausblenden: z.number().positive(),
+    pruefGrad: z.number().positive().max(150), flaechenreserve: z.number().positive().max(.5),
+    ellbogen: scharnier, knie: scharnier.extend({ verjuengung: z.number().min(0).max(.3), rundung: z.number().positive() })
+      .refine(k => k.rundung <= k.zone, 'Rundung reicht über die Kniezone hinaus'),
+    schulter: gelenkform, huefte: gelenkform, hand: gelenkform,
+  }).strict().refine(g => g.ausblenden <= g.nah, 'Ausblendstrecke länger als Nahbereich'),
   stand: z.string(),
   /** Sekunden, über die der Versatz zur neuen Pose abklingt, je Übergangsart. */
   uebergang: z.object({
@@ -2122,6 +2137,37 @@ export const Nahhoehen = z.object({
 export type Nahhoehen = z.infer<typeof Nahhoehen>;
 
 const Wendetempo = z.object({ ruhig: z.number().positive().max(2).describe('rad/s beim Äsen'), schreck: z.number().positive().max(8).describe('rad/s beim Aufmerken und auf der Flucht') }).strict();
+/** D1450: Maße und Lasten für sichtbare Abdrücke, ohne Einfluss auf Bewegung oder Kampf. */
+const Spurmass = z.object({
+  form: z.enum(['schuh', 'pfote', 'schale', 'faecher', 'zehen']),
+  kg: z.number().positive(), langM: z.number().positive(), beine: z.union([z.literal(2), z.literal(4)]),
+}).strict();
+export const Fussspuren = z.object({
+  grenze: z.number().int().positive().max(1024), umkreisM: z.number().positive(),
+  uferAb: z.number().positive().max(1), moorfeuchte: z.number().positive().max(1),
+  wattiefeM: z.number().nonnegative(), hangMax: z.number().positive(),
+  trockenS: z.number().positive(), nassS: z.number().positive(),
+  bezugKg: z.number().positive(), tiefeM: z.number().positive(),
+  schritt: z.object({
+    hubM: z.number().positive(), spaltM: z.number().positive(), abstandZyklen: z.number().positive().lt(.5),
+    entlastet: z.number().positive().max(1), traegt: z.number().positive().max(1),
+  }).strict().refine(s => s.entlastet < s.traegt && s.spaltM < s.hubM, 'Schwung und Auflage trennen'),
+  relief: z.object({
+    saat: z.number().int(), streuung: z.number().nonnegative().lt(1), drehungGrad: z.number().nonnegative().max(15),
+    wulstBreiteM: z.number().positive(), wulstAnteil: z.number().positive().max(1), profilabstandM: z.number().positive(),
+    wandTrockenM: z.number().positive(), wandNassM: z.number().positive(),
+    verdeckung: z.number().nonnegative(), feuchteanteil: z.number().nonnegative(),
+    schattenMax: z.number().positive().max(.60), lichtMax: z.number().positive().max(.25),
+  }).strict().refine(r => r.wandNassM <= r.wandTrockenM && r.wandTrockenM < r.profilabstandM / 2,
+    'Die feuchte Wand steht steiler und lässt Platz für die Stollen')
+    .refine(r => r.verdeckung + r.feuchteanteil < r.schattenMax, 'Im Schatten bleibt die Innenkante erkennbar'),
+  pfote: z.array(z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()])).min(1),
+  arten: z.record(Kennung, Spurmass),
+}).strict().refine(w => w.nassS < w.trockenS, 'Nasse Tritte laufen schneller zu')
+  .refine(w => w.arten.spieler?.form === 'schuh', 'Der Schuh ist das Bezugsmaß')
+  .refine(w => w.arten['k7-wolf']?.form === 'pfote', 'Die Pfote ist am K7-Wolf normiert');
+export type Fussspuren = z.infer<typeof Fussspuren>;
+
 /** D1057: Wie schnell frei laufende Tiere wenden (`content/tiergang.json`, Regel in `src/world/tierkurs.ts`). */
 export const Tiergang = z.object({
   groessen: z.object({ klein: Wendetempo, mittel: Wendetempo, gross: Wendetempo }).strict()
@@ -2368,6 +2414,29 @@ export const GegnerDaten = z.object({
   .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
 export type GegnerDaten = z.infer<typeof GegnerDaten>;
 
+/** D1515 · Ausschließlich für die renderfreie Kampfprobe. Zeiten in s, Längen in m. */
+const Spielweise = z.object({
+  reaktion: z.number().positive(), streuung: z.number().nonnegative(),
+  fehler: z.number().min(0).max(1), reserve: z.number().nonnegative(),
+});
+export const KampfprobeDaten = z.object({
+  herkunft: z.string().min(1),
+  profile: z.tuple([
+    Spielweise.extend({ name: z.literal('mittelmäßig') }),
+    Spielweise.extend({ name: z.literal('gut') }),
+    Spielweise.extend({ name: z.literal('sehr gut') }),
+  ]),
+  gegenproben: z.array(z.object({
+    gegner: z.string().min(1), waffe: WaffenDaten.shape.id,
+    profil: z.enum(['mittelmäßig', 'gut', 'sehr gut']), reserve: Spielweise.shape.reserve,
+  }).strict()).min(1),
+  saat: z.number().int().nonnegative(), laeufe: z.number().int().positive(),
+  reichweitenanteil: z.number().positive().max(1), zugabe: z.number().nonnegative(),
+  mindestens: z.number().positive(), start: z.number().positive(), regentenstart: z.number().positive(),
+  bachHalbbreite: z.number().positive(), grenze: z.number().positive(), regentengrenze: z.number().positive(),
+}).strict().refine(d => d.saat + d.laeufe <= 2 ** 32, 'Saatbereich überschreitet 32 Bit');
+export type KampfprobeDaten = z.infer<typeof KampfprobeDaten>;
+
 /** D903: Trinken im Kampf (`content/trinken.json`). Zeiten in Sekunden. */
 export const TrinkenDaten = z.object({
   /** Vom Ansetzen bis der Schluck unten ist. Bis dahin bricht ein Treffer ab. */
@@ -2609,6 +2678,7 @@ export const Belegung = z.object({
     kontext: z.enum(EINGABE_KONTEXTE),
     tasten: z.array(z.string().min(1)).max(4).describe('Tastatur und Maus, Standardbelegung'),
     pad: z.array(z.string().regex(/^Pad:/)).max(2).describe('Gamepad-Grundbelegung, fest (A-29 (5))'),
+    controller: z.array(z.string().regex(/^Pad:/)).max(2).optional().describe('Zusätzliche Knöpfe nur bei controller=1'),
     fest: z.boolean().optional().describe('nicht frei belegbar (Esc löst im Browser ohnehin den Zeiger)'),
     verdrahtet: z.boolean().describe('liest der Code die Aktion schon? Sonst nur vorgesehen'),
   }).strict()).min(1),
@@ -2775,6 +2845,16 @@ export const Bewegung = z.object({
   }).strict().refine(l => l.rennen > l.gehen, 'Rennen muss schneller sein als der Laufschritt')
     .refine(l => l.rennenProbe.includes(l.rennen), 'rennenProbe enthält den Standard nicht')
     .refine(l => l.rennenProbe.every(r => r > l.gehen), 'ein Probewert liegt nicht über dem Laufschritt'),
+  schleichen: z.object({
+    tempo: Tempo, duckenS: z.number().positive(), hoehe: z.number().positive(),
+    beckenTiefer: z.number().positive(), vorGrad: z.number().positive().lt(90),
+    halmAbstand: z.number().positive(), aufmerken: z.number().positive(), sichtGedeckt: z.number().positive(),
+    leiserTritt: z.number().positive().lt(1), geruch: z.number().positive(), windanteil: z.number().positive().lt(1),
+    rascheln: z.number().positive(), hinsehenS: z.number().positive(), losgehenGrad: z.number().positive().max(90),
+    spurS: z.number().positive(),
+    nachsehenTempo: Tempo, suchradius: z.number().positive(), ...Benannt,
+  }).strict().refine(s => s.sichtGedeckt < s.aufmerken && s.geruch * (1 + s.windanteil) < s.aufmerken
+    && s.hinsehenS < s.spurS, 'Deckung muss helfen und die Spur das Hinsehen überdauern'),
   /** D942: Wie schnell die Figur ein aufgeschaltetes Ziel höchstens umrundet; darunter gilt `mindest` in m/s. */
   umkreisen: z.object({ gradJeSekunde: z.number().positive().max(360), mindest: Tempo, ...Benannt }).strict(),
   reiten: z.object({ gehen: Tempo, rennen: Tempo, ...Benannt }).strict()
@@ -2828,5 +2908,60 @@ export const Bewegung = z.object({
     .refine(t => t.masse.min <= t.masse.max, 'masse.min über masse.max')
     // Physik (D398): Das leichteste Tier dieser Art muss den Reiter beim Traglastanteil tragen.
     .refine(t => t.masse.min * t.traglastAnteil >= t.reiterLast - 1e-9, 'das leichteste Tier trägt den Reiter nicht'),
-}).strict();
+}).strict().refine(b => b.schleichen.tempo < b.laufen.gehen, 'Geducktes Gehen muss langsamer sein als der Laufschritt');
 export type Bewegung = z.infer<typeof Bewegung>;
+
+export const HauszugangDaten = z.object({
+  breite: z.number().positive(),
+  vorfeld: z.number().positive(),
+  absturz: z.number().positive(),
+  hangGrad: z.number().positive().lt(90),
+  einbindung: z.number().positive(),
+  quelle: z.string().min(1),
+}).strict();
+
+/** D1506: Die abgetastete Kugelhülle muss ins vorhandene Wandraster passen (0,35 m). */
+export const KamerafahrtDaten = z.object({
+  radius: z.number().positive().max(0.31),
+  einzug: z.number().positive(),
+  rueckkehr: z.number().positive(),
+  haltezeit: z.number().nonnegative(),
+  vorsprung: z.number().nonnegative(),
+  tempo: z.number().positive(),
+  schwenk: z.number().positive().lt(Math.PI / 2),
+  weitwinkel: z.number().min(55).lt(180),
+  quelle: z.string().min(1),
+}).strict().refine(k => k.einzug > k.rueckkehr, 'Einzug muss schneller als Rückkehr sein');
+
+/** D1514: Die Auswahl bleibt vor der Figur oder Kamera, auch beim Halten eines Angebots. */
+export const AktionsblickDaten = z.object({
+  halbwinkelGrad: z.number().positive().lt(90),
+  wechselGrad: z.number().nonnegative(),
+  augenhoehe: z.number().positive(),
+  zielhoehe: z.number().positive(),
+  tuerhoehe: z.number().positive(),
+  bodenfund: z.number().positive(),
+  probenradius: z.number().min(0.005).max(0.03),
+  quelle: z.string().min(1),
+}).strict().refine(b => b.wechselGrad < b.halbwinkelGrad, 'Der Blickwechsel muss im Blickfeld möglich bleiben');
+
+/** SI-Werte der Physikprobe. Höhen in m, Zeit in s, Winkel des Standorts in Grad. */
+const positivSI = z.number().finite().positive();
+export const Physik = z.object({
+  schwerkraft: positivSI, luftdichte: positivSI, wasserdichte: positivSI, schalltempo: positivSI,
+  startdatum: z.string().date(), breitengrad: z.number().min(-90).max(90),
+  licht: z.object({
+    nacht: z.number().min(-90), daemmerung: z.number().negative(), morgen: positivSI,
+    tag: positivSI, mittag: positivSI.max(90), saum: positivSI.max(90),
+  }).strict().refine(l => l.nacht < l.daemmerung && l.morgen < l.tag && l.tag < l.mittag, 'Lichtstufen nach Sonnenhöhe ordnen'),
+  holzdichte: positivSI, holzCw: positivSI, gerinnerauheit: positivSI, flutOst: positivSI, flutNord: positivSI,
+  wind: z.object({
+    x: z.number().finite(), z: z.number().finite(), tempo: z.number().finite().nonnegative(),
+    boe: z.number().min(0).max(1), wellenlaenge: positivSI, bezugsdruck: positivSI, haarspitze: positivSI,
+    wolkenfaktor: positivSI, moorfaktor: positivSI,
+  }).strict().refine(w => Math.hypot(w.x, w.z) > 0, 'Windrichtung fehlt'),
+  laterne: z.object({ masse: positivSI, widerstandsflaeche: positivSI, daempfung: positivSI }).strict(),
+  weg: z.object({ stufenhoehe: positivSI, ebeneArbeit: positivSI, eimermasse: positivSI, stromflaeche: positivSI }).strict(),
+  quelle: z.string().min(1),
+}).strict().refine(p => p.holzdichte < p.wasserdichte, 'Treibholz muss schwimmen');
+export type Physik = z.infer<typeof Physik>;

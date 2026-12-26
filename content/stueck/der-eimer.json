@@ -105,10 +105,12 @@
   },
   "plaetze": {
     "dorf-magd": {
-      "platz": "bach"
+      "platz": "bach",
+      "tritt": 0.4
     },
     "dorf-alte": {
       "platz": "bach",
+      "tritt": 1,
       "text": "Sie zählt die Schritte zum Wasser und kommt jedes Mal auf eine andere Zahl. Gestern, sagt sie, hatte die Magd noch zwei Eimer.",
       "beimWolf": "beim-wolf",
       "abend": {
@@ -119,6 +121,7 @@
     },
     "dorf-bursche": {
       "platz": "bach",
+      "tritt": 1,
       "text": "Er trägt der Alten das Wasser und redet dabei weiter. Gestern war ich ein Stück oben, wegen Holz. Da hört man den Wolf. Also, bellen tut er nicht, nur gehen, und immer gleich schnell. Obacht, das schwappt.",
       "beimWolf": "beim-wolf",
       "abend": {
@@ -179,6 +182,22 @@
         12.080512
       ],
       [
+        47.732878,
+        12.080573
+      ],
+      [
+        47.732831,
+        12.080685
+      ],
+      [
+        47.732805,
+        12.0807166
+      ],
+      [
+        47.7327633,
+        12.0807329
+      ],
+      [
         47.732558,
         12.08031
       ],
@@ -227,7 +246,8 @@
     ],
     "abschied": "So, weiter geh ich nicht. Wenn Sie den Wolf hören, das klingt wie einer, der auf und ab geht.",
     "ruf": "He, nicht so schnell!",
-    "abbruch": "Na gut. Dann geh ich halt heim."
+    "abbruch": "Na gut. Dann geh ich halt heim.",
+    "einspurigBis": 26
   },
   "nachTod": [
     {

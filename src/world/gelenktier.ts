@@ -7,6 +7,7 @@ import { clone as klonSkelett } from 'three/addons/utils/SkeletonUtils.js';
 import { befallSchwund, brichBefall } from './befallschwund.js';
 import { beschmutze, type Schmutzmass } from './fellschmutz.js';
 import { ziehHaare } from './haarzug.js';
+import { fusswechsel, type Auftritt } from '../spiel/fussspuren.js';
 import { bauePfotenhalt, type Lauf } from './pfotenhalt.js';
 import { baueUmsehen } from './tierblick.js';
 import type { Spiegel } from './tierwasser.js';
@@ -20,6 +21,8 @@ export interface Gangart { clip: string; ab: number; weite: number; streck?: { c
 export interface Gelenkart {
   /** D953: Datei mit Clips, die gleichnamige aus `datei` ersetzen. */
   clips?: string;
+  /** Fußgelenke eines Modells ohne Pfotenhalt, Höhe in Standlage einschließlich Toleranz. */
+  auflage?: { namen: string[]; stand: number };
   name: string;
   datei: string;
   /** Netze der Nahstufe ohne Befall; dazu gehören `<erstes>_fern`, `Befall` und `Befall_fern`. */
@@ -158,6 +161,22 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
   const zuvor = { x: 0, z: 0 };
   const tier = {
     objekt,
+    /** D1450: Nur die laufenden Welttiere hängen einen Empfänger an, nie Vorlauf oder Kampftiere. */
+    spur(auftritt: Auftritt) {
+      const namen = art.laeufe?.map(l => l.pfote) ?? art.auflage?.namen ?? [];
+      const fuesse = namen.map(n => objekt.getObjectByName(n)!);
+      const wechsel = fusswechsel(), ort = new Vector3(), lokal = new Vector3();
+      return (geht: boolean, kurs: number, skala: number) => {
+        if (!geht || schwimmt || fern) { wechsel.loese(); return; }
+        for (let i = 0; i < fuesse.length; i++) {
+          const fuss = fuesse[i];
+          const steht = pfoten ? pfoten.steht(i) : objekt.worldToLocal(fuss.getWorldPosition(lokal)).y <= art.auflage!.stand;
+          if (!wechsel.aufgesetzt(i, steht)) continue;
+          fuss.getWorldPosition(ort);
+          auftritt(ort.x, ort.z, kurs, Math.sign(objekt.worldToLocal(lokal.copy(ort)).x), skala);
+        }
+      };
+    },
     /** D845: Fällt der Befall während des Spiels weg, schüttelt sich das Tier und verliert ihn dabei; ein schon geheiltes Tier erscheint gleich ohne. */
     setzeBefall(an: boolean) {
       if (an === krank) return;
@@ -175,7 +194,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
     /** Abstand zur Kamera in Metern. Der Übergang hat zwei Meter Spiel, damit er an der Grenze nicht flackert. */
     setzeAbstand(d: number) { const f = istFern(d, fern, art.fernAb); if (f !== fern) { fern = f; zeige(); } },
     /** `tat` mit `zeit` in Anteilen des Clips führt der Kampf; ohne Angabe entscheidet der Weg zwischen Stehen und Gehen. */
-    zeichne(l: Readonly<Tierlage>, dt: number, tat?: string, zeit = 0, skala = 1) {
+    zeichne(l: Readonly<Tierlage>, dt: number, tat?: string, zeit = 0, skala = 1, spur?: (geht: boolean, kurs: number, skala: number) => void) {
       const weg = neu ? 0 : Math.hypot(l.x - zuvor.x, l.z - zuvor.z), sprung = weg > Math.max(.5, SPRUNGTEMPO * dt);
       // D844: Geht es gegen seine Blickrichtung, laufen die Läufe rückwärts.
       const zurueck = (l.x - zuvor.x) * Math.sin(l.kurs) + (l.z - zuvor.z) * Math.cos(l.kurs) > weg * .5;
@@ -260,6 +279,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
       objekt.position.set(l.x, (vorn + hinten + rechts + links) / 4, l.z); objekt.rotation.set(nick, l.kurs, roll);
       objekt.scale.setScalar(skala);
       pfoten?.halte(dt, geht, !schwimmt && !tat && !sprung && !neu && !fern, skala);
+      spur?.(geht && !tat, l.kurs, skala);
       neu = false;
     },
     loese() { schwund?.loese(); schwund = null; schlamm?.loese(); mixer.stopAllAction(); mixer.uncacheRoot(modell); objekt.removeFromParent(); },

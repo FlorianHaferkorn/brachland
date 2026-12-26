@@ -2,7 +2,7 @@
 last-reviewed: 2026-12-26
 shelf-life-days: 180
 ---
-# Zehn Fragen an jeden Ort (D1460)
+# Elf Fragen an jeden Ort (D1460, D1526)
 
 > Flo, 26.12.2026: „diese Fragen und ggf. noch weitere (recherchiere andere Quellen für das Thema) sollten wir immer stellen“
 
@@ -11,7 +11,7 @@ shelf-life-days: 180
 **Wohin mit den Antworten:** in den Bericht an die Leitung, offene Schwächen in die Ledgerzeile des Orts.
 **Maß:** Eine Frage darf offen bleiben, wenn der Grund dabeisteht. „Hier passiert nichts, das ist ein Durchgang“ ist eine gültige Antwort. Ein Ort, der auf alles eine Antwort erzwingt, wirkt gestellt.
 
-## Die Fragen
+## Die elf Fragen
 
 | Nr. | Frage | So prüft man es im Spiel | Quelle |
 |---|---|---|---|
@@ -25,10 +25,11 @@ shelf-life-days: 180
 | 8 | **Was soll man fühlen, und was trägt das?** Zuerst das Gefühl, dann Licht, Enge, Ton, Wetter. | In einem Wort benennen. Ein anderer nennt sein Wort, ohne unseres zu kennen. | [T] |
 | 9 | **Was findet nur, wer genau hinsieht?** | Mindestens eine Sache, die man verpassen darf, ohne dass etwas fehlt. | [S] |
 | 10 | **Was ändert sich, wenn man wiederkommt?** Tageszeit, Wetter, Folge einer eigenen Tat. | Morgens und abends hingehen, dazu vor und nach dem Auftrag, falls es einen gibt. | [T] |
+| 11 | **Was konnte man vorher, und was kann man danach?** | Vom vorigen Ort her kommen und zum nächsten weitergehen. Wo konnte man die Handlung gefahrlos versuchen, wo wird sie schwieriger, wo ändert sich die Lösung und wo muss sie sitzen? Ohne Hinweise nachspielen. | [Lernbogen](LERNBOGEN.md) |
 
 ## Beispiel Torfstadel am Filzenrand (am gebauten Ort, 26.12.2026)
 
-Geprüft an `?region=fahlmoos&torfstadel=1&zeit=.8` (D1430 bis D1435) und am [Ortstext](../content/orte/torfstadel.json). Kein Blindvergleich.
+Fragen 1 bis 10 geprüft an `?region=fahlmoos&torfstadel=1&zeit=.8` (D1430 bis D1435) und am [Ortstext](../content/orte/torfstadel.json). Kein Blindvergleich.
 
 1. Vom Torfweg aus die Laterne am Tor, danach ihr Spiegelbild in der Pfütze davor.
 2. Der [beschriebene Ankunftsweg](../content/orte/torfstadel/ankunft.json) kommt von Osten. Von dort sieht man nur eine dunkle Bretterwand; Laterne, Tor und Torfstapel zeigen sich erst an der Stadelecke. Geprüft in `tests/torfstadel.test.ts`.
@@ -40,10 +41,11 @@ Geprüft an `?region=fahlmoos&torfstadel=1&zeit=.8` (D1430 bis D1435) und am [Or
 8. Erleichterung.
 9. Kerben im Holz über dem Torfstapel, eine je Fuhre.
 10. Abends Laterne und Nebel, tagsüber keines von beiden. Nach der Heilung des Moors liegt frisch gestochener Torf rechts vom Tor, und eine Kerbe kommt dazu.
+11. Wer schon in der Kirche am Nordhang gerastet hat, konnte dort die Marke laden. Am Torfstadel kann man laut [Wegtexten zur Eiprobe](../content/orte/torfhuette-stecherin/kapitelwege.json) zusätzlich lernen, wann nach einer Rast Molche nachziehen und wann der Bestand dafür fehlt. Ob man das ohne Text erkennt, ist unbelegt.
 
 ## Quellen
 
-Keine der Quellen enthält eine Prüfliste für einen einzelnen Ort. Die Fragen sind daraus abgeleitet und auf BRACHLAND zugeschnitten. Übernommen werden Prinzipien, keine Gestaltung (ADR-0007).
+Frage 11 verbindet die Ortsprobe aus Frage 6 mit dem [Weg über mehrere Orte](LERNBOGEN.md). Keine der folgenden Quellen enthält eine Prüfliste für einen einzelnen Ort. Die Fragen sind daraus abgeleitet und auf BRACHLAND zugeschnitten. Übernommen werden Prinzipien, keine Gestaltung (ADR-0007).
 
 - **[Z]** Nintendo zu „Breath of the Wild“, CEDEC 2017, in [englischer Zusammenfassung aus zweiter Hand](https://gist.github.com/idbrii/e39fe96279aa1670319bfa521d907399): Große Formen dienen als Landmarke, mittlere verdecken und enthüllen, kleine geben den Takt. Bauten ziehen verschieden stark an.
 - **[S]** Harvey Smith und Matthias Worch, „What Happened Here?“, GDC 2010, gelesen über [Nieman Storyboard](https://niemanstoryboard.org/2011/01/14/harvey-smith-on-environmental-storytelling-and-embedding-narrative/): Der Spieler erschließt den Hergang aus Spuren. Manches muss man verpassen können.

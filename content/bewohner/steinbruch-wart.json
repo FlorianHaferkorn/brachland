@@ -18,10 +18,10 @@
       "blick": -74
     },
     "oben": {
-      "wo": "am Weg oberhalb der Hütte",
+      "wo": "am Weg vor der Rinne",
       "ort": [
-        47.728508,
-        12.083637
+        47.7283018,
+        12.0836637
       ],
       "blick": -30
     },
@@ -53,8 +53,8 @@
       "nach": "bruch",
       "punkte": [
         [
-          47.7284434,
-          12.0838624
+          47.7283108,
+          12.0838373
         ]
       ]
     },
@@ -104,7 +104,7 @@
           ]
         },
         {
-          "ab": 0.38,
+          "ab": 0.41,
           "stationen": [
             {
               "platz": "huette",
@@ -138,7 +138,7 @@
           ]
         },
         {
-          "ab": 0.72,
+          "ab": 0.69,
           "stationen": [
             {
               "platz": "huette",

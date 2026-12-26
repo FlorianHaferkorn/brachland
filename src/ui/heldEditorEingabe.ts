@@ -1,10 +1,16 @@
 import { starteAufwachPad } from './aufwachbedienung.js';
 import { menueFokusindex } from './karte.js';
-import { liesRegentenPad } from './regentenPad.js';
+import { CONTROLLER } from '../spieler/controller.js';
+import { verwerfePadTipp } from '../spieler/gamepad.js';
+import { liesRegentenPad, padNachrang } from './regentenPad.js';
 
 const BEDIENBAR = 'button:not(:disabled), input:not(:disabled)';
 
-export function bindeHeldEditor(fenster: Window, editor: HTMLElement, aendereHaut: (schritt: -1 | 1) => void): () => void {
+export function bindeHeldEditor(fenster: Window, editor: HTMLElement, aendereHaut: (schritt: -1 | 1) => void,
+  zusatz?: {
+    drehe: (schritt: -1 | 1) => void;
+    name: (art: 'vor' | 'zurueck' | 'schreibe' | 'tilge') => void;
+  }): () => void {
   const gehalten = new Set<string>();
   let aFreigabebild = 0;
   const beobachteA = () => {
@@ -44,6 +50,23 @@ export function bindeHeldEditor(fenster: Window, editor: HTMLElement, aendereHau
     if (e.repeat || gehalten.has(e.code)) return;
     gehalten.add(e.code);
     const pad = liesRegentenPad();
+    if (CONTROLLER && zusatz) {
+      if (padNachrang(e.code)) return;
+      if (e.code === 'Pad:B:tippen') {
+        editor.querySelector<HTMLElement>('[data-aufbrechen]')?.focus();
+        return;
+      }
+      if (e.code === 'Pad:LB' || e.code === 'Pad:RB') {
+        zusatz.drehe(e.code === 'Pad:LB' ? -1 : 1);
+        return;
+      }
+      if (editor.contains(aktiv) && aktiv?.matches('input[aria-label="Name"]')) {
+        if (e.code === 'Pad:A' && !pad.b) return zusatz.name('schreibe');
+        if (e.code === 'Pad:X') return zusatz.name('tilge');
+        if (e.code === 'Pad:Links') return zusatz.name('zurueck');
+        if (e.code === 'Pad:Rechts') return zusatz.name('vor');
+      }
+    }
     if (e.code === 'Pad:A') {
       if (!pad.b && !pad.andere && aktiv && editor.contains(aktiv) && aktiv.matches('button:not(:disabled)')) {
         (aktiv as HTMLButtonElement).click();
@@ -58,7 +81,8 @@ export function bindeHeldEditor(fenster: Window, editor: HTMLElement, aendereHau
       aendereHaut(schritt);
       return;
     }
-    const liste = Array.from(editor.querySelectorAll<HTMLElement>('button:not(:disabled), input[type="range"]'));
+    const liste = Array.from(editor.querySelectorAll<HTMLElement>(
+      CONTROLLER && zusatz ? BEDIENBAR : 'button:not(:disabled), input[type="range"]'));
     const ziel = menueFokusindex(liste.findIndex(el => el === aktiv), liste.length, schritt);
     liste[ziel]?.focus();
   };
@@ -72,6 +96,7 @@ export function bindeHeldEditor(fenster: Window, editor: HTMLElement, aendereHau
   // Auch eine bereits sichtbare Verbindung startet den Poller ohne erneutes Einstecken.
   starteAufwachPad(fenster);
   return () => {
+    if (CONTROLLER) verwerfePadTipp('Pad:B:tippen');
     fenster.cancelAnimationFrame(aFreigabebild);
     fenster.removeEventListener('keydown', runter, capture);
     fenster.removeEventListener('keyup', hoch, capture);

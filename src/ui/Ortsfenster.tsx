@@ -12,6 +12,7 @@
  * Die Reihenfolge der Liste ist die Botschaft: abholbereit oben, laufend in der
  * Mitte, neu unten. Wer vor jemandem steht, will zuerst wissen, was fertig ist.
  */
+import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import { useRef, type Ref } from 'react';
 import type { Ort, Auftrag } from '../data/schema.js';
 import { angebot, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
@@ -65,6 +66,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
 }) {
   // Nach Annahme oder Abgabe verschwindet der Knopf. Der Fokus bleibt auf einer
   // sicheren Aktion im Dialog, auch wenn dadurch gleich ein Folgeauftrag erscheint.
+  const pad = usePadHinweise();
   const schliessen = useRef<HTMLButtonElement>(null);
   function erledige(aktion: () => void) {
     schliessen.current?.focus();
@@ -201,8 +203,8 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
         )}
 
         <div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ color: NEBENTEXT, fontSize: 11 }}>Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen</span>
-          <button ref={schliessen} type="button" onClick={onSchliessen} style={AKTION}>Schließen · Esc / Start</button>
+          <span style={{ color: NEBENTEXT, fontSize: 11 }}>{pad ? PAD_WAHL : 'Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen'}</span>
+          <button ref={schliessen} type="button" onClick={onSchliessen} style={AKTION}>{pad ? 'B schließen' : 'Schließen · Esc / Start'}</button>
         </div>
       </div>
     </div>

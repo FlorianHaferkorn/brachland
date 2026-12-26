@@ -102,6 +102,11 @@ export function kuerzungSchritt(kuerzung: number, soll: number, dt: number, rate
     : kuerzung + (soll - kuerzung) * Math.min(1, dt * rate);
 }
 
+/** Steigung (tan), die Bodenhöhe h im waagerechten Abstand s verlangt. */
+function hangSteigung(h: number, s: number, knie: number, blickY: number, waag: number): number {
+  return Math.max((h + 0.5 - blickY) / s, ((h + 0.1 - knie) * (waag / s) - (blickY - knie)) / waag);
+}
+
 /**
  * D781: Um wie viel (rad) die Kamera steigen muss, weil das Gelände **hinter** der Figur ansteigt.
  * Bisher drückte so ein Hang den Arm bis auf `KAMERA_MIN` an die Figur: Füsse und Kampffläche weg
@@ -118,17 +123,12 @@ export function hangHebung(o: {
   const waag = o.weit * Math.cos(o.neigung), fuss = o.boden(o.x, o.z), knie = o.blickY - 0.9;
   const proben = Math.max(1, Math.ceil(waag / PROBE_ABSTAND));
   let hang = Math.tan(o.neigung), eben = hang;
-  // Steigung (tan), die ein Boden der Höhe `h` im waagerechten Abstand `s` verlangt.
-  const noetig = (h: number, s: number) => Math.max(
-    (h + 0.5 - o.blickY) / s,
-    ((h + 0.1 - knie) * (waag / s) - (o.blickY - knie)) / waag,
-  );
   for (let i = 1; i <= proben; i++) {
     const s = (waag * i) / proben;
     // Näher als 0,6 m zählt nicht: eine Stufe unter den Füssen ist kein Hang.
     if (s < 0.6) continue;
-    hang = Math.max(hang, noetig(o.boden(o.x + sx * s, o.z + sz * s), s));
-    eben = Math.max(eben, noetig(fuss, s));
+    hang = Math.max(hang, hangSteigung(o.boden(o.x + sx * s, o.z + sz * s), s, knie, o.blickY, waag));
+    eben = Math.max(eben, hangSteigung(fuss, s, knie, o.blickY, waag));
   }
   return Math.max(0, Math.min(o.max, Math.atan(hang)) - Math.min(o.max, Math.atan(eben)));
 }
@@ -222,7 +222,12 @@ export function schulterSchritt(lage: Schulterlage, sieht: (anteil: number) => b
   lage.verdeckt = gut ? 0 : lage.verdeckt + dt;
   if (lage.seit < W.halten) return lage.anteil;
   let neu: number | undefined;
-  if (!gut) { if (lage.verdeckt >= W.verdeckt) neu = W.lagen.find(a => a !== lage.anteil && sieht(a)); }
+  if (!gut) {
+    if (lage.verdeckt >= W.verdeckt) for (let i = 0; i < W.lagen.length; i++) {
+      const a = W.lagen[i];
+      if (a !== lage.anteil && sieht(a)) { neu = a; break; }
+    }
+  }
   else if (lage.anteil !== 1 && lage.rechtsFrei >= W.zurueck) neu = 1;
   if (neu !== undefined) { lage.anteil = neu; lage.seit = 0; lage.verdeckt = 0; }
   return lage.anteil;
@@ -253,9 +258,9 @@ export function blickMitFuessen(kameraY: number, zielY: number, zielWeit: number
 export const KAMERA_NACHZUG = 4;
 /** Mehr Drehung in einem Bild (rad) ist kein Mauszug, sondern ein Sprung. */
 export const GIER_SPRUNG = 0.6;
+const um = (w: number) => Math.atan2(Math.sin(w), Math.cos(w));
 /** Rest (rad), um den die Kamera dem Blick noch hinterherläuft; `delta` ist die Drehung dieses Bildes. */
 export function gierNachlauf(rest: number, delta: number, dt: number): number {
-  const um = (w: number) => Math.atan2(Math.sin(w), Math.cos(w));
   const d = um(delta);
   return um(Math.abs(d) > GIER_SPRUNG ? rest + d : rest) * (1 - Math.min(1, dt * KAMERA_NACHZUG));
 }
