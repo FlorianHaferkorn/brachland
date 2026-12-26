@@ -14,11 +14,14 @@ const weich = (x: number) => {
 export function grasring(halb: number, innen: number) {
   const fern = innen > 0;
   const ein: Graszone | null = fern ? [WIESE_UNVERAENDERT, 15.9, 1.5] : null;
-  const aus: Graszone = fern ? [Number((.7 * halb).toFixed(1)), .57 * halb, 4] : [13.5, 15.9, 1.5];
+  // 30 m Übergabe. Fern 6 m zusätzliche Reichweite, die
+  // Halme behalten länger ihre Höhe (am Talweg bis gut 79 m).
+  const ende = Number((.7 * halb).toFixed(1)) + .57 * halb + 6;
+  const aus: Graszone = fern ? [ende - 30, 30, 4] : [13.5, 30, 1.5];
   const nachziehen = fern ? 8 : 4;
   const abstand = fern ? 1.08 : .38;
   return { ein, aus, nachziehen, reserve: nachziehen + (fern ? 4 : 2), abstand,
-    faktor: fern ? (abstand / .81) ** 2 : 1, spitze: fern ? aus[1] / 2 : 6 };
+    faktor: fern ? (abstand / .81) ** 2 : 1, spitze: fern ? 18 : aus[1] };
 }
 
 /** Rasterdeckung vor gegenseitiger Verdeckung. Nur die Hülle aus
@@ -28,7 +31,10 @@ export function grasprofil(ring: ReturnType<typeof grasring>, meter: number, los
   const ein = ring.ein ? meter - (ring.ein[0] + los * ring.ein[2]) : Infinity;
   const aus = rest(ring.aus);
   const hoehe = weich(ein / 6) * weich(aus / ring.spitze);
-  const breite = ring.faktor * weich(ein / (ring.ein?.[1] ?? 1)) * weich(aus / ring.aus[1]);
+  const anteil = weich(aus / ring.aus[1]);
+  // Im Mittelring laufen beide Achsen zusammen aus. So bleiben die
+  // Rispen über der Decke und keine nadeldünnen, hohen Streifen übrig.
+  const breite = ring.ein ? ring.faktor * weich(ein / ring.ein[1]) * anteil : anteil;
   return { hoehe, breite, deckung: hoehe * breite / ring.abstand ** 2 };
 }
 
@@ -39,8 +45,39 @@ export function grasprofilGlsl(ring: ReturnType<typeof grasring>): string {
   float rest = ${beginn(ring.aus)} + ${aus} - abst;
   ${ring.ein ? `float einlauf = abst - ${beginn(ring.ein)};` : ''}
   float rand = ${ring.ein ? 'smoothstep(0., 6., einlauf) * ' : ''}smoothstep(0., ${ring.spitze.toFixed(4)}, rest);
-  float kartenbreite = ${ring.ein ? `${ring.faktor.toFixed(8)} * smoothstep(0., ${ring.ein[1].toFixed(4)}, einlauf) * ` : ''}smoothstep(0., ${aus}, rest);`;
+  float kartenbreite = ${ring.ein ? `${ring.faktor.toFixed(8)} * smoothstep(0., ${ring.ein[1].toFixed(4)}, einlauf) * smoothstep(0., ${aus}, rest)` : 'rand'};`;
 }
+
+/** Eine nasse Mitte im 3-m-Fernraster sperrte auch das trockene Ufer.
+ * 5 × 5 Proben im Abstand von 60 cm, ohne die sicher nasse Mitte.
+ * Die 24 übrigen Bits sind samt Kennung in Float32 exakt (−2 bis −2²⁴).
+ * Nur gemischte Wasserzellen benötigen die Maske. */
+export function ufermaske(x: number, z: number, frei: (x: number, z: number) => boolean): number {
+  let bits = 0;
+  for (let i = 0; i < 25; i++) {
+    if (i === 12) continue;
+    if (frei(x + (i % 5 - 2) * .6, z + (Math.floor(i / 5) - 2) * .6))
+      bits |= 1 << (i < 12 ? i : i - 1);
+  }
+  return bits ? -1 - bits : -.85;
+}
+
+export const UFER_GLSL = /* glsl */ `
+  // Wie im 1-m-Feld: Nachbarn am Wasser tragen kurze Triebe (.7).
+  // Im nassen Texel entscheidet zusätzlich die Teilzelle der Wurzel.
+  if (ufer && min(min(a.w,b.w), min(c.w,d.w)) < -1.) {
+    float maske = f.y < .5 ? (f.x < .5 ? a.w : b.w) : (f.x < .5 ? c.w : d.w);
+    if (maske < -1.) {
+      ivec2 teil = ivec2(fract(f + .5) * 5.);
+      int k = teil.y * 5 + teil.x;
+      int bitNr = k < 12 ? k : k - 1;
+      if (k == 12 || ((int(-maske - 1.) >> bitNr) & 1) == 0) return vec4(0.);
+    }
+    if (a.w < -1.) a.w = .7;
+    if (b.w < -1.) b.w = .7;
+    if (c.w < -1.) c.w = .7;
+    if (d.w < -1.) d.w = .7;
+  }`;
 
 export const grasflaeche = (biom: string) => biom === 'wiese' || biom === 'siedlung';
 // D1461. Dieselben Anteile für Feldtexel und Geländeecken.
@@ -110,6 +147,21 @@ export function halmmittel(ziel: Float32Array, k: number, boden: { r: number; g:
   }
 }
 
+// Acht horizontale Schichten, 15° Blick zur Wiese, D1461 bei 12 m.
+// Verhältnis erstes sichtbares Blatt zu allen Atlastexeln über der
+// Alphagrenze, gerundet über sieben Mips (Rechnung in grasfluss.test.mjs).
+// Der dunkle Wurzelton tritt im Blau etwas stärker zurück. Die Tonkarte
+// bleibt das Integral aller Blätter, erst die Ansicht gewichtet nach Sicht.
+export const BLATTSICHT = [1.24, 1.24, 1.28] as const;
+export const BLATTSICHT_GLSL = /* glsl */ `
+vec3 sichtbaresBlatt(vec3 mittel) {
+  // D1461-Grünland im gemittelten Farbraum, r/g trocken bis .875,
+  // Siedlung ab .92 (BIOM_FARBE und halmmittel).
+  float wiese = 1. - smoothstep(.875, .92, mittel.r / max(.001, mittel.g));
+  return mittel * mix(vec3(1.), vec3(${BLATTSICHT.join(',')}), wiese);
+}
+`;
+
 // Mittlere begrenzte Helligkeitsabweichung des Atlas (gerundet).
 // Ohne Abzug hellen die Adern das bereits gemittelte Blatt erneut auf.
 export const ADERMITTEL = .22;
@@ -119,6 +171,7 @@ export const WUCHSZONE = [42, 28] as const, FLECK = [8, 5] as const;
  * Zwei Proben im Abstand von je 1,5 m verbreitern den 5-m-Fleck auf 8 m.
  * Die kurzen Flecken haben im Übergang halben Kontrast (D1540). */
 export const WIESENBILD_GLSL = /* glsl */ `
+${BLATTSICHT_GLSL}
 float wiesenFilter(float fuss) {
   return 1. - smoothstep(.25, .5, fuss);
 }
@@ -136,5 +189,5 @@ float wiesenBild(vec2 ort, vec2 hang, vec2 fuss, float weit, float welle) {
   float kontrast = mix(.5, 1., smoothstep(40., 90., weit));
   // Kurze Flecken nur in Teilen der großen Wuchszüge.
   float insel = 1. - smoothstep(-.25, .25, zug);
-  return 1. + kontrast * (.28 * zug + .08 * quer * filterung * insel) + .055 * welle;
+  return 1. + kontrast * (.14 * zug + .02 * quer * filterung * insel) + .035 * welle;
 }`;

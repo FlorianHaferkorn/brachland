@@ -1,6 +1,6 @@
 /** D1535. Streiflicht an der Hangkante. Die Streifen sitzen auf Kanten des
  * gerade gezeichneten Dreiecksnetzes, einschließlich seiner jeweiligen Höhe.
- * Nur bei flacher Sicht braucht der Boden eine aufragende Silhouette. */
+ * Im Gegenhang bleibt bei auflösbaren Halmen ein Teil der Höhe stehen. */
 import * as THREE from 'three';
 import { BODEN_LOCH, BODENRAUSCHEN_GLSL, grasMitte, grasZeit } from './bodenmaterial.js';
 import { ADERMITTEL, BLATT_GLSL, BLATTFREI, RISPE_GLSL, WIESENBILD_GLSL } from './grasfluss.js';
@@ -99,7 +99,12 @@ uniform float uGrasZeit, uBildhoehe;`)
   // Setzungen: Abstand zum dichten Horstfeld 38–65 m, Rand um 1 Pixel.
   // Die Streuung sitzt auf der Wurzel, auch wenn die Kamera wendet.
   float los = fract(dot(fuss.xz, vec2(.4137,.3271)));
-  float h = fuss.w * smoothstep(38.,60.,distance(fuss.xz,uGrasMitte) - 5. * los) * smoothstep(.65,1.4,px) * (1. - smoothstep(.05,.24,flach));
+  // Setzung: Am Gegenhang ab 60 m bis zu 60 % der Halmhöhe,
+  // bis zum steilen Aufblick und unterhalb eines Bildpunkts ausblenden.
+  float abstand = distance(fuss.xz,uGrasMitte) - 5. * los;
+  float kante = 1. - smoothstep(.05,.24,flach);
+  float hanganteil = .60 * smoothstep(60.,80.,abstand) * (1. - smoothstep(.32,.55,flach));
+  float h = fuss.w * smoothstep(38.,60.,abstand) * smoothstep(.65,1.4,px) * max(kante, hanganteil);
   vec2 wind = vec2(.8,.6);
   float boe = sin(dot(fuss.xz,wind) * .34 - uGrasZeit * 1.4);
   float oben = position.y * h;
@@ -126,7 +131,7 @@ uniform vec4 uBodenLoch;`)
   vec2 karte = (vec2(mod(art,2.),floor(art*.5)) + innen) * mass;
   vec4 horst = textureGrad(uHorste, karte, dFdx(streifen) * mass, dFdy(streifen) * mass);
   float hell = dot(horst.rgb, vec3(.213,.715,.072)) / max(.002, horst.a);
-  diffuseColor.rgb = vTon * wiesenBild(vWurzel, vHang, fwidth(vWurzel), distance(vWurzel,uGrasMitte), vHorst.w)
+  diffuseColor.rgb = sichtbaresBlatt(vTon) * wiesenBild(vWurzel, vHang, fwidth(vWurzel), distance(vWurzel,uGrasMitte), vHorst.w)
     * (1. + .095 * (clamp(hell / .13 - 1., -.72, .85) - ${ADERMITTEL}));
   // Nur freistehende Enden trockener Horste der vierten Atlaszelle.
   // Setzung bis 35 % des linearen Rispentons aus D1461.

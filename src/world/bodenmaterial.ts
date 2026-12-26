@@ -515,7 +515,7 @@ const fernwiese = (trittweg: boolean) => /* glsl */ `
       vec2 wind = vec2(.8,.6);
       float boe = sin(dot(vWeltPos.xz,wind) * .34 - uGrasZeit * 1.4) * wiesenFilter(dot(fuss,wind) / 18.48);
       // Gesperrte Ecken tragen Gewicht null und dunkeln keine Nachbarn ab.
-      vec3 ton = vWiesenton / vWiesenstand.x * wiesenBild(vWeltPos.xz, scanBasis.xz, fuss, weit, boe);
+      vec3 ton = sichtbaresBlatt(vWiesenton / vWiesenstand.x) * wiesenBild(vWeltPos.xz, scanBasis.xz, fuss, weit, boe);
       // Zwei ortsfeste Strichrichtungen, mit dem Gefälle gewichtet.
       // 24 cm quer zum Büschel, 1,20 m längs, höchstens 45 cm Höhenhub
       // (Setzungen). Tiefenverkürzung nur in der jeweiligen Achse filtern.
@@ -526,7 +526,7 @@ const fernwiese = (trittweg: boolean) => /* glsl */ `
       float strich = 0.;
       if (sichtbar.x > 0.) strich += sichtbar.x * (bodenRauschen(vec2(vWeltPos.z / .24, vWeltPos.x / 1.20 + vWeltPos.y / .45)) - .5);
       if (sichtbar.y > 0.) strich += sichtbar.y * (bodenRauschen(vec2(vWeltPos.x / .24, vWeltPos.z / 1.20 + vWeltPos.y / .45)) - .5);
-      ton *= 1. + .22 * strich * (.6 + .4 * vWiesenstand.y);
+      ton *= 1. + .28 * strich * (.6 + .4 * vWiesenstand.y);
       diffuseColor.rgb = mix(diffuseColor.rgb, ton, anteil);
       grasLicht = anteil;
     }
@@ -933,6 +933,9 @@ const LOCH_UEBERALL = ORTSPARAMETER.get('bodenloch') === 'alle';
 
 export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg, abfluss = false, moor = false, feldweghub = false, bachkies = false, loch = false): THREE.MeshStandardMaterial {
   const grasfern = GRASFERN_AN && !moor;
+  // D1461 dämpft den Bodenglanz bereits. Nur einmal gewichten.
+  const bodenglanz = 'mix(.15, 1.0, smoothstep(.80, .92, vColor.r / max(.001, vColor.g)))';
+  const glanz = grasfern ? `mix(${bodenglanz}, .18, grasLicht)` : bodenglanz;
   const wiesenScan = GRASNARBE_AN ? 'grasnarbe' : 'wiese';
   const milbinger = MILBINGERDETAIL_AN && wiesenbereich;
   const substrat = MILBINGERSUBSTANZ_AN && !!milbinger;
@@ -1013,7 +1016,7 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
           scanGewicht = mix(mix(scanGewicht,vec4(0.,1.,0.,0.),streu),vec4(0.,.78,.22,0.),erde);
         }` : ''))
       // D1461: Halme streuen; ohne diese Dämpfung glänzt die ferne Wiese bei tiefer Sonne blass.
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined(BERGWIESE) && defined(USE_COLOR)\n  reflectedLight.directSpecular *= mix(.15, 1.0, smoothstep(.80, .92, vColor.r / max(.001, vColor.g)));\n#endif')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined(BERGWIESE) && defined(USE_COLOR)\n  reflectedLight.directSpecular *= ' + glanz + ';\n#endif')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n'
         // D281 (`?gewaesser=1`): 0,55 spiegelte den hellen Himmel als weissen Reif-Streifen am Ufer; nasse Erde ist
         // dunkel und matter, glänzend nur der dünne Wasserfilm direkt an der Linie.

@@ -31,7 +31,7 @@ export function nahanteil(weit: number, kamera: number): number {
   return (1 - uebergabe) * weich(0, 3 * uebergabe, WIESE_NAH - kamera);
 }
 
-/** Das Los am Rand der geschützten Nähe bleibt erhalten. Der sichtbare
+/** Blüten. Das Los am Rand der geschützten Nähe bleibt erhalten. Der sichtbare
  * Anteil schrumpft um die feste Wurzel, der tatsächliche Wuchs bleibt gleich.
  * Setzung in m: Ende 31–34, je 2 m zum Ein- und Auslaufen. Die lineare
  * Mitte hält den bisherigen Höchstwert von 6 % je m trotz kürzerem Weg. */
@@ -45,6 +45,20 @@ export function wiesenmass(weit: number, los: number): number {
   if (weg < rampe) return 1 - weg * weg / (2 * rampe * strecke);
   if (rest < rampe) return rest * rest / (2 * rampe * strecke);
   return (rest - rampe / 2) / strecke;
+}
+
+/** D1536. Rispen und Altgras behalten bis zur Auslese ihren vollen Umriss.
+ * Erst hinter der bisherigen Losgrenze endet die Deckung stetig. Setzung
+ * .32 im Losraum bei maximal .82 × 1.5 / 25 je m, also mindestens 6,5 m
+ * für die ganze Blende. Am Außenrand zählt die alte Höhe als Flächenanteil,
+ * weil D1461 selbst beim Schrumpfen ein bildpunktbreites Band zeichnet.
+ * Beide Schranken separat nehmen, damit sich die Steigungen nicht addieren. */
+export function strohmass(weit: number, los: number): number {
+  if (weit <= WIESE_UNVERAENDERT) return Number(los <= bestandsanteil(weit));
+  if (los > bestandsanteil(WIESE_UNVERAENDERT) || weit >= WIESE_WEIT) return 0;
+  const auslese = weich(0, .32, los - bestandsanteil(weit));
+  const rand = weich(.72 * WIESE_WEIT, WIESE_WEIT, weit);
+  return Math.sqrt(1 - Math.max(auslese, rand));
 }
 
 /** Höchstens eine Pflanze pro Zelle. Die ganzen getroffenen Quadrate

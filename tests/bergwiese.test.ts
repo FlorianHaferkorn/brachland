@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Krautstandort } from '../src/world/hofkraut.js';
-import { bestandsanteil, SAMMELWEG, sammleWiese, WIESE_WEIT, WIESENARTEN, wieseInZelle, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, type Wiesenpflanze } from '../src/world/bergwiese.js';
+import { bestandsanteil, SAMMELWEG, sammleWiese, strohmass, WIESE_WEIT, WIESENARTEN, wieseInZelle, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, type Wiesenpflanze } from '../src/world/bergwiese.js';
 import * as THREE from 'three';
 import { wiesenmaterial, wiesennetz } from '../src/world/bergwiesenbau.js';
 
@@ -56,7 +56,7 @@ test('Bis 12 m bleiben D1461-Los, Maßstab und Kamera-Netzwahl auch für Blüten
   assert.ok(nahanteil(14, 8) === .5);
 });
 
-test('Grasfluss lässt hinter 12 m alle verbleibenden Überständer stetig auslaufen', () => {
+test('Grasfluss lässt hinter 12 m die verbleibenden Blüten stetig auslaufen', () => {
   for (let k = 0; k <= 100; k++) {
     const los = k / 100;
     let vor = wiesenmass(12, los);
@@ -73,6 +73,67 @@ test('Grasfluss lässt hinter 12 m alle verbleibenden Überständer stetig ausla
     assert.equal(wiesenmass(endet, los), 0);
   }
   assert.ok(wiesenmass(25, .02) > wiesenmass(25, .96));
+});
+
+// D1461. Für ein aus der Ferne bildpunktbreites Band ist die Fläche
+// proportional zur Höhe, für die Ährchen proportional zum Quadrat.
+function alteHoehe(d: number, los: number) {
+  if (d > WIESE_WEIT || los > bestandsanteil(d)) return 0;
+  const h = 1 - THREE.MathUtils.smoothstep(d,.72 * WIESE_WEIT,WIESE_WEIT);
+  return h < .05 ? 0 : h;
+}
+
+test('Rispen und Altgras behalten mindestens die D1461-Deckung vor gegenseitiger Verdeckung', t => {
+  for (const d of [20,25,30]) {
+    const mittel = (f: typeof strohmass, exponent: number) => {
+      let summe=0;
+      for(let k=0;k<1000;k++) summe+=f(d,(k+.5)/1000)**exponent;
+      return summe/1000;
+    };
+    const alt=mittel(alteHoehe,1), vier=mittel(wiesenmass,2), neu=mittel(strohmass,2);
+    t.diagnostic(`${d} m, Deckung des Halmbands ohne / Runde 4 / Runde 5 in %: ${[alt,vier,neu].map(v=>(100*v).toFixed(1)).join(' / ')}`);
+    assert.ok(neu>=alt && alt>vier);
+  }
+  for (let k=0; k<=100; k++) {
+    const los=k/100;
+    let vor=1;
+    for (let i=0; i<=350; i++) {
+      const d=i/10, neu=strohmass(d,los), alt=alteHoehe(d,los);
+      if (d<=12) assert.equal(neu,alt);
+      assert.ok(neu**2 >= alt-1e-10 && neu<=vor);
+      if (i>120) assert.ok(vor**2-neu**2 <= .023063);
+      vor=neu;
+    }
+    assert.equal(vor,0);
+  }
+});
+
+test('Überständer mit mehr als 25 Prozentpunkten Deckungsänderung je Meter Weg', t => {
+  // 40 Schritte à 1 m über die freie Testwiese, beide Richtungen des
+  // Entfernungswechsels, alle Wurzeln im 34-m-Kreis samt Ein- und Austritt.
+  // Normiert auf die ganze Pflanze, vor Sichtkegel und gegenseitiger Verdeckung.
+  const bestand=feld(wiese,90);
+  for (const stroh of [true,false]) {
+    const pflanzen=bestand.filter(p=>(p.art<2)===stroh);
+    const mass=stroh ? strohmass : wiesenmass;
+    let alt=0, neu=0, runde4=0;
+    for (let x=-20;x<20;x++) {
+      let vorher=0, jetzt=0;
+      for (const p of pflanzen) {
+        const a=Math.hypot(p.x-x,p.z), b=Math.hypot(p.x-x-1,p.z);
+        if (Math.min(a,b)>WIESE_WEIT) continue;
+        const sprung=(f: typeof mass, exponent=2) => Number(Math.abs(f(a,p.los)**exponent-f(b,p.los)**exponent)>.25);
+        vorher+=sprung(alteHoehe,stroh ? 1 : 2);
+        runde4+=sprung(wiesenmass);
+        jetzt+=sprung(mass);
+      }
+      assert.ok(4*jetzt<=vorher,JSON.stringify({x,stroh,vorher,jetzt}));
+      alt+=vorher;
+      neu+=jetzt;
+    }
+    t.diagnostic(`${stroh?'Rispen und Altgras':'Blüten'} je m ohne ${alt/40}, Runde 4 ${runde4/40}, Runde 5 ${neu/40}`);
+    assert.ok(alt>0 && 4*neu<=alt);
+  }
 });
 
 test('Der Bestand stellt vor dem Nachziehen aus jeder Richtung alle Wurzeln bis 34 m bereit', () => {

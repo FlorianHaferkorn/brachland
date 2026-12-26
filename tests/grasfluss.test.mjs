@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
-import { BLATT_GLSL, BLATTHANG, BLATTFREI, MITTELANTEIL, WURZELANTEIL, RISPE_GLSL, halmmittel,
+import { agxMitLook } from '../src/scenes/tonwert.ts';
+import { BLATTSICHT, BLATT_GLSL, UFER_GLSL, ufermaske, BLATTHANG, BLATTFREI, MITTELANTEIL, WURZELANTEIL, RISPE_GLSL, halmmittel,
   ADERMITTEL, NAHANTEIL, NARBENMITTEL, WIESENBILD_GLSL, FLECK, WUCHSZONE,
   grasprofil, grasprofilGlsl, grasring, zonenende } from '../src/world/grasfluss.ts';
 
@@ -14,7 +15,7 @@ const fluss = modus === 'fluss' || modus === 'beide', fern = modus === 'fern' ||
 const adresse = new URL('http://localhost/?weltlook=1');
 if (fluss) adresse.searchParams.set('grasfluss', '1');
 if (fern) adresse.searchParams.set('grasfern', '1');
-Object.defineProperty(globalThis, 'location', { value: adresse });
+Object.defineProperty(globalThis, 'location', { value: adresse, configurable: true });
 const { GRASFLUSS_AN, GRASFERN_AN } = await import('../src/world/echt.ts');
 assert.equal(GRASFLUSS_AN, fluss);
 assert.equal(GRASFERN_AN, fern);
@@ -90,6 +91,8 @@ const ringe = [[8, 0, 1, .265], [30, 0, 1, .38], [72, 30, 3, .81]].map(([halb, i
     assert.deepEqual(bild().slice(2), vorher.slice(2));
   }
   if (wechsel) {
+    assert.ok(regel.aus[1] >= 30);
+    assert.ok(s.vertexShader.includes(innen ? 'sichtbaresBlatt(bodenTon)' : 'float kartenbreite = rand;'));
     const radius = zonenende(regel.aus) + regel.reserve;
     const halbe = Math.min(...bau.mesh.children.map(t => t.geometry.getAttribute('aFenster')?.getX(0)
       ?? t.geometry.getAttribute('aZelle').getX(0)));
@@ -98,8 +101,13 @@ const ringe = [[8, 0, 1, .265], [30, 0, 1, .38], [72, 30, 3, .81]].map(([halb, i
     assert.ok(u.uFeld.value.image.width / 2 * texel >= radius + 1.5 * texel - 1e-6);
     for (let k = 0; k <= 64; k++) {
       let vor = grasprofil(regel, 0, k / 64);
+      const voll = regel.faktor / regel.abstand**2;
       for (let i = 1; i <= 1100; i++) {
         const jetzt = grasprofil(regel, i / 10, k / 64);
+        if (i>=130) {
+          const davor = grasprofil(regel, i / 10 - 1, k / 64);
+          assert.ok(Math.abs(jetzt.deckung - davor.deckung) <= .25*voll);
+        }
         // Feste Wurzeln und identische Atlaswahl. Selbst für das ungünstigste
         // Los muss jede Achse den alten Faktor erreichen. Normierung je Raster.
         const vorher = vorherigerRand(halb, innen, i / 10);
@@ -143,7 +151,7 @@ function muster(x,z,d,dx=0,dz=0,hx=1,hz=0) {
   const [a,b] = WUCHSZONE, p = x/5, q = z/5;
   const zug = rauschen(x/a,z/b) * filter(dx,dz,a,b);
   const quer = (.5*rauschen(p,q) + .25*(rauschen(p-hx*.3,q-hz*.3)+rauschen(p+hx*.3,q+hz*.3))) * filter(dx,dz,5,5);
-  return 1 + mix(.5,1,weich(40,90,d)) * (.28*zug + .08*quer*(1-weich(-.25,.25,zug)));
+  return 1 + mix(.5,1,weich(40,90,d)) * (.14*zug + .02*quer*(1-weich(-.25,.25,zug)));
 }
 
 if (fluss || fern) {
@@ -167,6 +175,7 @@ if (fluss || fern) {
   const hell = c => .2126*c[0] + .7152*c[1] + .0722*c[2];
   function horst({ data, width, height }, art, grund, trocken, nass, dicht, meter = 8) {
     const rgb = [0,0,0], durch = [0,0,0], q = weich(2,15,meter), seite = height/2;
+    const lagen=Array.from({length:8},()=>({anteil:0,rgb:[0,0,0]}));
     let n=0, ader=0, frei=0;
     const blatt = rgb.map((_,i) => mix([1.02,1.10,1.01][i],[1.20,1.12,.91][i],trocken)*1.01);
     const unten = grund.map((v,i) => mix(v, mix(mix([.063,.126,.028][i],[.152,.231,.054][i],.5),
@@ -175,6 +184,8 @@ if (fluss || fern) {
       const k=4*((y+(art>>1)*seite)*width + x+(art%2)*seite), alpha=data[k+3]/255;
       if (alpha < HORST_SCHWELLE) continue;
       const t=1-(y+.5)/seite, fuss=Math.max(0,1-2*t), oben=Math.max(0,2*t-1);
+      const lage=lagen[Math.floor(8*t)];
+      lage.anteil+=1/seite**2;
       const licht=.66*fuss + (1-fuss-oben)*mix(.66,1.12,weich(.02,.7,.5)) + oben*1.12;
       const farbe=blatt.map((v,i) => v * (1.10*licht-.132*fuss) * linear[data[k+i]]/alpha);
       const struktur = mix(1,THREE.MathUtils.clamp(hell(farbe)/.13,.52,1.55),.66);
@@ -183,6 +194,7 @@ if (fluss || fern) {
         const kontakt = .76*(1-weich(8,14,meter))*(1-nass)*fuss*(scan[i]*[1.09,1.23,1.16][i]-.66*unten[i]);
         const ton = mix(farbe[i],(unten[i]*licht+kontakt)*struktur,mix(.62*q,1,wurzel))
           * mix([1.08,1.04,.92][i],[1.30,1.27,1.02][i],q);
+        lage.rgb[i]+=ton/seite**2;
         rgb[i] += ton;
         durch[i] += ton * (1-wurzel);
       }
@@ -191,7 +203,7 @@ if (fluss || fern) {
       n++;
     }
     assert.ok(n>0 && n<seite**2);
-    return { alpha:n/seite**2, rgb:rgb.map(v=>v/n), durch:durch.map(v=>v/n), ader:ader/n, frei:frei/n };
+    return { lagen, alpha:n/seite**2, rgb:rgb.map(v=>v/n), durch:durch.map(v=>v/n), ader:ader/n, frei:frei/n };
   }
 
   // D1541. Diffuse Strahldichte vor Tonwertkurve und Dunst. Talweg aus
@@ -215,6 +227,12 @@ if (fluss || fern) {
   assert.ok(mittenshader.vertexShader.includes(`, ${MITTELANTEIL}, wiesenanteil)`));
   assert.ok(mittenshader.vertexShader.includes(`${WURZELANTEIL} - rest`));
   assert.ok(fernshader.vertexShader.includes(BLATT_GLSL));
+  assert.ok(fernshader.vertexShader.includes('sichtbaresBlatt(bodenTon)'));
+  assert.ok(fernshader.fragmentShader.includes('zeichnung * mix(.38,.22,vQ)'));
+  for (const r of ringe) for (const teil of r.bau.mesh.children) {
+    assert.ok(teil.receiveShadow && !teil.castShadow);
+    assert.equal(teil.material.aoMap,null);
+  }
   assert.ok(fernshader.vertexShader.includes('neigung = blattHang(-hanggradient)'));
   assert.ok(fernshader.vertexShader.includes('(.10 + .45 * luecke) * (1. - 2. * y)'));
   assert.ok(fernshader.vertexShader.includes('smoothstep(16., 50., abst)'));
@@ -246,6 +264,60 @@ if (fluss || fern) {
           assert.ok(delta.every(d=>Math.abs(d)<=.12) && Math.abs(farbton)<=.05,
             JSON.stringify({stufe,gx,gz,schatten,sicht,deckung,delta,farbton}));
         }
+      }
+    }
+  }
+
+  // D1541. Sicht von oben durch acht Blattschichten. Poisson-Näherung
+  // wie in der Deckungsprobe unten. 0,65 m Grundhöhe und 15° Streifblick
+  // als Setzung. D1461 liefert Höhe, mittlere Breite und Dichte.
+  function erstesBlatt(horste, anteil, raster) {
+    const sichtbar=[0,0,0];
+    let rest=1;
+    for(let l=7;l>=0;l--) {
+      const sum=f=>horste.reduce((s,h,i)=>s+anteil[i]*f(h.lagen[l]),0);
+      const a=sum(h=>h.anteil);
+      if(!a)continue;
+      const tau=a*(.65*1.105)**2*1.62*4/Math.PI*.94*raster/Math.tan(Math.PI/12);
+      const deckung=rest*-Math.expm1(-tau);
+      for (let j=0;j<3;j++) sichtbar[j]+=deckung*sum(h=>h.rgb[j])/a;
+      rest-=deckung;
+    }
+    return { ton:sichtbar.map(v=>v/(1-rest)), rest };
+  }
+  // Zwischen den Mipstufen prüft die Grafikkarte erst nach dem
+  // Filtern gegen .30. Halbe Stufen mit bilinearen Nachbarn, 128²
+  // versetzte Proben je großem Horst, kein MSAA oder anisotroper Filter.
+  function zwischenstufen(anteil) {
+    const lese = ({data,width,height},art,u,v) => {
+      const n=height/2, x=Math.max(0,(art%2+u)*n-.5), y=Math.max(0,((art>>1)+v)*n-.5);
+      const zeile=j=>{
+        const i=4*(Math.min(height-1,j)*width+Math.floor(x))+3;
+        return mix(data[i],data[i+4],bruch(x));
+      };
+      return mix(zeile(Math.floor(y)),zeile(Math.floor(y)+1),bruch(y))/255;
+    };
+    return atlas.mipmaps.slice(1).map((stufe,i)=>{
+      let summe=0;
+      for(let y=0;y<128;y++) for(let x=0;x<128;x++) {
+        const u=.008+.984*(x+.5)/128, v=.008+.984*(y+.5)/128;
+        for(let art=0;art<4;art++) {
+          const a=mix(lese(atlas.mipmaps[i],art,u,v),lese(stufe,art,u,v),.5);
+          if(a>=HORST_SCHWELLE) summe+=anteil[art]/128**2;
+        }
+      }
+      return summe;
+    });
+  }
+  const abweichung=[0,0,0], altfehler=[0,0,0], alphaStufen=[], bodenanteile=[];
+  const srgb = strahl => new THREE.Color(...agxMitLook(strahl,licht.belichtung))
+    .convertLinearToSRGB().toArray().map(c=>255*c);
+  function pruefeSicht(soll, ton, maximum) {
+    for(const [gx,gz] of [[-.25,.28],[-.15,.28],[0,0],[.18,.25]]) {
+      for(const schatten of [0,.5,1]) {
+        const bild = farbe=>srgb(beleuchtet(farbe,gx,gz,BLATTHANG,BLATTFREI,schatten,1));
+        const ziel=bild(soll), ist=bild(ton);
+        for(let j=0;j<3;j++) maximum[j]=Math.max(maximum[j],Math.abs(ziel[j]-ist[j]));
       }
     }
   }
@@ -287,6 +359,11 @@ if (fluss || fern) {
     const dicht = proben.reduce((s,p)=>s+p.nah.feld[1],0)/proben.length;
     const blume=.09*(Math.hypot(.02,.03)*3+.28), stroh=.01+.30*trocken;
     const anteil=[1-blume-stroh,0,blume,stroh];
+    if (fluss && fern && biom==='wiese') {
+      const alpha=zwischenstufen(anteil);
+      console.error('D1541 Deckung bei halben Mipstufen',alpha.map(v=>+v.toFixed(3)));
+      assert.ok(alpha.every(v=>v>.17 && v<.30));
+    }
     // Die 8-m-Gegenprobe bleibt für beide Biome bestehen. Für die Wiese
     // ist zusätzlich der letzte unveränderte Halm bei 12 m maßgebend.
     const acht = new Float32Array(3);
@@ -297,6 +374,35 @@ if (fluss || fern) {
       const mittel = wert => horste.reduce((s,h,i)=>s+h.alpha*anteil[i]*wert(h,i),0);
       const alpha=mittel(()=>1), ader=mittel(h=>h.ader)/alpha, frei=mittel(h=>h.frei)/alpha;
       const nah=grund.map((_,j)=>mittel(h=>h.rgb[j])/alpha);
+      if (biom==='wiese' && fluss && fern) {
+        const referenz=erstesBlatt(horste,anteil,1/.38**2);
+        const fernwert=nah.map((_,j)=>proben.reduce((s,p)=>s+p.entfernt.ton[j],0)/proben.length);
+        const sichtbar=ton=>ton.map((v,j)=>v*mix(1,BLATTSICHT[j],1-weich(.875,.92,ton[0]/ton[1])));
+        const luecke=erstesBlatt(horste,anteil,1/.81**2).rest;
+        alphaStufen.push(alpha);
+        bodenanteile.push(luecke);
+        // Bei vollständiger Übergabe sowohl freier Boden als auch
+        // Karten, einschließlich der Restzeichnung im mittleren Licht.
+        pruefeSicht(referenz.ton,fernwert,altfehler);
+        pruefeSicht(referenz.ton,sichtbar(boden),abweichung);
+        const karte=sichtbar(fernwert).map(v=>v*(1+(ader-ADERMITTEL)*.22));
+        pruefeSicht(referenz.ton,karte,abweichung);
+        pruefeSicht(referenz.ton,karte.map((v,j)=>mix(v,sichtbar(boden)[j],luecke)),abweichung);
+        // Bei mittlerem Los tragen beide Ringe zur Verdeckung bei.
+        // Als Gegenprobe dunkle Streu in Lücken (D1461, unterer Grenzton).
+        for(let d=12;d<=45;d++) {
+          const m=grasprofil(bestand[1].regel,d,.5), f=grasprofil(bestand[2].regel,d,.5);
+          const blatt=erstesBlatt(horste,anteil,m.deckung+f.deckung);
+          const bild=blatt.ton.map((v,j)=>{
+            const mitte=v*(1+.15*(1-m.breite*m.hoehe));
+            const fernton=sichtbar(fernwert)[j]*(1+(ader-ADERMITTEL)*mix(.38,.22,weich(16,50,d)));
+            const gras=mix(mitte,fernton,f.deckung/(m.deckung+f.deckung));
+            const streu=mix([.052,.064,.022][j],sichtbar(boden)[j],weich(12,42,d));
+            return mix(gras,streu,blatt.rest);
+          });
+          pruefeSicht(referenz.ton,bild,abweichung);
+        }
+      }
       const durch=nah.map((v,j)=>mittel(h=>h.durch[j])/alpha/v);
       acht.forEach((v,j)=>assert.ok(Math.abs(v/(mittel((_,i)=>probe8[i].rgb[j])/alpha)-1)<=.12));
       const pruefe = (v,j,d) => assert.ok(Math.abs(v/nah[j]-1)<=.12,
@@ -308,7 +414,7 @@ if (fluss || fern) {
           : (vorherigerRand(r.halb,r.innen,d)/r.alt)**2);
         for (let j=0;j<3;j++) {
           const wert=proben.reduce((s,p)=>s+p.entfernt.ton[j] * mix(1,muster(p.x,p.z,d,0,0,-.25,-.375),q)
-            * (1+(ader-ADERMITTEL)*mix(.24,.08,q)),0)/proben.length;
+            * (1+(ader-ADERMITTEL)*mix(.38,.22,q)),0)/proben.length;
           karte.push(wert);
           pruefe(wert,j,d);
           if (deckung[0]+deckung[1]) pruefe(mix(nah[j],wert,deckung[1]/(deckung[0]+deckung[1])),j,d);
@@ -360,11 +466,66 @@ if (fluss || fern) {
     }
     for (const r of bestand) r.bau.dispose();
   }
+  if (fluss && fern) {
+    const werte = a=>a.map(v=>+v.toFixed(3));
+    console.error('D1541 Modell, Alpha und freier Boden je Mip, größte Kanalabstände alt und neu',
+      werte(alphaStufen),werte(bodenanteile),werte(altfehler),werte(abweichung));
+    assert.equal(alphaStufen.length,7);
+    assert.ok(Math.max(...altfehler)>6);
+    assert.ok(abweichung.every(v=>v<=6));
+  }
   atlas.dispose();
 }
 for (const r of ringe) r.bau.dispose();
 
 if (fluss && fern) {
+  // hang.jpg, Bild 2. Näherung aus dem mittigen 1280×800-Ausschnitt
+  // von strecken.mjs (2880×1800) und geradlinig 11,8 m ab Talweg.
+  // FOV 55°, Neigung .32 rad, Arm 6 m. Strahl gegen das LOD0-Netz,
+  // kein gespeicherter Tiefenpuffer. Die beiden Kontrollpunkte sind in m.
+  const { ladeSpielwelt } = await import('../tools/spielwelt.ts');
+  const w = await ladeSpielwelt('oental','grasfluss=1&grasfern=1');
+  const { wegTest } = await import('../src/world/props.ts');
+  const { baueStrassenwuchsfeld, liesStrassenprobe } = await import('../src/world/strassenwuchs.ts');
+  const weg = wegTest(w.welt,w.feld,undefined,undefined,undefined,true);
+  const saum = baueStrassenwuchsfeld(w.welt,w.region.strassenkulisse,w.bewohnt,liesStrassenprobe(adresse.searchParams));
+  const hang = baueGrasteppich(w.feld,weg,1,72,.45,30,3,undefined,undefined,false,false,saum,true);
+  hang.ziehNach(11.5,3.2);
+  const programm = shader(hang.mesh.children[0].material);
+  assert.ok(programm.vertexShader.includes(UFER_GLSL));
+  const probe = (x,z) => {
+    const { uFeld, uFeldUrsprung } = programm.uniforms;
+    const { data,width } = uFeld.value.image;
+    const i = Math.floor((x-uFeldUrsprung.value.x)/3), j = Math.floor((z-uFeldUrsprung.value.y)/3);
+    return data[4*(i+width*j)+3];
+  };
+  assert.equal(w.feld.biom(42.646,12.620),'wiese');
+  assert.equal(w.feld.wasserTiefe(42.646,12.620),0);
+  assert.ok(w.feld.wasserTiefe(43.5,13.5)>.02);
+  const maske=probe(43.5,13.5);
+  assert.ok(maske < -1);
+  assert.equal(Math.fround(ufermaske(0,0,()=>true)),-(2**24));
+  function uferFrei(x,z) {
+    const k=Math.floor((z-12)/.6)*5+Math.floor((x-42)/.6);
+    return k!==12 && ((-maske-1) & (1 << (k<12 ? k : k-1)))!==0;
+  }
+  assert.ok(uferFrei(42.646,12.620) && !uferFrei(43.5,13.5));
+  const faktor=neu=>{
+    const f=(x,z)=>{const a=probe(x,z); return a < -1 ? (neu ? .7 : -.85) : a;};
+    const zeile=z=>mix(f(40.5,z),f(43.5,z),(42.646-40.5)/3);
+    return mix(zeile(10.5),zeile(13.5),(12.620-10.5)/3);
+  };
+  assert.ok(faktor(false)<.08 && faktor(true)>.5);
+  assert.equal(w.feld.biom(98.241,-3.404),'wiese');
+  assert.equal(probe(98.241,-3.404),1);
+  const fernring=grasring(72,30);
+  const alt={...fernring,aus:[50.4,41.04,4],spitze:20.52};
+  const deckung=r=>grasprofil(r,87.1,.5).deckung*.81**2;
+  console.error('D1541 Uferfaktor und relative Kartenfläche am Hangfuß, Runde 4/5',
+    faktor(false),faktor(true),deckung(alt),deckung(fernring));
+  assert.ok(deckung(fernring)>5*deckung(alt));
+  hang.dispose();
+
   // Auf der Talwiese bleibt der Hub des Dreiecksnetzes bestehen, wenn
   // das zusätzliche Wegprofil in 25–50 m Abstand zur Kamera ausläuft.
   const { entpackeWelt } = await import('../src/world/osm.ts');
@@ -408,6 +569,9 @@ if (fern) {
   assert.ok(boden.fragmentShader.includes('smoothstep(12., 42., weit)'));
   assert.ok(boden.fragmentShader.includes('wind) * .34 - uGrasZeit * 1.4'));
   assert.ok(boden.fragmentShader.includes(WIESENBILD_GLSL));
+  assert.ok(boden.fragmentShader.includes('sichtbaresBlatt(vWiesenton / vWiesenstand.x)'));
+  assert.match(boden.fragmentShader,/directSpecular \*= mix\(mix\(\.15, .*?, \.18, grasLicht\);/);
+  assert.equal(boden.fragmentShader.match(/reflectedLight\.directSpecular \*=/g)?.length,1);
   assert.ok(boden.fragmentShader.includes('blattHang(scanBasis.xz / max(.001, scanBasis.y))'));
   assert.ok(boden.fragmentShader.includes(`gegen * gegen * ${BLATTFREI}, grasLicht`));
   assert.ok(boden.fragmentShader.includes('mix(1., .92, grasLicht)'));
@@ -424,7 +588,7 @@ if (fern) {
   assert.equal(filter(quer,tief,.17,.17),0);
   assert.ok(1-weich(.25,.5,Math.max(quer/.24,tief/1.20+.10*tief/.45))>.5);
   assert.ok(boden.fragmentShader.includes('max(fuss.yx / .24, fuss / 1.20 + pixel.y / .45)'));
-  assert.ok(WIESENBILD_GLSL.includes('.08 * quer * filterung * insel'));
+  assert.ok(WIESENBILD_GLSL.includes('.02 * quer * filterung * insel'));
   for (let grad = 0; grad <= 90; grad++) {
     const a = grad * Math.PI / 180, tiefe = pixel / Math.sin(5 * Math.PI / 180);
     const x = pixel * Math.cos(a) + tiefe * Math.sin(a);
@@ -468,6 +632,7 @@ if (fern) {
     assert.ok(shader(spitzen.mesh.material).fragmentShader.includes(WIESENBILD_GLSL));
     assert.ok(shader(spitzen.mesh.material).fragmentShader.includes(RISPE_GLSL));
     assert.ok(shader(spitzen.mesh.material).vertexShader.includes(BLATT_GLSL));
+    assert.ok(shader(spitzen.mesh.material).vertexShader.includes('max(kante, hanganteil)'));
     for (let i = 0; i < g.instanceCount; i++) {
       const a = g.attributes.aAnfang, b = g.attributes.aEnde;
       assert.ok(a.getX(i) > 26 || b.getX(i) < 26);

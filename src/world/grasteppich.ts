@@ -35,7 +35,7 @@ import { hofwuchs } from './wirtshof.js';
 import { torfboden, torfwuchs } from './torfstadel.js';
 import { WIESE_UNVERAENDERT, wuchszug } from './bergwiese.js';
 import { einfahrtwuchs } from './hofzufahrt.js';
-import { grasring, grasprofilGlsl, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
+import { grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
   ADERMITTEL, WIESENBILD_GLSL, NAHANTEIL, MITTELANTEIL, WURZELANTEIL, NARBENMITTEL, BLATT_GLSL } from './grasfluss.js';
 import { ZEICHENFOLGE, BERGWIESE_AN, GRASFLUSS_AN, GRASFERN_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
@@ -229,6 +229,9 @@ export function baueGrasteppich(
   const fluss = GRASFLUSS_AN && berg && halb >= TEPPICH_HALB ? grasring(halb, innen) : null;
   const mittelbild = berg && (GRASFLUSS_AN || GRASFERN_AN) && halb >= TEPPICH_HALB;
   const fernbild = mittelbild && innen > 0;
+  const feinufer = fernbild && talsaum && texel === 3;
+  const uferFrei = (x: number, z: number) => feld.biom(x, z) === 'wiese' && grastiefe(x, z) <= .02
+    && !aufWeg(x, z) && !gesperrt(x, z, 'streu') && (strassenwuchs?.probe(x, z)?.gras ?? 1) > 0;
   const narbenkontakt = wiesengras && GRASNARBE_AN && !fernbild;
   const moorhalme = moor && !viel && !wiesenbild;
   const teppichspar = parameter.get('teppichspar') !== '0';
@@ -396,13 +399,13 @@ float halmRauschen(vec2 p) {
 }
 // Bilinear von Hand: Float-Texturen filtern nicht überall linear.
 ${wiesengras ? 'vec2 probengradient;' : ''}
-vec4 bilinear(sampler2D tex, vec2 welt) {
+vec4 bilinear(sampler2D tex, vec2 welt${feinufer ? ', bool ufer' : ''}) {
   vec2 t = (welt - uFeldUrsprung.xy) / ${texel.toFixed(1)} - 0.5;
   vec2 i = floor(t), f = t - i;
   float s = uFeldUrsprung.z;
   vec4 a = texture2D(tex, (i + vec2(0.5, 0.5)) * s), b = texture2D(tex, (i + vec2(1.5, 0.5)) * s);
   vec4 c = texture2D(tex, (i + vec2(0.5, 1.5)) * s), d = texture2D(tex, (i + vec2(1.5, 1.5)) * s);
-  ${wiesengras ? `probengradient = vec2(mix(b.r-a.r,d.r-c.r,f.y), mix(c.r-a.r,d.r-b.r,f.x)) / ${texel.toFixed(1)};` : ''}
+  ${wiesengras ? `probengradient = vec2(mix(b.r-a.r,d.r-c.r,f.y), mix(c.r-a.r,d.r-b.r,f.x)) / ${texel.toFixed(1)};` : ''}${feinufer ? UFER_GLSL : ''}
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }`)
       .replace('#include <beginnormal_vertex>', `
@@ -450,7 +453,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }` : ''}
-  vec4 boden = bilinear(uFeld, ort);
+  vec4 boden = bilinear(uFeld, ort${feinufer ? ', true' : ''});
   ${wiesengras ? 'vec2 hanggradient = probengradient;' : ''}
   ${grasfensterweit ? schneideAb('boden.g <= 0.0') : ''}
   // Horst erreicht höchstens 1,8; die nachfolgenden Dichtemasken schwächen nur ab.
@@ -587,7 +590,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
     : uferProbe ? 'breite *= mix(1.0, mix(.59, .87, h4), uferGebiet);' : ''}` : ''}
   ${uferbueschel ? 'breite *= mix(1.0, 1.03 + .71 * jungblatt, uferGebiet);' : ''}
   ${schneideAb('hoehe == 0.0')}
-  ${wiesenbild || moorhalme ? 'vec4 wiesenTon = bilinear(uTon, ort);' : ''}
+  ${wiesenbild || moorhalme ? `vec4 wiesenTon = bilinear(uTon, ort${feinufer ? ', false' : ''});` : ''}
   vec3 bodenTon = ${foto ? 'vec3(0.0)' : wiesenbild || moorhalme ? 'wiesenTon.rgb' : 'bilinear(uTon, ort).rgb'};
   ${wiesengras ? `float feuchtwiese = max(0., -wiesenTon.a);
   wiesenTon.a = max(0., wiesenTon.a);
@@ -724,7 +727,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   ${fernbild ? `
   // Über 34 m Weg gehen die Adern in die gemeinsame Zeichnung über.
   vQ = smoothstep(16., 50., abst);
-  vUntergrund = bodenTon * mix(1., wiesenBild(ort, -hanggradient, vec2(0.), abst, 2. * boe - 1.), vQ);
+  vUntergrund = sichtbaresBlatt(bodenTon) * mix(1., wiesenBild(ort, -hanggradient, vec2(0.), abst, 2. * boe - 1.), vQ);
   // Erst nach der Interpolation begrenzen, auch bei Karten ohne Mittelknick.
   vHalmY = (.10 + .45 * luecke) * (1. - 2. * y);
   ${fluss ? `// 16/9 Kartenbreite. Zwei Horste tragen das Band, sonst
@@ -759,7 +762,13 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
     vUntergrund += (narbenWurzelton(vec3(${NARBENMITTEL.join(',')})) - mix(bodenTon, gruen, .31) * wehen)
       * (.76 * gewicht * (1. - feuchtwiese));
   }` : ''}` : ''}` : ''}
-  ${halmfilter ? (wiesenmatt ? 'vUntergrund = mix(bodenTon * .83, gruen, .30);' : 'vUntergrund = bodenTon;') : ''}
+${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Projektion
+  // mehr dunkle Halmfüße sichtbar. Max. 15 % Ausgleich beim letzten
+  // Streifen (Setzung aus der Schichtrechnung, bis 13,5 m exakt 1).
+  float offen = (1. - kartenbreite * rand) * wiesenanteil;
+  vHalmFarbe *= 1. + .15 * offen;
+  vUntergrund *= 1. + .15 * offen;
+` : ''}  ${halmfilter ? (wiesenmatt ? 'vUntergrund = mix(bodenTon * .83, gruen, .30);' : 'vUntergrund = bodenTon;') : ''}
   ${foto ? `// D272: Helligkeit je Büschel; grüne Kacheln saftiger (Grün ×1,3, Blau ×0,85), Stroh ×0,8, Kraut leicht grüner.
   vHalmFarbe = vec3(0.8 + 0.4 * h5) * (strohKachel ? vec3(0.8) : kachel < ${HORST_GRUEN} ? vec3(1.15, 1.3, 0.85) : vec3(1.05, 1.15, 0.9));` : ''}
   ${wildwiese ? 'vHalmFarbe *= mix(vec3(.79,.87,.75), vec3(1.02,.96,.78), wuchs.y);' : ''}
@@ -787,9 +796,8 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   vec4 halme = textureGrad(uKarte, uv, dFdx(stetig), dFdy(stetig));` : 'vec4 halme = texture2D(uKarte, vKartenUv);'}
   float blattwert = dot(halme.rgb, vec3(.2126,.7152,.0722)) / max(.002, halme.a);
   float zeichnung = clamp(blattwert / .13 - 1., -.72, .85) - ${ADERMITTEL};
-  // Das Fußdunkel steckt im Mittel. Die Restzeichnung verschwindet
-  // zusammen mit den letzten einzeln auflösbaren Blättern.
-  diffuseColor.rgb = vUntergrund * (1. + zeichnung * mix(.24,.08,vQ));
+  // Auch ohne Mittelknick trägt die Textur die Adern der Halme.
+  diffuseColor.rgb = vUntergrund * (1. + zeichnung * mix(.38,.22,vQ));
   diffuseColor.a = halme.a;` : wiesengras ? `
   vec4 halme = texture2D(uKarte, vKartenUv);
   diffuseColor.rgb *= halme.rgb / max(.002,halme.a);
@@ -1318,6 +1326,10 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
       // D1436: Am Torfstadel gilt allein sein Bestand. In den Spuren zieht der Höhenfaktor die Halme unter den Boden, das 1-m-Raster trennt sie sonst nicht.
       const torf = torfwuchs(x, z);
       if (torf) { d = torf.dichte; wuchshoehe = torf.hoehe; hf = torfboden(x, z) > .32 ? -.7 : 1; }
+      if (feinufer && hf === -.85 && (biom === 'wasser' || (biom === 'wiese' && grastiefe(x,z) > .02))
+        && !aufWeg(x,z) && (biom === 'wiese' || feld.biom(x-3,z) === 'wiese' || feld.biom(x+3,z) === 'wiese'
+          || feld.biom(x,z-3) === 'wiese' || feld.biom(x,z+3) === 'wiese'))
+        hf = ufermaske(x, z, uferFrei);
       datenNeu[k] = h; datenNeu[k + 1] = d; datenNeu[k + 2] = wuchshoehe; datenNeu[k + 3] = hf;
       if (foto) continue;
       feld.bodenfarbe(x, z, farbe);

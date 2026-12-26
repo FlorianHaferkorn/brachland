@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRASFLUSS_AN, ZEICHENFOLGE } from '../world/echt.js';
 import { SPIELPAUSE } from './spielbild.js';
-import { bestandsanteil, WIESE_NAH, WIESE_WEIT, WIESENARTEN, SAMMELWEG, sammleWiese, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
+import { bestandsanteil, WIESE_NAH, WIESE_WEIT, WIESENARTEN, SAMMELWEG, sammleWiese, strohmass, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
 import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
 import type { Krautstandort } from '../world/hofkraut.js';
 
@@ -42,7 +42,7 @@ export function Bergwiese({ ort, ziel }: { ort: Krautstandort; ziel: React.RefOb
       h.kugel.center.set(p.x, p.y + .4, p.z); if (!h.sicht.intersectsSphere(h.kugel)) continue;
       const kamera = Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
       if (GRASFLUSS_AN) {
-        const mass = wiesenmass(weit, p.los);
+        const mass = p.art < 2 ? strohmass(weit, p.los) : wiesenmass(weit, p.los);
         if (!mass) continue;
         const nah = nahanteil(weit, kamera);
         h.m.makeRotationY(WIND + p.dreh).scale(SKALA.setScalar(p.mass)).setPosition(p.x, p.y - .015, p.z);
