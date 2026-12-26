@@ -204,7 +204,7 @@ import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
 import { useNahfigur } from './nahfigur.js';
 import { STEIGUNG_MAX, wandVoraus } from '../spieler/klettern.js';
 import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
-import { AUFNAHMEN, KAMPFSCHRITTE, LEBENDIG, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
+import { ARMKNOCHEN, AUFNAHMEN, KAMPFSCHRITTE, LEBENDIG, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
 import { DECKUNGSCLIP, VIDEO_HELD } from '../spieler/videoclips.js';
 import { haltungFuer, KOERPER_AN, MIT_MASS } from '../spieler/koerpermass.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, bereiteSkelett, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
@@ -6427,7 +6427,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         // D461, Wende: Der Clip beginnt um seinen Winkel zurückgedreht, die Hüfte springt gegenläufig (unten) — in der
         // Welt steht das Bild. Wurzel, Becken und Beine wechseln deshalb hart; nur der Oberkörper klingt aus.
         L.traegheit.wechsel(obenNeu ? FIGUR.landung.uebergang : uebergangsDauer(L.art, art, FIGUR.uebergang), wendeWinkel !== 0 ? L.unterKnochen : undefined,
-          KAMPFSCHRITTE && art === 'hieb' && L.art === 'gang' ? { knochen: L.unterKnochen, dauer: FIGUR.uebergang.laufHiebBeine } : undefined);
+          KAMPFSCHRITTE && art === 'hieb' && L.art === 'gang' ? { knochen: L.unterKnochen, dauer: FIGUR.uebergang.laufHiebBeine }
+            : LEBENDIG && !k && art === 'stand' && L.art === 'gang' ? { knochen: ARMKNOCHEN, dauer: FIGUR.nachschwung.arme.auspendeln } : undefined);
         for (const a of L.aktiv) if (!sollA.includes(a)) { a.stop(); L.aktiv.delete(a); }
         for (const a of sollA) {
           if (L.aktiv.has(a) && !(neu && a === ziel) && !(obenNeu && a === oben)) continue;
@@ -6511,6 +6512,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         e.sanfteBahn = !k && !!schritt.current.sprintbahn && (art === 'gang' || art === 'bremsen');
         e.huefteAufBahn = !k && !reittier && (art === 'gang' || art === 'bremsen') && Math.abs(schritt.current.laufwinkel) > .001;
         e.tempo = tempo; e.lebendig = LEBENDIG && !k && art !== 'treffer' && art !== 'fall' && art !== 'rolle';
+        e.armeFrei = !reittier && !schritt.current.haende.traegt && (art === 'stand' || art === 'gang' || art === 'bremsen');
         // Im Schlag, in der Rolle und im Fall zeigt die Figur genau dorthin, wohin die Regel zeigt.
         e.straff = !k ? 0 : art === 'hieb' || art === 'rolle' || art === 'fall' ? 1 : 0.5;
         e.fokus = k?.fokus ?? null;

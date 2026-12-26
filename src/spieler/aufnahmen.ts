@@ -27,3 +27,6 @@ export const nutzeAufnahmen: (vorgabe: AnimationClip[]) => AnimationClip[] = !AU
 export function ersterZyklus(clip: AnimationClip, zyklen: number): AnimationClip {
   return zyklen > 1 ? new AnimationClip(`${clip.name}#1`, clip.duration / zyklen, clip.tracks) : clip;
 }
+
+/** D1336: Knochen, die beim Stehenbleiben länger auspendeln als der übrige Körper. */
+export const ARMKNOCHEN: ReadonlySet<string> = new Set(['clavicle', 'upperarm', 'lowerarm', 'hand'].flatMap(n => [`${n}_l`, `${n}_r`]));

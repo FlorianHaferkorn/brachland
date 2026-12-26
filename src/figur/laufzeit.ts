@@ -306,6 +306,8 @@ export interface FeinEingabe {
   standAbstand?: number;
   /** D1335: Neigung nach Antritt und Bremsen; `steigung` des Wegs (Höhe je Meter, bergauf positiv). */
   lebendig?: boolean; steigung?: number;
+  /** D1336: Beide Arme sind frei (Gehen, Laufen, Stehen ohne Last und ohne eigene Armbewegung). */
+  armeFrei?: boolean;
   /**
    * D1333, Schritte mit Blick auf ein Ziel (`schrittRichtung`): Drehung der Hüfte gegen den Blick, und der Winkel, um den
    * die Füsse zusätzlich quer gesetzt werden (rad). Schultern und Kopf bleiben beim Ziel.
@@ -351,7 +353,7 @@ export class Koerperfein {
   private stehen: Feder = neueFeder(); private straff: Feder = neueFeder(); private weite: Feder = neueFeder(1);
   private gierVor = 0; private tempoGlatt: Feder = neueFeder(); private begonnen = false;
   private becken = 0; private an = 0; private hangFeder = neueFeder();
-  private haltung = neueFeder(); private kopfHalt = 0; private bremsTief = 0;
+  private haltung = neueFeder(); private freieArme = neueFeder(); private arme: { seite: number; schluessel: THREE.Object3D; ober: THREE.Object3D; unter: THREE.Object3D }[] = []; private kopfHalt = 0; private bremsTief = 0;
   private hueftWeg = neueFeder(); private querWeg = neueFeder();
   private readonly gehend: Standdrehung = { abstand: 0, koerper: 0, blickMax: 0, rumpfAnteil: 0 }; private hoehe = { y: 0, v: 0, da: false };
   private schulter = 0; private kopfDreh = 0;
@@ -396,6 +398,10 @@ export class Koerperfein {
         lang: po.distanceTo(pu) + pu.distanceTo(ende.getWorldPosition(new THREE.Vector3())), zx: 0, zy: 0, zz: 0, pfote, sohle: pfote ? pfote.worldToLocal(pf.clone()) : new THREE.Vector3(), pq: new THREE.Quaternion(), ab: new THREE.Vector3(), ende,
         eng: pfote ? Math.abs(po.distanceTo(pu) - pu.distanceTo(ende.getWorldPosition(new THREE.Vector3()))) + ENGE : 0 });
     });
+    for (const [s, seite] of [['l', -1], ['r', 1]] as const) {
+      const [schluessel, ober, unter] = ['clavicle_', 'upperarm_', 'lowerarm_'].map(n => wurzel.getObjectByName(n + s));
+      if (schluessel && ober && unter) this.arme.push({ seite, schluessel, ober, unter });
+    }
     this.versaetze = this.beine.map(() => 0);
     // Rumpflage je Beinpaar nur, wenn beide Paare da sind — sonst der Weg des Menschen.
     this.paarV = this.beine.filter(b => b.paar === 'vorn').map(() => 0);
@@ -439,7 +445,7 @@ export class Koerperfein {
   /** Alles auf Ruhe (Schalter aus, Figur versetzt). */
   ruhe(): void {
     this.begonnen = false; this.kette = neueDrehkette(); this.treffer = neueTrefferantwort();
-    this.rollen = neueFeder(); this.nicken = neueFeder(); this.blickG = neueFeder(); this.blickN = neueFeder();
+    this.freieArme = neueFeder(); this.rollen = neueFeder(); this.nicken = neueFeder(); this.blickG = neueFeder(); this.blickN = neueFeder();
     this.becken = 0; this.an = 0; this.hangFeder = neueFeder(); this.hoehe.da = false; this.nickVier = 0; this.rollVier = 0; this.standVor = false;
     this.wurzel.position.copy(this.grundP); this.wurzel.quaternion.copy(this.grundQ);
     for (const b of this.beine) { b.halt = neuerStandfuss(); b.versatz = 0; }
@@ -508,7 +514,9 @@ export class Koerperfein {
     if (lw) {
       const vor = Math.atan(a / G) * lw.schub + klemme(e.steigung ?? 0, -.6, .6) * lw.hang * Math.min(1, e.tempo / 3);
       const h = FIGUR.nachschwung.laufhaltung, lauf = klemme((this.tempoGlatt.x - h.ab) / (h.voll - h.ab), 0, 1), zurueck = lw.zurueckGrad + (lw.imLaufGrad - lw.zurueckGrad) * lauf;
-      federSchritt(this.nicken, klemme(vor, -zurueck * GRAD, lw.vorGrad * GRAD) * frei, lw.halbwert, d);
+      const soll = klemme(vor, -zurueck * GRAD, lw.vorGrad * GRAD) * frei;
+      // D1336: Im Lauf richtet sie sich langsamer auf, als sie sich hineinlegt; sonst ruckt das Becken nach dem Antritt zurück.
+      federSchritt(this.nicken, soll, this.nicken.x > soll && lauf > .5 ? lw.ausklang : lw.halbwert, d);
       // Der obere Rücken kommt im Lauf nach vorn; im Sprint bringt der Clip schon mehr mit.
       const schnell = klemme((this.tempoGlatt.x - 4.3) / 4, 0, 1);
       federSchritt(this.haltung, h.vorGrad * GRAD * lauf * (1 + (h.imSprint - 1) * schnell) * e.staerke, 0.1, d);
@@ -565,6 +573,7 @@ export class Koerperfein {
       dreheWelt(this.hals[i], 0, 1, 0, (this.kopfDreh * 0.4 + bg * b.hals + zu.kopfGier * 0.5) / nh);
       dreheWelt(this.hals[i], rx, 0, rz, (bn * b.hals - hub * 0.5 - tief * 0.5) / nh);
     }
+    if (!vier) this.stelleArme(d, e);
     if (this.kopf) {
       dreheWelt(this.kopf, 0, 1, 0, this.kopfDreh * 0.6 + bg * b.kopf + zu.kopfGier * 0.5);
       // Der Kopf bleibt beim Wanken ein Stück zurück (halbe Gegenkippung) — er ist das Schwerste am Hals.
@@ -573,6 +582,25 @@ export class Koerperfein {
     }
     if (vier) this.fuesseVier(d, e, vier, zu, seit, rueck);
     else if (e.hoeheAn) this.fuesse(d, e, e.hoeheAn);
+  }
+
+  /**
+   * D1336: Schultern nach vorn, Oberarme vom Körper ab und nach vorn. Die Aufnahmen kommen von schwereren Figuren; am schmalen
+   * Skelett liegen dieselben Winkel eng an. Achsen des Brustkorbs: Hüfte samt Verdrehung der Schultern.
+   */
+  private stelleArme(d: number, e: FeinEingabe): void {
+    const a = FIGUR.nachschwung.arme, h = FIGUR.nachschwung.laufhaltung;
+    const f = federSchritt(this.freieArme, e.lebendig && e.armeFrei ? e.staerke : 0, a.halbwert, d);
+    if (f < 1e-3) return;
+    const lauf = klemme((this.tempoGlatt.x - h.ab) / (h.voll - h.ab), 0, 1), schnell = klemme((this.tempoGlatt.x - 4.3) / 4, 0, 1);
+    const m = f * (a.stand + (1 - a.stand) * lauf) * (1 + (a.imSprint - 1) * schnell), g = this.aus.huefte + this.schulter;
+    const rx = Math.cos(g), rz = -Math.sin(g), hx = Math.sin(g), hz = Math.cos(g), vor = a.vorGrad * GRAD * m * lauf + this.haltung.x * f;
+    for (const { seite, schluessel, ober, unter } of this.arme) {
+      dreheWelt(schluessel, 0, 1, 0, seite * a.schulterVorGrad * GRAD * m);
+      dreheWelt(ober, 0, 1, 0, -seite * a.schulterVorGrad * GRAD * m); // der Arm selbst dreht nicht mit ein
+      dreheWelt(ober, hx, 0, hz, seite * a.abspreizGrad * GRAD * m);
+      dreheWelt(ober, rx, 0, rz, vor); dreheWelt(unter, rx, 0, rz, -vor * a.unterarm);
+    }
   }
 
   /**
