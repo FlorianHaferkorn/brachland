@@ -55,6 +55,7 @@ shelf-life-days: 90
 | `material/*.webp` | D223: vier gescannte Bodenschichten (Wiese, Waldboden, Schutt, Fels) je `-farbe` (Modulation + Höhe in A) und `-normal`, 1024², zusammen 5,1 MB, CC0 von Poly Haven; gelesen von `src/world/bodenmaterial.ts`; Herkunft in `../assets/HERKUNFT.md`. Im Precache (`webp` im Workbox-Glob) |
 | `schrift/*` | D830: Jost (SIL OFL) als WOFF2 mit Lizenztext, nur hinter `?schrift=linie`; [Herkunft](../assets/HERKUNFT.md). |
 | `material/grasnarbe-farbe.webp`, `material/grasnarbe-normal.webp` | Lückiger Wiesenboden in 2-m-Kacheln mit sRGB-Albedo, Höhe und linearer OpenGL-Normale (D555). |
+| `material/dorf-*.webp` | D1410: zehn gerechnete Kacheln für Altbau und Hof, zusammen 2,8 MB, geladen nur mit `?wirtshof=1`; erzeugt mit `tools/dorftexturen.py`. |
 | `material/hof-ziel-farbe.webp`, `material/hof-ziel-normal.webp` | D317: Farb- und Reliefatlas für Kalkputz, Holzschalung, Schindeln und Feldsteine an Haus 308. 1280², zusammen rund 1,2 MB. [Herkunft](../assets/HERKUNFT.md#eigenes-material-für-haus-308-d317). |
 | `material/asphalt-korn.webp` | Eingebetteter Splitt und Poren von gebrauchtem Asphalt, mit Rauheit und Höhe aus derselben Aufnahme. |
 | `material/haus-werkstoff.webp` | Gemeinsamer linearer PBR-Atlas für Faserverlauf auf altem Bauholz und freiliegenden Schalbeton. |

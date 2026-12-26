@@ -95,7 +95,7 @@ export default defineConfig({
             // D448: Zielbild-Felsmulde (104 MB, nur ?lookfels=1)
           // D298, D883: Was nur eine Probe-Adresse zeigt, lädt niemand vorab. `hof-*` braucht `?scanhof=1` oder
           // `?hofgruen=1`, `vergleich/` den Felsvergleich, `wiese-*` einen abgeschalteten Weltstandard. Online geht alles weiter.
-          '**/material/hof-*.webp', '**/vergleich/*', '**/material/wiese-*.webp'],
+          '**/material/hof-*.webp', '**/vergleich/*', '**/material/wiese-*.webp', '**/material/dorf-*.webp'], // D1410: dorf-* nur mit ?wirtshof=1
         runtimeCaching: [{
           urlPattern: ({ url }) => url.pathname.startsWith('/ortlicht/'),
           handler: 'CacheFirst',

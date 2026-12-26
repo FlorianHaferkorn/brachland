@@ -51,6 +51,15 @@ export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
 export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1' || suche.get('hausausbau') === '1';
 /** D759: Dachfarbe, Putz, Läden, Fenstertiefe und Nahschicht der Dorfhäuser. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hausausbau=1` zeigt es. */
 export const HAUSAUSBAU_AN = suche.get('hausausbau') === '1';
+/** D1410: Hof des Dorfwirtshauses nach Zielbild, Haus aus dem Altbau-Baukasten. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?wirtshof=1` zeigt es. */
+export const WIRTSHOF_AN = suche.get('wirtshof') === '1';
+/** D1430: Torfstadel am Filzenrand nach Zielbild, bei Dämmerung mit Laterne, Bodennebel und Pfützen. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?torfstadel=1` zeigt es. Einzeln abschaltbar zum Messen: `torfnebel=0`, `torfpfuetzen=0`, `torflaterne=0`. */
+export const TORFSTADEL_AN = suche.get('torfstadel') === '1';
+export const TORFNEBEL_AN = TORFSTADEL_AN && suche.get('torfnebel') !== '0';
+export const TORFPFUETZEN_AN = TORFSTADEL_AN && suche.get('torfpfuetzen') !== '0';
+export const TORFLATERNE_AN = TORFSTADEL_AN && suche.get('torflaterne') !== '0';
+/** D1434: Moospolster und Halme auf dem Stadeldach; `dachbewuchs=0` lässt nur die Moosfarbe. */
+export const DACHBEWUCHS_AN = TORFSTADEL_AN && suche.get('dachbewuchs') !== '0';
 /** D1091: Dächer in Ziegelfarben statt im Dunststich des Luftbilds. Fehlerbehebung, Vorgabe an; `?dachfarbe=0` zeigt vorher. */
 export const DACHFARBE_AN = HAUSAUSBAU_AN || suche.get('dachfarbe') !== '0';
 /** D1093: Wiesengras auf Lichtungen und Wiesen, die im Geländeraster als Wald oder Gebüsch stehen, und im Dorf. Vorgabe aus. */
