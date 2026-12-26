@@ -32,9 +32,9 @@ const alle = <T>(ordner: string, schema: { parse: (x: unknown) => T }): T[] =>
     .map(n => schema.parse(lies(`content/${ordner}/${n}`)));
 
 export const AUFTRAEGE = alle('auftraege', Auftrag);
-/** Wie `inhalte.ts` mit `?stueck=1`: Wer am Bach steht, hat nur den einen Auftrag. */
+/** Wie `inhalte.ts` mit `?stueck=1`: Der Eimer kommt zu den Aufträgen am Bach hinzu. */
 const STUECK = Stueck.parse(lies('content/stueck/der-eimer.json'));
-export const AUFTRAEGE_IM_STUECK = [STUECK.auftrag, ...AUFTRAEGE.filter(a => !(a.geber in STUECK.plaetze))];
+export const AUFTRAEGE_IM_STUECK = [STUECK.auftrag, ...AUFTRAEGE];
 const FRAGMENTE = alle('fragmente', Fragment), KREATUREN = new Map(alle('creatures', Kreatur).map(k => [k.id, k]));
 const REGENTEN = new Map(alle('regenten', Regent).map(r => [r.region, r]));
 /** Wie in `main.tsx`. */
@@ -63,9 +63,13 @@ export async function ladeBestand(): Promise<Bestand> {
 }
 
 /** Begleittiere der Wegelager im Œntal, gelesen aus `main.tsx`. */
-const LAGER = [...readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8').match(/const WEGELAGER[\s\S]*?\n\];/)![0]
-  .matchAll(/id: '([\w-]+)'[\s\S]*?aufstellung: \[([^\]]*)\]/g)]
-  .map(m => ({ id: m[1], tiere: [...m[2].matchAll(/'(\w+)'/g)].map(x => KREATUR_DER_ART[x[1]]).filter(Boolean) }));
+export const LAGER = [...readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8').match(/const WEGELAGER[\s\S]*?\n\];/)![0]
+  .matchAll(/id: '([\w-]+)'.*?bei: '([\w-]+)', versatz: \[(-?\d+), (-?\d+)\], aufstellung: \[([^\]]*)\]/g)]
+  .map(m => {
+    const aufstellung = [...m[5].matchAll(/'(\w+)'/g)].map(x => x[1]);
+    return { id: m[1], bei: m[2], x: Number(m[3]), z: Number(m[4]), aufstellung,
+      tiere: aufstellung.map(art => KREATUR_DER_ART[art]).filter(Boolean) };
+  });
 
 export interface Wesen {
   name: string;
@@ -206,7 +210,7 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
     const neu = regentenfortschritt(r, lauf.stand, wie);
     if (neu) aendere(neu);
   };
-  const lese = (region: string, anteil = 1) => aendere({ fragmente: [...new Set([...lauf.stand.fragmente, ...(auftraege.includes(STUECK.auftrag) && region === STUECK.region ? STUECK.fragmente.map(f => f.id) : []),
+  const lese = (region: string, anteil = 1) => aendere({ fragmente: [...new Set([...lauf.stand.fragmente, ...(auftraege.some(a => a.id === STUECK.auftrag.id) && region === STUECK.region ? STUECK.fragmente.map(f => f.id) : []),
     ...FRAGMENTE.filter(f => f.region === region && wuerfel() < anteil).map(f => f.id)])] });
   const pruefeEnden = () => {
     for (const e of endenlage(ENDEN, lauf.stand)) if (e.offen) lauf.enden.add(e.ende.id);

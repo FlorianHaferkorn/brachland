@@ -31,12 +31,17 @@ function inhaltshaken() {
   });
 }
 
+/** Nur die Daten, auch für renderfreie Durchläufe. Je Schalterkombination ein eigener Prozess. */
+export async function ladeSpielinhalte() {
+  const haken = inhaltshaken();
+  return import('../src/data/inhalte.js').finally(() => haken.deregister());
+}
+
 /** `schalter` hängt an der Adresse, etwa `kollaps=0`; ohne ihn gilt die Vorgabe des Spiels. */
 export async function ladeSpielwelt(id: string, schalter = '') {
   Object.defineProperty(globalThis, 'location', {
     value: new URL(`http://localhost/?region=${id}&weltlook=1${schalter && '&' + schalter}`), configurable: true });
-  const haken = inhaltshaken();
-  const { FASSADEN, ORTE, REGIONEN, nachMetern } = await import('../src/data/inhalte.js').finally(() => haken.deregister());
+  const { FASSADEN, ORTE, REGIONEN, nachMetern } = await ladeSpielinhalte();
   const { entpackeWelt, imPolygon } = await import('../src/world/osm.js');
   const { aufsatzboden, baueHoehenfeld, baueKachelraster } = await import('../src/world/lod.js');
   const { baueGebaeude } = await import('../src/world/terrain.js');

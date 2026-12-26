@@ -81,8 +81,8 @@ for (const [id, { platz, text, tritt }] of Object.entries(STUECK?.plaetze ?? {})
 }
 /** D291: Fassaden-Steckbriefe der story-relevanten Gebäude (leer, bis Fotos da sind). */
 export const FASSADEN = lade(fassadeRoh, Fassade, 'Fassade');
-export const AUFTRAEGE = [...(STUECK ? [STUECK.auftrag] : []), ...lade(auftragRoh, Auftrag, 'Auftrag').values()]
-  .filter(a => !STUECK || a === STUECK.auftrag || !(a.geber in STUECK.plaetze));
+/** D1501: Die drei am Bach behalten ihre Aufträge. Die Magd bittet zuerst um Wasser, danach um das Saatgut. */
+export const AUFTRAEGE = [...(STUECK ? [STUECK.auftrag] : []), ...lade(auftragRoh, Auftrag, 'Auftrag').values()];
 export const REGIONEN = lade(regionRoh, Region, 'Region');
 export const GESPRAECHE = lade(gespraechRoh, Gespraech, 'Gespräch');
 /** D375: Fraktionsfiguren mit Stationen (Story-Bibel v2 §5). Wo sie steht, sagt `spiel/wanderfiguren.ts`. */
