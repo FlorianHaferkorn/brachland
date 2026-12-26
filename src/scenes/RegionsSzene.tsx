@@ -196,7 +196,7 @@ import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
 import { useNahfigur } from './nahfigur.js';
 import { STEIGUNG_MAX, wandVoraus } from '../spieler/klettern.js';
 import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
-import { AUFNAHMEN, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
+import { AUFNAHMEN, KAMPFSCHRITTE, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
 import { DECKUNGSCLIP, VIDEO_HELD } from '../spieler/videoclips.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
@@ -5116,7 +5116,7 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
       && !klettert.current && !e.springen && !sperre && !zielt;
     const auslaufen = lauf.aktiv && laenge === 0;
     sw.kurve = false;
-    // D1331: Mit `?aufnahmen=1` läuft auch der Laufschritt an und aus, und der Körper dreht in die Laufrichtung.
+    // D1331: Auch der Laufschritt läuft an und aus, und der Körper dreht in die Laufrichtung.
     const trab = AUFNAHMEN && !e.rennen && lauf.x ** 2 + lauf.z ** 2 <= (GEHEN + .02) ** 2;
     sw.sprintbahn = freierSprint && (((AUFNAHMEN || e.rennen) && laenge > 0) || auslaufen);
     sw.bremst = freierSprint && auslaufen;
@@ -5802,7 +5802,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D461: Gangarten der Spielfigur aus den Daten (`gang.stufen`: Gang, Laufschritt, Sprint — die Clips von D460). Fehlt
     // einer in der Datei, gilt das Paar `Walk`/`Run` von D457. `Walk` bleibt, wie es ist: Gegner und Bewohner spielen ihn.
     const g = FIGUR.gang;
-    // D1331: Mit `?aufnahmen=1` die Gangarten aus echten Aufnahmen; ein Clip trägt mehrere, verschiedene Doppelschritte (`zyklen`).
+    // D1331: Die Gangarten aus echten Aufnahmen; ein Clip trägt mehrere, verschiedene Doppelschritte (`zyklen`).
     const auf = AUFNAHMEN && g.aufnahmen.every(s => animations.some(c => c.name === s.clip));
     const arten = auf ? g.aufnahmen : g.stufen, zyklen = arten.map((_, i) => (auf ? g.aufnahmen[i].zyklen : 1));
     const neueClips = arten.map(s => animations.find(c => c.name === s.clip));
@@ -6353,7 +6353,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       // beim Losgehen trägt und in welcher Pose die Figur später zum Stehen kommt.
       if (art === 'gang' || (art === 'block' && tempo >= .15)) {
         // D1333: Mit Blick auf ein Ziel gehen die Beine in Laufrichtung, rückwärts mit umgekehrtem Schritt.
-        beinweg = AUFNAHMEN && k && !reittier && schritt.current.bahn !== undefined ? schrittRichtung(L.richtung, schritt.current.bahn - gier.current, FIGUR.schrittrichtung) : null;
+        beinweg = KAMPFSCHRITTE && k && !reittier && schritt.current.bahn !== undefined ? schrittRichtung(L.richtung, schritt.current.bahn - gier.current, FIGUR.schrittrichtung) : null;
         const ph = L.phase + gm.rate * dtK * (beinweg?.rueck ? -1 : 1), ganz = Math.floor(ph);
         L.zyklus = (L.zyklus + ganz + 840) % 840; L.phase = ph - ganz;
       }
@@ -6378,7 +6378,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         // D461, Wende: Der Clip beginnt um seinen Winkel zurückgedreht, die Hüfte springt gegenläufig (unten) — in der
         // Welt steht das Bild. Wurzel, Becken und Beine wechseln deshalb hart; nur der Oberkörper klingt aus.
         L.traegheit.wechsel(obenNeu ? FIGUR.landung.uebergang : uebergangsDauer(L.art, art, FIGUR.uebergang), wendeWinkel !== 0 ? L.unterKnochen : undefined,
-          AUFNAHMEN && art === 'hieb' && L.art === 'gang' ? { knochen: L.unterKnochen, dauer: FIGUR.uebergang.laufHiebBeine } : undefined);
+          KAMPFSCHRITTE && art === 'hieb' && L.art === 'gang' ? { knochen: L.unterKnochen, dauer: FIGUR.uebergang.laufHiebBeine } : undefined);
         for (const a of L.aktiv) if (!sollA.includes(a)) { a.stop(); L.aktiv.delete(a); }
         for (const a of sollA) {
           if (L.aktiv.has(a) && !(neu && a === ziel) && !(obenNeu && a === oben)) continue;
@@ -6457,7 +6457,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       } else {
         const e = L.eingabe;
         e.gier = k?.phase === 'rolle' && k.rolleBlick !== null ? k.rolleBlick : laufblick;
-        e.hang = AUFNAHMEN && !reittier && art !== 'rolle' && art !== 'fall' && art !== 'treffer';
+        e.hang = (k ? KAMPFSCHRITTE : AUFNAHMEN) && !reittier && art !== 'rolle' && art !== 'fall' && art !== 'treffer';
         e.schrittHuefte = beinweg?.huefte; e.schrittQuer = beinweg?.rest;
         e.sanfteBahn = !k && !!schritt.current.sprintbahn && (art === 'gang' || art === 'bremsen');
         e.huefteAufBahn = !k && !reittier && (art === 'gang' || art === 'bremsen') && Math.abs(schritt.current.laufwinkel) > .001;
@@ -6498,7 +6498,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       m.ms += performance.now() - t0; m.bilder++;
       if (m.bilder >= 120) { m.msMittel = m.ms / m.bilder; m.ms = 0; m.bilder = 0; }
     } else if (fusskontaktErlaubt && hoeheAn && FUESSE_AN) setzeFuesse(beine, scene, hoeheAn, fuss.current, dt, held && sitz.current < 0.01);
-    if (bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && schritt.current.kurve, AUFNAHMEN ? FIGUR.fuss.hang.becken : 0);
+    if (bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && schritt.current.kurve, (k ? KAMPFSCHRITTE : AUFNAHMEN) ? FIGUR.fuss.hang.becken : 0);
     else sohle?.loeseStand();
     // Auch die letzte Korrektur der Stiefel gehört zur fertigen Pose des Bildes.
     if (fein) lz!.traegheit.ende();

@@ -1585,7 +1585,7 @@ export const Figurlaufzeit = z.object({
   stand: z.string(),
   /** Sekunden, über die der Versatz zur neuen Pose abklingt, je Übergangsart. */
   uebergang: z.object({
-    /** D1333, nur `?aufnahmen=1`: Beine beim Hieb aus dem Lauf, ein kurzer Schritt statt eines Rucks. */
+    /** D1333, nur `?kampfschritte=1`: Beine beim Hieb aus dem Lauf, ein kurzer Schritt statt eines Rucks. */
     laufHiebBeine: sek(0.4),
     standard: sek(0.5), gang: sek(0.5), hutHieb: sek(0.3), kette: sek(0.3), hiebHut: sek(0.5), abbruch: sek(0.3),
     rolle: sek(0.3), rolleEnde: sek(0.5), treffer: sek(0.3), trefferEnde: sek(0.5), block: sek(0.3), fall: sek(0.5),
@@ -1603,7 +1603,7 @@ export const Figurlaufzeit = z.object({
       clip: z.string().min(1),
       tempo: z.number().positive().max(12).describe('m/s bei Rate 1, Rückfall, wenn die Messung am Clip nichts ergibt'),
     }).strict()).min(2).max(4).refine(s => s.every((x, i) => i === 0 || x.tempo > s[i - 1].tempo), 'Gangarten aufsteigend nach Tempo'),
-    /** D1331: dieselben Gangarten aus echten Aufnahmen (`?aufnahmen=1`). Ein Clip trägt mehrere, verschiedene Doppelschritte. */
+    /** D1331: dieselben Gangarten aus echten Aufnahmen (Vorgabe seit D1334). Ein Clip trägt mehrere, verschiedene Doppelschritte. */
     aufnahmen: z.array(z.object({
       clip: z.string().min(1),
       tempo: z.number().positive().max(12).describe('m/s bei Rate 1, Rückfall, wenn die Messung am Clip nichts ergibt'),
@@ -2749,7 +2749,7 @@ export const Bewegung = z.object({
     rennen: Tempo,
     sprintAntritt: Tempo,
     sprintBremsen: Tempo,
-    /** D1331: Antritt und Auslaufen des Laufschritts, m/s², nur `?aufnahmen=1`. */
+    /** D1331: Antritt und Auslaufen des Laufschritts, m/s², Vorgabe, `?aufnahmen=0` schaltet ab. */
     laufAntritt: Tempo, laufBremsen: Tempo,
     /** D1331: grösste Drehung des Körpers in die Laufrichtung, Grad/s. */
     laufDrehen: z.number().min(120).max(720), laufWarum: z.string().min(1),

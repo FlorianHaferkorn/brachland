@@ -89,7 +89,7 @@ export default defineConfig({
         // vorher einmal an den Bauwerken vorbei; ein eigener Vorlader ist Stufe-3-Arbeit.
         // Nur die Gestalten nach Bedarf laden. Die gemeinsamen Bewegungen in held-clips.glb
         // brauchen auch die Bewohner vor dem ersten Regionswechsel ohne Netz.
-        globIgnores: ['**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/held-clips-video.glb', '**/figuren/held/held-clips-aufnahmen.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
+        globIgnores: ['**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/held-clips-video.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
           '**/figuren/kampf/fein/{hirschfaenger,messer}-*.glb', // D1324: auf Vorrat, führt noch niemand
           '**/creatures/{spuerfuchs-marionette,k7-wolf-fein,myzelmolch-fein,flussvater-fein}.glb', // D840: nur ?tierfein=1
             // D448: Zielbild-Felsmulde (104 MB, nur ?lookfels=1)

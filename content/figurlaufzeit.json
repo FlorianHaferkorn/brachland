@@ -70,7 +70,7 @@
     "haltMax": 0.1,
     "loesen": 0.07,
     "neigungMaxGrad": 22,
-    "hang": { "fuss": 0.015, "traegtBis": 0.12, "becken": 0.05, "koerper": 0.06, "federMax": 0.2, "warum": "D1332, nur ?aufnahmen=1. Ein Bein in der Luft traegt nicht: ab 12 cm ueber dem Boden zieht es das Becken nicht mehr hinab. fuss, becken und koerper sind Halbwertszeiten in s; der Koerper federt Unebenheiten bis 20 cm ab, die Fuesse stehen genau auf dem Boden." }
+    "hang": { "fuss": 0.015, "traegtBis": 0.12, "becken": 0.05, "koerper": 0.06, "federMax": 0.2, "warum": "D1332, Vorgabe, ?aufnahmen=0 schaltet ab. Ein Bein in der Luft traegt nicht: ab 12 cm ueber dem Boden zieht es das Becken nicht mehr hinab. fuss, becken und koerper sind Halbwertszeiten in s; der Koerper federt Unebenheiten bis 20 cm ab, die Fuesse stehen genau auf dem Boden." }
   },
   "neigen": {
     "kurve": 0.4,
@@ -129,7 +129,7 @@
     "spielGrad": 8,
     "rumpfAnteil": 0.85,
     "halbwert": 0.07,
-    "warum": "D1333, nur ?aufnahmen=1 mit Blick auf ein Ziel. Seitwaerts dreht ein Mensch bei Lauftempo die Huefte in die Laufrichtung und haelt Schultern und Blick beim Gegner; den Rest setzen die Fuesse quer. Rueckwaerts laeuft der Schritt umgekehrt. 4,2 m/s rueckwaerts sind fuer Trainierte moeglich, das Tempo ist ein bestehender Spielwert."
+    "warum": "D1333, nur ?kampfschritte=1 mit Blick auf ein Ziel. Seitwaerts dreht ein Mensch bei Lauftempo die Huefte in die Laufrichtung und haelt Schultern und Blick beim Gegner; den Rest setzen die Fuesse quer. Rueckwaerts laeuft der Schritt umgekehrt. 4,2 m/s rueckwaerts sind fuer Trainierte moeglich, das Tempo ist ein bestehender Spielwert."
   },
   "wenden": {
     "an": true,

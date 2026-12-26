@@ -2,8 +2,12 @@ import { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { AnimationClip } from 'three';
 
-/** D1331: Bewegungen aus echten Aufnahmen (100STYLE), umgerechnet mit `tools/aufnahmeclips.mjs`. Vorgabe aus, `?aufnahmen=1` schaltet sie ein. */
-export const AUFNAHMEN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('aufnahmen') === '1';
+const adresse = (name: string): string | null => typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(name);
+
+/** D1331: Bewegungen aus echten Aufnahmen (100STYLE), umgerechnet mit `tools/aufnahmeclips.mjs`. Vorgabe seit D1334, `?aufnahmen=0` zeigt den alten Stand. */
+export const AUFNAHMEN = adresse('aufnahmen') !== '0';
+/** D1333: Schritte im Kampf in Laufrichtung, Blick beim Ziel. Vorgabe aus, `?kampfschritte=1` schaltet sie ein. */
+export const KAMPFSCHRITTE = AUFNAHMEN && adresse('kampfschritte') === '1';
 export const AUFNAHMEN_HELD = '/figuren/held/held-clips-aufnahmen.glb';
 /** Name des ruhigen Stands der Spielfigur. */
 export const STANDCLIP = AUFNAHMEN ? 'Auf_Stand' : 'Idle';

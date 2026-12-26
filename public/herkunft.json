@@ -147,7 +147,7 @@
   "quelle": "docs/design/BRACHLAND_Waffenbewegungen_v1.md §11"
  },
  {
-  "datei": "held/held-clips-aufnahmen.glb (D1331, nur ?aufnahmen=1)",
+  "datei": "held/held-clips-aufnahmen.glb (D1331, Vorgabe, ?aufnahmen=0 schaltet ab)",
   "rolle": "Stand, Gang und Lauf der Spielfigur nach echten Aufnahmen, auf dem Skelett von held-clips.glb",
   "autor": "100STYLE: Ian Mason, Sebastian Starke, Taku Komura (Stand, Gang); Carnegie Mellon University Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, BVH-Fassung von Bruce Hahne (Lauf)",
   "lizenz": "CC BY 4.0 (100STYLE, bearbeitet); CMU: frei für alle Zwecke, auch in verkauften Produkten, Daten nicht einzeln weiterverkaufen",
