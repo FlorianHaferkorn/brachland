@@ -6236,10 +6236,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // Der gebaute Bremsschritt beginnt im Laufschritt. Gleicher Restweg im
     // Clip und in der Welt: v²/(2a) = aClip * (Dauer - Clipzeit)² / 2.
     let bremsZeit = -1;
-    // D1331: Der Bremsschritt beginnt immer mit demselben Bein. Aus dem Laufschritt läuft die Figur deshalb im
-    // eigenen Schritt aus; nur der Sprint nimmt weiter den Bremsschritt.
-    const laeuftAus = AUFNAHMEN && schritt.current.bremse === BEWEGUNG.laufen.laufBremsen;
-    if (fein && schritt.current.bremst && !laeuftAus && !k && !reittier) {
+    // D1331/D1332: Der Bremsschritt beginnt immer mit demselben Bein, der andere Fuss spränge. Mit den Aufnahmen
+    // läuft die Figur deshalb im eigenen Schritt aus.
+    if (fein && schritt.current.bremst && !AUFNAHMEN && !k && !reittier) {
       const bremse = aktionen('Koerper_Abstoppen');
       if (bremse) {
         const dauer = bremse.getClip().duration;
@@ -6449,6 +6448,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       } else {
         const e = L.eingabe;
         e.gier = k?.phase === 'rolle' && k.rolleBlick !== null ? k.rolleBlick : laufblick;
+        e.hang = AUFNAHMEN && !k && !reittier;
         e.sanfteBahn = !k && !!schritt.current.sprintbahn && (art === 'gang' || art === 'bremsen');
         e.huefteAufBahn = !k && !reittier && (art === 'gang' || art === 'bremsen') && Math.abs(schritt.current.laufwinkel) > .001;
         e.tempo = tempo;
@@ -6488,7 +6488,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       m.ms += performance.now() - t0; m.bilder++;
       if (m.bilder >= 120) { m.msMittel = m.ms / m.bilder; m.ms = 0; m.bilder = 0; }
     } else if (fusskontaktErlaubt && hoeheAn && FUESSE_AN) setzeFuesse(beine, scene, hoeheAn, fuss.current, dt, held && sitz.current < 0.01);
-    if (bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && schritt.current.kurve);
+    if (bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && schritt.current.kurve, AUFNAHMEN && !k ? FIGUR.fuss.hang.becken : 0);
     else sohle?.loeseStand();
     // Auch die letzte Korrektur der Stiefel gehört zur fertigen Pose des Bildes.
     if (fein) lz!.traegheit.ende();

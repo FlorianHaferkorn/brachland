@@ -1619,6 +1619,8 @@ export const Figurlaufzeit = z.object({
   fuss: z.object({
     standHoehe: z.number().positive().max(0.2), haltMax: z.number().positive().max(0.3),
     loesen: z.number().positive().max(0.5), neigungMaxGrad: grad(45),
+    /** D1332: Füsse und Becken am Hang (`FeinEingabe.hang`); Halbwertszeiten in s, `traegtBis` in m über dem Boden. */
+    hang: z.object({ fuss: z.number().positive().max(.2), traegtBis: z.number().positive().max(.5), becken: z.number().positive().max(.3), koerper: z.number().positive().max(.3), federMax: z.number().positive().max(.35), warum: z.string().min(1) }).strict(),
   }).strict(),
   neigen: z.object({
     kurve: z.number().min(0).max(1).describe('Anteil der physikalischen Kurvenlage atan(v·ω/g)'),

@@ -68,7 +68,8 @@
     "standHoehe": 0.05,
     "haltMax": 0.1,
     "loesen": 0.07,
-    "neigungMaxGrad": 22
+    "neigungMaxGrad": 22,
+    "hang": { "fuss": 0.015, "traegtBis": 0.12, "becken": 0.05, "koerper": 0.06, "federMax": 0.2, "warum": "D1332, nur ?aufnahmen=1. Ein Bein in der Luft traegt nicht: ab 12 cm ueber dem Boden zieht es das Becken nicht mehr hinab. fuss, becken und koerper sind Halbwertszeiten in s; der Koerper federt Unebenheiten bis 20 cm ab, die Fuesse stehen genau auf dem Boden." }
   },
   "neigen": {
     "kurve": 0.4,

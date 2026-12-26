@@ -1,6 +1,7 @@
 /** Kontaktpunkte des echten Stiefelnetzes. Ferse, Ballen und Seitenkanten folgen dem Original-Skinning. */
 import * as THREE from 'three';
 import { zweiKnochen } from './fussik.js';
+import { federSchritt, neueFeder } from '../figur/feder.js';
 
 type Bindepunkt = { knochen: THREE.Object3D; x: number; y: number; z: number; gewicht: number };
 
@@ -86,8 +87,9 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
   const aktuell = proben.map(p => new Float64Array(3 * p.length));
   const trug = [false, false];
   let imStand = false;
+  const beckenFeder = neueFeder();
   function loeseStand() {
-    imStand = false;
+    imStand = false; beckenFeder.x = beckenFeder.v = 0;
     letzterPunkt.fill(-1);
     trug.fill(false);
     for (const v of versatz) v.set(0, 0);
@@ -170,7 +172,7 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
     /** Vor der Gelände-IK lesen. So kann eine hohe Bordkante den Schwungfuß nicht zum Standbein erklären. */
     liesSchritt() { messen(clip); },
     loeseStand,
-    setze(hoehe: (x: number, z: number) => number, dt = 0, steht = false, kurve = false) {
+    setze(hoehe: (x: number, z: number) => number, dt = 0, steht = false, kurve = false, weich = 0) {
       vorne.set(0,0,1).applyQuaternion(figur.getWorldQuaternion(drehung));
       if (kurve) messen(spalt, hoehe, aktuell);
       if (dt > 0) beruhigeStand(dt, steht, kurve);
@@ -184,11 +186,15 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
       // Bei doppeltem Bodenkontakt zunächst zum tieferen Aufstand senken. Das andere Bein kann
       // sich zur höheren Stufe beugen; bergab müsste es sich sonst über seine Länge strecken.
       const stand = clip[0] < clip[1] ? 0 : 1, anderer = 1-stand;
-      const becken = last[anderer] > .01 ? Math.min(hub[stand], hub[anderer]) : hub[stand];
+      const ganz = last[anderer] > .01 ? Math.min(hub[stand], hub[anderer]) : hub[stand];
+      // D1332: `weich` (Halbwertszeit in s) führt das Becken gedämpft nach, das Bein gleicht den Rest aus. Ohne Angabe
+      // springt der ganze Körper im selben Bild auf die Sohle, am Hang bei jedem Schritt.
+      const becken = weich > 0 && dt > 0 ? federSchritt(beckenFeder, ganz, weich, dt) : ganz;
       figur.position.y += becken;
       for (let i = 0; i < 2; i++) {
-        const anheben = hub[i] - becken;
-        if (anheben <= .0005 || (last[i] < .01 && spalt[i] + becken >= 0)) continue;
+        let anheben = hub[i] - becken;
+        if (weich > 0 && anheben < 0) anheben *= last[i];
+        if ((weich > 0 ? Math.abs(anheben) : anheben) <= .0005 || (last[i] < .01 && spalt[i] + becken >= 0)) continue;
         const [ober, unter, fuss] = beine[i];
         if (!ober || !unter || !fuss) continue;
         fuss.getWorldPosition(ziel); ziel.y += anheben;

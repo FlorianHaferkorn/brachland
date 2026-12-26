@@ -8,7 +8,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { gangStufen } from '../src/figur/fortbewegung.js';
-import { messeGang } from '../src/figur/laufzeit.js';
+import { Koerperfein, messeGang, type FeinEingabe } from '../src/figur/laufzeit.js';
 import { RIG_MENSCH } from '../src/figur/ebenen.js';
 import { FIGUR } from '../src/figur/werte.js';
 import { ersterZyklus } from '../src/spieler/aufnahmen.js';
@@ -76,6 +76,34 @@ for (const name of ['Auf_Gang', 'Auf_Lauf', 'Auf_Stand']) {
   const fall = s.map((_, i) => -(s[(i + b) % n] - 2 * s[i] + s[(i - b + n) % n]) / (b / 120) ** 2).sort((x, y) => y - x)[Math.round(n * .05)];
   if (process.env.BERICHT) console.log(`  Auf_Lauf: stärkster Fall ${fall.toFixed(1)} m/s²`);
   pruefe(`Auf_Lauf: fällt in der Flugphase mit ${fall.toFixed(1)} m/s² (7 bis 13)`, fall > 7 && fall < 13);
+}
+// D1332: Laufen am Hang. Der Körper soll ohne Stoss steigen, der Fuss auf dem Boden bleiben.
+const amHang = (name: string, tempo: number, steigung: number, hang: boolean, stufe = 0) => {
+  const gruppe = new THREE.Group(); gruppe.add(wurzel);
+  const m = new THREE.AnimationMixer(wurzel); m.clipAction(clips.get(name)!).play(); m.update(0);
+  const ruhe = messeGang(wurzel, clips.get('Idle')!, fuesse, g.standHoehe).tief;
+  const fein = new Koerperfein(wurzel, RIG_MENSCH, ruhe), hoehe = (_x: number, z: number) => steigung * z + stufe * (Math.floor(z / .7) * 37 % 10) / 10, dt = 1 / 60;
+  const e: FeinEingabe = { gier: 0, tempo, rennen: 8.5, straff: 0, fokus: null, steht: false, hoeheAn: hoehe, fuesse: true, halten: true, staerke: 1, weite: 1, hang };
+  const y: number[] = []; let tief = 0, luft = 0;
+  for (let i = 0; i < 240; i++) {
+    m.update(dt); gruppe.position.z = tempo * i * dt; gruppe.position.y = hoehe(0, gruppe.position.z);
+    fein.schritt(dt, e); gruppe.updateMatrixWorld(true); fein.knochen(dt, e); gruppe.updateMatrixWorld(true);
+    if (i < 90) continue;
+    y.push(holen('pelvis').getWorldPosition(new THREE.Vector3()).y - steigung * gruppe.position.z);
+    const sohlen = sohle.ballen.map(b => { const p = b.getWorldPosition(new THREE.Vector3()); return p.y - hoehe(0, p.z); });
+    tief = Math.min(tief, ...sohlen); luft = Math.max(luft, Math.min(...sohlen));
+  }
+  m.stopAllAction(); m.uncacheRoot(wurzel); gruppe.remove(wurzel); wurzel.position.y = 0;
+  let ruck = 0; for (let i = 2; i + 2 < y.length; i++) ruck = Math.max(ruck, Math.abs(y[i + 2] - 2 * y[i] + y[i - 2]));
+  return { ruck: ruck * 100, weg: (Math.max(...y) - Math.min(...y)) * 100, tief: tief * 100, luft: luft * 100 };
+};
+for (const [name, tempo] of [['Auf_Lauf', 4.23], ['Koerper_Sprint', 8.47]] as const) for (const [s, stufe] of [[0, 0], [.35, 0], [.6, 0], [-.35, 0], [.35, .12]]) {
+  const alt = amHang(name, tempo, s, false, stufe), neu = amHang(name, tempo, s, true, stufe);
+  if (process.env.BERICHT) for (const [w, v] of [['alt', alt], ['neu', neu]] as const) console.log(`  ${name} ${(s * 100).toFixed(0)} %${stufe ? ' uneben' : ''} ${w}: Beckenruck ${v.ruck.toFixed(1)} cm, Beckenhub ${v.weg.toFixed(1)} cm, Ballen am tiefsten ${v.tief.toFixed(1)} cm, höchster unterer Ballen ${v.luft.toFixed(1)} cm`);
+  const wo = `${name} ${(s * 100).toFixed(0)} %${stufe ? ' uneben' : ''}`;
+  if (s === 0) pruefe(`${wo}: in der Ebene ändert sich nichts`, Math.abs(alt.ruck - neu.ruck) < .05 && Math.abs(alt.weg - neu.weg) < .05);
+  pruefe(`${wo}: der Schuh sinkt höchstens ${stufe ? 6 : 1.5} cm ein (${neu.tief.toFixed(1)}, vorher ${alt.tief.toFixed(1)})`, neu.tief > (stufe ? -6 : -1.5));
+  pruefe(`${wo}: Beckenruck ${neu.ruck.toFixed(1)} cm (vorher ${alt.ruck.toFixed(1)})`, stufe ? neu.ruck < alt.ruck * .75 : neu.ruck < 4.6);
 }
 console.log(`Aufnahmeclips: ${gut} bestanden, ${schlecht} fehlgeschlagen`);
 if (schlecht) process.exit(1);
