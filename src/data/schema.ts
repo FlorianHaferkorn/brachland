@@ -1814,6 +1814,8 @@ export const Geraete = z.array(z.object({
   risiko: z.string().max(260),
   erwerb: z.string().max(200),
   masse: z.number().positive().max(15).describe('Kilogramm, betriebsbereit'),
+  /** D1380: Kartusche tauschen (Sekunden) und Faktor auf den Vorlauf, wenn erst eine zweihändige Waffe weg muss (§18). */
+  handhabung: z.object({ wechselSek: z.number().min(0.5).max(6), zweihandVorlauf: z.number().min(1).max(4) }).strict().optional(),
   aufsaetze: z.array(z.object({
     id: Kennung, name: z.string().max(40),
     form: z.enum(['kegel', 'stoss', 'flaeche', 'beruehrung', 'linie']),
@@ -1825,6 +1827,9 @@ export const Geraete = z.array(z.object({
     dauerSek: z.number().min(0).max(20),
     verbrauch: z.number().int().min(1).max(10),
     wirkung: z.string().max(200),
+    /** D1380: Zeiten und Kegel für den Kampf, Sekunden und Grad. Fehlt der Block, ist der Aufsatz noch nicht gebaut. `nachbrand`: Anteil des Schadens, der erst über `dauerSek` anfällt. */
+    einsatz: z.object({ vorlauf: z.number().min(0.1).max(2), stoss: z.number().min(0.1).max(3), erholung: z.number().min(0.1).max(2),
+      halbwinkelGrad: z.number().min(3).max(60), ausdauer: z.number().min(0).max(60), nachbrand: z.number().min(0).max(1) }).strict().optional(),
   }).strict().refine(a => !!a.zustand === a.dauerSek > 0, 'Zustand ⇔ Dauer')).min(2).max(3),
   clips: z.object({ vorhanden: z.array(z.string()), fehlen: z.array(z.string()) }),
   messung: z.string().max(200),

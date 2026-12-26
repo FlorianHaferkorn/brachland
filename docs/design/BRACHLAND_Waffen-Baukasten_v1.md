@@ -671,6 +671,9 @@ herumsteht. Keine fremden Namen, keine fremden Formen (ADR-0004). Alle Wirkzahle
 
 Wasser bleibt beim Kernfunken (Flutstoss); für faeulnis gibt es bewusst kein Gerät — sie ist das, was man bekämpft.
 
+> **Stand 26.12.2026 (D1380 bis D1382):** Das Abflammgerät mit dem Breitbrenner ist im Spiel gebaut, abgeschaltet hinter `?geraete=1`. Stichflamme und
+> Glutnest fehlen noch, ebenso eine Fundstelle für Kartuschen und die Anzeige des Vorrats. Es brennt nur das Getroffene (D411).
+
 ### Aufsätze (das Austauschbare — an der Rast gewechselt, einer ist eingesetzt)
 
 | Gerät | Aufsatz | Form, Reichweite | Schaden / Haltung | Zustand | Verbrauch |

@@ -5,9 +5,12 @@
  * seine Wirkung auf ein Tier folgt demselben Kreis wie Moves und Kernfunke — gedämpft mit der Wurzel,
  * genau wie `funkenFaktor` in `echtzeit.ts` (D189): Ein Gerät ist ein Zuschlag, kein Ersatz für den Hieb.
  *
- * Rein, ohne three.js und React. Das Spiel liest dieses Modul nicht; `echtzeit.ts` kennt keine Geräte.
+ * Rein, ohne three.js und React. Seit D1380 liest es `echtzeit.ts`: Ein Einsatz ist ein Schlag mit eigenen Zeiten (`einsatz` in den
+ * Daten), danach brennt das Getroffene weiter. Es brennt nur das Getroffene, nie die Fläche (D411).
  */
 import { schadensfaktor, type Element, type Geraete } from '../data/schema.js';
+
+import type { Schlag } from './echtzeit.js';
 
 export type Geraet = Geraete[number];
 export type Aufsatz = Geraet['aufsaetze'][number];
@@ -43,4 +46,41 @@ export function toetet(a: Aufsatz): boolean {
 export function staerkste(geraete: Geraete, ziel: readonly Element[]): string[] {
   const max = Math.max(...geraete.map(g => elementFaktor(g.element, ziel)));
   return geraete.filter(g => elementFaktor(g.element, ziel) === max).map(g => g.id);
+}
+
+// ------------------------------------------------------------------ Einsatz im Kampf (D1380)
+
+const GRAD = Math.PI / 180;
+/** Haltung der Figur dabei: linke Hand vorn, Waffe tief. Der Clip ist für den Blasebalg der Räucherkanne gebaut (D414); den linken Arm führt `abflammgeraet.ts`. */
+const CLIP = { name: 'Geraet_Blasebalg', hieb: { scheitel: 0.2, durchzug: 0.45 } };
+
+/**
+ * Der Stoss als Schlag. `leicht` ist der leichte Klingenhieb, in dessen Einheiten die Daten zählen. Der Schaden der Daten ist der **ganze**:
+ * `nachbrand` davon fällt erst im Brennen an. Eine Klinge hält keine Flamme auf (`durch`), und Gas schiebt niemanden zurück.
+ */
+export function geraetSchlag(g: Geraet, a: Aufsatz, leicht: Pick<Schlag, 'schaden' | 'haltungsschaden'>, zweihand = false, wechsel = false): Schlag {
+  const e = a.einsatz!, h = g.handhabung ?? { wechselSek: 2, zweihandVorlauf: 2 }, grund = { nachdrehen: 0, rueckstoss: 0, durch: true, clip: CLIP.name, hieb: CLIP.hieb };
+  if (wechsel) return { ...grund, name: 'Kartusche', vorlauf: h.wechselSek, aktiv: 0, erholung: 0.2, reichweite: 0, halbwinkel: 0, schaden: 0, haltungsschaden: 0, kosten: 0, geraet: { element: g.element, nachbrand: 0, dauer: 0, wechsel: true } };
+  const schaden = a.schaden * leicht.schaden;
+  return { ...grund, name: a.name, vorlauf: e.vorlauf * (zweihand ? h.zweihandVorlauf : 1), aktiv: e.stoss, erholung: e.erholung, reichweite: a.reichweite, halbwinkel: e.halbwinkelGrad * GRAD,
+    schaden: schaden * (1 - e.nachbrand), haltungsschaden: a.haltung * leicht.haltungsschaden, kosten: e.ausdauer,
+    geraet: { element: g.element, nachbrand: schaden * e.nachbrand, dauer: a.zustand === 'brennt' ? a.dauerSek : 0 } };
+}
+
+export interface Brand { rest: number; jeSek: number; offen: number; seit: number }
+/** Abstand der Schadenspulse beim Nachbrennen, Sekunden. */
+export const BRANDPULS = 0.5;
+
+/** Setzt ein Ziel in Brand. Ein zweiter Stoss frischt auf, er stapelt nicht. Der Faktor des Kreises wirkt auf die Dauer, wie in `trifft`. */
+export function entzuende(g: NonNullable<Schlag['geraet']>, faktor: number): Brand | undefined {
+  return g.dauer > 0 && g.nachbrand > 0 ? { rest: g.dauer * faktor, jeSek: g.nachbrand / g.dauer, offen: 0, seit: 0 } : undefined;
+}
+
+/** Ein Teilschritt Brennen; Rückgabe: fälliger Schaden (0 zwischen den Pulsen). */
+export function brenne(b: Brand, dt: number): number {
+  const t = Math.min(dt, b.rest);
+  b.rest = b.rest - t > 1e-9 ? b.rest - t : 0; b.offen += b.jeSek * t; b.seit += t;
+  if (b.seit < BRANDPULS - 1e-9 && b.rest > 0) return 0;
+  const s = b.offen; b.offen = 0; b.seit = 0;
+  return s;
 }

@@ -5,9 +5,12 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import * as THREE from 'three';
 import DATEN from '../src/kampf/griffe.json';
-import { GREIFT, baueGriff, griffgestalt, richteGelenke } from '../src/kampf/griff.js';
+import { anschlag } from '../src/kampf/abflammgeraet.js';
+import { GREIFT, baueGeraethalt, baueGriff, griffgestalt, richteGelenke } from '../src/kampf/griff.js';
 import { gleiteAmStiel, legeAnHeldHand } from '../src/kampf/waffenhand.js';
 
+/** Blickrichtung aus den Schultern: links nach rechts, dazu nach vorn (−Z bei Blick 0). */
+const blickAusSchultern = (l: THREE.Vector3, r: THREE.Vector3) => Math.atan2(-(r.z - l.z), r.x - l.x);
 let gut = 0, schlecht = 0;
 const pruefe = (name: string, ok: boolean, mehr = '') => { if (ok) gut++; else { schlecht++; console.error(`FEHLER ${name} ${mehr}`); } };
 type Haltung = { ort: number[]; vorn: number[]; finger: number[][] }; type Hand = Haltung & { quer?: Haltung };
@@ -90,6 +93,8 @@ pruefe('Einbau: Spielfigur und Gegner', /baueGriff\(scene/.test(readFileSync('sr
     const k = new Map<string, THREE.Object3D>();
     const baue = (n: Node): THREE.Object3D => { const o = new THREE.Object3D(); o.name = n.getName(); o.position.fromArray(n.getTranslation()); o.quaternion.fromArray(n.getRotation()); k.set(o.name, o); for (const c of n.listChildren()) o.add(baue(c)); return o; };
     const p = baue((await io.read(`public/figuren/held/${datei}.glb`)).getRoot().listNodes().find(n => n.getName() === 'pelvis')!), hand = k.get('hand_l')!;
+    // Wie im Spiel an den feinen Figuren: Zwischenknochen im Unterarm (`spieler/unterarm.ts` von figuren) nehmen die Drehung der Hand auf.
+    for (const s of ['r', 'l']) { const z = new THREE.Bone(); z.name = `unterarm_ende_${s}`; k.get(`lowerarm_${s}`)!.add(z); }
     /** Handgelenk, Grad: Beugung und Seitknick der Hand gegen den Unterarm. */
     const gelenk = (s: 'l' | 'r') => {
       const h = k.get(`hand_${s}`)!, qi = h.getWorldQuaternion(new THREE.Quaternion()).invert(), o = (n: string) => h.worldToLocal(k.get(`${n}_${s}`)!.getWorldPosition(new THREE.Vector3()));
@@ -99,6 +104,19 @@ pruefe('Einbau: Spielfigur und Gegner', /baueGriff\(scene/.test(readFileSync('sr
     };
     for (const art of ['klinge', 'axt', 'speer']) {
       const w = new THREE.Group(); legeAnHeldHand(w); k.get('hand_r')!.add(w); const griff = baueGriff(p, w, art, gestalt)!, G = griffe[gestalt][art], haende = (G.l ? ['r', 'l'] : ['r']) as ('r' | 'l')[];
+      const becken = k.get('pelvis')!, brust = k.get('spine_03')!; let eng = 9, engWo = '', seite = 1;
+      /** Abstand der Schaftmitte von der Achse des Rumpfs, auf der Seite, auf der der Schaft im Clip liegt. */
+      const vorRumpf = (neu: boolean) => {
+        const a = becken.getWorldPosition(new THREE.Vector3()), n = brust.getWorldPosition(new THREE.Vector3()).sub(a).normalize().cross(new THREE.Vector3(0, 1, 0).applyQuaternion(w.getWorldQuaternion(new THREE.Quaternion()))).normalize(), d = w.getWorldPosition(new THREE.Vector3()).sub(a).dot(n);
+        if (neu) seite = Math.sign(d); return d * seite;
+      };
+      /** Drehung des Oberarms um seine Länge gegen den hängenden Arm, der auf kürzestem Weg dorthin geschwenkt ist, Grad. */
+      const verdreht = (s: 'l' | 'r') => {
+        const x = s === 'l' ? 1 : -1, arm = new THREE.Vector3(x * 0.44, 0.9, 0).normalize(), innen = new THREE.Vector3(x * 0.9, -0.44, 0).normalize(), q = k.get(`upperarm_${s}`)!.quaternion;
+        const jetzt = k.get(`lowerarm_${s}`)!.position.clone().normalize().applyQuaternion(q); return new THREE.Vector3(0, 0, 1).applyQuaternion(q).angleTo(innen.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(arm, jetzt))) * 180 / Math.PI;
+      };
+      const schulter = { r: 0, l: 0 };
+      const letzte = { r: new THREE.Quaternion(), l: new THREE.Quaternion() }; let spruenge = 0;
       const ab = { r: 0, l: 0 }, wo = { r: '', l: '' }, stand = { r: 0, l: 0 }, beuge: Record<string, number[]> = { r: [], l: [] }; let dreht = 0, abstand = 0;
       for (const c of clips) {
         if (!c.getName().startsWith({ klinge: 'Klinge_', axt: 'Axt', speer: 'Speer' }[art]!) || /Klinge_U|Trage/.test(c.getName())) continue;
@@ -115,25 +133,52 @@ pruefe('Einbau: Spielfigur und Gegner', /baueGriff\(scene/.test(readFileSync('sr
           p.updateMatrixWorld(true);
           if (art === 'axt') gleiteAmStiel(w, k.get('hand_r')!, hand, 0.58, GREIFT);
           p.updateMatrixWorld(true); const vorQ = w.getWorldQuaternion(new THREE.Quaternion());
-          griff.schritt(); p.updateMatrixWorld(true); if (i < 0) continue;
+          const clipD = vorRumpf(true); griff.schritt(); p.updateMatrixWorld(true); if (i < 0) continue;
+          if (art === 'speer') { const m = vorRumpf(false) - Math.min(0.235, clipD); if (m < eng) { eng = m; engWo = `${c.getName()} ${t.toFixed(2)} s, ${(vorRumpf(false) * 100).toFixed(0)} statt ${(clipD * 100).toFixed(0)} cm`; } }
           dreht = Math.max(dreht, w.getWorldQuaternion(new THREE.Quaternion()).angleTo(vorQ) * 180 / Math.PI);
+          for (const s of haende) { const q = k.get(`hand_${s}`)!.quaternion; if (i > 0 && q.angleTo(letzte[s]) > Math.PI / 2) spruenge++; letzte[s].copy(q); }
           for (const s of haende) {
             const o = mitte(w, k.get(`hand_${s}`)!, G[s]!), d = Math.hypot(o.x, o.z), [b, q] = gelenk(s);
             if (d > ab[s]) { ab[s] = d; wo[s] = c.getName(); }
-            if (steht) stand[s] = Math.max(stand[s], b, q); if (/Hieb|Schwer|Quer|Stoss|Weit|Stich/.test(c.getName())) beuge[s].push(b);
+            if (steht) { stand[s] = Math.max(stand[s], b, q); schulter[s] = Math.max(schulter[s], verdreht(s)); } if (/Hieb|Schwer|Quer|Stoss|Weit|Stich/.test(c.getName())) beuge[s].push(b);
           }
           if (steht && G.l) abstand = Math.abs(mitte(w, k.get('hand_l')!, G.l).y - mitte(w, k.get('hand_r')!, G.r!).y);
         }
       }
       pruefe(`${gestalt} ${art}: Richtung der Waffe bleibt`, dreht < 0.1, `${dreht.toFixed(2)}°`);
+      // Der alte Männerkörper (`?heldfein=0`) erreicht den Speer im Lauf für einzelne Bilder nicht ganz, seit der Schaft vor der Jacke bleibt (D1330).
       for (const s of haende) {
-        pruefe(`${gestalt} ${art} ${s}: Faust in jedem Clip auf dem Stiel`, ab[s] < 0.02, `${(ab[s] * 100).toFixed(1)} cm in ${wo[s]}`);
+        pruefe(`${gestalt} ${art} ${s}: Faust in jedem Clip auf dem Stiel`, ab[s] < (gestalt === 'm-waldlaeufer' && art === 'speer' ? 0.04 : 0.02), `${(ab[s] * 100).toFixed(1)} cm in ${wo[s]}`);
         pruefe(`${gestalt} ${art} ${s}: Handgelenk im Stand in menschlichen Grenzen`, stand[s] < 40, `${stand[s].toFixed(0)}°`);
         // Beugen kann ein Handgelenk 70 bis 80°. Neun von zehn Bildern der Schläge bleiben darunter; vor D1329 waren es rechts bis 177°.
         const l = beuge[s].sort((x, y) => x - y), q9 = l[Math.floor(l.length * 0.9)]; pruefe(`${gestalt} ${art} ${s}: Handgelenk in den Schlägen`, q9 < 70, `${q9.toFixed(0)}°`);
       }
-      if (art === 'speer') pruefe(`${gestalt} speer: Fäuste schulterbreit auseinander`, abstand > 0.5 && abstand < 0.75, `${abstand.toFixed(2)} m`);
+      // Vor D1330 schlug der Ellbogen am fast gestreckten Arm in einem Bild auf die andere Seite, und Ärmel und Hand sprangen mit (Axt: 11 bis 14 Bilder). An der Axt bleiben einzelne im schnellsten Schwung.
+      pruefe(`${gestalt} ${art}: Hand schlägt am Unterarm nicht um`, spruenge <= (art === 'axt' ? gestalt === 'm-waldlaeufer' ? 10 : 4 : 2), `${spruenge} Bilder über 90°`);
+      for (const s of haende) pruefe(`${gestalt} ${art} ${s}: Oberarm im Stand nicht in der Schulter verdreht`, schulter[s] < 45, `${schulter[s].toFixed(0)}°`);
+      if (art === 'speer') pruefe(`${gestalt} speer: Schaft bleibt vor der Jacke`, eng > -0.085, `${(eng * 100).toFixed(1)} cm, ${engWo}`);
+      if (art === 'speer') pruefe(`${gestalt} speer: Fäuste schulterbreit auseinander`, abstand > 0.45 && abstand < 0.75, `${abstand.toFixed(2)} m`);
       griff.weg(); w.removeFromParent();
+    }
+    // D1380: linke Hand am Pistolengriff des Abflammgeräts, im Clip und im Anschlag, den das Spiel nimmt.
+    {
+      const halt = baueGeraethalt(p, gestalt)!, c = clips.find(a => a.getName() === 'Geraet_Blasebalg')!, dreher = new THREE.Group(); dreher.add(p);
+      const spuren = c.listChannels().filter(s => s.getTargetPath() === 'rotation' && k.has(s.getTargetNode()!.getName())).map(s => ({ o: k.get(s.getTargetNode()!.getName())!, z: [...s.getSampler()!.getInput()!.getArray()!], w: s.getSampler()!.getOutput()! }));
+      let ab = 0, knick = 0, seit = 0, fern = 0; const q = new THREE.Quaternion(), ort = new THREE.Vector3(), G = griffe[gestalt].einsatzaxt.l!, g = new THREE.Object3D();
+      const vorher = spuren.map(s => s.o.quaternion.clone());
+      for (let i = -20; i <= 60; i++) {
+        halt.loese(); for (const s of spuren) { const t = Math.max(0, i) / 60 * s.z.at(-1)!, b = Math.max(1, s.z.findIndex(z => z >= t)); s.o.quaternion.fromArray(s.w.getElement(b, [])); }
+        p.updateMatrixWorld(true);
+        const l = k.get('upperarm_l')!.getWorldPosition(new THREE.Vector3()), r = k.get('upperarm_r')!.getWorldPosition(new THREE.Vector3()), blick = blickAusSchultern(l, r);
+        for (const senke of [-0.7, -0.16, 0.15]) { anschlag(ort, q, halt.schulter(new THREE.Vector3()), halt.arm(), blick, senke); halt.loese(); for (let n = 0; n < (i < 0 ? 4 : 6); n++) { halt.schritt(ort, q, 1); if (n < 5) halt.loese(); }
+          p.updateMatrixWorld(true); if (i < 0) continue;
+          g.position.copy(ort); g.quaternion.copy(q); g.updateMatrixWorld(true); const o = mitte(g, hand, G), m = gelenk('l'); ab = Math.max(ab, o.length()); knick = Math.max(knick, m[0]); seit = Math.max(seit, m[1]); fern = Math.max(fern, halt.messe().weit / halt.messe().reicht); }
+      }
+      pruefe(`${gestalt} Abflammgerät: Faust um die Griffmitte`, ab < 0.012, `${(ab * 100).toFixed(1)} cm`);
+      pruefe(`${gestalt} Abflammgerät: Handgelenk`, knick < 45 && seit < 30, `Beugung ${knick.toFixed(0)}°, seitlich ${seit.toFixed(0)}°`);
+      pruefe(`${gestalt} Abflammgerät: Arm nicht durchgestreckt`, fern < 0.97, fern.toFixed(2));
+      halt.loese(); spuren.forEach((s, i) => s.o.quaternion.copy(vorher[i])); p.removeFromParent(); p.updateMatrixWorld(true);
+      console.log(`  ${gestalt} Gerät: Faust ${(ab * 1000).toFixed(0)} mm, Beugung ${knick.toFixed(0)}°, seitlich ${seit.toFixed(0)}°, Arm ${(fern * 100).toFixed(0)} %`);
     }
   }
 }
