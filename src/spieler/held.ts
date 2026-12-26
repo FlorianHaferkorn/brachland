@@ -70,8 +70,8 @@ const FEINE_BEWOHNER: Partial<Record<string, { figur: string; datei: string; hau
   'dorf-bursche': { figur: 'bursche', datei: 'm-bursche', haut: .28, haarfarbe: '#625644' },
   'dorf-wirt': { figur: 'wirt', datei: 'm-wirt', haut: .28, haarfarbe: '#5e5146' },
   'dorf-alte': { figur: 'alte', datei: 'w-alte', haut: .28, haarfarbe: '#857f76' },
-  // D1353, D1354: Förster und Schmiedin, nur mit `?dorfneu=1`, bis sie abgenommen sind.
-  ...(typeof location !== 'undefined' && new URLSearchParams(location.search).get('dorfneu') === '1' ? {
+  // D1353, D1354: Förster und Schmiedin, Vorgabe seit 26.12.2026 (Freigabe Flo), `?dorfneu=0` zeigt die alten.
+  ...(typeof location === 'undefined' || new URLSearchParams(location.search).get('dorfneu') !== '0' ? {
     'dorf-foerster': { figur: 'foerster', datei: 'm-foerster', haut: .28, haarfarbe: '#a8a294' },
     'dorf-schmied': { figur: 'werkfrau', datei: 'w-schmiedin', haut: .28, haarfarbe: '#35302c' },
   } : {}),

@@ -2,7 +2,7 @@
  * D1400 — Menschliche Maße und menschlicher Stand. Das gekaufte Skelett ist auf Helden gezeichnet: Schultergelenke 42 cm auseinander (Mann üblich 35 bis 37), Hüftgelenke 22 statt
  * 18 cm, Ober- und Unterarm zusammen 7 cm zu kurz, die Hand des Mannes 2 cm zu lang. Dazu stand jeder in Kampfbereitschaft: Knie 25° gebeugt, Füsse 29 cm auseinander, Arme nach
  * hinten abgespreizt, rechts eine Faust. Beides wird beim Laden berichtigt; Figur- und Bewegungsdateien bleiben, wie sie sind. Vergleichsmaße: Körperabschnitte nach de Leva (1996),
- * auf 1,79 m und 1,73 m gerechnet. `?koerper=1` schaltet ein, bis Flo die Bilder gesehen hat.
+ * auf 1,79 m und 1,73 m gerechnet. Vorgabe seit 26.12.2026 (Freigabe Flo), `?koerper=0` zeigt den alten Stand.
  */
 import * as THREE from 'three';
 
@@ -14,7 +14,7 @@ export const MASSE: Readonly<Record<Koerperart, { schultern: number; hueften: nu
 };
 /** Zusatz am Schlüssel in `griffe.json`: Griffe, gerechnet an der Hand mit diesen Maßen (`tools/griffe.ts`). */
 export const MIT_MASS = '+mass';
-export const koerperGewaehlt = (suche: string): boolean => new URLSearchParams(suche).get('koerper') === '1';
+export const koerperGewaehlt = (suche: string): boolean => new URLSearchParams(suche).get('koerper') !== '0';
 export const KOERPER_AN = typeof location !== 'undefined' && koerperGewaehlt(location.search);
 
 type Lage = { ort: THREE.Vector3; dreh: THREE.Quaternion; eltern: string | null };

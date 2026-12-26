@@ -54,7 +54,7 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
   const { camera, size } = useThree();
   // Am Tresen bleibt der Blick in der Tür, der Gesprächspartner links neben dem Dialog.
   const amTresen = id === 'dorf-wirt';
-  // D1353, D1354: Die feinen Fassungen von Förster und Schmiedin (nur `?dorfneu=1`) stehen im Gespräch so nah wie der Wirt; sonst verdeckte das Fenster den Förster.
+  // D1353, D1354: Die feinen Fassungen von Förster und Schmiedin (ausser mit `?dorfneu=0`) stehen im Gespräch so nah wie der Wirt; sonst verdeckte das Fenster den Förster.
   const fein = amTresen || (id === 'dorf-foerster' || id === 'dorf-schmied') && !!nahPfad(bewohner);
   const nahAmTresen = fein && size.width >= 880 && size.width >= 1.2 * size.height;
   const ziel = useMemo<[number, number, number]>(() => nahAmTresen

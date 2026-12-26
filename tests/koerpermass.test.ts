@@ -7,7 +7,7 @@ import * as T from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { haltungFuer, koerperGewaehlt, leseBindung, MASSE, menschlicheMasse, STAND, type Koerperart } from '../src/spieler/koerpermass.js';
 
-assert.equal(koerperGewaehlt(''), false, 'Vorgabe ist aus'); assert.equal(koerperGewaehlt('?koerper=1'), true);
+assert.equal(koerperGewaehlt(''), true, 'seit 26.12.2026 Vorgabe'); assert.equal(koerperGewaehlt('?koerper=0'), false);
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 const bank = (await io.read('public/figuren/held/held-clips.glb')).getRoot().listAnimations().map(a => new T.AnimationClip(a.getName(), -1, a.listChannels().map(c => {
