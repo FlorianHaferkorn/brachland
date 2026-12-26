@@ -1,7 +1,8 @@
 /** Bierbank, Holzstapel mit Plane, Eichenfass, Blecheimer und Hofboden am Wirtshaus (D1410). Maße in Metern, fest je Saat. */
 import * as THREE from 'three';
-import { imRahmen, mal, Netzbau, ton, type P3, type Rahmen } from './netzbau.js';
+import { imRahmen, mal, Netzbau, ton, type P3, type Rahmen, type Ton } from './netzbau.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
+import TUECHER from './hoftuch.json';
 import { ausHof, BIERBANK, ECKE, EIMER, FASS, HOFBREITE, hoferde, HOFLAENGE, HOLZSTAPEL, pfuetze } from './wirtshof.js';
 
 type Hoehe = (x: number, z: number) => number;
@@ -11,6 +12,35 @@ export interface Hofsachen { holz: THREE.BufferGeometry; blech: THREE.BufferGeom
 function stelle(a: number, b: number, hoehe: Hoehe, dreh = 0): Rahmen {
   const [x, z] = ausHof(a, b), w = Math.atan2(ECKE.bx, ECKE.bz) + dreh;
   return { x, y: hoehe(x, z), z, nx: Math.sin(w), nz: Math.cos(w) };
+}
+
+/** Mitte und halbe Maße des Sitzbretts im Bankrahmen; darauf liegt das Handtuch (`tools/hoftuch.ts`). */
+export const bankbrett = () => ({ mitte: [0, BIERBANK.hoch - .014, 0] as const, halb: [BIERBANK.lang / 2, .014, BIERBANK.breit / 2] as const });
+
+export interface Scheit { x: number; y: number; r: number; z0: number; z1: number }
+/** Scheite von 7 bis 15 cm, jedes von oben gefallen, bis es aufliegt. Auf ihnen rechnet `tools/hoftuch.ts` die Plane. */
+export function stapelscheite(): Scheit[] {
+  const { a0, a1, tief, hoch } = HOLZSTAPEL, halb = (a1 - a0) / 2, wurf = mulberry(77), aus: Scheit[] = [];
+  const oben = (x: number) => hoch * (1 - .30 * Math.abs(x / halb) ** 3) - .05 + .04 * Math.sin(x * 5);
+  for (let versuch = 0; versuch < 3600 && aus.length < 130; versuch++) {
+    const r = versuch < 700 ? .055 + .022 * wurf() : .034 + .022 * wurf(), x = (wurf() * 2 - 1) * (halb - r), z1 = tief + (wurf() - .5) * .07;
+    let y = .06 + r;
+    for (const s of aus) { const d = Math.abs(x - s.x), m = r + s.r; if (d < m) y = Math.max(y, s.y + Math.sqrt(m * m - d * d) * .985); }
+    if (y + r < oben(x)) aus.push({ x, y, r, z0: .02, z1 });
+  }
+  return aus;
+}
+
+interface Tuchnetz { ort: number[]; normale: number[]; uv: number[]; index: number[] }
+export const handtuchstreifen = (u: number, v: number): boolean => Math.abs(Math.abs(u - .5) - .40) < .022 || [.10, .135, .17].some(q => Math.abs(Math.abs(v - .5) - .5 + q) < .012);
+
+/** Gerechnete Endlage eines Tuchs aus `hoftuch.json` in den Hof stellen. `breit`, `lang`: Zuschnitt in Metern. `vor`: Beim Ausdünnen laufen die Sehnen sonst durch die Holzkanten, deshalb liegt
+ * die gezeichnete Fläche um so viele Meter weiter außen. Die Normalen zeigen zum Holz, der Stoff zeichnet beide Seiten. */
+function tuchnetz(tuch: Netzbau, r: Rahmen, n: Tuchnetz, breit: number, lang: number, vor: number, farbe: (u: number, v: number) => Ton) {
+  for (const i of n.index) {
+    const [x, y, z] = n.ort.slice(i * 3, i * 3 + 3), [a, b, c] = n.normale.slice(i * 3, i * 3 + 3), u = n.uv[i * 2], v = n.uv[i * 2 + 1];
+    tuch.punkt(imRahmen(r, x - a * vor, y - b * vor, z - c * vor), [r.nz * a + r.nx * c, b, -r.nx * a + r.nz * c], [u * breit * 1.7, v * lang * 1.7], farbe(u, v));
+  }
 }
 
 function bank(r: Rahmen, holz: Netzbau, blech: Netzbau, tuch: Netzbau) {
@@ -25,36 +55,20 @@ function bank(r: Rahmen, holz: Netzbau, blech: Netzbau, tuch: Netzbau) {
     rohr([[x, hoch * .42, -q + .03], [x, hoch * .42, q - .03]], .009);
     rohr([[x, hoch * .42, 0], [innen, hoch - .035, 0]], .009);
   }
-  // Handtuch über dem Sitz, vorne länger als hinten.
-  const n = 14, breite = .34, leinen = ton('#9b907b'), rot = ton('#7b4034');
-  const linie = [[-.20, hoch - .16], [-.145, hoch - .02], [-.125, hoch + .008], [0, hoch + .012], [.125, hoch + .008], [.145, hoch - .02], [.150, hoch - .10], [.152, hoch - .19], [.150, hoch - .28]] as const;
-  const P = (i: number, k: number): P3 => { const [z, y] = linie[k], u = i / n, haengt = Math.abs(z) > .14 ? 1 : .15, f = Math.sin(u * 15 + k * .3) * .012 * haengt * (1 + k * .06); return imRahmen(r, .42 + (u - .5) * breite * (1 - .04 * haengt), y + (haengt < 1 ? .002 * Math.sin(u * 9) : 0), z + Math.sign(z) * (f + .010)); };
-  for (let k = 0; k + 1 < linie.length; k++) for (let i = 0; i < n; i++) {
-    const oben = Math.abs(linie[k][0] + linie[k + 1][0]) < .2, e = [P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1)], falte = .8 + .22 * Math.sin((i + .5) / n * 15 + k * .3 + 1.2);
-    const streifen = k === 7 || k === 0 ? (i % 2 ? rot : leinen) : i === 1 || i === n - 2 ? mal(rot, .9) : leinen;
-    const g = linie[k][0] + linie[k + 1][0] < 0 ? -1 : 1;
-    tuch.viereck(e, oben ? [0, 1, 0] : [r.nx * g, 0, r.nz * g], e.map((_, j) => [i * .3 + (j % 3 ? .3 : 0), k * .3 + (j > 1 ? .3 : 0)] as const), mal(streifen, falte));
-  }
+  const leinen = ton('#9b907b'), rot = ton('#7b4034');
+  tuchnetz(tuch, r, TUECHER.handtuch, .357, .714, .002, (u, v) => handtuchstreifen(u, v) ? rot : leinen);
 }
 
 function stapel(hoehe: Hoehe, holz: Netzbau, tuch: Netzbau) {
-  const { a0, a1, b0, tief, hoch } = HOLZSTAPEL, wurf = mulberry(77), mitte = (a0 + a1) / 2, r = stelle(mitte, b0, hoehe), halb = (a1 - a0) / 2;
+  const { a0, a1, b0, tief } = HOLZSTAPEL, wurf = mulberry(77), mitte = (a0 + a1) / 2, r = stelle(mitte, b0, hoehe), halb = (a1 - a0) / 2;
   // Zwei Unterleger, darauf Scheite von 6 bis 15 cm; jede Lage liegt in den Lücken der unteren.
   for (const z of [.10, tief - .12]) holz.kasten(r, -halb - .04, halb + .04, -.02, .06, z, z + .08, ton('#57493a'));
-  const oben = (x: number) => hoch * (1 - .30 * Math.abs(x / halb) ** 3) - .05 + .04 * Math.sin(x * 5);
-  const scheite: { x: number; y: number; r: number }[] = [];
-  for (let versuch = 0; versuch < 3600 && scheite.length < 130; versuch++) {
-    const rad = versuch < 700 ? .055 + .022 * wurf() : .034 + .022 * wurf(), x = (wurf() * 2 - 1) * (halb - rad);
-    // Fällt von oben, bis es aufliegt.
-    let y = .06 + rad;
-    for (const s of scheite) { const d = Math.abs(x - s.x), m = rad + s.r; if (d < m) y = Math.max(y, s.y + Math.sqrt(m * m - d * d) * .985); }
-    if (y + rad < oben(x)) scheite.push({ x, y, r: rad });
-  }
+  const scheite = stapelscheite();
   const rinde = ['#54473a', '#5f5142', '#4b4138', '#6a5a48'].map(t => ton(t)), schnitt = ['#a68a62', '#957a55', '#b09570', '#84705a'].map(t => ton(t));
   for (const s of scheite) {
-    const n = 9, vor = tief + (wurf() - .5) * .07, hinten = .02, start = wurf() * 6, form = Array.from({ length: n }, () => .88 + .2 * wurf()), kern = schnitt[Math.floor(wurf() * 4)], aussen = rinde[Math.floor(wurf() * 4)];
+    const n = 9, vor = s.z1, hinten = s.z0, start = wurf() * 6, form = Array.from({ length: n }, () => .86 + .14 * wurf()), kern = schnitt[Math.floor(wurf() * 4)], aussen = rinde[Math.floor(wurf() * 4)];
     // Ein Drittel ist gespalten: eine flache Seite statt runder Rinde.
-    const spalt = wurf() < .35 ? wurf() * 6 : null, x = wurf() * .02, k = (i: number, z: number): P3 => { const w = start + i / n * Math.PI * 2; let q = s.r * form[i % n]; if (spalt !== null) q = Math.min(q, s.r * .35 / Math.max(.05, Math.cos(w - spalt))); return imRahmen(r, s.x + Math.cos(w) * q + x * z, s.y + Math.sin(w) * q, z); };
+    const spalt = wurf() < .35 ? wurf() * 6 : null, x = (wurf() - .5) * .004, k = (i: number, z: number): P3 => { const w = start + i / n * Math.PI * 2; let q = s.r * form[i % n]; if (spalt !== null) q = Math.min(q, s.r * .35 / Math.max(.05, Math.cos(w - spalt))); return imRahmen(r, s.x + Math.cos(w) * q + x * z, s.y + Math.sin(w) * q, z); };
     const m = imRahmen(r, s.x + x * vor, s.y, vor + .002);
     for (let i = 0; i < n; i++) {
       const w = start + (i + .5) / n * Math.PI * 2, c = Math.cos(w), si = Math.sin(w), e = [k(i, hinten), k(i + 1, hinten), k(i + 1, vor), k(i, vor)], flach = spalt !== null && Math.cos(w - spalt) > .45;
@@ -68,25 +82,9 @@ function stapel(hoehe: Hoehe, holz: Netzbau, tuch: Netzbau) {
     const [x, z] = ausHof(a, b), y = hoehe(x, z) + rad * .8, d = [Math.cos(w) * .19, Math.sin(w) * .19];
     holz.rohr([[x - d[0], y, z - d[1]], [x + d[0], y + .01, z + d[1]]], rad, 8, rinde[1], true);
   }
-  // Plane aus grobem Sackleinen: liegt auf den Scheiten auf, hängt vorne und an den Seiten in Falten.
-  const nx = 40, ny = 22, sack = ton('#968a72'), lage = (i: number, j: number): P3 => {
-    const u = (i / nx - .5) * 2, v = j / ny, x0 = u * (halb + .20), rand = Math.max(0, Math.abs(x0) - halb + .06), z0 = -.02 + v * (tief + .30), vorn = Math.max(0, z0 - tief - .045);
-    const stuetze = Math.max(oben(Math.max(-halb, Math.min(halb, x0))) + .035, .1) + .028 * (wertrauschen(x0 * 7 + 40, z0 * 7, 5) - .5) + .012 * Math.sin(x0 * 17);
-    const falte = Math.sin(x0 * 19 + 2 * Math.sin(x0 * 5)) * .020 * Math.min(1, vorn * 6) + Math.sin(z0 * 21) * .018 * Math.min(1, rand * 6), tiefer = vorn * (1.05 + .5 * wertrauschen(x0 * 2.2 + 9, 1, 6));
-    return imRahmen(r, x0 - Math.sign(x0) * rand * .75 + (rand > 0 ? Math.sign(x0) * falte : 0), stuetze - tiefer - rand * 1.35, Math.min(z0, tief + .05) + falte);
-  };
-  const p = Array.from({ length: ny + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => lage(i, j)));
-  const V = (q: P3) => new THREE.Vector3(...q), normal = p.map((zeile, j) => zeile.map((_, i): P3 => {
-    const a = V(p[j][Math.min(nx, i + 1)]).sub(V(p[j][Math.max(0, i - 1)])), b = V(p[Math.min(ny, j + 1)][i]).sub(V(p[Math.max(0, j - 1)][i])), n = a.cross(b).normalize();
-    if (n.y < 0 || n.y < .02 && n.x * r.nx + n.z * r.nz < 0) n.negate();
-    return [n.x, n.y, n.z];
-  }));
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const e = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const, f = .84 + .3 * wertrauschen(i * .3, j * .3, 8) - (j > ny - 2 ? .15 : 0);
-    // Ausgefranster Saum: einzelne Felder am Rand fehlen.
-    if (j === ny - 1 && wertrauschen(i * .9, 4, 12) > .66) continue;
-    tuch.viereck(e.map(([a, b]) => p[b][a]), normal[j][i], e.map(([a, b]) => [a * .11, b * .11] as const), mal(sack, f), e.map(([a, b]) => normal[b][a]));
-  }
+  // Plane aus grobem Sackleinen, zum Saum hin schmutziger.
+  const sack = ton('#968a72');
+  tuchnetz(tuch, r, TUECHER.plane, 2.944, .96, .007, (u, v) => mal(sack, .80 + .34 * wertrauschen(u * 11, v * 4, 8) - .16 * Math.max(0, 1 - Math.min(u, 1 - u, v, 1 - v) * 14)));
 }
 
 function fass(r: Rahmen, holz: Netzbau, blech: Netzbau) {

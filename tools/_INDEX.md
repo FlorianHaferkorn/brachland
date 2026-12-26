@@ -155,6 +155,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `brustbein.mjs` | D929: Haut im offenen Hemdausschnitt von Bursche und Wirt: Vorderseite des Körpers, am Hals angeglichen, Farbe aus der Halshaut. Aufruf aus `heldfein.mjs` |
 | `gaengerschnitt.mjs` | D923: Schnitt von offener Feldjacke, Schultertuch und Kapuze der Brachgängerin für die Stoffsimulation. Aufruf über `kleidbau.mjs` mit `FIGUR=brachgaengerin` |
 | `stofffall.mjs` | D923: lässt die Teile aus `kleidbau.mjs vor` ohne Blender als Stoff fallen (XPBD), im zweiten Gang mit feinen Falten, rund 25 s: `node tools/stofffall.mjs <ordner> sekunden=1.2`, danach `kleidbau.mjs nach <ordner> assets/kleid/brachgaengerin`. Einzelwerte je Teil als `feldjacke={…}` |
+| `hoftuch.ts` | D1413: lässt Plane und Handtuch am Wirtshaus als Stoff auf Scheite und Bank fallen (XPBD), dünnt die Endlage aus und schreibt `src/world/hoftuch.json`, rund 45 s: `npx tsx tools/hoftuch.ts`. |
 | `gaengerkleid.mjs` | D923: setzt die simulierte Kleidung der Brachgängerin mit Pullover, Hemdschoss, Bündchen, Taschen, Flicken und Knöpfen zusammen, Falten auch in der Farbe, Mulde für den Axtstiel in der Kapuze. Aufruf aus `heldfein.mjs` mit `KLEIDUNG=neu` |
 | `kleidbau.py` | D920: Stoffsimulation in Blender zu `kleidbau.mjs`, nur im Hintergrund und nur über die Messsperre: `m1-sperre.sh blender -b --factory-startup -P tools/kleidbau.py -- <ordner> bilder=60`, höchstens 150 s |
 | `magdteile.mjs` | D920: Teile der Magd ohne Simulation: Gummistiefel, Hemdkragen, Hemdbrust, Schürzenträger und Schleife, in Metern in der Bindepose |

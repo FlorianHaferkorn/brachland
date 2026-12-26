@@ -91,6 +91,10 @@ import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } 
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
 import { Hofkraut } from './Hofkraut.js';
 import { Wirtshof } from './Wirtshof.js';
+import { laternenort, Torfstadel } from './Torfstadel.js';
+import { abendnaehe, abendstunde, istMoorgehoelz, mitMoorgehoelz, STADEL, torfrelief, torfsperre, TORWAND } from '../world/torfstadel.js';
+import { MOORABEND } from '../world/moorabend.js';
+import { baueMoornebel, MOORSTAND } from '../world/moornebel.js';
 import { nimmHausAuf } from '../world/hausaufnahme.js';
 import { WIRTSHAUS } from '../world/wirtshof.js';
 import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
@@ -155,7 +159,7 @@ import { baueMargeriten } from '../world/margeriten.js';
 import { himmelslicht } from '../world/sonnenlauf.js';
 import { baueFeldblumenmaterial, feldblumeGeometrie } from '../world/feldblumen.js';
 import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
-import { WIRTSHOF_AN, HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
+import { TORFNEBEL_AN, TORFSTADEL_AN, WIRTSHOF_AN, HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { setzeStammfuss } from '../world/stammfuss.js';
@@ -917,7 +921,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
    * (G-73).
    */
   const aufBoden = useMemo(() => aufsatzboden(feld), [feld]);
-  const kronen = useMemo(() => STREU_AN || BODEN_AN ? baumRaster(streuBaeume(props)) : null, [props]);
+  const kronen = useMemo(() => STREU_AN || BODEN_AN ? baumRaster(streuBaeume(TORFSTADEL_AN && moor ? props.filter(p => !istMoorgehoelz(p)) : props)) : null, [props, moor]);
   const hofBaeume = useMemo(() => {
     const globalEz = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ezbaum') === '1';
     const rahmen = MILBINGERLICHT_AN && !globalEz ? wiesenbereich?.rahmen : undefined;
@@ -967,7 +971,10 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
     const weg = wegTest(welt, feld, undefined, undefined, randbewuchs, HANGWIESE_AN || moor || talflur, undefined, feldweg);
     return moor ? mitMoorhuettenboden(weg, welt, feld) : weg;
   }, [welt, feld, randbewuchs, moor, talflur, strassen]);
-  const bodenSperre = useMemo(() => pflanzensperre(aufWeg, feld.trittweg?.deckung), [aufWeg, feld]);
+  const bodenSperre = useMemo(() => {
+    const frei = pflanzensperre(aufWeg, feld.trittweg?.deckung);
+    return TORFSTADEL_AN && moor ? (x: number, z: number) => Math.max(frei(x, z), torfsperre(x, z)) : frei;
+  }, [aufWeg, feld, moor]);
   const streuStandort = useMemo(() => {
     if ((!moor && !talflur) || !aufWeg.zurWegkante) return undefined;
     return wegstreuStandort(aufWeg.zurWegkante, feld.wasserTiefe, talflur ? wiesenbereich?.rahmen : undefined);
@@ -1256,8 +1263,13 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     ? [...REGIONEN.values()].find(r => r.bbox.every((wert, i) => wert === welt.bbox[i]))?.id : undefined, [welt]);
   const hofbauErsetzt = useMemo(() => hofbauRegion ? ersetzteGebaeude(hofbauRegion) : new Set<number>(), [hofbauRegion]);
   // D1410: Das Dorfwirtshaus kommt aus dem Altbau-Baukasten; der Generator liefert dafür nur das Aufmaß.
-  const wirtshaus = useMemo(() => WIRTSHOF_AN && AKTIVE_REGION === 'oental' ? welt.gebaeude.findIndex(g => imPolygon([WIRTSHAUS.x, WIRTSHAUS.z],
+  const dorfwirt = useMemo(() => WIRTSHOF_AN && AKTIVE_REGION === 'oental' ? welt.gebaeude.findIndex(g => imPolygon([WIRTSHAUS.x, WIRTSHAUS.z],
     g.punkte.map(p => nachMetern(p, welt.bbox)))) : -1, [welt]);
+  const gezeichnet = useCallback((x: number, z: number) => hoeheAufFlaeche(feld, x, z), [feld]);
+  // D1430: Der Torfstadel ebenso; je Region gibt es höchstens eines von beiden.
+  const stadel = useMemo(() => TORFSTADEL_AN && moor ? welt.gebaeude.findIndex(g => imPolygon([STADEL.x, STADEL.z],
+    g.punkte.map(p => nachMetern(p, welt.bbox)))) : -1, [welt, moor]);
+  const wirtshaus = Math.max(dorfwirt, stadel);
   const wirtshausmass = useMemo(() => {
     if (wirtshaus < 0) return null;
     const g = welt.gebaeude[wirtshaus];
@@ -1467,7 +1479,8 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     ))}
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
-  </FesteNetze>{wirtshausmass && !istAus('haeuser') && <Suspense fallback={null}><Wirtshof mass={wirtshausmass} hoehe={boden.hoeheAn} /></Suspense>}</>;
+  </FesteNetze>{wirtshausmass && !istAus('haeuser') && <Suspense fallback={null}>{stadel < 0 ? <Wirtshof mass={wirtshausmass} hoehe={boden.hoeheAn} />
+    : <Torfstadel mass={wirtshausmass} hoehe={gezeichnet} />}</Suspense>}</>;
 }
 
 /** D363: Höfe aus dem Hof-Baukasten (`content/hofbauten.json`) an ihren Grundrissen. */
@@ -4449,7 +4462,9 @@ const TAL_ORTSLICHT = {
   hof: mitTalOrtslicht(MODELLHOF_LICHT),
 };
 
-function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt, tallicht }: {
+function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt, tallicht, moorzeit }: {
+  /** D1430: Tageszeit, wenn der Torfstadel sein eigenes Dämmerlicht hat. */
+  moorzeit?: number;
   s: Stimmung; ziel: React.RefObject<THREE.Object3D | null>; wiesenbereich?: Wiesenbereich;
   hofgiebel?: HofbauLage; fernMaterial: THREE.ShaderMaterial; geheilt: boolean; tallicht: boolean;
 }) {
@@ -4473,11 +4488,11 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
   const umfeldlicht = HDRI_AN ? HDRI_STAERKE : UMLICHT_STAERKE;
   const schatten = SCHATTEN_MESSLAUF ?? s.schatten ?? 1;
   const belichtung = BELICHTUNG_MESSLAUF ?? s.belichtung;
-  const lichtbasis = useMemo(() => ortslicht || hofgiebel ? {
+  const lichtbasis = useMemo(() => ortslicht || hofgiebel || moorzeit !== undefined ? {
     sonne: new THREE.Color(s.sonne), himmel: new THREE.Color(s.umgebung),
     erde: new THREE.Color(bodenfarbe), nebel: new THREE.Color(s.nebel),
     horizont: new THREE.Color(s.horizont), zenit: new THREE.Color(s.zenit),
-  } : null, [ortslicht, hofgiebel, s, bodenfarbe]);
+  } : null, [ortslicht, hofgiebel, s, bodenfarbe, moorzeit]);
   const [takramBereit, setzeTakramBereit] = useState(false);
   const takramAn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('takram') === '1';
 
@@ -4549,8 +4564,9 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
     const amHof = hofgiebel ? (1 - THREE.MathUtils.smoothstep(
       Math.hypot(p.x - hofgiebel.ort[0], p.z - hofgiebel.ort[2]), 55, 135))
       * THREE.MathUtils.smoothstep(s.sonneStaerke, .85, 1.8) : 0;
-    const ort = amHof || (ortslicht ? milbingerLichtanteil(ortslicht.rahmen, p.x, p.z, s.sonneStaerke) : 0);
-    const tageslicht = amHof ? hoflicht : strassenlicht;
+    const amMoor = moorzeit === undefined ? 0 : abendstunde(moorzeit) * abendnaehe(p.x, p.z);
+    const ort = amMoor || amHof || (ortslicht ? milbingerLichtanteil(ortslicht.rahmen, p.x, p.z, s.sonneStaerke) : 0);
+    const tageslicht = amMoor ? MOORABEND : amHof ? hoflicht : strassenlicht;
     const misch = THREE.MathUtils.lerp;
     l.position.set(p.x + misch(s.sonnenstand[0], tageslicht.sonnenstand.x, ort),
       p.y + misch(s.sonnenstand[1], tageslicht.sonnenstand.y, ort), p.z + misch(s.sonnenstand[2], tageslicht.sonnenstand.z, ort));
@@ -7214,7 +7230,8 @@ export function RegionsSzene({
     if ((!talwege && !moor) || ORTSPARAMETER.get('weltlook') === '0'
       || ORTSPARAMETER.get('erdwege') === '0' || !regionsinhalt) return ortsfeld;
     const ausgebaut = new Set(regionsinhalt.strassenkulisse?.flatMap(s => s.wege.map(w => w.osmWeg)));
-    return { ...ortsfeld, feldwegrelief: baueFeldwegrelief(welt,ortsfeld,ausgebaut,moor) };
+    const feldwegrelief = baueFeldwegrelief(welt,ortsfeld,ausgebaut,moor);
+    return { ...ortsfeld, feldwegrelief, ...(TORFSTADEL_AN && moor ? { feinrelief: torfrelief(feldwegrelief) } : {}) };
   }, [regionsinhalt, ortsfeld, welt, moor]);
   const beckenProbe = useMemo(() => {
     if (!GEWAESSER_ECHT || typeof location === 'undefined') return;
@@ -7262,6 +7279,11 @@ export function RegionsSzene({
     return { x: b.ursprung.x, z: b.ursprung.z, halb: HOFDUNST.halb, unten: terrasse + HOFDUNST.unten,
       oben: terrasse + HOFDUNST.oben, farbe: HOFDUNST.farbe };
   }, [feld]);
+  // D1430: Bodennebel am Torfstadel, im selben Durchgang wie der Hofdunst.
+  const moornebel = useMemo(() => TORFNEBEL_AN && moor ? baueMoornebel(feld.hoehe, STADEL.x, STADEL.z, laternenort(), TORWAND, new THREE.Color(0)) : undefined, [feld, moor]);
+  useEffect(() => () => moornebel?.entsorge(), [moornebel]);
+  useLayoutEffect(() => { MOORSTAND.zeit = tageszeit; MOORSTAND.nebel = moornebel; }, [tageszeit, moornebel]);
+  const nebelkasten = useMemo<NebelKasten | null>(() => moornebel ? { x: STADEL.x, z: STADEL.z, halb: 0, unten: 0, oben: 0, farbe: [1, 1, 1], moor: moornebel } : felsNebel, [moornebel, felsNebel]);
   const strassen = STRASSENVERFALL_AN ? regionsinhalt?.strassenkulisse : undefined;
   const bewohnt = useMemo(() => [...ORTE.values()]
     .filter(o => o.region === regionsinhalt?.id && (o.art === 'bewohner' || o.art === 'zuflucht'))
@@ -7334,6 +7356,7 @@ export function RegionsSzene({
           p.position[1] += feld.hoehe(x, z) - basisfeld.hoehe(x, z);
       }
     }
+    if (TORFSTADEL_AN && moor) return mitMoorgehoelz(alle, (x, z) => hoeheAufFlaeche(feld, x, z));
     if (!klause) return alle;
     return alle.filter(p => {
       const [x,,z] = p.position;
@@ -7514,7 +7537,7 @@ export function RegionsSzene({
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
         sonne: s.sonne, sonnenstand: s.sonnenstand, scheibe: s.scheibe, hof: s.hof,
         atmosphaere: s.atmosphaere }}>
-      <Beleuchtung s={s} tallicht={tallicht} ziel={ref} wiesenbereich={wiesenbereich}
+      <Beleuchtung s={s} tallicht={tallicht} moorzeit={TORFSTADEL_AN && moor ? tageszeit : undefined} ziel={ref} wiesenbereich={wiesenbereich}
         hofgiebel={!HIMMEL_PHYSIK_AN && !STIMMUNG_MESSLAUF ? hoflagen.find(h => h.modell === 'hof-708') : undefined} fernMaterial={fernMaterial} geheilt={!!geheilt || GEHEILT_ANSICHT} />
       {!istAus('kulisse') && fernGeo && (
         <mesh geometry={fernGeo} material={fernMaterial} frustumCulled={false} renderOrder={-500} />
@@ -7619,7 +7642,7 @@ export function RegionsSzene({
       {LOOK_FELS_AN && !istAus('kronen') && !(SCAN_BAEUME_AN && BAUWERKE.some(b => b.name === 'felsmulde' && (b.dateien.includes('baeume') || (SCAN_BUESCHEL_AN && b.dateien.includes('bueschel'))))) && <Suspense fallback={null}><Rahmenkronen hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} /></Suspense>}
       {/* D210: Bloom und Lichtschaechte (ADR-0012, Hebel 6); `?bloom=0`, `?schacht=0` zum Vergleich. */}
       <ProgrammwacheAmBild />
-      <Kontur figur={ref} gier={gier} nebel={felsNebel} an={konturAn(!HOFBAU_AN)} felsAtmosphaere={LOOK_FELS_AN && STIMMUNG_MESSLAUF === STIMMUNG.zielbildfels} ao={aoStaerke(1.4)} aoRadius={aoReichweite(8)}
+      <Kontur figur={ref} gier={gier} nebel={nebelkasten} an={konturAn(!HOFBAU_AN)} felsAtmosphaere={LOOK_FELS_AN && STIMMUNG_MESSLAUF === STIMMUNG.zielbildfels} ao={aoStaerke(1.4)} aoRadius={aoReichweite(8)}
               bloom={0.12} schacht={0.45} sonne={s.sonnenstand} sonnenFarbe={s.sonne} klarheit={s.klarverlauf ?? 0} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       <Messung melde={onMessung} feld={feld} />
       </WasserUmgebung>

@@ -73,3 +73,33 @@ test('der Hof hat Erde, Gras und eine Pfütze, und die Sachen stehen vor der Wan
   const boden = baueHofboden(hoehe); endlich(boden, 'boden');
   assert.ok(boden.getAttribute('normal').getY(boden.index!.array[0]) > .9);
 });
+
+test('Plane und Handtuch liegen auf: nichts steckt im Holz, nichts schwebt', async () => {
+  const { bankbrett, stapelscheite } = await import('../src/world/hofsachen.js'), { scheitkoerper, brettkoerper } = await import('../tools/hoftuch.js');
+  const tuch = (await import('../src/world/hoftuch.json')).default, brett = bankbrett(), aus = new Float64Array(4);
+  for (const [name, n, koerper, dick, wand] of [['Plane', tuch.plane, scheitkoerper(stapelscheite()), .007, -W.HOLZSTAPEL.b0], ['Handtuch', tuch.handtuch, brettkoerper(brett.mitte, brett.halb, .006), .003, -W.BIERBANK.b]] as const) {
+    let auf = 0, tief = 0;
+    for (let i = 0; i < n.ort.length; i += 3) {
+      koerper(n.ort[i], n.ort[i + 1], n.ort[i + 2], aus); tief = Math.min(tief, aus[3]); if (aus[3] < dick * 1.5) auf++;
+      assert.ok(n.ort[i + 1] > 0 && n.ort[i + 2] > wand, `${name} steckt in Boden oder Wand`);
+    }
+    assert.ok(tief > -.002, `${name} steckt ${(-tief * 1000).toFixed(1)} mm im Holz`);
+    assert.ok(auf > n.ort.length / 3 * .08, `${name} liegt nur an ${auf} Punkten auf`);
+    assert.ok(n.index.length / 3 <= 1500, `${name} hat zu viele Dreiecke`);
+  }
+});
+
+test('kein gezeichnetes Scheit sticht durch die gezeichnete Plane', async () => {
+  const THREE = await import('three'), s = baueHofsachen(() => 0), tuch = (await import('../src/world/hoftuch.json')).default, p = s.tuch.getAttribute('position'), m = s.tuch.getAttribute('normal');
+  const holz = new THREE.Mesh(s.holz, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), strahl = new THREE.Raycaster(), ecke = [0, 1, 2].map(() => new THREE.Vector3()), aussen = new THREE.Vector3(), q = new THREE.Vector3();
+  let stiche = 0; strahl.far = .0498;
+  // Die Plane steht hinten im Netz; je Dreieck an vier Stellen aus 5 cm Abstand auf das Tuch schauen.
+  for (let i = p.count - tuch.plane.index.length; i < p.count; i += 3) {
+    ecke.forEach((e, k) => e.fromBufferAttribute(p, i + k)); aussen.fromBufferAttribute(m, i).negate();
+    for (const [u, w] of [[.33, .33], [.1, .8], [.8, .1], [.1, .1]]) {
+      q.copy(ecke[0]).multiplyScalar(1 - u - w).addScaledVector(ecke[1], u).addScaledVector(ecke[2], w).addScaledVector(aussen, .05);
+      strahl.set(q, aussen.clone().negate()); if (strahl.intersectObject(holz).length) stiche++;
+    }
+  }
+  assert.equal(stiche, 0);
+});

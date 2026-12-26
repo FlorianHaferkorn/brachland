@@ -1,0 +1,182 @@
+/** Netze des Torfstadels (D1430): Bretterwände mit Fugen, Tor, Legschindeldach, Torfsoden, Laterne, Torfboden mit Pfützen, Horste. */
+import * as THREE from 'three';
+import type { Hausmass } from './hausaufnahme.js';
+import { imRahmen, mal, Netzbau, ton, type P3, type Rahmen, type Ton } from './netzbau.js';
+import { DIELE, LATERNE, TOR, TORFLAGEN, TORWAND, torfboden, vorTor, wasserAn, type Horstart, type Pfuetze } from './torfstadel.js';
+import { mulberry, wertrauschen } from './wandschaden.js';
+
+type Hoehe = (x: number, z: number) => number;
+type Wurf = () => number;
+const mische = (a: Ton, b: Ton, f: number): Ton => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+const klemme = (v: number) => Math.min(1, Math.max(0, v));
+
+const FLAECHEN = [[4, 5, 6, 7], [1, 0, 3, 2], [0, 4, 7, 3], [5, 1, 2, 6], [7, 6, 2, 3], [0, 1, 5, 4]] as const;
+const SEITEN = 'vhlrou';
+/** Sechsflächner aus acht Ecken (erst hinten, dann vorn, je unten links, unten rechts, oben rechts, oben links). Die Faser läuft längs. */
+export function klotz(n: Netzbau, e: readonly P3[], farbe: Ton | readonly Ton[], saat: number, seiten = SEITEN, moos?: (i: number) => number, flanke = 1) {
+  const einzeln = typeof farbe[0] === 'number', mitte = [0, 1, 2].map(k => e.reduce((s, p) => s + p[k], 0) / 8), su = saat * 7.31 % 1, sv = saat * 3.77 % 1;
+  FLAECHEN.forEach((f, i) => {
+    if (!seiten.includes(SEITEN[i])) return;
+    const [a, b, c, d] = f.map(q => e[q]), u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]];
+    let m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...m) || 1;
+    if (m[0] * (a[0] + c[0] - 2 * mitte[0]) + m[1] * (a[1] + c[1] - 2 * mitte[1]) + m[2] * (a[2] + c[2] - 2 * mitte[2]) < 0) m = m.map(q => -q);
+    const breit = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), hoch = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]);
+    const uv = breit > hoch ? [[su, sv], [su, sv + breit], [su + hoch, sv + breit], [su + hoch, sv]] as const : [[su, sv], [su + breit, sv], [su + breit, sv + hoch], [su, sv + hoch]] as const;
+    n.viereck([a, b, c, d], [m[0] / l, m[1] / l, m[2] / l], uv, einzeln ? farbe as Ton : f.map(q => mal((farbe as readonly Ton[])[q], i === 2 || i === 3 ? flanke : 1)), undefined, moos ? f.map(q => [moos(q)]) : [[0], [0], [0], [0]]);
+  });
+}
+
+const GRAU = ton('#8f8b82'), BRAUN = ton('#6d5a45'), NASS = ton('#3c382f'), GRUEN = ton('#4c5136'), INNEN: Ton = [.006, .005, .004];
+export const DACH = { neigung: 10 * Math.PI / 180, trauf: 2.13, ortgang: .55, ueber: .48 };
+
+export interface Torfstadelnetze { holz: THREE.BufferGeometry; torf: THREE.BufferGeometry; eisen: THREE.BufferGeometry; glas: THREE.BufferGeometry; schatten: THREE.BufferGeometry }
+
+export function baueTorfstadel(m: Pick<Hausmass, 'umriss'>, hoehe: Hoehe, saat = 1430): Torfstadelnetze {
+  const holz = new Netzbau(), torf = new Netzbau(), eisen = new Netzbau(), glas = new Netzbau(), schatten = new Netzbau(), wurf = mulberry(saat), steig = Math.tan(DACH.neigung);
+  const waende = m.umriss.slice(0, -1).map((p, i) => {
+    const q = m.umriss[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], lang = Math.hypot(dx, dz), r: Rahmen = { x: q[0], y: DIELE, z: q[1], nx: dz / lang, nz: -dx / lang };
+    return { r, lang };
+  });
+  const tief = Math.min(...waende.map(w => w.lang)), first = DACH.trauf + steig * tief / 2;
+  for (const { r, lang } of waende) {
+    const giebel = lang < 5, tor = !giebel && r.nx < 0, oben = (s: number) => DACH.trauf + (giebel ? steig * (lang / 2 - Math.abs(s - lang / 2)) : 0);
+    const grund = (s: number) => { const [x, , z] = imRahmen(r, s, 0, .05); return hoehe(x, z) - DIELE; };
+    // Dunkler Raum 5 cm hinter den Brettern: In den Fugen steht Schatten.
+    const mitte = lang / 2, innen = (s: number, y: number) => imRahmen(r, s, y, -.06);
+    for (const [a, b] of [[0, mitte], [mitte, lang]]) holz.viereck([innen(a, -.3), innen(b, -.3), innen(b, oben(b)), innen(a, oben(a))], [r.nx, 0, r.nz], [[0, 0], [0, 0], [0, 0], [0, 0]], INNEN, undefined, [[0], [0], [0], [0]]);
+    // Schwelle auf Feldsteinen.
+    for (let s = 0; s < lang - .05; s += 1.74) {
+      const e = Math.min(lang, s + 1.74), g = Math.min(grund(s), grund(e));
+      klotz(holz, [[s, g + .02, -.05], [e, g + .02, -.05], [e, .05, -.05], [s, .05, -.05], [s, g + .02, .045], [e, g + .02, .045], [e, .05, .045], [s, .05, .045]].map(p => imRahmen(r, p[0], p[1], p[2])), mal(NASS, .8), s + r.x, 'vlro');
+      const k = s + .35 + wurf(), w = .16 + .1 * wurf(), h = grund(k);
+      if (!(tor && Math.abs(k - TOR.s) < .8)) klotz(torf, [[k - w, h - .1, -.05], [k + w, h - .1, -.05], [k + w * .8, h + .10, -.05], [k - w * .8, h + .10, -.05], [k - w * 1.1, h - .1, .13], [k + w, h - .1, .15], [k + w * .7, h + .07, .10], [k - w * .8, h + .08, .09]].map(p => imRahmen(r, p[0], p[1], p[2])), ton('#77736a'), k);
+    }
+    for (let s = -.012; s < lang - .02;) {
+      const alt = wurf(), breit = Math.min(.12 + .11 * wurf(), lang + .012 - s), fuge = wurf() < .10 ? .022 + .022 * wurf() : .004 + .009 * wurf(), x0 = s, x1 = s + breit - fuge; s += breit;
+      const am = (x0 + x1) / 2, imTor = tor && x1 > TOR.s - TOR.breite / 2 && x0 < TOR.s + TOR.breite / 2;
+      const l = tor ? Math.min(x1, Math.max(x0, x0 < TOR.s ? x0 : TOR.s + TOR.breite / 2)) : x0, q = tor && x0 < TOR.s - TOR.breite / 2 && x1 > TOR.s - TOR.breite / 2 ? TOR.s - TOR.breite / 2 : x1;
+      const unten = imTor && l === x0 && q === x1 || imTor && q - l < .05 ? TOR.hoch + .02 : .03 + (wurf() < .16 ? .10 * wurf() : .03 * wurf());
+      const hoch0 = oben(l), hoch1 = oben(q), z = .012 * wurf(), schief = (wurf() - .5) * .012, dick = .024;
+      // Unter der Traufe bleibt das Holz braun, im Wetter vergraut es, unten zieht Nässe hoch und Algen setzen an.
+      const t0 = mal(mische(GRAU, BRAUN, .15 + .35 * alt), .74 + .46 * wurf()), nass = .35 + .5 * wurf(), reihen = [unten, unten + .28, unten + .75, 1.55, 0];
+      const farbe = (y: number): Ton => { const n = klemme(1 - (y - .05) / (.35 + .4 * nass)), d = klemme((y - (giebel ? 1.75 : 1.35)) / .7); return mische(mische(t0, mische(NASS, GRUEN, .5 * nass), .85 * n), mal(BRAUN, .8), .55 * d); };
+      const stufen = unten > 1.5 ? [unten, 0] : reihen;
+      for (let k = 0; k + 1 < stufen.length; k++) {
+        const letzte = k + 2 === stufen.length, ya = stufen[k], yb0 = letzte ? hoch0 : stufen[k + 1], yb1 = letzte ? hoch1 : stufen[k + 1], v = (y: number) => schief * (y - 1);
+        const P = (x: number, y: number, zz: number) => imRahmen(r, x + v(y), y, zz), fa = farbe(ya), fb = farbe(yb0);
+        klotz(holz, [P(l, ya, z), P(q, ya, z), P(q, yb1, z), P(l, yb0, z), P(l, ya, z + dick), P(q, ya, z + dick), P(q, yb1, z + dick), P(l, yb0, z + dick)], [fa, fa, fb, fb, fa, fa, fb, fb], am * 3.1 + r.x, k ? 'vlr' : 'vlru',
+          i => ([0, 1, 4, 5].includes(i) ? klemme(1 - (ya - .05) / .4) : klemme(1 - (yb0 - .05) / .4)) * nass * .8, .3); // Das Nachbarbrett verdeckt die Flanke.
+      }
+    }
+    // Eckbretter decken den Stoß der Wände.
+    for (const [a, b] of [[-.035, .085], [lang - .085, lang + .035]]) klotz(holz, [[a, .02, .01], [b, .02, .01], [b, oben(Math.max(0, a)), .01], [a, oben(Math.max(0, a)), .01], [a, .02, .045], [b, .02, .045], [b, oben(Math.max(0, a)), .045], [a, oben(Math.max(0, a)), .045]].map(p => imRahmen(r, p[0], p[1], p[2])), mal(mische(GRAU, BRAUN, .4), .8), a + r.z, 'vlr', i => i % 4 < 2 ? .5 : 0);
+    schatten.viereck([[.2, -.3], [lang - .2, -.3], [lang - .2, oben(lang)], [.2, oben(0)]].map(([s, y]) => imRahmen(r, s, y, -.22)), [r.nx, 0, r.nz], [[0, 0], [0, 0], [0, 0], [0, 0]], INNEN);
+  }
+
+  // Tor: fünf Bretter, zwei Querriegel, Strebe von der unteren Bandseite nach oben, Langbänder und Ring.
+  const T: Rahmen = { x: TORWAND.x, y: DIELE, z: TORWAND.z, nx: TORWAND.nx, nz: TORWAND.nz }, kiste = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, t: Ton, s: number, netz = holz, seiten = 'vlrou') =>
+    klotz(netz, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]].map(p => imRahmen(T, p[0], p[1], p[2])), t, s, seiten);
+  const tl = TOR.s - TOR.breite / 2, tr = TOR.s + TOR.breite / 2;
+  for (let i = 0; i < 6; i++) { const b = TOR.breite / 6; kiste(tl + i * b + .004, tl + (i + 1) * b - .004, .05 + .02 * wurf(), TOR.hoch - .01, .02 + .004 * wurf(), .046, mal(mische(GRAU, BRAUN, .45), .72 + .35 * wurf()), i + .3); }
+  const riegel = mal(mische(GRAU, BRAUN, .55), .95);
+  for (const y of [.34, 1.48]) kiste(tl + .03, tr - .03, y, y + .13, .046, .074, mal(riegel, .9 + .2 * wurf()), y);
+  { const a = tl + .08, b = tr - .20, d = .14, P = (x: number, y: number, z: number) => imRahmen(T, x, y, z), e = (z: number) => [P(a, .47, z), P(a + d, .47, z), P(b + d, 1.48, z), P(b, 1.48, z)]; klotz(holz, [...e(.046), ...e(.072)], riegel, 9.2, 'vlr'); }
+  for (const x of [tl - .10, tr + .01]) kiste(x, x + .09, .03, TOR.hoch + .1, .03, .066, mal(riegel, .85), x);
+  kiste(tl - .16, tr + .16, TOR.hoch + .01, TOR.hoch + .12, .03, .072, mal(riegel, .9), 4.4);
+  const rost = ton('#4a352a'), stahl = ton('#33302d');
+  for (const y of [.385, 1.525]) kiste(tl - .06, tl + .52, y, y + .04, .074, .080, rost, y, eisen);
+  eisen.rohr(Array.from({ length: 9 }, (_, i) => imRahmen(T, tr - .10 + .045 * Math.sin(i / 8 * 6.283), .98 + .045 * Math.cos(i / 8 * 6.283), .056 + .012 * (i % 8 ? 1 : 0))), .006, 5, rost);
+
+  // Dach: zwei Flächen aus Legschindeln, je drei Lagen; Sparrenköpfe unter der Traufe, Windbretter am Ortgang.
+  const c = Math.cos(DACH.neigung), si = Math.sin(DACH.neigung), lauf = (tief / 2 + DACH.ueber) / c;
+  for (const { r, lang } of waende.filter(w => w.lang > 5)) {
+    const P = (x: number, u: number, o: number): P3 => imRahmen(r, x, first + .06 - u * si + o * c, -tief / 2 + u * c + o * si), norden = r.nx > 0;
+    const x0 = -DACH.ortgang, x1 = lang + DACH.ortgang;
+    schatten.viereck([P(x0, 0, -.16), P(x1, 0, -.16), P(x1, lauf, -.16), P(x0, lauf, -.16)], [r.nx * si, c, r.nz * si], [[0, 0], [0, 0], [0, 0], [0, 0]], INNEN);
+    klotz(holz, [P(x0, 0, -.03), P(x1, 0, -.03), P(x1, 0, 0), P(x0, 0, 0), P(x0, lauf - .03, -.03), P(x1, lauf - .03, -.03), P(x1, lauf - .03, 0), P(x0, lauf - .03, 0)], mal(BRAUN, .45), 2, 'vlru');
+    for (let x = .06; x < lang; x += .85) klotz(holz, [P(x, .4, -.13), P(x + .08, .4, -.13), P(x + .08, .4, -.03), P(x, .4, -.03), P(x, lauf - .07, -.13), P(x + .08, lauf - .07, -.13), P(x + .08, lauf - .07, -.03), P(x, lauf - .07, -.03)], mal(BRAUN, .7), x, 'vlru');
+    for (let k = 0; k * .29 < lauf - .06; k++) for (let x = x0 - .02 * wurf(); x < x1 - .03;) {
+      const b = Math.min(.10 + .15 * wurf(), x1 + .02 - x), u1 = lauf + .035 - k * .29 + (wurf() - .5) * .045, u0 = Math.max(.0, u1 - .60), xa = x + .003, xb = x + b - .003, hebt = wurf() < .08 ? .018 * wurf() : 0, am = x; x += b;
+      if (u1 - u0 < .12) continue;
+      const lage = (a: number, bb: number) => wertrauschen((r.x + a) * 1.1, (r.z + bb) * 1.1, 71), feld = lage(am, u1) * .75 + .25 * wurf(), alt = .68 + .55 * wurf();
+      const t = mal(mische(ton('#7d7a72'), ton('#5d5042'), wurf() * .7), alt), dunkel = mal(t, .55), ms = klemme((feld - .36) * 2.3 + (norden ? .18 : 0) + .30 * klemme((u1 - lauf + .7) / .7));
+      klotz(holz, [P(xa, u0, .012), P(xb, u0, .012), P(xb, u0, .030), P(xa, u0, .030), P(xa, u1, .034 + hebt), P(xb, u1, .034 + hebt), P(xb, u1, .058 + hebt), P(xa, u1, .058 + hebt)], [t, t, t, t, dunkel, dunkel, t, t], am * 1.7 + k, 'vlro', i => ms * (i > 3 ? 1 : .75));
+    }
+    for (const x of [x0 - .02, x1 - .005]) klotz(holz, [P(x, 0, -.13), P(x + .025, 0, -.13), P(x + .025, 0, .05), P(x, 0, .05), P(x, lauf + .02, -.13), P(x + .025, lauf + .02, -.13), P(x + .025, lauf + .02, .05), P(x, lauf + .02, .05)], mal(mische(GRAU, BRAUN, .35), .8), x, 'vlro', () => .25);
+    // Firstbrett.
+    klotz(holz, [P(x0, -.005, .05), P(x1, -.005, .05), P(x1, -.005, .078), P(x0, -.005, .078), P(x0, .17, .058), P(x1, .17, .058), P(x1, .17, .084), P(x0, .17, .084)], mal(GRAU, .72), 5, 'vlro', () => .55);
+  }
+
+  // Torfsoden: gestochen etwa 30 × 14 × 12 cm, beim Trocknen geschrumpft, verzogen, an den Kanten ausgebrochen.
+  for (const l of TORFLAGEN) {
+    const boden = Math.max(...[l.s0, l.s1].flatMap(s => [l.t0, l.t1].map(t => { const [x, z] = vorTor(s, t); return hoehe(x, z); }))) - DIELE + (l.rost ? .09 : .03);
+    if (l.rost) for (const t of [l.t0 + .15, l.t1 - .15]) eisenlos(holz, T, l.s0 - .08, l.s1 + .08, boden - .13, boden, t - .05, t + .05, mal(NASS, 1.2));
+    for (let k = 0; k < l.lagen; k++) {
+      const quer = k % 2 === 1, sl = quer ? .30 : .145, tw = quer ? .145 : .30, ein = k * .022, a0 = l.s0 + ein, a1 = l.s1 - ein, h = .108;
+      for (let s = a0; s < a1 - sl * .6; s += sl + .008) for (let t = l.t0; t < l.t1 - tw * .6; t += tw + .008) {
+        // Oben fehlen schon ein paar: Es wird davon geheizt.
+        if (k >= l.lagen - 2 && wertrauschen(s * 1.6, t * 1.6 + k * .4, 13) > (k === l.lagen - 1 ? .45 : .72)) continue;
+        const j = () => (wurf() - .5) * .022, y = boden + k * h, e = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]].map(([a, b, d]) => imRahmen(T, s + a * sl + j(), y + b * (h + .004) + j() * .6, t + d * tw + j()));
+        const f = mal(mische(ton('#4a3626'), ton('#2f241b'), wurf()), .75 + .5 * wurf()); klotz(torf, e, e.map((_, i) => mal(f, i % 4 > 1 ? 1.12 : .78)), s * 5 + t * 3 + k, 'vhlro');
+      }
+    }
+  }
+  { const [x, z] = vorTor(1.95, 1.2), y = hoehe(x, z) - DIELE; klotz(torf, [[1.82, y - .02, 1.05], [2.10, y - .02, 1.12], [2.09, y + .10, 1.12], [1.81, y + .09, 1.06], [1.79, y - .02, 1.20], [2.06, y - .02, 1.27], [2.05, y + .09, 1.26], [1.78, y + .10, 1.20]].map(p => imRahmen(T, p[0], p[1], p[2])), ton('#3d2d20'), 3); }
+
+  // Laterne am Haken: Fuß mit Tank, Glas, Haube, Drahtkorb.
+  const L = (x: number, y: number, z: number) => imRahmen(T, LATERNE.s + x, LATERNE.y + y, LATERNE.t + z), kreis = (y: number, rr: number) => Array.from({ length: 13 }, (_, i) => L(rr * Math.cos(i / 12 * 6.283), y, rr * Math.sin(i / 12 * 6.283)));
+  klotz(holz, [[-.035, .24, -.32], [.035, .24, -.32], [.035, .31, -.32], [-.035, .31, -.32], [-.035, .24, .05], [.035, .24, .05], [.035, .31, .05], [-.035, .31, .05]].map(p => L(p[0], p[1], p[2])), mal(BRAUN, .9), 6);
+  klotz(holz, [[-.03, .0, -.32], [.03, .0, -.32], [.03, .08, -.32], [-.03, .08, -.32], [-.03, .20, -.10], [.03, .20, -.10], [.03, .25, -.06], [-.03, .25, -.06]].map(p => L(p[0], p[1], p[2])), mal(BRAUN, .8), 7);
+  eisen.rohr([L(0, .24, 0), L(0, .205, 0)], .005, 5, stahl); eisen.rohr(Array.from({ length: 11 }, (_, i) => L(.075 * Math.cos(i / 10 * 3.1416), .115 + .09 * Math.sin(i / 10 * 3.1416), 0)), .003, 4, stahl);
+  eisen.rohr([L(0, -.17, 0), L(0, -.155, 0), L(0, -.11, 0), L(0, -.095, 0), L(0, -.075, 0)], [.070, .078, .076, .05, .042], 12, stahl, true);
+  eisen.rohr([L(0, .072, 0), L(0, .085, 0), L(0, .105, 0), L(0, .125, 0), L(0, .14, 0)], [.045, .062, .05, .028, .026], 12, stahl, true);
+  for (let i = 0; i < 4; i++) { const a = i * 1.571 + .5, X = Math.cos(a), Z = Math.sin(a); eisen.rohr([L(.068 * X, -.10, .068 * Z), L(.072 * X, 0, .072 * Z), L(.060 * X, .085, .060 * Z)], .0028, 4, stahl); }
+  for (const y of [-.03, .03]) eisen.rohr(kreis(y, .071), .0022, 4, stahl);
+  glas.rohr([L(0, -.075, 0), L(0, -.04, 0), L(0, 0, 0), L(0, .04, 0), L(0, .075, 0)], [.040, .052, .056, .050, .038], 12, (_i, k) => [k, 0, 0]);
+
+  return { holz: holz.geometrie(['moos', 1]), torf: torf.geometrie(['moos', 1]), eisen: eisen.geometrie(), glas: glas.geometrie(), schatten: schatten.geometrie() };
+}
+function eisenlos(n: Netzbau, r: Rahmen, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, t: Ton) {
+  klotz(n, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]].map(p => imRahmen(r, p[0], p[1], p[2])), t, x0, 'vlrou');
+}
+
+/** Blanker Torf als dünne Decke über dem Gelände; Pfützen liegen waagerecht auf ihrem Pegel. `erde`: Deckung und Wassertiefe in Metern. */
+export function baueTorfboden(hoehe: Hoehe, pfuetzen: readonly Pfuetze[]): THREE.BufferGeometry {
+  const schritt = .2, x0 = -558, z0 = 561, na = 195, nb = 165, ort: number[] = [], uv: number[] = [], werte: number[] = [], index: number[] = [], w = na + 1;
+  for (let j = 0; j <= nb; j++) for (let i = 0; i <= na; i++) {
+    const x = x0 + i * schritt, z = z0 + j * schritt, { tiefe, pegel } = wasserAn(pfuetzen, x, z), h = hoehe(x, z);
+    ort.push(x, tiefe > 0 ? pegel + .010 : h + .014, z); uv.push(x / 3, z / 3); werte.push(Math.max(torfboden(x, z), tiefe > -.04 ? 1 : 0), Math.max(-.2, tiefe));
+  }
+  for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const k = j * w + i; if ([k, k + 1, k + w, k + w + 1].some(q => werte[q * 2] > .10)) index.push(k, k + w, k + 1, k + 1, k + w, k + w + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('erde', new THREE.Float32BufferAttribute(werte, 2));
+  g.setIndex(index); g.computeVertexNormals(); return g;
+}
+
+/** Ein Horst: gebogene Halme aus je drei Abschnitten, beim Wollgras mit Fruchtschöpfen, bei der Heide kurze aufrechte Zweige. */
+export function horstgeometrie(art: Horstart, saat: number): THREE.BufferGeometry {
+  const wurf: Wurf = mulberry(saat), ort: number[] = [], normale: number[] = [], farbe: number[] = [], index: number[] = [];
+  const halm = (hoch: number, breit: number, neig: number, bogen: number, fuss: number, unten: Ton, oben: Ton, teile = 3): P3 => {
+    const a = wurf() * 6.283, X = Math.cos(a), Z = Math.sin(a), q = a + 1.571 + (wurf() - .5), bx = Math.cos(q), bz = Math.sin(q), f0 = fuss * Math.sqrt(wurf()), b0 = ort.length / 3; let p: P3 = [0, 0, 0];
+    for (let k = 0; k <= teile; k++) {
+      const t = k / teile, aus = f0 + hoch * (neig * t + bogen * t * t), y = hoch * (t - .55 * bogen * t * t * t), br = breit * (1 - .85 * t) / 2, f = mische(unten, oben, t); p = [X * aus, y, Z * aus];
+      for (const s of [-1, 1]) { ort.push(p[0] + bx * br * s, p[1], p[2] + bz * br * s); normale.push(X * .4, .9, Z * .4); farbe.push(...f); }
+      if (k) { const b = b0 + 2 * k; index.push(b - 2, b - 1, b, b, b - 1, b + 1); }
+    }
+    return p;
+  };
+  const schopf = (p: P3, r: number) => {
+    const b = ort.length / 3, t = ton('#e4e0d4'), ecken: P3[] = [[0, .9, 0], [1, .1, 0], [0, 0, 1], [-1, .05, 0], [0, .1, -1], [.1, -1.5, .1]];
+    for (const e of ecken) { ort.push(p[0] + e[0] * r, p[1] + e[1] * r, p[2] + e[2] * r); const l = Math.hypot(...e); normale.push(e[0] / l, e[1] / l, e[2] / l); farbe.push(...mal(t, e[1] < -1 ? .6 : 1)); }
+    for (let i = 1; i < 5; i++) { const n = i % 4 + 1; index.push(b, b + n, b + i, b + 5, b + i, b + n); }
+  };
+  const gruen = ton('#5b6430'), stroh = ton('#9a8a55'), basis = ton('#57522f');
+  if (art === 'pfeifengras') for (let i = 0; i < 120; i++) { const w = wurf(); halm(.45 + .45 * wurf(), .009 + .005 * wurf(), .12 + .34 * wurf(), .20 + .55 * wurf(), .09, basis, mische(gruen, stroh, w * w)); }
+  else if (art === 'wollgras') {
+    for (let i = 0; i < 30; i++) halm(.22 + .20 * wurf(), .005, .10 + .3 * wurf(), .2 + .3 * wurf(), .08, basis, mische(gruen, ton('#7a5a3a'), wurf() * .7));
+    for (let i = 0; i < 9; i++) schopf(halm(.34 + .18 * wurf(), .0035, .05 + .22 * wurf(), .04 + .10 * wurf(), .08, basis, mal(gruen, 1.1)), .016 + .010 * wurf());
+  } else for (let i = 0; i < 90; i++) { const w = wurf(); halm(.16 + .20 * wurf(), .014 + .012 * wurf(), .10 + .7 * wurf(), .04, .13, ton('#33291f'), w < .45 ? ton('#8a6670') : mische(ton('#66663c'), ton('#7a5e48'), wurf()), 2); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normale, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3));
+  g.setIndex(index); return g;
+}
