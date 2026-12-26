@@ -64,6 +64,8 @@ export interface Atmosphaere {
 }
 
 export interface Stimmung {
+  /** Horizontale Richtung zur Sonne und Stärke des Dämmerungssaums. */
+  kalender?: { ost: number; sued: number; saum: number };
   himmel: string; nebel: string; nebelNah: number; nebelFern: number;
   sonne: string; sonneStaerke: number; umgebung: string; umgebungStaerke: number;
   sonnenstand: readonly [number, number, number];

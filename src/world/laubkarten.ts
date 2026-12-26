@@ -21,6 +21,7 @@
  * je Hülle. Renderfrei gilt hier nicht: Das ist Welt-Code und kennt three.js.
  */
 import * as THREE from 'three';
+import { mitKameralaub } from './kameralaub.js';
 import { hangVerdeckt, setzeHangsicht } from './hangsicht.js';
 import { FesteNetzgruppe } from './kachelgruppen.js';
 import { LAUB_FEIN, MIPS_ERHALT, MSAA, PINSEL_AN, WALDWUCHS_AN, WEHRUFER_AN, WEIDENTON_AN } from './echt.js';
@@ -333,6 +334,7 @@ function baueKartenMaterial(art: ArtWerte, vorausrechnen: boolean, paket = false
 #endif${LAUB_FEIN ? '\n  reflectedLight.directSpecular *= 0.15;\n  reflectedLight.indirectSpecular *= 0.15;' : ''}`);
   };
   m.customProgramCacheKey = () => 'brachland-laubkarten-v1' + (kartenlicht ? '-kartenlicht' : '') + (paket ? '-paket' : '') + (vorausrechnen ? '-feldnormale' : '') + (PINSEL_AN ? '-pinsel' : '') + (LAUB_FEIN ? '-fein' + (art.atlas ?? []).join('x') : '');
+  mitKameralaub(m);
   return m;
 }
 

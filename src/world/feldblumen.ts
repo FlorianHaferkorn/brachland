@@ -9,6 +9,7 @@
  * Ursprung am Fuß, Einheit Meter, Farbe linear je Ecke, `aWind` nach Höhe.
  */
 import * as THREE from 'three';
+import { mitKameralaub } from './kameralaub.js';
 import { mulberry, VARIANTEN } from './props.js';
 import { mitDurchlicht } from './ortlicht.js';
 import { baueWindMaterial, windAusHoehe } from './windmaterial.js';
@@ -174,6 +175,7 @@ export function baueFeldblumenmaterial(): ReturnType<typeof baueWindMaterial> {
     shader.fragmentShader = mitDurchlicht(shader.fragmentShader, true);
   };
   m.customProgramCacheKey = () => schluessel + '-feldblume';
+  mitKameralaub(m);
   return wind;
 }
 

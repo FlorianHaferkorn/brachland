@@ -1,6 +1,8 @@
+import { istStartsuche } from '../spieler/controller.js';
+
 /** Verlauf und Dokumentlebensdauer, bevor regionsabhängige Module geladen werden. */
 export type Spieladresse = Pick<Location, 'pathname' | 'search' | 'hash'>;
-type Startsuche = '' | '?held=editor';
+type Startsuche = string;
 type Verlauf = Record<string, unknown> & {
   brachlandWiederaufnahme: { pfad: string; start: Startsuche };
 };
@@ -20,11 +22,11 @@ export function verlaufFuerFortsetzung(verlauf: unknown, pfad: string, start: St
 /** Nur nackter Start oder genau der von uns gekennzeichnete Verlaufseintrag. */
 export function startSuche(adresse: Spieladresse, verlauf: unknown): Startsuche | undefined {
   if (adresse.pathname !== '/' || adresse.hash) return undefined;
-  if (adresse.search === '' || adresse.search === '?held=editor') return adresse.search;
+  if (istStartsuche(adresse.search)) return adresse.search;
   const eintrag = istObjekt(verlauf) ? verlauf.brachlandWiederaufnahme : undefined;
   if (!istObjekt(eintrag) || eintrag.pfad !== adresspfad(adresse)) return undefined;
   const start = eintrag.start;
-  if (start !== '' && start !== '?held=editor') return undefined;
+  if (typeof start !== 'string' || !istStartsuche(start)) return undefined;
   const parameter = new URLSearchParams(adresse.search);
   if (!parameter.get('region') || parameter.getAll('region').length !== 1) return undefined;
   parameter.delete('region');
@@ -34,8 +36,11 @@ export function startSuche(adresse: Spieladresse, verlauf: unknown): Startsuche 
 /** Nach erfolgreichem normalem Regionswechsel ist auch dessen neue URL ein Spieleintrag. */
 export function verlaufFuerAnkunft(adresse: Spieladresse, verlauf: unknown): Verlauf | undefined {
   const parameter = new URLSearchParams(adresse.search);
-  if (adresse.pathname !== '/' || adresse.hash || !parameter.get('region') || parameter.size !== 1) return undefined;
-  return verlaufFuerFortsetzung(verlauf, adresspfad(adresse), '');
+  if (adresse.pathname !== '/' || adresse.hash || !parameter.get('region') || parameter.getAll('region').length !== 1) return undefined;
+  parameter.delete('region');
+  const start = parameter.size ? '?' + parameter : '';
+  if (parameter.has('held') || !istStartsuche(start)) return undefined;
+  return verlaufFuerFortsetzung(verlauf, adresspfad(adresse), start);
 }
 
 interface Aufwachquelle { platz: number; region: string; zuflucht: string }

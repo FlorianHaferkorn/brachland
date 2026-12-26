@@ -5,6 +5,7 @@ import type { Krautstandort } from '../src/world/hofkraut.js';
 import { bestandsanteil, SAMMELWEG, sammleWiese, strohmass, WIESE_WEIT, WIESENARTEN, wieseInZelle, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, type Wiesenpflanze } from '../src/world/bergwiese.js';
 import * as THREE from 'three';
 import { wiesenmaterial, wiesennetz } from '../src/world/bergwiesenbau.js';
+import { BEWEGUNG } from '../src/spieler/tempo.js';
 
 const wiese: Krautstandort = { hoehe: () => 5, biom: () => 'wiese', aufgabe: () => 1, wandabstand: () => 99, belegt: () => false };
 const feld = (ort: Krautstandort, r = 40): Wiesenpflanze[] => { const l: Wiesenpflanze[] = []; for (let i = -r; i < r; i++) for (let j = -r; j < r; j++) { const p = wieseInZelle(i, j, ort); if (p) l.push(p); } return l; };
@@ -172,4 +173,10 @@ test('D1461-Netze ohne Fernton, gleiche Windrechnung und Bandbreite vor der Verk
   assert.match(nachher.vertexShader, /transformed \*= auslauf;/);
   assert.equal(nachher.vertexShader.replace('\nattribute float auslauf;', '').replace('  transformed *= auslauf;\n', ''), vorher.vertexShader);
   assert.equal(nachher.fragmentShader, vorher.fragmentShader);
+});
+
+test('D1441: Auf der Bergwiese stehen Rispen über der Duckhöhe', () => {
+  const art = WIESENARTEN.indexOf('rispe'), g = wiesennetz('rispe', 1461 + art, false);
+  g.computeBoundingBox();
+  assert.ok(feld(wiese).some(p => p.art === art && g.boundingBox!.max.y * p.mass - .015 > BEWEGUNG.schleichen.hoehe));
 });

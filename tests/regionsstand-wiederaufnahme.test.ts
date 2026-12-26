@@ -14,6 +14,7 @@ import { baueRevierwelt, ladungNachRast, masseAus, regelnAus } from '../src/spie
 import { ladePlatz, schluessel, schreibePlatz, verpacke, type Ablage } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
 import * as Wiederaufnahme from '../src/spiel/wiederaufnahme.js';
+import { spielstartAdresse } from '../src/spieler/controller.js';
 import { neueTauchluft } from '../src/spieler/tauchen.js';
 import { BEWEGUNG } from '../src/spieler/tempo.js';
 
@@ -113,7 +114,7 @@ function profil() {
     let ankunftFehler = false;
     const region = regionAusSuche(location.search) === fahlmoos.id ? fahlmoos : oental;
     const umfeld = {
-      ...Wiederaufnahme, seitennavigation, ablage, location, sessionStorage, LADEN: 'spielstand',
+      ...Wiederaufnahme, spielstartAdresse, seitennavigation, ablage, location, sessionStorage, LADEN: 'spielstand',
       hole: async () => ({ count: async () => roh.size }), URLSearchParams, console,
       ladePlatz, ergaenzeStand, schreibePlatz, verpacke, schluessel, SpielstandDaten, LEERER_STAND, neueRastschreibung,
       spielplatz: { hatLesbareWahl: () => true, schreibe: async <T>(fn: (platz: 1) => Promise<T>) => await fn(1) },

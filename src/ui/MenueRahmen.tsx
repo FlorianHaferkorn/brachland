@@ -1,3 +1,5 @@
+import { CONTROLLER } from '../spieler/controller.js';
+import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { aktionenVon } from '../spieler/eingabe.js';
 import type { Platz } from '../spiel/speicherformat.js';
@@ -41,6 +43,7 @@ interface MenueRahmenProps {
 }
 
 export function MenueRahmen(p: MenueRahmenProps) {
+  const padHinweise = usePadHinweise();
   const [reiter, setReiter] = useState<Reiter>('karte');
   const [unterseite, setUnterseite] = useState<Unterseite>();
   const [frage, setFrage] = useState<SpielstandFrage>();
@@ -288,7 +291,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
         }
         const nurReiter = art === 'reiterVor' || art === 'reiterZurueck';
         const fokusRichtung = art === 'vor' || art === 'zurueck' || nurReiter
-          || (!!unterseite && (art === 'hoch' || art === 'runter'));
+          || ((!!unterseite || (CONTROLLER && ereignis.code.startsWith('Pad:'))) && (art === 'hoch' || art === 'runter'));
         if (fokusRichtung) {
           if (!frisch || (nurReiter && unterseite)) return;
           const knoepfe = Array.from(menue?.querySelectorAll<HTMLElement>(nurReiter ? '[data-menue-reiter]' : BEDIENBAR) ?? [])
@@ -307,6 +310,11 @@ export function MenueRahmen(p: MenueRahmenProps) {
         const scrollziel = (panel.contains(aktiv) ? aktiv?.closest<HTMLElement>('[data-menue-scrollziel]') : null)
           ?? panel.querySelector<HTMLElement>('[data-menue-scrollziel="detail"]')
           ?? panel;
+        // Beim Blättern nie einen aus dem Bild gerollten Knopf mit A auslösen.
+        if (CONTROLLER && ereignis.code.startsWith('Pad:')) {
+          if (scrollziel !== panel && scrollziel.tabIndex < 0) scrollziel.setAttribute('tabindex', '-1');
+          scrollziel.focus({ preventScroll: true });
+        }
         if (art === 'anfang') scrollziel.scrollTop = 0;
         else if (art === 'ende') scrollziel.scrollTop = scrollziel.scrollHeight;
         else {
@@ -393,10 +401,17 @@ export function MenueRahmen(p: MenueRahmenProps) {
               </> : p.nurPause ? <p>Der Kampf steht still. Beutel und Heilung sind erst danach wieder offen.</p> : p.kinder(reiter)}
         </div>
         <footer className="feldbuch-hilfe">
-          <span>{unterseite ? 'Tab / Steuerkreuz wählen' : 'Tab / Steuerkreuz ← → wählen'}</span>
-          {!unterseite && !p.nurPause && <span>↑ ↓ scrollen · LB / RB Register</span>}
-          <span>Eingabe / A bestätigen</span>
-          <span>{unterseite ? 'Esc / B zurück' : 'Esc / B / Start schließen'}</span>
+          {padHinweise ? <>
+            <span>{PAD_WAHL}</span>
+            {!unterseite && !p.nurPause && <span>LB / RB Register</span>}
+            <span>LT / RT blättern</span>
+            <span>{unterseite ? 'B zurück' : 'B / Start schließen'}</span>
+          </> : <>
+            <span>{unterseite ? 'Tab / Steuerkreuz wählen' : 'Tab / Steuerkreuz ← → wählen'}</span>
+            {!unterseite && !p.nurPause && <span>↑ ↓ scrollen · LB / RB Register</span>}
+            <span>Eingabe / A bestätigen</span>
+            <span>{unterseite ? 'Esc / B zurück' : 'Esc / B / Start schließen'}</span>
+          </>}
           {!unterseite && <button type="button" className="feldbuch-steuerung-hilfe" data-menue-fokus="steuerung"
             onClick={() => zeigeUnterseite('einstellungen', 'steuerung')}>Steuerung</button>}
         </footer>

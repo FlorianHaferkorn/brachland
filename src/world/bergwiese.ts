@@ -9,7 +9,7 @@ export const WIESENZELLE = .62;
 /** Bis hier stehen die Pflanzen; ab `WIESE_NAH` das leichte Netz. */
 export const WIESE_WEIT = 34, WIESE_NAH = 11;
 /** Der Westwind legt die Wiese, wie im Halmteppich. */
-export const WINDRICHTUNG = [.8, .6] as const;
+export { WINDRICHTUNG } from '../engine/windphysik.js';
 
 /** Welcher Anteil der Pflanzen in dieser Entfernung noch steht: Zum Rand hin lichtet sich der Bestand, statt als Kante zu enden. */
 export const bestandsanteil = (weit: number) => 1 - .82 * weich(9, WIESE_WEIT, weit);

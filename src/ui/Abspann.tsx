@@ -5,6 +5,7 @@
  * der Entscheidung. Der Rahmen ist derselbe wie beim Ortsfenster: Fokus, Esc und Pad laufen über `ortsEingabe.ts`.
  */
 import { useEffect, useRef, useState, type Ref } from 'react';
+import { usePadHinweise } from './padHinweise.js';
 import type { Ende, Enden } from '../data/schema.js';
 import type { Endenlage } from '../spiel/enden.js';
 
@@ -20,6 +21,7 @@ export function Abspann({ ref, ort, lagen, reif, onSchliessen }: {
   reif: boolean;
   onSchliessen: () => void;
 }) {
+  const pad = usePadHinweise();
   const [ende, setEnde] = useState<Ende | null>(null);
   const [bild, setBild] = useState(0);
   const weiter = useRef<HTMLButtonElement>(null);
@@ -53,7 +55,7 @@ export function Abspann({ ref, ort, lagen, reif, onSchliessen }: {
         {ende && !fertig
           ? <button ref={weiter} type="button" style={KNOPF} onClick={() => setBild(b => b + 1)}>Weiter</button>
           : <button ref={weiter} type="button" data-ort-fokus="anfang" style={KNOPF} onClick={onSchliessen}>
-              {fertig ? 'Zurück vor die Entscheidung' : 'Schließen · Esc / Start'}</button>}
+              {fertig ? 'Zurück vor die Entscheidung' : pad ? 'B schließen' : 'Schließen · Esc / Start'}</button>}
       </div>
     </div>
   );

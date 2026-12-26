@@ -1,4 +1,5 @@
 /** Das abgerissene Regenrohr und seine Ablagerung teilen die Lage mit den Feuchtemasken. */
+import { PHYSIK } from '../engine/physik.js';
 import { Box2, Color, Vector2, BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial } from 'three';
 import type { Feinrelief } from './lod.js';
 import inhalt from '../../content/milbinger-substanz.json';
@@ -106,7 +107,7 @@ export function baueRohrkolk(hoehe: (x:number,z:number)=>number) {
   geo.setAttribute('tiefe',new Float32BufferAttribute(tiefen,1));
   geo.setAttribute('tropfen',new Float32BufferAttribute(tropfen,1)); geo.computeVertexNormals();
   const mat=new MeshStandardMaterial({color:0x566562,roughness:.18,transparent:true,depthWrite:false});
-  const fallzeit=Math.sqrt(2*(muendung-pegel)/9.81);
+  const fallzeit=Math.sqrt(2*(muendung-pegel)/PHYSIK.schwerkraft);
   mat.onBeforeCompile=shader=>{
     shader.uniforms.uRohrZeit=abflussUhr;
     shader.vertexShader='uniform float uRohrZeit; attribute float tiefe; attribute float tropfen; varying vec4 vTropf;\n'+shader.vertexShader
@@ -114,7 +115,7 @@ export function baueRohrkolk(hoehe: (x:number,z:number)=>number) {
         float phase=mod(uRohrZeit,1.84);
         if (tropfen>.5) {
           float fall=min(phase,${fallzeit.toFixed(5)});
-          transformed.y-=4.905*fall*fall;
+          transformed.y-=${PHYSIK.schwerkraft / 2}*fall*fall;
           transformed.xz+=vec2(${(start[0]-rohrX).toFixed(5)},${(start[1]-rohrZ).toFixed(5)})*fall/${fallzeit.toFixed(5)};
         }
         vTropf=vec4(transformed.xz-${vec2(...start)},tiefe,tropfen);`);

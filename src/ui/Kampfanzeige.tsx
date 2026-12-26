@@ -1,3 +1,4 @@
+import { CONTROLLER } from '../spieler/controller.js';
 /**
  * BRACHLAND — Kampfanzeige (Stufe 1, ADR-0007)
  *
@@ -259,9 +260,9 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb, greift = true
           </div>
         </div>
         {/* D188: Kernfunke — voll heisst: der nächste schwere Schlag (I) entlädt ihn */}
-        <div ref={funkeRahmen} title="Wasserfunke — voll: I entlädt ihn" style={{ ...balken(132, 4), display: 'none' }}><div ref={funke} style={{ ...fuellung, background: '#3f86b8' }} /></div>
+        <div ref={funkeRahmen} title={CONTROLLER ? 'Wasserfunke · Schwerer Schlag entlädt ihn' : 'Wasserfunke — voll: I entlädt ihn'} style={{ ...balken(132, 4), display: 'none' }}><div ref={funke} style={{ ...fuellung, background: '#3f86b8' }} /></div>
         <div style={{ ...text, opacity: 0.7, display: OHNE_HILFE ? 'none' : undefined }}>
-          <span ref={hilfe}>{kampfhinweis('tasten', greift)}</span> · <span ref={zaehler} />
+          <span ref={hilfe}>{kampfhinweis(CONTROLLER ? eingabeart() : 'tasten', greift)}</span> · <span ref={zaehler} />
         </div>
       </div>
     </div>

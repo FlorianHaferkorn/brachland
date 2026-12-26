@@ -9,6 +9,14 @@ export function naechsteWaffe(waffe: WaffenArt, fehlt: readonly string[] = []): 
   return neu;
 }
 
+/**
+ * D1543: Am Körper hängt nur die ausgerüstete Waffe, und nur solange sie nicht in der Hand liegt. Die übrigen sieht man
+ * nicht; wechseln kann man sie weiterhin. Im Sattel trägt die Figur keine.
+ */
+export function haengtAmKoerper(art: WaffenArt, ausgeruestet: WaffenArt, hand: WaffenArt | undefined, reitet: boolean, fehlt: readonly string[] = []): boolean {
+  return art === ausgeruestet && hand !== art && !reitet && !fehlt.includes(art);
+}
+
 /** Eine leere Aufstellung endet nie als Sieg. */
 export function kampfEntschieden(w: Kampfwelt): boolean {
   return w.gegner.length > 0 && (w.spielerin.phase === 'gefallen' || w.gegner.every(g => g.phase === 'gefallen'));

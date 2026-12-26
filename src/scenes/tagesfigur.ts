@@ -64,7 +64,7 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
     const gesehen = !!s && Math.hypot(s.x - l.x, s.z - l.z) < EIMER_SICHT;
     if (!(Math.hypot(a.x - l.x, a.z - l.z) < (gesehen ? VERSETZT_AB * 4 : VERSETZT_AB))) { l.x = a.x; l.z = a.z; }
     // Wer geführt wird, geht direkt: Übergabe und Geleit setzen ihr Ziel selbst.
-    if (a.gefuehrt) nach.vergiss(); else nach.merke(a, l);
+    if (a.gefuehrt) nach.vergiss(); else nach.merke(a, l, tag.wechsel);
     const imGespraech = LAGE.gespraech === id;
     const d = s ? Math.hypot(s.x - l.x, s.z - l.z) : Infinity;
     if (d > HALT_AB * 1.6) { l.satt = false; l.halt = 0; }

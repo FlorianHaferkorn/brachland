@@ -117,6 +117,18 @@ export function* fuegeKachelnGestaffelt(quellen: BufferGeometry[]): Generator<vo
   return geometrie;
 }
 
+/** D1500: Ein fehlgeschlagener Zusammenbau darf keine belegte Gruppe verschwinden lassen.
+ * Die ausführliche Liste entsteht ausschließlich im Fehlerfall. */
+export function verlangeKachelgeometrie(geometrie: BufferGeometry | null, quellen: BufferGeometry[], teil: string): BufferGeometry {
+  if (geometrie) return geometrie;
+  const liste = quellen.map((g, i) => {
+    const attribute = Object.entries(g.attributes).map(([name, a]) =>
+      `${name}×${a.itemSize} ${a.array.constructor.name}${a.normalized ? ' normiert' : ''}`);
+    return `Teil ${i} ${g.name || 'Kachel'} (${g.index ? 'mit' : 'ohne'} Index) [${attribute.join(', ')}]`;
+  });
+  throw new Error(`Zusammenbau ${teil} fehlgeschlagen: ${liste.join(' | ')}`);
+}
+
 /** Unterbricht nur nach einer tatsächlichen Pufferkopie. Alte Puffer bleiben bis zur Freigabe nutzbar. */
 export function* bereiteKachelpuffer(alt: Kachelpuffer, sammlung: Kachelsammlung,
   vorladen?: (geometrie: BufferGeometry) => boolean, kopienVerteilen = false, sichtgrenzen = false): Generator<void, Kachelpuffer> {
@@ -128,16 +140,17 @@ export function* bereiteKachelpuffer(alt: Kachelpuffer, sammlung: Kachelsammlung
       neu.set(schluessel, vorher);
       continue;
     }
-    const geometrie = kopienVerteilen
+    const ergebnis = kopienVerteilen
       ? yield* fuegeKachelnGestaffelt(quellen) : mergeGeometries(quellen, false);
-    if (geometrie) neu.set(schluessel, { quellen, geometrie });
+    const geometrie = verlangeKachelgeometrie(ergebnis, quellen, schluessel);
+    neu.set(schluessel, { quellen, geometrie });
     yield;
-    if (kopienVerteilen && geometrie) {
+    if (kopienVerteilen) {
       geometrie.computeBoundingSphere();
       yield;
     }
-    if (geometrie && sichtgrenzen) yield* merkeBereiche(geometrie, quellen);
-    if (geometrie && vorladen?.(geometrie)) yield;
+    if (sichtgrenzen) yield* merkeBereiche(geometrie, quellen);
+    if (vorladen?.(geometrie)) yield;
   }
   return neu;
 }

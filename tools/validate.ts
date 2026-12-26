@@ -2,12 +2,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
-import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
+import { KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Physik, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -224,6 +224,12 @@ console.log('\nBelegung (D415):');
   else { console.log('  ✓ einstellungen.json automatik: Zielbildzeiten für alle vier Stufen'); ok++; }
 }
 
+{
+  const r = Physik.safeParse(JSON.parse(readFileSync('content/physik.json', 'utf8')));
+  if (!r.success) { console.log('  ✗ physik.json', r.error.issues); fehler++; }
+  else console.log('  ✓ physik.json');
+}
+
 console.log('\nBewegung (D412):');
 {
   // Das Schema prüft Grenzen, Reihenfolge der Schwellen und dass das leichteste Tragtier den Reiter
@@ -278,6 +284,30 @@ console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');
     if (ohne.length) { console.log(`  ✗ figurgegner.json: kein Ansageprofil für ${ohne.join(', ')}`); fehler++; }
     else console.log(`  ✓ figurgegner.json: ${profile.length} Ansageprofile, Vierbeiner, Taumeln, Schütteln, Abgang, Sturz`);
   }
+}
+
+{
+  const r = HauszugangDaten.safeParse(JSON.parse(readFileSync('content/hauszugang.json', 'utf8')));
+  if (r.success) { console.log('  ✓ hauszugang.json'); ok++; }
+  else { console.log('  ✗ hauszugang.json', r.error.issues); fehler++; }
+}
+
+{
+  const r = KamerafahrtDaten.safeParse(JSON.parse(readFileSync('content/kamerafrei.json', 'utf8')));
+  if (r.success) { console.log('  ✓ kamerafrei.json'); ok++; }
+  else { console.log('  ✗ kamerafrei.json', r.error.issues); fehler++; }
+}
+
+{
+  const r = AktionsblickDaten.safeParse(JSON.parse(readFileSync('content/aktionsblick.json', 'utf8')));
+  if (r.success) { console.log('  ✓ aktionsblick.json'); ok++; }
+  else { console.log('  ✗ aktionsblick.json', r.error.issues); fehler++; }
+}
+
+{
+  const r = KampfprobeDaten.safeParse(JSON.parse(readFileSync('content/kampfprobe.json', 'utf8')));
+  if (r.success) { console.log('  ✓ kampfprobe.json'); ok++; }
+  else { console.log('  ✗ kampfprobe.json', r.error.issues); fehler++; }
 }
 
 console.log('\nGewicht (D420, nur Darstellung):');
@@ -936,6 +966,10 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
     const o = r?.verborgeneOrte?.find((x: any) => x.id === v.platz);
     if (!o && v.platz !== 'uferweg') meldeL(`${wo}: Platz '${v.platz}' gibt es nicht`);
     if (o && (o.verhaerteter !== v.kreatur || Math.hypot((o.ort[0] - v.ort[0]) * 111_320, (o.ort[1] - v.ort[1]) * 74_900) > 30)) meldeL(`${wo}: passt nicht zum verborgenen Ort '${o.id}'`);
+  }
+  const spuren = Fussspuren.parse(JSON.parse(readFileSync('content/fussspuren.json', 'utf8')));
+  for (const art of Object.keys(spuren.arten)) {
+    if (art !== 'spieler' && !existsSync(`content/creatures/${art}.json`)) meldeL(`fussspuren.json: '${art}' gibt es nicht`);
   }
   { const gang = Tiergang.parse(JSON.parse(readFileSync('content/tiergang.json', 'utf8')));   // D1057
     for (const art of [...Object.keys(gang.arten), ...gang.imWasser]) if (!existsSync(`content/creatures/${art}.json`)) meldeL(`tiergang.json: '${art}' gibt es nicht`); }

@@ -6,7 +6,8 @@ import ts from 'typescript';
 import { Vector3 } from 'three';
 import { wildbegegnungsArt } from '../../src/kampf/gegnerregister.js';
 import { wildZustand } from '../../src/spiel/heilung.js';
-import { GEHEN } from '../../src/spieler/tempo.js';
+import { folgeSpur, wahrnehmung, wolfsreiz, type Grasbestand } from '../../src/spiel/schleichen.js';
+import { BEWEGUNG, GEHEN } from '../../src/spieler/tempo.js';
 import { regentenAktionen } from '../../src/ui/regentenEingabe.js';
 import { bogenFrei, fluchtanteil, kursNach, rest } from '../../src/world/tierkurs.js';
 import { vorkommenSaatId } from '../../src/world/vorkommen-id.js';
@@ -26,7 +27,10 @@ type SzenenProps = {
   tiefeAn: (x: number, z: number) => number;
   verbraucht: ReadonlySet<string>;
   onBegegnung: (v: Vorkommen, x: number, z: number) => boolean;
-};
+} & (
+  | { gras?: undefined }
+  | { gras: Grasbestand; schritt: { current: { ducken?: number; tempo: number } }; leiserTritt?: boolean }
+);
 type Laufposition = { x: number; z: number };
 type Begegnung = { id: string; tier: Punkt; figur: Punkt; abstand: number; sekunde: number };
 type Bild = (state: { clock: { elapsedTime: number } }, dt: number) => void;
@@ -73,6 +77,7 @@ export function bildeKreaturen(modelle: ReadonlySet<string>) {
   };
   const zeichne = runInNewContext(szenenKreaturen(), {
     THREE: { Vector3 }, MIT_MODELL: modelle, vorkommenSaatId, bogenFrei, fluchtanteil, kursNach, rest,
+    BEWEGUNG, wahrnehmung, wolfsreiz, folgeSpur,
     useMemo: merken, useEffect: merken,
     useRef: (wert: unknown) => slot(() => ({ current: wert })).wert,
     useState: (wert: unknown) => {

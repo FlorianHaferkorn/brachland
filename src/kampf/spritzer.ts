@@ -3,6 +3,7 @@
  * auseinander, ein flacher Ring läuft am Boden aus. 48 Teilchen als eine InstancedMesh, ein Ring, kein
  * Material je Teilchen; mehrere Ausbrüche teilen sich den Vorrat (älteste werden überschrieben).
  */
+import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import * as THREE from 'three';
 
 const ANZAHL = 80, JE_AUSBRUCH = 40, DAUER = 0.8, RING_DAUER = 0.6;
@@ -44,7 +45,11 @@ export function baueSpritzer() {
       for (let i = 0; i < ANZAHL; i++) {
         if (alter[i] >= DAUER) continue;
         alter[i] += dt;
-        vel[i * 3 + 1] -= 9.8 * dt;
+        if (PHYSIK_AKTIV) {
+          // Exakte Wurfparabel trotz wechselnder Schrittweite (neues v folgt unten).
+          pos[i * 3 + 1] += .5 * PHYSIK.schwerkraft * dt * dt;
+          vel[i * 3 + 1] -= PHYSIK.schwerkraft * dt;
+        } else vel[i * 3 + 1] -= 9.8 * dt;
         for (let a = 0; a < 3; a++) pos[i * 3 + a] += vel[i * 3 + a] * dt;
         const g = alter[i] < DAUER ? 1 - alter[i] / DAUER : 0;
         p.fromArray(pos, i * 3); s.setScalar(g);

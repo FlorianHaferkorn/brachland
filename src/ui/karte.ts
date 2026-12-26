@@ -23,6 +23,8 @@
  * dunkel, die Wiese hell, die Wege als Netz. Deshalb Biomraster als Grund,
  * Höhenlinien nur als Andeutung darüber.
  */
+import { CONTROLLER } from '../spieler/controller.js';
+import { padNachrang } from './regentenPad.js';
 import type { Weltdaten, Biom } from '../world/osm.js';
 
 /** Gedämpfte Kartentöne — nicht die Weltpalette, die ist für Licht gemacht. */
@@ -226,6 +228,8 @@ export type Menueeingabe = 'schliessen' | 'abbrechen' | 'bestaetigen' | 'zurueck
 
 export function menueeingabe(code: string, key: string, shift: boolean, aktionen: readonly string[]): Menueeingabe | undefined {
   if (code === 'Escape' || key === 'Escape' || aktionen.includes('menue')) return 'schliessen';
+  if (CONTROLLER && code === 'Pad:LT') return 'seiteHoch';
+  if (CONTROLLER && code === 'Pad:RT') return 'seiteRunter';
   switch (code) {
     case 'Pad:B:tippen': return 'abbrechen';
     case 'Enter': case 'NumpadEnter': case 'Space': case 'Pad:A': return 'bestaetigen';
@@ -281,7 +285,7 @@ export function bindeMenueeingabe(
     gedrueckt.add(e.code);
     e.preventDefault();
     e.stopImmediatePropagation();
-    verarbeite(art, frisch, e);
+    if (!padNachrang(e.code)) verarbeite(art, frisch, e);
   };
   const hoch = (e: Event) => { gedrueckt.delete((e as KeyboardEvent).code); };
   const blur = () => gedrueckt.clear();
@@ -294,4 +298,21 @@ export function bindeMenueeingabe(
     ziel.removeEventListener('keyup', hoch, capture);
     ziel.removeEventListener('blur', blur);
   };
+}
+
+/** In schmalen Dialogen auch den Text oberhalb des ersten Knopfs lesbar halten. */
+export function blaettereDialog(code: string, aussen?: HTMLElement): boolean {
+  if (!CONTROLLER || (code !== 'Pad:LT' && code !== 'Pad:RT')) return false;
+  const dialog = document.activeElement?.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+  const feld = aussen ?? dialog;
+  if (dialog && feld && feld.scrollHeight > feld.clientHeight) {
+    const vorher = feld.scrollTop;
+    feld.scrollTop += (code === 'Pad:LT' ? -1 : 1) * menueScrollschritt(feld.clientHeight, true);
+    // Ein nach oben oder unten verschwundener Knopf darf nicht unbemerkt aktiv bleiben.
+    if (feld.scrollTop !== vorher) {
+      dialog.setAttribute('tabindex', '-1');
+      dialog.focus({ preventScroll: true });
+    }
+  }
+  return true;
 }

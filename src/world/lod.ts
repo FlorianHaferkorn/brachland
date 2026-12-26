@@ -171,6 +171,7 @@ const METER_JE_GRAD = 111_320;
  */
 export function baueHoehenfeld(
   welt: Weltdaten, mikroStaerke = 1.1, terrassen: readonly Terrasse[] = TERRASSEN, nahhoehen?: Nahhoehen, mitWiesenrelief = true,
+  /** Die Wehrprobe spielt beide Wasserstände im selben Prozess. */ flutAn = FLUT_AN,
 ): HoehenFeld {
   const [sued, west, nord, ost] = welt.bbox;
   const n = welt.aufloesung;
@@ -352,7 +353,7 @@ export function baueHoehenfeld(
   }
   if (STAUBECKEN_AN && feld.wehrbett) {
     const bett = feld.wehrbett, tiefe = feld.wasserTiefe, nass = feld.nass, flut = (oental.flutlinie - welt.hoeheMin) * MASSSTAB.ueberhoehung / MASSSTAB.stauchung;
-    const becken = feld.staubecken = { ...baueStaubecken({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross), ...(FLUT_AN && beckenplan.flut) } as unknown as Beckenplan, FLUT_AN ? beckenplan.flut.spiegel : flut, feld.hoehe, bett.profil, tiefe), ohne: { ...feld } };
+    const becken = feld.staubecken = { ...baueStaubecken({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross), ...(flutAn && beckenplan.flut) } as unknown as Beckenplan, flutAn ? beckenplan.flut.spiegel : flut, feld.hoehe, bett.profil, tiefe), ohne: { ...feld } };
     feld.hoehe = becken.hoehe;
     feld.wehrbett = { ...bett, profil: becken.profil, umfasst: (x, z, r) => becken.umfasst(x, z, r) || bett.umfasst(x, z, r) };
     feld.wasserTiefe = (x, z) => {
@@ -366,7 +367,7 @@ export function baueHoehenfeld(
       if (!p) return nass(x, z);
       const saum = 1 - glaetten(Math.min(1, Math.max(0, p.rand) / 1.32));
       // D1367: Die Flut steht auf der Wiese, nicht im Kiesbett. Der nasse Boden wird nur feucht dunkel; Schlamm und Schmutzlinie zeichnet `nebel.ts`.
-      return FLUT_AN ? Math.max(nass(x, z), .22 * p.einfluss * saum) : (1 - p.einfluss) * nass(x, z) + p.einfluss * saum;
+      return flutAn ? Math.max(nass(x, z), .22 * p.einfluss * saum) : (1 - p.einfluss) * nass(x, z) + p.einfluss * saum;
     };
   }
   if (WELTLOOK_AN && (typeof location==='undefined'||new URLSearchParams(location.search).get('bachbett')!=='0')) {
@@ -545,11 +546,41 @@ function aufNetz(
  */
 const SCHUERZE_BIS_LOD = 3;
 
+/**
+ * Zwischen zwei Dreieckskanten ist die Geländehöhe auf einer geraden Wand linear.
+ * Es genügen daher die Enden und die Schnitte mit X-, Z- und Nebendiagonalen
+ * (X + Z). Auch das feinere Relief teilt diese Dreiecke ganzzahlig.
+ */
+function tiefsteWand(feld: HoehenFeld, ax: number, az: number, bx: number, bz: number, hub = 0) {
+  const dx = bx - ax, dz = bz - az, x = ax + feld.breiteMeter / 2, z = az + feld.tiefeMeter / 2;
+  const mx = ax + dx / 2, mz = az + dz / 2, radius = Math.hypot(dx, dz) / 2 + LOD_STUFEN[0].schritt;
+  const teilung = feld.feinrelief?.umfasst(mx, mz, radius) ? RELIEF_TEILE
+    : feld.feldwegrelief?.umfasst(mx, mz, radius) || feld.wehrbett?.umfasst(mx, mz, radius)
+      || feld.bachbett?.umfasst(mx, mz, radius) ? FELDWEG_TEILE : 1;
+  let min = Infinity;
+  for (let lod = 0; lod <= SCHUERZE_BIS_LOD; lod++) {
+    const schritt = LOD_STUFEN[lod].schritt, raster = lod ? schritt : schritt / teilung;
+    const pruefe = (t: number) => {
+      // Bei geneigtem Fundament den Höhenversatz der Unterkante abziehen.
+      min = Math.min(min, hoeheAufFlaeche(feld, ax + t * dx, az + t * dz, schritt) - t * hub);
+    };
+    const schneide = (a: number, d: number) => {
+      const bis = Math.max(a, a + d);
+      for (let k = Math.floor(Math.min(a, a + d) / raster) + 1; k * raster < bis; k++) pruefe((k * raster - a) / d);
+    };
+    pruefe(0); pruefe(1);
+    schneide(x, dx); schneide(z, dz); schneide(x + z, dx + dz);
+  }
+  return min;
+}
+
 export function aufsatzboden(feld: HoehenFeld, spiegel = false): Aufsatzboden {
   return {
     breiteMeter: feld.breiteMeter,
     tiefeMeter: feld.tiefeMeter,
     hausplatz: feld.hausplanum?.platz,
+    oberflaeche: (x, z) => hoeheAufFlaeche(feld, x, z),
+    tiefsteWand: (ax, az, bx, bz, hub) => tiefsteWand(feld, ax, az, bx, bz, hub),
     hoeheAn: spiegel
       ? (x, z) => feld.hoehe(x, z) + feld.wasserTiefe(x, z)
       : (x, z) => feld.hoehe(x, z),

@@ -8,16 +8,20 @@
  * Der AudioContext wird ohne Ton im Leerlauf vorbereitet. Der Klanggraph und
  * `resume()` entstehen erst bei einer expliziten Eingabe (Autoplay-Regel).
  */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { FELS_BILDTAKT_AN, HOF_BILDRUHE_AN } from '../world/echt.js';
 
 import { einstellungen } from '../spiel/einstellungen.js';
 import { audiogeraet } from './audiogeraet.js';
+import { schalllaufzeit, schallpegel } from './klanglage.js';
 import { meldeUntertitel } from './untertitel.js';
 
 const VOLL = 8, STILL = 45;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let schallweg: DelayNode | null = null;
+let letzteLaufzeit: number | undefined;
 let knisterPegel: GainNode | null = null;
 let murmelPegel: GainNode | null = null;
 let rauschen: AudioBuffer | null = null;
@@ -39,15 +43,20 @@ function starte(): void {
   if (!bereiteVor() || !ctx) return;
   const quellen: AudioScheduledSourceNode[] = [];
   try {
-    master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = 0;
+    if (PHYSIK_AKTIV) {
+      schallweg = ctx.createDelay(1);
+      schallweg.connect(master);
+    }
+    master.connect(ctx.destination);
     rauschen = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = rauschen.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
-    knisterPegel = ctx.createGain(); knisterPegel.gain.value = 0.9; knisterPegel.connect(master);
+    knisterPegel = ctx.createGain(); knisterPegel.gain.value = 0.9; knisterPegel.connect(schallweg ?? master);
 
     // Murmeln: Dauerrauschen → zwei Formanten → langsam modulierter Pegel.
-    murmelPegel = ctx.createGain(); murmelPegel.gain.value = 0.0; murmelPegel.connect(master);
+    murmelPegel = ctx.createGain(); murmelPegel.gain.value = 0.0; murmelPegel.connect(schallweg ?? master);
     const quelle = ctx.createBufferSource(); quelle.buffer = rauschen; quelle.loop = true;
     for (const [f, q] of [[520, 6], [1450, 8]] as const) {
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
@@ -60,6 +69,7 @@ function starte(): void {
   } catch {
     // Ein partieller Graph bleibt stumm und wird bei der naechsten Geste neu versucht.
     for (const quelle of quellen) { try { quelle.stop(); } catch { /* Bereits beendet. */ } quelle.disconnect(); }
+    schallweg?.disconnect(); schallweg = null;
     master?.disconnect(); knisterPegel?.disconnect(); murmelPegel?.disconnect();
     master = null; knisterPegel = null; murmelPegel = null; rauschen = null;
   }
@@ -129,7 +139,15 @@ export function lagerTon(abstand: number, nacht: boolean): void {
   const t = ctx.currentTime;
   const nah = Math.max(0, Math.min(1, (STILL - abstand) / (STILL - VOLL)));
   if (nah > 0.3) meldeUntertitel(nacht ? 'Stimmen und Feuerknistern' : 'Ein Feuer knistert', 60);
-  const ziel = nah * nah * (nacht ? 0.35 : 0.12);
+  // Pegel als Schalldruck. In den letzten 8 m sanft bis zur bisherigen Hörgrenze ausblenden.
+  const faktor = PHYSIK_AKTIV ? schallpegel(abstand, VOLL) * Math.max(0, Math.min(1, (STILL - abstand) / VOLL)) : nah * nah;
+  if (schallweg) {
+    const laufzeit = schalllaufzeit(Math.min(STILL, abstand));
+    if (letzteLaufzeit === undefined) schallweg.delayTime.value = laufzeit;
+    else if (laufzeit !== letzteLaufzeit) schallweg.delayTime.setTargetAtTime(laufzeit, t, .02);
+    letzteLaufzeit = laufzeit;
+  }
+  const ziel = faktor * (nacht ? 0.35 : 0.12);
   if (ziel !== entfernung) {
     entfernung = ziel;
     master.gain.setTargetAtTime(ziel * gesamt, t, gesamt === 0 ? .02 : .3);

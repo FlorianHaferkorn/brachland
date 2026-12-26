@@ -3,6 +3,7 @@
  * Tageszeit folgen die Pegel der Schichten (`umwelt.ts` spielt sie). Das Spiel hat kein Wetter; „Wetter"
  * ist hier der Wind, der mit offener Lage und Nebelzeit (Morgen, Nacht) wechselt.
  */
+import { PHYSIK } from '../engine/physik.js';
 import type { Biom } from '../world/osm.js';
 
 export interface Klanglage {
@@ -98,3 +99,9 @@ export function klangbeschreibung(l: Klanglage): string | undefined {
   if (l.wind > 0.65) return 'Wind fegt über das offene Land';
   return undefined;
 }
+
+/** Laufzeit des Direktschalls in Sekunden. */
+export const schalllaufzeit = (abstandM: number) => Math.max(0, abstandM) / PHYSIK.schalltempo;
+
+/** Freifeld, WebAudio-Gain = relative Druckamplitude. Im Nahfeld auf Bezugspegel begrenzt. */
+export const schallpegel = (abstandM: number, bezugM: number) => bezugM / Math.max(bezugM, abstandM);

@@ -1,6 +1,9 @@
 /** Netze der Bergwiese (D1461): Rispengras, umgelegtes Altgras und fünf Wiesenblumen in natürlichem Maß. `quer` trägt Richtung und halbe Breite des Halms, damit er als Band zum Blick steht und fern einen Bildpunkt breit bleibt. */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { WIND_GLSL, mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
-import type { Wiesenart } from './bergwiese.js';
+import { mitKameralaub } from './kameralaub.js';
+import { WINDRICHTUNG, type Wiesenart } from './bergwiese.js';
 import { mal, ton, type P3, type Ton } from './netzbau.js';
 import { mulberry } from './wandschaden.js';
 
@@ -75,13 +78,14 @@ export function wiesennetz(art: Wiesenart, saat: number, leicht: boolean): THREE
 export function wiesenmaterial(zeit: { value: number }, fluss = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
+    mitWindfeld(s);
     s.uniforms.uZeit = zeit;
     const auslauf = fluss ? '\nattribute float auslauf;' : '';
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 quer;\nuniform float uZeit;' + auslauf).replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
 #ifdef USE_INSTANCING
   vec3 fuss = instanceMatrix[3].xyz; float mass2 = dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz);
-  float boe = .5 + .5 * sin(dot(fuss.xz, vec2(.8, .6) * .34) - uZeit * 1.4);
-  vec3 weht = vec3(.8, 0., .6) * (.02 + .20 * boe) * position.y * position.y * 1.6 + vec3(0., 0., .006) * sin(uZeit * 5. + fuss.x * 3.) * position.y;
+  ${PHYSIK_AKTIV ? `vec3 weht = vec3(${WIND_GLSL}.x, 0., ${WIND_GLSL}.y) * .22 * windlast(fuss.xz) * position.y * position.y * 1.6;` : `float boe = .5 + .5 * sin(dot(fuss.xz, vec2(${WINDRICHTUNG[0]}, ${WINDRICHTUNG[1]}) * .34) - uZeit * 1.4);
+  vec3 weht = vec3(${WINDRICHTUNG[0]}, 0., ${WINDRICHTUNG[1]}) * (.02 + .20 * boe) * position.y * position.y * 1.6 + vec3(0., 0., .006) * sin(uZeit * 5. + fuss.x * 3.) * position.y;`}
   transformed += vec3(dot(weht, instanceMatrix[0].xyz), 0., dot(weht, instanceMatrix[2].xyz)) / mass2;
   if (quer.w != 0.) {
     vec3 blick = cameraPosition - (instanceMatrix * vec4(transformed, 1.)).xyz;
@@ -97,6 +101,8 @@ ${fluss ? '  transformed *= auslauf;\n' : ''}#endif`);
     reflectedLight.directDiffuse *= 1. + .8 * gegen * gegen;
   #endif`);
   };
-  m.customProgramCacheKey = () => fluss ? 'bergwiese-1536' : 'bergwiese-1461'; return m;
+  m.customProgramCacheKey = () => fluss ? 'bergwiese-1536' : 'bergwiese-1461';
+  mitKameralaub(m);
+  return m;
 }
 

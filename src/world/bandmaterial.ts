@@ -13,6 +13,9 @@
  * - `uv.y` ist die Strecke in Metern flussabwärts. Daraus laufen die Wellen.
  */
 import { FELDWEG_FERNE_GLSL, FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
+import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
+import { wellenfrequenz } from '../engine/wasserphysik.js';
+import { WIND_GLSL, WIND_FUNKTIONEN, WINDZEIT } from './windfeld.js';
 import { FLUTPEGEL } from './flutpegel.js';
 import { BERGWIESE_AN, FLUT_AN, WEGSAUM_AN, BACHPLATZ_AN, STAUBECKEN_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
 import STAUWEHR_STROEMUNG from '../../content/stauwehr-stroemung.json';
@@ -137,7 +140,27 @@ vec3 felswasser(vec3 welt, vec4 block, vec3 lauf, float uhr) {
  * D1367: Hochwasser zieht. Die Kräuselung wandert als Ganzes mit dem Strom: Hätte jeder Ort seine eigene Drift, zerrisse das Muster mit der Zeit.
  * Dazwischen liegen glatte Quellkuppen und lange Fäden.
  */
-const FLUTZUG = 'vec2(.17,-.075)';
+const FLUTZUG = PHYSIK_AKTIV
+  ? `vec2(${PHYSIK.flutOst.toFixed(6)},-${PHYSIK.flutNord.toFixed(6)})`
+  : 'vec2(.17,-.075)';
+
+/** Mit dem Strom laufende Wellen und Schaum. Bei örtlich wechselndem Tempo
+ * würde ein unbeschränkt wachsender Zeitversatz die Oberfläche zerreißen.
+ * Zwei überblendete Phasen begrenzen die Verformung auf eine Sekunde. */
+const WASSERPHYSIK_GLSL = /* glsl */ `
+vec3 wasserVersatz(float zeit, float tempo) {
+  float t = fract(zeit);
+  return vec3(t * tempo, fract(t + .5) * tempo, smoothstep(0.,1.,abs(2.*t-1.)));
+}
+float wasserWelle(float phase, float k, vec3 zug) {
+  return mix(cos(phase-k*zug.x),cos(phase-k*zug.y),zug.z);
+}
+float wasserMuster(vec2 ort, vec2 tempo, float zeit) {
+  vec3 zug = wasserVersatz(zeit,1.);
+  return mix(bandRauschen(ort-tempo*zug.x),bandRauschen(ort-tempo*zug.y),zug.z);
+}
+`;
+const omega = (k: number, alt: string) => PHYSIK_AKTIV ? wellenfrequenz(k).toFixed(6) : alt;
 /** D1367: `bandHash` wiederholt sich alle 50 Gitterpunkte; im feinen Schaum stand das als Kachelmuster auf dem Wasser. */
 const FLUTRAUSCHEN = `float flutHash(vec2 p) { vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float flutRauschen(vec2 p) { p = mat2(.79,.613,-.613,.79)*p; vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -157,7 +180,7 @@ const FLUTWELLEN = `
 const GEWAESSER_WELLEN = /* glsl */ `
   vec2 wp = vWasserPos.xz;
   float pixel = max(length(dFdx(wp)),length(dFdy(wp)));
-  vec2 wind = vec2(.8944,.4472), querwind = vec2(-wind.y,wind.x);
+  vec2 wind = ${PHYSIK_AKTIV ? WIND_GLSL : 'vec2(.8944,.4472)'}, querwind = vec2(-wind.y,wind.x);
   float paket = bandRauschen(wp * .16 - wind * zeit * .055);
   float gross = 1.0-smoothstep(.15,.43,pixel);
   float fein = 1.0-smoothstep(.025,.095,pixel);
@@ -174,8 +197,10 @@ const GEWAESSER_WELLEN = /* glsl */ `
     // Station in Spielmetern. Gleichbleibende Zeitphase hält die Oberfläche
     // an jedem Segmentende zusammen, auch wenn dort das Gefälle wechselt.
     float querlauf = dot(wp,querwind)*.28;
-    float w = cos(vBand.y*4.4 + querlauf + paket*4.3 - zeit*2.7);
-    float k = cos(vBand.y*15.3 - querlauf*2.1 + paket*5.7 - zeit*9.4);
+    ${PHYSIK_AKTIV ? `vec3 versatz = wasserVersatz(zeit,tempoWasser);
+    float w = wasserWelle(vBand.y*4.4 + querlauf + paket*4.3 - zeit*${omega(4.4,'2.7')},4.4,versatz);
+    float k = wasserWelle(vBand.y*15.3 - querlauf*2.1 + paket*5.7 - zeit*${omega(15.3,'9.4')},15.3,versatz);` : `float w = cos(vBand.y*4.4 + querlauf + paket*4.3 - zeit*2.7);
+    float k = cos(vBand.y*15.3 - querlauf*2.1 + paket*5.7 - zeit*9.4);`}
     neigung = strom * rinne * (w*(.024+.060*riffle)*gross + k*.055*riffle*fein)
       + quer * sin(vBand.y*2.7 + vBand.x*3.4 - zeit*1.6)*.024*riffle*gross;
     neigung *= clamp(tempoWasser*1.7,.32,1.5);${BACHPLATZ_AN ? `
@@ -202,10 +227,10 @@ const GEWAESSER_WELLEN = /* glsl */ `
     float windfeld = smoothstep(.27,.75,paket)*(.25+.75*smoothstep(.03,.93,ufer));
     float l = dot(wp,wind), q = dot(wp,querwind);
     float bogen = sin(q*1.63 + l*.32 - zeit*.34);
-    neigung = wind * (cos(l*6.8 + bogen*1.85 - zeit*2.9)*.055*gross
-      + cos(l*19.0 - q*.74 + bogen*2.6 - zeit*6.5)*.032*fein)
-      + querwind * cos(q*3.1 + l*.93 + paket*2.8 - zeit*1.2)*.018*gross;
-    neigung *= .12+.88*windfeld;
+    neigung = wind * (cos(l*6.8 + bogen*1.85 - zeit*${omega(6.8,'2.9')})*.055*gross
+      + cos(l*19.0 - q*.74 + bogen*2.6 - zeit*${omega(Math.hypot(19,.74),'6.5')})*.032*fein)
+      + querwind * cos(q*3.1 + l*.93 + paket*2.8 - zeit*${omega(Math.hypot(3.1,.93),'1.2')})*.018*gross;
+    neigung *= .12+.88*windfeld;${PHYSIK_AKTIV ? ' neigung *= windlast(wp);' : ''}
   }
   vec3 wellenNormale = vec3(neigung.x,0.0,neigung.y);
 `;
@@ -322,6 +347,7 @@ export function baueWasserMaterial(
   const WELLE_X = form === 'weiher' ? '(vWasserPos.z * 0.8 - vWasserPos.x * 0.3)' : 'vBand.x';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.zeit = zeit;
+    if (PHYSIK_AKTIV && standort) shader.uniforms.uWindzeit = WINDZEIT;
     if (FLUT_AN) { shader.uniforms.flutPegel = { value: FLUTPEGEL }; shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  vFlut.z = 0.;\n#endif'); }
     // Fallendes Wasser läuft schneller. Derselbe Shader, ein anderer Faktor.
     shader.uniforms.uTempo = { value: fallend ? 4.5 : 1 };
@@ -348,7 +374,7 @@ export function baueWasserMaterial(
         + (stromschnelle ? '\n vFallsaum = fallsaum;' : ''));
 
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + (FLUT_AN ? FLUTRAUSCHEN : '') + 'uniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'centroid varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (felsaufrufe ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
+      .replace('#include <common>', '#include <common>\n' + (FLUT_AN ? FLUTRAUSCHEN : '') + 'uniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'centroid varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (PHYSIK_AKTIV && standort ? WIND_FUNKTIONEN + WASSERPHYSIK_GLSL : '') + (felsaufrufe ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
 uniform samplerCube uWehrReflex;
 uniform vec3 uWehrMitte;
 uniform float uWehrBereit;
@@ -414,14 +440,14 @@ float wehrAnteil(vec3 p) {
     diffuseColor.rgb = mix(vec3(.069,.065,.044),vec3(.014,.045,.041),smoothstep(.07,.82,dicke));
     ${STAUBECKEN_AN ? `// D1314: Aufgewühlter Schluff streut graugrün zurück, der Grund verschwindet nach gut einem halben Meter. In Schlieren zieht klareres Wasser durch.
     ${FLUT_AN ? '// D1368: Läuft das Wasser wieder, setzt sich der Schlamm: dunkler, klarer, nicht mehr lehmgelb.\n    float flutKlar = smoothstep(.3,1.,flutPegel[1]/2.9); trueb *= 1.-.12*flutKlar;' : ''}
-    trueb *= .78 + .44 * bandRauschen(vWasserPos.xz * .55 + gewaesser.xy * zeit * .3);
+    trueb *= .78 + .44 * ${PHYSIK_AKTIV ? 'wasserMuster(vWasserPos.xz*.55,gewaesser.xy*.55,zeit)' : 'bandRauschen(vWasserPos.xz * .55 + gewaesser.xy * zeit * .3)'};
     diffuseColor.rgb = mix(diffuseColor.rgb,${FLUT_AN ? 'mix(mix(vec3(.060,.046,.027),vec3(.034,.027,.017),smoothstep(.2,1.8,dicke)),mix(vec3(.036,.031,.021),vec3(.022,.021,.014),smoothstep(.1,.9,dicke)),flutKlar)' : 'vec3(.078,.098,.084)'},clamp(trueb,0.,1.)*smoothstep(.0,.26,dicke));` : ''}
   }
   diffuseColor.rgb *= mix(vec3(1.0),vec3(1.65,.83,.50),gewaesser.w);
   // Huminsäuren tönen den unteren Durchblick. Am flachen Rand scheint der Torf durch.
   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.043,.026,.014),torfgraben);` : `float dicke = mix(${wehrUfer ? '0.035' : '0.08'}, ${GEWAESSER_ECHT ? (form === 'band' ? (wehrUfer ? '1.18' : '1.6') : '3.0') : '0.8'}, smoothstep(${wehrUfer ? '0.18, 0.84' : GEWAESSER_ECHT ? '0.0, 0.6' : '0.0, 0.75'}, ufer)); `}
   ${stromschnelle ? `// Luft dringt in Strähnen zwischen den schnellen Rinnen ein. Der Grund bleibt dazwischen sichtbar.
-  float wirbel = bandRauschen(vec2(vBand.x*3.1 + vWasserPos.x*.09, vBand.y*.74 - zeit*.98));
+  float wirbel = ${PHYSIK_AKTIV ? 'wasserMuster(vec2(vBand.x*3.1 + vWasserPos.x*.09, vBand.y*.74),vec2(0.,tempoWasser*.74),zeit)' : 'bandRauschen(vec2(vBand.x*3.1 + vWasserPos.x*.09, vBand.y*.74 - zeit*.98))'};
   float schaum = smoothstep(.51,.81,wirbel) * smoothstep(.08,.58,ufer) * smoothstep(0.0,1.0,vFallsaum);
   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.39,.43,.42),schaum*.63);` : ''}
   diffuseColor.a *= smoothstep(0.0, 0.28, ufer);
@@ -571,7 +597,7 @@ ${BACHPLATZ_AN ? `    // D1081: Am Bachplatz liegt der Bach frei unter dem Himme
         'material.diffuseColor = mix(material.diffuseColor, vec3(.48,.54,.49), nachlauf.z);\n#include <lights_fragment_begin>');
     }
   };
-  material.customProgramCacheKey = () => `${standort ? 'standort-' : ''}brachland-wasser-v9${wehrFall ? '-wehrfall' : ''}${wehrUfer ? '-wehrufer' : ''}${felsaufrufe ? '-felsnachlauf' : ''}${GEWAESSER_ECHT ? '-gewaesser' : ''}${WELLEN_ECHT ? '-wellen' : ''}-${form}-${fallend ? 'fall' : physikalisch ? 'physikalisch' : 'lauf'}${probe && !fallend ? '-wehrprobe-v1' : ''}${BACH_ECHT && !fallend ? '-bach' : ''}`;
+  material.customProgramCacheKey = () => `${standort ? 'standort-' : ''}brachland-wasser-v9${PHYSIK_AKTIV ? '-physik' : ''}${wehrFall ? '-wehrfall' : ''}${wehrUfer ? '-wehrufer' : ''}${felsaufrufe ? '-felsnachlauf' : ''}${GEWAESSER_ECHT ? '-gewaesser' : ''}${WELLEN_ECHT ? '-wellen' : ''}-${form}-${fallend ? 'fall' : physikalisch ? 'physikalisch' : 'lauf'}${probe && !fallend ? '-wehrprobe-v1' : ''}${BACH_ECHT && !fallend ? '-bach' : ''}`;
   return material;
 }
 

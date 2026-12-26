@@ -154,6 +154,8 @@ export interface KampfWerte {
   halbLaenge?: number;
   /** D794: Sein Körper hält stand — Spielerin und er stehen aneinander an, statt ineinanderzulaufen. */
   koerperfest?: boolean;
+  /** D1516: Der eigene Körper kann das Erreichen der Haltelinie verhindern. */
+  kontaktAngriff?: boolean;
   /**
    * Wie lange ein Treffer den Kämpfer aus seiner Handlung reisst (D170). 0 heisst: Er schlägt
    * durch — Gegner brechen nur über die Haltung. Die Spielerin zuckt, und ein Treffer im Vorlauf
@@ -1115,7 +1117,11 @@ export function denkeGegner(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schi
   // Mit Spiel von 1 cm: Ohne sie rückte der Gegner im Spiel unendlich weiter um 1e-16 m
   // an und schlug nie zu — der letzte Schritt landet nur bei achsparallelen Zahlen exakt auf
   // `halt`. Das Tor hatte nur achsparallel geprüft; gefunden erst im Bild (D166).
-  if (d - s.werte.radius > halt + 0.01) {
+  // D1516: Beim Myzelmolch liegt die Haltelinie innerhalb der festen Körper.
+  // Nur bei Kontakt und innerhalb der unveränderten Schlagreichweite darf er schon hier ausholen.
+  const amRand = g.werte.kontaktAngriff && g.werte.koerperfest && d - s.werte.radius <= g.werte.schlag.reichweite
+    && randAbstand(s, g) <= s.werte.radius + 1e-6;
+  if (d - s.werte.radius > halt + 0.01 && !amRand) {
     const schrittweite = Math.min((g.werte.tempo ?? GEGNER_KI.tempo) * dt, d - s.werte.radius - halt);
     geheUm(g, (dx / d) * schrittweite, (dz / d) * schrittweite, schiebe);
   } else if (Math.abs(winkelDiff(g.blick, ziel)) < GEGNER_KI.zielt) {

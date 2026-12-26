@@ -6,12 +6,14 @@ import { GRASFLUSS_AN, ZEICHENFOLGE } from '../world/echt.js';
 import { SPIELPAUSE } from './spielbild.js';
 import { bestandsanteil, WIESE_NAH, WIESE_WEIT, WIESENARTEN, SAMMELWEG, sammleWiese, strohmass, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
 import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
+import { BEWEGUNG } from '../spieler/tempo.js';
+import type { Grasbestand } from '../spiel/schleichen.js';
 import type { Krautstandort } from '../world/hofkraut.js';
 
-const PLATZ = { nah: 320, fern: 1100 } as const;
+const EINSATZ = .015, PLATZ = { nah: 320, fern: 1100 } as const;
 const WIND = Math.atan2(-WINDRICHTUNG[1], WINDRICHTUNG[0]);
 
-export function Bergwiese({ ort, ziel }: { ort: Krautstandort; ziel: React.RefObject<THREE.Object3D | null> }) {
+export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krautstandort; ziel: React.RefObject<THREE.Object3D | null> }) {
   const bau = useMemo(() => {
     const zeit = { value: 0 }, gruppe = new THREE.Group(), stoff = wiesenmaterial(zeit, GRASFLUSS_AN); gruppe.name = 'Bergwiese';
     const netze = (['nah', 'fern'] as const).map(stufe => WIESENARTEN.map((art, i) => {
@@ -24,8 +26,18 @@ export function Bergwiese({ ort, ziel }: { ort: Krautstandort; ziel: React.RefOb
     return { zeit, gruppe, netze, alle: netze.flat(), entsorge: () => { stoff.dispose(); for (const n of netze.flat()) { n.geometry.dispose(); n.dispose(); } } };
   }, []);
   useEffect(() => bau.entsorge, [bau]);
+  const spitzen = useMemo(() => gras && bau.netze[0].map((n, i) => {
+    if (WIESENARTEN[i] !== 'rispe' && WIESENARTEN[i] !== 'altgras') return 0;
+    n.geometry.computeBoundingBox();
+    return n.geometry.boundingBox!.max.y;
+  }), [gras, bau]);
   const zellen = useMemo(() => new Map<number, Wiesenpflanze | null>(), [ort]);
   const lauf = useRef({ x: Infinity, z: Infinity, ort: null as Krautstandort | null, pflanzen: [] as Wiesenpflanze[] });
+  useEffect(() => {
+    if (!gras) return;
+    const l = lauf.current;
+    return () => { gras.leere(); l.ort = null; };
+  }, [gras]);
   const h = useMemo(() => ({ sicht: new THREE.Frustum(), pv: new THREE.Matrix4(), kugel: new THREE.Sphere(new THREE.Vector3(), .9), m: new THREE.Matrix4() }), []);
   useFrame(({ camera }, dt) => {
     if (!SPIELPAUSE.an) bau.zeit.value += dt;
@@ -33,6 +45,13 @@ export function Bergwiese({ ort, ziel }: { ort: Krautstandort; ziel: React.RefOb
     if (l.ort !== ort || Math.hypot(l.x - mitte.x, l.z - mitte.z) >= SAMMELWEG) {
       const pflanzen = sammleWiese(mitte.x, mitte.z, ort, zellen, GRASFLUSS_AN);
       l.x = mitte.x; l.z = mitte.z; l.ort = ort; l.pflanzen = pflanzen;
+      if (gras && spitzen) {
+        gras.leere();
+        for (const p of l.pflanzen) {
+          if (spitzen[p.art] && Math.hypot(p.x - l.x, p.z - l.z) <= SAMMELWEG + BEWEGUNG.schleichen.halmAbstand)
+            gras.setze(p.x, p.y, p.z, spitzen[p.art] * p.mass - EINSATZ);
+        }
+      }
     }
     camera.updateMatrixWorld(); h.sicht.setFromProjectionMatrix(h.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const n of bau.alle) n.count = 0;
@@ -55,7 +74,7 @@ export function Bergwiese({ ort, ziel }: { ort: Krautstandort; ziel: React.RefOb
       const n = bau.netze[kamera < WIESE_NAH ? 0 : 1][p.art];
       if (n.count >= n.instanceMatrix.count) continue;
       const g = p.mass * (1 - THREE.MathUtils.smoothstep(weit, WIESE_WEIT * .72, WIESE_WEIT)); if (g < .05) continue;
-      h.m.makeRotationY(WIND + p.dreh).scale(SKALA.setScalar(g)).setPosition(p.x, p.y - .015, p.z); n.setMatrixAt(n.count++, h.m);
+      h.m.makeRotationY(WIND + p.dreh).scale(SKALA.setScalar(g)).setPosition(p.x, p.y - EINSATZ, p.z); n.setMatrixAt(n.count++, h.m);
     }
     for (const n of bau.alle) {
       n.visible = n.count > 0;

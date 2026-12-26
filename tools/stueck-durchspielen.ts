@@ -26,9 +26,12 @@ import { MULDE_ANFANG, muldenschritt, stueckausgang, wolfUnterwegs } from '../sr
 const lies = (pfad: string) => JSON.parse(readFileSync(new URL('../' + pfad, import.meta.url), 'utf8'));
 const S = Stueck.parse(lies('content/stueck/der-eimer.json')), MAGD = Gespraech.parse(lies('content/gespraeche/magd.json'));
 const WER = S.auftrag.geber, EIMER = S.eimer!, FUND = 'eimer-am-becken';
-/** Ihr zweiter Auftrag: nur ohne das Stück im Bestand (`inhalte.ts`), im Gespräch mit `?bewohner=1`. */
+/** Die Magd bietet das Saatgut auch nach der Bitte um Wasser an (D1501). */
 const SAAT = Auftrag.parse(lies('content/auftraege/nach-vorher-schmecken.json'));
-const BITTE = new Set(['bitte', 'bitte-wieder', 'zusage', 'saat', 'saat-wieder', 'saat-ja']);
+const BITTE = new Map([
+  ['bitte', S.auftrag], ['bitte-wieder', S.auftrag], ['zusage', S.auftrag],
+  ['saat', SAAT], ['saat-wieder', SAAT], ['saat-ja', SAAT],
+]);
 
 export interface Stuecklauf {
   stand: Spielstand;
@@ -65,7 +68,8 @@ export function spieleStueck(saat: number, { zuege = 30, stueck = true, von, ...
   const AUFTRAG = stueck ? S.auftrag : SAAT, fund = stueck ? FUND : 'saatkammer';
   const w = zufall(saat), waehle = <T>(l: readonly T[]): T => l[Math.floor(w() * l.length)];
   const lauf: Stuecklauf = { stand: { ...structuredClone(von ?? LEERER_STAND), region: S.region }, weg: [], fehler: [], beendet: false, gewartet: false, knoten: new Set() };
-  let mulde = MULDE_ANFANG, oben = false, folgt = false, tag = .3, uhr = 1, gezahlt = 0, tut: Augenblick['tut'] = 'stehen';
+  let mulde = MULDE_ANFANG, oben = false, folgt = false, tag = .3, uhr = 1, tut: Augenblick['tut'] = 'stehen';
+  const gezahlt = new Set<string>();
   const aendere = (neu: Partial<Spielstand>) => { lauf.stand = { ...lauf.stand, ...neu }; };
   const fehler = (text: string) => { lauf.fehler.push(`${text} nach: ${lauf.weg.join(' → ')}`); };
   const zustand = () => lauf.stand.auftraege[AUFTRAG.id];
@@ -86,7 +90,8 @@ export function spieleStueck(saat: number, { zuege = 30, stueck = true, von, ...
       wolfUnterwegs: stueck && wolfUnterwegs(S, s, mulde.wolfDa),
       welt: { fragmente: s.fragmente, regenten: s.regenten, geheilt: s.geheilt, auftraege: s.auftraege, besiegt: s.besiegt,
         gereinigt: s.gereinigt, begegnungen: s.begegnungen ?? [] },
-      auftrag: a => (a === AUFTRAG.id ? lage(AUFTRAG, s.auftraege, taten) : 'gesperrt'),
+      auftrag: a => a === SAAT.id ? lage(SAAT, s.auftraege, taten)
+        : stueck && a === S.auftrag.id ? lage(S.auftrag, s.auftraege, taten) : 'gesperrt',
       gedaechtnis: vonBewohner(s.bewohner, WER), andere: x => vonBewohner(lauf.stand.bewohner, x),
       tag, jetztMs: uhr * 60_000, waffe, ...(nachts() ? { tut: 'drinnen', platz: 'schuppen' } : { tut, platz: 'bach' }),
     };
@@ -101,16 +106,22 @@ export function spieleStueck(saat: number, { zuege = 30, stueck = true, von, ...
       } else if (f.tat === 'annehmen') aendere((regeln.nimmAn ?? nimmAn)(lauf.stand, f.auftrag) ?? {});
       else if (f.tat === 'beenden') aendere({ auftraege: { ...lauf.stand.auftraege, [f.auftrag]: 'abgeholt' } });
       else {
-        const neu = zustand() === 'abgeholt' ? null : (regeln.holeAb ?? holeAb)(lauf.stand, AUFTRAG);
-        if (neu) { gezahlt++; aendere(neu); }
-        if (zustand() !== 'abgeholt') fehler('Die Magd nimmt an, der Auftrag bleibt offen');
+        const ziel = f.auftrag === SAAT.id ? SAAT : S.auftrag;
+        const neu = lauf.stand.auftraege[f.auftrag] === 'abgeholt' ? null : (regeln.holeAb ?? holeAb)(lauf.stand, ziel);
+        if (neu) {
+          if (gezahlt.has(ziel.id)) fehler(ziel.id + ' mehrfach ausgezahlt');
+          gezahlt.add(ziel.id);
+          aendere(neu);
+        }
+        if (lauf.stand.auftraege[f.auftrag] !== 'abgeholt') fehler('Die Magd nimmt an, der Auftrag bleibt offen');
       }
     }
     if (x.lauf) {
       lauf.knoten.add(x.lauf.knoten);
       lauf.weg.push('»' + x.lauf.knoten + '«');
-      if (stueck && BITTE.has(x.lauf.knoten) && stueckausgang(S, lauf.stand)) fehler('Sie bittet um etwas, das schon geschehen ist');
-      if (BITTE.has(x.lauf.knoten) && gezahlt) fehler('Sie bittet nach dem Abschluss noch einmal');
+      const bitte = BITTE.get(x.lauf.knoten);
+      if (bitte === S.auftrag && stueckausgang(S, lauf.stand)) fehler('Sie bittet um etwas, das schon geschehen ist');
+      if (bitte && gezahlt.has(bitte.id)) fehler('Sie bittet nach dem Abschluss noch einmal');
     }
     eimerhaken();
   };
@@ -175,7 +186,7 @@ export function spieleStueck(saat: number, { zuege = 30, stueck = true, von, ...
       if (zustand() === 'angenommen' || runde > 2) { geh(true); zug.lesen.tu(); wasser(); geh(false); }
       if (runde > 4) { tag = Math.floor(tag) + 1.26; lauf.gewartet = true; }
       folgt = false; takt(); uhr += 5; tag += .05;
-      rede(a => a.find(x => BITTE.has(x.nach)) ?? a.find(x => /hinstellen|tut keinem/i.test(x.text)) ?? a.find(x => x.nach !== ENDE) ?? a[0]);
+      rede(a => a.find(x => BITTE.get(x.nach) === AUFTRAG) ?? a.find(x => /hinstellen|tut keinem/i.test(x.text)) ?? a.find(x => x.nach !== ENDE) ?? a[0]);
       // Wer nachts klopft, wird auf den Morgen verwiesen und rastet.
       if (nachts()) tag = Math.floor(tag + .5) + .26;
     }
@@ -183,7 +194,6 @@ export function spieleStueck(saat: number, { zuege = 30, stueck = true, von, ...
   lauf.weg.push('| aufräumen'); raeumeAuf();
   lauf.beendet = zustand() === 'abgeholt';
   if (!lauf.beendet) fehler('Sackgasse');
-  if (gezahlt > 1) fehler(`${gezahlt}-mal ausgezahlt`);
   return lauf;
 }
 

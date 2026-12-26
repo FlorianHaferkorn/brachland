@@ -31,12 +31,17 @@ function inhaltshaken() {
   });
 }
 
+/** Nur die Daten, auch für renderfreie Durchläufe. Je Schalterkombination ein eigener Prozess. */
+export async function ladeSpielinhalte() {
+  const haken = inhaltshaken();
+  return import('../src/data/inhalte.js').finally(() => haken.deregister());
+}
+
 /** `schalter` hängt an der Adresse, etwa `kollaps=0`; ohne ihn gilt die Vorgabe des Spiels. */
 export async function ladeSpielwelt(id: string, schalter = '') {
   Object.defineProperty(globalThis, 'location', {
     value: new URL(`http://localhost/?region=${id}&weltlook=1${schalter && '&' + schalter}`), configurable: true });
-  const haken = inhaltshaken();
-  const { FASSADEN, ORTE, REGIONEN, nachMetern } = await import('../src/data/inhalte.js').finally(() => haken.deregister());
+  const { FASSADEN, ORTE, REGIONEN, nachMetern } = await ladeSpielinhalte();
   const { entpackeWelt, imPolygon } = await import('../src/world/osm.js');
   const { aufsatzboden, baueHoehenfeld, baueKachelraster } = await import('../src/world/lod.js');
   const { baueGebaeude } = await import('../src/world/terrain.js');
@@ -77,18 +82,17 @@ export async function ladeSpielwelt(id: string, schalter = '') {
   const fassaden = [...FASSADEN.values()].filter(f => f.region === 'oental');
   const nutzungen = WESTVERFALL_AN ? region.hausnutzung : undefined;
   const ersetzt = HOFBAU_AN ? ersetzteGebaeude(id) : new Set<number>();
-  /** Haus Nummer `i` wie in `hausKachel` der Szene; `null`, wo ein Hof-Modell steht. */
-  const baueHaus = (i: number) => {
-    if (ersetzt.has(i)) return null;
+  /** Wie hausKachel in der Szene, mit den Eckbereichen der einzelnen Häuser für die Pufferprüfung. */
+  const baueHauskachel = (indizes: number[], hausanfaenge?: number[]) => baueGebaeude(welt, boden, indizes.map(i => {
     const g = welt.gebaeude[i];
-    return baueGebaeude(welt, boden, [{ ...g, lod2: daecher ? daecher[i] ?? undefined : g.lod2,
-      fassade: fassaden.find(f => imPolygon(f.ort, g.punkte)) ?? null, hausnutzung: nutzungen?.find(n => imPolygon(n.ort, g.punkte)),
-    }], bewohnt, undefined, moor);
-  };
+    return { ...g, lod2: daecher ? daecher[i] ?? undefined : g.lod2,
+      fassade: fassaden.find(f => imPolygon(f.ort, g.punkte)) ?? null, hausnutzung: nutzungen?.find(n => imPolygon(n.ort, g.punkte)) };
+  }), bewohnt, undefined, moor, hausanfaenge);
+  const baueHaus = (i: number) => ersetzt.has(i) ? null : baueHauskachel([i]);
   const baender = () => zerlegeBaender(welt, feld, strassen && new Map(wegdaten.map(w => [w.osmWeg, w] as const)), bewohnt, moor, talwege);
   /** Grundrisse, auf denen Haus `i` wirklich steht: die Teilkörper aus LoD2, wo es sie gibt, sonst der Umriss aus OSM. */
   const umrisse = (i: number) => (MILBINGERMASSE_AN && daecher?.[i]?.koerper?.map(k => k.grundriss) || [welt.gebaeude[i].punkte])
     .map(ring => ring.map(ort => nachMetern([ort[0], ort[1]], welt.bbox)));
-  return { id, region, welt, feld, boden, bewohnt, ersetzt, baueHaus, umrisse, baender, kacheln: () => baueKachelraster(feld),
+  return { id, region, welt, feld, boden, bewohnt, ersetzt, baueHaus, baueHauskachel, umrisse, baender, kacheln: () => baueKachelraster(feld),
     nachWelt: (ort: readonly [number, number]) => nachMetern(ort as [number, number], welt.bbox) };
 }

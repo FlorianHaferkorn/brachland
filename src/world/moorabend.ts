@@ -10,6 +10,6 @@ export const MOORABEND = {
 } as const;
 /** Beleuchtungsstärke des Himmels auf waagerechtem Boden in Spieleinheiten. */
 export const himmelslicht = (): number => { const c = MOORABEND.himmel; return (.2126 * c.r + .7152 * c.g + .0722 * c.b) * MOORABEND.hemisphaere; };
-/** Lichtstärke der Laterne in Spieleinheiten: 10 cd stehen zu 1 lx Himmel wie `laternenstaerke` zu `himmelslicht`. */
+/** Lichtstärke der Laterne in Spieleinheiten: 10 cd stehen zu 0,35 lx Himmel wie `laternenstaerke` zu `himmelslicht`. */
 export const laternenstaerke = (): number => LATERNE.candela / LATERNE.himmelLux * himmelslicht();
 export const LATERNENFARBE = new THREE.Color(1, .42, .10);

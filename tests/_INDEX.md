@@ -138,6 +138,9 @@ owns: *.test.ts
 | `peilung.test.ts` | 11 Tests. Anlass war ein **Vorzeichenfehler**, der nur bei Blickrichtung 0 unauffällig war — der Pfeil zeigte beim Drehen in die falsche Richtung |
 | `kampfpause.test.ts` | D1282: Im Echtzeitkampf zeigt das Menü nur Pause und Einstellungen; Eingaben in der Pause erreichen den Kampf nicht. |
 | `seitenzeichen.test.ts` | D1281: Das Zeichen im Reiter zeigt auf eine vorhandene Datei. |
+| `kamerafrei.test.ts` | D1506–D1510 · Wand, Ecke, Hochrunst-Tür, Dachtraufe, Bäume, Kantenruhe, Rückfahrt, Trefferstoß und Kampfbild. Prüfgrenze 0,20 m je 1/60 s. |
+| `kameradach.test.ts` | D1508 · Abstand zu Dreieck, Kante und Ecke, Kachelwechsel und Vordach aus dem Hausgenerator. |
+| `kameralaub.test.ts` | D1509 · Projektion, Materialmasken, Raster im Farbbild, Schatten und Spiegelkamera ohne Renderer. |
 | `sichtlinie.test.ts` | D192: Stamm zwischen Schulterkamera und Ziel zieht den Arm ein; Stamm nur neben dem Ziel nicht; Versatz zählt mit; feste Probenweite (0,3 m) überspringt keinen Stamm — mit 12 Proben je Strecke passiert; D781: Arm und freie Länge stetig, Stamm zwischen Figur und Gegner, Hang hinter der Figur; D1325: Schulterwahl wechselt am Stamm genau einmal, weich, ohne Flattern |
 | `tonwert.test.ts` | D199: `agxMitLook` (CPU) trifft den Shader `CustomToneMapping` — 34 in Chromium gemessene Farbproben bei Belichtung 2,4 und 2,5, Toleranz 1/255. Hält `npm run licht` auf der Kurve, die das Spiel zeigt |
 | `nebel.test.ts` | D204: `nebelAnteil` (CPU-Kopie des Nebel-Shaders) — Mittelbereich wie das alte `smoothstep`, Decke `NEBEL_MAX`, monoton, Höhendunst nur über der Kamera |
@@ -201,6 +204,10 @@ owns: *.test.ts
 | `tragebeine.test.ts` | D945: Beine der Spielfigur stehen in `Axt_Trage`, `Messer_Trage`, `Speer_Trage` und `Idle` auf 10 und 30 % Gefälle, mit und ohne `?figurfein=0`; ohne Rücksetzung klappt ein Bein hoch |
 | `fortschritt.test.ts` | 20 Tests. Anlass: Die erste Kurve machte Kreaturen bei der Mutation **schwächer** (L13 = 184 KP, L14 = 162 KP). Hält jetzt Monotonie und die Zahl der Kämpfe je Mutation fest |
 | `ausdauer.test.ts` | 22 Tests. Hält die Kletterhöhe als **Rechnung** fest (bis D412 16/s × 2,2 m/s, seither rund 7,3/s × 1,0 m/s = 13,75 m gegen 14 m Klippe; Tempo aus `tempo.ts`, nicht mehr abgeschrieben) und die Hysterese am Nullpunkt. D412: Hysterese- und Ruheprobe laufen jetzt bis zum Nullpunkt aus der Rate (vorher feste 7 s bzw. 4 s) |
+| `physik.test.ts` | D1528–D1534 · Sprungvergleich ohne und mit Schalter, Fallzeiten, Aufprall, Pendel, Bremsweg, Last, Gleiten, Wasserdruck und Drift. |
+| `wasserphysik.test.ts` | D1530 · Auftrieb, Anstoß, Impulserhalt, Untertauchen und Auflage des Stamms, Fließtempo, Wellen und Wasserlot. |
+| `windphysik.test.ts` | D1531 · Böen, Staudruck und Endgeschwindigkeiten von Regen und Schnee. |
+| `himmelsphysik.test.ts` | D1532 · Lichtschalter unabhängig von Bewegung, Dämmerung am Torfstadel, Sonnenhöhe an vier Daten, Schatten, Mondbahn, Datum und Schall. |
 | `bewegung.test.ts` | 62 Tests (D412, D413: +12 für Rollfenster und die Folge im Kampf). Fallschaden am Aufprall (Sprung und Gleiterlandung schadlos, 4,5 / 9,75 / 15 m, Rolle halbiert, tödlich hilft keine Rolle), Endgeschwindigkeit 53 m/s (500 m Fall in der Bildschleife nachgestellt), Kälteuhr (4 / 7 / 10 min, Ufer, Anzug, Kapelle knapp, Kirchturm ohne Anzug nicht), Tempi aus D411 (Rennen unter dem Weltrekord, Sprungweite 9,4 m), `?renntempo=` lässt nur Probewerte zu; Schema und Traglast des Tragtiers (Entwurf) |
 | `lehrstrecke-einstieg.test.ts` | D604 · Testet Neubeginn, Vorrang von Spielständen und Messadressen sowie die einmalige Begrüßung. |
 | `fundtextEingabe.test.ts` | D604 · Prüft Öffnungsbild, gehaltene Schließtasten, Loslassen, Tastatur, Pad-Ereignisse und Aufräumen. |
@@ -232,6 +239,10 @@ owns: *.test.ts
 | `heldeditor-eingabe.test.ts` | D691 · Frühes Standardpad, Fokus und Regler im Figureneditor. |
 | `fahlmoos-rueckkehr-wegtext.test.ts` | D692 · Rückweg ab Stadel und Ankunft mit früherer Kirchenrast. |
 | `fahlmoos-ressourcen.test.ts` | D695 · Fänge, Reinigungen, Vorrat und Abschluss der Brutmutter ab Hinterauer. |
+| `standardpad.ts` | D1511 · Gemeinsame Testhilfe für ein Standard-Gamepad mit Bildschritten, Gerätewechsel und kleinem DOM. |
+| `controller.test.ts` | D1511/D1513 · Sticks, Totzone, Bewegung, Kampf und Zielwechsel, Abstecken, Pause, Tod und Rückkehr. |
+| `controller-menues.test.ts` | D1512 · Standardpad in den React-Menüs, Dialogen, Figurenwahl und Rundenkampf. |
+| `aktionsblick.test.ts` | D1514 · Zielwechsel, Reichweite, Wand, Tür, Funde und Rastmarken. |
 | `gamepad-wechsel.test.ts` | D699 · Standardpad vor dem Szenenstart, gehaltene Tasten beim Gerätewechsel. |
 | `moorfang.test.ts` | D700 · Fünf Begegnungen auf dem Rundweg ab dem Gelege. |
 | `spiegelland-anschluss.test.ts` | D701 · Getrennte Höhenmessung an den Fugen der Achbrücke. |
@@ -261,6 +272,7 @@ owns: *.test.ts
 | `freieaktionen.test.ts` | D712 · Freier Kampf und Waffenwahl. |
 | `lebensvorrat.test.ts` | D780 · Lebensvorrat über Begegnungen, Sturz und Rast. |
 | `waffenhand.test.ts` | D785 · Waffen bleiben unter React StrictMode in der Hand, keine doppelte Körperkopie. |
+| `gelenke.test.ts` | D1485–D1489 · Kniebreite und Rundung, Ellbogenspitze, Umfang, Volumen, Orientierung, Ruhe, Nähte und Kleidungsabstand bei Beugung, Übergang bis 18 m in beiden Richtungen. |
 | `unterarm.test.ts` | D1351 · Zwischenknochen im Unterarm: Ruhelage unverändert, 50 bis 130° Handdrehung schnüren den Ärmel nicht ein, kein Umschlag, Klone folgen der eigenen Hand. |
 | `koerpermass.test.ts` | D1400 · Gelenkabstände auf den Zielmaßen, Ecken folgen ihren Knochen, Sohlen am Boden, Knie unter 22°, Hände offen; zweimal anlegen und Klone ändern nichts, Waffenclips bleiben. |
 | `griff.test.ts` | D1327 · Griffdaten vollständig und menschlich, linke Faust auf dem Stiel, gelöst ist alles wie im Clip, Haut bleibt in Ruhe unverändert. |
@@ -291,6 +303,9 @@ owns: *.test.ts
 | `hofzufahrt.test.ts` | D1420: Radspuren, Decke ohne Stufe, Bewuchs neben Fahrbahn und Häusern, Pfad zur Tür, Aufmaß des Putzhauses gegen LoD2, freie Fenster. |
 | `bergwiese.test.ts` | D1461: gleicher Bestand bei jedem Besuch, freie Wege und Wälder, Blüten in Gruppen, Maße und Dreiecke der Netze. D1535/D1536 prüfen Netzwahl bis 12 m, Übergabe bis 16 m, Auslauf, vollständigen Bestand beim Nachziehen, Deckung von Rispen und Altgras sowie Sprünge je Meter auf 40 m Testwiese. |
 | `grasfluss.test.mjs` | D1535/D1541 · Vier Schalterkombinationen, D1461-Nahfeld, Deckung, Höhe, lineare RGB-Kanäle bei 8/12/20/40/90 m mit sieben Atlasstufen, Talweglicht mit Schatten, Durchlicht und Verdeckung, Gegenprobe Runde 3, Filter bei 75/250 m, Puffertausch, Halmfüße und Grasspitzen am Gelände. Runde 5 prüft das erste sichtbare Blatt, AgX, halbe Mipstufen, Bachufer und Hangfuß am Talweg. |
+| `fussspuren.test.ts` | D1450 · Bodenfilter, Last, Nässe, feste Plätze, Sohlenprofil, GLSL-Lichtfunktion am Schuhrelief, Kontrast, Eigenschatten und Lichtwechsel, Pfoten und Schalen, Seitenfolge und Auflage beider Figuren bei Gang, Lauf, Sprint und Mischgang am Torfweg. |
+| `schleichen.test.ts` | D1441 · Belegung, Ducken, Grasgrenze, Entdeckungsabstände, Nachsehen auf der letzten Spur und Auslösung der Begegnung in der Spielszene. |
+| `bergwiese.test.ts` | D1461: gleicher Bestand bei jedem Besuch, freie Wege und Wälder, Blüten in Gruppen, Maße und Dreiecke der Netze. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
 | `laubstreu.test.ts` | D742 · Falllaub behält Mitte, Länge und Lage, Oberseite nach oben, geknickt. |
 | `durchlicht.test.ts` | D741 · Durchlicht greift in three.js, Rückwurf plus Durchlass bleibt unter dem einfallenden Licht. |
@@ -324,9 +339,11 @@ owns: *.test.ts
 | `oental-saal.test.ts` | D606 · Wegbeschreibung, Zugang von der Zufahrt und Auftrag vor und nach der Rast prüfen. |
 | `wasserhimmel.test.ts` | D643 · Alle sechs Ansichten und alle Filterstufen mit aktuellem Licht, stabilen Ressourcen und Aufräumen. |
 | `wasserlot.test.ts` | D606 · Uferlinie, Sohlen- und Wattiefe in zwei Armen des Wehrbachs aus der Referenzgeometrie prüfen. |
+| `lernbogen.test.ts` | D1527 · Erste Belastung je Regel gegen die frühere Lektion auf dem Weg nach Brannburg und die anschließenden Aufträge. Bekannte Lücken mit Gründen und Gegenprobe. |
 | `strecken.test.ts` | 26 Prüfungen (D390). Schema `Strecke`: fünf bis acht Stationen, erste kampffrei, Bild oder Fundstück je Station, Werkzeugweg nennt sein Werkzeug, unbekannte Lektion/Feld abgelehnt; über die echten Dateien: jede Lektion kommt vor, Reihenfolge aus D381 (erster Kampf → Reinigen → Rast → Kampf am Tor), jeder Gegner hat eine Datei in `content/gegner` |
 | `fuehrung.test.ts` | D868–D870 · Platz des Wolfs am Bach und Auslöser der Magd, wer an ihn herantritt, Bursche und Magd gehen wirklich mit. D871–D873: Platzwechsel beim Verlassen der Mulde, Warten auf den Wolf, sein letztes Wegstück. |
 | `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |
+| `tageswege.test.ts` | D1493–D1495 · Alle Fußwege, Abendgänge und Wanderstationen gegen Gewässer, Steilhang, Häuser, Zäune und Stämme. Ankünfte aus Lauflänge und Tempo. |
 | `bewohner-alltag.test.ts` | D1100, D1102 · Tagesabläufe in allen drei Regionen: jeder Fußweg ist in der Welt frei, niemand springt oder verschwindet, Uhrzeiten passen zu den Texten; „Abholen“ zeigt auf den Geber. D1205: drei Wege halten Abstand von Büschen. |
 | `gespraeche-auftraege.test.ts` | D919, D1102 · Sechzehn Auftragsgespräche: alle Wege enden, Zusage nimmt den richtigen Auftrag an, zweites Ansprechen und erledigte Aufträge geben das Ortsfenster frei. |
 | `bewohner.test.ts` | D862, D863 · Gespräch, Gedächtnis, Tageslauf, Uhr, Spielstand; Rückkehr in vier Ausgängen, 60 Zufallsläufe ohne wörtliche Wiederholung. |
@@ -359,6 +376,8 @@ owns: *.test.ts
 | `nur-echtzeitkampf.test.ts` | D1363: Vorgaben an, jedes Auftragstier hat einen Echtzeitgegner oder ist ein Kleintier, am Regenten keine Vorbereitung und kein Griff mit der Marke, der Beutel nennt keinen Rundenkampf; D1364: `?pixel=` |
 | `kleintiere.test.ts` | D901: herangehen, greifen, stillhalten, aufschrecken, abbrechen; Buchung wie nach einem Kampf und nur einmal; am echten Bestand bleiben nur Biber und Otter ohne Handlung. D904: Verscheuchen erfüllt den Jagdauftrag, zählt nicht als Tötung und übersteht das Speichern. |
 | `parade.test.ts` | D1111: Der Paradenbot rechnet ohne Vorschlag mit der Spielregel, bleibt nicht an der Zeitgrenze hängen und schlägt erst nach seiner Reaktionszeit zurück; mit 0,7 s lohnt sich die Parade gegen den Wolf, und feste Körper kosten keinen Sieg. |
+| `kampfprobe.test.ts` | D1519 · Kurzdurchlauf jeder Paarung, Reaktion, Rollfenster, Treffer, Tod, Zeitgrenze, Körperkontakt beim Myzelmolch und deterministische Tabelle. |
+| `wehrsieg.test.ts` | D1518 · Zwei echte Siege am Wehr mit und ohne Flut. Prüft Kampfbericht, Mark, Gleiter, beide Auftragslöhne, Pegel, Speichern, Laden und Rast. |
 | `regentenkampf.test.ts` | D905: keine Phase wird übersprungen, der Flussvater wendet nicht, die anderen bleiben an der Leine, Wahl nach Winkel, Abstand und Wasser, gleiche Saat gleicher Kampf; Fairness je Regent mit und ohne Flasche. → `../src/spiel/regentenkampf.ts`, `../tools/regentsim.ts` |
 | `kleidung.test.ts` | D906: ein Platz, nur Wirksames ist tragbar, Erholungsfaktor, Spielstand hin und zurück, Weste spart Schaden beim Töten und Reinigen. → `../src/spiel/kleidung.ts` |
 | `kraeuter.test.ts` | D907: pflücken, ruhen, Traglast, ein Kraut je Rast in die volle Flasche, loser Sud ohne Kraut, Wirkungswerte, Spielstand, Stellen je Region. → `../src/spiel/kraeuter.ts`, `../src/spiel/sudflasche.ts` |
@@ -377,7 +396,11 @@ owns: *.test.ts
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
 | `testlauf_test.py` | D880, D892: Der Prüflauf verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
 | `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
+| `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. |
 | `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |
+| `hauskacheln.test.ts` | D1500 · Haus- und Gartenkacheln beider Regionen im gemeinsamen Zeichenpuffer, Attribute und Wandfläche je Haus mit und ohne Hauszugang, Modellhof gesondert. |
+| `hauszugang.test.ts` | D1500 · Sichtseite an Haus 1103, Wiese an 1871, Hanggrenzen und manipulierte Zugänge. |
+| `hausanschluss.test.ts` | D1500 · Walmschnitt, Wandanschluss, offene Dachränder und Strahlursprung hinter der Laibung. |
 | `hausmessung.test.ts` | D893: Umgedrehte Flächen fallen auf, sich berührende Körper nicht; die Lochprobe sieht fehlende Wände und Dächer. |
 | `beutelZeilen.test.ts` | Beutelbeschreibungen bleiben am Anfang und Ende zwischen ganzen Schriftzeilen. |
 | `beutelkontext.test.ts` | Gegenstandstexte gegen Rundenkampf, Schmiede, Traversal und reine Funddaten. |

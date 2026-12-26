@@ -54,6 +54,8 @@ export function bauePfotenhalt(objekt: Object3D, laeufe: readonly Lauf[]) {
     if (stelle(p, A.distanceTo(B), B.distanceTo(E))) ruecke(p, v3.copy(Z).sub(E));
   };
   return {
+    /** D1450: Nur beim Wechsel auf festen Stand muss der genaue Ort nach der Beinkorrektur gelesen werden. */
+    steht(i: number) { return P[i].art === 'fest'; },
     /** Vor dem Mischer: Clipstand wiederherstellen, denn der Mischer schreibt nur, was sich geändert hat. */
     zuruck() { for (const p of P) if (p.veraendert) { p.k.forEach((o, i) => o.quaternion.copy(p.ruhe[i])); p.fuss.position.copy(p.fussort); p.veraendert = false; } },
     /** Nach dem Mischer und nach der Lage des Tiers. `halte` = false (Kampf, Sprung) lässt alles los. */

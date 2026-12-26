@@ -1,6 +1,7 @@
 /** D1430: Torfstadel, Mulden, Pfützen, Laterne und Bodennebel. Eigener Prozess, die Adresse muss vor den Weltmodulen stehen. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { BEWEGUNG } from '../src/spieler/tempo.js';
 import { ladeSpielwelt } from '../tools/spielwelt.js';
 
 const w = await ladeSpielwelt('fahlmoos', 'torfstadel=1');
@@ -108,4 +109,13 @@ test('Radspuren liegen beiderseits der Wegachse, Wülste nur daneben', () => {
     let spuren = 0, vorher = 0; for (let q = -1.6; q <= 1.6; q += .05) { const r = T.radspur(x + .7 * q, z + .7 * q)[2]; if (r > .5 && vorher <= .5) spuren++; vorher = r; const w = T.wulst(x + .7 * q, z + .7 * q); assert.ok(w >= 0 && w < .06); if (r > .9) assert.ok(w < .012, 'in der Spur liegt ein Wulst'); }
     assert.equal(spuren, 2);
   }
+});
+
+test('D1441: Am Stadel gibt es Pfeifengras über der Duckhöhe', () => {
+  const spitzen = [31, 38].map(saat => {
+    const g = horstgeometrie('pfeifengras', saat);
+    g.computeBoundingBox();
+    return g.boundingBox!.max.y;
+  });
+  assert.ok(T.moorhorste(hoehe).some((h, i) => h.art === 'pfeifengras' && spitzen[i % 2] * h.mass - .01 > BEWEGUNG.schleichen.hoehe));
 });

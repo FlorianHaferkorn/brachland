@@ -1,6 +1,7 @@
 /** D763/D764: Myzelmolch und K7 mit Gelenken in Welt und Kampf. Bis die Datei geladen ist, bleibt die bisherige Darstellung stehen. */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useAuftritt } from './Fussspuren.js';
 import { useSpielbild } from './spielbild.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -52,8 +53,8 @@ export function useGelenktier(art: Gelenkart, aktiv: boolean, hoeheAn: Boden, be
  * `weichtVor` (D844) liefert je Bild die Person, vor der das Tier zurückweicht, oder `null`. `blick` (D845) liefert, wohin es schaut,
  * auch im Gehen, `steht` den Clip, in dem ein gesundes Tier steht (`AmWasser`). Ohne Angabe bleibt alles wie bisher.
  */
-export function Gelenktier({ art, lauf, hoeheAn, befallen, skalierung, weichtVor, weichtUnter, frei, blick, steht, wasser, children }: {
-  art: Gelenkart; lauf: Readonly<Tierlage>; hoeheAn: Boden; befallen: boolean; skalierung: number; children: ReactNode;
+export function Gelenktier({ kreatur, art, lauf, hoeheAn, befallen, skalierung, weichtVor, weichtUnter, frei, blick, steht, wasser, children }: {
+  kreatur: string; art: Gelenkart; lauf: Readonly<Tierlage>; hoeheAn: Boden; befallen: boolean; skalierung: number; children: ReactNode;
   /** Meter, ab denen es weicht; ohne Angabe gilt die Art (D868). */
   weichtUnter?: number;
   weichtVor?: () => { x: number; z: number } | null; frei?: (x: number, z: number) => boolean;
@@ -62,6 +63,8 @@ export function Gelenktier({ art, lauf, hoeheAn, befallen, skalierung, weichtVor
   wasser?: Spiegel;
 }) {
   const pose = useGelenktier(art, true, hoeheAn, befallen);
+  const auftritt = useAuftritt(kreatur);
+  const spur = useMemo(() => auftritt && pose?.spur(auftritt), [pose, auftritt]);
   const scheu = useRef<{ von: Readonly<Tierlage>; lage: Tierlage; x: number; z: number; rueck: ReturnType<typeof baueZurueckweichen>['rueck'] } | null>(null);
   useSpielbild(({ camera }, dt) => {
     if (!pose) return;
@@ -69,7 +72,7 @@ export function Gelenktier({ art, lauf, hoeheAn, befallen, skalierung, weichtVor
     const takt = Math.min(.1, dt);
     pose.setzeWasser(wasser ?? null);
     if (blick) pose.setzeBlick(blick()); if (steht) pose.setzeStand(steht());
-    if (!weichtVor) { scheu.current = null; pose.zeichne(lauf, takt, undefined, 0, skalierung); return; }
+    if (!weichtVor) { scheu.current = null; pose.zeichne(lauf, takt, undefined, 0, skalierung, spur); return; }
     // Eigene Lage neben dem Lauf: Was das Tier gewichen ist, bleibt; geht es selbst weiter, geht der Versatz mit.
     // Ein neuer Lauf heisst: anderer Platz. Dann beginnt es dort ohne Versatz.
     if (scheu.current?.von !== lauf) scheu.current = null;
@@ -77,7 +80,7 @@ export function Gelenktier({ art, lauf, hoeheAn, befallen, skalierung, weichtVor
     if (lauf.x !== s.x || lauf.z !== s.z) { s.lage.x += lauf.x - s.x; s.lage.z += lauf.z - s.z; s.lage.kurs = lauf.kurs; s.x = lauf.x; s.z = lauf.z; }
     const person = weichtVor(), weicht = s.rueck(s.lage, person, takt);
     pose.setzeScheu(weicht); if (weicht && person) pose.setzeBlick(person); else if (!blick) pose.setzeBlick(null);
-    pose.zeichne(s.lage, takt, undefined, 0, skalierung);
+    pose.zeichne(s.lage, takt, undefined, 0, skalierung, spur);
   });
   return pose ? <primitive object={pose.objekt} dispose={null} /> : children;
 }

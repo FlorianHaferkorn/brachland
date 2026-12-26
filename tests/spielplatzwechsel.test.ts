@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { SpielstandDaten } from '../src/data/schema.js';
+import { spielstartAdresse } from '../src/spieler/controller.js';
 import { starteSpiel } from '../src/start.js';
 import { neueRastschreibung } from '../src/spiel/rastschreibung.js';
 import { neueSpielplatzbindung, type Platzwechsel } from '../src/spiel/spielplatz.js';
@@ -165,7 +166,7 @@ async function profil() {
     const seitennavigation = neueSeitennavigation(() => {});
     seitennavigation.uebernimmDokument(sitzung, neueSeitennummer());
     const api = runInNewContext(aufrufer, {
-      neueSpielplatzbindung, seitennavigation, localStorage: lokal, sessionStorage: sitzung, URLSearchParams,
+      neueSpielplatzbindung, spielstartAdresse, seitennavigation, localStorage: lokal, sessionStorage: sitzung, URLSearchParams,
       listePlaetze, erkenneVersion, AKTUELLE_VERSION, schluessel, ALTER_SCHLUESSEL,
       location: {
         get search() { return adresse.search; },
@@ -749,4 +750,17 @@ test('Nach Freigabe des Sitzungsspeichers übernimmt die Reise den geerbten Plat
   const geladen = await neu.api.ladeStand();
   deepStrictEqual(geladen, ziel);
   equal(pruefeReise(sitzung, nach, { platz: neu.api.aktiverPlatz(), nach: quelle.region, standregion: geladen?.region })?.art, 'offen');
+});
+
+test('Bedienhilfen bleiben beim Platzwechsel aktiv, die alte Reise und der alte Kartenort nicht', async () => {
+  const p = await profil();
+  const alt = p.oeffne(speicher(), new URL('https://brachland.test/?controller=1&region=oental&reise=alt&aktionsblick=1#karte'));
+  await alt.api.ladeStand();
+  deepStrictEqual(await alt.api.wechsleSpielplatz(2, ohneSchreibkette, bekannt), { ok: true });
+  equal(alt.adresse.href, 'https://brachland.test/?controller=1&aktionsblick=1');
+  const neu = p.oeffne(alt.sitzung, new URL(alt.adresse));
+  await starteSpiel(neu.adresse, neu.api.leseWiederaufnahmeRegion, async id => bekannt(id),
+    pfad => { neu.adresse.href = new URL(pfad, neu.adresse).href; }, async () => {});
+  equal(neu.adresse.search, '?controller=1&aktionsblick=1&region=fahlmoos');
+  deepStrictEqual(await neu.api.ladeStand(), ziel);
 });

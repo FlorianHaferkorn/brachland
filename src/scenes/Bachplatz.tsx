@@ -1,4 +1,6 @@
 /** D1081: Steine, Durchlass, Zaunrest und Bewuchs am Bachplatz (`?stueck=1`). Die Lagen kommen aus `world/bachplatzbau.ts`. */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { WIND_INSTANZ, mitWindfeld } from '../world/windfeld.js';
 import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { SPIELPAUSE } from './spielbild.js';
@@ -127,6 +129,7 @@ export function Bachplatz({ feld, platz, ziel }: { feld: HoehenFeld; platz: Plat
     const wind = (m: THREE.MeshStandardMaterial, kennung: string) => {
       m.side = THREE.DoubleSide; m.transparent = false; m.depthWrite = true; m.alphaTest = .5;
       m.onBeforeCompile = sh => {
+        mitWindfeld(sh);
         sh.uniforms.uZeit = zeit;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uZeit;')
           .replace('#include <project_vertex>', /* glsl */`
@@ -134,8 +137,9 @@ export function Bachplatz({ feld, platz, ziel }: { feld: HoehenFeld; platz: Plat
   // Der Fuß steht fest, die Spitze pendelt; gerechnet in Metern über dem Boden.
   vec4 stand = instanceMatrix * vec4(transformed, 1.);
   float ueber = max(0., stand.y - instanceMatrix[3].y);
-  float boe = sin(uZeit * 1.7 + dot(stand.xz, vec2(.31, .23))) + .4 * sin(uZeit * 4.1 + dot(stand.xz, vec2(1.7, 2.3)));
-  transformed += .05 * boe * ueber * ueber * vec3(instanceMatrix[0].x, instanceMatrix[1].x, instanceMatrix[2].x) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
+  ${PHYSIK_AKTIV ? `${WIND_INSTANZ}
+  transformed += .05 * windLokal * ueber * ueber / max(1e-6, length(instanceMatrix[0].xyz));` : `float boe = sin(uZeit * 1.7 + dot(stand.xz, vec2(.31, .23))) + .4 * sin(uZeit * 4.1 + dot(stand.xz, vec2(1.7, 2.3)));
+  transformed += .05 * boe * ueber * ueber * vec3(instanceMatrix[0].x, instanceMatrix[1].x, instanceMatrix[2].x) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);`}
 #endif
 #include <project_vertex>`);
         sh.fragmentShader = mitDurchlicht(sh.fragmentShader);

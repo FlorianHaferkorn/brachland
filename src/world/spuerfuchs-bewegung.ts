@@ -1,3 +1,4 @@
+import { PHYSIK } from '../engine/physik.js';
 import { AnimationMixer, Euler, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, LoopOnce, PropertyBinding, Quaternion, Vector3, type AnimationAction, type AnimationClip, type Object3D,
   type SkinnedMesh, type Skeleton } from 'three';
 import { clone as klonSkelett } from 'three/addons/utils/SkeletonUtils.js';
@@ -262,8 +263,8 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
       offen = schnappen >= .5;
       if (kruste.visible) {
         fall.addScaledVector(flug, dt);
-        fall.y -= .5 * 9.81 * dt * dt;
-        flug.y -= 9.81 * dt;
+        fall.y -= .5 * PHYSIK.schwerkraft * dt * dt;
+        flug.y -= PHYSIK.schwerkraft * dt;
         kruste.rotation.x += 8 * dt;
         kruste.position.copy(fall).sub(objekt.position).applyAxisAngle(hochachse, -l.kurs);
         kruste.visible = fall.y > hoeheAn(fall.x, fall.z);

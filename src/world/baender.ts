@@ -18,6 +18,8 @@
  * Nebenwirkung, die genauso wichtig ist: Bänder werden jetzt wie das Gelände
  * nach Entfernung ausgeblendet.
  */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { fliessTempo } from '../engine/wasserphysik.js';
 import * as THREE from 'three';
 import { BACHPLATZ_AN, BANDSCHMIEGE_AN, UFERSCHLUSS_AN, GARTENVERFALL_AN, GEWAESSER_ECHT, WEHRUFER_AN, WELTLOOK_AN, HAUSFRONT_AN, KOLLAPS_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from './echt.js';
 import type { Strassenkulisse, WohnwegQuerschnitt } from '../data/schema.js';
@@ -336,7 +338,10 @@ export function zerlegeBaender(
         if (wasserart) {
           const graben = wasserart === 'ditch' || wasserart === 'drain';
           if (graben) stueck.graben = true;
-          const tempo = (graben ? .16 : .44) + Math.min(.95, Math.max(0, gefaelle)*5.5);
+          const tempo = PHYSIK_AKTIV
+            ? fliessTempo((spiegelAufFlaeche(feld,x1,z1)-spiegelAufFlaeche(feld,x2,z2))/(len/teile),
+                2*b, gewaesserTiefe(wasserart), len/teile)
+            : (graben ? .16 : .44) + Math.min(.95, Math.max(0, gefaelle)*5.5);
           const humus = feld.biom(x1 + 3*stueck.nx,z1 + 3*stueck.nz) === 'moor'
             || feld.biom(x1 - 3*stueck.nx,z1 - 3*stueck.nz) === 'moor';
           stueck.wasserlauf = [dx/len*tempo, dz/len*tempo, gewaesserTiefe(wasserart), moor && graben ? 2 : humus ? 1 : 0];
@@ -801,6 +806,7 @@ function bachstreifen(feld:HoehenFeld, st:Bandstueck, bach:Bachstueck,
     for(let s=.1;s<weit;s+=.1) if(hoeheAufFlaeche(feld,x0+(innen+seite*s)*nx,z0+(innen+seite*s)*nz)>=y) return innen+seite*s;
     return innen+seite*weit;
   };
+  const gefaelle = (mix(anfang,a.y,a.anteil) - mix(ende,b.y,b.anteil)) / laenge;
   function reihe(t:number) {
     const f=mix(a.anteil,b.anteil,t);
     let y=mix(mix(anfang,ende,t),mix(a.y,b.y,t),f);
@@ -822,9 +828,11 @@ function bachstreifen(feld:HoehenFeld, st:Bandstueck, bach:Bachstueck,
       const x=mix(a.x,b.x,t)+q*nx,z=mix(a.z,b.z,t)+q*nz;
       const grund=hoeheAufFlaeche(feld,x,z), tiefe=Math.max(.005,y-grund);
       const kern=Math.max(0,1-(u-.25*bogen)**2);
-      const fluss=v*mix(1,(.47+.61*kern)*Math.min(1,.54+tiefe*1.6),f);
+      const fluss=PHYSIK_AKTIV
+        ? fliessTempo(gefaelle, 2*breite, tiefe, laenge) / Math.hypot(dx,dz)
+        : v*mix(1,(.47+.61*kern)*Math.min(1,.54+tiefe*1.6),f);
       // D1081: Über eine Stufe stürzt das Wasser; ab 2,4 m/s zeichnet das Material Schaum.
-      const sturz = !BACHPLATZ_AN ? 1 : 1+3.4*Math.min(1,Math.max(0,((a.y-b.y)/laenge-.24)/.4));
+      const sturz = PHYSIK_AKTIV || !BACHPLATZ_AN ? 1 : 1+3.4*Math.min(1,Math.max(0,((a.y-b.y)/laenge-.24)/.4));
       const rand=UFERSCHLUSS_AN && Math.abs(u)===1;
       return [x,rand?Math.min(y,grund-.01):y,z,u,mix(a.s,b.s,t),rand?.005:tiefe,dx*fluss*sturz,dz*fluss*sturz];
     });
@@ -874,7 +882,10 @@ function wehrstreifen(feld: HoehenFeld, st: Bandstueck, anfang: number, ende: nu
       const u = j/4-1;
       const a = x+u*st.nx*(1-f), b = z+mitte+u*(st.nz*(1-f)+halb*f);
       const tiefe = Math.max(.005, y-hoeheAufFlaeche(feld,a,b));
-      const tempo = zug*(.33+.67*Math.min(1,tiefe/.56))*(1-(p?.sturz ?? 0))+3.4*(p?.sturz ?? 0);
+      const tempo = PHYSIK_AKTIV
+        ? fliessTempo(davor && danach ? (davor.pegel-danach.pegel)/Math.hypot(1.2,2*versatz)
+            : (anfang-ende)/Math.hypot(dx,dz), 2*(p?.halb ?? halb), tiefe, Math.hypot(dx,dz))
+        : zug*(.33+.67*Math.min(1,tiefe/.56))*(1-(p?.sturz ?? 0))+3.4*(p?.sturz ?? 0);
       return [a,y,b,u,st.v1+t*(st.v2-st.v1),Math.cos(richtung)*tempo,Math.sin(richtung)*tempo,tiefe,-1];
     });
   }
@@ -1806,6 +1817,8 @@ export function baueGartenKachel(
   // D284: dieselbe Pflicht für die Materialrolle der Hausscans — Beete sind „keine“ (4).
   g.setAttribute('rolle', new THREE.Float32BufferAttribute(new Float32Array(positionen.length / 3).fill(4), 1));
   g.setAttribute('zustand', new THREE.Float32BufferAttribute(new Float32Array(positionen.length / 3 * 2), 2));
+  // D1500: Dieselbe Fassadenebene wie im Hauspuffer. Bei (0,0,0) wird nie eine Ecke ausgeblendet.
+  g.setAttribute('laibung', new THREE.BufferAttribute(new Float32Array(positionen.length), 3));
   if (HAUSFRONT_AN) g.setAttribute('raumUv', new THREE.Float32BufferAttribute(new Float32Array(positionen.length), 3));
   g.computeVertexNormals();
   g.computeBoundingSphere();
